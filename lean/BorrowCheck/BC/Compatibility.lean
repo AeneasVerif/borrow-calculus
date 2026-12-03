@@ -140,6 +140,26 @@ inductive Compat (D : DeclCtx) : Ty → Ty → Prop where
       Compat D τ₀ τ' →
       Compat D τ₁ τ' →
       Compat D v₀ τ'
+  /-- Compat-Variants-Adt: a set of variants is compatible with the folded ADT.
+      The bound `hk'` is Lean-only: it follows from the previous premise. -/
+  | variantsAdt : ∀ {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl}
+      {αs' : List (Option Lifetime)} {τs τs' : List Ty} {V : List (Option (List Ty))}
+      {σ : Subst},
+      v₀ = .variants T τs V →
+      v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
+      D.HasTypeDecl T T_d →
+      αs'.length = T_d.lifetimes.length →
+      (hlenτ : τs.length = τs'.length) →
+      τs'.length = T_d.typeVars.length →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      V.length = T_d.constructors.length →
+      (∃ n, Variants.lookup V n ≠ none) →
+      σ = T_d.substParams αs' τs' →
+      (∀ n υs, Variants.lookup V n = some υs → υs.length = (T_d.ctor n).fields.length) →
+      (∀ n υs, Variants.lookup V n = some υs →
+        ∀ k (hk : k < υs.length) (hk' : k < (T_d.ctor n).fields.length),
+          Compat D υs[k] (Ty.subst σ (T_d.ctor n).fields[k])) →
+      Compat D v₀ v₁
 
 /-! ### DocGen annotations -/
 attribute [docRule "Refl"] Compat.refl
@@ -160,6 +180,7 @@ attribute [docRule "Cons-Adt"] Compat.consAdt
 attribute [docRule "FnPtr"] Compat.fnPtr
 attribute [docRule "Symbolic"] Compat.symbolic
 attribute [docRule "IfThenElse"] Compat.ifThenElse
+attribute [docRule "Variants-Adt"] Compat.variantsAdt
 
 end BorrowCheck.BC
 

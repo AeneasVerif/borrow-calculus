@@ -247,6 +247,37 @@ private theorem ShrValueEnd.adt
     exact _root_.List.set_getElem_self hi
   simpa only [hself] using hwrapped
 
+private theorem ShrValueEnd.variants
+    {Γ : BC.LftCtx}
+    {source target : Value} {T : String} {n : Nat} {τs : List BC.Ty}
+    {υs : List Value} {V : List (Option (List BC.Ty))} {i : Nat}
+    (h : ShrValueEnd Γ source target)
+    (hlookup : υs[i]? = some source) :
+    ShrValueEnd Γ
+      (.variants T n τs υs V)
+      (.variants T n τs (υs.set i target) V) := by
+  obtain ⟨hi, hget⟩ :=
+    List.getElem?_eq_some_iff.mp hlookup
+  have hwrapped :=
+    h.wrap (e := .field i)
+      (fun v => .variants T n τs (υs.set i v) V)
+      (fun {v r Q} hread =>
+        Read.fieldVariants rfl
+          (List.getElem?_eq_some_iff.mpr ⟨by simpa using hi, by
+            rw [List.getElem_set]
+            simp⟩)
+          rfl hread)
+      (fun {v out new Q} hwrite =>
+        Write.fieldVariants rfl
+          (List.getElem?_eq_some_iff.mpr ⟨by simpa using hi, by
+            rw [List.getElem_set]
+            simp⟩)
+          rfl (by simp) hwrite)
+  have hself : υs.set i source = υs := by
+    rw [← hget]
+    exact _root_.List.set_getElem_self hi
+  simpa only [hself] using hwrapped
+
 /-- Rewrites every component of a value's list of children, one `ShrValueEnd`
     step at a time. `mk` rebuilds the enclosing value from its children and
     `hstep` is the corresponding single-child congruence rule (`ShrValueEnd.tuple`
@@ -322,6 +353,19 @@ private theorem ShrValueEnd.adt_map_aux
         (.adt T n? cons αs τs (pre ++ values.map f)) :=
   ShrValueEnd.list_map_aux f (Value.adt T n? cons αs τs)
     (fun h hlookup => h.adt hlookup)
+
+private theorem ShrValueEnd.variants_map_aux
+    {Γ : BC.LftCtx}
+    (f : Value → Value) {T : String} {n : Nat} {τs : List BC.Ty}
+    {V : List (Option (List BC.Ty))} :
+    ∀ (pre values : List Value),
+      (∀ i (hi : i < values.length),
+        ShrValueEnd Γ values[i] (f values[i])) →
+      ShrValueEnd Γ
+        (.variants T n τs (pre ++ values) V)
+        (.variants T n τs (pre ++ values.map f) V) :=
+  ShrValueEnd.list_map_aux f (fun vs => Value.variants T n τs vs V)
+    (fun h hlookup => h.variants hlookup)
 
 private theorem Value.endHardShrBorrows_steps
     {Γ : BC.LftCtx} {Ξ : BC.LftCtx}
@@ -449,6 +493,21 @@ private theorem Value.endHardShrBorrows_steps
           List.nil_append] using
           ShrValueEnd.adt_map_aux
             (T := T) (n? := n?) (cons := cons) (αs := αs) (τs := τs)
+            (Value.endHardShrBorrows Ξ) [] vs hcomponents
+    | variants T n τs vs V =>
+        have hcomponents : ∀ i (hi : i < vs.length),
+            ShrValueEnd Γ vs[i]
+              (vs[i].endHardShrBorrows Ξ) := by
+          intro i hi
+          exact ih (sizeOf vs[i]) (by
+            have hlt := Values.getElem_sizeOf_lt vs i hi
+            simp at hsize
+            omega) vs[i] rfl
+        simpa only [Value.endHardShrBorrows,
+          Values.endHardShrBorrows_eq_map,
+          List.nil_append] using
+          ShrValueEnd.variants_map_aux
+            (T := T) (n := n) (τs := τs) (V := V)
             (Value.endHardShrBorrows Ξ) [] vs hcomponents
 
 private theorem DirectShrValueEnd.lift

@@ -69,6 +69,12 @@ theorem bcCopy_frozenDeep {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
       intro υ hυ
       obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hυ
       exact ih i (by omega) (ha _ (List.getElem_mem (by omega)))
+  | variants hv hv' _ hnone hlen _ ih =>
+      subst hv hv'
+      intro ha
+      simp only [BCValueAllFrozenDeep] at ha ⊢
+      exact BC.Variants.forall_of_pointwise hnone hlen
+        (fun n υs υs' h k hk hk' => ih n υs υs' h k hk hk') ha
 
 /-- Opening a binder with lifetimes added as frozen keeps a lifetime frozen or
     bound. -/
@@ -147,6 +153,10 @@ theorem BC.Ty.AllFrozen.openLft {Γ : BC.LftCtx} {βs : List Lifetime} :
       intro k h
       simp only [BC.Ty.open, BC.Ty.AllFrozen, List.forall_mem_map] at h ⊢
       exact fun υ hυ => ihυ υ hυ k (h υ hυ)
+  | variants T τs V ihτ ihV =>
+      intro k h
+      simp only [BC.Ty.open_variants, BC.Ty.AllFrozen] at h ⊢
+      exact BC.Variants.forall_map_optMap_of (fun υs hυs υ hυ hf => ihV υs hυs υ hυ k hf) h
   | fnPtr n C τs τ ihs ih =>
       intro k h
       simp only [BC.Ty.open, BC.Ty.AllFrozen, List.forall_mem_map] at h ⊢
@@ -177,6 +187,7 @@ theorem BC.Ty.AllFrozen.toDeep :
   refine BC.Ty.induct_open (motive := fun τ => ∀ {Γ : BC.LftCtx},
       τ.Closed → τ.AllFrozen Γ → BCValueAllFrozenDeep Γ τ) ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow
     ?shrLoan ?resBorrow ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?variants
   case lit => intros; simp only [BCValueAllFrozenDeep]
   case var => intros; simp only [BCValueAllFrozenDeep]
   case bot => intros; simp only [BCValueAllFrozenDeep]
@@ -250,6 +261,12 @@ theorem BC.Ty.AllFrozen.toDeep :
     simp only [BC.Ty.AllFrozen] at h
     simp only [BCValueAllFrozenDeep]
     exact fun υ hυ => ihυ υ hυ (hcomp hc.2 υ hυ) (h υ hυ)
+  case variants =>
+    intro T τs V _ ihV Γ hc h
+    simp only [BC.Ty.Closed, BC.Ty.ClosedIn, BC.Variants.LC_iff] at hc
+    simp only [BC.Ty.AllFrozen] at h
+    simp only [BCValueAllFrozenDeep]
+    exact fun υs hυs υ hυ => ihV υs hυs υ hυ (hc.2 υs hυs υ hυ) (h υs hυs υ hυ)
   case fnPtr =>
     intro n C τs τ _ _ ihop Γ hc h
     simp only [BC.Ty.Closed, BC.Ty.ClosedIn] at hc

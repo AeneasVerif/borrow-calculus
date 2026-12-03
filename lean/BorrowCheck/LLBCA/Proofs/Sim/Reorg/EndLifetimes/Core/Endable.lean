@@ -139,6 +139,13 @@ private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
       obtain ⟨_, _, hwfυs⟩ := BC.Ty.WellFormedL.cons_iff.mp hwf
       exact BC.Ty.Endable_cons.mpr (fun υ hmem =>
         ihυ υ hmem (hwfυs υ hmem) (hfrozen υ hmem))
+  | variants T τs V _ ihV =>
+      simp only [BCValueAllFrozenDeep] at hfrozen
+      have hwV := (BC.Ty.WellFormedL.variants_iff.mp hwf).2.2
+      exact .variants rfl fun n υs hn k hk =>
+        ihV υs (BC.Variants.lookup_mem hn) _ (List.getElem_mem hk)
+          (hwV υs (BC.Variants.lookup_mem hn) _ (List.getElem_mem hk))
+          (hfrozen υs (BC.Variants.lookup_mem hn) _ (List.getElem_mem hk))
 
 /-! ### Endability -/
 
@@ -220,6 +227,25 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
                 omega)
               (Values.WellFormed.get hwf i hi)
               (Values.Frozen.get hfrozen i hi)
+        | variants T n τs vs V =>
+            simp only [Value.WellFormed] at hwf
+            simp only [Value.Frozen] at hfrozen
+            simp only [Value.Endable]
+            refine ⟨fun v hmem => ?_, fun m ws _ hm k hk => ?_⟩
+            · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hmem
+              refine ih ?_ (Values.WellFormed.get hwf.2.2 i hi)
+                (Values.Frozen.get hfrozen.1 i hi)
+              have hchild := Values.getElem_sizeOf_lt vs i hi
+              simp only [Value.variants.sizeOf_spec] at hsize
+              omega
+            · have hfd := hfrozen.2
+              simp only [BCValueAllFrozenDeep] at hfd
+              obtain ⟨hnone, ⟨T_d, -, -, hV, -⟩, -⟩ := hwf
+              have hwV := (BC.Ty.WellFormedL.variants_iff.mp hV.toL).2.2
+              exact BCValueAllFrozenDeep.endable hgroup
+                (hwV ws (BC.Variants.mem_set_of_lookup_none hnone (BC.Variants.lookup_mem hm)) _
+                  (List.getElem_mem hk))
+                (hfd ws (BC.Variants.lookup_mem hm) _ (List.getElem_mem hk))
         | mutLoan _ _ _ _ τ_f τs =>
             simp only [Value.Endable]
             exact BCValueAllFrozenDeep.endable hgroup
@@ -356,6 +382,17 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
             | none => simp only [Value.Endable]
             | some _ => simp only [Value.Endable]
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hfrozenTarget
+
+private theorem bcEndable_variants_inv {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {T : String}
+    {τs : List BC.Ty} {V : List (Option (List BC.Ty))}
+    (h : BC.Ty.Endable D Δ Γ (.variants T τs V)) :
+    ∀ n υs, BC.Variants.lookup V n = some υs → ∀ k (hk : k < υs.length),
+      BC.Ty.Endable D Δ Γ υs[k] := by
+  cases h with
+  | variants heq h =>
+      cases heq
+      exact h
+  | _ => cases ‹_ = _›
 
 theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
     {Γ Γwf : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime}
@@ -503,6 +540,27 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
                 omega
               · exact (List.getElem_map Value.toBC (h := hi')) ▸
                   hend _ (List.getElem_mem hi')
+      | variants T index τs vs V =>
+          simp only [Value.toBC] at hend
+          have hinv := bcEndable_variants_inv hend
+          obtain ⟨T_d, hd, hn, hV, -⟩ := hwf.2.1
+          obtain ⟨-, ⟨T_d', hd', -, hlenV, -⟩, -⟩ :=
+            BC.Ty.WellFormedL.variants_iff.mp hV.toL
+          obtain rfl := hd.unique hd'
+          rw [List.length_set] at hlenV
+          have hlk : BC.Variants.lookup (V.set index (some (vs.map Value.toBC))) index =
+              some (vs.map Value.toBC) := BC.Variants.lookup_set_self (by omega)
+          simp only [Value.Endable]
+          refine ⟨fun w hw => ?_, fun m ws hm hlkm k hk =>
+            hinv m ws (by rw [BC.Variants.lookup_set_ne hm]; exact hlkm) k hk⟩
+          obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
+          have hi' : i < (vs.map Value.toBC).length := by
+            simpa only [List.length_map] using hi
+          apply ih (sizeOf vs[i]) ?_ (Values.WellFormed.get hwf.2.2 i hi) ?_ rfl
+          · have hlt := Values.getElem_sizeOf_lt vs i hi
+            simp only [Value.variants.sizeOf_spec] at hsize
+            omega
+          · exact (List.getElem_map Value.toBC (h := hi')) ▸ hinv index _ hlk i hi'
       | bot inner τ =>
           cases inner with
           | none => simp only [Value.Endable]
@@ -678,6 +736,30 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
                     omega)
                   (Values.WellFormed.get hvs i hi)
                   (hend _ (List.getElem_mem hi))
+        | variants T index τs vs V =>
+            obtain ⟨T_d, hd, hn, hV, -⟩ := hwf.2.1
+            obtain ⟨-, ⟨T_d', hd', -, hlenV, -⟩, -⟩ :=
+              BC.Ty.WellFormedL.variants_iff.mp hV.toL
+            obtain rfl := hd.unique hd'
+            rw [List.length_set] at hlenV
+            simp only [Value.Endable] at hend
+            obtain ⟨hfields, hothers⟩ := hend
+            simp only [Value.toBC]
+            refine .variants rfl fun m υs hm k hk => ?_
+            by_cases hmi : m = index
+            · subst hmi
+              rw [BC.Variants.lookup_set_self (by omega)] at hm
+              cases hm
+              have hk' : k < vs.length := by simpa only [List.length_map] using hk
+              rw [List.getElem_map]
+              exact ih (by
+                  have hchild := Values.getElem_sizeOf_lt vs k hk'
+                  simp only [Value.variants.sizeOf_spec] at hsize
+                  omega)
+                (Values.WellFormed.get hwf.2.2 k hk')
+                (hfields _ (List.getElem_mem hk'))
+            · rw [BC.Variants.lookup_set_ne hmi] at hm
+              exact hothers m υs hmi hm k hk
         | bot inner τ =>
             simp [Value.toBC]
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hend

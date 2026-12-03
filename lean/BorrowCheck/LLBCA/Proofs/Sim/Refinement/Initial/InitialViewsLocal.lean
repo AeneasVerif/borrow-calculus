@@ -139,6 +139,13 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro i hi
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem (show i < vs.length by omega))
       exact (hr.forall₂.get (by omega) hi).forgettable (hf i (by omega))
+  | @variants Α inside v T n τs vs V hv hf hbc =>
+      subst v
+      obtain ⟨ds, rfl, hr⟩ := h.invert
+      have hlen' := hr.forall₂.length_eq
+      refine .variants rfl (fun i hi => ?_) hbc
+      have hsize := List.sizeOf_lt_of_mem (List.getElem_mem (show i < vs.length by omega))
+      exact (hr.forall₂.get (by omega) hi).forgettable (hf i (by omega))
   | @bot Α inside v c τ hv =>
       subst v
       cases c with
@@ -233,6 +240,10 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨ds, rfl, hr⟩ := h.invert
       obtain ⟨es, rfl, hr'⟩ := h'.invert
       exact ⟨rfl, hr.trans hD hr' hw.2.1⟩
+  | variants T n τs cs V =>
+      obtain ⟨ds, rfl, hr⟩ := h.invert
+      obtain ⟨es, rfl, hr'⟩ := h'.invert
+      exact ⟨rfl, hr.trans hD hr' hw.2.2⟩
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov =>
       cases ov with
       | none =>
@@ -268,6 +279,11 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨e, rfl, hr'⟩ := h'.invert
       exact ⟨rfl, hr.trans hD hr' hw.1⟩
 termination_by sizeOf v
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf <;> omega
 
 theorem InitialViewsList.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {vs ms ws : List Value}
@@ -288,6 +304,12 @@ theorem InitialViewsList.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           | cons w ws =>
               exact ⟨h.1.trans hD h'.1 hw.1, h.2.trans hD h'.2 hw.2⟩
 termination_by sizeOf vs
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf
+    omega
 end
 
 theorem InitialViewsList.set_both
@@ -404,6 +426,12 @@ theorem InitialViews.write
       obtain ⟨child, hg, hc⟩ := hfields.lookup hget
       obtain ⟨out, hw', hr⟩ := ih hc hnew
       exact ⟨_, .fieldAdt rfl hg rfl rfl hw', rfl, hfields.set_both hr⟩
+  | fieldVariants hv hget hPi hout hw ih =>
+      subst_vars
+      obtain ⟨ws, rfl, hfields⟩ := h.invert
+      obtain ⟨child, hg, hc⟩ := hfields.lookup hget
+      obtain ⟨out, hw', hr⟩ := ih hc hnew
+      exact ⟨_, .fieldVariants rfl hg rfl rfl hw', rfl, hfields.set_both hr⟩
   | ifThenElse hv hPi hout hw ih =>
       subst_vars
       obtain ⟨child, rfl, hc⟩ := h.invert

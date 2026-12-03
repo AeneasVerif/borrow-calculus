@@ -153,6 +153,8 @@ theorem assign_sim_realization_of_namespace
       exact absurd (hs_bc.symm.trans hs') (by simp)
   | matchAdt hs' _ _ _ _ _ _ _ =>
       exact absurd (hs_bc.symm.trans hs') (by simp)
+  | matchVariants hs' _ _ _ _ _ _ _ =>
+      exact absurd (hs_bc.symm.trans hs') (by simp)
   | @loop _ _ _ _ _ _ _ _ hs' _ _ _ _ _ _ =>
       exact absurd (hs_bc.symm.trans hs') (by simp)
   | call hs' =>

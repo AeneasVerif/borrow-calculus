@@ -30,6 +30,12 @@ theorem Ty.mapOptLifetimes_shiftLft (g : Option Lifetime → Option Lifetime)
       (τ.mapOptLifetimes g).shiftLft c)
     (motive_2 := fun τs => ∀ c, (τs.map (Ty.shiftLft c)).map (Ty.mapOptLifetimes g) =
       (τs.map (Ty.mapOptLifetimes g)).map (Ty.shiftLft c))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ c, (υs.map (Ty.shiftLft c)).map
+                            (Ty.mapOptLifetimes g) =
+      (υs.map (Ty.mapOptLifetimes g)).map (Ty.shiftLft c))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ c, (υs.map (Ty.shiftLft c)).map
+                              (Ty.mapOptLifetimes g) =
+      (υs.map (Ty.mapOptLifetimes g)).map (Ty.shiftLft c))
     (t := τ)
   case lit | var | symbolic =>
     intros
@@ -71,10 +77,22 @@ theorem Ty.mapOptLifetimes_shiftLft (g : Option Lifetime → Option Lifetime)
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ c
     simp only [Ty.shiftLft, Ty.mapOptLifetimes, ih₀, ih₁]
+  case variants =>
+    intro T τs V ih ihV c
+    rw [Ty.shiftLft_variants, Ty.mapOptLifetimes_variants, Ty.mapOptLifetimes_variants,
+      Ty.shiftLft_variants, ih c, Variants.map_optMap_comm fun υs hυs => ihV υs hυs c]
   case nil => intro c; rfl
   case cons =>
     intro τ τs ih ihs c
     simp only [List.map_cons, ih, ihs]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 theorem Ty.WellFormedL.cons_transport {D : DeclCtx} {δ : TyVarCtx}
     {T : String} {n : Nat}

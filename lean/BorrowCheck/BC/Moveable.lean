@@ -119,6 +119,12 @@ inductive Ty.Moveable (D : DeclCtx) (Δ : TyVarCtx) : Ty → Prop where
       Moveable D Δ τ₀ →
       Moveable D Δ τ₁ →
       Moveable D Δ v
+  /-- Moveable-Variants -/
+  | variants : ∀ {v : Ty} {T : String} {τs : List Ty} {V : List (Option (List Ty))},
+      v = .variants T τs V →
+      (∀ n υs, Variants.lookup V n = some υs →
+        ∀ k (hk : k < υs.length), Moveable D Δ υs[k]) →
+      Moveable D Δ v
 
 /-! ### DocGen annotations -/
 attribute [docRule "Literal"] Ty.Moveable.lit
@@ -137,6 +143,7 @@ attribute [docRule "SharedLoan"] Ty.Moveable.shrLoan
 attribute [docRule "ReservedLoan"] Ty.Moveable.resLoan
 attribute [docRule "Symbolic"] Ty.Moveable.symbolic
 attribute [docRule "IfThenElse"] Ty.Moveable.ifThenElse
+attribute [docRule "Variants"] Ty.Moveable.variants
 
 end BorrowCheck.BC
 

@@ -49,7 +49,7 @@ private theorem BC.Ty.EndLifetimes.shrBorrow_none_left
   | shrLoanLive hsource htarget hnot hinner => cases hsource
   | box hsource htarget hinner => cases hsource
   | bot hsource htarget => cases hsource
-  | adt =>
+  | adt | variants =>
       simp only [reduceCtorEq] at *
   | cons =>
       simp only [reduceCtorEq] at *
@@ -87,7 +87,7 @@ private theorem BC.Ty.EndLifetimes.mutLoan_none_left
   | shrLoanLive hsource htarget hnot hinner => cases hsource
   | box hsource htarget hinner => cases hsource
   | bot hsource htarget => cases hsource
-  | adt =>
+  | adt | variants =>
       simp only [reduceCtorEq] at *
   | cons =>
       simp only [reduceCtorEq] at *
@@ -125,7 +125,7 @@ theorem BC.Ty.EndLifetimes.mutBorrow_none_left
   | shrLoanLive hsource htarget hnot hinner => cases hsource
   | box hsource htarget hinner => cases hsource
   | bot hsource htarget => cases hsource
-  | adt =>
+  | adt | variants =>
       simp only [reduceCtorEq] at *
   | cons =>
       simp only [reduceCtorEq] at *
@@ -471,6 +471,27 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
         simp only [Value.alphaAt, hlookup]
         exact hwalk
       · exact Or.inr (Or.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
+  | fieldVariants hv hlookup hP _ ih =>
+      intro Α π hbase hwf
+      subst hv
+      subst hP
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      subst hget
+      have hchild :=
+        hbase.append (Read.fieldVariants rfl hlookup rfl (Read.base rfl rfl))
+      rcases ih hchild (Values.WellFormed.get hwf.2.2 _ hi) with
+        ⟨P_src, hwalk⟩ | hrestart | hfroz
+      · rw [← path_append_cons]
+        refine Or.inl ⟨_, OuterSharedLoans.fieldVariants (Q := P_src) rfl hlookup rfl ?_⟩
+        simp only [Value.alphaAt, hlookup]
+        exact hwalk
+      · obtain ⟨π_src, v_src, P_src, hsrc, hwalk⟩ := hrestart
+        refine Or.inr (Or.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
+        rw [← path_append_cons]
+        simp only [Value.alphaAt, hlookup]
+        exact hwalk
+      · exact Or.inr (Or.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
 
 /-- `Env.alphaAt` is realized by an `OuterSharedLoans` walk: the index the
     well-formedness descent reaches at `π` is the one the walk that never
@@ -574,6 +595,7 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | box htarget _ => simp at htarget
   | adt htarget _ _ _ _ _ _ _ => simp at htarget
   | bot htarget => simp at htarget
+  | variants htarget _ _ => simp at htarget
 
 private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {β₀ β : Lifetime} {v : Value}
@@ -608,6 +630,7 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | box htarget _ => simp at htarget
   | adt htarget _ _ _ _ _ _ _ => simp at htarget
   | bot htarget => simp at htarget
+  | variants htarget _ _ => simp at htarget
 
 def ShrBorrowEndResult
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
@@ -1471,7 +1494,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
           | shrLoanLive hsource _ _ _ => cases hsource
           | box hsource _ _ => cases hsource
           | bot hsource _ => cases hsource
-          | adt => simp only [reduceCtorEq] at *
+          | adt | variants => simp only [reduceCtorEq] at *
           | cons => simp_all)
     obtain ⟨hwf₁, hnosb₁⟩ :=
       Env.cyclicPairCreated_wellFormed

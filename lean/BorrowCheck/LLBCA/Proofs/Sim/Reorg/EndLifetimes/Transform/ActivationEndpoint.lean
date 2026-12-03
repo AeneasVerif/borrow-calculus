@@ -31,7 +31,7 @@ theorem Write.activationEndpoint_eq {source target old new : Value} {P : PathEle
   | virtualMutLoan hs hp ht hi | fakeMutLoan hs hp ht hi
   | activatedResBorrow hs hp ht hi | activatedResLoan hs hp ht hi | bot hs hp ht hi
   | deadShrBorrow hs hp ht hi | deadMutBorrow hs hp ht hi
-  | fieldTuple hs hg hp ht hi | fieldAdt hs hg hp ht hi =>
+  | fieldTuple hs hg hp ht hi | fieldAdt hs hg hp ht hi | fieldVariants hs hg hp ht hi =>
       subst source
       subst target
       rfl
@@ -42,7 +42,7 @@ theorem Value.activationEndpoint_loanId {v w : Value}
     intro v
     cases v with
     | ifThenElse => rfl
-    | lit | var | tuple | box | adt | bot | mutLoan | mutBorrow | deadMutBorrow
+    | lit | var | tuple | box | adt | variants | bot | mutLoan | mutBorrow | deadMutBorrow
     | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
     | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
     | activatedResLoan | cyclicResLoan | fnPtr => rfl
@@ -54,7 +54,7 @@ theorem Value.activationEndpoint_borrowId {v w : Value}
     intro v
     cases v with
     | ifThenElse => rfl
-    | lit | var | tuple | box | adt | bot | mutLoan | mutBorrow | deadMutBorrow
+    | lit | var | tuple | box | adt | variants | bot | mutLoan | mutBorrow | deadMutBorrow
     | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
     | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
     | activatedResLoan | cyclicResLoan | fnPtr => rfl
@@ -67,7 +67,7 @@ theorem Value.activationEndpoint_mutLoan {v : Value} {vis : Bool} {k : LoanId}
   cases v with
   | ifThenElse => cases he
   | mutLoan => exact Option.some.inj he
-  | lit | var | tuple | box | adt | bot | mutBorrow | deadMutBorrow
+  | lit | var | tuple | box | adt | variants | bot | mutBorrow | deadMutBorrow
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
   | activatedResLoan | cyclicResLoan | fnPtr => simp only [activationEndpoint, Option.some.injEq, reduceCtorEq] at he
@@ -83,7 +83,7 @@ theorem Value.activationEndpoint_mutBorrow {v c : Value} {k : LoanId}
         Value.bot.injEq, true_and] at he
       obtain ⟨rfl, rfl, rfl, rfl, rfl, hc⟩ := he
       exact ⟨_, rfl, hc⟩
-  | lit | var | tuple | box | adt | bot | mutLoan | deadMutBorrow
+  | lit | var | tuple | box | adt | variants | bot | mutLoan | deadMutBorrow
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
   | activatedResLoan | cyclicResLoan | fnPtr => simp only [activationEndpoint, Option.some.injEq, reduceCtorEq] at he
@@ -95,7 +95,7 @@ theorem Value.activationEndpoint_cyclicMutLoan {v : Value} {vis : Bool} {k : Loa
   cases v with
   | ifThenElse => cases he
   | cyclicMutLoan => exact Option.some.inj he
-  | lit | var | tuple | box | adt | bot | mutLoan | mutBorrow | deadMutBorrow
+  | lit | var | tuple | box | adt | variants | bot | mutLoan | mutBorrow | deadMutBorrow
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
   | activatedResLoan | cyclicResLoan | fnPtr => simp only [activationEndpoint, Option.some.injEq, reduceCtorEq] at he
@@ -111,7 +111,7 @@ theorem Value.activationEndpoint_cyclicMutBorrow {v c : Value} {k : LoanId}
         Value.bot.injEq, true_and] at he
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, hc⟩ := he
       exact ⟨_, rfl, hc⟩
-  | lit | var | tuple | box | adt | bot | mutLoan | mutBorrow | deadMutBorrow
+  | lit | var | tuple | box | adt | variants | bot | mutLoan | mutBorrow | deadMutBorrow
   | cyclicMutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
   | activatedResLoan | cyclicResLoan | fnPtr => simp only [activationEndpoint, Option.some.injEq, reduceCtorEq] at he
@@ -127,7 +127,7 @@ theorem Value.activationEndpoint_resLoan {v c : Value} {res vis : Bool} {k : Loa
         Value.bot.injEq, true_and] at he
       obtain ⟨rfl, rfl, rfl, rfl, rfl, hc, rfl, rfl, rfl, rfl, rfl⟩ := he
       exact ⟨_, rfl, hc⟩
-  | lit | var | tuple | box | adt | bot | mutLoan | mutBorrow | deadMutBorrow
+  | lit | var | tuple | box | adt | variants | bot | mutLoan | mutBorrow | deadMutBorrow
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
   | activatedResLoan | cyclicResLoan | fnPtr => simp only [activationEndpoint, Option.some.injEq, reduceCtorEq] at he
@@ -139,7 +139,7 @@ theorem Value.activationEndpoint_resBorrow {v : Value} {res_b_i : Bool} {k : Loa
   cases v with
   | ifThenElse => cases he
   | resBorrow => exact Option.some.inj he
-  | lit | var | tuple | box | adt | bot | mutLoan | mutBorrow | deadMutBorrow
+  | lit | var | tuple | box | adt | variants | bot | mutLoan | mutBorrow | deadMutBorrow
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | activatedResBorrow | cyclicResBorrow | resLoan
   | activatedResLoan | cyclicResLoan | fnPtr => simp only [activationEndpoint, Option.some.injEq, reduceCtorEq] at he
@@ -155,7 +155,7 @@ theorem Value.activationEndpoint_cyclicResLoan {v c : Value} {vis : Bool} {k : L
         Value.bot.injEq, true_and] at he
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, hc⟩ := he
       exact ⟨_, rfl, hc⟩
-  | lit | var | tuple | box | adt | bot | mutLoan | mutBorrow | deadMutBorrow
+  | lit | var | tuple | box | adt | variants | bot | mutLoan | mutBorrow | deadMutBorrow
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
   | activatedResLoan | fnPtr => simp only [activationEndpoint, Option.some.injEq, reduceCtorEq] at he
@@ -167,7 +167,7 @@ theorem Value.activationEndpoint_cyclicResBorrow {v : Value} {k : LoanId}
   cases v with
   | ifThenElse => cases he
   | cyclicResBorrow => exact Option.some.inj he
-  | lit | var | tuple | box | adt | bot | mutLoan | mutBorrow | deadMutBorrow
+  | lit | var | tuple | box | adt | variants | bot | mutLoan | mutBorrow | deadMutBorrow
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resBorrow | activatedResBorrow | resLoan
   | activatedResLoan | cyclicResLoan | fnPtr => simp only [activationEndpoint, Option.some.injEq, reduceCtorEq] at he

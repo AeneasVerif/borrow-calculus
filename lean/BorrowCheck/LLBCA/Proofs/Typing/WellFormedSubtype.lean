@@ -11,6 +11,7 @@
 -/
 module
 
+public import BorrowCheck.LLBCA.Proofs.Typing.VariantsTransport
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
@@ -541,6 +542,107 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
       have hsub := hhas _ rfl k hk hk''
       simp only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem_map]
       exact (BC.Subtype.mono hΓΓ' hsub).retarget_alpha hret
+  case variants =>
+    intro Α Λ v v' T T_d n τs τs' vs vs' V V' σ hv hv' hT₀ hlenτ₀ harity₀ hτs₀ hVV₀ hV'₀
+      hnone' hincl₀ hlenμ₀ hμ₀ hσ₀ hlnew₀ hcnew₀ hlen hfieldsub ih Αw hret hwf
+    subst v; subst v'
+    obtain ⟨hnone, ⟨Td, hd, hn, hV, hf⟩, hvsWf⟩ := hwf
+    obtain rfl : T_d = Td := hT₀.unique hd
+    subst hσ₀
+    have hV' := BC.Ty.WellFormed.variants_subtype_retarget hD hV hT₀ hn hnone hlenτ₀ hτs₀ hVV₀
+      hlenμ₀ hμ₀ hlnew₀ hcnew₀
+    obtain ⟨hh, hcl⟩ := hV.variants_header hd
+    obtain ⟨hh', hcl'⟩ := hV'.variants_header hd
+    have hshapes : τs.map BC.Ty.shape = τs'.map BC.Ty.shape := by
+      refine List.ext_getElem (by simp [hlenτ₀]) fun i hi hi' => ?_
+      simp only [List.getElem_map]
+      exact (hτs₀ i (by simpa using hi)).toShape
+    have hvs'Wf : Values.WellFormed D Δ Γ' Αw vs' true :=
+      Values.WellFormed.of_get (fun k hk =>
+        ih k (by omega) Αw hret (Values.WellFormed.get hvsWf k (by omega)))
+    refine ⟨hnone', ⟨T_d, hd, hn, hV', fun τf he => ?_⟩, hvs'Wf⟩
+    subst τf
+    exact Values.fields_retarget hD hd hh hh' hshapes hcl hcl' (hf _ rfl) hlen
+      (fun i hi _ => ((hfieldsub i hi).weak_compat hD
+        ((Values.WellFormed.get hvsWf i hi).weak hD)).2)
+  case consVariants =>
+    intro Α Λ v v' T T_d n τs vs vs' V hv hv' hT hn hV hnone hlen hfieldsub ih Αw hret hwf
+    subst v; subst v'
+    obtain ⟨⟨Td, hd, -, -, hτlen, -, hctor⟩, hvsWf, hargs⟩ := hwf
+    obtain rfl := hd.unique hT
+    simp only [Option.getD_none] at hctor
+    obtain ⟨hlenf, hcompat, -⟩ := hctor _ rfl
+    have hVwf := BC.Ty.WellFormed.variants_singleton_decl hD hd hτlen.symm hargs hV.symm hnone hn
+    obtain ⟨hh, hcl⟩ := hVwf.variants_header hd
+    have hvs'Wf : Values.WellFormed D Δ Γ' Αw vs' true :=
+      Values.WellFormed.of_get (fun k hk =>
+        ih k (by omega) Αw hret (Values.WellFormed.get hvsWf k (by omega)))
+    refine ⟨hnone n, ⟨Td, hd, hn, hVwf, fun τf he => ?_⟩, hvs'Wf⟩
+    subst τf
+    exact Values.fields_retarget hD hd hh hh rfl hcl hcl ⟨hlenf, hcompat⟩ hlen
+      (fun i hi _ => ((hfieldsub i hi).weak_compat hD
+        ((Values.WellFormed.get hvsWf i hi).weak hD)).2)
+  case variantsCons =>
+    intro Α Λ v v' T T_d n τs vs vs' V hv hv' hT hn hV hlen hfieldsub ih Αw hret hwf
+    subst v; subst v'
+    obtain ⟨-, ⟨Td, hd, hn₀, hVwf, hf⟩, hvsWf⟩ := hwf
+    obtain rfl := hd.unique hT
+    obtain ⟨-, ⟨T_d', hd', hτlen, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+    obtain rfl := hd.unique hd'
+    obtain ⟨hh, hcl⟩ := hVwf.variants_header hd
+    have hvs'Wf : Values.WellFormed D Δ Γ' Αw vs' true :=
+      Values.WellFormed.of_get (fun k hk =>
+        ih k (by omega) Αw hret (Values.WellFormed.get hvsWf k (by omega)))
+    refine ⟨⟨Td, hd, by simp, by simp, hτlen.symm, hn, ?_⟩, hvs'Wf,
+      fun t ht => hVwf.variants_inv.1 t ht⟩
+    simp only [Option.getD_none]
+    intro τf he
+    subst τf
+    obtain ⟨hlenf, hcompat⟩ := Values.fields_retarget hD hd hh hh rfl hcl hcl (hf _ rfl) hlen
+      (fun i hi _ => ((hfieldsub i hi).weak_compat hD
+        ((Values.WellFormed.get hvsWf i hi).weak hD)).2)
+    exact ⟨hlenf, hcompat, fun hc => by cases hc⟩
+  case variantsAdt =>
+    intro Α Λ v v' T T_d n τs τs' αs' σ vs vs' V hv hv' hlenτ hcompatτ hlen hfieldsub hT hα
+      hn hσ htyped ih Αw hret hwf
+    subst v; subst v'
+    obtain ⟨-, ⟨Td, hd, hn₀, hVwf, hf⟩, hvsWf⟩ := hwf
+    obtain rfl := hd.unique hT
+    obtain ⟨-, ⟨T_d', hd', hτlen', -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+    obtain rfl := hd.unique hd'
+    obtain ⟨hh, hcl⟩ := hVwf.variants_header hd
+    have hargs' : ∀ τ ∈ τs', BC.Ty.WellFormed D Δ.toBC τ := by
+      intro τ hτ
+      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+      exact (hcompatτ j (by omega)).wf_fwd hD (hVwf.variants_inv.1 _ (List.getElem_mem (by omega)))
+    have hh' : (BC.Ty.adt T (αs'.map BC.LftVar.ofOpt) τs').WellFormedL D Δ.toBC :=
+      BC.Ty.WellFormedL.adt_iff.mpr
+        ⟨⟨Td, hd, by simpa using hα.symm, by omega⟩, fun t h => (hargs' t h).toL⟩
+    have hshapes : τs.map BC.Ty.shape = τs'.map BC.Ty.shape := by
+      apply List.ext_getElem
+      · simpa only [List.length_map] using hlenτ
+      · intro j hj hj'
+        simpa only [List.getElem_map] using (hcompatτ j (by simpa using hj)).toShape
+    have hvs'Wf : Values.WellFormed D Δ Γ' Αw vs' true :=
+      Values.WellFormed.of_get (fun k hk =>
+        ih k (by omega) Αw hret (Values.WellFormed.get hvsWf k (by omega)))
+    refine ⟨⟨Td, hd, by simp, fun as he => ?_, by omega, hn, ?_⟩, hvs'Wf, hargs'⟩
+    · cases he
+      exact hα
+    · simp only [Option.getD_some]
+      intro τf he
+      subst τf
+      obtain ⟨hlenf, hcompat⟩ := Values.fields_retarget hD hd hh hh' hshapes hcl
+        (fun t h => (hargs' t h).closed) (hf _ rfl) hlen
+        (fun i hi _ => ((hfieldsub i hi).weak_compat hD
+          ((Values.WellFormed.get hvsWf i hi).weak hD)).2)
+      refine ⟨hlenf, hcompat, fun _ k hk hk' => ?_⟩
+      subst hσ
+      have hk'' : k < (Td.ctor n).fields.length := by
+        simpa only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.length_map] using hk'
+      have hsub := htyped k hk hk''
+      simp only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem_map]
+      exact (BC.Subtype.mono hΓΓ' hsub).retarget_alpha hret
   case lit => intros; trivial
   case resLoan =>
     intro Α Λ v v' c c' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
@@ -644,6 +746,7 @@ theorem Value.WellFormed.subtype_of_le_retarget {Δ : TyVarCtx}
   case box => intros; trivial
   case bot => intros; trivial
   case adt => intros; trivial
+  case variants => intros; trivial
   case ifThenElse => intros; trivial
 
 /-- **LLBCα subtyping preserves well-formedness, in the permissive mode.**

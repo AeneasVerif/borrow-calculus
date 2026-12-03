@@ -117,6 +117,13 @@ theorem substLifetimes_fixed {ρ : Lifetime → Lifetime} :
       simp only [BC.Ty.fullLifetimes, Finset.mem_union, or_imp, forall_and] at h
       have ht := map_fixed (fun τ hτ => ihs τ hτ (fullLifetimes_support_of_mem h.1.2 hτ))
       simp only [BC.Ty.substLifetimes, constraints_fixed h.1.1, ht, ih h.2]
+  | variants T τs V ihτ ihV =>
+      intro h
+      have ht := map_fixed (fun τ hτ => ihτ τ hτ (fullLifetimes_support_of_mem
+        (fun α hα => h α (BC.Ty.mem_fullLifetimes_variants.mpr (Or.inl hα))) hτ))
+      rw [BC.Ty.substLifetimes_variants, ht, BC.Variants.map_optMap_id fun υs hυs =>
+        map_fixed fun υ hυ => ihV υs hυs υ hυ fun α hα =>
+          h α (BC.Ty.mem_fullLifetimes_variants.mpr (Or.inr ⟨υs, hυs, υ, hυ, hα⟩))]
 
 theorem substLifetimes_subst_comm {σ : BC.RenSubst} {ρ ρ' : Lifetime → Lifetime}
     (hcomm : ∀ α, ρ' (σ.applyLft α) = σ.applyLft (ρ α))
@@ -181,6 +188,14 @@ theorem substLifetimes_subst_comm {σ : BC.RenSubst} {ρ ρ' : Lifetime → Life
         ih hcomm' hvars', Function.comp_def, hrename hcomm]
       exact congrArg (BC.Ty.fnPtr n _ · _)
         (List.map_congr_left (fun τ' hτ' => ihs τ' hτ' hcomm' hvars'))
+  | variants T τs V ihτ ihV =>
+      rw [BC.Ty.subst_variants, BC.Ty.substLifetimes_variants, BC.Ty.substLifetimes_variants,
+        BC.Ty.subst_variants, BC.Variants.map_optMap_comm fun υs h => by
+          simp only [List.map_map]
+          exact List.map_congr_left fun υ hυ => ihV υs h υ hυ hcomm hvars]
+      simp only [List.map_map]
+      exact congrArg (BC.Ty.variants T · _)
+        (List.map_congr_left (fun τ hτ => ihτ τ hτ hcomm hvars))
 
 end BorrowCheck.LLBCA.Call
 

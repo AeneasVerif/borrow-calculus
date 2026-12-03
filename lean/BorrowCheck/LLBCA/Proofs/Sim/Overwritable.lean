@@ -200,6 +200,17 @@ theorem Forgettable.overwritable_of_wellFormed
             exact ih (by simp only [Value.adt.sizeOf_spec] at hsize; omega)
               (Values.WellFormed.get hwf.2.1 i hi) (hal.read hread)
               (hc.read_without_cycle hread (by simp)) (hr.append hread) (hfields i hi)
+        | @variants _ _ _ Τ n τs vs V hv hfields _ =>
+            subst hv
+            refine .variants rfl ?_
+            intro w hw
+            obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+            have hread : Read (.variants Τ n τs vs V) _ vs[i] :=
+              .fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)
+            have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+            exact ih (by simp only [Value.variants.sizeOf_spec] at hsize; omega)
+              (Values.WellFormed.get hwf.2.2 i hi) (hal.read hread)
+              (hc.read_without_cycle hread (by simp)) (hr.append hread) (hfields i hi)
         | bot hv =>
             rename_i ov τ
             subst hv
@@ -270,6 +281,15 @@ theorem Moveable.overwritable_of_closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
       have hread : Read (.adt T n cons αs τs vs) _ vs[k] :=
         .fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)
+      exact ih _ hw (hc.read_without_cycle hread (by simp))
+  | @variants _ _ T n τs vs V hv _ ih =>
+      subst hv
+      intro hc
+      refine .variants rfl ?_
+      intro w hw
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
+      have hread : Read (.variants T n τs vs V) _ vs[k] :=
+        .fieldVariants rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)
       exact ih _ hw (hc.read_without_cycle hread (by simp))
   | mutBorrow hv => intro _; exact .mutBorrow hv
   | @deadMutBorrow _ _ α τ_p_0 τ_p τ_c_0 τ_c ov hv _ ih =>

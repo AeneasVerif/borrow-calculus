@@ -212,6 +212,10 @@ private theorem unbox_placeEval {Γ : BC.LftCtx} {v : Value} {Ω : Env}
       intro ρ hρ
       obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.field _]) (by rw [boxedHeadPath_append, hρ])
       exact ⟨ρ', he, .fieldAdt hv hg hP hp'⟩
+  | fieldVariants hv hg hP hp ih =>
+      intro ρ hρ
+      obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.field _]) (by rw [boxedHeadPath_append, hρ])
+      exact ⟨ρ', he, .fieldVariants hv hg hP hp'⟩
 
 private theorem boxedHeadPath_prefix {π ρ : Path}
     (h : Path.IsPrefix (boxedHeadPath π) (boxedHeadPath ρ)) : Path.IsPrefix π ρ := by
@@ -333,7 +337,7 @@ theorem EvalStmt.free_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
         (by simpa only [Value.toBC] using hc.symm) hw
       exact hwhole.unbox
   | abort he | nop he | «return» he | «break» he | «continue» he | assign he | assignAbort he
-  | switchBranch he | switchFallback he | switchSymbolic he | «match» he
+  | switchBranch he | switchFallback he | switchSymbolic he | «match» he | matchVariants he
   | loopOutOfFuel he | loopContinue he | loopExit he | callOutOfFuel he
   | callBodyReturn he | callBodyStop he | callPtrOutOfFuel he | callPtrBodyReturn he
   | callPtrBodyStop he => cases he

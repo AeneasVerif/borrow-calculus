@@ -193,6 +193,49 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
         exact (hgood _ (by omega) (by omega) (by omega) hi).2.2.2.2.2 hread
     | _ => simp only [reduceCtorEq] at *
 
+/-- A physically reached set of variants becomes its actual constructor
+    application (`Subtype-Variants-Cons`, dropping the other variants), with the
+    same field values: the BC image `T.C_c⟨τs⟩ tobc(vs)` is the branch entry of
+    `Eval-Match-Variants`. -/
+theorem Value.retargetVariantsCons {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {Α : BC.LftSet} {π : Path}
+    {T : String} {c : Nat} {τs : List BC.Ty} {vs : List Value}
+    {V : List (Option (List BC.Ty))} (hD : D.WellFormed)
+    (hΩ : Env.WellFormedAndLive D Δ Γ Ω)
+    (hr : EnvRead Ω π (.variants T c τs vs V))
+    (hwf : Value.WellFormed D Δ Γ Α (.variants T c τs vs V)) :
+    Value.Retargets D Δ Γ Α Ω Ω.loanSet (.variants T c τs vs V)
+      (.cons T c τs (vs.map Value.toBC)) := by
+  have hal := hΩ.allLive_of_envRead hr
+  obtain ⟨-, ⟨T_d, hd, hn, hVwf, hf⟩, hvsWf⟩ := hwf
+  obtain ⟨-, ⟨T_d', hd', hτlen, hlenV, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+  obtain rfl := hd.unique hd'
+  rw [List.length_set] at hlenV
+  have hwf_out : Value.WellFormed D Δ Γ Α (.adt T c true none τs vs) := by
+    refine ⟨⟨T_d, hd, by simp, by simp, hτlen.symm, hn, ?_⟩, hvsWf,
+      fun t ht => hVwf.variants_inv.1 t ht⟩
+    simp only [Option.getD_none]
+    intro τf he
+    obtain ⟨hlenf, hcompat⟩ := hf τf he
+    exact ⟨hlenf, hcompat, fun hc => by cases hc⟩
+  refine ⟨.adt T c true none τs vs,
+    .variantsCons rfl rfl hd hn hlenV.symm rfl (fun _ _ => .refl rfl),
+    by simp only [Value.toBC], hal.1, hwf_out, hwf_out.mutLoanLinked, ?_, ?_⟩
+  · intro Q ℓ α₀ α τ_p_0 τ_p v_c hread
+    cases hread with
+    | fieldAdt hv hlookup hQ hread =>
+        injection hv
+        subst_vars
+        exact hΩ.mutBorrowLinked_of_envRead hr (Read.fieldVariants rfl hlookup rfl hread)
+    | _ => simp only [reduceCtorEq] at *
+  · intro Q ℓ α₀ τ₀ α τ hread
+    cases hread with
+    | fieldAdt hv hlookup hQ hread =>
+        injection hv
+        subst_vars
+        exact hΩ.sharedBorrowLinked_of_envRead hr (Read.fieldVariants rfl hlookup rfl hread)
+    | _ => simp only [reduceCtorEq] at *
+
 end BorrowCheck.LLBCA
 
 end

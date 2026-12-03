@@ -40,7 +40,9 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | lit hv | var hv | tuple hv | mutLoan hv | mutBorrow hv | deadMutBorrow hv | cyclicMutLoan hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv
       | deadShrBorrow hv | box hv | adt hv | bot hv | resLoan hv | resBorrow hv
-      | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
+      | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+          | fnPtr hv
+      | variants hv => cases hv
   | var hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := hwf.wellFormed_read henv
@@ -54,7 +56,9 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | lit hv | tuple hv | mutLoan hv | mutBorrow hv | deadMutBorrow hv | cyclicMutLoan hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv
       | deadShrBorrow hv | box hv | adt hv | bot hv | resLoan hv | resBorrow hv
-      | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
+      | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+          | fnPtr hv
+      | variants hv => cases hv
   | derefBox hv hp hi ih =>
       subst_vars
       cases hf with
@@ -63,7 +67,9 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | lit hv | var hv | tuple hv | mutLoan hv | mutBorrow hv | deadMutBorrow hv | cyclicMutLoan hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv
       | deadShrBorrow hv | adt hv | bot hv | resLoan hv | resBorrow hv
-      | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
+      | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+          | fnPtr hv
+      | variants hv => cases hv
   | derefMutBorrow hv hp hi ih =>
       subst_vars
       cases hf with
@@ -75,7 +81,9 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv
       | deadShrBorrow hv | adt hv | bot hv | resLoan hv | resBorrow hv
-      | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
+      | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+          | fnPtr hv
+      | variants hv => cases hv
   | cyclicMutBorrow hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := hwf.wellFormed_read henv
@@ -90,7 +98,9 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
       | mutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv
       | deadShrBorrow hv | adt hv | bot hv | resLoan hv | resBorrow hv
-      | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
+      | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+          | fnPtr hv
+      | variants hv => cases hv
   | virtualMutLoan hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := hwf.wellFormed_read henv
@@ -103,7 +113,9 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
       | mutBorrow hv | virtualMutLoan hv | cyclicMutBorrow hv | shrLoan hv | shrBorrow hv
       | deadShrBorrow hv | adt hv | bot hv | resLoan hv | resBorrow hv
-      | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
+      | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+          | fnPtr hv
+      | variants hv => cases hv
   | bot hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := hwf.wellFormed_read henv
@@ -131,7 +143,9 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
       | mutBorrow hv | virtualMutLoan hv | cyclicMutBorrow hv | fakeMutLoan hv | shrBorrow hv
       | deadShrBorrow hv | adt hv | bot hv | resLoan hv | resBorrow hv
-      | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
+      | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+          | fnPtr hv
+      | variants hv => cases hv
   | resLoan hv hp hi ih =>
       subst_vars
       cases hf with
@@ -142,7 +156,9 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
       | mutBorrow hv | virtualMutLoan hv | cyclicMutBorrow hv | fakeMutLoan hv | shrBorrow hv
       | deadShrBorrow hv | adt hv | bot hv | shrLoan hv | resBorrow hv
-      | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
+      | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+          | fnPtr hv
+      | variants hv => cases hv
   | cyclicResLoan hv hp hi ih =>
       subst_vars
       exact ih (henv.append (.cyclicResLoan rfl rfl (.base rfl rfl))) (hwf.crlCurrentForgettable henv)
@@ -155,7 +171,8 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
       | mutBorrow hv | virtualMutLoan hv | cyclicMutBorrow hv | fakeMutLoan hv | shrBorrow hv
       | deadShrBorrow hv | adt hv | bot hv | shrLoan hv | resBorrow hv
-      | resLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
+      | resLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv
+      | variants hv => cases hv
   | activatedResBorrow hv hp hi ih =>
       subst_vars
       cases hf with
@@ -165,7 +182,8 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
       | mutBorrow hv | virtualMutLoan hv | cyclicMutBorrow hv | fakeMutLoan hv | shrBorrow hv
       | deadShrBorrow hv | adt hv | bot hv | shrLoan hv | resBorrow hv
-      | resLoan hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
+      | resLoan hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv
+      | variants hv => cases hv
   | fieldTuple hv hg hp hi ih =>
       subst_vars
       obtain ⟨i, he⟩ := List.getElem?_eq_some_iff.mp hg
@@ -177,7 +195,8 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | lit hv | var hv | activatedResBorrow hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
       | mutBorrow hv | virtualMutLoan hv | cyclicMutBorrow hv | fakeMutLoan hv | shrBorrow hv
       | deadShrBorrow hv | adt hv | bot hv | shrLoan hv | resBorrow hv
-      | resLoan hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
+      | resLoan hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv
+      | variants hv => cases hv
   | fieldAdt hv hg hp hi ih =>
       subst_vars
       obtain ⟨i, he⟩ := List.getElem?_eq_some_iff.mp hg
@@ -189,7 +208,22 @@ theorem Env.WellFormed.read_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       | lit hv | var hv | activatedResBorrow hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
       | mutBorrow hv | virtualMutLoan hv | cyclicMutBorrow hv | fakeMutLoan hv | shrBorrow hv
       | deadShrBorrow hv | tuple hv | bot hv | shrLoan hv | resBorrow hv
-      | resLoan hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
+      | resLoan hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv
+      | variants hv => cases hv
+  | fieldVariants hv hg hp hi ih =>
+      subst_vars
+      obtain ⟨i, he⟩ := List.getElem?_eq_some_iff.mp hg
+      subst he
+      cases hf with
+      | ifThenElse hv => cases hv
+      | variants hv hs hbc =>
+          cases hv
+          exact ih (henv.append (.fieldVariants rfl hg rfl (.base rfl rfl))) (hs _ i)
+      | lit hv | var hv | activatedResBorrow hv | mutLoan hv | box hv | deadMutBorrow hv
+      | cyclicMutLoan hv | mutBorrow hv | virtualMutLoan hv | cyclicMutBorrow hv | fakeMutLoan hv
+      | shrBorrow hv | deadShrBorrow hv | tuple hv | bot hv | shrLoan hv | resBorrow hv
+      | resLoan hv | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv
+      | adt hv => cases hv
 
 theorem Env.WellFormed.crb_base_forgettable_of_closed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {ad : Bool}
@@ -216,7 +250,8 @@ theorem Env.WellFormed.crb_base_forgettable_of_closed
   | lit hv | var hv | tuple hv | mutLoan hv | box hv | deadMutBorrow hv | cyclicMutLoan hv
   | mutBorrow hv | virtualMutLoan hv | cyclicMutBorrow hv | fakeMutLoan hv | shrBorrow hv
   | deadShrBorrow hv | adt hv | bot hv | shrLoan hv | resBorrow hv
-  | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | fnPtr hv =>
+  | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | fnPtr hv
+  | variants hv =>
       cases hv
 
 end BorrowCheck.LLBCA

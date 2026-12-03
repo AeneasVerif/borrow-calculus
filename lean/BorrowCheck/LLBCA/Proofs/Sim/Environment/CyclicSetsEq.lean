@@ -457,6 +457,24 @@ theorem Value.eq_adt_of_eraseCyclicSets {v : Value} {T : String} {n : Nat} {cons
   | .bot none _, h | .bot (some _) _, h =>
       simp [Value.eraseCyclicSets] at h
 
+theorem Value.eq_variants_of_eraseCyclicSets {v : Value} {T : String} {n : Nat}
+    {τs : List BC.Ty} {c : List Value} {V : List (Option (List BC.Ty))}
+    (h : v.eraseCyclicSets = .variants T n τs c V) :
+    ∃ u, v = .variants T n τs u V ∧ Values.eraseCyclicSets u = c := by
+  match v, h with
+  | .variants _ _ _ u _, h =>
+      simp only [Value.eraseCyclicSets, Value.variants.injEq] at h
+      exact ⟨u, by simp only [h], by simp only [h]⟩
+  | .lit .., h | .var .., h | .tuple .., h | .mutLoan .., h | .mutBorrow .., h
+  | .cyclicMutLoan .., h | .cyclicMutBorrow .., h | .virtualMutLoan .., h | .fakeMutLoan .., h
+  | .shrLoan .., h | .shrBorrow .., h | .resBorrow .., h | .activatedResBorrow .., h
+  | .cyclicResBorrow .., h | .resLoan .., h | .activatedResLoan .., h | .cyclicResLoan .., h
+  | .box .., h | .ifThenElse .., h | .deadMutBorrow _ _ _ _ _ none, h
+  | .deadMutBorrow _ _ _ _ _ (some _), h
+  | .deadShrBorrow _ _ _ none, h | .deadShrBorrow _ _ _ (some _), h
+  | .bot none _, h | .bot (some _) _, h | .adt .., h =>
+      simp [Value.eraseCyclicSets] at h
+
 theorem Value.eq_shrBorrow_of_eraseCyclicSets {v : Value} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ : BC.Ty} {α : Option Lifetime} {τ : BC.Ty}
     (h : v.eraseCyclicSets = .shrBorrow ℓ α₀ τ₀ α τ) : v = .shrBorrow ℓ α₀ τ₀ α τ := by
@@ -623,6 +641,13 @@ theorem PlaceEval.cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env} {π π' : Path} {
       obtain ⟨u, hu, hue⟩ := Values.getElem?_eraseCyclicSets hus hi
       obtain ⟨w₁, hp, hw⟩ := ih (hr.child hu) hue
       exact ⟨w₁, .fieldAdt rfl hu hP hp, hw⟩
+  | fieldVariants hs hi hP _ ih =>
+      intro v₁ hr he
+      subst hs
+      obtain ⟨us, rfl, hus⟩ := Value.eq_variants_of_eraseCyclicSets he.symm
+      obtain ⟨u, hu, hue⟩ := Values.getElem?_eraseCyclicSets hus hi
+      obtain ⟨w₁, hp, hw⟩ := ih (hr.child hu) hue
+      exact ⟨w₁, .fieldVariants rfl hu hP hp, hw⟩
 
 /-- Place evaluation from a variable transports along `Env.CyclicSetsEq`. -/
 theorem Place.cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {k : Capa}
@@ -681,6 +706,8 @@ theorem Value.loans_eraseCyclicSets : (v : Value) → v.eraseCyclicSets.loans = 
   | .box v => by
       simp only [Value.eraseCyclicSets, Value.loans, Value.loans_eraseCyclicSets v]
   | .adt _ _ _ _ _ vs => by
+      simp only [Value.eraseCyclicSets, Value.loans, Values.loans_eraseCyclicSets vs]
+  | .variants _ _ _ vs _ => by
       simp only [Value.eraseCyclicSets, Value.loans, Values.loans_eraseCyclicSets vs]
   | .bot (some v) _ => by
       simp only [Value.eraseCyclicSets, Value.loans, Value.loans_eraseCyclicSets v]

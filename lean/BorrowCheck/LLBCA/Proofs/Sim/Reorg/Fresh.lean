@@ -507,6 +507,11 @@ private theorem BC.Ty.AllFrozen.not_mem_lifetimes
       simp only [BC.Ty.lifetimes] at htup
       simp only [BC.Ty.lifetimes, Finset.mem_union, not_or]
       exact ⟨⟨fun hm => hfresh.2.1 (hall.1 α hm), htup⟩, ih hall.2.2⟩
+  | variants T τs V _ ihV =>
+      simp only [BC.Ty.AllFrozen] at hall
+      intro hmem
+      obtain ⟨υs, hυs, υ, hυ, hα⟩ := BC.Ty.mem_lifetimes_variants.mp hmem
+      exact ihV υs hυs υ hυ (hall υs hυs υ hυ) hα
 
 private theorem BC.Ty.AllFrozen.addLive
     {Γ : BC.LftCtx} {α : Lifetime} {τ : BC.Ty}
@@ -549,6 +554,9 @@ private theorem BC.Ty.AllFrozen.addLive
   | fnPtr n C τs τ ihs ih =>
       simp only [BC.Ty.AllFrozen] at hall ⊢
       exact ⟨hall.1, fun τ' hτ' => ihs τ' hτ' (hall.2.1 τ' hτ'), ih hall.2.2⟩
+  | variants T τs V _ ihV =>
+      simp only [BC.Ty.AllFrozen] at hall ⊢
+      exact fun υs hυs υ hυ => ihV υs hυs υ hυ (hall υs hυs υ hυ)
 
 private theorem BC.LftLe.addLive_fresh_left {Γ : BC.LftCtx}
     {α β : Lifetime} (hfresh : Γ.fresh α)
@@ -655,6 +663,14 @@ private theorem Value.AllValidLifetimes.addLive {Γ : BC.LftCtx}
             | some lfts =>
                 exact ⟨fun β hβ => hopt β (h.1 β hβ),
                   fun τ hτ => BC.Ty.ValidLifetimes.addLive (h.2.1 τ hτ), hfields⟩
+        | variants T n? τs vs V =>
+            refine ⟨Values.AllValidLifetimes.of_get (fun i hi => ?_),
+              BC.Ty.ValidLifetimes.addLive h.2⟩
+            refine ih vs[i] ?_
+              (h.read (.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+            have hlt := Values.getElem_sizeOf_lt vs i hi
+            simp only [Value.variants.sizeOf_spec] at hsize
+            omega
         | mutLoan ℓ α₀ β τ_f τs =>
             exact ⟨BC.LftLive.addLive h.1,
               BC.LftLive.addLive h.2.1,
@@ -798,6 +814,8 @@ private theorem PlaceEval.addLive {Γ : BC.LftCtx} {Ω : Env}
 
   | fieldAdt hv hlookup hP _ ih =>
       exact .fieldAdt hv hlookup hP (ih hk)
+  | fieldVariants hv hlookup hP _ ih =>
+      exact .fieldVariants hv hlookup hP (ih hk)
 
 private theorem PlaceEval.allValidLifetimes
     {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
@@ -869,6 +887,9 @@ private theorem PlaceEval.allValidLifetimes
   | fieldAdt heq hlookup _ _ ih =>
       subst heq
       exact ih (hv.read (.fieldAdt rfl hlookup rfl (.base rfl rfl)))
+  | fieldVariants heq hlookup _ _ ih =>
+      subst heq
+      exact ih (hv.read (.fieldVariants rfl hlookup rfl (.base rfl rfl)))
 
 
 private theorem avl_mutLoan {Γ : BC.LftCtx} {b : Option Lifetime} {τ : BC.Ty}
@@ -947,7 +968,8 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro _ inside v f τs τ_fn τ_fn_0 hv _ _ _
     exact .fnPtr hv
   case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow
-  | activatedResLoanLeft | activatedResBorrowLeft | activatedResLoanRight | activatedResBorrowRight =>
+  | activatedResLoanLeft | activatedResBorrowLeft | activatedResLoanRight
+  | activatedResBorrowRight =>
     intros; trivial
   case refl => intros; trivial
   case transRule => intros; trivial
@@ -967,6 +989,10 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case box => intros; trivial
   case tuple => intros; trivial
   case adt => intros; trivial
+  case variants => intros; trivial
+  case consVariants => intros; trivial
+  case variantsCons => intros; trivial
+  case variantsAdt => intros; trivial
   case bot => intros; trivial
   case botBotEmpty => intros; trivial
   case botBotValue => intros; trivial
@@ -1124,6 +1150,22 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ih k hk hΑ
         (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)))
         ⟨Α_w, Values.WellFormed.get hwf.2.1 k hk⟩
+  case variants =>
+    intro _ inside v T n τs vs V hv hfields hbc ih hΑ hal hwf
+    subst hv
+    obtain ⟨Α_w, hwf⟩ := hwf
+    refine .variants rfl (fun k hk => ih k hk hΑ
+      (hal.read (.fieldVariants rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)))
+      ⟨Α_w, Values.WellFormed.get hwf.2.2 k hk⟩) ?_
+    obtain ⟨hnone, ⟨T_d, hd, -, hV, -⟩, -⟩ := hwf
+    rcases hV.variants_phantom_or_empty hnone with hV₀ | hempty
+    · exact BC.Forgettable.addLive hD hΑ hV₀.toL
+        (BC.Ty.ValidLifetimes.not_mem_lifetimes hfresh hal.2) (hV₀.closed _) hbc
+    · obtain ⟨-, ⟨T_d', hd', hτlen, hVlen, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hV.toL
+      obtain rfl := hd.unique hd'
+      rw [List.length_set] at hVlen
+      exact .variants rfl hd hτlen hVlen.symm (fun m υs h => by rw [hempty m] at h; cases h)
+        (fun m υs h => by rw [hempty m] at h; cases h)
   case mutBorrow =>
     intro _ inside v v_c ℓ β₀ β τ_p_0 τ_p hv hsub
       hinner ih _ hal hwf
@@ -1716,6 +1758,16 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
               have hlt := Values.getElem_sizeOf_lt vs i hi
               simp only [Value.adt.sizeOf_spec] at hsize
               omega
+        | variants T n? τs vs V =>
+            simp only [Value.WellFormed] at h ⊢
+            obtain ⟨hnone, hT, hvs⟩ := h
+            refine ⟨hnone, hT, Values.WellFormed.of_get (fun i hi => ?_)⟩
+            refine ih vs[i] Α _ ?_ hΑ
+              (hal.read (.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+              (Values.WellFormed.get hvs i hi)
+            have hlt := Values.getElem_sizeOf_lt vs i hi
+            simp only [Value.variants.sizeOf_spec] at hsize
+            omega
         | mutLoan vis ℓ α₀ β τ_f τs =>
             /- The new well-formedness conjunct is the implication
                `vis = false → dead(β)`; re-abstract it and transport its
@@ -2348,6 +2400,65 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
           (List.getElem_mem hk'))
         (BC.TypeDecl.fieldTypes_closed hD hd (BC.Tys.LC_iff.mp hτc.2) _
           (List.getElem_mem hk')) (hfields k hk hk')
+        (by apply Prod.Lex.left; simp; omega)
+  | variants heq hty hd hlenτ hcompat hV' hlk hlen hfields hσ hlenm hcm =>
+      subst heq
+      subst hty
+      subst hσ
+      have hlkmem := BC.Variants.lookup_mem hlk
+      refine .variants rfl rfl hd hlenτ hcompat hV' hlk hlen (fun k hk => ?_) rfl hlenm hcm
+      have hsmall := Values.getElem_sizeOf_lt _ k hk
+      exact recurse hfreshΓ hfreshΓ' (Values.WellFormed.get hw.2.2 k hk)
+        (hv.read (.fieldVariants rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)))
+        (BC.Ty.ValidLifetimes_variants.mp hτ _ hlkmem _ (List.getElem_mem (by omega)))
+        (by
+          simp only [BC.Ty.Closed, BC.Ty.ClosedIn] at hτc
+          exact BC.Variants.LC_iff.mp hτc.2 _ hlkmem _ (List.getElem_mem (by omega)))
+        (hfields k hk)
+        (by apply Prod.Lex.left; simp; omega)
+  | consVariants heq hty hd hlenτ hcompat hV' hlk hlen hfields hσ hlenm hcm =>
+      subst heq
+      subst hty
+      subst hσ
+      have hlkmem := BC.Variants.lookup_mem hlk
+      refine .consVariants rfl rfl hd hlenτ hcompat hV' hlk hlen (fun k hk => ?_) rfl hlenm hcm
+      have hsmall := Values.getElem_sizeOf_lt _ k hk
+      exact recurse hfreshΓ hfreshΓ' (Values.WellFormed.get hw.2.1 k hk)
+        (hv.read (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)))
+        (BC.Ty.ValidLifetimes_variants.mp hτ _ hlkmem _ (List.getElem_mem (by omega)))
+        (by
+          simp only [BC.Ty.Closed, BC.Ty.ClosedIn] at hτc
+          exact BC.Variants.LC_iff.mp hτc.2 _ hlkmem _ (List.getElem_mem (by omega)))
+        (hfields k hk)
+        (by apply Prod.Lex.left; simp; omega)
+  | variantsAdt heq hty hd hα hlenτ hcompat hm hfield hlen hfields =>
+      subst heq
+      subst hty
+      subst hfield
+      obtain ⟨hlen, hfields⟩ := SharedSubtypeVT.adt_fieldsOld rfl hlen hfields
+      have hτ_u := BC.Ty.ValidLifetimes_adt.mp hτ
+      refine SharedSubtypeVT.variantsAdtOld rfl rfl hd hα hlenτ hcompat hm rfl hlen
+        (fun k hk hk' => ?_)
+      have hsmall := Values.getElem_sizeOf_lt _ k hk
+      exact recurse hfreshΓ hfreshΓ' (Values.WellFormed.get hw.2.2 k hk)
+        (hv.read (.fieldVariants rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)))
+        (BC.TypeDecl.fieldTypes_allLive
+          (fun a ha => BC.LftValidV_ofOpt.mp (hτ_u.1 _ (List.mem_map_of_mem ha))) hτ_u.2 _
+          (List.getElem_mem hk'))
+        (BC.TypeDecl.fieldTypes_closed hD hd (BC.Tys.LC_iff.mp hτc.2) _
+          (List.getElem_mem hk')) (hfields k hk hk')
+        (by apply Prod.Lex.left; simp; omega)
+  | variantsCons heq hty hlenτ hcompat hlen hfields =>
+      subst heq
+      subst hty
+      have hτ_u := BC.Ty.ValidLifetimes_cons.mp hτ
+      refine .variantsCons rfl rfl hlenτ hcompat hlen ?_
+      intro k hk
+      have hsmall := Values.getElem_sizeOf_lt _ k hk
+      exact recurse hfreshΓ hfreshΓ' (Values.WellFormed.get hw.2.2 k hk)
+        (hv.read (.fieldVariants rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)))
+        (BC.Tys.ValidLifetimes.get hτ_u k (by omega))
+        (BC.Tys.LC_iff.mp hτc.2 _ (List.getElem_mem (by omega))) (hfields k hk)
         (by apply Prod.Lex.left; simp; omega)
   | cons heq hty hlenτ hcompat hlen hfields =>
       subst heq

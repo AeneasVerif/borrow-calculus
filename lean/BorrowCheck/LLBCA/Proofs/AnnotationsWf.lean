@@ -52,6 +52,12 @@ def Value.AnnotationsWf (D : BC.DeclCtx) (δ : BC.TyVarCtx) : Value → Prop
       τ.WellFormed D δ ∧ ∀ v, ov = some v → v.AnnotationsWf D δ
   | .adt _ _ _ _ ts vs =>
       (∀ τ ∈ ts, τ.WellFormed D δ) ∧ ∀ v ∈ vs, v.AnnotationsWf D δ
+  | .variants T n ts vs V =>
+      (∃ T_d, D.HasTypeDecl T T_d ∧ n < T_d.constructors.length ∧
+        BC.Variants.lookup V n = none ∧
+        (BC.Ty.variants T ts (V.set n (some (T_d.fieldTypes n T_d.emptyLftArgs ts)))).WellFormed
+          D δ) ∧
+      ∀ v ∈ vs, v.AnnotationsWf D δ
   | .fnPtr _ τs _ _ => ∀ τ ∈ τs, τ.WellFormed D δ
 termination_by v => sizeOf v
 
@@ -155,6 +161,13 @@ theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       intro v hv
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
       exact (Values.WellFormed.get h.2.1 i hi).annotationsWf
+  | variants T tag ts vs V =>
+      simp only [Value.AnnotationsWf]
+      obtain ⟨hnone, ⟨T_d, hd, hn, hV, -⟩, hvs⟩ := h
+      refine ⟨⟨T_d, hd, hn, hnone, hV⟩, ?_⟩
+      intro v hv
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
+      exact (Values.WellFormed.get hvs i hi).annotationsWf
   | bot ov τ =>
       cases ov with
       | none =>
@@ -253,6 +266,13 @@ theorem Value.WeakWellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro v hv
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
       exact (Values.WeakWellFormed.get h.2.1 (List.getElem?_eq_getElem hi)).annotationsWf
+  | variants T tag ts vs V =>
+      simp only [Value.AnnotationsWf]
+      obtain ⟨hnone, ⟨T_d, hd, hn, hV, -⟩, hvs⟩ := h
+      refine ⟨⟨T_d, hd, hn, hnone, hV⟩, ?_⟩
+      intro v hv
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
+      exact (Values.WeakWellFormed.get hvs (List.getElem?_eq_getElem hi)).annotationsWf
   | bot ov τ =>
       cases ov with
       | none =>
@@ -295,7 +315,7 @@ theorem Value.AnnotationsWf.read {D : BC.DeclCtx} {δ : BC.TyVarCtx}
       subst hv
       simp only [Value.AnnotationsWf] at h
       exact ih (h _ (List.mem_of_getElem? hg))
-  | fieldAdt hv hg hp hr ih =>
+  | fieldAdt hv hg hp hr ih | fieldVariants hv hg hp hr ih =>
       subst hv
       simp only [Value.AnnotationsWf] at h
       exact ih (h.2 _ (List.mem_of_getElem? hg))
@@ -411,7 +431,7 @@ theorem Value.AnnotationsWf.write {D : BC.DeclCtx} {δ : BC.TyVarCtx}
       rcases List.mem_or_eq_of_mem_set hu with hu | rfl
       · exact h u hu
       · exact ih (h _ (List.mem_of_getElem? hg)) hn
-  | fieldAdt hv hg hp hout hw ih =>
+  | fieldAdt hv hg hp hout hw ih | fieldVariants hv hg hp hout hw ih =>
       subst hv; subst hout
       simp only [Value.AnnotationsWf] at h ⊢
       refine ⟨h.1, ?_⟩

@@ -76,6 +76,7 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | box htarget hinner => simp at htarget
   | adt htarget hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
+  | variants htarget => simp at htarget
 
 
 private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}

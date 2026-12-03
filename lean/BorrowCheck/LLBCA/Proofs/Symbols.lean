@@ -173,6 +173,16 @@ theorem Value.toBC_symbolicIds_subset (v : Value) : v.toBC.symbolicIds ⊆ v.sym
         | none | some αs =>
             simp only [Value.toBC, Value.symbolicIds, BC.Ty.symbolicIds, Bool.false_eq_true, ↓reduceIte]
             exact Finset.subset_union_left
+  case variants =>
+    intro T n τs vs V ih
+    simp only [Value.toBC, Value.symbolicIds]
+    intro s hs
+    obtain ⟨υs, hυs, υ, hυ, hsυ⟩ := BC.Ty.mem_symbolicIds_variants.mp hs
+    rcases List.mem_or_eq_of_mem_set hυs with hV | he
+    · exact Finset.mem_union_left _ (BC.Ty.mem_symbolicIds_variants.mpr ⟨υs, hV, υ, hυ, hsυ⟩)
+    · cases he
+      exact Finset.mem_union_right _
+        (ih ((mem_foldl_union BC.Ty.symbolicIds _ ∅ s).mpr (Or.inr ⟨υ, hυ, hsυ⟩)))
   case ifThenElse =>
     intro s b v τ_i_0 τ ih
     cases b with

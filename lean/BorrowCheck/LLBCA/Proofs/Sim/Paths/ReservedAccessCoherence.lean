@@ -229,7 +229,8 @@ private theorem no_live_reserved_empty_future
   | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
   | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
   | cyclicResBorrow he ht | activatedResBorrow he ht | box he ht | tuple he ht
-  | botBot he ht | adt he ht | cons he ht => cases ht
+  | botBot he ht | adt he ht | cons he ht | variants he ht
+  | consVariants he ht | variantsAdt he ht | variantsCons he ht => cases ht
   | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
   | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases ht
   | fnPtr he ht => cases ht

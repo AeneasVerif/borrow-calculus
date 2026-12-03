@@ -22,6 +22,12 @@ theorem Ty.expand_eq_self (s : SymbolicId) (b : Bool) (v : Ty) :
     (motive_2 := fun vs =>
       s ∉ vs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅ →
         vs.map (Ty.expandFn s b) = vs)
+    (motive_3 := fun V => ∀ υs, some υs ∈ V →
+      s ∉ υs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅ →
+        υs.map (Ty.expandFn s b) = υs)
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs →
+      s ∉ υs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅ →
+        υs.map (Ty.expandFn s b) = υs)
     (t := v)
   case lit | var | bot | symbolic =>
     intros
@@ -63,11 +69,26 @@ theorem Ty.expand_eq_self (s : SymbolicId) (b : Bool) (v : Ty) :
     intro symbol left right ihl ihr hs
     simp only [Ty.symbolicIds, Finset.mem_union, Finset.mem_singleton, not_or] at hs
     simp only [Ty.expandFn, hs.1.1, ↓reduceIte, ihl hs.1.2, ihr hs.2]
+  case variants =>
+    intro T τs V _ ihV hs
+    rw [Ty.expandFn_variants]
+    congr 1
+    refine Variants.map_optMap_id fun υs hυs => ihV υs hυs fun h => hs ?_
+    obtain ⟨υ, hυ, hsυ⟩ := ((mem_foldl_union _ _ _ s).mp h).resolve_left (Finset.notMem_empty s)
+    exact Ty.mem_symbolicIds_variants.mpr ⟨υs, hυs, υ, hυ, hsυ⟩
   case nil => intro hs; rfl
   case cons =>
     intro v vs ih iht hs
     simp only [foldl_union_cons, Finset.mem_union, not_or] at hs
     simp only [List.map_cons, ih hs.1, iht hs.2]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 private theorem foldl_symbolicIds_map_subset {vs : List Ty} (f : Ty → Ty)
     (h : ∀ v ∈ vs, (f v).symbolicIds ⊆ v.symbolicIds) :
@@ -85,6 +106,10 @@ theorem Ty.symbolicIds_expand_subset (s : SymbolicId) (b : Bool) (v : Ty) :
   apply Ty.rec
     (motive_1 := fun v => (v.expandFn s b).symbolicIds ⊆ v.symbolicIds)
     (motive_2 := fun vs => ∀ v ∈ vs, (v.expandFn s b).symbolicIds ⊆ v.symbolicIds)
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ v ∈ υs,
+                            (v.expandFn s b).symbolicIds ⊆ v.symbolicIds)
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ v ∈ υs,
+                              (v.expandFn s b).symbolicIds ⊆ v.symbolicIds)
     (t := v)
   case lit | var | bot | symbolic =>
     intros
@@ -134,12 +159,27 @@ theorem Ty.symbolicIds_expand_subset (s : SymbolicId) (b : Bool) (v : Ty) :
           exact ihl.trans (Finset.subset_union_right.trans Finset.subset_union_left)
     · simp only [Ty.expandFn, hs, ↓reduceIte, Ty.symbolicIds]
       exact Finset.union_subset_union (Finset.union_subset_union (Finset.Subset.refl _) ihl) ihr
+  case variants =>
+    intro T τs V _ ihV x hx
+    rw [Ty.expandFn_variants, Ty.mem_symbolicIds_variants] at hx
+    obtain ⟨υs', hυs', υ', hυ', hx⟩ := hx
+    obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+    obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+    exact Ty.mem_symbolicIds_variants.mpr ⟨υs, h₀, υ, hυ, ihV υs h₀ υ hυ hx⟩
   case nil => intro v hv; cases hv
   case cons =>
     intro v vs ih iht w hw
     rcases List.mem_cons.mp hw with rfl | hw
     · exact ih
     · exact iht w hw
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 theorem Env.symbolicIds_expand_subset (s : SymbolicId) (b : Bool) (Ω : Env) :
     (Ω.expandFn s b).symbolicIds ⊆ Ω.symbolicIds := by
@@ -160,6 +200,11 @@ theorem Ty.openLft_expand (gs : SymbolicId) (gb : Bool)
       (τ.open βs k).expandFn gs gb = (τ.expandFn gs gb).open βs k)
     (motive_2 := fun vs => ∀ k, (vs.map (Ty.open βs k)).map (Ty.expandFn gs gb) =
       (vs.map (Ty.expandFn gs gb)).map (Ty.open βs k))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ k, (υs.map (Ty.open βs k)).map (Ty.expandFn gs gb) =
+      (υs.map (Ty.expandFn gs gb)).map (Ty.open βs k))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ k, (υs.map (Ty.open βs k)).map
+                              (Ty.expandFn gs gb) =
+      (υs.map (Ty.expandFn gs gb)).map (Ty.open βs k))
     (t := τ)
   case lit | var | symbolic => intros; simp only [Ty.open, Ty.expandFn]
   case tuple =>
@@ -200,10 +245,22 @@ theorem Ty.openLft_expand (gs : SymbolicId) (gb : Bool)
       | false => simp only [Ty.open, Ty.expandFn, ↓reduceIte, Bool.false_eq_true, ihw]
       | true => simp only [Ty.open, Ty.expandFn, ↓reduceIte, ihv]
     · simp only [Ty.open, Ty.expandFn, hs, ↓reduceIte, ihv, ihw]
+  case variants =>
+    intro T τs V _ ihV k
+    rw [Ty.open_variants, Ty.expandFn_variants, Ty.expandFn_variants, Ty.open_variants,
+      Variants.map_optMap_comm fun υs hυs => ihV υs hυs k]
   case nil => intro k; rfl
   case cons =>
     intro v vs ih ihs k
     simp only [List.map_cons, ih, ihs]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- Simplification keeps every inspected lifetime valid. -/
 theorem Ty.ValidLifetimes.expandFn {Γ : LftCtx} (s : SymbolicId) (b : Bool)
@@ -213,7 +270,7 @@ theorem Ty.ValidLifetimes.expandFn {Γ : LftCtx} (s : SymbolicId) (b : Bool)
   refine Ty.induct_open (motive := fun v => ∀ {Γ : LftCtx},
       v.ValidLifetimes Γ → (v.expandFn s b).ValidLifetimes Γ)
     ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse v
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants v
   case lit => intro _ _ h; simpa only [Ty.expandFn] using h
   case var => intro _ _ h; simpa only [Ty.expandFn] using h
   case symbolic => intro _ _ _ h; simpa only [Ty.expandFn] using h
@@ -293,6 +350,14 @@ theorem Ty.ValidLifetimes.expandFn {Γ : LftCtx} (s : SymbolicId) (b : Bool)
     · simp only [Ty.expandFn, hs, ↓reduceIte]
       rw [Ty.ValidLifetimes_ifThenElse]
       exact ⟨ihl h.1, ihr h.2⟩
+  case variants =>
+    intro T τs V _ ihV Γ h
+    rw [Ty.ValidLifetimes_variants] at h
+    rw [Ty.expandFn_variants, Ty.ValidLifetimes_variants]
+    intro υs' hυs' υ' hυ'
+    obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+    obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+    exact ihV υs h₀ υ hυ (h υs h₀ υ hυ)
 
 /-- Simplification does not introduce lifetimes. -/
 theorem Ty.lifetimes_expand (gs : SymbolicId) (gb : Bool) (τ : Ty) :
@@ -372,6 +437,13 @@ theorem Ty.lifetimes_expand (gs : SymbolicId) (gb : Bool) (τ : Ty) :
             exact Or.inl (iha x hx)
       · simp only [Ty.expandFn, hs, ↓reduceIte, Ty.lifetimes, Finset.mem_union] at hx ⊢
         exact hx.imp (iha x) (ihb x)
+  | variants T τs V _ ihV =>
+      intro x hx
+      rw [Ty.expandFn_variants, Ty.mem_lifetimes_variants] at hx
+      obtain ⟨υs', hυs', υ', hυ', hx⟩ := hx
+      obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+      exact Ty.mem_lifetimes_variants.mpr ⟨υs, h₀, υ, hυ, ihV υs h₀ υ hυ x hx⟩
 
 /-- Simplification does not introduce lifetimes. -/
 theorem Ty.fullLifetimes_expand (gs : SymbolicId) (gb : Bool) (τ : Ty) :
@@ -451,6 +523,15 @@ theorem Ty.fullLifetimes_expand (gs : SymbolicId) (gb : Bool) (τ : Ty) :
             exact Or.inl (iha x hx)
       · simp only [Ty.expandFn, hs, ↓reduceIte, Ty.fullLifetimes, Finset.mem_union] at hx ⊢
         exact hx.imp (iha x) (ihb x)
+  | variants T τs V _ ihV =>
+      intro x hx
+      rw [Ty.expandFn_variants, Ty.mem_fullLifetimes_variants] at hx
+      rw [Ty.mem_fullLifetimes_variants]
+      rcases hx with hx | ⟨υs', hυs', υ', hυ', hx⟩
+      · exact Or.inl hx
+      · obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+        obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+        exact Or.inr ⟨υs, h₀, υ, hυ, ihV υs h₀ υ hυ x hx⟩
 
 end BorrowCheck.BC
 

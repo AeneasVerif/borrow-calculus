@@ -36,10 +36,9 @@ inductive SourceConstructorRefines (D : DeclCtx) (Γ : LftCtx) : Ty → Ty → P
       source = .tuple vs → target = .tuple (vs.set i new) →
       SourceConstructorRefines D Γ vs[i] new →
       SourceConstructorRefines D Γ source target
-  | consRule {source target T n args} {vs : List Ty} {i : Nat} {new} (hi : i < vs.length) :
-      source = .cons T n args vs → target = .cons T n args (vs.set i new) →
-      SourceConstructorRefines D Γ vs[i] new →
-      SourceConstructorRefines D Γ source target
+  | consRule {source target T n args} {vs : List Ty} {i : Nat} {new}
+      (hi : i < vs.length) : source = .cons T n args vs → target = .cons T n args (vs.set i new)
+        → SourceConstructorRefines D Γ vs[i] new → SourceConstructorRefines D Γ source target
   | resLoanFutureRule {source target a p c old new} :
       source = .resLoan a p c none old → target = .resLoan a p c none new →
       SourceConstructorRefines D Γ old new → SourceConstructorRefines D Γ source target
@@ -440,7 +439,7 @@ theorem SourceConstructorRefines.mutBorrow_inv
               obtain ⟨rfl, rfl, hc⟩ := h
               exact ⟨new, rfl, .legacy hc⟩
       | lit | var | tuple | shrBorrow | mutLoan | shrLoan | resLoan | resBorrow
-      | box | adt | cons | bot | symbolic | ifThenElse | fnPtr =>
+      | box | adt | variants | cons | bot | symbolic | ifThenElse | fnPtr =>
           simp only [ConstructorRefines, reduceCtorEq] at h
   | mutBorrow h ih =>
       cases he

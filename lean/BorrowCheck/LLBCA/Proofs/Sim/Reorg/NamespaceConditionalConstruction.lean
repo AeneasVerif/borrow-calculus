@@ -73,6 +73,9 @@ private theorem scalarSingleton_backward {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | adtStruct hs ht hd hn hf hi ih _ _ _ =>
       subst ht
       cases hw
+  | variants hs ht | consVariants hs ht | variantsCons hs ht | variantsAdt hs ht =>
+      subst ht
+      cases hw
   | symbolicElim hs ht =>
       subst hs; subst ht
       exact hw
@@ -127,7 +130,8 @@ private theorem SharedSubtypeVT.literal_singleton {D : BC.DeclCtx} {Δ : TyVarCt
   | cyclicResBorrow hs | activatedResBorrow hs | activatedResBorrowSkip hs
   | resLoan hs | cyclicResLoan hs | activatedResLoan hs | activatedResLoanSkip hs
   | box hs | tuple hs | botBot hs | botEnter hs | deadShrBorrowEnter hs | deadMutBorrowEnter hs | shrLoanLeft hs
-  | adt hs | cons hs | ifThenElseTrue hs | ifThenElseFalse hs | fnPtr hs =>
+  | adt hs | cons hs | ifThenElseTrue hs | ifThenElseFalse hs | fnPtr hs
+  | variants hs | consVariants hs | variantsAdt hs | variantsCons hs =>
       cases hs
   | resBorrowRight ht | resLoanDeadRight ht | bot ht | shrBorrowDeadRight ht | mutBorrowDeadRight ht | mutLoanRight ht
   | shrLoanRight ht =>
@@ -158,6 +162,8 @@ private theorem shared_symbolic_singleton_path {D : BC.DeclCtx} {Δ : TyVarCtx}
   | cons hs ht hn hc hm hi ih
   | symbolicElim hs ht hi ih
   | ifThenElseTrue hs ht hi hj ih | ifThenElseFalse hs ht hi hj ih =>
+      cases ht.symm.trans heq
+  | variants hs ht | consVariants hs ht | variantsAdt hs ht | variantsCons hs ht =>
       cases ht.symm.trans heq
   | fnPtr hs ht => cases ht.symm.trans heq
   | symbolicSubtype hs ht hi ih =>
@@ -457,7 +463,7 @@ private theorem write_mutBorrow_target {out new : Value} {P : PathElems}
   | var hv | derefBox hv | cyclicMutBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv | deadShrBorrow hv | deadMutBorrow hv | resLoan hv
   | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv | fieldTuple hv
-  | fieldAdt hv | ifThenElse hv => cases hv
+  | fieldAdt hv | fieldVariants hv | ifThenElse hv => cases hv
 
 private theorem write_mutBorrow_source {old new : Value} {P : PathElems}
     {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p₀ p : BC.Ty} {c : Value}
@@ -472,7 +478,7 @@ private theorem write_mutBorrow_source {old new : Value} {P : PathElems}
   | cyclicMutBorrow hv hp ho | virtualMutLoan hv hp ho | fakeMutLoan hv hp ho
   | shrLoan hv hp ho | bot hv hp ho | deadShrBorrow hv hp ho | deadMutBorrow hv hp ho | resLoan hv hp ho | cyclicResLoan hv hp ho
   | activatedResLoan hv hp ho | activatedResBorrow hv hp ho | fieldTuple hv hg hp ho
-  | fieldAdt hv hg hp ho | ifThenElse hv hp ho => cases ho
+  | fieldAdt hv hg hp ho | fieldVariants hv hg hp ho | ifThenElse hv hp ho => cases ho
 
 private theorem write_resLoan_target {out new : Value} {P : PathElems}
     {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {a b : Option Lifetime}
@@ -487,7 +493,7 @@ private theorem write_resLoan_target {out new : Value} {P : PathElems}
   | var hv | derefBox hv | derefMutBorrow hv
   | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv | deadShrBorrow hv | deadMutBorrow hv
   | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv | fieldTuple hv
-  | fieldAdt hv | ifThenElse hv => cases hv
+  | fieldAdt hv | fieldVariants hv | ifThenElse hv => cases hv
 
 private theorem write_resLoan_source {old new : Value} {P : PathElems}
     {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {a b : Option Lifetime}
@@ -503,7 +509,7 @@ private theorem write_resLoan_source {old new : Value} {P : PathElems}
   | cyclicMutBorrow hv hp ho | virtualMutLoan hv hp ho
   | fakeMutLoan hv hp ho | shrLoan hv hp ho | bot hv hp ho | deadShrBorrow hv hp ho | deadMutBorrow hv hp ho | cyclicResLoan hv hp ho
   | activatedResLoan hv hp ho | activatedResBorrow hv hp ho | fieldTuple hv hg hp ho
-  | fieldAdt hv hg hp ho | ifThenElse hv hp ho => cases ho
+  | fieldAdt hv hg hp ho | fieldVariants hv hg hp ho | ifThenElse hv hp ho => cases ho
 
 /-- The source path is not a strict ancestor of the cut. -/
 private def NotAboveCut (cut source : Path) : Prop :=

@@ -119,6 +119,37 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         exact hcopies.get hi (by simpa only [← hcopies.length_eq] using hi)
       · rw [ToLLBC.cases_iff]
         exact ⟨τs₁, ws', rfl, hτs', hrels⟩
+  | @adtVariants v v' T T_d n cons αs? τs τs' vs vs' V' σ hv hv' hlen hc hd hlenτ
+      hcompat hV'len hlookupNone hσ hlens hcompats hvalid ih =>
+      intro hD w hw he
+      subst hv; subst hv'
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨τs₁, ws, rfl, hτs, hs⟩ := he
+      simp only [Value.WeakWellFormed] at hw
+      have hfields : List.Forall₂
+          (fun w v' => ∃ w', LLBC.Copy D w w' ∧ ToLLBC D Δ v' w') ws vs' := by
+        apply List.forall₂_of_length_eq_of_get (hs.length_eq.symm.trans hlen)
+        intro i hiw hiv'
+        have hiv : i < vs.length := by simpa only [hs.length_eq] using hiw
+        exact ih i hiv hD (hw.2.1.get (List.getElem?_eq_getElem hiv)) (hs.get hiv hiw)
+      obtain ⟨ws', hcopies, hrels⟩ := copy_list_witness hfields
+      have hτs' : List.Forall₂ (fun τ τ' => BC.Compat D (τ.subst Δ.layoutSubst) τ') τs' τs₁ := by
+        apply List.forall₂_of_length_eq_of_get (hlenτ.symm.trans hτs.length_eq)
+        intro j hj hj₁
+        have hj₀ : j < τs.length := by omega
+        have harity := (hw.2.2 _ (List.getElem_mem hj₀)).toL.arityOk
+        exact (Call.compat_layout hD harity (hcompat j hj₀)).symm.trans
+          (hτs.get hj₀ hj₁)
+      refine ⟨.adt T n τs₁ ws', .adt rfl rfl hcopies.length_eq ?_, ?_⟩
+      · intro i hi
+        exact hcopies.get hi (by simpa only [← hcopies.length_eq] using hi)
+      · rw [ToLLBC.cases_iff]
+        exact ⟨τs₁, ws', rfl, hτs', hrels⟩
+  | variantsSkip hv h ih =>
+      intro hD w hw he
+      subst hv
+      rw [ToLLBC.cases_iff] at he
+      exact ih hD hw.variants_cons.1 (ToLLBC.cases_iff.mpr he)
   | shrLoan hv h ih =>
       intro hD w hw he
       subst hv

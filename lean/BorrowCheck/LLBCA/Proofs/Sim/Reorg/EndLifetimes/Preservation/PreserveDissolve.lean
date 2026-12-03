@@ -561,7 +561,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
       | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv | mutLoan hv | cyclicMutLoan hv
       | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv
       | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-      | cyclicResBorrow hv | fnPtr hv => cases hv
+      | cyclicResBorrow hv | fnPtr hv | variants hv => cases hv
     · intro he
       simpa only [Value.Endable] using he
     · intro hn
@@ -599,7 +599,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv | mutLoan hv | cyclicMutLoan hv
     | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv
     | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
-    | cyclicResLoan hv | fnPtr hv => cases hv
+    | cyclicResLoan hv | fnPtr hv | variants hv => cases hv
   · intro he
     simp only [Value.Endable, BC.LftVar.monadLift_eq_ofOpt] at he ⊢
     rw [BC.Ty.Endable_mutBorrow] at he

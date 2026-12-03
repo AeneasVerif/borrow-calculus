@@ -115,6 +115,18 @@ noncomputable def Ty.killOutside (Γ' : LftCtx) : Ty → Ty
         (τ.killOutside Γ')
   | .symbolic s l => .symbolic s l
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s (τ₀.killOutside Γ') (τ₁.killOutside Γ')
+  | .variants T τs V => .variants T τs (V.map fun υs? => match _ : υs? with
+      | none => none
+      | some υs => some (υs.map (Ty.killOutside Γ')))
+
+theorem Ty.killOutside_variants (Γ' : LftCtx) (T : String) (τs : List Ty)
+    (V : List (Option (List Ty))) :
+    Ty.killOutside Γ' (.variants T τs V) =
+      .variants T τs (V.map (Option.map (List.map (Ty.killOutside Γ')))) := by
+  simp only [Ty.killOutside, Ty.variants.injEq, true_and]
+  congr 1
+  funext υs?
+  cases υs? <;> rfl
 
 /-- The pointwise action of `killOutside` on a list. -/
 noncomputable abbrev Tys.killOutside (Γ' : LftCtx) (τs : List Ty) :
@@ -223,6 +235,14 @@ private theorem Ty.killOutside_eq_self_of_lifetimes {Γ' : LftCtx} :
       simp only [Ty.lifetimes, Finset.mem_union] at h
       simp only [Ty.killOutside, ih₀ (fun x hx => h x (Or.inl hx)),
         ih₁ (fun x hx => h x (Or.inr hx))]
+  | variants _ _ V _ ihV =>
+      intro h
+      rw [Ty.killOutside_variants]
+      congr 1
+      exact Variants.map_optMap_id fun υs hυs => hlist υs (ihV υs hυs) fun x hx => by
+        obtain ⟨υ, hυ, hx'⟩ := (Tys.mem_foldl_lifetimes_iff.mp hx).resolve_left
+          (Finset.notMem_empty x)
+        exact h x (Ty.mem_lifetimes_variants.mpr ⟨υs, hυs, υ, hυ, hx'⟩)
 
 /-- `killOutside` is the identity on a type all of whose lifetimes are live. -/
 private theorem Ty.killOutside_eq_self {Γ' : LftCtx} {τ : Ty}
@@ -345,7 +365,9 @@ private theorem Ty.shape_killOutside (Γ' : LftCtx) :
       exact List.map_congr_left (fun τ hτ => ihs τ hτ)
   | symbolic s l => simp only [Ty.killOutside]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Ty.killOutside, Ty.shape, ih₀]
-
+  | variants _ _ _ _ _ =>
+      rw [Ty.killOutside_variants]
+      simp only [Ty.shape]
 
 
 /-- The lifetime map applied by `killOutside`. Proof-only. -/
@@ -388,6 +410,10 @@ theorem Ty.killOutside_eq_mapOptLifetimesNoLayout (Γ' : LftCtx) (τ : Ty) :
       rfl
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.killOutside, Ty.mapOptLifetimesNoLayout, ih₀, ih₁]
+  | variants T τs V _ ihV =>
+      rw [Ty.killOutside_variants, Ty.mapOptLifetimesNoLayout_variants]
+      congr 1
+      exact Variants.map_optMap_congr fun υs hυs => hlist υs (ihV υs hυs)
 
 /-- Well-formedness survives `killOutside`: the only lifetime-sensitive parts of
     `Ty.WellFormed` are its `Compat` premises, and those are shape-based. -/
@@ -448,6 +474,8 @@ def KillRel (Γ' : LftCtx) : Ty → Ty → Prop
   | .cons T n as us, .cons U m bs vs =>
       T = U ∧ n = m ∧ as.map Ty.shape = bs.map Ty.shape ∧
         KillRels Γ' us vs
+  | .variants T as V, .variants U bs W =>
+      T = U ∧ as.map Ty.shape = bs.map Ty.shape ∧ KillRelVs Γ' V W
   | .bot a, .bot b => a.shape = b.shape
   | .fnPtr n C as a, .fnPtr m C' bs b =>
       n = m ∧ C' = LftVarConstraint.mapFree (LftCtx.endLft Γ') C ∧ KillRels Γ' as bs ∧
@@ -456,12 +484,28 @@ def KillRel (Γ' : LftCtx) : Ty → Ty → Prop
   | .ifThenElse s a b, .ifThenElse s' c d =>
       s = s' ∧ KillRel Γ' a c ∧ KillRel Γ' b d
   | _, _ => False
+termination_by structural a _ => a
 
 /-- The pointwise extension of `KillRel` to lists. -/
 def KillRels (Γ' : LftCtx) : List Ty → List Ty → Prop
   | [], [] => True
   | a :: as, b :: bs => KillRel Γ' a b ∧ KillRels Γ' as bs
   | _, _ => False
+termination_by structural as _ => as
+
+/-- The pointwise extension of `KillRel` to sets of variants. -/
+def KillRelVs (Γ' : LftCtx) : List (Option (List Ty)) → List (Option (List Ty)) → Prop
+  | [], [] => True
+  | o :: V, p :: W => KillRelOpt Γ' o p ∧ KillRelVs Γ' V W
+  | _, _ => False
+termination_by structural V _ => V
+
+/-- The extension of `KillRel` to optional field types. -/
+def KillRelOpt (Γ' : LftCtx) : Option (List Ty) → Option (List Ty) → Prop
+  | none, none => True
+  | some us, some vs => KillRels Γ' us vs
+  | _, _ => False
+termination_by structural o _ => o
 end
 
 mutual
@@ -508,6 +552,9 @@ theorem KillRel.killOutside (Γ' : LftCtx) :
   | .ifThenElse s a b => by
       simp only [Ty.killOutside]
       exact ⟨rfl, KillRel.killOutside Γ' a, KillRel.killOutside Γ' b⟩
+  | .variants _ _ V => by
+      rw [Ty.killOutside_variants]
+      exact ⟨rfl, rfl, KillRelVs.killOutside Γ' V⟩
 
 private theorem KillRels.killOutside (Γ' : LftCtx) :
     ∀ as : List Ty, KillRels Γ' as (Tys.killOutside Γ' as)
@@ -515,6 +562,17 @@ private theorem KillRels.killOutside (Γ' : LftCtx) :
   | a :: as => by
       simp only [Tys.killOutside, List.map_cons]
       exact ⟨KillRel.killOutside Γ' a, KillRels.killOutside Γ' as⟩
+
+private theorem KillRelVs.killOutside (Γ' : LftCtx) :
+    ∀ V : List (Option (List Ty)),
+      KillRelVs Γ' V (V.map (Option.map (List.map (Ty.killOutside Γ'))))
+  | [] => trivial
+  | o :: V => ⟨KillRelOpt.killOutside Γ' o, KillRelVs.killOutside Γ' V⟩
+
+private theorem KillRelOpt.killOutside (Γ' : LftCtx) :
+    ∀ o : Option (List Ty), KillRelOpt Γ' o (o.map (List.map (Ty.killOutside Γ')))
+  | none => trivial
+  | some us => KillRels.killOutside Γ' us
 end
 
 
@@ -524,6 +582,16 @@ private theorem KillRels.of_forall {Γ' : LftCtx} :
     ∀ {as : List Ty}, (∀ a ∈ as, KillRel Γ' a a) → KillRels Γ' as as
   | [], _ => trivial
   | a :: as, h => ⟨h a (by simp), KillRels.of_forall (fun b hb => h b (by simp [hb]))⟩
+
+private theorem KillRelVs.of_forall {Γ' : LftCtx} :
+    ∀ {V : List (Option (List Ty))}, (∀ υs, some υs ∈ V → ∀ υ ∈ υs, KillRel Γ' υ υ) →
+      KillRelVs Γ' V V
+  | [], _ => trivial
+  | none :: _, h =>
+      ⟨trivial, KillRelVs.of_forall fun υs hυs => h υs (List.mem_cons_of_mem _ hυs)⟩
+  | some us :: _, h =>
+      ⟨KillRels.of_forall (h us List.mem_cons_self),
+        KillRelVs.of_forall fun υs hυs => h υs (List.mem_cons_of_mem _ hυs)⟩
 
 /-- A type all of whose free lifetimes are live is related to itself. Unlike `KillRel.of_allLive`,
     this needs no local closure: `killOpt` never touches a bound lifetime. -/
@@ -613,6 +681,10 @@ theorem KillRel.of_lifetimes_live {Γ' : LftCtx} :
       intro h
       exact ⟨rfl, ih₀ (fun x hx => h x (by simp [Ty.lifetimes, hx])),
         ih₁ (fun x hx => h x (by simp [Ty.lifetimes, hx]))⟩
+  | variants _ _ V _ ihV =>
+      intro h
+      exact ⟨rfl, rfl, KillRelVs.of_forall fun υs hυs υ hυ =>
+        ihV υs hυs υ hυ fun x hx => h x (Ty.mem_lifetimes_variants.mpr ⟨υs, hυs, υ, hυ, hx⟩)⟩
 
 /-- A type all of whose lifetimes are already live is related to itself. -/
 theorem KillRel.of_allLive {Γ' : LftCtx} :
@@ -680,6 +752,12 @@ private theorem KillRel.shape {Γ' : LftCtx} :
   | .fnPtr _ _ _ _, .fnPtr _ _ _ _ =>
       simp only [KillRel] at h
       simp only [Ty.shape, KillRels.shape h.2.2.1, KillRel.shape h.2.2.2]
+  | .variants _ _ _, .variants _ _ _ =>
+      simp only [KillRel] at h
+      obtain ⟨hT, h₀, _⟩ := h
+      subst hT
+      simp only [Ty.shape]
+      exact congrArg _ h₀
 
 private theorem KillRels.shape {Γ' : LftCtx} : ∀ {as bs : List Ty},
     KillRels Γ' as bs → as.map Ty.shape = bs.map Ty.shape := by
@@ -708,6 +786,43 @@ theorem KillRels.get {Γ' : LftCtx} {as bs : List Ty} (h : KillRels Γ' as bs)
           cases i with
           | zero => exact h.1
           | succ j => exact ih h.2 j (by simpa using hi) (by simpa using hi')
+
+theorem KillRelOpt.iff {Γ' : LftCtx} {o p : Option (List Ty)} :
+    KillRelOpt Γ' o p ↔ Option.Rel (KillRels Γ') o p := by
+  cases o with
+  | none =>
+      cases p with
+      | none => simp only [KillRelOpt, true_iff]; exact .none
+      | some vs => simp only [KillRelOpt, false_iff]; exact fun h => nomatch h
+  | some us =>
+      cases p with
+      | none => simp only [KillRelOpt, false_iff]; exact fun h => nomatch h
+      | some vs => simp only [KillRelOpt, Option.rel_some_some]
+
+/-- `KillRelVs` relates two sets of variants of the same length whose lookups are
+    pointwise related. -/
+theorem KillRelVs.iff {Γ' : LftCtx} : ∀ {V W : List (Option (List Ty))},
+    KillRelVs Γ' V W ↔ V.length = W.length ∧
+      ∀ n, Option.Rel (KillRels Γ') (Variants.lookup V n) (Variants.lookup W n)
+  | [], [] => by
+      simp only [KillRelVs, List.length_nil, true_and, true_iff]
+      intro n
+      simp only [Variants.lookup, List.getElem?_nil, Option.join_none]
+      exact .none
+  | [], _ :: _ => by simp [KillRelVs]
+  | _ :: _, [] => by simp [KillRelVs]
+  | o :: V, p :: W => by
+      rw [KillRelVs, KillRelVs.iff, KillRelOpt.iff]
+      constructor
+      · rintro ⟨ho, hl, h⟩
+        refine ⟨by simp only [List.length_cons, hl], fun n => ?_⟩
+        cases n with
+        | zero => simpa only [Variants.lookup, List.getElem?_cons_zero, Option.join_some] using ho
+        | succ n => simpa only [Variants.lookup, List.getElem?_cons_succ] using h n
+      · rintro ⟨hl, h⟩
+        refine ⟨?_, by simpa only [List.length_cons, Nat.add_right_cancel_iff] using hl,
+          fun n => by simpa only [Variants.lookup, List.getElem?_cons_succ] using h (n + 1)⟩
+        simpa only [Variants.lookup, List.getElem?_cons_zero, Option.join_some] using h 0
 
 /-- Related types are compatible.
 

@@ -39,6 +39,11 @@ theorem Ty.substSymbolicIds_openLft (σ : SymbolicId → SymbolicId)
       exact ⟨List.map_congr_left fun v hv => ihs v hv (k + 1), trivial⟩
   | symbolic s l => simp only [Ty.open, Ty.substSymbolicIds]
   | ifThenElse s a b iha ihb => simp only [Ty.open, Ty.substSymbolicIds, iha, ihb]
+  | variants T τs V _ ihV =>
+      simp only [Ty.open_variants, Ty.substSymbolicIds_variants]
+      rw [Variants.map_optMap_comm fun υs hυs => by
+        simp only [List.map_map]
+        exact List.map_congr_left fun υ hυ => ihV υs hυs υ hυ k]
 
 /-- Renaming symbolic ids commutes with closing a binder. -/
 theorem Ty.substSymbolicIds_closeLft (σ : SymbolicId → SymbolicId)
@@ -71,6 +76,11 @@ theorem Ty.substSymbolicIds_closeLft (σ : SymbolicId → SymbolicId)
       exact ⟨List.map_congr_left fun v hv => ihs v hv (k + 1), trivial⟩
   | symbolic s l => simp only [Ty.close, Ty.substSymbolicIds]
   | ifThenElse s a b iha ihb => simp only [Ty.close, Ty.substSymbolicIds, iha, ihb]
+  | variants T τs V _ ihV =>
+      simp only [Ty.close_variants, Ty.substSymbolicIds_variants]
+      rw [Variants.map_optMap_comm fun υs hυs => by
+        simp only [List.map_map]
+        exact List.map_congr_left fun υ hυ => ihV υs hυs υ hυ k]
 
 theorem Ty.substSymbolicIds_closeBody (σ : SymbolicId → SymbolicId)
     (βs : List Lifetime) (v : Ty) :
@@ -105,6 +115,10 @@ theorem Ty.lifetimes_substSymbolicIds (σ : SymbolicId → SymbolicId) (v : Ty) 
   | fnPtr n C τs τ ihs ih => simp only [Ty.substSymbolicIds, Ty.lifetimes, hlist τs ihs, ih]
   | symbolic s l => simp only [Ty.substSymbolicIds, Ty.lifetimes]
   | ifThenElse s a b iha ihb => simp only [Ty.substSymbolicIds, Ty.lifetimes, iha, ihb]
+  | variants T τs V _ ihV =>
+      rw [Ty.substSymbolicIds_variants, Ty.lifetimes_variants, Ty.lifetimes_variants,
+        Variants.unionMap_map_optMap]
+      exact Variants.unionMap_congr fun υs hυs => hlist υs (ihV υs hυs)
 
 /-- Symbol interpretation preserves the layout of a value whose lifetime-insensitive
 part is well formed and whose lifetimes outside the layout annotations are not
@@ -247,6 +261,34 @@ theorem Ty.WellFormedL.compat_substSymbolicIds {D : DeclCtx} {Δ : TyVarCtx}
       have hb := ihb hw.2.2 hcl.2
       exact (Compat.ifThenElse rfl ha (hw.1.symm.trans ha)).trans
         (Compat.ifThenElse rfl (.refl) (hb.symm.trans (hw.1.symm.trans ha))).symm
+  | variants T τs V _ ihV =>
+      intro hw hcl
+      rw [Ty.substSymbolicIds_variants]
+      have hcl' := Variants.LCv_iff.mp hcl
+      obtain ⟨-, ⟨T_d, hd, hlen, hV, hne, hfields, hcompat⟩, hvalues⟩ :=
+        Ty.WellFormedL.variants_iff.mp hw
+      let αs : List (Option Lifetime) := List.replicate T_d.lifetimes.length none
+      have hfold : Compat D (.variants T τs V) (.adt T (αs.map LftVar.ofOpt) τs) :=
+        .variantsAdt rfl rfl hd (List.length_replicate ..) rfl hlen.symm (fun _ _ => .refl)
+          hV.symm hne rfl (fun n υs h => (hfields n υs h).symm)
+          (fun n υs h k hk hk' => (hcompat n υs h k hk hk').symm)
+      have hrenamed : Compat D
+          (.variants T τs (V.map (Option.map (List.map (Ty.substSymbolicIds σ)))))
+          (.adt T (αs.map LftVar.ofOpt) τs) := by
+        refine .variantsAdt rfl rfl hd (List.length_replicate ..) rfl hlen.symm
+          (fun _ _ => .refl) (by simpa using hV.symm) (Variants.exists_ne_none_map_optMap hne)
+          rfl (fun n υs h => ?_)
+          (fun n υs h k hk hk' => ?_)
+        · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+          simpa using (hfields n υs₀ h₀).symm
+        · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+          have hk₀ : k < υs₀.length := by simpa using hk
+          have hmem := Variants.lookup_mem h₀
+          have hvi := ihV υs₀ hmem υs₀[k] (List.getElem_mem hk₀)
+            (hvalues υs₀ hmem _ (List.getElem_mem hk₀)) (hcl' υs₀ hmem _ (List.getElem_mem hk₀))
+          rw [List.getElem_map]
+          exact hvi.symm.trans (hcompat n υs₀ h₀ k hk₀ hk').symm
+      exact hfold.trans hrenamed.symm
 
 /-- Symbol interpretation preserves the layout of a well-formed value. -/
 theorem Ty.WellFormed.compat_substSymbolicIds {D : DeclCtx} {Δ : TyVarCtx}
@@ -284,6 +326,10 @@ theorem Ty.ClosedIn.substSymbolicIds (σ : SymbolicId → SymbolicId) {A : List 
     (motive_1 := fun v => ∀ (A : List Nat), v.ClosedIn A → (v.substSymbolicIds σ).ClosedIn A)
     (motive_2 := fun vs => ∀ (A : List Nat), Tys.ClosedIn A vs →
       Tys.ClosedIn A (vs.map (Ty.substSymbolicIds σ)))
+    (motive_3 := fun V => ∀ (A : List Nat), Variants.ClosedIn A V →
+      Variants.ClosedIn A (V.map (Option.map (List.map (Ty.substSymbolicIds σ)))))
+    (motive_4 := fun υs? => ∀ (A : List Nat), OptTys.ClosedIn A υs? →
+      OptTys.ClosedIn A (υs?.map (List.map (Ty.substSymbolicIds σ))))
     (t := v)
   case lit =>
     intro l A h
@@ -357,6 +403,11 @@ theorem Ty.ClosedIn.substSymbolicIds (σ : SymbolicId → SymbolicId) {A : List 
     rw [Ty.ClosedIn] at h
     rw [Ty.substSymbolicIds, Ty.ClosedIn]
     exact ⟨iha _ h.1, ihb _ h.2⟩
+  case variants =>
+    intro T τs V ih ihV A h
+    rw [Ty.ClosedIn] at h
+    rw [Ty.substSymbolicIds_variants, Ty.ClosedIn]
+    exact ⟨h.1, ihV _ h.2⟩
   case nil =>
     intro A h
     exact h
@@ -365,6 +416,20 @@ theorem Ty.ClosedIn.substSymbolicIds (σ : SymbolicId → SymbolicId) {A : List 
     rw [Tys.ClosedIn] at h
     rw [List.map_cons, Tys.ClosedIn]
     exact ⟨ih _ h.1, iht _ h.2⟩
+  case nil =>
+    intro A h
+    exact h
+  case cons =>
+    intro υs? V h₀ h A hc
+    simp only [Variants.ClosedIn, List.map_cons] at hc ⊢
+    exact ⟨h₀ _ hc.1, h _ hc.2⟩
+  case none =>
+    intro A h
+    exact h
+  case some =>
+    intro υs ih A hc
+    simp only [OptTys.ClosedIn, Option.map_some] at hc ⊢
+    exact ih _ hc
 
 
 /-- `Ty.ClosedIn.substSymbolicIds` for lists; used by `lcv_close`. -/
@@ -374,6 +439,7 @@ theorem Tys.ClosedIn.map_substSymbolicIds (σ : SymbolicId → SymbolicId) {A : 
   refine Tys.LC_iff.mpr fun x hx => ?_
   obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hx
   exact (Tys.LC_iff.mp h v hv).substSymbolicIds σ
+
 /-- Symbol interpretation preserves the lifetime-insensitive part of
     well-formedness. -/
 theorem Ty.WellFormedL.substSymbolicIds {D : DeclCtx} {Δ : TyVarCtx} {v : Ty}
@@ -479,6 +545,25 @@ theorem Ty.WellFormedL.substSymbolicIds {D : DeclCtx} {Δ : TyVarCtx} {v : Ty}
       rw [Ty.substSymbolicIds, Ty.WellFormedL.ifThenElse_iff]
       exact ⟨Compat.substSymbolicIdsRec hw.1 hw.2.1 hw.2.2 hcl.1 hcl.2 σ, iha hw.2.1 hcl.1,
         ihb hw.2.2 hcl.2⟩
+  | variants T τs V _ ihV =>
+      intro hw hcl
+      have hcl' := Variants.LCv_iff.mp hcl
+      rw [Ty.WellFormedL.variants_iff] at hw
+      rw [Ty.substSymbolicIds_variants, Ty.WellFormedL.variants_iff]
+      obtain ⟨hargs, ⟨T_d, hd, hlen, hV, hne, hfields, hcompat⟩, hvalues⟩ := hw
+      refine ⟨hargs, ⟨T_d, hd, hlen, by simpa using hV, Variants.exists_ne_none_map_optMap hne,
+        fun n υs h => ?_,
+        fun n υs h k hk hk' => ?_⟩, ?_⟩
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        simpa using hfields n υs₀ h₀
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        have hk₀ : k < υs₀.length := by simpa using hk
+        have hmem := Variants.lookup_mem h₀
+        simpa only [List.getElem_map] using (hcompat n υs₀ h₀ k hk₀ hk').trans
+          ((hvalues υs₀ hmem _ (List.getElem_mem hk₀)).compat_substSymbolicIds
+            (hcl' υs₀ hmem _ (List.getElem_mem hk₀)) σ)
+      · rw [Variants.forall_mem_map_optMap]
+        exact fun υs hυs υ hυ => ihV υs hυs υ hυ (hvalues υs hυs υ hυ) (hcl' υs hυs υ hυ)
 
 theorem Ty.substSymbolicIds_openBody (ρ : SymbolicId → SymbolicId)
     (βs : List (Option Lifetime)) (τ : Ty) :

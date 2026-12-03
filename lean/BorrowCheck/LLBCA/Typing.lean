@@ -69,6 +69,7 @@ def Value.eraseHiddenLoanLifetimes : Value → Value
       .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c.eraseHiddenLoanLifetimes
   | .box v => .box v.eraseHiddenLoanLifetimes
   | .adt T n cons αs? τs vs => .adt T n cons αs? τs (Values.eraseHiddenLoanLifetimes vs)
+  | .variants T n τs vs V => .variants T n τs (Values.eraseHiddenLoanLifetimes vs) V
   | .bot (some v) τ => .bot (some v.eraseHiddenLoanLifetimes) τ
   | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) =>
       .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v.eraseHiddenLoanLifetimes)
@@ -108,6 +109,7 @@ def Value.eraseCyclicSets : Value → Value
       .cyclicResLoan vis ℓ ∅ β₀ β τ_f τs v_c.eraseCyclicSets
   | .box v => .box v.eraseCyclicSets
   | .adt T n cons αs? τs vs => .adt T n cons αs? τs (Values.eraseCyclicSets vs)
+  | .variants T n τs vs V => .variants T n τs (Values.eraseCyclicSets vs) V
   | .bot (some v) τ => .bot (some v.eraseCyclicSets) τ
   | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) =>
       .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v.eraseCyclicSets)

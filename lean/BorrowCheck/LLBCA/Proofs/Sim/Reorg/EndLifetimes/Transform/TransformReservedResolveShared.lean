@@ -34,6 +34,7 @@ private noncomputable def Value.resolveReservedAt (consumed : LoanId) (returned 
   | .activatedResBorrow a p b f v => .activatedResBorrow a p b f (Value.resolveReservedAt consumed returned v)
   | .box v => .box (Value.resolveReservedAt consumed returned v)
   | .adt T n cons as ts vs => .adt T n cons as ts (Values.resolveReservedAt consumed returned vs)
+  | .variants T n ts vs V => .variants T n ts (Values.resolveReservedAt consumed returned vs) V
   | .deadMutBorrow a p₀ p c₀ c (some v) =>
       .deadMutBorrow a p₀ p c₀ c (some (Value.resolveReservedAt consumed returned v))
   | .deadShrBorrow a t₀ t (some v) => .deadShrBorrow a t₀ t (some (Value.resolveReservedAt consumed returned v))
@@ -178,6 +179,13 @@ private theorem Value.resolveReservedAt_id {consumed : LoanId} {returned v : Val
         intro P v d hr hd
         exact hn (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr) hd)
       simp only [Value.resolveReservedAt, he]
+  case variants =>
+      intro T n ts vs V ih hn
+      have he := ih (fun w hw => by
+        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
+        intro P v d hr hd
+        exact hn (.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl hr) hd)
+      simp only [Value.resolveReservedAt, he]
   case nil => intro hn; rfl
   case cons =>
       intro v vs ihv ihvs hn
@@ -231,6 +239,15 @@ private theorem Value.resolveReservedAt_write_image {consumed : LoanId} {returne
       intro himage
       subst_vars
       have he := ih (fun hr => himage (.fieldAdt rfl hg rfl hr))
+      obtain ⟨hbound, hget⟩ := List.getElem?_eq_some_iff.mp hg
+      have hset := List.set_getElem_self (vs.map (Value.resolveReservedAt consumed returned)) i
+        (by simpa using hbound)
+      simp only [List.getElem_map, hget] at hset
+      simp only [Value.resolveReservedAt, Values.resolveReservedAt_eq_map, List.map_set, he, hset]
+  | @fieldVariants source child new target next T n ts vs V i P Q hs hg hp ht hi ih =>
+      intro himage
+      subst_vars
+      have he := ih (fun hr => himage (.fieldVariants rfl hg rfl hr))
       obtain ⟨hbound, hget⟩ := List.getElem?_eq_some_iff.mp hg
       have hset := List.set_getElem_self (vs.map (Value.resolveReservedAt consumed returned)) i
         (by simpa using hbound)
@@ -599,6 +616,46 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Ty}
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
       exact ih i hi hΓ (hr.append (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+  | variants hv ht hd hlenτ hcompat hV' hlk hlen hs hσ hlenm hcm ih =>
+      intro hΓ π hr
+      subst hv
+      simp only [Value.resolveReservedAt, Values.resolveReservedAt_eq_map]
+      refine .variants rfl ht hd hlenτ hcompat hV' hlk (by simpa using hlen) ?_ hσ hlenm hcm
+      intro i hi
+      simp only [List.length_map] at hi
+      simp only [List.getElem_map]
+      exact ih i hi hΓ
+        (hr.append (.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+  | consVariants hv ht hd hlenτ hcompat hV' hlk hlen hs hσ hlenm hcm ih =>
+      intro hΓ π hr
+      subst hv
+      simp only [Value.resolveReservedAt, Values.resolveReservedAt_eq_map]
+      refine .consVariants rfl ht hd hlenτ hcompat hV' hlk (by simpa using hlen) ?_ hσ hlenm hcm
+      intro i hi
+      simp only [List.length_map] at hi
+      simp only [List.getElem_map]
+      exact ih i hi hΓ
+        (hr.append (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+  | variantsAdt hv ht hd hα hlenτ hcompat hn hσ hlen hs ih =>
+      intro hΓ π hr
+      subst hv
+      simp only [Value.resolveReservedAt, Values.resolveReservedAt_eq_map]
+      refine .variantsAdt rfl ht hd hα hlenτ hcompat hn hσ (by simpa using hlen) ?_
+      intro i hi
+      simp only [List.length_map] at hi
+      simp only [List.getElem_map]
+      exact ih i hi hΓ
+        (hr.append (.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+  | variantsCons hv ht hlenτ hcompat hlen hs ih =>
+      intro hΓ π hr
+      subst hv
+      simp only [Value.resolveReservedAt, Values.resolveReservedAt_eq_map]
+      refine .variantsCons rfl ht hlenτ hcompat (by simpa using hlen) ?_
+      intro i hi
+      simp only [List.length_map] at hi
+      simp only [List.getElem_map]
+      exact ih i hi hΓ
+        (hr.append (.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
   | bot ht hc =>
       intro hΓ π hr
       exact .bot ht
@@ -873,8 +930,8 @@ private theorem resolve_replay
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))) hs (πb' ++ [PathElem.cycle]) hcapa
       exact ⟨out, π, .cyclicMutLoan rfl hborrow' hp, hrest⟩
-  | @cyclicResBorrow pre0 πl path source inner result vis0 k A b₀ b β f fb₀ fb p0 ts ts0 P Q cap
-      hv hP hallow hloan hi ih =>
+  | @cyclicResBorrow pre0 πl path source inner result vis0 k A b₀ b β f fb₀ fb p0 ts ts0 P Q cap hv
+      hP hallow hloan hi ih =>
       subst hv
       refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
       by_cases hk : k = ℓ
@@ -922,6 +979,14 @@ private theorem resolve_replay
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hroot.append (.fieldAdt rfl hg rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.field _]) hcapa
       refine ⟨out, π, .fieldAdt rfl ?_ hP hp, hrest⟩
+      simp only [Values.resolveReservedAt_eq_map, List.getElem?_map, hg, Option.map_some]
+  | fieldVariants hv hg hP hi ih =>
+      subst hv
+      refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
+      obtain ⟨out, π, hp, hrest⟩ := ih
+        (hroot.append (.fieldVariants rfl hg rfl (.base rfl rfl))) .refl (pre' ++
+            [PathElem.field _]) hcapa
+      refine ⟨out, π, .fieldVariants rfl ?_ hP hp, hrest⟩
       simp only [Values.resolveReservedAt_eq_map, List.getElem?_map, hg, Option.map_some]
 
 include hwf hl hb hdisj hwl hwb hto hlinks hcurrent hsequence in

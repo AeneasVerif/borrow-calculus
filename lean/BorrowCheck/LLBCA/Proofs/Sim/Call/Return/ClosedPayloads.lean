@@ -53,7 +53,7 @@ theorem EnvRead.var_payload_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
     | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv
     | bot hv | deadShrBorrow hv | deadMutBorrow hv
-    | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
+    | fieldTuple hv | fieldAdt hv | fieldVariants hv | ifThenElse hv => cases hv
 
 theorem EnvRead.cyclicResBorrow_no_var_of_disjoint_closed_payloads
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
@@ -305,8 +305,8 @@ theorem DirectReorgEnd.var_payload_property_of_closed
       case isFalse =>
         rw [he] at hm
         exact hprop payload hm
-  | @cyclicResBorrow π_l π_b _ vis ℓ A β₀ β_l β_b f_l f_b₀ f_b p ts_l ts_b current out _ Ω₁ _ _
-      hl hb hd _ _ hseq hwl hwb =>
+  | @cyclicResBorrow π_l π_b _ vis ℓ A β₀ β_l β_b f_l f_b₀ f_b p ts_l ts_b current out _ Ω₁ _ _ hl
+      hb hd _ _ hseq hwl hwb =>
       have hbno := EnvRead.cyclicResBorrow_no_var_of_disjoint_closed_payloads hwf hclosed hl hb hd
       have hlno : PathElem.var ∉ π_l.projs := fun hm => hbno ((hparity hl hb).mp hm)
       have hp₁ : ∀ {ρ name payload}, EnvRead _ ρ (.var name payload) → P payload :=

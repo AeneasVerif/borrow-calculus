@@ -268,8 +268,8 @@ theorem PlaceEval.enlargeWalk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
       obtain ⟨u, rfl, hu⟩ := Value.eq_activatedResBorrow_of_eraseCyclicSets he.symm
       exact ih hk hΩ hinv hu.symm (hs.step (.activatedResBorrow .base) (fun _ h => by
         simpa [Value.alphaAt] using h))
-  | @cyclicResBorrow π₀ πl π₂ v₀ v_c₀ v₂ visl ℓ Α_c β₀ βl β_b τ_f τ_b_0 τ_b τ_p τs τs' P₀ Q₀ k₀
-      hsrc hP hk' hcrl _ ih =>
+  | @cyclicResBorrow π₀ πl π₂ v₀ v_c₀ v₂ visl ℓ Α_c β₀ βl β_b τ_f τ_b_0 τ_b τ_p τs τs' P₀ Q₀ k₀ hsrc
+      hP hk' hcrl _ ih =>
       intro Ω_i v₁ hΩ hinv he hs
       subst hsrc
       subst hP
@@ -329,6 +329,14 @@ theorem PlaceEval.enlargeWalk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω
       obtain ⟨us, rfl, hus⟩ := Value.eq_adt_of_eraseCyclicSets he.symm
       obtain ⟨u, hu, hue⟩ := Values.getElem?_eraseCyclicSets' hus hget
       exact ih hk hΩ hinv hue (hs.step (.adt hu .base) (fun _ h => by
+        simpa [Value.alphaAt, hu] using h))
+  | fieldVariants hsrc hget hP _ ih =>
+      intro Ω_i v₁ hΩ hinv he hs
+      subst hsrc
+      subst hP
+      obtain ⟨us, rfl, hus⟩ := Value.eq_variants_of_eraseCyclicSets he.symm
+      obtain ⟨u, hu, hue⟩ := Values.getElem?_eraseCyclicSets' hus hget
+      exact ih hk hΩ hinv hue (hs.step (.variants hu .base) (fun _ h => by
         simpa [Value.alphaAt, hu] using h))
 
 end BorrowCheck.LLBCA

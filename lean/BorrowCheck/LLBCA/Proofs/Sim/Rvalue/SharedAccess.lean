@@ -983,6 +983,56 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
+  | variants hv hσ | consVariants hv hσ | variantsAdt hv hσ =>
+      -- A set of variants admits no projection in BC, so only `Ty.PlaceProj-Base` applies.
+      subst hv
+      subst hσ
+      subst σ₀
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          exact ⟨_, pre, PlaceEval.base rfl rfl, hwhole, hal⟩
+      | _ =>
+          clear decr
+          simp only [reduceCtorEq] at *
+  | @variantsCons Γ₁ _ _ T n τs' τs'' V vs μs
+      hv hσ hlenτ hcompat hlen hcomponents ih =>
+      subst hv
+      subst hσ
+      subst σ₀
+      have hvals : Values.AllValidLifetimes Γ₁ vs := hal.1
+      cases hacc with
+      | base hP hτ hPi =>
+          subst hP; subst hτ; subst hPi
+          exact ⟨_, pre, PlaceEval.base rfl rfl, hwhole, hal⟩
+      | @fieldCons nInner _ _ _ _ _ _ fieldValues fieldIndex _ innerP _ innerPi _
+          hv hlookup hP hPi hinner =>
+          injection hv
+          subst_vars
+          obtain ⟨hiTarget, hgetTarget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          have hiValue : fieldIndex < vs.length := by omega
+          rw [← hgetTarget] at hinner
+          obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
+            decr _ (Nat.lt_succ_self _) Ω.loanSet.card (V := ∅)
+              hwf hacyc hVempty hCardEmpty hinner hcap vs[fieldIndex]
+              (hcomponents fieldIndex hiValue)
+              _ rfl fieldValues[fieldIndex] rfl
+              (pre ++ [PathElem.field fieldIndex]) _
+              (Values.AllValidLifetimes.get hvals fieldIndex hiValue)
+              (bc_valid_get halσ.unfoldStep fieldIndex hiTarget)
+              (hread.append
+                (Read.fieldVariants rfl
+                  (List.getElem?_eq_getElem hiValue) rfl
+                  (Read.base rfl rfl)))
+              Env.ZeroReach.empty
+          exact ⟨v_a, π',
+            PlaceEval.fieldVariants rfl
+              (List.getElem?_eq_getElem hiValue) rfl hpe,
+            hrel, hal_a⟩
+      | _ =>
+          clear decr
+          simp only [reduceCtorEq] at *
   | symbolicElim hv ht hs ih | symbolicSubtype hv ht hs ih =>
       subst_vars
       cases hacc with

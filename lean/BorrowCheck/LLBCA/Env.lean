@@ -131,6 +131,13 @@ inductive Value where
   | adt : String → Nat → Bool →
       Option (List (Option Lifetime)) → List BC.Ty →
       List Value → Value
+  /-- Set of variants `Variants T n τs υs V`: a value of the BC set of variants
+      `T⟨τs⟩.V[n ↦ some (toBC υs)]`. `C_n` is the actual constructor, with field
+      values `υs`; `V` gives the BC field types of the other variants of the set
+      (indexed by constructor, as in `BC.Ty.variants`; well-formedness requires
+      `V(n) = none`), which are only BC types, as the inactive branch of a
+      conditional value. The type arguments record layout only. -/
+  | variants : String → Nat → List BC.Ty → List Value → List (Option (List BC.Ty)) → Value
   /-- Bottom `⊥(v?, τ)`: `none` is a real bottom; `some v` is a value viewed at bottom type. -/
   | bot : Option Value → BC.Ty → Value
   /-- Function pointer `FnPtr f ⟨τs⟩ (τ_fn,0, τ_fn)`: the function `f`, the
@@ -172,6 +179,7 @@ def Value.loans : Value → List LoanId
   | .cyclicResLoan _ ℓ _ _ _ _ _ v => ℓ :: v.loans
   | .box v => v.loans
   | .adt _ _ _ _ _ vs => Values.loans vs
+  | .variants _ _ _ vs _ => Values.loans vs
   | .bot none _ => []
   | .bot (some v) _ => v.loans
   | .fnPtr .. => []
@@ -223,7 +231,8 @@ def lftSetLifetimes (Α : BC.LftSet) : Finset Lifetime :=
 
 /-- `lifetimes(v)`: the lifetimes occurring in an LLBC^α value, including the ones of
     its embedded BC types and ignoring layout annotations (bottom annotations and the
-    lifetime and type arguments of unfolded constructors). -/
+    lifetime and type arguments of unfolded constructors, and the type arguments of
+    sets of variants). -/
 @[typst "plfts" [true] false]
 def Value.lifetimes : Value → Finset Lifetime
   | .lit _ _ => ∅
@@ -259,6 +268,8 @@ def Value.lifetimes : Value → Finset Lifetime
         (αs?.toList.flatten.flatMap Option.toList).toFinset ∪
           τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅) ∪
       vs.foldl (fun acc v => acc ∪ v.lifetimes) ∅
+  | .variants T _ τs vs V =>
+      (BC.Ty.variants T τs V).lifetimes ∪ vs.foldl (fun acc v => acc ∪ v.lifetimes) ∅
   | .deadShrBorrow α τ₀ τ none => optionalLifetimeSet α ∪ τ₀.lifetimes ∪ τ.lifetimes
   | .deadShrBorrow α τ₀ τ (some v) =>
       optionalLifetimeSet α ∪ τ₀.lifetimes ∪ τ.lifetimes ∪ v.lifetimes
@@ -323,6 +334,8 @@ def Value.symbolicIds : Value → Finset SymbolicId
   | .adt _ _ cons _ τs vs =>
       (if cons then ∅ else τs.foldl (fun acc τ => acc ∪ τ.symbolicIds) ∅) ∪
         vs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅
+  | .variants T _ τs vs V =>
+      (BC.Ty.variants T τs V).symbolicIds ∪ vs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅
   | .bot none _ => ∅
   | .bot (some v) _ => v.symbolicIds
   | .fnPtr _ τs τ_fn τ_fn_0 =>
@@ -381,6 +394,11 @@ def Value.substSymbolicIds (σ : SymbolicId → SymbolicId) : Value → Value
   | .adt T n cons αs τs vs =>
       .adt T n cons αs (if cons then τs else τs.map (BC.Ty.substSymbolicIds σ))
         (vs.map (Value.substSymbolicIds σ))
+  | .variants T n τs vs V =>
+      .variants T n τs (vs.map (Value.substSymbolicIds σ))
+        (V.map fun υs? => match _ : υs? with
+          | none => none
+          | some υs => some (υs.map (BC.Ty.substSymbolicIds σ)))
   | .bot none τ => .bot none τ
   | .bot (some v) τ => .bot (some (v.substSymbolicIds σ)) τ
   | .fnPtr f τs τ_fn τ_fn_0 =>
@@ -588,6 +606,23 @@ inductive Value.Expand (s : SymbolicId) (b : Bool) : Value → Value → Prop wh
       BC.Tys.Expand s b τs τs' →
       (hlen : vs.length = vs'.length) →
       (∀ k (hk : k < vs.length), Expand s b vs[k] vs'[k]) →
+      Expand s b v v'
+  /-- A set of variants: its type arguments record layout only. The expansion is
+      lifted pointwise to the optional field types of the other variants, through
+      `Variants.lookup`, as in BC's `Ty.Expand.variants` (the bound `hk'` is
+      Lean-only: it follows from the preceding length premise). -/
+  | variants : ∀ {v v' : Value} {T : String} {n : Nat} {τs : List BC.Ty}
+      {vs vs' : List Value} {V V' : List (Option (List BC.Ty))},
+      v = .variants T n τs vs V →
+      v' = .variants T n τs vs' V' →
+      (hlen : vs.length = vs'.length) →
+      (∀ k (hk : k < vs.length), Expand s b vs[k] vs'[k]) →
+      V.length = V'.length →
+      (∀ m, BC.Variants.lookup V m = none ↔ BC.Variants.lookup V' m = none) →
+      (∀ m υs υs', BC.Variants.lookup V m = some υs ∧ BC.Variants.lookup V' m = some υs' →
+        υs.length = υs'.length) →
+      (∀ m υs υs', BC.Variants.lookup V m = some υs ∧ BC.Variants.lookup V' m = some υs' →
+        ∀ k (hk : k < υs.length) (hk' : k < υs'.length), BC.Ty.Expand s b υs[k] υs'[k]) →
       Expand s b v v'
   /-- A real bottom (`v? = ∅`). -/
   | botNone : ∀ {v v' : Value} {τ : BC.Ty},
@@ -832,6 +867,7 @@ attribute [typst "avarl" [true, true, true, true, true, true]] Value.activatedRe
 attribute [typst "avcrl" [true, true, true, true, true, true, true, true]] Value.cyclicResLoan
 attribute [typst "tbox" [true]] Value.box
 attribute [typst "avadt" [true, true, true, true, true, true]] Value.adt
+attribute [typst "avvariants" [true, true, true, true, true]] Value.variants
 attribute [typst "avbot" [true, true] false] Value.bot
 attribute [typst "avfnptr" [true, true, true, true] false] Value.fnPtr
 attribute [typst "avite" [true, true, true, true, true] false] Value.ifThenElse

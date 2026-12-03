@@ -694,6 +694,20 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
           have hget := Values.AllValidLifetimes.get hfields i (by simpa using hi)
           simp only [List.getElem_map] at hget
           exact ih _ (by simp_all; omega) vs[i] hget rfl
+      | variants T n τs vs V =>
+          have hfields : Values.AllValidLifetimes Γ
+              (vs.map fun v => v.eraseHiddenLoanLifetimes.eraseCyclicSets) := by
+            have h' : Values.AllValidLifetimes Γ
+                (Values.eraseCyclicSets (Values.eraseHiddenLoanLifetimes vs)) := h.1
+            simpa only [Values.eraseCyclicSets_eq_map, Values.eraseHiddenLoanLifetimes_eq_map,
+              List.map_map, Function.comp_def] using h'
+          apply congrArg (fun ws => Value.variants T n τs ws V)
+          apply batch_values_eq
+          intro i hi
+          have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+          have hget := Values.AllValidLifetimes.get hfields i (by simpa using hi)
+          simp only [List.getElem_map] at hget
+          exact ih _ (by simp_all; omega) vs[i] hget rfl
       | bot inner τ =>
           cases inner with
           | none => rfl

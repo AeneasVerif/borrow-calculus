@@ -54,6 +54,7 @@ noncomputable def Value.cmbCount : Value → Nat
   | .cyclicResBorrow .. => 1
   | .box v => v.cmbCount
   | .adt _ _ _ _ _ vs => Values.cmbCount vs
+  | .variants _ _ _ vs _ => Values.cmbCount vs
   | .bot none _ => 0
   | .bot (some v) _ => v.cmbCount
   | .fnPtr .. => 0
@@ -280,6 +281,28 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     subst_vars
     simp only [Value.cmbCount]
     exact Values.cmbCount_le_of_getElem hlen (fun i hi _ => ih i hi)
+  case variants =>
+    intro Α Λ source target T T_d n τs τs' vs vs' V V' σ hv hv' hT₀ hlenτ₀ harity₀ hτs₀ hVV₀ hV'₀
+      hnone hincl₀ hlenμ₀ hμ₀ hσ₀ hlnew₀ hcnew₀ hlen hs ih
+    subst_vars
+    simp only [Value.cmbCount]
+    exact Values.cmbCount_le_of_getElem hlen (fun i hi _ => ih i hi)
+  case consVariants =>
+    intro Α Λ source target T T_d n τs vs vs' V hv hv' hT hn hV hnone hlen hs ih
+    subst_vars
+    simp only [Value.cmbCount]
+    exact Values.cmbCount_le_of_getElem hlen (fun i hi _ => ih i hi)
+  case variantsCons =>
+    intro Α Λ source target T T_d n τs vs vs' V hv hv' hT hn hV hlen hs ih
+    subst_vars
+    simp only [Value.cmbCount]
+    exact Values.cmbCount_le_of_getElem hlen (fun i hi _ => ih i hi)
+  case variantsAdt =>
+    intro Α Λ source target T T_d n τs τs' αs' σ vs vs' V hv hv' hlenτ hcompat hlen hs hT hα hn hσ
+      htyped ih
+    subst_vars
+    simp only [Value.cmbCount]
+    exact Values.cmbCount_le_of_getElem hlen (fun i hi _ => ih i hi)
   case lit => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
@@ -296,6 +319,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
   case box => intros; trivial
   case bot => intros; trivial
   case adt => intros; trivial
+  case variants => intros; trivial
   case ifThenElse => intros; trivial
 
 /-- **W1b** — the same bound along a whole `subtypedValSequence`. -/
@@ -344,6 +368,10 @@ private noncomputable def Value.cmbCountAt
           match vs[i]? with
           | none => none
           | some v => v.cmbCountAt P
+      | .variants _ _ _ vs _, .field i =>
+          match vs[i]? with
+          | none => none
+          | some v => v.cmbCountAt P
       | _, _ => none
 
 private theorem Read.cmbCountAt
@@ -382,6 +410,11 @@ private theorem Read.cmbCountAt
       simp only [Value.cmbCountAt, hlookup]
       exact ih
   | fieldAdt hv hlookup hP hinner ih =>
+      subst hv
+      subst hP
+      simp only [Value.cmbCountAt, hlookup]
+      exact ih
+  | fieldVariants hv hlookup hP hinner ih =>
       subst hv
       subst hP
       simp only [Value.cmbCountAt, hlookup]
@@ -457,6 +490,15 @@ private theorem Write.cmbCount_balance
         (new := replacement) hlookup
       omega
   | @fieldAdt _ _ _ old replacement T n? cns αs τs vs i projs Pi
+      hv hlookup hP hout hinner ih =>
+      subst hv
+      subst hP
+      subst hout
+      simp only [Value.cmbCount, Value.cmbCountAt, hlookup]
+      have hlist := Values.cmbCount_set_balance
+        (new := replacement) hlookup
+      omega
+  | @fieldVariants _ _ _ old replacement T n? τs vs V i projs Pi
       hv hlookup hP hout hinner ih =>
       subst hv
       subst hP

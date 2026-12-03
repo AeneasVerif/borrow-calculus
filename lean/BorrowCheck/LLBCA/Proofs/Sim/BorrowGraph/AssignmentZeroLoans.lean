@@ -133,6 +133,16 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
       (hc.read_without_cycle
         (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
+  case variants =>
+    intro T n τs vs V ih hm hwf hal hc
+    simp only [Value.StructMoveable] at hm
+    apply Values.zeroLoans_eq_nil_iff.mpr
+    intro v hv
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
+    exact ih _ hv (hm _ hv) (Values.WellFormed.get hwf.2.2 i hi)
+      (hal.read (.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+      (hc.read_without_cycle
+        (.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
   case nil => simp
   case cons =>
     intro v vs ih iht w hw hm hwf hal hc
@@ -191,6 +201,15 @@ theorem Moveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
         (hc.read_without_cycle
           (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
+  | variants hv hfields ih =>
+      subst hv
+      apply Values.zeroLoans_eq_nil_iff.mpr
+      intro w hw
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+      exact ih _ hw (Values.WellFormed.get hwf.2.2 i hi)
+        (hal.read (.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+        (hc.read_without_cycle
+          (.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
   | @deadMutBorrow Ω v α τ_p_0 τ_p τ_c_0 τ_c ov hv hm ih =>
       subst hv
       cases ov with
@@ -256,7 +275,14 @@ theorem Copy.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       intro w hw
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
       exact ih i (by omega)
+  | adtVariants hv hw hlen hfields _ _ _ _ _ _ _ _ _ ih =>
+      subst hw
+      apply Values.zeroLoans_eq_nil_iff.mpr
+      intro w hw
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+      exact ih i (by omega)
   | shrLoan hv hinner ih
+  | variantsSkip hv hinner ih
   | virtualMutLoanSkip hv hinner ih
   | fakeMutLoanSkip hv hinner ih
   | botSkip hv hinner ih

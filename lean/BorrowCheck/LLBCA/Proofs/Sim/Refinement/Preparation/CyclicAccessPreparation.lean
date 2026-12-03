@@ -9,25 +9,26 @@ namespace BorrowCheck.LLBCA
 theorem PlaceEval.cml_step
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {P : Projs}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {future : BC.Ty}
-    {suffix : List BC.Ty} {T : String} {n : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty} {values : List Value}
-    (hp : PlaceEval Γ Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix) P .immut
-      (.adt T n cons αs τs values) π) :
+    {suffix : List BC.Ty} {T : String} {n : Nat} {out : Value}
+    (hp : PlaceEval Γ Ω pre (.cyclicMutLoan vis ℓ Α_c α future suffix) P .immut out π)
+    (hleaf : out.ConsLeaf T n) :
     ∃ π_b β promise₀ promise current₀ current child,
       EnvRead Ω π_b (.cyclicMutBorrow ℓ Α_c β promise₀ promise current₀ current child) ∧
-      PlaceEval Γ Ω (π_b ++ [PathElem.cycle]) child P .immut
-        (.adt T n cons αs τs values) π := by
+      PlaceEval Γ Ω (π_b ++ [PathElem.cycle]) child P .immut out π := by
   cases hp with
   | ifThenElse hv => cases hv
   | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | cyclicMutLoan he hb hp => cases he; exact ⟨_, _, _, _, _, _, _, hb, hp⟩
-  | base hP hout => cases hout
+  | base hP hout =>
+      rcases hleaf with ⟨cons, αs, τs, vs, rfl⟩ | ⟨τs, vs, V, rfl⟩
+      · cases hout
+      · cases hout
   | derefBox he hP hp | derefMutBorrow he hP hk hp
   | derefMutBorrowDerefCapa he hP hk hle hp | derefShrBorrow he hl hk hp
   | enterSharedLoan he hk hp | enterVirtualMutLoan he hk hp
   | enterFakeMutLoan he hp | enterVirtualBottom he hp
   | enterDeadMutBorrow he hp | enterDeadShrBorrow he hp
-  | fieldTuple he hi hP hp | fieldAdt he hi hP hp => cases he
+  | fieldTuple he hi hP hp | fieldAdt he hi hP hp | fieldVariants he hi hP hp => cases he
 
 theorem Env.WellFormed.cml_payload_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}

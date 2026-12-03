@@ -56,6 +56,8 @@ noncomputable def Value.endHardShrBorrows
   | .adt T n? cons αs τs vs =>
       .adt T n? cons αs τs
         (Values.endHardShrBorrows Γ vs)
+  | .variants T n τs vs V =>
+      .variants T n τs (Values.endHardShrBorrows Γ vs) V
   | .bot none τ => .bot none τ
   | .bot (some inner) τ =>
       .bot (some (inner.endHardShrBorrows Γ)) τ
@@ -144,6 +146,7 @@ def Value.NoHardShrBorrow
   | .deadShrBorrow _ _ _ (some inner) => inner.NoHardShrBorrow Γ
   | .box inner => inner.NoHardShrBorrow Γ
   | .adt _ _ _ _ _ vs => Values.NoHardShrBorrow Γ vs
+  | .variants _ _ _ vs _ => Values.NoHardShrBorrow Γ vs
   | .bot none _ => True
   | .bot (some inner) _ =>
       inner.NoHardShrBorrow Γ
@@ -216,6 +219,28 @@ private theorem Values.NoHardShrBorrow.get {Γ : BC.LftCtx}
           refine ih (sizeOf vs[i]) ?_ rfl
           have hlt := Values.getElem_sizeOf_lt vs i hi
           simp only [Value.adt.sizeOf_spec] at hsize
+          omega
+        have build : ∀ xs : List Value,
+            (∀ w ∈ xs,
+              (w.endHardShrBorrows Γ).NoHardShrBorrow Γ) →
+            Values.NoHardShrBorrow Γ
+              (Values.endHardShrBorrows Γ xs) := by
+          intro xs hall
+          induction xs with
+          | nil => trivial
+          | cons head tail ihList =>
+              exact ⟨hall head (by simp),
+                ihList (fun w hw => hall w (by simp [hw]))⟩
+        exact build vs hcomponents
+    | variants T n? τs vs V =>
+        have hcomponents : ∀ w ∈ vs,
+            (w.endHardShrBorrows Γ).NoHardShrBorrow Γ := by
+          intro w hw
+          obtain ⟨i, hi, hget⟩ := List.mem_iff_getElem.mp hw
+          subst w
+          refine ih (sizeOf vs[i]) ?_ rfl
+          have hlt := Values.getElem_sizeOf_lt vs i hi
+          simp only [Value.variants.sizeOf_spec] at hsize
           omega
         have build : ∀ xs : List Value,
             (∀ w ∈ xs,
@@ -324,6 +349,12 @@ private theorem Value.NoHardShrBorrow.read
       apply ih
       rw [← hget]
       exact Values.NoHardShrBorrow.get h _ hi
+  | fieldVariants hsource hlookup hQ hinner ih =>
+      subst hsource
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      apply ih
+      rw [← hget]
+      exact Values.NoHardShrBorrow.get h _ hi
 
 private theorem Values.NoHardShrBorrow.of_get {Γ : BC.LftCtx} {vs : List Value}
     (h : ∀ i (hi : i < vs.length), vs[i].NoHardShrBorrow Γ) :
@@ -394,6 +425,12 @@ private theorem Value.NoHardShrBorrow.of_reads {Γ : BC.LftCtx} {v : Value}
       have hsize := Values.getElem_sizeOf_lt vs i hi
       exact Value.NoHardShrBorrow.of_reads (v := vs[i])
         (fun hr => h (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr))
+  | variants T n ts vs V =>
+      apply Values.NoHardShrBorrow.of_get
+      intro i hi
+      have hsize := Values.getElem_sizeOf_lt vs i hi
+      exact Value.NoHardShrBorrow.of_reads (v := vs[i])
+        (fun hr => h (.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl hr))
   | ifThenElse s b inner τ_i_0 τ =>
       exact Value.NoHardShrBorrow.of_reads (v := inner) (fun hr => h (.ifThenElse rfl rfl hr))
 termination_by sizeOf v

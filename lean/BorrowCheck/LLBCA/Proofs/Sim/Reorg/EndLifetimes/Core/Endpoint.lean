@@ -73,6 +73,9 @@ private theorem Write.read_source
   | fieldAdt hv hlookup hP hout hinner ih =>
       obtain ⟨old, hread⟩ := ih
       exact ⟨old, .fieldAdt hv hlookup hP hread⟩
+  | fieldVariants hv hlookup hP hout hinner ih =>
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .fieldVariants hv hlookup hP hread⟩
 
 theorem BC.Ty.EndLifetimes.write_left_llbca
     {Γ : BC.LftCtx}
@@ -98,7 +101,7 @@ theorem BC.Ty.EndLifetimes.write_left_llbca
           | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs
           | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs
           | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs | resLoan hs
-          | resBorrow hs | box hs | bot hs | symbolic hs | fnPtr hs => cases hs
+          | resBorrow hs | box hs | bot hs | symbolic hs | fnPtr hs | variants hs => cases hs
       | true =>
           simp only [Value.toBC] at hend ⊢
           cases hend with
@@ -108,7 +111,7 @@ theorem BC.Ty.EndLifetimes.write_left_llbca
           | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs
           | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs
           | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs | resLoan hs
-          | resBorrow hs | box hs | bot hs | symbolic hs | fnPtr hs => cases hs
+          | resBorrow hs | box hs | bot hs | symbolic hs | fnPtr hs | variants hs => cases hs
   | @resLoan source new out c c' res vis ℓ α₀ β₀ α β p f ts P Q hv hp ho hi ih =>
       subst hv; subst hp; subst ho
       cases res with
@@ -126,7 +129,7 @@ theorem BC.Ty.EndLifetimes.write_left_llbca
           | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs
           | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs
           | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs | resBorrow hs
-          | box hs | bot hs | symbolic hs | ifThenElse hs | fnPtr hs => cases hs
+          | box hs | bot hs | symbolic hs | ifThenElse hs | fnPtr hs | variants hs => cases hs
   | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih =>
       subst hv; subst ho
       simpa only [Value.toBC] using hend
@@ -311,6 +314,48 @@ theorem BC.Ty.EndLifetimes.write_left_llbca
           | none => simpa only [Value.toBC] using hend
           | some lfts => simpa only [Value.toBC] using hend
       | true => exact hunfolded rfl
+  | @fieldVariants _ _ _ component target T n τs vs V index _ Pi
+      hv hlookup hP hout hinner ih =>
+      subst_vars
+      obtain ⟨old₀, hread₀⟩ := hinner.read_source
+      have hold : old = old₀ :=
+        hread.det (.fieldVariants rfl hlookup rfl hread₀)
+      subst old
+      simp only [Value.toBC] at hend ⊢
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      obtain ⟨τs₁, V₁, rfl, -, -, -, hnone, hlenυ, hendsV⟩ :=
+        BC.Ty.EndLifetimes.variants_inv hend
+      by_cases hn : n < V.length
+      · have hlk : BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) n =
+            some (vs.map Value.toBC) := BC.Variants.lookup_set_self hn
+        obtain ⟨μs, hμ⟩ : ∃ μs, BC.Variants.lookup V₁ n = some μs :=
+          Option.ne_none_iff_exists'.mp (fun h => by
+            rw [(hnone n).mpr h] at hlk
+            cases hlk)
+        have hl := hlenυ n _ _ hlk hμ
+        have hV₁ : V₁.set n (some μs) = V₁ := by
+          have hn₁ := BC.Variants.lt_length_of_lookup hμ
+          rw [BC.Variants.lookup_of_lt hn₁] at hμ
+          rw [← hμ, List.set_getElem_self]
+        have hset := BC.Ty.EndLifetimes.variants_set (n := n)
+          (υs := (vs.set index target).map Value.toBC) (υs' := μs) hend
+          (by simpa only [List.length_map, List.length_set] using hl)
+          (fun j hj hj' => by
+            have hjSource : j < vs.length := by
+              simpa only [List.length_map, List.length_set] using hj
+            have hendj := hendsV n _ μs hlk hμ j (by simpa using hjSource) hj'
+            by_cases hji : j = index
+            · subst j
+              rw [List.getElem_map, hget] at hendj
+              simpa [List.getElem_map, List.getElem_set, hi] using
+                ih hendj hread₀ hsame
+            · rw [List.getElem_map] at hendj
+              simpa [List.getElem_map,
+                List.getElem_set_ne (fun h => hji h.symm)] using
+                hendj)
+        rwa [List.set_set, hV₁] at hset
+      · rw [List.set_eq_of_length_le (by omega)] at hend ⊢
+        exact hend
 
 private theorem bindingsToBC_endLifetimes_set_left
     {Γ : BC.LftCtx} :
@@ -425,7 +470,7 @@ private theorem BC.Ty.EndLifetimes.resLoan_observers {Γ : BC.LftCtx}
   | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs | mutBorrowLive hs
   | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs | mutLoanLive hs
   | shrLoanDead hs | shrLoanLive hs | resBorrow hs | box hs | bot hs
-  | symbolic hs | ifThenElse hs | fnPtr hs => cases hs
+  | symbolic hs | ifThenElse hs | fnPtr hs | variants hs => cases hs
 
 private theorem BC.Ty.EndLifetimes.resBorrow_observers {Γ : BC.LftCtx}
     {α α' β β' : Option Lifetime} {p f target : BC.Ty}
@@ -442,7 +487,7 @@ private theorem BC.Ty.EndLifetimes.resBorrow_observers {Γ : BC.LftCtx}
   | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs | mutBorrowLive hs
   | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs | mutLoanLive hs
   | shrLoanDead hs | shrLoanLive hs | resLoan hs | box hs | bot hs
-  | symbolic hs | ifThenElse hs | fnPtr hs => cases hs
+  | symbolic hs | ifThenElse hs | fnPtr hs | variants hs => cases hs
 
 theorem DirectSimpleEnd.endTarget
     {Γ : BC.LftCtx}

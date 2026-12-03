@@ -670,13 +670,14 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
       ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants ?consVariants
+          ?variantsCons ?variantsAdt
       ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
       ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse,
+      ?fSymbolic ?fIfThenElse ?fVariants,
     @Forgettable.recAll D Δ
       (fun Γ Α m v₀ v₁ _ => ∀ Γ' (Z : Finset Lifetime), Ctx.LeExcept Z Γ Γ' →
         (∀ z ∈ Z, z ∉ Γ.live) → (∀ z ∈ Z, z ∉ v₀.fullLifetimes) →
@@ -693,13 +694,14 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
       ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants ?consVariants
+          ?variantsCons ?variantsAdt
       ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
       ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse⟩
+      ?fSymbolic ?fIfThenElse ?fVariants⟩
   case literalValue => intros; exact .literalValue (by assumption) (by assumption)
   case symbolicElim =>
       intros; exact .symbolicElim (by assumption) (by assumption) (by assumption)
@@ -908,6 +910,43 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
             simp only [Ty.fullLifetimes, Finset.mem_union]
             exact Or.inr (Tys.mem_foldl_fullLifetimes hτ hm))) _ (List.getElem_mem _))
           (by avoid_get hz₁) hzA) (by simpa using harity)
+  case variants =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hlenτ harity hτs hV hV' hne hnone hlenυ _ hσ hlen
+        hcomp ih Γ' Z hΓ hΓZ hz₀ hz₁ hzA
+      subst he₀ he₁
+      exact .variants rfl rfl hT hlenτ harity hτs hV hV' hne hnone hlenυ
+        (fun n υs υs' h k hk hk' => ih n υs υs' h k hk hk' Γ' Z hΓ hΓZ
+          (fun z hz hm => hz₀ z hz (Ty.mem_fullLifetimes_variants.mpr
+            (Or.inr ⟨υs, Variants.lookup_mem h.1, _, List.getElem_mem hk, hm⟩)))
+          (fun z hz hm => hz₁ z hz (Ty.mem_fullLifetimes_variants.mpr
+            (Or.inr ⟨υs', Variants.lookup_mem h.2, _, List.getElem_mem hk', hm⟩))) hzA)
+        hσ hlen hcomp
+  case consVariants =>
+      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hV hn hnone _ _ _ _ _ _ _
+      exact .consVariants he₀ he₁ hT hV hn hnone
+  case variantsCons =>
+      intro _ _ _ _ _ _ _ _ _ _ υs _ _ he₀ he₁ hT hV hlenτ hτs hn hnone hlenυ _ ih Γ' Z hΓ hΓZ hz₀
+        hz₁ hzA
+      subst he₀ he₁
+      exact .variantsCons rfl rfl hT hV hlenτ hτs hn hnone hlenυ
+        (fun k hk => ih k hk Γ' Z hΓ hΓZ
+          (fun z hz hm => hz₀ z hz (Ty.mem_fullLifetimes_variants.mpr
+            (Or.inr ⟨υs, Variants.lookup_mem hn, _, List.getElem_mem hk, hm⟩)))
+          (by avoid_get hz₁) hzA)
+  case variantsAdt =>
+      intro _ _ _ _ _ _ T_d αs' _ τs' _ _ he₀ he₁ hT hα hlenτ harity hτs hV hne hσ hlen _ ih Γ' Z
+        hΓ hΓZ hz₀ hz₁ hzA
+      subst he₀ he₁ hσ
+      refine .variantsAdt rfl rfl hT hα hlenτ harity hτs hV hne rfl hlen
+        (fun n υs hn k hk hk' => ih n υs hn k hk hk' Γ' Z hΓ hΓZ
+          (fun z hz hm => hz₀ z hz (Ty.mem_fullLifetimes_variants.mpr
+            (Or.inr ⟨υs, Variants.lookup_mem hn, _, List.getElem_mem hk, hm⟩))) ?_ hzA)
+      have hkf : k < (T_d.fieldTypes n αs' τs').length := by
+        simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+      have h := avoid_fieldTypes (n := n) (avoid_lfts hz₁) (fun τ hτ z hz hm => hz₁ z hz (by
+          simp only [Ty.fullLifetimes, Finset.mem_union]
+          exact Or.inr (Tys.mem_foldl_fullLifetimes hτ hm))) _ (List.getElem_mem hkf)
+      rwa [TypeDecl.getElem_fieldTypes hkf hk'] at h
   case covariant =>
       intros; rename_i _ ih Γ' Z hΓ hΓZ hz₀ hz₁
       exact .covariant (ih Γ' Z hΓ hΓZ hz₀ hz₁ LftSet.lifetimes_empty)
@@ -995,6 +1034,12 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
             simp only [Ty.fullLifetimes, Finset.mem_union]
             exact Or.inr (Tys.mem_foldl_fullLifetimes hτ hm))) _ (List.getElem_mem _)) hzA)
   case fBot => intros; rename_i hv _ _ _ _ _ _; exact .bot hv
+  case fVariants =>
+      intro _ _ _ _ _ _ _ _ hv hT hτ hV hlen _ ih Γ' Z hΓ hΓZ hzv hzA
+      subst hv
+      exact .variants rfl hT hτ hV hlen (fun n υs hn k hk => ih n υs hn k hk Γ' Z hΓ hΓZ
+        (fun z hz hm => hzv z hz (Ty.mem_fullLifetimes_variants.mpr
+          (Or.inr ⟨υs, Variants.lookup_mem hn, _, List.getElem_mem hk, hm⟩))) hzA)
   case fnPtr =>
       intro Γ Γ_fb Γ' Γ₃ Α _ v₀ v₁ γ δ n n' C C' τs τs' τ τ' βs ιs hγ hΓ_fb hv₀ hv₁ hlen
         hfr hC' hΓ' hδ hΓ₃ hιlen hιlive hC hsat hargs hret _ _ Γ'' Z hle hΓZ hz₀ hz₁ _

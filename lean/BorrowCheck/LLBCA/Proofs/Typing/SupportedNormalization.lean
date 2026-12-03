@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 public import BorrowCheck.LLBCA.Proofs.Frozen
 public import BorrowCheck.LLBCA.Proofs.NoLifetimeValid
 public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.Typing.VariantsTransport
 
 @[expose] public section
 
@@ -56,6 +57,8 @@ theorem Value.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : 
       obtain ⟨T_d, hd, hs, hα, hτ, hrest⟩ := h.1
       exact ⟨⟨T_d, hd, hs, hα, hτ, hrest⟩, (fun _x _hx => (h.2.2 _x _hx)),
         Values.WeakWellFormed.bcWellFormed h.2.1⟩
+  | variants =>
+      exact ⟨h.1, h.2.1, Values.WeakWellFormed.bcWellFormed h.2.2⟩
   | bot inner τ =>
       cases inner with
       | none => exact (show BC.Ty.WellFormed D Δ.toBC τ from h)
@@ -240,6 +243,16 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
                 (fun i hi => bc_end_self hD (hl.2.1 _ (List.getElem_mem hi))
                   (hw.2.2 _ (List.getElem_mem hi))) rfl
                 (fun i hi => hs.get hi hi)
+  | variants T n ts vs V =>
+      have hs := Values.EndLifetimes.refl_of_valid hD hw.2.2 hl.1
+      obtain ⟨hnone, ⟨T_d, -, -, hV, -⟩, -⟩ := hw
+      have hend : (BC.Ty.variants T ts V).EndLifetimes D Ξ (.variants T ts V) := by
+        rcases hV.variants_phantom_or_empty hnone with hV₀ | hempty
+        · exact bc_end_self hD hl.2 hV₀
+        · exact .variants rfl rfl rfl (fun _ _ => .refl) rfl (fun _ => Iff.rfl)
+            (fun m _ _ h => by rw [hempty m] at h; cases h.1)
+            (fun m _ _ h => by rw [hempty m] at h; cases h.1)
+      exact .variants rfl rfl rfl (fun i hi => hs.get hi hi) hend
   | bot inner τ =>
       cases inner with
       | none => exact .botNone rfl rfl (.refl)

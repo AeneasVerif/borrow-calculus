@@ -263,6 +263,7 @@ theorem toLLBC_lit_inv {D : BC.DeclCtx} {Δ : LLBCA.TyVarCtx} {tag : Option (LLB
   | cyclicResLoan hv => cases hv
   | box hv => cases hv
   | adt hv => cases hv
+  | variants hv => cases hv
   | botNone hv => cases hv
   | botSome hv => cases hv
   | ifThenElse hv => cases hv

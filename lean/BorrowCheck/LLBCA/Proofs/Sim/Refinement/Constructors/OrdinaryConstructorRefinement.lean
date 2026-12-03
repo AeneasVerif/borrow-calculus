@@ -227,6 +227,35 @@ theorem SourceConstructorRefines.reverse_subtype
         exact (hfields i hi hi').reverse_subtype hD
           (TypeDecl.fieldTypes_wellFormed hD hT hw i hi)
           (Tys.ValidLifetimes.getElem hnormLive.unfoldStep i hi) (hsubs.get hi hi') hguard
+  | variants T args V =>
+      rcases h.variants_inv with heq | ⟨n, σs, fields, heq, hσ, hlen, hfields⟩
+      · exact (he heq).elim
+      · subst new
+        obtain ⟨-, hcargs, hsingle, hsubs⟩ := hs.variants_cons_components hD hw
+        have hsubs' := hsubs σs hσ
+        obtain ⟨-, ⟨Td, hT, -, hlenV, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw.toL
+        have hfw := (Ty.WellFormed.variants_inv hw).2 n σs hσ
+        have hfl : Tys.ValidLifetimes Γ σs :=
+          (Ty.ValidLifetimes_variants.mp hl) σs (Variants.lookup_mem hσ)
+        have hnorm : SharedSubtype D Δ Γ (.variants T args V) (.cons T n args σs) :=
+          .variantsCons rfl rfl hT hlenV.symm hcargs.length_eq
+            (fun j hj => hcargs.get hj (by simpa only [hcargs.length_eq] using hj)) hσ hsingle
+            rfl (fun _ _ => .refl)
+        refine .variantsCons rfl rfl hT hlenV.symm hcargs.length_eq
+          (fun j hj => hcargs.get hj (by simpa only [hcargs.length_eq] using hj)) hσ hsingle
+          hlen ?_
+        intro i hi
+        have hi' : i < fields.length := by omega
+        have hguard : ConstructorRefines D σs[i] fields[i] ∨ AccessCoherent D Δ Γ σs[i] := by
+          rcases hg with hg | hg
+          · rw [ConstructorRefines] at hg
+            obtain ⟨_, _, σs', hσ', hlen', hf⟩ := hg
+            rw [hσ] at hσ'
+            cases hσ'
+            exact .inl (hf i hi' hi)
+          · exact .inr (AccessCoherent.cons_field hi (hg.mono hnorm) hfl)
+        exact (hfields i hi hi').reverse_subtype hD (hfw i hi)
+          (Tys.ValidLifetimes.getElem hfl i hi) (hsubs'.get hi hi') hguard
 termination_by sizeOf new
 decreasing_by
   all_goals

@@ -69,6 +69,16 @@ theorem instantiateValueWithSymbolicIds_conjugate
       ((τs.map (BC.Ty.substSymbolicIds η.symm)).map (BC.Ty.subst σ)).map
           (BC.Ty.substSymbolicIds η) =
         τs.map (instantiateValueWithSymbolicIds ν σ))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ σ : BC.RenSubst,
+      (∀ a, (σ.applyTy a).substSymbolicIds η = (σ.applyTy a).substSymbolicIds ν) →
+      ((υs.map (BC.Ty.substSymbolicIds η.symm)).map (BC.Ty.subst σ)).map
+          (BC.Ty.substSymbolicIds η) =
+        υs.map (instantiateValueWithSymbolicIds ν σ))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ σ : BC.RenSubst,
+      (∀ a, (σ.applyTy a).substSymbolicIds η = (σ.applyTy a).substSymbolicIds ν) →
+      ((υs.map (BC.Ty.substSymbolicIds η.symm)).map (BC.Ty.subst σ)).map
+          (BC.Ty.substSymbolicIds η) =
+        υs.map (instantiateValueWithSymbolicIds ν σ))
     (t := τ)
   case lit =>
     intro l σ hη
@@ -142,10 +152,29 @@ theorem instantiateValueWithSymbolicIds_conjugate
     intro s a b iha ihb σ hη
     simp only [BC.Ty.substSymbolicIds, BC.Ty.subst, instantiateValueWithSymbolicIds,
       iha σ hη, ihb σ hη, Equiv.apply_symm_apply]
+  case variants =>
+    intro T τs V _ ihV σ hη
+    have hinst : instantiateValueWithSymbolicIds ν σ (.variants T τs V) =
+        .variants T (τs.map (BC.Ty.subst σ))
+          (V.map (Option.map (List.map (instantiateValueWithSymbolicIds ν σ)))) := by
+      simp only [instantiateValueWithSymbolicIds, BC.Ty.variants.injEq, true_and]
+      congr 1
+      funext υs?
+      cases υs? <;> rfl
+    rw [hinst, BC.Ty.substSymbolicIds_variants, BC.Ty.subst_variants,
+      BC.Ty.substSymbolicIds_variants, BC.Variants.map_optMap_map, BC.Variants.map_optMap_map]
+    congr 1
+    apply BC.Variants.map_optMap_congr
+    intro υs hυs
+    rw [← ihV υs hυs σ hη, List.map_map, List.map_map]
   case nil => intro σ hη; rfl
   case cons =>
     intro v vs ih ihs σ hη
     simp only [List.map_cons, ih σ hη, ihs σ hη]
+  case nil => exact BC.Variants.forall_nil
+  case cons => intro υs? V h₀ h; exact BC.Variants.forall_cons h₀ h
+  case none => exact BC.OptTys.forall_none
+  case some => intro υs h; exact BC.OptTys.forall_some h
 
 theorem instantiateEnvWithSymbolicIds_conjugate
     (ν : SymbolicId → SymbolicId) (σ : BC.RenSubst) (η : Equiv.Perm SymbolicId)

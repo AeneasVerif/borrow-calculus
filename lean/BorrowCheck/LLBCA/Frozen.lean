@@ -37,7 +37,8 @@ namespace BorrowCheck.LLBCA
 /-! Frozen payload checks for call framing. -/
 
 /-- Every inspected lifetime in a BC type is concrete and frozen. Bottom and
-    unfolded constructor annotations are layout-only, so their lifetimes are ignored, as in
+    unfolded constructor annotations, and the type arguments of sets of variants,
+    are layout-only, so their lifetimes are ignored, as in
     `BC.Ty.AllFrozen`, `BC.Ty.ValidLifetimes` and `Value.noLifetimeFor`.
 
     Frozenness is only defined on optional free lifetimes (`doc/BC/01-grammar.typ`,
@@ -85,6 +86,7 @@ def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Ty → Prop
         BCValueAllFrozenDeep (Γ.addFrozen βs) (τ.open (βs.map some))
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => BCValueAllFrozenDeep Γ τ₀ ∧ BCValueAllFrozenDeep Γ τ₁
+  | .variants _ _ V => ∀ υs, some υs ∈ V → ∀ υ ∈ υs, BCValueAllFrozenDeep Γ υ
   termination_by τ => τ.size
   decreasing_by value_size_decreasing
 
@@ -172,6 +174,8 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
       (cons = false → ∃ αs, αs? = some αs ∧
         (∀ α ∈ αs, BC.LftFrozenOpt Γ α) ∧
         ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ)
+  | .variants T _ τs vs V =>
+      Values.Frozen Γ vs ∧ BCValueAllFrozenDeep Γ (.variants T τs V)
   | .bot none _ => True
   | .bot (some v) _ => v.Frozen Γ
   | .fnPtr _ τs τ_fn τ_fn_0 =>

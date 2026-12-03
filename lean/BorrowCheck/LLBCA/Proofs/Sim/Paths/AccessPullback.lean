@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.BC.Proofs.InhabitedHead
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorViewFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.WritePullback
@@ -10,6 +11,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.ReservedAccessCoherence
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedCurrent
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.Typing.VariantsTransport
 
 @[expose] public section
 
@@ -210,6 +212,10 @@ theorem SharedSubtype.preserves_accessFields
   case adtStruct =>
       intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih harity kind
       exact accessFieldsBelow_none (by simp only [he₁, accessFields])
+  case variants | consVariants | variantsCons | variantsAdt =>
+      intros
+      subst_vars
+      exact accessFieldsBelow_none (by simp only [accessFields])
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
@@ -618,7 +624,8 @@ private theorem box_source_without_loans
   | resBorrow α p β f => exact (hb α p β f rfl).elim
   | resLoan α p c β f =>
       simp only [accessFields, if_neg (hr α p c β f rfl), reduceCtorEq] at he
-  | lit | var | tuple | mutBorrow | shrBorrow | adt | cons | bot | symbolic | ifThenElse| fnPtr =>
+  | lit | var | tuple | mutBorrow | shrBorrow | adt | variants | cons | bot | symbolic
+  | ifThenElse| fnPtr =>
       simp [accessFields] at he
 
 private theorem tuple_source_without_loans
@@ -639,7 +646,8 @@ private theorem tuple_source_without_loans
   | resBorrow α p β f => exact (hb α p β f rfl).elim
   | resLoan α p c β f =>
       simp only [accessFields, if_neg (hr α p c β f rfl), reduceCtorEq] at he
-  | lit | var | box | mutBorrow | shrBorrow | adt | cons | bot | symbolic | ifThenElse| fnPtr =>
+  | lit | var | box | mutBorrow | shrBorrow | adt | variants | cons | bot | symbolic
+  | ifThenElse| fnPtr =>
       simp [accessFields] at he
 
 private theorem mutBorrow_source_without_loans
@@ -672,7 +680,8 @@ private theorem mutBorrow_source_without_loans
   | resBorrow α p β f => exact (hb α p β f rfl).elim
   | resLoan α p c β f =>
       simp only [accessFields, if_neg (hr α p c β f rfl), reduceCtorEq] at he
-  | lit | var | tuple | box | shrBorrow | adt | cons | bot | symbolic | ifThenElse| fnPtr =>
+  | lit | var | tuple | box | shrBorrow | adt | variants | cons | bot | symbolic
+  | ifThenElse| fnPtr =>
       simp [accessFields] at he
 
 private theorem shrBorrow_source_without_loans
@@ -704,7 +713,8 @@ private theorem shrBorrow_source_without_loans
   | resBorrow α p β f => exact (hb α p β f rfl).elim
   | resLoan α p c β f =>
       simp only [accessFields, if_neg (hr α p c β f rfl), reduceCtorEq] at he
-  | lit | var | tuple | box | mutBorrow | adt | cons | bot | symbolic | ifThenElse| fnPtr =>
+  | lit | var | tuple | box | mutBorrow | adt | variants | cons | bot | symbolic
+  | ifThenElse| fnPtr =>
       simp [accessFields] at he
 
 private theorem initial_access_fuel
@@ -874,7 +884,7 @@ private theorem initial_access_fuel
       subst current; subst Q; subst Pi
       rename_i n c U m args ws i Q Pi
       obtain ⟨hi', rfl⟩ := List.getElem?_eq_some_iff.mp hi
-      rcases hs.cons_source_head hm hsl with hadt | hcons | hrl
+      rcases hs.cons_source_head hm hsl with hadt | hcons | hrl | hvar
       · obtain ⟨V, as, ts, rfl⟩ := hadt
         obtain ⟨as, rfl⟩ := LftVar.exists_map_ofOpt_of_closed hcl.1
         obtain ⟨rfl, Td, hT, hone, rfl, hargs, hf⟩ := hs.folded_cons_components hD hw
@@ -921,6 +931,53 @@ private theorem initial_access_fuel
         have hroot := LLBCA.SharedReservedRoot.resLoan
           (by simpa only [LftVar.toFree?_monadLift] using hr _ p c _ f rfl) hs
         exact hroot.elim
+      · /- A set of variants below a constructor: through the singleton set's
+           equivalent constructor (`Subtype-Variants-Cons`/`Subtype-Cons-Variants`). -/
+        obtain ⟨U', τs₀, V, rfl⟩ := hvar
+        obtain ⟨rfl, hargs, hothers, hpresent⟩ := hs.variants_cons_components hD hw
+        cases hlk : Variants.lookup V m with
+        | none =>
+            /- An empty set of variants is below no constructor view (non-emptiness
+               premises of the variants rules). -/
+            obtain ⟨k, hk⟩ := SubtypeM.inhabitedHead_target hs trivial
+            by_cases hkm : k = m
+            · subst hkm
+              exact absurd hlk hk
+            · exact absurd (hothers k hkm) hk
+        | some vs =>
+            have hf := hpresent vs hlk
+            have hlen := hf.length_eq
+            have hiv : i < vs.length := by omega
+            have hfields : ∀ j (hj : j < vs.length), SharedSubtype D Δ Γ vs[j] ws[j] :=
+              fun j hj => hf.get (i := j) hj (by omega)
+            have hlenτ := hargs.length_eq
+            have hcompat : ∀ j (hj : j < τs₀.length), Compat D τs₀[j] args[j] :=
+              fun j hj => hargs.get (i := j) hj (by omega)
+            obtain ⟨hτsW, hVW⟩ := Ty.WellFormed.variants_inv hw
+            obtain ⟨-, ⟨Td, hd, hτlen, hlenV, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw.toL
+            have hmem := Variants.lookup_mem hlk
+            have hlsC : (Ty.cons U' m τs₀ vs).ValidLifetimes Γ :=
+              Ty.ValidLifetimes_cons.mpr (Ty.ValidLifetimes_variants.mp hls vs hmem)
+            have hdown : SharedSubtype D Δ Γ (.variants U' τs₀ V) (.cons U' m τs₀ vs) :=
+              .variantsCons rfl rfl hd hlenV.symm rfl (fun _ _ => .refl) hlk hothers rfl
+                (fun _ _ => .refl)
+            have hup : SharedSubtype D Δ Γ (.cons U' m τs₀ vs) (.variants U' τs₀ V) :=
+              SubtypeM.cons_to_variants_of hd hτlen.symm hlenV.symm hlk rfl
+                (fun k _ hk => by rw [hothers k hk.1] at hk; cases hk.2)
+                (fun k _ hk => by rw [hothers k hk.1] at hk; cases hk.2)
+            have hcoC : AccessCoherent D Δ Γ (Ty.cons U' m τs₀ vs) :=
+              AccessCoherent.mono hco hdown
+            refine InitialAccess.equiv_source hup hdown
+              (fun Γ' h => Ty.ValidLifetimes_cons.mpr
+                (Ty.ValidLifetimes_variants.mp h vs hmem)) ?_
+              ((initial_access_fuel hD (hVW m vs hlk i hiv)
+                (live_get hlsC.unfoldStep i hiv)
+                (hcoC.cons_field hiv hlsC.unfoldStep)
+                (live_get hl.unfoldStep i hi') (hfields i hiv) ha).cons hlenτ hcompat hlen hiv
+                hfields)
+            intro Γ' h
+            simp only [BCValueAllFrozenDeep] at h ⊢
+            exact h vs hmem
 termination_by (n, sizeOf source)
 
 /-- Pull an immutable ADT access back through initial-to-current shared

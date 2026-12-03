@@ -21,61 +21,42 @@ theorem directReorg_wellFormed_full {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 theorem value_substSymbolicIds_substLifetimes (ρ : SymbolicId → SymbolicId)
     (σ : Lifetime → Lifetime) (v : BC.Ty) :
     (v.substLifetimes σ).substSymbolicIds ρ = (v.substSymbolicIds ρ).substLifetimes σ := by
-  apply BC.Ty.rec
-    (motive_1 := fun v =>
-      (v.substLifetimes σ).substSymbolicIds ρ = (v.substSymbolicIds ρ).substLifetimes σ)
-    (motive_2 := fun vs =>
-      (vs.map (BC.Ty.substLifetimes σ)).map (BC.Ty.substSymbolicIds ρ) =
-        (vs.map (BC.Ty.substSymbolicIds ρ)).map (BC.Ty.substLifetimes σ))
-    (t := v)
-  case lit => intro l; simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds]
-  case var => intro a; simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds]
-  case tuple =>
-    intro vs ih
-    simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, ih]
-  case fnPtr =>
-    intro n C τs τ ihs ih
-    simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, ihs, ih]
-  case mutBorrow =>
-    intro α p c ihp ihc
-    simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, ihp, ihc]
-  case shrBorrow =>
-    intro α v ih
-    simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, ih]
-  case mutLoan =>
-    intro α v ih
-    simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, ih]
-  case shrLoan =>
-    intro α v ih
-    simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, ih]
-  case resBorrow =>
-    intro α p β f ihp ihf
-    simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, ihp, ihf]
-  case resLoan =>
-    intro α p c β f ihp ihc ihf
-    simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, ihp, ihc, ihf]
-  case box =>
-    intro v ih
-    simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, ih]
-  case adt =>
-    intro T αs vs ih
-    simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, ih]
-  case cons =>
-    intro T n ts vs iht ihv
-    simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, ihv]
-  case bot =>
-    intro v ih
-    simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds]
-  case symbolic =>
-    intro s l
-    simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds]
-  case ifThenElse =>
-    intro s a b iha ihb
-    simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, iha, ihb]
-  case nil => rfl
-  case cons =>
-    intro v vs ih ihs
-    simp only [List.map_cons, ih, ihs]
+  induction v using BC.Ty.induct with
+  | lit | var | symbolic | bot =>
+      simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds]
+  | fnPtr n C τs τ ihs ih =>
+      simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, List.map_map, ih]
+      congr 1
+      exact List.map_congr_left ihs
+  | mutBorrow α p c ihp ihc =>
+      simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, ihp, ihc]
+  | resBorrow α p β f ihp ihf =>
+      simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, ihp, ihf]
+  | resLoan α p c β f ihp ihc ihf =>
+      simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, ihp, ihc, ihf]
+  | shrBorrow α v ih | mutLoan α v ih | shrLoan α v ih | box v ih =>
+      simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, ih]
+  | ifThenElse s t f iht ihf =>
+      simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, iht, ihf]
+  | tuple vs ih =>
+      simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, List.map_map]
+      congr 1
+      exact List.map_congr_left ih
+  | adt T αs vs ih =>
+      simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, List.map_map]
+      congr 1
+      exact List.map_congr_left ih
+  | cons T n ts vs iht ihv =>
+      simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, List.map_map]
+      congr 1
+      exact List.map_congr_left ihv
+  | variants T ts V iht ihV =>
+      rw [BC.Ty.substLifetimes_variants, BC.Ty.substSymbolicIds_variants,
+        BC.Ty.substSymbolicIds_variants, BC.Ty.substLifetimes_variants,
+        BC.Variants.map_optMap_map, BC.Variants.map_optMap_map]
+      congr 1
+      exact BC.Variants.map_optMap_congr fun υs hυs =>
+        List.map_congr_left fun υ hυ => ihV υs hυs υ hυ
 
 theorem env_substSymbolicIds_substLifetimes (ρ : SymbolicId → SymbolicId)
     (σ : Lifetime → Lifetime) (Ω : BC.Env) :
@@ -254,6 +235,13 @@ theorem value_subst_avoids {σ : BC.RenSubst} {s : SymbolicId}
       · obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv'
         exact ihv w hw hσ (fun hs => hv ((mem_foldl_union BC.Ty.symbolicIds vs ∅ s).mpr
           (.inr ⟨w, hw, hs⟩))) hs
+  | variants T ts V iht ihV =>
+      rw [BC.Ty.subst_variants]
+      rw [BC.Ty.mem_symbolicIds_variants] at hv ⊢
+      rintro ⟨υs', hυs', υ', hυ', hs⟩
+      obtain ⟨υs, hυs, rfl⟩ := BC.Variants.some_mem_map_optMap.mp hυs'
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+      exact ihV υs hυs υ hυ hσ (fun h => hv ⟨υs, hυs, υ, hυ, h⟩) hs
   | fnPtr n C τs τ ihs ih =>
       have hσ' : ∀ a, s ∉ (σ.shift.applyTy a).symbolicIds := fun a => by
         simpa only [BC.RenSubst.shift, BC.RenSubst.applyTy, BC.Ty.symbolicIds_shiftLft] using hσ a

@@ -27,6 +27,7 @@ theorem Ty.IsLitType.exists_lit {τ : Ty} (h : τ.IsLitType) :
   | fnPtr _ _ => exact h.elim
   | symbolic _ _ => exact h.elim
   | ifThenElse _ _ _ => exact h.elim
+  | variants _ _ _ => exact h.elim
 
 /-- `Copy` only ever applies to a copyable type: `Copy-*` and `Copyable-*` match
     the same value forms, rule for rule (`doc/BC/10-operand.typ`). -/
@@ -44,6 +45,11 @@ theorem Copy.implies_copyable (D : DeclCtx) (Δ : TyVarCtx)
   | fnPtr hv _ => exact .fnPtr hv
   | adt hv _ hT hC hτs hargs => exact .adt hv hT hC hτs hargs
   | cons hv _ _ _ ih => exact .cons hv ih
+  | variants hv _ _ hnone hlen _ ih =>
+    refine .variants hv fun n υs h k hk => ?_
+    obtain ⟨υs', h'⟩ := Option.ne_none_iff_exists'.mp
+      (fun h' => absurd ((hnone n).mpr h') (by simp [h]))
+    exact ih n υs υs' ⟨h, h'⟩ k hk (by rw [← hlen n υs υs' ⟨h, h'⟩]; exact hk)
 
 end BorrowCheck.BC
 

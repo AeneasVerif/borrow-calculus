@@ -175,6 +175,22 @@ theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
             | some αs => simpa only [Value.toBC, Option.getD_some, coeLft_eq_map] using hw
           have hf := BC.TypeDecl.fieldTypes_wellFormedL h.declsWf (n := n) hd hdecl i (by omega)
           exact ih hchild ((hcomp i hk (by omega)).wellFormedL_iff h.declsWf |>.mpr hf)
+  | @fieldVariants v w field T n τs vs V i Q P hv hget hp hi ih =>
+      subst_vars
+      obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
+      obtain ⟨hk, he⟩ := List.getElem?_eq_some_iff.mp hget
+      subst field
+      have hchild := henv.append (.fieldVariants rfl hget rfl (.base rfl rfl))
+      obtain ⟨-, ⟨T_d, hd, hn, hV, -⟩, -⟩ := hlocal
+      obtain ⟨-, ⟨T_d', hd', -, hVlen, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hV.toL
+      obtain rfl := hd.unique hd'
+      rw [List.length_set] at hVlen
+      have hnV : n < V.length := hVlen ▸ hn
+      simp only [Value.toBC] at hw
+      have hmem := BC.Variants.lookup_mem
+        (BC.Variants.lookup_set_self (x := some (vs.map Value.toBC)) hnV)
+      exact ih hchild ((BC.Ty.WellFormedL.variants_iff.mp hw).2.2 _ hmem _
+        (List.mem_map.mpr ⟨_, List.getElem_mem hk, rfl⟩))
 
 theorem Read.var_ancestor {v w : Value} {P : PathElems}
     (hr : Read v P w) (hm : PathElem.var ∈ P) :
@@ -192,7 +208,7 @@ theorem Read.var_ancestor {v w : Value} {P : PathElems}
   | lit | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
   | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResLoan | activatedResBorrow
-  | ifThenElse | fnPtr =>
+  | ifThenElse | fnPtr | variants =>
       simp [Value.childAt] at hc
 
 theorem EnvRead.var_ancestor {Ω : Env} {π : Path} {v : Value}
@@ -446,6 +462,7 @@ theorem Env.CyclicResPairsUnderVar.envWrite_no_var
         | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | shrLoan hs
         | resLoan hs | cyclicResLoan hs | activatedResLoan hs | activatedResBorrow hs
         | bot hs | deadMutBorrow hs | deadShrBorrow hs | fieldTuple hs | fieldAdt hs
+            | fieldVariants hs
         | ifThenElse hs => cases hs
       exact ⟨ρ, name, (hw.read_disjoint hd).mpr hv⟩
   apply h.of_var_payloads hsource htarget
@@ -469,7 +486,8 @@ theorem Env.CyclicResPairsUnderVar.envWrite_no_var
       | fakeMutLoan hs hp ht | shrLoan hs hp ht | resLoan hs hp ht | cyclicResLoan hs hp ht
       | activatedResLoan hs hp ht | activatedResBorrow hs hp ht | bot hs hp ht
       | deadMutBorrow hs hp ht | deadShrBorrow hs hp ht
-      | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | ifThenElse hs hp ht => cases ht
+      | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | fieldVariants hs hg hp ht
+      | ifThenElse hs hp ht => cases ht
   · exact source_transfer
 
 theorem Env.WellFormed.envRead_frozen_of_underVar {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -539,6 +557,18 @@ theorem Write.varPayloads_eq_of_no_var {v w old new : Value} {P : PathElems}
       rw [← List.getElem_map (f := Call.varPayloads)]
       exact List.set_getElem_self (by simpa using hk)
   | @fieldAdt source new target current out T n cons αs τs vs i Q P hv hg hp ht hi ih =>
+      subst_vars
+      have hc := ih (hr.after_child (by simpa only [Value.childAt] using hg))
+        (fun hm => hn (List.mem_cons_of_mem _ hm)) he
+      obtain ⟨hk, heq⟩ := List.getElem?_eq_some_iff.mp hg
+      subst current
+      simp only [Call.varPayloads]
+      apply congrArg List.flatten
+      rw [List.map_set]
+      rw [hc]
+      rw [← List.getElem_map (f := Call.varPayloads)]
+      exact List.set_getElem_self (by simpa using hk)
+  | @fieldVariants source new target current out T n τs vs V i Q P hv hg hp ht hi ih =>
       subst_vars
       have hc := ih (hr.after_child (by simpa only [Value.childAt] using hg))
         (fun hm => hn (List.mem_cons_of_mem _ hm)) he
@@ -688,7 +718,8 @@ theorem EnvWrite.varPayload_mem_cases {Ω Ω' : Env} {π : Path} {new : Value}
     | fakeMutLoan hs hp ht | shrLoan hs hp ht | resLoan hs hp ht | cyclicResLoan hs hp ht
     | activatedResLoan hs hp ht | activatedResBorrow hs hp ht | bot hs hp ht
       | deadMutBorrow hs hp ht | deadShrBorrow hs hp ht
-    | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | ifThenElse hs hp ht => cases ht
+    | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | fieldVariants hs hg hp ht
+      | ifThenElse hs hp ht => cases ht
 
 theorem EnvRead.varPayloads_mem {Ω : Env} {π : Path} {v payload : Value}
     (hr : EnvRead Ω π v) (hm : payload ∈ Call.varPayloads v) :
@@ -729,6 +760,7 @@ theorem EnvWrite.varPayloads_preserved_or_removed {Ω Ω' : Env} {π : Path}
       | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | shrLoan hs
       | resLoan hs | cyclicResLoan hs | activatedResLoan hs | activatedResBorrow hs
       | bot hs | deadMutBorrow hs | deadShrBorrow hs | fieldTuple hs | fieldAdt hs
+          | fieldVariants hs
       | ifThenElse hs => cases hs
     exact .inl (((hw.read_disjoint hd).mpr hv).varPayloads_mem
       (by simp only [Call.varPayloads]; exact List.mem_cons_self ..))

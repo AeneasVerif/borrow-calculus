@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.ToBC
 public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.Typing.VariantsTransport
 
 @[expose] public section
 
@@ -211,6 +212,18 @@ theorem Value.sharedCore_toBC
               have hiv : i < vs.length := by simpa only [List.length_map] using hi
               simpa only [List.getElem_map] using
                 (htyped rfl i hiv (by omega)).toSharedRec
+  | variants T n args vs V =>
+      obtain ⟨-, ⟨T_d, hd, hn, hbc, -⟩, hvals⟩ := hw
+      have hcore : BC.SharedSubtype D Δ.toBC Γ
+          (.cons T n args (vs.map (Value.sharedCore D))) (.cons T n args (vs.map Value.toBC)) := by
+        refine .cons rfl rfl rfl (fun _ _ => .refl)
+          (by simp) ?_
+        intro i hi
+        have hiv : i < vs.length := by simpa only [List.length_map] using hi
+        simpa only [List.getElem_map] using
+          (vs[i].sharedCore_toBC hD (Values.WellFormed.get hvals i hiv))
+      simp only [Value.sharedCore, Value.toBC]
+      exact BC.SubtypeM.trans hcore (BC.SubtypeM.cons_to_variants_set hbc hd hn)
   | bot child τ =>
       cases child with
       | none => simp only [Value.sharedCore, Value.toBC]; exact .refl
@@ -334,6 +347,13 @@ theorem Value.sharedCore_shared
       intro i hi
       simpa only [List.getElem_map] using
         vs[i].sharedCore_shared D Δ Γ (Values.WellFormed.get hw.2.1 i hi)
+  | variants T n args vs V =>
+      simp only [Value.sharedCore]
+      refine .variantsCons rfl rfl rfl (fun _ _ => .refl)
+        (by simp) ?_
+      intro i hi
+      simpa only [List.getElem_map] using
+        vs[i].sharedCore_shared D Δ Γ (Values.WellFormed.get hw.2.2 i hi)
   | bot child τ =>
       cases child with
       | none => exact .botBot rfl (by simp only [Value.sharedCore]) (.refl)
@@ -442,6 +462,10 @@ theorem Value.sharedCore_allLive {Γ : BC.LftCtx} {v : Value}
           dsimp only
           exact BC.Ty.ValidLifetimes_cons.mpr (sharedCore_map_live (fun i hi =>
             (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h.2.2 i hi)))
+  | variants T n args vs V =>
+      dsimp only
+      exact BC.Ty.ValidLifetimes_cons.mpr (sharedCore_map_live (fun i hi =>
+        (vs[i]).sharedCore_allLive (Values.AllValidLifetimes.get h.1 i hi)))
   | bot child τ =>
       cases child with
       | none => exact .bot rfl
@@ -718,8 +742,7 @@ theorem SharedSubtypeVT.toSharedCore_le
       have hcompat := hcore.toCompatRec_target hD hw.toBC
       simp only [Value.toBC] at hcompat
       exact .sharedBotOld rfl rfl rfl (hcompat.trans (.bot rfl hc))
-  | @adt Γc _ _ T T_d n cons αs? τs αs' τs' σ vs hv ht hd hlenα hlenτ hcompat hn hσ hlen hs
-      ih =>
+  | @adt Γc _ _ T T_d n cons αs? τs αs' τs' σ vs hv ht hd hlenα hlenτ hcompat hn hσ hlen hs ih =>
       subst hv; subst ht
       subst hσ
       simp only [BC.TypeDecl.subst_field_getElem] at ih
@@ -739,6 +762,62 @@ theorem SharedSubtypeVT.toSharedCore_le
       subst hv; subst ht
       simp only [Value.sharedCore]
       refine .cons rfl rfl hlenτ hcompat (by simp only [List.length_map]; omega) ?_
+      intro i hi
+      simp only [List.getElem_map]
+      simp only [List.length_map] at hi
+      exact ih i hi (Values.WellFormed.get hw.2.1 i hi) hΓ
+  | @variantsCons Γc _ _ T n τs τs' V vs μs hv ht hlenτ hcompat hlen hs ih =>
+      subst hv; subst ht
+      simp only [Value.sharedCore]
+      refine .cons rfl rfl hlenτ hcompat (by simp only [List.length_map]; omega) ?_
+      intro i hi
+      simp only [List.getElem_map]
+      simp only [List.length_map] at hi
+      exact ih i hi (Values.WellFormed.get hw.2.2 i hi) hΓ
+  | @variantsAdt Γc _ _ T T_d n τs V αs' τs' σ vs hv ht hd hlenα hlenτ hcompat hn hσ hlen hs ih =>
+      subst hv; subst ht
+      subst hσ
+      simp only [BC.TypeDecl.subst_field_getElem] at ih
+      rw [← BC.TypeDecl.length_fieldTypes (αs := αs') (τs := τs')] at hlen
+      have harity : τs'.length = T_d.typeVars.length := by
+        obtain ⟨-, ⟨T_d₀, -, -, hV, -⟩, -⟩ := hw
+        obtain ⟨-, ⟨T_d', hd', hτlen, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hV.toL
+        obtain rfl := hd.unique hd'
+        exact hlenτ.symm.trans hτlen.symm
+      simp only [Value.sharedCore]
+      refine .consAdtOld rfl rfl hd hlenα hlenτ hcompat hn rfl
+        (by simp only [List.length_map]; omega) ?_ harity
+      intro i hi
+      simp only [List.getElem_map]
+      simp only [List.length_map] at hi
+      exact ih i hi (Values.WellFormed.get hw.2.2 i hi) hΓ
+  | @variants Γc _ _ T T_d n τs τs' vs V V' μs σ hv ht hd hlenτ hcompat hlenV hμ hlen hs hσ hlens
+      hcomp ih =>
+      subst hv; subst ht
+      have harity : τs'.length = T_d.typeVars.length := by
+        obtain ⟨-, ⟨T_d₀, -, -, hV, -⟩, -⟩ := hw
+        obtain ⟨-, ⟨T_d', hd', hτlen, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hV.toL
+        obtain rfl := hd.unique hd'
+        exact hlenτ.symm.trans hτlen.symm
+      simp only [Value.sharedCore]
+      refine BC.SubtypeM.trans (.cons rfl rfl hlenτ hcompat
+        (by simp only [List.length_map]; omega) ?_)
+        (BC.SubtypeM.cons_to_variants_of hd harity hlenV hμ hσ hlens hcomp)
+      intro i hi
+      simp only [List.getElem_map]
+      simp only [List.length_map] at hi
+      exact ih i hi (Values.WellFormed.get hw.2.2 i hi) hΓ
+  | @consVariants Γc _ _ T T_d n cons αs? τs τs' vs V' μs σ hv ht hd hlenτ hcompat hlenV hμ hlen hs
+      hσ hlens hcomp ih =>
+      subst hv; subst ht
+      have harity : τs'.length = T_d.typeVars.length := by
+        obtain ⟨⟨Td, hT, -, -, hτs, -, -⟩, -, -⟩ := hw
+        obtain rfl := hd.unique hT
+        exact hlenτ.symm.trans hτs
+      simp only [Value.sharedCore]
+      refine BC.SubtypeM.trans (.cons rfl rfl hlenτ hcompat
+        (by simp only [List.length_map]; omega) ?_)
+        (BC.SubtypeM.cons_to_variants_of hd harity hlenV hμ hσ hlens hcomp)
       intro i hi
       simp only [List.getElem_map]
       simp only [List.length_map] at hi

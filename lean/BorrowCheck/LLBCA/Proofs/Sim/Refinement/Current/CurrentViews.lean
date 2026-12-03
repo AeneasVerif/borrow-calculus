@@ -52,7 +52,8 @@ theorem CurrentViews.refl {D : BC.DeclCtx} {Γ_s : BC.LftCtx} (v : Value) :
   | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs
   | deadMutBorrow α τ_p τ_c v | cyclicMutLoan vis ℓ Α_c α τ_f τs
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v | virtualMutLoan α₀ α v τ_f τs
-  | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ | fnPtr f τs τ_fn => rfl
+  | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ | fnPtr f τs τ_fn
+  | variants T n τs vs V => rfl
 termination_by sizeOf v
 
 theorem CurrentViewsList.refl {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
@@ -169,7 +170,9 @@ theorem CurrentViews.of_write {D : BC.DeclCtx} {Γ : BC.LftCtx}
           exact ⟨rfl, CurrentViewsList.set hget (ih hs rfl)⟩
   | var hv hPi hout hw ih
   | cyclicMutBorrow hv hPi hout hw ih
-  | virtualMutLoan hv hPi hout hw ih | bot hv hPi hout hw ih | deadMutBorrow hv hPi hout hw ih | deadShrBorrow hv hPi hout hw ih | ifThenElse hv hPi hout hw ih =>
+  | virtualMutLoan hv hPi hout hw ih | bot hv hPi hout hw ih | deadMutBorrow hv hPi hout hw ih
+      | deadShrBorrow hv hPi hout hw ih | ifThenElse hv hPi hout hw ih
+  | fieldVariants hv _ hPi hout hw ih =>
       subst_vars
       cases hspine
 
@@ -331,7 +334,8 @@ theorem CurrentViews.invert {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
       | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs
       | deadMutBorrow α τ_p τ_c v | cyclicMutLoan vis ℓ Α_c α τ_f τs
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v | virtualMutLoan α₀ α v τ_f τs
-      | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ | fnPtr f τs τ_fn => rfl
+      | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ | fnPtr f τs τ_fn
+      | variants T n τs vs V => rfl
 
 theorem CurrentViews.adt {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
     {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}

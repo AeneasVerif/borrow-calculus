@@ -9,9 +9,10 @@ public import BorrowCheck.BC.Proofs.Basic
 
 namespace BorrowCheck.BC
 
-/-- Heads whose constructor information is observable by immutable access. -/
+/-- Heads whose constructor information is observable by immutable access (including sets of
+    variants, observed through their actual constructor). -/
 def Ty.ObservationHead : Ty → Prop
-  | .box _ | .tuple _ | .adt _ _ _ | .cons _ _ _ _
+  | .box _ | .tuple _ | .adt _ _ _ | .cons _ _ _ _ | .variants _ _ _
   | .mutBorrow (some _) _ _ | .shrBorrow (some _) _ => True
   | _ => False
 
@@ -45,7 +46,7 @@ theorem SharedSubtype.observed_head
       ∃ kind α vs, accessFields kind Γ v = some (α, vs)
   have ht : observed target := by
     cases target with
-    | adt T αs τs | cons T n τs fields => exact Or.inl rfl
+    | adt T αs τs | cons T n τs fields | variants T τs V => exact Or.inl rfl
     | box τ => exact Or.inr ⟨0, none, [τ], by simp only [accessFields, ↓reduceIte]⟩
     | tuple τs => exact Or.inr ⟨1, none, τs, by simp only [accessFields, ↓reduceIte]⟩
     | mutBorrow α p τ =>
@@ -105,7 +106,8 @@ theorem SharedSubtype.observation_source
       rcases hv with hv | ⟨kind, β, bs, hv⟩
       · cases hv
       · cases hv
-  | lit | var | box | tuple | adt | cons | shrLoan | resLoan | resBorrow | symbolic | ifThenElse | fnPtr => trivial
+  | lit | var | box | tuple | adt | variants | cons | shrLoan | resLoan | resBorrow | symbolic
+      | ifThenElse | fnPtr => trivial
 
 open Classical in
 /-- The promise slot of a live mutable-borrow view (possibly seen through
@@ -250,6 +252,19 @@ theorem SharedSubtype.preserves_promiseField
   case adtStruct =>
       intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih _
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
+  case variants =>
+      intro Γ _ v w T td ts ts' V V' σ hv hw hd hlenτ hlt hc hlen hlen' _ hpres hlens hs hσ hnl
+        hcm ih
+      exact promiseFieldBelow_none (by simp only [hw, promiseField])
+  case consVariants =>
+      intro Γ _ v w T td k ts υs V hv hw hd hlen hlk hnone
+      exact promiseFieldBelow_none (by simp only [hw, promiseField])
+  case variantsCons =>
+      intro Γ _ v w T td k ts ts' υs υs' V hv hw hd hlen hlenτ hc hlk hnone hlenυ hs ih
+      exact promiseFieldBelow_none (by simp only [hw, promiseField])
+  case variantsAdt =>
+      intro Γ _ v w T td αs' ts ts' V σ hv hw hd hla hlenτ hlt hc hlen _ hσ hlens hs ih
+      exact promiseFieldBelow_none (by simp only [hw, promiseField])
   case mutBorrowDeadRight =>
       intro Γ _ v₀ v₁ α τ_0 τ_p τ_c _ hw hd _ _ _
       subst hw
@@ -436,7 +451,7 @@ theorem Value.no_opaque_observation
               | some a =>
                   exact BC.LftValidV.not_dead_toFree hl.unfoldStep.1
                     (BC.LftVar.toFree?_ne_none_of_closed hlc.1) hh
-          | box | tuple | adt | cons => exact hh
+          | box | tuple | adt | variants | cons => exact hh
           | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow | symbolic | ifThenElse | fnPtr => cases ho
   | cyclicResLoan vis ℓ Α_c b₀ β f ts current =>
       cases vis with
@@ -446,7 +461,7 @@ theorem Value.no_opaque_observation
           exact (obs_dead rfl (hs.observation_source ho hl hlc)).not_live hv.2.1
   | lit l | var x c | tuple cs | box c | mutBorrow ℓ α₀ α p c
   | shrBorrow ℓ α₀ τ₀ α τ | cyclicMutLoan vis ℓ Α_c α τ_f τs
-  | fakeMutLoan α c | shrLoan vis ℓ α c | adt T n cons αs τs cs | fnPtr => trivial
+  | fakeMutLoan α c | shrLoan vis ℓ α c | adt T n cons αs τs cs | fnPtr | variants => trivial
   | mutLoan vis ℓ α₀ α τ_f τs =>
       cases vis with
       | false => exact (hw.2.1 rfl).not_live hv.2.1

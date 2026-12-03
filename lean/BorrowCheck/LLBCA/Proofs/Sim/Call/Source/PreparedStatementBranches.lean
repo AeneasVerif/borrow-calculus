@@ -101,6 +101,11 @@ theorem Ty.LayoutEquivalent.shiftLft {D : DeclCtx} (hD : D.WellFormed) {v w : Ty
       · rw [Ty.openLft_shiftLft_succ _ _ (Nat.zero_le c),
           Ty.openLft_shiftLft_succ _ _ (Nat.zero_le c)]
         exact ih βs hβ (c + 1)
+  | variants hv hw hlenτ hτ hV hnone hlenυ hs ih =>
+      subst hv; subst hw
+      rw [Ty.shiftLft_variants, Ty.shiftLft_variants]
+      exact .variants_map _ hlenτ (fun i hi => (hτ i hi).shiftLft hD c) hV hnone hlenυ
+        (fun n υs υs' h h' j hj hj' => ih n υs υs' h h' j hj hj' c)
 
 /-- Two layout-equivalent instantiations of the type variables of `T_d`. -/
 private structure LayoutArgs (D : DeclCtx) (Δ : TyVarCtx) (T_d : TypeDecl)
@@ -166,7 +171,7 @@ private theorem substDecl_layout_argsRec {D : DeclCtx} {Δ : TyVarCtx} {T_d : Ty
       Ty.LayoutEquivalent D (v.substDecl T_d (αs.map LftVar.ofOpt) ts)
         (v.substDecl T_d (αs.map LftVar.ofOpt) us))
     ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan ?box ?tuple ?adt
-    ?cons ?bot ?fnPtr ?symbolic ?ifThenElse v
+    ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants v
   case lit | symbolic =>
     intros
     simp only [Ty.substDecl]
@@ -298,6 +303,33 @@ private theorem substDecl_layout_argsRec {D : DeclCtx} {Δ : TyVarCtx} {T_d : Ty
         Ty.substDecl_openBody_fresh hT (hcomp _ (Or.inr rfl)) αs ha.closed']
       exact (ihopen 0 (ηs.map some)).2 (T_d.extendLfts ηs) (T_d.padArgs αs ηs) ts us ha'
         hwo.2.2 (Ty.LC_openBody hβs hcl.2.2)
+  case variants =>
+    intro U vs V ihv ihV T_d αs ts us ha hw hc
+    obtain ⟨hvs, -, hfs⟩ := Ty.WellFormedL.variants_iff.mp hw
+    have hcV := hc
+    simp only [Ty.Closed, Ty.ClosedIn, Variants.LC_iff] at hcV
+    rw [Ty.substDecl_variants, Ty.substDecl_variants]
+    refine .variants rfl rfl (by simp only [List.length_map]) ?_ (by simp only [List.length_map])
+      (fun n => by rw [Variants.lookup_map_optMap_eq_none, Variants.lookup_map_optMap_eq_none])
+      ?_ ?_
+    · intro i hi
+      simp only [List.length_map] at hi
+      simpa only [List.getElem_map] using
+        ha.compat hD _ (hvs _ (List.getElem_mem hi)) (Tys.LC_iff.mp hcV.1 _ (List.getElem_mem hi))
+    · intro n ws ws' hm hm'
+      obtain ⟨υs, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hm
+      obtain ⟨υs', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hm'
+      obtain rfl := Option.some.inj (h₀.symm.trans h₀')
+      simp only [List.length_map]
+    · intro n ws ws' hm hm' k hk hk'
+      obtain ⟨υs, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hm
+      obtain ⟨υs', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hm'
+      obtain rfl := Option.some.inj (h₀.symm.trans h₀')
+      simp only [List.length_map] at hk
+      have hmem := Variants.lookup_mem h₀
+      simpa only [List.getElem_map] using
+        ihV υs hmem _ (List.getElem_mem hk) T_d αs ts us ha (hfs υs hmem _ (List.getElem_mem hk))
+          (hcV.2 υs hmem _ (List.getElem_mem hk))
 
 
 theorem Ty.substDecl_layout_args
@@ -354,7 +386,7 @@ theorem Ty.LayoutEquivalent.cons_head
       exact ⟨_, _, hv⟩
   | tuple hv hw | mutBorrow hv hw | shrBorrow hv hw | mutLoan hv hw
   | shrLoan hv hw | resBorrow hv hw | resLoan hv hw | box hv hw | adt hv hw
-  | bot hv hw | ifThenElse hv hw | fnPtr hv hw => cases hw
+  | bot hv hw | ifThenElse hv hw | fnPtr hv hw | variants hv hw => cases hw
 
 theorem Ty.LayoutEquivalent.adt_right
     {D : DeclCtx} {v : Ty} {T : String} {αs : List (Option Lifetime)} {ts : List Ty}
@@ -369,7 +401,7 @@ theorem Ty.LayoutEquivalent.adt_right
       exact ⟨_, hlen, hv, hs⟩
   | tuple hv hw | mutBorrow hv hw | shrBorrow hv hw | mutLoan hv hw
   | shrLoan hv hw | resBorrow hv hw | resLoan hv hw | box hv hw | cons hv hw
-  | bot hv hw | ifThenElse hv hw | fnPtr hv hw => cases hw
+  | bot hv hw | ifThenElse hv hw | fnPtr hv hw | variants hv hw => cases hw
 
 theorem Ty.LayoutEquivalent.expandFn
     {D : DeclCtx} {v w : Ty} (h : LayoutEquivalent D v w) (symbol : SymbolicId) (b : Bool) :
@@ -443,6 +475,21 @@ theorem Ty.LayoutEquivalent.expandFn
       · simpa only [List.getElem_map, Ty.openLft_expand] using
           ihs βs hβ i (by simpa only [List.length_map] using hi)
       · simpa only [Ty.openLft_expand] using ih βs hβ
+  | variants hv hw hlenτ hτ hV hnone hlenυ hs ih =>
+      subst hv; subst hw
+      rw [Ty.expandFn_variants, Ty.expandFn_variants]
+      refine .variants rfl rfl hlenτ hτ (by simpa using hV) (fun n => by
+        rw [Variants.lookup_map_optMap_eq_none, Variants.lookup_map_optMap_eq_none]
+        exact hnone n) ?_ ?_
+      · intro n ws ws' hm hm'
+        obtain ⟨υs, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hm
+        obtain ⟨υs', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hm'
+        simpa using hlenυ n υs υs' h₀ h₀'
+      · intro n ws ws' hm hm' k hk hk'
+        obtain ⟨υs, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hm
+        obtain ⟨υs', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hm'
+        simpa only [List.getElem_map] using
+          ih n υs υs' h₀ h₀' k (by simpa using hk) (by simpa using hk')
 
 theorem Env.LayoutEquivalent.expandFn
     {D : DeclCtx} {Ω Ω' : Env} (h : LayoutEquivalent D Ω Ω') (symbol : SymbolicId) (b : Bool) :
@@ -479,6 +526,18 @@ theorem instantiateRenamed_expand
       (instantiateValueWithSymbolicIds ν σ (v.substSymbolicIds ρ)).expandFn (ρ s) b =
         instantiateValueWithSymbolicIds ν σ ((v.expandFn s b).substSymbolicIds ρ))
     (motive_2 := fun vs => ∀ σ : BC.RenSubst,
+      (∀ s a, ρ s ∉ ((σ.applyTy a).substSymbolicIds ν).symbolicIds) →
+      (((vs.map (BC.Ty.substSymbolicIds ρ)).map (instantiateValueWithSymbolicIds ν σ)).map
+        (BC.Ty.expandFn (ρ s) b)) =
+      (((vs.map (BC.Ty.expandFn s b)).map (BC.Ty.substSymbolicIds ρ)).map
+        (instantiateValueWithSymbolicIds ν σ)))
+    (motive_3 := fun V => ∀ vs, some vs ∈ V → ∀ σ : BC.RenSubst,
+      (∀ s a, ρ s ∉ ((σ.applyTy a).substSymbolicIds ν).symbolicIds) →
+      (((vs.map (BC.Ty.substSymbolicIds ρ)).map (instantiateValueWithSymbolicIds ν σ)).map
+        (BC.Ty.expandFn (ρ s) b)) =
+      (((vs.map (BC.Ty.expandFn s b)).map (BC.Ty.substSymbolicIds ρ)).map
+        (instantiateValueWithSymbolicIds ν σ)))
+    (motive_4 := fun vs? => ∀ vs, vs? = some vs → ∀ σ : BC.RenSubst,
       (∀ s a, ρ s ∉ ((σ.applyTy a).substSymbolicIds ν).symbolicIds) →
       (((vs.map (BC.Ty.substSymbolicIds ρ)).map (instantiateValueWithSymbolicIds ν σ)).map
         (BC.Ty.expandFn (ρ s) b)) =
@@ -546,10 +605,34 @@ theorem instantiateRenamed_expand
     · have hne : ρ s ≠ ρ t := fun he => hs (hρ he)
       simp only [BC.Ty.substSymbolicIds, instantiateValueWithSymbolicIds, BC.Ty.expandFn,
         hs, hne, ↓reduceIte, ihl σ havoid, ihr σ havoid]
+  case variants =>
+    intro T τs V _ ihV σ havoid
+    have hinst : ∀ W, instantiateValueWithSymbolicIds ν σ (.variants T τs W) =
+        .variants T (τs.map (BC.Ty.subst σ))
+          (W.map (Option.map (List.map (instantiateValueWithSymbolicIds ν σ)))) := by
+      intro W
+      simp only [instantiateValueWithSymbolicIds, BC.Ty.variants.injEq, true_and]
+      congr 1
+      funext υs?
+      cases υs? <;> rfl
+    rw [BC.Ty.substSymbolicIds_variants, hinst, BC.Ty.expandFn_variants,
+      BC.Ty.expandFn_variants, BC.Ty.substSymbolicIds_variants, hinst,
+      BC.Variants.map_optMap_map, BC.Variants.map_optMap_map, BC.Variants.map_optMap_map,
+      BC.Variants.map_optMap_map]
+    congr 1
+    apply BC.Variants.map_optMap_congr
+    intro υs hυs
+    have h := ihV υs hυs σ havoid
+    simp only [List.map_map] at h ⊢
+    exact h
   case nil => intros; rfl
   case cons =>
     intro v vs ih ihs σ havoid
     simp only [List.map_cons, ih σ havoid, ihs σ havoid]
+  case nil => exact BC.Variants.forall_nil
+  case cons => intro υs? V h₀ h; exact BC.Variants.forall_cons h₀ h
+  case none => exact BC.OptTys.forall_none
+  case some => intro υs h; exact BC.OptTys.forall_some h
 
 theorem instantiateRenamedEnv_expand
     (ν ρ : SymbolicId → SymbolicId) (σ : BC.RenSubst) (hρ : Function.Injective ρ)

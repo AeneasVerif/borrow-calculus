@@ -53,7 +53,8 @@ theorem CyclicRepr.SpineVis.refl (v : Value) : CyclicRepr.SpineVis v v := by
       | false => simp only [CyclicRepr.SpineVis]
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan
   | shrBorrow | deadShrBorrow | bot | resBorrow | activatedResLoan | activatedResBorrow
-  | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr => simp only [CyclicRepr.SpineVis]
+  | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr | variants =>
+      simp only [CyclicRepr.SpineVis]
 termination_by sizeOf v
 decreasing_by
   all_goals simp_wf
@@ -229,8 +230,8 @@ theorem CyclicRepr.borrowRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.
       cases he
       exact .some ⟨rfl, hc⟩
   case h_18 | h_19 | h_20 | h_22 => exact .none
-  case h_23 | h_24 => exact .none
-  case h_25 => cases h
+  case h_23 | h_24 | h_25 | h_26 => exact .none
+  case h_27 => cases h
 
 theorem CyclicRepr.borrow_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
     {v w w_c : Value} {ℓ : LoanId} (h : CyclicRepr D Δ Γ_s v w)
@@ -264,7 +265,8 @@ theorem CyclicRepr.loanRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.Lf
   case h_18 | h_19 | h_20 | h_22 => rfl
   case h_23 => rfl
   case h_24 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
-  case h_25 => cases h
+  case h_25 | h_26 => rfl
+  case h_27 => cases h
 
 theorem Env.CyclicRepr.directBorrowDep_back
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}
@@ -412,6 +414,15 @@ theorem Env.CyclicRepr.placeEval
       obtain ⟨c, hget', hc⟩ := hcs.lookup hget
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .fieldAdt rfl hget' rfl he, ho⟩
+  | fieldVariants hv hget hp hr ih =>
+      subst_vars
+      rcases hrel.invert with ⟨cs, V', rfl, -, hcs⟩ | ⟨cs, rfl, hcs⟩
+      · obtain ⟨c, hget', hc⟩ := hcs.lookup hget
+        obtain ⟨out', he, ho⟩ := ih hc
+        exact ⟨out', .fieldVariants rfl hget' rfl he, ho⟩
+      · obtain ⟨c, hget', hc⟩ := hcs.lookup hget
+        obtain ⟨out', he, ho⟩ := ih hc
+        exact ⟨out', .fieldAdt rfl hget' rfl he, ho⟩
 
 theorem CyclicReprOpt.some_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v : Option Value} {w : Value} (h : CyclicReprOpt D Δ Γ v (Option.some w)) :
@@ -544,10 +555,19 @@ theorem Env.CyclicRepr.placeEval_back
       exact ⟨out', .fieldTuple rfl hget' rfl he⟩
   | fieldAdt hv hget hp hr ih =>
       subst_vars
-      obtain ⟨q, αs', cs, rfl, hq, hcs⟩ := hrel.invert_back
+      rcases hrel.invert_back with ⟨q, αs', cs, rfl, hq, hcs⟩ | ⟨cs, V, rfl, -, -, hcs⟩
+      · obtain ⟨c, hget', hc⟩ := hcs.lookup_back hget
+        obtain ⟨out', he⟩ := ih hc
+        exact ⟨out', .fieldAdt rfl hget' rfl he⟩
+      · obtain ⟨c, hget', hc⟩ := hcs.lookup_back hget
+        obtain ⟨out', he⟩ := ih hc
+        exact ⟨out', .fieldVariants rfl hget' rfl he⟩
+  | fieldVariants hv hget hp hr ih =>
+      subst_vars
+      obtain ⟨cs, V', rfl, -, hcs⟩ := hrel.invert_back
       obtain ⟨c, hget', hc⟩ := hcs.lookup_back hget
       obtain ⟨out', he⟩ := ih hc
-      exact ⟨out', .fieldAdt rfl hget' rfl he⟩
+      exact ⟨out', .fieldVariants rfl hget' rfl he⟩
 
 theorem Env.CyclicRepr.closedCycles
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}

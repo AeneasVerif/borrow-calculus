@@ -114,7 +114,8 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
+  | variants hv | consVariants hv | variantsAdt hv | variantsCons hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 
 theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
@@ -209,6 +210,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     | enterDeadShrBorrow hv hinner => cases hv
     | fieldTuple hv hlookup hP hinner => cases hv
     | fieldAdt hv hlookup hP hinner => cases hv
+    | fieldVariants hv hlookup hP hinner => cases hv
   · constructor
     intro Q vis k β₀ β τ_f τs hread
     rcases hread.mutBorrow_root_or_inner with

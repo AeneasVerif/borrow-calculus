@@ -36,6 +36,17 @@ def Ty.eraseLayout : Ty → Ty
   | .fnPtr n C τs τ => .fnPtr n C (τs.map Ty.eraseLayout) τ.eraseLayout
   | .symbolic s l => .symbolic s l
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s τ₀.eraseLayout τ₁.eraseLayout
+  | .variants T _ V => .variants T [] (V.map fun υs? => match _ : υs? with
+      | none => none
+      | some υs => some (υs.map Ty.eraseLayout))
+
+theorem Ty.eraseLayout_variants (T : String) (τs : List Ty) (V : List (Option (List Ty))) :
+    (Ty.variants T τs V).eraseLayout =
+      .variants T [] (V.map (Option.map (List.map Ty.eraseLayout))) := by
+  simp only [Ty.eraseLayout, Ty.variants.injEq, true_and]
+  congr 1
+  funext υs?
+  cases υs? <;> rfl
 
 /-- Erasing the layout annotations commutes with opening. -/
 theorem Ty.eraseLayout_openLft (a : List (Option Lifetime)) (τ : Ty) :
@@ -68,6 +79,10 @@ theorem Ty.eraseLayout_openLft (a : List (Option Lifetime)) (τ : Ty) :
       intro k; simp only [Ty.open, Ty.eraseLayout, hlist τs ihs (k + 1), ih (k + 1)]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro k; simp only [Ty.open, Ty.eraseLayout, ih₀ k, ih₁ k]
+  | variants T τs V _ ihV =>
+      intro k
+      simp only [Ty.open_variants, Ty.eraseLayout_variants, List.map_nil]
+      rw [Variants.map_optMap_comm fun υs hυs => hlist υs (ihV υs hυs) k]
 
 /-- Erasing the layout annotations commutes with closing. -/
 theorem Ty.eraseLayout_closeLft (βs : List Lifetime) (τ : Ty) :
@@ -100,6 +115,10 @@ theorem Ty.eraseLayout_closeLft (βs : List Lifetime) (τ : Ty) :
       intro k; simp only [Ty.close, Ty.eraseLayout, hlist τs ihs (k + 1), ih (k + 1)]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro k; simp only [Ty.close, Ty.eraseLayout, ih₀ k, ih₁ k]
+  | variants T τs V _ ihV =>
+      intro k
+      simp only [Ty.close_variants, Ty.eraseLayout_variants, List.map_nil]
+      rw [Variants.map_optMap_comm fun υs hυs => hlist υs (ihV υs hυs) k]
 
 /-- The lifetimes of the erased value are lifetimes of the value. -/
 theorem Ty.lifetimes_eraseLayout (τ : Ty) :
@@ -168,6 +187,13 @@ theorem Ty.lifetimes_eraseLayout (τ : Ty) :
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro x hx; simp only [Ty.eraseLayout, Ty.lifetimes, Finset.mem_union] at hx ⊢
       exact hx.imp (ih₀ x) (ih₁ x)
+  | variants T τs V _ ihV =>
+      intro x hx
+      rw [Ty.eraseLayout_variants, Ty.mem_lifetimes_variants] at hx
+      obtain ⟨_, hυs', _, hυ', hx⟩ := hx
+      obtain ⟨υs, hυs, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+      exact Ty.mem_lifetimes_variants.mpr ⟨υs, hυs, υ, hυ, ihV υs hυs υ hυ x hx⟩
 
 
 /-- Erasing the layout annotations preserves the lifetimes, which ignore them. -/
@@ -198,6 +224,10 @@ theorem Ty.lifetimes_eraseLayout_eq (τ : Ty) : τ.eraseLayout.lifetimes = τ.li
   | cons T n τs υs _ ihυ => simp only [Ty.eraseLayout, Ty.lifetimes, hlist υs ihυ]
   | fnPtr n C τs τ ihs ih => simp only [Ty.eraseLayout, Ty.lifetimes, hlist τs ihs, ih]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Ty.eraseLayout, Ty.lifetimes, ih₀, ih₁]
+  | variants T τs V _ ihV =>
+      rw [Ty.eraseLayout_variants, Ty.lifetimes_variants, Ty.lifetimes_variants,
+        Variants.unionMap_map_optMap]
+      exact Variants.unionMap_congr fun υs hυs => hlist υs (ihV υs hυs) ∅
 
 /-- Two values with the same erasure have the same lifetimes. -/
 theorem Ty.lifetimes_eq_of_eraseLayout_eq {v w : Ty}
@@ -233,6 +263,9 @@ theorem Ty.eraseLayout_substLifetimes (ρ : Lifetime → Lifetime) (τ : Ty) :
       simp only [Ty.eraseLayout, Ty.substLifetimes, hlist τs ihs, ih]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.eraseLayout, Ty.substLifetimes, ih₀, ih₁]
+  | variants T τs V _ ihV =>
+      simp only [Ty.eraseLayout_variants, Ty.substLifetimes_variants, List.map_nil]
+      rw [Variants.map_optMap_comm fun υs hυs => hlist υs (ihV υs hυs)]
 
 /-- The erasure carries no lifetime in layout annotations. -/
 theorem Ty.fullLifetimes_eraseLayout (τ : Ty) :
@@ -324,6 +357,14 @@ theorem Ty.fullLifetimes_eraseLayout (τ : Ty) :
       simp only [Ty.eraseLayout, Ty.fullLifetimes, Ty.lifetimes,
         Finset.mem_union] at hx ⊢
       exact hx.imp (ih₀ x) (ih₁ x)
+  | variants T τs V _ ihV =>
+      intro x hx
+      rw [Ty.eraseLayout_variants, Ty.mem_fullLifetimes_variants] at hx
+      rcases hx with hx | ⟨_, hυs', _, hυ', hx⟩
+      · simp at hx
+      · obtain ⟨υs, hυs, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+        obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+        exact Ty.mem_lifetimes_variants.mpr ⟨υs, hυs, υ, hυ, ihV υs hυs υ hυ x hx⟩
 
 /-- A renaming fixing the lifetimes of a value fixes its erasure (the lifetimes
     of its layout annotations may move). -/
@@ -493,6 +534,18 @@ theorem Ty.eraseLayout_eq_ifThenElse {w : Ty} {s : SymbolicId} {τ₀ τ₁ : Ty
       obtain ⟨rfl, h₀, h₁⟩ := h
       exact ⟨τ₀', τ₁', rfl, h₀, h₁⟩
   | _ => simp only [Ty.eraseLayout, reduceCtorEq] at h
+
+theorem Ty.eraseLayout_eq_variants {w : Ty} {T : String} {τs : List Ty}
+    {V : List (Option (List Ty))} (h : w.eraseLayout = (Ty.variants T τs V).eraseLayout) :
+    ∃ τs' V', w = .variants T τs' V' ∧
+      V'.map (Option.map (List.map Ty.eraseLayout)) =
+        V.map (Option.map (List.map Ty.eraseLayout)) := by
+  cases w with
+  | variants T' τs' V' =>
+      simp only [Ty.eraseLayout_variants, Ty.variants.injEq] at h
+      obtain ⟨rfl, -, hV⟩ := h
+      exact ⟨τs', V', rfl, hV⟩
+  | _ => simp only [Ty.eraseLayout, Ty.eraseLayout_variants, reduceCtorEq] at h
 
 /-- Two lists with the same erasures have the same length. -/
 theorem List.length_eq_of_map_eraseLayout {xs ys : List Ty}

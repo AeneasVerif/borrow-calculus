@@ -612,7 +612,7 @@ private theorem subtype_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     hw'.toBCWF hw'.annotationsWf (hw'.ctorWf hD) ?_ hchildren hw ?_ ?_
   · intro T tag cons αs ts vs he
     subst v'
-    exact OperandPreservation.Declared.of_weak hw' (.base rfl rfl)
+    exact (OperandPreservation.Declared.of_weak hw').1 (.base rfl rfl)
   · intro ℓ α₀ τ₀ α τ he
     subst v'
     exact ⟨hw'.2.1, hw'.1⟩
@@ -1654,6 +1654,108 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · intro e u hg
       have hu : u ∈ vs' := by unfold Value.childAt at hg; grind
       exact hmems' u hu
+  case variants =>
+    intro Α Λ v v' T T_d₀ n ts ts' vs vs' V V' σ hv hv' hT₀ hlenτ₀ harity₀ hτs₀ hVV₀ hV'₀ hnone
+      hincl₀ hlenμ₀ hμ₀ hσ₀ hlnew₀ hcnew₀ hlen hsubs ih hm w hr hweak
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ (.variants T n ts vs V) (.variants T n ts' vs' V') :=
+      .variants rfl rfl hT₀ hlenτ₀ harity₀ hτs₀ hVV₀ hV'₀ hnone hincl₀ hlenμ₀ hμ₀ hσ₀ hlnew₀
+        hcnew₀ hlen hsubs
+    have hmems : ∀ u ∈ vs, u.MemoryWf D Δ := by
+      intro u hu
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+      exact hm.read (.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
+    have hOld := hr
+    rw [ToLLBC.cases_iff] at hr
+    obtain ⟨ts_l, ws, rfl, hAnn, hvals⟩ := hr
+    have hlenτ := hlenτ₀
+    have hargs := hτs₀
+    have hargList : List.Forall₂ (BC.Compat D) ts ts' :=
+      List.forall₂_of_length_eq_of_get hlenτ fun i hi _ => hargs i hi
+    obtain ⟨T_d, hd, -, hVF, -⟩ := hweak.2.1
+    have hAnn' := header_annotations hD (hVF.variants_header hd).1 hargList hAnn
+    obtain ⟨ws', hr', hc, hmems'⟩ :=
+      fields_transfer (Λ := Λ) (.adt T n ts_l) hlen hvals hmems
+        (fun i hi {wi} hmi hri => ih i hi hmi hri (hweak.2.2.get (List.getElem?_eq_getElem hi)))
+    have hrel : ToLLBC D Δ (.variants T n ts' vs' V') (.adt T n ts_l ws') := by
+      rw [ToLLBC.cases_iff]
+      exact ⟨ts_l, ws', rfl, hAnn', hr'⟩
+    have hchange : ValueChange D Λ (.adt T n ts_l ws) (.adt T n ts_l ws') := by
+      simpa only [Container.build] using hc
+    exact subtype_result hparent hD hweak hm hOld hrel hchange
+      (fun {e u} hg => hmems' u (by unfold Value.childAt at hg; grind))
+  case variants => intros; trivial
+  case consVariants =>
+    intro Α Λ v v' T T_d n ts vs vs' V hv hv' hd hn hV hnone hlen hsubs ih hm w hr hweak
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ (.adt T n true none ts vs) (.variants T n ts vs' V) :=
+      .consVariants rfl rfl hd hn hV hnone hlen hsubs
+    have hmems : ∀ u ∈ vs, u.MemoryWf D Δ := by
+      intro u hu
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+      exact hm.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
+    have hOld := hr
+    rw [ToLLBC.cases_iff] at hr
+    obtain ⟨ts_l, ws, rfl, hAnn, hvals⟩ := hr
+    obtain ⟨ws', hr', hc, hmems'⟩ :=
+      fields_transfer (Λ := Λ) (.adt T n ts_l) hlen hvals hmems
+        (fun i hi {wi} hmi hri => ih i hi hmi hri (hweak.2.1.get (List.getElem?_eq_getElem hi)))
+    have hrel : ToLLBC D Δ (.variants T n ts vs' V) (.adt T n ts_l ws') := by
+      rw [ToLLBC.cases_iff]
+      exact ⟨ts_l, ws', rfl, hAnn, hr'⟩
+    have hchange : ValueChange D Λ (.adt T n ts_l ws) (.adt T n ts_l ws') := by
+      simpa only [Container.build] using hc
+    exact subtype_result hparent hD hweak hm hOld hrel hchange
+      (fun {e u} hg => hmems' u (by unfold Value.childAt at hg; grind))
+  case variantsCons =>
+    intro Α Λ v v' T T_d n ts vs vs' V hv hv' hd hn hV hlen hsubs ih hm w hr hweak
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ (.variants T n ts vs V) (.adt T n true none ts vs') :=
+      .variantsCons rfl rfl hd hn hV hlen hsubs
+    have hmems : ∀ u ∈ vs, u.MemoryWf D Δ := by
+      intro u hu
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+      exact hm.read (.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
+    have hOld := hr
+    rw [ToLLBC.cases_iff] at hr
+    obtain ⟨ts_l, ws, rfl, hAnn, hvals⟩ := hr
+    obtain ⟨ws', hr', hc, hmems'⟩ :=
+      fields_transfer (Λ := Λ) (.adt T n ts_l) hlen hvals hmems
+        (fun i hi {wi} hmi hri => ih i hi hmi hri (hweak.2.2.get (List.getElem?_eq_getElem hi)))
+    have hrel : ToLLBC D Δ (.adt T n true none ts vs') (.adt T n ts_l ws') := by
+      rw [ToLLBC.cases_iff]
+      exact ⟨ts_l, ws', rfl, hAnn, hr'⟩
+    have hchange : ValueChange D Λ (.adt T n ts_l ws) (.adt T n ts_l ws') := by
+      simpa only [Container.build] using hc
+    exact subtype_result hparent hD hweak hm hOld hrel hchange
+      (fun {e u} hg => hmems' u (by unfold Value.childAt at hg; grind))
+  case variantsAdt =>
+    intro Α Λ v v' T T_d n ts ts' αs' σ vs vs' V hv hv' hlenτ hcompat hlen hsubs hd hα hn hσ
+      htyped ih hm w hr hweak
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ (.variants T n ts vs V) (.adt T n false (some αs') ts' vs') :=
+      .variantsAdt rfl rfl hlenτ hcompat hlen hsubs hd hα hn hσ htyped
+    have hmems : ∀ u ∈ vs, u.MemoryWf D Δ := by
+      intro u hu
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+      exact hm.read (.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
+    have hOld := hr
+    rw [ToLLBC.cases_iff] at hr
+    obtain ⟨ts_l, ws, rfl, hAnn, hvals⟩ := hr
+    have hargList : List.Forall₂ (BC.Compat D) ts ts' :=
+      List.forall₂_of_length_eq_of_get hlenτ fun i hi _ => hcompat i hi
+    obtain ⟨T_dF, -, -, hVF, -⟩ := hweak.2.1
+    have hAnn' := header_annotations hD (hVF.variants_header hd).1 hargList hAnn
+    obtain ⟨ws', hr', hc, hmems'⟩ :=
+      fields_transfer (Λ := Λ) (.adt T n ts_l) hlen hvals hmems
+        (fun i hi {wi} hmi hri => ih i hi hmi hri (hweak.2.2.get (List.getElem?_eq_getElem hi)))
+    have hrel : ToLLBC D Δ (.adt T n false (some αs') ts' vs') (.adt T n ts_l ws') := by
+      rw [ToLLBC.cases_iff]
+      exact ⟨ts_l, ws', rfl, hAnn', hr'⟩
+    have hchange : ValueChange D Λ (.adt T n ts_l ws) (.adt T n ts_l ws') := by
+      simpa only [Container.build] using hc
+    exact subtype_result hparent hD hweak hm hOld hrel hchange
+      (fun {e u} hg => hmems' u (by unfold Value.childAt at hg; grind))
   case lit => intros; trivial
   case ifThenElse => intros; trivial
   case var => intros; trivial

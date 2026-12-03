@@ -36,7 +36,8 @@ theorem Write.cycleHead_eq {v n out : Value} {P : PathElems}
   | fakeMutLoan hv _ ho _ | bot hv _ ho _ | deadMutBorrow hv _ ho _ | deadShrBorrow hv _ ho _
   | shrLoan hv _ ho _ | activatedResBorrow hv _ ho _
   | resLoan hv _ ho _ | activatedResLoan hv _ ho _ | cyclicResLoan hv _ ho _
-  | fieldTuple hv _ _ ho _ | fieldAdt hv _ _ ho _ | ifThenElse hv _ ho _ =>
+  | fieldTuple hv _ _ ho _ | fieldAdt hv _ _ ho _ | fieldVariants hv _ _ ho _
+  | ifThenElse hv _ ho _ =>
       subst hv ho
       rfl
 
@@ -274,7 +275,7 @@ private theorem Write.var_cons_inv {name : String} {payload n out : Value} {R : 
   | virtualMutLoan hv | fakeMutLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv
   | shrLoan hv
   | activatedResBorrow hv | resLoan hv | activatedResLoan hv | cyclicResLoan hv
-  | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
+  | fieldTuple hv | fieldAdt hv | fieldVariants hv | ifThenElse hv => cases hv
 
 /-- Ending the lifetime of a shared loan preserves any payload property that is stable
     under ending the lifetime of a *hidden* shared loan: a visible loan with a non-frozen

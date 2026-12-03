@@ -110,7 +110,8 @@ theorem SharedReservedRoot.transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       simp only [SharedReservedRoot, BC.LftVar.toFree?_monadLift]
       exact fun _ => hd
   | box hs | tuple hs | adt hs | cons hs | consAdt hs | adtStruct hs
-  | literalValue hs | symbolicElim hs | symbolicSubtype hs | ifThenElse hs =>
+  | literalValue hs | symbolicElim hs | symbolicSubtype hs | ifThenElse hs
+  | variants hs | consVariants hs | variantsCons hs | variantsAdt hs =>
       subst hs
       simp only [SharedReservedRoot, false_implies]
   | fnPtr _ _ hv₀ =>
@@ -180,7 +181,7 @@ theorem SharedReservedRoot.copy {D D' : BC.DeclCtx} {Δ Δc : BC.TyVarCtx} {Γ :
       exact ih hr hal.2
   | lit hv ho | var hv ho ht | tuple hv ho hn hi ih
   | symbolic hv ho | ifThenElse hv ho hi₀ hi₁ ih₀ ih₁ | fnPtr hv ho
-  | adt hv ho _ _ _ _ | cons hv ho _ _ _ =>
+  | adt hv ho _ _ _ _ | cons hv ho _ _ _ | variants hv ho _ _ _ _ =>
       subst hv
       simp only [SharedReservedRoot] at hr
   | shrBorrow hv ho =>

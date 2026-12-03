@@ -83,6 +83,10 @@ theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       obtain ⟨αs', hαs', hlenα, hn, hvalid, hfields⟩ := hfold hc
       exact ⟨αs', hαs', hlenα, hn, BC.Ty.ValidLifetimes.monoLive hlive hvalid,
         fun τf hτf k hk hk' => HasType.mono hΓ (hfields τf hτf k hk hk')⟩
+  | adtVariants hs ht hl h hd hlenτ hcompat hV hnone hσ hlens hcompats hvalid ih =>
+      exact .adtVariants hs ht hl ih hd hlenτ hcompat hV hnone hσ hlens hcompats
+        (BC.Ty.ValidLifetimes.monoLive hlive hvalid)
+  | variantsSkip hs h ih => exact .variantsSkip hs ih
   | shrLoan hs h ih => exact .shrLoan hs ih
   | virtualMutLoanSkip hs h ih => exact .virtualMutLoanSkip hs ih
   | fakeMutLoanSkip hs h ih => exact .fakeMutLoanSkip hs ih

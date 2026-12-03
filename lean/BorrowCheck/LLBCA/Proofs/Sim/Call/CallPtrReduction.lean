@@ -178,6 +178,18 @@ theorem copy_allValid {Γ : BC.LftCtx} {Δ : BC.TyVarCtx} {τ τ' : BC.Ty}
       intro τ hτ
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
       exact ih i (by omega) (hw _ (List.getElem_mem _))
+  | variants hv hv' hlen hnone hlens hcs ih =>
+      subst hv hv'
+      intro hw
+      rw [BC.Ty.ValidLifetimes_variants] at hw ⊢
+      intro υs' hυs' τ hτ
+      obtain ⟨n, hn'⟩ := BC.Variants.exists_lookup_of_mem hυs'
+      obtain ⟨υs, hn⟩ : ∃ υs, BC.Variants.lookup _ n = some υs := Option.ne_none_iff_exists'.mp
+        (fun h => by simp only [(hnone n).mp h, reduceCtorEq] at hn')
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτ
+      have hk₀ : k < υs.length := by rw [hlens n υs υs' ⟨hn, hn'⟩]; exact hk
+      exact ih n υs υs' ⟨hn, hn'⟩ k hk₀ hk
+        (hw υs (BC.Variants.lookup_mem hn) _ (List.getElem_mem hk₀))
 
 /-- An operand evaluated in a valid environment has a valid value. -/
 theorem evalOp_value_allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} :

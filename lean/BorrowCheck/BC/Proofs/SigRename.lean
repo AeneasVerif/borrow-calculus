@@ -96,6 +96,11 @@ theorem Ty.closeLft_substLifetimes {σ : Lifetime → Lifetime} (hσ : Function.
         LftVarConstraint.closeLft_substLifetimes hσ]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro k; simp only [Ty.close, Ty.substLifetimes, ih₀, ih₁]
+  | variants T τs V ihτ ihV =>
+      intro k
+      rw [Ty.close_variants, Ty.substLifetimes_variants, Ty.substLifetimes_variants,
+        Ty.close_variants, hlist τs ihτ k,
+        Variants.map_optMap_comm fun υs hυs => hlist υs (ihV υs hυs) k]
 
 theorem Ty.closeBody_substLifetimes {σ : Lifetime → Lifetime} (hσ : Function.Injective σ)
     (βs : List Lifetime) (τ : Ty) :
@@ -196,6 +201,13 @@ theorem Ty.not_mem_lifetimes_closeLft_of {βs : List Lifetime} {x : Lifetime}
       intro h k
       simp only [Ty.close, Ty.lifetimes, Finset.mem_union, not_or] at h ⊢
       exact ⟨ih₀ h.1 k, ih₁ h.2 k⟩
+  | variants T τs V _ ihV =>
+      intro h k hx
+      rw [Ty.close_variants, Ty.mem_lifetimes_variants] at hx
+      obtain ⟨υs', hυs', υ', hυ', hx⟩ := hx
+      obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+      exact ihV υs h₀ υ hυ (fun h' => h (Ty.mem_lifetimes_variants.mpr ⟨υs, h₀, υ, hυ, h'⟩)) k hx
 
 /-- Closing at `β⃗` introduces no lifetime. -/
 theorem Ty.not_mem_fullLifetimes_closeLft_of {βs : List Lifetime} {x : Lifetime}
@@ -266,6 +278,15 @@ theorem Ty.not_mem_fullLifetimes_closeLft_of {βs : List Lifetime} {x : Lifetime
       intro h k
       simp only [Ty.close, Ty.fullLifetimes, Finset.mem_union, not_or] at h ⊢
       exact ⟨ih₀ h.1 k, ih₁ h.2 k⟩
+  | variants T τs V ihτ ihV =>
+      intro h k hx
+      rw [Ty.close_variants, Ty.mem_fullLifetimes_variants] at hx
+      rcases hx with hx | ⟨υs', hυs', υ', hυ', hx⟩
+      · exact hlist τs ihτ (fun h' => h (Ty.mem_fullLifetimes_variants.mpr (Or.inl h'))) k hx
+      · obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+        obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+        exact ihV υs h₀ υ hυ
+          (fun h' => h (Ty.mem_fullLifetimes_variants.mpr (Or.inr ⟨υs, h₀, υ, hυ, h'⟩))) k hx
 
 /-! ### Instantiation introduces no new lifetime (all positions) -/
 

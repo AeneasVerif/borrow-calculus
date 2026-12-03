@@ -120,7 +120,7 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     | derefShrBorrow hv | enterSharedLoan hv
     | enterVirtualMutLoan hv | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv
     | enterDeadMutBorrow hv | enterDeadShrBorrow hv
-    | fieldTuple hv | fieldAdt hv | ifThenElse hv =>
+    | fieldTuple hv | fieldAdt hv | fieldVariants hv | ifThenElse hv =>
         cases s with
         | loan | cyclicLoan | activatedLoan | activatedBorrow => cases hv
   · constructor

@@ -268,6 +268,11 @@ private theorem Write.leaf_not_ancestor {source target new : Value} {P : PathEle
       have h := hleaf (.field i)
       have hbound := (List.getElem?_eq_some_iff.mp hg).1
       simp only [Value.childAt, List.getElem?_set_self hbound, reduceCtorEq] at h
+  | @fieldVariants source new target inner inner' T n ts vs V i P Q hs hg hp ht hi =>
+      subst target
+      have h := hleaf (.field i)
+      have hbound := (List.getElem?_eq_some_iff.mp hg).1
+      simp only [Value.childAt, List.getElem?_set_self hbound, reduceCtorEq] at h
 
 theorem Env.cyclicPair_reservedShellOrigin {s : ReservedShell} {current : Value}
     (hb : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p_0 τ_p v))
@@ -339,7 +344,8 @@ private theorem Env.cyclicPair_conditionalOrigin
     | cyclicMutBorrow hv hP ht
     | virtualMutLoan hv hP ht | fakeMutLoan hv hP ht | shrLoan hv hP ht | bot hv hP ht | deadShrBorrow hv hP ht | deadMutBorrow hv hP ht
     | resLoan hv hP ht | cyclicResLoan hv hP ht | activatedResLoan hv hP ht
-    | activatedResBorrow hv hP ht | fieldTuple hv hg hP ht | fieldAdt hv hg hP ht =>
+    | activatedResBorrow hv hP ht | fieldTuple hv hg hP ht | fieldAdt hv hg hP ht
+    | fieldVariants hv hg hP ht =>
         cases ht
 
 /-- A shared borrow of `Ω₁` is a shared borrow of `Ω`, unchanged. -/
@@ -1097,6 +1103,7 @@ private theorem Write.shrLoan_target_inner
       exact ⟨_, _, rfl, rfl, hinner⟩
   | fieldTuple hv _ _ _ _ => cases hv
   | fieldAdt hv _ _ _ _ => cases hv
+  | fieldVariants hv _ _ _ _ => cases hv
 
 /-- A read that enters a shared loan goes through its `loan` child. -/
 private theorem Read.shrLoan_child
@@ -1199,7 +1206,7 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | deadShrBorrowEnter hsource _ => cases hsource
   | deadMutBorrowEnter hsource _ => cases hsource
   | shrLoanLeft hsource _ => cases hsource
-  | adt => simp only [reduceCtorEq] at *
+  | adt | variants | consVariants | variantsAdt | variantsCons => simp only [reduceCtorEq] at *
   | cons => simp only [reduceCtorEq] at *
 termination_by Γ' τ _ => sizeOf τ
 
@@ -1253,6 +1260,7 @@ private theorem Value.SharedTransform.cycleMutLoan {Δ : TyVarCtx} {Γ : BC.LftC
       | enterDeadMutBorrow hsource _ => cases hsource
       | fieldTuple hsource _ _ _ => cases hsource
       | fieldAdt hsource _ _ _ => cases hsource
+      | fieldVariants hsource _ _ _ => cases hsource
   }
 
 /-- Shared views of a mutable borrow whose fixed lifetime is dead survive its
@@ -1346,7 +1354,7 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCt
   | deadShrBorrowEnter hsource _ => cases hsource
   | deadMutBorrowEnter hsource _ => cases hsource
   | shrLoanLeft hsource _ => cases hsource
-  | adt => simp only [reduceCtorEq] at *
+  | adt | variants | consVariants | variantsAdt | variantsCons => simp only [reduceCtorEq] at *
   | cons => simp only [reduceCtorEq] at *
 termination_by Γ' τ _ _ => sizeOf τ
 
@@ -1410,6 +1418,7 @@ private theorem Value.SharedTransform.cyclicPairBorrow {Δ : TyVarCtx}
       | enterDeadMutBorrow hsource _ => cases hsource
       | fieldTuple hsource _ _ _ => cases hsource
       | fieldAdt hsource _ _ _ => cases hsource
+      | fieldVariants hsource _ _ _ => cases hsource
   }
 
 /-- The root value written at `π_b` is well formed, packaged the way

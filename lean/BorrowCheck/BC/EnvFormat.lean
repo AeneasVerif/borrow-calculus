@@ -305,6 +305,13 @@ def Ty.fmt : Ty → String
       s!"for<{n}> fn({String.intercalate ", " (τs.map Ty.fmt)}) → {τ.fmt} where \{{String.intercalate ", " cs}}"
   | .symbolic s τ => s!"s{s.id}:{τ.fmt}"
   | .ifThenElse s τ₀ τ₁ => s!"if s{s.id} then {τ₀.fmt} else {τ₁.fmt}"
+  | .variants T τs V =>
+      let args := τs.map Ty.fmt
+      let fields := V.map fun υs? => match _ : υs? with
+        | none => none
+        | some υs => some (String.intercalate ", " (υs.map Ty.fmt))
+      let vs := fields.zipIdx.filterMap fun (f?, n) => f?.map fun f => s!"C{n}({f})"
+      s!"{T}⟨{String.intercalate ", " args}⟩.\{{String.intercalate ", " vs}}"
 
 instance : Repr Ty where
   reprPrec v _ := Ty.fmt v

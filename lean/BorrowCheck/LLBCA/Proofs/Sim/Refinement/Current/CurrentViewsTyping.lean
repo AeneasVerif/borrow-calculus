@@ -177,6 +177,28 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ih i (by omega) hri
         (Values.WellFormed.get hsrc.2.1 i (by omega))
         (Values.WellFormed.get hw.2.1 i hi)
+  | variants hv hσ hT hlenτ hc hV hlk hlen hs hσ' hlenm hcm ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .variants rfl hσ hT hlenτ hc hV hlk hlen hs hσ' hlenm hcm
+  | consVariants hv hσ hT hlenτ hc hV hlk hlen hs hσ' hlenm hcm ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨ws, rfl, hr⟩ := hrel.adt
+      have hlen' := hr.forall₂.length_eq
+      refine .consVariants rfl hσ hT hlenτ hc hV hlk (hlen'.symm.trans hlen) ?_ hσ' hlenm hcm
+      intro i hi
+      have hri := hr.forall₂.get (by omega) hi
+      exact ih i (by omega) hri
+        (Values.WellFormed.get hsrc.2.1 i (by omega))
+        (Values.WellFormed.get hw.2.1 i hi)
+  | variantsAdt hv hσ hT hlenα hlenτ hc hm hf hlen hs ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .variantsAdt rfl hσ hT hlenα hlenτ hc hm hf hlen hs
+  | variantsCons hv hσ hlenτ hc hlen hs ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .variantsCons rfl hσ hlenτ hc hlen hs
   | bot hσ hc => exact .bot hσ (hrel.compatType hD hsrc hw hc)
   | mutBorrowDeadRight hσ hd hc =>
       exact .mutBorrowDeadRight hσ hd (hrel.compatType hD hsrc hw hc)

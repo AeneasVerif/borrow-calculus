@@ -98,6 +98,14 @@ inductive Ty.NoLifetimeFor : LftCtx → Ty → Prop where
       NoLifetimeFor Γ τ₀ →
       NoLifetimeFor Γ τ₁ →
       NoLifetimeFor Γ v
+  /-- NoLifetimeFor-Variants: the type arguments of a set of variants record
+      layout only. -/
+  | variants : ∀ {Γ : LftCtx} {v : Ty} {T : String} {τs : List Ty}
+      {V : List (Option (List Ty))},
+      v = .variants T τs V →
+      (∀ n υs, Variants.lookup V n = some υs →
+        ∀ k (hk : k < υs.length), NoLifetimeFor Γ υs[k]) →
+      NoLifetimeFor Γ v
   | fnPtr : ∀ {Γ : LftCtx} {v : Ty} {n : Nat} {C : List LftVarConstraint}
       {τs : List Ty} {τ : Ty} {βs : List Lifetime},
       v = .fnPtr n C τs τ →
@@ -133,6 +141,7 @@ attribute [docRule "Cons"] Ty.NoLifetimeFor.cons
 attribute [docRule "Bottom"] Ty.NoLifetimeFor.bot
 attribute [docRule "Symbolic"] Ty.NoLifetimeFor.symbolic
 attribute [docRule "IfThenElse"] Ty.NoLifetimeFor.ifThenElse
+attribute [docRule "Variants"] Ty.NoLifetimeFor.variants
 attribute [docRule "FnPtr"] Ty.NoLifetimeFor.fnPtr
 
 end BorrowCheck.BC
@@ -181,6 +190,9 @@ def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
   -- reorganization rules cannot eliminate them: they are ignored here and
   -- eliminated by the lifetime-ending judgement instead.
   | .adt _ _ _ _ _ vs => ∀ v ∈ vs, v.noLifetimeFor Γ
+  -- As for the BC types stored in the other values, the field types of the
+  -- other variants are cleaned by the lifetime-ending judgement.
+  | .variants _ _ _ vs _ => ∀ v ∈ vs, v.noLifetimeFor Γ
   | .bot none _ => True
   | .bot (some v) _ => v.noLifetimeFor Γ
   -- As for ADTs, the lifetimes of the instantiation of a function pointer are
@@ -440,6 +452,16 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), EndLifetimes D Γ υs[k] υs'[k]) →
       EndLifetimes D Γ v v'
+  /-- EndValue-Variants: the fields of the actual constructor are ended, and the
+      set `T⟨τs⟩.V` of the other variants is ended with BC's `End-Variants`. -/
+  | variants : ∀ {v v' : Value} {T : String} {n : Nat} {τs ρs : List BC.Ty}
+      {υs υs' : List Value} {V V' : List (Option (List BC.Ty))},
+      v = .variants T n τs υs V →
+      v' = .variants T n ρs υs' V' →
+      (hlenυ : υs.length = υs'.length) →
+      (∀ k (hk : k < υs.length), EndLifetimes D Γ υs[k] υs'[k]) →
+      BC.Ty.EndLifetimes D Γ (.variants T τs V) (.variants T ρs V') →
+      EndLifetimes D Γ v v'
   /-- EndValue-FnPtr: the dead lifetimes of the type arguments are replaced by
       `∅` (the type arguments only change through their lifetimes), and the
       visible type and the pinned initial visible type are ended. -/
@@ -557,6 +579,11 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
       .adt T n cons (αs?.map (fun αs => αs.map (fun α => α.map σ)))
         (τs.map (BC.Ty.substLifetimes σ))
         (vs.map (Value.substLifetimes σ))
+  | .variants T n τs vs V =>
+      .variants T n (τs.map (BC.Ty.substLifetimes σ)) (vs.map (Value.substLifetimes σ))
+        (V.map fun υs? => match _ : υs? with
+          | none => none
+          | some υs => some (υs.map (BC.Ty.substLifetimes σ)))
   | .bot none τ =>
       .bot none (τ.substLifetimes σ)
   | .bot (some v) τ =>
@@ -682,6 +709,7 @@ def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.L
   | .bot (some v) _ => v.EndableDying D Δ Γ Α
   | .fnPtr .. => True
   | .adt _ _ _ _ _ υs => Values.EndableDying D Δ Γ Α υs
+  | .variants _ _ _ υs _ => Values.EndableDying D Δ Γ Α υs
   | .ifThenElse _ _ v _ _ => v.EndableDying D Δ Γ Α
 
 /-- Pointwise `endable_dying` of a list of values. -/
@@ -1088,6 +1116,7 @@ attribute [docRule "CyclicMutBorrow"] Value.EndLifetimes.cyclicMutBorrow
 attribute [docRule "VirtualMutLoan"] Value.EndLifetimes.virtualMutLoan
 attribute [docRule "Adt"] Value.EndLifetimes.adt
 attribute [docRule "Cons"] Value.EndLifetimes.cons
+attribute [docRule "Variants"] Value.EndLifetimes.variants
 attribute [docRule "FnPtr"] Value.EndLifetimes.fnPtr
 attribute [docRule "IfThenElse"] Value.EndLifetimes.ifThenElse
 

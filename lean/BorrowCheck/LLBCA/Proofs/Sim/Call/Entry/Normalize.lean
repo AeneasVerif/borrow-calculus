@@ -108,6 +108,10 @@ private theorem Value.endableDying_of_noLifetimeFor {D : BC.DeclCtx} {Δ : TyVar
       simp only [Value.noLifetimeFor] at h
       simp only [Value.EndableDying]
       exact Values.endableDying_of_noLifetimeFor vs h
+  | _, .variants _ _ _ vs _, h => by
+      simp only [Value.noLifetimeFor] at h
+      simp only [Value.EndableDying]
+      exact Values.endableDying_of_noLifetimeFor vs h
   | _, .bot none _, _ => by simp only [Value.EndableDying]
   | _, .bot (some v) _, h => by
       simp only [Value.noLifetimeFor] at h

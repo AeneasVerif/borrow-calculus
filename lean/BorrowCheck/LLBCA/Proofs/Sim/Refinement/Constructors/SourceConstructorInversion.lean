@@ -40,7 +40,7 @@ private theorem Ty.CurrentRefinementOpaque.not_head {v : Ty}
       cases b with
       | none => simp only [Ty.ConstructorHead, Ty.ObservationHead, not_false_eq_true]
       | some => cases h
-  | tuple | box | shrLoan | adt | cons => cases h
+  | tuple | box | shrLoan | adt | variants | cons => cases h
 
 theorem SourceConstructorRefines.eq_of_opaque
     {D : DeclCtx} {Γ : LftCtx} {old new : Ty}
@@ -94,7 +94,7 @@ theorem SourceConstructorRefines.box_inv
           rw [ConstructorRefines] at h
           exact ⟨c, rfl, .legacy h⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan | resBorrow
-      | adt | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq] at h
+      | adt | variants | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq] at h
   | box h ih =>
       cases he
       exact ⟨_, rfl, h⟩
@@ -124,7 +124,8 @@ theorem SourceConstructorRefines.shrBorrow_inv
               obtain ⟨rfl, hc⟩ := h
               exact ⟨_, rfl, .legacy hc⟩
       | lit | var | tuple | mutBorrow | mutLoan | shrLoan | resLoan | resBorrow
-      | box | adt | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq] at h
+      | box | adt | variants | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq]
+                                                       at h
   | shrBorrow h ih =>
       cases he
       exact ⟨_, rfl, h⟩
@@ -151,7 +152,8 @@ theorem SourceConstructorRefines.mutLoan_none_inv
           | none => rw [ConstructorRefines] at h; exact ⟨_, rfl, .legacy h⟩
           | some a => simp only [ConstructorRefines] at h; cases h
       | lit | var | tuple | mutBorrow | shrBorrow | shrLoan | resLoan | resBorrow
-      | box | adt | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq] at h
+      | box | adt | variants | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq]
+                                                       at h
   | mutLoan h ih =>
       cases he
       exact ⟨_, rfl, h⟩
@@ -178,7 +180,8 @@ theorem SourceConstructorRefines.shrLoan_inv
           obtain ⟨rfl, hc⟩ := h
           exact ⟨_, rfl, .legacy hc⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | resLoan | resBorrow
-      | box | adt | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq] at h
+      | box | adt | variants | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq]
+                                                       at h
   | shrLoan h ih =>
       cases he
       exact ⟨_, rfl, h⟩
@@ -208,7 +211,8 @@ theorem SourceConstructorRefines.resLoan_none_inv
               obtain ⟨rfl, rfl, rfl, hc⟩ := h
               exact ⟨_, rfl, .legacy hc⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow
-      | box | adt | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq] at h
+      | box | adt | variants | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq]
+                                                       at h
   | resLoanFuture h ih =>
       cases he
       exact ⟨_, rfl, h⟩
@@ -238,7 +242,8 @@ theorem SourceConstructorRefines.resBorrow_some_inv
               obtain ⟨rfl, rfl, rfl, hc⟩ := h
               exact ⟨_, rfl, .legacy hc⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan
-      | box | adt | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq] at h
+      | box | adt | variants | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq]
+                                                       at h
   | resBorrowCurrent h ih =>
       cases he
       exact ⟨_, rfl, h⟩
@@ -265,7 +270,7 @@ theorem SourceConstructorRefines.tuple_inv
           rw [ConstructorRefines] at h
           exact ⟨ns, rfl, h.1, fun i hi hi' => .legacy (h.2 i hi' hi)⟩
       | lit | var | box | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan | resBorrow
-      | adt | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq] at h
+      | adt | variants | cons | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq] at h
   | @tuple_at vs i new hi h ih =>
       cases he
       refine ⟨_, rfl, by simp, ?_⟩
@@ -302,7 +307,7 @@ theorem SourceConstructorRefines.cons_inv
           obtain ⟨rfl, rfl, rfl, hlen, hs⟩ := h
           exact ⟨ns, rfl, hlen, fun i hi hi' => .legacy (hs i hi' hi)⟩
       | lit | var | box | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan | resBorrow
-      | adt | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq] at h
+      | adt | variants | bot | fnPtr => simp only [ConstructorRefines, reduceCtorEq] at h
   | @cons_at T n args vs i new hi h ih =>
       cases he
       refine ⟨_, rfl, by simp, ?_⟩
@@ -343,7 +348,7 @@ theorem SourceConstructorRefines.adt_inv
           obtain ⟨rfl, rfl, Td, hT, hc, hlen, hs⟩ := h
           exact .inr ⟨n, fields, Td, rfl, hT, hc, hlen, fun i hi hi' => .legacy (hs i hi' hi)⟩
       | lit | var | box | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan | resBorrow
-      | adt | bot | fnPtr =>
+      | adt | variants | bot | fnPtr =>
           exact .inl (by simpa only [ConstructorRefines] using h)
   | trans h₀ h₁ ih₀ ih₁ =>
       rcases ih₀ he with hm | ⟨n, fields, Td, hm, hT, hc, hlen, hs⟩
@@ -352,6 +357,42 @@ theorem SourceConstructorRefines.adt_inv
       · subst hm
         obtain ⟨new, hn, hlen', hs'⟩ := h₁.cons_inv
         refine .inr ⟨n, new, Td, hn, hT, hc, hlen.trans hlen', ?_⟩
+        intro i hi hi'
+        have him : i < fields.length := by omega
+        exact .trans (hs i hi him) (hs' i him hi')
+  | resLoanCurrent | box | mutBorrow | shrBorrow | mutLoan | shrLoan | tuple_at | cons_at
+  | resLoanFuture | resBorrowCurrent => cases he
+
+/-- A set of variants is either kept or refined to the view of one of its present
+    constructors, its fields refining pointwise. -/
+theorem SourceConstructorRefines.variants_inv
+    {D : DeclCtx} {Γ : LftCtx} {T : String} {args : List Ty} {V : List (Option (List Ty))}
+    {target : Ty} (h : SourceConstructorRefines D Γ (.variants T args V) target) :
+    target = .variants T args V ∨ ∃ n σs fields, target = .cons T n args fields ∧
+      Variants.lookup V n = some σs ∧ σs.length = fields.length ∧
+      ∀ i (hi : i < σs.length) (hi' : i < fields.length),
+        SourceConstructorRefines D Γ σs[i] fields[i] := by
+  generalize he : Ty.variants T args V = source at h
+  induction h using SourceConstructorRefines.shapeRec generalizing T args V with
+  | legacy h =>
+      subst he
+      rename_i new
+      cases new with
+      | symbolic | ifThenElse => simp only [ConstructorRefines, reduceCtorEq] at h
+      | cons U n ts fields =>
+          rw [ConstructorRefines] at h
+          obtain ⟨rfl, rfl, σs, hσ, hlen, hs⟩ := h
+          exact .inr ⟨n, σs, fields, rfl, hσ, hlen, fun i hi hi' => .legacy (hs i hi' hi)⟩
+      | lit | var | box | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan | resBorrow
+      | adt | variants | bot | fnPtr =>
+          exact .inl (by simpa only [ConstructorRefines] using h)
+  | trans h₀ h₁ ih₀ ih₁ =>
+      rcases ih₀ he with hm | ⟨n, σs, fields, hm, hσ, hlen, hs⟩
+      · subst hm
+        exact ih₁ he
+      · subst hm
+        obtain ⟨new, hn, hlen', hs'⟩ := h₁.cons_inv
+        refine .inr ⟨n, σs, new, hn, hσ, hlen.trans hlen', ?_⟩
         intro i hi hi'
         have him : i < fields.length := by omega
         exact .trans (hs i hi him) (hs' i him hi')

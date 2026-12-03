@@ -12,7 +12,7 @@ def Ty.sourceDepth : Ty → Option Nat
   | .resLoan _ _ _ none f => f.sourceDepth
   | .resLoan (some _) _ c (some _) _ => c.sourceDepth.map Nat.succ
   | .box _ | .tuple _ | .mutBorrow (some _) _ _ | .shrBorrow (some _) _
-  | .adt .. | .cons .. | .resBorrow _ _ (some _) _ => some 0
+  | .adt .. | .cons .. | .variants .. | .resBorrow _ _ (some _) _ => some 0
   | _ => none
 
 def Ty.reservedCurrent : Ty → Option Ty

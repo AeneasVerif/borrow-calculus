@@ -51,7 +51,8 @@ theorem Env.BorrowDepAcyclic.giveBack {D : BC.DeclCtx} {Δ : TyVarCtx}
     | mutLoan visible id β₀ β τ ts | cyclicMutLoan visible id Α_c β τ ts
     | virtualMutLoan β₀ β v τ ts | fakeMutLoan β v | shrLoan visible id β v
     | shrBorrow id β₀ σ β τ | deadShrBorrow β τ v
-    | adt T n cons bs ts vs | bot v τ | fnPtr f τs τ_fn => cases hbid
+    | adt T n cons bs ts vs | bot v τ | fnPtr f τs τ_fn
+    | variants T n ts vs V => cases hbid
   have hloanMem : ℓ ∈ loan.zeroLoans :=
     (Read.base (v := loan) rfl rfl).mem_zeroLoans rfl hlid
   obtain ⟨hz, hbound⟩ := subtypedValSequence.borrowBound (R := R) hsequence
@@ -357,7 +358,8 @@ theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
       rw [ih.1] at hmem
       exact hb.1 ℓ hmem
   | tuple hv hw hlen hfields ih
-  | adt hv hw _ _ hlenτ htypes hlen hfields ih =>
+  | adt hv hw _ _ hlenτ htypes hlen hfields ih
+  | variants hv hw hlen hfields hend ih =>
       subst hv
       subst hw
       exact Values.borrowGraph_transport hlen ih
@@ -498,6 +500,10 @@ theorem Value.substLifetimes_borrowBound (σ : Lifetime → Lifetime) (v : Value
     intro T n cons αs τs vs ih
     simp only [Value.substLifetimes]
     exact Values.borrowGraph_map ih
+  case variants =>
+    intro T n τs vs V ih
+    simp only [Value.substLifetimes]
+    exact Values.borrowGraph_map ih
   case nil => simp
   case cons =>
     intro v vs ih iht w hw
@@ -586,6 +592,9 @@ private theorem PlaceEval.borrowGraph_read {Γ : BC.LftCtx} {Ω : Env}
   | fieldAdt hv hg hp hi ih =>
       subst hv
       exact ih (hr.append (.fieldAdt rfl hg rfl (.base rfl rfl)))
+  | fieldVariants hv hg hp hi ih =>
+      subst hv
+      exact ih (hr.append (.fieldVariants rfl hg rfl (.base rfl rfl)))
 
 private theorem Place.borrowGraph_read {Γ : BC.LftCtx} {Ω : Env}
     {p : BC.Place} {k : Capa} {v : Value} {π : Path}

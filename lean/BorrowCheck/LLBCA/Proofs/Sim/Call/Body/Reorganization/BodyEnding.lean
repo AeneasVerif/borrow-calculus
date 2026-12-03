@@ -103,6 +103,11 @@ theorem Ty.closeLft_substLifetimes_of {σ : Lifetime → Lifetime} {βs : List L
         LftVarConstraint.closeLft_substLifetimes_of hidx]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro k; simp only [Ty.close, Ty.substLifetimes, ih₀, ih₁]
+  | variants T τs V ihτ ihV =>
+      intro k
+      rw [Ty.close_variants, Ty.substLifetimes_variants, Ty.substLifetimes_variants,
+        Ty.close_variants, hlist τs ihτ k,
+        Variants.map_optMap_comm (fun υs hυs => hlist υs (fun υ hυ => ihV υs hυs υ hυ) k)]
 
 theorem LftOptConstraint.closeBody_substLifetimes_of {σ : Lifetime → Lifetime}
     {βs : List Lifetime} (hidx : ∀ a, (βs.map σ).idxOf? (σ a) = βs.idxOf? a)
@@ -190,8 +195,8 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Δ Δ' Δw : BC.TyVarCtx} {Ξ Γ : 
       subst hτ; subst hτ'
       simp only [BC.Ty.subst]
       exact .lit rfl rfl
-  | @fnPtr Ξ₀ _ _ _ τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs hτ hτ' hfr hΞ' hlen hlen' hs hs' h₀ h₀'
-      hC hC' ihs ih₀ =>
+  | @fnPtr Ξ₀ _ _ _ τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs hτ hτ' hfr hΞ' hlen hlen' hs hs' h₀ h₀' hC hC'
+      ihs ih₀ =>
       intro ha hw
       subst hτ hτ' hΞ'
       have hsh := BC.RenSubst.shift_eq_of_LC hcl
@@ -458,6 +463,33 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Δ Δ' Δw : BC.TyVarCtx} {Ξ Γ : 
         have hi' : i < υs.length := by simpa only [List.length_map] using hi
         simpa only [List.getElem_map] using ihυ i hi' hdead hlive hvars hcl hZ hσwf hσvar (haυ.get i
             hi') ((BC.Ty.WellFormedLayout.cons_iff.mp hw).2.2 _ (List.getElem_mem hi'))
+  | variants hτ hτ' hlenτ hsτ hV hnone hlenυ hends ih =>
+      rename_i T τs τs' V V'
+      intro ha hw
+      subst hτ; subst hτ'
+      obtain ⟨T_d, hd, hlenT, haτ, haV⟩ := ha
+      obtain ⟨-, -, hwυ⟩ := BC.Ty.WellFormedLayout.variants_iff.mp hw
+      rw [BC.Ty.subst_variants, BC.Ty.subst_variants]
+      refine .variants rfl rfl (by simpa only [List.length_map] using hlenτ) ?_
+        (by simpa only [List.length_map] using hV) (fun n => ?_) (fun n υs υs' h => ?_)
+        (fun n υs υs' h k hk hk' => ?_)
+      · intro i hi
+        have hi' : i < τs.length := by simpa only [List.length_map] using hi
+        simpa only [List.getElem_map] using
+          compat_subst_of_closed hD hcl (haτ.get i hi') (hsτ i hi')
+      · rw [BC.Variants.lookup_map_optMap_eq_none, BC.Variants.lookup_map_optMap_eq_none]
+        exact hnone n
+      · obtain ⟨υs₀, h₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp h.1
+        obtain ⟨υs₀', h₀', rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp h.2
+        simpa only [List.length_map] using hlenυ n υs₀ υs₀' ⟨h₀, h₀'⟩
+      · obtain ⟨υs₀, h₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp h.1
+        obtain ⟨υs₀', h₀', rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp h.2
+        have hk₀ : k < υs₀.length := by simpa using hk
+        have hk₀' : k < υs₀'.length := by simpa using hk'
+        simpa only [List.getElem_map] using
+          ih n υs₀ υs₀' ⟨h₀, h₀'⟩ k hk₀ hk₀' hdead hlive hvars hcl hZ hσwf hσvar
+            ((BC.Variants.ArityOk_iff.mp haV υs₀ (BC.Variants.lookup_mem h₀)).get k hk₀)
+            (hwυ υs₀ (BC.Variants.lookup_mem h₀) _ (List.getElem_mem hk₀))
   | mutBorrowDead hτ hτ' hd hp hc ihp ihc =>
       intro ha hw
       subst hτ; subst hτ'

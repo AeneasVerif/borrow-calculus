@@ -50,10 +50,13 @@ theorem source_match_folded
     (hv : ∀ b ∈ E.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (ha : BC.Env.PlaceProj Γ (E.toBCWithSymbolicIds ν) p .immut (.adt T (αs.map BC.LftVar.ofOpt) τs) π)
     (hd : D.HasTypeDecl T T_d) :
-    ∃ (c : Nat) (cons : Bool) (αs' : Option (List (Option Lifetime)))
-      (τs' : List BC.Ty) (vs : List Value) (π_v : Path),
+    ∃ (c : Nat) (v : Value) (π_v : Path),
       c < T_d.constructors.length ∧
-      Place Γ E p .immut (.adt T c cons αs' τs' vs) π_v ∧
+      Place Γ E p .immut v π_v ∧
+      ((∃ (cons : Bool) (αs' : Option (List (Option Lifetime))) (τs' : List BC.Ty)
+          (vs : List Value), v = .adt T c cons αs' τs' vs) ∨
+        ∃ (τs' : List BC.Ty) (vs : List Value) (V : List (Option (List BC.Ty))),
+          v = .variants T c τs' vs V) ∧
       ∀ Ω_r, BC.Env.Write (E.toBCWithSymbolicIds ν) π
         (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_r →
         ∃ E' η, Refine D Δ Γ E E' ∧ Env.SimInvariant D Δ Γ [] E' ∧
@@ -73,8 +76,15 @@ theorem source_match_folded
         simp only [List.map_cons, ← ih]
         rfl
   rw [← hco] at ha₀
-  obtain ⟨c, cons, αs', τs', vs, π_v, hc, hp⟩ := matchPlace_adt hi ha₀ hd
-  refine ⟨c, cons, αs', τs', vs, π_v, hc, hp, ?_⟩
+  have hplace := matchPlace_adt hi ha₀ hd
+  have hc : ∃ c v π_v, c < T_d.constructors.length ∧ Place Γ E p .immut v π_v ∧
+      ((∃ cons αs' τs' vs, v = .adt T c cons αs' τs' vs) ∨
+        ∃ τs' vs V, v = .variants T c τs' vs V) := by
+    rcases hplace with ⟨c, cons, αs', τs', vs, π_v, hc, hp⟩ | ⟨c, τs', vs, V, π_v, hc, hp, -⟩
+    · exact ⟨c, _, π_v, hc, hp, Or.inl ⟨cons, αs', τs', vs, rfl⟩⟩
+    · exact ⟨c, _, π_v, hc, hp, Or.inr ⟨τs', vs, V, rfl⟩⟩
+  obtain ⟨c, v, π_v, hc, hp, hshape⟩ := hc
+  refine ⟨c, v, π_v, hc, hp, hshape, ?_⟩
   intro Ω_r hw
   rw [← hinput] at hw
   have hw₀ := hw.substSymbolicIds η.symm
@@ -83,8 +93,13 @@ theorem source_match_folded
     (access_toBCWithSymbolicIds_wellFormed η hi.core.wellFormedAndLive ha)
     (access_toBCWithSymbolicIds_closed η hi.core.wellFormedAndLive ha)
   obtain ⟨Ω_c, hwrite, hlayout⟩ := (BC.Env.LayoutEquivalent.refl E.toBC).write hnew hw₀
-  obtain ⟨E', href, hi', hb', hv', hf'⟩ :=
-    refinePlace_frameTransport hD hi hv ha₀ hd hp hwrite
+  obtain ⟨E', href, hi', hb', hv', hf'⟩ : ∃ E', Refine D Δ Γ E E' ∧
+      Env.SimInvariant D Δ Γ [] E' ∧ E'.toBC = Ω_c ∧
+      (∀ b ∈ E'.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
+      FrameTransport E.outFrames E'.outFrames := by
+    rcases hshape with ⟨cons, αs', τs', vs, rfl⟩ | ⟨τs', vs, V, rfl⟩
+    · exact refinePlace_frameTransport hD hi hv ha₀ hd hp hwrite
+    · exact refinePlace_frameTransport_variants hD hi hv ha₀ hd hc hp hwrite
   have hout := env_layout_substSymbolicIds hlayout η
   rw [env_substSymbolicIds_perm_symm] at hout
   refine ⟨E', η, href, hi', η.injective, hagree, ?_, hv', hf'⟩

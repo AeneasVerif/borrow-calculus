@@ -282,6 +282,29 @@ theorem match_case {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
   obtain ⟨o_l, hbody, ho, hout⟩ := ih bl hbodyCode hs' Ω'_l hEnv'
   exact ⟨o_l, .match rfl (.refl rfl) hp_l hbl (hbody.preReorg hr_l), ho, hout⟩
 
+theorem matchVariants_case {p : BC.Place} {T : String} {c : Nat}
+    {τs : List BC.Ty} {vs : List Value} {V : List (Option (List BC.Ty))}
+    {π : Path} {Ω' : Env} {b : BC.Block} {branches : BC.PartialMap Nat BC.Block}
+    (he : s = .match p branches)
+    (hp : Place Γ Ω p .immut (.variants T c τs vs V) π)
+    (hb : branches[c]? = some b) (hr : RawRefine D Δ Γ Ω Ω')
+    (ih : BlockCodeSimulation D Δ Γ Ω' n b o) :
+    StatementCodeSimulation D Δ Γ Ω n s o := by
+  subst s
+  intro sl hcode hs Ω_l hEnv
+  rw [BC.Statement.subst] at hcode
+  obtain ⟨branches_l, rfl, hbCode⟩ := Program.statement_erasure_inv hcode
+  have hbMap : branches.map (fun b =>
+      Program.eraseBlock (BC.Block.subst Δ.layoutSubst b)) =
+      branches_l.map (Program.eraseBlock) := by
+    simpa only [Call.substCtorBranches_eq_map, Program.eraseCtorBranches_eq_map,
+      BC.PartialMap.map_map] using hbCode
+  obtain ⟨bl, hbl, hbodyCode⟩ := branch_get hbMap hb
+  obtain ⟨π_l, τs_l, ws, hp_l⟩ := hp.matchVariants_toLLBC hEnv
+  obtain ⟨Ω'_l, hr_l, hEnv', hs'⟩ := hr.execution_transfer hs hEnv
+  obtain ⟨o_l, hbody, ho, hout⟩ := ih bl hbodyCode hs' Ω'_l hEnv'
+  exact ⟨o_l, .match rfl (.refl rfl) hp_l hbl (hbody.preReorg hr_l), ho, hout⟩
+
 theorem loopContinue_case {b : BC.Block} {n' : Nat} {Γ₁ Γ' : BC.LftCtx}
     {Ω₁ Ω' : Env} (he : s = .loop b) (hn : n = n' + 1)
     (hle : Γ.Le Γ₁) (hsub : EnvSubtype D Δ Γ Ω Ω₁)

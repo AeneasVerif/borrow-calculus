@@ -32,9 +32,10 @@ theorem Value.Endable.resLoan_dead {res vis : Bool} {ℓ : LoanId}
 
 theorem HasType.reservedEndableGate {α : Option Lifetime} {p : BC.Ty} {c : Value}
     {Αw : BC.LftSet} (hw : c.WellFormed D Δ Γ Αw true)
-    (ht : HasType D Δ Γ ∅ c p) (hf : Forgettable D Δ Γ ∅ true c) :
+    (ht : HasType D Δ Γ ∅ c p) (hf : Forgettable D Δ Γ ∅ true c)
+    (hD : D.WellFormed := by assumption) :
     BC.Subtype D Δ.toBC Γ ∅ (.mutBorrow α p c.toBC) (.bot (.mutBorrow α p c.toBC)) :=
-  ht.mutBorrow_selfBot (hf.toBC hw)
+  ht.mutBorrow_selfBot (hf.toBC hw hD)
 
 end BorrowCheck.LLBCA
 

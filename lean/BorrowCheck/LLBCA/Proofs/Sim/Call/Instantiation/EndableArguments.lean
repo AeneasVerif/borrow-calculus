@@ -195,6 +195,13 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       have hls := BC.Ty.ValidLifetimes_cons.mp hl
       exact .cons rfl (fun k hk => ih k hk (hws _ (List.getElem_mem hk))
         (hls _ (List.getElem_mem hk)))
+  | variants hv _ ih =>
+      intro hw hl
+      subst hv
+      have hws := (BC.Ty.WellFormed.variants_inv hw).2
+      have hls := BC.Ty.ValidLifetimes_variants.mp hl
+      exact .variants rfl (fun n υs hn k hk => ih n υs hn k hk (hws n υs hn k hk)
+        (hls υs (BC.Variants.lookup_mem hn) _ (List.getElem_mem hk)))
 
 theorem type_argument_endable_freeze {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {τ : BC.Ty} (hD : D.WellFormed)

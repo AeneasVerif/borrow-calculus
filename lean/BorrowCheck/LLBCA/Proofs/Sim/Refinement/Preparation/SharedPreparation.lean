@@ -54,10 +54,11 @@ theorem CurrentViewSpine.read {Γ : BC.LftCtx} {v w : Value} {Pi : PathElems}
       | deadMutBorrow α τ_p τ_c v | cyclicMutLoan vis ℓ Α_c α τ_f τs
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v | virtualMutLoan α₀ α v τ_f τs
       | shrBorrow ℓ α₀ τ₀ α τ | deadShrBorrow α τ v | bot v τ
-      | ifThenElse s b v τ_i_0 τ | fnPtr =>
+      | ifThenElse s b v τ_i_0 τ | fnPtr | variants =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => cases h
-      | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+      | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
+      | cyclicResBorrow =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => cases h
 

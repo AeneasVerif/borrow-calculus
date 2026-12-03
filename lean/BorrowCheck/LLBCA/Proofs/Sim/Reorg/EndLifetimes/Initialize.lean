@@ -182,6 +182,9 @@ theorem Env.SimInvariant.toReorgInvariantOf {Δ : TyVarCtx}
     | cons T n τs υs ihτ ihυ =>
         simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact fun υ hυ => ihυ υ hυ (hτ υ hυ)
+    | variants T τs V _ ihV =>
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
+        exact fun υs hυs υ hυ => ihV υs hυs υ hυ (hτ υs hυs υ hυ)
     | bot => simp only [BC.Ty.AllFrozen]
     | symbolic => simp only [BC.Ty.AllFrozen]
     | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>

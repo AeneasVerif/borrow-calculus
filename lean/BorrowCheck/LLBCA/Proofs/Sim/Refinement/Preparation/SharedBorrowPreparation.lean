@@ -13,17 +13,15 @@ theorem PlaceEval.shared_link_suffix
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
     {pre π : Path} {ℓ : LoanId} {Q : Projs} {α₀ : Lifetime}
     {initial current : BC.Ty} {α : Option Lifetime}
-    {T : String} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty} {values : List Value}
+    {out : Value}
     (hwf : Env.WellFormed D Δ Γ Ω allow)
     (hr : EnvRead Ω pre (.shrBorrow ℓ α₀ initial α current))
     (hp : PlaceEval Γ Ω pre (.shrBorrow ℓ α₀ initial α current)
-      (.deref :: Q) .immut (.adt T c cons αs τs values) π) :
+      (.deref :: Q) .immut out π) :
     ∃ π_l vis β loan,
       EnvRead Ω π_l (.shrLoan vis ℓ β loan) ∧ BC.LftLe Γ (some α₀) β ∧
       SharedSubtypeVT D Δ Γ loan initial ∧
-      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan Q .immut
-        (.adt T c cons αs τs values) π := by
+      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan Q .immut out π := by
   obtain ⟨π_l, vis, β, loan, hloan, hle, hs⟩ := hwf.sbToSl hr
   cases hp with
   | ifThenElse hv => cases hv
@@ -39,6 +37,7 @@ theorem PlaceEval.shared_link_suffix
   | enterSharedLoan hv hk hp | enterVirtualMutLoan hv hk hp
   | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
   | enterVirtualBottom hv hp | fieldTuple hv hi hP hp | fieldAdt hv hi hP hp
+      | fieldVariants hv hi hP hp
   | enterDeadMutBorrow hv hp | enterDeadShrBorrow hv hp => cases hv
 
 theorem MatchPreparation.read_placeEval

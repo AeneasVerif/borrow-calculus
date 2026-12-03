@@ -104,7 +104,8 @@ private theorem InitialBorrowView.backward
       subst hs; subst ht
       exact ih
   | shrBorrow hs ht hl hi ih | box hs ht hi ih | tuple hs ht hn hi ih
-  | adt hs ht | cons hs ht | consAdt hs ht | adtStruct hs ht | sharedBot hs ht hc | bot hs ht _ hc =>
+  | adt hs ht | cons hs ht | consAdt hs ht | adtStruct hs ht | sharedBot hs ht hc | bot hs ht _ hc
+  | variants hs ht | consVariants hs ht | variantsCons hs ht | variantsAdt hs ht =>
       subst ht
       intro ho
       exact ho.elim
@@ -170,7 +171,7 @@ private theorem InitialBorrowView.project
   | mutLoan α c => exact InitialBorrowView.project (source := c) h.2
   | shrLoan α c => exact InitialBorrowView.project (source := c) h
   | resLoan α p c β f => exact InitialBorrowView.project (source := f) h.2
-  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr => exact h.elim
+  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr | variants => exact h.elim
 termination_by sizeOf source
 
 private theorem InitialBorrowView.replace
@@ -193,7 +194,7 @@ private theorem InitialBorrowView.replace
   | mutLoan α c => exact ⟨h.1, InitialBorrowView.replace (source := c) h.2 he hn⟩
   | shrLoan α c => exact InitialBorrowView.replace (source := c) h he hn
   | resLoan α p c β f => exact ⟨h.1, InitialBorrowView.replace (source := f) h.2 he hn⟩
-  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr => exact h.elim
+  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr | variants => exact h.elim
 termination_by sizeOf source
 
 private theorem InitialBorrowView.realize
@@ -250,7 +251,7 @@ private theorem InitialBorrowView.realize
       exact SubtypeM.trans (.sharedResLoanActivate rfl rfl rfl (.emptyDead rfl) hh.1 (hh.1.symm.trans hh.2.1))
         (.mutLoanDeadLeftOld rfl rfl (by decide) h.1
           (InitialBorrowView.realize h.2 hh.2.2.2.2 hlc.2.2.2.2 hW'.2.2.2.2.1 hF))
-  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr => exact h.elim
+  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr | variants => exact h.elim
 termination_by sizeOf source
 
 /-- Recover a source current and rebuild the same reserved initial header
@@ -333,7 +334,7 @@ theorem SharedSubtype.resBorrow_nonloan_source
   | shrLoan α c => exact (hs α c rfl).elim
   | resLoan α p c β f => exact (hr α p c β f rfl).elim
   | resBorrow α p β f => exact (hb α p β f rfl).elim
-  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr => exact ho.elim
+  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr | variants => exact ho.elim
 
 theorem SharedSubtype.mutLoan_to_resBorrow_dead
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α reservation : Option Lifetime}
@@ -414,7 +415,7 @@ private theorem InitialBorrowView.realize_mutBorrow
       exact SubtypeM.trans (.sharedResLoanActivate rfl rfl rfl (.emptyDead rfl) hh.1 (hh.1.symm.trans hh.2.1))
         (.mutLoanDeadLeftOld rfl rfl (by decide) h.1
           (InitialBorrowView.realize_mutBorrow h.2 hr.2 hh.2.2.2.2 hlc.2.2.2.2 hW'.2.2.2.2.1 hF))
-  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr => exact h.elim
+  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr | variants => exact h.elim
 termination_by sizeOf source
 
 theorem SharedSubtype.resBorrow_to_mutBorrow

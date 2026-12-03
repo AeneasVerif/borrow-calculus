@@ -118,6 +118,20 @@ inductive Ty.WellFormedLayout (D : DeclCtx) (Δ : TyVarCtx) : Ty → Prop where
       WellFormedLayout D Δ τ₀ →
       WellFormedLayout D Δ τ₁ →
       WellFormedLayout D Δ v
+  | variants : ∀ {v : Ty} {T : String} {τs : List Ty} {V : List (Option (List Ty))}
+      {T_d : TypeDecl},
+      v = .variants T τs V →
+      (∀ τ ∈ τs, WellFormedLayout D Δ τ) →
+      D.HasTypeDecl T T_d →
+      T_d.typeVars.length = τs.length →
+      T_d.constructors.length = V.length →
+      (∃ n, Variants.lookup V n ≠ none) →
+      (∀ n υs, Variants.lookup V n = some υs → (T_d.ctor n).fields.length = υs.length) →
+      (∀ n υs, Variants.lookup V n = some υs →
+        ∀ k (hk : k < υs.length) (hk' : k < (T_d.ctor n).fields.length),
+          Compat D (Ty.subst (T_d.substParams T_d.emptyLftArgs τs) (T_d.ctor n).fields[k]) υs[k]) →
+      (∀ υs, some υs ∈ V → ∀ υ ∈ υs, WellFormedLayout D Δ υ) →
+      WellFormedLayout D Δ v
   | fnPtr : ∀ {v : Ty} {n : Nat} {C : List LftVarConstraint} {τs : List Ty}
       {τ : Ty} {βs : List Lifetime},
       v = .fnPtr n C τs τ →
@@ -154,6 +168,7 @@ inversion lemmas and its closedness. -/
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · exact Ty.WellFormedLayout.tuple rfl
 
 @[simp] theorem Ty.WellFormedLayout.mutBorrow_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
@@ -182,6 +197,7 @@ inversion lemmas and its closedness. -/
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨hcomp, hp, hc, hα⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
     exact Ty.WellFormedLayout.mutBorrow (α := α') (by simp) hcomp hp hc
@@ -211,6 +227,7 @@ inversion lemmas and its closedness. -/
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨hτ, hα⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
     exact Ty.WellFormedLayout.shrBorrow (α := α') (by simp) hτ
@@ -240,6 +257,7 @@ inversion lemmas and its closedness. -/
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨hτ, hα⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
     exact Ty.WellFormedLayout.mutLoan (α := α') (by simp) hτ
@@ -269,6 +287,7 @@ inversion lemmas and its closedness. -/
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨hτ, hα⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
     exact Ty.WellFormedLayout.shrLoan (α := α') (by simp) hτ
@@ -294,6 +313,7 @@ inversion lemmas and its closedness. -/
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · exact Ty.WellFormedLayout.box rfl
 
 @[simp] theorem Ty.WellFormedLayout.resLoan_iff {D : DeclCtx} {Δ : TyVarCtx}
@@ -324,6 +344,7 @@ inversion lemmas and its closedness. -/
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨hpc, hpf, hp, hc, hf, hα, hβ⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
     obtain ⟨β', rfl⟩ := LftVar.closed_ofOpt_iff.mp hβ
@@ -356,6 +377,7 @@ inversion lemmas and its closedness. -/
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨hpf, hp, hf, hα, hβ⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
     obtain ⟨β', rfl⟩ := LftVar.closed_ofOpt_iff.mp hβ
@@ -382,6 +404,7 @@ inversion lemmas and its closedness. -/
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · exact Ty.WellFormedLayout.bot rfl
 
 /-- A function pointer is well formed when its constraints and bodies, opened
@@ -415,6 +438,7 @@ inversion lemmas and its closedness. -/
     | bot hv => cases hv
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨βs, hlen, hC, hτs, hτ⟩
     exact Ty.WellFormedLayout.fnPtr rfl hlen hC hτs hτ
 
@@ -443,6 +467,7 @@ inversion lemmas and its closedness. -/
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · exact Ty.WellFormedLayout.var rfl
 
 @[simp] theorem Ty.WellFormedLayout.symbolic_iff {D : DeclCtx} {Δ : TyVarCtx}
@@ -476,6 +501,7 @@ inversion lemmas and its closedness. -/
     | bot hv => cases hv
     | symbolic hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨hc, h₀, h₁⟩
     exact Ty.WellFormedLayout.ifThenElse rfl hc h₀ h₁
 
@@ -511,6 +537,7 @@ theorem Ty.WellFormedLayout.adt_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String}
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨⟨T_d, hD, hα, hτ⟩, hτs, hαc⟩
     have hfree : αs = (αs.map LftVar.toFree?).map LftVar.ofOpt := by
       rw [List.map_map]
@@ -555,11 +582,51 @@ theorem Ty.WellFormedLayout.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} 
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨hτs, ⟨T_d, hD, hτ, hn, hυ, hcomp⟩, hυs⟩
     exact Ty.WellFormedLayout.cons rfl hτs hD hτ hn
       (by simpa [TypeDecl.fieldTypes, Constructor.types] using hυ)
       hcomp hυs
 
+
+theorem Ty.WellFormedLayout.variants_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String}
+    {τs : List Ty} {V : List (Option (List Ty))} :
+    (Ty.variants T τs V).WellFormedLayout D Δ ↔
+      (∀ τ ∈ τs, τ.WellFormedLayout D Δ) ∧
+      (∃ T_d, D.HasTypeDecl T T_d ∧ T_d.typeVars.length = τs.length ∧
+        T_d.constructors.length = V.length ∧
+        (∃ n, Variants.lookup V n ≠ none) ∧
+        (∀ n υs, Variants.lookup V n = some υs → (T_d.ctor n).fields.length = υs.length) ∧
+        ∀ n υs, Variants.lookup V n = some υs →
+          ∀ k (hk : k < υs.length) (hk' : k < (T_d.ctor n).fields.length),
+            Compat D (Ty.subst (T_d.substParams T_d.emptyLftArgs τs) (T_d.ctor n).fields[k]) υs[k])
+                ∧
+      (∀ υs, some υs ∈ V → ∀ υ ∈ υs, υ.WellFormedLayout D Δ) := by
+  constructor
+  · intro h
+    cases h with
+    | variants hv hτs hD hτ hV hne hlen hcomp hυs =>
+        injection hv with hT hτs' hV'
+        subst hT hτs' hV'
+        exact ⟨hτs, ⟨_, hD, hτ, hV, hne, hlen, hcomp⟩, hυs⟩
+    | lit hv => cases hv
+    | var hv => cases hv
+    | tuple hv => cases hv
+    | adt hv => cases hv
+    | cons hv => cases hv
+    | box hv => cases hv
+    | mutBorrow hv => cases hv
+    | shrBorrow hv => cases hv
+    | mutLoan hv => cases hv
+    | shrLoan hv => cases hv
+    | resBorrow hv => cases hv
+    | resLoan hv => cases hv
+    | bot hv => cases hv
+    | symbolic hv => cases hv
+    | ifThenElse hv => cases hv
+    | fnPtr hv => cases hv
+  · rintro ⟨hτs, ⟨T_d, hD, hτ, hV, hne, hlen, hcomp⟩, hυs⟩
+    exact Ty.WellFormedLayout.variants rfl hτs hD hτ hV hne hlen hcomp hυs
 
 /-! ### Well-formed layouts are closed -/
 
@@ -630,6 +697,13 @@ theorem Ty.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
           (Ty.WellFormedLayout.closed (τ'.open (βs.map some)) (hτs τ' hτ'))
       · exact Ty.closedIn_of_openLft hlen' τ []
           (Ty.WellFormedLayout.closed (τ.open (βs.map some)) hτ)
+  | .variants T τs V, h => by
+      rw [Ty.WellFormedLayout.variants_iff] at h
+      refine ⟨?_, ?_⟩
+      · rw [Tys.LC_iff]
+        exact fun τ hτ => Ty.WellFormedLayout.closed τ (h.1 τ hτ)
+      · rw [Variants.LC_iff]
+        exact fun υs hυs υ hυ => Ty.WellFormedLayout.closed υ (h.2.2 υs hυs υ hυ)
   termination_by τ => τ.size
   decreasing_by value_size_decreasing
 
@@ -654,6 +728,7 @@ theorem Ty.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · exact Ty.WellFormed.tupleOld rfl
 
 @[simp] theorem Ty.WellFormed.mutBorrow_iff {D : DeclCtx} {Δ : TyVarCtx} {α : Option LftVar}
@@ -682,6 +757,7 @@ theorem Ty.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨hcomp, hp, hc, hα⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
     exact Ty.WellFormed.mutBorrow (α := α') (by simp) hcomp hp hc
@@ -711,6 +787,7 @@ theorem Ty.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨hτ, hα⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
     exact Ty.WellFormed.shrBorrow (α := α') (by simp) hτ
@@ -740,6 +817,7 @@ theorem Ty.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨hτ, hα⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
     exact Ty.WellFormed.mutLoan (α := α') (by simp) hτ
@@ -769,6 +847,7 @@ theorem Ty.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨hτ, hα⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
     exact Ty.WellFormed.shrLoan (α := α') (by simp) hτ
@@ -794,6 +873,7 @@ theorem Ty.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · exact Ty.WellFormed.box rfl
 
 @[simp] theorem Ty.WellFormed.resLoan_iff {D : DeclCtx} {Δ : TyVarCtx}
@@ -824,6 +904,7 @@ theorem Ty.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨hpc, hpf, hp, hc, hf, hα, hβ⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
     obtain ⟨β', rfl⟩ := LftVar.closed_ofOpt_iff.mp hβ
@@ -856,6 +937,7 @@ theorem Ty.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨hpf, hp, hf, hα, hβ⟩
     obtain ⟨α', rfl⟩ := LftVar.closed_ofOpt_iff.mp hα
     obtain ⟨β', rfl⟩ := LftVar.closed_ofOpt_iff.mp hβ
@@ -882,6 +964,7 @@ theorem Ty.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · exact Ty.WellFormed.bot rfl
 
 /-- A function pointer is well formed when its constraints and bodies, opened
@@ -915,6 +998,7 @@ theorem Ty.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | bot hv => cases hv
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨βs, hlen, hC, hτs, hτ⟩
     exact Ty.WellFormed.fnPtrOld rfl hlen hC hτs hτ
 
@@ -943,6 +1027,7 @@ theorem Ty.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · exact Ty.WellFormed.var rfl
 
 @[simp] theorem Ty.WellFormed.symbolic_iff {D : DeclCtx} {Δ : TyVarCtx}
@@ -976,6 +1061,7 @@ theorem Ty.WellFormedLayout.closed {D : DeclCtx} {Δ : TyVarCtx} :
     | bot hv => cases hv
     | symbolic hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨hc, h₀, h₁⟩
     exact Ty.WellFormed.ifThenElse rfl hc h₀ h₁
 
@@ -1011,6 +1097,7 @@ theorem Ty.WellFormed.adt_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String}
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨⟨T_d, hD, hα, hτ⟩, hτs, hαc⟩
     have hfree : αs = (αs.map LftVar.toFree?).map LftVar.ofOpt := by
       rw [List.map_map]
@@ -1019,6 +1106,36 @@ theorem Ty.WellFormed.adt_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String}
         (LftVar.ofOpt_toFree?_of_closed (hαc α hαm)).symm
     rw [hfree]
     exact Ty.WellFormed.adtOld rfl hD (by simp [hα]) hτ hτs
+
+/-- Inversion of the well-formedness of a set of variants: its arguments and fields are
+    well formed. -/
+theorem Ty.WellFormed.variants_inv {D : DeclCtx} {Δ : TyVarCtx} {T : String}
+    {τs : List Ty} {V : List (Option (List Ty))} (h : (Ty.variants T τs V).WellFormed D Δ) :
+    (∀ τ ∈ τs, τ.WellFormed D Δ) ∧
+      ∀ n υs, Variants.lookup V n = some υs → ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := by
+  cases h with
+  | variants hv hτs _ _ _ _ _ _ _ hυs =>
+      injection hv with hT hτ hV
+      subst hT hτ hV
+      refine ⟨fun τ hτ => ?_, hυs⟩
+      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+      exact hτs j hj
+  | lit hv => cases hv
+  | var hv => cases hv
+  | tuple hv => cases hv
+  | adt hv => cases hv
+  | cons hv => cases hv
+  | box hv => cases hv
+  | mutBorrow hv => cases hv
+  | shrBorrow hv => cases hv
+  | mutLoan hv => cases hv
+  | shrLoan hv => cases hv
+  | resBorrow hv => cases hv
+  | resLoan hv => cases hv
+  | bot hv => cases hv
+  | symbolic hv => cases hv
+  | ifThenElse hv => cases hv
+  | fnPtr hv => cases hv
 
 theorem Ty.WellFormed.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
     {τs υs : List Ty} :
@@ -1055,6 +1172,7 @@ theorem Ty.WellFormed.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : N
     | symbolic hv => cases hv
     | ifThenElse hv => cases hv
     | fnPtr hv => cases hv
+    | variants hv => cases hv
   · rintro ⟨hτs, ⟨T_d, hD, hτ, hn, hυ, hcomp⟩, hυs⟩
     exact Ty.WellFormed.consOld rfl hτs hD hτ hn
       (by simpa [TypeDecl.fieldTypes, Constructor.types] using hυ)
@@ -1082,6 +1200,14 @@ theorem Ty.WellFormed.toLayout {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty}
   | symbolic hv => exact .symbolic hv
   | ifThenElse hv hc _ _ ih₀ ih₁ => exact .ifThenElse hv hc ih₀ ih₁
   | fnPtr hv hlen hC _ _ ihs ih => exact .fnPtr hv hlen hC ihs ih
+  | variants hv _ hD hτ hV hne hσ hlen hcomp _ ihτs ihυs =>
+      subst hσ
+      refine .variants hv (fun τ hτ' => ?_) hD hτ hV hne hlen hcomp (fun υs hυs υ hυ => ?_)
+      · obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ'
+        exact ihτs j hj
+      · obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+        obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+        exact ihυs n υs hn k hk
 
 /-- A well-formed type has no dangling bound lifetime. -/
 theorem Ty.WellFormed.closed {D : DeclCtx} {Δ : TyVarCtx} :
@@ -1138,6 +1264,17 @@ def Ty.WellFormedL (D : DeclCtx) (Δ : TyVarCtx) : Ty → Prop
         LftVarConstraint.Closed (LftVarConstraint.open (βs.map some) 0 C) ∧
         (∀ τ' ∈ τs, (τ'.open (βs.map some)).WellFormedL D Δ) ∧
         (τ.open (βs.map some)).WellFormedL D Δ
+  | .variants T τs V =>
+      (∀ τ ∈ τs, τ.WellFormedL D Δ) ∧
+      (∃ T_d, D.HasTypeDecl T T_d ∧ T_d.typeVars.length = τs.length ∧
+        T_d.constructors.length = V.length ∧
+        (∃ n, Variants.lookup V n ≠ none) ∧
+        (∀ n υs, Variants.lookup V n = some υs → (T_d.ctor n).fields.length = υs.length) ∧
+        ∀ n υs, Variants.lookup V n = some υs →
+          ∀ k (hk : k < υs.length) (hk' : k < (T_d.ctor n).fields.length),
+            Compat D (Ty.subst (T_d.substParams T_d.emptyLftArgs τs) (T_d.ctor n).fields[k]) υs[k])
+                ∧
+      (∀ υs, some υs ∈ V → ∀ υ ∈ υs, υ.WellFormedL D Δ)
   termination_by τ => τ.size
   decreasing_by value_size_decreasing
 
@@ -1238,6 +1375,21 @@ theorem Ty.WellFormedL.cons_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : 
       (∀ υ ∈ υs, υ.WellFormedL D Δ) := by
   conv_lhs => rw [Ty.WellFormedL]
 
+theorem Ty.WellFormedL.variants_iff {D : DeclCtx} {Δ : TyVarCtx} {T : String}
+    {τs : List Ty} {V : List (Option (List Ty))} :
+    (Ty.variants T τs V).WellFormedL D Δ ↔
+      (∀ τ ∈ τs, τ.WellFormedL D Δ) ∧
+      (∃ T_d, D.HasTypeDecl T T_d ∧ T_d.typeVars.length = τs.length ∧
+        T_d.constructors.length = V.length ∧
+        (∃ n, Variants.lookup V n ≠ none) ∧
+        (∀ n υs, Variants.lookup V n = some υs → (T_d.ctor n).fields.length = υs.length) ∧
+        ∀ n υs, Variants.lookup V n = some υs →
+          ∀ k (hk : k < υs.length) (hk' : k < (T_d.ctor n).fields.length),
+            Compat D (Ty.subst (T_d.substParams T_d.emptyLftArgs τs) (T_d.ctor n).fields[k]) υs[k])
+                ∧
+      (∀ υs, some υs ∈ V → ∀ υ ∈ υs, υ.WellFormedL D Δ) := by
+  conv_lhs => rw [Ty.WellFormedL]
+
 /-- `Ty.WellFormed.ofCons` for the lifetime-insensitive part. -/
 theorem Ty.WellFormedL.ofCons {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
     {T_d : TypeDecl} {αs : List (Option LftVar)} {τs υs : List Ty}
@@ -1245,6 +1397,18 @@ theorem Ty.WellFormedL.ofCons {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Na
     (hD : D.HasTypeDecl T T_d) (hα : T_d.lifetimes.length = αs.length) :
     (Ty.adt T αs τs).WellFormedL D Δ := by
   obtain ⟨hargs, ⟨T_d', hD', hτ, -⟩, -⟩ := Ty.WellFormedL.cons_iff.mp h
+  have heq := hD.unique hD'
+  subst T_d'
+  exact Ty.WellFormedL.adt_iff.mpr ⟨⟨T_d, hD, hα, hτ⟩, hargs⟩
+
+/-- `Ty.WellFormedL.ofCons` for a set of variants. -/
+theorem Ty.WellFormedL.ofVariants {D : DeclCtx} {Δ : TyVarCtx} {T : String}
+    {T_d : TypeDecl} {αs : List (Option LftVar)} {τs : List Ty}
+    {V : List (Option (List Ty))}
+    (h : (Ty.variants T τs V).WellFormedL D Δ)
+    (hD : D.HasTypeDecl T T_d) (hα : T_d.lifetimes.length = αs.length) :
+    (Ty.adt T αs τs).WellFormedL D Δ := by
+  obtain ⟨hargs, ⟨T_d', hD', hτ, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp h
   have heq := hD.unique hD'
   subst T_d'
   exact Ty.WellFormedL.adt_iff.mpr ⟨⟨T_d, hD, hα, hτ⟩, hargs⟩
@@ -1311,6 +1475,11 @@ theorem Ty.WellFormedLayout.toL {D : DeclCtx} {Δ : TyVarCtx} :
       exact Ty.WellFormedL.fnPtr_iff.mpr ⟨βs, hlen, hC,
         fun τ' hτ' => (ihopen 0 (βs.map some)).1 τ' hτ' (hτs τ' hτ'),
         (ihopen 0 (βs.map some)).2 hτ⟩
+  | variants T τs V ihτ ihV =>
+      intro h
+      rw [Ty.WellFormedLayout.variants_iff] at h
+      exact Ty.WellFormedL.variants_iff.mpr ⟨fun τ hτ => ihτ τ hτ (h.1 τ hτ), h.2.1,
+        fun υs hυs υ hυ => ihV υs hυs υ hυ (h.2.2 υs hυs υ hυ)⟩
 
 /-- A well-formed type satisfies the lifetime-insensitive part of
     well-formedness. -/
@@ -1398,6 +1567,12 @@ theorem Ty.WellFormedL.toLayout {D : DeclCtx} {Δ : TyVarCtx} :
         fun τ' hτ' => (ihopen 0 (βs.map some)).1 τ' hτ' (hτs τ' hτ')
           (Ty.LC_openLft hlen' τ' [] (hc.2.1 τ' hτ')),
         (ihopen 0 (βs.map some)).2 hτ (Ty.LC_openLft hlen' τ [] hc.2.2)⟩
+  | variants T τs V ihτ ihV =>
+      intro h hc
+      rw [Ty.WellFormedL.variants_iff] at h
+      simp only [Ty.Closed, Ty.ClosedIn, Tys.LC_iff, Variants.LC_iff] at hc
+      exact Ty.WellFormedLayout.variants_iff.mpr ⟨fun τ hτ => ihτ τ hτ (h.1 τ hτ) (hc.1 τ hτ),
+        h.2.1, fun υs hυs υ hυ => ihV υs hυs υ hυ (h.2.2 υs hυs υ hυ) (hc.2 υs hυs υ hυ)⟩
 
 /-- A well-formed layout is closedness together with the lifetime-insensitive
     part of well-formedness. -/
@@ -1425,6 +1600,9 @@ theorem Ty.WellFormedLayout.toWF {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty}
   | symbolic hv => exact .symbolic hv
   | ifThenElse hv hc _ _ ih₀ ih₁ => exact .ifThenElse hv hc ih₀ ih₁
   | fnPtr hv hlen hC _ _ ihs ih => exact .fnPtrOld hv hlen hC ihs ih
+  | variants hv _ hD hτ hV hne hlen hcomp _ ihτs ihυs =>
+      exact .variants hv (fun j hj => ihτs _ (List.getElem_mem hj)) hD hτ hV hne rfl hlen hcomp
+        (fun n υs h k hk => ihυs υs (Variants.lookup_mem h) _ (List.getElem_mem hk))
 
 /-- A closed type satisfying the lifetime-insensitive part of well-formedness is
     well formed. -/

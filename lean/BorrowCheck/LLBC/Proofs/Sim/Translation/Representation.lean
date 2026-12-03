@@ -157,6 +157,31 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       have his : i < ts.length := by omega
       exact repr_annotation hD (hargs _ (List.getElem_mem his)).toL
         (hc i his) (ht.get his hil)
+  | @variants v v' T _ n ts ts' vs vs' V V' _ hv hv' _ hlen _ hcargs _ _ _ _ _ _ _ _ _
+      hchildren =>
+      subst v; subst v'
+      rw [ToLLBC.cases_iff] at hr ⊢
+      obtain ⟨ts_l, ws, he, ht, hvs⟩ := hr
+      obtain ⟨-, ⟨T_dF, -, -, hbcF, -⟩, hwvs⟩ := hw
+      have hargs := (BC.Ty.WellFormed.variants_inv hbcF).1
+      refine ⟨ts_l, ws, he, ?_, hchildren.toLLBC hD hwvs hvs⟩
+      apply List.forall₂_of_length_eq_of_get (hlen.symm.trans ht.length_eq)
+      intro i hi hil
+      have his : i < ts.length := by omega
+      exact repr_annotation hD (hargs _ (List.getElem_mem his)).toL
+        (hcargs i his) (ht.get his hil)
+  | @variantsCons v v' T n ts ts' vs vs' V hv hv' hlen hc hchildren =>
+      subst v; subst v'
+      rw [ToLLBC.cases_iff] at hr ⊢
+      obtain ⟨ts_l, ws, he, ht, hvs⟩ := hr
+      obtain ⟨-, ⟨T_dF, -, -, hbcF, -⟩, hwvs⟩ := hw
+      have hargs := (BC.Ty.WellFormed.variants_inv hbcF).1
+      refine ⟨ts_l, ws, he, ?_, hchildren.toLLBC hD hwvs hvs⟩
+      apply List.forall₂_of_length_eq_of_get (hlen.symm.trans ht.length_eq)
+      intro i hi hil
+      have his : i < ts.length := by omega
+      exact repr_annotation hD (hargs _ (List.getElem_mem his)).toL
+        (hc i his) (ht.get his hil)
   | bot hv hc ho hv' =>
       subst v; subst v'
       cases ho with

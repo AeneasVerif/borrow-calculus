@@ -99,6 +99,7 @@ theorem EqModComp.cyclicSet?_eq {D : BC.DeclCtx} {v w : Value}
   | activatedResLoan hv hw => subst hv; subst hw; rfl
   | cyclicResLoan hv hw => subst hv; subst hw; rfl
   | adt hv _ _ _ _ _ _ _ hw => subst hv; subst hw; rfl
+  | variants hv hw _ _ _ | variantsCons hv hw _ _ _ => subst hv; subst hw; rfl
   | bot hv _ _ hw => subst hv; subst hw; rfl
   | ifThenElse hv hw => subst hv; subst hw; rfl
 

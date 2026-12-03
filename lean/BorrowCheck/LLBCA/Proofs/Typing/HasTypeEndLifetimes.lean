@@ -40,7 +40,7 @@ private theorem reservedLoan_end_inv {D : BC.DeclCtx} {Γ : LftCtx}
   | symbolic hv | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrowDead hv
   | mutBorrowLive hv | shrBorrowDead hv | shrBorrowLive hv | mutLoanDead hv | mutLoanLive hv
   | shrLoanDead hv | shrLoanLive hv | resBorrow hv | box hv | adt hv | cons hv | bot hv
-  | fnPtr hv =>
+  | fnPtr hv | variants hv =>
       cases hv
 
 private theorem reservedBorrow_end_inv {D : BC.DeclCtx} {Γ : LftCtx}
@@ -56,7 +56,7 @@ private theorem reservedBorrow_end_inv {D : BC.DeclCtx} {Γ : LftCtx}
   | symbolic hv | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrowDead hv
   | mutBorrowLive hv | shrBorrowDead hv | shrBorrowLive hv | mutLoanDead hv | mutLoanLive hv
   | shrLoanDead hv | shrLoanLive hv | resLoan hv | box hv | adt hv | cons hv | bot hv
-  | fnPtr hv =>
+  | fnPtr hv | variants hv =>
       cases hv
 
 theorem latestFuture.endLifetimes
@@ -94,7 +94,7 @@ private theorem bcConditionalEnd_inv {D : BC.DeclCtx} {Ξ : LftCtx}
   | lit he | var he | tuple he | box he | bot he | adt he | cons he | symbolic he
   | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
   | mutLoanDead he | mutLoanLive he | shrLoanDead he | shrLoanLive he
-  | resLoan he | resBorrow he | fnPtr he => cases he
+  | resLoan he | resBorrow he | fnPtr he | variants he => cases he
 
 /-- Ending a value is compatible with ending its deterministic BC view,
     up to ordinary subtyping. -/
@@ -433,6 +433,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       | cons hsource _ _ _ _ _ => cases hsource
       | bot hsource _ => cases hsource
       | fnPtr hsource _ _ _ _ => cases hsource
+      | variants hsource _ _ _ _ _ _ _ => cases hsource
   | adt hsource hout hlenα hαs hlenτ hendsτ hlenυ hendsυ ih =>
       subst_vars
       simp only [Value.toBC, coeLft_eq_map] at hwf hl hbc ⊢
@@ -463,6 +464,124 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst_vars
       simp only [Value.toBC] at hwf hl hbc ⊢
       exact (hτ.relatedRec hD hwf hl hbc).1
+  | variants hsource hout hlenυ hendsυ hb ih =>
+      rename_i T n τs ρs υs υs' V V'
+      subst_vars
+      simp only [Value.toBC] at hwf hl hbc ⊢
+      obtain ⟨ρs', V'', hout, hlenρ, hcompρ, hlenV', hnoneV', hlensV', hendsV'⟩ :=
+        BC.Ty.EndLifetimes.variants_inv hb
+      injection hout with _ hρ hV''
+      subst hρ hV''
+      by_cases hnV : n < V.length
+      case neg =>
+        have e₁ : V.set n (some (υs.map Value.toBC)) = V := List.set_eq_of_length_le (by omega)
+        have e₂ : V'.set n (some (υs'.map Value.toBC)) = V' :=
+          List.set_eq_of_length_le (by omega)
+        rw [e₁] at hwf hl hbc
+        rw [e₂]
+        exact (hb.relatedRec hD hwf hl hbc).1
+      obtain ⟨σs, W, rfl, hlenσ, hcompσ, hlenW, hnoneW, hlensW, hendsW⟩ :=
+        BC.Ty.EndLifetimes.variants_inv hbc
+      obtain ⟨hargs, ⟨Td, hd, hτlen, hVlen, -, -⟩, hwV⟩ :=
+        BC.Ty.WellFormedL.variants_iff.mp hwf
+      simp only [BC.Ty.ClosedIn, BC.Variants.LC_iff] at hl
+      rw [List.length_set] at hlenW hVlen
+      have hWn : ∃ ws, BC.Variants.lookup W n = some ws := by
+        cases hw : BC.Variants.lookup W n with
+        | none =>
+            have := (hnoneW n).mpr hw
+            rw [BC.Variants.lookup_set_self hnV] at this
+            cases this
+        | some ws => exact ⟨ws, rfl⟩
+      obtain ⟨ws, hws⟩ := hWn
+      have hsetn := BC.Variants.lookup_set_self (V := V) (x := some (υs.map Value.toBC)) hnV
+      have hnV' : n < V'.length := by omega
+      have hsetn' := BC.Variants.lookup_set_self (x := some (υs'.map Value.toBC)) hnV'
+      have hlenws : υs.length = ws.length := by
+        simpa only [List.length_map] using hlensW n _ _ hsetn hws
+      have hlρσ : ρs.length = σs.length := hlenρ.symm.trans hlenσ
+      have hlσT : σs.length = Td.typeVars.length := by omega
+      have hlVW : (V'.set n (some (υs'.map Value.toBC))).length = W.length := by
+        rw [List.length_set]; omega
+      have hlWT : W.length = Td.constructors.length := by omega
+      refine .variants rfl rfl hd hlρσ hlσT
+        (fun j hj => (hcompρ j (by omega) hj).symm.trans (hcompσ j (by omega) (by omega)))
+        hlVW hlWT ⟨n, by simp [hsetn']⟩ ?_ ?_ ?_ rfl ?_ ?_
+      · intro m hm hW
+        by_cases hmn : m = n
+        · subst hmn
+          rw [hws] at hW
+          cases hW
+        · rw [BC.Variants.lookup_set_ne hmn] at hm
+          apply hm
+          have h₁ := (hnoneW m).mpr hW
+          rw [BC.Variants.lookup_set_ne hmn] at h₁
+          exact (hnoneV' m).mp h₁
+      · intro m μs μs' ⟨hm, hW⟩
+        by_cases hmn : m = n
+        · subst hmn
+          rw [hsetn'] at hm
+          rw [hws] at hW
+          cases hm
+          cases hW
+          simp only [List.length_map]
+          omega
+        · rw [BC.Variants.lookup_set_ne hmn] at hm
+          cases hVm : BC.Variants.lookup V m with
+          | none => rw [(hnoneV' m).mp hVm] at hm; cases hm
+          | some μ₀ =>
+              have h₁ := hlensV' m _ _ hVm hm
+              have h₂ := hlensW m μ₀ μs' (by rw [BC.Variants.lookup_set_ne hmn]; exact hVm) hW
+              omega
+      · intro m μs μs' ⟨hm, hW⟩ k hk hk'
+        by_cases hmn : m = n
+        · subst hmn
+          rw [hsetn'] at hm
+          rw [hws] at hW
+          cases hm
+          cases hW
+          have hkυ : k < υs.length := by simp only [List.length_map] at hk; omega
+          have hb₁ := hendsW m _ _ hsetn hws k (by simpa only [List.length_map] using hkυ) hk'
+          simp only [List.getElem_map] at hb₁ ⊢
+          have hmem : some (υs.map Value.toBC) ∈ V.set m (some (υs.map Value.toBC)) :=
+            BC.Variants.lookup_mem hsetn
+          exact ih k hkυ
+            (hwV _ hmem _ (List.mem_map.mpr ⟨υs[k], List.getElem_mem hkυ, rfl⟩))
+            (hl.2 _ hmem _ (List.mem_map.mpr ⟨υs[k], List.getElem_mem hkυ, rfl⟩)) hb₁
+        · rw [BC.Variants.lookup_set_ne hmn] at hm
+          cases hVm : BC.Variants.lookup V m with
+          | none => rw [(hnoneV' m).mp hVm] at hm; cases hm
+          | some μ₀ =>
+              have hVm' : BC.Variants.lookup (V.set n (some (υs.map Value.toBC))) m = some μ₀ := by
+                rw [BC.Variants.lookup_set_ne hmn]; exact hVm
+              have hmem := BC.Variants.lookup_mem hVm'
+              have hk₀ : k < μ₀.length := by
+                have := hlensV' m _ _ hVm hm
+                omega
+              have e₁ := hendsV' m _ _ hVm hm k hk₀ hk
+              have e₂ := hendsW m _ _ hVm' hW k hk₀ hk'
+              exact (e₁.relatedRec hD (hwV _ hmem _ (List.getElem_mem hk₀))
+                (hl.2 _ hmem _ (List.getElem_mem hk₀)) e₂).1
+      · intro m μs' ⟨hm, hW⟩
+        by_cases hmn : m = n
+        · subst hmn
+          rw [hsetn'] at hm
+          cases hm
+        · rw [BC.Variants.lookup_set_ne hmn] at hm
+          have h₁ := (hnoneV' m).mpr hm
+          have h₂ := (hnoneW m).mp (by rw [BC.Variants.lookup_set_ne hmn]; exact h₁)
+          rw [h₂] at hW
+          cases hW
+      · intro m μs' ⟨hm, hW⟩
+        by_cases hmn : m = n
+        · subst hmn
+          rw [hsetn'] at hm
+          cases hm
+        · rw [BC.Variants.lookup_set_ne hmn] at hm
+          have h₁ := (hnoneV' m).mpr hm
+          have h₂ := (hnoneW m).mp (by rw [BC.Variants.lookup_set_ne hmn]; exact h₁)
+          rw [h₂] at hW
+          cases hW
   | botNone hsource hout hc =>
       subst_vars
       simp only [Value.toBC] at hbc

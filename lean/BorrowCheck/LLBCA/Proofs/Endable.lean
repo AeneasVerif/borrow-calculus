@@ -87,6 +87,12 @@ def Value.Endable
         ∀ v ∈ vs, v.Endable D Δ Γ
       else
         ∃ αs, αs? = some αs ∧ (BC.Ty.adt T αs τs).Endable D Δ.toBC Γ
+  /- The fields of the actual constructor are values; the other variants are BC
+     field types, endable as in BC's `Endable-Variants`. -/
+  | .variants _ n _ vs V =>
+      (∀ v ∈ vs, v.Endable D Δ Γ) ∧
+      ∀ m ws, m ≠ n → BC.Variants.lookup V m = some ws →
+        ∀ k (hk : k < ws.length), ws[k].Endable D Δ.toBC Γ
   | .bot none _ => True
   | .bot (some _) _ => True
   | .fnPtr .. => True

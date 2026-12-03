@@ -328,6 +328,7 @@ theorem Ty.InFnVars.mutBorrow_inv {α : Option LftVar} {τ_p τ_c : Ty} {a : Str
   | adtNotCall he => nomatch he
   | cons he => nomatch he
   | fnPtr he => nomatch he
+  | variants he => nomatch he
 
 /-- Inversion of `fn_vars` at a mutable loan. -/
 theorem Ty.InFnVars.mutLoan_inv {α : Option LftVar} {τ : Ty} {a : String}
@@ -354,6 +355,7 @@ theorem Ty.InFnVars.mutLoan_inv {α : Option LftVar} {τ : Ty} {a : String}
   | adtNotCall he => nomatch he
   | cons he => nomatch he
   | fnPtr he => nomatch he
+  | variants he => nomatch he
 
 /-- **The `Forgettable` companion of `Subtype.substDeclTrans`**: the header's
 variance transport relates the two instantiations of `f`, and

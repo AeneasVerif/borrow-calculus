@@ -275,7 +275,7 @@ theorem accessHead_borrowCurrent (v : Ty) :
   | mutLoan α c | shrLoan α c => exact accessHead_borrowCurrent c
   | resLoan α p c β f => exact accessHead_borrowCurrent f
   | lit | symbolic | ifThenElse | var | tuple | mutBorrow | shrBorrow | resBorrow
-  | box | adt | cons | bot | fnPtr => rfl
+  | box | adt | cons | variants | bot | fnPtr => rfl
 
 theorem SourceConstructorRefines.pullback_mutBorrow
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a : Lifetime} {p old new : Ty}
@@ -550,8 +550,24 @@ theorem SourceConstructorRefines.pullback_cons
   · obtain ⟨U, k, ts, fs, rfl⟩ := hcons
     obtain ⟨rfl, rfl, hargs, hfields⟩ := hbase.cons_components hD hw
     exact finish (.refl D _) (.refl) (.refl) hli
-  · obtain ⟨α, p, c, β, f, he⟩ := hreserved
-    exact (hrl α p c β f he).elim
+  · rcases hreserved with ⟨α, p, c, β, f, he⟩ | ⟨U, ts, V, rfl⟩
+    · exact (hrl α p c β f he).elim
+    · obtain ⟨rfl, -, hsingle, -⟩ := hbase.variants_cons_components hD hw
+      obtain ⟨-, ⟨Td, hd, -, hlenV, ⟨m, hm⟩, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw.toL
+      have hmn : m = n := by
+        by_contra hmn
+        exact hm (hsingle m hmn)
+      subst m
+      cases hσ : Variants.lookup V n with
+      | none => exact (hm hσ).elim
+      | some σs =>
+          have hforward : SharedSubtype D Δ Γ (.variants U ts V) (.cons U n ts σs) :=
+            .variantsCons rfl rfl hd hlenV.symm rfl (fun _ _ => .refl) hσ hsingle rfl
+              (fun _ _ => .refl)
+          have hlin : (Ty.cons U n ts σs).ValidLifetimes Γ :=
+            Ty.ValidLifetimes_cons.mpr
+              ((Ty.ValidLifetimes_variants.mp hli) σs (Variants.lookup_mem hσ))
+          exact finish (.variants_refl hσ) hforward (SubtypeM.cons_to_variants_lookup hw hσ) hlin
 
 theorem SourceConstructorRefines.pullback
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {base target : Ty}
@@ -611,6 +627,7 @@ theorem SharedSubtypeVT.pending_current
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
   | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv
   | box hv | botBot hv | botEnter hv | adt hv | cons hv | bot hv
+  | variants hv | consVariants hv | variantsAdt hv | variantsCons hv
   | shrLoanLeft hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
   | activatedResBorrowSkip hv | fnPtr hv

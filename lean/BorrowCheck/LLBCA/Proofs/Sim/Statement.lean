@@ -239,7 +239,8 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           subst Out
           exact ⟨.abort, .abort rfl rfl, trivial⟩
       | assign he | nop he | «return» he | «break» he | «continue» he | free he
-      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | matchVariants he | loop he
+      | call he | callPtr he =>
           cases he
   | nop =>
       cases hbc with
@@ -247,7 +248,8 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           subst Out
           exact ⟨_, .nop rfl rfl, hinv, ν, hinj, Set.mem_singleton _⟩
       | assign he | abort he | «return» he | «break» he | «continue» he | free he
-      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | matchVariants he | loop he
+      | call he | callPtr he =>
           cases he
   | «return» =>
       cases hbc with
@@ -255,7 +257,8 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           subst Out
           exact ⟨_, .return rfl rfl, hinv, ν, hinj, Set.mem_singleton _⟩
       | assign he | abort he | nop he | «break» he | «continue» he | free he
-      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | matchVariants he | loop he
+      | call he | callPtr he =>
           cases he
   | «break» m =>
       cases hbc with
@@ -265,7 +268,8 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           subst Out
           exact ⟨_, .break rfl rfl, hinv, ν, hinj, Set.mem_singleton _⟩
       | assign he | abort he | nop he | «return» he | «continue» he | free he
-      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | matchVariants he | loop he
+      | call he | callPtr he =>
           cases he
   | «continue» m =>
       cases hbc with
@@ -275,7 +279,8 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           subst Out
           exact ⟨_, .continue rfl rfl, hinv, ν, hinj, Set.mem_singleton _⟩
       | assign he | abort he | nop he | «return» he | «break» he | free he
-      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | matchVariants he | loop he
+      | call he | callPtr he =>
           cases he
   | free p =>
       cases hbc with
@@ -294,7 +299,8 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           refine ⟨_, heval, hinv', ν, hinj, ?_⟩
           simp only [Set.mem_singleton_iff, himage]
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
-      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | matchVariants he | loop he
+      | call he | callPtr he =>
           cases he
   | switch p branches fallback =>
       have hparts : literalBranchSymbolicIds branches = ∅ ∧ fallbackSymbolicIds fallback = ∅ := by
@@ -393,7 +399,8 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                 (by simpa only [Env.consAnonList_nil] using hq)).weak hD))
             heval, hresult.mono hsub⟩
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
-      | free he | matchCons he | matchAdt he | loop he | call he | callPtr he => cases he
+      | free he | matchCons he | matchAdt he | matchVariants he | loop he | call he
+      | callPtr he => cases he
   | «match» p branches =>
       simp only [statementWithSymbolicIds, constructorBranchesWithSymbolicIds_eq_map] at hbc
       cases hbc with
@@ -404,8 +411,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           rename_i π T c τs υs b Out_b
           have hget := BC.PartialMap.getElem?_eq_some_iff.2 ⟨hn, hgetn⟩
           obtain ⟨b₀, hget₀, hb⟩ := BC.PartialMap.exists_of_getElem?_map hget
-          obtain ⟨cons, αs, τs', vs, π_v, hplace⟩ :=
-            Call.source_matchPlace_cons hinj hinv hacc (.refl rfl)
+          have hplace := Call.source_matchPlace_cons hinj hinv hacc (.refl rfl)
           rw [← hb] at hbody
           have hbsymbols : blockSymbolicIds b₀ = ∅ := by
             apply Finset.eq_empty_iff_forall_notMem.mpr
@@ -415,7 +421,9 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             exact Finset.notMem_empty a hm
           obtain ⟨out, hebody, hresult⟩ :=
             block_sim hD hbchk hbsymbols ν hinj hinv Out_b hbody
-          exact ⟨out, .match rfl hplace hget₀ (.refl rfl) hebody, hresult.mono hout⟩
+          rcases hplace with ⟨cons, αs, τs', vs, π_v, hplace⟩ | ⟨τs', vs, V, π_v, hplace⟩
+          · exact ⟨out, .match rfl hplace hget₀ (.refl rfl) hebody, hresult.mono hout⟩
+          · exact ⟨out, .matchVariants rfl hplace hget₀ (.refl rfl) hebody, hresult.mono hout⟩
       | matchAdt he hacc hdecl hbounds hcover hσm hwrites hbodies hout =>
           injection he with hp hbranches
           subst hp
@@ -427,8 +435,9 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             intro b hb P name w hr
             exact Call.var_payload_frozen_of_wf
               (hinv.core.wellFormedAndLive.bindingsWf b hb) hr
-          obtain ⟨c, cons, αs', τs', vs, π_v, hc, hplace, hbranch⟩ :=
-            Call.source_match_folded (constructorBranchSymbolicIds branches) hD hinj hinv hv hacc hdecl
+          obtain ⟨c, v_m, π_v, hc, hplace, hshape, hbranch⟩ :=
+            Call.source_match_folded (constructorBranchSymbolicIds branches) hD hinj hinv hv hacc
+              hdecl
           have hcb : c ∈ branches := hcover c hc
           obtain ⟨b₀, hget₀⟩ := (BC.PartialMap.mem_dom_iff (m := branches)).mp hcb
           have hget : (branches.map (blockWithSymbolicIds ν))[c]? = some (blockWithSymbolicIds ν b₀) :=
@@ -459,8 +468,61 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             exact Finset.notMem_empty a hm
           obtain ⟨out, hebody, hresult⟩ :=
             block_sim hD hbchk hbsymbols η hη hi' (outs c hcbm) hbody
-          exact ⟨out, .match rfl hplace hget₀ (href.toRaw hD hinv) hebody,
-            hresult.mono (hout c hcbm)⟩
+          rcases hshape with ⟨cons, αs', τs', vs, rfl⟩ | ⟨τs', vs, V, rfl⟩
+          · exact ⟨out, .match rfl hplace hget₀ (href.toRaw hD hinv) hebody,
+              hresult.mono (hout c hcbm)⟩
+          · exact ⟨out, .matchVariants rfl hplace hget₀ (href.toRaw hD hinv) hebody,
+              hresult.mono (hout c hcbm)⟩
+      | matchVariants he hacc hdecl hbounds hcover hwrites hbodies hout =>
+          injection he with hp hbranches
+          subst hp
+          subst hbranches
+          rename_i π T ts T_d V Ωs outs
+          have hv : ∀ b ∈ Ω.bindings, ∀ {P name w},
+              Read b.2 P (.var name w) → w.Frozen Γ := by
+            intro b hb P name w hr
+            exact Call.var_payload_frozen_of_wf
+              (hinv.core.wellFormedAndLive.bindingsWf b hb) hr
+          obtain ⟨c, υs, v_m, π_v, hυ, hplace, hshape, hbranch⟩ :=
+            Call.source_match_variants (constructorBranchSymbolicIds branches) hD hinj hinv hv
+              hacc hdecl
+          have hcbm : c ∈ branches.map (blockWithSymbolicIds ν) := hcover c υs hυ
+          have hcb : c ∈ branches := BC.PartialMap.mem_map.mp hcbm
+          obtain ⟨b₀, hget₀⟩ := (BC.PartialMap.mem_dom_iff (m := branches)).mp hcb
+          have hget : (branches.map (blockWithSymbolicIds ν))[c]? =
+              some (blockWithSymbolicIds ν b₀) :=
+            BC.PartialMap.getElem?_map_of_getElem? hget₀
+          have hbeq : (branches.map (blockWithSymbolicIds ν))[c]'hcbm =
+              blockWithSymbolicIds ν b₀ := by
+            obtain ⟨_, he⟩ := BC.PartialMap.getElem?_eq_some_iff.1 hget
+            exact he
+          have hwrite := hwrites c hcbm υs hυ
+          obtain ⟨Ω', η, href, hi', hη, hagree, hlayout, hv', hf'⟩ :=
+            hbranch (Ωs c hcbm) hwrite
+          have hsyntax : blockWithSymbolicIds η b₀ = blockWithSymbolicIds ν b₀ :=
+            blockWithSymbolicIds_congr b₀
+              (fun s hs => hagree s (Call.constructor_branch_symbolicIds hget₀ hs))
+          have hwΩ := fun p hp => (namespace_image_wellFormed_live hinv ν p hp).1
+          have hwroot := Call.envAccess_wellFormed hwΩ hacc
+          have hwr := Call.envWrite_wellFormed hD hwrite (Call.envAccess_read hacc) hwΩ
+            (Call.cons_variants_compat hdecl hwroot hυ)
+          have hbc := hbodies c hcbm υs hυ
+          rw [hbeq] at hbc
+          have hbody := block_checking_of_layout hD hi' hlayout hwr hbc
+          rw [← hsyntax] at hbody
+          have hbsymbols : blockSymbolicIds b₀ = ∅ := by
+            apply Finset.eq_empty_iff_forall_notMem.mpr
+            intro a ha
+            have hm := Call.constructor_branch_symbolicIds hget₀ ha
+            rw [show constructorBranchSymbolicIds branches = ∅ from hsymbols] at hm
+            exact Finset.notMem_empty a hm
+          obtain ⟨out, hebody, hresult⟩ :=
+            block_sim hD hbchk hbsymbols η hη hi' (outs c hcbm) hbody
+          rcases hshape with ⟨cons, αs', τs', vs, rfl⟩ | ⟨τs', vs, V', rfl⟩
+          · exact ⟨out, .match rfl hplace hget₀ href hebody,
+              hresult.mono (hout c hcbm υs hυ)⟩
+          · exact ⟨out, .matchVariants rfl hplace hget₀ href hebody,
+              hresult.mono (hout c hcbm υs hυ)⟩
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
       | free he | switch he | switchSymbolic he | loop he | call he | callPtr he => cases he
   | loop b =>
@@ -529,7 +591,8 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                                   exact ⟨next, .loopContinue rfl rfl hle hentry
                                     hi₁.core.wellFormedAndLive.allLive hebody hnext, hnextResult⟩
           | assign he | abort he | nop he | «return» he | «break» he | «continue» he
-          | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | call he | callPtr he =>
+          | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | matchVariants he
+          | call he | callPtr he =>
               cases he
 termination_by (n, BC.Statement.rank s)
 decreasing_by

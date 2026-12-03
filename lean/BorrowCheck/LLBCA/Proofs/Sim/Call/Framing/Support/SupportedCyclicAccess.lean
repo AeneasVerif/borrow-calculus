@@ -8,22 +8,36 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.SourceConstru
 
 namespace BorrowCheck.LLBCA.Call
 
+theorem prepare_shared_constructor_supported_target
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {pre π : Path} {v : Value} {k : Capa}
+    {T : String} {T_d : BC.TypeDecl} {c : Nat} {τ_p τ_n : BC.Ty} {out : Value}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hp : PlaceEval Γ Ω pre v [] k out π) (hleaf : out.ConsLeaf T c)
+    (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d)
+    (htgt : BC.Ty.MatchTarget T T_d c τ_p τ_n)
+    (hs : SharedSubtypeVT D Δ Γ v τ_p) :
+    ∃ Ω₁ w, SupportedMatchPreparation D Δ Γ Ω Ω₁ ∧ EnvRead Ω₁ pre w ∧
+      SharedSubtypeVT D Δ Γ w τ_n ∧
+      Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by
+  obtain ⟨tables, w, ht, hr', hobs, -, hi, hbc⟩ :=
+    hp.snapshot_shared_constructor_target hinv hleaf hr hT htgt hs
+  exact ⟨Ω.cyclicSnapshots tables, w, .of_snapshotTables ht hinv, hr', hobs, hi, hbc⟩
+
 theorem prepare_shared_constructor_supported
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {k : Capa}
-    {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
-    {τs τs' : List BC.Ty} {vs : List Value}
+    {T : String} {T_d : BC.TypeDecl} {c : Nat} {αs' : List (Option Lifetime)}
+    {τs' : List BC.Ty} {out : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)
+    (hp : PlaceEval Γ Ω pre v [] k out π) (hleaf : out.ConsLeaf T c)
     (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d)
     (hs : SharedSubtypeVT D Δ Γ v (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
     ∃ Ω₁ w, SupportedMatchPreparation D Δ Γ Ω Ω₁ ∧ EnvRead Ω₁ pre w ∧
       SharedSubtypeVT D Δ Γ w (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
-      Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by
-  obtain ⟨tables, w, ht, hr', hobs, -, hi, hbc⟩ :=
-    hp.snapshot_shared_constructor hinv hr hT hs
-  exact ⟨Ω.cyclicSnapshots tables, w, .of_snapshotTables ht hinv, hr', hobs, hi, hbc⟩
+      Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC :=
+  prepare_shared_constructor_supported_target hinv hp hleaf hr hT
+    (Or.inl ⟨αs', τs', rfl, rfl⟩) hs
 
 theorem SupportedMatchPreparation.finish_cyclic_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}

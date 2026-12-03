@@ -18,7 +18,7 @@ def Value.operandNodes : Value → Nat
   | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) | .bot (some v) _
   | .ifThenElse _ _ v _ _ =>
       1 + v.operandNodes
-  | .tuple vs | .adt _ _ _ _ _ vs => 1 + (vs.map Value.operandNodes).sum
+  | .tuple vs | .adt _ _ _ _ _ vs | .variants _ _ _ vs _ => 1 + (vs.map Value.operandNodes).sum
   | _ => 1
 termination_by v => sizeOf v
 
@@ -38,7 +38,8 @@ theorem nodes_zero {v : Value} (h : v.operandNodes = 0) : ∃ τ, v = .bot none 
       | some v => simp [Value.operandNodes] at h
   | cyclicMutLoan vis ℓ Α_c α τ ts => simp [Value.operandNodes] at h
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v => simp [Value.operandNodes] at h
-  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | fnPtr =>
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
+  | fnPtr =>
       simp [Value.operandNodes] at h
   | virtualMutLoan α₀ α v τ ts => simp [Value.operandNodes] at h
   | fakeMutLoan α v => simp [Value.operandNodes] at h
@@ -50,6 +51,7 @@ theorem nodes_zero {v : Value} (h : v.operandNodes = 0) : ∃ τ, v = .bot none 
       | some v => simp [Value.operandNodes] at h
   | box v => simp [Value.operandNodes] at h
   | adt T tag cons αs τs vs => simp [Value.operandNodes] at h
+  | variants T tag τs vs V => simp [Value.operandNodes] at h
   | bot ov τ =>
       cases ov with
       | none => exact ⟨τ, rfl⟩
@@ -142,6 +144,12 @@ theorem write_nodes {v out old : Value} {P : PathElems} {τ : BC.Ty}
       simp only [Value.operandNodes]
       omega
   | @fieldAdt v new out vi vi' T tag cons αs τs vs i P Q hv hg hP hout hw ih =>
+      subst hv; subst hP; subst hout
+      have hi := ih (hr.after_child hg) hn
+      have hs := sum_set_eq (v' := vi') Value.operandNodes hg
+      simp only [Value.operandNodes]
+      omega
+  | @fieldVariants v new out vi vi' T tag τs vs V i P Q hv hg hP hout hw ih =>
       subst hv; subst hP; subst hout
       have hi := ih (hr.after_child hg) hn
       have hs := sum_set_eq (v' := vi') Value.operandNodes hg

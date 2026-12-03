@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Typing.VariantsTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsTyping
 public import BorrowCheck.Tactics.Termination
 public import BorrowCheck.BC.Proofs.Basic
@@ -297,6 +298,45 @@ theorem CyclicRepr.toBC_subtype_empty
             (hr.forall₂.get hi₀ hi').toBC_subtype_empty hb'
               (Values.WeakWellFormed.get hv.2.1 (List.getElem?_eq_getElem hi₀))
       | false => exact hb.adt (.base rfl rfl) (.base rfl rfl)
+  | variants T c τs cs V =>
+      rcases h.invert with ⟨ds, V', rfl, ⟨F, hF⟩, hr⟩ | ⟨ds, rfl, hr⟩
+      case inr =>
+        have hlen := hr.forall₂.length_eq
+        obtain ⟨T_d, hd, hn, hbc, -⟩ := hv.2.1
+        simp only [Value.toBC]
+        have h₁ : BC.Subtype D Δ.toBC Γ ∅ (.cons T c τs (ds.map Value.toBC))
+            (.cons T c τs (cs.map Value.toBC)) := by
+          refine .cons rfl rfl rfl (fun _ _ => .refl) (by simp [hlen]) ?_
+          intro i hi
+          have hi' : i < ds.length := by simpa using hi
+          have hi₀ : i < cs.length := by simpa [hlen] using hi
+          have hb' := hb.subread
+            (Read.fieldVariants rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl))
+            (Read.fieldAdt rfl (List.getElem?_eq_getElem hi') rfl (.base rfl rfl))
+          have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi₀)
+          simpa only [List.getElem_map, List.get_eq_getElem] using
+            (hr.forall₂.get hi₀ hi').toBC_subtype_empty hb'
+              (Values.WeakWellFormed.get hv.2.2 (List.getElem?_eq_getElem hi₀))
+        exact BC.Subtype.trans h₁ (BC.SubtypeM.cons_to_variants_set hbc hd hn)
+      have hlen := hr.forall₂.length_eq
+      have hwS := hv.toBCWF
+      obtain ⟨T_d, -, -, hbc, -⟩ := hv.2.1
+      simp only [Value.toBC] at hwS ⊢
+      have h₂ : BC.Subtype D Δ.toBC Γ ∅
+          (.variants T τs (V.set c (some (ds.map Value.toBC))))
+          (.variants T τs (V.set c (some (cs.map Value.toBC)))) := by
+        refine BC.SubtypeM.variants_set_fields_of_set hbc (by simp [hlen]) (fun i hi _ => ?_)
+        have hi' : i < ds.length := by simpa using hi
+        have hi₀ : i < cs.length := by simpa [hlen] using hi
+        have hb' := hb.subread
+          (Read.fieldVariants rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl))
+          (Read.fieldVariants rfl (List.getElem?_eq_getElem hi') rfl (.base rfl rfl))
+        have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi₀)
+        simpa only [List.getElem_map, List.get_eq_getElem] using
+          (hr.forall₂.get hi₀ hi').toBC_subtype_empty hb'
+            (Values.WeakWellFormed.get hv.2.2 (List.getElem?_eq_getElem hi₀))
+      exact BC.Subtype.trans
+        ((hF.variants_set c (some (ds.map Value.toBC))).le hD (h₂.wf_bwd hD hwS) Γ ∅) h₂
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -510,6 +550,39 @@ theorem CyclicRepr.toBC_sharedSubtype
       simpa only [List.getElem_map, List.get_eq_getElem] using
         (hr.forall₂.get hi₀ hi').toBC_sharedSubtype hD
           (Values.WellFormed.get hv i hi₀) (Values.WellFormed.get hw i hi')
+  | variants T c τs cs V =>
+      rcases h.invert with ⟨ds, V', rfl, ⟨F, hF⟩, hr⟩ | ⟨ds, rfl, hr⟩
+      case inr =>
+        obtain ⟨-, ⟨T_d, hd, hn, hbc, -⟩, hcs⟩ := hv
+        have hlen := hr.forall₂.length_eq
+        simp only [Value.toBC]
+        have h₁ : BC.SharedSubtype D Δ.toBC Γ (.cons T c τs (ds.map Value.toBC))
+            (.cons T c τs (cs.map Value.toBC)) := by
+          refine .cons rfl rfl rfl (fun _ _ => .refl) (by simp [hlen]) ?_
+          intro i hi
+          have hi' : i < ds.length := by simpa using hi
+          have hi₀ : i < cs.length := by simpa [hlen] using hi
+          have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi₀)
+          simpa only [List.getElem_map, List.get_eq_getElem] using
+            (hr.forall₂.get hi₀ hi').toBC_sharedSubtype hD
+              (Values.WellFormed.get hcs i hi₀) (Values.WellFormed.get hw.2.1 i hi')
+        exact BC.SubtypeM.trans h₁ (BC.SubtypeM.cons_to_variants_set hbc hd hn)
+      have hwS := (hv.weak hD).toBCWF
+      obtain ⟨-, ⟨T_d, -, -, hbc, -⟩, hcs⟩ := hv
+      have hlen := hr.forall₂.length_eq
+      simp only [Value.toBC] at hwS ⊢
+      have h₂ : BC.SharedSubtype D Δ.toBC Γ
+          (.variants T τs (V.set c (some (ds.map Value.toBC))))
+          (.variants T τs (V.set c (some (cs.map Value.toBC)))) := by
+        refine BC.SubtypeM.variants_set_fields_of_set hbc (by simp [hlen]) (fun i hi _ => ?_)
+        have hi' : i < ds.length := by simpa using hi
+        have hi₀ : i < cs.length := by simpa [hlen] using hi
+        have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi₀)
+        simpa only [List.getElem_map, List.get_eq_getElem] using
+          (hr.forall₂.get hi₀ hi').toBC_sharedSubtype hD
+            (Values.WellFormed.get hcs i hi₀) (Values.WellFormed.get hw.2.2 i hi')
+      exact BC.SubtypeM.trans
+        ((hF.variants_set c (some (ds.map Value.toBC))).shared hD (h₂.wf_bwd hD hwS) Γ) h₂
   | adt T c cons αs τs cs =>
       obtain ⟨cons', αs', ds, rfl, hflag, hr⟩ := h.invert
       obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hc, hfields⟩, hcs, hhead⟩ := hv

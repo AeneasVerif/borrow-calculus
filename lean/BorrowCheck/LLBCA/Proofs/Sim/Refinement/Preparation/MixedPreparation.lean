@@ -188,7 +188,7 @@ theorem PlaceEval.prepare_shared_constructor
       SharedSubtypeVT D Δ Γ w (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
       Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by
   obtain ⟨tables, w, ht, hr', hobs, -, hi, hbc⟩ :=
-    hp.snapshot_shared_constructor hinv hr hT hs
+    hp.snapshot_shared_constructor hinv (Or.inl ⟨_, _, _, _, rfl⟩) hr hT hs
   exact ⟨Ω.cyclicSnapshots tables, w, .of_snapshotTables ht hinv, hr', hobs, hi, hbc⟩
 
 theorem MatchPreparation.toBC_eq

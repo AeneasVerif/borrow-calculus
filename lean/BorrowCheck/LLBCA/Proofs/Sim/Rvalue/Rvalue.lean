@@ -107,7 +107,7 @@ theorem toBC_lit_inv {v : Value} {τ_lit : BC.Literal.Ty}
       | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
       intros
       simp only [reduceCtorEq] at *
-  case var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+  case var | tuple | mutLoanVisible | mutBorrow | adt | variants | cons | deadMutBorrow
       | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
       | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot
       | litVisible | ifThenElseTrue | ifThenElseFalse =>
@@ -1344,7 +1344,7 @@ private theorem allLive_lftsSat_ne_none {Γ : LftCtx} {τ : BC.Ty}
   revert Γ
   refine BC.Ty.induct_open (motive := fun τ => ∀ {Γ : LftCtx}, τ.LiveLifetimes Γ →
       τ.LftsSat (· ≠ none)) ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse τ
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants τ
   case lit => intros; trivial
   case var => intros; trivial
   case bot => intros; trivial
@@ -1398,6 +1398,12 @@ private theorem allLive_lftsSat_ne_none {Γ : LftCtx} {τ : BC.Ty}
     obtain ⟨-, hτs, hτ⟩ := BC.Ty.LiveLifetimes_fnPtr.mp h
     simp only [BC.Ty.LftsSat]
     exact ⟨fun _ _ => nofun, hl ihτs hτs, ihτ hτ⟩
+  case variants =>
+    intro T τs V _ ihV Γ h
+    have hV := BC.Ty.LiveLifetimes_variants.mp h
+    simp only [BC.Ty.LftsSat]
+    rw [BC.Variants.lftsSat_iff]
+    exact fun υs hυs υ hυ => ihV υs hυs υ hυ (hV υs hυs υ hυ)
 
 /-- **An extension by constraints with live longer endpoints kills nothing**: a
     lifetime of `Γ` or one of the opened `β⃗` stays live in `Γ ∪ {β⃗, C}` when the

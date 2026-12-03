@@ -90,6 +90,9 @@ def Ty.CopyableD (D : DeclCtx) (Γ : LftCtx) (Δ : TyVarCtx) : Ty → Prop
   | .fnPtr .. => True
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => τ₀.CopyableD D Γ Δ ∧ τ₁.CopyableD D Γ Δ
+  /- A set of variants: every field of every variant of the set is below a copyable
+     type. -/
+  | .variants _ _ V => ∀ υs, some υs ∈ V → ∀ υ ∈ υs, υ.CopyableBelow D Γ Δ
 
 /-- The pointwise extension of `Ty.CopyableD`. -/
 def Tys.CopyableD (D : DeclCtx) (Γ : LftCtx) (Δ : TyVarCtx) : List Ty → Prop
@@ -245,6 +248,16 @@ theorem Copyable.substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
       exact ih k (by simpa using hk) (fun α hα => hb (by
         simp only [Ty.lifetimes]
         exact Tys.mem_foldl_lifetimes (List.getElem_mem _) hα))
+  | variants hv _ ih =>
+      intro hb
+      subst hv
+      rw [Ty.substDecl_variants]
+      refine .variants rfl fun n υs h k hk => ?_
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+      rw [List.length_map] at hk
+      rw [List.getElem_map]
+      exact ih n υs₀ h₀ k hk (fun α hα => hb (Ty.mem_lifetimes_variants.mpr
+        ⟨υs₀, Variants.lookup_mem h₀, _, List.getElem_mem hk, hα⟩))
 
 /-- **The instantiated fields of a copyable folded ADT are copyable**: they are
     copyable in the declaration's context extended by its copy clause
@@ -354,6 +367,15 @@ theorem Ty.CopyableD.of_copyable {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx}
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
       exact ⟨_, hfields k hk, (Ty.WellFormed.cons_iff.mp hw).2.2 _ hυ,
         Ty.ValidLifetimes_cons.mp hval _ hυ, .refl⟩
+  | variants hv hfields _ =>
+      intro hw hval
+      subst hv
+      simp only [Ty.CopyableD]
+      intro υs hυs υ hυ
+      obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+      exact ⟨_, hfields n υs hn k hk, hw.variants_inv.2 n υs hn k hk,
+        Ty.ValidLifetimes_variants.mp hval υs hυs _ hυ, .refl⟩
 
 /-- A type below a copyable type, if well formed, is relaxed-copyable (once the
     backward transport `SubtypeM.copyableD` is available, see below). -/
@@ -410,14 +432,15 @@ theorem SubtypeM.copyableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ
     ?tuple ?bot ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons
-    ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants ?consVariants
+        ?variantsCons ?variantsAdt
     ?sharedShrLoanLeft ?sharedBot
     ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
     ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
     ?covariant ?contravariant ?invariant
     ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-    ?fSymbolic ?fIfThenElse
+    ?fSymbolic ?fIfThenElse ?fVariants
   case literalValue => intros; subst_vars; trivial
   case symbolicElim => intros; subst_vars; trivial
   case symbolicSubtype => intros; subst_vars; trivial
@@ -640,6 +663,50 @@ theorem SubtypeM.copyableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ
       intros; rename_i he₀ he₁ _ _ _ _ hc
       subst he₀; subst he₁
       exact hc
+  case variants =>
+      intro Γ₀ _ _ _ _ T T_d τs τs' V V' σ he₀ he₁ _ _ _ _ _ _ _ hnone hlenυ hυ _ _ _ _ _ hc
+      subst he₀ he₁
+      simp only [Ty.CopyableD] at hc ⊢
+      intro υs hυs υ hmem
+      obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+      obtain ⟨υs', hn'⟩ := Option.ne_none_iff_exists'.mp (hnone n (by simp [hn]))
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hmem
+      have hlen := hlenυ n υs υs' ⟨hn, hn'⟩
+      exact Ty.CopyableBelow.of_sharedSubtype (hυ n υs υs' ⟨hn, hn'⟩ k hk (hlen ▸ hk)).toSharedAny
+        (hc υs' (Variants.lookup_mem hn') _ (List.getElem_mem (hlen ▸ hk)))
+  case consVariants =>
+      intro Γ₀ _ _ _ _ T T_d n τs υs V he₀ he₁ _ _ hn _ _ hc
+      subst he₀ he₁
+      simp only [Ty.CopyableD] at hc ⊢
+      exact hc υs (Variants.lookup_mem hn)
+  case variantsCons =>
+      intro Γ₀ _ _ _ _ T T_d n τs τs' υs υs' V he₀ he₁ _ _ _ _ hn hnone hlenυ hυ _ _ hc
+      subst he₀ he₁
+      simp only [Ty.CopyableD] at hc ⊢
+      intro υs₀ hυs₀ υ hmem
+      obtain ⟨n', hn'⟩ := Variants.exists_lookup_of_mem hυs₀
+      obtain ⟨-, rfl⟩ := Variants.eq_of_lookup_singleton hn hnone hn'
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hmem
+      exact Ty.CopyableBelow.of_sharedSubtype (hυ k hk).toSharedAny
+        (hc _ (List.getElem_mem (by omega)))
+  case variantsAdt =>
+      intro Γ₀ _ _ _ _ T T_d αs' τs τs' V σ he₀ he₁ hd _ _ _ _ _ _ hσ hlen hυ _ _ hc
+      subst he₀ he₁ hσ
+      obtain ⟨T_d', αs₀, hd', hαs, hfields⟩ := hc
+      obtain rfl := hd.unique hd'
+      obtain rfl : αs' = αs₀ := List.map_injective_iff.mpr
+        (fun _ _ h => LftVar.ofOpt_inj.mp h) hαs
+      simp only [Ty.CopyableD]
+      intro υs hυs υ hmem
+      obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hmem
+      have hk' : k < (T_d.ctor n).fields.length := hlen n υs hn ▸ hk
+      have hkf : k < (T_d.fieldTypes n αs' τs').length := by
+        simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+      have hs := (hυ n υs hn k hk hk').toSharedAny
+      rw [← TypeDecl.getElem_fieldTypes hkf hk'] at hs
+      exact Ty.CopyableBelow.of_sharedSubtype hs (hfields n _ (List.getElem_mem hkf))
+  case fVariants => intros; trivial
   case sharedShrLoanLeft =>
       intros
       rename_i he₀ he₁ _ ih hw hc

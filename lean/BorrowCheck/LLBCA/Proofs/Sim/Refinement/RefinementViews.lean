@@ -80,6 +80,11 @@ theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
           | none => simp only [Value.toBC]
           | some αs => simp only [Value.toBC]
       | true => simp only [Value.toBC, toBC_set_eq hget hb]
+  | @fieldVariants source new target inner inner' T n τs vs V i P Q
+      hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
+      simp only [Value.toBC, toBC_set_eq hget hb]
 
 private theorem CompatType.borrow_views {D : BC.DeclCtx}
     {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ τ' σ : BC.Ty}
@@ -137,7 +142,8 @@ private theorem SharedSubtypeVT.borrow_views_aux
   | box hv | botBot hv | botEnter hv | deadMutBorrowEnter hv | deadShrBorrowEnter hv
   | adt hv | cons hv | shrLoanLeft hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv | fnPtr hv =>
+  | ifThenElseFalse hv | fnPtr hv | variants hv | consVariants hv | variantsAdt hv
+  | variantsCons hv =>
       intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       rw [hv] at heq
       cases heq

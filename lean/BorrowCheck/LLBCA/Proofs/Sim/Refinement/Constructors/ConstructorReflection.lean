@@ -47,6 +47,20 @@ theorem Value.adt_constructor_image_shared
           simpa only [List.getElem_map] using
             BC.Subtype.toSharedRec (htyped rfl i hiv (by omega))
 
+/-- The constructor image of a set of variants is below its image (it adds its
+    other variants, `Subtype-Cons-Variants` then `Subtype-Variants`). -/
+theorem Value.variants_constructor_image_shared
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {allow : Bool} {T : String} {n : Nat} {τs : List BC.Ty}
+    {values : List Value} {V : List (Option (List BC.Ty))}
+    (hw : (Value.variants T n τs values V).WellFormed D Δ Γ Α allow) :
+    BC.SharedSubtype D Δ.toBC Γ
+      (.cons T n τs (values.map Value.toBC))
+      (Value.variants T n τs values V).toBC := by
+  obtain ⟨-, ⟨T_d, hT, hn, hbcV, -⟩, -⟩ := hw
+  simp only [Value.toBC]
+  exact BC.SubtypeM.cons_to_variants_set hbcV hT hn
+
 /-- A latest future through a replicated suffix of a view below the base is below
     every shared supertype of the base. -/
 theorem latestFuture_replicate_shared {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -147,7 +161,8 @@ private theorem SharedSubtypeVT.pendingBorrow_initial_currentSim
   | adt he | cons he | symbolicElim he | symbolicSubtype he
   | ifThenElseTrue he | ifThenElseFalse he | fnPtr he
   | deadMutBorrowEnter he | deadShrBorrowEnter he | shrBorrowDeadRight he
-  | mutBorrowDeadRight he => cases he
+  | mutBorrowDeadRight he | variants he | consVariants he | variantsAdt he
+  | variantsCons he => cases he
 
 /-- Local copy of the pre-open-binders `SharedSubtypeVT.cyclicBorrow_live_current`
     (removed upstream). -/
@@ -182,7 +197,9 @@ private theorem SharedSubtypeVT.cyclicBorrow_live_currentSim
   | shrLoanLeft he | mutLoanRight he | shrLoanRight he
   | adt he | cons he | symbolicElim he | symbolicSubtype he
   | ifThenElseTrue he | ifThenElseFalse he | fnPtr he
-  | deadMutBorrowEnter he | deadShrBorrowEnter he | shrBorrowDeadRight he => cases he
+  | deadMutBorrowEnter he | deadShrBorrowEnter he | shrBorrowDeadRight he | variants he
+      | consVariants he | variantsAdt he
+  | variantsCons he => cases he
 
 private theorem SharedReservedRoot.not_observation
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -191,7 +208,7 @@ private theorem SharedReservedRoot.not_observation
     (ho : τ.ObservationHead) (hl : τ.ValidLifetimes Γ) (hlc : τ.Closed) : False := by
   cases τ with
   | symbolic | ifThenElse => cases ho
-  | box | tuple | adt | cons =>
+  | box | tuple | adt | variants | cons =>
       simp only [SharedReservedRoot] at hr
   | mutBorrow α p c | shrBorrow α c =>
       cases α with
@@ -336,6 +353,10 @@ theorem Value.cyclicSnapshot_constructor_reflection
           {values : List Value} {cons : Bool},
           v = .adt T n cons αv τv values →
           BC.SharedSubtype D Δ.toBC bases.ctx (.cons T n τv (values.map Value.toBC))
+            (.cons T n τs olds))
+        (hboundV : ∀ {τv : List BC.Ty} {values : List Value} {V : List (Option (List BC.Ty))},
+          v = .variants T n τv values V →
+          BC.SharedSubtype D Δ.toBC bases.ctx (.cons T n τv (values.map Value.toBC))
             (.cons T n τs olds)) :
         BC.SharedSubtype D Δ.toBC bases.ctx (v.cyclicSnapshot bases true Α).toBC η := by
       subst η
@@ -351,7 +372,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
           subst v
           have hshape := (SharedSubtypeVT.toCompat hD hw (.activatedResBorrowSkip rfl hc)).toShape
           simp only [Value.toBC, BC.Ty.shape, reduceCtorEq] at hshape
-      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowRight =>
+      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight
+      | resBorrowRight =>
           simp_all only [reduceCtorEq]
       | cons he ht hlenτ hh hlenV hcomponents =>
           subst v
@@ -404,9 +426,44 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | mutLoan he hle hm hc | virtualMutLoan he hle hm hc =>
           subst v
           exact (Value.no_opaque_observation hw hv ho hl hlc himage).elim
+      | variantsCons he ht hlenτ hh hlenV hcomponents =>
+          subst v
+          cases ht
+          rename_i τv V values
+          have hci := Value.variants_constructor_image_shared hw
+          have hciw := hci.wf_bwd hD hvF
+          have hcicl := (hci.closed_iff hD).mpr hvcl
+          have hold := hboundV rfl
+          have holdlive : (BC.Ty.cons T n τs olds).ValidLifetimes bases.ctx :=
+            BC.Ty.ValidLifetimes.ofUnfoldStep hlold
+          obtain ⟨hname, hindex, hlenArgs, hhead, hlenOld, holdfields⟩ :=
+            hold.structural_componentsRec hD hciw hcicl holdlive
+          simp only [Value.cyclicSnapshot, ↓reduceIte, Value.toBC]
+          refine .cons rfl rfl hlenArgs hhead
+            (by simp only [List.length_map, Values.cyclicSnapshot_length, hlenV]) ?_
+          intro i hi
+          have hiValue : i < values.length := by
+            simpa only [List.length_map, Values.cyclicSnapshot_length] using hi
+          have hiNew : i < news.length := by omega
+          have hiOld : i < olds.length := by omega
+          have hread : Read (.variants T n τv values V) [.field i] values[i] :=
+            .fieldVariants rfl (List.getElem?_eq_getElem hiValue) rfl (.base rfl rfl)
+          have himg : BC.SharedSubtype D Δ.toBC bases.ctx values[i].toBC olds[i] := by
+            have hfield := holdfields i (by simpa using hiValue)
+            rw [List.getElem_map] at hfield
+            exact hfield
+          have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hiNew)
+          have hresult := Value.cyclicSnapshot_constructor_reflection hD
+            (hw.read_at hread) (hv.read hread)
+            (BC.Tys.ValidLifetimes.getElem hlold i hiOld) (hlcold i hiOld)
+            (hb.subread hread) himg (hcomponents i hiValue) (hfields i hiNew hiOld)
+          rw [Value.alphaAt_fieldVariants hiValue] at hresult
+          rw [List.getElem_map, Values.cyclicSnapshot_get bases true Α values i hiValue]
+          exact hresult
       | lit he ht => cases ht
       | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
-      | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | bot
+      | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | variants | consVariants
+      | variantsAdt | bot
       | mutLoanRight | shrLoanRight
       | mutBorrowDeadRight | shrBorrowDeadRight =>
           simp_all only [reduceCtorEq]
@@ -428,7 +485,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
           subst v
           have hshape := (SharedSubtypeVT.toCompat hD hw (.activatedResBorrowSkip rfl hc)).toShape
           simp only [Value.toBC, BC.Ty.shape, reduceCtorEq] at hshape
-      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowRight =>
+      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight
+      | resBorrowRight =>
           simp_all only [reduceCtorEq]
       | box he ht hc =>
           subst v
@@ -457,7 +515,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
           exact (Value.no_opaque_observation hw hv ho hl hlc himage).elim
       | lit he ht => cases ht
       | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
-      | deadShrBorrow | fakeMutLoan | shrLoan | botBot | adt | cons | bot
+      | deadShrBorrow | fakeMutLoan | shrLoan | botBot | adt | variants | consVariants | variantsAdt
+          | variantsCons | cons | bot
       | mutLoanRight | shrLoanRight
       | mutBorrowDeadRight | shrBorrowDeadRight =>
           simp_all only [reduceCtorEq]
@@ -544,7 +603,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
           subst h₁
           exact (hd.not_live (BC.LftValidV_free.mp hl.unfoldStep.1)).elim
       | var | tuple | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box
-      | botBot | adt | cons | bot | mutLoanRight | shrLoanRight
+      | botBot | adt | variants | consVariants | variantsAdt | variantsCons | cons | bot
+          | mutLoanRight | shrLoanRight
       | shrBorrowDeadRight =>
           simp_all only [reduceCtorEq]
       | fnPtr he ht => cases ht
@@ -565,7 +625,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
           subst v
           have hshape := (SharedSubtypeVT.toCompat hD hw (.activatedResBorrowSkip rfl hc)).toShape
           simp only [Value.toBC, BC.Ty.shape, reduceCtorEq] at hshape
-      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowRight =>
+      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight
+      | resBorrowRight =>
           simp_all only [reduceCtorEq]
       | shrBorrow he ht hge hc =>
           subst v
@@ -596,7 +657,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
           subst h₁
           exact (hd.not_live (BC.LftValidV_free.mp hl.unfoldStep.1)).elim
       | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | fakeMutLoan | shrLoan
-      | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight
+      | box | botBot | adt | variants | consVariants | variantsAdt | variantsCons | cons | bot
+          | mutLoanRight | shrLoanRight
       | mutBorrowDeadRight =>
           simp_all only [reduceCtorEq]
       | fnPtr he ht => cases ht
@@ -635,7 +697,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
           subst v
           have hshape := (SharedSubtypeVT.toCompat hD hw (.activatedResBorrowSkip rfl hc)).toShape
           simp only [Value.toBC, BC.Ty.shape, reduceCtorEq] at hshape
-      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowRight =>
+      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight
+      | resBorrowRight =>
           simp_all only [reduceCtorEq]
       | tuple he ht hlenV hcomponents =>
           subst v
@@ -679,7 +742,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
           exact (Value.no_opaque_observation hw hv ho hl hlc himage).elim
       | lit he ht => cases ht
       | var | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
-      | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons | bot
+      | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | variants | consVariants
+          | variantsAdt | variantsCons | cons | bot
       | mutLoanRight | shrLoanRight
       | mutBorrowDeadRight | shrBorrowDeadRight =>
           simp_all only [reduceCtorEq]
@@ -689,10 +753,13 @@ theorem Value.cyclicSnapshot_constructor_reflection
       rename_i olds T n τs news
       apply reflect_cons rfl trivial hl.unfoldStep
         (fun i hi => BC.Tys.LC_iff.mp hlc.2 _ (List.getElem_mem hi)) hlen hcf
-      intro αv τv values flag he
-      subst v
-      have hci := Value.adt_constructor_image_shared hw
-      exact BC.SubtypeM.trans hci himage
+      · intro αv τv values flag he
+        subst v
+        have hci := Value.adt_constructor_image_shared hw
+        exact BC.SubtypeM.trans hci himage
+      · intro τv values V he
+        subst v
+        exact BC.SubtypeM.trans (Value.variants_constructor_image_shared hw) himage
     case h_8 =>
       obtain ⟨rfl, rfl, T_d, hT, hn, hlen, hcf⟩ := hcf
       rename_i αs T n τs news
@@ -706,11 +773,16 @@ theorem Value.cyclicSnapshot_constructor_reflection
       apply reflect_cons rfl trivial (hlift bases.ctx hl).unfoldStep
         (fun i hi => BC.TypeDecl.fieldTypes_closed_of_wellFormedV hD hT
           (himage.wf_fwd hD hw.toBC_V.toWF).toV i hi) hlen hcf
-      intro αv τv values flag he
-      subst v
-      have hci := Value.adt_constructor_image_shared hw
-      exact BC.SharedSubtype.constructor_target (BC.SubtypeM.trans hci himage) hD hT
-        (hci.wf_bwd hD hvF)
+      · intro αv τv values flag he
+        subst v
+        have hci := Value.adt_constructor_image_shared hw
+        exact BC.SharedSubtype.constructor_target (BC.SubtypeM.trans hci himage) hD hT
+          (hci.wf_bwd hD hvF)
+      · intro τv values V he
+        subst v
+        have hci := Value.variants_constructor_image_shared hw
+        exact BC.SharedSubtype.constructor_target (BC.SubtypeM.trans hci himage) hD hT
+          (hci.wf_bwd hD hvF)
     case h_9 =>
       obtain ⟨rfl, rfl, rfl, hcf⟩ := hcf
       rename_i old α p c new
@@ -804,7 +876,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
               | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
               | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
               | cyclicResBorrow he ht | activatedResLoan he ht
-              | box he ht | tuple he ht | botBot he ht | adt he ht | cons he ht => cases ht
+              | box he ht | tuple he ht | botBot he ht | adt he ht | cons he ht | variants he ht
+              | consVariants he ht | variantsAdt he ht | variantsCons he ht => cases ht
               | fnPtr he ht => cases he
               | resBorrow he | resLoan he | cyclicResLoan he | cyclicMutLoan he
               | mutLoan he | virtualMutLoan he | activatedResBorrow he
@@ -991,7 +1064,27 @@ theorem Value.cyclicSnapshot_constructor_reflection
                 | none => simp only [Value.toBC, BC.Ty.shape, reduceCtorEq] at hshape
                 | some αs => simp only [Value.toBC, BC.Ty.shape, reduceCtorEq] at hshape
             | true => simp only [Value.toBC, BC.Ty.shape, reduceCtorEq] at hshape
-    case h_11 => exact (heq hcf).elim
+        | variants T n τs values V =>
+            have hshape := himage.toShape
+            simp only [Value.toBC, BC.Ty.shape, reduceCtorEq] at hshape
+    case h_11 =>
+      obtain ⟨rfl, rfl, σs, hσ, hlen, hcf⟩ := hcf
+      have hmem := BC.Variants.lookup_mem hσ
+      have hlcV := hlc
+      simp only [BC.Ty.Closed, BC.Ty.ClosedIn, BC.Variants.LC_iff] at hlcV
+      apply reflect_cons rfl trivial ((BC.Ty.ValidLifetimes_variants.mp hl) σs hmem)
+        (fun i hi => hlcV.2 σs hmem _ (List.getElem_mem hi)) hlen hcf
+      · intro αv τv values flag he
+        subst v
+        have hci := Value.adt_constructor_image_shared hw
+        exact BC.SharedSubtype.cons_variants_select (BC.SubtypeM.trans hci himage) hD
+          (hci.wf_bwd hD hvF) hσ
+      · intro τv values W he
+        subst v
+        have hci := Value.variants_constructor_image_shared hw
+        exact BC.SharedSubtype.cons_variants_select (BC.SubtypeM.trans hci himage) hD
+          (hci.wf_bwd hD hvF) hσ
+    case h_12 => exact (heq hcf).elim
 termination_by (sizeOf η, sizeOf v)
 decreasing_by
   all_goals

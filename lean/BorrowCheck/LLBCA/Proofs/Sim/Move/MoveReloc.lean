@@ -144,6 +144,14 @@ theorem Value.AllValidLifetimes.write {Γ : LftCtx} {w w' nt : Value}
           have hal_i := Values.AllValidLifetimes.get hvs _ hi
           rw [hget] at hal_i
           exact ⟨hα, hτ, Values.AllValidLifetimes.set hvs hi (ih hal_i hnt)⟩
+  | fieldVariants hv hlookup hP hout hinner ih =>
+      subst hv
+      subst hout
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      obtain ⟨hvs, hbc⟩ := hal
+      have hal_i := Values.AllValidLifetimes.get hvs _ hi
+      rw [hget] at hal_i
+      exact ⟨Values.AllValidLifetimes.set hvs hi (ih hal_i hnt), hbc⟩
 
 /-- **The *outer frames are frozen* invariant transports across an environment
     write.** The written binding is the root of the path; if it lies outside the
@@ -399,6 +407,10 @@ private theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
           subst_vars
           exact adt_toBC_shape_set
       | _ => simp_all
+  | fieldVariants hv hlookup hP hout hinner ih =>
+      subst hv
+      subst hout
+      simp only [Value.toBC, BC.Ty.shape]
 
 theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {w w' nt old : Value} {P : PathElems}
@@ -447,6 +459,16 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
       subst hout
       exact hnt.of_empty_alpha
   | var hv hP hout hinner ih =>
+      cases hread with
+      | base hP' _ => rw [hP] at hP'; simp at hP'
+      | derefBox hv' _ _ => rw [hv] at hv'; simp at hv'
+      | derefMutBorrow hv' _ _ => rw [hv] at hv'; simp at hv'
+      | fakeMutLoan hv' _ _ => rw [hv] at hv'; simp at hv'
+      | virtualBottom hv' _ _ => rw [hv] at hv'; simp at hv'
+      | fieldTuple hv' _ _ _ => rw [hv] at hv'; simp at hv'
+      | fieldAdt hv' _ _ _ => rw [hv] at hv'; simp at hv'
+      | resLoan hv' _ _ => rw [hv] at hv'; simp at hv'
+  | fieldVariants hv hlookup hP hout hinner ih =>
       cases hread with
       | base hP' _ => rw [hP] at hP'; simp at hP'
       | derefBox hv' _ _ => rw [hv] at hv'; simp at hv'
@@ -982,7 +1004,8 @@ theorem reloc_in_resLoan {Ω : Env} {v w0 w' : Value}
     | cyclicMutBorrow hs hp ht
     | virtualMutLoan hs hp ht | fakeMutLoan hs hp ht | activatedResLoan hs hp ht
     | activatedResBorrow hs hp ht | cyclicResLoan hs hp ht | shrLoan hs hp ht
-    | bot hs hp ht | deadMutBorrow hs hp ht | deadShrBorrow hs hp ht | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | ifThenElse hs hp ht => cases ht
+    | bot hs hp ht | deadMutBorrow hs hp ht | deadShrBorrow hs hp ht | fieldTuple hs hg hp ht
+        | fieldAdt hs hg hp ht | fieldVariants hs hg hp ht | ifThenElse hs hp ht => cases ht
 
 theorem reloc_in_simple {Ω : Env} {v w0 w' r : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Ty} {π : Path}
@@ -1162,8 +1185,8 @@ theorem reloc_out_resLoan {Ω Ω' : Env} {v w : Value}
     | base hp ht => exact (hQ hp).elim
     | var hs | derefBox hs | derefMutBorrow hs
     | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | activatedResLoan hs
-    | activatedResBorrow hs | cyclicResLoan hs | shrLoan hs | bot hs | deadMutBorrow hs | deadShrBorrow hs | fieldTuple hs 
-    | fieldAdt hs | ifThenElse hs => cases hs
+    | activatedResBorrow hs | cyclicResLoan hs | shrLoan hs | bot hs | deadMutBorrow hs | deadShrBorrow hs | fieldTuple hs
+    | fieldAdt hs | fieldVariants hs | ifThenElse hs => cases hs
 
 theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Ty} {source : Path}
@@ -1314,6 +1337,10 @@ theorem PlaceEval.reloc_out {Γ : LftCtx} {Ω Ω' : Env}
       obtain ⟨ρ', hrel', hpe⟩ :=
         ih (hrel.append (.field _))
       exact ⟨ρ', hrel', .fieldAdt hu hlookup hP hpe⟩
+  | fieldVariants hu hlookup hP hinner ih =>
+      obtain ⟨ρ', hrel', hpe⟩ :=
+        ih (hrel.append (.field _))
+      exact ⟨ρ', hrel', .fieldVariants hu hlookup hP hpe⟩
 
 theorem reloc_in_mutBorrow {Ω : Env} {v w0 w' : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Ty}
@@ -1503,6 +1530,7 @@ private theorem loanId_notDescendable {r : Value} {ℓ : LoanId}
   | deadShrBorrow => simp_all [Value.loanId]
   | box => simp_all [Value.loanId]
   | adt => simp_all [Value.loanId]
+  | variants => simp_all [Value.loanId]
   | bot => simp_all [Value.loanId]
   | fnPtr => simp_all [Value.loanId]
 
@@ -1527,6 +1555,7 @@ private theorem loanId_notBot {r : Value} {ℓ : LoanId}
   | deadShrBorrow => simp_all [Value.loanId]
   | box => simp_all [Value.loanId]
   | adt => simp_all [Value.loanId]
+  | variants => simp_all [Value.loanId]
   | bot => simp_all [Value.loanId]
   | fnPtr => simp_all [Value.loanId]
 
@@ -1551,6 +1580,7 @@ private theorem mutBorrowId_notBot {r : Value} {ℓ : LoanId}
   | deadShrBorrow => simp_all [Value.mutBorrowId]
   | box => simp_all [Value.mutBorrowId]
   | adt => simp_all [Value.mutBorrowId]
+  | variants => simp_all [Value.mutBorrowId]
   | bot => simp_all [Value.mutBorrowId]
   | fnPtr => simp_all [Value.mutBorrowId]
 
@@ -1565,8 +1595,8 @@ private theorem Write.loanIds_back {source target : Value} {P : PathElems}
   | base hp ht | var hs hp ht | derefBox hs hp ht | derefMutBorrow hs hp ht
   | cyclicMutBorrow hs hp ht
   | virtualMutLoan hs hp ht | fakeMutLoan hs hp ht | activatedResLoan hs hp ht
-  | activatedResBorrow hs hp ht | bot hs hp ht | deadMutBorrow hs hp ht | deadShrBorrow hs hp ht | fieldTuple hs hg hp ht 
-  | fieldAdt hs hg hp ht | ifThenElse hs hp ht =>
+  | activatedResBorrow hs hp ht | bot hs hp ht | deadMutBorrow hs hp ht | deadShrBorrow hs hp ht | fieldTuple hs hg hp ht
+  | fieldAdt hs hg hp ht | fieldVariants hs hg hp ht | ifThenElse hs hp ht =>
       subst ht
       simp only [Value.loanId, reduceCtorEq] at hid
 

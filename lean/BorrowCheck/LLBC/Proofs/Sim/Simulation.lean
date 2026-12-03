@@ -66,6 +66,10 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     rename_i hs hp hb hr hbody ih
     exact CodeStatementCases.match_case hs hp hb hr ih
+  case matchVariants =>
+    intros
+    rename_i hs hp hb hr hbody ih
+    exact CodeStatementCases.matchVariants_case hs hp hb hr ih
   case loopOutOfFuel =>
     intros
     rename_i hs hn ho
@@ -264,6 +268,7 @@ theorem EvalBlock.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
   case switchFallback => intros; trivial
   case switchSymbolic => intros; trivial
   case «match» => intros; trivial
+  case matchVariants => intros; trivial
   case loopOutOfFuel => intros; trivial
   case loopContinue => intros; trivial
   case loopExit => intros; trivial

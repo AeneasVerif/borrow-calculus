@@ -254,6 +254,10 @@ theorem Ty.openLft_of_LC (βs : List (Option Lifetime))
       τ.open βs k = τ)
     (motive_2 := fun τs => ∀ (A : List Nat) (k : Nat), Tys.ClosedIn A τs → A.length ≤ k →
       τs.map (Ty.open βs k) = τs)
+    (motive_3 := fun V => ∀ (A : List Nat) (k : Nat), Variants.ClosedIn A V → A.length ≤ k →
+      V.map (Option.map (List.map (Ty.open βs k))) = V)
+    (motive_4 := fun υs? => ∀ (A : List Nat) (k : Nat), OptTys.ClosedIn A υs? → A.length ≤ k →
+      υs?.map (List.map (Ty.open βs k)) = υs?)
     (t := τ)
   case lit | var | symbolic => intros; simp only [Ty.open]
   case tuple =>
@@ -310,11 +314,25 @@ theorem Ty.openLft_of_LC (βs : List (Option Lifetime))
     intro s τ₀ τ₁ ih₀ ih₁ A k h hk
     simp only [Ty.ClosedIn] at h
     simp only [Ty.open, ih₀ A k h.1 hk, ih₁ A k h.2 hk]
+  case variants =>
+    intro T τs V ih ihV A k h hk
+    simp only [Ty.ClosedIn] at h
+    rw [Ty.open_variants, ih A k h.1 hk, ihV A k h.2 hk]
   case nil => intros; rfl
   case cons =>
     intro τ τs ih ihs A k h hk
     simp only [Tys.ClosedIn] at h
     simp only [List.map_cons, ih A k h.1 hk, ihs A k h.2 hk]
+  case nil => intros; rfl
+  case cons =>
+    intro υs? V h₀ h A k hc hk
+    simp only [Variants.ClosedIn] at hc
+    simp only [List.map_cons, h₀ A k hc.1 hk, h A k hc.2 hk]
+  case none => intros; rfl
+  case some =>
+    intro υs ih A k hc hk
+    simp only [OptTys.ClosedIn] at hc
+    simp only [Option.map_some, ih A k hc hk]
 
 /-- Opening a lifetime commutes with renaming its free lifetimes. -/
 theorem LftVar.openLft_rename (f : Lifetime → Lifetime) (k : Nat)
@@ -379,6 +397,10 @@ theorem Ty.LC_openLft {n : Nat} {βs : List (Option Lifetime)}
     (motive_1 := fun τ => ∀ (A : List Nat), τ.ClosedIn (A ++ [n]) → (τ.open βs A.length).ClosedIn A)
     (motive_2 := fun τs => ∀ (A : List Nat), Tys.ClosedIn (A ++ [n]) τs →
       Tys.ClosedIn A (τs.map (Ty.open βs A.length)))
+    (motive_3 := fun V => ∀ (A : List Nat), Variants.ClosedIn (A ++ [n]) V →
+      Variants.ClosedIn A (V.map (Option.map (List.map (Ty.open βs A.length)))))
+    (motive_4 := fun υs? => ∀ (A : List Nat), OptTys.ClosedIn (A ++ [n]) υs? →
+      OptTys.ClosedIn A (υs?.map (List.map (Ty.open βs A.length))))
     (t := τ)
   case lit | var | symbolic => intros; simp only [Ty.open, Ty.ClosedIn]
   case tuple =>
@@ -431,10 +453,22 @@ theorem Ty.LC_openLft {n : Nat} {βs : List (Option Lifetime)}
     intro s τ₀ τ₁ ih₀ ih₁ A h
     simp only [Ty.open, Ty.ClosedIn] at h ⊢
     exact ⟨ih₀ A h.1, ih₁ A h.2⟩
+  case variants =>
+    intro T τs V ih ihV A h
+    simp only [Ty.open_variants, Ty.ClosedIn] at h ⊢
+    exact ⟨ih A h.1, ihV A h.2⟩
   case nil => intros; trivial
   case cons =>
     intro τ τs ih ihs A h
     exact ⟨ih A h.1, ihs A h.2⟩
+  case nil => intros; trivial
+  case cons =>
+    intro υs? V h₀ h A hc
+    exact ⟨h₀ A hc.1, h A hc.2⟩
+  case none => intros; trivial
+  case some =>
+    intro υs ih A hc
+    exact ih A hc
 
 /-- Opening the body of a function pointer closes it. -/
 theorem Ty.LC_openBody {n : Nat} {βs : List (Option Lifetime)}
@@ -467,11 +501,22 @@ def Ty.nodes : Ty → Nat
   | .fnPtr _ _ τs τ => Tys.nodes τs + τ.nodes + 1
   | .symbolic _ _ => 1
   | .ifThenElse _ a b => a.nodes + b.nodes + 1
+  | .variants _ τs V => Tys.nodes τs + Variants.nodes V + 1
 
 /-- `Ty.nodes`, summed over a list. -/
 def Tys.nodes : List Ty → Nat
   | [] => 0
   | τ :: τs => τ.nodes + Tys.nodes τs
+
+/-- `Ty.nodes`, summed over the field types of a set of variants. -/
+def Variants.nodes : List (Option (List Ty)) → Nat
+  | [] => 0
+  | υs? :: V => OptTys.nodes υs? + Variants.nodes V
+
+/-- `Ty.nodes`, summed over optional field types. -/
+def OptTys.nodes : Option (List Ty) → Nat
+  | none => 0
+  | some υs => Tys.nodes υs
 end
 
 /-- An element of a list has at most as many nodes as the whole list. -/
@@ -491,6 +536,10 @@ theorem Ty.nodes_openLft (βs : List (Option Lifetime)) (τ : Ty) :
   apply Ty.rec
     (motive_1 := fun τ => ∀ k, (τ.open βs k).nodes = τ.nodes)
     (motive_2 := fun τs => ∀ k, Tys.nodes (τs.map (Ty.open βs k)) = Tys.nodes τs)
+    (motive_3 := fun V => ∀ k, Variants.nodes (V.map (Option.map (List.map (Ty.open βs k)))) =
+      Variants.nodes V)
+    (motive_4 := fun υs? => ∀ k, OptTys.nodes (υs?.map (List.map (Ty.open βs k))) =
+      OptTys.nodes υs?)
     (t := τ)
   case lit | var | symbolic => intros; simp only [Ty.open, Ty.nodes]
   case tuple =>
@@ -521,10 +570,21 @@ theorem Ty.nodes_openLft (βs : List (Option Lifetime)) (τ : Ty) :
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ k
     simp only [Ty.open, Ty.nodes, ih₀, ih₁]
+  case variants =>
+    intro T τs V ih ihV k
+    simp only [Ty.open_variants, Ty.nodes, ih, ihV]
   case nil => intro k; rfl
   case cons =>
     intro τ τs ih ihs k
     simp only [List.map_cons, Tys.nodes, ih, ihs]
+  case nil => intro k; rfl
+  case cons =>
+    intro υs? V h₀ h k
+    simp only [List.map_cons, Variants.nodes, h₀, h]
+  case none => intro k; rfl
+  case some =>
+    intro υs ih k
+    simp only [Option.map_some, OptTys.nodes, ih]
 
 @[simp] theorem Ty.nodes_openBody (βs : List (Option Lifetime)) (τ : Ty) :
     (τ.open βs).nodes = τ.nodes :=

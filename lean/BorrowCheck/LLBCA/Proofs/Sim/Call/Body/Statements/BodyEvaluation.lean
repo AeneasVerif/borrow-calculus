@@ -288,6 +288,10 @@ private theorem substLifetimes_eq_subst (f : Lifetime → Lifetime) (v : BC.Ty) 
   | cons T n ts vs iht ihv =>
       simp only [BC.Ty.substLifetimes, BC.Ty.subst]
       exact congrArg₂ (BC.Ty.cons T n) (List.map_congr_left iht) (List.map_congr_left ihv)
+  | variants T τs V ihτ ihV =>
+      rw [BC.Ty.substLifetimes_variants, BC.Ty.subst_variants,
+        BC.Variants.map_optMap_congr fun υs hυs => List.map_congr_left (ihV υs hυs)]
+      exact congrArg (BC.Ty.variants T · _) (List.map_congr_left ihτ)
 
 private theorem substLifetimes_symbolicIds (f : Lifetime → Lifetime) (v : BC.Ty) :
     (v.substLifetimes f).symbolicIds = v.symbolicIds := by
@@ -296,11 +300,22 @@ private theorem substLifetimes_symbolicIds (f : Lifetime → Lifetime) (v : BC.T
     (motive_2 := fun vs =>
       (vs.map (BC.Ty.substLifetimes f)).foldl (fun acc v => acc ∪ v.symbolicIds) ∅ =
         vs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅)
+    (motive_3 := fun V => ∀ υs, some υs ∈ V →
+      (υs.map (BC.Ty.substLifetimes f)).foldl (fun acc v => acc ∪ v.symbolicIds) ∅ =
+        υs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅)
+    (motive_4 := fun o => ∀ υs, o = some υs →
+      (υs.map (BC.Ty.substLifetimes f)).foldl (fun acc v => acc ∪ v.symbolicIds) ∅ =
+        υs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅)
     (t := v)
   case lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan
       | resBorrow | resLoan | box | adt | bot | symbolic | ifThenElse | fnPtr =>
       intros
       simp_all only [BC.Ty.substLifetimes, BC.Ty.symbolicIds]
+  case variants =>
+      intro T τs V ihτ ihV
+      rw [BC.Ty.substLifetimes_variants, BC.Ty.symbolicIds_variants, BC.Ty.symbolicIds_variants,
+        BC.Variants.unionMap_map_optMap]
+      exact BC.Variants.unionMap_congr ihV
   case cons =>
       intros
       simp_all only [BC.Ty.substLifetimes, BC.Ty.symbolicIds]
@@ -308,6 +323,21 @@ private theorem substLifetimes_symbolicIds (f : Lifetime → Lifetime) (v : BC.T
   case cons =>
       intros
       simp_all only [List.map_cons, foldl_union_cons]
+  case nil =>
+      intro υs h
+      simp at h
+  case cons =>
+      intro o V iho ihV υs h
+      rcases List.mem_cons.mp h with h | h
+      · exact iho υs h.symm
+      · exact ihV υs h
+  case none =>
+      intro υs h
+      cases h
+  case some =>
+      intro υs ih υs' h
+      cases h
+      exact ih
 
 private theorem env_substLifetimes_symbolicIds (f : Lifetime → Lifetime) (Ω : BC.Env) :
     (Ω.substLifetimes f).symbolicIds = Ω.symbolicIds := by
@@ -326,7 +356,7 @@ private theorem env_substLifetimes_symbolic_root (f : Lifetime → Lifetime)
   have hs' : v = .symbolic s l := by
     cases v with
     | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow
-    | resLoan | box | adt | cons | bot | ifThenElse | fnPtr =>
+    | resLoan | box | adt | variants | cons | bot | ifThenElse | fnPtr =>
         simp only [BC.Ty.substLifetimes, reduceCtorEq] at hs
     | symbolic =>
         simpa only [BC.Ty.substLifetimes] using hs
@@ -385,7 +415,8 @@ private theorem env_endLifetimes_symbolic_root {D : BC.DeclCtx} {Ξ : BC.LftCtx}
       | lit _ h₂ | var _ h₂ | bot _ h₂ | tuple _ h₂ | adt _ h₂ | cons _ h₂
       | mutBorrowDead _ h₂ | mutBorrowLive _ h₂ | shrBorrowDead _ h₂ | shrBorrowLive _ h₂
       | mutLoanDead _ h₂ | mutLoanLive _ h₂ | shrLoanDead _ h₂ | shrLoanLive _ h₂
-      | resBorrow _ h₂ | resLoan _ h₂ | box _ h₂ | fnPtr _ h₂ | ifThenElse _ h₂ => cases h₂
+      | resBorrow _ h₂ | resLoan _ h₂ | box _ h₂ | fnPtr _ h₂ | ifThenElse _ h₂
+      | variants _ h₂ => cases h₂
 
 
 private theorem expand_eq_of_not_mem (s : BC.SymbolicId) (b : Bool) (v : BC.Ty) :
@@ -395,6 +426,12 @@ private theorem expand_eq_of_not_mem (s : BC.SymbolicId) (b : Bool) (v : BC.Ty) 
     (motive_2 := fun vs =>
       s ∉ vs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅ →
         vs.map (BC.Ty.expandFn s b) = vs)
+    (motive_3 := fun V =>
+      (∀ υs, some υs ∈ V → s ∉ υs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅) →
+        V.map (Option.map (List.map (BC.Ty.expandFn s b))) = V)
+    (motive_4 := fun o =>
+      (∀ υs, o = some υs → s ∉ υs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅) →
+        o.map (List.map (BC.Ty.expandFn s b)) = o)
     (t := v)
   case lit | var | bot | symbolic =>
       intros
@@ -436,11 +473,27 @@ private theorem expand_eq_of_not_mem (s : BC.SymbolicId) (b : Bool) (v : BC.Ty) 
       intro symbol left right ihl ihr hs
       simp only [BC.Ty.symbolicIds, Finset.mem_union, Finset.mem_singleton, not_or] at hs
       simp only [BC.Ty.expandFn, hs.1.1, ↓reduceIte, ihl hs.1.2, ihr hs.2]
+  case variants =>
+      intro T τs V ihτ ihV hs
+      rw [BC.Ty.symbolicIds_variants] at hs
+      rw [BC.Ty.expandFn_variants,
+        ihV fun υs h hm => hs (BC.Variants.mem_unionMap.mpr ⟨υs, h, hm⟩)]
   case nil => intro hs; rfl
   case cons =>
       intro v vs ih iht hs
       simp only [foldl_union_cons, Finset.mem_union, not_or] at hs
       simp only [List.map_cons, ih hs.1, iht hs.2]
+  case nil => intro hs; rfl
+  case cons =>
+      intro o V iho ihV hs
+      simp only [List.map_cons]
+      rw [iho fun υs h => hs υs (h ▸ List.mem_cons_self ..),
+        ihV fun υs h => hs υs (List.mem_cons_of_mem _ h)]
+  case none => intro hs; rfl
+  case some =>
+      intro υs ih hs
+      simp only [Option.map_some]
+      rw [ih (hs υs rfl)]
 
 theorem bc_reorg_prefix {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Ξ Ξ' : BC.LftCtx} {Ω Ω' : BC.Env} {b : BC.Block} {Out : Set BC.Outcome}

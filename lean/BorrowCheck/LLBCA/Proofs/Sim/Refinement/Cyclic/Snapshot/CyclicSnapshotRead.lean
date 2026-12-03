@@ -20,7 +20,7 @@ theorem Value.snapshotPathMode_true (v : Value) (P : PathElems) :
             cases v with
             | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
             | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-            | deadShrBorrow | bot | adt | resLoan | resBorrow | activatedResLoan
+            | deadShrBorrow | bot | adt | variants | resLoan | resBorrow | activatedResLoan
             | activatedResBorrow | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr =>
                 simp only [Value.snapshotChildMode]
           simp only [hm]
@@ -49,7 +49,7 @@ theorem Read.snapshotPathMode_of_cycle {v r : Value} {P : PathElems} (h : Read v
           | cyclicMutBorrow => simp only [Value.snapshotChildMode]
           | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
           | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-          | deadShrBorrow | bot | adt | resLoan | resBorrow | activatedResLoan
+          | deadShrBorrow | bot | adt | variants | resLoan | resBorrow | activatedResLoan
           | activatedResBorrow | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr =>
               simp [Value.childAt] at hc
         simp only [hm]
@@ -127,6 +127,14 @@ theorem Value.cyclicSnapshot_childAt_visible {v c : Value} {e : PathElem}
           simp only [Value.childAt] at hc
           simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode, Value.alphaAt,
             hc, SnapTable.realizeFields_of_not bases _ (.inr (.inl rfl))]
+          exact Values.cyclicSnapshot_lookup hc
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode, Value.alphaAt,
+            hc]
           exact Values.cyclicSnapshot_lookup hc
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
 

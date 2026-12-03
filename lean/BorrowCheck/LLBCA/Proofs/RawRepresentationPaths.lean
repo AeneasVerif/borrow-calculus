@@ -67,6 +67,9 @@ theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
         ∃ cons' αs'? ts' ws, w = .adt T n cons' αs'? ts' ws ∧
           (∃ hlen : ts.length = ts'.length,
             ∀ i (hi : i < ts.length), BC.Compat D ts[i] ts'[i]) ∧ EqModCompList D vs ws
+    | .variants T n _ vs _ =>
+        (∃ ts' ws V', w = .variants T n ts' ws V' ∧ EqModCompList D vs ws) ∨
+          ∃ ts' ws, w = .adt T n true none ts' ws ∧ EqModCompList D vs ws
     | .fnPtr f τs τ_fn τ_fn_0 =>
         ∃ τ'_fn, w = .fnPtr f τs τ'_fn τ_fn_0 ∧ BC.Compat D τ_fn τ'_fn
     | .bot u τ =>
@@ -97,6 +100,8 @@ theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
   | cyclicResBorrow hv hw hp hf hs => subst v; exact ⟨_, _, _, _, hw, hp, hf, hs⟩
   | adt hv hshape hshape' harities hboth hl ht hr hw =>
       subst v; exact ⟨_, _, _, _, hw, ⟨hl, ht⟩, hr⟩
+  | variants hv hw _ _ _ _ _ _ _ _ _ _ _ _ _ hr => subst v; exact .inl ⟨_, _, _, hw, hr⟩
+  | variantsCons hv hw _ _ hr => subst v; exact .inr ⟨_, _, hw, hr⟩
   | bot hv hc hr hw => subst v; exact ⟨_, _, hw, hc, hr⟩
   | fnPtr hv hfn hw =>
       subst v; exact ⟨_, hw, hfn⟩
@@ -152,9 +157,12 @@ theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
         ∃ Α_c f p ts, v = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts ∧
           BC.Compat D p p' ∧ BC.Compat D f f'
     | .adt T n _ _ ts' ws =>
-        ∃ cons αs? ts vs, v = .adt T n cons αs? ts vs ∧
+        (∃ cons αs? ts vs, v = .adt T n cons αs? ts vs ∧
           (∃ hlen : ts.length = ts'.length,
-            ∀ i (hi : i < ts.length), BC.Compat D ts[i] ts'[i]) ∧ EqModCompList D vs ws
+            ∀ i (hi : i < ts.length), BC.Compat D ts[i] ts'[i]) ∧ EqModCompList D vs ws) ∨
+          ∃ ts vs V, v = .variants T n ts vs V ∧ EqModCompList D vs ws
+    | .variants T n _ ws _ =>
+        ∃ ts vs V, v = .variants T n ts vs V ∧ EqModCompList D vs ws
     | .fnPtr f τs τ'_fn τ_fn_0 =>
         ∃ τ_fn, v = .fnPtr f τs τ_fn τ_fn_0 ∧ BC.Compat D τ_fn τ'_fn
     | .bot u' τ' =>
@@ -184,7 +192,9 @@ theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
   | cyclicResLoan hv hw hf hs hr => subst w; exact ⟨_, _, _, _, hv, hf, hr⟩
   | cyclicResBorrow hv hw hp hf hs => subst w; exact ⟨_, _, _, _, hv, hp, hf⟩
   | adt hv hshape hshape' harities hboth hl ht hr hw =>
-      subst w; exact ⟨_, _, _, _, hv, ⟨hl, ht⟩, hr⟩
+      subst w; exact .inl ⟨_, _, _, _, hv, ⟨hl, ht⟩, hr⟩
+  | variants hv hw _ _ _ _ _ _ _ _ _ _ _ _ _ hr => subst w; exact ⟨_, _, _, hv, hr⟩
+  | variantsCons hv hw _ _ hr => subst w; exact .inr ⟨_, _, _, hv, hr⟩
   | bot hv hc hr hw => subst w; exact ⟨_, _, hv, hc, hr⟩
   | fnPtr hv hfn hw =>
       subst w; exact ⟨_, hv, hfn⟩
@@ -221,6 +231,8 @@ theorem EqModComp.ids {D : BC.DeclCtx} {v w : Value}
   | shrBorrow hv h₀ hc hw => subst v; subst w; exact ⟨rfl, rfl⟩
   | deadShrBorrow hv hc hw => subst v; subst w; exact ⟨rfl, rfl⟩
   | adt hv hshape hshape' harities hboth hl ht hr hw =>
+      subst v; subst w; exact ⟨rfl, rfl⟩
+  | variants hv hw _ _ _ _ _ _ _ _ _ _ _ _ _ hr | variantsCons hv hw _ _ hr =>
       subst v; subst w; exact ⟨rfl, rfl⟩
   | bot hv hc hr hw => subst v; subst w; exact ⟨rfl, rfl⟩
   | fnPtr hv hfn hw => subst v; subst w; exact ⟨rfl, rfl⟩
@@ -331,7 +343,8 @@ theorem EqModComp.childAt {D : BC.DeclCtx} {v w : Value}
           cases e with
           | bot => exact .some hr
           | var | deref | loan | cycle | field i | ifThenElse => exact .none
-  | adt hv hshape hshape' harities hboth hl ht hr hw =>
+  | adt hv hshape hshape' harities hboth hl ht hr hw | variants hv hw _ _ _ _ _ _ _ _ _ _ _ _ _ hr
+  | variantsCons hv hw _ _ hr =>
       subst v; subst w
       cases e with
       | field i => exact hr.getElem? i

@@ -142,6 +142,45 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       EqModCompList D υs υs' →
       v' = .adt Τ n cons' αs'? τs' υs' →
       EqModComp D v v'
+  /-- EqModComp-Variants: the other variants evolve as in BC's
+      `Subtype-Variants` (without its non-emptiness premise), present variants
+      by compatibility. The bounds `hl'` are Lean-only: they follow from the
+      preceding length premises. -/
+  | variants : ∀ {v v' : Value} {Τ : String} {T_d : BC.TypeDecl} {n : Nat}
+      {τs τs' : List BC.Ty} {υs υs' : List Value} {V V' : List (Option (List BC.Ty))}
+      {σ : BC.Subst},
+      v = .variants Τ n τs υs V →
+      v' = .variants Τ n τs' υs' V' →
+      D.HasTypeDecl Τ T_d →
+      (hlenτ : τs.length = τs'.length) →
+      τs'.length = T_d.typeVars.length →
+      (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
+      V.length = V'.length →
+      V'.length = T_d.constructors.length →
+      BC.Variants.lookup V' n = none →
+      (∀ m, BC.Variants.lookup V m ≠ none → BC.Variants.lookup V' m ≠ none) →
+      (∀ m μs μs', BC.Variants.lookup V m = some μs ∧ BC.Variants.lookup V' m = some μs' →
+        μs.length = μs'.length) →
+      (∀ m μs μs', BC.Variants.lookup V m = some μs ∧ BC.Variants.lookup V' m = some μs' →
+        ∀ l (hl : l < μs.length) (hl' : l < μs'.length), BC.Compat D μs[l] μs'[l]) →
+      σ = T_d.substParams T_d.emptyLftArgs τs' →
+      (∀ m μs', BC.Variants.lookup V m = none ∧ BC.Variants.lookup V' m = some μs' →
+        μs'.length = (T_d.ctor m).fields.length) →
+      (∀ m μs', BC.Variants.lookup V m = none ∧ BC.Variants.lookup V' m = some μs' →
+        ∀ l (hl : l < μs'.length) (hl' : l < (T_d.ctor m).fields.length),
+          BC.Compat D (BC.Ty.subst σ (T_d.ctor m).fields[l]) μs'[l]) →
+      EqModCompList D υs υs' →
+      EqModComp D v v'
+  /-- EqModComp-Variants-Cons: a set of variants is seen as the application of
+      its actual constructor (used by the refinement of `Eval-Match-Variants`). -/
+  | variantsCons : ∀ {v v' : Value} {Τ : String} {n : Nat} {τs τs' : List BC.Ty}
+      {υs υs' : List Value} {V : List (Option (List BC.Ty))},
+      v = .variants Τ n τs υs V →
+      v' = .adt Τ n true none τs' υs' →
+      (htypes : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
+      EqModCompList D υs υs' →
+      EqModComp D v v'
   | fnPtr : ∀ {v v' : Value} {f : String}
       {τs : List BC.Ty} {τ_fn τ'_fn τ_fn_0 : BC.Ty},
       v = .fnPtr f τs τ_fn τ_fn_0 →
@@ -159,7 +198,7 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       BC.Compat D τ τ' →
       EqModComp D source target
 
-@[rules_ext EqModComp "EqModComp" 24,
+@[rules_ext EqModComp "EqModComp" 26,
   typst "prawcyclicrepr" [true, true, true] false]
 inductive EqModCompList (D : BC.DeclCtx) : List Value → List Value → Prop where
   | nil : ∀ {vs vs' : List Value},
@@ -168,7 +207,7 @@ inductive EqModCompList (D : BC.DeclCtx) : List Value → List Value → Prop wh
       vs = v :: v_s → EqModComp D v v' → EqModCompList D v_s v'_s →
       vs' = v' :: v'_s → EqModCompList D vs vs'
 
-@[rules_ext EqModComp "EqModComp" 26,
+@[rules_ext EqModComp "EqModComp" 28,
   typst "prawcyclicrepr" [true, true, true] false]
 inductive EqModCompOpt (D : BC.DeclCtx) : Option Value → Option Value → Prop where
   | none : ∀ {v v' : Option Value},
@@ -178,7 +217,7 @@ inductive EqModCompOpt (D : BC.DeclCtx) : Option Value → Option Value → Prop
       v' = some w' → EqModCompOpt D v v'
 end
 
-@[rules_ext EqModComp "EqModComp" 28,
+@[rules_ext EqModComp "EqModComp" 30,
   typst "prawcyclicrepr" [true, true, true] false]
 inductive EnvEqModComp (D : BC.DeclCtx) : Env → Env → Prop where
   | empty : ∀ {Ω Ω' : Env},
@@ -213,6 +252,8 @@ attribute [docRule "ReservedLoan"] EqModComp.resLoan
 attribute [docRule "ActivatedReservedLoan"] EqModComp.activatedResLoan
 attribute [docRule "CyclicReservedLoan"] EqModComp.cyclicResLoan
 attribute [docRule "Adt"] EqModComp.adt
+attribute [docRule "Variants"] EqModComp.variants
+attribute [docRule "Variants-Cons"] EqModComp.variantsCons
 attribute [docRule "FnPtr"] EqModComp.fnPtr
 attribute [docRule "Bottom"] EqModComp.bot
 attribute [docRule "IfThenElse"] EqModComp.ifThenElse

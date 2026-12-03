@@ -128,6 +128,49 @@ theorem layout_compat_of_wellFormed
                                  simp only [BC.Ty.size]; omega)
           (hs i hi) ((BC.Ty.WellFormedL.cons_iff.mp hw).2.2 _
           (List.getElem_mem hi)) (hlc _ (List.getElem_mem hi)))
+  | variants hv hw' hlenτ hargs hlenV hnone hlenυ hs =>
+      subst hv
+      subst hw'
+      rename_i T τs τs' V V'
+      have hlcV : ∀ υs, some υs ∈ V → ∀ υ ∈ υs, υ.LCv [] := by
+        simpa only [BC.Ty.LCv, BC.Variants.LCv_iff] using hlc
+      obtain ⟨-, ⟨T_d, hd, harity, hVc, hne, hlenF, hcomp⟩, hυwf⟩ :=
+        BC.Ty.WellFormedL.variants_iff.mp hw
+      have hsome' : ∀ n υs', BC.Variants.lookup V' n = some υs' →
+          ∃ υs, BC.Variants.lookup V n = some υs := by
+        intro n υs' hn'
+        cases hn : BC.Variants.lookup V n with
+        | none =>
+            rw [(hnone n).mp hn] at hn'
+            cases hn'
+        | some υs => exact ⟨υs, rfl⟩
+      have hne' := BC.Variants.exists_ne_none_of_none_iff hnone hne
+      have hold : BC.Compat D (.variants T τs V)
+          (.adt T (T_d.emptyLftArgs.map BC.LftVar.ofOpt) τs) :=
+        .variantsAdt rfl rfl hd (by simp [BC.TypeDecl.emptyLftArgs]) rfl harity.symm
+          (fun _ _ => .refl) hVc.symm hne rfl (fun n υs hn => (hlenF n υs hn).symm)
+          (fun n υs hn k hk hk' => (hcomp n υs hn k hk hk').symm)
+      have hnew : BC.Compat D (.variants T τs' V')
+          (.adt T (T_d.emptyLftArgs.map BC.LftVar.ofOpt) τs) := by
+        refine .variantsAdt rfl rfl hd (by simp [BC.TypeDecl.emptyLftArgs]) hlenτ.symm
+          harity.symm (fun j hj => (hargs j (by omega)).symm) (by omega) hne' rfl ?_ ?_
+        · intro n υs' hn'
+          obtain ⟨υs, hn⟩ := hsome' n υs' hn'
+          rw [← hlenυ n υs υs' hn hn']
+          exact (hlenF n υs hn).symm
+        · intro n υs' hn' k hk hk'
+          obtain ⟨υs, hn⟩ := hsome' n υs' hn'
+          have hk₀ : k < υs.length := by have := hlenυ n υs υs' hn hn'; omega
+          have hmem := BC.Variants.lookup_mem hn
+          have hsize : υs[k].size < (BC.Ty.variants T τs V).size := by
+            have h₁ := BC.Tys.size_getElem_lt hk₀
+            have h₂ := BC.Variants.size_lt_of_mem hmem
+            simp only [BC.Ty.size]
+            omega
+          have hc := IH' _ _ hsize (hs n υs υs' hn hn' k hk₀ hk)
+            (hυwf υs hmem _ (List.getElem_mem hk₀)) (hlcV υs hmem _ (List.getElem_mem hk₀))
+          exact hc.symm.trans (hcomp n υs hn k hk₀ hk').symm
+      exact hold.trans hnew.symm
   | bot hv hw' hc =>
       subst hv
       subst hw'
@@ -416,6 +459,21 @@ private theorem symbolicIds_substDecl_subset {T_d : BC.TypeDecl} :
       · exact ihp αs τs h.1.1 x hx
       · exact ihc αs τs h.1.2 x hx
       · exact ihf αs τs h.2 x hx
+  | variants U us V _ ihV =>
+      intro αs τs h x hx
+      rw [BC.Ty.substDecl_variants, BC.Ty.mem_symbolicIds_variants] at hx
+      obtain ⟨ws, hws, w, hw, hxw⟩ := hx
+      obtain ⟨ws?, hws?, hwseq⟩ := List.mem_map.mp hws
+      obtain ⟨vs, rfl, rfl⟩ := Option.map_eq_some_iff.mp hwseq
+      obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hw
+      have hv₀ : v.symbolicIds = ∅ := by
+        apply Finset.eq_empty_iff_forall_notMem.mpr
+        intro y hy
+        have hy' : y ∈ (BC.Ty.variants U us V).symbolicIds :=
+          BC.Ty.mem_symbolicIds_variants.mpr ⟨vs, hws?, v, hv, hy⟩
+        rw [h] at hy'
+        exact Finset.notMem_empty y hy'
+      exact ihV vs hws? v hv αs τs hv₀ x hxw
   | fnPtr n C vs τ ihs ih =>
       intro αs τs h x hx
       have hshift : ∀ y ∈ (τs.map (BC.Ty.shiftLft 0)).foldl (fun acc τ => acc ∪ τ.symbolicIds) ∅,

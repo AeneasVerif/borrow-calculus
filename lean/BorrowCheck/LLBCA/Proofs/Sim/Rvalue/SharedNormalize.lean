@@ -59,6 +59,8 @@ theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : Path}
 
   | fieldAdt hv hlookup hP _ ih =>
       exact PlaceEval.fieldAdt hv hlookup hP (ih hnext)
+  | fieldVariants hv hlookup hP _ ih =>
+      exact PlaceEval.fieldVariants hv hlookup hP (ih hnext)
 
 private theorem PlaceEval.enter_output_sharedLoan {Ω : Env} {π π' : Path}
     {v v_l : Value} {P : Projs} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}

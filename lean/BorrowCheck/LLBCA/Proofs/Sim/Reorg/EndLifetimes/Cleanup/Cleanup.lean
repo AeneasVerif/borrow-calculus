@@ -140,7 +140,7 @@ theorem Value.NoHardPendingIn.pendingFutureValid {v : Value}
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-  | activatedResLoan | cyclicResLoan | box | adt | bot | ifThenElse | fnPtr => trivial
+  | activatedResLoan | cyclicResLoan | box | adt | variants | bot | ifThenElse | fnPtr => trivial
 
 theorem Value.NoHardPendingIn.pendingFuturesValid {v : Value}
     (hn : v.NoHardPendingIn Γ) (hw : v.WellFormed D Δ Γ Α true)
@@ -164,7 +164,7 @@ private theorem Write.pendingFutureValid_root {v v' new : Value} {Q : PathElems}
   | virtualMutLoan hs hp ht hi | fakeMutLoan hs hp ht hi | shrLoan hs hp ht hi
   | activatedResBorrow hs hp ht hi | activatedResLoan hs hp ht hi | cyclicResLoan hs hp ht hi
   | bot hs hp ht hi | deadMutBorrow hs hp ht hi | deadShrBorrow hs hp ht hi
-  | fieldTuple hs hg hp ht hi | fieldAdt hs hg hp ht hi
+  | fieldTuple hs hg hp ht hi | fieldAdt hs hg hp ht hi | fieldVariants hs hg hp ht hi
   | ifThenElse hs hp ht hi =>
       subst ht
       trivial

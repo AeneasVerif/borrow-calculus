@@ -78,10 +78,11 @@ mutual
     intended to contain source retained-payload images. Only cyclic payloads
     enable constructor exposure, synchronization of current shared views, and
     materialization of activated annotations and of the rollback views of
-    cyclic-loan and reserved-borrow suffixes. The pass threads the local index
-    `A` of `Value.WellFormed` (computed in `bases.ctx`), at which the activated
-    annotations are erased (`bases.erase`) and the fields of an exposed abstract ADT
-    are realized (`bases.realize`). -/
+    cyclic-loan and reserved-borrow suffixes; in hidden mode a set of variants is
+    exposed to its actual constructor, dropping its other variants. The pass
+    threads the local index `A` of `Value.WellFormed` (computed in `bases.ctx`),
+    at which the activated annotations are erased (`bases.erase`) and the fields
+    of an exposed abstract ADT are realized (`bases.realize`). -/
 noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
     (A : BC.LftSet) : Value → Value
   | .lit q lv => .lit q lv
@@ -111,6 +112,9 @@ noncomputable def Value.cyclicSnapshot (bases : SnapTable) (hidden : Bool)
   | .adt T n cons αs τs vs =>
       .adt T n (cons || hidden) (if !cons && hidden then none else αs) τs
         (bases.realizeFields hidden A T n cons αs τs (Values.cyclicSnapshot bases hidden A vs))
+  | .variants T n τs vs V =>
+      if hidden then .adt T n true none τs (Values.cyclicSnapshot bases hidden A vs)
+      else .variants T n τs (Values.cyclicSnapshot bases hidden A vs) V
   | .cyclicMutLoan vis ℓ Α_c α _ τs =>
       .cyclicMutLoan vis ℓ Α_c α (bases ℓ) (List.replicate τs.length (bases.lview ℓ))
   | .resLoan res ℓ α₀ α p c vis β₀ β f ts =>
@@ -236,6 +240,12 @@ theorem Value.alphaAt_fieldAdt {Γ : BC.LftCtx} {Α : BC.LftSet} {T : String} {n
     {cons : Bool} {αs : Option (List (Option Lifetime))} {τs : List BC.Ty}
     {vs : List Value} {i : Nat} (hi : i < vs.length) :
     Value.alphaAt Γ Α (.adt T n cons αs τs vs) [.field i] = Α := by
+  simp only [Value.alphaAt, List.getElem?_eq_getElem hi]
+
+theorem Value.alphaAt_fieldVariants {Γ : BC.LftCtx} {Α : BC.LftSet} {T : String}
+    {n : Nat} {τs : List BC.Ty} {vs : List Value} {V : List (Option (List BC.Ty))} {i : Nat}
+    (hi : i < vs.length) :
+    Value.alphaAt Γ Α (.variants T n τs vs V) [.field i] = Α := by
   simp only [Value.alphaAt, List.getElem?_eq_getElem hi]
 
 /-- `Value.SnapshotBounds.subread` at a named index. -/
@@ -442,6 +452,20 @@ theorem Value.cyclicSnapshot_childAt {v c : Value} {e : PathElem}
           simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode,
             Value.alphaAt, hc, SnapTable.realizeFields_getElem?,
             Values.cyclicSnapshot_lookup hc, Option.map_some]
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          refine ⟨_, ?_, .refl rfl⟩
+          cases hidden with
+          | false =>
+              simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode,
+                Value.alphaAt, hc, Values.cyclicSnapshot_lookup hc, Bool.false_eq_true,
+                ↓reduceIte]
+          | true =>
+              simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode,
+                Value.alphaAt, hc, Values.cyclicSnapshot_lookup hc, ↓reduceIte]
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
 
 /-- Physical reads survive the pass. Entering a retained cyclic payload may

@@ -69,6 +69,12 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       v = .adt T n cons αs? τs vs →
       (∀ w ∈ vs, Moveable D Δ Ω w) →
       Moveable D Δ Ω v
+  /-- Moveable-Variants -/
+  | variants : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value} {T : String}
+      {n : Nat} {τs : List BC.Ty} {vs : List Value} {V : List (Option (List BC.Ty))},
+      v = .variants T n τs vs V →
+      (∀ w ∈ vs, Moveable D Δ Ω w) →
+      Moveable D Δ Ω v
   /-- Moveable-MutableBorrow -/
   | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_c : Value}
       {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty},
@@ -237,6 +243,42 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
         ∀ σ, σ = T_d.substParams αs' τs' →
           ∀ k (hk : k < υs'.length) (hk' : k < (T_d.ctor n).fields.length),
             HasType D Δ Γ ∅ υs'[k] (BC.Ty.subst σ (T_d.ctor n).fields[k])) →
+      Copy D Δ Γ v v'
+  /-- Copy-Adt-Variants: as for `Copy-Adt`, the copy of an ADT may be a set of
+      variants (BC may copy an ADT through a shared view which is a set of
+      variants), whose other variants need only have the declared layout. The
+      `σ = {…}` of the reference is the hypothesis
+      `σ = T_d.substParams T_d.emptyLftArgs τs'`; the bounds `hl'` are
+      Lean-only: they follow from the preceding length premise. -/
+  | adtVariants : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
+      {T : String} {T_d : BC.TypeDecl} {n : Nat} {cons : Bool}
+      {αs? : Option (List (Option Lifetime))} {τs τs' : List BC.Ty}
+      {υs υs' : List Value} {V' : List (Option (List BC.Ty))} {σ : BC.Subst},
+      v = .adt T n cons αs? τs υs →
+      v' = .variants T n τs' υs' V' →
+      (hlen : υs.length = υs'.length) →
+      (∀ k (hk : k < υs.length),
+        Copy D Δ Γ υs[k] υs'[k]) →
+      D.HasTypeDecl T T_d →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
+      V'.length = T_d.constructors.length →
+      BC.Variants.lookup V' n = none →
+      σ = T_d.substParams T_d.emptyLftArgs τs' →
+      (∀ m μs, BC.Variants.lookup V' m = some μs →
+        μs.length = (T_d.ctor m).fields.length) →
+      (∀ m μs, BC.Variants.lookup V' m = some μs →
+        ∀ l (hl : l < μs.length) (hl' : l < (T_d.ctor m).fields.length),
+          BC.Compat D (BC.Ty.subst σ (T_d.ctor m).fields[l]) μs[l]) →
+      BC.Ty.ValidLifetimes Γ (.variants T τs' V') →
+      Copy D Δ Γ v v'
+  /-- Copy-Variants-Skip: a set of variants is copied as its actual constructor
+      (which `Copy-Adt` and `Copy-Adt-Variants` may then copy at any header). -/
+  | variantsSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
+      {T : String} {n : Nat} {τs : List BC.Ty} {υs : List Value}
+      {V : List (Option (List BC.Ty))},
+      v = .variants T n τs υs V →
+      Copy D Δ Γ (.adt T n true none τs υs) v' →
       Copy D Δ Γ v v'
   /-- Copy-SharedLoan -/
   | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
@@ -680,6 +722,7 @@ attribute [docRule "Literal"] Moveable.lit
 attribute [docRule "Var"] Moveable.var
 attribute [docRule "Tuple"] Moveable.tuple
 attribute [docRule "Adt"] Moveable.adt
+attribute [docRule "Variants"] Moveable.variants
 attribute [docRule "MutableBorrow"] Moveable.mutBorrow
 attribute [docRule "DeadMutableBorrow"] Moveable.deadMutBorrow
 attribute [docRule "CyclicMutableBorrow"] Moveable.cyclicMutBorrow
@@ -702,6 +745,8 @@ attribute [docRule "Literal-Value"] Copy.literalValue
 attribute [docRule "SharedBorrow"] Copy.shrBorrow
 attribute [docRule "Tuple"] Copy.tuple
 attribute [docRule "Adt"] Copy.adt
+attribute [docRule "Adt-Variants"] Copy.adtVariants
+attribute [docRule "Variants-Skip"] Copy.variantsSkip
 attribute [docRule "SharedLoan"] Copy.shrLoan
 attribute [docRule "VirtualMutableLoan-Skip"] Copy.virtualMutLoanSkip
 attribute [docRule "FakeMutableLoan-Skip"] Copy.fakeMutLoanSkip

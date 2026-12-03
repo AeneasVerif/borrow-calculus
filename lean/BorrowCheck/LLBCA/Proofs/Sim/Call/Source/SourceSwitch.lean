@@ -119,7 +119,8 @@ theorem normalize_literal_place
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons
   | bot | mutLoanRight | shrLoanRight
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | resLoanDeadRight
-  | resBorrowRight | symbolicSubtype | ifThenElseTrue | ifThenElseFalse =>
+  | resBorrowRight | symbolicSubtype | ifThenElseTrue | ifThenElseFalse
+  | variants | consVariants | variantsAdt | variantsCons =>
       simp_all only [reduceCtorEq]
   | fnPtr hv hτ' =>
       rw [← htarget] at hτ'
@@ -159,7 +160,8 @@ theorem source_literalPlace_layout
   | refl he => subst τ; exact source_literalPlace hinj hi ha
   | tuple he he' | mutBorrow he he' | shrBorrow he he' | mutLoan he he'
   | shrLoan he he' | resBorrow he he' | resLoan he he' | box he he'
-  | adt he he' | cons he he' | bot he he' | ifThenElse he he' | fnPtr he he' => cases he'
+  | adt he he' | cons he he' | bot he he' | ifThenElse he he' | fnPtr he he'
+  | variants he he' => cases he'
 
 theorem literal_branch_symbolicIds {branches : BC.PartialMap BC.Literal.Val BC.Block}
     {tag : BC.Literal.Val} {b : BC.Block} (hm : branches[tag]? = some b) :
@@ -176,7 +178,7 @@ theorem literal_type_exists {τ : BC.Ty} (h : τ.IsLitType) :
   cases τ with
   | lit ty => exact ⟨ty, rfl⟩
   | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow
-  | resLoan | box | adt | cons | bot | symbolic | ifThenElse | fnPtr =>
+  | resLoan | box | adt | cons | bot | symbolic | ifThenElse | fnPtr | variants =>
       simp only [BC.Ty.IsLitType] at h
 
 theorem source_symbolicPlace
@@ -320,7 +322,8 @@ theorem normalize_symbolic_place
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons
   | bot | mutLoanRight | shrLoanRight
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | resLoanDeadRight
-  | resBorrowRight | ifThenElseTrue | ifThenElseFalse =>
+  | resBorrowRight | ifThenElseTrue | ifThenElseFalse
+  | variants | consVariants | variantsAdt | variantsCons =>
       simp_all only [reduceCtorEq]
   | fnPtr hv hτ' =>
       rw [← htarget] at hτ'
@@ -378,7 +381,8 @@ theorem source_symbolicPlace_layout
   | refl he => subst τ; exact source_symbolicPlace hinj hi ha
   | tuple he he' | mutBorrow he he' | shrBorrow he he' | mutLoan he he'
   | shrLoan he he' | resBorrow he he' | resLoan he he' | box he he'
-  | adt he he' | cons he he' | bot he he' | ifThenElse he he' | fnPtr he he' => cases he'
+  | adt he he' | cons he he' | bot he he' | ifThenElse he he' | fnPtr he he'
+  | variants he he' => cases he'
 
 theorem source_guard_not_imported
     {Γ : BC.LftCtx} {Ω : BC.Env}

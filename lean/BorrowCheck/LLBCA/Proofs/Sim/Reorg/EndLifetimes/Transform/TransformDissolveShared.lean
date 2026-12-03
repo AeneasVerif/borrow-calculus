@@ -319,6 +319,19 @@ private theorem Value.dissolveAt_write_image {ℓ₀ : LoanId} {v_f : Value}
           exact (List.cons_eq_cons.mp this).2)
       simp only [Value.dissolveAt, Values.dissolveAt_eq_map,
         List.map_set, hstep, Values.set_dissolveAt_self hlookup]
+  | @fieldVariants v v_n out υ_f υ' T n? τs υs V f projs Pi
+      hv hlookup hprojs hout hinner ih =>
+      subst hv
+      subst hprojs
+      subst hout
+      have hstep := ih
+        (fun hread => himage (.fieldVariants rfl hlookup rfl hread))
+        (fun hread hpre => by
+          have := hthrough (.fieldVariants rfl hlookup rfl hread)
+            (List.cons_prefix_cons.mpr ⟨rfl, hpre⟩)
+          exact (List.cons_eq_cons.mp this).2)
+      simp only [Value.dissolveAt, Values.dissolveAt_eq_map,
+        List.map_set, hstep, Values.set_dissolveAt_self hlookup]
 
 /-! ## 3 — the outer regime: reads outside the dissolved borrow
 
@@ -991,6 +1004,18 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       refine ⟨out', π', ?_, hpres⟩
       simp only [Value.dissolveAt]
       refine .fieldAdt rfl ?_ hP hpe'
+      simp [Values.dissolveAt_eq_map, List.getElem?_map, hlookup]
+  | @fieldVariants πc π'c vc υ_fc v'c T n? τsc υs V fi Pc Qc capac
+      hsource hlookup hP hinner ih =>
+      subst hsource
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+        (Or.inr ⟨_, hcapa.symm⟩) ?_
+      obtain ⟨out', π', hpe', hpres⟩ :=
+        ih (hroot.append (.fieldVariants rfl hlookup rfl (.base rfl rfl)))
+          (.outer rfl) (pre' ++ [PathElem.field fi]) hcapa
+      refine ⟨out', π', ?_, hpres⟩
+      simp only [Value.dissolveAt]
+      refine .fieldVariants rfl ?_ hP hpe'
       simp [Values.dissolveAt_eq_map, List.getElem?_map, hlookup]
 
 /-! ## 6 — the deliverable: `sbToSl` for the post-dissolve environment

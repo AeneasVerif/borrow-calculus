@@ -488,6 +488,10 @@ theorem Ty.InFnVars.mem_tyvars {D : DeclCtx} {τ : Ty} {a : String}
       simp only [Ty.typeVars, foldl_union_mem]
       exact .inr ⟨_, List.getElem_mem hk, ih⟩
   | fnPtr hv ha => subst hv; exact ha
+  | variants hv hn hk _ ih =>
+      subst hv
+      exact Ty.mem_typeVars_variants.mpr
+        ⟨_, Variants.lookup_mem hn, _, List.getElem_mem hk, ih⟩
 
 /-- A `Call`-marked name of a declaration with distinct type-variable names marks the
     type variable of that name. -/
@@ -1475,6 +1479,18 @@ theorem Ty.FnVars.exists_of_wellFormed {D : DeclCtx} {Δ : TyVarCtx} :
       obtain ⟨A₀, h₀⟩ := ih₀ hw₀
       obtain ⟨A₁, h₁⟩ := ih₁ hw₁
       exact ⟨_, .ifThenElse rfl h₀ h₁ rfl⟩
+  | variants T τs V _ ihV =>
+      intro hw
+      obtain ⟨-, hwυ⟩ := hw.variants_inv
+      classical
+      have hex : ∀ n υs (h : Variants.lookup V n = some υs) k (hk : k < υs.length),
+          ∃ A, Ty.FnVars D υs[k] A := fun n υs h k hk =>
+        ihV υs (Variants.lookup_mem h) _ (List.getElem_mem hk) (hwυ n υs h k hk)
+      refine ⟨_, .variants (As := fun n υs h => List.ofFn (fun k : Fin υs.length =>
+          Classical.choose (hex n υs h k k.2))) rfl (fun n υs h => by simp)
+        (fun n υs h k hk _ => ?_) rfl⟩
+      simp only [List.getElem_ofFn]
+      exact Classical.choose_spec (hex n υs h k hk)
 
 /-- The well-formed callability conditions of a declared type. -/
 theorem DeclCtx.WellFormed.wfCall {D : DeclCtx} (hD : D.WellFormed) {T : String}
@@ -1615,6 +1631,45 @@ theorem Ty.InFnVars.exists_FnVars {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty} {a : S
       intro _
       subst he
       exact ⟨_, .fnPtr rfl rfl, hmem⟩
+  | @variants v a T τs V n υs k he hn hk _ ih =>
+      intro hw
+      subst he
+      obtain ⟨-, hwυ⟩ := hw.variants_inv
+      obtain ⟨A_k, hA_k, ha⟩ := ih (hwυ n υs hn k hk)
+      obtain ⟨Bs, hlenB, hBs, hBk⟩ := exists_sets_at (fun _ τ B => Ty.FnVars D τ B)
+        (fun j hj => Ty.FnVars.exists_of_wellFormed (hwυ n υs hn j hj)) hk hA_k
+      classical
+      have hex : ∀ n' υs' (h' : Variants.lookup V n' = some υs') k' (hk' : k' < υs'.length),
+          ∃ A, Ty.FnVars D υs'[k'] A := fun n' υs' h' k' hk' =>
+        Ty.FnVars.exists_of_wellFormed (hwυ n' υs' h' k' hk')
+      let Cs : (n' : Nat) → (υs' : List Ty) → Variants.lookup V n' = some υs' →
+          List (Set String) := fun n' υs' h' =>
+        if n' = n then Bs else
+          List.ofFn (fun k' : Fin υs'.length => Classical.choose (hex n' υs' h' k' k'.2))
+      have hCs : ∀ n' υs' (h' : Variants.lookup V n' = some υs'),
+          ∃ hlen : (Cs n' υs' h').length = υs'.length,
+            ∀ k' (hk' : k' < υs'.length), Ty.FnVars D υs'[k']
+                ((Cs n' υs' h')[k']'(hlen ▸ hk')) := by
+        intro n' υs' h'
+        by_cases hnn : n' = n
+        · subst hnn
+          obtain rfl : υs' = υs := Option.some.inj (h'.symm.trans hn)
+          have hC : Cs n' υs' h' = Bs := if_pos rfl
+          refine ⟨hC ▸ hlenB, fun k' hk' => ?_⟩
+          simp only [hC]
+          exact hBs k' hk'
+        · have hC : Cs n' υs' h' = List.ofFn (fun k' : Fin υs'.length =>
+              Classical.choose (hex n' υs' h' k' k'.2)) := if_neg hnn
+          refine ⟨by simp [hC], fun k' hk' => ?_⟩
+          simp only [hC, List.getElem_ofFn]
+          exact Classical.choose_spec (hex n' υs' h' k' hk')
+      refine ⟨_, .variants (As := Cs) rfl (fun n' υs' h' => (hCs n' υs' h').1)
+        (fun n' υs' h' k' hk' _ => (hCs n' υs' h').2 k' hk') rfl, ?_⟩
+      have hC : Cs n υs hn = Bs := if_pos rfl
+      simp only [Set.mem_iUnion]
+      refine ⟨n, υs, hn, ⟨k, by simpa [hC, hlenB] using hk⟩, ?_⟩
+      simp only [hC, Fin.getElem_fin, hBk]
+      exact ha
 
 /-- The well-formed callability conditions, at a field: the type variables compared in the
     `fnptr` mode are `Call`-marked. -/
@@ -1701,6 +1756,15 @@ theorem Ty.size_lt_of_mem_outermostChildren {g c : Ty} (hc : c ∈ g.outermostCh
     rcases hc with rfl | rfl
     · omega
     · omega
+  | variants T τs V =>
+    simp only [Ty.outermostChildren, List.mem_flatMap] at hc
+    obtain ⟨υs?, hυs?, hc⟩ := hc
+    cases υs? with
+    | none => simp at hc
+    | some υs =>
+      have := Variants.size_lt_of_mem hυs?
+      have := Tys.size_lt_of_mem (τs := υs) hc
+      simp only [Ty.size]; omega
 
 /-- Instantiating a type that is not a variable instantiates its outermost
     components. -/
@@ -1725,6 +1789,12 @@ theorem Ty.outermostChildren_substDecl {T_d : TypeDecl} {αs : List (Option LftV
   | bot => simp [Ty.substDecl, Ty.outermostChildren]
   | symbolic => simp [Ty.substDecl, Ty.outermostChildren]
   | ifThenElse => simp [Ty.substDecl, Ty.outermostChildren]
+  | variants T τs V =>
+    simp only [Ty.substDecl_variants, Ty.outermostChildren, List.flatMap_map, List.map_flatMap]
+    refine List.flatMap_congr fun υs? _ => ?_
+    cases υs? with
+    | none => rfl
+    | some υs => rfl
 
 /-- Lifetime arguments instantiated into optional free lifetimes were optional free
     lifetimes (a bound lifetime is left unchanged by the instantiation). -/

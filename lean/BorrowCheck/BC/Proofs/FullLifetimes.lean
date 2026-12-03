@@ -73,6 +73,11 @@ def Ty.fullLifetimes : Ty → Finset Lifetime
         τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅ ∪ τ.fullLifetimes
   | .symbolic _ _ => ∅
   | .ifThenElse _ τ₀ τ₁ => τ₀.fullLifetimes ∪ τ₁.fullLifetimes
+  | .variants _ τs V =>
+      τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅ ∪
+        V.foldl (fun acc υs? => acc ∪ match _ : υs? with
+          | none => ∅
+          | some υs => υs.foldl (fun acc υ => acc ∪ υ.fullLifetimes) ∅) ∅
 
 /-- The full lifetimes of a list of types. Proof-only. -/
 def Tys.fullLifetimes (τs : List Ty) : Finset Lifetime :=
@@ -108,6 +113,24 @@ theorem Tys.mem_foldl_fullLifetimes {α : Lifetime} {τs : List Ty}
     {acc : Finset Lifetime} {τ : Ty} (hmem : τ ∈ τs) (h : α ∈ τ.fullLifetimes) :
     α ∈ τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) acc :=
   Tys.mem_foldl_union_iff.mpr (Or.inr ⟨τ, hmem, h⟩)
+
+theorem Ty.fullLifetimes_variants (T : String) (τs : List Ty) (V : List (Option (List Ty))) :
+    (Ty.variants T τs V).fullLifetimes =
+      τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅ ∪
+        Variants.unionMap (fun υs => υs.foldl (fun acc υ => acc ∪ υ.fullLifetimes) ∅) V := by
+  simp only [Ty.fullLifetimes, Variants.unionMap]
+  congr 2
+  funext acc υs?
+  cases υs? <;> rfl
+
+theorem Ty.mem_fullLifetimes_variants {T : String} {τs : List Ty}
+    {V : List (Option (List Ty))} {α : Lifetime} :
+    α ∈ (Ty.variants T τs V).fullLifetimes ↔
+      α ∈ τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅ ∨
+        ∃ υs, some υs ∈ V ∧ ∃ υ ∈ υs, α ∈ υ.fullLifetimes := by
+  simp only [Ty.fullLifetimes, Finset.mem_union]
+  rw [Variants.mem_foldl_union Ty.fullLifetimes _ (fun υs? => by cases υs? <;> rfl)]
+  simp
 
 /-- The lifetimes of a type are among its full lifetimes. -/
 theorem Ty.lifetimes_subset_fullLifetimes : ∀ τ : Ty, τ.lifetimes ⊆ τ.fullLifetimes := by
@@ -155,6 +178,10 @@ theorem Ty.lifetimes_subset_fullLifetimes : ∀ τ : Ty, τ.lifetimes ⊆ τ.ful
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.lifetimes, Ty.fullLifetimes]
       exact Finset.union_subset_union ih₀ ih₁
+  | variants T τs V _ ihV =>
+      intro x hx
+      obtain ⟨υs, hυs, υ, hυ, hx⟩ := Ty.mem_lifetimes_variants.mp hx
+      exact Ty.mem_fullLifetimes_variants.mpr (Or.inr ⟨υs, hυs, υ, hυ, ihV υs hυs υ hυ hx⟩)
 
 /-- The full lifetimes of the components of a function pointer are full lifetimes
     of the pointer. -/

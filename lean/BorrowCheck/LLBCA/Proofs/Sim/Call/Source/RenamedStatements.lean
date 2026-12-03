@@ -150,7 +150,7 @@ theorem Ty.LayoutEquivalent.fnPtr_right {D : DeclCtx} {v : Ty} {n : Nat}
       exact ⟨_, _, hv, hlen, fun βs hβ i hi _ => hs βs hβ i hi, ht⟩
   | tuple hv hw | mutBorrow hv hw | shrBorrow hv hw | mutLoan hv hw | shrLoan hv hw
   | resBorrow hv hw | resLoan hv hw | box hv hw | adt hv hw | cons hv hw
-  | bot hv hw | ifThenElse hv hw => cases hw
+  | bot hv hw | ifThenElse hv hw | variants hv hw => cases hw
 
 end BorrowCheck.BC
 
@@ -505,7 +505,7 @@ theorem evalAssign_renameSymbolicIds_layout
       simp only [statementWithSymbolicIds]
       exact .assign rfl hrv_a ha_a hf_a hc_a hwrite_a rfl
   | abort he | nop he | «return» he | «break» he | «continue» he
-  | free he | switch he | matchCons he | matchAdt he | loop he | call he
+  | free he | switch he | matchCons he | matchAdt he | matchVariants he | loop he | call he
   | switchSymbolic he | callPtr he => cases he
 
 /-- `Eval-Free` under a symbol renaming, along a layout equivalence. -/
@@ -554,7 +554,7 @@ theorem evalFree_renameSymbolicIds_layout
       simp only [statementWithSymbolicIds]
       exact .free rfl ha_a hf_a hc_a hwrite_a rfl
   | assign he | abort he | nop he | «return» he | «break» he | «continue» he
-  | switch he | matchCons he | matchAdt he | loop he | call he
+  | switch he | matchCons he | matchAdt he | matchVariants he | loop he | call he
   | switchSymbolic he | callPtr he => cases he
 
 /-- `Eval-Call` under a symbol renaming, along a layout equivalence, for symbol-free
@@ -681,7 +681,7 @@ theorem evalCall_renameSymbolicIds_layout
         rw [BC.Ty.subst_funSubstParams]
         simpa only [List.getElem_ofFn] using h₀.trans (hsubρ.trans h₁)
   | assign he | abort he | nop he | «return» he | «break» he | «continue» he
-  | free he | switch he | matchCons he | matchAdt he | loop he
+  | free he | switch he | matchCons he | matchAdt he | matchVariants he | loop he
   | switchSymbolic he | callPtr he => cases he
 
 /-- `Eval-CallPtr` under a symbol renaming, along a layout equivalence. The pointer
@@ -833,7 +833,7 @@ theorem evalCallPtr_renameSymbolicIds_layout
         have h₁ := ((hargrel k hka hk').subtypeV hD Δ Γ ∅ hwa_k (hw₀_k.substSymbolicIds ρ)).2
         simpa only [List.getElem_ofFn, List.getElem_map] using h₀.trans (hsubρ.trans h₁)
   | assign he | abort he | nop he | «return» he | «break» he | «continue» he
-  | free he | switch he | matchCons he | matchAdt he | loop he
+  | free he | switch he | matchCons he | matchAdt he | matchVariants he | loop he
   | switchSymbolic he | call he => cases he
 
 end BorrowCheck.LLBCA.Call

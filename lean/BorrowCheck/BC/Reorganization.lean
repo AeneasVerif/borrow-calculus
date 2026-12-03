@@ -220,6 +220,22 @@ inductive Ty.EndLifetimes (D : DeclCtx) :
       EndLifetimes D Γ τ₀ τ'₀ →
       EndLifetimes D Γ τ₁ τ'₁ →
       EndLifetimes D Γ v v'
+  /-- End-Variants. The bound `hk'` is Lean-only: it follows from the preceding
+      length premise. -/
+  | variants : ∀ {Γ : LftCtx} {v v' : Ty} {T : String} {τs τs' : List Ty}
+      {V V' : List (Option (List Ty))},
+      v = .variants T τs V →
+      v' = .variants T τs' V' →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      V.length = V'.length →
+      (∀ n, Variants.lookup V n = none ↔ Variants.lookup V' n = none) →
+      (∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+        υs.length = υs'.length) →
+      (∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+        ∀ k (hk : k < υs.length) (hk' : k < υs'.length),
+          EndLifetimes D Γ υs[k] υs'[k]) →
+      EndLifetimes D Γ v v'
 
 /-- `𝒟, Γ ⊢ Ω ≃ Ω'`: the ending judgement lifted pointwise to environments:
     the bindings have the same names and the judgement relates each input type to
@@ -362,6 +378,12 @@ inductive Ty.Endable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Ty → Prop w
       Endable D Δ Γ τ₀ →
       Endable D Δ Γ τ₁ →
       Endable D Δ Γ v
+  /-- Endable-Variants -/
+  | variants : ∀ {v : Ty} {T : String} {τs : List Ty} {V : List (Option (List Ty))},
+      v = .variants T τs V →
+      (∀ n υs, Variants.lookup V n = some υs →
+        ∀ k (hk : k < υs.length), Endable D Δ Γ υs[k]) →
+      Endable D Δ Γ v
 
 /-- `endable(𝒟, Δ, Γ, Ω) ::= ∀ (x, τ) ∈ Ω, endable(𝒟, Δ, Γ, τ)`: endability
     lifted pointwise to environments (`doc/BC/12-reorganization.typ`). -/
@@ -495,6 +517,7 @@ attribute [docRule "Adt"] Ty.EndLifetimes.adt
 attribute [docRule "Cons"] Ty.EndLifetimes.cons
 attribute [docRule "Symbolic"] Ty.EndLifetimes.symbolic
 attribute [docRule "IfThenElse"] Ty.EndLifetimes.ifThenElse
+attribute [docRule "Variants"] Ty.EndLifetimes.variants
 attribute [docRule "Literal"] Ty.Endable.lit
 attribute [docRule "Var"] Ty.Endable.var
 attribute [docRule "Tuple"] Ty.Endable.tuple
@@ -512,6 +535,7 @@ attribute [docRule "Adt"] Ty.Endable.adt
 attribute [docRule "Cons"] Ty.Endable.cons
 attribute [docRule "Symbolic"] Ty.Endable.symbolic
 attribute [docRule "IfThenElse"] Ty.Endable.ifThenElse
+attribute [docRule "Variants"] Ty.Endable.variants
 attribute [docRule "Refl"] Reorg.refl
 attribute [docRule "Trans"] Reorg.trans
 attribute [docRule "EndLifetimes"] Reorg.endLifetimes

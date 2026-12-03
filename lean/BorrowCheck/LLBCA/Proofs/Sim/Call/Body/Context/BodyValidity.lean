@@ -120,6 +120,12 @@ private theorem wellFormedL_typeVars {D : BC.DeclCtx} {Δ : BC.TyVarCtx} :
       · exact fold_union_forall (by simp)
           (fun υ hυ => ihυ υ hυ (h.2.2 υ hυ)) a ha
   | bot τ ih => simpa only [BC.Ty.WellFormedL.bot_iff, BC.Ty.allTypeVars] using ih
+  | variants T τs V ihτ ihV =>
+      intro h a ha
+      obtain ⟨hτs, -, hυs⟩ := BC.Ty.WellFormedL.variants_iff.mp h
+      rcases BC.Ty.mem_allTypeVars_variants.mp ha with ha | ⟨υs, hυs', υ, hυ, ha⟩
+      · exact fold_union_forall (by simp) (fun τ hτ => ihτ τ hτ (hτs τ hτ)) a ha
+      · exact ihV υs hυs' υ hυ (hυs υs hυs' υ hυ) a ha
 
 theorem wellFormed_typeVars {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ : BC.Ty}
     (h : τ.WellFormed D Δ) : ∀ a ∈ τ.allTypeVars, a ∈ Δ.names :=

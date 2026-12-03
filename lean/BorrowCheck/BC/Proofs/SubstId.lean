@@ -86,6 +86,12 @@ theorem Ty.subst_id : ∀ τ : Ty, τ.subst ⟨some, Ty.var⟩ = τ := by
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁
     simp only [Ty.subst, ih₀, ih₁]
+  case variants =>
+    intro T τs V ihτ ihV
+    simp only [Ty.subst_variants, Ty.variants.injEq, true_and]
+    exact ⟨(List.map_congr_left fun τ hτ => ihτ τ hτ).trans (List.map_id' τs),
+      Variants.map_optMap_id fun υs hυs =>
+        (List.map_congr_left (ihV υs hυs)).trans (List.map_id' υs)⟩
 
 theorem Operand.subst_id (op : Operand) : op.subst ⟨some, Ty.var⟩ = op := by
   apply Operand.rec

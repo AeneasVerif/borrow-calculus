@@ -205,6 +205,7 @@ theorem MemoryFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
   | deadMutBorrow hv hp hout hw => subst hout; cases he
   | shrLoan hv hp hout hw => subst hout; cases he
   | fieldTuple hv hg hp hout hw => subst hout; cases he
+  | fieldVariants hv hg hp hout hw => subst hout; cases he
   | @fieldAdt v new out vi vi' T₀ tag₀ cons₀ αs₀ ts₀ vs₀ i P Q hv hg hp hout hw =>
       subst hv; subst hp; subst hout
       injection he with hT htag hcons hα hts hvs
@@ -261,7 +262,7 @@ def Value.CtorDeclared (D : BC.DeclCtx) (v : Value) : Prop :=
 theorem Value.MemoryWf.ctorDeclared {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : v.MemoryWf D Δ) : v.CtorDeclared D := by
   intro T tag cons αs ts vs he
-  exact OperandPreservation.LayoutTree.declared h.layout (.base rfl he.symm)
+  exact (OperandPreservation.LayoutTree.declared h.layout).1 (.base rfl he.symm)
 
 theorem MemoryFacts.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v v' : Value} {w w' : LLBC.Value} (hD : D.WellFormed)
@@ -314,12 +315,21 @@ theorem Value.MemoryWf.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
         obtain ⟨u₀, hg, hq⟩ := Read.cons_iff.mp hu
         exact ((hchildren hg).atRead hq).layout.bcWf
   have hd : OperandPreservation.Declared D v' := by
-    intro P T tag cons αs ts vs hr
-    cases P with
-    | nil => exact hdecl ((hr.det (.base rfl rfl)).symm)
-    | cons e Q =>
-        obtain ⟨u, hg, hq⟩ := Read.cons_iff.mp hr
-        exact OperandPreservation.LayoutTree.declared (hchildren hg).layout hq
+    refine ⟨fun {P T tag cons αs ts vs} hr => ?_, fun {P T tag ts vs V} hr => ?_⟩
+    · cases P with
+      | nil => exact hdecl ((hr.det (.base rfl rfl)).symm)
+      | cons e Q =>
+          obtain ⟨u, hg, hq⟩ := Read.cons_iff.mp hr
+          exact (OperandPreservation.LayoutTree.declared (hchildren hg).layout).1 hq
+    · cases P with
+      | nil =>
+          have hwv := hbc hr
+          simp only [Value.toBC] at hwv
+          obtain ⟨-, ⟨T_d, hT, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hwv.toL
+          exact ⟨T_d, hT⟩
+      | cons e Q =>
+          obtain ⟨u, hg, hq⟩ := Read.cons_iff.mp hr
+          exact (OperandPreservation.LayoutTree.declared (hchildren hg).layout).2 hq
   have hfn : OperandPreservation.FnDeclared D Δ v' := by
     intro P f τs τ_fn τ_fn_0 hr
     cases P with

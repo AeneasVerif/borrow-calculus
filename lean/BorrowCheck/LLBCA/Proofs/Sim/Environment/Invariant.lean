@@ -395,6 +395,7 @@ theorem Value.loanId_eq_some_iff {v : Value} {ℓ : LoanId} :
   | deadShrBorrow => simp [Value.loanId]
   | box => simp [Value.loanId]
   | adt => simp [Value.loanId]
+  | variants => simp [Value.loanId]
   | bot => simp [Value.loanId]
   | fnPtr => simp [Value.loanId]
   | resLoan => simp [Value.loanId, eq_comm]
@@ -426,6 +427,7 @@ theorem Value.mutBorrowId_eq_some_iff {v : Value} {ℓ : LoanId} :
   | deadShrBorrow => simp [Value.mutBorrowId]
   | box => simp [Value.mutBorrowId]
   | adt => simp [Value.mutBorrowId]
+  | variants => simp [Value.mutBorrowId]
   | bot => simp [Value.mutBorrowId]
   | fnPtr => simp [Value.mutBorrowId]
   | resBorrow => simp [Value.mutBorrowId, eq_comm]
@@ -757,7 +759,7 @@ theorem Value.NoHardPendingIn.hardHeadLive {Γ : LftCtx} {v : Value}
       exact ⟨h.1, h.2.1⟩
   | lit | var | tuple | deadMutBorrow | cyclicMutBorrow | fakeMutLoan | shrLoan
   | deadShrBorrow | activatedResLoan | activatedResBorrow | box | adt | bot | fnPtr
-  | ifThenElse =>
+  | ifThenElse | variants =>
       trivial
 
 theorem Value.NoHardPendingIn.childAt {Γ : LftCtx} {v c : Value} {e : PathElem}

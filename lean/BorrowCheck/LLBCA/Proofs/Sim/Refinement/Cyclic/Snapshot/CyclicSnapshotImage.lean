@@ -93,6 +93,15 @@ theorem Value.cyclicSnapshot_toBC
           (hh.subread
             (Read.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
       simp only [Value.cyclicSnapshot, Value.toBC, hm]
+  | variants T n τs cs V =>
+      have hm : (Values.cyclicSnapshot bases false A cs).map Value.toBC = cs.map Value.toBC := by
+        apply Values.snapshot_images
+        intro i hi
+        have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+        exact cs[i].cyclicSnapshot_toBC bases _
+          (hh.subread
+            (Read.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
+      simp only [Value.cyclicSnapshot, Bool.false_eq_true, ↓reduceIte, Value.toBC, hm]
   | adt T n cons αs τs cs =>
       have hm : (Values.cyclicSnapshot bases false A cs).map Value.toBC = cs.map Value.toBC := by
         apply Values.snapshot_images

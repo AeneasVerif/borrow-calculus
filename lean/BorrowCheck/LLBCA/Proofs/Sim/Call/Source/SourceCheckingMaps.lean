@@ -94,6 +94,18 @@ theorem instantiate_source_value_checking_map
       (((vs.map (BC.Ty.substSymbolicIds ρ)).map (instantiateValueWithSymbolicIds ν σ)).map
         (BC.Ty.substSymbolicIds η)) =
         (vs.map (BC.Ty.substSymbolicIds ρ')).map (instantiateValueWithSymbolicIds ν' σ))
+    (motive_3 := fun V => ∀ vs, some vs ∈ V → (∀ v ∈ vs, ∀ a ∈ v.allTypeVars, a ∈ Δ.names) →
+      (∀ v ∈ vs, ∀ s ∈ v.symbolicIds, η (ρ s) = ρ' s) → ∀ σ : BC.RenSubst, (∀ a ∈ Δ.names,
+        ((σ.applyTy a).substSymbolicIds ν).substSymbolicIds η = (σ.applyTy a).substSymbolicIds ν') →
+      (((vs.map (BC.Ty.substSymbolicIds ρ)).map (instantiateValueWithSymbolicIds ν σ)).map
+        (BC.Ty.substSymbolicIds η)) =
+        (vs.map (BC.Ty.substSymbolicIds ρ')).map (instantiateValueWithSymbolicIds ν' σ))
+    (motive_4 := fun vs? => ∀ vs, vs? = some vs → (∀ v ∈ vs, ∀ a ∈ v.allTypeVars, a ∈ Δ.names) →
+      (∀ v ∈ vs, ∀ s ∈ v.symbolicIds, η (ρ s) = ρ' s) → ∀ σ : BC.RenSubst, (∀ a ∈ Δ.names,
+        ((σ.applyTy a).substSymbolicIds ν).substSymbolicIds η = (σ.applyTy a).substSymbolicIds ν') →
+      (((vs.map (BC.Ty.substSymbolicIds ρ)).map (instantiateValueWithSymbolicIds ν σ)).map
+        (BC.Ty.substSymbolicIds η)) =
+        (vs.map (BC.Ty.substSymbolicIds ρ')).map (instantiateValueWithSymbolicIds ν' σ))
     (t := v)
   case lit =>
     intro l hw hm σ hσ
@@ -208,6 +220,28 @@ theorem instantiate_source_value_checking_map
       exact Or.inr ht
     simp only [BC.Ty.substSymbolicIds, instantiateValueWithSymbolicIds, he,
       iha ha hma σ hσ, ihb hb hmb σ hσ]
+  case variants =>
+    intro T τs V _ ihV hw hm σ hσ
+    have hinst : ∀ (μ : SymbolicId → SymbolicId) W,
+        instantiateValueWithSymbolicIds μ σ (.variants T τs W) =
+          .variants T (τs.map (BC.Ty.subst σ))
+            (W.map (Option.map (List.map (instantiateValueWithSymbolicIds μ σ)))) := by
+      intro μ W
+      simp only [instantiateValueWithSymbolicIds, BC.Ty.variants.injEq, true_and]
+      congr 1
+      funext υs?
+      cases υs? <;> rfl
+    rw [BC.Ty.substSymbolicIds_variants, hinst, BC.Ty.substSymbolicIds_variants,
+      BC.Ty.substSymbolicIds_variants, hinst, BC.Variants.map_optMap_map,
+      BC.Variants.map_optMap_map, BC.Variants.map_optMap_map]
+    congr 1
+    apply BC.Variants.map_optMap_congr
+    intro υs hυs
+    have h := ihV υs hυs
+      (fun w hw' a ha => hw a (BC.Ty.mem_allTypeVars_variants.mpr (.inr ⟨υs, hυs, w, hw', ha⟩)))
+      (fun w hw' s hs => hm s (BC.Ty.mem_symbolicIds_variants.mpr ⟨υs, hυs, w, hw', hs⟩)) σ hσ
+    simp only [List.map_map] at h ⊢
+    exact h
   case nil =>
     intro hw hm σ hσ
     rfl
@@ -216,6 +250,10 @@ theorem instantiate_source_value_checking_map
     simp only [List.map_cons, ih (hw v List.mem_cons_self) (hm v List.mem_cons_self) σ hσ,
       ihs (fun v' hv' => hw v' (List.mem_cons_of_mem v hv'))
         (fun v' hv' => hm v' (List.mem_cons_of_mem v hv')) σ hσ]
+  case nil => exact BC.Variants.forall_nil
+  case cons => intro υs? V h₀ h; exact BC.Variants.forall_cons h₀ h
+  case none => exact BC.OptTys.forall_none
+  case some => intro υs h; exact BC.OptTys.forall_some h
 
 theorem instantiate_source_env_checking_map
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} (σ : BC.RenSubst)

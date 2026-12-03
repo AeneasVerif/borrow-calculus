@@ -30,6 +30,7 @@ private theorem Read.lit_eq {q : Option (SymbolicId × Bool)} {lv : Literal}
   | shrLoan he0 _ _ => simp at he0
   | fieldTuple he0 _ _ _ => simp at he0
   | fieldAdt he0 _ _ _ => simp at he0
+  | fieldVariants he0 _ _ _ => simp at he0
   | resLoan he0 | activatedResLoan he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
   | ifThenElse he0 => cases he0
 
@@ -487,6 +488,7 @@ private theorem boxShift_read_input {v : Value} {Ω : Env} {π : Path} {r : Valu
       | shrLoan he0 _ _ => simp at he0
       | fieldTuple he0 _ _ _ => simp at he0
       | fieldAdt he0 _ _ _ => simp at he0
+      | fieldVariants he0 _ _ _ => simp at he0
       | resLoan he0 | activatedResLoan he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
   | succ i =>
       rw [consAnon_envRead_succ] at h
@@ -747,6 +749,11 @@ private theorem placeEval_unboxShift {Γ : LftCtx} {v : Value} {Ω : Env}
       obtain ⟨ρ', hρ', hpe⟩ :=
         ih (ρ ++ [PathElem.field _]) (by rw [boxShift_append, hρ])
       exact ⟨ρ', hρ', PlaceEval.fieldAdt hv hlookup hP hpe⟩
+  | fieldVariants hv hlookup hP _ ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.field _]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', PlaceEval.fieldVariants hv hlookup hP hpe⟩
 
 theorem wf_consAnon_unbox {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon (.box v) Ω)) :
@@ -912,6 +919,7 @@ private theorem varShift_read_input {name : String} {v : Value} {Ω : Env}
       | shrLoan he0 _ _ => simp at he0
       | fieldTuple he0 _ _ _ => simp at he0
       | fieldAdt he0 _ _ _ => simp at he0
+      | fieldVariants he0 _ _ _ => simp at he0
       | resLoan he0 | activatedResLoan he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
   | succ i =>
       rw [consAnon_envRead_succ] at h

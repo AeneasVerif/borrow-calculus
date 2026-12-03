@@ -201,6 +201,53 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
           (Finset.union_subset_union
             (Finset.union_subset_union hΛ subset_rfl) subset_rfl))
       htyped
+  case variants =>
+    intro Α Λ' v v' T T_d n τs τs' vs vs' V V' σ hv hv' hT hlenτ harity hτs hVV hV' hnone hincl
+      hlenμ hμ hσ hlnew hcnew hlen hsubs ih Λ hΛ
+    subst v
+    subst v'
+    exact .variants rfl rfl hT hlenτ harity hτs hVV hV' hnone hincl hlenμ hμ hσ hlnew hcnew hlen
+      (fun k hk =>
+        ih k hk
+          ((Λ ∪ (Value.tuple (vs.take k ++ vs.drop (k + 1))).loanSet) ∪
+            (Value.tuple (vs'.take k)).loanSet)
+          (Finset.union_subset_union
+            (Finset.union_subset_union hΛ subset_rfl) subset_rfl))
+  case consVariants =>
+    intro Α Λ' v v' T T_d n τs vs vs' V hv hv' hT hn hV hnone hlen hsubs ih Λ hΛ
+    subst v
+    subst v'
+    exact .consVariants rfl rfl hT hn hV hnone hlen
+      (fun k hk =>
+        ih k hk
+          ((Λ ∪ (Value.tuple (vs.take k ++ vs.drop (k + 1))).loanSet) ∪
+            (Value.tuple (vs'.take k)).loanSet)
+          (Finset.union_subset_union
+            (Finset.union_subset_union hΛ subset_rfl) subset_rfl))
+  case variantsCons =>
+    intro Α Λ' v v' T T_d n τs vs vs' V hv hv' hT hn hV hlen hsubs ih Λ hΛ
+    subst v
+    subst v'
+    exact .variantsCons rfl rfl hT hn hV hlen
+      (fun k hk =>
+        ih k hk
+          ((Λ ∪ (Value.tuple (vs.take k ++ vs.drop (k + 1))).loanSet) ∪
+            (Value.tuple (vs'.take k)).loanSet)
+          (Finset.union_subset_union
+            (Finset.union_subset_union hΛ subset_rfl) subset_rfl))
+  case variantsAdt =>
+    intro Α Λ' v v' T T_d n τs τs' αs' σ vs vs' V hv hv' hlenτ hcompat hlen hsubs hT hα hn hσ
+      htyped ih Λ hΛ
+    subst v
+    subst v'
+    exact .variantsAdt rfl rfl hlenτ hcompat hlen
+      (fun k hk =>
+        ih k hk
+          ((Λ ∪ (Value.tuple (vs.take k ++ vs.drop (k + 1))).loanSet) ∪
+            (Value.tuple (vs'.take k)).loanSet)
+          (Finset.union_subset_union
+            (Finset.union_subset_union hΛ subset_rfl) subset_rfl))
+      hT hα hn hσ htyped
   case symbolicElim =>
     intros
     exact .symbolicElim (by assumption) (by assumption)
@@ -261,6 +308,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case tuple => intros; trivial
   case mutBorrow => intros; trivial
   case adt => intros; trivial
+  case variants => intros; trivial
   case deadMutBorrow => intros; trivial
   case cyclicMutLoan => intros; trivial
   case cyclicMutBorrow => intros; trivial
@@ -359,6 +407,26 @@ theorem SharedSubtypeVT.adtOld {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v
     SharedSubtypeVT D Δ Γ v τ := by
   subst hτf
   refine .adt hv hτ hd hlenα hlenτ hcompat hn rfl
+    (by simpa only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.length_map] using hlen)
+    fun k hk => ?_
+  have h := hfields k hk (by grind)
+  simpa only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem_map] using h
+
+/-- `SharedSubtype-Variants-Adt` with the field premises stated over the instantiated
+    field types `T_d.fieldTypes n αs' τs'` (as `SharedSubtypeVT.adtOld`). -/
+theorem SharedSubtypeVT.variantsAdtOld {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v : Value} {τ : BC.Ty} {T : String} {T_d : BC.TypeDecl} {n : Nat} {τs : List BC.Ty}
+    {V : List (Option (List BC.Ty))}
+    {αs' : List (Option Lifetime)} {τs' τf : List BC.Ty} {vs : List Value}
+    (hv : v = .variants T n τs vs V) (hτ : τ = .adt T (αs'.map BC.LftVar.ofOpt) τs')
+    (hd : D.HasTypeDecl T T_d) (hlenα : αs'.length = T_d.lifetimes.length)
+    (hlenτ : τs.length = τs'.length) (hcompat : ∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j])
+    (hn : n < T_d.constructors.length) (hτf : T_d.fieldTypes n αs' τs' = τf)
+    (hlen : vs.length = τf.length)
+    (hfields : ∀ k (hk : k < vs.length) (hk' : k < τf.length), SharedSubtypeVT D Δ Γ vs[k] τf[k]) :
+    SharedSubtypeVT D Δ Γ v τ := by
+  subst hτf
+  refine .variantsAdt hv hτ hd hlenα hlenτ hcompat hn rfl
     (by simpa only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.length_map] using hlen)
     fun k hk => ?_
   have h := hfields k hk (by grind)

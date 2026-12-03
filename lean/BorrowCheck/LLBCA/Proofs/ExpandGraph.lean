@@ -154,6 +154,24 @@ theorem Value.Expand.expandFn (s : SymbolicId) (b : Bool) {D : BC.DeclCtx} {Δ :
           rw [if_neg Bool.false_ne_true]
           exact .adt rfl rfl (bc_expands s b (fun τ hτ => (hτs τ hτ).closed))
             (by simp only [List.length_map]) (hlist vs (by simp only [Value.adt.sizeOf_spec]; omega) hws)
+  | variants T n τs vs V =>
+      obtain ⟨hnone, ⟨T_d, -, -, hV, -⟩, hws⟩ := hw
+      have hc := hV.closed
+      simp only [BC.Ty.Closed, BC.Ty.ClosedIn, BC.Variants.LC_iff] at hc
+      rw [Value.expandFn]
+      refine .variants rfl rfl (by simp only [List.length_map])
+        (hlist vs (by simp only [Value.variants.sizeOf_spec]; omega) hws) (by simp)
+        (fun m => ?_) (fun m υs υs' h => ?_) (fun m υs υs' h k hk hk' => ?_)
+      · rw [BC.Variants.lookup_map_optMap_eq_none]
+      · obtain ⟨υs₀, h₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp h.2
+        obtain rfl := Option.some.inj (h.1.symm.trans h₀)
+        simp
+      · obtain ⟨υs₀, h₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp h.2
+        obtain rfl := Option.some.inj (h.1.symm.trans h₀)
+        simp only [List.getElem_map]
+        exact BC.Ty.Expand.expandFn s b _ (BC.Ty.ClosedIn.toLCv
+          (hc.2 _ (BC.Variants.mem_set_of_lookup_none hnone (BC.Variants.lookup_mem h₀)) _
+            (List.getElem_mem hk)))
   | bot ov τ =>
       cases ov with
       | none => rw [Value.expandFn]; exact .botNone rfl rfl

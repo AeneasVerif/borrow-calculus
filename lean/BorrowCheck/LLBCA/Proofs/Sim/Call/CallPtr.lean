@@ -114,6 +114,11 @@ private theorem BC.Ty.fullLifetimes_substSymbolicIds (σ : SymbolicId → Symbol
   | symbolic s l => simp only [BC.Ty.substSymbolicIds, BC.Ty.fullLifetimes]
   | ifThenElse s a b iha ihb =>
       simp only [BC.Ty.substSymbolicIds, BC.Ty.fullLifetimes, iha, ihb]
+  | variants T τs V _ ihV =>
+      rw [BC.Ty.substSymbolicIds_variants, BC.Ty.fullLifetimes_variants,
+        BC.Ty.fullLifetimes_variants, BC.Variants.unionMap_map_optMap]
+      congr 1
+      exact BC.Variants.unionMap_congr (fun υs hυs => hlist υs (ihV υs hυs))
 
 private theorem BC.Ty.substSymbolicIds_eq_fnPtr {ν : SymbolicId → SymbolicId} {X : BC.Ty}
     {n : Nat} {C : List BC.LftVarConstraint} {τs : List BC.Ty} {τ : BC.Ty}
@@ -122,7 +127,7 @@ private theorem BC.Ty.substSymbolicIds_eq_fnPtr {ν : SymbolicId → SymbolicId}
   cases X with
   | fnPtr n' C' τs' τ' => exact ⟨n', C', τs', τ', rfl⟩
   | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan
-  | box | adt | cons | bot | symbolic | ifThenElse =>
+  | box | adt | cons | bot | symbolic | ifThenElse | variants =>
       simp [BC.Ty.substSymbolicIds] at h
 
 /-- The LLBCα values whose BC view is a function-pointer type: function pointers
@@ -155,7 +160,8 @@ private theorem Value.toBC_eq_fnPtr :
   | .activatedResLoan .., _, _, _, _, h | .cyclicResLoan true .., _, _, _, _, h | .box _, _, _, _, _, h
   | .adt _ _ true .., _, _, _, _, h | .adt _ _ false (some _) .., _, _, _, _, h
   | .adt _ _ false none .., _, _, _, _, h | .bot .., _, _, _, _, h
-  | .ifThenElse _ true .., _, _, _, _, h | .ifThenElse _ false .., _, _, _, _, h => by
+  | .ifThenElse _ true .., _, _, _, _, h | .ifThenElse _ false .., _, _, _, _, h
+  | .variants .., _, _, _, _, h => by
       simp [Value.toBC] at h
 
 /-- A copy is never a loan. -/
@@ -173,7 +179,8 @@ private theorem Copy.not_loan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow _ hv' => subst hv'; simp
   | tuple _ hv' => subst hv'; simp
   | adt _ hv' _ _ _ => subst hv'; simp
-  | shrLoan _ _ ih | virtualMutLoanSkip _ _ ih | fakeMutLoanSkip _ _ ih
+  | adtVariants _ hv' => subst hv'; simp
+  | shrLoan _ _ ih | variantsSkip _ _ ih | virtualMutLoanSkip _ _ ih | fakeMutLoanSkip _ _ ih
   | activatedResBorrowSkip _ _ ih | activatedResLoanSkip _ _ ih | botSkip _ _ ih
   | deadMutBorrowSkip _ _ ih | deadShrBorrowSkip _ _ ih
   | ifThenElseSkip _ _ ih => exact ih
@@ -229,7 +236,8 @@ theorem callPtr_operand_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           | lit hv | var hv | tuple hv | adt hv | mutBorrow hv | deadMutBorrow hv
           | cyclicMutBorrow hv | shrBorrow hv | deadShrBorrow hv | resBorrow hv
           | activatedResBorrow hv | cyclicResBorrow hv | activatedResLoan hv | box hv | bot hv
-          | fakeMutLoan hv | cyclicMutLoan hv | shrLoan hv | ifThenElse hv | fnPtr hv => cases hv
+          | fakeMutLoan hv | cyclicMutLoan hv | shrLoan hv | ifThenElse hv | fnPtr hv
+          | variants hv => cases hv
       | copy _ _ hc _ => exact hcopy hc
       | lit _ hv _ | literalValue _ hv _ | tuple _ hv | cons _ hv => cases hv
     · subst he
@@ -698,7 +706,15 @@ private theorem allValid_noLifetimeFor :
   refine BC.Ty.induct_open (motive := fun τ => ∀ {Γ : BC.LftCtx},
       τ.ValidLifetimes Γ → τ.ClosedIn [] → τ.NoLifetimeFor Γ) ?lit ?var ?mutBorrow
     ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr
-    ?symbolic ?ifThenElse
+    ?symbolic ?ifThenElse ?variants
+  case variants =>
+    intro T τs V _ ihV Γ hv hc
+    simp only [BC.Ty.ClosedIn] at hc
+    exact .variants rfl fun n υs hn k hk =>
+      ihV υs (BC.Variants.lookup_mem hn) _ (List.getElem_mem hk)
+        (BC.Ty.ValidLifetimes_variants.mp hv υs (BC.Variants.lookup_mem hn) _
+          (List.getElem_mem hk))
+        (BC.Variants.LC_iff.mp hc.2 υs (BC.Variants.lookup_mem hn) _ (List.getElem_mem hk))
   case lit => intro _ _ _ _; exact .lit rfl
   case var => intro _ _ _ _; exact .var rfl
   case bot => intro _ _ _ _ _; exact .bot rfl
@@ -1109,6 +1125,19 @@ private theorem Value.HardCovered.of_write_noHard {D : BC.DeclCtx} {Δ : TyVarCt
               simpa only [Value.childAt, List.getElem?_set_ne hji] using h
           | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at h)
         (fun hc => ih hw' hc)
+  | @fieldVariants _ _ _ _ _ _ _ _ _ _ i _ _ hv hi hP hout hw ih =>
+      intro hw' hn
+      subst hv hP hout
+      have hlt := (List.getElem?_eq_some_iff.mp hi).1
+      exact Value.HardCovered.noHard_step hn id (e := .field i) hi
+        (by simp only [Value.childAt, List.getElem?_set_self hlt])
+        (fun e' c'' h he => by
+          cases e' with
+          | field j =>
+              have hji : i ≠ j := fun hij => he (by rw [hij])
+              simpa only [Value.childAt, List.getElem?_set_ne hji] using h
+          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at h)
+        (fun hc => ih hw' hc)
 
 /-- **BC→LLBCα simulation of `Eval-CallPtr`**, reduced to the simulation of
     `Eval-Call`: the pointer operand is evaluated in `Γ`, a fresh `γ` is put below the
@@ -1394,11 +1423,13 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
               rw [← hframes₁]
               exact hframeR.trans hframefin
           | abort hs | nop hs | «return» hs | «break» hs | «continue» hs | assign hs | free hs
-          | switchBranch hs | switchFallback hs | «match» hs | loopOutOfFuel hs | loopContinue hs
+          | switchBranch hs | switchFallback hs | «match» hs | matchVariants hs | loopOutOfFuel hs
+          | loopContinue hs
           | loopExit hs | callPtrOutOfFuel hs | callPtrBodyReturn hs | callPtrBodyStop hs
           | switchSymbolic hs | assignAbort hs => cases hs
   | assign he | abort he | nop he | «return» he | «break» he | «continue» he | free he
-  | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+  | switch he | switchSymbolic he | matchCons he | matchAdt he | matchVariants he | loop he
+  | call he =>
       cases he
 
 end BorrowCheck.LLBCA.Call

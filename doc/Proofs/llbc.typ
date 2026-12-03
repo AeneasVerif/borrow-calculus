@@ -300,6 +300,15 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
         $#vadt($Tau$, $n$, $#ov($tau'_j$)$, $#ov($w_k$)$)$)$,
     ) $,
     $ #nrule(
+      name: [ToLLBC-Variants],
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
+        quad #ov($v_k$).#kw("length") = #ov($w_k$).#kw("length")$,
+      $forall j. quad #jcompat($cal(D)$, $#inst($tau_j$)$, $tau'_j$)
+        quad forall k. quad #toLLBC($v_k$, $w_k$)$,
+      $#toLLBC($#avvariants($Tau$, $n$, $#ov($tau_j$)$, $#ov($v_k$)$, $V$)$,
+        $#vadt($Tau$, $n$, $#ov($tau'_j$)$, $#ov($w_k$)$)$)$,
+    ) $,
+    $ #nrule(
       name: [ToLLBC-Bottom-None],
       $#jcompat($cal(D)$, $#inst($tau$)$, $tau'$)$,
       $#toLLBC($#avbot($#pnone$, $tau$)$, $#vbot($tau'$)$)$,

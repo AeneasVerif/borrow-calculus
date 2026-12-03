@@ -73,7 +73,7 @@ theorem Value.expand_eq_mutLoan {s : SymbolicId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | box =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | adt =>
+  | adt | variants =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | bot ow' τ' =>
       cases ow' with
@@ -136,7 +136,7 @@ theorem Value.expand_eq_cyclicMutLoan {s : SymbolicId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | box =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | adt =>
+  | adt | variants =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | bot ow' τ' =>
       cases ow' with
@@ -200,7 +200,7 @@ theorem Value.expand_eq_mutBorrow {s : SymbolicId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | box =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | adt =>
+  | adt | variants =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | bot ow' τ' =>
       cases ow' with
@@ -266,7 +266,7 @@ theorem Value.expand_eq_cyclicMutBorrow {s : SymbolicId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | box =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | adt =>
+  | adt | variants =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | bot ow' τ' =>
       cases ow' with
@@ -332,7 +332,7 @@ theorem Value.expand_eq_resLoan {s : SymbolicId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | box =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | adt =>
+  | adt | variants =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | bot ow' τ' =>
       cases ow' with
@@ -397,7 +397,7 @@ theorem Value.expand_eq_resBorrow {s : SymbolicId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | box =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | adt =>
+  | adt | variants =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | bot ow' τ' =>
       cases ow' with
@@ -461,7 +461,7 @@ theorem Value.expand_eq_cyclicResLoan {s : SymbolicId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | box =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | adt =>
+  | adt | variants =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | bot ow' τ' =>
       cases ow' with
@@ -526,7 +526,7 @@ theorem Value.expand_eq_cyclicResBorrow {s : SymbolicId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | box =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | adt =>
+  | adt | variants =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | bot ow' τ' =>
       cases ow' with
@@ -589,7 +589,7 @@ theorem Value.expand_eq_shrBorrow {s : SymbolicId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | box =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | adt =>
+  | adt | variants =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | bot ow' τ' =>
       cases ow' with
@@ -651,7 +651,7 @@ theorem Value.expand_eq_shrLoan {s : SymbolicId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | box =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | adt =>
+  | adt | variants =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | bot ow' τ' =>
       cases ow' with
@@ -711,7 +711,7 @@ theorem Value.expand_eq_lit {s : SymbolicId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | box =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | adt =>
+  | adt | variants =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | bot ow' τ' =>
       cases ow' with
@@ -777,7 +777,7 @@ theorem Value.expand_eq_ifThenElse {s : SymbolicId} {c : Bool} {y : Value}
       simp only [Value.expandFn, reduceCtorEq] at h
   | box =>
       simp only [Value.expandFn, reduceCtorEq] at h
-  | adt =>
+  | adt | variants =>
       simp only [Value.expandFn, reduceCtorEq] at h
   | bot ow' τ' =>
       cases ow' with
@@ -996,6 +996,15 @@ theorem PlaceEval.expandFn {s : SymbolicId} {c : Bool} {Γ : LftCtx} {Ω : Env}
       rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) hc] at hih
       simp only [Value.expandFn]
       exact .fieldAdt rfl (by simp only [List.getElem?_map, hget, Option.map_some]) rfl hih
+  | fieldVariants hv hget hP hin ih =>
+      subst hv; subst hP
+      rename_i π₀ π₁ υ_f w₀ T n τs υs V f Q k₀
+      have hc : (Value.variants T n τs υs V).childAt (.field f) = some υ_f := by
+        simp only [Value.childAt, hget]
+      have hih := ih (hr.step hc)
+      rw [Env.trPath_step hr (fun _ _ _ _ he => by cases he) hc] at hih
+      simp only [Value.expandFn]
+      exact .fieldVariants rfl (by simp only [List.getElem?_map, hget, Option.map_some]) rfl hih
 
 /-! ### Identifiers -/
 
@@ -1336,6 +1345,33 @@ theorem Value.expand_eq_adt {s : SymbolicId} {c : Bool} {y : Value} {T : String}
       | some u => simp only [Value.expandFn, reduceCtorEq] at h
   | _ => simp only [Value.expandFn, reduceCtorEq] at h
 
+theorem Value.expand_eq_variants {s : SymbolicId} {c : Bool} {y : Value} {T : String}
+    {n : Nat} {τs : List BC.Ty} {vs : List Value} {V : List (Option (List BC.Ty))}
+    (h : y.expandFn s c = .variants T n τs vs V)
+    (hy : ∀ b w τ_i_0 τ, y ≠ .ifThenElse s b w τ_i_0 τ) :
+    ∃ vs₀ V₀, y = .variants T n τs vs₀ V₀ ∧ vs = vs₀.map (Value.expandFn s c) := by
+  cases y with
+  | variants T' n' τs' ws V' =>
+      simp only [Value.expandFn, Value.variants.injEq] at h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h
+      exact ⟨ws, V', rfl, rfl⟩
+  | ifThenElse s' b' w' τ'_i_0 τ' =>
+      have hs : s ≠ s' := fun he => hy b' w' τ'_i_0 τ' (he ▸ rfl)
+      simp only [Value.expandFn, hs, ↓reduceIte, reduceCtorEq] at h
+  | deadMutBorrow α' τ'_p_0 p' τ'_c_0 q' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
+  | deadShrBorrow α' τ'₀ τ' ow' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
+  | bot ow' τ' =>
+      cases ow' with
+      | none => simp only [Value.expandFn, reduceCtorEq] at h
+      | some u => simp only [Value.expandFn, reduceCtorEq] at h
+  | _ => simp only [Value.expandFn, reduceCtorEq] at h
+
 /-- Place evaluation from a value can first step through the conditionals guarded
     by `s` at its root. -/
 theorem PlaceEval.stripGuard_lift {Γ : LftCtx} {Ω : Env} (s : SymbolicId) (y : Value) :
@@ -1545,6 +1581,16 @@ theorem PlaceEval.of_expand {s : SymbolicId} {c : Bool} {Γ : LftCtx} {Ω : Env}
       obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp hget
       obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.field _]) rfl
       exact ⟨w, πe₀, hl (by rw [hy₀]; exact .fieldAdt rfl hu rfl hp), hw, hng⟩
+  | fieldVariants hv hget hP hin ih =>
+      intro π y hx
+      subst hv hP
+      obtain ⟨π₁, hl⟩ := PlaceEval.stripGuard_lift (Γ := Γ) (Ω := Ω) s y π
+      rw [← Value.expand_stripGuard] at hx
+      obtain ⟨vs₀, V₀, hy₀, rfl⟩ := Value.expand_eq_variants hx.symm (Value.stripGuard_ne s y)
+      rw [List.getElem?_map] at hget
+      obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp hget
+      obtain ⟨w, πe₀, hp, hw, hng⟩ := ih (π := π₁ ++ [PathElem.field _]) rfl
+      exact ⟨w, πe₀, hl (by rw [hy₀]; exact .fieldVariants rfl hu rfl hp), hw, hng⟩
 
 theorem Env.WellFormed.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {allowDead : Bool} (hwf : Env.WellFormed D Δ Γ Ω allowDead) {Γv : LftCtx}
@@ -1765,7 +1811,7 @@ private theorem toBorrowCurrent_eq_some_iff {v v_c : Value} {ℓ : LoanId} :
   | mutBorrow | cyclicMutBorrow => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow, eq_comm]
   | resLoan | cyclicResLoan => simp [Value.toBorrowCurrent, eq_comm]
   | lit | fnPtr | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | virtualMutLoan
-  | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
+  | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | variants | bot
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow | ifThenElse =>
       simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
 
@@ -1779,7 +1825,7 @@ private theorem toMutOrCyclicLoan_eq_some_iff {v : Value} {ℓ : LoanId} :
   | mutLoan | cyclicMutLoan | resLoan | cyclicResLoan =>
       simp [Value.toMutOrCyclicLoan, eq_comm]
   | lit | fnPtr | var | tuple | mutBorrow | deadMutBorrow | cyclicMutBorrow | virtualMutLoan
-  | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
+  | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | variants | bot
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow | ifThenElse =>
       simp [Value.toMutOrCyclicLoan]
 

@@ -75,7 +75,8 @@ theorem CyclicRepr.currentViewSpine
       exact ⟨w, rfl, h⟩
   | cons e Pi ih =>
       cases v with
-      | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+      | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
+      | cyclicResBorrow =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
       | box v =>
@@ -136,7 +137,7 @@ theorem CyclicRepr.currentViewSpine
       | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs | deadMutBorrow α τ_p τ_c v
       | cyclicMutLoan vis ℓ Α_c α τ_f τs | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v
       | virtualMutLoan α₀ α v τ_f τs | shrBorrow ℓ α₀ τ₀ α τ
-      | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ | fnPtr =>
+      | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ | fnPtr | variants =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
 
@@ -166,7 +167,8 @@ theorem CyclicRepr.spine_image
   | resLoan hv hP hr ih | cyclicResLoan hv hP hr ih
   | activatedResLoan hv hP hr ih | activatedResBorrow hv hP hr ih
   | cyclicMutBorrow hv hP hr ih
-  | virtualMutLoan hv hP hr ih | bot hv hP hr ih | deadShrBorrow hv hP hr ih | deadMutBorrow hv hP hr ih =>
+  | virtualMutLoan hv hP hr ih | bot hv hP hr ih | deadShrBorrow hv hP hr ih
+  | deadMutBorrow hv hP hr ih =>
       subst_vars
       cases hs
   | derefBox hv hP hr ih =>
@@ -233,6 +235,9 @@ theorem CyclicRepr.spine_image
           exact ih hrel hs hs'
             (image_at (BC.Ty.cons.inj heq).2.2.2 hget hc)
             (CyclicRepr.SpineVis.of_lookup hsv hget hc)
+  | fieldVariants hv hget hP hr ih =>
+      subst_vars
+      cases hs
 
 /-- Equality of the whole source image survives the original current-spine
     write. The hypothesis is deliberately not inferred from CyclicRepr:
@@ -348,6 +353,9 @@ theorem CyclicRepr.write_current_image
             (CyclicRepr.SpineVis.of_lookup hsv hget hc)
           refine ⟨_, .fieldAdt rfl hc rfl rfl hw', ?_⟩
           simp only [Value.toBC, List.map_set, hm, heq']
+  | fieldVariants hv hget hP hout hinner ih =>
+      subst_vars
+      cases hs
 
 theorem Env.InitialViews.bindingImages
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

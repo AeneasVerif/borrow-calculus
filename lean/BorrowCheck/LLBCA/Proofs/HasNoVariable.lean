@@ -25,6 +25,8 @@ def Ty.hasNoVariable : Ty → Prop
   | .fnPtr _ _ τs τ => (∀ τ' ∈ τs, τ'.hasNoVariable) ∧ τ.hasNoVariable
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => τ₀.hasNoVariable ∧ τ₁.hasNoVariable
+  | .variants _ τs V =>
+      (∀ τ ∈ τs, τ.hasNoVariable) ∧ ∀ υs, some υs ∈ V → ∀ υ ∈ υs, υ.hasNoVariable
 
 end BorrowCheck.BC
 

@@ -47,7 +47,7 @@ theorem Value.eq_fnPtr_of_eraseCyclicSets {v : Value} {f : String}
       | some w => simp [Value.eraseCyclicSets] at h
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-  | resLoan | activatedResLoan | cyclicResLoan | box | ifThenElse | adt =>
+  | resLoan | activatedResLoan | cyclicResLoan | box | ifThenElse | adt | variants =>
       simp [Value.eraseCyclicSets] at h
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov =>
       cases ov with
@@ -216,6 +216,14 @@ private theorem Forgettable.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarC
   case fakeMutLoanRight => intros; trivial
   case shrLoanRight => intros; trivial
   case adt => intros; trivial
+  case variants => intros; trivial
+  case consVariants | variantsCons | variantsAdt => intros; trivial
+  case variants =>
+      intro Α inside v T n τs vs V hv hf hbc ih v' he
+      subst hv
+      obtain ⟨us, rfl, hus⟩ := Value.eq_variants_of_eraseCyclicSets he
+      obtain ⟨hlen, hget⟩ := Values.eraseCyclicSets_eq_getElem hus
+      exact .variants rfl (fun k hk => ih k (by omega) _ (hget k hk (by omega))) hbc
   case resLoan => intros; trivial
   case resBorrow => intros; trivial
   case cyclicResLoan => intros; trivial
@@ -594,6 +602,34 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
         (fun k hk => by
           have := ih k (by omega) _ (hget k hk (by omega))
           simpa using this)
+  | variants hv hτ hd hlenτ hcompat hV' hlk hlen _ hσ hlenm hcm ih =>
+      intro v' he
+      subst hv
+      obtain ⟨us, rfl, hus⟩ := Value.eq_variants_of_eraseCyclicSets he
+      obtain ⟨hlen', hget⟩ := Values.eraseCyclicSets_eq_getElem hus
+      exact .variants rfl hτ hd hlenτ hcompat hV' hlk (by omega)
+        (fun k hk => ih k (by omega) _ (hget k hk (by omega))) hσ hlenm hcm
+  | consVariants hv hτ hd hlenτ hcompat hV' hlk hlen _ hσ hlenm hcm ih =>
+      intro v' he
+      subst hv
+      obtain ⟨us, rfl, hus⟩ := Value.eq_adt_of_eraseCyclicSets he
+      obtain ⟨hlen', hget⟩ := Values.eraseCyclicSets_eq_getElem hus
+      exact .consVariants rfl hτ hd hlenτ hcompat hV' hlk (by omega)
+        (fun k hk => ih k (by omega) _ (hget k hk (by omega))) hσ hlenm hcm
+  | variantsAdt hv hτ hd hlenα hlenτ hcompat hn hσ hlen _ ih =>
+      intro v' he
+      subst hv
+      obtain ⟨us, rfl, hus⟩ := Value.eq_variants_of_eraseCyclicSets he
+      obtain ⟨hlen', hget⟩ := Values.eraseCyclicSets_eq_getElem hus
+      exact .variantsAdt rfl hτ hd hlenα hlenτ hcompat hn hσ (by omega)
+        (fun k hk => ih k (by omega) _ (hget k hk (by omega)))
+  | variantsCons hv hτ hlenτ hcompat hlen _ ih =>
+      intro v' he
+      subst hv
+      obtain ⟨us, rfl, hus⟩ := Value.eq_variants_of_eraseCyclicSets he
+      obtain ⟨hlen', hget⟩ := Values.eraseCyclicSets_eq_getElem hus
+      exact .variantsCons rfl hτ hlenτ hcompat (by omega)
+        (fun k hk => ih k (by omega) _ (hget k hk (by omega)))
 
 /-- Shared subtyping of an LLBCα value only depends on it up to the stored cyclic
     sets. -/
@@ -868,6 +904,27 @@ private theorem Value.WellFormed.enlarge_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {�
           have hcs : sizeOf vs[i] < n := by
             have := List.sizeOf_lt_of_mem (List.getElem_mem hi')
             simp only [Value.adt.sizeOf_spec] at hsize
+            omega
+          refine ih hcs (Values.WellFormed.get hwfs i hi') (hget i hi hi')
+            (hh.child (e := .field i) (by simp [Value.childAt, List.getElem?_eq_getElem hi'])
+              (by simp [Value.childAt, List.getElem?_eq_getElem hi]) (fun P => ?_))
+          simp only [Value.alphaAt, List.getElem?_eq_getElem hi']
+    | variants T k τs vs V =>
+        simp only [Value.eraseCyclicSets] at he
+        obtain ⟨us, rfl, hus⟩ := Value.eq_variants_of_eraseCyclicSets he
+        obtain ⟨hlen, hget⟩ := Values.eraseCyclicSets_eq_getElem hus
+        obtain ⟨hVk, ⟨T_d, hd, hk, hbc, hfields⟩, hwfs⟩ := hwf
+        refine ⟨hVk, ⟨T_d, hd, hk, hbc, fun τf hτf => ?_⟩, ?_⟩
+        case refine_1 =>
+          obtain ⟨hl, hcompat⟩ := hfields τf hτf
+          refine ⟨by omega, fun i hi hi' => ?_⟩
+          exact (hcompat i (by omega) hi').of_eraseCyclicSets (hget i hi (by omega))
+        case refine_2 =>
+          refine Values.WellFormed.of_getElem (fun i hi => ?_)
+          have hi' : i < vs.length := by omega
+          have hcs : sizeOf vs[i] < n := by
+            have := List.sizeOf_lt_of_mem (List.getElem_mem hi')
+            simp only [Value.variants.sizeOf_spec] at hsize
             omega
           refine ih hcs (Values.WellFormed.get hwfs i hi') (hget i hi hi')
             (hh.child (e := .field i) (by simp [Value.childAt, List.getElem?_eq_getElem hi'])
@@ -1206,6 +1263,9 @@ theorem Value.eraseCyclicSets_eraseHidden :
       simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets,
         Value.eraseCyclicSets_eraseHidden v]
   | .adt _ _ _ _ _ vs => by
+      simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets,
+        Values.eraseCyclicSets_eraseHidden vs]
+  | .variants _ _ _ vs _ => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets,
         Values.eraseCyclicSets_eraseHidden vs]
   | .bot (some v) _ | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) => by

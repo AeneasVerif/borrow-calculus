@@ -15,18 +15,19 @@ namespace BorrowCheck.LLBCA
 
 theorem PlaceEval.sharedPreparationChild_adt
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {v child : Value}
-    {Q : Projs} {e : PathElem} {T : String} {n : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty} {vs : List Value}
-    (hp : PlaceEval Γ Ω pre v Q .immut (.adt T n cons αs τs vs) π)
+    {Q : Projs} {e : PathElem} {T : String} {n : Nat} {out : Value}
+    (hp : PlaceEval Γ Ω pre v Q .immut out π) (hleaf : out.ConsLeaf T n)
     (he : v.sharedPreparationChild = some (e, child)) :
-    PlaceEval Γ Ω (pre ++ [e]) child Q .immut (.adt T n cons αs τs vs) π := by
+    PlaceEval Γ Ω (pre ++ [e]) child Q .immut out π := by
   cases hp with
   | ifThenElse hv hp =>
       subst hv
       simp only [Value.sharedPreparationChild, Value.preparationChild, reduceCtorEq] at he
   | base hQ hv =>
       subst hv
-      simp only [Value.sharedPreparationChild, Value.preparationChild, reduceCtorEq] at he
+      rcases hleaf with ⟨cons, αs, τs, vs, rfl⟩ | ⟨τs, vs, V, rfl⟩
+      · simp only [Value.sharedPreparationChild, Value.preparationChild, reduceCtorEq] at he
+      · simp only [Value.sharedPreparationChild, Value.preparationChild, reduceCtorEq] at he
   | enterSharedLoan hv hk hp | enterFakeMutLoan hv hp | enterVirtualMutLoan hv hk hp
   | enterDeadMutBorrow hv hp | enterDeadShrBorrow hv hp | enterVirtualBottom hv hp
   | enterActivatedResLoan hv hp | enterActivatedResBorrow hv hp =>
@@ -38,7 +39,7 @@ theorem PlaceEval.sharedPreparationChild_adt
   | derefBox hv hQ hp | derefMutBorrow hv hQ hk hp
   | derefMutBorrowDerefCapa hv hQ hk hle hp | derefShrBorrow hv hl hk hp
   | cyclicMutLoan hv hb hp | fieldTuple hv hi hQ hp | fieldAdt hv hi hQ hp
-  | enterReservedLoan hv hk hp | cyclicResBorrow hv hQ hk hl hp =>
+  | fieldVariants hv hi hQ hp | enterReservedLoan hv hk hp | cyclicResBorrow hv hQ hk hl hp =>
       subst hv
       simp only [Value.sharedPreparationChild, Value.preparationChild, reduceCtorEq] at he
 
@@ -225,11 +226,12 @@ theorem EnvRead.prepare_pending_current_constructor
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
     | enterSharedLoan hv | enterFakeMutLoan hv | enterVirtualMutLoan hv
     | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
-    | cyclicMutLoan hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv
+    | cyclicMutLoan hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv | fieldVariants hv
     | enterActivatedResLoan hv | enterActivatedResBorrow hv | ifThenElse hv => cases hv
   have hrchild := hr.append (Read.resLoan rfl rfl (.base rfl rfl))
   obtain ⟨Ω', w, hprep, hr', hnew, hi, heq⟩ :=
-    Call.prepare_shared_constructor_supported hinv hpc hrchild hT hc₀
+    Call.prepare_shared_constructor_supported hinv hpc (Or.inl ⟨_, _, _, _, rfl⟩) hrchild hT
+      hc₀
   have hwc := hc₀.wellFormed hwf.declsWf hvw.2.2.2.1
   obtain ⟨hbelow, htarget, hlife⟩ :=
     hcurrent.constructor_common_refinement_of_subtype hwf.declsWf hT hc

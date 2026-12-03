@@ -1,0 +1,16 @@
+/- The function `main` borrow-checks. -/
+import BorrowCheck.Tests.Borrowck.BorrowckFieldSensitivityRpass.Crate
+import BorrowCheck.BC.Tactics.WellFormed
+import BorrowCheck.Tests.Borrowck.BorrowckFieldSensitivityRpass.Proofs.Lemmas
+
+namespace BorrowCheck.Tests.Borrowck.BorrowckFieldSensitivityRpass
+
+open BorrowCheck.BC.Tactics
+
+set_option maxHeartbeats 40000000 in
+theorem borrowChecks_main' (ext : Externals) :
+    ∀ hwf : Fn.main.WellFormed (decls ext), Fn.main.BorrowChecks (decls ext) hwf := by
+  bc_function
+  bc_run
+
+end BorrowCheck.Tests.Borrowck.BorrowckFieldSensitivityRpass

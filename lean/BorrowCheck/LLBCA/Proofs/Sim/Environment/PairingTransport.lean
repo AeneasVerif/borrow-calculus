@@ -22,7 +22,7 @@ theorem Env.WellFormed.forgettable_of_crlCurrent_subtype
     (hs : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC) :
     Forgettable D Δ Γ ∅ true target := by
   obtain ⟨Α, hloan⟩ := h.wellFormed_read hr
-  have hf := (h.crlCurrentForgettable hr).toBC hloan.2.2.2.1
+  have hf := (h.crlCurrentForgettable hr).toBC hloan.2.2.2.1 h.declsWf
   exact Forgettable.of_toBC_inside h.declsWf hw hval rfl
     (BC.Forgettable.of_subtypeRecCS hs hf)
 

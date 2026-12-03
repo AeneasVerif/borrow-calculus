@@ -80,6 +80,10 @@ theorem Ty.openLft_shiftLft_comm (a : List (Option Lifetime)) (τ : Ty) :
         LftVar.openLft_shift hc1]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro c k hc; simp only [Ty.shiftLft, Ty.open, ih₀ hc, ih₁ hc]
+  | variants T τs V ihτ ihV =>
+      intro c k hc
+      rw [Ty.shiftLft_variants, Ty.open_variants, Ty.open_variants, Ty.shiftLft_variants,
+        hlist τs ihτ hc, Variants.map_optMap_comm fun υs hυs => hlist υs (ihV υs hυs) hc]
 
 /-! ### Instantiation -/
 
@@ -216,6 +220,15 @@ private theorem Ty.openLft_substDecl_closedIn (T_d : TypeDecl) (a : List (Option
       intro A k αs τs h hk
       simp only [Ty.ClosedIn] at h
       simp only [Ty.substDecl, Ty.open, ih₀ A k αs τs h.1 hk, ih₁ A k αs τs h.2 hk]
+  | variants U fs V ihf ihV =>
+      intro A k αs τs h hk
+      simp only [Ty.ClosedIn] at h
+      rw [Ty.substDecl_variants, Ty.open_variants, Ty.substDecl_variants,
+        hlist fs ihf A k αs τs h.1 hk, Variants.map_optMap_map]
+      congr 1
+      exact Variants.map_optMap_congr fun υs hυs => by
+        rw [← List.map_map]
+        exact hlist υs (ihV υs hυs) A k αs τs (Tys.LC_iff.mpr (Variants.LC_iff.mp h.2 υs hυs)) hk
 
 /-- Instantiating a locally closed declared type commutes with opening a
     binder that does not enclose it. -/

@@ -51,6 +51,8 @@ def Value.fullLifetimes : Value → Finset Lifetime
       (αs?.toList.flatten.flatMap Option.toList).toFinset ∪
         τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅ ∪
         vs.foldl (fun acc v => acc ∪ v.fullLifetimes) ∅
+  | .variants T _ τs vs V =>
+      (BC.Ty.variants T τs V).fullLifetimes ∪ vs.foldl (fun acc v => acc ∪ v.fullLifetimes) ∅
   | .deadShrBorrow α τ₀ τ none => optionalLifetimeSet α ∪ τ₀.fullLifetimes ∪ τ.fullLifetimes
   | .deadShrBorrow α τ₀ τ (some v) =>
       optionalLifetimeSet α ∪ τ₀.fullLifetimes ∪ τ.fullLifetimes ∪ v.fullLifetimes

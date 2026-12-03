@@ -20,6 +20,7 @@ def Value.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Valu
   | .activatedResBorrow _ _ _ _ v => v.StrictIslands D Δ Γ
   | .cyclicResLoan _ _ Α_c _ _ _ _ v => v.WellFormed D Δ Γ Α_c true
   | .adt _ _ _ _ _ vs => Values.StrictIslands D Δ Γ vs
+  | .variants _ _ _ vs _ => Values.StrictIslands D Δ Γ vs
   | .ifThenElse _ _ v _ _ => v.StrictIslands D Δ Γ
   -- the conditions (*) of a function pointer do not depend on its visible type
   | .fnPtr f τs _ _ => ∃ τ' τ'_0, (Value.fnPtr f τs τ' τ'_0).WellFormed D Δ Γ ∅ false
@@ -99,6 +100,12 @@ theorem Value.WellFormed.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
           intro i hi
           have hs := Values.getElem_sizeOf_lt vs i hi
           exact ih (sizeOf vs[i]) (by simp at hsize; omega) (Values.WellFormed.get hw.2.1 i hi) rfl
+      | variants T tag ts vs V =>
+          apply Values.StrictIslands.of_get
+          intro i hi
+          have hs := Values.getElem_sizeOf_lt vs i hi
+          exact ih (sizeOf vs[i]) (by simp at hsize; omega)
+            (Values.WellFormed.get hw.2.2 i hi) rfl
 
 theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} (hs : Subtype D Δ Γ Α Λ v v') :
@@ -190,6 +197,31 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply Values.StrictIslands.of_get
     intro i hi
     exact ih i (by omega) (Values.StrictIslands.get h i (by omega))
+  case variants =>
+    intro Α Λ source target T T_d n τs τs' vs vs' V V' σ hv hv' _ _ _ _ _ _
+      _ _ _ _ _ _ _ hlen _ ih h
+    subst source; subst target
+    apply Values.StrictIslands.of_get
+    intro i hi
+    exact ih i (by omega) (Values.StrictIslands.get h i (by omega))
+  case consVariants =>
+    intro Α Λ source target T T_d n τs vs vs' V hv hv' _ _ _ _ hlen _ ih h
+    subst source; subst target
+    apply Values.StrictIslands.of_get
+    intro i hi
+    exact ih i (by omega) (Values.StrictIslands.get h i (by omega))
+  case variantsCons =>
+    intro Α Λ source target T T_d n τs vs vs' V hv hv' _ _ _ hlen _ ih h
+    subst source; subst target
+    apply Values.StrictIslands.of_get
+    intro i hi
+    exact ih i (by omega) (Values.StrictIslands.get h i (by omega))
+  case variantsAdt =>
+    intro Α Λ source target T T_d n τs τs' αs' σ vs vs' V hv hv' _ _ hlen _ _ _ _ _ _ ih h
+    subst source; subst target
+    apply Values.StrictIslands.of_get
+    intro i hi
+    exact ih i (by omega) (Values.StrictIslands.get h i (by omega))
   case shrLoanRight =>
     intro Α Λ v v' inner inner' vis ℓ α hv hv' hfresh hfreshv hh hi ih h
     subst v; subst v'
@@ -197,7 +229,7 @@ theorem Subtype.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case var | lit | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | mutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | box | adt | bot => intros; trivial
+  | cyclicResBorrow | box | adt | variants | bot => intros; trivial
 
 end BorrowCheck.LLBCA
 

@@ -15,7 +15,8 @@ open BorrowCheck.BC (LftCtx LftDead LftGe LftLe)
 
 mutual
 /-- `Γ ⊢ valid(v)` — every inspected lifetime is empty or live in `Γ`.
-    Bottom and unfolded constructor layout annotations are ignored. -/
+    Bottom and unfolded constructor layout annotations are ignored, as are the
+    type arguments of sets of variants. -/
 @[typst "jallvalid" [true, true]]
 def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
   | .lit _ _ => True
@@ -82,6 +83,8 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
   | .adt _ _ _ (some αs) τs vs =>
       (∀ α ∈ αs, BC.LftValid Γ α) ∧
       (∀ τ ∈ τs, τ.ValidLifetimes Γ) ∧ Values.AllValidLifetimes Γ vs
+  | .variants T _ τs vs V =>
+      Values.AllValidLifetimes Γ vs ∧ (BC.Ty.variants T τs V).ValidLifetimes Γ
   | .bot none _ => True
   | .bot (some v) _ => Value.AllValidLifetimes Γ v
   | .fnPtr _ τs τ_fn τ_fn_0 =>
@@ -443,6 +446,83 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       {αs? : Option (List (Option Lifetime))} {τs τs' : List BC.Ty}
       {vs : List Value} {μs : List BC.Ty},
       v = .adt T n cons αs? τs vs →
+      τ = .cons T n τs' μs →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
+      (hlen : vs.length = μs.length) →
+      (∀ k (hk : k < vs.length), SharedSubtypeVT D Δ Γ vs[k] μs[k]) →
+      SharedSubtypeVT D Δ Γ v τ
+  /-- SharedSubtype-Variants: the actual constructor is in the set, with
+      shared supertypes of its fields; the other variants of the set need only
+      have the declared layout, as the new variants of BC's `Subtype-Variants`
+      (the other variants `V` of the value are not looked at). The bounds `hl'`
+      are Lean-only: they follow from the preceding length premise. -/
+  | variants : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Ty}
+      {T : String} {T_d : BC.TypeDecl} {n : Nat} {τs τs' : List BC.Ty} {vs : List Value}
+      {V V' : List (Option (List BC.Ty))} {μs : List BC.Ty} {σ : BC.Subst},
+      v = .variants T n τs vs V →
+      τ = .variants T τs' V' →
+      D.HasTypeDecl T T_d →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
+      V'.length = T_d.constructors.length →
+      BC.Variants.lookup V' n = some μs →
+      (hlen : vs.length = μs.length) →
+      (∀ k (hk : k < vs.length), SharedSubtypeVT D Δ Γ vs[k] μs[k]) →
+      σ = T_d.substParams T_d.emptyLftArgs τs' →
+      (∀ m μs', m ≠ n ∧ BC.Variants.lookup V' m = some μs' →
+        μs'.length = (T_d.ctor m).fields.length) →
+      (∀ m μs', m ≠ n ∧ BC.Variants.lookup V' m = some μs' →
+        ∀ l (hl : l < μs'.length) (hl' : l < (T_d.ctor m).fields.length),
+          BC.Compat D (BC.Ty.subst σ (T_d.ctor m).fields[l]) μs'[l]) →
+      SharedSubtypeVT D Δ Γ v τ
+  /-- SharedSubtype-Cons-Variants: as `SharedSubtype-Variants`, for an ADT
+      value. The bounds `hl'` are Lean-only. -/
+  | consVariants : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Ty}
+      {T : String} {T_d : BC.TypeDecl} {n : Nat} {cons : Bool}
+      {αs? : Option (List (Option Lifetime))} {τs τs' : List BC.Ty} {vs : List Value}
+      {V' : List (Option (List BC.Ty))} {μs : List BC.Ty} {σ : BC.Subst},
+      v = .adt T n cons αs? τs vs →
+      τ = .variants T τs' V' →
+      D.HasTypeDecl T T_d →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
+      V'.length = T_d.constructors.length →
+      BC.Variants.lookup V' n = some μs →
+      (hlen : vs.length = μs.length) →
+      (∀ k (hk : k < vs.length), SharedSubtypeVT D Δ Γ vs[k] μs[k]) →
+      σ = T_d.substParams T_d.emptyLftArgs τs' →
+      (∀ m μs', m ≠ n ∧ BC.Variants.lookup V' m = some μs' →
+        μs'.length = (T_d.ctor m).fields.length) →
+      (∀ m μs', m ≠ n ∧ BC.Variants.lookup V' m = some μs' →
+        ∀ l (hl : l < μs'.length) (hl' : l < (T_d.ctor m).fields.length),
+          BC.Compat D (BC.Ty.subst σ (T_d.ctor m).fields[l]) μs'[l]) →
+      SharedSubtypeVT D Δ Γ v τ
+  /-- SharedSubtype-Variants-Adt: as `SharedSubtype-Adt`, for a set of variants
+      (only its actual constructor is looked at). -/
+  | variantsAdt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Ty}
+      {T : String} {T_d : BC.TypeDecl} {n : Nat} {τs : List BC.Ty}
+      {V : List (Option (List BC.Ty))}
+      {αs' : List (Option Lifetime)} {τs' : List BC.Ty} {σ : BC.Subst}
+      {vs : List Value},
+      v = .variants T n τs vs V →
+      τ = .adt T (αs'.map BC.LftVar.ofOpt) τs' →
+      D.HasTypeDecl T T_d →
+      αs'.length = T_d.lifetimes.length →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
+      (hn : n < T_d.constructors.length) →
+      σ = T_d.substParams αs' τs' →
+      (hlen : vs.length = (T_d.ctor n).fields.length) →
+      (∀ k (hk : k < vs.length),
+        SharedSubtypeVT D Δ Γ vs[k] (BC.Ty.subst σ (T_d.ctor n).fields[k])) →
+      SharedSubtypeVT D Δ Γ v τ
+  /-- SharedSubtype-Variants-Cons: as `SharedSubtype-Cons`, for a set of variants
+      whose actual constructor is the constructor of the target. -/
+  | variantsCons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
+      {τ : BC.Ty} {T : String} {n : Nat} {τs τs' : List BC.Ty}
+      {V : List (Option (List BC.Ty))} {vs : List Value} {μs : List BC.Ty},
+      v = .variants T n τs vs V →
       τ = .cons T n τs' μs →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
@@ -911,6 +991,111 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
             -- defined after this mutual block.
             BC.Subtype D Δ.toBC Γ Α vs'[k].toBC (BC.Ty.subst σ (T_d.ctor n).fields[k])) →
       Subtype D Δ Γ Α Λ v v'
+  /-- Subtype-Variants: the other variants of the set evolve as in BC's
+      `Subtype-Variants` (without its non-emptiness premise: the set of the
+      other variants may be empty), the actual constructor stays out of them,
+      and its fields evolve pointwise, as in `Subtype-Adt`. The bounds `hl'`
+      are Lean-only: they follow from the preceding length premises. -/
+  | variants : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+      {Λ : Finset LoanId} {v v' : Value} {T : String} {T_d : BC.TypeDecl} {n : Nat}
+      {τs τs' : List BC.Ty} {vs vs' : List Value} {V V' : List (Option (List BC.Ty))}
+      {σ : BC.Subst},
+      v = .variants T n τs vs V →
+      v' = .variants T n τs' vs' V' →
+      D.HasTypeDecl T T_d →
+      (hlenτ : τs.length = τs'.length) →
+      τs'.length = T_d.typeVars.length →
+      (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
+      V.length = V'.length →
+      V'.length = T_d.constructors.length →
+      BC.Variants.lookup V' n = none →
+      (∀ m, BC.Variants.lookup V m ≠ none → BC.Variants.lookup V' m ≠ none) →
+      (∀ m μs μs', BC.Variants.lookup V m = some μs ∧ BC.Variants.lookup V' m = some μs' →
+        μs.length = μs'.length) →
+      (∀ m μs μs', BC.Variants.lookup V m = some μs ∧ BC.Variants.lookup V' m = some μs' →
+        ∀ l (hl : l < μs.length) (hl' : l < μs'.length),
+          BC.Subtype D Δ.toBC Γ Α μs[l] μs'[l]) →
+      σ = T_d.substParams T_d.emptyLftArgs τs' →
+      (∀ m μs', BC.Variants.lookup V m = none ∧ BC.Variants.lookup V' m = some μs' →
+        μs'.length = (T_d.ctor m).fields.length) →
+      (∀ m μs', BC.Variants.lookup V m = none ∧ BC.Variants.lookup V' m = some μs' →
+        ∀ l (hl : l < μs'.length) (hl' : l < (T_d.ctor m).fields.length),
+          BC.Compat D (BC.Ty.subst σ (T_d.ctor m).fields[l]) μs'[l]) →
+      (hlen : vs.length = vs'.length) →
+      (∀ k (hk : k < vs.length),
+        Subtype D Δ Γ Α
+          ((Λ ∪ (Value.tuple (vs.take k ++ vs.drop (k + 1))).loanSet) ∪
+            (Value.tuple (vs'.take k)).loanSet)
+          vs[k]
+          vs'[k]) →
+      Subtype D Δ Γ Α Λ v v'
+  /-- Subtype-Cons-Variants: a constructor application becomes the singleton set
+      of its constructor (no other variant), its fields evolving pointwise. -/
+  | consVariants : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+      {Λ : Finset LoanId} {v v' : Value} {T : String} {T_d : BC.TypeDecl} {n : Nat}
+      {τs : List BC.Ty} {vs vs' : List Value} {V : List (Option (List BC.Ty))},
+      v = .adt T n true none τs vs →
+      v' = .variants T n τs vs' V →
+      D.HasTypeDecl T T_d →
+      n < T_d.constructors.length →
+      V.length = T_d.constructors.length →
+      (∀ m, BC.Variants.lookup V m = none) →
+      (hlen : vs.length = vs'.length) →
+      (∀ k (hk : k < vs.length),
+        Subtype D Δ Γ Α
+          ((Λ ∪ (Value.tuple (vs.take k ++ vs.drop (k + 1))).loanSet) ∪
+            (Value.tuple (vs'.take k)).loanSet)
+          vs[k]
+          vs'[k]) →
+      Subtype D Δ Γ Α Λ v v'
+  /-- Subtype-Variants-Cons: a set of variants is downcast to its actual
+      constructor; the other variants `V` are dropped (as for the downcast of
+      Subtype-Adt, the image of the result is below the image of the source). -/
+  | variantsCons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+      {Λ : Finset LoanId} {v v' : Value} {T : String} {T_d : BC.TypeDecl} {n : Nat}
+      {τs : List BC.Ty} {vs vs' : List Value} {V : List (Option (List BC.Ty))},
+      v = .variants T n τs vs V →
+      v' = .adt T n true none τs vs' →
+      D.HasTypeDecl T T_d →
+      n < T_d.constructors.length →
+      V.length = T_d.constructors.length →
+      (hlen : vs.length = vs'.length) →
+      (∀ k (hk : k < vs.length),
+        Subtype D Δ Γ Α
+          ((Λ ∪ (Value.tuple (vs.take k ++ vs.drop (k + 1))).loanSet) ∪
+            (Value.tuple (vs'.take k)).loanSet)
+          vs[k]
+          vs'[k]) →
+      Subtype D Δ Γ Α Λ v v'
+  /-- Subtype-Variants-Adt: fold a set of variants into the ADT, as `Subtype-Adt`
+      folds a constructor application (the other variants are dropped). The
+      `let σ = {…} in` of the reference is the hypothesis
+      `σ = T_d.substParams αs' τs'`; the bound `k < |T_d.C_n.fields|` is a
+      Lean-only index bound. -/
+  | variantsAdt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+      {Λ : Finset LoanId} {v v' : Value} {T : String} {T_d : BC.TypeDecl} {n : Nat}
+      {τs τs' : List BC.Ty} {αs' : List (Option Lifetime)} {σ : BC.Subst}
+      {vs vs' : List Value} {V : List (Option (List BC.Ty))},
+      v = .variants T n τs vs V →
+      v' = .adt T n false (some αs') τs' vs' →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
+      (hlen : vs.length = vs'.length) →
+      (∀ k (hk : k < vs.length),
+        Subtype D Δ Γ Α
+          ((Λ ∪ (Value.tuple (vs.take k ++ vs.drop (k + 1))).loanSet) ∪
+            (Value.tuple (vs'.take k)).loanSet)
+          vs[k]
+          vs'[k]) →
+      D.HasTypeDecl T T_d →
+      αs'.length = T_d.lifetimes.length →
+      n < T_d.constructors.length →
+      σ = T_d.substParams αs' τs' →
+      (∀ k (hk : k < vs'.length) (hk' : k < (T_d.ctor n).fields.length),
+        -- `HasType D Δ Γ Α vs'[k] σ(T_d.C_n.fields[k])`, inlined: it is defined
+        -- after this mutual block.
+        BC.Subtype D Δ.toBC Γ Α vs'[k].toBC (BC.Ty.subst σ (T_d.ctor n).fields[k])) →
+      Subtype D Δ Γ Α Λ v v'
   | symbolicElim : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       {Λ : Finset LoanId} {v v' : Value} {s : SymbolicId} {v_lit : Literal},
       v = .lit (some (s, true)) v_lit →
@@ -1129,6 +1314,15 @@ inductive Forgettable :
           BC.Forgettable D Δ.toBC Γ Α inside (.adt T (αs.map BC.LftVar.ofOpt) τs)) →
       (∀ k (hk : k < vs.length), Forgettable D Δ Γ Α inside vs[k]) →
       Forgettable D Δ Γ Α inside v
+  /-- Forgettable-Variants: the fields of the actual constructor are
+      forgettable, and so is the set `T⟨τs⟩.V` of the other variants in BC. -/
+  | variants : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+      {inside : Bool} {v : Value} {T : String} {n : Nat} {τs : List BC.Ty}
+      {vs : List Value} {V : List (Option (List BC.Ty))},
+      v = .variants T n τs vs V →
+      (∀ k (hk : k < vs.length), Forgettable D Δ Γ Α inside vs[k]) →
+      BC.Forgettable D Δ.toBC Γ Α inside (.variants T τs V) →
+      Forgettable D Δ Γ Α inside v
   | ifThenElse : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       {inside : Bool} {source v : Value} {s : SymbolicId} {b : Bool} {τ_i_0 τ : BC.Ty},
       source = .ifThenElse s b v τ_i_0 τ →
@@ -1203,6 +1397,10 @@ attribute [docRule "FakeMutableLoan-Right"] Subtype.fakeMutLoanRight
 attribute [docRule "SharedLoan-Right"] Subtype.shrLoanRight
 attribute [docRule "Tuple"] Subtype.tuple
 attribute [docRule "Adt"] Subtype.adt
+attribute [docRule "Variants"] Subtype.variants
+attribute [docRule "Cons-Variants"] Subtype.consVariants
+attribute [docRule "Variants-Cons"] Subtype.variantsCons
+attribute [docRule "Variants-Adt"] Subtype.variantsAdt
 attribute [docRule "Symbolic-Elim"] Subtype.symbolicElim
 attribute [docRule "SymbolicSubtype"] Subtype.symbolicSubtype
 attribute [docRule "IfThenElse"] Subtype.ifThenElse
@@ -1229,6 +1427,7 @@ attribute [docRule "FnPtr"] Forgettable.fnPtr
 attribute [docRule "Tuple"] Forgettable.tuple
 attribute [docRule "MutableBorrow"] Forgettable.mutBorrow
 attribute [docRule "Adt"] Forgettable.adt
+attribute [docRule "Variants"] Forgettable.variants
 attribute [docRule "IfThenElse"] Forgettable.ifThenElse
 attribute [docRule "Literal"] SharedSubtypeVT.lit
 attribute [docRule "Var"] SharedSubtypeVT.var
@@ -1269,6 +1468,10 @@ attribute [docRule "MutableLoan-Right"] SharedSubtypeVT.mutLoanRight
 attribute [docRule "SharedLoan-Right"] SharedSubtypeVT.shrLoanRight
 attribute [docRule "Adt"] SharedSubtypeVT.adt
 attribute [docRule "Cons"] SharedSubtypeVT.cons
+attribute [docRule "Variants"] SharedSubtypeVT.variants
+attribute [docRule "Cons-Variants"] SharedSubtypeVT.consVariants
+attribute [docRule "Variants-Adt"] SharedSubtypeVT.variantsAdt
+attribute [docRule "Variants-Cons"] SharedSubtypeVT.variantsCons
 attribute [docRule "Symbolic-Elim"] SharedSubtypeVT.symbolicElim
 attribute [docRule "SymbolicSubtype"] SharedSubtypeVT.symbolicSubtype
 attribute [docRule "IfThenElse-True"] SharedSubtypeVT.ifThenElseTrue

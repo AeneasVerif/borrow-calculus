@@ -61,6 +61,7 @@ def Value.toBC : Value → BC.Ty
       .cons Τ n τs (vs.map Value.toBC)
   | .adt Τ _ false (some αs) τs _ => .adt Τ αs τs
   | .adt Τ _ false none τs _ => .adt Τ [] τs
+  | .variants Τ n τs υs V => .variants Τ τs (V.set n (some (υs.map Value.toBC)))
   | .bot _ τ => .bot τ
   | .fnPtr f τs τ_fn τ_fn_0 => τ_fn
   | .ifThenElse s b v τ_i_0 τ =>
@@ -73,7 +74,8 @@ set_option linter.unusedVariables false in
     initial views, loans their initial lifetime and base future type, and
     wrappers that are invisible to BC are transparent. Literals keep their
     actual value, the inactive branch of a conditional value uses its
-    pinned initial view, and a function pointer uses its visible type. (The
+    pinned initial view, a set of variants is seen as its actual constructor
+    (as an ADT value), and a function pointer uses its visible type. (The
     declaration context `D` is no longer used; it is kept for the existing
     callers.)
 
@@ -108,6 +110,8 @@ def Value.sharedCore (D : BC.DeclCtx) : Value → BC.Ty
   | .activatedResBorrow α τ_p β τ_f v => v.sharedCore D
   | .activatedResLoan α τ_p τ_c β τ_f v => v.sharedCore D
   | .adt T n cons αs τs υs => .cons T n τs (υs.map (Value.sharedCore D))
+  | .variants T n τs υs V =>
+      .cons T n τs (υs.map (Value.sharedCore D))
   | .bot none τ => .bot τ
   | .bot (some v) τ => v.sharedCore D
   | .fnPtr _ _ τ_fn τ_fn_0 => τ_fn_0

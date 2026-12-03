@@ -24,7 +24,7 @@ def Value.mutLoanView (v : Value) (Q : List Nat) : Option (LoanId × BC.Ty) :=
       u.mutLoanView Q
   | .deadMutBorrow _ _ _ _ _ (some u) | .deadShrBorrow _ _ _ (some u) | .bot (some u) _ =>
       u.mutLoanView Q
-  | .tuple vs | .adt _ _ _ _ _ vs =>
+  | .tuple vs | .adt _ _ _ _ _ vs | .variants _ _ _ vs _ =>
       match Q with
       | [] => none
       | i :: Q =>
@@ -37,7 +37,7 @@ decreasing_by
     first
     | decreasing_tactic
     | have hs := List.sizeOf_lt_of_mem (List.getElem_mem hi)
-      simp only [Value.tuple.sizeOf_spec, Value.adt.sizeOf_spec]
+      simp only [Value.tuple.sizeOf_spec, Value.adt.sizeOf_spec, Value.variants.sizeOf_spec]
       omega
 
 theorem Read.mutLoanView {v : Value} {P : PathElems} {vis : Bool} {ℓ : LoanId}
@@ -55,7 +55,7 @@ theorem Read.mutLoanView {v : Value} {P : PathElems} {vis : Bool} {ℓ : LoanId}
       subst v; subst P
       simpa only [Value.mutLoanView, PathElems.branches, List.filterMap_cons,
         PathElem.branch?] using Read.mutLoanView hr
-  | fieldTuple hv hg hP hr | fieldAdt hv hg hP hr =>
+  | fieldTuple hv hg hP hr | fieldAdt hv hg hP hr | fieldVariants hv hg hP hr =>
       subst v; subst P
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hg
       subst_vars
@@ -168,6 +168,17 @@ theorem Value.mutLoanView_read {v : Value} {Q : List Nat} {ℓ : LoanId} {τ : B
               .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr,
               congrArg (i :: ·) hP⟩
           · simp [mutLoanView, hi] at h
+  | variants T n τs vs V =>
+      cases Q with
+      | nil => simp [mutLoanView] at h
+      | cons i Q =>
+          by_cases hi : i < vs.length
+          · simp only [mutLoanView, dif_pos hi] at h
+            obtain ⟨P, vis, α₀, α, ts, hr, hP⟩ := mutLoanView_read h
+            exact ⟨.field i :: P, vis, α₀, α, ts,
+              .fieldVariants rfl (List.getElem?_eq_getElem hi) rfl hr,
+              congrArg (i :: ·) hP⟩
+          · simp [mutLoanView, hi] at h
   | lit tag l | cyclicMutLoan vis k Α_c α tf ts
   | shrBorrow k α₀ τ₀ α τ | resBorrow | cyclicResBorrow | fnPtr =>
       simp [mutLoanView] at h
@@ -179,7 +190,7 @@ decreasing_by
     first
     | decreasing_tactic
     | have hs := List.sizeOf_lt_of_mem (List.getElem_mem hi)
-      simp only [Value.tuple.sizeOf_spec, Value.adt.sizeOf_spec]
+      simp only [Value.tuple.sizeOf_spec, Value.adt.sizeOf_spec, Value.variants.sizeOf_spec]
       omega
 
 theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -371,6 +382,50 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
           simpa only [Value.mutLoanView, dif_pos hi, dif_pos hi'] using ih i hi Q
         · have hi' : ¬ i < vs'.length := by omega
           simp only [Value.mutLoanView, dif_neg hi, dif_neg hi']
+  case variants =>
+    intro Α Λ v v' T T_d n τs τs' vs vs' V V' σ hv hv' _ _ _ _ _ _ _ _ _ _ _ _ _ hlen hs ih Q
+    subst v; subst v'
+    cases Q with
+    | nil => simp only [Value.mutLoanView]
+    | cons i Q =>
+        by_cases hi : i < vs.length
+        · have hi' : i < vs'.length := by omega
+          simpa only [Value.mutLoanView, dif_pos hi, dif_pos hi'] using ih i hi Q
+        · have hi' : ¬ i < vs'.length := by omega
+          simp only [Value.mutLoanView, dif_neg hi, dif_neg hi']
+  case consVariants =>
+    intro Α Λ v v' T T_d n τs vs vs' V hv hv' _ _ _ _ hlen hs ih Q
+    subst v; subst v'
+    cases Q with
+    | nil => simp only [Value.mutLoanView]
+    | cons i Q =>
+        by_cases hi : i < vs.length
+        · have hi' : i < vs'.length := by omega
+          simpa only [Value.mutLoanView, dif_pos hi, dif_pos hi'] using ih i hi Q
+        · have hi' : ¬ i < vs'.length := by omega
+          simp only [Value.mutLoanView, dif_neg hi, dif_neg hi']
+  case variantsCons =>
+    intro Α Λ v v' T T_d n τs vs vs' V hv hv' _ _ _ hlen hs ih Q
+    subst v; subst v'
+    cases Q with
+    | nil => simp only [Value.mutLoanView]
+    | cons i Q =>
+        by_cases hi : i < vs.length
+        · have hi' : i < vs'.length := by omega
+          simpa only [Value.mutLoanView, dif_pos hi, dif_pos hi'] using ih i hi Q
+        · have hi' : ¬ i < vs'.length := by omega
+          simp only [Value.mutLoanView, dif_neg hi, dif_neg hi']
+  case variantsAdt =>
+    intro Α Λ v v' T T_d n τs τs' αs' σ vs vs' V hv hv' _ _ hlen hs _ _ _ _ _ ih Q
+    subst v; subst v'
+    cases Q with
+    | nil => simp only [Value.mutLoanView]
+    | cons i Q =>
+        by_cases hi : i < vs.length
+        · have hi' : i < vs'.length := by omega
+          simpa only [Value.mutLoanView, dif_pos hi, dif_pos hi'] using ih i hi Q
+        · have hi' : ¬ i < vs'.length := by omega
+          simp only [Value.mutLoanView, dif_neg hi, dif_neg hi']
   case bot =>
     intro Α Λ v v' vc vc' τ hv hv' hs hf hc ih ihf Q
     subst v; subst v'
@@ -397,7 +452,7 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [Value.mutLoanView] using ih Q
   case var | lit | tuple | mutBorrow | deadMutBorrow | mutLoan
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan
-  | shrBorrow | deadShrBorrow | shrLoan | box | bot | adt
+  | shrBorrow | deadShrBorrow | shrLoan | box | bot | adt | variants
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
   | ifThenElse =>
     intros

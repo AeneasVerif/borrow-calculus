@@ -22,7 +22,7 @@ theorem ConstructorRefines.project_loan_pathRec
   have ht := hnew.wf_fwd hD hw
   unfold ConstructorRefines at h
   split at h
-  case h_1 | h_2 | h_3 | h_6 | h_7 | h_8 =>
+  case h_1 | h_2 | h_3 | h_6 | h_7 | h_8 | h_11 =>
       exact hp.project_observation hw hnew hl ht.closed trivial
   case h_4 =>
       have hc := h.project_loan_pathRec hD (Ty.WellFormed.mutLoan_iff.mp hi).1
@@ -79,7 +79,7 @@ theorem ConstructorRefines.project_loan_pathRec
             (hc.symm.trans (hp.borrowCurrent_eq.symm.trans hc'))
           subst c'
           exact rebuild _ hnewCurrent
-  case h_11 =>
+  case h_12 =>
       subst target
       exact hold
 termination_by sizeOf target

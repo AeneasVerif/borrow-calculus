@@ -217,6 +217,24 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
               HasType D Δ Γ Α vs[k] τf[k])) ∧
       Values.WellFormed D Δ Γ Α vs allowDead ∧
       ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ
+  /- A set of variants: the actual constructor is not among the other variants,
+     the set of the other variants completed with the actual constructor at its
+     declared field types is a well-formed BC type (which gives the arity and
+     layout of the other variants: their types are only constrained by their
+     layout, see `Subtype-Variants`; the other variants alone may form an empty,
+     hence ill-formed, set), and the fields have the declared layout, as for a
+     constructor application. -/
+  | .variants T n τs vs V =>
+      BC.Variants.lookup V n = none ∧
+      (∃ T_d, D.HasTypeDecl T T_d ∧
+        n < T_d.constructors.length ∧
+        BC.Ty.WellFormed D Δ.toBC
+          (.variants T τs (V.set n (some (T_d.fieldTypes n T_d.emptyLftArgs τs)))) ∧
+        ∀ τf, T_d.fieldTypes n T_d.emptyLftArgs τs = τf →
+          vs.length = τf.length ∧
+          ∀ k (hk : k < vs.length) (hk' : k < τf.length),
+            CompatType D vs[k] τf[k]) ∧
+      Values.WellFormed D Δ Γ Α vs allowDead
   | .bot none τ => BC.Ty.WellFormed D Δ.toBC τ
   | .bot (some v) τ =>
       Forgettable D Δ Γ Α false v ∧

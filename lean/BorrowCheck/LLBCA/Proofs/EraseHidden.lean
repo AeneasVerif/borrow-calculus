@@ -65,6 +65,10 @@ theorem Read.eraseHidden {v r : Value} {P : PathElems} (h : Read v P r) :
       subst hv
       exact .fieldAdt rfl
         (by simp [Values.eraseHiddenLoanLifetimes_eq_map, hl]) hp ih
+  | fieldVariants hv hl hp _ ih =>
+      subst hv
+      exact .fieldVariants rfl
+        (by simp [Values.eraseHiddenLoanLifetimes_eq_map, hl]) hp ih
   | ifThenElse hv hp _ ih =>
       subst hv; exact .ifThenElse rfl hp ih
 
@@ -142,6 +146,12 @@ theorem Write.eraseHidden {v n o : Value} {P : PathElems} (h : Write v P n o) :
         (by simp [Values.eraseHiddenLoanLifetimes_eq_map, hl]) hp
         (by simp [Value.eraseHiddenLoanLifetimes, Values.eraseHiddenLoanLifetimes_eq_map,
           List.map_set]) ih
+  | fieldVariants hv hl hp ho _ ih =>
+      subst hv ho
+      exact .fieldVariants rfl
+        (by simp [Values.eraseHiddenLoanLifetimes_eq_map, hl]) hp
+        (by simp [Value.eraseHiddenLoanLifetimes, Values.eraseHiddenLoanLifetimes_eq_map,
+          List.map_set]) ih
   | ifThenElse hv hp ho _ ih =>
       subst hv ho
       exact .ifThenElse rfl hp
@@ -187,6 +197,8 @@ theorem Value.eraseHidden_expand :
   | .box v => by
       simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
   | .adt _ _ _ _ _ vs => by
+      simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Values.eraseHidden_expand vs]
+  | .variants _ _ _ vs _ => by
       simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Values.eraseHidden_expand vs]
   | .bot (some v) _ => by
       simp only [Value.expandFn, Value.eraseHiddenLoanLifetimes, Value.eraseHidden_expand v]
@@ -254,6 +266,8 @@ theorem Value.AllValidLifetimes.eraseHidden {Γ : BC.LftCtx} :
       | none => exact Values.AllValidLifetimes.eraseHidden (Γ := Γ) (vs := vs) h
       | some lfts =>
           exact ⟨h.1, h.2.1, Values.AllValidLifetimes.eraseHidden (Γ := Γ) (vs := vs) h.2.2⟩
+  | .variants _ _ _ vs _, h =>
+      ⟨Values.AllValidLifetimes.eraseHidden (Γ := Γ) (vs := vs) h.1, h.2⟩
   | .bot none _, h | .fnPtr .., h => h
   | .bot (some w) _, h => Value.AllValidLifetimes.eraseHidden (v := w) h
   | .ifThenElse _ _ w _ _, h => ⟨Value.AllValidLifetimes.eraseHidden (v := w) h.1, h.2⟩
@@ -289,6 +303,13 @@ theorem Value.toBC_eraseHidden (v : Value) :
       exact Value.toBC_eraseHidden w
   | .adt _ _ false none _ _ | .adt _ _ false (some _) _ _ =>
       simp only [Value.eraseHiddenLoanLifetimes, Value.toBC]
+  | .variants T n τs vs V =>
+      simp only [Value.eraseHiddenLoanLifetimes, Value.toBC,
+        Values.eraseHiddenLoanLifetimes_eq_map, List.map_map]
+      congr 3
+      apply List.map_congr_left
+      intro w hw
+      exact Value.toBC_eraseHidden w
   | .mutBorrow _ _ _ _ _ c =>
       simp only [Value.eraseHiddenLoanLifetimes, Value.toBC, Value.toBC_eraseHidden c]
   | .fakeMutLoan _ c =>
@@ -379,6 +400,15 @@ theorem Value.WeakWellFormed.eraseHidden {D : BC.DeclCtx} {Δ : TyVarCtx} :
       refine ⟨by simpa only [List.length_map] using hlen, fun k hk₁ hk₂ => ?_⟩
       rw [List.getElem_map]
       exact (hk k (by simpa only [List.length_map] using hk₁) hk₂).eraseHidden
+  | .variants _ _ _ vs _, h => by
+      obtain ⟨hn, ⟨T_d, hd, hlt, hV, hfields⟩, hvs⟩ := h
+      refine ⟨hn, ⟨T_d, hd, hlt, hV, ?_⟩, Values.WeakWellFormed.eraseHidden (vs := vs) hvs⟩
+      intro τf hτf
+      obtain ⟨hlen, hk⟩ := hfields τf hτf
+      rw [Values.eraseHiddenLoanLifetimes_eq_map]
+      refine ⟨by simpa only [List.length_map] using hlen, fun k hk₁ hk₂ => ?_⟩
+      rw [List.getElem_map]
+      exact (hk k (by simpa only [List.length_map] using hk₁) hk₂).eraseHidden
 
 theorem Values.WeakWellFormed.eraseHidden {D : BC.DeclCtx} {Δ : TyVarCtx} :
     ∀ {vs : List Value}, Values.WeakWellFormed D Δ vs →
@@ -402,6 +432,13 @@ theorem Value.childAt_eraseHidden (v : Value) (e : PathElem) :
       | deref | loan | bot | var | cycle | ifThenElse =>
           simp only [Value.eraseHiddenLoanLifetimes, Value.childAt, Option.map_none]
   | .adt T n cons αs τs vs =>
+      cases e with
+      | field i =>
+          simp only [Value.eraseHiddenLoanLifetimes, Value.childAt,
+            Values.eraseHiddenLoanLifetimes_eq_map, List.getElem?_map]
+      | deref | loan | bot | var | cycle | ifThenElse =>
+          simp only [Value.eraseHiddenLoanLifetimes, Value.childAt, Option.map_none]
+  | .variants T n τs vs V =>
       cases e with
       | field i =>
           simp only [Value.eraseHiddenLoanLifetimes, Value.childAt,
@@ -445,7 +482,8 @@ theorem Value.eq_cyclicMutLoan_of_eraseHidden {v : Value} {vis : Bool} {ℓ : Lo
   | .cyclicMutBorrow .., h | .virtualMutLoan .., h | .fakeMutLoan .., h | .shrLoan .., h
   | .shrBorrow .., h | .resBorrow .., h | .activatedResBorrow .., h | .cyclicResBorrow .., h
   | .resLoan .., h | .activatedResLoan .., h | .cyclicResLoan .., h | .box .., h
-  | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _ none, h | .deadMutBorrow _ _ _ _ _ (some _), h
+  | .ifThenElse .., h | .adt .., h | .variants .., h | .deadMutBorrow _ _ _ _ _ none, h
+      | .deadMutBorrow _ _ _ _ _ (some _), h
   | .deadShrBorrow _ _ _ none, h | .deadShrBorrow _ _ _ (some _), h
   | .bot none _, h | .bot (some _) _, h =>
       simp only [Value.eraseHiddenLoanLifetimes, reduceCtorEq] at h
@@ -464,7 +502,8 @@ theorem Value.eq_cyclicMutBorrow_of_eraseHidden {v : Value} {ℓ : LoanId}
   | .cyclicMutLoan .., h | .virtualMutLoan .., h | .fakeMutLoan .., h | .shrLoan .., h
   | .shrBorrow .., h | .resBorrow .., h | .activatedResBorrow .., h | .cyclicResBorrow .., h
   | .resLoan .., h | .activatedResLoan .., h | .cyclicResLoan .., h | .box .., h
-  | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _ none, h | .deadMutBorrow _ _ _ _ _ (some _), h
+  | .ifThenElse .., h | .adt .., h | .variants .., h | .deadMutBorrow _ _ _ _ _ none, h
+      | .deadMutBorrow _ _ _ _ _ (some _), h
   | .deadShrBorrow _ _ _ none, h | .deadShrBorrow _ _ _ (some _), h
   | .bot none _, h | .bot (some _) _, h =>
       simp only [Value.eraseHiddenLoanLifetimes, reduceCtorEq] at h
@@ -480,7 +519,7 @@ theorem Value.eq_cyclicResBorrow_of_eraseHidden {v : Value} {ℓ : LoanId}
   | .cyclicMutLoan .., h | .cyclicMutBorrow .., h | .virtualMutLoan .., h
   | .fakeMutLoan .., h | .shrLoan .., h | .shrBorrow .., h | .resBorrow .., h
   | .activatedResBorrow .., h | .resLoan .., h | .activatedResLoan .., h
-  | .cyclicResLoan .., h | .box .., h | .ifThenElse .., h | .adt .., h
+  | .cyclicResLoan .., h | .box .., h | .ifThenElse .., h | .adt .., h | .variants .., h
   | .deadMutBorrow _ _ _ _ _ none, h | .deadMutBorrow _ _ _ _ _ (some _), h
   | .deadShrBorrow _ _ _ none, h | .deadShrBorrow _ _ _ (some _), h | .bot none _, h
   | .bot (some _) _, h =>
@@ -500,7 +539,7 @@ theorem Value.eq_cyclicResLoan_of_eraseHidden {v : Value} {vis : Bool} {ℓ : Lo
   | .cyclicMutLoan .., h | .cyclicMutBorrow .., h | .virtualMutLoan .., h
   | .fakeMutLoan .., h | .shrLoan .., h | .shrBorrow .., h | .resBorrow .., h
   | .activatedResBorrow .., h | .cyclicResBorrow .., h | .resLoan .., h
-  | .activatedResLoan .., h | .box .., h | .ifThenElse .., h | .adt .., h
+  | .activatedResLoan .., h | .box .., h | .ifThenElse .., h | .adt .., h | .variants .., h
   | .deadMutBorrow _ _ _ _ _ none, h | .deadMutBorrow _ _ _ _ _ (some _), h
   | .deadShrBorrow _ _ _ none, h | .deadShrBorrow _ _ _ (some _), h | .bot none _, h
   | .bot (some _) _, h =>

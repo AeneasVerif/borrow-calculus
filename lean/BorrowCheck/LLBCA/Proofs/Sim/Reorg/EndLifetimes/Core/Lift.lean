@@ -118,6 +118,15 @@ private theorem Value.EndLifetimes.exists {Δ : TyVarCtx} (hD : D.WellFormed)
                   ht.length_eq
                   (fun j hj => ht.get hj (by simpa only [← ht.length_eq] using hj))
                   he.length_eq (fun i hi => he.get hi (by simpa only [← he.length_eq] using hi))⟩
+  | variants T tag ts vs V =>
+      obtain ⟨hnone, ⟨T_d, -, -, hV, -⟩, hvs⟩ := hwf
+      obtain ⟨vs', he⟩ := Values.EndLifetimes.existsList hD Ξ vs hvs
+      obtain ⟨τ', hτ⟩ := bc_end hD Ξ hV
+      obtain ⟨ts', V', rfl, -⟩ := BC.Ty.EndLifetimes.variants_inv hτ
+      have hτ' := hτ.variants_set_none tag
+      rw [List.set_set, BC.Variants.set_none_of_lookup_none hnone] at hτ'
+      exact ⟨.variants T tag ts' vs' (V'.set tag none), .variants rfl rfl he.length_eq
+        (fun i hi => he.get hi (by simpa only [← he.length_eq] using hi)) hτ'⟩
   | mutLoan vis ℓ α₀ α tf ts =>
       obtain ⟨hwtf, hwts⟩ := hwf
       obtain ⟨tf', hf⟩ := bc_end hD Ξ hwtf
@@ -443,6 +452,14 @@ private theorem Value.EndLifetimes.toBCAux
           have hcomponent := ih i (by simpa only [List.length_map] using hi)
             (Values.noLifetimeFor_get hnone i (by simpa only [List.length_map] using hi))
           simpa only [List.getElem_map] using hcomponent)
+  | variants hsource htarget hlenυ hendsυ hbc ih =>
+      subst_vars
+      simp only [Value.noLifetimeFor] at hnone
+      simp only [Value.toBC]
+      exact hbc.variants_set (by simpa using hlenυ) (fun i hi hi' => by
+        have hcomponent := ih i (by simpa only [List.length_map] using hi)
+          (Values.noLifetimeFor_get hnone i (by simpa only [List.length_map] using hi))
+        simpa only [List.getElem_map] using hcomponent)
 
 private theorem bc_bot_end_inv {Γ : BC.LftCtx} {τ out : BC.Ty}
     (h : (BC.Ty.bot τ).EndLifetimes D Γ out) :
@@ -496,7 +513,7 @@ private theorem resLoan_ending_inv {Ξ : BC.LftCtx}
   | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs
   | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs
   | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs | resBorrow hs
-  | box hs | bot hs | symbolic hs | ifThenElse hs | fnPtr hs => cases hs
+  | box hs | bot hs | symbolic hs | ifThenElse hs | fnPtr hs | variants hs => cases hs
 
 private theorem resBorrow_ending_inv {Ξ : BC.LftCtx}
     {α β : Option BC.Lifetime} {p f out : BC.Ty}
@@ -512,7 +529,7 @@ private theorem resBorrow_ending_inv {Ξ : BC.LftCtx}
   | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs
   | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs
   | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs | resLoan hs
-  | box hs | bot hs | symbolic hs | ifThenElse hs | fnPtr hs => cases hs
+  | box hs | bot hs | symbolic hs | ifThenElse hs | fnPtr hs | variants hs => cases hs
 
 private theorem symbolic_ending_inv {Ξ : BC.LftCtx}
     {s : SymbolicId} {l : BC.Literal.Ty} {out : BC.Ty}
@@ -523,7 +540,7 @@ private theorem symbolic_ending_inv {Ξ : BC.LftCtx}
   | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs
   | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs
   | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs | resLoan hs | resBorrow hs
-  | box hs | bot hs | ifThenElse hs | fnPtr hs => cases hs
+  | box hs | bot hs | ifThenElse hs | fnPtr hs | variants hs => cases hs
 
 private theorem conditional_ending_inv {Ξ : BC.LftCtx}
     {s : SymbolicId} {τ₀ τ₁ out : BC.Ty}
@@ -538,7 +555,7 @@ private theorem conditional_ending_inv {Ξ : BC.LftCtx}
   | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowDead hs
   | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs | mutLoanDead hs
   | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs | resLoan hs | resBorrow hs
-  | box hs | bot hs | symbolic hs | fnPtr hs => cases hs
+  | box hs | bot hs | symbolic hs | fnPtr hs | variants hs => cases hs
 
 set_option maxHeartbeats 1000000 in
 /-- A *directed* version of `Value.EndLifetimes.exists`: given a BC ending
@@ -1070,6 +1087,45 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx} (hD : D.WellFormed
                     rw [← hzs.length_eq]; exact hk
                   simpa only [List.get_eq_getElem] using hzs.get hk hk'), ?_⟩
             simp only [Value.toBC, coeLft_eq_map, BC.endLftArgs]
+    | variants T m τs vs V =>
+        simp only [Value.noLifetimeFor] at hnone
+        have hsmall : ∀ w ∈ vs, sizeOf w < n := by
+          intro w hw
+          obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
+          have hlt := Values.getElem_sizeOf_lt vs i hi
+          simp only [Value.variants.sizeOf_spec] at hsize
+          omega
+        obtain ⟨T_d, hd, hm, hV, -⟩ := hwf.2.1
+        obtain ⟨-, ⟨T_d', hd', -, hlenV, -⟩, -⟩ :=
+          BC.Ty.WellFormedL.variants_iff.mp hV.toL
+        obtain rfl := hd.unique hd'
+        rw [List.length_set] at hlenV
+        simp only [Value.toBC] at hend
+        obtain ⟨τe, W, hout, hlenτ, hτe, -, hnoneVW, hlenυ, hendsυ⟩ :=
+          BC.Ty.EndLifetimes.variants_inv hend
+        subst hout
+        have hlkV : BC.Variants.lookup (V.set m (some (vs.map Value.toBC))) m =
+            some (vs.map Value.toBC) := by
+          simp [BC.Variants.lookup, show m < V.length by omega]
+        obtain ⟨ws, hws⟩ : ∃ ws, BC.Variants.lookup W m = some ws := by
+          cases hW : BC.Variants.lookup W m with
+          | none =>
+              have := (hnoneVW m).mpr hW
+              rw [hlkV] at this
+              cases this
+          | some ws => exact ⟨ws, rfl⟩
+        obtain ⟨zs, hzslen, hzs, hzseq⟩ :=
+          keyVals vs ws hwf.2.2 hsmall hnone (by simpa using hlenυ m _ _ hlkV hws)
+            (fun i hi hi' => by
+              have := hendsυ m _ _ hlkV hws i (by simpa using hi) hi'
+              simpa only [List.getElem_map] using this)
+        have hendV : (BC.Ty.variants T τs V).EndLifetimes D Ξ
+            (.variants T τe (W.set m none)) := by
+          have h := hend.variants_set_none m
+          rwa [List.set_set, BC.Variants.set_none_of_lookup_none hwf.1] at h
+        refine ⟨.variants T m τe zs (W.set m none),
+          .variants rfl rfl hzslen (fun k hk => hzs k hk (by omega)) hendV, ?_⟩
+        simp only [Value.toBC, hzseq, List.set_set, BC.Variants.set_of_lookup_some hws]
 
 private theorem Value.endLifetimes_lift {Δ : TyVarCtx} (hD : D.WellFormed)
     (Ξ : BC.LftCtx) :

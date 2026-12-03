@@ -205,6 +205,24 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
         exact runtimeValue_substLifetimes_fixed v
           (((forall_support Value.fullLifetimes _ vs ∅).mp h.2).2 v hv)
       simp only [Value.substLifetimes, hl, type_list_fixed h.1.2, hv]
+  | variants T n τs vs V =>
+      simp only [Value.fullLifetimes, Finset.mem_union, or_imp, forall_and] at h
+      have hty := substLifetimes_fixed (BC.Ty.variants T τs V) h.1
+      rw [BC.Ty.substLifetimes_variants] at hty
+      obtain ⟨-, hτs, hV⟩ := BC.Ty.variants.inj hty
+      have hv : vs.map (Value.substLifetimes ρ) = vs := by
+        apply map_fixed
+        intro v hv
+        exact runtimeValue_substLifetimes_fixed v
+          (((forall_support Value.fullLifetimes _ vs ∅).mp h.2).2 v hv)
+      simp only [Value.substLifetimes, hτs, hv]
+      conv_rhs => rw [← hV]
+      congr 1
+      apply List.map_congr_left
+      intro x hx
+      cases x with
+      | none => rfl
+      | some υs => rfl
   | bot v τ =>
       cases v with
       | none =>

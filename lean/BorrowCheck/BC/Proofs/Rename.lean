@@ -168,6 +168,13 @@ theorem Ty.substLifetimes_comp (f g : Lifetime → Lifetime) (τ : Ty) :
         LftVar.rename_comp, ih, Ty.fnPtr.injEq, true_and, and_true]
       exact List.map_congr_left fun τ hτ => ihs τ hτ
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Ty.substLifetimes, ih₀, ih₁]
+  | variants T τs V ihτ ihV =>
+      simp only [Ty.substLifetimes_variants]
+      rw [Variants.map_optMap_map]
+      congr 1
+      · simp only [List.map_map]
+        exact List.map_congr_left fun τ hτ => ihτ τ hτ
+      · exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left (ihV υs hυs)
 
 /-- Renaming by the identity is the identity. -/
 theorem Ty.substLifetimes_id (τ : Ty) : τ.substLifetimes id = τ := by
@@ -202,6 +209,11 @@ theorem Ty.substLifetimes_id (τ : Ty) : τ.substLifetimes id = τ := by
         true_and, and_true]
       exact ⟨(List.map_id' C), (List.map_congr_left fun τ hτ => ihs τ hτ).trans (List.map_id' τs)⟩
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Ty.substLifetimes, ih₀, ih₁]
+  | variants T τs V ihτ ihV =>
+      simp only [Ty.substLifetimes_variants, Ty.variants.injEq, true_and]
+      exact ⟨(List.map_congr_left fun τ hτ => ihτ τ hτ).trans (List.map_id' τs),
+        Variants.map_optMap_id fun υs hυs =>
+          (List.map_congr_left (ihV υs hυs)).trans (List.map_id' υs)⟩
 
 
 /-- Renaming the free lifetimes of constraints. Proof-only. -/
@@ -357,6 +369,14 @@ theorem Ty.substLifetimes_congr {f g : Lifetime → Lifetime} :
       simp only [Ty.fullLifetimes, Finset.mem_union] at h
       simp only [Ty.substLifetimes, ih₀ (fun x hx => h x (Or.inl hx)),
         ih₁ (fun x hx => h x (Or.inr hx))]
+  | variants T τs V ihτ ihV =>
+      intro h
+      rw [Ty.substLifetimes_variants, Ty.substLifetimes_variants,
+        Tys.substLifetimes_congr ihτ
+          (fun x hx => h x (Ty.mem_fullLifetimes_variants.mpr (Or.inl hx))),
+        Variants.map_optMap_congr fun υs hυs => List.map_congr_left fun υ hυ =>
+          ihV υs hυs υ hυ fun x hx =>
+            h x (Ty.mem_fullLifetimes_variants.mpr (Or.inr ⟨υs, hυs, υ, hυ, hx⟩))]
 
 /-- Opening commutes with renaming the free lifetimes. -/
 theorem Ty.substLifetimes_openLft (f : Lifetime → Lifetime)
@@ -369,6 +389,12 @@ theorem Ty.substLifetimes_openLft (f : Lifetime → Lifetime)
     (motive_2 := fun vs => ∀ k,
       (vs.map (Ty.open βs k)).map (Ty.substLifetimes f) =
         (vs.map (Ty.substLifetimes f)).map (Ty.open (βs.map (·.map f)) k))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ k,
+      (υs.map (Ty.open βs k)).map (Ty.substLifetimes f) =
+        (υs.map (Ty.substLifetimes f)).map (Ty.open (βs.map (·.map f)) k))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ k,
+      (υs.map (Ty.open βs k)).map (Ty.substLifetimes f) =
+        (υs.map (Ty.substLifetimes f)).map (Ty.open (βs.map (·.map f)) k))
     (t := τ)
   case lit | var | symbolic => intros; simp only [Ty.open, Ty.substLifetimes]
   case tuple =>
@@ -402,10 +428,22 @@ theorem Ty.substLifetimes_openLft (f : Lifetime → Lifetime)
   case ifThenElse =>
     intro s v w ihv ihw k
     simp only [Ty.open, Ty.substLifetimes, ihv, ihw]
+  case variants =>
+    intro T vs V ih ihV k
+    simp only [Ty.open_variants, Ty.substLifetimes_variants]
+    rw [ih k, Variants.map_optMap_comm fun υs hυs => ihV υs hυs k]
   case nil => intro k; rfl
   case cons =>
     intro v vs ih ihs k
     simp only [List.map_cons, ih, ihs]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 
 /-- Opening a body commutes with renaming. -/
@@ -590,6 +628,11 @@ theorem Ty.lifetimes_substLifetimes (f : Lifetime → Lifetime) (τ : Ty) :
         LftVarConstraint.lifetimes_substLifetimes]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.substLifetimes, Ty.lifetimes, ih₀, ih₁, Finset.image_union]
+  | variants T τs V _ ihV =>
+      rw [Ty.substLifetimes_variants, Ty.lifetimes_variants, Ty.lifetimes_variants,
+        Variants.unionMap_map_optMap, Variants.image_unionMap]
+      exact Variants.unionMap_congr fun υs hυs =>
+        Tys.foldl_lifetimes_substLifetimes f υs (ihV υs hυs)
 
 /-- The lifetimes of a renamed value. -/
 theorem Ty.fullLifetimes_substLifetimes (f : Lifetime → Lifetime) (τ : Ty) :
@@ -654,6 +697,13 @@ theorem Ty.fullLifetimes_substLifetimes (f : Lifetime → Lifetime) (τ : Ty) :
         LftVarConstraint.lifetimes_substLifetimes]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.substLifetimes, Ty.fullLifetimes, ih₀, ih₁, Finset.image_union]
+  | variants T τs V ihτ ihV =>
+      rw [Ty.substLifetimes_variants, Ty.fullLifetimes_variants, Ty.fullLifetimes_variants,
+        Variants.unionMap_map_optMap, Finset.image_union, Variants.image_unionMap,
+        Tys.foldl_fullLifetimes_substLifetimes f τs ihτ]
+      congr 1
+      exact Variants.unionMap_congr fun υs hυs =>
+        Tys.foldl_fullLifetimes_substLifetimes f υs (ihV υs hυs)
 
 /-- A renaming fixing the lifetimes of a value leaves it unchanged. -/
 theorem Ty.substLifetimes_eq_self {f : Lifetime → Lifetime} {τ : Ty}

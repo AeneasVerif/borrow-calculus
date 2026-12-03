@@ -254,6 +254,18 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       RawRefine D Δ Γ Ω Ω_l →
       EvalBlock D Δ Γ Ω_l n b_l o →
       EvalStmt D Δ Γ Ω n s o
+  /-- Eval-Match-Variants: select the branch of the actual constructor of a set
+      of variants (the branches of the other variants of the set are not
+      evaluated) and refine its entry state. -/
+  | matchVariants : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
+      {o : Outcome} {p T c τs vs V π Ω_l b_l}
+      {branches : BC.PartialMap Nat Block},
+      s = .match p branches →
+      Place Γ Ω p .immut (.variants T c τs vs V) π →
+      branches[c]? = some b_l →
+      RawRefine D Δ Γ Ω Ω_l →
+      EvalBlock D Δ Γ Ω_l n b_l o →
+      EvalStmt D Δ Γ Ω n s o
   /-- Eval-Loop-OutOfFuel -/
   | loopOutOfFuel : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome} {b},
@@ -579,6 +591,7 @@ attribute [docRule "Free"] EvalStmt.free
 attribute [docRule "Switch-Branch"] EvalStmt.switchBranch
 attribute [docRule "Switch-Fallback"] EvalStmt.switchFallback
 attribute [docRule "Match"] EvalStmt.«match»
+attribute [docRule "Match-Variants"] EvalStmt.matchVariants
 attribute [docRule "Loop-OutOfFuel"] EvalStmt.loopOutOfFuel
 attribute [docRule "Loop-Continue"] EvalStmt.loopContinue
 attribute [docRule "Loop-Exit"] EvalStmt.loopExit

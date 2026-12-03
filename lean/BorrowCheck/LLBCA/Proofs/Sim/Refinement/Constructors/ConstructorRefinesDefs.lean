@@ -11,7 +11,9 @@ namespace BorrowCheck.BC
     arguments, borrow/loan lifetimes, and ordinary-borrow promises. Empty mutable loans and nonempty
     borrows admit changes underneath. Empty-future reserved loans refine their
     future, and nonempty-future reserved borrows refine their promise view;
-    their other metadata and the remaining opaque forms stay fixed. -/
+    their other metadata and the remaining opaque forms stay fixed. A set of variants refines to
+    the view of one of its present constructors (BC `Eval-Match-Variants` through a shared
+    borrow), its fields refining pointwise. -/
 def ConstructorRefines (D : DeclCtx) (old new : Ty) : Prop :=
   match old, new with
   | .box σ, .box η => ConstructorRefines D σ η
@@ -38,6 +40,9 @@ def ConstructorRefines (D : DeclCtx) (old new : Ty) : Prop :=
       α' = α ∧ p' = p ∧ c' = c ∧ ConstructorRefines D f f'
   | .resBorrow α p (some β) f, .resBorrow α' p' (some β') f' =>
       α' = α ∧ β' = β ∧ f' = f ∧ ConstructorRefines D p p'
+  | .variants T τs V, .cons U n υs ηs =>
+      U = T ∧ υs = τs ∧ ∃ σs, Variants.lookup V n = some σs ∧ σs.length = ηs.length ∧
+      ∀ i (hi : i < ηs.length) (hi' : i < σs.length), ConstructorRefines D σs[i] ηs[i]
   | _, _ => new = old
 termination_by sizeOf new
 decreasing_by

@@ -261,6 +261,32 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                 omega
               · exact hsub.forgettable_leftRecCS
                   (hH T_d hd m _ (List.getElem_mem (hlenf ▸ hk)))
+      | variants T idx τs vs V =>
+          obtain ⟨hnone, ⟨T_d, hd, hn, hV, -⟩, hvs⟩ := hwf
+          obtain ⟨-, ⟨T_d', hd', hτlen, hVlen, -, hlenF, -⟩, -⟩ :=
+            BC.Ty.WellFormedL.variants_iff.mp hV.toL
+          obtain rfl := hd.unique hd'
+          rw [List.length_set] at hVlen
+          have hne : ∀ m υs, BC.Variants.lookup V m = some υs → m ≠ idx := by
+            rintro m υs hm rfl
+            rw [hnone] at hm
+            cases hm
+          have hnV : idx < V.length := hVlen ▸ hn
+          simp only [Value.toBC, BC.ForgetHead] at hH
+          have hset := BC.Variants.lookup_set_self (x := some (vs.map Value.toBC)) hnV
+          refine .variants rfl (fun k hk => ?_) ?_
+          · apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hvs k hk)
+              (Values.AllValidLifetimes.get hval.1 k hk) rfl ?_ rfl
+            · have hlt := Values.getElem_sizeOf_lt vs k hk
+              simp only [Value.variants.sizeOf_spec] at hsize
+              omega
+            · exact hH _ (BC.Variants.lookup_mem hset) _
+                (List.mem_map_of_mem (List.getElem_mem hk))
+          · refine .variants rfl hd hτlen hVlen.symm (fun m υs hm => (hlenF m υs
+                (by rw [BC.Variants.lookup_set_ne (hne m υs hm)]; exact hm)).symm)
+              (fun m υs hm k hk => hH υs ?_ _ (List.getElem_mem hk))
+            have hmn : m ≠ idx := hne m υs hm
+            exact BC.Variants.lookup_mem (by rw [BC.Variants.lookup_set_ne hmn]; exact hm)
       | bot inner τ => exact .bot rfl
 
 end BorrowCheck.LLBCA

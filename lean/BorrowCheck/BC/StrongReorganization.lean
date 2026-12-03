@@ -174,6 +174,14 @@ inductive Ty.HasDeadBorrow (D : DeclCtx) (Γ : LftCtx) : Ty → Prop where
       v = .ifThenElse s τ₀ τ₁ →
       HasDeadBorrow D Γ τ₁ →
       HasDeadBorrow D Γ v
+  /-- HasDeadBorrow-Variants -/
+  | variants : ∀ {v : Ty} {T : String} {τs : List Ty} {V : List (Option (List Ty))}
+      {n : Nat} {υs : List Ty} {k : Nat},
+      v = .variants T τs V →
+      Variants.lookup V n = some υs →
+      (hk : k < υs.length) →
+      HasDeadBorrow D Γ υs[k] →
+      HasDeadBorrow D Γ v
 
 noncomputable instance (D : DeclCtx) (Γ : LftCtx) (τ : Ty) :
     Decidable (τ.HasDeadBorrow D Γ) :=
@@ -358,6 +366,13 @@ inductive Ty.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) : LftCtx → Ty → Pro
       v = .ifThenElse s τ₀ τ₁ →
       StrongEndable D Δ Γ τ₀ →
       StrongEndable D Δ Γ τ₁ →
+      StrongEndable D Δ Γ v
+  /-- StrongEndable-Variants -/
+  | variants : ∀ {Γ : LftCtx} {v : Ty} {T : String} {τs : List Ty}
+      {V : List (Option (List Ty))},
+      v = .variants T τs V →
+      (∀ n υs, Variants.lookup V n = some υs →
+        ∀ k (hk : k < υs.length), StrongEndable D Δ Γ υs[k]) →
       StrongEndable D Δ Γ v
 
 /-- `strong_endable(𝒟, Δ, Γ, Ω) ::= ∀ (x, τ) ∈ Ω, strong_endable(𝒟, Δ, Γ, τ)`:
@@ -586,6 +601,22 @@ inductive Ty.StrongEndLifetimes (D : DeclCtx) (Δ : TyVarCtx) :
       StrongEndLifetimes D Δ Γ τ₀ τ'₀ →
       StrongEndLifetimes D Δ Γ τ₁ τ'₁ →
       StrongEndLifetimes D Δ Γ v v'
+  /-- StrongEnd-Variants. The bound `hk'` is Lean-only: it follows from the
+      preceding length premise. -/
+  | variants : ∀ {Γ : LftCtx} {v v' : Ty} {T : String} {τs τs' : List Ty}
+      {V V' : List (Option (List Ty))},
+      v = .variants T τs V →
+      v' = .variants T τs' V' →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      V.length = V'.length →
+      (∀ n, Variants.lookup V n = none ↔ Variants.lookup V' n = none) →
+      (∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+        υs.length = υs'.length) →
+      (∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+        ∀ k (hk : k < υs.length) (hk' : k < υs'.length),
+          StrongEndLifetimes D Δ Γ υs[k] υs'[k]) →
+      StrongEndLifetimes D Δ Γ v v'
 
 /-- `𝒟, Δ, Γ ⊢ Ω ≃_s Ω'`: strong ending lifted pointwise to environments. With
     `Ω = [(x_i, τ_i)]_i`, `∃ (τs'). Ω' = [(x_i, τ'_i)]_i ∧ ∀ i. 𝒟, Δ, Γ ⊢ τ_i ≃_s τ'_i`
@@ -622,6 +653,7 @@ attribute [docRule "ReservedLoan-Future"] Ty.HasDeadBorrow.resLoanFuture
 attribute [docRule "FnPtr"] Ty.HasDeadBorrow.fnPtr
 attribute [docRule "IfThenElse-Left"] Ty.HasDeadBorrow.ifThenElseLeft
 attribute [docRule "IfThenElse-Right"] Ty.HasDeadBorrow.ifThenElseRight
+attribute [docRule "Variants"] Ty.HasDeadBorrow.variants
 attribute [docRule "Literal"] Ty.StrongEndable.lit
 attribute [docRule "Var"] Ty.StrongEndable.var
 attribute [docRule "Tuple"] Ty.StrongEndable.tuple
@@ -645,6 +677,7 @@ attribute [docRule "FnPtr-Dead"] Ty.StrongEndable.fnPtrDead
 attribute [docRule "FnPtr-Live"] Ty.StrongEndable.fnPtrLive
 attribute [docRule "Symbolic"] Ty.StrongEndable.symbolic
 attribute [docRule "IfThenElse"] Ty.StrongEndable.ifThenElse
+attribute [docRule "Variants"] Ty.StrongEndable.variants
 attribute [docRule "Literal"] Ty.StrongEndLifetimes.lit
 attribute [docRule "Var"] Ty.StrongEndLifetimes.var
 attribute [docRule "Box"] Ty.StrongEndLifetimes.box
@@ -670,6 +703,7 @@ attribute [docRule "Adt"] Ty.StrongEndLifetimes.adt
 attribute [docRule "Cons"] Ty.StrongEndLifetimes.cons
 attribute [docRule "Symbolic"] Ty.StrongEndLifetimes.symbolic
 attribute [docRule "IfThenElse"] Ty.StrongEndLifetimes.ifThenElse
+attribute [docRule "Variants"] Ty.StrongEndLifetimes.variants
 
 end BorrowCheck.BC
 

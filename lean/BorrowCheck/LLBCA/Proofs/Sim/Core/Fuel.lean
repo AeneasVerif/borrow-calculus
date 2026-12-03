@@ -100,6 +100,10 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       intros
       rename_i hs hplace hbranch hrefine hbody ih m hle hne
       exact .match hs hplace hbranch hrefine (ih m hle hne)
+  case matchVariants =>
+      intros
+      rename_i hs hplace hbranch hrefine hbody ih m hle hne
+      exact .matchVariants hs hplace hbranch hrefine (ih m hle hne)
   case loopOutOfFuel =>
       intros
       rename_i _ _ ho _ _ hne
@@ -219,6 +223,7 @@ private theorem EvalBlock.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
   case switchFallback => intros; trivial
   case switchSymbolic => intros; trivial
   case «match» => intros; trivial
+  case matchVariants => intros; trivial
   case loopOutOfFuel => intros; trivial
   case loopContinue => intros; trivial
   case loopExit => intros; trivial

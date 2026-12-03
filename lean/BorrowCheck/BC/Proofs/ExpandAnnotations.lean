@@ -19,6 +19,7 @@ public import BorrowCheck.BC.EvalStatement
 public import BorrowCheck.BC.Proofs.LayoutEquivalent
 public import BorrowCheck.BC.Proofs.HR.WellFormedV
 public import BorrowCheck.BC.Proofs.EnvLegacy
+public import BorrowCheck.BC.Proofs.VariantsCompat
 
 @[expose] public section
 
@@ -43,6 +44,27 @@ private theorem closeBody_eraseLayout_open {s : SymbolicId} {b : Bool} {βs : Li
       (τ.expandFn s b).eraseLayout :=
   Ty.closeBody_openBody hnd fun β hβ hm =>
     h β hβ (Ty.lifetimes_expand s b τ β (Ty.fullLifetimes_eraseLayout _ β hm))
+
+/-- The image of the expanded fields of a set of variants under `g`, along pointwise
+    premises relating `V` and `V'`. -/
+private theorem variants_map_expand_aux {V V' : List (Option (List Ty))} {f g : Ty → Ty}
+    (hV : V.length = V'.length)
+    (hnone : ∀ n, Variants.lookup V n = none ↔ Variants.lookup V' n = none)
+    (hlenυ : ∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+      υs.length = υs'.length)
+    (h : ∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+      ∀ k (hk : k < υs.length) (hk' : k < υs'.length), g υs'[k] = g (f υs[k])) :
+    V'.map (Option.map (List.map g)) =
+      (V.map (Option.map (List.map f))).map (Option.map (List.map g)) := by
+  refine Variants.map_optMap_eq_of_pointwise (by simp [hV]) (fun n => ?_)
+    (fun n υs' ws h' hw => ?_) (fun n υs' ws h' hw k hk hk' => ?_)
+  · rw [Variants.lookup_map_optMap_eq_none]
+    exact (hnone n).symm
+  · obtain ⟨υs, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hw
+    simpa using (hlenυ n υs υs' ⟨h₀, h'⟩).symm
+  · obtain ⟨υs, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hw
+    simp only [List.getElem_map]
+    exact h n υs υs' ⟨h₀, h'⟩ k (by simpa using hk') hk
 
 /-- **An expansion has the erasures of the structural expansion**: it only differs from
     it inside its layout annotations. -/
@@ -148,6 +170,15 @@ theorem Ty.Expand.erase_eq {s : SymbolicId} {b : Bool} {τ τ' : Ty}
       subst h h'
       simp only [Ty.expandFn, hs, ↓reduceIte, Ty.eraseLayout, Ty.eraseAllLfts,
         ih₀.1, ih₁.1, ih₀.2, ih₁.2, and_self]
+  | variants h h' hV hnone hlenυ _ ih =>
+      subst h h'
+      rw [Ty.expandFn_variants, Ty.eraseLayout_variants, Ty.eraseLayout_variants,
+        Ty.eraseAllLfts_variants, Ty.eraseAllLfts_variants,
+        variants_map_expand_aux hV hnone hlenυ (fun n υs υs' hn k hk hk' => (ih n υs υs' hn k hk
+            hk').1),
+        variants_map_expand_aux hV hnone hlenυ (fun n υs υs' hn k hk hk' => (ih n υs υs' hn k hk
+            hk').2)]
+      exact ⟨rfl, rfl⟩
 
 /-- **An expansion keeps a type closed**: it only closes back the lifetimes it opened. -/
 theorem Ty.Expand.closed {s : SymbolicId} {b : Bool} {τ τ' : Ty}
@@ -203,6 +234,11 @@ theorem Ty.Expand.closed {s : SymbolicId} {b : Bool} {τ τ' : Ty}
       subst h h'
       simp only [Ty.Closed, Ty.ClosedIn] at ihp ihc ihf ⊢
       exact fun hc => ⟨hc.1, ihp hc.2.1, ihc hc.2.2.1, hc.2.2.2.1, ihf hc.2.2.2.2⟩
+  | variants h h' _ hnone hlenυ _ ih =>
+      subst h h'
+      simp only [Ty.Closed, Ty.ClosedIn, Variants.LC_iff]
+      exact fun hc => ⟨hc.1, Variants.forall_of_pointwise hnone hlenυ
+        (fun n υs υs' hn k hk hk' hx => ih n υs υs' hn k hk hk' hx) hc.2⟩
   | @fnPtr τ τ' n C τs τs' τs'' τ₀ τ'₀ τ''₀ βs h h' hfresh hlen hlen' _ hclose _ hclose₀
       ihs ih =>
       subst h h' hclose₀
@@ -373,6 +409,23 @@ theorem Ty.Expand.compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       exact .ifThenElse rfl
         (hl.trans (Compat.ifThenElse rfl (.refl) hw.1.symm).symm)
         (hr.trans (Compat.ifThenElse rfl hw.1 (.refl)).symm)
+  | @variants _ _ _ _ V V' h h' hV hnone hlenυ _ ih =>
+      subst h h'
+      intro hw hc
+      have hwV := (Ty.WellFormedL.variants_iff.mp hw).2.2
+      simp only [Ty.Closed, Ty.ClosedIn, Variants.LC_iff] at hc
+      by_cases hne : ∃ n, Variants.lookup V' n ≠ none
+      case neg =>
+        obtain rfl := Variants.eq_of_empty hV.symm (fun n => (hnone n).symm) hne
+        exact .refl
+      refine Compat.variants_of_fields hw hV.symm (fun n υs' h' => ?_) hne
+      cases hn : Variants.lookup _ n with
+      | none => rw [(hnone n).mp hn] at h'; cases h'
+      | some υs =>
+          have hl := hlenυ n υs υs' ⟨hn, h'⟩
+          have hm := Variants.lookup_mem hn
+          exact ⟨υs, rfl, hl.symm, fun k hk hk' => ih n υs υs' ⟨hn, h'⟩ k hk' hk
+            (hwV υs hm _ (List.getElem_mem hk')) (hc.2 υs hm _ (List.getElem_mem hk'))⟩
 
 /-- **An expansion of a well-formed type is well formed.** -/
 theorem Ty.Expand.wellFormed {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}

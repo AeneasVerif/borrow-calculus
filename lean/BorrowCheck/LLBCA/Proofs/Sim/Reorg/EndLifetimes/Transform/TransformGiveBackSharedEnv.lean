@@ -237,6 +237,8 @@ theorem EnvWrite.sharedLoanTarget_outside {Δ : TyVarCtx}
                     cases hsource
                 | fieldAdt hsource hlookup hP htarget hinner =>
                     cases hsource
+                | fieldVariants hsource hlookup hP htarget hinner =>
+                    cases hsource
   · have hdisj : Path.Disjoint p q :=
       ⟨hnotInside, hancestor⟩
     obtain ⟨Α_i, hinnerWf⟩ :=
@@ -271,6 +273,7 @@ private theorem Write.cyclicMutBorrow_inv {ℓ : LoanId} {β : Option Lifetime}
   | shrLoan hsource _ _ _ => cases hsource
   | fieldTuple hsource _ _ _ _ => cases hsource
   | fieldAdt hsource _ _ _ _ => cases hsource
+  | fieldVariants hsource _ _ _ _ => cases hsource
   | cyclicMutBorrow hsource hP htarget hinner =>
       simp only [Value.cyclicMutBorrow.injEq] at hsource
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := hsource
@@ -385,7 +388,7 @@ private theorem Write.cyclicResLoan_inv
   | var hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv | derefBox hv
   | derefMutBorrow hv | cyclicMutBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv
-  | fieldTuple hv | fieldAdt hv
+  | fieldTuple hv | fieldAdt hv | fieldVariants hv
   | ifThenElse hv =>
       cases hv
 
@@ -844,6 +847,16 @@ private theorem PlaceEval.retargetSharedEnv_live {Δ : TyVarCtx}
         ih hroot' (pre' ++ [PathElem.field _]) hcapa
       exact ⟨out', π',
         .fieldAdt rfl hlookup hP hpe', hpres⟩
+  | @fieldVariants _ _ _ component _ _ _ _ values _ index _ Q _
+      hsource hlookup hP hinner ih =>
+      subst hsource
+      have hroot' := hroot.append
+        (.fieldVariants rfl hlookup rfl (.base rfl rfl))
+      obtain ⟨out', π', hpe', hpres⟩ :=
+        ih hroot' (pre' ++ [PathElem.field _]) hcapa
+      exact ⟨out', π',
+        .fieldVariants rfl hlookup hP hpe', hpres⟩
+
 /-- Shared lookup replay only needs a retained CRL target when its real
     lifetime is live: the actual live dereference observer supplies that fact. -/
 theorem Env.sbToSl_of_live_targets {Δ : TyVarCtx}

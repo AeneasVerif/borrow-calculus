@@ -174,6 +174,11 @@ theorem _root_.BorrowCheck.BC.Ty.AllFrozen.lifetimes_frozen {Γ : BC.LftCtx} {τ
       obtain hα | ⟨υ, hυ, hαυ⟩ := BC.Tys.mem_foldl_lifetimes_iff.mp hα
       · simp at hα
       · exact ihυ υ hυ (h υ hυ) α hαυ
+  | variants T τs V _ ihV =>
+      simp only [BC.Ty.AllFrozen] at h
+      intro α hα
+      obtain ⟨υs, hυs, υ, hυ, hαυ⟩ := BC.Ty.mem_lifetimes_variants.mp hα
+      exact ihV υs hυs υ hυ (h υs hυs υ hυ) α hαυ
   | fnPtr n C τs t ihs ih =>
       simp only [BC.Ty.AllFrozen] at h
       intro α hα

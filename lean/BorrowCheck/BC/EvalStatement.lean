@@ -58,7 +58,8 @@ def Outcome.lift : Outcome → Option Outcome
     in three), so that its lifetime metavariables range over *free* lifetimes
     (`doc/BC/01-grammar.typ`, ⚠ Convention) and the binder of a function pointer
     is opened with fresh lifetimes. The relation is lifted pointwise to lists
-    (`hlen` and a pointwise premise). -/
+    (`hlen` and a pointwise premise) and, for sets of variants, to optional
+    field types (through `Variants.lookup`). -/
 @[typst "jexpand" [true, true, true, true] false]
 inductive Ty.Expand (s : SymbolicId) (b : Bool) : Ty → Ty → Prop where
   /-- `expand(s, b, τ_lit) ::= τ_lit` -/
@@ -193,6 +194,20 @@ inductive Ty.Expand (s : SymbolicId) (b : Bool) : Ty → Ty → Prop where
       τ' = .ifThenElse s' τ'₀ τ'₁ →
       Expand s b τ₀ τ'₀ →
       Expand s b τ₁ τ'₁ →
+      Expand s b τ τ'
+  /-- `expand(s, b, T⟨τs⟩.V) ::= T⟨τs⟩.expand(s, b, V)`, the expansion being
+      lifted pointwise to the optional field types of `V`; the lift is
+      expressed through `Variants.lookup`, as in `Copy-Variants` (the bound `hk'`
+      is Lean-only: it follows from the preceding length premise). -/
+  | variants : ∀ {τ τ' : Ty} {T : String} {τs : List Ty} {V V' : List (Option (List Ty))},
+      τ = .variants T τs V →
+      τ' = .variants T τs V' →
+      V.length = V'.length →
+      (∀ n, Variants.lookup V n = none ↔ Variants.lookup V' n = none) →
+      (∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+        υs.length = υs'.length) →
+      (∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+        ∀ k (hk : k < υs.length) (hk' : k < υs'.length), Expand s b υs[k] υs'[k]) →
       Expand s b τ τ'
 
 /-- `τs' = expand(s, b, τs)`: symbolic value expansion lifted pointwise to lists
@@ -333,6 +348,31 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
         Env.Write Ω π (.cons T k τs ((T_d.ctor k).types.map (Ty.subst σ))) (Ωs k hk)) →
       (∀ k (hk : k ∈ branches), EvalBlock D Δ Γ (Ωs k hk) branches[k] (Outs k hk)) →
       (∀ k (hk : k ∈ branches), Outs k hk ⊆ Out) →
+      EvalStmt D Δ Γ Ω s Out
+  /-- Eval-Match-Variants: refine the place to the constructor stored in the set
+      of variants in the branch of every constructor of the set (the other
+      branches are not evaluated). As for Eval-Match-Adt, the index `k` of the
+      branch `T.C_(n_k) → b_k` is its key `n_k`, the existential `∃ k, n_k = n`
+      is the membership `n ∈ branches`, and the premise
+      `∀ k, υs, V(n_k) = some υs ⇒ write(Ω, π, …, Ω_k) ∧ 𝒟, Δ, Γ, Ω_k ⊢ b_k ⇓ Out_k ∧ Out_k ⊆ Out`
+      is split in three premises, with the environments `Ω_k` and the outcome
+      sets `Out_k` given by the partial functions `Ωs` and `Outs` (forced by
+      Lean, see Eval-Match-Adt). -/
+  | matchVariants : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
+      {p π T τs T_d branches} {V : List (Option (List Ty))}
+      {Ωs : (k : Nat) → k ∈ branches → Env}
+      {Outs : (k : Nat) → k ∈ branches → Set Outcome},
+      s = .match p branches →
+      Env.PlaceProj Γ Ω p .immut (.variants T τs V) π →
+      D.HasTypeDecl T T_d →
+      (∀ k ∈ branches, k < T_d.constructors.length) →
+      (∀ n υs, Variants.lookup V n = some υs → n ∈ branches) →
+      (∀ k (hk : k ∈ branches) υs, Variants.lookup V k = some υs →
+        Env.Write Ω π (.cons T k τs υs) (Ωs k hk)) →
+      (∀ k (hk : k ∈ branches) υs, Variants.lookup V k = some υs →
+        EvalBlock D Δ Γ (Ωs k hk) branches[k] (Outs k hk)) →
+      (∀ k (hk : k ∈ branches) υs, Variants.lookup V k = some υs →
+        Outs k hk ⊆ Out) →
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-Loop. `Out` is the outcome set of the body, `Out'` the one of the
       loop. -/
@@ -481,6 +521,7 @@ attribute [docRule "Free"] EvalStmt.free
 attribute [docRule "Switch"] EvalStmt.switch
 attribute [docRule "Match-Cons"] EvalStmt.matchCons
 attribute [docRule "Match-Adt"] EvalStmt.matchAdt
+attribute [docRule "Match-Variants"] EvalStmt.matchVariants
 attribute [docRule "Loop"] EvalStmt.loop
 attribute [docRule "Call"] EvalStmt.call
 attribute [docRule "CallPtr"] EvalStmt.callPtr

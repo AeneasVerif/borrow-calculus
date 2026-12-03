@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
 public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.Typing.VariantsTransport
 
 @[expose] public section
 
@@ -25,7 +26,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α Αwf : BC.LftSet}
     {inside allowDead : Bool} {v : Value}
     (hforget : Forgettable D Δ Γ Α inside v)
-    (hwf : v.WellFormed D Δ Γ Αwf allowDead) :
+    (hwf : v.WellFormed D Δ Γ Αwf allowDead) (hD : D.WellFormed := by assumption) :
     BC.Forgettable D Δ.toBC Γ Α inside v.toBC := by
   revert Αwf allowDead
   apply Forgettable.rec (t := hforget)
@@ -83,6 +84,10 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case fakeMutLoanRight => intros; trivial
   case shrLoanRight => intros; trivial
   case adt => intros; trivial
+  case variants => intros; trivial
+  case consVariants => intros; trivial
+  case variantsCons => intros; trivial
+  case variantsAdt => intros; trivial
   case resLoan => intros; trivial
   case resBorrow => intros; trivial
   case cyclicResLoan => intros; trivial
@@ -288,6 +293,43 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
           obtain ⟨lfts, hsome, _, hbc⟩ := hclause rfl
           subst αs
           simpa only [Value.toBC, coeLft_eq_map] using hbc
+  case variants =>
+      intro Α inside v T n τs vs V hv hfields hbc ih Αwf allowDead hwf
+      subst hv
+      obtain ⟨hnone, ⟨T_d, hd, hn, hV, hfs⟩, hvs⟩ := hwf
+      have hH : ∀ υs, some υs ∈ V → ∀ υ ∈ υs, BC.Forgettable D Δ.toBC Γ Α inside υ := by
+        by_cases hne : ∃ m, BC.Variants.lookup V m ≠ none
+        · have hH₀ := hbc.forgetHead hD (hV.variants_phantom hnone hne)
+          simp only [BC.ForgetHead] at hH₀
+          exact hH₀
+        · intro υs hυs
+          obtain ⟨m, hm⟩ := BC.Variants.exists_lookup_of_mem hυs
+          exact absurd ⟨m, by rw [hm]; exact Option.some_ne_none _⟩ hne
+      obtain ⟨-, ⟨T_d', hd', hτlen, hVlen, -, hlenF, -⟩, -⟩ :=
+        BC.Ty.WellFormedL.variants_iff.mp hV.toL
+      obtain rfl := hd.unique hd'
+      rw [List.length_set] at hVlen
+      have hnV : n < V.length := hVlen ▸ hn
+      have hset := BC.Variants.lookup_set_self (x := some (vs.map Value.toBC)) hnV
+      simp only [Value.toBC]
+      refine .variants rfl hd hτlen (by rw [List.length_set]; exact hVlen.symm)
+        (fun m υs hm => ?_) (fun m υs hm k hk => ?_)
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [hset] at hm
+          cases hm
+          rw [List.length_map, (hfs _ rfl).1, BC.TypeDecl.length_fieldTypes]
+        · rw [BC.Variants.lookup_set_ne hmn] at hm
+          exact (hlenF m υs (by rw [BC.Variants.lookup_set_ne hmn]; exact hm)).symm
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [hset] at hm
+          cases hm
+          simp only [List.length_map] at hk
+          simpa only [List.getElem_map] using
+            ih k hk _ _ (Values.WellFormed.get hvs k hk)
+        · rw [BC.Variants.lookup_set_ne hmn] at hm
+          exact hH υs (BC.Variants.lookup_mem hm) _ (List.getElem_mem hk)
 
 /-- An LLBCα lifetime, read as a BC lifetime variable, is locally closed. -/
 theorem lftVar_LC_ofOpt (a : Option Lifetime) (A : List Nat) :

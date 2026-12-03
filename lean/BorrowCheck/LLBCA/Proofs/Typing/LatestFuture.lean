@@ -239,6 +239,20 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
                 omega) (Values.WeakWellFormed.mem hwf.2.1 (List.getElem_mem hi'))
                 (Values.AllValidLifetimes.get hvs i hi') rfl
               exact (List.getElem_map Value.toBC (h := hi)).symm ▸ hv
+      | variants T idx τs vs V =>
+          have hV := BC.Ty.ValidLifetimes_variants.mp hal.2
+          simp only [Value.toBC]
+          refine BC.Ty.ValidLifetimes_variants.mpr fun υs hυs υ hυ => ?_
+          rcases BC.Variants.mem_of_mem_set hυs with hm | he
+          · exact hV υs hm υ hυ
+          · cases he
+            obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ
+            obtain ⟨i, hi', rfl⟩ := List.getElem_of_mem hw
+            exact ih (sizeOf vs[i]) (by
+              have hlt := Values.getElem_sizeOf_lt vs i hi'
+              simp only [Value.variants.sizeOf_spec] at hsize
+              omega) (Values.WeakWellFormed.mem hwf.2.2 (List.getElem_mem hi'))
+              (Values.AllValidLifetimes.get hal.1 i hi') rfl
       | bot inner τ =>
           simp only [Value.toBC]
           exact .bot rfl

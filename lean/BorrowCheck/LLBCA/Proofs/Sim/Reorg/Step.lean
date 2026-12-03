@@ -63,6 +63,9 @@ theorem BC.Ty.AllFrozen.mono
   | cons T n τs υs ihτ ihυ =>
       simp only [BC.Ty.AllFrozen] at h ⊢
       exact fun υ hmem => ihυ υ hmem (h υ hmem)
+  | variants T τs V ihτ ihV =>
+      simp only [BC.Ty.AllFrozen] at h ⊢
+      exact fun υs hυs υ hmem => ihV υs hυs υ hmem (h υs hυs υ hmem)
 
 theorem reorganization_substLifetimes_sim {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime)
@@ -378,6 +381,13 @@ private theorem symbolicIds_lifetimes_commute (σ : SymbolicId → SymbolicId)
       simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, List.map_map]
       congr 1
       exact List.map_congr_left ihv
+  | variants T ts V iht ihV =>
+      rw [BC.Ty.substLifetimes_variants, BC.Ty.substSymbolicIds_variants,
+        BC.Ty.substSymbolicIds_variants, BC.Ty.substLifetimes_variants,
+        BC.Variants.map_optMap_map, BC.Variants.map_optMap_map]
+      congr 1
+      exact BC.Variants.map_optMap_congr fun υs hυs =>
+        List.map_congr_left fun υ hυ => ihV υs hυs υ hυ
 
 private theorem env_symbolicIds_lifetimes_commute (σ : SymbolicId → SymbolicId)
     (ρ : Lifetime → Lifetime) (Ω : BC.Env) :

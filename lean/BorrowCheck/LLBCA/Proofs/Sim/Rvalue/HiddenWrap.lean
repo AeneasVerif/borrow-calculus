@@ -76,9 +76,8 @@ inductive HiddenWrapPath : Value → PathElems → Value → Prop where
       HiddenWrapPath c P r →
       HiddenWrapPath (.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c) (.cycle :: P) r
   | cyclicResLoan : ∀ {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime} {τ_f : BC.Ty}
-      {τs : List BC.Ty} {c r : Value} {P : PathElems},
-      HiddenWrapPath c P r →
-      HiddenWrapPath (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c) (.loan :: P) r
+      {τs : List BC.Ty} {c r : Value} {P : PathElems}, HiddenWrapPath c P r → HiddenWrapPath
+        (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs c) (.loan :: P) r
   | activatedResBorrow : ∀ {α β : Option Lifetime} {τ_p τ_f : BC.Ty}
       {c r : Value} {P : PathElems},
       HiddenWrapPath c P r →
@@ -95,6 +94,10 @@ inductive HiddenWrapPath : Value → PathElems → Value → Prop where
       {P : PathElems},
       vs[i]? = some c → HiddenWrapPath c P r →
       HiddenWrapPath (.adt T n cons αs τs vs) (.field i :: P) r
+  | variants : ∀ {T : String} {n : Nat} {τs : List BC.Ty} {vs : List Value}
+      {V : List (Option (List BC.Ty))} {i : Nat} {c r : Value} {P : PathElems},
+      vs[i]? = some c → HiddenWrapPath c P r →
+      HiddenWrapPath (.variants T n τs vs V) (.field i :: P) r
 
 theorem HiddenWrapPath.read {v r : Value} {P : PathElems}
     (h : HiddenWrapPath v P r) : Read v P r := by
@@ -117,6 +120,7 @@ theorem HiddenWrapPath.read {v r : Value} {P : PathElems}
   | activatedResLoan _ ih => exact .activatedResLoan rfl rfl ih
   | tuple hget _ ih => exact .fieldTuple rfl hget rfl ih
   | adt hget _ ih => exact .fieldAdt rfl hget rfl ih
+  | variants hget _ ih => exact .fieldVariants rfl hget rfl ih
 
 /-- Every read path is a `HiddenWrapPath`. -/
 theorem Read.hiddenWrapPath {v r : Value} {P : PathElems}
@@ -190,6 +194,10 @@ theorem Read.hiddenWrapPath {v r : Value} {P : PathElems}
       subst hv
       subst hP
       exact .adt hget ih
+  | fieldVariants hv hget hP _ ih =>
+      subst hv
+      subst hP
+      exact .variants hget ih
   | ifThenElse hv hP _ ih =>
       subst hv
       subst hP
@@ -216,6 +224,21 @@ theorem Write.inv_fieldAdt {T : String} {n : Nat} {cons : Bool}
       out = .adt T n cons αs τs (vs.set i c') := by
   cases h with
   | fieldAdt hv hl hp hout hw =>
+      cases hv
+      injection hp with he hp
+      injection he with he
+      subst he
+      subst hp
+      exact ⟨_, _, hl, hw, hout⟩
+  | _ => simp_all
+
+theorem Write.inv_fieldVariants {T : String} {n : Nat} {τs : List BC.Ty}
+    {vs : List Value} {V : List (Option (List BC.Ty))} {i : Nat} {P : PathElems}
+    {new out : Value} (h : Write (.variants T n τs vs V) (.field i :: P) new out) :
+    ∃ c c', vs[i]? = some c ∧ Write c P new c' ∧
+      out = .variants T n τs (vs.set i c') V := by
+  cases h with
+  | fieldVariants hv hl hp hout hw =>
       cases hv
       injection hp with he hp
       injection he with he
@@ -452,6 +475,22 @@ theorem HiddenWrapPath.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
           · simp only [List.getElem_set_ne (fun h => hji h.symm)]
             exact hall j (by simpa using hj)
       | _ => simp_all
+  | @variants T n τs vs V i c r P hlookup hinner ih =>
+      obtain ⟨c', target, hlookup', hw, hout⟩ := Write.inv_fieldVariants hwrite
+      subst hout
+      obtain rfl := Option.some.inj (hlookup.symm.trans hlookup')
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      cases hf with
+      | variants he hall hbc =>
+          cases he
+          refine .variants rfl (fun j hj => ?_) hbc
+          by_cases hji : j = i
+          · subst j
+            simp only [List.getElem_set_self]
+            exact ih hw (by simpa [hget] using hall i hi)
+          · simp only [List.getElem_set_ne (fun h => hji h.symm)]
+            exact hall j (by simpa using hj)
+      | _ => simp_all
 
 private theorem hiddenWrap_toBC {c out' v_a : Value} {P : PathElems} {ℓ : LoanId}
     {β : Option Lifetime} (hpath : HiddenWrapPath c P v_a)
@@ -680,6 +719,27 @@ theorem HiddenWrapPath.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       · have hcompRoot := Values.WellFormed.get hvs _ hi
         rw [hget] at hcompRoot
         exact ih hw hcompRoot (by simpa only [Value.alphaAt, hlookup] using hjust)
+  | @variants T n τs vs V i c r P hlookup hinner ih =>
+      obtain ⟨c', target, hlookup', hw, hout⟩ := Write.inv_fieldVariants hwrite
+      subst hout
+      obtain rfl := Option.some.inj (hlookup.symm.trans hlookup')
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      have hc : target.toBC = vs[i].toBC := by
+        rw [hget]
+        exact hiddenWrap_toBC hinner hw
+      obtain ⟨hnone, ⟨T_d, hd, hn, hbc, hall⟩, hvs⟩ := hwfRoot
+      refine ⟨hnone, ⟨T_d, hd, hn, hbc, fun τf hτf => ?_⟩, Values.WellFormed.set hvs hi ?_⟩
+      · obtain ⟨hlen, hcompat⟩ := hall τf hτf
+        refine ⟨by simpa using hlen, fun k hk hk' => ?_⟩
+        by_cases hki : k = i
+        · subst k
+          simp only [List.getElem_set_self]
+          exact (hcompat i hi hk').hwrap_congr hc
+        · simp only [List.getElem_set_ne (fun h => hki h.symm)]
+          exact hcompat k (by simpa using hk) hk'
+      · have hcompRoot := Values.WellFormed.get hvs _ hi
+        rw [hget] at hcompRoot
+        exact ih hw hcompRoot (by simpa only [Value.alphaAt, hlookup] using hjust)
 
 private theorem Write.hiddenWrap_source_mutBorrow
     {source new : Value} {Pi : PathElems}
@@ -778,6 +838,7 @@ theorem HiddenWrapPath.append {root v w : Value} {Q R : PathElems}
   | activatedResLoan _ ih => exact .activatedResLoan (ih h₂)
   | tuple hget _ ih => exact .tuple hget (ih h₂)
   | adt hget _ ih => exact .adt hget (ih h₂)
+  | variants hget _ ih => exact .variants hget (ih h₂)
 
 /-- A position the hidden-loan wrap is proved for: the path from the binding's
     root is a `HiddenWrapPath`, and `β` is below a live lifetime of the index

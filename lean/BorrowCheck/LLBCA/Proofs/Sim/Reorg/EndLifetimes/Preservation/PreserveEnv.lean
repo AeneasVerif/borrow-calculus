@@ -226,6 +226,16 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         ih hroot' hcap (pre' ++ [PathElem.field _])
       exact ⟨out', π',
         .fieldAdt rfl hlookup hP hpe', hview⟩
+  | fieldVariants hv hlookup hP hinner ih =>
+      rename_i innerPre innerOut root component output vs index
+        projs rest capa'
+      subst hv
+      have hroot' := hroot.append
+        (Read.fieldVariants rfl hlookup rfl (Read.base rfl rfl))
+      obtain ⟨out', π', hpe', hview⟩ :=
+        ih hroot' hcap (pre' ++ [PathElem.field _])
+      exact ⟨out', π',
+        .fieldVariants rfl hlookup hP hpe', hview⟩
 
 private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

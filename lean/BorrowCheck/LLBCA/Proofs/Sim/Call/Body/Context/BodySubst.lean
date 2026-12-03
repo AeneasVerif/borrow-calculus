@@ -75,7 +75,15 @@ theorem Ty.LiveLifetimes.mapOpt {Γ Γ' : LftCtx}
       τ.LiveLifetimes Γ → (τ.mapOptLifetimes g).LiveLifetimes Γ' from
     fun τ => h τ Γ Γ' g hg
   refine Ty.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
+  case variants =>
+    intro T τs V _ ihV Γ Γ' g hg h
+    rw [Ty.LiveLifetimes_variants] at h
+    rw [Ty.mapOptLifetimes_variants, Ty.LiveLifetimes_variants]
+    intro υs hυs υ hυ
+    obtain ⟨υs₀, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs
+    obtain ⟨υ₀, hυ₀, rfl⟩ := List.mem_map.mp hυ
+    exact ihV υs₀ h₀ υ₀ hυ₀ Γ Γ' g hg (h υs₀ h₀ υ₀ hυ₀)
   case lit => intros; simp only [Ty.mapOptLifetimes]; exact .lit rfl
   case var => intros; simp only [Ty.mapOptLifetimes]; exact .var rfl
   case symbolic => intros; simp only [Ty.mapOptLifetimes]; exact .symbolic rfl
@@ -184,7 +192,15 @@ theorem Ty.ValidLifetimes.subst_ty {ty : String → Ty}
     rw [Ty.subst_openLft hcl]
     simp [Function.comp_def]
   refine Ty.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
+  case variants =>
+    intro T τs V _ ihV Γ hty h
+    rw [Ty.ValidLifetimes_variants] at h
+    rw [Ty.subst_variants, Ty.ValidLifetimes_variants]
+    intro υs hυs υ hυ
+    obtain ⟨υs₀, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs
+    obtain ⟨υ₀, hυ₀, rfl⟩ := List.mem_map.mp hυ
+    exact ihV υs₀ h₀ υ₀ hυ₀ hty (h υs₀ h₀ υ₀ hυ₀)
   case lit => intros; simp only [Ty.subst]; exact .lit rfl
   case var => intro a Γ hty _; simpa only [Ty.subst, RenSubst.toSubst_ty, RenSubst.applyTy] using hty a
   case symbolic => intros; simp only [Ty.subst]; exact .symbolic rfl
@@ -279,7 +295,15 @@ theorem Ty.LiveLifetimes.subst_ty {ty : String → Ty}
     rw [Ty.subst_openLft hcl]
     simp [Function.comp_def]
   refine Ty.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
+  case variants =>
+    intro T τs V _ ihV Γ hty h
+    rw [Ty.LiveLifetimes_variants] at h
+    rw [Ty.subst_variants, Ty.LiveLifetimes_variants]
+    intro υs hυs υ hυ
+    obtain ⟨υs₀, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs
+    obtain ⟨υ₀, hυ₀, rfl⟩ := List.mem_map.mp hυ
+    exact ihV υs₀ h₀ υ₀ hυ₀ hty (h υs₀ h₀ υ₀ hυ₀)
   case lit => intros; simp only [Ty.subst]; exact .lit rfl
   case var => intro a Γ hty _; simpa only [Ty.subst, RenSubst.toSubst_ty, RenSubst.applyTy] using hty a
   case symbolic => intros; simp only [Ty.subst]; exact .symbolic rfl
@@ -558,6 +582,16 @@ theorem closeLft_subst_ty {ty : String → BC.Ty} (hcl : ∀ a, (ty a).ClosedIn 
       · exact ih (k + 1)
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro k; simp only [BC.Ty.subst, BC.Ty.close, ih₀ k, ih₁ k]
+  | variants T τs V ihτ ihV =>
+      intro k
+      rw [BC.Ty.close_variants, BC.Ty.subst_variants, BC.Ty.subst_variants, BC.Ty.close_variants,
+        BC.Variants.map_optMap_map, BC.Variants.map_optMap_map]
+      simp only [List.map_map, BC.Ty.variants.injEq, true_and]
+      constructor
+      · exact List.map_congr_left (fun τ hτ => ihτ τ hτ k)
+      · apply BC.Variants.map_optMap_congr
+        intro υs hυs
+        exact List.map_congr_left (fun υ hυ => ihV υs hυs υ hυ k)
 
 end BorrowCheck.LLBCA.Call
 

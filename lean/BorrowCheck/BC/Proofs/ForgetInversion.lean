@@ -64,6 +64,7 @@ def ForgetHead (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (inside : Bool) :
   | _, .bot _ => True
   | _, .fnPtr _ _ _ _ => True
   | _, .symbolic _ _ => True
+  | Α, .variants _ _ V => ∀ υs, some υs ∈ V → ∀ υ ∈ υs, Forgettable D Δ Γ Α inside υ
 
 theorem LftVar.toFree?_bind_free (β : Option Lifetime) :
     LftVar.toFree? (β >>= fun a => pure (LftVar.free a)) = β := by
@@ -128,6 +129,7 @@ theorem ForgetHead.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside 
   | .bot _, _, _, _, h => h
   | .fnPtr _ _ _ _, _, _, _, h => h
   | .symbolic _ _, _, _, _, h => h
+  | .variants _ _ _, _, _, hr, h => fun υs hυs υ hυ => (h υs hυs υ hυ).retargetOr hr
 
 /-- `ForgetHead` outside an indirection gives it inside one. -/
 theorem ForgetHead.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
@@ -149,6 +151,7 @@ theorem ForgetHead.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
   | .bot _, _, h => h
   | .fnPtr _ _ _ _, _, h => h
   | .symbolic _ _, _, h => h
+  | .variants _ _ _, _, h => fun υs hυs υ hυ => (h υs hυs υ hυ).inside_true
 
 /-- `ForgetHead` outside an indirection gives it at any position. -/
 theorem ForgetHead.of_false {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
@@ -184,11 +187,12 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
       ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget
       ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
-      ?symbolicSubtype ?ifThenElse ?sharedShrLoanLeft ?sharedBot
+      ?symbolicSubtype ?ifThenElse ?variants ?consVariants ?variantsCons ?variantsAdt
+          ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight ?sharedMutLoanRight
       ?sharedResLoan ?sharedResLoanActivate ?covariant ?contravariant ?invariant ?fSubtype
       ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow
-      ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse,
+      ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse ?fVariants,
     @Forgettable.recAll D Δ
       (fun Γ Α m a b _ => m = .regular → a.WellFormed D Δ → ∀ inside : Bool,
         Forgettable D Δ Γ Α inside b → ForgetHead D Δ Γ inside Α b →
@@ -200,11 +204,12 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
       ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget
       ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
-      ?symbolicSubtype ?ifThenElse ?sharedShrLoanLeft ?sharedBot
+      ?symbolicSubtype ?ifThenElse ?variants ?consVariants ?variantsCons ?variantsAdt
+          ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight ?sharedMutLoanRight
       ?sharedResLoan ?sharedResLoanActivate ?covariant ?contravariant ?invariant ?fSubtype
       ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow
-      ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse⟩
+      ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse ?fVariants⟩
   case refl =>
     intro Γ Α m v₀ τ he _ _ _ _ hH
     subst he
@@ -418,6 +423,55 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     | succ n =>
         simp [TypeDecl.fieldTypes_eq_substDecl, TypeDecl.ctor,
           List.getElem?_eq_none (show T_d.constructors.length ≤ n + 1 by omega)] at hτm
+  case variants =>
+    intro Γ Α m v₀ v₁ T T_d τs τs' V V' σ he₀ he₁ _ _ _ _ _ _ _ hnone hlenυ hυ _ _ _ _ hm _ inside _
+      hH
+    subst he₀ he₁ hm
+    simp only [ForgetHead] at hH ⊢
+    intro υs hυs υ hυm
+    obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+    obtain ⟨υs', hn'⟩ := Option.ne_none_iff_exists'.mp (hnone n (by simp [hn]))
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυm
+    have hl := hlenυ n υs υs' ⟨hn, hn'⟩
+    exact .subtype (hυ n υs υs' ⟨hn, hn'⟩ k hk (hl ▸ hk))
+      (hH υs' (Variants.lookup_mem hn') _ (List.getElem_mem _))
+  case consVariants =>
+    intro Γ Α m v₀ v₁ T T_d n τs υs V he₀ he₁ _ _ hn _ hm _ inside _ hH
+    subst he₀ he₁ hm
+    simp only [ForgetHead] at hH ⊢
+    exact hH υs (Variants.lookup_mem hn)
+  case variantsCons =>
+    intro Γ Α m v₀ v₁ T T_d n τs τs' υs υs' V he₀ he₁ _ _ _ _ hn hnone hlenυ hυ _ hm _ _ _ hH
+    subst he₀ he₁ hm
+    simp only [ForgetHead] at hH ⊢
+    intro υs₀ hυs₀ υ hυm
+    obtain ⟨n', hn'⟩ := Variants.exists_lookup_of_mem hυs₀
+    obtain ⟨-, rfl⟩ := Variants.eq_of_lookup_singleton hn hnone hn'
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυm
+    exact .subtype (hυ k hk) (hH _ (List.getElem_mem (by omega)))
+  case variantsAdt =>
+    intro Γ Α m v₀ v₁ T T_d αs' τs τs' V σ he₀ he₁ hd _ _ _ _ _ _ hσ hlen hυ _ hm _ inside _
+      hH
+    subst he₀ he₁ hm hσ
+    simp only [ForgetHead, List.map_map, Function.comp_def, LftVar.toFree?_ofOpt,
+      List.map_id'] at hH ⊢
+    intro υs hυs υ hυm
+    obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυm
+    have hk' : k < (T_d.ctor n).fields.length := hlen n υs hn ▸ hk
+    have hkf : k < (T_d.fieldTypes n αs' τs').length := by
+      simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+    have hF := hH T_d hd n _ (List.getElem_mem hkf)
+    rw [TypeDecl.getElem_fieldTypes hkf hk'] at hF
+    exact .subtype (hυ n υs hn k hk hk') hF
+  case fVariants =>
+    intro Γ Α inside v T T_d τs V he _ _ _ _ hυs _ _
+    subst he
+    simp only [ForgetHead]
+    intro υs hυs' υ hυm
+    obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs'
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυm
+    exact hυs n υs hn k hk
   case fnPtr =>
     intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv₀
     intros

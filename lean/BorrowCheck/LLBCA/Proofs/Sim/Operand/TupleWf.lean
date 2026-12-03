@@ -153,6 +153,7 @@ private theorem envRead_tuple_to_stack {vs : List Value} {r : Value}
       | deadShrBorrow hv _ _ => simp at hv
       | shrLoan hv _ _ => simp at hv
       | fieldAdt hv _ _ _ => simp at hv
+      | fieldVariants hv _ _ _ => simp at hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
   | succ k =>
       rw [consAnon_envRead_succ] at h
@@ -272,6 +273,9 @@ private theorem PlaceEval.stack_to_tuple {Γ : LftCtx} {vs : List Value}
   | fieldAdt hv hlookup hP _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append (.field _))
       exact ⟨σt', hcorr', .fieldAdt hv hlookup hP hpe⟩
+  | fieldVariants hv hlookup hP _ ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append (.field _))
+      exact ⟨σt', hcorr', .fieldVariants hv hlookup hP hpe⟩
   | fieldTuple hv hlookup hP _ ih =>
       rename_i π π' v vi v' vs₀ i P₀ Q k₀
       obtain ⟨σt', hcorr', hpe⟩ :=

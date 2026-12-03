@@ -32,6 +32,7 @@ def varPayloads : Value → List Value
   | .fnPtr .. => []
   | .box v => varPayloads v
   | .adt _ _ _ _ _ vs => vs.flatMap varPayloads
+  | .variants _ _ _ vs _ => vs.flatMap varPayloads
   | .bot none _ => []
   | .bot (some v) _ => varPayloads v
 
@@ -64,7 +65,7 @@ theorem read_var_mem_payloads {v w : Value} {P : PathElems} {name : String}
       subst_vars
       simp only [varPayloads]
       exact List.mem_flatMap.mpr ⟨_, List.mem_of_getElem? hg, ih rfl⟩
-  | fieldAdt hs hg hp hr ih =>
+  | fieldAdt hs hg hp hr ih | fieldVariants hs hg hp hr ih =>
       subst_vars
       simp only [varPayloads]
       exact List.mem_flatMap.mpr ⟨_, List.mem_of_getElem? hg, ih rfl⟩
@@ -165,6 +166,27 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply flatMap_payloads_eq
     · assumption
     · assumption
+  case variants =>
+    intro _ Λ v v' T T_d n τs τs' vs vs' V V' σ hv hv' _ _ _ _ _ _
+      _ _ _ _ _ _ _ hlen _ ih
+    subst v v'
+    simp only [varPayloads]
+    exact flatMap_payloads_eq hlen ih
+  case consVariants =>
+    intro _ Λ v v' T T_d n τs vs vs' V hv hv' _ _ _ _ hlen _ ih
+    subst v v'
+    simp only [varPayloads]
+    exact flatMap_payloads_eq hlen ih
+  case variantsCons =>
+    intro _ Λ v v' T T_d n τs vs vs' V hv hv' _ _ _ hlen _ ih
+    subst v v'
+    simp only [varPayloads]
+    exact flatMap_payloads_eq hlen ih
+  case variantsAdt =>
+    intro _ Λ v v' T T_d n τs τs' αs' σ vs vs' V hv hv' _ _ hlen _ _ _ _ _ _ ih
+    subst v v'
+    simp only [varPayloads]
+    exact flatMap_payloads_eq hlen ih
   case bot => intros; subst_vars; simp only [varPayloads]; assumption
   case mutBorrowDeadRight | shrBorrowDeadRight =>
     intros; subst_vars; simp only [varPayloads]; assumption
@@ -196,6 +218,7 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case box => intros; trivial
   case bot => intros; trivial
   case adt => intros; trivial
+  case variants => intros; trivial
   case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
     intros
     trivial
@@ -287,6 +310,13 @@ theorem mem_payloads_read (v : Value) {w : Value} (h : w ∈ varPayloads v) :
       obtain ⟨name, P, hr⟩ := mem_payloads_read v hw
       have hg : vs[i]? = some v := (List.getElem?_eq_getElem hi).trans (congrArg some he)
       exact ⟨name, .field i :: P, .fieldAdt rfl hg rfl hr⟩
+  | variants T n τs vs V =>
+      simp only [varPayloads, List.mem_flatMap] at h
+      obtain ⟨v, hv, hw⟩ := h
+      obtain ⟨i, hi, he⟩ := List.mem_iff_getElem.mp hv
+      obtain ⟨name, P, hr⟩ := mem_payloads_read v hw
+      have hg : vs[i]? = some v := (List.getElem?_eq_getElem hi).trans (congrArg some he)
+      exact ⟨name, .field i :: P, .fieldVariants rfl hg rfl hr⟩
   | bot v τ =>
       cases v with
       | none => simp only [varPayloads, List.not_mem_nil] at h

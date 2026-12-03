@@ -43,7 +43,7 @@ private theorem Value.toBorrowCurrent_eq_some_iff {v v_c : Value} {ℓ : LoanId}
   | mutBorrow | cyclicMutBorrow => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow, eq_comm]
   | resLoan | cyclicResLoan => simp [Value.toBorrowCurrent, eq_comm]
   | lit | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | virtualMutLoan
-  | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | bot
+  | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | box | adt | variants | bot
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow | ifThenElse | fnPtr =>
       simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
 
@@ -143,6 +143,22 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
           subst hw
           simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
       | _ => simp only [reduceCtorEq] at *
+  | adtVariants hv hout hlen hcomponents _ _ _ _ _ _ _ _ _ ih =>
+      subst hv
+      subst hout
+      intro Q w w_c ℓ hread
+      cases hread with
+      | fieldVariants hvalue hlookup hP hinner =>
+          injection hvalue with _ _ _ hυs _
+          subst hυs
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+          rw [← hget] at hinner
+          exact ih _ (by omega) hinner
+      | base hQ hw =>
+          subst hw
+          simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow]
+      | _ => simp only [reduceCtorEq] at *
+  | variantsSkip hv _ ih => exact ih
   | shrLoan hv _ ih => exact ih
   | virtualMutLoanSkip hv _ ih => exact ih
   | fakeMutLoanSkip hv _ ih => exact ih
@@ -166,7 +182,7 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
       | var he | derefBox he | derefMutBorrow he
       | cyclicMutBorrow he | virtualMutLoan he
       | fakeMutLoan he | bot he | deadMutBorrow he | deadShrBorrow he
-      | shrLoan he | fieldTuple he | fieldAdt he
+      | shrLoan he | fieldTuple he | fieldAdt he | fieldVariants he
       | resLoan he | activatedResLoan he | activatedResBorrow he | cyclicResLoan he =>
           cases he
 
@@ -360,6 +376,7 @@ private theorem move_reloc_deref_edge {Ω : Env} {v old out : Value} {i : Nat}
   | shrLoan hv _ _ => simp at hv
   | fieldTuple hv _ _ _ => simp at hv
   | fieldAdt hv _ _ _ => simp at hv
+  | fieldVariants hv _ _ _ => simp at hv
   | ifThenElse hv => cases hv
 
 private theorem move_reloc_loan_edge {Ω : Env} {v old out : Value} {i : Nat}

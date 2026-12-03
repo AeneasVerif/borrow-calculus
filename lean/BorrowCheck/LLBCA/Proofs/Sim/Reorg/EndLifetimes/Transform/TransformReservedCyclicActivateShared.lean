@@ -86,6 +86,11 @@ private theorem Value.alphaAt_write_self {Γ : BC.LftCtx} {Α : BC.LftSet}
       have hset : (vs.set i vi')[i]? = some vi' := by simp [hi]
       simp only [Value.alphaAt, hlookup, hset]
       exact ih
+  | fieldVariants hv hlookup hP hout _ ih =>
+      subst hv; subst hP; subst hout
+      obtain ⟨hi, _⟩ := List.getElem?_eq_some_iff.mp hlookup
+      simp only [Value.alphaAt, hlookup, List.getElem?_set_self hi]
+      exact ih
 
 section Nested
 
@@ -173,7 +178,8 @@ private theorem cyclicActivation_sharedBorrow_origin
       | var hv | derefBox hv | derefMutBorrow hv
       | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
-      | bot hv | deadShrBorrow hv | deadMutBorrow hv | fieldTuple hv | fieldAdt hv => cases hv
+      | bot hv | deadShrBorrow hv | deadMutBorrow hv | fieldTuple hv | fieldAdt hv
+      | fieldVariants hv => cases hv
     · exact (hw.shrBorrow_not_ancestor hn).elim
   · exact (hw.shrBorrow_not_ancestor hn).elim
 

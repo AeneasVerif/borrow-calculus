@@ -78,6 +78,11 @@ private theorem lifetimes_substSymbolicIds (ρ : SymbolicId → SymbolicId) (τ 
       simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, foldl_lifetimes_map ihs, ih]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ih₀, ih₁]
+  | variants T τs V _ ihV =>
+      rw [BC.Ty.substSymbolicIds_variants, BC.Ty.lifetimes_variants, BC.Ty.lifetimes_variants,
+        BC.Variants.unionMap_map_optMap]
+      exact BC.Variants.unionMap_congr fun υs hυs =>
+        foldl_lifetimes_map (fun υ hυ => ihV υs hυs υ hυ) _
 
 /-- Renaming the symbolic ids does not change the validity of the lifetimes of a
     type. -/
@@ -132,6 +137,11 @@ theorem allValidLifetimes_substSymbolicIds (ρ : SymbolicId → SymbolicId)
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro Γ
       simp only [BC.Ty.substSymbolicIds, BC.Ty.ValidLifetimes_ifThenElse, ih₀ Γ, ih₁ Γ]
+  | variants T τs V _ ihV =>
+      intro Γ
+      rw [BC.Ty.substSymbolicIds_variants, BC.Ty.ValidLifetimes_variants,
+        BC.Ty.ValidLifetimes_variants, BC.Variants.forall_mem_map_optMap]
+      exact forall₂_congr fun υs hυs => forall₂_congr fun υ hυ => ihV υs hυs υ hυ Γ
 
 /-- Renaming the symbolic ids does not change the liveness of the lifetimes of a
     type. -/
@@ -186,5 +196,10 @@ theorem allLiveLifetimes_substSymbolicIds (ρ : SymbolicId → SymbolicId)
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro Γ
       simp only [BC.Ty.substSymbolicIds, BC.Ty.LiveLifetimes_ifThenElse, ih₀ Γ, ih₁ Γ]
+  | variants T τs V _ ihV =>
+      intro Γ
+      rw [BC.Ty.substSymbolicIds_variants, BC.Ty.LiveLifetimes_variants,
+        BC.Ty.LiveLifetimes_variants, BC.Variants.forall_mem_map_optMap]
+      exact forall₂_congr fun υs hυs => forall₂_congr fun υ hυ => ihV υs hυs υ hυ Γ
 
 end BorrowCheck.LLBCA

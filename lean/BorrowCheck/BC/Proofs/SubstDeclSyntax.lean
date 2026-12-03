@@ -130,6 +130,12 @@ theorem Ty.substLifetimes_shiftLft (σ : Lifetime → Lifetime) (τ : Ty) :
     (motive_1 := fun τ => ∀ c, (τ.shiftLft c).substLifetimes σ = (τ.substLifetimes σ).shiftLft c)
     (motive_2 := fun τs => ∀ c, (τs.map (Ty.shiftLft c)).map (Ty.substLifetimes σ) =
       (τs.map (Ty.substLifetimes σ)).map (Ty.shiftLft c))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ c, (υs.map (Ty.shiftLft c)).map
+                            (Ty.substLifetimes σ) =
+      (υs.map (Ty.substLifetimes σ)).map (Ty.shiftLft c))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ c, (υs.map (Ty.shiftLft c)).map
+                              (Ty.substLifetimes σ) =
+      (υs.map (Ty.substLifetimes σ)).map (Ty.shiftLft c))
     (t := τ)
   case lit | var | symbolic => intros; simp only [Ty.shiftLft, Ty.substLifetimes]
   case tuple =>
@@ -170,10 +176,22 @@ theorem Ty.substLifetimes_shiftLft (σ : Lifetime → Lifetime) (τ : Ty) :
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ c
     simp only [Ty.shiftLft, Ty.substLifetimes, ih₀, ih₁]
+  case variants =>
+    intro T τs V ih ihV c
+    simp only [Ty.shiftLft_variants, Ty.substLifetimes_variants]
+    rw [ih c, Variants.map_optMap_comm fun υs hυs => ihV υs hυs c]
   case nil => intro c; rfl
   case cons =>
     intro τ τs ih ihs c
     simp only [List.map_cons, ih, ihs]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- Shifting the bound lifetimes of a value does not change its free lifetimes. -/
 theorem Ty.lifetimes_shiftLft (τ : Ty) :
@@ -183,6 +201,12 @@ theorem Ty.lifetimes_shiftLft (τ : Ty) :
     (motive_2 := fun τs => ∀ c acc,
       (τs.map (Ty.shiftLft c)).foldl (fun acc τ => acc ∪ τ.lifetimes) acc =
         τs.foldl (fun acc τ => acc ∪ τ.lifetimes) acc)
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ c acc,
+      (υs.map (Ty.shiftLft c)).foldl (fun acc τ => acc ∪ τ.lifetimes) acc =
+        υs.foldl (fun acc τ => acc ∪ τ.lifetimes) acc)
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ c acc,
+      (υs.map (Ty.shiftLft c)).foldl (fun acc τ => acc ∪ τ.lifetimes) acc =
+        υs.foldl (fun acc τ => acc ∪ τ.lifetimes) acc)
     (t := τ)
   case lit | var | symbolic => intros; simp only [Ty.shiftLft, Ty.lifetimes]
   case tuple =>
@@ -216,10 +240,23 @@ theorem Ty.lifetimes_shiftLft (τ : Ty) :
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ c
     simp only [Ty.shiftLft, Ty.lifetimes, ih₀, ih₁]
+  case variants =>
+    intro T τs V _ ihV c
+    rw [Ty.shiftLft_variants, Ty.lifetimes_variants, Ty.lifetimes_variants,
+      Variants.unionMap_map_optMap]
+    exact Variants.unionMap_congr fun υs hυs => ihV υs hυs c ∅
   case nil => intro c acc; rfl
   case cons =>
     intro τ τs ih ihs c acc
     simp only [List.map_cons, List.foldl_cons, ih, ihs]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- Shifts at two cutoffs commute. -/
 theorem LftVar.shift_shift {k c : Nat} (hk : k ≤ c) (v : LftVar) :
@@ -242,6 +279,12 @@ theorem Ty.shiftLft_shiftLft (τ : Ty) :
     (motive_2 := fun τs => ∀ k c, k ≤ c →
       (τs.map (Ty.shiftLft k)).map (Ty.shiftLft (c + 1)) =
         (τs.map (Ty.shiftLft c)).map (Ty.shiftLft k))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ k c, k ≤ c →
+      (υs.map (Ty.shiftLft k)).map (Ty.shiftLft (c + 1)) =
+        (υs.map (Ty.shiftLft c)).map (Ty.shiftLft k))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ k c, k ≤ c →
+      (υs.map (Ty.shiftLft k)).map (Ty.shiftLft (c + 1)) =
+        (υs.map (Ty.shiftLft c)).map (Ty.shiftLft k))
     (t := τ)
   case lit | var | symbolic => intros; simp only [Ty.shiftLft]
   case tuple =>
@@ -284,10 +327,22 @@ theorem Ty.shiftLft_shiftLft (τ : Ty) :
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ k c hk
     simp only [Ty.shiftLft, ih₀ k c hk, ih₁ k c hk]
+  case variants =>
+    intro T τs V ih ihV k c hk
+    simp only [Ty.shiftLft_variants]
+    rw [ih k c hk, Variants.map_optMap_comm fun υs hυs => ihV υs hυs k c hk]
   case nil => intros; rfl
   case cons =>
     intro τ τs ih ihs k c hk
     simp only [List.map_cons, ih k c hk, ihs k c hk]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- Substituting commutes with shifting, provided the substituted types are
     shifted as well. -/
@@ -302,6 +357,15 @@ theorem Ty.shiftLft_subst (τ : Ty) :
       (∀ a, δ'.tyVars a = (δ.tyVars a).shiftLft c) →
       (τs.map (Ty.shiftLft c)).map (Ty.subst δ') =
         (τs.map (Ty.subst δ)).map (Ty.shiftLft c))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ (c : Nat) (δ δ' : Subst), δ'.lftVars = δ.lftVars →
+      (∀ a, δ'.tyVars a = (δ.tyVars a).shiftLft c) →
+      (υs.map (Ty.shiftLft c)).map (Ty.subst δ') =
+        (υs.map (Ty.subst δ)).map (Ty.shiftLft c))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ (c : Nat) (δ δ' : Subst),
+                              δ'.lftVars = δ.lftVars →
+      (∀ a, δ'.tyVars a = (δ.tyVars a).shiftLft c) →
+      (υs.map (Ty.shiftLft c)).map (Ty.subst δ') =
+        (υs.map (Ty.subst δ)).map (Ty.shiftLft c))
     (t := τ)
   case lit | symbolic => intros; simp only [Ty.shiftLft, Ty.subst]
   case var =>
@@ -349,10 +413,22 @@ theorem Ty.shiftLft_subst (τ : Ty) :
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ c δ δ' hl hty
     simp only [Ty.shiftLft, Ty.subst, ih₀ c δ δ' hl hty, ih₁ c δ δ' hl hty]
+  case variants =>
+    intro T τs V ih ihV c δ δ' hl hty
+    simp only [Ty.shiftLft_variants, Ty.subst_variants]
+    rw [ih c δ δ' hl hty, Variants.map_optMap_comm fun υs hυs => ihV υs hυs c δ δ' hl hty]
   case nil => intros; rfl
   case cons =>
     intro τ τs ih ihs c δ δ' hl hty
     simp only [List.map_cons, ih c δ δ' hl hty, ihs c δ δ' hl hty]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- Instantiating a lifetime commutes with shifting. -/
 theorem TypeDecl.substLftVar_shift {T_d : TypeDecl} {αs : List (Option LftVar)} (c : Nat)
@@ -400,6 +476,16 @@ theorem Ty.substDecl_shiftLft {T_d : TypeDecl} (τ : Ty) :
     (motive_2 := fun vs => ∀ (c : Nat) (αs : List (Option LftVar)) (τs : List Ty),
       (vs.map (Ty.substDecl T_d αs τs)).map (Ty.shiftLft c) =
         (vs.map (Ty.shiftLft c)).map (Ty.substDecl T_d (αs.map (·.map (LftVar.shift c)))
+          (τs.map (Ty.shiftLft c))))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ (c : Nat) (αs : List (Option LftVar))
+                            (τs : List Ty),
+      (υs.map (Ty.substDecl T_d αs τs)).map (Ty.shiftLft c) =
+        (υs.map (Ty.shiftLft c)).map (Ty.substDecl T_d (αs.map (·.map (LftVar.shift c)))
+          (τs.map (Ty.shiftLft c))))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ (c : Nat) (αs : List (Option LftVar))
+                              (τs : List Ty),
+      (υs.map (Ty.substDecl T_d αs τs)).map (Ty.shiftLft c) =
+        (υs.map (Ty.shiftLft c)).map (Ty.substDecl T_d (αs.map (·.map (LftVar.shift c)))
           (τs.map (Ty.shiftLft c))))
     (t := τ)
   case lit | symbolic => intros; simp only [Ty.substDecl, Ty.shiftLft]
@@ -450,10 +536,22 @@ theorem Ty.substDecl_shiftLft {T_d : TypeDecl} (τ : Ty) :
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ c αs τs
     simp only [Ty.substDecl, Ty.shiftLft, ih₀, ih₁]
+  case variants =>
+    intro T vs V ih ihV c αs τs
+    simp only [Ty.substDecl_variants, Ty.shiftLft_variants]
+    rw [ih c αs τs, Variants.map_optMap_comm fun υs hυs => ihV υs hυs c αs τs]
   case nil => intros; rfl
   case cons =>
     intro τ τs ih ihs c αs τs'
     simp only [List.map_cons, ih, ihs]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-! ### Bridge: the substitution `σ` of a declaration is `Ty.substDecl`
 
@@ -485,6 +583,16 @@ theorem Ty.subst_eq_substDecl {T_d : TypeDecl} (τ : Ty) :
       (∀ α, LftVar.subst σ (some (.free α)) = T_d.substLftVar αs (some (.free α))) →
       (∀ a, σ.tyVars a = (T_d.tyArg τs a).getD (.var a)) →
       vs.map (Ty.subst σ) = vs.map (Ty.substDecl T_d αs τs))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ (σ : Subst) (αs : List (Option LftVar))
+                            (τs : List Ty),
+      (∀ α, LftVar.subst σ (some (.free α)) = T_d.substLftVar αs (some (.free α))) →
+      (∀ a, σ.tyVars a = (T_d.tyArg τs a).getD (.var a)) →
+      υs.map (Ty.subst σ) = υs.map (Ty.substDecl T_d αs τs))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ (σ : Subst) (αs : List (Option LftVar))
+                              (τs : List Ty),
+      (∀ α, LftVar.subst σ (some (.free α)) = T_d.substLftVar αs (some (.free α))) →
+      (∀ a, σ.tyVars a = (T_d.tyArg τs a).getD (.var a)) →
+      υs.map (Ty.subst σ) = υs.map (Ty.substDecl T_d αs τs))
     (t := τ)
   case lit | symbolic => intros; simp only [Ty.substDecl, Ty.subst]
   case var =>
@@ -545,10 +653,22 @@ theorem Ty.subst_eq_substDecl {T_d : TypeDecl} (τ : Ty) :
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ σ αs τs hl hty
     simp only [Ty.substDecl, Ty.subst, ih₀ σ αs τs hl hty, ih₁ σ αs τs hl hty]
+  case variants =>
+    intro T vs V ih ihV σ αs τs hl hty
+    simp only [Ty.subst_variants, Ty.substDecl_variants]
+    rw [ih σ αs τs hl hty, Variants.map_optMap_congr fun υs hυs => ihV υs hυs σ αs τs hl hty]
   case nil => intros; rfl
   case cons =>
     intro v vs ih ihs σ αs τs hl hty
     simp only [List.map_cons, ih σ αs τs hl hty, ihs σ αs τs hl hty]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- **Bridge.** The substitution `σ = T_d.substParams αs τs` of the definition
     layer is the former `Ty.substDecl T_d (αs.map LftVar.ofOpt) τs`. -/
@@ -708,6 +828,14 @@ private theorem Ty.substDecl_substLifetimes_aux {T_d : TypeDecl} {σ : Lifetime 
       (vs.map (Ty.substDecl T_d αs τs)).map (Ty.substLifetimes σ) =
         vs.map (Ty.substDecl T_d (αs.map (Option.map (LftVar.rename σ)))
           (τs.map (Ty.substLifetimes σ))))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ (αs : List (Option LftVar)) (τs : List Ty),
+      (υs.map (Ty.substDecl T_d αs τs)).map (Ty.substLifetimes σ) =
+        υs.map (Ty.substDecl T_d (αs.map (Option.map (LftVar.rename σ)))
+          (τs.map (Ty.substLifetimes σ))))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ (αs : List (Option LftVar)) (τs : List Ty),
+      (υs.map (Ty.substDecl T_d αs τs)).map (Ty.substLifetimes σ) =
+        υs.map (Ty.substDecl T_d (αs.map (Option.map (LftVar.rename σ)))
+          (τs.map (Ty.substLifetimes σ))))
     (t := τ)
   case lit | symbolic => intros; simp only [Ty.substDecl, Ty.substLifetimes]
   case var =>
@@ -753,10 +881,27 @@ private theorem Ty.substDecl_substLifetimes_aux {T_d : TypeDecl} {σ : Lifetime 
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ αs τs
     simp only [Ty.substDecl, Ty.substLifetimes, ih₀, ih₁]
+  case variants =>
+    intro T vs V ih ihV αs τs
+    simp only [Ty.substDecl_variants, Ty.substLifetimes_variants]
+    rw [ih αs τs, Variants.map_optMap_map]
+    congr 1
+    apply Variants.map_optMap_congr
+    intro υs hυs
+    rw [← List.map_map]
+    exact ihV υs hυs αs τs
   case nil => intro αs τs; rfl
   case cons =>
     intro τ τs ih ihs αs τs'
     simp only [List.map_cons, ih, ihs]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- **Declaration instantiation commutes with a lifetime renaming.**
 
@@ -843,6 +988,12 @@ private theorem Ty.mem_substDecl_lifetimes_aux {T_d : TypeDecl} {α : Lifetime}
         some (.free α) ∈ αs ∨ ∃ v ∈ τs, α ∈ v.lifetimes)
     (motive_2 := fun vs => ∀ (αs : List (Option LftVar)) (τs : List Ty),
       ∀ w ∈ vs, α ∈ (w.substDecl T_d αs τs).lifetimes →
+        some (.free α) ∈ αs ∨ ∃ v ∈ τs, α ∈ v.lifetimes)
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ (αs : List (Option LftVar)) (τs : List Ty),
+      ∀ w ∈ υs, α ∈ (w.substDecl T_d αs τs).lifetimes →
+        some (.free α) ∈ αs ∨ ∃ v ∈ τs, α ∈ v.lifetimes)
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ (αs : List (Option LftVar)) (τs : List Ty),
+      ∀ w ∈ υs, α ∈ (w.substDecl T_d αs τs).lifetimes →
         some (.free α) ∈ αs ∨ ∃ v ∈ τs, α ∈ v.lifetimes)
     (t := τ)
   case lit | symbolic | bot =>
@@ -959,12 +1110,27 @@ private theorem Ty.mem_substDecl_lifetimes_aux {T_d : TypeDecl} {α : Lifetime}
     intro s τ₀ τ₁ ih₀ ih₁ αs τs h
     simp only [Ty.substDecl, Ty.lifetimes, Finset.mem_union] at h
     exact h.elim (ih₀ αs τs) (ih₁ αs τs)
+  case variants =>
+    intro T vs V _ ihV αs τs h
+    rw [Ty.substDecl_variants, Ty.mem_lifetimes_variants] at h
+    obtain ⟨_, hυs', _, hυ', hα⟩ := h
+    obtain ⟨υs, hυs, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+    obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ'
+    exact ihV υs hυs αs τs w hw hα
   case nil => intro αs τs w hw; simp at hw
   case cons =>
     intro τ τs ih ihs αs τs' w hw
     rcases List.mem_cons.mp hw with rfl | hw
     · exact ih αs τs'
     · exact ihs αs τs' w hw
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- **Instantiation introduces no new lifetime.**
 
@@ -1079,6 +1245,20 @@ private theorem Ty.substDecl_substDecl_aux {U_d T_d : TypeDecl} (τ : Ty) :
       (vs.map (Ty.substDecl U_d βs υs)).map (Ty.substDecl T_d αs τs) =
         vs.map (Ty.substDecl U_d (βs.map (T_d.substLftVar αs))
           (υs.map (Ty.substDecl T_d αs τs))))
+    (motive_3 := fun V => ∀ ws, some ws ∈ V → ∀ (βs : List (Option LftVar)) (υs : List Ty)
+      (αs : List (Option LftVar)) (τs : List Ty),
+      U_d.typeVars.length ≤ υs.length →
+      ws.foldl (fun acc τ => acc ∪ τ.allTypeVars) ∅ ⊆ U_d.boundTypeVars →
+      (ws.map (Ty.substDecl U_d βs υs)).map (Ty.substDecl T_d αs τs) =
+        ws.map (Ty.substDecl U_d (βs.map (T_d.substLftVar αs))
+          (υs.map (Ty.substDecl T_d αs τs))))
+    (motive_4 := fun ws? => ∀ ws, ws? = some ws → ∀ (βs : List (Option LftVar)) (υs : List Ty)
+      (αs : List (Option LftVar)) (τs : List Ty),
+      U_d.typeVars.length ≤ υs.length →
+      ws.foldl (fun acc τ => acc ∪ τ.allTypeVars) ∅ ⊆ U_d.boundTypeVars →
+      (ws.map (Ty.substDecl U_d βs υs)).map (Ty.substDecl T_d αs τs) =
+        ws.map (Ty.substDecl U_d (βs.map (T_d.substLftVar αs))
+          (υs.map (Ty.substDecl T_d αs τs))))
     (t := τ)
   case lit | symbolic => intros; simp only [Ty.substDecl]
   case var =>
@@ -1150,6 +1330,16 @@ private theorem Ty.substDecl_substDecl_aux {U_d T_d : TypeDecl} (τ : Ty) :
     intro s τ₀ τ₁ ih₀ ih₁ βs υs αs τs hυ hsub
     simp only [Ty.allTypeVars, Finset.union_subset_iff] at hsub
     simp only [Ty.substDecl, ih₀ βs υs αs τs hυ hsub.1, ih₁ βs υs αs τs hυ hsub.2]
+  case variants =>
+    intro T vs V ih ihV βs υs αs τs hυ hsub
+    rw [Ty.allTypeVars_variants, Finset.union_subset_iff] at hsub
+    simp only [Ty.substDecl_variants]
+    rw [ih βs υs αs τs hυ hsub.1, Variants.map_optMap_map]
+    congr 1
+    apply Variants.map_optMap_congr
+    intro ws hws
+    rw [← List.map_map]
+    exact ihV ws hws βs υs αs τs hυ fun a ha => hsub.2 (Variants.mem_unionMap.mpr ⟨ws, hws, ha⟩)
   case nil => intros; rfl
   case cons =>
     intro τ vs ih ihs βs υs αs τs hυ hsub
@@ -1160,6 +1350,14 @@ private theorem Ty.substDecl_substDecl_aux {U_d T_d : TypeDecl} (τ : Ty) :
           obtain ⟨v, hv, hva⟩ := Tys.mem_foldl_typeVars_iff.mp ha |>.resolve_left
             (by simp)
           exact ⟨v, List.mem_cons_of_mem _ hv, hva⟩))))⟩
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- A declaration whose constructors are consistent has, for every constructor
     index, declared field types mentioning only its own binders. -/
@@ -1317,6 +1515,10 @@ theorem Ty.mapOptLifetimes_openLft (g : Option Lifetime → Option Lifetime)
         LftVarConstraint.mapFree, LftVarConstraint.open, List.map_map, Function.comp_def, hl]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro k; simp only [Ty.open, Ty.mapOptLifetimes, ih₀ k, ih₁ k]
+  | variants T τs V ihτ ihV =>
+      intro k
+      simp only [Ty.open_variants, Ty.mapOptLifetimes_variants, hlist τs ihτ k]
+      rw [Variants.map_optMap_comm fun υs hυs => hlist υs (ihV υs hυs) k]
 
 theorem Ty.openLft_comm (a b : List (Option Lifetime)) (τ : Ty) :
     ∀ {j j' : Nat}, j ≠ j' →
@@ -1362,6 +1564,10 @@ theorem Ty.openLft_comm (a b : List (Option Lifetime)) (τ : Ty) :
         List.map_map, Function.comp_def, LftVar.openLft_comm hj1]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro j j' hj; simp only [Ty.open, ih₀ hj, ih₁ hj]
+  | variants T τs V ihτ ihV =>
+      intro j j' hj
+      simp only [Ty.open_variants, hlist τs ihτ hj]
+      rw [Variants.map_optMap_comm fun υs hυs => hlist υs (ihV υs hυs) hj]
 
 
 /-- Lifetime maps do not change shapes. -/
@@ -1389,6 +1595,9 @@ theorem Ty.shape_mapOptLifetimes (g : Option Lifetime → Option Lifetime) :
       simp only [Ty.mapOptLifetimes, Ty.shape, List.map_map, Function.comp_def, ih]
       rw [List.map_congr_left ihs]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Ty.mapOptLifetimes, Ty.shape, ih₀]
+  | variants T τs V ihτ _ =>
+      simp only [Ty.mapOptLifetimes_variants, Ty.shape, List.map_map]
+      exact congrArg _ (List.map_congr_left ihτ)
 
 
 /-- Opening with no lifetimes leaves a lifetime unchanged. -/
@@ -1428,6 +1637,10 @@ theorem Ty.openLft_nil (τ : Ty) : ∀ {k : Nat}, τ.open [] k = τ := by
   | bot τ ih => intro k; simp only [Ty.open, ih]
   | fnPtr n C τs τ ihs ih => intro k; simp only [Ty.open, hlist τs ihs, ih, hC]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ => intro k; simp only [Ty.open, ih₀, ih₁]
+  | variants T τs V ihτ ihV =>
+      intro k
+      simp only [Ty.open_variants, hlist τs ihτ]
+      rw [Variants.map_optMap_id fun υs hυs => hlist υs (ihV υs hυs)]
 
 
 theorem LftVar.openLft_shift_succ {c k : Nat} (hk : k ≤ c) (a : List (Option Lifetime))
@@ -1502,6 +1715,10 @@ theorem Ty.openLft_shiftLft_succ (a : List (Option Lifetime)) (τ : Ty) :
         LftVarConstraint.openLft_shift_succ hk1]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro c k hk; simp only [Ty.shiftLft, Ty.open, ih₀ hk, ih₁ hk]
+  | variants T τs V ihτ ihV =>
+      intro c k hk
+      simp only [Ty.shiftLft_variants, Ty.open_variants, hlist τs ihτ hk]
+      rw [Variants.map_optMap_comm fun υs hυs => hlist υs (ihV υs hυs) hk]
 
 
 /-- Shifting closed constraints leaves them unchanged. -/
@@ -1647,6 +1864,14 @@ theorem Ty.closeLft_openLft {βs : List Lifetime} (hnd : βs.Nodup) (τ : Ty) :
       simp only [Ty.fullLifetimes, Finset.mem_union, not_or] at h
       simp only [Ty.open, Ty.close, ih₀ k (fun β hβ => (h β hβ).1),
         ih₁ k (fun β hβ => (h β hβ).2)]
+  | variants T τs V ihτ ihV =>
+      intro k h
+      simp only [Ty.open_variants, Ty.close_variants, hlist τs ihτ k fun β hβ hm =>
+        h β hβ (Ty.mem_fullLifetimes_variants.mpr (Or.inl hm))]
+      rw [Variants.map_optMap_map, Variants.map_optMap_id fun υs hυs => by
+        rw [← List.map_map]
+        exact hlist υs (ihV υs hυs) k fun β hβ hm => h β hβ (Ty.mem_fullLifetimes_variants.mpr
+          (Or.inr ⟨υs, hυs, by simpa using (Tys.mem_foldl_fullLifetimes_iff.mp hm)⟩))]
 
 /-- `Ty.closeLft_openLft` at the outermost binder. -/
 theorem Ty.closeBody_openBody {βs : List Lifetime} (hnd : βs.Nodup) {τ : Ty}
@@ -1667,6 +1892,7 @@ theorem Ty.shape_closeLft (βs : List Lifetime) (τ : Ty) :
     (motive_1 := fun τ => ∀ k, (τ.close βs k).shape = τ.shape)
     (motive_2 := fun τs => ∀ k, (τs.map (Ty.close βs k)).map Ty.shape =
       τs.map Ty.shape)
+    (motive_3 := fun _ => True) (motive_4 := fun _ => True)
     (t := τ)
   case lit | var | symbolic => intros; simp only [Ty.close]
   case tuple =>
@@ -1697,10 +1923,17 @@ theorem Ty.shape_closeLft (βs : List Lifetime) (τ : Ty) :
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ _ k
     simp only [Ty.close, Ty.shape, ih₀]
+  case variants =>
+    intro T τs V ih _ k
+    simp only [Ty.close_variants, Ty.shape, ih]
   case nil => intro k; rfl
   case cons =>
     intro τ τs ih ihs k
     simp only [List.map_cons, ih, ihs]
+  case nil => trivial
+  case cons => intros; trivial
+  case none => trivial
+  case some => intros; trivial
 
 @[simp] theorem Ty.shape_closeBody (βs : List Lifetime) (τ : Ty) :
     (τ.close βs).shape = τ.shape :=

@@ -239,6 +239,11 @@ private theorem Value.endableDying_of_read
       refine Values.endableDying_of_read hinv vs (fun w hw => ?_) hwf.2.1
       obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hw
       exact EnvRead.child hr (.fieldAdt rfl hi rfl (.base rfl rfl))
+  | .variants _ _ _ vs _, _, hr, hwf => by
+      simp only [Value.EndableDying]
+      refine Values.endableDying_of_read hinv vs (fun w hw => ?_) hwf.2.2
+      obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hw
+      exact EnvRead.child hr (.fieldVariants rfl hi rfl (.base rfl rfl))
   | .bot none _, _, _, _ => by simp only [Value.EndableDying]
   | .bot (some w) _, _, hr, hwf => by
       simp only [Value.EndableDying]

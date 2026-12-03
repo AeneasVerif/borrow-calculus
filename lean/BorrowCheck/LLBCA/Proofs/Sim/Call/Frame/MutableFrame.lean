@@ -82,6 +82,9 @@ theorem mutable_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | fieldAdt hs hg hp h ih =>
       subst_vars
       exact ih (hr.append (.fieldAdt rfl hg rfl (.base rfl rfl))) rfl
+  | fieldVariants hs hg hp h ih =>
+      subst_vars
+      exact ih (hr.append (.fieldVariants rfl hg rfl (.base rfl rfl))) rfl
 
 /-- Source-variable lookup and closed cyclic linkage keep a mutable place
 inside the current frame, not merely inside the same named-variable scope. -/

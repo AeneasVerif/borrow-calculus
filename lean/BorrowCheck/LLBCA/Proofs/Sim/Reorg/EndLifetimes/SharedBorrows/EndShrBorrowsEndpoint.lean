@@ -49,7 +49,7 @@ private theorem BC.Ty.EndLifetimes.conditional_inv
   | lit hs | var hs | tuple hs | adt hs | cons hs | mutBorrowLive hs | mutBorrowDead hs
   | shrBorrowLive hs | shrBorrowDead hs | mutLoanLive hs | mutLoanDead hs
   | shrLoanLive hs | shrLoanDead hs | resLoan hs | resBorrow hs | box hs | bot hs
-  | symbolic hs | fnPtr hs => cases hs
+  | symbolic hs | fnPtr hs | variants hs => cases hs
 
 private theorem BC.Ty.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Α : BC.LftSet}
@@ -101,7 +101,7 @@ private theorem BC.Ty.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
                   hvalid.2.2.2.2.1 hwf.2.2.2.1 hc rfl
                 exact .resLoan (by simp only [Value.endHardShrBorrows, Value.toBC])
                   rfl ha hb hp hc' hf
-            | lit | var | tuple | adt | cons | mutBorrowLive | mutBorrowDead
+            | lit | var | tuple | adt | variants | cons | mutBorrowLive | mutBorrowDead
             | shrBorrowLive | shrBorrowDead | mutLoanLive | mutLoanDead
             | shrLoanLive | shrLoanDead | resBorrow | box | bot | symbolic | ifThenElse | fnPtr =>
                 simp_all only [Value.toBC, reduceCtorEq]
@@ -306,6 +306,64 @@ private theorem BC.Ty.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
                   (Values.WellFormed.get hwf.2.1 k hkSource)
                   hcomponent rfl
             | _ => simp_all [Value.toBC]
+    | variants T index τs vs V =>
+        have hsmaller : ∀ k (hk : k < vs.length), sizeOf vs[k] < n := by
+          intro k hk
+          have hlt := Values.getElem_sizeOf_lt vs k hk
+          simp at hsize
+          omega
+        have hlook : ∀ (a : List BC.Ty) m, BC.Variants.lookup (V.set index (some a)) m =
+            if m = index ∧ index < V.length then some a else BC.Variants.lookup V m := by
+          intro a m
+          by_cases hm : m = index
+          · subst hm
+            by_cases hi : m < V.length
+            · rw [BC.Variants.lookup_set_self (V := V) hi, if_pos ⟨rfl, hi⟩]
+            · rw [List.set_eq_of_length_le (by omega), if_neg (fun h => hi h.2)]
+          · rw [BC.Variants.lookup_set_ne hm, if_neg (fun h => hm h.1)]
+        cases hend with
+        | variants hsource htarget hlenτ hcompat hV hnone hlens hends =>
+            rename_i τs' V'
+            simp only [Value.toBC] at hsource
+            injection hsource with _ hτs hV₀
+            subst_vars
+            rw [Value.endHardShrBorrows, Values.endHardShrBorrows_eq_map]
+            simp only [Value.toBC]
+            refine BC.Ty.EndLifetimes.variants rfl rfl hlenτ hcompat (by simpa using hV)
+              (fun m => ?_) (fun m υs υs' hm => ?_) (fun m υs υs' hm k hk hk' => ?_)
+            · have h := hnone m
+              rw [hlook] at h ⊢
+              by_cases hc : m = index ∧ index < V.length
+              · rw [if_pos hc] at h ⊢
+                simpa using h
+              · rw [if_neg hc] at h ⊢
+                exact h
+            · obtain ⟨h₁, h₂⟩ := hm
+              rw [hlook] at h₁
+              by_cases hc : m = index ∧ index < V.length
+              · rw [if_pos hc] at h₁
+                cases h₁
+                have hl := hlens m _ υs' ⟨by rw [hlook, if_pos hc], h₂⟩
+                simpa using hl
+              · rw [if_neg hc] at h₁
+                exact hlens m υs υs' ⟨by rw [hlook, if_neg hc]; exact h₁, h₂⟩
+            · obtain ⟨h₁, h₂⟩ := hm
+              rw [hlook] at h₁
+              by_cases hc : m = index ∧ index < V.length
+              · rw [if_pos hc] at h₁
+                cases h₁
+                have hkSource : k < vs.length := by simpa using hk
+                have hcomponent := hends m _ υs' ⟨by rw [hlook, if_pos hc], h₂⟩ k
+                  (by simpa using hkSource) hk'
+                simp only [List.getElem_map] at hcomponent ⊢
+                exact ih (sizeOf vs[k]) (hsmaller k hkSource)
+                  (hvalid.read (.fieldVariants rfl (List.getElem?_eq_getElem hkSource)
+                    rfl (.base rfl rfl)))
+                  (Values.WellFormed.get hwf.2.2 k hkSource)
+                  hcomponent rfl
+              · rw [if_neg hc] at h₁
+                exact hends m υs υs' ⟨by rw [hlook, if_neg hc]; exact h₁, h₂⟩ k hk hk'
+        | _ => simp_all [Value.toBC]
 
 private theorem bindingsToBC_endHardShrBorrows_endLifetimes {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {allowDead : Bool}

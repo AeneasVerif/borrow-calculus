@@ -128,6 +128,27 @@ theorem Write.weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         rw [hget] at hbefore
         simpa only [List.getElem_set_self] using replace_compatible hbefore hcomp
       · simpa only [List.getElem_set, if_neg (Ne.symm hji)] using hf j hjv hjf
+  | @fieldVariants v new out vi vi' T tag ts vs V i P Q he hg hP hout hw ih =>
+      subst he; subst hP; subst hout
+      obtain ⟨hnone, ⟨Td, hd, hindex, hbcV, hfields⟩, hvs⟩ := hv
+      have hchild := hvs.get hg
+      have hread : Read vi Q old := hr.after_child (by simp [Value.childAt, hg])
+      have hchild' := ih hchild hn hread hc
+      have hcomp := OperandPreservation.write_toBC_compat hw hread
+        (OperandPreservation.LayoutTree.of_weak hD hΔ hchild) hc
+      refine ⟨hnone, ⟨Td, hd, hindex, hbcV, ?_⟩, hvs.set hchild'⟩
+      intro τf he
+      obtain ⟨hlen, hf⟩ := hfields τf he
+      refine ⟨by simpa only [List.length_set] using hlen, ?_⟩
+      intro j hj hjf
+      have hjv : j < vs.length := by simpa only [List.length_set] using hj
+      by_cases hji : j = i
+      · subst j
+        obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hg
+        have hbefore := hf i hi hjf
+        rw [hget] at hbefore
+        simpa only [List.getElem_set_self] using replace_compatible hbefore hcomp
+      · simpa only [List.getElem_set, if_neg (Ne.symm hji)] using hf j hjv hjf
 
 theorem EnvWrite.weak_bindings {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {new old : Value}
@@ -378,6 +399,52 @@ theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
           | var => simp [Value.childAt] at hg
           | cycle => simp [Value.childAt] at hg
           | ifThenElse => simp [Value.childAt] at hg
+  | @adtVariants v v' T T_d n cons αs? τs τs' vs vs' V' σ hv hv' hlen hc _ _ _ _ _ _ _ _ _ ih =>
+      intro Q ℓ α₀ τ₀ α τ hr
+      subst hv; subst hv'
+      cases Q with
+      | nil =>
+          have he := hr.det (.base rfl rfl)
+          cases he
+      | cons e Q =>
+          obtain ⟨u, hg, hu⟩ := Read.cons_iff.mp hr
+          cases e with
+          | field i =>
+              simp only [Value.childAt] at hg
+              obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hg
+              subst u
+              have hiv : i < vs.length := by omega
+              obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ :=
+                ih i hiv (Values.WeakWellFormed.get hw.2.1 (List.getElem?_eq_getElem hiv)) hu
+              exact ⟨.field i :: R, β₀, σ₀, β, σ,
+                .fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl hb, ht⟩
+          | deref => simp [Value.childAt] at hg
+          | loan => simp [Value.childAt] at hg
+          | bot => simp [Value.childAt] at hg
+          | var => simp [Value.childAt] at hg
+          | cycle => simp [Value.childAt] at hg
+          | ifThenElse => simp [Value.childAt] at hg
+  | @variantsSkip v v' T n τs vs V hv hc ih =>
+      intro Q ℓ α₀ τ₀ α τ hr
+      subst hv
+      obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.variants_cons.1 hr
+      cases R with
+      | nil =>
+          have he := hb.det (.base rfl rfl)
+          cases he
+      | cons e R =>
+          obtain ⟨u, hg, hu⟩ := Read.cons_iff.mp hb
+          have hchild : (Value.variants T n τs vs V).childAt e =
+              (Value.adt T n true none τs vs).childAt e := by
+            cases e with
+            | deref => rfl
+            | loan => rfl
+            | bot => rfl
+            | var => rfl
+            | cycle => rfl
+            | ifThenElse => rfl
+            | field i => rfl
+          exact ⟨e :: R, β₀, σ₀, β, σ, Read.cons_iff.mpr ⟨u, hchild.trans hg, hu⟩, ht⟩
   | shrLoan hv hc ih =>
       intro Q ℓ α₀ τ₀ α τ hr
       subst hv

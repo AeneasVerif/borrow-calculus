@@ -171,7 +171,7 @@ theorem Env.WeakWellFormed.relocate_heads
   | mutBorrow | cyclicMutBorrow => exact .inr (by simp [Value.mutBorrowId])
   | lit | var | tuple | deadMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | adt | bot | ifThenElse | fnPtr => exact hv.elim
+  | cyclicResLoan | box | adt | bot | ifThenElse | fnPtr | variants => exact hv.elim
 
 theorem extract_heads_forward
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}

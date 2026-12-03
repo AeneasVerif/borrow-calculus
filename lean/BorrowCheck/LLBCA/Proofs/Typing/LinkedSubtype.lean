@@ -35,7 +35,7 @@ private theorem linked_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | virtualMutLoan | fakeMutLoan | shrLoan | deadShrBorrow | resLoan | resBorrow
     | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow | adt | bot
-    | ifThenElse | fnPtr => trivial
+    | ifThenElse | fnPtr | variants => trivial
 
 private theorem child_unary {P : Value → Prop} {v c : Value} {e : PathElem}
     (hv : P v) (hchild : ∀ e', v.childAt e' = if e' = e then some c else none)
@@ -232,6 +232,52 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         subst c
         exact ih i (by omega) (h.child (e := .field i) (List.getElem?_eq_getElem (by omega)))
     | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at he
+  case variants =>
+    intro Α Λ source target T T_d n τs τs' vs vs' V V' σ hv hv' hT₀ hlenτ₀ harity₀ hτs₀ hVV₀ hV'₀
+      hnone hincl₀ hlenμ₀ hμ₀ hσ₀ hlnew₀ hcnew₀ hlen hs ih h
+    subst source; subst target
+    apply Value.ReadProperty.of_children trivial
+    intro e c he
+    cases e with
+    | field i =>
+        obtain ⟨hi, hc⟩ := List.getElem?_eq_some_iff.mp he
+        subst c
+        exact ih i (by omega) (h.child (e := .field i) (List.getElem?_eq_getElem (by omega)))
+    | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at he
+  case consVariants =>
+    intro Α Λ source target T T_d n τs vs vs' V hv hv' hT hn hV hnone hlen hs ih h
+    subst source; subst target
+    apply Value.ReadProperty.of_children trivial
+    intro e c he
+    cases e with
+    | field i =>
+        obtain ⟨hi, hc⟩ := List.getElem?_eq_some_iff.mp he
+        subst c
+        exact ih i (by omega) (h.child (e := .field i) (List.getElem?_eq_getElem (by omega)))
+    | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at he
+  case variantsCons =>
+    intro Α Λ source target T T_d n τs vs vs' V hv hv' hT hn hV hlen hs ih h
+    subst source; subst target
+    apply Value.ReadProperty.of_children trivial
+    intro e c he
+    cases e with
+    | field i =>
+        obtain ⟨hi, hc⟩ := List.getElem?_eq_some_iff.mp he
+        subst c
+        exact ih i (by omega) (h.child (e := .field i) (List.getElem?_eq_getElem (by omega)))
+    | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at he
+  case variantsAdt =>
+    intro Α Λ source target T T_d n τs τs' αs' σ vs vs' V hv hv' hlenτ hcompat hlen hs hT hα hn hσ
+      htyped ih h
+    subst source; subst target
+    apply Value.ReadProperty.of_children trivial
+    intro e c he
+    cases e with
+    | field i =>
+        obtain ⟨hi, hc⟩ := List.getElem?_eq_some_iff.mp he
+        subst c
+        exact ih i (by omega) (h.child (e := .field i) (List.getElem?_eq_getElem (by omega)))
+    | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at he
   case bot =>
     intros
     subst_vars
@@ -306,7 +352,7 @@ theorem Subtype.linked {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case var | lit | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | mutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | box | adt | bot | ifThenElse => intros; trivial
+  | cyclicResBorrow | box | adt | bot | ifThenElse | variants => intros; trivial
 
 end BorrowCheck.LLBCA
 

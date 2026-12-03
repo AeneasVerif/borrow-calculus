@@ -23,6 +23,6 @@ Structure:
     The extractor is not trusted: we use these documents only for quick, iterative
     reviews. When auditing the Lean development, we directly review the mechanized
     rules and theorem statements.
-  
-  
-  
+
+
+
