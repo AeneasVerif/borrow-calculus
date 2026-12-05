@@ -117,7 +117,7 @@ theorem fieldTypes_eq_substDecl {T_d : BC.TypeDecl} {n : Nat} {αs : List (Optio
     {τs : List BC.Ty} {ηs : List Lifetime} (h1 : T_d.lifetimes.length = αs.length) :
     T_d.fieldTypesExists n αs τs (ηs.map some) = (T_d.ctor n).types.map (fun f =>
       f.substDecl (T_d.ctorBinders n) ((αs ++ ηs.map some).map BC.LftVar.ofOpt) τs) := by
-  simp only [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl]
+  simp only [BC.TypeDecl.fieldTypesExists_eq_substDecl]
   congr 1
   funext f
   congr 2
@@ -1113,7 +1113,7 @@ theorem EXLive_of_subtypeTF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γv : BC.LftCtx
       have hkυ : k < υs.length := by omega
       exact BCValueEndableSource_mono (hcomponents k (by simpa using hk)).toSubtype (hq k hkυ)
     · have hnil : T_d.fieldTypesExists n αs τs (ηs.map some) = [] := by
-        simp [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl, BC.TypeDecl.ctor,
+        simp [BC.TypeDecl.fieldTypesExists_eq_substDecl, BC.TypeDecl.ctor,
           List.getElem?_eq_none (show T_d.constructors.length ≤ n by omega)]
       rw [hnil] at hk
       exact absurd hk (by simp)
@@ -1142,7 +1142,7 @@ theorem EXLive_of_subtypeTF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γv : BC.LftCtx
       simp only [List.map_nil, BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] at hsrc
       exact BCValueEndableSource_mono (hfields k hk).toSubtype hsrc
     · have hnil : T_d.fieldTypesExists n αs τs (ηs.map some) = [] := by
-        simp [BC.TypeDecl.fieldTypes_eq_substDecl, BC.TypeDecl.fieldTypesExists_eq_substDecl, BC.TypeDecl.ctor,
+        simp [BC.TypeDecl.fieldTypesExists_eq_substDecl, BC.TypeDecl.ctor,
           List.getElem?_eq_none (show T_d.constructors.length ≤ n by omega)]
       rw [hnil] at hk
       exact absurd hk (by simp)

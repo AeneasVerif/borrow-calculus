@@ -762,7 +762,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
         (Value.NoMutBorrow.of_childless (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
           (fun _ _ _ _ _ _ => nofun))
         ((hw₀.read_disjoint hdisj).mpr hl) hw₁ hs₁ hK hPdL
-        (hbelowO _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hl) hw₁ hs₁ (EnvWrite.outOffset_eq hw₀) 
+        (hbelowO _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hl) hw₁ hs₁ (EnvWrite.outOffset_eq hw₀)
           (coverOf h₁ (fun _ _ _ _ _ _ h => by cases h)
           (dyingOb hF₁ (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hα₀) _)
           (.giveBack (.mutBorrowKill hb hl hdisj hα₀ hsplit hw₀ hsrc hos hseq hw₁))),
@@ -776,7 +776,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
         (Value.NoMutBorrow.of_childless (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
           (fun _ _ _ _ _ _ => nofun))
         ((hw₀.read_disjoint hdisj).mpr hl) hw₁ hs₁ hK
-        (hbelowV _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hl) hw₁ hs₁ (EnvWrite.outOffset_eq hw₀) 
+        (hbelowV _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hl) hw₁ hs₁ (EnvWrite.outOffset_eq hw₀)
           (coverOf h₁ (fun _ _ _ _ _ _ h => by cases h)
           (dyingOb hF₁ (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hα₀) _))⟩
   | @pinnedMutBorrowKill π_b π_l π_src vis_l ℓ α₀ α_l β α'_l τ_p_0 τ_p τ_c τ_f τs v_c v_f v_src
@@ -808,7 +808,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
         (Value.NoMutBorrow.of_childless (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
           (fun _ _ _ _ _ _ => nofun))
         ((hw₀.read_disjoint hdisj).mpr hl) hw₁ hs₁ hK hPdL
-        (hbelowO _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hl) hw₁ hs₁ (EnvWrite.outOffset_eq hw₀) 
+        (hbelowO _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hl) hw₁ hs₁ (EnvWrite.outOffset_eq hw₀)
           (coverOf h₁ (fun _ _ _ _ _ _ h => by cases h)
           (dyingOb hF₁ (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hd) _)
           (.giveBack (.pinnedMutBorrowKill hb hl hdisj hd hsplit hw₀ hsrc hos hseq hw₁))),
@@ -822,7 +822,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
         (Value.NoMutBorrow.of_childless (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
           (fun _ _ _ _ _ _ => nofun))
         ((hw₀.read_disjoint hdisj).mpr hl) hw₁ hs₁ hK
-        (hbelowV _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hl) hw₁ hs₁ (EnvWrite.outOffset_eq hw₀) 
+        (hbelowV _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hl) hw₁ hs₁ (EnvWrite.outOffset_eq hw₀)
           (coverOf h₁ (fun _ _ _ _ _ _ h => by cases h)
           (dyingOb hF₁ (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hd) _))⟩
   | @cyclicMutBorrow π_b π_l π_src vis_l ℓ Α_c α_l β τ_p_0 τ_p τ_c_0 τ_c τ_f τs v_c v_f v_src Ω₁
@@ -890,7 +890,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
         (Value.NoMutBorrow.of_childless (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
           (fun _ _ _ _ _ _ => nofun))
         ((hw₀.read_disjoint hdisj).mpr hl) hw₁ hs₁ hK hPdL
-        (hbelowO _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hl) hw₁ hs₁ (EnvWrite.outOffset_eq hw₀) 
+        (hbelowO _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hl) hw₁ hs₁ (EnvWrite.outOffset_eq hw₀)
           (coverOf h₁ (fun _ _ _ _ _ _ h => by cases h) hobC _)
           (.giveBack (.cyclicMutBorrow hb hl hdisj hw₀ hsrc hos hseq hw₁))),
         Env.RevealCarry.two_writes_step hb hw₀ (fun _ _ _ _ hr' hw' h => h.envWrite_leaf hr' hw' hs₀
@@ -901,13 +901,13 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
         (Value.NoMutBorrow.of_childless (PathElem.forall_tu rfl rfl rfl rfl rfl (fun _ => rfl) rfl)
           (fun _ _ _ _ _ _ => nofun))
         ((hw₀.read_disjoint hdisj).mpr hl) hw₁ hs₁ hK
-        (hbelowV _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hl) hw₁ hs₁ (EnvWrite.outOffset_eq hw₀) 
+        (hbelowV _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hl) hw₁ hs₁ (EnvWrite.outOffset_eq hw₀)
           (coverOf h₁ (fun _ _ _ _ _ _ h => by cases h) hobC _))⟩
   | virtualMutLoan hl hd hsplit hsrc hos hseq hw =>
       have hs := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
           hl hw fun _ _ =>
         Value.giveBack_virtualMutLoan_le hseq.toBC_latest (hsplit.imp (·.2) (·.2))
-      exact ⟨Env.KillStepsCarryQ.one_write hl hw hs hK hPdL (hbelowO _ _ _ _ hl hw hs (fun _ => rfl) 
+      exact ⟨Env.KillStepsCarryQ.one_write hl hw hs hK hPdL (hbelowO _ _ _ _ hl hw hs (fun _ => rfl)
           (coverOf horc (fun _ _ _ _ _ _ h => by cases h)
           (dyingOb hF (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hd) _)
           (.giveBack (.virtualMutLoan hl hd hsplit hsrc hos hseq hw))),
@@ -915,7 +915,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           giveR horc hs (fun _ _ _ _ _ _ h => by cases h)
             (dyingOb hF (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hd) k F π' hq hr'
             hw' h, hfrz,
-        .ofReal <| Env.KillStepsCarryV.one_write hl hw hs hK (hbelowV _ _ _ _ hl hw hs (fun _ => rfl) 
+        .ofReal <| Env.KillStepsCarryV.one_write hl hw hs hK (hbelowV _ _ _ _ hl hw hs (fun _ => rfl)
           (coverOf horc (fun _ _ _ _ _ _ h => by cases h)
           (dyingOb hF (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hd) _))⟩
   | @mutBorrowCyclic π_b π_l vis_l ℓ Α_c α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v'_c hb hl hα₀ hsplit
@@ -1184,32 +1184,32 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
                 cases β_l with
                 | none =>
                     simp only [Bool.false_eq_true, ↓reduceIte, Bool.and_true, Bool.and_false,
-                      Option.isNone_none, Option.isSome_none, Option.isNone_some, Option.isSome_some,
-                      Option.getD_none, Option.getD_some]
+                      Option.isNone_none, Option.isSome_none,
+                      Option.getD_none]
                     exact .of_children (by simp [Value.hardInitLfts]) rfl fun e c hc _ => by
                       cases e with
                       | loan =>
-                          simp only [Value.childAt, Option.some.injEq, reduceCtorEq] at hc
+                          simp only [Value.childAt, reduceCtorEq] at hc
                       | deref | bot | var | cycle | field _ | ifThenElse => simp [Value.childAt] at hc
                 | some _ =>
                     simp only [Bool.false_eq_true, ↓reduceIte, Bool.and_true, Bool.and_false,
-                      Option.isNone_none, Option.isSome_none, Option.isNone_some, Option.isSome_some,
-                      Option.getD_none, Option.getD_some]
+                      Option.isNone_some, Option.isSome_some,
+                      Option.getD_some]
                     exact .of_children (by simp [Value.hardInitLfts]) rfl fun e c hc _ => by
                       cases e with
                       | loan =>
-                          simp only [Value.childAt, Option.some.injEq, reduceCtorEq] at hc
+                          simp only [Value.childAt, reduceCtorEq] at hc
                       | deref | bot | var | cycle | field _ | ifThenElse => simp [Value.childAt] at hc
               | true =>
                 cases β_l with
                 | none =>
                     simp only [Bool.false_eq_true, ↓reduceIte, Bool.and_true, Bool.and_false,
-                      Option.isNone_none, Option.isSome_none, Option.isNone_some, Option.isSome_some,
-                      Option.getD_none, Option.getD_some]
+                      Option.isNone_none, Option.isSome_none,
+                      Option.getD_none]
                     exact .of_children (by simp [Value.hardInitLfts]) rfl fun e c hc _ => by
                       cases e with
                       | loan =>
-                          simp only [Value.childAt, Option.some.injEq, reduceCtorEq] at hc
+                          simp only [Value.childAt, Option.some.injEq] at hc
                           subst hc
                           exact .of_children (by simp [Value.hardInitLfts]) rfl fun e c hc _ => by
                             cases e with
@@ -1218,12 +1218,12 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
                       | deref | bot | var | cycle | field _ | ifThenElse => simp [Value.childAt] at hc
                 | some _ =>
                     simp only [Bool.false_eq_true, ↓reduceIte, Bool.and_true, Bool.and_false,
-                      Option.isNone_none, Option.isSome_none, Option.isNone_some, Option.isSome_some,
-                      Option.getD_none, Option.getD_some]
+                      Option.isNone_some, Option.isSome_some,
+                      Option.getD_some]
                     exact .of_children (by simp [Value.hardInitLfts]) rfl fun e c hc _ => by
                       cases e with
                       | loan =>
-                          simp only [Value.childAt, Option.some.injEq, reduceCtorEq] at hc
+                          simp only [Value.childAt, reduceCtorEq] at hc
                       | deref | bot | var | cycle | field _ | ifThenElse => simp [Value.childAt] at hc
       obtain ⟨hF₁, hC₁⟩ := hF.envWrite_cycleFree hC hl hw₀ fun _ _ hold _ =>
         (hfnd (hold (by simp [Value.initLfts])) hd).elim
@@ -1233,7 +1233,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           .reflOld (Value.resActivate_borrow hseq.toBC_latest)
       exact ⟨Env.KillStepsCarryQ.two_writes hl hw₀ (fun _ => .reflOld heq₀) hno₀
         ((hw₀.read_disjoint hdisj).mpr hb) hw₁ hs₁ hK hPdL
-        (hbelowO _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hb) hw₁ hs₁ (EnvWrite.outOffset_eq hw₀) 
+        (hbelowO _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hb) hw₁ hs₁ (EnvWrite.outOffset_eq hw₀)
           (coverOf h₁ (fun _ _ _ _ _ _ h => by cases h)
           (dyingOb hF₁ (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hd) _)
           (.giveBack (.resBorrowActivate hl hb hd hdisj hsrc hos hseq rfl rfl rfl rfl rfl rfl rfl
@@ -1248,7 +1248,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           hleW, hfrz,
         .ofReal <| Env.KillStepsCarryV.two_writes hl hw₀ (fun _ => .reflOld heq₀) hno₀
         ((hw₀.read_disjoint hdisj).mpr hb) hw₁ hs₁ hK
-        (hbelowV _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hb) hw₁ hs₁ (EnvWrite.outOffset_eq hw₀) 
+        (hbelowV _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hb) hw₁ hs₁ (EnvWrite.outOffset_eq hw₀)
           (coverOf h₁ (fun _ _ _ _ _ _ h => by cases h)
           (dyingOb hF₁ (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hd) _))⟩
   | @resBorrowCyclic π_l Pi_b res_l res_b vis vis' ℓ Α_c α₀ α_b β₀ β'_l α_l β_b β_l τ_p_l τ_f_l
@@ -1359,7 +1359,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
       exact ⟨Env.KillStepsCarryQ.two_writes hl hw₀ (fun _ => .reflOld Value.cyclicResLoan_mutLoan)
         Value.NoMutBorrow.mutLoan ((hw₀.read_disjoint hdisj).mpr hb) hw₁ hs₁ hK hPdL
         (hbelowO _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hb) hw₁ hs₁
-          (EnvWrite.outOffset_eq hw₀) 
+          (EnvWrite.outOffset_eq hw₀)
           (coverOf h₁ (fun _ _ _ _ _ _ h => by cases h) hobB _)
           (.giveBack (.cyclicResBorrow hl hb hdisj hsrc hos hseq hw₀ hw₁))),
         Env.RevealCarry.two_writes_step hl hw₀ (fun _ _ _ _ hr' hw' h =>
@@ -1372,14 +1372,14 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
         .ofReal <| Env.KillStepsCarryV.two_writes hl hw₀ (fun _ => .reflOld Value.cyclicResLoan_mutLoan)
         Value.NoMutBorrow.mutLoan ((hw₀.read_disjoint hdisj).mpr hb) hw₁ hs₁ hK
         (hbelowV _ _ _ _ ((hw₀.read_disjoint hdisj).mpr hb) hw₁ hs₁
-          (EnvWrite.outOffset_eq hw₀) 
+          (EnvWrite.outOffset_eq hw₀)
           (coverOf h₁ (fun _ _ _ _ _ _ h => by cases h) hobB _))⟩
   | cyclicResBorrowMutReturn hl hrb hd hwc hseq0 hsrc hos hseq hβ hv hw =>
       subst hβ hv
       have hs := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
           hl hw fun _ _ =>
         Value.mutReturn_le hseq.toBC_latest (BC.LftLe.endLft_le _ hth).1
-      exact ⟨Env.KillStepsCarryQ.one_write hl hw hs hK hPdL (hbelowO _ _ _ _ hl hw hs (fun _ => rfl) 
+      exact ⟨Env.KillStepsCarryQ.one_write hl hw hs hK hPdL (hbelowO _ _ _ _ hl hw hs (fun _ => rfl)
           (coverOf horc (fun _ _ _ _ _ _ h => by cases h)
           (dyingOb hF (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hd) _)
           (.giveBack (.cyclicResBorrowMutReturn hl hrb hd hwc hseq0 hsrc hos hseq rfl rfl hw))),
@@ -1387,7 +1387,7 @@ theorem Env.KillCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat 
           giveR horc hs (fun _ _ _ _ _ _ h => by cases h)
             (dyingOb hF (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hd) k F π' hq hr'
             hw' h, hfrz,
-        .ofReal <| Env.KillStepsCarryV.one_write hl hw hs hK (hbelowV _ _ _ _ hl hw hs (fun _ => rfl) 
+        .ofReal <| Env.KillStepsCarryV.one_write hl hw hs hK (hbelowV _ _ _ _ hl hw hs (fun _ => rfl)
           (coverOf horc (fun _ _ _ _ _ _ h => by cases h)
           (dyingOb hF (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hd) _))⟩
   | cyclicResBorrowKeep hr hd _ hw =>

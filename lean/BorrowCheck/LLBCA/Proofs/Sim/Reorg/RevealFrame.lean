@@ -215,12 +215,12 @@ theorem Env.varsFrozen_substLifetimes_perm (ρ : Equiv.Perm Lifetime) {Γ₀ : B
         (hv _ hmem hr₀)
   | deadMutBorrow _ _ _ _ _ o =>
       cases o with
-      | none => simp [Value.substLifetimes] at hw₀
-      | some u => simp [Value.substLifetimes] at hw₀
+      | none => simp [] at hw₀
+      | some u => simp [] at hw₀
   | deadShrBorrow _ _ _ o =>
       cases o with
-      | none => simp [Value.substLifetimes] at hw₀
-      | some u => simp [Value.substLifetimes] at hw₀
+      | none => simp [] at hw₀
+      | some u => simp [] at hw₀
   | lit | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan

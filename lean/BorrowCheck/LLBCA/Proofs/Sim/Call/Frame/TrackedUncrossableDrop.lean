@@ -129,8 +129,8 @@ theorem Value.dropDeadHidden_step_tu {σ : Value} (hnd : σ.DdhKept) {e : PathEl
               simp only [Value.dropDeadHidden, Value.childAt, Option.some.injEq] at hc
               subst hc
               refine ⟨c, rfl, rfl, fun h => ?_, fun h => ?_⟩
-              · simp [Value.dropDeadHidden, Value.FoldedSpineAlong] at h
-              · simp [Value.dropDeadHidden, Value.BoxBorrowIteAlong] at h
+              · simp [Value.FoldedSpineAlong] at h
+              · simp [Value.BoxBorrowIteAlong] at h
           | deref | loan | var | cycle | field _ | ifThenElse =>
               simp [Value.dropDeadHidden, Value.childAt] at hc
   | var _ c | pinnedMutBorrow _ _ _ _ _ _ c | cyclicMutBorrow _ _ _ _ _ _ _ c
@@ -148,7 +148,7 @@ theorem Value.dropDeadHidden_step_tu {σ : Value} (hnd : σ.DdhKept) {e : PathEl
 theorem Value.DdhKept.not_elim {σ : Value} (h : ¬ σ.DdhKept) :
     ∃ ℓ c, σ = .shrLoan false ℓ none c := by
   unfold Value.DdhKept at h
-  push_neg at h
+  push Not at h
   exact h
 
 theorem PathElems.toBCI_cons_congr {P Q : PathElems} (e : PathElem)

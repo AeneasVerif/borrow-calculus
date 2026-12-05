@@ -346,7 +346,7 @@ theorem Env.P3D.envWrite_vml {Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π :
             exact .inl fun hs => Value.virtualMutLoan_not_spine_ws
               ((Value.FoldedSpineAlong.append_iff_tuD hwr.readback).mp hs).2
       · exact .inr ⟨P, α₀, hlo.write_tuD (Write.reverse_tuD hwr hru) hWP, hn,
-          fun hl₀ => hl₀.write_tuD hwr hru hWP⟩
+          fun hl₀ => hl₀.write_tuD hwr hru hWP (hxH := by simp [Value.HoldsLiveRes])⟩
 
 /-- **P3D across the write of a reserved loan without a current** `RL(false)` at a binding
     (`reports/bc3-inv-p3dres.md`): a dead end for the folded spines and the crossing walk, with no
@@ -407,7 +407,7 @@ theorem Value.HardLoanAt.arlIns {E : Env} {root out N : Value} {W P : PathElems}
         cases e with
         | loan => exact .inr (.inr (.inl ⟨W, R, _, rfl, hw.readback, .inr ⟨_, _, _, _, _, _, rfl⟩⟩))
         | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
-  · exact .inr ⟨hl.write_tuD (Write.reverse_tuD hw hr) hWP, fun h => h.write_tuD hw hr hWP⟩
+  · exact .inr ⟨hl.write_tuD (Write.reverse_tuD hw hr) hWP, fun h => h.write_tuD hw hr hWP (hxH := by simp [Value.HoldsLiveRes])⟩
 
 /-- **The landing half of P3D across an ARL insertion at a binding** (`walkP3DArl`'s landing
     half, round 48): `Env.P3D.update_tuD` at an empty tracked family, whose crossing premise is

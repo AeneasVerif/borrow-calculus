@@ -365,7 +365,7 @@ theorem Env.TrackedUncrossable.substLifetimes_fix {L Φ : Nat → Finset Lifetim
     `a = σ a` was tracked before.
     Prepared, unused (round 23): to be wired by the P3 threading. -/
 theorem Env.TrackedUncrossable.collapse {L Φ : Nat → Finset Lifetime} {Ω : Env}
-    {σ : Lifetime → Lifetime} {α β : Lifetime} (hfix : ∀ a ≠ α, σ a = a)
+    {σ : Lifetime → Lifetime} {α : Lifetime} (hfix : ∀ a ≠ α, σ a = a)
     (hnoα : ∀ (k : Nat) (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
       (α' : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       (Env.outFrames^[k] Ω).OutsideCurFrame π →

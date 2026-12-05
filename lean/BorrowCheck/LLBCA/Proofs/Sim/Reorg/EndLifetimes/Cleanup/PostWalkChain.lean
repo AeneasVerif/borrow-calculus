@@ -248,7 +248,7 @@ theorem Value.RaiseWrap.subtype {Δ : TyVarCtx} {Γ : BC.LftCtx} (hD : D.WellFor
 
 /-- **A raise keeps the validity of the lifetimes** (fix W1: the raised arguments are valid). -/
 theorem Value.RaiseWrap.allValid {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {K K' : Value} {P : PathElems} {c : Value} {lf : Value.WrapLeaf} (hD : D.WellFormed)
+    {K K' : Value} {P : PathElems} {c : Value} {lf : Value.WrapLeaf}
     (h : Value.RaiseWrap D Δ Γ Α K K' P c lf) :
     K.AllValidLifetimes Γ → K'.AllValidLifetimes Γ := by
   induction h with
@@ -1493,7 +1493,7 @@ theorem Env.PostWalkStepC.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → L
     have hKc : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).childAt (.field k) =
         some vs[k] := by simp [Value.childAt, hk]
     refine Env.fieldWalk_carryO_m30w3 hinv hfks hk hcr hget hQ hrK hwK hwfK hwfK' hsubf
-      (fun hv => hv.write hwR (hrw.allValid hD (hv.read hrK₁)))
+      (fun hv => hv.write hwR (hrw.allValid (hv.read hrK₁)))
       (hwR.anchors_of_anchors hrK₁ (hrw.anchors hAD₁)) (Write.resKept_of_kept hwR hrK₁ hrw.resKept)
       (Value.MbCorr.write hwR hrK₁ hrw.mbCorr rfl) fun ho hh hK => ?_
     have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -1517,7 +1517,7 @@ theorem Env.PostWalkStepC.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → L
       (F := fun u => Ω.curFrame.bindings.length ≤ i →
         ∀ a ∈ u.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) hFv
     exact Env.fieldWalk_carryG_m139A hinv hfks hk hcr hget hQ hrK hwK hwfK hwfK' hsubf
-      (fun hv => hv.write hwR (hrw.allValid hD (hv.read hrK₁)))
+      (fun hv => hv.write hwR (hrw.allValid (hv.read hrK₁)))
       (hwR.anchors_of_anchors hrK₁ (hrw.anchors hAD₁)) (Write.resKept_of_kept hwR hrK₁ hrw.resKept)
       (fun hge _ h => h hge)
       (Value.walkTree_writeAt_spineS ⟨t₁⟩ R hR hrK₁ hwR)

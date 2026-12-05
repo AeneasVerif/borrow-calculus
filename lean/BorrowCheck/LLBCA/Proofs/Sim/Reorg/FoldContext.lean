@@ -201,7 +201,7 @@ theorem HideCtx.lftLe_base (h : HideCtx Γ γs) {a b : Option Lifetime} (hab : B
 
 /-- `Γ` and `Γ₀` are equivalent contexts (Reorg-Equiv). -/
 theorem HideCtx.le_base (h : HideCtx Γ γs) : BC.LftCtx.Le Γ (hideBase Γ γs) :=
-  ⟨fun x hx => (h.base_live).mpr hx, fun x hx => h.base_frozen ▸ hx,
+  ⟨fun _ hx => (h.base_live).mpr hx, fun _ hx => h.base_frozen ▸ hx,
     fun _ _ hab => h.lftLe_base hab⟩
 
 theorem HideCtx.base_le (h : HideCtx Γ γs) : BC.LftCtx.Le (hideBase Γ γs) Γ := by

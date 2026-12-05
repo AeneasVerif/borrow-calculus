@@ -90,17 +90,31 @@ theorem Value.visibleChildAt_upToFolded_m40w3 {v c : Value} {e : PathElem}
   | resLoan res =>
       cases res with
       | true => cases e with
-        | loan | deref | field | bot | var | cycle | ifThenElse =>
-            simpa [Value.visibleChildAt, Value.upToFoldedChildAt] using h
+        | loan => simpa [Value.visibleChildAt, Value.upToFoldedChildAt] using h
+        | deref | field | bot | var | cycle | ifThenElse => simp [Value.visibleChildAt] at h
       | false => cases e with
         | loan | deref | field | bot | var | cycle | ifThenElse => simp [Value.visibleChildAt] at h
-  | tuple | mutBorrow | box | fakeMutLoan | shrLoan | ifThenElse
+  | tuple =>
+      cases e with
+      | field => simpa [Value.visibleChildAt, Value.upToFoldedChildAt] using h
+      | deref | bot | var | cycle | loan | ifThenElse => simp [Value.visibleChildAt] at h
+  | mutBorrow | box =>
+      cases e with
+      | deref => simpa [Value.visibleChildAt, Value.upToFoldedChildAt] using h
+      | field | bot | var | cycle | loan | ifThenElse => simp [Value.visibleChildAt] at h
+  | fakeMutLoan | shrLoan =>
+      cases e with
+      | loan => simpa [Value.visibleChildAt, Value.upToFoldedChildAt] using h
+      | deref | field | bot | var | cycle | ifThenElse => simp [Value.visibleChildAt] at h
+  | ifThenElse =>
+      cases e with
+      | ifThenElse => simpa [Value.visibleChildAt, Value.upToFoldedChildAt] using h
+      | deref | field | bot | var | cycle | loan => simp [Value.visibleChildAt] at h
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow
   | cyclicResBorrow | activatedResLoan | cyclicResLoan | bot | fnPtr =>
       cases e with
-      | deref | field | bot | var | cycle | loan | ifThenElse =>
-          simpa [Value.visibleChildAt, Value.upToFoldedChildAt] using h
+      | deref | field | bot | var | cycle | loan | ifThenElse => simp [Value.visibleChildAt] at h
 
 /-- **A path visible up to folded values is a folded spine crossing no forgettability source.** -/
 theorem Value.VisibleAlongUpToFolded.spine_m40w3 : ∀ {X : PathElems} {v : Value},

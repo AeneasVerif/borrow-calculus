@@ -458,7 +458,7 @@ theorem Env.LoansLanded.update_deadEnd_m10 {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω
       with hL | ⟨hl₀, hlift⟩
     · exact hL
     · cases b with
-      | anon => exact absurd hb (by simp [hbind, List.getElem?_set_self hlt])
+      | anon => exact absurd hb (by simp [])
       | named y =>
           exact hlift ((h j y root P α₀ hget hl₀ hc₀).of_chain_kst (hC α₀))
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb
@@ -557,7 +557,7 @@ theorem Env.LoansLanded.update_top_m14 {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω : E
     · exact (hxW α₀ hx hc₀).of_chain_kst (hC α₀)
     · exact hL
     · cases b with
-      | anon => exact absurd hb (by simp [hbind, List.getElem?_set_self hlt])
+      | anon => exact absurd hb (by simp [])
       | named y =>
           exact hlift ((h j y root P α₀ hget hl₀ hc₀).of_chain_kst (hC α₀))
   · rw [hbind, List.getElem?_set_ne (Ne.symm hji)] at hb

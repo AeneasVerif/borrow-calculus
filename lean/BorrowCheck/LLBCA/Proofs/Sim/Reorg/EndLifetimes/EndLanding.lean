@@ -166,7 +166,7 @@ theorem Env.ResFlipAt.landedOff {Γ : LftCtx} {Ω Ω' : Env} {i : Nat} {W : Path
             Value.LandSubjectAt.write_tuD (.inr hsa) (Write.reverse_tuD hw hr) hWP
           rw [hx] at hget
           exact ((hS j x' root P a hget hs₀ hcond fun hs => hnS ⟨hs, fun h' => hPW h'.2⟩)
-            |>.write_tuD hw hr hWP).chainMono hC
+            |>.write_tuD hw hr hWP (hxH := by simp [Value.HoldsLiveRes])).chainMono hC
   · rw [List.getElem?_set_ne (Ne.symm hj)] at hb
     exact (hS j x' r P a hb hla hcond fun hs => hnS ⟨hs, fun h' => hj h'.1⟩).chainMono hC
 

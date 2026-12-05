@@ -122,7 +122,7 @@ theorem TypeDecl.fieldTypes_structAt_mutBorrow {T_d : TypeDecl} {n : Nat}
     (h : Ty.StructAt τf R (.mutBorrow β P C)) :
     ∃ (τf' : Ty) (β' : Option Lifetime) (P' C' : Ty), (T_d.fieldTypesExists n αs' τs γs)[k]? = some τf' ∧
       Ty.StructAt τf' R (.mutBorrow β' P' C') := by
-  simp only [TypeDecl.fieldTypes_eq_substDecl, TypeDecl.fieldTypesExists_eq_substDecl, List.getElem?_map] at hk ⊢
+  simp only [TypeDecl.fieldTypesExists_eq_substDecl, List.getElem?_map] at hk ⊢
   obtain ⟨τ₀, hτ₀, rfl⟩ := Option.map_eq_some_iff.mp hk
   obtain ⟨β', P', C', h', hβ⟩ := Ty.structAt_substDecl_mutBorrow R τ₀ h
   have hτ : (Option.map (fun τ => Ty.substDecl (T_d.ctorBinders n)

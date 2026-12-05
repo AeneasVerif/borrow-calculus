@@ -57,12 +57,12 @@ theorem Value.foldInfo_substLifetimes (σ : Lifetime → Lifetime) (v : Value) :
       | some => simp [Value.substLifetimes, Value.foldInfo]
   | deadMutBorrow _ _ _ _ _ o =>
       cases o with
-      | none => simp [Value.substLifetimes, Value.foldInfo]
-      | some => simp [Value.substLifetimes, Value.foldInfo]
+      | none => simp [Value.foldInfo]
+      | some => simp [Value.foldInfo]
   | deadShrBorrow _ _ _ o =>
       cases o with
-      | none => simp [Value.substLifetimes, Value.foldInfo]
-      | some => simp [Value.substLifetimes, Value.foldInfo]
+      | none => simp [Value.foldInfo]
+      | some => simp [Value.foldInfo]
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
@@ -147,12 +147,12 @@ theorem Value.pinBlocks_substLifetimes (σ : Lifetime → Lifetime) (H : Lifetim
       | true => simp [Value.PinBlocks, Value.substLifetimes]
   | deadMutBorrow _ _ _ _ _ o =>
       cases o with
-      | none => simp [Value.PinBlocks, Value.substLifetimes]
-      | some => simp [Value.PinBlocks, Value.substLifetimes]
+      | none => simp [Value.PinBlocks]
+      | some => simp [Value.PinBlocks]
   | deadShrBorrow _ _ _ o =>
       cases o with
-      | none => simp [Value.PinBlocks, Value.substLifetimes]
-      | some => simp [Value.PinBlocks, Value.substLifetimes]
+      | none => simp [Value.PinBlocks]
+      | some => simp [Value.PinBlocks]
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box

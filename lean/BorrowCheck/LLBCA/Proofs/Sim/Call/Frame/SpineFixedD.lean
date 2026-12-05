@@ -166,7 +166,10 @@ theorem Value.SpineFixed.softHead_tuD {n n' : Value} {a : Lifetime} (h : Value.S
     (hl : n.SoftHeadSF a) : n'.SoftHeadSF a := by
   cases h with
   | inert _ _ _ hiff => exact (hiff a).mp hl
-  | @resLoan res => cases res <;> simpa [Value.SoftHeadSF] using hl
+  | @resLoan res =>
+      cases res with
+      | true => simp [Value.SoftHeadSF] at hl
+      | false => simpa [Value.SoftHeadSF] using hl
   | box | mutBorrow | tuple | adt | fakeMutLoan | shrLoan | activatedResLoan
   | activatedResBorrow | ifThenElse => simp [Value.SoftHeadSF] at hl
 

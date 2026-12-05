@@ -607,7 +607,7 @@ theorem subtypeBlock_regular_covView {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
       rw [LftVar.map_ofOpt_inj] at hαs
       subst hαs
       obtain rfl := hd.unique hd₁
-      obtain ⟨hn, F, hF, rfl⟩ := TypeDecl.mem_fieldTypes_nil hex hf
+      obtain ⟨hn, F, hF, rfl⟩ := TypeDecl.mem_fieldTypes_nil hf
       have hcons := hD.consistent hd
       have hlftB := TypeDecl.lftArg_bridge hcons.2.2.2.2.1 hlenα hlft
       have hargsC : ∀ j (hj : j < T_d.typeVars.length),
@@ -637,7 +637,7 @@ theorem subtypeBlock_regular_covView {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
       rcases Ty.CovView.substDeclRes hD hlftB hargsC hg rfl
           (hD.ctor_wfDeclTy hd n hex hF) with ⟨t, ht, hl⟩ | hL
       · refine .inl ⟨t, .adt rfl hd hex ?_ ht, hl⟩
-        simp only [TypeDecl.fieldTypes_of_ctorExists_nil hex, TypeDecl.fieldTypes_eq_substDecl]
+        simp only [TypeDecl.fieldTypes_eq_substDecl]
         exact List.mem_map_of_mem hF
       · exact .inr hL
   case cons =>
@@ -659,7 +659,7 @@ theorem subtypeBlock_regular_covView {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
       rw [LftVar.map_ofOpt_inj] at hαs
       subst hαs
       obtain rfl := hd.unique hd₁
-      obtain ⟨hn, -⟩ := TypeDecl.mem_fieldTypes_nil hex hfm
+      obtain ⟨hn, -⟩ := TypeDecl.mem_fieldTypes_nil hfm
       obtain rfl : n = 0 := by omega
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hfm
       exact (ih k hk hm g hg).map fun ht => .cons rfl (List.getElem_mem _) ht
@@ -1465,7 +1465,7 @@ theorem subtypeBlock_regular_covNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
       rw [LftVar.map_ofOpt_inj] at hαs
       subst hαs
       obtain rfl := hd.unique hd₁
-      obtain ⟨-, F, hF, rfl⟩ := TypeDecl.mem_fieldTypes_nil hex hf
+      obtain ⟨-, F, hF, rfl⟩ := TypeDecl.mem_fieldTypes_nil hf
       have hcons := hD.consistent hd
       have hw' := (SubtypeM.adtOld (Α := ∅) rfl rfl hd hlenα hlft hlenτ hsub).wf_fwd hD hw
       obtain ⟨⟨T_dw, hdw, -, hlenw⟩, hwτs, -⟩ := Ty.WellFormed.adt_iff.mp hw
@@ -1524,7 +1524,7 @@ theorem subtypeBlock_regular_covNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
       refine (Ty.CovNode.substDeclNode hD (TypeDecl.lftArg_bridge hcons.2.2.2.2.1
         hlenα hlft) hvs hargs hn rfl (hD.ctor_wfDeclTy hd n hex hF)).map
           fun h => .adt rfl hd hex ?_ h
-      simp only [TypeDecl.fieldTypes_of_ctorExists_nil hex, TypeDecl.fieldTypes_eq_substDecl]
+      simp only [TypeDecl.fieldTypes_eq_substDecl]
       exact List.mem_map_of_mem hF
   case cons =>
       intros; rename_i υs υs' he₀ he₁ _ _ _ _ ih hm hw g P C hn
@@ -1548,7 +1548,7 @@ theorem subtypeBlock_regular_covNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
       rw [LftVar.map_ofOpt_inj] at hαs
       subst hαs
       obtain rfl := hd.unique hd₁
-      obtain ⟨hn', -⟩ := TypeDecl.mem_fieldTypes_nil hex hfm
+      obtain ⟨hn', -⟩ := TypeDecl.mem_fieldTypes_nil hfm
       obtain rfl : n = 0 := by omega
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hfm
       exact (ih k hk hm (TypeDecl.fieldTypes_wellFormed hD hd hw k hk) g P C hn).map

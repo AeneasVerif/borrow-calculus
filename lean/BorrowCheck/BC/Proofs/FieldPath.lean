@@ -314,7 +314,7 @@ theorem Ty.Endable.adt_fieldHeader_np {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   simp only [List.length_map] at hlenα
   have hcons := (hD.typeDecl hd).1
   have hτf' := hτf
-  simp only [TypeDecl.fieldTypes_eq_substDecl, TypeDecl.fieldTypesExists_eq_substDecl, List.getElem?_map] at hτf'
+  simp only [TypeDecl.fieldTypesExists_eq_substDecl, List.getElem?_map] at hτf'
   obtain ⟨f, hf, hfτ⟩ := Option.map_eq_some_iff.mp hτf'
   have hn : n < T_d.constructors.length := by
     by_contra hn

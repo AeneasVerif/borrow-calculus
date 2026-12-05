@@ -505,7 +505,7 @@ theorem Value.WrapCrossableAt.insert_back {v v' n k : Value} {P S : PathElems} {
                 subst hX'
                 have hbcE : PathElems.toBCI (R ++ .deref :: (a'' ++ T₀)) =
                     PathElems.toBCI (R ++ .deref :: (a'' ++ e₀ :: T₀)) := by
-                  simp only [PathElems.toBCI_append, List.cons_append, PathElems.toBCI, hbc]
+                  simp only [PathElems.toBCI_append, PathElems.toBCI, hbc]
                 refine .inr ⟨fun T hS => ?_, ⟨Q, Tn, m, αs, θ₀, τs, vs₀, ηs, ζ, φ, j, hk₀, R,
                   a'' ++ T₀, rfl, hsQ, hrK₀, hσ ▸ (by simpa using hT₀),
                   fun T_d hTd hk' => hbcE ▸ hT T_d hTd hk'⟩⟩
@@ -523,7 +523,7 @@ theorem Value.WrapCrossableAt.insert_back {v v' n k : Value} {P S : PathElems} {
                 subst hR
                 have hbcE : PathElems.toBCI ((X' ++ c'') ++ .deref :: P₂) =
                     PathElems.toBCI ((X' ++ e₀ :: c'') ++ .deref :: P₂) := by
-                  simp only [PathElems.toBCI_append, List.cons_append, PathElems.toBCI, hbc]
+                  simp only [PathElems.toBCI_append, PathElems.toBCI, hbc]
                 refine .inl ⟨c'', by simp, ⟨Q, Tn, m, αs, θ₀, τs, vs₀, ηs, ζ, φ, j, hk₀, X' ++ c'',
                   P₂, by simp, hsQ, hrK₀, hσ ▸ (by simpa using hT₀),
                   fun T_d hTd hk' => hbcE ▸ hT T_d hTd hk'⟩⟩

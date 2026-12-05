@@ -102,7 +102,7 @@ theorem TypeDecl.mem_fieldTypes_lifetimes {T_d : TypeDecl} {n : Nat}
     {αs : List (Option Lifetime)} {τs : List Ty} {γs : List (Option Lifetime)} {k : Nat}
     {τf : Ty} (hk : (T_d.fieldTypesExists n αs τs γs)[k]? = some τf) {y : Lifetime}
     (hy : y ∈ τf.lifetimes) : some y ∈ αs ∨ some y ∈ γs ∨ ∃ v ∈ τs, y ∈ v.lifetimes := by
-  simp only [TypeDecl.fieldTypes_eq_substDecl, TypeDecl.fieldTypesExists_eq_substDecl, List.getElem?_map] at hk
+  simp only [TypeDecl.fieldTypesExists_eq_substDecl, List.getElem?_map] at hk
   obtain ⟨τ₀, -, rfl⟩ := Option.map_eq_some_iff.mp hk
   rcases Ty.mem_substDecl_lifetimes τ₀ hy with hα | hv
   · simp only [List.mem_map, List.mem_append] at hα

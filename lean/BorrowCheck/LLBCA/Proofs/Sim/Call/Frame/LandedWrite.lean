@@ -233,7 +233,7 @@ theorem Value.ImagePathStep.uncons_tuD {f c : Value} {e : PathElem} (hs : f.Imag
   all_goals first
     | (subst hc; exact ⟨fun _ => Iff.rfl, hU _ (by intros; simp) (by intros; simp)
         (by intros; simp)⟩)
-    | (rename_i b _ _ _ _ _ _ _ _ _ _; cases b <;> simp only [Value.ImagePathStep] at hs
+    | (rename_i b _ _ _ _ _ _ _ _ _ _; cases b <;> simp only [] at hs
        subst hc; exact ⟨fun _ => Iff.rfl, hU _ (by intros; simp) (by intros; simp)
         (by intros; simp)⟩)
     | skip
@@ -241,7 +241,7 @@ theorem Value.ImagePathStep.uncons_tuD {f c : Value} {e : PathElem} (hs : f.Imag
     simp only [Value.FoldedSpineAlong]
     exact ⟨fun ⟨w, hw, h⟩ => by rw [hc] at hw; cases hw; exact h, fun h => ⟨_, hc, h⟩⟩
   · rename_i b _ _ _ _ _ _ _
-    cases b <;> simp only [Value.ImagePathStep] at hs
+    cases b <;> simp only [] at hs
     refine ⟨fun Y => ?_, hU _ (by intros; simp) (by intros; simp) (by intros; simp)⟩
     simp only [Value.FoldedSpineAlong]
     exact ⟨fun ⟨w, hw, h⟩ => by rw [hc] at hw; cases hw; exact h, fun h => ⟨_, hc, h⟩⟩

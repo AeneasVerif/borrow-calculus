@@ -314,7 +314,7 @@ theorem TypeDecl.fieldTypes_structAtI_of_expandFn {s : SymbolicId} {b : Bool} {T
     (hk₀ : k < (T_d.fieldTypesExists n αs τs γs).length)
     (h : Ty.StructAtI (T_d.fieldTypesExists n αs (τs.map (Ty.expandFn s b)) γs)[k] P (.bot A)) :
     ∃ A', Ty.StructAtI (T_d.fieldTypesExists n αs τs γs)[k] P (.bot A') := by
-  simp only [TypeDecl.fieldTypes_eq_substDecl, TypeDecl.fieldTypesExists_eq_substDecl, List.getElem_map] at h ⊢
+  simp only [TypeDecl.fieldTypesExists_eq_substDecl, List.getElem_map] at h ⊢
   exact Ty.StructAtI.of_substDecl_expandFn s b _ _ τs _ _ _ h
 
 end BorrowCheck.BC
@@ -329,19 +329,20 @@ namespace BorrowCheck.LLBCA
 def Value.backProjs (s : SymbolicId) (v : Value) (S : PathElems) : PathElems :=
   if v.isGuard s = true then
     match hc : v.childAt .ifThenElse with
-    | some w => .ifThenElse :: Value.backProjs s w S
+    | some w =>
+        have : sizeOf w < sizeOf v := Value.sizeOf_childAt hc
+        .ifThenElse :: Value.backProjs s w S
     | none => S
   else
     match S with
     | [] => []
     | e :: S'' =>
         match hc : v.childAt e with
-        | some w => e :: Value.backProjs s w S''
+        | some w =>
+            have : sizeOf w < sizeOf v := Value.sizeOf_childAt hc
+            e :: Value.backProjs s w S''
         | none => e :: S''
 termination_by sizeOf v
-decreasing_by
-  · exact Value.sizeOf_childAt hc
-  · exact Value.sizeOf_childAt hc
 
 theorem Value.backProjs_guard {s : SymbolicId} {v w : Value} {S : PathElems}
     (hg : v.isGuard s = true) (hc : v.childAt .ifThenElse = some w) :
@@ -413,7 +414,7 @@ theorem Value.read_back_expandFn (s : SymbolicId) (c : Bool) (v : Value) (S' : P
           exact ⟨y, Read.cons_iff.mpr ⟨u, hu, hy⟩, hE, hg'⟩
 /-- `Value.backProjs` splits at a read prefix. -/
 theorem Value.backProjs_append (s : SymbolicId) (v : Value) (A B : PathElems) {x : Value}
-    (hr : Read v (v.backProjs s A) x) (hx : x.isGuard s = false) :
+    (hr : Read v (v.backProjs s A) x) :
     v.backProjs s (A ++ B) = v.backProjs s A ++ x.backProjs s B := by
   obtain ⟨n, hn⟩ : ∃ n, sizeOf v = n := ⟨_, rfl⟩
   induction n using Nat.strong_induction_on generalizing v A with
@@ -668,7 +669,7 @@ theorem Value.WrapCrossableAt.of_expandFn {s : SymbolicId} {c : Bool} {root : Va
   obtain rfl := Read.det hm hrK
   obtain ⟨f, hf, hfR⟩ := Read.cons_iff.mp hmR
   have hf' : f = vs[k].expandFn s c := by
-    simp only [Value.expandFn, Bool.false_eq_true, if_false, Value.childAt, List.getElem?_map,
+    simp only [Value.childAt, List.getElem?_map,
       List.getElem?_eq_getElem hk₀, Option.map_some, Option.some.injEq] at hf
     exact hf.symm
   subst hf'
@@ -677,10 +678,10 @@ theorem Value.WrapCrossableAt.of_expandFn {s : SymbolicId} {c : Bool} {root : Va
   have hcd : (Value.mutBorrow ℓ α₀ α σ₁ σ₂ w₂).childAt .deref = some w₂ := rfl
   have hpath : root.backProjs s (Q' ++ .field k :: R') =
       root.backProjs s Q' ++ .field k :: vs[k].backProjs s R' := by
-    rw [Value.backProjs_append s root Q' _ hK hgK, Value.backProjs_cons (by rfl) hcK]
+    rw [Value.backProjs_append s root Q' _ hK, Value.backProjs_cons (by rfl) hcK]
   have hBpath : vs[k].backProjs s (R' ++ .deref :: P₂') =
       vs[k].backProjs s R' ++ .deref :: w₂.backProjs s P₂' := by
-    rw [Value.backProjs_append s vs[k] R' _ hy₂ hgy₂, Value.backProjs_cons hgy₂ hcd]
+    rw [Value.backProjs_append s vs[k] R' _ hy₂, Value.backProjs_cons hgy₂ hcd]
   rw [hpath]
   refine ⟨root.backProjs s Q', T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk₀, vs[k].backProjs s R',
     w₂.backProjs s P₂', rfl, Value.foldedSpineAlong_back_expandFn s c root Q' hQ, hK, ?_, ?_⟩

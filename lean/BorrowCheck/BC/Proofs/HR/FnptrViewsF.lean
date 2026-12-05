@@ -698,7 +698,7 @@ theorem subtypeBlock_fnptr_covViewF {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       rw [LftVar.map_ofOpt_inj] at hαs
       subst hαs
       obtain rfl := hd.unique hd₁
-      obtain ⟨hn, F, hF, rfl⟩ := TypeDecl.mem_fieldTypes_nil hex hf
+      obtain ⟨hn, F, hF, rfl⟩ := TypeDecl.mem_fieldTypes_nil hf
       have hcons := hD.consistent hd
       have hlftB := TypeDecl.lftArg_bridge hcons.2.2.2.2.1 hlenα hlft
       have hargsC : ∀ j (hj : j < T_d.typeVars.length),
@@ -726,7 +726,7 @@ theorem subtypeBlock_fnptr_covViewF {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       obtain ⟨t, ht, hl⟩ := Ty.CovViewF.substDecl hD hlftB hargsC hg rfl
         (hD.ctor_wfDeclTy hd n hex hF)
       refine ⟨t, .adt rfl hd hex ?_ ht, hl⟩
-      simp only [TypeDecl.fieldTypes_of_ctorExists_nil hex, TypeDecl.fieldTypes_eq_substDecl]
+      simp only [TypeDecl.fieldTypes_eq_substDecl]
       exact List.mem_map_of_mem hF
   case cons =>
       intros; rename_i υs υs' he₀ he₁ _ _ _ _ ih hm g hg
@@ -749,7 +749,7 @@ theorem subtypeBlock_fnptr_covViewF {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
       rw [LftVar.map_ofOpt_inj] at hαs
       subst hαs
       obtain rfl := hd.unique hd₁
-      obtain ⟨hn, -⟩ := TypeDecl.mem_fieldTypes_nil hex hfm
+      obtain ⟨hn, -⟩ := TypeDecl.mem_fieldTypes_nil hfm
       obtain rfl : n = 0 := by omega
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hfm
       obtain ⟨t, ht, hl⟩ := ih k hk hm g hg
@@ -1116,7 +1116,7 @@ theorem Ty.CovViewF.live {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ :
       obtain ⟨⟨T_d₁, hd₁, hlenα, hlenτ⟩, hwτs, -⟩ := Ty.WellFormed.adt_iff.mp hw
       obtain rfl := hd.unique hd₁
       rw [Ty.LiveLifetimes_adt] at hl
-      obtain ⟨hn, F, hF, rfl⟩ := TypeDecl.mem_fieldTypes_nil hex hf
+      obtain ⟨hn, F, hF, rfl⟩ := TypeDecl.mem_fieldTypes_nil hf
       have hcons := hD.consistent hd
       simp only [List.length_map] at hlenα
       refine Ty.CovViewF.substDecl_forall (Φ := fun g => ∃ x, g = some x ∧ LftLive Γ x) hD

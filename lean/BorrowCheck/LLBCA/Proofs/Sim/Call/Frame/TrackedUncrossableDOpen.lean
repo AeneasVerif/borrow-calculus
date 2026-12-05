@@ -227,8 +227,8 @@ theorem Value.softNode_substLifetimes_tuD (σ : Lifetime → Lifetime) {n : Valu
       simp [Value.substLifetimes, Value.SoftNode] at h ⊢
       exact h.symm
   | bot o => cases o <;> simp [Value.substLifetimes, Value.SoftNode] at h
-  | deadMutBorrow _ _ _ _ _ o => cases o <;> simp [Value.substLifetimes, Value.SoftNode] at h
-  | deadShrBorrow _ _ _ o => cases o <;> simp [Value.substLifetimes, Value.SoftNode] at h
+  | deadMutBorrow _ _ _ _ _ o => cases o <;> simp [Value.SoftNode] at h
+  | deadShrBorrow _ _ _ o => cases o <;> simp [Value.SoftNode] at h
   | _ => simp [Value.substLifetimes, Value.SoftNode] at h
 
 /-- **P3D across a lifetime substitution** (twin of `Env.TrackedUncrossable.substLifetimes`): a

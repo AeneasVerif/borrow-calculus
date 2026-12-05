@@ -520,11 +520,11 @@ def FieldTypesSafe (D : DeclCtx) (Θ₀ : LftCtx) (a : Lifetime) : Prop :=
 theorem fieldTypesSafe (D : DeclCtx) (Θ₀ : LftCtx) (a : Lifetime) : FieldTypesSafe D Θ₀ a := by
   intro T T_d n αs' τs' τf k τ _ hadt hτf hk x hx
   subst hτf
-  simp only [TypeDecl.fieldTypes_eq_substDecl, TypeDecl.fieldTypesExists_eq_substDecl, List.getElem?_map] at hk
+  simp only [TypeDecl.fieldTypes_eq_substDecl, List.getElem?_map] at hk
   obtain ⟨τ₀, -, rfl⟩ := Option.map_eq_some_iff.mp hk
   rcases Ty.mem_substDecl_lifetimes τ₀ hx with hα | ⟨v, hv, hxv⟩
   · apply hadt x
-    simp only [List.append_nil, List.mem_map] at hα
+    simp only [List.mem_map] at hα
     obtain ⟨o, ho, he⟩ := hα
     simp only [Ty.lifetimes]
     refine Finset.mem_union_left _ (List.mem_toFinset.mpr (List.mem_flatMap.mpr ?_))
