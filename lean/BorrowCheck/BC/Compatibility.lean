@@ -141,7 +141,7 @@ inductive Compat (D : DeclCtx) : Ty → Ty → Prop where
       Compat D τ₁ τ' →
       Compat D v₀ τ'
   /-- Compat-Variants-Adt: a set of variants is compatible with the folded ADT.
-      The bound `hk'` is Lean-only: it follows from the previous premise. -/
+      The bound `hk'` is Lean-only: it follows from the preceding length premise. -/
   | variantsAdt : ∀ {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl}
       {αs' : List (Option Lifetime)} {τs τs' : List Ty} {V : List (Option (List Ty))}
       {σ : Subst},
@@ -153,7 +153,6 @@ inductive Compat (D : DeclCtx) : Ty → Ty → Prop where
       τs'.length = T_d.typeVars.length →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       V.length = T_d.constructors.length →
-      (∃ n, Variants.lookup V n ≠ none) →
       σ = T_d.substParams αs' τs' →
       (∀ n υs, Variants.lookup V n = some υs → υs.length = (T_d.ctor n).fields.length) →
       (∀ n υs, Variants.lookup V n = some υs →

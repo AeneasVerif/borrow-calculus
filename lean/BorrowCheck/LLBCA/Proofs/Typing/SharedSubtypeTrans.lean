@@ -3141,14 +3141,14 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             have hctx := BC.Ctx.Le.kill_self Γ α
             exact .mutLoanRight rfl
               (ihInner (BC.Ctx.Le.kill hΓ _) (h.mono hctx))
-        | variants hs ht hT hlenτ harity hτs hV hV' hne hnone hlenυ hυs hσ hlen hcomp ih =>
+        | variants hs ht hT hlenτ harity hτs hV hV' hnone hlenυ hυs hσ hlen hcomp ih =>
             intro Γ hΓ h
             have hυsΓ := fun m υs υs' (hm : _ ∧ _) k (hk : k < List.length υs)
                 (hk' : k < List.length υs') =>
               ((hυs m υs υs' hm k hk hk').mono hΓ).shared_change_alpha ∅
             subst hs; subst ht
             have hstep := BC.SubtypeM.variants (Α := ∅) (m := .shared) (Γ := Γ) rfl rfl hT hlenτ
-              harity hτs hV hV' hne hnone hlenυ hυsΓ hσ hlen hcomp
+              harity hτs hV hV' hnone hlenυ hυsΓ hσ hlen hcomp
             cases h with
             | fnPtr hv hτ => cases hτ
             | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht
@@ -3226,7 +3226,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 subst hv
                 injection hτ
                 subst_free
-                obtain ⟨-, ⟨T_d', hd', -, hVlen', -, hlenF', hcompF'⟩, -⟩ :=
+                obtain ⟨-, ⟨T_d', hd', -, hVlen', hlenF', hcompF'⟩, -⟩ :=
                   BC.Ty.WellFormedL.variants_iff.mp hwfTgt
                 obtain rfl := hd.unique hd'
                 obtain ⟨μs', hlk'⟩ := Option.ne_none_iff_exists'.mp
@@ -3250,7 +3250,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 subst hv
                 injection hτ
                 subst_free
-                obtain ⟨-, ⟨T_d', hd', -, hVlen', -, hlenF', hcompF'⟩, -⟩ :=
+                obtain ⟨-, ⟨T_d', hd', -, hVlen', hlenF', hcompF'⟩, -⟩ :=
                   BC.Ty.WellFormedL.variants_iff.mp hwfTgt
                 obtain rfl := hd.unique hd'
                 obtain ⟨μs', hlk'⟩ := Option.ne_none_iff_exists'.mp
@@ -3452,14 +3452,14 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 have hvlt := Values.getElem_sizeOf_lt _ k hk
                 simp only [Value.adt.sizeOf_spec]
                 omega
-        | variantsAdt hs ht hT hα hlenτ harity hτs hV hne hσ hlen hυs ih =>
+        | variantsAdt hs ht hT hα hlenτ harity hτs hV hσ hlen hυs ih =>
             intro Γ hΓ h
             have hυsΓ := fun m υs (hm : BC.Variants.lookup _ m = some υs) k
                 (hk : k < List.length υs)
                 hk' => ((hυs m υs hm k hk hk').mono hΓ).shared_change_alpha ∅
             subst hs; subst ht
             have hstep := BC.SubtypeM.variantsAdt (Α := ∅) (m := .shared) (Γ := Γ) rfl rfl hT hα
-              hlenτ harity hτs hV hne hσ hlen hυsΓ
+              hlenτ harity hτs hV hσ hlen hυsΓ
             cases h with
             | fnPtr hv hτ => cases hτ
             | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht
@@ -3944,7 +3944,7 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
               have hcomponent := Values.getElem_sizeOf_lt vs k hk
               simp only [Value.variants.sizeOf_spec] at hsize
               omega
-            obtain ⟨-, ⟨T_d', hd', -, hVlen, -, hlenF, hcompF⟩, -⟩ :=
+            obtain ⟨-, ⟨T_d', hd', -, hVlen, hlenF, hcompF⟩, -⟩ :=
               BC.Ty.WellFormedL.variants_iff.mp hV.toL
             obtain rfl := hd.unique hd'
             rw [List.length_set] at hVlen

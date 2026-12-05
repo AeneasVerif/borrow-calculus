@@ -1022,7 +1022,7 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     | fAdt | fCons | fStruct | fBot | fFnPtr =>
       intros; trivial
   case variants =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case consVariants =>
@@ -1034,7 +1034,7 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       subst he₁
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case variantsAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case fVariants => intros; trivial

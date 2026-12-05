@@ -210,7 +210,7 @@ theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Ty} (h : Compat D v₀ v₁) :
         simpa only [List.getElem_map] using ihs k (by simpa using hk)
   | symbolic he0 _ ih => subst he0; simpa only [Ty.shape] using ih
   | ifThenElse he0 _ _ ih₀ ih₁ => subst he0; simpa only [Ty.shape] using ih₀
-  | variantsAdt he0 he1 _ _ hlen _ _ _ _ _ _ _ ihArgs _ =>
+  | variantsAdt he0 he1 _ _ hlen _ _ _ _ _ _ ihArgs _ =>
       subst he0
       subst he1
       simp only [Ty.shape, Shape.adt.injEq, true_and]

@@ -74,7 +74,7 @@ private theorem variants_target_compat {D : BC.DeclCtx} (hD : D.WellFormed)
           μs'[l]) :
     BC.Compat D (.adt T (T_d.emptyLftArgs.map BC.LftVar.ofOpt) τs') (.variants T τs' V') := by
   refine (BC.Compat.variantsAdt rfl rfl hd (by simp [BC.TypeDecl.emptyLftArgs]) rfl hτlen'
-    (fun _ _ => .refl) hV' ⟨n, by simp [hlk]⟩ rfl (fun m υs hm => ?_)
+    (fun _ _ => .refl) hV' rfl (fun m υs hm => ?_)
     (fun m υs hm k hk hk' => ?_)).symm
   · by_cases hmn : m = n
     · subst hmn
@@ -358,7 +358,7 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
         (by simp [BC.TypeDecl.emptyLftArgs])).trans
         ((BC.Compat.adt rfl rfl rfl hlenτ hc).trans ?_)
       refine (BC.Compat.variantsAdt rfl rfl hd (by simp [BC.TypeDecl.emptyLftArgs]) rfl
-        (by omega) (fun _ _ => .refl) hV' ⟨n, by simp [hlk]⟩ rfl (fun m υs hm => ?_)
+        (by omega) (fun _ _ => .refl) hV' rfl (fun m υs hm => ?_)
         (fun m υs hm k hk hk' => ?_)).symm
       · by_cases hmn : m = n
         · subst hmn

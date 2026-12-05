@@ -238,20 +238,8 @@ theorem Value.Realized.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC
               (Values.WeakWellFormed.mem hws.2.2 (List.getElem_mem _)) (hall i (by omega)))
             (by
               obtain ⟨T_dF, hdF, -, hbcF, -⟩ := hws.2.1
-              rcases hbcF.variants_phantom_or_empty hws.1 with hV₀ | hempty
-              · exact BC.Forgettable.of_subtype (hann.le Δ.toBC hD hV₀ _ _) hbc
-              · obtain ⟨F, he⟩ := hann
-                obtain ⟨E, heq, hElen, hEnone, -, -⟩ := BC.SnapErasure.inv_variants he
-                have hempty' : ∀ m, BC.Variants.lookup E m = none :=
-                  fun m => (hEnone m).mp (hempty m)
-                injection heq with _ _ hE
-                subst hE
-                obtain ⟨-, ⟨T_d', hd', hτlen, hVlen, -⟩, -⟩ :=
-                  BC.Ty.WellFormedL.variants_iff.mp hbcF.toL
-                rw [List.length_set] at hVlen
-                exact .variants rfl hd' hτlen (by omega)
-                  (fun m υs hm => by rw [hempty' m] at hm; cases hm)
-                  (fun m υs hm => by rw [hempty' m] at hm; cases hm))
+              exact BC.Forgettable.of_subtype
+                (hann.le Δ.toBC hD (hbcF.variants_phantom hws.1) _ _) hbc)
   | box hv hw _ ih =>
       subst hv hw
       intro Α Α' allow inside Γv hwd hvd hws hf

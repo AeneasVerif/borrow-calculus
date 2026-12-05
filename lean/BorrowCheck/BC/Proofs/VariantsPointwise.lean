@@ -104,11 +104,6 @@ theorem Variants.lookup_set_self {V : List (Option (List Ty))} {n : Nat} {x : Op
     (h : n < V.length) : Variants.lookup (V.set n x) n = x := by
   simp [Variants.lookup, h]
 
-/-- Setting a present variant inside the bounds makes the set non-empty. -/
-theorem Variants.exists_ne_none_set {V : List (Option (List Ty))} {n : Nat} {xs : List Ty}
-    (h : n < V.length) : ∃ m, Variants.lookup (V.set n (some xs)) m ≠ none :=
-  ⟨n, by simp [Variants.lookup_set_self h]⟩
-
 theorem Variants.lookup_set_ne {V : List (Option (List Ty))} {n m : Nat} {x : Option (List Ty)}
     (h : m ≠ n) : Variants.lookup (V.set n x) m = Variants.lookup V m := by
   simp only [Variants.lookup, List.getElem?_set_ne (Ne.symm h)]

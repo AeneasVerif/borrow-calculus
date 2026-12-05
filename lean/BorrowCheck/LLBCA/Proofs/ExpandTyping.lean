@@ -373,12 +373,9 @@ theorem Forgettable.expandFn {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
                 (hg.child (e := .field k) (by simp only [Value.childAt,
                     List.getElem?_eq_getElem hk]))
           · obtain ⟨hnone, ⟨T_d, -, -, hV, -⟩, -⟩ := hw
-            rcases hV.variants_phantom_or_empty hnone with hV₀ | hempty
-            · have hbc' := hbc.expandRec hD s c hV₀.toL hV₀.closed
-              simpa only [BC.Ty.expandFn_variants] using hbc'
-            · rw [BC.Variants.map_optMap_eq_self_of_empty
-                (fun ⟨m, hm⟩ => hm (hempty m))]
-              exact hbc
+            have hV₀ := hV.variants_phantom hnone
+            have hbc' := hbc.expandRec hD s c hV₀.toL hV₀.closed
+            simpa only [BC.Ty.expandFn_variants] using hbc'
       | ifThenElse he hin hbc =>
           subst he
           rename_i w s' b τ_i_0 τ

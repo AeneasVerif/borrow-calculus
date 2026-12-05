@@ -49,7 +49,7 @@ theorem _root_.BorrowCheck.BC.Ty.WellFormed.variants_set_decl {D : BC.DeclCtx}
     (BC.Ty.variants T τs (V.set n (some (T_d.fieldTypes n T_d.emptyLftArgs τs)))).WellFormed
       D Δ := by
   cases h with
-  | variants hv hτs hd' hlenτ hlenV hne hσ hlens hcomp hwfs =>
+  | variants hv hτs hd' hlenτ hlenV hσ hlens hcomp hwfs =>
       injection hv with hT hτ hV
       subst hT hτ hV hσ
       obtain rfl := hd.unique hd'
@@ -60,7 +60,7 @@ theorem _root_.BorrowCheck.BC.Ty.WellFormed.variants_set_decl {D : BC.DeclCtx}
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
         exact hτs j hj
       refine .variants rfl hτs hd hlenτ (by rw [List.length_set]; exact hlenV)
-        (BC.Variants.exists_ne_none_set hnV) rfl ?_ ?_ ?_
+        rfl ?_ ?_ ?_
       · intro m υs hm
         by_cases hmn : m = n
         · subst hmn
@@ -91,11 +91,11 @@ theorem _root_.BorrowCheck.BC.Ty.WellFormed.variants_set_decl {D : BC.DeclCtx}
   | ifThenElse hv | fnPtr hv => cases hv
 
 /-- The other variants of a well-formed full set (the actual constructor `n` absent from
-    them) form a well-formed set of variants, provided they are not empty. -/
+    them) form a well-formed set of variants. -/
 theorem _root_.BorrowCheck.BC.Ty.WellFormed.variants_phantom {D : BC.DeclCtx}
     {Δ : BC.TyVarCtx} {T : String} {τs : List BC.Ty} {V : List (Option (List BC.Ty))}
     {n : Nat} {x : Option (List BC.Ty)} (h : (BC.Ty.variants T τs (V.set n x)).WellFormed D Δ)
-    (hnone : BC.Variants.lookup V n = none) (hne : ∃ m, BC.Variants.lookup V m ≠ none) :
+    (hnone : BC.Variants.lookup V n = none) :
     (BC.Ty.variants T τs V).WellFormed D Δ := by
   have hset : ∀ m υs, BC.Variants.lookup V m = some υs →
       BC.Variants.lookup (V.set n x) m = some υs := by
@@ -107,29 +107,16 @@ theorem _root_.BorrowCheck.BC.Ty.WellFormed.variants_phantom {D : BC.DeclCtx}
     rw [BC.Variants.lookup_set_ne hmn]
     exact hm
   cases h with
-  | variants hv hτs hd hlenτ hlenV hne' hσ hlens hcomp hwfs =>
+  | variants hv hτs hd hlenτ hlenV hσ hlens hcomp hwfs =>
       injection hv with hT hτ hV
       subst hT hτ
       rw [← hV] at hlenV hlens hcomp hwfs
       rw [List.length_set] at hlenV
-      exact .variants rfl hτs hd hlenτ hlenV hne hσ (fun m υs hm => hlens m υs (hset m υs hm))
+      exact .variants rfl hτs hd hlenτ hlenV hσ (fun m υs hm => hlens m υs (hset m υs hm))
         (fun m υs hm => hcomp m υs (hset m υs hm)) (fun m υs hm => hwfs m υs (hset m υs hm))
   | lit hv | var hv | tuple hv | adt hv | cons hv | mutBorrow hv | shrBorrow hv
   | resBorrow hv | box hv | mutLoan hv | shrLoan hv | resLoan hv | bot hv | symbolic hv
   | ifThenElse hv | fnPtr hv => cases hv
-
-/-- The other variants of a well-formed full set are either a well-formed set of variants or
-    empty. -/
-theorem _root_.BorrowCheck.BC.Ty.WellFormed.variants_phantom_or_empty {D : BC.DeclCtx}
-    {Δ : BC.TyVarCtx} {T : String} {τs : List BC.Ty} {V : List (Option (List BC.Ty))}
-    {n : Nat} {x : Option (List BC.Ty)} (h : (BC.Ty.variants T τs (V.set n x)).WellFormed D Δ)
-    (hnone : BC.Variants.lookup V n = none) :
-    (BC.Ty.variants T τs V).WellFormed D Δ ∨ ∀ m, BC.Variants.lookup V m = none := by
-  by_cases hne : ∃ m, BC.Variants.lookup V m ≠ none
-  · exact .inl (h.variants_phantom hnone hne)
-  · refine .inr fun m => ?_
-    by_contra hm
-    exact hne ⟨m, hm⟩
 
 /-- Type arguments of equal shapes, all well formed, are pointwise compatible. -/
 theorem _root_.BorrowCheck.BC.Tys.compat_of_shape {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
@@ -143,16 +130,15 @@ theorem _root_.BorrowCheck.BC.Tys.compat_of_shape {D : BC.DeclCtx} {Δ : BC.TyVa
     (BC.Tys.shape_map_getElem h j hj (hlen ▸ hj))
 
 /-- Well-formedness of a set of variants transported along the premises of
-    `Subtype-Variants` (compatibility version, without the non-emptiness premise):
-    compatible type arguments, variants present on both sides with compatible fields,
-    new variants with the declared layout. -/
+    `Subtype-Variants` (compatibility version): compatible type arguments, variants present
+    on both sides with compatible fields, new variants with the declared layout. -/
 theorem _root_.BorrowCheck.BC.Ty.WellFormed.variants_retarget {D : BC.DeclCtx}
     {Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl} {τs τs' : List BC.Ty}
     {V V' : List (Option (List BC.Ty))} (hD : D.WellFormed)
     (hw : (BC.Ty.variants T τs V).WellFormed D Δ) (hd : D.HasTypeDecl T T_d)
     (hlenτ : τs.length = τs'.length)
     (hτs : ∀ j (hj : j < τs.length), BC.Compat D τs[j] (τs'[j]'(hlenτ ▸ hj)))
-    (hVV : V.length = V'.length) (hne' : ∃ m, BC.Variants.lookup V' m ≠ none)
+    (hVV : V.length = V'.length)
     (hlenμ : ∀ m μs μs', BC.Variants.lookup V m = some μs ∧ BC.Variants.lookup V' m = some μs' →
       μs.length = μs'.length)
     (hμ : ∀ m μs μs', BC.Variants.lookup V m = some μs ∧ BC.Variants.lookup V' m = some μs' →
@@ -165,7 +151,7 @@ theorem _root_.BorrowCheck.BC.Ty.WellFormed.variants_retarget {D : BC.DeclCtx}
           μs'[l]) :
     (BC.Ty.variants T τs' V').WellFormed D Δ := by
   obtain ⟨hargs, hfields⟩ := hw.variants_inv
-  obtain ⟨-, ⟨T_d', hd', hτlen, hVlen, -, hflen, hfcomp⟩, -⟩ :=
+  obtain ⟨-, ⟨T_d', hd', hτlen, hVlen, hflen, hfcomp⟩, -⟩ :=
     BC.Ty.WellFormedL.variants_iff.mp hw.toL
   obtain rfl := hd.unique hd'
   have hargs' : ∀ j (hj : j < τs'.length), τs'[j].WellFormed D Δ := fun j hj =>
@@ -211,7 +197,7 @@ theorem _root_.BorrowCheck.BC.Ty.WellFormed.variants_retarget {D : BC.DeclCtx}
         have hl₀ : l < μs.length := by omega
         exact (hFF m l hl').symm.trans
           ((hfcomp m μs h l hl₀ hl').trans (hμ m μs μs' ⟨h, h'⟩ l hl₀ hl₁))
-  refine .variants rfl hargs' hd (by omega) (by omega) hne' rfl
+  refine .variants rfl hargs' hd (by omega) (by omega) rfl
     (fun m μs' h => ((hcases m μs' h).1).symm) (fun m μs' h l hl hl' => (hcases m μs' h).2 l hl hl')
     (fun m μs' h l hl => ?_)
   have hl' : l < (T_d.ctor m).fields.length := by rw [← (hcases m μs' h).1]; exact hl
@@ -252,7 +238,7 @@ theorem _root_.BorrowCheck.BC.Ty.WellFormed.variants_retarget_set {D : BC.DeclCt
     obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hv
     exact (hτs j (by omega)).wf_fwd hD (hargs _ (List.getElem_mem (by omega)))
   refine BC.Ty.WellFormed.variants_retarget hD hw hd hlenτ hτs (by simp [hVV])
-    (BC.Variants.exists_ne_none_set hnV') ?_ ?_ ?_ ?_
+    ?_ ?_ ?_ ?_
   · intro m μs μs' ⟨h, h'⟩
     by_cases hmn : m = n
     · subst hmn
@@ -312,7 +298,7 @@ theorem Subtype.variants_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (Value.tuple (vs'.take k)).loanSet)
         vs[k] vs'[k]) :
     Subtype D Δ Γ Α Λ (.variants T n τs vs W) (.variants T n τs' vs' W') := by
-  obtain ⟨-, ⟨T_d', hd', hτlen', hlenW', -, hflen, hfcomp⟩, -⟩ :=
+  obtain ⟨-, ⟨T_d', hd', hτlen', hlenW', hflen, hfcomp⟩, -⟩ :=
     BC.Ty.WellFormedL.variants_iff.mp hwf'
   obtain rfl := hd.unique hd'
   rw [List.length_set] at hlenW'
@@ -420,7 +406,7 @@ theorem _root_.BorrowCheck.BC.SubtypeM.cons_to_variants_of {D : BC.DeclCtx}
   refine .trans (.consVariants rfl rfl hd
     (by simp only [List.length_set, List.length_replicate, hlenV]) hWn hWm) ?_
   refine .variants rfl rfl hd rfl hτ (fun _ _ => .refl)
-    (by simp only [List.length_set, List.length_replicate]) hlenV ⟨n, by simp [hWn]⟩
+    (by simp only [List.length_set, List.length_replicate]) hlenV
     ?_ ?_ ?_ rfl ?_ ?_
   · intro m' hm'
     by_cases h : m' = n
@@ -466,7 +452,7 @@ theorem _root_.BorrowCheck.BC.SubtypeM.cons_to_variants_set {D : BC.DeclCtx}
     (hwf : (BC.Ty.variants T τs (V.set n x)).WellFormed D Δ) (hd : D.HasTypeDecl T T_d)
     (hn : n < T_d.constructors.length) :
     BC.SubtypeM D Δ Γ Α m (.cons T n τs υs) (.variants T τs (V.set n (some υs))) := by
-  obtain ⟨-, ⟨T_d', hd', hτlen, hlenV, -, hflen, hfcomp⟩, -⟩ :=
+  obtain ⟨-, ⟨T_d', hd', hτlen, hlenV, hflen, hfcomp⟩, -⟩ :=
     BC.Ty.WellFormedL.variants_iff.mp hwf.toL
   obtain rfl := hd.unique hd'
   rw [List.length_set] at hlenV
@@ -495,7 +481,7 @@ theorem _root_.BorrowCheck.BC.SubtypeM.variants_set_fields {D : BC.DeclCtx}
     have h₂ : BC.Variants.lookup (V.set n (some υs')) n = some υs' :=
       BC.Variants.lookup_set_self hn
     refine .variants rfl rfl hd rfl hτlen.symm (fun _ _ => .refl)
-      (by simp only [List.length_set]) (by simp only [List.length_set, hlenV]) ⟨n, by simp [h₁]⟩
+      (by simp only [List.length_set]) (by simp only [List.length_set, hlenV])
       ?_ ?_ ?_ rfl ?_ ?_
     · intro m hm
       by_cases hmn : m = n
@@ -629,7 +615,7 @@ theorem _root_.BorrowCheck.BC.Ty.WellFormedL.variants_fields {D : BC.DeclCtx} {�
     ∃ hlen : (T_d.fieldTypes n T_d.emptyLftArgs τs).length = μs.length,
       ∀ k (hk : k < μs.length),
         BC.Compat D μs[k] ((T_d.fieldTypes n T_d.emptyLftArgs τs)[k]'(hlen ▸ hk)) := by
-  obtain ⟨-, ⟨T_d', hd', -, -, -, hflen, hfcomp⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp h
+  obtain ⟨-, ⟨T_d', hd', -, -, hflen, hfcomp⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp h
   obtain rfl := hd.unique hd'
   have hlen : (T_d.fieldTypes n T_d.emptyLftArgs τs).length = μs.length := by
     rw [BC.TypeDecl.length_fieldTypes]

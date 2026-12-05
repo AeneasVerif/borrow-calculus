@@ -5,7 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 
 public import BorrowCheck.BC.Proofs.HR.LCv
 public import BorrowCheck.BC.Proofs.Basic
-public import BorrowCheck.BC.Proofs.InhabitedHead
+public import BorrowCheck.BC.Proofs.SubtypingBase
 @[expose] public section
 
 namespace BorrowCheck.BC
@@ -1389,41 +1389,39 @@ theorem SharedSubtypeVT.activatedResBorrow_constructor
   h.activated_child rfl hl hh htw
 
 /-- The constructor head of a type is a set of variants without any variant: an
-    uninhabited type; under the non-emptiness premises of the variants rules it is below no
-    constructor view (`SubtypeM.not_emptyChoiceHead`). Loans, and conditional left
-    alternatives, are looked through. -/
+    uninhabited type. Loans, and conditional left alternatives, are looked through. -/
 def _root_.BorrowCheck.BC.Ty.EmptyChoiceHead : BC.Ty → Prop
   | .variants _ _ V => ∀ m, BC.Variants.lookup V m = none
   | .mutLoan _ child | .shrLoan _ child | .ifThenElse _ child _ => child.EmptyChoiceHead
   | .resLoan _ _ _ _ future => future.EmptyChoiceHead
   | _ => False
 
-/-- An empty constructor head is not an inhabited one. -/
-theorem _root_.BorrowCheck.BC.Ty.EmptyChoiceHead.not_inhabitedHead :
-    ∀ {τ : BC.Ty}, τ.EmptyChoiceHead → ¬ τ.InhabitedHead
-  | .variants _ _ V, h, hi => by
+/-- An empty constructor head that is a shared head (`sharedAdtHead`: no conditional, dead
+    mutable loans, reserved loans with a dead reservation lifetime) is an empty set of variants
+    under loans. -/
+theorem _root_.BorrowCheck.BC.Ty.EmptyChoiceHead.emptyVariantsHead {Γ : BC.LftCtx} :
+    ∀ {τ : BC.Ty}, τ.EmptyChoiceHead → sharedAdtHead Γ τ = true → τ.EmptyVariantsHead
+  | .variants _ _ _, h, _ => by
+      simpa only [BC.Ty.EmptyChoiceHead, BC.Ty.EmptyVariantsHead] using h
+  | .mutLoan _ child, h, hh => by
       simp only [BC.Ty.EmptyChoiceHead] at h
-      simp only [BC.Ty.InhabitedHead] at hi
-      obtain ⟨m, hm⟩ := hi
-      exact hm (h m)
-  | .mutLoan _ child, h, hi | .shrLoan _ child, h, hi | .ifThenElse _ child _, h, hi
-  | .resLoan _ _ _ _ child, h, hi => by
+      simp only [sharedAdtHead, Bool.and_eq_true] at hh
+      exact BC.Ty.EmptyChoiceHead.emptyVariantsHead (τ := child) h hh.2
+  | .shrLoan _ child, h, hh => by
       simp only [BC.Ty.EmptyChoiceHead] at h
-      simp only [BC.Ty.InhabitedHead] at hi
-      exact BC.Ty.EmptyChoiceHead.not_inhabitedHead h hi
+      simp only [sharedAdtHead] at hh
+      exact BC.Ty.EmptyChoiceHead.emptyVariantsHead (τ := child) h hh
+  | .resLoan _ _ _ _ child, h, hh => by
+      simp only [BC.Ty.EmptyChoiceHead] at h
+      simp only [sharedAdtHead, Bool.and_eq_true] at hh
+      exact BC.Ty.EmptyChoiceHead.emptyVariantsHead (τ := child) h hh.2
+  | .ifThenElse _ _ _, _, hh => by
+      simp only [sharedAdtHead, Bool.false_eq_true] at hh
   | .lit _, h, _ | .symbolic _ _, h, _ | .var _, h, _ | .tuple _, h, _
   | .mutBorrow _ _ _, h, _ | .shrBorrow _ _, h, _ | .resBorrow _ _ _ _, h, _
   | .box _, h, _ | .bot _, h, _ | .fnPtr _ _ _ _, h, _ | .adt _ _ _, h, _
   | .cons _ _ _ _, h, _ => by
       simp only [BC.Ty.EmptyChoiceHead] at h
-
-/-- Under the non-emptiness premises of the variants rules, a type whose constructor head
-    is an empty set of variants is below no type with an inhabited constructor head (in
-    particular no constructor view). -/
-theorem _root_.BorrowCheck.BC.SubtypeM.not_emptyChoiceHead {D : BC.DeclCtx}
-    {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {m : BC.SubtypeMode} {σ τ : BC.Ty}
-    (h : BC.SubtypeM D Δ Γ Α m σ τ) (hτ : τ.InhabitedHead) : ¬ σ.EmptyChoiceHead :=
-  fun he => he.not_inhabitedHead (h.inhabitedHead_target hτ)
 
 /-- A partial constructor observation, not a physical path: every constructor
     the type may denote is `n`. Conditional left alternatives and loan futures
@@ -1572,7 +1570,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.consChoice_back {D : BC.DeclCtx} {Δ
     subst_vars
     exact ⟨⟨td, hd, hone⟩, rfl⟩
   case variants =>
-    intro Γ _ v w T td ts ts' V V' σ hv hw hd hlenτ hlt hc hlen hlen' _ hpres hlens hs hσ hnl hcm
+    intro Γ _ v w T td ts ts' V V' σ hv hw hd hlenτ hlt hc hlen hlen' hpres hlens hs hσ hnl hcm
       ih hD hsrc n hn
     subst_vars
     simp only [BC.Ty.ConsChoice] at hn ⊢
@@ -1591,7 +1589,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.consChoice_back {D : BC.DeclCtx} {Δ
     · exact hmk
     · exact (hm (hnone m hmk)).elim
   case variantsAdt =>
-    intro Γ _ v w T td αs' ts ts' V σ hv hw hd hla hlenτ hlt hc hlen _ hσ hlens hs ih hD hsrc n
+    intro Γ _ v w T td αs' ts ts' V σ hv hw hd hla hlenτ hlt hc hlen hσ hlens hs ih hD hsrc n
       hn
     subst_vars
     simp only [BC.Ty.ConsChoice] at hn ⊢

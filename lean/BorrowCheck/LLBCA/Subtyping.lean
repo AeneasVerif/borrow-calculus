@@ -992,10 +992,9 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
             BC.Subtype D Δ.toBC Γ Α vs'[k].toBC (BC.Ty.subst σ (T_d.ctor n).fields[k])) →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-Variants: the other variants of the set evolve as in BC's
-      `Subtype-Variants` (without its non-emptiness premise: the set of the
-      other variants may be empty), the actual constructor stays out of them,
-      and its fields evolve pointwise, as in `Subtype-Adt`. The bounds `hl'`
-      are Lean-only: they follow from the preceding length premises. -/
+      `Subtype-Variants`, the actual constructor stays out of them, and its
+      fields evolve pointwise, as in `Subtype-Adt`. The bounds `hl'` are
+      Lean-only: they follow from the preceding length premises. -/
   | variants : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       {Λ : Finset LoanId} {v v' : Value} {T : String} {T_d : BC.TypeDecl} {n : Nat}
       {τs τs' : List BC.Ty} {vs vs' : List Value} {V V' : List (Option (List BC.Ty))}

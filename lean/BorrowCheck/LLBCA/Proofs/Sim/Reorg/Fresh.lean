@@ -1158,14 +1158,9 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (hal.read (.fieldVariants rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl)))
       ⟨Α_w, Values.WellFormed.get hwf.2.2 k hk⟩) ?_
     obtain ⟨hnone, ⟨T_d, hd, -, hV, -⟩, -⟩ := hwf
-    rcases hV.variants_phantom_or_empty hnone with hV₀ | hempty
-    · exact BC.Forgettable.addLive hD hΑ hV₀.toL
-        (BC.Ty.ValidLifetimes.not_mem_lifetimes hfresh hal.2) (hV₀.closed _) hbc
-    · obtain ⟨-, ⟨T_d', hd', hτlen, hVlen, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hV.toL
-      obtain rfl := hd.unique hd'
-      rw [List.length_set] at hVlen
-      exact .variants rfl hd hτlen hVlen.symm (fun m υs h => by rw [hempty m] at h; cases h)
-        (fun m υs h => by rw [hempty m] at h; cases h)
+    have hV₀ := hV.variants_phantom hnone
+    exact BC.Forgettable.addLive hD hΑ hV₀.toL
+      (BC.Ty.ValidLifetimes.not_mem_lifetimes hfresh hal.2) (hV₀.closed _) hbc
   case mutBorrow =>
     intro _ inside v v_c ℓ β₀ β τ_p_0 τ_p hv hsub
       hinner ih _ hal hwf

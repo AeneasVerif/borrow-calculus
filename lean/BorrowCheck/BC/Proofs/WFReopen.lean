@@ -118,19 +118,19 @@ theorem Ty.WellFormedLayout.compat_substLifetimes {D : DeclCtx} {Δ : TyVarCtx}
       exact ihs _ (List.getElem_mem hk)
     · rw [← Ty.substLifetimes_openBody]
       exact ih
-  | @variants v T τs V T_d h₀ _ hd hlenτ hV hne hlenυ hcomp _ ihτ _ =>
+  | @variants v T τs V T_d h₀ _ hd hlenτ hV hlenυ hcomp _ ihτ _ =>
     subst h₀
     rw [Ty.substLifetimes_variants]
     have hl : Compat D (.variants T τs V) (.adt T (T_d.emptyLftArgs.map LftVar.ofOpt) τs) :=
       .variantsAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) rfl hlenτ.symm (fun _ _ => .refl)
-        hV.symm hne rfl (fun n υs hn => (hlenυ n υs hn).symm)
+        hV.symm rfl (fun n υs hn => (hlenυ n υs hn).symm)
         (fun n υs hn k hk hk' => (hcomp n υs hn k hk hk').symm)
     have hr : Compat D (.variants T (τs.map (Ty.substLifetimes σ))
           (V.map (Option.map (List.map (Ty.substLifetimes σ)))))
         (.adt T (T_d.emptyLftArgs.map LftVar.ofOpt) (τs.map (Ty.substLifetimes σ))) := by
       refine .variantsAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) rfl
         (by simpa using hlenτ.symm) (fun _ _ => .refl) (by simpa using hV.symm)
-        (Variants.exists_ne_none_map_optMap hne) rfl ?_ ?_
+        rfl ?_ ?_
       · intro n υs hn
         obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn
         simpa using (hlenυ n υs₀ h₀).symm
@@ -355,7 +355,7 @@ theorem Ty.WellFormedLayout.of_substLifetimes_eq {D : DeclCtx} (hD : D.WellForme
         exact ihs y hy (by rw [Ty.substLifetimes_openBody, Ty.substLifetimes_openBody, hfy])
       · exact ih (by rw [Ty.substLifetimes_openBody, Ty.substLifetimes_openBody, hτ])
     | _ => simp [Ty.substLifetimes] at heq
-  | @variants v T τs V T_d h₀ hwτ₀ hd hlenτ hV hne hlenυ hcomp hwυ₀ ihτ ihυ =>
+  | @variants v T τs V T_d h₀ hwτ₀ hd hlenτ hV hlenυ hcomp hwυ₀ ihτ ihυ =>
     subst h₀; intro w heq
     cases w with
     | variants T₁ τs' V' =>
@@ -378,7 +378,7 @@ theorem Ty.WellFormedLayout.of_substLifetimes_eq {D : DeclCtx} (hD : D.WellForme
           (Ty.adt T (T_d.emptyLftArgs.map LftVar.ofOpt) xs).WellFormedLayout D Δ :=
         fun xs hxs hlen => .adt rfl hd (by simp [TypeDecl.emptyLftArgs]) hlen hxs
       refine .variants rfl hwτ hd (by omega) (by omega)
-        (Variants.exists_ne_none_of_map_eq hVs.symm hne) ?_ ?_ hwυ
+        ?_ ?_ hwυ
       · intro n υs' hn
         obtain ⟨υs, hυs₀, he⟩ := Variants.lookup_of_map_optMap_eq hVs.symm hn
         rw [hlenυ n υs hυs₀]

@@ -424,7 +424,7 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
         simp [TypeDecl.fieldTypes_eq_substDecl, TypeDecl.ctor,
           List.getElem?_eq_none (show T_d.constructors.length ≤ n + 1 by omega)] at hτm
   case variants =>
-    intro Γ Α m v₀ v₁ T T_d τs τs' V V' σ he₀ he₁ _ _ _ _ _ _ _ hnone hlenυ hυ _ _ _ _ hm _ inside _
+    intro Γ Α m v₀ v₁ T T_d τs τs' V V' σ he₀ he₁ _ _ _ _ _ _ hnone hlenυ hυ _ _ _ _ hm _ inside _
       hH
     subst he₀ he₁ hm
     simp only [ForgetHead] at hH ⊢
@@ -450,7 +450,7 @@ theorem forgetHead_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυm
     exact .subtype (hυ k hk) (hH _ (List.getElem_mem (by omega)))
   case variantsAdt =>
-    intro Γ Α m v₀ v₁ T T_d αs' τs τs' V σ he₀ he₁ hd _ _ _ _ _ _ hσ hlen hυ _ hm _ inside _
+    intro Γ Α m v₀ v₁ T T_d αs' τs τs' V σ he₀ he₁ hd _ _ _ _ _ hσ hlen hυ _ hm _ inside _
       hH
     subst he₀ he₁ hm hσ
     simp only [ForgetHead, List.map_map, Function.comp_def, LftVar.toFree?_ofOpt,

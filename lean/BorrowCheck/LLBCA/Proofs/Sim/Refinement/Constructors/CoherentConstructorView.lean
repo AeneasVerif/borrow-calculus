@@ -49,7 +49,6 @@ theorem SharedSubtype.coherent_cons_viewRec
       SharedSubtype D Δ Γ (.cons T n sourceArgs sourceFields) source ∧
       (Ty.cons T n sourceArgs sourceFields).ValidLifetimes Γ := by
   classical
-  have hne : ¬ source.EmptyChoiceHead := SubtypeM.not_emptyChoiceHead hs trivial
   have htlc : (Ty.cons T n args fields).Closed := (hs.closed_iff hD).mp hcl
   by_cases hm : ∃ α c, source = .mutLoan α c
   · obtain ⟨α, c, rfl⟩ := hm
@@ -119,7 +118,8 @@ theorem SharedSubtype.coherent_cons_viewRec
       obtain ⟨rfl, -⟩ := hsh
       have hch := SharedSubtype.consChoice_back hs hD hw.toV n (by simp only [Ty.ConsChoice])
       simp only [Ty.ConsChoice] at hch
-      simp only [Ty.EmptyChoiceHead, not_forall] at hne
+      have hne := hco.variants_nonempty hl
+      simp only [not_forall] at hne
       obtain ⟨m, hm⟩ := hne
       have hmn := hch m hm
       subst hmn

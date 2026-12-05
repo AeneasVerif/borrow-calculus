@@ -911,10 +911,10 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
             exact Or.inr (Tys.mem_foldl_fullLifetimes hτ hm))) _ (List.getElem_mem _))
           (by avoid_get hz₁) hzA) (by simpa using harity)
   case variants =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hlenτ harity hτs hV hV' hne hnone hlenυ _ hσ hlen
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hlenτ harity hτs hV hV' hnone hlenυ _ hσ hlen
         hcomp ih Γ' Z hΓ hΓZ hz₀ hz₁ hzA
       subst he₀ he₁
-      exact .variants rfl rfl hT hlenτ harity hτs hV hV' hne hnone hlenυ
+      exact .variants rfl rfl hT hlenτ harity hτs hV hV' hnone hlenυ
         (fun n υs υs' h k hk hk' => ih n υs υs' h k hk hk' Γ' Z hΓ hΓZ
           (fun z hz hm => hz₀ z hz (Ty.mem_fullLifetimes_variants.mpr
             (Or.inr ⟨υs, Variants.lookup_mem h.1, _, List.getElem_mem hk, hm⟩)))
@@ -934,10 +934,10 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
             (Or.inr ⟨υs, Variants.lookup_mem hn, _, List.getElem_mem hk, hm⟩)))
           (by avoid_get hz₁) hzA)
   case variantsAdt =>
-      intro _ _ _ _ _ _ T_d αs' _ τs' _ _ he₀ he₁ hT hα hlenτ harity hτs hV hne hσ hlen _ ih Γ' Z
+      intro _ _ _ _ _ _ T_d αs' _ τs' _ _ he₀ he₁ hT hα hlenτ harity hτs hV hσ hlen _ ih Γ' Z
         hΓ hΓZ hz₀ hz₁ hzA
       subst he₀ he₁ hσ
-      refine .variantsAdt rfl rfl hT hα hlenτ harity hτs hV hne rfl hlen
+      refine .variantsAdt rfl rfl hT hα hlenτ harity hτs hV rfl hlen
         (fun n υs hn k hk hk' => ih n υs hn k hk hk' Γ' Z hΓ hΓZ
           (fun z hz hm => hz₀ z hz (Ty.mem_fullLifetimes_variants.mpr
             (Or.inr ⟨υs, Variants.lookup_mem hn, _, List.getElem_mem hk, hm⟩))) ?_ hzA)

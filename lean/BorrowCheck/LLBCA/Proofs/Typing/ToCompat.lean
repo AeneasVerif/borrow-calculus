@@ -536,7 +536,7 @@ private theorem variants_view_wfc (hD : D.WellFormed) {Δ : BC.TyVarCtx} {T : St
     {T_d : BC.TypeDecl} {τs : List BC.Ty} {V : List (Option (List BC.Ty))}
     (hd : D.HasTypeDecl T T_d) (hτlen : T_d.typeVars.length = τs.length)
     (hargs : ∀ τ ∈ τs, BC.Ty.WellFormedL D Δ τ ∧ τ.Closed)
-    (hVlen : V.length = T_d.constructors.length) (hne : ∃ m, BC.Variants.lookup V m ≠ none)
+    (hVlen : V.length = T_d.constructors.length)
     (hlens : ∀ m υs, BC.Variants.lookup V m = some υs → υs.length = (T_d.ctor m).fields.length)
     (hcomp : ∀ m υs, BC.Variants.lookup V m = some υs →
       ∀ k (hk : k < υs.length) (hk' : k < (T_d.ctor m).fields.length),
@@ -562,7 +562,7 @@ private theorem variants_view_wfc (hD : D.WellFormed) {Δ : BC.TyVarCtx} {T : St
     simp only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem_map] at hwf hcl
     exact ⟨(BC.Compat.wellFormedL_iff hD hc hcl).mp hwf, (BC.Compat.closed_iff hD hc).mp hcl⟩
   refine ⟨BC.Ty.WellFormedL.variants_iff.mpr ⟨fun τ hτ => (hargs τ hτ).1,
-      ⟨T_d, hd, hτlen, hVlen.symm, hne, fun m υs hm => (hlens m υs hm).symm, hcomp⟩,
+      ⟨T_d, hd, hτlen, hVlen.symm, fun m υs hm => (hlens m υs hm).symm, hcomp⟩,
       fun υs hυs υ hυ => ?_⟩, ?_⟩
   · obtain ⟨m, hm⟩ := BC.Variants.exists_lookup_of_mem hυs
     exact (hfield m υs hm υ hυ).1
@@ -968,7 +968,7 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
       have hfc := fields_view_compat hD hd hh hwft (compatArgs_shape hlenτ hcompat).symm hτsC
         (fun τ hτ => (hargs' τ hτ).2) hvs hlenf hcompatf hlen hfields hμ
       refine variants_view_wfc hD hd (by omega) hargs' hV'
-        ⟨n, by rw [hlk]; exact Option.some_ne_none _⟩ (fun m υs hm => ?_)
+        (fun m υs hm => ?_)
         (fun m υs hm k hk hk' => ?_)
       · by_cases hmn : m = n
         · subst hmn
@@ -1014,7 +1014,7 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
       have hfc := fields_view_compat hD hd hwfadt hwft (compatArgs_shape hlenτ hcompat).symm
         hτsC (fun τ hτ => (hargs' τ hτ).2) hvs hlenf hcompatf hlen hfields hμ
       refine variants_view_wfc hD hd (ht.symm.trans hlenτ) hargs' hV'
-        ⟨n, by rw [hlk]; exact Option.some_ne_none _⟩ (fun m υs hm => ?_)
+        (fun m υs hm => ?_)
         (fun m υs hm k hk hk' => ?_)
       · by_cases hmn : m = n
         · subst hmn

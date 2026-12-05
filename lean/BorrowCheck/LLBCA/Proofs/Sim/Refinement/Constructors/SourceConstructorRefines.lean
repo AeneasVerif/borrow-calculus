@@ -10,10 +10,12 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 namespace BorrowCheck.BC
 
 /-- Constructor refinements with an explicitly live reserved-current branch.
-    Legacy refinements keep their old meaning; current observations are not
+    Legacy refinements keep their old meaning and change the reservation view of a reserved
+    borrow only under a dead reservation (`ResStable`); current observations are not
     silently identified with future observations. -/
 inductive SourceConstructorRefines (D : DeclCtx) (Γ : LftCtx) : Ty → Ty → Prop where
-  | legacy {old new} : ConstructorRefines D old new → SourceConstructorRefines D Γ old new
+  | legacy {old new} : ConstructorRefines D old new → ResStable D Γ old new →
+      SourceConstructorRefines D Γ old new
   | resLoanCurrentRule {source target : Ty} {a b : Lifetime} {p f old new} :
       source = .resLoan (some a) p old (some b) f →
       target = .resLoan (some a) p new (some b) f →
@@ -100,7 +102,8 @@ theorem SourceConstructorRefines.resBorrowCurrent {D : DeclCtx} {Γ : LftCtx}
 
 @[elab_as_elim] theorem SourceConstructorRefines.shapeRec
     {D : DeclCtx} {Γ : LftCtx} {motive : ∀ old new, SourceConstructorRefines D Γ old new → Prop}
-    (legacy : ∀ {old new} (h : ConstructorRefines D old new), motive old new (.legacy h))
+    (legacy : ∀ {old new} (h : ConstructorRefines D old new) (hres : ResStable D Γ old new),
+      motive old new (.legacy h hres))
     (resLoanCurrent : ∀ {a b : Lifetime} {p f old new} (ha : LftLive Γ a)
       (hb : LftValid Γ (some b))
       (h : SourceConstructorRefines D Γ old new), motive old new h →
@@ -131,7 +134,7 @@ theorem SourceConstructorRefines.resBorrowCurrent {D : DeclCtx} {Γ : LftCtx}
       motive old middle h₀ → motive middle new h₁ → motive old new (.trans h₀ h₁))
     {old new : Ty} (h : SourceConstructorRefines D Γ old new) : motive old new h := by
   induction h with
-  | legacy h => exact legacy h
+  | legacy h hres => exact legacy h hres
   | resLoanCurrentRule hs ht ha hb h ih => subst hs; subst ht; exact resLoanCurrent ha hb h ih
   | boxRule hs ht h ih => subst hs; subst ht; exact box h ih
   | mutBorrowRule hs ht h ih => subst hs; subst ht; exact mutBorrow h ih
@@ -145,7 +148,7 @@ theorem SourceConstructorRefines.resBorrowCurrent {D : DeclCtx} {Γ : LftCtx}
   | trans h₀ h₁ ih₀ ih₁ => exact trans h₀ h₁ ih₀ ih₁
 
 theorem SourceConstructorRefines.refl {D : DeclCtx} {Γ : LftCtx} (v : Ty) :
-    SourceConstructorRefines D Γ v v := .legacy (.refl D v)
+    SourceConstructorRefines D Γ v v := .legacy (.refl D v) (.refl D Γ v)
 
 
 theorem SourceConstructorRefines.of_currentStep
@@ -161,7 +164,7 @@ theorem SourceConstructorRefines.of_currentStep
   | base hQ hv hPi =>
       subst hv; subst hPi; subst hleaf
       rw [hwrite.nil_inv]
-      exact .legacy (.fold hT hc)
+      exact .legacy (.fold hT hc) (.fold hT)
   | derefBox hv hQ hPi ha ih =>
       subst hv; subst hPi
       obtain ⟨out, rfl, hw⟩ := hwrite.cons_inv
@@ -425,7 +428,7 @@ theorem SourceConstructorRefines.mutBorrow_inv
     ∃ new, target = .mutBorrow (some a) p new ∧ SourceConstructorRefines D Γ old new := by
   generalize he : Ty.mutBorrow (some a) p old = source at h
   induction h using SourceConstructorRefines.shapeRec generalizing a p old with
-  | legacy h =>
+  | legacy h hres =>
       subst he
       rename_i new
       cases new with
@@ -436,8 +439,9 @@ theorem SourceConstructorRefines.mutBorrow_inv
               cases h
           | some b =>
               rw [ConstructorRefines] at h
+              rw [ResStable] at hres
               obtain ⟨rfl, rfl, hc⟩ := h
-              exact ⟨new, rfl, .legacy hc⟩
+              exact ⟨new, rfl, .legacy hc hres⟩
       | lit | var | tuple | shrBorrow | mutLoan | shrLoan | resLoan | resBorrow
       | box | adt | variants | cons | bot | symbolic | ifThenElse | fnPtr =>
           simp only [ConstructorRefines, reduceCtorEq] at h

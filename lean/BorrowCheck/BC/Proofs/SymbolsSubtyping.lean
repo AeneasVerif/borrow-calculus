@@ -798,13 +798,13 @@ private theorem subtypeBlock_substSymbolicIds {Δ : TyVarCtx} :
       ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic
       ?fIfThenElse ?fVariants
   case sVariants =>
-    intro Γ Α v w T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hne hnone hlenυ _ hσ
+    intro Γ Α v w T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσ
       hlen'
       hcomp ih hw hw' hc hc'
     subst he₀ he₁ hσ
     rw [Ty.substSymbolicIds_variants, Ty.substSymbolicIds_variants]
     refine .variants rfl rfl hd hlenτ harity hargs (by simpa using hV) (by simpa using hV')
-      (Variants.exists_ne_none_map_optMap hne) (fun n hn => ?_) (fun n υs υs' h => ?_)
+      (fun n hn => ?_) (fun n υs υs' h => ?_)
           (fun n υs υs' h k hk hk' => ?_) rfl
       (fun n υs' h => ?_) (fun n υs' h k hk hk' => ?_)
     · rw [Ne, Variants.lookup_map_optMap_eq_none] at hn ⊢
@@ -858,7 +858,7 @@ private theorem subtypeBlock_substSymbolicIds {Δ : TyVarCtx} :
           ((Ty.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
           (Ty.Closed.variants_field hc hn hk) (by lcv_close)
   case sVariantsAdt =>
-    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hne hσ hlen _ ih hw hw'
+    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hσ hlen _ ih hw hw'
       hc hc'
     subst he₀ he₁ hσ
     have hargs' := (Ty.WellFormedL.adt_iff.mp hw').2
@@ -866,7 +866,7 @@ private theorem subtypeBlock_substSymbolicIds {Δ : TyVarCtx} :
     simp only [Ty.substSymbolicIds]
     refine .variantsAdt rfl rfl hd hα (by simpa using hlenτ) (by simpa using harity)
       (fun j hj => ?_) (by simpa using hV)
-      (Variants.exists_ne_none_map_optMap hne) rfl (fun n υs h => ?_) (fun n υs h k hk hk' => ?_)
+      rfl (fun n υs h => ?_) (fun n υs h k hk hk' => ?_)
     · simp only [List.getElem_map]
       exact (hargs j hj).trans (hρ (hargs' _ (List.getElem_mem (by omega))) (by lcv_close))
     · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
@@ -888,13 +888,13 @@ private theorem subtypeBlock_substSymbolicIds {Δ : TyVarCtx} :
       rw [← TypeDecl.getElem_fieldTypes hkg hk']
       exact SubtypeM.trans hren hbridge
   case variants =>
-    intro Γ Α v w T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hne hnone hlenυ _ hσ
+    intro Γ Α v w T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσ
       hlen'
       hcomp ih hw hw' hc hc'
     subst he₀ he₁ hσ
     rw [Ty.substSymbolicIds_variants, Ty.substSymbolicIds_variants]
     refine .variants rfl rfl hd hlenτ harity hargs (by simpa using hV) (by simpa using hV')
-      (Variants.exists_ne_none_map_optMap hne) (fun n hn => ?_) (fun n υs υs' h => ?_)
+      (fun n hn => ?_) (fun n υs υs' h => ?_)
           (fun n υs υs' h k hk hk' => ?_) rfl
       (fun n υs' h => ?_) (fun n υs' h k hk hk' => ?_)
     · rw [Ne, Variants.lookup_map_optMap_eq_none] at hn ⊢
@@ -948,7 +948,7 @@ private theorem subtypeBlock_substSymbolicIds {Δ : TyVarCtx} :
           ((Ty.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
           (Ty.Closed.variants_field hc hn hk) (by lcv_close)
   case variantsAdt =>
-    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hne hσ hlen _ ih hw hw'
+    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hσ hlen _ ih hw hw'
       hc hc'
     subst he₀ he₁ hσ
     have hargs' := (Ty.WellFormedL.adt_iff.mp hw').2
@@ -956,7 +956,7 @@ private theorem subtypeBlock_substSymbolicIds {Δ : TyVarCtx} :
     simp only [Ty.substSymbolicIds]
     refine .variantsAdt rfl rfl hd hα (by simpa using hlenτ) (by simpa using harity)
       (fun j hj => ?_) (by simpa using hV)
-      (Variants.exists_ne_none_map_optMap hne) rfl (fun n υs h => ?_) (fun n υs h k hk hk' => ?_)
+      rfl (fun n υs h => ?_) (fun n υs h k hk hk' => ?_)
     · simp only [List.getElem_map]
       exact (hargs j hj).trans (hρ (hargs' _ (List.getElem_mem (by omega))) (by lcv_close))
     · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
@@ -978,13 +978,13 @@ private theorem subtypeBlock_substSymbolicIds {Δ : TyVarCtx} :
       rw [← TypeDecl.getElem_fieldTypes hkg hk']
       exact SubtypeM.trans hren hbridge
   case fnVariants =>
-    intro Γ Α v w T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hne hnone hlenυ _ hσ
+    intro Γ Α v w T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσ
       hlen'
       hcomp ih hw hw' hc hc'
     subst he₀ he₁ hσ
     rw [Ty.substSymbolicIds_variants, Ty.substSymbolicIds_variants]
     refine .variants rfl rfl hd hlenτ harity hargs (by simpa using hV) (by simpa using hV')
-      (Variants.exists_ne_none_map_optMap hne) (fun n hn => ?_) (fun n υs υs' h => ?_)
+      (fun n hn => ?_) (fun n υs υs' h => ?_)
           (fun n υs υs' h k hk hk' => ?_) rfl
       (fun n υs' h => ?_) (fun n υs' h k hk hk' => ?_)
     · rw [Ne, Variants.lookup_map_optMap_eq_none] at hn ⊢
@@ -1038,7 +1038,7 @@ private theorem subtypeBlock_substSymbolicIds {Δ : TyVarCtx} :
           ((Ty.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
           (Ty.Closed.variants_field hc hn hk) (by lcv_close)
   case fnVariantsAdt =>
-    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hne hσ hlen _ ih hw hw'
+    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hσ hlen _ ih hw hw'
       hc hc'
     subst he₀ he₁ hσ
     have hargs' := (Ty.WellFormedL.adt_iff.mp hw').2
@@ -1046,7 +1046,7 @@ private theorem subtypeBlock_substSymbolicIds {Δ : TyVarCtx} :
     simp only [Ty.substSymbolicIds]
     refine .variantsAdt rfl rfl hd hα (by simpa using hlenτ) (by simpa using harity)
       (fun j hj => ?_) (by simpa using hV)
-      (Variants.exists_ne_none_map_optMap hne) rfl (fun n υs h => ?_) (fun n υs h k hk hk' => ?_)
+      rfl (fun n υs h => ?_) (fun n υs h k hk hk' => ?_)
     · simp only [List.getElem_map]
       exact (hargs j hj).trans (hρ (hargs' _ (List.getElem_mem (by omega))) (by lcv_close))
     · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h

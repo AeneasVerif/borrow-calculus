@@ -1783,18 +1783,7 @@ private theorem Forgettable.endLifetimesCtx_alphaRec_phantom {Δ : BC.TyVarCtx}
     (hnone : BC.Variants.lookup V n = none)
     (hend : (BC.Ty.variants T τs V).EndLifetimes D Ξ (.variants T τs' V')) :
     BC.Forgettable D Δ Γ' Α inside (.variants T τs' V') := by
-  rcases hw.variants_phantom_or_empty hnone with hV | hempty
-  · exact Forgettable.endLifetimesCtx_alphaRec hD hctx hΑ h hV hend
-  · obtain ⟨τs₁, V₁, heq, hlenτ, -, hlenV, hnoneIff, -, -⟩ :=
-      BC.Ty.EndLifetimes.variants_inv hend
-    injection heq with _ hτ hV'
-    subst hτ hV'
-    obtain ⟨-, ⟨T_d, hd, hτlen, hVlen, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hw.toL
-    rw [List.length_set] at hVlen
-    have hempty' : ∀ m, BC.Variants.lookup V' m = none := fun m => (hnoneIff m).mp (hempty m)
-    exact .variants rfl hd (by omega) (by omega)
-      (fun m υs hm => by rw [hempty' m] at hm; cases hm)
-      (fun m υs hm => by rw [hempty' m] at hm; cases hm)
+  exact Forgettable.endLifetimesCtx_alphaRec hD hctx hΑ h (hw.variants_phantom hnone) hend
 
 /-- The BC view of a value with well-formed embedded BC types is a well-formed layout. -/
 private theorem bcwf {Δ : TyVarCtx} {v : Value} (h : v.BCWellFormed D Δ) :

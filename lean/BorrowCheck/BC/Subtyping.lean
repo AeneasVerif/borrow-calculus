@@ -473,7 +473,6 @@ inductive SubtypeM (D : DeclCtx) (Δ : TyVarCtx) :
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       V.length = V'.length →
       V'.length = T_d.constructors.length →
-      (∃ n, Variants.lookup V n ≠ none) →
       (∀ n, Variants.lookup V n ≠ none → Variants.lookup V' n ≠ none) →
       (∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
         υs.length = υs'.length) →
@@ -527,7 +526,6 @@ inductive SubtypeM (D : DeclCtx) (Δ : TyVarCtx) :
       τs'.length = T_d.typeVars.length →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       V.length = T_d.constructors.length →
-      (∃ n, Variants.lookup V n ≠ none) →
       σ = T_d.substParams αs' τs' →
       (∀ n υs, Variants.lookup V n = some υs → υs.length = (T_d.ctor n).fields.length) →
       (∀ n υs, Variants.lookup V n = some υs →

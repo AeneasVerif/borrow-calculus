@@ -265,18 +265,18 @@ theorem Ty.WellFormedL.compat_substSymbolicIds {D : DeclCtx} {Δ : TyVarCtx}
       intro hw hcl
       rw [Ty.substSymbolicIds_variants]
       have hcl' := Variants.LCv_iff.mp hcl
-      obtain ⟨-, ⟨T_d, hd, hlen, hV, hne, hfields, hcompat⟩, hvalues⟩ :=
+      obtain ⟨-, ⟨T_d, hd, hlen, hV, hfields, hcompat⟩, hvalues⟩ :=
         Ty.WellFormedL.variants_iff.mp hw
       let αs : List (Option Lifetime) := List.replicate T_d.lifetimes.length none
       have hfold : Compat D (.variants T τs V) (.adt T (αs.map LftVar.ofOpt) τs) :=
         .variantsAdt rfl rfl hd (List.length_replicate ..) rfl hlen.symm (fun _ _ => .refl)
-          hV.symm hne rfl (fun n υs h => (hfields n υs h).symm)
+          hV.symm rfl (fun n υs h => (hfields n υs h).symm)
           (fun n υs h k hk hk' => (hcompat n υs h k hk hk').symm)
       have hrenamed : Compat D
           (.variants T τs (V.map (Option.map (List.map (Ty.substSymbolicIds σ)))))
           (.adt T (αs.map LftVar.ofOpt) τs) := by
         refine .variantsAdt rfl rfl hd (List.length_replicate ..) rfl hlen.symm
-          (fun _ _ => .refl) (by simpa using hV.symm) (Variants.exists_ne_none_map_optMap hne)
+          (fun _ _ => .refl) (by simpa using hV.symm)
           rfl (fun n υs h => ?_)
           (fun n υs h k hk hk' => ?_)
         · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
@@ -550,8 +550,8 @@ theorem Ty.WellFormedL.substSymbolicIds {D : DeclCtx} {Δ : TyVarCtx} {v : Ty}
       have hcl' := Variants.LCv_iff.mp hcl
       rw [Ty.WellFormedL.variants_iff] at hw
       rw [Ty.substSymbolicIds_variants, Ty.WellFormedL.variants_iff]
-      obtain ⟨hargs, ⟨T_d, hd, hlen, hV, hne, hfields, hcompat⟩, hvalues⟩ := hw
-      refine ⟨hargs, ⟨T_d, hd, hlen, by simpa using hV, Variants.exists_ne_none_map_optMap hne,
+      obtain ⟨hargs, ⟨T_d, hd, hlen, hV, hfields, hcompat⟩, hvalues⟩ := hw
+      refine ⟨hargs, ⟨T_d, hd, hlen, by simpa using hV,
         fun n υs h => ?_,
         fun n υs h k hk hk' => ?_⟩, ?_⟩
       · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h

@@ -166,11 +166,7 @@ theorem sound (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Ty}
   | @variants F T τs V V' hV hnone hlen _ ih =>
       intro hw
       obtain ⟨-, ⟨T_d, hd, hτ, hctors, -, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw.toL
-      by_cases hne : ∃ n, Variants.lookup V n ≠ none
-      case neg =>
-        obtain rfl := Variants.eq_of_empty hV hnone hne
-        exact .refl
-      exact .variants rfl rfl hd rfl hτ.symm (fun _ _ => .refl) hV (hV.symm.trans hctors.symm) hne
+      exact .variants rfl rfl hd rfl hτ.symm (fun _ _ => .refl) hV (hV.symm.trans hctors.symm)
         (fun n hn h' => hn ((hnone n).mpr h')) (fun n υs υs' h => hlen n υs υs' h.1 h.2)
         (fun n υs υs' h k hk hk' =>
           ih n υs υs' h.1 h.2 k hk hk' (hw.variants_inv.2 n υs h.1 k hk))
@@ -236,11 +232,7 @@ theorem le (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Ty}
   | @variants F T τs V V' hV hnone hlen _ ih =>
       intro hw Γ' G
       obtain ⟨-, ⟨T_d, hd, hτ, hctors, -, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw.toL
-      by_cases hne : ∃ n, Variants.lookup V' n ≠ none
-      case neg =>
-        obtain rfl := Variants.eq_of_empty hV.symm (fun n => (hnone n).symm) hne
-        exact .refl
-      exact .variants rfl rfl hd rfl hτ.symm (fun _ _ => .refl) hV.symm hctors.symm hne
+      exact .variants rfl rfl hd rfl hτ.symm (fun _ _ => .refl) hV.symm hctors.symm
         (fun n hn h' => hn ((hnone n).mp h')) (fun n υs' υs h => (hlen n υs υs' h.2 h.1).symm)
         (fun n υs' υs h k hk' hk =>
           ih n υs υs' h.2 h.1 k hk hk' (hw.variants_inv.2 n υs h.2 k hk) Γ' G)
@@ -307,11 +299,7 @@ theorem shared (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Ty}
   | @variants F T τs V V' hV hnone hlen _ ih =>
       intro hw Γ'
       obtain ⟨-, ⟨T_d, hd, hτ, hctors, -, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw.toL
-      by_cases hne : ∃ n, Variants.lookup V' n ≠ none
-      case neg =>
-        obtain rfl := Variants.eq_of_empty hV.symm (fun n => (hnone n).symm) hne
-        exact .refl
-      exact .variants rfl rfl hd rfl hτ.symm (fun _ _ => .refl) hV.symm hctors.symm hne
+      exact .variants rfl rfl hd rfl hτ.symm (fun _ _ => .refl) hV.symm hctors.symm
         (fun n hn h' => hn ((hnone n).mp h')) (fun n υs' υs h => (hlen n υs υs' h.2 h.1).symm)
         (fun n υs' υs h k hk' hk =>
           ih n υs υs' h.2 h.1 k hk hk' (hw.variants_inv.2 n υs h.2 k hk) Γ')
@@ -1169,16 +1157,8 @@ theorem transfer (hD : D.WellFormed) {Γ₁ Γ₂ Γ' : LftCtx}
         have := hlen n υs υs' h h'
         have := (hPW n υs ws h hw').1
         exact ((hPW n υs ws h hw').2 k hkw υs υs' h h' hk (by omega)).1
-      · by_cases hne : ∃ n, Variants.lookup V n ≠ none
-        case neg =>
-          have hneW : ¬ ∃ n, Variants.lookup W n ≠ none := fun h =>
-            hne (Variants.exists_ne_none_of_none_iff (fun n => (hnoneW n).symm) h)
-          obtain rfl := Variants.eq_of_empty (hW.trans hV)
-            (fun n => (hnoneW n).symm.trans (hnone n)) hneW
-          exact .refl
-        refine .variants rfl rfl hd rfl hτ.symm (fun _ _ => .refl) (hW.trans hV)
+      · refine .variants rfl rfl hd rfl hτ.symm (fun _ _ => .refl) (hW.trans hV)
           (hV.symm.trans hctors.symm)
-          (Variants.exists_ne_none_of_none_iff hnoneW hne)
           (fun n hn e => hn ((hnoneW n).mp ((hnone n).mpr e)))
           (fun n ws υs' h => ?_) (fun n ws υs' h k hk hk' => ?_) rfl
           (fun n υs' h => absurd ((hnone n).mp ((hnoneW n).mpr h.1)) (by simp [h.2]))
@@ -2249,7 +2229,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
         .cons rfl rfl hlenτ hargs (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
   case variants | fnVariants =>
     intros; intros
-    rename_i T T_d τs τs' V V' σ he0 he1 hd hlenτ harity hargs hV hV' hne hnone hlenυ _ hσ hlen0
+    rename_i T T_d τs τs' V V' σ he0 he1 hd hlenτ harity hargs hV hV' hnone hlenυ _ hσ hlen0
       hcomp ih hw hw' hc hc'
     subst he0 he1
     intro Γ₂ A₂ hΓ hA F G y' hcov hE
@@ -2284,7 +2264,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
     refine ⟨.variants T τs W, .variants hW.symm hnoneW
       (fun n υs ws h₀ h₁ => (hPW n υs ws h₀ h₁).1.symm) (fun n υs ws h₀ h₁ k hk hk' => ?_),
       .variants rfl rfl hd hlenτ harity hargs (by omega) (by omega)
-        (Variants.exists_ne_none_of_none_iff hnoneW hne) (fun n hn e => ?_)
+        (fun n hn e => ?_)
         (fun n ws ws' hn => ?_) (fun n ws ws' hn k hk hk' => ?_) hσ
         (fun n ws' hn => ?_) (fun n ws' hn k hk hk' => ?_)⟩
     · obtain ⟨υs', ws', e₁, e₂, hl₁, hl₂⟩ := hget n υs h₀
@@ -2359,7 +2339,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
     · exact (hnoneW m).mp (hnone m hm)
   case variantsAdt | fnVariantsAdt =>
     intros; intros
-    rename_i T T_d αs' τs τs' V σ he0 he1 hd hα hlenτ harity hargs hV hne hσ hlen _ ih hw hw' hc hc'
+    rename_i T T_d αs' τs τs' V σ he0 he1 hd hα hlenτ harity hargs hV hσ hlen _ ih hw hw' hc hc'
     subst he0 he1 hσ
     intro Γ₂ A₂ hΓ hA F G y' hcov hE
     have hwadt := hw'.toLayout hc'
@@ -2400,7 +2380,7 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
         (fun n υs ws h₀ h₁ k hk hk' => ((hPW n υs ws h₀ h₁).2 k hk' υs h₀ hk
           (by have := hlen n υs h₀; omega)).1),
         .variantsAdt rfl rfl hd hα hlenτ harity hargs (by omega)
-          (Variants.exists_ne_none_of_none_iff hnoneW hne) rfl (fun n ws h₁ => ?_)
+          rfl (fun n ws h₁ => ?_)
           (fun n ws h₁ k hk hk' => ?_)⟩
       · obtain ⟨υs, h₀⟩ := hW_some n ws h₁
         rw [(hPW n υs ws h₀ h₁).1]
@@ -2409,8 +2389,8 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
         have hl := (hPW n υs ws h₀ h₁).1
         exact ((hPW n υs ws h₀ h₁).2 k hk υs h₀ (by omega) hk').2
     · /- The target ADT is a structure unfolded by its erasure to `cons T 0 τs' ys`; the
-         erased source is the singleton set of the variant `0` (Subtype-Variants-Cons; it
-         is not empty, by the non-emptiness premise of Subtype-Variants-Adt). -/
+         erased source is the singleton set of the variant `0` (Subtype-Variants-Cons) or
+         the empty set (Subtype-Variants, then Subtype-Variants-Cons). -/
       obtain rfl := hd.unique hd'
       have hlys : ys.length = (T_d.ctor 0).fields.length := by
         rw [← hlen', TypeDecl.length_fieldTypes]
@@ -2467,12 +2447,46 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
           exact .variantsCons rfl rfl hd (by omega) hlenτ hargs hW0 hnoneW' (by omega)
             (fun k hk => (hPx k hk υs h₀ (by omega) (by omega)).2)
       | none =>
-          exfalso
-          obtain ⟨n, hn⟩ := Variants.exists_ne_none_of_none_iff hnoneW hne
-          by_cases hn0 : n = 0
-          · subst hn0
-            exact hn hW0
-          · exact hn (hnoneW' n hn0)
+          /- `W` is empty: `T⟨τs⟩.{} ≤ T⟨τs'⟩.{C_0 ys} ≤ T.C_0⟨τs'⟩ ys` (Subtype-Variants:
+             the new variant only needs its layout; then Subtype-Variants-Cons). -/
+          have hWe : ∀ n, Variants.lookup W n = none := by
+            intro n
+            by_cases hn0 : n = 0
+            · subst hn0
+              exact hW0
+            · exact hnoneW' n hn0
+          have hlkY : ∀ n υs', Variants.lookup [some ys] n = some υs' → n = 0 ∧ υs' = ys := by
+            intro n υs' h
+            cases n with
+            | zero => exact ⟨rfl, (Option.some.inj (by simpa [Variants.lookup] using h)).symm⟩
+            | succ n => simp [Variants.lookup] at h
+          have hwτ' : ∀ v ∈ τs', v.WellFormedLayout D Δ :=
+            (Ty.WellFormedLayout.adt_iff.mp hwadt).2.1
+          have hwF := fun k hk =>
+            SnapErasure.compat hD (hfe k hk) ((hfw 0 k hk).1.toWF (hfw 0 k hk).2)
+          refine SubtypeM.trans (τ₁ := .variants T τs' [some ys])
+            (.variants rfl rfl hd hlenτ harity hargs (by simp [hW, hV1]) (by simp [hone])
+              (fun n h => absurd (hWe n) h) (fun n υs υs' h => absurd h.1 (by simp [hWe n]))
+              (fun n υs υs' h => absurd h.1 (by simp [hWe n])) rfl
+              (fun n υs' h => ?_) (fun n υs' h k hk hk' => ?_))
+            (.variantsCons rfl rfl hd (by simp [hone]) rfl (fun _ _ => .refl)
+              (n := 0) (by simp [Variants.lookup]) (fun n' hn' => ?_) rfl (fun _ _ => .refl))
+          · obtain ⟨rfl, rfl⟩ := hlkY n υs' h.2
+            exact hlys
+          · obtain ⟨rfl, rfl⟩ := hlkY n υs' h.2
+            have hk₀ : k < (T_d.fieldTypes 0 T_d.emptyLftArgs τs').length := by
+              rw [TypeDecl.length_fieldTypes]
+              exact hk'
+            have hk₁ : k < (T_d.fieldTypes 0 αs' τs').length := by
+              rw [TypeDecl.length_fieldTypes]
+              exact hk'
+            have hc := TypeDecl.fieldTypes_compat_of_args hD hd harity.symm rfl hwτ' hwτ'
+              (fun _ _ => .refl) k hk₀ hk₁
+            rw [TypeDecl.getElem_fieldTypes hk₀ hk', TypeDecl.getElem_fieldTypes hk₁ hk'] at hc
+            exact hc.trans (hwF k hk')
+          · cases n' with
+            | zero => exact absurd rfl hn'
+            | succ n' => simp [Variants.lookup]
   case fVariants =>
     intro _ _ ins _ T _ τs V hv hd hlenτ hV hlen _ ih hw hc Γ₂ A₂ hΓ hA F G hcov
     subst hv

@@ -31,7 +31,7 @@ theorem _root_.BorrowCheck.BC.Ty.WellFormed.variants_singleton_decl {D : BC.Decl
     · rw [BC.Variants.lookup_set_ne hmn, hnone m] at h
       cases h
   refine .variants rfl (fun j hj => hargs _ (List.getElem_mem hj)) hd hlenτ
-    (by rw [List.length_set]; exact hlenV) (BC.Variants.exists_ne_none_set hnV) rfl ?_ ?_ ?_
+    (by rw [List.length_set]; exact hlenV) rfl ?_ ?_ ?_
   · intro m υs h
     obtain ⟨rfl, rfl⟩ := hm m υs h
     exact (BC.TypeDecl.length_fieldTypes _ _ _ _).symm

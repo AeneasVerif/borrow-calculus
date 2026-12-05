@@ -6,23 +6,52 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ReservedCurrent
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 public import BorrowCheck.LLBCA.Proofs.Typing.WeakViewWellFormed
 public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdate
 
 @[expose] public section
 
 namespace BorrowCheck.BC
 
+/-- The leaves that no accessible shared view of an environment value has: a reserved loan
+    whose observer is live and whose reservation is empty, and a set of variants without any
+    variant. Proof-only. -/
+def Ty.ForbiddenAccessLeaf (Γ : LftCtx) (leaf : Ty) : Prop :=
+  (∃ (α : Lifetime) (p c f : Ty), leaf = .resLoan (some α) p c none f ∧ LftLive Γ α) ∨
+    ∃ (T : String) (τs : List Ty) (V : List (Option (List Ty))),
+      leaf = .variants T τs V ∧ ∀ n, Variants.lookup V n = none
+
 def AccessCoherent (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source : Ty) : Prop :=
-  ∀ {σ : Ty} {P : Projs} {Pi : PathElems} {α : Lifetime} {p c f : Ty},
+  ∀ {σ : Ty} {P : Projs} {Pi : PathElems} {leaf : Ty},
     σ.ValidLifetimes Γ → SharedSubtype D Δ Γ source σ →
-    Ty.PlaceProj Γ σ P .immut (.resLoan (some α) p c none f) Pi → LftLive Γ α → False
+    Ty.PlaceProj Γ σ P .immut leaf Pi → leaf.ForbiddenAccessLeaf Γ → False
 
 theorem AccessCoherent.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Ty}
     (h : AccessCoherent D Δ Γ source) (hs : SharedSubtype D Δ Γ source target) :
     AccessCoherent D Δ Γ target := by
-  intro σ P Pi α p c f hl hview ha hα
-  exact h hl (SubtypeM.trans hs hview) ha hα
+  intro σ P Pi leaf hl hview ha hleaf
+  exact h hl (SubtypeM.trans hs hview) ha hleaf
 
+/-- A set of variants without any variant has valid lifetimes in every context. -/
+theorem Ty.ValidLifetimes.emptyVariants {Γ : LftCtx} {T : String} {τs : List Ty}
+    {V : List (Option (List Ty))} (hV : ∀ n, Variants.lookup V n = none) :
+    (Ty.variants T τs V).ValidLifetimes Γ := by
+  refine Ty.ValidLifetimes_variants.mpr fun υs hm => ?_
+  obtain ⟨n, hn⟩ := List.mem_iff_getElem?.mp hm
+  have h := hV n
+  simp only [Variants.lookup, hn, Option.join_some, reduceCtorEq] at h
 
+/-- An access-coherent type has no shared view that is an empty set of variants. -/
+theorem AccessCoherent.noEmptyView {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source : Ty}
+    (h : AccessCoherent D Δ Γ source) : NoEmptyView D Δ Γ source :=
+  fun T τs V hV hs =>
+    h (Ty.ValidLifetimes.emptyVariants hV) hs (.baseOld rfl rfl rfl) (.inr ⟨T, τs, V, rfl, hV⟩)
+
+/-- An access-coherent set of variants with valid lifetimes has a variant. -/
+theorem AccessCoherent.variants_nonempty {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {T : String} {τs : List Ty} {V : List (Option (List Ty))}
+    (h : AccessCoherent D Δ Γ (.variants T τs V)) (hl : (Ty.variants T τs V).ValidLifetimes Γ) :
+    ¬ ∀ n, Variants.lookup V n = none :=
+  fun hV => h hl .refl (.baseOld rfl rfl rfl) (.inr ⟨T, τs, V, rfl, hV⟩)
 
 theorem AccessCoherent.resLoan_empty_observer
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : Option Lifetime} {p c f : Ty}
@@ -31,7 +60,8 @@ theorem AccessCoherent.resLoan_empty_observer
   cases α with
   | none => rfl
   | some α =>
-      exact (h hl (.refl) (.baseOld rfl rfl rfl) (BC.LftValidV_free.mp hl.unfoldStep.1)).elim
+      exact (h hl (.refl) (.baseOld rfl rfl rfl)
+        (.inl ⟨α, p, c, f, rfl, BC.LftValidV_free.mp hl.unfoldStep.1⟩)).elim
 
 /-- `AccessCoherent.resLoan_empty_observer` for a locally closed `Option LftVar` lifetime. -/
 theorem AccessCoherent.resLoan_empty_observer_var
@@ -41,13 +71,15 @@ theorem AccessCoherent.resLoan_empty_observer_var
     α = none := by
   rcases α with _ | ⟨a⟩ | b
   · rfl
-  · exact (h hl (.refl) (.baseOld rfl rfl rfl) (BC.LftValidV_free.mp hl.unfoldStep.1)).elim
+  · exact (h hl (.refl) (.baseOld rfl rfl rfl)
+      (.inl ⟨a, p, c, f, rfl, BC.LftValidV_free.mp hl.unfoldStep.1⟩)).elim
   · exact (LftVar.LC_nil_iff.mp hlc b rfl).elim
 
 theorem AccessCoherent.box {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {c : Ty}
     (h : AccessCoherent D Δ Γ (.box c)) : AccessCoherent D Δ Γ c := by
-  intro σ P Pi α p c' f hl hs ha hα
-  exact h (σ := .box σ) (BC.Ty.ValidLifetimes.ofUnfoldStep hl) (.box rfl rfl hs) (.derefBox rfl rfl rfl ha) hα
+  intro σ P Pi leaf hl hs ha hleaf
+  exact h (σ := .box σ) (BC.Ty.ValidLifetimes.ofUnfoldStep hl) (.box rfl rfl hs) (.derefBox rfl rfl
+      rfl ha) hleaf
 
 /-- Re-wrapping a shared view of the child with the unchanged promise uses
     SharedSubtype-MutableBorrow, which asks the promise `well_formed`. -/
@@ -56,32 +88,32 @@ theorem AccessCoherent.mutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (h : AccessCoherent D Δ Γ (.mutBorrow (some a) p c))
     (hl : (Ty.mutBorrow (some a) p c).ValidLifetimes Γ) :
     AccessCoherent D Δ Γ c := by
-  intro σ P Pi α p' c' f hlσ hs ha hα
+  intro σ P Pi leaf hlσ hs ha hleaf
   exact h (σ := .mutBorrow (some a) p σ) (BC.Ty.ValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hlσ⟩)
     (.mutBorrow (α := some _) (β := some _) rfl rfl (.refl) (.refl) hs.of_empty_alpha)
-    (.derefMutBorrowOld rfl rfl rfl (.inr (.inl rfl)) ha) hα
+    (.derefMutBorrowOld rfl rfl rfl (.inr (.inl rfl)) ha) hleaf
 
 theorem AccessCoherent.shrBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {a : Lifetime} {c : Ty}
     (h : AccessCoherent D Δ Γ (.shrBorrow (some a) c))
     (hl : (Ty.shrBorrow (some a) c).ValidLifetimes Γ) :
     AccessCoherent D Δ Γ c := by
-  intro σ P Pi α p c' f hlσ hs ha hα
+  intro σ P Pi leaf hlσ hs ha hleaf
   exact h (σ := .shrBorrow (some a) σ) (BC.Ty.ValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hlσ⟩) (.shrBorrow (α := some _) (β := some _) rfl rfl (.refl) hs)
-    (.derefShrBorrowOld rfl rfl rfl (.inl rfl) ha) hα
+    (.derefShrBorrowOld rfl rfl rfl (.inl rfl) ha) hleaf
 
 theorem AccessCoherent.resLoan_current {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {a : Lifetime} {β : Option Lifetime} {p c f : Ty}
     (h : AccessCoherent D Δ Γ (.resLoan (some a) p c ↑β f))
     (hl : (Ty.resLoan (some a) p c ↑β f).ValidLifetimes Γ) :
     AccessCoherent D Δ Γ c := by
-  intro σ P Pi α p' c' f' hlσ hs ha hα
+  intro σ P Pi leaf hlσ hs ha hleaf
   exact h (σ := .resLoan (some a) p σ ↑β f) (BC.Ty.ValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hl.unfoldStep.2.2.1, hlσ, hl.unfoldStep.2.2.2.2⟩)
     (.resLoan (α := some _) (α' := some _) rfl rfl (.refl) (.refl) (.refl)
         hs.of_empty_alpha
       (.refl))
     (.enterResLoanOld (α := some _) rfl (BC.LftValidV_free.mp hl.unfoldStep.1)
-      (.inr (.inl rfl)) rfl rfl ha) hα
+      (.inr (.inl rfl)) rfl rfl ha) hleaf
 
 private theorem coherent_live_set {Γ : LftCtx} {vs : List Ty} {v : Ty}
     (h : Tys.ValidLifetimes Γ vs) (hv : v.ValidLifetimes Γ) (i : Nat) :
@@ -109,22 +141,107 @@ theorem AccessCoherent.tuple_field {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {vs : List Ty} {i : Nat} (hi : i < vs.length)
     (h : AccessCoherent D Δ Γ (.tuple vs)) (hl : Tys.ValidLifetimes Γ vs) :
     AccessCoherent D Δ Γ vs[i] := by
-  intro σ P Pi α p c f hlσ hs ha hα
+  intro σ P Pi leaf hlσ hs ha hleaf
   exact h (σ := .tuple (vs.set i σ))
     (BC.Ty.ValidLifetimes.ofUnfoldStep (coherent_live_set hl hlσ i))
     (.tuple rfl rfl (by simp) (coherent_shared_set hi hs))
-    (.fieldTupleOld (i := i) rfl (by simp [hi]) rfl rfl ha) hα
+    (.fieldTupleOld (i := i) rfl (by simp [hi]) rfl rfl ha) hleaf
 
 theorem AccessCoherent.cons_field {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T : String} {n : Nat} {args vs : List Ty} {i : Nat} (hi : i < vs.length)
     (h : AccessCoherent D Δ Γ (.cons T n args vs)) (hl : Tys.ValidLifetimes Γ vs) :
     AccessCoherent D Δ Γ vs[i] := by
-  intro σ P Pi α p c f hlσ hs ha hα
+  intro σ P Pi leaf hlσ hs ha hleaf
   exact h (σ := .cons T n args (vs.set i σ))
     (BC.Ty.ValidLifetimes.ofUnfoldStep (coherent_live_set hl hlσ i))
     (.cons rfl rfl rfl (fun _ _ => .refl) (by simp)
       (coherent_shared_set hi hs))
-    (.fieldConsOld (f := i) rfl (by simp [hi]) rfl rfl ha) hα
+    (.fieldConsOld (f := i) rfl (by simp [hi]) rfl rfl ha) hleaf
+
+/-! Target-side combinators: the re-wrapping view is built from the lifetimes, promises and
+    sibling fields of a valid target view, so the source itself need not have valid
+    lifetimes. -/
+
+/-- `AccessCoherent.mutBorrow` at the lifetime and promise of a valid mutable-borrow view. -/
+theorem AccessCoherent.mutBorrow_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {a : Option Lifetime} {b : Lifetime} {p q c t : Ty}
+    (h : AccessCoherent D Δ Γ (.mutBorrow a p c)) (hge : LftGe Γ a (some b))
+    (hp : SharedSubtype D Δ Γ q p) (hl : (Ty.mutBorrow (some b) q t).ValidLifetimes Γ) :
+    AccessCoherent D Δ Γ c := by
+  intro σ P Pi leaf hlσ hs ha hleaf
+  exact h (σ := .mutBorrow (some b) q σ)
+    (BC.Ty.ValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hlσ⟩)
+    (.mutBorrow rfl rfl hge hp hs.of_empty_alpha)
+    (.derefMutBorrowOld rfl rfl rfl (.inr (.inl rfl)) ha) hleaf
+
+/-- `AccessCoherent.shrBorrow` at the lifetime of a valid shared-borrow view. -/
+theorem AccessCoherent.shrBorrow_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {a : Option Lifetime} {b : Lifetime} {c t : Ty}
+    (h : AccessCoherent D Δ Γ (.shrBorrow a c)) (hge : LftGe Γ a (some b))
+    (hl : (Ty.shrBorrow (some b) t).ValidLifetimes Γ) :
+    AccessCoherent D Δ Γ c := by
+  intro σ P Pi leaf hlσ hs ha hleaf
+  exact h (σ := .shrBorrow (some b) σ)
+    (BC.Ty.ValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hlσ⟩)
+    (.shrBorrow rfl rfl hge hs)
+    (.derefShrBorrowOld rfl rfl rfl (.inl rfl) ha) hleaf
+
+/-- The current of a reserved borrow whose reservation lifetime is dead: after activation it
+    is the current of a mutable borrow whose lifetime and future are valid. -/
+theorem AccessCoherent.resBorrow_current {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {source c f t : Ty} {α : Option Lifetime} {b : Lifetime}
+    (h : AccessCoherent D Δ Γ source) (hα : LftDead Γ α)
+    (hl : (Ty.mutBorrow (some b) f t).ValidLifetimes Γ)
+    (hrebuild : ∀ p', SharedSubtype D Δ Γ c p' →
+      SharedSubtype D Δ Γ source (.resBorrow α p' (some b) f)) :
+    AccessCoherent D Δ Γ c := by
+  intro σ P Pi leaf hlσ hs ha hleaf
+  exact h (σ := .mutBorrow (some b) f σ)
+    (BC.Ty.ValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.1, hl.unfoldStep.2.1, hlσ⟩)
+    (SubtypeM.trans (hrebuild σ hs)
+      (.resBorrowActivate (α := α) (β := some b) rfl rfl (by decide) hα))
+    (.derefMutBorrowOld rfl rfl rfl (.inr (.inl rfl)) ha) hleaf
+
+/-- `AccessCoherent.tuple_field` with the sibling fields of a valid tuple view. -/
+theorem AccessCoherent.tuple_field_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {vs ws : List Ty} {i : Nat} (hi : i < vs.length) (hlen : vs.length = ws.length)
+    (h : AccessCoherent D Δ Γ (.tuple vs))
+    (hf : ∀ j (hj : j < vs.length), SharedSubtype D Δ Γ vs[j] (ws[j]'(by omega)))
+    (hl : Tys.ValidLifetimes Γ ws) :
+    AccessCoherent D Δ Γ vs[i] := by
+  intro σ P Pi leaf hlσ hs ha hleaf
+  refine h (σ := .tuple (ws.set i σ))
+    (BC.Ty.ValidLifetimes.ofUnfoldStep (coherent_live_set hl hlσ i))
+    (.tuple rfl rfl (by simpa using hlen) ?_)
+    (.fieldTupleOld (i := i) rfl (by simp [← hlen, hi]) rfl rfl ha) hleaf
+  intro j hj
+  by_cases he : j = i
+  · subst j
+    simpa only [List.getElem_set_self] using hs
+  · simpa only [List.getElem_set, if_neg (Ne.symm he)] using hf j hj
+
+/-- A field of a constructor view of an access-coherent type, re-wrapped with the sibling
+    fields of a valid constructor view below the same source fields. -/
+theorem AccessCoherent.cons_field_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {source : Ty} {T : String} {n : Nat} {args : List Ty} {vs ws : List Ty} {i : Nat}
+    (hi : i < vs.length) (hlen : vs.length = ws.length)
+    (h : AccessCoherent D Δ Γ source)
+    (hrebuild : ∀ newFields (hlen' : vs.length = newFields.length),
+      (∀ j (hj : j < vs.length), SharedSubtype D Δ Γ vs[j] newFields[j]) →
+      SharedSubtype D Δ Γ source (.cons T n args newFields))
+    (hf : ∀ j (hj : j < vs.length), SharedSubtype D Δ Γ vs[j] (ws[j]'(by omega)))
+    (hl : Tys.ValidLifetimes Γ ws) :
+    AccessCoherent D Δ Γ vs[i] := by
+  intro σ P Pi leaf hlσ hs ha hleaf
+  refine h (σ := .cons T n args (ws.set i σ))
+    (BC.Ty.ValidLifetimes.ofUnfoldStep (coherent_live_set hl hlσ i))
+    (hrebuild _ (by simpa using hlen) ?_)
+    (.fieldConsOld (f := i) rfl (by simp [← hlen, hi]) rfl rfl ha) hleaf
+  intro j hj
+  by_cases he : j = i
+  · subst j
+    simpa only [List.getElem_set_self] using hs
+  · simpa only [List.getElem_set, if_neg (Ne.symm he)] using hf j hj
 
 end BorrowCheck.BC
 
@@ -255,19 +372,47 @@ theorem Env.WellFormedAndLive.no_live_reserved_empty_future
   BorrowCheck.LLBCA.no_live_reserved_empty_future hwf hacyc (Finset.empty_subset _) hr .empty hα hs
     (hs.closed hwf.declsWf (Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr))
 
+/-- No environment value has an empty set of variants as a shared view
+    (a corollary of `PlaceEval.normalize_variants_aux`). -/
+theorem Env.WellFormedAndLive.no_empty_variants_view
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    {ρ : Path} {v : Value} {T : String} {τs : List BC.Ty} {V : List (Option (List BC.Ty))}
+    (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ Γ v (.variants T τs V))
+    (hV : ∀ n, BC.Variants.lookup V n = none) : False := by
+  rcases PlaceEval.normalize_variants_aux Ω.loanSet.card hwf hacyc (Finset.empty_subset _)
+      (by simp) (Or.inl rfl) hr (PlaceEval.base (π := ρ) (k := .immut) rfl rfl) hs
+      (hwf.allLive_of_envRead hr) Env.ZeroReach.empty with
+    ⟨c, μs, -, -, -, -, -, hlk, -⟩ | ⟨c, μs, -, -, -, -, hlk, -⟩
+  · rw [hV c] at hlk
+    cases hlk
+  · rw [hV c] at hlk
+    cases hlk
+
 theorem Env.WellFormedAndLive.accessCoherent
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     {ρ : Path} {v : Value} {source : BC.Ty}
     (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ Γ v source) :
     BC.AccessCoherent D Δ.toBC Γ source := by
-  intro σ P Pi α p c f hl hview ha hα
+  intro σ P Pi leaf hl hview ha hleaf
   have hv := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr
   have hs' := SharedSubtypeVT.trans hwf.declsWf hv hs hview
   obtain ⟨out, π, hp, ht, hout⟩ := placeEval_shared_subtype hwf hacyc ha (.immut rfl rfl)
     v hs' P rfl σ rfl ρ ρ (hwf.allLive_of_envRead hr) hl hr
   obtain ⟨π', hr'⟩ := hp.envRead_output hr
-  exact hwf.no_live_reserved_empty_future hacyc hr' hα ht
+  rcases hleaf with ⟨α, p, c, f, rfl, hα⟩ | ⟨T, τs, V, rfl, hV⟩
+  · exact hwf.no_live_reserved_empty_future hacyc hr' hα ht
+  · exact hwf.no_empty_variants_view hacyc hr' ht hV
+
+/-- The shared views of environment values have no empty shared view. -/
+theorem Env.WellFormedAndLive.noEmptyView
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    {ρ : Path} {v : Value} {source : BC.Ty}
+    (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ Γ v source) :
+    BC.NoEmptyView D Δ.toBC Γ source :=
+  BC.AccessCoherent.noEmptyView (hwf.accessCoherent hacyc hr hs)
 
 end BorrowCheck.LLBCA
 

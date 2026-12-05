@@ -263,7 +263,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   (hH T_d hd m _ (List.getElem_mem (hlenf ▸ hk)))
       | variants T idx τs vs V =>
           obtain ⟨hnone, ⟨T_d, hd, hn, hV, -⟩, hvs⟩ := hwf
-          obtain ⟨-, ⟨T_d', hd', hτlen, hVlen, -, hlenF, -⟩, -⟩ :=
+          obtain ⟨-, ⟨T_d', hd', hτlen, hVlen, hlenF, -⟩, -⟩ :=
             BC.Ty.WellFormedL.variants_iff.mp hV.toL
           obtain rfl := hd.unique hd'
           rw [List.length_set] at hVlen

@@ -253,11 +253,9 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
         obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
         exact (hcompat j (by omega)).wf_fwd hD (hargs _ (List.getElem_mem (by omega)))
       have hlenvars : T_d.typeVars.length = τs'.length := by omega
-      have hVwfOf : (∃ m, BC.Variants.lookup V' m ≠ none) →
-          (BC.Ty.variants T τs' V').WellFormed D Δ.toBC := by
-        intro hne
+      have hVwf₀ : (BC.Ty.variants T τs' V').WellFormed D Δ.toBC := by
         refine .variants rfl (fun j hj => hτsWf' _ (List.getElem_mem hj)) hd hlenvars
-          hV'len.symm hne rfl (fun m μs hm => (hlens m μs hm).symm) hcompats ?_
+          hV'len.symm rfl (fun m μs hm => (hlens m μs hm).symm) hcompats ?_
         intro m μs hm l hl
         have hl' : l < (T_d.ctor m).fields.length := hlens m μs hm ▸ hl
         have hkf : l < (T_d.fieldTypes m T_d.emptyLftArgs τs').length := by
@@ -266,13 +264,8 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
         rw [BC.TypeDecl.getElem_fieldTypes hkf] at hW
         exact (hcompats m μs hm l hl hl').wf_fwd hD hW
       have hVwf : (BC.Ty.variants T τs'
-          (V'.set n (some (T_d.fieldTypes n T_d.emptyLftArgs τs')))).WellFormed D Δ.toBC := by
-        by_cases hne : ∃ m, BC.Variants.lookup V' m ≠ none
-        · exact (hVwfOf hne).variants_set_decl hD hd hn
-        · refine BC.Ty.WellFormed.variants_singleton_decl hD hd hlenvars hτsWf' hV'len.symm
-            (fun m => ?_) hn
-          by_contra hm
-          exact hne ⟨m, hm⟩
+          (V'.set n (some (T_d.fieldTypes n T_d.emptyLftArgs τs')))).WellFormed D Δ.toBC :=
+        hVwf₀.variants_set_decl hD hd hn
       obtain ⟨hh', hcl'⟩ := hVwf.variants_header hd
       have hh : (BC.Ty.adt T ((αs?.getD (List.replicate T_d.lifetimes.length none)).map
           BC.LftVar.ofOpt) τs).WellFormedL D Δ.toBC := by

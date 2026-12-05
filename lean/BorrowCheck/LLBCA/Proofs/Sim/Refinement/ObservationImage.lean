@@ -253,7 +253,7 @@ theorem SharedSubtype.preserves_promiseField
       intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih _
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case variants =>
-      intro Γ _ v w T td ts ts' V V' σ hv hw hd hlenτ hlt hc hlen hlen' _ hpres hlens hs hσ hnl
+      intro Γ _ v w T td ts ts' V V' σ hv hw hd hlenτ hlt hc hlen hlen' hpres hlens hs hσ hnl
         hcm ih
       exact promiseFieldBelow_none (by simp only [hw, promiseField])
   case consVariants =>
@@ -263,7 +263,7 @@ theorem SharedSubtype.preserves_promiseField
       intro Γ _ v w T td k ts ts' υs υs' V hv hw hd hlen hlenτ hc hlk hnone hlenυ hs ih
       exact promiseFieldBelow_none (by simp only [hw, promiseField])
   case variantsAdt =>
-      intro Γ _ v w T td αs' ts ts' V σ hv hw hd hla hlenτ hlt hc hlen _ hσ hlens hs ih
+      intro Γ _ v w T td αs' ts ts' V σ hv hw hd hla hlenτ hlt hc hlen hσ hlens hs ih
       exact promiseFieldBelow_none (by simp only [hw, promiseField])
   case mutBorrowDeadRight =>
       intro Γ _ v₀ v₁ α τ_0 τ_p τ_c _ hw hd _ _ _

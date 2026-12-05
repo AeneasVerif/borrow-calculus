@@ -332,26 +332,6 @@ theorem Variants.lookup_map_optMap_eq_none {f : Ty → Ty} {V : List (Option (Li
     Variants.lookup (V.map (Option.map (List.map f))) n = none ↔ Variants.lookup V n = none := by
   rw [Variants.lookup_map_optMap, Option.map_eq_none_iff]
 
-/-- A set of variants with a present variant keeps one under a map of its fields. -/
-theorem Variants.exists_ne_none_map_optMap {f : Ty → Ty} {V : List (Option (List Ty))}
-    (h : ∃ n, Variants.lookup V n ≠ none) :
-    ∃ n, Variants.lookup (V.map (Option.map (List.map f))) n ≠ none := by
-  obtain ⟨n, hn⟩ := h
-  exact ⟨n, fun h' => hn (Variants.lookup_map_optMap_eq_none.mp h')⟩
-
-/-- An empty set of variants is fixed by any map of its fields. -/
-theorem Variants.map_optMap_eq_self_of_empty {f : Ty → Ty} {V : List (Option (List Ty))}
-    (h : ¬ ∃ n, Variants.lookup V n ≠ none) :
-    V.map (Option.map (List.map f)) = V := by
-  conv_rhs => rw [← List.map_id V]
-  apply List.map_congr_left
-  intro x hx
-  cases x with
-  | none => rfl
-  | some υs =>
-      obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hx
-      exact absurd ⟨n, by simp [hn]⟩ h
-
 /-- Two sets of variants with the same length and the same variants are equal. -/
 theorem Variants.ext_lookup {V W : List (Option (List Ty))} (hlen : V.length = W.length)
     (h : ∀ n, Variants.lookup V n = Variants.lookup W n) : V = W := by
@@ -359,33 +339,6 @@ theorem Variants.ext_lookup {V W : List (Option (List Ty))} (hlen : V.length = W
   have := h n
   simpa only [Variants.lookup, List.getElem?_eq_getElem h₁, List.getElem?_eq_getElem h₂,
     Option.join_some] using this
-
-/-- Two empty sets of variants with the same number of entries are equal. -/
-theorem Variants.eq_of_empty {V W : List (Option (List Ty))} (hlen : V.length = W.length)
-    (hnone : ∀ n, Variants.lookup V n = none ↔ Variants.lookup W n = none)
-    (hne : ¬ ∃ n, Variants.lookup V n ≠ none) : V = W := by
-  refine Variants.ext_lookup hlen fun n => ?_
-  have hV : Variants.lookup V n = none := by
-    by_contra h
-    exact hne ⟨n, h⟩
-  rw [hV, (hnone n).mp hV]
-
-/-- Non-emptiness transfers between sets of variants with the same absent entries. -/
-theorem Variants.exists_ne_none_of_none_iff {V W : List (Option (List Ty))}
-    (hnone : ∀ n, Variants.lookup V n = none ↔ Variants.lookup W n = none)
-    (h : ∃ n, Variants.lookup V n ≠ none) : ∃ n, Variants.lookup W n ≠ none := by
-  obtain ⟨n, hn⟩ := h
-  exact ⟨n, fun e => hn ((hnone n).mpr e)⟩
-
-/-- Non-emptiness transfers between two sets of variants with the same image under a map. -/
-theorem Variants.exists_ne_none_of_map_eq {f : Ty → Ty} {V V' : List (Option (List Ty))}
-    (h : V.map (Option.map (List.map f)) = V'.map (Option.map (List.map f)))
-    (hne : ∃ n, Variants.lookup V n ≠ none) : ∃ n, Variants.lookup V' n ≠ none := by
-  obtain ⟨n, hn⟩ := hne
-  refine ⟨n, fun h' => hn ?_⟩
-  have := congrArg (fun W => Variants.lookup W n) h
-  simp only [Variants.lookup_map_optMap, h', Option.map_none] at this
-  exact Option.map_eq_none_iff.mp this
 
 /-! ### Normal forms of the clauses on sets of variants -/
 

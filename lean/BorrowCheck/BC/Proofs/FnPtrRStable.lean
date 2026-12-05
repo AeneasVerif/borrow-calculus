@@ -725,19 +725,19 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
     simp only [Ty.mapOptLifetimes]
     exact .ifThenElse rfl rfl (ih₀ hm γ hγ Α' hw.2.1 hw'.2.1) (ih₁ hm γ hγ Α' hw.2.2 hw'.2.2)
   case variants =>
-    intro Γ Α m v₀ v₁ T T_d τs τs' V V' σ h₀ h₁ hd hlenτ harity hargs hV hV' hne hnone hlenυ _ hσd
+    intro Γ Α m v₀ v₁ T T_d τs τs' V V' σ h₀ h₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσd
       hlen' _ ih hm γ hγ Α' hw hw'
     subst h₀ h₁ hσd hm
     obtain ⟨hwτ, hwυ⟩ := hw.variants_inv
     obtain ⟨hwτ', hwυ'⟩ := hw'.variants_inv
     have hwg := Ty.WellFormed.iff_closed_L.mp (hw'.mapOptR hD (Γ.replaceDead γ))
     rw [Ty.mapOptLifetimes_variants] at hwg
-    obtain ⟨-, ⟨T_d', hd', -, -, -, -, hcg⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hwg.2
+    obtain ⟨-, ⟨T_d', hd', -, -, -, hcg⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hwg.2
     obtain rfl := hd.unique hd'
     rw [Ty.mapOptLifetimes_variants, Ty.mapOptLifetimes_variants]
     refine .variants rfl rfl hd (by simpa using hlenτ) (by simpa using harity)
       (fun j hj => ?_) (by simpa using hV) (by simpa using hV')
-      (Variants.exists_ne_none_map_optMap hne) (fun n hn => ?_)
+      (fun n hn => ?_)
       (fun n υs υs' h => ?_) (fun n υs υs' h k hk hk' => ?_) rfl (fun n υs' h => ?_)
       (fun n υs' h k hk hk' => hcg n υs' h.2 k hk hk')
     · rw [List.length_map] at hj
@@ -792,7 +792,7 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
       simpa only [List.getElem_map] using ih k hk hm γ hγ Α' (hwυ n υs hn k hk)
         (hwυ' _ (List.getElem_mem (hlenυ ▸ hk)))
   case variantsAdt =>
-    intro Γ Α m v₀ v₁ T T_d αs' τs τs' V σ h₀ h₁ hd hα hlenτ harity hargs hV hne hσd hlen _ ih
+    intro Γ Α m v₀ v₁ T T_d αs' τs τs' V σ h₀ h₁ hd hα hlenτ harity hargs hV hσd hlen _ ih
       hm γ hγ Α' hw hw'
     subst h₀ h₁ hσd hm
     obtain ⟨hwτ, hwυ⟩ := hw.variants_inv
@@ -800,7 +800,7 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
     rw [Ty.mapOptLifetimes_variants, Ty.mapOptLifetimes_adt_ofOpt]
     refine .variantsAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
       (by simpa using harity) (fun j hj => ?_) (by simpa using hV)
-      (Variants.exists_ne_none_map_optMap hne) rfl (fun n υs h => ?_)
+      rfl (fun n υs h => ?_)
       (fun n υs h k hk hk' => ?_)
     · rw [List.length_map] at hj
       simpa only [List.getElem_map] using

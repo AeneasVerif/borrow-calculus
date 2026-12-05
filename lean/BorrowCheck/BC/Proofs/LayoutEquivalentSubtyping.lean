@@ -319,14 +319,14 @@ theorem Compat.openLft' {D : DeclCtx} (hD : D.WellFormed) {a b : Ty} (h : Compat
       intro k βs
       simp only [Ty.open]
       exact .ifThenElse rfl (ih₀ k βs) (ih₁ k βs)
-  | @variantsAdt _ _ T T_d αs' τs τs' V σ he₀ he₁ hd hlα hlenτ harity _ hV hne hσ hlenυ _ iht ihυ =>
+  | @variantsAdt _ _ T T_d αs' τs τs' V σ he₀ he₁ hd hlα hlenτ harity _ hV hσ hlenυ _ iht ihυ =>
       subst he₀; subst he₁; subst hσ
       intro k βs
       rw [Ty.open_variants]
       simp only [Ty.open, LftVar.map_bind_openLft_map_ofOpt]
       refine .variantsAdt rfl rfl hd (by simpa using hlα) (by simpa using hlenτ)
         (by simpa using harity) (fun j hj => ?_) (by simpa using hV)
-        (Variants.exists_ne_none_map_optMap hne) rfl ?_ ?_
+        rfl ?_ ?_
       · simp only [List.getElem_map]
         exact iht j (by simpa using hj) k βs
       · intro n υs hn
@@ -1301,8 +1301,8 @@ private theorem Ty.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Ty}
       have hc := hlc
       have hc' := hlc'
       simp only [Ty.ClosedIn, Variants.closedIn_iff_tys, Tys.LC_iff] at hc hc'
-      obtain ⟨-, ⟨T_d, hd, harity, hVc, hne, -, -⟩, hυw⟩ := Ty.WellFormedL.variants_iff.mp hw
-      obtain ⟨-, ⟨T_d', hd', harity', hVc', hne', -, -⟩, hυw'⟩ :=
+      obtain ⟨-, ⟨T_d, hd, harity, hVc, -, -⟩, hυw⟩ := Ty.WellFormedL.variants_iff.mp hw
+      obtain ⟨-, ⟨T_d', hd', harity', hVc', -, -⟩, hυw'⟩ :=
         Ty.WellFormedL.variants_iff.mp hw'
       have hb : ∀ n υs, Variants.lookup V n = some υs → ∀ k (hk : k < υs.length),
           υs[k].nodes ≤ N := fun n υs hn k hk => by
@@ -1318,14 +1318,14 @@ private theorem Ty.LayoutEquivalent.subtypeRec_aux {D : DeclCtx} {v w : Ty}
           (hυw υs (Variants.lookup_mem h) _ (List.getElem_mem hk))
           (hυw' υs' (Variants.lookup_mem h') _ (List.getElem_mem hk'))
       constructor
-      · exact .variants rfl rfl hd' hlenτ harity'.symm hτ hV hVc'.symm hne
+      · exact .variants rfl rfl hd' hlenτ harity'.symm hτ hV hVc'.symm
           (fun n h h' => h ((hnone n).mpr h'))
           (fun n υs υs' hh => hlenυ n υs υs' hh.1 hh.2)
           (fun n υs υs' hh k hk hk' => (hih n υs υs' hh.1 hh.2 k hk hk').1) rfl
           (fun n υs' hh => absurd hh.2 (by rw [(hnone n).mp hh.1]; simp))
           (fun n υs' hh => absurd hh.2 (by rw [(hnone n).mp hh.1]; simp))
       · exact .variants rfl rfl hd hlenτ.symm harity.symm (fun i hi => (hτ i (by omega)).symm)
-          hV.symm hVc.symm hne' (fun n h h' => h ((hnone n).mp h'))
+          hV.symm hVc.symm (fun n h h' => h ((hnone n).mp h'))
           (fun n υs' υs hh => (hlenυ n υs υs' hh.2 hh.1).symm)
           (fun n υs' υs hh k hk hk' => (hih n υs υs' hh.2 hh.1 k hk' hk).2) rfl
           (fun n υs hh => absurd hh.2 (by rw [(hnone n).mpr hh.1]; simp))

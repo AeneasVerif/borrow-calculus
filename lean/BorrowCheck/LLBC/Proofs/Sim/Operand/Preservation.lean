@@ -503,8 +503,7 @@ private theorem variants_set_compat {D : BC.DeclCtx} {δ : BC.TyVarCtx} {T : Str
   case neg =>
     rw [List.set_eq_of_length_le (by omega), List.set_eq_of_length_le (by omega)]
     exact .refl
-  refine (BC.Compat.variants_of_fields hw (by simp) (fun m υs h => ?_)
-    (BC.Variants.exists_ne_none_set hnV)).symm
+  refine (BC.Compat.variants_of_fields hw (by simp) (fun m υs h => ?_)).symm
   by_cases hm : m = n
   · subst hm
     have hn : m < V.length := by simpa using BC.Variants.lt_length_of_lookup h

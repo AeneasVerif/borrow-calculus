@@ -1453,7 +1453,7 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       (ssan hD hc hwc hwc') (ssan hD hf hwf hwf') (fun _ _ _ _ => ihc hwc hwc' (by lcv_close) (by lcv_close))
       (fun _ _ _ _ => ihf hwf hwf' (by lcv_close) (by lcv_close)) hws hws' hls hls'
   case sVariants =>
-    intro Γ Α v w T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hne hnone hlenυ hυ hσ
+    intro Γ Α v w T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hnone hlenυ hυ hσ
       hlen'
       hcomp ih hw hw' hcl₀ hcl₁
     subst he₀ he₁ hσ
@@ -1461,7 +1461,7 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
     simp only [Ty.sanitize_variants] at hws hws' hls hls' ⊢
     refine m_sVariants (Α := Α) rfl rfl hd (by simpa using hlenτ) (by simpa using harity)
       (fun j hj => ?_) (by simpa using hV) (by simpa using hV')
-      (Variants.exists_ne_none_map_optMap hne) (fun n hn => ?_)
+      (fun n hn => ?_)
       (fun n υs υs' h => ?_) (fun n υs υs' h k hk hk' => ?_) rfl (fun n υs' h => ?_)
       (fun n υs' h k hk hk' => ?_) (fun n υs υs' h k hk hk' => ?_) hws hws' hls hls'
     · simp only [List.length_map] at hj
@@ -1534,7 +1534,7 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       exact fun _ _ _ _ => ih k hk (wlV hw hn hk) (hww _ (List.getElem_mem (hlenυ ▸ hk)))
         (clV hcl₀ hn hk) (by lcv_close)
   case sVariantsAdt =>
-    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hne hσ hlen hυ ih hw hw'
+    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hσ hlen hυ ih hw hw'
       hcl₀ hcl₁
     subst he₀ he₁ hσ
     have hfield : ∀ n k (hk' : k < (T_d.ctor n).fields.length),
@@ -1551,7 +1551,7 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
     simp only [Ty.sanitize, LftVar.map_sanitize_ofOpt] at hws' hls' ⊢
     refine m_sVariantsAdt (Α := Α) rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
       (by simpa using harity) (fun j hj => ?_) (by simpa using hV)
-      (Variants.exists_ne_none_map_optMap hne) rfl (fun n υs h => ?_)
+      rfl (fun n υs h => ?_)
       (fun n υs h k hk hk' => ?_) (fun n υs h k hk hk' => ?_) hws hws' hls hls'
     · simp only [List.length_map] at hj
       simp only [List.getElem_map]
@@ -1570,7 +1570,7 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       exact fun _ _ _ _ => ih n υs₀ h₀ k hk hk' (wlV hw h₀ hk) (hfield n k hk').1
         (clV hcl₀ h₀ hk) (hfield n k hk').2
   case variants =>
-    intro Γ Α v w T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hne hnone hlenυ hυ hσ
+    intro Γ Α v w T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hnone hlenυ hυ hσ
       hlen'
       hcomp ih hw hw' hcl₀ hcl₁
     subst he₀ he₁ hσ
@@ -1578,7 +1578,7 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
     simp only [Ty.sanitize_variants] at hws hws' hls hls' ⊢
     refine m_variants (Α := Α) rfl rfl hd (by simpa using hlenτ) (by simpa using harity)
       (fun j hj => ?_) (by simpa using hV) (by simpa using hV')
-      (Variants.exists_ne_none_map_optMap hne) (fun n hn => ?_)
+      (fun n hn => ?_)
       (fun n υs υs' h => ?_) (fun n υs υs' h k hk hk' => ?_) rfl (fun n υs' h => ?_)
       (fun n υs' h k hk hk' => ?_) (fun n υs υs' h k hk hk' => ?_) hws hws' hls hls'
     · simp only [List.length_map] at hj
@@ -1651,7 +1651,7 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       exact fun _ _ _ _ => ih k hk (wlV hw hn hk) (hww _ (List.getElem_mem (hlenυ ▸ hk)))
         (clV hcl₀ hn hk) (by lcv_close)
   case variantsAdt =>
-    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hne hσ hlen hυ ih hw hw'
+    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hσ hlen hυ ih hw hw'
       hcl₀ hcl₁
     subst he₀ he₁ hσ
     have hfield : ∀ n k (hk' : k < (T_d.ctor n).fields.length),
@@ -1668,7 +1668,7 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
     simp only [Ty.sanitize, LftVar.map_sanitize_ofOpt] at hws' hls' ⊢
     refine m_variantsAdt (Α := Α) rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
       (by simpa using harity) (fun j hj => ?_) (by simpa using hV)
-      (Variants.exists_ne_none_map_optMap hne) rfl (fun n υs h => ?_)
+      rfl (fun n υs h => ?_)
       (fun n υs h k hk hk' => ?_) (fun n υs h k hk hk' => ?_) hws hws' hls hls'
     · simp only [List.length_map] at hj
       simp only [List.getElem_map]
@@ -1687,7 +1687,7 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       exact fun _ _ _ _ => ih n υs₀ h₀ k hk hk' (wlV hw h₀ hk) (hfield n k hk').1
         (clV hcl₀ h₀ hk) (hfield n k hk').2
   case fnVariants =>
-    intro Γ Α v w T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hne hnone hlenυ hυ hσ
+    intro Γ Α v w T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hnone hlenυ hυ hσ
       hlen'
       hcomp ih hw hw' hcl₀ hcl₁
     subst he₀ he₁ hσ
@@ -1695,7 +1695,7 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
     simp only [Ty.sanitize_variants] at hws hws' hls hls' ⊢
     refine m_fnVariants (Α := Α) rfl rfl hd (by simpa using hlenτ) (by simpa using harity)
       (fun j hj => ?_) (by simpa using hV) (by simpa using hV')
-      (Variants.exists_ne_none_map_optMap hne) (fun n hn => ?_)
+      (fun n hn => ?_)
       (fun n υs υs' h => ?_) (fun n υs υs' h k hk hk' => ?_) rfl (fun n υs' h => ?_)
       (fun n υs' h k hk hk' => ?_) (fun n υs υs' h k hk hk' => ?_) hws hws' hls hls'
     · simp only [List.length_map] at hj
@@ -1768,7 +1768,7 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       exact fun _ _ _ _ => ih k hk (wlV hw hn hk) (hww _ (List.getElem_mem (hlenυ ▸ hk)))
         (clV hcl₀ hn hk) (by lcv_close)
   case fnVariantsAdt =>
-    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hne hσ hlen hυ ih hw hw'
+    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hσ hlen hυ ih hw hw'
       hcl₀ hcl₁
     subst he₀ he₁ hσ
     have hfield : ∀ n k (hk' : k < (T_d.ctor n).fields.length),
@@ -1785,7 +1785,7 @@ theorem subtypeBlock_closedRecD {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
     simp only [Ty.sanitize, LftVar.map_sanitize_ofOpt] at hws' hls' ⊢
     refine m_fnVariantsAdt (Α := Α) rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
       (by simpa using harity) (fun j hj => ?_) (by simpa using hV)
-      (Variants.exists_ne_none_map_optMap hne) rfl (fun n υs h => ?_)
+      rfl (fun n υs h => ?_)
       (fun n υs h k hk hk' => ?_) (fun n υs h k hk hk' => ?_) hws hws' hls hls'
     · simp only [List.length_map] at hj
       simp only [List.getElem_map]

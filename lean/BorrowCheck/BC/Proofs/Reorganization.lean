@@ -774,17 +774,16 @@ theorem variantsEnd_wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx}
   have fwd : (Ty.variants T τs V).WellFormedL D Δ →
       Compat D (.variants T τs V) (.variants T τs' V') := by
     intro hw
-    obtain ⟨hargs, ⟨T_d, hd, harity, hVc, hne, hlenF, hcomp⟩, hυwf⟩ :=
+    obtain ⟨hargs, ⟨T_d, hd, harity, hVc, hlenF, hcomp⟩, hυwf⟩ :=
       Ty.WellFormedL.variants_iff.mp hw
-    have hne' := Variants.exists_ne_none_of_none_iff hnone hne
     apply Compat.trans (τ'' := .adt T (T_d.emptyLftArgs.map LftVar.ofOpt) τs')
     · exact .variantsAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) hlenτ (by omega) hτ
-        hVc.symm hne rfl (fun n υs hn => (hlenF n υs hn).symm)
+        hVc.symm rfl (fun n υs hn => (hlenF n υs hn).symm)
         (fun n υs hn k hk hk' =>
           (hcomp n υs hn k hk hk').symm.trans (hFF hd harity hargs n k hk'))
     · apply Compat.symm
       refine .variantsAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) rfl (by omega)
-        (fun _ _ => .refl) (by omega) hne' rfl ?_ ?_
+        (fun _ _ => .refl) (by omega) rfl ?_ ?_
       · intro n υs' hn'
         obtain ⟨υs, hn⟩ := hsome' n υs' hn'
         rw [← hlenυ n υs υs' ⟨hn, hn'⟩]
@@ -798,12 +797,11 @@ theorem variantsEnd_wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx}
   have bwd : (Ty.variants T τs' V').WellFormedL D Δ →
       Compat D (.variants T τs V) (.variants T τs' V') := by
     intro hw
-    obtain ⟨-, ⟨T_d, hd, harity, hVc, hne', hlenF, hcomp⟩, hυwf⟩ :=
+    obtain ⟨-, ⟨T_d, hd, harity, hVc, hlenF, hcomp⟩, hυwf⟩ :=
       Ty.WellFormedL.variants_iff.mp hw
-    have hne := Variants.exists_ne_none_of_none_iff (fun n => (hnone n).symm) hne'
     apply Compat.trans (τ'' := .adt T (T_d.emptyLftArgs.map LftVar.ofOpt) τs')
     · refine .variantsAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) hlenτ harity.symm hτ
-        (by omega) hne rfl ?_ ?_
+        (by omega) rfl ?_ ?_
       · intro n υs hn
         obtain ⟨υs', hn'⟩ := hsome n υs hn
         rw [hlenυ n υs υs' ⟨hn, hn'⟩]
@@ -815,7 +813,7 @@ theorem variantsEnd_wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx}
         have hih := ih n υs υs' ⟨hn, hn'⟩ k hk hk₁
         exact (hih.2 (hih.1.mpr hwk')).trans (hcomp n υs' hn' k hk₁ hk').symm
     · exact Compat.symm (.variantsAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) rfl
-        harity.symm (fun _ _ => .refl) hVc.symm hne' rfl (fun n υs hn => (hlenF n υs hn).symm)
+        harity.symm (fun _ _ => .refl) hVc.symm rfl (fun n υs hn => (hlenF n υs hn).symm)
         (fun n υs hn k hk hk' => (hcomp n υs hn k hk hk').symm))
   exact ⟨⟨fun hw => (Compat.wellFormedL_iff hD (fwd hw) hc).mp hw,
     fun hw => (Compat.wellFormedL_iff hD (bwd hw) hc).mpr hw⟩, fwd⟩

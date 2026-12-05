@@ -486,6 +486,15 @@ private theorem _root_.BorrowCheck.BC.Ty.MatchTarget.refines {D : BC.DeclCtx} {T
   · exact BC.ConstructorRefines.fold hT hc
   · exact BC.ConstructorRefines.variants_refl hlk
 
+/-- The constructor refinement of a match target refines no reservation view. -/
+private theorem _root_.BorrowCheck.BC.Ty.MatchTarget.refines_resStable {D : BC.DeclCtx}
+    {Γ : BC.LftCtx} {T : String} {T_d : BC.TypeDecl} {c : Nat} {τ_p τ_n : BC.Ty}
+    (htgt : BC.Ty.MatchTarget T T_d c τ_p τ_n) (hT : D.HasTypeDecl T T_d) :
+    BC.ResStable D Γ τ_p τ_n := by
+  rcases htgt with ⟨αs, τs, rfl, rfl⟩ | ⟨τs, W, υs, rfl, hlk, rfl⟩
+  · exact BC.ResStable.fold hT
+  · exact BC.ResStable.variants_refl hlk
+
 /-- Base case of the shared match preparation: the leaf is exposed to its constructor,
     and the write is pulled back to a constructor refinement of the initial view. -/
 private theorem shared_access_preparation_target_base
@@ -520,12 +529,12 @@ private theorem shared_access_preparation_target_base
   cases hr'.det hr₁
   have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
     simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
-  obtain ⟨η, hctor, hv, ht⟩ := hold.constructor_pullback
-    hwf₁ hr₁ hw hl₀ hl ((hsub.closed_iff hwf.declsWf).mp hw.closed) hsub
-    (htgt.refines hT hc) hcons
+  obtain ⟨η, hctor, hres, hv, ht⟩ := hold.constructor_pullback
+    hwf₁ hi.borrowDepAcyclic hr₁ hw hl₀ hl ((hsub.closed_iff hwf.declsWf).mp hw.closed) hsub
+    (htgt.refines hT hc) (htgt.refines_resStable hT) hcons
   obtain ⟨hvalid, hfrozen⟩ := hctor.initial_supportRec hwf.declsWf hw
   exact ⟨Ω₁, w, η, hprep, hr₁, hv, hctor.sharedSubtypeRec hwf.declsWf hwF,
-    ht, hvalid, hfrozen, .legacy hctor⟩
+    ht, hvalid, hfrozen, .legacy hctor hres⟩
 
 /-- A set of variants below a constructor view `σ`: its only variant is the one of
     that constructor, and the value is seen at that variant's constructor view, a
@@ -535,7 +544,7 @@ private theorem variants_below_cons_view
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {pre : Path} {v : Value}
     {T' rootT : String} {rootN : Nat} {τs' currentτs currentFields : List BC.Ty}
     {V' : List (Option (List BC.Ty))}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hr : EnvRead Ω pre v)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hr : EnvRead Ω pre v)
     (hview : SharedSubtypeVT D Δ Γ v (.variants T' τs' V'))
     (hw : (BC.Ty.variants T' τs' V').WellFormedV D Δ.toBC)
     (hwF : (BC.Ty.variants T' τs' V').WellFormed D Δ.toBC)
@@ -550,8 +559,10 @@ private theorem variants_below_cons_view
         BCValueAllFrozenDeep Γ' (.cons T' rootN τs' fs)) ∧
       SharedSubtypeVT D Δ Γ v (.cons T' rootN τs' fs) := by
   obtain ⟨hT', hargs, hnone, hfields⟩ := hsub.variants_cons_components hwf.declsWf hwF
-  obtain ⟨m, hm⟩ : (BC.Ty.variants T' τs' V').InhabitedHead :=
-    BC.SubtypeM.inhabitedHead_target hsub trivial
+  obtain ⟨m, hm⟩ : ∃ m, BC.Variants.lookup V' m ≠ none := by
+    by_contra hall
+    simp only [ne_eq, not_exists, not_not] at hall
+    exact hwf.no_empty_variants_view hacyc hr hview hall
   obtain rfl : m = rootN := by
     by_contra hne
     exact hm (hnone m hne)
@@ -562,7 +573,7 @@ private theorem variants_below_cons_view
       (fun _ _ => .refl)
   have hctor := BC.ConstructorRefines.variants_refl (D := D) (T := T') (τs := τs') hfs
   obtain ⟨hvalid, hfrozen⟩ := hctor.initial_supportRec hwf.declsWf hw
-  exact ⟨fs, hT', hargs, hfields fs hfs, .legacy hctor, hvalid, hfrozen,
+  exact ⟨fs, hT', hargs, hfields fs hfs, .legacy hctor (.variants_refl hfs), hvalid, hfrozen,
     SharedSubtypeVT.trans hwf.declsWf
       (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hview hsingle⟩
 
@@ -1998,7 +2009,7 @@ private theorem shared_access_preparation_fuel_supported
         cases τ₀ with
         | variants T' τs' V' =>
             obtain ⟨fs, rfl, hargs, hfields, hctorBase, hvalid, hfrozen, hvcons⟩ :=
-              variants_below_cons_view hwf hr hview hw hwF hsub
+              variants_below_cons_view hwf hinv.borrowDepAcyclic hr hview hw hwF hsub
             exact run hargs.length_eq
               (fun j hj => hargs.get hj (by simpa only [hargs.length_eq] using hj))
               hfields.length_eq
@@ -2035,7 +2046,7 @@ private theorem shared_access_preparation_fuel_supported
               (fun j hj => hargs.get hj (by simpa only [hargs.length_eq] using hj))
               hfields.length_eq
               (fun j hj => hfields.get hj (by simpa only [hfields.length_eq] using hj))
-              (.legacy (BC.ConstructorRefines.fold hd hidx)) hlift
+              (.legacy (BC.ConstructorRefines.fold hd hidx) (BC.ResStable.fold hd)) hlift
               (fun Γ' h => h.constructor hwf.declsWf hd hidx hw.toL) hvcons
         | mutLoan α inner =>
             obtain ⟨α, rfl⟩ := BC.LftVar.exists_monadLift_of_closed hw.1.1
@@ -2092,6 +2103,7 @@ private theorem shared_access_preparation_fuel_supported
                   (.mutLoanDeadLeftOld rfl rfl (by decide)
                     (by simpa only [BC.LftVar.toFree?_monadLift] using hd) (.refl)))
             have hs := hsub.resLoan_cons_future hwf.declsWf hwF
+              (hwf.noEmptyView hinv.borrowDepAcyclic hr hview)
             have hvb := SharedSubtypeVT.trans hwf.declsWf
               (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf) hview hn
             obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=

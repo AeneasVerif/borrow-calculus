@@ -664,7 +664,7 @@ theorem SubtypeM.copyableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ
       subst he₀; subst he₁
       exact hc
   case variants =>
-      intro Γ₀ _ _ _ _ T T_d τs τs' V V' σ he₀ he₁ _ _ _ _ _ _ _ hnone hlenυ hυ _ _ _ _ _ hc
+      intro Γ₀ _ _ _ _ T T_d τs τs' V V' σ he₀ he₁ _ _ _ _ _ _ hnone hlenυ hυ _ _ _ _ _ hc
       subst he₀ he₁
       simp only [Ty.CopyableD] at hc ⊢
       intro υs hυs υ hmem
@@ -690,7 +690,7 @@ theorem SubtypeM.copyableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ
       exact Ty.CopyableBelow.of_sharedSubtype (hυ k hk).toSharedAny
         (hc _ (List.getElem_mem (by omega)))
   case variantsAdt =>
-      intro Γ₀ _ _ _ _ T T_d αs' τs τs' V σ he₀ he₁ hd _ _ _ _ _ _ hσ hlen hυ _ _ hc
+      intro Γ₀ _ _ _ _ T T_d αs' τs τs' V σ he₀ he₁ hd _ _ _ _ _ hσ hlen hυ _ _ hc
       subst he₀ he₁ hσ
       obtain ⟨T_d', αs₀, hd', hαs, hfields⟩ := hc
       obtain rfl := hd.unique hd'

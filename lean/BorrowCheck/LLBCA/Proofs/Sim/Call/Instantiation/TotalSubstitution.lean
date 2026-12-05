@@ -782,7 +782,7 @@ private theorem compat_subst_closed {D : BC.DeclCtx} {σ : BC.RenSubst}
       · intro k hk
         simp only [List.getElem_map]
         exact ih k (by simpa using hk) (hfieldsSource.get k (by simpa using hk))
-  | @variantsAdt _ _ T U_d as' ts ts' V σ' hv₀ hv₁ hd hlenα hlenτ harity _ hV hne hf hlenυ _ ihargs
+  | @variantsAdt _ _ T U_d as' ts ts' V σ' hv₀ hv₁ hd hlenα hlenτ harity _ hV hf hlenυ _ ihargs
       ih =>
       subst hv₀; subst hv₁; subst hf
       intro ha
@@ -793,7 +793,7 @@ private theorem compat_subst_closed {D : BC.DeclCtx} {σ : BC.RenSubst}
       have hlenτ' : U_d.typeVars.length ≤ ts'.length := by omega
       refine .variantsAdt rfl rfl hd (by simpa using hlenα) (by simpa using hlenτ)
         (by simpa using harity) ?_ (by simpa using hV)
-        (BC.Variants.exists_ne_none_map_optMap hne) rfl ?_ ?_
+        rfl ?_ ?_
       · intro j hj
         simp only [List.getElem_map]
         exact ihargs j (by simpa using hj) (hargsSource.get j (by simpa using hj))
@@ -945,13 +945,13 @@ private theorem value_subst_wellFormedLayout_closed {D : BC.DeclCtx} {δ δ' : B
           (hfields _ (List.getElem_mem hk₁)).toL).arityOk hc
       · obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
         exact ihf u hu
-  | @variants _ T τs V T_d he _ hd hτ hV hne hlenF hfields hus iha ihV =>
+  | @variants _ T τs V T_d he _ hd hτ hV hlenF hfields hus iha ihV =>
       subst he
       rw [BC.Ty.subst_variants]
       have hempty : T_d.emptyLftArgs.map (Option.map σ.lft) = T_d.emptyLftArgs := by
         simp [BC.TypeDecl.emptyLftArgs]
       refine .variants rfl (fun t ht => ?_) hd (by simpa using hτ) (by simpa using hV)
-        (BC.Variants.exists_ne_none_map_optMap hne) ?_ ?_ ?_
+        ?_ ?_ ?_
       · obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
         exact iha u hu
       · intro n υs hn

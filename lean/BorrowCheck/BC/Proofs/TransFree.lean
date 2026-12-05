@@ -8062,7 +8062,7 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
     | fIfThenElse | fVariants =>
       intros; intros; trivial
   case variants =>
-      intro Γ₀ Α₀ v w T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hne hnone hlenυ _ hσ
+      intro Γ₀ Α₀ v w T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσ
         hlen' hcomp ih hw hw' hc hc' hW
       subst he₀ he₁
       have hf : ∀ n υs υs' (h : Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs')
@@ -8070,7 +8070,7 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
         fun n υs υs' h k hk hk' => ih n υs υs' h k hk hk' (Ty.WellFormedL.variants_field hw h.1 hk)
           (Ty.WellFormedL.variants_field hw' h.2 hk') (Ty.Closed.variants_field hc h.1 hk)
           (Ty.Closed.variants_field hc' h.2 hk') (hW.variants_inv.2 n υs h.1 k hk)
-      exact .variants rfl rfl (.variants rfl rfl hd hlenτ harity hargs hV hV' hne hnone hlenυ
+      exact .variants rfl rfl (.variants rfl rfl hd hlenτ harity hargs hV hV' hnone hlenυ
         (fun n υs υs' h k hk hk' => (hf n υs υs' h k hk hk').toSubtype) hσ hlen' hcomp)
         hnone hlenυ hf
   case consVariants =>
@@ -8092,7 +8092,7 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
       · obtain rfl := Option.some.inj (hn.symm.trans hws)
         exact hf k hk
   case variantsAdt =>
-      intro Γ₀ Α₀ v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hne hσ hlen _ ih hw
+      intro Γ₀ Α₀ v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hσ hlen _ ih hw
         hw'
         hc hc' hW
       subst he₀ he₁ hσ
@@ -8112,7 +8112,7 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
         fun n υs h k hk hk' => ih n υs h k hk hk' (Ty.WellFormedL.variants_field hw h hk)
                                  (hfield n k hk').1
           (Ty.Closed.variants_field hc h hk) (hfield n k hk').2 (hW.variants_inv.2 n υs h k hk)
-      refine .variantsAdt rfl rfl (.variantsAdt rfl rfl hd hα hlenτ harity hargs hV hne rfl hlen
+      refine .variantsAdt rfl rfl (.variantsAdt rfl rfl hd hα hlenτ harity hargs hV rfl hlen
         (fun n υs h k hk hk' => (hf n υs h k hk hk').toSubtype)) hd (fun n υs h => ?_)
         (fun n υs h k hk hk' => ?_)
       · rw [hlen n υs h]
@@ -8122,7 +8122,7 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
         rw [TypeDecl.getElem_fieldTypes hk' hkf]
         exact hf n υs h k hk hkf
   case fnVariants =>
-      intro Γ₀ Α₀ v w T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hne hnone hlenυ _ hσ
+      intro Γ₀ Α₀ v w T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσ
         hlen' hcomp ih hw hw' hc hc' hW
       subst he₀ he₁
       have hf : ∀ n υs υs' (h : Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs')
@@ -8130,7 +8130,7 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
         fun n υs υs' h k hk hk' => ih n υs υs' h k hk hk' (Ty.WellFormedL.variants_field hw h.1 hk)
           (Ty.WellFormedL.variants_field hw' h.2 hk') (Ty.Closed.variants_field hc h.1 hk)
           (Ty.Closed.variants_field hc' h.2 hk') (hW.variants_inv.2 n υs h.1 k hk)
-      exact .variants rfl rfl (.variants rfl rfl hd hlenτ harity hargs hV hV' hne hnone hlenυ
+      exact .variants rfl rfl (.variants rfl rfl hd hlenτ harity hargs hV hV' hnone hlenυ
         (fun n υs υs' h k hk hk' => (hf n υs υs' h k hk hk').toSubtype) hσ hlen' hcomp)
         hnone hlenυ hf
   case fnConsVariants =>
@@ -8152,7 +8152,7 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
       · obtain rfl := Option.some.inj (hn.symm.trans hws)
         exact hf k hk
   case fnVariantsAdt =>
-      intro Γ₀ Α₀ v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hne hσ hlen _ ih hw
+      intro Γ₀ Α₀ v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hσ hlen _ ih hw
         hw'
         hc hc' hW
       subst he₀ he₁ hσ
@@ -8172,7 +8172,7 @@ private theorem Subtype.toTransFreeSanitized {D : DeclCtx} {Δ : TyVarCtx} (hD :
         fun n υs h k hk hk' => ih n υs h k hk hk' (Ty.WellFormedL.variants_field hw h hk)
                                  (hfield n k hk').1
           (Ty.Closed.variants_field hc h hk) (hfield n k hk').2 (hW.variants_inv.2 n υs h k hk)
-      refine .variantsAdt rfl rfl (.variantsAdt rfl rfl hd hα hlenτ harity hargs hV hne rfl hlen
+      refine .variantsAdt rfl rfl (.variantsAdt rfl rfl hd hα hlenτ harity hargs hV rfl hlen
         (fun n υs h k hk hk' => (hf n υs h k hk hk').toSubtype)) hd (fun n υs h => ?_)
         (fun n υs h k hk hk' => ?_)
       · rw [hlen n υs h]

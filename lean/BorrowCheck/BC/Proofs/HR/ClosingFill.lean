@@ -754,13 +754,13 @@ theorem Compat.sanitizeW_nil {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Ty}
       subst h₀
       simp only [Ty.sanitizeW]
       exact .ifThenElse rfl ih₀ ih₁
-  | @variantsAdt _ _ T T_d αs' τs τs' V σ h₀ h₁ hd hlenα hlenτ harity _ hV hne hσ hlenυ _ ihτ ihυ =>
+  | @variantsAdt _ _ T T_d αs' τs τs' V σ h₀ h₁ hd hlenα hlenτ harity _ hV hσ hlenυ _ ihτ ihυ =>
       subst h₀ h₁ hσ
       rw [Ty.sanitizeW_variants]
       simp only [Ty.sanitizeW, LftVar.map_sanitizeW_ofOpt]
       refine .variantsAdt rfl rfl hd hlenα (by simpa using hlenτ) (by simpa using harity)
         (fun j hj => ?_) (by simpa using hV)
-        (Variants.exists_ne_none_map_optMap hne) rfl (fun n υs h => ?_) (fun n υs h k hk hk' => ?_)
+        rfl (fun n υs h => ?_) (fun n υs h k hk hk' => ?_)
       · simp only [List.getElem_map]
         exact ihτ j (by simpa using hj)
       · obtain ⟨υs₀, h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
@@ -873,10 +873,9 @@ theorem Ty.WellFormedL.sanitizeW {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
         exact (ihopen 0 (βs.map some)).2 hτ
   | variants T τs V ihτ ihV =>
       intro h
-      obtain ⟨hτs, ⟨T_d, hd, hlenτ, hV, hne, hlen, hcomp⟩, hυs⟩ := Ty.WellFormedL.variants_iff.mp h
+      obtain ⟨hτs, ⟨T_d, hd, hlenτ, hV, hlen, hcomp⟩, hυs⟩ := Ty.WellFormedL.variants_iff.mp h
       rw [Ty.sanitizeW_variants, Ty.WellFormedL.variants_iff]
-      refine ⟨?_, ⟨T_d, hd, by simpa using hlenτ, by simpa using hV,
-        Variants.exists_ne_none_map_optMap hne, fun n υs h => ?_,
+      refine ⟨?_, ⟨T_d, hd, by simpa using hlenτ, by simpa using hV, fun n υs h => ?_,
         fun n υs h k hk hk' => ?_⟩, ?_⟩
       · simp only [List.mem_map]
         rintro _ ⟨τ, hτ, rfl⟩
@@ -1800,12 +1799,12 @@ theorem subtypeMBlock_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       simp only [List.getElem_map]
       exact ih k hk
   case variants =>
-      intros; rename_i hv₀ hv₁ hd hlenτ harity hargs hV hV' hne hnone hlenυ _ hσ hlen' hcomp ih δ
+      intros; rename_i hv₀ hv₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσ hlen' hcomp ih δ
       subst hv₀ hv₁ hσ
       rw [Ty.sanitizeW_variants, Ty.sanitizeW_variants]
       refine .variants rfl rfl hd (by simpa using hlenτ) (by simpa using harity)
         (fun j hj => ?_) (by simpa using hV) (by simpa using hV')
-        (Variants.exists_ne_none_map_optMap hne) (fun n hn => ?_)
+        (fun n hn => ?_)
         (fun n υs υs' h => ?_) (fun n υs υs' h k hk hk' => ?_) rfl (fun n υs' h => ?_)
         (fun n υs' h k hk hk' => ?_)
       · simp only [List.length_map] at hj
@@ -1860,13 +1859,13 @@ theorem subtypeMBlock_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
         simp only [List.getElem_map]
         exact ih k hk
   case variantsAdt =>
-      intros; rename_i hv₀ hv₁ hd hα hlenτ harity hargs hV hne hσ hlen _ ih δ
+      intros; rename_i hv₀ hv₁ hd hα hlenτ harity hargs hV hσ hlen _ ih δ
       subst hv₀ hv₁ hσ
       rw [Ty.sanitizeW_variants]
       simp only [Ty.sanitizeW, LftVar.map_sanitizeW_ofOpt]
       refine .variantsAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
         (by simpa using harity) (fun j hj => ?_) (by simpa using hV)
-        (Variants.exists_ne_none_map_optMap hne) rfl (fun n υs h => ?_)
+        rfl (fun n υs h => ?_)
         (fun n υs h k hk hk' => ?_)
       · simp only [List.length_map] at hj
         simp only [List.getElem_map]

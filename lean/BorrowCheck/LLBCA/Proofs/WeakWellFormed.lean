@@ -413,7 +413,7 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
             exact Values.WeakWellFormed.toBC hvs v hv
   | variants T n ts vs V =>
       obtain ⟨hnone, ⟨Td, hd, hn, hV, hfields⟩, hvs⟩ := h
-      obtain ⟨hargs, ⟨Td', hd', hτlen, hVlen, -, hlenF, hcomp⟩, hwV⟩ :=
+      obtain ⟨hargs, ⟨Td', hd', hτlen, hVlen, hlenF, hcomp⟩, hwV⟩ :=
         BC.Ty.WellFormedL.variants_iff.mp hV.toL
       have heq := hd.unique hd'
       subst Td'
@@ -422,8 +422,7 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       have hnV : n < V.length := hVlen ▸ hn
       simp only [Value.toBC]
       rw [BC.Ty.WellFormedL.variants_iff]
-      refine ⟨hargs, ⟨Td, hd, hτlen, by rw [List.length_set]; exact hVlen,
-        BC.Variants.exists_ne_none_set hnV, fun m υs hm => ?_,
+      refine ⟨hargs, ⟨Td, hd, hτlen, by rw [List.length_set]; exact hVlen, fun m υs hm => ?_,
         fun m υs hm k hk hk' => ?_⟩, fun υs hυs υ hυ => ?_⟩
       · by_cases hmn : m = n
         · subst hmn

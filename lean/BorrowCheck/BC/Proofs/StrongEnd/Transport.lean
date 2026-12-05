@@ -1035,7 +1035,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       ?fIfThenElse ?fVariants
   case sVariants | variants | fnVariants =>
     intros; intros
-    rename_i T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hne hnone hlenυ _ hσ hlen0
+    rename_i T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσ hlen0
       hcomp ih hw hwT hlS hlT Ξ Γ' τ'₀ τ'₁ hctx h₀ h₁
     subst he₀ he₁ hσ
     obtain ⟨τe₀, Ve₀, ho₀, hlenτ₀, hτ₀, hV₀, hnone₀, hlenυ₀, hends₀⟩ :=
@@ -1079,7 +1079,6 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       (fun j hj => (hτ₀ j (by omega) hj).symm.trans
         ((hargs j (by omega)).trans (hτ₁ j (by omega) (by omega))))
       (by omega) (by omega)
-      (Variants.exists_ne_none_of_none_iff hnone₀ hne)
       (fun n h e => ?_) (fun n υe₀ υe₁ h => ?_)
       (fun n υe₀ υe₁ h k hk hk' => ?_) rfl (fun n υe₁ h => ?_) (fun n υe₁ h k hk hk' => ?_)
     · exact hnone n (fun e' => h ((hnone₀ n).mp e')) ((hnone₁ n).mpr e)
@@ -1165,7 +1164,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       (hends₀ n υs υe₀ hn he k (by omega) hk) (hendυ₁ k (by omega))
   case sVariantsAdt | variantsAdt | fnVariantsAdt =>
     intros; intros
-    rename_i T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hne hσ hlen _ ih hw hwT hlS
+    rename_i T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hσ hlen _ ih hw hwT hlS
       hlT
       Ξ Γ' τ'₀ τ'₁ hctx h₀ h₁
     subst he₀ he₁ hσ
@@ -1205,7 +1204,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       (fun j hj => (hτ₀ j (by omega) hj).symm.trans ((hargs j (by omega)).trans
         (((hend₁ j (by omega)).wellFormedL_compat hD (Δ := Δ)
           (hlT'.2 _ (List.getElem_mem (by omega)))).2 (hwa.2 _ (List.getElem_mem (by omega))))))
-      (by omega) (Variants.exists_ne_none_of_none_iff hnone₀ hne) rfl
+      (by omega) rfl
       (fun n υe h => ?_) (fun n υe h k hk hk' => ?_)
     · obtain ⟨υs, e₀⟩ := base₀ n υe h
       exact (hlenυ₀ n υs υe e₀ h).symm.trans (hlen n υs e₀)
@@ -4198,7 +4197,7 @@ private theorem Ty.endLifetimes_strongEnd {D : DeclCtx}
       subst hout
       obtain ⟨hw, hN⟩ := hvalueWf
       have hfWf := (Ty.WellFormed.variants_inv hw).2
-      obtain ⟨-, ⟨T_d, hd, hlenTV, hlenC, hne, -, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw.toL
+      obtain ⟨-, ⟨T_d, hd, hlenTV, hlenC, -, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw.toL
       simp only [Ty.nodes] at hN
       have hendable' := hendable.variants_inv
       have hn : ∀ n υs, Variants.lookup V n = some υs → ∀ k (hk : k < υs.length),
@@ -4221,7 +4220,6 @@ private theorem Ty.endLifetimes_strongEnd {D : DeclCtx}
           refine .variants rfl rfl hd (by omega) (by omega)
             (fun j hj => (hτE j (by omega) (by omega)).symm.trans (hstrongτ j (by omega)))
             (by omega) (by omega)
-            (Variants.exists_ne_none_of_none_iff hnoneE hne)
             (fun n h e => h ((hnoneE n).mp ((hnoneS n).mpr e)))
             (fun n υe υs' h => ?_) (fun n υe υs' h k hk hk' => ?_) rfl
             (fun n υs' h => absurd ((hnoneS n).mp ((hnoneE n).mpr h.1)) (by simp [h.2]))
@@ -4237,7 +4235,6 @@ private theorem Ty.endLifetimes_strongEnd {D : DeclCtx}
           refine .variants rfl rfl hd (by omega) (by omega)
             (fun j hj => (hstrongτ j (by omega)).symm.trans (hτE j (by omega) (by omega)))
             (by omega) (by omega)
-            (Variants.exists_ne_none_of_none_iff hnoneS hne)
             (fun n h e => h ((hnoneS n).mp ((hnoneE n).mpr e)))
             (fun n υs' υe h => ?_) (fun n υs' υe h k hk hk' => ?_) rfl
             (fun n υe h => absurd ((hnoneE n).mp ((hnoneS n).mpr h.1)) (by simp [h.2]))

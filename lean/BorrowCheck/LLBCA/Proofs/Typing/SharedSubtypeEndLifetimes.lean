@@ -1539,7 +1539,7 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
       have hwfTgt := (hend.wellFormedL_compat hD hwfτ.closed).1.mp hwfτ.toL
       obtain ⟨σs, V'', rfl, hlenσ, hcompσ, -, hnoneV, hlensV, hendsV⟩ :=
         BC.Ty.EndLifetimes.variants_inv hend
-      obtain ⟨-, ⟨T_d', hd', -, hVlen', -, hlenF', hcompF'⟩, -⟩ :=
+      obtain ⟨-, ⟨T_d', hd', -, hVlen', hlenF', hcompF'⟩, -⟩ :=
         BC.Ty.WellFormedL.variants_iff.mp hwfTgt
       obtain rfl := hd.unique hd'
       obtain ⟨μs', hlk'⟩ := Option.ne_none_iff_exists'.mp
@@ -1568,7 +1568,7 @@ private theorem SharedSubtypeVT.endLifetimesSan {Δ : TyVarCtx}
       have hwfTgt := (hend.wellFormedL_compat hD hwfτ.closed).1.mp hwfτ.toL
       obtain ⟨σs, V'', rfl, hlenσ, hcompσ, -, hnoneV, hlensV, hendsV⟩ :=
         BC.Ty.EndLifetimes.variants_inv hend
-      obtain ⟨-, ⟨T_d', hd', -, hVlen', -, hlenF', hcompF'⟩, -⟩ :=
+      obtain ⟨-, ⟨T_d', hd', -, hVlen', hlenF', hcompF'⟩, -⟩ :=
         BC.Ty.WellFormedL.variants_iff.mp hwfTgt
       obtain rfl := hd.unique hd'
       obtain ⟨μs', hlk'⟩ := Option.ne_none_iff_exists'.mp

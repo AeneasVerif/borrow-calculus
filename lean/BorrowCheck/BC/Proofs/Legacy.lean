@@ -615,8 +615,7 @@ def Compat.LegacyMinor.variantsAdt {D : DeclCtx}
     (hT : D.HasTypeDecl T T_d) (hα : αs'.length = T_d.lifetimes.length)
     (hlenτ : τs.length = τs'.length) (harity : τs'.length = T_d.typeVars.length)
     (hτs : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
-    (hV : V.length = T_d.constructors.length)
-    (hne : ∃ n, Variants.lookup V n ≠ none) (hσ : σ = T_d.substParams αs' τs')
+    (hV : V.length = T_d.constructors.length) (hσ : σ = T_d.substParams αs' τs')
     (hlenυ : ∀ n υs, Variants.lookup V n = some υs → υs.length = (T_d.ctor n).fields.length)
     (hυs : ∀ n υs, Variants.lookup V n = some υs →
       ∀ k (hk : k < υs.length) (hk' : k < (T_d.ctor n).fields.length),
@@ -625,7 +624,7 @@ def Compat.LegacyMinor.variantsAdt {D : DeclCtx}
     (∀ n υs (h : Variants.lookup V n = some υs) k (hk : k < υs.length)
       (hk' : k < (T_d.ctor n).fields.length),
       motive υs[k] (Ty.subst σ (T_d.ctor n).fields[k]) (hυs n υs h k hk hk')) →
-    motive v₀ v₁ (.variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hne hσ hlenυ hυs)
+    motive v₀ v₁ (.variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hσ hlenυ hυs)
 
 /-- The case `Compat-Variants-Adt` of `Compat.legacyCases`. -/
 def Compat.LegacyCase.variantsAdt {D : DeclCtx}
@@ -636,13 +635,12 @@ def Compat.LegacyCase.variantsAdt {D : DeclCtx}
     (hT : D.HasTypeDecl T T_d) (hα : αs'.length = T_d.lifetimes.length)
     (hlenτ : τs.length = τs'.length) (harity : τs'.length = T_d.typeVars.length)
     (hτs : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
-    (hV : V.length = T_d.constructors.length)
-    (hne : ∃ n, Variants.lookup V n ≠ none) (hσ : σ = T_d.substParams αs' τs')
+    (hV : V.length = T_d.constructors.length) (hσ : σ = T_d.substParams αs' τs')
     (hlenυ : ∀ n υs, Variants.lookup V n = some υs → υs.length = (T_d.ctor n).fields.length)
     (hυs : ∀ n υs, Variants.lookup V n = some υs →
       ∀ k (hk : k < υs.length) (hk' : k < (T_d.ctor n).fields.length),
         Compat D υs[k] (Ty.subst σ (T_d.ctor n).fields[k])),
-    motive v₀ v₁ (.variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hne hσ hlenυ hυs)
+    motive v₀ v₁ (.variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hσ hlenυ hυs)
 
 /-- `Compat`, eliminated with its former rules. `Compat-Cons-Adt` now also
     states the arity of the type arguments, passed last. -/
@@ -758,8 +756,8 @@ theorem Compat.legacyRecRaw {D : DeclCtx} {motive : (v₀ v₁ : Ty) → Compat 
       exact fnPtr he₀ he₁ hγ hγ' hlen hC hC' hτs hτ ihτs ihτ
   | symbolic he₀ h ih => exact symbolic he₀ h ih
   | ifThenElse he₀ h₀ h₁ ih₀ ih₁ => exact ifThenElse he₀ h₀ h₁ ih₀ ih₁
-  | variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hne hσ hlenυ hυs ihτs ihυs =>
-      exact variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hne hσ hlenυ hυs ihτs ihυs
+  | variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hσ hlenυ hυs ihτs ihυs =>
+      exact variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hσ hlenυ hυs ihτs ihυs
 
 /- `Compat`, eliminated with its former rules (`Compat.legacyRecRaw`, with its
    minor premises spelled out). -/
@@ -863,8 +861,8 @@ theorem Compat.legacyCasesRaw {D : DeclCtx} {motive : (v₀ v₁ : Ty) → Compa
   | fnPtr he₀ he₁ hγ hγ' hlen hC hC' hτs hτ => exact fnPtr he₀ he₁ hγ hγ' hlen hC hC' hτs hτ
   | symbolic he₀ h => exact symbolic he₀ h
   | ifThenElse he₀ h₀ h₁ => exact ifThenElse he₀ h₀ h₁
-  | variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hne hσ hlenυ hυs =>
-      exact variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hne hσ hlenυ hυs
+  | variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hσ hlenυ hυs =>
+      exact variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hσ hlenυ hυs
 
 /- `Compat`, analysed by cases with its former rules (`Compat.legacyCasesRaw`,
    with its cases spelled out). -/
@@ -916,7 +914,6 @@ def Ty.WellFormed.LegacyMinor.variants {D : DeclCtx} {Δ : TyVarCtx}
     (hτs : ∀ j (hj : j < τs.length), WellFormed D Δ τs[j])
     (hT : D.HasTypeDecl T T_d) (hτ : T_d.typeVars.length = τs.length)
     (hV : T_d.constructors.length = V.length)
-    (hne : ∃ n, Variants.lookup V n ≠ none)
     (hσ : σ = T_d.substParams T_d.emptyLftArgs τs)
     (hlen : ∀ n υs, Variants.lookup V n = some υs → (T_d.ctor n).fields.length = υs.length)
     (hcomp : ∀ n υs, Variants.lookup V n = some υs →
@@ -927,7 +924,7 @@ def Ty.WellFormed.LegacyMinor.variants {D : DeclCtx} {Δ : TyVarCtx}
     (∀ j (hj : j < τs.length), motive τs[j] (hτs j hj)) →
     (∀ n υs (h : Variants.lookup V n = some υs) k (hk : k < υs.length),
       motive υs[k] (hυs n υs h k hk)) →
-    motive v (.variants he hτs hT hτ hV hne hσ hlen hcomp hυs)
+    motive v (.variants he hτs hT hτ hV hσ hlen hcomp hυs)
 
 /-- The case `WellFormed-Variants` of `Ty.WellFormed.legacyCases`. -/
 def Ty.WellFormed.LegacyCase.variants {D : DeclCtx} {Δ : TyVarCtx}
@@ -937,7 +934,6 @@ def Ty.WellFormed.LegacyCase.variants {D : DeclCtx} {Δ : TyVarCtx}
     (hτs : ∀ j (hj : j < τs.length), WellFormed D Δ τs[j])
     (hT : D.HasTypeDecl T T_d) (hτ : T_d.typeVars.length = τs.length)
     (hV : T_d.constructors.length = V.length)
-    (hne : ∃ n, Variants.lookup V n ≠ none)
     (hσ : σ = T_d.substParams T_d.emptyLftArgs τs)
     (hlen : ∀ n υs, Variants.lookup V n = some υs → (T_d.ctor n).fields.length = υs.length)
     (hcomp : ∀ n υs, Variants.lookup V n = some υs →
@@ -945,7 +941,7 @@ def Ty.WellFormed.LegacyCase.variants {D : DeclCtx} {Δ : TyVarCtx}
         Compat D (Ty.subst σ (T_d.ctor n).fields[k]) υs[k])
     (hυs : ∀ n υs, Variants.lookup V n = some υs →
       ∀ k (hk : k < υs.length), WellFormed D Δ υs[k]),
-    motive v (.variants he hτs hT hτ hV hne hσ hlen hcomp hυs)
+    motive v (.variants he hτs hT hτ hV hσ hlen hcomp hυs)
 
 /-- `Ty.WellFormed`, eliminated with its former rules (lists quantified by
     membership). -/
@@ -1064,8 +1060,8 @@ theorem Ty.WellFormed.legacyRecRaw {D : DeclCtx} {Δ : TyVarCtx}
   | bot he h ih => exact bot he h ih
   | symbolic he => exact symbolic he
   | ifThenElse he hc h₀ h₁ ih₀ ih₁ => exact ifThenElse he hc h₀ h₁ ih₀ ih₁
-  | variants he hτs hT hτ hV hne hσ hlen hcomp hυs ihτs ihυs =>
-      exact variants he hτs hT hτ hV hne hσ hlen hcomp hυs ihτs ihυs
+  | variants he hτs hT hτ hV hσ hlen hcomp hυs ihτs ihυs =>
+      exact variants he hτs hT hτ hV hσ hlen hcomp hυs ihτs ihυs
   | @fnPtr v n C τs τ βs he hβ hC hτs hτ ihs ih =>
       have hτs' : ∀ τ_k ∈ τs, WellFormed D Δ (τ_k.open (βs.map some)) := by
         intro τ_k hk
@@ -1149,8 +1145,8 @@ theorem Ty.WellFormed.legacyCasesRaw {D : DeclCtx} {Δ : TyVarCtx}
   | bot he h => exact bot he h
   | symbolic he => exact symbolic he
   | ifThenElse he hc h₀ h₁ => exact ifThenElse he hc h₀ h₁
-  | variants he hτs hT hτ hV hne hσ hlen hcomp hυs =>
-      exact variants he hτs hT hτ hV hne hσ hlen hcomp hυs
+  | variants he hτs hT hτ hV hσ hlen hcomp hυs =>
+      exact variants he hτs hT hτ hV hσ hlen hcomp hυs
   | fnPtr he hβ hC hτs hτ => exact fnPtr he hβ hC hτs hτ
 
 /- `Ty.WellFormed`, analysed by cases with its former rules

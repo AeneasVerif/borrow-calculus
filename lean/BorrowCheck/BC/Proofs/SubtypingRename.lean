@@ -268,13 +268,13 @@ theorem Compat.substLifetimes
       · simpa only [List.getElem_map] using ihargs j (by simpa using hj)
       · have hfield := ihfields k (by simpa using hk)
         simpa only [List.getElem_map] using hfield
-  | variantsAdt h₀ h₁ hd hα hlenτ harity hargs hV hne hσ hlen hfields ihargs ihfields =>
+  | variantsAdt h₀ h₁ hd hα hlenτ harity hargs hV hσ hlen hfields ihargs ihfields =>
       subst_vars
       rw [Ty.substLifetimes_variants]
       simp only [Ty.substLifetimes, LftVar.map_map_ofOpt_rename]
       refine .variantsAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
         (by simpa using harity) (fun j hj => ?_) (by simpa using hV)
-        (Variants.exists_ne_none_map_optMap hne) rfl (fun n υs h => ?_)
+        rfl (fun n υs h => ?_)
         (fun n υs h k hk hk' => ?_)
       · simpa only [List.getElem_map] using ihargs j (by simpa using hj)
       · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
@@ -365,11 +365,10 @@ theorem Ty.WellFormedLayout.substLifetimes (σ : Lifetime → Lifetime) {Δ : Ty
         exact ihs τ₀ hτ₀
       · rw [← Ty.substLifetimes_openBody]
         exact ih
-  | variants heq _ hd hτ hV hne hlen hcomp _ ihτ ihυ =>
+  | variants heq _ hd hτ hV hlen hcomp _ ihτ ihυ =>
       subst heq
       rw [Ty.substLifetimes_variants]
       refine .variants rfl (fun τ hτ' => ?_) hd (by simpa using hτ) (by simpa using hV)
-        (Variants.exists_ne_none_map_optMap hne)
         (fun n υs h => ?_) (fun n υs h k hk hk' => ?_) (fun υs hυs υ hυ => ?_)
       · obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ'
         exact ihτ τ₀ hτ₀
@@ -463,11 +462,11 @@ theorem Ty.WellFormed.substLifetimesR {Δ : TyVarCtx} {τ : Ty}
         exact ihs τ₀ hτ₀
       · rw [← Ty.substLifetimes_openBody]
         exact ih
-  | variants heq _ hd hτ hV hne hσ hlen hcomp _ ihτs ihυs =>
+  | variants heq _ hd hτ hV hσ hlen hcomp _ ihτs ihυs =>
       subst heq hσ
       rw [Ty.substLifetimes_variants]
       refine .variants rfl (fun j hj => ?_) hd (by simpa using hτ) (by simpa using hV)
-        (Variants.exists_ne_none_map_optMap hne) rfl
+        rfl
         (fun n υs h => ?_) (fun n υs h k hk hk' => ?_) (fun n υs h k hk => ?_)
       · simpa only [List.getElem_map] using ihτs j (by simpa using hj)
       · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
@@ -1117,13 +1116,13 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
       simp only [Ty.substLifetimes, LftVar.map_rename_bind]
       exact .sharedMutLoanRightOld rfl rfl rfl ih
   case variants =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ h₀ h₁ hd hlenτ harity hargs hV hV' hne hnone hlenυ _ hσd hlen'
+      intro _ _ _ _ _ _ _ _ _ _ _ _ h₀ h₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσd hlen'
         hcomp ih σ hσ
       subst h₀ h₁ hσd
       rw [Ty.substLifetimes_variants, Ty.substLifetimes_variants]
       refine .variants rfl rfl hd (by simpa using hlenτ) (by simpa using harity)
         (fun j hj => ?_) (by simpa using hV) (by simpa using hV')
-        (Variants.exists_ne_none_map_optMap hne) (fun n hn => ?_)
+        (fun n hn => ?_)
         (fun n υs υs' h => ?_) (fun n υs υs' h k hk hk' => ?_) rfl (fun n υs' h => ?_)
         (fun n υs' h k hk hk' => ?_)
       · simpa only [List.getElem_map] using
@@ -1173,13 +1172,13 @@ theorem subtypeMBlock_substLifetimes {Δ : TyVarCtx} :
         rfl
       · simpa only [List.getElem_map] using ih k (by simpa using hk) (σ := σ)
   case variantsAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ h₀ h₁ hd hα hlenτ harity hargs hV hne hσd hlen _ ih σ hσ
+      intro _ _ _ _ _ _ _ _ _ _ _ _ h₀ h₁ hd hα hlenτ harity hargs hV hσd hlen _ ih σ hσ
       subst h₀ h₁ hσd
       rw [Ty.substLifetimes_variants]
       simp only [Ty.substLifetimes, LftVar.map_map_ofOpt_rename]
       refine .variantsAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
         (by simpa using harity) (fun j hj => ?_) (by simpa using hV)
-        (Variants.exists_ne_none_map_optMap hne) rfl (fun n υs h => ?_)
+        rfl (fun n υs h => ?_)
         (fun n υs h k hk hk' => ?_)
       · simpa only [List.getElem_map] using
           Compat.substLifetimes σ (hargs j (by simpa using hj))

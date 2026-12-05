@@ -533,7 +533,7 @@ def SubtypeBlock.LegacyMinor.m60_variants {a : DeclCtx} {a_1 : TyVarCtx} (motive
         (a_3 : v₁ = Ty.variants T τs' V') (a_4 : DeclCtx.HasTypeDecl a T T_d)
           (hlenτ : τs.length = τs'.length) (a_5 : τs'.length = T_d.typeVars.length) (a_6 : ∀ (j : ℕ)
       (hj : j < τs.length), Compat a τs[j] τs'[j]) (a_7 : V.length = V'.length)
-        (a_8 : V'.length = T_d.constructors.length) (hne : ∃ n, Variants.lookup V n ≠ none) (a_9 : ∀
+        (a_8 : V'.length = T_d.constructors.length) (a_9 : ∀
       (n : ℕ), Variants.lookup V n ≠ none → Variants.lookup V' n ≠ none) (a_10 : ∀ (n : ℕ)
       (υs υs' : List Ty), Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
         υs.length = υs'.length) (a_11 : ∀ (n : ℕ) (υs υs' : List Ty),
@@ -548,7 +548,7 @@ def SubtypeBlock.LegacyMinor.m60_variants {a : DeclCtx} {a_1 : TyVarCtx} (motive
       (h : Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs') (k : ℕ)
         (hk : k < υs.length) (hk' : k < υs'.length), motive_1 Γ Α m υs[k] υs'[k]
           (a_11 n υs υs' h k hk hk')) → motive_1 Γ Α m v₀ v₁
-            (SubtypeM.variants a_2 a_3 a_4 hlenτ a_5 a_6 a_7 a_8 hne a_9 a_10 a_11 a_12 a_13 a_14)
+            (SubtypeM.variants a_2 a_3 a_4 hlenτ a_5 a_6 a_7 a_8 a_9 a_10 a_11 a_12 a_13 a_14)
 
 /-- The minor premise of the rule `consVariants`. -/
 def SubtypeBlock.LegacyMinor.m61_consVariants {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 :
@@ -585,7 +585,7 @@ def SubtypeBlock.LegacyMinor.m62_variantsAdt {a : DeclCtx} {a_1 : TyVarCtx} (mot
           (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : αs'.length = T_d.lifetimes.length)
             (hlenτ : τs.length = τs'.length) (a_6 : τs'.length = T_d.typeVars.length) (a_7 : ∀
       (j : ℕ) (hj : j < τs.length), Compat a τs[j] τs'[j])
-        (a_8 : V.length = T_d.constructors.length) (hne : ∃ n, Variants.lookup V n ≠ none)
+        (a_8 : V.length = T_d.constructors.length)
           (a_9 : σ = T_d.substParams αs' τs') (a_10 : ∀ (n : ℕ) (υs : List Ty),
       Variants.lookup V n = some υs → υs.length = (T_d.ctor n).fields.length) (a_11 : ∀ (n : ℕ)
       (υs : List Ty), Variants.lookup V n = some υs → ∀ (k : ℕ) (hk : k < υs.length) (hk' : k <
@@ -593,7 +593,7 @@ def SubtypeBlock.LegacyMinor.m62_variantsAdt {a : DeclCtx} {a_1 : TyVarCtx} (mot
         (∀ (n : ℕ) (υs : List Ty) (h : Variants.lookup V n = some υs) (k : ℕ) (hk : k < υs.length)
       (hk' : k < (T_d.ctor n).fields.length), motive_1 Γ Α m υs[k] (Ty.subst σ
       (T_d.ctor n).fields[k]) (a_11 n υs h k hk hk')) → motive_1 Γ Α m v₀ v₁
-        (SubtypeM.variantsAdt a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hne a_9 a_10 a_11)
+        (SubtypeM.variantsAdt a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 a_9 a_10 a_11)
 
 /-- The minor premise of the rule `variants` (`Forgettable`). -/
 def SubtypeBlock.LegacyMinor.m63_variants {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx)
@@ -1492,7 +1492,7 @@ def SubtypeBlock.LegacyCase.SubtypeM.c60_variants {a : DeclCtx} {a_1 : TyVarCtx}
         (a_3 : v₁ = Ty.variants T τs' V') (a_4 : DeclCtx.HasTypeDecl a T T_d)
           (hlenτ : τs.length = τs'.length) (a_5 : τs'.length = T_d.typeVars.length) (a_6 : ∀ (j : ℕ)
       (hj : j < τs.length), Compat a τs[j] τs'[j]) (a_7 : V.length = V'.length)
-        (a_8 : V'.length = T_d.constructors.length) (hne : ∃ n, Variants.lookup V n ≠ none) (a_9 : ∀
+        (a_8 : V'.length = T_d.constructors.length) (a_9 : ∀
       (n : ℕ), Variants.lookup V n ≠ none → Variants.lookup V' n ≠ none) (a_10 : ∀ (n : ℕ)
       (υs υs' : List Ty), Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
         υs.length = υs'.length) (a_11 : ∀ (n : ℕ) (υs υs' : List Ty),
@@ -1503,7 +1503,7 @@ def SubtypeBlock.LegacyCase.SubtypeM.c60_variants {a : DeclCtx} {a_1 : TyVarCtx}
         (T_d.ctor n).fields.length) (a_14 : ∀ (n : ℕ) (υs' : List Ty),
       Variants.lookup V n = none ∧ Variants.lookup V' n = some υs' → ∀ (k : ℕ) (hk : k < υs'.length)
         (hk' : k < (T_d.ctor n).fields.length), Compat a (Ty.subst σ (T_d.ctor n).fields[k])
-          υs'[k]), motive Γ Α m v₀ v₁ (SubtypeM.variants a_2 a_3 a_4 hlenτ a_5 a_6 a_7 a_8 hne a_9
+          υs'[k]), motive Γ Α m v₀ v₁ (SubtypeM.variants a_2 a_3 a_4 hlenτ a_5 a_6 a_7 a_8 a_9
       a_10 a_11 a_12 a_13 a_14)
 
 /-- The case of the rule `consVariants`. -/
@@ -1540,12 +1540,12 @@ def SubtypeBlock.LegacyCase.SubtypeM.c62_variantsAdt {a : DeclCtx} {a_1 : TyVarC
           (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : αs'.length = T_d.lifetimes.length)
             (hlenτ : τs.length = τs'.length) (a_6 : τs'.length = T_d.typeVars.length) (a_7 : ∀
       (j : ℕ) (hj : j < τs.length), Compat a τs[j] τs'[j])
-        (a_8 : V.length = T_d.constructors.length) (hne : ∃ n, Variants.lookup V n ≠ none)
+        (a_8 : V.length = T_d.constructors.length)
           (a_9 : σ = T_d.substParams αs' τs') (a_10 : ∀ (n : ℕ) (υs : List Ty),
       Variants.lookup V n = some υs → υs.length = (T_d.ctor n).fields.length) (a_11 : ∀ (n : ℕ)
       (υs : List Ty), Variants.lookup V n = some υs → ∀ (k : ℕ) (hk : k < υs.length) (hk' : k <
       (T_d.ctor n).fields.length), SubtypeM a a_1 Γ Α m υs[k] (Ty.subst σ (T_d.ctor n).fields[k])),
-        motive Γ Α m v₀ v₁ (SubtypeM.variantsAdt a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hne a_9 a_10
+        motive Γ Α m v₀ v₁ (SubtypeM.variantsAdt a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 a_9 a_10
       a_11)
 
 /-- The case of the rule `variants` (`Forgettable`). -/
@@ -1643,7 +1643,7 @@ theorem SubtypeM.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
     (fun {Γ} {Α} {m} {v₀} {v₁} {s} {τ_lit} {τ'_lit} a_2 a_3 a_4 a_5 _ => symbolicSubtype a_2 a_3 a_4 a_5)
     (fun {Γ} {Α} {m} {v₀} {v₁} {τ₀} {τ₁} {τ'₀} {τ'₁} {s} a_2 a_3 a_4 a_5 _ _ => ifThenElse a_2 a_3 a_4 a_5)
     (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {τs} {τs'} {V} {V'} {σ} a_2 a_3 a_4 hlenτ a_5 a_6 a_7 a_8
-        hne a_9 a_10 a_11 a_12 a_13 a_14 _ => variants a_2 a_3 a_4 hlenτ a_5 a_6 a_7 a_8 hne a_9
+        a_9 a_10 a_11 a_12 a_13 a_14 _ => variants a_2 a_3 a_4 hlenτ a_5 a_6 a_7 a_8 a_9
                                                 a_10 a_11 a_12 a_13 a_14)
     (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {n} {τs} {υs} {V} a_2 a_3 a_4 a_5 a_6 a_7 => consVariants
                                                                                         a_2 a_3 a_4
@@ -1652,7 +1652,7 @@ theorem SubtypeM.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
     (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {n} {τs} {τs'} {υs} {υs'} {V} a_2 a_3 hT hV hlenτ a_4 a_5
         a_6 hlenυ a_7 _ => variantsCons a_2 a_3 hT hV hlenτ a_4 a_5 a_6 hlenυ a_7)
     (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {αs'} {τs} {τs'} {V} {σ} a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8
-        hne a_9 a_10 a_11 _ => variantsAdt a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hne a_9 a_10 a_11)
+        a_9 a_10 a_11 _ => variantsAdt a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 a_9 a_10 a_11)
     (fun {Γ} {Α} {m} {v₀} {v₁} {α} {τ} {τ'} a_2 a_3 a_4 a_5 _ => sharedShrLoanLeft a_2 a_3 a_4 a_5)
     (fun {Γ} {Α} {m} {v₀} {v₁} {τ} {τ_p} a_2 a_3 a_4 a_5 => sharedBot a_2 a_3 a_4 a_5)
     (fun {Γ} {Α} {m} {v₀} {v₁} {α} {τ_0} {τ_p} {τ_c} a_2 a_3 a_4 a_5 a_6 => sharedMutBorrowDeadRight a_2 a_3 a_4 a_5 a_6)
@@ -1836,12 +1836,12 @@ theorem Forgettable.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
     (fun {Γ} {Α} {m} {v₀} {v₁} {s} {τ_lit} {τ'_lit} a_2 a_3 a_4 a_5 _ => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {τ₀} {τ₁} {τ'₀} {τ'₁} {s} a_2 a_3 a_4 a_5 _ _ => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {τs} {τs'} {V} {V'} {σ} a_2 a_3 a_4 hlenτ a_5 a_6 a_7 a_8
-        hne a_9 a_10 a_11 a_12 a_13 a_14 _ => trivial)
+        a_9 a_10 a_11 a_12 a_13 a_14 _ => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {n} {τs} {υs} {V} a_2 a_3 a_4 a_5 a_6 a_7 => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {n} {τs} {τs'} {υs} {υs'} {V} a_2 a_3 hT hV hlenτ a_4 a_5
         a_6 hlenυ a_7 _ => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {αs'} {τs} {τs'} {V} {σ} a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8
-        hne a_9 a_10 a_11 _ => trivial)
+        a_9 a_10 a_11 _ => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {α} {τ} {τ'} a_2 a_3 a_4 a_5 _ => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {τ} {τ_p} a_2 a_3 a_4 a_5 => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {α} {τ_0} {τ_p} {τ_c} a_2 a_3 a_4 a_5 a_6 => trivial)

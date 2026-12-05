@@ -28,11 +28,7 @@ theorem bc_ending_refl_of_valid_phantom {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ 
     (hwf : (BC.Ty.variants T τs (V.set n x)).WellFormed D Δ)
     (hnone : BC.Variants.lookup V n = none) (hD : D.WellFormed := by assumption) :
     BC.Ty.EndLifetimes D Γ (.variants T τs V) (.variants T τs V) := by
-  rcases hwf.variants_phantom_or_empty hnone with hV | hempty
-  · exact bc_ending_refl_of_valid _ h hV
-  · exact .variants rfl rfl rfl (fun _ _ => .refl) rfl (fun _ => Iff.rfl)
-      (fun m _ _ hm => by rw [hempty m] at hm; cases hm.1)
-      (fun m _ _ hm => by rw [hempty m] at hm; cases hm.1)
+  exact bc_ending_refl_of_valid _ h (hwf.variants_phantom hnone)
 
 private theorem endLftFree_list_eq_self {Γ : BC.LftCtx} {αs : List (Option Lifetime)}
     (h : ∀ α ∈ αs, BC.LftValid Γ α) :

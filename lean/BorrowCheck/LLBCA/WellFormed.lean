@@ -221,9 +221,8 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
      the set of the other variants completed with the actual constructor at its
      declared field types is a well-formed BC type (which gives the arity and
      layout of the other variants: their types are only constrained by their
-     layout, see `Subtype-Variants`; the other variants alone may form an empty,
-     hence ill-formed, set), and the fields have the declared layout, as for a
-     constructor application. -/
+     layout, see `Subtype-Variants`), and the fields have the declared layout, as
+     for a constructor application. -/
   | .variants T n τs vs V =>
       BC.Variants.lookup V n = none ∧
       (∃ T_d, D.HasTypeDecl T T_d ∧

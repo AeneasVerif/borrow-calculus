@@ -372,11 +372,7 @@ theorem copy_subtypeM {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {v v' : BC.Ty}
       subst hv; subst ho
       intro hw Δ' Γ Α m
       obtain ⟨-, ⟨T_d, hd, hlenτ, hV, -, -⟩, hυs⟩ := BC.Ty.WellFormedL.variants_iff.mp hw
-      by_cases hne : ∃ n, BC.Variants.lookup V' n ≠ none
-      case neg =>
-        obtain rfl := BC.Variants.eq_of_empty hlen.symm (fun n => (hnone n).symm) hne
-        exact .refl
-      refine .variants rfl rfl hd rfl hlenτ.symm (fun j _ => .refl) hlen.symm hV.symm hne
+      refine .variants rfl rfl hd rfl hlenτ.symm (fun j _ => .refl) hlen.symm hV.symm
         (fun n hn' hn => hn' ((hnone n).mp hn))
         (fun n υs' υs h => (hlens n υs υs' ⟨h.2, h.1⟩).symm)
         (fun n υs' υs h k hk' hk => ih n υs υs' ⟨h.2, h.1⟩ k hk hk'
@@ -514,11 +510,7 @@ theorem CopyApprox.subtypeM {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
       subst ha; subst hi
       intro hw Δ' Γ' Α m
       obtain ⟨-, ⟨T_d, hd, hlenτ, hV, -, -⟩, hυs⟩ := BC.Ty.WellFormedL.variants_iff.mp hw
-      by_cases hne : ∃ n, BC.Variants.lookup V_a n ≠ none
-      case neg =>
-        obtain rfl := BC.Variants.eq_of_empty hlen hnone hne
-        exact .refl
-      refine .variants rfl rfl hd rfl hlenτ.symm (fun j _ => .refl) hlen hV.symm hne
+      refine .variants rfl rfl hd rfl hlenτ.symm (fun j _ => .refl) hlen hV.symm
         (fun n hn hn' => hn ((hnone n).mpr hn')) hlens
         (fun n υs_a υs_i h k hk hk' => ih n υs_a υs_i h k hk hk'
           (hυs υs_i (BC.Variants.lookup_mem h.2) _ (List.getElem_mem hk')) Δ' Γ' Α m) rfl
@@ -781,7 +773,7 @@ theorem CopyApprox.wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : B
       subst ha; subst hi
       intro hw
       obtain ⟨hcl, hwl⟩ := hw
-      obtain ⟨hτs, ⟨T_d, hd, hlenτ, hV, hne, hfl, hcompat⟩, hυs⟩ :=
+      obtain ⟨hτs, ⟨T_d, hd, hlenτ, hV, hfl, hcompat⟩, hυs⟩ :=
         BC.Ty.WellFormedL.variants_iff.mp hwl
       have hcls := BC.Variants.LC_iff.mp hcl.2
       have hres : ∀ n υs_a υs_i, BC.Variants.lookup V_a n = some υs_a ∧
@@ -803,7 +795,6 @@ theorem CopyApprox.wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : B
         exact (hres n υs υs_i ⟨hn, hn'⟩ k hk (by omega)).1
       have hwl' : (BC.Ty.variants T τs V_a).WellFormedL D Δ := by
         refine BC.Ty.WellFormedL.variants_iff.mpr ⟨hτs, ⟨T_d, hd, hlenτ, by omega,
-          BC.Variants.exists_ne_none_of_none_iff (fun m => (hnone m).symm) hne,
           fun n υs hn => ?_, fun n υs hn k hk hk' => ?_⟩,
           fun υs hm υ hυ => (hfield υs hm υ hυ).toL⟩
         · obtain ⟨υs_i, hn'⟩ := hback n υs hn
@@ -815,11 +806,7 @@ theorem CopyApprox.wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : B
             (hres n υs υs_i ⟨hn, hn'⟩ k hk (by omega)).2
       refine ⟨⟨⟨hcl.1, BC.Variants.LC_iff.mpr fun υs hm υ hυ => (hfield υs hm υ hυ).closed⟩,
         hwl'⟩, ?_⟩
-      by_cases hne : ∃ n, BC.Variants.lookup V_a n ≠ none
-      case neg =>
-        obtain rfl := BC.Variants.eq_of_empty hlen hnone hne
-        exact .refl
-      refine (BC.Compat.variants_of_fields hwl hlen (fun n υs hn => ?_) hne).symm
+      refine (BC.Compat.variants_of_fields hwl hlen (fun n υs hn => ?_)).symm
       obtain ⟨υs_i, hn'⟩ := hback n υs hn
       exact ⟨υs_i, hn', hlens n υs υs_i ⟨hn, hn'⟩,
         fun k hk hk' => (hres n υs υs_i ⟨hn, hn'⟩ k hk hk').2.symm⟩

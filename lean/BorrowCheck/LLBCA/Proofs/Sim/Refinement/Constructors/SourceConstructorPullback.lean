@@ -50,11 +50,12 @@ theorem Ty.reservedCurrent_wellFormed {D : DeclCtx} {Δ : TyVarCtx} :
 
 theorem SourceConstructorRefines.pullback_legacy
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {base target : Ty}
-    (hD : D.WellFormed) (h : ConstructorRefines D base target) :
+    (hD : D.WellFormed) (h : ConstructorRefines D base target) (hres : ResStable D Γ base target) :
     Pullback D Δ Γ base target := by
   intro initial source hw hicl hli hlb hbc hls hco hsW hb hs ht
-  obtain ⟨ζ, hc, hv, ht⟩ := hb.constructor_pullback hD hw hicl hli hlb hbc h hs ht hsW
-  exact ⟨ζ, .legacy hc, hv, ht⟩
+  obtain ⟨ζ, hc, hr, hv, ht⟩ :=
+    hb.constructor_pullback hD hw hicl hli hlb hbc h hres hs ht hsW hco
+  exact ⟨ζ, .legacy hc hr, hv, ht⟩
 
 theorem SourceConstructorRefines.pullback_trans
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {base middle target : Ty}
@@ -477,6 +478,7 @@ theorem SourceConstructorRefines.pullback_cons
   intro initial source hw hicl hli hlb hbc hls hco hsW hbase hold hnew hm hsl hrl
   have finish {is iargs : List Ty}
       (hcinit : ConstructorRefines D initial (.cons T n iargs is))
+      (hrinit : ResStable D Γ initial (.cons T n iargs is))
       (hforward : SharedSubtype D Δ Γ initial (.cons T n iargs is))
       (hbackward : SharedSubtype D Δ Γ (.cons T n iargs is) initial)
       (hlin : (Ty.cons T n iargs is).ValidLifetimes Γ) :
@@ -518,7 +520,7 @@ theorem SourceConstructorRefines.pullback_cons
       (hsfields.get (i := i) his hii) hn
     have hargsS := hsargs.length_eq
     have hargsI := hbargs.length_eq
-    refine ⟨_, .trans (.legacy hcinit) (.cons_at hii hc),
+    refine ⟨_, .trans (.legacy hcinit hrinit) (.cons_at hii hc),
       SubtypeM.trans hsf (.cons rfl rfl hargsS (fun j hj => hsargs.get hj (by omega))
         (by simpa using hlenS) ?_),
       .cons rfl rfl hargsI (fun j hj => hbargs.get hj (by omega))
@@ -546,20 +548,21 @@ theorem SourceConstructorRefines.pullback_cons
     obtain ⟨hbackward, htarget, hvalid⟩ :=
       SharedSubtype.constructor_common_refinement_of_subtype (.refl)
         (Γ := Γ) (c := 0) hD hT (by omega) hw
-    exact finish (.fold hT (by omega)) hforward hbackward (hvalid Γ hli)
+    exact finish (.fold hT (by omega)) (.fold hT) hforward hbackward (hvalid Γ hli)
   · obtain ⟨U, k, ts, fs, rfl⟩ := hcons
     obtain ⟨rfl, rfl, hargs, hfields⟩ := hbase.cons_components hD hw
-    exact finish (.refl D _) (.refl) (.refl) hli
+    exact finish (.refl D _) (.refl D Γ _) (.refl) (.refl) hli
   · rcases hreserved with ⟨α, p, c, β, f, he⟩ | ⟨U, ts, V, rfl⟩
     · exact (hrl α p c β f he).elim
     · obtain ⟨rfl, -, hsingle, -⟩ := hbase.variants_cons_components hD hw
-      obtain ⟨-, ⟨Td, hd, -, hlenV, ⟨m, hm⟩, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw.toL
-      have hmn : m = n := by
-        by_contra hmn
-        exact hm (hsingle m hmn)
-      subst m
+      obtain ⟨-, ⟨Td, hd, -, hlenV, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw.toL
       cases hσ : Variants.lookup V n with
-      | none => exact (hm hσ).elim
+      | none =>
+          refine (AccessCoherent.variants_nonempty (hco.mono hold) hli fun k => ?_).elim
+          by_cases hk : k = n
+          · subst k
+            exact hσ
+          · exact hsingle k hk
       | some σs =>
           have hforward : SharedSubtype D Δ Γ (.variants U ts V) (.cons U n ts σs) :=
             .variantsCons rfl rfl hd hlenV.symm rfl (fun _ _ => .refl) hσ hsingle rfl
@@ -567,14 +570,15 @@ theorem SourceConstructorRefines.pullback_cons
           have hlin : (Ty.cons U n ts σs).ValidLifetimes Γ :=
             Ty.ValidLifetimes_cons.mpr
               ((Ty.ValidLifetimes_variants.mp hli) σs (Variants.lookup_mem hσ))
-          exact finish (.variants_refl hσ) hforward (SubtypeM.cons_to_variants_lookup hw hσ) hlin
+          exact finish (.variants_refl hσ) (.variants_refl hσ) hforward
+              (SubtypeM.cons_to_variants_lookup hw hσ) hlin
 
 theorem SourceConstructorRefines.pullback
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {base target : Ty}
     (hD : D.WellFormed) (h : SourceConstructorRefines D Γ base target) :
     Pullback D Δ Γ base target := by
   induction h using SourceConstructorRefines.shapeRec with
-  | legacy h => exact pullback_legacy hD h
+  | legacy h hres => exact pullback_legacy hD h hres
   | resLoanCurrent ha hb h ih => exact pullback_reserved hD ha hb h ih
   | box h ih => exact pullback_box hD ih
   | mutBorrow h ih => exact pullback_mutBorrow hD ih

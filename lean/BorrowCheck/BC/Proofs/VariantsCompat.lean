@@ -22,14 +22,14 @@ theorem Compat.variants_fold {D : DeclCtx} {Δ : TyVarCtx} {T : String} {T_d : T
     {τs : List Ty} {V : List (Option (List Ty))} (hw : (Ty.variants T τs V).WellFormedL D Δ)
     (hd : D.HasTypeDecl T T_d) :
     Compat D (.variants T τs V) (.adt T (T_d.emptyLftArgs.map LftVar.ofOpt) τs) := by
-  obtain ⟨-, ⟨T_d', hd', hlenτ, hV, hne, hlenF, hcomp⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw
+  obtain ⟨-, ⟨T_d', hd', hlenτ, hV, hlenF, hcomp⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw
   have heq := hd.unique hd'
   subst T_d'
   exact Compat.variantsAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) rfl hlenτ.symm
-    (fun _ _ => .refl) hV.symm hne rfl (fun n υs h => (hlenF n υs h).symm)
+    (fun _ _ => .refl) hV.symm rfl (fun n υs h => (hlenF n υs h).symm)
     (fun n υs h k hk hk' => Compat.symm (hcomp n υs h k hk hk'))
 
-/-- A non-empty set of variants `T⟨τs⟩.W` whose present variants are present in a
+/-- A set of variants `T⟨τs⟩.W` whose present variants are present in a
     well-formed set of variants `T⟨τs⟩.V`, with pointwise compatible fields, is compatible
     with it. -/
 theorem Compat.variants_of_fields {D : DeclCtx} {Δ : TyVarCtx} {T : String} {τs : List Ty}
@@ -37,19 +37,18 @@ theorem Compat.variants_of_fields {D : DeclCtx} {Δ : TyVarCtx} {T : String} {τ
     (hlen : W.length = V.length)
     (hsub : ∀ n υs, Variants.lookup W n = some υs → ∃ υs',
       Variants.lookup V n = some υs' ∧ υs.length = υs'.length ∧
-        ∀ k (hk : k < υs.length) (hk' : k < υs'.length), Compat D υs[k] υs'[k])
-    (hne : ∃ n, Variants.lookup W n ≠ none) :
+        ∀ k (hk : k < υs.length) (hk' : k < υs'.length), Compat D υs[k] υs'[k]) :
     Compat D (.variants T τs W) (.variants T τs V) := by
-  obtain ⟨-, ⟨T_d, hd, hlenτ, hV, hneV, hlenF, hcomp⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw
+  obtain ⟨-, ⟨T_d, hd, hlenτ, hV, hlenF, hcomp⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw
   have hold : Compat D (.variants T τs V)
       (.adt T ((List.replicate T_d.lifetimes.length none).map LftVar.ofOpt) τs) :=
-    Compat.variantsAdt rfl rfl hd (by simp) rfl hlenτ.symm (fun _ _ => .refl) hV.symm hneV rfl
+    Compat.variantsAdt rfl rfl hd (by simp) rfl hlenτ.symm (fun _ _ => .refl) hV.symm rfl
       (fun n υs h => (hlenF n υs h).symm)
       (fun n υs h k hk hk' => Compat.symm (hcomp n υs h k hk hk'))
   have hnew : Compat D (.variants T τs W)
       (.adt T ((List.replicate T_d.lifetimes.length none).map LftVar.ofOpt) τs) := by
     refine Compat.variantsAdt rfl rfl hd (by simp) rfl hlenτ.symm (fun _ _ => .refl)
-      (hlen.trans hV.symm) hne rfl (fun n υs h => ?_) (fun n υs h k hk hk' => ?_)
+      (hlen.trans hV.symm) rfl (fun n υs h => ?_) (fun n υs h k hk hk' => ?_)
     · obtain ⟨υs', h', hl, -⟩ := hsub n υs h
       exact hl.trans (hlenF n υs' h').symm
     · obtain ⟨υs', h', hl, hc⟩ := hsub n υs h
@@ -63,9 +62,7 @@ theorem Compat.variants_map {D : DeclCtx} {Δ : TyVarCtx} {T : String} {τs : Li
     {V : List (Option (List Ty))} {f : Ty → Ty} (hw : (Ty.variants T τs V).WellFormedL D Δ)
     (hf : ∀ υs, some υs ∈ V → ∀ υ ∈ υs, Compat D (f υ) υ) :
     Compat D (.variants T τs (V.map (Option.map (List.map f)))) (.variants T τs V) := by
-  obtain ⟨-, ⟨-, -, -, -, hne, -, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw
   refine Compat.variants_of_fields hw (by simp) (fun n υs h => ?_)
-    (Variants.exists_ne_none_map_optMap hne)
   obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
   refine ⟨υs₀, h₀, by simp, fun k hk hk' => ?_⟩
   simp only [List.getElem_map]

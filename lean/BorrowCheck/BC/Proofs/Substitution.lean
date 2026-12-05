@@ -1944,7 +1944,7 @@ macro_rules
           exact .fnPtr rfl
       case variants =>
           intros
-          rename_i U U_d τs τs' V V' σ hv₀ hv₁ hd hlenτ harity hargs hV hV' hne hnone hlenυ _ hσ
+          rename_i U U_d τs τs' V V' σ hv₀ hv₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσ
             hlen' _ ih
             T_d αs ρs Γ hΓ h₀ h₁
           subst hv₀ hv₁ hσ
@@ -1952,12 +1952,12 @@ macro_rules
           obtain ⟨hwτ', -, hwυ'⟩ := Ty.WellFormedLayout.variants_iff.mp h₁
           have hW₁ := SubstOkS.wellFormedLayout hD hΓ.toS h₁
           rw [Ty.substDecl_variants] at hW₁
-          obtain ⟨-, ⟨U_d', hd', -, -, -, -, hcW⟩, -⟩ := Ty.WellFormedLayout.variants_iff.mp hW₁
+          obtain ⟨-, ⟨U_d', hd', -, -, -, hcW⟩, -⟩ := Ty.WellFormedLayout.variants_iff.mp hW₁
           obtain rfl := hd.unique hd'
           rw [Ty.substDecl_variants, Ty.substDecl_variants]
           refine .variants rfl rfl hd (by simpa using hlenτ) (by simpa using harity)
             (fun j hj => ?_) (by simpa using hV) (by simpa using hV')
-            (Variants.exists_ne_none_map_optMap hne) (fun n hn => ?_)
+            (fun n hn => ?_)
             (fun n υs υs' h => ?_) (fun n υs υs' h k hk hk' => ?_) rfl (fun n υs' h => ?_)
             (fun n υs' h k hk hk' => hcW n υs' h.2 k hk hk')
           · rw [List.length_map] at hj
@@ -2017,7 +2017,7 @@ macro_rules
               (hwυ' _ (List.getElem_mem (hlenυ ▸ hk)))
       case variantsAdt =>
           intros
-          rename_i U U_d αs' τs τs' V σ hv₀ hv₁ hd hα hlenτ harity hargs hV hne hσ hlen _ ih
+          rename_i U U_d αs' τs τs' V σ hv₀ hv₁ hd hα hlenτ harity hargs hV hσ hlen _ ih
             T_d αs ρs Γ hΓ h₀ h₁
           subst hv₀ hv₁ hσ
           obtain ⟨hwτ, -, hwυ⟩ := Ty.WellFormedLayout.variants_iff.mp h₀
@@ -2027,7 +2027,7 @@ macro_rules
           simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt]
           refine .variantsAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
             (by simpa using harity) (fun j hj => ?_) (by simpa using hV)
-            (Variants.exists_ne_none_map_optMap hne) rfl (fun n υs h => ?_)
+            rfl (fun n υs h => ?_)
             (fun n υs h k hk hk' => ?_)
           · rw [List.length_map] at hj
             simp only [List.getElem_map]
@@ -2378,7 +2378,7 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
   case fVariants => intros; trivial
   case variants =>
       intros
-      rename_i U U_d τs τs' V V' σ hv₀ hv₁ hd hlenτ harity hargs hV hV' hne hnone hlenυ _ hσ hlen'
+      rename_i U U_d τs τs' V V' σ hv₀ hv₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσ hlen'
         _ ih
         hm T_d αs ρs Γ hΓ h₀ h₁
       subst hv₀ hv₁ hσ
@@ -2386,12 +2386,12 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
       obtain ⟨hwτ', -, hwυ'⟩ := Ty.WellFormedLayout.variants_iff.mp h₁
       have hW₁ := SubstOkS.wellFormedLayout hD hΓ h₁
       rw [Ty.substDecl_variants] at hW₁
-      obtain ⟨-, ⟨U_d', hd', -, -, -, -, hcW⟩, -⟩ := Ty.WellFormedLayout.variants_iff.mp hW₁
+      obtain ⟨-, ⟨U_d', hd', -, -, -, hcW⟩, -⟩ := Ty.WellFormedLayout.variants_iff.mp hW₁
       obtain rfl := hd.unique hd'
       rw [Ty.substDecl_variants, Ty.substDecl_variants]
       refine .variants rfl rfl hd (by simpa using hlenτ) (by simpa using harity)
         (fun j hj => ?_) (by simpa using hV) (by simpa using hV')
-        (Variants.exists_ne_none_map_optMap hne) (fun n hn => ?_)
+        (fun n hn => ?_)
         (fun n υs υs' h => ?_) (fun n υs υs' h k hk hk' => ?_) rfl (fun n υs' h => ?_)
         (fun n υs' h k hk hk' => hcW n υs' h.2 k hk hk')
       · rw [List.length_map] at hj
@@ -2451,7 +2451,7 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
           (hwυ' _ (List.getElem_mem (hlenυ ▸ hk)))
   case variantsAdt =>
       intros
-      rename_i U U_d αs' τs τs' V σ hv₀ hv₁ hd hα hlenτ harity hargs hV hne hσ hlen _ ih
+      rename_i U U_d αs' τs τs' V σ hv₀ hv₁ hd hα hlenτ harity hargs hV hσ hlen _ ih
         hm T_d αs ρs Γ hΓ h₀ h₁
       subst hv₀ hv₁ hσ
       obtain ⟨hwτ, -, hwυ⟩ := Ty.WellFormedLayout.variants_iff.mp h₀
@@ -2461,7 +2461,7 @@ theorem SubtypeM.substDeclFn {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD : D.WellForm
       simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt]
       refine .variantsAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
         (by simpa using harity) (fun j hj => ?_) (by simpa using hV)
-        (Variants.exists_ne_none_map_optMap hne) rfl (fun n υs h => ?_)
+        rfl (fun n υs h => ?_)
         (fun n υs h k hk hk' => ?_)
       · rw [List.length_map] at hj
         simp only [List.getElem_map]
@@ -2913,7 +2913,7 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
         (ihf T_d αs ρs Γ hΓ (by wf_sub) (by wf_sub)).of_empty_alpha
   case variants =>
       intros
-      rename_i U U_d τs τs' V V' σ hv₀ hv₁ hd hlenτ harity hargs hV hV' hne hnone hlenυ _ hσ hlen'
+      rename_i U U_d τs τs' V V' σ hv₀ hv₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσ hlen'
         _ ih
         T_d αs ρs Γ hΓ h₀ h₁
       subst hv₀ hv₁ hσ
@@ -2921,12 +2921,12 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
       obtain ⟨hwτ', -, hwυ'⟩ := Ty.WellFormedLayout.variants_iff.mp h₁
       have hW₁ := SubstOkS.wellFormedLayout hD hΓ h₁
       rw [Ty.substDecl_variants] at hW₁
-      obtain ⟨-, ⟨U_d', hd', -, -, -, -, hcW⟩, -⟩ := Ty.WellFormedLayout.variants_iff.mp hW₁
+      obtain ⟨-, ⟨U_d', hd', -, -, -, hcW⟩, -⟩ := Ty.WellFormedLayout.variants_iff.mp hW₁
       obtain rfl := hd.unique hd'
       rw [Ty.substDecl_variants, Ty.substDecl_variants]
       refine .variants rfl rfl hd (by simpa using hlenτ) (by simpa using harity)
         (fun j hj => ?_) (by simpa using hV) (by simpa using hV')
-        (Variants.exists_ne_none_map_optMap hne) (fun n hn => ?_)
+        (fun n hn => ?_)
         (fun n υs υs' h => ?_) (fun n υs υs' h k hk hk' => ?_) rfl (fun n υs' h => ?_)
         (fun n υs' h k hk hk' => hcW n υs' h.2 k hk hk')
       · rw [List.length_map] at hj
@@ -2986,7 +2986,7 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
           (hwυ' _ (List.getElem_mem (hlenυ ▸ hk)))
   case variantsAdt =>
       intros
-      rename_i U U_d αs' τs τs' V σ hv₀ hv₁ hd hα hlenτ harity hargs hV hne hσ hlen _ ih
+      rename_i U U_d αs' τs τs' V σ hv₀ hv₁ hd hα hlenτ harity hargs hV hσ hlen _ ih
         T_d αs ρs Γ hΓ h₀ h₁
       subst hv₀ hv₁ hσ
       obtain ⟨hwτ, -, hwυ⟩ := Ty.WellFormedLayout.variants_iff.mp h₀
@@ -2996,7 +2996,7 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
       simp only [Ty.substDecl, TypeDecl.map_substLftVar_ofOpt]
       refine .variantsAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
         (by simpa using harity) (fun j hj => ?_) (by simpa using hV)
-        (Variants.exists_ne_none_map_optMap hne) rfl (fun n υs h => ?_)
+        rfl (fun n υs h => ?_)
         (fun n υs h k hk hk' => ?_)
       · rw [List.length_map] at hj
         simp only [List.getElem_map]

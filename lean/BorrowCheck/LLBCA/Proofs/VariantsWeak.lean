@@ -38,17 +38,6 @@ theorem _root_.BorrowCheck.BC.Ty.WellFormed.variants_header {D : BC.DeclCtx} {Δ
   simp only [BC.Ty.Closed, BC.Ty.ClosedIn] at hc
   exact BC.Tys.LC_iff.mp hc.1
 
-/-- The BC image of a weakly well-formed set-of-variants value is a non-empty set. -/
-theorem Value.WeakWellFormed.variants_toBC_ne {D : BC.DeclCtx} {Δ : TyVarCtx} {T : String}
-    {n : Nat} {τs : List BC.Ty} {vs : List Value} {V : List (Option (List BC.Ty))}
-    (h : (Value.variants T n τs vs V).WeakWellFormed D Δ) :
-    ∃ m, BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) m ≠ none := by
-  obtain ⟨-, ⟨T_d, hd, hn, hV, -⟩, -⟩ := h
-  obtain ⟨-, ⟨T_d', hd', -, hVlen, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hV.toL
-  obtain rfl := hd.unique hd'
-  rw [List.length_set] at hVlen
-  exact BC.Variants.exists_ne_none_set (by omega)
-
 /-- Fields typed against the declared fields of a folded header stay typed, after
     pointwise compatible changes, against the declared fields of a header of the same
     shape. -/

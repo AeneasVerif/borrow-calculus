@@ -506,7 +506,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hlWT : W.length = Td.constructors.length := by omega
       refine .variants rfl rfl hd hlρσ hlσT
         (fun j hj => (hcompρ j (by omega) hj).symm.trans (hcompσ j (by omega) (by omega)))
-        hlVW hlWT ⟨n, by simp [hsetn']⟩ ?_ ?_ ?_ rfl ?_ ?_
+        hlVW hlWT ?_ ?_ ?_ rfl ?_ ?_
       · intro m hm hW
         by_cases hmn : m = n
         · subst hmn

@@ -414,11 +414,7 @@ theorem Ty.Expand.compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       intro hw hc
       have hwV := (Ty.WellFormedL.variants_iff.mp hw).2.2
       simp only [Ty.Closed, Ty.ClosedIn, Variants.LC_iff] at hc
-      by_cases hne : ∃ n, Variants.lookup V' n ≠ none
-      case neg =>
-        obtain rfl := Variants.eq_of_empty hV.symm (fun n => (hnone n).symm) hne
-        exact .refl
-      refine Compat.variants_of_fields hw hV.symm (fun n υs' h' => ?_) hne
+      refine Compat.variants_of_fields hw hV.symm (fun n υs' h' => ?_)
       cases hn : Variants.lookup _ n with
       | none => rw [(hnone n).mp hn] at h'; cases h'
       | some υs =>

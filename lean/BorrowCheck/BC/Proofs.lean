@@ -7,7 +7,6 @@ public import BorrowCheck.BC.Proofs.LftVarInj
 public import BorrowCheck.BC.Proofs.Binders
 public import BorrowCheck.BC.Proofs.Declarations
 public import BorrowCheck.BC.Proofs.SubtypingBase
-public import BorrowCheck.BC.Proofs.InhabitedHead
 public import BorrowCheck.BC.Proofs.Rename
 public import BorrowCheck.BC.Proofs.SubstId
 public import BorrowCheck.BC.Proofs.SubtypingRename

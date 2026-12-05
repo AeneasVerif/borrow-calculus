@@ -519,13 +519,12 @@ theorem BC.Ty.WellFormedL.substLifetimes {Δ : BC.TyVarCtx}
             · exact listKey υs hυs (by
                 simp only [BC.Ty.size] at hsize; omega)
         | variants T τs V =>
-            obtain ⟨hargs, ⟨T_d, hd, hlenτ, hlenV, hne, hflen, hfcomp⟩, hυs⟩ :=
+            obtain ⟨hargs, ⟨T_d, hd, hlenτ, hlenV, hflen, hfcomp⟩, hυs⟩ :=
               BC.Ty.WellFormedL.variants_iff.mp h
             rw [BC.Ty.substLifetimes_variants]
             refine BC.Ty.WellFormedL.variants_iff.mpr
               ⟨listKey τs hargs (by simp only [BC.Ty.size] at hsize; omega),
-                ⟨T_d, hd, by simpa using hlenτ, by simpa using hlenV,
-                  BC.Variants.exists_ne_none_map_optMap hne, ?_, ?_⟩, ?_⟩
+                ⟨T_d, hd, by simpa using hlenτ, by simpa using hlenV, ?_, ?_⟩, ?_⟩
             · intro m υs hm
               obtain ⟨υs₀, h₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hm
               simpa using hflen m υs₀ h₀
@@ -791,13 +790,13 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
       simp only [BC.Ty.substLifetimes]
       exact .ifThenElse rfl ih₀ ih₁
   case variants =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ h₀ h₁ hd hlenτ harity hargs hV hV' hne hnone hlenυ _ hσd hlen'
+      intro _ _ _ _ _ _ _ _ _ _ _ _ h₀ h₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσd hlen'
         hcomp ih σ hcompat
       subst h₀ h₁ hσd
       rw [BC.Ty.substLifetimes_variants, BC.Ty.substLifetimes_variants]
       refine .variants rfl rfl hd (by simpa using hlenτ) (by simpa using harity)
         (fun j hj => ?_) (by simpa using hV) (by simpa using hV')
-        (BC.Variants.exists_ne_none_map_optMap hne) (fun n hn => ?_)
+        (fun n hn => ?_)
         (fun n υs υs' h => ?_) (fun n υs υs' h k hk hk' => ?_) rfl (fun n υs' h => ?_)
         (fun n υs' h k hk hk' => ?_)
       · simpa only [List.getElem_map] using
@@ -848,13 +847,13 @@ private theorem BC.substLifetimesBlock {Δ : TyVarCtx} :
         rfl
       · simpa only [List.getElem_map] using ih k (by simpa using hk) (σ := σ)
   case variantsAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ h₀ h₁ hd hα hlenτ harity hargs hV hne hσd hlen _ ih σ hcompat
+      intro _ _ _ _ _ _ _ _ _ _ _ _ h₀ h₁ hd hα hlenτ harity hargs hV hσd hlen _ ih σ hcompat
       subst h₀ h₁ hσd
       rw [BC.Ty.substLifetimes_variants]
       simp only [BC.Ty.substLifetimes, map_rename_map_ofOpt]
       refine .variantsAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
         (by simpa using harity) (fun j hj => ?_) (by simpa using hV)
-        (BC.Variants.exists_ne_none_map_optMap hne) rfl (fun n υs h => ?_)
+        rfl (fun n υs h => ?_)
         (fun n υs h k hk hk' => ?_)
       · simpa only [List.getElem_map] using
           BC.Compat.substLifetimes σ (hargs j (by simpa using hj))

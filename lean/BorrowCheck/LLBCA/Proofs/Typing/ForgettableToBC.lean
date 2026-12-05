@@ -298,14 +298,10 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       subst hv
       obtain ⟨hnone, ⟨T_d, hd, hn, hV, hfs⟩, hvs⟩ := hwf
       have hH : ∀ υs, some υs ∈ V → ∀ υ ∈ υs, BC.Forgettable D Δ.toBC Γ Α inside υ := by
-        by_cases hne : ∃ m, BC.Variants.lookup V m ≠ none
-        · have hH₀ := hbc.forgetHead hD (hV.variants_phantom hnone hne)
-          simp only [BC.ForgetHead] at hH₀
-          exact hH₀
-        · intro υs hυs
-          obtain ⟨m, hm⟩ := BC.Variants.exists_lookup_of_mem hυs
-          exact absurd ⟨m, by rw [hm]; exact Option.some_ne_none _⟩ hne
-      obtain ⟨-, ⟨T_d', hd', hτlen, hVlen, -, hlenF, -⟩, -⟩ :=
+        have hH₀ := hbc.forgetHead hD (hV.variants_phantom hnone)
+        simp only [BC.ForgetHead] at hH₀
+        exact hH₀
+      obtain ⟨-, ⟨T_d', hd', hτlen, hVlen, hlenF, -⟩, -⟩ :=
         BC.Ty.WellFormedL.variants_iff.mp hV.toL
       obtain rfl := hd.unique hd'
       rw [List.length_set] at hVlen

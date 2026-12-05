@@ -143,9 +143,8 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       v' = .adt Τ n cons' αs'? τs' υs' →
       EqModComp D v v'
   /-- EqModComp-Variants: the other variants evolve as in BC's
-      `Subtype-Variants` (without its non-emptiness premise), present variants
-      by compatibility. The bounds `hl'` are Lean-only: they follow from the
-      preceding length premises. -/
+      `Subtype-Variants`, present variants by compatibility. The bounds `hl'`
+      are Lean-only: they follow from the preceding length premises. -/
   | variants : ∀ {v v' : Value} {Τ : String} {T_d : BC.TypeDecl} {n : Nat}
       {τs τs' : List BC.Ty} {υs υs' : List Value} {V V' : List (Option (List BC.Ty))}
       {σ : BC.Subst},

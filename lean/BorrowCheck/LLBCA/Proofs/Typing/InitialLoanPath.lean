@@ -229,9 +229,9 @@ private theorem FutureObservation.backward
       subst hs; subst ht
       exact fun ho => SubtypeM.trans (.adtStructOld rfl rfl hT hα hone hlenτ hτ hfields
           hlenf (fun k hk => (hf k hk).shared_change_alpha ∅) harity) ho
-  | variants hs ht hT hlenτ harity hτs hV hV' hne hnone hlenυ hυs hσ hlen hcomp _ =>
+  | variants hs ht hT hlenτ harity hτs hV hV' hnone hlenυ hυs hσ hlen hcomp _ =>
       subst hs; subst ht
-      exact fun ho => SubtypeM.trans (.variants rfl rfl hT hlenτ harity hτs hV hV' hne hnone hlenυ
+      exact fun ho => SubtypeM.trans (.variants rfl rfl hT hlenτ harity hτs hV hV' hnone hlenυ
         (fun n υs υs' h k hk hk' => (hυs n υs υs' h k hk hk').shared_change_alpha ∅) hσ hlen
         hcomp) ho
   | consVariants hs ht hT hV hn hnone =>
@@ -241,9 +241,9 @@ private theorem FutureObservation.backward
       subst hs; subst ht
       exact fun ho => SubtypeM.trans (.variantsCons rfl rfl hT hV hlenτ hτs hn hnone hlenυ
         (fun k hk => (hυs k hk).shared_change_alpha ∅)) ho
-  | variantsAdt hs ht hT hα hlenτ harity hτs hV hne hσ hlen hυs _ =>
+  | variantsAdt hs ht hT hα hlenτ harity hτs hV hσ hlen hυs _ =>
       subst hs; subst ht
-      exact fun ho => SubtypeM.trans (.variantsAdt rfl rfl hT hα hlenτ harity hτs hV hne hσ hlen
+      exact fun ho => SubtypeM.trans (.variantsAdt rfl rfl hT hα hlenτ harity hτs hV hσ hlen
         (fun n υs h k hk hk' => (hυs n υs h k hk hk').shared_change_alpha ∅)) ho
   | fnPtr _ _ _ hv₁ =>
       obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Ty.eq_fnPtr_of_mapOptLifetimes hv₁

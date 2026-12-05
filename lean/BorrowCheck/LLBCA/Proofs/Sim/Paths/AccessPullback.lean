@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.BC.Proofs.InhabitedHead
+public import BorrowCheck.BC.Proofs.SubtypingBase
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorViewFrozen
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.WritePullback
@@ -937,13 +937,11 @@ private theorem initial_access_fuel
         obtain ⟨rfl, hargs, hothers, hpresent⟩ := hs.variants_cons_components hD hw
         cases hlk : Variants.lookup V m with
         | none =>
-            /- An empty set of variants is below no constructor view (non-emptiness
-               premises of the variants rules). -/
-            obtain ⟨k, hk⟩ := SubtypeM.inhabitedHead_target hs trivial
-            by_cases hkm : k = m
-            · subst hkm
-              exact absurd hlk hk
-            · exact absurd (hothers k hkm) hk
+            refine (hco.variants_nonempty hls fun k => ?_).elim
+            by_cases hk : k = m
+            · subst k
+              exact hlk
+            · exact hothers k hk
         | some vs =>
             have hf := hpresent vs hlk
             have hlen := hf.length_eq

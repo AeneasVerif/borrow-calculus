@@ -939,13 +939,13 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
       simp only [Ty.substLifetimes, LftVar.map_rename_bind]
       exact .sharedMutLoanRightOld rfl rfl rfl ih
   case variants =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ h₀ h₁ hd hlenτ harity hargs hV hV' hne hnone hlenυ _ hσd hlen'
+      intro _ _ _ _ _ _ _ _ _ _ _ _ h₀ h₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσd hlen'
         hcomp ih σ Ξ' hσ
       subst h₀ h₁ hσd
       rw [Ty.substLifetimes_variants, Ty.substLifetimes_variants]
       refine .variants rfl rfl hd (by simpa using hlenτ) (by simpa using harity)
         (fun j hj => ?_) (by simpa using hV) (by simpa using hV')
-        (Variants.exists_ne_none_map_optMap hne) (fun n hn => ?_)
+        (fun n hn => ?_)
         (fun n υs υs' h => ?_) (fun n υs υs' h k hk hk' => ?_) rfl (fun n υs' h => ?_)
         (fun n υs' h k hk hk' => ?_)
       · simpa only [List.getElem_map] using
@@ -995,13 +995,13 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
         rfl
       · simpa only [List.getElem_map] using ih k (by simpa using hk) (σ := σ) (Ξ' := Ξ')
   case variantsAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ h₀ h₁ hd hα hlenτ harity hargs hV hne hσd hlen _ ih σ Ξ' hσ
+      intro _ _ _ _ _ _ _ _ _ _ _ _ h₀ h₁ hd hα hlenτ harity hargs hV hσd hlen _ ih σ Ξ' hσ
       subst h₀ h₁ hσd
       rw [Ty.substLifetimes_variants]
       simp only [Ty.substLifetimes, LftVar.map_map_ofOpt_rename]
       refine .variantsAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
         (by simpa using harity) (fun j hj => ?_) (by simpa using hV)
-        (Variants.exists_ne_none_map_optMap hne) rfl (fun n υs h => ?_)
+        rfl (fun n υs h => ?_)
         (fun n υs h k hk hk' => ?_)
       · simpa only [List.getElem_map] using
           Compat.substLifetimes σ (hargs j (by simpa using hj))

@@ -134,7 +134,7 @@ theorem layout_compat_of_wellFormed
       rename_i T τs τs' V V'
       have hlcV : ∀ υs, some υs ∈ V → ∀ υ ∈ υs, υ.LCv [] := by
         simpa only [BC.Ty.LCv, BC.Variants.LCv_iff] using hlc
-      obtain ⟨-, ⟨T_d, hd, harity, hVc, hne, hlenF, hcomp⟩, hυwf⟩ :=
+      obtain ⟨-, ⟨T_d, hd, harity, hVc, hlenF, hcomp⟩, hυwf⟩ :=
         BC.Ty.WellFormedL.variants_iff.mp hw
       have hsome' : ∀ n υs', BC.Variants.lookup V' n = some υs' →
           ∃ υs, BC.Variants.lookup V n = some υs := by
@@ -144,16 +144,15 @@ theorem layout_compat_of_wellFormed
             rw [(hnone n).mp hn] at hn'
             cases hn'
         | some υs => exact ⟨υs, rfl⟩
-      have hne' := BC.Variants.exists_ne_none_of_none_iff hnone hne
       have hold : BC.Compat D (.variants T τs V)
           (.adt T (T_d.emptyLftArgs.map BC.LftVar.ofOpt) τs) :=
         .variantsAdt rfl rfl hd (by simp [BC.TypeDecl.emptyLftArgs]) rfl harity.symm
-          (fun _ _ => .refl) hVc.symm hne rfl (fun n υs hn => (hlenF n υs hn).symm)
+          (fun _ _ => .refl) hVc.symm rfl (fun n υs hn => (hlenF n υs hn).symm)
           (fun n υs hn k hk hk' => (hcomp n υs hn k hk hk').symm)
       have hnew : BC.Compat D (.variants T τs' V')
           (.adt T (T_d.emptyLftArgs.map BC.LftVar.ofOpt) τs) := by
         refine .variantsAdt rfl rfl hd (by simp [BC.TypeDecl.emptyLftArgs]) hlenτ.symm
-          harity.symm (fun j hj => (hargs j (by omega)).symm) (by omega) hne' rfl ?_ ?_
+          harity.symm (fun j hj => (hargs j (by omega)).symm) (by omega) rfl ?_ ?_
         · intro n υs' hn'
           obtain ⟨υs, hn⟩ := hsome' n υs' hn'
           rw [← hlenυ n υs υs' hn hn']

@@ -613,8 +613,7 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
         have hk₀ : k < vs.length := by simpa using hk
         exact (hcompK k hk₀).symm.trans (hfc k hk₀ hk')
       · simp only [Value.toBC]
-        refine (BC.Compat.variants_of_fields hsrcL (by simp) (fun m υs hm => ?_)
-          ⟨n, by rw [BC.Variants.lookup_set_self (by simpa using hnV)]; simp⟩).symm
+        refine (BC.Compat.variants_of_fields hsrcL (by simp) (fun m υs hm => ?_)).symm
         by_cases hmn : m = n
         · subst hmn
           rw [BC.Variants.lookup_set_self (by simpa using hnV)] at hm

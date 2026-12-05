@@ -4150,7 +4150,7 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               have hcomponent := Values.getElem_sizeOf_lt vs k hk
               simp only [Value.variants.sizeOf_spec] at hsize
               omega
-            obtain ⟨hargs, ⟨Td', hd', hτlen, hVlen, -, hlenF, hcomp⟩, hwV⟩ :=
+            obtain ⟨hargs, ⟨Td', hd', hτlen, hVlen, hlenF, hcomp⟩, hwV⟩ :=
               BC.Ty.WellFormedL.variants_iff.mp hV.toL
             obtain rfl := hd.unique hd'
             rw [List.length_set] at hVlen
@@ -4159,7 +4159,6 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             simp only [Value.toBC]
             rw [BC.Ty.WellFormedL.variants_iff]
             refine ⟨hargs, ⟨Td, hd, hτlen, by rw [List.length_set]; exact hVlen,
-              BC.Variants.exists_ne_none_set hnV,
               fun m υs hm => ?_, fun m υs hm k hk hk' => ?_⟩, fun υs hυs υ hυ => ?_⟩
             · by_cases hmn : m = idx
               · subst hmn
@@ -4939,7 +4938,7 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
               have hcomponent := Values.getElem_sizeOf_lt vs k hk
               simp only [Value.variants.sizeOf_spec] at hsize
               omega
-            obtain ⟨hargs, ⟨Td', hd', hτlen, hVlen, -, hlenF, hcomp⟩, hwV⟩ :=
+            obtain ⟨hargs, ⟨Td', hd', hτlen, hVlen, hlenF, hcomp⟩, hwV⟩ :=
               BC.Ty.WellFormedL.variants_iff.mp hV.toL
             obtain rfl := hd.unique hd'
             rw [List.length_set] at hVlen
@@ -4948,7 +4947,6 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
             simp only [Value.toBC]
             rw [BC.Ty.WellFormedL.variants_iff]
             refine ⟨hargs, ⟨Td, hd, hτlen, by rw [List.length_set]; exact hVlen,
-              BC.Variants.exists_ne_none_set hnV,
               fun m υs hm => ?_, fun m υs hm k hk hk' => ?_⟩, fun υs hυs υ hυ => ?_⟩
             · by_cases hmn : m = idx
               · subst hmn

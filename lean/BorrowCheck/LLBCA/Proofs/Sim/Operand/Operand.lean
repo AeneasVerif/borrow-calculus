@@ -878,11 +878,7 @@ private theorem BC.Copyable.copyResult {Δ : TyVarCtx} {Δc Δw : BC.TyVarCtx}
       refine ⟨.variants T τs W, .variants rfl rfl hWlen.symm hnone
         (fun n υs ws ⟨h₁, h₂⟩ => (hP n υs ws h₁ h₂).1.symm)
         (fun n υs ws ⟨h₁, h₂⟩ k hk hk' => ((hP n υs ws h₁ h₂).2 k hk' υs h₁ hk).1), ?_⟩
-      by_cases hneW : ∃ n, BC.Variants.lookup W n ≠ none
-      case neg =>
-        obtain rfl := BC.Variants.eq_of_empty hWlen (fun n => (hnone n).symm) hneW
-        exact .refl
-      refine .variants rfl rfl hd rfl hτlen.symm (fun _ _ => .refl) hWlen hlenV.symm hneW
+      refine .variants rfl rfl hd rfl hτlen.symm (fun _ _ => .refl) hWlen hlenV.symm
         (fun n hn => fun h => hn ((hnone n).mp h)) (fun n ws υs ⟨h₁, h₂⟩ => (hP n υs ws h₂ h₁).1)
         (fun n ws υs ⟨h₁, h₂⟩ k hk hk' => ((hP n υs ws h₂ h₁).2 k hk υs h₂ hk').2) rfl
         (fun n υs ⟨h₁, h₂⟩ => absurd ((hnone n).mpr h₁) (by rw [h₂]; exact Option.some_ne_none _))
@@ -1433,11 +1429,11 @@ private theorem bcCopy_wf_shape {Δ : BC.TyVarCtx} {a b : BC.Ty}
         exact (hresults i (by omega)).1
   | @variants a b T τs V V' hs ht hlen hnone hlens hc ih =>
       subst hs; subst ht
-      obtain ⟨hτs, ⟨T_d, hd, hlenτ, hlenV, hne, hfl, hcompat⟩, hυs⟩ :=
+      obtain ⟨hτs, ⟨T_d, hd, hlenτ, hlenV, hfl, hcompat⟩, hυs⟩ :=
         BC.Ty.WellFormedL.variants_iff.mp hw
       have hcls := BC.Variants.LC_iff.mp hcl.2
       refine ⟨BC.Ty.WellFormedL.variants_iff.mpr ⟨hτs, ⟨T_d, hd, hlenτ, by omega,
-        BC.Variants.exists_ne_none_of_none_iff hnone hne, ?_, ?_⟩, ?_⟩,
+        ?_, ?_⟩, ?_⟩,
         by simp only [BC.Ty.shape]⟩
       · intro n υs' hn'
         obtain ⟨υs, hn⟩ := bcVariants_lookup_back hnone hn'
@@ -1948,7 +1944,7 @@ theorem Value.sharedCopyFrozen (hD : D.WellFormed) {Δ : TyVarCtx}
     intro T T_d n c αs? τs τs' vs V' μs hτ hreadF hsizeF hd hlenτ hcompatτ hlenV' hlk hlen
       hrels hlenm hcm
     subst hτ
-    obtain ⟨-, ⟨T_d', hd', -, -, -, hflen, -⟩, hfieldsL⟩ := BC.Ty.WellFormedL.variants_iff.mp
+    obtain ⟨-, ⟨T_d', hd', -, -, hflen, -⟩, hfieldsL⟩ := BC.Ty.WellFormedL.variants_iff.mp
         hviewWf
     obtain rfl := hd.unique hd'
     have hfieldsCl := BC.Variants.LC_iff.mp hviewCl.2

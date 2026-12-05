@@ -247,11 +247,7 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
       have hs := Values.EndLifetimes.refl_of_valid hD hw.2.2 hl.1
       obtain ⟨hnone, ⟨T_d, -, -, hV, -⟩, -⟩ := hw
       have hend : (BC.Ty.variants T ts V).EndLifetimes D Ξ (.variants T ts V) := by
-        rcases hV.variants_phantom_or_empty hnone with hV₀ | hempty
-        · exact bc_end_self hD hl.2 hV₀
-        · exact .variants rfl rfl rfl (fun _ _ => .refl) rfl (fun _ => Iff.rfl)
-            (fun m _ _ h => by rw [hempty m] at h; cases h.1)
-            (fun m _ _ h => by rw [hempty m] at h; cases h.1)
+        exact bc_end_self hD hl.2 (hV.variants_phantom hnone)
       exact .variants rfl rfl rfl (fun i hi => hs.get hi hi) hend
   | bot inner τ =>
       cases inner with

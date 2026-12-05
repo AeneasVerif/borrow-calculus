@@ -137,7 +137,6 @@ inductive Ty.WellFormed (D : DeclCtx) (Δ : TyVarCtx) : Ty → Prop where
       D.HasTypeDecl T T_d →
       T_d.typeVars.length = τs.length →
       T_d.constructors.length = V.length →
-      (∃ n, Variants.lookup V n ≠ none) →
       σ = T_d.substParams T_d.emptyLftArgs τs →
       (∀ n υs, Variants.lookup V n = some υs → (T_d.ctor n).fields.length = υs.length) →
       (∀ n υs, Variants.lookup V n = some υs →

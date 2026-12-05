@@ -260,6 +260,100 @@ theorem ConstructorRefines.variants_refl
   rw [ConstructorRefines]
   exact ⟨rfl, rfl, σs, h, rfl, fun i _ _ => ConstructorRefines.refl D _⟩
 
+theorem ResStable.refl (D : DeclCtx) (Γ : LftCtx) (v : Ty) : ResStable D Γ v v := by
+  cases v with
+  | lit l | var x | adt T αs τs | bot σ | symbolic s l | ifThenElse s τ₀ τ₁ | fnPtr τs τ
+  | variants T τs V =>
+      simp [ResStable]
+  | resLoan α p c β f =>
+      cases β with
+      | none => rw [ResStable]; exact ResStable.refl D Γ f
+      | some β => simp [ResStable]
+  | resBorrow α p β f =>
+      cases β with
+      | none => simp [ResStable]
+      | some β => rw [ResStable]; exact ⟨.inr rfl, ResStable.refl D Γ p⟩
+  | box σ => rw [ResStable]; exact ResStable.refl D Γ σ
+  | mutBorrow α promise σ =>
+      cases α with
+      | none => simp [ResStable]
+      | some α => rw [ResStable]; exact ResStable.refl D Γ σ
+  | shrBorrow α σ =>
+      cases α with
+      | none => simp [ResStable]
+      | some α => rw [ResStable]; exact ResStable.refl D Γ σ
+  | mutLoan α σ =>
+      cases α with
+      | none => rw [ResStable]; exact ResStable.refl D Γ σ
+      | some α => simp [ResStable]
+  | shrLoan α σ => rw [ResStable]; exact ResStable.refl D Γ σ
+  | tuple σs =>
+      rw [ResStable]
+      exact fun i hi hi' => ResStable.refl D Γ σs[i]
+  | cons T c τs σs =>
+      rw [ResStable]
+      exact fun i hi hi' => ResStable.refl D Γ σs[i]
+termination_by sizeOf v
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    simp_wf <;> first
+    | omega
+    | have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+      omega
+
+theorem ResStable.fold
+    {D : DeclCtx} {Γ : LftCtx} {T : String} {T_d : TypeDecl} {c : Nat}
+    {αs : List (Option Lifetime)} {τs : List Ty} (hT : D.HasTypeDecl T T_d) :
+    ResStable D Γ (.adt T (αs.map LftVar.ofOpt) τs) (.cons T c τs (T_d.fieldTypes c αs τs)) := by
+  rw [ResStable]
+  intro T_d' hT' i hi hi'
+  cases hT.unique hT'
+  simp only [map_toFree?_map_ofOpt]
+  exact ResStable.refl D Γ _
+
+theorem ResStable.variants_refl
+    {D : DeclCtx} {Γ : LftCtx} {T : String} {c : Nat} {τs σs : List Ty}
+    {V : List (Option (List Ty))} (h : Variants.lookup V c = some σs) :
+    ResStable D Γ (.variants T τs V) (.cons T c τs σs) := by
+  rw [ResStable]
+  intro σs' h' i hi hi'
+  cases h.symm.trans h'
+  exact ResStable.refl D Γ _
+
+/-- `ResStable` through a fold: the refinement of a constructor view of an ADT is stable when
+    the refinement of its fields is. -/
+theorem ResStable.of_fold_cons
+    {D : DeclCtx} {Γ : LftCtx} {T : String} {T_d : TypeDecl} {c : Nat}
+    {αs : List (Option Lifetime)} {τs ηs : List Ty} (hT : D.HasTypeDecl T T_d)
+    (h : ResStable D Γ (.cons T c τs (T_d.fieldTypes c αs τs)) (.cons T c τs ηs)) :
+    ResStable D Γ (.adt T (αs.map LftVar.ofOpt) τs) (.cons T c τs ηs) := by
+  simp only [ResStable] at h ⊢
+  intro T_d' hT' i hi hi'
+  cases hT.unique hT'
+  simp only [map_toFree?_map_ofOpt] at hi' ⊢
+  exact h i hi hi'
+
+/-- `ResStable.of_fold_cons` for a set of variants and one of its present constructors. -/
+theorem ResStable.of_variants_cons
+    {D : DeclCtx} {Γ : LftCtx} {T : String} {c : Nat} {τs σs ηs : List Ty}
+    {V : List (Option (List Ty))} (hσ : Variants.lookup V c = some σs)
+    (h : ResStable D Γ (.cons T c τs σs) (.cons T c τs ηs)) :
+    ResStable D Γ (.variants T τs V) (.cons T c τs ηs) := by
+  simp only [ResStable] at h ⊢
+  intro σs' h' i hi hi'
+  cases hσ.symm.trans h'
+  exact h i hi hi'
+
+/-- A refinement of the reservation view of a reserved borrow whose reservation is dead. -/
+theorem ResStable.resBorrow_dead
+    {D : DeclCtx} {Γ : LftCtx} {a : Option Lifetime} {β : LftVar} {f old new : Ty}
+    (hd : LftDead Γ a) (h : ResStable D Γ old new) :
+    ResStable D Γ (.resBorrow (a >>= fun x => pure (LftVar.free x)) old (some β) f)
+      (.resBorrow (a >>= fun x => pure (LftVar.free x)) new (some β) f) := by
+  rw [ResStable, LftVar.toFree?_monadLift]
+  exact ⟨.inl hd, h⟩
+
 theorem ConstructorRefines.tuple_set
     {D : DeclCtx} {vs : List Ty} {i : Nat} {new : Ty} (hi : i < vs.length)
     (h : ConstructorRefines D vs[i] new) :

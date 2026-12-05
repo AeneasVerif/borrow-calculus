@@ -52,6 +52,41 @@ decreasing_by
     | have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
       omega
 
+/-- Proof-only companion of `ConstructorRefines`, clause for clause: the refinement changes the
+    reservation view of a reserved borrow only when its reservation lifetime is dead. The
+    reservation view of a live reserved borrow is not accessible (no `PlaceProj` rule enters it),
+    so nothing constrains the source below it; constructor refinements reaching the pullback
+    lemmas never refine there. -/
+def ResStable (D : DeclCtx) (Γ : LftCtx) (old new : Ty) : Prop :=
+  match old, new with
+  | .box σ, .box η => ResStable D Γ σ η
+  | .mutBorrow (some _) _ σ, .mutBorrow (some _) _ η => ResStable D Γ σ η
+  | .shrBorrow (some _) σ, .shrBorrow (some _) η => ResStable D Γ σ η
+  | .mutLoan none σ, .mutLoan none η => ResStable D Γ σ η
+  | .shrLoan _ σ, .shrLoan _ η => ResStable D Γ σ η
+  | .tuple σs, .tuple ηs =>
+      ∀ i (hi : i < ηs.length) (hi' : i < σs.length), ResStable D Γ σs[i] ηs[i]
+  | .cons _ _ _ σs, .cons _ _ _ ηs =>
+      ∀ i (hi : i < ηs.length) (hi' : i < σs.length), ResStable D Γ σs[i] ηs[i]
+  | .adt T αs τs, .cons _ n _ ηs =>
+      ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ i (hi : i < ηs.length) (hi' : i < (T_d.fieldTypes n (αs.map LftVar.toFree?) τs).length),
+        ResStable D Γ (T_d.fieldTypes n (αs.map LftVar.toFree?) τs)[i] ηs[i]
+  | .resLoan _ _ _ none f, .resLoan _ _ _ none f' => ResStable D Γ f f'
+  | .resBorrow α p (some _) _, .resBorrow _ p' (some _) _ =>
+      (LftDead Γ (LftVar.toFree? α) ∨ p' = p) ∧ ResStable D Γ p p'
+  | .variants _ _ V, .cons _ n _ ηs =>
+      ∀ σs, Variants.lookup V n = some σs →
+      ∀ i (hi : i < ηs.length) (hi' : i < σs.length), ResStable D Γ σs[i] ηs[i]
+  | _, _ => True
+termination_by sizeOf new
+decreasing_by
+  all_goals
+    simp_wf <;> first
+    | omega
+    | have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+      omega
+
 end BorrowCheck.BC
 
 end
