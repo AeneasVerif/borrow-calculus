@@ -196,7 +196,7 @@ theorem Env.OuterCurKillStepsU_m234I.postWalkStep_m247A {Γ : BC.LftCtx}
     (hs : LLBCA.Env.PostWalkStep D Δ Γ Tr Ω Ω') (hU : Env.OuterCurKillStepsU_m234I D Δ Γ Ω) :
     Env.OuterCurKillStepsU_m234I D Δ Γ Ω' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := LLBCA.Env.PostWalkStep.carry hinv hfks hs
-  rcases hs with hs | hs | hs | hs | hs | hs
+  rcases hs with hs | hs | hs | hs | hs | hs | hs
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, hrw,
       hcr, -, -, -, -, -, -, hwK, rfl, -⟩ := hs
     have hl : Ω.lookup i = some root := by simp [LLBCA.Env.lookup, hget]
@@ -237,6 +237,15 @@ theorem Env.OuterCurKillStepsU_m234I.postWalkStep_m247A {Γ : BC.LftCtx}
     exact hU π_b ℓ α₀ α τ_p_0 τ_p w ⟨(hrd _).mp hr, fun hv => hnv (hvis.mpr hv), hout₀, hα₀, hα,
       hfz⟩
   · /- round m605B: an FF-NORM step touches no position outside the current frame -/
+    intro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hout, hα₀, hα, hfz⟩
+    obtain ⟨hout₀, hrd, hvis, -, -, -⟩ := hs.outside hout
+    have hW : LLBCA.Env.hctx Γ Ω' = LLBCA.Env.hctx Γ Ω :=
+      LLBCA.Env.hctx_congr (fun a => by rw [hh]) fun q => by rw [ha]
+    rw [hW]
+    rw [hh] at hα₀ hα
+    exact hU π_b ℓ α₀ α τ_p_0 τ_p w ⟨(hrd _).mp hr, fun hv => hnv (hvis.mpr hv), hout₀, hα₀, hα,
+      hfz⟩
+  · /- round m620A: an RC-W step touches no position outside the current frame -/
     intro π_b ℓ α₀ α τ_p_0 τ_p w ⟨hr, hnv, hout, hα₀, hα, hfz⟩
     obtain ⟨hout₀, hrd, hvis, -, -, -⟩ := hs.outside hout
     have hW : LLBCA.Env.hctx Γ Ω' = LLBCA.Env.hctx Γ Ω :=

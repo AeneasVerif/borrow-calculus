@@ -1,11 +1,12 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRC606
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRCCore627
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldExistsLink
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ActDesc470
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalkChain
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DeadGoodPath256
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkCovCarry463
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ArlDeadRegion
-public import Mathlib.Data.Set.Card
 public import Mathlib.Data.Set.Finite.Lattice
 
 /-!
@@ -509,7 +510,7 @@ theorem rcStepA_walk {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       obtain rfl := hr'.det hrc₁
       exact hres)
     (fun e => by rw [hctK'.visibleChildAt_none])
-    (fun ℓ α₀ α τ_p_0 τ_p w => Value.actSet_ne_mutBorrow_m152A hs ℓ α₀ α τ_p_0 τ_p w)
+    (fun ℓ α₀ α τ_p_0 τ_p w => RC608.actSet_ne_mutBorrow_m627B hs ℓ α₀ α τ_p_0 τ_p w)
     hctK hctK'
   exact ⟨c', out, hwAll, hwK, hto', hsc, hadt, hres, h0, hmc⟩
 
@@ -2159,9 +2160,16 @@ theorem failSet_finite {Δ : TyVarCtx} {Γ : BC.LftCtx} (Ω : Env) : (FailSet D 
   refine Set.mem_biUnion (x := pos) (List.getElem?_eq_some_iff.mp hb).1 ⟨P, ⟨_, root, _, hb, hr⟩, rfl⟩
 
 /-- Proof-only (round m615A): **the measure `B` of RC-W**: the number of failing subjects of the
-    trigger cover (m614I's `B`, m616C C1). -/
+    trigger cover (m614I's `B`, m616C C1). Round m625A: the cardinality of the finite set's
+    `Finset` (`Set.Finite.toFinset`) rather than `Set.ncard`, whose module (`Mathlib.Data.Set.Card`)
+    changes `decreasing_tactic` in the modules of the post-walk's caller's cone. -/
 noncomputable def B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Nat :=
-  (FailSet D Δ Γ Ω).ncard
+  (failSet_finite (D := D) (Δ := Δ) (Γ := Γ) Ω).toFinset.card
+
+/-- **Fewer failing subjects, smaller `B`** (round m625A). -/
+theorem B_lt_m625A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : FailSet D Δ Γ Ω' ⊂ FailSet D Δ Γ Ω) : B D Δ Γ Ω' < B D Δ Γ Ω :=
+  Finset.card_lt_card ((Set.Finite.toFinset_ssubset_toFinset).mpr h)
 
 /-- **RC-W lowers `B`** (round m615A): at a covered failing subject (`M614I.rcw_at_trigger`), the
     target of RC-W, a legal walk move, has strictly fewer failing subjects — it creates none and
@@ -2182,7 +2190,7 @@ theorem rcw_B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hget : Ω.bindings[π.pos]? = some (.named x, root) := hs.2.1
   have hsub := failSet_rcw hget hrX hpc hcomp hw h0 hpass
   have hπ : π ∈ FailSet D Δ Γ Ω := ⟨x, root, ℓ, α₀, a, τ_p_0, τ_p, w, hs, hnt⟩
-  refine ⟨out, hcarry, hpmb', Set.ncard_lt_ncard ?_ (failSet_finite Ω)⟩
+  refine ⟨out, hcarry, hpmb', B_lt_m625A ?_⟩
   refine ⟨fun π' hπ' => (hsub π' hπ').1, fun hsup => ?_⟩
   exact (hsub π (hsup hπ)).2 ⟨rfl, P, hP⟩
 

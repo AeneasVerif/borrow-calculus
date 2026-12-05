@@ -481,13 +481,15 @@ theorem Env.FksViewHidUnprot_m112D.postWalkStep_m303I {Γ : BC.LftCtx}
     (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := hs.carry hinv hfks
-  rcases hs with hW | hDR | hAL | hAW | hRD | hFF
+  rcases hs with hW | hDR | hAL | hAW | hRD | hFF | hRC
   · exact hW.fvh_m307A hfv hh ha
   · exact hDR.fvh_m307A hfv hh ha
   · exact hAL.fvh_m307A hfv hh ha
   · exact hAW.fvh_m332A hfv hh ha
   · exact hRD.fvh_m391A hfv hh ha
   · exact hFF.fvh_m605B hfv hh ha
+  · /- round m620A: RC-W, its F‴ₕ conjunct (`M614I.fvh_end`) -/
+    exact hRC.fvh hfv
 
 /-- **F‴ₕ along the post-phase walk** (round m307A, END-FVH-W; plan round 1 of
     `reports/bc3-wI-m303.md`): F‴ₕ at the walk's start gives F‴ₕ at its exit, the FKS-free part of

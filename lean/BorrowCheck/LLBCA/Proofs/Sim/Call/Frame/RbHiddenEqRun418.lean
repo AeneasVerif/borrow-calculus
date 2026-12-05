@@ -558,7 +558,7 @@ theorem Env.RbOn_m418B.updateRoot {H : List Lifetime} {Ω : Env} {i : Nat} {b : 
 theorem Env.PostWalkStep.rb_m418B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
     {H : List Lifetime} {Ω Ω' : Env} (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω')
     (h : Env.RbOn_m418B H Ω) : Env.RbOn_m418B H Ω' := by
-  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW | hRD | hFF
+  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW | hRD | hFF | hRC
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, hrw,
       -, -, -, -, -, -, -, hwK, rfl, -⟩ := hW
     exact h.updateRoot hget hrK hwK hrw.rbEqOn_m418B
@@ -582,6 +582,9 @@ theorem Env.PostWalkStep.rb_m418B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat →
     obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, φ, hget, -, -, hrK, hwK, -, -, hlr,
       -, -, -, -, -, rfl⟩ := hFF
     exact h.updateRoot hget hrK hwK (Env.PostWalkStepFF_m605B.rbEqOn_m605B hlr)
+  · /- round m620A: RC-W keeps the reserved borrows' initial lifetimes (its conjunct) -/
+    obtain ⟨i, x, root, out, hget, hrb, rfl⟩ := hRC.rbData
+    exact h.updateRoot hget (.base rfl rfl) (.base rfl rfl) (hrb H)
 
 /-- The form along the post-phase walk. -/
 theorem Env.postWalk_rb_m418B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}

@@ -537,13 +537,14 @@ theorem Env.PostWalkStep.ksSource_m294A {Γ : BC.LftCtx} {Tr : Nat → Lifetime 
     (hmu : Env.MembersUnexposed_m210C D Γ Ω) (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω') :
     Env.KSSource_m294A D Δ Γ Ω Ω' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := hs.carry hinv hfks
-  rcases hs with hW | hDR | hAL | hAW | hRD | hFF
+  rcases hs with hW | hDR | hAL | hAW | hRD | hFF | hRC
   · exact hW.ksSource_m294A hmu hh ha
   · exact hDR.ksSource_m294A hh ha
   · exact hAL.ksSource_m294A hmu hh ha
   · exact hAW.ksSource_m332A hh ha
   · exact hRD.ksSource_m391A hh ha
   · exact hFF.ksSource_m605B hh ha
+  · exact hRC.ksSource_m620A hh ha
 
 /-- **The kill-step half of the End kit across a step of the post-phase walk** (round m294A). -/
 theorem Env.SimKitKS.postWalkStep_m294A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}

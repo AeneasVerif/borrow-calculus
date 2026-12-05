@@ -1219,7 +1219,7 @@ theorem Env.PostWalkStep.walkStepQ_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Pd : Nat → Path → Prop} (hLI : Env.PendingLandedInv_m41w3 Ω₀ Ω Pd) :
     ∃ Pd' : Nat → Path → Prop,
       Call.Env.KillStepsCarryQ D Δ L Φ Γ Ω Γ Ω' Pd Pd' ∧ Env.PendingLandedInv_m41w3 Ω₀ Ω' Pd' := by
-  rcases h with h | h | h | h | h | h
+  rcases h with h | h | h | h | h | h | h
   · exact h.walkStepQ_m183A hinv hfks hTr hLI
   · exact h.walkStepQ_m183A hinv hfks hTr hLI
   · exact h.walkStepQ_m163B hinv hfks hTr hLI
@@ -1229,6 +1229,9 @@ theorem Env.PostWalkStep.walkStepQ_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact ⟨Pd, h.walkStepQ_m391A hh ha hLI⟩
   · /- round m605B: FF-NORM, a current-frame root update keeping its BC view -/
     obtain ⟨-, -, -, -, hh, ha, -⟩ := h.carry hinv hfks
+    exact ⟨Pd, Env.walkStepQ_curRoot_m391A h.outFrames_eq h.rootData h.outside hh ha hLI⟩
+  · /- round m620A: RC-W, a current-frame root update keeping its BC view -/
+    obtain ⟨-, -, -, -, hh, ha, -⟩ := h.carry
     exact ⟨Pd, Env.walkStepQ_curRoot_m391A h.outFrames_eq h.rootData h.outside hh ha hLI⟩
 
 end BorrowCheck.LLBCA

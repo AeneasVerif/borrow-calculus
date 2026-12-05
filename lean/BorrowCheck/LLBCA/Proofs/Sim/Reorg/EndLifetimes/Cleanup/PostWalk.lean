@@ -503,6 +503,68 @@ def Env.WalkAnchorTop (D : BC.DeclCtx) (root : Value) (Q : PathElems) : Prop :=
     root.TypeAnchor D Q₀ v τ → Q₀ <+: Q → Q₀ ≠ Q → Value.StructAtD D true v τ S₁ (.bot A) →
     ¬ Q <+: Q₀ ++ S₁
 
+/-- Proof-only: **what a walk step carries** (the conclusion of `Env.PostWrapStep.carry` without
+    `Env.OuterWrapped`, which only relates outer ⊥-wraps): the `Reorg`, the FKS-free part of
+    `sim_inv`, the pre-wrap `frozen_kill_steps`, the BC view, the hidden lifetimes, the anchor
+    pairs, the frozenness of the variable payloads, the pin premises and the outer frames'
+    transport. -/
+def Env.PostWalkCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
+  Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantCore D Δ Γ Ω' ∧
+    Env.FrozenKillStepsPreWrap D Δ Γ Ω' ∧ Ω'.toBC = Ω.toBC ∧ Ω'.hidden = Ω.hidden ∧
+    Ω'.anchors = Ω.anchors ∧
+    (∀ Γ₀ : BC.LftCtx, Env.VarPayloadsFrozen Γ₀ Ω → Env.VarPayloadsFrozen Γ₀ Ω') ∧
+    (Env.EndPinPremises D Δ Γ Ω → Env.EndPinPremises D Δ Γ Ω') ∧
+    Call.FrameTransport Ω.outFrames Ω'.outFrames
+
+/-- Proof-only (round m620A, `reports/bc3-wA-m620.md`; design `reports/bc3-wI-m614.md` RC-W,
+    `reports/bc3-wC-m616.md` C1–C4): **RC-W, the seventh kind of the post-phase walk** — the post-walk
+    retarget cascade. At the opaque pin child `e` (content `c`) of a node `X` read at a VISIBLE
+    position `Q` of the CURRENT-frame named binding `i`, the content is re-realized exactly against
+    its component and, top-down, every opaque node of the result (`M614I.run_all`); the new content
+    `c'` is written at `Q ++ [e]`, keeping `X`'s BC view. The step states the facts its run proves:
+    the walk carry (`Env.PostWalkCarry`, the pre-wrap FKS checked at the END of the run,
+    `M614I.fks_end`), the End-exit kit's rest and F‴ₕ kept, the reserved borrows' initial lifetimes
+    kept, and, at every pin-path subject of the new content with a hidden unprotected initial lifetime
+    off the folds hiding its chain, a view that is not hidden and (R) (`M614I.subj_end`); the
+    current frame's anchor form (part `mb` of the peeled per-root form, `Value.AnchMBP_m207B`,
+    stated here unfolded, at `Γ.live ∪ prot(Γ, Ω)`) is kept. Round m625A (`reports/bc3-wA-m625.md`):
+    with the anchor form weakened to "`α₀` in the set OR view `none`" (ANCH-N, m622I's form A,
+    vetted by `reports/bc3-wC-m624.md`), the run keeps it at a VISIBLE activated reserved loan
+    container too (a re-derived borrow with a hidden unprotected `α₀` has the view `none`,
+    `M625A.anch_arl`), so RC-W is the SEVENTH disjunct of `Env.PostWalkStep`. -/
+def Env.PostWalkStepRC_m620A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) :
+    Prop :=
+  ∃ (i : Nat) (x : String) (root out X c c' : Value) (Q : PathElems) (e : PathElem),
+    Ω.bindings[i]? = some (.named x, root) ∧ i < Ω.curFrame.bindings.length ∧
+    root.VisibleAlong Q ∧ Read root Q X ∧ X.pinChildAt e = some c ∧
+    (∀ e', X.visibleChildAt e' = none) ∧ (∀ e', (X.setChildTuD e c').visibleChildAt e' = none) ∧
+    root.PinAlong (Q ++ [e]) ∧ Write root (Q ++ [e]) c' out ∧
+    (X.setChildTuD e c').toBC = X.toBC ∧
+    Env.PostWalkCarry D Δ Γ Ω Ω' ∧
+    (Env.ExitKitRest D Δ Γ Ω → Env.ExitKitRest D Δ Γ Ω') ∧
+    (Env.FksViewHidUnprot_m112D D Δ Γ Ω → Env.FksViewHidUnprot_m112D D Δ Γ Ω') ∧
+    (∀ H : List Lifetime, root.RbEqOn H → out.RbEqOn H) ∧
+    (∀ (S : PathElems) (ℓ : LoanId) (β₀ : Lifetime) (β : Option Lifetime) (σ_p_0 σ_p : BC.Ty)
+      (u : Value), c'.PinAlong S → Read c' S (.mutBorrow ℓ β₀ β σ_p_0 σ_p u) →
+      β₀ ∈ Ω'.hidden.toFinset \ Env.prot Γ Ω' →
+      ¬ Ω'.InsideFoldedHidingChain ⟨i, Q ++ e :: S⟩ β₀ →
+      (∀ b, β = some b → b ∉ Ω'.hidden) ∧ HasType D Δ (Env.hctx Γ Ω') ∅ u σ_p) ∧
+    ((∀ (Q₁ : PathElems) (a : Option Lifetime) (τ_p₁ τ_c₁ : BC.Ty) (β : Option Lifetime)
+        (τ_f : BC.Ty) (γ : Option Lifetime) (v : Value) (R : PathElems) (ℓ : LoanId)
+        (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+        root.peelW_m155I.VisibleAlong Q₁ →
+        Read root.peelW_m155I Q₁ (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)) →
+        v.StructAlong R → Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+        α₀ ∈ Γ.live ∪ Env.prot Γ Ω ∨ α = none) →
+      ∀ (Q₁ : PathElems) (a : Option Lifetime) (τ_p₁ τ_c₁ : BC.Ty) (β : Option Lifetime)
+        (τ_f : BC.Ty) (γ : Option Lifetime) (v : Value) (R : PathElems) (ℓ : LoanId)
+        (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
+        out.peelW_m155I.VisibleAlong Q₁ →
+        Read out.peelW_m155I Q₁ (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)) →
+        v.StructAlong R → Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+        α₀ ∈ Γ.live ∪ Env.prot Γ Ω ∨ α = none) ∧
+    Ω' = Ω.update i out
+
 /-- Proof-only: **one step of the post-phase walk** (designs R27.36 §2.2, R27.37 §1.4;
     replaces `Env.PostWrapStep`, the case of a ⊥ leaf in a field of the anchor at a box/borrow
     path). At a named binding `i` of any
@@ -1102,12 +1164,17 @@ theorem Env.PostWalkStepRD_m385I.cur_m364A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     cp. 1): a SIXTH disjunct, FF-NORM (`Env.PostWalkStepFF_m605B`, `Cleanup/PostWalkFFDef605.lean`: the
     fields of a current-frame fold not typed at `∅` rewritten by a VGE so that they are); it keeps the
     first three components of the walk measure from rising and lowers the fourth
-    (`Env.WalkLex4_m605B`); its carry is `Env.PostWalkStepFF_m605B.carry`. -/
+    (`Env.WalkLex4_m605B`); its carry is `Env.PostWalkStepFF_m605B.carry`. Round m625A
+    (`reports/bc3-wA-m625.md`; staged by m620A, `reports/bc3-wA-m620.md`): a SEVENTH disjunct, RC-W
+    (`Env.PostWalkStepRC_m620A`, the post-walk retarget cascade); it is the only kind the walk's
+    dispatcher takes, measured by the number of failing subjects of the trigger cover
+    (`M614I.B`). -/
 def Env.PostWalkStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Tr : Nat → Lifetime → Prop) (Ω Ω' : Env) : Prop :=
   Env.PostWalkStepW D Δ Γ Tr Ω Ω' ∨ Env.PostWalkStepDRG D Δ Γ Tr Ω Ω' ∨
     Env.PostWalkStepAL_m140D D Δ Γ Tr Ω Ω' ∨ Env.PostWalkStepAWc_m419I D Δ Γ Ω Ω' ∨
-    Env.PostWalkStepRD_m385I D Δ Γ Tr Ω Ω' ∨ Env.PostWalkStepFF_m605B D Δ Γ Ω Ω'
+    Env.PostWalkStepRD_m385I D Δ Γ Tr Ω Ω' ∨ Env.PostWalkStepFF_m605B D Δ Γ Ω Ω' ∨
+    Env.PostWalkStepRC_m620A D Δ Γ Ω Ω'
 
 /-- Proof-only: **a walk step whose leaf is a ⊥ in a field of the anchor** (the `leafBot` kind of
     `Value.RaiseWrap` at the anchor, no chain; its field typing may pass type-level loan layers and
@@ -1364,70 +1431,6 @@ theorem Value.forgetFreeAlong_adt_field {T : String} {n : Nat} {h : Option AdtHe
     vs[k].ForgetFreeAlong P :=
   hf.2 vs[k] (by simp [Value.childAt, hk])
 
-/-- Proof-only: **what a walk step carries** (the conclusion of `Env.PostWrapStep.carry` without
-    `Env.OuterWrapped`, which only relates outer ⊥-wraps): the `Reorg`, the FKS-free part of
-    `sim_inv`, the pre-wrap `frozen_kill_steps`, the BC view, the hidden lifetimes, the anchor
-    pairs, the frozenness of the variable payloads, the pin premises and the outer frames'
-    transport. -/
-def Env.PostWalkCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
-  Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantCore D Δ Γ Ω' ∧
-    Env.FrozenKillStepsPreWrap D Δ Γ Ω' ∧ Ω'.toBC = Ω.toBC ∧ Ω'.hidden = Ω.hidden ∧
-    Ω'.anchors = Ω.anchors ∧
-    (∀ Γ₀ : BC.LftCtx, Env.VarPayloadsFrozen Γ₀ Ω → Env.VarPayloadsFrozen Γ₀ Ω') ∧
-    (Env.EndPinPremises D Δ Γ Ω → Env.EndPinPremises D Δ Γ Ω') ∧
-    Call.FrameTransport Ω.outFrames Ω'.outFrames
-
-/-- Proof-only (round m620A, `reports/bc3-wA-m620.md`; design `reports/bc3-wI-m614.md` RC-W,
-    `reports/bc3-wC-m616.md` C1–C4): **RC-W, the seventh kind of the post-phase walk** — the post-walk
-    retarget cascade. At the opaque pin child `e` (content `c`) of a node `X` read at a VISIBLE
-    position `Q` of the CURRENT-frame named binding `i`, the content is re-realized exactly against
-    its component and, top-down, every opaque node of the result (`M614I.run_all`); the new content
-    `c'` is written at `Q ++ [e]`, keeping `X`'s BC view. The step states the facts its run proves:
-    the walk carry (`Env.PostWalkCarry`, the pre-wrap FKS checked at the END of the run,
-    `M614I.fks_end`), the End-exit kit's rest and F‴ₕ kept, the reserved borrows' initial lifetimes
-    kept, and, at every pin-path subject of the new content with a hidden unprotected initial lifetime
-    off the folds hiding its chain, a view that is not hidden and (R) (`M614I.subj_end`); the
-    current frame's anchor form (part `mb` of the peeled per-root form, `Value.AnchMBP_m207B`,
-    stated here unfolded) is kept. NOT YET a disjunct of `Env.PostWalkStep` (round m620A,
-    `reports/bc3-wA-m620.md`): its last conjunct, which the walk's reader of the anchor form
-    (`Env.PostWalkStep.curAnchHard_m211B`) needs, is not established by the run at a VISIBLE activated
-    reserved loan container (an exact realization against a `.cons` component unfolds a fold hiding
-    nothing — BC's Subtype-Adt-Struct — or surfaces a dead loan's content — Mutable-Loan-Dead-Left —
-    and can put a hidden unprotected borrow on a structural path of the given-back value); the
-    per-kind consumer cases are ready (`Env.WalkCov_m437A.rcw_m620A`, `ksSource_m620A`,
-    `rSource_m620A`, `M620A.fvh_end`, `M620A.subj_view`). -/
-def Env.PostWalkStepRC_m620A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) :
-    Prop :=
-  ∃ (i : Nat) (x : String) (root out X c c' : Value) (Q : PathElems) (e : PathElem),
-    Ω.bindings[i]? = some (.named x, root) ∧ i < Ω.curFrame.bindings.length ∧
-    root.VisibleAlong Q ∧ Read root Q X ∧ X.pinChildAt e = some c ∧
-    (∀ e', X.visibleChildAt e' = none) ∧ (∀ e', (X.setChildTuD e c').visibleChildAt e' = none) ∧
-    root.PinAlong (Q ++ [e]) ∧ Write root (Q ++ [e]) c' out ∧
-    (X.setChildTuD e c').toBC = X.toBC ∧
-    Env.PostWalkCarry D Δ Γ Ω Ω' ∧
-    (Env.ExitKitRest D Δ Γ Ω → Env.ExitKitRest D Δ Γ Ω') ∧
-    (Env.FksViewHidUnprot_m112D D Δ Γ Ω → Env.FksViewHidUnprot_m112D D Δ Γ Ω') ∧
-    (∀ H : List Lifetime, root.RbEqOn H → out.RbEqOn H) ∧
-    (∀ (S : PathElems) (ℓ : LoanId) (β₀ : Lifetime) (β : Option Lifetime) (σ_p_0 σ_p : BC.Ty)
-      (u : Value), c'.PinAlong S → Read c' S (.mutBorrow ℓ β₀ β σ_p_0 σ_p u) →
-      β₀ ∈ Ω'.hidden.toFinset \ Env.prot Γ Ω' →
-      ¬ Ω'.InsideFoldedHidingChain ⟨i, Q ++ e :: S⟩ β₀ →
-      (∀ b, β = some b → b ∉ Ω'.hidden) ∧ HasType D Δ (Env.hctx Γ Ω') ∅ u σ_p) ∧
-    (∀ G : Finset Lifetime,
-      (∀ (Q₁ : PathElems) (a : Option Lifetime) (τ_p₁ τ_c₁ : BC.Ty) (β : Option Lifetime)
-        (τ_f : BC.Ty) (γ : Option Lifetime) (v : Value) (R : PathElems) (ℓ : LoanId)
-        (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
-        root.peelW_m155I.VisibleAlong Q₁ →
-        Read root.peelW_m155I Q₁ (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)) →
-        v.StructAlong R → Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∈ G) →
-      ∀ (Q₁ : PathElems) (a : Option Lifetime) (τ_p₁ τ_c₁ : BC.Ty) (β : Option Lifetime)
-        (τ_f : BC.Ty) (γ : Option Lifetime) (v : Value) (R : PathElems) (ℓ : LoanId)
-        (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
-        out.peelW_m155I.VisibleAlong Q₁ →
-        Read out.peelW_m155I Q₁ (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)) →
-        v.StructAlong R → Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∈ G) ∧
-    Ω' = Ω.update i out
-
 /-! ### The RC-W kind's shape (round m620A) -/
 
 /-- A write below a child is a write of the node with that child replaced (round m620A; the twin of
@@ -1495,19 +1498,20 @@ theorem rbData (h : Env.PostWalkStepRC_m620A D Δ Γ Ω Ω') :
     `Value.AnchMBP_m207B` unfolded). -/
 theorem anchData (h : Env.PostWalkStepRC_m620A D Δ Γ Ω Ω') :
     ∃ (i : Nat) (x : String) (root out : Value), Ω.bindings[i]? = some (.named x, root) ∧
-      (∀ G : Finset Lifetime,
-        (∀ (Q₁ : PathElems) (a : Option Lifetime) (τ_p₁ τ_c₁ : BC.Ty) (β : Option Lifetime)
+      ((∀ (Q₁ : PathElems) (a : Option Lifetime) (τ_p₁ τ_c₁ : BC.Ty) (β : Option Lifetime)
           (τ_f : BC.Ty) (γ : Option Lifetime) (v : Value) (R : PathElems) (ℓ : LoanId)
           (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
           root.peelW_m155I.VisibleAlong Q₁ →
           Read root.peelW_m155I Q₁ (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)) →
-          v.StructAlong R → Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∈ G) →
+          v.StructAlong R → Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+          α₀ ∈ Γ.live ∪ Env.prot Γ Ω ∨ α = none) →
         ∀ (Q₁ : PathElems) (a : Option Lifetime) (τ_p₁ τ_c₁ : BC.Ty) (β : Option Lifetime)
           (τ_f : BC.Ty) (γ : Option Lifetime) (v : Value) (R : PathElems) (ℓ : LoanId)
           (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
           out.peelW_m155I.VisibleAlong Q₁ →
           Read out.peelW_m155I Q₁ (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)) →
-          v.StructAlong R → Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∈ G) ∧
+          v.StructAlong R → Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+          α₀ ∈ Γ.live ∪ Env.prot Γ Ω ∨ α = none) ∧
       Ω' = Ω.update i out := by
   obtain ⟨i, x, root, out, -, -, -, -, -, hget, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ha,
     he⟩ := h

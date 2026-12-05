@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkRC614
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkRCView628
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CurAnchStepF
 
 /-!
@@ -14,7 +14,9 @@ C1–C4; the run and its end condition `Cleanup/WalkRC614.lean`, round m615A).
   at the view, F‴ₕ's form), below a pinned or cyclic mutable borrow the source's borrow, elsewhere
   the source's (the content's BC view kept above).
 * the views of the realized content's subjects are not hidden (`M620A.subj_view`, E3: a hidden view
-  is `α₀` or in its chain by (HF), hence an existential of a fold on its path hiding the chain).
+  is `α₀` or in its chain by (HF), hence an existential of a fold on its path hiding the chain;
+  round m628A: in `Cleanup/WalkRCView628.lean`, below `ExitLive`, with ANCH-N's
+  `M620A.anch_arl_m625A`).
 -/
 
 @[expose] public section
@@ -211,55 +213,6 @@ theorem fvh_end {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvar
     rw [hto'']
     exact ht
 
-/-- **(E3) the views of the realized content are not hidden** (round m620A): after the run at the
-    container `X` (at a VISIBLE position `Q`), a mutable borrow at a pin path of the realized content
-    with a hidden unprotected initial lifetime `α₀`, off the folds hiding its chain, has a view that
-    is not hidden: a hidden view is live, below `α₀`, so `α₀` or in its chain (HF,
-    `M614I.hiddenFloor_live`), hence an existential of a fold on its path (`M614I.ec_views`) — a fold
-    hiding the chain. -/
-theorem subj_view {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
-    {i : Nat} {x : String} {root out X c c' : Value} {Q S₁ : PathElems} {e : PathElem}
-    {κ : BC.Ty} (hget : Ω.bindings[i]? = some (.named x, root))
-    (hrX : Read root Q X) (hvQ : root.VisibleAlong Q) (hpc : X.pinChildAt e = some c)
-    (hcomp : Comp D X e κ)
-    (hwc : Write root (Q ++ [e]) c' out) (hto' : c'.toBC = κ) (hsat : Sat D c')
-    (h0 : Carry0 D Δ Γ Ω (Ω.update i out))
-    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w' : Value}
-    (hpin : c'.PinAlong S₁) (hdS : Read c' S₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w'))
-    (hα' : α₀ ∈ (Ω.update i out).hidden.toFinset \ Env.prot Γ (Ω.update i out))
-    (hex : ¬ (Ω.update i out).InsideFoldedHidingChain ⟨i, Q ++ e :: S₁⟩ α₀) :
-    ∀ b, α = some b → b ∉ (Ω.update i out).hidden := by
-  obtain ⟨-, hinv', -, -, -, -, -, -, -, -⟩ := h0
-  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  have hwf' : Env.WellFormedAndLive D Δ Γ (Ω.update i out) := by
-    simpa only [Env.consAnonList_nil] using hinv'.core.wellFormedAndLive
-  have hD : D.WellFormed := hwf.declsWf
-  have hget' : (Ω.update i out).bindings[i]? = some (.named x, out) := bindings_update_self hget
-  have hl' : (Ω.update i out).lookup i = some out := by simp [Env.lookup, hget']
-  have hmem' : (BC.Binder.named x, out) ∈ (Ω.update i out).bindings := List.mem_of_getElem? hget'
-  have hcX : X.childAt e = some c := Value.pinChildAt_childAt hpc
-  obtain ⟨hcomp', hpc', -, -, -⟩ := Comp.set_self (c' := c') hpc hcomp
-  have hwQ : Write root Q (X.setChildTuD e c') out := lift_child hrX hcX hwc
-  have hcc' : (X.setChildTuD e c').childAt e = some c' := Value.pinChildAt_childAt hpc'
-  have hrM : Read out (Q ++ e :: S₁) (.mutBorrow ℓ α₀ α τ_p_0 τ_p w') :=
-    hwQ.readback.append (Read.cons_iff.mpr ⟨c', hcc', hdS⟩)
-  have hvQ' : out.VisibleAlong Q :=
-    (Write.visibleAlong_iff hwQ _ (fun e S h => by
-      have := congrArg List.length h
-      simp at this)).mpr hvQ
-  rintro b rfl hb
-  obtain ⟨Α₁, hwfM⟩ := (hwf'.bindingsWf _ hmem').read hrM hD
-  have hlive : b ∈ (Env.hctx Γ (Ω.update i out)).live :=
-    (Env.hctx_live_mem_iff Γ (Ω.update i out) b).mpr (.inr hb)
-  have hyc := hiddenFloor_live hinv'.hiddenWf hwfM.1 hα' hlive
-  obtain ⟨Q', k, R, T, n, hdr, τs, vs, ηs, ζ, φ, hpath, hrQ, hη⟩ :=
-    ec_views (hinv'.hiddenWf.2.2.1 x out hmem') hwQ.readback hvQ' hpc' hcomp' hto' hsat hpin hdS hb
-  refine hex ⟨⟨i, Q'⟩, .field k, R, T, n, hdr, τs, vs, ηs, ζ, φ, rfl, hpath, .base hl' hrQ, ?_⟩
-  rcases hyc with rfl | hc
-  · exact .inl hη
-  · exact .inr ⟨b, hη, hc⟩
-
 /-! ### ARB-PIN (m616C's `M616C.arbPin`, ported) -/
 
 /-- An ARB-direct path is revealable. -/
@@ -420,44 +373,12 @@ theorem trigCovAll_rcw {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
 
 /-! ### RC-W as the seventh kind, at a covered failing subject (round m620A) -/
 
-/-- The container of an opaque pin child (`M614I.Comp`) has no visible child, nor has it after its
-    content is replaced; it is an activated reserved loan or not one, either way after the
-    replacement too. -/
-theorem Comp.noVis {X : Value} {e : PathElem} {κ : BC.Ty} (h : Comp D X e κ) (c' : Value) :
-    (∀ e', X.visibleChildAt e' = none) ∧ ∀ e', (X.setChildTuD e c').visibleChildAt e' = none := by
-  rcases h with ⟨hs, rfl⟩ | ⟨T, n, αs, θ, τs, vs, ηs, ζ, φ, k, T_d, rfl, rfl, -, -, -⟩
-  · cases X with
-    | activatedResBorrow α τ_p β τ_f u =>
-        exact ⟨fun e' => by simp [Value.visibleChildAt],
-          fun e' => by simp [Value.setChildTuD, Value.visibleChildAt]⟩
-    | activatedResLoan α τ_p τ_c β τ_f u =>
-        exact ⟨fun e' => by simp [Value.visibleChildAt],
-          fun e' => by simp [Value.setChildTuD, Value.visibleChildAt]⟩
-    | _ => simp [Value.actStored] at hs
-  · exact ⟨fun e' => by simp [Value.visibleChildAt],
-      fun e' => by simp [Value.setChildTuD, Value.visibleChildAt]⟩
-
-/-- A container with an opaque pin child that is no activated reserved loan stays none after the
-    replacement. -/
-theorem Comp.notArl {X : Value} {e : PathElem} {κ : BC.Ty} (h : Comp D X e κ)
-    (hX : ∀ a τ_p τ_c β τ_f d, X ≠ .activatedResLoan a τ_p τ_c β τ_f d) (c' : Value) :
-    ∀ a τ_p τ_c β τ_f d, X.setChildTuD e c' ≠ .activatedResLoan a τ_p τ_c β τ_f d := by
-  rcases h with ⟨hs, rfl⟩ | ⟨T, n, αs, θ, τs, vs, ηs, ζ, φ, k, T_d, rfl, rfl, -, -, -⟩
-  · cases X with
-    | activatedResBorrow α τ_p β τ_f u =>
-        intro a τ_p' τ_c' β' τ_f' d he
-        simp [Value.setChildTuD] at he
-    | activatedResLoan α τ_p τ_c β τ_f u => exact absurd rfl (hX α τ_p τ_c β τ_f u)
-    | _ => simp [Value.actStored] at hs
-  · intro a τ_p' τ_c' β' τ_f' d he
-    simp [Value.setChildTuD] at he
-
 /-- **RC-W as a walk step of the seventh kind** (round m620A): at a walk state (`SimInvariantCore`,
     the pre-wrap FKS, the rest of the End-exit kit), at a covered failing subject of the trigger
-    cover, either the subject lies in the content of a VISIBLE activated reserved loan (the class
-    where the run need not keep the current frame's anchor form, `reports/bc3-wA-m620.md` cp. 1), or
-    RC-W is a step `Env.PostWalkStepRC_m620A` lowering the measure `M614I.B` and keeping the kit's
-    rest. -/
+    cover, RC-W is a step `Env.PostWalkStepRC_m620A` lowering the measure `M614I.B` and keeping the
+    kit's rest. Round m625A (ANCH-N): also when the container is a VISIBLE activated reserved loan
+    (formerly a separate outcome, `reports/bc3-wA-m620.md` cp. 1) — the weakened anchor form is kept
+    there by `anch_arl_m625A`. -/
 theorem rcw_kind {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariantCore D Δ Γ Ω) (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
     (hkr : Env.ExitKitRest D Δ Γ Ω) {π : Path} {x : String} {root : Value} {ℓ : LoanId}
@@ -466,11 +387,8 @@ theorem rcw_kind {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hnt : ¬ HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p)
     {Q₀ R₀ : PathElems} {n : Value} (hW : π.projs = Q₀ ++ R₀) (hvQ₀ : root.VisibleAlong Q₀)
     (hrn : Read root Q₀ n) (hdg : BC.Ty.DeadGood_m256A D Δ.toBC (Env.hctx Γ Ω) n.toBC) :
-    (∃ (Q : PathElems) (a' : Option Lifetime) (τ_p' τ_c' : BC.Ty) (β : Option Lifetime)
-        (τ_f : BC.Ty) (d : Value) (S : PathElems), root.VisibleAlong Q ∧
-        Read root Q (.activatedResLoan a' τ_p' τ_c' β τ_f d) ∧ π.projs = Q ++ .loan :: S) ∨
-      ∃ Ω', Env.PostWalkStepRC_m620A D Δ Γ Ω Ω' ∧ B D Δ Γ Ω' < B D Δ Γ Ω ∧
-        Env.ExitKitRest D Δ Γ Ω' := by
+    ∃ Ω', Env.PostWalkStepRC_m620A D Δ Γ Ω Ω' ∧ B D Δ Γ Ω' < B D Δ Γ Ω ∧
+      Env.ExitKitRest D Δ Γ Ω' := by
   obtain ⟨Q, e, P, X, c, hP, hrX, hpc, -, -, hvQ, hpaQ, ⟨R₀', hR₀'⟩, out, c', κ, hwc, hcomp, hto',
     hsat, hcarry, hpmb', h0, hmc, hpass⟩ :=
     rcw_at_trigger hinv hfks hkr.pmbAnchorsHidden hs hnt hW hvQ₀ hrn hdg
@@ -479,36 +397,51 @@ theorem rcw_kind {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     have := hs.1
     unfold Env.OutsideCurFrame at this
     omega
-  by_cases harl : ∃ a' τ_p' τ_c' β τ_f d, X = .activatedResLoan a' τ_p' τ_c' β τ_f d
-  · /- the blocked class: the container is a visible activated reserved loan -/
-    obtain ⟨a', τ_p', τ_c', β, τ_f, d, rfl⟩ := harl
-    have he : e = .loan := by
-      rcases hcomp with ⟨-, he⟩ | ⟨T, n', αs, θ, τs, vs, ηs, ζ, φ, k, T_d, hX, -⟩
-      · exact he
-      · cases hX
-    subst he
-    exact .inl ⟨Q, a', τ_p', τ_c', β, τ_f, d, P, hvQ, hrX, hP⟩
-  have hnarl : ∀ a' τ_p' τ_c' β τ_f d, X ≠ .activatedResLoan a' τ_p' τ_c' β τ_f d :=
-    fun a' τ_p' τ_c' β τ_f d he => harl ⟨a', τ_p', τ_c', β, τ_f, d, he⟩
-  refine .inr ⟨Ω.update π.pos out, ?_, ?_, ?_⟩
-  · obtain ⟨hop, hop'⟩ := Comp.noVis hcomp c'
-    obtain ⟨-, -, -, htoX, -⟩ := Comp.set_self (c' := c') hpc hcomp
-    have hcX : X.childAt e = some c := Value.pinChildAt_childAt hpc
-    have hwQ : Write root Q (X.setChildTuD e c') out := lift_child hrX hcX hwc
-    refine ⟨π.pos, x, root, out, X, c, c', Q, e, hget, hcur, hvQ, hrX, hpc, hop, hop', hpaQ, hwc,
+  obtain ⟨hop, hop'⟩ := Comp.noVis hcomp c'
+  obtain ⟨-, -, -, htoX, -⟩ := Comp.set_self (c' := c') hpc hcomp
+  have hcX : X.childAt e = some c := Value.pinChildAt_childAt hpc
+  have hwQ : Write root Q (X.setChildTuD e c') out := lift_child hrX hcX hwc
+  have hin : ∀ (S : PathElems) (ℓ' : LoanId) (β₀ : Lifetime) (β : Option Lifetime)
+      (σ_p_0 σ_p : BC.Ty) (u : Value), c'.PinAlong S →
+      Read c' S (.mutBorrow ℓ' β₀ β σ_p_0 σ_p u) →
+      β₀ ∈ (Ω.update π.pos out).hidden.toFinset \ Env.prot Γ (Ω.update π.pos out) →
+      ¬ (Ω.update π.pos out).InsideFoldedHidingChain ⟨π.pos, Q ++ e :: S⟩ β₀ →
+      (∀ b, β = some b → b ∉ (Ω.update π.pos out).hidden) ∧
+        HasType D Δ (Env.hctx Γ (Ω.update π.pos out)) ∅ u σ_p :=
+    fun S ℓ' β₀ β σ_p_0 σ_p u hpin hrS hβ hex =>
+      ⟨subj_view hinv hget hrX hvQ hpc hcomp hwc hto' hsat h0 hpin hrS hβ hex,
+        hpass S ℓ' β₀ β σ_p_0 σ_p u hpin hrS hβ hex⟩
+  /- round m625A (ANCH-N): the weakened anchor form at `Γ.live ∪ prot(Γ, Ω)` -/
+  have hanch : root.AnchMBP_m207B (Γ.live ∪ Env.prot Γ Ω) →
+      out.AnchMBP_m207B (Γ.live ∪ Env.prot Γ Ω) := by
+    intro hA
+    by_cases harl : ∃ a' τ_p' τ_c' β τ_f d, X = .activatedResLoan a' τ_p' τ_c' β τ_f d
+    · /- a visible activated reserved loan: the realized borrows have the view `none` or a
+         lifetime of the set -/
+      obtain ⟨a', τ_p', τ_c', β, τ_f, d, rfl⟩ := harl
+      have he : e = .loan := by
+        rcases hcomp with ⟨-, he⟩ | ⟨T, n', αs, θ, τs, vs, ηs, ζ, φ, k, T_d, hX, -⟩
+        · exact he
+        · cases hX
+      subst he
+      obtain ⟨-, hinv', -, -, -, ha, -⟩ := hcarry
+      exact Value.AnchMBP_m207B.write_arlNew_m625A hA hwQ hrX hop'
+        (anch_arl_m625A hinv' (fun p => by rw [ha]) hget hvQ hwQ
+          fun S ℓ' β₀ β σ_p_0 σ_p u hpin hrS hβ hex =>
+            (hin S ℓ' β₀ β σ_p_0 σ_p u hpin hrS hβ hex).1)
+    · have hnarl : ∀ a' τ_p' τ_c' β τ_f d, X ≠ .activatedResLoan a' τ_p' τ_c' β τ_f d :=
+        fun a' τ_p' τ_c' β τ_f d he => harl ⟨a', τ_p', τ_c', β, τ_f, d, he⟩
+      exact Value.AnchMBP_m207B.write_leaf_m211B hA hwQ hrX hop' (Comp.notArl hcomp hnarl c')
+  refine ⟨Ω.update π.pos out, ?_, ?_, ?_⟩
+  · refine ⟨π.pos, x, root, out, X, c, c', Q, e, hget, hcur, hvQ, hrX, hpc, hop, hop', hpaQ, hwc,
       htoX, hcarry, fun hk => ⟨h0.2.2.2.2.2.2.2.2.1 hk.pmbAnchorsHidden,
         h0.2.2.2.2.2.2.2.2.2 hk.phiFoldExists⟩,
       fun hfv => fvh_end hinv hfv hget hrX hvQ hpc hcomp hpaQ hwc hto' hsat h0 hmc hpmb' hR₀' hrn
         hdg,
-      hmc.2.2.2,
-      fun S ℓ' β₀ β σ_p_0 σ_p u hpin hrS hβ hex =>
-        ⟨subj_view hinv hget hrX hvQ hpc hcomp hwc hto' hsat h0 hpin hrS hβ hex,
-          hpass S ℓ' β₀ β σ_p_0 σ_p u hpin hrS hβ hex⟩,
-      fun G hA => Value.AnchMBP_m207B.write_leaf_m211B (G := G) hA hwQ hrX hop'
-        (Comp.notArl hcomp hnarl c'), rfl⟩
+      hmc.2.2.2, hin, hanch, rfl⟩
   · have hsub := failSet_rcw hget hrX hpc hcomp hwc h0 hpass
     have hπ : π ∈ FailSet D Δ Γ Ω := ⟨x, root, ℓ, α₀, a, τ_p_0, τ_p, w, hs, hnt⟩
-    refine Set.ncard_lt_ncard ?_ (failSet_finite Ω)
+    refine B_lt_m625A ?_
     refine ⟨fun π' hπ' => (hsub π' hπ').1, fun hsup => ?_⟩
     exact (hsub π (hsup hπ)).2 ⟨rfl, P, hP⟩
   · exact ⟨h0.2.2.2.2.2.2.2.2.1 hkr.pmbAnchorsHidden, h0.2.2.2.2.2.2.2.2.2 hkr.phiFoldExists⟩

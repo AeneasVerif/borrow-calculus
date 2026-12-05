@@ -20,7 +20,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldHval
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRun
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkRC614
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkRCKind620
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ExitRCAll623
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalkRC625
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassDrG2J597
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldDeadRightL
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRaiseMembers252
@@ -61,7 +61,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.PinRun447
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.PinEntry447
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.PinWalk451
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.PinDescend456
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkCov456
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkCovCarry463
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Unhctx462
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.WalkCovStart463

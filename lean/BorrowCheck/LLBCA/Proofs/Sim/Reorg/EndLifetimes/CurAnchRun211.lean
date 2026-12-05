@@ -796,7 +796,7 @@ theorem Env.curAnchStepF_run_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   obtain ⟨i, hi, hgi⟩ := List.getElem_of_mem hw
   have hget : Ω'.bindings[i]? = some (.named x, w) := by
     rw [← Env.curFrame_bindings_getElem? hi, List.getElem?_eq_getElem hi, hgi]
-  have hmb := (Value.AnchOK_m149A.toStored_m151D (hAE i x w hi hget)).mb
+  have hmb := (Value.AnchOK_m149A.toStored_m151D (hAE i x w hi hget)).anchMB_m625A
   have hset : (Γ.kill Alpha).live ∪ Env.prot (Γ.kill Alpha) Ω ⊆
       (Γ.endLifetimes Alpha).live ∪ Env.prot (Γ.endLifetimes Alpha) Ω'.dropDeadHidden := by
     intro a ha

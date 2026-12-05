@@ -456,7 +456,7 @@ theorem Env.TrackedCrossPromise.postWalkStep_m321A {Δ : TyVarCtx} {Γ : BC.LftC
     (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω') (hH : Ω'.hidden = Ω.hidden)
     (hA : Ω'.anchors = Ω.anchors) (hΦ : ∀ k, Γ.frozen ⊆ Φ k)
     (h : Env.TrackedCrossPromise D L Φ Ω) : Env.TrackedCrossPromise D L Φ Ω' := by
-  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW | hRD | hFF
+  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW | hRD | hFF | hRC
   · exact h.postWalkStepW_m321A hW hH hA hΦ
   · exact h.foldDeadRight_m321A hfd hH hA
   · exact h.arlLift_m321A hAL hH hA
@@ -476,6 +476,13 @@ theorem Env.TrackedCrossPromise.postWalkStep_m321A {Δ : TyVarCtx} {Γ : BC.LftC
     omega
   · /- round m605B: an FF-NORM step updates a current-frame binding, below every outer offset -/
     obtain ⟨i, x, root, out, hget, hi, -, rfl⟩ := hFF.rootData
+    refine h.updateT_m321A hget (fun k hk => absurd hk ?_)
+      (Env.ChainSubTuD.of_perm (fun a => by rw [hH]) (fun p => by rw [hA]))
+    have hle : Ω.curFrame.bindings.length ≤ Call.Env.outOffset (k + 1) Ω :=
+      show Ω.curFrame.bindings.length ≤ Ω.curFrame.bindings.length + _ from Nat.le_add_right _ _
+    omega
+  · /- round m620A: an RC-W step updates a current-frame binding, below every outer offset -/
+    obtain ⟨i, x, root, out, hget, hi, -, rfl⟩ := hRC.rootData
     refine h.updateT_m321A hget (fun k hk => absurd hk ?_)
       (Env.ChainSubTuD.of_perm (fun a => by rw [hH]) (fun p => by rw [hA]))
     have hle : Ω.curFrame.bindings.length ≤ Call.Env.outOffset (k + 1) Ω :=

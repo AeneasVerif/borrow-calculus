@@ -70,33 +70,6 @@ theorem rider_mb {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifeti
             obtain ⟨R2', hR2'⟩ := hr.2 R2 name w2 hR2
             exact ⟨.deref :: R2', Read.cons_iff.mpr ⟨_, rfl, hR2'⟩⟩
 
-/-- A content container takes no loan-spine step. -/
-theorem container_not_loanSpine {K : Value} (hct : K.IsContentContainer) (e : PathElem)
-    (R : PathElems) : ¬ K.LoanSpineAlong false (e :: R) := by
-  intro h
-  cases K with
-  | pinnedMutBorrow => simp [Value.LoanSpineAlong] at h
-  | cyclicMutBorrow => simp [Value.LoanSpineAlong] at h
-  | activatedResLoan =>
-      cases e with
-      | loan => simp [Value.LoanSpineAlong] at h
-      | var | deref | cycle | bot | field | ifThenElse => simp [Value.LoanSpineAlong] at h
-  | activatedResBorrow =>
-      cases e with
-      | loan => simp [Value.LoanSpineAlong] at h
-      | var | deref | cycle | bot | field | ifThenElse => simp [Value.LoanSpineAlong] at h
-  | adt T n cons =>
-      cases cons with
-      | false =>
-          cases e with
-          | field => simp [Value.LoanSpineAlong] at h
-          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.LoanSpineAlong] at h
-      | true => simp [Value.IsContentContainer] at hct
-  | lit | var | mutBorrow | mutLoan | deadMutBorrow | cyclicMutLoan | virtualMutLoan
-  | fakeMutLoan | shrBorrow | deadShrBorrow | shrLoan | resBorrow | cyclicResBorrow | resLoan
-  | cyclicResLoan | bot | fnPtr | tuple | box | ifThenElse =>
-      simp [Value.IsContentContainer] at hct
-
 end M599B
 
 /-! ## The carries of the HIDE-NORM write -/
@@ -247,251 +220,56 @@ end Env.ExitHideNormStep_m599B
 
 /-! ## The walk's cover across HIDE-NORM -/
 
-/-- **The walk's cover across HIDE-NORM** (round m599B; the twin of
-    `Env.WalkCov_m437A.ffNormWrite_m590A`). A subject not at or below the normed `M` is one of the
-    source with the same content ((CF): no crossed subject), as in
-    `Env.WalkCov_m437A.rewriteNonext_m453B`; `M` itself is normed (no subject). A subject strictly
-    below `M` lies below an activated reserved loan holding a fake loan, on a loan spine; that loan
-    is not at or above the written position (the container is no activated reserved loan, the
-    path from its child to `M` is an `SLPathFP` path, and no loan spine enters a container), so it
-    lies in `M`'s content, which the VGE rewrites keeping an activated reserved loan's content
-    verbatim (`Value.VGE_m123D.inv_arl_m590A`): the subject is the source's, at the same position;
-    its pin path and pinnability go back across the VGE. The cover's visible node is above the
-    invisible written position (`Env.CovAt_m437A.write_invisible_m590A`). -/
+/-- HIDE-NORM's normed borrow (round m628A): a view-carrying subject below `MB(…, none, …, w')` is
+    one of `MB(…, some a, …, w)` at the same path, the contents being related by a VGE (which keeps
+    every mutable borrow's header); the normed borrow itself has view `none`, so is no subject. -/
+theorem Value.subjBack_normVGE_m628A {Δ : TyVarCtx} {G : BC.LftCtx} {A : BC.LftSet}
+    {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w w' : Value}
+    (hv : Value.VGE_m123D D Δ G A w w') :
+    Value.SubjBack_m463B (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)
+      (.mutBorrow ℓ α₀ none τ_p_0 τ_p w') := by
+  intro T H ℓ' β₀ β σ_0 σ u hrd hpa hpin
+  cases T with
+  | nil => cases Read.det hrd (.base rfl rfl)
+  | cons e T =>
+      obtain ⟨d, hd, hdr⟩ := Read.cons_iff.mp hrd
+      cases e with
+      | deref =>
+          simp only [Value.childAt, Option.some.injEq] at hd
+          subst hd
+          obtain ⟨d', hd', hpd⟩ := Value.pinAlong_cons.mp hpa
+          simp only [Value.pinChildAt, Option.some.injEq] at hd'
+          subst hd'
+          obtain ⟨A', y, hry, hvy⟩ := Value.VGE_m123D.read_back T hv hdr
+          obtain ⟨A'', u₀, rfl, -⟩ := Value.VGE_m123D.inv_mutBorrow hvy
+          have hrk : Read (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) [.deref] w :=
+            Read.cons_iff.mpr ⟨w, rfl, .base rfl rfl⟩
+          refine ⟨.deref :: T, ℓ', σ_0, σ, u₀, Read.cons_iff.mpr ⟨w, rfl, hry⟩,
+            ⟨w, rfl, hv.pinAlong_back_m605B T hpd⟩, ?_⟩
+          exact Value.PinnableAlong.append (Q := [.deref])
+            (fun P₁ e P₂ y hP hy => by
+              cases P₁ with
+              | nil =>
+                  cases Read.det hy (.base rfl rfl)
+                  simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
+              | cons q P₁ => simp at hP) hrk
+            (hv.pinnableAlong_back_m605B (hpin.cons_inv rfl))
+      | var | loan | cycle | bot | ifThenElse | field _ => simp [Value.childAt] at hd
+
+/-- **The walk's cover across HIDE-NORM** (round m599B; round m628A: the widened G_vis-only cover —
+    HIDE-NORM rewrites the content container `K` at `Q` into `K'` keeping its BC view, both opaque;
+    the anchor carry `Env.WalkCov_m437A.anchor_m463B` with the correspondence of the normed borrow,
+    `Value.subjBack_normVGE_m628A`, written at `e :: P` of `K`). -/
 theorem Env.WalkCov_m437A.hideNormWrite_m599B {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : String → Prop}
     {Ω Ω' : Env} (h : Env.WalkCov_m437A D Δ Γ E Ω) (hhid : Ω'.hidden = Ω.hidden)
     (hanc : Ω'.anchors = Ω.anchors) (hs : Env.ExitHideNormStep_m599B D Δ Γ Ω Ω') :
     Env.WalkCov_m437A D Δ Γ E Ω' := by
   obtain ⟨i, x₀, root, out, Q, e, P, K, K', ℓ₀, β₀, b, σ_0, σ, w, w', A, hget, -, hpaW, hrK, hct,
-    hrM, hwM, hwK, hv, -, -, -, -, hct', -, hcf, -, hnK', ⟨c₀, P', hc₀, hsl⟩, rfl⟩ := hs
-  obtain ⟨hr, hw⟩ := Env.ExitHideNormStep_m599B.readWrite hrK hrM hwM hwK
-  have hnvW : ¬ root.VisibleAlong (Q ++ e :: P) := fun hvis => by
-    have hu := ((Read.visibleAlong_append hrK _).mp hvis).2
-    obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp hu
-    rw [hct.visibleChildAt_none] at hd
-    cases hd
-  have hhid' : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hhid]
-  have hanc' : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors := fun p => by rw [hanc]
-  intro π x root' ℓ α₀ α τ_p_0 τ_p w₁ hsub
-  obtain ⟨hcur, hnE, hget', hrr, hpa, hal, hα₀, hα₀p, hα, hαp, hnv, harl⟩ := hsub
-  have hP : Env.prot Γ (Ω.update i out) = Env.prot Γ Ω := Env.prot_congr_perm rfl hanc'
-  have hch : Env.chain (Ω.update i out) α₀ = Env.chain Ω α₀ :=
-    Env.chain_congr_perm hhid' hanc' α₀
-  have hK : Env.hctx Γ (Ω.update i out) = Env.hctx Γ Ω := Env.hctx_congr hhid' hanc'
-  rw [hK]
-  rw [hP] at hα₀p hαp
-  rw [hhid' α₀] at hα₀
-  rw [hhid' α] at hα
-  rw [hch] at hal
-  have hcur' : ¬ Ω.OutsideCurFrame π := by
-    unfold Env.OutsideCurFrame at hcur ⊢
-    rwa [Env.curFrame_bindings_length_update] at hcur
-  rw [Env.bindings_update Ω i out hget] at hget'
-  by_cases hπi : π.pos = i
-  swap
-  · rw [List.getElem?_set_ne (Ne.symm hπi)] at hget'
-    exact h π x root' ℓ α₀ α τ_p_0 τ_p w₁
-      ⟨hcur', hnE, hget', hrr, hpa, hal, hα₀, hα₀p, hα, hαp, hnv, harl⟩
-  rw [hπi, List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1] at hget'
-  simp only [Option.some.injEq, Prod.mk.injEq, BC.Binder.named.injEq] at hget'
-  obtain ⟨rfl, rfl⟩ := hget'
-  have hget₀ : Ω.bindings[π.pos]? = some (.named x₀, root) := hπi ▸ hget
-  /- pinnability goes back across the write (below `M`, across the content's VGE) -/
-  have hal₀ : root.PinnableAlong (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) π.projs := by
-    intro P₁ e₁ P₂ y₁ hP₁ hy hb
-    by_cases hQ₁ : ∀ U₁, P₁ ≠ (Q ++ e :: P) ++ U₁
-    · obtain ⟨y', hy', hrel'⟩ := Write.read_fwd_nonext hw hr hQ₁ hy
-      refine hal P₁ e₁ P₂ y' hP₁ hy' ?_
-      rcases hrel' with rfl | ⟨T', hWT, hwT, -⟩
-      · exact hb
-      · cases T' with
-        | nil => exact (hQ₁ [] (by simp [hWT])).elim
-        | cons e₂ T' => exact ((Write.head_cons hwT).1 _).mpr hb
-    · push Not at hQ₁
-      obtain ⟨U₁, rfl⟩ := hQ₁
-      obtain ⟨m₁, hm₁, hmU⟩ := hy.split
-      cases Read.det hm₁ hr
-      cases U₁ with
-      | nil =>
-          cases Read.det (.base rfl rfl) hmU
-          refine hal ((Q ++ e :: P) ++ []) e₁ P₂ _ hP₁ (by rw [List.append_nil]; exact hw.readback) ?_
-          simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at hb
-      | cons e₂ U₁ =>
-          obtain ⟨c₂, hc₂, hU₁⟩ := Read.cons_iff.mp hmU
-          cases e₂ with
-          | deref =>
-              simp only [Value.childAt, Option.some.injEq] at hc₂
-              subst hc₂
-              obtain ⟨A₂, y', hy', hvy'⟩ := Value.VGE_m123D.read_fwd U₁ hv hU₁
-              exact hal ((Q ++ e :: P) ++ .deref :: U₁) e₁ P₂ y' hP₁
-                (hw.readback.append (Read.cons_iff.mpr ⟨w', rfl, hy'⟩))
-                (hvy'.pinBlocks_fwd_m590A hb)
-          | var | loan | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hc₂
-  have hnv₀ : ¬ root.VisibleAlong π.projs := fun hv' => by
-    by_cases hS : ∀ U, π.projs ≠ (Q ++ e :: P) ++ U
-    · exact hnv ((hw.visibleAlong_nonext hS).mpr hv')
-    · push Not at hS
-      obtain ⟨U, hU⟩ := hS
-      rw [hU] at hv'
-      exact hnvW ((Read.visibleAlong_append hr U).mp hv').1
-  by_cases hS : ∀ U, π.projs ≠ (Q ++ e :: P) ++ U
-  · /- not at or below the written position: m453B's argument -/
-    have harl₀ : root.ArlFml_m456A π.projs := Value.arlFml_back_nonext_m456A hw hr hS hpa harl
-    obtain ⟨m, hm₀, hrel⟩ := Write.read_back_nonext hw hr hS hrr
-    have hpa₀ : root.PinAlong π.projs := hw.pinAlong_back hpa hS
-    obtain rfl : m = .mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w₁ := by
-      rcases hrel with he | ⟨T, hWT, hwT, -⟩
-      · exact he.symm
-      · cases T with
-        | nil => exact (hS [] (by rw [hWT]; simp)).elim
-        | cons e₁ T' =>
-            obtain ⟨w₀, rfl, -, rfl⟩ := Write.cons_inv_mutBorrow hwT
-            exact (Env.CrossNonSubj_m230I.noSubj_m437A hcf hget hWT hm₀ hα₀ hα₀p hal₀).elim
-    have hcov := h π x₀ root ℓ α₀ α τ_p_0 τ_p w₁
-      ⟨hcur', hnE, hget₀, hm₀, hpa₀, hal₀, hα₀, hα₀p, hα, hαp, hnv₀, harl₀⟩
-    exact hcov.write_invisible_m590A hr hw hnvW
-  /- at or below the written position -/
-  push Not at hS
-  obtain ⟨U, hU⟩ := hS
-  cases U with
-  | nil =>
-      rw [List.append_nil] at hU
-      rw [hU] at hrr
-      cases Read.det hw.readback hrr
-  | cons e₁ U' =>
-      obtain ⟨Qa, S', a', τ_pa, τ_ca, βa, τ_fa, γ, v, hPQ, hrQ, hls, hst⟩ := harl
-      /- the activated reserved loan lies strictly below `M` -/
-      obtain ⟨a'', rfl⟩ : ∃ a'', Qa = (Q ++ e :: P) ++ .deref :: a'' := by
-        rcases List.append_eq_append_iff.mp (hU.symm.trans hPQ) with ⟨a₁, hQa, hUa⟩ |
-          ⟨c', hWc, hc'⟩
-        · cases a₁ with
-          | nil =>
-              rw [List.append_nil] at hQa
-              rw [hQa] at hrQ
-              cases Read.det hw.readback hrQ
-          | cons e₂ a'' =>
-              rw [hQa] at hrQ
-              obtain ⟨m, hm, hmr⟩ := hrQ.split
-              cases Read.det hm hw.readback
-              obtain ⟨c₂, hc₂, -⟩ := Read.cons_iff.mp hmr
-              cases e₂ with
-              | deref => exact ⟨a'', hQa⟩
-              | var | loan | cycle | bot | field _ | ifThenElse => simp [Value.childAt] at hc₂
-        · exfalso
-          cases c' with
-          | nil =>
-              rw [List.append_nil] at hWc
-              rw [← hWc] at hrQ
-              cases Read.det hw.readback hrQ
-          | cons e₃ c'' =>
-              /- the activated reserved loan is at or above the container's child -/
-              rcases List.append_eq_append_iff.mp hWc with ⟨a₂, hQa₂, hPa₂⟩ |
-                ⟨c₂, hQc₂, hc₂⟩
-              · /- `Qa = Q ++ a₂`, at or below the container -/
-                cases a₂ with
-                | nil =>
-                    rw [List.append_nil] at hQa₂
-                    rw [hQa₂] at hrQ
-                    exact hnK' _ _ _ _ _ _ (Read.det hwK.readback hrQ)
-                | cons e₄ P₁ =>
-                    simp only [List.cons_append, List.cons.injEq] at hPa₂
-                    obtain ⟨rfl, hP₁⟩ := hPa₂
-                    /- the source reads an activated reserved loan at `Q ++ e :: P₁` -/
-                    have hQaW : ∀ U₂, Q ++ e :: P₁ ≠ (Q ++ e :: P) ++ U₂ := fun U₂ hU₂ => by
-                      have := congrArg List.length hU₂
-                      rw [hP₁] at this
-                      simp at this
-                    rw [hQa₂] at hrQ
-                    obtain ⟨r₀, hr₀, hrel₀⟩ := hw.read_back_nonext hr hQaW hrQ
-                    obtain ⟨c₃, rfl⟩ : ∃ c₃, r₀ = .activatedResLoan a' τ_pa τ_ca βa τ_fa c₃ := by
-                      rcases hrel₀ with he | ⟨T', -, hwT, -⟩
-                      · exact ⟨_, he.symm⟩
-                      · cases T' with
-                        | nil => cases Read.det hwT.readback (.base rfl rfl)
-                        | cons e₅ T' => exact Write.cons_inv_activatedResLoan hwT
-                    obtain ⟨m, hm, hmr⟩ := hr₀.split
-                    cases Read.det hm hrK
-                    obtain ⟨c₄, hc₄, hcr⟩ := Read.cons_iff.mp hmr
-                    rw [hc₀] at hc₄
-                    cases hc₄
-                    have hls₀ := hsl.loanSpine
-                    rw [hP₁] at hls₀
-                    have hl₁ := Value.LoanSpineAlong.suffix_m518B P₁ hls₀ hcr
-                    exact Value.LoanSpineAlong.not_arl_m453B e₃ c'' hl₁
-              · /- `Q = Qa ++ c₂`, the container below the activated reserved loan: it is read on
-                   the fake loan's loan spine, which does not enter it -/
-                cases c₂ with
-                | nil =>
-                    rw [List.append_nil] at hQc₂
-                    rw [← hQc₂] at hrQ
-                    exact hnK' _ _ _ _ _ _ (Read.det hwK.readback hrQ)
-                | cons e₄ c₅ =>
-                    rw [hQc₂] at hwK
-                    have hrK' := hwK.readback
-                    obtain ⟨m, hm, hmr⟩ := hrK'.split
-                    cases Read.det hm hrQ
-                    obtain ⟨d₁, hd₁, hd₁r⟩ := Read.cons_iff.mp hmr
-                    simp only [List.cons_append, List.cons.injEq] at hc'
-                    obtain ⟨rfl, hc''⟩ := hc'
-                    simp only [List.cons_append, List.cons.injEq] at hc₂
-                    obtain ⟨rfl, hc₅⟩ := hc₂
-                    simp only [Value.childAt, Option.some.injEq] at hd₁
-                    subst hd₁
-                    cases c₅ with
-                    | nil =>
-                        cases Read.det (.base rfl rfl) hd₁r
-                        simp [Value.IsContentContainer] at hct'
-                    | cons e₆ c₆ =>
-                        obtain ⟨d₂, hd₂, hd₂r⟩ := Read.cons_iff.mp hd₁r
-                        rw [hc₅] at hc''
-                        simp only [List.cons_append, List.cons.injEq, List.append_assoc] at hc''
-                        obtain ⟨rfl, hc₆⟩ := hc''
-                        simp only [Value.childAt, Option.some.injEq] at hd₂
-                        subst hd₂
-                        rw [hc₆] at hls
-                        have hlK := Value.LoanSpineAlong.suffix_m518B c₆ hls hd₂r
-                        exact M599B.container_not_loanSpine hct' e _ hlK
-      /- the activated reserved loan in `M`'s content, back across the VGE (same content) -/
-      have hrQ' := hrQ
-      obtain ⟨m, hm, hmr⟩ := hrQ'.split
-      cases Read.det hm hw.readback
-      obtain ⟨c₂, hc₂, hrx'⟩ := Read.cons_iff.mp hmr
-      simp only [Value.childAt, Option.some.injEq] at hc₂
-      subst hc₂
-      obtain ⟨A', y, hry, hvy⟩ := Value.VGE_m123D.read_back a'' hv hrx'
-      obtain ⟨τ_c₀, τ_f₀, rfl⟩ := hvy.inv_arl_m590A
-      have hrQ₀ : Read root ((Q ++ e :: P) ++ .deref :: a'')
-          (.activatedResLoan a' τ_pa τ_c₀ βa τ_f₀ (.fakeMutLoan γ v)) :=
-        hr.append (Read.cons_iff.mpr ⟨w, rfl, hry⟩)
-      have hsplit : ∀ {r : Value} {τ_c' τ_f' : BC.Ty},
-          Read (.activatedResLoan a' τ_pa τ_c' βa τ_f' (.fakeMutLoan γ v)) (.loan :: .loan :: S')
-            r ↔ Read (.fakeMutLoan γ v) (.loan :: S') r := fun {r τ_c' τ_f'} => by
-        rw [Read.cons_iff]
-        simp [Value.childAt]
-      have hrr' := hrr
-      rw [hPQ] at hrr'
-      obtain ⟨mQ', hmQ', hmS⟩ := hrr'.split
-      cases Read.det hmQ' hrQ
-      have hm₀ : Read root π.projs (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w₁) := by
-        rw [hPQ]
-        exact hrQ₀.append (hsplit.mpr (hsplit.mp hmS))
-      have hpa₀ : root.PinAlong π.projs := by
-        rw [hU]
-        rw [hU] at hpa
-        have hpM := hpa.append_left hw.readback
-        obtain ⟨d, hd, hdU⟩ := Value.pinAlong_cons.mp hpM
-        cases e₁ with
-        | deref =>
-            simp only [Value.pinChildAt, Option.some.injEq] at hd
-            subst hd
-            exact Value.PinAlong.append_read
-              (Value.pinAlong_cons.mpr ⟨w, rfl, hv.pinAlong_back_m590A U' hdU⟩) hpaW hr
-        | var | loan | cycle | bot | field _ | ifThenElse => simp [Value.pinChildAt] at hd
-      have harl₀ : root.ArlFml_m456A π.projs :=
-        ⟨(Q ++ e :: P) ++ .deref :: a'', S', a', τ_pa, τ_c₀, βa, τ_f₀, γ, v, hPQ, hrQ₀, hls, hst⟩
-      have hcov := h π x₀ root ℓ α₀ α τ_p_0 τ_p w₁
-        ⟨hcur', hnE, hget₀, hm₀, hpa₀, hal₀, hα₀, hα₀p, hα, hαp, hnv₀, harl₀⟩
-      exact hcov.write_invisible_m590A hr hw hnvW
+    hrM, hwM, hwK, hv, -, -, -, hto, hct', -, -, -, -, -, rfl⟩ := hs
+  exact h.anchor_m463B hget (Value.PinAlong.prefix hpaW) hrK hwK hto
+    (fun e' => hct.visibleChildAt_none e') (fun e' => hct'.visibleChildAt_none e')
+    (Value.subjBack_write_m463B hwM hrM (hpaW.append_left hrK) (Value.subjBack_normVGE_m628A hv))
+    (fun a => by rw [hhid]) (fun p => by rw [hanc])
 
 end BorrowCheck.LLBCA
 

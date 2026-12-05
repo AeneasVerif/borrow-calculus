@@ -105,8 +105,7 @@ theorem Env.exitRCCand_of_gates_m613B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     { get := hget, cur := hcur, pin := hpa, readK := hrK, ct := hct, child := hch, writeC := hwKe,
       writeK := hwK, subK := hsK, wfK := hwfK', toBC := hto, ct' := hct', valid := halc',
       ack := hac, res := hres, varO := (RC608.Subtype.origin hsc hvl).1, cf := hcf,
-      jleaf := hgates.jleaf, fvh := hgates.fvh, subC := ⟨_, _, hsc⟩, cov := hgates.cov,
-      adr := hgates.adr },
+      jleaf := hgates.jleaf, fvh := hgates.fvh, subC := ⟨_, _, hsc⟩, cov := hgates.cov },
     hanchG, rfl, by omega, by omega, hprog⟩
 
 
@@ -118,8 +117,7 @@ theorem Env.exitRCCand_of_gates_m613B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     and valid) leaves its hidden-unprotected borrows normalized at pin paths (`Value.RcNorm_m617B`),
     and the new container keeps the anchor form (automatic for a reserved BORROW, `hanch`), the state
     has an RC-X outcome. Every END gate is PROVED: J-LEAF / F‴ₕ / cover by `Value.RcNorm_m617B.solo`
-    (the IMAGE full form: the stored type is dead-good, `RC617.actStored_deadGood`), the dead-region
-    protection by `Env.ArlDeadRegionProtOn.rcWrite_m617B`, the anchor-free / φ-fold / `rb` facts by
+    (the IMAGE full form: the stored type is dead-good, `RC617.actStored_deadGood`), the anchor-free / φ-fold / `rb` facts by
     the content's subtyping (`Env.ExitRCWrite_m613B.subC`), (CF) from the violator; and the
     PROGRESS: forward tracking of `M` (`RC608.Subtype.fwd`) — `M` is no longer counted (`mb ↓`), or
     it is a borrow of `c'` with `M`'s hidden unprotected initial lifetime, hence normalized at a pin
@@ -196,8 +194,6 @@ theorem Env.exitRCCand_of_norm_m617B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   have hsolo := hVN'.solo hD hex hκ hwfc' hah hhl
   have hK : Env.hctx Γ (Ω.update π.pos out) = Env.hctx Γ Ω :=
     Env.hctx_congr (fun z => by rw [hhid]) fun q => by rw [hanc]
-  have hP : Env.prot Γ (Ω.update π.pos out) = Env.prot Γ Ω :=
-    Env.prot_congr_perm rfl fun q => by rw [hanc]
   have hnvo : ¬ out.VisibleAlong (Q ++ [.loan]) := by
     intro hvo
     have h₁ := ((Read.visibleAlong_append hwK.readback [.loan]).mp hvo).2
@@ -207,17 +203,7 @@ theorem Env.exitRCCand_of_norm_m617B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   have hgates : Env.ExitRCGates_m613B D Δ Γ Ω π.pos out Q .loan m c' :=
     { jleaf := hsolo.jleaf hlt hhid hanc
       fvh := fun U ℓ' β₀ a σ_0 σ u' hr hh hp _ _ => hsolo.fvh U ℓ' β₀ a σ_0 σ u' hr hh hp
-      cov := fun U ℓ' β₀ a σ_0 σ u' hr hh hp _ _ => hsolo.cov U ℓ' β₀ a σ_0 σ u' hr hh hp
-      adr := fun S hS => hS.rcWrite_m617B (π := ⟨π.pos, Q ++ [.loan]⟩) (.base hl hrAll)
-        (.base hl hwAll rfl)
-        (fun v hv' => by
-          rw [Env.lookup_update_self hl] at hv'
-          cases hv'
-          exact hnvo)
-        (fun U ℓ' β₀ a σ_0 σ u' hr hh => by
-          by_contra hnp
-          exact absurd (hVN' U ℓ' β₀ (some a) σ_0 σ u' hr hh hnp).1 (by simp))
-        hK hhid hP }
+      cov := fun U ℓ' β₀ a σ_0 σ u' hr hh hp _ _ => hsolo.cov U ℓ' β₀ a σ_0 σ u' hr hh hp }
   refine ⟨hgates, hanch c' out hwK, ?_⟩
   /- progress: forward tracking of `M` -/
   obtain ⟨-, hfwd⟩ := RC608.Subtype.fwd (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) hsc hvl

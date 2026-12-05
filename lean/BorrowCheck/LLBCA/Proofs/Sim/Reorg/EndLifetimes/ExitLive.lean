@@ -25,6 +25,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitCrossKeepGen
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitNormPinD115
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitOSV
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.WalkCover437
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.AnchMB628
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ExitRCCore628
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitRC613
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SlrDemote453
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitLiveCand
@@ -82,8 +84,9 @@ nested header to `∅`, NORM, PIN), a dead or `∅` bound (B: the R16.5 cascade)
 kill-typed current of a borrow `E` above it (E). Case (E) is vacuous for a pinnable `M`
 (`Env.exitLive_killTypedCurrent`, `reports/bc3-assess-r165.md`). A borrow below an activated
 reserved node is NORMed through it, the header kept (`Env.ActNormStep`, R24.3). One step of the
-pass is `Env.ExitLiveStep`; its existence is `Env.exitLiveStep`: the LOWER/NORM cascade
-(`Env.exitLiveCascade`) then a PIN (`Env.exitLivePin`). The cascade keeps `sim_inv` with pins
+pass is the live step of `Env.ExitLiveStepCarryE_m115I` (`Env.exitLiveStepCarryE_all`, ExitP3X): the
+LOWER/NORM cascade then a PIN (`Env.exitLivePin`) (round m628A: the unused stand-alone forms
+`Env.ExitLiveStep` / `Env.ExitLiveCascade` and their proofs were deleted). The cascade keeps `sim_inv` with pins
 pending given its fresh kill-steps (`Env.exitCascade_simInvariantPending`); the region walk that
 produces it from a violator (`Env.exitLive_violator`), with those kill-steps, is the one piece not
 yet mechanized (`Env.exitLiveWalkNorm`); at a revealable pin path the kill-steps at the normed
@@ -350,36 +353,6 @@ theorem Env.ExitEndable.root_m621B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   simp only [Env.toBC, bindingsToBC]
   exact List.mem_filterMap.mpr ⟨_, List.mem_of_getElem? hcurget, rfl⟩
 
-/-- Proof-only (round m207B): part `mb` (OAV) of the per-root form of `outer_anchor`
-    (`Value.AnchStored_m151D`) on a root: a mutable borrow at a structural path of the given-back
-    value of a visible anchor has its initial lifetime in `G`. The only part the walk reads
-    (`Env.exitLive_arlOther_of_anchStored_m198I`). -/
-def Value.AnchMB_m207B (G : Finset Lifetime) (root : Value) : Prop :=
-  ∀ (Q : PathElems) (a : Option Lifetime) (τ_p₁ τ_c₁ : BC.Ty) (β : Option Lifetime)
-    (τ_f : BC.Ty) (γ : Option Lifetime) (v : Value) (R : PathElems) (ℓ : LoanId)
-    (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
-    root.VisibleAlong Q → Read root Q (.activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v)) →
-    v.StructAlong R → Read v R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → α₀ ∈ G
-
-/-- Proof-only (round m207B): part `mb` of the peeled per-root form (`Value.AnchStoredP_m155I`). -/
-def Value.AnchMBP_m207B (G : Finset Lifetime) (root : Value) : Prop :=
-  root.peelW_m155I.AnchMB_m207B G
-
-theorem Value.AnchStoredP_m155I.toMBP_m207B {G : Finset Lifetime} {root : Value}
-    (h : root.AnchStoredP_m155I G) : root.AnchMBP_m207B G :=
-  h.mb
-
-/-- The peeled part `mb` gives part `mb` of the root (the `mb` half of
-    `Value.AnchStoredP_m155I.toStored`). -/
-theorem Value.AnchMBP_m207B.toMB {G : Finset Lifetime} {root : Value}
-    (h : root.AnchMBP_m207B G) : root.AnchMB_m207B G := by
-  intro Q a τ_p₁ τ_c₁ β τ_f γ v R ℓ α₀ α τ_p_0 τ_p w hvis hr hR hm
-  obtain ⟨Q', hr', hv'⟩ := Read.peelW_vis_m155I hr hvis
-  simp only [Value.peelW_m155I] at hr'
-  obtain ⟨hm', hR'⟩ := Read.peelW_struct_m155I hm hR
-  simp only [Value.peelW_m155I] at hm'
-  exact h Q' a τ_p₁ τ_c₁ β τ_f γ _ R ℓ α₀ α τ_p_0 τ_p _ hv' hr' hR' hm'
-
 /-- Proof-only (plan 7c′ step E, round m205B; round m207B: part `mb` only): **the current frame's
     anchor form at a state of the exit pass**: every named binding of the current frame not named
     in `E` (a hard root of the relaxed End of Eval-CallPtr-Body-Return; at a regular End `E` names
@@ -391,66 +364,6 @@ theorem Value.AnchMBP_m207B.toMB {G : Finset Lifetime} {root : Value}
 def Env.CurAnchHard_m205B (Γ : BC.LftCtx) (E : String → Prop) (Ω : Env) : Prop :=
   ∀ (x : String) (root : Value), (BC.Binder.named x, root) ∈ Ω.curFrame.bindings → ¬ E x →
     root.AnchMBP_m207B (Γ.live ∪ Env.prot Γ Ω)
-
-/-- **One live step of P-NP at the End exit, in any frame** (design v17 R16.1 (★), R16.5, R17;
-    KI-d: the step ends with a PIN or a WRAP): while the dead pins are done in every frame and
-    some live mutable borrow, pinnable for its hidden unprotected initial lifetime, has a hidden
-    unprotected view, a reorganization in `Γ` (LOWER, NORM, ActLOWER, P-DEMOTE, then PIN or WRAP)
-    keeps `sim_inv` with pins pending, the pin premises, the BC view, the outer frames up to
-    `Call.FrameTransport`, the hidden lifetimes, the anchor pairs and the variable payloads (up
-    to their position, a WRAP moving them below its `⊥`), and removes a mutable borrow not below
-    a `⊥`. BC's `endable` of the roots in `E` is read (`Env.ExitEndable`). -/
-def Env.ExitLiveStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Prop :=
-  ∀ (E S : String → Prop) (Ω : Env), Env.SimInvariantPending D Δ Γ Ω →
-    Env.EndPinPremises D Δ Γ Ω → Env.ExitEndable D Δ Γ E Ω →
-    Env.ExitDeadPinned Γ Ω → Env.ExitOuterDeadPinned Γ Ω → ¬ Env.ExitLiveHiddenViewAll Γ Ω →
-    Env.ArlDeadRegionProtOn S Γ Ω →
-    Env.OuterProtForms D Δ Γ Ω → Env.OuterStructViews_m146D Γ Ω →
-    Env.CurAnchHard_m205B Γ E Ω → Env.OuterMbSyn_m353I Γ Ω → Env.WalkCov_m437A D Δ Γ E Ω →
-    ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantPending D Δ Γ Ω' ∧
-      Env.EndPinPremises D Δ Γ Ω' ∧ Ω'.toBC = Ω.toBC ∧
-      Call.FrameTransport Ω.outFrames Ω'.outFrames ∧
-      Ω'.hidden = Ω.hidden ∧ Ω'.anchors.Perm Ω.anchors ∧
-      (∀ {ρ : Path} {name : String} {w : Value},
-        EnvRead Ω' ρ (.var name w) → ∃ ρ', EnvRead Ω ρ' (.var name w)) ∧
-      Env.WalkLt Ω' Ω ∧ (Env.ExitKit D Δ Γ Ω → Env.ExitKit D Δ Γ Ω') ∧
-      (∀ S', Env.ArlDeadRegionProtOn S' Γ Ω → Env.ArlDeadRegionProtOn S' Γ Ω')
-
-/-- **The LOWER/NORM cascade of a live step** (design v17 R16.5, R17.1–R17.4; KI-d): while the
-    dead pins are done in every frame and some live mutable borrow, pinnable for its hidden
-    unprotected initial lifetime, has a hidden unprotected view, a reorganization in `Γ` (the
-    steps of the cascade, possibly ended by its terminal WRAP) keeps `sim_inv` with pins pending,
-    the pin premises, the BC view, the outer frames up to `Call.FrameTransport`, the hidden
-    lifetimes, the anchor pairs, the variable payloads (up to their position) and does not
-    increase the number of mutable borrows, and either leaves some mutable borrow at a pin path
-    of a named binding dead and invisible, with a hidden, unprotected initial lifetime (the
-    borrow the cascade NORMed, to be PINned, `Env.exitLivePin`), or has wrapped one (the number
-    of mutable borrows decreases). -/
-def Env.ExitLiveCascade (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Prop :=
-  ∀ (E S : String → Prop) (Ω : Env), Env.SimInvariantPending D Δ Γ Ω →
-    Env.EndPinPremises D Δ Γ Ω → Env.ExitEndable D Δ Γ E Ω →
-    Env.ExitDeadPinned Γ Ω → Env.ExitOuterDeadPinned Γ Ω → ¬ Env.ExitLiveHiddenViewAll Γ Ω →
-    Env.ArlDeadRegionProtOn S Γ Ω →
-    Env.OuterProtForms D Δ Γ Ω → Env.OuterStructViews_m146D Γ Ω →
-    Env.CurAnchHard_m205B Γ E Ω → Env.OuterMbSyn_m353I Γ Ω → Env.WalkCov_m437A D Δ Γ E Ω →
-    ∃ Ω₁, Reorg D Δ Γ Ω Γ Ω₁ ∧ Env.SimInvariantPending D Δ Γ Ω₁ ∧
-      Env.EndPinPremises D Δ Γ Ω₁ ∧ Ω₁.toBC = Ω.toBC ∧
-      Call.FrameTransport Ω.outFrames Ω₁.outFrames ∧
-      Ω₁.hidden = Ω.hidden ∧ Ω₁.anchors.Perm Ω.anchors ∧
-      (∀ {ρ : Path} {name : String} {w : Value},
-        EnvRead Ω₁ ρ (.var name w) → ∃ ρ', EnvRead Ω ρ' (.var name w)) ∧
-      Ω₁.openMbCount ≤ Ω.openMbCount ∧ (Env.ExitKit D Δ Γ Ω → Env.ExitKit D Δ Γ Ω₁) ∧
-      Ω₁.rlTrueCount ≤ Ω.rlTrueCount ∧
-      (∀ S', Env.ArlDeadRegionProtOn S' Γ Ω → Env.ArlDeadRegionProtOn S' Γ Ω₁) ∧
-      ((∃ (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ : Lifetime)
-        (τ_p_0 τ_p : BC.Ty) (v_c : Value),
-        Ω₁.bindings[π.pos]? = some (.named x, root) ∧
-        Read root π.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) ∧ root.PinAlong π.projs ∧
-        ¬ root.VisibleAlong π.projs ∧
-        ((α₀ ∈ Ω₁.hidden ∧ α₀ ∉ Env.prot Γ Ω₁ ∧ ¬ Ω₁.InsideFoldedHidingChain π α₀) ∨
-          BC.Subtype D Δ.toBC (Env.hctx Γ Ω₁) ∅ v_c.toBC τ_p)) ∨
-        Ω₁.openMbCount < Ω.openMbCount ∨ Ω₁.rlTrueCount < Ω.rlTrueCount ∨
-        Ω₁.foldCount_m533B < Ω.foldCount_m533B)
 
 /-- Proof-only: **a violator of the live pass at `π`** (the negation of
     `Env.ExitLiveHiddenViewAll` at one position): a live mutable borrow at a pin path of a named
@@ -1065,8 +978,17 @@ structure Env.WalkViolator (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (E 
       (`Env.WalkCov_m437A`: every current-frame subject at a root not named in `E` has its own
       BC view forgettable or a dead-good node at a visible prefix of its path), carried along the
       exit pass (`Env.ExitLiveStepCarryE_m115I`, `end_pins_exit_carry_with`). Read by
-      `Env.exitLiveWalk_actOther_res` (it refutes the former row `rnfBad`). -/
+      `Env.exitLiveWalk_actOther_res` (it refutes the former row `rnfBad`). Round m628A (P5c-H): the
+      widened G_vis-only cover; every current-frame violator of a root not named in `E` is a
+      subject (`Env.WalkViolator.gvis_m626`). -/
   cov : Env.WalkCov_m437A D Δ Γ E Ω
+  /-- Round m628A (R4 of `reports/bc3-wI-m626.md`): the pinned contents' anchors hidden at the
+      walk's state (`Env.ExitKit.pmbAnchorsHidden`, threaded by the exit pass), read by the RC-X
+      producer `RCA623.exitRCOut_core`. -/
+  pmb : Env.PmbAnchorsHidden Γ Ω
+  /-- Round m628A: F‴ₕ at the walk's state (`Env.EndKit_m196C.fksViewHidUnprot`, threaded by the
+      exit pass), read by `RCA623.exitRCOut_core` for the kept pinned / cyclic contents. -/
+  fvh : Env.FksViewHidUnprot_m112D D Δ Γ Ω
 
 /-- **Under V1's `outer_mb_syn` there is no outer exit-walk violator** (round m402A; m353I's
     `Env.WalkViolator.outerMbSynA_false_m353I`): its initial lifetime is hidden (so not frozen) and
@@ -1422,6 +1344,56 @@ theorem Env.walkOutcome_rc_m613B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   obtain ⟨Ω₂, hrc⟩ := h
   exact ⟨Ω, .refl, fun _ h => h,
     .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨Env.FksFresh.refl_m613B Ω, Ω₂, hrc⟩)))))))⟩
+
+/-- **G_vis at every current-frame walk violator** (round m628A; m626I's `gvis_of_violator`, P5c-H): a
+    root named in `E` is itself the dead-good visible node (its BC view endable in `Γ`, hence in
+    `Γ^Ω`, so dead-good); a root not named in `E` makes the violator a subject of the widened cover
+    (`Env.WalkViolator.cov`). -/
+theorem Env.WalkViolator.gvis_m626 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {E S : String → Prop} {Fz : Finset Lifetime} {Ω : Env} {π : Path} {x : String} {root : Value}
+    {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hv : Env.WalkViolator D Δ Γ E S Fz Ω π x root ℓ α₀ α τ_p_0 τ_p w)
+    (hcur : ¬ Ω.OutsideCurFrame π) : Env.TrigGVis_m471B D Δ (Env.hctx Γ Ω) root π.projs := by
+  by_cases hE : E x
+  · have hinv := hv.inv
+    have hwfL : Env.WellFormedAndLive D Δ Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+    have hhw : Env.HiddenWf Γ Ω := hinv.hiddenWf
+    have hD : D.WellFormed := hwfL.declsWf
+    have hlt : π.pos < Ω.curFrame.bindings.length := by
+      unfold Env.OutsideCurFrame at hcur
+      omega
+    have hendr : root.toBC.Endable D Δ.toBC Γ := hv.endable.root_m621B hv.get hlt hE
+    have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hv.get
+    have hwfr := hwfL.bindingsWf _ hmem
+    have hw := (hwfr.weak hD).toBCWF
+    have hdisj := hhw.2.2.1 x root hmem
+    have hX : ∀ y ∈ Ω.hidden, y ∉ root.toBC.lifetimes := by
+      intro y hy hyl
+      have hm : y ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
+        Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hy, hyl⟩
+      rw [hdisj] at hm
+      simp at hm
+    have hendH := BC.Ty.Endable.hctx_of_not_mem hD hendr hX hw.toL hw.closed
+    exact ⟨[], π.projs, root, by simp, Value.visibleAlong_nil _, .base rfl rfl,
+      BC.Ty.Endable.deadGood_m256A hD hendH hw⟩
+  · exact hv.cov π x root ℓ α₀ α τ_p_0 τ_p w ⟨hcur, hE, hv.get, hv.read, hv.pinAlong, hv.pinnable,
+      hv.init_hidden, hv.init_unprot, hv.view_hidden, hv.view_unprot, hv.not_visible⟩
+
+/-- **RC-X at EVERY current-frame walk violator** (round m628A, R4 of `reports/bc3-wI-m626.md`): the
+    RC-X producer `RCA623.exitRCOut_core` (RC-ALL-X, m623B / m627B, below `ExitLive`) at the
+    violator's fields, its G_vis node (`Env.WalkViolator.gvis_m626`), the threaded
+    `PmbAnchorsHidden` and F‴ₕ (`pmb`, `fvh`), and the anchor gate at a visible activated reserved
+    loan on top discharged for the weak anchor form (`RCA623.arlTopGate_m628A`, ANCH-N). -/
+theorem Env.WalkViolator.exitRCCand_m628A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {E S : String → Prop} {Fz : Finset Lifetime} {Ω : Env} {π : Path} {x : String} {root : Value}
+    {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hv : Env.WalkViolator D Δ Γ E S Fz Ω π x root ℓ α₀ α τ_p_0 τ_p w)
+    (hcur : ¬ Ω.OutsideCurFrame π) : Env.ExitRCCand_m613B D Δ Γ Ω :=
+  RCA623.exitRCOut_core hv.inv hv.get hv.read hv.pinAlong hv.pinnable hv.init_hidden
+    hv.init_unprot hv.view_hidden (fun _ _ hπ => hv.crossNonSubj_m230I hcur hπ) hcur
+    (hv.gvis_m626 hcur) hv.pmb hv.fvh _
+    (fun Q hvQ => RCA623.arlTopGate_m628A hv.inv.toCore hv.get Q hvQ)
 
 /-- (round m441A) **The cover witness of a write inside an activated node** (`Env.CovWit_m437A`),
     from the write along the whole path. -/
@@ -9781,895 +9753,6 @@ theorem Env.exitLiveWalk_chainLR_m527B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     (fun _ h => h) (hv.toVioCore_m335A hcur) hv.pinAlong hv.pinnable hv.view_hidden
     hv.view_unprot haα₀ hπ hK₀ hf₀ hT₀ hGF hGI (.inl hrev)
 
-/-- **Walk branch (a): the last hidden node of `M`'s pin path is a folded value**, entered at its
-    field `k`, the rest of the path being visible (`Value.PinAlong.lastHidden`).
-
-    TODO(selfref) KI-d: TRUE-argued (design v17 R17.1, R16.5, R27.12; residue R-RLREC/P-RELAX).
-    The rest of the path is a loan spine (`Value.VisibleAlong.loanSpine`). Sub-branches, by the
-    declared field type of `k` along the spine (`BC.Ty.StructAt`):
-    * **pin path** — a dead or `∅` bound `b` of `M`'s region: LOWER (`Env.LowerStepAtDepthF`,
-      dead ↦ `∅`) then NORM (`Env.NormStepAtDepthF`); `M` normed at its pin path (first outcome,
-      or the second through a reborrow taken first, R17.4); a visible live bound protects `α₀`
-      (`Env.prot_of_liveLe`), a hidden one hidden by a fold on the path blocks pinning
-      (`Value.PinnableAlong.not_hiding_le`) — both contradict the violator;
-    * **wrapped** — a `⊥` region prefix (A): the fold-field WRAP (`Env.WrapStepAtDepthF.of_foldBot`,
-      `of_foldBot_node`, `of_foldBot_anchor`), the third outcome;
-    * **Demote** — a reserved loan with a current crossed on the spine, no crossed promise
-      recording it: P-DEMOTE (`Env.DemoteStepAtDepthF`, `Value.demote_of_fieldTyping`) as the
-      fourth `Env.WalkOutcome` (`rlTrueCount` decreases, `Env.DemoteStepAtDepthF.rlTrueCount_lt`; the
-      live step recurses on `Env.WalkLt`); otherwise P-RELAX (the fold pass, w2), residue R-RLREC.
-      The leaf premises (the Subtype-ReservedLoan step and the demoted node's well-formedness)
-      follow from the path inversion `Env.pathInversion_resLoan` and `Value.demoteLeaf`
-      (`PathInversionDemote.lean`). UNKNOWN, precisely: (i) the field typing at index `∅` of `K`
-      (the R10.3 carry `Env.FoldedFieldsAtEmpty`, not established; `alphaAt` is non-empty below a
-      visible shared loan); (ii) the D1 data come in a context `Γ'` below `Γ^Ω` at
-      `filterLe Γ' α Α'` (`BC.SubtypeTF.resLoanLeaf_inv`), `Value.demoteLeaf` needs `Γ' = Γ^Ω`,
-      `Α' = ∅` (no forgetting / shared loan wrapper of the image above the reserved loan);
-      (iii) the RL-RL image is P-RELAX (w2); (iv) the crossing premise, the hard-initial premise
-      and the field re-check (`BC.SubtypeTF.demotePath` under `DemoteImgOK`); (v) loan-content
-      segments of `P` (shared / fake loans) between the field and the reserved loan — the path
-      inversion covers structural `R` only. The spine premises
-      (`NormSpineOK`/`SpineNodeS`/`LowerOK`/`WrapImgOK`) are conditions on the crossed promises'
-      images (no reserved-loan type, variance), not consequences of a typing: UNKNOWN.
-    Missing: the field-type case analysis along the spine, and the fresh kill-steps
-    (`Env.FksFresh`) of the crossed spine borrows (crossing facts of the steps, tracked only).
-
-    Round 11: the sub-case `Env.FoldWrapShape` (a structural path crossing no mutable borrow, the
-    declared field type having `⊥` at the image of a prefix of `M`'s path) is mechanized in
-    `Env.exitLiveWalk_foldedWrap`; this residue (**FOLDED-OTHER**) is the rest, with the verdicts
-    above: the pin path (LOWER/NORM), the `⊥` reached through a loan spine or across a crossed
-    mutable borrow, and Demote.
-
-    Round 14: the direct NORM shape (`Env.FoldDirectNormShape`: `M` is the field itself, a
-    mutable-borrow field type whose region is dead, live non-hidden, or one of `K`'s hidden
-    lifetimes) is mechanized in `Env.exitLiveWalk_foldedDirect` and excluded here (`hnd`); round
-    15 widens it from a visible `Q` to a revealable `Q` with a hidden-free index (`K` below a
-    hidden folded value or an activated reserved borrow). Left of the direct case:
-    * `Q` crossing an activated reserved **loan**'s content (not revealable: the first outcome is
-      unavailable; R17.4's reborrow route through the second outcome needs `M`'s full form):
-      TRUE-argued (R17.4). Round m33: **mechanized when the field type's dead clause
-      `τ'_c ≤ τ'_p` holds in `Γ^Ω`** (a good header; `Env.FoldDirectNormShape`'s last conjunct,
-      `Env.exitLiveWalk_foldedDirect`: the tie gives the full form, `HasType.full_of_deadClause`,
-      the second outcome); left: a non-revealable `Q` with a **bad header** at the field type
-      (the dead clause fails in `Γ^Ω`), the bad-header class of ARL-OTHER / R-NF-BAD, UNKNOWN;
-    * a revealable `Q` whose index holds a hidden lifetime (a visible shared loan inside a folded
-      value above `K`): UNKNOWN — the NORM re-check moves `filter(α)` of the index to `∅`, which
-      needs that filter dead; a hidden unprotected `γ ≤ α` in it is not excluded;
-    * a field-type region hidden by a fold other than `K`: UNKNOWN;
-    * the reserved-borrow / loan-wrapped field types (P-DEMOTE/P-RELAX, as above).
-
-    Round m6 (`reports/bc3-w4-m6.md` C3): the "dead anchor" slice of `reports/bc3-inv-deadclause-m8.md`
-    §3.4 is the whole residue — a fold read along a `⊥`-free path of a binding is unanchored
-    (`Read.adt_anchor_none`, `hidden_wf`), so `kill(Γ^Ω, ζ) = Γ^Ω` and the fold seal (the folded
-    field typing of WF, at `Γ.killOpt ζ`) is already the field typing in `Γ^Ω` that every sub-case
-    above starts from. The dead clause is therefore not what is missing; the open points are the
-    ones listed (spine crossings' fresh kill-steps, Demote/P-RELAX, revealability of `Q`, hidden
-    lifetimes of the index), plus, for a Dead-Right-only field tie (F-NORM), WRAP-DR of `M`, which
-    needs `M`'s kill form at its view (not provided by FKS v2, see `Env.exitLive_arlOther_TODO`).
-
-    Round m8: the Dead-Right part is excluded (`hDR`): a Dead-Right crossing of the field typing
-    along a structural prefix of `M`'s path (`M` itself included) is WRAP-DR'd by
-    `Env.exitLiveWalk_foldedDR` (DEAD-RIGHT-F at depth, any frame).
-    Round m12 (walk policy, `reports/bc3-atk-gout.md` §3, regression crate GV): when the field
-    type has a `⊥` on `M`'s path above a crossed mutable borrow, the outcome must be the WRAP at
-    the **topmost** such `⊥` (crossing only the borrows above it), never a LOWER/NORM/PIN/WRAP at
-    `M`. In GV the crossed `E` is an outer non-frozen subject whose promise names `M`'s hidden view,
-    so any step below `E` breaks `E`'s forms and the simulation of the callee's later
-    `reveal; End; write`. Not mechanized: it needs a fold-field WRAP with crossings above the `⊥`
-    (`Env.FoldWrapShape` and `Env.ExitWrapStepField` forbid every crossing).
-    Round m110A (`reports/bc3-wA-m110.md`): a P-DEMOTE of the cascade (`Env.DemoteStepAtDepthFC`)
-    also records, in an outer frame, that the demotion keeps the forgettability of the demoted
-    loan's strict ancestors on its spine (`Value.ForgetKeptAbove_m110A`), which this residue now
-    owes for its demotions. Round m118A (`reports/bc3-wI-m115.md` Checkpoint 2): verdict of that
-    clause **UNKNOWN** (not TRUE-argued as round m110A said: P-RELAX, `Subtype.relaxFoldedHeader`,
-    re-types the header of a nested unanchored folded value and never changes a reservation's
-    promise, so "P-RELAXed first" does not apply). Failing shape: a crossed **live reservation**
-    `u = RL(true, …, a, τ_pu, v_cu, …)` strictly above the demoted reservation on `P`, with
-    `kill(a) ⊢ toBC v_cu ≤ τ_pu` before the demotion and not after, i.e. `τ_pu` records the demoted
-    reservation `res_loan c …` at its image with `c` live in `kill(a)` (round m110A's value-level
-    instance, `Tests/M110ADemoteCoverScratch.lean`, kernel-checked); no alternative step exists
-    there (demoting `u` needs its content below its promise at index `∅`, a `⊥`-wrap of `u` fails
-    the field re-check, PIN applies to mutable borrows only). The shape needs the fold's field type
-    to name one of the fold's existentials in a nested reserved-loan type: legal, not excluded by
-    any known invariant, not crated. A weaker sufficient clause is stated in
-    `reports/bc3-wI-m115.md` (`Value.CoverKeptAbove_m115I`).
-    Round m137A: checked — the residue owes a walk outcome only; no part fed the removed step
-    clauses (`Env.ActHidBelow_m128C`, the image clauses); unchanged.
-    Round m189A (ENCL-WRAP, `reports/bc3-wA-m189.md`): narrowed by `hne` — no zero-crossing
-    fold-field WRAP candidate at ANY folded value on `M`'s path (`Env.FoldEnclWrapCand_m189A`;
-    such a candidate is the walk's WRAP outcome, `Env.exitLiveWalk_enclWrap_m189A`). This takes
-    crate KFF-P (`reports/bc3-wI-m184.md` Checkpoint 3b: the `⊥` header of the ENCLOSING fold)
-    out of the residue. Left of the "`⊥` across a crossed mutable borrow" item: every fold on the
-    path whose field type has its `⊥` only below a crossed borrow, or above a node with a hard
-    initial lifetime (crate KGFA-P: the WRAP of `M2` inside `K` crossing `X1`, kept in the kill
-    contexts only — not attempted, it depends on the owed class, m184 Checkpoint 5). Verdict
-    unchanged: **UNKNOWN**.
-    Round m247A (CUR-4 of `reports/bc3-wI-m230.md`; m230I's `Env.FoldedOtherResO_m230I`): narrowed
-    by `hncR` — in the CURRENT frame no prefix `P` of `P'` carries an (R) candidate of the field
-    (`Env.FoldWrapCandR_m230I`: a node at a structural path of the field, forgettable, whose
-    `⊥`-wrap keeps the field's re-check; NO clause on the crossed borrows). Such a candidate is the
-    walk's WRAP outcome through the new current-frame crossing arm `Env.ExitWrapStepFieldC_m230I`
-    (`Env.exitLiveWalk_foldCandR_cur_m247A`; crossed borrows are non-subjects by (CF)). This takes
-    the current-frame half of the item "the `⊥` reached across a crossed mutable borrow" out of
-    the residue whenever the field's re-check survives the wrap (crate GV's shape moved to the
-    current frame; KGFA-P when `M2`'s wrap keeps the re-check). Left: that item in an OUTER frame
-    (the bad-header / owed-class question, (D3)), the current-frame shapes with no (R)-passing node
-    on the path (a congruent derivation down to `M`, m230I cp. 4 (c) item 2: NORM / LOWER), the
-    pin-path items (LOWER / NORM / Demote / P-RELAX), the revealability / index items. Verdict:
-    **UNKNOWN**.
-    **Round m250A (m246C's X0, `reports/bc3-wC-m246.md` cp. 3):** this residue is now stated on the
-    FIELD DESCENT's outcome (it was `Env.exitLiveWalk_folded_otherRes`, old #13, which is now a
-    theorem through `Env.exitLiveWalk_folded_otherRes_of_desc_m246C`). Premise `hcase`: either
-    (SL) `M`'s path in the field is a `Value.SLPathFP` path `Q'`, the fold has a header and no
-    anchor, and the descent `Value.fieldDesc_of_wf_fwv` gives its outcome
-    (`BC.SubtypeTF.FieldDescRes_fwv`: `M`'s image reached with its rebuild, or a node judgement at
-    a prefix), NOT in the shape of the fold pass's branch `hdrt` (`Env.FoldDescDRShape_m250A`:
-    a dead mutable-borrow target `M` is forgettable and compatible with — that shape is the walk's
-    W-DR outcome, `Env.exitLiveWalk_foldedDescDR_m246C`); or (RL) the path crosses a reserved
-    loan with a current below an `SLPathFP` prefix (`Value.VisibleAlong.slPath_or_resLoan_m246C`).
-    (SL) is the shape of the pass's `restCur`, (RL) of its `demoteImg`. The items above map as
-    m246C cp. 9: pin path LOWER / NORM and "`⊥` through a loan spine / across a crossed borrow"
-    are (SL) outcomes; Demote is (RL); "Dead-Right along the descent" is OUT (closed by the twin);
-    P-RELAX / hidden index / bad header / KGFA-P are (SL) or (RL) shapes with the verdicts above.
-    Verdict: **UNKNOWN** (narrower).
-    **Round m254A (m246C's X1, the NORM-ready bridge):** narrowed by `hnr` — in the CURRENT frame,
-    no NORM-ready decomposition of `M`'s pin path (`Value.NormReadyAlong`, any fold on the path,
-    any loan spine in its field) with a revealable path or `M`'s full form; such a state is one
-    cascade NORM and the walk's first / second outcome (`Env.exitLiveWalk_normReady_cur_m254A`).
-    This takes out of the residue every current-frame state the fold pass's NORM producers
-    (`Value.normReadyAlong_of_dead`, `…_of_deadRegion`, `…_of_fullForm`) cover. Left of the
-    "pin path LOWER / NORM" item in the current frame: a NORM that needs a LOWER / P-RELAX first, or
-    whose field re-check fails, or a non-revealable path without `M`'s full form (the bad-header
-    class; the endable descent, `EndableDescent254.lean`, not proved). Verdict: **UNKNOWN**
-    (narrower).
-    **Round m280A (the former row `Env.ExitWrapDROpen.ungated` at its use on the fold field):**
-    `hDR` and the (SL) exclusion of `hcase` are weakened by the disjunct "a mutable borrow is
-    crossed on `P'` in the field and some W-DR step at the violator's binding fails its gate in
-    an OUTER frame" (`Env.WdrUngatedOuter_m280A`): the field W-DR leaves
-    (`Env.exitLiveWalk_foldedDR`, `Env.exitLiveWalk_foldedDescDR_m246C`) are taken only outside
-    that case (`Env.WdrOuterOK_m280A`), and the case lands here — the outer-frame item "across a
-    crossed mutable borrow" above (the bad-header / owed-class question, (D3)). Verdict:
-    **UNKNOWN** (unchanged).
-    **Round m348A (rounds #6 / #7 of `reports/bc3-wI-m317.md`):** renamed `…_m348A` (the old name
-    is now the theorem dispatching to it) and narrowed by two hypotheses, each the exclusion of a
-    class of the field descent's node judgements on `M`'s `SLPathFP` path:
-    * `hnbot` (X2, CURRENT frame) — no Subtype-Bot outcome `Env.FoldDescBot_m348A` (the descent
-      types a node `N` of the path, `M` included, `N ≤ ⊥A`, with `N`'s view forgettable at its own
-      LLBCα index). Such an outcome is an (R) candidate of the field
-      (`Env.FoldDescBot_m348A.candR`), against `hncR`, since `Env.FoldWrapCandR_m230I` and the
-      current-frame crossing arm `Env.ExitWrapStepFieldC_m230I` now take a LOAN-SPINE path of the
-      field. At a mutable-borrow node the forgettability clause is automatic
-      (`Env.FoldDescBot_m348A.of_mb`): the items "`⊥` at `M`" and "`⊥` across a crossed mutable
-      borrow through a loan spine" are out in the current frame.
-    * `hndx` (any frame) — no Dead-Right outcome at a mutable borrow of the path
-      (`Env.FoldDescDRMB_m348A`, any view, `M` included: it contains the `hdrt` shape
-      `Env.FoldDescDRShape_m250A`, `Env.FoldDescDRShape_m250A.toDRMB_m348A`), unless a mutable
-      borrow is crossed on `P'` and a W-DR step at the violator's binding is ungated in an outer
-      frame (the m280A case, kept); such an outcome is the walk's W-DR outcome
-      (`Env.exitLiveWalk_foldDescDRMB_m348A`). The shared Dead-Right outcome is vacuous
-      (`BC.Ty.LoanAtFP.not_compat_shrBorrow_m326A`).
-    Left of the (SL) node judgements: Subtype-Bot at a NON-mutable-borrow node forgettable only at
-    the descent's index (m326A's index obstruction: Subtype-SharedLoan adds the target's `β`, LLBCα's
-    `Value.alphaAt` the value's `α`) and every Subtype-Bot outcome in an OUTER frame;
-    RightForget at a live region (X4: no fold-field WRAP-V at the exit); Dead-Right at a node whose
-    LLBCα value is not a mutable borrow (a hidden shared loan over one, whose BC view is its
-    content's). Left of the reached outcomes: `M`'s image a target node other than `⊥` and other
-    than a dead borrow type with `M` forgettable (congruence: the NORM / LOWER / P-RELAX items,
-    hidden index, bad header — X1's NORM-ready states are out by `hnr`). (RL) and the outer items
-    are unchanged in their shape; in the CURRENT frame the (RL) states with a P-DEMOTE of the first
-    crossed live reservation `u` are out (`hndem`, X5-E: `Env.FoldDemoteCand_m348A` — `u`'s current
-    forgettable and below its promise at `∅`, the crossed borrows' contents kept, `u`'s hard initial
-    lifetimes frozen or hidden, the demoted field re-checked — is the walk's fourth outcome through
-    the cascade's P-DEMOTE, `Env.exitLiveWalk_foldDemote_m348A`, the first producer of
-    `Env.DemoteStepAtDepthFC`); left of (RL) in the current frame: the reservations whose
-    de-reservation fails one of these (the existence half D2–D5 of m246C: the field descent through a
-    reserved loan with a current, `BC.ResLoanSnapshot_m246C`, the P-RELAX first — X3), and the NORM
-    after the relaxation at a weak promise (crate RRN2's shape).
-    * `hnrE` (ED at fold fields, CURRENT frame, roots named in `E`): on an (SL) path, the field
-      of `K` with `M` normed (view `∅`) does NOT re-check against `K`'s field type. Such a re-check
-      is NORM-ready and, at an endable root, gives `M`'s full form
-      (`Env.normFullForm_endable_m348A`: the field type is dead-good in `Γ^Ω`, m256A's descent down
-      to `K` then the ADT step, and the dead-good fact goes down the re-check to the normed `M`), so
-      the NORM-ready bridge takes it (against `hnr`). Left of the "pin path LOWER / NORM" item in
-      the current frame at `E` roots: the NORM's re-check itself fails (a LOWER / P-RELAX needed
-      first, the hidden index C1); at hard roots (`¬ E x`) the non-revealable / no-full-form case
-      is unchanged (E5).
-    Verdict: **UNKNOWN** (narrower).
-    **Round m350B (X4 of `reports/bc3-wA-m348.md`):** renamed `…_m350B` and narrowed by `hnrf`
-    (CURRENT frame): no RightForget outcome of the field descent at a live region on `M`'s
-    `SLPathFP` path (`Env.FoldDescRF_m350B`, `BC.SubtypeTF.ArlPreJ`'s second disjunct). Such an
-    outcome is the walk's WRAP-V outcome through the new fold-field arm of `Env.ExitWrapVStep`
-    (`Env.ExitWrapVStepFld_m350B`, `Env.exitLiveWalk_foldDescRF_m350B`: the node at the prefix is
-    wrapped as the self-typed `VML(ρ, ρ, N, toBC N, [])`, whose premises are index-free, so m326A's
-    index obstruction does not arise; the field re-checks by the descent's rebuild; (CF) from the
-    violator). In an OUTER frame, by `hnrfo`: no such outcome with `ρ` frozen and not hidden and no
-    mutable borrow crossed on `M`'s path in the field (`Env.FoldDescRFOut_m350B`, the outer form
-    of the arm, `Env.exitLiveWalk_foldDescRFOut_m350B`: outer covers with `ρ` frozen, the caller
-    kill carry with the fold's anchor step, landing / promise by the VML twins of
-    `updateInAct_m224B`). Left of X4: the outer RightForget outcome with a crossed mutable borrow
-    in the field (its typing transfer past the VML: the bad-header class (D3)) or with `ρ` hidden
-    or not frozen (the new VML is then a landing subject of the stored clause on a folded spine:
-    it must lie inside a fold hiding `ρ`'s chain — TRUE when `ρ` is an existential of an
-    enclosing fold, not mechanized).
-    Verdict: **UNKNOWN** (narrower).
-    **Round m362B (R2 of `reports/bc3-wI-m361.md`, WRAP-MB):** renamed `…_m362B` and narrowed by
-    `hnbotV` (CURRENT frame): no Subtype-Bot outcome of the field descent at ANY node of `M`'s
-    `SLPathFP` path (`Env.FoldDescBotV_m362B`, `BC.SubtypeTF.FieldDescBot_m362B`: `M` reached at a
-    `⊥`, or Subtype-Bot at a prefix), with NO forgettability clause on the node. Such an outcome is
-    an (R) candidate of the field at the FIRST mutable borrow `C` below the node
-    (`Env.FoldDescBotV_m362B.candR`, `Env.wrapViaMB_of_bot_m362B`: the segment from the node to
-    `M` is an `SLPathFP` segment, `Value.SLPathFP.descBot_node_m362B`, so `C` exists,
-    `Value.SLPathFP.firstMB_m362B`, and its BC image crosses no mutable borrow; `C`'s
-    forgettability is index-free, `BC.Forgettable.mutBorrow_anyIndex_m361I`; the field re-checks by
-    the descent's rebuild at the node fed the node's view with `⊥` at `C`, forgettable at the
-    descent's index by `BC.Forgettable.replace_m361I`), against `hncR`. This takes out the item
-    "Subtype-Bot at a NON-mutable-borrow node forgettable only at the descent's index" (m326A's
-    index obstruction) in the current frame, entirely: the descent runs on `SLPathFP` paths, so no
-    reserved loan with a current, activated node or folded value lies between the node and `C`
-    (m361I's residual sub-slice does not arise in this item; those shapes are the (RL) items).
-    Every Subtype-Bot outcome of the (SL) descent is now out in the current frame
-    (`BC.SubtypeTF.FieldDescRes_fwv.bot_or_m362B`: the other outcomes have a non-`⊥` target).
-    Left of the (SL) node judgements: Subtype-Bot outcomes in an OUTER frame; RightForget outside
-    the m350B arms; Dead-Right at a node whose LLBCα value is not a mutable borrow. Left of the
-    reached outcomes and of (RL): unchanged.
-    Verdict: **UNKNOWN** (narrower).
-    **Round m398A (`reports/bc3-wA-m398.md`; m353I's D3 argument, `reports/bc3-wI-m353.md`
-    cp. 2):** renamed `…_m398A` and narrowed by `hG1`: in an OUTER frame the fold `K` read at `Q`
-    lies in ACTIVATED CONTENT (`root.InArlArbContent Q`). The violator now carries the stored
-    clause `outer_mb_syn` at the walk's state (`Env.WalkViolator.outerMbSyn`, threaded from the exit
-    pass through the live-step contract `Env.ExitLiveStepCarryE_m115I`), so an outer violator is in
-    activated content (`Env.WalkViolator.outerArl_m372B`); its path in the field is visible
-    (`hvc`), which enters no activated node (`Value.VisibleAlong.not_inArl_m398A`), so the
-    activated node is above `K` (`Value.inArl_field_m372B`). Out of the residue: every OUTER item
-    outside activated content — Subtype-Bot outcomes in an outer frame, the outer RightForget with
-    a crossed mutable borrow (D3) or with `ρ` hidden / not frozen, the outer W-DR ungated case of
-    m280A (crate KD3F's state, which m353I's `kd3f_trigger` already prevents at the call), the
-    outer reached outcomes and the outer (RL) items. Left in an outer frame: G1 only (a fold inside
-    activated content of an outer frame), whose emptiness is V1's exemption-free clause
-    (`Env.OuterMbSynA_m353I` of m353I: no outer violator at all,
-    `Env.WalkViolator.outerMbSynA_false_m353I` [K in m353I's scratch]); its producer at the call is
-    the in-content pass `Env.SimInvariant.callRealizeA11_m394B` (`reports/bc3-wB-m394.md`), not
-    wired.
-    Also narrowed by `hnDRN` (CURRENT frame, (SL) path): no Dead-Right node outcome of the
-    descent (`Env.FoldDescDRN_m398A`, `BC.SubtypeTF.ArlPreJ`'s third disjunct) at an LLBCα node of
-    `M`'s path that is neither a hidden shared loan nor a loan / conditional wrapper
-    (`Value.DRWrapNode_m398A`: a fake mutable loan, a visible shared loan, an if-then-else value).
-    Such an outcome is a Dead-Right outcome at a MUTABLE BORROW (`Env.FoldDescDRN_m398A.toDRMB`:
-    a box / tuple / constructed-ADT node has a BC view of another shape than the dead borrow type,
-    `BC.Compat.toShape`; the end node is `M`), the walk's W-DR outcome
-    (`Env.exitLiveWalk_foldDescDRMB_m348A`, the dispatcher's `hdx`). Every Dead-Right node outcome
-    of the (SL) descent is such a `FoldDescDRN` at the first node below the hidden shared loans at
-    the BC prefix (`Env.FoldDescDRN_m398A.of_desc`, `Value.SLPathFP.peelHid_m398A`: a hidden shared
-    loan is transparent to `toBC`), so the item "Dead-Right at a node whose LLBCα value is not a
-    mutable borrow (a hidden shared loan over one)" is OUT; left of it: the node below the hidden
-    shared loans is a WRAPPER (`FML(γ, ·)`, `SL(vis)`, `ite`) whose BC view (a loan / conditional
-    type, `BC.Compat` and `BC.Ty.shape` being transparent through loans) is judged by
-    Subtype-MutableBorrow-Dead-Right against the dead borrow type — the W-DR rewrite of the mutable
-    borrow below the wrapper needs a new re-check of the wrapper's view against that type (not a
-    Dead-Right instance of the wrapper's old judgement); no member known.
-    Left in the current frame, otherwise unchanged: a RightForget outcome is out entirely
-    (`hnrf`; the item "RightForget outside the m350B arms" was named for its OUTER part, now out);
-    the reached outcomes NORM / LOWER / P-RELAX, hidden index, bad header; (RL) minus `hndem`; hard
-    roots (E5).
-    Verdict: **UNKNOWN** (narrower).
-    **Round m402A (`reports/bc3-wA-m402.md`, N4):** the OUTER remainder G1 is deleted: under V1's
-    exemption-free `outer_mb_syn` (stored since round m402A, threaded as
-    `Env.WalkViolator.outerMbSyn`) no violator lies in an outer frame
-    (`Env.WalkViolator.not_outer_m402A`), so `hG1` is replaced by `hcurV` (current frame) and the
-    outer RightForget premise `hnrfo` (vacuous) is dropped. Left: the CURRENT-frame items above
-    (reached outcomes NORM / LOWER / P-RELAX, hidden index, bad header; (RL) minus `hndem`; hard
-    roots (E5); the Dead-Right wrapper node).
-    Verdict: **UNKNOWN** (narrower, current frame only).
-    **Round m413B (`reports/bc3-wB-m413.md`; rounds 1 and 2 of `reports/bc3-wI-m410.md`).**
-    * DR-WRAP-MB: `hnDRN` now reads `W := fun _ => True` — no current-frame Dead-Right node outcome
-      of the (SL) descent at ANY LLBCα node of `M`'s path. Such an outcome is an (R) candidate of
-      the field at the first mutable borrow below the node (`Env.FoldDescDRN_m398A.candR_m410I`: the
-      Dead-Right premise gives the node's view forgettable at the descent's index, which is all
-      WRAP-MB needs, `Env.wrapViaMB_coreJ_m410I`; the rebuild is fed the view with `⊥` at that
-      borrow, below the dead borrow type by the same Dead-Right rule,
-      `BC.SubtypeTF.drLeaf_m410I`), refuted by `hncR` in the dispatcher. The item "the Dead-Right
-      WRAPPER node (`FML(γ, ·)`, `SL(vis)`, `ite` below the hidden shared loans)" is OUT; with
-      Subtype-Bot (m362B) and RightForget (m350B) every `BC.SubtypeTF.ArlPreJ` node outcome of the
-      (SL) descent is out in the current frame.
-    * REACHED-NORM: new premise `hrn` — in the current frame, every REACHED outcome of the (SL)
-      descent at `M` (`SubtypeTF Α' (toBC M) t`, a target node `t` with the rebuild) is
-      **HID-BELOW-VIEW** (`Env.HidBelowView_m413B`, `Hd = (· ∈ Ω.hidden)`: after undoing the
-      target peels at `M`, the image is a mutable-borrow type `&β mut (P | C)` and a HIDDEN
-      `γ ≤ α` is `β` itself or below a member of the index), or `x` is a **hard root** (`¬ E x`)
-      whose path is **not revealable** and `M` has **no full form** (`Γ^Ω ⊢ w ≤ τ_p` at `∅`). Proof
-      in the dispatcher (`Env.reachedNormOut_m413B`): the peels (MutableLoan-Right,
-      SharedLoan-Right, ReservedLoan-Right, ReservedBorrow-Right, RightForget at a dead region) are
-      undone (`BC.SubtypeTF.reachedMB_m413B`); `M` reached at a `⊥` is an (R) candidate (WRAP-MB,
-      `hncR`); a RightForget at a live region at `M` is the fold-field WRAP-V (`hrf`); a
-      Dead-Right (mutable or shared) at `M` is an (R) candidate (`candR_m410I`, `hncR`); at a
-      mutable-borrow image (Refl / congruence) `BC.SubtypeTF.reachedCongr_m413B`: a live `β` or a
-      live filter member is hidden (a `Γ.live` one protects `α`, `Env.prot_of_liveLe`), which is
-      HID-BELOW-VIEW; otherwise `β` is dead, the filter empty and the NORMED `M` re-checks the field
-      (`BC.SubtypeTF.normCongr_m410I`) — at a root named in `E` that is the ED case against `hnr`
-      (`Env.normFullForm_endable_m348A`), at a hard root it is NORM-ready, against `hnr` whenever
-      the path is revealable or `M` has its full form. So of the item "reached outcomes NORM /
-      LOWER / P-RELAX, hidden index, bad header" only HID-BELOW-VIEW and the hard-root
-      non-revealable no-full-form case (E4 of `reports/bc3-wI-m410.md`) are left; the "bad header"
-      at an `E` root and the "LOWER first" cases have no member outside HID-BELOW-VIEW.
-    Left in the residue (current frame): the (SL) reached outcome in HID-BELOW-VIEW or at a hard,
-    non-revealable root without `M`'s full form (`hrn`; m410I's route: NRAISE then NORM, resp. the
-    ACT-OTHER candidates at the activated node above `K`); (RL) minus `hndem` (E3).
-    Verdict: **UNKNOWN** (narrower; nothing found false at a use — FALSE at a use since crate HBV-L,
-    m414I; repaired below).
-    **Round m420A (`reports/bc3-wA-m420.md`; ranks 1–2 of `reports/bc3-wI-m414.md`, crate HBV-L).**
-    The residue was FALSE at a use (crate HBV-L, m414I / m417C: a fold `k : W<'j>` nested in the
-    BC-visible `kk : T0<∅>`, `'j` hidden by `rr` off the pin path; no walk outcome existed). Repair
-    by a STEP: cascade kind 6 is now NRAISE-L (`Env.NestedRaiseStep_m334I` re-chooses the lifetime
-    arguments of the nested header too).
-    * New premise `hnrl` (`Env.NoNRaiseLNorm_m414I`): in the current frame no NRAISE-L-then-NORM
-      candidate (`Env.NRaiseLNormCand_m414I`) with a revealable path, `M`'s full form or a root named
-      in `E`; such a candidate is a walk outcome (`Env.exitLiveWalk_nraiseLNorm_m414I`: NRAISE-L,
-      then NORM at the re-typed fold, outcome 1 / 2). At HBV-L `hnrl` is FALSE
-      (`Tests/M420AHBVLRegScratch.lean`, `hbvl_not_noNRaiseL` [K]): HBV-L no longer reaches here.
-    * `hrn`'s HID-BELOW-VIEW disjunct is narrowed to `¬ Env.ExitInvisibleFold_m420A` (no visible fold
-      `K₀` with `K` at a structural path of its field, `M` at a structural path of `K`'s field,
-      `K₀`'s field type an instance of `K`'s ADT there with the type arguments' erased shape, and a
-      mutable-borrow type at `M` in that instance's field type) or `Env.NRaiseLNormDR_m420A` (the NORM
-      after NRAISE-L meets a Dead-Right): in that shape the dispatcher builds the candidate
-      (`Env.nraiseLCand_of_invisibleFold_m420A`), routes an enclosing-fold Dead-Right crossing to
-      W-DR (`Env.EnclFoldDR_m420A`, `Env.exitLiveWalk_foldedDR`), and a candidate without
-      revealable path / full form at a hard root is the E4 disjunct.
-    Left of HID-BELOW-VIEW: the chain of ≥ 2 invisible folds (outermost-first NRAISE-L, m414I rank 3,
-    TRUE-argued, not mechanized); `K` visible (the target-region variant is contradictory [A]: a
-    hidden region of `K`'s field type is an existential of `K`, against pinnability; the index
-    variant through a hidden shared loan on `M`'s path is UNKNOWN); non-structural paths (loan
-    spines, activated content); an image that is not an ADT instance (`⊥` / loan types: WRAP
-    candidates [A], m417C attack 1); a change of the type arguments' erased shape; the Dead-Right
-    after NRAISE-L. E4 and (RL) minus `hndem` are unchanged (E4: EXCLUDED [A] by m417C, not
-    mechanized).
-    Verdict: **UNKNOWN** (narrower; nothing known false at a use).
-    **Round m432A (`reports/bc3-wA-m432.md`; m420A's round 3).** The outermost-first NRAISE-L chain
-    is mechanized at the walk (`Env.exitLiveWalk_chain_m432A`, dispatcher branch `hCH`): below a
-    VISIBLE fold `K₀`, a chain of `≥ 0` invisible folds, each at a structural path of its parent's
-    field and typed there against an image header of its own ADT (erased shape of the type
-    arguments kept), `M` at a structural path of the last one with a mutable-borrow type in its
-    field type (`Env.ExitChainShape_m432A`). Every level is analysed at the CURRENT state: the
-    inversion at the parent gives a Dead-Right crossing (W-DR at the parent, outcome 6 after the
-    prefix) or NRAISE-L (cascade kind 6); at the last fold the NORM re-checks (the path is
-    revealable: outcome 1) or meets a Dead-Right at / above `M` (W-DR). So `hrn`'s HID-BELOW-VIEW
-    disjunct is now `HidBelowView ∧ ¬ Env.ExitChainShape_m432A`: OUT are the deep chain, the
-    visible-`K` structural case (item "`K` visible", target region and index alike) and the
-    Dead-Right after NRAISE-L (`Env.NRaiseLNormDR_m420A`, no longer read). The E4 disjunct is
-    restated precisely: a hard root, the cascade NORM at `K` legal and re-checking
-    (`NormReadyAlong`), an `ARL` strictly above `K` on `M`'s pin path (m414I's (N2),
-    `Value.PinAlong.arl_of_not_revealable_m432A`), `M` without full form — EXCLUDED [A] by m417C
-    (callee typing / slot forgettability), not mechanized: it needs the call history (route R-e).
-    Left: HID-BELOW-VIEW outside the chain shape (no visible fold above `K` — activated content;
-    a level whose path is not structural — hidden shared loans, loan spines; a level whose image is
-    not an instance of the same ADT with the same erased shape — `⊥` / loan types; a target at `M`
-    that is not a mutable-borrow type — target peels); E4 as above; (RL) minus `hndem` (E3).
-    Verdict: **UNKNOWN** (narrower; nothing known false at a use).
-    **Round m446B (`reports/bc3-wB-m446.md`; NRAISE-B of `reports/bc3-wC-m442.md`).** The residue
-    was FALSE at a use (crate HBV-NBI of `reports/bc3-wI-m439.md`, confirmed by m442C: `k` nested
-    in the visible `kk`, imaged in `kk`'s field type as `W<⊥(W2<&∅ mut u32>)>` — a `⊥` in a type
-    argument — above the INVARIANT `k2 : W2<&'j mut u32>` holding `M`; every erased-shape-keeping
-    re-choice blocked, no walk outcome). Repair by a STEP: the `eraseLifetimes` clause of cascade
-    kind 6 is deleted (NRAISE-B), and the chain shape is generalized to
-    `Env.ExitChainShapeB_m446B` (`Env.ExitChainFPB_m446B`: steps whose image changes the erased
-    shape, and the terminal `botLeaf` — the fold-field WRAP of the node at a `⊥` of the re-typed
-    field type, `Env.exitLiveWalk_foldWrapAtCore_m446B`). `hrn`'s HID-BELOW-VIEW disjunct now
-    reads `¬ Env.ExitChainShapeB_m446B`; at HBV-NBI the shape holds (NRAISE-B at `k`, then the WRAP
-    of `k2`), so HBV-NBI no longer reaches here (`Tests/M446BHBVNBIRegScratch.lean`). Left of the
-    item "a level whose image is not an instance of the same ADT with the same erased shape": a
-    level imaged by a non-ADT, non-`⊥` type (loan types: target peels), and a `⊥` reached below a
-    non-structural path; the rest as above.
-    Verdict: **UNKNOWN** (narrower; nothing known false at a use).
-    **Round m449B (`reports/bc3-wB-m449.md`; R1–R3 of `reports/bc3-wI-m444.md`, verdicts of
-    `reports/bc3-wC-m445.md`).** The (RL) item is narrowed three ways.
-    * R1 (GUARD): P-DEMOTE's P37 (`Env.DemoteStepAtDepthF` / `FC`) is asked in OUTER frames only,
-      and (D4) is deleted from `Env.FoldDemoteCand_m348A`: every current-frame (RL) state with a
-      local reservation reached here through (D4) alone (crate RLD of m444I) is now the P-DEMOTE
-      outcome (`Tests/M449BRLDRegScratch.lean`, `rld_outcome` [K]).
-    * R2 (DISPATCH): new premise `hnwv` — no current-frame fold-field WRAP-V at any node of `M`'s
-      path (`Env.FoldWrapVAnyCand_m433A`; outcome `Env.exitLiveWalk_foldWrapVAny_m433A`, now tried
-      by the dispatcher).
-    * R3 (WRAP-V-RES): new premise `hnx2` — no X2 crossing of the first live reservation `u` on
-      `M`'s path (`Env.FoldResX2_m449B`: the field descent reaches `u` by the focused activation
-      `resLoanLeft` below target peels, `u`'s loan lifetime `b` live, its latest future forgettable
-      inside); such a state has WRAP-V-RES (`Env.FoldResX2_m449B.wrapVAny`, `ρ = b`,
-      `τ_N = σ_f*`: KILL-FILTER, `ResLayer444.lean`), so `hnx2` follows from `hnwv`. The fold is
-      unanchored here (`Read.adt_anchor_none`: m445C's anchored-fold shape does not reach the
-      residue).
-    Left of (RL) (current frame): the first reservation crossed by the field descent NOT by a
-    focused activation — X1 (reserved-loan congruence: `u` transparent, the descent should continue
-    into the current, R5 of m444I, deferred by m445C), X3 (a forget leaf / peel at or above `u`:
-    WRAP-MB across `u`, R4) —, or a node judgement at a strict prefix of `R₁`; and X2 with a side
-    condition failing (`b` dead or `∅` with no target region above it; a future not forgettable
-    inside, m445C cp. 3 item 1 — then only P-DEMOTE, i.e. (D2) with m438B's index gap). Verdict:
-    **UNKNOWN** (narrower; nothing known false at a use).
-    **Round m453B (`reports/bc3-wB-m453.md`; SLR-DEMOTE of `reports/bc3-wI-m448.md` as corrected by
-    `reports/bc3-wC-m450.md`).** The residue was FALSE AT A USE at crate RLS (m448I, confirmed by
-    m450C: a live reservation whose current holds a visible shared loan BC drops only through a member
-    of the reservation's filter put there by a type-level Subtype-SharedLoan-Right, the future not
-    forgettable; no outcome). Repair by a STEP, SLR-DEMOTE (`Env.ExitWrapVStepSlr_m453B`, the third
-    arm of the witnessed WRAP-V `Env.ExitWrapVStepW_m437A`, a sibling of WRAP-V's field arm: it
-    materializes a fresh visible `SL(true, ℓn, γ, ·)` above the reservation, hides the covered shared
-    loans of the current and settles the reservation). New premise `hnslr`: no current-frame
-    SLR-DEMOTE candidate (`Env.FoldSlrCand_m453B`; dispatcher branch `hslr`, outcome
-    `Env.exitLiveWalk_foldSlr_m453B`). At RLS the candidate holds
-    (`Tests/M453BRLSRegScratch.lean`). Left of (RL) (current frame), in addition to the m449B list:
-    X2 crossings where no hide-only rewrite of the current reaches (D2) — a loan BC subsumes through
-    the index that sits in a STORED type of the current (m450C `ce_atIndex`: a mutable loan's
-    future, a folded header's type arguments; the backward-transport route of m450C R3, not
-    mechanized), a visible shared loan below a mutable borrow of the current or below a nested
-    reservation whose filter drops `γ` (the step's hides are at loan spines below no borrow, covered
-    at their index) —, or the hidden current not LLBCα-forgettable inside, or the new field not
-    re-checking. Verdict: **UNKNOWN** (narrower; nothing known false at a use).
-    **Round m460A (`reports/bc3-wA-m460.md`; R4a–R4b of `reports/bc3-wI-m457.md`, DESC-TRACK and
-    VIS-NO-HBV).** The field descent is TRACKED (`DescTrack457.lean`): `hcase`'s (SL) disjunct
-    carries `BC.SubtypeTF.FieldDescTr_m457I` (the target node along the descent's own path,
-    `BC.Ty.TgtAlong_m457I`; the reached index bounded by `K`'s index and the field type's
-    lifetimes, `BC.LftSet.ArlBound`; the source shared loans crossed bounded), and `hrn` quantifies
-    over TRACKED reached outcomes only (the dispatcher's descent is
-    `Env.WalkViolator.fieldDescTr_m460A`; the peels at `M` keep the tracking,
-    `BC.SubtypeTF.reachedMBTr_m460A`, `Env.reachedNormOutTr_m460A`). Its HID-BELOW-VIEW disjunct is
-    the tracked `Env.HidBelowViewTr_m457I` AND `¬ root.VisibleAlong Q`: at a VISIBLE fold `K` the
-    tracked HID-BELOW-VIEW is impossible (VIS-NO-HBV, `Env.visNoHbv_m457I`: the image region is a
-    lifetime of the field type — a header lifetime of the BC-visible `K`, not hidden, or an
-    existential of the unanchored `K`, below the view against pinnability — and every reached
-    index member is below a member of `K`'s visible index, below such a lifetime, or `∅`). OUT:
-    HID-BELOW-VIEW at a visible `K` in every variant (target region; index through a visible shared
-    loan on `M`'s path or a target-side SharedLoan-Right peel). Left of HID-BELOW-VIEW: an
-    INVISIBLE `K` (nested in folds below the BC view) outside the structural NRAISE-B chain shape
-    (`Env.ExitChainShapeB_m446B`): a level reached through loan spines / hidden shared loans /
-    `ite`, a level imaged through target peels (R4c: the loan-spine chain `Env.ExitChainFPL_m457I`,
-    whose INDEX-GOOD premise is `Env.alphaAt_good_nested_m457I`; risk RT-SL, a one-constructor
-    struct reached through a congruent visible shared loan typed by the round trip), and no visible
-    fold above `K` (activated content). E4 and (RL) as above.
-    Verdict: **UNKNOWN** (narrower; nothing known false at a use).
-    **Round m461A (`reports/bc3-wA-m461.md`; R4c of `reports/bc3-wI-m457.md`, the loan-spine
-    chain).** `hrn`'s HID-BELOW-VIEW disjunct also carries `Env.ExitChainShapeLS_m461A D root π →`
-    (a leftover reached after a cascade prefix): the dispatcher's branch `hCHL` takes every
-    violator below a VISIBLE fold through `≥ 0` invisible folds at LOAN-SPINE paths (structural
-    heads, fake mutable loans, visible / hidden shared loans, `ite`; `Env.ExitChainLS_m461A`), each
-    level analysed at the current state from the TRACKED descent and relaxed to the target the
-    descent gives (`Env.exitLiveWalk_chainLS_m461A`): node judgements at any fold are WRAP-V /
-    WRAP-MB / W-DR (`Env.exitLiveWalk_nodeJAt_m461A`), the leaf is NORM or such a judgement, a
-    step is NRAISE along the loan spine. OUT: HID-BELOW-VIEW at an invisible `K` reached through
-    loan spines / hidden shared loans / `ite` / target peels. Left of HID-BELOW-VIEW: no visible
-    fold above `K` (activated content); a fold without a header on the path; the leftovers
-    `Env.ChainLeftLS_m461A` — (S1) the descent's Subtype-Bot / Dead-Right at a node above a nested
-    fold with no mutable borrow on the node's loan-spine segment, (S2) RT-SL (the round trip with
-    NO admissible relax header at all: each level relaxes to ANY header with P-RELAX data at the
-    value index, below the image at the descent's index, valid, with good lifetimes — the full
-    image (fails at crates RTSLP / RTSLH, `reports/bc3-wI-m459.md` / `-m462.md`) and the
-    loan-keeping image (admissible at RTSLH [A], m462I) are candidates; the general existence of
-    one is m459I's R5d), (S3) Subtype-Adt-Struct (the nested fold imaged by its constructed
-    struct type).
-    Verdict: **UNKNOWN** (narrower; nothing known false at a use).
-    **Round m468A (`reports/bc3-wA-m468.md`; R7a/R7b of `reports/bc3-wI-m464.md` as corrected by
-    `reports/bc3-wC-m467.md`).** NUNFOLD is exit cascade kind 10 (`Env.NestedUnfoldStep_m468A`) and
-    the chain walk unfolds FIRST every existential-free nested fold at an MB-free loan-spine segment
-    (`Env.exitLiveWalk_chainAtLS_m468A`), so `hrn`'s chain clause now concludes
-    `Env.ChainLeftLS_m468A`: (S1) / (S2) / (S3) only at a nested fold whose constructor has an
-    existential or whose segment in the parent's field crosses a mutable borrow. OUT: crate S1NI
-    (`reports/bc3-wC-m467.md` cp. 3–4, at which this residue was FALSE AT A USE: (S1) at an
-    existential-free `K` at the empty segment — NUNFOLD then NORM), crates S1H, S3H, RTSLH (all at an
-    existential-free `K`, empty segment). (S2) and (S3) are left only with an MB on the segment
-    (their round trip / constructed image needs an existential-free one-constructor struct).
-    Verdict: **UNKNOWN** (narrower; nothing known false at a use).
-    **Round m476A (`reports/bc3-wA-m476.md`).** `hrn`'s chain clause concludes `Env.ChainLeftLS_m476A`
-    (`Env.exitLiveWalk_chainLS_m476A`): (a) WRAP-K / WRAP-BOX (`Env.wrapKCand_m476A`) — an (S1) node
-    judgement above a nested fold `K` whose declaration is not a one-constructor existential-free
-    struct, or with a box on the node's segment, is the fold-field WRAP of `K` (its view is
-    forgettable at every index, `BC.Forgettable.adtIndexFree_m464I`) or of the box; (b) NUNFOLD at the
-    view index — the parent's re-check lifts along ANY loan-spine segment, mutable borrows compared at
-    their VIEW (`Value.SLPathFP.toBC_subV_m476A`, `Env.nunfoldRecheckV_m476A`), whenever `K` is well
-    formed at that view-filtered index (`Value.alphaAtV_m476A`; on an MB-free segment it is
-    `Value.alphaAt`, `Value.SLPathFP.alphaAtV_eq_m476A`). OUT: every existential `K` and every enum
-    `K` at (S1); the MB-on-segment case wherever `K`'s fields re-type at the view-filtered index.
-    Left: (S1) / (S2) / (S3) at a one-constructor existential-free struct `K` (no box between the
-    (S1) node and `K`) that is well formed at its LLBCα index (current filtered by the INITIAL
-    lifetime) but NOT at the view-filtered one — which needs a member `γ` of `K`'s index with
-    `γ ≤ α₀`, `γ ≰ α` at a mutable borrow `MB(α₀, view α)` of the segment, used by `K`'s field
-    typing; folds type their fields at `∅` (BC `Fold`, LLBCα `FoldValue`), so that index
-    dependence entered after `K`'s fold (e.g. a header rewrite at `K`'s value index: P-RELAX /
-    NRAISE round-trip data). Counter-shape not built. Verdict: **UNKNOWN** (narrower; nothing known
-    false at a use).
-    **Round m477A (`reports/bc3-wA-m477.md`; the UNI-CHAIN through activated content, R7c of
-    `reports/bc3-wI-m464.md` / R8d of `reports/bc3-wI-m470.md`).** New premise `hnCHA`: in the
-    current frame, the activated chain shape `Env.ExitChainShapeLSA_m477A` (a VISIBLE activated node
-    `u` on `M`'s pin path, then a loan-spine chain of its content through unanchored folds to `M`,
-    no fake mutable loan on it) reaches, after a cascade prefix, a leftover
-    `Env.ChainLeftLSA_m477A`: the dispatcher's branch `hCHA` takes every such violator through
-    `Env.exitLiveWalk_actChain_m477A` (threaded as `Env.ActChainRes_m477A`): every existential-free
-    fold of the chain well formed at its segment's view-filtered index is unfolded in place
-    (ActNUNFOLD, exit cascade kind 12, `Env.ActNestedUnfoldStep_m477A`), then the tracked descent of
-    the stored typing ends in WRAP-V / WRAP-MB (`Env.exitLiveWalk_actNodeJAt_m473A`) or the
-    activated leaf (`Env.exitLiveWalk_actLeafAt_m473A`). OUT: the activated-content case of
-    HID-BELOW-VIEW below a visible activated top wherever every fold is unfoldable and the leaf is
-    not (N″) — at crate ACT1 of m467C the walk unfolds `K` and ActNORMs `M` with its full form [A:
-    the LLBCα state is m467C's argued one; no regression crate built]. Left of "no visible fold above `K`": a fold that cannot
-    be unfolded (existential, or ill-formed at the view-filtered index) reached by the descent
-    (ActNRAISE: not a cascade kind) or above which a Bot / Dead-Right node judgement has no mutable
-    borrow on its segment while the fold is a one-constructor existential-free struct and the
-    segment crosses no box (otherwise WRAP-K / WRAP-BOX in activated content,
-    `Env.actWrapKCand_m477A`); the normed leaf without full form on an unrevealable path ((N″)); a
-    fake mutable loan on the content path (the
-    R-NF shapes); and every chain whose first opaque node is a visible FOLD with an activated node
-    below it, or with two activated nodes (fold → ARL, ARL → ARL steps: SYNC on a loan spine /
-    SYNC-A with the descent's index — not done). Verdict: **UNKNOWN** (narrower; nothing known false
-    at a use).
-    **Round m481A (`reports/bc3-wA-m481.md`).** The walk `Env.exitLiveWalk_actChainAt_m477A` now
-    also takes a Bot / Dead-Right node judgement AT a reached non-unfoldable fold `K` as WRAP-K at
-    `K` (`Env.actWrapKCand_m477A` with `N = X = K`) when `K` is no one-constructor existential-free
-    struct (every existential `K`). The (L2) "reached" leftover keeps its statement; what is left
-    in it: RightForget at `K`, a one-ctor struct `K`, an ADT image needing ActNRAISE (re-typing of
-    a fold in activated content: a new cascade kind, not done — the PASS twin is done,
-    `fold_pass_actRelax_m481A`), a constructed image at a struct not well formed at the view index.
-    Item (3): `hnCHA` now reads the GENERALIZED shape `Env.ExitChainShapeLSAG_m481A` (any activated
-    node `u` of `M`'s pin path whose stored type's lifetimes and index have no hidden lifetime
-    below them — VIS-NO-HBV's goodness, which a visible top has,
-    `Env.ExitChainShapeLSA_m477A.toG_m481A`); the walk is dispatched there
-    (`Env.exitLiveWalk_actChainG_m481A`). So chains whose first opaque node is a visible fold with an
-    activated node below it, or crossing two activated nodes, are OUT wherever the lowest activated
-    node's stored type and index are not stale; left: a stale one (SYNC on a loan spine / SYNC-A at
-    the descent's target, not done).
-    **Round m483A (`reports/bc3-wA-m483.md`).** ActNRAISE is exit cascade kind 13
-    (`Env.ActNestedRaiseStep_m483A`, carried by every consumer). At a REACHED non-unfoldable fold `K`
-    with `T = []`, the path revealable or `M` in its full form, and ActNRAISE's data
-    (`Env.ActRaiseData_m483A`: an admissible header at `K`'s LLBCα index, valid, good for the view,
-    the re-headed content re-checking against the stored type), the walk re-types `K` and runs the
-    FOLD-level walk `Env.exitLiveWalk_chainAtLS_m476A` below it (its revealability premise weakened to
-    "revealable or full form"); the leftovers are now `Env.ChainLeftLSA_m483A`: m477A's, whose
-    reached disjunct records that ActNRAISE does not apply, or (L4) the fold-level leftovers
-    `Env.ChainLeftLS_m476A` below the re-typed fold. A fake mutable loan on the chain no longer blocks
-    the walk: `Env.ExitChainShapeLSAG_m481A` drops the no-fake-loan clause; only ActNUNFOLD keeps it
-    (on the spine to the fold it unfolds), and (L2) records the fake loan when it blocked the unfold.
-    **Round m489A (`reports/bc3-wA-m489.md`; R3 of `reports/bc3-wI-m482.md`).** INDEX-UP is proved
-    (`Value.indexUp_m489A`, `IndexUp489.lean`): the tracked descent's index retargets to the LLBCα
-    index of the node it reaches unless the target path passes a shared-loan type node. `hnCHA` now
-    reads `Env.ExitChainShapeLSAGS_m489A`: also a STALE lowest activated reserved loan `u` whose
-    future is re-chosen by SYNC on a LOAN SPINE of a fold field (`Env.ActSyncDataLS_m489A`, kind 4,
-    `Env.actLower_syncLS_m489A`) or by SYNC-A in an activated node's content (kind 9) into a node with
-    VIS-NO-HBV's goodness (`Env.ExitChainShapeSyncG_m489A`), the walk then run at the re-chosen node
-    (`Env.exitLiveWalk_actChainSync_m489A`). Left of "stale lowest activated node": no SYNC / SYNC-A
-    datum at `u` whose image is good — the descent reaches `u` by another rule (Refl: the identity;
-    ReservedLoan-Left / -Right), the target path passes a shared-loan type node (INDEX-UP's escape:
-    SL-ALIGN territory), the image's future names a lifetime with a hidden lifetime below it, a
-    stale INDEX at `u` (SYNC keeps it), a stale loan lifetime `β`, or `u` an activated reserved
-    BORROW (no future re-choice step in the exit). Verdict unchanged: UNKNOWN, narrower.
-    **Round m494A (`reports/bc3-wA-m494.md`; m492I's route, `reports/bc3-wI-m492.md`).** (1) The
-    goodness clauses of `Env.ExitChainShapeLSAG_m481A` / `Env.ExitChainShapeSyncG_m489A` are
-    RELATIVE to the violator's view (`Env.BelowVio_m494A`), as the walk reads them: a lowest
-    activated node whose stored type or index names a hidden lifetime NOT below the view is now
-    dispatched. (2) SYNC's datum may re-choose ANY future between the stored one and the descent's
-    image (`Env.ActSyncDataLK_m494A`, `Env.actLower_syncLK_m494A`), and a third shape,
-    STRUCTURAL (`Env.ExitChainShapeSyncD_m494A`: no datum asked), is dispatched by
-    `Env.exitLiveWalk_actChainSyncD_m494A`, which BUILDS the datum from the tracked descent of the
-    fold field (INDEX-UP, `Value.indexUpField_m494A`): the image's future under INDEX-UP's
-    retarget, else the loan-keeping future (`BC.SubtypeTF.loanKeep_m494A`), else any admissible
-    future in between; likewise SYNC-A in an activated container's content
-    (`Env.ExitChainShapeSyncAD_m494A`, `Env.exitLiveWalk_actChainSyncAD_m494A`, the descent of the
-    container's stored typing by `Value.actIndexUp_m494A`); `hnCHA` concludes
-    `Env.ChainLeftLSA_m494A` (adds `Env.SyncLeftD_m494A`, `Env.SyncLeftAD_m494A`). OUT:
-    m492I's crate SLRH (INDEX-UP's escape at K's own hidden existential; the loan-keeping future is
-    good relative to the view — `Tests/M494ASlrhRegScratch.lean`, type level [K], LLBCα trace [A]).
-    Left of "stale lowest activated node" below a fold: the descent judging a node above `u`, reaching
-    `u` without Subtype-ReservedLoan congruence data, or with NO admissible future between the
-    stored one and the image's (HC-local of m492I: a kept hidden shared-loan region with a hidden
-    lower bound below the view; or ill-formed / non-erase-equal candidates), a stale index at `u`,
-    an anchored fold, an activated reserved BORROW. Verdict unchanged: UNKNOWN, narrower.
-    **Round m512A (`reports/bc3-wA-m512.md`).** New premise `hnslrA`: no SLR-DEMOTE in the content
-    of an activated node of `M`'s path (`Env.ActSlrCandP_m512A`, the activated arm
-    `Env.ExitWrapVStepSlrA_m512A` of the witnessed WRAP-V's third arm, outcome
-    `Env.exitLiveWalk_actSlr_m512A`; the twin of m453B's fold-field `hnslr` for a live
-    reservation crossed at a loan spine of an activated node's content ABOVE the fold — `M`'s path
-    in the field is visible, so no activated node lies between the fold and `M`). Verdict
-    unchanged: UNKNOWN, narrower.
-    
-    **Round m518B (`reports/bc3-wB-m518.md`; RR1 + RR2 of R-RES, `reports/bc3-wI-m515.md`, EX-4's
-    X1 / X3 items).** NEW premise `hnRDE`: at the violator on a loan spine of the field of an
-    unanchored fold with a header — in particular in `hcase`'s (RL) disjunct (`hvc.loanSpine`; the
-    header from the fold's well-formedness, `ζ = none` from `Read.adt_anchor_none`) — the leftover
-    `Env.ExitResLeft_m518B` holds. The dispatcher proves it (`Env.exitResDesc_m518B` against `hncR`,
-    `hwv`, `hnr`) from the composite descent RES-DESC (`Value.resDesc_m515I`): every node judgement
-    (Bot / Dead-Right / RightForget, a crossed reservation included) is an (R) candidate (WRAP-MB,
-    WRAP-BOX — (S1) is empty through live reservations, `Env.s1Cand_m518B`) or WRAP-V; every reached
-    outcome at `M` is the wrap of `M`, WRAP-V, Dead-Right, NORM, or HID-BELOW-VIEW (refuted below a
-    VISIBLE fold, `Env.visNoHbvR_m518B`); X2 at a crossed reservation of ANY depth is WRAP-V-RES
-    (`Env.resX2WrapV_m518B`; the loan lifetime is live, `Env.resLive_m518B`) when its latest future
-    is forgettable inside. Left of EX-4's X1 / X3 items: (L1) HID-BELOW-VIEW through the composite
-    below an INVISIBLE fold; (LN) NORM-ready through reservations with neither a revealable path nor
-    `M`'s full form (the `E`-root full form is stated on `SLPathFP` paths only); (L3) X2 with a
-    latest future not forgettable inside (m445C). Verdict: **UNKNOWN** (narrower); nothing known
-    false at a use.
-    **Round m525B (`reports/bc3-wB-m525.md`; H0 + H1 of `reports/bc3-wI-m523.md`).** The residue was
-    SUSPECTED FALSE AT A USE at crate HBV-RA (m523I cp. 4: a live reservation between the visible
-    fold `kk` and the invisible `k` holding `M`; E1 read; NRAISE and NUNFOLD blocked by their
-    current-frame hard-initial clause, `'r`, `'f` live; no other outcome). H0: that clause of
-    NRAISE (`Env.NestedRaiseStep_m334I`), NUNFOLD (`Env.NestedUnfoldStep_m468A`), LOWER
-    (`Env.LowerStepAtDepthF`) and ActLOWER / SYNC (`Env.ActLowerStep`) is asked in OUTER frames only
-    (as m449B's ActNORM clause; its one reader `Env.OuterRevealedCovered` is kept by a current-frame
-    write). H1 + H2 (outcome side): NEW premise `hnrlLS` — in the current frame no loan-spine
-    NRAISE chain then NORM (`Env.NRaiseChainLS_m525B`: any number of NRAISEs of unanchored folds at
-    `LoanSpineAlong false` paths of fold fields above `M`, outermost first, each with P-RELAX's
-    header data and its parent's re-check at the state it is raised in, then the cascade NORM of
-    `M` ready along a loan spine) with a revealable path or `M`'s full form; such a chain is a walk
-    outcome (`Env.exitLiveWalk_nraiseChainLS0_m525B`, dispatcher branch `hNLS`); the one-level
-    instance is `Env.NRaiseLNormCandLS_m525B` (`.toChain_m525B`). At HBV-RA and at HBV-R (reservation BELOW `k`, m518B's (L1)) the
-    premise is FALSE (`Tests/M525BHBVRARegScratch.lean`, `Tests/M525BHBVRRegScratch.lean`: candidate,
-    premise refuted, walk outcome [K] on m523I's argued LLBCα states): neither crate reaches the
-    residue. Left of HID-BELOW-VIEW (E1 / (L1)) through reservations: the states where no such
-    chain EXISTS (the ANALYSIS side of m523I's H2 — that a stale level always admits the raise to
-    the composite descent's image — is not mechanized), a candidate at an `E` root without the
-    full form or a revealable path (the `E`-root full form `Env.normFullForm_endable_m348A` is
-    stated on `SLPathFP` paths), a level whose image needs NUNFOLD (round trip) or whose NORM
-    meets a Dead-Right / node judgement after the raise, the index variant. Verdict: **UNKNOWN**
-    (narrower); nothing known false at a use.
-    **Round m527B (`reports/bc3-wB-m527.md`; the ANALYSIS side of H2 of `reports/bc3-wI-m523.md`).**
-    NEW premise `hnCHR`: in the current frame, the loan-spine chain shape THROUGH LIVE RESERVATIONS
-    (`Env.ExitChainShapeLR_m527B`: a visible fold `K₀`, then `≥ 0` unanchored folds at
-    `Value.LoanSpineAlong false` paths — reservations `RL(true)` crossed above or below them — then `M`
-    at a loan spine) reaches, after a cascade prefix, a leftover `Env.ChainLeftLR_m527B`: the
-    dispatcher's branch `hCHR` takes every such violator through `Env.exitLiveWalk_chainLR_m527B`
-    (by induction on the chain: per level RES-DESC with shared-loan bounds, `Value.resDescS_m527B`; a
-    node judgement is WRAP-V or an (R) candidate, `Env.nodeJCandW_m518B`; X2 is WRAP-V-RES; a reached
-    nested fold with an admissible header — the composite image's variance datum included — is
-    NRAISE'd, `Env.nestedRaiseLSR_m525B`, and the next level analysed at the re-typed header with its
-    field type and LLBCα index good for the view, `Value.alphaAt_good_loanSpine_m527B`; at the leaf the
-    analysis of `Env.exitResDesc_m518B` at the walk's state, HID-BELOW-VIEW refuted by that goodness).
-    So, for paths of that shape, a stale level ALWAYS yields the raise to the composite descent's
-    image unless it is one of the leftovers: (LS1) a Bot / Dead-Right node judgement above a nested
-    fold with no mutable borrow on the node's continuation; (LX2) X2 with a latest future not
-    forgettable inside (m518B's (L3)); (LRT) a nested one-constructor existential-free struct reached
-    with a constructed image or an ADT image admitting no P-RELAX header at its LLBCα index (the round
-    trip: NUNFOLD through reservations not ported, R10.3's gap (ii)). OUT: HID-BELOW-VIEW through
-    reservations ((L1) / E1) at every path of that shape outside those leftovers, any number of stale
-    levels, with WRAP / WRAP-V / WRAP-V-RES / NORM at any level. Left of (L1) / E1 besides: paths whose
-    first opaque node is not a visible fold or with an activated node below it (m477A's / m489A's
-    shapes cover those through `SLPathFP` only), WRAP-K / NUNFOLD at reservation-crossing levels, the
-    index variant at a non-shape path. Verdict: **UNKNOWN** (narrower); nothing known false at a use.
-    **Round m561A (`reports/bc3-wA-m561.md`; P4-X of `reports/bc3-wI-m557.md`, C5 of
-    `reports/bc3-wC-m558.md`).** The residue was FALSE AT A USE at crate RLS-MB′ (m558C: class (L3),
-    X2 at a crossed reservation whose latest future is not forgettable inside, with the subsumed loan
-    below a mutable borrow of the current — m453B's hide-only SLR-DEMOTE cannot reach (D2)). SLR-W
-    (`Env.ExitWrapVStepSlrW_m561A`: the ACT-LIFT leaf `shrWrap L (RL(false){v'_c})` of
-    `Value.slrLeafX_m561A`, from X2's data ALONE) is now the outcome at every (L3) state
-    (`Env.exitResLeft_slrW_m561A`, dispatcher), so premise `hnRDE` concludes the narrower
-    `Env.ExitResLeftN_m561A` ((L1) or (LN)); and the LR chain walk takes SLR-W at its (LX2) point, the
-    leaf's and every intermediate level's (the walk's leftover is now `Env.ChainLeftLRN_m561A`,
-    m527B's `Env.ChainLeftLR_m527B` without (LX2); the pass keeps m527B's). At RLS-MB′ the new
-    premise is FALSE (`Tests/M561ARLSMBRegScratch.lean` [K]): the residue is not read there. Left of
-    the residue: (L1), (LN), `hnCHR`'s (LS1) / (LRT), `hnCHA`'s and `hrn`'s chain leftovers, as
-    before; `hnslr` / `hnslrA` (the hide-only candidates) are now redundant at (L3) states. Verdict:
-    **UNKNOWN** (narrower); nothing known false at a use.
-    **Round m565B (`reports/bc3-wB-m565.md`; X12-DR of `reports/bc3-wI-m562.md`).** Class X12 (a
-    stale INDEX at the lowest activated node, `reports/bc3-wI-m557.md`) is narrowed: the activated
-    shapes read by `hnCHA` (`Env.ExitChainShapeLSAGS_m489A`) no longer ask the node's index to be good
-    — the index was read only at the NORM leaf, to refute HID-BELOW-VIEW, and the leaf now tries the
-    index-free dead-image Dead-Right first (`BC.SubtypeTF.reachedCongrDR4_m565B`,
-    `Env.actNormDataLX_m565B`, `Env.chainNormDataLX_m565B`); so every X12 state of these shapes is
-    dispatched by the walk or reaches one of the two new leftovers of `Env.ChainLeftLSA_m483A`: (L5)
-    HbvNF at the activated leaf (`Env.ActHbvNF_m565B`: the node's index stale, the image region dead,
-    `M`'s view NOT forgettable) or (L6) HbvNF at the fold-level leaf below an ActNRAISE'd fold
-    (`Env.FoldHbvNF_m565B`). Left of X12: (L5) / (L6). Verdict: **UNKNOWN** (narrower); nothing known
-    false at a use.
-    **Round m575A (`reports/bc3-wA-m575.md`; X12-DR step 4, FILTER-KILL).** (L5) / (L6) are narrower
-    (their HbvNF datum `Env.HbvNFTr_m565B` is richer; no statement here changed): the producers run the
-    filter-tracking descent (`EndLifetimes/FilterKill575.lean`), so the hidden `γ ≤` the view is below
-    every mutable borrow crossed between the node / fold and `M` (`Env.ActHbvNF_m565B.crossHidden_m575A`,
-    `Env.FoldHbvNF_m565B.crossHidden_m575A`: every such borrow has a HIDDEN view), and NORM is retried
-    before HbvNF (NORM-FAIL recorded). Left: HbvNF with no crossed non-hidden-view borrow (in particular
-    `M` = the activated node's own content, O7), `M`'s view not forgettable and the normed view not
-    re-checking at the reached index. Verdict: **UNKNOWN** (narrower); nothing known false at a use.
-    **Round m571A (`reports/bc3-wA-m571.md`; DR-RUN-X of `reports/bc3-wI-m567.md`).** The (L3) reach
-    sub-disjunct of `hnCHA`'s leftover (`Env.ChainLeftLSA_m477A`; X9's nested activated node, X10's
-    stale ARB) now also records `Env.DrRunLeft_m571A`: where the reached `X` heads a DR-RUN chain
-    (`Env.DrChain_m571A`: nested activated reserved nodes, each at an `SLPathFP` path of the content
-    above, `M` at an `SLPathFP` path of the last one's content, every stored typing congruent down to
-    `M`'s stale image through the next node's header, each image forgettable — NF-IMG) and the
-    container's image at `M`'s place is a mutable-borrow image of the top one, the walk re-chooses the
-    chain top-down at `M`'s image only (kind 15 / kind 9; the image's region is DEAD by the goodness of
-    the container) and ⊥-wraps `M` (`Env.exitLiveWalk_drRun_m571A`). Left of that branch:
-    `Env.DrRunLeft_m571A` (a fold / reservation between two levels, a one-sided / peeled / activated-form
-    stored typing, NF-IMG, a container image with no mutable-borrow image at `M`'s place, a
-    non-activated `X`). Verdict: **UNKNOWN** (narrower); nothing known false at a use.
-    **Round m589A (`reports/bc3-wA-m589.md`; the exit twin of m588A's WRAP-K).** Premise `hnCHR`
-    now concludes the narrower `Env.ChainLeftLRK_m589A`: at the walk's (LS1) point the nested fold
-    `K` itself is ⊥-wrapped (WRAP-K, `K`'s view forgettable at every index,
-    `BC.Forgettable.adtIndexFree_m464I`) or the first box below the judged node (WRAP-BOX), through
-    live reservations (`Env.foldWrapKCandW_m588A`, moved below this file to
-    `EndLifetimes/FoldWrapKW589.lean`), an (R) candidate of `K₀`'s field and a walk outcome
-    (`Env.exitLiveWalk_foldCandRAt_m461A`); a live reservation on the node's segment below no box is
-    impossible. Left of (LS1): `K` a one-constructor existential-free struct reached along a box-free
-    `SLPathFP` path — so BOTH leftovers of the walk are a nested struct
-    (`Env.ChainLeftLRK_m589A.struct_m589A`), the input of the exit's missing NUNFOLD through
-    reservations. Verdict: **UNKNOWN** (narrower); nothing known false at a use.
-    **Round m590A (`reports/bc3-wA-m590.md`; FN-X, C2 of `reports/bc3-wC-m564.md`).** The nested
-    struct is now a walk outcome: FF-NORM of `K` (its fields rewritten by a VGE guided to `∅`,
-    `Env.ExitFFNormStep_m590A`) then NUNFOLD (cascade kind 10) of the normalized fold, whose parent
-    re-checks along ANY loan spine (`Env.exitFFNUnfold_exists_m590A`); the walk measure `Env.WalkLt` is
-    lexicographic on `(rlTrueCount, openMbCount, foldCount_m533B)` and the composite lowers the third
-    component (`Env.WalkOutcome`'s seventh outcome, carried by `Env.exitLiveStepCarryE_all`). The LR
-    chain walk has NO leftover: premise `hnCHR` now says the current-frame shape
-    `Env.ExitChainShapeLR_m527B` does not hold (the dispatcher takes every such violator through
-    `Env.exitLiveWalk_chainLR_m527B`). Likewise X5: the loan-spine chain walk
-    (`Env.exitLiveWalk_chainAtLSX_m565B`) turns its struct leftover `Env.ChainLeftLS_m476A` into FF-NORM
-    then NUNFOLD (`Env.exitLiveWalk_ffnUnfoldAtLS_m590A`), so `hrn`'s chain clause now says the shape
-    `Env.ExitChainShapeLS_m461A` does not hold, and `hnCHA`'s leftover `Env.ChainLeftLSA_m483A` lost its
-    fold-level disjunct (L4). Verdict: **UNKNOWN** (narrower); nothing known false at a use.
-    **Round m599B (`reports/bc3-wB-m599.md`; HIDE-NORM at the exit, C3 of `reports/bc3-wC-m580.md`).**
-    (L5) / (L6) of `hnCHA`'s leftover are narrowed: at a revealable path or with `M`'s full form (and,
-    for (L5), at a node that is no activated reserved LOAN) the walk takes HIDE-NORM
-    (`Env.ExitHideNormStep_m599B`: `M ↦ MB(ℓ, α₀, ∅, τ_p_0, τ_p, w')`, `w ⇝ w'` m584A's guided VGE at
-    `M`'s content index, the container re-checking by the HbvNF rebuild), the eighth walk outcome,
-    carried by `Env.exitLiveStepCarryE_all`. Left of (L5) / (L6): a non-revealable path with no full
-    form of `M` — or (L5) at an activated reserved loan. (Round m617B correction, after
-    `reports/bc3-wI-m618.md`: m599B's claim here that without `M`'s full form "no normalization of
-    `M` keeps `sim_inv`" is FALSE as stated — FKS v2 owes the full form of the NEW content `w'`, and
-    HIDE-NORM's guided VGE gives `w' ≤ C` at `∅`, which with the image's dead clause `C ≤ P` (from the
-    dead-good stored type at a root named in `E`) and `P ≤ τ_p` gives it; m618I's `hideNormFull`.)
-    Verdict:
-    **UNKNOWN** (narrower); nothing known false at a use.
-    **Round m607A (`reports/bc3-wA-m607.md`; G2 on the exit side).** The (L3) reach sub-disjunct of
-    `hnCHA`'s leftover also records `Env.DrRunLeftX_m607A`: where the reached `X` heads an EXIT G2
-    chain (`Env.DrChainX_m607A`: ACT levels re-chosen by kind 15 / 9 in activated content, kind 14 /
-    4 in a fold field; FOLD levels re-headed by ActNRAISE (kind 13) / NRAISE (kind 6) at a covariant
-    non-call multi-hop location; live reservations crossed; two-path decompositions with peels and
-    activation; node steps by Dead-Right or congruence) with a dead image `t_M` accepted by the
-    container, the walk runs it (`Env.exitLiveWalk_drRunX_m607A`, `Env.drAfterX_m607A`) to the
-    (R) ⊥-wrap of `M` (NF-M) / ActNORM (with `M`'s full form) below an ACT level, or the fold-field
-    (R) ⊥-wrap / NORM at depth (full form) below a FOLD level. Left of that branch: both
-    `Env.DrRunLeft_m571A` and `Env.DrRunLeftX_m607A` (no congruent / peeled / hop decomposition at
-    some level — a judged level (J-HDR), MutableLoan-RightForget, ReservedLoan-Left/Right, Cons-Adt,
-    an invariant / `Call` hop or a lifetime-parameter re-choice (E-LP); an activated reserved loan in
-    a fold field whose re-choice changes its future's erased shape (kind 4's clause); no node step;
-    neither NF-M nor the normed `M` below `t_M` at `∅` with `M`'s full form; no accepted `t_M` with
-    its region below the view or dead). Verdict: **UNKNOWN** (narrower); nothing known false at a
-    use.
-    **Round m613B (`reports/bc3-wB-m613.md`; RC-X of `reports/bc3-wI-m610.md` with the corrections
-    C1–C5 of `reports/bc3-wC-m611.md`).** New premise `hnRC`: no RC-X outcome at the state
-    (`Env.ExitRCCand_m613B`, the walk's ninth outcome `Env.ExitRCOut_m613B`): no composite
-    retarget-cascade write (`Env.ExitRCWrite_m613B`: any run of realizations inside one current-frame
-    content container — an activated reserved node, a fold — collapsed into one rewrite `c ↦ c'` of
-    its content with an LLBCα subtyping and the container's re-check, steering included) whose END
-    gates hold: J-LEAF (C2: `Env.FksAt` at the final state at EVERY mutable borrow of `c'` —
-    re-derived, re-exposed or kept; FKS v2 across the write then follows,
-    `Env.FrozenKillStepsHeld2.rcWrite_m613B`), F‴ₕ, the cover, the anchor form, the φ-folds,
-    `rb_hidden_eq`; with progress (a count drops, or a dead borrow is left at a pin path, PINned by the
-    live step). The dispatcher tries it after every existing kind (C5), and the (L3) reach of `hnCHA`
-    records it at the reached state. Left: the states where no container admits such a write (m610I's
-    class map argues which level-shaped classes RC-X removes; the gates are target-side, the
-    realization's TF choice not being controllable). Verdict: **UNKNOWN** (narrower); nothing known
-    false at a use.
-    **Round m617B (`reports/bc3-wB-m617.md`).** The gates of RC-X are now PROVED from the source
-    except one: m613B's `pmb` / `phi` / `rb` follow from the content's subtyping
-    (`Env.ExitRCWrite_m613B.subC`), and at ANY activated container on `M`'s path of a root named in
-    `E` J-LEAF, F‴ₕ, the cover and the dead-region protection follow from the dead-good stored type
-    (m611C's C4 through m618I's route: `RC617.actStored_deadGood`, `Value.RcNorm_m617B.solo`,
-    `Env.ArlDeadRegionProtOn.rcWrite_m617B`), and the progress from forward tracking
-    (`Env.exitRCCand_of_norm_m617B`; at a visible container BC-visibility suffices,
-    `Env.exitRCCand_of_vis_m617B`). So `hnRC` gives `Env.rcLeft_norm_m617B`: at such a root, every
-    activated reserved BORROW on `M`'s path has a well-formed exact realization of its content leaving
-    a hidden-unprotected borrow un-normalized or off every pin path (the transport's choice:
-    Dead-Right / Bot / a wrapper, or a re-exposed verbatim borrow — m611C's RC-ALL). Left: those
-    states, roots not in `E` (hard roots: call-return End), fold-field containers, and activated
-    reserved LOAN containers whose root anchor form does not cross. Verdict: **UNKNOWN** (narrower);
-    nothing known false at a use.
-    **Round m621B (`reports/bc3-wB-m621.md`; DC-E of `reports/bc3-wI-m618.md`, after
-    `reports/bc3-wC-m619.md`).** The image's DEAD CLAUSE, read from the tree's `BC.Ty.DeadGood_m256A`
-    at a root whose BC view is endable (every root named in `E`, `Env.ExitEndable.root_m621B`),
-    narrows the hform-blocked classes to roots whose view is NOT endable (hence `¬ E x`): (LN) = X6
-    of `hnRDE` (`Env.ExitResLeftN_m561A`: a NORM-ready decomposition at an endable root has `M`'s
-    full form through live reservations, `Env.normReadyFull_endable_m621B`), C5 = (L1) of `hnCHA`
-    (`Env.actNormFullLS_endable_m621B`), (L5)'s non-ARL disjunct and (L6) of `hnCHA` (HIDE-NORM with
-    the new content's full form from the dead clause, `M599B.hideNormDataDC_m621B`, at the leaves
-    of `Env.exitLiveWalk_actChainAt_m477A` / `Env.exitLiveWalk_chainAtLSX_m565B`); E4 already carried
-    `¬ E x`; (L2)'s hform sub-case `T = [] ∧ ¬ full form ∧ Env.ActRaiseData_m483A` (the walk's
-    ActNRAISE gate, m619C cp. 4) likewise: at an `E`-endable binding the gate opens and the fold-level
-    NORM leaf gets the full form from the dead clause. NOT narrowed (honest): (L5) at an activated
-    reserved LOAN (the step's `K' ≠ ARL` clause; `E` is not threaded into `Env.WalkOutcome`, m619C
-    cp. 1 (a)); r7 / r10 inside
-    the (L3) reach (`Env.DrRunLeftX_m607A`: HIDE-NORM cannot write at a level whose image region is
-    `M`'s live view, m619C cp. 3 [K]; they need a re-chosen level first or RC-X's (o2) leaf). Verdict:
-    **UNKNOWN** (narrower); nothing known false at a use. -/
-theorem Env.exitLiveWalk_folded_descRes_m398A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {E S : String → Prop} {Fz : Finset Lifetime} {Ω : Env} {π : Path} {x : String} {root : Value} {ℓ : LoanId}
-    {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
-    (hv : Env.WalkViolator D Δ Γ E S Fz Ω π x root ℓ α₀ α τ_p_0 τ_p w) {Q P' : PathElems} {k : Nat}
-    {T : String} {n : Nat} {hdr : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
-    {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {c : Value}
-    (hπ : π.projs = Q ++ .field k :: P') (hrK : Read root Q (.adt T n false hdr τs vs ηs ζ φ))
-    (hpQ : root.PinAlong Q) (hk : vs[k]? = some c) (hvc : c.VisibleAlong P')
-    (hns : ¬ Env.FoldWrapShape D T n hdr τs ηs k c P')
-    (hnd : ¬ Env.FoldDirectNormShape D Δ Γ Ω root Q T n hdr τs ηs k P')
-    (hDR : ¬ Env.FoldDRCrossing D Δ Γ Ω root Q T n hdr τs ηs k c P' ∨
-      (¬ Value.NoMbCross_m280A c P' ∧ Env.WdrUngatedOuter_m280A D Δ Γ Ω π))
-    (hne : ¬ Env.FoldEnclWrapCand_m189A D root π.projs)
-    (hncR : ¬ Ω.OutsideCurFrame π → ∀ (αs : List (Option Lifetime)) (θ₀ : BC.Ty),
-      hdr = some (αs, θ₀) → ¬ ∃ (P S₁ : PathElems) (c₀ : Value) (τ_b : BC.Ty) (f' : Value),
-        P' = P ++ S₁ ∧ Env.FoldWrapCandR_m230I D Δ Γ Ω root Q T n αs τs ηs ζ k c P c₀ τ_b f')
-    (hnr : ¬ (¬ Ω.OutsideCurFrame π ∧
-      root.NormReadyAlong D Δ (Env.hctx Γ Ω) (fun _ => True) π.projs
-        (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∧
-      (root.RevealableAlong π.projs ∨ BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ w.toBC τ_p)))
-    (hcase :
-      (∃ (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (Q' : BC.PathElems) (T_d : BC.TypeDecl),
-        hdr = some (αs, θ₀) ∧ ζ = none ∧ c.SLPathFP P' Q' ∧ D.HasTypeDecl T T_d ∧
-        ∃ hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length,
-          BC.SubtypeTF.FieldDescTr_m457I D Δ.toBC (Env.hctx Γ Ω)
-            (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c.toBC
-            (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q'
-            (Value.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w).toBC ∧
-          (¬ Env.FoldDescDRShape_m250A D Δ Γ Ω root Q T_d n αs τs ηs k hk' c Q' α τ_p w ∨
-            (¬ Value.NoMbCross_m280A c P' ∧ Env.WdrUngatedOuter_m280A D Δ Γ Ω π))) ∨
-      (∃ (R₁ R₂ : PathElems) (R₁' : BC.PathElems) (u : Value),
-        P' = R₁ ++ .loan :: R₂ ∧ c.SLPathFP R₁ R₁' ∧ Read c R₁ u ∧ u.IsRLTrue_m246C))
-    (hndx : ¬ Env.FoldDescDRMB_m348A D Δ Γ Ω root Q T n hdr τs ηs k c P' ∨
-      (¬ Value.NoMbCross_m280A c P' ∧ Env.WdrUngatedOuter_m280A D Δ Γ Ω π))
-    (hnbot : ¬ Ω.OutsideCurFrame π → ¬ Env.FoldDescBot_m348A D Δ Γ Ω root Q T n hdr τs ηs k c P')
-    (hndem : ¬ Ω.OutsideCurFrame π →
-      ¬ Env.FoldDemoteCand_m348A D Δ Γ Ω root Q T n hdr τs ηs ζ k c P')
-    (hnrE : ¬ Ω.OutsideCurFrame π → E x →
-      ∀ (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (Q' : BC.PathElems) (f' : Value),
-        hdr = some (αs, θ₀) → c.SLPathFP P' Q' →
-        Write c P' (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) f' →
-        ¬ ∀ T_d, D.HasTypeDecl T T_d →
-          ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
-            BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ)
-              (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
-              (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
-    (hnrf : ¬ Ω.OutsideCurFrame π → ¬ Env.FoldDescRF_m350B D Δ Γ Ω root Q T n hdr τs ηs k c P')
-    (hnbotV : ¬ Ω.OutsideCurFrame π →
-      ¬ Env.FoldDescBotV_m362B D Δ Γ Ω root Q T n hdr τs ηs k c P')
-    (hcurV : ¬ Ω.OutsideCurFrame π)
-    (hnDRN : ¬ Ω.OutsideCurFrame π → ∀ Q' : BC.PathElems, c.SLPathFP P' Q' →
-      ¬ Env.FoldDescDRN_m398A D Δ Γ Ω root Q T n hdr τs ηs k c P' (fun _ => True))
-    (hrn : ¬ Ω.OutsideCurFrame π →
-      ∀ (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (Q' : BC.PathElems) (T_d : BC.TypeDecl),
-        hdr = some (αs, θ₀) → c.SLPathFP P' Q' → D.HasTypeDecl T T_d →
-        ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) (t : BC.Ty)
-          (Α' : BC.LftSet),
-          BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α'
-            (Value.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w).toBC t →
-          BC.SubtypeTF.DescTgt_m186B D Δ.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] t →
-          BC.Ty.TgtAlong_m457I D (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q' t →
-          BC.LftSet.ArlBound (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
-            (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Α' →
-          (∀ w' σ', BC.Ty.LoanReplaceFP c.toBC Q'
-              (Value.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w).toBC w' σ' →
-            BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w' t →
-            BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) σ'
-              (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) →
-          (Env.HidBelowViewTr_m457I D Δ.toBC (Env.hctx Γ Ω) (· ∈ Ω.hidden)
-              (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c.toBC
-              (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q'
-              (Value.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w).toBC α ∧
-              ¬ Env.ExitChainShapeB_m446B D root π ∧
-              ¬ Env.ExitChainShapeLS_m461A D root π ∧ ¬ root.VisibleAlong Q) ∨
-            (¬ E x ∧ ¬ root.RevealableAlong π.projs ∧
-              ¬ BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ w.toBC τ_p ∧
-              root.NormReadyAlong D Δ (Env.hctx Γ Ω) (fun _ => True) π.projs
-                (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∧
-              ∃ (Q₁ Q₂ : PathElems) (a₁ : Option Lifetime) (σp σc : BC.Ty) (b₁ : Option Lifetime)
-                (σf : BC.Ty) (u : Value), Q = Q₁ ++ .loan :: Q₂ ∧
-                Read root Q₁ (.activatedResLoan a₁ σp σc b₁ σf u)))
-    (hnrl : Env.NoNRaiseLNorm_m414I D Δ Γ E Ω π x root ℓ α₀ α τ_p_0 τ_p w)
-    (hnwv : ¬ Ω.OutsideCurFrame π → ¬ Env.FoldWrapVAnyCand_m433A D Δ Γ Ω root π.projs)
-    (hnx2 : ¬ Ω.OutsideCurFrame π → ¬ Env.FoldResX2_m449B D Δ Γ Ω root Q T n hdr τs ηs k c P')
-    (hnslr : ¬ Ω.OutsideCurFrame π →
-      ¬ Env.FoldSlrCand_m453B D Δ Γ Ω root Q T n hdr τs ηs ζ k c P')
-    (hnCHA : ¬ Ω.OutsideCurFrame π → Env.ExitChainShapeLSAGS_m489A D Δ Γ Ω root π →
-      ∃ (Ω₁ : Env) (root₁ : Value), Relation.ReflTransGen (Env.ExitCascadeStep D Δ Γ) Ω Ω₁ ∧
-        Ω₁.bindings[π.pos]? = some (.named x, root₁) ∧
-        Env.ChainLeftLSA_m494A D Δ Γ Ω₁ root₁ π ℓ α₀ τ_p_0 τ_p w)
-    (hnslrA : ¬ Ω.OutsideCurFrame π → ¬ Env.ActSlrCandP_m512A D Δ Γ Ω root π)
-    (hnRDE : ∀ (αs : List (Option Lifetime)) (θ₀ : BC.Ty), hdr = some (αs, θ₀) → ζ = none →
-      c.LoanSpineAlong false P' → Env.ExitResLeftN_m561A D Δ Γ Ω root π ℓ α₀ α τ_p_0 τ_p w)
-    (hnrlLS : ¬ Ω.OutsideCurFrame π →
-      ¬ (Env.NRaiseChainLS_m525B D Δ Γ (Env.hctx Γ Ω) π ℓ α₀ τ_p_0 τ_p w Ω root ∧
-        (root.RevealableAlong π.projs ∨ BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ w.toBC τ_p)))
-    (hnCHR : ¬ Ω.OutsideCurFrame π → ¬ Env.ExitChainShapeLR_m527B D root π)
-    (hnRC : ¬ Env.ExitRCCand_m613B D Δ Γ Ω) :
-    Env.WalkOutcome D Δ Γ Ω π x root ℓ α₀ τ_p_0 τ_p w := by
-  sorry
-
 /-- A visible path enters no activated reserved node (round m398A): `Value.visibleChildAt` has
     no case at `ARB` / `ARL`. -/
 theorem Value.VisibleAlong.not_inArl_m398A {c : Value} {P : PathElems} (h : c.VisibleAlong P) :
@@ -10736,7 +9819,6 @@ theorem Env.exitLiveWalk_folded_descRes_m250A {D : BC.DeclCtx} {Δ : TyVarCtx} {
     (hnd : ¬ Env.FoldDirectNormShape D Δ Γ Ω root Q T n hdr τs ηs k P')
     (hDR : ¬ Env.FoldDRCrossing D Δ Γ Ω root Q T n hdr τs ηs k c P' ∨
       (¬ Value.NoMbCross_m280A c P' ∧ Env.WdrUngatedOuter_m280A D Δ Γ Ω π))
-    (hne : ¬ Env.FoldEnclWrapCand_m189A D root π.projs)
     (hncR : ¬ Ω.OutsideCurFrame π → ∀ (αs : List (Option Lifetime)) (θ₀ : BC.Ty),
       hdr = some (αs, θ₀) → ¬ ∃ (P S₁ : PathElems) (c₀ : Value) (τ_b : BC.Ty) (f' : Value),
         P' = P ++ S₁ ∧ Env.FoldWrapCandR_m230I D Δ Γ Ω root Q T n αs τs ηs ζ k c P c₀ τ_b f')
@@ -10937,100 +10019,12 @@ theorem Env.exitLiveWalk_folded_descRes_m250A {D : BC.DeclCtx} {Δ : TyVarCtx} {
   rcases hRDE with hRDE | hRDEo
   swap
   · exact hRDEo
-  /- round m613B (RC-X, C5 of `reports/bc3-wC-m611.md`): after every existing kind, an RC-X
-     outcome at the state, if any; else the residue, narrowed by its absence -/
-  by_cases hRC : Env.ExitRCCand_m613B D Δ Γ Ω
-  · exact Env.walkOutcome_rc_m613B hRC
-  refine Env.exitLiveWalk_folded_descRes_m398A hv hπ hrK hpQ hk hvc hns hnd hDR hne hncR hnr
-    hcaseTr ((not_and_or.mp hdx).imp id not_not.mp) (fun hcur hb => ?_)
-    (fun hcur hd => hdm ⟨hcur, hd⟩) hnrE (fun hcur h => hrf ⟨hcur, h⟩)
-    (fun hcur hb => ?_) (hv.not_outer_m402A hv.outerMbSyn) (fun hcur Q' hsQ hd => ?_)
-    (fun hcur αs θ₀ Q' T_d hh hsQ hT hk' t Α' hj htg hTt hB hrb => ?_)
-    (fun hcur hcf => hNL ⟨hcur, hcf.1, hcf.2⟩) (fun hcur h => hwv ⟨hcur, h⟩) hnx2
-    (fun hcur h => hslr ⟨hcur, h⟩)
-    (fun hcur hsh => Classical.byContradiction fun hn => hCHA ⟨hcur, hsh, hn⟩)
-    (fun hcur h => hslrA ⟨hcur, h⟩) hRDE
-    (fun hcur h => hNLS ⟨hcur, h.1, h.2⟩)
-    (fun hcur hsh => hCHR ⟨hcur, hsh⟩) hRC
-  · obtain ⟨αs, θ₀, hh, P, S₁, c₀, τ_b, f', hPS, hcand⟩ :=
-      hb.candR hwfL hv.inv.hiddenWf hv.get hpQ hrK hk
-    exact hncR hcur αs θ₀ hh ⟨P, S₁, c₀, τ_b, f', hPS, hcand⟩
-  · /- round m362B (R2, WRAP-MB): a current-frame Subtype-Bot outcome at ANY node of `M`'s
-       `SLPathFP` path is an (R) candidate at the first mutable borrow below the node -/
-    obtain ⟨αs, θ₀, hh, P, S₁, c₀, τ_b, f', hPS, hcand⟩ :=
-      hb.candR hwfL hv.inv.hiddenWf hv.get hpQ hrK hk
-    exact hncR hcur αs θ₀ hh ⟨P, S₁, c₀, τ_b, f', hPS, hcand⟩
-  · /- round m413B (DR-WRAP-MB, m410I): a current-frame Dead-Right node outcome at ANY node of
-       `M`'s `SLPathFP` path (hidden shared loan, wrapper, mutable borrow) is an (R) candidate at
-       the first mutable borrow below the node (`Env.FoldDescDRN_m398A.candR_m410I`), against
-       `hncR` -/
-    have hrr := hv.read
-    rw [hπ] at hrr
-    obtain ⟨m, hm, hmr⟩ := hrr.split
-    cases Read.det hm hrK
-    obtain ⟨c', hc', hcr⟩ := Read.cons_iff.mp hmr
-    simp only [Value.childAt, hk, Option.some.injEq] at hc'
-    subst hc'
-    obtain ⟨αs, θ₀, hh, P, S₁, c₀, τ_b, f', hPS, hcand⟩ :=
-      hd.candR_m410I hwfL hv.inv.hiddenWf hv.get hpQ hrK hk hsQ hcr
-    exact hncR hcur αs θ₀ hh ⟨P, S₁, c₀, τ_b, f', hPS, hcand⟩
-  · /- round m413B (REACHED-NORM, m410I's E2): a current-frame reached outcome of the (SL)
-       descent is HID-BELOW-VIEW or a NORM of `M` re-checking the field
-       (`Env.reachedNormOut_m413B`; Bot / Dead-Right against `hncR`, RightForget against `hrf`);
-       the NORM is out at a root named in `E` (`hnrE`) and, at a hard root, whenever the path is
-       revealable or `M` has its full form (NORM-ready, `hnr`) -/
-    subst hh
-    have hζ : ζ = none := Read.adt_anchor_none hv.inv.hiddenWf (p := (.named x, root))
-      (List.mem_of_getElem? hv.get) hrK hpQ.bot_not_mem
-    subst hζ
-    rcases Env.reachedNormOutTr_m460A hv hπ hrK hpQ hk hsQ hT hk' hj htg hTt hB hrb
-        (hncR hcur αs θ₀ rfl) (fun h => hrf ⟨hcur, h⟩) with hbv | ⟨f', hW, hre⟩
-    · /- round m432A: the NRAISE-L chain shape (a visible fold, then `≥ 0` invisible ones) is a
-         walk outcome (against `hCH`); round m460A (VIS-NO-HBV, `Env.visNoHbv_m457I`): at a
-         VISIBLE fold the tracked HID-BELOW-VIEW is impossible -/
-      have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hv.get]
-      have haα₀ : BC.LftLe (Env.hctx Γ Ω) (some α) (some α₀) :=
-        hwfL.toWellFormed.view_le_init (.base hl hv.read)
-      exact .inl ⟨hbv, fun hsh => hCH ⟨hcur, hsh⟩,
-        fun hshL => hCHL ⟨hcur, hshL⟩, fun hvis =>
-        Env.visNoHbv_m457I hv.inv.hiddenWf hv.get hπ hv.pinnable haα₀ hvis hrK
-          (List.getElem?_eq_getElem hk') hbv⟩
-    · by_cases hE : E x
-      · exact absurd hre (hnrE hcur hE αs θ₀ Q' f' rfl hsQ hW)
-      · obtain ⟨hkl, hkc⟩ := List.getElem?_eq_some_iff.mp hk
-        subst hkc
-        have hready : root.NormReadyAlong D Δ (Env.hctx Γ Ω) (fun _ => True) π.projs
-            (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) :=
-          ⟨Q, k, P', T, n, αs, θ₀, τs, vs, ηs, none, φ, vs[k], f', false, hπ, hrK, hk,
-            hsQ.loanSpine, (fun h => by cases h), fun _ _ _ _ _ _ _ _ _ => trivial, hW, hre⟩
-        /- round m432A (E4, m414I's (N2)): the pin path is not revealable, so it enters an `ARL`'s
-           content (`Value.PinAlong.arl_of_not_revealable_m432A`), strictly above `K` (`M`'s path
-           in `K`'s field is visible, `Value.VisibleAlong.not_inArl_m398A`) -/
-        have hnrev : ¬ root.RevealableAlong π.projs := fun hrev => hnr ⟨hcur, hready, .inl hrev⟩
-        obtain ⟨P₁, P₂, a₁, σp, σc, b₁, σf, u, hP₁, hr₁⟩ :=
-          Value.PinAlong.arl_of_not_revealable_m432A π.projs hv.pinAlong hnrev
-        rw [hπ] at hP₁
-        refine .inr ⟨hE, hnrev, fun hff => hnr ⟨hcur, hready, .inr hff⟩, hready, ?_⟩
-        rcases List.append_eq_append_iff.mp hP₁ with ⟨a', h1, h2⟩ | ⟨c', h1, h2⟩
-        · exfalso
-          subst h1
-          cases a' with
-          | nil => simp at h2
-          | cons e a'' =>
-              simp only [List.cons_append, List.cons.injEq] at h2
-              obtain ⟨rfl, hP'⟩ := h2
-              obtain ⟨m, hm, hmr⟩ := hr₁.split
-              cases Read.det hm hrK
-              obtain ⟨c₁, hc₁, hcr⟩ := Read.cons_iff.mp hmr
-              simp only [Value.childAt, List.getElem?_eq_getElem hkl, Option.some.injEq] at hc₁
-              subst hc₁
-              exact hvc.not_inArl_m398A ⟨a'', P₂, _, hP', hcr, .inr ⟨a₁, σp, σc, b₁, σf, u, rfl⟩⟩
-        · cases c' with
-          | nil => simp at h2
-          | cons e c'' =>
-              simp only [List.cons_append, List.cons.injEq] at h2
-              obtain ⟨rfl, -⟩ := h2
-              exact ⟨P₁, c'', a₁, σp, σc, b₁, σf, u, h1, hr₁⟩
+  /- round m613B (RC-X): after every existing kind, an RC-X outcome. Round m628A (R4 of
+     `reports/bc3-wI-m626.md`): RC-X fires at EVERY current-frame violator
+     (`Env.WalkViolator.exitRCCand_m628A`), and every violator is current-frame
+     (`Env.WalkViolator.not_outer_m402A`): the former residue `Env.exitLiveWalk_folded_descRes_m398A`
+     (its open obligation) is deleted -/
+  exact Env.walkOutcome_rc_m613B (hv.exitRCCand_m628A (hv.not_outer_m402A hv.outerMbSyn))
 
 /-- **Walk branch (a), the rest: old #13, now a theorem** (round m250A, m246C's X0): by the
     split of the visible rest (`Env.exitLiveWalk_folded_otherRes_of_desc_m246C`), an (SL) path in
@@ -11049,7 +10043,6 @@ theorem Env.exitLiveWalk_folded_otherRes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     (hnd : ¬ Env.FoldDirectNormShape D Δ Γ Ω root Q T n hdr τs ηs k P')
     (hDR : ¬ Env.FoldDRCrossing D Δ Γ Ω root Q T n hdr τs ηs k c P' ∨
       (¬ Value.NoMbCross_m280A c P' ∧ Env.WdrUngatedOuter_m280A D Δ Γ Ω π))
-    (hne : ¬ Env.FoldEnclWrapCand_m189A D root π.projs)
     (hncR : ¬ Ω.OutsideCurFrame π → ∀ (αs : List (Option Lifetime)) (θ₀ : BC.Ty),
       hdr = some (αs, θ₀) → ¬ ∃ (P S₁ : PathElems) (c₀ : Value) (τ_b : BC.Ty) (f' : Value),
         P' = P ++ S₁ ∧ Env.FoldWrapCandR_m230I D Δ Γ Ω root Q T n αs τs ηs ζ k c P c₀ τ_b f')
@@ -11069,11 +10062,11 @@ theorem Env.exitLiveWalk_folded_otherRes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       subst hh
       exact Env.exitLiveWalk_foldedDescDR_m246C hv hπ hrK hpQ hk hsQ hT hk' htg hreb hβ hfB hcomp
         (.of_not hU)
-    · exact Env.exitLiveWalk_folded_descRes_m250A hv hπ hrK hpQ hk hvc hns hnd hDR hne hncR hnr
+    · exact Env.exitLiveWalk_folded_descRes_m250A hv hπ hrK hpQ hk hvc hns hnd hDR hncR hnr
         (.inl ⟨αs, θ₀, Q', T_d, hh, hζ, hsQ, hT, hk', hres,
           (not_and_or.mp hdrS).imp id not_not.mp⟩) hACT
   · intro R₁ R₂ R₁' u hP hs hr hu
-    exact Env.exitLiveWalk_folded_descRes_m250A hv hπ hrK hpQ hk hvc hns hnd hDR hne hncR hnr
+    exact Env.exitLiveWalk_folded_descRes_m250A hv hπ hrK hpQ hk hvc hns hnd hDR hncR hnr
       (.inr ⟨R₁, R₂, R₁', u, hP, hs, hr, hu⟩) hACT
 
 /-- **Walk branch (a), outside the fold-field WRAP shape** (dispatcher, round 14): the direct NORM
@@ -11090,7 +10083,6 @@ theorem Env.exitLiveWalk_folded_other {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     (hπ : π.projs = Q ++ .field k :: P') (hrK : Read root Q (.adt T n false hdr τs vs ηs ζ φ))
     (hpQ : root.PinAlong Q) (hk : vs[k]? = some c) (hvc : c.VisibleAlong P')
     (hns : ¬ Env.FoldWrapShape D T n hdr τs ηs k c P')
-    (hne : ¬ Env.FoldEnclWrapCand_m189A D root π.projs)
     (hACT : Env.ActChainRes_m477A D Δ Γ Ω π x root ℓ α₀ τ_p_0 τ_p w) :
     Env.WalkOutcome D Δ Γ Ω π x root ℓ α₀ τ_p_0 τ_p w := by
   by_cases hd : Env.FoldDirectNormShape D Δ Γ Ω root Q T n hdr τs ηs k P'
@@ -11105,7 +10097,7 @@ theorem Env.exitLiveWalk_folded_other {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       · obtain ⟨hcur, αs, θ₀, rfl, P, S₁, c₀, τ_b, f', hPS, hcand⟩ := hC
         exact Env.exitLiveWalk_foldCandR_cur_m247A hv hπ hrK hpQ hk hcur hPS hcand
       · exact Env.exitLiveWalk_folded_otherRes hv hπ hrK hpQ hk hvc hns hd
-          ((not_and_or.mp hDR).imp id not_not.mp) hne
+          ((not_and_or.mp hDR).imp id not_not.mp)
           (fun hcur αs θ₀ hh hex => hC ⟨hcur, αs, θ₀, hh, hex⟩) hACT
 
 /-- **The fold-field WRAP of a node above `M`, as a walk outcome** (design v17 R17.1 (A);
@@ -11322,7 +10314,7 @@ theorem Env.exitLiveWalk_folded {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   · exact Env.exitLiveWalk_foldedWrap hv hπ hrK hpQ hk hsh
   · by_cases hcd : Env.FoldEnclWrapCand_m189A D root π.projs
     · exact Env.exitLiveWalk_enclWrap_m189A hv hcd
-    · exact Env.exitLiveWalk_folded_other hv hπ hrK hpQ hk hvc hsh hcd hACT
+    · exact Env.exitLiveWalk_folded_other hv hπ hrK hpQ hk hvc hsh hACT
 
 /-- Proof-only: **the mechanized WRAP shapes of the non-structural image** (`Env.exitLiveWalk_arlNonStruct`):
     the node `τ₁` of `τ_f` at the prefix `P₁` of `M`'s image path is a `⊥`, or `τ₁` is an ADT type
@@ -14618,10 +13610,12 @@ theorem Env.exitLive_arlOther_of_anchStored_m198I {D : BC.DeclCtx} {Δ : TyVarCt
     simp only [Value.childAt, Option.some.injEq] at h₂
     subst h₂
     exact h₂'
-  have hm := hA Q a τ_p₁ τ_c₁ β τ_f γ v R ℓ α₀ (some α) τ_p_0 τ_p w hvis hrK hR hrv
-  rcases Finset.mem_union.mp hm with hl | hp
-  · exact hv.inv.hiddenWf.not_live α₀ hv.init_hidden hl
-  · exact hv.init_unprot hp
+  rcases hA Q a τ_p₁ τ_c₁ β τ_f γ v R ℓ α₀ (some α) τ_p_0 τ_p w hvis hrK hR hrv with hm | hn
+  · rcases Finset.mem_union.mp hm with hl | hp
+    · exact hv.inv.hiddenWf.not_live α₀ hv.init_hidden hl
+    · exact hv.init_unprot hp
+  · /- round m625A (ANCH-N): the violator's view is `some α` -/
+    cases hn
 
 /-- **`M`'s full form at a dead image of `u`'s future type, tied in `Γ^Ω`** (R27.35 (T)): from
     `endable` for a current-frame root named in `E` (`Env.arlFull_of_tie_endable_arlPath`, any
@@ -25826,570 +24820,6 @@ theorem Env.ActHasWDRCandAt_m157A.toR_m400I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   obtain ⟨P, S, τ_s, n, d, c', hPS, hs, h1, h2, h3, h4, h5, h6, h7, h8, h9, -⟩ := h
   exact ⟨P, S, τ_s, n, d, c', hPS, hs, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
 
-/-- The labelled rows of ACT-OTHER (round m33), discharged by the single
-    `Env.ActOtherOpen.residue_TODO`. Each row owes a walk outcome at the violator. -/
-inductive Env.ActOtherOpen (D : BC.DeclCtx) : Prop → Prop
-  /- Round m402A (`reports/bc3-wA-m402.md`, N4): the rows `rnfNorm` (R-NF-NORM, the in-fold
-     ActNORM after the tie outside the mechanized shape) and `rnfWrapOther` (R-NF-WRAP-OTHER, the
-     in-fold WRAP-DR outside the mechanized shape) are **deleted**. Since rounds m233A / m280A /
-     m350B every disjunct of their gaps was OUTER-frame (a violator outside the current frame,
-     `Ω.OutsideCurFrame π`, or `Env.WdrUngatedOuter_m280A`, which includes it); under V1's
-     exemption-free stored `outer_mb_syn` no violator lies in an outer frame
-     (`Env.WalkViolator.not_outer_m402A`), so their uses in `Env.exitLiveWalk_actOther_res` are
-     contradictions. -/
-  /- Round m437A (`reports/bc3-wA-m437.md`): the row `rnfBad` (R-NF-BAD, the bad-header class at
-     the image inside a fold; since round m436A "the violator has no cover at the walk state") is
-     **deleted**: the walk's violator carries the cover (`Env.WalkViolator.cov`,
-     `Env.WalkCov_m437A`), which refutes the row's last two hypotheses
-     (`Env.CovAt_m437A.rnf_m437A`). What it owed is the row `covRest` below. -/
-  /- Round m463B (`reports/bc3-wB-m463.md`): the row `covRest` (COV-REST, rounds m437A–m456A: the
-     walk's cover `Env.WalkCov_m437A` at the End exit pass's entry; history in
-     `reports/bc3-wA-m437.md`, `bc3-wA-m441.md`, `bc3-wA-m443.md`, `bc3-wA-m447.md`, `bc3-wA-m451.md`,
-     `bc3-wA-m454.md`, `bc3-wA-m456.md`) is **deleted**. The cover is a premise of
-     `end_pins_exit_carry_of` (and of `Env.EndPinsExitCarry`), built by B8
-     (`reorganization_endLifetimes_caller_framed_of`): at the walk's start by
-     `ReorgEnd.walkStartCov_m463B` (`Call/Frame/WalkCovStart463.lean`; subjects split by POSITION:
-     an entry root endable in `kill(Γ, Α)^Ω` is endable in `kill(Γ, Α)` — m462I,
-     `Reorg/EndLifetimes/Unhctx462.lean` — and its End image is a visible dead-good root; otherwise
-     the pinning invariant at the walk's start, `ReorgEnd.pinStart_m451A`, makes the subject
-     forgettable, `Env.PinInv_m447A.covFM_m456A`; the destination region is a visible dead-good node,
-     `ReorgEnd.destCov_m463B`, `Call/Frame/DestDG463.lean`, from the strengthened entry cover
-     `ReorgEnd.EntryVis_m463B` carried along the End run, the metadata End and the closing drop), and
-     along the walk by `Env.WalkCov_m437A.postWalkStep_m463B` (`Cleanup/WalkCovCarry463.lean`: W, DRG,
-     ARL-LIFT, RAISE-DR through one opaque-anchor rewrite with a per-kind subject correspondence,
-     AWc by m456A's argument with the dead-good node kept). -/
-  /-- **ACT-OTHER-REST: the shapes outside R-NF** (the former residue's other sub-cases, see
-      `Env.exitLiveWalk_actOther_res`): the non-direct activated reserved borrow (ActNORM along a
-      loan spine, TRUE-argued, missing the spine's fresh kill-steps); the activated reserved loan
-      inside a fold outside the R-NF shape (a `⊥` reached non-structurally or across a crossed
-      borrow: UNKNOWN; `b` hidden off the path, crate EO1: ActLOWER then ActNORM, TRUE-argued; a
-      non-hidden-free index or no dead region: UNKNOWN); content other than `FML` or a
-      non-structural path (the loan-spine crossing, R27.12 F2: UNKNOWN). Round m53A: the R-NF
-      shape (`hnrnf`) requires the tie at the image the re-check's descent reaches
-      (`Env.RnfTieAgree_m53A`), so a state whose only tie is read through an ADT constructor other
-      than the value's falls here, in the "no dead region / non-hidden-free index at the
-      descent's image" slice (UNKNOWN, unchanged verdict: such a tie gives no information on the
-      descent's image). Round m133A (`reports/bc3-wA-m131.md`, corrected by the attack
-      `reports/bc3-wI-m134.md` Checkpoints 3, 5): for the loan-spine crossing (the path to `M`
-      crosses a loan node; m131's KH-B lands here) the outcome owed is a `⊥`-wrap of a node `n` on
-      `M`'s path at or below the `⊥` image (or a W-DR / NORM), chosen so that the re-check holds
-      and the crossing clause `Env.ActCrossKeepG_m131A` holds — `n` is `M` when every borrow
-      crossed between the `⊥` image and `M` keeps its kill-form under `⊥(M)` (KH-B, m134 KW-A), a
-      crossed borrow when one of them is in the gap (m134 KG-A; wrapping `M` there breaks the
-      re-check). **No fixed rule works**: "wrap `M` itself" is wrong at KG-A, "the topmost borrow
-      crossed below the `⊥`" (the rule of `…_loanBotE`) is wrong at KW-A (`Tests/M134I*Scratch.lean`
-      in `bcsr-par/int`); the node must be selected by testing the keep. Existence of such an `n`
-      in the bad-header class: UNKNOWN (found in every shape built). Needs the keep through loan
-      layers (`BC.Ty.ReplaceAt` / `BC.Ty.StructAt` have no loan step). The same remark applies to
-      `fold_pass_residual` (#9). Round m137A: the activated WRAP no longer records the image
-      clause `Env.ActWrapCrossImg_m80I` (nor `Env.ActHidBelow_m128C`), so the WRAP of `M` crossing
-      a borrow with no `⊥` image (m134's KW-A) is an `Env.ExitWrapStepAct` and the outcome above
-      can be stated; the row's statement (a walk outcome) is unchanged.
-      **Round m150D (plan P4 of `reports/bc3-wD-m147.md`): narrowed to "no candidate"** (`hnc`).
-      When some prefix of `P'` carries a candidate of m147's shared producer
-      (`Env.ActHasCandAt_m150D`: a node `n` whose `⊥`-wrap passes (R) the re-check of `u` and (K)
-      every crossed mutable borrow keeps its typings in every killed context of `Γ^Ω`, with the
-      step's side clauses `Env.ActWrapSide_m150D`), the deepest one is an `Env.ExitWrapStepAct` in
-      the kept form and the walk's WRAP outcome (`Env.exitLiveWalk_actCand_m150D`, proved; its
-      carry reads no row). What is left here: the shapes where no node of `M`'s path passes
-      (R) ∧ (K) ∧ side clauses — m147's bad-header class (a borrow above the slack node whose
-      image header is bad, KW-A's `X1`), the side-clause failures (a live reservation strictly
-      above the node, in an outer frame, or a hard initial lifetime on the path neither frozen nor
-      hidden), and the shapes outside a loan spine below an activated node. Verdict: **UNKNOWN**.
-      Existence of a candidate is argued by m147 (Checkpoint 3.5: the slack node `S` — the topmost
-      node where the stored type stops describing the content with live regions — passes when
-      every header above it is good: (a) nothing below `S` is touched, (b) (R) and `S`'s
-      forgettability are the premises of the rule the re-check uses at `S`, (c) a good header
-      keeps the kill-form of a borrow above `S`); open at "a bad header above the slack and no
-      passing node". Crates (BC side kernel-checked): m134's KW-A (wrap `M`; the topmost crossed
-      borrow fails) and KG-A (wrap `X1`; wrapping `M` breaks the re-check) —
-      `Tests/M134I*Scratch.lean` in `bcsr-par/int`; m147's KT2 (two failed tests, `M` and `X1`,
-      stop at `A`), K2V (two violators under one anchor, one wrap buries both) and K2W (two
-      protectors, two successive exits) — `Tests/M147DKT2*Scratch.lean`,
-      `Tests/M147DK2V*Scratch.lean` in `w4`. The NORM (`Env.ActNormStep`) is not a candidate kind:
-      it loses a crossed borrow whose promise names the view (KG-A, KT2).
-      **Round m157A: narrowed to "no WRAP candidate and no W-DR candidate"** (`hncd`). When some
-      prefix of `P'` carries a W-DR candidate (`Env.ActHasWDRCandAt_m157A`: a node `n` whose dead
-      wrap `d` (`Value.DeadWrapOf`) has the LLBCA leaf `n ≤ d`, is well formed and valid, passes
-      (R) and (K), with no hard initial lifetime on the path, the node included — the intended
-      instance being a dead-imaged forgettable crossed borrow, KG-A's `X1`), the dead wrap is a
-      GATED `Env.ExitWrapDRStepAct` (`Env.ExitWrapDRStepG.of_wdrCand_m157A`: (K) gives
-      `Env.ExitWrapDRGate`, `Env.ExitWrapDRGate.of_actKept_m157A`, because the gate's good case is
-      the plain crossing typing, `Env.DrCrossGoodAt_wdr.of_hasType_m157A`), the walk's W-DR
-      outcome (`Env.exitLiveWalk_actWDRCand_m157A`, no row). Left here: no node of `M`'s path
-      passes the WRAP test (with its side clauses) nor the W-DR test. Verdict unchanged:
-      **UNKNOWN**.
-      **Round m189A (ENCL-WRAP): also no zero-crossing fold-field WRAP candidate at any fold on
-      `M`'s path** (`hnce`, `Env.FoldEnclWrapCand_m189A`; such a candidate — e.g. a fold above
-      `u` whose field type has `⊥` at a structural prefix, the path from there to `u` being
-      non-structural, which `Env.ActFoldWrapShape` does not take — is the WRAP outcome
-      `Env.exitLiveWalk_enclWrap_m189A`). Verdict unchanged: **UNKNOWN**.
-      **Round m233A (round CUR-1 of `reports/bc3-wI-m230.md`): in the current frame, also no (R)
-      candidate** (`hncR`, `Env.ActHasCandRAt_m230I`: a node of `M`'s loan-spine path whose
-      `⊥`-wrap passes the re-check (R), forgettable — no (K), no P37, which is outer-only). Such a candidate is the
-      walk's WRAP outcome (`Env.exitLiveWalk_actCandR_cur_m230I`: the crossed borrows owe no
-      kill-step, `Env.WalkViolator.crossed_fksAt_m230I`). Left in the current frame: no
-      (R)-passing forgettable node on the path (m230 Checkpoint 4: the congruence-to-`M` shapes
-      owe a NORM / LOWER; the source-loan-spine descent, CUR-6, is not in the build). Outer half
-      unchanged. Verdict: **UNKNOWN**.
-      **Round m256A (E3, the current half through the NORM-ready bridge):** also not, in the
-      current frame, a NORM-ready decomposition of `M`'s pin path (`Value.NormReadyAlong`: a fold on
-      the path whose field re-checks after the NORM) with a revealable path or `M`'s full form
-      (`hnr`): such a state is one cascade NORM, the walk's outcome
-      (`Env.exitLiveWalk_normReady_cur_m254A`, the bridge of round m254A, read for any violator).
-      The endable descent (`Env.deadGood_arlFuture_m256A`) gives the dead clause of every
-      dead-regioned image along the path (m249's outcome A without escapes), so the bad-header
-      sub-class of this row is empty at current-frame roots named in `E`; what is left in the
-      current frame is the NORM's re-check / readiness itself (a NORM through an activated node, the
-      loan-spine crossing, LOWER first), not a header question. Verdict: **UNKNOWN**.
-      **Round m335A (R2 of `reports/bc3-wI-m330.md`, SYNC): in the current frame, also not "SYNC
-      applies and the post-SYNC state carries an (R) or a W-DR candidate"** (`hnsync`,
-      `Env.ActSyncCand_m335A`): when `u` is an activated reserved loan at a structural path of a
-      fold field (anchor `none`) reached by the field typing's Subtype-ReservedLoan congruence at
-      the image future `F` (with `τ_f`'s erased shape), the ActLOWER `τ_f := F` (content kept,
-      `Env.actLower_sync_m335A`) then the activated WRAP (or the gated W-DR) of the post-SYNC
-      candidate is the walk's outcome (`Env.exitLiveWalk_syncCand_m335A`; crate KW-AFC, m264I /
-      m331C T9: the `⊥`-wrap of `ee`, `Tests/M335AKWAFCScratch.lean`). **R2⁺ (round m335A, gap k of
-      `reports/bc3-wI-m334.md` cp. 5): also not "NRAISE of a stale nested folded header strictly
-      above `u`, then SYNC with a candidate"** (`hnnraise`, `Env.ActNRaiseSyncCand_m335A`: the
-      inner fold's type arguments re-chosen as their image in the outer field, its lifetime
-      arguments and fields kept, `Env.nestedRaise_m335A` / `Env.NestedRaiseStep_m334I`, a new
-      current-frame cascade kind; outcome `Env.exitLiveWalk_nraiseSync_m335A`; crate KW-AFC-N,
-      `Tests/M335AKWAFCNScratch.lean`). Left in the current frame for the fold-above-node shape:
-      no post-SYNC (R) / W-DR candidate (the NORM-ready re-test at the post-SYNC state is not
-      run), a field typing reaching the node by another rule (Refl: SYNC is the identity;
-      ReservedLoan-Left / -Right; a MutableLoan-Right peel), a non-structural field path (a loan
-      spine: gap f / R7), an anchored fold (gap e), a future image of another erased shape, more
-      than one stale nested header (one NRAISE only) or a nested header whose image changes its
-      lifetime arguments; and every case below another activated node (nested, R7). Outer half unchanged:
-      SYNC is not an ActLOWER in an outer frame (`sync_outer_fails_closed_m331C`), and the row is
-      FALSE-argued there at the BC-accepted variant KW-AF-P (`reports/bc3-wC-m331.md` cp. 5:
-      `variant_crossing_fails_closed_m331C` [K], the exhaustion argued) — a prevention (D-A, R6)
-      is required. Verdict: **FALSE-argued in an outer frame (KW-AF-P); UNKNOWN in the current
-      frame**.
-      **Round m339A (R8a / R8b of `reports/bc3-wI-m334.md`, (R-c′) classes A0 and RF): also not an
-      ActDEMOTE candidate (`hndemote`, `Env.ActDemoteCand_m339A`, any frame: a holder chain of
-      `u`'s content to a live reservation whose current is forgettable and below its promise at `∅`
-      and whose de-reservation, content kept, re-checks; in an outer frame with P-DEMOTE's outer
-      clauses — outcome `Env.exitLiveWalk_actDemote_m339A`, the live reservations drop) and not a
-      WRAP-V candidate over the whole content (`hnwrapv`, `Env.ActWrapVResCand_m339A`, any frame:
-      `u` visible, RightForget data at a live region of its stored type — outcome
-      `Env.exitLiveWalk_wrapVRes_m339A`; `Env.ExitWrapVStep`'s path fact is relaxed at the wrapped
-      node).** Crate KW-RC (m334I, where this row was FALSE at a use in the current frame) satisfies
-      both (`Tests/M339AKRCScratch.lean` [K]), so it no longer lands here. Left of (R-c′): class A0
-      in an outer frame whose reservation's hard initial lifetimes are neither frozen nor hidden or
-      whose strict holder ancestors lose their forgettability (and RF fails); class B (the stored
-      future records the reservation: existing candidates / SYNC / D-A); class A+ (activation only
-      at a non-empty filter, ARL-LIFT's class: D-RES with the content retargeted — not a cascade
-      kind; outer: open); WRAP-V-RL at an invisible `u` (in a fold) or of a strict part of the
-      content; plus everything listed above (m335A). Verdict unchanged: **FALSE-argued in an outer
-      frame (KW-AF-P); UNKNOWN in the current frame**.
-      **Round m356B (R8a′–R8a⁗ of `reports/bc3-wI-m336.md`, (R-c′) class A+): also not an
-      ActDEMOTE-H candidate (`hndemoteH`, `Env.ActDemoteHCand_m356B`, any frame: a finite sequence of
-      ActHIDE data — each a visible shared loan of `u`'s content, at a loan spine crossing no mutable
-      borrow, covered by a LIVE member of its index, `Value.HideSeq_m356B` — after which the ActDEMOTE
-      candidate holds; outcome `Env.exitLiveWalk_actDemoteH_m356B`: ActHIDE^k then ActDEMOTE, the live
-      reservations drop; ActHIDE, `Env.ActHideStep_m356B`, is the 8th cascade kind).** Crate KOA
-      (m336I, where this row was FALSE at a use in an OUTER frame) satisfies it
-      (`Tests/M356BKOAScratch.lean` [K]: one hidden loan `'h2` on top of the reservation's current),
-      so it no longer lands here; the top-of-current class of A+ is covered in general
-      (`Env.actDemoteHCand_of_top_m356B`). Left of (R-c′) class A+: the states where no such hiding
-      sequence exists — m336I's UNFILTER (every index read of the activation's re-check is a
-      source-side shared-loan subsumption, realized by hiding that loan) is ARGUED, not proved, and
-      two sub-shapes are outside the candidate: (a1) a subsumed loan strictly below a mutable borrow
-      of the reservation's current (ActHIDE crosses no mutable borrow: the crossing typing is kept,
-      `Write.hide_image`, but the cascade kits' crossing obligations for it are not mechanized);
-      (a2) a subsumption read inside a STORED type of the current (an activated node's header, a
-      folded value's type arguments, a reservation's promise or future) — no value-level loan to
-      hide; argued realizable by a header re-choice at the reservation's index (Subtype-Activated-
-      ReservedLoan / Subtype-Adt congruence), not mechanized: UNKNOWN, no UNFILTER counter-shape
-      found. Also left: A0 / A+ in an
-      outer frame failing P-DEMOTE's outer clauses (the reservation's hard initial lifetimes neither
-      frozen nor hidden; a strict holder ancestor losing its forgettability) — the outer design;
-      class B and everything above. Verdict unchanged: **FALSE-argued in an outer frame (KW-AF-P);
-      UNKNOWN in the current frame**.
-      **Round m416A (R1 = P1 of `reports/bc3-wI-m400.md`): current frame only** (`hcur`: the outer
-      half is contradictory since round m402A, `Env.WalkViolator.not_outer_m402A`; so KW-AF-P no
-      longer reaches the row, and the four current-frame guarded hypotheses `hncR`, `hnr`,
-      `hnsync`, `hnnraise` are plain negations), and **`hncd` is the (R)-only W-DR candidate**
-      (`Env.ActHasWDRCandRAt_m400I`, CUR-WDR: the step asks (K) or (CF) in the current frame, (CF)
-      from the violator, `Env.exitLiveWalk_actWDRCandR_cur_m400I`; it subsumes m157A's
-      (R) ∧ (K) candidate, `Env.ActHasWDRCandAt_m157A.toR_m400I`). **R4 (ActHIDE-X, m406I's (a1)
-      as corrected by `reports/bc3-wC-m408.md`):** `hndemoteH`'s hiding sequences may now cross
-      mutable borrows (`Value.NoMbAbove_m356B` deleted from `Env.ActHideStep_m356B` /
-      `Value.HideSeq_m356B`; crossed borrows keep their typings, `Write.hideCross_m408C`, and owe
-      FKS v2's clauses, `Env.actHide_walkFacts_m356B`), so crate A1C (m406I cp. 4, FALSE at a use
-      in the current frame before) satisfies it (`Tests/M416AA1CScratch.lean` [K]) and no longer
-      lands here. Left (current frame): K6 / S-nested — a stale stored future of an activated
-      node inside another activated node's content, no fold (crates K6F, m406I cp. 6, and K6F-B,
-      m408C cp. 3: the inner future must be re-chosen, SYNC-A, R5 of m406I with m408C's
-      existential future; not a cascade kind today); gap V (WRAP-V at a strict prefix of `P'` or
-      with `u` in a fold); gap N (ActNORM through non-R-NF activated layouts, the tie's descent
-      through FML / SL / `RL(true)` / ite); A+ (a2) (a subsumption read inside a stored type);
-      K6-SYNC. Verdict (round m416A): FALSE-argued in the current frame at K6F and K6F-B.
-      **Round m424A (R5 of `reports/bc3-wI-m406.md` as corrected by `reports/bc3-wC-m408.md`):
-      also not a SYNC / SYNC-A sequence with a post-candidate** (`hnsyncA`,
-      `Env.ActSyncChain_m424A`: a top-down sequence of future re-choices of stale activated reserved
-      loans strictly above `u` — in an activated node's content, SYNC-A, the 9th cascade kind
-      `Env.ActLowerAStep_m424A` (existential future, `eraseLifetimes` clause kept, current frame,
-      (CF)), or at a structural path of a fold field, SYNC — then SYNC (`Env.ActSyncCand_m335A`) or
-      SYNC-A (`Env.ActSyncACand_m424A`) at `u` with the post (R) / W-DR candidate; outcome
-      `Env.exitLiveWalk_syncChain_m424A`), **and `hnwrapv` is K6-UP's** (`Env.ActWrapVResUpCand_m424A`:
-      the WRAP-V-RES candidate at ANY activated node on the violator's path; `Env.ExitWrapVStepAct`'s
-      borrow clause is `Value.HoldsOpenMb` since round m424A). Crates K6F and K6F-B satisfy `hnsyncA`'s
-      negation (`Tests/M424AK6FRegScratch.lean` [K]: SYNC-A to `F0` — for K6F-B not to the image —
-      then the (R) WRAP of `M`), so they no longer land here; m406I's K6-SYNC (a fold, then a stale
-      `u₀`, then `u`) and nesting depth > 2 are the sequences (mechanized, no crate). Left (current
-      frame): gap V (WRAP-V of a strict part of a content, or at an activated node inside a fold —
-      the candidate asks it visible); gap N (ActNORM through non-R-NF activated layouts, the tie's
-      descent through FML / SL / `RL(true)` / ite); A+ (a2) (a subsumption read inside a stored type:
-      its header re-choice drops a type-level shared loan, which SYNC-A's `eraseLifetimes` clause
-      forbids, and it ends in ActDEMOTE, not in a WRAP); a SYNC / SYNC-A sequence whose last state
-      carries no (R) / W-DR candidate but another outcome (NORM-ready, ActDEMOTE, WRAP-V) — not
-      chained; a stale future whose every admissible re-choice keeps a live region at `M`'s image
-      (then no wrap of `M` exists; NORM territory). Verdict: **UNKNOWN in the current frame**
-      (nothing known false at a use: every crate that reached the row — KW-RC, KOA, A1C, K6F, K6F-B,
-      D1–D3 — is dispatched); no outer half.
-      **Round m433A (gaps V and N, P3 / P4 of `reports/bc3-wI-m400.md`; the chains of m424A's list):
-      `hnnorm` and `hnchain` replace `hnsync`, `hndemote`, `hnwrapv`, `hndemoteH`, `hnsyncA`** (each
-      of these is a zero-step instance of `hnchain`'s sequence). `hnnorm`: no ActNORM of `M` through
-      `u` (`Env.ActNormCand_m433A`: the normed content re-checks, `Env.ActNormStep`'s hard-initial
-      clause, a revealable path or `M`'s full form; outcome `Env.exitLiveWalk_actNorm_m433A`).
-      `hnchain`: no (possibly empty) top-down sequence of re-choices at nodes strictly above `M` —
-      SYNC-A (`upA`), SYNC (`upS`, the node `u` itself included), NRAISE (`upN`) — ending in a
-      terminal outcome (`Env.ActChainTerm_m433A`): m424A's SYNC / SYNC-A sequence (hence m335A's
-      SYNC at `u`), ActNORM with `M`'s full form, an (R) or a W-DR candidate, **WRAP-V at ANY node of
-      `M`'s path below ANY activated node of it or in the field of ANY fold of it** (gap V:
-      `Env.ActWrapVAnyCand_m433A`, `Env.FoldWrapVAnyCand_m433A`; current-frame spine, (CF); since
-      this round `Env.ExitWrapVStepAct`'s strict-prefix path fact is outer-only, its only reader being
-      the outer VML write), the fold NORM with `M`'s full form, ActDEMOTE, ActDEMOTE-H (outcome
-      `Env.exitLiveWalk_reChain_m433A`; after the sequence the path crosses a re-chosen activated
-      reserved LOAN, never revealable, so the NORM terminals ask the full form). Left (current
-      frame): the states where, after every such sequence, no step of these kinds is legal —
-      (V′) no WRAP-V step's re-check of the container passes (RightForget only at a dead or foreign
-      region); (N′) the ActNORM's re-check fails, or its hard-initial clause does (an `RL(true)` with
-      live hard initial lifetimes on `P'`: the clause feeds `Env.OuterRevealedCovered` in every frame),
-      or `M` has no full form on an unrevealable path; the semantic claim that the
-      congruence-to-`M` class always yields one of these steps (the loan-layer descent of m400I P4)
-      is not mechanized; A+ (a2) (the header re-choice dropping a type-level shared loan changes the
-      future's skeleton — `Ty.skelTuD` keeps shared-loan layers — so SYNC-A's `eraseLifetimes`
-      clause forbids it, and a skeleton-changing kind breaks the six skeleton readers); a stale future
-      whose every admissible re-choice keeps a live region at `M`'s image. Verdict: **UNKNOWN in the
-      current frame; nothing known false at a use.**
-      **Round m446B (`reports/bc3-wB-m446.md`; SYNC-B / NRAISE-B of `reports/bc3-wC-m442.md`).**
-      The row was FALSE-argued at a use in the current frame (crate K6F-NBI of m442C cp. 3: K6F with
-      `M` inside the INVARIANT enum value `W2::A(M)` and the outer image `⊥(W2<&∅ mut u32>)`; every
-      SYNC-A keeping the inner future's erased shape keeps a live region above `M`). The
-      `eraseLifetimes` clauses of SYNC-A (`Env.ActLowerAStep_m424A`) and NRAISE
-      (`Env.NestedRaiseStep_m334I`) are DELETED (their one reader, the End kit's landing pair, uses
-      the current-frame transport `updateCur_m350B`), and with them the clauses of the candidates
-      `Env.ActSyncACand_m424A`, `Env.ActSyncChain_m424A.upA`, `Env.ActReChain_m433A.upA` and
-      `Env.NRaiseData_m335A` (`upN`, `hnnraise`). So `hnchain` now covers SYNC-B / NRAISE-B
-      sequences: at K6F-NBI, SYNC-B of the inner future to `Box<(⊥(W2<&∅ mut u32>), NT)>`, then the
-      (R) WRAP of `W2::A(M)` (`Tests/M446BK6FNBIRegScratch.lean` [K]), so it no longer lands here.
-      The item "A+ (a2)" loses its first reason (the header re-choice dropping a type-level shared
-      loan is a legal SYNC-B; its end in ActDEMOTE rather than a WRAP remains); "the six skeleton
-      readers" were ActLOWER's, not SYNC-A's (m442C cp. 2). Left (current frame): (V′), (N′), the
-      ActDEMOTE end of A+ (a2), and a stale future whose every admissible re-choice — now with any
-      erased shape — keeps a live region at `M`'s image. Verdict: **UNKNOWN in the current frame;
-      nothing known false at a use.**
-      **Round m449B (`reports/bc3-wB-m449.md`; R1 and R3 of `reports/bc3-wI-m444.md`).** (N′)'s
-      item "its hard-initial clause fails (an `RL(true)` with live hard initial lifetimes on
-      `P'`)" is OUT: `Env.ActNormStep`'s hard-initial clause is asked in OUTER frames only (its one
-      reader, `Env.RetargetFacts.actNormStep`, needs it only for the outer frames' covers), so
-      `Env.ActNormCand_m433A` no longer carries it. New premise `hnx2A`: no X2 crossing of a live
-      reservation on `M`'s path in activated content (`Env.ActResX2_m449B`: the stored typing's
-      descent reaches it by the focused activation, a live `ρ ≥ b` of the stored type whose loan
-      view re-checks, the latest future forgettable inside) — such a state has WRAP-V-RES
-      (`Env.ActResX2_m449B.wrapVAny`, a zero-step `hnchain` terminal), so `hnx2A` follows from
-      `hnchain`. Left: (V′), (N′) minus the hard clause (the normed content's re-check fails, or
-      `M` has no full form on an unrevealable path), X1 / X3 crossings and X2 without its side
-      conditions (in particular the activated arm's `ρ ∈ τ_s.lifetimes`), the ActDEMOTE end of
-      A+ (a2), a stale future every re-choice of which keeps a live region at `M`'s image.
-      Verdict: **UNKNOWN in the current frame; nothing known false at a use.**
-      **Round m473A (`reports/bc3-wA-m473.md`; R8a / R8b of `reports/bc3-wI-m470.md`).** The row was
-      FALSE at a use in the current frame (crate S1NA of m470I: `M` in the content of an ARL `u`
-      whose stored future names the view, `u` a field of an invisible fold `K` with an invariant
-      header argument, `K` in the field of the visible fold `w` whose type has `⊥` at `K` under a
-      shared-loan peel). R8a: `hnchain` covers NUNFOLD (`Env.ActReChain_m433A.upU`, cascade kind 10,
-      `Env.nestedUnfoldLS_m468A`) and the (R) candidate of the field of ANY fold of the path as a
-      terminal (`Env.ActChainTerm_m433A`'s last disjunct, outcome `Env.exitLiveWalk_foldCandRAt_m461A`);
-      at S1NA NUNFOLD of `K` then the fold-field (R) WRAP of `u` (`Tests/M473AS1NARegScratch.lean`
-      [K]: `s1na_reChain_m473A`, `s1na_outcome_m473A`), so S1NA no longer lands here. R8b: new
-      premise `hnvis` — at a VISIBLE `u` whose content path to `M` is an `SLPathFP` path, the
-      tracked descent of the stored typing (`Value.actDescTr_of_wf_m470I`, `ActDesc470.lean`) ends
-      in a node judgement at a node of the path or at `M` (WRAP-V with its region a lifetime of the
-      stored type, or WRAP-MB: the activated (R) candidate at the first mutable borrow below the
-      node — `Env.exitLiveWalk_actLeafAt_m473A`, every such judgement is an outcome since `M` is on
-      the node's segment) or in the NORMED re-check (`Env.ActNormData_m433A`); with `hnnorm` the
-      latter leaves only "the normed content re-checks, but the path is not revealable (an ARL) and
-      `M` has no full form" (m470I's (N″)). So (V′), X2's side condition and (N′) are OUT at a
-      visible `u` with an `SLPathFP` path. Left: (i) `u` invisible (inside a fold or below another
-      activated node, after every chain of `hnchain`: the UNI-CHAIN route, R8d); (ii) `P'` not an
-      `SLPathFP` path (an `RL(true)` crossing, X1 / X3, R8c); (iii) (N″) at a visible ARL `u`; and
-      the ActDEMOTE end of A+ (a2). Verdict: **UNKNOWN in the current frame; nothing known false at
-      a use** (S1NA dispatched [K]; no crate for (i)–(iii)).
-      **Round m475B (`reports/bc3-wB-m475.md`; D-RES-W of `reports/bc3-wC-m474.md`).** The row
-      was FALSE at a use in the current frame at crate X2S (m472I cp. 2, confirmed by m474C cp. 1–4):
-      a live reservation, the whole content of a VISIBLE activated reserved loan, whose current
-      holds a visible shared loan subsumed in BC only by a TYPE-LEVEL shared loan `'h` of the stored
-      future (BC's index `{'h}`, the LLBCα index `∅`), with a stale promise and a non-forgettable
-      future. `hnchain` now also negates ActMAT then ActDEMOTE-H (`Env.ActMatDemoteHCand_m475B`, a
-      terminal of `Env.ActChainTerm_m433A`, outcome `Env.exitLiveWalk_actMatDemoteHAt_m475B`):
-      ActMAT (`Env.ActMatStep_m475B`, the 11th cascade kind; Subtype-SharedLoan-Right, no rule
-      change) materializes `'h` as a fresh visible `SL(true, ℓ, 'h, ·)` around the whole content,
-      after which ActHIDE covers the subsumed loan and ActDEMOTE de-reserves (the live reservations
-      drop). X2S and its variant X2SQ (a shared borrow reading the reservation's promise history,
-      where m472I's REBASE does not apply) satisfy it (`Tests/M475BX2SRegScratch.lean` [K]:
-      `x2s_cand`, `x2s_outcome`), so they no longer land here. Left of this class: a cover needed
-      strictly inside the content (a holder path below the top) or more than one materialized
-      cover; an activated reserved BORROW or an invisible activated node (ActMAT's position carry
-      asks a visible LOAN); a content holding an activated reserved loan, a variable payload or a
-      folded value hiding a lifetime; a stored future with a structural mutable-borrow image at a
-      live borrow of the content (a new dead-region subject); and everything listed above.
-      Verdict: **UNKNOWN in the current frame; nothing known false at a use** (X2S / X2SQ
-      dispatched [K]).
-      **Round m477A (`reports/bc3-wA-m477.md`; UNI-CHAIN, R8d of `reports/bc3-wI-m470.md`).** New
-      premise `hnCHA`: the activated chain shape `Env.ExitChainShapeLSA_m477A` (a VISIBLE activated
-      top `u₀` on `M`'s pin path, a loan-spine chain of its content through unanchored folds — with
-      no fake mutable loan — ending at `M` or at a node `X` above `M`) reaches, after a cascade
-      prefix, a leftover `Env.ChainLeftLSA_m477A` (dispatcher branch `hCHA`,
-      `Env.exitLiveWalk_actChain_m477A`: ActNUNFOLD first — exit cascade kind 12 — then DESC-TRACK at
-      `u₀`: WRAP-V / WRAP-MB above `X`, or the activated leaf with ActNORM when `M` has its full form
-      or the path is revealable). OUT of (i): an invisible `u` below a visible activated top whose
-      tracked descent judges a node above `u` with a mutable borrow on its segment or by RightForget
-      at a live region, or with a box on its segment (WRAP-BOX, `Env.actWrapKCand_m477A`); the folds
-      between the top and `u` are unfolded (or wrapped: WRAP-K). Left of (i): the descent
-      REACHES `u` (its re-typing at the descent's target — SYNC-A for an ARL, AR-RAISE for an ARB —
-      would need the descent's index at `u`'s own LLBCα index: BC compares a reserved loan's future
-      at the index — not mechanized), a judgement with neither a mutable borrow nor a box on its
-      segment, a non-unfoldable fold, a fake loan on the chain; and every `u`
-      whose first opaque ancestor is a visible FOLD (fold → ARL step). (ii), (iii) unchanged.
-      Verdict: **UNKNOWN in the current frame; nothing known false at a use.**
-      **Round m481A (`reports/bc3-wA-m481.md`).** The walk also takes a Bot / Dead-Right node
-      judgement at a REACHED non-unfoldable fold between the top and `u` as WRAP-K at that fold when
-      it is no one-constructor existential-free struct; the "non-unfoldable fold" item of (i) is
-      narrowed accordingly (ActNRAISE at such a fold stays undone in the End exit). `hnCHA` reads the
-      generalized shape `Env.ExitChainShapeLSAG_m481A` (any activated node with VIS-NO-HBV's
-      goodness, not only a visible top): an invisible `u` whose first opaque ancestor is a visible
-      fold, or below two activated nodes, is OUT of (i) wherever the activated node the chain starts
-      at has a non-stale stored type and index.
-      **Round m483A (`reports/bc3-wA-m483.md`).** A fake loan on the chain no longer takes the state
-      out of the walk (`Env.ExitChainShapeLSAG_m481A` drops the clause; ActNUNFOLD alone keeps it,
-      the leftover records it); the leftovers are `Env.ChainLeftLSA_m483A` (ActNRAISE, exit cascade
-      kind 13, applies only with `T = []`, so (i)'s `u` strictly below the chain's end is unchanged by
-      it).
-      **Round m489A (`reports/bc3-wA-m489.md`).** `hnCHA` reads `Env.ExitChainShapeLSAGS_m489A`: a stale
-      lowest activated reserved loan re-chosen by SYNC on a loan spine of a fold field (kind 4,
-      `Env.ActSyncDataLS_m489A`, its descent index bounded by INDEX-UP, `Value.indexUp_m489A`) or by
-      SYNC-A (kind 9) into a good node, then the walk (`Env.exitLiveWalk_actChainSync_m489A`); and
-      `hnchain`'s sequences take SYNC on a loan spine as a step (`Env.ActReChain_m433A.upSL`). OUT of
-      (i): `u` whose first opaque ancestor is a fold (or an activated node) with `u` stale but SYNC /
-      SYNC-A data at it whose image is good. Left of (i): as above, minus these; the descent reaching
-      `u` with no such datum (another rule, a target shared-loan node on the path — SL-ALIGN —, a bad
-      image, a stale index or `β`, an activated reserved borrow). Verdict: **UNKNOWN in the current
-      frame; nothing known false at a use.**
-      **Round m494A (`reports/bc3-wA-m494.md`).** `hnCHA`'s shapes have RELATIVE goodness
-      (`Env.BelowVio_m494A`), the SYNC datum is the loan-keeping one (`Env.ActSyncDataLK_m494A`), and
-      the STRUCTURAL SYNC shape `Env.ExitChainShapeSyncD_m494A` is dispatched by building the datum
-      from the descent (`Env.exitLiveWalk_actChainSyncD_m494A`, INDEX-UP); leftovers
-      `Env.ChainLeftLSA_m494A`; the SYNC-A twin `Env.ExitChainShapeSyncAD_m494A` likewise. OUT of
-      (i): a stale `u` (below a fold at a loan spine of its field, or in an activated node's content
-      at a loan spine) whose descent reaches it by the congruence with an admissible future between
-      the stored one and the image's (e.g. m492I's SLRH). Left of (i): the (J) / (NC) / (LK)
-      leftovers of `Env.SyncLeftD_m494A` / `Env.SyncLeftAD_m494A`, a stale index, an anchored fold,
-      an activated reserved borrow, and the rest above. Verdict: **UNKNOWN in the current frame; nothing known false at a use.**
-      **Round m512A (`reports/bc3-wA-m512.md`; hunt 1 of `reports/bc3-wI-m510.md`).** The row was
-      SUSPECTED FALSE AT A USE at crate RLS-X (m510I: the violator `M` in the content of an
-      activated reserved borrow, below a live reservation whose latest future is forgettable
-      nowhere; WRAP-V-RES / ActDEMOTE(-H) / NORM / ActMAT all blocked). New premise `hnslrA`: no
-      SLR-DEMOTE in activated content at any activated node of `M`'s path
-      (`Env.ActSlrCandP_m512A`: a live reservation at a loan spine of the content, a valid `γ`
-      materialized above it as a fresh visible shared loan, covered hides of its current at the
-      enlarged filtered index leaving a current forgettable inside and below the promise at `∅`,
-      the new content re-checking against the node's stored type; the step
-      `Env.ExitWrapVStepSlrA_m512A`, third arm of the witnessed WRAP-V, outcome
-      `Env.exitLiveWalk_actSlr_m512A`). At RLS-X the candidate's data hold (`γ = 'q`, the hide of
-      `SL('y)` covered by `'q`, (D2) `τm ≤ τm`, the re-check the ARB's own stored current —
-      `Tests/M512ARLSXRegScratch.lean` [K]), so RLS-X no longer lands here. Left of the activated
-      SLR class: hides not covered at the singly enlarged index (one materialized loan; m508I's
-      list-wrap / VGE leaf `Value.slrLeaf_m508I` would remove the cover hypothesis), a subsumed
-      loan in a STORED type of the current, a hide below a mutable borrow of the current
-      (`Value.Hides_m453B`), a non-forgettable hidden current, a failing re-check. Verdict:
-      **UNKNOWN in the current frame; not known false at a use** (RLS-X dispatched).
-      **Round m512A, second part (hunt 3 of `reports/bc3-wI-m510.md`).** The row was SUSPECTED
-      FALSE AT A USE at crate HG-X (a BC-invisible activated reserved BORROW in a fold field whose
-      STORED current names the hidden view; no exit kind re-chose an ARB's stored types). New exit
-      cascade kind 14, ActLOWER-B (`Env.ActLowerBStep_m512A`: the ARB's stored types re-chosen in a
-      fold field, content kept; every consumer of `Env.ExitCascadeStep` carries it), a chain step
-      `Env.ActReChain_m433A.upB` (data `Env.ActSyncBData_m512A`), and a new chain terminal, the
-      (R)-only W-DR in activated content after a cascade prefix (`Env.exitLiveWalk_wdrCandRAt_m512A`).
-      So `hnchain` (statement unchanged) now also negates ActLOWER-B then the (R)-only W-DR. At HG-X
-      the chain exists (`Tests/M512AHGXRegScratch.lean` [K]: `hgx_syncB`, `hgx_chain` — the header
-      `&∅ res Box<τm> 'k2 Box X ≤ &∅ res Box X 'k2 Box X`, the content's re-check, the field's
-      re-check, then the dead wrap of `M` re-checking by Refl; the dead wrap's LLBCα leaf / WF /
-      validity at the post-state taken as state facts [A]), so HG-X no longer lands here. Left of the
-      activated-BORROW class: an ARB in activated content (no SYNC-A twin for borrows), an ARB whose
-      re-chosen stored types admit no W-DR / (R) / NORM terminal, an anchored fold. Verdict:
-      **UNKNOWN in the current frame; not known false at a use** (RLS-X, HG-X dispatched).
-      **Round m552A (`reports/bc3-wA-m552.md`; crate HG-A′ of `reports/bc3-wC-m550.md`).** The row
-      was FALSE AT A USE at HG-A′ (m550C cp. 4: a stale ARB `ARB_p` in the CONTENT of a second stale
-      ARB `ARB_q`, `ARB_q` in a fold field; kind 14 reaches `ARB_q` only, and every outcome re-checks
-      `M` against `ARB_p`'s stale stored current). Exit cascade kind 14 is generalized to
-      `Env.ActLowerBStepG_m552A` = ActLOWER-B ∨ ActLOWER-BA (`Env.ActLowerBAStep_m552A`: the ARB's
-      stored types re-chosen in an ACTIVATED node's content, SYNC-A's container re-check), with the
-      chain step `Env.ActReChain_m433A.upBA` (premises read in the state the chain has reached, so
-      it follows an `upB` at the enclosing ARB: the order is forced at HG-A′, m550C's
-      `upBA_container_stale`). So `hnchain` (statement unchanged) now also negates every chain through
-      ActLOWER-BA. At HG-A′ the chain `upB · upBA · (R)-only W-DR of M` exists
-      (`Tests/M552AHGAPRegScratch.lean` [K]: `hgap_syncB`, `hgap_chain`, `hgap_rest_premise_false`;
-      the dead wrap's LLBCα leaf / WF / validity at the post-state and the two new headers' BC
-      well-formedness / validity taken as state facts [A]), so HG-A′ no longer lands here. Left of the
-      activated-BORROW class: an ARB whose re-chosen stored types admit no W-DR / (R) / NORM terminal,
-      an ARB reached only through a live reservation (`RL(true)`) or an anchored fold, and an ARB
-      chain whose levels are not re-chosen top-down within `hnchain`'s sequences. Verdict:
-      **UNKNOWN in the current frame; not known false at a use** (RLS-X, HG-X, HG-A′ dispatched).
-      **Round m556A (`reports/bc3-wA-m556.md`; R-ANC-D and RR4 of `reports/bc3-wI-m553.md`).**
-      R-ANC-D: the SYNC / NRAISE / NUNFOLD data and the structural SYNC shape read by `hnchain` /
-      `hnCHA` (`Env.ActSyncData_m335A`, `Env.NRaiseData_m335A`, `Env.ActSyncDataLS_m489A`,
-      `Env.ActSyncDataLK_m494A`, `Env.ExitChainShapeSyncD_m494A` with its leftover
-      `Env.SyncLeftD_m494A`, `Env.ActReChain_m433A.upU`) take the container fold's anchor `ζ` DEAD
-      (`none` included) instead of `none` — a dead anchor's kill is the identity
-      (`BC.LftCtx.killOpt_of_dead_m556A`), so the producers are unchanged; so `hnchain` / `hnCHA`
-      are stronger and the dead-anchored-container part of class C9 (`reports/bc3-wI-m548.md`) is
-      out (the chain's own folds, `Env.ExitChainLSN_m468A`, stay unanchored). RR4 (class C3 = (ii)):
-      at a VISIBLE `u` whose content path `P'` crosses a live reservation, the activated leaf
-      through reservations (`Env.actResVis_m556A`, RES-DESC of the stored typing,
-      `Env.actResDesc_m556A`) gives an activated (R) candidate (refuted by `hncR`), the activated
-      WRAP-V (incl. WRAP-V-RES at an X2 crossing: refuted by `hnchain`), the normed re-check
-      (`Env.ActNormData_m433A`, i.e. (iii)/(N″) through reservations) or the leftover
-      `Env.ActResLeftA_m556A` (X2 at a crossed reservation whose latest future is not forgettable
-      inside, or whose loan lifetime is no lifetime of `u`'s stored type); `hnvis`'s middle
-      disjunct "no `SLPathFP` path" is replaced by that leftover. R-TOP (part): `hnchain` also negates
-      chains through SYNC with a loan-keeping future (`upLK`), SYNC through a non-congruence head with
-      a future flow (`upNC`, `Env.ActSyncDataNC_m556A`), ActNRAISE at any rest of the path (`upNA`,
-      kind 13; m553I's C7-ex), and ending in the fold-field (R)-only W-DR (`Env.FoldWDRCandR_m556A`,
-      R-FWDR); R-NC: the (NC) leftovers of `Env.SyncLeftD_m494A` / `Env.SyncLeftAD_m494A` (in
-      `hnCHA`'s conclusion) now also record that no future flow of the head carries an admissible
-      future (otherwise SYNC / SYNC-A through the head, then the walk). Class C9 (an anchored fold) is
-      EMPTY here: a fold on a `⊥`-free path of a binding is unanchored (`Read.adt_anchor_none`).
-      **Round m561A (`reports/bc3-wA-m561.md`; P4-A of `reports/bc3-wI-m553.md`).** Class C10-rest's
-      RR4 part: `hnvis`'s disjunct `Env.ActResLeftA_m556A` (X2 at a crossed live reservation of a
-      VISIBLE activated node's content whose latest future is not forgettable inside, or whose loan
-      lifetime is no lifetime of the stored type) is REMOVED: SLR-W in activated content
-      (`Env.ExitWrapVStepSlrWA_m561A`, the ACT-LIFT leaf from X2's data alone,
-      `Env.exitLiveWalk_actSlrW_m561A`) is the outcome there — in particular C11-1 (the subsumption in a
-      STORED type of the current) wherever RR4's descent reaches the reservation. Left: C10-rest at an
-      INVISIBLE activated node or through the chain's `hnchain` / `hnslrA` premises (no X2 datum
-      delivered there), and the classes listed above. Verdict: **UNKNOWN in the current frame; not
-      known false at a use.**
-      **Round m565B (`reports/bc3-wB-m565.md`; X12-DR of `reports/bc3-wI-m562.md`).** `hnCHA`'s shapes
-      no longer ask the lowest activated node's index to be good (X12): the walk tries Dead-Right
-      before HID-BELOW-VIEW at its NORM leaves; its new leftovers are (L5) `Env.ActHbvNF_m565B` and
-      (L6) `Env.FoldHbvNF_m565B` of `Env.ChainLeftLSA_m483A` (stale index, dead image, `M`'s view not
-      forgettable). Verdict: **UNKNOWN in the current frame; not known false at a use.**
-      **Round m575A (`reports/bc3-wA-m575.md`; FILTER-KILL).** (L5) / (L6) narrowed as for the exit
-      residue: every mutable borrow crossed between the node / fold and `M` has a hidden view
-      (`Env.ActHbvNF_m565B.crossHidden_m575A`, `Env.FoldHbvNF_m565B.crossHidden_m575A`) and NORM fails at
-      the reached index. Verdict: **UNKNOWN in the current frame; not known false at a use.**
-      **Round m599B (`reports/bc3-wB-m599.md`; HIDE-NORM at the exit).** (L5) / (L6) narrowed as for
-      the exit residue: HIDE-NORM (`Env.ExitHideNormStep_m599B`) at a revealable path or with `M`'s
-      full form (the activated node no activated reserved loan for (L5)); left: a non-revealable path
-      with no full form, or (L5) at an activated reserved loan. Verdict: **UNKNOWN in the current
-      frame; not known false at a use.**
-      **Round m571A (`reports/bc3-wA-m571.md`; DR-RUN-X of `reports/bc3-wI-m567.md`).** Class C6
-      (`hnCHA`'s (L3) reach sub-disjunct: the walk from a GOOD activated node reaches a nested activated
-      node `X` above `M`) is narrowed to `Env.DrRunLeft_m571A`. When `X` heads a DR-RUN chain
-      (`Env.DrChain_m571A`: activated reserved nodes `X = X₁, …, Xₙ`, each at an `SLPathFP` path of the
-      content above, `M` at an `SLPathFP` path of `Xₙ`'s content; `Xᵢ`'s stored typing decomposes by
-      congruences — through `Xᵢ₊₁`'s header, into its current / future — down to `M`'s stale image in
-      `Xᵢ₊₁`, which is below `M`'s stale image `uᵢ` in `Xᵢ`; each `uᵢ` a forgettable mutable-borrow type,
-      NF-IMG — which also gives `M`'s forgettability) and the container accepts a mutable-borrow image
-      `t_M` of `u₁`, the walk itself performs DR-RUN: ActLOWER-BA (kind 15) / SYNC-A (kind 9) re-choosing
-      each `Xᵢ` top-down ONLY at `M`'s image (`uᵢ ↦ t_M`, a supertype at every index: `t_M`'s region is
-      DEAD by the container's goodness, Dead-Right; each level's container re-check is the two-sided
-      rebuild of the level above), then the activated (R) ⊥-wrap of `M` at `Xₙ`
-      (`Env.exitLiveWalk_drRun_m571A`, `Env.drChain_outcome_m571A`). Crate C6-V (m567I) is in the
-      dispatched class (`Tests/M571AC6VRegScratch.lean`). Left of C6: `Env.DrRunLeft_m571A` — a fold,
-      a live reservation or `M` itself between two levels (the design's fold levels NUNFOLD / DR-NRAISE,
-      with their invariant parameters and kind 4's erase clause, are not chained); a one-sided, peeled
-      or ACTIVATED-form image of the next header in a level's stored typing; NF-IMG failing; a
-      container image admitting no mutable-borrow image of `u₁`; a non-activated `X`. Verdict:
-      **UNKNOWN in the current frame; not known false at a use.**
-      **Round m607A (`reports/bc3-wA-m607.md`; G2 on the exit side).** C6 is further narrowed to
-      `Env.DrRunLeft_m571A ∧ Env.DrRunLeftX_m607A`: the walk also runs the EXIT G2 chain
-      (`Env.DrChainX_m607A`; `Env.exitLiveWalk_drRunX_m607A`) — FOLD levels (ActNRAISE / NRAISE
-      re-heads at covariant non-call multi-hop locations), live reservations between levels and below
-      the last one, two-path decompositions (peels, activation), node steps by congruence (NF-IMG
-      relaxed), and the NORM terminals (ActNORM / NORM at depth) where `M` is not forgettable but has
-      its full form (necessary at the exit: m599B). Left: as stated at the exit residue (judged /
-      non-congruent levels, invariant / call / lifetime-parameter hops, kind 4's erase clause, no node
-      step, no leaf, no accepted dead `t_M`). Verdict: **UNKNOWN in the current frame; not known false
-      at a use.**
-      **Round m613B (`reports/bc3-wB-m613.md`; RC-X of `reports/bc3-wI-m610.md` with the corrections
-      C1–C5 of `reports/bc3-wC-m611.md`).** New premise `hnRC`: no RC-X outcome at the state
-      (`Env.ExitRCCand_m613B`): no composite retarget-cascade write (`Env.ExitRCWrite_m613B`: a run
-      of realizations inside one current-frame content container, collapsed into one content
-      rewrite with an LLBCα subtyping and the container's re-check) whose END gates hold — J-LEAF
-      (`Env.FksAt` at the final state at every mutable borrow of the new content, re-derived,
-      re-exposed or kept), F‴ₕ, the cover, the anchor form, φ-folds, `rb_hidden_eq` — with progress
-      (a count drops, or a dead borrow is left at a pin path to PIN). The dispatcher tries RC-X after
-      every existing kind (C5); C6 (the (L3) reach of `hnCHA`) records it too. Verdict: **UNKNOWN in
-      the current frame; not known false at a use.**
-      Round m617B (`reports/bc3-wB-m617.md`): RC-X's gates are proved from the source at an
-      activated container of a root named in `E` except that the realization must leave every
-      hidden-unprotected borrow normalized at a pin path (`Env.exitRCCand_of_norm_m617B`); so, by
-      `hnRC`, at such a root with `u` a reserved BORROW, some well-formed exact realization of `c`
-      against `u`'s stored type leaves one un-normalized or off every pin path
-      (`Env.rcLeft_norm_m617B`). Verdict unchanged (narrower).
-      **Round m621B (`reports/bc3-wB-m621.md`; DC-E).** Class C1 — (N″) at a VISIBLE `u`, `hnvis`'s
-      ActNORM data with no revealable path and no full form — is narrowed to roots whose BC view is
-      NOT endable (hence `¬ E x`): at an endable root ActNORM's data gives `M`'s full form
-      (`Env.WalkViolator.actNormData_full_m621B`), against `hnnorm`. `hnCHA`'s leftover is narrowed as
-      at the exit residue ((L1), (L5) non-ARL, (L6)). Verdict unchanged (narrower). -/
-  | rest {Δ : TyVarCtx} {Γ : BC.LftCtx} {E S : String → Prop} {Fz : Finset Lifetime}
-      {Ω : Env} {π : Path} {x : String} {root : Value} {ℓ : LoanId} {α₀ α : Lifetime}
-      {τ_p_0 τ_p : BC.Ty} {w : Value}
-      (hv : Env.WalkViolator D Δ Γ E S Fz Ω π x root ℓ α₀ α τ_p_0 τ_p w) {Q P' : PathElems}
-      {u c : Value} (hπ : π.projs = Q ++ .loan :: P') (hrK : Read root Q u)
-      (hpQ : root.PinAlong Q) (hu : u.IsActivatedReserved) (hc : u.childAt .loan = some c)
-      (hvc : c.VisibleAlong P') (hcur : ¬ Ω.OutsideCurFrame π)
-      (hndir : ¬ ∃ (a : Option Lifetime) (τ_p₁ : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty),
-        P' = [] ∧ root.VisibleAlong Q ∧
-        u = .activatedResBorrow a τ_p₁ β τ_f (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w))
-      (hnarl : ¬ ∃ (a : Option Lifetime) (τ_p₁ τ_c₁ : BC.Ty) (β : Option Lifetime)
-        (τ_f : BC.Ty) (γ : Option Lifetime) (v : Value) (R : PathElems),
-        u = .activatedResLoan a τ_p₁ τ_c₁ β τ_f (.fakeMutLoan γ v) ∧ P' = .loan :: R ∧
-        v.StructAlong R ∧ root.VisibleAlong Q)
-      (hns : ¬ Env.ActFoldWrapShape D root Q)
-      (hnrnf : ¬ Env.ActRNFShape D Δ Γ Ω root Q P' u α τ_p w)
-      (hnc : ¬ Env.ActHasCandAt_m150D D Δ Γ Ω π.pos root Q u c P')
-      (hncd : ¬ Env.ActHasWDRCandRAt_m400I D Δ Γ Ω root Q u c P')
-      (hnce : ¬ Env.FoldEnclWrapCand_m189A D root π.projs)
-      (hncR : ¬ Env.ActHasCandRAt_m230I D Δ Γ Ω root Q u c P')
-      (hnr : ¬ (root.NormReadyAlong D Δ (Env.hctx Γ Ω) (fun _ => True) π.projs
-          (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∧
-        (root.RevealableAlong π.projs ∨ BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ w.toBC τ_p)))
-      (hnnraise : ¬ Env.ActNRaiseSyncCand_m335A D Δ Γ Ω π.pos root Q u c P')
-      (hnnorm : ¬ Env.ActNormCand_m433A D Δ Γ Ω root Q u c P' ℓ α₀ τ_p_0 τ_p w)
-      (hnchain : ¬ Env.ActReChain_m433A D Δ Γ π.pos π.projs ℓ α₀ τ_p_0 τ_p w Ω root)
-      (hnx2A : ¬ Env.ActResX2_m449B D Δ Γ Ω root π.projs)
-      (hnvis : ¬ root.VisibleAlong Q ∨
-        (Env.ActNormData_m433A D Δ Γ Ω root Q u c P' ℓ α₀ τ_p_0 τ_p w ∧
-          ¬ root.toBC.Endable D Δ.toBC Γ))
-      (hnCHA : Env.ExitChainShapeLSAGS_m489A D Δ Γ Ω root π →
-        ∃ (Ω₁ : Env) (root₁ : Value), Relation.ReflTransGen (Env.ExitCascadeStep D Δ Γ) Ω Ω₁ ∧
-          Ω₁.bindings[π.pos]? = some (.named x, root₁) ∧
-          Env.ChainLeftLSA_m494A D Δ Γ Ω₁ root₁ π ℓ α₀ τ_p_0 τ_p w)
-      (hnslrA : ¬ Env.ActSlrCandP_m512A D Δ Γ Ω root π)
-      (hnRC : ¬ Env.ExitRCCand_m613B D Δ Γ Ω) :
-      Env.ActOtherOpen D (Env.WalkOutcome D Δ Γ Ω π x root ℓ α₀ τ_p_0 τ_p w)
-
-/-- The single residue of ACT-OTHER's labelled rows (`Env.ActOtherOpen`). -/
-theorem Env.ActOtherOpen.residue_TODO {D : BC.DeclCtx} {p : Prop} (h : Env.ActOtherOpen D p) :
-    p := by
-  sorry
-
 /-- **Candidate ⇒ walk outcome** (round m150D, plan P4 of `reports/bc3-wD-m147.md`, the first
     mechanized slice of `Env.ActOtherOpen.rest`): a violator `M` at the loan-spine path `P'` of the
     content `c` of the activated node `u` read at `Q` (a pin path), and a candidate on a prefix of
@@ -27079,63 +25509,12 @@ theorem Env.exitLiveWalk_actOther_res {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     · /- round m512A: SLR-DEMOTE in activated content (crate RLS-X of m510I) -/
       by_cases hslrA : Env.ActSlrCandP_m512A D Δ Γ Ω root π
       · exact Env.exitLiveWalk_actSlr_m512A hv hout hslrA
-      /- round m613B (RC-X, C5 of `reports/bc3-wC-m611.md`): after every existing kind, an RC-X
-         outcome at the state, if any -/
-      by_cases hRC : Env.ExitRCCand_m613B D Δ Γ Ω
-      · exact Env.walkOutcome_rc_m613B hRC
-      /- round m449B (R3, the activated arm): an X2 crossing of a live reservation in activated
-         content has WRAP-V-RES (`Env.ActResX2_m449B.wrapVAny`), a zero-step chain -/
-      have hnx2A : ¬ Env.ActResX2_m449B D Δ Γ Ω root π.projs := fun hx => by
-        have hwfL : Env.WellFormedAndLive D Δ Γ Ω := by
-          simpa only [Env.consAnonList_nil] using hv.inv.core.wellFormedAndLive
-        exact hrch (.term (.inr (.inl (hx.wrapVAny hwfL hv.inv.hiddenWf hv.get hv.pinAlong))))
-      /- round m477A: the activated chain from a VISIBLE activated top (ActNUNFOLD first, then
-         DESC-TRACK at the top: WRAP-V / WRAP-MB, or the activated leaf), here with `M` below the
-         node `u` the chain ends at (`T ≠ []`) or at the chain's end -/
-      by_cases hCHA : Env.ExitChainShapeLSAGS_m489A D Δ Γ Ω root π ∧
-          ¬ ∃ (Ω₁ : Env) (root₁ : Value), Relation.ReflTransGen (Env.ExitCascadeStep D Δ Γ) Ω Ω₁ ∧
-            Ω₁.bindings[π.pos]? = some (.named x, root₁) ∧
-            Env.ChainLeftLSA_m494A D Δ Γ Ω₁ root₁ π ℓ α₀ τ_p_0 τ_p w
-      · rcases Env.exitLiveWalk_actChainGS_m489A hv hout hCHA.1 with h | h
-        · exact h
-        · exact absurd h hCHA.2
-      have hnCHA : Env.ExitChainShapeLSAGS_m489A D Δ Γ Ω root π →
-          ∃ (Ω₁ : Env) (root₁ : Value), Relation.ReflTransGen (Env.ExitCascadeStep D Δ Γ) Ω Ω₁ ∧
-            Ω₁.bindings[π.pos]? = some (.named x, root₁) ∧
-            Env.ChainLeftLSA_m494A D Δ Γ Ω₁ root₁ π ℓ α₀ τ_p_0 τ_p w :=
-        fun hsh => Classical.byContradiction fun hn => hCHA ⟨hsh, hn⟩
-      /- round m473A (R8b): at a VISIBLE `u` with an `SLPathFP` path to `M`, the activated leaf —
-         a node judgement of the tracked descent is an outcome; otherwise the normed re-check -/
-      by_cases hvo : root.VisibleAlong Q ∧ ∃ P'' : BC.PathElems, c.SLPathFP P' P''
-      · obtain ⟨hvisQ, P'', hsP⟩ := hvo
-        rcases Env.exitLiveWalk_actVis_m473A hv hout hπ hrK hpQ hvisQ hu hc hsP with h | hnd
-        · exact h
-        · exact Env.ActOtherOpen.residue_TODO
-            (.rest hv hπ hrK hpQ hu hc hvc hout hndir hnarl hns hsh hcd hcdr hce hcR hnr hnra hnA
-              hrch hnx2A (.inr ⟨hnd, fun hen => hnA ⟨hnd, .inr
-                (hv.actNormData_full_m621B hπ hrK hpQ hc hnd hen)⟩⟩) hnCHA hslrA hRC)
-      · /- round m556A (RR4): at a VISIBLE `u` whose content path crosses a live reservation, the
-           activated leaf through reservations — an (R) candidate (refuted by `hcR`), WRAP-V (a
-           zero-step chain, refuted by `hrch`), the normed re-check, or the X2 leftover -/
-        by_cases hvisQ : root.VisibleAlong Q
-        · rcases Env.actResVis_m556A hv hπ hrK hpQ hvisQ hu hc
-              (Value.VisibleAlong.loanSpine P' hvc) with hcR' | hwv | hnd | hleft
-          · exact absurd hcR' hcR
-          · exact absurd (.term (.inr (.inl hwv))) hrch
-          · exact Env.ActOtherOpen.residue_TODO
-              (.rest hv hπ hrK hpQ hu hc hvc hout hndir hnarl hns hsh hcd hcdr hce hcR hnr hnra hnA
-                hrch hnx2A (.inr ⟨hnd, fun hen => hnA ⟨hnd, .inr
-                  (hv.actNormData_full_m621B hπ hrK hpQ hc hnd hen)⟩⟩) hnCHA hslrA hRC)
-          · /- round m561A (P4-A, C10-rest): X2 at a crossed reservation of the content is SLR-W
-               in activated content, whatever the forgettability of its latest future -/
-            exact Env.exitLiveWalk_actSlrW_m561A hv hout hπ hrK hpQ hc
-              (Value.VisibleAlong.loanSpine P' hvc) hleft
-        have hnvis : ¬ root.VisibleAlong Q ∨
-            (Env.ActNormData_m433A D Δ Γ Ω root Q u c P' ℓ α₀ τ_p_0 τ_p w ∧
-              ¬ root.toBC.Endable D Δ.toBC Γ) := .inl hvisQ
-        exact Env.ActOtherOpen.residue_TODO
-          (.rest hv hπ hrK hpQ hu hc hvc hout hndir hnarl hns hsh hcd hcdr hce hcR hnr hnra hnA
-            hrch hnx2A hnvis hnCHA hslrA hRC)
+      /- round m613B (RC-X): after every existing kind, an RC-X outcome. Round m628A (R4 of
+         `reports/bc3-wI-m626.md`): RC-X fires at EVERY current-frame violator
+         (`Env.WalkViolator.exitRCCand_m628A`: RC-ALL-X's producer with the violator's G_vis node,
+         `PmbAnchorsHidden`, F‴ₕ and the ANCH-N gate) — the former row `Env.ActOtherOpen.rest` and
+         its residue `Env.ActOtherOpen.residue_TODO` are deleted -/
+      exact Env.walkOutcome_rc_m613B (hv.exitRCCand_m628A hout)
   obtain ⟨a, τ_p₁, τ_c₁, β, τ_f, γ, v, R, b, τ'_p, τ'_c, img, Α', hu', hP', hR, hnvis, hst, himg,
     hsub, hfree, hb, hagree⟩ := id hsh
   have hwfL : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -27179,42 +25558,12 @@ theorem Env.exitLiveWalk_actOther_res {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   · obtain ⟨Q₀, Q₁, n, rfl, hrn, hg⟩ := hnode
     exact absurd (Env.arlImgClause_ofPathNode_m416A hwfL hv.inv.hiddenWf hv.get hpQ hrn hg hrK hst
       himg hb) hcp
-  /- round m436A: a forgettable node on `M`'s path is a dead-good node of `Q` or makes `M`
-     forgettable (`Env.pathForg_cases_m436A`) -/
-  have hnfg : ¬ ∃ (Q₀ R₀ : PathElems) (n : Value) (Α₀ : BC.LftSet) (ins : Bool),
-      π.projs = Q₀ ++ R₀ ∧ Read root Q₀ n ∧
-      BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α₀ ins n.toBC := by
-    rintro ⟨Q₀, R₀, n, Α₀, ins, hQ₀, hrn, hf⟩
-    have hpa := hv.pinAlong
-    rw [hπ] at hpa
-    have hrM : Read v R (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) := by
-      have hrr := hv.read
-      rw [hπ] at hrr
-      obtain ⟨m, hm, hmr⟩ := hrr.split
-      obtain rfl := Read.det hm hrK
-      obtain ⟨c₁, hc₁, hr₁⟩ := Read.cons_iff.mp hmr
-      simp only [Value.childAt, Option.some.injEq] at hc₁
-      subst hc₁
-      obtain ⟨c₂, hc₂, hr₂⟩ := Read.cons_iff.mp hr₁
-      simp only [Value.childAt, Option.some.injEq] at hc₂
-      subst hc₂
-      exact hr₂
-    rcases Env.pathForg_cases_m436A hwfL hv.get hpa hrK hR hrM (hπ.symm.trans hQ₀) hrn hf Α' with
-      hn | hf'
-    · exact hnode hn
-    · exact hgood (.inr (.inr hf'))
-  /- round m437A: the walk's cover (`Env.WalkViolator.cov`) gives a forgettable node on `M`'s path
-     or a dead-good node of `Q` (`Env.CovAt_m437A.rnf_m437A`): the former row `rnfBad` is gone;
-     round m454A: the violator is in the cover's subject class (`Value.ArlSpine_m454A`: below the
-     ARL at `Q`, along `FML`'s structural path); round m456A: the class is narrowed to this exact
-     shape (`Value.ArlFml_m456A`) -/
-  rcases (hv.cov π x root ℓ α₀ α τ_p_0 τ_p w ⟨hout, hE, hv.get, hv.read, hv.pinAlong,
+  /- round m437A: the walk's cover (`Env.WalkViolator.cov`) gives a dead-good node of `Q`
+     (`Env.CovAt_m437A.rnf_m437A`): the former row `rnfBad` is gone (round m628A: the cover is
+     G_vis only, every current-frame violator of a root not named in `E` is a subject) -/
+  exact absurd ((hv.cov π x root ℓ α₀ α τ_p_0 τ_p w ⟨hout, hE, hv.get, hv.read, hv.pinAlong,
       hv.pinnable, hv.init_hidden, hv.init_unprot, hv.view_hidden, hv.view_unprot,
-      hv.not_visible, ⟨Q, R, a, τ_p₁, τ_c₁, β, τ_f, γ, v, hπ, hrK,
-        Value.StructAlong.loanSpine R hR, hR.structSteps_m456A⟩⟩).rnf_m437A hπ hnvis hv.read with
-      h | h
-  · exact absurd h hnfg
-  · exact absurd h hnode
+      hv.not_visible⟩).rnf_m437A hπ hnvis) hnode
 
 /-- **Walk branch (c), the fold-field WRAP above an activated node** (crate EO3, B21 TRUE part;
     `reports/bc3-inv-exitlive-outer.md` §3.2, §5.2): in `Env.ActFoldWrapShape`, the node `c₀` at
@@ -27422,11 +25771,12 @@ theorem Env.exitLiveWalkNorm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} (
     {Fz : Finset Lifetime} (hfz : ∀ a ∈ Fz, a ∈ Ω.hidden → a ∈ Env.prot Γ Ω)
     (hopf : Env.OuterProtForms D Δ Γ Ω) (hosv : Env.OuterStructViews_m146D Γ Ω)
     (hca : Env.CurAnchHard_m205B Γ E Ω) (hmb : Env.OuterMbSyn_m353I Γ Ω)
-    (hcov : Env.WalkCov_m437A D Δ Γ E Ω) :
+    (hcov : Env.WalkCov_m437A D Δ Γ E Ω) (hpmb : Env.PmbAnchorsHidden Γ Ω)
+    (hfvh : Env.FksViewHidUnprot_m112D D Δ Γ Ω) :
     Env.WalkOutcome D Δ Γ Ω π x root ℓ α₀ τ_p_0 τ_p w := by
   have hv : Env.WalkViolator D Δ Γ E S Fz Ω π x root ℓ α₀ α τ_p_0 τ_p w :=
     ⟨hinv, hpre, hend, hdead, hod, hget, hrr, hpa, hal, hα₀, hα, hαp, hα₀p, hnv, hadr, htop, hfz,
-      hopf, hosv, hca, hmb, hcov⟩
+      hopf, hosv, hca, hmb, hcov, hpmb, hfvh⟩
   by_cases hdir : ∃ (Q : PathElems) (a : Option Lifetime) (τ_p₁ : BC.Ty) (β : Option Lifetime)
       (τ_f : BC.Ty), π.projs = Q ++ [.loan] ∧ root.VisibleAlong Q ∧
       Read root Q (.activatedResBorrow a τ_p₁ β τ_f (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w))
@@ -27484,7 +25834,8 @@ theorem Env.exitLiveWalkFrom {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} (
     {Fz : Finset Lifetime} (hfz : ∀ a ∈ Fz, a ∈ Ω.hidden → a ∈ Env.prot Γ Ω)
     (hopf : Env.OuterProtForms D Δ Γ Ω) (hosv : Env.OuterStructViews_m146D Γ Ω)
     (hca : Env.CurAnchHard_m205B Γ E Ω) (hmb : Env.OuterMbSyn_m353I Γ Ω)
-    (hcov : Env.WalkCov_m437A D Δ Γ E Ω) :
+    (hcov : Env.WalkCov_m437A D Δ Γ E Ω) (hpmb : Env.PmbAnchorsHidden Γ Ω)
+    (hfvh : Env.FksViewHidUnprot_m112D D Δ Γ Ω) :
     ∃ Ω₁, Relation.ReflTransGen (Env.ExitCascadeStep D Δ Γ) Ω Ω₁ ∧
       Env.FksFresh D Δ Γ Ω Ω₁ ∧
       (∀ S, Env.ArlDeadRegionProtOn S Γ Ω → Env.ArlDeadRegionProtOn S Γ Ω₁) ∧
@@ -27504,7 +25855,7 @@ theorem Env.exitLiveWalkFrom {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} (
   obtain ⟨Ω₁, hch, hkeep, ⟨hrev, root₁, v_c, hget₁, hrr₁, hpa₁, hnv₁, hto, hfr⟩ | ⟨hfr, h⟩ |
       ⟨hfr, h⟩ | ⟨hfr, h⟩ | ⟨hfr, h⟩ | ⟨hfr, h⟩ | ⟨hfr, h⟩ | ⟨hfr, h⟩ | ⟨hfr, h⟩⟩ :=
     Env.exitLiveWalkNorm Ω hinv hpre hend hdead hod hget hrr hpa hal hα₀ hα hαp hα₀p hnv hadr htop
-      hfz hopf hosv hca hmb hcov
+      hfz hopf hosv hca hmb hcov hpmb hfvh
   · obtain ⟨hpos, -, -⟩ := Env.exitCascade_pos hch hinv.toCore hpre
     have hP : Env.prot Γ Ω₁ = Env.prot Γ Ω :=
       Env.prot_congr_perm rfl fun q => by rw [hpos.anchors]
@@ -27545,7 +25896,8 @@ theorem Env.exitLiveWalkDR {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} (Ω
     {Fz : Finset Lifetime} (hfz : ∀ a ∈ Fz, a ∈ Ω.hidden → a ∈ Env.prot Γ Ω)
     (hopf : Env.OuterProtForms D Δ Γ Ω) (hosv : Env.OuterStructViews_m146D Γ Ω)
     (hca : Env.CurAnchHard_m205B Γ E Ω) (hmb : Env.OuterMbSyn_m353I Γ Ω)
-    (hcov : Env.WalkCov_m437A D Δ Γ E Ω) :
+    (hcov : Env.WalkCov_m437A D Δ Γ E Ω) (hpmb : Env.PmbAnchorsHidden Γ Ω)
+    (hfvh : Env.FksViewHidUnprot_m112D D Δ Γ Ω) :
     ∃ Ω₁, Relation.ReflTransGen (Env.ExitCascadeStep D Δ Γ) Ω Ω₁ ∧
       Env.FksFresh D Δ Γ Ω Ω₁ ∧
       (∀ S, Env.ArlDeadRegionProtOn S Γ Ω → Env.ArlDeadRegionProtOn S Γ Ω₁) ∧
@@ -27565,7 +25917,7 @@ theorem Env.exitLiveWalkDR {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} (Ω
   obtain ⟨π, x, root, ℓ, α₀, α, τ_p_0, τ_p, w, hget, hrr, hpa, hal, hα₀, hα, hαp, hα₀p, hnv,
     htop⟩ := Env.exitLive_violator hinv hstar
   exact Env.exitLiveWalkFrom Ω hinv hpre hend hdead hod hget hrr hpa hal hα₀ hα hαp hα₀p hnv hadr
-    htop hfz hopf hosv hca hmb hcov
+    htop hfz hopf hosv hca hmb hcov hpmb hfvh
 
 /-- **The terminal WRAP keeps `sim_inv` with pins pending, given its fresh kill-steps**
     (`Env.ExitWrapStep.facts` for everything but `frozen_kill_steps`, and
@@ -27654,115 +26006,6 @@ theorem Env.ExitFFNUnfold_m590A.liveFacts_m590A {D : BC.DeclCtx} {Δ : TyVarCtx}
     hanc₂.trans hanc₁, fun hx => hvar₁ (hvar₂ hx), fun hk => (hk₁ hk).exitCascade hD (.single hcs),
     fun S hS => hkeep₂ S (hkeep₁ S hS), by omega, by omega, by omega⟩
 
-/-- **The cascade of a live step exists** (design v17 R16.1 (★), R16.5, R17.1–R17.4, R24.3;
-    KI-d): the region walk (`Env.exitLiveWalk`); the cascade keeps `sim_inv` with pins pending
-    given its fresh kill-steps (`Env.exitCascade_simInvariantPending`), and everything else
-    (`Env.exitCascade_chain`); a terminal WRAP likewise (`Env.exitWrap_simInvariantPending`),
-    and removes a mutable borrow. -/
-theorem Env.exitLiveCascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} :
-    Env.ExitLiveCascade D Δ Γ := by
-  intro E S Ω hinv hpre hend hdead hod hstar hadr hopf hosv hca hmb hcov
-  obtain ⟨Ω₁, hch, hfr, hkeep, hM⟩ := Env.exitLiveWalkDR Ω hinv hpre hend hdead hod hstar hadr
-    (Fz := ∅) (fun _ h => absurd h (Finset.notMem_empty _)) hopf hosv hca hmb hcov
-  obtain ⟨hr, hinv₁, hpre₁, hto, hft, hhid, hanc, hvar, hom⟩ :=
-    Env.exitCascade_simInvariantPending hch hinv hpre hfr
-  have hD := hinv.core.wellFormedAndLive.declsWf
-  have hrl := Env.exitCascade_rlTrueCount_le hD hch
-  rcases hM with hM | ⟨Ω₂, hw, hfr₂⟩ | hlt
-  · exact ⟨Ω₁, hr, hinv₁, hpre₁, hto, hft, hhid, hanc ▸ List.Perm.refl _,
-      fun hx => ⟨_, hvar hx⟩, hom.le, fun hk => hk.exitCascade hD hch, hrl, hkeep, .inl hM⟩
-  · replace hw := hw.toStep
-    obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hom₂, hk₂⟩ :=
-      Env.exitWrap_simInvariantPending hw hinv₁ hpre₁ hfr₂
-    obtain ⟨-, -, -, -, -, hhidw, hancw, -, -, π, x, root, c, τ_b, Α, hget, hrw, hww, -, -, -,
-      -⟩ := hw.facts hinv₁.toCore hpre₁
-    have hrl₂ : Ω₂.rlTrueCount = Ω₁.rlTrueCount := EnvWrite.rlTrueCount_wrap hrw hww
-    have hAn : ∀ p, p ∈ Ω₂.anchors ↔ p ∈ Ω₁.anchors := fun p => by rw [hancw]
-    refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
-      (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, by omega,
-      fun hk => hk₂ (hk.exitCascade hD hch), by omega,
-      fun S' h => (hkeep S' h).of_write hrw hww (fun _ => rfl)
-        (fun _ _ _ _ _ _ he => by cases he) (hww.hctx_eq hrw (by simp [Value.folds])) hhidw
-        (Env.prot_congr_perm rfl hAn), .inr (.inl (by omega))⟩
-    obtain ⟨ρ', hρ'⟩ := hvar₂ hx
-    exact ⟨ρ', hvar hρ'⟩
-  · rcases hlt with hlt | ⟨Ω₂, hwv⟩ | ⟨Ω₂, hwd⟩ | ⟨Ω₂, hffn⟩ | ⟨Ω₂, hhn⟩ | ⟨Ω₂, hrc⟩
-    · exact ⟨Ω₁, hr, hinv₁, hpre₁, hto, hft, hhid, hanc ▸ List.Perm.refl _,
-        fun hx => ⟨_, hvar hx⟩, hom.le, fun hk => hk.exitCascade hD hch, hrl, hkeep,
-        .inr (.inr (.inl hlt))⟩
-    rotate_right
-    · -- RC-X (round m613B): the RC write's facts; progress by its counts, or the dead borrow
-      obtain ⟨i, x, root, out, Q, e, K, K', c, c', hw, -, rfl, hrl₂, hom₂, hprog⟩ := hrc
-      obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hk₂, hkeep₂, -, -⟩ :=
-        hw.facts hinv₁ hpre₁
-      refine ⟨_, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
-        (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, by omega,
-        fun hk => hk₂ (hk.exitCascade hD hch), by omega, fun S' h => hkeep₂ S' (hkeep S' h), ?_⟩
-      · obtain ⟨ρ', hρ'⟩ := hvar₂ hx
-        exact ⟨ρ', hvar hρ'⟩
-      · rcases hprog with hlt₂ | hlt₂ | hdead
-        · exact .inr (.inr (.inl (by omega)))
-        · exact .inr (.inl (by omega))
-        · exact .inl hdead
-    rotate_right
-    · -- HIDE-NORM (round m599B): its facts; the normed `M` is the dead violator (full form)
-      obtain ⟨hstep, π₂, x₂, root₂, ℓ₂, α₂, τ₂0, τ₂, v₂, hget₂, hrr₂, hpa₂, hnv₂, hfull₂⟩ := hhn
-      obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hk₂, hkeep₂, -, -⟩ :=
-        hstep.facts hinv₁ hpre₁
-      obtain ⟨hrl₂, hom₂⟩ := hstep.counts hD
-      refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
-        (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, by omega,
-        fun hk => hk₂ (hk.exitCascade hD hch), by omega, fun S' h => hkeep₂ S' (hkeep S' h),
-        .inl ⟨π₂, x₂, root₂, ℓ₂, α₂, τ₂0, τ₂, v₂, hget₂, hrr₂, hpa₂, hnv₂, .inr hfull₂⟩⟩
-      obtain ⟨ρ', hρ'⟩ := hvar₂ hx
-      exact ⟨ρ', hvar hρ'⟩
-    rotate_right
-    · -- FF-NORM then NUNFOLD (round m590A): the folded ADT nodes drop
-      obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hk₂, hkeep₂, hrl₂, hom₂, hfc₂⟩ :=
-        hffn.liveFacts_m590A hinv₁ hpre₁
-      have hfc₁ := Env.exitCascade_foldCount_le_m590A hD hch
-      refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
-        (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, by omega,
-        fun hk => hk₂ (hk.exitCascade hD hch), by omega, fun S' h => hkeep₂ S' (hkeep S' h),
-        .inr (.inr (.inr (by omega)))⟩
-      obtain ⟨ρ', hρ'⟩ := hvar₂ hx
-      exact ⟨ρ', hvar hρ'⟩
-    swap
-    · -- WRAP-DR (W-DR): `Env.ExitWrapDRStep.facts` and the measure
-      replace hwd := hwd.1
-      obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hk₂, hkeep₂, -, -⟩ :=
-        hwd.1.facts hinv₁ hpre₁ hwd.2
-      obtain ⟨hom₂, hrl₂⟩ := hwd.1.measure
-      refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
-        (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, by omega,
-        fun hk => hk₂ (hk.exitCascade hD hch), by omega, fun S' h => hkeep₂ S' (hkeep S' h),
-        .inr (.inl (by omega))⟩
-      obtain ⟨ρ', hρ'⟩ := hvar₂ hx
-      exact ⟨ρ', hvar hρ'⟩
-    · rcases hwv.toStep with hwv | hslr
-      · -- WRAP-V (R27.35 §2): `Env.ExitWrapVStep.facts` and the measure
-        obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hk₂, hkeep₂, -, -⟩ :=
-          hwv.facts hinv₁ hpre₁
-        have hom₂ := hwv.openMbCount_lt
-        have hrl₂ := hwv.rlTrueCount_eq
-        refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
-          (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, by omega,
-          fun hk => hk₂ (hk.exitCascade hD hch), by omega, fun S' h => hkeep₂ S' (hkeep S' h),
-          .inr (.inl (by omega))⟩
-        obtain ⟨ρ', hρ'⟩ := hvar₂ hx
-        exact ⟨ρ', hvar hρ'⟩
-      · -- SLR-DEMOTE (round m453B): `Env.ExitWrapVStepSlr_m453B.facts`, `rlTrueCount` drops
-        obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hk₂, hkeep₂, -, -⟩ :=
-          hslr.facts hinv₁ hpre₁
-        have hom₂ := hslr.openMbCount_le
-        have hrl₂ := hslr.rlTrueCount_lt
-        refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
-          (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, by omega,
-          fun hk => hk₂ (hk.exitCascade hD hch), by omega, fun S' h => hkeep₂ S' (hkeep S' h),
-          .inr (.inr (.inl (by omega)))⟩
-        obtain ⟨ρ', hρ'⟩ := hvar₂ hx
-        exact ⟨ρ', hvar hρ'⟩
-
 /-- **`no_dead_bad_header_cur` from `Env.ExitEndable`** (`Env.NoDeadBadHeaderCur.of_endable` for
     the roots named in `E` only): a header-ful dead borrow of a root named in `E` has its form
     (`Env.deadHeaderForm_of_endable`) or is in the residue (`Env.PinHeaderResidue`); the forms of
@@ -27787,33 +26030,6 @@ theorem Env.NoDeadBadHeaderCur.of_exitEndable {D : BC.DeclCtx} {Δ : TyVarCtx} {
     · exact hf
     · exact hres π_b x u ℓ α₀ τ_p_0 τ_p w β P C hget ⟨hlt, .inr hresid⟩ hr hh
   · exact hres π_b x u ℓ α₀ τ_p_0 τ_p w β P C hget ⟨hlt, .inl hE⟩ hr hh
-
-/-- **The live step of P-NP at the End exit exists, in every frame** (design v17 R16.1 (★),
-    R16.5, R17.1–R17.5; KI-d): the cascade (`Env.exitLiveCascade`), then, when it left a dead
-    invisible borrow, its PIN (`Env.exitLivePin`), which removes a mutable borrow; a cascade ended
-    by a WRAP has already removed one. -/
-theorem Env.exitLiveStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} :
-    Env.ExitLiveStep D Δ Γ := by
-  intro E S Ω hinv hpre hend hdead hod hstar hadr hopf hosv hca hmb hcov
-  obtain ⟨Ω₁, hr₁, hinv₁, hpre₁, hto₁, hft₁, hhid₁, hanc₁, hvar₁, hom₁, hk₁, hrl₁, hkeep₁,
-    hM⟩ := Env.exitLiveCascade E S Ω hinv hpre hend hdead hod hstar hadr hopf hosv hca hmb hcov
-  rcases hM with ⟨π, x, root, ℓ, α₀, τ_p_0, τ_p, v_c, hget, hrr, hpa, hnv, hpin⟩ | hlt |
-    hlt | hlt
-  · obtain ⟨Ω₂, hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hom₂, hK₂, -⟩ :=
-      Env.exitLivePin hinv₁ hpre₁ hget hrr hpa hnv hpin
-    have hrl₂ : Ω₂.rlTrueCount = Ω₁.rlTrueCount :=
-      hK₂ _ (Env.rlTrueCount_pinStable Γ Ω₁.rlTrueCount) rfl
-    exact ⟨Ω₂, hr₁.trans hr₂, hinv₂, hpre₂, hto₂.trans hto₁, hft₁.trans hft₂,
-      hhid₂.trans hhid₁, hanc₂.trans hanc₁, fun hx => hvar₁ (hvar₂ hx),
-      Env.WalkLt.of_om (by omega) (by omega),
-      fun hk => hK₂ _ (Env.ExitKit.pinStable D Δ Γ) (hk₁ hk),
-      fun S' h => hK₂ _ (Env.ArlDeadRegionProtOn.pinStable S' Γ) (hkeep₁ S' h)⟩
-  · exact ⟨Ω₁, hr₁, hinv₁, hpre₁, hto₁, hft₁, hhid₁, hanc₁, hvar₁, Env.WalkLt.of_om hrl₁ hlt,
-      hk₁, hkeep₁⟩
-  · exact ⟨Ω₁, hr₁, hinv₁, hpre₁, hto₁, hft₁, hhid₁, hanc₁, hvar₁, Env.WalkLt.of_rl hlt, hk₁,
-      hkeep₁⟩
-  · exact ⟨Ω₁, hr₁, hinv₁, hpre₁, hto₁, hft₁, hhid₁, hanc₁, hvar₁, Env.WalkLt.of_fc hrl₁ hom₁ hlt,
-      hk₁, hkeep₁⟩
 
 /-- **`outer_prot_forms` from the carried outer forms** (R-PDF-OUT, the `KillCarry` `outer`-field
     route, `reports/bc3-w3-r20.md` §4): the depth-`1` outer forms `Env.OuterFormsF`, typed in the
@@ -27940,6 +26156,7 @@ def Env.ExitLiveStepCarryE_m115I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCt
     ∀ Fz : Finset Lifetime, (∀ a ∈ Fz, a ∈ Ω.hidden → a ∈ Env.prot Γ Ω) →
     Env.OuterProtForms D Δ Γ Ω → Env.OuterStructViews_m146D Γ Ω →
     Env.CurAnchHard_m205B Γ E Ω → Env.OuterMbSyn_m353I Γ Ω → Env.WalkCov_m437A D Δ Γ E Ω →
+    Env.PmbAnchorsHidden Γ Ω → Env.FksViewHidUnprot_m112D D Δ Γ Ω →
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantPending D Δ Γ Ω' ∧
       Env.EndPinPremises D Δ Γ Ω' ∧ Ω'.toBC = Ω.toBC ∧
       Call.FrameTransport Ω.outFrames Ω'.outFrames ∧
@@ -28115,7 +26332,7 @@ theorem end_pins_exit_carry_with {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       hlc Ω₂ hinv₂ hpre₂ (hend.of_toBC (hto₂.trans hto₁)) hdead₂ hod hstar Fz hfz₂
         (by simpa only [Env.consAnonList_nil] using
           (hkh Ω₂ (fun L _ => (hkc₂ L L).outer) hinv₂ hk₂).outerProtForms) hosv₂
-        hcr₂ hmb₂ hcov₂
+        hcr₂ hmb₂ hcov₂ hk₂.pmbAnchorsHidden hE₂.fksViewHidUnprot
     have hfz₃ : ∀ a ∈ Fz, a ∈ Ω₃.hidden → a ∈ Env.prot Γ Ω₃ := fun a ha hh => by
       rw [Env.prot_congr_perm rfl fun p => hanc₃.mem_iff]
       exact hfz₂ a ha (by rwa [hhid₃] at hh)

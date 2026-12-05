@@ -339,25 +339,6 @@ theorem ReorgEnd.destCovG_m466B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset
   have hrg := BC.Ty.ResGood_m504B.down hD (hto ▸ hsub') hwfw hrgT
   exact ⟨⟨A', B', w', hπ, hvt, hw', hΞ ▸ hdg⟩, ⟨A', B', w', hπ, hvt, hw', hΞ ▸ hrg⟩⟩
 
-/-- **The destination region's cover for a subject of the walk's cover** (round m463B; since round
-    m466B the corollary of `ReorgEnd.destCovG_m466B`, which reads the subject's binding only). -/
-theorem ReorgEnd.destCov_m463B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {Ω Ω_f Ω' : Env} {Ω_r : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
-    (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
-      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
-    (hif : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω_f) (hnone : Ω_f.noLifetimeFor (Γ.kill Alpha))
-    (hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω')
-    (hstart : Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden)
-    {E : String → Prop} (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ α : Lifetime)
-    (τ_p_0 τ_p : BC.Ty) (w : Value)
-    (hs : Env.CovSubj_m437A (Γ.endLifetimes Alpha) E Ω'.dropDeadHidden π x root ℓ α₀ α τ_p_0 τ_p w)
-    (hR : ReorgEnd.RelPos_m391A D Δ Γ Alpha Ω π.pos)
-    (hEC : Env.ECDrop_m451A Ω' (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) π) :
-    Env.CovAt_m437A D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω'.dropDeadHidden) root π.projs α τ_p w :=
-  .inr (ReorgEnd.destCovG_m466B (Ω_r := Ω_r) hinv hgroup hchecked hif hnone hmetadata hstart π x
-    root hs.2.2.1 hR hEC).1
-
 end BorrowCheck.LLBCA
 
 end

@@ -70,10 +70,12 @@ theorem Env.PinInvEC_m537.trig_m537 {Γ : BC.LftCtx} {s : Env} {R : Nat → Prop
     fun P₁ e P₂ y hP hy hb => hal P₁ e P₂ y hP ((EnvRead.root_iff_m380A hl).mp hy)
       (hb.mono fun η h => hH α₀ η h)⟩
 
-/-- **The UNRESTRICTED trigger cover at the post-phase walk's start** (round m620A: the proof of
-    round m466B's `ReorgEnd.walkStartTrig_m466B`, which never read the IFR premise; m614I, m616C
-    task 3). -/
-theorem ReorgEnd.walkStartTrigAll_m620A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+/-- **G_vis (and R_vis) at EVERY trigger-class subject at the post-phase walk's start** (round m628A,
+    m626I's `walkStartGVisAll`, kernel-checked in `Tests/M626IGCovScratch.lean`): the proof of round
+    m620A's `ReorgEnd.walkStartTrigAll_m620A`, whose `(R) ∨` disjunct was never used — FIX-POS by
+    `Env.trigCovAt_of_rootEndable_m537`, the destination region by `ReorgEnd.destCovG_m466B`, the
+    non-EC relevant branch empty by R-COV (`Env.PinInvEC_m537.trig_m537`). -/
+theorem ReorgEnd.walkStartGVisAll_m628A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω_f Ω' : Env} {Ω_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω_r)
@@ -85,10 +87,12 @@ theorem ReorgEnd.walkStartTrigAll_m620A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha 
     (hfr : Ω.frames = Ω'.dropDeadHidden.frames)
     (hbd : Ω.bindings.map Prod.fst = Ω'.dropDeadHidden.bindings.map Prod.fst)
     (hPin : ReorgEnd.PinIfHard_m447A D Δ Γ Alpha Ω)
-    (hnone : Ω_f.noLifetimeFor (Γ.kill Alpha)) :
-    Env.TrigCovAll_m620A D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden := by
+    (hnone : Ω_f.noLifetimeFor (Γ.kill Alpha))
+    (π : Path) (x : String) (root : Value) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty)
+    (w : Value) (hs : Env.TrigSubj_m466B (Γ.endLifetimes Alpha) Ω'.dropDeadHidden π x root ℓ α₀ α
+      τ_p_0 τ_p w) :
+    Env.TrigCovAt_m466B D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω'.dropDeadHidden) root π.projs := by
   classical
-  rintro π x root ℓ α₀ α τ_p_0 τ_p w hs
   have hs₀ := hs
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
@@ -137,12 +141,12 @@ theorem ReorgEnd.walkStartTrigAll_m620A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha 
     have hE := BC.endableUnhctx_of_hiddenWfEnd_m462I (Δ := Δ) hD hhw _ hfree hwv hbc
     have hendr := Env.endableEntryPos_m459I hD hend
       ((Env.toBC_dropDeadHidden Ω').trans hto) (Env.curFrame_binders_m463B hfr hbd) h0 hE hwv h1
-    exact .inr (Env.trigCovAt_of_rootEndable_m537 hwfs hhws hget hendr _)
+    exact Env.trigCovAt_of_rootEndable_m537 hwfs hhws hget hendr _
   · /- a relevant position: the pinning invariant -/
     have hR : ReorgEnd.RelPos_m391A D Δ Γ Alpha Ω π.pos := ⟨hpΩ, x, v, h0, hv⟩
     by_cases hEC : Env.ECDrop_m451A Ω' (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) π
-    · exact .inr (ReorgEnd.destCovG_m466B (Ω_r := Ω_r) hinv hgroup hchecked hif hnone hmetadata
-        hstart π x root hget hR hEC)
+    · exact ReorgEnd.destCovG_m466B (Ω_r := Ω_r) hinv hgroup hchecked hif hnone hmetadata
+        hstart π x root hget hR hEC
     · /- round m537A (R-COV P3–P4): the V1 clauses at the relevant roots, carried along the End
          run (`Env.endRunPlainR_m537`), leave no pinnable subject outside the entry cover at the
          run's exit (`Env.SynPlainR_m537.pinInvEC_m537`), nor after the metadata End and the
@@ -172,6 +176,51 @@ theorem ReorgEnd.walkStartTrigAll_m620A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha 
         (fun a ha hnp => hg₀ a (hhid a ha) fun hp =>
           hnp (Env.protKill_exit_m194I hbatch hchecked hmetadata (List.Perm.refl _) hp))
         (fun α₀ η h => h.imp_right fun hm => hcs α₀ hm) hs₀ hR) hEC
+
+/-- **The UNRESTRICTED trigger cover at the post-phase walk's start** (round m620A; round m628A: the
+    corollary of `ReorgEnd.walkStartGVisAll_m628A`). -/
+theorem ReorgEnd.walkStartTrigAll_m620A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω_f Ω' : Env} {Ω_r : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω_r)
+    (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
+    (hif : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω_f)
+    (hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω') (hto : Ω'.toBC = Ω_r)
+    (hstart : Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden)
+    (hfr : Ω.frames = Ω'.dropDeadHidden.frames)
+    (hbd : Ω.bindings.map Prod.fst = Ω'.dropDeadHidden.bindings.map Prod.fst)
+    (hPin : ReorgEnd.PinIfHard_m447A D Δ Γ Alpha Ω)
+    (hnone : Ω_f.noLifetimeFor (Γ.kill Alpha)) :
+    Env.TrigCovAll_m620A D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden :=
+  fun π x root ℓ α₀ α τ_p_0 τ_p w hs =>
+    .inr (ReorgEnd.walkStartGVisAll_m628A hinv hgroup hend hchecked hif hmetadata hto hstart hfr hbd
+      hPin hnone π x root ℓ α₀ α τ_p_0 τ_p w hs)
+
+/-- **ESTABLISHMENT of the walk's cover at the post-phase walk's start** (round m628A, P5c-H; m626I's
+    `walkStartCovG`): the widened G_vis-only cover `Env.WalkCov_m437A` for ANY `E` (the class keeps
+    `¬ E x`, which the start never reads) — G_vis of `ReorgEnd.walkStartGVisAll_m628A` at the
+    subject's trigger-class facts. Replaces round m463B's `ReorgEnd.walkStartCov_m463B` (F_M at the
+    relevant roots, `ReorgEnd.destCov_m463B`). -/
+theorem ReorgEnd.walkStartCovG_m628A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω_f Ω' : Env} {Ω_r : BC.Env} (E : String → Prop)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω_r)
+    (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
+    (hif : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω_f)
+    (hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω') (hto : Ω'.toBC = Ω_r)
+    (hstart : Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden)
+    (hfr : Ω.frames = Ω'.dropDeadHidden.frames)
+    (hbd : Ω.bindings.map Prod.fst = Ω'.dropDeadHidden.bindings.map Prod.fst)
+    (hPin : ReorgEnd.PinIfHard_m447A D Δ Γ Alpha Ω)
+    (hnone : Ω_f.noLifetimeFor (Γ.kill Alpha)) :
+    Env.WalkCov_m437A D Δ (Γ.endLifetimes Alpha) E Ω'.dropDeadHidden :=
+  fun π x root ℓ α₀ α τ_p_0 τ_p w hs =>
+    (ReorgEnd.walkStartGVisAll_m628A hinv hgroup hend hchecked hif hmetadata hto hstart hfr hbd
+      hPin hnone π x root ℓ α₀ α τ_p_0 τ_p w
+      ⟨hs.1, hs.2.2.1, hs.2.2.2.1, hs.2.2.2.2.1, hs.2.2.2.2.2.1, hs.2.2.2.2.2.2.1,
+        hs.2.2.2.2.2.2.2.1⟩).1
 
 /-- **The trigger cover at the post-phase walk's start** (round m466B; m463B's
     `ReorgEnd.walkStartCov_m463B` for the class `Env.TrigSubj_m466B`, the destination region by

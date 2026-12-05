@@ -415,11 +415,11 @@ namespace BorrowCheck.LLBCA.Call
 theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (E : String → Prop) (hps : Env.CurAnchPassStable_m207B D Δ Γ E) :
     Env.ExitLiveStepCarryE_m115I D Δ Γ E (fun _ _ => True) := by
-  intro Ω hinv hpre hend hdead hod hstar Fz hfz hopf hosv hca hmb hcov
+  intro Ω hinv hpre hend hdead hod hstar Fz hfz hopf hosv hca hmb hcov hpmb hfvh
   have hadr : Env.ArlDeadRegionProtOn (fun _ => False) Γ Ω :=
     Env.ArlDeadRegionProtOn.of_false fun _ h => h
   obtain ⟨Ω₁, hch, hfr, -, hM⟩ :=
-    Env.exitLiveWalkDR Ω hinv hpre hend hdead hod hstar hadr hfz hopf hosv hca hmb hcov
+    Env.exitLiveWalkDR Ω hinv hpre hend hdead hod hstar hadr hfz hopf hosv hca hmb hcov hpmb hfvh
   obtain ⟨hr, hinv₁, hpre₁, hto, hft, hhid, hanc, hvar, hom⟩ :=
     Env.exitCascade_simInvariantPending hch hinv hpre hfr
   have hD := hinv.core.wellFormedAndLive.declsWf
@@ -763,7 +763,7 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   · -- RC-X (round m613B): the composite RC write's carries (`ExitRCCarry613.lean`), then, when it
     -- left a dead borrow rather than lowering a count, the PIN of that borrow
     obtain ⟨i, x, root, out, Q, e, K, K', c, c', hw, hga, rfl, hrl₃, hom₃, hprog⟩ := hrc
-    obtain ⟨hr₃, hinv₃, hpre₃, hto₃, hft₃, hhid₃, hanc₃, hvar₃, hk₃, -, hkc₃, -⟩ :=
+    obtain ⟨hr₃, hinv₃, hpre₃, hto₃, hft₃, hhid₃, hanc₃, hvar₃, hk₃, hkc₃, -⟩ :=
       hw.facts hinv₁ hpre₁
     have hctx₃ : Env.hctx Γ (Ω₁.update i out) = Env.hctx Γ Ω₁ :=
       Env.hctx_congr (fun x => by rw [hhid₃]) fun p => by rw [hanc₃]

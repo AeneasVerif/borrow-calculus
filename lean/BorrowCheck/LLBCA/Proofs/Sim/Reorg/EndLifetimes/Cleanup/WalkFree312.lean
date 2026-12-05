@@ -171,13 +171,14 @@ theorem Env.PostWalkStep.trackedFree_m312A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (h : Env.PostWalkStep D Δ Γ Tr Ω Ω')
     {L Φ : Nat → Finset Lifetime} (hTF : Env.TrackedFree_m312A D L Φ Ω) :
     Env.TrackedFree_m312A D L Φ Ω' := by
-  rcases h with hW | hDR | hAL | hAW | hRD | hFF
+  rcases h with hW | hDR | hAL | hAW | hRD | hFF | hRC
   · exact hW.trackedFree_m312A hTF
   · exact hDR.trackedFree_m312A hTF
   · exact hAL.trackedFree_m312A hTF
   · exact hTF.of_outFrames_eq hAW.outFrames_eq
   · exact hTF.of_outFrames_eq hRD.outFrames_eq
   · exact hTF.of_outFrames_eq hFF.outFrames_eq
+  · exact hTF.of_outFrames_eq hRC.outFrames_eq
 
 /-- **The fact along a run of the post-phase walk** (every family). -/
 theorem Env.TrackedFree_m312A.postWalk_m312A {Δ : TyVarCtx} {Γ : BC.LftCtx}

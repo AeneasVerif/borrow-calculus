@@ -47,8 +47,8 @@ variable {D : BC.DeclCtx}
     reserved loans are kept (`Value.ACKept`, `Value.ResKept`), its variables are the old content's
     (`RC608.VarO`); (CF) holds at `Q ++ [e]`; the new content is an LLBCα subtype of the old one
     (`subC`, round m617B). The END gates: J-LEAF (`jleaf`: `Env.FksAt` at the target at every
-    mutable borrow of `c'`), F‴ₕ of `c'` (`fvh`), the walk's cover at `c'`'s subjects (`cov`) and
-    the dead-region protection (`adr`, read only by the unreached `Env.exitLiveCascade`). Round
+    mutable borrow of `c'`), F‴ₕ of `c'` (`fvh`), the walk's cover at `c'`'s subjects (`cov`) (round
+    m628A: the former gate `adr`, read only by the deleted `Env.exitLiveCascade`, is gone). Round
     m617B: m613B's gates on the pinned contents' anchors, the φ-folds and `rb_hidden_eq` are no
     longer gates — they follow from `subC` (`Value.PmbAnchorsHidden.subtype`, `Subtype.phiOk`,
     `Value.RbEqOn.subtype`). -/
@@ -87,8 +87,7 @@ structure Env.ExitRCWrite_m613B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx
   cov : ∀ (U : PathElems) (ℓ : LoanId) (β₀ α : Lifetime) (σ_0 σ : BC.Ty) (u : Value),
     Read c' U (.mutBorrow ℓ β₀ (some α) σ_0 σ u) → β₀ ∈ Ω.hidden → β₀ ∉ Env.prot Γ Ω →
     α ∈ Ω.hidden → α ∉ Env.prot Γ Ω →
-    Env.CovAt_m437A D Δ (Env.hctx Γ Ω) out ((Q ++ [e]) ++ U) α σ u
-  adr : ∀ S, Env.ArlDeadRegionProtOn S Γ Ω → Env.ArlDeadRegionProtOn S Γ (Ω.update i out)
+    Env.CovAt_m437A D Δ (Env.hctx Γ Ω) out ((Q ++ [e]) ++ U)
 
 namespace Env.ExitRCWrite_m613B
 
@@ -374,7 +373,7 @@ theorem exitKit (h : Env.ExitRCWrite_m613B D Δ Γ Ω i x root out Q e K K' c c'
     `Env.ExitHideNormStep_m599B.facts`): the Reorg-Subtype, the FKS-free core
     (`Env.RetargetFacts.updateCur`), FKS v2 by J-LEAF (`Env.FrozenKillStepsHeld2.rcWrite_m613B`),
     the pin premises (`Env.EndPinPremises.containerWrite`), the variable payloads, the End-exit
-    kit, the dead-region protection (gate), the outer frames untouched. -/
+    kit, the outer frames untouched. -/
 theorem facts (hinv : Env.SimInvariantPending D Δ Γ Ω) (hpre : Env.EndPinPremises D Δ Γ Ω)
     (h : Env.ExitRCWrite_m613B D Δ Γ Ω i x root out Q e K K' c c') :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariantPending D Δ Γ (Ω.update i out) ∧
@@ -384,7 +383,6 @@ theorem facts (hinv : Env.SimInvariantPending D Δ Γ Ω) (hpre : Env.EndPinPrem
       (∀ {ρ : Path} {name : String} {w : Value},
         EnvRead (Ω.update i out) ρ (.var name w) → ∃ ρ', EnvRead Ω ρ' (.var name w)) ∧
       (Env.ExitKit D Δ Γ Ω → Env.ExitKit D Δ Γ (Ω.update i out)) ∧
-      (∀ S, Env.ArlDeadRegionProtOn S Γ Ω → Env.ArlDeadRegionProtOn S Γ (Ω.update i out)) ∧
       (∀ L Φ : Nat → Finset Lifetime,
         Call.Env.KillCarry D Δ L Φ Γ Ω Γ (Ω.update i out)) ∧
       ∀ L Φ : Nat → Finset Lifetime,
@@ -406,7 +404,7 @@ theorem facts (hinv : Env.SimInvariantPending D Δ Γ Ω) (hpre : Env.EndPinPrem
   refine ⟨hr, hcore.toPending hres₁.1.v1 (.ofReal hres₁),
     hpre.containerWrite h.get h.readK h.writeK h.toBC (fun e' => h.ct'.visibleChildAt_none e') hh ha,
     Env.toBC_update_of_toBC hl hto', Call.FrameTransport.of_outFrames_eq hout, hh, ha,
-    fun hx => h.var_back hx, fun hk => h.exitKit hk hK, h.adr,
+    fun hx => h.var_back hx, fun hk => h.exitKit hk hK,
     fun L Φ => Call.Env.KillCarry.of_outFrames_eq hout (fun a h' => by rwa [hh] at h')
       (fun p hp => by rwa [ha]),
     fun L Φ hP3 => hP3.update_cur_m453B h.get h.cur⟩

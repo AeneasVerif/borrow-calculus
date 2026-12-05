@@ -41,6 +41,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.SlotInvEnd374
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RDepth342
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.P3DClose427
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrigCovStart466
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalkRC625
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
 import all BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.FksExit
 
@@ -1080,7 +1081,7 @@ theorem Env.KillStepsCarryQ.dropDeadHidden_m40w3 {D : BC.DeclCtx} {Δ : TyVarCtx
     clause `outer_mb_syn` (`Env.OuterMbSyn_m353I`) at the pass's entry, a premise (it gives
     `sim_inv`'s field `outerMbSyn`; the pass carries it, `Call/Frame/OuterMbSynExit367B.lean`). Round
     m463B (`reports/bc3-wB-m463.md`): the walk's cover (`Env.WalkCov_m437A`) at the pass's entry, a
-    premise: B8 builds it at the walk's start (`ReorgEnd.walkStartCov_m463B`) and carries it along
+    premise: B8 builds it at the walk's start (round m628A: `ReorgEnd.walkStartCovG_m628A`) and carries it along
     the walk (`Env.WalkCov_m437A.postWalkStep_m463B`); before, the row `covRest` at the pass. -/
 def Env.EndPinsExitCarry (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (F : Finset Lifetime)
     (Γ : BC.LftCtx) (E : String → Prop) : Prop :=
@@ -1399,67 +1400,28 @@ theorem reorganization_endLifetimes_caller_framed_of
       Ω₁.curFrame.bindings.length = Ω.curFrame.bindings.length := fun _ hreach =>
     Env.curLen_walkState_m386B hinv hgroup (Env.endHardShrBorrows_shr hdeadΞ Ω)
       hchecked hmetadata hw'.loanUnique hreach
-  /- round m396B (R-DP of `reports/bc3-wI-m390.md`): F‴ₕ at every walk state, read by the walk's
-     dispatch (DP-CH, `Env.trigKillView_m396B`); the carry of `hLKW` below, by induction on the reach -/
-  have hFvW : ∀ Ω₁, Relation.ReflTransGen (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
-        (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k)) Ω'.dropDeadHidden Ω₁ →
-      Env.FksViewHidUnprot_m112D D Δ (Γ.endLifetimes Alpha) Ω₁ := by
-    intro Ω₁ hreach
-    have key : Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) Ω₁ ∧
-        Env.FrozenKillStepsPreWrap D Δ (Γ.endLifetimes Alpha) Ω₁ ∧
-        Env.FksViewHidUnprot_m112D D Δ (Γ.endLifetimes Alpha) Ω₁ := by
-      induction hreach with
-      | refl => exact ⟨hstart.1, hstart.2, ReorgEnd.fksVH_walkStart_m303I hinv
-          (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif hG19 hmetadata
-          hi.sourceAt_endableRoots_batch (fun hm he => Env.mem_endableRootPos hm he) (fun _ h => h)⟩
-      | tail _ hs ih =>
-          obtain ⟨hc₀, hf₀, hv₀⟩ := ih
-          obtain ⟨-, hc₁, hf₁, -⟩ := hs.carry hc₀ hf₀
-          exact ⟨hc₁, hf₁, hv₀.postWalkStep_m303I hc₀ hf₀ hs⟩
-    exact key.2.2
-  /- round m409B (DG-thread of `reports/bc3-wI-m403.md`): DEAD-GOOD at every walk state — the End's
-     BC image at the endable entry roots (every root at the regular End), the walk keeping the
-     image; read by the walk's dispatch (the dead-node case of row `candidateT_m206C`) -/
-  have hDgW : ∀ Ω₁, Relation.ReflTransGen (Env.PostWalkStep D Δ (Γ.endLifetimes Alpha)
-        (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k)) Ω'.dropDeadHidden Ω₁ →
-      Env.DeadGoodW_m403I D Δ Γ Alpha Ω Ω₁ := fun _ hreach =>
-    Env.ExitEndable.of_endableEntryRoots hinv hend
-      ((Env.postWalk_carry hreach hstart.1 hstart.2).2.2.2.1.trans
-        ((Env.toBC_dropDeadHidden Ω').trans hto'))
-  /- round m466B (`reports/bc3-wB-m466.md`): the trigger cover at every state reached by ORDERED walk
-     steps — at the walk's start (`ReorgEnd.walkStartTrig_m466B`: m463B's walk-start cover for the
-     wider class of the trigger cover) and along every ordered step
-     (`Env.TrigCov_m466B.ordStep`); read by the walk's dispatch (the dead-node case of row
-     `candidateT_m206C`) -/
-  have htcW : ∀ Ω₁, Relation.ReflTransGen (Env.OrdStep_m466B D Δ (Γ.endLifetimes Alpha)
-        (fun k a => a ∈ Γ.frozen ∧ a ∉ Φ k)) Ω'.dropDeadHidden Ω₁ →
-      Env.TrigCov_m466B D Δ (Γ.endLifetimes Alpha) Ω₁ := by
-    have hshape : Env.Shape_m49w3 Ω Ω'.dropDeadHidden :=
-      (((Env.endHardShrBorrows_shr hdeadΞ Ω).shape_m49w3.trans
-        hchecked.toReorgEnd.shape_m49w3).trans hmetadata.shape_m49w3).trans
-        (Env.dropDeadHidden_shape_m49w3 Ω')
-    intro Ω₁ hreach
-    have key : Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) Ω₁ ∧
-        Env.FrozenKillStepsPreWrap D Δ (Γ.endLifetimes Alpha) Ω₁ ∧
-        Env.TrigCov_m466B D Δ (Γ.endLifetimes Alpha) Ω₁ := by
-      induction hreach with
-      | refl => exact ⟨hstart.1, hstart.2, ReorgEnd.walkStartTrig_m466B hinv hgroup hend hchecked
-          hif hmetadata hto' hstart.1 hshape.1 hshape.2 hPin hnone⟩
-      | tail _ hs ih =>
-          obtain ⟨hc₀, hf₀, ht₀⟩ := ih
-          obtain ⟨-, hc₁, hf₁, -⟩ := hs.1.carry hc₀ hf₀
-          exact ⟨hc₁, hf₁, ht₀.ordStep hs⟩
-    exact key.2.2
+  /- round m625A (`reports/bc3-wA-m625.md`): the walk is by RC-W (`Env.postPhaseWalk_kit_m625A`); it
+     reads the UNRESTRICTED trigger cover at its start (`ReorgEnd.walkStartTrigAll_m620A`) and the
+     rest of the End-exit kit at its start (`Env.ExitKitRest.endPhase`); the former walk-state
+     hypotheses F‴ₕ, DEAD-GOOD and the ordered-step cover (read only by the deleted dispatch) are
+     dropped -/
+  have hshape : Env.Shape_m49w3 Ω Ω'.dropDeadHidden :=
+    (((Env.endHardShrBorrows_shr hdeadΞ Ω).shape_m49w3.trans
+      hchecked.toReorgEnd.shape_m49w3).trans hmetadata.shape_m49w3).trans
+      (Env.dropDeadHidden_shape_m49w3 Ω')
+  have htc₀ : Env.TrigCovAll_m620A D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden :=
+    ReorgEnd.walkStartTrigAll_m620A hinv hgroup hend hchecked hif hmetadata hto' hstart.1 hshape.1
+      hshape.2 hPin hnone
+  have hkr₀ : Env.ExitKitRest D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden :=
+    Env.ExitKitRest.endPhase hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hmetadata
   obtain ⟨Ω_w, hdrop, hpend, hbc, hvw, hpreW, hwft, hwh, hwa, hnl, hkit⟩ :=
-    Env.postPhaseWalk_kit hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif hG19 hPin hmetadata hw'
-      hd' hc' hacyc' hhw' hf' hA' hp' hpl' horc' hac' hvf' hgroup
+    Env.postPhaseWalk_kit_m625A hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked hif hG19 hPin
+      hmetadata hw' hd' hc' hacyc' hhw' hf' hA' hp' hpl' horc' hac' hvf' hgroup
       (by simpa only [Env.consAnonList_nil] using hinv.loansLandedOuter) hΓW
       hi.sourceAt_endableRoots_batch (fun hm he => Env.mem_endableRootPos hm he) (fun _ h => h)
-      hUW hMbW hSbW hLenW hFvW hDgW htcW
+      hUW hMbW hSbW hLenW htc₀ hkr₀
   have hkw : Env.ExitKit D Δ (Γ.endLifetimes Alpha) Ω_w :=
-    (hkit _ ((Env.ExitKitRest.walkStable Δ _).toAt_m139A _)
-      (Env.ExitKitRest.endPhase hinv (Env.endHardShrBorrows_shr hdeadΞ Ω) hchecked
-        hmetadata)).toExitKit
+    (hkit _ ((Env.ExitKitRest.walkStable Δ _).toAt_m139A _) hkr₀).toExitKit
   /- round m139A (`reports/m138D-part-C.md` C2–C3): the walk's kill carry for a family `L`
      tracked against `Φ'`, at the walk's own gate tied to it (`hTr`), without P3-X
      (`Env.PostWalkStep.walkCarry_m163B`; round m191A: the row `Env.WalkOpen.walkCarry_m139A` owes
@@ -1750,10 +1712,10 @@ theorem reorganization_endLifetimes_caller_framed_of
       (Env.endHardShrBorrows_shr (Γ := Env.hctx (Γ.kill Alpha) Ω)
         (fun _ hα => BC.LftDead.dead rfl hα) Ω)).trans hchecked.toReorgEnd) a).mp ha
   /- round m463B (`reports/bc3-wB-m463.md`): **the walk's cover at the exit pass's entry**, built at
-     the walk's start (`ReorgEnd.walkStartCov_m463B`: FIX-POS — an endable entry root's End image is
-     a visible dead-good root — and the pinning invariant at a relevant position, whose
-     destination region is a visible dead-good node, `ReorgEnd.destCov_m463B`; the row `covRest`
-     is deleted) and carried along the walk step by step (`Env.WalkCov_m437A.postWalkStep_m463B`) -/
+     the walk's start and carried along the walk step by step (`Env.WalkCov_m437A.postWalkStep_m463B`).
+     Round m628A (P5c-H): the widened G_vis-only cover, established by
+     `ReorgEnd.walkStartCovG_m628A` (G_vis at every trigger-class subject:
+     `ReorgEnd.walkStartGVisAll_m628A`) -/
   have hcovW : Env.WalkCov_m437A D Δ (Γ.endLifetimes Alpha)
       (fun x => ∀ v, (BC.Binder.named x, v) ∈ Ω.curFrame.bindings → v.Endable D Δ (Γ.kill Alpha))
       Ω_w := by
@@ -1772,9 +1734,8 @@ theorem reorganization_endLifetimes_caller_framed_of
         obtain ⟨-, hc₁, hf₁, -, hh₁, ha₁, -⟩ := hs.carry hc₀ hf₀
         exact ⟨hc₁, hf₁, hv₀.postWalkStep_m463B hs (fun a => by rw [hh₁])
           (fun p => by rw [ha₁])⟩)
-      ⟨hstart.1, hstart.2, ReorgEnd.walkStartCov_m463B hinv hgroup hend hchecked hif hmetadata hto'
-        hstart.1 hshape.1 hshape.2 hPin
-        (ReorgEnd.destCov_m463B hinv hgroup hchecked hif hnone hmetadata hstart.1)⟩
+      ⟨hstart.1, hstart.2, ReorgEnd.walkStartCovG_m628A _ hinv hgroup hend hchecked hif hmetadata
+        hto' hstart.1 hshape.1 hshape.2 hPin hnone⟩
     exact hK.2.2
   obtain ⟨Ω₁, hpins, hsim, hto₁, hout₁, hhid₁, hv₁, hkc₁, -, hanc₁, htuN₁, hrf₁, hS₁⟩ :=
     hX _ Ω_w hpend

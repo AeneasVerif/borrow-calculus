@@ -29,7 +29,7 @@ theorem Env.PostWalkStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     Env.CurAnchHard_m205B Γ E Ω' := by
   obtain ⟨-, -, -, -, -, ha, -⟩ := Env.PostWalkStep.carry hinv hfks hs
   have hanc : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [ha]
-  rcases hs with hW | hDR | hAL | hAW | hRD | hFF
+  rcases hs with hW | hDR | hAL | hAW | hRD | hFF | hRC
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, -,
       -, -, -, -, -, -, -, hwK, rfl, -⟩ := hW
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -64,5 +64,14 @@ theorem Env.PostWalkStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl)
       Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc
+  · /- round m620A: an RC-W step keeps part `mb` of the peeled per-root form at its root (its
+       conjunct, at `Γ.live ∪ prot(Γ, Ω)`; round m625A: the weakened form, ANCH-N) -/
+    obtain ⟨i, x, root, out, hget, hA, rfl⟩ := hRC.anchData
+    refine h.update_m211B (Env.prot_congr_perm rfl fun p => (hanc p).symm).subset
+      fun x' root' hget' hroot => ?_
+    have hlt : i < Ω.curFrame.bindings.length := (List.getElem?_eq_some_iff.mp hget').1
+    rw [Env.curFrame_bindings_getElem? hlt, hget] at hget'
+    obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hget')
+    exact hA hroot
 
 end BorrowCheck.LLBCA

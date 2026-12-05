@@ -2530,12 +2530,13 @@ end Env.PostWalkStepRD_m385I
     `Env.FoldDeadRightAt.carry_m17w3`; an AWc step (round m332A; AWc since m423B) by
     `Env.PostWalkStepAWc_m419I.carry`; a RAISE-DR step (round m391A) by
     `Env.PostWalkStepRD_m385I.carry`; an FF-NORM step (round m605B) by
-    `Env.PostWalkStepFF_m605B.carry`. -/
+    `Env.PostWalkStepFF_m605B.carry`; an RC-W step (round m620A) by its carry conjunct
+    (`Env.PostWalkStepRC_m620A.carry`). -/
 theorem Env.PostWalkStep.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
     {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.PostWalkStep D Δ Γ Tr Ω Ω') :
     Env.PostWalkCarry D Δ Γ Ω Ω' := by
-  rcases h with h | ⟨i, hfd, hG⟩ | h | h | h | h
+  rcases h with h | ⟨i, hfd, hG⟩ | h | h | h | h | h
   rotate_left
   · exact hfd.carry_m17w3 hinv hfks hG
   · exact h.carry hinv hfks
@@ -2543,6 +2544,8 @@ theorem Env.PostWalkStep.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Li
   · exact h.carry hinv hfks
   · /- round m605B: FF-NORM -/
     exact h.carry hinv hfks
+  · /- round m620A: RC-W, its own carry conjunct -/
+    exact h.carry
   rcases h.kinds with hB | hV | hC | hR | hA
   · exact hB.carry hinv hfks
   · exact hV.carry hinv hfks

@@ -1167,10 +1167,10 @@ theorem Env.PostWalkStepAWc_m419I.memberBack_m471B {D : BC.DeclCtx} {Δ : TyVarC
     all over its fold; it keeps the cover by `Env.PostWalkStepFF_m605B.trigCov_m605B` instead. -/
 theorem Env.PostWalkStep.memberBack_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω')
-    (hnf : ¬ Env.PostWalkStepFF_m605B D Δ Γ Ω Ω')
+    (hnf : ¬ Env.PostWalkStepFF_m605B D Δ Γ Ω Ω') (hnr : ¬ Env.PostWalkStepRC_m620A D Δ Γ Ω Ω')
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hanc : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
     ∃ (i : Nat) (Q Pc : PathElems), Env.MemberBack_m471B D Δ Γ Ω Ω' i Q Pc := by
-  rcases hs with hW | hDR | hAL | hAWc | hRD | hFF
+  rcases hs with hW | hDR | hAL | hAWc | hRD | hFF | hRC
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, hfs, hrK,
       hrw, hg, -, -, -, -, -, -, hwr, rfl, -⟩ := hW
     exact ⟨i, Q, P, Env.memberBack_anchor_m471B hget hfs hrK hwr (by simp [Value.toBC])
@@ -1217,6 +1217,7 @@ theorem Env.PostWalkStep.memberBack_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
         rw [he] at h0
         cases h0) hhid hanc⟩
   · exact absurd hFF hnf
+  · exact absurd hRC hnr
 
 /-- **A located walk step at a safe location is ordered** (round m471B). -/
 theorem Env.OrdStep_m466B.of_located_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -1250,11 +1251,15 @@ theorem Env.PostWalkStep.ordStep_of_fksRW_m471B {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω')
     (hff : Env.PostWalkStepFF_m605B D Δ Γ Ω Ω' →
       Env.TrigCov_m466B D Δ Γ Ω → Env.TrigCov_m466B D Δ Γ Ω')
+    (hrc : Env.PostWalkStepRC_m620A D Δ Γ Ω Ω' →
+      Env.TrigCov_m466B D Δ Γ Ω → Env.TrigCov_m466B D Δ Γ Ω')
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hanc : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
     Env.OrdStep_m466B D Δ Γ Tr Ω Ω' := by
   by_cases hnf : Env.PostWalkStepFF_m605B D Δ Γ Ω Ω'
   · exact ⟨hs, hff hnf⟩
-  obtain ⟨i, Q, Pc, hm⟩ := hs.memberBack_m471B hnf hhid hanc
+  by_cases hnr : Env.PostWalkStepRC_m620A D Δ Γ Ω Ω'
+  · exact ⟨hs, hrc hnr⟩
+  obtain ⟨i, Q, Pc, hm⟩ := hs.memberBack_m471B hnf hnr hhid hanc
   exact Env.OrdStep_m466B.of_located_m471B hs hm (Env.CrossSafe_m471B.of_fksRW_m471B hf i Q Pc)
     hhid hanc
 

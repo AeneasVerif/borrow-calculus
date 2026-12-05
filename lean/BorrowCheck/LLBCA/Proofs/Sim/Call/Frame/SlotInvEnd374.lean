@@ -1218,7 +1218,7 @@ theorem Env.SlotInv_m374A.postWalkStep_m374A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω₀ Ω Ω' : Env} (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω')
     (h : Env.SlotInv_m374A (Value.SlotInvG_m374A Value.OldW_m374A) Ω₀ Ω) :
     Env.SlotInv_m374A (Value.SlotInvG_m374A Value.OldW_m374A) Ω₀ Ω' := by
-  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW | hRD | hFF
+  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW | hRD | hFF | hRC
   · obtain ⟨i, out, hi, rfl⟩ := hW.cur_m364A
     exact h.cur_m374A hi
   · exact h.foldDeadRight_m374A hfd
@@ -1229,6 +1229,8 @@ theorem Env.SlotInv_m374A.postWalkStep_m374A {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · obtain ⟨i, x, root, out, -, hi, -, rfl⟩ := hRD.rootData
     exact h.cur_m374A hi
   · obtain ⟨i, out, hi, rfl⟩ := hFF.update
+    exact h.cur_m374A hi
+  · obtain ⟨i, out, hi, rfl⟩ := hRC.update
     exact h.cur_m374A hi
 
 /-- The walk-level slot invariant along the post-phase walk. -/

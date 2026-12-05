@@ -424,13 +424,14 @@ theorem Env.PostWalkStep.rSource_m297A {k : Nat} {Γ : BC.LftCtx} {Tr : Nat → 
     (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω') :
     Env.RSource_m297A D Δ k Sel Γ Ω Ω' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := hs.carry hinv hfks
-  rcases hs with hW | hDR | hAL | hAW | hRD | hFF
+  rcases hs with hW | hDR | hAL | hAW | hRD | hFF | hRC
   · exact hW.rSource_m297A hmu hh ha
   · exact hDR.rSource_m297A hselDR hh ha
   · exact hAL.rSource_m297A hmu hh ha
   · exact hAW.rSource_m332A hh ha
   · exact hRD.rSource_m391A hh ha
   · exact hFF.rSource_m605B hh ha
+  · exact hRC.rSource_m620A hh ha
 
 
 /-- **The gated reach-tracked forms across a step of the post-phase walk** (round m297A): the

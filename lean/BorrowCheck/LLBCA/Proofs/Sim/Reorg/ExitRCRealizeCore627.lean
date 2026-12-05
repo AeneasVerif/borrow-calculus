@@ -12,8 +12,7 @@ The part of `ExitRCRealize613.lean` that does not read `ExitLive` (RC-SPLIT, `re
 `RC613.wfTarget`, `RC613.targetFacts_m617B`, `RC613.realizeA` / `RC613.realizeF` (the exact
 realization at a current-frame container, every non-gate field of `Env.ExitRCWrite_m613B`), the END
 gates `Env.ExitRCGates_m613B`, `RC617.actStored_deadGood`, `RC617.actStored_actSet`,
-`Value.RcNorm_m617B` / `.solo`, `Value.RcVis_m617B` / `.norm`,
-`Env.ArlDeadRegionProtOn.rcWrite_m617B`. Below `ExitLive`. Names unchanged. Proof-only.
+`Value.RcNorm_m617B` / `.solo`, `Value.RcVis_m617B` / `.norm`. Below `ExitLive`. Names unchanged. Proof-only.
 -/
 
 @[expose] public section
@@ -246,8 +245,7 @@ structure Env.ExitRCGates_m613B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx
   cov : ∀ (U : PathElems) (ℓ : LoanId) (β₀ α : Lifetime) (σ_0 σ : BC.Ty) (u : Value),
     Read c' U (.mutBorrow ℓ β₀ (some α) σ_0 σ u) → β₀ ∈ Ω.hidden → β₀ ∉ Env.prot Γ Ω →
     α ∈ Ω.hidden → α ∉ Env.prot Γ Ω →
-    Env.CovAt_m437A D Δ (Env.hctx Γ Ω) out ((Q ++ [e]) ++ U) α σ u
-  adr : ∀ S, Env.ArlDeadRegionProtOn S Γ Ω → Env.ArlDeadRegionProtOn S Γ (Ω.update i out)
+    Env.CovAt_m437A D Δ (Env.hctx Γ Ω) out ((Q ++ [e]) ++ U)
 
 /-! ## Round m617B: the image full form from the dead-good stored type (m611C's C4) and the normal gate
 
@@ -374,83 +372,6 @@ theorem Value.RcVis_m617B.norm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rcases (Env.hctx_live_mem_iff Γ Ω y).mp (BC.LftValid_some.mp hyv) with hyl | hyh
       · exact hp (Env.prot_of_liveLe hhw hyl hh hle)
       · exact hX y hyh hyκ
-
-/-- **`Env.ArlDeadRegionProtOn` across a write at an invisible position** (round m617B; the twin of
-    `Env.ArlDeadRegionProtOn.of_write` for a new node that may hold mutable borrows): the activated
-    reserved loan is visible, so not at or below the written position; a subject borrow at or below
-    it is a borrow of the new node, which `hsub` protects; any other one is read back with the same
-    signature (crossed above: `Write.cons_inv_mutBorrow`), its pin path going back across the
-    write. -/
-theorem Env.ArlDeadRegionProtOn.rcWrite_m617B {S : String → Prop} {K : BC.LftCtx} {Ω Ω' : Env}
-    {π : Path} {old nt : Value} (h : Env.ArlDeadRegionProtOn S K Ω) (hr : EnvRead Ω π old)
-    (hw : EnvWrite Ω π nt Ω')
-    (hnv : ∀ v, Ω'.lookup π.pos = some v → ¬ v.VisibleAlong π.projs)
-    (hsub : ∀ (U : PathElems) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
-      Read nt U (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) → α₀ ∈ Ω.hidden → α₀ ∈ Env.prot K Ω)
-    (hK : Env.hctx K Ω' = Env.hctx K Ω) (hhid : Ω'.hidden = Ω.hidden)
-    (hP : Env.prot K Ω' = Env.prot K Ω) : Env.ArlDeadRegionProtOn S K Ω' := by
-  intro i x root' Q R a τ_p₁ τ_c₁ β τ_f c ℓ α₀ α τ_p_0 τ_p w b τ'_p τ'_c hi hget hSx hvis hrK hrM
-    hpa hst hb hh
-  rw [hP]
-  rw [hK] at hb
-  rw [hhid] at hh
-  have hnv' := hnv
-  obtain ⟨hl, hwr, hΩ⟩ := hw
-  rename_i root₀ out
-  subst hΩ
-  obtain ⟨⟨b₀, r₀⟩, hget₀, hr₀e⟩ := Option.map_eq_some_iff.mp hl
-  change r₀ = root₀ at hr₀e
-  subst hr₀e
-  have hlen := Env.curFrame_bindings_length_update Ω π.pos out
-  rw [hlen] at hi
-  have hbind := Env.bindings_update Ω π.pos out hget₀
-  rw [hbind] at hget
-  by_cases hpos : i = π.pos
-  · subst hpos
-    rw [List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget₀).1] at hget
-    simp only [Option.some.injEq, Prod.mk.injEq] at hget
-    obtain ⟨rfl, rfl⟩ := hget
-    have hro : Read r₀ π.projs old := by
-      cases hr with
-      | base hl' hr' =>
-          rw [hl] at hl'
-          cases hl'
-          exact hr'
-    have hnvo : ¬ out.VisibleAlong π.projs := hnv' out (Env.lookup_update_self hl)
-    have hQ : ∀ U, Q ≠ π.projs ++ U := by
-      intro U hU
-      subst hU
-      exact hnvo ((Read.visibleAlong_append hwr.readback U).mp hvis).1
-    by_cases hext : ∃ U, Q ++ .loan :: .loan :: R = π.projs ++ U
-    · obtain ⟨U, hU⟩ := hext
-      rw [hU] at hrM
-      obtain ⟨m, hm, hmU⟩ := hrM.split
-      obtain rfl := Read.det hm hwr.readback
-      exact hsub U ℓ α₀ α τ_p_0 τ_p w hmU hh
-    have hS : ∀ U, Q ++ .loan :: .loan :: R ≠ π.projs ++ U := fun U hU => hext ⟨U, hU⟩
-    obtain ⟨rK, hrK₀, hrelK⟩ := hwr.read_back_nonext hro hQ hrK
-    obtain ⟨c₀, hc₀⟩ : ∃ c₀, rK = .activatedResLoan a τ_p₁ τ_c₁ β τ_f c₀ := by
-      rcases hrelK with rfl | ⟨T, hT, hwT, -⟩
-      · exact ⟨c, rfl⟩
-      · cases T with
-        | nil => exact (hQ [] (by rw [hT]; simp)).elim
-        | cons e T => exact Write.cons_inv_activatedResLoan hwT
-    subst hc₀
-    obtain ⟨rM, hrM₀, hrelM⟩ := hwr.read_back_nonext hro hS hrM
-    obtain ⟨w₀, hw₀⟩ : ∃ w₀, rM = .mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w₀ := by
-      rcases hrelM with rfl | ⟨T, hT, hwT, -⟩
-      · exact ⟨w, rfl⟩
-      · cases T with
-        | nil => exact (hS [] (by rw [hT]; simp)).elim
-        | cons e T =>
-            obtain ⟨u₀, rfl, -, -⟩ := Write.cons_inv_mutBorrow hwT
-            exact ⟨u₀, rfl⟩
-    subst hw₀
-    exact h π.pos x r₀ Q R a τ_p₁ τ_c₁ β τ_f c₀ ℓ α₀ α τ_p_0 τ_p w₀ b τ'_p τ'_c hi hget₀ hSx
-      ((hwr.visibleAlong_nonext hQ).mp hvis) hrK₀ hrM₀ (hwr.pinAlong_back hpa hS) hst hb hh
-  · rw [List.getElem?_set_ne (Ne.symm hpos)] at hget
-    exact h i x root' Q R a τ_p₁ τ_c₁ β τ_f c ℓ α₀ α τ_p_0 τ_p w b τ'_p τ'_c hi hget hSx hvis hrK
-      hrM hpa hst hb hh
 
 end BorrowCheck.LLBCA
 

@@ -136,7 +136,7 @@ end Env.ExitRCWrite_m613B
 
 /-- **The walk's cover across an RC write** (round m613B; the twin of
     `Env.WalkCov_m437A.hideNormWrite_m599B`). A subject not at or below the written position is
-    the source's with the same content ((CF): no crossed subject), its pin path, pinnability,
+    the source's (round m628A: possibly crossed, keeping its header), its pin path, pinnability,
     invisibility and shape going back across the write; the cover's visible node is above the
     invisible written position (`Env.CovAt_m437A.write_invisible_m590A`). A subject at or below the
     written position is in the new content: the write's gate `cov`. -/
@@ -154,7 +154,7 @@ theorem Env.WalkCov_m437A.rcWrite_m613B {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : St
   have hhid' : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hhid]
   have hanc' : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors := fun p => by rw [hanc]
   intro π x root' ℓ α₀ α τ_p_0 τ_p w₁ hsub
-  obtain ⟨hcur, hnE, hget', hrr, hpa, hal, hα₀, hα₀p, hα, hαp, hnv, harl⟩ := hsub
+  obtain ⟨hcur, hnE, hget', hrr, hpa, hal, hα₀, hα₀p, hα, hαp, hnv⟩ := hsub
   have hP : Env.prot Γ (Ω.update i out) = Env.prot Γ Ω := Env.prot_congr_perm rfl hanc'
   have hch : Env.chain (Ω.update i out) α₀ = Env.chain Ω α₀ :=
     Env.chain_congr_perm hhid' hanc' α₀
@@ -172,7 +172,7 @@ theorem Env.WalkCov_m437A.rcWrite_m613B {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : St
   swap
   · rw [List.getElem?_set_ne (Ne.symm hπi)] at hget'
     exact hcv π x root' ℓ α₀ α τ_p_0 τ_p w₁
-      ⟨hcur', hnE, hget', hrr, hpa, hal, hα₀, hα₀p, hα, hαp, hnv, harl⟩
+      ⟨hcur', hnE, hget', hrr, hpa, hal, hα₀, hα₀p, hα, hαp, hnv⟩
   rw [hπi, List.getElem?_set_self (List.getElem?_eq_some_iff.mp h.get).1] at hget'
   simp only [Option.some.injEq, Prod.mk.injEq, BC.Binder.named.injEq] at hget'
   obtain ⟨rfl, rfl⟩ := hget'
@@ -191,20 +191,19 @@ theorem Env.WalkCov_m437A.rcWrite_m613B {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : St
         | nil => exact (hQ₁ [] (by simp [hWT])).elim
         | cons e₂ T' => exact ((Write.head_cons hwT).1 _).mpr hb
     have hnv₀ : ¬ root.VisibleAlong π.projs := fun hv' => hnv ((hw.visibleAlong_nonext hS).mpr hv')
-    have harl₀ : root.ArlFml_m456A π.projs := Value.arlFml_back_nonext_m456A hw hr hS hpa harl
     obtain ⟨m, hm₀, hrel⟩ := Write.read_back_nonext hw hr hS hrr
     have hpa₀ : root.PinAlong π.projs := hw.pinAlong_back hpa hS
-    obtain rfl : m = .mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w₁ := by
-      rcases hrel with he | ⟨T, hWT, hwT, -⟩
-      · exact he.symm
+    obtain ⟨w, hm₀'⟩ : ∃ w, Read root π.projs (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) := by
+      rcases hrel with rfl | ⟨T, hWT, hwT, -⟩
+      · exact ⟨w₁, hm₀⟩
       · cases T with
         | nil => exact (hS [] (by rw [hWT]; simp)).elim
         | cons e₁ T' =>
-            obtain ⟨w₀, rfl, -, rfl⟩ := Write.cons_inv_mutBorrow hwT
-            exact (Env.CrossNonSubj_m230I.noSubj_m437A h.cf h.get hWT hm₀ hα₀ hα₀p hal₀).elim
-    have hcov := hcv π x₀ root ℓ α₀ α τ_p_0 τ_p w₁
-      ⟨hcur', hnE, hget₀, hm₀, hpa₀, hal₀, hα₀, hα₀p, hα, hαp, hnv₀, harl₀⟩
-    exact hcov.write_invisible_m590A hr hw hnvW
+            obtain ⟨w₀, rfl, -, -⟩ := Write.cons_inv_mutBorrow hwT
+            exact ⟨w₀, hm₀⟩
+    exact (hcv π x₀ root ℓ α₀ α τ_p_0 τ_p w
+      ⟨hcur', hnE, hget₀, hm₀', hpa₀, hal₀, hα₀, hα₀p, hα, hαp, hnv₀⟩).write_invisible_m590A hr hw
+      hnvW
   /- at or below the written position: in the new content, the write's gate -/
   push Not at hS
   obtain ⟨U, hU⟩ := hS
