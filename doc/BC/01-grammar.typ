@@ -106,10 +106,13 @@ The types specific to our system:
   (@sec-bound-lifetimes).
 - #tvariants($Tau$, $#ov($tau$)$, ${C_n #ov($upsilon$), ...}$): set of variants.
   We use this when dropping values: some fields of a variant may have been dropped
-  and thus become invalid, forbidding us from folding the ADT. By having a set
-  of variants type, we can precisely keep track of the dropped fields.
-  Note that we allow the set to be emtpy, in
+  and thus become invalid, forbidding us from folding the ADT: sets of
+  variants allow us to precisely keep track of the dropped fields.
+  Note that we allow the set to be empty, in
   which case the value is actually not constructible (like enumerations with no variants).
+  We represent the set as a partial function $V$ from constructor indices to optional
+  lists of fields, and use the alternative notation #tvariants($Tau$, $#ov($tau$)$, $V$)
+  to refer to this function.
 
 *Static lifetime*: it is straightforward to model the #lstatic lifetime by selecting a lifetime
 identifier that we mark as #lfrozen(lstatic) in the lifetime context for the duration of
