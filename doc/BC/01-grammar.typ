@@ -20,7 +20,7 @@ $
     & #tfnptr($n$, $cal(C)$, $#ov($tau$)$, $tau$) && "function pointer" \
     & #tsymb($s$, $tau_"lit"$) && "symbolic literal" \
     & #tite($s$, $tau$, $tau$) && "conditional type" \
-    & #tvariants($Tau$, $#ov($tau$)$, ${C_n #ov($tau$), ...}$) && "subset of ADT constructors" \
+    & #tvariantsset($Tau$, $#ov($tau$)$, $C_n #ov($tau$), ...$) && "subset of ADT constructors" \
 $
 where:
 $
@@ -104,14 +104,15 @@ The types specific to our system:
 - #tfnptr($n$, $cal(C)$, $#ov($tau$)$, $tau$): function pointer, with input types $#ov($tau$)$ and
   output type $tau$, binding $n$ lifetimes subject to the constraints $cal(C)$
   (@sec-bound-lifetimes).
-- #tvariants($Tau$, $#ov($tau$)$, ${C_n #ov($upsilon$), ...}$): set of variants.
+- #tvariantsset($Tau$, $#ov($tau$)$, $C_n #ov($upsilon$), ...$): set of variants.
   We use this when dropping values: some fields of a variant may have been dropped
   and thus become invalid, forbidding us from folding the ADT: sets of
   variants allow us to precisely keep track of the dropped fields.
   Note that we allow the set to be empty, in
   which case the value is actually not constructible (like enumerations with no variants).
   We represent the set as a partial function $V$ from constructor indices to optional
-  lists of fields, and use the alternative notation #tvariants($Tau$, $#ov($tau$)$, $V$)
+  lists of fields, and use the alternative notation
+  #tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $n$)$)
   to refer to this function.
 
 *Static lifetime*: it is straightforward to model the #lstatic lifetime by selecting a lifetime

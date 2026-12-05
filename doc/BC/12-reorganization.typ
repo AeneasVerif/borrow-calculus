@@ -211,8 +211,8 @@ in $tau$ with $emptyset$.
       $forall n, #ov($upsilon_k$), #ov($upsilon'_k$). quad
         #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) and #vlookup($V'$, $n$) = #psome($#ov($upsilon'_k$)$)
         arrow.r.double forall k. thin #jend($cal(D)$, $Gamma$, $upsilon_k$, $upsilon'_k$)$,
-      $#jend($cal(D)$, $Gamma$, $#tvariants($Tau$, $#ov($tau_j$)$, $V$)$,
-        $#tvariants($Tau$, $#ov($tau'_j$)$, $V'$)$)$,
+      $#jend($cal(D)$, $Gamma$, $#tvariants($Tau$, $#ov($tau_j$)$, $#vlookup($V$, $n$)$)$,
+        $#tvariants($Tau$, $#ov($tau'_j$)$, $#vlookup($V'$, $n$)$)$)$,
     ) $),),
   caption: [BC types: lifetime-ending rules],
 )
@@ -298,7 +298,7 @@ Note that we only explore current types: we do not recurse into promised types
     [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau_0$)$
       #linebreak()
       $quad and #pendable($cal(D)$, $Delta$, $Gamma$, $tau_1$)$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tvariants($Tau$, $#ov($tau$)$, $V$)$)$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $n$)$)$)$],
     [$::=$], [$forall n, #ov($upsilon_k$). thin #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) arrow.r.double$
       #linebreak()
       $quad forall k, #pendable($cal(D)$, $Delta$, $Gamma$, $upsilon_k$)$],

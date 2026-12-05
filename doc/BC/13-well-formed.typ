@@ -60,7 +60,7 @@ $
   &::= #jcompat($cal(D)$, $tau_0$, $tau_1$) and \
   & quad #pwellformed($cal(D)$, $Delta$, $tau_0$)
     and #pwellformed($cal(D)$, $Delta$, $tau_1$) \
-#pwellformed($cal(D)$, $Delta$, $#tvariants($Tau$, $#ov($tau_j$)$, $V$)$) &::=
+#pwellformed($cal(D)$, $Delta$, $#tvariants($Tau$, $#ov($tau_j$)$, $#vlookup($V$, $n$)$)$) &::=
   (forall j. thin #pwellformed($cal(D)$, $Delta$, $tau_j$)) and \
   & quad exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
   & quad quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length") and \

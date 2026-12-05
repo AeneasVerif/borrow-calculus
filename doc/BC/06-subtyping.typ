@@ -388,8 +388,8 @@ $
         and #vlookup($V'$, $n$) = #psome($#ov($upsilon'_k$)$) arrow.r.double
         forall k. thin #jcompat($cal(D)$, $#tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$, $upsilon'_k$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$,
-        $#tvariants($Tau$, $#ov($tau_j$)$, $V$)$,
-        $#tvariants($Tau$, $#ov($tau'_j$)$, $V'$)$)$,
+        $#tvariants($Tau$, $#ov($tau_j$)$, $#vlookup($V$, $n$)$)$,
+        $#tvariants($Tau$, $#ov($tau'_j$)$, $#vlookup($V'$, $n$)$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -400,7 +400,7 @@ $
         quad forall n'. thin n' != n arrow.r.double #vlookup($V$, $n'$) = #pnone$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$,
         $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$,
-        $#tvariants($Tau$, $#ov($tau$)$, $V$)$)$,
+        $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $i$)$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -414,7 +414,7 @@ $
       $#ov($upsilon_k$).#kw("length") = #ov($upsilon'_k$).#kw("length")
         quad forall k. quad #jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $upsilon_k$, $upsilon'_k$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$,
-        $#tvariants($Tau$, $#ov($tau_j$)$, $V$)$,
+        $#tvariants($Tau$, $#ov($tau_j$)$, $#vlookup($V$, $i$)$)$,
         $#tcons($Tau$, $n$, $#ov($tau'_j$)$, $#ov($upsilon'_k$)$)$)$,
     ) $),
     grid.cell(colspan: 2,
@@ -434,7 +434,7 @@ $
         forall k. thin #jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $upsilon_k$,
           $#tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$)$,
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$,
-        $#tvariants($Tau$, $#ov($tau_j$)$, $V$)$,
+        $#tvariants($Tau$, $#ov($tau_j$)$, $#vlookup($V$, $n$)$)$,
         $#tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$)$,
     ) $),
 ),
@@ -1016,7 +1016,7 @@ recursive.
       $forall n, #ov($upsilon_k$). quad #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) arrow.r.double
         forall k. thin #jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $upsilon_k$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#tvariants($Tau$, $#ov($tau$)$, $V$)$)$,
+        $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $n$)$)$)$,
     ) $),),
   caption: [Forgettable rules (definition)],
 )

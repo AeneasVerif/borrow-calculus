@@ -206,7 +206,7 @@
       name: [Compat-Variants-Adt],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #ov($alpha'^?$).#kw("length") = T_(d)."lifetimes".#kw("length") quad tau s.#kw("length") = tau s'.#kw("length")$, $tau s'.#kw("length") = T_(d)."typeVars".#kw("length") quad forall j < tau s.#kw("length"), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$)$, $#ov($V^?$).#kw("length") = T_(d)."constructors".#kw("length") quad sigma = #dsubstparams($T_(d)$, $#ov($alpha'^?$)$, $tau s'$)$, $forall n, forall upsilon s, #vlookup($#ov($V^?$)$, $n$) = upsilon s arrow.r.double upsilon s.#kw("length") = #dcons($T_(d)$, $n$)."fields".#kw("length")$, $& forall n, forall upsilon s, #vlookup($#ov($V^?$)$, $n$) = upsilon s \
   & quad arrow.r.double forall k < upsilon s.#kw("length"), forall "hk"', #jcompat($D$, $upsilon s_(k)$, $#tsubst($sigma$, $#dcons($T_(d)$, $n$)."fields"_(k)$)$)$),
-      $#jcompat($D$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
+      $#jcompat($D$, $#tvariants($T$, $tau s$, $V^?$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
     ) $))
 ],
   caption: [Compatibility rules],
@@ -430,26 +430,26 @@
   & quad arrow.r.double upsilon s'.#kw("length") = #dcons($T_(d)$, $n$)."fields".#kw("length")$, $& forall n, forall upsilon s', #vlookup($#ov($V^?$)$, $n$) = emptyset \
   & quad and #vlookup($#ov($V'^?$)$, $n$) = upsilon s' \
   & quad arrow.r.double forall k < upsilon s'.#kw("length"), forall "hk"', #jcompat($D$, $#tsubst($sigma$, $#dcons($T_(d)$, $n$)."fields"_(k)$)$, $upsilon s'_(k)$)$),
-      $#jmsubtype($D$, $Delta$, $Gamma$, $Α$, $m$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$, $#tvariants($T$, $tau s'$, $#ov($V'^?$)$)$)$,
+      $#jmsubtype($D$, $Delta$, $Gamma$, $Α$, $m$, $#tvariants($T$, $tau s$, $V^?$)$, $#tvariants($T$, $tau s'$, $V'^?$)$)$,
     ) $))
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-Cons-Variants],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #ov($V^?$).#kw("length") = T_(d)."constructors".#kw("length") quad #vlookup($#ov($V^?$)$, $n$) = upsilon s$, $forall n', n' != n arrow.r.double #vlookup($#ov($V^?$)$, $n'$) = emptyset$),
-      $#jmsubtype($D$, $Delta$, $Gamma$, $Α$, $m$, $#tcons($T$, $n$, $tau s$, $upsilon s$)$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$)$,
+      $#jmsubtype($D$, $Delta$, $Gamma$, $Α$, $m$, $#tcons($T$, $n$, $tau s$, $upsilon s$)$, $#tvariants($T$, $tau s$, $V^?$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-Variants-Cons],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #ov($V^?$).#kw("length") = T_(d)."constructors".#kw("length") quad tau s.#kw("length") = tau s'.#kw("length")$, $forall j < tau s.#kw("length"), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad #vlookup($#ov($V^?$)$, $n$) = upsilon s$, $forall n', n' != n arrow.r.double #vlookup($#ov($V^?$)$, $n'$) = emptyset quad upsilon s.#kw("length") = upsilon s'.#kw("length")$, $forall k < upsilon s.#kw("length"), #jmsubtype($D$, $Delta$, $Gamma$, $Α$, $m$, $upsilon s_(k)$, $upsilon s'_(k)$)$),
-      $#jmsubtype($D$, $Delta$, $Gamma$, $Α$, $m$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$, $#tcons($T$, $n$, $tau s'$, $upsilon s'$)$)$,
+      $#jmsubtype($D$, $Delta$, $Gamma$, $Α$, $m$, $#tvariants($T$, $tau s$, $V^?$)$, $#tcons($T$, $n$, $tau s'$, $upsilon s'$)$)$,
     ) $)
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
       name: [Subtype-Variants-Adt],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #ov($alpha'^?$).#kw("length") = T_(d)."lifetimes".#kw("length") quad tau s.#kw("length") = tau s'.#kw("length")$, $tau s'.#kw("length") = T_(d)."typeVars".#kw("length") quad forall j < tau s.#kw("length"), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$)$, $#ov($V^?$).#kw("length") = T_(d)."constructors".#kw("length") quad sigma = #dsubstparams($T_(d)$, $#ov($alpha'^?$)$, $tau s'$)$, $forall n, forall upsilon s, #vlookup($#ov($V^?$)$, $n$) = upsilon s arrow.r.double upsilon s.#kw("length") = #dcons($T_(d)$, $n$)."fields".#kw("length")$, $& forall n, forall upsilon s, #vlookup($#ov($V^?$)$, $n$) = upsilon s \
   & quad arrow.r.double forall k < upsilon s.#kw("length"), forall "hk"', #jmsubtype($D$, $Delta$, $Gamma$, $Α$, $m$, $upsilon s_(k)$, $#tsubst($sigma$, $#dcons($T_(d)$, $n$)."fields"_(k)$)$)$),
-      $#jmsubtype($D$, $Delta$, $Gamma$, $Α$, $m$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
+      $#jmsubtype($D$, $Delta$, $Gamma$, $Α$, $m$, $#tvariants($T$, $tau s$, $V^?$)$, $#tadt($T$, $#ov($alpha'^?$)$, $tau s'$)$)$,
     ) $))
 ],
   caption: [Subtyping rules],
@@ -629,7 +629,7 @@
   #align(center, $ #nrule(
       name: [Forgettable-Variants],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad T_(d)."typeVars".#kw("length") = tau s.#kw("length") quad #ov($V^?$).#kw("length") = T_(d)."constructors".#kw("length")$, $forall n, forall upsilon s, #vlookup($#ov($V^?$)$, $n$) = upsilon s arrow.r.double upsilon s.#kw("length") = #dcons($T_(d)$, $n$)."fields".#kw("length")$, $forall n, forall upsilon s, #vlookup($#ov($V^?$)$, $n$) = upsilon s arrow.r.double forall k < upsilon s.#kw("length"), #jforgetbc($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $upsilon s_(k)$)$),
-      $#jforgetbc($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$)$,
+      $#jforgetbc($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tvariants($T$, $tau s$, $V^?$)$)$,
     ) $)
 ],
   caption: [Forgettable rules],
@@ -919,7 +919,7 @@
   #align(center, $ #nrule(
       name: [Copyable-Variants],
       $forall n, forall upsilon s, #vlookup($#ov($V^?$)$, $n$) = upsilon s arrow.r.double forall k < upsilon s.#kw("length"), #pcopyable($D$, $Delta$, $upsilon s_(k)$)$,
-      $#pcopyable($D$, $Delta$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$)$,
+      $#pcopyable($D$, $Delta$, $#tvariants($T$, $tau s$, $V^?$)$)$,
     ) $)
 ],
   caption: [Copyable types],
@@ -994,7 +994,7 @@
   & quad arrow.r.double upsilon s.#kw("length") = upsilon s'.#kw("length")$, $& forall n, forall upsilon s, forall upsilon s', #vlookup($#ov($V^?$)$, $n$) = upsilon s \
   & quad and #vlookup($#ov($V'^?$)$, $n$) = upsilon s' \
   & quad arrow.r.double forall k < upsilon s.#kw("length"), forall "hk"', #jcopy($D$, $Delta$, $upsilon s_(k)$, $upsilon s'_(k)$)$),
-      $#jcopy($D$, $Delta$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$, $#tvariants($T$, $tau s$, $#ov($V'^?$)$)$)$,
+      $#jcopy($D$, $Delta$, $#tvariants($T$, $tau s$, $V^?$)$, $#tvariants($T$, $tau s$, $V'^?$)$)$,
     ) $))
 ],
   caption: [Copy rules],
@@ -1100,7 +1100,7 @@
   #align(center, $ #nrule(
       name: [Moveable-Variants],
       $forall n, forall upsilon s, #vlookup($#ov($V^?$)$, $n$) = upsilon s arrow.r.double forall k < upsilon s.#kw("length"), #pmoveable($D$, $Delta$, $upsilon s_(k)$)$,
-      $#pmoveable($D$, $Delta$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$)$,
+      $#pmoveable($D$, $Delta$, $#tvariants($T$, $tau s$, $V^?$)$)$,
     ) $)
 ],
   caption: [Moveable types],
@@ -1336,7 +1336,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Eval-Match-Variants],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$, $π$) quad #dlookupeq($D$, $T$, $T_(d)$) quad forall k in "branches", k < T_(d)."constructors".#kw("length")$, $forall n, forall upsilon s, #vlookup($#ov($V^?$)$, $n$) = upsilon s arrow.r.double n in "branches"$, $forall k in "branches", forall upsilon s, #vlookup($#ov($V^?$)$, $k$) = upsilon s arrow.r.double #jwrite($Omega$, $π$, $#tcons($T$, $k$, $tau s$, $upsilon s$)$, $Omega s \(k\)$)$, $forall k in "branches", forall upsilon s, #vlookup($#ov($V^?$)$, $k$) = upsilon s arrow.r.double #jevalblock($D$, $Delta$, $Gamma$, $Omega s \(k\)$, $"branches"_(k)$, $"Outs" \(k\)$)$, $forall k in "branches", forall upsilon s, #vlookup($#ov($V^?$)$, $k$) = upsilon s arrow.r.double "Outs" \(k\) <= "Out"$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#tvariants($T$, $tau s$, $V^?$)$, $π$) quad #dlookupeq($D$, $T$, $T_(d)$) quad forall k in "branches", k < T_(d)."constructors".#kw("length")$, $forall n, forall upsilon s, #vlookup($#ov($V^?$)$, $n$) = upsilon s arrow.r.double n in "branches"$, $forall k in "branches", forall upsilon s, #vlookup($#ov($V^?$)$, $k$) = upsilon s arrow.r.double #jwrite($Omega$, $π$, $#tcons($T$, $k$, $tau s$, $upsilon s$)$, $Omega s \(k\)$)$, $forall k in "branches", forall upsilon s, #vlookup($#ov($V^?$)$, $k$) = upsilon s arrow.r.double #jevalblock($D$, $Delta$, $Gamma$, $Omega s \(k\)$, $"branches"_(k)$, $"Outs" \(k\)$)$, $forall k in "branches", forall upsilon s, #vlookup($#ov($V^?$)$, $k$) = upsilon s arrow.r.double "Outs" \(k\) <= "Out"$),
       $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#ematch($p$, $"branches"$)$, $"Out"$)$,
     ) $)
   #v(1.4em)
@@ -1544,7 +1544,7 @@
   & quad arrow.r.double upsilon s.#kw("length") = upsilon s'.#kw("length")$, $& forall n, forall upsilon s, forall upsilon s', #vlookup($#ov($V^?$)$, $n$) = upsilon s \
   & quad and #vlookup($#ov($V'^?$)$, $n$) = upsilon s' \
   & quad arrow.r.double forall k < upsilon s.#kw("length"), forall "hk"', #jend($D$, $Gamma$, $upsilon s_(k)$, $upsilon s'_(k)$)$),
-      $#jend($D$, $Gamma$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$, $#tvariants($T$, $tau s'$, $#ov($V'^?$)$)$)$,
+      $#jend($D$, $Gamma$, $#tvariants($T$, $tau s$, $V^?$)$, $#tvariants($T$, $tau s'$, $V'^?$)$)$,
     ) $))
 ],
   caption: [BC lifetime-ending rules],
@@ -1662,7 +1662,7 @@
   #align(center, $ #nrule(
       name: [Endable-Variants],
       $forall n, forall upsilon s, #vlookup($#ov($V^?$)$, $n$) = upsilon s arrow.r.double forall k < upsilon s.#kw("length"), #pendable($D$, $Delta$, $Gamma$, $upsilon s_(k)$)$,
-      $#pendable($D$, $Delta$, $Gamma$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$)$,
+      $#pendable($D$, $Delta$, $Gamma$, $#tvariants($T$, $tau s$, $V^?$)$)$,
     ) $)
 ],
   caption: [Endable types],
@@ -1848,7 +1848,7 @@
   & quad arrow.r.double upsilon s.#kw("length") = upsilon s'.#kw("length")$, $& forall n, forall upsilon s, forall upsilon s', #vlookup($#ov($V^?$)$, $n$) = upsilon s \
   & quad and #vlookup($#ov($V'^?$)$, $n$) = upsilon s' \
   & quad arrow.r.double forall k < upsilon s.#kw("length"), forall "hk"', #jstrongend($D$, $Delta$, $Gamma$, $upsilon s_(k)$, $upsilon s'_(k)$)$),
-      $#jstrongend($D$, $Delta$, $Gamma$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$, $#tvariants($T$, $tau s'$, $#ov($V'^?$)$)$)$,
+      $#jstrongend($D$, $Delta$, $Gamma$, $#tvariants($T$, $tau s$, $V^?$)$, $#tvariants($T$, $tau s'$, $V'^?$)$)$,
     ) $))
 ],
   caption: [BC strong lifetime-ending rules],
@@ -2006,13 +2006,12 @@
       $#phasdeadborrow($D$, $Gamma$, $tau_(1)$)$,
       $#phasdeadborrow($D$, $Gamma$, $#tite($s$, $tau_(0)$, $tau_(1)$)$)$,
     ) $,
-  )
-  #v(1.4em)
-  #align(center, $ #nrule(
+    $ #nrule(
       name: [HasDeadBorrow-Variants],
-      $#vlookup($#ov($V^?$)$, $n$) = upsilon s quad k < upsilon s.#kw("length") quad #phasdeadborrow($D$, $Gamma$, $upsilon s_(k)$)$,
-      $#phasdeadborrow($D$, $Gamma$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$)$,
-    ) $)
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#vlookup($#ov($V^?$)$, $n$) = upsilon s quad k < upsilon s.#kw("length")$, $#phasdeadborrow($D$, $Gamma$, $upsilon s_(k)$)$),
+      $#phasdeadborrow($D$, $Gamma$, $#tvariants($T$, $tau s$, $V^?$)$)$,
+    ) $,
+  )
 ],
   caption: [Types that may use a dead lifetime],
 )
@@ -2187,7 +2186,7 @@
       name: [StrongEndable-Variants],
       $& forall n, forall upsilon s, #vlookup($#ov($V^?$)$, $n$) = upsilon s \
   & quad arrow.r.double forall k < upsilon s.#kw("length"), #pstrongendable($D$, $Delta$, $Gamma$, $upsilon s_(k)$)$,
-      $#pstrongendable($D$, $Delta$, $Gamma$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$)$,
+      $#pstrongendable($D$, $Delta$, $Gamma$, $#tvariants($T$, $tau s$, $V^?$)$)$,
     ) $))
 ],
   caption: [Strong endability of a BC type],
@@ -2362,7 +2361,7 @@
       name: [WellFormed-Variants],
       grid(columns: 1, align: center, row-gutter: 0.5em, $forall j < tau s.#kw("length"), #pwellformed($D$, $Delta$, $tau s_(j)$) quad #dlookupeq($D$, $T$, $T_(d)$) quad T_(d)."typeVars".#kw("length") = tau s.#kw("length")$, $T_(d)."constructors".#kw("length") = #ov($V^?$).#kw("length") quad sigma = #dsubstparams($T_(d)$, $#dlftemptyargs($T_(d)$)$, $tau s$)$, $forall n, forall upsilon s, #vlookup($#ov($V^?$)$, $n$) = upsilon s arrow.r.double #dcons($T_(d)$, $n$)."fields".#kw("length") = upsilon s.#kw("length")$, $& forall n, forall upsilon s, #vlookup($#ov($V^?$)$, $n$) = upsilon s \
   & quad arrow.r.double forall k < upsilon s.#kw("length"), forall "hk"', #jcompat($D$, $#tsubst($sigma$, $#dcons($T_(d)$, $n$)."fields"_(k)$)$, $upsilon s_(k)$)$, $forall n, forall upsilon s, #vlookup($#ov($V^?$)$, $n$) = upsilon s arrow.r.double forall k < upsilon s.#kw("length"), #pwellformed($D$, $Delta$, $upsilon s_(k)$)$),
-      $#pwellformed($D$, $Delta$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$)$,
+      $#pwellformed($D$, $Delta$, $#tvariants($T$, $tau s$, $V^?$)$)$,
     ) $))
   #v(1.4em)
   #grid(
@@ -2607,7 +2606,7 @@
   #align(center, $ #nrule(
       name: [FnVars-Variants],
       grid(columns: 1, align: center, row-gutter: 0.5em, $forall n, forall upsilon s, forall h, "As" \(n, upsilon s\).#kw("length") = upsilon s.#kw("length")$, $forall n, forall upsilon s, forall h, forall k < upsilon s.#kw("length"), forall "hk"', #jfnvars($D$, $upsilon s_(k)$, $"As" \(n, upsilon s\)_(k)$)$),
-      $#jfnvars($D$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$, $union.big_(n) union.big_(upsilon s) union.big_(h) union.big_(k) "As" \(n, upsilon s\)_(k)$)$,
+      $#jfnvars($D$, $#tvariants($T$, $tau s$, $V^?$)$, $union.big_(n) union.big_(upsilon s) union.big_(h) union.big_(k) "As" \(n, upsilon s\)_(k)$)$,
     ) $)
 ],
   caption: [Type variables compared in the fnptr mode],
@@ -4335,7 +4334,7 @@
     $ #tobc($(#avadt($Τ$, $n$, $#lltrue$, $#ov($a^?$)^?$, $tau s$, $"vs"$))$) &::= #tcons($Τ$, $n$, $tau s$, $#kw("map")\(#kw("toBC"), "vs"\)$) $,
     $ #tobc($(#avadt($Τ$, $a$, $#llfalse$, $(#psome($#ov($alpha^?$)$))$, $tau s$, $a_(1)$))$) &::= #tadt($Τ$, $#ov($alpha^?$)$, $tau s$) $,
     $ #tobc($(#avadt($Τ$, $a$, $#llfalse$, $#pnone$, $tau s$, $a_(1)$))$) &::= #tadt($Τ$, $#nil$, $tau s$) $,
-    $ #tobc($(#avvariants($Τ$, $n$, $tau s$, $upsilon s$, $#ov($V^?$)$))$) &::= #tvariants($Τ$, $tau s$, $#kw("set")\(#ov($V^?$), n, #kw("map")\(#kw("toBC"), upsilon s\)\)$) $,
+    $ #tobc($(#avvariants($Τ$, $n$, $tau s$, $upsilon s$, $#ov($V^?$)$))$) &::= #tvariantsset($Τ$, $tau s$, $#ov($V^?$), C_(n) #kw("map")\(#kw("toBC"), upsilon s\)$) $,
     $ #tobc($#avbot($a^?$, $tau$)$) &::= #tbot($tau$) $,
     $ #tobc($#avfnptr($f$, $tau s$, $tau_("fn")$, $tau_("fn",0)$)$) &::= tau_("fn") $,
     $ #tobc($#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$) &::= #kw("if") thin b thin #kw("then") thin #tite($s$, $#tobc($v$)$, $tau$) thin #kw("else") thin #tite($s$, $tau$, $#tobc($v$)$) $,
@@ -4645,7 +4644,7 @@
       grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad tau s.#kw("length") = tau s'.#kw("length") quad forall j < tau s.#kw("length"), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$)$, $#ov($V'^?$).#kw("length") = T_(d)."constructors".#kw("length") quad #vlookup($#ov($V'^?$)$, $n$) = mu s quad "vs".#kw("length") = mu s.#kw("length")$, $forall k < "vs".#kw("length"), #jshared_type($D$, $Delta$, $Gamma$, $"vs"_(k)$, $mu s_(k)$) quad sigma = #dsubstparams($T_(d)$, $#dlftemptyargs($T_(d)$)$, $tau s'$)$, $forall m, forall mu s', m != n and #vlookup($#ov($V'^?$)$, $m$) = mu s' arrow.r.double mu s'.#kw("length") = #dcons($T_(d)$, $m$)."fields".#kw("length")$, $& forall m, forall mu s', m != n \
   & quad and #vlookup($#ov($V'^?$)$, $m$) = mu s' \
   & quad arrow.r.double forall l < mu s'.#kw("length"), forall "hl"', #jcompat($D$, $#tsubst($sigma$, $#dcons($T_(d)$, $m$)."fields"_(l)$)$, $mu s'_(l)$)$),
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avvariants($T$, $n$, $tau s$, $"vs"$, $#ov($V^?$)$)$, $#tvariants($T$, $tau s'$, $#ov($V'^?$)$)$)$,
+      $#jshared_type($D$, $Delta$, $Gamma$, $#avvariants($T$, $n$, $tau s$, $"vs"$, $#ov($V^?$)$)$, $#tvariants($T$, $tau s'$, $V'^?$)$)$,
     ) $))
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
@@ -4653,7 +4652,7 @@
       grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad tau s.#kw("length") = tau s'.#kw("length") quad forall j < tau s.#kw("length"), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$)$, $#ov($V'^?$).#kw("length") = T_(d)."constructors".#kw("length") quad #vlookup($#ov($V'^?$)$, $n$) = mu s quad "vs".#kw("length") = mu s.#kw("length")$, $forall k < "vs".#kw("length"), #jshared_type($D$, $Delta$, $Gamma$, $"vs"_(k)$, $mu s_(k)$) quad sigma = #dsubstparams($T_(d)$, $#dlftemptyargs($T_(d)$)$, $tau s'$)$, $forall m, forall mu s', m != n and #vlookup($#ov($V'^?$)$, $m$) = mu s' arrow.r.double mu s'.#kw("length") = #dcons($T_(d)$, $m$)."fields".#kw("length")$, $& forall m, forall mu s', m != n \
   & quad and #vlookup($#ov($V'^?$)$, $m$) = mu s' \
   & quad arrow.r.double forall l < mu s'.#kw("length"), forall "hl"', #jcompat($D$, $#tsubst($sigma$, $#dcons($T_(d)$, $m$)."fields"_(l)$)$, $mu s'_(l)$)$),
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $"vs"$)$, $#tvariants($T$, $tau s'$, $#ov($V'^?$)$)$)$,
+      $#jshared_type($D$, $Delta$, $Gamma$, $#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $"vs"$)$, $#tvariants($T$, $tau s'$, $V'^?$)$)$,
     ) $))
   #v(1.4em)
   #align(center, $ #nrule(
@@ -5207,7 +5206,7 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Forgettable-Variants],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $forall k < "vs".#kw("length"), #jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $"vs"_(k)$)$, $#jforgetbc($D$, $#tobc($Delta$)$, $Gamma$, $Α$, $"inside"$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $forall k < "vs".#kw("length"), #jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $"vs"_(k)$)$, $#jforgetbc($D$, $#tobc($Delta$)$, $Gamma$, $Α$, $"inside"$, $#tvariants($T$, $tau s$, $V^?$)$)$),
       $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avvariants($T$, $n$, $tau s$, $"vs"$, $#ov($V^?$)$))$)$,
     ) $,
     $ #nrule(
@@ -5432,7 +5431,7 @@
   #align(center, text(size: 8pt, $ #nrule(
       name: [Copy-Adt-Variants],
       grid(columns: 1, align: center, row-gutter: 0.5em, $upsilon s.#kw("length") = upsilon s'.#kw("length") quad forall k < upsilon s.#kw("length"), #jacopy($D$, $Delta$, $Gamma$, $upsilon s_(k)$, $upsilon s'_(k)$) quad #dlookupeq($D$, $T$, $T_(d)$)$, $tau s.#kw("length") = tau s'.#kw("length") quad forall j < tau s.#kw("length"), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$)$, $#ov($V'^?$).#kw("length") = T_(d)."constructors".#kw("length") quad #vlookup($#ov($V'^?$)$, $n$) = emptyset quad sigma = #dsubstparams($T_(d)$, $#dlftemptyargs($T_(d)$)$, $tau s'$)$, $forall m, forall mu s, #vlookup($#ov($V'^?$)$, $m$) = mu s arrow.r.double mu s.#kw("length") = #dcons($T_(d)$, $m$)."fields".#kw("length")$, $& forall m, forall mu s, #vlookup($#ov($V'^?$)$, $m$) = mu s \
-  & quad arrow.r.double forall l < mu s.#kw("length"), forall "hl"', #jcompat($D$, $#tsubst($sigma$, $#dcons($T_(d)$, $m$)."fields"_(l)$)$, $mu s_(l)$)$, $#jallvalid($Gamma$, $#tvariants($T$, $tau s'$, $#ov($V'^?$)$)$)$),
+  & quad arrow.r.double forall l < mu s.#kw("length"), forall "hl"', #jcompat($D$, $#tsubst($sigma$, $#dcons($T_(d)$, $m$)."fields"_(l)$)$, $mu s_(l)$)$, $#jallvalid($Gamma$, $#tvariants($T$, $tau s'$, $V'^?$)$)$),
       $#jacopy($D$, $Delta$, $Gamma$, $#avadt($T$, $n$, $"cons"$, $#ov($alpha^?$)^?$, $tau s$, $upsilon s$)$, $#avvariants($T$, $n$, $tau s'$, $upsilon s'$, $#ov($V'^?$)$)$)$,
     ) $))
   #v(1.4em)
@@ -6391,7 +6390,7 @@
   #align(center, $ #nrule(
       name: [NoLifetimeFor-Variants],
       $forall n, forall upsilon s, #vlookup($#ov($V^?$)$, $n$) = upsilon s arrow.r.double forall k < upsilon s.#kw("length"), #pnolft($Gamma$, $upsilon s_(k)$)$,
-      $#pnolft($Gamma$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$)$,
+      $#pnolft($Gamma$, $#tvariants($T$, $tau s$, $V^?$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
@@ -6580,7 +6579,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [EndValue-Variants],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $upsilon s.#kw("length") = upsilon s'.#kw("length") quad forall k < upsilon s.#kw("length"), #jend($D$, $Gamma$, $upsilon s_(k)$, $upsilon s'_(k)$)$, $#jend($D$, $Gamma$, $#tvariants($T$, $tau s$, $#ov($V^?$)$)$, $#tvariants($T$, $rho s$, $#ov($V'^?$)$)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $upsilon s.#kw("length") = upsilon s'.#kw("length") quad forall k < upsilon s.#kw("length"), #jend($D$, $Gamma$, $upsilon s_(k)$, $upsilon s'_(k)$)$, $#jend($D$, $Gamma$, $#tvariants($T$, $tau s$, $V^?$)$, $#tvariants($T$, $rho s$, $V'^?$)$)$),
       $#jend($D$, $Gamma$, $#avvariants($T$, $n$, $tau s$, $upsilon s$, $#ov($V^?$)$)$, $#avvariants($T$, $n$, $rho s$, $upsilon s'$, $#ov($V'^?$)$)$)$,
     ) $)
   #v(1.4em)

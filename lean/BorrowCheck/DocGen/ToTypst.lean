@@ -610,6 +610,26 @@ partial def ppTypst (e : Expr) : TypstM String := do
     -- A bare conversion function is passed to `List.map` in its equations.
     if fn == `BorrowCheck.LLBCA.Value.toBC && args.isEmpty then
       return "#kw(\"toBC\")"
+    -- A set of variants is written `T⟨τs⟩.{ov(V^?)}`: the macro receives the
+    -- element of the set (`V^?`) rather than the whole list `ov(V^?)`. Adding the
+    -- variant `n` (`V.set n (some υs)`) gives the explicit set `{ov(V^?), C_n υs}`.
+    if fn == `BorrowCheck.BC.Ty.variants && args.size == 3 then
+      let adt ← ppArg args[0]!
+      let tys ← ppArg args[1]!
+      let elemOf (s : String) : Option String :=
+        if s.startsWith "#ov(" && s.endsWith ")" then
+          some ((s.drop 4).dropEnd 1).toString
+        else none
+      let (vsFn, vsArgs) := args[2]!.getAppFnArgs
+      if vsFn == ``List.set && vsArgs.size ≥ 3 then
+        let (vFn, vArgs) := vsArgs[vsArgs.size - 1]!.getAppFnArgs
+        if let some elem := elemOf (← ppTypst vsArgs[vsArgs.size - 3]!) then
+          if vFn == ``Option.some && vArgs.size == 2 then
+            let n ← ppArg vsArgs[vsArgs.size - 2]!
+            return s!"#tvariantsset(${adt}$, ${tys}$, $#ov({elem}), \
+              C_({n}) {← ppArg vArgs[1]!}$)"
+      if let some elem := elemOf (← ppTypst args[2]!) then
+        return s!"#tvariants(${adt}$, ${tys}$, {elem})"
     -- Mapped constant application
     if !fn.isAnonymous then
       if let some folded ← foldAbbrev? e then

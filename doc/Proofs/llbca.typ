@@ -1078,7 +1078,7 @@ The function $#tobc($v$)$ converts an #llbca value to a BC type.
         $#ov($tau$)$, $#ov($upsilon$)$))$) $,
       $::=$, $ #tadt($Tau$, $[]$, $#ov($tau$)$) $,
     $ #tobc($(#avvariants($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_i$)$, $V$))$) $,
-      $::=$, $ #tvariants($Tau$, $#ov($tau$)$, $V[n |-> #psome($#ov($#tobc($upsilon_i$)$)$)]$) $,
+      $::=$, $ #tvariantsset($Tau$, $#ov($tau$)$, $#ov($#vlookup($V$, $m$)$), C_n #ov($#tobc($upsilon_i$)$)$) $,
     $ #tobc($(#avbot($v^?$, $tau$))$) $, $::=$, $ #tbot($tau$) $,
     $ #tobc($(#avfnptr($f$, $#ov($tau$)$, $tau_"fn"$, $tau_("fn",0)$))$) $, $::=$, $ tau_"fn" $,
     $ #tobc($(#avite($s$, $#lltrue$, $v$, $tau_(i,0)$, $tau$))$) $, $::=$,
@@ -1167,8 +1167,8 @@ $
     &::= #tsymb($sigma(s)$, $tau_"lit"$) \
   #tsubst($sigma$, $#tite($s$, $tau_0$, $tau_1$)$)
     &::= #tite($sigma(s)$, $sigma(tau_0)$, $sigma(tau_1)$) \
-  #tsubst($sigma$, $#tvariants($Tau$, $#ov($tau$)$, $V$)$)
-    &::= #tvariants($Tau$, $#ov($tau$)$, $sigma(V)$).
+  #tsubst($sigma$, $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $n$)$)$)
+    &::= #tvariants($Tau$, $#ov($tau$)$, $sigma(#vlookup($V$, $n$))$).
 $
 We lift this action pointwise to BC environments and define:
 $
@@ -1308,7 +1308,7 @@ live in $Gamma$.
     & quad and forall k. #jallvalid($Gamma$, $upsilon_k$).$,
     $& #jallvalid($Gamma$, $#avvariants($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$, $V$)$) \
     & quad ::= (forall k. #jallvalid($Gamma$, $upsilon_k$))
-      and #jallvalid($Gamma$, $#tvariants($Tau$, $#ov($tau$)$, $V$)$)$,
+      and #jallvalid($Gamma$, $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $m$)$)$)$,
     $#jallvalid($Gamma$, $#avite($s$, $b$, $v$, $tau_(i,0)$, $tau$)$)
       ::= #jallvalid($Gamma$, $v$) and #jallvalid($Gamma$, $tau_(i,0)$)
       and #jallvalid($Gamma$, $tau$)$,
@@ -1680,7 +1680,7 @@ pinned initial type views; no rule looks up a matching loan.
         forall l. thin #jcompat($cal(D)$, $#tsubst($sigma$, dconsfield($T_d$, $m$, $l$))$, $mu'_l$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
         $#avvariants($Tau$, $n$, $#ov($tau_j$)$, $#ov($upsilon_k$)$, $V$)$,
-        $#tvariants($Tau$, $#ov($tau'_j$)$, $V'$)$)$,
+        $#tvariants($Tau$, $#ov($tau'_j$)$, $#vlookup($V'$, $q$)$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -1700,7 +1700,7 @@ pinned initial type views; no rule looks up a matching loan.
         forall l. thin #jcompat($cal(D)$, $#tsubst($sigma$, dconsfield($T_d$, $m$, $l$))$, $mu'_l$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
         avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau_j$)$, $#ov($upsilon_k$)$),
-        $#tvariants($Tau$, $#ov($tau'_j$)$, $V'$)$)$,
+        $#tvariants($Tau$, $#ov($tau'_j$)$, $#vlookup($V'$, $q$)$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -2564,7 +2564,7 @@ the downcast of Subtype-Adt, the image of the result is below the image of the s
       name: [Forgettable-Variants],
       $forall k. quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $upsilon_k$)$,
       $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#tvariants($Tau$, $#ov($tau$)$, $V$)$)$,
+        $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $m$)$)$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avvariants($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$, $V$)$)$,
     ) $),
@@ -2809,7 +2809,7 @@ The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
         #ov($mu_l$).#kw("length") = #dcons($T_d$, $m$).#kw("fields").#kw("length")$,
       $forall m, #ov($mu_l$). quad #vlookup($V'$, $m$) = #psome($#ov($mu_l$)$) arrow.r.double
         forall l. thin #jcompat($cal(D)$, $#tsubst($sigma$, dconsfield($T_d$, $m$, $l$))$, $mu_l$)$,
-      $#jallvalid($Gamma$, $#tvariants($Tau$, $#ov($tau'_j$)$, $V'$)$)$,
+      $#jallvalid($Gamma$, $#tvariants($Tau$, $#ov($tau'_j$)$, $#vlookup($V'$, $q$)$)$)$,
       $#jacopy($cal(D)$, $Delta$, $Gamma$,
         avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau_j$)$, $#ov($upsilon_k$)$),
         $#avvariants($Tau$, $n$, $#ov($tau'_j$)$, $#ov($upsilon'_k$)$, $V'$)$)$,
@@ -3479,7 +3479,7 @@ $
   #pnolft($Gamma$, $#tsymb($s$, $tau_"lit"$)$) &::= top \
   #pnolft($Gamma$, $#tite($s$, $tau_0$, $tau_1$)$)
     &::= #pnolft($Gamma$, $tau_0$) and #pnolft($Gamma$, $tau_1$) \
-  #pnolft($Gamma$, $#tvariants($Tau$, $#ov($tau$)$, $V$)$)
+  #pnolft($Gamma$, $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $n$)$)$)
     &::= forall n, #ov($upsilon_k$). thin #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$)
       arrow.r.double forall k. #pnolft($Gamma$, $upsilon_k$)
 $
@@ -3869,8 +3869,8 @@ $#jend($cal(D)$, $Gamma$, $v$, $v'$)$ to also operate over #llbca values.
     $ #nrule(
       name: [EndValue-Variants],
       $forall k. quad #jend($cal(D)$, $Gamma$, $upsilon_k$, $upsilon'_k$)$,
-      $#jend($cal(D)$, $Gamma$, $#tvariants($Tau$, $#ov($tau_j$)$, $V$)$,
-        $#tvariants($Tau$, $#ov($rho_j$)$, $V'$)$)$,
+      $#jend($cal(D)$, $Gamma$, $#tvariants($Tau$, $#ov($tau_j$)$, $#vlookup($V$, $m$)$)$,
+        $#tvariants($Tau$, $#ov($rho_j$)$, $#vlookup($V'$, $m$)$)$)$,
       $#jend($cal(D)$, $Gamma$,
         $#avvariants($Tau$, $n$, $#ov($tau_j$)$, $#ov($upsilon_k$)$, $V$)$,
         $#avvariants($Tau$, $n$, $#ov($rho_j$)$, $#ov($upsilon'_k$)$, $V'$)$)$,

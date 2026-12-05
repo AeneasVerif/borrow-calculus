@@ -52,7 +52,7 @@ $
 & #phasdeadborrow($cal(D)$, $Gamma$, $#tsymb($s$, $tau_"lit"$)$) ::= #kw("false") \
 & #phasdeadborrow($cal(D)$, $Gamma$, $#tite($s$, $tau_0$, $tau_1$)$) ::=
   #phasdeadborrow($cal(D)$, $Gamma$, $tau_0$) or #phasdeadborrow($cal(D)$, $Gamma$, $tau_1$) \
-& #phasdeadborrow($cal(D)$, $Gamma$, $#tvariants($Tau$, $#ov($tau$)$, $V$)$) ::=
+& #phasdeadborrow($cal(D)$, $Gamma$, $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $n$)$)$) ::=
   exists n, #ov($upsilon_k$). thin #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$)
   and exists k. thin #phasdeadborrow($cal(D)$, $Gamma$, $upsilon_k$)
 $
@@ -129,7 +129,7 @@ $
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tsymb($s$, $tau_"lit"$)$) ::= #kw("true") \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tite($s$, $tau_0$, $tau_1$)$) ::= \
 & quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_0$) and #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_1$) \
-& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tvariants($Tau$, $#ov($tau$)$, $V$)$) ::= \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $n$)$)$) ::= \
 & quad quad forall n, #ov($upsilon_k$). thin #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) arrow.r.double
   forall k. thin #pstrongendable($cal(D)$, $Delta$, $Gamma$, $upsilon_k$)
 $
@@ -417,8 +417,8 @@ $#phasdeadborrow($cal(D)$, $Gamma$, $tau$)$.
       $forall n, #ov($upsilon_k$), #ov($upsilon'_k$). quad
         #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) and #vlookup($V'$, $n$) = #psome($#ov($upsilon'_k$)$)
         arrow.r.double forall k. thin #jstrongend($cal(D)$, $Delta$, $Gamma$, $upsilon_k$, $upsilon'_k$)$,
-      $#jstrongend($cal(D)$, $Delta$, $Gamma$, $#tvariants($Tau$, $#ov($tau_j$)$, $V$)$,
-        $#tvariants($Tau$, $#ov($tau'_j$)$, $V'$)$)$,
+      $#jstrongend($cal(D)$, $Delta$, $Gamma$, $#tvariants($Tau$, $#ov($tau_j$)$, $#vlookup($V$, $n$)$)$,
+        $#tvariants($Tau$, $#ov($tau'_j$)$, $#vlookup($V'$, $n$)$)$)$,
     ) $),),
   caption: [BC types: strong lifetime-ending rules],
 )

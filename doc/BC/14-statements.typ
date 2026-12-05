@@ -152,7 +152,7 @@ We give the rules for statement evaluation below.
     $ #nrule(
       name: [Eval-Match-Variants],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
-        $#tvariants($Tau$, $#ov($tau_j$)$, $V$)$, $pi$)$,
+        $#tvariants($Tau$, $#ov($tau_j$)$, $#vlookup($V$, $m$)$)$, $pi$)$,
       $#dlookup($cal(D)$, $Tau$) = T_d
         quad forall k, thin n_k < #dfield($T_d$, "constructors").#kw("length")$,
       $forall n, #ov($upsilon$), thin #vlookup($V$, $n$) = #psome($#ov($upsilon$)$) arrow.r.double exists k, thin n_k = n$,
@@ -364,8 +364,8 @@ $
   & quad #kw("else") \
   & quad quad #tite($s'$,
       $#pexpand($s$, $b$, $tau_0$)$, $#pexpand($s$, $b$, $tau_1$)$) \
-  #pexpand($s$, $b$, $#tvariants($Tau$, $#ov($tau$)$, $V$)$)
-    &::= #tvariants($Tau$, $#ov($tau$)$, $#pexpand($s$, $b$, $V$)$) \
+  #pexpand($s$, $b$, $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $n$)$)$)
+    &::= #tvariants($Tau$, $#ov($tau$)$, $#pexpand($s$, $b$, $#vlookup($V$, $n$)$)$) \
   #pexpand($s$, $b$, $Omega$) &::=
     [(x, #pexpand($s$, $b$, $tau$)) | (x, tau) in Omega].
 $

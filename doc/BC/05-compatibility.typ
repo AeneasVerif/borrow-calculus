@@ -176,7 +176,7 @@ end(x);
         forall k. thin jcompat(cal(D), upsilon_k,
           #tsubst($sigma$, dconsfield($T_d$, $n$, $k$)))$,
       $jcompat(cal(D),
-        #tvariants($Tau$, $#ov($tau_j$)$, $V$),
+        #tvariants($Tau$, $#ov($tau_j$)$, $#vlookup($V$, $n$)$),
         #tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$])$,
     ) $),
     ),

@@ -80,7 +80,7 @@ An ADT is copyable only if its declaration has a copy clause (@sec-type-declarat
       name: [Copyable-Variants],
       $forall n, #ov($upsilon_k$). quad #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) arrow.r.double
         forall k. thin #pcopyable($cal(D)$, $Delta$, $upsilon_k$)$,
-      $#pcopyable($cal(D)$, $Delta$, $#tvariants($Tau$, $#ov($tau$)$, $V$)$)$,
+      $#pcopyable($cal(D)$, $Delta$, $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $n$)$)$)$,
     ) $),
   ),
   caption: [Copyable types],
@@ -167,8 +167,8 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), $tau_"int"$, #kw("true
       $forall n, #ov($upsilon_k$), #ov($upsilon'_k$). quad
         #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) and #vlookup($V'$, $n$) = #psome($#ov($upsilon'_k$)$)
         arrow.r.double forall k. thin #jcopy($cal(D)$, $Delta$, $upsilon_k$, $upsilon'_k$)$,
-      $#jcopy($cal(D)$, $Delta$, $#tvariants($Tau$, $#ov($tau$)$, $V$)$,
-        $#tvariants($Tau$, $#ov($tau$)$, $V'$)$)$,
+      $#jcopy($cal(D)$, $Delta$, $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $n$)$)$,
+        $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V'$, $n$)$)$)$,
     ) $),
   ),
   caption: [Copy rules],
@@ -212,7 +212,7 @@ $
 &#pmoveable($cal(D)$, $Delta$, $#tite($s$, $tau_0$, $tau_1$)$) =
   #pmoveable($cal(D)$, $Delta$, $tau_0$)
   and #pmoveable($cal(D)$, $Delta$, $tau_1$) \
-&#pmoveable($cal(D)$, $Delta$, $#tvariants($Tau$, $#ov($tau$)$, $V$)$) =
+&#pmoveable($cal(D)$, $Delta$, $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $n$)$)$) =
   forall n, #ov($upsilon_k$). thin #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) arrow.r.double
   forall k. #pmoveable($cal(D)$, $Delta$, $upsilon_k$)
 $
