@@ -95,8 +95,10 @@ def Value.ForgetKeptAbove_m110A (D : BC.DeclCtx) (Δ : TyVarCtx) (G : BC.LftCtx)
     gets the future type `τ'_f`, through the congruence Subtype-ActivatedReservedLoan: the BC
     header `res_loan(a, τ_p, τ_c, β, τ_f) ≤ res_loan(a, τ_p, τ_c, β, τ'_f)`, the content kept,
     and the re-check `toBC(c) ≤ mut_loan β τ'_f`, all at the index of the position. The new
-    header is well formed with valid lifetimes. The nodes on `P` with a hard initial lifetime have
-    it frozen or hidden. The field re-check of the new field against `K`'s field type is the
+    header is well formed with valid lifetimes. In an OUTER frame the nodes on `P` with a hard
+    initial lifetime have it frozen or hidden (round m525B, H0 of `reports/bc3-wI-m523.md`: its one
+    reader is `Env.OuterRevealedCovered`, kept by a current-frame write without it; a live
+    reservation crossed above the node no longer blocks a current-frame SYNC). The field re-check of the new field against `K`'s field type is the
     premise (as for `Env.LowerStepAtDepthF`). Round 41 (fix of `reports/bc3-inv-actlower.md`
     [K], adopted): the new future type equals the old one up to lifetimes
     (`τ'_f.eraseLifetimes = τ_f.eraseLifetimes`); no producer of the step exists yet. Round m105A
@@ -143,8 +145,8 @@ def Env.ActLowerStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P)
       c.toBC (.mutLoan β τ'_f) ∧
-    (∀ P' S x, P = P' ++ S → Read vs[k] P' x → vs[k].ForgetFreeAlong P' →
-      ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
+    (Ω.curFrame.bindings.length ≤ i → ∀ P' S x, P = P' ++ S → Read vs[k] P' x →
+      vs[k].ForgetFreeAlong P' → ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
     (Value.activatedResLoan a τ_p τ_c β τ_f c).WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) ∧
     (∀ T_d, D.HasTypeDecl T T_d →
@@ -319,7 +321,8 @@ theorem Write.resKept_actLowerAtDepth {root out f' c : Value} {Q P : PathElems} 
 
 /-- **ActLOWER in any frame, retarget data** (as `Env.RetargetFacts.lowerStepAtDepthF`): the walk
     crosses the loan spine and the activated reserved loan, which has no hard initial lifetime;
-    the spine nodes with one have it frozen or hidden (the step's premise). -/
+    in an outer frame the spine nodes with one have it frozen or hidden (the step's premise); in
+    the current frame `Env.OuterRevealedCovered` is kept by any write (round m525B). -/
 theorem Env.RetargetFacts.actLowerStep {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (h : Env.ActLowerStep D Δ Γ i Ω Ω') :
@@ -347,12 +350,16 @@ theorem Env.RetargetFacts.actLowerStep {D : BC.DeclCtx} {Δ : TyVarCtx}
       (by simp [Value.hardInitLfts]); ⟨⟨t₀, ht₀.spineGood⟩⟩)
     P hP hrc hwP
   have horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out) := by
+    by_cases hcur : i < Ω.curFrame.bindings.length
+    · exact hinv.outerRevealedCovered.of_outFrames_hctx
+        (fun p hp => by rwa [Env.outFrames_bindings_update_of_lt Ω i out hcur] at hp)
+        (fun a => by rw [hh]) hb.hctx_eq
     refine Env.OuterRevealedCovered.walk hinv.outerRevealedCovered hwf hinv.hiddenWf hl hrK
       hctK hKc hwe t (fun P' y hcr hy hff a' ha' => ?_) (fun a => by rw [hh]) hb.hctx_eq
     rcases ht P' y hcr hy with h0 | ⟨S, hS⟩
     · rw [h0] at ha'
       exact absurd ha' (Finset.notMem_empty a')
-    · exact hP37 P' S y hS hy hff a' ha'
+    · exact hP37 (Nat.le_of_not_lt hcur) P' S y hS hy hff a' ha'
   exact ⟨hr, Env.RetargetFacts.updateAny hinv.hiddenWf hget hb hh hto' hin'
     (Write.resKept_actLowerAtDepth hk hrK hwK hrc hwP) horc
     (fun _ => Value.AnchStep_m155I.fold_m158I hrK hwK), hto, ha⟩

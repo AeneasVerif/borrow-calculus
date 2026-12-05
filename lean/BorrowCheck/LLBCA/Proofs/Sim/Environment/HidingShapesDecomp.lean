@@ -129,7 +129,8 @@ variable {D : BC.DeclCtx}
     field typing (`BC.LoanCongrFP`, down to the index `Α₁`) where the declared field type has
     `mut_loan ρ τ'`, `ρ` live, and the site is open. Then either the node's relation is
     Subtype-MutableLoan-RightForget, and the EC wrap of `N` is the row `wrapvOpen`, or it is one
-    of the other one-sided loan steps (`BC.MutLoanTargetRest_m72D`). -/
+    of the other one-sided loan steps (`BC.MutLoanTargetRest_m72D`). Round m493B: outside R10.3
+    only (`hnff`; no caller — the rows carry their R10.3 data under R10.3). -/
 theorem Env.dropRow_rightForget_loan_m72D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hs : Env.RealState_m68D D Δ Γ Ω) {i : Nat} {x : String} {root : Value} {Q : PathElems}
     {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
@@ -144,7 +145,8 @@ theorem Env.dropRow_rightForget_loan_m72D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     (hcg : BC.LoanCongrFP D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
       vs[k].toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] P' N.toBC
       (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') Α₁)
-    (hop : Env.WrapSiteOpen_m72D Ω i (Q ++ .field k :: R)) :
+    (hop : Env.WrapSiteOpen_m72D Ω i (Q ++ .field k :: R))
+    (hnff : ¬ Env.FoldedFieldsAtEmpty D Δ Γ [] Ω) :
     Env.DropRow_m72D D Δ Γ Ω i ∨
       BC.MutLoanTargetRest_m72D D Δ.toBC (Env.hctx Γ Ω) Α₁ N.toBC (some ρ) τ' := by
   have hleaf := hcg.leaf
@@ -159,7 +161,7 @@ theorem Env.dropRow_rightForget_loan_m72D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
       exact hcg
     obtain ⟨out, hat⟩ := Env.realRightForget_wrapV_loan_m72D (Mb := fun _ => True) hs.1 hs.2.1
       hcur hget hQ hrK hk hsP hrN hρ hcg' hkill hfN trivial
-    exact .inl (.inr (.inr (.inl ⟨_, i, _, hat, hop⟩)))
+    exact .inl (.inr (.inr (.inl ⟨_, i, _, hat, hop, fun hff => absurd hff hnff⟩)))
   · exact .inr hrest
 
 /-! ## RightForget at a structural escape -/
@@ -173,7 +175,8 @@ theorem Env.dropRow_rightForget_loan_m72D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     `drs`), or the node relation Subtype-MutableLoan-RightForget (row `wrapvOpen`, the self-typed
     EC wrap `VML(ρ, ρ, N, toBC N, [])` at an open site), or another one-sided loan step
     (`BC.MutLoanTargetRest_m72D`, returned: e.g. MutableLoan-Right, where the relation
-    `toBC N ≤ τ_N` continues below the layer). -/
+    `toBC N ≤ τ_N` continues below the layer). Round m493B: outside R10.3 only (`hnff`; no
+    caller). -/
 theorem Env.dropRow_rightForget_struct_m72D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hs : Env.RealState_m68D D Δ Γ Ω) {i : Nat} {x : String} {root : Value} {Q : PathElems}
     {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
@@ -188,7 +191,8 @@ theorem Env.dropRow_rightForget_struct_m72D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         BC.Ty.StructAt (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS R)
           (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ_N))
-    (hop : Env.WrapSiteOpen_m72D Ω i (Q ++ .field k :: R)) :
+    (hop : Env.WrapSiteOpen_m72D Ω i (Q ++ .field k :: R))
+    (hnff : ¬ Env.FoldedFieldsAtEmpty D Δ Γ [] Ω) :
     Env.DropRow_m72D D Δ Γ Ω i ∨
       BC.MutLoanTargetRest_m72D D Δ.toBC (Env.hctx Γ Ω) (BC.Ty.alphaS (Env.hctx Γ Ω)
         (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC (PathElems.toBCS R)) N.toBC (some ρ)
@@ -214,7 +218,7 @@ theorem Env.dropRow_rightForget_struct_m72D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
   · rw [hQe] at hτk
     exact absurd (hτk.prefix_structHead hst₁) hn
   · exact .inl (.inl (.inr (.inl ⟨x, root, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, R, T_d, hk',
-      hget, hQ, hrK, hR, hT, hdr⟩)))
+      hget, hQ, hrK, hR, hT, hdr, fun hff => absurd hff hnff⟩)))
   cases hstu.det hτk
   rcases BC.SubtypeTF.mutLoanTarget_inv_m72D (b := some ρ) hleaf with ⟨hkTF, hfTF⟩ | hrest
   · obtain ⟨out, hat⟩ := Env.FoldWrapVStepEC_m72D.of_selfTyped_m72D (Mb := fun _ => True) hwf
@@ -228,7 +232,7 @@ theorem Env.dropRow_rightForget_struct_m72D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
         rw [hv] at hrep
         exact (hrepc _ _ hrep (BC.SubtypeTF.selfRecheck_fwv hkTF hfTF)).toSubtype)
       trivial
-    exact .inl (.inr (.inr (.inl ⟨_, i, _, hat, hop⟩)))
+    exact .inl (.inr (.inr (.inl ⟨_, i, _, hat, hop, fun hff => absurd hff hnff⟩)))
   · exact .inr hrest
 
 end BorrowCheck.LLBCA

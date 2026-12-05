@@ -76,7 +76,7 @@ theorem Env.hidDropStep_m349I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hwfu := Value.WellFormed.read_at_spine hrd (hs.1.bindingsWf _ hmem) hsp
   exact Env.descendC_m89A hs F
     (Env.promOpenR_m111C hlt hs F ha hsp hun (hO i F _ a u ha hsp harl hun)) hsp harl hun
-    (fun hnr => Value.endNode_m73D hwfu hun hnr) _ Rrest rfl _ F.τk rfl [] [] F.fld π (F.ΑK Γ) Γw
+    (fun hnr => Value.endNode_m73D hwfu hun hnr) _ Rrest rfl _ F.τk rfl [] [] F.fld π (F.ΑD Δ Γ) Γw
     hst
 
 /-- **…as a step of the pass at the order of round m92C** (the instance the pass uses). -/

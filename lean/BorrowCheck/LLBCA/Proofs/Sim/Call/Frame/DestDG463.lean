@@ -264,7 +264,8 @@ end
     for any subject read at the binding `root`, `ReorgEnd.destCovG_m466B`; the former row
     `covRest`): a subject of the walk's cover at the walk's start, at a relevant position below the
     destination's entry cover (read through the closing drop), has a visible dead-good node above
-    it (G_vis). The entry cover (`ReorgEnd.EntryVis_m463B`: a visible node below an all-live WF
+    it (G_vis); round m537A (P5a): and a visible res-good one (R_vis), both in the trigger cover's
+    form `Env.TrigCovAt_m466B`. The entry cover (`ReorgEnd.EntryVis_m463B`: a visible node below an all-live WF
     `T`) is carried along the End run, across the metadata End and the closing drop
     (`Env.VisLive_m463B`); `T` is endable, so the node is dead-good ((GD)). -/
 theorem ReorgEnd.destCovG_m466B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -275,11 +276,11 @@ theorem ReorgEnd.destCovG_m466B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset
     (hif : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω_f) (hnone : Ω_f.noLifetimeFor (Γ.kill Alpha))
     (hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω')
     (hstart : Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden)
-    (π : Path) (x : String) (root : Value) (α : Lifetime) (τ_p : BC.Ty) (w : Value)
+    (π : Path) (x : String) (root : Value)
     (hget : Ω'.dropDeadHidden.bindings[π.pos]? = some (.named x, root))
     (_hR : ReorgEnd.RelPos_m391A D Δ Γ Alpha Ω π.pos)
     (hEC : Env.ECDrop_m451A Ω' (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) π) :
-    Env.CovAt_m437A D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω'.dropDeadHidden) root π.projs α τ_p w := by
+    Env.TrigCovAt_m466B D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω'.dropDeadHidden) root π.projs := by
   classical
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
@@ -332,7 +333,11 @@ theorem ReorgEnd.destCovG_m466B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset
   have hdgT : BC.Ty.DeadGood_m256A D Δ.toBC (Env.hctx (Γ.kill Alpha) Ω) T :=
     BC.Ty.Endable.deadGood_m256A hD (BC.Ty.LiveLifetimes.endable T hTw hT) hTw
   have hdg := BC.Ty.DeadGood_m256A.down hD (hto ▸ hsub') hwfw hdgT
-  exact .inr ⟨A', B', w', hπ, hvt, hw', hΞ ▸ hdg⟩
+  /- round m537A (P5a, m534I cp. 2): `T` is res-good too, and res-goodness is down-closed (R_vis) -/
+  have hrgT : BC.Ty.ResGood_m504B D Δ.toBC (Env.hctx (Γ.kill Alpha) Ω) T :=
+    BC.Ty.Endable.resGood_m504B hD (BC.Ty.LiveLifetimes.endable T hTw hT) hTw
+  have hrg := BC.Ty.ResGood_m504B.down hD (hto ▸ hsub') hwfw hrgT
+  exact ⟨⟨A', B', w', hπ, hvt, hw', hΞ ▸ hdg⟩, ⟨A', B', w', hπ, hvt, hw', hΞ ▸ hrg⟩⟩
 
 /-- **The destination region's cover for a subject of the walk's cover** (round m463B; since round
     m466B the corollary of `ReorgEnd.destCovG_m466B`, which reads the subject's binding only). -/
@@ -350,8 +355,8 @@ theorem ReorgEnd.destCov_m463B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset 
     (hR : ReorgEnd.RelPos_m391A D Δ Γ Alpha Ω π.pos)
     (hEC : Env.ECDrop_m451A Ω' (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) π) :
     Env.CovAt_m437A D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω'.dropDeadHidden) root π.projs α τ_p w :=
-  ReorgEnd.destCovG_m466B (Ω_r := Ω_r) hinv hgroup hchecked hif hnone hmetadata hstart π x root α
-    τ_p w hs.2.2.1 hR hEC
+  .inr (ReorgEnd.destCovG_m466B (Ω_r := Ω_r) hinv hgroup hchecked hif hnone hmetadata hstart π x
+    root hs.2.2.1 hR hEC).1
 
 end BorrowCheck.LLBCA
 

@@ -100,7 +100,9 @@ theorem Env.realMaterializeShr_m109C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
 /-- **The materialization is a step of the restricted classes** (round m111C, plan item A2a of
     `reports/bc3-wC-m109.md`): `Env.realMaterializeShr_m109C`'s rewrite meets the side conditions of
     the class `rewriteAt` of `Env.RealStepClass_m75D` (the new loan holds no borrow, has no fold
-    anchor and keeps the node's unreserved loans), so it is a legal step of the realization pass. -/
+    anchor and keeps the node's unreserved loans), so it is a legal step of the realization pass.
+    Round m493B: outside R10.3 only (`hnff`; not reachable — a visible materialized loan in a fold
+    field is the shape R10.3 excludes, `reports/bc3-wI-m488.md`). -/
 theorem Env.realMaterializeShr_step_m111C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hs : Env.RealState_m68D D Δ Γ Ω)
     {i : Nat} {x : String} {root : Value} {Q₀ : PathElems} {T : String} {n : Nat}
@@ -115,7 +117,8 @@ theorem Env.realMaterializeShr_step_m111C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     (hre : ∀ f', Write vs[k] P (.shrLoan true ℓ β N) f' → ∀ T_d, D.HasTypeDecl T T_d →
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) f'.toBC
-          (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hnff : ¬ Env.FoldedFieldsAtEmpty D Δ Γ [] Ω) :
     ∃ Ω', Env.RealStepClass_m75D D Δ Γ Ω Ω' ∧ Env.RealState_m68D D Δ Γ Ω' ∧
       Env.RealRel_m68D Ω Ω' ∧
       ∃ (root' : Value), Ω'.bindings[i]? = some (.named x, root') ∧
@@ -126,7 +129,8 @@ theorem Env.realMaterializeShr_step_m111C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
-    (Value.MbFoldBack_m119D.shrWrap_m119D.toK_m126D _), hs', hrel, root', hget', hrd⟩
+    (Value.MbFoldBack_m119D.shrWrap_m119D.toK_m126D _) (fun h => absurd h hnff), hs', hrel, root',
+    hget', hrd⟩
 
 end BorrowCheck.LLBCA
 

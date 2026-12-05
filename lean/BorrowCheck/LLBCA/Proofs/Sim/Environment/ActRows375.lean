@@ -128,7 +128,7 @@ theorem Write.sig7Lt_arl_m375B {root out : Value} {Q : PathElems} {α β : Optio
     node-level leaf at the content's index and `Ω.loanSet`, the new node well formed and valid,
     every content written this way re-checked against the header's target, and the ARL with the
     new content below the old one in V1's node-level order: one REAL step of class `toBCRewrite`
-    lowering V1's 7-key. Instances: the `⊥` and WRAP-V wraps of an MB-free node (7th count:
+    lowering V1's 7-key (round m493B: the node keeping R10.3, `hu₀`, gives the step's data). Instances: the `⊥` and WRAP-V wraps of an MB-free node (7th count:
     `Value.arlWrap_sig7Lt_m375B`), DR-F and every wrap of a node holding an open borrow (1st
     count: `Value.arlFirst_sig7Lt_m375B`), D-RES / ACT-LIFT (2nd count). -/
 theorem Env.arlContentRow_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -149,12 +149,14 @@ theorem Env.arlContentRow_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC
         (.mutLoan β τf))
     (hlt : ∀ c', Write c P u₀ c' →
-      Value.sig7Lt_m375B (.activatedResLoan α τp τc β τf c') (.activatedResLoan α τp τc β τf c)) :
+      Value.sig7Lt_m375B (.activatedResLoan α τp τc β τf c') (.activatedResLoan α τp τc β τf c))
+    (hu₀ : N₀.FFAR D Δ (Env.hctx Γ Ω) → u₀.FFAR D Δ (Env.hctx Γ Ω)) :
     Env.StepLtA_m375B Env.foldedCnt_m81D Env.visShr_m81D D Δ Γ Ω := by
   obtain ⟨c', hwP⟩ := read_write_exists hrN u₀
   obtain ⟨out, hwA, hstep⟩ := Env.actContentRewrite_m363I hs.1 hcur hget hQ hrA hP hrN hwP
     hleaf hxwf hxal (hre c' hwP)
-  exact ⟨Ω.update i out, .single (.toBCRewrite hstep hanc hkept hmb),
+  exact ⟨Ω.update i out, .single (.toBCRewrite hstep hanc hkept hmb
+      fun _ => Env.viewKeptFF_arl_m493B hget hrA hwA hP hrN hwP hu₀),
     Env.realLtA_update_lt_m375B hget (hwA.sig7Lt_arl_m375B hrA hQ (hlt c' hwP))⟩
 
 /-- **The wrap counts inside an ARL's content** (the `⊥` and WRAP-V rows of an MB-free node):
@@ -240,6 +242,7 @@ theorem Env.arlBotRow_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         have := Value.openNodesA_pos_m375B hnw
         simp only [Value.openNodesA_m363I]
         exact this))
+    (fun hN => by simpa only [Value.FFAR] using hN)
   cases e with
   | bot => simp [Value.childAt, eq_comm]
   | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt]
@@ -298,7 +301,8 @@ theorem Value.sig7Lt_arb_m375B {α β : Option Lifetime} {τp τf : BC.Ty} {c c'
     header's target `&β mut (τ_f | τ_p)`, and `u₀` below `N₀` in V1's node-level order: one REAL
     step of class `toBCRewrite` lowering V1's 7-key. Below an ARB the `⊥` wrap is already strict
     for round m92C's 3rd count (`Value.openNodesP_arb_botWrap_m363I`;
-    `Value.botWrap_sig7Lt_m375B`). -/
+    `Value.botWrap_sig7Lt_m375B`). Round m493B: the node keeping R10.3 (`hu₀`) gives the step's
+    data. -/
 theorem Env.arbContentRow_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hs : Env.RealState_m68D D Δ Γ Ω) {i : Nat} {x : String} {root : Value}
     {Q P : PathElems} {α β : Option Lifetime} {τp τf : BC.Ty} {c N₀ u₀ : Value}
@@ -317,13 +321,15 @@ theorem Env.arbContentRow_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hre : ∀ c', Write c P u₀ c' →
       BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC
         (.mutBorrow β τf τp))
-    (hlt : Value.sig7Lt_m375B u₀ N₀) :
+    (hlt : Value.sig7Lt_m375B u₀ N₀)
+    (hu₀ : N₀.FFAR D Δ (Env.hctx Γ Ω) → u₀.FFAR D Δ (Env.hctx Γ Ω)) :
     Env.StepLtA_m375B Env.foldedCnt_m81D Env.visShr_m81D D Δ Γ Ω := by
   obtain ⟨c', hwP⟩ := read_write_exists hrN u₀
   obtain ⟨out, hwA, hstep⟩ := Env.actContentRewriteB_m375B hs.1 hcur hget hQ hrA hP hrN hwP
     hleaf hxwf hxal (hre c' hwP)
   have hc : Value.sig7Lt_m375B c' c := hwP.sig7Lt_lift_m375B hrN (hP.foldedSpine P) hPw hlt
-  exact ⟨Ω.update i out, .single (.toBCRewrite hstep hanc hkept hmb),
+  exact ⟨Ω.update i out, .single (.toBCRewrite hstep hanc hkept hmb
+      fun _ => Env.viewKeptFF_arb_m493B hget hrA hwA hP hrN hwP hu₀),
     Env.realLtA_update_lt_m375B hget
       (hwA.sig7Lt_lift_m375B hrA hQ hQw (Value.sig7Lt_arb_m375B hc))⟩
 

@@ -538,7 +538,8 @@ theorem Value.lengthenShr_reads_m101C {ℓ : LoanId} {α β : Option Lifetime} {
     keeps the three counts. The field re-check `hre` is a premise: it holds when `K`'s field
     typing types the loan by Subtype-SharedLoan at `β` (the O1 shape of round m76D), the new
     derivation being the old one with `β ≤ β` at that node. After the step the value index below
-    the loan holds `β`, as the derivation's index does. -/
+    the loan holds `β`, as the derivation's index does. Round m493B: with the field's re-check at
+    `∅` under R10.3 (`hre0`; no caller), the step's R10.3 data. -/
 theorem Env.realLengthenShr_m101C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hs : Env.RealState_m68D D Δ Γ Ω)
     {i : Nat} {x : String} {root : Value} {Q₀ : PathElems} {T : String} {n : Nat}
@@ -554,7 +555,12 @@ theorem Env.realLengthenShr_m101C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hre : ∀ f', Write vs[k] P (.shrLoan true ℓ β w) f' → ∀ T_d, D.HasTypeDecl T T_d →
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) f'.toBC
-          (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hre0 : Env.FoldedFieldsAtEmpty D Δ Γ [] Ω →
+      ∀ f', Write vs[k] P (.shrLoan true ℓ β w) f' → ∀ T_d, D.HasTypeDecl T T_d →
+        ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+          BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ f'.toBC
+            (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     ∃ Ω', Env.NeutralStep_m76D D Δ Γ Ω Ω' ∧
       Env.FoldFieldRewrite D Δ Γ (.shrLoan true ℓ α w) (.shrLoan true ℓ β w) Ω Ω' ∧
       ∃ (root' : Value), Ω'.bindings[i]? = some (.named x, root') ∧
@@ -583,7 +589,10 @@ theorem Env.realLengthenShr_m101C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
     Value.MbFoldBack_m119D.shrLoan_m119D
-    (by simp [Value.openMbCount]) (by simp [Value.rlTrueCount]) (by simp [Value.openNodes_m72D]),
+    (by simp [Value.openMbCount]) (by simp [Value.rlTrueCount]) (by simp [Value.openNodes_m72D])
+    (fun hff => Env.stepFF_of_write_m493B hk hget hrK hP hrN
+      (Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK) rfl
+      (fun hN => by simpa only [Value.FFAR] using hN) (hre0 hff)),
     hFR, out, ?_, ?_⟩
   · rw [Env.bindings_update Ω i out hget]
     simp [List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1]

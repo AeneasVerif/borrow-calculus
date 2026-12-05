@@ -49,6 +49,19 @@ def ArlGoal_m329A (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (α β : 
       (∀ t', BC.SubtypeTF D Δ Γ Αn (.mutLoan β F) t' → BC.SubtypeTF D Δ Γ Αn u.toBC t') →
       Write v P u v' → BC.SubtypeTF D Δ Γ A v'.toBC t
 
+/-- Proof-only (round m504B): **the rule of a stop at the reservation against a reserved-loan
+    target** (`ArlLeafX_m469B.leaf`'s two `here` cases): Subtype-Refl, or the Subtype-ReservedLoan
+    congruence with its premises (the reservation lifetime decreases, the loan lifetime increases,
+    the promise contravariant at `∅`, the current at `filterLe(α, A)`, the future at `A`). -/
+def ResStop_m504B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (A : BC.LftSet)
+    (σ t : BC.Ty) : Prop :=
+  σ = t ∨
+  ∃ (α α' β β' : Option Lifetime) (τ_p τ'_p τ_c τ'_c τ_f τ'_f : BC.Ty),
+    σ = .resLoan α τ_p τ_c β τ_f ∧ t = .resLoan α' τ'_p τ'_c β' τ'_f ∧
+    BC.LftGe Γ α α' ∧ BC.LftLe Γ β β' ∧ BC.SubtypeTF D Δ Γ ∅ τ'_p τ_p ∧
+    BC.SubtypeTF D Δ Γ (BC.LftSet.filterLe Γ α A) τ_c τ'_c ∧ BC.SubtypeTF D Δ Γ A τ_f τ'_f ∧
+    BC.Ty.WellFormed D Δ τ'_p
+
 /-- Proof-only (round m329A): **the rules at which the descent stops** at a node `σ` typed `σ ≤ t`
     at `A`, with `P₂` the rest of the path below the node: a forgetting rule (Subtype-Bot, the two
     Dead-Right rules, Subtype-MutableLoan-RightForget at a live lifetime), and at the
@@ -56,7 +69,8 @@ def ArlGoal_m329A (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (α β : 
     keeps its compatibility (and well-formedness) premises, which re-type a rewritten node by the
     same rule; Subtype-MutableLoan-RightForget at a DEAD lifetime is no stop (`kill` of a dead
     lifetime is the context itself, `BC.LftCtx.kill_eq_of_dead`: the rule is
-    Subtype-MutableLoan-Right there, peeled). -/
+    Subtype-MutableLoan-Right there, peeled).
+    Round m504B: the reserved-loan stop records its rule (`ResStop_m504B`). -/
 def ArlEscRule_m329A (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (A : BC.LftSet)
     (σ t : BC.Ty) (P₂ : PathElems) : Prop :=
   (∃ τ_b : BC.Ty, t = .bot τ_b ∧ BC.Forgettable D Δ Γ A false σ ∧ BC.Compat D τ_b σ ∧
@@ -67,7 +81,8 @@ def ArlEscRule_m329A (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (A : B
     BC.Forgettable D Δ Γ A false σ ∧ BC.Compat D σ t) ∨
   (∃ (a : Option Lifetime) (τ' : BC.Ty), ¬ BC.LftDead Γ a ∧ t = .mutLoan a τ' ∧
     BC.SubtypeTF D Δ (Γ.killOpt a) A σ τ' ∧ BC.Forgettable D Δ Γ A true σ) ∨
-  (P₂ = [] ∧ ∃ (a b : Option BC.LftVar) (p c f : BC.Ty), t = .resLoan a p c b f)
+  (P₂ = [] ∧ ∃ (a b : Option BC.LftVar) (p c f : BC.Ty), t = .resLoan a p c b f ∧
+    ResStop_m504B D Δ Γ A σ t)
 
 /-- Proof-only (round m329A): **the descent stops** at the node `N` at the prefix `P₁` of `P`, typed
     `N ≤ t₁` at `A₁` by a rule of `ArlEscRule_m329A`; every replacement of `N` below `t₁` at `A₁`
@@ -268,10 +283,11 @@ theorem leaf {ℓ : LoanId} {α₀ β₀ : Lifetime} {τ_f : BC.Ty} {vis : Bool}
             (.inr (.inr (.inr (.inr ⟨rfl, by
               subst he
               simp only [Value.toBC]
-              exact ⟨_, _, _, _, _, rfl⟩⟩))))
-      | resLoan _ h1 _ _ _ _ _ _ =>
+              exact ⟨_, _, _, _, _, rfl, .inl rfl⟩⟩))))
+      | resLoan h0 h1 hge hle hp hc hf hwp =>
           exact ArlRes_m329A.here hs
-            (.inr (.inr (.inr (.inr ⟨rfl, _, _, _, _, _, h1⟩))))
+            (.inr (.inr (.inr (.inr ⟨rfl, _, _, _, _, _, h1,
+              .inr ⟨_, _, _, _, _, _, _, _, _, _, h0, h1, hge, hle, hp, hc, hf, hwp⟩⟩))))
       | resLoanLeft h0 _ _ hsub _ hf hm _ =>
           simp only [Value.toBC, BC.Ty.resLoan.injEq, BC.LftVar.monadLift_eq_ofOpt,
             BC.LftVar.ofOpt_inj] at h0

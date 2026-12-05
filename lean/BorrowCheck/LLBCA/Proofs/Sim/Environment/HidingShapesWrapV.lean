@@ -403,7 +403,7 @@ theorem Env.realRightForget_wrapV_m71D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : En
     ∃ Ω', Relation.TransGen (Env.RealStepClass_m71D D Δ Γ) Ω Ω' ∧
       Ω'.openMbCount < Ω.openMbCount := by
   rcases Env.FoldWrapVStepM.of_killTyped (Mb := Value.HoldsOpenMb) hs.1 hs.2.1 hcur hget hQ hrK hk
-    hP hrN hρ hτ hfN (fun _ => hkill) hmb with ⟨out, h⟩ | ⟨out, h⟩
+    hP hrN hρ hτ hfN (fun _ => hkill) hmb with ⟨out, -, h⟩ | ⟨⟨out, h⟩, -⟩
   · have h' : Env.FoldWrapVStep D Δ Γ Ω (Ω.update i out) := h
     exact ⟨_, .single (.wrapV h'.to₀), h'.openMbCount_lt_m71D⟩
   · obtain ⟨-, -, -, hlt⟩ := h.realStep_m68D hs

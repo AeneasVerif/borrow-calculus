@@ -383,6 +383,36 @@ theorem Env.PostWalkStepRD_m385I.rSource_m391A {k : Nat} {Γ : BC.LftCtx}
   change ¬ Call.Env.outOffset (k + 1) (Ω.update i out) ≤ i
   omega
 
+/-- **The sources across an FF-NORM step** (round m605B): as RAISE-DR, a current-frame update keeping
+    the root's BC view (`Env.rSource_of_write_m297A` at the root), no outer borrow below it. -/
+theorem Env.PostWalkStepFF_m605B.rSource_m605B {k : Nat} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hs : Env.PostWalkStepFF_m605B D Δ Γ Ω Ω') (hh : Ω'.hidden = Ω.hidden)
+    (ha : Ω'.anchors = Ω.anchors) : Env.RSource_m297A D Δ k Sel Γ Ω Ω' := by
+  obtain ⟨i, x, root, out, hget, hi, hto, rfl⟩ := hs.rootData
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  refine Env.rSource_of_write_m297A (π := ⟨i, []⟩) (.base hl (.base rfl rfl))
+    (.base hl (.base rfl rfl) rfl) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) hh ha
+    fun S ℓ α₀ a τ_p_0 τ_p w _ hout _ _ => absurd hout ?_
+  have hc := Env.curFrame_le_outOffset_m342 k (Ω.update i out)
+  rw [Env.curFrame_bindings_length_update] at hc
+  change ¬ Call.Env.outOffset (k + 1) (Ω.update i out) ≤ i
+  omega
+
+/-- **The sources across an RC-W step** (round m620A): as FF-NORM, a current-frame update keeping
+    the root's BC view (`Env.rSource_of_write_m297A` at the root), no outer borrow below it. -/
+theorem Env.PostWalkStepRC_m620A.rSource_m620A {k : Nat} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hs : Env.PostWalkStepRC_m620A D Δ Γ Ω Ω') (hh : Ω'.hidden = Ω.hidden)
+    (ha : Ω'.anchors = Ω.anchors) : Env.RSource_m297A D Δ k Sel Γ Ω Ω' := by
+  obtain ⟨i, x, root, out, hget, hi, hto, rfl⟩ := hs.rootData
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  refine Env.rSource_of_write_m297A (π := ⟨i, []⟩) (.base hl (.base rfl rfl))
+    (.base hl (.base rfl rfl) rfl) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) hh ha
+    fun S ℓ α₀ a τ_p_0 τ_p w _ hout _ _ => absurd hout ?_
+  have hc := Env.curFrame_le_outOffset_m342 k (Ω.update i out)
+  rw [Env.curFrame_bindings_length_update] at hc
+  change ¬ Call.Env.outOffset (k + 1) (Ω.update i out) ≤ i
+  omega
+
 /-- **The sources across a step of the post-phase walk** (round m297A, after m294A): W, gated DEAD-RIGHT-F,
     ARL-LIFT, AW (round m332A), the hidden lifetimes and anchor pairs kept (`Env.PostWalkStep.carry`). -/
 theorem Env.PostWalkStep.rSource_m297A {k : Nat} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
@@ -394,12 +424,13 @@ theorem Env.PostWalkStep.rSource_m297A {k : Nat} {Γ : BC.LftCtx} {Tr : Nat → 
     (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω') :
     Env.RSource_m297A D Δ k Sel Γ Ω Ω' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := hs.carry hinv hfks
-  rcases hs with hW | hDR | hAL | hAW | hRD
+  rcases hs with hW | hDR | hAL | hAW | hRD | hFF
   · exact hW.rSource_m297A hmu hh ha
   · exact hDR.rSource_m297A hselDR hh ha
   · exact hAL.rSource_m297A hmu hh ha
   · exact hAW.rSource_m332A hh ha
   · exact hRD.rSource_m391A hh ha
+  · exact hFF.rSource_m605B hh ha
 
 
 /-- **The gated reach-tracked forms across a step of the post-phase walk** (round m297A): the

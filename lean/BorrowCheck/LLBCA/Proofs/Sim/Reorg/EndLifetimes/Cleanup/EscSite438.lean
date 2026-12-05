@@ -365,7 +365,9 @@ theorem ArlEsc_m329A.split_m438B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {v : Value}
         .inl ⟨a, τ', hd, rfl, hk, hf, .inl hP₂e⟩⟩)
     · exact .inr (.inr ⟨P₁, P₂, N, A₁, _, rfl, hrN, hsN, hreb, .inl ⟨a, τ', hd, rfl, hk, hf,
         .inr (hrfx P₁ P₂ N A₁ a τ' rfl hP₂e hrN hd hk hf)⟩⟩)
-  · exact .inr (.inr ⟨P₁, P₂, N, A₁, t₁, rfl, hrN, hsN, hreb, .inr (.inl hres)⟩)
+  · obtain ⟨hP₂, a, b, p, c, f, ht₁, -⟩ := hres
+    exact .inr (.inr ⟨P₁, P₂, N, A₁, t₁, rfl, hrN, hsN, hreb,
+      .inr (.inl ⟨hP₂, a, b, p, c, f, ht₁⟩)⟩)
 
 /-- A type-level mutable loan layer at the end of a `StructAtD` image is peeled (landing reading). -/
 theorem Value.StructAtD.peelMut_m438B {v : Value} {τ : BC.Ty} {P : PathElems}

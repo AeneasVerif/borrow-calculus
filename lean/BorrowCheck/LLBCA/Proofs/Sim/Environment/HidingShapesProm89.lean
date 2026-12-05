@@ -305,40 +305,46 @@ theorem Env.DropRow_m70D.decL_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt : Env �
     (hlt : Env.RowLt_m89A D Δ Γ lt) {Ω : Env} {i : Nat} (hs : Env.RealState_m68D D Δ Γ Ω)
     (hcur : i < Ω.curFrame.bindings.length) (h : Env.DropRow_m70D D Δ Γ Env.rlTrueCount Ω i) :
     Env.RealDecL_m89A D Δ Γ lt Ω := by
+  classical
   rcases h with ⟨N, hN⟩ | ⟨x, root, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, T_d, hk', hget, hQ,
-      hrK, hP, hT, hdr⟩ | ⟨N, u, Ω₁, hfr, -, hs₁, -, heq, hxr, hanc, hkept, hmb, N', hN'⟩ |
-      ⟨Ω', hst, hl⟩ | ⟨Ω', hst, hl⟩
-  · obtain ⟨Ω', hst, -, -, -, hl, -⟩ := hN.step hs hcur
-    exact ⟨Ω', .single (.dr hst), hlt.openMb hl⟩
-  · obtain ⟨out, hat, -⟩ := Env.FoldDeadRightAt.of_deadRightAlong hs.1 hs.2.1 hget hQ hrK hk hP hT
-      hk' hdr
-    have hst := hat.toStep hcur
-    obtain ⟨-, -, -, hl⟩ := hst.realStep_m68D hs
-    exact ⟨_, .single (.dr hst), hlt.openMb hl⟩
+      hrK, hP, hT, hdr, hdrF⟩ |
+      ⟨N, u, Ω₁, hfr, -, hs₁, -, heq, hxr, hanc, hkept, hmb, hF, N', hN'⟩ |
+      ⟨Ω', hst, hl, hF⟩ | ⟨Ω', hst, hl, hF⟩
+  · obtain ⟨Ω', hst, hF, -, -, -, hl, -⟩ := hN.step hs hcur
+    exact ⟨Ω', .single (.dr hst hF), hlt.openMb hl⟩
+  · by_cases hff : Env.FoldedFieldsAtEmpty D Δ Γ [] Ω
+    · obtain ⟨Ω', hst, hF⟩ := hdrF hff
+      obtain ⟨-, -, -, hl⟩ := hst.realStep_m68D hs
+      exact ⟨Ω', .single (.dr hst fun _ => hF), hlt.openMb hl⟩
+    · obtain ⟨out, hat, -⟩ := Env.FoldDeadRightAt.of_deadRightAlong hs.1 hs.2.1 hget hQ hrK hk hP
+        hT hk' hdr
+      have hst := hat.toStep hcur
+      obtain ⟨-, -, -, hl⟩ := hst.realStep_m68D hs
+      exact ⟨_, .single (.dr hst fun h => absurd h hff), hlt.openMb hl⟩
   · have hcnt := hfr.openMbCount_eq_m70D heq
     have hcur₁ : i < Ω₁.curFrame.bindings.length := by
       obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
         -, rfl⟩ := hfr
       rw [Env.curFrame_bindings_length_update]
       exact hcur
-    obtain ⟨Ω₂, hst, -, -, -, hl, -⟩ := hN'.step hs₁ hcur₁
-    exact ⟨Ω₂, .tail (.single (.rewriteK hfr hxr hanc hkept hmb)) (.dr hst),
+    obtain ⟨Ω₂, hst, hF₂, -, -, -, hl, -⟩ := hN'.step hs₁ hcur₁
+    exact ⟨Ω₂, .tail (.single (.rewriteK hfr hxr hanc hkept hmb hF)) (.dr hst hF₂),
       hlt.openMb (by omega)⟩
-  · exact ⟨Ω', .single (.dres hst), hlt.ofLt70 hl⟩
-  · exact ⟨Ω', .single (.arl hst), hlt.ofLt70 hl⟩
+  · exact ⟨Ω', .single (.dres hst hF), hlt.ofLt70 hl⟩
+  · exact ⟨Ω', .single (.arl hst hF), hlt.ofLt70 hl⟩
 
 /-- **Every row of round m72D gives a decrease of any measure of the interface.** -/
 theorem Env.DropRow_m72D.decL_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt : Env → Env → Prop}
     (hlt : Env.RowLt_m89A D Δ Γ lt) {Ω : Env} {i : Nat} (hs : Env.RealState_m68D D Δ Γ Ω)
     (hcur : i < Ω.curFrame.bindings.length) (h : Env.DropRow_m72D D Δ Γ Ω i) :
     Env.RealDecL_m89A D Δ Γ lt Ω := by
-  rcases h with h | ⟨Ω', hst⟩ | ⟨Ω', j, π, hst, hop⟩ | ⟨Ω', j, π, hst, hop⟩
+  rcases h with h | ⟨Ω', hst, hF⟩ | ⟨Ω', j, π, hst, hop, hF⟩ | ⟨Ω', j, π, hst, hop, hF⟩
   · exact h.decL_m89A hlt hs hcur
   · obtain ⟨j, π, hat⟩ := hst
-    exact ⟨Ω', .single (.wrapEC ⟨j, π, hat.mono fun _ _ => trivial⟩),
+    exact ⟨Ω', .single (.wrapEC ⟨j, π, hat.mono fun _ _ => trivial⟩ hF),
       hlt.openMb (Env.FoldWrapVStepEC_m72D.openMbCount_lt_m72D ⟨j, π, hat⟩)⟩
-  · exact ⟨Ω', .single (.wrapEC ⟨j, π, hst⟩), hlt.wrapEC hst hop⟩
-  · exact ⟨Ω', .single (.arl hst.toStep), hlt.arl hst hop⟩
+  · exact ⟨Ω', .single (.wrapEC ⟨j, π, hst⟩ hF), hlt.wrapEC hst hop⟩
+  · exact ⟨Ω', .single (.arl hst.toStep hF), hlt.arl hst hop⟩
 
 /-- A row at a current-frame binding gives a decrease. -/
 theorem Env.RowAt_m73D.decL_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt : Env → Env → Prop}
@@ -352,13 +358,15 @@ theorem Env.RowAt_m73D.decL_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt : Env → 
 theorem Env.RowAtR_m82A.decL_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt : Env → Env → Prop}
     (hlt : Env.RowLt_m89A D Δ Γ lt) {Ω : Env} (h : Env.RowAtR_m82A D Δ Γ Ω) :
     Env.RealDecL_m89A D Δ Γ lt Ω := by
-  rcases h with ⟨Ω', N, u, hfr, hxr, hanc, hkept, hmb, hl⟩ | ⟨Ω', j, π, hat, hop⟩ | ⟨Ω', hst⟩
-  · exact ⟨Ω', .single (.rewriteK hfr hxr hanc hkept hmb), hlt.openMb hl⟩
-  · exact ⟨Ω', .single (.wrapEC ⟨j, π, hat⟩), hlt.wrapEC hat hop⟩
-  · exact ⟨Ω', .single (.dres hst), hlt.ofLt70 hst.realLt_m70D⟩
+  rcases h with ⟨Ω', N, u, hfr, hxr, hanc, hkept, hmb, hl, hF⟩ | ⟨Ω', j, π, hat, hop, hF⟩ |
+    ⟨Ω', hst, hF⟩
+  · exact ⟨Ω', .single (.rewriteK hfr hxr hanc hkept hmb hF), hlt.openMb hl⟩
+  · exact ⟨Ω', .single (.wrapEC ⟨j, π, hat⟩ hF), hlt.wrapEC hat hop⟩
+  · exact ⟨Ω', .single (.dres hst hF), hlt.ofLt70 hst.realLt_m70D⟩
 
 /-- **The `⊥` row gives a decrease** (round m79C's `Env.botRow_m79C` over the interface): under
-    the hypotheses of `Env.botWrapAt_m79C` at an open site. -/
+    the hypotheses of `Env.botWrapAt_m79C` at an open site (round m493B: with the field's re-check
+    at `∅` under R10.3, `hre0`; no caller). -/
 theorem Env.botRowL_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt : Env → Env → Prop}
     (hlt : Env.RowLt_m89A D Δ Γ lt) {Ω : Env} (hs : Env.RealState_m68D D Δ Γ Ω)
     {i : Nat} {x : String} {root : Value} {Q₀ : PathElems} {T : String} {n : Nat}
@@ -377,9 +385,15 @@ theorem Env.botRowL_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt : Env → Env → 
       ∀ T_d, D.HasTypeDecl T T_d →
         ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
           BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) σ'
-            (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
+            (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hre0 : Env.FoldedFieldsAtEmpty D Δ Γ [] Ω →
+      ∀ σ', BC.Ty.LoanReplaceFP vs[k].toBC Q' N.toBC (.bot A) σ' →
+        ∀ T_d, D.HasTypeDecl T T_d →
+          ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+            BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ σ'
+              (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     Env.RealDecL_m89A D Δ Γ lt Ω := by
-  obtain ⟨Ω', hat, -, -, -⟩ := Env.botWrapAt_m79C hs hcur hget hQ₀ hrK hk hsQ hrN hNw hfB
+  obtain ⟨Ω', hat, -, -, -, hFF⟩ := Env.botWrapAt_m79C hs hcur hget hQ₀ hrK hk hsQ hrN hNw hfB
     hcomp hA hre
   have hl := hlt.bot hat hop
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, N₁, A₁, -, -, -, -, -, -, -, -, -,
@@ -388,7 +402,8 @@ theorem Env.botRowL_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt : Env → Env → 
     (fun hr => Value.read_botSome_m69D hr)
     (fun {Γa} => ⟨fun _ => by simp [Value.AnchorsDead], fun h => by
       simpa [Value.AnchorsContained] using h⟩)
-    (fun r hr => by simpa [Value.resFalseLoans] using hr) Value.MbFoldBack_m119D.botWrap_m119D), hl⟩
+    (fun r hr => by simpa [Value.resFalseLoans] using hr) Value.MbFoldBack_m119D.botWrap_m119D
+    (fun hff => hFF (hre0 hff) hff)), hl⟩
 
 end BorrowCheck.LLBCA
 

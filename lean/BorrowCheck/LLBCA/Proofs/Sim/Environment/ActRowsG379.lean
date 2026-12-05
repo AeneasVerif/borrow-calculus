@@ -196,7 +196,8 @@ theorem Write.sig7Lt_of_actLt_m379B {w w' nv old : Value} {P : PathElems} (hw : 
     node, the node-level leaf at the content's index and `Ω.loanSet`, the new node well formed and
     valid there, every content written this way re-checked against the site's target `τt` at the
     node's index, and the node-level decrease `Value.ActLt_m379B u₀ N₀`: one REAL step of class
-    `toBCRewrite` lowering V1's 7-key. -/
+    `toBCRewrite` lowering V1's 7-key. Round m493B: the new node keeping R10.3 (`hu₀`) gives the
+    step's R10.3 data (the activated node's view is its header: `Env.viewKeptFF_arl_m493B`). -/
 theorem Env.actRow_m379B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hs : Env.RealState_m68D D Δ Γ Ω) {i : Nat} {x : String} {root : Value}
     {Q P : PathElems} {N c N₀ u₀ : Value} {τt : BC.Ty}
@@ -213,7 +214,8 @@ theorem Env.actRow_m379B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hkept : N₀.ResKept u₀) (hmb : Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N₀ u₀)
     (hre : ∀ c', Write c P u₀ c' →
       BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC τt)
-    (hlt : Value.ActLt_m379B u₀ N₀) :
+    (hlt : Value.ActLt_m379B u₀ N₀)
+    (hu₀ : N₀.FFAR D Δ (Env.hctx Γ Ω) → u₀.FFAR D Δ (Env.hctx Γ Ω)) :
     Env.StepLtA_m375B Env.foldedCnt_m81D Env.visShr_m81D D Δ Γ Ω := by
   obtain ⟨c', hwP⟩ := read_write_exists hrN u₀
   have hcP : c.FoldedSpineAlong P := hP.foldedSpine P
@@ -226,7 +228,8 @@ theorem Env.actRow_m379B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       hrA.append (Read.cons_iff.mpr ⟨c, by simp [Value.childAt], hrN⟩)
     have hspAll : root.FoldedSpineAlong (Q ++ .loan :: P) :=
       (Value.FoldedSpineAlong.append_iff_tuD hrA).mpr ⟨hQ, by simpa [Value.FoldedSpineAlong] using hcP⟩
-    exact ⟨Ω.update i out, .single (.toBCRewrite hstep hanc hkept hmb),
+    exact ⟨Ω.update i out, .single (.toBCRewrite hstep hanc hkept hmb
+        fun _ => Env.viewKeptFF_arl_m493B hget hrA hwA hP hrN hwP hu₀),
       Env.realLtA_update_lt_m375B hget (hwAll.sig7Lt_of_actLt_m379B hrAll hspAll hlt)⟩
   · obtain ⟨out, hwA, hstep⟩ := Env.actContentRewriteB_m375B hs.1 hcur hget hQ hrA hP hrN hwP
       hleaf hxwf hxal (by rw [BC.LftVar.monadLift_eq_ofOpt]; exact hre c' hwP)
@@ -236,7 +239,8 @@ theorem Env.actRow_m379B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       hrA.append (Read.cons_iff.mpr ⟨c, by simp [Value.childAt], hrN⟩)
     have hspAll : root.FoldedSpineAlong (Q ++ .loan :: P) :=
       (Value.FoldedSpineAlong.append_iff_tuD hrA).mpr ⟨hQ, by simpa [Value.FoldedSpineAlong] using hcP⟩
-    exact ⟨Ω.update i out, .single (.toBCRewrite hstep hanc hkept hmb),
+    exact ⟨Ω.update i out, .single (.toBCRewrite hstep hanc hkept hmb
+        fun _ => Env.viewKeptFF_arb_m493B hget hrA hwA hP hrN hwP hu₀),
       Env.realLtA_update_lt_m375B hget (hwAll.sig7Lt_of_actLt_m379B hrAll hspAll hlt)⟩
 
 end BorrowCheck.LLBCA

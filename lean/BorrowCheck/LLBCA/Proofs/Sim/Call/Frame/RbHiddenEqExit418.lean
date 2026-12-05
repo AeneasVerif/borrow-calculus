@@ -72,7 +72,21 @@ theorem Env.RbOn_m418B.updateWrap {H : List Lifetime} {Ω : Env} {i : Nat} {b : 
 theorem Env.exitCascadeStep_rb_m418B {Δ : TyVarCtx} {Γ : BC.LftCtx} {H : List Lifetime}
     {Ω Ω' : Env} (h : Env.ExitCascadeStep D Δ Γ Ω Ω') (hrb : Env.RbOn_m418B H Ω) :
     Env.RbOn_m418B H Ω' := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR | hAB⟩ := h
+  rotate_right 1
+  · rcases hAB with hAB | hAB
+    rotate_right 1
+    · /- round m552A: ActLOWER-BA (same children, no reserved borrow written) -/
+      obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, β, τ_p, τ_f, τ'_p, τ'_f, c₁, hget, -, -, -, -, -,
+        -, -, hrAll, hwAll, -, -, -, rfl⟩ := hAB.pos
+      exact hrb.updateSame hget hrAll hwAll (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
+        (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+    /- round m512A: ActLOWER-B (same children, no reserved borrow written) -/
+    obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, β, τ_p, τ_f, τ'_p, τ'_f,
+        c, f', hget, -, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, rfl⟩ := hAB
+    obtain ⟨hr, hw⟩ := Env.fieldWrite_full_m252B hk hrK hwK hrc hwP
+    exact hrb.updateSame hget hr hw (fun _ _ _ _ _ _ _ _ _ _ he => by cases he)
+      (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
   rotate_right 1
   · /- round m483A: ActNRAISE (same children, no reserved borrow written) -/
     obtain ⟨x, root, out, Q, S, u, c, c', τ_s, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, hget, -, -,

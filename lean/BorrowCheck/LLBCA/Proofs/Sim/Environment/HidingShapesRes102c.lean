@@ -186,7 +186,7 @@ theorem Env.foldResAll_m102D {Δ : TyVarCtx} {Γ : BC.LftCtx} (I : Env → Prop)
         (Env.promOpen_m89A Env.lt6_m97D.rowLt hs₂ F' ha₂ hsp₂ harl₂ hun
           (hPO Ω₂ F' Rf' hI₂ ha₂ hsp₂ harl₂ hPf (Nat.lt_of_lt_of_le hlen' hm)))
         hsp₂ harl₂ hun (hst'.hend_m102D hs₂ hsp₂ hun) _ Rf' rfl _ F'.τk rfl [] [] F'.fld π'
-        (F'.ΑK Γ) Γk hst'
+        (F'.ΑD Δ Γ) Γk hst'
     exact Env.RealDecL_m89A.afterNeutralJ_m97D hs (.single hneu) hdec
   · /- the reservation mode with `congIn` closed; a deeper drop is a fresh promise descent -/
     refine Env.resFalse_m102D hs F (fun h => h.decL_m89A Env.lt6_m97D.rowLt hs)
@@ -222,7 +222,7 @@ theorem Env.foldResAll_m102D {Δ : TyVarCtx} {Γ : BC.LftCtx} (I : Env → Prop)
       (Env.promOpen_m89A Env.lt6_m97D.rowLt hs F' ha hsp' harl' hun
         (hPO Ω F' R₂ hI ha hsp' harl' hPf hlt₂))
       hsp' harl' hun (hst'.hend_m102D hs hsp' hun) _ R₂ rfl _ F'.τk rfl [] [] F'.fld π₂
-      (F'.ΑK Γ) Γk' hst'
+      (F'.ΑD Δ Γ) Γk' hst'
 
 /-- **Round m97D's open parts from round m102D's** (proved): `Env.FoldOpen_m97D` at every
     `I`-state, its field `res` being `Env.foldResAll_m102D`. -/
@@ -273,7 +273,7 @@ theorem Env.selectInL_m102D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {lt : En
     (hsp : root.FoldedSpineAlong P) :
     ∀ (m : Nat) (F : Env.FoldSite_m73D D Ω i) (Rrest : PathElems) (π : List HStep_m61D)
       (Γk : BC.LftCtx), Rrest.length = m → F.root = root →
-      Env.DescState_m73D D Δ Γ Ω i F P a u [] [] F.fld Rrest π F.τk (F.ΑK Γ) Γk →
+      Env.DescState_m73D D Δ Γ Ω i F P a u [] [] F.fld Rrest π F.τk (F.ΑD Δ Γ) Γk →
       Value.NoDropBelow_m76D D Γk F.fld Rrest u a → Env.RealDecL_m89A D Δ Γ lt Ω := by
   intro m
   induction m using Nat.strong_induction_on with
@@ -323,7 +323,7 @@ theorem Env.selectInL_m102D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {lt : En
         hst'.toB_m82A hh (fun Γw Rc R₁ v_c _ => hdeep Γw Rc R₁ v_c))).elim,
      Env.vmlSelf_m74D hs F hla hun, Env.drOther_m74D hs F ha hla hun⟩
   exact hno (Env.RowAt_m73D.decL_m89A hlt hs (Env.descend_m73D hs F h73 hla hun
-    (fun hnr => Value.endNode_m73D hwfu hun hnr) _ Rrest rfl _ F.τk rfl [] [] F.fld π (F.ΑK Γ) Γk
+    (fun hnr => Value.endNode_m73D hwfu hun hnr) _ Rrest rfl _ F.τk rfl [] [] F.fld π (F.ΑD Δ Γ) Γk
     hst))
 
 /-- **The hidden coverage with `res` closed** (round m89A's `Env.hiddenCoverL_m89A` over

@@ -50,7 +50,7 @@ theorem Env.unfoldErase_m126D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
         (Value.adt T 0 false (some (αs, θ)) τs ws [] none φ).toBC →
       w.toBC.WellFormed D Δ.toBC →
       w.toBC.shape = (Value.adt T 0 false (some (αs, θ)) τs ws [] none φ).toBC.shape →
-      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) :
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk) :
     Env.RealDecL_m89A D Δ Γ Env.lt6_m97D Ω := by
   have hD : D.WellFormed := hs.1.declsWf
   set Γh := Env.hctx Γ Ω
@@ -107,9 +107,12 @@ theorem Env.unfoldErase_m126D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
       hvN.valid hNal,
       fun T_d₀ hT₀ hk' => by
         cases F.hT.unique hT₀
-        exact (hre u f'.toBC (hpath.write_toBC hread hwP) hdown hwuT hshape).toSubtype, rfl⟩
+        exact (F.upTF_m490B (hre u f'.toBC (hpath.write_toBC hread hwP) hdown hwuT hshape)).toSubtype, rfl⟩
   have hstep : Env.RealStepClass_m75D D Δ Γ Ω (Ω.update i out) :=
     .rewriteAt hfr.toAt_m109C (fun {Γa} => hvN.anchors Γa) hvN.resKept (hvN.riderK_m126D hD hNwf)
+      fun hff => F.stepFF_m493B hpath hread
+        (Write.append F.hrK (.fieldAdt rfl (List.getElem?_eq_getElem F.hk) rfl rfl hwP) hwK) rfl
+        hvN.ffar_m490B (fun σ' h => (hre u σ' h hdown hwuT hshape).toSubtype) hff
   /- the decrease: the first four counts equal, the folded nodes one fewer -/
   have hsix := hvN.sixLe
   obtain ⟨-, -, -, -, hf5, -⟩ := Values.sixLe_m123D hl' fun j hj _ => (hv j hj).sixLe

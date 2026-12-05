@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterRevealedEnd
 public import BorrowCheck.LLBCA.Proofs.Typing.HideSubsumed
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CovWit441
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SlrStep453
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SlrStepA512
 
 @[expose] public section
 
@@ -1069,6 +1070,24 @@ theorem Value.covRw_arlFuture_m437A {a β : Option Lifetime} {τ_p τ_c τ_f τ'
     | var | deref | loan | cycle | bot | ifThenElse | field _ => simp [Value.LoanSpineAlong] at h
   fml _ _ he := by cases he
 
+/-- (round m512A) An activated reserved borrow's stored-type rewrite (ActLOWER-B). -/
+theorem Value.covRw_arbStored_m512A {a β : Option Lifetime} {τ_p τ_f τ'_p τ'_f : BC.Ty}
+    {c : Value} :
+    Value.CovRw_m437A (.activatedResBorrow a τ_p β τ_f c)
+      (.activatedResBorrow a τ'_p β τ'_f c) where
+  pin e d hc := by
+    cases e with
+    | loan => exact hc
+    | var | deref | cycle | bot | ifThenElse | field _ => simp [Value.pinChildAt] at hc
+  vis _ _ _ _ hd := by simp [Value.visibleChildAt] at hd
+  block H hb := by simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at hb
+  notMB _ _ _ _ _ _ he := by cases he
+  arl _ _ _ _ _ _ he := by cases he
+  spine e h := by
+    cases e with
+    | var | deref | loan | cycle | bot | ifThenElse | field _ => simp [Value.LoanSpineAlong] at h
+  fml _ _ he := by cases he
+
 /-- A shared loan hidden (ActHIDE). -/
 theorem Value.covRw_shrHide_m437A {ℓ : LoanId} {γ : Option Lifetime} {w : Value} :
     Value.CovRw_m437A (.shrLoan true ℓ γ w) (.shrLoan false ℓ γ w) where
@@ -1793,7 +1812,20 @@ theorem Env.ExitCascadeStep.cov_m437A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     {E : String → Prop} {Ω Ω' : Env} (hst : Env.ExitCascadeStep D Δ Γ Ω Ω')
     (hhid : Ω'.hidden = Ω.hidden) (hanc : Ω'.anchors = Ω.anchors)
     (h : Env.WalkCov_m437A D Δ Γ E Ω) : Env.WalkCov_m437A D Δ Γ E Ω' := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := hst
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR | hAB⟩ := hst
+  rotate_right 1
+  · rcases hAB with hAB | hAB
+    rotate_right 1
+    · /- round m552A: ActLOWER-BA (ActLOWER-B's node, SYNC-A's container; (CF) at the write) -/
+      obtain ⟨x, root, out, Q, u, c, c', τ_s, S, a, β, τ_p, τ_f, τ'_p, τ'_f, c₁, hget, -, hrK, hwK,
+        hs, hc, -, -, hrc, hwP, -, -, -, -, -, -, -, hcf, rfl⟩ := hAB
+      exact h.actRewrite hget hrK hwK hs hc hrc hwP Value.covRw_arbStored_m512A
+        (Env.CrossNonSubj_m230I.covHF_m437A (fun _ => hcf) hget) hhid hanc
+    /- round m512A: ActLOWER-B ((CF) at the write) -/
+    obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, β, τ_p, τ_f, τ'_p, τ'_f,
+        c, f', hget, -, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, hcf, rfl⟩ := hAB
+    exact h.foldRewrite hget hrK hwK hk hrc hwP Value.covRw_arbStored_m512A
+      (Env.CrossNonSubj_m230I.covHF_m437A (fun _ => hcf) hget) hhid hanc
   rotate_right 1
   · /- round m483A: ActNRAISE (NRAISE's node, SYNC-A's container; (CF) at the write) -/
     obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, T_d, hget, -,
@@ -2069,6 +2101,48 @@ theorem Env.ExitWrapVStepSlr_m453B.cov_m437A {D : BC.DeclCtx} {Δ : TyVarCtx} {�
   | cons e U =>
       exact Value.slr_pin_m453B e U (hpa.append_left hwAll.readback) _ hmU ℓ' α₀ α τ_p_0 τ_p' w rfl
 
+/-- (round m512A) **The cover across SLR-DEMOTE, either container** (`Env.SlrWriteG_m512A`: (CF) at
+    the write position; a pin path entering the written node stops at the settled loan,
+    `Value.slr_pin_m453B`). -/
+theorem Env.SlrWriteG_m512A.cov_m437A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {E : String → Prop} {Ω Ω' : Env} (hst : Env.SlrWriteG_m512A Γ Ω Ω')
+    (hhid : Ω'.hidden = Ω.hidden) (hanc : Ω'.anchors = Ω.anchors)
+    (h : Env.WalkCov_m437A D Δ Γ E Ω) : Env.WalkCov_m437A D Δ Γ E Ω' := by
+  obtain ⟨i, x, root, out, W, ℓn, ℓ, a₀, b₀, a, b, γ, τ_p, τ_f, τs_f, v_c, v'_c, vis, hget, -,
+    hrAll, hwAll, -, -, hcf, -, -, -, hnvW, rfl⟩ := hst
+  refine h.rewriteNonext_m453B hget hrAll hwAll ?_ (fun _ _ _ _ _ _ he => by cases he)
+    hnvW hcf (fun a => by rw [hhid]) (fun p => by rw [hanc])
+  intro P' ℓ' α₀ α τ_p_0 τ_p' w hpa hrr U hU
+  subst hU
+  obtain ⟨m, hm, hmU⟩ := Read.split hrr
+  obtain rfl := Read.det hm hwAll.readback
+  cases U with
+  | nil => cases Read.det hmU (.base rfl rfl)
+  | cons e U =>
+      exact Value.slr_pin_m453B e U (hpa.append_left hwAll.readback) _ hmU ℓ' α₀ α τ_p_0 τ_p' w rfl
+
+/-- (round m561A) **The cover across SLR-W** (`Env.SlrWriteW_m561A`: (CF) at the write position; a
+    pin path entering the written leaf stops at a wrap or the settled loan, `Value.slrW_pin_m561A`). -/
+theorem Env.SlrWriteW_m561A.cov_m437A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {E : String → Prop} {Ω Ω' : Env} (hst : Env.SlrWriteW_m561A D Δ Γ Ω Ω')
+    (hhid : Ω'.hidden = Ω.hidden) (hanc : Ω'.anchors = Ω.anchors)
+    (h : Env.WalkCov_m437A D Δ Γ E Ω) : Env.WalkCov_m437A D Δ Γ E Ω' := by
+  obtain ⟨i, x, root, out, W, L, ℓ, a₀, b₀, a, b, τ_p, τ_f, τs_f, v_c, v'_c, vis, hget, -,
+    hrAll, hwAll, -, -, -, hcf, -, -, -, hnvW, rfl⟩ := hst
+  refine h.rewriteNonext_m453B hget hrAll hwAll ?_ (Value.slrW_ne_mutBorrow_m561A (L := L))
+    hnvW hcf (fun a => by rw [hhid]) (fun p => by rw [hanc])
+  intro P' ℓ' α₀ α τ_p_0 τ_p' w hpa hrr U hU
+  subst hU
+  obtain ⟨m, hm, hmU⟩ := Read.split hrr
+  obtain rfl := Read.det hm hwAll.readback
+  cases U with
+  | nil =>
+      exact Value.slrW_ne_mutBorrow_m561A (L := L) ℓ' α₀ (some α) τ_p_0 τ_p' w
+        (Read.det (.base rfl rfl) hmU)
+  | cons e U =>
+      exact Value.slrW_pin_m561A L e U (hpa.append_left hwAll.readback) _ hmU ℓ' α₀ α τ_p_0 τ_p'
+        w rfl
+
 /-- **The cover across W-DR's field arm** ((CF) in the current frame). -/
 theorem Env.ExitWrapDRStepField.cov_m437A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {E : String → Prop} {Ω Ω' : Env} (hF : Env.ExitWrapDRStepField D Δ Γ Ω Ω')
@@ -2143,13 +2217,14 @@ theorem Env.ExitWrapStepW_m437A.cov_m437A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
 def Env.ExitWrapVStepW_m437A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) :
     Prop :=
   (Env.ExitWrapVStepAct D Δ Γ Ω Ω' ∧ Env.CovWit_m437A Γ Ω Ω') ∨
-    Env.ExitWrapVStepFld_m350B D Δ Γ Ω Ω' ∨ Env.ExitWrapVStepSlr_m453B D Δ Γ Ω Ω'
+    Env.ExitWrapVStepFld_m350B D Δ Γ Ω Ω' ∨ Env.ExitWrapVStepSlrG_m512A D Δ Γ Ω Ω'
 
 /-- Round m453B: the witnessed WRAP-V is a WRAP-V or an SLR-DEMOTE (its third arm, the sibling of
-    the field arm, `Env.ExitWrapVStepSlr_m453B`). -/
+    the field arm, `Env.ExitWrapVStepSlr_m453B`; round m512A: or SLR-DEMOTE in activated content,
+    `Env.ExitWrapVStepSlrA_m512A`, the arm being `Env.ExitWrapVStepSlrG_m512A`). -/
 theorem Env.ExitWrapVStepW_m437A.toStep {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.ExitWrapVStepW_m437A D Δ Γ Ω Ω') :
-    Env.ExitWrapVStep D Δ Γ Ω Ω' ∨ Env.ExitWrapVStepSlr_m453B D Δ Γ Ω Ω' := by
+    Env.ExitWrapVStep D Δ Γ Ω Ω' ∨ Env.ExitWrapVStepSlrG_m512A D Δ Γ Ω Ω' := by
   rcases h with ⟨h, -⟩ | h | h
   · exact .inl (.inl h)
   · exact .inl (.inr h)
@@ -2171,7 +2246,9 @@ theorem Env.ExitWrapVStepW_m437A.cov_m437A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
   rcases hst with ⟨-, hw⟩ | hFld | hSlr
   · exact h.ofWit hw hhid hanc
   · exact hFld.cov_m437A hhid hanc h
-  · exact hSlr.cov_m437A hhid hanc h
+  · rcases hSlr.writeG_m512A with hG | hW
+    · exact hG.cov_m437A hhid hanc h
+    · exact hW.cov_m437A hhid hanc h
 
 /-- Proof-only (round m437A): **the walk's gated W-DR, its activated arm witnessed**. -/
 def Env.ExitWrapDRStepGW_m437A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) :

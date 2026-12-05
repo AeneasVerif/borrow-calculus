@@ -77,7 +77,7 @@ theorem Env.selectInL_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {lt : Env
     (hsp : root.FoldedSpineAlong P) :
     ∀ (m : Nat) (F : Env.FoldSite_m73D D Ω i) (Rrest : PathElems) (π : List HStep_m61D)
       (Γk : BC.LftCtx), Rrest.length = m → F.root = root →
-      Env.DescState_m73D D Δ Γ Ω i F P a u [] [] F.fld Rrest π F.τk (F.ΑK Γ) Γk →
+      Env.DescState_m73D D Δ Γ Ω i F P a u [] [] F.fld Rrest π F.τk (F.ΑD Δ Γ) Γk →
       Value.NoDropBelow_m76D D Γk F.fld Rrest u a → Env.RealDecL_m89A D Δ Γ lt Ω := by
   intro m
   induction m using Nat.strong_induction_on with
@@ -128,7 +128,7 @@ theorem Env.selectInL_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {lt : Env
         Γw' hst' hh)).elim,
      Env.vmlSelf_m74D hs F hla hun, Env.drOther_m74D hs F ha hla hun⟩
   exact hno (Env.RowAt_m73D.decL_m89A hlt hs (Env.descend_m73D hs F h73 hla hun
-    (fun hnr => Value.endNode_m73D hwfu hun hnr) _ Rrest rfl _ F.τk rfl [] [] F.fld π (F.ΑK Γ) Γk
+    (fun hnr => Value.endNode_m73D hwfu hun hnr) _ Rrest rfl _ F.τk rfl [] [] F.fld π (F.ΑD Δ Γ) Γk
     hst))
 
 /-- **The hidden coverage over the interface** (round m82A's `Env.realCover_m82A` with the goal

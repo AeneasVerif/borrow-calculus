@@ -96,6 +96,17 @@ theorem Value.SameFold.arlFuture (α : Option Lifetime) (τ_p τ_c : BC.Ty)
   foldNew _ _ _ _ _ _ _ _ h := by cases h
   foldOld _ _ _ _ _ _ _ _ h := by cases h
 
+/-- ActLOWER-B's node (round m512A): an activated reserved borrow whose stored types change. -/
+theorem Value.SameFold.arbStored_m512A (α : Option Lifetime) (τ_p : BC.Ty) (β : Option Lifetime)
+    (τ_f τ'_p τ'_f : BC.Ty) (w : Value) :
+    (Value.activatedResBorrow α τ_p β τ_f w).SameFold (.activatedResBorrow α τ'_p β τ'_f w) where
+  child e := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl
+  visible e _ h := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => exact h
+  upToFolded e _ h := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => exact h
+  revealable e _ h := by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => exact h
+  foldNew _ _ _ _ _ _ _ _ h := by cases h
+  foldOld _ _ _ _ _ _ _ _ h := by cases h
+
 /-- P-DEMOTE's node: a reserved loan with a current demoted; no path enters the demoted node
     but by its child. -/
 theorem Value.SameFold.demote (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
@@ -719,7 +730,30 @@ theorem Env.ExitCascadeStep.pos {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     change Ω.VisiblePath ⟨i, (Q ++ .field k :: P) ++ e :: S⟩ at hv
     rw [List.append_assoc, List.cons_append] at hv
     exact hv
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR | hAB⟩ := h
+  rotate_right 1
+  · rcases hAB with hAB | hAB
+    rotate_right 1
+    · /- round m552A: ActLOWER-BA, below an activated node (nothing visible there) -/
+      obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, β, τ_p, τ_f, τ'_p, τ'_f, c₁, hget, hrK, -, hs,
+        -, -, -, -, hrAll, hwAll, -, -, -, rfl⟩ := hAB.pos
+      have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+      refine Env.CascadePos.ofWrite (π := ⟨i, Q ++ .loan :: S⟩) (.base hl hrAll)
+        (.base hl hwAll rfl) (Value.SameFold.arbStored_m512A _ _ _ _ _ _ _) (fun e S' hv => ?_) hh
+        ha
+      obtain ⟨x', root', hget', hva⟩ := hv
+      change Ω.bindings[i]? = some (.named x', root') at hget'
+      rw [hget] at hget'
+      cases hget'
+      change root.VisibleAlong ((Q ++ .loan :: S) ++ e :: S') at hva
+      rw [List.append_assoc, List.cons_append] at hva
+      obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp (Value.visibleAlong_append_read hva hrK)
+      rw [Value.actStored_visibleChildAt hs] at hd
+      cases hd
+    /- round m512A: ActLOWER-B (same children) -/
+    obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, β, τ_p, τ_f, τ'_p, τ'_f,
+        c, f', hget, -, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, hΩ⟩ := hAB
+    exact key hk hget hrK hwK hrc hwP (Value.SameFold.arbStored_m512A _ _ _ _ _ _ _) hΩ
   rotate_right 1
   · /- round m483A: ActNRAISE, below an activated node (nothing visible there) -/
     obtain ⟨x, root, out, Q, S, u, c, c', τ_s, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, hget, hrK, -,

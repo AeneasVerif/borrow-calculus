@@ -221,6 +221,9 @@ structure Value.ActContentKept_m121D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.
   openMb : v_c'.openMbCount ≤ v_c.openMbCount
   rlTrue : v_c'.rlTrueCount ≤ v_c.rlTrueCount
   rider : Value.MbFoldBackLeK_m126D D Δ Γh v_c v_c'
+  /-- Round m490B: R10.3 of the content is kept, in any context (VGE never creates nor re-heads a
+      fold, `Value.VGE_m123D.ffar_m490B`). -/
+  ffar : ∀ Γ' : BC.LftCtx, v_c.FFAR D Δ Γ' → v_c'.FFAR D Δ Γ'
 
 /-- **The node's side conditions of the class step from the content's** (round m121D, proved):
     with `N` the live reservation and `u` its ACT-LIFT rewrite, `N.ResKept u`, the fold anchors,
@@ -269,6 +272,15 @@ def Value.ActLiftContentKept_m121D (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
       v_c'.WellFormed D Δ Γ A ∧ v_c'.AllValidLifetimes Γ ∧ BC.Subtype D Δ.toBC Γ ∅ e₀ e ∧
       (BC.Forgettable D Δ.toBC Γ ∅ true e₀ → Forgettable D Δ Γ ∅ true v_c') ∧
       Value.ActContentKept_m121D D Δ Γ v_c v_c'
+
+/-- The visible shared-loan wraps keep R10.3 (round m490B; moved here from `ActLiftFF490.lean` in
+    round m493B, for ACT-LIFT's R10.3 data). -/
+theorem Value.FFAR.shrWrap_m490B {Δ : TyVarCtx} {Γ : BC.LftCtx} {w : Value} :
+    ∀ L : List (LoanId × Option Lifetime), (Value.shrWrap_m117C L w).FFAR D Δ Γ ↔ w.FFAR D Δ Γ
+  | [] => Iff.rfl
+  | (_, _) :: L => by
+      simp only [Value.shrWrap_m117C, Value.FFAR]
+      exact Value.FFAR.shrWrap_m490B L
 
 /-- **ACT-LIFT at a reservation-mode state of either kind** (round m121D, proved from the
     value-level hypothesis `Value.ActLiftContentKept_m121D`): at a live reservation
@@ -428,17 +440,25 @@ theorem Env.actLift_m121D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       F.hcur, F.hget, F.hQ, F.hrK, hwK, hP, hread, hwP, hleaf, hwwf, hwal,
       fun T_d hT' hk' => by
         cases F.hT.unique hT'
-        exact (hreb _ f'.toBC (hpath.write_toBC hread hwP) hXw).toSubtype,
+        exact (F.upTF_m490B (hreb _ f'.toBC (hpath.write_toBC hread hwP) hXw)).toSubtype,
       rfl⟩
   /- the class step and the decrease -/
   obtain ⟨hkeptN, hancN, hrider, hmbN, hrlN⟩ := Value.ActContentKept_m121D.node (ℓ := ℓ)
     (α₀ := α₀) (α := α) (β₀ := β₀) (β := β) (τ_p := τ_p) (τ_f := τ_f) (vis := vis) (τs := τs_l)
     L hkeep
-  have hstep : Env.RealStepClass_m75D D Δ Γ Ω (Ω.update i out) :=
-    .rewriteAt hFR hancN hkeptN hrider
   have hwAll : Write F.root (F.Q₀ ++ .field F.k :: R)
       (Value.shrWrap_m117C L (.resLoan false ℓ α₀ none τ_p v_c' vis β₀ β τ_f τs_l)) out :=
     Write.append F.hrK (.fieldAdt rfl (List.getElem?_eq_getElem F.hk) rfl rfl hwP) hwK
+  /- round m493B: the R10.3 data — the new node keeps R10.3 (VGE,
+     `Value.ActContentKept_m121D.ffar`), the new field re-checks at the derivation index `F.ΑD`,
+     `∅` under R10.3 (`reports/bc3-wI-m488.md` cp. 1: seeded at the fold's value index the wraps
+     would re-check only at `{'b}`) -/
+  have hstep : Env.RealStepClass_m75D D Δ Γ Ω (Ω.update i out) :=
+    .rewriteAt hFR hancN hkeptN hrider fun hff => F.stepFF_m493B hpath hread hwAll rfl
+      (fun hN => (Value.FFAR.shrWrap_m490B L).mpr (by
+        simp only [Value.FFAR] at hN ⊢
+        exact hkeep.ffar _ hN))
+      (fun σ' h => (hreb _ σ' h hXw).toSubtype) hff
   have hsK : (Value.adt F.T F.n false (some (F.αs, F.θ₀)) F.τs F.vs F.ηs none F.φ).FoldedSpineAlong
       (.field F.k :: R) :=
     show ∃ v, F.vs[F.k]? = some v ∧ v.FoldedSpineAlong R from

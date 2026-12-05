@@ -70,7 +70,8 @@ theorem Env.realNestedRetargetW_m97D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       i < Ω'.curFrame.bindings.length ∧
       ∃ (root' : Value), Ω'.bindings[i]? = some (.named x, root') ∧
         Write root (Q₀ ++ .field k :: Q)
-          (.adt T₂ n₂ false (some (αs₂', θ₂)) τs₂' ws ηs₂ ζ₂ φ₂) root' := by
+          (.adt T₂ n₂ false (some (αs₂', θ₂)) τs₂' ws ηs₂ ζ₂ φ₂) root' ∧
+        Ω' = Ω.update i root' := by
   have hD : D.WellFormed := hs.1.declsWf
   obtain ⟨hnwf, halN⟩ := Env.nestedNodeL_wf_m104D hs hget hQ₀ hrK hk hsQ.loanSpine hrN
   obtain ⟨hxwf, hleaf⟩ := Value.foldedRetargetL_m75D hD hnwf hαlen hlen hc hhdr hwτ hfld
@@ -149,7 +150,7 @@ theorem Env.descTAJA_m392B {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : E
     forall_const] at hlenF hty
   have hnew : (Value.adt T₂ n₂ false (some (αs', θ₂)) τs' ws ηs₂ none φ₂).toBC =
       .adt T₂ (αs'.map BC.LftVar.ofOpt) τs' := Value.toBC_adtF_m87D
-  obtain ⟨Ω₁, hfr, -, hs₁, hrel, hcur₁, root', hget', hwr⟩ := Env.realNestedRetargetW_m97D hs
+  obtain ⟨Ω₁, hfr, -, hs₁, hrel, hcur₁, root', hget', hwr, hΩ₁⟩ := Env.realNestedRetargetW_m97D hs
     F.hcur F.hget F.hQ F.hrK F.hk hpath hread hlenα.symm hlenτ hc
     (fun _ => (BC.SubtypeTF.adt rfl rfl hT₂ hlenα hα hlenτ hτ hcall hwT' hwτj).toSubtype) hwτ'
     (fun α hα => BC.LftValidV_ofOpt.mp (hvα _ (List.mem_map_of_mem hα))) hvτ
@@ -159,7 +160,7 @@ theorem Env.descTAJA_m392B {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : E
       exact BC.SubtypeM.trans (hty j hj hjo) (hfH _ j hjo hj'))
     (fun σ' hrep T_d hT hk' => by
       cases F.hT.unique hT
-      exact (hreb _ σ' hrep (.refl hnew)).toSubtype)
+      exact (F.upTF_m490B (hreb _ σ' hrep (.refl hnew))).toSubtype)
   have hne : Env.NeutralStep_m76D D Δ Γ Ω Ω₁ :=
     hfr.neutral_m76D (fun hr => Value.read_sameFields_m75D hr)
       (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
@@ -167,6 +168,13 @@ theorem Env.descTAJA_m392B {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : E
       (fun r hr => by simpa [Value.resFalseLoans] using hr)
       Value.MbFoldBack_m119D.retarget_m119D
       (by simp [Value.openMbCount]) (by simp [Value.rlTrueCount]) (by simp [Value.openNodes_m72D])
+      (fun hff => F.stepFF_m493B hpath hread hwr hΩ₁
+        (fun hN => ⟨Value.FFRoot.reheadVariance (φ := φ₂) (φ' := φ₂) hT₂ hok hlenα hα hlenτ (fun j hj => by
+          unfold BC.TypeDecl.adtMode
+          split
+          · exact hcall j hj ‹_›
+          · exact (hτ j hj).toSubtypeV) hτwf hwτ' hN.1, hN.2⟩)
+        (fun σ' hrep => (hreb _ σ' hrep (.refl hnew)).toSubtype) hff)
   exact ⟨Ω₁, hne.neutralJ_m97D hfr (by rw [Value.openNodesP_adt_m92C, Value.openNodesP_adt_m92C])
     (by simp only [Value.foldedCnt_m81D]) (by simp only [Value.visShr_m81D]),
     hfr.openNodesA_eq_m392B (by simp only [Value.openNodesA_m363I]), hs₁, hrel, hcur₁,

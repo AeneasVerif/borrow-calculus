@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.RetargetComplete
 public import BorrowCheck.BC.Proofs.EndableSubst
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.Typing.FoldedFieldsRecRead
 
 @[expose] public section
 
@@ -164,7 +165,9 @@ theorem Value.FoldFieldsKept.adt_of_fields {T T' : String} {n n' : Nat} {c c' : 
 /-- `BC.Subtype.retargetValue` at the strict mode, keeping `Value.FoldsOk`
     (`transportNoHardSubtypeSequenceBackwardKept`, then `Value.FoldsOk.strictView`), and the
     fields of the folded values hiding a lifetime up to their strict view
-    (`Value.FoldFieldsKept`, `reports/bc3-hcs-design-v17.md` R24.2 consumer (iii-c)). -/
+    (`Value.FoldFieldsKept`, `reports/bc3-hcs-design-v17.md` R24.2 consumer (iii-c)), and R10.3
+    (`Value.FFAR`, `reports/bc3-wC-m485.md` C1: the transport realizes the fields of the folds it
+    re-heads or creates exactly). -/
 theorem BC.Subtype.retargetValueKept {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {τ τ' : BC.Ty}
     (hsub : BC.Subtype D Δ.toBC Γ Α τ τ') {Ω : Env} {Λ : Finset LoanId} {v : Value}
@@ -178,7 +181,7 @@ theorem BC.Subtype.retargetValueKept {D : BC.DeclCtx} {Δ : TyVarCtx}
         Value.WellFormed D Δ Γ Α target ∧ target.MutLoanLinked D Δ Γ ∧
         target.MutBorrowLinked D Δ Γ Ω ∧ target.SharedBorrowLinked D Δ Γ Ω) ∧
       v.FoldsKept D Δ Γ Α target ∧ v.ResKept target ∧ v.ACKept target ∧
-      v.FoldFieldsKept target := by
+      v.FoldFieldsKept target ∧ (v.FFAR D Δ Γ → target.FFAR D Δ Γ) := by
   have hseq : subtypeSequence D Δ Γ Α τ [τ'] := ⟨hsub, trivial⟩
   have htargets : ∀ σ ∈ [τ'], BC.Ty.ValidLifetimes Γ σ := by
     intro σ hσ
@@ -202,7 +205,8 @@ theorem BC.Subtype.retargetValueKept {D : BC.DeclCtx} {Δ : TyVarCtx}
     hstrict, hstrict.mutLoanLinked, hmb, hsb⟩,
     fun _ _ _ hle hlv hcov h => (hkept hle hlv hcov h).strictView,
     Value.ResKept.trans hkk.2.1 (Value.resKept_strictView w),
-    Value.ACKept.trans hkk.2.2.1 (Value.acKept_strictView w), hkk.2.2.2.strictView⟩
+    Value.ACKept.trans hkk.2.2.1 (Value.acKept_strictView w), hkk.2.2.2.1.strictView,
+    fun hv => (hkk.2.2.2.2.2 hv).strictView⟩
 
 /-- A physically reached folded ADT can be unfolded to its declared constructor
     at exactly the index supplied by its local well-formedness proof.
@@ -233,7 +237,8 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Value.adt T c false (some (αs, θ₀)) τs vs [] none φ).FoldsKept D Δ Γ Α target ∧
       (Value.adt T c false (some (αs, θ₀)) τs vs [] none φ).ResKept target ∧
       (Value.adt T c false (some (αs, θ₀)) τs vs [] none φ).ACKept target ∧
-      (Value.adt T c false (some (αs, θ₀)) τs vs [] none φ).FoldFieldsKept target := by
+      (Value.adt T c false (some (αs, θ₀)) τs vs [] none φ).FoldFieldsKept target ∧
+      ((Value.adt T c false (some (αs, θ₀)) τs vs [] none φ).FFAR D Δ Γ → target.FFAR D Δ Γ) := by
   have hex := hwf.adt_ctorExists_nil hT
   obtain ⟨T_d', hT', hshape, hαs, hτs, hclt, -, -, hlen, hcompat, htyped, hwfs, hhead⟩ := hwf
   have hdecl : T_d' = T_d := Option.some.inj (hT'.symm.trans hT)
@@ -257,7 +262,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
       outs[i].MutBorrowLinked D Δ Γ Ω ∧
       outs[i].SharedBorrowLinked D Δ Γ Ω ∧
       vs[i].FoldsKept D Δ Γ Α outs[i] ∧ vs[i].ResKept outs[i] ∧ vs[i].ACKept outs[i] ∧
-      vs[i].FoldFieldsKept outs[i]
+      vs[i].FoldFieldsKept outs[i] ∧ (vs[i].FFAR D Δ Γ → outs[i].FFAR D Δ Γ)
   have build : ∀ i (hi : i ≤ vs.length),
       ∃ outs : List Value, outs.length = i ∧
         ∀ j (hj : j < i) (hjSource : j < vs.length)
@@ -283,7 +288,8 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
           BC.TypeDecl.fieldTypes_allLive (fun α hα => hal.1 α hα)
             (BC.Tys.ValidLifetimes.of_mem hal.2.1) c (List.getElem_mem hiTarget)
         obtain ⟨target, ⟨hsubTarget, htoTarget, halTarget,
-            hwfTarget, -, hmutTarget, hsharedTarget⟩, hkTarget, hrTarget, haTarget, hfTarget⟩ :=
+            hwfTarget, -, hmutTarget, hsharedTarget⟩, hkTarget, hrTarget, haTarget, hfTarget,
+            hffTarget⟩ :=
           BC.Subtype.retargetValueKept (htyped trivial i hiSource hiTarget) (Ω := Ω) rfl
             (Values.AllValidLifetimes.get hal.2.2.2.2 i hiSource)
             (Values.WellFormed.get hwfs i hiSource)
@@ -315,9 +321,9 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
               target.MutBorrowLinked D Δ Γ Ω ∧
               target.SharedBorrowLinked D Δ Γ Ω ∧
               vs[i].FoldsKept D Δ Γ Α target ∧ vs[i].ResKept target ∧ vs[i].ACKept target ∧
-              vs[i].FoldFieldsKept target from
+              vs[i].FoldFieldsKept target ∧ (vs[i].FFAR D Δ Γ → target.FFAR D Δ Γ) from
               ⟨hsubTarget, htoTarget, halTarget, hwfTarget, hmutTarget, hsharedTarget, hkTarget,
-                hrTarget, haTarget, hfTarget⟩)
+                hrTarget, haTarget, hfTarget, hffTarget⟩)
   obtain ⟨outs, hlenOut, hgood⟩ := build vs.length le_rfl
   have hlenTarget : outs.length = targetTypes.length := by omega
   have hto_out : (Value.adt T c true none τs outs [] none false).toBC =
@@ -360,8 +366,11 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     ⟨by simp [BC.LftValid], Values.AllValidLifetimes.of_get (fun i hi =>
       (hgood i (by omega) (by omega) (by omega) hi).2.2.1)⟩,
     hwf_out, hwf_out.mutLoanLinked, ?_, ?_⟩, ?_, ?_, ?_,
-    Value.FoldFieldsKept.adt_of_fields (by omega) fun j hj hj' =>
-      (hgood j hj hj (by omega) hj').2.2.2.2.2.2.2.2.2⟩
+    Value.FoldFieldsKept.adt_of_fields (by omega) (fun j hj hj' =>
+      (hgood j hj hj (by omega) hj').2.2.2.2.2.2.2.2.2.1),
+    fun hF => ⟨fun _ _ _ h => absurd h (by decide), Values.FFAR.of_get fun j hj =>
+      (hgood j (by omega) (by omega) (by omega) hj).2.2.2.2.2.2.2.2.2.2
+        (hF.2.get j (by omega))⟩⟩
   · intro Q ℓ α₀ α τ_p_0 τ_p v_c hread
     cases hread with
     | fieldAdt hv hlookup hQ hread =>

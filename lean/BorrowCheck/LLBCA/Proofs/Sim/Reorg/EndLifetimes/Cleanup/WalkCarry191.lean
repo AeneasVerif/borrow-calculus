@@ -355,7 +355,7 @@ theorem Env.PostWalkStep.walkCarry_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     subst he
     exact Call.Env.KillCarry.of_outFrames_eq (Env.outFrames_update_of_lt Ω i out hi)
       (fun a h' => by rw [hh] at h'; exact h') (fun p hp => by rw [ha]; exact hp)
-  rcases h with h | h | h | h | h
+  rcases h with h | h | h | h | h | h
   · /- round m364A: a W step is a current-frame update -/
     exact hcurC h.cur_m364A
   · exact h.killCarry_m191A hinv hfks hTr (h.revealCarry_m191A hinv hfks _)
@@ -366,6 +366,8 @@ theorem Env.PostWalkStep.walkCarry_m163B {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (fun a h' => by rw [hh] at h'; exact h') (fun p hp => by rw [ha]; exact hp)
   · /- round m391A: a RAISE-DR step is a current-frame update -/
     exact hcurC h.cur_m364A
+  · /- round m605B: an FF-NORM step is a current-frame update -/
+    exact hcurC h.update
 
 /-- **The `⊥`-leaf case (no chain) of row `Env.WalkOpen.walkCarry_m139A` at a walk write step,
     from RES-0** (round m241I, port m244B; the pattern of `Env.PostWalkStepDRG.revealCarry_m191A`):

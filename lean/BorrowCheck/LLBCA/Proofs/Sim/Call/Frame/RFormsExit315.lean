@@ -102,7 +102,31 @@ theorem Env.RFormsGE_m315B.cascadeStep_m315B {Γ : BC.LftCtx} {k : Nat} {S H : F
     Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω' := by
   obtain ⟨-, -, -, -, -, hhid, hanc, -, -⟩ := Env.ExitCascadeStep.facts hcore hpre hst
   have hanc' : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [hanc]
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := hst
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR | hAB⟩ := hst
+  rotate_right 1
+  · rcases hAB with hAB | hAB
+    rotate_right 1
+    · /- round m552A: ActLOWER-BA (SYNC-A's container, ActLOWER-B's node), current frame -/
+      obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, β, τ_p, τ_f, τ'_p, τ'_f, c₁, hget, hrK, hwK, hs,
+        hc, -, hrc, hwP, -, -, hwu, hcur, -, rfl⟩ := hAB.pos
+      obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs c'
+      have hc' : (u.actSet c').childAt .loan = some c' := by
+        cases u with
+        | activatedResBorrow => simp [Value.actSet, Value.childAt]
+        | activatedResLoan => simp [Value.actSet, Value.childAt]
+        | _ => simp [Value.actStored] at hs
+      exact h.inContent_m315B (e₀ := .loan) hU hSh (by simp [Env.lookup, hget]) hrK hwK hctK hc
+        hc' hrc hwu (Value.SameFold.arbStored_m512A a τ_p β τ_f τ'_p τ'_f c₁) hhid hanc'
+        (fun _ _ _ _ _ _ he => by cases he) fun ho => absurd ho (Nat.not_le.mpr hcur)
+    /- round m512A: ActLOWER-B (fold field, current frame) -/
+    obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk', P, a, β, τ_p, τ_f, τ'_p, τ'_f,
+        c, f', hget, hcur, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, rfl⟩ := hAB
+    have hget' : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk'
+    exact h.inContent_m315B (e₀ := .field k) (c' := f') hU hSh (by simp [Env.lookup, hget]) hrK
+      hwK (by simp [Value.IsContentContainer]) (by simp [Value.childAt, hk'])
+      (by simp [Value.childAt, hk']) hrc (.fieldAdt rfl hget' rfl rfl hwP)
+      (Value.SameFold.arbStored_m512A _ _ _ _ _ _ _) hhid hanc'
+      (fun _ _ _ _ _ _ he => by cases he) fun ho => absurd ho (Nat.not_le.mpr hcur)
   rotate_right 1
   · /- round m483A: ActNRAISE (SYNC-A's container, NRAISE's node), current frame -/
     obtain ⟨x, root, out, Q, S, u, c, c', τ_s, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, hget, hrK, hwK,

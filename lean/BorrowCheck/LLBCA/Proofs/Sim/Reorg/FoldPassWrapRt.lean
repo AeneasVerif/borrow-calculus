@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRaise
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldHeaderGood
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterNFSynWrite354
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterMbSynWrite367B
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassFF500
 
 /-!
 # The fold pass's zero-crossing `⊥`-wraps (round m175A)
@@ -633,7 +634,9 @@ theorem fold_pass_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A :
     (hnb : Ω.curFrame.bindings.length ≤ π_b.pos → ∀ f Q, S f Q →
       f.ZeroCross_m171C Q ∨ Env.WrapGuardG_m182B D Δ Γ₀ Ω root Q₀ f Q ∨
         Env.WrapGuardA_m182B D Δ Γ₀ Ω root Q₀ f Q) :
-    ∃ Ω', Env.FoldPassStep D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount ∧ Env.RlKept Ω Ω' := by
+    ∃ Ω', Env.FoldPassStep D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount ∧ Env.RlKept Ω Ω' ∧
+      (Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω → Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω' ∨
+        Env.DRAtEmptyAt_m500A D Δ Γ₀ Ω π_b.pos) := by
   obtain ⟨Q, R₁, R₂, k, T, n, αs?, τs, vs, ηs, φ, T_d, f, u, v, τk, Ab, hP, hK, hT, hf, hτk, hbot,
     hQ, hsQ, hsR, hRv, hv, hnd, hS⟩ := hreg
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
@@ -909,10 +912,36 @@ theorem fold_pass_wrap {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A :
       · obtain ⟨-, ⟨a, ha⟩, -⟩ := hK' P₁ P₂ ℓ' α₀' none τ_p_0' τ_p' w₁ w₁' hPe h₁
           (Write.crossedMutBorrow_m182B (hPe ▸ hwP) h₁ h₂)
         cases ha
+  /- round m500A (R10.3, the ∅-alternative): under R10.3 the field is typed at `∅`; the same
+     replacement at the field type's `⊥` re-checks the new field at `∅` (R10.3 kept), unless a
+     crossed mutable borrow is related at `∅` only by Dead-Right (`Env.DRAtEmptyAt_m500A`): then
+     the pass takes DEAD-RIGHT-F of that crossing instead (`fold_pass_wrapSelFF_m500A`) -/
+  have hffw : Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω →
+      Env.FoldedFieldsAtEmpty D Δ Γ₀ [] (Ω.update π_b.pos out) ∨
+        Env.DRAtEmptyAt_m500A D Δ Γ₀ Ω π_b.pos := by
+    intro hff
+    have hsub0 : BC.Subtype D Δ.toBC (Env.hctx Γ₀ Ω) ∅ vs[k].toBC τk := by
+      have hroot := (Value.FFAR_iff_children.mp (hff.read_m487A hget hK)).1
+      have h := hroot αs θ₀ T_d rfl rfl hT k hk hk'
+      rw [BC.LftCtx.kill_eq_of_dead (.emptyDead rfl), hτkeq] at h
+      exact h
+    rcases BC.Subtype.replace_botAt_or_deadRight hD hsub0 hfwf hτkwf
+        (by simpa only [Value.toBC] using Write.toBC_replaceAt_struct Q hsQ hQ hwP) hbot hcA with
+      h0 | hdr
+    · refine .inl (Env.StepFF_m490B.ff (.inl ⟨π_b.pos, .named x, root, out, Q₀, T, n, αs, θ₀, τs,
+        vs, ηs, none, φ, k, hk, Q, u, .bot (some u) Ab, f', hget, hK, hwK,
+        Value.StructAlong.loanSpine Q hsQ, hQ, hwP, fun h => by simpa only [Value.FFAR] using h,
+        fun T_d' hT'' hk'' => ?_, rfl⟩) hff
+        (Env.hctx_congr (fun a => by rw [hhid]) (fun q => by rw [hanc'])))
+      cases hT.unique hT''
+      rw [BC.LftCtx.kill_eq_of_dead (.emptyDead rfl), hτkeq]
+      exact h0
+    · exact .inr ⟨x, root, Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, Q, T_d, hT, hk', hget, hspine,
+        hK, hsQ, by rw [hτkeq]; exact hdr⟩
   exact ⟨Ω.update π_b.pos out, ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc'], hfr,
     hcarry, .single_move ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc'], hfr⟩
-      (.wrap hws hwch)⟩, Env.openMbCount_update_lt hget hlt,
-    ⟨⟨π_b.pos, Q₀ ++ .field k :: Q⟩, u, _, .base hl hKu, .base hl hwAll rfl, .inl ⟨Ab, rfl⟩⟩⟩
+      (.wrap hws hwch), Env.ffOrBS_m533B hinv'⟩, Env.openMbCount_update_lt hget hlt,
+    ⟨⟨π_b.pos, Q₀ ++ .field k :: Q⟩, u, _, .base hl hKu, .base hl hwAll rfl, .inl ⟨Ab, rfl⟩⟩, hffw⟩
 
 /-- **The WRAP branch of the pass** (round m172A, port of m171C's kernel-checked
     `fold_pass_wrap_select_m171C`): the selection is all `fold_pass_wrap` needs. -/
@@ -924,7 +953,9 @@ theorem fold_pass_wrap_select_m171C {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC
     (hget : Ω.bindings[π_b.pos]? = some (.named x, root))
     (hrr : Read root π_b.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hpa : root.PinAlong π_b.projs)
     (hsel : Env.WrapSelect_m171C D Δ Γ₀ Ω root π_b) :
-    ∃ Ω', Env.FoldPassStep D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount ∧ Env.RlKept Ω Ω' := by
+    ∃ Ω', Env.FoldPassStep D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount ∧ Env.RlKept Ω Ω' ∧
+      (Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω → Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω' ∨
+        Env.DRAtEmptyAt_m500A D Δ Γ₀ Ω π_b.pos) := by
   rcases hsel with ⟨Q₀, hreg⟩ | ⟨hcur, Q₀, hreg⟩ | ⟨Q₀, hreg⟩
   · exact fold_pass_wrap hinv hdvp hget hrr hpa hreg fun _ _ _ hz => .inl hz
   · exact fold_pass_wrap hinv hdvp hget hrr hpa hreg fun ho =>
@@ -943,9 +974,28 @@ theorem fold_pass_wrap_act_m182B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
     (hget : Ω.bindings[π_b.pos]? = some (.named x, root))
     (hrr : Read root π_b.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hpa : root.PinAlong π_b.projs)
     (hsel : Env.WrapSelectA_m182B D Δ Γ₀ Ω root π_b) :
-    ∃ Ω', Env.FoldPassStep D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount ∧ Env.RlKept Ω Ω' := by
+    ∃ Ω', Env.FoldPassStep D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount ∧ Env.RlKept Ω Ω' ∧
+      (Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω → Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω' ∨
+        Env.DRAtEmptyAt_m500A D Δ Γ₀ Ω π_b.pos) := by
   obtain ⟨Q₀, hreg⟩ := hsel
   exact fold_pass_wrap hinv hdvp hget hrr hpa hreg fun _ _ _ hA => .inr (.inr hA)
+
+/-- Proof-only (round m521B): **the R10.3 premise of a tested leaf wrap** — under R10.3, every leaf
+    wrap of the candidate's shape (`Env.WrapSelectL_m195B`) has its new field typed at `∅`. The
+    dispatcher proves it (`Env.ffIdxFree_m521B`: carried, or an R10.3-keeping alternative). -/
+def Env.WrapSelectLFF_m521B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (Ω : Env)
+    (root : Value) (π_b : Path) : Prop :=
+  Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω →
+  ∀ (Q₀ W R₁ R₂ : PathElems) (k : Nat) (T : String) (n : Nat) (αs : List (Option Lifetime))
+    (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (φ : Bool)
+    (f c v : Value) (τ_b : BC.Ty) (f' : Value),
+    π_b.projs = Q₀ ++ .field k :: (W ++ (R₁ ++ R₂)) →
+    Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) → vs[k]? = some f →
+    f.StructAlong W → Read f W c → Write f W (.bot (some c) τ_b) f' →
+    Env.WrapLeafTest_m195B D Δ Γ₀ Ω root Q₀ T n αs τs ηs k c τ_b f f' W →
+    ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC (Env.hctx Γ₀ Ω) ∅ f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
 
 /-- **FOLD-LEAF: the tested leaf WRAP inside a fold container** (round m195B, round 4′ of
     `reports/bc3-wI-m190.md`): at a candidate of the prefix search `Env.WrapSelectL_m195B` (a node
@@ -971,9 +1021,18 @@ theorem fold_pass_wrapLeaf_m195B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
     (hget : Ω.bindings[π_b.pos]? = some (.named x, root))
     (hrr : Read root π_b.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hpa : root.PinAlong π_b.projs)
     (hsel : Env.WrapSelectL_m195B D Δ Γ₀ Ω root π_b) :
-    ∃ Ω', Env.FoldPassStep D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount ∧ Env.RlKept Ω Ω' := by
+    ∃ Ω', Env.FoldPassStep D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount ∧ Env.RlKept Ω Ω' ∧
+      (Env.WrapSelectLFF_m521B D Δ Γ₀ Ω root π_b →
+        Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω → Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω') := by
   obtain ⟨Q₀, W, R₁, R₂, k, T, n, αs, θ₀, τs, vs, ηs, φ, f, c, v, τ_b, f', hP, hK, hf, hsW, hW,
     hsR, hRv, hv, hwP, hcomp, hτb, hforg, hre, hkept⟩ := hsel
+  have hLFF₀ : Env.WrapSelectLFF_m521B D Δ Γ₀ Ω root π_b →
+      Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω → ∀ T_d, D.HasTypeDecl T T_d →
+        ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+          BC.Subtype D Δ.toBC (Env.hctx Γ₀ Ω) ∅ f'.toBC
+            (T_d.fieldTypesExists n αs τs (ηs.map some))[k] := fun hL hff =>
+    hL hff Q₀ W R₁ R₂ k T n αs θ₀ τs vs ηs φ f c v τ_b f' hP hK hf hsW hW hwP
+      ⟨hcomp, hτb, hforg, hre, hkept⟩
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ Γ₀ Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
@@ -1094,10 +1153,18 @@ theorem fold_pass_wrapLeaf_m195B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
       (fun P₁ P₂ ℓ' α₀' τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂ _ G _ =>
         hkW P₁ P₂ ℓ' α₀' none τ_p_0' τ_p' w₁ w₁' hPe h₁ h₂ G)
       hhid hanc'
-  exact ⟨Ω.update π_b.pos out, ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc'], hfr,
-    hcarry, .single_move ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc'], hfr⟩
-      (.wrapLeaf hws)⟩, Env.openMbCount_update_lt hget hlt,
-    ⟨⟨π_b.pos, Q₀ ++ .field k :: W⟩, c, _, .base hl hKc, .base hl hwAll rfl, .inl ⟨τ_b, rfl⟩⟩⟩
+  have hst : Env.FoldPassStep D Δ Γ₀ A Ω (Ω.update π_b.pos out) :=
+    ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc'], hfr,
+      hcarry, .single_move ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc'], hfr⟩
+        (.wrapLeaf hws), Env.ffOrBS_m533B hinv'⟩
+  refine ⟨Ω.update π_b.pos out, hst, Env.openMbCount_update_lt hget hlt,
+    ⟨⟨π_b.pos, Q₀ ++ .field k :: W⟩, c, _, .base hl hKc, .base hl hwAll rfl, .inl ⟨τ_b, rfl⟩⟩,
+    fun hL hff => hst.ff_m500A (Env.stepFF_of_write_m493B hk hget hK
+      (Value.StructAlong.loanSpine W hsW) hW hwAll rfl (fun h => by simpa only [Value.FFAR] using h)
+      fun f'' hw'' T_d hT hk' => ?_) hff⟩
+  cases Write.det hw'' hwP
+  rw [hkill]
+  exact hLFF₀ hL hff T_d hT hk'
 
 /-- **The zero-crossing `⊥` leaf at depth along a LOAN SPINE keeps the full `sim_inv`, in any
     frame** (round m180B; m174C's round 3b, m176C's round 8a): `Env.SimInvariant.wrapAtDepthF_outerRt`
@@ -1399,7 +1466,7 @@ theorem fold_pass_wrapRt_m175A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftC
       ((Value.PinAlong.noVml hpa).drop hrAll)
   exact ⟨⟨hr, hinv', hto, hdvp', hh, fun q => by rw [ha], hfr, hcarry,
     .single_move ⟨hr, hinv', hto, hdvp', hh, fun q => by rw [ha], hfr⟩
-      (.wrapRt ⟨i, _, hst⟩)⟩,
+      (.wrapRt ⟨i, _, hst⟩), Env.ffOrBS_m533B hinv'⟩,
     Env.openMbCount_update_lt hget hlt,
     ⟨⟨i, Q ++ .field k :: P⟩, c, _, .base hl hrAll, .base hl hwAll rfl, .inl ⟨τ_b, rfl⟩⟩⟩
 

@@ -96,14 +96,20 @@ theorem Env.actArlRetarget_m382B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       Write.append hrNd (.activatedResLoan rfl rfl rfl hwP) hwA
     have hsig : out.sig7_m368I = root.sig7_m368I :=
       hwAll.sig7_eq_m375B hrAll hspAll (Value.sig7_hdr_m368I α β τp τc τf τf'' w)
-    exact ⟨out, hwAll, .toBCRewrite hstep hanc hkept hmb, Env.keyA_update_m375B hget hsig⟩
+    exact ⟨out, hwAll, .toBCRewrite hstep hanc hkept hmb
+        (fun _ => Env.viewKeptFF_arl_m493B hget hrNd hwA hP hrC hwP
+          (fun hN => by simpa only [Value.FFAR] using hN)),
+      Env.keyA_update_m375B hget hsig⟩
   · obtain ⟨out, hwA, hstep⟩ := Env.actContentRewriteB_m375B hs.1 hcur hget hQ₀ hrNd hP hrC hwP
       hleaf hu_wf hu_al (by rw [BC.LftVar.monadLift_eq_ofOpt]; exact hre c' hwP)
     have hwAll : Write root (Q₀ ++ .loan :: R) (.activatedResLoan α τp τc β τf'' w) out :=
       Write.append hrNd (.activatedResBorrow rfl rfl rfl hwP) hwA
     have hsig : out.sig7_m368I = root.sig7_m368I :=
       hwAll.sig7_eq_m375B hrAll hspAll (Value.sig7_hdr_m368I α β τp τc τf τf'' w)
-    exact ⟨out, hwAll, .toBCRewrite hstep hanc hkept hmb, Env.keyA_update_m375B hget hsig⟩
+    exact ⟨out, hwAll, .toBCRewrite hstep hanc hkept hmb
+        (fun _ => Env.viewKeptFF_arb_m493B hget hrNd hwA hP hrC hwP
+          (fun hN => by simpa only [Value.FFAR] using hN)),
+      Env.keyA_update_m375B hget hsig⟩
 
 /-! ## An activated drop at a given site, and the descent from it -/
 
@@ -555,9 +561,13 @@ theorem Env.callRealizeA2_m382B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env}
     (hinv : Env.SimInvariantEC_m68D D Δ Γ [] Ω₀) :
     ∃ Ω', Reorg D Δ Γ Ω₀ Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω₀ Ω' ∧
       (Env.HiddenRealized_m65D D Ω' ∧ Env.PromiseRealized_m65D D Ω' ∧
-        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧ Env.VarBack_m119D Ω₀ Ω' :=
-  Env.callRealizeAtIA_m382B (Env.VarBack_m119D Ω₀) Env.realStepKeeps_m76D_m119D
-    (fun _ _ _ hi hst => hi.trans hst.varBack_m119D) (Env.VarBack_m119D.refl Ω₀)
+        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧
+        (Env.VarBack_m119D Ω₀ Ω' ∧
+          (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω')) :=
+  Env.callRealizeAtIA_m382B
+    (fun Ω => Env.VarBack_m119D Ω₀ Ω ∧
+      (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω))
+    Env.realStepKeeps_m76D_m119D Env.passSide_step_m493B ⟨Env.VarBack_m119D.refl Ω₀, id⟩
     (fun _ hinvΩ _ _ =>
       (((Env.FoldOpenNA_m121D.of_realState_m126D hinvΩ.realState_m68D).toM116C
         Value.actLiftContentKept_m126D hinvΩ.realState_m68D).toM113C_m116C hinvΩ.realState_m68D
@@ -1071,10 +1081,14 @@ theorem Env.callRealizeA3_m382B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env}
     (hinv : Env.SimInvariantEC_m68D D Δ Γ [] Ω₀) :
     ∃ Ω', Reorg D Δ Γ Ω₀ Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω₀ Ω' ∧
       (Env.HiddenRealized_m65D D Ω' ∧ Env.PromiseRealized_m65D D Ω' ∧
-        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧ Env.VarBack_m119D Ω₀ Ω' := by
+        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧
+        (Env.VarBack_m119D Ω₀ Ω' ∧
+          (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω')) := by
   have hall := Env.actDropAll2_m382B hF hG hAF hR
-  refine Env.callRealizeAtIA_m382B (Env.VarBack_m119D Ω₀) Env.realStepKeeps_m76D_m119D
-    (fun _ _ _ hi hst => hi.trans hst.varBack_m119D) (Env.VarBack_m119D.refl Ω₀)
+  refine Env.callRealizeAtIA_m382B
+    (fun Ω => Env.VarBack_m119D Ω₀ Ω ∧
+      (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω))
+    Env.realStepKeeps_m76D_m119D Env.passSide_step_m493B ⟨Env.VarBack_m119D.refl Ω₀, id⟩
     (fun _ hinvΩ _ _ =>
       (((Env.FoldOpenNA_m121D.of_realState_m126D hinvΩ.realState_m68D).toM116C
         Value.actLiftContentKept_m126D hinvΩ.realState_m68D).toM113C_m116C hinvΩ.realState_m68D
@@ -1282,10 +1296,14 @@ theorem Env.callRealizeA4_m382B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env}
     (hinv : Env.SimInvariantEC_m68D D Δ Γ [] Ω₀) :
     ∃ Ω', Reorg D Δ Γ Ω₀ Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω₀ Ω' ∧
       (Env.HiddenRealized_m65D D Ω' ∧ Env.PromiseRealized_m65D D Ω' ∧
-        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧ Env.VarBack_m119D Ω₀ Ω' := by
+        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧
+        (Env.VarBack_m119D Ω₀ Ω' ∧
+          (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω')) := by
   have hall := Env.actDropAll3_m382B hF hG hL hAF hR
-  refine Env.callRealizeAtIA_m382B (Env.VarBack_m119D Ω₀) Env.realStepKeeps_m76D_m119D
-    (fun _ _ _ hi hst => hi.trans hst.varBack_m119D) (Env.VarBack_m119D.refl Ω₀)
+  refine Env.callRealizeAtIA_m382B
+    (fun Ω => Env.VarBack_m119D Ω₀ Ω ∧
+      (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω))
+    Env.realStepKeeps_m76D_m119D Env.passSide_step_m493B ⟨Env.VarBack_m119D.refl Ω₀, id⟩
     (fun _ hinvΩ _ _ =>
       (((Env.FoldOpenNA_m121D.of_realState_m126D hinvΩ.realState_m68D).toM116C
         Value.actLiftContentKept_m126D hinvΩ.realState_m68D).toM113C_m116C hinvΩ.realState_m68D
@@ -1369,14 +1387,20 @@ theorem Env.actArbRetarget_m382B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       Write.append hrNd (.activatedResLoan rfl rfl rfl hwP) hwA
     have hsig : out.sig7_m368I = root.sig7_m368I :=
       hwAll.sig7_eq_m375B hrAll hspAll (Value.sig7_hdrB_m375B α α β β τp τp'' τf τf w)
-    exact ⟨out, hwAll, .toBCRewrite hstep hanc hkept hmb, Env.keyA_update_m375B hget hsig⟩
+    exact ⟨out, hwAll, .toBCRewrite hstep hanc hkept hmb
+        (fun _ => Env.viewKeptFF_arl_m493B hget hrNd hwA hP hrC hwP
+          (fun hN => by simpa only [Value.FFAR] using hN)),
+      Env.keyA_update_m375B hget hsig⟩
   · obtain ⟨out, hwA, hstep⟩ := Env.actContentRewriteB_m375B hs.1 hcur hget hQ₀ hrNd hP hrC hwP
       hleaf hu_wf hu_al (by rw [BC.LftVar.monadLift_eq_ofOpt]; exact hre c' hwP)
     have hwAll : Write root (Q₀ ++ .loan :: R) (.activatedResBorrow α τp'' β τf w) out :=
       Write.append hrNd (.activatedResBorrow rfl rfl rfl hwP) hwA
     have hsig : out.sig7_m368I = root.sig7_m368I :=
       hwAll.sig7_eq_m375B hrAll hspAll (Value.sig7_hdrB_m375B α α β β τp τp'' τf τf w)
-    exact ⟨out, hwAll, .toBCRewrite hstep hanc hkept hmb, Env.keyA_update_m375B hget hsig⟩
+    exact ⟨out, hwAll, .toBCRewrite hstep hanc hkept hmb
+        (fun _ => Env.viewKeptFF_arb_m493B hget hrNd hwA hP hrC hwP
+          (fun hN => by simpa only [Value.FFAR] using hN)),
+      Env.keyA_update_m375B hget hsig⟩
 
 
 /-- **S1;S2 at a nested activated reserved borrow of an activated site** (proved; the ARB twin of
@@ -1686,10 +1710,14 @@ theorem Env.callRealizeA5_m382B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env}
     (hinv : Env.SimInvariantEC_m68D D Δ Γ [] Ω₀) :
     ∃ Ω', Reorg D Δ Γ Ω₀ Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω₀ Ω' ∧
       (Env.HiddenRealized_m65D D Ω' ∧ Env.PromiseRealized_m65D D Ω' ∧
-        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧ Env.VarBack_m119D Ω₀ Ω' := by
+        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧
+        (Env.VarBack_m119D Ω₀ Ω' ∧
+          (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω')) := by
   have hall := Env.actDropAll4_m382B hres5 hAF hR
-  refine Env.callRealizeAtIA_m382B (Env.VarBack_m119D Ω₀) Env.realStepKeeps_m76D_m119D
-    (fun _ _ _ hi hst => hi.trans hst.varBack_m119D) (Env.VarBack_m119D.refl Ω₀)
+  refine Env.callRealizeAtIA_m382B
+    (fun Ω => Env.VarBack_m119D Ω₀ Ω ∧
+      (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω))
+    Env.realStepKeeps_m76D_m119D Env.passSide_step_m493B ⟨Env.VarBack_m119D.refl Ω₀, id⟩
     (fun _ hinvΩ _ _ =>
       (((Env.FoldOpenNA_m121D.of_realState_m126D hinvΩ.realState_m68D).toM116C
         Value.actLiftContentKept_m126D hinvΩ.realState_m68D).toM113C_m116C hinvΩ.realState_m68D

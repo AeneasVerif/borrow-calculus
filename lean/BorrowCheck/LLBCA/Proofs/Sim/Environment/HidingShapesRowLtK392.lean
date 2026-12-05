@@ -91,7 +91,7 @@ theorem Env.rowLtK6_m392B {Δ : TyVarCtx} {Γ : BC.LftCtx} :
 theorem Env.RowLtK_m392B.goalA {κ : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {lt : Env → Env → Prop} (hlt : Env.RowLtK_m392B κ D Δ Γ lt) (Ω : Env) :
     Env.WrapGoalA_m392B κ D Δ Γ Ω (Env.RealDecL_m89A D Δ Γ lt Ω) :=
-  fun hκ Ω' j π hat hop => ⟨Ω', .single (.wrapEC ⟨j, π, hat⟩), hlt.wrapA hκ hat hop⟩
+  fun hκ Ω' j π hat hF hop => ⟨Ω', .single (.wrapEC ⟨j, π, hat⟩ hF), hlt.wrapA hκ hat hop⟩
 
 end BorrowCheck.LLBCA
 

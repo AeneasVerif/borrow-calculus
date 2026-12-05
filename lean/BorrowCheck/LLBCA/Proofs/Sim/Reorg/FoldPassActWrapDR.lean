@@ -367,7 +367,8 @@ theorem fold_pass_actWrapDR_m185B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.L
   exact ⟨Ω.update i out, ⟨hr, hinv', hto, hdvp', hh, fun q => by rw [ha], hfr, hcarry,
     .single_move ⟨hr, hinv', hto, hdvp', hh, fun q => by rw [ha], hfr⟩ (.actWrapDR hA
       ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, d, hget, hrK, hwK, hs, hc, hrc, hdw, hwP,
-        fun _ => hkT, rfl⟩)⟩,
+        fun _ => hkT, rfl⟩),
+    .inl fun hff => hA.ff_m487A hff (Env.hctx_congr (fun a => by rw [hh]) fun q => by rw [ha])⟩,
     hmeas⟩
 
 end BorrowCheck.LLBCA

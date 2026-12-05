@@ -7,6 +7,10 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitKillCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndKitExit216
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RFormsExit315
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SlrCarry453
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SlrCarryA512
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitFFNormCarry590
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitHideNormCarry599
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitRCCarry613
 
 /-!
 # P3 at exposed borrows across the End exit's walk steps (round m34)
@@ -168,7 +172,11 @@ theorem Env.TrackedUncrossableX.demote_m34w4 {L Φ : Nat → Finset Lifetime}
 theorem Env.exitCascadeStep_tuX {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω') (L Φ : Nat → Finset Lifetime)
     (hP3 : Env.TrackedUncrossableX D L Φ Ω) : Env.TrackedUncrossableX D L Φ Ω' := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR | hAB⟩ := h
+  rotate_right 1
+  · /- round m512A / m552A: ActLOWER-B or ActLOWER-BA (current frame) -/
+    obtain ⟨out, hcur, rfl⟩ := hAB.cur_m552A
+    exact hP3.of_outFrames_eq (Env.outFrames_update_of_lt Ω i out hcur)
   rotate_right 1
   · /- round m483A: ActNRAISE (current frame) -/
     obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, T_d,
@@ -460,7 +468,8 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       Env.TrackedUncrossableX D L Φ Ω → Env.TrackedUncrossableX D L Φ Ω₁ :=
     fun L Φ h => Env.exitCascade_tuX hch L Φ h
   rcases hM with ⟨π, x, root, ℓ, α₀, τ_p_0, τ_p, v_c, hget, hrr, hpa, hnv, hpin⟩ |
-    ⟨Ω₂, hwW, hfr₂⟩ | hlt | ⟨Ω₂, hwvW⟩ | ⟨Ω₂, hwdW⟩
+    ⟨Ω₂, hwW, hfr₂⟩ | hlt | ⟨Ω₂, hwvW⟩ | ⟨Ω₂, hwdW⟩ | ⟨Ω₂, Ω₃, i₃, hFN, hNU⟩ | ⟨Ω₃, hhn⟩ |
+    ⟨Ω₂, hrc⟩
   · obtain ⟨Ω₂, hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hom₂, hK₂, hkc₂⟩ :=
       Env.exitLivePin hinv₁ hpre₁ hget hrr hpa hnv hpin
     have hrl₂ : Ω₂.rlTrueCount = Ω₁.rlTrueCount :=
@@ -564,35 +573,36 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
         hwvW.cov_m437A hhid₂ hanc₂ hcov₁⟩
       obtain ⟨ρ', hρ'⟩ := hvar₂ hx
       exact ⟨ρ', hvar hρ'⟩
-    · -- SLR-DEMOTE (round m453B): `Env.ExitWrapVStepSlr_m453B.facts`, `rlTrueCount` drops
+    · -- SLR-DEMOTE (round m453B; round m512A: either container, `Env.ExitWrapVStepSlrG_m512A`):
+      -- `.facts`, `rlTrueCount` drops
       obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hk₂, -, hkc₂, -⟩ :=
         hslr.facts hinv₁ hpre₁
       have hrl₂ := hslr.rlTrueCount_lt
       refine ⟨Ω₂, hr.trans hr₂, hinv₂, hpre₂, hto₂.trans hto, hft.trans hft₂, hhid₂.trans hhid,
         (hanc₂.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, Env.WalkLt.of_rl (by omega),
         fun hk => hk₂ (hk.exitCascade hD hch),
-        fun hE => (hE.exitCascade_m216A hch hinv.toCore hpre).exitSlr_m453B hinv₁.toCore hhid₂
+        fun hE => (hE.exitCascade_m216A hch hinv.toCore hpre).exitSlrG_m512A hinv₁.toCore hhid₂
           hanc₂ hslr,
-        fun L Φ h => hslr.tuN_m453B L Φ (hU₁ L Φ h),
-        fun h => ((hslr.nf_m453B (hN₁ h).toInA_m402A).chain_m402A
+        fun L Φ h => hslr.tuN_m512A L Φ (hU₁ L Φ h),
+        fun h => ((hslr.nf_m512A (hN₁ h).toInA_m402A).chain_m402A
           (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid₂]) fun p => by rw [hanc₂])).toNF_m402A,
-        fun h => (hslr.mb_m453B (hB₁ h)).toMb_of_perm_m367B (hhid₂.trans hhid)
+        fun h => (hslr.mb_m512A (hB₁ h)).toMb_of_perm_m367B (hhid₂.trans hhid)
           ((hanc₂.trans hanc) ▸ List.Perm.refl _),
-        fun h => (hslr.rb_m453B (Env.exitCascade_rb_m418B hch h.toOn_m418B)).toRb fun a ha => by
+        fun h => (hslr.rb_m512A (Env.exitCascade_rb_m418B hch h.toOn_m418B)).toRb fun a ha => by
           rw [hhid₂, hhid] at ha
           exact ha,
-        fun _ => hS₁.trans (hslr.synStep_m453B (fun x hx => by rw [hhid₂]; exact hx)
+        fun _ => hS₁.trans (hslr.synStep_m512A (fun x hx => by rw [hhid₂]; exact hx)
           fun p hp => by rw [hanc₂]; exact hp),
         fun k S H hSh hU hR => by
           obtain ⟨hU₁, hSh₁, hR₁⟩ := hRF₁ k S H hSh hU hR
-          have h₂ := hR₁.exitSlr_m453B hU₁ hSh₁ hhid₂ hanc₂ hslr
+          have h₂ := hR₁.exitSlrG_m512A hU₁ hSh₁ hhid₂ hanc₂ hslr
           rwa [hctx₁] at h₂,
-        hslr.osv_m453B hhid₂ hanc₂ hosv₁,
-        hslr.curAnchHard_m453B hanc₂ hca₁,
+        hslr.osv_m512A hhid₂ hanc₂ hosv₁,
+        hslr.curAnchHard_m512A hanc₂ hca₁,
         fun L hL => (hof₁ L).trans (hkc₂ L L fun k a ha => (hL k a ha).1).outer,
         fun L Φ hL hP3 => (hkc₁ L Φ hP3).trans
           (hkc₂ L Φ fun k a ha => (hL k a ha).1),
-        fun L Φ h => hslr.tuX_m453B L Φ (htu₁ L Φ h),
+        fun L Φ h => hslr.tuX_m512A L Φ (htu₁ L Φ h),
         hwvW.cov_m437A hhid₂ hanc₂ hcov₁⟩
       obtain ⟨ρ', hρ'⟩ := hvar₂ hx
       exact ⟨ρ', hvar hρ'⟩
@@ -629,6 +639,214 @@ theorem Env.exitLiveStepCarryE_all {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       hwdW.cov_m437A hhid₂ hanc₂ hcov₁⟩
     obtain ⟨ρ', hρ'⟩ := hvar₂ hx
     exact ⟨ρ', hvar hρ'⟩
+  · -- FF-NORM then NUNFOLD (round m590A, FN-X): the FF-NORM write's carries
+    -- (`ExitFFNormCarry590.lean`), then the NUNFOLD as a one-step cascade
+    obtain ⟨hr₃, hinv₃, hpre₃, hto₃, hft₃, hhid₃, hanc₃, hvar₃, hk₃, -, hkc₃, -⟩ :=
+      hFN.facts hinv₁ hpre₁
+    obtain ⟨hrl₃, hom₃, hfc₃⟩ := hFN.counts
+    have hcs : Env.ExitCascadeStep D Δ Γ Ω₃ Ω₂ :=
+      ⟨i₃, .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hNU)))))))))⟩
+    have hch₂ : Relation.ReflTransGen (Env.ExitCascadeStep D Δ Γ) Ω₃ Ω₂ := .single hcs
+    have hfr₂ := hNU.fksFresh_m590A hinv₃.toCore
+    obtain ⟨hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hom₂⟩ :=
+      Env.exitCascade_simInvariantPending hch₂ hinv₃ hpre₃ hfr₂
+    have hrl₂ := hcs.rlTrueCount_le hD
+    have hfc₂ := hNU.foldCount_lt_m590A
+    have hfc₁ := Env.exitCascade_foldCount_le_m590A hD hch
+    have hctx₃ : Env.hctx Γ Ω₃ = Env.hctx Γ Ω₁ :=
+      Env.hctx_congr (fun x => by rw [hhid₃]) fun p => by rw [hanc₃]
+    have hctx₂ : Env.hctx Γ Ω₂ = Env.hctx Γ Ω₃ :=
+      Env.hctx_congr (fun x => by rw [hhid₂]) fun p => by rw [hanc₂]
+    have htu₃ : ∀ L Φ : Nat → Finset Lifetime,
+        Env.TrackedUncrossableX D L Φ Ω → Env.TrackedUncrossableX D L Φ Ω₃ :=
+      fun L Φ h => hFN.tuX_m590A L Φ (htu₁ L Φ h)
+    refine ⟨Ω₂, hr.trans (hr₃.trans hr₂), hinv₂, hpre₂, (hto₂.trans hto₃).trans hto,
+      (hft.trans hft₃).trans hft₂, (hhid₂.trans hhid₃).trans hhid,
+      ((hanc₂.trans hanc₃).trans hanc) ▸ List.Perm.refl _, fun hx => ?_,
+      Env.WalkLt.of_fc (by omega) (by omega) (by omega),
+      fun hk => (hk₃ (hk.exitCascade hD hch)).exitCascade hD hch₂,
+      fun hE => (Env.ExitFFNormStep_m590A.endKit_m590A (hE.exitCascade_m216A hch hinv.toCore hpre)
+        hinv₁.toCore hhid₃ hanc₃ hFN).exitCascade_m216A hch₂ hinv₃.toCore hpre₃,
+      fun L Φ h => Env.exitCascade_tuN_m243A hch₂ L Φ (hFN.tuN_m590A L Φ (hU₁ L Φ h)),
+      fun h => ((Env.exitCascade_nf_m360A hch₂ (hFN.nf_m590A (hN₁ h).toInA_m402A)).chain_m402A
+        (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid₂, hhid₃]) fun p => by
+          rw [hanc₂, hanc₃])).toNF_m402A,
+      fun h => (Env.exitCascade_mb_m367B hch₂ (hFN.mb_m590A (hB₁ h))).toMb_of_perm_m367B
+        ((hhid₂.trans hhid₃).trans hhid) (((hanc₂.trans hanc₃).trans hanc) ▸ List.Perm.refl _),
+      fun h => (Env.exitCascade_rb_m418B hch₂ (hFN.rb_m590A
+        (Env.exitCascade_rb_m418B hch h.toOn_m418B))).toRb fun a ha => by
+          rw [hhid₂, hhid₃, hhid] at ha
+          exact ha,
+      fun _ => (hS₁.trans (hFN.synStep_m590A (fun x hx => by rw [hhid₃]; exact hx)
+        fun p hp => by rw [hanc₃]; exact hp)).trans (Env.exitCascade_synStep_m372B hch₂
+          (fun x hx => by rw [hhid₂]; exact hx) fun p hp => by rw [hanc₂]; exact hp),
+      fun k S H hSh hU hR => by
+        obtain ⟨hU₁', hSh₁, hR₁⟩ := hRF₁ k S H hSh hU hR
+        have hR₃ := Env.ExitFFNormStep_m590A.rforms_m590A hR₁ hU₁' hhid₃ hanc₃ hFN
+        have hU₃ := hFN.tuN_m590A _ _ hU₁'
+        have hSh₃ : ∀ x ∈ S, x ∈ Ω₃.hidden := fun x hx => by rw [hhid₃]; exact hSh₁ x hx
+        rw [← hctx₃] at hR₃
+        have h₂ := hR₃.exitCascade_m315B hU₃ hSh₃ hch₂ hinv₃.toCore hpre₃
+        rwa [hctx₃, hctx₁] at h₂,
+      Env.exitCascade_osv_m146D hch₂ hinv₃.toCore hpre₃ (hFN.osv_m590A hhid₃ hanc₃ hosv₁),
+      hps.cascade hch₂ hinv₃ hpre₃ hfr₂ (hFN.curAnchHard_m590A hanc₃ hca₁),
+      fun L hL => ((hof₁ L).trans (hkc₃ L L fun k a ha => (hL k a ha).1).outer).trans
+        (Env.exitCascade_outerForms_m118A hch₂ hinv₃.toCore hpre₃ L).1,
+      fun L Φ hL hP3 => ((hkc₁ L Φ hP3).trans (hkc₃ L Φ fun k a ha => (hL k a ha).1)).trans
+        (Env.exitCascade_killCarry hch₂ hinv₃.toCore hpre₃ L Φ
+          (fun _ _ hs h => Env.exitCascadeStep_tuX hs L Φ h) (htu₃ L Φ hP3)).1,
+      fun L Φ h => Env.exitCascade_tuX hch₂ L Φ (htu₃ L Φ h),
+      Env.exitCascade_cov_m437A hch₂ hinv₃.toCore hpre₃
+        (hcov₁.ffNormWrite_m590A hhid₃ hanc₃ hFN)⟩
+    obtain ⟨ρ', hρ'⟩ := hvar₃ (hvar₂ hx)
+    exact ⟨ρ', hvar hρ'⟩
+  · -- HIDE-NORM (round m599B): its carries (`ExitHideNormCarry599.lean`), then the PIN of the
+    -- normed `M` (its full form)
+    obtain ⟨hstep, π, x, root, ℓ, α₀, τ_p_0, τ_p, v_c, hget, hrr, hpa, hnv, hfull⟩ := hhn
+    obtain ⟨hr₃, hinv₃, hpre₃, hto₃, hft₃, hhid₃, hanc₃, hvar₃, hk₃, -, hkc₃, -⟩ :=
+      hstep.facts hinv₁ hpre₁
+    obtain ⟨hrl₃, hom₃⟩ := hstep.counts hD
+    obtain ⟨Ω₂, hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hom₂, hK₂, hkc₂⟩ :=
+      Env.exitLivePin hinv₃ hpre₃ hget hrr hpa hnv (.inr hfull)
+    have hrl₂ : Ω₂.rlTrueCount = Ω₃.rlTrueCount :=
+      hK₂ _ (Env.rlTrueCount_pinStable Γ Ω₃.rlTrueCount) rfl
+    have hctx₃ : Env.hctx Γ Ω₃ = Env.hctx Γ Ω₁ :=
+      Env.hctx_congr (fun x => by rw [hhid₃]) fun p => by rw [hanc₃]
+    have hca₃ := hstep.curAnchHard_m599B hanc₃ hca₁
+    have hcov₃ := hcov₁.hideNormWrite_m599B hhid₃ hanc₃ hstep
+    have hosv₃ := hstep.osv_m599B hhid₃ hanc₃ hosv₁
+    have hN₃ : Env.OuterNFSyn_m349I Γ Ω → Env.OuterNFSyn_m349I Γ Ω₃ := fun h =>
+      ((hstep.nf_m599B (hN₁ h).toInA_m402A).chain_m402A
+        (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid₃]) fun p => by
+          rw [hanc₃])).toNF_m402A
+    have hB₃ : Env.OuterMbSyn_m353I Γ Ω → Env.OuterMbSyn_m353I Γ Ω₃ := fun h =>
+      (hstep.mb_m599B (hB₁ h)).toMb_of_perm_m367B (hhid₃.trans hhid)
+        ((hanc₃.trans hanc) ▸ List.Perm.refl _)
+    refine ⟨Ω₂, hr.trans (hr₃.trans hr₂), hinv₂, hpre₂, (hto₂.trans hto₃).trans hto,
+      (hft.trans hft₃).trans hft₂, (hhid₂.trans hhid₃).trans hhid,
+      hanc₂.trans ((hanc₃.trans hanc) ▸ List.Perm.refl _), fun hx => ?_,
+      Env.WalkLt.of_om (by omega) (by omega),
+      fun hk => hK₂ _ (Env.ExitKit.pinStable D Δ Γ) (hk₃ (hk.exitCascade hD hch)),
+      fun hE => (hstep.endKit_m599B hD (hE.exitCascade_m216A hch hinv.toCore hpre)
+        hinv₁.toCore hhid₃ hanc₃).endPins_m216A hinv₃.toCore hK₂,
+      fun L Φ h => hK₂ _ (Env.TrackedUnexposed.pinStable_m243A Γ L Φ)
+        (hstep.tuN_m599B L Φ (hU₁ L Φ h)),
+      fun h => hK₂ _ (Env.OuterNFSyn_m349I.pinStable_m360A Γ Γ) (hN₃ h),
+      fun h => hK₂ _ (Env.OuterMbSyn_m353I.pinStable_m367B Γ Γ) (hB₃ h),
+      fun h => (hK₂ _ (Env.RbOn_m418B.pinStable Γ Ω.hidden)
+        (hstep.rb_m599B hD (Env.exitCascade_rb_m418B hch h.toOn_m418B))).toRb fun a ha => by
+          rw [hhid₂, hhid₃, hhid] at ha
+          exact ha,
+      fun _ => (hS₁.trans (hstep.synStep_m599B (fun x hx => by rw [hhid₃]; exact hx)
+        fun p hp => by rw [hanc₃]; exact hp)).trans (Env.SynStep_m372B.of_pins_m372B hK₂),
+      fun k S H hSh hU hR => by
+        obtain ⟨hU₁', hSh₁, hR₁⟩ := hRF₁ k S H hSh hU hR
+        have hR₃ := Env.ExitHideNormStep_m599B.rforms_m599B hR₁ hU₁' hhid₃ hanc₃ hstep
+        have hU₃ := hstep.tuN_m599B _ _ hU₁'
+        have hSh₃ : ∀ x ∈ S, x ∈ Ω₃.hidden := fun x hx => by rw [hhid₃]; exact hSh₁ x hx
+        rw [← hctx₃] at hR₃
+        have h₂ := hK₂ _ (Env.RFormsGE_m315B.pinStable_m315B D Δ Γ k S H) ⟨hU₃, hSh₃, hR₃⟩
+        have hctx₂ : Env.hctx Γ Ω₂ = Env.hctx Γ Ω :=
+          (Env.hctx_congr (fun x => by rw [hhid₂]) fun p => hanc₂.mem_iff).trans
+            (hctx₃.trans hctx₁)
+        exact hctx₂ ▸ h₂.2.2,
+      hK₂ _ (Env.OuterStructViews_m146D.pinStable Γ) hosv₃, hK₂ _ hps.pin hca₃,
+      fun L hL => ((hof₁ L).trans (hkc₃ L L fun k a ha => (hL k a ha).1).outer).trans
+        (hkc₂ L L Γ).outer,
+      fun L Φ hL hP3 => ((hkc₁ L Φ hP3).trans (hkc₃ L Φ fun k a ha => (hL k a ha).1)).trans
+        (hkc₂ L Φ Γ),
+      fun L Φ h => hK₂ _ (Env.TrackedUncrossableX.pinStable D Γ L Φ)
+        (hstep.tuX_m599B L Φ (htu₁ L Φ h)),
+      hK₂ _ (Env.WalkCov_m437A.pinStable D Δ Γ E) hcov₃⟩
+    obtain ⟨ρ', hρ'⟩ := hvar₃ (hvar₂ hx)
+    exact ⟨ρ', hvar hρ'⟩
+  · -- RC-X (round m613B): the composite RC write's carries (`ExitRCCarry613.lean`), then, when it
+    -- left a dead borrow rather than lowering a count, the PIN of that borrow
+    obtain ⟨i, x, root, out, Q, e, K, K', c, c', hw, hga, rfl, hrl₃, hom₃, hprog⟩ := hrc
+    obtain ⟨hr₃, hinv₃, hpre₃, hto₃, hft₃, hhid₃, hanc₃, hvar₃, hk₃, -, hkc₃, -⟩ :=
+      hw.facts hinv₁ hpre₁
+    have hctx₃ : Env.hctx Γ (Ω₁.update i out) = Env.hctx Γ Ω₁ :=
+      Env.hctx_congr (fun x => by rw [hhid₃]) fun p => by rw [hanc₃]
+    have hca₃ := hw.curAnchHard_m613B hanc₃ hga hca₁
+    have hcov₃ := hcov₁.rcWrite_m613B hhid₃ hanc₃ hw
+    have hosv₃ := hw.osv_m613B hhid₃ hanc₃ hosv₁
+    have hN₃ : Env.OuterNFSyn_m349I Γ Ω → Env.OuterNFSyn_m349I Γ (Ω₁.update i out) := fun h =>
+      ((hw.nf_m613B (hN₁ h).toInA_m402A).chain_m402A
+        (Env.chain_sub_of_iff_m354A (fun a => by rw [hhid₃]) fun p => by
+          rw [hanc₃])).toNF_m402A
+    have hB₃ : Env.OuterMbSyn_m353I Γ Ω → Env.OuterMbSyn_m353I Γ (Ω₁.update i out) := fun h =>
+      (hw.mb_m613B (hB₁ h)).toMb_of_perm_m367B (hhid₃.trans hhid)
+        ((hanc₃.trans hanc) ▸ List.Perm.refl _)
+    have hE₃ : Env.EndKit_m196C D Δ Γ Ω → Env.EndKit_m196C D Δ Γ (Ω₁.update i out) := fun hE =>
+      hw.endKit_m613B (hE.exitCascade_m216A hch hinv.toCore hpre) hinv₁.toCore hhid₃ hanc₃
+    have hrb₃ : Env.RbHiddenEq Ω → Env.RbOn_m418B Ω.hidden (Ω₁.update i out) := fun h =>
+      hw.rb_m613B (Env.exitCascade_rb_m418B hch h.toOn_m418B)
+    have hS₃ : Env.SynStep_m372B Ω (Ω₁.update i out) :=
+      hS₁.trans (hw.synStep_m613B (fun x hx => by rw [hhid₃]; exact hx) fun p hp => by
+        rw [hanc₃]; exact hp)
+    have hRF₃ : ∀ (k : Nat) (S H : Finset Lifetime), (∀ x ∈ S, x ∈ Ω.hidden) →
+        Env.TrackedUnexposed D (fun _ => S) (Env.exAt_m342 k S) Ω →
+        Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ Ω) Ω →
+        Env.TrackedUnexposed D (fun _ => S) (Env.exAt_m342 k S) (Ω₁.update i out) ∧
+          (∀ x ∈ S, x ∈ (Ω₁.update i out).hidden) ∧
+          Env.RFormsGE_m315B D Δ k S H (Env.hctx Γ (Ω₁.update i out)) (Ω₁.update i out) :=
+      fun k S H hSh hU hR => by
+        obtain ⟨hU₁', hSh₁, hR₁⟩ := hRF₁ k S H hSh hU hR
+        refine ⟨hw.tuN_m613B _ _ hU₁', fun x hx => by rw [hhid₃]; exact hSh₁ x hx, ?_⟩
+        rw [hctx₃]
+        exact Env.ExitRCWrite_m613B.rforms_m613B hR₁ hU₁' hhid₃ hanc₃ hw
+    have hctx₃' : Env.hctx Γ (Ω₁.update i out) = Env.hctx Γ Ω := hctx₃.trans hctx₁
+    by_cases hW : Env.WalkLt (Ω₁.update i out) Ω
+    · -- a count dropped: the run's end is the step's target
+      refine ⟨_, hr.trans hr₃, hinv₃, hpre₃, hto₃.trans hto, hft.trans hft₃, hhid₃.trans hhid,
+        (hanc₃.trans hanc) ▸ List.Perm.refl _, fun hx => ?_, hW,
+        fun hk => hk₃ (hk.exitCascade hD hch), hE₃, fun L Φ h => hw.tuN_m613B L Φ (hU₁ L Φ h),
+        hN₃, hB₃,
+        fun h => (hrb₃ h).toRb fun a ha => by
+          rw [hhid₃, hhid] at ha
+          exact ha,
+        fun _ => hS₃,
+        fun k S H hSh hU hR => hctx₃' ▸ (hRF₃ k S H hSh hU hR).2.2, hosv₃, hca₃,
+        fun L _ => (hof₁ L).trans (hkc₃ L L).outer,
+        fun L Φ _ hP3 => (hkc₁ L Φ hP3).trans (hkc₃ L Φ),
+        fun L Φ h => hw.tuX_m613B L Φ (htu₁ L Φ h), hcov₃⟩
+      obtain ⟨ρ', hρ'⟩ := hvar₃ hx
+      exact ⟨ρ', hvar hρ'⟩
+    rcases hprog with hlt₃ | hlt₃ | ⟨π, x', root', ℓ, α₀, τ_p_0, τ_p, v_c, hget, hrr, hpa, hnv, hpin⟩
+    · exact absurd (Env.WalkLt.of_rl (by omega)) hW
+    · exact absurd (Env.WalkLt.of_om (by omega) (by omega)) hW
+    · -- the dead borrow left by the run: its PIN
+      obtain ⟨Ω₂, hr₂, hinv₂, hpre₂, hto₂, hft₂, hhid₂, hanc₂, hvar₂, hom₂, hK₂, hkc₂⟩ :=
+        Env.exitLivePin hinv₃ hpre₃ hget hrr hpa hnv hpin
+      have hrl₂ : Ω₂.rlTrueCount = (Ω₁.update i out).rlTrueCount :=
+        hK₂ _ (Env.rlTrueCount_pinStable Γ (Ω₁.update i out).rlTrueCount) rfl
+      refine ⟨Ω₂, hr.trans (hr₃.trans hr₂), hinv₂, hpre₂, (hto₂.trans hto₃).trans hto,
+        (hft.trans hft₃).trans hft₂, (hhid₂.trans hhid₃).trans hhid,
+        hanc₂.trans ((hanc₃.trans hanc) ▸ List.Perm.refl _), fun hx => ?_,
+        Env.WalkLt.of_om (by omega) (by omega),
+        fun hk => hK₂ _ (Env.ExitKit.pinStable D Δ Γ) (hk₃ (hk.exitCascade hD hch)),
+        fun hE => (hE₃ hE).endPins_m216A hinv₃.toCore hK₂,
+        fun L Φ h => hK₂ _ (Env.TrackedUnexposed.pinStable_m243A Γ L Φ)
+          (hw.tuN_m613B L Φ (hU₁ L Φ h)),
+        fun h => hK₂ _ (Env.OuterNFSyn_m349I.pinStable_m360A Γ Γ) (hN₃ h),
+        fun h => hK₂ _ (Env.OuterMbSyn_m353I.pinStable_m367B Γ Γ) (hB₃ h),
+        fun h => (hK₂ _ (Env.RbOn_m418B.pinStable Γ Ω.hidden) (hrb₃ h)).toRb fun a ha => by
+          rw [hhid₂, hhid₃, hhid] at ha
+          exact ha,
+        fun _ => hS₃.trans (Env.SynStep_m372B.of_pins_m372B hK₂),
+        fun k S H hSh hU hR => by
+          have h₂ := hK₂ _ (Env.RFormsGE_m315B.pinStable_m315B D Δ Γ k S H) (hRF₃ k S H hSh hU hR)
+          have hctx₂ : Env.hctx Γ Ω₂ = Env.hctx Γ Ω :=
+            (Env.hctx_congr (fun x => by rw [hhid₂]) fun p => hanc₂.mem_iff).trans hctx₃'
+          exact hctx₂ ▸ h₂.2.2,
+        hK₂ _ (Env.OuterStructViews_m146D.pinStable Γ) hosv₃, hK₂ _ hps.pin hca₃,
+        fun L _ => ((hof₁ L).trans (hkc₃ L L).outer).trans (hkc₂ L L Γ).outer,
+        fun L Φ _ hP3 => ((hkc₁ L Φ hP3).trans (hkc₃ L Φ)).trans (hkc₂ L Φ Γ),
+        fun L Φ h => hK₂ _ (Env.TrackedUncrossableX.pinStable D Γ L Φ)
+          (hw.tuX_m613B L Φ (htu₁ L Φ h)),
+        hK₂ _ (Env.WalkCov_m437A.pinStable D Δ Γ E) hcov₃⟩
+      obtain ⟨ρ', hρ'⟩ := hvar₃ (hvar₂ hx)
+      exact ⟨ρ', hvar hρ'⟩
 
 end BorrowCheck.LLBCA.Call
 

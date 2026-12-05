@@ -425,17 +425,11 @@ end Compat
 
 /-! ### The DEAD-RIGHT-F step at a forgetting stop -/
 
-/-- **A forgetting stop below which a mutable borrow lies along a forgettability-transparent path
-    is a DEAD-RIGHT-F step** (round m404B, ESC-WRAP): in the field `k` of a fold anchor
-    (`ζ = none`) of a named binding, a node `N` read at `P₁` is forgettable outside an indirection
-    at `A₁` (the stop's rule: Subtype-Bot or a Dead-Right rule, `hrule` re-types any rewrite of
-    `N` kept forgettable and compatible) and the stop's rebuild (`hreb`) re-checks the field from
-    the node's typing. A mutable borrow `Y = MB(ℓ, α₀, α, τ_p_0, τ_p, w)` read at `R₁` below `N`
-    along a `Value.FSpine_m404B` path is rewritten into `DMB(∅, c, c, c, c, some Y)` (`c` the view
-    of `w`): the result is an `Env.FoldDeadRightAt` when no node on the written path has a hard
-    initial lifetime (`hhard`). Round m471B: with its location exposed (`Env.FoldDeadRightAtL_m471B`,
-    written exactly at `Q ++ field k :: (P₁ ++ R₁)`). -/
-theorem Env.FoldDeadRightAt.of_forgStop_m404B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+/-- **ESC-WRAP's DEAD-RIGHT-F with its written node** (round m549B, `reports/bc3-wB-m549.md`;
+    `Env.FoldDeadRightAt.of_forgStop_m404B`'s construction, the conclusion exposing the decomposition of
+    the write and the stop's rewritten node `N'` with its typing by the stop's rule, as CROSS-FREE-1
+    (`Env.crossAbove_m549B`) reads them). -/
+theorem Env.FoldDeadRightAt.of_forgStopN_m549B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
     {i : Nat} {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
     {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
@@ -455,7 +449,11 @@ theorem Env.FoldDeadRightAt.of_forgStop_m404B {D : BC.DeclCtx} {Δ : TyVarCtx} {
     (hfs : N.FSpine_m404B R₁) {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p_0 τ_p : BC.Ty} {w : Value} (hrY : Read N R₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hhard : ∀ P' S y, P₁ ++ R₁ = P' ++ S → Read vs[k] P' y → y.hardInitLfts = ∅) :
-    ∃ out, Env.FoldDeadRightAtL_m471B D Δ Γ i Ω (Ω.update i out) (Q ++ .field k :: (P₁ ++ R₁)) := by
+    ∃ out f' N', Env.FoldDeadRightAtL_m471B D Δ Γ i Ω (Ω.update i out) (Q ++ .field k :: (P₁ ++ R₁)) ∧
+      Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ) out ∧
+      Write vs[k] (P₁ ++ R₁) (.deadMutBorrow none w.toBC w.toBC w.toBC w.toBC
+        (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) f' ∧
+      Write vs[k] P₁ N' f' ∧ BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) A₁ N'.toBC t₁ := by
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -537,10 +535,45 @@ theorem Env.FoldDeadRightAt.of_forgStop_m404B {D : BC.DeclCtx} {Δ : TyVarCtx} {
         BC.Subtype D Δ.toBC Γh (Value.alphaAt Γh ∅ root Q) f'.toBC
           (T_d'.fieldTypesExists n αs τs (ηs.map some))[k] :=
     fun T_d' hT' hk'' => (hreb N' f' hN' hwP₁ T_d' hT' hk'').toSubtype
-  exact ⟨out, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P₁ ++ R₁, f', ℓ, α₀, α, τ_p_0,
-    τ_p, w, none, w.toBC, w.toBC, hget, hQ, hrK, hwK, hL, hrC, hwP, hhard,
+  exact ⟨out, f', N', ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P₁ ++ R₁, f', ℓ, α₀, α,
+    τ_p_0, τ_p, w, none, w.toBC, w.toBC, hget, hQ, hrK, hwK, hL, hrC, hwP, hhard,
     fun _ => .mutBorrowDeadRight rfl (.emptyDead rfl) (.refl rfl) hforg .refl hcompT, hxwf,
-    ⟨Or.inl rfl, hcv, hcv, hcv, hcv, halN⟩, hre, rfl, [], by simp⟩
+    ⟨Or.inl rfl, hcv, hcv, hcv, hcv, halN⟩, hre, rfl, [], by simp⟩, hwK, hwP, hwP₁, hN'⟩
+
+/-- **A forgetting stop below which a mutable borrow lies along a forgettability-transparent path
+    is a DEAD-RIGHT-F step** (round m404B, ESC-WRAP): in the field `k` of a fold anchor
+    (`ζ = none`) of a named binding, a node `N` read at `P₁` is forgettable outside an indirection
+    at `A₁` (the stop's rule: Subtype-Bot or a Dead-Right rule, `hrule` re-types any rewrite of
+    `N` kept forgettable and compatible) and the stop's rebuild (`hreb`) re-checks the field from
+    the node's typing. A mutable borrow `Y = MB(ℓ, α₀, α, τ_p_0, τ_p, w)` read at `R₁` below `N`
+    along a `Value.FSpine_m404B` path is rewritten into `DMB(∅, c, c, c, c, some Y)` (`c` the view
+    of `w`): the result is an `Env.FoldDeadRightAt` when no node on the written path has a hard
+    initial lifetime (`hhard`). Round m471B: with its location exposed (`Env.FoldDeadRightAtL_m471B`,
+    written exactly at `Q ++ field k :: (P₁ ++ R₁)`). -/
+theorem Env.FoldDeadRightAt.of_forgStop_m404B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
+    {i : Nat} {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+    {ηs : List Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length)
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ))
+    {P₁ R₁ : PathElems} {N : Value} {A₁ : BC.LftSet} {t₁ : BC.Ty}
+    (hL : vs[k].LoanSpineAlong false (P₁ ++ R₁)) (hrN : Read vs[k] P₁ N)
+    (hfN : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) A₁ false N.toBC)
+    (hrule : ∀ N' : Value, BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) A₁ false N'.toBC →
+      BC.Compat D N'.toBC N.toBC → BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) A₁ N'.toBC t₁)
+    (hreb : ∀ u v', BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) A₁ u.toBC t₁ → Write vs[k] P₁ u v' →
+      ∀ T_d, D.HasTypeDecl T T_d →
+        ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+          BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) v'.toBC
+            (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hfs : N.FSpine_m404B R₁) {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+    {τ_p_0 τ_p : BC.Ty} {w : Value} (hrY : Read N R₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hhard : ∀ P' S y, P₁ ++ R₁ = P' ++ S → Read vs[k] P' y → y.hardInitLfts = ∅) :
+    ∃ out, Env.FoldDeadRightAtL_m471B D Δ Γ i Ω (Ω.update i out) (Q ++ .field k :: (P₁ ++ R₁)) := by
+  obtain ⟨out, -, -, h, -⟩ := Env.FoldDeadRightAt.of_forgStopN_m549B hwf hhw hk hget hQ hrK hL hrN hfN
+    hrule hreb hfs hrY hhard
+  exact ⟨out, h⟩
 
 /-! ### Splitting a stop: the first mutable borrow below the stop node -/
 
@@ -722,7 +755,8 @@ theorem ArlEsc_m329A.split_m404B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.Lf
     · exact .inr ⟨P₁, P₂, N, A₁, _, rfl, hrN, hsN, hreb, .inl ⟨a, τ', hd, rfl, hk, hf, .inl hP₂⟩⟩
     · exact .inr ⟨P₁, P₂, N, A₁, _, rfl, hrN, hsN, hreb, .inl ⟨a, τ', hd, rfl, hk, hf,
         .inr (hrfx P₁ P₂ N A₁ a τ' rfl hP₂ hrN hd hk hf)⟩⟩
-  · exact .inr ⟨P₁, P₂, N, A₁, t₁, rfl, hrN, hsN, hreb, .inr (.inl hres)⟩
+  · obtain ⟨hP₂, a, b, p, c, f, ht₁, -⟩ := hres
+    exact .inr ⟨P₁, P₂, N, A₁, t₁, rfl, hrN, hsN, hreb, .inr (.inl ⟨hP₂, a, b, p, c, f, ht₁⟩)⟩
 
 /-- One step of a loan spine: the child it enters carries the rest. -/
 theorem Value.LoanSpineAlong.child_m404B {act : Bool} {v c : Value} {e : PathElem}

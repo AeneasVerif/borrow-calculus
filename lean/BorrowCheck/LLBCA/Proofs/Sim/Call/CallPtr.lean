@@ -27,6 +27,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.InitProtCallPtr
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.DyingLoansCallPtr
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.G19CallPtr384
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.PinEntry447
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.NfSynKit537
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.AnchCallPtr
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.R2cKitB
 
@@ -1683,6 +1684,8 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                  `Call.callPtr_g19RunForms_m388A`) -/
               /- round m447A: stage (S) at every caller fact (the gate of the `End {γ}`) -/
               have hfacts447 := callerFacts_mbSyn_m447A (Ωr := Ωr) hi hγΓ hγX heop hanγ
+              /- round m537A: its loan twin, the seventh caller fact (R-COV P1) -/
+              have hfacts537 := callerFacts_nfSyn_m537 (Ωr := Ωr) hi hγΓ hγX heop
               have hblk : ∀ {x : String} {u' : Value},
                   (BC.Binder.named x, u') ∈ Ωr.curFrame.bindings →
                   (u'.Endable D Δ Γ ∨ u'.NoHardPendingIn (Env.hctx Γ Ωr) ∨
@@ -1713,6 +1716,12 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                       u'.MbSynV_m443A (fun a => a ∉ Γ.live ∧ a ∉ Ωr.reach Γ.live) Ωr ∨
                         ∃ (u_c : Value) (P : PathElems) (v : Value),
                           u_c.MbSynV_m443A (fun a => a ∉ Γ.live ∧ a ∉ Ωr.reach Γ.live) Ωr ∧
+                          Write u_c P v u' ∧ ∀ T, ReorgEnd.EntryCovered_m380A D Δ
+                            (Γ.freshBelow γ) {γ} Ωr ⟨pos, P ++ T⟩) ∧
+                    (∀ {pos : Nat}, Ωr.curFrame.bindings[pos]? = some (.named x, u') →
+                      Value.SynV_m537 Value.SubjA_m402A (· ∉ Γ.live) Ωr u' ∨
+                        ∃ (u_c : Value) (P : PathElems) (v : Value),
+                          Value.SynV_m537 Value.SubjA_m402A (· ∉ Γ.live) Ωr u_c ∧
                           Write u_c P v u' ∧ ∀ T, ReorgEnd.EntryCovered_m380A D Δ
                             (Γ.freshBelow γ) {γ} Ωr ⟨pos, P ++ T⟩) := by
                     /- every named binding of the caller's frame has no hard head dead in `Γ`,
@@ -2132,7 +2141,8 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                           (fun hQv hy hct hyd _ ℓ α₀ τ_p_0 τ_p w hdR hnh hh =>
                             (hPb.2.2.2.2.1 {γ} hanγ) _ _ _ _ _ ℓ α₀ τ_p_0 τ_p w hQv hy hct hyd hdR
                               hnh hh),
-                        fun {_} _ => .inl (hfacts447 u' hPb)⟩
+                        fun {_} _ => .inl (hfacts447 u' hPb),
+                        fun {_} _ => .inl (hfacts537 u' hPb)⟩
                       intro pos _ Pc c hr hfree ⟨a, hda, hah, hao⟩ hnmb
                       have hγa := hdeadγ hr hda hah
                       rw [hγa] at hah hao
@@ -2264,7 +2274,8 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                               exact absurd (hcovP hget T) hnce
                             · exact (hPb.2.2.2.2.1 {γ} hanγ).write_beside hvisP hwr hQv hy hct hyd
                                 hPw ℓ α₀ τ_p_0 τ_p w' hdR hnh hh),
-                        fun {_} hget => .inr ⟨u_c, P, w, hfacts447 u_c hPb, hwr, hcovP hget⟩⟩
+                        fun {_} hget => .inr ⟨u_c, P, w, hfacts447 u_c hPb, hwr, hcovP hget⟩,
+                        fun {_} hget => .inr ⟨u_c, P, w, hfacts537 u_c hPb, hwr, hcovP hget⟩⟩
                       · cases hT
                         obtain rfl := Read.det hr hwr.readback
                         exact hwcov
@@ -2343,7 +2354,8 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                     hccR
                     (fun {_} {_} {_} hget _ {_} {_} hr hff ha hnmb =>
                       (hblk (List.mem_of_getElem? hget)).2.1 hget hr hff ha hnmb)
-                    fun {_} {_} {_} hget => (hblk (List.mem_of_getElem? hget)).2.2.2.2 hget)
+                    (fun {_} {_} {_} hget => (hblk (List.mem_of_getElem? hget)).2.2.2.2.1 hget)
+                    fun {_} {_} {_} hget => (hblk (List.mem_of_getElem? hget)).2.2.2.2.2 hget)
               have hrule : EvalStmt D Δ Γ Ω (n' + 1) (.callPtr p op αs ops)
                   (.state .unit Γ Ω_fin) :=
                 .callPtrBodyReturn (σ := BC.Subst.ofRenaming ρc θ) (ρ_σ := ρc) (θ := θ) (ρ := ρ)

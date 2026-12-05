@@ -502,6 +502,34 @@ theorem Env.PostWalkStepRD_m385I.ksSource_m391A {Γ : BC.LftCtx} {Tr : Nat → L
   rw [Env.curFrame_bindings_length_update]
   exact Nat.not_le.mpr hi
 
+/-- **The sources across an FF-NORM step** (round m605B): as RAISE-DR, a current-frame update keeping
+    the root's BC view (`Env.ksSource_of_write_m294A` at the root), no outer borrow below it. -/
+theorem Env.PostWalkStepFF_m605B.ksSource_m605B {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hs : Env.PostWalkStepFF_m605B D Δ Γ Ω Ω') (hh : Ω'.hidden = Ω.hidden)
+    (ha : Ω'.anchors = Ω.anchors) : Env.KSSource_m294A D Δ Γ Ω Ω' := by
+  obtain ⟨i, x, root, out, hget, hi, hto, rfl⟩ := hs.rootData
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  refine Env.ksSource_of_write_m294A (π := ⟨i, []⟩) (.base hl (.base rfl rfl))
+    (.base hl (.base rfl rfl) rfl) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) hh ha
+    fun S ℓ α₀ a τ_p_0 τ_p w _ hout _ _ => absurd hout ?_
+  unfold Env.OutsideCurFrame
+  rw [Env.curFrame_bindings_length_update]
+  exact Nat.not_le.mpr hi
+
+/-- **The sources across an RC-W step** (round m620A): as FF-NORM, a current-frame update keeping
+    the root's BC view (`Env.ksSource_of_write_m294A` at the root), no outer borrow below it. -/
+theorem Env.PostWalkStepRC_m620A.ksSource_m620A {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hs : Env.PostWalkStepRC_m620A D Δ Γ Ω Ω') (hh : Ω'.hidden = Ω.hidden)
+    (ha : Ω'.anchors = Ω.anchors) : Env.KSSource_m294A D Δ Γ Ω Ω' := by
+  obtain ⟨i, x, root, out, hget, hi, hto, rfl⟩ := hs.rootData
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  refine Env.ksSource_of_write_m294A (π := ⟨i, []⟩) (.base hl (.base rfl rfl))
+    (.base hl (.base rfl rfl) rfl) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) hh ha
+    fun S ℓ α₀ a τ_p_0 τ_p w _ hout _ _ => absurd hout ?_
+  unfold Env.OutsideCurFrame
+  rw [Env.curFrame_bindings_length_update]
+  exact Nat.not_le.mpr hi
+
 /-- **The sources across a step of the post-phase walk** (round m294A): W, gated DEAD-RIGHT-F,
     ARL-LIFT, AW (round m332A), the hidden lifetimes and anchor pairs kept (`Env.PostWalkStep.carry`). -/
 theorem Env.PostWalkStep.ksSource_m294A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
@@ -509,12 +537,13 @@ theorem Env.PostWalkStep.ksSource_m294A {Γ : BC.LftCtx} {Tr : Nat → Lifetime 
     (hmu : Env.MembersUnexposed_m210C D Γ Ω) (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω') :
     Env.KSSource_m294A D Δ Γ Ω Ω' := by
   obtain ⟨-, -, -, -, hh, ha, -⟩ := hs.carry hinv hfks
-  rcases hs with hW | hDR | hAL | hAW | hRD
+  rcases hs with hW | hDR | hAL | hAW | hRD | hFF
   · exact hW.ksSource_m294A hmu hh ha
   · exact hDR.ksSource_m294A hh ha
   · exact hAL.ksSource_m294A hmu hh ha
   · exact hAW.ksSource_m332A hh ha
   · exact hRD.ksSource_m391A hh ha
+  · exact hFF.ksSource_m605B hh ha
 
 /-- **The kill-step half of the End kit across a step of the post-phase walk** (round m294A). -/
 theorem Env.SimKitKS.postWalkStep_m294A {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}

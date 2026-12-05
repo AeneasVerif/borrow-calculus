@@ -210,7 +210,7 @@ theorem fold_pass_slrCand_m453B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
   exact ⟨_, ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hancE], hfrm,
     fun _ _ _ hL _ _ _ =>
       (Env.FoldPassCarry.of_outFrames_eq hout hhid (fun q => by rw [hancE])).toX hL,
-    .single_move h0 (.cur hout)⟩, hrl⟩
+    .single_move h0 (.cur hout), Env.ffOrBS_m533B hinv'⟩, hrl⟩
 
 end BorrowCheck.LLBCA
 

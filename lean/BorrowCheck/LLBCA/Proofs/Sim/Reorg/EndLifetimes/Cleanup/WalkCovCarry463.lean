@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkCov456
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalkFF605
 
 /-!
 # The walk's cover across every post-phase walk step (round m463B)
@@ -441,9 +442,10 @@ theorem Value.subjBack_adtField_m463B {T : String} {n : Nat} {cons : Bool} {hd :
 
 /-- **The correspondence lifts through the content of an activated reserved borrow** (its
     stored current may change). -/
-theorem Value.subjBack_arb_m463B {a β : Option Lifetime} {τ_p τ_p' τ_f : BC.Ty} {c c' : Value}
-    (hf : Value.SubjBack_m463B c c') :
-    Value.SubjBack_m463B (.activatedResBorrow a τ_p β τ_f c) (.activatedResBorrow a τ_p' β τ_f c') := by
+theorem Value.subjBack_arb_m463B {a β : Option Lifetime} {τ_p τ_p' τ_f τ_f' : BC.Ty}
+    {c c' : Value} (hf : Value.SubjBack_m463B c c') :
+    Value.SubjBack_m463B (.activatedResBorrow a τ_p β τ_f c)
+      (.activatedResBorrow a τ_p' β τ_f' c') := by
   intro U H ℓ α₀ α τ_p_0 τ_p₀ w hrd hpa hpin hcls
   cases U with
   | nil => cases Read.det hrd (.base rfl rfl)
@@ -453,12 +455,12 @@ theorem Value.subjBack_arb_m463B {a β : Option Lifetime} {τ_p τ_p' τ_f : BC.
       | loan =>
           simp only [Value.childAt, Option.some.injEq] at hd
           subst hd
-          have hrc : Read (.activatedResBorrow a τ_p' β τ_f c') [.loan] c' := Read.arbLoan_m428B
+          have hrc : Read (.activatedResBorrow a τ_p' β τ_f' c') [.loan] c' := Read.arbLoan_m428B
           obtain ⟨d', hd', hpd⟩ := Value.pinAlong_cons.mp hpa
           simp only [Value.pinChildAt, Option.some.injEq] at hd'
           subst hd'
           have hcls' : c'.ArlFml_m456A U := by
-            rcases (show (Value.activatedResBorrow a τ_p' β τ_f c').ArlFml_m456A
+            rcases (show (Value.activatedResBorrow a τ_p' β τ_f' c').ArlFml_m456A
                 ([.loan] ++ U) from hcls).split_m463B hrc with h' |
               ⟨Q', T', a₁, τ_p₁, τ_c₁, β₁, τ_f₁, y, hPQ, hrA⟩
             · exact h'
@@ -525,6 +527,9 @@ theorem Value.RaiseDR_m385I.subjBack_m463B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
           (fun _ _ _ _ _ _ he => by cases he)))
   | arbStep _ _ _ hR hrK _ hwR _ ih =>
       exact Value.subjBack_arb_m463B (Value.subjBack_write_m463B hwR hrK hR ih)
+  | arbLeafA _ _ _ _ hP hrC hleaf hwP =>
+      exact Value.subjBack_arb_m463B (Value.subjBack_write_m463B hwP hrC hP
+        (Value.subjBack_block_m463B hleaf.pinBlocks hleaf.ne_mb))
 
 /-- A folded ADT value has no visible child. -/
 theorem Value.visibleChildAt_fold_m463B {T : String} {n : Nat} {hd : Option AdtHeader}
@@ -550,7 +555,7 @@ theorem Value.RaiseDR_m385I.shape_m463B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
   | leafDR | step =>
       exact ⟨Value.visibleChildAt_fold_m463B, Value.visibleChildAt_fold_m463B,
         fun _ _ _ _ _ _ he => by cases he⟩
-  | arbLeaf | arbStep =>
+  | arbLeaf | arbStep | arbLeafA =>
       exact ⟨Value.visibleChildAt_arb_m463B, Value.visibleChildAt_arb_m463B,
         fun _ _ _ _ _ _ he => by cases he⟩
 
@@ -742,11 +747,6 @@ theorem Env.WalkCov_m437A.awc_m463B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     cases hwd with
     | base hl hwr he => exact ⟨_, _, hl, hwr, he⟩
   have hrn₀ : Read root₀ πw.projs n := (EnvRead.root_iff_m380A hl).mp hrn
-  have hc : Value.CovRw_m437A n d := by
-    rcases hdw with hdw | ⟨ρ, τ_N, rfl, -⟩ | ⟨ℓ', α₀', α', τ_p', v_c, vis, β₀, β', τ_f', τs', -, rfl⟩
-    · exact Value.covRw_deadWrap_m437A hdw
-    · exact Value.covRw_vml_m437A
-    · exact Value.covRw_dres_m437A
   obtain ⟨b, hgetb⟩ : ∃ b, Ω.bindings[πw.pos]? = some (b, root₀) := by
     simp only [Env.lookup] at hl
     obtain ⟨⟨b, r⟩, hbr, hr⟩ := Option.map_eq_some_iff.mp hl
@@ -789,10 +789,24 @@ theorem Env.WalkCov_m437A.awc_m463B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
         · exact absurd ⟨x, root₀, hπi ▸ hget₀,
             by rw [hWT]; exact (Read.visibleAlong_append hrn₀' T).mpr ⟨hvis, hvs⟩⟩ hnvw
         · exact Write.toBC_invisible_m437A hwT hvs
-    have hpa₀ := Value.covRw_pinAlong_m437A hrn₀ hwr hc hrr hpa
-    have hal₀ := Value.covRw_pinnable_m437A hrn₀ hwr hc hrr hpa hal
-    have hnv₀ := Value.covRw_visibleBack_m437A hrn₀ hwr hc hrr hpa hnv
-    have hasp₀ := Value.covRw_arlFml_m456A hrn₀ hwr hc hrr hpa hasp
+    /- round m507A: no subject lies at or below the leaf (`Value.ActLeaf_m452I.nonext_m507A`; the
+       SLR-W leaf is no one-node rewrite of the cover) -/
+    have hSn : ∀ U, π.projs ≠ πw.projs ++ U := Value.ActLeaf_m452I.nonext_m507A hdw hwr hrr hal
+    have hpa₀ : root₀.PinAlong π.projs := hwr.pinAlong_back hpa hSn
+    have hal₀ : root₀.PinnableAlong (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) π.projs := by
+      intro P₁ e P₂ y hP₁ hy hb
+      have hQ₁ : ∀ U, P₁ ≠ πw.projs ++ U := fun U hU =>
+        hSn (U ++ e :: P₂) (by rw [hP₁, hU]; simp)
+      obtain ⟨y', hy', hrel'⟩ := Write.read_fwd_nonext hwr hrn₀ hQ₁ hy
+      refine hal P₁ e P₂ y' hP₁ hy' ?_
+      rcases hrel' with rfl | ⟨T, hWT, hwT, -⟩
+      · exact hb
+      · cases T with
+        | nil => exact (hQ₁ [] (by simp [hWT])).elim
+        | cons e₁ T => exact ((Write.head_cons hwT).1 _).mpr hb
+    have hnv₀ : ¬ root₀.VisibleAlong π.projs := fun hv => hnv ((hwr.visibleAlong_nonext hSn).mpr hv)
+    have hasp₀ : root₀.ArlFml_m456A π.projs :=
+      Value.arlFml_back_nonext_m456A hwr hrn₀ hSn hpa hasp
     have hgv : ∀ w₀ : Value, Env.CovAt_m437A D Δ (Env.hctx Γ Ω) root₀ π.projs α τ_p w₀ →
         w'.toBC = w₀.toBC → Env.CovAt_m437A D Δ (Env.hctx Γ Ω) out π.projs α τ_p w' := by
       intro w₀ hcov hww
@@ -800,13 +814,12 @@ theorem Env.WalkCov_m437A.awc_m463B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       · exact .inl (by rw [hww]; exact hf)
       · obtain ⟨n', hn', hnn, hvis'⟩ := hinv Q₀ n₀ hvis hrn'
         exact .inr ⟨Q₀, R₀, n', hPQ, hvis', hn', hnn ▸ hdg⟩
-    obtain ⟨m, hm₀, hrel⟩ := Value.covRw_readBack_m437A hrn₀ hwr hc hrr hpa
-    rcases hrel with rfl | ⟨-, -, he⟩ | ⟨S, hS, hSne, -, hwo⟩
+    obtain ⟨m, hm₀, hrel⟩ := Write.read_back_nonext hwr hrn₀ hSn hrr
+    rcases hrel with rfl | ⟨S, hS, hwo, -⟩
     · exact hgv w' (h π x root₀ ℓ α₀ α τ_p_0 τ_p w'
         ⟨hcur', hnE, hget₀, hm₀, hpa₀, hal₀, hα₀, hα₀p, hα, hαp, hnv₀, hasp₀⟩) rfl
-    · exact absurd he.symm (hc.notMB _ _ _ _ _ _)
     · cases S with
-      | nil => exact absurd rfl hSne
+      | nil => exact (hSn [] (by simp [hS])).elim
       | cons e S' =>
           obtain ⟨w₀, hw₀, hww, rfl⟩ := Write.cons_inv_mutBorrow hwo
           rw [hw₀] at hm₀
@@ -818,6 +831,170 @@ theorem Env.WalkCov_m437A.awc_m463B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     exact h π x root' ℓ α₀ α τ_p_0 τ_p w'
       ⟨hcur', hnE, hget', hrr, hpa, hal, hα₀, hα₀p, hα, hαp, hnv, hasp⟩
 
+/-! ### Round m605B: FF-NORM -/
+
+/-- **The subjects of the walk's cover inside a rewritten fold are the old fold's** (round m605B,
+    FF-NORM): a subject-shaped borrow lies below an activated reserved loan whose content is a fake
+    mutable loan, strictly below the fold (the fold is no such loan); across the fields' VGE the loan is
+    one of the old fields with the SAME content (`Value.VGE_m123D.inv_arl_m605B`), so the borrow is the
+    old fold's at the same path, its pin path and pinnability going back across the VGE. -/
+theorem Value.subjBack_fold_m605B {Δ : TyVarCtx} {Γh : BC.LftCtx} {A : BC.LftSet} {T : String}
+    {n : Nat} {hd : Option AdtHeader} {τs : List BC.Ty} {vs vs' : List Value}
+    {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    (hv : Value.VGE_m123D D Δ Γh A (.tuple vs) (.tuple vs')) :
+    Value.SubjBack_m463B (.adt T n false hd τs vs ηs ζ φ) (.adt T n false hd τs vs' ηs ζ φ) := by
+  intro P H ℓ α₀ α τ_p_0 τ_p w hrd hpa hpin harl
+  obtain ⟨Qa, S', a, τ_pa, τ_ca, βa, τ_fa, γ, v, hPQ, hrQ, hls, hst⟩ := harl
+  cases Qa with
+  | nil => cases hrQ.det (.base rfl rfl)
+  | cons e Qa =>
+      obtain ⟨A', y, hry, hvy⟩ := Value.VGE_m123D.read_back (e :: Qa) hv
+        (Value.read_adt_tuple_m605B.mp hrQ)
+      obtain ⟨τ_c₀, τ_f₀, rfl⟩ := hvy.inv_arl_m605B
+      have hrQ₀ : Read (Value.adt T n false hd τs vs ηs ζ φ) (e :: Qa)
+          (.activatedResLoan a τ_pa τ_c₀ βa τ_f₀ (.fakeMutLoan γ v)) :=
+        Value.read_adt_tuple_m605B.mpr hry
+      have hsplit : ∀ {r : Value} {τ_c' τ_f' : BC.Ty},
+          Read (.activatedResLoan a τ_pa τ_c' βa τ_f' (.fakeMutLoan γ v)) (.loan :: .loan :: S') r ↔
+            Read (.fakeMutLoan γ v) (.loan :: S') r := fun {r τ_c' τ_f'} => by
+        rw [Read.cons_iff]
+        simp [Value.childAt]
+      have hrd' := hrd
+      rw [hPQ] at hrd'
+      obtain ⟨m, hm, hmS⟩ := hrd'.split
+      cases Read.det hm hrQ
+      have hm₀ : Read (Value.adt T n false hd τs vs ηs ζ φ) P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
+        rw [hPQ]
+        exact hrQ₀.append (hsplit.mpr (hsplit.mp hmS))
+      obtain ⟨e₁, P₁, rfl⟩ : ∃ e₁ P₁, P = e₁ :: P₁ := by
+        cases P with
+        | nil => cases hrd.det (.base rfl rfl)
+        | cons e₁ P₁ => exact ⟨e₁, P₁, rfl⟩
+      refine ⟨e₁ :: P₁, hm₀, Value.pinAlong_adt_tuple_m605B.mpr (hv.pinAlong_back_m605B (e₁ :: P₁)
+          (Value.pinAlong_adt_tuple_m605B.mp hpa)), ?_,
+        ⟨e :: Qa, S', a, τ_pa, τ_c₀, βa, τ_f₀, γ, v, hPQ, hrQ₀, hls, hst⟩⟩
+      obtain ⟨hb0, hT⟩ := Value.pinnableAlong_adt_iff_m605B.mp hpin
+      exact Value.pinnableAlong_adt_iff_m605B.mpr
+        ⟨fun hb => hb0 (Value.pinBlocks_adt_fields_m605B (vs := vs') hb),
+          hv.pinnableAlong_back_m605B hT⟩
+
+/-- **The walk's cover across FF-NORM** (round m605B; `Env.WalkCov_m437A.anchor_m463B` with the subject
+    correspondence `Value.subjBack_fold_m605B`). -/
+theorem Env.WalkCov_m437A.ffStep_m605B {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : String → Prop}
+    {Ω Ω' : Env} (h : Env.WalkCov_m437A D Δ Γ E Ω) (hs : Env.PostWalkStepFF_m605B D Δ Γ Ω Ω')
+    (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hanc : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
+    Env.WalkCov_m437A D Δ Γ E Ω' := by
+  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, φ, hget, -, hfs, hrK, hwK, -, hvge,
+    -, -, -, -, -, -, rfl⟩ := hs
+  exact h.anchor_m463B hget hfs hrK hwK (by simp [Value.toBC]) Value.visibleChildAt_fold_m605B
+    Value.visibleChildAt_fold_m605B (fun _ _ _ _ _ _ he => by cases he)
+    (Value.subjBack_fold_m605B hvge) hhid hanc
+
+/-- **The walk's cover across RC-W** (round m620A; the pattern of `Env.WalkCov_m437A.anchor_m463B` with
+    the container `X` rewritten at `Q`, its BC view kept): a subject in the realized content has a
+    view that is not hidden (the step's conjunct, its path pinnable for its chain, so off the folds
+    hiding it), so none is a subject of the cover; a subject below another child of `X` is `X`'s; a
+    subject elsewhere is the source's, possibly crossed above `X` (its content keeps its BC view);
+    every visible node keeps its BC view. -/
+theorem Env.WalkCov_m437A.rcw_m620A {Δ : TyVarCtx} {Γ : BC.LftCtx} {E : String → Prop}
+    {Ω Ω' : Env} (h : Env.WalkCov_m437A D Δ Γ E Ω) (hs : Env.PostWalkStepRC_m620A D Δ Γ Ω Ω') :
+    Env.WalkCov_m437A D Δ Γ E Ω' := by
+  obtain ⟨i, x₀, root, out, X, c, c', Q, e₀, hget, -, -, hrX, hpc, hop, hop', -, hwc, hbc, hh, ha,
+    hin, rfl⟩ := hs.walkData
+  have hhid : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hh]
+  have hanc : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors := fun p => by rw [ha]
+  have hcX : X.childAt e₀ = some c := Value.pinChildAt_childAt hpc
+  have hw : Write root Q (X.setChildTuD e₀ c') out := Write.liftChild_m620A hrX hcX hwc
+  have hrc : Read root (Q ++ [e₀]) c := hrX.append (Read.cons_iff.mpr ⟨c, hcX, .base rfl rfl⟩)
+  have hK'mb : ∀ ℓ α₀ α τ_p_0 τ_p w, X.setChildTuD e₀ c' ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w := by
+    intro ℓ α₀ α τ_p_0 τ_p w he
+    have h0 := hop' .deref
+    rw [he] at h0
+    cases h0
+  intro π x root' ℓ α₀ α τ_p_0 τ_p w' hs
+  obtain ⟨hcur, hnE, hget', hrr, hpa, hal, hα₀, hα₀p, hα, hαp, hnv, harl⟩ := hs
+  have hP : Env.prot Γ (Ω.update i out) = Env.prot Γ Ω := Env.prot_congr_perm rfl hanc
+  have hch : Env.chain (Ω.update i out) α₀ = Env.chain Ω α₀ :=
+    Env.chain_congr_perm hhid hanc α₀
+  have hK : Env.hctx Γ (Ω.update i out) = Env.hctx Γ Ω := Env.hctx_congr hhid hanc
+  have hcur' : ¬ Ω.OutsideCurFrame π := by
+    unfold Env.OutsideCurFrame at hcur ⊢
+    rwa [Env.curFrame_bindings_length_update] at hcur
+  have hgetU := hget'
+  rw [Env.bindings_update Ω i out hget] at hget'
+  by_cases hπi : π.pos = i
+  · rw [hπi, List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1] at hget'
+    simp only [Option.some.injEq, Prod.mk.injEq, BC.Binder.named.injEq] at hget'
+    obtain ⟨rfl, rfl⟩ := hget'
+    have hget₀ : Ω.bindings[π.pos]? = some (.named x₀, root) := hπi ▸ hget
+    by_cases hin' : ∃ S, π.projs = Q ++ e₀ :: S
+    · /- in the realized content: its view is not hidden -/
+      exfalso
+      obtain ⟨S, hS⟩ := hin'
+      have hrc' : Read out (Q ++ [e₀]) c' := hwc.readback
+      have hS' : π.projs = (Q ++ [e₀]) ++ S := by rw [hS]; simp
+      rw [hS'] at hrr hpa
+      obtain ⟨m, hm, hmS⟩ := Read.split hrr
+      obtain rfl := Read.det hm hrc'
+      have hnh : ¬ (Ω.update i out).InsideFoldedHidingChain ⟨i, Q ++ e₀ :: S⟩ α₀ := by
+        have := Value.PinnableAlong.not_ifhc_m437A (π := π) hgetU hal
+        obtain ⟨p, P⟩ := π
+        simp only at hπi hS
+        subst hπi hS
+        exact this
+      exact (hin S ℓ α₀ (some α) τ_p_0 τ_p w' (hpa.append_left hrc') hmS
+        (Finset.mem_sdiff.mpr ⟨List.mem_toFinset.mpr hα₀, hα₀p⟩) hnh).1 α rfl hα
+    have hS2 : ∀ U, π.projs ≠ (Q ++ [e₀]) ++ U := fun U hU => hin' ⟨U, by rw [hU]; simp⟩
+    rw [hP] at hα₀p hαp
+    rw [hhid α₀] at hα₀
+    rw [hhid α] at hα
+    rw [hch] at hal
+    have hpa₀ : root.PinAlong π.projs := hwc.pinAlong_back hpa hS2
+    have hal₀ := Write.pinnable_nonext_back_m463B hwc hrc hS2 hal
+    have harl₀ : root.ArlFml_m456A π.projs := Value.arlFml_back_nonext_m456A hwc hrc hS2 hpa harl
+    have hnv₀ : ¬ root.VisibleAlong π.projs := fun hv => hnv ((hwc.visibleAlong_nonext hS2).mpr hv)
+    /- the subject in the source, with a content of the same BC view -/
+    obtain ⟨w, hm₀, hww⟩ : ∃ w, Read root π.projs (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) ∧
+        w'.toBC = w.toBC := by
+      by_cases hext : ∃ U, π.projs = Q ++ U
+      · obtain ⟨U, hU⟩ := hext
+        rw [hU] at hrr
+        obtain ⟨m, hm, hmU⟩ := Read.split hrr
+        obtain rfl := Read.det hm hw.readback
+        cases U with
+        | nil => exact absurd (Read.det (.base rfl rfl) hmU) (hK'mb _ _ _ _ _ _)
+        | cons f U' =>
+            have hfe : f ≠ e₀ := fun hfe => hin' ⟨U', by rw [hU, hfe]⟩
+            obtain ⟨d, hd, hdU⟩ := Read.cons_iff.mp hmU
+            rw [Value.childAt_setChildTuD_ne hcX hfe] at hd
+            exact ⟨w', by rw [hU]; exact hrX.append (Read.cons_iff.mpr ⟨d, hd, hdU⟩), rfl⟩
+      · have hS : ∀ U, π.projs ≠ Q ++ U := fun U hU => hext ⟨U, hU⟩
+        obtain ⟨m, hm₀, hrel⟩ := Write.read_back_nonext hw hrX hS hrr
+        obtain ⟨w, rfl, hwrel⟩ := Value.WrapRel.mutBorrow_back (nt := X.setChildTuD e₀ c')
+          (v_a := X) (hrel.imp_right fun ⟨T, _, hwT, hrT⟩ => ⟨T, hwT, hrT⟩) hK'mb rfl
+        exact ⟨w, hm₀, hwrel.toBC_eq hbc⟩
+    rw [hK]
+    have hcov := h π x₀ root ℓ α₀ α τ_p_0 τ_p w
+      ⟨hcur', hnE, hget₀, hm₀, hpa₀, hal₀, hα₀, hα₀p, hα, hαp, hnv₀, harl₀⟩
+    rcases hcov with hf | ⟨Q₀, R₀, n, hPQ, hvis, hrn, hdg⟩
+    · exact .inl (by rw [hww]; exact hf)
+    · have hQ₀ : ∀ e S, Q₀ ≠ Q ++ e :: S := fun e S hQS => by
+        rw [hQS] at hvis
+        obtain ⟨-, hvK⟩ := (Read.visibleAlong_append hrX _).mp hvis
+        obtain ⟨c₁, hc₁, -⟩ := Value.visibleAlong_cons.mp hvK
+        rw [hop e] at hc₁
+        cases hc₁
+      obtain ⟨n', hrn', hnn⟩ := Write.read_fwd_bc_m463B hw hrX hbc hQ₀ hrn
+      exact .inr ⟨Q₀, R₀, n', hPQ, (hw.visibleAlong_iff Q₀ hQ₀).mpr hvis, hrn', hnn ▸ hdg⟩
+  · rw [List.getElem?_set_ne (Ne.symm hπi)] at hget'
+    rw [hK]
+    rw [hP] at hα₀p hαp
+    rw [hhid α₀] at hα₀
+    rw [hhid α] at hα
+    rw [hch] at hal
+    exact h π x root' ℓ α₀ α τ_p_0 τ_p w'
+      ⟨hcur', hnE, hget', hrr, hpa, hal, hα₀, hα₀p, hα, hαp, hnv, harl⟩
+
 /-- **The walk's cover is kept by every post-phase walk step** (round m463B, m456A's open item 1):
     W, DRG, ARL-LIFT and RAISE-DR by the anchor rewrite (`Env.WalkCov_m437A.anchor_m463B`, with
     the per-kind subject correspondence), AWc by `Env.WalkCov_m437A.awc_m463B`; the hidden
@@ -827,7 +1004,7 @@ theorem Env.WalkCov_m437A.postWalkStep_m463B {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     (h : Env.WalkCov_m437A D Δ Γ E Ω) (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω')
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hanc : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
     Env.WalkCov_m437A D Δ Γ E Ω' := by
-  rcases hs with hW | hDR | hAL | hAWc | hRD
+  rcases hs with hW | hDR | hAL | hAWc | hRD | hFF
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, hfs, hrK,
       hrw, -, -, -, -, -, -, -, hwr, rfl, -⟩ := hW
     exact h.anchor_m463B hget hfs hrK hwr (by simp [Value.toBC]) Value.visibleChildAt_fold_m463B
@@ -854,6 +1031,8 @@ theorem Env.WalkCov_m437A.postWalkStep_m463B {D : BC.DeclCtx} {Δ : TyVarCtx} {�
   · obtain ⟨i, x, root, out, Q, K, K', P, C, -, hget, hfs, hrK, hwr, hrd, hbc, rfl, -⟩ := hRD
     obtain ⟨hop, hop', ha'⟩ := hrd.shape_m463B
     exact h.anchor_m463B hget hfs hrK hwr hbc hop hop' ha' hrd.subjBack_m463B hhid hanc
+  · /- round m605B: FF-NORM -/
+    exact h.ffStep_m605B hFF hhid hanc
 
 end BorrowCheck.LLBCA
 

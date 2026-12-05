@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesVGE123Real
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesVGE123Wf
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesVGE123
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesVGE123Six
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesActLift121
 
 @[expose] public section
 
@@ -19,16 +21,6 @@ forgettability at `∅`, unreserved loans, fold anchors, `openMbCount`, `rlTrueC
 namespace BorrowCheck.LLBCA
 
 variable {D : BC.DeclCtx}
-
-/-- **Forgettability of a VGE result** (round m123D, proved): at `inside = true` the index is
-    inert, so `Forgettable.of_toBC` at the VGE's own index applies. -/
-theorem Value.VGE_m123D.forgettable (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {A : BC.LftSet} {v v' : Value} (h : Value.VGE_m123D D Δ Γ A v v')
-    (hwf : v.WellFormed D Δ Γ A) (hval : v.AllValidLifetimes Γ) (hHL : v.HiddenLive Γ)
-    (hAD : v.AnchorsDead Γ) (hf : BC.Forgettable D Δ.toBC Γ ∅ true v'.toBC) :
-    Forgettable D Δ Γ ∅ true v' :=
-  (Forgettable.of_toBC hD (h.wf hD hwf hHL) (h.valid hval) rfl hf.change_alpha_inside
-    (h.hiddenLive hHL) ((h.anchors Γ).1 hAD)).change_alpha_inside
 
 /-- Proof-only (round m123D): **every VGE meets the relaxed rider of the class step**: every live
     mutable borrow of the result is one of the source at a corresponding path, with the same
@@ -86,7 +78,7 @@ theorem Value.actLiftContentKept_m123D {Δ : TyVarCtx} (hR : Value.VGERealRider_
   exact ⟨v', v'.toBC, hv.subtype Λ, rfl, hv.wf hD hwf hHL, hv.valid hval, hle,
     fun hf => hv.forgettable hD hwf hval hHL hAD hf,
     ⟨hv.resKept, fun {Γa} => hv.anchors Γa, hsix.openMb.le, hsix.rlTrue.le,
-      hrider.toK_m126D Γ⟩⟩
+      hrider.toK_m126D Γ, fun _ h => hv.ffar_m490B h⟩⟩
 
 /-- **The realization pass before a call, round m123D** (proved): `Env.callRealize_m121D` with
     the value-level content hypothesis discharged by VGE up to the rider. Hypotheses: `hR` —

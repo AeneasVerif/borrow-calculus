@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallerFresh
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.G19ViewKS395
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.G19LiveKS401
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.MbSynCaller443
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.NfSynCaller537
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.HeldPinned
 
 /-!
@@ -75,12 +76,14 @@ def CallerAnchProt_m201I (Γ : BC.LftCtx) (Ω Ω' : Env) (u : Value) : Prop :=
     forms (`CallerLiveForms_m401`, read by the same `End {γ}` for E1 at the view-less borrows) and,
     round m443A (`reports/bc3-wA-m443.md`), the caller's own frame off the folded spine at every
     set of live lifetimes whose rest is fresh at the call (`CallerMbSyn_m443A`, read by the same
-    `End {γ}`: its new subjects sit at no pinnable position at the End's entry). -/
+    `End {γ}`: its new subjects sit at no pinnable position at the End's entry) and, round m537A
+    (`reports/bc3-wA-m537.md`), its loan twin (`CallerNfSyn_m537`, read by the same `End {γ}`: its
+    landing sites at the caller's relevant roots are off the folded spines). -/
 def CallerFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) (u : Value) :
     Prop :=
   CallerFreshFacts D Δ Γ Ω Ω' u ∧ CallerInitProt Γ Ω Ω' u ∧ CallerAnchProt_m201I Γ Ω Ω' u ∧
     CallerViewKS_m395A D Δ Γ Ω Ω' u ∧ CallerLiveForms_m401 D Δ Γ Ω Ω' u ∧
-    CallerMbSyn_m443A Γ Ω Ω' u
+    CallerMbSyn_m443A Γ Ω Ω' u ∧ CallerNfSyn_m537 Γ Ω Ω' u
 
 /-- The rooted form gives `Env.InitProtAt` when `Z` holds no hidden lifetime. -/
 theorem Env.InitRootedAt.initProtAt {Z : Finset Lifetime} {Ω : Env} {u : Value}

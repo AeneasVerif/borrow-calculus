@@ -61,7 +61,9 @@ theorem Env.callRealizeA6_m389B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env}
     (hinv : Env.SimInvariantEC_m68D D Δ Γ [] Ω₀) :
     ∃ Ω', Reorg D Δ Γ Ω₀ Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω₀ Ω' ∧
       (Env.HiddenRealized_m65D D Ω' ∧ Env.PromiseRealized_m65D D Ω' ∧
-        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧ Env.VarBack_m119D Ω₀ Ω' :=
+        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧
+        (Env.VarBack_m119D Ω₀ Ω' ∧
+          (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω')) :=
   Env.callRealizeA5_m382B (Env.g1bResidues_m389B hinv.realState_m68D.1.declsWf) hAF hR hinv
 
 end BorrowCheck.LLBCA

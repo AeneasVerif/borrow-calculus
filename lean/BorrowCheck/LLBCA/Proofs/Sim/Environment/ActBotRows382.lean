@@ -327,7 +327,8 @@ theorem SpineToA_m363I.firstStop_m382B {N u : Value} {Rrest : PathElems} {π : L
 
 /-- **Round m379B's generic in-content row, the order given at the root** (proved; the proof of
     `Env.actRow_m379B` with `Value.ActLt_m379B` replaced by a decrease of V1's node-level order
-    for every folded-spine write of the new node). -/
+    for every folded-spine write of the new node; round m493B: with `hu₀`, the step's R10.3
+    data). -/
 theorem Env.actRowW_m382B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hs : Env.RealState_m68D D Δ Γ Ω) {i : Nat} {x : String} {root : Value}
     {Q P : PathElems} {N c N₀ u₀ : Value} {τt : BC.Ty}
@@ -345,7 +346,8 @@ theorem Env.actRowW_m382B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hre : ∀ c', Write c P u₀ c' →
       BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC τt)
     (hlt : ∀ {w w' : Value} {P' : PathElems}, Write w P' u₀ w' → Read w P' N₀ →
-      w.FoldedSpineAlong P' → Value.sig7Lt_m375B w' w) :
+      w.FoldedSpineAlong P' → Value.sig7Lt_m375B w' w)
+    (hu₀ : N₀.FFAR D Δ (Env.hctx Γ Ω) → u₀.FFAR D Δ (Env.hctx Γ Ω)) :
     Env.StepLtA_m375B Env.foldedCnt_m81D Env.visShr_m81D D Δ Γ Ω := by
   obtain ⟨c', hwP⟩ := read_write_exists hrN u₀
   have hcP : c.FoldedSpineAlong P := hP.foldedSpine P
@@ -358,7 +360,8 @@ theorem Env.actRowW_m382B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       hrA.append (Read.cons_iff.mpr ⟨c, by simp [Value.childAt], hrN⟩)
     have hspAll : root.FoldedSpineAlong (Q ++ .loan :: P) :=
       (Value.FoldedSpineAlong.append_iff_tuD hrA).mpr ⟨hQ, by simpa [Value.FoldedSpineAlong] using hcP⟩
-    exact ⟨Ω.update i out, .single (.toBCRewrite hstep hanc hkept hmb),
+    exact ⟨Ω.update i out, .single (.toBCRewrite hstep hanc hkept hmb
+        fun _ => Env.viewKeptFF_arl_m493B hget hrA hwA hP hrN hwP hu₀),
       Env.realLtA_update_lt_m375B hget (hlt hwAll hrAll hspAll)⟩
   · obtain ⟨out, hwA, hstep⟩ := Env.actContentRewriteB_m375B hs.1 hcur hget hQ hrA hP hrN hwP
       hleaf hxwf hxal (by rw [BC.LftVar.monadLift_eq_ofOpt]; exact hre c' hwP)
@@ -368,7 +371,8 @@ theorem Env.actRowW_m382B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       hrA.append (Read.cons_iff.mpr ⟨c, by simp [Value.childAt], hrN⟩)
     have hspAll : root.FoldedSpineAlong (Q ++ .loan :: P) :=
       (Value.FoldedSpineAlong.append_iff_tuD hrA).mpr ⟨hQ, by simpa [Value.FoldedSpineAlong] using hcP⟩
-    exact ⟨Ω.update i out, .single (.toBCRewrite hstep hanc hkept hmb),
+    exact ⟨Ω.update i out, .single (.toBCRewrite hstep hanc hkept hmb
+        fun _ => Env.viewKeptFF_arb_m493B hget hrA hwA hP hrN hwP hu₀),
       Env.realLtA_update_lt_m375B hget (hlt hwAll hrAll hspAll)⟩
 
 /-! ## WRAP-C: the `⊥` wrap of an index-free node below the `⊥` node -/
@@ -429,7 +433,7 @@ theorem Env.actBotRowC_m382B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : E
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
     (Value.MbFoldBack_m119D.botWrap_m119D.toK_m126D _)
-    (fun c' hwP => ?_) (fun hw hr hsp => hw.sig7Lt_wrapBot_m382B hr hsp hCP hCA)
+    (fun c' hwP => ?_) (fun hw hr hsp => hw.sig7Lt_wrapBot_m382B hr hsp hCP hCA) (fun hN => by simpa only [Value.FFAR] using hN)
   have hrep := hsC.write_toBC hrCf hwP
   have hbto : (Value.bot (some C) C.toBC).toBC = .bot C.toBC := by simp only [Value.toBC]
   rw [hbto] at hrep
@@ -583,7 +587,7 @@ theorem Env.actDrWrap_m382B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : En
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
     (Value.MbFoldBack_m119D.botWrap_m119D.toK_m126D _)
-    (fun c' hwP => ?_) (fun hw hr hsp => hw.sig7Lt_wrapBot_m382B hr hsp hVP hVA)
+    (fun c' hwP => ?_) (fun hw hr hsp => hw.sig7Lt_wrapBot_m382B hr hsp hVP hVA) (fun hN => by simpa only [Value.FFAR] using hN)
   have hrep := hpath'.write_toBC hread hwP
   have hbto : (Value.bot (some V) V.toBC).toBC = .bot V.toBC := by simp only [Value.toBC]
   rw [hbto] at hrep

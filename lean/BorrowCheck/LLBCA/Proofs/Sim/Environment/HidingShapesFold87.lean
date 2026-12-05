@@ -354,7 +354,7 @@ theorem Env.foldDispatchK_m392B {κ : Prop} {lt : Env → Env → Prop} {b c : B
               (Value.adt T₂ n₂ false (some (αs₂, θ₂)) τs₂ ws ηs₂ none φ₂).toBC w' σ' →
               BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w'
                 (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
-              BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk := by
+              BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk := by
             intro w' σ' hr hw
             refine hreb w' σ' hr ?_
             rw [BC.LftVar.monadLift_eq_ofOpt]
@@ -375,9 +375,9 @@ theorem Env.foldDispatchK_m392B {κ : Prop} {lt : Env → Env → Prop} {b c : B
               exact Env.GoalB_m82A.decL_m104D hlt.rowLt hs
                 (Env.descRowWrapB_m82A hs F hpath hread hρ (by rw [hN]; exact hkill)
                   (by rw [hN]; exact hf) hreb' (Env.wrapSiteOpen_of_spine_m89A F.hget hsp' harl'))
-            · obtain ⟨Ω', hat⟩ := Env.descWrapAtB_m392B hs F hpath hread hρ
+            · obtain ⟨Ω', hat, hFF⟩ := Env.descWrapAtB_m392B hs F hpath hread hρ
                 (by rw [hN]; exact hkill) (by rw [hN]; exact hf) hreb'
-              exact hlt.goalA Ω hκ Ω' i _ hat (Env.wrapSiteA_of_read_m392B F.hget
+              exact hlt.goalA Ω hκ Ω' i _ hat hFF (Env.wrapSiteA_of_read_m392B F.hget
                 (F.hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem F.hk) rfl hread))
                 (Value.notWrapA_of_notWrapP_m392B (by simp [Value.IsWrapP_m79C])))
   | @adt _ _ _ _ T T_d αs αs' τs τs' hv₀ hv₁ hd hlenα hα hlenτ hτ hcall hw' _ =>

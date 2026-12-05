@@ -18,6 +18,10 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldFieldsEraseTypes
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldAnchorPath
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldHval
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRun
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkRC614
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkRCKind620
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ExitRCAll623
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassDrG2J597
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldDeadRightL
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRaiseMembers252
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRaise
@@ -66,6 +70,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.TrigCovCar
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.TrigCovKit471
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrigCovStart466
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.DestDG463
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.EVis516
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.DyingLoansCallPtr
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.NamespaceBridges
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.NamespaceFreshSymbolic
@@ -152,6 +157,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesVGE123Wf
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesVGE123Lift
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesVGE123Rider
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesUE126Down
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SlrLeaf508
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesUE126Step
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesUE126Row
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActWrapKit
@@ -222,6 +228,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.DeadForg42
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkArbC419
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkArb346
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalkKit
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.VmlAtRes496
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkArbRaise422
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkAL
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkStepQ183
@@ -280,6 +287,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SpineImage
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SpineTarget
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.LoanSpineNoBot
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.FoldPassBad
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.FilterKillPass575
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.HeaderLower
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.LowerCross
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SpineCross
@@ -476,7 +484,37 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassAct435
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassActChain481
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassHDem484
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassSync484
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FFARSubst486
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActNRaise483
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.IndexUp489
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassSyncUp489
+import BorrowCheck.LLBCA.Proofs.Sim.Environment.FFEnv487
+import BorrowCheck.LLBCA.Proofs.Sim.Environment.FoldProv490
+import BorrowCheck.LLBCA.Proofs.Sim.Environment.FFStep490
+import BorrowCheck.LLBCA.Proofs.Sim.Environment.ClassFF490
+import BorrowCheck.LLBCA.Proofs.Sim.Environment.ActLiftFF490
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitFF487
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.NUnfoldFF487
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ChainFF487
+import BorrowCheck.LLBCA.Proofs.Typing.TransportFF487
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ReorgFF487
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndRunFF487
+import BorrowCheck.LLBCA.Proofs.Sim.Operand.CopyFF487
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitPinFF487
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DropFF487
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRelaxDead576
+-- round m578A (DR-RUN-P, not yet wired into the pass; the wiring round imports it from the pass)
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassDrRun576
+-- round m582A (R-CHR-A′-P / A4, not yet wired into the pass; the wiring round imports it from the pass)
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassActRes576
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRelaxDeadDR581
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassRelaxDeadLP581
+-- round m584A (HIDE-NORM / A5, not yet wired into the pass; the wiring round imports it from the pass)
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassHideNorm580
+-- round m588A (WRAP-K at the (LS1) exit / R1, not yet wired into the pass; the wiring round imports it from the pass)
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassWrapK588
+-- round m589A (R4b: WRAP-BOX / the wrap of a stale ARB below a judged node; not yet wired into the pass)
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassR4b589
 
 
 @[expose] public section

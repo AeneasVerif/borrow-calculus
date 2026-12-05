@@ -313,8 +313,9 @@ theorem Env.FoldWrapVStepEC_m72D.of_killTyped_m72D {Mb : Value → Prop} {Δ : T
 /-- **WRAP-V-F (EC), self-typed** (`Env.FoldWrapVStepM.of_selfTyped` without the scope conjunct,
     hence without the residue row `Env.FoldPassOpen.vmlScopeSelf`, deleted in round m172A): `N` at the loan spine `P` of
     the field is wrapped as `VML(ρ, ρ, N, toBC N, [])`; the field typing's information is the new
-    field's re-check `hreb`. -/
-theorem Env.FoldWrapVStepEC_m72D.of_selfTyped_m72D {Mb : Value → Prop} {Δ : TyVarCtx}
+    field's re-check `hreb`. Round m493B: also the located write of the wrap (the data
+    `Env.stepFF_of_write_m493B` reads). -/
+theorem Env.FoldWrapVStepEC_m72D.of_selfTypedW_m493B {Mb : Value → Prop} {Δ : TyVarCtx}
     {Γ : BC.LftCtx}
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
     {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
@@ -332,7 +333,8 @@ theorem Env.FoldWrapVStepEC_m72D.of_selfTyped_m72D {Mb : Value → Prop} {Δ : T
         BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
     (hmb : Mb N) :
-    ∃ out, Env.FoldWrapVAtEC_m72D Mb D Δ Γ Ω (Ω.update i out) i (Q ++ .field k :: P) := by
+    ∃ out, Env.FoldWrapVAtEC_m72D Mb D Δ Γ Ω (Ω.update i out) i (Q ++ .field k :: P) ∧
+      Write root (Q ++ .field k :: P) (.virtualMutLoan ρ ρ N N.toBC []) out := by
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -361,9 +363,35 @@ theorem Env.FoldWrapVStepEC_m72D.of_selfTyped_m72D {Mb : Value → Prop} {Δ : T
   obtain ⟨f', hwP⟩ := read_write_exists hrN (.virtualMutLoan ρ ρ N N.toBC [])
   obtain ⟨out, hwK⟩ := read_write_exists hrK
     (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ)
-  exact ⟨out, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, none, φ, k, hk, P, N, f', ρ, N.toBC,
+  exact ⟨out, ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, none, φ, k, hk, P, N, f', ρ, N.toBC,
     rfl, hcur, hget, hQ, hrK, hwK, hwfK, hP, hrN, hwP, hnwf, hρ, .reflOld rfl, hforg, hNwf, hNal,
-    fun T_d hT hk' => hreb T_d hT hk' f' hwP, hmb, rfl⟩
+    fun T_d hT hk' => hreb T_d hT hk' f' hwP, hmb, rfl⟩,
+    Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK⟩
+
+/-- `Env.FoldWrapVStepEC_m72D.of_selfTypedW_m493B` without the located write (the statement of
+    rounds m72D–m490B). -/
+theorem Env.FoldWrapVStepEC_m72D.of_selfTyped_m72D {Mb : Value → Prop} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx}
+    {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
+    {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+    {ηs : List Lifetime} {φ : Bool} {k : Nat} {P : PathElems} {N : Value} {ρ : Lifetime}
+    {Α' : BC.LftSet}
+    (hcur : i < Ω.curFrame.bindings.length) (hget : Ω.bindings[i]? = some (.named x, root))
+    (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
+    (hP : vs[k].LoanSpineAlong false P) (hrN : Read vs[k] P N) (hρ : BC.LftLive (Env.hctx Γ Ω) ρ)
+    (hfN : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' true N.toBC)
+    (hreb : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) (f' : Value),
+        Write vs[k] P (.virtualMutLoan ρ ρ N N.toBC []) f' →
+        BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hmb : Mb N) :
+    ∃ out, Env.FoldWrapVAtEC_m72D Mb D Δ Γ Ω (Ω.update i out) i (Q ++ .field k :: P) := by
+  obtain ⟨out, hat, -⟩ := Env.FoldWrapVStepEC_m72D.of_selfTypedW_m493B hwf hhw hcur hget hQ hrK hk
+    hP hrN hρ hfN hreb hmb
+  exact ⟨out, hat⟩
 
 /-! ## The step classes and the pass with the EC wrap -/
 

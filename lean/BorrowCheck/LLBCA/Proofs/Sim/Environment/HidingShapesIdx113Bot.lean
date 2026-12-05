@@ -120,14 +120,14 @@ theorem Env.botStructAt_m116C {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
     rw [Value.toBC_adtF_m87D]
     simp only [Value.toBC, BC.Ty.shape]
   /- the in-place unfold -/
-  obtain ⟨Ω₁, hfr, -, -, -, -⟩ := Env.realNestedUnfoldB_m104D hs F.hcur F.hget
+  obtain ⟨Ω₁, hfr, -, -, -, root', -, -, hw, hΩ₁⟩ := Env.realNestedUnfoldB_m104D hs F.hcur F.hget
     F.hQ F.hrK F.hk hpath hread hex' rfl (fun _ _ => BC.Compat.reflOld rfl) hτwf
     (fun T_d₀ hT₀ => by
       cases hT₀.unique hT
       exact hcf)
     (fun σ' hrep T_d₀ hT₀ _ => by
       cases F.hT.unique hT₀
-      exact (hreb _ σ' hrep hforg hwfT hshape).toSubtype)
+      exact (F.upTF_m490B (hreb _ σ' hrep hforg hwfT hshape)).toSubtype)
   have hne : Env.NeutralStep_m76D D Δ Γ Ω Ω₁ :=
     hfr.neutral_m76D (fun hr => Value.read_sameFields_m75D hr)
       (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
@@ -136,6 +136,9 @@ theorem Env.botStructAt_m116C {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
       Value.MbFoldBack_m119D.unfold_m119D
       Value.openMbCount_unfold_m75D (by simp [Value.rlTrueCount])
       (by simp [Value.openNodes_m72D])
+      (fun hff => F.stepFF_m493B hpath hread hw hΩ₁
+        (fun hN => ⟨fun _ _ _ hc => (by cases hc), hN.2⟩)
+        (fun σ' hrep => (hreb _ σ' hrep hforg hwfT hshape).toSubtype) hff)
   exact hne.decFifth_m97D hfr (by rw [Value.openNodesP_adt_m92C, Value.openNodesP_adt_m92C])
     (by simp only [Value.foldedCnt_m81D, Bool.false_eq_true, if_false, if_true]; omega)
 

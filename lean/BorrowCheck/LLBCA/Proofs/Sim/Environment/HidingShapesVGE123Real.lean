@@ -207,11 +207,30 @@ theorem virtualMutLoan (hD : D.WellFormed) {α₀ α : Lifetime} {w : Value} {τ
   exact ⟨_, .virtualMutLoan hse hseq' hty (hfg.mono_alpha (Finset.empty_subset W)),
     by simp only [Value.toBC, hlast]; exact .refl⟩
 
+/-- The filter of an index below a dead lifetime is empty (round m531A: a copy of
+    `filterLe_eq_empty_of_dead_m78A`, which lies above this file in the import order since round
+    m531A re-rooted the VGE files below the walk). -/
+theorem filterLe_eq_empty_of_dead_m531A {α : Option Lifetime} {Α : BC.LftSet}
+    (hd : BC.LftDead Γ α) : BC.LftSet.filterLe Γ α Α = ∅ := by
+  cases α with
+  | none => rfl
+  | some a =>
+      rw [Finset.eq_empty_iff_forall_notMem]
+      intro γ hγ
+      have hdγ : BC.LftDead Γ γ := hd.leDead (BC.LftSet.le_of_mem_filterLe hγ)
+      simp only [BC.LftSet.filterLe, Finset.mem_image, Finset.mem_filter] at hγ
+      obtain ⟨g, ⟨hg, -⟩, rfl⟩ := hγ
+      cases hdγ with
+      | dead he hl =>
+          cases he
+          exact hl hg
+      | emptyDead he => cases he
+
 /-- An erasure below a dead lifetime is at `∅`. -/
 theorem dead_sound (hD : D.WellFormed) {F : BC.LftSet} {α : Option Lifetime} {c c' : BC.Ty}
     (hd : BC.LftDead Γ α) (hE : BC.SnapErasure D Γ (BC.LftSet.filterLe Γ α F) c c')
     (hw : c.WellFormed D Δ.toBC) : BC.Subtype D Δ.toBC Γ ∅ c c' := by
-  rw [filterLe_eq_empty_of_dead_m78A hd] at hE
+  rw [filterLe_eq_empty_of_dead_m531A hd] at hE
   exact hE.sound hD hw
 
 theorem deadMutBorrow (hD : D.WellFormed) {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty}

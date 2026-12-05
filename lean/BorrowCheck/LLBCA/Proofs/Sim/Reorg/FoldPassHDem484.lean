@@ -527,7 +527,7 @@ theorem fold_pass_hdemCand_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
   exact ⟨_, ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hancE], hfrm,
     fun _ _ _ hL _ _ _ =>
       (Env.FoldPassCarry.of_outFrames_eq hout hhid (fun q => by rw [hancE])).toX hL,
-    .single_move h0 (.cur hout)⟩, hrl⟩
+    .single_move h0 (.cur hout), Env.ffOrBS_m533B hinv'⟩, hrl⟩
 
 /-! ### SLR-DEMOTE at any current-frame reservation (no crossing clause) -/
 
@@ -848,7 +848,7 @@ theorem fold_pass_slrCandG_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
   exact ⟨_, ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hancE], hfrm,
     fun _ _ _ hL _ _ _ =>
       (Env.FoldPassCarry.of_outFrames_eq hout hhid (fun q => by rw [hancE])).toX hL,
-    .single_move h0 (.cur hout)⟩, hrl⟩
+    .single_move h0 (.cur hout), Env.ffOrBS_m533B hinv'⟩, hrl⟩
 
 /-! ### The de-reservations after relaxations -/
 

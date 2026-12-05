@@ -29,6 +29,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.MembersExitPass252
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DeadGoodPath256
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedFreeExit315
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.RFormsPin315
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.AncDead556
 
 /-!
 # SYNC at the End's exit: ActLOWER re-choosing an in-fold activated loan's future as the field
@@ -161,9 +162,9 @@ theorem Env.foldFieldNode_facts_m276A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) {i : Nat}
     {x : String} {root : Value} {Q₀ : PathElems} {T : String} {n : Nat}
     {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
-    {ηs : List Lifetime} {φ : Bool} {k : Nat} {P : PathElems} {N : Value}
+    {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat} {P : PathElems} {N : Value}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hQ₀ : root.FoldedSpineAlong Q₀)
-    (hrK : Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
+    (hrK : Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ)) (hk : k < vs.length)
     (hP : vs[k].StructAlong P) (hrN : Read vs[k] P N) :
     N.WellFormed D Δ (Env.hctx Γ Ω)
         (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) vs[k] P) ∧
@@ -173,7 +174,7 @@ theorem Env.foldFieldNode_facts_m276A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hwfK := Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ₀
   have hPf := Value.StructAlong.foldedSpine P hP
-  have hKspine : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).FoldedSpineAlong
+  have hKspine : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).FoldedSpineAlong
       (.field k :: P) := ⟨vs[k], List.getElem?_eq_getElem hk, hPf⟩
   have hnwf := Value.WellFormed.read_at_spine
     (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], hrN⟩) hwfK hKspine
@@ -212,13 +213,14 @@ def Value.arlSetFuture_m335A : Value → BC.Ty → Value
 def Env.ActSyncData_m335A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (root : Value) (Q : PathElems) (u : Value) (F : BC.Ty) : Prop :=
   ∃ (Q₀ : PathElems) (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Ty)
-    (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (φ : Bool) (k : Nat)
-    (hk : k < vs.length) (P : PathElems) (a : Option Lifetime) (τ_p τ_c : BC.Ty)
+    (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool)
+    (k : Nat) (hk : k < vs.length) (P : PathElems) (a : Option Lifetime) (τ_p τ_c : BC.Ty)
     (β : Option Lifetime) (τ_f : BC.Ty) (c : Value) (T_d : BC.TypeDecl)
     (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
     (α' : Option Lifetime) (P' C' : BC.Ty) (β' : Option Lifetime),
     Q = Q₀ ++ .field k :: P ∧ root.FoldedSpineAlong Q₀ ∧
-    Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) ∧
+    Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧
+    BC.LftDead (Env.hctx Γ Ω) ζ ∧
     vs[k].StructAlong P ∧ Read vs[k] P u ∧ u = .activatedResLoan a τ_p τ_c β τ_f c ∧
     D.HasTypeDecl T T_d ∧
     (∀ w σ', BC.Ty.ReplaceAt vs[k].toBC (PathElems.toBCS P)
@@ -252,8 +254,9 @@ theorem Env.actLower_sync_m335A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (hcf : Env.CrossNonSubj_m230I Γ Ω ⟨i, Q⟩) (hsd : Env.ActSyncData_m335A D Δ Γ Ω root Q u F) :
     ∃ out, Write root Q (u.arlSetFuture_m335A F) out ∧
       Env.ActLowerStep D Δ Γ i Ω (Ω.update i out) := by
-  obtain ⟨Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, c, T_d, hk', α', P', C',
-    β', rfl, hQ₀, hrK, hP, hrN, rfl, hT, hreb, hwfQ, hvQ, hge, hle, hp, hc, hf, herase⟩ := hsd
+  obtain ⟨Q₀, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, c, T_d, hk', α', P',
+    C', β', rfl, hQ₀, hrK, hζ, hP, hrN, rfl, hT, hreb, hwfQ, hvQ, hge, hle, hp, hc, hf,
+    herase⟩ := hsd
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   obtain ⟨hnwf, halN, -, -⟩ := Env.foldFieldNode_facts_m276A hwf hhw hget hQ₀ hrK hk hP hrN
@@ -269,27 +272,20 @@ theorem Env.actLower_sync_m335A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     hf.toSubtype.retarget_alpha hret
   obtain ⟨f', hwP⟩ := read_write_exists hrN (Value.activatedResLoan a τ_p τ_c β F c)
   obtain ⟨out, hwK⟩ := read_write_exists hrK
-    (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ)
+    (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ)
   refine ⟨out, Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK,
-    x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, none, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, F, c, f',
+    x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, τ_p, τ_c, β, τ_f, F, c, f',
     hget, hQ₀, hrK, hwK, Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ₀,
     Value.StructAlong.loanSpine P hP, hrN, hwP,
     .resLoan rfl rfl .refl .refl .refl .refl hfA,
     BC.Ty.WellFormed.resLoan_iff.mpr ⟨hpc, hpF, hwp, hwc, hwF, hcla, hclb⟩, hvF,
     .trans hcty (.mutLoan rfl rfl .refl hfA), ?_, hnwf, ?_,
     ⟨herase, fun h => absurd hcur (Nat.not_lt.mpr h), fun _ => hcf⟩, rfl⟩
-  · intro P₁ S y hPS hy _ a' ha'
-    by_cases hS : S = []
-    · subst hS
-      simp only [List.append_nil] at hPS
-      subst hPS
-      cases Read.det hy hrN
-      simp [Value.hardInitLfts] at ha'
-    · rw [Value.StructAlong.hardInit_strict P₁ (hPS ▸ hP) hS hy] at ha'
-      exact absurd ha' (Finset.notMem_empty a')
+  · exact fun h => absurd hcur (Nat.not_lt.mpr h)
   · intro T_d' hT' _
     cases hT.unique hT'
-    simpa only [BC.LftCtx.killOpt] using (hreb _ _ (Write.toBC_replaceAt_struct P hP hrN hwP)
+    rw [BC.LftCtx.killOpt_of_dead_m556A hζ]
+    exact (hreb _ _ (Write.toBC_replaceAt_struct P hP hrN hwP)
       (.resLoan (by simp [Value.toBC]) rfl hge hle hp hc (.refl rfl) hwP')).toSubtype
 
 /-! ## NRAISE (R2⁺): the data and the producer -/
@@ -308,7 +304,7 @@ def Value.adtSetTys_m335A : Value → List BC.Ty → Value
 
 /-- Proof-only (round m335A, R2⁺ of `reports/bc3-wI-m334.md`): **the NRAISE data at the folded
     value `K₁` read at the structural path `P` of the field `k` of the folded value `K` (anchor
-    `none`) at the folded spine `Q₀`**: `K₁` is unanchored, the field typing of `K` reaches `K₁`'s
+    `none`; round m556A, R-ANC-D: any DEAD anchor) at the folded spine `Q₀`**: `K₁` is unanchored, the field typing of `K` reaches `K₁`'s
     position congruently at the image `T₁<αs₁; τs'₁>` (the rebuild `hreb` of
     `BC.SubtypeTF.structPath_inv`'s congruent outcome, with `K₁`'s lifetime arguments kept), the new
     type arguments are related to the old ones by the declared variance (Subtype-Adt's premises),
@@ -318,14 +314,15 @@ def Env.NRaiseData_m335A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω :
     (root : Value) (Q₀ : PathElems) (k : Nat) (P : PathElems) (K₁ : Value)
     (τs'₁ : List BC.Ty) : Prop :=
   ∃ (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty)
-    (vs : List Value) (ηs : List Lifetime) (φ : Bool) (hk : k < vs.length) (T₁ : String)
+    (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (hk : k < vs.length)
+    (T₁ : String)
     (n₁ : Nat) (αs₁ : List (Option Lifetime)) (θ₁ : BC.Ty) (τs₁ : List BC.Ty)
     (vs₁ : List Value) (ηs₁ : List Lifetime) (φ₁ : Bool) (T_d T_d₁ : BC.TypeDecl)
     (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
     (hlenτ : τs₁.length = τs'₁.length),
     K₁ = .adt T₁ n₁ false (some (αs₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁ ∧
     root.FoldedSpineAlong Q₀ ∧
-    Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) ∧
+    Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) ∧ BC.LftDead (Env.hctx Γ Ω) ζ ∧
     vs[k].StructAlong P ∧ Read vs[k] P K₁ ∧ D.HasTypeDecl T T_d ∧ D.HasTypeDecl T₁ T_d₁ ∧
     (∀ w σ', BC.Ty.ReplaceAt vs[k].toBC (PathElems.toBCS P) K₁.toBC w σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω)
@@ -357,8 +354,8 @@ theorem Env.nestedRaise_m335A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
     (hd : Env.NRaiseData_m335A D Δ Γ Ω root Q₀ k P K₁ τs'₁) :
     ∃ out, Write root (Q₀ ++ .field k :: P) (K₁.adtSetTys_m335A τs'₁) out ∧
       Env.NestedRaiseStep_m334I D Δ Γ i Ω (Ω.update i out) := by
-  obtain ⟨T, n, αs, θ₀, τs, vs, ηs, φ, hk, T₁, n₁, αs₁, θ₁, τs₁, vs₁, ηs₁, φ₁, T_d, T_d₁, hk',
-    hlenτ, rfl, hQ₀, hrK, hP, hrN, hT, hT₁, hreb, hτ, hτwf, hτval⟩ := hd
+  obtain ⟨T, n, αs, θ₀, τs, vs, ηs, ζ, φ, hk, T₁, n₁, αs₁, θ₁, τs₁, vs₁, ηs₁, φ₁, T_d, T_d₁, hk',
+    hlenτ, rfl, hQ₀, hrK, hζ, hP, hrN, hT, hT₁, hreb, hτ, hτwf, hτval⟩ := hd
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   obtain ⟨hnwf, -, -, -⟩ := Env.foldFieldNode_facts_m276A hwf hhw hget hQ₀ hrK hk hP hrN
@@ -366,7 +363,7 @@ theorem Env.nestedRaise_m335A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
   obtain ⟨f', hwP⟩ := read_write_exists hrN
     (Value.adt T₁ n₁ false (some (αs₁, θ₁)) τs'₁ vs₁ ηs₁ none φ₁)
   obtain ⟨out, hwK⟩ := read_write_exists hrK
-    (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ)
+    (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ)
   have hαval : ∀ a ∈ αs₁, BC.LftValid (Env.hctx Γ Ω) a := by
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     have hrN' : EnvRead Ω ⟨i, Q₀ ++ .field k :: P⟩
@@ -374,23 +371,16 @@ theorem Env.nestedRaise_m335A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
       .base hl (hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN))
     exact (hwf.allLive_read_hctx hrN').1
   refine ⟨out, Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK,
-    x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, none, φ, k, hk, P, T₁, n₁, αs₁, αs₁, θ₁, τs₁,
+    x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs₁, θ₁, τs₁,
     τs'₁, vs₁, ηs₁, φ₁, f', hget, hQ₀, hrK, hwK,
     Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ₀,
     Value.StructAlong.loanSpine P hP, hrN, hwP, hleaf, hwf', hτval, hαval, ?_, ?_, hcur, hcf,
     rfl⟩
-  · intro P₁ S y hPS hy _ a' ha'
-    by_cases hS : S = []
-    · subst hS
-      simp only [List.append_nil] at hPS
-      subst hPS
-      cases Read.det hy hrN
-      simp [Value.hardInitLfts] at ha'
-    · rw [Value.StructAlong.hardInit_strict P₁ (hPS ▸ hP) hS hy] at ha'
-      exact absurd ha' (Finset.notMem_empty a')
+  · exact fun h => absurd hcur (Nat.not_lt.mpr h)
   · intro T_d' hT' _
     cases hT.unique hT'
-    simpa only [BC.LftCtx.killOpt] using (hreb _ _ (Write.toBC_replaceAt_struct P hP hrN hwP)
+    rw [BC.LftCtx.killOpt_of_dead_m556A hζ]
+    exact (hreb _ _ (Write.toBC_replaceAt_struct P hP hrN hwP)
       (.refl (by
         simp only [Value.toBC]
         congr 1

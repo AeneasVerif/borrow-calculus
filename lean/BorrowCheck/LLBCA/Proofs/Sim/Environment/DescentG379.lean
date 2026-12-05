@@ -43,7 +43,10 @@ variable {D : BC.DeclCtx}
 /-- Proof-only (round m379B): **a descent site** of the current-frame named binding `i`: the
     site's value `fld` read at the folded-spine path `Q` of the root, the site's target `τk` and
     index `ΑK` (fold field: the declared field type at the fold's index; activated content: the
-    node's re-check target at the node's own index), `fld.toBC` well formed. -/
+    node's re-check target at the node's own index), `fld.toBC` well formed. Round m490B: `ΑK` is
+    the DERIVATION index (seed, rebuild codomain), `ΑV` the value-index base (the node index of
+    `fld` is `alphaAt ΑV fld P`); a fold site has `ΑK = F.ΑD` (`∅` under R10.3), `ΑV = F.ΑK`; an
+    activated site has `ΑK = ΑV`. -/
 structure Env.DSite_m379B (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω : Env) (i : Nat) where
   x : String
   root : Value
@@ -51,6 +54,9 @@ structure Env.DSite_m379B (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω : Env) (i : Nat) 
   fld : Value
   τk : BC.Ty
   ΑK : BC.LftSet
+  /-- Round m490B: the value-index base (`ΑK` is the derivation index: the seed and the rebuild
+      codomain; a fold site's `ΑK` is `∅` when R10.3 holds, its `ΑV` the fold's value index). -/
+  ΑV : BC.LftSet
   hcur : i < Ω.curFrame.bindings.length
   hget : Ω.bindings[i]? = some (.named x, root)
   hQ : root.FoldedSpineAlong Q
@@ -1705,7 +1711,8 @@ noncomputable def Env.FoldSite_m73D.toDSite_m379B {Δ : TyVarCtx} {Γ : BC.LftCt
   Q := F.Q₀ ++ [.field F.k]
   fld := F.fld
   τk := F.τk
-  ΑK := F.ΑK Γ
+  ΑK := F.ΑD Δ Γ
+  ΑV := F.ΑK Γ
   hcur := F.hcur
   hget := F.hget
   hQ := by

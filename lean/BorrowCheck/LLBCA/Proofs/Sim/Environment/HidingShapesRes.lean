@@ -81,7 +81,7 @@ def Env.ResState_m78A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : En
   BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn N.toBC t ∧
   (∀ w σ', BC.Ty.LoanReplaceFP F.fld.toBC R' N.toBC w σ' →
     BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w t →
-    BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) ∧
+    BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk) ∧
   t.WellFormed D Δ.toBC ∧ t.ValidLifetimes (Env.hctx Γ Ω) ∧
   BC.Ctx.Le (Env.hctx Γ Ω) Γw ∧ Sees_m61D D Γw N.toBC π (some a) ∧
   ¬ Sees_m61D D Γw t π (some a)
@@ -172,11 +172,13 @@ theorem Env.resRowDRes_m78A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat
     (hr : Env.ResLeftReady_m74D D Δ Γ Ω N t Αn) : Env.RowAt_m73D D Δ Γ Ω := by
   obtain ⟨hpath, hread, -, -, -, hreb, -⟩ := hst
   obtain ⟨ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs_l, e, rfl, hsC, hwm, hcl, hf, hX⟩ := hr
-  obtain ⟨out, hstep⟩ := Env.FoldResFlipStep.of_loanPath_m70D hs.1 hs.2.1 F.hcur F.hget F.hQ
-    F.hrK F.hk hpath hread hsC hwm hcl hf (fun σ' hrep T_d' hT' hk'' => by
+  obtain ⟨out, hstep, hw⟩ := Env.FoldResFlipStep.of_activationRebuildW_m493B hs.1 hs.2.1 F.hcur
+    F.hget F.hQ F.hrK F.hk hpath.loanSpine hread hsC hwm hcl hf (fun T_d' hT' hk'' f' hwP => by
       cases F.hT.unique hT'
-      exact (hreb _ σ' hrep hX).toSubtype)
-  exact ⟨i, F.hcur, .inl (.inr (.inr (.inr (.inl ⟨_, hstep, hstep.realLt_m70D⟩))))⟩
+      exact (F.upTF_m490B (hreb _ _ (hpath.write_toBC hread hwP) hX)).toSubtype)
+  exact ⟨i, F.hcur, .inl (.inr (.inr (.inr (.inl ⟨_, hstep, hstep.realLt_m70D, fun hff =>
+    F.stepFF_m493B (b := false) hpath hread hw rfl (fun hN => by simpa only [Value.FFAR] using hN)
+      (fun σ' hrep => (hreb _ σ' hrep hX).toSubtype) hff⟩))))⟩
 
 /-! ## The forgetting rules: Subtype-Bot and the Dead-Right rules below a live reservation -/
 
@@ -193,7 +195,7 @@ def Env.FgMode_m78A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
   ∀ T σ', BC.Ty.LoanReplaceFP F.fld.toBC R' V.toBC T σ' →
     BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' false T → T.WellFormed D Δ.toBC →
     T.shape = V.toBC.shape →
-    BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk
+    BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk
 
 namespace Env.FgMode_m78A
 
@@ -276,12 +278,16 @@ theorem Env.fgModeLeaf_m78A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat
         simp only [Value.toBC, BC.Ty.shape]
         exact ⟨hfF, hwf, hcf.symm⟩
   obtain ⟨hnf, hnw, hns⟩ := hnew
-  obtain ⟨out, hstep⟩ := Env.FoldResFlipStep.of_loanPath_m70D hs.1 hs.2.1 F.hcur F.hget F.hQ
-    F.hrK F.hk hpath hread ((BC.SubtypeTF.refl rfl).toSubtype) hM0.toL hM0.closed hfg
-    (fun σ' hrep T_d' hT' hk'' => by
+  obtain ⟨out, hstep, hw⟩ := Env.FoldResFlipStep.of_activationRebuildW_m493B hs.1 hs.2.1 F.hcur
+    F.hget F.hQ F.hrK F.hk hpath.loanSpine hread ((BC.SubtypeTF.refl rfl).toSubtype) hM0.toL
+    hM0.closed hfg (fun T_d' hT' hk'' f' hwP => by
       cases F.hT.unique hT'
-      exact (hreb _ σ' hrep hnf hnw (by simpa only [Value.toBC] using hns)).toSubtype)
-  exact ⟨i, F.hcur, .inl (.inr (.inr (.inr (.inl ⟨_, hstep, hstep.realLt_m70D⟩))))⟩
+      exact (F.upTF_m490B (hreb _ _ (hpath.write_toBC hread hwP) hnf hnw
+        (by simpa only [Value.toBC] using hns))).toSubtype)
+  exact ⟨i, F.hcur, .inl (.inr (.inr (.inr (.inl ⟨_, hstep, hstep.realLt_m70D, fun hff =>
+    F.stepFF_m493B (b := false) hpath hread hw rfl (fun hN => by simpa only [Value.FFAR] using hN)
+      (fun σ' hrep => (hreb _ σ' hrep hnf hnw (by simpa only [Value.toBC] using hns)).toSubtype)
+      hff⟩))))⟩
 
 /-- A live reservation is a reserved loan of flag `true`. -/
 theorem Value.IsLiveRes.eq_m78A {v : Value} (h : v.IsLiveRes) :
@@ -617,7 +623,7 @@ theorem Env.resRightForget_m78A (hs : Env.RealState_m68D D Δ Γ Ω)
         · exact hv
       have hreb' : ∀ w' σ', BC.Ty.LoanReplaceFP F.fld.toBC R' N.toBC w' σ' →
           BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
-          BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk := by
+          BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk := by
         intro w' σ' hr hw
         refine hreb w' σ' hr ?_
         rw [BC.LftVar.monadLift_eq_ofOpt]
@@ -1326,13 +1332,14 @@ def Env.NeutralStep_m78A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω �
     (∀ {Γa : BC.LftCtx},
       (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧ (N.AnchorsContained Γa → u.AnchorsContained Γa)) ∧
     N.ResKept u ∧ Value.MbFoldBack_m119D N u ∧ Ω'.openMbCount = Ω.openMbCount ∧
-    Ω'.rlTrueCount = Ω.rlTrueCount ∧ Env.openNodes_m72D Ω' = Env.openNodes_m72D Ω
+    Ω'.rlTrueCount = Ω.rlTrueCount ∧ Env.openNodes_m72D Ω' = Env.openNodes_m72D Ω ∧
+    (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω')
 
 /-- A measure-neutral step is a restricted REAL step. -/
 theorem Env.NeutralStep_m78A.toClass {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.NeutralStep_m78A D Δ Γ Ω Ω') : Env.RealStepClass_m75D D Δ Γ Ω Ω' := by
-  obtain ⟨N, u, hfr, hxr, hanc, hkept, hmb, -⟩ := h
-  exact .rewriteK hfr hxr hanc hkept hmb
+  obtain ⟨N, u, hfr, hxr, hanc, hkept, hmb, -, -, -, hF⟩ := h
+  exact .rewriteK hfr hxr hanc hkept hmb hF
 
 /-- Proof-only (round m78A): **a row after measure-neutral rewrites** (the goal of case (i)). -/
 def Env.RowAtC_m78A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=

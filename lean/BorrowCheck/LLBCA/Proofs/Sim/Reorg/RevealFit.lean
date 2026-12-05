@@ -784,7 +784,9 @@ theorem Value.fitFoldedAdt {Δ : TyVarCtx}
       (Value.adt T c false (some (αs, θ₀)) τs vs γs none φ).ACKept
         (.adt T c false (some (αs, θ₀)) τs outs γs none φ) ∧
       outs.length = vs.length ∧
-      ∀ k (h₁ : k < vs.length) (h₂ : k < outs.length), vs[k].FoldFieldsKept outs[k] := by
+      (∀ k (h₁ : k < vs.length) (h₂ : k < outs.length), vs[k].FoldFieldsKept outs[k]) ∧
+      ((Value.adt T c false (some (αs, θ₀)) τs vs γs none φ).FFAR D Δ Γ →
+        (Value.adt T c false (some (αs, θ₀)) τs outs γs none φ).FFAR D Δ Γ) := by
   have hwf₀ := hwf
   obtain ⟨T_d', hT', hshape, hαs, hτs, hclt, -, hfold, hlen, hcompat, htyped, hwfs, hhead⟩ := hwf
   have hdecl : T_d' = T_d := Option.some.inj (hT'.symm.trans hT)
@@ -804,7 +806,7 @@ theorem Value.fitFoldedAdt {Δ : TyVarCtx}
       Value.AllValidLifetimes Γ outs[i] ∧
       Value.WellFormed D Δ Γ Α outs[i] ∧
       vs[i].FoldsKept D Δ Γ Α outs[i] ∧ vs[i].ResKept outs[i] ∧ vs[i].ACKept outs[i] ∧
-      vs[i].FoldFieldsKept outs[i]
+      vs[i].FoldFieldsKept outs[i] ∧ (vs[i].FFAR D Δ Γ → outs[i].FFAR D Δ Γ)
   have build : ∀ i (hi : i ≤ vs.length),
       ∃ outs : List Value, outs.length = i ∧
         ∀ j (hj : j < i) (hjSource : j < vs.length)
@@ -834,7 +836,7 @@ theorem Value.fitFoldedAdt {Δ : TyVarCtx}
               exact BC.LftValid_some.mpr (hγlive g hg))
             (List.getElem_mem hiTarget)
         obtain ⟨target, ⟨hsubTarget, htoTarget, halTarget,
-            hwfTarget, -, -, -⟩, hkTarget, hrTarget, haTarget, hfTarget⟩ :=
+            hwfTarget, -, -, -⟩, hkTarget, hrTarget, haTarget, hfTarget, hffTarget⟩ :=
           BC.Subtype.retargetValueKept (htyped trivial i hiSource hiTarget) (Ω := Ω) rfl
             (Values.AllValidLifetimes.get hal.2.2.2.2 i hiSource)
             (Values.WellFormed.get hwfs i hiSource)
@@ -864,9 +866,9 @@ theorem Value.fitFoldedAdt {Δ : TyVarCtx}
               Value.AllValidLifetimes Γ target ∧
               Value.WellFormed D Δ Γ Α target ∧
               vs[i].FoldsKept D Δ Γ Α target ∧ vs[i].ResKept target ∧ vs[i].ACKept target ∧
-              vs[i].FoldFieldsKept target from
+              vs[i].FoldFieldsKept target ∧ (vs[i].FFAR D Δ Γ → target.FFAR D Δ Γ) from
               ⟨hsubTarget, htoTarget, halTarget, hwfTarget, hkTarget,
-                hrTarget, haTarget, hfTarget⟩)
+                hrTarget, haTarget, hfTarget, hffTarget⟩)
   obtain ⟨outs, hlenOut, hgood⟩ := build vs.length le_rfl
   have hlenTarget : outs.length = targetTypes.length := by omega
   have hfitOut : ∀ υ ∈ outs, υ.toBC ∈ targetTypes := by
@@ -902,7 +904,15 @@ theorem Value.fitFoldedAdt {Δ : TyVarCtx}
       exact (hgood k (by omega) (by omega) hk' hk).2.1,
     ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, Values.AllValidLifetimes.of_get
       (fun i hi => (hgood i (by omega) (by omega) (by omega) hi).2.2.1)⟩,
-    hwf_out, ?_, ?_, ?_, hlenOut, fun k h₁ h₂ => (hgood k h₁ h₁ (by omega) h₂).2.2.2.2.2.2.2⟩
+    hwf_out, ?_, ?_, ?_, hlenOut, fun k h₁ h₂ => (hgood k h₁ h₁ (by omega) h₂).2.2.2.2.2.2.2.1,
+    fun hF => ⟨fun αs' θ' T_d' _ hhd hT' k hk hk' => by
+        simp only [Option.some.injEq, Prod.mk.injEq] at hhd
+        obtain ⟨rfl, rfl⟩ := hhd
+        obtain rfl := hT.unique hT'
+        show BC.Subtype D Δ.toBC (Γ.killOpt none) ∅ outs[k].toBC targetTypes[k]
+        rw [(hgood k (by omega) (by omega) (by omega) hk).2.1]
+        exact .reflOld rfl, Values.FFAR.of_get fun k hk =>
+      (hgood k (by omega) (by omega) (by omega) hk).2.2.2.2.2.2.2.2 (hF.2.get k (by omega))⟩⟩
   · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h₁)
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h₂)
     exact ⟨rfl, .reflOld rfl⟩
@@ -1449,7 +1459,7 @@ theorem reveal_fit_construct {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hnwf := Value.WellFormed.read_pinAlong hrd hrwf hpa
   have hnwf₀ := hnwf
   obtain ⟨T_d, hT, -⟩ := hnwf₀
-  obtain ⟨υs', hsubN, hfitO, hexO, halO, hwfO, -, hresN, hacN, hlenO, hffO⟩ :=
+  obtain ⟨υs', hsubN, hfitO, hexO, halO, hwfO, -, hresN, hacN, hlenO, hffO, -⟩ :=
     Value.fitFoldedAdt hD hwf (BC.Ctx.Le.refl _) hT hrE hnwf (hwf.allLive_read_hctx hrE)
       (hrE.hiddenLive_hctx Γ) (hrE.anchorsDead_of_hiddenWf hhw hbot)
   obtain ⟨out, hw⟩ := read_write_exists hrd (.adt T n false (some (αs, θ₀)) τs υs' γs none φ)

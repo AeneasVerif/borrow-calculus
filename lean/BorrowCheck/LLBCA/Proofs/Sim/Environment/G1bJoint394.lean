@@ -142,7 +142,7 @@ theorem Env.foldSeedK_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     ∃ (F : Env.FoldSite_m73D D Ω i) (π : List HStep_m61D) (Γw : BC.LftCtx),
       F.root = root ∧ F.Q₀ = Q₀ ∧ F.k = k ∧
       Env.DescStateG_m379B false false D Δ Γ Ω i (F.toDSite_m379B hs)
-        ((F.Q₀ ++ [.field F.k]) ++ R') a u [] [] F.fld R' π F.τk (F.ΑK Γ) Γw := by
+        ((F.Q₀ ++ [.field F.k]) ++ R') a u [] [] F.fld R' π F.τk (F.ΑD Δ Γ) Γw := by
   obtain ⟨T, n, αs, θ₀, τs, vs, ηs, φ, hk, π', T_d₀, hk'₀, Γk, Α', hr, hsp', hT₀, hΓ, -, -, hse,
     hns, -⟩ := hdrop
   have hwf := hs.1
@@ -155,8 +155,10 @@ theorem Env.foldSeedK_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen hty
   have hwfk := Values.WellFormed.get hvs k hk
   have hfwf : vs[k].toBC.WellFormed D Δ.toBC := (hwfk.weak hD).toBCWF
-  have hsubBC : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀)
-      vs[k].toBC (T_d₀.fieldTypesExists n αs τs (ηs.map some))[k] := hty trivial k hk hk'₀
+  /- round m490B: the seed is the chosen provider's typing, at `∅` when R10.3 holds -/
+  have hsubBC : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Env.foldIdx_m490B D Δ Γ Ω root Q₀)
+      vs[k].toBC (T_d₀.fieldTypesExists n αs τs (ηs.map some))[k] :=
+    Env.foldTyping_idx_m490B hs i x root Q₀ T n αs θ₀ τs vs ηs φ T_d₀ hb hQ hr hT₀ k hk hk'₀
   obtain ⟨hτw, hτv⟩ := Env.fieldNode_wf_valid_m69D hwf hb hQ hr hT hk'₀ .nil
   refine ⟨⟨x, root, Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, T_d₀, hi, hb, hQ, hr, hk, hT, hk'₀⟩,
     π', Γk, rfl, rfl, rfl, .nil, .base rfl rfl, by simp [Env.FoldSite_m73D.toDSite_m379B], hsp',
@@ -235,7 +237,9 @@ theorem Env.callRealizeA11_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env}
     (hinv : Env.SimInvariantEC_m68D D Δ Γ [] Ω₀) :
     ∃ Ω', Reorg D Δ Γ Ω₀ Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω₀ Ω' ∧
       (Env.HiddenRealized_m65D D Ω' ∧ Env.PromiseRealized_m65D D Ω' ∧
-        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧ Env.VarBack_m119D Ω₀ Ω' :=
+        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧
+        (Env.VarBack_m119D Ω₀ Ω' ∧
+          (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω')) :=
   Env.callRealizeA10_m394B Env.g1bCover_m394B hinv
 
 /-- **The call-time pass with V1's target, from `Env.callRealize_m106I`'s hypothesis** (proved):
@@ -244,7 +248,9 @@ theorem Env.SimInvariant.callRealizeA11_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     (h : Env.SimInvariant D Δ Γ [] Ω) :
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' ∧
       (Env.HiddenRealized_m65D D Ω' ∧ Env.PromiseRealized_m65D D Ω' ∧
-        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧ Env.VarBack_m119D Ω Ω' :=
+        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧
+        (Env.VarBack_m119D Ω Ω' ∧
+          (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω')) :=
   Env.callRealizeA11_m394B h.toEC_m90I
 
 end BorrowCheck.LLBCA

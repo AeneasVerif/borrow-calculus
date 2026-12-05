@@ -184,7 +184,12 @@ theorem Value.sharedBorrowLinked_headerTy_m335A {D : BC.DeclCtx} {Δ : TyVarCtx}
     **Round m446B (NRAISE-B, `reports/bc3-wC-m442.md` cp. 2c):** the clause
     `τs'₁.map eraseLifetimes = τs₁.map eraseLifetimes` is deleted: the re-typing may change the
     erased shape of the type arguments (a `⊥` in a type argument: crate HBV-NBI of
-    `reports/bc3-wI-m439.md`). -/
+    `reports/bc3-wI-m439.md`).
+    **Round m525B (H0 of `reports/bc3-wI-m523.md`):** the hard-initial-lifetime clause is asked in
+    OUTER frames only (as m449B's ActNORM clause); NRAISE being current-frame only, it is vacuous.
+    Its one reader, `Env.OuterRevealedCovered` in `Env.RetargetFacts.nestedRaiseStep_m335A`, is
+    kept by a current-frame write without it. A live reservation on `P` (crate HBV-RA of
+    `reports/bc3-wI-m523.md`) no longer blocks the step. -/
 def Env.NestedRaiseStep_m334I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -209,8 +214,8 @@ def Env.NestedRaiseStep_m334I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) 
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) ∧
     (∀ τ ∈ τs'₁, τ.ValidLifetimes (Env.hctx Γ Ω)) ∧
     (∀ a ∈ αs'₁, BC.LftValid (Env.hctx Γ Ω) a) ∧
-    (∀ P' S x, P = P' ++ S → Read vs[k] P' x → vs[k].ForgetFreeAlong P' →
-      ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
+    (Ω.curFrame.bindings.length ≤ i → ∀ P' S x, P = P' ++ S → Read vs[k] P' x →
+      vs[k].ForgetFreeAlong P' → ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
     (∀ T_d, D.HasTypeDecl T T_d →
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
@@ -368,30 +373,20 @@ theorem Env.RetargetFacts.nestedRaiseStep_m335A {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
-    τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, hP37, -, -, -,
+    τs'₁, vs₁, ηs₁, φ₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, hcur, -,
     rfl⟩ := h
-  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hctK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).IsContentContainer := by
     simp [Value.IsContentContainer]
-  have hKc : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).childAt (.field k) =
-      some vs[k] := by simp [Value.childAt, hk]
   have hwe : Write root (Q ++ [.field k]) f' out :=
     Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl (.base rfl rfl)) hwK
   have hto' : out.toBC = root.toBC := Write.toBC_through hwe hrK hctK
   have hin' : out.initLfts = root.initLfts :=
     Write.initLfts_congr hwK hrK (by rw [Value.IsContentContainer.initLfts_eq hctK,
       Value.IsContentContainer.initLfts_eq (by simp [Value.IsContentContainer])])
-  obtain ⟨⟨t, ht⟩⟩ := Value.walkTree_writeAt_spine
-    (let ⟨⟨t₀, ht₀⟩⟩ := Value.walkTree_headerTy_m335A T₁ n₁ false (some (αs₁, θ₁))
-      (some (αs'₁, θ₁)) τs₁ τs'₁ vs₁ ηs₁ none φ₁; ⟨⟨t₀, ht₀.spineGood⟩⟩)
-    P hP hrc hwP
-  have horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out) := by
-    refine Env.OuterRevealedCovered.walk hinv.outerRevealedCovered hwf hinv.hiddenWf hl hrK
-      hctK hKc hwe t (fun P' y hcr hy hff a ha' => ?_) (fun a => by rw [hh]) hb.hctx_eq
-    rcases ht P' y hcr hy with h0 | ⟨S, hS⟩
-    · rw [h0] at ha'
-      exact absurd ha' (Finset.notMem_empty a)
-    · exact hP37 P' S y hS hy hff a ha'
+  have horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out) :=
+    hinv.outerRevealedCovered.of_outFrames_hctx
+      (fun p hp => by rwa [Env.outFrames_bindings_update_of_lt Ω i out hcur] at hp)
+      (fun a => by rw [hh]) hb.hctx_eq
   exact ⟨hr, Env.RetargetFacts.updateAny hinv.hiddenWf hget hb hh hto' hin'
     (Write.resKept_nraise_m335A hk hrK hwK hrc hwP) horc
     (fun _ => Value.AnchStep_m155I.fold_m158I hrK hwK), hto, ha⟩

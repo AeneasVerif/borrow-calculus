@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.EscSite438
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.ResGood504
 
 /-!
 # The refined field descent across crossed reservations (round m469B, R4d)
@@ -33,6 +34,11 @@ by the site's outermost clause, the premise `hnoAct`) or a reserved type in the 
 RightForget stop strictly above without an exact image (m404B's (i) above) and a reserved-loan
 target at the reservation ((ii)). The residue `ArlEscRes_m469B` keeps (i) at the reservation, (iii-C)
 and the reserved-type image `Value.ResTyImg_m469B`.
+
+Round m519A (`reports/bc3-wA-m519.md`, holder above): the descent's outcome carries a path component
+`WDGood_m519A` (the declared field type's reserved-loan dead clauses are inherited by the target), so
+the reserved-loan stop at the end node below a holder is `ArlEscN_m504B` too (E-ROUTE), and the split's
+other stops with a reserved type strictly above are `ArlAboveRes_m519A` / `ArlEscAtH_m519A`.
 
 Proof-only; no rule, invariant or definition of the simulation is changed.
 -/
@@ -115,19 +121,57 @@ def WDImgX_m469B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (v : Value
   (WDImgI_m469B D v t P t' ∧ v.ResFreeAbove_m469B P) ∨ WDCross_m469B D Δ Γ v t P ∨
     WDResTy_m469B D v t P
 
+/-- Proof-only (round m519A): **the path component of the refined descent**: the reserved-loan dead
+    clauses of the declared field type `t` are inherited by the descent's current target `t₁`
+    (`BC.Ty.ResGood_m504B`). Every congruence / Refl / target-side peel step of the descent is a
+    transparent-path step (`BC.Ty.GPath_m256A`); at a Subtype-ReservedLoan-Left crossing the guard
+    `e` is res-good outright (it is forgettable inside `&∅ mut (τ_p | e)`). -/
+def WDGood_m519A (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (t t₁ : BC.Ty) : Prop :=
+  BC.Ty.ResGood_m504B D Δ Γ t → BC.Ty.ResGood_m504B D Δ Γ t₁
+
 /-- Proof-only (round m469B): **the refined descent's outcome** (`WDRes_m404B` with the refined
-    image `WDImgX_m469B`). -/
+    image `WDImgX_m469B`). Round m519A: with the path component `WDGood_m519A` of the target. -/
 def WDResX_m469B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (v : Value) (P : PathElems)
     (A : BC.LftSet) (t : BC.Ty) : Prop :=
   (∃ (N : Value) (t' : BC.Ty) (A' : BC.LftSet), Read v P N ∧ BC.SubtypeTF D Δ Γ A' N.toBC t' ∧
-    WDImgX_m469B D Δ Γ v t P t' ∧
+    WDImgX_m469B D Δ Γ v t P t' ∧ WDGood_m519A D Δ Γ t t' ∧
     ∀ u v', BC.SubtypeTF D Δ Γ A' u.toBC t' → Write v P u v' → BC.SubtypeTF D Δ Γ A v'.toBC t) ∨
   (∃ (P₁ : PathElems) (e : PathElem) (P₂ : PathElems) (N : Value) (A₁ : BC.LftSet) (t₁ : BC.Ty),
     P = P₁ ++ e :: P₂ ∧ Read v P₁ N ∧ BC.SubtypeTF D Δ Γ A₁ N.toBC t₁ ∧
-    WDImgX_m469B D Δ Γ v t P₁ t₁ ∧
+    WDImgX_m469B D Δ Γ v t P₁ t₁ ∧ WDGood_m519A D Δ Γ t t₁ ∧
     (∀ u v', BC.SubtypeTF D Δ Γ A₁ u.toBC t₁ → Write v P₁ u v' →
       BC.SubtypeTF D Δ Γ A v'.toBC t) ∧
     ArlEscRule_m329A D Δ Γ A₁ N.toBC t₁ (e :: P₂))
+
+/-! ### The path component -/
+
+section Good
+
+variable {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+
+/-- The path component at the node itself. -/
+theorem WDGood_m519A.refl_m519A {t : BC.Ty} : WDGood_m519A D Δ Γ t t := fun h => h
+
+/-- The path component along a transparent path of the target. -/
+theorem WDGood_m519A.step_m519A {t t' : BC.Ty} {Q : BC.PathElems}
+    (hp : BC.Ty.GPath_m256A D (fun g => ¬ BC.LftDead Γ g) t Q t') : WDGood_m519A D Δ Γ t t' :=
+  fun h => h.along hp
+
+/-- The path component composes. -/
+theorem WDGood_m519A.trans_m519A {t t' t'' : BC.Ty} (h₁ : WDGood_m519A D Δ Γ t t')
+    (h₂ : WDGood_m519A D Δ Γ t' t'') : WDGood_m519A D Δ Γ t t'' := fun h => h₂ (h₁ h)
+
+end Good
+
+/-- A target-side peel is a transparent path (with the empty path) (round m504B; moved here from
+    `Cleanup/ERoute504.lean` in round m519A). -/
+theorem BC.Ty.TPeel_m404B.gpath_m504B {D : BC.DeclCtx} {ok : Option Lifetime → Prop} :
+    ∀ {X t : BC.Ty}, BC.Ty.TPeel_m404B X t → BC.Ty.GPath_m256A D ok X [] t
+  | _, _, .refl => .nil
+  | _, _, .mutLoan h => .mutLoan h.gpath_m504B
+  | _, _, .shrLoan h => .shrLoan h.gpath_m504B
+  | _, _, .resLoan h => .resLoan h.gpath_m504B
+  | _, _, .resBorrow h => .resBorrow h.gpath_m504B
 
 /-! ### The images -/
 
@@ -169,6 +213,25 @@ theorem WDResTy_m469B.img_m469B {v : Value} {t : BC.Ty} {P : PathElems}
     (h : WDResTy_m469B D v t P) (S : PathElems) : Value.ResTyImg_m469B D v t (P ++ S) := by
   obtain ⟨P₀, e, P₀', M, Y, rfl, -, -, hI, hY⟩ := h
   exact ⟨P₀, e :: P₀' ++ S, Y, by simp, hI, hY⟩
+
+/-- Proof-only (round m504B): **a reserved type in the image at a node STRICTLY above the end of `P`**
+    (`Value.ResTyImg_m469B` with a non-empty rest): a holder of a live reservation above, or a stop
+    strictly above whose peel chain crosses a reserved layer. -/
+def Value.ResTyAbove_m504B (D : BC.DeclCtx) (v : Value) (t : BC.Ty) (P : PathElems) : Prop :=
+  ∃ (P₀ S : PathElems) (Y : BC.Ty), P = P₀ ++ S ∧ S ≠ [] ∧ WDImgI_m469B D v t P₀ Y ∧
+    BC.Ty.IsResTy_m469B Y
+
+/-- A reserved type strictly above is a reserved type in the image (round m504B). -/
+theorem Value.ResTyAbove_m504B.img_m504B {v : Value} {t : BC.Ty} {P : PathElems}
+    (h : Value.ResTyAbove_m504B D v t P) : Value.ResTyImg_m469B D v t P := by
+  obtain ⟨P₀, S, Y, hP, -, hI, hY⟩ := h
+  exact ⟨P₀, S, Y, hP, hI, hY⟩
+
+/-- The holder's reserved type is strictly above every path below it (round m504B). -/
+theorem WDResTy_m469B.above_m504B {v : Value} {t : BC.Ty} {P : PathElems}
+    (h : WDResTy_m469B D v t P) (S : PathElems) : Value.ResTyAbove_m504B D v t (P ++ S) := by
+  obtain ⟨P₀, e, P₀', M, Y, rfl, -, -, hI, hY⟩ := h
+  exact ⟨P₀, e :: P₀' ++ S, Y, by simp, by simp, hI, hY⟩
 
 /-- **The holder itself**: below a node holding a live reservation whose type is reserved, every
     path has a reserved type in its image. -/
@@ -318,7 +381,7 @@ variable {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
 /-- The descent reaches the node itself. -/
 theorem reach {v : Value} {A : BC.LftSet} {t : BC.Ty} (hs : BC.SubtypeTF D Δ Γ A v.toBC t) :
     WDResX_m469B D Δ Γ v [] A t :=
-  .inl ⟨v, t, A, .base rfl rfl, hs, .nil_m469B, fun u v' hu hw => by
+  .inl ⟨v, t, A, .base rfl rfl, hs, .nil_m469B, .refl_m519A, fun u v' hu hw => by
     rw [Write.det hw (.base rfl rfl)]
     exact hu⟩
 
@@ -326,7 +389,7 @@ theorem reach {v : Value} {A : BC.LftSet} {t : BC.Ty} (hs : BC.SubtypeTF D Δ Γ
 theorem here {v : Value} {e : PathElem} {P : PathElems} {A : BC.LftSet} {t : BC.Ty}
     (hs : BC.SubtypeTF D Δ Γ A v.toBC t) (hrule : ArlEscRule_m329A D Δ Γ A v.toBC t (e :: P)) :
     WDResX_m469B D Δ Γ v (e :: P) A t :=
-  .inr ⟨[], e, P, v, A, t, rfl, .base rfl rfl, hs, .nil_m469B, fun u v' hu hw => by
+  .inr ⟨[], e, P, v, A, t, rfl, .base rfl rfl, hs, .nil_m469B, .refl_m519A, fun u v' hu hw => by
     rw [Write.det hw (.base rfl rfl)]
     exact hu, hrule⟩
 
@@ -337,6 +400,7 @@ theorem peel {v : Value} {e : PathElem} {P : PathElems} {A A' : BC.LftSet} {t t'
     (h : WDResX_m469B D Δ Γ v (e :: P) A' t')
     (hr : ∀ w, BC.SubtypeTF D Δ Γ A' w t' → BC.SubtypeTF D Δ Γ A w t)
     (hpe : ∀ s, BC.Ty.TPeel_m404B t' s → BC.Ty.TPeel_m404B t s)
+    (hg : WDGood_m519A D Δ Γ t t')
     (hPs : v.LoanSpineAlong false (e :: P))
     (himg : ∀ (Q : PathElems) X, Q ≠ [] → v.LoanSpineAlong false Q →
       Value.StructAtD D true v t' Q X →
@@ -344,32 +408,35 @@ theorem peel {v : Value} {e : PathElem} {P : PathElems} {A A' : BC.LftSet} {t t'
         ∀ s, BC.Ty.TPeel_m404B X s → BC.Ty.TPeel_m404B X' s) ∨
       (v.HoldsLiveRes ∧ BC.Ty.IsResTy_m469B t)) :
     WDResX_m469B D Δ Γ v (e :: P) A t := by
-  rcases h with ⟨N, t₁, A₁, hrN, hs, hi, hreb⟩ | ⟨P₁, e', P₂, N, A₁, t₁, hP, hrN, hs, hi, hreb, hrule⟩
-  · exact .inl ⟨N, t₁, A₁, hrN, hs, hi.peelAt_m469B hpe himg hPs,
+  rcases h with ⟨N, t₁, A₁, hrN, hs, hi, hgd, hreb⟩ |
+      ⟨P₁, e', P₂, N, A₁, t₁, hP, hrN, hs, hi, hgd, hreb, hrule⟩
+  · exact .inl ⟨N, t₁, A₁, hrN, hs, hi.peelAt_m469B hpe himg hPs, hg.trans_m519A hgd,
       fun u v' hu hw => hr _ (hreb u v' hu hw)⟩
   · have hP₁s : v.LoanSpineAlong false P₁ :=
       Value.LoanSpineAlong.prefix_m322B (S := e' :: P₂) (hP ▸ hPs)
     exact .inr ⟨P₁, e', P₂, N, A₁, t₁, hP, hrN, hs, hi.peelAt_m469B hpe himg hP₁s,
-      fun u v' hu hw => hr _ (hreb u v' hu hw), hrule⟩
+      hg.trans_m519A hgd, fun u v' hu hw => hr _ (hreb u v' hu hw), hrule⟩
 
 /-- **One step down** into the child `c` at `e`, the congruence rebuilding the node from any
     rewritten child below the child's target, the images lifted by `himg`. -/
 theorem child {v c : Value} {e : PathElem} {P : PathElems} {A A' : BC.LftSet} {t t' : BC.Ty}
-    (hc : v.childAt e = some c)
+    (hc : v.childAt e = some c) (hg : WDGood_m519A D Δ Γ t t')
     (hcong : ∀ c', BC.SubtypeTF D Δ Γ A' c'.toBC t' →
       BC.SubtypeTF D Δ Γ A (v.setChildTuD e c').toBC t)
     (himg : ∀ (Q : PathElems) t₁, WDImgX_m469B D Δ Γ c t' Q t₁ →
       WDImgX_m469B D Δ Γ v t (e :: Q) t₁)
     (h : WDResX_m469B D Δ Γ c P A' t') :
     WDResX_m469B D Δ Γ v (e :: P) A t := by
-  rcases h with ⟨N, t₁, A₁, hrN, hs, hi, hreb⟩ | ⟨P₁, e', P₂, N, A₁, t₁, hP, hrN, hs, hi, hreb, hrule⟩
-  · refine .inl ⟨N, t₁, A₁, Read.cons_iff.mpr ⟨c, hc, hrN⟩, hs, himg _ _ hi, fun u v' hu hw => ?_⟩
+  rcases h with ⟨N, t₁, A₁, hrN, hs, hi, hgd, hreb⟩ |
+      ⟨P₁, e', P₂, N, A₁, t₁, hP, hrN, hs, hi, hgd, hreb, hrule⟩
+  · refine .inl ⟨N, t₁, A₁, Read.cons_iff.mpr ⟨c, hc, hrN⟩, hs, himg _ _ hi, hg.trans_m519A hgd,
+      fun u v' hu hw => ?_⟩
     obtain ⟨c₀, c', hc₀, hw', rfl⟩ := Write.cons_tuD hw
     rw [hc] at hc₀
     cases hc₀
     exact hcong c' (hreb u c' hu hw')
   · refine .inr ⟨e :: P₁, e', P₂, N, A₁, t₁, by simp [hP], Read.cons_iff.mpr ⟨c, hc, hrN⟩, hs,
-      himg _ _ hi, fun u v' hu hw => ?_, hrule⟩
+      himg _ _ hi, hg.trans_m519A hgd, fun u v' hu hw => ?_, hrule⟩
     obtain ⟨c₀, c', hc₀, hw', rfl⟩ := Write.cons_tuD hw
     rw [hc] at hc₀
     cases hc₀
@@ -377,14 +444,14 @@ theorem child {v c : Value} {e : PathElem} {P : PathElems} {A A' : BC.LftSet} {t
 
 /-- **A structural step** at a node that is no live reservation. -/
 theorem childS {v c : Value} {e : PathElem} {P : PathElems} {A A' : BC.LftSet} {t t' : BC.Ty}
-    (hc : v.childAt e = some c) (hnl : ¬ v.IsLiveRes)
+    (hc : v.childAt e = some c) (hnl : ¬ v.IsLiveRes) (hg : WDGood_m519A D Δ Γ t t')
     (hcong : ∀ c', BC.SubtypeTF D Δ Γ A' c'.toBC t' →
       BC.SubtypeTF D Δ Γ A (v.setChildTuD e c').toBC t)
     (hstep : ∀ (Q : PathElems) X, Value.StructAtD D true c t' Q X →
       Value.StructAtD D true v t (e :: Q) X)
     (h : WDResX_m469B D Δ Γ c P A' t') :
     WDResX_m469B D Δ Γ v (e :: P) A t :=
-  h.child hc hcong fun _ _ hi => hi.childS_m469B hc hnl hstep
+  h.child hc hg hcong fun _ _ hi => hi.childS_m469B hc hnl hstep
 
 /-! #### The target-side rules -/
 
@@ -400,7 +467,8 @@ theorem mutLoanRight {a : Option Lifetime} {τ τ' : BC.Ty}
     WDResX_m469B D Δ Γ v (e :: P) A t := by
   subst h0 h1
   exact (ih A τ' (ABS.sz_mutLoan _ _) h).peel (fun w hw => .mutLoanRight rfl rfl hw)
-    (fun _ hp => .mutLoan hp) hPs fun _ X _ _ hX => .inl ⟨X, .tyMutLoan rfl hX, fun _ h => h⟩
+    (fun _ hp => .mutLoan hp) (.step_m519A (.mutLoan .nil)) hPs
+    fun _ X _ _ hX => .inl ⟨X, .tyMutLoan rfl hX, fun _ h => h⟩
 
 theorem shrLoanRight {a : Option Lifetime} {τ τ' : BC.Ty}
     (hPs : v.LoanSpineAlong false (e :: P))
@@ -410,7 +478,8 @@ theorem shrLoanRight {a : Option Lifetime} {τ τ' : BC.Ty}
     WDResX_m469B D Δ Γ v (e :: P) A t := by
   subst h0 h1
   exact (ih _ τ' (ABS.sz_shrLoan _ _) h).peel (fun w hw => .shrLoanRight rfl rfl hw)
-    (fun _ hp => .shrLoan hp) hPs fun _ X _ _ hX => .inl ⟨X, .tyShrLoan rfl hX, fun _ h => h⟩
+    (fun _ hp => .shrLoan hp) (.step_m519A (.shrLoan .nil)) hPs
+    fun _ X _ _ hX => .inl ⟨X, .tyShrLoan rfl hX, fun _ h => h⟩
 
 theorem resLoanRight {a b : Option Lifetime} {p c f : BC.Ty}
     (hPs : v.LoanSpineAlong false (e :: P))
@@ -426,8 +495,9 @@ theorem resLoanRight {a b : Option Lifetime} {p c f : BC.Ty}
       BC.SubtypeTF D Δ Γ A w (.resLoan a p c b f) :=
     fun w hw => .resLoanRight rfl hd hc1 hc2 hw hw1 hw2
   by_cases hn : v.HoldsLiveRes
-  · exact hR.peel hr (fun _ hp => .resLoan hp) hPs fun _ _ _ _ _ => .inr ⟨hn, trivial⟩
-  · exact hR.peel hr (fun _ hp => .resLoan hp) hPs fun _ X _ hQs hX =>
+  · exact hR.peel hr (fun _ hp => .resLoan hp) (.step_m519A (.resLoan .nil)) hPs
+      fun _ _ _ _ _ => .inr ⟨hn, trivial⟩
+  · exact hR.peel hr (fun _ hp => .resLoan hp) (.step_m519A (.resLoan .nil)) hPs fun _ X _ hQs hX =>
       .inl (Value.StructAtD.toResLoan_m404B hQs hn hX)
 
 theorem resBorrowRight {a b : Option Lifetime} {p f : BC.Ty}
@@ -439,7 +509,8 @@ theorem resBorrowRight {a b : Option Lifetime} {p f : BC.Ty}
     WDResX_m469B D Δ Γ v (e :: P) A t := by
   subst h1
   exact (ih A _ (ABS.sz_resBorrow _ _ _ _) h).peel (fun w hw' => .resBorrowRight rfl hw' hw)
-    (fun _ hp => .resBorrow hp) hPs fun _ X _ _ hX => .inl (Value.StructAtD.toResBorrow_m404B hX)
+    (fun _ hp => .resBorrow hp) (.step_m519A (.resBorrow .nil)) hPs
+    fun _ X _ _ hX => .inl (Value.StructAtD.toResBorrow_m404B hX)
 
 theorem rightForget {a : Option Lifetime} {τ τ' : BC.Ty}
     (hPs : v.LoanSpineAlong false (e :: P))
@@ -496,7 +567,7 @@ theorem box {w : Value} {P : PathElems}
       cases h with
       | refl he =>
           subst he
-          exact (ihc A _ hw (.refl rfl)).childS rfl (by simp [Value.IsLiveRes]) (fun c' hc' => by
+          exact (ihc A _ hw (.refl rfl)).childS rfl (by simp [Value.IsLiveRes]) (by simp only [Value.toBC]; exact .step_m519A (.box .nil)) (fun c' hc' => by
             simp only [Value.setChildTuD, Value.toBC]
             exact .box rfl rfl hc') fun _ _ hX => by
               simp only [Value.toBC]
@@ -504,7 +575,7 @@ theorem box {w : Value} {P : PathElems}
       | box h0 h1 hc =>
           simp only [Value.toBC, BC.Ty.box.injEq] at h0
           subst h0 h1
-          exact (ihc A _ hw hc).childS rfl (by simp [Value.IsLiveRes]) (fun c' hc' => by
+          exact (ihc A _ hw hc).childS rfl (by simp [Value.IsLiveRes]) (.step_m519A (.box .nil)) (fun c' hc' => by
             simp only [Value.setChildTuD, Value.toBC]
             exact .box rfl rfl hc') fun _ _ hX => .box hX
       | mutLoanRight h0 h1 hm => exact WDResX_m469B.mutLoanRight hPs ih h0 h1 hm
@@ -540,7 +611,7 @@ theorem mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {a : Option Lifetime} {τp0 
       cases h with
       | refl he =>
           subst he
-          exact (ihc _ _ hw (.refl rfl)).childS rfl (by simp [Value.IsLiveRes]) (fun c' hc' => by
+          exact (ihc _ _ hw (.refl rfl)).childS rfl (by simp [Value.IsLiveRes]) (by simp only [Value.toBC]; exact .step_m519A (.mutBorrow .nil)) (fun c' hc' => by
             simp only [Value.setChildTuD, Value.toBC]
             exact .mutBorrow rfl rfl .refl (.refl rfl) hc' hwp) fun _ _ hX => by
               simp only [Value.toBC]
@@ -550,7 +621,7 @@ theorem mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {a : Option Lifetime} {τp0 
             BC.LftVar.ofOpt_inj] at h0
           obtain ⟨rfl, rfl, rfl⟩ := h0
           subst h1
-          exact (ihc _ _ hw hc).childS rfl (by simp [Value.IsLiveRes]) (fun c' hc' => by
+          exact (ihc _ _ hw hc).childS rfl (by simp [Value.IsLiveRes]) (.step_m519A (.mutBorrow .nil)) (fun c' hc' => by
             simp only [Value.setChildTuD, Value.toBC]
             exact .mutBorrow rfl rfl hge hp hc' hwf') fun _ _ hX => .mutBorrow hX
       | mutLoanRight h0 h1 hm => exact WDResX_m469B.mutLoanRight hPs ih h0 h1 hm
@@ -585,7 +656,7 @@ theorem fakeMutLoan {a : Option Lifetime} {w : Value} {P : PathElems}
       cases h with
       | refl he =>
           subst he
-          exact (ihc A _ hw (.refl rfl)).childS rfl (by simp [Value.IsLiveRes]) (fun c' hc' => by
+          exact (ihc A _ hw (.refl rfl)).childS rfl (by simp [Value.IsLiveRes]) (by simp only [Value.toBC]; exact .step_m519A (.mutLoan .nil)) (fun c' hc' => by
             simp only [Value.setChildTuD, Value.toBC]
             exact .mutLoan rfl rfl .refl hc') fun _ _ hX => by
               simp only [Value.toBC]
@@ -596,7 +667,7 @@ theorem fakeMutLoan {a : Option Lifetime} {w : Value} {P : PathElems}
             BC.LftVar.ofOpt_inj] at h0
           obtain ⟨rfl, rfl⟩ := h0
           subst h1
-          exact (ihc A _ hw hc).childS rfl (by simp [Value.IsLiveRes]) (fun c' hc' => by
+          exact (ihc A _ hw hc).childS rfl (by simp [Value.IsLiveRes]) (.step_m519A (.mutLoan .nil)) (fun c' hc' => by
             simp only [Value.setChildTuD, Value.toBC]
             exact .mutLoan rfl rfl hle hc') fun _ _ hX =>
               .vLoan rfl (fun h => by cases h) (by simp [Value.IsLiveRes]) (.tyMutLoan rfl hX)
@@ -605,7 +676,7 @@ theorem fakeMutLoan {a : Option Lifetime} {w : Value} {P : PathElems}
             BC.LftVar.ofOpt_inj] at h0
           obtain ⟨rfl, rfl⟩ := h0
           subst h1
-          exact (ihc A _ hw hc).childS rfl (by simp [Value.IsLiveRes]) (fun c' hc' => by
+          exact (ihc A _ hw hc).childS rfl (by simp [Value.IsLiveRes]) .refl_m519A (fun c' hc' => by
             simp only [Value.setChildTuD, Value.toBC]
             exact .mutLoanDeadLeft rfl rfl hd hc') fun _ _ hX =>
               .vLoan rfl (fun h => by cases h) (by simp [Value.IsLiveRes]) hX
@@ -641,7 +712,7 @@ theorem shrLoanVis {ℓ : LoanId} {a : Option Lifetime} {w : Value} {P : PathEle
       cases h with
       | refl he =>
           subst he
-          exact (ihc _ _ hw (.refl rfl)).childS rfl (by simp [Value.IsLiveRes]) (fun c' hc' => by
+          exact (ihc _ _ hw (.refl rfl)).childS rfl (by simp [Value.IsLiveRes]) (by simp only [Value.toBC]; exact .step_m519A (.shrLoan .nil)) (fun c' hc' => by
             simp only [Value.setChildTuD, Value.toBC]
             exact .shrLoan rfl rfl .refl hc') fun _ _ hX => by
               simp only [Value.toBC]
@@ -652,7 +723,7 @@ theorem shrLoanVis {ℓ : LoanId} {a : Option Lifetime} {w : Value} {P : PathEle
             BC.LftVar.ofOpt_inj] at h0
           obtain ⟨rfl, rfl⟩ := h0
           subst h1
-          exact (ihc _ _ hw hc).childS rfl (by simp [Value.IsLiveRes]) (fun c' hc' => by
+          exact (ihc _ _ hw hc).childS rfl (by simp [Value.IsLiveRes]) (.step_m519A (.shrLoan .nil)) (fun c' hc' => by
             simp only [Value.setChildTuD, Value.toBC]
             exact .shrLoan rfl rfl hle hc') fun _ _ hX =>
               .vLoan rfl (fun h => by cases h) (by simp [Value.IsLiveRes]) (.tyShrLoan rfl hX)
@@ -661,7 +732,7 @@ theorem shrLoanVis {ℓ : LoanId} {a : Option Lifetime} {w : Value} {P : PathEle
             BC.LftVar.ofOpt_inj] at h0
           obtain ⟨rfl, rfl⟩ := h0
           subst h1
-          exact (ihc A _ hw hc).childS rfl (by simp [Value.IsLiveRes]) (fun c' hc' => by
+          exact (ihc A _ hw hc).childS rfl (by simp [Value.IsLiveRes]) .refl_m519A (fun c' hc' => by
             simp only [Value.setChildTuD, Value.toBC]
             exact .shrLoanSubsumed rfl rfl hb hle hc') fun _ _ hX =>
               .vLoan rfl (fun h => by cases h) (by simp [Value.IsLiveRes]) hX
@@ -670,7 +741,7 @@ theorem shrLoanVis {ℓ : LoanId} {a : Option Lifetime} {w : Value} {P : PathEle
             BC.LftVar.ofOpt_inj] at h0
           obtain ⟨rfl, rfl⟩ := h0
           subst h1
-          exact (ihc A _ hw hc).childS rfl (by simp [Value.IsLiveRes]) (fun c' hc' => by
+          exact (ihc A _ hw hc).childS rfl (by simp [Value.IsLiveRes]) .refl_m519A (fun c' hc' => by
             simp only [Value.setChildTuD, Value.toBC]
             exact .shrLoanDeadLeft rfl rfl hd hc') fun _ _ hX =>
               .vLoan rfl (fun h => by cases h) (by simp [Value.IsLiveRes]) hX
@@ -694,7 +765,7 @@ theorem shrLoanHid {ℓ : LoanId} {a : Option Lifetime} {w : Value} {P : PathEle
     (h : BC.SubtypeTF D Δ Γ A (Value.shrLoan false ℓ a w).toBC t) :
     WDResX_m469B D Δ Γ (.shrLoan false ℓ a w) (.loan :: P) A t :=
   (ihc A t (by simpa only [Value.toBC] using hwf) (by simpa only [Value.toBC] using h)).childS rfl
-    (by simp [Value.IsLiveRes])
+    (by simp [Value.IsLiveRes]) .refl_m519A
     (fun _ hc' => by simpa only [Value.setChildTuD, Value.toBC] using hc')
     fun _ _ hX => .vLoan rfl (fun h => by cases h) (by simp [Value.IsLiveRes]) hX
 
@@ -724,7 +795,7 @@ theorem resLoanIn (hD : D.WellFormed) {ℓ : LoanId} {a₀ b₀ : Lifetime} {a b
       cases h with
       | refl he =>
           subst he
-          exact (ihc _ _ hw (.refl rfl)).child rfl (fun c' hc' => by
+          exact (ihc _ _ hw (.refl rfl)).child rfl (by simp only [Value.toBC]; exact .step_m519A (.resLoanCur .nil)) (fun c' hc' => by
             simp only [Value.setChildTuD, Value.toBC]
             exact .resLoan rfl rfl .refl .refl (.refl rfl) hc' (.refl rfl) hwp)
             fun _ _ _ => .inr (.inr (.here_m469B (by simp) hhold (by
@@ -734,7 +805,7 @@ theorem resLoanIn (hD : D.WellFormed) {ℓ : LoanId} {a₀ b₀ : Lifetime} {a b
             BC.LftVar.ofOpt_inj] at h0
           obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h0
           subst h1
-          exact (ihc _ _ hw hc).child rfl (fun c' hc' => by
+          exact (ihc _ _ hw hc).child rfl (.step_m519A (.resLoanCur .nil)) (fun c' hc' => by
             simp only [Value.setChildTuD, Value.toBC]
             exact .resLoan rfl rfl hge hle hp hc' hf hwp')
             fun _ _ _ => .inr (.inr (.here_m469B (by simp) hhold trivial))
@@ -744,7 +815,12 @@ theorem resLoanIn (hD : D.WellFormed) {ℓ : LoanId} {a₀ b₀ : Lifetime} {a b
           obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h0
           have hwe := ((BC.Compat.wellFormedL_iff hD hce (hw.closed _)).mp hw.toL).toWF
             ((BC.Compat.closed_iff hD hce).mp (hw.closed _))
-          refine (ihc _ _ hw (hsub.toTransFree hD hw)).child rfl (fun c' hc' => ?_)
+          /- round m519A: the crossing's guard is res-good outright (forgettable inside) -/
+          have hwmb : (BC.Ty.mutBorrow none τp _).WellFormed D Δ :=
+            BC.Ty.WellFormed.mutBorrow_iff.mpr ⟨hc1.trans hce, hwp', hwe, by simp⟩
+          refine (ihc _ _ hw (hsub.toTransFree hD hw)).child rfl
+            (fun _ => (BC.Forgettable.resGood_m504B hD hwmb hf).along (.mutBorrow .nil))
+            (fun c' hc' => ?_)
             fun Q _ _ => .inr (.inl ⟨[], Q, ℓ, a₀, b₀, a, b, τp, τf, w, vis, τs, t, _, A, rfl,
               .base rfl rfl, .nil_m469B, hsub, hf, hm⟩)
           simp only [Value.setChildTuD, Value.toBC]
@@ -786,7 +862,8 @@ theorem tuple {vs : List Value} {i : Nat} {c : Value} {P : PathElems} (hc : vs[i
       cases h with
       | refl he =>
           subst he
-          refine (ihc A _ hw (.refl rfl)).childS hcc (by simp [Value.IsLiveRes]) (fun c' hc' => ?_)
+          refine (ihc A _ hw (.refl rfl)).childS hcc (by simp [Value.IsLiveRes])
+            (by simp only [Value.toBC]; exact .step_m519A (.tuple (i := i) (by simp [hc]) .nil)) (fun c' hc' => ?_)
             fun _ _ hX => by
               simp only [Value.toBC]
               exact .tuple hc (by simp [hc]) hX
@@ -800,7 +877,8 @@ theorem tuple {vs : List Value} {i : Nat} {c : Value} {P : PathElems} (hc : vs[i
           have hi' : i < τs'.length := by simpa [← hlen] using hi
           have hsub := hall i (by simpa using hi)
           rw [List.getElem_map, hci] at hsub
-          refine (ihc A _ hw hsub).childS hcc (by simp [Value.IsLiveRes]) (fun c' hc' => ?_)
+          refine (ihc A _ hw hsub).childS hcc (by simp [Value.IsLiveRes])
+            (.step_m519A (.tuple (List.getElem?_eq_getElem hi') .nil)) (fun c' hc' => ?_)
             fun _ _ hX => .tuple hc (List.getElem?_eq_getElem hi') hX
           simp only [Value.setChildTuD, Value.toBC]
           exact .tuple rfl rfl (by simpa using hlen) fun j hj =>
@@ -844,7 +922,8 @@ theorem cons {T : String} {nc : Nat} {hdr : Option AdtHeader} {τs : List BC.Ty}
       cases h with
       | refl he =>
           subst he
-          refine (ihc A _ hw (.refl rfl)).childS hcc (by simp [Value.IsLiveRes]) (fun c' hc' => ?_)
+          refine (ihc A _ hw (.refl rfl)).childS hcc (by simp [Value.IsLiveRes])
+            (by simp only [Value.toBC]; exact .step_m519A (.cons (k := i) (by simp [hc]) .nil)) (fun c' hc' => ?_)
             fun _ _ hX => by
               simp only [Value.toBC]
               exact .cons hc (by simp [hc]) hX
@@ -861,7 +940,8 @@ theorem cons {T : String} {nc : Nat} {hdr : Option AdtHeader} {τs : List BC.Ty}
           have hi' : i < υs'.length := by simpa [← hlenυ] using hi
           have hsub := hall i (by simpa using hi)
           rw [List.getElem_map, hci] at hsub
-          refine (ihc A _ hw hsub).childS hcc (by simp [Value.IsLiveRes]) (fun c' hc' => ?_)
+          refine (ihc A _ hw hsub).childS hcc (by simp [Value.IsLiveRes])
+            (.step_m519A (.cons (List.getElem?_eq_getElem hi') .nil)) (fun c' hc' => ?_)
             fun _ _ hX => .cons hc (List.getElem?_eq_getElem hi') hX
           simp only [Value.setChildTuD, Value.toBC]
           exact .cons rfl rfl hlenτ hcomp (by simpa using hlenυ)
@@ -881,7 +961,8 @@ theorem cons {T : String} {nc : Nat} {hdr : Option AdtHeader} {τs : List BC.Ty}
             simp only [List.replicate_zero] at e
             simp only [↓reduceIte, e, hft]
             exact List.getElem?_eq_getElem hi'
-          refine (ihc A _ hw hsub).childS hcc (by simp [Value.IsLiveRes]) (fun c' hc' => ?_)
+          refine (ihc A _ hw hsub).childS hcc (by simp [Value.IsLiveRes])
+            (.step_m519A (.adt (γs := []) hT (by rw [hex]; rfl) (by simp) hft' .nil)) (fun c' hc' => ?_)
             fun _ _ hX => .adt hT hc hft' hX
           simp only [Value.setChildTuD, Value.toBC]
           exact .consAdt hlen' rfl rfl hT hlα hlenτ hcomp hwfτ hn' hex hft (by simpa using hlenυ)
@@ -922,7 +1003,7 @@ theorem ite {s : SymbolicId} {b' : Bool} {w : Value} {τi τ : BC.Ty} {P : PathE
           cases h with
           | refl he =>
               subst he
-              refine (ihc A _ hw (.refl rfl)).childS rfl (by simp [Value.IsLiveRes])
+              refine (ihc A _ hw (.refl rfl)).childS rfl (by simp [Value.IsLiveRes]) (by simp only [Value.toBC, ↓reduceIte]; exact .step_m519A (.ite0 .nil))
                 (fun c' hc' => ?_) fun _ _ hX => by
                   simp only [Value.toBC, ↓reduceIte]
                   exact .ite (by simpa using hX)
@@ -932,7 +1013,7 @@ theorem ite {s : SymbolicId} {b' : Bool} {w : Value} {τi τ : BC.Ty} {P : PathE
               simp only [Value.toBC, ↓reduceIte, BC.Ty.ifThenElse.injEq] at h0
               obtain ⟨rfl, rfl, rfl⟩ := h0
               subst h1
-              refine (ihc A _ hw h₀).childS rfl (by simp [Value.IsLiveRes]) (fun c' hc' => ?_)
+              refine (ihc A _ hw h₀).childS rfl (by simp [Value.IsLiveRes]) (.step_m519A (.ite0 .nil)) (fun c' hc' => ?_)
                 fun _ _ hX => .ite (by simpa using hX)
               simp only [Value.setChildTuD, Value.toBC, ↓reduceIte]
               exact .ifThenElse rfl rfl hc' h₁
@@ -955,7 +1036,7 @@ theorem ite {s : SymbolicId} {b' : Bool} {w : Value} {τi τ : BC.Ty} {P : PathE
           cases h with
           | refl he =>
               subst he
-              refine (ihc A _ hw (.refl rfl)).childS rfl (by simp [Value.IsLiveRes])
+              refine (ihc A _ hw (.refl rfl)).childS rfl (by simp [Value.IsLiveRes]) (by simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]; exact .step_m519A (.ite1 .nil))
                 (fun c' hc' => ?_) fun _ _ hX => by
                   simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte]
                   exact .ite (by simpa using hX)
@@ -965,7 +1046,7 @@ theorem ite {s : SymbolicId} {b' : Bool} {w : Value} {τi τ : BC.Ty} {P : PathE
               simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.Ty.ifThenElse.injEq] at h0
               obtain ⟨rfl, rfl, rfl⟩ := h0
               subst h1
-              refine (ihc A _ hw h₁).childS rfl (by simp [Value.IsLiveRes]) (fun c' hc' => ?_)
+              refine (ihc A _ hw h₁).childS rfl (by simp [Value.IsLiveRes]) (.step_m519A (.ite1 .nil)) (fun c' hc' => ?_)
                 fun _ _ hX => .ite (by simpa using hX)
               simp only [Value.setChildTuD, Value.toBC, Bool.false_eq_true, ↓reduceIte]
               exact .ifThenElse rfl rfl h₀ hc'
@@ -1136,9 +1217,10 @@ theorem ArlLeafX_m469B.leaf {α β : Option Lifetime} {τ_p : BC.Ty} {v_c : Valu
           exact ArlLeafX_m469B.here hs (.inr (.inr (.inr (.inr ⟨rfl, by
             subst he
             simp only [Value.toBC]
-            exact ⟨_, _, _, _, _, rfl⟩⟩))))
-      | resLoan _ h1 _ _ _ _ _ _ =>
-          exact ArlLeafX_m469B.here hs (.inr (.inr (.inr (.inr ⟨rfl, _, _, _, _, _, h1⟩))))
+            exact ⟨_, _, _, _, _, rfl, .inl rfl⟩⟩))))
+      | resLoan h0 h1 hge hle hp hc hf hwp =>
+          exact ArlLeafX_m469B.here hs (.inr (.inr (.inr (.inr ⟨rfl, _, _, _, _, _, h1,
+            .inr ⟨_, _, _, _, _, _, _, _, _, _, h0, h1, hge, hle, hp, hc, hf, hwp⟩⟩))))
       | resLoanLeft h0 _ _ hsub _ hf hm _ =>
           simp only [Value.toBC, BC.Ty.resLoan.injEq, BC.LftVar.monadLift_eq_ofOpt,
             BC.LftVar.ofOpt_inj] at h0
@@ -1185,7 +1267,7 @@ def ArlEscX_m469B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (v : Valu
     (A : BC.LftSet) (t : BC.Ty) : Prop :=
   ∃ (P₁ P₂ : PathElems) (N : Value) (A₁ : BC.LftSet) (t₁ : BC.Ty),
     P = P₁ ++ P₂ ∧ Read v P₁ N ∧ BC.SubtypeTF D Δ Γ A₁ N.toBC t₁ ∧
-    WDImgX_m469B D Δ Γ v t P₁ t₁ ∧
+    WDImgX_m469B D Δ Γ v t P₁ t₁ ∧ WDGood_m519A D Δ Γ t t₁ ∧
     (∀ u v', BC.SubtypeTF D Δ Γ A₁ u.toBC t₁ → Write v P₁ u v' →
       BC.SubtypeTF D Δ Γ A v'.toBC t) ∧
     ArlEscRule_m329A D Δ Γ A₁ N.toBC t₁ P₂
@@ -1201,16 +1283,17 @@ theorem arlDescX_m469B (hD : D.WellFormed) {ℓ : LoanId} {α₀ β₀ : Lifetim
     (hwf : v.toBC.WellFormed D Δ) (hs : BC.SubtypeTF D Δ Γ A v.toBC t) :
     ArlGoal_m329A D Δ Γ α β τ_p v_c (latestFuture τ_f τs_l) v P A t ∨
       ArlEscX_m469B D Δ Γ v P A t := by
-  rcases wdescX_m469B hD P v hP A t hwf hs with ⟨N, t', A', hrN, hsN, hi, hreb⟩ |
-    ⟨P₁, e, P₂, N, A₁, t₁, hPe, hrN, hsN, hi, hreb, hrule⟩
+  rcases wdescX_m469B hD P v hP A t hwf hs with ⟨N, t', A', hrN, hsN, hi, hgd, hreb⟩ |
+    ⟨P₁, e, P₂, N, A₁, t₁, hPe, hrN, hsN, hi, hgd, hreb, hrule⟩
   · cases Read.det hrN hrc
     rcases ArlLeafX_m469B.leaf (sizeOf t' + 1) A' t' (Nat.lt_succ_self _) hsN with
       ⟨Αn, e, hg, hf, hreb₀⟩ | ⟨A₁, t₁, hs₁, hpe, hreb₁, hrule⟩
     · refine .inl ⟨Αn, e, hg, hf, fun u v' hu hw => hreb u v' ?_ hw⟩
       exact hreb₀ u u hu (.base rfl rfl)
     · exact .inr ⟨P, [], _, A₁, t₁, by simp, hrN, hs₁, hi.peel_m469B hpe,
+        hgd.trans_m519A (.step_m519A hpe.gpath_m504B),
         fun u v' hu hw => hreb u v' (hreb₁ u hu) hw, hrule⟩
-  · exact .inr ⟨P₁, e :: P₂, N, A₁, t₁, hPe, hrN, hsN, hi, hreb, hrule⟩
+  · exact .inr ⟨P₁, e :: P₂, N, A₁, t₁, hPe, hrN, hsN, hi, hgd, hreb, hrule⟩
 
 /-! ### The residue and the refined split -/
 
@@ -1318,28 +1401,116 @@ def ArlEscC_m469B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (v : Valu
     ¬ v.ForgMB_m438B P₁ N ∧ N.FSpine_m404B R₁ ∧ Read N R₁ u ∧ u.IsLiveRes ∧
     WDImgI_m469B D v t P₁ t₁ ∧ v.ResFreeAbove_m469B P₁
 
+/-- Proof-only (round m504B, P9′): **the reserved-loan stop at the end node** (the main class of the
+    former reserved-type residue, m499I's AD-3 (a)): the descent reaches the end node `N` and `N`'s own
+    typing keeps a reserved-loan target `t₁` by Subtype-Refl or the Subtype-ReservedLoan congruence
+    (`ResStop_m504B`), with the rebuild of `v ≤ t` from any node below `t₁`. Round m519A: the image is
+    intact with no live reservation above, OR a reserved type strictly above (a HOLDER above, m502C's
+    crate KH); the path component `WDGood_m519A` of the target is recorded (E-ROUTE's dead clause is
+    read off it, at either image). -/
+def ArlEscN_m504B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (v : Value)
+    (P : PathElems) (A : BC.LftSet) (t : BC.Ty) : Prop :=
+  ∃ (N : Value) (A₁ : BC.LftSet) (a b : Option BC.LftVar) (p c f : BC.Ty),
+    Read v P N ∧ BC.SubtypeTF D Δ Γ A₁ N.toBC (.resLoan a p c b f) ∧
+    (∀ u v', BC.SubtypeTF D Δ Γ A₁ u.toBC (.resLoan a p c b f) → Write v P u v' →
+      BC.SubtypeTF D Δ Γ A v'.toBC t) ∧
+    ResStop_m504B D Δ Γ A₁ N.toBC (.resLoan a p c b f) ∧
+    ((WDImgI_m469B D v t P (.resLoan a p c b f) ∧ v.ResFreeAbove_m469B P) ∨
+      Value.ResTyAbove_m504B D v t P) ∧
+    WDGood_m519A D Δ Γ t (.resLoan a p c b f)
+
+/-- The reserved-loan stop at the end node is a reserved type in the image (round m504B). -/
+theorem ArlEscN_m504B.resTyImg_m504B {v : Value} {P : PathElems} {A : BC.LftSet} {t : BC.Ty}
+    (h : ArlEscN_m504B D Δ Γ v P A t) : Value.ResTyImg_m469B D v t P := by
+  obtain ⟨-, -, a, b, p, c, f, -, -, -, -, ⟨hI, -⟩ | hab, -⟩ := h
+  · exact ⟨P, [], _, by simp, hI, trivial⟩
+  · exact hab.img_m504B
+
+/-- Proof-only (round m519A): **the forgetting rules** of `ArlEscRule_m329A` (its first three
+    disjuncts: Subtype-Bot and the two Dead-Right rules). -/
+def ArlEscRuleF_m519A (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (A : BC.LftSet)
+    (σ t : BC.Ty) : Prop :=
+  (∃ τ_b : BC.Ty, t = .bot τ_b ∧ BC.Forgettable D Δ Γ A false σ ∧ BC.Compat D τ_b σ ∧
+    BC.Ty.WellFormed D Δ τ_b) ∨
+  (∃ (a : Option Lifetime) (τ_p' τ_c' : BC.Ty), t = .mutBorrow a τ_p' τ_c' ∧ BC.LftDead Γ a ∧
+    BC.Forgettable D Δ Γ A false σ ∧ BC.Compat D τ_p' τ_c' ∧ BC.Compat D σ t) ∨
+  (∃ (a : Option Lifetime) (τ' : BC.Ty), t = .shrBorrow a τ' ∧ BC.LftDead Γ a ∧
+    BC.Forgettable D Δ Γ A false σ ∧ BC.Compat D σ t)
+
+/-- Proof-only (round m519A): **a stop with a reserved type strictly above the end of the path**
+    (replaces the bare `Value.ResTyAbove_m504B` of the residue, round m504B): the descent stops at `N`
+    (read at `P₁`, rest `P₂`) with the image's reserved type strictly above the end node, and the stop is
+    (F) a forgetting rule with no hard-free mutable borrow below the stop in any transparent direction
+    (`¬ Value.ForgMB_m438B`) and a transparent path not reaching the end node (`¬ FSpine P₂`) — (a
+    forgetting stop below a holder whose transparent path meets a mutable borrow or a live reservation
+    first), or (R) Subtype-MutableLoan-RightForget at a live lifetime strictly above the end node. The
+    reserved-loan stop at the end node below a holder is no longer here (E-ROUTE, `ArlEscN_m504B`), nor
+    is a forgetting stop below a holder whose transparent path reaches the end node (`ArlEscSite_m438B`)
+    or one with a hard-free mutable borrow below it (DEAD-RIGHT-F). -/
+def ArlAboveRes_m519A (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (v : Value)
+    (P : PathElems) (A : BC.LftSet) (t : BC.Ty) : Prop :=
+  ∃ (P₁ P₂ : PathElems) (N : Value) (A₁ : BC.LftSet) (t₁ : BC.Ty),
+    P = P₁ ++ P₂ ∧ Read v P₁ N ∧ BC.SubtypeTF D Δ Γ A₁ N.toBC t₁ ∧
+    (∀ u v', BC.SubtypeTF D Δ Γ A₁ u.toBC t₁ → Write v P₁ u v' →
+      BC.SubtypeTF D Δ Γ A v'.toBC t) ∧
+    Value.ResTyAbove_m504B D v t P ∧
+    ((ArlEscRuleF_m519A D Δ Γ A₁ N.toBC t₁ ∧ ¬ v.ForgMB_m438B P₁ N ∧ ¬ N.FSpine_m404B P₂) ∨
+      (P₂ ≠ [] ∧ ∃ (a : Option Lifetime) (τ' : BC.Ty), ¬ BC.LftDead Γ a ∧ t₁ = .mutLoan a τ' ∧
+        BC.SubtypeTF D Δ (Γ.killOpt a) A₁ N.toBC τ' ∧ BC.Forgettable D Δ Γ A₁ true N.toBC))
+
+/-- A stop with a reserved type strictly above has the reserved type strictly above (round m519A). -/
+theorem ArlAboveRes_m519A.above_m519A {v : Value} {P : PathElems} {A : BC.LftSet} {t : BC.Ty}
+    (h : ArlAboveRes_m519A D Δ Γ v P A t) : Value.ResTyAbove_m504B D v t P := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, hab, -⟩ := h
+  exact hab
+
+/-- Proof-only (round m519A): **AD-1 at the end node below a holder** (`ArlEscAt_m469B` with the
+    image replaced by a reserved type strictly above): the descent reaches the end node `N` and stops
+    there at Subtype-MutableLoan-RightForget at a live lifetime. -/
+def ArlEscAtH_m519A (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (v : Value)
+    (P : PathElems) (A : BC.LftSet) (t : BC.Ty) : Prop :=
+  ∃ (N : Value) (A₁ : BC.LftSet) (a : Option Lifetime) (τ' : BC.Ty), Read v P N ∧
+    BC.SubtypeTF D Δ Γ A₁ N.toBC (.mutLoan a τ') ∧
+    (∀ x v', BC.SubtypeTF D Δ Γ A₁ x.toBC (.mutLoan a τ') → Write v P x v' →
+      BC.SubtypeTF D Δ Γ A v'.toBC t) ∧
+    ¬ BC.LftDead Γ a ∧ BC.SubtypeTF D Δ (Γ.killOpt a) A₁ N.toBC τ' ∧
+    BC.Forgettable D Δ Γ A₁ true N.toBC ∧ Value.ResTyAbove_m504B D v t P
+
 /-- Proof-only (round m469B): **the residue of ESC-WRAP after the refined descent**: (i) at the
     reservation (`ArlEscAt_m469B`), (iii-C) (`ArlEscC_m469B`), or a reserved-loan / reserved-borrow
     type in the declared field type's image at a node of the path (`Value.ResTyImg_m469B`). m438B's
     (iii-H), m404B's (i) strictly above the reservation and (ii) are no residue any more, except
-    through that reserved type. -/
+    through that reserved type. Round m504B (P9′): the reserved-loan stop at the end node with an
+    intact image (`ArlEscN_m504B`) is a separate disjunct (no longer folded into the reserved type);
+    the reserved type of the descent's other stops is STRICTLY above the end node
+    (`Value.ResTyAbove_m504B`). Round m519A (holder above): the reserved-loan stop at the end node below
+    a holder is `ArlEscN_m504B` too (E-ROUTE applies); the other stops with a reserved type strictly above
+    are `ArlAboveRes_m519A` (forgetting stops not giving DEAD-RIGHT-F or ARL-LIFT through the site,
+    RightForget strictly above) or AD-1 at the end node below a holder (`ArlEscAtH_m519A`). -/
 def ArlEscRes_m469B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (v : Value)
     (P : PathElems) (A : BC.LftSet) (t : BC.Ty) : Prop :=
-  ArlEscAt_m469B D Δ Γ v P A t ∨ ArlEscC_m469B D Δ Γ v P A t ∨ Value.ResTyImg_m469B D v t P
+  ArlEscAt_m469B D Δ Γ v P A t ∨ ArlEscC_m469B D Δ Γ v P A t ∨ ArlAboveRes_m519A D Δ Γ v P A t ∨
+    ArlEscN_m504B D Δ Γ v P A t ∨ ArlEscAtH_m519A D Δ Γ v P A t
 
 /-- **ESC-WRAP's case split with the refined image, at a stop** (round m469B; `ArlEsc_m329A.split_m438B`
     with the image): a stop of a descent at `N` (read at `P₁`, rest `P₂`) with the refined image of
     its target is (1) a forgetting stop with a mutable borrow below it along a
     forgettability-transparent path on a hard-free written path (DEAD-RIGHT-F), (2) a forgetting stop
     whose transparent path reaches the end of the path (`ArlEscSite_m438B`), (3) when `P₂ = []`, (i)
-    at the end node, (4) (iii-C), or (5) a reserved type in the image. An exposed crossing above the
-    stop is an activation site strictly above the end of the path, refuted by `hnoAct`; a RightForget
-    stop strictly above with an exact image is refuted by `hrfx`; with no live reservation above the
-    stop, a mutable borrow reached below it is hard-free (m438B's (iii-H) is gone). -/
+    at the end node, (4) (iii-C), (5) a stop with a reserved type strictly above
+    (`ArlAboveRes_m519A`), (6) when `P₂ = []`, the reserved-loan stop at the end node (`ArlEscN_m504B`,
+    intact image or a holder above), or (7) when `P₂ = []`, AD-1 at the end node below a holder. An
+    exposed crossing above the stop is an activation site strictly above the end of the path, refuted
+    by `hnoAct`; a RightForget stop strictly above with an exact image is refuted by `hrfx`; with no
+    live reservation above the stop, a mutable borrow reached below it is hard-free (m438B's (iii-H)
+    is gone). Round m519A: below a holder (a reserved type strictly above the stop), a forgetting stop
+    still gives (1) or (2) when it can (neither needs the image), and the path component `hgd` is
+    carried to (6). -/
 theorem ArlEscX_m469B.splitStop_m469B {v : Value} {P₁ P₂ : PathElems} {N : Value}
     {A A₁ : BC.LftSet} {t t₁ : BC.Ty}
     (hP : v.LoanSpineAlong false (P₁ ++ P₂)) (hrN : Read v P₁ N)
     (hsN : BC.SubtypeTF D Δ Γ A₁ N.toBC t₁) (hi : WDImgX_m469B D Δ Γ v t P₁ t₁)
+    (hgd : WDGood_m519A D Δ Γ t t₁)
     (hreb : ∀ u v', BC.SubtypeTF D Δ Γ A₁ u.toBC t₁ → Write v P₁ u v' →
       BC.SubtypeTF D Δ Γ A v'.toBC t)
     (hrule : ArlEscRule_m329A D Δ Γ A₁ N.toBC t₁ P₂)
@@ -1362,59 +1533,91 @@ theorem ArlEscX_m469B.splitStop_m469B {v : Value} {P₁ P₂ : PathElems} {N : V
     ArlEscSite_m438B D Δ Γ v (P₁ ++ P₂) A t ∨
     (P₂ = [] ∧ ArlEscAt_m469B D Δ Γ v (P₁ ++ P₂) A t) ∨
     ArlEscC_m469B D Δ Γ v (P₁ ++ P₂) A t ∨
-    Value.ResTyImg_m469B D v t (P₁ ++ P₂) := by
-  rcases hi with ⟨hI, hrf⟩ | hc | hr
-  · have hP₂ : N.LoanSpineAlong false P₂ := Value.LoanSpineAlong.suffix_m404B P₁ hP hrN
-    /- a forgetting rule re-types a forgettable compatible rewrite: the cases below it -/
-    have forg : ∀ (hf : BC.Forgettable D Δ Γ A₁ false N.toBC)
-        (hre : ∀ N' : Value, BC.Forgettable D Δ Γ A₁ false N'.toBC →
-          BC.Compat D N'.toBC N.toBC → BC.SubtypeTF D Δ Γ A₁ N'.toBC t₁),
-        (∃ (P₁' P₂' R : PathElems) (N₀ : Value) (A₀ : BC.LftSet) (t₀ : BC.Ty) (ℓ : LoanId)
-            (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
-          P₁ ++ P₂ = P₁' ++ P₂' ∧ Read v P₁' N₀ ∧
-          BC.Forgettable D Δ Γ A₀ false N₀.toBC ∧
-          (∀ N' : Value, BC.Forgettable D Δ Γ A₀ false N'.toBC →
-            BC.Compat D N'.toBC N₀.toBC → BC.SubtypeTF D Δ Γ A₀ N'.toBC t₀) ∧
-          (∀ u v', BC.SubtypeTF D Δ Γ A₀ u.toBC t₀ → Write v P₁' u v' →
-            BC.SubtypeTF D Δ Γ A v'.toBC t) ∧
-          N₀.FSpine_m404B R ∧ Read N₀ R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
-          v.HardFreeAlong_m404B (P₁' ++ R)) ∨
-        ArlEscSite_m438B D Δ Γ v (P₁ ++ P₂) A t ∨
-        (P₂ = [] ∧ ArlEscAt_m469B D Δ Γ v (P₁ ++ P₂) A t) ∨
-        ArlEscC_m469B D Δ Γ v (P₁ ++ P₂) A t ∨
-        Value.ResTyImg_m469B D v t (P₁ ++ P₂) := by
-      intro hf hre
-      by_cases hg : v.ForgMB_m438B P₁ N
-      · obtain ⟨R, ℓ, α₀, α, τ_p_0, τ_p, w, hs, hr, hh⟩ := hg
-        exact .inl ⟨P₁, P₂, R, N, A₁, t₁, ℓ, α₀, α, τ_p_0, τ_p, w, rfl, hrN, hf, hre, hreb, hs,
-          hr, hh⟩
-      rcases Value.LoanSpineAlong.firstMB_m404B P₂ N hP₂ with
-        ⟨R₁, R₂, ℓ, α₀, α, τ_p_0, τ_p, w, rfl, hs, hr⟩ | ⟨R₁, R₂, u, rfl, hs, hr, hu⟩ | hs
+    ArlAboveRes_m519A D Δ Γ v (P₁ ++ P₂) A t ∨
+    (P₂ = [] ∧ ArlEscN_m504B D Δ Γ v (P₁ ++ P₂) A t) ∨
+    (P₂ = [] ∧ ArlEscAtH_m519A D Δ Γ v (P₁ ++ P₂) A t) := by
+  have hP₂ : N.LoanSpineAlong false P₂ := Value.LoanSpineAlong.suffix_m404B P₁ hP hrN
+  /- the image: intact with no live reservation above, or a reserved type strictly above (an
+     exposed crossing above is an activation site strictly above the end, refuted) -/
+  have hi' : (WDImgI_m469B D v t P₁ t₁ ∧ v.ResFreeAbove_m469B P₁) ∨
+      ∀ S, Value.ResTyAbove_m504B D v t (P₁ ++ S) := by
+    rcases hi with h | hc | hr
+    · exact .inl h
+    · rcases hc.site_m469B with ⟨P₀, P₁', rfl, hs⟩ | hr'
+      · exact absurd hs (hnoAct P₀ (.loan :: P₁' ++ P₂) (by simp) (by simp))
+      · exact .inr hr'.above_m504B
+    · exact .inr hr.above_m504B
+  /- the rule: forgetting, RightForget at a live lifetime, or the reserved-loan target -/
+  have hsplit : ArlEscRuleF_m519A D Δ Γ A₁ N.toBC t₁ ∨
+      (∃ (a : Option Lifetime) (τ' : BC.Ty), ¬ BC.LftDead Γ a ∧ t₁ = .mutLoan a τ' ∧
+        BC.SubtypeTF D Δ (Γ.killOpt a) A₁ N.toBC τ' ∧ BC.Forgettable D Δ Γ A₁ true N.toBC) ∨
+      (P₂ = [] ∧ ∃ (a b : Option BC.LftVar) (p c f : BC.Ty), t₁ = .resLoan a p c b f ∧
+        ResStop_m504B D Δ Γ A₁ N.toBC t₁) := by
+    rcases hrule with h | h | h | h | h
+    · exact .inl (.inl h)
+    · exact .inl (.inr (.inl h))
+    · exact .inl (.inr (.inr h))
+    · exact .inr (.inl h)
+    · exact .inr (.inr h)
+  rcases hsplit with hF | ⟨a, τ', hd, rfl, hk, hf⟩ | ⟨rfl, a, b, p, c, f, rfl, hrs⟩
+  · /- a forgetting rule re-types a forgettable compatible rewrite -/
+    obtain ⟨hf, hre⟩ : BC.Forgettable D Δ Γ A₁ false N.toBC ∧
+        ∀ N' : Value, BC.Forgettable D Δ Γ A₁ false N'.toBC →
+          BC.Compat D N'.toBC N.toBC → BC.SubtypeTF D Δ Γ A₁ N'.toBC t₁ := by
+      rcases hF with ⟨τ_b, rfl, hf, hcb, hwb⟩ | ⟨a, τ_p', τ_c', rfl, hd, hf, hpc, hcm⟩ |
+          ⟨a, τ', rfl, hd, hf, hcm⟩
+      · exact ⟨hf, fun N' hf' hc' => .bot rfl rfl hf' (hcb.trans hc'.symm) hwb⟩
+      · exact ⟨hf, fun N' hf' hc' => .mutBorrowDeadRight rfl hd hf' hpc (hc'.trans hcm)⟩
+      · exact ⟨hf, fun N' hf' hc' => .shrBorrowDeadRight rfl hd hf' (hc'.trans hcm)⟩
+    by_cases hg : v.ForgMB_m438B P₁ N
+    · obtain ⟨R, ℓ, α₀, α, τ_p_0, τ_p, w, hs, hr, hh⟩ := hg
+      exact .inl ⟨P₁, P₂, R, N, A₁, t₁, ℓ, α₀, α, τ_p_0, τ_p, w, rfl, hrN, hf, hre, hreb, hs,
+        hr, hh⟩
+    by_cases hs : N.FSpine_m404B P₂
+    · exact .inr (.inl ⟨P₁, P₂, N, A₁, t₁, rfl, hrN, hf, hre, hreb, hs, hg⟩)
+    rcases hi' with ⟨hI, hrf⟩ | hab
+    · rcases Value.LoanSpineAlong.firstMB_m404B P₂ N hP₂ with
+        ⟨R₁, R₂, ℓ, α₀, α, τ_p_0, τ_p, w, rfl, hs', hr⟩ | ⟨R₁, R₂, u, rfl, hs', hr, hu⟩ | hs'
       · have hL : v.LoanSpineAlong false (P₁ ++ R₁) :=
           Value.LoanSpineAlong.prefix_m322B (S := .deref :: R₂) (by simpa using hP)
-        exact absurd ⟨R₁, ℓ, α₀, α, τ_p_0, τ_p, w, hs, hr,
-          Value.hardFree_m469B hL hrN hs hr hrf⟩ hg
+        exact absurd ⟨R₁, ℓ, α₀, α, τ_p_0, τ_p, w, hs', hr,
+          Value.hardFree_m469B hL hrN hs' hr hrf⟩ hg
       · exact .inr (.inr (.inr (.inl ⟨P₁, R₁, R₂, N, u, A₁, t₁, rfl, hrN, hsN, hreb, hf, hre, hg,
-          hs, hr, hu, hI, hrf⟩)))
-      · exact .inr (.inl ⟨P₁, P₂, N, A₁, t₁, rfl, hrN, hf, hre, hreb, hs, hg⟩)
-    rcases hrule with ⟨τ_b, rfl, hf, hcb, hwb⟩ | ⟨a, τ_p', τ_c', rfl, hd, hf, hpc, hcm⟩ |
-        ⟨a, τ', rfl, hd, hf, hcm⟩ | ⟨a, τ', hd, rfl, hk, hf⟩ | ⟨rfl, a, b, p, c, f, rfl⟩
-    · exact forg hf fun N' hf' hc' => .bot rfl rfl hf' (hcb.trans hc'.symm) hwb
-    · exact forg hf fun N' hf' hc' => .mutBorrowDeadRight rfl hd hf' hpc (hc'.trans hcm)
-    · exact forg hf fun N' hf' hc' => .shrBorrowDeadRight rfl hd hf' (hc'.trans hcm)
-    · by_cases hP₂e : P₂ = []
-      · subst hP₂e
-        refine .inr (.inr (.inl ⟨rfl, ?_⟩))
+          hs', hr, hu, hI, hrf⟩)))
+      · exact absurd hs' hs
+    · exact .inr (.inr (.inr (.inr (.inl ⟨P₁, P₂, N, A₁, t₁, rfl, hrN, hsN, hreb, hab P₂,
+        .inl ⟨hF, hg, hs⟩⟩))))
+  · /- Subtype-MutableLoan-RightForget at a live lifetime -/
+    by_cases hP₂e : P₂ = []
+    · subst hP₂e
+      rcases hi' with ⟨hI, hrf⟩ | hab
+      · refine .inr (.inr (.inl ⟨rfl, ?_⟩))
         rw [List.append_nil]
         exact ⟨N, A₁, a, τ', hrN, hsN, fun x v' hx hw => hreb x v' hx hw, hd, hk, hf, hI, hrf⟩
+      · refine .inr (.inr (.inr (.inr (.inr (.inr ⟨rfl, ?_⟩)))))
+        rw [List.append_nil]
+        exact ⟨N, A₁, a, τ', hrN, hsN, fun x v' hx hw => hreb x v' hx hw, hd, hk, hf,
+          by simpa using hab []⟩
+    · have hR : P₂ ≠ [] ∧ ∃ (a' : Option Lifetime) (τ'' : BC.Ty), ¬ BC.LftDead Γ a' ∧
+          BC.Ty.mutLoan a τ' = .mutLoan a' τ'' ∧
+          BC.SubtypeTF D Δ (Γ.killOpt a') A₁ N.toBC τ'' ∧ BC.Forgettable D Δ Γ A₁ true N.toBC :=
+        ⟨hP₂e, a, τ', hd, rfl, hk, hf⟩
+      rcases hi' with ⟨hI, hrf⟩ | hab
       · rcases hI.sad_m469B with hS | ⟨Z, hZ, hres⟩
         · exact absurd hS (hrfx P₁ P₂ N A₁ a τ' rfl hP₂e hrN hd hk hf)
-        · exact .inr (.inr (.inr (.inr ⟨P₁, P₂, Z, rfl, hZ, hres⟩)))
-    · exact .inr (.inr (.inr (.inr ⟨P₁, [], _, rfl, hI, trivial⟩)))
-  · rcases hc.site_m469B with ⟨P₀, P₁', rfl, hs⟩ | hr'
-    · exact absurd hs (hnoAct P₀ (.loan :: P₁' ++ P₂) (by simp) (by simp))
-    · exact .inr (.inr (.inr (.inr (hr'.img_m469B P₂))))
-  · exact .inr (.inr (.inr (.inr (hr.img_m469B P₂))))
+        · exact .inr (.inr (.inr (.inr (.inl ⟨P₁, P₂, N, A₁, _, rfl, hrN, hsN, hreb,
+            ⟨P₁, P₂, Z, rfl, hP₂e, hZ, hres⟩, .inr hR⟩))))
+      · exact .inr (.inr (.inr (.inr (.inl ⟨P₁, P₂, N, A₁, _, rfl, hrN, hsN, hreb, hab P₂,
+          .inr hR⟩))))
+  · /- round m504B (P9′): the reserved-loan stop at the end node, its rule recorded; round m519A:
+       below a holder too, with the path component -/
+    refine .inr (.inr (.inr (.inr (.inr (.inl ⟨rfl, ?_⟩)))))
+    rw [List.append_nil]
+    rcases hi' with ⟨hI, hrf⟩ | hab
+    · exact ⟨N, A₁, a, b, p, c, f, hrN, hsN, fun u v' hu hw => hreb u v' hu hw, hrs,
+        .inl ⟨hI, hrf⟩, hgd⟩
+    · exact ⟨N, A₁, a, b, p, c, f, hrN, hsN, fun u v' hu hw => hreb u v' hu hw, hrs,
+        .inr (by simpa using hab []), hgd⟩
 
 /-- **ESC-WRAP's case split with the refined image** (round m469B; `ArlEsc_m329A.split_m438B` on
     `ArlEscX_m469B`, through `ArlEscX_m469B.splitStop_m469B`): DEAD-RIGHT-F, the site case
@@ -1439,33 +1642,50 @@ theorem ArlEscX_m469B.split_m469B {v : Value} {P : PathElems} {A : BC.LftSet} {t
       v.HardFreeAlong_m404B (P₁ ++ R)) ∨
     ArlEscSite_m438B D Δ Γ v P A t ∨
     ArlEscRes_m469B D Δ Γ v P A t := by
-  obtain ⟨P₁, P₂, N, A₁, t₁, rfl, hrN, hsN, hi, hreb, hrule⟩ := h
-  rcases ArlEscX_m469B.splitStop_m469B hP hrN hsN hi hreb hrule hrfx hnoAct with
-    hdr | hs | ⟨-, hat⟩ | hC | hRT
+  obtain ⟨P₁, P₂, N, A₁, t₁, rfl, hrN, hsN, hi, hgd, hreb, hrule⟩ := h
+  rcases ArlEscX_m469B.splitStop_m469B hP hrN hsN hi hgd hreb hrule hrfx hnoAct with
+    hdr | hs | ⟨-, hat⟩ | hC | hRT | ⟨-, hN⟩ | ⟨-, hH⟩
   · exact .inl hdr
   · exact .inr (.inl hs)
   · exact .inr (.inr (.inl hat))
   · exact .inr (.inr (.inr (.inl hC)))
-  · exact .inr (.inr (.inr (.inr hRT)))
+  · exact .inr (.inr (.inr (.inr (.inl hRT))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inl hN)))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr hH)))))
 
 end Arl
 
-/-- Proof-only (round m469B): **the residue of RF-DESC after the refined descent** at a RightForget
-    site `N` read at `P` in the field `v` typed `v ≤ t` at `A` (`RfDescRes_m438B` narrowed): (a) the
-    field's own descent reaches `N` with an intact image and no live reservation above, but no live
-    mutable-loan layer of its target reached by target-side loan peels has an exact image whose
-    self-typed VML re-checks (`¬ RfLeafX_m404B`); (b) it stops strictly above `N` at ESC-WRAP's
-    (iii-C) (`ArlEscC_m469B`); (c) as `RfDescRes_m438B` (c) (`RfSiteRes_m438B`); or (d) a
-    reserved-loan / reserved-borrow type in the declared field type's image at a node of the path
-    (`Value.ResTyImg_m469B`). An exposed crossing above `N` is an activation site strictly above the
-    RightForget site (refuted by its outermost clause); m438B's (iii-H) and m404B's (i) above are
-    gone except through (d). -/
-def RfDescRes_m469B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (v : Value)
-    (P : PathElems) (A : BC.LftSet) (t : BC.Ty) (N : Value) : Prop :=
-  (∃ (t' : BC.Ty) (A' : BC.LftSet), BC.SubtypeTF D Δ Γ A' N.toBC t' ∧ WDImgI_m469B D v t P t' ∧
-    v.ResFreeAbove_m469B P ∧
-    (∀ u v', BC.SubtypeTF D Δ Γ A' u.toBC t' → Write v P u v' → BC.SubtypeTF D Δ Γ A v'.toBC t) ∧
-    ¬ RfLeafX_m404B D Δ Γ v t P N A' t') ∨
-  ArlEscC_m469B D Δ Γ v P A t ∨ RfSiteRes_m438B D Δ Γ v P A t N ∨ Value.ResTyImg_m469B D v t P
+/-- Proof-only (round m501B, P-SR): **`RfSiteRes_m438B` with its first disjunct only** — a forgetting
+    stop `N` at `P₁` whose transparent path `R` reaches the RightForget node `M`, no DEAD-RIGHT-F below
+    it, and the stop's forgettability NOT reaching `M` inside an indirection (`¬ Value.ForgIn_m438B`).
+    (`RfSiteRes_m438B`'s second disjunct, no live mutable-loan image at the site, is the
+    reserved-type residue `Value.ResTyImg_m469B` by `Value.noSiteMutRes_m499I`.) -/
+def RfSiteResF_m501B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (v : Value)
+    (P : PathElems) (A : BC.LftSet) (t : BC.Ty) (M : Value) : Prop :=
+  ∃ (P₁ R : PathElems) (N : Value) (A₁ : BC.LftSet) (t₁ : BC.Ty),
+    P = P₁ ++ R ∧ Read v P₁ N ∧ BC.Forgettable D Δ Γ A₁ false N.toBC ∧
+    (∀ N' : Value, BC.Forgettable D Δ Γ A₁ false N'.toBC →
+      BC.Compat D N'.toBC N.toBC → BC.SubtypeTF D Δ Γ A₁ N'.toBC t₁) ∧
+    (∀ u v', BC.SubtypeTF D Δ Γ A₁ u.toBC t₁ → Write v P₁ u v' →
+      BC.SubtypeTF D Δ Γ A v'.toBC t) ∧
+    N.FSpine_m404B R ∧ ¬ v.ForgMB_m438B P₁ N ∧ ¬ Value.ForgIn_m438B D Δ Γ N R M A₁
+
+/-- Proof-only (round m519A, IMG-CHAIN; `reports/bc3-wA-m519.md`): **RF-c(i) narrowed**
+    (`RfSiteResF_m501B` with a reason): the transparent path `R` from the forgetting stop to the
+    RightForget node `M` crosses a step that is not a value-level loan (a tuple component, a constructed
+    field, a conditional), or is empty (the stop is `M` itself), or the declared field type's image at
+    the site is a reserved type. Along a non-empty path of value-level loans with no reserved image the
+    stop is itself a realizable RightForget site strictly above `M` (`Cleanup/RfImg519.lean`), refuted
+    by the site's outermost clause. -/
+def RfSiteResL_m519A (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (v : Value)
+    (P : PathElems) (A : BC.LftSet) (t : BC.Ty) (M : Value) : Prop :=
+  ∃ (P₁ R : PathElems) (N : Value) (A₁ : BC.LftSet) (t₁ : BC.Ty),
+    P = P₁ ++ R ∧ Read v P₁ N ∧ BC.Forgettable D Δ Γ A₁ false N.toBC ∧
+    (∀ N' : Value, BC.Forgettable D Δ Γ A₁ false N'.toBC →
+      BC.Compat D N'.toBC N.toBC → BC.SubtypeTF D Δ Γ A₁ N'.toBC t₁) ∧
+    (∀ u v', BC.SubtypeTF D Δ Γ A₁ u.toBC t₁ → Write v P₁ u v' →
+      BC.SubtypeTF D Δ Γ A v'.toBC t) ∧
+    N.FSpine_m404B R ∧ ¬ v.ForgMB_m438B P₁ N ∧ ¬ Value.ForgIn_m438B D Δ Γ N R M A₁ ∧
+    ((¬ ∀ e ∈ R, e = .loan) ∨ R = [] ∨ Value.ResTyImg_m469B D v t P)
 
 end BorrowCheck.LLBCA

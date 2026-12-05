@@ -125,24 +125,28 @@ theorem Env.realStepKeeps_of_fksViewAll_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     Env.RealStepKeeps_m77B D Δ Γ :=
   fun Ω Ω' hI h => h.keepsEC_m77B hI (hfva Ω Ω' hI h)
 
-/-- The m72 obligation is the m77 one plus the unrestricted rewrites. -/
+/-- The m72 obligation is the m77 one plus the unrestricted rewrites. Round m493B: the m72
+    steps carry no R10.3 data, which the restricted classes ask (`hFF`; no caller). -/
 theorem Env.RealStepKeeps_m77B.toM72D_of_rewrite {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (h : Env.RealStepKeeps_m77B D Δ Γ)
     (hrw : ∀ Ω Ω' N u, Env.SimInvariantEC_m68D D Δ Γ [] Ω →
       Env.FoldFieldRewrite D Δ Γ N u Ω Ω' →
-      Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω') :
+      Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω')
+    (hFF : ∀ Ω Ω', Env.RealStepClass_m72D D Δ Γ Ω Ω' →
+      Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω') :
     Env.RealStepKeeps_m72D D Δ Γ := by
   intro Ω Ω' hI hs
+  have hF := hFF Ω Ω' hs
   cases hs with
-  | wrapEC h' => exact h Ω Ω' hI (.wrapEC h')
+  | wrapEC h' => exact h Ω Ω' hI (.wrapEC h' hF)
   | old h' =>
       cases h' with
-      | wrapV h'' => exact h Ω Ω' hI (.wrapV h'')
+      | wrapV h'' => exact h Ω Ω' hI (.wrapV h'' hF)
       | old h'' =>
           cases h'' with
-          | dr h₃ => exact h Ω Ω' hI (.dr h₃)
-          | dres h₃ => exact h Ω Ω' hI (.dres h₃)
-          | arl h₃ => exact h Ω Ω' hI (.arl h₃)
+          | dr h₃ => exact h Ω Ω' hI (.dr h₃ hF)
+          | dres h₃ => exact h Ω Ω' hI (.dres h₃ hF)
+          | arl h₃ => exact h Ω Ω' hI (.arl h₃ hF)
           | rewrite h₃ => exact hrw Ω Ω' _ _ hI h₃
 
 /-! ## The classes with the rewrite keeping the children -/
@@ -176,17 +180,20 @@ inductive Env.RealStepClass_m77B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCt
       (∀ x w, u ≠ .var x w) →
       Env.RealStepClass_m77B D Δ Γ Ω Ω'
 
-/-- The narrowed classes are restricted classes. -/
+/-- The narrowed classes are restricted classes, given the step's R10.3 data under R10.3
+    (round m493B: the restricted classes ask it, the narrowed ones do not carry it; no caller). -/
 theorem Env.RealStepClass_m77B.toM75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : Env.RealStepClass_m77B D Δ Γ Ω Ω') : Env.RealStepClass_m75D D Δ Γ Ω Ω' := by
+    (h : Env.RealStepClass_m77B D Δ Γ Ω Ω')
+    (hF : Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω') :
+    Env.RealStepClass_m75D D Δ Γ Ω Ω' := by
   cases h with
-  | dr h => exact .dr h
-  | dres h => exact .dres h
-  | arl h => exact .arl h
-  | wrapV h => exact .wrapV h
-  | wrapEC h => exact .wrapEC h
+  | dr h => exact .dr h hF
+  | dres h => exact .dres h hF
+  | arl h => exact .arl h hF
+  | wrapV h => exact .wrapV h hF
+  | wrapEC h => exact .wrapEC h hF
   | rewriteS h hxr hanc hkept hch hnt hfold hnv =>
-      exact .rewriteK h hxr hanc hkept (Value.MbFoldBack_m119D.same hch hnt hfold hnv)
+      exact .rewriteK h hxr hanc hkept (Value.MbFoldBack_m119D.same hch hnt hfold hnv) hF
 
 /-- **`fks_view_all` across every narrowed step, modulo `Env.FksVAChanged_m77B`**, from the
     source's `fks_view_all` (round m119D: an explicit hypothesis, no longer a field of the EC
@@ -221,11 +228,21 @@ theorem Env.RealStepClass_m77B.fksViewHid_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact h.fksViewHid_m119D hI hhid hanc' (Value.MbFoldBack_m119D.same hch hnt hfold hnv)
 
 /-- **Every narrowed REAL step keeps the EC `sim_inv`** (round m119D: no residue; before, modulo
-    `Env.FksVAChanged_m77B`). -/
+    `Env.FksVAChanged_m77B`). Round m493B: by cases on the narrowed class (the restricted classes
+    now ask the step's R10.3 data, which the narrowed ones do not carry). -/
 theorem Env.RealStepClass_m77B.keepsEC_m77B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω) (h : Env.RealStepClass_m77B D Δ Γ Ω Ω') :
-    Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' :=
-  h.toM75D.keepsEC_m77B hI (h.fksViewHid_m119D hI)
+    Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' := by
+  have hfva := h.fksViewHid_m119D hI
+  cases h with
+  | dr h =>
+      obtain ⟨hr, hI', hrel, -⟩ := h.keepsEC_m77B hI hfva
+      exact ⟨hr, hI', hrel⟩
+  | dres h => exact h.keepsEC_m75D hI hfva
+  | arl h => exact h.keepsEC_m75D hI hfva
+  | wrapV h => exact Env.FoldWrapVStepM.keepsEC_m77B hI h hfva
+  | wrapEC h => exact h.keepsEC_m77B hI hfva
+  | rewriteS h hxr hanc hkept _ _ _ _ => exact h.keepsEC_m75D hI hxr hanc hkept hfva
 
 /-- Proof-only (round m77B): **what each narrowed REAL step owes the pass**. -/
 def Env.RealStepKeepsS_m77B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Prop :=

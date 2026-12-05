@@ -313,7 +313,7 @@ theorem fold_pass_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A :
   have hout := Env.outFrames_update_of_lt Ω _ out hcur
   exact ⟨⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc], hfr,
     fun _ _ _ hL _ _ _ => (Env.FoldPassCarry.of_outFrames_eq hout hhid (fun q => by rw [hanc])).toX hL,
-    .single_move ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc], hfr⟩ (.cur hout)⟩,
+    .single_move ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc], hfr⟩ (.cur hout), Env.ffOrBS_m533B hinv'⟩,
     Env.openMbCount_update_eq hget hlt⟩
 
 end BorrowCheck.LLBCA

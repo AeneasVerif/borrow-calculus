@@ -62,7 +62,7 @@ theorem Env.descRowDR0_m74D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat
     (hcomp : BC.Compat D (.mutBorrow α τ_p w.toBC) (.mutBorrow β τ'_p τ'_c))
     (hreb : ∀ σ', BC.Ty.LoanReplaceFP F.fld.toBC R' (.mutBorrow α τ_p w.toBC)
       (.mutBorrow β τ'_p τ'_c) σ' →
-      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) :
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk) :
     Env.RowAt_m73D D Δ Γ Ω := by
   refine ⟨i, F.hcur, .inl (.inl ⟨_, F.x, F.root, F.Q₀, F.T, F.n, F.αs, F.θ₀, F.τs, F.vs, F.ηs,
     F.φ, F.k, F.hk, R, R', ℓ, α₀, α, τ_p_0, τ_p, w, β, τ'_p, τ'_c, Αn, rfl, F.hget, F.hQ, F.hrK,
@@ -86,7 +86,7 @@ theorem Env.descRowDR0B_m82A {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : E
     (hcomp : BC.Compat D (.mutBorrow α τ_p w.toBC) (.mutBorrow β τ'_p τ'_c))
     (hreb : ∀ σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' (.mutBorrow α τ_p w.toBC)
       (.mutBorrow β τ'_p τ'_c) σ' →
-      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) :
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk) :
     Env.GoalB_m82A b D Δ Γ Ω := by
   cases b with
   | false => exact Env.descRowDR0_m74D F hpath hread hβ hτw hτv hfB hcomp hreb
@@ -107,7 +107,7 @@ def Env.DRModeB_m82A (b : Bool) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx
   ∀ T σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' V.toBC T σ' →
     BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' false T → T.WellFormed D Δ.toBC →
     T.shape = V.toBC.shape →
-    BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk
+    BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk
 
 namespace Env.DRModeB_m82A
 
@@ -851,11 +851,13 @@ theorem Env.descRowDRes_m74D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Na
     (hr : Env.ResLeftReady_m74D D Δ Γ Ω N t Αn) : Env.RowAt_m73D D Δ Γ Ω := by
   obtain ⟨hpath, hread, -, -, -, hreb, -⟩ := hst
   obtain ⟨ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs_l, e, rfl, hsC, hwm, hcl, hf, hX⟩ := hr
-  obtain ⟨out, hstep⟩ := Env.FoldResFlipStep.of_loanPath_m70D hs.1 hs.2.1 F.hcur F.hget F.hQ
-    F.hrK F.hk hpath hread hsC hwm hcl hf (fun σ' hrep T_d' hT' hk'' => by
+  obtain ⟨out, hstep, hw⟩ := Env.FoldResFlipStep.of_activationRebuildW_m493B hs.1 hs.2.1 F.hcur
+    F.hget F.hQ F.hrK F.hk hpath.loanSpine hread hsC hwm hcl hf (fun T_d' hT' hk'' f' hwP => by
       cases F.hT.unique hT'
-      exact (hreb _ σ' hrep hX).toSubtype)
-  exact ⟨i, F.hcur, .inl (.inr (.inr (.inr (.inl ⟨_, hstep, hstep.realLt_m70D⟩))))⟩
+      exact (F.upTF_m490B (hreb _ _ (hpath.write_toBC hread hwP) hX)).toSubtype)
+  exact ⟨i, F.hcur, .inl (.inr (.inr (.inr (.inl ⟨_, hstep, hstep.realLt_m70D, fun hff =>
+    F.stepFF_m493B (b := false) hpath hread hw rfl (fun hN => by simpa only [Value.FFAR] using hN)
+      (fun σ' hrep => (hreb _ σ' hrep hX).toSubtype) hff⟩))))⟩
 
 /-- **A live reservation whose relation is a chain ending in Activate at an empty filtered index
     has a row** (round m74D; crates R1, R2). -/

@@ -1943,6 +1943,34 @@ theorem Value.MbCorr.arbRaise_m428B {a β : Option Lifetime} {τ_p τ_p' τ_f : 
     (fun e => by cases e <;> rfl) (fun _ _ _ _ _ _ h => by cases h)
     (fun _ _ _ _ _ _ _ _ h => by cases h)
 
+/-- The mutable borrows of an activated reserved borrow with re-chosen stored types (current and
+    future) correspond to the old ones (round m543A: `Value.MbCorr.arbRaise_m428B` with the future
+    re-chosen too). -/
+theorem Value.MbCorr.arbRaiseF_m543A {a β : Option Lifetime} {τ_p τ_p' τ_f τ_f' : BC.Ty}
+    {c c' : Value} {Pf : PathElems} (hc : Value.MbCorr c c' Pf) :
+    Value.MbCorr (.activatedResBorrow a τ_p β τ_f c) (.activatedResBorrow a τ_p' β τ_f' c')
+      (.loan :: Pf) :=
+  Value.MbCorr.congrRight_m428B (v₁ := .activatedResBorrow a τ_p β τ_f c')
+    (Value.MbCorr.write (.activatedResBorrow rfl rfl rfl (.base rfl rfl))
+      (Read.cons_iff.mpr ⟨c, rfl, .base rfl rfl⟩) hc rfl)
+    (fun e => by cases e with | var | deref | loan | bot | cycle | field | ifThenElse => rfl)
+    (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ h => by cases h)
+
+/-- **The mutable borrows of a reservation leaf of a raise chain** (round m543A) are those of the
+    reservation it replaces: a VML has it as its only child (at `loan`), a DEMOTE has its
+    children. -/
+theorem Value.MbCorr.arbLeafA_m543A {d C : Value} (h : Value.ArbLeafAOf_m543A d C) :
+    Value.MbCorr C d [] := by
+  rcases h with ⟨ρ, τ_N, rfl, -⟩ | ⟨ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, rfl, rfl⟩
+  · exact Value.MbCorr.leaf (e₀ := .loan) rfl
+      (fun e' x h => by
+        cases e' with
+        | loan => rfl
+        | var | deref | bot | cycle | field | ifThenElse => simp [Value.childAt] at h)
+      (fun _ _ _ _ _ _ h => by cases h)
+  · exact Value.MbCorr.sameChildren (fun e => Value.childAt_dresKept_m339A (α := α) (vis := vis) e)
+      (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ h => by cases h)
+
 /-! ### RAISE-DR (round m391A, R-DR1; port of m385I / m387C's scratch; round m428B: activated
     reserved borrows in the chain) -/
 
@@ -1987,6 +2015,13 @@ theorem subtype (hD : D.WellFormed) (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C
       refine .activatedResBorrow rfl rfl hres ?_ hre
       exact Subtype.write_spine hD _ hR (fun h => absurd h Bool.false_ne_true) hwfc hrK₁ hwR
         hΛc fun Λ' hΛ' => ih Λ' ((Read.loanSet_subset hrK₁).trans (hΛc.trans hΛ'))
+  | arbLeafA hres _ _ hwfK hP hrN _ hwP hsub _ hwfK' =>
+      intro Λ hΛ
+      obtain ⟨-, hwfc, -⟩ := hwfK
+      obtain ⟨-, -, hre⟩ := hwfK'
+      refine .activatedResBorrow rfl rfl hres ?_ hre
+      exact Subtype.write_spine hD _ hP (fun h => absurd h Bool.false_ne_true) hwfc hrN hwP
+        (by simpa [Value.loanSet, Value.loans] using hΛ) fun Λ' _ => hsub Λ'
 
 /-- **RAISE-DR keeps the unreserved loans.** -/
 theorem resKept (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) : K.ResKept K' := by
@@ -2005,35 +2040,16 @@ theorem resKept (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) : K.ResKept K' := 
       have hc := Write.resKept_of_kept hwR hrK₁ ih
       intro r hr
       simpa [Value.resFalseLoans] using hc r (by simpa [Value.resFalseLoans] using hr)
+  | arbLeafA _ _ _ _ _ hrN hleaf hwP =>
+      have hc := Write.resKept_of_kept hwP hrN
+        (hleaf.actLeaf (D := D) (Δ := Δ) (Γh := Γ)).resKept
+      intro r hr
+      simpa [Value.resFalseLoans] using hc r (by simpa [Value.resFalseLoans] using hr)
 
-/-- **The walk tree of RAISE-DR**: the DMB is a fresh forgettability-source endpoint (child at
-    `bot`) with no hard initial lifetime; a raised fold or activated reserved borrow is a `node`. -/
-theorem walkTreeF {G : Lifetime → Prop} (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) :
-    Nonempty {t : Value.WalkTreeF (fun u => ∀ a ∈ u.hardInitLfts, G a) K K' // t.SpineGoodF P} := by
-  induction h with
-  | @leafDR _ _ _ _ _ _ _ _ _ _ _ _ hk _ _ C β τ'_p τ'_c _ _ _ _ hP hrN hwP =>
-      have hleaf : Nonempty {t : Value.WalkTreeF (fun u => ∀ a ∈ u.hardInitLfts, G a) C
-          (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some C)) // t.SpineGoodF []} :=
-        ⟨⟨.stopFresh (.inr ⟨.bot, _, rfl⟩) (fun a ha => by simp [Value.hardInitLfts] at ha),
-          fun _ _ hcr _ => nomatch hcr⟩⟩
-      obtain ⟨t⟩ := Value.walkTree_writeAt_spineS hleaf _ hP hrN hwP
-      rw [List.append_nil] at t
-      exact Value.walkTree_raise (List.getElem?_eq_getElem hk) t
-  | step hk _ _ _ _ hR hrK₁ _ hwR _ ih =>
-      obtain ⟨t₁⟩ := ih
-      obtain ⟨t⟩ := Value.walkTree_writeAt_spineS ⟨t₁⟩ _ hR hrK₁ hwR
-      exact Value.walkTree_raise (List.getElem?_eq_getElem hk) t
-  | @arbLeaf _ _ _ _ _ _ _ _ C _ β' τ'_p τ'_c _ _ _ hP hrN hwP =>
-      have hleaf : Nonempty {t : Value.WalkTreeF (fun u => ∀ a ∈ u.hardInitLfts, G a) C
-          (.deadMutBorrow β' τ'_p τ'_p τ'_c τ'_c (some C)) // t.SpineGoodF []} :=
-        ⟨⟨.stopFresh (.inr ⟨.bot, _, rfl⟩) (fun a ha => by simp [Value.hardInitLfts] at ha),
-          fun _ _ hcr _ => nomatch hcr⟩⟩
-      obtain ⟨t⟩ := Value.walkTree_writeAt_spineS hleaf _ hP hrN hwP
-      rw [List.append_nil] at t
-      exact Value.walkTree_arbRaise_m428B ⟨t⟩
-  | arbStep _ _ _ hR hrK₁ _ hwR _ ih =>
-      obtain ⟨t₁⟩ := ih
-      exact Value.walkTree_arbRaise_m428B (Value.walkTree_writeAt_spineS ⟨t₁⟩ _ hR hrK₁ hwR)
+/- Round m543A: the RAISE-DR walk tree `Value.RaiseDR_m385I.walkTreeF` (round m391A) is DELETED: it
+   had no reader since round m428B (the carry is the anchor-generic `Env.anchorRewrite_carryCur_m428B`),
+   and it is false for `arbLeafA`'s VML leaf, a fresh endpoint whose hard initial lifetime `ρ` an
+   arbitrary guard `G` need not accept. -/
 
 /-- **The mutable borrows of RAISE-DR** correspond to those of the source. -/
 theorem mbCorr (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) : Value.MbCorr K K' P := by
@@ -2058,6 +2074,9 @@ theorem mbCorr (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) : Value.MbCorr K K'
           (fun _ _ _ _ _ _ h => by cases h)) (List.append_nil _).symm)
   | arbStep _ _ _ _ hrK₁ _ hwR _ ih =>
       exact Value.MbCorr.arbRaise_m428B (Value.MbCorr.write hwR hrK₁ ih rfl)
+  | arbLeafA _ _ _ _ _ hrN hleaf hwP =>
+      exact Value.MbCorr.arbRaiseF_m543A (Value.MbCorr.write hwP hrN (Value.MbCorr.arbLeafA_m543A hleaf)
+        (List.append_nil _).symm)
 
 end Value.RaiseDR_m385I
 
@@ -2157,17 +2176,147 @@ theorem Env.FrozenKillStepsPreWrap.chainAtG_m428B {Δ : TyVarCtx} {Γ : BC.LftCt
       rw [hto']
       exact ht
 
+/-! ### Round m605B: the FF-NORM step kind (`Env.PostWalkStepFF_m605B`) — writes and the carry -/
+
+/-- **A mutable borrow after a fold-field rewrite, back in the source** (round m605B; m590A's
+    `EnvWrite.ffNorm_mb_back_m590A` at any hidden list and anchor): strictly below the written fold
+    it is a borrow of the old fields at the same position with the same header whose content
+    typings transfer (`Value.LeafRel_m531A` of the fields); elsewhere it is the source's, its content
+    keeping its BC view (the fold keeps its BC view). -/
+theorem EnvWrite.ffH_mbBack_m605B {Δ : TyVarCtx} {Γh : BC.LftCtx} {E E' : Env} {π : Path}
+    {T : String} {n : Nat} {hd : Option AdtHeader} {τs : List BC.Ty} {vs vs' : List Value}
+    {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    (hh : Value.LeafRel_m531A D Δ Γh (.tuple vs) (.tuple vs'))
+    (hr : EnvRead E π (.adt T n false hd τs vs ηs ζ φ))
+    (hw : EnvWrite E π (.adt T n false hd τs vs' ηs ζ φ) E')
+    {q : Path} {ℓ' : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p' : BC.Ty}
+    {w' : Value} (hx : EnvRead E' q (.mutBorrow ℓ' α₀ α τ_p_0 τ_p' w')) :
+    (∃ (e : PathElem) (R' : PathElems), q = π ++ (e :: R') ∧ ∃ w₀,
+      EnvRead E (π ++ (e :: R')) (.mutBorrow ℓ' α₀ α τ_p_0 τ_p' w₀) ∧
+      ∀ (o : Option Lifetime) (τ : BC.Ty), (HasType D Δ Γh ∅ w₀ τ → HasType D Δ Γh ∅ w' τ) ∧
+        (HasType D Δ (Γh.killOpt o) ∅ w₀ τ → HasType D Δ (Γh.killOpt o) ∅ w' τ)) ∨
+    ((∀ (e : PathElem) (S : PathElems), q ≠ π ++ (e :: S)) ∧
+      ∃ w, EnvRead E q (.mutBorrow ℓ' α₀ α τ_p_0 τ_p' w) ∧ w'.toBC = w.toBC) := by
+  rcases EnvWrite.read_cases hw hx with ⟨hd', hrE⟩ | ⟨S, rfl, hS⟩ |
+    ⟨S, hπ, hne, old, hold, hwo⟩
+  · refine .inr ⟨fun e S hq => hd'.1 ?_, w', hrE, rfl⟩
+    subst hq
+    exact ⟨rfl, List.prefix_append _ _⟩
+  · cases S with
+    | nil => cases hS.det (.base rfl rfl)
+    | cons e R' =>
+        obtain ⟨w₀, hw₀, htr⟩ := hh.mb (e :: R') ℓ' α₀ α τ_p_0 τ_p' w'
+          (Value.read_adt_tuple_m605B.mp hS)
+        refine .inl ⟨e, R', rfl, w₀, ?_, htr⟩
+        obtain ⟨p, P⟩ := π
+        exact EnvRead.append hr (Value.read_adt_tuple_m605B.mpr hw₀)
+  · obtain ⟨p, P⟩ := π
+    obtain ⟨w, rfl, hto'⟩ := Env.contentAbove_toBC hr Value.toBC_adtFolded_m605B hπ hne hold hwo
+    exact .inr ⟨fun e S hq => Path.not_below_of_prefix_pwc hπ e S hq, w, hold, hto'⟩
+
+/-- **A fold hiding a chain above a position strictly below the written fold is kept** (round
+    m605B; m590A's `EnvWrite.ffNorm_hidingChain_fwd_m590A` at any hidden list and anchor): the
+    written fold keeps its hidden list, the folds below it hiding a lifetime are kept by the fields'
+    interface (`Value.LeafRel_m531A.hide`), the folds above it by the write's spine. -/
+theorem EnvWrite.ffH_hidingChain_fwd_m605B {Δ : TyVarCtx} {Γh : BC.LftCtx} {E E' : Env}
+    {π : Path} {T : String} {n : Nat} {hd : Option AdtHeader} {τs : List BC.Ty}
+    {vs vs' : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    (hh : Value.LeafRel_m531A D Δ Γh (.tuple vs) (.tuple vs'))
+    (hr : EnvRead E π (.adt T n false hd τs vs ηs ζ φ))
+    (hw : EnvWrite E π (.adt T n false hd τs vs' ηs ζ φ) E')
+    (hch : ∀ a, Env.chain E a = Env.chain E' a) {e : PathElem} {R' : PathElems} {α₀ : Lifetime}
+    (hi : E.InsideFoldedHidingChain (π ++ (e :: R')) α₀) :
+    E'.InsideFoldedHidingChain (π ++ (e :: R')) α₀ := by
+  obtain ⟨b, v, hb, hin⟩ := Env.insideFoldedHidingChain_iff_value.mp hi
+  obtain ⟨hl, hwv, rfl⟩ := hw
+  rename_i root out
+  have hl' : E.lookup π.pos = some v := by
+    change E.bindings[π.pos]? = _ at hb
+    simp [Env.lookup, hb]
+  obtain rfl := Option.some.inj (hl'.symm.trans hl)
+  have hrd : Read v π.projs (.adt T n false hd τs vs ηs ζ φ) := by
+    cases hr with
+    | base hl₂ hr₂ =>
+        rw [hl] at hl₂
+        cases hl₂
+        exact hr₂
+  have hin' : out.InsideFoldedHidingIn α₀ (Env.chain E α₀) (π.projs ++ e :: R') := by
+    refine Value.InsideFoldedHidingIn.back_ext_m119D hwv hrd (fun hK => ?_) hin
+    obtain ⟨Q_f, e₁, S, Tau, n₁, αs₁, τs₁, υs₁, ηs₁, ζ₁, φ₁, hQ, hrf, hη⟩ := hK
+    cases Q_f with
+    | nil =>
+        /- the written fold itself hides: the same hiding after the rewrite -/
+        cases hrf.det (.base rfl rfl)
+        exact ⟨[], e₁, S, T, n, hd, τs, vs', ηs, ζ, φ, hQ, .base rfl rfl, hη⟩
+    | cons e₂ Q_f =>
+        have hne : ηs₁ ≠ [] := by
+          rintro rfl
+          rcases hη with hη | ⟨η, hη, -⟩
+          · cases hη
+          · cases hη
+        exact ⟨e₂ :: Q_f, e₁, S, Tau, n₁, αs₁, τs₁, υs₁, ηs₁, ζ₁, φ₁, hQ,
+          Value.read_adt_tuple_m605B.mpr (hh.hide (e₂ :: Q_f) Tau n₁ αs₁ τs₁ υs₁ ηs₁ ζ₁ φ₁
+            (Value.read_adt_tuple_m605B.mp hrf) hne), hη⟩
+  refine Env.insideFoldedHidingChain_iff_value.mpr ⟨b, out, ?_, ?_⟩
+  · change (E.update π.pos out).bindings[π.pos]? = _
+    rw [Env.bindings_update E π.pos out hb]
+    exact List.getElem?_set_self (List.getElem?_eq_some_iff.mp hb).1
+  · rw [← hch α₀]
+    exact hin'
+
+/-- **The pre-wrap `frozen_kill_steps` across a fold-field rewrite** (round m605B, FF-NORM): a borrow
+    strictly below the written fold is one of the old fields at the same position whose content
+    typings transfer (`EnvWrite.ffH_mbBack_m605B`), not visible, with its folds hiding a chain kept
+    (`EnvWrite.ffH_hidingChain_fwd_m605B`); a borrow elsewhere is the source's at a kept position,
+    its content keeping its BC view. -/
+theorem Env.FrozenKillStepsPreWrap.ffWrite_m605B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {π : Path} {T : String} {n : Nat} {hd : Option AdtHeader} {τs : List BC.Ty}
+    {vs vs' : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
+    (hlr : Value.LeafRel_m531A D Δ (Env.hctx Γ Ω) (.tuple vs) (.tuple vs'))
+    (hr : EnvRead Ω π (.adt T n false hd τs vs ηs ζ φ))
+    (hw : EnvWrite Ω π (.adt T n false hd τs vs' ηs ζ φ) Ω')
+    (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) :
+    Env.FrozenKillStepsPreWrap D Δ Γ Ω' := by
+  obtain ⟨hlen, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hh ha
+  have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
+    Env.hctx_congr (fun a => by rw [hh]) fun q => by rw [ha]
+  rintro q ℓ α₀ α τ_p_0 τ_p w' ⟨hx, hnv, hc, hex⟩
+  rw [hK]
+  rcases EnvWrite.ffH_mbBack_m605B hlr hr hw hx with ⟨e, R', rfl, w₀, hx₀, htr⟩ |
+    ⟨hq, w₀, hx₀, hto⟩
+  · obtain ⟨p, P⟩ := π
+    have hnv₀ : ¬ Ω.VisiblePath ((⟨p, P⟩ : Path) ++ (e :: R')) :=
+      Env.not_visiblePath_below_m428B hr Value.visibleChildAt_fold_m605B e R'
+    have hex₀ : ¬ Ω.InsideFoldedHidingChain ((⟨p, P⟩ : Path) ++ (e :: R')) α₀ := fun hi =>
+      hex (EnvWrite.ffH_hidingChain_fwd_m605B hlr hr hw hch hi)
+    obtain ⟨hl, hkl⟩ := hfks _ ℓ α₀ α τ_p_0 τ_p w₀
+      ⟨hx₀, hnv₀, Env.wrapAt_subject hh hP' hlen rfl hc, hex₀⟩
+    exact ⟨fun h0 => (htr none τ_p).1 (hl h0), fun h0 => (htr (some α₀) τ_p).2 (hkl h0)⟩
+  · have hnv₀ : ¬ Ω.VisiblePath q := fun hv => hnv ((EnvWrite.visiblePath_iff hw q hq).mpr hv)
+    have hex₀ : ¬ Ω.InsideFoldedHidingChain q α₀ := fun hi =>
+      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη)
+        (fun β hb => (EnvWrite.insideFoldedHiding_iff hw q hq).mpr hb) hi)
+    obtain ⟨hl, hkl⟩ := hfks q ℓ α₀ α τ_p_0 τ_p w₀
+      ⟨hx₀, hnv₀, Env.wrapAt_subject hh hP' hlen rfl hc, hex₀⟩
+    refine ⟨fun h0 => ?_, fun h0 => ?_⟩
+    · have ht := hl h0
+      unfold HasType at ht ⊢
+      rw [hto]
+      exact ht
+    · have ht := hkl h0
+      unfold HasType at ht ⊢
+      rw [hto]
+      exact ht
+
 variable {Δ : TyVarCtx} in
-/-- **The carry of a current-frame rewrite of a walk anchor keeping its BC view** (the
-    anchor-generic core of `Env.fieldRewrite_carryOAt_m140D` + `Env.fieldWalk_carryG_m139A` at a
-    current-frame binding: the anchor `K` at the folded spine `Q`, a node without visible
-    children — a fold or an activated reserved borrow —, rewritten into `K'` with the same BC
-    view by an LLBCα subtyping at its index; its facts: well formed, validity, anchors,
-    unreserved loans, the correspondence of its mutable borrows, the crossing fact of the walk
-    gate). Used by the restated RAISE-DR kind (round m428B). -/
-theorem Env.anchorRewrite_carryCur_m428B {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
-    {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω) (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
-    {i : Nat} {x : String} {root out : Value} {Q P : PathElems} {K K' : Value}
+/-- **The carry of a current-frame rewrite of a walk anchor keeping its BC view, the pre-wrap FKS of
+    the target given** (round m605B: the core of `Env.anchorRewrite_carryCur_m428B`, whose FKS half is
+    `Env.FrozenKillStepsPreWrap.chainAtG_m428B` from the mutable-borrow correspondence; FF-NORM's is
+    `Env.FrozenKillStepsPreWrap.ffWrite_m605B` from the fields' interface). -/
+theorem Env.anchorRewrite_carryCurF_m605B {Γ : BC.LftCtx} {Ω : Env}
+    (hinv : Env.SimInvariantCore D Δ Γ Ω)
+    {i : Nat} {x : String} {root out : Value} {Q : PathElems} {K K' : Value}
     (hget : Ω.bindings[i]? = some (.named x, root)) (hcur : i < Ω.curFrame.bindings.length)
     (hQ : root.FoldedSpineAlong Q) (hrK : Read root Q K) (hwK : Write root Q K' out)
     (hto : K'.toBC = K.toBC)
@@ -2175,11 +2324,10 @@ theorem Env.anchorRewrite_carryCur_m428B {Γ : BC.LftCtx} {Tr : Nat → Lifetime
       Subtype D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) Λ K K')
     (hwfK' : K'.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
     (half : K.AllValidLifetimes (Env.hctx Γ Ω) → K'.AllValidLifetimes (Env.hctx Γ Ω))
-    (hanc : ∀ {Γa : BC.LftCtx}, (K.AnchorsDead Γa → K'.AnchorsDead Γa) ∧
-      (K.AnchorsContained Γa → K'.AnchorsContained Γa))
-    (hres : K.ResKept K') (hmc : Value.MbCorr K K' P)
-    (hcr : Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q) K K' P)
-    (hKv : ∀ e, K.visibleChildAt e = none) (hKv' : ∀ e, K'.visibleChildAt e = none)
+    (hanc : K.ACKept K') (hres : K.ResKept K')
+    (hfks' : (Ω.update i out).hidden = Ω.hidden → (Ω.update i out).anchors = Ω.anchors →
+      Env.FrozenKillStepsPreWrap D Δ Γ (Ω.update i out))
+    (hKv' : ∀ e, K'.visibleChildAt e = none)
     (hKmb : ∀ ℓ α₀ α τ_p_0 τ_p w, K' ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
     (hctK : K.IsContentContainer) (hctK' : K'.IsContentContainer) :
     Env.PostWalkCarry D Δ Γ Ω (Ω.update i out) := by
@@ -2205,7 +2353,7 @@ theorem Env.anchorRewrite_carryCur_m428B {Γ : BC.LftCtx} {Tr : Nat → Lifetime
   obtain ⟨hmbOut, hsbOut⟩ := hs.linked (hwf.mutBorrowLinked_hctx_of_envRead hrootRead)
     (hwf.sharedBorrowLinked_hctx_of_envRead hrootRead)
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs halOut hwfOut hmbOut hsbOut
-    (Value.ACKept.of_anchors (hwK.anchors_of_anchors hrK hanc))
+    (hwK.acKept hrK hQ.bot_not_mem hanc)
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
   have hr : Reorg D Δ Γ Ω Γ (Ω.update i out) :=
     Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
@@ -2223,16 +2371,128 @@ theorem Env.anchorRewrite_carryCur_m428B {Γ : BC.LftCtx} {Tr : Nat → Lifetime
       (fun a => by rw [hh]) hK
   have hf := Env.RetargetFacts.updateAny hinv.hiddenWf hget hb hh hto' hin'
     (Write.resKept_of_kept hwK hrK hres) horc (fun hge => absurd hcur (Nat.not_lt.mpr hge))
-  refine ⟨hr, hf.simInvariantCore hinv,
-    hfks.chainAtG_m428B hrE hKv hwE hto hmc hK hh ha
-      (fun P₁' P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂ hS =>
-        hcr P₁' P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂ (.inr (.inr (.inl hS)))),
+  refine ⟨hr, hf.simInvariantCore hinv, hfks' hh ha,
     Env.toBC_update_of_toBC hl hto', hh, ha,
     fun Γ₀ hvf => hvf.write_samePayloads hrE hwE (fun hm => hQ.var_not_mem hm)
       (Call.subtype_varPayloads hsubK),
     fun hpre => hpre.chainAt hrE hwE hto hKv' hKmb hK hh ha, ?_⟩
   rw [hof]
   exact Call.FrameTransport.refl _
+
+namespace Env.PostWalkStepFF_m605B
+
+variable {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+
+/-- **FF-NORM is a legal walk step: the carry** (round m605B; `Env.anchorRewrite_carryCurF_m605B` with
+    the step's facts — the Reorg-Subtype of the fold, its well-formedness and validity, the anchors and
+    unreserved loans kept by the fields' interface — and the pre-wrap FKS across the fold-field
+    rewrite, `Env.FrozenKillStepsPreWrap.ffWrite_m605B`). -/
+theorem carry (hinv : Env.SimInvariantCore D Δ Γ Ω) (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
+    (h : Env.PostWalkStepFF_m605B D Δ Γ Ω Ω') : Env.PostWalkCarry D Δ Γ Ω Ω' := by
+  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, φ, hget, hcur, hQ, hrK, hwK, -, -,
+    hlr, hsub, -, hwfK', half, -, rfl⟩ := h
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hrE : EnvRead Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) := .base hl hrK
+  have hwE : EnvWrite Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs vs' ηs none φ)
+      (Ω.update i out) := .base hl hwK rfl
+  have hanc : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).ACKept
+      (.adt T n false (some (αs, θ₀)) τs vs' ηs none φ) := fun {Γa} hd => by
+    have ha := hlr.anchors Γa
+    simp only [Value.AnchorsDead, Value.AnchorsContained] at ha hd ⊢
+    exact ⟨⟨hd.1, ha.1 hd.2⟩, ha.2⟩
+  have hres : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).ResKept
+      (.adt T n false (some (αs, θ₀)) τs vs' ηs none φ) := fun r hr => by
+    have h' := hlr.res r (by simpa [Value.resFalseLoans] using hr)
+    simpa [Value.resFalseLoans] using h'
+  exact Env.anchorRewrite_carryCurF_m605B hinv hget hcur hQ hrK hwK Value.toBC_adtFolded_m605B
+    (fun Λ _ => hsub Λ) hwfK' half hanc hres
+    (fun hh ha => hfks.ffWrite_m605B hlr hrE hwE hh ha)
+    Value.visibleChildAt_fold_m605B (fun _ _ _ _ _ _ he => by cases he) trivial trivial
+
+end Env.PostWalkStepFF_m605B
+
+variable {Δ : TyVarCtx} in
+/-- **F‴ₕ across a fold-field rewrite** (round m605B, FF-NORM; the twin of
+    `Env.FrozenKillStepsPreWrap.ffWrite_m605B`): a borrow strictly below the written fold is one of the
+    old fields at the same position whose content typings in the kills transfer, not visible, its folds
+    hiding a chain kept; a borrow elsewhere is the source's, its content keeping its BC view. -/
+theorem Env.FksViewHidUnprot_m112D.ffWrite_m605B {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {π : Path} {T : String} {n : Nat} {hd : Option AdtHeader} {τs : List BC.Ty}
+    {vs vs' : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω)
+    (hlr : Value.LeafRel_m531A D Δ (Env.hctx Γ Ω) (.tuple vs) (.tuple vs'))
+    (hr : EnvRead Ω π (.adt T n false hd τs vs ηs ζ φ))
+    (hw : EnvWrite Ω π (.adt T n false hd τs vs' ηs ζ φ) Ω')
+    (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) :
+    Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
+  obtain ⟨-, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hw hh ha
+  have hK : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
+    Env.hctx_congr (fun a => by rw [hh]) fun q => by rw [ha]
+  intro q ℓ α₀ a τ_p_0 τ_p w' hx hnv hh' hnp hne hex
+  rw [hK]
+  have hh₀ : α₀ ∈ Ω.hidden.toFinset := by rwa [hh] at hh'
+  have hnp₀ : α₀ ∉ Env.prot Γ Ω := by rwa [hP'] at hnp
+  rcases EnvWrite.ffH_mbBack_m605B hlr hr hw hx with ⟨e, R', rfl, w₀, hx₀, htr⟩ |
+    ⟨hq, w₀, hx₀, hto⟩
+  · obtain ⟨p, P⟩ := π
+    have hnv₀ : ¬ Ω.VisiblePath ((⟨p, P⟩ : Path) ++ (e :: R')) :=
+      Env.not_visiblePath_below_m428B hr Value.visibleChildAt_fold_m605B e R'
+    have hex₀ : ¬ Ω.InsideFoldedHidingChain ((⟨p, P⟩ : Path) ++ (e :: R')) α₀ := fun hi =>
+      hex (EnvWrite.ffH_hidingChain_fwd_m605B hlr hr hw hch hi)
+    exact (htr (some a) τ_p).2 (hfv _ ℓ α₀ a τ_p_0 τ_p w₀ hx₀ hnv₀ hh₀ hnp₀ hne hex₀)
+  · have hnv₀ : ¬ Ω.VisiblePath q := fun hv => hnv ((EnvWrite.visiblePath_iff hw q hq).mpr hv)
+    have hex₀ : ¬ Ω.InsideFoldedHidingChain q α₀ := fun hi =>
+      hex (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη)
+        (fun β hb => (EnvWrite.insideFoldedHiding_iff hw q hq).mpr hb) hi)
+    have ht := hfv q ℓ α₀ a τ_p_0 τ_p w₀ hx₀ hnv₀ hh₀ hnp₀ hne hex₀
+    unfold HasType at ht ⊢
+    rw [hto]
+    exact ht
+
+/-- **F‴ₕ across FF-NORM** (round m605B). -/
+theorem Env.PostWalkStepFF_m605B.fvh_m605B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.PostWalkStepFF_m605B D Δ Γ Ω Ω') (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω)
+    (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) :
+    Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
+  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, φ, hget, -, -, hrK, hwK, -, -,
+    hlr, -, -, -, -, -, rfl⟩ := h
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  exact hfv.ffWrite_m605B hlr (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl) hh ha
+
+variable {Δ : TyVarCtx} in
+/-- **The carry of a current-frame rewrite of a walk anchor keeping its BC view** (the
+    anchor-generic core of `Env.fieldRewrite_carryOAt_m140D` + `Env.fieldWalk_carryG_m139A` at a
+    current-frame binding: the anchor `K` at the folded spine `Q`, a node without visible
+    children — a fold or an activated reserved borrow —, rewritten into `K'` with the same BC
+    view by an LLBCα subtyping at its index; its facts: well formed, validity, anchors,
+    unreserved loans, the correspondence of its mutable borrows, the crossing fact of the walk
+    gate). Used by the restated RAISE-DR kind (round m428B). -/
+theorem Env.anchorRewrite_carryCur_m428B {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
+    {Ω : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω) (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
+    {i : Nat} {x : String} {root out : Value} {Q P : PathElems} {K K' : Value}
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hcur : i < Ω.curFrame.bindings.length)
+    (hQ : root.FoldedSpineAlong Q) (hrK : Read root Q K) (hwK : Write root Q K' out)
+    (hto : K'.toBC = K.toBC)
+    (hsub : ∀ Λ, K.loanSet ⊆ Λ →
+      Subtype D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) Λ K K')
+    (hwfK' : K'.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
+    (half : K.AllValidLifetimes (Env.hctx Γ Ω) → K'.AllValidLifetimes (Env.hctx Γ Ω))
+    (hanc : K.ACKept K')
+    (hres : K.ResKept K') (hmc : Value.MbCorr K K' P)
+    (hcr : Value.WalkCrossTracked D Δ (Env.hctx Γ Ω) (Env.WalkGate D Γ Tr Ω i root Q) K K' P)
+    (hKv : ∀ e, K.visibleChildAt e = none) (hKv' : ∀ e, K'.visibleChildAt e = none)
+    (hKmb : ∀ ℓ α₀ α τ_p_0 τ_p w, K' ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
+    (hctK : K.IsContentContainer) (hctK' : K'.IsContentContainer) :
+    Env.PostWalkCarry D Δ Γ Ω (Ω.update i out) := by
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  have hrE : EnvRead Ω ⟨i, Q⟩ K := .base hl hrK
+  have hwE : EnvWrite Ω ⟨i, Q⟩ K' (Ω.update i out) := .base hl hwK rfl
+  exact Env.anchorRewrite_carryCurF_m605B hinv hget hcur hQ hrK hwK hto hsub hwfK' half hanc hres
+    (fun hh ha => hfks.chainAtG_m428B hrE hKv hwE hto hmc
+      (Env.hctx_congr (fun a => by rw [hh]) fun q => by rw [ha]) hh ha
+      (fun P₁' P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂ hS =>
+        hcr P₁' P₂ ℓ α₀ α τ_p_0 τ_p w w' hP h₁ h₂ (.inr (.inr (.inl hS)))))
+    hKv' hKmb hctK hctK'
 
 namespace Env.PostWalkStepRD_m385I
 
@@ -2269,17 +2529,20 @@ end Env.PostWalkStepRD_m385I
     wrap there (`Env.PostWalkStepA.carry`); a DEAD-RIGHT-F step (round m15) by
     `Env.FoldDeadRightAt.carry_m17w3`; an AWc step (round m332A; AWc since m423B) by
     `Env.PostWalkStepAWc_m419I.carry`; a RAISE-DR step (round m391A) by
-    `Env.PostWalkStepRD_m385I.carry`. -/
+    `Env.PostWalkStepRD_m385I.carry`; an FF-NORM step (round m605B) by
+    `Env.PostWalkStepFF_m605B.carry`. -/
 theorem Env.PostWalkStep.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
     {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω) (h : Env.PostWalkStep D Δ Γ Tr Ω Ω') :
     Env.PostWalkCarry D Δ Γ Ω Ω' := by
-  rcases h with h | ⟨i, hfd, hG⟩ | h | h | h
+  rcases h with h | ⟨i, hfd, hG⟩ | h | h | h | h
   rotate_left
   · exact hfd.carry_m17w3 hinv hfks hG
   · exact h.carry hinv hfks
   · exact h.carry hinv hfks
   · exact h.carry hinv hfks
+  · /- round m605B: FF-NORM -/
+    exact h.carry hinv hfks
   rcases h.kinds with hB | hV | hC | hR | hA
   · exact hB.carry hinv hfks
   · exact hV.carry hinv hfks

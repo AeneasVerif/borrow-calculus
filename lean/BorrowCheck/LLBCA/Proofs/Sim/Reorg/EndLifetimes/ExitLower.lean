@@ -100,9 +100,10 @@ theorem BC.LftComp.of_deadToEmpty {Θ : BC.LftCtx} (p : BC.Variance) {a a' : Opt
     its header `αs₁` replaced by `αs'₁`, where each argument is kept or, when dead, replaced by
     `∅` (R27.11.2 item 2: LOWER is dead ↦ `∅`; this respects every declared variance,
     `BC.LftComp.of_deadToEmpty`, `Subtype.lowerFoldedHeader`), each new header lifetime being
-    valid. The nodes
-    on `P` with a hard initial lifetime have it frozen or hidden. The field re-check of the new
-    field against `K`'s field type is the premise. -/
+    valid. In an OUTER frame the nodes on `P` with a hard initial lifetime have it frozen or
+    hidden (round m525B, H0 of `reports/bc3-wI-m523.md`: as m449B's ActNORM clause; its one reader
+    is `Env.OuterRevealedCovered`, kept by a current-frame write without it). The field re-check
+    of the new field against `K`'s field type is the premise. -/
 def Env.LowerStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -123,8 +124,8 @@ def Env.LowerStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i :
     (∀ j (hj : j < αs₁.length), αs'₁[j]'(hlen₁ ▸ hj) = αs₁[j] ∨
       (BC.LftDead (Env.hctx Γ Ω) αs₁[j] ∧ αs'₁[j]'(hlen₁ ▸ hj) = none)) ∧
     (∀ a ∈ αs'₁, BC.LftLiveOpt (Env.hctx Γ Ω) a) ∧
-    (∀ P' S x, P = P' ++ S → Read vs[k] P' x → vs[k].ForgetFreeAlong P' →
-      ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
+    (Ω.curFrame.bindings.length ≤ i → ∀ P' S x, P = P' ++ S → Read vs[k] P' x →
+      vs[k].ForgetFreeAlong P' → ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
     (Value.adt T₁ n₁ false (some (αs₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁).WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) ∧
     (∀ T_d, D.HasTypeDecl T T_d →
@@ -300,8 +301,9 @@ theorem Write.resKept_lowerAtDepth {root out f' : Value} {Q P : PathElems} {T : 
       simpa [Value.resFalseLoans] using hx
 
 /-- **LOWER in any frame, retarget data** (as `Env.RetargetFacts.normStepAtDepthF`): the walk of
-    the LOWER crosses the loan spine and the ADT node; those with a hard initial lifetime
-    (reserved loans) have it frozen or hidden (the step's premise). -/
+    the LOWER crosses the loan spine and the ADT node; in an outer frame those with a hard initial
+    lifetime (reserved loans) have it frozen or hidden (the step's premise); in the current frame
+    `Env.OuterRevealedCovered` is kept by any write (round m525B). -/
 theorem Env.RetargetFacts.lowerStepAtDepthF {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env} (hinv : Env.SimInvariantCore D Δ Γ Ω)
     (h : Env.LowerStepAtDepthF D Δ Γ i Ω Ω') :
@@ -329,12 +331,16 @@ theorem Env.RetargetFacts.lowerStepAtDepthF {D : BC.DeclCtx} {Δ : TyVarCtx}
       (some (αs'₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁; ⟨⟨t₀, ht₀.spineGood⟩⟩)
     P hP hrc hwP
   have horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out) := by
+    by_cases hcur : i < Ω.curFrame.bindings.length
+    · exact hinv.outerRevealedCovered.of_outFrames_hctx
+        (fun p hp => by rwa [Env.outFrames_bindings_update_of_lt Ω i out hcur] at hp)
+        (fun a => by rw [hh]) hb.hctx_eq
     refine Env.OuterRevealedCovered.walk hinv.outerRevealedCovered hwf hinv.hiddenWf hl hrK
       hctK hKc hwe t (fun P' y hcr hy hff a ha' => ?_) (fun a => by rw [hh]) hb.hctx_eq
     rcases ht P' y hcr hy with h0 | ⟨S, hS⟩
     · rw [h0] at ha'
       exact absurd ha' (Finset.notMem_empty a)
-    · exact hP37 P' S y hS hy hff a ha'
+    · exact hP37 (Nat.le_of_not_lt hcur) P' S y hS hy hff a ha'
   exact ⟨hr, Env.RetargetFacts.updateAny hinv.hiddenWf hget hb hh hto' hin'
     (Write.resKept_lowerAtDepth hk hrK hwK hrc hwP) horc
     (fun _ => Value.AnchStep_m155I.fold_m158I hrK hwK), hto, ha⟩

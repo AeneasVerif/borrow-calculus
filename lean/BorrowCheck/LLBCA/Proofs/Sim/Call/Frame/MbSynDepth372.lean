@@ -84,7 +84,7 @@ theorem Env.MbSynN_m372B.postWalkStep_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {n : Nat} {g : Lifetime → Prop} {E Ω Ω' : Env}
     (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω') (hn : Ω.curFrame.bindings.length ≤ n)
     (h : Env.MbSynN_m372B n g E Ω) : Env.MbSynN_m372B n g E Ω' := by
-  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW | hRD
+  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW | hRD | hFF
   · obtain ⟨i, out, hi, rfl⟩ := hW.cur_m364A
     exact h.update_lt_m372B' (lt_of_lt_of_le hi hn)
   · exact h.foldDeadRight_m372B hfd
@@ -93,6 +93,8 @@ theorem Env.MbSynN_m372B.postWalkStep_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · obtain ⟨i, x, root, out, -, hi, -, rfl⟩ := hAW.rootData
     exact h.update_lt_m372B' (lt_of_lt_of_le hi hn)
   · obtain ⟨i, x, root, out, -, hi, -, rfl⟩ := hRD.rootData
+    exact h.update_lt_m372B' (lt_of_lt_of_le hi hn)
+  · obtain ⟨i, out, hi, rfl⟩ := hFF.update
     exact h.update_lt_m372B' (lt_of_lt_of_le hi hn)
 
 /-- `outer_mb_syn` (fixed form) along the post-phase walk. -/
@@ -111,7 +113,7 @@ theorem Env.MbSynN_m372B.postWalk_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem Env.PostWalkStep.frames_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω') :
     Ω'.frames = Ω.frames := by
-  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW | hRD
+  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW | hRD | hFF
   · obtain ⟨i, out, -, rfl⟩ := hW.cur_m364A
     exact Env.frames_update Ω i out
   · obtain ⟨-, -, out, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
@@ -123,6 +125,7 @@ theorem Env.PostWalkStep.frames_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact Env.frames_update Ω i out
   · obtain ⟨i, -, -, out, -, -, -, rfl⟩ := hRD.rootData
     exact Env.frames_update Ω i out
+  · exact hFF.frames
 
 /-! ### The End run (round m402A) -/
 

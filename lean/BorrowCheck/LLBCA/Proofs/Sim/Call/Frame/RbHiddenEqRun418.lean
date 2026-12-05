@@ -533,6 +533,14 @@ theorem Value.RaiseDR_m385I.rbEqOn_m418B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : 
       cases e with
       | loan => simpa [Value.childAt, eq_comm] using he
       | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at he
+  | arbLeafA _ _ _ _ _ hrc hleaf hwP =>
+      intro hK
+      have hvk := hK.read Read.arbLoan_m428B
+      refine .ofChild_m418B (fun _ _ _ _ _ _ _ _ _ _ he => by cases he) (fun e c he => ?_)
+        (hvk.write ((hleaf.actLeaf (D := D) (Δ := Δ) (Γh := Γ)).rbEqOn_m507A (hvk.read hrc)) hwP)
+      cases e with
+      | loan => simpa [Value.childAt, eq_comm] using he
+      | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at he
 
 /-- A root update by a write whose new node has the form when the old one has. -/
 theorem Env.RbOn_m418B.updateRoot {H : List Lifetime} {Ω : Env} {i : Nat} {b : BC.Binder}
@@ -550,7 +558,7 @@ theorem Env.RbOn_m418B.updateRoot {H : List Lifetime} {Ω : Env} {i : Nat} {b : 
 theorem Env.PostWalkStep.rb_m418B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}
     {H : List Lifetime} {Ω Ω' : Env} (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω')
     (h : Env.RbOn_m418B H Ω) : Env.RbOn_m418B H Ω' := by
-  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW | hRD
+  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW | hRD | hFF
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, -, hrK, hrw,
       -, -, -, -, -, -, -, hwK, rfl, -⟩ := hW
     exact h.updateRoot hget hrK hwK hrw.rbEqOn_m418B
@@ -567,10 +575,13 @@ theorem Env.PostWalkStep.rb_m418B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat →
     exact h.updateRoot hget hr hw fun ho => ho.subtype hsub
   · obtain ⟨-, π, n, d, hr, hw, hdw, -⟩ := hAW
     have hn := h.envRead hr
-    exact h.envWrite hw (Value.RbEqOn.of_childAt (.of_ne hdw.notRb) fun e c he =>
-      (hdw.childOr e c he).elim (fun hc => hc ▸ hn) fun hc => hn.child_m418B hc)
+    exact h.envWrite hw (hdw.rbEqOn_m507A hn)
   · obtain ⟨i, x, root, out, Q, K, K', P, C, -, hget, -, hrK, hwK, hRD, -, rfl, -⟩ := hRD
     exact h.updateRoot hget hrK hwK hRD.rbEqOn_m418B
+  · /- round m605B: FF-NORM keeps the reserved borrows' initial lifetimes -/
+    obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, φ, hget, -, -, hrK, hwK, -, -, hlr,
+      -, -, -, -, -, rfl⟩ := hFF
+    exact h.updateRoot hget hrK hwK (Env.PostWalkStepFF_m605B.rbEqOn_m605B hlr)
 
 /-- The form along the post-phase walk. -/
 theorem Env.postWalk_rb_m418B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop}

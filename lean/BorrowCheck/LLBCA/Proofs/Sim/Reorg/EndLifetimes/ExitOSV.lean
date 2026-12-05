@@ -819,7 +819,18 @@ theorem Env.ExitCascadeStep.osv_m146D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     (hanc : Ω'.anchors = Ω.anchors) (h : Env.OuterStructViews_m146D Γ Ω) :
     Env.OuterStructViews_m146D Γ Ω' := by
   have hA : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [hanc]
-  obtain ⟨i, hL | hN | hAN | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := hs
+  obtain ⟨i, hL | hN | hAN | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR | hAB⟩ := hs
+  rotate_right 1
+  · rcases hAB with hAB | hAB
+    rotate_right 1
+    · /- round m552A: ActLOWER-BA (a current-frame write) -/
+      obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, β, τ_p, τ_f, τ'_p, τ'_f, c₁, hget, -, -, -, -, -,
+        -, -, -, -, -, hi, -, rfl⟩ := hAB.pos
+      exact h.updateCur_m475B hget hi hhid hA
+    /- round m512A: ActLOWER-B (a write inside a folded value) -/
+    obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, β, τ_p, τ_f, τ'_p, τ'_f,
+        c, f', hget, -, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hAB
+    exact h.foldWrite hget hrK hwK hhid hA
   rotate_right 1
   · /- round m483A: ActNRAISE writes a folded value (no visible child) -/
     obtain ⟨x, root, out, Q, S, u, c, c', τ_s, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, hget, -, -,

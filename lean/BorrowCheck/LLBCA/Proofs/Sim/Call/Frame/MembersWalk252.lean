@@ -281,12 +281,13 @@ theorem Env.PostWalkStep.tuN_m252B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (h : Env.PostWalkStep D Δ Γ Tr Ω Ω')
     (L Φ : Nat → Finset Lifetime) (hP3 : Env.TrackedUnexposed D L Φ Ω) :
     Env.TrackedUnexposed D L Φ Ω' := by
-  rcases h with hW | hDR | hAL | hAW | hRD
+  rcases h with hW | hDR | hAL | hAW | hRD | hFF
   · exact hW.tuN_m252B L Φ hP3
   · exact hDR.tuN_m243A L Φ hP3
   · exact hAL.tuN_m243A L Φ hP3
   · exact hP3.of_outFrames_eq_m244B hAW.outFrames_eq
   · exact hP3.of_outFrames_eq_m244B hRD.outFrames_eq
+  · exact hP3.of_outFrames_eq_m244B hFF.outFrames_eq
 
 /-- **The member fact across a step of the post-phase walk** (round m252B; no chain clause): the
     anchor pairs are kept (`Env.PostWalkCarry`). -/

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinementViews
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.WrapWalkEnv
+public import BorrowCheck.LLBCA.Proofs.Typing.FoldedFieldsRecRead
 
 /-!
 # Folded fields typed at the empty index
@@ -18,31 +19,8 @@ preservation across a write whose ancestors either keep their BC view or are not
 
 namespace BorrowCheck.LLBCA
 
-/-- **`folded_fields_at_empty` of a value** (R10.3): every folded ADT reachable in `v` has its
-    fields typed at the empty set. -/
-def Value.FoldedFieldsAtEmpty (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (v : Value) :
-    Prop :=
-  ∀ (P : PathElems) (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Ty)
-    (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool)
-    (T_d : BC.TypeDecl),
-    Read v P (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) → D.HasTypeDecl T T_d →
-    ∀ k (hk : k < vs.length) (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
-      HasType D Δ (Γ.killOpt ζ) ∅ vs[k] (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
-
-/-- **`folded_fields_at_empty` of an environment** (R10.3): carried beside the sim carry, not a
-    `sim_inv` field. -/
-def Env.FoldedFieldsAtEmpty (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (held : List Value)
-    (Ω : Env) : Prop :=
-  ∀ p ∈ (Env.consAnonList held Ω).bindings,
-    p.2.FoldedFieldsAtEmpty D Δ (Env.hctx Γ (Env.consAnonList held Ω))
-
-/-- The folded-field typing at one node. -/
-def Value.FoldedFieldsLocal (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (u : Value) : Prop :=
-  ∀ (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (τs : List BC.Ty)
-    (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (T_d : BC.TypeDecl),
-    u = .adt T n false (some (αs, θ₀)) τs vs ηs ζ φ → D.HasTypeDecl T T_d →
-    ∀ k (hk : k < vs.length) (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
-      HasType D Δ (Γ.killOpt ζ) ∅ vs[k] (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
+/- The definitions `Value.FoldedFieldsAtEmpty`, `Env.FoldedFieldsAtEmpty`, `Value.FoldedFieldsLocal`
+   live in `Typing/FoldedFieldsRec.lean` since round m490B (before `Invariant.lean`). -/
 
 section
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -418,6 +396,123 @@ theorem Value.FoldedFieldsAtEmpty.wrap_field {f f' c : Value} {P : PathElems} {�
       subst hc
       exact h.read hr
   | _ => simp [Value.childAt] at hc
+
+/-! ### The structural form (`Value.FFAR`, `Typing/FoldedFieldsRec.lean`) and the producer groups
+
+`reports/bc3-wA-m486.md`: R10.3 is `Value.FFAR` (the form the realization transport keeps,
+`Value.FFKept`); the lemmas below are the per-group preservation lemmas of R10.3. -/
+
+/-- R10.3's node condition is `Value.FFRoot`. -/
+theorem Value.foldedFieldsLocal_iff_ffRoot {u : Value} :
+    u.FoldedFieldsLocal D Δ Γ ↔ u.FFRoot D Δ Γ := by
+  cases u with
+  | adt T n cons hd τs vs ηs ζ φ =>
+      constructor
+      · intro h αs θ₀ T_d hc hhd hT k hk hk'
+        subst hc hhd
+        exact h T n αs θ₀ τs vs ηs ζ φ T_d rfl hT k hk hk'
+      · intro h T' n' αs θ₀ τs' vs' ηs' ζ' φ' T_d he hT k hk hk'
+        cases he
+        exact h αs θ₀ T_d rfl rfl hT k hk hk'
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
+  | box | bot | fnPtr | ifThenElse =>
+      exact ⟨fun _ => trivial, fun _ _ _ _ _ _ _ _ _ _ _ he => by cases he⟩
+
+/-- **R10.3 is `Value.FFAR`.** -/
+theorem Value.foldedFieldsAtEmpty_iff_ffar {v : Value} :
+    v.FoldedFieldsAtEmpty D Δ Γ ↔ v.FFAR D Δ Γ := by
+  rw [Value.foldedFieldsAtEmpty_iff, Value.FFAR_iff_read]
+  exact forall₂_congr fun _ _ => imp_congr_right fun _ => Value.foldedFieldsLocal_iff_ffRoot
+
+/-- **R10.3 of an environment is `Value.FFAR` of every binding** (all frames, held values). -/
+theorem Env.foldedFieldsAtEmpty_iff_ffar {held : List Value} {Ω : Env} :
+    Env.FoldedFieldsAtEmpty D Δ Γ held Ω ↔
+      ∀ p ∈ (Env.consAnonList held Ω).bindings,
+        p.2.FFAR D Δ (Env.hctx Γ (Env.consAnonList held Ω)) :=
+  forall₂_congr fun _ _ => Value.foldedFieldsAtEmpty_iff_ffar
+
+/-- G2 (BC writes): a write keeping the BC view of the rewritten node (`write_toBC`). -/
+theorem Value.FFAR.write_toBC {v v' nv old : Value} {P : PathElems}
+    (h : v.FFAR D Δ Γ) (hw : Write v P nv v') (hr : Read v P old)
+    (hnv : nv.FFAR D Δ Γ) (hto : nv.toBC = old.toBC) : v'.FFAR D Δ Γ :=
+  Value.foldedFieldsAtEmpty_iff_ffar.mp
+    ((Value.foldedFieldsAtEmpty_iff_ffar.mpr h).write_toBC hw hr
+      (Value.foldedFieldsAtEmpty_iff_ffar.mpr hnv) hto)
+
+/-- G2 (BC writes): a write along a loan spine (no folded ancestor), e.g. every BC write the
+    simulation performs after unfolding the place (`write_spine`). -/
+theorem Value.FFAR.write_spine {act : Bool} {v v' nv : Value} {P : PathElems}
+    (h : v.FFAR D Δ Γ) (hP : v.LoanSpineAlong act P) (hw : Write v P nv v')
+    (hnv : nv.FFAR D Δ Γ) : v'.FFAR D Δ Γ :=
+  Value.foldedFieldsAtEmpty_iff_ffar.mp
+    ((Value.foldedFieldsAtEmpty_iff_ffar.mpr h).write_spine hP hw
+      (Value.foldedFieldsAtEmpty_iff_ffar.mpr hnv))
+
+/-- G4 (cascade kinds / pass moves at depth, C3): the folded value at `Q₀` gets its field `k`
+    replaced by `f'`, re-checked at `∅` (`writeField`). -/
+theorem Value.FFAR.writeField {root out f' : Value} {Q₀ : PathElems} {T : String}
+    {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
+    {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat}
+    (h : root.FFAR D Δ Γ)
+    (hK : Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
+    (hwK : Write root Q₀ (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out)
+    (hk : k < vs.length) (hf' : f'.FFAR D Δ Γ)
+    (hty : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        HasType D Δ (Γ.killOpt ζ) ∅ f' (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
+    out.FFAR D Δ Γ :=
+  Value.foldedFieldsAtEmpty_iff_ffar.mp
+    ((Value.foldedFieldsAtEmpty_iff_ffar.mpr h).writeField hK hwK hk
+      (Value.foldedFieldsAtEmpty_iff_ffar.mpr hf') hty)
+
+/-- G3 / G4: the folded value at `Q₀` gets its field `k` replaced by `f'` whose BC view is
+    below the old field's at `∅` (a lifetime-end step's `Value.EndTransform.subtypeBack`). -/
+theorem Value.FFAR.writeField_back {root out f' : Value} {Q₀ : PathElems} {T : String}
+    {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
+    {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat}
+    (h : root.FFAR D Δ Γ)
+    (hK : Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
+    (hwK : Write root Q₀ (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out)
+    (hk : k < vs.length) (hf' : f'.FFAR D Δ Γ)
+    (hback : BC.Subtype D Δ.toBC Γ ∅ f'.toBC (vs[k]'hk).toBC) :
+    out.FFAR D Δ Γ := by
+  have hroot := Value.FFAR_iff_read.mp h _ _ hK
+  refine h.writeField hK hwK hk hf' fun T_d hT hk' => ?_
+  exact BC.Subtype.trans (hback.mono (BC.Ctx.Le.kill_self Γ ζ))
+    (hroot αs θ₀ T_d rfl rfl hT k hk hk')
+
+/-- G4 DEMOTE (ReservedLoan-Dead-Right on a loan spine): the reserved loan's current is kept. -/
+theorem Value.FFAR.demote_field {act : Bool} {f f' v_c : Value} {P : PathElems} {ℓ : LoanId}
+    {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Ty} {τs_f : List BC.Ty} {vis : Bool}
+    (h : f.FFAR D Δ Γ) (hP : f.LoanSpineAlong act P)
+    (hr : Read f P (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_f))
+    (hw : Write f P (.resLoan false ℓ α₀ none τ_p v_c true β₀ β τ_f τs_f) f') :
+    f'.FFAR D Δ Γ :=
+  h.write_spine hP hw (by simpa only [Value.FFAR] using h.read hr)
+
+/-- G4 LOWER (dead lifetime arguments of a nested fold's header lowered to `∅`, along a loan
+    spine): `Value.FFRoot.reheadVariance` with `LftComp.of_deadToEmpty`'s premises. -/
+theorem Value.FFAR.lower_field {act : Bool} {f f' : Value} {P : PathElems} {T₁ : String}
+    {n₁ : Nat} {αs₁ αs'₁ : List (Option Lifetime)} {θ₁ : BC.Ty} {τs₁ : List BC.Ty}
+    {vs₁ : List Value} {ηs₁ : List Lifetime} {φ₁ : Bool} {T_d₁ : BC.TypeDecl}
+    (hD : D.WellFormed) (h : f.FFAR D Δ Γ) (hP : f.LoanSpineAlong act P)
+    (hr : Read f P (.adt T₁ n₁ false (some (αs₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁))
+    (hw : Write f P (.adt T₁ n₁ false (some (αs'₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁) f')
+    (hT₁ : D.HasTypeDecl T₁ T_d₁) (hlen₁ : αs₁.length = αs'₁.length)
+    (hcomp : ∀ j (hj : j < αs₁.length),
+      BC.LftComp Γ (T_d₁.lftVariance j) αs₁[j] (αs'₁[j]'(hlen₁ ▸ hj)))
+    (hτs : T_d₁.typeVars.length = τs₁.length)
+    (hargs : ∀ v ∈ τs₁, v.WellFormed D Δ.toBC) : f'.FFAR D Δ Γ := by
+  have hK := h.read hr
+  have hok : BC.SubstWfOk D T_d₁ Δ.toBC τs₁ τs₁ :=
+    ⟨hD, hτs, hτs, fun v hv => (hargs v hv).toL, fun v hv => (hargs v hv).toL, rfl,
+      fun v hv => (hargs v hv).closed, fun v hv => (hargs v hv).closed⟩
+  have hroot : (Value.adt T₁ n₁ false (some (αs'₁, θ₁)) τs₁ vs₁ ηs₁ none φ₁).FFRoot D Δ Γ :=
+    (Value.FFAR_iff_children.mp hK).1.reheadVariance hT₁ hok hlen₁ hcomp rfl
+      (fun _ _ => BC.SubtypeMV.refl_self) hargs hargs
+  exact h.write_spine hP hw ⟨hroot, hK.2⟩
 
 end
 

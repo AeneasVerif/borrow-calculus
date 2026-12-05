@@ -49,9 +49,10 @@ theorem Env.ExitWrapDRStepActC_m419I.of_resLeaf_m458B {Δ : TyVarCtx} {Γ : BC.L
     (hQ : root.FoldedSpineAlong Q) (hwfK : (Value.activatedResBorrow a τ_p₁ β τ_f c).WellFormed D Δ
       (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q))
     (hrK : Read root Q (.activatedResBorrow a τ_p₁ β τ_f c))
-    (hP : c.LoanSpineAlong false R) (hrn : Read c R n) (hleaf : d.ActLeaf_m452I n)
-    (hsubL : ∀ Λ, Subtype D Δ (Env.hctx Γ Ω)
-      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c R) Λ n d)
+    (hP : c.LoanSpineAlong false R) (hrn : Read c R n)
+    (hleaf : Value.ActLeaf_m452I D Δ (Env.hctx Γ Ω) d n)
+    (hsubL : Subtype D Δ (Env.hctx Γ Ω)
+      (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c R) Ω.loanSet n d)
     (hdwf : d.WellFormed D Δ (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c R))
     (hdal : d.AllValidLifetimes (Env.hctx Γ Ω))
@@ -148,14 +149,15 @@ theorem Env.ExitWrapDRStepActC_m419I.of_demote_m458B {Δ : TyVarCtx} {Γ : BC.Lf
     exact ⟨h1, by simp [BC.LftValid], h3, h4, h5, h6, h7, h8⟩
   obtain ⟨R', ℓ', α₀', α', τ_p_0', τ_p', v, hR', hbR', hvR'⟩ := hopen
   refine Env.ExitWrapDRStepActC_m419I.of_resLeaf_m458B hget hcur hQ hwfK hrK hP hrn
-    (.inr (.inr ⟨ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, rfl, rfl⟩))
-    (fun _ => Subtype.dresKept_m339A hseq hfl hsub) (hwfn.dresKept_m339A hsub hfl) hdal
+    (.inr (.inr (.inl ⟨ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, rfl, rfl⟩)))
+    (Subtype.dresKept_m339A hseq hfl hsub) (hwfn.dresKept_m339A hsub hfl) hdal
     ⟨.loan :: R', ℓ', α₀', α', τ_p_0', τ_p', v, Read.cons_iff.mpr ⟨v_c, rfl, hR'⟩,
       by simpa using hbR', ?_⟩ rfl hre hxf
   exact Value.NoVmlAlong.cons (fun _ _ _ _ _ he => by cases he) rfl hvR'
 
 /-- **WRAP-V-RES in an activated reserved borrow's content** (round m458B; m452I's leaf
-    `VML(ρ, ρ, n, τ_N, [])` over the live reservation `n`, Subtype-VirtualMutableLoan-Right): from
+    `VML(ρ, ρ, n, τ_N, [])` over the live reservation `n`, Subtype-VirtualMutableLoan-Right; round
+    m543A: over ANY node `n`, the leaf no longer asks `n.IsLiveRes`): from
     `ρ` live, the self-typing `n.toBC ≤ τ_N` in `kill ρ` at `n`'s index and the view forgettable
     inside,
     the open borrow `n` holds, the re-check and the crossing fact of the write. The LLBCα
@@ -168,7 +170,7 @@ theorem Env.ExitWrapDRStepActC_m419I.of_vmlRes_m458B {Δ : TyVarCtx} {Γ : BC.Lf
     (hget : Ω.bindings[i]? = some (.named x, root)) (hcur : i < Ω.curFrame.bindings.length)
     (hQ : root.FoldedSpineAlong Q)
     (hrK : Read root Q (.activatedResBorrow a τ_p₁ β' τ_f' c))
-    (hP : c.LoanSpineAlong false R) (hrn : Read c R n) (hlr : n.IsLiveRes)
+    (hP : c.LoanSpineAlong false R) (hrn : Read c R n)
     (hρ : BC.LftLive (Env.hctx Γ Ω) ρ)
     (hkill : BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt (some ρ))
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c R) n.toBC τ_N)
@@ -215,8 +217,8 @@ theorem Env.ExitWrapDRStepActC_m419I.of_vmlRes_m458B {Δ : TyVarCtx} {Γ : BC.Lf
     exact ⟨hwfn, .reflOld rfl, hkillN, trivial, hforg.change_alpha_inside, hτN,
       fun _ h => by cases h⟩
   exact Env.ExitWrapDRStepActC_m419I.of_resLeaf_m458B hget hcur hQ hwfK hrK hP hrn
-    (.inr (.inl ⟨ρ, τ_N, rfl, hlr⟩))
-    (fun _ => .virtualMutLoanRight rfl rfl hρ (.refl rfl) hforg hkillN trivial) hbwf
+    (.inr (.inl ⟨ρ, τ_N, rfl⟩))
+    (.virtualMutLoanRight rfl rfl hρ (.refl rfl) hforg hkillN trivial) hbwf
     ⟨hρ, hρ, haln, hτNal, fun _ h => by cases h⟩ hopen hnb hre hxf
 
 /-- **A reservation leaf from any forgettability of the reservation's view** (round m458B; m455C
@@ -307,7 +309,7 @@ theorem Env.ExitWrapDRStepActC_m419I.of_resForg_m458B {Δ : TyVarCtx} {Γ : BC.L
         (latestFuture τ_f τs) []).toBC = .mutLoan β (latestFuture τ_f τs) := by
       simp [Value.toBC, latestFuture, hbeq]
     obtain ⟨R', ℓ', α₀', α', τ_p_0', τ_p', v, hR', hbR', hvR'⟩ := hopen
-    exact Env.ExitWrapDRStepActC_m419I.of_vmlRes_m458B hwf hhw hget hcur hQ hrK hP hrn trivial hb
+    exact Env.ExitWrapDRStepActC_m419I.of_vmlRes_m458B hwf hhw hget hcur hQ hrK hP hrn hb
       hkill ⟨Α'', hnto ▸ hfi⟩ hwτf hτNal
       ⟨.loan :: R', ℓ', α₀', α', τ_p_0', τ_p', v, Read.cons_iff.mpr ⟨v_c, rfl, hR'⟩,
         by simpa using hbR',

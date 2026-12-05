@@ -92,7 +92,11 @@ theorem Value.rlFalse_hat_m402A {ℓ : LoanId} {α₀ : Lifetime} {α α' : Opti
 theorem Env.exitCascadeStep_nf_m360A {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {E Ω Ω' : Env}
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω') (hP : Env.OuterNFSynInA_m402A Γ' E Ω) :
     Env.OuterNFSynInA_m402A Γ' E Ω' := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR | hAB⟩ := h
+  rotate_right 1
+  · /- round m512A / m552A: ActLOWER-B or ActLOWER-BA (current frame) -/
+    obtain ⟨out, hcur, rfl⟩ := hAB.cur_m552A
+    exact hP.of_outFrames_m402A (by rw [Env.outFrames_update_of_lt Ω i out hcur])
   rotate_right 1
   · /- round m483A: ActNRAISE (current frame) -/
     obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, T_d,

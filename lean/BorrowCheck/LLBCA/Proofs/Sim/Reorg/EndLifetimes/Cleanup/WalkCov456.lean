@@ -225,12 +225,6 @@ theorem Env.WalkFM_m456A.awc_m456A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     cases hwd with
     | base hl hwr he => exact ⟨_, _, hl, hwr, he⟩
   have hrn₀ : Read root₀ πw.projs n := (EnvRead.root_iff_m380A hl).mp hrn
-  /- round m458B: any leaf of `Value.ActLeaf_m452I` is a one-node rewrite of the cover -/
-  have hc : Value.CovRw_m437A n d := by
-    rcases hdw with hdw | ⟨ρ, τ_N, rfl, -⟩ | ⟨ℓ', α₀', α', τ_p', v_c, vis, β₀, β', τ_f', τs', -, rfl⟩
-    · exact Value.covRw_deadWrap_m437A hdw
-    · exact Value.covRw_vml_m437A
-    · exact Value.covRw_dres_m437A
   obtain ⟨b, hgetb⟩ : ∃ b, Ω.bindings[πw.pos]? = some (b, root₀) := by
     simp only [Env.lookup] at hl
     obtain ⟨⟨b, r⟩, hbr, hr⟩ := Option.map_eq_some_iff.mp hl
@@ -257,17 +251,31 @@ theorem Env.WalkFM_m456A.awc_m456A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     simp only [Option.some.injEq, Prod.mk.injEq] at hget'
     obtain ⟨rfl, rfl⟩ := hget'
     have hget₀ : Ω.bindings[π.pos]? = some (.named x, root₀) := hπi ▸ hgetb
-    have hpa₀ := Value.covRw_pinAlong_m437A hrn₀ hwr hc hrr hpa
-    have hal₀ := Value.covRw_pinnable_m437A hrn₀ hwr hc hrr hpa hal
-    have hnv₀ := Value.covRw_visibleBack_m437A hrn₀ hwr hc hrr hpa hnv
-    have hasp₀ := Value.covRw_arlFml_m456A hrn₀ hwr hc hrr hpa hasp
-    obtain ⟨m, hm₀, hrel⟩ := Value.covRw_readBack_m437A hrn₀ hwr hc hrr hpa
-    rcases hrel with rfl | ⟨-, -, he⟩ | ⟨S, hS, hSne, -, hwo⟩
+    /- round m507A: no subject lies at or below the leaf (every mutable borrow of a leaf is below
+       a node blocking pinning, `Value.ActLeaf_m452I.nonext_m507A`; the SLR-W leaf is no one-node
+       rewrite of the cover: its top wrap has a pin child) -/
+    have hSn : ∀ U, π.projs ≠ πw.projs ++ U := Value.ActLeaf_m452I.nonext_m507A hdw hwr hrr hal
+    have hpa₀ : root₀.PinAlong π.projs := hwr.pinAlong_back hpa hSn
+    have hal₀ : root₀.PinnableAlong (fun η => η = α₀ ∨ η ∈ Ω.chain α₀) π.projs := by
+      intro P₁ e P₂ y hP₁ hy hb
+      have hQ₁ : ∀ U, P₁ ≠ πw.projs ++ U := fun U hU =>
+        hSn (U ++ e :: P₂) (by rw [hP₁, hU]; simp)
+      obtain ⟨y', hy', hrel'⟩ := Write.read_fwd_nonext hwr hrn₀ hQ₁ hy
+      refine hal P₁ e P₂ y' hP₁ hy' ?_
+      rcases hrel' with rfl | ⟨T, hWT, hwT, -⟩
+      · exact hb
+      · cases T with
+        | nil => exact (hQ₁ [] (by simp [hWT])).elim
+        | cons e₁ T => exact ((Write.head_cons hwT).1 _).mpr hb
+    have hnv₀ : ¬ root₀.VisibleAlong π.projs := fun hv => hnv ((hwr.visibleAlong_nonext hSn).mpr hv)
+    have hasp₀ : root₀.ArlFml_m456A π.projs :=
+      Value.arlFml_back_nonext_m456A hwr hrn₀ hSn hpa hasp
+    obtain ⟨m, hm₀, hrel⟩ := Write.read_back_nonext hwr hrn₀ hSn hrr
+    rcases hrel with rfl | ⟨S, hS, hwo, -⟩
     · exact h π x root₀ ℓ α₀ α τ_p_0 τ_p w'
         ⟨hcur', hnE, hget₀, hm₀, hpa₀, hal₀, hα₀, hα₀p, hα, hαp, hnv₀, hasp₀⟩
-    · exact absurd he.symm (hc.notMB _ _ _ _ _ _)
     · cases S with
-      | nil => exact absurd rfl hSne
+      | nil => exact (hSn [] (by simp [hS])).elim
       | cons e S' =>
           obtain ⟨w₀, hw₀, hww, rfl⟩ := Write.cons_inv_mutBorrow hwo
           rw [hw₀] at hm₀

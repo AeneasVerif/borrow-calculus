@@ -301,7 +301,7 @@ theorem fold_pass_fieldRewrite_m282B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : B
   exact ⟨⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hancEq], hfr,
     fun _ _ _ hL _ _ _ =>
       (Env.FoldPassCarry.of_outFrames_eq hout hhid (fun q => by rw [hancEq])).toX hL,
-    .single_move h0 (.cur hout)⟩, hrl, by omega, by omega⟩
+    .single_move h0 (.cur hout), Env.ffOrBS_m533B hinv'⟩, hrl, by omega, by omega⟩
 
 /-! ## The leaves the pass takes -/
 

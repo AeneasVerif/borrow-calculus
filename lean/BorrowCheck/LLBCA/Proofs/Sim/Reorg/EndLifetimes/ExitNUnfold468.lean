@@ -113,8 +113,10 @@ theorem Value.sharedBorrowLinked_adt_any_m468A {D : BC.DeclCtx} {Δ : TyVarCtx} 
     is read at `Q` along a folded spine; inside its field `k`, the unanchored folded value `K₁` at
     the loan spine `P`, whose constructor has no existential (hidden list `[]`), is unfolded in
     place (`adt T₁ n₁ true none τs₁ vs₁ [] none false`, its type arguments and fields kept); the
-    nodes on `P` with a hard initial lifetime have it frozen or hidden; the new field re-checks
-    against `K`'s field type; and (CF) holds at the written position. -/
+    nodes on `P` with a hard initial lifetime have it frozen or hidden IN AN OUTER FRAME (round
+    m525B, H0 of `reports/bc3-wI-m523.md`: vacuous, the step being current-frame only; it had no
+    reader — `Env.RetargetFacts.nestedUnfoldStep_m468A` is `Env.RetargetFacts.updateCur`); the new
+    field re-checks against `K`'s field type; and (CF) holds at the written position. -/
 def Env.NestedUnfoldStep_m468A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : Nat)
     (Ω Ω' : Env) : Prop :=
   ∃ (x : String) (root out : Value) (Q : PathElems) (T : String) (n : Nat)
@@ -131,8 +133,8 @@ def Env.NestedUnfoldStep_m468A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     Read vs[k] P (.adt T₁ n₁ false (some h₁) τs₁ vs₁ [] none φ₁) ∧
     Write vs[k] P (.adt T₁ n₁ true none τs₁ vs₁ [] none false) f' ∧
     D.HasTypeDecl T₁ T_d₁ ∧ T_d₁.ctorExists n₁ = [] ∧
-    (∀ P' S x, P = P' ++ S → Read vs[k] P' x → vs[k].ForgetFreeAlong P' →
-      ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
+    (Ω.curFrame.bindings.length ≤ i → ∀ P' S x, P = P' ++ S → Read vs[k] P' x →
+      vs[k].ForgetFreeAlong P' → ∀ a ∈ x.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
     (∀ T_d, D.HasTypeDecl T T_d →
       ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
         BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)

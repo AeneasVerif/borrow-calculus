@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.PostWalk
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitWrapDR
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitLiveCandDR
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.ActLeaf458
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.SubtypeAtLoanSet
 
 /-!
 # AWc: the post-phase walk's fourth step kind (round m332A; round m423B, R-AWC)
@@ -123,7 +124,8 @@ theorem Env.PostWalkStepAWc_m419I.outside_m332A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     view typing by the crossing fact (read at the kill of `Γ^Ω`). -/
 theorem Env.FksViewHidUnprot_m112D.deadWrapX_m419I {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {n d : Value} (hfv : Env.FksViewHidUnprot_m112D D Δ Γ Ω)
-    (hdw : d.ActLeaf_m452I n) (hrπ : EnvRead Ω π n) (hwπ : EnvWrite Ω π d Ω')
+    (hdw : Value.ActLeaf_m452I D Δ (Env.hctx Γ Ω) d n) (hrπ : EnvRead Ω π n)
+    (hwπ : EnvWrite Ω π d Ω')
     (hnvπ : ¬ Ω.VisiblePath π) (hX : Env.CrossFactW_m419I D Δ Γ Ω Ω' π)
     (hh : Ω'.hidden = Ω.hidden) (ha : Ω'.anchors = Ω.anchors) :
     Env.FksViewHidUnprot_m112D D Δ Γ Ω' := by
@@ -134,7 +136,7 @@ theorem Env.FksViewHidUnprot_m112D.deadWrapX_m419I {Δ : TyVarCtx} {Γ : BC.LftC
   rw [hW]
   rw [hh] at hhid
   rw [hP'] at hnp
-  rcases EnvWrite.insertActLeaf_back_m458B hdw hrπ hwπ hx with ⟨T, T', rfl, -, hx₀, hIFH⟩ |
+  rcases EnvWrite.insertActLeaf_back_m458B hdw hrπ hwπ hx with ⟨T, T', w₁, rfl, -, hx₀, hIFH, htr⟩ |
     ⟨hnb, w₀, hold, rfl | ⟨P₂, hπq, -⟩⟩
   · have hnv₀ : ¬ Ω.VisiblePath (π ++ T') := by
       rintro ⟨x, v, hv, hvis⟩
@@ -147,8 +149,8 @@ theorem Env.FksViewHidUnprot_m112D.deadWrapX_m419I {Δ : TyVarCtx} {Γ : BC.LftC
       obtain rfl := Option.some.inj (hl'.symm.trans hl)
       change v.VisibleAlong (π.projs ++ T') at hvis
       exact ((Read.visibleAlong_append hrd _).mp hvis).1
-    exact hfv _ ℓ α₀ a τ_p_0 τ_p w hx₀ hnv₀ hhid hnp hne fun hi => hfold
-      (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη) hIFH hi)
+    exact (htr (some a) τ_p).2 (hfv _ ℓ α₀ a τ_p_0 τ_p w₁ hx₀ hnv₀ hhid hnp hne fun hi => hfold
+      (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη) hIFH hi))
   · have hpk := Env.posKept_of_write hwπ q hnb
     exact hfv q ℓ α₀ a τ_p_0 τ_p w hold (hpk.1 hnv) hhid hnp hne fun hi => hfold
       (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη) hpk.2.1 hi)
@@ -179,7 +181,8 @@ theorem Env.PostWalkStepAWc_m419I.fvh_m332A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
     fact (read at `Γ^Ω` and at its kill, `BC.Ctx.Le.kill_self`). -/
 theorem Env.FrozenKillStepsPreWrap.deadWrapX_m419I {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {n d : Value} (hfks : Env.FrozenKillStepsPreWrap D Δ Γ Ω)
-    (hdw : d.ActLeaf_m452I n) (hrπ : EnvRead Ω π n) (hwπ : EnvWrite Ω π d Ω')
+    (hdw : Value.ActLeaf_m452I D Δ (Env.hctx Γ Ω) d n) (hrπ : EnvRead Ω π n)
+    (hwπ : EnvWrite Ω π d Ω')
     (hnvπ : ¬ Ω.VisiblePath π) (hcur : ¬ Ω.OutsideCurFrame π)
     (hX : Env.CrossFactW_m419I D Δ Γ Ω Ω' π) (hh : Ω'.hidden = Ω.hidden)
     (ha : Ω'.anchors = Ω.anchors) : Env.FrozenKillStepsPreWrap D Δ Γ Ω' := by
@@ -188,7 +191,7 @@ theorem Env.FrozenKillStepsPreWrap.deadWrapX_m419I {Δ : TyVarCtx} {Γ : BC.LftC
   obtain ⟨hlen, hP', hch⟩ := Call.wrapAt_envFacts (Γ := Γ) hwπ hh ha
   rintro q ℓ α₀ α τ_p_0 τ_p w ⟨hx, hnv, hcond, hfold⟩
   rw [hW]
-  rcases EnvWrite.insertActLeaf_back_m458B hdw hrπ hwπ hx with ⟨T, T', rfl, -, hx₀, hIFH⟩ |
+  rcases EnvWrite.insertActLeaf_back_m458B hdw hrπ hwπ hx with ⟨T, T', w₁, rfl, -, hx₀, hIFH, htr⟩ |
     ⟨hnb, w₀, hold, rfl | ⟨P₂, hπq, -⟩⟩
   · have hnv₀ : ¬ Ω.VisiblePath (π ++ T') := by
       rintro ⟨x, v, hv, hvis⟩
@@ -201,9 +204,11 @@ theorem Env.FrozenKillStepsPreWrap.deadWrapX_m419I {Δ : TyVarCtx} {Γ : BC.LftC
       obtain rfl := Option.some.inj (hl'.symm.trans hl)
       change v.VisibleAlong (π.projs ++ T') at hvis
       exact ((Read.visibleAlong_append hrd _).mp hvis).1
-    exact hfks _ ℓ α₀ α τ_p_0 τ_p w ⟨hx₀, hnv₀, Env.wrapAt_subject hh hP' hlen rfl hcond,
+    obtain ⟨h₁, h₂⟩ := hfks _ ℓ α₀ α τ_p_0 τ_p w₁ ⟨hx₀, hnv₀,
+      Env.wrapAt_subject hh hP' hlen rfl hcond,
       fun hi => hfold (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη)
         hIFH hi)⟩
+    exact ⟨fun hα => (htr none τ_p).1 (h₁ hα), fun hα => (htr (some α₀) τ_p).2 (h₂ hα)⟩
   · have hpk := Env.posKept_of_write hwπ q hnb
     exact hfks q ℓ α₀ α τ_p_0 τ_p w ⟨hold, hpk.1 hnv, Env.wrapAt_subject hh hP' hlen rfl hcond,
       fun hi => hfold (Env.InsideFoldedHidingChain.transport (fun η hη => (hch α₀) ▸ hη)
@@ -270,16 +275,16 @@ theorem Env.ExitWrapDRStepActC_m419I.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hHLf : c.HiddenLive Γh := fun η hη =>
     (Env.hctx_live_mem_iff Γ Ω η).mpr (.inr (hrf.hidden_subset η hη))
   have hwff : c.WellFormed D Δ Γh ΑK := Value.actStored_wellFormed hs hc hwfK
-  have hsubf : ∀ Λ', Ω.loanSet ⊆ Λ' → Subtype D Δ Γh ΑK Λ' c c' := fun Λ' hΛ' =>
-    Subtype.write_spine hD P hP (fun h => by cases h) hwff hrc hwP
-      (hrf.loanSet_subset.trans hΛ') fun Λ'' _ => hleaf Λ''
+  /- round m507A: the leaf subtyping at `Ω.loanSet` (round m109C's at-loan-set congruences) -/
+  have hsubf : Subtype D Δ Γh ΑK Ω.loanSet c c' :=
+    Subtype.write_spine_at_m109C hD P hP (fun h => by cases h) hwff hrc hwP hrf.loanSet_subset hleaf
   have hwff' : c'.WellFormed D Δ Γh ΑK :=
-    hwP.wellFormed_strict hwff (hwff.subtype (hHL := hHLf) hD (hsubf _ subset_rfl)) hbwf
+    hwP.wellFormed_strict hwff (hwff.subtype (hHL := hHLf) hD hsubf) hbwf
   have hwfK' : (u.actSet c').WellFormed D Δ Γh ΑK := Value.WellFormed.actSet hs hwfK hwff' hre
   have hto : (u.actSet c').toBC = u.toBC := Value.actStored_toBC hs c'
   have hs' : Subtype D Δ Γh ∅ Ω.loanSet root out :=
-    Subtype.congr_of_toBC_eq hD Q hQ hrK hwK hto hwfRoot.to_allowDead (fun Λ' hΛ' =>
-      Subtype.actSet hs hc hwfK (hsubf Λ' hΛ') hre) _ subset_rfl
+    Subtype.congr_of_toBC_eq_at_m109C hD Q hQ hrK hwK hto hwfRoot.to_allowDead
+      hrootRead.loanSet_subset (Subtype.actSet hs hc hwfK hsubf hre)
   have hwfOut := hwK.wellFormed_strict hwfRoot (hwfRoot.subtype (hHL := hHL) hD hs') hwfK'
   have halOut := halRoot.write hwAll hbal
   have hrnE : EnvRead Ω ⟨i, Q ++ .loan :: P⟩ n := .base hl hrAll
@@ -287,14 +292,17 @@ theorem Env.ExitWrapDRStepActC_m419I.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hsbn : n.SharedBorrowLinked D Δ Γh Ω := hwf.sharedBorrowLinked_hctx_of_envRead hrnE
   have hmbOut : out.MutBorrowLinked D Δ Γh Ω :=
     hwAll.mutBorrowLinked (hwf.mutBorrowLinked_hctx_of_envRead hrootRead) fun hr => by
-      rcases hdw.1.borrows hr with ⟨hne, -⟩ | ⟨R, hR⟩
+      rcases hdw.1.borrows hr with ⟨hne, -⟩ | ⟨R, hR⟩ | ⟨R, ℓ', α₀', α', τ_p_0', τ_p', w, w', he, hR⟩
       · exact (hne _ _ _ _ _ _ rfl).elim
       · exact hmbn hR
+      · cases he
+        exact hmbn hR
   have hsbOut : out.SharedBorrowLinked D Δ Γh Ω :=
     hwAll.sharedBorrowLinked (hwf.sharedBorrowLinked_hctx_of_envRead hrootRead) fun hr => by
-      rcases hdw.1.borrows hr with ⟨-, hne⟩ | ⟨R, hR⟩
+      rcases hdw.1.borrows hr with ⟨-, hne⟩ | ⟨R, hR⟩ | ⟨R, ℓ', α₀', α', τ_p_0', τ_p', w, w', he, -⟩
       · exact (hne _ _ _ _ _ rfl).elim
       · exact hsbn hR
+      · cases he
   have hbotA : PathElem.bot ∉ Q ++ .loan :: P := by
     simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or, not_or]
     exact ⟨hQ.bot_not_mem, (Value.LoanSpineAlong.foldedSpine P hP).bot_not_mem⟩
@@ -436,7 +444,7 @@ theorem Env.ExitWrapDRStepActC_m419I.of_nodeCur {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hstep : Env.ExitWrapDRStepActC_m419I D Δ Γ Ω (Ω.update i out) :=
     ⟨i, x, root, out, Q, u, c, c', τ_s, P, _, _, hget, hQ, hrK, hwK, hs, hc, hwfK, hP,
       hrM, .dw (.inl ⟨β, τ'_p, τ'_c, rfl⟩), hwP,
-      fun _ => .mutBorrowDeadRight rfl hd (.refl rfl) hforg hpc hcompT, hxwf,
+      .mutBorrowDeadRight rfl hd (.refl rfl) hforg hpc hcompT, hxwf,
       ⟨BC.LftValidV_ofOpt.mp (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hβv), hτ'pv,
         hτ'pv, hτ'cv, hτ'cv, halN⟩, hre c' hwP, fun h => absurd h (Nat.not_le.mpr hcur),
       ⟨[], ℓ, α₀, α, τ_p_0, τ_p, w, .base rfl rfl, by simp, Value.NoVmlAlong.nil⟩,

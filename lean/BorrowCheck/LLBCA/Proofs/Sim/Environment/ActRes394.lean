@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ResModeG394
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ActFold392
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesActLift121
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesUE126Down
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ActLiftFF490
 
 @[expose] public section
 
@@ -89,7 +90,7 @@ theorem Env.actDResRow_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : E
       exact List.mem_append_right _ (by simpa [Value.resFalseLoans] using hr))
     (Value.MbFoldBack_m119D.resFlip_m119D.toK_m126D _)
     (fun c' hwP => (hre _ (hpath.write_toBC hread hwP)).toSubtype)
-    (.inr ⟨by simp [Value.openMbCount], .inl (by simp [Value.rlTrueCount])⟩)
+    (.inr ⟨by simp [Value.openMbCount], .inl (by simp [Value.rlTrueCount])⟩) (fun hN => by simpa only [Value.FFAR] using hN)
 
 /-! ## ACT-LIFT in the content of an activated site -/
 
@@ -235,6 +236,9 @@ theorem Env.actLift_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     L hkeep
   refine Env.actRow_m379B hs hcur hget hQ₀ hrNd hNd hP hread' hleaf hwwf hwal hancN hkeptN
     hrider (fun c' hwP => (hreb _ c'.toBC (hpath'.write_toBC hread' hwP) hXw).toSubtype) ?_
+    (fun hN => (Value.FFAR.shrWrap_m490B L).mpr (by
+      simp only [Value.FFAR] at hN ⊢
+      exact hkeep.ffar _ hN))
   by_cases hlt : (Value.shrWrap_m117C L
       (.resLoan false ℓ α₀ none τ_p v_c' vis β₀ β τ_f τs_l)).openMbCount <
       (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l).openMbCount
@@ -325,7 +329,9 @@ theorem Env.callRealizeA9_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env}
     (hinv : Env.SimInvariantEC_m68D D Δ Γ [] Ω₀) :
     ∃ Ω', Reorg D Δ Γ Ω₀ Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω₀ Ω' ∧
       (Env.HiddenRealized_m65D D Ω' ∧ Env.PromiseRealized_m65D D Ω' ∧
-        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧ Env.VarBack_m119D Ω₀ Ω' :=
+        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧
+        (Env.VarBack_m119D Ω₀ Ω' ∧
+          (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω')) :=
   Env.callRealizeA8_m392B hG1b
     (fun m ih Ω hs i x root hb hi Q₀ R' a u ha hsp hun hle N c τt hQ₀ hrN hN =>
       Env.actShapesR5_of_R6_m394B hs hi hb hQ₀ hrN hN hun

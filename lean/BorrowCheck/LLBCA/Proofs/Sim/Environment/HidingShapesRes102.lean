@@ -44,7 +44,7 @@ def Env.ResStateB_m102D (b : Bool) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.Lft
   BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn N.toBC t ∧
   (∀ w σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' N.toBC w σ' →
     BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w t →
-    BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) ∧
+    BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk) ∧
   t.WellFormed D Δ.toBC ∧ t.ValidLifetimes (Env.hctx Γ Ω) ∧
   BC.Ctx.Le (Env.hctx Γ Ω) Γw ∧ Sees_m61D D Γw N.toBC π (some a) ∧
   ¬ Sees_m61D D Γw t π (some a)
@@ -168,15 +168,18 @@ theorem Env.dresB_m102D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {
     (hre : ∀ σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R'
         (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l).toBC
         (Value.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l).toBC σ' →
-      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) :
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk) :
     Env.GoalB_m82A b D Δ Γ Ω := by
   cases b with
   | false =>
-      obtain ⟨out, hstep⟩ := Env.FoldResFlipStep.of_loanPath_m70D hs.1 hs.2.1 F.hcur F.hget F.hQ
-        F.hrK F.hk hpath hread hsC hwm hcl hf (fun σ' hrep T_d' hT' hk'' => by
+      obtain ⟨out, hstep, hw⟩ := Env.FoldResFlipStep.of_activationRebuildW_m493B hs.1 hs.2.1
+        F.hcur F.hget F.hQ F.hrK F.hk hpath.loanSpine hread hsC hwm hcl hf
+        (fun T_d' hT' hk'' f' hwP => by
           cases F.hT.unique hT'
-          exact (hre σ' hrep).toSubtype)
-      exact ⟨i, F.hcur, .inl (.inr (.inr (.inr (.inl ⟨_, hstep, hstep.realLt_m70D⟩))))⟩
+          exact (F.upTF_m490B (hre _ (hpath.write_toBC hread hwP))).toSubtype)
+      exact ⟨i, F.hcur, .inl (.inr (.inr (.inr (.inl ⟨_, hstep, hstep.realLt_m70D, fun hff =>
+        F.stepFF_m493B hpath hread hw rfl (fun hN => by simpa only [Value.FFAR] using hN)
+          (fun σ' hrep => (hre σ' hrep).toSubtype) hff⟩))))⟩
   | true => exact .inr (Env.descRowDResR_m82A hs F hpath hread hsC hwm hcl hf hre)
 
 /-- **D-RES from a reservation-mode state of kind `b`** (as `Env.resRowDRes_m78A`). -/
@@ -202,7 +205,7 @@ def Env.FgModeB_m102D (b : Bool) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCt
   ∀ T σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' V.toBC T σ' →
     BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' false T → T.WellFormed D Δ.toBC →
     T.shape = V.toBC.shape →
-    BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk
+    BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk
 
 namespace Env.FgModeB_m102D
 
@@ -640,7 +643,7 @@ theorem Env.resRightForgetB_m102D (hs : Env.RealState_m68D D Δ Γ Ω)
         · exact hv
       have hreb' : ∀ w' σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' N.toBC w' σ' →
           BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
-          BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk := by
+          BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk := by
         intro w' σ' hr hw
         refine hreb w' σ' hr ?_
         rw [BC.LftVar.monadLift_eq_ofOpt]
@@ -697,15 +700,15 @@ theorem Env.resRightForgetBK_m392B {κ : Prop} (hs : Env.RealState_m68D D Δ Γ 
         · exact hv
       have hreb' : ∀ w' σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' N.toBC w' σ' →
           BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
-          BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk := by
+          BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk := by
         intro w' σ' hr hw
         refine hreb w' σ' hr ?_
         rw [BC.LftVar.monadLift_eq_ofOpt]
         exact hw
       have hreadAll : Read F.root (F.Q₀ ++ .field F.k :: R) N :=
         F.hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem F.hk) rfl hread)
-      obtain ⟨Ω', hat⟩ := Env.descWrapAtB_m392B hs F hpath hread hρ hkill hf hreb'
-      exact hGA hκ Ω' i _ hat (Env.wrapSiteA_of_read_m392B F.hget hreadAll
+      obtain ⟨Ω', hat, hFF⟩ := Env.descWrapAtB_m392B hs F hpath hread hρ hkill hf hreb'
+      exact hGA hκ Ω' i _ hat hFF (Env.wrapSiteA_of_read_m392B F.hget hreadAll
         (hsp.notWrapA_m392B hun fun _ => hh.not_wrap_m78A))
 
 end ResMode

@@ -309,7 +309,7 @@ theorem Env.NeutralStep_m76D.toJ_m92C {μ₅ μ₆ : Env → Nat} {Δ : TyVarCtx
     (h3 : Env.openNodesP_m79C Ω' = Env.openNodesP_m79C Ω) (h5 : μ₅ Ω' = μ₅ Ω)
     (h6 : μ₆ Ω' = μ₆ Ω) : Env.NeutralJ_m92C μ₅ μ₆ D Δ Γ Ω Ω' := by
   have hcl := h.toClass
-  obtain ⟨-, -, -, -, -, -, -, e1, e2, e4⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, e1, e2, e4, -⟩ := h
   exact ⟨hcl, Env.keyJ_m92C.ext e1 e2 h3 e4 h5 h6⟩
 
 /-- **A chain of order-neutral steps** keeps `Env.RealState_m68D`, the relation to the start and

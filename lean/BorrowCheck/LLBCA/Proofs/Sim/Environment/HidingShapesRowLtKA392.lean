@@ -174,7 +174,7 @@ theorem Env.foldDropStepA_m392B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
      (hO Ω hs).botRow hlt hs false F ha hsp harl hun⟩
   exact Env.descendCK_m392B hs F (Env.promOpenR_m111C hlt.rowLt hs F ha hsp hun hPO) hsp harl
     (hlt.goalA Ω) hun (fun hnr => Value.endNode_m73D hwfu hun hnr) _ Rrest rfl _ F.τk rfl [] []
-    F.fld π (F.ΑK Γ) Γw hst
+    F.fld π (F.ΑD Δ Γ) Γw hst
 
 /-! ## The fold half of `hAF` narrowed to G1b -/
 
@@ -256,7 +256,9 @@ theorem Env.callRealizeA7_m392B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env}
     (hinv : Env.SimInvariantEC_m68D D Δ Γ [] Ω₀) :
     ∃ Ω', Reorg D Δ Γ Ω₀ Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω₀ Ω' ∧
       (Env.HiddenRealized_m65D D Ω' ∧ Env.PromiseRealized_m65D D Ω' ∧
-        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧ Env.VarBack_m119D Ω₀ Ω' :=
+        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧
+        (Env.VarBack_m119D Ω₀ Ω' ∧
+          (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω')) :=
   Env.callRealizeA6_m389B (Env.foldDropInA_m392B hG1b) hR hinv
 
 end BorrowCheck.LLBCA

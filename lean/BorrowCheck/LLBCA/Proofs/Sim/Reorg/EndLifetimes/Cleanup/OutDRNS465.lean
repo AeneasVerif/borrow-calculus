@@ -35,14 +35,16 @@ variable {D : BC.DeclCtx}
       layer), typed trans-free from `Y`'s view;
     * (LIVE) `Y`'s node is a mutable-borrow type `&b mut (p | c)` with `b` live, `b ≤ view(Y)`;
     * (DC) `Y`'s node is a DEAD congruence node `&b mut (p | c)` (`p ≤ τ_p`, `w ≤ c`) whose current
-      the new content does not reach (`w' ≰ c`). -/
-def Env.OutDRNSShape_m465A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx) (F : BC.Ty)
-    (P₁ : PathElems) (α : Option Lifetime) (τ_p : BC.Ty) (w w' : Value) : Prop :=
+      the new content does not reach (`w' ≰ c`).
+    Round m497B: the index `Ι` at which (NB) is typed is a parameter (the field's index tracked to
+    `Y`, `BC.Ty.alphaS`; `∅` when the field is typed at the empty index). -/
+def Env.OutDRNSShape_m465A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx) (Ι : BC.LftSet)
+    (F : BC.Ty) (P₁ : PathElems) (α : Option Lifetime) (τ_p : BC.Ty) (w w' : Value) : Prop :=
   (∃ (Q₁ : BC.PathElems) (e : BC.PathElem) (Q₂ : BC.PathElems) (τ₁ : BC.Ty),
     PathElems.toBCS P₁ = Q₁ ++ e :: Q₂ ∧ BC.Ty.StructAt F Q₁ τ₁ ∧ ¬ τ₁.StructHead) ∨
   (∃ m : BC.Ty, BC.Ty.StructAt F (PathElems.toBCS P₁) m ∧
     (¬ ∃ (x : Option BC.LftVar) (p c : BC.Ty), m = .mutBorrow x p c) ∧
-    BC.SubtypeTF D Δ.toBC Γh ∅ (.mutBorrow α τ_p w.toBC) m) ∨
+    BC.SubtypeTF D Δ.toBC Γh Ι (.mutBorrow α τ_p w.toBC) m) ∨
   (∃ (b : Option Lifetime) (p c : BC.Ty),
     BC.Ty.StructAt F (PathElems.toBCS P₁) (.mutBorrow b p c) ∧ ¬ BC.LftDead Γh b ∧
     BC.LftGe Γh α b) ∨
@@ -52,7 +54,8 @@ def Env.OutDRNSShape_m465A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC.LftCtx) (F
     ¬ BC.SubtypeTF D Δ.toBC Γh ∅ w'.toBC c)
 
 /-- **VIS-DEAD at a failing crossing** (round m465A): if the mutable borrow `Y` read at the
-    structural path `P₁` of the field `fv` (typed `fv ≤ F` at the empty index, `F` dead-good) loses
+    structural path `P₁` of the field `fv` (typed `fv ≤ F` at the empty index, `F` with the dead
+    clause at `Y`'s node, `hgY` — round m491A: was `F` dead-good, which gives it) loses
     the typing of its content at its promise (`hnt`: the new content `w'`), then the field's typing
     crosses a Dead-Right at or above `Y` (`BC.SubtypeTF.DeadRightAlong` along `P₁ ++ [deref]`), or
     `Y`'s position has a shape of `Env.OutDRNSShape_m465A`. A dead congruence node is good
@@ -63,12 +66,14 @@ theorem Value.visDeadNS_m465A {Δ : TyVarCtx} {Γh : BC.LftCtx} {fv : Value} {F 
     {w w' : Value}
     (hfw : fv.toBC.WellFormed D Δ.toBC) (hFw : F.WellFormed D Δ.toBC)
     (hsub : BC.SubtypeTF D Δ.toBC Γh ∅ fv.toBC F)
-    (hgF : BC.Ty.DeadGood_m256A D Δ.toBC Γh F)
+    (hgY : ∀ (b : Option Lifetime) (p c : BC.Ty),
+      BC.Ty.StructAt F (PathElems.toBCS P₁) (.mutBorrow (BC.LftVar.ofOpt b) p c) →
+      BC.LftDead Γh b → BC.Subtype D Δ.toBC Γh ∅ c p)
     (hP₁ : fv.StructAlong P₁)
     (hrY : Read fv P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
     (hnt : ¬ HasType D Δ Γh ∅ w' τ_p) :
     BC.SubtypeTF.DeadRightAlong D Δ.toBC Γh ∅ fv.toBC F (PathElems.toBCS (P₁ ++ [.deref])) ∨
-    Env.OutDRNSShape_m465A D Δ Γh F P₁ α τ_p w w' := by
+    Env.OutDRNSShape_m465A D Δ Γh ∅ F P₁ α τ_p w w' := by
   have htoP : PathElems.toBCS (P₁ ++ [.deref]) = PathElems.toBCS P₁ ++ [.deref] := by
     rw [PathElems.toBCS_append_m409B]
     rfl
@@ -90,9 +95,9 @@ theorem Value.visDeadNS_m465A {Δ : TyVarCtx} {Γh : BC.LftCtx} {fv : Value} {F 
         by_cases hb : BC.LftDead Γh b
         · -- a dead congruence node: good, so the new content misses its current
           have hgood : BC.Subtype D Δ.toBC Γh ∅ c p := by
-            refine hgF.apply (P := PathElems.toBCS P₁) ?_ hb
+            refine hgY b p c ?_ hb
             rw [← BC.LftVar.monadLift_eq_ofOpt]
-            exact BC.Ty.StructAt.gpath_m409B hm
+            exact hm
           exact .inr (.inr (.inr (.inr ⟨b, p, c, hm, hb, hp, hc, fun h' =>
             hnt (BC.Subtype.trans (BC.Subtype.trans h'.toSubtype hgood) hp.toSubtype)⟩)))
         · exact .inr (.inr (.inr (.inl ⟨b, p, c, hm, hb, hge⟩)))
@@ -143,7 +148,7 @@ def Env.OutDRRes_m465A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
             Env.DrMemberSel_m294A (Γ.endLifetimes Alpha) Ω₁ i α₀ α) ∧
           ¬ HasType D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ w' τ_p ∧
           (¬ vs[k].StructAlong P₁ ∨
-            Env.OutDRNSShape_m465A D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁)
+            Env.OutDRNSShape_m465A D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅
               (T_d.fieldTypesExists n αs τs (ηs.map some))[k] P₁ α τ_p w w')) ∨
       Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω₁) ∅ root Q ≠ ∅ ∨
       ¬ Env.EntryEndableRoot_m409B D Δ Γ Alpha Ω₀ x ∨

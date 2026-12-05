@@ -13,7 +13,9 @@ the AW pattern). The fifth kind `Env.PostWalkStepRD_m385I` (`Cleanup/PostWalk.le
 current-frame binding, a raise chain of nested folded headers ending in a Dead-Right leaf
 (`Value.RaiseDR_m385I`). This file proves the facts that need no chain-kind kit:
 
-* `Value.RaiseDR_m385I.allValid`, `.anchors`, `.openMbCount_lt`: the field facts of the chain;
+* `Value.RaiseDR_m385I.allValid`, `.anchors`: the field facts of the chain (round m543A: the
+  measure, lexicographic since `arbLeafA`'s DEMOTE leaf, is `Value.RaiseDR_m385I.lex_m543A` in
+  `Cleanup/PostWalkKit.lean`);
 * `Env.PostWalkStepRD_m385I.update`, `.outFrames_eq`, `.curLen_eq`, `.frames`: a one-binding
   update of the current frame — every OUTER-frame carried fact is kept by the `of_outFrames_eq`
   lemmas;
@@ -56,54 +58,56 @@ theorem allValid (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) :
   | arbStep _ hvp _ _ hrK₁ _ hwR _ ih =>
       rintro ⟨ha₁, ha₂, hc, -, ha₅⟩
       exact ⟨ha₁, ha₂, hc.write hwR (ih (hc.read hrK₁)), hvp, ha₅⟩
+  | arbLeafA _ hvp hvf _ _ _ _ hwP _ hdal =>
+      rintro ⟨ha₁, ha₂, hc, -, -⟩
+      exact ⟨ha₁, ha₂, hc.write hwP hdal, hvp, hvf⟩
+
+end Value.RaiseDR_m385I
+
+/-- **A folded value whose field `k` is replaced keeps the dead and contained fold anchors** when
+    the new field keeps those of the old one (`Value.ACKept`; its header may change). -/
+theorem Value.acKept_setField_m543A {T : String} {n : Nat} {cons : Bool} {hd : Option AdtHeader}
+    {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+    {φ : Bool} {k : Nat} (hk : k < vs.length) {u : Value} (hu : vs[k].ACKept u) :
+    (Value.adt T n cons hd τs vs ηs ζ φ).ACKept (.adt T n cons hd τs' (vs.set k u) ηs ζ φ) := by
+  intro Γa hdd
+  simp only [Value.AnchorsDead] at hdd
+  obtain ⟨hζ, hvs⟩ := hdd
+  obtain ⟨hud, huc⟩ := hu (Values.AnchorsDead.get hvs k hk)
+  refine ⟨?_, fun hc => ?_⟩
+  · simp only [Value.AnchorsDead]
+    exact ⟨hζ, Values.AnchorsDead.set hvs hud⟩
+  · simp only [Value.AnchorsContained] at hc ⊢
+    exact Values.AnchorsContained.set hc (huc (Values.AnchorsContained.get hc k hk))
+
+/-- **An activated reserved borrow whose content is replaced keeps the dead and contained fold
+    anchors** when the new content keeps those of the old one (its stored types may change). -/
+theorem Value.acKept_arb_m543A {a a' β β' : Option Lifetime} {τ_p τ_p' τ_f τ_f' : BC.Ty}
+    {c c' : Value} (hc : c.ACKept c') :
+    (Value.activatedResBorrow a τ_p β τ_f c).ACKept (.activatedResBorrow a' τ_p' β' τ_f' c') :=
+  fun hd => hc hd
+
+namespace Value.RaiseDR_m385I
+
+variable {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {K K' C : Value} {P : PathElems}
 
 /-- **RAISE-DR keeps the dead and contained fold anchors** (a DMB and an ARB have none of their
-    own). -/
-theorem anchors (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) :
-    ∀ {Γa : BC.LftCtx}, (K.AnchorsDead Γa → K'.AnchorsDead Γa) ∧
-      (K.AnchorsContained Γa → K'.AnchorsContained Γa) := by
+    own; round m543A: stated as `Value.ACKept`, since a VML leaf asks its node's anchors dead in
+    `kill ρ`, which only the node's dead anchors give). -/
+theorem anchors (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) : K.ACKept K' := by
   induction h with
-  | leafDR hk _ _ _ _ _ hrN hwP =>
-      intro Γa
-      exact Value.anchors_setField hk (hwP.anchors_of_anchors hrN ⟨fun _ => trivial, fun hc => hc⟩)
-  | step hk _ _ _ _ _ hrK₁ _ hwR _ ih =>
-      intro Γa
-      exact Value.anchors_setField hk (hwR.anchors_of_anchors hrK₁ ih)
-  | arbLeaf _ _ _ _ hrN hwP =>
-      intro Γa
-      exact hwP.anchors_of_anchors hrN ⟨fun _ => trivial, fun hc => hc⟩
-  | arbStep _ _ _ _ hrK₁ _ hwR _ ih =>
-      intro Γa
-      exact hwR.anchors_of_anchors hrK₁ ih
-
-/-- **RAISE-DR lowers `openMbCount`**: the leaf node `C` holds an open mutable borrow, the DMB has
-    none, a header or stored-current raise creates none. -/
-theorem openMbCount_lt (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) :
-    K'.openMbCount < K.openMbCount := by
-  induction h with
-  | leafDR hk _ _ _ _ hP hrN hwP _ _ _ hm =>
-      refine Value.openMbCount_adt_set_lt hk ?_
-      obtain ⟨hb, hnv⟩ := hP.botVml
-      have h1 := hwP.openMbCount_add hrN hb hnv
-      have h2 := hm.pos
-      simp only [Value.openMbCount] at h1
-      omega
+  | leafDR hk _ _ _ _ hP hrN hwP =>
+      exact Value.acKept_setField_m543A hk
+        (hwP.acKept hrN hP.botVml.1 fun _ => ⟨trivial, fun hc => hc⟩)
   | step hk _ _ _ _ hR hrK₁ _ hwR _ ih =>
-      refine Value.openMbCount_adt_set_lt hk ?_
-      obtain ⟨hb, hnv⟩ := hR.botVml
-      have h1 := hwR.openMbCount_add hrK₁ hb hnv
-      omega
-  | arbLeaf _ _ _ hP hrN hwP _ _ _ hm =>
-      obtain ⟨hb, hnv⟩ := hP.botVml
-      have h1 := hwP.openMbCount_add hrN hb hnv
-      have h2 := hm.pos
-      simp only [Value.openMbCount] at h1 ⊢
-      omega
+      exact Value.acKept_setField_m543A hk (hwR.acKept hrK₁ hR.botVml.1 ih)
+  | arbLeaf _ _ _ hP hrN hwP =>
+      exact Value.acKept_arb_m543A (hwP.acKept hrN hP.botVml.1 fun _ => ⟨trivial, fun hc => hc⟩)
   | arbStep _ _ _ hR hrK₁ _ hwR _ ih =>
-      obtain ⟨hb, hnv⟩ := hR.botVml
-      have h1 := hwR.openMbCount_add hrK₁ hb hnv
-      simp only [Value.openMbCount]
-      omega
+      exact Value.acKept_arb_m543A (hwR.acKept hrK₁ hR.botVml.1 ih)
+  | arbLeafA _ _ _ _ hP hrN hleaf hwP =>
+      exact Value.acKept_arb_m543A
+        (hwP.acKept hrN hP.botVml.1 (hleaf.actLeaf (D := D) (Δ := Δ) (Γh := Γ)).acKept)
 
 /-- **Both ends of a raise chain are well formed** (every constructor carries them). -/
 theorem wf (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) :
@@ -113,6 +117,7 @@ theorem wf (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) :
   | step _ _ _ _ hwfK _ _ _ _ hwfK' => exact ⟨hwfK, hwfK'⟩
   | arbLeaf _ _ hwfK _ _ _ _ _ hwfK' => exact ⟨hwfK, hwfK'⟩
   | arbStep _ _ hwfK _ _ _ _ hwfK' => exact ⟨hwfK, hwfK'⟩
+  | arbLeafA _ _ _ hwfK _ _ _ _ _ _ hwfK' => exact ⟨hwfK, hwfK'⟩
 
 /-- **Both ends of a raise chain are folds or activated reserved borrows**: content containers
     without visible children, the new end not a mutable borrow. -/
@@ -128,7 +133,7 @@ theorem ends (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) :
         | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.visibleChildAt]
       · cases e with
         | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.visibleChildAt]
-  | arbLeaf | arbStep =>
+  | arbLeaf | arbStep | arbLeafA =>
       refine ⟨fun e => ?_, fun e => ?_, fun _ _ _ _ _ _ he => (by cases he),
         (by simp [Value.IsContentContainer]), (by simp [Value.IsContentContainer])⟩
       · cases e with
@@ -141,7 +146,12 @@ theorem ends (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) :
 theorem not_arl_m428B (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) :
     ∀ a τ_p₁ τ_c₁ β τ_f c, K' ≠ .activatedResLoan a τ_p₁ τ_c₁ β τ_f c := by
   cases h with
-  | leafDR | step | arbLeaf | arbStep => exact fun _ _ _ _ _ _ he => by cases he
+  | leafDR | step | arbLeaf | arbStep | arbLeafA => exact fun _ _ _ _ _ _ he => by cases he
+
+/-- **Both ends of a raise chain have holder bit `0`** (folds and activated reserved borrows). -/
+theorem holdBit_eq_m543A (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) : K'.holdBit = K.holdBit := by
+  cases h with
+  | leafDR | step | arbLeaf | arbStep | arbLeafA => rfl
 
 end Value.RaiseDR_m385I
 

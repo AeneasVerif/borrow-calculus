@@ -51,7 +51,7 @@ theorem Env.actDrRowK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : En
   have hwM := hσQ.wellFormed hfwf
   obtain ⟨hkf, hcf⟩ := BC.Forgettable.mutBorrow_inv hD hwM hfB
   have hfB' : BC.Forgettable D Δ.toBC Γh
-      (Value.alphaAt Γh S.ΑK S.fld R) false
+      (Value.alphaAt Γh S.ΑV S.fld R) false
       (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).toBC := by
     rw [hCto]
     exact .mutBorrow rfl hkf hcf.change_alpha_inside
@@ -64,7 +64,7 @@ theorem Env.actDrRowK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : En
     exact hcomp
   have hxwf : (Value.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c
       (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))).WellFormed D Δ Γh
-      (Value.alphaAt Γh S.ΑK S.fld R) := by
+      (Value.alphaAt Γh S.ΑV S.fld R) := by
     unfold Value.WellFormed
     exact ⟨hpc, hβ, hwp, hwc, .reflOld rfl, .refl, hwc, hforg, hcompT, hnwf⟩
   refine K.rowA hpath.loanSpine hread
@@ -75,7 +75,7 @@ theorem Env.actDrRowK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : En
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
     (Value.MbFoldBack_m119D.dmbWrap_m119D.toK_m126D _)
-    (fun c' hwP => ?_) (.inl (by simp [Value.openMbCount]))
+    (fun c' hwP => ?_) (.inl (by simp [Value.openMbCount])) (fun hN => by simpa only [Value.FFAR] using hN)
   have hrep := hpath.write_toBC hread hwP
   rw [hCto] at hrep
   exact (hreb _ (by simpa only [Value.toBC] using hrep)).toSubtype
@@ -108,7 +108,7 @@ theorem Env.actWrapRowK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
   have hNwf : N₀.toBC.WellFormed D Δ.toBC := (hnwf.weak hD).toBCWF
   have hNal : N₀.toBC.ValidLifetimes Γh := toBC_allLive (hnwf.weak hD) halN rfl
   have hxwf : (Value.virtualMutLoan ρ ρ N₀ N₀.toBC []).WellFormed D Δ Γh
-      (Value.alphaAt Γh S.ΑK S.fld R) := by
+      (Value.alphaAt Γh S.ΑV S.fld R) := by
     unfold Value.WellFormed
     exact ⟨hnwf, .reflOld rfl, .reflOld rfl, trivial, hforg.change_alpha_inside, hNwf,
       fun _ h => by cases h⟩
@@ -129,7 +129,7 @@ theorem Env.actWrapRowK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
       fun h => by simpa [Value.AnchorsContained] using ⟨hahN.anchorsDead, h⟩⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
     (Value.MbFoldBack_m119D.vmlWrap_m119D.toK_m126D _)
-    (fun c' hwP => ?_) hlt
+    (fun c' hwP => ?_) hlt (fun hN => by simpa only [Value.FFAR] using hN)
   have hrep := hpath.write_toBC hread hwP
   have hv : (Value.virtualMutLoan ρ ρ N₀ N₀.toBC []).toBC =
       .mutLoan (BC.LftVar.ofOpt (some ρ)) N₀.toBC := by
@@ -202,14 +202,14 @@ theorem Env.actBotRowCK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
   obtain ⟨hfN, hcA, hAwf⟩ := BC.SubtypeTF.bot_premises hD hwN hj
   obtain ⟨Α'', ins'', hfC⟩ := hLC.forgettable_m362B hD hwN hfN
   have hfC' : BC.Forgettable D Δ.toBC Γh
-      (Value.alphaAt Γh S.ΑK S.fld (R₁ ++ Rm)) false C.toBC :=
+      (Value.alphaAt Γh S.ΑV S.fld (R₁ ++ Rm)) false C.toBC :=
     hCi hwC hfC _ _
   have hforg := Forgettable.of_toBC hD hnwf halC rfl hfC' hHLC hancC
   have hcompT : CompatType D C C.toBC := by
     unfold CompatType
     exact .refl
   have hxwf : (Value.bot (some C) C.toBC).WellFormed D Δ Γh
-      (Value.alphaAt Γh S.ΑK S.fld (R₁ ++ Rm)) := by
+      (Value.alphaAt Γh S.ΑV S.fld (R₁ ++ Rm)) := by
     unfold Value.WellFormed
     exact ⟨hforg, hcompT, hnwf, hwC⟩
   refine K.rowW hsC.loanSpine hrCf
@@ -218,7 +218,7 @@ theorem Env.actBotRowCK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
     (Value.MbFoldBack_m119D.botWrap_m119D.toK_m126D _)
-    (fun c' hwP => ?_) (fun hw hr hsp => hw.sig7Lt_wrapBot_m382B hr hsp hCP hCA)
+    (fun c' hwP => ?_) (fun hw hr hsp => hw.sig7Lt_wrapBot_m382B hr hsp hCP hCA) (fun hN => by simpa only [Value.FFAR] using hN)
   have hrep := hsC.write_toBC hrCf hwP
   have hbto : (Value.bot (some C) C.toBC).toBC = .bot C.toBC := by simp only [Value.toBC]
   rw [hbto] at hrep
@@ -329,13 +329,13 @@ theorem Env.actDrWrapK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : E
   obtain ⟨hnwf, halV, hHLV, hancV, -, -, -, -⟩ :=
     K.node8 hpath'.loanSpine hread
   have hfV' : BC.Forgettable D Δ.toBC Γh
-      (Value.alphaAt Γh S.ΑK S.fld R) false V.toBC := hVi hwV hfV _ _
+      (Value.alphaAt Γh S.ΑV S.fld R) false V.toBC := hVi hwV hfV _ _
   have hforg := Forgettable.of_toBC hD hnwf halV rfl hfV' hHLV hancV
   have hcompT : CompatType D V V.toBC := by
     unfold CompatType
     exact .refl
   have hxwf : (Value.bot (some V) V.toBC).WellFormed D Δ Γh
-      (Value.alphaAt Γh S.ΑK S.fld R) := by
+      (Value.alphaAt Γh S.ΑV S.fld R) := by
     unfold Value.WellFormed
     exact ⟨hforg, hcompT, hnwf, hwV⟩
   refine K.rowW hpath'.loanSpine hread
@@ -344,7 +344,7 @@ theorem Env.actDrWrapK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : E
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
     (Value.MbFoldBack_m119D.botWrap_m119D.toK_m126D _)
-    (fun c' hwP => ?_) (fun hw hr hsp => hw.sig7Lt_wrapBot_m382B hr hsp hVP hVA)
+    (fun c' hwP => ?_) (fun hw hr hsp => hw.sig7Lt_wrapBot_m382B hr hsp hVP hVA) (fun hN => by simpa only [Value.FFAR] using hN)
   have hrep := hpath'.write_toBC hread hwP
   have hbto : (Value.bot (some V) V.toBC).toBC = .bot V.toBC := by simp only [Value.toBC]
   rw [hbto] at hrep
@@ -389,9 +389,9 @@ theorem Env.actArlRetargetK_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {R : PathElems} {α β : Option Lifetime} {τp τc τf τf'' : BC.Ty} {w : Value}
     (hP : S.fld.LoanSpineAlong false R) (hrC : Read S.fld R (.activatedResLoan α τp τc β τf w))
     (ha : BC.Subtype D Δ.toBC (Env.hctx Γ Ω)
-      (Value.alphaAt (Env.hctx Γ Ω) S.ΑK S.fld R) τf τf'')
+      (Value.alphaAt (Env.hctx Γ Ω) S.ΑV S.fld R) τf τf'')
     (hcc : BC.Subtype D Δ.toBC (Env.hctx Γ Ω)
-      (Value.alphaAt (Env.hctx Γ Ω) S.ΑK S.fld R) w.toBC
+      (Value.alphaAt (Env.hctx Γ Ω) S.ΑV S.fld R) w.toBC
       (.mutLoan (BC.LftVar.ofOpt β) τf''))
     (hf''w : τf''.WellFormed D Δ.toBC) (hcomp : BC.Compat D τf τf'')
     (hf''v : τf''.ValidLifetimes (Env.hctx Γ Ω))
@@ -400,7 +400,7 @@ theorem Env.actArlRetargetK_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     ∃ out, Write S.root (S.Q ++ R) (.activatedResLoan α τp τc β τf'' w) out ∧
       Env.NeutralA_m375B Env.foldedCnt_m81D Env.visShr_m81D D Δ Γ Ω (Ω.update i out) := by
   set Γh := Env.hctx Γ Ω
-  set ΑN := Value.alphaAt Γh S.ΑK S.fld R
+  set ΑN := Value.alphaAt Γh S.ΑV S.fld R
   obtain ⟨hnwf, halN, -, -, -, -, -, -⟩ := K.node8 hP hrC
   unfold Value.WellFormed at hnwf
   obtain ⟨hdead, hhdr, hwfc, -⟩ := hnwf
@@ -435,6 +435,7 @@ theorem Env.actArlRetargetK_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     | loan => rfl
     | var | deref | bot | cycle | field | ifThenElse => rfl
   exact K.rowN hP hrC hleaf hu_wf hu_al hanc hkept hmb hre (Value.sig7_hdr_m368I α β τp τc τf τf'' w)
+    (fun hN => by simpa only [Value.FFAR] using hN)
 
 /-- **G1b-INT at a nested activated reserved loan of an activated site** (proved, from the
     future-level dispatch `Env.G1bFutureOpen_m382B`, the cover of shorter activated drops `ih`, and
@@ -466,7 +467,7 @@ theorem Env.actNodeCongLK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
     Env.StepLtA_m375B Env.foldedCnt_m81D Env.visShr_m81D D Δ Γ Ω := by
   have hD : D.WellFormed := hs.1.declsWf
   set Γh := Env.hctx Γ Ω
-  set ΑC := Value.alphaAt Γh S.ΑK S.fld R
+  set ΑC := Value.alphaAt Γh S.ΑV S.fld R
   obtain ⟨hpath, hread, hP, hsp, -, hreb, htw, htv, hle, -, hns, -⟩ := hst
   rw [ht] at htw htv
   have h'fw : τ'f.WellFormed D Δ.toBC := (BC.Ty.WellFormed.resLoan_iff.mp htw).2.2.2.2.1
@@ -575,7 +576,7 @@ theorem Env.actArlS1S2K_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hlen : Rw.length < m)
     (hprod : Sees_m61D D (Env.hctx Γ Ω) w.toBC π (some a) →
       ∃ τf'', BC.Subtype D Δ.toBC (Env.hctx Γ Ω)
-          (Value.alphaAt (Env.hctx Γ Ω) S.ΑK S.fld RC) τf τf'' ∧
+          (Value.alphaAt (Env.hctx Γ Ω) S.ΑV S.fld RC) τf τf'' ∧
         τf''.WellFormed D Δ.toBC ∧ BC.Compat D τf τf'' ∧ τf''.ValidLifetimes (Env.hctx Γ Ω) ∧
         ¬ Sees_m61D D (Env.hctx Γ Ω) (.mutLoan (BC.LftVar.ofOpt β) τf'') π (some a) ∧
         HidAt_m61D D (Env.hctx Γ Ω) (.mutLoan (BC.LftVar.ofOpt β) τf'') π ∧
@@ -584,7 +585,7 @@ theorem Env.actArlS1S2K_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     Env.StepLtA_m375B Env.foldedCnt_m81D Env.visShr_m81D D Δ Γ Ω := by
   have hD : D.WellFormed := hs.1.declsWf
   set Γh := Env.hctx Γ Ω
-  set ΑC := Value.alphaAt Γh S.ΑK S.fld RC
+  set ΑC := Value.alphaAt Γh S.ΑV S.fld RC
   obtain ⟨hnwf, -, -, -, hAH, -, -, hrCr⟩ := K.node8 hP hrC
   have hrw : Read S.root ((S.Q ++ RC) ++ [.loan]) w :=
     hrCr.append (Read.cons_iff.mpr ⟨w, by simp [Value.childAt], .base rfl rfl⟩)
@@ -651,7 +652,7 @@ theorem Env.actArlNodeK_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {RC : PathElems} {α β : Option Lifetime} {τp τc τf : BC.Ty} {w : Value}
     (hP : S.fld.LoanSpineAlong false RC) (hrC : Read S.fld RC (.activatedResLoan α τp τc β τf w)) :
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω)
-        (Value.alphaAt (Env.hctx Γ Ω) S.ΑK S.fld RC) w.toBC
+        (Value.alphaAt (Env.hctx Γ Ω) S.ΑV S.fld RC) w.toBC
         (.mutLoan (BC.LftVar.ofOpt β) τf) ∧
       τf.WellFormed D Δ.toBC ∧ τf.ValidLifetimes (Env.hctx Γ Ω) ∧
       (BC.Ty.resLoan α τp τc β τf).WellFormed D Δ.toBC := by
@@ -860,9 +861,9 @@ theorem Env.actArbRetargetK_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {R : PathElems} {α β : Option Lifetime} {τp τf τp'' : BC.Ty} {w : Value}
     (hP : S.fld.LoanSpineAlong false R) (hrC : Read S.fld R (.activatedResBorrow α τp β τf w))
     (ha : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (BC.LftSet.filterLe (Env.hctx Γ Ω) β
-      (Value.alphaAt (Env.hctx Γ Ω) S.ΑK S.fld R)) τp τp'')
+      (Value.alphaAt (Env.hctx Γ Ω) S.ΑV S.fld R)) τp τp'')
     (hcc : BC.Subtype D Δ.toBC (Env.hctx Γ Ω)
-      (Value.alphaAt (Env.hctx Γ Ω) S.ΑK S.fld R) w.toBC
+      (Value.alphaAt (Env.hctx Γ Ω) S.ΑV S.fld R) w.toBC
       (.mutBorrow (BC.LftVar.ofOpt β) τf τp''))
     (hp''w : τp''.WellFormed D Δ.toBC) (hcomp : BC.Compat D τp τp'')
     (hp''v : τp''.ValidLifetimes (Env.hctx Γ Ω))
@@ -871,7 +872,7 @@ theorem Env.actArbRetargetK_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     ∃ out, Write S.root (S.Q ++ R) (.activatedResBorrow α τp'' β τf w) out ∧
       Env.NeutralA_m375B Env.foldedCnt_m81D Env.visShr_m81D D Δ Γ Ω (Ω.update i out) := by
   set Γh := Env.hctx Γ Ω
-  set ΑN := Value.alphaAt Γh S.ΑK S.fld R
+  set ΑN := Value.alphaAt Γh S.ΑV S.fld R
   obtain ⟨hnwf, halN, -, -, -, -, hspAll, hrAll⟩ :=
     K.node8 hP hrC
   unfold Value.WellFormed at hnwf
@@ -909,6 +910,7 @@ theorem Env.actArbRetargetK_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     | loan => rfl
     | var | deref | bot | cycle | field | ifThenElse => rfl
   exact K.rowN hP hrC hleaf hu_wf hu_al hanc hkept hmb hre (Value.sig7_hdrB_m375B α α β β τp τp'' τf τf w)
+    (fun hN => by simpa only [Value.FFAR] using hN)
 
 /-- **S1;S2 at a nested activated reserved borrow of an activated site** (proved; the ARB twin of
     `Env.actArlS1S2K_m394B`, the retarget on the ARB's current). -/
@@ -925,7 +927,7 @@ theorem Env.actArbS1S2K_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hlen : Rw.length < m)
     (hprod : Sees_m61D D (Env.hctx Γ Ω) w.toBC π (some a) →
       ∃ τp'', BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (BC.LftSet.filterLe (Env.hctx Γ Ω) β
-          (Value.alphaAt (Env.hctx Γ Ω) S.ΑK S.fld RC)) τp τp'' ∧
+          (Value.alphaAt (Env.hctx Γ Ω) S.ΑV S.fld RC)) τp τp'' ∧
         τp''.WellFormed D Δ.toBC ∧ BC.Compat D τp τp'' ∧ τp''.ValidLifetimes (Env.hctx Γ Ω) ∧
         ¬ Sees_m61D D (Env.hctx Γ Ω) (.mutBorrow (BC.LftVar.ofOpt β) τf τp'') π (some a) ∧
         HidAt_m61D D (Env.hctx Γ Ω) (.mutBorrow (BC.LftVar.ofOpt β) τf τp'') π ∧
@@ -934,7 +936,7 @@ theorem Env.actArbS1S2K_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     Env.StepLtA_m375B Env.foldedCnt_m81D Env.visShr_m81D D Δ Γ Ω := by
   have hD : D.WellFormed := hs.1.declsWf
   set Γh := Env.hctx Γ Ω
-  set ΑC := Value.alphaAt Γh S.ΑK S.fld RC
+  set ΑC := Value.alphaAt Γh S.ΑV S.fld RC
   obtain ⟨hnwf, -, -, -, hAH, -, -, hrCr⟩ := K.node8 hP hrC
   have hrw : Read S.root ((S.Q ++ RC) ++ [.loan]) w :=
     hrCr.append (Read.cons_iff.mpr ⟨w, by simp [Value.childAt], .base rfl rfl⟩)
@@ -1002,7 +1004,7 @@ theorem Env.actArbNodeK_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {RC : PathElems} {α β : Option Lifetime} {τp τf : BC.Ty} {w : Value}
     (hP : S.fld.LoanSpineAlong false RC) (hrC : Read S.fld RC (.activatedResBorrow α τp β τf w)) :
     BC.Subtype D Δ.toBC (Env.hctx Γ Ω)
-        (Value.alphaAt (Env.hctx Γ Ω) S.ΑK S.fld RC) w.toBC
+        (Value.alphaAt (Env.hctx Γ Ω) S.ΑV S.fld RC) w.toBC
         (.mutBorrow (BC.LftVar.ofOpt β) τf τp) ∧
       τp.WellFormed D Δ.toBC ∧ τp.ValidLifetimes (Env.hctx Γ Ω) := by
   obtain ⟨hnwf, halN, -, -, -, -, -, -⟩ := K.node8 hP hrC
@@ -1171,6 +1173,12 @@ theorem Env.actFoldS1S2K_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     (Value.MbFoldBack_m119D.retarget_m119D.toK_m126D _)
     (fun c' hwP => (hreb _ c'.toBC (hpath'.write_toBC hread' hwP) (.refl hnew)).toSubtype)
     (Value.sig7_adtHdr_m392B _ _ _ _ _ _ _ _ _ _)
+    (fun hN => ⟨Value.FFRoot.reheadVariance (φ := φ₂) (φ' := φ₂) hT₂ hok hlenα hα hlenτ
+      (fun j hj => by
+        unfold BC.TypeDecl.adtMode
+        split
+        · exact hcall j hj ‹_›
+        · exact (hτ j hj).toSubtypeV) hτwf hwτ' hN.1, hN.2⟩)
   obtain ⟨-, hs', hrel'⟩ := hneu.1.realStep hs
   have hctx' : Env.hctx Γ (Ω.update i out) = Γh :=
     Env.hctx_congr (fun z => by rw [hrel'.2.1]) (fun z => by rw [hrel'.2.2.1])
@@ -1402,14 +1410,14 @@ theorem Env.actBotRowCFK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
   obtain ⟨hfN, hcA, hAwf⟩ := BC.SubtypeTF.bot_premises hD hwN hj
   obtain ⟨Α'', hfC⟩ := hLC.forgettable_noDeref_m382B hD hd hwN hfN
   have hfC' : BC.Forgettable D Δ.toBC Γh
-      (Value.alphaAt Γh S.ΑK S.fld (R₁ ++ Rm)) false C.toBC :=
+      (Value.alphaAt Γh S.ΑV S.fld (R₁ ++ Rm)) false C.toBC :=
     hCi hwC hfC _
   have hforg := Forgettable.of_toBC hD hnwf halC rfl hfC' hHLC hancC
   have hcompT : CompatType D C C.toBC := by
     unfold CompatType
     exact .refl
   have hxwf : (Value.bot (some C) C.toBC).WellFormed D Δ Γh
-      (Value.alphaAt Γh S.ΑK S.fld (R₁ ++ Rm)) := by
+      (Value.alphaAt Γh S.ΑV S.fld (R₁ ++ Rm)) := by
     unfold Value.WellFormed
     exact ⟨hforg, hcompT, hnwf, hwC⟩
   refine K.rowW hsC.loanSpine hrCf
@@ -1418,7 +1426,7 @@ theorem Env.actBotRowCFK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
     (Value.MbFoldBack_m119D.botWrap_m119D.toK_m126D _)
-    (fun c' hwP => ?_) (fun hw hr hsp => hw.sig7Lt_wrapBot_m382B hr hsp hCP hCA)
+    (fun c' hwP => ?_) (fun hw hr hsp => hw.sig7Lt_wrapBot_m382B hr hsp hCP hCA) (fun hN => by simpa only [Value.FFAR] using hN)
   have hrep := hsC.write_toBC hrCf hwP
   have hbto : (Value.bot (some C) C.toBC).toBC = .bot C.toBC := by simp only [Value.toBC]
   rw [hbto] at hrep
@@ -1489,7 +1497,7 @@ theorem Env.actUnfoldEraseK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
   set N : Value := .adt T 0 false (some (αs, θ)) τs ws [] none φ
   have hP : S.fld.LoanSpineAlong false R := hpath.loanSpine
   obtain ⟨hNwf, hNal, hNhl, -⟩ := K.node8 hP hread
-  set V := Value.alphaAt Γh S.ΑK S.fld R
+  set V := Value.alphaAt Γh S.ΑV S.fld R
   /- the node's declared layout -/
   have hNwf' := hNwf
   obtain ⟨T_d', hT', -, -, -, hn, -, -, hlen, -, hty, hvs, -⟩ := hNwf'
@@ -1547,6 +1555,7 @@ theorem Env.actUnfoldEraseK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     (hvN.valid hNal) (fun {Γa} => hvN.anchors Γa) hvN.resKept (hvN.riderK_m126D hD hNwf)
     (fun c' hwP => (hre u c'.toBC (hpath.write_toBC hread hwP) hdown hwuT hshape).toSubtype)
     (.inr ⟨hsix.openMb, .inr ⟨hsix.rlTrue, hsix.openP.le, hsix.open72.le, .inl hfold⟩⟩)
+    hvN.ffar_m490B
 
 
 /-- **A nested fold of a structure type in activated content** (proved; round m126D's
@@ -1711,7 +1720,7 @@ theorem Env.actBotStopResK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
   obtain ⟨hep, hfe⟩ := BC.Forgettable.mutBorrow_inv' hD hM0.toL hM0.closed hfg
   have hep' : BC.Subtype D Δ.toBC Γh ∅ v_c.toBC τ_p := hep
   have hxwf : (Value.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l).WellFormed D Δ Γh
-      (Value.alphaAt Γh S.ΑK S.fld (R ++ R₂)) := by
+      (Value.alphaAt Γh S.ΑV S.fld (R ++ R₂)) := by
     unfold Value.WellFormed
     exact ⟨BC.LftLe.deadLe (.emptyDead rfl), h₂, h₃, hvc, hct, hcpf, hseq,
       fun _ => ⟨(.emptyDead rfl), hs0.trans hep', hfcL (.subtype hs0 hfe.change_alpha_inside)⟩,
@@ -1753,6 +1762,7 @@ theorem Env.actBotStopResK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
       exact List.mem_append_right _ (by simpa [Value.resFalseLoans] using hr))
     (Value.MbFoldBack_m119D.resFlip_m119D.toK_m126D _)
     (fun c' hwP => ?_) (.inr ⟨by simp [Value.openMbCount], .inl (by simp [Value.rlTrueCount])⟩)
+    (fun hN => by simpa only [Value.FFAR] using hN)
   have hrep := hsC.write_toBC hrCf hwP
   obtain ⟨N', hrN', hrf'⟩ := BC.Ty.LoanReplaceB_m82A.split_m69D hLN hLC hrep
   obtain ⟨-, hcN'⟩ := BC.Ty.LoanReplaceFP.wf_m348A hrN' hwN hnwT
@@ -1816,7 +1826,7 @@ theorem Env.actDResRowK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
   obtain ⟨hep, hfe⟩ := BC.Forgettable.mutBorrow_inv' hD hwm hcl hf
   have hep' : BC.Subtype D Δ.toBC Γh ∅ e τ_p := hep
   have hxwf : (Value.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l).WellFormed D Δ Γh
-      (Value.alphaAt Γh S.ΑK S.fld R) := by
+      (Value.alphaAt Γh S.ΑV S.fld R) := by
     unfold Value.WellFormed
     exact ⟨BC.LftLe.deadLe (.emptyDead rfl), h₂, h₃, hvc, hct, hcpf, hseq,
       fun _ => ⟨(.emptyDead rfl), hsC.trans hep', hfcL (.subtype hsC hfe.change_alpha_inside)⟩,
@@ -1831,7 +1841,7 @@ theorem Env.actDResRowK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
       exact List.mem_append_right _ (by simpa [Value.resFalseLoans] using hr))
     (Value.MbFoldBack_m119D.resFlip_m119D.toK_m126D _)
     (fun c' hwP => (hre _ (hpath.write_toBC hread hwP)).toSubtype)
-    (.inr ⟨by simp [Value.openMbCount], .inl (by simp [Value.rlTrueCount])⟩)
+    (.inr ⟨by simp [Value.openMbCount], .inl (by simp [Value.rlTrueCount])⟩) (fun hN => by simpa only [Value.FFAR] using hN)
 
 
 /-- **ACT-LIFT in the content of an activated site** (proved; round m121D's `Env.actLift_m121D`
@@ -1867,7 +1877,7 @@ theorem Env.actLiftK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
   have hP : S.fld.LoanSpineAlong false R := hpath'.loanSpine
   obtain ⟨hNwf, hNal, hNhl, hNad, -, -, -, hrAll⟩ :=
     K.node8 hP hread'
-  set V := Value.alphaAt Γh S.ΑK S.fld R
+  set V := Value.alphaAt Γh S.ΑV S.fld R
   have hNwf' := hNwf
   simp only [Value.WellFormed] at hNwf'
   obtain ⟨hαα₀, hβ₀β, hα₀β₀, hcwf, hcty, hpf, hseq, -, hvis, hwtp, hwtf, hwts⟩ := hNwf'
@@ -1974,6 +1984,9 @@ theorem Env.actLiftK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
     L hkeep
   refine K.rowA hP hread' hleaf hwwf hwal hancN hkeptN
     hrider (fun c' hwP => (hreb _ c'.toBC (hpath'.write_toBC hread' hwP) hXw).toSubtype) ?_
+    (fun hN => (Value.FFAR.shrWrap_m490B L).mpr (by
+      simp only [Value.FFAR] at hN ⊢
+      exact hkeep.ffar _ hN))
   by_cases hlt : (Value.shrWrap_m117C L
       (.resLoan false ℓ α₀ none τ_p v_c' vis β₀ β τ_f τs_l)).openMbCount <
       (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l).openMbCount

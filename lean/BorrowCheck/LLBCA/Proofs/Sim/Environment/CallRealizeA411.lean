@@ -17,6 +17,27 @@ namespace BorrowCheck.LLBCA
 
 variable {D : BC.DeclCtx}
 
+/-- **The realization pass before a call, carrying R10.3** (round m493B, R10.3 round I-b):
+    `Env.SimInvariant.callRealize_m106I`'s outputs and, last, R10.3 at the realized state when it
+    holds at the start (`Env.FoldedFieldsAtEmpty`: every class step of the pass carries its R10.3
+    data under R10.3, `Env.passSide_step_m493B`). R10.3 is not stored in `sim_inv` yet (round III
+    of `reports/bc3-wI-m488.md`); this is the implication the store will read. -/
+theorem Env.SimInvariant.callRealizeFF_m493B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (h : Env.SimInvariant D Δ Γ [] Ω) :
+    ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
+      Env.LoansLanded D Γ Ω' ∧ Env.PromiseLandedInv D Γ Ω' ∧
+      Ω'.toBC = Ω.toBC ∧ Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors ∧
+      Ω'.outFrames = Ω.outFrames ∧
+      (∀ Γ₀ : BC.LftCtx,
+        (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
+        ∀ q ∈ Ω'.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) ∧
+      Env.NoHidDropCurA_m363I D Δ Γ Ω' ∧
+      (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω') := by
+  obtain ⟨Ω', hr, hec, ⟨hto, hhid, hanc, hout⟩, ⟨hHR, hPR, hnd⟩, hvb, hff⟩ :=
+    h.callRealizeA11_m394B
+  exact ⟨Ω', hr, hec.toSim_m68D, hec.loansLandedHS.toOld hHR, hec.promiseLandedHS.toOld hPR,
+    hto, hhid, hanc, hout, hvb.frozen, hnd, hff⟩
+
 /-- **The realization pass before a call** (round m126D: PROVED; formerly the residue row
     `Env.SimKitOpen.callRealize_m106I`, round m106I, design `reports/bc3-wD-m65.md`, REAL; round
     m90I's "Call entry" route). Used only at a `call` / `callPtr` statement, as the leading
@@ -31,7 +52,8 @@ variable {D : BC.DeclCtx}
     `reports/bc3-wI-m399.md`): the pass is V1's (`Env.SimInvariant.callRealizeA11_m394B`), its
     target `Env.NoHidDropCurA_m363I` (no site drop of a hidden current-frame subject, activated
     content included); it gives the caller's readiness `Env.CallReady` (`Env.CallReady.ofPass_m407B`),
-    read by the callee's entry (`callee_entry`). -/
+    read by the callee's entry (`callee_entry`). Round m493B: the projection of
+    `Env.SimInvariant.callRealizeFF_m493B` (same statement, so the owner's readers are unchanged). -/
 theorem Env.SimInvariant.callRealize_m106I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.SimInvariant D Δ Γ [] Ω) :
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
@@ -42,10 +64,8 @@ theorem Env.SimInvariant.callRealize_m106I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
         (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
         ∀ q ∈ Ω'.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) ∧
       Env.NoHidDropCurA_m363I D Δ Γ Ω' := by
-  obtain ⟨Ω', hr, hec, ⟨hto, hhid, hanc, hout⟩, ⟨hHR, hPR, hnd⟩, hvb⟩ :=
-    h.callRealizeA11_m394B
-  exact ⟨Ω', hr, hec.toSim_m68D, hec.loansLandedHS.toOld hHR, hec.promiseLandedHS.toOld hPR,
-    hto, hhid, hanc, hout, hvb.frozen, hnd⟩
+  obtain ⟨Ω', hr, hinv', hL, hP, hto, hhid, hanc, hout, hvar, hnd, -⟩ := h.callRealizeFF_m493B
+  exact ⟨Ω', hr, hinv', hL, hP, hto, hhid, hanc, hout, hvar, hnd⟩
 
 /-- **The call-time pass makes the caller ready for the callee's entry** (round m407B, owner
     decision 2026-11-30, option A; round m411A: V1's form): `Env.CallReady` from the pass's outputs

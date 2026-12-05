@@ -257,7 +257,7 @@ theorem Env.foldResAllK_m392B {κ : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt :
         (Env.promOpenR_m111C hltK.rowLt hs₂ F' ha₂ hsp₂ hun
           (hPO Ω₂ F' Rf' hI₂ ha₂ hsp₂ harl₂ hPf (Nat.lt_of_lt_of_le hlen' hm)))
         hsp₂ harl₂ (hltK.goalA Ω₂) hun (hst'.hend_m102D hs₂ hsp₂ hun) _ Rf' rfl _ F'.τk rfl [] [] F'.fld π'
-        (F'.ΑK Γ) Γk hst'
+        (F'.ΑD Δ Γ) Γk hst'
     exact hltK.neutral hs hneu hA7 hdec
   · /- a live reservation of kind `false`: the content's `fold` below its rest is the
        induction hypothesis at kind `true`; a deeper drop is a fresh promise descent -/
@@ -300,7 +300,7 @@ theorem Env.foldResAllK_m392B {κ : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt :
         (Env.promOpenR_m111C hltK.rowLt hs F' ha hsp' hun
           (hPO Ω F' R₂ hI ha hsp' harl' hPf hlt₂))
         hsp' harl' (hltK.goalA Ω) hun (hst'.hend_m102D hs hsp' hun) _ R₂ rfl _ F'.τk rfl [] [] F'.fld π₂
-        (F'.ΑK Γ) Γk' hst'
+        (F'.ΑD Δ Γ) Γk' hst'
 
 /-- **S4 of both kinds with `res`, without the index fact** (proved, round m111C; round m104D's
     `Env.foldResAll_m104D` with every `⊥` row taken by the `⊥` mode, `Env.botRowB_m111C`, from the
@@ -348,7 +348,7 @@ theorem Env.promiseSelect_m111C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hwfu := Value.WellFormed.read_at_spine hrd (hs.1.bindingsWf _ hmem) hsp
   exact Env.descendC_m89A hs F
     (Env.promOpenR_m111C hlt hs F ha hsp hun (hO i F _ a u ha hsp harl hun)) hsp harl hun
-    (fun hnr => Value.endNode_m73D hwfu hun hnr) _ Rrest rfl _ F.τk rfl [] [] F.fld π (F.ΑK Γ) Γw
+    (fun hnr => Value.endNode_m73D hwfu hun hnr) _ Rrest rfl _ F.τk rfl [] [] F.fld π (F.ΑD Δ Γ) Γw
     hst
 
 /-- **The hidden half's open parts from the state's** (round m102D's `Env.openCongL_m102D` over

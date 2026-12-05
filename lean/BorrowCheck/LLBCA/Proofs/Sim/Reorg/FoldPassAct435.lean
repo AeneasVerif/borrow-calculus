@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitFF487
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassActWrap
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassActRaise282
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActDemote339
@@ -52,6 +53,8 @@ theorem fold_pass_actDemote_m435A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.L
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ Γ₀ Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
+  /- round m503A: the activated-content step keeps R10.3 (m487A, no hypothesis) -/
+  have hFF := fun hff hW => h.ff_m487A hff hW
   obtain ⟨hreorg, hf, hto, hancEq⟩ := Env.RetargetFacts.actDemoteStep_m339A hinv.toCore h
   have hlt := h.rlTrueCount_lt
   obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, hQ,
@@ -122,7 +125,8 @@ theorem fold_pass_actDemote_m435A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.L
   exact ⟨⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hancEq], hfr,
     fun _ _ _ hL _ _ _ =>
       (Env.FoldPassCarry.of_outFrames_eq hout hhid (fun q => by rw [hancEq])).toX hL,
-    .single_move h0 (.cur hout)⟩, hlt⟩
+    .single_move h0 (.cur hout),
+    .inl fun hff => hFF hff (Env.hctx_congr (fun a => by rw [h0.2.2.2.2.1]) h0.2.2.2.2.2.1)⟩, hlt⟩
 
 /-- **ActHIDE(-X) is a step of the pass** (round m435A; current frame): as
     `fold_pass_actDemote_m435A`, with the retarget data `Env.RetargetFacts.actHideStep_m356B` and
@@ -137,6 +141,8 @@ theorem fold_pass_actHide_m435A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ Γ₀ Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
+  /- round m503A: the activated-content step keeps R10.3 (m487A, no hypothesis) -/
+  have hFF := fun hff hW => h.ff_m487A hff hW
   obtain ⟨hreorg, hf, hto, hancEq⟩ := Env.RetargetFacts.actHideStep_m356B hinv.toCore h
   obtain ⟨x, root, out, Q, u, c, c', τ_s, S, ℓ, γ, w, hget, hQ, hrK, hwK, hs, hc, -, hS, hrc, hwP,
     -, -, -, rfl⟩ := h
@@ -205,14 +211,15 @@ theorem fold_pass_actHide_m435A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
   exact ⟨⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hancEq], hfr,
     fun _ _ _ hL _ _ _ =>
       (Env.FoldPassCarry.of_outFrames_eq hout hhid (fun q => by rw [hancEq])).toX hL,
-    .single_move h0 (.cur hout)⟩, by omega⟩
+    .single_move h0 (.cur hout),
+    .inl fun hff => hFF hff (Env.hctx_congr (fun a => by rw [h0.2.2.2.2.1]) h0.2.2.2.2.2.1)⟩, by omega⟩
 
 /-- The reflexive step of the pass. -/
 theorem Env.FoldPassStep.refl_m435A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     {A : Lifetime → Prop} {Ω : Env} (hinv : Env.SimInvariant D Δ Γ₀ [] Ω)
     (hdvp : Env.DeadVisiblePinnedP A Ω) : Env.FoldPassStep D Δ Γ₀ A Ω Ω :=
   ⟨.refl, hinv, rfl, hdvp, rfl, fun _ => Iff.rfl, .refl _,
-    fun _ _ _ _ _ _ _ => Env.FoldPassCarryX.refl Ω, .refl⟩
+    fun _ _ _ _ _ _ _ => Env.FoldPassCarryX.refl Ω, .refl, .inl id⟩
 
 /-- **A sequence of ActHIDE data is a run of pass steps** (round m435A; current frame; the pass
     twin of `Env.hideSeq_walk_m356B`, by induction on the sequence): from a state at which the
@@ -331,6 +338,8 @@ theorem fold_pass_syncA_m435A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ Γ₀ Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
+  /- round m503A: the activated-content step keeps R10.3 (m487A, no hypothesis) -/
+  have hFF := fun hff hW => h.ff_m487A hff hW
   obtain ⟨hreorg, hf, hto, hancEq⟩ := Env.RetargetFacts.actLowerAStep_m424A hinv.toCore h
   obtain ⟨x, root, out, Q, u, c, c', τ_s, S, a, τ_p, τ_c, β, τ_f, τ'_f, d, hget, hQ, hrK, hwK, hs,
     hc, -, hS, hrc, hwP, -, -, -, -, -, -, hcur, -, rfl⟩ := h
@@ -401,7 +410,8 @@ theorem fold_pass_syncA_m435A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
   exact ⟨⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hancEq], hfr,
     fun _ _ _ hL _ _ _ =>
       (Env.FoldPassCarry.of_outFrames_eq hout hhid (fun q => by rw [hancEq])).toX hL,
-    .single_move h0 (.cur hout)⟩, by omega, by omega⟩
+    .single_move h0 (.cur hout),
+    .inl fun hff => hFF hff (Env.hctx_congr (fun a => by rw [h0.2.2.2.2.1]) h0.2.2.2.2.2.1)⟩, by omega, by omega⟩
 
 /-- PIN, WRAP and NORM keep the reserved loans with a current (`Env.RlKept.rl_eq`, which sits
     downstream in `FoldPassRun.lean`). -/
@@ -672,7 +682,10 @@ theorem fold_pass_wrapVAct_m435A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
   exact ⟨⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hancEq], hfr,
     fun _ _ _ hL _ _ _ =>
       (Env.FoldPassCarry.of_outFrames_eq hout hhid (fun q => by rw [hancEq])).toX hL,
-    .single_move h0 (.cur hout)⟩, by omega, Env.openMbCount_update_lt hget (by omega)⟩
+    .single_move h0 (.cur hout),
+    .inl fun hff => hff.actContentWrite_m487A hget hrK hwK hs hc
+      (fun hcf => hcf.write_spine hP hwP (by simpa only [Value.FFAR] using hcf.read hrc))
+      (Env.hctx_congr (fun a => by rw [h0.2.2.2.2.1]) h0.2.2.2.2.2.1)⟩, by omega, Env.openMbCount_update_lt hget (by omega)⟩
 
 /-- **The WRAP-V candidate at any node below any activated node of the subject's path is a step
     of the pass** (round m435A; current frame; the pass twin of

@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesReal
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FFStep490
 
 @[expose] public section
 
@@ -296,8 +297,9 @@ theorem Env.fieldNode_wf_valid_m69D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     when: `β` is dead in `Γ^Ω`; `&β mut (τ'_p | τ'_c)` is well formed, valid and compatible with
     `M`'s image; `M`'s image is BC-forgettable at some index (Forgettable-MutableBorrow's premises do
     not read it); and the field re-checks against its declared type with `M`'s image replaced by
-    `&β mut (τ'_p | τ'_c)` (`hre`). -/
-theorem Env.FoldDeadRightAt.of_recheck_m69D {Δ : TyVarCtx}
+    `&β mut (τ'_p | τ'_c)` (`hre`). Round m493B: also the located write of the dead borrow (the
+    data `Env.stepFF_of_write_m493B` reads). -/
+theorem Env.FoldDeadRightAt.of_recheckW_m493B {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
     {i : Nat} {x : String} {root : Value} {Q₀ : PathElems} {T : String} {n : Nat}
     {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
@@ -321,7 +323,9 @@ theorem Env.FoldDeadRightAt.of_recheck_m69D {Δ : TyVarCtx}
             (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     ∃ out, Env.FoldDeadRightAt D Δ Γ i Ω (Ω.update i out) ∧ (∃ nv, Write root Q₀ nv out) ∧
       Read out (Q₀ ++ .field k :: Q)
-        (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) := by
+        (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) ∧
+      Write root (Q₀ ++ .field k :: Q)
+        (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) out := by
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -400,7 +404,39 @@ theorem Env.FoldDeadRightAt.of_recheck_m69D {Δ : TyVarCtx}
     fun _ => .mutBorrowDeadRight rfl hβ (.refl rfl) hforg hpc hcompT, hxwf,
     ⟨BC.LftValidV_ofOpt.mp (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hβv), hτ'pv,
       hτ'pv, hτ'cv, hτ'cv, halN⟩, hre', rfl⟩, ⟨_, hwK⟩,
-    (Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK).readback⟩
+    (Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK).readback,
+    Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK⟩
+
+/-- **The generic DEAD-RIGHT-F existence** (round m69D; since round m493B the projection of
+    `Env.FoldDeadRightAt.of_recheckW_m493B`, which also exposes the located write). -/
+theorem Env.FoldDeadRightAt.of_recheck_m69D {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
+    {i : Nat} {x : String} {root : Value} {Q₀ : PathElems} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+    {ηs : List Lifetime} {φ : Bool} {k : Nat} {Q : PathElems} {Q' : BC.PathElems}
+    {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    {β : Option Lifetime} {τ'_p τ'_c : BC.Ty} {Α'' : BC.LftSet}
+    (hget : Ω.bindings[i]? = some (.named x, root))
+    (hQ₀ : root.FoldedSpineAlong Q₀)
+    (hrK : Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
+    (hsQ : vs[k].SLPathFP Q Q') (hrM : Read vs[k] Q (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))
+    (hβ : BC.LftDead (Env.hctx Γ Ω) β)
+    (hτw : (BC.Ty.mutBorrow β τ'_p τ'_c).WellFormed D Δ.toBC)
+    (hτv : BC.Ty.ValidLifetimes (Env.hctx Γ Ω) (.mutBorrow β τ'_p τ'_c))
+    (hfB : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α'' false (.mutBorrow α τ_p w.toBC))
+    (hcomp : BC.Compat D (.mutBorrow α τ_p w.toBC) (.mutBorrow β τ'_p τ'_c))
+    (hre : ∀ σ', BC.Ty.LoanReplaceFP vs[k].toBC Q' (.mutBorrow α τ_p w.toBC)
+        (.mutBorrow β τ'_p τ'_c) σ' →
+      ∀ T_d, D.HasTypeDecl T T_d →
+        ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+          BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) σ'
+            (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
+    ∃ out, Env.FoldDeadRightAt D Δ Γ i Ω (Ω.update i out) ∧ (∃ nv, Write root Q₀ nv out) ∧
+      Read out (Q₀ ++ .field k :: Q)
+        (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) := by
+  obtain ⟨out, hat, hnv, hrd, -⟩ := Env.FoldDeadRightAt.of_recheckW_m493B hwf hhw hget hQ₀ hrK hk
+    hsQ hrM hβ hτw hτv hfB hcomp hre
+  exact ⟨out, hat, hnv, hrd⟩
 
 /-- **The generic DEAD-RIGHT-F existence as a REAL step**: under the hypotheses of
     `Env.FoldDeadRightAt.of_recheck_m69D` in the current frame, a REAL step (`Reorg`,
@@ -888,7 +924,9 @@ theorem Env.realNestedRetarget_m69D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
 
 /-- Proof-only (round m69D): **a DEAD-RIGHT-F instance at the path `N` of the binding `i`**: the
     hypotheses of the generic `Env.FoldDeadRightAt.of_recheck_m69D`, the borrow read at
-    `N = Q₀ ++ field k :: Q`. Cases 1, 3 and 4 produce one (`Env.DRInstance_m69D.of_loanO`,
+    `N = Q₀ ++ field k :: Q`. Round m493B: the field's re-check is at the CHOSEN index
+    `Env.foldIdx_m490B` (`∅` under R10.3, the fold's value index otherwise), so the step carries
+    its R10.3 data. Cases 1, 3 and 4 produce one (`Env.DRInstance_m69D.of_loanO`,
     `.of_res`, `.of_rf`). -/
 def Env.DRInstance_m69D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) (i : Nat)
     (N : PathElems) : Prop :=
@@ -908,7 +946,7 @@ def Env.DRInstance_m69D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : 
         (.mutBorrow β τ'_p τ'_c) σ' →
       ∀ T_d, D.HasTypeDecl T T_d →
         ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
-          BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) σ'
+          BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Env.foldIdx_m490B D Δ Γ Ω root Q₀) σ'
             (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
 
 /-- **A DEAD-RIGHT-F instance gives a REAL step realizing every subject strictly below it**
@@ -918,19 +956,27 @@ def Env.DRInstance_m69D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : 
 theorem Env.DRInstance_m69D.step {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     {N : PathElems} (hs : Env.RealState_m68D D Δ Γ Ω) (hcur : i < Ω.curFrame.bindings.length)
     (h : Env.DRInstance_m69D D Δ Γ Ω i N) :
-    ∃ Ω', Env.FoldDeadRightStep D Δ Γ Ω Ω' ∧ Reorg D Δ Γ Ω Γ Ω' ∧
+    ∃ Ω', Env.FoldDeadRightStep D Δ Γ Ω Ω' ∧
+      (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω') ∧ Reorg D Δ Γ Ω Γ Ω' ∧
       Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount ∧
       ∃ (x : String) (root' : Value), Ω'.bindings[i]? = some (.named x, root') ∧
         ∀ (e : PathElem) (R : PathElems) (a : Lifetime) (E : Env),
           root'.LandedAt D E (N ++ e :: R) a := by
   obtain ⟨x, root, Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, Q, Q', ℓ, α₀, α, τ_p_0, τ_p, w, β,
     τ'_p, τ'_c, Α'', rfl, hget, hQ₀, hrK, hsQ, hrM, hβ, hτw, hτv, hfB, hcomp, hre⟩ := h
-  obtain ⟨out, hat, -, hread⟩ := Env.FoldDeadRightAt.of_recheck_m69D hs.1 hs.2.1 hget hQ₀ hrK
-    hk hsQ hrM hβ hτw hτv hfB hcomp hre
+  obtain ⟨out, hat, -, hread, hwAll⟩ := Env.FoldDeadRightAt.of_recheckW_m493B hs.1 hs.2.1 hget
+    hQ₀ hrK hk hsQ hrM hβ hτw hτv hfB hcomp
+    fun σ' hrep T_d hT hk' => Env.foldIdx_up_m490B (hre σ' hrep T_d hT hk')
   have hst := hat.toStep hcur
   obtain ⟨hr, hs', hrel, hlt⟩ := hst.realStep_m68D hs
-  refine ⟨_, hst, hr, hs', hrel, hlt, x, out, ?_, fun e R a E =>
-    Value.landedAt_below_deadMut_m68D hread⟩
+  refine ⟨_, hst, fun hff => Env.stepFF_of_write_m493B hk hget hrK hsQ.loanSpine hrM hwAll rfl
+    (fun hN => by simpa only [Value.FFAR] using hN) fun f' hwP T_d hT hk' => ?_, hr, hs', hrel,
+    hlt, x, out, ?_, fun e R a E => Value.landedAt_below_deadMut_m68D hread⟩
+  · have hrep := hsQ.write_toBC hrM hwP
+    simp only [Value.toBC] at hrep
+    have h0 := hre _ hrep T_d hT hk'
+    rw [Env.foldIdx_ff_m490B hff] at h0
+    exact h0
   rw [Env.bindings_update Ω i out hget]
   simp [List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1]
 
@@ -947,7 +993,7 @@ theorem Env.DRInstance_m69D.of_loanO {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {T_d : BC.TypeDecl} (hT : D.HasTypeDecl T T_d)
     (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
     (hdr : BC.SubtypeTF.LoanLeafDRO_m69D D Δ.toBC (Env.hctx Γ Ω)
-      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) vs[k].toBC
+      (Env.foldIdx_m490B D Δ Γ Ω root Q₀) vs[k].toBC
       (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q' α τ_p w.toBC) :
     Env.DRInstance_m69D D Δ Γ Ω i (Q₀ ++ .field k :: Q) := by
   obtain ⟨Α', β, τ'_p, τ'_c, hτQ, hodr, hleaf, hreb⟩ := hdr
@@ -973,7 +1019,7 @@ theorem Env.DRInstance_m69D.of_res {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {T_d : BC.TypeDecl} (hT : D.HasTypeDecl T T_d)
     (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
     (hdr : BC.SubtypeTF.LoanLeafRes_m69D D Δ.toBC (Env.hctx Γ Ω)
-      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) vs[k].toBC
+      (Env.foldIdx_m490B D Δ Γ Ω root Q₀) vs[k].toBC
       (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q' α τ_p w.toBC) :
     Env.DRInstance_m69D D Δ Γ Ω i (Q₀ ++ .field k :: Q) := by
   obtain ⟨Α', α', β, τ'_p, τ'_f, hτQ, hodr, hleaf, hreb⟩ := hdr
@@ -1004,7 +1050,7 @@ theorem Env.DRInstance_m69D.of_rf {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {T_d : BC.TypeDecl} (hT : D.HasTypeDecl T T_d)
     (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length)
     (hdr : BC.SubtypeTF.RFLeaf_m69D D Δ.toBC (Env.hctx Γ Ω)
-      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) vs[k].toBC
+      (Env.foldIdx_m490B D Δ Γ Ω root Q₀) vs[k].toBC
       (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q' α τ_p w.toBC t_p t_c) :
     Env.DRInstance_m69D D Δ Γ Ω i (Q₀ ++ .field k :: Q) := by
   have hD : D.WellFormed := hwf.declsWf

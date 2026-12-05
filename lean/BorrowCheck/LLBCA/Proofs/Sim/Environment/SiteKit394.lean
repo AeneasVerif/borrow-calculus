@@ -14,7 +14,7 @@ site's value, and the REAL step turning a node change in the site's value, re-ch
 site's target, into a step of the binding. This file packages them (`Env.SiteKit_m394B`), so that
 the machinery runs at any site of round m379B (investigator m363I's site sum, V1-R4):
 
-* `Env.SiteKit_m394B`: `node` (well-formedness at the node's index `alphaAt (S.ΑK) S.fld P`,
+* `Env.SiteKit_m394B`: `node` (well-formedness at the node's index `alphaAt S.ΑV S.fld P`,
   validity, hidden lifetimes live, anchors dead and hidden, the root's folded spine) and `step`
   (a node change with its LLBCα leaf at that index, its riders and the site's re-check is a REAL
   step of the binding);
@@ -34,21 +34,24 @@ variable {D : BC.DeclCtx}
 /-! ## The kit -/
 
 /-- Proof-only (round m394B): **the site-specific inputs of the in-site machinery** at a site `S`
-    of the current-frame named binding `i`. -/
+    of the current-frame named binding `i`. Round m493B: the step asks the new node to keep R10.3
+    (its class step carries its R10.3 data: at a fold site the re-check at `S.ΑK = F.ΑD`, `∅`
+    under R10.3; at an activated site the activated node's view is kept). -/
 structure Env.SiteKit_m394B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) (i : Nat)
     (S : Env.DSite_m379B D Δ Ω i) : Prop where
   node : ∀ {P : PathElems} {M : Value}, S.fld.LoanSpineAlong false P → Read S.fld P M →
-    M.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑK S.fld P) ∧
+    M.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑV S.fld P) ∧
     M.AllValidLifetimes (Env.hctx Γ Ω) ∧ M.HiddenLive (Env.hctx Γ Ω) ∧
     M.AnchorsDead (Env.hctx Γ Ω) ∧ M.AnchorsHidden ∧ S.root.FoldedSpineAlong (S.Q ++ P)
   step : ∀ {P : PathElems} {N₀ u₀ : Value}, S.fld.LoanSpineAlong false P → Read S.fld P N₀ →
-    Subtype D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑK S.fld P) Ω.loanSet N₀ u₀ →
-    u₀.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑK S.fld P) →
+    Subtype D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑV S.fld P) Ω.loanSet N₀ u₀ →
+    u₀.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑV S.fld P) →
     u₀.AllValidLifetimes (Env.hctx Γ Ω) →
     (∀ {Γa : BC.LftCtx},
       (N₀.AnchorsDead Γa → u₀.AnchorsDead Γa) ∧ (N₀.AnchorsContained Γa → u₀.AnchorsContained Γa)) →
     N₀.ResKept u₀ → Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N₀ u₀ →
     (∀ c', Write S.fld P u₀ c' → BC.Subtype D Δ.toBC (Env.hctx Γ Ω) S.ΑK c'.toBC S.τk) →
+    (N₀.FFAR D Δ (Env.hctx Γ Ω) → u₀.FFAR D Δ (Env.hctx Γ Ω)) →
     ∃ out, Write S.root (S.Q ++ P) u₀ out ∧ Env.RealStepClass_m75D D Δ Γ Ω (Ω.update i out)
 
 /-! ## The two instances -/
@@ -62,7 +65,8 @@ theorem Env.actKit_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hrNd : Read root Q₀ Nd) (hNd : Value.ActSite_m363I Nd c τt) :
     Env.SiteKit_m394B D Δ Γ Ω i (Env.actDSite_m379B hs hcur hget hQ₀ hrNd hNd) := by
   have hQ : ∀ P : PathElems, (Q₀ ++ [PathElem.loan]) ++ P = Q₀ ++ .loan :: P := fun P => by simp
-  refine ⟨fun {P M} hP hrM => ?_, fun {P N₀ u₀} hP hrN hleaf hxwf hxal hanc hkept hmb hre => ?_⟩
+  refine ⟨fun {P M} hP hrM => ?_,
+    fun {P N₀ u₀} hP hrN hleaf hxwf hxal hanc hkept hmb hre hu₀ => ?_⟩
   · obtain ⟨h1, h2, h3, h4, h5, -, h7, -⟩ := Env.actContentNode_m379B hs hget hQ₀ hrNd hNd hP hrM
     refine ⟨h1, h2, h3, h4, h5, ?_⟩
     show root.FoldedSpineAlong ((Q₀ ++ [PathElem.loan]) ++ P)
@@ -77,11 +81,13 @@ theorem Env.actKit_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     · obtain ⟨out, hwA, hstep⟩ := Env.actContentRewrite_m363I hs.1 hcur hget hQ₀ hrNd hP hrN hwP
         hleaf hxwf hxal (by rw [BC.LftVar.monadLift_eq_ofOpt]; exact hre')
       exact ⟨out, Write.append hrNd (.activatedResLoan rfl rfl rfl hwP) hwA,
-        .toBCRewrite hstep hanc hkept hmb⟩
+        .toBCRewrite hstep hanc hkept hmb fun _ =>
+          Env.viewKeptFF_arl_m493B hget hrNd hwA hP hrN hwP hu₀⟩
     · obtain ⟨out, hwA, hstep⟩ := Env.actContentRewriteB_m375B hs.1 hcur hget hQ₀ hrNd hP hrN hwP
         hleaf hxwf hxal (by rw [BC.LftVar.monadLift_eq_ofOpt]; exact hre')
       exact ⟨out, Write.append hrNd (.activatedResBorrow rfl rfl rfl hwP) hwA,
-        .toBCRewrite hstep hanc hkept hmb⟩
+        .toBCRewrite hstep hanc hkept hmb fun _ =>
+          Env.viewKeptFF_arb_m493B hget hrNd hwA hP hrN hwP hu₀⟩
 
 /-- **The kit of a fold site** (proved): round m81D's `Env.spineNode_wf_m81D` with the binding's
     anchors, and round m109C's fold-field rewrite (class `rewriteAt`). -/
@@ -91,7 +97,8 @@ theorem Env.foldKit_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hQ : ∀ P : PathElems, (F.Q₀ ++ [PathElem.field F.k]) ++ P = F.Q₀ ++ .field F.k :: P :=
     fun P => by simp
   have hmem : (BC.Binder.named F.x, F.root) ∈ Ω.bindings := List.mem_of_getElem? F.hget
-  refine ⟨fun {P M} hP hrM => ?_, fun {P N₀ u₀} hP hrN hleaf hxwf hxal hanc hkept hmb hre => ?_⟩
+  refine ⟨fun {P M} hP hrM => ?_,
+    fun {P N₀ u₀} hP hrN hleaf hxwf hxal hanc hkept hmb hre hu₀ => ?_⟩
   · obtain ⟨h1, h2, h3⟩ := Env.spineNode_wf_m81D hs F.hget F.hQ F.hrK F.hk hP hrM
     have hrAll : Read F.root (F.Q₀ ++ .field F.k :: P) M :=
       F.hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem F.hk) rfl hrM)
@@ -115,12 +122,20 @@ theorem Env.foldKit_m394B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         F.hcur, F.hget, F.hQ, F.hrK, hwK, hP, hrN, hwP, hleaf, hxwf, hxal,
         fun T_d hT' hk' => by
           cases F.hT.unique hT'
-          exact hre f' hwP,
+          exact F.up_m490B (hre f' hwP),
         rfl⟩
-    refine ⟨out, ?_, .rewriteAt hFR hanc hkept hmb⟩
+    have hwAll : Write F.root (F.Q₀ ++ .field F.k :: P) u₀ out :=
+      Write.append F.hrK (.fieldAdt rfl (List.getElem?_eq_getElem F.hk) rfl rfl hwP) hwK
+    /- round m493B: the R10.3 data — the kit's re-check is at the derivation index `F.ΑD`, `∅`
+       under R10.3 -/
+    refine ⟨out, ?_, .rewriteAt hFR hanc hkept hmb fun hff =>
+      Env.stepFF_of_write_m493B F.hk F.hget F.hrK hP hrN hwAll rfl hu₀
+        fun f'' hwP'' T_d hT' _ => by
+          cases F.hT.unique hT'
+          exact F.ff0_m490B hff (hre f'' hwP'')⟩
     show Write F.root ((F.Q₀ ++ [PathElem.field F.k]) ++ P) u₀ out
     rw [hQ P]
-    exact Write.append F.hrK (.fieldAdt rfl (List.getElem?_eq_getElem F.hk) rfl rfl hwP) hwK
+    exact hwAll
 
 /-! ## The rows -/
 
@@ -132,17 +147,18 @@ variable {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {S : Env.DSite_m3
     site of a kit). -/
 theorem rowA (K : Env.SiteKit_m394B D Δ Γ Ω i S) {P : PathElems} {N₀ u₀ : Value}
     (hP : S.fld.LoanSpineAlong false P) (hrN : Read S.fld P N₀)
-    (hleaf : Subtype D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑK S.fld P) Ω.loanSet
+    (hleaf : Subtype D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑV S.fld P) Ω.loanSet
       N₀ u₀)
-    (hxwf : u₀.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑK S.fld P))
+    (hxwf : u₀.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑV S.fld P))
     (hxal : u₀.AllValidLifetimes (Env.hctx Γ Ω))
     (hanc : ∀ {Γa : BC.LftCtx},
       (N₀.AnchorsDead Γa → u₀.AnchorsDead Γa) ∧ (N₀.AnchorsContained Γa → u₀.AnchorsContained Γa))
     (hkept : N₀.ResKept u₀) (hmb : Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N₀ u₀)
     (hre : ∀ c', Write S.fld P u₀ c' → BC.Subtype D Δ.toBC (Env.hctx Γ Ω) S.ΑK c'.toBC S.τk)
-    (hlt : Value.ActLt_m379B u₀ N₀) :
+    (hlt : Value.ActLt_m379B u₀ N₀)
+    (hu₀ : N₀.FFAR D Δ (Env.hctx Γ Ω) → u₀.FFAR D Δ (Env.hctx Γ Ω)) :
     Env.StepLtA_m375B Env.foldedCnt_m81D Env.visShr_m81D D Δ Γ Ω := by
-  obtain ⟨out, hwAll, hstep⟩ := K.step hP hrN hleaf hxwf hxal hanc hkept hmb hre
+  obtain ⟨out, hwAll, hstep⟩ := K.step hP hrN hleaf hxwf hxal hanc hkept hmb hre hu₀
   exact ⟨Ω.update i out, .single hstep, Env.realLtA_update_lt_m375B S.hget
     (hwAll.sig7Lt_of_actLt_m379B (S.hrd.append hrN) (K.node hP hrN).2.2.2.2.2 hlt)⟩
 
@@ -150,18 +166,19 @@ theorem rowA (K : Env.SiteKit_m394B D Δ Γ Ω i S) {P : PathElems} {N₀ u₀ :
     site of a kit). -/
 theorem rowW (K : Env.SiteKit_m394B D Δ Γ Ω i S) {P : PathElems} {N₀ u₀ : Value}
     (hP : S.fld.LoanSpineAlong false P) (hrN : Read S.fld P N₀)
-    (hleaf : Subtype D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑK S.fld P) Ω.loanSet
+    (hleaf : Subtype D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑV S.fld P) Ω.loanSet
       N₀ u₀)
-    (hxwf : u₀.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑK S.fld P))
+    (hxwf : u₀.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑV S.fld P))
     (hxal : u₀.AllValidLifetimes (Env.hctx Γ Ω))
     (hanc : ∀ {Γa : BC.LftCtx},
       (N₀.AnchorsDead Γa → u₀.AnchorsDead Γa) ∧ (N₀.AnchorsContained Γa → u₀.AnchorsContained Γa))
     (hkept : N₀.ResKept u₀) (hmb : Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N₀ u₀)
     (hre : ∀ c', Write S.fld P u₀ c' → BC.Subtype D Δ.toBC (Env.hctx Γ Ω) S.ΑK c'.toBC S.τk)
     (hlt : ∀ {w w' : Value} {P' : PathElems}, Write w P' u₀ w' → Read w P' N₀ →
-      w.FoldedSpineAlong P' → Value.sig7Lt_m375B w' w) :
+      w.FoldedSpineAlong P' → Value.sig7Lt_m375B w' w)
+    (hu₀ : N₀.FFAR D Δ (Env.hctx Γ Ω) → u₀.FFAR D Δ (Env.hctx Γ Ω)) :
     Env.StepLtA_m375B Env.foldedCnt_m81D Env.visShr_m81D D Δ Γ Ω := by
-  obtain ⟨out, hwAll, hstep⟩ := K.step hP hrN hleaf hxwf hxal hanc hkept hmb hre
+  obtain ⟨out, hwAll, hstep⟩ := K.step hP hrN hleaf hxwf hxal hanc hkept hmb hre hu₀
   exact ⟨Ω.update i out, .single hstep, Env.realLtA_update_lt_m375B S.hget
     (hlt hwAll (S.hrd.append hrN) (K.node hP hrN).2.2.2.2.2)⟩
 
@@ -169,18 +186,19 @@ theorem rowW (K : Env.SiteKit_m394B D Δ Γ Ω i S) {P : PathElems} {N₀ u₀ :
     a kit): a node change keeping the node's 7-key components. -/
 theorem rowN (K : Env.SiteKit_m394B D Δ Γ Ω i S) {P : PathElems} {N₀ u₀ : Value}
     (hP : S.fld.LoanSpineAlong false P) (hrN : Read S.fld P N₀)
-    (hleaf : Subtype D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑK S.fld P) Ω.loanSet
+    (hleaf : Subtype D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑV S.fld P) Ω.loanSet
       N₀ u₀)
-    (hxwf : u₀.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑK S.fld P))
+    (hxwf : u₀.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑV S.fld P))
     (hxal : u₀.AllValidLifetimes (Env.hctx Γ Ω))
     (hanc : ∀ {Γa : BC.LftCtx},
       (N₀.AnchorsDead Γa → u₀.AnchorsDead Γa) ∧ (N₀.AnchorsContained Γa → u₀.AnchorsContained Γa))
     (hkept : N₀.ResKept u₀) (hmb : Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N₀ u₀)
     (hre : ∀ c', Write S.fld P u₀ c' → BC.Subtype D Δ.toBC (Env.hctx Γ Ω) S.ΑK c'.toBC S.τk)
-    (hsig : u₀.sig7_m368I = N₀.sig7_m368I) :
+    (hsig : u₀.sig7_m368I = N₀.sig7_m368I)
+    (hu₀ : N₀.FFAR D Δ (Env.hctx Γ Ω) → u₀.FFAR D Δ (Env.hctx Γ Ω)) :
     ∃ out, Write S.root (S.Q ++ P) u₀ out ∧
       Env.NeutralA_m375B Env.foldedCnt_m81D Env.visShr_m81D D Δ Γ Ω (Ω.update i out) := by
-  obtain ⟨out, hwAll, hstep⟩ := K.step hP hrN hleaf hxwf hxal hanc hkept hmb hre
+  obtain ⟨out, hwAll, hstep⟩ := K.step hP hrN hleaf hxwf hxal hanc hkept hmb hre hu₀
   exact ⟨out, hwAll, hstep, Env.keyA_update_m375B S.hget
     (hwAll.sig7_eq_m375B (S.hrd.append hrN) (K.node hP hrN).2.2.2.2.2 hsig)⟩
 
@@ -188,7 +206,7 @@ theorem rowN (K : Env.SiteKit_m394B D Δ Γ Ω i S) {P : PathElems} {N₀ u₀ :
     components: the site value's view well formed and the read from the root added). -/
 theorem node8 (K : Env.SiteKit_m394B D Δ Γ Ω i S) {P : PathElems} {M : Value}
     (hP : S.fld.LoanSpineAlong false P) (hrM : Read S.fld P M) :
-    M.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑK S.fld P) ∧
+    M.WellFormed D Δ (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) S.ΑV S.fld P) ∧
       M.AllValidLifetimes (Env.hctx Γ Ω) ∧ M.HiddenLive (Env.hctx Γ Ω) ∧
       M.AnchorsDead (Env.hctx Γ Ω) ∧ M.AnchorsHidden ∧ S.fld.toBC.WellFormed D Δ.toBC ∧
       S.root.FoldedSpineAlong (S.Q ++ P) ∧ Read S.root (S.Q ++ P) M := by
@@ -197,7 +215,7 @@ theorem node8 (K : Env.SiteKit_m394B D Δ Γ Ω i S) {P : PathElems} {M : Value}
 
 /-- The site's value is well formed at the site's index. -/
 theorem fldWf (K : Env.SiteKit_m394B D Δ Γ Ω i S) :
-    S.fld.WellFormed D Δ (Env.hctx Γ Ω) S.ΑK :=
+    S.fld.WellFormed D Δ (Env.hctx Γ Ω) S.ΑV :=
   (K.node (P := []) trivial (.base rfl rfl)).1
 
 end Env.SiteKit_m394B

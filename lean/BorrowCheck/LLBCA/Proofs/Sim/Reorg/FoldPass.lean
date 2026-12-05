@@ -10,6 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.PinCarry
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.KitRetype
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterRevealedTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OutOffset
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.ReorgFF487
 public import BorrowCheck.LLBCA.Proofs.ProtWP2
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedUncrossableDSame
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassForms
@@ -1663,25 +1664,97 @@ def Env.FoldPassCarryOn (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (A 
     Env.FoldPassCrossOn D Δ Γ₀ A L Φ (Env.FoldPassReach D Δ Γ₀ A E) →
     Env.FoldPassCarryX D Δ Γ₀ L Φ Ω Ω'
 
+/-- Proof-only (round m533B): **some folded value of a binding is below a visible shared loan** (or
+    a cycle) — its LLBCα index `Value.alphaAt` from `∅` is not empty. It replaces round m503A's
+    staging marker `Env.FFPending_m503A` (`True`, deleted) as the residual disjunct of
+    `Env.FoldPassStep`: without it, every node of every binding is well formed at an empty index
+    (`Value.WellFormed.read_at`), so R10.3 holds outright (`Env.ffOfIdx_m533B`). -/
+def Env.FoldBelowShr_m533B (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+  ∃ (i : Nat) (b : BC.Binder) (root : Value) (Q : PathElems) (T : String) (n : Nat)
+    (hd : Option AdtHeader) (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime)
+    (ζ : Option Lifetime) (φ : Bool),
+    Ω.bindings[i]? = some (b, root) ∧ Read root Q (.adt T n false hd τs vs ηs ζ φ) ∧
+    Value.alphaAt (Env.hctx Γ Ω) ∅ root Q ≠ ∅
+
+/-- Without `Env.FoldBelowShr_m533B`, the value index of a fold is `∅`. -/
+theorem Env.FoldBelowShr_m533B.alpha_empty {Γ : BC.LftCtx} {Ω : Env}
+    (h : ¬ Env.FoldBelowShr_m533B Γ Ω) {i : Nat} {b : BC.Binder} {root : Value}
+    (hget : Ω.bindings[i]? = some (b, root)) {Q : PathElems} {T : String} {n : Nat}
+    {hd : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} (hrK : Read root Q (.adt T n false hd τs vs ηs ζ φ)) :
+    Value.alphaAt (Env.hctx Γ Ω) ∅ root Q = ∅ :=
+  Classical.byContradiction fun hne => h ⟨i, b, root, Q, T, n, hd, τs, vs, ηs, ζ, φ, hget, hrK, hne⟩
+
+/-- **R10.3 holds when no fold is below a visible shared loan** (round m533B): a node read in a
+    well-formed binding is well formed at its value index (`Value.WellFormed.read_at`, any path);
+    a fold's fields are typed there (`Value.WellFormed`, folded ADT clause), and that index is
+    `∅`. -/
+theorem Env.ffOfIdx_m533B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hBS : ¬ Env.FoldBelowShr_m533B Γ Ω) :
+    Env.FoldedFieldsAtEmpty D Δ Γ [] Ω := by
+  have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
+  have hD : D.WellFormed := hwf.declsWf
+  intro p hp
+  rw [hcons] at hp ⊢
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hp
+  intro P T n αs θ₀ τs vs ηs ζ φ T_d hr hT k hk hk'
+  have hwfr := (hwf.bindingsWf p hp).read_at hr
+  rw [Env.FoldBelowShr_m533B.alpha_empty hBS (b := p.1) (root := p.2) hi hr] at hwfr
+  obtain ⟨T_d', hT', -, -, -, -, -, -, -, -, hty, -, -⟩ := hwfr
+  cases hT.unique hT'
+  have h := hty rfl
+  simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some] at h
+  exact h k hk hk'
+
+/-- **The R10.3 conjunct of a pass step, from the target's invariant alone** (round m533B): R10.3
+    is carried, or the target has a fold below a visible shared loan. -/
+theorem Env.ffOrBS_m533B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {Ω Ω' : Env}
+    (hinv' : Env.SimInvariant D Δ Γ₀ [] Ω') :
+    (Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω → Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω') ∨
+      Env.FoldBelowShr_m533B Γ₀ Ω' := by
+  by_cases h : Env.FoldBelowShr_m533B Γ₀ Ω'
+  · exact .inr h
+  · have hcons : Env.consAnonList [] Ω' = Ω' := by simp [Env.consAnonList]
+    exact .inl fun _ => Env.ffOfIdx_m533B (hcons ▸ hinv'.core.wellFormedAndLive) h
+
 /-- What a step of the fold's pin pass keeps (`Env.FoldPassStep0`) and the caller-frame carry,
     given the crossing hypothesis on the reached states (`Env.FoldPassCarryOn`), and the moves it
-    is made of (`Env.FoldPassReach`, last conjunct; round 27). -/
+    is made of (`Env.FoldPassReach`; round 27). Round m503A (R10.3 round I): last conjunct, the step
+    keeps R10.3 (`Env.FoldedFieldsAtEmpty`), or (round m533B, replacing the staging marker
+    `Env.FFPending_m503A`) the target has a fold below a visible shared loan
+    (`Env.FoldBelowShr_m533B`; otherwise R10.3 holds there outright, `Env.ffOfIdx_m533B`). -/
 def Env.FoldPassStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (A : Lifetime → Prop)
     (Ω Ω' : Env) : Prop :=
   Reorg D Δ Γ₀ Ω Γ₀ Ω' ∧ Env.SimInvariant D Δ Γ₀ [] Ω' ∧ Ω'.toBC = Ω.toBC ∧
     Env.DeadVisiblePinnedP A Ω' ∧ Ω'.hidden = Ω.hidden ∧ (∀ q, q ∈ Ω'.anchors ↔ q ∈ Ω.anchors) ∧
     Call.Env.FoldPassFramed Ω Ω' ∧ Env.FoldPassCarryOn D Δ Γ₀ A Ω Ω' ∧
-    Env.FoldPassReach D Δ Γ₀ A Ω Ω'
+    Env.FoldPassReach D Δ Γ₀ A Ω Ω' ∧
+    ((Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω → Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω') ∨
+      Env.FoldBelowShr_m533B Γ₀ Ω')
 
 theorem Env.FoldPassStep.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     {A : Lifetime → Prop} {Ω Ω' Ω'' : Env} (h : Env.FoldPassStep D Δ Γ₀ A Ω Ω')
     (h' : Env.FoldPassStep D Δ Γ₀ A Ω' Ω'') : Env.FoldPassStep D Δ Γ₀ A Ω Ω'' := by
-  obtain ⟨hr, -, ht, -, hh, ha, hf, hc, hR⟩ := h
-  obtain ⟨hr', hi', ht', hd', hh', ha', hf', hc', hR'⟩ := h'
-  exact ⟨hr.trans hr', hi', ht'.trans ht, hd', hh'.trans hh, fun q => (ha' q).trans (ha q),
+  obtain ⟨hr, -, ht, -, hh, ha, hf, hc, hR, hF⟩ := h
+  obtain ⟨hr', hi', ht', hd', hh', ha', hf', hc', hR', hF'⟩ := h'
+  refine ⟨hr.trans hr', hi', ht'.trans ht, hd', hh'.trans hh, fun q => (ha' q).trans (ha q),
     hf.trans hf', fun E L Φ hL hP hE hX => (hc E L Φ hL hP hE hX).trans
       (hc' E L Φ hL hP (hE.trans hR) hX),
-    hR.trans hR'⟩
+    hR.trans hR', ?_⟩
+  rcases hF' with hF' | hp'
+  · rcases hF with hF | -
+    · exact .inl fun h0 => hF' (hF h0)
+    · exact Env.ffOrBS_m533B hi'
+  · exact .inr hp'
+
+/-- Round m503A: **the R10.3 implication of a pass step, supplied by its producer** (replaces the
+    last conjunct). -/
+theorem Env.FoldPassStep.withFF_m503A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    {A : Lifetime → Prop} {Ω Ω' : Env} (h : Env.FoldPassStep D Δ Γ₀ A Ω Ω')
+    (hF : Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω → Env.FoldedFieldsAtEmpty D Δ Γ₀ [] Ω') :
+    Env.FoldPassStep D Δ Γ₀ A Ω Ω' := by
+  obtain ⟨hr, hi, ht, hd, hh, ha, hf, hc, hR, -⟩ := h
+  exact ⟨hr, hi, ht, hd, hh, ha, hf, hc, hR, .inl hF⟩
 
 /-- **One move of the pass** with the seven facts of `Env.FoldPassStep0` reaches its target. -/
 theorem Env.FoldPassReach.single_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
@@ -1742,7 +1815,9 @@ theorem fold_pass_pin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A : 
         hanc₁).toX hL
     · exact Env.FoldPassCarryX.ofKillCarry (Call.Env.KillCarry.pin hr hw hnvb hhid₁ hanc₁)
   exact ⟨_, ⟨hr₁, hinv₁, hto₁, hdvp₁, hhid₁, hanc₁, hfr, hcarry,
-    .single_move ⟨hr₁, hinv₁, hto₁, hdvp₁, hhid₁, hanc₁, hfr⟩ (.pin hr hw hnvb)⟩,
+    .single_move ⟨hr₁, hinv₁, hto₁, hdvp₁, hhid₁, hanc₁, hfr⟩ (.pin hr hw hnvb),
+    .inl fun hff => hff.pinDeadMutBorrow_m487A hr hw
+      (Env.hctx_congr (fun a => by rw [hhid₁]) hanc₁)⟩,
     EnvWrite.openMbCount_pin hget hrr hpa hw,
     ⟨π_b, _, _, hr, hw, .inr (.inr ⟨ℓ, α₀, τ_p_0, τ_p, w, rfl, rfl⟩)⟩⟩
 
@@ -2208,7 +2283,8 @@ theorem fold_pass_norm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A :
       π_b.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)) :
     ∃ Ω_n, Env.FoldPassStep D Δ Γ₀ A Ω Ω_n ∧ Ω_n.openMbCount = Ω.openMbCount ∧
       EnvRead Ω_n π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∧ ¬ Ω_n.VisiblePath π_b ∧
-      Ω_n.PinnablePath α₀ π_b ∧ Env.RlKept Ω Ω_n := by
+      Ω_n.PinnablePath α₀ π_b ∧ Env.RlKept Ω Ω_n ∧
+      ∃ out, Ω_n = Ω.update π_b.pos out ∧ Write root π_b.projs (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) out := by
   obtain ⟨Q₀, k, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, f, f', act, hP, hK, hf, hsQ, hact, hH, hwP,
     hre, hguard⟩ := hready
   obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hf
@@ -2300,9 +2376,9 @@ theorem fold_pass_norm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A :
       (.norm hstep fun ho =>
         ⟨x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, Q, ℓ, α₀, α, τ_p_0, τ_p, w, f',
           act, trivial, ⟨hget, hspine, hK, hwK, hwfK, hsQ, hact', hrc', hwP, hP37, hcwf, hre, rfl⟩,
-          hguard ho⟩)⟩, ?_, .base hl' hwAll.readback, ?_, ?_,
+          hguard ho⟩), Env.ffOrBS_m533B hinv'⟩, ?_, .base hl' hwAll.readback, ?_, ?_,
     ⟨π_b, _, _, .base hl hrr, .base hl hwAll rfl,
-      .inr (.inl ⟨ℓ, α₀, α, none, τ_p_0, τ_p, w, rfl, rfl⟩)⟩⟩
+      .inr (.inl ⟨ℓ, α₀, α, none, τ_p_0, τ_p, w, rfl, rfl⟩)⟩, ⟨out, rfl, hwAll⟩⟩
   · exact Env.openMbCount_update_eq hget hlt
   · intro hvis
     have hπ : π_b = (⟨π_b.pos, Q₀⟩ : Path) ++ (.field k :: Q) := by

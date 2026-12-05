@@ -307,6 +307,24 @@ theorem Env.FoldCurBotWrap_m326A.cur {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -⟩ := h
   exact hcur
 
+/-- Proof-only (round m521B): **the located write of an X6 `⊥`-wrap** — the decomposition the step
+    used (the body of `Env.FoldCurBotWrap_m326A`) with its target `Ω.update π_b.pos out` and the
+    whole write, exported for the R10.3 carry at the dispatcher. -/
+def Env.FoldCurBotWrapOut_m521B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+    (root : Value) (π_b : Path) (Ω' : Env) : Prop :=
+  ∃ (Q₀ W S : PathElems) (k : Nat) (T : String) (n : Nat) (αs : List (Option Lifetime))
+    (θ₀ : BC.Ty) (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (φ : Bool)
+    (f c : Value) (τ_b : BC.Ty) (f' out : Value),
+    π_b.projs = Q₀ ++ .field k :: (W ++ S) ∧
+    Read root Q₀ (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) ∧ vs[k]? = some f ∧
+    f.LoanSpineAlong false W ∧ Read f W c ∧ Write f W (.bot (some c) τ_b) f' ∧
+    CompatType D c τ_b ∧ BC.Ty.WellFormed D Δ.toBC τ_b ∧
+    (∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+        BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) f'.toBC
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
+    Ω' = Ω.update π_b.pos out ∧ Write root (Q₀ ++ .field k :: W) (.bot (some c) τ_b) out
+
 /-- **The current-frame `⊥`-wrap is a step of the pass burying the subject** (round m326A, X6):
     an `Env.FoldFieldRewrite` of the node `c` into `⊥(some c) τ_b` (`fold_pass_fieldRewrite_m282B`,
     move `cur`); the wrapped node holds the subject, so one open mutable borrow fewer, and the
@@ -319,7 +337,7 @@ theorem fold_pass_curBotWrap_m326A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
     (hrr : Read root π_b.projs (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hpa : root.PinAlong π_b.projs)
     (hc : Env.FoldCurBotWrap_m326A D Δ Γ₀ Ω root π_b) :
     ∃ Ω', Env.FoldPassStep D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount ∧
-      Ω'.rlTrueCount = Ω.rlTrueCount := by
+      Ω'.rlTrueCount = Ω.rlTrueCount ∧ Env.FoldCurBotWrapOut_m521B D Δ Γ₀ Ω root π_b Ω' := by
   obtain ⟨Q₀, W, S, k, T, n, αs, θ₀, τs, vs, ηs, φ, f, c, τ_b, f', hcur, hπ, hrK, hf, hW, hrc,
     hwc, hcomp, hτb, hforg, hre⟩ := hc
   obtain ⟨hkv, rfl⟩ := List.getElem?_eq_some_iff.mp hf
@@ -370,7 +388,9 @@ theorem fold_pass_curBotWrap_m326A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
     (fun hb => hpa'.bot_not_mem (List.mem_append_right _ hb))
     ((Value.PinAlong.noVml hpa').drop hrA)
   simp only [Value.openMbCount, Value.rlTrueCount] at h4 hmb hrl
-  exact ⟨_, hstep, by omega, by omega⟩
+  exact ⟨_, hstep, by omega, by omega, ⟨Q₀, W, S, k, T, n, αs, θ₀, τs, vs, ηs, φ, vs[k], c, τ_b, f',
+    out, hπ, hrK, List.getElem?_eq_getElem hkv, hW, hrc, hwc, hcomp, hτb, hre, rfl,
+    Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hkv) rfl rfl hwc) hwK⟩⟩
 
 /-- **A `⊥` reached by the field descent at a node of the subject's path is a candidate**
     (round m326A, X6; the producer from `Value.fieldDesc_of_wf_fwv`): in the current frame, inside

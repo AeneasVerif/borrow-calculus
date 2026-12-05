@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesSpineLow
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesResInPath
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FoldProv490
 
 @[expose] public section
 
@@ -59,7 +60,7 @@ def Env.DescState_m73D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : E
   BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn N.toBC t ∧
   (∀ w σ', BC.Ty.LoanReplaceFP F.fld.toBC R' N.toBC w σ' →
     BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w t →
-    BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) ∧
+    BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk) ∧
   t.WellFormed D Δ.toBC ∧ t.ValidLifetimes (Env.hctx Γ Ω) ∧
   BC.Ctx.Le (Env.hctx Γ Ω) Γw ∧ Sees_m61D D Γw N.toBC π (some a) ∧
   ¬ Sees_m61D D Γw t π (some a) ∧
@@ -107,7 +108,7 @@ def Env.DescStateC_m89A (b c : Bool) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.L
   BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn N.toBC t ∧
   (∀ w σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' N.toBC w σ' →
     BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w t →
-    BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) ∧
+    BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk) ∧
   t.WellFormed D Δ.toBC ∧ t.ValidLifetimes (Env.hctx Γ Ω) ∧
   BC.Ctx.Le (Env.hctx Γ Ω) Γw ∧ Sees_m61D D Γw N.toBC π (some a) ∧
   ¬ Sees_m61D D Γw t π (some a) ∧ Env.NoBotC_m89A c D N t Rrest
@@ -209,7 +210,7 @@ theorem Env.descSeed_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hdrop : Value.FoldDrop_m70D D Δ (Env.hctx Γ Ω) (Env.hctx Γ Ω) root P u a) :
     ∃ (F : Env.FoldSite_m73D D Ω i) (Rrest : PathElems) (π : List HStep_m61D)
       (Γw : BC.LftCtx), F.root = root ∧
-      Env.DescState_m73D D Δ Γ Ω i F P a u [] [] F.fld Rrest π F.τk (F.ΑK Γ) Γw := by
+      Env.DescState_m73D D Δ Γ Ω i F P a u [] [] F.fld Rrest π F.τk (F.ΑD Δ Γ) Γw := by
   obtain ⟨Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, R', π', T_d₀, hk'₀, Γk, Α', hR, hr, hsp',
     hT₀, hΓ, -, -, hse, hns, -⟩ := hdrop
   have hwf := hs.1
@@ -222,8 +223,10 @@ theorem Env.descSeed_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen hty
   have hwfk := Values.WellFormed.get hvs k hk
   have hfwf : vs[k].toBC.WellFormed D Δ.toBC := (hwfk.weak hD).toBCWF
-  have hsubBC : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀)
-      vs[k].toBC (T_d₀.fieldTypesExists n αs τs (ηs.map some))[k] := hty trivial k hk hk'₀
+  /- round m490B: the seed is the chosen provider's typing, at `∅` when R10.3 holds -/
+  have hsubBC : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Env.foldIdx_m490B D Δ Γ Ω root Q₀)
+      vs[k].toBC (T_d₀.fieldTypesExists n αs τs (ηs.map some))[k] :=
+    Env.foldTyping_idx_m490B hs i x root Q₀ T n αs θ₀ τs vs ηs φ T_d₀ hb hQ hr hT₀ k hk hk'₀
   obtain ⟨hτw, hτv⟩ := Env.fieldNode_wf_valid_m69D hwf hb hQ hr hT hk'₀ .nil
   have hread : Read root (Q₀ ++ [.field k]) vs[k] :=
     hr.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl))
@@ -259,7 +262,7 @@ theorem Env.descRowDR_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     (hcomp : BC.Compat D (.mutBorrow α τ_p w.toBC) (.mutBorrow β τ'_p τ'_c))
     (hreb : ∀ w' σ', BC.Ty.LoanReplaceFP F.fld.toBC R' (.mutBorrow α τ_p w.toBC) w' σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' (.mutBorrow β τ'_p τ'_c) →
-      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) :
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk) :
     Env.RowAt_m73D D Δ Γ Ω := by
   refine ⟨i, F.hcur, .inl (.inl ⟨_, F.x, F.root, F.Q₀, F.T, F.n, F.αs, F.θ₀, F.τs, F.vs, F.ηs,
     F.φ, F.k, F.hk, R, R', ℓ, α₀, α, τ_p_0, τ_p, w, β, τ'_p, τ'_c, Αn, rfl, F.hget, F.hQ, F.hrK,
@@ -281,21 +284,25 @@ theorem Env.descRowWrap_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Na
     (hfN : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn true N.toBC)
     (hreb : ∀ w' σ', BC.Ty.LoanReplaceFP F.fld.toBC R' N.toBC w' σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
-      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk)
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk)
     (hop : Env.WrapSiteOpen_m72D Ω i (F.Q₀ ++ .field F.k :: R)) :
     Env.RowAt_m73D D Δ Γ Ω := by
-  obtain ⟨out, hat⟩ := Env.FoldWrapVStepEC_m72D.of_selfTyped_m72D (Mb := fun _ => True) hs.1
+  have hv : (Value.virtualMutLoan ρ ρ N N.toBC []).toBC =
+      .mutLoan (BC.LftVar.ofOpt (some ρ)) N.toBC := by
+    simp [Value.toBC, latestFuture]
+  obtain ⟨out, hat, hw⟩ := Env.FoldWrapVStepEC_m72D.of_selfTypedW_m493B (Mb := fun _ => True) hs.1
     hs.2.1 F.hcur F.hget F.hQ F.hrK F.hk hpath.loanSpine hread hρ hfN
     (fun T_d' hT' hk'' f' hwP => by
       cases F.hT.unique hT'
       have hrep := hpath.write_toBC hread hwP
-      have hv : (Value.virtualMutLoan ρ ρ N N.toBC []).toBC =
-          .mutLoan (BC.LftVar.ofOpt (some ρ)) N.toBC := by
-        simp [Value.toBC, latestFuture]
       rw [hv] at hrep
-      exact (hreb _ _ hrep (BC.SubtypeTF.selfRecheck_fwv hkill hfN)).toSubtype)
+      exact (F.upTF_m490B (hreb _ _ hrep (BC.SubtypeTF.selfRecheck_fwv hkill hfN))).toSubtype)
     trivial
-  exact ⟨i, F.hcur, .inr (.inr (.inl ⟨_, i, _, hat, hop⟩))⟩
+  exact ⟨i, F.hcur, .inr (.inr (.inl ⟨_, i, _, hat, hop, fun hff =>
+    F.stepFF_m493B (b := false) hpath hread hw rfl (fun hN => by simpa only [Value.FFAR] using hN)
+      (fun σ' hrep => by
+        rw [hv] at hrep
+        exact (hreb _ _ hrep (BC.SubtypeTF.selfRecheck_fwv hkill hfN)).toSubtype) hff⟩))⟩
 
 /-- **DEAD-RIGHT-F at a descent node of either kind** (round m82A): round m73D's row for
     `false`, the restricted rewrite inside reserved content for `true`
@@ -313,7 +320,7 @@ theorem Env.descRowDRB_m82A {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : En
     (hcomp : BC.Compat D (.mutBorrow α τ_p w.toBC) (.mutBorrow β τ'_p τ'_c))
     (hreb : ∀ w' σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' (.mutBorrow α τ_p w.toBC) w' σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' (.mutBorrow β τ'_p τ'_c) →
-      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) :
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk) :
     Env.GoalB_m82A b D Δ Γ Ω := by
   cases b with
   | false => exact Env.descRowDR_m73D F hpath hread hβ hτw hτv hfB hcomp hreb
@@ -331,7 +338,7 @@ theorem Env.descRowWrapB_m82A {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
     (hfN : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn true N.toBC)
     (hreb : ∀ w' σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' N.toBC w' σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
-      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk)
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk)
     (hop : Env.WrapSiteOpen_m72D Ω i (F.Q₀ ++ .field F.k :: R)) :
     Env.GoalB_m82A b D Δ Γ Ω := by
   cases b with
@@ -652,7 +659,7 @@ def Env.DRHook_m89A (b : Bool) (G : Prop) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ :
     BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn false (.mutBorrow α τ_p w.toBC) →
     BC.Compat D (.mutBorrow α τ_p w.toBC) (.mutBorrow β τ'_p τ'_c) →
     (∀ σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' (.mutBorrow α τ_p w.toBC)
-      (.mutBorrow β τ'_p τ'_c) σ' → BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) → G
+      (.mutBorrow β τ'_p τ'_c) σ' → BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk) → G
 
 /-- Proof-only (round m89A): **the hooks and open cases of the descent of kind `(b, c)` for the
     goal `G`**. The descent is generic in its goal: the two rows it produces are hooks
@@ -675,7 +682,7 @@ structure Env.DescOpen_m89A (b c : Bool) (G : Prop) (D : BC.DeclCtx) (Δ : TyVar
     BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn true N.toBC →
     (∀ w' σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' N.toBC w' σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
-      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) →
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk) →
     Env.WrapSiteOpen_m72D Ω i (F.Q₀ ++ .field F.k :: R) → G
   fold : ∀ (R : PathElems) (R' : BC.PathElems) (N : Value) (Rrest : PathElems)
     (π : List HStep_m61D) (t : BC.Ty) (Αn : BC.LftSet) (Γw : BC.LftCtx),
@@ -725,7 +732,7 @@ structure Env.DescHooks_m102D (b c : Bool) (G : Prop) (D : BC.DeclCtx) (Δ : TyV
     BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn true N.toBC →
     (∀ w' σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' N.toBC w' σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
-      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) →
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk) →
     Env.WrapSiteOpen_m72D Ω i (F.Q₀ ++ .field F.k :: R) → G
   vmlSelf : ∀ (R : PathElems) (R' : BC.PathElems) (π : List HStep_m61D) (Αn : BC.LftSet)
     (Γw : BC.LftCtx) (ρ : Lifetime) (τ' : BC.Ty),
@@ -773,7 +780,7 @@ theorem Env.descRowDR0C_m89A {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : E
     (hcomp : BC.Compat D (.mutBorrow α τ_p w.toBC) (.mutBorrow β τ'_p τ'_c))
     (hreb : ∀ σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' (.mutBorrow α τ_p w.toBC)
       (.mutBorrow β τ'_p τ'_c) σ' →
-      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) :
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk) :
     Env.GoalB_m82A b D Δ Γ Ω := by
   cases b with
   | false =>
@@ -1100,11 +1107,14 @@ def Env.WrapSiteA_m392B (Ω : Env) (i : Nat) (π : PathElems) : Prop :=
       ∀ w A, N ≠ .bot (some w) A
 
 /-- Proof-only (round m392B): **the EC wrap rows below a wrapper reach the goal** when the guard
-    `κ` fails: every located EC wrap at a V1 wrap site gives `G`. -/
+    `κ` fails: every located EC wrap at a V1 wrap site gives `G`. Round m493B: the wrap comes with
+    its R10.3 data under R10.3 (`Env.StepFF_m490B`). -/
 def Env.WrapGoalA_m392B (κ : Prop) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (G : Prop) : Prop :=
   ¬ κ → ∀ (Ω' : Env) (j : Nat) (π : PathElems),
-    Env.FoldWrapVAtEC_m72D (fun _ => True) D Δ Γ Ω Ω' j π → Env.WrapSiteA_m392B Ω j π → G
+    Env.FoldWrapVAtEC_m72D (fun _ => True) D Δ Γ Ω Ω' j π →
+    (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω') →
+    Env.WrapSiteA_m392B Ω j π → G
 
 /-- At `κ = True` the hypothesis is vacuous. -/
 theorem Env.WrapGoalA_m392B.ofTrue {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {G : Prop} :
@@ -1164,7 +1174,7 @@ theorem Env.descRightForget_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : B
         · exact hv
       have hreb' : ∀ w' σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' N.toBC w' σ' →
           BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
-          BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk := by
+          BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk := by
         intro w' σ' hr hw
         refine hreb w' σ' hr ?_
         rw [BC.LftVar.monadLift_eq_ofOpt]
@@ -1202,7 +1212,7 @@ theorem Env.descRightForget_m73D {b c : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : B
           hreb' (Env.wrapSiteOpen_of_spine_m89A F.hget hsp' harl')
 
 /-- **The located EC wrap at a descent node of either kind** (round m392B): the step of
-    `Env.descRowWrapB_m82A`, without its site condition. -/
+    `Env.descRowWrapB_m82A`, without its site condition. Round m493B: with its R10.3 data. -/
 theorem Env.descWrapAtB_m392B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {R : PathElems}
     {R' : BC.PathElems} {N : Value} {ρ : Lifetime} {τ' : BC.Ty} {Αn : BC.LftSet}
@@ -1212,34 +1222,25 @@ theorem Env.descWrapAtB_m392B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
     (hfN : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn true N.toBC)
     (hreb : ∀ w' σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' N.toBC w' σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
-      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) :
-    ∃ Ω', Env.FoldWrapVAtEC_m72D (fun _ => True) D Δ Γ Ω Ω' i (F.Q₀ ++ .field F.k :: R) := by
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk) :
+    ∃ Ω', Env.FoldWrapVAtEC_m72D (fun _ => True) D Δ Γ Ω Ω' i (F.Q₀ ++ .field F.k :: R) ∧
+      (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω') := by
   have hv : (Value.virtualMutLoan ρ ρ N N.toBC []).toBC =
       .mutLoan (BC.LftVar.ofOpt (some ρ)) N.toBC := by
     simp [Value.toBC, latestFuture]
-  cases b with
-  | false =>
-      have hpath' : F.fld.SLPathFP R R' := hpath
-      obtain ⟨out, hat⟩ := Env.FoldWrapVStepEC_m72D.of_selfTyped_m72D (Mb := fun _ => True) hs.1
-        hs.2.1 F.hcur F.hget F.hQ F.hrK F.hk hpath'.loanSpine hread hρ hfN
-        (fun T_d' hT' hk'' f' hwP => by
-          cases F.hT.unique hT'
-          have hrep := hpath'.write_toBC hread hwP
-          rw [hv] at hrep
-          exact (hreb _ _ hrep (BC.SubtypeTF.selfRecheck_fwv hkill hfN)).toSubtype)
-        trivial
-      exact ⟨_, hat⟩
-  | true =>
-      have hpath' : F.fld.SLPathR_m82A R R' := hpath
-      obtain ⟨out, hat⟩ := Env.FoldWrapVStepEC_m72D.of_selfTyped_m72D (Mb := fun _ => True) hs.1
-        hs.2.1 F.hcur F.hget F.hQ F.hrK F.hk hpath'.loanSpine hread hρ hfN
-        (fun T_d' hT' hk'' f' hwP => by
-          cases F.hT.unique hT'
-          have hrep := hpath'.write_toBC hread hwP
-          rw [hv] at hrep
-          exact (hreb _ _ hrep (BC.SubtypeTF.selfRecheck_fwv hkill hfN)).toSubtype)
-        trivial
-      exact ⟨_, hat⟩
+  obtain ⟨out, hat, hw⟩ := Env.FoldWrapVStepEC_m72D.of_selfTypedW_m493B (Mb := fun _ => True) hs.1
+    hs.2.1 F.hcur F.hget F.hQ F.hrK F.hk hpath.loanSpine hread hρ hfN
+    (fun T_d' hT' hk'' f' hwP => by
+      cases F.hT.unique hT'
+      have hrep := hpath.write_toBC hread hwP
+      rw [hv] at hrep
+      exact (F.upTF_m490B (hreb _ _ hrep (BC.SubtypeTF.selfRecheck_fwv hkill hfN))).toSubtype)
+    trivial
+  exact ⟨_, hat, fun hff => F.stepFF_m493B hpath hread hw rfl
+    (fun hN => by simpa only [Value.FFAR] using hN)
+    (fun σ' hrep => by
+      rw [hv] at hrep
+      exact (hreb _ _ hrep (BC.SubtypeTF.selfRecheck_fwv hkill hfN)).toSubtype) hff⟩
 
 /-- **RightForget, guarded** (round m392B): `Env.descRightForget_m73D` with the subject's path
     out of activated content only under the guard `κ`; when `κ` fails, the EC wrap at a live `ρ`
@@ -1272,7 +1273,7 @@ theorem Env.descRightForgetK_m392B {b c : Bool} {G : Prop} {κ : Prop} {Δ : TyV
         · exact hv
       have hreb' : ∀ w' σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' N.toBC w' σ' →
           BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
-          BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk := by
+          BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk := by
         intro w' σ' hr hw
         refine hreb w' σ' hr ?_
         rw [BC.LftVar.monadLift_eq_ofOpt]
@@ -1286,8 +1287,8 @@ theorem Env.descRightForgetK_m392B {b c : Bool} {G : Prop} {κ : Prop} {Δ : TyV
           cases hsp
           exact ⟨rfl, rfl⟩
         exact hopen.vmlSelf R R' [] Αn Γw ρ τ' hst hv hρ hkill hf
-      · obtain ⟨Ω', hat⟩ := Env.descWrapAtB_m392B hs F hpath hread hρ hkill hf hreb'
-        refine hGA hκ Ω' i _ hat (Env.wrapSiteA_of_read_m392B F.hget hreadAll
+      · obtain ⟨Ω', hat, hFF⟩ := Env.descWrapAtB_m392B hs F hpath hread hρ hkill hf hreb'
+        refine hGA hκ Ω' i _ hat hFF (Env.wrapSiteA_of_read_m392B F.hget hreadAll
           (hsp.notWrapA_m392B hun fun hR hw => hv ⟨hR, ?_⟩))
         subst hR
         cases hsp
@@ -2358,7 +2359,7 @@ theorem Env.dropSelect_of_open_m73D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hwfu := Value.WellFormed.read_at_spine hrd (hs.1.bindingsWf _ hmem) hsp
   exact Env.descend_m73D hs F (hopen i F P a u ha hla hun) hla hun
     (fun hnr => Value.endNode_m73D hwfu hun hnr) _ Rrest rfl _ F.τk rfl [] [] F.fld π
-    (F.ΑK Γ) Γw hst
+    (F.ΑD Δ Γ) Γw hst
 
 /-- **The hidden phase of REAL from the open cases of the descent** (proved; the open parts are
     `Env.DropOpenAll_m73D` along the run and `Env.RealStepKeeps_m72D`). -/

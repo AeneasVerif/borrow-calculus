@@ -416,21 +416,24 @@ theorem Env.FoldArlWrapAt_m72D.realLt3_m72D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
       its own measure and is subsumed by `arlOpen` below);
     * `wrapv`: the EC wrap of a node holding a counted mutable borrow (lowers `openMbCount`);
     * `wrapvOpen`: the EC wrap at an open site (any node; lowers `openNodes_m72D`);
-    * `arlOpen`: ARL-WRAP at an open site (lowers `openNodes_m72D`). -/
+    * `arlOpen`: ARL-WRAP at an open site (lowers `openNodes_m72D`).
+    Round m493B: each step carries its R10.3 data under R10.3 (`Env.StepFF_m490B`). -/
 def Env.DropRow_m72D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) (i : Nat) :
     Prop :=
   Env.DropRow_m70D D Δ Γ Env.rlTrueCount Ω i ∨
-  (∃ Ω', Env.FoldWrapVStepEC_m72D Value.HoldsOpenMb D Δ Γ Ω Ω') ∨
+  (∃ Ω', Env.FoldWrapVStepEC_m72D Value.HoldsOpenMb D Δ Γ Ω Ω' ∧
+    (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω')) ∨
   (∃ Ω' j π, Env.FoldWrapVAtEC_m72D (fun _ => True) D Δ Γ Ω Ω' j π ∧
-    Env.WrapSiteOpen_m72D Ω j π) ∨
-  (∃ Ω' j π, Env.FoldArlWrapAt_m72D D Δ Γ Ω Ω' j π ∧ Env.WrapSiteOpen_m72D Ω j π)
+    Env.WrapSiteOpen_m72D Ω j π ∧ (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω')) ∨
+  (∃ Ω' j π, Env.FoldArlWrapAt_m72D D Δ Γ Ω Ω' j π ∧ Env.WrapSiteOpen_m72D Ω j π ∧
+    (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω'))
 
 /-- **Every row gives a composite REAL step lowering the measure** (proved). -/
 theorem Env.DropRow_m72D.step {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     (hs : Env.RealState_m68D D Δ Γ Ω) (hcur : i < Ω.curFrame.bindings.length)
     (h : Env.DropRow_m72D D Δ Γ Ω i) :
     ∃ Ω', Relation.TransGen (Env.RealStepClass_m72D D Δ Γ) Ω Ω' ∧ Env.realLt3_m72D Ω' Ω := by
-  rcases h with h | ⟨Ω', hst⟩ | ⟨Ω', j, π, hst, hop⟩ | ⟨Ω', j, π, hst, hop⟩
+  rcases h with h | ⟨Ω', hst, -⟩ | ⟨Ω', j, π, hst, hop, -⟩ | ⟨Ω', j, π, hst, hop, -⟩
   · obtain ⟨Ω', hst, hlt⟩ := h.step hs hcur
     exact ⟨Ω', Env.RealStepClass_m71D.transGen_m72D (Env.RealStepClass_m68D.transGen_m71D hst),
       hlt.toLt3_m72D⟩

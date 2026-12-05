@@ -56,7 +56,7 @@ def Env.BotModeB_m111C (b : Bool) (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftC
   ∀ T σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' V.toBC T σ' →
     BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' false T → T.WellFormed D Δ.toBC →
     T.shape = V.toBC.shape →
-    BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk
+    BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk
 
 namespace Env.BotModeB_m111C
 
@@ -158,7 +158,11 @@ theorem Env.botModeWrap_m111C {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
     (Env.wrapSiteOpen_of_spine_m89A F.hget hsp' harl') (hidx _) (BC.Compat.reflOld rfl) hVwf
     (fun σ' hr T_d' hT' hk'' => by
       cases F.hT.unique hT'
-      exact (hreb _ σ' hr (.bot rfl) (BC.Ty.WellFormed.bot_iff.mpr hVwf)
+      exact (F.upTF_m490B (hreb _ σ' hr (.bot rfl) (BC.Ty.WellFormed.bot_iff.mpr hVwf)
+        (by simp only [BC.Ty.shape]))).toSubtype)
+    (fun hff σ' hr T_d' hT' hk'' => by
+      cases F.hT.unique hT'
+      exact F.ff0_m490B hff (hreb _ σ' hr (.bot rfl) (BC.Ty.WellFormed.bot_iff.mpr hVwf)
         (by simp only [BC.Ty.shape])).toSubtype)
 
 /-- **The `⊥` row at an index-free node, guarded** (round m392B): `Env.botModeWrap_m111C` with the
@@ -178,12 +182,12 @@ theorem Env.botModeWrapK_m392B {b : Bool} {κ : Prop} {Δ : TyVarCtx} {Γ : BC.L
   · exact Env.botModeWrap_m111C hlt hs F hspP (harl hκ) hP h hNw hidx
   have hVwf := h.wf hs
   obtain ⟨hpath, hread, -, hreb⟩ := h
-  obtain ⟨Ω', hat, -, -, -⟩ := Env.botWrapAtB_m102D hs F.hcur F.hget F.hQ F.hrK F.hk hpath hread
+  obtain ⟨Ω', hat, -, -, -, hFF⟩ := Env.botWrapAtB_m102D hs F.hcur F.hget F.hQ F.hrK F.hk hpath hread
     hNw (hidx _) (BC.Compat.reflOld rfl) hVwf
     (fun σ' hr T_d' hT' hk'' => by
       cases F.hT.unique hT'
-      exact (hreb _ σ' hr (.bot rfl) (BC.Ty.WellFormed.bot_iff.mpr hVwf)
-        (by simp only [BC.Ty.shape])).toSubtype)
+      exact (F.upTF_m490B (hreb _ σ' hr (.bot rfl) (BC.Ty.WellFormed.bot_iff.mpr hVwf)
+        (by simp only [BC.Ty.shape]))).toSubtype)
   have hreadAll : Read F.root (F.Q₀ ++ .field F.k :: R) V :=
     F.hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem F.hk) rfl hread)
   have hl := hbA hκ hat (Env.wrapSiteA_of_read_m392B F.hget hreadAll
@@ -194,7 +198,11 @@ theorem Env.botModeWrapK_m392B {b : Bool} {κ : Prop} {Δ : TyVarCtx} {Γ : BC.L
     (fun hr => Value.read_botSome_m69D hr)
     (fun {Γa} => ⟨fun _ => by simp [Value.AnchorsDead], fun h => by
       simpa [Value.AnchorsContained] using h⟩)
-    (fun r hr => by simpa [Value.resFalseLoans] using hr) Value.MbFoldBack_m119D.botWrap_m119D), hl⟩
+    (fun r hr => by simpa [Value.resFalseLoans] using hr) Value.MbFoldBack_m119D.botWrap_m119D
+    (fun hff => hFF (fun σ' hr T_d' hT' hk'' => by
+      cases F.hT.unique hT'
+      exact F.ff0_m490B hff (hreb _ σ' hr (.bot rfl) (BC.Ty.WellFormed.bot_iff.mpr hVwf)
+        (by simp only [BC.Ty.shape])).toSubtype) hff)), hl⟩
 
 /-! ## The open case: a folded structure -/
 

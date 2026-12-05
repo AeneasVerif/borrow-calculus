@@ -112,6 +112,36 @@ theorem Env.PinInv_m447A.entry_m447A {Ξ : BC.LftCtx} {R : Nat → Prop} {EC : P
           exact hpa P₁ e P₂ y' hP₁ hy' hblk
         · exact hpa P₁ e P₂ y' hP₁ hy' ((hwy.shell_m447A.1 _).mpr hblk)
 
+/-! ### The V1 clauses at the relevant roots (round m537A) -/
+
+/-- `outer_mb_syn` at one binding is the generic clause for the borrow subjects. -/
+theorem Value.MbSynV_m443A.synV_m537 {g : Lifetime → Prop} {E : Env} {u : Value}
+    (h : u.MbSynV_m443A g E) : Value.SynV_m537 Value.MbAt_m402A g E u := by
+  rintro P a ⟨ℓ, α, τ_p_0, τ_p, w, hr⟩ hg
+  exact h P ℓ a α τ_p_0 τ_p w hr hg
+
+/-- **The V1 clause at the relevant roots of a phase start** from the clause at each named
+    current-frame binding (or at the binding it is written in, every extension of the written path
+    being entry-covered). -/
+theorem Env.SynPlainR_m537.of_cur_m537 {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
+    {S : Value → PathElems → Lifetime → Prop} {g : Lifetime → Prop} {E : Env}
+    (K : Env.SubjKit_m402A S)
+    (hb : ∀ {pos : Nat} {x : String} {u' : Value},
+      Ω.curFrame.bindings[pos]? = some (.named x, u') →
+      Value.SynV_m537 S g E u' ∨ ∃ (u_c : Value) (P : PathElems) (v : Value),
+        Value.SynV_m537 S g E u_c ∧ Write u_c P v u' ∧
+        ∀ T, ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω ⟨pos, P ++ T⟩) :
+    Env.SynPlainR_m537 (ReorgEnd.RelPos_m391A D Δ Γ Alpha Ω)
+      (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) S g E Ω := by
+  refine Env.SynPlainR_m537.of_roots_m537 K fun {i b root} hi hget => ?_
+  obtain ⟨hlt, x, r, hcur, -⟩ := hi
+  have h' : Ω.bindings[i]? = some (.named x, r) := by
+    rw [← Env.curFrame_bindings_getElem? hlt]
+    exact hcur
+  rw [hget] at h'
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h')
+  exact hb hcur
+
 end BorrowCheck.LLBCA
 
 namespace BorrowCheck.LLBCA.Call
@@ -145,7 +175,7 @@ theorem callerFacts_mbSyn_m447A {Γ : BC.LftCtx} {γ : Lifetime} {Ω Ω₁ Ωr :
       · exact hγX h
   have hav : Ω₁.AvoidsInitB_m443A γ := (EvalOp.avoidsInit_m443A heop hav₀).2
   exact fun u hu =>
-    hu.2.2.2.2.2 Γ.live hlive (fun a ha => by rw [hrest ha]; exact hav)
+    hu.2.2.2.2.2.1 Γ.live hlive (fun a ha => by rw [hrest ha]; exact hav)
       (fun p hp ha => hanγ p hp (by rw [hrest ha]; exact Finset.mem_singleton_self γ))
 
 /-- **Stage (E)'s hypothesis at the CallPtr `End {γ}`** (round m447A): DF′ from the closed cycles
@@ -174,15 +204,29 @@ theorem callPtr_pinIfHard_m447A {Γ : BC.LftCtx} {γ : Lifetime} {Ωr : Env}
       u'.MbSynV_m443A (fun a => a ∉ Γ.live ∧ a ∉ Ωr.reach Γ.live) Ωr ∨
         ∃ (u_c : Value) (P : PathElems) (v : Value),
           u_c.MbSynV_m443A (fun a => a ∉ Γ.live ∧ a ∉ Ωr.reach Γ.live) Ωr ∧ Write u_c P v u' ∧
+          ∀ T, ReorgEnd.EntryCovered_m380A D Δ (Γ.freshBelow γ) {γ} Ωr ⟨pos, P ++ T⟩)
+    (hnf : ∀ {pos : Nat} {x : String} {u' : Value},
+      Ωr.curFrame.bindings[pos]? = some (.named x, u') →
+      Value.SynV_m537 Value.SubjA_m402A (· ∉ Γ.live) Ωr u' ∨
+        ∃ (u_c : Value) (P : PathElems) (v : Value),
+          Value.SynV_m537 Value.SubjA_m402A (· ∉ Γ.live) Ωr u_c ∧ Write u_c P v u' ∧
           ∀ T, ReorgEnd.EntryCovered_m380A D Δ (Γ.freshBelow γ) {γ} Ωr ⟨pos, P ++ T⟩) :
     ReorgEnd.PinIfHard_m447A D Δ (Γ.freshBelow γ) {γ} Ωr := fun _ =>
+  have hgate : ∀ a, a ∉ (Env.hctx ((Γ.freshBelow γ).kill {γ}) Ωr).live → a ∉ Γ.live :=
+    fun a ha hl => ha (by rw [hK]; exact (Env.hctx_live_mem_iff _ _ _).2 (.inl hl))
   ⟨ReorgEnd.g19Land_of_landInv_m391A (ReorgEnd.landInv_entry_m391A hcc hcov),
     fun a => a ∉ Γ.live ∧ a ∉ Ωr.reach Γ.live,
     fun a ha hp => ⟨hXnl a ha, by
       have hp' := hp
       simp only [Env.prot, hK] at hp'
       exact hp'⟩,
-    Env.PinInv_m447A.entry_m447A (fun _ ⟨hlt, x, r, hget, _⟩ => ⟨hlt, x, r, hget⟩) hent⟩
+    Env.PinInv_m447A.entry_m447A (fun _ ⟨hlt, x, r, hget, _⟩ => ⟨hlt, x, r, hget⟩) hent,
+    Env.SynPlainR_m537.of_cur_m537 Env.subjKitA_m402A fun hget =>
+      (hnf hget).imp (fun h => h.mono hgate) fun ⟨u_c, P, v, h, hw, hc⟩ =>
+        ⟨u_c, P, v, h.mono hgate, hw, hc⟩,
+    Env.SynPlainR_m537.of_cur_m537 Env.subjKitMb_m402A fun hget =>
+      (hent hget).imp (fun h => h.synV_m537) fun ⟨u_c, P, v, h, hw, hc⟩ =>
+        ⟨u_c, P, v, h.synV_m537, hw, hc⟩⟩
 
 end BorrowCheck.LLBCA.Call
 

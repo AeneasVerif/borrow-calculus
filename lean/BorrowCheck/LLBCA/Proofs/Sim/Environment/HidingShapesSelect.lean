@@ -438,7 +438,10 @@ theorem Env.FoldFieldRewrite.openMbCount_eq_m70D {Δ : TyVarCtx} {Γ : BC.LftCtx
       nested retarget producers meet them);
     * `dres` / `arl` — a D-RES / ARL-WRAP step lowering the measure (S-h; existence only at
       structural paths, `Env.FoldResFlipStep.of_activation` / `Env.FoldArlWrapStep.of_resLoanRight`;
-      the measure is part of the row). -/
+      the measure is part of the row).
+    Round m493B (R10.3 round I-b): every row carries the R10.3 data of its step(s) under R10.3
+    (`Env.StepFF_m490B`; for `drs`, a DEAD-RIGHT-F step with its data), as the step classes of
+    `Env.RealStepClass_m75D` ask. -/
 def Env.DropRow_m70D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (μ₂ : Env → Nat)
     (Ω : Env) (i : Nat) : Prop :=
   (∃ N, Env.DRInstance_m69D D Δ Γ Ω i N) ∨
@@ -451,7 +454,9 @@ def Env.DropRow_m70D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (μ₂ : 
     vs[k].StructAlong P ∧ D.HasTypeDecl T T_d ∧
     BC.SubtypeTF.DeadRightAlong D Δ.toBC (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
-      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P)) ∨
+      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P) ∧
+    (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω →
+      ∃ Ω', Env.FoldDeadRightStep D Δ Γ Ω Ω' ∧ Env.StepFF_m490B D Δ Γ Ω Ω')) ∨
   (∃ (N u : Value) (Ω₁ : Env), Env.FoldFieldRewrite D Δ Γ N u Ω Ω₁ ∧
     Reorg D Δ Γ Ω Γ Ω₁ ∧ Env.RealState_m68D D Δ Γ Ω₁ ∧ Env.RealRel_m68D Ω Ω₁ ∧
     u.openMbCount = N.openMbCount ∧
@@ -460,9 +465,13 @@ def Env.DropRow_m70D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (μ₂ : 
         (∀ ℓ a₀ t₀ a t, y ≠ .shrBorrow ℓ a₀ t₀ a t)) ∨ ∃ R', Read N R' y) ∧
     (∀ {Γa : BC.LftCtx},
       (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧ (N.AnchorsContained Γa → u.AnchorsContained Γa)) ∧
-    N.ResKept u ∧ Value.MbFoldBack_m119D N u ∧ ∃ N', Env.DRInstance_m69D D Δ Γ Ω₁ i N') ∨
-  (∃ Ω', Env.FoldResFlipStep D Δ Γ Ω Ω' ∧ Env.realLt_m70D μ₂ Ω' Ω) ∨
-  (∃ Ω', Env.FoldArlWrapStep D Δ Γ Ω Ω' ∧ Env.realLt_m70D μ₂ Ω' Ω)
+    N.ResKept u ∧ Value.MbFoldBack_m119D N u ∧
+    (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω₁) ∧
+    ∃ N', Env.DRInstance_m69D D Δ Γ Ω₁ i N') ∨
+  (∃ Ω', Env.FoldResFlipStep D Δ Γ Ω Ω' ∧ Env.realLt_m70D μ₂ Ω' Ω ∧
+    (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω')) ∨
+  (∃ Ω', Env.FoldArlWrapStep D Δ Γ Ω Ω' ∧ Env.realLt_m70D μ₂ Ω' Ω ∧
+    (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω'))
 
 /-- **Every row gives a composite REAL step lowering the measure** (proved). -/
 theorem Env.DropRow_m70D.step {Δ : TyVarCtx} {Γ : BC.LftCtx} {μ₂ : Env → Nat} {Ω : Env}
@@ -470,9 +479,9 @@ theorem Env.DropRow_m70D.step {Δ : TyVarCtx} {Γ : BC.LftCtx} {μ₂ : Env → 
     (h : Env.DropRow_m70D D Δ Γ μ₂ Ω i) :
     ∃ Ω', Relation.TransGen (Env.RealStepClass_m68D D Δ Γ) Ω Ω' ∧ Env.realLt_m70D μ₂ Ω' Ω := by
   rcases h with ⟨N, hN⟩ | ⟨x, root, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, T_d, hk', hget, hQ,
-      hrK, hP, hT, hdr⟩ | ⟨N, u, Ω₁, hfr, -, hs₁, -, heq, -, -, -, -, N', hN'⟩ | ⟨Ω', hst, hlt⟩ |
-      ⟨Ω', hst, hlt⟩
-  · obtain ⟨Ω', hst, -, -, -, hlt, -⟩ := hN.step hs hcur
+      hrK, hP, hT, hdr, -⟩ | ⟨N, u, Ω₁, hfr, -, hs₁, -, heq, -, -, -, -, -, N', hN'⟩ |
+      ⟨Ω', hst, hlt, -⟩ | ⟨Ω', hst, hlt, -⟩
+  · obtain ⟨Ω', hst, -, -, -, -, hlt, -⟩ := hN.step hs hcur
     exact ⟨Ω', .single (.dr hst), .inl hlt⟩
   · obtain ⟨out, hat, -⟩ := Env.FoldDeadRightAt.of_deadRightAlong hs.1 hs.2.1 hget hQ hrK hk hP hT
       hk' hdr
@@ -485,7 +494,7 @@ theorem Env.DropRow_m70D.step {Δ : TyVarCtx} {Γ : BC.LftCtx} {μ₂ : Env → 
         -, rfl⟩ := hfr
       rw [Env.curFrame_bindings_length_update]
       exact hcur
-    obtain ⟨Ω₂, hst, -, -, -, hlt, -⟩ := hN'.step hs₁ hcur₁
+    obtain ⟨Ω₂, hst, -, -, -, -, hlt, -⟩ := hN'.step hs₁ hcur₁
     exact ⟨Ω₂, .tail (.single (.rewrite hfr)) (.dr hst), .inl (by omega)⟩
   · exact ⟨Ω', .single (.dres hst), hlt⟩
   · exact ⟨Ω', .single (.arl hst), hlt⟩
@@ -548,6 +557,85 @@ theorem Env.hiddenPhase_of_dropSelect_m70D {Δ : TyVarCtx} {Γ : BC.LftCtx} {μ�
     (Env.realCover_of_dropSelect_m70D hsel) hkeep h₀
 
 /-! ## Task 2(c): D-RES and ARL-WRAP at a loan path, and D-RES's measure -/
+
+/-- **D-RES from the activation guard and the rebuild, with its located write** (round m493B,
+    R10.3 round I-b): `Env.FoldResFlipStep.of_activationRebuild` (`Reorg/FoldResFlip.lean`, proof
+    copied verbatim so that the Reorg layer is not touched), also returning the write of the
+    deactivated reservation at the whole path (the data `Env.stepFF_of_write_m493B` reads). -/
+theorem Env.FoldResFlipStep.of_activationRebuildW_m493B {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
+    {i : Nat} {x : String} {root : Value} {Q : PathElems} {T : String} {n : Nat}
+    {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {vs : List Value}
+    {ηs : List Lifetime} {φ : Bool} {k : Nat} {P : PathElems} {ℓ : LoanId} {α₀ β₀ : Lifetime}
+    {α β : Option Lifetime} {τ_p τ_f e : BC.Ty} {τs_l : List BC.Ty} {v_c : Value}
+    {vis : Bool}
+    (hcur : i < Ω.curFrame.bindings.length) (hget : Ω.bindings[i]? = some (.named x, root))
+    (hQ : root.FoldedSpineAlong Q)
+    (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ)) (hk : k < vs.length)
+    (hP : vs[k].LoanSpineAlong false P)
+    (hrN : Read vs[k] P (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l))
+    (hs : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC e)
+    (hwm : BC.Ty.WellFormedL D Δ.toBC (.mutBorrow none τ_p e))
+    (hcl : (BC.Ty.mutBorrow none τ_p e).Closed)
+    (hf : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) ∅ false (.mutBorrow none τ_p e))
+    (hreb : ∀ T_d, D.HasTypeDecl T T_d →
+      ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) (f' : Value),
+        Write vs[k] P (.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l) f' →
+        BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
+          (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
+    ∃ out, Env.FoldResFlipStep D Δ Γ Ω (Ω.update i out) ∧
+      Write root (Q ++ .field k :: P) (.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l) out := by
+  have hD : D.WellFormed := hwf.declsWf
+  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
+  have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+  set Γh := Env.hctx Γ Ω
+  have hwfK := Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ
+  -- the reservation's well-formedness, validity and its content's facts
+  have hKspine : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).FoldedSpineAlong
+      (.field k :: P) :=
+    ⟨vs[k], List.getElem?_eq_getElem hk, Value.LoanSpineAlong.foldedSpine P hP⟩
+  have hnwf := Value.WellFormed.read_at_spine
+    (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], hrN⟩) hwfK hKspine
+  simp only [Value.alphaAt, List.getElem?_eq_getElem hk] at hnwf
+  have hrAll : Read root (Q ++ .field k :: P)
+      (.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l) :=
+    hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl hrN)
+  have hrC : Read root ((Q ++ .field k :: P) ++ [.loan]) v_c :=
+    hrAll.append (Read.cons_iff.mpr ⟨v_c, rfl, .base rfl rfl⟩)
+  have hal : (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l).AllValidLifetimes Γh :=
+    (hwf.allLive_read_hctx (EnvRead.base (π := ⟨i, []⟩) hl (.base rfl rfl))).read hrAll
+  obtain ⟨ha₁, -, ha₃, ha₄, halc, ha₆, ha₇, ha₈⟩ := hal
+  have hHLc : v_c.HiddenLive Γh := fun η hη =>
+    (Env.hctx_live_mem_iff Γ Ω η).mpr
+      (.inr ((EnvRead.base (π := ⟨i, _⟩) hl hrC).hidden_subset η hη))
+  have hbot : PathElem.bot ∉ (Q ++ .field k :: P) ++ [.loan] := by
+    simp only [List.mem_append, List.mem_cons, reduceCtorEq, false_or, not_or, List.mem_nil_iff,
+      or_false]
+    exact ⟨hQ.var_bot_not_mem.2, (Value.LoanSpineAlong.foldedSpine P hP).var_bot_not_mem.2⟩
+  have hancC : v_c.AnchorsDead Γh := Read.anchorsDead_of_binding hhw hmem hrC hbot
+  unfold Value.WellFormed at hnwf
+  obtain ⟨-, h₂, h₃, hvc, hct, hcpf, hseq, -, hvis, hwp, hwff, hws⟩ := hnwf
+  have hfc : BC.Forgettable D Δ.toBC Γh ∅ true v_c.toBC → Forgettable D Δ Γh ∅ true v_c :=
+    fun hb => (Forgettable.of_toBC hD hvc halc rfl hb.change_alpha_inside hHLc
+      hancC).change_alpha_inside
+  obtain ⟨hep, hfe⟩ := BC.Forgettable.mutBorrow_inv' hD hwm hcl hf
+  have hep' : BC.Subtype D Δ.toBC Γh ∅ e τ_p := hep
+  have hxwf : (Value.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l).WellFormed D Δ Γh
+      (Value.alphaAt Γh (Value.alphaAt Γh ∅ root Q) vs[k] P) := by
+    unfold Value.WellFormed
+    exact ⟨BC.LftLe.deadLe (.emptyDead rfl), h₂, h₃, hvc, hct, hcpf, hseq,
+      fun _ => ⟨(.emptyDead rfl), hs.trans hep', hfc (.subtype hs hfe.change_alpha_inside)⟩, hvis, hwp,
+      hwff, hws⟩
+  -- the write
+  obtain ⟨f', hwP⟩ := read_write_exists hrN (.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l)
+  obtain ⟨out, hwK⟩ := read_write_exists hrK
+    (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs none φ)
+  exact ⟨out, ⟨ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs_l, i, x, root, out, Q, T, n, αs, θ₀, τs, vs,
+    ηs, φ, k, hk, P, f', hcur, hget, hQ, hrK, hwK, hP, hrN, hwP,
+    fun _ => Subtype.resLoan_flip_of_activation_frf hD hs hwm hcl hf hfc hseq hvis, hxwf,
+    ⟨ha₁, BC.LftValid_none, ha₃, ha₄, halc, ha₆, ha₇, ha₈⟩,
+    fun T_d hT hk' => hreb T_d hT hk' f' hwP, rfl⟩,
+    Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK⟩
 
 /-- **D-RES at a loan path** (proved; task 2(c)). A live reservation at an `SLPathFP` path `P`
     (BC path `Q'`) of a current-binding folded field, with the activation guard (`hs`, `hwm`,

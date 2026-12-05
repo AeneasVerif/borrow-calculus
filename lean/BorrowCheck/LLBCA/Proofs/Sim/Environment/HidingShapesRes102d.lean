@@ -24,7 +24,8 @@ open BorrowCheck.LLBCA.HidingShapes
 variable {D : BC.DeclCtx}
 
 /-- **The located `⊥` wrap exists at a loan path of either kind** (round m79C's
-    `Env.botWrapAt_m79C`, same proof; `b = true`: the path enters reserved content). -/
+    `Env.botWrapAt_m79C`, same proof; `b = true`: the path enters reserved content; round m493B:
+    with the conditional R10.3 data, as there). -/
 theorem Env.botWrapAtB_m102D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hs : Env.RealState_m68D D Δ Γ Ω)
     {i : Nat} {x : String} {root : Value} {Q₀ : PathElems} {T : String} {n : Nat}
@@ -44,7 +45,13 @@ theorem Env.botWrapAtB_m102D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : E
           BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) σ'
             (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     ∃ Ω', Env.BotWrapAt_m79C D Δ Γ Ω Ω' i (Q₀ ++ .field k :: Q) ∧ Reorg D Δ Γ Ω Γ Ω' ∧
-      Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' := by
+      Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' ∧
+      ((∀ σ', BC.Ty.LoanReplaceB_m82A b vs[k].toBC Q' N.toBC (.bot A) σ' →
+        ∀ T_d, D.HasTypeDecl T T_d →
+          ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+            BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ σ'
+              (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) →
+        Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω') := by
   have hwf := hs.1
   have hhw := hs.2.1
   have hD : D.WellFormed := hwf.declsWf
@@ -95,7 +102,11 @@ theorem Env.botWrapAtB_m102D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : E
   obtain ⟨hr, hs', hrel⟩ := hFR.realStep_m68D hs hre'
     fun r hr => by simpa [Value.resFalseLoans] using hr
   exact ⟨_, ⟨x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, Q, f', N, A, rfl, hget, hQ₀,
-    hrK, hwK, hsQ.loanSpine, hrN, hwP, hNw, hFR, rfl⟩, hr, hs', hrel⟩
+    hrK, hwK, hsQ.loanSpine, hrN, hwP, hNw, hFR, rfl⟩, hr, hs', hrel, fun h0 _ =>
+    Env.stepFF_of_write_m493B hk hget hrK hsQ.loanSpine hrN
+      (Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK) rfl
+      (fun hN => by simpa only [Value.FFAR] using hN) fun f'' hwP'' T_d hT hk' =>
+        h0 _ (by simpa only [Value.toBC] using hsQ.write_toBC hrN hwP'') T_d hT hk'⟩
 
 /-- Proof-only (round m102D): **the index fact of the `⊥` row at kind `b`** (round m89A's
     `Env.BotIndex_m89A` at states of kind `(b, false)`; at `b = false` it is that fact,
@@ -121,7 +132,8 @@ theorem Env.BotIndex_m89A.toB_m102D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} 
     {F : Env.FoldSite_m73D D Ω i} {P : PathElems} {a : Lifetime} {u : Value}
     (h : Env.BotIndex_m89A D Δ Γ Ω i F P a u) : Env.BotIndexB_m102D false D Δ Γ Ω i F P a u := h
 
-/-- **The `⊥` row of either kind gives a decrease** (round m89A's `Env.botRowL_m89A`). -/
+/-- **The `⊥` row of either kind gives a decrease** (round m89A's `Env.botRowL_m89A`; round
+    m493B: with the field's re-check at `∅` under R10.3, `hre0`, for the step's R10.3 data). -/
 theorem Env.botRowLB_m102D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt : Env → Env → Prop}
     (hlt : Env.RowLt_m89A D Δ Γ lt) {Ω : Env} (hs : Env.RealState_m68D D Δ Γ Ω)
     {i : Nat} {x : String} {root : Value} {Q₀ : PathElems} {T : String} {n : Nat}
@@ -140,9 +152,15 @@ theorem Env.botRowLB_m102D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt : Env
       ∀ T_d, D.HasTypeDecl T T_d →
         ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
           BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) σ'
-            (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
+            (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hre0 : Env.FoldedFieldsAtEmpty D Δ Γ [] Ω →
+      ∀ σ', BC.Ty.LoanReplaceB_m82A b vs[k].toBC Q' N.toBC (.bot A) σ' →
+        ∀ T_d, D.HasTypeDecl T T_d →
+          ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+            BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ σ'
+              (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     Env.RealDecL_m89A D Δ Γ lt Ω := by
-  obtain ⟨Ω', hat, -, -, -⟩ := Env.botWrapAtB_m102D hs hcur hget hQ₀ hrK hk hsQ hrN hNw hfB
+  obtain ⟨Ω', hat, -, -, -, hFF⟩ := Env.botWrapAtB_m102D hs hcur hget hQ₀ hrK hk hsQ hrN hNw hfB
     hcomp hA hre
   have hl := hlt.bot hat hop
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, N₁, A₁, -, -, -, -, -, -, -, -, -,
@@ -151,7 +169,8 @@ theorem Env.botRowLB_m102D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {lt : Env
     (fun hr => Value.read_botSome_m69D hr)
     (fun {Γa} => ⟨fun _ => by simp [Value.AnchorsDead], fun h => by
       simpa [Value.AnchorsContained] using h⟩)
-    (fun r hr => by simpa [Value.resFalseLoans] using hr) Value.MbFoldBack_m119D.botWrap_m119D), hl⟩
+    (fun r hr => by simpa [Value.resFalseLoans] using hr) Value.MbFoldBack_m119D.botWrap_m119D
+    (fun hff => hFF (hre0 hff) hff)), hl⟩
 
 /-- **The `⊥` row from a descent state of kind `(b, false)`** (round m89A's
     `Env.descRowBot_m89A`, same proof): Subtype-Bot at a node of the path gives a decrease of any
@@ -208,7 +227,10 @@ theorem Env.descRowBotB_m102D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
         (Env.wrapSiteOpen_of_spine_m89A F.hget hsp' harl') hfv (BC.Compat.symm hc) hwb
         (fun σ' hr T_d' hT' hk'' => by
           cases F.hT.unique hT'
-          exact (hreb _ σ' hr (.refl rfl)).toSubtype)
+          exact (F.upTF_m490B (hreb _ σ' hr (.refl rfl))).toSubtype)
+        (fun hff σ' hr T_d' hT' hk'' => by
+          cases F.hT.unique hT'
+          exact F.ff0_m490B hff (hreb _ σ' hr (.refl rfl)).toSubtype)
 
 /-- Proof-only (round m111C): **the `⊥` row of kind `b` as a hook**: Subtype-Bot at the node `N`
     of a descent state of kind `(b, false)` (the premises of `BC.SubtypeTF.bot`) gives a decrease

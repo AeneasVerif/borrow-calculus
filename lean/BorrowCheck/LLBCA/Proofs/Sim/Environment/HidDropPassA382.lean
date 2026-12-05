@@ -123,12 +123,27 @@ theorem Env.callRealizeAtIA_m382B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env}
           (hdr.toFoldDrop_m382B harl))
   · exact hAC Ω hinvΩ hi hrel i x root P a u hi' hb ha hsp hun hdr
 
+/-- **The side invariant of the call-time pass across a class step** (round m493B, R10.3 round
+    I-b): round m119D's `Env.VarBack_m119D` (`Env.RealStepClass_m75D.varBack_m119D`) and R10.3
+    carried from the start (`Env.RealStepClass_m75D.ff_m490B`: every class step carries its R10.3
+    data under R10.3). -/
+theorem Env.passSide_step_m493B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env} :
+    ∀ Ω Ω', Env.SimInvariantEC_m68D D Δ Γ [] Ω →
+      (Env.VarBack_m119D Ω₀ Ω ∧
+        (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω)) →
+      Env.RealStepClass_m75D D Δ Γ Ω Ω' →
+      Env.VarBack_m119D Ω₀ Ω' ∧
+        (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω') :=
+  fun _ _ hinv hi hst =>
+    ⟨hi.1.trans hst.varBack_m119D, fun h₀ => hst.ff_m490B hinv.realState_m68D (hi.2 h₀)⟩
+
 /-- **The call-time pass with V1's target, every hypothesis of round m119D's pass discharged**
     (proved from `hAF` and `hAS` only): `Env.callRealizeAtIA_m382B` at round m119D's side
     invariant `Env.VarBack_m119D` (`hkeep` and `hI` as in `Env.callRealizeN_m352A`), with the
     open parts `Env.FoldOpenAt_m113C` at every real state (round m126D's
     `Env.FoldOpenNA_m121D.of_realState_m126D`, ACT-LIFT's `Value.actLiftContentKept_m126D`, round
-    m117C's two BC replay theorems). -/
+    m117C's two BC replay theorems). Round m493B: the side invariant also carries R10.3 from the
+    start (`Env.passSide_step_m493B`). -/
 theorem Env.callRealizeA_m382B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env}
     (hAF : ∀ Ω, Env.SimInvariantEC_m68D D Δ Γ [] Ω → Env.RealRel_m68D Ω₀ Ω →
       ∀ (i : Nat) (x : String) (root : Value) (P : PathElems) (a : Lifetime) (u : Value),
@@ -147,9 +162,13 @@ theorem Env.callRealizeA_m382B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env}
     (hinv : Env.SimInvariantEC_m68D D Δ Γ [] Ω₀) :
     ∃ Ω', Reorg D Δ Γ Ω₀ Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω₀ Ω' ∧
       (Env.HiddenRealized_m65D D Ω' ∧ Env.PromiseRealized_m65D D Ω' ∧
-        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧ Env.VarBack_m119D Ω₀ Ω' :=
-  Env.callRealizeAtIA_m382B (Env.VarBack_m119D Ω₀) Env.realStepKeeps_m76D_m119D
-    (fun _ _ _ hi hst => hi.trans hst.varBack_m119D) (Env.VarBack_m119D.refl Ω₀)
+        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧
+        (Env.VarBack_m119D Ω₀ Ω' ∧
+          (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω')) :=
+  Env.callRealizeAtIA_m382B
+    (fun Ω => Env.VarBack_m119D Ω₀ Ω ∧
+      (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω))
+    Env.realStepKeeps_m76D_m119D Env.passSide_step_m493B ⟨Env.VarBack_m119D.refl Ω₀, id⟩
     (fun _ hinvΩ _ _ =>
       (((Env.FoldOpenNA_m121D.of_realState_m126D hinvΩ.realState_m68D).toM116C
         Value.actLiftContentKept_m126D hinvΩ.realState_m68D).toM113C_m116C hinvΩ.realState_m68D

@@ -94,6 +94,7 @@ noncomputable def Env.actDSite_m379B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   fld := c
   τk := τt
   ΑK := Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀
+  ΑV := Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀
   hcur := hcur
   hget := hget
   hQ := by
@@ -275,7 +276,7 @@ theorem Env.actDrRow_m379B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
     (Value.MbFoldBack_m119D.dmbWrap_m119D.toK_m126D _)
-    (fun c' hwP => ?_) (.inl (by simp [Value.openMbCount]))
+    (fun c' hwP => ?_) (.inl (by simp [Value.openMbCount])) (fun hN => by simpa only [Value.FFAR] using hN)
   have hrep := hpath.write_toBC hread hwP
   rw [hCto] at hrep
   exact (hreb _ (by simpa only [Value.toBC] using hrep)).toSubtype
@@ -330,7 +331,7 @@ theorem Env.actWrapRow_m379B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : E
       fun h => by simpa [Value.AnchorsContained] using ⟨hahN.anchorsDead, h⟩⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
     (Value.MbFoldBack_m119D.vmlWrap_m119D.toK_m126D _)
-    (fun c' hwP => ?_) hlt
+    (fun c' hwP => ?_) hlt (fun hN => by simpa only [Value.FFAR] using hN)
   have hrep := hpath.write_toBC hread hwP
   have hv : (Value.virtualMutLoan ρ ρ N₀ N₀.toBC []).toBC =
       .mutLoan (BC.LftVar.ofOpt (some ρ)) N₀.toBC := by
@@ -520,7 +521,7 @@ theorem Env.actBotRowMB_m379B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
     (Value.MbFoldBack_m119D.botWrap_m119D.toK_m126D _)
-    (fun c' hwP => ?_) (.inl (by simp [C, Value.openMbCount]))
+    (fun c' hwP => ?_) (.inl (by simp [C, Value.openMbCount])) (fun hN => by simpa only [Value.FFAR] using hN)
   have hrep := hsC.write_toBC hrCf hwP
   have hbto : (Value.bot (some C) C.toBC).toBC = .bot C.toBC := by simp only [Value.toBC]
   rw [hbto] at hrep

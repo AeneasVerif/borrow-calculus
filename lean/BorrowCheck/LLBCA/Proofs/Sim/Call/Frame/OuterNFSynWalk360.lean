@@ -46,7 +46,7 @@ theorem Env.OuterNFSyn_m349I.postWalkStep_m360A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω')
     (hH : Ω'.hidden = Ω.hidden) (hA : Ω'.anchors = Ω.anchors)
     (h : Env.OuterNFSyn_m349I Γ Ω) : Env.OuterNFSyn_m349I Γ Ω' := by
-  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW | hRD
+  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW | hRD | hFF
   · obtain ⟨i, out, hi, rfl⟩ := hW.cur_m364A
     have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i out) a :=
       Env.chain_sub_of_iff_m354A (fun a => by rw [hH]) fun p => by rw [hA]
@@ -66,6 +66,12 @@ theorem Env.OuterNFSyn_m349I.postWalkStep_m360A {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (by rw [Env.outFrames_update_of_lt Ω i out hi])).chain_m402A hC).toNF_m402A
   · /- a RAISE-DR step updates a current-frame binding -/
     obtain ⟨i, x, root, out, -, hi, -, rfl⟩ := hRD.rootData
+    have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i out) a :=
+      Env.chain_sub_of_iff_m354A (fun a => by rw [hH]) fun p => by rw [hA]
+    exact ((h.toInA_m402A.of_outFrames_m402A
+      (by rw [Env.outFrames_update_of_lt Ω i out hi])).chain_m402A hC).toNF_m402A
+  · /- round m605B: an FF-NORM step updates a current-frame binding -/
+    obtain ⟨i, out, hi, rfl⟩ := hFF.update
     have hC : ∀ a, Env.chain Ω a ⊆ Env.chain (Ω.update i out) a :=
       Env.chain_sub_of_iff_m354A (fun a => by rw [hH]) fun p => by rw [hA]
     exact ((h.toInA_m402A.of_outFrames_m402A

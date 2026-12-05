@@ -545,7 +545,7 @@ theorem fold_pass_raise_along {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
         simp
       obtain ⟨rfl, rfl, rfl⟩ := hsuf.nil_inv'
       refine ⟨Ω, root, F, ⟨.refl, hinv, rfl, hdvp, rfl, fun _ => Iff.rfl, .refl _,
-        fun _ _ _ _ _ _ _ => Env.FoldPassCarryX.refl Ω, .refl⟩, rfl, rfl, rfl, hcur,
+        fun _ _ _ _ _ _ _ => Env.FoldPassCarryX.refl Ω, .refl, .inl id⟩, rfl, rfl, rfl, hcur,
         hget, hrr, hpa, hpin,
         by rw [hvs]; exact hK₀, rfl, by simpa using hpreP, by simpa using hpre, by simpa using hA,
         fun r hr => hr⟩
@@ -843,7 +843,7 @@ theorem fold_pass_retype_level {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftC
   rw [← hαK₁] at hcg₁ hAR₁
   have hhid₁ := hst₁.2.2.2.2.1
   have hanc₁ := hst₁.2.2.2.2.2.1
-  obtain ⟨out, hrelax, hget₂, hrr₂, hpa₂, hpin₂, hrK₂, hidx₂, hΑ₂⟩ :=
+  obtain ⟨out, hrelax, hget₂, hrr₂, hpa₂, hpin₂, hrK₂, hidx₂, hΑ₂, -⟩ :=
     fold_pass_relax_level_of hst₁.2.1 hcur₁ hget₁ hrr₁ hpa₁ hpin₁ hP hK₁ hk₁ hSL₁ (hrd₁ _ hK)
       hT₀ hk₀' (by rw [hΘ₁]; exact hcg₁) (.inr (by rw [hΘ₁]; exact hAR₁))
       (by rw [hΘ₁]; exact hτok) (by rw [hΘ₁, hαK₁]; exact hΑ)

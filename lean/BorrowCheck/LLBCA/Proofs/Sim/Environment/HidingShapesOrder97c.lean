@@ -154,7 +154,7 @@ theorem Env.foldFieldAll_m93 {Δ : TyVarCtx} {Γ : BC.LftCtx} (I : Env → Prop)
   have hdec : Env.RealDecL_m89A D Δ Γ Env.lt6_m97D Ω₂ :=
     Env.descendC_m89A hs₂ F' (Env.promOpen_m89A Env.lt6_m97D.rowLt hs₂ F' ha₂ hsp₂ harl₂ hun hPO)
       hsp₂ harl₂ hun (fun hnr => Value.endNode_m73D hwfu hun hnr) _ Rf' rfl _ F'.τk rfl [] []
-      F'.fld π' (F'.ΑK Γ) Γk hst'
+      F'.fld π' (F'.ΑD Δ Γ) Γk hst'
   exact Env.RealDecL_m89A.afterNeutralJ_m97D hs (.single hneu) hdec
 
 /-! ## The two `fold` fields from S4 -/

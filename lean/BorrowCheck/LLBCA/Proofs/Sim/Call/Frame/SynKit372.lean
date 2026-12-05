@@ -290,7 +290,11 @@ theorem Env.MbSynN_m372B.update_sameNo_m372B {n : Nat} {g : Lifetime → Prop} {
 theorem Env.exitCascadeStep_mbN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat} {g : Lifetime → Prop} {E Ω Ω' : Env}
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω') (hn : Ω.curFrame.bindings.length ≤ n)
     (hP : Env.MbSynN_m372B n g E Ω) : Env.MbSynN_m372B n g E Ω' := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR | hAB⟩ := h
+  rotate_right 1
+  · /- round m512A / m552A: ActLOWER-B or ActLOWER-BA (current frame) -/
+    obtain ⟨out, hcur, rfl⟩ := hAB.cur_m552A
+    exact hP.update_lt_m372B' (lt_of_lt_of_le hcur hn)
   rotate_right 1
   · /- round m483A: ActNRAISE (current frame) -/
     obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, T_d,
@@ -632,7 +636,11 @@ theorem Env.NfSynN_m372B.of_forall₂_m372B {n : Nat} {g g' : Lifetime → Prop}
 theorem Env.exitCascadeStep_nfN_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {n : Nat} {g : Lifetime → Prop} {E Ω Ω' : Env}
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω') (hn : Ω.curFrame.bindings.length ≤ n)
     (hP : Env.NfSynN_m372B n g E Ω) : Env.NfSynN_m372B n g E Ω' := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR | hAB⟩ := h
+  rotate_right 1
+  · /- round m512A / m552A: ActLOWER-B or ActLOWER-BA (current frame) -/
+    obtain ⟨out, hcur, rfl⟩ := hAB.cur_m552A
+    exact hP.update_lt_m372B' (lt_of_lt_of_le hcur hn)
   rotate_right 1
   · /- round m483A: ActNRAISE (current frame) -/
     obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, T_d,
@@ -843,7 +851,10 @@ theorem Env.NfSynK_m372B.pinStable_m372B (Γ : BC.LftCtx) (F : Finset Lifetime) 
 /-- A step of the live cascade updates one binding. -/
 theorem Env.ExitCascadeStep.update_m372B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω') : ∃ i out, Ω' = Ω.update i out := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR | hAB⟩ := h
+  rotate_right 1
+  · obtain ⟨out, -, rfl⟩ := hAB.cur_m552A
+    exact ⟨i, out, rfl⟩
   rotate_right 1
   · obtain ⟨-, -, out, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hAR
     exact ⟨i, out, rfl⟩

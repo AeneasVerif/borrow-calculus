@@ -114,6 +114,28 @@ theorem Env.covAt_of_rootEndable_m459I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha :
       (BC.Ty.Endable.hctx_of_not_mem hD hendr hX hw.toL hw.closed) hw
   exact .inr ⟨[], P, root, by simp, trivial, .base rfl rfl, hdg⟩
 
+/-- **The trigger cover at an endable root** (round m537A, P5a): G_vis and R_vis at the root itself
+    (an endable type is dead-good and res-good, `BC.Ty.Endable.resGood_m504B`). -/
+theorem Env.trigCovAt_of_rootEndable_m537 {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω : Env} (hwfL : Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω)
+    (hhw : Env.HiddenWf (Γ.endLifetimes Alpha) Ω) {p : Nat} {x : String} {root : Value}
+    (hget : Ω.bindings[p]? = some (.named x, root))
+    (hendr : root.toBC.Endable D Δ.toBC (Γ.endLifetimes Alpha)) (P : PathElems) :
+    Env.TrigCovAt_m466B D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω) root P := by
+  have hD : D.WellFormed := hwfL.declsWf
+  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
+  have hw := ((hwfL.bindingsWf _ hmem).weak hD).toBCWF
+  have hdisj := hhw.2.2.1 x root hmem
+  have hX : ∀ y ∈ Ω.hidden, y ∉ root.toBC.lifetimes := by
+    intro y hy hyl
+    have hm : y ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
+      Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr hy, hyl⟩
+    rw [hdisj] at hm
+    simp at hm
+  have hE := BC.Ty.Endable.hctx_of_not_mem hD hendr hX hw.toL hw.closed
+  exact ⟨⟨[], P, root, by simp, trivial, .base rfl rfl, BC.Ty.Endable.deadGood_m256A hD hE hw⟩,
+    ⟨[], P, root, by simp, trivial, .base rfl rfl, BC.Ty.Endable.resGood_m504B hD hE hw⟩⟩
+
 /-- Environments with the same frame shape and binder list have the same current-frame binders. -/
 theorem Env.curFrame_binders_m463B {Ω Ω' : Env} (hfr : Ω.frames = Ω'.frames)
     (hbd : Ω.bindings.map Prod.fst = Ω'.bindings.map Prod.fst) :

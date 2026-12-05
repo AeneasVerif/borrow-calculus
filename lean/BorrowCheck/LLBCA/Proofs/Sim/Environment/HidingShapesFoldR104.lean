@@ -155,7 +155,7 @@ theorem Env.foldResAll_m104D {Δ : TyVarCtx} {Γ : BC.LftCtx} (I : Env → Prop)
         (Env.promOpen_m89A Env.lt6_m97D.rowLt hs₂ F' ha₂ hsp₂ harl₂ hun
           (hPO Ω₂ F' Rf' hI₂ ha₂ hsp₂ harl₂ hPf (Nat.lt_of_lt_of_le hlen' hm)))
         hsp₂ harl₂ hun (hst'.hend_m102D hs₂ hsp₂ hun) _ Rf' rfl _ F'.τk rfl [] [] F'.fld π'
-        (F'.ΑK Γ) Γk hst'
+        (F'.ΑD Δ Γ) Γk hst'
     exact Env.RealDecL_m89A.afterNeutralJ_m97D hs (.single hneu) hdec
   · /- a live reservation of kind `false`: the content's `fold` below its rest is the
        induction hypothesis at kind `true`; a deeper drop is a fresh promise descent -/
@@ -199,7 +199,7 @@ theorem Env.foldResAll_m104D {Δ : TyVarCtx} {Γ : BC.LftCtx} (I : Env → Prop)
         (Env.promOpen_m89A Env.lt6_m97D.rowLt hs F' ha hsp' harl' hun
           (hPO Ω F' R₂ hI ha hsp' harl' hPf hlt₂))
         hsp' harl' hun (hst'.hend_m102D hs hsp' hun) _ R₂ rfl _ F'.τk rfl [] [] F'.fld π₂
-        (F'.ΑK Γ) Γk' hst'
+        (F'.ΑD Δ Γ) Γk' hst'
 
 /-- **Round m102D's open parts from round m104D's** (proved): `Env.FoldOpen_m102D` at every
     `I`-state, its field `contentFold` being `Env.foldResAll_m104D` at kind `true`. -/

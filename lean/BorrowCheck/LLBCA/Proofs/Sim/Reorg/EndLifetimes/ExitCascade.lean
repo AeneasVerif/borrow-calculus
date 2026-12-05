@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.OuterProt
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActNorm
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitDemote
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitNRaise335
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActLowerBA552
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActDemote339
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.HideShr356
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitSyncA424
@@ -302,7 +303,13 @@ theorem Env.NormStepAtDepthFN.toF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     an activated node's content, in the current frame (ActNUNFOLD, `Env.ActNestedUnfoldStep_m477A`);
     or (round m483A, `reports/bc3-wA-m483.md`) the re-choice of the header of an unanchored fold
     directly in an activated node's content, in the current frame (ActNRAISE,
-    `Env.ActNestedRaiseStep_m483A`: SYNC-A's container, NRAISE's node).
+    `Env.ActNestedRaiseStep_m483A`: SYNC-A's container, NRAISE's node); or (round m512A,
+    `reports/bc3-wA-m512.md`, crate HG-X) the re-choice of the stored types of an activated reserved
+    BORROW in a fold field, in the current frame (ActLOWER-B, `Env.ActLowerBStep_m512A`); round
+    m552A (`reports/bc3-wA-m552.md`, crate HG-A′ of `reports/bc3-wC-m550.md`): the 14th kind is
+    generalized to `Env.ActLowerBStepG_m552A`, ActLOWER-B OR the same re-choice of an activated
+    reserved borrow in an ACTIVATED node's content (ActLOWER-BA, `Env.ActLowerBAStep_m552A`:
+    SYNC-A's container, ActLOWER-B's node).
     Every step keeps the measure (ActDEMOTE lowers it); the terminal WRAP is `Env.ExitWrapStep`. -/
 def Env.ExitCascadeStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
   ∃ i, Env.LowerStepAtDepthF D Δ Γ i Ω Ω' ∨ Env.NormStepAtDepthFN D Δ Γ i Ω Ω' ∨
@@ -312,7 +319,8 @@ def Env.ExitCascadeStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω
     Env.ActLowerAStep_m424A D Δ Γ i Ω Ω' ∨ Env.NestedUnfoldStep_m468A D Δ Γ i Ω Ω' ∨
     Env.ActMatStep_m475B D Δ Γ i Ω Ω' ∨
     Env.ActNestedUnfoldStep_m477A D Δ Γ i Ω Ω' ∨
-    Env.ActNestedRaiseStep_m483A D Δ Γ i Ω Ω'
+    Env.ActNestedRaiseStep_m483A D Δ Γ i Ω Ω' ∨
+    Env.ActLowerBStepG_m552A D Δ Γ i Ω Ω'
 
 /-- (round m475B) **The write of an ActMAT** (the twin of `Env.exitCascade_writeAt` for a node
     INSERTED above the content of an activated node): it keeps the outer frames up to
@@ -389,7 +397,35 @@ theorem Env.ExitCascadeStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       (∀ {ρ : Path} {name : String} {w : Value},
         EnvRead Ω' ρ (.var name w) → EnvRead Ω ρ (.var name w)) ∧
       Ω'.openMbCount = Ω.openMbCount := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR | hAB⟩ := h
+  rotate_right 1
+  · rcases hAB with hAB | hAB
+    rotate_right 1
+    · /- round m552A: ActLOWER-BA (SYNC-A's container, ActLOWER-B's node) -/
+      obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hAB.simInvariantCore hinv
+      obtain ⟨x, root, out, Q, u, c, c', τ_s, S, a, β, τ_p, τ_f, τ'_p, τ'_f, c₁, hget, hQ, hrK,
+        hwK, hs, hc, -, hS, hrc, hwP, -, -, -, -, -, -, -, -, rfl⟩ := hAB
+      obtain ⟨-, -, -, hwu, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
+      obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs c'
+      obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_writeAt hget hQ hrK hwK hctK hctK'
+        ⟨by simp, by simp⟩ hc hwu (Value.actStored_write hs c') hS hrc
+        (fun e => (Value.childAt_arbStored_m512A a β τ_p τ_f τ'_p τ'_f c₁ e).symm)
+        (fun _ _ he => by cases he) rfl
+      have hKv : ∀ e, (u.actSet c').visibleChildAt e = none := fun e => by
+        cases u with
+        | activatedResBorrow => simp [Value.actSet, Value.visibleChildAt]
+        | activatedResLoan => simp [Value.actSet, Value.visibleChildAt]
+        | _ => simp [Value.actStored] at hs
+      exact ⟨hr, hcore, hpre.containerWrite hget hrK hwK (Value.actStored_toBC hs c') hKv hhid
+        hanc, hto, hft, hhid, hanc, hvar, hom⟩
+    /- round m512A: ActLOWER-B (an activated reserved borrow's stored types, fold field) -/
+    obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hAB.simInvariantCore hinv
+    obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, β, τ_p, τ_f, τ'_p, τ'_f,
+        c, f', hget, -, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -, rfl⟩ := hAB
+    obtain ⟨hft, hvar, hom⟩ := Env.exitCascade_write hk hget hQ hrK hwK hP hrc hwP
+      (fun e => by cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl)
+      (fun _ _ he => by cases he) rfl
+    exact ⟨hr, hcore, hpre.foldedWrite hget hrK hwK hhid hanc, hto, hft, hhid, hanc, hvar, hom⟩
   rotate_right 1
   · /- round m483A: ActNRAISE (SYNC-A's container, NRAISE's node) -/
     obtain ⟨hr, hcore, hto, hhid, hanc⟩ := hAR.simInvariantCore hinv

@@ -491,7 +491,25 @@ theorem Env.ExitCascadeStep.curAnchHard_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {
     (ha : Ω₁.anchors = Ω.anchors) (h : Env.CurAnchHard_m205B Γ E Ω) :
     Env.CurAnchHard_m205B Γ E Ω₁ := by
   have hanc : ∀ p, p ∈ Ω₁.anchors ↔ p ∈ Ω.anchors := fun p => by rw [ha]
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := hs
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR | hAB⟩ := hs
+  rotate_right 1
+  · rcases hAB with hAB | hAB
+    rotate_right 1
+    · /- round m552A: ActLOWER-BA writes an activated reserved borrow (no visible child: a leaf) -/
+      obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, β, τ_p, τ_f, τ'_p, τ'_f, c₁, hget, -, -, -, -, -,
+        -, -, hrAll, hwAll, -, -, -, rfl⟩ := hAB.pos
+      have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+      exact h.write_leaf_m211B (π := ⟨i, Q ++ .loan :: S⟩) (.base hl hrAll) (.base hl hwAll rfl)
+        (fun e => by
+          cases e with
+          | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl)
+        (fun _ _ _ _ _ _ he => by cases he) hanc
+    /- round m512A: ActLOWER-B (a write inside a folded value, a leaf for the form) -/
+    obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, a, β, τ_p, τ_f, τ'_p, τ'_f,
+        c, f', hget, -, -, hrK, hwK, -, -, -, -, -, -, -, -, -, -, rfl⟩ := hAB
+    have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact h.write_leaf_m211B (π := ⟨i, Q⟩) (.base hl hrK) (.base hl hwK rfl)
+      Value.adt_folded_leaf_m211B.1 Value.adt_folded_leaf_m211B.2 hanc
   rotate_right 1
   · /- round m483A: ActNRAISE writes a folded value over a folded value (a leaf) -/
     obtain ⟨x, root, out, Q, S, u, c, c', τ_s, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, hget, -, -,

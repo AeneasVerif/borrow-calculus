@@ -129,15 +129,7 @@ theorem Env.nestedRaiseL_m420A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ₀,
     Value.StructAlong.loanSpine R hR, hrN, hwP, hleaf, hwf', hτval, hαval, ?_, ?_, hcur, hcf,
     rfl⟩
-  · intro P₁ S y hPS hy _ a' ha'
-    by_cases hS : S = []
-    · subst hS
-      simp only [List.append_nil] at hPS
-      subst hPS
-      cases Read.det hy hrN
-      simp [Value.hardInitLfts] at ha'
-    · rw [Value.StructAlong.hardInit_strict P₁ (hPS ▸ hR) hS hy] at ha'
-      exact absurd ha' (Finset.notMem_empty a')
+  · exact fun h => absurd hcur (Nat.not_lt.mpr h)
   · intro T_d' hT' hk'
     simpa only [BC.LftCtx.killOpt] using hre T_d' hT' hk'
 

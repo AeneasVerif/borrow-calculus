@@ -371,7 +371,7 @@ theorem Env.LoansLandedOuter.postWalkStep_m289A {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω')
     (hH : Ω'.hidden = Ω.hidden) (hA : Ω'.anchors = Ω.anchors)
     (h : Env.LoansLandedOuter D Γ Ω) : Env.LoansLandedOuter D Γ Ω' := by
-  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW | hRD
+  rcases hs with hW | ⟨i, hfd, -⟩ | hAL | hAW | hRD | hFF
   · exact h.postWalkStepW_m289A hW hH hA
   · exact h.foldDeadRight_m289A hfd hH hA
   · exact h.arlLift_m289A hAL hH hA
@@ -381,6 +381,10 @@ theorem Env.LoansLandedOuter.postWalkStep_m289A {Δ : TyVarCtx} {Γ : BC.LftCtx}
       (fun a => by rw [hH]) (fun p => by rw [hA])
   · /- round m391A: a RAISE-DR step updates a current-frame binding -/
     obtain ⟨i, x, root, out, hget, hi, -, rfl⟩ := hRD.rootData
+    exact h.updateOf_m289A hget (fun hle => absurd hle (Nat.not_le.mpr hi))
+      (fun a => by rw [hH]) (fun p => by rw [hA])
+  · /- round m605B: an FF-NORM step updates a current-frame binding -/
+    obtain ⟨i, x, root, out, hget, hi, -, rfl⟩ := hFF.rootData
     exact h.updateOf_m289A hget (fun hle => absurd hle (Nat.not_le.mpr hi))
       (fun a => by rw [hH]) (fun p => by rw [hA])
 

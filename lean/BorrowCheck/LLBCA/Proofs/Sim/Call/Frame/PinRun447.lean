@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.G19Land391
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.G19Entry384
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.SynCurDefs537
 
 /-!
 # Stage (E): the pinnable subjects of the CallPtr `End {γ}` along the End run (round m447A)
@@ -918,14 +919,23 @@ theorem ReorgEnd.pinRun_m447A {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω_
     not endable** in the phase context (the trigger of the G19 slice): DF′, and, for a gate `g`
     covering every hidden lifetime unprotected in `kill(Γ, Α)`, the pinning invariant at the phase
     start (for the chains of the phase start). Vacuous at a regular End
-    (`Endable.pinIfHard_m447A`); produced at Eval-CallPtr (`Call.callPtr_pinIfHard_m447A`). -/
+    (`Endable.pinIfHard_m447A`); produced at Eval-CallPtr (`Call.callPtr_pinIfHard_m447A`).
+    Round m537A (`reports/bc3-wA-m537.md`, R-COV): also the V1 clauses at the relevant roots with
+    the entry cover (`Env.SynPlainR_m537`): `outer_nf_syn`'s form at the dying lifetimes and
+    `outer_mb_syn`'s at the gate `g`, carried along the End run by
+    `Env.endRunPlainR_m537` (`Call/Frame/SynCurRun537.lean`). -/
 def ReorgEnd.PinIfHard_m447A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
   ReorgEnd.NonEndableCurRoot_m376A D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω →
     ReorgEnd.G19Land_m388A D Δ Γ Alpha Ω ∧
     ∃ g : Lifetime → Prop, (∀ a, a ∈ Ω.hidden → a ∉ Env.prot (Γ.kill Alpha) Ω → g a) ∧
       Env.PinInv_m447A D Δ (Env.hctx (Γ.kill Alpha) Ω) (ReorgEnd.RelPos_m391A D Δ Γ Alpha Ω)
-        (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) g (fun α₀ η => η = α₀ ∨ η ∈ Ω.chain α₀) Ω
+        (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) g (fun α₀ η => η = α₀ ∨ η ∈ Ω.chain α₀) Ω ∧
+      Env.SynPlainR_m537 (ReorgEnd.RelPos_m391A D Δ Γ Alpha Ω)
+        (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) Value.SubjA_m402A
+        (· ∉ (Env.hctx (Γ.kill Alpha) Ω).live) Ω Ω ∧
+      Env.SynPlainR_m537 (ReorgEnd.RelPos_m391A D Δ Γ Alpha Ω)
+        (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) Value.MbAt_m402A g Ω Ω
 
 /-- **At a regular End stage (E)'s hypothesis is vacuous** (every named current-frame root is
     endable in the phase context, as for `Endable.g19RunIfHard_m384A`). -/
@@ -951,7 +961,7 @@ theorem ReorgEnd.PinIfHard_m447A.run {Γ : BC.LftCtx} {Alpha : Finset Lifetime} 
       Env.PinInv_m447A D Δ (Env.hctx (Γ.kill Alpha) Ω) (ReorgEnd.RelPos_m391A D Δ Γ Alpha Ω)
         (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) g (fun α₀ η => η = α₀ ∨ η ∈ Ω.chain α₀) s := by
   classical
-  obtain ⟨hDF, g, hg, h0⟩ := h hne
+  obtain ⟨hDF, g, hg, h0, -, -⟩ := h hne
   have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hinv.hiddenWf
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive

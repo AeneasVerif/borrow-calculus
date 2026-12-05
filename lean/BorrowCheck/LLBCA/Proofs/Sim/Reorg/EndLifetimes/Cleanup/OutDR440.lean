@@ -342,16 +342,20 @@ theorem BC.Ty.StructAt.lifetimes_m440B {τ u : BC.Ty} {R : BC.PathElems}
     content at its promise (`hnt`). Then some mutable borrow crossed strictly above the written
     node is related to `F` only by Dead-Right (`BC.SubtypeTF.DeadRightAlong` along `P`), or `Y`'s
     node `&b mut (p | c)` in `F` is LIVE, with `b ≤ view(Y)`. Otherwise `Y` is typed by the
-    congruence at a dead node, which is GOOD (`hgF`, DEAD-GOOD: `c ≤ p`); the old content's typing
-    `w ≤ c` crosses no Dead-Right down to the written node, so it re-types the new content
-    (`w' ≤ c`, the written node being the node itself), and `w' ≤ c ≤ p ≤ τ_p`. -/
+    congruence at a dead node, which is GOOD (`hgY`, DEAD-GOOD at `Y`'s node: `c ≤ p`); the old
+    content's typing `w ≤ c` crosses no Dead-Right down to the written node, so it re-types the new
+    content (`w' ≤ c`, the written node being the node itself), and `w' ≤ c ≤ p ≤ τ_p`. Round m491A:
+    the premise is the dead clause at `Y`'s node only (was: `F` dead-good, which gives it), so the
+    lemma also serves a non-endable root (P7, `reports/bc3-wA-m491.md`). -/
 theorem Value.visDeadK_m440B {Δ : TyVarCtx} {Γh : BC.LftCtx}
     {fv f' C : Value} {F : BC.Ty} {P P₁ P₂ : PathElems} {β : Option Lifetime}
     {τ'_p τ'_c : BC.Ty} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w w' : Value}
     (hfw : fv.toBC.WellFormed D Δ.toBC) (hFw : F.WellFormed D Δ.toBC)
     (hsub : BC.SubtypeTF D Δ.toBC Γh ∅ fv.toBC F)
-    (hgF : BC.Ty.DeadGood_m256A D Δ.toBC Γh F)
+    (hgY : ∀ (b : Option Lifetime) (p c : BC.Ty),
+      BC.Ty.StructAt F (PathElems.toBCS P₁) (.mutBorrow (BC.LftVar.ofOpt b) p c) →
+      BC.LftDead Γh b → BC.Subtype D Δ.toBC Γh ∅ c p)
     (hP : fv.StructAlong P)
     (hnode : BC.Ty.StructAt F (PathElems.toBCS P) (.mutBorrow β τ'_p τ'_c))
     (hrC : Read fv P C)
@@ -402,9 +406,9 @@ theorem Value.visDeadK_m440B {Δ : TyVarCtx} {Γh : BC.LftCtx}
           by_cases hb : BC.LftDead Γh b
           · -- a dead node: DEAD-GOOD, and the new content re-typed below it
             have hgood : BC.Subtype D Δ.toBC Γh ∅ c p := by
-              refine hgF.apply (P := PathElems.toBCS P₁) ?_ hb
+              refine hgY b p c ?_ hb
               rw [← BC.LftVar.monadLift_eq_ofOpt]
-              exact BC.Ty.StructAt.gpath_m409B hm
+              exact hm
             have hσw : BC.Ty.StructAt w.toBC (PathElems.toBCS P₂) C.toBC :=
               Read.structAt_toBC hrw hw₂
             rcases BC.SubtypeTF.structPath_inv hσw hwfw hc with ⟨τc, hstc, -, hrebC⟩ |

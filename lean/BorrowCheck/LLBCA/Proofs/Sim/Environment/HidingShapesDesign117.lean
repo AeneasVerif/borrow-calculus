@@ -482,16 +482,18 @@ theorem Env.FoldFieldRewriteAt_m109C.keepsEC_lift_m117C {Δ : TyVarCtx} {Γ : BC
     `Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N u`; round m119D's `Value.MbFoldBack_m119D N u`
     with the borrow contents' typings transported)
     keeps the EC `sim_inv` (F‴ₕ by `Env.FoldFieldRewriteAt_m109C.fksViewHid_m119D`, the hidden
-    lifetimes and anchors from the `Reorg` bundle). It is the class step `rewriteAt`. -/
+    lifetimes and anchors from the `Reorg` bundle). It is the class step `rewriteAt` (round
+    m493B: proved by the class's two keep lemmas directly, the class now asking R10.3 data). -/
 theorem Env.FoldFieldRewriteAt_m109C.keepsEC_liftR_m121D {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {N u : Value} {Ω Ω' : Env} (hI : Env.SimInvariantEC_m68D D Δ Γ [] Ω)
     (h : Env.FoldFieldRewriteAt_m109C D Δ Γ N u Ω Ω')
     (hanc : ∀ {Γa : BC.LftCtx},
       (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧ (N.AnchorsContained Γa → u.AnchorsContained Γa))
     (hkept : N.ResKept u) (hmb : Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N u) :
-    Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' :=
-  have hst : Env.RealStepClass_m75D D Δ Γ Ω Ω' := .rewriteAt h hanc hkept hmb
-  Env.RealStepClass_m75D.keepsEC_m77B hI hst (Env.RealStepClass_m75D.fksViewHid_m119D hI hst)
+    Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' := by
+  have hs := hI.realState_m68D
+  obtain ⟨-, -, -, -, -, -, hhid, hanc'⟩ := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hanc
+  exact h.keepsEC hI hanc hkept (h.fksViewHid_m119D hI hhid hanc' hmb)
 
 /-! ## The pass and the row without the two BC replay hypotheses (round m121D)
 

@@ -494,7 +494,9 @@ theorem Env.BotWrapAt_m79C.realLt3P {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : E
     with its location kept). Hypotheses as there: the node `N` at the loan path `Q` of the field
     `k` of a folded value of the current binding `i`, its view forgettable at its own index and
     compatible with `A`, and the field re-checked with `N`'s view replaced by `⊥A`; in addition
-    `N` is not a wrapper. The step is a `Reorg` keeping `Env.RealState_m68D` and the relation. -/
+    `N` is not a wrapper. The step is a `Reorg` keeping `Env.RealState_m68D` and the relation.
+    Round m493B: the step carries its R10.3 data under R10.3 once the field re-checks at `∅`
+    (last conjunct; the consumer gives the `∅` re-check). -/
 theorem Env.botWrapAt_m79C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hs : Env.RealState_m68D D Δ Γ Ω)
     {i : Nat} {x : String} {root : Value} {Q₀ : PathElems} {T : String} {n : Nat}
@@ -514,7 +516,13 @@ theorem Env.botWrapAt_m79C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
           BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) σ'
             (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     ∃ Ω', Env.BotWrapAt_m79C D Δ Γ Ω Ω' i (Q₀ ++ .field k :: Q) ∧ Reorg D Δ Γ Ω Γ Ω' ∧
-      Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' := by
+      Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' ∧
+      ((∀ σ', BC.Ty.LoanReplaceFP vs[k].toBC Q' N.toBC (.bot A) σ' →
+        ∀ T_d, D.HasTypeDecl T T_d →
+          ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+            BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ σ'
+              (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) →
+        Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω') := by
   have hwf := hs.1
   have hhw := hs.2.1
   have hD : D.WellFormed := hwf.declsWf
@@ -565,14 +573,19 @@ theorem Env.botWrapAt_m79C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   obtain ⟨hr, hs', hrel⟩ := hFR.realStep_m68D hs hre'
     fun r hr => by simpa [Value.resFalseLoans] using hr
   exact ⟨_, ⟨x, root, out, Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, Q, f', N, A, rfl, hget, hQ₀,
-    hrK, hwK, hsQ.loanSpine, hrN, hwP, hNw, hFR, rfl⟩, hr, hs', hrel⟩
+    hrK, hwK, hsQ.loanSpine, hrN, hwP, hNw, hFR, rfl⟩, hr, hs', hrel, fun h0 _ =>
+    Env.stepFF_of_write_m493B hk hget hrK hsQ.loanSpine hrN
+      (Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK) rfl
+      (fun hN => by simpa only [Value.FFAR] using hN) fun f'' hwP'' T_d hT hk' =>
+        h0 _ (by simpa only [Value.toBC] using hsQ.write_toBC hrN hwP'') T_d hT hk'⟩
 
 /-- **The `⊥` row**: under the hypotheses of `Env.botWrapAt_m79C` at an open site, a REAL step
     (class `rewriteK` of `Env.RealStepClass_m75D`: the wrapper has no borrow and no fold anchor
     of its own and keeps the unreserved loans) lowering `Env.realLt3P_m79C`, after which the
     binding reads a `⊥` wrapper at
     the site, so every promise pair whose root path passes strictly through the site is realized
-    (`Value.promiseLanded_through_bot_m79C`) and every subject strictly below it is landed. -/
+    (`Value.promiseLanded_through_bot_m79C`) and every subject strictly below it is landed.
+    Round m493B: with the field's re-check at `∅` under R10.3 (`hre0`; no caller). -/
 theorem Env.botRow_m79C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hs : Env.RealState_m68D D Δ Γ Ω)
     {i : Nat} {x : String} {root : Value} {Q₀ : PathElems} {T : String} {n : Nat}
@@ -591,14 +604,20 @@ theorem Env.botRow_m79C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       ∀ T_d, D.HasTypeDecl T T_d →
         ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
           BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) σ'
-            (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
+            (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hre0 : Env.FoldedFieldsAtEmpty D Δ Γ [] Ω →
+      ∀ σ', BC.Ty.LoanReplaceFP vs[k].toBC Q' N.toBC (.bot A) σ' →
+        ∀ T_d, D.HasTypeDecl T T_d →
+          ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+            BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ σ'
+              (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     ∃ Ω', Env.RealStepClass_m75D D Δ Γ Ω Ω' ∧ Reorg D Δ Γ Ω Γ Ω' ∧
       Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' ∧ Env.realLt3P_m79C Ω' Ω ∧
       ∃ (x' : String) (root' N' : Value) (A' : BC.Ty),
         Ω'.bindings[i]? = some (.named x', root') ∧
         Read root' (Q₀ ++ .field k :: Q) (.bot (some N') A') := by
-  obtain ⟨Ω', hat, hr, hs', hrel⟩ := Env.botWrapAt_m79C hs hcur hget hQ₀ hrK hk hsQ hrN hNw hfB
-    hcomp hA hre
+  obtain ⟨Ω', hat, hr, hs', hrel, hFF⟩ := Env.botWrapAt_m79C hs hcur hget hQ₀ hrK hk hsQ hrN hNw
+    hfB hcomp hA hre
   obtain ⟨hlt, hread⟩ := hat.realLt3P hop
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, N₁, A₁, -, -, -, -, -, -, -, -, -,
     hFR, -⟩ := hat
@@ -606,7 +625,8 @@ theorem Env.botRow_m79C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (fun hr => Value.read_botSome_m69D hr)
     (fun {Γa} => ⟨fun _ => by simp [Value.AnchorsDead], fun h => by
       simpa [Value.AnchorsContained] using h⟩)
-    (fun r hr => by simpa [Value.resFalseLoans] using hr) Value.MbFoldBack_m119D.botWrap_m119D, hr, hs', hrel, hlt, hread⟩
+    (fun r hr => by simpa [Value.resFalseLoans] using hr) Value.MbFoldBack_m119D.botWrap_m119D
+    (fun hff => hFF (hre0 hff) hff), hr, hs', hrel, hlt, hread⟩
 
 end BorrowCheck.LLBCA
 

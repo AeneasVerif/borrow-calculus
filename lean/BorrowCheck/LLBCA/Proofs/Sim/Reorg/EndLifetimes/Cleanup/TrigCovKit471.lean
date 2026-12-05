@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.TrigCov466
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.WalkCover437
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkGate
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.ActLeaf458
 
 /-!
 # Every step the walk dispatcher takes keeps the trigger cover (round m471B)
@@ -220,7 +221,8 @@ theorem Value.RaiseDR_m385I.opaque_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     (∀ e, K.visibleChildAt e = none) ∧ (∀ e, K'.visibleChildAt e = none) := by
   cases h with
   | leafDR | step => exact ⟨Value.visibleChildAt_fold_m471B, Value.visibleChildAt_fold_m471B⟩
-  | arbLeaf | arbStep => exact ⟨Value.visibleChildAt_arb_m471B, Value.visibleChildAt_arb_m471B⟩
+  | arbLeaf | arbStep | arbLeafA =>
+      exact ⟨Value.visibleChildAt_arb_m471B, Value.visibleChildAt_arb_m471B⟩
 
 /-- A node at a position not strictly extending the written position keeps its BC view when the
     written node keeps its own (copy of `Write.read_fwd_bc_m463B`). -/
@@ -627,10 +629,10 @@ theorem Value.subjBackR_adtField_m471B {T : String} {n : Nat} {cons : Bool}
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
 
 /-- **The correspondence lifts through the content of an activated reserved borrow** (its stored
-    current may change). -/
-theorem Value.subjBackR_arb_m471B {a β : Option Lifetime} {τ_p τ_p' τ_f : BC.Ty} {c c' : Value}
-    {Pc : PathElems} (hf : Value.SubjBackR_m471B c c' Pc) :
-    Value.SubjBackR_m471B (.activatedResBorrow a τ_p β τ_f c) (.activatedResBorrow a τ_p' β τ_f c')
+    current may change; round m543A: its stored future too). -/
+theorem Value.subjBackR_arb_m471B {a β : Option Lifetime} {τ_p τ_p' τ_f τ_f' : BC.Ty}
+    {c c' : Value} {Pc : PathElems} (hf : Value.SubjBackR_m471B c c' Pc) :
+    Value.SubjBackR_m471B (.activatedResBorrow a τ_p β τ_f c) (.activatedResBorrow a τ_p' β τ_f' c')
       (.loan :: Pc) := by
   intro U H α₁ b ℓ α₀ α τ_p_0 τ_p₀ w' hrd hpa hpin hrp
   cases U with
@@ -733,6 +735,11 @@ theorem Value.RaiseDR_m385I.subjBackR_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
       exact Value.subjBackR_arb_m471B h
   | arbStep _ _ _ hR hrK _ hwR _ ih =>
       exact Value.subjBackR_arb_m471B (Value.subjBackR_write_m471B hwR hrK hR ih)
+  | arbLeafA _ _ _ _ hP hrC hleaf hwP =>
+      have h := Value.subjBackR_write_m471B hwP hrC hP
+        (Value.subjBackR_block_m471B (Pc := []) hleaf.pinBlocks hleaf.ne_mb)
+      rw [List.append_nil] at h
+      exact Value.subjBackR_arb_m471B h
 
 /-- **An IFR position through an opaque node** read at `Q`: the node is entered, and the position
     is IFR inside it. -/
@@ -809,6 +816,36 @@ def Env.TrigGVis_m471B (D : BC.DeclCtx) (Δ : TyVarCtx) (G : BC.LftCtx) (root : 
   ∃ (Q₀ R₀ : PathElems) (n : Value), P = Q₀ ++ R₀ ∧ root.VisibleAlong Q₀ ∧ Read root Q₀ n ∧
     BC.Ty.DeadGood_m256A D Δ.toBC G n.toBC
 
+/-- Proof-only (round m537A, m534I's `Env.TrigRVis_m534`): **R_vis** — a node at a VISIBLE prefix of
+    `P` is res-good in `G` (the second component of `Env.TrigCovAt_m466B`). -/
+def Env.TrigRVis_m537 (D : BC.DeclCtx) (Δ : TyVarCtx) (G : BC.LftCtx) (root : Value)
+    (P : PathElems) : Prop :=
+  ∃ (Q₀ R₀ : PathElems) (n : Value), P = Q₀ ++ R₀ ∧ root.VisibleAlong Q₀ ∧ Read root Q₀ n ∧
+    BC.Ty.ResGood_m504B D Δ.toBC G n.toBC
+
+/-- Proof-only (round m537A): **the visible nodes above `P` carried from `root` to `root'`**, each
+    with the same BC view (what a located walk step gives; it carries G_vis and R_vis). -/
+def Env.VisCarry_m537 (root root' : Value) (P : PathElems) : Prop :=
+  ∀ (Q₀ R₀ : PathElems) (n : Value), P = Q₀ ++ R₀ → root.VisibleAlong Q₀ → Read root Q₀ n →
+    ∃ n', root'.VisibleAlong Q₀ ∧ Read root' Q₀ n' ∧ n'.toBC = n.toBC
+
+theorem Env.VisCarry_m537.refl (root : Value) (P : PathElems) : Env.VisCarry_m537 root root P :=
+  fun _ _ n _ hv hr => ⟨n, hv, hr, rfl⟩
+
+theorem Env.VisCarry_m537.gvis {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx} {root root' : Value}
+    {P : PathElems} (h : Env.VisCarry_m537 root root' P) (hg : Env.TrigGVis_m471B D Δ G root P) :
+    Env.TrigGVis_m471B D Δ G root' P := by
+  obtain ⟨Q₀, R₀, n, hPQ, hvis, hrn, hdg⟩ := hg
+  obtain ⟨n', hv', hr', he⟩ := h Q₀ R₀ n hPQ hvis hrn
+  exact ⟨Q₀, R₀, n', hPQ, hv', hr', he ▸ hdg⟩
+
+theorem Env.VisCarry_m537.rvis {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx} {root root' : Value}
+    {P : PathElems} (h : Env.VisCarry_m537 root root' P) (hg : Env.TrigRVis_m537 D Δ G root P) :
+    Env.TrigRVis_m537 D Δ G root' P := by
+  obtain ⟨Q₀, R₀, n, hPQ, hvis, hrn, hdg⟩ := hg
+  obtain ⟨n', hv', hr', he⟩ := h Q₀ R₀ n hPQ hvis hrn
+  exact ⟨Q₀, R₀, n', hPQ, hv', hr', he ▸ hdg⟩
+
 /-- Proof-only (round m471B): **the anchored location `⟨i, Q⟩`, chain `Pc`, crosses no failing
     subject without G_vis** — every IFR subject of the cover at `Q ++ T` with `Pc = T ++ deref :: P₂`
     in the binding `i` that fails (R) has G_vis. -/
@@ -848,7 +885,8 @@ theorem Env.CrossSafeF_m471B.prefix {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 /-- Proof-only (round m471B): **every IFR subject after the step `Ω ⇝ Ω'` is one before**, at the
     same position, its G_vis carried forward, with the same content view, or crossed inside the
     step's anchor `⟨i, Q⟩` along its chain `Pc` (at `Q ++ T`, `Pc = T ++ deref :: P₂`) with (R)
-    carried forward. -/
+    carried forward. Round m537A: the visible nodes above the subject are carried with their BC
+    views (`Env.VisCarry_m537`, which carries G_vis and R_vis). -/
 def Env.MemberBack_m471B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) (i : Nat)
     (Q Pc : PathElems) : Prop :=
   ∀ (π : Path) (x' : String) (root' : Value) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty)
@@ -856,8 +894,7 @@ def Env.MemberBack_m471B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω �
     Ω'.InsideFoldedRevealable_m140D π α₀ →
     ∃ (x : String) (root w : Value), Env.TrigSubj_m466B Γ Ω π x root ℓ α₀ α τ_p_0 τ_p w ∧
       Ω.InsideFoldedRevealable_m140D π α₀ ∧
-      (Env.TrigGVis_m471B D Δ (Env.hctx Γ Ω) root π.projs →
-        Env.TrigGVis_m471B D Δ (Env.hctx Γ Ω') root' π.projs) ∧
+      Env.VisCarry_m537 root root' π.projs ∧
       (w'.toBC = w.toBC ∨ (π.pos = i ∧ (∃ T P₂, π.projs = Q ++ T ∧ Pc = T ++ .deref :: P₂) ∧
         (HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p → HasType D Δ (Env.hctx Γ Ω') ∅ w' τ_p)))
 
@@ -883,20 +920,39 @@ theorem Env.TrigCov_m466B.memberBack_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     (hK : Env.hctx Γ Ω' = Env.hctx Γ Ω) : Env.TrigCov_m466B D Δ Γ Ω' := by
   intro π x' root' ℓ α₀ α τ_p_0 τ_p w' hs' hifr'
   obtain ⟨x, root, w, hs₀, hifr, hg, hrel⟩ := hm π x' root' ℓ α₀ α τ_p_0 τ_p w' hs' hifr'
-  rw [hK] at hg ⊢
+  rw [hK]
   rcases hrel with heq | ⟨hpos, hL, hR⟩
-  · rcases h π x root ℓ α₀ α τ_p_0 τ_p w hs₀ hifr with hR₀ | hf | hgv
+  · rcases h π x root ℓ α₀ α τ_p_0 τ_p w hs₀ hifr with hR₀ | ⟨hgv, hrv⟩
     · exact .inl (HasType.toBC_eq_m471B heq hR₀)
-    · exact .inr (.inl (by rw [heq]; exact hf))
-    · exact .inr (.inr (hg hgv))
+    · exact .inr ⟨hg.gvis hgv, hg.rvis hrv⟩
   · rw [hK] at hR
     by_cases hRw : HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p
     · exact .inl (hR hRw)
-    · obtain ⟨T, P₂, hπT, hPc⟩ := hL
+    · /- the crossed subject failed (R) before: its G_vis is the safe location's, its R_vis the
+         cover's (round m537A: the cover has no F_M disjunct, so it gives both) -/
+      obtain ⟨T, P₂, hπT, hPc⟩ := hL
       obtain ⟨p, Pπ⟩ := π
       simp only at hpos hπT
       subst hpos hπT
-      exact .inr (.inr (hg (hs T P₂ x root ℓ α₀ α τ_p_0 τ_p w hPc hs₀ hifr hRw)))
+      rcases h ⟨_, Q ++ T⟩ x root ℓ α₀ α τ_p_0 τ_p w hs₀ hifr with hR₀ | ⟨-, hrv⟩
+      · exact absurd hR₀ hRw
+      · exact .inr ⟨hg.gvis (hs T P₂ x root ℓ α₀ α τ_p_0 τ_p w hPc hs₀ hifr hRw), hg.rvis hrv⟩
+
+/-- **Under the cover every location is safe** (round m537A; m535I's `Env.TrigCovG_m535I.crossSafeF`,
+    `reports/bc3-wI-m535.md` cp. 3): a failing IFR subject has G_vis (the cover has no F_M
+    disjunct). -/
+theorem Env.TrigCov_m466B.crossSafeF_m537 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (h : Env.TrigCov_m466B D Δ Γ Ω) (i : Nat) (L : PathElems) :
+    Env.CrossSafeF_m471B D Δ Γ Ω i L := by
+  intro Z P₂ x root ℓ α₀ α τ_p_0 τ_p w _ hs hi hR
+  rcases h ⟨i, Z⟩ x root ℓ α₀ α τ_p_0 τ_p w hs hi with hR' | ⟨hg, -⟩
+  · exact absurd hR' hR
+  · exact hg
+
+theorem Env.TrigCov_m466B.crossSafe_m537 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} (h : Env.TrigCov_m466B D Δ Γ Ω) (i : Nat) (Q Pc : PathElems) :
+    Env.CrossSafe_m471B D Δ Γ Ω i Q Pc :=
+  (h.crossSafeF_m537 i (Q ++ Pc)).anchored
 
 /-- **A located rewrite of one opaque anchor keeping its BC view** (round m471B; round m466B's
     `Env.TrigCov_m466B.anchor` restated): `K ↦ K'` at the folded spine `Q` of binding `i`, both
@@ -973,9 +1029,8 @@ theorem Env.memberBack_anchor_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
         (Env.ifr_iff_m471B (π := ⟨π.pos, Q ++ U⟩) hget₀).mpr
           (Value.ifrAlong_join_m471B hrvQ hr h4)
       /- a visible prefix of a path through `K` is at or above `K` -/
-      have hg : Env.TrigGVis_m471B D Δ (Env.hctx Γ Ω) root (Q ++ U) →
-          Env.TrigGVis_m471B D Δ (Env.hctx Γ Ω) out (Q ++ U) := by
-        rintro ⟨Q₀, R₀, n, hPQ, hvis, hrn, hdg⟩
+      have hg : Env.VisCarry_m537 root out (Q ++ U) := by
+        intro Q₀ R₀ n hPQ hvis hrn
         have hQ₀ : ∀ e S, Q₀ ≠ Q ++ e :: S := by
           intro e S hQS
           rw [hQS] at hvis
@@ -984,7 +1039,7 @@ theorem Env.memberBack_anchor_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
           rw [hop e] at hc
           cases hc
         obtain ⟨n', hrn', hnn⟩ := Write.read_fwd_bc_m471B hw hr hbc hQ₀ hrn
-        exact ⟨Q₀, R₀, n', hPQ, (hw.visibleAlong_iff Q₀ hQ₀).mpr hvis, hrn', hnn ▸ hdg⟩
+        exact ⟨n', (hw.visibleAlong_iff Q₀ hQ₀).mpr hvis, hrn', hnn⟩
       refine ⟨x₀, root, w, hs₀, hifr₀, hg, ?_⟩
       rcases h5 with rfl | ⟨P₂, hP₂⟩
       · exact .inl rfl
@@ -1004,26 +1059,17 @@ theorem Env.memberBack_anchor_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       refine ⟨x₀, root, w, ⟨hcur', hget₀, hm₀, hw.pinAlong_back hpa hS,
           Write.pinnable_nonext_back_m471B hw hr hS hal, hα₀, hα₀p⟩,
         (Env.ifr_iff_m471B hget₀).mpr hifrV, ?_, .inl (hwrel.toBC_eq hbc)⟩
-      rintro ⟨Q₀, R₀, n, hPQ, hvis, hrn, hdg⟩
+      intro Q₀ R₀ n hPQ hvis hrn
       have hQ₀ : ∀ e S, Q₀ ≠ Q ++ e :: S := fun e S hQS =>
         hS (e :: S ++ R₀) (by rw [hPQ, hQS]; simp)
       have hQ₀' : ∀ U, Q₀ ≠ Q ++ U := fun U hU => hS (U ++ R₀) (by rw [hPQ, hU]; simp)
       obtain ⟨n', hrn', hnn⟩ := Write.read_fwd_bc_m471B hw hr hbc hQ₀ hrn
-      exact ⟨Q₀, R₀, n', hPQ, (hw.visibleAlong_nonext hQ₀').mpr hvis, hrn', hnn ▸ hdg⟩
+      exact ⟨n', (hw.visibleAlong_nonext hQ₀').mpr hvis, hrn', hnn⟩
   · have hget₀ : Ω.bindings[π.pos]? = some (.named x, root') := by
       rwa [List.getElem?_set_ne (Ne.symm hπi)] at hget'
     exact ⟨x, root', w', ⟨hcur', hget₀, hrr, hpa, hal, hα₀, hα₀p⟩,
-      (Env.ifr_iff_m471B hget₀).mpr ((Env.ifr_iff_m471B hget'').mp hifr'), id, .inl rfl⟩
-
-/-- The leaves of an AWc step block pinning and are no mutable borrow. -/
-theorem Value.ActLeaf_m452I.blocks_m471B {d n : Value} (h : d.ActLeaf_m452I n) :
-    (∀ H, d.PinBlocks H) ∧ ∀ ℓ α₀ α τ_p_0 τ_p w, d ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w := by
-  rcases h with (⟨β, τ'_p, τ'_c, rfl⟩ | ⟨β, τ', rfl⟩) | ⟨ρ, τ_N, rfl, -⟩ |
-    ⟨ℓ', α₀', α', τ_p', v_c, vis, β₀, β', τ_f', τs', -, rfl⟩
-  · exact ⟨fun _ => by simp [Value.PinBlocks], fun _ _ _ _ _ _ he => by cases he⟩
-  · exact ⟨fun _ => by simp [Value.PinBlocks], fun _ _ _ _ _ _ he => by cases he⟩
-  · exact ⟨fun _ => by simp [Value.PinBlocks], fun _ _ _ _ _ _ he => by cases he⟩
-  · exact ⟨fun _ => by simp [Value.PinBlocks], fun _ _ _ _ _ _ he => by cases he⟩
+      (Env.ifr_iff_m471B hget₀).mpr ((Env.ifr_iff_m471B hget'').mp hifr'),
+      Env.VisCarry_m537.refl _ _, .inl rfl⟩
 
 /-- **An AWc step is located at its write position** (round m471B; round m466B's
     `Env.TrigCov_m466B.awc` restated): a blocking leaf at an invisible position; a subject strictly
@@ -1033,7 +1079,6 @@ theorem Env.PostWalkStepAWc_m419I.memberBack_m471B {D : BC.DeclCtx} {Δ : TyVarC
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hanc : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
     ∃ πw : Path, Env.MemberBack_m471B D Δ Γ Ω Ω' πw.pos [] πw.projs := by
   obtain ⟨-, πw, n, d, hrn, hwd, hdw, -, hnvw, -, hcf, -⟩ := hs
-  obtain ⟨hblk, hdmb⟩ := hdw.blocks_m471B
   refine ⟨πw, ?_⟩
   obtain ⟨root₀, out, hl, hwr, rfl⟩ : ∃ root₀ out, Ω.lookup πw.pos = some root₀ ∧
       Write root₀ πw.projs d out ∧ Ω' = Ω.update πw.pos out := by
@@ -1071,14 +1116,7 @@ theorem Env.PostWalkStepAWc_m419I.memberBack_m471B {D : BC.DeclCtx} {Δ : TyVarC
     have hget₀ : Ω.bindings[π.pos]? = some (.named x, root₀) := hπi ▸ hgetb
     have hl₀ : Ω.lookup π.pos = some root₀ := by rw [hπi]; exact hl
     /- the subject does not extend the write position: the leaf blocks pinning -/
-    have hS : ∀ T, π.projs ≠ πw.projs ++ T := by
-      intro T hT
-      cases T with
-      | nil =>
-          rw [List.append_nil] at hT
-          rw [hT] at hrr
-          exact hdmb _ _ _ _ _ _ (Read.det hwr.readback hrr)
-      | cons e S => exact hal πw.projs e S d hT hwr.readback (hblk _)
+    have hS : ∀ T, π.projs ≠ πw.projs ++ T := Value.ActLeaf_m452I.nonext_m507A hdw hwr hrr hal
     obtain ⟨m, hm₀, hrel⟩ := Write.read_back_nonext hwr hrn₀ hS hrr
     have hpa₀ := hwr.pinAlong_back hpa hS
     have hal₀ := Write.pinnable_nonext_back_m471B hwr hrn₀ hS hal
@@ -1086,21 +1124,20 @@ theorem Env.PostWalkStepAWc_m419I.memberBack_m471B {D : BC.DeclCtx} {Δ : TyVarC
       (Env.ifr_iff_m471B hget₀).mpr
         (Write.revPos_nonext_m471B hwr hrn₀ hS α₀ false ((Env.ifr_iff_m471B hget'').mp hifr'))
     /- the write position is invisible: a visible node lies neither at nor below it -/
-    have hg : Env.TrigGVis_m471B D Δ (Env.hctx Γ Ω) root₀ π.projs →
-        Env.TrigGVis_m471B D Δ (Env.hctx Γ Ω) out π.projs := by
-      rintro ⟨Q₀, R₀, n₀, hPQ, hvis, hrn₀', hdg⟩
+    have hg : Env.VisCarry_m537 root₀ out π.projs := by
+      intro Q₀ R₀ n₀ hPQ hvis hrn₀'
       have hQ₀ : ∀ U, Q₀ ≠ πw.projs ++ U := fun U hU => by
         rw [hU] at hvis
         obtain ⟨hv₁, -⟩ := (Read.visibleAlong_append hrn₀ U).mp hvis
         exact hnvw ⟨x, root₀, hπi ▸ hget₀, hv₁⟩
       obtain ⟨n', hn', hrel'⟩ := Write.read_fwd_nonext hwr hrn₀ hQ₀ hrn₀'
-      refine ⟨Q₀, R₀, n', hPQ, (hwr.visibleAlong_nonext hQ₀).mpr hvis, hn', ?_⟩
+      refine ⟨n', (hwr.visibleAlong_nonext hQ₀).mpr hvis, hn', ?_⟩
       rcases hrel' with rfl | ⟨T, hWT, hwT, -⟩
-      · exact hdg
+      · rfl
       · by_cases hvs : n₀.VisibleAlong T
         · exact absurd ⟨x, root₀, hπi ▸ hget₀,
             by rw [hWT]; exact (Read.visibleAlong_append hrn₀' T).mpr ⟨hvis, hvs⟩⟩ hnvw
-        · exact (Write.toBC_invisible_m437A hwT hvs) ▸ hdg
+        · exact Write.toBC_invisible_m437A hwT hvs
     rcases hrel with rfl | ⟨T, hPT, hwT, -⟩
     · exact ⟨x, root₀, w', ⟨hcur', hget₀, hm₀, hpa₀, hal₀, hα₀, hα₀p⟩, hifr₀, hg, .inl rfl⟩
     · cases T with
@@ -1121,16 +1158,19 @@ theorem Env.PostWalkStepAWc_m419I.memberBack_m471B {D : BC.DeclCtx} {Δ : TyVarC
   · have hget₀ : Ω.bindings[π.pos]? = some (.named x, root') := by
       rwa [List.getElem?_set_ne (Ne.symm hπi)] at hget'
     exact ⟨x, root', w', ⟨hcur', hget₀, hrr, hpa, hal, hα₀, hα₀p⟩,
-      (Env.ifr_iff_m471B hget₀).mpr ((Env.ifr_iff_m471B hget'').mp hifr'), id, .inl rfl⟩
+      (Env.ifr_iff_m471B hget₀).mpr ((Env.ifr_iff_m471B hget'').mp hifr'),
+      Env.VisCarry_m537.refl _ _, .inl rfl⟩
 
-/-- **Every walk step is located** (round m471B): W, DRG, ARL-LIFT and RAISE-DR at their anchor and
-    chain path (`Env.memberBack_anchor_m471B` with the per-kind correspondence and the kind's gate),
-    AWc at its write position. -/
+/-- **Every walk step but FF-NORM is located** (round m471B): W, DRG, ARL-LIFT and RAISE-DR at their
+    anchor and chain path (`Env.memberBack_anchor_m471B` with the per-kind correspondence and the kind's
+    gate), AWc at its write position. Round m605B: an FF-NORM step (`hnf` excludes it) rewrites contents
+    all over its fold; it keeps the cover by `Env.PostWalkStepFF_m605B.trigCov_m605B` instead. -/
 theorem Env.PostWalkStep.memberBack_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω')
+    (hnf : ¬ Env.PostWalkStepFF_m605B D Δ Γ Ω Ω')
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hanc : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
     ∃ (i : Nat) (Q Pc : PathElems), Env.MemberBack_m471B D Δ Γ Ω Ω' i Q Pc := by
-  rcases hs with hW | hDR | hAL | hAWc | hRD
+  rcases hs with hW | hDR | hAL | hAWc | hRD | hFF
   · obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, vs', ηs, ζ, φ, P, c, lf, hget, hfs, hrK,
       hrw, hg, -, -, -, -, -, -, hwr, rfl, -⟩ := hW
     exact ⟨i, Q, P, Env.memberBack_anchor_m471B hget hfs hrK hwr (by simp [Value.toBC])
@@ -1176,6 +1216,7 @@ theorem Env.PostWalkStep.memberBack_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
         have h0 := hop .deref
         rw [he] at h0
         cases h0) hhid hanc⟩
+  · exact absurd hFF hnf
 
 /-- **A located walk step at a safe location is ordered** (round m471B). -/
 theorem Env.OrdStep_m466B.of_located_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -1202,13 +1243,18 @@ theorem Env.CrossSafe_m471B.of_fksRW_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     (Value.PinnableAlong.not_ifhc_m437A hget hal) hi hifr)).elim
 
 /-- **Where every current-frame IFR subject passes (R), every walk step is ordered** (round m471B:
-    the ARB dispatch's states, `Env.WrapDoneRW_m140D`). -/
+    the ARB dispatch's states, `Env.WrapDoneRW_m140D`). Round m605B: an FF-NORM step keeps the cover
+    by `hff` (`Env.PostWalkStepFF_m605B.trigCov_m605B`, which sits above this file). -/
 theorem Env.PostWalkStep.ordStep_of_fksRW_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hf : Env.FksV2RW_m140D D Δ Γ Ω)
     (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω')
+    (hff : Env.PostWalkStepFF_m605B D Δ Γ Ω Ω' →
+      Env.TrigCov_m466B D Δ Γ Ω → Env.TrigCov_m466B D Δ Γ Ω')
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hanc : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
     Env.OrdStep_m466B D Δ Γ Tr Ω Ω' := by
-  obtain ⟨i, Q, Pc, hm⟩ := hs.memberBack_m471B hhid hanc
+  by_cases hnf : Env.PostWalkStepFF_m605B D Δ Γ Ω Ω'
+  · exact ⟨hs, hff hnf⟩
+  obtain ⟨i, Q, Pc, hm⟩ := hs.memberBack_m471B hnf hhid hanc
   exact Env.OrdStep_m466B.of_located_m471B hs hm (Env.CrossSafe_m471B.of_fksRW_m471B hf i Q Pc)
     hhid hanc
 

@@ -123,14 +123,20 @@ def Env.ActWrapCand_m147D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω 
   Env.ActCrossKeptT_m131A D Δ (Env.hctx Γ Ω) (fun _ _ => True) c c' P
 
 /-- Proof-only (round m150D): **the side clauses of an activated WRAP that the candidate's test
-    does not cover** (fields of `Env.ExitWrapStepAct`): the hard initial lifetimes of the nodes
-    of `P` (the wrapped node included) read along a forget-free prefix are frozen or hidden
-    (P37), and, when the binding `i` is in an outer frame, no node strictly above the wrapped node
-    has a hard initial lifetime (on a loan spine: no live reservation strictly above it). -/
+    does not cover** (fields of `Env.ExitWrapStepAct`): when the binding `i` is in an outer
+    frame, the hard initial lifetimes of the nodes of `P` (the wrapped node included) read along
+    a forget-free prefix are frozen or hidden (P37), and no node strictly above the wrapped node
+    has a hard initial lifetime (on a loan spine: no live reservation strictly above it).
+    Round m527B: P37 is asked in an OUTER frame only, as in `Env.ExitWrapStepAct` since round
+    m233A (its one reader there, `Env.OuterRevealedCovered`, is kept by a current-frame write
+    without it; the fold pass's `Env.SimInvariant.actWrapKept_m152A` splits on the frame). So a
+    live reservation crossed above the wrapped node in the CURRENT frame no longer blocks the
+    pass's activated WRAP. (The End exit's current-frame row `Env.ActOtherOpen.rest` is not
+    narrowed by this: its `hncR` already refutes every candidate with no side clause.) -/
 def Env.ActWrapSide_m150D (Γ : BC.LftCtx) (Ω : Env) (i : Nat) (c : Value) (P : PathElems) :
     Prop :=
-  (∀ P' S y, P = P' ++ S → Read c P' y → c.ForgetFreeAlong P' →
-    ∀ a ∈ y.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
+  (Ω.curFrame.bindings.length ≤ i → ∀ P' S y, P = P' ++ S → Read c P' y →
+    c.ForgetFreeAlong P' → ∀ a ∈ y.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) ∧
   (Ω.curFrame.bindings.length ≤ i →
     ∀ P' S y, P = P' ++ S → S ≠ [] → Read c P' y → y.hardInitLfts = ∅)
 
@@ -228,7 +234,7 @@ theorem Env.ExitWrapStepAct.of_cand_m150D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     exact hkT.thaw_m147D hhw (fun _ _ => True) P₁ P₂ ℓ α₀ none τ_p_0 τ_p w w' hPe hr₁ hr₁'
       trivial none ht
   exact ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, hQ, hrK, hwK, hs, hc, hwfK, hP, hrc,
-    hwP, hnwf, hforg, hcomp, hτb, hre, fun _ => hP37, hmb, fun _ => hcH, hhf, .of_kept hkT, rfl⟩
+    hwP, hnwf, hforg, hcomp, hτb, hre, hP37, hmb, fun _ => hcH, hhf, .of_kept hkT, rfl⟩
 
 /-- **The fresh kill-steps of a kept activated WRAP** (round m150D): the `⊥`-wrap of `n` at the
     loan-spine path `P` of the content `c` of the activated node read at `Q` in the binding `i`,

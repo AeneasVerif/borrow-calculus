@@ -524,7 +524,7 @@ theorem fold_hide_pass_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lf
       cases hc with
       | single h => exact .inr (Env.mem_hidden_of_mem_anchors h.1)
       | tail _ h => exact .inr (Env.mem_hidden_of_mem_anchors h.1)
-  obtain ⟨Ω₁, ⟨hr₁, hinv₁, hto₁, hpA, hhid₁, hanc₁, hfr₁, hk₁, hR₁⟩, hdone⟩ :=
+  obtain ⟨Ω₁, ⟨hr₁, hinv₁, hto₁, hpA, hhid₁, hanc₁, hfr₁, hk₁, hR₁, -⟩, hdone⟩ :=
     fold_pass_aux hh A p _ _ Ω₀ rfl rfl hinv₀ (hto₀ ▸ hendΩ) hpA₀ hAh
       (by simp only [hhid₀, hanc₀]; exact fun _ ha => ha) (hval.of_toBC_eq hto₀)
       hacc₀

@@ -44,7 +44,7 @@ variable {D : BC.DeclCtx}
 
 /-- **An in-content node change keeping the node's 7-key components is order-neutral** (proved):
     round m382B's `Env.actRowW_m382B` with the order replaced by the equality of the components.
-    The binding's root afterwards is the write. -/
+    The binding's root afterwards is the write. Round m493B: with `hu₀`, the step's R10.3 data. -/
 theorem Env.actRowN_m392B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hs : Env.RealState_m68D D Δ Γ Ω) {i : Nat} {x : String} {root : Value}
     {Q P : PathElems} {N c N₀ u₀ : Value} {τt : BC.Ty}
@@ -61,7 +61,8 @@ theorem Env.actRowN_m392B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hkept : N₀.ResKept u₀) (hmb : Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N₀ u₀)
     (hre : ∀ c', Write c P u₀ c' →
       BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) c'.toBC τt)
-    (hsig : u₀.sig7_m368I = N₀.sig7_m368I) :
+    (hsig : u₀.sig7_m368I = N₀.sig7_m368I)
+    (hu₀ : N₀.FFAR D Δ (Env.hctx Γ Ω) → u₀.FFAR D Δ (Env.hctx Γ Ω)) :
     ∃ out, Write root (Q ++ .loan :: P) u₀ out ∧
       Env.NeutralA_m375B Env.foldedCnt_m81D Env.visShr_m81D D Δ Γ Ω (Ω.update i out) := by
   obtain ⟨c', hwP⟩ := read_write_exists hrN u₀
@@ -81,13 +82,15 @@ theorem Env.actRowN_m392B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       hleaf hxwf hxal (by rw [BC.LftVar.monadLift_eq_ofOpt]; exact hre c' hwP)
     have hwAll : Write root (Q ++ .loan :: P) u₀ out :=
       Write.append hrA (.activatedResLoan rfl rfl rfl hwP) hwA
-    exact ⟨out, hwAll, .toBCRewrite hstep hanc hkept hmb,
+    exact ⟨out, hwAll, .toBCRewrite hstep hanc hkept hmb
+        (fun _ => Env.viewKeptFF_arl_m493B hget hrA hwA hP hrN hwP hu₀),
       Env.keyA_update_m375B hget (hwAll.sig7_eq_m375B hrAll hspAll hsig)⟩
   · obtain ⟨out, hwA, hstep⟩ := Env.actContentRewriteB_m375B hs.1 hcur hget hQ hrA hP hrN hwP
       hleaf hxwf hxal (by rw [BC.LftVar.monadLift_eq_ofOpt]; exact hre c' hwP)
     have hwAll : Write root (Q ++ .loan :: P) u₀ out :=
       Write.append hrA (.activatedResBorrow rfl rfl rfl hwP) hwA
-    exact ⟨out, hwAll, .toBCRewrite hstep hanc hkept hmb,
+    exact ⟨out, hwAll, .toBCRewrite hstep hanc hkept hmb
+        (fun _ => Env.viewKeptFF_arb_m493B hget hrA hwA hP hrN hwP hu₀),
       Env.keyA_update_m375B hget (hwAll.sig7_eq_m375B hrAll hspAll hsig)⟩
 
 /-- A folded ADT's 7-key components do not read its header. -/
@@ -257,6 +260,12 @@ theorem Env.actFoldS1S2_m392B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
     (Value.MbFoldBack_m119D.retarget_m119D.toK_m126D _)
     (fun c' hwP => (hreb _ c'.toBC (hpath'.write_toBC hread' hwP) (.refl hnew)).toSubtype)
     (Value.sig7_adtHdr_m392B _ _ _ _ _ _ _ _ _ _)
+    (fun hN => ⟨Value.FFRoot.reheadVariance (φ := φ₂) (φ' := φ₂) hT₂ hok hlenα hα hlenτ
+      (fun j hj => by
+        unfold BC.TypeDecl.adtMode
+        split
+        · exact hcall j hj ‹_›
+        · exact (hτ j hj).toSubtypeV) hτwf hwτ' hN.1, hN.2⟩)
   obtain ⟨-, hs', hrel'⟩ := hneu.1.realStep hs
   have hctx' : Env.hctx Γ (Ω.update i out) = Γh :=
     Env.hctx_congr (fun z => by rw [hrel'.2.1]) (fun z => by rw [hrel'.2.2.1])
@@ -519,7 +528,7 @@ theorem Env.actBotRowCF_m392B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
     (Value.MbFoldBack_m119D.botWrap_m119D.toK_m126D _)
-    (fun c' hwP => ?_) (fun hw hr hsp => hw.sig7Lt_wrapBot_m382B hr hsp hCP hCA)
+    (fun c' hwP => ?_) (fun hw hr hsp => hw.sig7Lt_wrapBot_m382B hr hsp hCP hCA) (fun hN => by simpa only [Value.FFAR] using hN)
   have hrep := hsC.write_toBC hrCf hwP
   have hbto : (Value.bot (some C) C.toBC).toBC = .bot C.toBC := by simp only [Value.toBC]
   rw [hbto] at hrep
@@ -652,6 +661,7 @@ theorem Env.actUnfoldErase_m392B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
     (hvN.valid hNal) (fun {Γa} => hvN.anchors Γa) hvN.resKept (hvN.riderK_m126D hD hNwf)
     (fun c' hwP => (hre u c'.toBC (hpath.write_toBC hread hwP) hdown hwuT hshape).toSubtype)
     (.inr ⟨hsix.openMb, .inr ⟨hsix.rlTrue, hsix.openP.le, hsix.open72.le, .inl hfold⟩⟩)
+    hvN.ffar_m490B
 
 /-- **A nested fold of a structure type in activated content** (proved; round m126D's
     `Env.hideNtUnc_m126D` at an activated site): whatever the rule of `M.toBC ≤ t`, UNFOLD-ERASE
@@ -861,6 +871,7 @@ theorem Env.actBotStopRes_m392B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       exact List.mem_append_right _ (by simpa [Value.resFalseLoans] using hr))
     (Value.MbFoldBack_m119D.resFlip_m119D.toK_m126D _)
     (fun c' hwP => ?_) (.inr ⟨by simp [Value.openMbCount], .inl (by simp [Value.rlTrueCount])⟩)
+    (fun hN => by simpa only [Value.FFAR] using hN)
   have hrep := hsC.write_toBC hrCf hwP
   obtain ⟨N', hrN', hrf'⟩ := BC.Ty.LoanReplaceB_m82A.split_m69D hLN hLC hrep
   obtain ⟨-, hcN'⟩ := BC.Ty.LoanReplaceFP.wf_m348A hrN' hwN hnwT
@@ -1007,7 +1018,9 @@ theorem Env.callRealizeA8_m392B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω₀ : Env}
     (hinv : Env.SimInvariantEC_m68D D Δ Γ [] Ω₀) :
     ∃ Ω', Reorg D Δ Γ Ω₀ Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω₀ Ω' ∧
       (Env.HiddenRealized_m65D D Ω' ∧ Env.PromiseRealized_m65D D Ω' ∧
-        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧ Env.VarBack_m119D Ω₀ Ω' := by
+        Env.NoHidDropCurA_m363I D Δ Γ Ω') ∧
+        (Env.VarBack_m119D Ω₀ Ω' ∧
+          (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω₀ → Env.FoldedFieldsAtEmpty D Δ Γ [] Ω')) := by
   have hG := (Env.g1bResidues_m389B (Δ := Δ.toBC) hinv.realState_m68D.1.declsWf).2.1
   exact Env.callRealizeA7_m392B hG1b
     (fun m ih Ω hs i x root hb hi Q₀ R' a u ha hsp hun hle N c τt hQ₀ hrN hN =>

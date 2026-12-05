@@ -119,7 +119,9 @@ theorem Write.sig7_eq_m375B {w w' nv old : Value} {P : PathElems} (hw : Write w 
     `rewriteAt` (riders: the content and the children are kept) that keeps V1's key
     (`Value.sig7_hdr_m368I` lifted by `Write.sig7_eq_m375B`). The three outcome forms of the future
     descent supply (a)–(c): `Env.g1bIntRow_m375B` (forgettability-ended), `Env.g1bIntRowRF_m375B`
-    (RightForget), `Env.g1bIntRowTgt_m375B` (index-free end rule). -/
+    (RightForget), `Env.g1bIntRowTgt_m375B` (index-free end rule). Round m493B: with the field's
+    rebuild at `∅` under R10.3 (`hreb0`), for the step's R10.3 data (the four lemmas of this
+    family have no caller). -/
 theorem Env.g1bIntRowCore_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hs : Env.RealState_m68D D Δ Γ Ω) {i : Nat} {x : String} {root : Value} {Q : PathElems}
     {T : String} {n : Nat} {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty}
@@ -139,6 +141,14 @@ theorem Env.g1bIntRowCore_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       ∀ T_d, D.HasTypeDecl T T_d →
         ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
           BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
+            (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hreb0 : Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → ∀ (w : Value) (f' : Value),
+      Write vs[k] P w f' →
+      BC.Subtype D Δ.toBC (Env.hctx Γ Ω) Α' w.toBC
+        (.resLoan (BC.LftVar.ofOpt α') τ'p τ'c (BC.LftVar.ofOpt β') τf') →
+      ∀ T_d, D.HasTypeDecl T T_d →
+        ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+          BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ f'.toBC
             (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
     (ha : BC.Subtype D Δ.toBC (Env.hctx Γ Ω)
       (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k] P) τf τf'')
@@ -190,6 +200,10 @@ theorem Env.g1bIntRowCore_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       (fun r hr => by simpa [Value.resFalseLoans] using hr)
       ((Value.MbFoldBack_m119D.same (fun e => ?_) (fun _ _ _ _ _ _ he => by cases he)
         (fun _ _ _ _ _ _ _ _ he => by cases he) (fun _ _ he => by cases he)).toK_m126D _)
+      (fun hff => Env.stepFF_of_write_m493B hk hget hrK hP hrN
+        (Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK) rfl
+        (fun hN => by simpa only [Value.FFAR] using hN)
+        fun f'' hwP'' T_d hT hk' => hreb0 hff _ f'' hwP'' hfield T_d hT hk')
     cases e with
     | loan => rfl
     | var | deref | bot | cycle | field | ifThenElse => rfl
@@ -260,6 +274,14 @@ theorem Env.g1bIntRow_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
           BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
             (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hreb0 : Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → ∀ (w : Value) (f' : Value),
+      Write vs[k] P w f' →
+      BC.Subtype D Δ.toBC (Env.hctx Γ Ω) Α' w.toBC
+        (.resLoan (BC.LftVar.ofOpt α') τ'p τ'c (BC.LftVar.ofOpt β') τf') →
+      ∀ T_d, D.HasTypeDecl T T_d →
+        ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+          BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ f'.toBC
+            (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
     (hat : BC.Ty.LoanAtFP τf P₁ u₁)
     (hrebf : ∀ w σ', BC.Ty.LoanReplaceFP τf P₁ u₁ w σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w tf →
@@ -284,7 +306,8 @@ theorem Env.g1bIntRow_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hf''v : τf''.ValidLifetimes (Env.hctx Γ Ω) := by
     unfold BC.Ty.ValidLifetimes at hvf ⊢
     exact hrep.allLifetimes_m375B hvf (by simp [BC.Ty.allLifetimes])
-  exact Env.g1bIntRowCore_m375B hs hk hcur hget hQ hrK hP hrN hα hβ hp hc hreb ha hb.toSubtype
+  exact Env.g1bIntRowCore_m375B hs hk hcur hget hQ hrK hP hrN hα hβ hp hc hreb hreb0 ha
+    hb.toSubtype
     hcc hf''w hcomp hf''v
 
 /-- **G1b-INT's step S1 for the RightForget outcome** (proved): the future descent judged
@@ -311,6 +334,14 @@ theorem Env.g1bIntRowRF_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
           BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
             (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hreb0 : Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → ∀ (w : Value) (f' : Value),
+      Write vs[k] P w f' →
+      BC.Subtype D Δ.toBC (Env.hctx Γ Ω) Α' w.toBC
+        (.resLoan (BC.LftVar.ofOpt α') τ'p τ'c (BC.LftVar.ofOpt β') τf') →
+      ∀ T_d, D.HasTypeDecl T T_d →
+        ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+          BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ f'.toBC
+            (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
     (hat : BC.Ty.LoanAtFP τf P₁ u₁)
     (hrebf : ∀ w σ', BC.Ty.LoanReplaceFP τf P₁ u₁ w σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w (.mutLoan (BC.LftVar.ofOpt ρ) Y) →
@@ -334,7 +365,8 @@ theorem Env.g1bIntRowRF_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hf''v : τf''.ValidLifetimes (Env.hctx Γ Ω) := by
     unfold BC.Ty.ValidLifetimes at hvf hwv ⊢
     exact hrep.allLifetimes_m375B hvf hwv
-  exact Env.g1bIntRowCore_m375B hs hk hcur hget hQ hrK hP hrN hα hβ hp hc hreb ha hb.toSubtype
+  exact Env.g1bIntRowCore_m375B hs hk hcur hget hQ hrK hP hrN hα hβ hp hc hreb hreb0 ha
+    hb.toSubtype
     hcc hf''w hcomp hf''v
 
 /-- **G1b-INT's step S1 for an index-free end judgement** (proved): the future descent ended at
@@ -361,6 +393,14 @@ theorem Env.g1bIntRowTgt_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
           BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) f'.toBC
             (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hreb0 : Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → ∀ (w : Value) (f' : Value),
+      Write vs[k] P w f' →
+      BC.Subtype D Δ.toBC (Env.hctx Γ Ω) Α' w.toBC
+        (.resLoan (BC.LftVar.ofOpt α') τ'p τ'c (BC.LftVar.ofOpt β') τf') →
+      ∀ T_d, D.HasTypeDecl T T_d →
+        ∀ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+          BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ f'.toBC
+            (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
     (hrebf : ∀ w σ', BC.Ty.LoanReplaceFP τf P₁ u₁ w σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w t →
         BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' σ' τf')
@@ -377,7 +417,8 @@ theorem Env.g1bIntRowTgt_m375B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hf''v : τf''.ValidLifetimes (Env.hctx Γ Ω) := by
     unfold BC.Ty.ValidLifetimes at hvf htv ⊢
     exact hrep.allLifetimes_m375B hvf htv
-  exact Env.g1bIntRowCore_m375B hs hk hcur hget hQ hrK hP hrN hα hβ hp hc hreb ha hb.toSubtype
+  exact Env.g1bIntRowCore_m375B hs hk hcur hget hQ hrK hP hrN hα hβ hp hc hreb hreb0 ha
+    hb.toSubtype
     hcc hf''w hcomp hf''v
 
 end BorrowCheck.LLBCA

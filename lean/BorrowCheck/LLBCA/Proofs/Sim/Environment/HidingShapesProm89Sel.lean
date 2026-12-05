@@ -124,7 +124,10 @@ theorem Env.descRowBot_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat
         (Env.wrapSiteOpen_of_spine_m89A F.hget hsp' harl') hfv (BC.Compat.symm hc) hwb
         (fun σ' hr T_d' hT' hk'' => by
           cases F.hT.unique hT'
-          exact (hreb _ σ' hr (.refl rfl)).toSubtype)
+          exact (F.upTF_m490B (hreb _ σ' hr (.refl rfl))).toSubtype)
+        (fun hff σ' hr T_d' hT' hk'' => by
+          cases F.hT.unique hT'
+          exact F.ff0_m490B hff (hreb _ σ' hr (.refl rfl)).toSubtype)
 
 /-! ## P2: the promise descent -/
 
@@ -137,7 +140,7 @@ theorem Env.descSeedC_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hdrop : Value.FoldDrop_m70D D Δ (Env.hctx Γ Ω) (Env.hctx Γ Ω) root P u a) :
     ∃ (F : Env.FoldSite_m73D D Ω i) (Rrest : PathElems) (π : List HStep_m61D)
       (Γw : BC.LftCtx), F.root = root ∧
-      Env.DescStateC_m89A false false D Δ Γ Ω i F P a u [] [] F.fld Rrest π F.τk (F.ΑK Γ) Γw := by
+      Env.DescStateC_m89A false false D Δ Γ Ω i F P a u [] [] F.fld Rrest π F.τk (F.ΑD Δ Γ) Γw := by
   obtain ⟨Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, R', π', T_d₀, hk'₀, Γk, Α', hR, hr, hsp',
     hT₀, hΓ, -, -, hse, hns, -⟩ := hdrop
   have hwf := hs.1
@@ -150,8 +153,10 @@ theorem Env.descSeedC_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen hty
   have hwfk := Values.WellFormed.get hvs k hk
   have hfwf : vs[k].toBC.WellFormed D Δ.toBC := (hwfk.weak hD).toBCWF
-  have hsubBC : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀)
-      vs[k].toBC (T_d₀.fieldTypesExists n αs τs (ηs.map some))[k] := hty trivial k hk hk'₀
+  /- round m490B: the seed is the chosen provider's typing, at `∅` when R10.3 holds -/
+  have hsubBC : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Env.foldIdx_m490B D Δ Γ Ω root Q₀)
+      vs[k].toBC (T_d₀.fieldTypesExists n αs τs (ηs.map some))[k] :=
+    Env.foldTyping_idx_m490B hs i x root Q₀ T n αs θ₀ τs vs ηs φ T_d₀ hb hQ hr hT₀ k hk hk'₀
   obtain ⟨hτw, hτv⟩ := Env.fieldNode_wf_valid_m69D hwf hb hQ hr hT hk'₀ .nil
   refine ⟨⟨x, root, Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, T_d₀, hi, hb, hQ, hr, hk, hT, hk'₀⟩,
     R', π', Γk, rfl, .nil, .base rfl rfl, by simp [hR], hsp', hsubBC.toTransFree hD hfwf,
@@ -237,7 +242,7 @@ theorem Env.promiseSelect_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hwfu := Value.WellFormed.read_at_spine hrd (hs.1.bindingsWf _ hmem) hsp
   exact Env.descendC_m89A hs F
     (Env.promOpen_m89A hlt hs F ha hsp harl hun (hO i F _ a u ha hsp harl hun)) hsp harl hun
-    (fun hnr => Value.endNode_m73D hwfu hun hnr) _ Rrest rfl _ F.τk rfl [] [] F.fld π (F.ΑK Γ) Γw
+    (fun hnr => Value.endNode_m73D hwfu hun hnr) _ Rrest rfl _ F.τk rfl [] [] F.fld π (F.ΑD Δ Γ) Γw
     hst
 
 end BorrowCheck.LLBCA

@@ -498,7 +498,49 @@ theorem Env.EndKit_m196C.cascadeStep_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
   obtain ⟨-, -, -, -, -, hhid, hanc, -, -⟩ := Env.ExitCascadeStep.facts hcore hpre hst
   have hanc' : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors := fun p => by rw [hanc]
   have hV := hcore.visNS_m216A
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := hst
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR | hAB⟩ := hst
+  rotate_right 1
+  · rcases hAB with hAB | hAB
+    rotate_right 1
+    · /- round m552A, ActLOWER-BA: SYNC-A's container (current frame) with ActLOWER-B's node -/
+      obtain ⟨x, root, out, Q, S, u, c, c', τ_s, a, β, τ_p, τ_f, τ'_p, τ'_f, c₁, hget, hrK, hwK, hs,
+        hc, -, hrc, hwP, hr, hw, hwu, hcur, hcf, rfl⟩ := hAB.pos
+      obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs c'
+      have hc' : (u.actSet c').childAt .loan = some c' := by
+        cases u with
+        | activatedResBorrow => simp [Value.actSet, Value.childAt]
+        | activatedResLoan => simp [Value.actSet, Value.childAt]
+        | _ => simp [Value.actStored] at hs
+      have hss := Env.endKS_inContent_m216A (e₀ := .loan) hk.simKitKS hk.fksViewHidUnprot hV
+        (by simp [Env.lookup, hget]) hrK hwK hctK hc hc' hrc hwu
+        (Value.SameFold.arbStored_m512A a τ_p β τ_f τ'_p τ'_f c₁) hhid hanc'
+        (fun _ _ _ _ _ _ he => by cases he) fun ho => absurd ho (Nat.not_le.mpr hcur)
+      have hH : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hhid]
+      refine ⟨hk.loansLandedOuter.updateCur_m350B hget hcur hH hanc',
+        hk.promiseLandedOuter.updateCur_m350B hget hcur hH hanc', hss.1, ?_⟩
+      have hl₀ : Ω.lookup i = some root := by simp [Env.lookup, hget]
+      exact hk.fksViewHidUnprot.sameFoldCF_m230I hV (.base hl₀ hr) (.base hl₀ hw rfl)
+        (Value.SameFold.arbStored_m512A a τ_p β τ_f τ'_p τ'_f c₁) hhid hanc'
+        (fun _ _ _ _ _ _ he => by cases he) hcf
+    /- round m512A: ActLOWER-B (fold field, current frame) -/
+    obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk', P, a, β, τ_p, τ_f, τ'_p, τ'_f,
+        c, f', hget, hcur, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, hcf, rfl⟩ := hAB
+    have hget' : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk'
+    have hss := Env.endKS_inContent_m216A (e₀ := .field k) (c' := f') hk.simKitKS
+      hk.fksViewHidUnprot hV (by simp [Env.lookup, hget]) hrK hwK
+      (by simp [Value.IsContentContainer]) (by simp [Value.childAt, hk'])
+      (by simp [Value.childAt, hk']) hrc (.fieldAdt rfl hget' rfl rfl hwP)
+      (Value.SameFold.arbStored_m512A _ _ _ _ _ _ _) hhid hanc'
+      (fun _ _ _ _ _ _ he => by cases he) fun ho => absurd ho (Nat.not_le.mpr hcur)
+    have hr := hrK.append (.fieldAdt rfl hget' rfl hrc)
+    have hw := Write.append hrK (.fieldAdt rfl hget' rfl rfl hwP) hwK
+    have hH : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hhid]
+    refine ⟨hk.loansLandedOuter.updateCur_m350B hget hcur hH hanc',
+      hk.promiseLandedOuter.updateCur_m350B hget hcur hH hanc', hss.1, ?_⟩
+    have hl₀ : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    exact hk.fksViewHidUnprot.sameFoldCF_m230I hV (π := ⟨i, Q ++ .field k :: P⟩) (.base hl₀ hr)
+      (.base hl₀ hw rfl) (Value.SameFold.arbStored_m512A _ _ _ _ _ _ _) hhid hanc'
+      (fun _ _ _ _ _ _ he => by cases he) hcf
   rotate_right 1
   · /- round m483A, ActNRAISE: SYNC-A's container (current frame) with NRAISE's node, as SYNC-A -/
     obtain ⟨x, root, out, Q, S, u, c, c', τ_s, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, hget, hrK, hwK,

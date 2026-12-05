@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesDecomp
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesRider119
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FFStep490
 
 @[expose] public section
 
@@ -350,6 +351,54 @@ def τk (F : Env.FoldSite_m73D D Ω i) : BC.Ty :=
 /-- The index at the fold. -/
 noncomputable def ΑK (Γ : BC.LftCtx) (F : Env.FoldSite_m73D D Ω i) : BC.LftSet :=
   Value.alphaAt (Env.hctx Γ Ω) ∅ F.root F.Q₀
+
+end Env.FoldSite_m73D
+
+/-! ## The derivation index of a fold site (round m490B, R10.3 round I)
+
+The fold-site descents carry their rebuild at the DERIVATION index `Env.FoldSite_m73D.ΑD`: `∅` when
+R10.3 holds (`Env.FoldedFieldsAtEmpty`), the value index `ΑK` otherwise (`Env.foldIdx_m490B`). The
+seed is the field typing of the chosen provider (`FoldProv490.lean`); every value-index use stays
+at `ΑK`. -/
+
+/- Round m493B: `Env.foldIdx_m490B` and its three lemmas moved (same names) to `FFStep490.lean`,
+   upstream of the row types that store a re-check at the chosen index. -/
+
+/-! ## At a fold site: the derivation index -/
+
+namespace Env.FoldSite_m73D
+
+variable {Ω : Env} {i : Nat}
+
+/-- Proof-only (round m490B): **the derivation index of a fold site** (the seed and the rebuild
+    codomain of its descents): the chosen fold-field index of the site's fold. The value index
+    stays `ΑK`. -/
+noncomputable def ΑD (Δ : TyVarCtx) (Γ : BC.LftCtx) (F : Env.FoldSite_m73D D Ω i) : BC.LftSet :=
+  Env.foldIdx_m490B D Δ Γ Ω F.root F.Q₀
+
+variable {Δ : TyVarCtx} {Γ : BC.LftCtx}
+
+/-- The derivation index is `∅` when R10.3 holds. -/
+theorem ΑD_ff_m490B (F : Env.FoldSite_m73D D Ω i)
+    (hff : Env.FoldedFieldsAtEmpty D Δ Γ [] Ω) : F.ΑD Δ Γ = ∅ :=
+  Env.foldIdx_ff_m490B hff F.root F.Q₀
+
+/-- A re-check at the derivation index is one at the value index (trans-free). -/
+theorem upTF_m490B (F : Env.FoldSite_m73D D Ω i) {Γ' : BC.LftCtx} {σ τ : BC.Ty}
+    (h : BC.SubtypeTF D Δ.toBC Γ' (F.ΑD Δ Γ) σ τ) : BC.SubtypeTF D Δ.toBC Γ' (F.ΑK Γ) σ τ :=
+  Env.foldIdx_upTF_m490B h
+
+/-- A re-check at the derivation index is one at the value index. -/
+theorem up_m490B (F : Env.FoldSite_m73D D Ω i) {Γ' : BC.LftCtx} {σ τ : BC.Ty}
+    (h : BC.Subtype D Δ.toBC Γ' (F.ΑD Δ Γ) σ τ) : BC.Subtype D Δ.toBC Γ' (F.ΑK Γ) σ τ :=
+  Env.foldIdx_up_m490B h
+
+/-- A re-check at the derivation index is one at `∅` when R10.3 holds. -/
+theorem ff0_m490B (F : Env.FoldSite_m73D D Ω i) (hff : Env.FoldedFieldsAtEmpty D Δ Γ [] Ω)
+    {Γ' : BC.LftCtx} {σ τ : BC.Ty} (h : BC.Subtype D Δ.toBC Γ' (F.ΑD Δ Γ) σ τ) :
+    BC.Subtype D Δ.toBC Γ' ∅ σ τ := by
+  rw [F.ΑD_ff_m490B hff] at h
+  exact h
 
 end Env.FoldSite_m73D
 
@@ -811,6 +860,23 @@ theorem reb_childB_m82A {b : Bool} {Δ : BC.TyVarCtx} {Γh : BC.LftCtx} {ΑK Αn
   obtain ⟨s₁, hr₁, hr₂⟩ := BC.Ty.LoanReplaceB_m82A.split_m69D hat hS hr
   exact hreb s₁ σ' hr₂ (hstep w s₁ hr₁ hw)
 
+/-- **The R10.3 data of a located write at a fold site** (round m493B, R10.3 round I-b): the
+    producer's write of `u` at the loan path `R` (either kind) of the site's field, with the
+    rewritten field rebuilt at the derivation index `F.ΑD` (`∅` under R10.3) and `u` keeping
+    R10.3, is a step with its R10.3 data (`Env.stepFF_of_write_m493B`). -/
+theorem Env.FoldSite_m73D.stepFF_m493B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {i : Nat} (F : Env.FoldSite_m73D D Ω i) {R : PathElems} {R' : BC.PathElems}
+    {N u out : Value} (hpath : F.fld.SLPathB_m82A b R R') (hrN : Read F.fld R N)
+    (hw : Write F.root (F.Q₀ ++ .field F.k :: R) u out) (hΩ' : Ω' = Ω.update i out)
+    (hu : N.FFAR D Δ (Env.hctx Γ Ω) → u.FFAR D Δ (Env.hctx Γ Ω))
+    (hre : ∀ σ', BC.Ty.LoanReplaceB_m82A b F.fld.toBC R' N.toBC u.toBC σ' →
+      BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk)
+    (hff : Env.FoldedFieldsAtEmpty D Δ Γ [] Ω) : Env.StepFF_m490B D Δ Γ Ω Ω' :=
+  Env.stepFF_of_write_m493B F.hk F.hget F.hrK hpath.loanSpine hrN hw hΩ' hu
+    fun _ hwP T_d hT _ => by
+      cases F.hT.unique hT
+      exact F.ff0_m490B hff (hre _ (hpath.write_toBC hrN hwP))
+
 /-! ## The rows inside reserved content -/
 
 /-- Proof-only (round m82A): **a row inside reserved content** (the twin rows of round m72D's
@@ -822,7 +888,8 @@ theorem reb_childB_m82A {b : Bool} {Δ : BC.TyVarCtx} {Γh : BC.LftCtx} {ΑK Αn
       `MB ↦ DMB(…, some MB)` is a `Env.FoldFieldRewrite` with the side conditions of `rewriteK`,
       lowering `openMbCount`;
     * `wrap` — the EC wrap at an open site (`Env.FoldWrapVAtEC_m72D` takes a loan spine);
-    * `dres` — D-RES (`Env.FoldResFlipStep` takes a loan spine). -/
+    * `dres` — D-RES (`Env.FoldResFlipStep` takes a loan spine).
+    Round m493B: each step carries its R10.3 data under R10.3 (`Env.StepFF_m490B`). -/
 def Env.RowAtR_m82A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   (∃ (Ω' : Env) (N u : Value), Env.FoldFieldRewrite D Δ Γ N u Ω Ω' ∧
     (∀ {R : PathElems} {y : Value}, Read u R y →
@@ -830,10 +897,13 @@ def Env.RowAtR_m82A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
         (∀ ℓ a₀ t₀ a t, y ≠ .shrBorrow ℓ a₀ t₀ a t)) ∨ ∃ R', Read N R' y) ∧
     (∀ {Γa : BC.LftCtx},
       (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧ (N.AnchorsContained Γa → u.AnchorsContained Γa)) ∧
-    N.ResKept u ∧ Value.MbFoldBack_m119D N u ∧ Ω'.openMbCount < Ω.openMbCount) ∨
+    N.ResKept u ∧ Value.MbFoldBack_m119D N u ∧ Ω'.openMbCount < Ω.openMbCount ∧
+    (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω')) ∨
   (∃ (Ω' : Env) (j : Nat) (π : PathElems),
-    Env.FoldWrapVAtEC_m72D (fun _ => True) D Δ Γ Ω Ω' j π ∧ Env.WrapSiteOpen_m72D Ω j π) ∨
-  (∃ Ω', Env.FoldResFlipStep D Δ Γ Ω Ω')
+    Env.FoldWrapVAtEC_m72D (fun _ => True) D Δ Γ Ω Ω' j π ∧ Env.WrapSiteOpen_m72D Ω j π ∧
+    (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω')) ∨
+  (∃ Ω', Env.FoldResFlipStep D Δ Γ Ω Ω' ∧
+    (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω'))
 
 /-- **A folded-field rewrite whose new node has fewer open mutable borrows lowers
     `openMbCount`** (as `Env.FoldFieldRewrite.openMbCount_eq_m70D`). -/
@@ -871,8 +941,17 @@ theorem Env.descRowDRR_m82A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat
     (hfB : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn false (.mutBorrow α τ_p w.toBC))
     (hcomp : BC.Compat D (.mutBorrow α τ_p w.toBC) (.mutBorrow β τ'_p τ'_c))
     (hreb : ∀ σ', BC.Ty.LoanReplaceR_m82A F.fld.toBC R' (.mutBorrow α τ_p w.toBC)
-      (.mutBorrow β τ'_p τ'_c) σ' → BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) :
+      (.mutBorrow β τ'_p τ'_c) σ' → BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk) :
     Env.RowAtR_m82A D Δ Γ Ω := by
+  have hFF : ∀ out, Write F.root (F.Q₀ ++ .field F.k :: R)
+      (.deadMutBorrow β τ'_p τ'_p τ'_c τ'_c (some (.mutBorrow ℓ α₀ α τ_p_0 τ_p w))) out →
+      Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω (Ω.update i out) :=
+    fun out hw hff => F.stepFF_m493B (b := true) hpath hread hw rfl
+      (fun hN => by simpa only [Value.FFAR] using hN)
+      (fun σ' h => by
+        simp only [Value.toBC] at h
+        exact (hreb σ' h).toSubtype) hff
+  replace hreb := fun σ' h => F.upTF_m490B (hreb σ' h)
   have hwf := hs.1
   have hhw := hs.2.1
   have hD : D.WellFormed := hwf.declsWf
@@ -955,7 +1034,8 @@ theorem Env.descRowDRR_m82A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat
       | bot => simp [Value.childAt, eq_comm]
       | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt])
       (fun _ _ _ _ _ _ he => by cases he) (fun _ _ he => by cases he),
-    hFR.openMbCount_lt_m82A (by simp [Value.openMbCount])⟩
+    hFR.openMbCount_lt_m82A (by simp [Value.openMbCount]),
+    hFF out (Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK)⟩
   rcases Read.head_cases_frf hr with ⟨-, rfl⟩ | ⟨e, R₂, c, rfl, hc, hcr⟩
   · exact .inl ⟨fun _ _ _ _ _ _ he => (by cases he), fun _ _ _ _ _ he => (by cases he)⟩
   · cases e with
@@ -975,21 +1055,25 @@ theorem Env.descRowWrapR_m82A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : N
     (hfN : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Αn true N.toBC)
     (hreb : ∀ w' σ', BC.Ty.LoanReplaceR_m82A F.fld.toBC R' N.toBC w' σ' →
       BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w' (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ') →
-      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk)
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk)
     (hop : Env.WrapSiteOpen_m72D Ω i (F.Q₀ ++ .field F.k :: R)) :
     Env.RowAtR_m82A D Δ Γ Ω := by
-  obtain ⟨out, hat⟩ := Env.FoldWrapVStepEC_m72D.of_selfTyped_m72D (Mb := fun _ => True) hs.1
+  have hv : (Value.virtualMutLoan ρ ρ N N.toBC []).toBC =
+      .mutLoan (BC.LftVar.ofOpt (some ρ)) N.toBC := by
+    simp [Value.toBC, latestFuture]
+  obtain ⟨out, hat, hw⟩ := Env.FoldWrapVStepEC_m72D.of_selfTypedW_m493B (Mb := fun _ => True) hs.1
     hs.2.1 F.hcur F.hget F.hQ F.hrK F.hk hpath.loanSpine hread hρ hfN
     (fun T_d' hT' hk'' f' hwP => by
       cases F.hT.unique hT'
       have hrep := hpath.write_toBC hread hwP
-      have hv : (Value.virtualMutLoan ρ ρ N N.toBC []).toBC =
-          .mutLoan (BC.LftVar.ofOpt (some ρ)) N.toBC := by
-        simp [Value.toBC, latestFuture]
       rw [hv] at hrep
-      exact (hreb _ _ hrep (BC.SubtypeTF.selfRecheck_fwv hkill hfN)).toSubtype)
+      exact (F.upTF_m490B (hreb _ _ hrep (BC.SubtypeTF.selfRecheck_fwv hkill hfN))).toSubtype)
     trivial
-  exact .inr (.inl ⟨_, i, _, hat, hop⟩)
+  exact .inr (.inl ⟨_, i, _, hat, hop, fun hff => F.stepFF_m493B (b := true) hpath hread hw rfl
+    (fun hN => by simpa only [Value.FFAR] using hN)
+    (fun σ' hrep => by
+      rw [hv] at hrep
+      exact (hreb _ _ hrep (BC.SubtypeTF.selfRecheck_fwv hkill hfN)).toSubtype) hff⟩)
 
 /-- **D-RES inside reserved content** (round m82A; the twin of `Env.FoldResFlipStep.of_loanPath_m70D`):
     a live reservation at a loan path entering reserved content, with the activation guard and the
@@ -1007,13 +1091,14 @@ theorem Env.descRowDResR_m82A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : N
     (hre : ∀ σ', BC.Ty.LoanReplaceR_m82A F.fld.toBC R'
         (Value.resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs_l).toBC
         (Value.resLoan false ℓ α₀ none τ_p v_c vis β₀ β τ_f τs_l).toBC σ' →
-      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑK Γ) σ' F.τk) :
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (F.ΑD Δ Γ) σ' F.τk) :
     Env.RowAtR_m82A D Δ Γ Ω := by
-  obtain ⟨out, hstep⟩ := Env.FoldResFlipStep.of_activationRebuild hs.1 hs.2.1 F.hcur F.hget F.hQ
-    F.hrK F.hk hpath.loanSpine hread hsC hwm hcl hf fun T_d hT' hk' f' hwP => by
+  obtain ⟨out, hstep, hw⟩ := Env.FoldResFlipStep.of_activationRebuildW_m493B hs.1 hs.2.1 F.hcur
+    F.hget F.hQ F.hrK F.hk hpath.loanSpine hread hsC hwm hcl hf fun T_d hT' hk' f' hwP => by
       cases F.hT.unique hT'
-      exact (hre f'.toBC (hpath.write_toBC hread hwP)).toSubtype
-  exact .inr (.inr ⟨_, hstep⟩)
+      exact (F.upTF_m490B (hre f'.toBC (hpath.write_toBC hread hwP))).toSubtype
+  exact .inr (.inr ⟨_, hstep, fun hff => F.stepFF_m493B (b := true) hpath hread hw rfl
+    (fun hN => by simpa only [Value.FFAR] using hN) (fun σ' h => (hre σ' h).toSubtype) hff⟩)
 
 end BorrowCheck.LLBCA
 

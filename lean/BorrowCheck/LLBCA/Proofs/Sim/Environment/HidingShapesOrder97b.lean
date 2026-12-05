@@ -154,7 +154,7 @@ theorem Env.descSeedAtC_m97D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hse : Sees_m61D D Γk vs[k].toBC π' (some a))
     (hns : ¬ Sees_m61D D Γk (T_d₀.fieldTypesExists n αs τs (ηs.map some))[k] π' (some a)) :
     ∃ F : Env.FoldSite_m73D D Ω i, F.root = root ∧ F.Q₀ = Q₀ ∧ F.k = k ∧
-      Env.DescStateC_m89A false false D Δ Γ Ω i F P a u [] [] F.fld R' π' F.τk (F.ΑK Γ) Γk := by
+      Env.DescStateC_m89A false false D Δ Γ Ω i F P a u [] [] F.fld R' π' F.τk (F.ΑD Δ Γ) Γk := by
   have hwf := hs.1
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hb
@@ -165,8 +165,10 @@ theorem Env.descSeedAtC_m97D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen hty
   have hwfk := Values.WellFormed.get hvs k hk
   have hfwf : vs[k].toBC.WellFormed D Δ.toBC := (hwfk.weak hD).toBCWF
-  have hsubBC : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀)
-      vs[k].toBC (T_d₀.fieldTypesExists n αs τs (ηs.map some))[k] := hty trivial k hk hk'₀
+  /- round m490B: the seed is the chosen provider's typing, at `∅` when R10.3 holds -/
+  have hsubBC : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Env.foldIdx_m490B D Δ Γ Ω root Q₀)
+      vs[k].toBC (T_d₀.fieldTypesExists n αs τs (ηs.map some))[k] :=
+    Env.foldTyping_idx_m490B hs i x root Q₀ T n αs θ₀ τs vs ηs φ T_d₀ hb hQ hr hT₀ k hk hk'₀
   obtain ⟨hτw, hτv⟩ := Env.fieldNode_wf_valid_m69D hwf hb hQ hr hT hk'₀ .nil
   refine ⟨⟨x, root, Q₀, T, n, αs, θ₀, τs, vs, ηs, φ, k, T_d₀, hi, hb, hQ, hr, hk, hT, hk'₀⟩,
     rfl, rfl, rfl, .nil, .base rfl rfl, by simp [hR], hsp', hsubBC.toTransFree hD hfwf,
@@ -198,7 +200,7 @@ theorem Env.retargetCarryK_m392B {b c : Bool} {κ : Prop} {Δ : TyVarCtx} {Γ : 
         (Γk : BC.LftCtx), F'.root = root' ∧ P = F'.Q₀ ++ .field F'.k :: Rf' ∧
         Rf'.length < Rrest.length ∧
         Env.DescStateC_m89A false false D Δ Γ Ω₁ i F' P a u [] [] F'.fld Rf' π' F'.τk
-          (F'.ΑK Γ) Γk := by
+          (F'.ΑD Δ Γ) Γk := by
   have hD : D.WellFormed := hs.1.declsWf
   obtain ⟨-, hrW, -⟩ := hst.rootRead_m81D
   obtain ⟨-, -, hP, hsp, -, -, -, -, hle, -, hns, -⟩ := hst
@@ -292,7 +294,7 @@ theorem Env.retargetCarry_m93 {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
         (Γk : BC.LftCtx), F'.root = root' ∧ P = F'.Q₀ ++ .field F'.k :: Rf' ∧
         Rf'.length < Rrest.length ∧
         Env.DescStateC_m89A false false D Δ Γ Ω₁ i F' P a u [] [] F'.fld Rf' π' F'.τk
-          (F'.ΑK Γ) Γk := by
+          (F'.ΑD Δ Γ) Γk := by
   obtain ⟨h1, h2, h3⟩ := Env.retargetCarryK_m392B hs F hst hun hspP (fun _ => harl) hs₁ hrel hcur₁
     hget₁ hw
   exact ⟨h1, h2 trivial, h3⟩

@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.WalkArb346
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.DeadGood403
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Est.EstBelow
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldFieldDesc
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.GVisDG491
 
 /-!
 # R-XF: DEAD-GOOD crossing facts inside an activated content (round m431B)
@@ -1491,7 +1492,9 @@ def Value.ArbStuckX_m431B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (
     `M` when no AWc step is found**: the activated reserved borrow `ARB(a, τ_p₁, β, τ_f, c)` of
     the subject's path and one of
     * (CR) the binding is not an endable entry root of the End (call-return End only, no
-      DEAD-GOOD: `Env.EntryEndableRoot_m409B`);
+      DEAD-GOOD: `Env.EntryEndableRoot_m409B`); round m491A (P7, `reports/bc3-wA-m491.md`): and no
+      dead-good node lies at a visible prefix of the ARB's path (`Env.TrigGVis_m471B … root P₁`, a
+      local DEAD-GOOD root, `Env.TrigGVis_m471B.arbStored_m491A`);
     * (HDR) the stored typing `&β mut (τ_f | τ_p₁)` names a hidden lifetime (BC-invisible ARBs
       only: m422I's HDR-H family, crates HG / HG2 / HG-F / HG-N, which have a RAISE-DR step);
     * (IDX) the index at the ARB names a hidden lifetime (BC-invisible ARBs only: IDX-H);
@@ -1505,7 +1508,8 @@ def Env.ArbCurResidueX_m431B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     Ω.bindings[π_b.pos]? = some (.named x, root) ∧ π_b.projs = P₁ ++ .loan :: P₂ ∧
     root.RevealableAlong P₁ ∧ Read root P₁ (.activatedResBorrow a τ_p₁ β τ_f c) ∧
     c.VisibleAlong P₂ ∧
-    (¬ Env.EntryEndableRoot_m409B D Δ Γ Alpha Ω₀ x ∨
+    ((¬ Env.EntryEndableRoot_m409B D Δ Γ Alpha Ω₀ x ∧
+        ¬ Env.TrigGVis_m471B D Δ (Env.hctx (Γ.endLifetimes Alpha) Ω) root P₁) ∨
       (∃ g ∈ (BC.Ty.mutBorrow β τ_f τ_p₁).lifetimes, g ∈ Ω.hidden) ∨
       ¬ Env.HidFreeIdx_m431B Ω (Value.alphaAt (Env.hctx (Γ.endLifetimes Alpha) Ω) ∅ root P₁) ∨
       ∃ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
@@ -1538,6 +1542,28 @@ theorem Env.DeadGoodW_m403I.arbStored_m431B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hhw.2.2.2 _ _ hmem) (Env.hiddenLive_of_lookup_hctx hl _) hgr
   simp only [Value.toBC] at hg
   exact hg.along (.resBorrow .nil)
+
+/-- **DEAD-GOOD at an activated node's stored typing from G_vis** (round m491A, P7 of
+    `reports/bc3-wI-m478.md`): `Env.DeadGoodW_m403I.arbStored_m431B` with a dead-good node at a VISIBLE
+    prefix of the activated node's revealable path (`Env.TrigGVis_m471B`, the trigger cover's local
+    DEAD-GOOD root; an endable entry root gives it at the empty prefix) in place of the root. -/
+theorem Env.TrigGVis_m471B.arbStored_m491A {Δ : TyVarCtx} (hD : D.WellFormed) {Θ : BC.LftCtx}
+    {root : Value} {Α : BC.LftSet} {ad : Bool} {P₁ : PathElems}
+    (hg : Env.TrigGVis_m471B D Δ Θ root P₁) (hrev : root.RevealableAlong P₁)
+    {a : Option Lifetime} {τ_p₁ : BC.Ty} {β : Option Lifetime} {τ_f : BC.Ty} {c : Value}
+    (hrK : Read root P₁ (.activatedResBorrow a τ_p₁ β τ_f c))
+    (hwf : root.WellFormed D Δ Θ Α ad) (hah : root.AnchorsHidden) (hhl : root.HiddenLive Θ) :
+    BC.Ty.DeadGood_m256A D Δ.toBC Θ (.mutBorrow β τ_f τ_p₁) := by
+  obtain ⟨Qv, R₀, nv, rfl, hv, hrn, hgn⟩ := hg
+  have hQ := Value.RevealableAlong.foldedSpine_m140D (Qv ++ R₀) hrev
+  obtain ⟨m, hm, hmK⟩ := hrK.split
+  obtain rfl := Read.det hm hrn
+  obtain ⟨hQv, hR₀⟩ := (Value.FoldedSpineAlong.append_iff_tuD hrn).mp hQ
+  have hwfn := Value.WellFormed.read_at_spine hrn hwf hQv
+  have hgK := Value.deadGood_pinAlong_m256A hD (Value.FoldedSpineAlong.pinAlong R₀ hR₀) hmK hwfn
+    (hah.read_visible hv hrn) (fun η hη => hhl η (hrn.hidden_subset η hη)) hgn
+  simp only [Value.toBC] at hgK
+  exact hgK.along (.resBorrow .nil)
 
 /-- **R-XF at a failing current-frame ARB-direct subject: an AWc step exists or the narrowed
     residue holds** (round m431B; m419I's R-XF, m421C's C5–C6, m422I cp. 3–4; replaces round
@@ -1582,7 +1608,8 @@ theorem Env.SimInvariantCore.arbCurStepX_m431B {Δ : TyVarCtx} {Γ : BC.LftCtx}
   obtain ⟨c₁, hc₁, hrM⟩ := Read.cons_iff.mp hmr
   simp only [Value.childAt, Option.some.injEq] at hc₁
   subst hc₁
-  have hres : ∀ (h : ¬ Env.EntryEndableRoot_m409B D Δ Γ Alpha Ω₀ x ∨
+  have hres : ∀ (h : (¬ Env.EntryEndableRoot_m409B D Δ Γ Alpha Ω₀ x ∧
+        ¬ Env.TrigGVis_m471B D Δ (Env.hctx Γ' Ω) root P₁) ∨
       (∃ g ∈ (BC.Ty.mutBorrow β τ_f τ_p₁).lifetimes, g ∈ Ω.hidden) ∨
       ¬ Env.HidFreeIdx_m431B Ω (Value.alphaAt (Env.hctx Γ' Ω) ∅ root P₁) ∨
       Value.ArbStuckX_m431B D Δ.toBC (Env.hctx Γ' Ω)
@@ -1597,9 +1624,12 @@ theorem Env.SimInvariantCore.arbCurStepX_m431B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · exact .inr (.inl h)
     · exact .inr (.inr (.inl h))
     · exact .inr (.inr (.inr ⟨ℓ, α₀, α, τ_p_0, τ_p, w, hrM, h⟩))
-  by_cases hE : Env.EntryEndableRoot_m409B D Δ Γ Alpha Ω₀ x
+  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hb
+  /- round m491A (P7): a G_vis node above the ARB is a local DEAD-GOOD root (an endable entry root
+     is one, at the empty prefix) -/
+  by_cases hgv : Env.TrigGVis_m471B D Δ (Env.hctx Γ' Ω) root P₁
   swap
-  · exact hres (.inl hE)
+  · exact hres (.inl ⟨fun hE => hgv (.of_root_m491A (hdg.root_m409B hwf hhw hb hcur hE) P₁), hgv⟩)
   by_cases hτ : ∀ g ∈ (BC.Ty.mutBorrow β τ_f τ_p₁).lifetimes, g ∉ Ω.hidden
   swap
   · push Not at hτ
@@ -1607,9 +1637,9 @@ theorem Env.SimInvariantCore.arbCurStepX_m431B {Δ : TyVarCtx} {Γ : BC.LftCtx}
   by_cases hΑ : Env.HidFreeIdx_m431B Ω (Value.alphaAt (Env.hctx Γ' Ω) ∅ root P₁)
   swap
   · exact hres (.inr (.inr (.inl hΑ)))
-  have hg := hdg.arbStored_m431B hwf hhw hb hcur hE hrev hrK
+  have hg := hgv.arbStored_m491A hD hrev hrK (hwf.bindingsWf _ hmem) (hhw.2.2.2 _ _ hmem)
+    (Env.hiddenLive_of_lookup_hctx hl _)
   have hQ := Value.RevealableAlong.foldedSpine_m140D P₁ hrev
-  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hb
   have hwfK := Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ
   obtain ⟨-, hwfc, hty⟩ := hwfK
   have hcwf : c.WellFormed D Δ (Env.hctx Γ' Ω) (Value.alphaAt (Env.hctx Γ' Ω) ∅ root P₁) := by

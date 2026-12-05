@@ -14,6 +14,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedNotExposedSubst252
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.OuterUnexposed
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.TrackedFreeCall315
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.MbSynEntry443
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.NfSynKit537
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.G19ViewEntry395
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.G19LiveEntry401
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.CallCarry
@@ -1799,10 +1800,62 @@ theorem call_frozen_induction_step_prot
                     (fun q hq => hfin_anc q (by rw [hanc_b]; exact hq)) huh
                   exact Env.reach_mono_of_anchors subset_rfl
                     (fun q hq => hfin_anc q (by rw [hanc_b]; exact hq)) hR
+                /- round m537A (`reports/bc3-wA-m537.md`, R-COV P1): the loan twin — the NF half of
+                   the body's per-depth carry (`hSy_b.2`) at the set `G`, entered from the callee's
+                   stored `outer_nf_syn` at `Γ.freeze` (`Env.nfSynK_entry_m537`: the rest
+                   `Γ.live \ G` is no subject's lifetime, kept by the arguments), read at the
+                   caller's binding, across the restore of the caller's layout, in the environment
+                   after the call -/
+                have hPbN : ∀ {x : String} {u : Value},
+                    (.named x, u) ∈ Ω_r.popFrame.curFrame.bindings →
+                      CallerNfSyn_m537 Γ Ω (Ω_dest.pushAnon v_dest) u := by
+                  intro x u hmem G hG hav
+                  have h_e : Env.NfSynK_m372B G 1 Ω_e := by
+                    refine Env.nfSynK_entry_m537 (Γ := Γ)
+                      (E := Env.consAnonList ((List.range f_d.inputs.length).map values).reverse
+                        (Ωls ops.length))
+                      (Env.OuterNFSyn_m349I.toK1_m372B
+                        (by simpa only [Env.consAnonList_nil] using hi_e.outerNFSyn))
+                      (fun a ha => ?_)
+                      (fun j hj => ⟨j - Ω_e.curFrame.bindings.length +
+                        ((List.range f_d.inputs.length).map values).reverse.length, ?_⟩)
+                    · obtain ⟨hheld, hrest⟩ := Env.AvoidsLandB_m537.consAnonList.mp
+                        (EvalOp.chain_avoidsLand_m537 hlstart hchain (hav a ha) ops.length le_rfl)
+                      exact Env.AvoidsLandB_m537.consAnonList.mpr
+                        ⟨fun v hv => hheld v (by rwa [hleninputs]), hrest⟩
+                    · rw [Env.bindings_eq_curFrame_append, List.getElem?_append_right hj,
+                        ← Env.outFrames_bindings, hf_e, Env.bindings_consAnonList,
+                        List.getElem?_append_right (by simp)]
+                      simp
+                  have h0 : Env.NfSynK_m372B G 1 Ω_b₀ := hSy_b.2 G hG 0 h_e
+                  have hmb : (.named x, u) ∈ Ω_b.outFrames.bindings := by
+                    rw [← hframes_r]
+                    exact Env.mem_bindings_of_mem_curFrame (Env.popFrame_named_mem hmem)
+                  obtain ⟨r, w, hm, hew, hr'⟩ := hkept_b x u hmb
+                  have hfw := (h0.synV_m537 hm).subjA_eraseTypes hew
+                  have hfu : Value.SynV_m537 Value.SubjA_m402A (· ∉ G) Ω_b₀ u := by
+                    rcases hr' with rfl | rfl
+                    · exact hfw
+                    · exact hfw.subjA_strictView
+                  have huh : ∀ η ∈ u.hidden, η ∈ (Ω_dest.pushAnon v_dest).hidden := by
+                    intro η hη
+                    have hmem' : (BC.Binder.named x, u) ∈
+                        (Env.consAnonList [v_out] Ω_r.popFrame).bindings := by
+                      rw [Env.bindings_consAnonList]
+                      exact List.mem_append_right _ (Env.mem_bindings_of_mem_curFrame hmem)
+                    have h1 : η ∈ (Env.consAnonList [v_out] Ω_r.popFrame).hidden :=
+                      List.mem_flatMap.mpr ⟨_, hmem', hη⟩
+                    rw [Env.hidden_eq_folds] at h1 ⊢
+                    obtain ⟨f, hf, hηf⟩ := List.mem_flatMap.mp h1
+                    exact List.mem_flatMap.mpr ⟨f, (EnvWrite.store_folds_perm
+                      (Place.read_at_output hplace_dest) hwrite_dest).mem_iff.mpr hf, hηf⟩
+                  exact hfu.env (fun _ ha => ha)
+                    (fun q hq => hfin_anc q (by rw [hanc_b]; exact hq)) huh
                 have hPb : ∀ {x : String} {u : Value},
                     (.named x, u) ∈ Ω_r.popFrame.curFrame.bindings →
                       CallerFacts D Δ Γ Ω (Ω_dest.pushAnon v_dest) u :=
-                  fun hmem => ⟨hPbF hmem, hPbI hmem, hPbA hmem, hPbV hmem, hPbL hmem, hPbS hmem⟩
+                  fun hmem => ⟨hPbF hmem, hPbI hmem, hPbA hmem, hPbV hmem, hPbL hmem, hPbS hmem,
+                    hPbN hmem⟩
                 intro x u' hmem
                 exact OutcomeCallerFrame.of_return_mem hargsCaller hframe_r hwrite_dest hvis_dest
                   hPv hPb hmem

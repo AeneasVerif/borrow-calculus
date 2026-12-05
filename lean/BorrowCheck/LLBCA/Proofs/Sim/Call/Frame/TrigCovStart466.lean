@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.DestDG463
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.TrigCovCarry466
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.SynCurRun537
 
 /-!
 # The trigger cover at the post-phase walk's start (round m466B)
@@ -53,10 +54,26 @@ theorem Env.PinInv_m447A.trigFM_m466B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     simpa [Value.toBC, BC.LftVar.ofOpt] using hf
   · exact absurd hc hEC
 
-/-- **The trigger cover at the post-phase walk's start** (round m466B; m463B's
-    `ReorgEnd.walkStartCov_m463B` for the class `Env.TrigSubj_m466B`, the destination region by
-    `ReorgEnd.destCovG_m466B`). -/
-theorem ReorgEnd.walkStartTrig_m466B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+/-- **No subject of the trigger cover outside the entry cover** at a state with the EC-only pinning
+    invariant (round m537A, R-COV P4: the twin of `Env.PinInv_m447A.trigFM_m466B` without the
+    forgettable-cover disjunct). -/
+theorem Env.PinInvEC_m537.trig_m537 {Γ : BC.LftCtx} {s : Env} {R : Nat → Prop}
+    {EC : Path → Prop} {g : Lifetime → Prop} {H : Lifetime → Lifetime → Prop}
+    (hJ : Env.PinInvEC_m537 R EC g H s)
+    (hg : ∀ a, a ∈ s.hidden → a ∉ Env.prot Γ s → g a)
+    (hH : ∀ α₀ η, H α₀ η → η = α₀ ∨ η ∈ s.chain α₀) {π : Path} {x : String} {root : Value}
+    {ℓ : LoanId} {α₀ α : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
+    (hs : Env.TrigSubj_m466B Γ s π x root ℓ α₀ α τ_p_0 τ_p w) (hR : R π.pos) : EC π := by
+  obtain ⟨-, hget, hrr, hpa, hal, hα₀, hα₀p⟩ := hs
+  have hl : s.lookup π.pos = some root := by simp [Env.lookup, hget]
+  exact hJ π hR ⟨ℓ, α₀, some α, τ_p_0, τ_p, w, .base hl hrr, hg α₀ hα₀ hα₀p, hpa.var_not_mem,
+    fun P₁ e P₂ y hP hy hb => hal P₁ e P₂ y hP ((EnvRead.root_iff_m380A hl).mp hy)
+      (hb.mono fun η h => hH α₀ η h)⟩
+
+/-- **The UNRESTRICTED trigger cover at the post-phase walk's start** (round m620A: the proof of
+    round m466B's `ReorgEnd.walkStartTrig_m466B`, which never read the IFR premise; m614I, m616C
+    task 3). -/
+theorem ReorgEnd.walkStartTrigAll_m620A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω_f Ω' : Env} {Ω_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
     (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω_r)
@@ -69,9 +86,9 @@ theorem ReorgEnd.walkStartTrig_m466B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : F
     (hbd : Ω.bindings.map Prod.fst = Ω'.dropDeadHidden.bindings.map Prod.fst)
     (hPin : ReorgEnd.PinIfHard_m447A D Δ Γ Alpha Ω)
     (hnone : Ω_f.noLifetimeFor (Γ.kill Alpha)) :
-    Env.TrigCov_m466B D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden := by
+    Env.TrigCovAll_m620A D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden := by
   classical
-  rintro π x root ℓ α₀ α τ_p_0 τ_p w hs -
+  rintro π x root ℓ α₀ α τ_p_0 τ_p w hs
   have hs₀ := hs
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
@@ -120,17 +137,26 @@ theorem ReorgEnd.walkStartTrig_m466B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : F
     have hE := BC.endableUnhctx_of_hiddenWfEnd_m462I (Δ := Δ) hD hhw _ hfree hwv hbc
     have hendr := Env.endableEntryPos_m459I hD hend
       ((Env.toBC_dropDeadHidden Ω').trans hto) (Env.curFrame_binders_m463B hfr hbd) h0 hE hwv h1
-    exact .inr (Env.covAt_of_rootEndable_m459I hwfs hhws hget hendr _ _ _ _)
+    exact .inr (Env.trigCovAt_of_rootEndable_m537 hwfs hhws hget hendr _)
   · /- a relevant position: the pinning invariant -/
     have hR : ReorgEnd.RelPos_m391A D Δ Γ Alpha Ω π.pos := ⟨hpΩ, x, v, h0, hv⟩
     by_cases hEC : Env.ECDrop_m451A Ω' (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) π
     · exact .inr (ReorgEnd.destCovG_m466B (Ω_r := Ω_r) hinv hgroup hchecked hif hnone hmetadata
-        hstart π x root α τ_p w hget hR hEC)
-    · have hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω
+        hstart π x root hget hR hEC)
+    · /- round m537A (R-COV P3–P4): the V1 clauses at the relevant roots, carried along the End
+         run (`Env.endRunPlainR_m537`), leave no pinnable subject outside the entry cover at the
+         run's exit (`Env.SynPlainR_m537.pinInvEC_m537`), nor after the metadata End and the
+         closing drop (`ReorgEnd.pinStartEC_m537`): this branch is empty -/
+      have hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω
           (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) :=
         Env.endHardShrBorrows_shr (fun _ hα => BC.LftDead.dead rfl hα) Ω
-      obtain ⟨g, hg₀, hJ⟩ := hPin.run hinv hgroup ⟨π.pos, x, v, h0, hv⟩ hbatch hchecked
-      have hJs := ReorgEnd.pinStart_m451A hbatch hchecked hif hmetadata hJ
+      obtain ⟨-, g, hg₀, -, hNF0, hMB0⟩ := hPin ⟨π.pos, x, v, h0, hv⟩
+      have hJf : Env.PinInvEC_m537 (ReorgEnd.RelPos_m391A D Δ Γ Alpha Ω)
+          (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) g
+          (fun α₀ η => η = α₀ ∨ η ∈ Ω.chain α₀) Ω_f :=
+        (Env.endRunPlainR_m537 (fun _ S h => h.append_m388A S) Env.subjNodeMb_m402A hinv
+          hchecked hnone hNF0 hMB0).pinInvEC_m537 fun _ _ h => h
+      have hJs := ReorgEnd.pinStartEC_m537 hmetadata hJf
       have htr : ReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_f :=
         (ShrEnvEnd.reorgEnd hbatch).trans hchecked.toReorgEnd
       have hΞ : Env.hctx (Γ.endLifetimes Alpha) Ω'.dropDeadHidden = Env.hctx (Γ.kill Alpha) Ω := by
@@ -142,11 +168,30 @@ theorem ReorgEnd.walkStartTrig_m466B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : F
       have hcs : Env.ChainSubTuD Ω Ω'.dropDeadHidden := fun a =>
         ((hbatch.chainSub_m360A a).trans ((hchecked.chainSub_m360A a).trans
           ((hmetadata.chainSub_tuD 0 a).trans (Env.chainSub_dropDeadHidden_tuD Ω' 0 a))))
-      exact .inr (.inl (Env.PinInv_m447A.trigFM_m466B hD hJs hΞ hhws.2.2.2
-        (fun p hp => ⟨_, _, hΞ ▸ hwfs.bindingsWf p hp⟩)
+      exact absurd (hJs.trig_m537
         (fun a ha hnp => hg₀ a (hhid a ha) fun hp =>
           hnp (Env.protKill_exit_m194I hbatch hchecked hmetadata (List.Perm.refl _) hp))
-        (fun α₀ η h => h.imp_right fun hm => hcs α₀ hm) hs₀ hR hEC))
+        (fun α₀ η h => h.imp_right fun hm => hcs α₀ hm) hs₀ hR) hEC
+
+/-- **The trigger cover at the post-phase walk's start** (round m466B; m463B's
+    `ReorgEnd.walkStartCov_m463B` for the class `Env.TrigSubj_m466B`, the destination region by
+    `ReorgEnd.destCovG_m466B`; round m620A: the IFR instance of `ReorgEnd.walkStartTrigAll_m620A`). -/
+theorem ReorgEnd.walkStartTrig_m466B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω_f Ω' : Env} {Ω_r : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hgroup : BC.NoOutliveFrozen Γ Alpha)
+    (hend : BC.Env.EndLifetimes D (Γ.kill Alpha) Ω.toBC Ω_r)
+    (hchecked : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω)
+      (Ω.endHardShrBorrows (Env.hctx (Γ.kill Alpha) Ω)) Ω_f)
+    (hif : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω_f)
+    (hmetadata : Env.EndLifetimes D (Γ.kill Alpha) Ω_f Ω') (hto : Ω'.toBC = Ω_r)
+    (hstart : Env.SimInvariantCore D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden)
+    (hfr : Ω.frames = Ω'.dropDeadHidden.frames)
+    (hbd : Ω.bindings.map Prod.fst = Ω'.dropDeadHidden.bindings.map Prod.fst)
+    (hPin : ReorgEnd.PinIfHard_m447A D Δ Γ Alpha Ω)
+    (hnone : Ω_f.noLifetimeFor (Γ.kill Alpha)) :
+    Env.TrigCov_m466B D Δ (Γ.endLifetimes Alpha) Ω'.dropDeadHidden :=
+  (ReorgEnd.walkStartTrigAll_m620A hinv hgroup hend hchecked hif hmetadata hto hstart hfr hbd hPin
+    hnone).toTrigCov
 
 end BorrowCheck.LLBCA
 

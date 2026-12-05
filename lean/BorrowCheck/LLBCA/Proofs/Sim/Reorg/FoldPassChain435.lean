@@ -69,7 +69,9 @@ theorem fold_pass_relaxS_m435A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftC
       Read out (P ++ .field k₀ :: R) (.adt T n false (some (αs', θ)) τs' vs ηs none φ) ∧
       Value.alphaAt (Env.hctx Γ₀ Ω) ∅ out (P ++ .field k₀ :: R) =
         Value.alphaAt (Env.hctx Γ₀ Ω) (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root P) vs₀[k₀] R ∧
-      BC.NormIdxOK (Env.hctx Γ₀ Ω) a (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ out (P ++ .field k₀ :: R)) := by
+      BC.NormIdxOK (Env.hctx Γ₀ Ω) a (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ out (P ++ .field k₀ :: R)) ∧
+      (T_d.NonStruct_m529B →
+        Env.RelaxStepGoodS_m529B D Δ Γ₀ π_b Ω (Ω.update π_b.pos out)) := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ Γ₀ Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
@@ -94,16 +96,28 @@ theorem fold_pass_relaxS_m435A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftC
   have hwAll : Write root (P ++ .field k₀ :: R)
       (.adt T n false (some (αs', θ)) τs' vs ηs none φ) out :=
     Write.append hK₀ (.fieldAdt rfl (List.getElem?_eq_getElem hk₀) rfl rfl hwP) hwK
-  have hrelax : Env.RelaxStepAtDepthF D Δ Γ₀ π_b.pos Ω (Ω.update π_b.pos out) := by
-    refine ⟨x, root, out, P, T₀, n₀, αs₀, θ₀, τs₀, vs₀, ηs₀, none, φ₀, k₀, hk₀, R, T, n, αs, αs',
+  have hwfK' : (Value.adt T n false (some (αs, θ)) τs vs ηs none φ).WellFormed D Δ Γh
+      (Value.alphaAt Γh (Value.alphaAt Γh ∅ root P) vs₀[k₀] R) := by
+    rw [Value.alphaAt_append hK₀] at hwfK
+    simpa only [Value.alphaAt, List.getElem?_eq_getElem hk₀] using hwfK
+  have hre' : ∀ T_d₀', D.HasTypeDecl T₀ T_d₀' →
+      ∀ (hk' : k₀ < (T_d₀'.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some)).length),
+        BC.Subtype D Δ.toBC (Γh.killOpt none) (Value.alphaAt Γh ∅ root P)
+          f₀'.toBC (T_d₀'.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] := by
+    intro T_d' hT' hk'
+    rw [hkill]
+    exact hre T_d' hT' hk'
+  have hrelax : Env.RelaxStepAtDepthF D Δ Γ₀ π_b.pos Ω (Ω.update π_b.pos out) :=
+    ⟨x, root, out, P, T₀, n₀, αs₀, θ₀, τs₀, vs₀, ηs₀, none, φ₀, k₀, hk₀, R, T, n, αs, αs',
       θ, τs, τs', vs, ηs, φ, T_d, f₀', hget, hspK₀, hK₀, hwK, hwfK₀,
       hR.loanSpine, hK, hwP, hT, hdata, hαval, hτval,
-      fun h => absurd h (Nat.not_le.mpr hcur), ?_, ?_, rfl⟩
-    · rw [Value.alphaAt_append hK₀] at hwfK
-      simpa only [Value.alphaAt, List.getElem?_eq_getElem hk₀] using hwfK
-    · intro T_d' hT' hk'
-      rw [hkill]
-      exact hre T_d' hT' hk'
+      fun h => absurd h (Nat.not_le.mpr hcur), hwfK', hre', rfl⟩
+  /- round m533B: the data of a carried P-RELAX (`Env.RelaxStepGood_m529B.ff`) -/
+  have hgood : T_d.NonStruct_m529B →
+      Env.RelaxStepGoodS_m529B D Δ Γ₀ π_b Ω (Ω.update π_b.pos out) := fun hns =>
+    ⟨x, root, out, P, T₀, n₀, αs₀, θ₀, τs₀, vs₀, ηs₀, none, φ₀, k₀, hk₀, R, .field k :: Q, T, n,
+      αs, αs', θ, τs, τs', vs, ηs, φ, T_d, f₀', hget, hspK₀, hK₀, hwK, hR, hP, hK, hwP, hT, hns,
+      hdata, hwfK', hre', rfl⟩
   obtain ⟨-, -, -, hhid₁, hanc₁⟩ := (hrelax.toLeaf hD).simInvariant_cur hinv hcur
   obtain ⟨-, hchain⟩ := Env.FoldPassCarry.hctx_chain_eq (Γ₀ := Γ₀) hhid₁ (fun q => by rw [hanc₁])
   have hget₁ : (Ω.update π_b.pos out).bindings[π_b.pos]? = some (.named x, out) := by
@@ -144,7 +158,7 @@ theorem fold_pass_relaxS_m435A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftC
       simp only [List.length_append, List.length_cons] at this
       omega
     rw [Value.alphaAt_write hwAll hnp']
-  refine ⟨out, hrelax, hget₁, hrr₁, hpa₁, hpin₁, hwAll.readback, hidx, ?_⟩
+  refine ⟨out, hrelax, hget₁, hrr₁, hpa₁, hpin₁, hwAll.readback, hidx, ?_, hgood⟩
   rw [hidx]
   exact Value.alphaAt_good_struct_m420A (G := fun μ => ¬ BC.NormBad Γh a μ)
     (fun _ _ hxb hb hbad => hb (hbad.mono_foldPassL hxb)) R hR hΑ
@@ -204,7 +218,7 @@ theorem fold_pass_chainS_m435A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hwf : Env.WellFormedAndLive D Δ (hideBase Γ γs) Ω := hcons ▸ hinv.core.wellFormedAndLive
       have hl : Ω.lookup π_b.pos = some root := by simp [Env.lookup, hget]
       refine ⟨Ω, ⟨.refl, hinv, rfl, hdvp, rfl, fun _ => Iff.rfl, .refl _,
-        fun _ _ _ _ _ _ _ => Env.FoldPassCarryX.refl Ω, .refl⟩, rfl, rfl, x, root, hget,
+        fun _ _ _ _ _ _ _ => Env.FoldPassCarryX.refl Ω, .refl, .inl id⟩, rfl, rfl, x, root, hget,
         hrr, hpa, ?_, hpin, ?_⟩
       · have h := Call.Env.not_visiblePath_field (E := Ω) (p := π_b.pos) (Q := P)
           (.base hl hK) k Q
@@ -263,11 +277,11 @@ theorem fold_pass_chainS_m435A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         obtain ⟨o, hdrs⟩ := Env.FoldDeadRightStep.of_deadRightAlong hwf hhw hcur hget hQ₀s hK hkv
           hR hT hk hdr
         exact ⟨Ω, ⟨.refl, hinv, rfl, hdvp, rfl, fun _ => Iff.rfl, .refl _,
-          fun _ _ _ _ _ _ _ => Env.FoldPassCarryX.refl Ω, .refl⟩, rfl, rfl, x, root, hget,
+          fun _ _ _ _ _ _ _ => Env.FoldPassCarryX.refl Ω, .refl, .inl id⟩, rfl, rfl, x, root, hget,
           hrr, hpa, hnv, hpin, .inr ⟨_, hdrs⟩⟩
       cases hT'.unique hT₁
       have hP' : π_b.projs = P ++ .field k :: (R ++ .field k₁ :: S) := hP
-      obtain ⟨out, hrelax, hget₁, hrr₁, hpa₁, hpin₁, hrK₁, hidx, hΑ₁⟩ :=
+      obtain ⟨out, hrelax, hget₁, hrr₁, hpa₁, hpin₁, hrK₁, hidx, hΑ₁, -⟩ :=
         fold_pass_relaxS_m435A hinv hcur hget hrr hpa hpin hP' hK hkv hR hK₁ hT₁ hdata hτval
           hαval hwP hre hΑ
       obtain ⟨hstep₁, hmb₁⟩ := fold_pass_leaf (A := A) hinv hdvp (hrelax.toLeaf hD) hcur

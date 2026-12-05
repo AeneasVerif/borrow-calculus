@@ -381,7 +381,7 @@ theorem fold_pass_deadRightF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx
     ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc], hfr⟩
   exact ⟨⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc], hfr,
     fun _ _ _ hL _ _ _ => (Env.FoldPassCarry.of_outFrames_eq hout hhid (fun q => by rw [hanc])).toX hL,
-    .single_move h0 (.cur hout)⟩,
+    .single_move h0 (.cur hout), Env.ffOrBS_m533B hinv'⟩,
     Env.openMbCount_update_lt hget hlt, hrl⟩
 
 /-- Below a dead borrow written at `π` over its old borrow `c`, the folded ancestors hiding a
@@ -835,23 +835,6 @@ theorem fold_pass_deadRightF_outer0_176_m306B {D : BC.DeclCtx} {Δ : TyVarCtx} {
     Env.FoldPassStep0 D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount ∧
       Ω'.rlTrueCount = Ω.rlTrueCount :=
   fold_pass_deadRightF_outer0_rows_m306B hinv hdvp h hg.rows_m306B
-
-/-- **DEAD-RIGHT-F at depth in an outer frame is a step of the pass** (round m5b; round m301B:
-    the reorganization, `sim_inv` and measure parts are `fold_pass_deadRightF_outer0_m301B` at the
-    relaxed P37, `Env.FoldDeadRightAt.toFH_m301B`): the caller-frame carry is the hypothesis field
-    `Env.FoldPassCrossOn.deadRight` at the own step `hown`, which reads the strict step. -/
-theorem fold_pass_deadRightF_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
-    {A : Lifetime → Prop} {Ω Ω' : Env} {i : Nat} (hinv : Env.SimInvariant D Δ Γ₀ [] Ω)
-    (hdvp : Env.DeadVisiblePinnedP A Ω) (hout : Ω.curFrame.bindings.length ≤ i)
-    (hown : Env.FoldPassOwnStep A Ω Ω') (h : Env.FoldDeadRightAt D Δ Γ₀ i Ω Ω')
-    (hg : Env.DrOuterGuard_m172A D Δ Γ₀ i Ω Ω') :
-    Env.FoldPassStep D Δ Γ₀ A Ω Ω' ∧ Ω'.openMbCount < Ω.openMbCount ∧
-      Ω'.rlTrueCount = Ω.rlTrueCount := by
-  obtain ⟨h0, hlt, hrl⟩ := fold_pass_deadRightF_outer0_m301B hinv hdvp h.toFH_m301B hg
-  obtain ⟨hreorg, hinv', hto, hdvp', hhid, hanc, hfr⟩ := id h0
-  exact ⟨⟨hreorg, hinv', hto, hdvp', hhid, hanc, hfr,
-    fun _ _ _ _ _ hR hX => hX.deadRight i Ω _ hR hinv hown hout h hg,
-    .single_move h0 (.deadRight h fun _ => hg)⟩, hlt, hrl⟩
 
 end BorrowCheck.LLBCA
 

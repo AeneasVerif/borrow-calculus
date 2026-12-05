@@ -91,7 +91,7 @@ theorem Write.openNodes_eq_m76D {w w' nv : Value} {P : PathElems} (hw : Write w 
       omega
 
 /-- **A restricted rewrite whose new node has the old node's three counts is a neutral step**
-    (proved). -/
+    (proved; round m493B: with the step's R10.3 data under R10.3, `hF`). -/
 theorem Env.FoldFieldRewrite.neutral_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {N u : Value}
     {Ω Ω' : Env} (h : Env.FoldFieldRewrite D Δ Γ N u Ω Ω')
     (hxr : ∀ {R : PathElems} {y : Value}, Read u R y →
@@ -101,7 +101,8 @@ theorem Env.FoldFieldRewrite.neutral_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {N u 
       (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧ (N.AnchorsContained Γa → u.AnchorsContained Γa))
     (hkept : N.ResKept u) (hmb : Value.MbFoldBack_m119D N u)
     (h1 : u.openMbCount = N.openMbCount)
-    (h2 : u.rlTrueCount = N.rlTrueCount) (h3 : u.openNodes_m72D = N.openNodes_m72D) :
+    (h2 : u.rlTrueCount = N.rlTrueCount) (h3 : u.openNodes_m72D = N.openNodes_m72D)
+    (hF : Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω') :
     Env.NeutralStep_m76D D Δ Γ Ω Ω' := by
   refine ⟨N, u, h, hxr, hanc, hkept, hmb, h.openMbCount_eq_m70D h1, ?_⟩
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', -, hget, -, hrK, hwK,
@@ -115,7 +116,7 @@ theorem Env.FoldFieldRewrite.neutral_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {N u 
     EnvWrite.rlTrueCount_add (π := ⟨i, Q ++ .field k :: P⟩) (.base hl hrAll) (.base hl hwAll rfl)
   have e3 := hwAll.openNodes_eq_m76D hrAll h3
   have e4 := Env.openNodes_update_m72D (out := out) hget
-  exact ⟨by omega, by omega⟩
+  exact ⟨by omega, by omega, hF⟩
 
 /-! ## The header retarget at a descent node -/
 
@@ -125,7 +126,8 @@ theorem Env.FoldFieldRewrite.neutral_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {N u 
     (`hhdr`), compatible well-formed new type arguments and `N`'s fields re-typed at the new header
     **at `N`'s value-side index** (`hfld`; the index-sensitive premise), the retarget is a neutral
     step and the new node is read at the same path. The re-check of the enclosing field is the
-    descent's rebuild at the target itself; validity of the new arguments is the target's. -/
+    descent's rebuild at the target itself; validity of the new arguments is the target's.
+    Round m493B: outside R10.3 only (`hnff`; the pass uses `Env.descTAJA_m392B`). -/
 theorem Env.descRetargetFirst_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
     {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {Rrest : PathElems}
@@ -144,7 +146,8 @@ theorem Env.descRetargetFirst_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {
       (hj' : j < (T_d.fieldTypesExists n₂ αs₂' τs₂' (ηs₂.map some)).length),
       BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt none)
         (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ F.root F.Q₀) F.fld R)
-        ws[j].toBC (T_d.fieldTypesExists n₂ αs₂' τs₂' (ηs₂.map some))[j]) :
+        ws[j].toBC (T_d.fieldTypesExists n₂ αs₂' τs₂' (ηs₂.map some))[j])
+    (hnff : ¬ Env.FoldedFieldsAtEmpty D Δ Γ [] Ω) :
     ∃ Ω₁, Env.NeutralStep_m76D D Δ Γ Ω Ω₁ ∧ ∃ (root' : Value),
       Ω₁.bindings[i]? = some (.named F.x, root') ∧
       Read root' (F.Q₀ ++ .field F.k :: R) (.adt T₂ n₂ false (some (αs₂', θ₂)) τs₂' ws ηs₂ none φ₂) := by
@@ -158,21 +161,22 @@ theorem Env.descRetargetFirst_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {
     (fun α hα => BC.LftValidV_ofOpt.mp (hvα _ (List.mem_map_of_mem hα))) hvτ hfld
     (fun σ' hrep T_d hT hk' => by
       cases F.hT.unique hT
-      exact (hreb _ σ' hrep (.refl hnew)).toSubtype)
+      exact (F.upTF_m490B (hreb _ σ' hrep (.refl hnew))).toSubtype)
   exact ⟨Ω₁, hfr.neutral_m76D (fun hr => Value.read_sameFields_m75D hr)
     (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
     Value.MbFoldBack_m119D.retarget_m119D
-    (by simp [Value.openMbCount]) (by simp [Value.rlTrueCount]) (by simp [Value.openNodes_m72D]),
-    root', hget', hread'⟩
+    (by simp [Value.openMbCount]) (by simp [Value.rlTrueCount]) (by simp [Value.openNodes_m72D])
+    (fun h => absurd h hnff), root', hget', hread'⟩
 
 /-- **Subtype-Adt at a nested fold (crate TA): the first half from the descent state** (proved).
     The relation at the node is Subtype-Adt (its premises given: they do not read the index, so
     the headers are related at every index); the fields are re-typed at the new header by `N`'s
     own field typing (well-formedness, at the value-side index) followed by the field-type
     subtyping induced by the headers (`hfH`, at every index: `BC.TypeDecl.fieldTypesExists_subtype`
-    gives it from the rule's premises; taken here as stated). No index alignment is needed. -/
+    gives it from the rule's premises; taken here as stated). No index alignment is needed.
+    Round m493B: outside R10.3 only (`hnff`; the pass uses `Env.descTAJA_m392B`). -/
 theorem Env.descTAFirst_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     (hs : Env.RealState_m68D D Δ Γ Ω) (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
     {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {Rrest : PathElems}
@@ -198,7 +202,8 @@ theorem Env.descTAFirst_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Na
     (hfH : ∀ Α', ∀ j (hj : j < (T_d₂.fieldTypesExists n₂ αs₂ τs₂ (ηs₂.map some)).length)
       (hj' : j < (T_d₂.fieldTypesExists n₂ αs₂' τs₂' (ηs₂.map some)).length),
       BC.Subtype D Δ.toBC (Env.hctx Γ Ω) Α' (T_d₂.fieldTypesExists n₂ αs₂ τs₂ (ηs₂.map some))[j]
-        (T_d₂.fieldTypesExists n₂ αs₂' τs₂' (ηs₂.map some))[j]) :
+        (T_d₂.fieldTypesExists n₂ αs₂' τs₂' (ηs₂.map some))[j])
+    (hnff : ¬ Env.FoldedFieldsAtEmpty D Δ Γ [] Ω) :
     ∃ Ω₁, Env.NeutralStep_m76D D Δ Γ Ω Ω₁ ∧ ∃ (root' : Value),
       Ω₁.bindings[i]? = some (.named F.x, root') ∧
       Read root' (F.Q₀ ++ .field F.k :: R) (.adt T₂ n₂ false (some (αs₂', θ₂)) τs₂' ws ηs₂ none φ₂) := by
@@ -212,7 +217,7 @@ theorem Env.descTAFirst_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Na
     (fun Α' => (BC.SubtypeTF.adt rfl rfl hT₂ hlenα hα hlenτ hτ hcall hwT' hwT).toSubtype)
     (fun τ hτ' => by
       obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ'
-      exact hwT' j hj) ?_
+      exact hwT' j hj) ?_ hnff
   intro T_d hT' j hj hj'
   cases hT'.unique hT₂
   have hjo : j < (T_d₂.fieldTypesExists n₂ αs₂ τs₂ (ηs₂.map some)).length := hlenF ▸ hj
@@ -248,18 +253,22 @@ theorem Env.descUnfoldFirst_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i 
       Ω₁.bindings[i]? = some (.named F.x, root') ∧
       Read root' (F.Q₀ ++ .field F.k :: R) (.adt T₂ n₂ true none τs₂' ws [] none false) := by
   obtain ⟨hpath, hread, -, -, -, hreb, -⟩ := hst
-  obtain ⟨Ω₁, hfr, -, -, -, root', hget', hread'⟩ := Env.realNestedUnfold_m75D hs F.hcur F.hget
-    F.hQ F.hrK F.hk hpath hread hex hlen hc hwτ hcf
+  obtain ⟨Ω₁, hfr, -, -, -, root', hget', hread', hw, hΩ₁⟩ := Env.realNestedUnfold_m75D hs F.hcur
+    F.hget F.hQ F.hrK F.hk hpath hread hex hlen hc hwτ hcf
     (fun σ' hrep T_d hT hk' => by
       cases F.hT.unique hT
-      exact (hreb _ σ' hrep (by simpa only [Value.toBC] using hnew)).toSubtype)
+      exact (F.upTF_m490B (hreb _ σ' hrep (by simpa only [Value.toBC] using hnew))).toSubtype)
   exact ⟨Ω₁, hfr.neutral_m76D (fun hr => Value.read_sameFields_m75D hr)
     (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
     Value.MbFoldBack_m119D.unfold_m119D
     Value.openMbCount_unfold_m75D (by simp [Value.rlTrueCount])
-    (by simp [Value.openNodes_m72D]), root', hget', hread'⟩
+    (by simp [Value.openNodes_m72D])
+    (fun hff => F.stepFF_m493B (b := false) hpath hread hw hΩ₁
+      (fun hN => ⟨fun _ _ _ hc => (by cases hc), hN.2⟩)
+      (fun σ' hrep => (hreb _ σ' hrep (by simpa only [Value.toBC] using hnew)).toSubtype) hff),
+    root', hget', hread'⟩
 
 /-- **Subtype-Adt-Struct at a nested fold (crate RTS): the first half from the descent state**
     (proved). The relation at the node is Subtype-Adt-Struct to `t = T₂.C₀⟨τs'⟩ υs` (its premises

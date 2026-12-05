@@ -118,7 +118,9 @@ theorem Env.spineNode_wf_m81D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     loan is an `Env.FoldFieldRewrite` meeting the side conditions of the class `rewriteK` and
     keeping the three counts of the measure. The field re-check is `K`'s own field typing after
     `Write.hide_image` (the BC view only goes down): **no inversion of `K`'s typing is needed**.
-    Afterwards the hidden loan is read at the same path. -/
+    Afterwards the hidden loan is read at the same path. Round m493B: under R10.3 the same
+    argument at `∅` (R10.3's own field typing, `Env.foldTyping_ff_m490B`) gives the step's R10.3
+    data. -/
 theorem Env.realHideShr_m81D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hs : Env.RealState_m68D D Δ Γ Ω)
     {i : Nat} {x : String} {root : Value} {Q₀ : PathElems} {T : String} {n : Nat}
@@ -163,7 +165,13 @@ theorem Env.realHideShr_m81D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       fun h => by simpa [Value.AnchorsContained] using h⟩)
     (fun r hr => by simpa [Value.resFalseLoans] using hr)
     Value.MbFoldBack_m119D.shrLoan_m119D
-    (by simp [Value.openMbCount]) (by simp [Value.rlTrueCount]) (by simp [Value.openNodes_m72D]),
+    (by simp [Value.openMbCount]) (by simp [Value.rlTrueCount]) (by simp [Value.openNodes_m72D])
+    (fun hff => Env.stepFF_of_write_m493B hk hget hrK hP hrN
+      (Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK) rfl
+      (fun hN => by simpa only [Value.FFAR] using hN) fun f'' hwP'' T_d' hT' hk' =>
+        BC.SubtypeM.trans (Write.hide_image hrN hwP'' hsw _ _)
+          (Env.foldTyping_ff_m490B hff i x root Q₀ T n αs θ₀ τs vs ηs φ T_d' hget hQ₀ hrK hT' k
+            hk hk')),
     hFR, out, ?_, ?_⟩
   · rw [Env.bindings_update Ω i out hget]
     simp [List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1]
@@ -364,11 +372,11 @@ theorem Env.descUnfoldFirstJ_m97D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
       (.cons T₂ n₂ τs₂' (ws.map Value.toBC)) t) :
     Env.RealDecL_m89A D Δ Γ Env.lt6_m97D Ω := by
   obtain ⟨hpath, hread, -, -, -, hreb, -⟩ := hst
-  obtain ⟨Ω₁, hfr, -, -, -, -⟩ := Env.realNestedUnfoldB_m104D hs F.hcur F.hget
+  obtain ⟨Ω₁, hfr, -, -, -, root', -, -, hw, hΩ₁⟩ := Env.realNestedUnfoldB_m104D hs F.hcur F.hget
     F.hQ F.hrK F.hk hpath hread hex hlen hc hwτ hcf
     (fun σ' hrep T_d hT hk' => by
       cases F.hT.unique hT
-      exact (hreb _ σ' hrep (by simpa only [Value.toBC] using hnew)).toSubtype)
+      exact (F.upTF_m490B (hreb _ σ' hrep (by simpa only [Value.toBC] using hnew))).toSubtype)
   have hne : Env.NeutralStep_m76D D Δ Γ Ω Ω₁ :=
     hfr.neutral_m76D (fun hr => Value.read_sameFields_m75D hr)
       (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
@@ -377,6 +385,9 @@ theorem Env.descUnfoldFirstJ_m97D {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
       Value.MbFoldBack_m119D.unfold_m119D
       Value.openMbCount_unfold_m75D (by simp [Value.rlTrueCount])
       (by simp [Value.openNodes_m72D])
+      (fun hff => F.stepFF_m493B hpath hread hw hΩ₁
+        (fun hN => ⟨fun _ _ _ hc => (by cases hc), hN.2⟩)
+        (fun σ' hrep => (hreb _ σ' hrep (by simpa only [Value.toBC] using hnew)).toSubtype) hff)
   exact hne.decFifth_m97D hfr (by rw [Value.openNodesP_adt_m92C, Value.openNodesP_adt_m92C])
     (by simp only [Value.foldedCnt_m81D, Bool.false_eq_true, if_false, if_true]; omega)
 

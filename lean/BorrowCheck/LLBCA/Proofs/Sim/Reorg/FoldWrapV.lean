@@ -207,8 +207,14 @@ theorem Env.FoldWrapVStepM.of_killTyped {Mb : Value → Prop} {D : BC.DeclCtx} {
       BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt (some ρ)) (BC.Ty.alphaS (Env.hctx Γ Ω)
         (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC (PathElems.toBCS P)) N.toBC τ_N)
     (hmb : Mb N) :
-    (∃ out, Env.FoldWrapVStepM Mb D Δ Γ Ω (Ω.update i out)) ∨
-      ∃ out, Env.FoldDeadRightStep D Δ Γ Ω (Ω.update i out) := by
+    (∃ out, Write root (Q ++ .field k :: P) (.virtualMutLoan ρ ρ N τ_N []) out ∧
+      Env.FoldWrapVStepM Mb D Δ Γ Ω (Ω.update i out)) ∨
+      ((∃ out, Env.FoldDeadRightStep D Δ Γ Ω (Ω.update i out)) ∧
+        ∃ T_d, D.HasTypeDecl T T_d ∧
+          ∃ (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
+            BC.SubtypeTF.DeadRightAlong D Δ.toBC (Env.hctx Γ Ω)
+              (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC
+              (T_d.fieldTypesExists n αs τs (ηs.map some))[k] (PathElems.toBCS P)) := by
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -234,7 +240,8 @@ theorem Env.FoldWrapVStepM.of_killTyped {Mb : Value → Prop} {D : BC.DeclCtx} {
   rotate_left
   · rw [hQe] at hτk
     exact absurd (hτk.prefix_structHead hst₁) hn
-  · exact .inr (Env.FoldDeadRightStep.of_deadRightAlong hwf hhw hcur hget hQ hrK hk hP hT hk' hdr)
+  · exact .inr ⟨Env.FoldDeadRightStep.of_deadRightAlong hwf hhw hcur hget hQ hrK hk hP hT hk' hdr,
+      T_d, hT, hk', hdr⟩
   cases hstu.det hτk
   -- the killed typing, at `N`'s LLBCα index
   have hkillBC : BC.Subtype D Δ.toBC (Γh.killOpt (some ρ))
@@ -292,7 +299,8 @@ theorem Env.FoldWrapVStepM.of_killTyped {Mb : Value → Prop} {D : BC.DeclCtx} {
         (Value.virtualMutLoan ρ ρ N τ_N []).toBC (.mutLoan (BC.LftVar.ofOpt (some ρ)) τ_N) :=
       .refl (by simp [Value.toBC, latestFuture])
     exact (hrepc _ _ hrep hleaf').toSubtype
-  exact .inl ⟨out, i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, none, φ, k, hk, P, N, f', ρ, τ_N,
+  exact .inl ⟨out, Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK,
+    i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, none, φ, k, hk, P, N, f', ρ, τ_N,
     hcur, hget, hQ, hrK, hwK, hwfK, Value.StructAlong.loanSpine P hP, hrN, hwP, hnwf, hρ, hkill,
     hforg, hτNwf, hτNal, hre, hmb, rfl⟩
 
@@ -332,8 +340,8 @@ theorem Env.FoldWrapVStep.of_rightForget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
         PathElem.bot ∉ R ∧ N.NoVmlAlong R) :
     (∃ out, Env.FoldWrapVStep D Δ Γ Ω (Ω.update i out)) ∨
       ∃ out, Env.FoldDeadRightStep D Δ Γ Ω (Ω.update i out) :=
-  Env.FoldWrapVStepM.of_killTyped hwf hhw hcur hget hQ hrK hk hP hrN hρ hτ hfN
-    (BC.SubtypeTF.killed_of_structHead_fwv hNs) hmb
+  (Env.FoldWrapVStepM.of_killTyped hwf hhw hcur hget hQ hrK hk hP hrN hρ hτ hfN
+    (BC.SubtypeTF.killed_of_structHead_fwv hNs) hmb).imp (fun ⟨out, _, h⟩ => ⟨out, h⟩) And.left
 
 /-- **WRAP-V-F₀ exists** (the realization step) at a forgettable structural head typed by
     RightForget: `Env.FoldWrapVStepM.of_killTyped`. -/
@@ -357,8 +365,9 @@ theorem Env.FoldWrapVStep₀.of_rightForget₀ {D : BC.DeclCtx} {Δ : TyVarCtx} 
         (PathElems.toBCS P)) true N.toBC) :
     (∃ out, Env.FoldWrapVStep₀ D Δ Γ Ω (Ω.update i out)) ∨
       ∃ out, Env.FoldDeadRightStep D Δ Γ Ω (Ω.update i out) :=
-  Env.FoldWrapVStepM.of_killTyped hwf hhw hcur hget hQ hrK hk hP hrN hρ hτ hfN
-    (BC.SubtypeTF.killed_of_structHead_fwv hNs) trivial
+  (Env.FoldWrapVStepM.of_killTyped hwf hhw hcur hget hQ hrK hk hP hrN hρ hτ hfN
+    (BC.SubtypeTF.killed_of_structHead_fwv hNs) trivial).imp (fun ⟨out, _, h⟩ => ⟨out, h⟩)
+    And.left
 
 /-- **WRAP-V-F₀ at a live reservation typed by RightForget** (F6″ D3(a), the second case of
     `BC.SubtypeTF.resLoan_mutLoan_inv_ws`): the field type is `mut_loan ρ σ` at the structural path
@@ -387,8 +396,8 @@ theorem Env.FoldWrapVStep₀.of_resLoanRightForget {D : BC.DeclCtx} {Δ : TyVarC
         (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) vs[k].toBC (PathElems.toBCS P)) N.toBC τ_N) :
     (∃ out, Env.FoldWrapVStep₀ D Δ Γ Ω (Ω.update i out)) ∨
       ∃ out, Env.FoldDeadRightStep D Δ Γ Ω (Ω.update i out) :=
-  Env.FoldWrapVStepM.of_killTyped hwf hhw hcur hget hQ hrK hk hP hrN hρ hτ hfN (fun _ => hkill)
-    trivial
+  (Env.FoldWrapVStepM.of_killTyped hwf hhw hcur hget hQ hrK hk hP hrN hρ hτ hfN (fun _ => hkill)
+    trivial).imp (fun ⟨out, _, h⟩ => ⟨out, h⟩) And.left
 
 /-- **The self-typed re-check leaf** (a copy of w3's `BC.SubtypeTF.selfRecheck_wrapV`,
     `Reorg/EndLifetimes/WrapV.lean`, which this module does not import): from a RightForget's data
@@ -570,7 +579,7 @@ theorem fold_pass_wrapV {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {A 
     ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc], hfr⟩
   exact ⟨⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hanc], hfr,
     fun _ _ _ hL _ _ _ => (Env.FoldPassCarry.of_outFrames_eq hout hhid (fun q => by rw [hanc])).toX hL,
-    .single_move h0 (.cur hout)⟩,
+    .single_move h0 (.cur hout), Env.ffOrBS_m533B hinv'⟩,
     Env.openMbCount_update_lt hget hlt, hrl⟩
 
 end BorrowCheck.LLBCA

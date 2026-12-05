@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesKeepHid119
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesWire90
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterNFSynWrite354
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.OuterMbSynWrite367B
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitFF487
 
 /-!
 # The fold pass's activated WRAP (round m152A, plan P5 of `reports/bc3-wD-m147.md`)
@@ -345,8 +346,8 @@ theorem Env.SimInvariant.actWrapKept_m152A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     (hrK : Read root Q u) (hwK : Write root Q (u.actSet c') out) (hs : u.actStored = some τ_s)
     (hc : u.childAt .loan = some c)
     (hcand : Env.ActWrapCand_m147D D Δ Γ Ω root Q c τ_s P n τ_b c')
-    (hP37 : ∀ P' S y, P = P' ++ S → Read c P' y → c.ForgetFreeAlong P' →
-      ∀ a ∈ y.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) :
+    (hP37 : Ω.curFrame.bindings.length ≤ i → ∀ P' S y, P = P' ++ S → Read c P' y →
+      c.ForgetFreeAlong P' → ∀ a ∈ y.hardInitLfts, a ∈ Γ.frozen ∨ a ∈ Ω.hidden) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.SimInvariant D Δ Γ [] (Ω.update i out) ∧
       (Ω.update i out).toBC = Ω.toBC ∧ (Ω.update i out).hidden = Ω.hidden ∧
       (Ω.update i out).anchors = Ω.anchors := by
@@ -381,12 +382,16 @@ theorem Env.SimInvariant.actWrapKept_m152A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
       | wrapBotSelf => exact .inr ⟨[], rfl⟩⟩⟩
   obtain ⟨⟨t, ht⟩⟩ := Value.walkTree_writeAt_spine hleaf P hP hrc hwP
   have horc : Env.OuterRevealedCovered D Δ Γ (Ω.update i out) := by
+    by_cases hcur : i < Ω.curFrame.bindings.length
+    · exact hcore.outerRevealedCovered.of_outFrames_hctx
+        (fun p hp => by rwa [Env.outFrames_bindings_update_of_lt Ω i out hcur] at hp)
+        (fun a => by rw [hh]) hb.hctx_eq
     refine Env.OuterRevealedCovered.walk hcore.outerRevealedCovered hwf hcore.hiddenWf hl hrK
       hctK hc hwe t (fun P' y hcr hy hff a ha' => ?_) (fun a => by rw [hh]) hb.hctx_eq
     rcases ht P' y hcr hy with h0 | ⟨S, hS⟩
     · rw [h0] at ha'
       exact absurd ha' (Finset.notMem_empty a)
-    · exact hP37 P' S y hS hy hff a ha'
+    · exact hP37 (Nat.le_of_not_lt hcur) P' S y hS hy hff a ha'
   have hres : root.ResKept out := hwK.resKept_of fun r hr' => by
     obtain rfl := hr'.det hrK
     exact Write.resKept_wrap hwu hru
@@ -585,7 +590,8 @@ theorem fold_pass_actWrap_m152A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
       (Value.NoVmlAlong.cons (fun _ _ _ _ _ he => by subst he; simp [Value.actStored] at hs) hc
         (Value.FoldedSpineAlong.noVml hPf))
   exact ⟨Ω.update i out, ⟨hr, hinv', hto, hdvp', hh, fun q => by rw [ha], hfr, hcarry,
-    .single_move ⟨hr, hinv', hto, hdvp', hh, fun q => by rw [ha], hfr⟩ (.actWrap hA)⟩,
+    .single_move ⟨hr, hinv', hto, hdvp', hh, fun q => by rw [ha], hfr⟩ (.actWrap hA),
+    .inl fun hff => hA.ff_m487A hff (Env.hctx_congr (fun a => by rw [hh]) fun q => by rw [ha])⟩,
     Env.openMbCount_update_lt hget (Write.openMbCount_wrap_lt hwAll hrAll hb' hvQ hR hbR hvR),
     ⟨⟨i, Q ++ .loan :: P⟩, n, _, .base hl hrAll, .base hl hwAll rfl, .inl ⟨τ_b, rfl⟩⟩⟩
 

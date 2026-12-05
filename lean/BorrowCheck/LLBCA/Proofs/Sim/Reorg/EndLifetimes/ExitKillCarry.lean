@@ -209,7 +209,11 @@ theorem Env.exitCascadeStep_outerForms_m118A {D : BC.DeclCtx} {Δ : TyVarCtx} {�
   by_cases hout : Ω'.outFrames = Ω.outFrames
   · exact (Env.KillCarry.of_outFrames_eq (L := L) (Φ := L) hout
       (fun a ha' => by rw [hh] at ha'; exact ha') (fun p hp => by rw [ha]; exact hp)).outer
-  · obtain ⟨i, hLw | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := h
+  · obtain ⟨i, hLw | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR | hAB⟩ := h
+    rotate_right 1
+    · /- round m512A / m552A: ActLOWER-B or ActLOWER-BA (current frame) -/
+      obtain ⟨out, hcur, rfl⟩ := hAB.cur_m552A
+      exact absurd (Env.outFrames_update_of_lt Ω i out hcur) hout
     rotate_right 1
     · /- round m483A: ActNRAISE (current frame) -/
       obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, T_d,
@@ -257,7 +261,11 @@ theorem Env.exitCascadeStep_killCarry_m100A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   by_cases hout : Ω'.outFrames = Ω.outFrames
   · exact Env.KillCarry.of_outFrames_eq hout (fun a ha' => by rw [hh] at ha'; exact ha')
       (fun p hp => by rw [ha]; exact hp)
-  · obtain ⟨i, hLw | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := h
+  · obtain ⟨i, hLw | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR | hAB⟩ := h
+    rotate_right 1
+    · /- round m512A / m552A: ActLOWER-B or ActLOWER-BA (current frame) -/
+      obtain ⟨out, hcur, rfl⟩ := hAB.cur_m552A
+      exact absurd (Env.outFrames_update_of_lt Ω i out hcur) hout
     rotate_right 1
     · /- round m483A: ActNRAISE (current frame) -/
       obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, T_d,
@@ -377,7 +385,11 @@ theorem Env.exitStep_killCarry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem Env.exitCascadeStep_tu {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.ExitCascadeStep D Δ Γ Ω Ω') (L Φ : Nat → Finset Lifetime)
     (hP3 : Env.TrackedUncrossable D L Φ Ω) : Env.TrackedUncrossable D L Φ Ω' := by
-  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR⟩ := h
+  obtain ⟨i, hL | hN | hA | hAL | hDm | hNR | hAD | hAH | hSA | hNU | hAM | hAU | hAR | hAB⟩ := h
+  rotate_right 1
+  · /- round m512A / m552A: ActLOWER-B or ActLOWER-BA (current frame) -/
+    obtain ⟨out, hcur, rfl⟩ := hAB.cur_m552A
+    exact hP3.of_outFrames_eq (Env.outFrames_update_of_lt Ω i out hcur)
   rotate_right 1
   · /- round m483A: ActNRAISE (current frame) -/
     obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, T_d,

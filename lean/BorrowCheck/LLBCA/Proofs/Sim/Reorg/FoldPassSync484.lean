@@ -96,14 +96,16 @@ theorem Env.passSyncF_leaf_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     `Env.PassActShapeG_m481A`), the node's index `NormIdxOK`, and a new future `τ'_f` with
     `mut_loan β τ'_f`'s lifetimes not `NormBad`, installed by SYNC-F (`Env.PassSyncFAt_m484A`, the
     node in a fold field) or by SYNC-A (`Env.ActLowerAStep_m424A` writing the node in an activated
-    container's content). -/
+    container's content).
+    Round m565B (`reports/bc3-wB-m565.md`, X12-DR / PA5): the `NormIdxOK` clause on the node's index is
+    dropped; the walk tries Dead-Right before HID-BELOW-VIEW at its NORM leaf and records the
+    stale-index states it cannot dispatch as (L5) / (L6P) of `Env.PassChainLeftLSA_m481A`. -/
 def Env.PassSyncShapeG_m484A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (Ω : Env)
     (root : Value) (π : Path) (a : Lifetime) : Prop :=
   ∃ (Q S T : PathElems) (a' : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime)
     (τ_f τ'_f : BC.Ty) (c : Value) (m : Nat),
     π.projs = Q ++ .loan :: (S ++ T) ∧ Read root Q (.activatedResLoan a' τ_p τ_c β τ_f c) ∧
     Env.ExitChainLSN_m468A m c S ∧
-    BC.NormIdxOK (Env.hctx Γ₀ Ω) a (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root Q) ∧
     (∀ y ∈ (BC.Ty.mutLoan β τ'_f).lifetimes, ¬ BC.NormBad (Env.hctx Γ₀ Ω) a (some y)) ∧
     (Env.PassSyncFAt_m484A D Δ Γ₀ Ω root Q a' τ_p τ_c β τ_f τ'_f c ∨
       ∃ out, Write root Q (.activatedResLoan a' τ_p τ_c β τ'_f c) out ∧
@@ -114,7 +116,8 @@ def Env.PassSyncShapeG_m484A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx
     is rewritten into `u'` (same children, blocking no more pins, stored type `τ'_s` NORM-good) by a
     pass step keeping both counts; the subject's read, pin path and pinnability are kept, the
     node's index is unchanged, so `Env.PassActShapeG_m481A` holds at `u'` and
-    `fold_pass_actChainShapeG_m481A` runs; its outcomes are composed with the re-choice. -/
+    `fold_pass_actChainShapeG_m481A` runs; its outcomes are composed with the re-choice.
+    Round m565B: the index premise is dropped (`Env.PassActShapeG_m481A` no longer asks it). -/
 theorem fold_pass_reChoiceWalk_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     {A : Lifetime → Prop} {Ω : Env} {π_b : Path} {x : String} {root : Value} {ℓ : LoanId}
     {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
@@ -128,11 +131,12 @@ theorem fold_pass_reChoiceWalk_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : B
     (hs' : u'.actStored = some τ'_s)
     (hpb : ∀ H : Lifetime → Prop, u'.PinBlocks H → u.PinBlocks H)
     (hch : Env.ExitChainLSN_m468A m c S)
-    (hΑ : BC.NormIdxOK (Env.hctx Γ₀ Ω) a (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root Q))
     (hτok : ∀ y ∈ τ'_s.lifetimes, ¬ BC.NormBad (Env.hctx Γ₀ Ω) a (some y))
     (hstep₁ : Env.FoldPassStep D Δ Γ₀ A Ω (Ω.update π_b.pos out))
     (hrl₁ : (Ω.update π_b.pos out).rlTrueCount = Ω.rlTrueCount)
-    (hmb₁ : (Ω.update π_b.pos out).openMbCount = Ω.openMbCount) :
+    (hmb₁ : (Ω.update π_b.pos out).openMbCount = Ω.openMbCount)
+    (harl₁ : (Ω.update π_b.pos out).arlCount_m282B = Ω.arlCount_m282B)
+    (hfc₁ : (Ω.update π_b.pos out).foldCount_m533B ≤ Ω.foldCount_m533B) :
     (∃ Ω_n, Env.FoldPassStep D Δ Γ₀ A Ω Ω_n ∧
       Ω_n.rlTrueCount = Ω.rlTrueCount ∧ (Ω_n.openMbCount < Ω.openMbCount ∨
         (Ω_n.openMbCount = Ω.openMbCount ∧ ∃ τ_p' w', EnvRead Ω_n π_b
@@ -140,6 +144,7 @@ theorem fold_pass_reChoiceWalk_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : B
           Ω_n.PinnablePath α₀ π_b))) ∨
     (∃ (Ω₁ : Env) (root₁ : Value), Env.FoldPassStep D Δ Γ₀ A Ω Ω₁ ∧
       (∃ x₁, Ω₁.bindings[π_b.pos]? = some (.named x₁, root₁)) ∧
+      π_b.pos < Ω₁.curFrame.bindings.length ∧ Env.PassKeep4_m574B Ω Ω₁ ∧
       Env.PassChainLeftLSA_m481A D Δ Γ₀ Ω₁ root₁ π_b) ∨
     ∃ Ω₁, Env.FoldPassStep D Δ Γ₀ A Ω Ω₁ ∧
       Env.PassActFoldCont_m481A D Γ₀ Ω π_b ℓ α₀ a τ_p_0 τ_p w Ω₁ := by
@@ -173,20 +178,20 @@ theorem fold_pass_reChoiceWalk_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : B
     cases hg
     exact Value.PinnableAlong.pinAlong hrr₁ hpp hpa.var_not_mem
   have hsh₁ : Env.PassActShapeG_m481A Γ₀ (Ω.update i out) out π_b a := by
-    refine ⟨Q, S, T, u', c, τ'_s, m, hπ, hwQ.readback, hs', hc, hch, ?_, ?_⟩
-    · rw [hΘ₁, Value.alphaAt_write_self hwQ]
-      exact hΑ
-    · rw [hΘ₁]
-      exact hτok
+    refine ⟨Q, S, T, u', c, τ'_s, m, hπ, hwQ.readback, hs', hc, hch, ?_⟩
+    rw [hΘ₁]
+    exact hτok
   rcases fold_pass_actChainShapeG_m481A (A := A) hstep₁.2.1 hstep₁.2.2.2.1 hget₁ hrr₁ hpa₁ hpin₁
-      hcur₁ hsh₁ with ⟨Ω_n, hstep₂, hrl₂, hprog⟩ | ⟨Ω₂, root₂, hstep₂, hget₂, hleft⟩ |
-        ⟨Ω₂, hstep₂, hcont⟩
+      hcur₁ hsh₁ with ⟨Ω_n, hstep₂, hrl₂, hprog⟩ |
+        ⟨Ω₂, root₂, hstep₂, hget₂, hcur₂, hk₂, hleft⟩ | ⟨Ω₂, hstep₂, hcont⟩
   · refine .inl ⟨Ω_n, hstep₁.trans hstep₂, by rw [hrl₂, hrl₁], ?_⟩
     rw [hmb₁] at hprog
     exact hprog
-  · exact .inr (.inl ⟨Ω₂, root₂, hstep₁.trans hstep₂, hget₂, hleft⟩)
-  · obtain ⟨hrl₂, hmb₂, hrest⟩ := hcont
-    exact .inr (.inr ⟨Ω₂, hstep₁.trans hstep₂, hrl₂.trans hrl₁, hmb₂.trans hmb₁, hrest⟩)
+  · exact .inr (.inl ⟨Ω₂, root₂, hstep₁.trans hstep₂, hget₂, hcur₂,
+      Env.PassKeep4_m574B.trans ⟨hrl₁, hmb₁, harl₁, hfc₁⟩ hk₂, hleft⟩)
+  · obtain ⟨hrl₂, hmb₂, harl₂, hfc₂, hrest⟩ := hcont
+    exact .inr (.inr ⟨Ω₂, hstep₁.trans hstep₂, hrl₂.trans hrl₁, hmb₂.trans hmb₁,
+      harl₂.trans harl₁, hfc₂.trans hfc₁, hrest⟩)
 
 /-- **A SYNC / SYNC-A re-choice of the subject's activated reserved loan, then the pass's activated
     chain walk** (round m484A, item (2)): the re-choice is a pass step keeping both counts
@@ -208,10 +213,11 @@ theorem fold_pass_syncShapeG_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
           Ω_n.PinnablePath α₀ π_b))) ∨
     (∃ (Ω₁ : Env) (root₁ : Value), Env.FoldPassStep D Δ Γ₀ A Ω Ω₁ ∧
       (∃ x₁, Ω₁.bindings[π_b.pos]? = some (.named x₁, root₁)) ∧
+      π_b.pos < Ω₁.curFrame.bindings.length ∧ Env.PassKeep4_m574B Ω Ω₁ ∧
       Env.PassChainLeftLSA_m481A D Δ Γ₀ Ω₁ root₁ π_b) ∨
     ∃ Ω₁, Env.FoldPassStep D Δ Γ₀ A Ω Ω₁ ∧
       Env.PassActFoldCont_m481A D Γ₀ Ω π_b ℓ α₀ a τ_p_0 τ_p w Ω₁ := by
-  obtain ⟨Q, S, T, a', τ_p₁, τ_c, β, τ_f, τ'_f, c, m, hπ, hrQ, hch, hΑ, hτok, hsync⟩ := hsh
+  obtain ⟨Q, S, T, a', τ_p₁, τ_c, β, τ_f, τ'_f, c, m, hπ, hrQ, hch, hτok, hsync⟩ := hsh
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ Γ₀ Ω := hcons ▸ hinv.core.wellFormedAndLive
   set i := π_b.pos
@@ -234,10 +240,12 @@ theorem fold_pass_syncShapeG_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
       omega
     · obtain ⟨hstep, hrl, hmb⟩ := fold_pass_syncA_m435A hinv hdvp hA
       exact ⟨out, hwQ, hstep, hrl, hmb⟩
+  /- round m574B: the re-choice keeps the activated reserved loans and the folds -/
+  obtain ⟨harl₁, hfc₁⟩ := Env.nodeWrite_arlFold_m574B hget hrQ hwQ rfl (le_of_eq rfl)
   exact fold_pass_reChoiceWalk_m484A hget hrr hpa hpin hcur hπ hrQ hwQ
     (Value.childAt_arlFuture_m424A a' τ_p₁ τ_c β τ_f τ'_f c) rfl rfl
-    (fun _ hb => by simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at hb) hch hΑ hτok
-    hstep₁ hrl₁ hmb₁
+    (fun _ hb => by simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at hb) hch hτok
+    hstep₁ hrl₁ hmb₁ harl₁ hfc₁
 
 /-! ### SYNC-F of an activated reserved BORROW -/
 
@@ -313,14 +321,16 @@ theorem Env.passSyncFB_leaf_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     NORM-good** (the twin of `Env.PassSyncShapeG_m484A`; no SYNC-A exists for a reserved borrow):
     the subject at `Q ++ loan :: (S ++ T)` below `ARB(a', τ_p, β, τ_f, v)` read at `Q` in a fold
     field, `S` a loan-spine chain of `v`, the node's index `NormIdxOK`, a new future `τ'_f` with
-    `&β mut (τ'_f | τ_p)` NORM-good. -/
+    `&β mut (τ'_f | τ_p)` NORM-good.
+    Round m565B (`reports/bc3-wB-m565.md`, X12-DR / PA5): the `NormIdxOK` clause on the node's index is
+    dropped; the walk tries Dead-Right before HID-BELOW-VIEW at its NORM leaf and records the
+    stale-index states it cannot dispatch as (L5) / (L6P) of `Env.PassChainLeftLSA_m481A`. -/
 def Env.PassSyncShapeGB_m484A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (Ω : Env)
     (root : Value) (π : Path) (a : Lifetime) : Prop :=
   ∃ (Q S T : PathElems) (a' : Option Lifetime) (τ_p : BC.Ty) (β : Option Lifetime)
     (τ_f τ'_f : BC.Ty) (v : Value) (m : Nat),
     π.projs = Q ++ .loan :: (S ++ T) ∧ Read root Q (.activatedResBorrow a' τ_p β τ_f v) ∧
     Env.ExitChainLSN_m468A m v S ∧
-    BC.NormIdxOK (Env.hctx Γ₀ Ω) a (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root Q) ∧
     (∀ y ∈ (BC.Ty.mutBorrow β τ'_f τ_p).lifetimes, ¬ BC.NormBad (Env.hctx Γ₀ Ω) a (some y)) ∧
     Env.PassSyncFBAt_m484A D Δ Γ₀ Ω root Q a' τ_p β τ_f τ'_f v
 
@@ -342,10 +352,11 @@ theorem fold_pass_syncShapeGB_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC
           Ω_n.PinnablePath α₀ π_b))) ∨
     (∃ (Ω₁ : Env) (root₁ : Value), Env.FoldPassStep D Δ Γ₀ A Ω Ω₁ ∧
       (∃ x₁, Ω₁.bindings[π_b.pos]? = some (.named x₁, root₁)) ∧
+      π_b.pos < Ω₁.curFrame.bindings.length ∧ Env.PassKeep4_m574B Ω Ω₁ ∧
       Env.PassChainLeftLSA_m481A D Δ Γ₀ Ω₁ root₁ π_b) ∨
     ∃ Ω₁, Env.FoldPassStep D Δ Γ₀ A Ω Ω₁ ∧
       Env.PassActFoldCont_m481A D Γ₀ Ω π_b ℓ α₀ a τ_p_0 τ_p w Ω₁ := by
-  obtain ⟨Q, S, T, a', τ_p₁, β, τ_f, τ'_f, v, m, hπ, hrQ, hch, hΑ, hτok, hF⟩ := hsh
+  obtain ⟨Q, S, T, a', τ_p₁, β, τ_f, τ'_f, v, m, hπ, hrQ, hch, hτok, hF⟩ := hsh
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ Γ₀ Ω := hcons ▸ hinv.core.wellFormedAndLive
   set i := π_b.pos
@@ -360,10 +371,12 @@ theorem fold_pass_syncShapeGB_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC
     change (Ω.update i out).rlTrueCount + root.rlTrueCount = Ω.rlTrueCount + out.rlTrueCount
       at henv
     omega
+  /- round m574B: the re-choice keeps the activated reserved loans and the folds -/
+  obtain ⟨harl₁, hfc₁⟩ := Env.nodeWrite_arlFold_m574B hget hrQ hwQ rfl (le_of_eq rfl)
   exact fold_pass_reChoiceWalk_m484A hget hrr hpa hpin hcur hπ hrQ hwQ
     (Value.childAt_arbFuture_m484A a' τ_p₁ β τ_f τ'_f v) rfl rfl
-    (fun _ hb => by simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at hb) hch hΑ hτok
-    hstep₁ hrl₁ hmb₁
+    (fun _ hb => by simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo] at hb) hch hτok
+    hstep₁ hrl₁ hmb₁ harl₁ hfc₁
 
 end BorrowCheck.LLBCA
 

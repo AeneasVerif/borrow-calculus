@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesIdx111At
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HidingShapesRider119
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ToBCRewrite363
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FFStep490
 
 @[expose] public section
 
@@ -224,7 +225,7 @@ theorem Env.nestedNode_wf_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     and `Env.FoldFieldRewrite.reorg`'s side conditions. The step is an `Env.FoldFieldRewrite`
     (its path is a `Value.LoanSpineAlong`, which crosses live reservations), a `Reorg` keeping
     `Env.RealState_m68D` and the relation; afterwards the binding's root is the write of `u` at
-    the node's path. -/
+    the node's path (round m493B: and the step's target is that binding update). -/
 theorem Env.realNestedRewriteWB_m104D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hs : Env.RealState_m68D D Δ Γ Ω)
     {i : Nat} {x : String} {root : Value} {Q₀ : PathElems} {T : String} {n : Nat}
@@ -254,7 +255,7 @@ theorem Env.realNestedRewriteWB_m104D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx
       Reorg D Δ Γ Ω Γ Ω' ∧ Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' ∧
       i < Ω'.curFrame.bindings.length ∧
       ∃ (root' : Value), Ω'.bindings[i]? = some (.named x, root') ∧
-        Write root (Q₀ ++ .field k :: Q) u root' := by
+        Write root (Q₀ ++ .field k :: Q) u root' ∧ Ω' = Ω.update i root' := by
   have hwf := hs.1
   have hhw := hs.2.1
   obtain ⟨f', hwP⟩ := read_write_exists hrN u
@@ -266,12 +267,12 @@ theorem Env.realNestedRewriteWB_m104D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx
       hsQ.loanSpine, hrN, hwP, hleaf, hxwf, hxal, hre _ hrep, rfl⟩
   have hre' := hFR.reorg hwf hhw hs.2.2.1 hs.2.2.2.1 hxr hanc
   obtain ⟨hr, hs', hrel⟩ := hFR.realStep_m68D hs hre' hkept
-  refine ⟨_, hFR, hr, hs', hrel, ?_, out, ?_, ?_⟩
+  refine ⟨_, hFR, hr, hs', hrel, ?_, out, ?_,
+    Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK, rfl⟩
   · rw [Env.curFrame_bindings_length_update]
     exact hcur
   · rw [Env.bindings_update Ω i out hget]
     simp [List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1]
-  · exact Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP) hwK
 
 /-- **A rewrite of a node of a current-frame folded field as a REAL step** (the generic form of
     `Env.realNestedRetarget_m69D`): the node `N` at the loan path `Q` of the field `k` of a folded
@@ -311,7 +312,7 @@ theorem Env.realNestedRewrite_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       Reorg D Δ Γ Ω Γ Ω' ∧ Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' ∧
       ∃ (root' : Value), Ω'.bindings[i]? = some (.named x, root') ∧
         Read root' (Q₀ ++ .field k :: Q) u := by
-  obtain ⟨Ω', hFR, hr, hs', hrel, -, root', hget', hw⟩ :=
+  obtain ⟨Ω', hFR, hr, hs', hrel, -, root', hget', hw, -⟩ :=
     Env.realNestedRewriteWB_m104D (b := false) hs hcur hget hQ₀ hrK hk hsQ hrN hleaf hxwf hxal hre
       hxr hanc hkept
   exact ⟨Ω', hFR, hr, hs', hrel, root', hget', hw.readback⟩
@@ -380,7 +381,8 @@ theorem Env.realNestedRetargetL_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     re-checks with `N`'s header replaced by the constructor application of the fields' views
     (`hre`; from Subtype-Adt-Struct's field premises, `N`'s own field typing and Subtype-Cons).
     Crate RTS: `N = w` inside `v : V<W(A₀; &∅ mut (B | B))>`; afterwards the descent passes the
-    constructed `w` by Subtype-Cons and finds the Dead-Right at the borrow (a row). -/
+    constructed `w` by Subtype-Cons and finds the Dead-Right at the borrow (a row). Round m493B:
+    also the located write and the step's target (the data `Env.stepFF_of_write_m493B` reads). -/
 theorem Env.realNestedUnfoldB_m104D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hs : Env.RealState_m68D D Δ Γ Ω)
     {i : Nat} {x : String} {root : Value} {Q₀ : PathElems} {T : String} {n : Nat}
@@ -412,20 +414,22 @@ theorem Env.realNestedUnfoldB_m104D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
         (.adt T₂ n₂ true none τs₂' ws [] none false) Ω Ω' ∧
       Reorg D Δ Γ Ω Γ Ω' ∧ Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' ∧
       ∃ (root' : Value), Ω'.bindings[i]? = some (.named x, root') ∧
-        Read root' (Q₀ ++ .field k :: Q) (.adt T₂ n₂ true none τs₂' ws [] none false) := by
+        Read root' (Q₀ ++ .field k :: Q) (.adt T₂ n₂ true none τs₂' ws [] none false) ∧
+        Write root (Q₀ ++ .field k :: Q) (.adt T₂ n₂ true none τs₂' ws [] none false) root' ∧
+        Ω' = Ω.update i root' := by
   obtain ⟨hnwf, halN⟩ := Env.nestedNodeL_wf_m104D hs hget hQ₀ hrK hk hsQ.loanSpine hrN
   obtain ⟨hxwf, hleaf⟩ := Value.foldedUnfold_m75D hnwf hex hlen hc hwτ hcf
   have hxal : (Value.adt T₂ n₂ true none τs₂' ws [] none false).AllValidLifetimes
       (Env.hctx Γ Ω) := by
     obtain ⟨-, -, -, h4, h5⟩ := halN
     exact ⟨h4, h5⟩
-  obtain ⟨Ω', hFR, hr, hs', hrel, -, root', hget', hw⟩ :=
+  obtain ⟨Ω', hFR, hr, hs', hrel, -, root', hget', hw, hΩ'⟩ :=
     Env.realNestedRewriteWB_m104D hs hcur hget hQ₀ hrK hk hsQ hrN hleaf hxwf hxal hre
       (fun hr => Value.read_sameFields_m75D hr)
       (fun {Γa} => ⟨fun h => by simpa [Value.AnchorsDead] using h,
         fun h => by simpa [Value.AnchorsContained] using h⟩)
       (fun r hr => by simpa [Value.resFalseLoans] using hr)
-  exact ⟨Ω', hFR, hr, hs', hrel, root', hget', hw.readback⟩
+  exact ⟨Ω', hFR, hr, hs', hrel, root', hget', hw.readback, hw, hΩ'⟩
 
 /-- **Adt-Struct at a nested fold, first step: the in-place unfold as a REAL step.** The folded
     structure value `N = T₂⟨αs₂, τs₂⟩{ws}` (constructor without existential lifetimes) at the loan
@@ -466,7 +470,9 @@ theorem Env.realNestedUnfold_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         (.adt T₂ n₂ true none τs₂' ws [] none false) Ω Ω' ∧
       Reorg D Δ Γ Ω Γ Ω' ∧ Env.RealState_m68D D Δ Γ Ω' ∧ Env.RealRel_m68D Ω Ω' ∧
       ∃ (root' : Value), Ω'.bindings[i]? = some (.named x, root') ∧
-        Read root' (Q₀ ++ .field k :: Q) (.adt T₂ n₂ true none τs₂' ws [] none false) :=
+        Read root' (Q₀ ++ .field k :: Q) (.adt T₂ n₂ true none τs₂' ws [] none false) ∧
+        Write root (Q₀ ++ .field k :: Q) (.adt T₂ n₂ true none τs₂' ws [] none false) root' ∧
+        Ω' = Ω.update i root' :=
   Env.realNestedUnfoldB_m104D (b := false) hs hcur hget hQ₀ hrK hk hsQ hrN hex hlen hc hwτ hcf hre
 
 /-- The unfold keeps the count of open mutable borrows (the fields are kept). -/
@@ -513,12 +519,16 @@ theorem Value.liveRes_forget_dead_m75D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α Α' 
     general; the producers in use (nested retarget, nested unfold) meet the side conditions. -/
 inductive Env.RealStepClass_m75D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
     Env → Env → Prop
-  | dr {Ω Ω' : Env} : Env.FoldDeadRightStep D Δ Γ Ω Ω' → Env.RealStepClass_m75D D Δ Γ Ω Ω'
-  | dres {Ω Ω' : Env} : Env.FoldResFlipStep D Δ Γ Ω Ω' → Env.RealStepClass_m75D D Δ Γ Ω Ω'
-  | arl {Ω Ω' : Env} : Env.FoldArlWrapStep D Δ Γ Ω Ω' → Env.RealStepClass_m75D D Δ Γ Ω Ω'
-  | wrapV {Ω Ω' : Env} : Env.FoldWrapVStep₀ D Δ Γ Ω Ω' → Env.RealStepClass_m75D D Δ Γ Ω Ω'
+  | dr {Ω Ω' : Env} : Env.FoldDeadRightStep D Δ Γ Ω Ω' →
+      (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω') → Env.RealStepClass_m75D D Δ Γ Ω Ω'
+  | dres {Ω Ω' : Env} : Env.FoldResFlipStep D Δ Γ Ω Ω' →
+      (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω') → Env.RealStepClass_m75D D Δ Γ Ω Ω'
+  | arl {Ω Ω' : Env} : Env.FoldArlWrapStep D Δ Γ Ω Ω' →
+      (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω') → Env.RealStepClass_m75D D Δ Γ Ω Ω'
+  | wrapV {Ω Ω' : Env} : Env.FoldWrapVStep₀ D Δ Γ Ω Ω' →
+      (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω') → Env.RealStepClass_m75D D Δ Γ Ω Ω'
   | wrapEC {Ω Ω' : Env} : Env.FoldWrapVStepEC_m72D (fun _ => True) D Δ Γ Ω Ω' →
-      Env.RealStepClass_m75D D Δ Γ Ω Ω'
+      (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω') → Env.RealStepClass_m75D D Δ Γ Ω Ω'
   | rewriteK {Ω Ω' : Env} {N u : Value} : Env.FoldFieldRewrite D Δ Γ N u Ω Ω' →
       (∀ {R : PathElems} {y : Value}, Read u R y →
         ((∀ ℓ a₀ a p0 p w, y ≠ .mutBorrow ℓ a₀ a p0 p w) ∧
@@ -528,7 +538,8 @@ inductive Env.RealStepClass_m75D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCt
           (N.AnchorsContained Γa → u.AnchorsContained Γa)) →
       N.ResKept u →
       /- round m119D: the rider (F‴ₕ across the step; every producer meets it) -/
-      Value.MbFoldBack_m119D N u → Env.RealStepClass_m75D D Δ Γ Ω Ω'
+      Value.MbFoldBack_m119D N u →
+      (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω') → Env.RealStepClass_m75D D Δ Γ Ω Ω'
   /-- Round m111C (plan item A2a of `reports/bc3-wC-m109.md`): a rewrite whose LLBCα subtyping
       `N ≤ u` is asked at the actual loan set only (`Env.FoldFieldRewriteAt_m109C`), with the side
       conditions of `rewriteK` except the one on the borrows of `u` (dropped in round m121D: the
@@ -544,7 +555,8 @@ inductive Env.RealStepClass_m75D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCt
       /- round m119D: the rider (F‴ₕ across the step; every producer meets it); relaxed in round
          m121D to `Value.MbFoldBackLe_m121D` (content typings transported, not equal); restricted
          in round m126D to the contexts F‴ₕ reads (`Value.MbFoldBackLeK_m126D`) -/
-      Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N u → Env.RealStepClass_m75D D Δ Γ Ω Ω'
+      Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N u →
+      (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω') → Env.RealStepClass_m75D D Δ Γ Ω Ω'
   /-- Round m375B (V1-R1, `reports/bc3-wI-m363.md`): a **toBC-preserving rewrite of a node at a
       current-frame folded-spine path** (`Env.ToBCRewriteAt_m363I`), with `rewriteAt`'s riders —
       the in-content rewrite of an ACTIVATED node (ARL / ARB, visible or in a fold field:
@@ -555,7 +567,8 @@ inductive Env.RealStepClass_m75D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCt
         (N.AnchorsDead Γa → u.AnchorsDead Γa) ∧
           (N.AnchorsContained Γa → u.AnchorsContained Γa)) →
       N.ResKept u →
-      Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N u → Env.RealStepClass_m75D D Δ Γ Ω Ω'
+      Value.MbFoldBackLeK_m126D D Δ (Env.hctx Γ Ω) N u →
+      (Env.FoldedFieldsAtEmpty D Δ Γ [] Ω → Env.StepFF_m490B D Δ Γ Ω Ω') → Env.RealStepClass_m75D D Δ Γ Ω Ω'
 
 /-- **Every restricted step class is a `Reorg` keeping `Env.RealState_m68D` and the relation**
     (the proved part of `Env.RealStepKeeps_m72D`, for all classes at once). -/
@@ -576,6 +589,27 @@ theorem Env.RealStepClass_m75D.realStep {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω'
       exact h.realStep hs (h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hanc) hkept
   | toBCRewrite h hanc hkept _ =>
       exact h.realStep hs (h.reorg hs.1 hs.2.2.1 hs.2.2.2.1 hanc) hkept
+
+/-- **R10.3 across a restricted step** (round m490B, R10.3 round I): every class step carries,
+    under R10.3, its R10.3 data (`Env.StepFF_m490B`: a fold-field rewrite re-checked at `∅`, or a
+    rewrite keeping the BC view), and keeps the hidden lifetimes and the anchors, hence `Γ^Ω`. -/
+theorem Env.RealStepClass_m75D.ff_m490B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hs : Env.RealState_m68D D Δ Γ Ω) (h : Env.RealStepClass_m75D D Δ Γ Ω Ω')
+    (hff : Env.FoldedFieldsAtEmpty D Δ Γ [] Ω) : Env.FoldedFieldsAtEmpty D Δ Γ [] Ω' := by
+  obtain ⟨-, -, hrel⟩ := h.realStep hs
+  have hW : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
+    Env.hctx_congr (fun a => by rw [hrel.2.1]) (fun q => by rw [hrel.2.2.1])
+  have hd : Env.StepFF_m490B D Δ Γ Ω Ω' := by
+    cases h with
+    | dr _ hF => exact hF hff
+    | dres _ hF => exact hF hff
+    | arl _ hF => exact hF hff
+    | wrapV _ hF => exact hF hff
+    | wrapEC _ hF => exact hF hff
+    | rewriteK _ _ _ _ _ hF => exact hF hff
+    | rewriteAt _ _ _ _ hF => exact hF hff
+    | toBCRewrite _ _ _ _ hF => exact hF hff
+  exact hd.ff hff hW
 
 /-! ## The whole EC `sim_inv` across a restricted rewrite -/
 

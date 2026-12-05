@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassAct435
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ExitActNUnfold477
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassWAcc
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassNorm
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassFFNorm574
 
 /-!
 # The fold pass's activated chain walk (round m481A)
@@ -142,7 +143,10 @@ theorem fold_pass_actWrapR_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
   exact ⟨Ω.update i out, ⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hancEq], hfr,
       fun _ _ _ hL _ _ _ =>
         (Env.FoldPassCarry.of_outFrames_eq hout hhid (fun q => by rw [hancEq])).toX hL,
-      .single_move h0 (.cur hout)⟩, hrk.rl_eq_m435A,
+      .single_move h0 (.cur hout),
+      .inl fun hff => hff.actContentWrite_m487A hget hrK hwK hs hc
+        (fun hcf => hcf.write_spine hP hwP (by simpa only [Value.FFAR] using hcf.read hrc))
+        (Env.hctx_congr (fun a => by rw [hhid]) fun q => by rw [hancEq])⟩, hrk.rl_eq_m435A,
     Env.openMbCount_update_lt hget (Write.openMbCount_wrap_lt hwAll hrAll hb' hvQ hR hbR hvR)⟩
 
 /-- **An (R) candidate on the subject's path is a step of the pass** (round m481A; current frame):
@@ -339,7 +343,11 @@ theorem fold_pass_actNorm_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
   refine ⟨Ω.update π_b.pos out, ⟨hreorg, hinv', htoE, hdvp', hhid, fun q => by rw [hancEq], hfr,
       fun _ _ _ hL _ _ _ =>
         (Env.FoldPassCarry.of_outFrames_eq hout hhid (fun q => by rw [hancEq])).toX hL,
-      .single_move h0 (.cur hout)⟩, by omega, Env.openMbCount_update_eq hget (by omega),
+      .single_move h0 (.cur hout),
+      .inl fun hff => hff.actContentWrite_m487A hget hrK hwK hs hc
+        (fun hcf => hcf.write_spine hP hwP (by simpa only [Value.FFAR] using hcf.read hrc))
+        (Env.hctx_congr (fun a => by rw [hhid]) fun q => by rw [hancEq])⟩,
+    by omega, Env.openMbCount_update_eq hget (by omega),
     ?_, ?_, ?_⟩
   · exact .base hl' (by rw [hπ]; exact hwAll.readback)
   · rintro ⟨x', v', hv', hvis⟩
@@ -528,7 +536,10 @@ theorem fold_pass_actUnfold_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.L
   exact ⟨⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hancEq], hfr,
     fun _ _ _ hL _ _ _ =>
       (Env.FoldPassCarry.of_outFrames_eq hout hhid (fun q => by rw [hancEq])).toX hL,
-    .single_move h0 (.cur hout)⟩, by omega, by omega⟩
+    .single_move h0 (.cur hout),
+    .inl fun hff => hff.actContentWrite_m487A hget hrK hwK hs hc
+      (fun hcf => hcf.write_spine hS hwP (hcf.read hrc).unfoldNode_m487A)
+      (Env.hctx_congr (fun a => by rw [hhid]) fun q => by rw [hancEq])⟩, by omega, by omega⟩
 
 /-! ### ActNRAISE as a pass step (P-RELAX in activated content), current frame -/
 
@@ -702,7 +713,7 @@ theorem fold_pass_actRelax_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
   exact ⟨⟨hreorg, hinv', hto, hdvp', hhid, fun q => by rw [hancEq], hfr,
     fun _ _ _ hL _ _ _ =>
       (Env.FoldPassCarry.of_outFrames_eq hout hhid (fun q => by rw [hancEq])).toX hL,
-    .single_move h0 (.cur hout)⟩, by omega, by omega⟩
+    .single_move h0 (.cur hout), Env.ffOrBS_m533B hinv'⟩, by omega, by omega⟩
 
 /-! ### The activated node judgement as pass candidates -/
 
@@ -961,8 +972,9 @@ theorem fold_pass_waccAct_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       judges a node `N` of the segment by Subtype-Bot / Dead-Right with no mutable borrow on `N`'s
       segment, `K` a one-constructor existential-free struct and no box on the segment;
     * (L3) `T ≠ []`: the chain ends at a node `X` above the subject, and the descent reaches `X`
-      or judges a node of `S` as in (L2) with no box on its segment to `X`. -/
-def Env.PassChainLeftLSA_m481A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+      or judges a node of `S` as in (L2) with no box on its segment to `X`.
+    Round m565B: this is the body of `Env.PassChainLeftLSA_m481A` before X12-DR. -/
+def Env.PassChainLeftLSA0_m565B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (root : Value) (π : Path) : Prop :=
   ∃ (Q S T : PathElems) (u c : Value) (τ_s : BC.Ty),
     π.projs = Q ++ .loan :: (S ++ T) ∧ Read root Q u ∧ root.PinAlong Q ∧ u.actStored = some τ_s ∧
@@ -1001,6 +1013,19 @@ def Env.PassChainLeftLSA_m481A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
               R₂ ++ T = Rm ++ R₃ ∧ N.SLPathFP Rm Pm ∧
               Read N Rm (.mutBorrow ℓc αc₀ αc τc_0 τc wc)) ∧
             ∀ P₂, N.SLPathFP R₂ P₂ → BC.PathElem.deref ∉ P₂)))
+
+/-- Proof-only (round m481A; round m565B, X12-DR): **the leftovers of the pass's activated chain
+    walk** — round m481A's (L2) / (L3) (`Env.PassChainLeftLSA0_m565B`), or, since the activated shapes
+    no longer ask the node's index to be good: (L5) HbvNF at the activated NORM leaf
+    (`Env.ActHbvNF_m565B` with `Hd` the live lifetimes of `Γ^Ω`: the node's index stale, the image
+    dead, the subject's view not forgettable) or (L6) HbvNF at the FOLD-level leaf after ActNRAISE
+    (`Env.FoldHbvNF_m565B`: the fold-level walk runs with the flag "the re-typed fold's index is
+    `NormIdxOK`", `fold_pass_chainLS_m476A`, `fold_pass_actFoldCont_m481A`). -/
+def Env.PassChainLeftLSA_m481A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
+    (root : Value) (π : Path) : Prop :=
+  Env.PassChainLeftLSA0_m565B D Δ Γ Ω root π ∨
+    Env.ActHbvNF_m565B D Δ Γ (· ∈ (Env.hctx Γ Ω).live) Ω root π ∨
+    Env.FoldHbvNF_m565B D Δ Γ (· ∈ (Env.hctx Γ Ω).live) Ω root π
 
 /-- **The pass's ActNUNFOLD from its data** (round m481A; `Env.actNestedUnfoldLSV_m477A` without
     (CF) and the no-fake-loan clause): the content's re-check against the stored type is
@@ -1042,10 +1067,12 @@ theorem Env.passActUnfoldLSV_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     loan-spine chain to the subject (`Env.ExitChainLSN_m468A`), with NORM-goodness at the fold (its
     index `NormIdxOK`, its header's lifetimes not `NormBad`) — the start of the pass's FOLD-level
     walk `fold_pass_chainLS_m476A`. Produced after an ActNRAISE (`fold_pass_actRelax_m481A`) of the
-    first fold below the activated node. -/
+    first fold below the activated node.
+    Round m565B: the `NormIdxOK` clause is dropped (the fold-level walk takes the index as a flag). -/
 def Env.PassActFoldCont_m481A (D : BC.DeclCtx) (Γ₀ : BC.LftCtx) (Ω : Env) (π_b : Path)
     (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value) (Ω₁ : Env) : Prop :=
   Ω₁.rlTrueCount = Ω.rlTrueCount ∧ Ω₁.openMbCount = Ω.openMbCount ∧
+  Ω₁.arlCount_m282B = Ω.arlCount_m282B ∧ Ω₁.foldCount_m533B ≤ Ω.foldCount_m533B ∧
   π_b.pos < Ω₁.curFrame.bindings.length ∧
   ∃ (x₁ : String) (root₁ : Value) (P S : PathElems) (k : Nat) (Tn : String) (n : Nat)
     (αs : List (Option Lifetime)) (θ : BC.Ty) (τs : List BC.Ty) (vs : List Value)
@@ -1056,7 +1083,6 @@ def Env.PassActFoldCont_m481A (D : BC.DeclCtx) (Γ₀ : BC.LftCtx) (Ω : Env) (�
     Read root₁ P (.adt Tn n false (some (αs, θ)) τs vs ηs none φ) ∧ vs[k]? = some f ∧
     Env.ExitChainLSN_m468A m f S ∧ D.HasTypeDecl Tn T_d ∧
     k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length ∧
-    BC.NormIdxOK (Env.hctx Γ₀ Ω₁) a (Value.alphaAt (Env.hctx Γ₀ Ω₁) ∅ root₁ P) ∧
     ∀ y ∈ (Value.adt Tn n false (some (αs, θ)) τs vs ηs none φ).toBC.lifetimes,
       ¬ BC.NormBad (Env.hctx Γ₀ Ω₁) a (some y)
 
@@ -1073,7 +1099,11 @@ def Env.PassActFoldCont_m481A (D : BC.DeclCtx) (Γ₀ : BC.LftCtx) (Ω : Env) (�
     (`fold_pass_actCandR_m481A`) or WRAP-K / WRAP-BOX (`Env.actWrapKCand_m477A`, then
     `fold_pass_actCandR_m481A`); at the leaf (`T = []`) `Env.actNormDataL_m473A` gives ActNORM
     (`fold_pass_actNorm_m481A`, NO full form asked) or a node judgement (WRAP-V / WRAP-MB, `M` being
-    a mutable borrow of the segment). -/
+    a mutable borrow of the segment).
+    Round m565B (X12-DR / PA5): the premise `NormIdxOK` at `u` is DROPPED; the leaf is
+    `Env.actNormDataLX_m565B` (its HbvNF is the leftover (L5), `Env.ActHbvNF_m565B`), and ActNRAISE
+    continues to the fold level whatever the index (`Env.PassActFoldCont_m481A` no longer asks it;
+    the fold-level HbvNF is (L6), `Env.FoldHbvNF_m565B`). -/
 theorem fold_pass_actChainAt_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     {A : Lifetime → Prop} {π_b : Path} {ℓ : LoanId} {α₀ a : Lifetime} {τ_p_0 τ_p : BC.Ty}
     {w : Value} {T : PathElems} (m : Nat) :
@@ -1085,7 +1115,6 @@ theorem fold_pass_actChainAt_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
       Ω.PinnablePath α₀ π_b →
       π_b.projs = Q ++ .loan :: (S ++ T) → Read root Q u → u.actStored = some τ_s →
       u.childAt .loan = some c →
-      BC.NormIdxOK (Env.hctx Γ₀ Ω) a (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root Q) →
       (∀ y ∈ τ_s.lifetimes, ¬ BC.NormBad (Env.hctx Γ₀ Ω) a (some y)) →
       (∃ Ω_n, Env.FoldPassStep D Δ Γ₀ A Ω Ω_n ∧ Ω_n.rlTrueCount = Ω.rlTrueCount ∧
         (Ω_n.openMbCount < Ω.openMbCount ∨ (Ω_n.openMbCount = Ω.openMbCount ∧
@@ -1093,12 +1122,13 @@ theorem fold_pass_actChainAt_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
           Ω_n.PinnablePath α₀ π_b))) ∨
       (∃ (Ω₁ : Env) (root₁ : Value), Env.FoldPassStep D Δ Γ₀ A Ω Ω₁ ∧
         Ω₁.bindings[π_b.pos]? = some (.named x, root₁) ∧
+        π_b.pos < Ω₁.curFrame.bindings.length ∧ Env.PassKeep4_m574B Ω Ω₁ ∧
         Env.PassChainLeftLSA_m481A D Δ Γ₀ Ω₁ root₁ π_b) ∨
       ∃ Ω₁, Env.FoldPassStep D Δ Γ₀ A Ω Ω₁ ∧
         Env.PassActFoldCont_m481A D Γ₀ Ω π_b ℓ α₀ a τ_p_0 τ_p w Ω₁ := by
   induction m using Nat.strong_induction_on with
   | _ m ih =>
-  intro c S hch Ω x root u Q τ_s hinv hdvp hcur hget hrr hpa hpin hπ hrK hs hc hΑ hτok
+  intro c S hch Ω x root u Q τ_s hinv hdvp hcur hget hrr hpa hpin hπ hrK hs hc hτok
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ Γ₀ Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hhw : Env.HiddenWf Γ₀ Ω := hcons ▸ hinv.hiddenWf
@@ -1120,17 +1150,18 @@ theorem fold_pass_actChainAt_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
     cases hc₁
     exact hcr
   /- stopping at the current state with a leftover -/
-  have hstop : Env.PassChainLeftLSA_m481A D Δ Γ₀ Ω root π_b →
+  have hstop : Env.PassChainLeftLSA0_m565B D Δ Γ₀ Ω root π_b →
       (∃ Ω_n, Env.FoldPassStep D Δ Γ₀ A Ω Ω_n ∧ Ω_n.rlTrueCount = Ω.rlTrueCount ∧
         (Ω_n.openMbCount < Ω.openMbCount ∨ (Ω_n.openMbCount = Ω.openMbCount ∧
           EnvRead Ω_n π_b (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) ∧ ¬ Ω_n.VisiblePath π_b ∧
           Ω_n.PinnablePath α₀ π_b))) ∨
       (∃ (Ω₁ : Env) (root₁ : Value), Env.FoldPassStep D Δ Γ₀ A Ω Ω₁ ∧
         Ω₁.bindings[π_b.pos]? = some (.named x, root₁) ∧
+        π_b.pos < Ω₁.curFrame.bindings.length ∧ Env.PassKeep4_m574B Ω Ω₁ ∧
         Env.PassChainLeftLSA_m481A D Δ Γ₀ Ω₁ root₁ π_b) ∨
       ∃ Ω₁, Env.FoldPassStep D Δ Γ₀ A Ω Ω₁ ∧
         Env.PassActFoldCont_m481A D Γ₀ Ω π_b ℓ α₀ a τ_p_0 τ_p w Ω₁ := fun h =>
-    .inr (.inl ⟨Ω, root, Env.FoldPassStep.refl_m435A hinv hdvp, hget, h⟩)
+    .inr (.inl ⟨Ω, root, Env.FoldPassStep.refl_m435A hinv hdvp, hget, hcur, .refl Ω, .inl h⟩)
   /- the candidate outcomes as steps with progress -/
   have hWVo : Env.ActWrapVAnyCand_m433A D Δ Γ₀ Ω root π_b.projs →
       ∃ Ω_n, Env.FoldPassStep D Δ Γ₀ A Ω Ω_n ∧ Ω_n.rlTrueCount = Ω.rlTrueCount ∧
@@ -1153,13 +1184,18 @@ theorem fold_pass_actChainAt_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
       cases T with
       | nil =>
           rw [List.append_nil] at hπ hrcM
-          rcases Env.actNormDataL_m473A (Hd := (· ∈ Γh.live)) hD hwfu hs hc hQ' hrcM
-              (fun γ hγ _ => hγ) (fun μ hμ γ hγ hγa hγμ => hΑ μ hμ ⟨γ, hγ, hγa, hγμ⟩)
-              (fun l hl γ hγ hγa hγl => hτok l hl ⟨γ, hγ, hγa, hγl⟩)
-              (fun γ hγ hle => BC.LftLiveOpt.not_le_none
-                (show BC.LftLiveOpt Γh (some γ) from hγ) hle) with
+          rcases Env.actNormDataLX_m565B (Hd := (· ∈ Γh.live)) hD hwfu hs hc hQ' hrcM
+              (fun γ hγ _ => hγ) (fun l hl γ hγ hγa hγl => hτok l hl ⟨γ, hγ, hγa, hγl⟩) with
             ⟨c', hwM, hre⟩ | ⟨P₁, P₂, u₁, t, Α', hP, hst, hj, hDt, hTt, hrb⟩ |
-              ⟨t, Α', hsh, hj, hrb⟩
+              ⟨t, Α', hsh, hj, hrb⟩ | hnf
+          rotate_left 3
+          · /- round m565B: HbvNF at the activated leaf, the node's index stale (L5) -/
+            have hst := hnf.stale (fun l hl γ hγ hγa hγl => hτok l hl ⟨γ, hγ, hγa, hγl⟩)
+              (fun γ hγ hle => BC.LftLiveOpt.not_le_none
+                (show BC.LftLiveOpt Γh (some γ) from hγ) hle)
+            exact .inr (.inl ⟨Ω, root, Env.FoldPassStep.refl_m435A hinv hdvp, hget, hcur, .refl Ω,
+              .inr (.inl ⟨Q, S, _, u, c, τ_s, ℓ, α₀, a, τ_p_0, τ_p, w, hπ, hrK, hpQ, hs, hc, hQ', hrr,
+                hst, hnf⟩)⟩)
           · -- ActNORM of `M` (no full form asked in the pass)
             obtain ⟨Ω', hstep, hrl, hmb, hrd, hnv, hpn⟩ := fold_pass_actNorm_m481A hinv hdvp hcur
               hget hrr hpa hpin hπ hrK hc ⟨τ_s, c', hs, hQ'.loanSpine, hwM, hre⟩
@@ -1289,32 +1325,32 @@ theorem fold_pass_actChainAt_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
         obtain ⟨hs', hc'⟩ := Value.actSet_stored_m477A (c' := c') hs
         have hch' : Env.ExitChainLSN_m468A m' c' (R ++ .field k :: S₀) :=
           hnext.unfoldMerge_m468A (hR.write_keep_m468A hwP) hwP.readback hf'
-        have hΑ₁ : BC.NormIdxOK (Env.hctx Γ₀ (Ω.update π_b.pos out)) a
-            (Value.alphaAt (Env.hctx Γ₀ (Ω.update π_b.pos out)) ∅ out Q) := by
-          rw [hΘ₁, Value.alphaAt_write_self hwK]
-          exact hΑ
         have hτok₁ : ∀ y ∈ τ_s.lifetimes,
             ¬ BC.NormBad (Env.hctx Γ₀ (Ω.update π_b.pos out)) a (some y) := by
           rw [hΘ₁]
           exact hτok
+        /- round m574B: the ActNUNFOLD keeps the activated reserved loans, lowers the folds -/
+        obtain ⟨harl₁, hfc₁⟩ := Env.unfoldWrite_arlFold_m574B hget hrN hw₁
         rcases ih m' (Nat.lt_succ_self m') hch' hstep₁.2.1 hstep₁.2.2.2.1 hcur₁ hget₁ hrr₁ hpa₁
-            hpin₁ hπ hwK.readback hs' hc' hΑ₁ hτok₁ with
-          ⟨Ω_n, hstep₂, hrl₂, hprog⟩ | ⟨Ω₂, root₂, hstep₂, hget₂, hleft⟩ |
-            ⟨Ω₂, hstep₂, hrl₂, hmb₂, hcont⟩
+            hpin₁ hπ hwK.readback hs' hc' hτok₁ with
+          ⟨Ω_n, hstep₂, hrl₂, hprog⟩ | ⟨Ω₂, root₂, hstep₂, hget₂, hcur₂, hk₂, hleft⟩ |
+            ⟨Ω₂, hstep₂, hrl₂, hmb₂, harl₂, hfc₂, hcont⟩
         · refine .inl ⟨Ω_n, hstep₁.trans hstep₂, by rw [hrl₂, hrl₁], ?_⟩
           rw [hmb₁] at hprog
           exact hprog
-        · exact .inr (.inl ⟨Ω₂, root₂, hstep₁.trans hstep₂, hget₂, hleft⟩)
-        · exact .inr (.inr ⟨Ω₂, hstep₁.trans hstep₂, hrl₂.trans hrl₁, hmb₂.trans hmb₁, hcont⟩)
+        · exact .inr (.inl ⟨Ω₂, root₂, hstep₁.trans hstep₂, hget₂, hcur₂,
+            Env.PassKeep4_m574B.trans ⟨hrl₁, hmb₁, harl₁, hfc₁.le⟩ hk₂, hleft⟩)
+        · exact .inr (.inr ⟨Ω₂, hstep₁.trans hstep₂, hrl₂.trans hrl₁, hmb₂.trans hmb₁,
+            harl₂.trans harl₁, hfc₂.trans hfc₁.le, hcont⟩)
       have hnot : ∀ T_d₂, D.HasTypeDecl T₁ T_d₂ → T_d₂.ctorExists n = [] →
           ¬ (Value.adt T₁ n false (some (αs, θ)) τs vs ηs none φ).WellFormed D Δ Γh
             (Value.alphaAtV_m476A Γh Α₀ c R) :=
         fun T_d₂ hT₂ hex₂ hw => hNU ⟨⟨T_d₂, hT₂, hex₂⟩, hw⟩
       /- the tracked descent of the stored typing to the fold -/
       rcases Value.actDescTr_of_wf_m470I hD hwfu hs hc hR hK with
-        ⟨t, Β, hsub, hDt, hTt, hB, hSL, hr⟩ | ⟨P₁, P₂, u₁, t, Β, hP, hst, hj, hDt, hTt, -, -, hrb⟩
+        ⟨t, Β, hsub, hDt, hTt, hB, -, hr⟩ | ⟨P₁, P₂, u₁, t, Β, hP, hst, hj, hDt, hTt, -, -, hrb⟩
       · /- the descent reaches the fold `K` -/
-        have hleftR : Env.PassChainLeftLSA_m481A D Δ Γ₀ Ω root π_b :=
+        have hleftR : Env.PassChainLeftLSA0_m565B D Δ Γ₀ Ω root π_b :=
           ⟨Q, R ++ .field k :: S₀, T, u, c, τ_s, hπ, hrK, hpQ, hs, hc,
             .inl ⟨R, S₀, R', k, T₁, n, αs, θ, τs, vs, ηs, φ, rfl, hR, hK, hnot,
               .inl ⟨t, Β, hsub, hTt⟩⟩⟩
@@ -1416,37 +1452,6 @@ theorem fold_pass_actChainAt_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
           rw [hget₁] at hg
           cases hg
           exact Value.PinnableAlong.pinAlong hrr₁ hpp hpa.var_not_mem
-        /- the index at `K'`: safe along the loan spine `R` (the descent's `SrcSLB`) -/
-        have hΑK : BC.NormIdxOK Γh a (Value.alphaAt Γh Α₀ c R) := by
-          refine Value.SLPathFP.alphaAt_normIdxOK hR (fun P₁ P₂ α σ₂ hPe hr' => ?_) hΑ
-          rcases hSL P₁ P₂ α σ₂ hPe (by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hr') with
-            hd | ⟨y, hxy, hy | hy⟩
-          · rintro ⟨γ, hγ, -, hγα⟩
-            obtain ⟨z, hz, hzl⟩ := BC.LftLiveOpt.iff_exists.mp
-              (BC.LftLiveOpt.of_le (show BC.LftLiveOpt Γh (some γ) from hγ) hγα)
-            rcases hd with ⟨hz', hn⟩ | hn
-            · cases hz.symm.trans hz'
-              exact hn hzl
-            · cases hz.symm.trans hn
-          · exact fun hbad => hΑ y hy (hbad.mono_foldPassL hxy)
-          · cases y with
-            | none => exact fun hbad => BC.NormBad.not_none (hbad.mono_foldPassL hxy)
-            | some z => exact fun hbad => hτok z (hy z rfl) (hbad.mono_foldPassL hxy)
-        have hαu : Value.alphaAt Γh Α₀ u (.loan :: R) = Value.alphaAt Γh Α₀ c R := by
-          cases u with
-          | activatedResBorrow =>
-              simp only [Value.childAt, Option.some.injEq] at hc
-              subst hc
-              simp only [Value.alphaAt]
-          | activatedResLoan =>
-              simp only [Value.childAt, Option.some.injEq] at hc
-              subst hc
-              simp only [Value.alphaAt]
-          | _ => simp [Value.actStored] at hs
-        have hΑ₁ : BC.NormIdxOK (Env.hctx Γ₀ (Ω.update π_b.pos out)) a
-            (Value.alphaAt (Env.hctx Γ₀ (Ω.update π_b.pos out)) ∅ out (Q ++ .loan :: R)) := by
-          rw [hΘ₁, Value.alphaAt_write_self hw₁, Value.alphaAt_append hrK, hαu]
-          exact hΑK
         /- the field index at the relaxed header -/
         have hwfKi := Value.WellFormed.read_at_spine hK hwfc
           (Value.LoanSpineAlong.foldedSpine R hR.loanSpine)
@@ -1457,9 +1462,11 @@ theorem fold_pass_actChainAt_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
         have hk₁ : k < (T_d₁.fieldTypesExists n αs₂ τs₂ (ηs.map some)).length := by
           have hkK : k < (T_d₁.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hkv₁
           simpa only [BC.TypeDecl.fieldTypesExists_eq_substDecl, List.length_map] using hkK
-        refine .inr (.inr ⟨Ω.update π_b.pos out, hstep₁, hrl₁, hmb₁, hcur₁, x, out,
+        /- round m574B: the ActNRAISE is a header re-choice (activated reserved loans, folds kept) -/
+        obtain ⟨harl₁, hfc₁⟩ := Env.nodeWrite_arlFold_m574B hget hrN hw₁ rfl (le_of_eq rfl)
+        refine .inr (.inr ⟨Ω.update π_b.pos out, hstep₁, hrl₁, hmb₁, harl₁, hfc₁, hcur₁, x, out,
           Q ++ .loan :: R, S₀, k, T₁, n, αs₂, θ, τs₂, vs, ηs, φ, T_d₁, f', m', hget₁, hrr₁, hpa₁,
-          hpin₁, hπN', hw₁.readback, hf', hnext, hT₁, hk₁, hΑ₁, ?_⟩)
+          hpin₁, hπN', hw₁.readback, hf', hnext, hT₁, hk₁, ?_⟩)
         rw [hΘ₁, hK'to]
         exact hgood
       · obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hR.split_fwv hP
@@ -1521,6 +1528,7 @@ theorem fold_pass_actChainShape_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
           Ω_n.PinnablePath α₀ π_b))) ∨
     (∃ (Ω₁ : Env) (root₁ : Value), Env.FoldPassStep D Δ (hideBase Γ γs) A Ω Ω₁ ∧
       (∃ x₁, Ω₁.bindings[π_b.pos]? = some (.named x₁, root₁)) ∧
+      π_b.pos < Ω₁.curFrame.bindings.length ∧ Env.PassKeep4_m574B Ω Ω₁ ∧
       Env.PassChainLeftLSA_m481A D Δ (hideBase Γ γs) Ω₁ root₁ π_b) ∨
     ∃ a Ω₁, α = some a ∧ Env.FoldPassStep D Δ (hideBase Γ γs) A Ω Ω₁ ∧
       Env.PassActFoldCont_m481A D (hideBase Γ γs) Ω π_b ℓ α₀ a τ_p_0 τ_p w Ω₁ := by
@@ -1548,21 +1556,17 @@ theorem fold_pass_actChainShape_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       exact hyγ hγ'
     · cases hy'
       exact hhw.not_live y hh' (hh.base_live.mpr hyΓ)
-  obtain ⟨r', u', hvr', hKr', hs', halpha, hlr'⟩ :=
+  obtain ⟨r', u', hvr', hKr', hs', -, hlr'⟩ :=
     fold_pass_waccAct_m481A hh hinv hval hacc₀ hget hcur hrr hnU hπ hrK hs hvis
-  have hΑ : BC.NormIdxOK (Env.hctx (hideBase Γ γs) Ω) a
-      (Value.alphaAt (Env.hctx (hideBase Γ γs) Ω) ∅ root Q) := by
-    rw [← halpha]
-    exact Value.alphaAt_normIdxOK_visible hlive Q hvr' hlr' BC.NormIdxOK.empty
   have hτok : ∀ y ∈ τ_s.lifetimes, ¬ BC.NormBad (Env.hctx (hideBase Γ γs) Ω) a (some y) :=
     fun y hy => hlive y (hlr' y (Read.toBC_lifetimes_subset hKr' hvr'
       (Value.actStored_lifetimes_m473A hs' hy)))
   rcases fold_pass_actChainAt_m481A (A := A) m hch hinv hdvp hcur hget hrr hpa hpin hπ hrK hs hc
-      hΑ hτok with ⟨Ω_n, hstep, hrl, hlt | ⟨hmb, hrd, hnv, hpn⟩⟩ |
-        ⟨Ω₁, root₁, hstep, hget₁, hleft⟩ | ⟨Ω₁, hstep, hcont⟩
+      hτok with ⟨Ω_n, hstep, hrl, hlt | ⟨hmb, hrd, hnv, hpn⟩⟩ |
+        ⟨Ω₁, root₁, hstep, hget₁, hcur₁, hk₁, hleft⟩ | ⟨Ω₁, hstep, hcont⟩
   · exact .inl ⟨Ω_n, hstep, hrl, .inl hlt⟩
   · exact .inl ⟨Ω_n, hstep, hrl, .inr ⟨hmb, τ_p, w, hrd, hnv, hpn⟩⟩
-  · exact .inr (.inl ⟨Ω₁, root₁, hstep, ⟨x, hget₁⟩, hleft⟩)
+  · exact .inr (.inl ⟨Ω₁, root₁, hstep, ⟨x, hget₁⟩, hcur₁, hk₁, hleft⟩)
   · exact .inr (.inr ⟨a, Ω₁, rfl, hstep, hcont⟩)
 
 /-- Proof-only (round m481A, item (3) of `reports/bc3-wA-m481.md`): **the pass's activated chain
@@ -1571,13 +1575,15 @@ theorem fold_pass_actChainShape_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     fold — fold → ARL — or below another activated node — ARL → ARL), `S` a loan-spine chain of
     its content, `u`'s index `NormIdxOK` and no lifetime of its stored type `NormBad` for `a`. The
     visible top of `fold_pass_actChainShape_m481A` gets this goodness from W-ACC; here it is
-    given. -/
+    given.
+    Round m565B (`reports/bc3-wB-m565.md`, X12-DR / PA5): the `NormIdxOK` clause on the node's index is
+    dropped; the walk tries Dead-Right before HID-BELOW-VIEW at its NORM leaf and records the
+    stale-index states it cannot dispatch as (L5) / (L6P) of `Env.PassChainLeftLSA_m481A`. -/
 def Env.PassActShapeG_m481A (Γ₀ : BC.LftCtx) (Ω : Env) (root : Value) (π : Path) (a : Lifetime) :
     Prop :=
   ∃ (Q S T : PathElems) (u c : Value) (τ_s : BC.Ty) (m : Nat),
     π.projs = Q ++ .loan :: (S ++ T) ∧ Read root Q u ∧ u.actStored = some τ_s ∧
     u.childAt .loan = some c ∧ Env.ExitChainLSN_m468A m c S ∧
-    BC.NormIdxOK (Env.hctx Γ₀ Ω) a (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root Q) ∧
     ∀ y ∈ τ_s.lifetimes, ¬ BC.NormBad (Env.hctx Γ₀ Ω) a (some y)
 
 /-- **The activated chain at any activated node with NORM-goodness is a step of the pass, or a
@@ -1598,16 +1604,17 @@ theorem fold_pass_actChainShapeG_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ :
           Ω_n.PinnablePath α₀ π_b))) ∨
     (∃ (Ω₁ : Env) (root₁ : Value), Env.FoldPassStep D Δ Γ₀ A Ω Ω₁ ∧
       (∃ x₁, Ω₁.bindings[π_b.pos]? = some (.named x₁, root₁)) ∧
+      π_b.pos < Ω₁.curFrame.bindings.length ∧ Env.PassKeep4_m574B Ω Ω₁ ∧
       Env.PassChainLeftLSA_m481A D Δ Γ₀ Ω₁ root₁ π_b) ∨
     ∃ Ω₁, Env.FoldPassStep D Δ Γ₀ A Ω Ω₁ ∧
       Env.PassActFoldCont_m481A D Γ₀ Ω π_b ℓ α₀ a τ_p_0 τ_p w Ω₁ := by
-  obtain ⟨Q, S, T, u, c, τ_s, m, hπ, hrK, hs, hc, hch, hΑ, hτok⟩ := hsh
+  obtain ⟨Q, S, T, u, c, τ_s, m, hπ, hrK, hs, hc, hch, hτok⟩ := hsh
   rcases fold_pass_actChainAt_m481A (A := A) m hch hinv hdvp hcur hget hrr hpa hpin hπ hrK hs hc
-      hΑ hτok with ⟨Ω_n, hstep, hrl, hlt | ⟨hmb, hrd, hnv, hpn⟩⟩ |
-        ⟨Ω₁, root₁, hstep, hget₁, hleft⟩ | ⟨Ω₁, hstep, hcont⟩
+      hτok with ⟨Ω_n, hstep, hrl, hlt | ⟨hmb, hrd, hnv, hpn⟩⟩ |
+        ⟨Ω₁, root₁, hstep, hget₁, hcur₁, hk₁, hleft⟩ | ⟨Ω₁, hstep, hcont⟩
   · exact .inl ⟨Ω_n, hstep, hrl, .inl hlt⟩
   · exact .inl ⟨Ω_n, hstep, hrl, .inr ⟨hmb, τ_p, w, hrd, hnv, hpn⟩⟩
-  · exact .inr (.inl ⟨Ω₁, root₁, hstep, ⟨x, hget₁⟩, hleft⟩)
+  · exact .inr (.inl ⟨Ω₁, root₁, hstep, ⟨x, hget₁⟩, hcur₁, hk₁, hleft⟩)
   · exact .inr (.inr ⟨Ω₁, hstep, hcont⟩)
 
 end BorrowCheck.LLBCA

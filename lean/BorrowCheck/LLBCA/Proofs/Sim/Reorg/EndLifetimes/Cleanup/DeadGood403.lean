@@ -292,6 +292,47 @@ theorem Value.deadNode_R_or_DR_m409B {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.Lf
     exact absurd (hst.prefix_structHead hst₂) hnh
   · exact .inr (.inr hdr)
 
+/-- **`Value.deadNode_R_or_DR_m409B` at any index** (round m497B, P5a / CT-5): the field typed at
+    the index `Α` (the fold's LLBCα index), the trigger's content compared at `∅` (`hflt`); the
+    Dead-Right crossings are tracked at `Α`. -/
+theorem Value.deadNode_R_or_DRA_m497B {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
+    {Α : BC.LftSet} {F : BC.Ty} {fv : Value} {R : PathElems} {ℓ : LoanId} {α₀ a : Lifetime}
+    {τ_p_0 τ_p : BC.Ty} {w : Value} {β : Option Lifetime} {P C : BC.Ty}
+    (hgF : BC.Ty.DeadGood_m256A D Δ.toBC G F)
+    (hfw : fv.toBC.WellFormed D Δ.toBC)
+    (hsub : BC.SubtypeTF D Δ.toBC G Α fv.toBC F)
+    (hflt : BC.LftSet.filterLe G (some a) (BC.Ty.alphaS G Α fv.toBC (PathElems.toBCS R)) = ∅)
+    (hR : fv.StructAlong R) (hrM : Read fv R (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
+    (hst : BC.Ty.StructAt F (PathElems.toBCS R) (.mutBorrow (BC.LftVar.ofOpt β) P C))
+    (hβ : BC.LftDead G β) :
+    HasType D Δ G ∅ w τ_p ∨
+      BC.SubtypeTF.DeadRightAlong D Δ.toBC G Α fv.toBC F (PathElems.toBCS R ++ [.deref]) ∨
+      BC.SubtypeTF.DeadRightAlong D Δ.toBC G Α fv.toBC F (PathElems.toBCS R) := by
+  have hgood : BC.Subtype D Δ.toBC G ∅ C P :=
+    hgF.apply (BC.Ty.StructAt.gpath_m409B hst) hβ
+  have hσ : BC.Ty.StructAt fv.toBC (PathElems.toBCS R)
+      (Value.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w).toBC :=
+    Read.structAt_toBC hrM hR
+  rcases BC.SubtypeTF.structPath_inv hσ hfw hsub with
+    ⟨τu, hstu, -, -⟩ | ⟨Q₁, e, Q₂, τ₂, hQe, hst₂, hnh⟩ | hdr
+  · by_cases hcong : BC.LftGe G (some a) β ∧ BC.SubtypeTF D Δ.toBC G ∅ P τ_p ∧
+        BC.SubtypeTF D Δ.toBC G
+          (BC.LftSet.filterLe G (some a) (BC.Ty.alphaS G Α fv.toBC (PathElems.toBCS R)))
+          w.toBC C ∧
+        P.WellFormed D Δ.toBC
+    · left
+      obtain ⟨-, hp, hc, -⟩ := hcong
+      rw [hflt] at hc
+      exact BC.Subtype.trans (BC.Subtype.trans hc.toSubtype hgood) hp.toSubtype
+    · right
+      left
+      exact ⟨PathElems.toBCS R, [], some a, β, τ_p, w.toBC, P, C, rfl,
+        by simpa only [Value.toBC] using hσ, by simpa only [BC.LftVar.monadLift_eq_ofOpt] using hst,
+        ⟨hβ, hcong⟩⟩
+  · rw [hQe] at hst
+    exact absurd (hst.prefix_structHead hst₂) hnh
+  · exact .inr (.inr hdr)
+
 /-- Proof-only (round m409B): **the dead-node case of a walk trigger** at the path `W` of `root`:
     `W` enters a field `k` of a fold (of any depth: `Q` is a folded spine) and reaches the trigger
     from the field by a structural path `R`; the field's declared type reads, at `R`, a mutable-borrow
@@ -299,9 +340,11 @@ theorem Value.deadNode_R_or_DR_m409B {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.Lf
     loan above it). The KNF shape (`reports/bc3-wB-m396.md` cp. 3) is in this class. Under DEAD-GOOD
     at the root (`Env.DeadGoodW_m403I` with an endable entry root) the dispatch refutes it with the
     walk's other tests (`Env.trigDeadNode_false_m409B`); row `candidateT_m206C` takes the rest
-    (`hdn`). -/
-def Env.TrigDeadNode_m409B (D : BC.DeclCtx) (G : BC.LftCtx) (root : Value) (W : PathElems) :
-    Prop :=
+    (`hdn`). Round m497B (P5a, CT-5 of `reports/bc3-wI-m495.md`): the field's LLBCα index need not be
+    empty, only free of the hidden lifetimes `hid` (then the trigger's content is still compared at
+    `∅`, `BC.LftSet.filterLe_sel_m495I`, and `Value.deadNode_R_or_DRA_m497B` runs at the index). -/
+def Env.TrigDeadNode_m409B (D : BC.DeclCtx) (G : BC.LftCtx) (hid : List Lifetime) (root : Value)
+    (W : PathElems) : Prop :=
   ∃ (Q : PathElems) (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Ty)
     (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (φ : Bool) (k : Nat)
     (_ : k < vs.length) (R : PathElems) (T_d : BC.TypeDecl) (F : BC.Ty) (β : Option Lifetime)
@@ -309,7 +352,7 @@ def Env.TrigDeadNode_m409B (D : BC.DeclCtx) (G : BC.LftCtx) (root : Value) (W : 
     W = Q ++ .field k :: R ∧ root.FoldedSpineAlong Q ∧
     Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) ∧ D.HasTypeDecl T T_d ∧
     (T_d.fieldTypesExists n αs τs (ηs.map some))[k]? = some F ∧
-    Value.alphaAt G ∅ root Q = ∅ ∧ vs[k].StructAlong R ∧
+    (∀ η, some η ∈ Value.alphaAt G ∅ root Q → η ∉ hid) ∧ vs[k].StructAlong R ∧
     BC.Ty.StructAt F (PathElems.toBCS R) (.mutBorrow (BC.LftVar.ofOpt β) P C) ∧ BC.LftDead G β
 
 /-- Proof-only (round m409B): **the forgotten-above case of a walk trigger** at the path `W` of
@@ -318,16 +361,17 @@ def Env.TrigDeadNode_m409B (D : BC.DeclCtx) (G : BC.LftCtx) (root : Value) (W : 
     trigger itself when `R' = []`), and the field is typed at the empty index. The dispatch takes a
     DEAD-RIGHT-F there (`Env.progress_trigBotAbove_m409B`: Subtype-Bot's premises at the stop, the
     first mutable borrow below it rewritten into a dead borrow, ESC-WRAP's
-    `Env.progress_forgStop_m404B`); row `candidateT_m206C` takes its negation (`hnB`). -/
-def Env.TrigBotAbove_m409B (D : BC.DeclCtx) (G : BC.LftCtx) (root : Value) (W : PathElems) :
+    `Env.progress_forgStop_m404B`); row `candidateT_m206C` takes its negation (`hnB`). Round m497B
+    (P5a, CT-5): the field is typed at ANY index (was: the empty one; ESC-WRAP's step takes the
+    stop's own index, so no index conjunct is needed). -/
+def Env.TrigBotAbove_m409B (D : BC.DeclCtx) (root : Value) (W : PathElems) :
     Prop :=
   ∃ (Q : PathElems) (T : String) (n : Nat) (αs : List (Option Lifetime)) (θ₀ : BC.Ty)
     (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime) (φ : Bool) (k : Nat)
     (_ : k < vs.length) (R₀ R' : PathElems) (T_d : BC.TypeDecl) (F τ_b : BC.Ty),
     W = Q ++ .field k :: (R₀ ++ R') ∧ root.FoldedSpineAlong Q ∧
     Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs none φ) ∧ D.HasTypeDecl T T_d ∧
-    (T_d.fieldTypesExists n αs τs (ηs.map some))[k]? = some F ∧
-    Value.alphaAt G ∅ root Q = ∅ ∧ vs[k].StructAlong (R₀ ++ R') ∧
+    (T_d.fieldTypesExists n αs τs (ηs.map some))[k]? = some F ∧ vs[k].StructAlong (R₀ ++ R') ∧
     BC.Ty.StructAt F (PathElems.toBCS R₀) (.bot τ_b)
 
 /-- A structural path crosses no loan (round m409B). -/

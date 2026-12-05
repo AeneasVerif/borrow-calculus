@@ -2411,7 +2411,7 @@ private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
         obtain ⟨Q, rfl, ho'⟩ := ho.ifThenElse_inner (by simp)
         exact lift (h.borrowEdgeOrigin hus (.mutBorrow ho' hi))
 
-private theorem Value.endTransform_write {Δ : TyVarCtx}
+theorem Value.endTransform_write {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target old new : Value} {P : PathElems}
     (hD : D.WellFormed)

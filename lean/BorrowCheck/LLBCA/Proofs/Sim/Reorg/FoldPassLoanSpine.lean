@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassInvisible
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldLoanSpineCore250
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.FoldPassFF529d
 
 /-!
 # #15 (b′-deep), the loan-spine case: the invisible fold reached through loans (proof layer)
@@ -162,7 +163,9 @@ theorem fold_pass_relax_level_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
       Read out (P ++ .field k₀ :: R) (.adt T n false (some (αs', θ)) τs' vs ηs none φ) ∧
       Value.alphaAt (Env.hctx Γ₀ Ω) ∅ out (P ++ .field k₀ :: R) =
         Value.alphaAt (Env.hctx Γ₀ Ω) (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root P) vs₀[k₀] R ∧
-      BC.NormIdxOK (Env.hctx Γ₀ Ω) a (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ out (P ++ .field k₀ :: R)) := by
+      BC.NormIdxOK (Env.hctx Γ₀ Ω) a (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ out (P ++ .field k₀ :: R)) ∧
+      ((∀ T_d, D.HasTypeDecl T T_d → T_d.NonStruct_m529B) →
+        Env.RelaxStepGood_m529B D Δ Γ₀ π_b Ω (Ω.update π_b.pos out)) := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ Γ₀ Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
@@ -228,18 +231,31 @@ theorem fold_pass_relax_level_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
   have hlive' : ∀ a ∈ αs', BC.LftValid Γh a := by
     intro a' ha'
     exact BC.LftValidV_ofOpt.mp (hα'v _ (List.mem_map_of_mem ha'))
-  have hrelax : Env.RelaxStepAtDepthF D Δ Γ₀ π_b.pos Ω (Ω.update π_b.pos out) := by
-    refine ⟨x, root, out, P, T₀, n₀, αs₀, θ₀, τs₀, vs₀, ηs₀, none, φ₀, k₀, hk₀, R, T, n, αs, αs',
+  have hcwfK : (Value.adt T n false (some (αs, θ)) τs vs ηs none φ).WellFormed D Δ Γh
+      (Value.alphaAt Γh (Value.alphaAt Γh ∅ root P) vs₀[k₀] R) := by
+    have h := hwfK
+    rw [Value.alphaAt_append hK₀] at h
+    simpa only [Value.alphaAt, List.getElem?_eq_getElem hk₀] using h
+  have hreK : ∀ T_d', D.HasTypeDecl T₀ T_d' →
+      ∀ (hk' : k₀ < (T_d'.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some)).length),
+        BC.Subtype D Δ.toBC (Γh.killOpt none) (Value.alphaAt Γh ∅ root P) f₀'.toBC
+          (T_d'.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] := by
+    intro T_d' hT' hk'
+    cases hT'.unique hT₀
+    have hrep := hR.write_toBC hK hwP
+    rw [hkill]
+    exact (hcg.replace hrep (.refl rfl)).toSubtype
+  have hrelax : Env.RelaxStepAtDepthF D Δ Γ₀ π_b.pos Ω (Ω.update π_b.pos out) :=
+    ⟨x, root, out, P, T₀, n₀, αs₀, θ₀, τs₀, vs₀, ηs₀, none, φ₀, k₀, hk₀, R, T, n, αs, αs',
       θ, τs, τs', vs, ηs, φ, T_d, f₀', hget, hspK₀, hK₀, hwK, hwfK₀,
       hR.loanSpine, hK, hwP, hT, hdata, hlive', hτ'v,
-      fun h => absurd h (Nat.not_le.mpr hcur), ?_, ?_, rfl⟩
-    · rw [Value.alphaAt_append hK₀] at hwfK
-      simpa only [Value.alphaAt, List.getElem?_eq_getElem hk₀] using hwfK
-    · intro T_d' hT' hk'
-      cases hT'.unique hT₀
-      have hrep := hR.write_toBC hK hwP
-      rw [hkill]
-      exact (hcg.replace hrep (.refl rfl)).toSubtype
+      fun h => absurd h (Nat.not_le.mpr hcur), hcwfK, hreK, rfl⟩
+  /- round m529B: the data of a carried P-RELAX (`Env.RelaxStepGood_m529B`) -/
+  have hgood : (∀ T_d, D.HasTypeDecl T T_d → T_d.NonStruct_m529B) →
+      Env.RelaxStepGood_m529B D Δ Γ₀ π_b Ω (Ω.update π_b.pos out) := fun hns =>
+    ⟨x, root, out, P, T₀, n₀, αs₀, θ₀, τs₀, vs₀, ηs₀, none, φ₀, k₀, hk₀, R, .field k :: Q, R', T,
+      n, αs, αs', θ, τs, τs', vs, ηs, φ, T_d, f₀', hget, hspK₀, hK₀, hwK, hR, hP, hK, hwP, hT,
+      hns T_d hT, hdata, hcwfK, hreK, rfl⟩
   obtain ⟨-, -, -, hhid₁, hanc₁⟩ := (hrelax.toLeaf hD).simInvariant_cur hinv hcur
   obtain ⟨-, hchain⟩ := Env.FoldPassCarry.hctx_chain_eq (Γ₀ := Γ₀) hhid₁ (fun q => by rw [hanc₁])
   have hget₁ : (Ω.update π_b.pos out).bindings[π_b.pos]? = some (.named x, out) := by
@@ -292,7 +308,7 @@ theorem fold_pass_relax_level_of {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
         refine hτok y (ht.lifetimes_subset ?_) hbβ
         simp only [BC.Ty.lifetimes]
         exact Finset.mem_union_left _ BC.mem_freeLifetimes_some
-  refine ⟨out, hrelax, hget₁, hrr₁, hpa₁, hpin₁, hwAll.readback, hidx, ?_⟩
+  refine ⟨out, hrelax, hget₁, hrr₁, hpa₁, hpin₁, hwAll.readback, hidx, ?_, hgood⟩
   rw [hidx]
   exact hR.alphaAt_normIdxOK hsl hΑ
 
@@ -331,7 +347,8 @@ theorem fold_pass_relax_level {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
       Read out (P ++ .field k₀ :: R) (.adt T n false (some (αs', θ)) τs' vs ηs none φ) ∧
       Value.alphaAt (Env.hctx Γ₀ Ω) ∅ out (P ++ .field k₀ :: R) =
         Value.alphaAt (Env.hctx Γ₀ Ω) (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root P) vs₀[k₀] R ∧
-      BC.NormIdxOK (Env.hctx Γ₀ Ω) a (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ out (P ++ .field k₀ :: R)) := by
+      BC.NormIdxOK (Env.hctx Γ₀ Ω) a (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ out (P ++ .field k₀ :: R)) ∧
+      Env.RelaxStepGood_m529B D Δ Γ₀ π_b Ω (Ω.update π_b.pos out) := by
   have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hwf : Env.WellFormedAndLive D Δ Γ₀ Ω := hcons ▸ hinv.core.wellFormedAndLive
   have hD : D.WellFormed := hwf.declsWf
@@ -348,8 +365,9 @@ theorem fold_pass_relax_level {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
   have htf := hty.toTransFree hD hwfσ
   rw [hkill] at htf
   rcases BC.SubtypeTF.loanPath_inv_FP (hR.read_toBC hK) hwfσ htf hst' with ⟨Α', hcg⟩ | h
-  · exact fold_pass_relax_level_of hinv hcur hget hrr hpa hpin hP hK₀ hk₀ hR hK hT₀ hk₀' hcg
-      (.inl hns) hτok hΑ
+  · obtain ⟨out, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := fold_pass_relax_level_of hinv hcur hget hrr
+      hpa hpin hP hK₀ hk₀ hR hK hT₀ hk₀' hcg (.inl hns) hτok hΑ
+    exact ⟨out, h1, h2, h3, h4, h5, h6, h7, h8, h9 hns⟩
   · exact absurd h hnos
 
 /-- Proof-only: **the chain of invisible folds below a folded value's field** (#15 (b′-deep)):

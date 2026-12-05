@@ -87,7 +87,7 @@ theorem callPtr_newSubjOffSpine_m443A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : 
   have hav : Ω₁.AvoidsInitB_m443A γ := (EvalOp.avoidsInit_m443A heop hav₀).2
   have hfacts : ∀ u, CallerFacts D Δ (Γ.freshBelow γ) Ω₁ Ωr u →
       u.MbSynV_m443A (fun a => a ∉ Γ.live ∧ a ∉ Ωr.reach Γ.live) Ωr := fun u hu =>
-    hu.2.2.2.2.2 Γ.live hlive (fun a ha => by rw [hrest ha]; exact hav)
+    hu.2.2.2.2.2.1 Γ.live hlive (fun a ha => by rw [hrest ha]; exact hav)
       (fun p hp ha => hanγ p hp (by rw [hrest ha]; exact Finset.mem_singleton_self γ))
   obtain ⟨_, _, _, _, hcase⟩ := hcaller hmem
   rcases hcase with ⟨-, hPb⟩ | ⟨u_c, P, v, -, hPb, hPv, hvisP, hwr⟩
