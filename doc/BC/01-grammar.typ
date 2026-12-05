@@ -20,6 +20,7 @@ $
     & #tfnptr($n$, $cal(C)$, $#ov($tau$)$, $tau$) && "function pointer" \
     & #tsymb($s$, $tau_"lit"$) && "symbolic literal" \
     & #tite($s$, $tau$, $tau$) && "conditional type" \
+    & #tvariants($Tau$, $#ov($tau$)$, ${C_n #ov($tau$), ...}$) && "subset of ADT constructors" \
 $
 where:
 $
@@ -103,6 +104,12 @@ The types specific to our system:
 - #tfnptr($n$, $cal(C)$, $#ov($tau$)$, $tau$): function pointer, with input types $#ov($tau$)$ and
   output type $tau$, binding $n$ lifetimes subject to the constraints $cal(C)$
   (@sec-bound-lifetimes).
+- #tvariants($Tau$, $#ov($tau$)$, ${C_n #ov($upsilon$), ...}$): set of variants.
+  We use this when dropping values: some fields of a variant may have been dropped
+  and thus become invalid, forbidding us from folding the ADT. By having a set
+  of variants type, we can precisely keep track of the dropped fields.
+  Note that we allow the set to be emtpy, in
+  which case the value is actually not constructible (like enumerations with no variants).
 
 *Static lifetime*: it is straightforward to model the #lstatic lifetime by selecting a lifetime
 identifier that we mark as #lfrozen(lstatic) in the lifetime context for the duration of
@@ -116,7 +123,7 @@ denotes a scalar type, such as #tbool or #tu32.
 
 We write $#symbof($tau$)$ for the symbolic identifiers occurring in $tau$,
 ignoring layout annotations (bottom annotations and the type arguments of
-unfolded constructors). For instance:
+unfolded constructors and sets of variants). For instance:
 $
   #symbof($tau_"lit"$) &::= emptyset \
   #symbof($a$) &::= emptyset \
@@ -202,8 +209,7 @@ $
 The #kw("switch") carries an optional default branch.
 The literals $l i t_i$ of the arms of a #kw("switch") (resp. the constructor
 indices $n_k$ of the arms of a #kw("match")) are pairwise distinct: the arms form
-a finite partial map from literals (resp. constructor indices) to blocks (the
-Lean mechanization represents them as partial maps).
+a finite partial map from literals (resp. constructor indices) to blocks.
 Statement and block evaluation are defined in @sec-statements.
 
 *Declarations:*

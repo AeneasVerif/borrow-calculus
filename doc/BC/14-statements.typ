@@ -150,6 +150,22 @@ We give the rules for statement evaluation below.
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
+      name: [Eval-Match-Variants],
+      $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
+        $#tvariants($Tau$, $#ov($tau_j$)$, $V$)$, $pi$)$,
+      $#dlookup($cal(D)$, $Tau$) = T_d
+        quad forall k, thin n_k < #dfield($T_d$, "constructors").#kw("length")$,
+      $forall n, #ov($upsilon$), thin #vlookup($V$, $n$) = #psome($#ov($upsilon$)$) arrow.r.double exists k, thin n_k = n$,
+      $forall k, #ov($upsilon$), thin #vlookup($V$, $n_k$) = #psome($#ov($upsilon$)$) arrow.r.double
+        thin #jwrite($Omega$, $pi$, tcons($Tau$, $n_k$, $#ov($tau_j$)$, $#ov($upsilon$)$), $Omega_k$)
+        and #jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
+          $b_k$, $#kw("Out")_k$) and #kw("Out")_k subset.eq #kw("Out")$,
+      $#jevalstmt($cal(D)$, $Delta$, $Gamma$, $Omega$,
+        $#ematch($p$, $| #ov($#dcons($Tau$, $n_k$) arrow.r b_k$)$)$,
+        $#kw("Out")$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
       name: [Eval-Loop],
       $#jlftctxle($Gamma$, $Gamma_f$)
         quad #jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega_f$)$,
@@ -303,7 +319,7 @@ which it is undefined simply do not contribute to $#kw("Out")'$.
 ) <fig-statement-eval-symbolic>
 
 The function $#pexpand($s$, $b$, $tau$)$ simplifies the `if then else` types.
-It dives into all the types but the layouts (we lift it to lists pointwise):
+It dives into all the types but the layouts (we lift it to lists and optional values pointwise):
 #[
 #show math.equation: set block(breakable: true)
 $
@@ -348,6 +364,8 @@ $
   & quad #kw("else") \
   & quad quad #tite($s'$,
       $#pexpand($s$, $b$, $tau_0$)$, $#pexpand($s$, $b$, $tau_1$)$) \
+  #pexpand($s$, $b$, $#tvariants($Tau$, $#ov($tau$)$, $V$)$)
+    &::= #tvariants($Tau$, $#ov($tau$)$, $#pexpand($s$, $b$, $V$)$) \
   #pexpand($s$, $b$, $Omega$) &::=
     [(x, #pexpand($s$, $b$, $tau$)) | (x, tau) in Omega].
 $

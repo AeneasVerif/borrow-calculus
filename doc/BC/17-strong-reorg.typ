@@ -51,7 +51,10 @@ $
   not #jalllive($Gamma$, $#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$) \
 & #phasdeadborrow($cal(D)$, $Gamma$, $#tsymb($s$, $tau_"lit"$)$) ::= #kw("false") \
 & #phasdeadborrow($cal(D)$, $Gamma$, $#tite($s$, $tau_0$, $tau_1$)$) ::=
-  #phasdeadborrow($cal(D)$, $Gamma$, $tau_0$) or #phasdeadborrow($cal(D)$, $Gamma$, $tau_1$)
+  #phasdeadborrow($cal(D)$, $Gamma$, $tau_0$) or #phasdeadborrow($cal(D)$, $Gamma$, $tau_1$) \
+& #phasdeadborrow($cal(D)$, $Gamma$, $#tvariants($Tau$, $#ov($tau$)$, $V$)$) ::=
+  exists n, #ov($upsilon_k$). thin #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$)
+  and exists k. thin #phasdeadborrow($cal(D)$, $Gamma$, $upsilon_k$)
 $
 ]
 
@@ -125,7 +128,10 @@ $
 & quad quad quad and #pstrongendable($cal(D)$, $Delta$, $#laddlivev($Gamma$, $#ov($beta$)$)$, $#topen($#ov($beta$)$, $tau$)$) \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tsymb($s$, $tau_"lit"$)$) ::= #kw("true") \
 & #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tite($s$, $tau_0$, $tau_1$)$) ::= \
-& quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_0$) and #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_1$)
+& quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_0$) and #pstrongendable($cal(D)$, $Delta$, $Gamma$, $tau_1$) \
+& #pstrongendable($cal(D)$, $Delta$, $Gamma$, $#tvariants($Tau$, $#ov($tau$)$, $V$)$) ::= \
+& quad quad forall n, #ov($upsilon_k$). thin #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) arrow.r.double
+  forall k. thin #pstrongendable($cal(D)$, $Delta$, $Gamma$, $upsilon_k$)
 $
 ]
 
@@ -397,6 +403,22 @@ $#phasdeadborrow($cal(D)$, $Gamma$, $tau$)$.
         quad #jstrongend($cal(D)$, $Delta$, $Gamma$, $tau_1$, $tau'_1$)$,
       $#jstrongend($cal(D)$, $Delta$, $Gamma$, $#tite($s$, $tau_0$, $tau_1$)$,
         $#tite($s$, $tau'_0$, $tau'_1$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [StrongEnd-Variants],
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")$,
+      $forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
+      $V.#kw("length") = V'.#kw("length")
+        quad forall n. thin #vlookup($V$, $n$) = #pnone arrow.l.r.double #vlookup($V'$, $n$) = #pnone$,
+      $forall n, #ov($upsilon_k$), #ov($upsilon'_k$). quad
+        #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) and #vlookup($V'$, $n$) = #psome($#ov($upsilon'_k$)$)
+        arrow.r.double #ov($upsilon_k$).#kw("length") = #ov($upsilon'_k$).#kw("length")$,
+      $forall n, #ov($upsilon_k$), #ov($upsilon'_k$). quad
+        #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) and #vlookup($V'$, $n$) = #psome($#ov($upsilon'_k$)$)
+        arrow.r.double forall k. thin #jstrongend($cal(D)$, $Delta$, $Gamma$, $upsilon_k$, $upsilon'_k$)$,
+      $#jstrongend($cal(D)$, $Delta$, $Gamma$, $#tvariants($Tau$, $#ov($tau_j$)$, $V$)$,
+        $#tvariants($Tau$, $#ov($tau'_j$)$, $V'$)$)$,
     ) $),),
   caption: [BC types: strong lifetime-ending rules],
 )

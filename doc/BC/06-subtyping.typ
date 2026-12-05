@@ -364,6 +364,79 @@ $
       $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$,
         $#tite($s$, $tau_0$, $tau_1$)$, $#tite($s$, $tau'_0$, $tau'_1$)$)$,
     ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-Variants],
+      $#dlookup($cal(D)$, $Tau$) = T_d$,
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
+        = #dfield($T_d$, "typeVars").#kw("length")
+        quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
+      $V.#kw("length") = V'.#kw("length") = #dfield($T_d$, "constructors").#kw("length")$,
+      $forall n. quad #vlookup($V$, $n$) != #pnone arrow.r.double #vlookup($V'$, $n$) != #pnone$,
+      $forall n, #ov($upsilon_k$), #ov($upsilon'_k$). quad
+        #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) and #vlookup($V'$, $n$) = #psome($#ov($upsilon'_k$)$)
+        arrow.r.double #ov($upsilon_k$).#kw("length") = #ov($upsilon'_k$).#kw("length")$,
+      $forall n, #ov($upsilon_k$), #ov($upsilon'_k$). quad
+        #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) and #vlookup($V'$, $n$) = #psome($#ov($upsilon'_k$)$)
+        arrow.r.double forall k. thin #jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $upsilon_k$, $upsilon'_k$)$,
+      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> emptyset,
+        #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
+      $forall n, #ov($upsilon'_k$). quad #vlookup($V$, $n$) = #pnone
+        and #vlookup($V'$, $n$) = #psome($#ov($upsilon'_k$)$) arrow.r.double
+        #ov($upsilon'_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
+      $forall n, #ov($upsilon'_k$). quad #vlookup($V$, $n$) = #pnone
+        and #vlookup($V'$, $n$) = #psome($#ov($upsilon'_k$)$) arrow.r.double
+        forall k. thin #jcompat($cal(D)$, $#tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$, $upsilon'_k$)$,
+      $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$,
+        $#tvariants($Tau$, $#ov($tau_j$)$, $V$)$,
+        $#tvariants($Tau$, $#ov($tau'_j$)$, $V'$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-Cons-Variants],
+      $#dlookup($cal(D)$, $Tau$) = T_d
+        quad V.#kw("length") = #dfield($T_d$, "constructors").#kw("length")$,
+      $#vlookup($V$, $n$) = #psome($#ov($upsilon$)$)
+        quad forall n'. thin n' != n arrow.r.double #vlookup($V$, $n'$) = #pnone$,
+      $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$,
+        $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$,
+        $#tvariants($Tau$, $#ov($tau$)$, $V$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-Variants-Cons],
+      $#dlookup($cal(D)$, $Tau$) = T_d
+        quad V.#kw("length") = #dfield($T_d$, "constructors").#kw("length")$,
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
+        quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
+      $#vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$)
+        quad forall n'. thin n' != n arrow.r.double #vlookup($V$, $n'$) = #pnone$,
+      $#ov($upsilon_k$).#kw("length") = #ov($upsilon'_k$).#kw("length")
+        quad forall k. quad #jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $upsilon_k$, $upsilon'_k$)$,
+      $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$,
+        $#tvariants($Tau$, $#ov($tau_j$)$, $V$)$,
+        $#tcons($Tau$, $n$, $#ov($tau'_j$)$, $#ov($upsilon'_k$)$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-Variants-Adt],
+      $#dlookup($cal(D)$, $Tau$) = T_d$,
+      $#ov($alpha'^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
+        = #dfield($T_d$, "typeVars").#kw("length")
+        quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
+      $V.#kw("length") = #dfield($T_d$, "constructors").#kw("length")$,
+      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
+        #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
+      $forall n, #ov($upsilon_k$). quad #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) arrow.r.double
+        #ov($upsilon_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
+      $forall n, #ov($upsilon_k$). quad #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) arrow.r.double
+        forall k. thin #jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$, $upsilon_k$,
+          $#tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$)$,
+      $#jmsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $m$,
+        $#tvariants($Tau$, $#ov($tau_j$)$, $V$)$,
+        $#tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$)$,
+    ) $),
 ),
   caption: [Subtyping rules (definition)],
 )
@@ -931,7 +1004,20 @@ recursive.
         quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau_1$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tite($s$, $tau_0$, $tau_1$)$)$,
-    ) $,),
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Forgettable-Variants],
+      $#dlookup($cal(D)$, $Tau$) = T_d$,
+      $#dfield($T_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
+      $V.#kw("length") = #dfield($T_d$, "constructors").#kw("length")$,
+      $forall n, #ov($upsilon_k$). quad #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) arrow.r.double
+        #ov($upsilon_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
+      $forall n, #ov($upsilon_k$). quad #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) arrow.r.double
+        forall k. thin #jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $upsilon_k$)$,
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tvariants($Tau$, $#ov($tau$)$, $V$)$)$,
+    ) $),),
   caption: [Forgettable rules (definition)],
 )
 

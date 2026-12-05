@@ -159,6 +159,26 @@ end(x);
         quad #jcompat($cal(D)$, $tau_1$, $tau'$)$,
       $#jcompat($cal(D)$, $#tite($s$, $tau_0$, $tau_1$)$, $tau'$)$,
     ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Compat-Variants-Adt],
+      $#dlookup($cal(D)$, $Tau$) = T_d$,
+      $#ov($alpha'^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
+        = #dfield($T_d$, "typeVars").#kw("length")
+        quad forall j. quad jcompat(cal(D), tau_j, tau'_j)$,
+      $V.#kw("length") = #dfield($T_d$, "constructors").#kw("length")$,
+      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
+        #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
+      $forall n, #ov($upsilon_k$). quad #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) arrow.r.double
+        #ov($upsilon_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
+      $forall n, #ov($upsilon_k$). quad #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) arrow.r.double
+        forall k. thin jcompat(cal(D), upsilon_k,
+          #tsubst($sigma$, dconsfield($T_d$, $n$, $k$)))$,
+      $jcompat(cal(D),
+        #tvariants($Tau$, $#ov($tau_j$)$, $V$),
+        #tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$])$,
+    ) $),
     ),
   caption: [Compatibility rules],
 )
