@@ -34,15 +34,17 @@ theorem Value.literal_toBC_compat (D : BC.DeclCtx)
     constructor application the shape of its ADT, so neither the constructor index
     nor the fields play any role. -/
 private theorem Value.adt_toBC_shape {T : String} {n : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty} {vs : List Value} :
-    (Value.adt T n cons αs τs vs).toBC.shape
+    {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} :
+    (Value.adt T n cons αs τs vs ηs ζ φ).toBC.shape
       = BC.Shape.adt T (τs.map BC.Ty.shape) := by
   cases cons with
   | true => simp only [Value.toBC, BC.Ty.shape]
   | false =>
       cases αs with
       | none => simp only [Value.toBC, BC.Ty.shape]
-      | some αs => simp only [Value.toBC, BC.Ty.shape]
+      | some hdr =>
+          obtain ⟨αs, θ₀⟩ := hdr
+          simp only [Value.toBC, BC.Ty.shape]
 
 private theorem compatArgs_shape {D : BC.DeclCtx} {τs τs' : List BC.Ty}
     (hlen : τs.length = τs'.length)
@@ -199,6 +201,12 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       exact congrArg₂ BC.Shape.mutBorrow
         (hwf.2.2.2.2.2.2.1.toShape.trans hpromise.toShape.symm)
         (hwf.2.2.2.2.2.2.2.1.toShape.symm.trans hcurrent.toShape)
+  | pinnedMutBorrow hv hτ hα hpromise hcurrent ih =>
+      intro hwf
+      subst_vars
+      simp only [Value.toBC, BC.Ty.shape]
+      exact congrArg₂ BC.Shape.mutBorrow (hwf.1.toShape.trans hpromise.toShape.symm)
+        (hwf.2.2.1.toShape.symm.trans (ih hwf.2.2.2.1))
   | shrBorrow hv hτ hα hshared =>
       intro hwf
       subst_vars
@@ -415,6 +423,13 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       rw [Value.adt_toBC_shape]
       simpa only [BC.Ty.shape, BC.Shape.adt.injEq, true_and] using
         compatArgs_shape hlenτ hcompat
+  | folded hv hne hs =>
+      intro hwf
+      subst_vars
+      obtain ⟨T_d, -, -, hα, -⟩ := hwf
+      have hθ := (hα _ _ rfl).2.2.2.toShape
+      rw [← coeLft_eq_map] at hθ
+      simpa only [Value.toBC] using hθ.symm.trans hs.toShape
   | cons hv hτ hlenτ hcompat hlen hfields ih =>
       intro hwf
       subst_vars
@@ -707,6 +722,20 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
           (hpromise.toShape.trans (hsub.toShape.symm.trans (hpc.toShape.trans
             (hshr.toShape.symm.trans hcurrent.toShape)))), hp.1, hc.1⟩,
         closed_mutBorrow.mpr ⟨hp.2, hc.2⟩⟩
+  | pinnedMutBorrow hv hτ hα hpromise hcurrent ih =>
+      intro hwf
+      subst_vars
+      have hwk := Value.WellFormed.weak hwf hD
+      obtain ⟨hsub, hpc, hty, hwfv, hwfp, -⟩ := hwf
+      have hpin : _ ∧ _ := ⟨(hsub.wellFormedL_iff hD).mp hwfp.toL,
+        BC.Ty.WellFormed.closed _ hwk.2.2.2.2.2.2⟩
+      have hp := sharedBwd hD hpromise hpin
+      have hc := ih hwfv
+      refine ⟨BC.Ty.WellFormedL.mutBorrow_iff.mpr
+        ⟨BC.Compat.ofShapeRec hp.1 hc.1 hp.2 hc.2 ?_, hp.1, hc.1⟩,
+        closed_mutBorrow.mpr ⟨hp.2, hc.2⟩⟩
+      exact (hpromise.toShape.trans hsub.toShape.symm).trans
+        (hpc.toShape.trans (hty.toShape.symm.trans (hcurrent.toBC_shape hwfv)))
   | resLoan hv ha hb hp hcurrent hmem hshared ih =>
       rename_i Γ₀ v₀ v_c τ₀ τ_p τ'_p τ'_c τ_f τ_view τs res vis ℓ α₀ β₀ α α' β β'
       intro hwf
@@ -878,10 +907,10 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
       intro hwf
       subst_vars
       exact ih hwf.2.2.1
-  | adt hv hτ hd hlenα hlenτ hcompat hm hfieldTypes hlen hfields ih =>
+  | adt hv hτ hd hlenα hlenτ hcompat hm hη hfieldTypes hlen hfields ih =>
       intro hwf
       subst_vars
-      obtain ⟨⟨T_d, hd₀, _, _, ht, _⟩, _, hargs⟩ := hwf
+      obtain ⟨T_d, hd₀, _, _, ht, _, _, _, _, _, _, _, hargs⟩ := hwf
       obtain rfl := hd₀.unique hd
       refine ⟨BC.Ty.WellFormedL.adt_iff.mpr
           ⟨⟨T_d, hd, by simpa using hlenα.symm, ht.symm.trans hlenτ⟩, fun τ hτ => ?_⟩,
@@ -892,12 +921,17 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
       · obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
         exact (compatFwd hD (hcompat j (by omega))
           (wfc (hargs _ (List.getElem_mem (by omega))))).2
-  | cons hv hτ hlenτ hcompat hlen hfields ih =>
-      rename_i Γ₀ v₀ τ₀ T n cons αs? τs τs' vs μs
+  | folded hv hne hs =>
       intro hwf
       subst_vars
-      obtain ⟨⟨T_d, hd, hshape, hα, ht, hmlt, hrest⟩, hvs, hargs⟩ := hwf
-      obtain ⟨hlenf, hcompatf, _⟩ := hrest _ rfl
+      obtain ⟨T_d, -, -, hα, -⟩ := hwf
+      have hθ := (hα _ _ rfl).2.2.1
+      exact sharedFwd hD hs ⟨hθ.toL, hθ.closed⟩
+  | cons hv hτ hlenτ hcompat hlen hfields ih =>
+      rename_i Γ₀ v₀ τ₀ T n cons αs? τs τs' vs μs φ
+      intro hwf
+      subst_vars
+      obtain ⟨T_d, hd, hshape, hα, ht, hmlt, -, -, hlenf, hcompatf, -, hvs, hargs⟩ := hwf
       have hargs' : ∀ τ ∈ τs', BC.Ty.WellFormedL D Δ.toBC τ ∧ τ.Closed := by
         intro τ hτ
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
@@ -907,13 +941,18 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
         BC.Ty.WellFormedL.adt_iff.mpr
           ⟨⟨T_d, hd, by simp, ht.symm.trans hlenτ⟩, fun τ hτ => (hargs' τ hτ).1⟩
       have hwfadt : BC.Ty.WellFormedL D Δ.toBC
-          (.adt T ((αs?.getD (List.replicate T_d.lifetimes.length none)).map BC.LftVar.ofOpt)
-            τs) := by
+          (.adt T ((if cons then List.replicate T_d.lifetimes.length none
+            else (αs?.map Prod.fst).getD []).map BC.LftVar.ofOpt) τs) := by
         refine BC.Ty.WellFormedL.adt_iff.mpr
           ⟨⟨T_d, hd, ?_, ht.symm⟩, (fun x hx => (hargs x hx).toL)⟩
-        cases αs? with
-        | none => simp
-        | some αs => simpa using (hα αs rfl).symm
+        cases cons with
+        | true => simp
+        | false =>
+            cases αs? with
+            | none => simp at hshape
+            | some hdr =>
+                obtain ⟨αs, θ₀⟩ := hdr
+                simpa using (hα αs θ₀ rfl).1.symm
       have hτsC : ∀ τ ∈ τs, τ.Closed := fun τ hτ => BC.Ty.WellFormed.closed _ (hargs τ hτ)
       have hτs'C : ∀ τ ∈ τs', τ.Closed := fun τ hτ => (hargs' τ hτ).2
       have hμ : ∀ k (hk : k < μs.length),
@@ -922,20 +961,27 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
       refine ⟨BC.Ty.WellFormedL.cons_iff.mpr
         ⟨fun τ hτ => (hargs' τ hτ).1, ⟨T_d, hd, ht.symm.trans hlenτ, hmlt, ?_, ?_⟩, ?_⟩,
         closed_cons.mpr ⟨hτs'C, fun υ hυ => ?_⟩⟩
-      · simp only [BC.TypeDecl.fieldTypes, List.length_map] at hlenf ⊢
+      · simp only [BC.TypeDecl.fieldTypes, BC.TypeDecl.length_fieldTypesExists,
+          List.length_map] at hlenf ⊢
         omega
       · intro k hk hk'
         have hkvs := lt_of_lt_of_eq hk' hlen.symm
         have hkf := lt_of_lt_of_eq hkvs hlenf
+        have hkf₀ : k < (T_d.fieldTypes n (if cons = true then
+            List.replicate T_d.lifetimes.length none else (αs?.map Prod.fst).getD []) τs).length := by
+          simpa only [BC.TypeDecl.fieldTypes, BC.TypeDecl.length_fieldTypesExists,
+            List.length_map] using hkf
         refine BC.Compat.ofShapeRec
           (BC.TypeDecl.fieldTypes_wellFormedL hD hd hwft k hk)
           (hμ k hk').1
           (BC.TypeDecl.fieldTypes_closed hD hd hτs'C _ (List.getElem_mem hk))
           (hμ k hk').2 ?_
         have hc := hcompatf k hkvs hkf
+        have hex := BC.TypeDecl.fieldTypesExists_compat_fieldTypes hD hd ht.symm
+          (fun v hv => (hargs v hv).toLayout) k hkf hkf₀
         refine ((BC.TypeDecl.fieldTypes_compatRec hD hd hwft hwfadt
-          (compatArgs_shape hlenτ hcompat).symm hτs'C hτsC k hk hkf).toShape).trans
-          (hc.toShape.symm.trans ?_)
+          (compatArgs_shape hlenτ hcompat).symm hτs'C hτsC k hk hkf₀).toShape).trans
+          (hex.toShape.symm.trans (hc.toShape.symm.trans ?_))
         exact (hfields k hkvs).toBC_shape (Values.WellFormed.get hvs _ hkvs)
       · intro υ hυ
         obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
@@ -984,12 +1030,24 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
           simpa only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem_map] using hc
         · exact hcm m υs ⟨hmn, hm⟩ k hk hk'
   | consVariants hv hτ hd hlenτ hcompat hV' hlk hlen hfields hσ hlenm hcm ih =>
-      rename_i Γ₀ v₀ τ₀ T T_d n cons αs? τs τs' vs V' μs σ
+      rename_i Γ₀ v₀ τ₀ T T_d n cons αs? τs τs' vs V' μs σ φ
       intro hwf
       subst_vars
-      obtain ⟨⟨Td, hd₀, hshape, hα, ht, hmlt, hrest⟩, hvs, hargs⟩ := hwf
+      obtain ⟨Td, hd₀, hshape, hα, ht, -, -, -, hlenf, hcompatf, -, hvs, hargs⟩ := hwf
       obtain rfl := hd.unique hd₀
-      obtain ⟨hlenf, hcompatf, _⟩ := hrest _ rfl
+      /- The source has no hidden list: its fields are typed against the field types at the
+         empty existential instances, i.e. `fieldTypes`. -/
+      have hfe : T_d.fieldTypesExists n
+          (if cons then List.replicate T_d.lifetimes.length none else (αs?.map Prod.fst).getD [])
+          τs (if cons then List.replicate (T_d.ctorExists n).length none
+            else ([] : List Lifetime).map some) =
+          T_d.fieldTypes n
+            (if cons then List.replicate T_d.lifetimes.length none
+              else (αs?.map Prod.fst).getD []) τs := by
+        cases cons with
+        | true => exact BC.TypeDecl.fieldTypesExists_replicate_none _ _ _ _ _
+        | false => exact BC.TypeDecl.fieldTypesExists_replicate_none _ _ _ _ 0
+      rw [hfe] at hlenf hcompatf
       have hargs' : ∀ τ ∈ τs', BC.Ty.WellFormedL D Δ.toBC τ ∧ τ.Closed := by
         intro τ hτ
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
@@ -1000,13 +1058,18 @@ private theorem SharedSubtypeVT.wellFormed_closed {Δ : TyVarCtx} {Γ Γwf : Lft
           ⟨⟨T_d, hd, by simp [BC.TypeDecl.emptyLftArgs], ht.symm.trans hlenτ⟩,
             fun τ hτ => (hargs' τ hτ).1⟩
       have hwfadt : BC.Ty.WellFormedL D Δ.toBC
-          (.adt T ((αs?.getD (List.replicate T_d.lifetimes.length none)).map BC.LftVar.ofOpt)
-            τs) := by
+          (.adt T ((if cons then List.replicate T_d.lifetimes.length none
+            else (αs?.map Prod.fst).getD []).map BC.LftVar.ofOpt) τs) := by
         refine BC.Ty.WellFormedL.adt_iff.mpr
           ⟨⟨T_d, hd, ?_, ht.symm⟩, (fun x hx => (hargs x hx).toL)⟩
-        cases αs? with
-        | none => simp
-        | some αs => simpa using (hα αs rfl).symm
+        cases cons with
+        | true => simp
+        | false =>
+            cases αs? with
+            | none => simp at hshape
+            | some hdr =>
+                obtain ⟨αs, θ₀⟩ := hdr
+                simpa using (hα αs θ₀ rfl).1.symm
       have hτsC : ∀ τ ∈ τs, τ.Closed := fun τ hτ => BC.Ty.WellFormed.closed _ (hargs τ hτ)
       have hμ : ∀ k (hk : k < μs.length),
           BC.Ty.WellFormedL D Δ.toBC μs[k] ∧ μs[k].Closed := fun k hk =>

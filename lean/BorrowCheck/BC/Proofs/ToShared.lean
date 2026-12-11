@@ -46,7 +46,7 @@ theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   simp only [TypeDecl.fieldTypes_eq_substDecl, List.getElem_map]
   have hn : n < T_d.constructors.length := by
     by_contra hn
-    have hempty : T_d.ctor n = ⟨none, []⟩ := by
+    have hempty : T_d.ctor n = ⟨none, [], []⟩ := by
       simp only [TypeDecl.ctor,
         List.getElem?_eq_none (show T_d.constructors.length ≤ n by omega),
         Option.getD_none]
@@ -57,11 +57,11 @@ theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   have hwff : ((T_d.ctor n).types[k]'hk).WellFormed D T_d.tyVarCtx :=
     hctors.types (TypeDecl.ctor_mem hn) k hk
   exact (hwf.substDecl (hcall.field hctors (TypeDecl.ctor_mem hn) (List.getElem_mem hk)) hshape
-    (TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hα)
-    (TypeDecl.tyArg_bridge hcons.2.2.2.2.1 hlenτ hτ)
-    (SubstWfOkC.of_positional hok hargs hargs' hcons.2.2.2.2.1) hwff
+    (TypeDecl.lftArg_bridge hcons.2.2.2.2.1 hlenα hα)
+    (TypeDecl.tyArg_bridge hcons.2.2.2.2.2.1 hlenτ hτ)
+    (SubstWfOkC.of_positional hok hargs hargs' hcons.2.2.2.2.2.1) hwff
     (Ty.WellFormed.arityOk hwff)
-    (hcons.2.1 _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk))).out_cov.of_empty_alpha
+    (hcons.2.2.1 _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk))).out_cov.of_empty_alpha
 
 end BorrowCheck.BC
 

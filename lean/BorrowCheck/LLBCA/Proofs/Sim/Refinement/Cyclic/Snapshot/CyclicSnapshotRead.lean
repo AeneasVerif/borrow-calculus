@@ -19,7 +19,7 @@ theorem Value.snapshotPathMode_true (v : Value) (P : PathElems) :
           have hm : v.snapshotChildMode true = true := by
             cases v with
             | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
-            | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
+            | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
             | deadShrBorrow | bot | adt | variants | resLoan | resBorrow | activatedResLoan
             | activatedResBorrow | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr =>
                 simp only [Value.snapshotChildMode]
@@ -48,7 +48,7 @@ theorem Read.snapshotPathMode_of_cycle {v r : Value} {P : PathElems} (h : Read v
           cases v with
           | cyclicMutBorrow => simp only [Value.snapshotChildMode]
           | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
-          | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
+          | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
           | deadShrBorrow | bot | adt | variants | resLoan | resBorrow | activatedResLoan
           | activatedResBorrow | cyclicResLoan | cyclicResBorrow | ifThenElse | fnPtr =>
               simp [Value.childAt] at hc
@@ -80,7 +80,7 @@ theorem Value.cyclicSnapshot_childAt_visible {v c : Value} {e : PathElem}
           subst c
           simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode, Value.alphaAt]
       | deref | bot | cycle | loan | field | ifThenElse => simp [Value.childAt] at hc
-  | box | mutBorrow =>
+  | box | mutBorrow | pinnedMutBorrow =>
       cases e with
       | deref =>
           simp only [Value.childAt, Option.some.injEq] at hc
@@ -126,7 +126,7 @@ theorem Value.cyclicSnapshot_childAt_visible {v c : Value} {e : PathElem}
       | field i =>
           simp only [Value.childAt] at hc
           simp only [Value.cyclicSnapshot, Value.childAt, Value.snapshotChildMode, Value.alphaAt,
-            hc, SnapTable.realizeFields_of_not bases _ (.inr (.inl rfl))]
+            hc, Bool.false_and, SnapTable.realizeFields_of_not bases _ (.inr (.inl rfl))]
           exact Values.cyclicSnapshot_lookup hc
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
   | variants T n τs vs V =>

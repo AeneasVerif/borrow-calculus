@@ -15,6 +15,7 @@ def Value.pathToLLBC : Value → PathElems → Option LLBC.PathElems
   | .ifThenElse _ _ v _ _, .ifThenElse :: P => v.pathToLLBC P
   | .box v, .deref :: P => (v.pathToLLBC P).map (.deref :: ·)
   | .mutBorrow _ _ _ _ _ v, .deref :: P => (v.pathToLLBC P).map (.deref :: ·)
+  | .pinnedMutBorrow _ _ _ _ _ _ v, .deref :: P => (v.pathToLLBC P).map (.deref :: ·)
   | .cyclicMutBorrow _ _ _ _ _ _ _ v, .cycle :: P => (v.pathToLLBC P).map (.cycle :: ·)
   | .virtualMutLoan _ _ v _ _, .loan :: P => v.pathToLLBC P
   | .fakeMutLoan _ v, .loan :: P => v.pathToLLBC P
@@ -28,7 +29,7 @@ def Value.pathToLLBC : Value → PathElems → Option LLBC.PathElems
   | .shrLoan _ _ _ v, .loan :: P => (v.pathToLLBC P).map (.loan :: ·)
   | .tuple vs, .field i :: P =>
       (vs[i]?).bind (fun v => (v.pathToLLBC P).map (.field i :: ·))
-  | .adt _ _ _ _ _ vs, .field i :: P =>
+  | .adt _ _ _ _ _ vs _ _ _, .field i :: P =>
       (vs[i]?).bind (fun v => (v.pathToLLBC P).map (.field i :: ·))
   | .variants _ _ _ vs _, .field i :: P =>
       (vs[i]?).bind (fun v => (v.pathToLLBC P).map (.field i :: ·))
@@ -57,6 +58,13 @@ theorem Read.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v r : Value} {P : PathElem
       obtain ⟨Pi, wr, hPi, hr, hrel⟩ := ih ht
       exact ⟨.deref :: Pi, wr, by simp [Value.pathToLLBC, hPi], .derefBox rfl rfl hr, hrel⟩
   | derefMutBorrow hv hP h ih =>
+      intro w ht
+      subst hv; subst hP
+      rw [ToLLBC.cases_iff] at ht
+      obtain ⟨w₀, rfl, ht⟩ := ht
+      obtain ⟨Pi, wr, hPi, hr, hrel⟩ := ih ht
+      exact ⟨.deref :: Pi, wr, by simp [Value.pathToLLBC, hPi], .mutBorrow rfl rfl hr, hrel⟩
+  | pinnedMutBorrow hv hP h ih =>
       intro w ht
       subst hv; subst hP
       rw [ToLLBC.cases_iff] at ht
@@ -123,7 +131,7 @@ theorem Read.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v r : Value} {P : PathElem
       obtain ⟨Pi, wr, hPi, hr, hrel⟩ := ih hrel_i
       exact ⟨.field i :: Pi, wr, by simp [Value.pathToLLBC, hget, hPi],
         .fieldTuple rfl hw_i rfl hr, hrel⟩
-  | @fieldAdt v r v_i T n cons αs τs vs i projs P hv hget hP h ih =>
+  | @fieldAdt v r v_i T n cons αs τs vs _ _ _ i projs P hv hget hP h ih =>
       intro w ht
       subst hv; subst hP
       rw [ToLLBC.cases_iff] at ht
@@ -180,6 +188,14 @@ theorem Write.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v v_n out : Value} {P : P
       obtain ⟨Pi, wout, hPi, hw, hrel⟩ := ih ht hn
       exact ⟨.deref :: Pi, .mutBorrow _ wout, by simp [Value.pathToLLBC, hPi],
         .mutBorrow rfl rfl rfl hw, .mutBorrow rfl hrel rfl⟩
+  | pinnedMutBorrow hv hP ho h ih =>
+      intro w w_n ht hn
+      subst hv; subst hP; subst ho
+      rw [ToLLBC.cases_iff] at ht
+      obtain ⟨w₀, rfl, ht⟩ := ht
+      obtain ⟨Pi, wout, hPi, hw, hrel⟩ := ih ht hn
+      exact ⟨.deref :: Pi, .mutBorrow _ wout, by simp [Value.pathToLLBC, hPi],
+        .mutBorrow rfl rfl rfl hw, .pinnedMutBorrow rfl hrel rfl⟩
   | cyclicMutBorrow hv hP ho h ih =>
       intro w w_n ht hn
       subst hv; subst hP; subst ho
@@ -263,7 +279,7 @@ theorem Write.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v v_n out : Value} {P : P
         .fieldTuple rfl hget' rfl rfl hw, ?_⟩
       rw [ToLLBC.cases_iff]
       exact ⟨_, rfl, ToLLBC.list_set ht hrel i⟩
-  | @fieldAdt v v_n out v_i v_i' T n cons αs τs vs i projs P hv hget hP ho h ih =>
+  | @fieldAdt v v_n out v_i v_i' T n cons αs τs vs _ _ _ i projs P hv hget hP ho h ih =>
       intro w w_n ht hn
       subst hv; subst hP; subst ho
       rw [ToLLBC.cases_iff] at ht
@@ -385,6 +401,12 @@ theorem Read.pathToLLBC_branches {v u : Value} {P : PathElems} (hr : Read v P u)
       obtain ⟨Q, hq, rfl⟩ := Option.map_eq_some_iff.mp he
       simpa [PathElems.branches, PathElem.branch?, targetBranches, List.filterMap_cons] using ih hq
   | derefMutBorrow hv hp hr ih =>
+      intro Pi he
+      subst hv; subst hp
+      simp only [Value.pathToLLBC] at he
+      obtain ⟨Q, hq, rfl⟩ := Option.map_eq_some_iff.mp he
+      simpa [PathElems.branches, PathElem.branch?, targetBranches, List.filterMap_cons] using ih hq
+  | pinnedMutBorrow hv hp hr ih =>
       intro Pi he
       subst hv; subst hp
       simp only [Value.pathToLLBC] at he
@@ -573,6 +595,18 @@ theorem Write.pathToLLBC_frame {v out new : Value} {P : PathElems}
           | bot => simp [Value.pathToLLBC]
           | cycle => simp [Value.pathToLLBC]
           | field i | ifThenElse => simp [Value.pathToLLBC]
+  | pinnedMutBorrow hv hp hout h ih =>
+      intro Q hd; subst hv; subst hp; subst hout
+      cases Q with
+      | nil => exact (hd.2 List.nil_prefix).elim
+      | cons e Q =>
+          cases e with
+          | deref => simp only [Value.pathToLLBC, ih Q (disjoint_cons_tail hd)]
+          | var => simp [Value.pathToLLBC]
+          | loan => simp [Value.pathToLLBC]
+          | bot => simp [Value.pathToLLBC]
+          | cycle => simp [Value.pathToLLBC]
+          | field i | ifThenElse => simp [Value.pathToLLBC]
   | cyclicMutBorrow hv hp hout h ih =>
       intro Q hd; subst hv; subst hp; subst hout
       cases Q with
@@ -677,7 +711,7 @@ theorem Write.pathToLLBC_frame {v out new : Value} {P : PathElems}
                 simp only [Value.pathToLLBC, hg, List.getElem?_set_self hi, Option.bind_some,
                   ih Q (disjoint_cons_tail hd)]
               · simp only [Value.pathToLLBC, List.getElem?_set_ne hij]
-  | @fieldAdt v new out vi vi' T tag cons αs ts vs i P R hv hg hp hout h ih =>
+  | @fieldAdt v new out vi vi' T tag cons αs ts vs _ _ _ i P R hv hg hp hout h ih =>
       intro Q hd; subst hv; subst hp; subst hout
       cases Q with
       | nil => exact (hd.2 List.nil_prefix).elim

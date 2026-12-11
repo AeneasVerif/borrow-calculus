@@ -65,6 +65,19 @@ def TypeDecl.substParams (T_d : TypeDecl) (αs : List (Option Lifetime))
   Subst.ofParams (T_d.lifetimes.map LftBinder.name) (T_d.typeVars.map TyVarBinder.name)
     αs τs
 
+/-- `σ = {T_d.lifetimes[i] ↦ α?_i, T_d.typeVars[j] ↦ τ_j, T_d.C_n.exists[l] ↦ γ?_l}`:
+    the instantiation of the binders of the type declaration `T_d` and of the
+    existential lifetimes of its `n`-th constructor (`Subst.ofParams`). The
+    arguments `αs` are completed with `∅` (or truncated) to the arity of `T_d`,
+    so that `γs` instantiates the existential lifetimes; the lifetimes that are
+    neither bound by `T_d` nor existential in `T_d.C_n` are mapped to `∅`. -/
+@[typst "dsubstparamsexists" [true, true, true, true, true] false]
+def TypeDecl.substParamsExists (T_d : TypeDecl) (n : Nat) (αs : List (Option Lifetime))
+    (τs : List Ty) (γs : List (Option Lifetime)) : Subst :=
+  Subst.ofParams (T_d.lifetimes.map LftBinder.name ++ T_d.ctorExists n)
+    (T_d.typeVars.map TyVarBinder.name)
+    (T_d.lifetimes.mapIdx (fun i _ => (αs[i]?).getD none) ++ γs) τs
+
 /-- `σ = {f_d.lifetimes[i] ↦ α?_i, f_d.typeVars[j] ↦ τ_j}`: the instantiation of
     the binders of the function declaration `f_d` (`Subst.ofParams`). A lifetime
     that `f_d` does not bind is mapped to `∅`; `FunDecl.WellFormed` rules that
@@ -230,6 +243,18 @@ end
 def TypeDecl.fieldTypes (T_d : TypeDecl) (n : Nat)
     (αs : List (Option Lifetime)) (τs : List Ty) : List Ty :=
   let σ := T_d.substParams αs τs
+  (T_d.ctor n).types.map (Ty.subst σ)
+
+/-- `field_types(T_d, n, αs, τs, γs) ::= σ(T_d.C_n.fields)` where
+    `σ = {T_d.lifetimes[i] ↦ α?_i, T_d.typeVars[j] ↦ τ_j, T_d.C_n.exists[l] ↦ γ?_l}`:
+    the instantiated types of the fields of the `n`-th constructor of `T_d`, its
+    existential lifetimes being instantiated with `γs` (`doc/BC/15-adt.typ`).
+    `TypeDecl.fieldTypes` is the instance in which the existential lifetimes are
+    mapped to `∅`. Total, as `TypeDecl.ctor`. -/
+@[typst "dfieldtypes" [true, true, true, true, true]]
+def TypeDecl.fieldTypesExists (T_d : TypeDecl) (n : Nat)
+    (αs : List (Option Lifetime)) (τs : List Ty) (γs : List (Option Lifetime)) : List Ty :=
+  let σ := T_d.substParamsExists n αs τs γs
   (T_d.ctor n).types.map (Ty.subst σ)
 
 /-- The lifetime arguments `[∅, …, ∅]` instantiating every lifetime parameter of `T_d`

@@ -79,7 +79,7 @@ theorem InitialViews.visibleViewSpine
                   obtain ⟨out', hs', ho⟩ := ih (hr.forall₂.get hi hi') hs
                   exact ⟨out', ⟨hi', hs'⟩, ho⟩
               | var | deref | loan | cycle | bot | ifThenElse => cases hs
-      | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+      | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
       | virtualMutLoan | shrBorrow | deadShrBorrow | bot | resBorrow
       | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow
       | ifThenElse | fnPtr | variants =>
@@ -151,7 +151,7 @@ theorem CyclicRepr.visibleViewSpine
           | true =>
               cases e with
               | field i =>
-                  obtain ⟨q, as', ws, rfl, hflag, hr⟩ := h.invert
+                  obtain ⟨q, as', ws, ζ', φ', rfl, hflag, hr, -⟩ := h.invert
                   have hq : q = true := by
                     rcases hflag with hflag | hflag
                     · exact hflag.1
@@ -163,7 +163,7 @@ theorem CyclicRepr.visibleViewSpine
                   obtain ⟨out', hs', ho⟩ := ih (hr.forall₂.get hi hi') hs
                   exact ⟨out', ⟨hi', hs'⟩, ho⟩
               | var | deref | loan | cycle | bot | ifThenElse => cases hs
-      | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+      | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
       | virtualMutLoan | shrBorrow | deadShrBorrow | bot | resBorrow
       | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow
       | ifThenElse | fnPtr | variants =>
@@ -178,6 +178,9 @@ theorem CyclicRepr.visible_spine_image
     (hsv : CyclicRepr.SpineVis v w) : out'.toBC = out.toBC := by
   induction hs.read generalizing w with
   | ifThenElse hv hp hr ih =>
+      subst_vars
+      cases hs
+  | pinnedMutBorrow hv hp hr ih =>
       subst_vars
       cases hs
   | base hp hv =>
@@ -238,12 +241,12 @@ theorem CyclicRepr.visible_spine_image
       have hsv' := hsv i hi hi'
       rw [hv] at hc hs himage hsv'
       exact ih hc hs hs' himage hsv'
-  | @fieldAdt source out child T n cons as args vs i P Q hv hget hp hr ih =>
+  | @fieldAdt source out child T n cons as args vs _ _ _ i P Q hv hget hp hr ih =>
       subst_vars
       cases cons with
       | false => cases hs
       | true =>
-          obtain ⟨q, as', ws, rfl, hflag, hrel⟩ := h.invert
+          obtain ⟨q, as', ws, ζ', φ', rfl, hflag, hrel, -⟩ := h.invert
           have hq : q = true := by
             rcases hflag with hflag | hflag
             · exact hflag.1
@@ -286,6 +289,9 @@ theorem CyclicRepr.write_visible_image
     ∃ out', Write w P new out' ∧ out'.toBC = out.toBC := by
   induction hw generalizing w with
   | ifThenElse hv hp hout hw ih =>
+      subst_vars
+      cases hs
+  | pinnedMutBorrow hv hp hout hw ih =>
       subst_vars
       cases hs
   | @base source replacement target P hp hout =>
@@ -356,12 +362,12 @@ theorem CyclicRepr.write_visible_image
         (CyclicRepr.SpineVis.of_lookup hsv hget hchild)
       refine ⟨_, .fieldTuple rfl hchild rfl rfl hw', ?_⟩
       simp only [Value.toBC, List.map_set, hmap, heq']
-  | @fieldAdt source new target child child' T n cons as args vs i P Q hv hget hp hout hw ih =>
+  | @fieldAdt source new target child child' T n cons as args vs _ _ _ i P Q hv hget hp hout hw ih =>
       subst_vars
       cases cons with
       | false => cases hs
       | true =>
-          obtain ⟨q, as', ws, rfl, hflag, hr⟩ := h.invert
+          obtain ⟨q, as', ws, ζ', φ', rfl, hflag, hr, -⟩ := h.invert
           have hq : q = true := by
             rcases hflag with hflag | hflag
             · exact hflag.1
@@ -396,7 +402,7 @@ theorem InitialPreparation.visible_shared_spine
     ∃ initial', EnvRead Ω' π (.shrBorrow ℓ a₀ initial' a current) ∧
       (∀ root, Ω'.lookup π.pos = some root →
         VisibleViewSpine Γ root π.projs (.shrBorrow ℓ a₀ initial' a current)) ∧
-      BC.SharedSubtype D Δ.toBC Γ initial' initial := by
+      BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) initial' initial := by
   cases hr with
   | @base root hlook hr =>
       obtain ⟨root', hlook', hrel⟩ := h.views.lookup hlook
@@ -441,17 +447,17 @@ theorem MatchPreparation.visible_shared_spine
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ a₀ initial a current)) :
     ∃ initial', EnvRead Ω' π (.shrBorrow ℓ a₀ initial' a current) ∧
       (∀ root, Ω'.lookup π.pos = some root →
-        VisibleViewSpine Γ root π.projs (.shrBorrow ℓ a₀ initial' a current)) ∧
-      BC.SharedSubtype D Δ.toBC Γ initial' initial := by
+        VisibleViewSpine Γ root π.projs (.shrBorrow ℓ a₀ initial' a current)) := by
   induction h generalizing initial with
-  | initial h => exact h.visible_shared_spine hr hs
+  | initial h =>
+      obtain ⟨initial', hr', hs', -⟩ := h.visible_shared_spine hr hs
+      exact ⟨initial', hr', hs'⟩
   | cyclic h =>
       obtain ⟨hr', hs'⟩ := h.visible_shared_spine hr hs
-      exact ⟨initial, hr', hs', .refl⟩
+      exact ⟨initial, hr', hs'⟩
   | trans h₀ h₁ ih₀ ih₁ =>
-      obtain ⟨middle, hr₀, hs₀, hb₀⟩ := ih₀ hr hs
-      obtain ⟨new, hr₁, hs₁, hb₁⟩ := ih₁ hr₀ hs₀
-      exact ⟨new, hr₁, hs₁, BC.SubtypeM.trans hb₁ hb₀⟩
+      obtain ⟨middle, hr₀, hs₀⟩ := ih₀ hr hs
+      exact ih₁ hr₀ hs₀
 
 theorem Env.CyclicRepr.write_visible_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx} {Ω Ω' out : Env}
@@ -497,7 +503,7 @@ theorem MatchPreparation.write_visible_image
         (hw'.curFrame_bindings_length.trans h.frameLength).trans hw.curFrame_bindings_length.symm
       exact ⟨out', hw', houtputs.toBC_eq hframe⟩
   | trans h₀ h₁ ih₀ ih₁ =>
-      obtain ⟨middle, hr₀, hs₀, hb₀⟩ := h₀.visible_shared_spine hr hs
+      obtain ⟨middle, hr₀, hs₀⟩ := h₀.visible_shared_spine hr hs
       obtain ⟨out₀, hw₀, he₀⟩ := ih₀ hr hs hw
       obtain ⟨out₁, hw₁, he₁⟩ := ih₁ hr₀ hs₀ hw₀
       exact ⟨out₁, hw₁, he₁.trans he₀⟩

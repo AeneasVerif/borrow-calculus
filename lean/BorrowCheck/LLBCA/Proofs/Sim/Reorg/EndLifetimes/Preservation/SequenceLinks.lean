@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.RetargetLinks
+public import BorrowCheck.LLBCA.Proofs.RetargetPinnedLinks
 public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedTransport
 
@@ -43,6 +44,8 @@ structure SequenceLinks
       sequence; retained RL/CRL nodes cannot be treated as leaf endpoints. -/
   reservedRecords :
     List.Forall₂ (ReservedRecord.Rel D Δ Γ) source.reservedRecords target.reservedRecords
+  pinnedMutBorrowTargets : source.PinnedMutBorrowTargets D Δ Γ target
+  pinnedMutBorrowOrigins : source.PinnedMutBorrowOrigins target
 
 theorem SequenceLinks.cyclicResLoanTarget
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Λ : Finset LoanId}

@@ -52,7 +52,8 @@ theorem Env.WeakWellFormed.relocate_ordinary_heads
     (R : Path → Path → Prop)
     (hforward : ∀ {π v}, EnvRead Ω π v →
       (match v with
-        | .mutLoan .. | .cyclicMutLoan .. | .mutBorrow .. | .cyclicMutBorrow .. => True
+        | .mutLoan .. | .cyclicMutLoan .. | .mutBorrow .. | .cyclicMutBorrow ..
+        | .pinnedMutBorrow .. => True
         | _ => False) →
       ∃ ρ w, EnvRead Ω' ρ w ∧ R π ρ ∧
         WeakHeads.loan v = WeakHeads.loan w ∧ WeakHeads.borrow v = WeakHeads.borrow w)
@@ -96,13 +97,21 @@ theorem Env.WeakWellFormed.relocate_ordinary_heads
     obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inl (by simp [Value.loanId]))
     obtain ⟨vis₀, γ₀, γ, tf₀, ts₀, rfl, hf⟩ := WeakHeads.mutLoan he₀
     obtain ⟨π_b, β₀, β, tp₀, tp, vc, hbr, hc⟩ := hs.mlToMb h₀
-    obtain ⟨ρ, v', hbr', hR', hl', hb'⟩ :=
-      hforward hbr trivial
-    obtain ⟨δ₀, δ, tp₀', tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
-    exact ⟨ρ, δ₀, δ, tp₀', tp', vc', hbr',
-      BC.Compat.ofShapeRec (hr.weak_value hb).1.toL (hbr'.weak_value hb).2.2.1.toL
-        (hr.weak_value hb).1.closed (hbr'.weak_value hb).2.2.1.closed
-        (hf.symm.trans (hc.toShape.trans hp.symm))⟩
+    rcases hbr with hbr | ⟨τ_c, hbr⟩
+    · obtain ⟨ρ, v', hbr', hR', hl', hb'⟩ :=
+        hforward hbr trivial
+      obtain ⟨δ₀, δ, tp₀', tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
+      exact ⟨ρ, δ₀, δ, tp₀', tp', vc', Or.inl hbr',
+        BC.Compat.ofShapeRec (hr.weak_value hb).1.toL (hbr'.weak_value hb).2.2.1.toL
+          (hr.weak_value hb).1.closed (hbr'.weak_value hb).2.2.1.closed
+          (hf.symm.trans (hc.toShape.trans hp.symm))⟩
+    · obtain ⟨ρ, v', hbr', hR', hl', hb'⟩ :=
+        hforward hbr trivial
+      obtain ⟨δ₀, δ, tp₀', tp', tc', vc', rfl, hp⟩ := WeakHeads.pinnedBorrow hb'.symm
+      exact ⟨ρ, δ₀, δ, tp₀', tp', vc', Or.inr ⟨tc', hbr'⟩,
+        BC.Compat.ofShapeRec (hr.weak_value hb).1.toL (hbr'.weak_value hb).2.2.2.1.toL
+          (hr.weak_value hb).1.closed (hbr'.weak_value hb).2.2.2.1.closed
+          (hf.symm.trans (hc.toShape.trans hp.symm))⟩
   · intro π ℓ β₀ β pin tp vc hr
     obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
     obtain ⟨γ₀, γ, pin₀, tp₀, vc₀, rfl, hp⟩ := WeakHeads.mutBorrow hb₀
@@ -168,7 +177,7 @@ theorem Env.WeakWellFormed.relocate_heads
   apply hforward hr
   cases v with
   | mutLoan | cyclicMutLoan => exact .inl (by simp [Value.loanId])
-  | mutBorrow | cyclicMutBorrow => exact .inr (by simp [Value.mutBorrowId])
+  | mutBorrow | cyclicMutBorrow | pinnedMutBorrow => exact .inr (by simp [Value.mutBorrowId])
   | lit | var | tuple | deadMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
   | cyclicResLoan | box | adt | bot | ifThenElse | fnPtr | variants => exact hv.elim

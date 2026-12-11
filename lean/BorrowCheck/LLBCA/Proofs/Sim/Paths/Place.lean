@@ -33,6 +33,10 @@ theorem read_write_exists {v r : Value} {P : PathElems}
       intro nv
       obtain ⟨out', hw⟩ := ih nv
       exact ⟨_, .derefMutBorrow hv hp rfl hw⟩
+  | pinnedMutBorrow hv hp _ ih =>
+      intro nv
+      obtain ⟨out', hw⟩ := ih nv
+      exact ⟨_, .pinnedMutBorrow hv hp rfl hw⟩
   | cyclicMutBorrow hv hp _ ih =>
       intro nv
       obtain ⟨out', hw⟩ := ih nv
@@ -155,10 +159,10 @@ inductive WriteRead : Value → PathElems → Value → Prop where
       Pi = .field i :: Q →
       WriteRead v_i Q out → WriteRead v Pi out
   | fieldAdt : ∀ {v v_i out : Value} {T : String} {n : Nat}
-      {cons : Bool} {αs : Option (List (Option Lifetime))}
+      {cons : Bool} {αs : Option AdtHeader}
       {τs : List BC.Ty} {vs : List Value}
-      {i : Nat} {Pi Q : PathElems},
-      v = .adt T n cons αs τs vs → vs[i]? = some v_i →
+      {i : Nat} {Pi Q : PathElems} {ηs ζ φ},
+      v = .adt T n cons αs τs vs ηs ζ φ → vs[i]? = some v_i →
       Pi = .field i :: Q →
       WriteRead v_i Q out → WriteRead v Pi out
   | fieldVariants : ∀ {v v_i out : Value} {T : String} {n : Nat}
@@ -333,6 +337,9 @@ private theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
           simp [List.append_assoc],
           .derefMutBorrow hv rfl hread⟩
       · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
+  | derefPinnedMutBorrow _ _ hkp _ _ =>
+      intro hk
+      rcases hk with rfl | rfl <;> rcases hkp with h | ⟨γ, h, -⟩ <;> cases h
   | derefMutBorrowDerefCapa _ _ hkcap _ _ _ =>
       intro hk
       rcases hk with rfl | rfl
@@ -442,7 +449,7 @@ private theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
           simp [List.append_assoc],
           .fieldTuple hv hlookup rfl hread⟩
       · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
-  | @fieldAdt π π' v v_i v' T n? cons αs τs vs i P Q k
+  | @fieldAdt π π' v v_i v' T n? cons αs τs vs _ _ _ i P Q k
       hv hlookup hP _ ih =>
       intro hk
       obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
@@ -501,6 +508,9 @@ theorem placeEval_writeRead_or_cycle {Γ : LftCtx} {Ω : Env} {π π' : Path}
       · exact Or.inl ⟨.deref :: Pi, by
           rw [hπ]; simp [List.append_assoc], .derefMutBorrow hv rfl hread⟩
       · exact Or.inr hcyc
+  | derefPinnedMutBorrow _ _ hkp _ _ =>
+      intro hk
+      rcases hk with rfl | rfl <;> rcases hkp with h | ⟨γ, h, -⟩ <;> cases h
   | derefMutBorrowDerefCapa _ _ hkcap _ _ _ =>
       intro hk
       rcases hk with rfl | rfl
@@ -588,7 +598,7 @@ theorem placeEval_writeRead_or_cycle {Γ : LftCtx} {Ω : Env} {π π' : Path}
           rw [hπ]; simp [List.append_assoc],
           .fieldTuple hv hlookup rfl hread⟩
       · exact Or.inr hcyc
-  | @fieldAdt π π' v v_i v' T n? cons αs τs vs i P Q k hv hlookup hP _ ih =>
+  | @fieldAdt π π' v v_i v' T n? cons αs τs vs _ _ _ i P Q k hv hlookup hP _ ih =>
       intro hk
       have hc : _ := hv ▸ hclosed
       rcases ih (hc.child (e := .field i) trivial hlookup) hk with ⟨Pi, hπ, hread⟩ | hcyc
@@ -645,6 +655,10 @@ private theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
         rw [hπ]
         simp [List.append_assoc]
       · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
+  | derefPinnedMutBorrow _ _ hkp _ _ =>
+      intro hk
+      subst hk
+      rcases hkp with h | ⟨γ, h, -⟩ <;> cases h
   | derefMutBorrowDerefCapa _ _ hkcap _ _ _ =>
       intro hk
       rw [hk] at hkcap
@@ -745,7 +759,7 @@ private theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
         rw [hπ]
         simp [List.append_assoc]
       · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
-  | @fieldAdt π π' v v_i v' T n? cons αs τs vs i P Q k
+  | @fieldAdt π π' v v_i v' T n? cons αs τs vs _ _ _ i P Q k
       hv hlookup hP _ ih =>
       intro hk
       obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk

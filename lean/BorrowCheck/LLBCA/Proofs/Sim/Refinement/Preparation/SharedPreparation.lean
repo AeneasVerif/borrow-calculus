@@ -6,6 +6,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorVi
 public import BorrowCheck.LLBCA.Refinement
 public import BorrowCheck.LLBCA.Proofs.RawRepresentationWrites
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
+public import BorrowCheck.LLBCA.Proofs.WfCtxP2
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 @[expose] public section
 
@@ -53,6 +55,7 @@ theorem CurrentViewSpine.read {Γ : BC.LftCtx} {v w : Value} {Pi : PathElems}
       | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs
       | deadMutBorrow α τ_p τ_c v | cyclicMutLoan vis ℓ Α_c α τ_f τs
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v | virtualMutLoan α₀ α v τ_f τs
+      | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v
       | shrBorrow ℓ α₀ τ₀ α τ | deadShrBorrow α τ v | bot v τ
       | ifThenElse s b v τ_i_0 τ | fnPtr | variants =>
           cases e with
@@ -68,10 +71,10 @@ theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) :
     RawRefine D Δ Γ Ω Ω' := by
   cases h with
-  | physical hlook hsub hcheck hwrite =>
+  | physical hlook hsub _ _ hcheck hwrite =>
       have he := hwrite.det (.base hlook (.base rfl rfl) rfl)
       subst Ω'
-      exact .subtype (EnvSubtype.update_lookup hlook hsub)
+      exact .subtype (EnvSubtype.update_lookup_hctx hlook hsub)
   | initial hlook hread hs hsupport hwrite hcheck henv =>
       obtain ⟨b, old, hl, hnew, hrest⟩ := hcheck
       have hsb := hnew.read_at hwrite.readback
@@ -92,7 +95,7 @@ theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have he := henv.det (.base hlook (.base rfl rfl) rfl)
       subst Ω'
       exact .eqModComp (EnvEqModComp.update hw hlook hrepr)
-  | cyclic hlook hrepr hcheck hpairs hwrite =>
+  | cyclic hlook hrepr hcheck hpairs hob hinit hwrite =>
       obtain ⟨b, old, hl, hnew, hrest⟩ := hcheck
       have he := hwrite.det (.base hlook (.base rfl rfl) rfl)
       subst Ω'
@@ -114,10 +117,10 @@ theorem Refine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (ih (hd.preserves hinv))
 
 theorem Env.InitialViews.trans
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
     (hD : D.WellFormed) (h : Env.InitialViews D Δ Γ Ω Ω₁)
     (h' : Env.InitialViews D Δ Γ Ω₁ Ω₂)
-    (hw : ∀ p ∈ Ω₂.bindings, p.2.WellFormed D Δ Γ ∅ false) :
+    (hw : ∀ p ∈ Ω₂.bindings, p.2.WellFormed D Δ Γw ∅ false) :
     Env.InitialViews D Δ Γ Ω Ω₂ := by
   intro i
   have hleft := h i
@@ -203,6 +206,61 @@ theorem Env.InitialViews.write
       subst old'
       exact h.update_both hget hget' htarget
 
+/-- A checked refinement step keeps the hidden list of the environment. -/
+theorem DirectRefine.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') : Ω'.hidden = Ω.hidden := by
+  cases h with
+  | physical hlook _ _ _ hcheck hw =>
+      rw [hw.root_eq hlook]
+      exact hcheck.hidden_eq hlook
+  | initial hlook _ _ _ _ hcheck hw =>
+      rw [hw.root_eq hlook]
+      exact hcheck.hidden_eq hlook
+  | current hlook _ _ _ _ _ hcheck hw =>
+      rw [hw.root_eq hlook]
+      exact hcheck.hidden_eq hlook
+  | cyclic hlook _ hcheck _ _ _ hw =>
+      rw [hw.root_eq hlook]
+      exact hcheck.hidden_eq hlook
+
+/-- Checked refinement keeps the hidden list of the environment. -/
+theorem Refine.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') : Ω'.hidden = Ω.hidden := by
+  induction h with
+  | refl he => rw [he]
+  | step hd _ ih => exact ih.trans hd.hidden_eq
+
+/-- A checked refinement step keeps `Γ^Ω`: each step keeps the anchor pairs of the replaced
+    binding (subtyping keeps them, a shared-borrow write has none, and a cyclic representation
+    relates the folds of a well-formed target to folds of the source). -/
+theorem DirectRefine.hctx_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') (hD : D.WellFormed) :
+    Env.hctx Γ Ω' = Env.hctx Γ Ω := by
+  cases h with
+  | physical hlook hsub _ _ hcheck hw =>
+      rw [hw.root_eq hlook]
+      exact hcheck.hctx_eq hlook fun p => by rw [Subtype.anchorList_eq hsub]
+  | initial hlook hread _ _ hwrite hcheck hw =>
+      rw [hw.root_eq hlook]
+      exact hcheck.hctx_eq hlook fun p => (hwrite.anchorList_perm fun r hr => by
+        rw [Read.det hr hread]; exact .refl _).mem_iff
+  | current hlook hspine _ _ _ hwrite hcheck hw =>
+      rw [hw.root_eq hlook]
+      exact hcheck.hctx_eq hlook fun p => (hwrite.anchorList_perm fun r hr => by
+        rw [Read.det hr hspine.read_target]; exact .refl _).mem_iff
+  | cyclic hlook hrel hcheck _ _ _ hw =>
+      rw [hw.root_eq hlook]
+      obtain ⟨-, -, -, hwfv, -⟩ := id hcheck
+      exact hcheck.hctx_eq hlook (hrel.anchorList_iff hD hwfv)
+
+/-- Checked refinement keeps `Γ^Ω`. -/
+theorem Refine.hctx_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') (hD : D.WellFormed) :
+    Env.hctx Γ Ω' = Env.hctx Γ Ω := by
+  induction h with
+  | refl he => rw [he]
+  | step hd _ ih => exact ih.trans (hd.hctx_eq hD)
+
 /-- A finite checked preparation retains runtime structure and every initial
     annotation's decreasing relation, as well as the actual frame boundary.
     Invariant preservation follows from the checked refinement, not a target
@@ -210,7 +268,7 @@ theorem Env.InitialViews.write
 structure InitialPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop where
   refinement : Refine D Δ Γ Ω Ω'
-  views : Env.InitialViews D Δ Γ Ω Ω'
+  views : Env.InitialViews D Δ (Env.hctx Γ Ω) Ω Ω'
   frameLength : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length
 
 theorem InitialPreparation.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -230,7 +288,9 @@ theorem InitialPreparation.trans
   have hinv₂ := href.preserves hinv
   have hwf : Env.WellFormedAndLive D Δ Γ Ω₂ := by
     simpa only [Env.consAnonList_nil] using hinv₂.core.wellFormedAndLive
-  exact ⟨href, h.views.trans hwf.declsWf h'.views hwf.bindingsWf,
+  have hviews := h'.views
+  rw [h.refinement.hctx_eq hwf.declsWf] at hviews
+  exact ⟨href, h.views.trans hwf.declsWf hviews hwf.bindingsWf,
     h'.frameLength.trans h.frameLength⟩
 
 theorem InitialPreparation.toBC_eq
@@ -249,11 +309,11 @@ theorem InitialPreparation.findVarPos_eq
 theorem InitialPreparation.place_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty} {vs : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     (h : InitialPreparation D Δ Γ Ω Ω')
-    (hp : Place Γ Ω p k (.adt T c cons αs τs vs) π) :
-    ∃ ws, Place Γ Ω' p k (.adt T c cons αs τs ws) π ∧
-      InitialViewsList D Δ Γ vs ws :=
+    (hp : Place Γ Ω p k (.adt T c cons αs τs vs ηs ζ φ) π) :
+    ∃ ws, Place Γ Ω' p k (.adt T c cons αs τs ws ηs ζ φ) π ∧
+      InitialViewsList D Δ (Env.hctx Γ Ω) vs ws :=
   h.views.place_adt h.frameLength hp
 
 /-- Preparation retains the actual admissible current spine, not merely a
@@ -270,7 +330,7 @@ theorem InitialPreparation.shared_spine
     ∃ η, EnvRead Ω' π (.shrBorrow ℓ α₀ η α τ) ∧
       (∀ root, Ω'.lookup π.pos = some root →
         CurrentViewSpine Γ root π.projs (.shrBorrow ℓ α₀ η α τ)) ∧
-      BC.SharedSubtype D Δ.toBC Γ η τ₀ := by
+      BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) η τ₀ := by
   cases hr with
   | @base root hlook hr =>
       obtain ⟨root', hlook', hrel⟩ := h.views.lookup hlook
@@ -299,27 +359,28 @@ theorem InitialPreparation.finish_constructor
     (hnonempty : α ≠ none)
     (hacc : BC.Ty.PlaceProj Γ τ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hex : T_d.ctorExists c = [])
     (hwr : BC.Ty.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ α₀ η α τ) ∧
-      BC.SharedSubtype D Δ.toBC Γ η τ')
-    (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →
-      BC.SharedSubtype D Δ.toBC Γ η τ' →
+      BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω₁) η τ')
+    (hchosen : ∀ η,
       ∃ selected, EnvWrite Ω π (.shrBorrow ℓ α₀ η α τ') selected ∧
         selected.toBC = Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c := by
-  obtain ⟨η, hr₁, hs₁, hbelow⟩ := h.shared_spine hr hs
+  obtain ⟨η, hr₁, hs₁, -⟩ := h.shared_spine hr hs
   obtain ⟨η', hr', hready⟩ := hready
   have heq := hr'.det hr₁
   cases heq
-  obtain ⟨selected, hwselected, hbc⟩ := hchosen η hbelow hready
+  obtain ⟨selected, hwselected, hbc⟩ :=
+    hchosen η
   obtain ⟨Ω_l, hwfinal, houtputs⟩ :=
     h.views.write (InitialViews.refl (.shrBorrow ℓ α₀ η α τ')) hwselected
   have hinv₁ := h.refinement.preserves hinv
   have hfind₁ := (h.findVarPos_eq x).trans hfind
   obtain ⟨href, hinv_l⟩ :=
     hwfinal.current_constructor_refines hinv₁ hfind₁ hr₁ hs₁ hnonempty
-      hready hacc hT hc hwr
+      hready hacc hT hc hex hwr
   have hframe : Ω_l.curFrame.bindings.length = selected.curFrame.bindings.length :=
     (hwfinal.curFrame_bindings_length.trans h.frameLength).trans
       hwselected.curFrame_bindings_length.symm

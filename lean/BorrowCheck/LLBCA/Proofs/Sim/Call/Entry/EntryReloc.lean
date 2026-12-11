@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Helpers
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 @[expose] public section
 
@@ -24,7 +25,9 @@ private theorem borrow_nonempty {v : Value} {ℓ : LoanId}
     (h : v.mutBorrowId = some ℓ) : v.loans ≠ [] := by
   rcases Value.mutBorrowId_eq_some_iff.mp h with
     ⟨α₀, α, τ₀, τ, w, rfl⟩ | ⟨Α_c, α, τ_p_0, τ_p, τ_c_0, τ_c, w, rfl⟩ |
-    ⟨res_b, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨Α_c, β₀, β, f₀, f, p, ts, rfl⟩
+    ⟨res_b, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨Α_c, β₀, β, f₀, f, p, ts, rfl⟩ |
+    ⟨α₀, β_c, τ_p₀, τ_p, τ_c, w, rfl⟩
+  · simp [Value.loans]
   · simp [Value.loans]
   · simp [Value.loans]
   · simp [Value.loans]
@@ -35,6 +38,7 @@ private theorem retained_borrow_nonempty {v w : Value} {ℓ : LoanId}
   cases v with
   | mutBorrow => simp [Value.loans]
   | cyclicMutBorrow => simp [Value.loans]
+  | pinnedMutBorrow => simp [Value.loans]
   | resLoan | cyclicResLoan => simp [Value.loans]
   | _ => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] at h
 
@@ -44,7 +48,8 @@ private theorem retained_borrow_nonempty {v w : Value} {ℓ : LoanId}
 theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (ρ : Nat → Nat)
     (h : Env.WellFormedAndLive D Δ Γ Ω)
-    (hw : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅)
+    (hW : Env.hctx Γ Ω' = Env.hctx Γ Ω)
+    (hw : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ (Env.hctx Γ Ω') ∅)
     (hl : Env.AllValidLifetimes Γ Ω')
     (hfwd : ∀ {π v}, EnvRead Ω π v → EnvRead Ω' (rootPath ρ π) v)
     (hback : ∀ {π v}, v.loans ≠ [] → EnvRead Ω' π v →
@@ -54,8 +59,9 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hconditional : ∀ {π s b v τ_i_0 τ}, EnvRead Ω' π (.ifThenElse s b v τ_i_0 τ) →
       ∃ π₀ v₀ τ₀_i_0 τ₀, EnvRead Ω π₀ (.ifThenElse s b v₀ τ₀_i_0 τ₀)) :
     Env.WellFormedAndLive D Δ Γ Ω' := by
-  have hpairs : Ω'.ReservedPairs D Δ Γ := by
-    apply h.toWellFormed.reservedPairs.relocate
+  have hpairs : Ω'.ReservedPairs D Δ (Env.hctx Γ Ω') := by
+    rw [hW]
+    apply h.toWellFormed.reservedPairs_hctx.relocate
     · intro π v ho hr
       have hn : v.loans ≠ [] := by
         rcases ho with hl | hb
@@ -71,36 +77,41 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     { declsWf := h.declsWf
       tyVarsWf := h.tyVarsWf
       bindingsWf := hw
-      mlToMb := ?_
-      mbToMl := ?_
-      cmlToCmb := ?_
-      cmbToCml := ?_
-      rlToRb := hpairs.rlToRb
-      rbToRl := hpairs.rbToRl
-      crlToCrb := hpairs.crlToCrb
-      crbToCrl := hpairs.crbToCrl
+      mlToMbH := ?_
+      mbToMlH := ?_
+      cmlToCmbH := ?_
+      cmbToCmlH := ?_
+      rlToRbH := hpairs.rlToRb
+      rbToRlH := hpairs.rbToRl
+      crlToCrbH := hpairs.crlToCrb
+      crbToCrlH := hpairs.crbToCrl
       loanUnique := ?_
       borrowUnique := ?_
-      sbToSl := ?_
+      sbToSlH := ?_
       symbolicAgreement := ?_
       symbolicConditionalAgreement := ?_
       conditionalAgreement := ?_
       allLive := hl }
   · intro π vis ℓ α₀ α τ τs hr
     obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
-    obtain ⟨π_b, β₀, β, τ_p₀, τ_p, v, hb, hrel⟩ := h.mlToMb hr₀
-    exact ⟨rootPath ρ π_b, β₀, β, τ_p₀, τ_p, v, hfwd hb, hrel⟩
+    obtain ⟨π_b, β₀, β, τ_p₀, τ_p, v, hb, hrel⟩ := h.mlToMbH hr₀
+    simp only [hW]
+    exact ⟨rootPath ρ π_b, β₀, β, τ_p₀, τ_p, v,
+      hb.imp hfwd (Exists.imp fun _ h => hfwd h), hrel⟩
   · intro π ℓ α₀ α τ₀ τ v hr
     obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
-    obtain ⟨π_l, vis, β₀, β, τ_f, τs, hl, hrel⟩ := h.mbToMl hr₀
+    obtain ⟨π_l, vis, β₀, β, τ_f, τs, hl, hrel⟩ := h.mbToMlH hr₀
+    simp only [hW]
     exact ⟨rootPath ρ π_l, vis, β₀, β, τ_f, τs, hfwd hl, hrel⟩
   · intro π vis ℓ Α_c α τ τs hr
     obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
-    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v, hb, ht⟩ := h.cmlToCmb hr₀
+    obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v, hb, ht⟩ := h.cmlToCmbH hr₀
+    simp only [hW]
     exact ⟨rootPath ρ π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, v, hfwd hb, ht⟩
   · intro π ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v hr
     obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
-    obtain ⟨π_l, vis, β, τ_f, τs, hl, ht⟩ := h.cmbToCml hr₀
+    obtain ⟨π_l, vis, β, τ_f, τs, hl, ht⟩ := h.cmbToCmlH hr₀
+    simp only [hW]
     exact ⟨rootPath ρ π_l, vis, β, τ_f, τs, hfwd hl, ht⟩
   · intro π π' ℓ v v' hr hr' hid hid'
     obtain ⟨π₀, hr₀, rfl⟩ := hback (loan_nonempty hid) hr
@@ -112,7 +123,8 @@ theorem wellFormed_relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact congrArg (rootPath ρ) (h.borrowUnique hr₀ hr₁ hid hid')
   · intro π ℓ α₀ τ₀ α τ hr
     obtain ⟨π₀, hr₀, rfl⟩ := hback (by simp [Value.loans]) hr
-    obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSl hr₀
+    obtain ⟨π_l, vis, β, v_l, hloan, hle, hsub⟩ := h.sbToSlH hr₀
+    simp only [hW]
     exact ⟨rootPath ρ π_l, vis, β, v_l, hfwd hloan, hle, hsub⟩
   · intro π π' s vis vis' lit lit' hr hr'
     obtain ⟨π₀, hr₀⟩ := hsymbol hr

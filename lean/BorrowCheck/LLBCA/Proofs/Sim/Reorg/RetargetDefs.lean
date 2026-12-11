@@ -1,11 +1,16 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Retarget
+public import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
 
+/-- One binding retargeted by `Reorg-Subtype`. The subtyping step and the facts about the target
+    are stated in `Env.hctx Γ Ω`, where the environment subtyping and the simulation
+    invariant run, as is droppability of an anonymous binding. The subtyping keeps the contained
+    fold anchors. -/
 def BindingRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (source target : Binder × Value) : Prop :=
   source.1 = target.1 ∧
@@ -15,14 +20,17 @@ def BindingRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env
      loans at `∅` (`Sim/Reorg/EndLifetimes/Cleanup/DropHidden.lean`) reaches every
      binding, anonymous ones included. -/
   (source.1 = .anon →
-    Forgettable D Δ Γ ∅ false source.2 →
-    Forgettable D Δ Γ ∅ false target.2) ∧
-  Subtype D Δ Γ ∅ Ω.loanSet source.2 target.2 ∧
-  Value.AllValidLifetimes Γ target.2 ∧
-  Value.WellFormed D Δ Γ ∅ target.2 ∧
-  target.2.MutLoanLinked D Δ Γ ∧
-  target.2.MutBorrowLinked D Δ Γ Ω ∧
-  target.2.SharedBorrowLinked D Δ Γ Ω
+    Forgettable D Δ (Env.hctx Γ Ω) ∅ false source.2 →
+    Forgettable D Δ (Env.hctx Γ Ω) ∅ false target.2) ∧
+  Subtype D Δ (Env.hctx Γ Ω) ∅ Ω.loanSet source.2 target.2 ∧
+  Value.AllValidLifetimes (Env.hctx Γ Ω) target.2 ∧
+  Value.WellFormed D Δ (Env.hctx Γ Ω) ∅ target.2 ∧
+  target.2.MutLoanLinked D Δ (Env.hctx Γ Ω) ∧
+  target.2.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω ∧
+  target.2.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω ∧
+  /- The subtyping keeps the contained fold anchors: not every subtyping derivation does
+     (`Subtype.anchors`), the transport's do (`Value.ACKept`). -/
+  source.2.ACKept target.2
 
 inductive RetargetedBindings (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) :
     Finset LoanId →
@@ -37,7 +45,7 @@ inductive RetargetedBindings (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (
       {source target : Binder × Value}
       {sourceTail targetTail : List (Binder × Value)} :
       BindingRetargets D Δ Γ Ω source target →
-      Subtype D Δ Γ ∅ Λ source.2 target.2 →
+      Subtype D Δ (Env.hctx Γ Ω) ∅ Λ source.2 target.2 →
       RetargetedBindings D Δ Γ Ω (Λ ∪ target.2.loanSet)
         sourceTail targetTail →
       RetargetedBindings D Δ Γ Ω Λ

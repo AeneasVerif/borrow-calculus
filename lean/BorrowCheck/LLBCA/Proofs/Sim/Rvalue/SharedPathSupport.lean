@@ -83,9 +83,8 @@ theorem Value.ReservedImage.not_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
   | activatedResLoan | activatedResBorrow =>
       simp [Value.ReservedImage, Value.toBC] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
-  | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-  | deadShrBorrow | box | adt | variants | bot | ifThenElse | fnPtr => simp [Value.ReservedImage]
-                                                                         at h
+  | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
+  | deadShrBorrow | box | adt | variants | bot | ifThenElse | fnPtr => simp [Value.ReservedImage] at h
 
 theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α : Option Lifetime} {f : BC.Ty}
@@ -118,9 +117,8 @@ theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
   | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
       simp [Value.ReservedImage, Value.toBC] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
-  | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-  | deadShrBorrow | box | adt | variants | bot | ifThenElse | fnPtr => simp [Value.ReservedImage]
-                                                                         at h
+  | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
+  | deadShrBorrow | box | adt | variants | bot | ifThenElse | fnPtr => simp [Value.ReservedImage] at h
 
 /-- An accessible exact RL image comes from a visible pending RL, not an
 activated annotation or an opaque retained future. -/
@@ -174,7 +172,9 @@ theorem Value.toBC_liveResLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
       | false =>
           cases αs with
           | none => simp [Value.toBC] at he
-          | some αs => simp [Value.toBC] at he
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
+              simp [Value.toBC] at he
   | lit q lv =>
       cases q with
       | none => simp [Value.toBC] at he
@@ -190,7 +190,7 @@ theorem Value.toBC_liveResLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases res with
       | false => simp [Value.toBC] at he
       | true => simp [Value.toBC] at he
-  | var | tuple | box | mutBorrow | deadMutBorrow | cyclicMutBorrow | virtualMutLoan
+  | var | tuple | box | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
   | fakeMutLoan | shrBorrow | deadShrBorrow | bot | activatedResBorrow
   | cyclicResBorrow | variants => simp [Value.toBC] at he
 
@@ -217,6 +217,11 @@ theorem PlaceEval.noShrDeref_writeRead
       subst hv
       obtain ⟨Q, hq, hr⟩ := ih (hc.child (e := .deref) trivial rfl) hk
       exact ⟨.deref :: Q, by simpa [List.append_assoc] using hq, .derefMutBorrow rfl rfl hr⟩
+  | derefPinnedMutBorrow hv hP ha hi ih =>
+      subst hk
+      rcases ha with he | ⟨γ, he, -⟩
+      · cases he
+      · cases he
   | derefMutBorrowDerefCapa hv hP he ha hi ih =>
       subst hk
       cases he

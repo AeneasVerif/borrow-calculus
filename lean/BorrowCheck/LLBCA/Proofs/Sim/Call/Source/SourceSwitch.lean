@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceAccess
 import all BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 public import BorrowCheck.BC.Proofs.Basic
 
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -18,17 +19,18 @@ private theorem literal_hasType_of_view {lit : BC.Literal.Val} {ty : BC.Literal.
   · exact Or.inl (by simp only [BC.Literal.Val.toType])
 
 theorem normalize_literal_place
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : BC.LftCtx} {Ω : Env}
     {pre ρ : Path} {root v : Value} {P : Projs} {k : Capa} {π : Path}
     {ty : BC.Literal.Ty}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhid : ∀ x ∈ Ω.hidden, x ∈ Γ.live)
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
     (hclosed : Ω.ClosedCycles) (hacyc : Ω.BorrowDepAcyclic)
     (hcap : k = .immut ∨ ∃ γ, k = .deref γ)
     (hroot : EnvRead Ω ρ root)
-    (hpl : PlaceEval Γ Ω pre root P k v π)
+    (hpl : PlaceEval Γp Ω pre root P k v π)
     (hrel : SharedSubtypeVT D Δ Γ v (.lit ty))
     (hal : v.AllValidLifetimes Γ) :
-    ∃ q lv π_v, PlaceEval Γ Ω pre root P k (.lit q lv) π_v ∧
+    ∃ q lv π_v, PlaceEval Γp Ω pre root P k (.lit q lv) π_v ∧
       lv.lit.HasType (.lit ty) := by
   generalize htarget : BC.Ty.lit ty = target at hrel
   induction hrel generalizing pre ρ root P k π with
@@ -44,15 +46,15 @@ theorem normalize_literal_place
       exact ⟨_, _, π, hpl, literal_hasType_of_view (shared_scalar_view hs)⟩
   | botEnter hv hi ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hwf hhid hcl hcap hroot
         (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal htarget
   | deadMutBorrowEnter hv hi ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hwf hhid hcl hcap hroot
         (hpl.then_empty (.enterDeadMutBorrow rfl (.base rfl rfl))) hal.2.2.2.2.2 htarget
   | deadShrBorrowEnter hv hi ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hwf hhid hcl hcap hroot
         (hpl.then_empty (.enterDeadShrBorrow rfl (.base rfl rfl))) hal.2.2.2 htarget
   | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases htarget.trans ht
   | shrLoanLeft hv hi ih =>
@@ -61,23 +63,23 @@ theorem normalize_literal_place
         rcases hcap with rfl | ⟨γ, rfl⟩
         · decide
         · simp
-      exact ih hwf hcap hroot
+      exact ih hwf hhid hcl hcap hroot
         (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl))) hal.2 htarget
   | virtualMutLoanSkip hv hi ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hwf hhid hcl hcap hroot
         (hpl.then_empty (.enterVirtualMutLoan rfl hcap (.base rfl rfl))) hal.2.2.1 htarget
   | fakeMutLoanSkip hv hi ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hwf hhid hcl hcap hroot
         (hpl.then_empty (.enterFakeMutLoan rfl (.base rfl rfl))) hal.2 htarget
   | activatedResLoanSkip hv hi ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hwf hhid hcl hcap hroot
         (hpl.then_empty (.enterActivatedResLoan rfl (.base rfl rfl))) hal.2.2.1 htarget
   | activatedResBorrowSkip hv hi ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hwf hhid hcl hcap hroot
         (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1 htarget
   | resLoan hv ha hb hp hc hm hs ih =>
       subst hv
@@ -113,15 +115,22 @@ theorem normalize_literal_place
       subst hv
       rw [← htarget] at hs
       obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
-      exact (sharedView_not_copyable hwf hclosed hacyc hr hmem hs
+      exact (sharedView_not_copyable_le hwf hhid hcl hclosed hacyc hr hmem hs
         (.lit rfl) (.lit rfl) (.lit rfl)).elim
-  | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
+  | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons
   | bot | mutLoanRight | shrLoanRight
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | resLoanDeadRight
   | resBorrowRight | symbolicSubtype | ifThenElseTrue | ifThenElseFalse
   | variants | consVariants | variantsAdt | variantsCons =>
       simp_all only [reduceCtorEq]
+  | folded hv hne hs =>
+      subst hv
+      obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
+      obtain ⟨_, hwv⟩ := hwf.wellFormed_of_envRead_hctx hr
+      obtain ⟨αs₀, τs₀, rfl⟩ := hwv.pinnedHeader_adt
+      rw [← htarget] at hs
+      exact absurd hs.toShape (by simp [BC.Ty.shape])
   | fnPtr hv hτ' =>
       rw [← htarget] at hτ'
       cases hτ'
@@ -139,12 +148,15 @@ theorem source_literalPlace
   simp only [Env.toBCWithSymbolicIds, BC.Env.substSymbolicIds_comp, hid,
     BC.Env.substSymbolicIds_id, BC.Ty.substSymbolicIds] at hraw
   have hwf := hi.core.wellFormedAndLive
-  obtain ⟨v, π_v, ρ, hp, hs, hr, hl⟩ := access_shared hwf hi.borrowDepAcyclic hraw
+  have hhw : Env.HiddenWf Γ E := by simpa only [Env.consAnonList_nil] using hi.hiddenWf
+  obtain ⟨v, π_v, ρ, hp, hs, hr, hl⟩ := access_shared_hctx hwf hhw hi.borrowDepAcyclic hraw
   cases hp with
   | @base i root hfind hlook hplace =>
       have hroot : EnvRead E ⟨i, []⟩ root := .base hlook (.base rfl rfl)
       obtain ⟨q, lv, π_out, hplace', htype⟩ :=
-        normalize_literal_place hwf hi.closedCycles hi.borrowDepAcyclic
+        normalize_literal_place (hwf.hctx_self hhw.not_live)
+          (fun x hx => (Env.hctx_live_mem_iff _ _ x).2 (Or.inr hx))
+          (by rw [Env.hctx_idem]; exact BC.Ctx.Le.refl _) hi.closedCycles hi.borrowDepAcyclic
           (Or.inl rfl) hroot hplace hs hl
       exact ⟨q, lv, π_out, .base hfind hlook hplace', htype⟩
 
@@ -203,15 +215,18 @@ theorem source_symbolicPlace
     obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hm
     rw [hι t]
   have hwf := hi.core.wellFormedAndLive
-  obtain ⟨v, π_v, ρ, hp, hs, hr, hl⟩ := access_shared hwf hi.borrowDepAcyclic hraw
-  obtain ⟨Α, hwv⟩ := hwf.wellFormed_of_envRead hr
+  have hhw : Env.HiddenWf Γ E := by simpa only [Env.consAnonList_nil] using hi.hiddenWf
+  obtain ⟨v, π_v, ρ, hp, hs, hr, hl⟩ := access_shared_hctx hwf hhw hi.borrowDepAcyclic hraw
+  obtain ⟨Α, hwv⟩ := hwf.wellFormed_of_envRead_hctx hr
   have hscalar := SharedSubtypeVT.trans hwf.declsWf hwv hs
     (BC.SubtypeM.symbolicElim rfl rfl (by decide))
   cases hp with
   | @base i root hfind hlook hplace =>
       have hroot : EnvRead E ⟨i, []⟩ root := .base hlook (.base rfl rfl)
       obtain ⟨q, ⟨transparent, lit⟩, π_out, hplace', htype⟩ :=
-        normalize_literal_place hwf hi.closedCycles hi.borrowDepAcyclic
+        normalize_literal_place (hwf.hctx_self hhw.not_live)
+          (fun x hx => (Env.hctx_live_mem_iff _ _ x).2 (Or.inr hx))
+          (by rw [Env.hctx_idem]; exact BC.Ctx.Le.refl _) hi.closedCycles hi.borrowDepAcyclic
           (Or.inl rfl) hroot hplace hscalar hl
       cases lit with
       | bool c =>
@@ -222,17 +237,18 @@ theorem source_symbolicPlace
 /-- A shared view `symbolic s ty` of a place is realized by a physical literal
     carrying the same tag `s`, whatever its visibility. -/
 theorem normalize_symbolic_place
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : BC.LftCtx} {Ω : Env}
     {pre ρ : Path} {root v : Value} {P : Projs} {k : Capa} {π : Path}
     {s : SymbolicId} {ty : BC.Literal.Ty}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhid : ∀ x ∈ Ω.hidden, x ∈ Γ.live)
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
     (hclosed : Ω.ClosedCycles) (hacyc : Ω.BorrowDepAcyclic)
     (hcap : k = .immut ∨ ∃ γ, k = .deref γ)
     (hroot : EnvRead Ω ρ root)
-    (hpl : PlaceEval Γ Ω pre root P k v π)
+    (hpl : PlaceEval Γp Ω pre root P k v π)
     (hrel : SharedSubtypeVT D Δ Γ v (.symbolic s ty))
     (hal : v.AllValidLifetimes Γ) :
-    ∃ vis lv π_v, PlaceEval Γ Ω pre root P k (.lit (some (s, vis)) lv) π_v ∧
+    ∃ vis lv π_v, PlaceEval Γp Ω pre root P k (.lit (some (s, vis)) lv) π_v ∧
       lv.lit.HasType (.lit ty) := by
   generalize htarget : BC.Ty.symbolic s ty = target at hrel
   induction hrel generalizing pre ρ root P k π with
@@ -242,15 +258,15 @@ theorem normalize_symbolic_place
       exact ⟨_, _, π, hpl, literal_hasType_of_view (shared_scalar_view hs)⟩
   | botEnter hv hi ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hwf hhid hcl hcap hroot
         (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal htarget
   | deadMutBorrowEnter hv hi ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hwf hhid hcl hcap hroot
         (hpl.then_empty (.enterDeadMutBorrow rfl (.base rfl rfl))) hal.2.2.2.2.2 htarget
   | deadShrBorrowEnter hv hi ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hwf hhid hcl hcap hroot
         (hpl.then_empty (.enterDeadShrBorrow rfl (.base rfl rfl))) hal.2.2.2 htarget
   | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases htarget.trans ht
   | shrLoanLeft hv hi ih =>
@@ -259,23 +275,23 @@ theorem normalize_symbolic_place
         rcases hcap with rfl | ⟨γ, rfl⟩
         · decide
         · simp
-      exact ih hwf hcap hroot
+      exact ih hwf hhid hcl hcap hroot
         (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl))) hal.2 htarget
   | virtualMutLoanSkip hv hi ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hwf hhid hcl hcap hroot
         (hpl.then_empty (.enterVirtualMutLoan rfl hcap (.base rfl rfl))) hal.2.2.1 htarget
   | fakeMutLoanSkip hv hi ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hwf hhid hcl hcap hroot
         (hpl.then_empty (.enterFakeMutLoan rfl (.base rfl rfl))) hal.2 htarget
   | activatedResLoanSkip hv hi ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hwf hhid hcl hcap hroot
         (hpl.then_empty (.enterActivatedResLoan rfl (.base rfl rfl))) hal.2.2.1 htarget
   | activatedResBorrowSkip hv hi ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hwf hhid hcl hcap hroot
         (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1 htarget
   | resLoan hv ha hb hp hc hm hs ih =>
       subst hv
@@ -316,15 +332,22 @@ theorem normalize_symbolic_place
       subst hv
       rw [← htarget] at hs
       obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
-      exact (sharedView_not_copyable hwf hclosed hacyc hr hmem hs
+      exact (sharedView_not_copyable_le hwf hhid hcl hclosed hacyc hr hmem hs
         (.symbolic rfl) (.symbolic rfl) (.symbolic rfl)).elim
-  | lit | symbolicElim | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
-  | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons
+  | lit | symbolicElim | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow
+  | deadMutBorrow | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons
   | bot | mutLoanRight | shrLoanRight
   | activatedResLoan | activatedResBorrow | cyclicResBorrow | resLoanDeadRight
   | resBorrowRight | ifThenElseTrue | ifThenElseFalse
   | variants | consVariants | variantsAdt | variantsCons =>
       simp_all only [reduceCtorEq]
+  | folded hv hne hs =>
+      subst hv
+      obtain ⟨ρ_l, hr⟩ := hpl.outputEnvRead hroot
+      obtain ⟨_, hwv⟩ := hwf.wellFormed_of_envRead_hctx hr
+      obtain ⟨αs₀, τs₀, rfl⟩ := hwv.pinnedHeader_adt
+      rw [← htarget] at hs
+      exact absurd hs.toShape (by simp [BC.Ty.shape])
   | fnPtr hv hτ' =>
       rw [← htarget] at hτ'
       cases hτ'
@@ -353,12 +376,16 @@ theorem source_symbolicPlace_tagged
     obtain ⟨t, ht, rfl⟩ := Finset.mem_image.mp hm
     rw [hι t]
   have hwf := hi.core.wellFormedAndLive
-  obtain ⟨v, π_v, ρ, hp, hs, hr, hl⟩ := access_shared hwf hi.borrowDepAcyclic hraw
+  have hhw : Env.HiddenWf Γ E := by simpa only [Env.consAnonList_nil] using hi.hiddenWf
+  obtain ⟨v, π_v, ρ, hp, hs, hr, hl⟩ := access_shared_hctx hwf hhw hi.borrowDepAcyclic hraw
   cases hp with
   | @base i root hfind hlook hplace =>
       have hroot : EnvRead E ⟨i, []⟩ root := .base hlook (.base rfl rfl)
       obtain ⟨vis, ⟨transparent, lit⟩, π_out, hplace', htype⟩ :=
-        normalize_symbolic_place hwf hi.closedCycles hi.borrowDepAcyclic
+        normalize_symbolic_place (hwf.hctx_self hhw.not_live)
+          (fun x hx => (Env.hctx_live_mem_iff _ _ x).2 (Or.inr hx))
+          (by rw [Env.hctx_idem]; exact BC.Ctx.Le.refl _) hi.closedCycles
+          hi.borrowDepAcyclic
           (Or.inl rfl) hroot hplace hs hl
       cases lit with
       | bool c =>

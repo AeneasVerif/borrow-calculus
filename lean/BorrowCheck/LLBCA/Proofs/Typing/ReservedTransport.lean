@@ -58,14 +58,15 @@ def Value.reservedRecords : Value → List ReservedRecord
   | .cyclicResBorrow ℓ Α_c b₀ _ _ f p _ => [([], ⟨3, ℓ, [b₀], p, none, Α_c, f⟩)]
   | .var _ c => ReservedRecords.prefix .var c.reservedRecords
   | .ifThenElse _ _ c _ _ => ReservedRecords.prefix .ifThenElse c.reservedRecords
-  | .box c | .mutBorrow _ _ _ _ _ c => ReservedRecords.prefix .deref c.reservedRecords
+  | .box c | .mutBorrow _ _ _ _ _ c | .pinnedMutBorrow _ _ _ _ _ _ c =>
+      ReservedRecords.prefix .deref c.reservedRecords
   | .cyclicMutBorrow _ _ _ _ _ _ _ c => ReservedRecords.prefix .cycle c.reservedRecords
   | .virtualMutLoan _ _ c _ _ | .fakeMutLoan _ c | .shrLoan _ _ _ c
   | .activatedResLoan _ _ _ _ _ c | .activatedResBorrow _ _ _ _ c =>
       ReservedRecords.prefix .loan c.reservedRecords
   | .bot (some c) _ | .deadMutBorrow _ _ _ _ _ (some c) | .deadShrBorrow _ _ _ (some c) =>
       ReservedRecords.prefix .bot c.reservedRecords
-  | .tuple vs | .adt _ _ _ _ _ vs | .variants _ _ _ vs _ => Values.reservedRecords 0 vs
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => Values.reservedRecords 0 vs
   | _ => []
 
 def Values.reservedRecords (offset : Nat) : List Value → List ReservedRecord
@@ -158,9 +159,8 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (h : Subtype D Δ Γ Α Λ v w) :
     List.Forall₂ (ReservedRecord.Rel D Δ Γ) v.reservedRecords w.reservedRecords := by
   apply Subtype.rec (t := h)
-    (motive_1 := fun _ _ v w _ =>
+    (motive := fun _ _ v w _ =>
       List.Forall₂ (ReservedRecord.Rel D Δ Γ) v.reservedRecords w.reservedRecords)
-    (motive_2 := fun _ _ _ _ => True)
   case refl => intros; subst_vars; exact ReservedRecords.refl _
   case transRule =>
     intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
@@ -173,7 +173,7 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     assumption
   case resLoan =>
     intro Α Λ source target c c' res res' vis vis' ℓ a₀ b₀ α α' β β'
-      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf
+      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih
     subst hs; subst ht
     exact .cons ⟨rfl, rfl, hp⟩ (ReservedRecords.prefix_both ih .loan)
   case resBorrow =>
@@ -194,6 +194,9 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     apply ReservedRecords.prefix_both
     assumption
   case cyclicMutBorrow =>
+    intros; subst_vars
+    exact ReservedRecords.refl _
+  case pinnedMutBorrow =>
     intros; subst_vars
     exact ReservedRecords.refl _
   case deadMutBorrow =>
@@ -257,10 +260,6 @@ theorem Subtype.reservedRecords {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     have he := hchain (f :: ts).length le_rfl
     rw [hfirst, hlast] at he
     exact ReservedRecords.prefix_left he (e := .loan) rfl
-  case lit | var | tuple | adt | mutBorrow | deadMutBorrow | shrBorrow | deadShrBorrow
-  | mutLoan | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan
-  | box | bot | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | fnPtr | ifThenElse | variants => intros; trivial
 
 theorem Subtype.cyclicResLoan_current_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {vis vis' : Bool} {ℓ ℓ' : LoanId}
@@ -280,7 +279,7 @@ private theorem Value.reservedRecords_root_mem {v : Value} {d : ReservedDescript
   | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow =>
       cases h
       exact List.mem_cons_self
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResLoan
   | activatedResBorrow | box | adt | variants | bot | fnPtr | ifThenElse => cases h
 
@@ -311,7 +310,7 @@ theorem Read.reservedRecords_mem {v w : Value} {P : PathElems} {d : ReservedDesc
   | resLoan hv hp hi ih | cyclicResLoan hv hp hi ih =>
       subst hv; subst hp
       exact List.mem_cons_of_mem _ (List.mem_map.mpr ⟨_, ih hd, rfl⟩)
-  | var hv hp hi ih | derefBox hv hp hi ih | derefMutBorrow hv hp hi ih
+  | var hv hp hi ih | derefBox hv hp hi ih | derefMutBorrow hv hp hi ih | pinnedMutBorrow hv hp hi ih
   | cyclicMutBorrow hv hp hi ih
   | virtualMutLoan hv hp hi ih | fakeMutLoan hv hp hi ih | shrLoan hv hp hi ih
   | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih | bot hv hp hi ih | deadMutBorrow hv hp hi ih | deadShrBorrow hv hp hi ih
@@ -384,6 +383,9 @@ theorem Value.reservedRecords_read {v : Value} {P : PathElems} {d : ReservedDesc
             (fun hm => ih (sizeOf c) (by simp at hn; omega) (v := c) hm rfl) hm
       | cyclicMutBorrow ℓ Α_c α τ_p_0 p τ_c_0 t c =>
           exact ReservedRecords.prefix_read (fun hr => .cyclicMutBorrow rfl rfl hr)
+            (fun hm => ih (sizeOf c) (by simp at hn; omega) (v := c) hm rfl) hm
+      | pinnedMutBorrow ℓ a₀ β_c τ_p_0 p t c =>
+          exact ReservedRecords.prefix_read (fun hr => .pinnedMutBorrow rfl rfl hr)
             (fun hm => ih (sizeOf c) (by simp at hn; omega) (v := c) hm rfl) hm
       | virtualMutLoan a₀ α c f ts =>
           exact ReservedRecords.prefix_read (fun hr => .virtualMutLoan rfl rfl hr)
@@ -507,6 +509,9 @@ theorem Value.reservedRecords_pathUnique (v : Value) :
   case cyclicMutBorrow =>
     intro ℓ _ α p₀ p t₀ t c ih
     exact ih.prefix .cycle
+  case pinnedMutBorrow =>
+    intro ℓ a₀ β_c p₀ p t c ih
+    exact ih.prefix .deref
   case virtualMutLoan =>
     intro a₀ α c f ts ih
     exact ih.prefix .loan
@@ -538,7 +543,7 @@ theorem Value.reservedRecords_pathUnique (v : Value) :
     | none => exact .nil
     | some c => exact (ih c rfl).prefix .bot
   case tuple => intro vs ih; exact Values.reservedRecords_pathUnique ih 0
-  case adt => intro T n cons αs ts vs ih; exact Values.reservedRecords_pathUnique ih 0
+  case adt => intro T n cons αs ts vs ηs ζ φ ih; exact Values.reservedRecords_pathUnique ih 0
   case variants => intro T n ts vs V ih; exact Values.reservedRecords_pathUnique ih 0
   case nil => simp
   case cons =>
@@ -578,7 +583,7 @@ theorem Value.reservedDescriptor_resLoan {v : Value} {ℓ : LoanId} {a₀ b₀ :
       cases h
       exact ⟨_, _, _, _, _, _, rfl⟩
   | resBorrow | cyclicResLoan | cyclicResBorrow => simp [Value.reservedDescriptor] at h
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResLoan
   | activatedResBorrow | box | adt | variants | bot | fnPtr | ifThenElse => cases h
 
@@ -591,7 +596,7 @@ theorem Value.reservedDescriptor_resBorrow {v : Value} {ℓ : LoanId} {a₀ b₀
       cases h
       exact ⟨_, _, _, _, _, rfl⟩
   | resLoan | cyclicResLoan | cyclicResBorrow => simp [Value.reservedDescriptor] at h
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResLoan
   | activatedResBorrow | box | adt | variants | bot | fnPtr | ifThenElse => cases h
 
@@ -604,7 +609,7 @@ theorem Value.reservedDescriptor_cyclicResLoan {v : Value} {ℓ : LoanId} {b₀ 
       cases h
       exact ⟨_, _, _, rfl, rfl⟩
   | resLoan | resBorrow | cyclicResBorrow => simp [Value.reservedDescriptor] at h
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResLoan
   | activatedResBorrow | box | adt | variants | bot | fnPtr | ifThenElse => cases h
 
@@ -617,7 +622,7 @@ theorem Value.reservedDescriptor_cyclicResBorrow {v : Value} {ℓ : LoanId} {b�
       cases h
       exact ⟨_, _, _, rfl⟩
   | resLoan | resBorrow | cyclicResLoan => simp [Value.reservedDescriptor] at h
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResLoan
   | activatedResBorrow | box | adt | variants | bot | fnPtr | ifThenElse => cases h
 
@@ -752,7 +757,7 @@ theorem Value.reservedDescriptor_sideId {v : Value} {d : ReservedDescriptor} {lo
       cases loanSide with
       | false | true =>
           simp [ReservedDescriptor.Side, Value.reservedSideId, Value.loanId, Value.mutBorrowId] at hs ⊢
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResLoan
   | activatedResBorrow | box | adt | variants | bot | fnPtr | ifThenElse => cases hd
 

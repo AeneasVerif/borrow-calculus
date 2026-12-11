@@ -69,6 +69,10 @@ theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx} {v v' : Valu
       subst_vars
       simp only [varPayloads] at hf ⊢
       exact ih hf
+  | pinnedMutBorrow hs ht hp₀ hp hc hv ih =>
+      subst_vars
+      simp only [varPayloads] at hf ⊢
+      exact ih hf
   | virtualMutLoan hs ht hv ht' hl hc ih =>
       subst_vars
       simp only [varPayloads] at hf ⊢
@@ -95,7 +99,7 @@ theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx} {v v' : Valu
       subst_vars
       simp only [varPayloads] at hf ⊢
       exact ih hf
-  | adt hs ht hlα hα hlτ hτ hlυ hυ ih =>
+  | adt hs ht hlα hα hlτ hτ hθ hlυ hυ _ ih =>
       subst_vars
       simp only [varPayloads] at hf ⊢
       exact payloads_frozen_flatMap hlυ ih hf
@@ -144,7 +148,7 @@ theorem envEnding_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
     (he : Env.EndLifetimes D Ξ Ω Ω')
     (hf : ∀ p ∈ Ω.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ) :
     ∀ p ∈ Ω'.bindings, ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ := by
-  have hp := he.2
+  have hp := (Env.EndLifetimes.iff_extend.mp he).2
   generalize Ω.bindings = bs at hp hf
   generalize Ω'.bindings = bs' at hp ⊢
   induction hp with
@@ -152,7 +156,9 @@ theorem envEnding_preserves_var_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
   | @cons p p' bs bs' hs ht ih =>
       intro q hq P name w hr
       rcases List.mem_cons.mp hq with rfl | hq
-      · exact ending_preserves_var_frozen havoid hs.2 (hf p (List.mem_cons_self ..)) hr
+      · exact ending_preserves_var_frozen
+          (fun α h => (BC.LftCtx.extend_nil_live _ _ _).2 (Or.inl (havoid α h))) hs.2
+          (hf p (List.mem_cons_self ..)) hr
       · exact ih (fun r hr => hf r (List.mem_cons_of_mem _ hr)) q hq hr
 
 /-- Original outer-frame validity survives actual metadata ending. It is
@@ -161,21 +167,27 @@ theorem envEnding_preserves_outer_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx}
     {Ω Ω' : Env}
     (he : Env.EndLifetimes D Ξ Ω Ω') (hnone : Ω.noLifetimeFor Ξ)
     (hf : Env.OuterFramesFrozen Γ Ω) : Env.OuterFramesFrozen Γ Ω' := by
+  have he := Env.EndLifetimes.iff_extend.mp he
   have hp := Env.forall₂_outFrames_bindings Ω.elems Ω'.elems he.1 he.2
-  have hn : ∀ p ∈ Ω.outFrames.bindings, p.2.noLifetimeFor Ξ :=
-    fun p hp => hnone p (Env.mem_bindings_of_mem_outFrames hp)
+  have hn : ∀ p ∈ Ω.outFrames.bindings, p.2.noLifetimeFor (Ξ.extend Ω.hidden []) :=
+    fun p hp => Value.noLifetimeFor.hctx_iff.mp (hnone p (Env.mem_bindings_of_mem_outFrames hp))
   unfold Env.OuterFramesFrozen at hf ⊢
   generalize Ω.outFrames.bindings = bs at hp hf hn
   generalize Ω'.outFrames.bindings = bs' at hp ⊢
   induction hp with
-  | nil => intro p hp; simp at hp
+  | nil => intro b v hp; simp at hp
   | @cons p p' bs bs' hs ht ih =>
-      intro q hq
-      rcases List.mem_cons.mp hq with rfl | hq
-      · exact ending_preserves_frozenLifetimes (hn p (List.mem_cons_self ..)) hs.2
-          (hf p (List.mem_cons_self ..))
-      · exact ih (fun r hr => hf r (List.mem_cons_of_mem _ hr))
-          (fun r hr => hn r (List.mem_cons_of_mem _ hr)) q hq
+      intro b v hq
+      rcases List.mem_cons.mp hq with he' | hq
+      · obtain ⟨b₀, w⟩ := p
+        obtain ⟨hb, hw⟩ := hs
+        subst he'
+        simp only at hb hw
+        subst hb
+        exact (hw.outerLifetimes_subset (hn (BC.Binder.named b, w) (List.mem_cons_self ..))).trans
+          (hf b w (List.mem_cons_self ..))
+      · exact ih (fun b r hr => hf b r (List.mem_cons_of_mem _ hr))
+          (fun r hr => hn r (List.mem_cons_of_mem _ hr)) b v hq
 
 end BorrowCheck.LLBCA.Call
 

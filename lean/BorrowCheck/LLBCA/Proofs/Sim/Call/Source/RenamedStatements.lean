@@ -1,9 +1,11 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatements
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatementBranches
 public import BorrowCheck.BC.Proofs.EndRename
 public import BorrowCheck.BC.Proofs.EndReopen
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedOperands
+
 
 /-! # Evaluation along a layout equivalence
 
@@ -34,6 +36,192 @@ theorem Env.LayoutEquivalent.endLifetimes_left
       | cons hq ht =>
           exact .cons ⟨hp.1.trans hq.1, hp.2.endLifetimes_left hq.2⟩ (ih _ ht)
 
+/-- Validity is invariant under a layout equivalence of environments. -/
+theorem Env.LayoutEquivalent.allValidLifetimes {D : DeclCtx} {Γ : LftCtx} {Ω_a Ω : Env}
+    (h : LayoutEquivalent D Ω_a Ω) (hv : Env.ValidLifetimes Γ Ω) :
+    Env.ValidLifetimes Γ Ω_a := by
+  unfold LayoutEquivalent at h
+  unfold Env.ValidLifetimes at hv ⊢
+  generalize Ω_a.bindings = ps at *
+  generalize Ω.bindings = qs at *
+  induction h with
+  | nil => intro x τ hp; cases hp
+  | cons hp _ ih =>
+      intro x τ hm
+      rcases List.mem_cons.mp hm with he | hm
+      · subst he
+        exact (hp.2.allValidLifetimes Γ).mpr (hv _ _ List.mem_cons_self)
+      · exact ih (fun y σ hq => hv y σ (List.mem_cons_of_mem _ hq)) x τ hm
+
+private theorem Ty.LayoutEquivalent.tuple_right' {D : DeclCtx} {v : Ty}
+    {ws : List Ty} (h : LayoutEquivalent D v (.tuple ws)) :
+    ∃ vs, v = .tuple vs ∧ ∃ hlen : vs.length = ws.length,
+      ∀ i (hi : i < vs.length), LayoutEquivalent D vs[i] (ws[i]'(hlen ▸ hi)) := by
+  cases h with
+  | refl he => exact ⟨ws, he, rfl, fun _ _ => .refl rfl⟩
+  | tuple hv hw hlen hs =>
+      cases hw
+      exact ⟨_, hv, hlen, hs⟩
+  | mutBorrow hv hw | shrBorrow hv hw | mutLoan hv hw | shrLoan hv hw | resBorrow hv hw
+  | resLoan hv hw | box hv hw | adt hv hw | cons hv hw | bot hv hw | ifThenElse hv hw
+  | fnPtr hv hw | variants hv hw => cases hw
+
+private theorem Ty.LayoutEquivalent.cons_right' {D : DeclCtx} {v : Ty} {T : String}
+    {n : Nat} {us ws : List Ty} (h : LayoutEquivalent D v (.cons T n us ws)) :
+    ∃ ts vs, v = .cons T n ts vs ∧ ∃ hlenτ : ts.length = us.length,
+      (∀ i (hi : i < ts.length), Compat D ts[i] (us[i]'(hlenτ ▸ hi))) ∧
+      ∃ hlen : vs.length = ws.length,
+        ∀ i (hi : i < vs.length), LayoutEquivalent D vs[i] (ws[i]'(hlen ▸ hi)) := by
+  cases h with
+  | refl he => exact ⟨us, ws, he, rfl, fun _ _ => .reflOld rfl, rfl, fun _ _ => .refl rfl⟩
+  | cons hv hw hlenτ ht hlen hs =>
+      cases hw
+      exact ⟨_, _, hv, hlenτ, ht, hlen, hs⟩
+  | tuple hv hw | mutBorrow hv hw | shrBorrow hv hw | mutLoan hv hw | shrLoan hv hw
+  | resBorrow hv hw | resLoan hv hw | box hv hw | adt hv hw | bot hv hw | ifThenElse hv hw
+  | fnPtr hv hw | variants hv hw => cases hw
+
+theorem Ty.LayoutEquivalent.mutBorrow_right' {D : DeclCtx} {v : Ty}
+    {α : Option LftVar} {p c : Ty} (h : LayoutEquivalent D v (.mutBorrow α p c)) :
+    ∃ p' c', v = .mutBorrow α p' c' ∧ LayoutEquivalent D p' p ∧ LayoutEquivalent D c' c := by
+  cases h with
+  | refl he => exact ⟨p, c, he, .refl rfl, .refl rfl⟩
+  | mutBorrow hv hw hp hc =>
+      cases hw
+      exact ⟨_, _, hv, hp, hc⟩
+  | tuple hv hw | shrBorrow hv hw | mutLoan hv hw | shrLoan hv hw | resBorrow hv hw
+  | resLoan hv hw | box hv hw | adt hv hw | cons hv hw | bot hv hw | ifThenElse hv hw
+  | fnPtr hv hw | variants hv hw => cases hw
+
+/-- Fold-Cons along a layout equivalence of the folded constructor application. -/
+theorem Fold.layoutEquivalent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {γs : List Lifetime} {v τ τ' : Ty} (hD : D.WellFormed) (h : Fold D Δ Γ γs τ τ')
+    (hv : Ty.LayoutEquivalent D v τ) (hwv : v.WellFormedV D Δ) (hwτ : τ.WellFormedV D Δ) :
+    Fold D Δ Γ γs v τ' := by
+  cases h with
+  | cons hv₀ hv₁ hd hn hαs hlenτ hτs hγ hnd hτf hlenυ hsub =>
+      subst hv₀
+      obtain ⟨ts, vs, rfl, hlent, ht, hlen, hs⟩ := hv.cons_right'
+      obtain ⟨-, -, hfs⟩ := Ty.WellFormedV.cons_iff.mp hwv
+      obtain ⟨-, -, hυs⟩ := Ty.WellFormedV.cons_iff.mp hwτ
+      refine .cons rfl hv₁ hd hn hαs (hlent.trans hlenτ)
+        (fun j hj => (ht j hj).trans (hτs j (hlent ▸ hj))) hγ hnd hτf (hlen.trans hlenυ) ?_
+      intro k hk
+      exact Subtype.trans ((hs k hk).subtypeV hD Δ Γ ∅ (hfs _ (List.getElem_mem hk))
+        (hυs _ (List.getElem_mem _))).1 (hsub k (hlen ▸ hk))
+
+/-- A borrow-free path and the value read along it, transported along a layout
+    equivalence. -/
+private theorem NoBorrowLoanPath.layoutEquivalent {D : DeclCtx} {τ : Ty} {P : PathElems}
+    (hp : NoBorrowLoanPath τ P) : ∀ {v u : Ty}, Ty.Read τ P u → Ty.LayoutEquivalent D v τ →
+      NoBorrowLoanPath v P ∧ ∃ u', Ty.Read v P u' ∧ Ty.LayoutEquivalent D u' u := by
+  induction hp with
+  | empty he =>
+      subst he
+      intro v u hr h
+      have hu := Ty.Read.eq_of_nil hr
+      subst hu
+      exact ⟨.empty rfl, v, .emptyOld rfl rfl, h⟩
+  | box hv hp _ ih =>
+      subst hv; subst hp
+      intro v u hr h
+      obtain ⟨a, rfl, ha⟩ := h.box_right
+      obtain ⟨hfp, u', hr', hu⟩ :=
+        ih (Ty.Read.tail_of_prefix (.derefBox rfl rfl (.emptyOld rfl rfl)) hr) ha
+      exact ⟨.box rfl rfl hfp, u', .derefBox rfl rfl hr', hu⟩
+  | fieldTuple hv hg hp _ ih =>
+      subst hv; subst hp
+      intro v u hr h
+      obtain ⟨hi, hge⟩ := List.getElem?_eq_some_iff.mp hg
+      subst hge
+      obtain ⟨vs, rfl, hlen, hs⟩ := h.tuple_right'
+      have hi' := hlen ▸ hi
+      obtain ⟨hfp, u', hr', hu⟩ :=
+        ih (Ty.Read.tail_of_prefix (.fieldTupleOld rfl hg rfl (.emptyOld rfl rfl)) hr) (hs _ hi')
+      exact ⟨.fieldTuple rfl (List.getElem?_eq_getElem hi') rfl hfp, u',
+        .fieldTupleOld rfl (List.getElem?_eq_getElem hi') rfl hr', hu⟩
+  | fieldCons hv hg hp _ ih =>
+      subst hv; subst hp
+      intro v u hr h
+      obtain ⟨hi, hge⟩ := List.getElem?_eq_some_iff.mp hg
+      subst hge
+      obtain ⟨ts, vs, rfl, -, -, hlen, hs⟩ := h.cons_right'
+      have hi' := hlen ▸ hi
+      obtain ⟨hfp, u', hr', hu⟩ :=
+        ih (Ty.Read.tail_of_prefix (.fieldConsOld rfl hg rfl (.emptyOld rfl rfl)) hr) (hs _ hi')
+      exact ⟨.fieldCons rfl (List.getElem?_eq_getElem hi') rfl hfp, u',
+        .fieldConsOld rfl (List.getElem?_eq_getElem hi') rfl hr', hu⟩
+
+/-- The fold chain of Reorg-Forget-MutableBorrow, replayed from a layout-equivalent
+    borrowed value: the first `m` folds, with the same paths, hidden lifetimes and folded
+    types. -/
+theorem forget_chain_layoutEquivalent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    (hD : D.WellFormed) {n : Nat} {Pis : List PathElems} {γss : List (List Lifetime)}
+    {τs υs υs' : List Ty} {τ_a : Ty}
+    (hlenPi : Pis.length = n) (hlenγ : γss.length = n) (hlenτ : τs.length = n + 1)
+    (hlenυ : υs.length = n) (hlenυ' : υs'.length = n)
+    (hsteps : ∀ k (hk : k < n),
+      NoBorrowLoanPath τs[k] Pis[k] ∧
+      Ty.Read τs[k] Pis[k] υs[k] ∧
+      Fold D Δ Γ γss[k] υs[k] υs'[k] ∧
+      Ty.Write τs[k] Pis[k] υs'[k] τs[k + 1])
+    (hwτ : (τs[0]'(by omega)).WellFormedV D Δ) (hwa : τ_a.WellFormedV D Δ)
+    (h0 : Ty.LayoutEquivalent D τ_a (τs[0]'(by omega))) :
+    ∀ m (hm : m ≤ n), ∃ (τs_a υs_a : List Ty) (hlτ : τs_a.length = m + 1)
+      (hlυ : υs_a.length = m),
+      τs_a[0] = τ_a ∧
+      (∀ k (hk : k ≤ m), Ty.LayoutEquivalent D τs_a[k] (τs[k]'(by omega)) ∧
+        τs_a[k].WellFormedV D Δ ∧ (τs[k]'(by omega)).WellFormedV D Δ) ∧
+      ∀ k (hk : k < m),
+        NoBorrowLoanPath τs_a[k] (Pis[k]'(by omega)) ∧
+        Ty.Read τs_a[k] (Pis[k]'(by omega)) υs_a[k] ∧
+        Fold D Δ Γ (γss[k]'(by omega)) υs_a[k] (υs'[k]'(by omega)) ∧
+        Ty.Write τs_a[k] (Pis[k]'(by omega)) (υs'[k]'(by omega)) τs_a[k + 1] := by
+  intro m
+  induction m with
+  | zero =>
+      intro _
+      refine ⟨[τ_a], [], rfl, rfl, rfl, ?_, fun k hk => absurd hk (Nat.not_lt_zero _)⟩
+      intro k hk
+      obtain rfl : k = 0 := by omega
+      exact ⟨h0, hwa, hwτ⟩
+  | succ m ih =>
+      intro hm
+      obtain ⟨τa, υa, hlτ, hlυ, h0', hrel, hstep⟩ := ih (by omega)
+      have hmn : m < n := by omega
+      obtain ⟨hfp, hrd, hfold, hwr⟩ := hsteps m hmn
+      obtain ⟨hrelm, hwam, hwm⟩ := hrel m le_rfl
+      obtain ⟨hfp', u, hrd', hu⟩ := NoBorrowLoanPath.layoutEquivalent hfp hrd hrelm
+      have hwu := LLBCA.Call.read_wellFormed hrd' hwam
+      have hwυ := LLBCA.Call.read_wellFormed hrd hwm
+      have hfold' := Fold.layoutEquivalent hD hfold hu hwu hwυ
+      obtain ⟨out, hwr', hout⟩ := hrelm.write (.refl rfl) hwr
+      have hwout := LLBCA.Call.write_wellFormed hD hwr' hrd' hwam
+        (LLBCA.Call.fold_compat hD hfold' hwu.2 hwu.1)
+      have hwnext := LLBCA.Call.write_wellFormed hD hwr hrd hwm
+        (LLBCA.Call.fold_compat hD hfold hwυ.2 hwυ.1)
+      refine ⟨τa ++ [out], υa ++ [u], by simp [hlτ], by simp [hlυ], ?_, ?_, ?_⟩
+      · rw [List.getElem_append_left (by omega)]
+        exact h0'
+      · intro k hk
+        by_cases hkm : k ≤ m
+        · rw [List.getElem_append_left (by omega)]
+          exact hrel k hkm
+        · obtain rfl : k = m + 1 := by omega
+          rw [List.getElem_append_right (by omega)]
+          simp only [hlτ, Nat.sub_self, List.getElem_cons_zero]
+          exact ⟨hout, hwout, hwnext⟩
+      · intro k hk
+        by_cases hkm : k < m
+        · rw [List.getElem_append_left (by omega), List.getElem_append_left (by omega),
+            List.getElem_append_left (by omega)]
+          exact hstep k hkm
+        · obtain rfl : k = m := by omega
+          rw [List.getElem_append_left (by omega), List.getElem_append_right (by omega),
+            List.getElem_append_right (by omega)]
+          simp only [hlτ, hlυ, Nat.sub_self, List.getElem_cons_zero]
+          exact ⟨hfp', hrd', hfold', hwr'⟩
+
 /-- One reorganization step transported along a layout equivalence of the source
     environment. -/
 theorem DirectReorg.layoutEquivalent
@@ -50,6 +238,44 @@ theorem DirectReorg.layoutEquivalent
     obtain ⟨Ω_a', he, hr⟩ := h
     exact ⟨Ω_a', he, hr, LLBCA.Call.directReorg_wellFormed_full hD he hwa⟩
   cases he with
+  | fold ha hf hlive hfr hc hend hwrite hΓ hvalid =>
+      obtain ⟨v, ha', hv⟩ := hr.access ha
+      have hf' := Fold.layoutEquivalent hD hf hv (LLBCA.Call.envAccess_wellFormed hwa ha')
+        (LLBCA.Call.envAccess_wellFormed hw ha)
+      obtain ⟨Ω_a', hwrite', hr'⟩ := hr.write (.refl rfl) hwrite
+      exact ⟨Ω_a', .fold ha' hf' hlive hfr hc (fun h => hr.symm.endable hD hw hwa (hend h))
+        hwrite' hΓ (hr'.allValidLifetimes hvalid), hr'⟩
+  | @unfold p π T αs τs T_d γs ha hd hone hfresh hΓ hwrite =>
+      obtain ⟨v, ha', hv⟩ := hr.access ha
+      obtain ⟨us, hlen, rfl, hargs⟩ := hv.adt_right
+      have hwv := LLBCA.Call.envAccess_wellFormed hwa ha'
+      have hwτ := LLBCA.Call.envAccess_wellFormed hw ha
+      obtain ⟨Ω_a', hwrite', hr'⟩ :=
+        hr.write (LLBCA.Call.unfold_cons_layout hD hd hwv hwτ.2 hlen hargs) hwrite
+      exact ⟨Ω_a', .unfold ha' hd hone hfresh hΓ hwrite', hr'⟩
+  | forgetMutBorrow ha hlenPi hlenγ hlenτ hlenυ hlenυ' hτ0 hH hsteps hnd hHlive hHfr hβ hcons
+      hHlif hend hsub hforg hwrite hΓ hvalid =>
+      obtain ⟨v, ha', hv⟩ := hr.access ha
+      obtain ⟨τ_p_a, τ_c_a, rfl, hp, hc⟩ := hv.mutBorrow_right'
+      have hwv := LLBCA.Call.envAccess_wellFormed hwa ha'
+      have hwτ := LLBCA.Call.envAccess_wellFormed hw ha
+      obtain ⟨-, hwpa, hwca, -⟩ := Ty.WellFormedV.mutBorrow_iff.mp hwv
+      obtain ⟨-, hwp, hwc, -⟩ := Ty.WellFormedV.mutBorrow_iff.mp hwτ
+      subst hτ0
+      obtain ⟨τs_a, υs_a, hlτa, hlυa, h0, hrel, hsteps'⟩ :=
+        forget_chain_layoutEquivalent hD (hlenPi.trans hlenγ) hlenγ hlenτ hlenυ hlenυ' hsteps
+          hwc hwca hc _ le_rfl
+      obtain ⟨hreln, hwan, hwn⟩ := hrel _ le_rfl
+      have hsub' := Subtype.trans (hreln.subtypeV hD Δ _ ∅ hwan hwn).1
+        (Subtype.trans hsub (hp.subtypeV hD Δ _ ∅ hwpa hwp).2)
+      have hlif := hHlif
+      rw [← LLBCA.BC.Ty.LayoutEquivalent.lifetimes_eq hreln,
+        ← LLBCA.BC.Ty.LayoutEquivalent.lifetimes_eq hp] at hlif
+      have hforg' := hc.symm.forgettableV hD hwc hwca hforg
+      obtain ⟨Ω_a', hwrite', hr'⟩ := hr.write (.bot rfl rfl (hv.compatV hD hwv.2 hwτ)) hwrite
+      exact ⟨Ω_a', .forgetMutBorrow ha' hlenPi hlenγ hlτa hlυa hlenυ' h0 hH hsteps' hnd hHlive
+        hHfr hβ hcons hlif (fun h => hr.symm.endable hD hw hwa (hend h)) hsub' hforg' hwrite'
+        hΓ (hr'.allValidLifetimes hvalid), hr'⟩
   | endLifetimes hg hend hfinish hΓ =>
       exact ⟨Ω', .endLifetimes hg (hr.symm.endable hD hw hwa hend)
         (hr.endLifetimes_left hfinish) hΓ, .refl Ω'⟩

@@ -23,7 +23,7 @@ def CurrentViews (D : BC.DeclCtx) (Γ_s : BC.LftCtx) : Value → Value → Prop
       (vis, ℓ, α) = (vis', k, β) ∧ CurrentViews D Γ_s v w
   | .shrBorrow ℓ α₀ τ₀ α τ, .shrBorrow k β₀ σ₀ β σ =>
       (ℓ, α₀, τ₀, α) = (k, β₀, σ₀, β) ∧ BC.Compat D σ τ
-  | .adt T n true αs τs vs, .adt T' n' true βs σs ws =>
+  | .adt T n true αs τs vs _ _ _, .adt T' n' true βs σs ws _ _ _ =>
       (T, n, αs, τs) = (T', n', βs, σs) ∧ CurrentViewsList D Γ_s vs ws
   | v, w => v = w
 
@@ -51,7 +51,8 @@ theorem CurrentViews.refl {D : BC.DeclCtx} {Γ_s : BC.LftCtx} (v : Value) :
       | true => exact ⟨rfl, CurrentViewsList.refl vs⟩
   | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs
   | deadMutBorrow α τ_p τ_c v | cyclicMutLoan vis ℓ Α_c α τ_f τs
-  | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v | virtualMutLoan α₀ α v τ_f τs
+  | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v
+  | pinnedMutBorrow ℓ α₀ _ τ_p_0 τ_p τ_c v | virtualMutLoan α₀ α v τ_f τs
   | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ | fnPtr f τs τ_fn
   | variants T n τs vs V => rfl
 termination_by sizeOf v
@@ -135,7 +136,8 @@ theorem CurrentViews.of_write {D : BC.DeclCtx} {Γ : BC.LftCtx}
   generalize hnew : Value.shrBorrow ℓ α₀ τ₀ α τ' = new at hwrite
   induction hwrite with
   | resLoan hv hp ho hi ih | activatedResLoan hv hp ho hi ih
-  | activatedResBorrow hv hp ho hi ih | cyclicResLoan hv hp ho hi ih =>
+  | activatedResBorrow hv hp ho hi ih | cyclicResLoan hv hp ho hi ih
+  | pinnedMutBorrow hv hp ho hi ih =>
       subst_vars
       cases hspine
   | base hPi hout =>
@@ -157,7 +159,7 @@ theorem CurrentViews.of_write {D : BC.DeclCtx} {Γ : BC.LftCtx}
         Option.some.inj ((List.getElem?_eq_getElem hi).symm.trans hget)
       rw [heq] at hs
       exact CurrentViewsList.set hget (ih hs rfl)
-  | @fieldAdt source new target inner inner' T n cons αs τs vs i Pi Q
+  | @fieldAdt source new target inner inner' T n cons αs τs vs _ _ _ i Pi Q
       hv hget hPi hout hw ih =>
       subst_vars
       cases cons with
@@ -302,16 +304,20 @@ theorem CurrentViews.invert {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
         ∃ d, w = .shrLoan vis ℓ α d ∧ CurrentViews D Γ_s c d
     | .shrBorrow ℓ α₀ τ₀ α τ =>
         ∃ σ, w = .shrBorrow ℓ α₀ τ₀ α σ ∧ BC.Compat D σ τ
-    | .adt T n true αs τs cs =>
-        ∃ ds, w = .adt T n true αs τs ds ∧ CurrentViewsList D Γ_s cs ds
+    | .adt T n true αs τs cs _ _ _ =>
+        ∃ ds ηs ζ φ, w = .adt T n true αs τs ds ηs ζ φ ∧ CurrentViewsList D Γ_s cs ds
     | _ => w = v := by
   unfold CurrentViews at h
   split at h
   case h_1 | h_2 => exact ⟨_, rfl, h⟩
-  case h_3 | h_5 | h_6 | h_7 =>
+  case h_3 | h_5 | h_6 =>
       obtain ⟨heq, hc⟩ := h
       cases heq
       exact ⟨_, rfl, hc⟩
+  case h_7 =>
+      obtain ⟨heq, hc⟩ := h
+      cases heq
+      exact ⟨_, _, _, _, rfl, hc⟩
   case h_4 =>
       obtain ⟨heq, hc⟩ := h
       cases heq
@@ -330,24 +336,28 @@ theorem CurrentViews.invert {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
       | adt T n cons αs τs vs =>
           cases cons with
           | false => rfl
-          | true => exact ⟨_, rfl, CurrentViewsList.refl vs⟩
+          | true => exact ⟨_, _, _, _, rfl, CurrentViewsList.refl vs⟩
       | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs
       | deadMutBorrow α τ_p τ_c v | cyclicMutLoan vis ℓ Α_c α τ_f τs
-      | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v | virtualMutLoan α₀ α v τ_f τs
+      | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v
+      | pinnedMutBorrow ℓ α₀ _ τ_p_0 τ_p τ_c v | virtualMutLoan α₀ α v τ_f τs
       | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ | fnPtr f τs τ_fn
       | variants T n τs vs V => rfl
 
 theorem CurrentViews.adt {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
-    {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
+    {T : String} {n : Nat} {cons : Bool} {αs : Option AdtHeader}
     {τs : List BC.Ty} {vs : List Value} {w : Value}
-    (h : CurrentViews D Γ_s (.adt T n cons αs τs vs) w) :
-    ∃ ws, w = .adt T n cons αs τs ws ∧ CurrentViewsList D Γ_s vs ws := by
+    (h : CurrentViews D Γ_s (.adt T n cons αs τs vs ηs ζ φ) w) :
+    ∃ ws ηs' ζ' φ', w = .adt T n cons αs τs ws ηs' ζ' φ' ∧ CurrentViewsList D Γ_s vs ws ∧
+      (cons = false → ηs' = ηs ∧ ζ' = ζ ∧ φ' = φ) := by
   cases cons with
   | false =>
       have heq := h.invert
       rw [heq]
-      exact ⟨vs, rfl, CurrentViewsList.refl vs⟩
-  | true => exact h.invert
+      exact ⟨vs, _, _, _, rfl, CurrentViewsList.refl vs, fun _ => ⟨rfl, rfl, rfl⟩⟩
+  | true =>
+      obtain ⟨ws, ηs', ζ', φ', hw, hr⟩ := h.invert
+      exact ⟨ws, ηs', ζ', φ', hw, hr, fun h => by cases h⟩
 
 private theorem shrLoan_toBC_shape (vis : Bool) (ℓ : LoanId)
     (α : Option Lifetime) (v : Value) :
@@ -356,13 +366,15 @@ private theorem shrLoan_toBC_shape (vis : Bool) (ℓ : LoanId)
   | false | true => simp only [Value.toBC, BC.Ty.shape]
 
 private theorem adt_toBC_shape (T : String) (n : Nat) (cons : Bool)
-    (αs : Option (List (Option Lifetime))) (τs : List BC.Ty) (vs : List Value) :
-    (Value.adt T n cons αs τs vs).toBC.shape = .adt T (τs.map BC.Ty.shape) := by
+    (αs : Option AdtHeader) (τs : List BC.Ty) (vs : List Value) :
+    (Value.adt T n cons αs τs vs ηs ζ φ).toBC.shape = .adt T (τs.map BC.Ty.shape) := by
   cases cons with
   | false =>
       cases αs with
       | none => simp only [Value.toBC, BC.Ty.shape]
-      | some αs => simp only [Value.toBC, BC.Ty.shape]
+      | some hdr =>
+          obtain ⟨αs, θ₀⟩ := hdr
+          simp only [Value.toBC, BC.Ty.shape]
   | true => simp only [Value.toBC, BC.Ty.shape]
 
 mutual

@@ -25,6 +25,7 @@ public import BorrowCheck.DocGen.Attr
 public import BorrowCheck.BC.Place
 public import BorrowCheck.BC.FunDeclWellFormed
 
+
 @[expose] public section
 
 namespace BorrowCheck.BC
@@ -187,14 +188,14 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       the rvalue there, and move the overwritten value `v_dest` to a fresh
       anonymous binding at the front of the resulting environment.
 
-      The destination must also be overwritable with the rvalue held.
-      BC forgettability follows from `Forgettable.toBC`. -/
+      The destination must also be overwritable with the rvalue held. Its
+      forgettability is checked in `Γ^Ω`, as the environment-level checks. -/
   | assign : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
       {p rv v_rv Ω₁ v_dest π_dest Ω₂ Ω'},
       s = .assign p rv →
       EvalRv D Δ Γ Ω rv v_rv Ω₁ →
       Place Γ Ω₁ p .mut v_dest π_dest →
-      Forgettable D Δ Γ ∅ false v_dest →
+      Forgettable D Δ (Env.hctx Γ (Env.consAnon v_rv Ω₁)) ∅ false v_dest →
       Overwritable (Env.consAnon v_rv Ω₁) v_dest →
       Compat D v_rv v_dest →
       EnvWrite Ω₁ π_dest v_rv Ω₂ →
@@ -212,13 +213,12 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       anonymous binding — as if `*p := ⊥` had been run — because the borrows
       inside it may still need tracking.
 
-      The payload must be forgettable and overwritable. BC forgettability of
-      `v.toBC` follows from `Forgettable.toBC`. -/
+      The payload must be forgettable, in `Γ^Ω`, and overwritable. -/
   | free : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
       {p v π τ_b Ω₁ Ω'},
       s = .free p →
       Place Γ Ω p .mut (.box v) π →
-      Forgettable D Δ Γ ∅ false v →
+      Forgettable D Δ (Env.hctx Γ Ω) ∅ false v →
       BC.Compat D τ_b (.box v.toBC) →
       Overwritable Ω v →
       EnvWrite Ω π (.bot none τ_b) Ω₁ →
@@ -244,15 +244,27 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       lv ∉ branches →
       EvalBlock D Δ Γ Ω n b_other o →
       EvalStmt D Δ Γ Ω n s o
-  /-- Eval-Match: select the concrete constructor's branch and refine its entry state. -/
+  /-- Eval-Match: select the concrete constructor's branch, reveal the hidden lifetimes
+      of the matched value under fresh names `γ⃗` (renamed in all of `Ω`), and refine
+      the entry state of the branch. -/
   | «match» : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome} {p T c cons αs? τs vs π Ω_l b_l}
+      {ηs γs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+      {ρ : Lifetime → Lifetime} {Γ_l : LftCtx} {Ω_r : Env}
       {branches : BC.PartialMap Nat Block},
       s = .match p branches →
-      Place Γ Ω p .immut (.adt T c cons αs? τs vs) π →
+      Place Γ Ω p .immut (.adt T c cons αs? τs vs ηs ζ φ) π →
       branches[c]? = some b_l →
-      RawRefine D Δ Γ Ω Ω_l →
-      EvalBlock D Δ Γ Ω_l n b_l o →
+      (ηs ≠ [] → Env.NoShared Ω π ∧ BC.LftDead (Env.hctx Γ Ω) ζ) →
+      BC.Fresh ηs.length γs (Γ.lifetimes ∪ (Ω.lifetimesNl \ ηs.toFinset)) →
+      ρ = renameMap ηs γs →
+      Γ_l = Γ.extend γs [] →
+      (ηs = [] → Ω_r = Ω) →
+      (ηs ≠ [] → EnvWrite (Ω.rename ρ) π
+        (.adt T c true none τs (vs.map (Value.rename ρ)) [] none false) Ω_r) →
+      RawRefine D Δ Γ_l Ω_r Ω_l →
+      EvalBlock D Δ Γ_l Ω_l n b_l o →
+      Env.VariantsValid Γ_l Ω_l →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Match-Variants: select the branch of the actual constructor of a set
       of variants (the branches of the other variants of the set are not
@@ -265,6 +277,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       branches[c]? = some b_l →
       RawRefine D Δ Γ Ω Ω_l →
       EvalBlock D Δ Γ Ω_l n b_l o →
+      Env.VariantsValid Γ Ω_l →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Loop-OutOfFuel -/
   | loopOutOfFuel : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
@@ -285,6 +298,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Env.AllValidLifetimes Γ₁ Ω₁ →
       EvalBlock D Δ Γ₁ Ω₁ n' b (.state (.continue 0) Γ' Ω') →
       EvalStmt D Δ Γ' Ω' n' s o →
+      Env.VariantsValid Γ₁ Ω₁ →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Loop-Exit: the body leaves the loop, and its outcome is transmitted
       one loop level further out. `lift` is undefined on `()` and on
@@ -299,6 +313,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Env.AllValidLifetimes Γ₁ Ω₁ →
       EvalBlock D Δ Γ₁ Ω₁ n' b o →
       o.lift = some o' →
+      Env.VariantsValid Γ₁ Ω₁ →
       EvalStmt D Δ Γ Ω n s o'
   /-- Eval-Call-OutOfFuel -/
   | callOutOfFuel : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
@@ -316,8 +331,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       and the output value is written at the destination, the overwritten value
       going to an anonymous binding.
 
-      As in `Eval-Assign`, the destination must be forgettable and overwritable
-      with the output held. BC forgettability follows from `Forgettable.toBC`.
+      As in `Eval-Assign`, the destination must be forgettable (with the hidden
+      lifetimes live) and overwritable with the output held.
 
       The substitution `σ` of the reference is a total renaming of the
       lifetimes: it is built from the renaming `ρ` and the type instantiation
@@ -361,19 +376,22 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
         (.state .«return» Γ' Ω'₁) →
       Γ'.Le Γ₁ →
       Place Γ' Ω'₁ BC.outPlace .mut v_o π_o →
-      Subtype D Δ Γ' ∅ Ω'₁.loanSet v_o v_out →
+      Subtype D Δ (Env.hctx Γ' Ω'₁) ∅ Ω'₁.loanSet v_o v_out →
       EnvWrite Ω'₁ π_o v_out Ω'₂ →
       (∀ bv ∈ Ω'₂.curFrame.bindings, Overwritable Ω'₂ bv.2) →
       EvalOp D Δ Γ' Ω'₂ (.move BC.outPlace) v_out Ω'₃ →
-      (∀ bv ∈ Ω'₃.curFrame.bindings, Forgettable D Δ Γ' ∅ false bv.2) →
+      (∀ bv ∈ Ω'₃.curFrame.bindings,
+        Forgettable D Δ (Env.hctx Γ' (Env.consAnon v_out Ω'₃)) ∅ false bv.2) →
       Ω'₄ = Ω'₃.popFrame →
       Place Γ Ω'₄ p .mut v_dest π_dest →
       Compat D v_out v_dest →
-      Forgettable D Δ Γ ∅ false v_dest →
+      Forgettable D Δ (Env.hctx Γ (Env.consAnon v_out Ω'₄)) ∅ false v_dest →
       Overwritable (Env.consAnon v_out Ω'₄) v_dest →
       EnvWrite Ω'₄ π_dest v_out Ω'₅ →
       Ω'' = Ω'₅.pushAnon v_dest →
       o = .state .unit Γ Ω'' →
+      Env.VariantsValid Γ₁ Ω_e →
+      v_out.VariantsValid Γ →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Call-Body-Stop: the callee aborted, or ran out of fuel; the outcome is
       transmitted to the caller unchanged. -/
@@ -409,6 +427,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Ω_e = Ω_c.pushCallFrame (Ωs m) →
       EvalBlock D Δ Γ₁ Ω_e n' (BC.Block.subst σ f_d.body) o →
       (o.isAbort ∨ o.isOutOfFuel) →
+      Env.VariantsValid Γ₁ Ω_e →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-CallPtr-OutOfFuel -/
   | callPtrOutOfFuel : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
@@ -425,8 +444,9 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       reorganization before the call introduces the lifetimes and constraints
       needed (in practice: a fresh lifetime `γ`), the type arguments are
       instantiated by replacing all their dead lifetimes (in particular `∅`)
-      with this single `γ` (`replace_dead(Γ₀, γ, τ_j)`, as in BC's
-      `Subtype-FnPtr`), and a reorganization after the call goes back to the
+      with this single `γ` (`replace_dead(Γ₀, γ, ρ(τ_j))`, as in BC's
+      `Subtype-FnPtr`), after a visible-anchor collapse `ρ` of `(Γ₀, Ω_r)`
+      (`Env.VisibleAnchorCollapse`), and a reorganization after the call goes back to the
       original lifetime context `Γ`.
 
       Environments follow the reference: `Ω` is the initial environment, `Ω_r`
@@ -438,8 +458,9 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
   | callPtrBodyReturn : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome}
       {p op f f_d n' σ Γ₀ Ω_r Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
-       v_dest π_dest Ω'₅ Ω'₆ Ω''} {γ : Lifetime} {m : Nat} {Ω_c Ω_e : Env}
-      {ρ : Lifetime → Lifetime} {θ : String → BC.Ty}
+       v_dest π_dest Ω'₅ Ω'₆ Ω''} {γ : Lifetime} {ρ : Lifetime → Lifetime} {m : Nat}
+      {Ω_c Ω_e : Env}
+      {ρ_σ : Lifetime → Lifetime} {θ : String → BC.Ty}
       {τs : List BC.Ty} {τ_fn τ_fn_0 : BC.Ty}
       {ops : List BC.Operand} {αs : List Lifetime} {Ωs : Nat → Env} {υs : Nat → Value},
       s = .callPtr p op αs ops →
@@ -451,10 +472,11 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       m = ops.length →
       m = f_d.inputs.length →
       τs.length = f_d.typeVars.length →
-      σ = BC.Subst.ofRenaming ρ θ →
-      (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (ρ α)) →
+      σ = BC.Subst.ofRenaming ρ_σ θ →
+      (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (ρ_σ α)) →
+      Env.VisibleAnchorCollapse ρ Γ₀ Ω_r →
       (∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
-        σ.tyVars a = BC.Ty.replaceDead Γ₀ γ τ) →
+        σ.tyVars a = BC.Ty.replaceDead Γ₀ γ (τ.substLifetimes ρ)) →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ₀
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))
@@ -465,7 +487,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ a ∈ f_d.typeVars, BC.Ty.WellFormed D Δ.toBC (σ.tyVars a)) →
       (∀ c ∈ f_d.lifetimeConstraints,
         BC.LftLe Γ₀ (σ.lftVars c.shorter) (σ.lftVars c.longer)) →
-      SubstFresh ρ f_d Γ₀ (f_d.lifetimes.map ρ) (f_d.typeVars.map σ.tyVars)
+      SubstFresh ρ_σ f_d Γ₀ (f_d.lifetimes.map ρ_σ) (f_d.typeVars.map σ.tyVars)
         (Ωs (m + 1)) →
       Γ₁ = Γ₀.freeze →
       EnvSubtype D Δ Γ₁
@@ -476,20 +498,23 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
         (.state .«return» Γ' Ω'₁) →
       Γ'.Le Γ₁ →
       Place Γ' Ω'₁ BC.outPlace .mut v_o π_o →
-      Subtype D Δ Γ' ∅ Ω'₁.loanSet v_o v_out →
+      Subtype D Δ (Env.hctx Γ' Ω'₁) ∅ Ω'₁.loanSet v_o v_out →
       EnvWrite Ω'₁ π_o v_out Ω'₂ →
       (∀ bv ∈ Ω'₂.curFrame.bindings, Overwritable Ω'₂ bv.2) →
       EvalOp D Δ Γ' Ω'₂ (.move BC.outPlace) v_out Ω'₃ →
-      (∀ bv ∈ Ω'₃.curFrame.bindings, Forgettable D Δ Γ' ∅ false bv.2) →
+      (∀ bv ∈ Ω'₃.curFrame.bindings,
+        Forgettable D Δ (Env.hctx Γ' (Env.consAnon v_out Ω'₃)) ∅ false bv.2) →
       Ω'₄ = Ω'₃.popFrame →
       Place Γ₀ Ω'₄ p .mut v_dest π_dest →
       Compat D v_out v_dest →
-      Forgettable D Δ Γ₀ ∅ false v_dest →
+      Forgettable D Δ (Env.hctx Γ₀ (Env.consAnon v_out Ω'₄)) ∅ false v_dest →
       Overwritable (Env.consAnon v_out Ω'₄) v_dest →
       EnvWrite Ω'₄ π_dest v_out Ω'₅ →
       Ω'₆ = Ω'₅.pushAnon v_dest →
       Reorg D Δ Γ₀ Ω'₆ Γ Ω'' →
       o = .state .unit Γ Ω'' →
+      Env.VariantsValid Γ₁ Ω_e →
+      v_out.VariantsValid Γ₀ →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-CallPtr-Body-Stop: the callee aborted, or ran out of fuel; the
       outcome is transmitted to the caller unchanged. The environments are named
@@ -497,8 +522,9 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       reorganization, and `Ωs (k + 1)` the reference `Ω_k` (`Ωs 1` is `Ω_0`,
       after evaluating `op_f`; `Ωs 0` is unconstrained). -/
   | callPtrBodyStop : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome} {p op f f_d n' σ Γ₀ Ω_r Γ₁} {γ : Lifetime} {m : Nat}
-      {Ω_c Ω_e : Env} {ρ : Lifetime → Lifetime} {θ : String → BC.Ty} {τs : List BC.Ty}
+      {o : Outcome} {p op f f_d n' σ Γ₀ Ω_r Γ₁} {γ : Lifetime} {ρ : Lifetime → Lifetime}
+      {m : Nat}
+      {Ω_c Ω_e : Env} {ρ_σ : Lifetime → Lifetime} {θ : String → BC.Ty} {τs : List BC.Ty}
       {τ_fn τ_fn_0 : BC.Ty} {ops : List BC.Operand} {αs : List Lifetime}
       {Ωs : Nat → Env} {υs : Nat → Value},
       s = .callPtr p op αs ops →
@@ -510,10 +536,11 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       m = ops.length →
       m = f_d.inputs.length →
       τs.length = f_d.typeVars.length →
-      σ = BC.Subst.ofRenaming ρ θ →
-      (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (ρ α)) →
+      σ = BC.Subst.ofRenaming ρ_σ θ →
+      (∀ (i : Nat) α, f_d.lifetimes[i]? = some α → BC.LftLive Γ₀ (ρ_σ α)) →
+      Env.VisibleAnchorCollapse ρ Γ₀ Ω_r →
       (∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
-        σ.tyVars a = BC.Ty.replaceDead Γ₀ γ τ) →
+        σ.tyVars a = BC.Ty.replaceDead Γ₀ γ (τ.substLifetimes ρ)) →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ₀
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))
@@ -524,7 +551,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ a ∈ f_d.typeVars, BC.Ty.WellFormed D Δ.toBC (σ.tyVars a)) →
       (∀ c ∈ f_d.lifetimeConstraints,
         BC.LftLe Γ₀ (σ.lftVars c.shorter) (σ.lftVars c.longer)) →
-      SubstFresh ρ f_d Γ₀ (f_d.lifetimes.map ρ) (f_d.typeVars.map σ.tyVars)
+      SubstFresh ρ_σ f_d Γ₀ (f_d.lifetimes.map ρ_σ) (f_d.typeVars.map σ.tyVars)
         (Ωs (m + 1)) →
       Γ₁ = Γ₀.freeze →
       EnvSubtype D Δ Γ₁
@@ -533,6 +560,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Ω_e = Ω_c.pushCallFrame (Ωs (m + 1)) →
       EvalBlock D Δ Γ₁ Ω_e n' (BC.Block.subst σ f_d.body) o →
       (o.isAbort ∨ o.isOutOfFuel) →
+      Env.VariantsValid Γ₁ Ω_e →
       EvalStmt D Δ Γ Ω n s o
   | switchSymbolic : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {stmt : Statement}
       {o : Outcome} {p : BC.Place} {π_BC : BC.Path} {π : Path}

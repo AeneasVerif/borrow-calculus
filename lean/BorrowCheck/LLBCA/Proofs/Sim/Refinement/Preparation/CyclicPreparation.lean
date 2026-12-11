@@ -39,29 +39,33 @@ theorem Env.CyclicRepr.place
     {p : BC.Place} {k : Capa} {v : Value} {π : Path}
     (h : Env.CyclicRepr D Δ Γ_s Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
+    (hk : ∀ γ, k ≠ .deref γ)
     (hp : Place Γ Ω p k v π) :
     ∃ w, Place Γ Ω' p k w π ∧ LLBCA.CyclicRepr D Δ Γ_s v w := by
   cases hp with
   | base hfind hlook heval =>
       obtain ⟨root, hlook', hroot⟩ := h.lookup hlook
       obtain ⟨w, heval', hrel⟩ := h.placeEval hroot heval
-      exact ⟨w, .base ((h.findVarPos_eq hlen p.var).trans hfind) hlook' heval', hrel⟩
+      exact ⟨w, .base ((h.findVarPos_eq hlen p.var).trans hfind) hlook'
+        (heval'.changeCtx_of_ne_deref hk), hrel⟩
 
 /-- The chosen constructor and endpoint survive cyclic preparation even when
     the concrete constructor flag and nested CML annotations change. -/
 theorem Env.CyclicRepr.place_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty} {vs : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     (h : Env.CyclicRepr D Δ Γ_s Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
-    (hp : Place Γ Ω p k (.adt T c cons αs τs vs) π) :
-    ∃ cons' αs' ws, Place Γ Ω' p k (.adt T c cons' αs' τs ws) π ∧
+    (hk : ∀ γ, k ≠ .deref γ)
+    (hp : Place Γ Ω p k (.adt T c cons αs τs vs ηs ζ φ) π) :
+    ∃ cons' αs' ws ηs ζ φ, Place Γ Ω' p k (.adt T c cons' αs' τs ws ηs ζ φ) π ∧
       ((cons' = cons ∧ αs' = αs) ∨ (cons = false ∧ cons' = true ∧ αs' = none)) ∧
       CyclicReprList D Δ Γ_s vs ws := by
-  obtain ⟨w, hp', hrel⟩ := h.place hlen hp
-  obtain ⟨cons', αs', ws, rfl, hflag, hfields⟩ := hrel.invert
-  exact ⟨cons', αs', ws, hp', hflag, hfields⟩
+  obtain ⟨w, hp', hrel⟩ := h.place hlen hk hp
+  obtain ⟨cons', αs', ws, ζ', φ', rfl, hflag, hfields, -⟩ := hrel.invert
+  exact ⟨cons', αs', ws, ηs, ζ', φ', hp',
+    hflag.imp id (fun hf => ⟨hf.1, hf.2.1, hf.2.2.1⟩), hfields⟩
 
 theorem CyclicRepr.currentViewSpine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx}
@@ -122,7 +126,7 @@ theorem CyclicRepr.currentViewSpine
           | true =>
               cases e with
               | field i =>
-                  obtain ⟨q, αs', ws, rfl, hflag, hr⟩ := h.invert
+                  obtain ⟨q, αs', ws, ζ', φ', rfl, hflag, hr, -⟩ := h.invert
                   have hq : q = true := by
                     cases hflag with
                     | inl heq => exact heq.1
@@ -136,6 +140,7 @@ theorem CyclicRepr.currentViewSpine
               | var | deref | loan | cycle | bot | ifThenElse => cases hs
       | lit q l | var x v | mutLoan vis ℓ α₀ α τ_f τs | deadMutBorrow α τ_p τ_c v
       | cyclicMutLoan vis ℓ Α_c α τ_f τs | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v
+      | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v
       | virtualMutLoan α₀ α v τ_f τs | shrBorrow ℓ α₀ τ₀ α τ
       | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ | fnPtr | variants =>
           cases e with
@@ -166,9 +171,8 @@ theorem CyclicRepr.spine_image
   | var hv hP hr ih
   | resLoan hv hP hr ih | cyclicResLoan hv hP hr ih
   | activatedResLoan hv hP hr ih | activatedResBorrow hv hP hr ih
-  | cyclicMutBorrow hv hP hr ih
-  | virtualMutLoan hv hP hr ih | bot hv hP hr ih | deadShrBorrow hv hP hr ih
-  | deadMutBorrow hv hP hr ih =>
+  | cyclicMutBorrow hv hP hr ih | pinnedMutBorrow hv hP hr ih
+  | virtualMutLoan hv hP hr ih | bot hv hP hr ih | deadShrBorrow hv hP hr ih | deadMutBorrow hv hP hr ih =>
       subst_vars
       cases hs
   | derefBox hv hP hr ih =>
@@ -214,12 +218,12 @@ theorem CyclicRepr.spine_image
       simp only [CyclicRepr.SpineVis] at hsv
       exact ih hrel hs hs' (image_at (BC.Ty.tuple.inj heq) hget hc)
         (CyclicRepr.SpineVis.of_lookup hsv hget hc)
-  | @fieldAdt source inner result T n cons αs τs vs i P Q hv hget hP hr ih =>
+  | @fieldAdt source inner result T n cons αs τs vs _ _ _ i P Q hv hget hP hr ih =>
       subst_vars
       cases cons with
       | false => cases hs
       | true =>
-          obtain ⟨q, αs', ws, rfl, hflag, hlist⟩ := h.invert
+          obtain ⟨q, αs', ws, ζ', φ', rfl, hflag, hlist, -⟩ := h.invert
           have hq : q = true := by
             cases hflag with
             | inl heq => exact heq.1
@@ -263,6 +267,7 @@ theorem CyclicRepr.write_current_image
   | activatedResLoan hv hP hout hinner ih
   | activatedResBorrow hv hP hout hinner ih
   | cyclicMutBorrow hv hP hout hinner ih
+  | pinnedMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih
   | bot hv hP hout hinner ih =>
       subst_vars
@@ -331,13 +336,13 @@ theorem CyclicRepr.write_current_image
         (CyclicRepr.SpineVis.of_lookup hsv hget hc)
       refine ⟨_, .fieldTuple rfl hc rfl rfl hw', ?_⟩
       simp only [Value.toBC, List.map_set, hm, heq']
-  | @fieldAdt source new target inner inner' T n cons αs τs vs i P Q
+  | @fieldAdt source new target inner inner' T n cons αs τs vs _ _ _ i P Q
       hv hget hP hout hinner ih =>
       subst_vars
       cases cons with
       | false => cases hs
       | true =>
-          obtain ⟨q, αs', ws, rfl, hflag, hr⟩ := h.invert
+          obtain ⟨q, αs', ws, ζ', φ', rfl, hflag, hr, -⟩ := h.invert
           have hq : q = true := by
             cases hflag with
             | inl heq => exact heq.1
@@ -432,26 +437,85 @@ theorem Env.CyclicRepr.write_current_image
       subst old'
       exact hi.update_both hget hget' htarget
 
+/-- Every node decreases ordinarily onto itself. -/
+theorem CyclicRepr.OrdinaryBases.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    (v : Value) : CyclicRepr.OrdinaryBases D Δ Γ v v where
+  cml h := ⟨_, _, h, .reflOld rfl⟩
+  rb h := ⟨_, h, .reflOld rfl⟩
+  crb h := ⟨_, _, h, .reflOld rfl⟩
+  adt h hd := by
+    rw [Read.det hd h]
+    exact .reflOld rfl
+
+/-- Every binding of `Ω` decreases ordinarily onto the binding at the same position of `Ω'`. -/
+def Env.OrdinaryBases (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop :=
+  ∀ (i : Nat) (v v' : Value), Ω.lookup i = some v → Ω'.lookup i = some v' →
+    CyclicRepr.OrdinaryBases D Δ Γ v v'
+
+/-- Updating one binding with an ordinary decrease of its value. -/
+theorem Env.OrdinaryBases.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} {v w : Value} (hlook : Ω.lookup i = some v)
+    (hob : CyclicRepr.OrdinaryBases D Δ Γ v w) : Env.OrdinaryBases D Δ Γ Ω (Ω.update i w) := by
+  intro j u u' hu hu'
+  by_cases hij : i = j
+  · subst hij
+    rw [hlook] at hu
+    rw [Env.lookup_update_self hlook] at hu'
+    cases hu
+    cases hu'
+    exact hob
+  · rw [Env.lookup_update_ne hij, hu] at hu'
+    cases hu'
+    exact .refl u
+
+/-- Proof-only (round m173B): the bindings of `Ω'` are spine-fixed rewrites of those of `Ω`
+    (`Value.SpineFixed`, the premise of Refine-Cyclic), index by index. -/
+def Env.SpineFixed_m173B (Ω Ω' : Env) : Prop :=
+  ∀ i : Nat, Option.Rel (fun x y : Binder × Value => Value.SpineFixed x.2 y.2)
+    Ω.bindings[i]? Ω'.bindings[i]?
+
+theorem Env.SpineFixed_m173B.update {Ω : Env} {i : Nat} {b : Binder} {v w : Value}
+    (hget : Ω.bindings[i]? = some (b, v)) (h : Value.SpineFixed v w) :
+    Env.SpineFixed_m173B Ω (Ω.update i w) := by
+  intro j
+  rw [Env.bindings_update Ω i w hget]
+  by_cases hij : i = j
+  · subst j
+    have hi := (List.getElem?_eq_some_iff.mp hget).1
+    have hget' : (Ω.bindings.set i (b, w))[i]? = some (b, w) := by simp [hi]
+    rw [hget, hget']
+    exact .some h
+  · have heq : (Ω.bindings.set i (b, w))[j]? = Ω.bindings[j]? := by simp [hij]
+    rw [heq]
+    cases Ω.bindings[j]? with
+    | none => exact .none
+    | some entry => exact .some (Value.SpineFixed.refl entry.2)
+
 /-- A checked cyclic preparation, restricted by actual equal binding images.
-    This is proof-only bookkeeping, not an extra semantic generator. -/
+    This is proof-only bookkeeping, not an extra semantic generator. (Round m173B: with the
+    spine-fixedness of every binding, `spineFixed`, for the anchor carry.) -/
 structure CyclicPreparation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop where
   refinement : Refine D Δ Γ Ω Ω'
-  views : Env.CyclicRepr D Δ Γ Ω Ω'
+  views : Env.CyclicRepr D Δ (Env.hctx Γ Ω) Ω Ω'
   images : Env.BindingImages Ω Ω'
   frameLength : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length
   spineVis : Env.SpineVis Ω Ω'
+  ordinaryBases : Env.OrdinaryBases D Δ (Env.hctx Γ Ω) Ω Ω'
+  spineFixed : Env.SpineFixed_m173B Ω Ω'
 
 theorem CyclicPreparation.of_root
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {i : Nat} {v w : Value}
-    (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ Γ v w)
-    (hcheck : CheckBinding D Δ Γ Ω i w) (hpairs : CyclicPairs D Δ Γ w)
+    (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ (Env.hctx Γ Ω) v w)
+    (hcheck : CheckBinding D Δ Γ Ω i w) (hpairs : CyclicPairs D Δ (Env.hctx Γ Ω) w)
+    (hob : CyclicRepr.OrdinaryBases D Δ (Env.hctx Γ Ω) v w)
+    (hinit : w.initLfts ⊆ v.initLfts)
     (himage : w.toBC = v.toBC) (hw : EnvWrite Ω ⟨i, []⟩ w Ω')
-    (hvis : CyclicRepr.SpineVis v w) :
+    (hvis : CyclicRepr.SpineVis v w) (hfix : Value.SpineFixed v w) :
     CyclicPreparation D Δ Γ Ω Ω' := by
-  refine ⟨.step (.cyclic hlook hrel hcheck hpairs hw) (.refl rfl),
-    hw.cyclicRepr hlook hrel, ?_, hw.curFrame_bindings_length, ?_⟩
+  refine ⟨.step (.cyclic hlook hrel hcheck hpairs hob hinit hw hfix) (.refl rfl),
+    hw.cyclicRepr hlook hrel, ?_, hw.curFrame_bindings_length, ?_, ?_, ?_⟩
   · rw [hw.root_eq hlook]
     obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook
     simp only at heq
@@ -462,6 +526,13 @@ theorem CyclicPreparation.of_root
     simp only at heq
     subst old
     exact Env.SpineVis.update hget hvis
+  · rw [hw.root_eq hlook]
+    exact Env.OrdinaryBases.update hlook hob
+  · rw [hw.root_eq hlook]
+    obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook
+    simp only at heq
+    subst old
+    exact Env.SpineFixed_m173B.update hget hfix
 
 theorem CyclicPreparation.shared_spine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

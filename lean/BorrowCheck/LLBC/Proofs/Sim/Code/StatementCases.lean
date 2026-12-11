@@ -152,7 +152,7 @@ theorem assignAbort_case {p : BC.Place} {rv : BC.Rvalue}
 
 theorem free_case {Ω₁ Ω' : Env} {p : BC.Place} {v : Value} {π : Path} {τ τ_b : BC.Ty}
     (he : s = .free p) (hp : Place Γ Ω p .mut (.box v) π) (ht : v.toBC = τ)
-    (hf : Forgettable D Δ Γ ∅ false v) (hover : Overwritable Ω v)
+    (hf : Forgettable D Δ (Env.hctx Γ Ω) ∅ false v) (hover : Overwritable Ω v)
     (hc : BC.Compat D τ_b (.box τ))
     (hw : EnvWrite Ω π (.bot none τ_b) Ω₁) (hΩ : Ω' = Ω₁.pushAnon v)
     (ho : o = .state .unit Γ Ω') : StatementCodeSimulation D Δ Γ Ω n s o := by
@@ -260,11 +260,11 @@ theorem switchSymbolic_case {p : BC.Place} {π : Path} {symbol : SymbolicId}
     simpa only [Capa.toLLBC] using hp_l
   exact ⟨o_l, .switchBranch rfl hp_lit hbl hbody, ho, hout⟩
 
-theorem match_case {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty} {vs : List Value}
+theorem match_case_unhidden {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
+    {αs : Option LLBCA.AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {π : Path} {Ω' : Env} {b : BC.Block} {branches : BC.PartialMap Nat BC.Block}
     (he : s = .match p branches)
-    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
+    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs [] ζ φ) π)
     (hb : branches[c]? = some b) (hr : RawRefine D Δ Γ Ω Ω')
     (ih : BlockCodeSimulation D Δ Γ Ω' n b o) :
     StatementCodeSimulation D Δ Γ Ω n s o := by
@@ -281,6 +281,58 @@ theorem match_case {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
   obtain ⟨Ω'_l, hr_l, hEnv', hs'⟩ := hr.execution_transfer hs hEnv
   obtain ⟨o_l, hbody, ho, hout⟩ := ih bl hbodyCode hs' Ω'_l hEnv'
   exact ⟨o_l, .match rfl (.refl rfl) hp_l hbl (hbody.preReorg hr_l), ho, hout⟩
+
+theorem match_case {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
+    {αs : Option LLBCA.AdtHeader} {τs : List BC.Ty} {vs : List Value}
+    {π : Path} {Ω' : Env} {b : BC.Block} {branches : BC.PartialMap Nat BC.Block}
+    {γs : List Lifetime} {ρ : Lifetime → Lifetime} {Γ_l : BC.LftCtx} {Ω_r : Env}
+    (he : s = .match p branches)
+    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs ηs ζ φ) π)
+    (hb : branches[c]? = some b)
+    (hfresh : BC.Fresh ηs.length γs (Γ.lifetimes ∪ (Ω.lifetimesNl \ ηs.toFinset)))
+    (hρ : ρ = renameMap ηs γs) (hΓ_l : Γ_l = Γ.extend γs [])
+    (hnil : ηs = [] → Ω_r = Ω)
+    (hreveal : ηs ≠ [] → EnvWrite (Ω.rename ρ) π
+      (.adt T c true none τs (vs.map (Value.rename ρ)) [] none false) Ω_r)
+    (hr : RawRefine D Δ Γ_l Ω_r Ω')
+    (ih : BlockCodeSimulation D Δ Γ_l Ω' n b o) :
+    StatementCodeSimulation D Δ Γ Ω n s o := by
+  by_cases hη : ηs = []
+  · subst hη
+    have hγ : γs = [] := List.eq_nil_of_length_eq_zero hfresh.1
+    subst hγ
+    have hΓ : Γ_l = Γ := hΓ_l.trans (BC.LftCtx.extend_nil_of_live (by simp))
+    subst hΓ
+    have hΩ := hnil rfl
+    subst hΩ
+    exact match_case_unhidden he hp hb hr ih
+  · subst hρ; subst hΓ_l
+    subst s
+    intro sl hcode hs Ω_l hEnv
+    rw [BC.Statement.subst] at hcode
+    obtain ⟨branches_l, rfl, hbCode⟩ := Program.statement_erasure_inv hcode
+    have hbMap : branches.map (fun b =>
+        Program.eraseBlock (BC.Block.subst Δ.layoutSubst b)) =
+        branches_l.map (Program.eraseBlock) := by
+      simpa only [Call.substCtorBranches_eq_map, Program.eraseCtorBranches_eq_map,
+        BC.PartialMap.map_map] using hbCode
+    obtain ⟨bl, hbl, hbodyCode⟩ := branch_get hbMap hb
+    obtain ⟨π_l, τs_l, ws, hp_l⟩ := hp.match_toLLBC hEnv
+    -- A value with hidden lifetimes is a folded value: not a constructor application.
+    have hrd := hp.read_at_output
+    have hwv := hs.1.read hrd
+    obtain ⟨⟨Td, -, hcons, -, -, -, hcη, -⟩, -, -⟩ := hwv
+    have hcf : cons = false := by
+      cases cons with
+      | false => rfl
+      | true => exact absurd (hcη rfl).1 hη
+    subst hcf
+    obtain ⟨αs', rfl⟩ := Option.ne_none_iff_exists'.mp (fun h => absurd (hcons.mpr h) (by simp))
+    obtain ⟨Ω_r_l, hreorg, hEnv_r, hs_r⟩ :=
+      ReorganizationSimulation.reveal_transfer hs hEnv hrd hfresh (hreveal hη)
+    obtain ⟨Ω'_l, hr_l, hEnv', hs'⟩ := hr.execution_transfer hs_r hEnv_r
+    obtain ⟨o_l, hbody, ho, hout⟩ := ih bl hbodyCode hs' Ω'_l hEnv'
+    exact ⟨o_l, .match rfl (.refl rfl) hp_l hbl (hbody.preReorg (hreorg.trans hr_l)), ho, hout⟩
 
 theorem matchVariants_case {p : BC.Place} {T : String} {c : Nat}
     {τs : List BC.Ty} {vs : List Value} {V : List (Option (List BC.Ty))}

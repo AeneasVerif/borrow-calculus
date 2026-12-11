@@ -591,6 +591,18 @@ theorem fnVars_subset_tyvars {D : DeclCtx} {τ : Ty} {A : Set String}
     simp only [Finset.mem_coe] at this ⊢
     exact Ty.mem_typeVars_variants.mpr ⟨υs, Variants.lookup_mem h, _, List.getElem_mem hk, this⟩
 
+/-- *Well-formed existential lifetimes*, constructor by constructor and field by
+    field (the form `bc_wf` checks, splitting the concrete lists). -/
+theorem wfExists_of_forall {T_d : TypeDecl}
+    (h : ∀ C ∈ T_d.constructors, ∀ f ∈ C.fields,
+      C.exists.toFinset ∩ f.type.restrictedLfts = ∅) :
+    T_d.WfExists := by
+  intro n hn k hk
+  have hmem : T_d.ctor n ∈ T_d.constructors := by
+    simp only [TypeDecl.ctor, List.getElem?_eq_getElem hn, Option.getD_some]
+    exact List.getElem_mem hn
+  exact h _ hmem _ (List.getElem_mem hk)
+
 /-- The callability conditions hold when every type variable of every field is
     selected by the call clause. -/
 theorem wfCall_of_tyvars {D : DeclCtx} {T_d : TypeDecl}

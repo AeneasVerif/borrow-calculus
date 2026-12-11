@@ -48,9 +48,10 @@ theorem TypeDecl.fieldTypes_allLiveLifetimes {D : BC.DeclCtx} (hD : D.WellFormed
     {αs : List (Option Lifetime)} {τs : List BC.Ty}
     (hlenα : αs.length = T_d.lifetimes.length) (hlenτ : τs.length = T_d.typeVars.length)
     (hαs : ∀ α ∈ αs, BC.LftLiveOpt Γ α) (hτs : ∀ τ ∈ τs, τ.LiveLifetimes Γ)
-    (hcl : ∀ τ ∈ τs, τ.ClosedIn []) (n : Nat) :
+    (hcl : ∀ τ ∈ τs, τ.ClosedIn []) (n : Nat) (hex : T_d.ctorExists n = []) :
     ∀ τ ∈ T_d.fieldTypes n αs τs, τ.LiveLifetimes Γ := by
   intro τ hτ
+  simp only [BC.TypeDecl.fieldTypes] at hτ
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hτ
   rw [BC.Ty.subst_substParams]
   have hctor : T_d.ctor n ∈ T_d.constructors := by
@@ -59,6 +60,7 @@ theorem TypeDecl.fieldTypes_allLiveLifetimes {D : BC.DeclCtx} (hD : D.WellFormed
     | none => rw [hn] at hf; simp at hf
     | some c => simpa using List.mem_of_getElem? hn
   obtain ⟨hfl, hft⟩ := (hD.consistent hd).1 _ hctor f hf
+  rw [show (T_d.ctor n).exists = [] from hex, List.toFinset_nil, Finset.union_empty] at hfl
   have hfc : f.ClosedIn [] := BC.TypeDecl.ctor_fields_LC hD hd n hf
   have hne : f.noEmptyLifetime := hD.ctor_noEmptyLifetime hd n hf
   let σ : BC.RenSubst := ⟨fun α => (T_d.lftArg αs α).getD α, fun a => (T_d.tyArg τs a).getD (.var a)⟩

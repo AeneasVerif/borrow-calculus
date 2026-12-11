@@ -4,6 +4,7 @@
 module
 
 public import BorrowCheck.LLBCA.Env
+public import BorrowCheck.LLBCA.Path
 public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
@@ -35,6 +36,7 @@ def Value.toBC : Value → BC.Ty
   | .cyclicMutLoan true _ _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
   | .cyclicMutLoan false _ _ _ τ_f τs => latestFuture τ_f τs
   | .cyclicMutBorrow _ _ β τ_p_0 τ_p τ_c_0 τ_c _ => .mutBorrow β τ_p τ_c
+  | .pinnedMutBorrow _ _ β _ τ_p τ_c _ => .mutBorrow β τ_p τ_c
   | .virtualMutLoan _ α _ τ_f τs => .mutLoan (some α) (latestFuture τ_f τs)
   | .fakeMutLoan α v => .mutLoan α v.toBC
   | .shrLoan true _ α v => .shrLoan α v.toBC
@@ -57,10 +59,10 @@ def Value.toBC : Value → BC.Ty
   | .cyclicResLoan true _ _ _ β τ_f τs _ => .mutLoan (some β) (latestFuture τ_f τs)
   | .cyclicResLoan false _ _ _ _ τ_f τs _ => latestFuture τ_f τs
   | .box v => .box v.toBC
-  | .adt Τ n true _ τs vs =>
+  | .adt Τ n true _ τs vs _ _ _ =>
       .cons Τ n τs (vs.map Value.toBC)
-  | .adt Τ _ false (some αs) τs _ => .adt Τ αs τs
-  | .adt Τ _ false none τs _ => .adt Τ [] τs
+  | .adt Τ _ false (some (αs, _)) τs _ _ _ _ => .adt Τ αs τs
+  | .adt Τ _ false none τs _ _ _ _ => .adt Τ [] τs
   | .variants Τ n τs υs V => .variants Τ τs (V.set n (some (υs.map Value.toBC)))
   | .bot _ τ => .bot τ
   | .fnPtr f τs τ_fn τ_fn_0 => τ_fn
@@ -75,7 +77,8 @@ set_option linter.unusedVariables false in
     wrappers that are invisible to BC are transparent. Literals keep their
     actual value, the inactive branch of a conditional value uses its
     pinned initial view, a set of variants is seen as its actual constructor
-    (as an ADT value), and a function pointer uses its visible type. (The
+    (as an ADT value), and a function pointer uses its visible type. A folded value
+    with hidden lifetimes or a fold anchor stays folded. (The
     declaration context `D` is no longer used; it is kept for the existing
     callers.)
 
@@ -93,6 +96,7 @@ def Value.sharedCore (D : BC.DeclCtx) : Value → BC.Ty
   | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none => .mutBorrow α τ_p_0 τ_c_0
   | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) => v.sharedCore D
   | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c => .mutBorrow α τ_p_0 τ_c_0
+  | .pinnedMutBorrow ℓ α₀ _ τ_p_0 τ_p τ_c v_c => .mutBorrow (some α₀) τ_p_0 (v_c.sharedCore D)
   | .shrBorrow ℓ α₀ τ₀ α τ => .shrBorrow (some α₀) τ₀
   | .deadShrBorrow α τ₀ τ none => .shrBorrow α τ₀
   | .deadShrBorrow α τ₀ τ (some v) => v.sharedCore D
@@ -109,7 +113,9 @@ def Value.sharedCore (D : BC.DeclCtx) : Value → BC.Ty
   | .shrLoan vis ℓ α v => v.sharedCore D
   | .activatedResBorrow α τ_p β τ_f v => v.sharedCore D
   | .activatedResLoan α τ_p τ_c β τ_f v => v.sharedCore D
-  | .adt T n cons αs τs υs => .cons T n τs (υs.map (Value.sharedCore D))
+  | .adt T n false (some (αs, θ₀)) τs υs (η :: ηs) ζ φ => θ₀
+  | .adt T n false (some (αs, θ₀)) τs υs [] (some ζ) φ => θ₀
+  | .adt T n cons αs τs υs ηs ζ φ => .cons T n τs (υs.map (Value.sharedCore D))
   | .variants T n τs υs V =>
       .cons T n τs (υs.map (Value.sharedCore D))
   | .bot none τ => .bot τ
@@ -118,6 +124,60 @@ def Value.sharedCore (D : BC.DeclCtx) : Value → BC.Ty
   | .ifThenElse s b v τ_i_0 τ =>
       if b then .ifThenElse s (v.sharedCore D) τ_i_0 else .ifThenElse s τ_i_0 (v.sharedCore D)
 termination_by v => sizeOf v
+
+mutual
+/-- `init_lfts(v)`: the initial lifetimes of the borrows and loans of `v` at the positions that
+    `toBC` converts, except those of pinned mutable borrows and those of shared, reserved and
+    cyclic reserved borrows whose current lifetime is `∅`; the other values take the union over
+    the child values that `toBC` converts (`doc/Proofs/llbca.typ`, § Self-referential
+    values). -/
+@[typst "pinitlfts" [true] false]
+def Value.initLfts : Value → Finset Lifetime
+  | .mutBorrow _ α₀ _ _ _ v_c => {α₀} ∪ v_c.initLfts
+  | .mutLoan _ _ α₀ _ _ _ => {α₀}
+  | .virtualMutLoan α₀ _ _ _ _ => {α₀}
+  | .shrBorrow _ α₀ _ α _ => if α = none then ∅ else {α₀}
+  | .resBorrow _ _ α₀ _ _ _ β₀ β _ _ => {α₀} ∪ (if β = none then ∅ else {β₀})
+  | .cyclicResBorrow _ _ β₀ β _ _ _ _ => if β = none then ∅ else {β₀}
+  | .resLoan res _ α₀ _ _ v_c _ β₀ _ _ _ =>
+      {α₀, β₀} ∪ (if res then v_c.initLfts else ∅)
+  | .cyclicResLoan _ _ _ β₀ _ _ _ _ => {β₀}
+  | .tuple vs => Values.initLfts vs
+  | .fakeMutLoan _ v => v.initLfts
+  | .shrLoan _ _ _ v => v.initLfts
+  | .box v => v.initLfts
+  | .adt _ _ true _ _ vs _ _ _ => Values.initLfts vs
+  /- As `toBC`, the fields of the actual constructor `n` of a set of variants are seen only at
+     the position `n` of the list of variants (`Value.VisibleAlong`). -/
+  | .variants _ n _ vs V => if n < V.length then Values.initLfts vs else ∅
+  | .ifThenElse _ _ v _ _ => v.initLfts
+  | .lit .. | .var .. | .deadMutBorrow .. | .cyclicMutLoan .. | .cyclicMutBorrow ..
+  | .pinnedMutBorrow .. | .deadShrBorrow .. | .activatedResBorrow ..
+  | .activatedResLoan .. | .adt _ _ false _ _ _ _ _ _ | .bot .. | .fnPtr .. => ∅
+
+def Values.initLfts : List Value → Finset Lifetime
+  | [] => ∅
+  | v :: vs => v.initLfts ∪ Values.initLfts vs
+end
+
+/-- `v.VisibleAlong Π`: every value strictly above the end of `Π` along `Π` converts, through
+    `toBC`, the child value that `Π` enters (`doc/Proofs/llbca.typ`, § Self-referential values,
+    *Visible positions*). -/
+def Value.VisibleAlong : Value → PathElems → Prop
+  | _, [] => True
+  | .tuple vs, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.VisibleAlong Pi
+  | .mutBorrow _ _ _ _ _ v, .deref :: Pi => v.VisibleAlong Pi
+  | .fakeMutLoan _ v, .loan :: Pi => v.VisibleAlong Pi
+  | .shrLoan _ _ _ v, .loan :: Pi => v.VisibleAlong Pi
+  | .resLoan true _ _ _ _ v _ _ _ _ _, .loan :: Pi => v.VisibleAlong Pi
+  | .box v, .deref :: Pi => v.VisibleAlong Pi
+  | .adt _ _ true _ _ vs _ _ _, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.VisibleAlong Pi
+  /- The fields of a set of variants are converted by `toBC` (at the position `n` of the actual
+     constructor in the list of variants, which a well-formed set of variants has). -/
+  | .variants _ n _ vs V, .field i :: Pi =>
+      n < V.length ∧ ∃ v, vs[i]? = some v ∧ v.VisibleAlong Pi
+  | .ifThenElse _ _ v _ _, .ifThenElse :: Pi => v.VisibleAlong Pi
+  | _, _ :: _ => False
 
 /-- Convert using the symbolic namespace chosen by the simulation. -/
 @[typst "tobcWithSymbols" [true, false] false]

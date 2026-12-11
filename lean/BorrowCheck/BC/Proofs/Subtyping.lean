@@ -264,8 +264,8 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; rename_i hv hd hlenτ hn hlenυ _ ih hins
       exact .cons hv hd hlenτ hn hlenυ (fun k hk => ih k hk hins)
   case fStruct =>
-      intros; rename_i hv hd hlenα hlenτ hone hτf _ ih hins
-      exact .structOld hv hd hlenα hlenτ hone hτf (fun k hk => ih k hk hins)
+      intros; rename_i hv hd hlenα hlenτ hone hτf _ ih hex hins
+      exact .structOld hv hd hlenα hlenτ hone hτf (fun k hk => ih k hk hins) hex
   case fBot => intros; rename_i hv _; exact .bot hv
   case fFnPtr => intros; rename_i hv _; exact .fnPtr hv
   case fnPtr => intros; trivial
@@ -1003,12 +1003,12 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case consAdt =>
       intros
-      rename_i _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
+      rename_i _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case adtStruct =>
       intros
-      rename_i _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
+      rename_i _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case fnPtr =>
@@ -1034,7 +1034,7 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       subst he₁
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case variantsAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
   case fVariants => intros; trivial

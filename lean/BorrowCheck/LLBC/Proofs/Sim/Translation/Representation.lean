@@ -85,6 +85,11 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨w, he, ht⟩ := hr
       exact ⟨w, he, hc.toLLBC hD hw.2.1 ht⟩
+  | pinnedMutBorrow hv hp hc hinner hv' =>
+      subst v; subst v'
+      rw [ToLLBC.cases_iff] at hr ⊢
+      obtain ⟨w, he, ht⟩ := hr
+      exact ⟨w, he, hinner.toLLBC hD hw.2.2.1 ht⟩
   | @deadMutBorrow v v' α tp₀ tp tp' tc₀ tc tc' o o' hv hp hc ho hv' =>
       subst v; subst v'
       cases ho with
@@ -145,8 +150,8 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
           subst_vars
           rw [ToLLBC.cases_iff] at hr ⊢
           exact hi.toLLBC hD hw.2.2.2.2 hr
-  | @adt v v' T n cons cons' αs αs' ts ts' vs vs'
-      hv hshape hshape' hα heqlife hlen hc hchildren hv' =>
+  | @adt v v' T n cons cons' αs αs' ts ts' vs vs' ηs ζ ζ' φ φ'
+      hv hshape hshape' hα heqlife hlen hc hchildren hex hη hφ hζ hv' =>
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨ts_l, ws, he, ht, hvs⟩ := hr

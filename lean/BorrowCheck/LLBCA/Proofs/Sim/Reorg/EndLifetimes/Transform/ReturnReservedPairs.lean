@@ -29,7 +29,7 @@ private theorem Write.reserved_types {D Δ Γ old new source target P}
       have hsub := Value.write_subtype_back (Α := ∅) hread hi hback hsa.cyclicResLoan_child
       exact .some ⟨rfl, .refl, .some (fun ht => BC.SubtypeM.trans hsub ht), rfl⟩
   | var hv hp ht hi | derefBox hv hp ht hi | derefMutBorrow hv hp ht hi
-  | cyclicMutBorrow hv hp ht hi
+  | cyclicMutBorrow hv hp ht hi | pinnedMutBorrow hv hp ht hi
   | virtualMutLoan hv hp ht hi | fakeMutLoan hv hp ht hi | shrLoan hv hp ht hi
   | activatedResLoan hv hp ht hi | activatedResBorrow hv hp ht hi | bot hv hp ht hi
   | deadMutBorrow hv hp ht hi | deadShrBorrow hv hp ht hi

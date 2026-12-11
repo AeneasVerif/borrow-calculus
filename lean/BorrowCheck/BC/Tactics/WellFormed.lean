@@ -27,11 +27,14 @@ open BorrowCheck.BC
 def wfType (g : MVarId) : TacticM Unit := do
   match ← runOn g (← `(tactic|
       (unfold BorrowCheck.BC.TypeDecl.WellFormed
-       refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩))) with
-  | [c, ctors, var, mv, cp, fg, call] =>
+       refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩))) with
+  | [c, ctors, var, mv, cp, fg, call, ex] =>
     let [c] ← runOn c (← `(tactic| unfold BorrowCheck.BC.TypeDecl.Consistent)) | throwError "bc_wf"
     solveTop c
     for h in [ctors, var, mv, cp, fg] do solveTop h
+    -- the existential lifetimes: field by field
+    let [ex] ← runOn ex (← `(tactic| apply wfExists_of_forall)) | throwError "bc_wf"
+    solveTop ex
     let [call] ← runOn call (← `(tactic| apply wfCall_of_tyvars)) | throwError "bc_wf"
     solveTop call
   | _ => throwError "bc_wf: unexpected goals for a type declaration"

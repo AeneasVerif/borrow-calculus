@@ -40,7 +40,7 @@ theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
       subst_vars
       simp only [Value.toBC]
   | derefBox hv hP hout hinner ih
-  | derefMutBorrow hv hP hout hinner ih
+  | derefMutBorrow hv hP hout hinner ih | pinnedMutBorrow hv hP hout hinner ih
   | ifThenElse hv hP hout hinner ih
   | fakeMutLoan hv hP hout hinner ih =>
       subst_vars
@@ -70,7 +70,7 @@ theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
       subst_vars
       have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
       simp only [Value.toBC, toBC_set_eq hget hb]
-  | @fieldAdt source new target inner inner' T n cons αs τs vs i P Q
+  | @fieldAdt source new target inner inner' T n cons αs τs vs _ _ _ i P Q
       hv hget hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
@@ -78,13 +78,77 @@ theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
       | false =>
           cases αs with
           | none => simp only [Value.toBC]
-          | some αs => simp only [Value.toBC]
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
+              simp only [Value.toBC]
       | true => simp only [Value.toBC, toBC_set_eq hget hb]
   | @fieldVariants source new target inner inner' T n τs vs V i P Q
       hv hget hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
       simp only [Value.toBC, toBC_set_eq hget hb]
+
+private theorem initLfts_set_eq :
+    ∀ {vs : List Value} {i : Nat} {old new : Value},
+      vs[i]? = some old → new.initLfts = old.initLfts →
+      Values.initLfts (vs.set i new) = Values.initLfts vs
+  | [], _, _, _, hget, _ => by simp at hget
+  | v :: vs, 0, old, new, hget, heq => by
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at hget
+      subst hget
+      simp only [List.set_cons_zero, Values.initLfts, heq]
+  | v :: vs, i + 1, old, new, hget, heq => by
+      simp only [List.getElem?_cons_succ] at hget
+      simp only [List.set_cons_succ, Values.initLfts, initLfts_set_eq hget heq]
+
+/-- Replacing a physical subvalue by one with the same initial lifetimes preserves
+    the initial lifetimes of the complete value. -/
+theorem Write.initLfts_congr {source target old new : Value} {P : PathElems}
+    (hwrite : Write source P new target) (hread : Read source P old)
+    (heq : new.initLfts = old.initLfts) : target.initLfts = source.initLfts := by
+  induction hwrite generalizing old with
+  | base hP hout =>
+      subst_vars
+      have hsource := hread.det (.base rfl rfl)
+      subst old
+      exact heq
+  | var hv hP hout hinner ih
+  | cyclicMutBorrow hv hP hout hinner ih
+  | pinnedMutBorrow hv hP hout hinner ih
+  | virtualMutLoan hv hP hout hinner ih
+  | activatedResLoan hv hP hout hinner ih
+  | activatedResBorrow hv hP hout hinner ih
+  | cyclicResLoan hv hP hout hinner ih
+  | bot hv hP hout hinner ih | deadShrBorrow hv hP hout hinner ih | deadMutBorrow hv hP hout hinner ih =>
+      subst_vars
+      simp only [Value.initLfts]
+  | derefBox hv hP hout hinner ih
+  | derefMutBorrow hv hP hout hinner ih
+  | ifThenElse hv hP hout hinner ih
+  | shrLoan hv hP hout hinner ih
+  | fakeMutLoan hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl) heq
+      simp only [Value.initLfts, hb]
+  | @resLoan source new target inner inner' res vis ℓ α₀ β₀ α β p f ts P Q hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl) heq
+      cases res <;> simp only [Value.initLfts, hb]
+  | fieldTuple hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
+      simp only [Value.initLfts, initLfts_set_eq hget hb]
+  | @fieldAdt source new target inner inner' T n cons αs τs vs _ _ _ i P Q
+      hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
+      cases cons with
+      | false => simp only [Value.initLfts]
+      | true => simp only [Value.initLfts, initLfts_set_eq hget hb]
+  | fieldVariants hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
+      simp only [Value.initLfts, initLfts_set_eq hget hb]
 
 private theorem CompatType.borrow_views {D : BC.DeclCtx}
     {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ'₀ τ τ' σ : BC.Ty}
@@ -135,12 +199,12 @@ private theorem SharedSubtypeVT.borrow_views_aux
       intro ℓ α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       rw [heq] at hc
       exact .shrBorrowDeadRight hσ hd (hc.borrow_views hcurrent)
-  | lit hv | var hv | tuple hv | mutBorrow hv | cyclicMutBorrow hv
+  | lit hv | var hv | tuple hv | mutBorrow hv | cyclicMutBorrow hv | pinnedMutBorrow hv
   | deadMutBorrow hv | deadShrBorrow hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
   | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv
   | box hv | botBot hv | botEnter hv | deadMutBorrowEnter hv | deadShrBorrowEnter hv
-  | adt hv | cons hv | shrLoanLeft hv
+  | adt hv | folded hv | cons hv | shrLoanLeft hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
   | ifThenElseFalse hv | fnPtr hv | variants hv | consVariants hv | variantsAdt hv
   | variantsCons hv =>

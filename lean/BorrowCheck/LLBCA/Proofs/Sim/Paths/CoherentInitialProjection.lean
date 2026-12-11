@@ -58,23 +58,5 @@ theorem InitialLoanPath.project_coherent_view
 
 end BorrowCheck.BC
 
-namespace BorrowCheck.LLBCA
-
-
-theorem EnvRead.project_initial_loan
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {pre : Path} {v : Value} {source projected target : BC.Ty}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
-    (hr : EnvRead Ω pre v) (hv : SharedSubtypeVT D Δ Γ v source)
-    (hl : source.ValidLifetimes Γ)
-    (hp : BC.InitialLoanPath Γ source projected)
-    (hs : BC.SharedSubtype D Δ.toBC Γ source target) :
-    BC.SharedSubtype D Δ.toBC Γ projected target := by
-  have hw : source.WellFormed D Δ.toBC :=
-    hv.wellFormedWF hwf.declsWf (Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr)
-  have hc : BC.AccessCoherent D Δ.toBC Γ source := hwf.accessCoherent hacyc hr hv
-  exact hp.project_coherent_view hw hl hc hs
-
-end BorrowCheck.LLBCA
 
 end

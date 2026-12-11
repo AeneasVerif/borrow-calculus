@@ -64,9 +64,10 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       Moveable D Δ Ω v
   /-- Moveable-Adt -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value} {T : String}
-      {n : Nat} {cons : Bool} {αs? : Option (List (Option Lifetime))}
-      {τs : List BC.Ty} {vs : List Value},
-      v = .adt T n cons αs? τs vs →
+      {n : Nat} {cons : Bool} {αs? : Option AdtHeader}
+      {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+      {φ : Bool},
+      v = .adt T n cons αs? τs vs ηs ζ φ →
       (∀ w ∈ vs, Moveable D Δ Ω w) →
       Moveable D Δ Ω v
   /-- Moveable-Variants -/
@@ -89,6 +90,10 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_c : Value}
       {ℓ : LoanId} {Α_c : BC.LftSet} {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty},
       v = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v_c → Moveable D Δ Ω v
+  /-- Moveable-PinnedMutableBorrow -/
+  | pinnedMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_c : Value}
+      {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty},
+      v = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c → Moveable D Δ Ω v
   /-- Moveable-SharedBorrow -/
   | shrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
       {ℓ : LoanId} {α₀ : Lifetime} {τ₀ : BC.Ty}
@@ -219,24 +224,27 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       Copy D Δ Γ v v'
   /-- Copy-Adt: the copy may get any well-formed header justified by the
       copied fields (BC may copy an ADT through a shared view whose
-      annotations differ from the value's). The `let σ = {…} in` of the
+      annotations differ from the value's); a folded copy is pinned at that
+      header. The `let σ = {…} in` of the
       reference is the hypothesis `σ = T_d.substParams αs' τs'`; the bound
       `k < |T_d.C_n.fields|` is a Lean-only index bound. -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
       {T : String} {T_d : BC.TypeDecl} {n : Nat} {cons cons' : Bool}
-      {αs? αs'? : Option (List (Option Lifetime))}
-      {τs τs' : List BC.Ty} {υs υs' : List Value},
-      v = .adt T n cons αs? τs υs →
-      v' = .adt T n cons' αs'? τs' υs' →
+      {αs? αs'? : Option AdtHeader}
+      {τs τs' : List BC.Ty} {υs υs' : List Value} {φ φ' : Bool},
+      v = .adt T n cons αs? τs υs [] none φ →
+      v' = .adt T n cons' αs'? τs' υs' [] none φ' →
       (hlen : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length),
         Copy D Δ Γ υs[k] υs'[k]) →
       D.HasTypeDecl T T_d →
       (cons' = true ↔ αs'? = none) →
+      (cons ≠ cons' → T_d.ctorExists n = []) →
+      φ' = (φ && !cons') →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       (cons' = false →
-        ∃ αs', αs'? = some αs' ∧
+        ∃ αs', αs'? = some (αs', .adt T (αs'.map BC.LftVar.ofOpt) τs') ∧
         αs'.length = T_d.lifetimes.length ∧
         n < T_d.constructors.length ∧
         BC.Ty.ValidLifetimes Γ (.adt T (αs'.map BC.LftVar.ofOpt) τs') ∧
@@ -249,17 +257,21 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       variants), whose other variants need only have the declared layout. The
       `σ = {…}` of the reference is the hypothesis
       `σ = T_d.substParams T_d.emptyLftArgs τs'`; the bounds `hl'` are
-      Lean-only: they follow from the preceding length premise. -/
+      Lean-only: they follow from the preceding length premise. As for `Copy-Adt`,
+      the copied value has no hidden list and no fold anchor, and a folded
+      value is only unfolded when its constructor has no existential
+      lifetime. -/
   | adtVariants : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
       {T : String} {T_d : BC.TypeDecl} {n : Nat} {cons : Bool}
-      {αs? : Option (List (Option Lifetime))} {τs τs' : List BC.Ty}
-      {υs υs' : List Value} {V' : List (Option (List BC.Ty))} {σ : BC.Subst},
-      v = .adt T n cons αs? τs υs →
+      {αs? : Option AdtHeader} {τs τs' : List BC.Ty}
+      {υs υs' : List Value} {V' : List (Option (List BC.Ty))} {σ : BC.Subst} {φ : Bool},
+      v = .adt T n cons αs? τs υs [] none φ →
       v' = .variants T n τs' υs' V' →
       (hlen : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length),
         Copy D Δ Γ υs[k] υs'[k]) →
       D.HasTypeDecl T T_d →
+      (cons = false → T_d.ctorExists n = []) →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       V'.length = T_d.constructors.length →
@@ -270,6 +282,9 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       (∀ m μs, BC.Variants.lookup V' m = some μs →
         ∀ l (hl : l < μs.length) (hl' : l < (T_d.ctor m).fields.length),
           BC.Compat D (BC.Ty.subst σ (T_d.ctor m).fields[l]) μs[l]) →
+      /- `Copy` is evaluated in `hctx Γ Ω` (`EvalOp.copy`): the validity of the
+         other variants `V'` in the restricted context is checked by `Op-Copy`
+         (`Value.VariantsValid`). -/
       BC.Ty.ValidLifetimes Γ (.variants T τs' V') →
       Copy D Δ Γ v v'
   /-- Copy-Variants-Skip: a set of variants is copied as its actual constructor
@@ -278,7 +293,7 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       {T : String} {n : Nat} {τs : List BC.Ty} {υs : List Value}
       {V : List (Option (List BC.Ty))},
       v = .variants T n τs υs V →
-      Copy D Δ Γ (.adt T n true none τs υs) v' →
+      Copy D Δ Γ (.adt T n true none τs υs [] none false) v' →
       Copy D Δ Γ v v'
   /-- Copy-SharedLoan -/
   | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
@@ -347,6 +362,25 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       BC.Ty.ValidLifetimes Γ τ'_fn →
       Copy D Δ Γ v v'
 
+/-- `Γ ⊢ valid_variants(v)`: the other variants (all but the actual constructor `n`) of
+    every set of variants at a visible position of `v` have valid lifetimes in `Γ`. The rules which create sets of variants
+    (`Copy-Adt-Variants`, `Subtype-Variants`) are evaluated in the hidden extension `Γ^Ω`,
+    which would let the other variants mention hidden lifetimes; the rules which use them
+    (`Op-Copy`, `Reorg-Subtype`, the loop, call and match rules) check this predicate in
+    the restricted context `Γ` (`doc/Proofs/llbca.typ`, § Sets of variants). -/
+@[typst "pvariantsvalid" [true, true] false]
+def Value.VariantsValid (Γ : LftCtx) (v : Value) : Prop :=
+  ∀ (P : PathElems) (T : String) (n : Nat) (τs : List BC.Ty) (vs : List Value)
+    (V : List (Option (List BC.Ty))),
+    v.VisibleAlong P → Read v P (.variants T n τs vs V) →
+      BC.Ty.ValidLifetimes Γ (.variants T τs (V.set n none))
+
+/-- `Γ ⊢ valid_variants(Ω)`: `Γ ⊢ valid_variants(v)` for every named binding `(x, v)` of
+    `Ω`. -/
+@[typst "pvariantsvalid" [true, true] false]
+def Env.VariantsValid (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ (x : String) (v : Value), (BC.Binder.named x, v) ∈ Ω.bindings → v.VariantsValid Γ
+
 /-! ### Operand evaluation
 
 `Γ, Ω ⊢ op ⇓ (v, Ω')`. -/
@@ -365,8 +399,9 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
   | copy : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v v' Ω' p π},
       op = .copy p →
       Place Γ Ω p .immut v π →
-      Copy D Δ Γ v v' →
+      Copy D Δ (Env.hctx Γ Ω) v v' →
       Ω' = Ω →
+      v'.VariantsValid Γ →
       EvalOp D Δ Γ Ω op v' Ω'
   /-- Op-Literal -/
   | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω' lv},
@@ -406,7 +441,7 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
       {ops : List Operand} {υs : List Value} {Ωs : List Env}
       {T_d : BC.TypeDecl} {σ : BC.Subst},
       op = .cons T n τargs ops →
-      v = .adt T n true none τargs υs →
+      v = .adt T n true none τargs υs [] none false →
       (henvs : Ωs.length = ops.length + 1) →
       Ω = Ωs[0] →
       D.HasTypeDecl T T_d →
@@ -480,7 +515,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       Place Γ Ω p .noShrDeref v_a π →
       LftLive Γ β →
       LftGe Γ α β →
-      SharedSubtypeVT D Δ Γ v_a τ_c →
+      SharedSubtypeVT D Δ (Env.hctx Γ Ω) v_a τ_c →
       BC.Ty.ValidLifetimes Γ τ_c →
       Ω.FreshLoan ℓ →
       EnvWrite Ω π (.shrLoan true ℓ (some α) v_a) Ω' →
@@ -499,9 +534,9 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       Place Γ Ω₁ p .immut (.shrBorrow ℓ α₀ τ₀ α τ) π_b →
       EnvRead Ω₁ π_l (.shrLoan vis_l ℓ α_l v_l) →
       LftLive Γ β →
-      LftGe Γ α₀ β →
-      PlaceEval Γ Ω₁ (π_l ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
-      SharedSubtypeVT D Δ Γ v_a τ_c →
+      LftGe (Env.hctx Γ Ω₁) α₀ β →
+      PlaceEval (Env.hctx Γ Ω₁) Ω₁ (π_l ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
+      SharedSubtypeVT D Δ (Env.hctx Γ Ω₁) v_a τ_c →
       BC.Ty.ValidLifetimes Γ τ_c →
       Ω₁.FreshLoan ℓ' →
       EnvWrite Ω₁ π' (.shrLoan false ℓ' (some β) v_a) Ω' →
@@ -517,8 +552,8 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       Place Γ Ω₁ p .noShrDeref (.shrLoan true ℓ (some α) v_l) π →
       LftLive Γ β →
       LftGe Γ α β →
-      PlaceEval Γ Ω₁ (π ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
-      SharedSubtypeVT D Δ Γ v_a τ_c →
+      PlaceEval (Env.hctx Γ Ω₁) Ω₁ (π ++ [PathElem.loan]) v_l P (.deref β) v_a π' →
+      SharedSubtypeVT D Δ (Env.hctx Γ Ω₁) v_a τ_c →
       BC.Ty.ValidLifetimes Γ τ_c →
       Ω₁.FreshLoan ℓ' →
       EnvWrite Ω₁ π' (.shrLoan false ℓ' (some β) v_a) Ω' →
@@ -726,6 +761,7 @@ attribute [docRule "Variants"] Moveable.variants
 attribute [docRule "MutableBorrow"] Moveable.mutBorrow
 attribute [docRule "DeadMutableBorrow"] Moveable.deadMutBorrow
 attribute [docRule "CyclicMutableBorrow"] Moveable.cyclicMutBorrow
+attribute [docRule "PinnedMutableBorrow"] Moveable.pinnedMutBorrow
 attribute [docRule "SharedBorrow"] Moveable.shrBorrow
 attribute [docRule "DeadSharedBorrow"] Moveable.deadShrBorrow
 attribute [docRule "ReservedBorrow"] Moveable.resBorrow

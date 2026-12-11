@@ -4,6 +4,7 @@ public import BorrowCheck.BC.Reorganization
 public import BorrowCheck.BC.FunDeclWellFormed
 public import BorrowCheck.LLBCA.EvalRvalue
 public import BorrowCheck.LLBCA.Compatibility
+public import BorrowCheck.LLBCA.Anchors
 public import BorrowCheck.BC.Substitution
 
 @[expose] public section
@@ -163,6 +164,8 @@ def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
   | .cyclicMutLoan _ _ _ α _ _ => BC.LftValid Γ α
   | .cyclicMutBorrow _ _ β _ _ _ _ v =>
       BC.LftValid Γ β ∧ v.noLifetimeFor Γ
+  | .pinnedMutBorrow _ α₀ β _ _ _ v =>
+      LftLive Γ α₀ ∧ BC.LftValid Γ β ∧ v.noLifetimeFor Γ
   | .virtualMutLoan α_s α v _ _ =>
       LftLive Γ α_s ∧ LftLive Γ α ∧ v.noLifetimeFor Γ
   | .fakeMutLoan α v =>
@@ -189,7 +192,7 @@ def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
   -- The lifetime parameters of an ADT designate no loan or borrow, so the
   -- reorganization rules cannot eliminate them: they are ignored here and
   -- eliminated by the lifetime-ending judgement instead.
-  | .adt _ _ _ _ _ vs => ∀ v ∈ vs, v.noLifetimeFor Γ
+  | .adt _ _ _ _ _ vs _ _ _ => ∀ v ∈ vs, v.noLifetimeFor Γ
   -- As for the BC types stored in the other values, the field types of the
   -- other variants are cleaned by the lifetime-ending judgement.
   | .variants _ _ _ vs _ => ∀ v ∈ vs, v.noLifetimeFor Γ
@@ -229,6 +232,116 @@ def Env.ClosedCycles (Ω : Env) : Prop :=
       (τs' : List BC.Ty) (v_c : Value),
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs' v_c) ∧
       Path.IsPrefix (π_l ++ [PathElem.loan]) π_b)
+
+/-- `π` is *visible* in `Ω`: it lies in a named binding and every value strictly above it
+    along `π` converts, through `toBC`, the child value that `π` enters
+    (`doc/Proofs/llbca.typ`, § Self-referential values, *Visible positions*). -/
+def Env.VisiblePath (Ω : Env) (π : Path) : Prop :=
+  ∃ x v, Ω.bindings[π.pos]? = some (BC.Binder.named x, v) ∧ v.VisibleAlong π.projs
+
+/-- `v.VisibleAlongUpToFolded Π`: as `Value.VisibleAlong`, except that `Π` may also enter
+    fields of folded ADT values (`doc/Proofs/llbca.typ`, § Self-referential values,
+    *Visible positions*). -/
+def Value.VisibleAlongUpToFolded : Value → PathElems → Prop
+  | _, [] => True
+  | .tuple vs, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.VisibleAlongUpToFolded Pi
+  | .mutBorrow _ _ _ _ _ v, .deref :: Pi => v.VisibleAlongUpToFolded Pi
+  | .fakeMutLoan _ v, .loan :: Pi => v.VisibleAlongUpToFolded Pi
+  | .shrLoan _ _ _ v, .loan :: Pi => v.VisibleAlongUpToFolded Pi
+  | .resLoan true _ _ _ _ v _ _ _ _ _, .loan :: Pi => v.VisibleAlongUpToFolded Pi
+  | .box v, .deref :: Pi => v.VisibleAlongUpToFolded Pi
+  | .adt _ _ _ _ _ vs _ _ _, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.VisibleAlongUpToFolded Pi
+  | .variants _ _ _ vs _, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.VisibleAlongUpToFolded Pi
+  | .ifThenElse _ _ v _ _, .ifThenElse :: Pi => v.VisibleAlongUpToFolded Pi
+  | _, _ :: _ => False
+
+/-- `no_borrow_loan_path(v, Π)`: `Π` goes through boxes, tuple fields and fields of constructor
+    applications only, as BC's borrow-free paths (`doc/Proofs/llbca.typ`, § Self-referential
+    values, Reorg-Forget-MutableBorrow). -/
+@[typst "pnoborrowloanpath" [true, true] false]
+def Value.NoBorrowLoanPath : Value → PathElems → Prop
+  | _, [] => True
+  | .box v, .deref :: Pi => v.NoBorrowLoanPath Pi
+  | .tuple vs, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.NoBorrowLoanPath Pi
+  | .adt _ _ true _ _ vs _ _ _, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.NoBorrowLoanPath Pi
+  /- No step into a set of variants, as BC's `NoBorrowLoanPath`. -/
+  | _, _ :: _ => False
+
+/-- `π` is *visible up to folded values* in `Ω` (`doc/Proofs/llbca.typ`, § Self-referential
+    values, *Visible positions*). -/
+def Env.VisiblePathUpToFolded (Ω : Env) (π : Path) : Prop :=
+  ∃ x v, Ω.bindings[π.pos]? = some (BC.Binder.named x, v) ∧ v.VisibleAlongUpToFolded π.projs
+
+/-- `v.RevealableAlong Π`: as `Value.VisibleAlongUpToFolded`, except that `Π` may also enter the
+    content of an activated reserved borrow (`doc/Proofs/llbca.typ`, § Self-referential values,
+    *Visible positions*). -/
+def Value.RevealableAlong : Value → PathElems → Prop
+  | _, [] => True
+  | .tuple vs, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.RevealableAlong Pi
+  | .mutBorrow _ _ _ _ _ v, .deref :: Pi => v.RevealableAlong Pi
+  | .fakeMutLoan _ v, .loan :: Pi => v.RevealableAlong Pi
+  | .shrLoan _ _ _ v, .loan :: Pi => v.RevealableAlong Pi
+  | .resLoan true _ _ _ _ v _ _ _ _ _, .loan :: Pi => v.RevealableAlong Pi
+  | .box v, .deref :: Pi => v.RevealableAlong Pi
+  | .adt _ _ _ _ _ vs _ _ _, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.RevealableAlong Pi
+  | .variants _ _ _ vs _, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.RevealableAlong Pi
+  | .ifThenElse _ _ v _ _, .ifThenElse :: Pi => v.RevealableAlong Pi
+  | .activatedResBorrow _ _ _ _ v, .loan :: Pi => v.RevealableAlong Pi
+  | _, _ :: _ => False
+
+/-- `π` is *revealable* in `Ω` (`doc/Proofs/llbca.typ`, § Self-referential values,
+    *Visible positions*). -/
+def Env.RevealablePath (Ω : Env) (π : Path) : Prop :=
+  ∃ x v, Ω.bindings[π.pos]? = some (BC.Binder.named x, v) ∧ v.RevealableAlong π.projs
+
+/-- `π` lies inside a folded value of `Ω` hiding `α₀`: a strict prefix of `π` reads a folded
+    ADT value whose hidden lifetimes contain `α₀` (`doc/Proofs/llbca.typ`, § Self-referential
+    values, *Frozen kill-steps*). -/
+def Env.InsideFoldedHiding (Ω : Env) (π : Path) (α₀ : Lifetime) : Prop :=
+  ∃ (π_f : Path) (e : PathElem) (S : List PathElem) (Tau : String) (n : Nat)
+    (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value)
+    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
+    π_f.pos = π.pos ∧ π.projs = π_f.projs ++ e :: S ∧
+    EnvRead Ω π_f (.adt Tau n false αs τs υs ηs ζ φ) ∧ α₀ ∈ ηs
+
+/-- `π` lies inside a folded value of `Ω` hiding `α₀` or a lifetime of the anchor chain of `α₀`
+    (`Env.chain`) (`doc/Proofs/llbca.typ`, § Self-referential values, *Frozen kill-steps*). -/
+def Env.InsideFoldedHidingChain (Ω : Env) (π : Path) (α₀ : Lifetime) : Prop :=
+  ∃ (π_f : Path) (e : PathElem) (S : List PathElem) (Tau : String) (n : Nat)
+    (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value)
+    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
+    π_f.pos = π.pos ∧ π.projs = π_f.projs ++ e :: S ∧
+    EnvRead Ω π_f (.adt Tau n false αs τs υs ηs ζ φ) ∧ (α₀ ∈ ηs ∨ ∃ η ∈ ηs, η ∈ Env.chain Ω α₀)
+
+/-- `π` is visible in a folded value of `Ω` not hiding `α₀`: a strict prefix of `π`, visible in
+    `Ω` up to folded values, reads a folded ADT value whose hidden lifetimes do not contain
+    `α₀`, and the rest of `π` is a field
+    `k` followed by a visible position of the `k`-th field (`doc/Proofs/llbca.typ`,
+    § Self-referential values, *Frozen kill-steps*). -/
+def Env.InsideFoldedNotHiding (Ω : Env) (π : Path) (α₀ : Lifetime) : Prop :=
+  ∃ (π_f : Path) (k : Nat) (S : List PathElem) (Tau : String) (n : Nat)
+    (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value)
+    (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (υ : Value),
+    π_f.pos = π.pos ∧ π.projs = π_f.projs ++ .field k :: S ∧ Ω.VisiblePathUpToFolded π_f ∧
+    EnvRead Ω π_f (.adt Tau n false αs τs υs ηs ζ φ) ∧ α₀ ∉ ηs ∧ υs[k]? = some υ ∧
+    υ.VisibleAlong S
+
+/-- `π` lies outside the current frame of `Ω`. -/
+def Env.OutsideCurFrame (Ω : Env) (π : Path) : Prop :=
+  Ω.curFrame.bindings.length ≤ π.pos
+
+/-- `pinned_links(𝒟, Δ, Γ, Ω)`: every pinned mutable borrow has a matching mutable loan, whose
+    base future type types its content (`doc/Proofs/llbca.typ`, § Self-referential values,
+    *Pinned links*). -/
+@[typst "ppinnedlinks" [true, true, true, true] false]
+def Env.PinnedLinks (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime) (β : Option Lifetime) (τ_p_0 τ_p τ_c : BC.Ty)
+    (v_c : Value),
+    EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c) →
+    ∃ (π_l : Path) (vis : Bool) (α_l : Lifetime) (τ_f : BC.Ty) (τs : List BC.Ty),
+      EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) ∧
+      BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ τ_p τ_f ∧
+      HasType D Δ (Env.hctx Γ Ω) ∅ v_c τ_f
 
 abbrev Values.noLifetimeFor
     (Γ : LftCtx) (vs : List Value) : Prop :=
@@ -420,6 +533,15 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
       τ_c.EndLifetimes D Γ τ'_c →
       EndLifetimes D Γ v_c v'_c →
       EndLifetimes D Γ v v'
+  | pinnedMutBorrow : ∀ {v v' v_c v'_c : Value} {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
+      {τ_p_0 τ'_p_0 τ_p τ'_p τ_c τ'_c : BC.Ty},
+      v = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c →
+      v' = .pinnedMutBorrow ℓ α₀ β τ'_p_0 τ'_p τ'_c v'_c →
+      τ_p_0.EndLifetimes D Γ τ'_p_0 →
+      τ_p.EndLifetimes D Γ τ'_p →
+      τ_c.EndLifetimes D Γ τ'_c →
+      EndLifetimes D Γ v_c v'_c →
+      EndLifetimes D Γ v v'
   | virtualMutLoan : ∀ {v v' v₀ v'₀ : Value}
       {α₀ α : Lifetime} {τ_f τ'_f : BC.Ty}
       {τs τs' : List BC.Ty},
@@ -432,21 +554,23 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
         BC.Ty.EndLifetimes D Γ τs[i] τs'[i]) →
       EndLifetimes D Γ v v'
   | adt : ∀ {v v' : Value} {T : String} {n : Nat}
-      {αs αs' : List (Option Lifetime)} {τs ρs : List BC.Ty}
-      {υs υs' : List Value},
-      v = .adt T n false (some αs) τs υs →
-      v' = .adt T n false (some αs') ρs υs' →
+      {αs αs' : List (Option Lifetime)} {θ₀ θ'₀ : BC.Ty} {τs ρs : List BC.Ty}
+      {υs υs' : List Value} {ηs : List Lifetime} {ζ ζ' : Option Lifetime} {φ : Bool},
+      v = .adt T n false (some (αs, θ₀)) τs υs ηs ζ φ →
+      v' = .adt T n false (some (αs', θ'₀)) ρs υs' ηs ζ' φ →
       (hlenα : αs.length = αs'.length) →
       (∀ i (hi : i < αs.length), αs'[i] = Γ.endLft αs[i]) →
       (hlenτ : τs.length = ρs.length) →
       (∀ j (hj : j < τs.length), BC.Ty.EndLifetimes D Γ τs[j] ρs[j]) →
+      BC.Ty.EndLifetimes D Γ θ₀ θ'₀ →
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), EndLifetimes D Γ υs[k] υs'[k]) →
+      ζ' = Γ.endLft ζ →
       EndLifetimes D Γ v v'
   | cons : ∀ {v v' : Value} {T : String} {n : Nat}
       {τs ρs : List BC.Ty} {υs υs' : List Value},
-      v = .adt T n true none τs υs →
-      v' = .adt T n true none ρs υs' →
+      v = .adt T n true none τs υs [] none false →
+      v' = .adt T n true none ρs υs' [] none false →
       (hlenτ : τs.length = ρs.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] ρs[j]) →
       (hlenυ : υs.length = υs'.length) →
@@ -486,7 +610,7 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
 
 @[typst "pnolft" [true, true] false]
 def Env.noLifetimeFor (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ p ∈ Ω.bindings, p.2.noLifetimeFor Γ
+  ∀ p ∈ Ω.bindings, p.2.noLifetimeFor (Env.hctx Γ Ω)
 
 /-- The frame shape of an environment: `true` at a `Frame`, `false` at a binding.
 
@@ -508,7 +632,7 @@ def Env.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx)
   List.Forall₂
     (fun p p' =>
       p.1 = p'.1 ∧
-      Value.EndLifetimes D Γ p.2 p'.2)
+      Value.EndLifetimes D (Env.hctx Γ Ω) p.2 p'.2)
     Ω.bindings Ω'.bindings
 
 @[typst "lsubst" [true, true] false]
@@ -537,6 +661,9 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
       .cyclicMutBorrow ℓ (Α_c.image (Option.map σ)) (β.map σ)
         (τ_p_0.substLifetimes σ) (τ_p.substLifetimes σ)
         (τ_c_0.substLifetimes σ) (τ_c.substLifetimes σ) (v.substLifetimes σ)
+  | .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v =>
+      .pinnedMutBorrow ℓ (σ α₀) (β.map σ) (τ_p_0.substLifetimes σ) (τ_p.substLifetimes σ)
+        (τ_c.substLifetimes σ) (v.substLifetimes σ)
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan (σ α₀) (σ α) (v.substLifetimes σ)
         (τ_f.substLifetimes σ) (τs.map (BC.Ty.substLifetimes σ))
@@ -575,10 +702,10 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
         (τ_f.substLifetimes σ) (τs.map (BC.Ty.substLifetimes σ))
         (v_c.substLifetimes σ)
   | .box v => .box (v.substLifetimes σ)
-  | .adt T n cons αs? τs vs =>
-      .adt T n cons (αs?.map (fun αs => αs.map (fun α => α.map σ)))
+  | .adt T n cons αs? τs vs ηs ζ φ =>
+      .adt T n cons (αs?.map (fun (αs, θ₀) => (αs.map (fun α => α.map σ), θ₀.substLifetimes σ)))
         (τs.map (BC.Ty.substLifetimes σ))
-        (vs.map (Value.substLifetimes σ))
+        (vs.map (Value.substLifetimes σ)) (ηs.map σ) (ζ.map σ) φ
   | .variants T n τs vs V =>
       .variants T n (τs.map (BC.Ty.substLifetimes σ)) (vs.map (Value.substLifetimes σ))
         (V.map fun υs? => match _ : υs? with
@@ -599,6 +726,109 @@ def Env.substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) : Env :=
   { elems := Ω.elems.map (fun e =>
       match e with
       | .binding b v => .binding b (v.substLifetimes σ)
+      | .frame => .frame) }
+
+/-- `ρ · τ` on a BC type stored in an LLBCα value: `ρ(τ)` except that the layout annotations
+    (the type inside a bottom, the type arguments of a constructor application) are left
+    unchanged (`doc/Proofs/llbca.typ`, § Self-referential values). -/
+@[typst "prename" [true, true] false]
+def renameBC (ρ : Lifetime → Lifetime) (τ : BC.Ty) : BC.Ty :=
+  τ.mapOptLifetimesNoLayout (Option.map ρ)
+
+/-- `ρ · v`: `ρ(v)` (`Value.substLifetimes`), except that the layout annotations (the type
+    of a bottom and the type arguments of a constructor application), including those of the
+    BC types stored in `v` (`renameBC`), are left unchanged
+    (`doc/Proofs/llbca.typ`, § Self-referential values). -/
+@[typst "prename" [true, true] false]
+def Value.rename (ρ : Lifetime → Lifetime) : Value → Value
+  | .lit q l => .lit q l
+  | .var name v => .var name (v.rename ρ)
+  | .tuple vs => .tuple (vs.map (Value.rename ρ))
+  | .mutLoan vis ℓ α₀ α τ_f τs =>
+      .mutLoan vis ℓ (ρ α₀) (ρ α)
+        (renameBC ρ τ_f) (τs.map (renameBC ρ))
+  | .mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
+      .mutBorrow ℓ (ρ α₀) (α.map ρ) (renameBC ρ τ_p_0)
+        (renameBC ρ τ_p) (v.rename ρ)
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none =>
+      .deadMutBorrow (α.map ρ)
+        (renameBC ρ τ_p_0) (renameBC ρ τ_p)
+        (renameBC ρ τ_c_0) (renameBC ρ τ_c) none
+  | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) =>
+      .deadMutBorrow (α.map ρ)
+        (renameBC ρ τ_p_0) (renameBC ρ τ_p)
+        (renameBC ρ τ_c_0) (renameBC ρ τ_c) (some (v.rename ρ))
+  | .cyclicMutLoan vis ℓ Α_c α τ_f τs =>
+      .cyclicMutLoan vis ℓ (Α_c.image (Option.map ρ)) (α.map ρ)
+        (renameBC ρ τ_f) (τs.map (renameBC ρ))
+  | .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
+      .cyclicMutBorrow ℓ (Α_c.image (Option.map ρ)) (β.map ρ)
+        (renameBC ρ τ_p_0) (renameBC ρ τ_p)
+        (renameBC ρ τ_c_0) (renameBC ρ τ_c) (v.rename ρ)
+  | .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v =>
+      .pinnedMutBorrow ℓ (ρ α₀) (β.map ρ) (renameBC ρ τ_p_0) (renameBC ρ τ_p)
+        (renameBC ρ τ_c) (v.rename ρ)
+  | .virtualMutLoan α₀ α v τ_f τs =>
+      .virtualMutLoan (ρ α₀) (ρ α) (v.rename ρ)
+        (renameBC ρ τ_f) (τs.map (renameBC ρ))
+  | .fakeMutLoan α v =>
+      .fakeMutLoan (α.map ρ) (v.rename ρ)
+  | .shrLoan vis ℓ α v =>
+      .shrLoan vis ℓ (α.map ρ) (v.rename ρ)
+  | .shrBorrow ℓ α₀ τ₀ α τ =>
+      .shrBorrow ℓ (ρ α₀) (renameBC ρ τ₀)
+        (α.map ρ) (renameBC ρ τ)
+  | .deadShrBorrow α τ₀ τ none =>
+      .deadShrBorrow (α.map ρ) (renameBC ρ τ₀) (renameBC ρ τ) none
+  | .deadShrBorrow α τ₀ τ (some v) =>
+      .deadShrBorrow (α.map ρ) (renameBC ρ τ₀) (renameBC ρ τ) (some (v.rename ρ))
+  | .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f_0 τ_f =>
+      .resBorrow res ℓ (ρ α₀) (ρ α) (renameBC ρ τ_p)
+        (τs.map (renameBC ρ)) (ρ β₀) (β.map ρ)
+        (renameBC ρ τ_f_0) (renameBC ρ τ_f)
+  | .activatedResBorrow α τ_p β τ_f v_b =>
+      .activatedResBorrow (α.map ρ) (renameBC ρ τ_p) (β.map ρ)
+        (renameBC ρ τ_f) (v_b.rename ρ)
+  | .cyclicResBorrow ℓ Α_c β₀ β τ_f_0 τ_f τ_p τs =>
+      .cyclicResBorrow ℓ (Α_c.image (Option.map ρ)) (ρ β₀) (β.map ρ)
+        (renameBC ρ τ_f_0) (renameBC ρ τ_f) (renameBC ρ τ_p)
+        (τs.map (renameBC ρ))
+  | .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
+      .resLoan res ℓ (ρ α₀) (α.map ρ) (renameBC ρ τ_p)
+        (v_c.rename ρ) vis (ρ β₀) (β.map ρ) (renameBC ρ τ_f)
+        (τs.map (renameBC ρ))
+  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
+      .activatedResLoan (α.map ρ) (renameBC ρ τ_p) (renameBC ρ τ_c)
+        (β.map ρ) (renameBC ρ τ_f) (v_l.rename ρ)
+  | .cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c =>
+      .cyclicResLoan vis ℓ (Α_c.image (Option.map ρ)) (ρ β₀) (ρ β)
+        (renameBC ρ τ_f) (τs.map (renameBC ρ))
+        (v_c.rename ρ)
+  | .box v => .box (v.rename ρ)
+  | .adt T n true none τs vs ηs ζ φ =>
+      .adt T n true none τs (vs.map (Value.rename ρ)) (ηs.map ρ) (ζ.map ρ) φ
+  | .adt T n cons αs? τs vs ηs ζ φ =>
+      .adt T n cons (αs?.map (fun (αs, θ₀) => (αs.map (fun α => α.map ρ), renameBC ρ θ₀)))
+        (τs.map (renameBC ρ))
+        (vs.map (Value.rename ρ)) (ηs.map ρ) (ζ.map ρ) φ
+  | .variants T n τs vs V =>
+      .variants T n τs (vs.map (Value.rename ρ)) (V.map fun υs? => match _ : υs? with
+        | none => none
+        | some υs => some (υs.map (renameBC ρ)))
+  | .bot none τ => .bot none τ
+  | .bot (some v) τ => .bot (some (v.rename ρ)) τ
+  | .fnPtr f τs τ_fn τ_fn_0 =>
+      .fnPtr f (τs.map (renameBC ρ)) (renameBC ρ τ_fn)
+        (renameBC ρ τ_fn_0)
+  | .ifThenElse s b v τ_i_0 τ =>
+      .ifThenElse s b (v.rename ρ) (renameBC ρ τ_i_0) (renameBC ρ τ)
+
+/-- `ρ · Ω`: `ρ · v` applied to every binding of `Ω`. -/
+@[typst "prename" [true, true] false]
+def Env.rename (ρ : Lifetime → Lifetime) (Ω : Env) : Env :=
+  { elems := Ω.elems.map (fun e =>
+      match e with
+      | .binding b v => .binding b (v.rename ρ)
       | .frame => .frame) }
 
 /-- `sub_env(𝒟, Δ, Γ, Λ, Ω, Ω')` — the auxiliary of environment subtyping,
@@ -624,27 +854,53 @@ def EnvSubtypeAux (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
 
 @[typst "jsubenv" [true, true, true, true, true]]
 def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
-  EnvSubtypeAux D Δ Γ Ω.loanSet Ω.elems Ω'.elems
+  EnvSubtypeAux D Δ (Env.hctx Γ Ω) Ω.loanSet Ω.elems Ω'.elems
 
 /-- `inst_forgettable(𝒟, Δ, Γ, τ)`: `τ` instantiates a type forgettable in a type
-    declaration, at lifetime arguments that are not dead and with endable
-    forget-selected arguments (`doc/Proofs/llbca.typ`, § Reorganizations). The
-    declaration's lifetime context `lifetimes ∪ lifetimeConstraints` is
-    `T_d.lftCtx hc`, which needs the consistency proof `hc`. The substitution
-    `σ = {T_d.lifetimes[i] ↦ α?_i, T_d.typeVars[j] ↦ τ_j}` is
-    `T_d.substParams αs τs`. -/
+    declaration, or in the context of one of its constructors (the field types of a folded
+    value), at lifetime arguments that are not dead and with endable forget-selected arguments
+    (`doc/Proofs/llbca.typ`, § Reorganizations). The context may be extended by fresh lifetimes
+    `gs`, added in turn below its live lifetimes (`LftCtx.freshBelow`), instantiated by lifetimes
+    `δs` that are not dead (the existential lifetimes of nested folded values); the binders are
+    then extended by `gs` (an invariant variance, unobserved by the substitution). The declaration's
+    lifetime context `lifetimes ∪ lifetimeConstraints` is `T_d.lftCtx hc`, and the constructor's
+    `lifetimes ∪ C_n.exists ∪ lifetimeConstraints` is `T_d.ctorLftCtx n hc`, which need the
+    consistency proof `hc`. -/
 @[typst "pinstforgettable" [true, true, true, true] false]
 def InstForgettable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ : BC.Ty) : Prop :=
-  ∃ (T : String) (T_d : BC.TypeDecl) (τ_d : BC.Ty) (Α_d : BC.LftSet) (inside : Bool)
-    (αs : List (Option Lifetime)) (τs : List BC.Ty),
+  (∃ (T : String) (T_d : BC.TypeDecl) (τ_d : BC.Ty) (Α_d : BC.LftSet) (inside : Bool)
+    (αs : List (Option Lifetime)) (τs : List BC.Ty) (gs δs : List Lifetime),
     D.HasTypeDecl T T_d ∧
     T_d.lifetimes.length = αs.length ∧ T_d.typeVars.length = τs.length ∧
+    gs.length = δs.length ∧
+    gs.Nodup ∧ (∀ m (hm : m < gs.length), gs[m] ∉ T_d.boundLifetimes) ∧
     (∃ hc : T_d.Consistent,
-      BC.Forgettable D T_d.tyVarCtx (T_d.lftCtx hc) Α_d inside τ_d) ∧
+      BC.Forgettable D T_d.tyVarCtx (gs.foldl LftCtx.freshBelow (T_d.lftCtx hc)) Α_d inside τ_d) ∧
     (∀ i (hi : i < αs.length), ¬ LftDead Γ αs[i]) ∧
+    (∀ m (hm : m < δs.length), ¬ LftDead Γ (some δs[m])) ∧
     (∀ j (hj : j < τs.length), T_d.varIsForget j = true →
       BC.Ty.Endable D Δ.toBC Γ τs[j]) ∧
-    τ = BC.Ty.subst (T_d.substParams αs τs) τ_d
+    τ = BC.Ty.subst
+      (BC.Subst.ofParams (T_d.lifetimes.map BC.LftBinder.name ++ gs)
+        (T_d.typeVars.map BC.TyVarBinder.name) (αs ++ δs.map some) τs) τ_d) ∨
+  (∃ (T : String) (T_d : BC.TypeDecl) (n : Nat) (τ_d : BC.Ty) (Α_d : BC.LftSet)
+    (inside : Bool) (αs : List (Option Lifetime)) (τs : List BC.Ty) (γs gs δs : List Lifetime),
+    D.HasTypeDecl T T_d ∧
+    T_d.lifetimes.length = αs.length ∧ T_d.typeVars.length = τs.length ∧
+    (T_d.ctorExists n).length = γs.length ∧ gs.length = δs.length ∧
+    gs.Nodup ∧
+      (∀ m (hm : m < gs.length), gs[m] ∉ T_d.boundLifetimes ∪ (T_d.ctorExists n).toFinset) ∧
+    (∃ hc : T_d.Consistent,
+      BC.Forgettable D T_d.tyVarCtx (gs.foldl LftCtx.freshBelow (T_d.ctorLftCtx n hc)) Α_d
+        inside τ_d) ∧
+    (∀ i (hi : i < αs.length), ¬ LftDead Γ αs[i]) ∧
+    (∀ l (hl : l < γs.length), ¬ LftDead Γ (some γs[l])) ∧
+    (∀ m (hm : m < δs.length), ¬ LftDead Γ (some δs[m])) ∧
+    (∀ j (hj : j < τs.length), T_d.varIsForget j = true →
+      BC.Ty.Endable D Δ.toBC Γ τs[j]) ∧
+    τ = BC.Ty.subst
+      (BC.Subst.ofParams (T_d.lifetimes.map BC.LftBinder.name ++ T_d.ctorExists n ++ gs)
+        (T_d.typeVars.map BC.TyVarBinder.name) (αs ++ γs.map some ++ δs.map some) τs) τ_d)
 
 /-- `endable_source(𝒟, Δ, Γ, Α, τ)`: the BC type `τ` has an endable, forgettable or
     instantiated forgettable supertype, forgettable at `inside = true` as in the
@@ -674,6 +930,8 @@ def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.L
   | .deadMutBorrow _ _ _ _ _ none => True
   | .deadMutBorrow _ _ _ _ _ (some v) => v.EndableDying D Δ Γ Α
   | .cyclicMutBorrow _ Α_c _ _ _ _ _ v_c => v_c.EndableDying D Δ Γ Α_c
+  | .pinnedMutBorrow _ α₀ _ _ _ _ v_c =>
+      v_c.EndableDying D Δ Γ (BC.LftSet.filterLe Γ (some α₀) Α)
   | .mutLoan _ _ α₀ _ τ_f τs =>
       LftDead Γ (some α₀) → EndableSource D Δ Γ Α (latestFuture τ_f τs)
   | .cyclicMutLoan .. => True
@@ -708,7 +966,7 @@ def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.L
   | .bot none _ => True
   | .bot (some v) _ => v.EndableDying D Δ Γ Α
   | .fnPtr .. => True
-  | .adt _ _ _ _ _ υs => Values.EndableDying D Δ Γ Α υs
+  | .adt _ _ _ _ _ υs _ _ _ => Values.EndableDying D Δ Γ Α υs
   | .variants _ _ _ υs _ => Values.EndableDying D Δ Γ Α υs
   | .ifThenElse _ _ v _ _ => v.EndableDying D Δ Γ Α
 
@@ -725,7 +983,7 @@ end
     (`doc/Proofs/llbca.typ`, § Reorganizations). -/
 @[typst "pendabledyingenv" [true, true, true, true] false]
 def Env.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ p ∈ Ω.bindings, p.2.EndableDying D Δ Γ ∅
+  ∀ p ∈ Ω.bindings, p.2.EndableDying D Δ (Env.hctx Γ Ω) ∅
 
 @[rules "LLBCα rules for ending individual loans and borrows (without reflexivity and transitivity)", "ReorgEnd",
   typst "jreorgend" [true, true, true, true, true]]
@@ -735,6 +993,14 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} {v? : Option Value},
       EnvRead Ω π (.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v?) →
       EnvWrite Ω π (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c v?) Ω' →
+      DirectReorgEnd D Δ Γ Ω Ω'
+  /-- ReorgEnd-PinnedMutableBorrow-Reset: reset the dead current view of a pinned mutable
+      borrow. -/
+  | pinnedMutBorrowReset : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
+      {τ_p_0 τ_p τ_c : BC.Ty} {v_c : Value},
+      EnvRead Ω π (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c) →
+      LftDead Γ β →
+      EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p τ_c v_c) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
   | deadShrBorrow : ∀ {π : Path} {α : Option Lifetime}
       {τ₀ τ : BC.Ty} {v? : Option Value},
@@ -846,6 +1112,42 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
          borrowed value. -/
       EnvWrite Ω π_b
         (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p (v_c.sharedCore D) v'_c.toBC v'_c) Ω' →
+      DirectReorgEnd D Δ Γ Ω Ω'
+  /-- ReorgEnd-PinnedMutableBorrow-Kill: `mutBorrowKill` on a pinned mutable borrow; the
+      dead borrow keeps the stored view `τ_c`. -/
+  | pinnedMutBorrowKill : ∀ {π_b π_l π_src : Path} {vis_l : Bool} {ℓ : LoanId}
+      {α₀ α_l : Lifetime} {β : Option Lifetime} {α'_l : Option Lifetime}
+      {τ_p_0 τ_p τ_c τ_f : BC.Ty} {τs : List BC.Ty}
+      {v_c v_f v_src : Value} {Ω₁ : Env}
+      {Α_l : BC.LftSet} {P_src : Projs},
+      EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c) →
+      EnvRead Ω π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs) →
+      Path.Disjoint π_b π_l →
+      LftDead Γ (some α₀) →
+      ((LftLive Γ α_l ∧ α'_l = some α_l) ∨
+        (LftDead Γ (some α_l) ∧ α'_l = none)) →
+      EnvWrite Ω π_b (.deadMutBorrow none τ_p_0 τ_p (v_c.sharedCore D) τ_c none) Ω₁ →
+      EnvRead Ω π_src v_src →
+      OuterSharedLoans Γ Ω ∅ π_src v_src P_src Α_l π_l →
+      subtypedValSequence D Δ Γ Α_l Ω.loanSet v_c (τ_f :: τs) v_f →
+      EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) Ω' →
+      DirectReorgEnd D Δ Γ Ω Ω'
+  /-- ReorgEnd-PinnedMutableBorrow-Cyclic: `mutBorrowCyclic` on a pinned mutable borrow; the
+      cyclic borrow keeps the stored view `τ_c`. -/
+  | pinnedMutBorrowCyclic : ∀ {π_b : Path} {π_l : PathElems}
+      {vis_l : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+      {α₀ α_l : Lifetime} {β : Option Lifetime} {α'_l : Option Lifetime}
+      {τ_p_0 τ_p τ_c τ_f : BC.Ty} {τs : List BC.Ty}
+      {v_c v'_c : Value},
+      EnvRead Ω π_b (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c) →
+      EnvRead Ω (π_b ++ (PathElem.deref :: π_l))
+        (.mutLoan vis_l ℓ α₀ α_l τ_f τs) →
+      LftDead Γ (some α₀) →
+      ((LftLive Γ α_l ∧ α'_l = some α_l) ∨
+        (LftDead Γ (some α_l) ∧ α'_l = none)) →
+      Write v_c π_l (.cyclicMutLoan vis_l ℓ Α_c α'_l τ_f τs) v'_c →
+      EnvWrite Ω π_b
+        (.cyclicMutBorrow ℓ Α_c none τ_p_0 τ_p (v_c.sharedCore D) τ_c v'_c) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
   /-- ReorgEnd-CyclicMutableBorrow: `mutBorrowKill` transposed to a cyclic pair,
       applicable once the cycle has been broken. -/
@@ -994,6 +1296,37 @@ def ReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω Ω' : Env) : Prop :=
   Relation.ReflTransGen (DirectReorgEnd D Δ Γ) Ω Ω'
 
+/-- `{η⃗ ↦ γ⃗}`: the renaming mapping every `η_l` to `γ_l` and fixing every other
+    lifetime. -/
+@[typst "prenamemap" [true, true] false]
+def renameMap (ηs γs : List Lifetime) : Lifetime → Lifetime :=
+  fun α => ((ηs.zip γs).lookup α).getD α
+
+/-- `𝒟, Δ, Γ ⊢_ζ? v ↝^fold_γ⃗ v'`: BC's `Fold-Cons` on LLBC^α values; the fields are
+    typed in `kill(Γ, ζ?)` and `ζ?` becomes the fold anchor
+    (`doc/Proofs/llbca.typ`, § Self-referential values). -/
+@[rules "Folding an LLBCα value", "Fold",
+  typst "jfoldv" [true, true, true, true, true, true, true]]
+inductive FoldValue (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (ζ : Option Lifetime)
+    (γs : List Lifetime) (v₀ v₁ : Value) : Prop where
+  | value : ∀ {T : String} {T_d : BC.TypeDecl} {n : Nat}
+      {αs' : List (Option Lifetime)} {τs τs' τf : List BC.Ty} {υs : List Value}
+      {φ : Bool},
+      v₀ = .adt T n true none τs υs [] none false →
+      v₁ = .adt T n false (some (αs', .adt T (αs'.map BC.LftVar.ofOpt) τs')) τs' υs γs ζ φ →
+      D.HasTypeDecl T T_d →
+      n < T_d.constructors.length →
+      αs'.length = T_d.lifetimes.length →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
+      γs.length = (T_d.ctorExists n).length →
+      γs.Nodup →
+      T_d.fieldTypesExists n αs' τs' (γs.map some) = τf →
+      υs.length = (T_d.ctor n).fields.length →
+      (∀ k (hk : k < υs.length) (hk' : k < τf.length), HasType D Δ (Γ.killOpt ζ) ∅ υs[k] τf[k]) →
+      (φ = true ↔ ζ ≠ none) →
+      FoldValue D Δ Γ ζ γs v₀ v₁
+
 /-- The reorganization judgement `𝒟, Δ ⊢ Γ, Ω ⇛ Γ', Ω'` (`doc/Proofs/llbca.typ`). -/
 @[rules "LLBCα reorganization rules", "Reorg",
   typst "jreorg" [true, true, true, true, true, true]]
@@ -1024,13 +1357,16 @@ inductive Reorg (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Reorg D Δ Γ Ω (Γ.addConstraint ⟨α, β⟩) Ω
   /-- Reorg-CollapseLifetimes. See `BC.Reorg.collapseLifetimes`: `σ`
       collapses the single non-frozen lifetime `α` onto `β` and fixes every
-      other lifetime, `Γ ⊢ α = β` keeping the collapse sound. -/
+      other lifetime, `Γ ⊢ α = β` keeping the collapse sound. Neither `α` nor
+     `β` is hidden, which keeps the hidden lifetimes pairwise distinct. -/
   | collapseLifetimes : ∀ {Γ : LftCtx} {Ω : Env} {σ : Lifetime → Lifetime}
       {α β : Lifetime},
       (hmap : σ α = β) →
       (heq : BC.LftEq Γ (some α) (some β)) →
       α ∉ Γ.frozen →
       (hfixed : ∀ α' ≠ α, σ α' = α') →
+      α ∉ Ω.hidden →
+      β ∉ Ω.hidden →
       Reorg D Δ Γ Ω (BC.LftCtx.substLifetimes σ Γ) (Env.substLifetimes σ Ω)
   /-- Reorg-SubstLifetimes -/
   | substLifetimes : ∀ {Γ Γ' : LftCtx} {Ω Ω' : Env} {σ : Lifetime → Lifetime},
@@ -1043,6 +1379,7 @@ inductive Reorg (D : BC.DeclCtx) (Δ : TyVarCtx) :
   | subtype : ∀ {Γ : LftCtx} {Ω Ω' : Env},
       EnvSubtype D Δ Γ Ω Ω' →
       Env.AllValidLifetimes Γ Ω' →
+      Env.VariantsValid Γ Ω' →
       Reorg D Δ Γ Ω Γ Ω'
   /-- Reorg-EnlargeCyclicSets -/
   | enlargeCyclicSets : ∀ {Γ : LftCtx} {Ω Ω' : Env},
@@ -1053,7 +1390,7 @@ inductive Reorg (D : BC.DeclCtx) (Δ : TyVarCtx) :
       BC.NoOutliveFrozen Γ Α →
       Env.EndableDying D Δ (Γ.kill Α) Ω →
       Γ' = Γ.kill Α →
-      ReorgEnd D Δ (Γ.kill Α) Ω Ω_e →
+      ReorgEnd D Δ (Env.hctx (Γ.kill Α) Ω) Ω Ω_e →
       Ω_e.noLifetimeFor (Γ.kill Α) →
       /- Phase-exit condition: no cycle may be left broken when the phase ends,
          which is exactly the simulation invariant's own requirement. -/
@@ -1088,6 +1425,95 @@ inductive Reorg (D : BC.DeclCtx) (Δ : TyVarCtx) :
       τ'.WellFormed D Δ.toBC →
       EnvWrite Ω π' (.ifThenElse s false v τ' τ') Ω' →
       Reorg D Δ Γ Ω Γ Ω'
+  /-- Reorg-Fold: fold the constructor application at a place reached with `mut`,
+      hiding the lifetimes `γ⃗`, which are removed from `Γ`. -/
+  | fold : ∀ {Γ Γ' : LftCtx} {Ω Ω' : Env} {p : BC.Place} {π : Path} {v v' : Value}
+      {γs : List Lifetime},
+      Place Γ Ω p .mut v π →
+      FoldValue D Δ Γ none γs v v' →
+      γs.toFinset ⊆ Γ.live →
+      γs.toFinset ∩ Γ.frozen = ∅ →
+      (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer →
+        c.shorter ∉ γs.toFinset ∧ c.longer ∉ γs.toFinset) →
+      EnvWrite Ω π v' Ω' →
+      Γ' = Γ.kill γs.toFinset →
+      Reorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-Unfold: unfold a structure at a place reached with `mut`, revealing its
+      hidden lifetimes under the fresh names `γ⃗`, renamed in all of `Ω`. -/
+  | unfold : ∀ {Γ Γ' : LftCtx} {Ω Ω' : Env} {p : BC.Place} {π : Path} {T : String}
+      {T_d : BC.TypeDecl}
+      {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {υs : List Value}
+      {ηs γs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+      {ρ : Lifetime → Lifetime},
+      Place Γ Ω p .mut (.adt T 0 false (some (αs, θ₀)) τs υs ηs ζ φ) π →
+      LftDead (Env.hctx Γ Ω) ζ →
+      D.HasTypeDecl T T_d →
+      T_d.constructors.length = 1 →
+      BC.Fresh ηs.length γs (Γ.lifetimes ∪ (Ω.lifetimesNl \ ηs.toFinset)) →
+      ρ = renameMap ηs γs →
+      Γ' = Γ.extend γs [] →
+      EnvWrite (Ω.rename ρ) π
+        (.adt T 0 true none τs (υs.map (Value.rename ρ)) [] none false) Ω' →
+      Reorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-Forget-MutableBorrow: forget a live mutable borrow, whose kill-step may
+      fold `n` constructor applications with existential lifetimes of its current value,
+      at the value paths `Π_k`, hiding the lifetimes `H`. The lists `vs` (`v_0, …, v_n`),
+      `us` and `us'` and the lengths `n + 1`, `n` and `n` are Lean-only artefacts for the
+      indexed families of the reference. -/
+  | forgetMutBorrow : ∀ {Γ Γ' : LftCtx} {Ω Ω' : Env} {p : BC.Place} {π : Path} {ℓ : LoanId}
+      {β₀ β : Lifetime}
+      {τ_p_0 τ_p : BC.Ty} {v₀ : Value} {n : Nat}
+      {Pis : List PathElems} {γss : List (List Lifetime)} {vs us us' : List Value}
+      {H : Finset Lifetime},
+      Place Γ Ω p .mut (.mutBorrow ℓ β₀ (some β) τ_p_0 τ_p v₀) π →
+      (hlenPi : Pis.length = γss.length) →
+      (hlenγ : γss.length = n) →
+      H = γss.flatten.toFinset →
+      (hlenv : vs.length = n + 1) →
+      (hlenu : us.length = n) →
+      (hlenu' : us'.length = n) →
+      vs[0] = v₀ →
+      (∀ k (hk : k < n),
+        vs[k].NoBorrowLoanPath Pis[k] ∧
+        Read vs[k] Pis[k] us[k] ∧
+        FoldValue D Δ Γ (some β) γss[k] us[k] us'[k] ∧
+        Write vs[k] Pis[k] us'[k] vs[k + 1]) →
+      (∀ k (hk : k < n), γss[k] ≠ []) →
+      γss.flatten.Nodup →
+      H ⊆ Γ.live →
+      H ∩ Γ.frozen = ∅ →
+      β ∉ H →
+      (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ H ∧ c.longer ∉ H) →
+      EnvWrite Ω π
+        (.bot (some (.mutBorrow ℓ β₀ (some β) τ_p_0 τ_p vs[n]))
+          (.mutBorrow (some β) τ_p v₀.toBC)) Ω' →
+      Γ' = Γ.kill H →
+      Reorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-RenameHidden: rename, in all of `Ω`, lifetimes that BC does not see, away
+      from the names BC is about to choose. -/
+  | renameHidden : ∀ {Γ : LftCtx} {Ω Ω' : Env} {ρ : Lifetime → Lifetime},
+      Function.Injective ρ →
+      (∀ α ∈ Γ.lifetimes, ρ α = α) →
+      (∀ x v α, (BC.Binder.named x, v) ∈ Ω.bindings →
+        α ∈ v.toBC.lifetimes → ρ α = α) →
+      Ω' = Ω.rename ρ →
+      Reorg D Δ Γ Ω Γ Ω'
+  /-- Reorg-EndDeadSharedBorrow: end a shared borrow that BC sees as dead (`&∅ τ`)
+      without changing its BC view. -/
+  | endDeadShrBorrow : ∀ {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
+      {τ₀ τ : BC.Ty},
+      EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ none τ) →
+      EnvWrite Ω π (.deadShrBorrow none τ₀ τ none) Ω' →
+      Reorg D Δ Γ Ω Γ Ω'
+  /-- Reorg-PinDeadMutableBorrow: turn a dead mutable borrow whose kill-step holds into a
+      pinned one. -/
+  | pinDeadMutBorrow : ∀ {Γ : LftCtx} {Ω Ω' : Env} {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
+      {τ_p_0 τ_p : BC.Ty} {v_c : Value},
+      EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) →
+      BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC τ_p →
+      EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) Ω' →
+      Reorg D Δ Γ Ω Γ Ω'
+
 
 /-! ### DocGen annotations -/
 attribute [docRule "Literal"] Value.EndLifetimes.lit
@@ -1113,6 +1539,7 @@ attribute [docRule "MutBorrow"] Value.EndLifetimes.mutBorrow
 attribute [docRule "DeadMutBorrow-None"] Value.EndLifetimes.deadMutBorrowNone
 attribute [docRule "DeadMutBorrow-Some"] Value.EndLifetimes.deadMutBorrowSome
 attribute [docRule "CyclicMutBorrow"] Value.EndLifetimes.cyclicMutBorrow
+attribute [docRule "PinnedMutBorrow"] Value.EndLifetimes.pinnedMutBorrow
 attribute [docRule "VirtualMutLoan"] Value.EndLifetimes.virtualMutLoan
 attribute [docRule "Adt"] Value.EndLifetimes.adt
 attribute [docRule "Cons"] Value.EndLifetimes.cons
@@ -1121,6 +1548,7 @@ attribute [docRule "FnPtr"] Value.EndLifetimes.fnPtr
 attribute [docRule "IfThenElse"] Value.EndLifetimes.ifThenElse
 
 attribute [docRule "DeadMutableBorrow"] DirectReorgEnd.deadMutBorrow
+attribute [docRule "PinnedMutableBorrow-Reset"] DirectReorgEnd.pinnedMutBorrowReset
 attribute [docRule "DeadSharedBorrow"] DirectReorgEnd.deadShrBorrow
 attribute [docRule "SharedBorrow-Keep"] DirectReorgEnd.shrBorrowKeep
 attribute [docRule "SharedBorrow-Kill"] DirectReorgEnd.shrBorrowKill
@@ -1132,6 +1560,8 @@ attribute [docRule "FakeMutableLoan"] DirectReorgEnd.fakeMutLoan
 attribute [docRule "CyclicMutableBorrow-Keep"] DirectReorgEnd.cyclicMutBorrowKeep
 attribute [docRule "CyclicMutableLoan"] DirectReorgEnd.cyclicMutLoan
 attribute [docRule "MutableBorrow-Cyclic"] DirectReorgEnd.mutBorrowCyclic
+attribute [docRule "PinnedMutableBorrow-Kill"] DirectReorgEnd.pinnedMutBorrowKill
+attribute [docRule "PinnedMutableBorrow-Cyclic"] DirectReorgEnd.pinnedMutBorrowCyclic
 attribute [docRule "CyclicMutableBorrow"] DirectReorgEnd.cyclicMutBorrow
 attribute [docRule "ReservedBorrow-Keep"] DirectReorgEnd.resBorrowKeep
 attribute [docRule "ReservedBorrow-Activate", docKeepEqualities] DirectReorgEnd.resBorrowActivate
@@ -1157,6 +1587,13 @@ attribute [docRule "EndLifetimes"] Reorg.endLifetimes
 attribute [docRule "FreshSymbolic"] Reorg.freshSymbolic
 attribute [docRule "AddIfThenElse-True"] Reorg.addIfThenElseTrue
 attribute [docRule "AddIfThenElse-False"] Reorg.addIfThenElseFalse
+attribute [docRule "Fold"] Reorg.fold
+attribute [docRule "Unfold"] Reorg.unfold
+attribute [docRule "Forget-MutableBorrow"] Reorg.forgetMutBorrow
+attribute [docRule "RenameHidden"] Reorg.renameHidden
+attribute [docRule "EndDeadSharedBorrow"] Reorg.endDeadShrBorrow
+attribute [docRule "PinDeadMutableBorrow"] Reorg.pinDeadMutBorrow
+attribute [docRule "Value"] FoldValue.value
 
 end BorrowCheck.LLBCA
 

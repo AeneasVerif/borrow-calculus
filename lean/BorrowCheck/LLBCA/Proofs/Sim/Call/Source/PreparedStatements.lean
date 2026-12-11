@@ -11,6 +11,7 @@ import all BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
 import all BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedOperands
 public import BorrowCheck.LLBCA.Proofs.RenSubst
 
+
 @[expose] public section
 
 namespace BorrowCheck.BC
@@ -324,6 +325,14 @@ theorem Ty.LayoutEquivalent.substSymbolicIds
         obtain ⟨υs', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hm'
         simpa only [List.getElem_map] using
           ih n υs υs' h₀ h₀' k (by simpa using hk) (by simpa using hk')
+
+theorem Env.LayoutEquivalent.substSymbols
+    {D : DeclCtx} {Ω Ω' : Env} (h : LayoutEquivalent D Ω Ω') (ρ : SymbolicId → SymbolicId) :
+    LayoutEquivalent D (Ω.substSymbolicIds ρ) (Ω'.substSymbolicIds ρ) := by
+  unfold LayoutEquivalent at *
+  simp only [Env.substSymbolicIds]
+  exact List.forall₂_map_left_iff.mpr (List.forall₂_map_right_iff.mpr
+    (h.imp fun _ _ hp => ⟨hp.1, hp.2.substSymbolicIds ρ⟩))
 
 theorem Ty.LayoutEquivalent.substLifetimesRec
     {D : DeclCtx} {Δ : TyVarCtx} {v w : Ty} (hD : D.WellFormed)

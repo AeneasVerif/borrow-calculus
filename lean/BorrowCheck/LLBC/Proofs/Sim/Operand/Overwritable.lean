@@ -53,7 +53,7 @@ theorem Overwritable.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨id_box, w, rfl, he⟩ := he
       exact .box rfl
   | adt hv h ih =>
-      rename_i Τ n cons αs τs υs
+      rename_i Τ n cons αs τs υs _ _ _
       subst hv
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τs', ws, rfl, hAnn, he⟩ := he
@@ -73,6 +73,11 @@ theorem Overwritable.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hi' : i < υs.length := by simpa only [he.length_eq] using hi
       exact ih _ (List.getElem_mem hi') (he.get hi' hi)
   | mutBorrow hv =>
+      subst hv
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨w, rfl, he⟩ := he
+      exact .mutBorrow rfl
+  | pinnedMutBorrow hv =>
       subst hv
       rw [ToLLBC.cases_iff] at he
       obtain ⟨w, rfl, he⟩ := he

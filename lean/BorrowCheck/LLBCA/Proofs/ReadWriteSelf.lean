@@ -14,6 +14,7 @@ theorem Read.write_self {v old : Value} {P : PathElems} (h : Read v P old) :
   | var hv hP hr ih => exact .var hv hP hv ih
   | derefBox hv hP hr ih => exact .derefBox hv hP hv ih
   | derefMutBorrow hv hP hr ih => exact .derefMutBorrow hv hP hv ih
+  | pinnedMutBorrow hv hP hr ih => exact .pinnedMutBorrow hv hP hv ih
   | cyclicMutBorrow hv hP hr ih => exact .cyclicMutBorrow hv hP hv ih
   | virtualMutLoan hv hP hr ih => exact .virtualMutLoan hv hP hv ih
   | fakeMutLoan hv hP hr ih => exact .fakeMutLoan hv hP hv ih
@@ -30,7 +31,7 @@ theorem Read.write_self {v old : Value} {P : PathElems} (h : Read v P old) :
         obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hg
         rw [← he, List.set_getElem_self]
       exact .fieldTuple hv hg hP (by rw [hset]; exact hv) ih
-  | @fieldAdt v old vi T n cons αs ts vs i P Q hv hg hP hr ih =>
+  | @fieldAdt v old vi T n cons αs ts vs _ _ _ i P Q hv hg hP hr ih =>
       have hset : vs.set i vi = vs := by
         obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hg
         rw [← he, List.set_getElem_self]

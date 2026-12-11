@@ -91,9 +91,9 @@ namespace BorrowCheck.LLBCA
 
 theorem Place.match_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path}
-    {T : String} {c : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
+    {T : String} {c : Nat} {cons : Bool} {αs : Option LLBCA.AdtHeader}
     {τs : List BC.Ty} {vs : List Value}
-    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
+    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs ηs ζ φ) π)
     (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ (π_l : LLBC.Path) (τs_l : List BC.Ty) (ws : List LLBC.Value),
       LLBC.Place Ω_l p .immut (.adt T c τs_l ws) π_l := by
@@ -121,11 +121,11 @@ theorem Place.matchVariants_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     not asserted as a general recursive statement theorem. -/
 theorem matchCons_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path}
-    {T : String} {c n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
+    {T : String} {c n : Nat} {cons : Bool} {αs : Option LLBCA.AdtHeader}
     {τs : List BC.Ty} {vs : List Value} {branches : BC.PartialMap Nat BC.Block}
     {b : BC.Block} {o : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
-    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
+    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs ηs ζ φ) π)
     (hget : branches[c]? = some b) (hbody : EvalBlock D Δ Γ Ω n b o)
     (ih : ∀ {Ω_b : LLBC.Env}, RefinementSimulation.State D Δ Ω →
       EnvToLLBC D Δ Ω Ω_b → EvalBlock D Δ Γ Ω n b o →
@@ -146,11 +146,11 @@ theorem matchCons_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     branch block's leading reorganization. No refined constructor is required. -/
 theorem matchAdt_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path}
-    {T : String} {c n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
+    {T : String} {c n : Nat} {cons : Bool} {αs : Option LLBCA.AdtHeader}
     {τs : List BC.Ty} {vs : List Value} {branches : BC.PartialMap Nat BC.Block}
     {b : BC.Block} {o : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
-    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
+    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs ηs ζ φ) π)
     (hget : branches[c]? = some b) (href : RawRefine D Δ Γ Ω Ω')
     (hbody : EvalBlock D Δ Γ Ω' n b o)
     (ih : ∀ {Ω_b : LLBC.Env}, RefinementSimulation.State D Δ Ω' →

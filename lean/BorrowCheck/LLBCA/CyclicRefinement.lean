@@ -9,7 +9,8 @@ namespace BorrowCheck.LLBCA
 
 mutual
 /-- Compatible annotation changes preserve runtime structure and pointers.
-    Future lists may change length and either ADT constructor flag is allowed.
+    Future lists may change length; a folded ADT keeps its header and an
+    ADT may be unfolded but not folded.
     The visibility of shared loans may change freely. -/
 @[rules "Compatible annotation changes", "EqModComp",
   typst "prawcyclicrepr" [true, true, true] false]
@@ -60,6 +61,13 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       BC.Compat D τ_p τ'_p → BC.Compat D τ_c τ'_c →
       EqModComp D v_c v'_c →
       v' = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ'_p τ_c_0 τ'_c v'_c →
+      EqModComp D v v'
+  | pinnedMutBorrow : ∀ {v v' v_c v'_c : Value} {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
+      {τ_p_0 τ_p τ'_p τ_c τ'_c : BC.Ty},
+      v = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c →
+      BC.Compat D τ_p τ'_p → BC.Compat D τ_c τ'_c →
+      EqModComp D v_c v'_c →
+      v' = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ'_p τ'_c v'_c →
       EqModComp D v v'
   | virtualMutLoan : ∀ {v v' w w' : Value} {α₀ α : Lifetime}
       {τ_f τ'_f : BC.Ty} {τ_s τ'_s : List BC.Ty},
@@ -129,18 +137,24 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       (∀ τ ∈ τs', BC.Compat D τ'_f τ) →
       EqModComp D v_c v'_c → EqModComp D v v'
   | adt : ∀ {v v' : Value} {Τ : String} {n : Nat} {cons cons' : Bool}
-      {αs? αs'? : Option (List (Option Lifetime))} {τs τs' : List BC.Ty}
-      {υs υs' : List Value},
-      v = .adt Τ n cons αs? τs υs →
+      {αs? αs'? : Option AdtHeader} {τs τs' : List BC.Ty}
+      {υs υs' : List Value} {ηs : List Lifetime} {ζ ζ' : Option Lifetime} {φ φ' : Bool},
+      v = .adt Τ n cons αs? τs υs ηs ζ φ →
       (cons = true ↔ αs? = none) →
       (cons' = true ↔ αs'? = none) →
-      (∀ βs? ∈ [αs?, αs'?], ∀ γs, βs? = some γs →
+      (∀ βs? ∈ [αs?, αs'?], ∀ γs θ, βs? = some (γs, θ) →
         ∃ T_d, D.HasTypeDecl Τ T_d ∧ γs.length = T_d.lifetimes.length) →
-      (∀ αs αs', αs? = some αs → αs'? = some αs' → αs = αs') →
+      (∀ αs θ₀ αs' θ'₀, αs? = some (αs, θ₀) → αs'? = some (αs', θ'₀) →
+        (αs, θ₀) = (αs', θ'₀)) →
       (htypes : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       EqModCompList D υs υs' →
-      v' = .adt Τ n cons' αs'? τs' υs' →
+      (cons = false → cons' = false → τs' = τs) →
+      (cons ≠ cons' → cons = false ∧ ∃ T_d, D.HasTypeDecl Τ T_d ∧ T_d.ctorExists n = []) →
+      (ηs ≠ [] → cons = false ∧ cons' = false) →
+      φ' = (φ && !cons') →
+      ζ' = (if cons' then none else ζ) →
+      v' = .adt Τ n cons' αs'? τs' υs' ηs ζ' φ' →
       EqModComp D v v'
   /-- EqModComp-Variants: the other variants evolve as in BC's
       `Subtype-Variants`, present variants by compatibility. The bounds `hl'`
@@ -175,7 +189,7 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
   | variantsCons : ∀ {v v' : Value} {Τ : String} {n : Nat} {τs τs' : List BC.Ty}
       {υs υs' : List Value} {V : List (Option (List BC.Ty))},
       v = .variants Τ n τs υs V →
-      v' = .adt Τ n true none τs' υs' →
+      v' = .adt Τ n true none τs' υs' [] none false →
       (htypes : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       EqModCompList D υs υs' →
@@ -239,6 +253,7 @@ attribute [docRule "MutableBorrow"] EqModComp.mutBorrow
 attribute [docRule "DeadMutableBorrow"] EqModComp.deadMutBorrow
 attribute [docRule "CyclicMutableLoan"] EqModComp.cyclicMutLoan
 attribute [docRule "CyclicMutableBorrow"] EqModComp.cyclicMutBorrow
+attribute [docRule "PinnedMutableBorrow"] EqModComp.pinnedMutBorrow
 attribute [docRule "VirtualMutableLoan"] EqModComp.virtualMutLoan
 attribute [docRule "FakeMutableLoan"] EqModComp.fakeMutLoan
 attribute [docRule "SharedLoan"] EqModComp.shrLoan

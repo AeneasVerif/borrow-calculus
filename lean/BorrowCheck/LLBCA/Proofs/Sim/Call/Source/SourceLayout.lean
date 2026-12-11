@@ -192,7 +192,7 @@ theorem layout_wellFormed
 
 theorem source_fieldTypes_instantiate_layout
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
-    {αs : List (Option Lifetime)} {ts : List BC.Ty} {n : Nat}
+    {αs : List (Option Lifetime)} {ts : List BC.Ty} {n : Nat} {γs : List (Option Lifetime)}
     (ν : SymbolicId → SymbolicId) (σ : BC.RenSubst) (η : Equiv.Perm SymbolicId)
     (hη : ∀ a ∈ Δ_s.names,
       (σ.applyTy a).substSymbolicIds η = (σ.applyTy a).substSymbolicIds ν)
@@ -200,15 +200,16 @@ theorem source_fieldTypes_instantiate_layout
     (hd : D.HasTypeDecl T T_d) (hn : n < T_d.constructors.length)
     (hw : (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) ts).WellFormedV D Δ_s)
     (hi : ∀ v ∈ ts, (instantiateValueWithSymbolicIds ν σ v).WellFormedLayout D Δ)
-    (k : Nat) (hk : k < (T_d.fieldTypes n αs ts).length) :
+    (k : Nat) (hk : k < (T_d.fieldTypesExists n αs ts γs).length) :
     BC.Ty.LayoutEquivalent D
-      (instantiateValueWithSymbolicIds ν σ (T_d.fieldTypes n αs ts)[k])
-      ((T_d.fieldTypes n (αs.map (Option.map σ.applyLft))
-        (ts.map (instantiateValueWithSymbolicIds ν σ)))[k]'(by
-          simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk)) := by
+      (instantiateValueWithSymbolicIds ν σ (T_d.fieldTypesExists n αs ts γs)[k])
+      ((T_d.fieldTypesExists n (αs.map (Option.map σ.applyLft))
+        (ts.map (instantiateValueWithSymbolicIds ν σ)) (γs.map (Option.map σ.applyLft)))[k]'(by
+          simpa only [BC.TypeDecl.length_fieldTypesExists] using hk)) := by
   let tsθ := ts.map (BC.Ty.substSymbolicIds η.symm)
   let tsσ := tsθ.map (BC.Ty.subst σ)
   let αsσ := αs.map (Option.map σ.applyLft)
+  let γsσ := γs.map (Option.map σ.applyLft)
   obtain ⟨⟨U_d, hu, hα, hτ⟩, hargs⟩ := BC.Ty.WellFormedL.adt_iff.mp hw.toL
   cases hd.unique hu
   have hconj (v : BC.Ty) (hv : v.WellFormedL D Δ_s) :
@@ -238,31 +239,31 @@ theorem source_fieldTypes_instantiate_layout
     have hid : (η.symm : SymbolicId → SymbolicId) ∘ η = id := funext η.symm_apply_apply
     simp only [BC.Ty.substSymbolicIds_comp, hid, BC.Ty.substSymbolicIds_id] at hc'
     exact hc'
-  have hkθ : k < (T_d.fieldTypes n αs tsθ).length := by
-    simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
-  have hkσ : k < (T_d.fieldTypes n αsσ tsσ).length := by
-    simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
-  have hfield := BC.TypeDecl.fieldTypes_wellFormedL hD hd hw.toL k hk
-  have hfieldθ := BC.TypeDecl.fieldTypes_wellFormedL hD hd hwθ k hkθ
-  have hrelθ := BC.TypeDecl.fieldTypes_substSymbolicIds_layoutEquivalent
+  have hkθ : k < (T_d.fieldTypesExists n αs tsθ γs).length := by
+    simpa only [BC.TypeDecl.length_fieldTypesExists] using hk
+  have hkσ : k < (T_d.fieldTypesExists n αsσ tsσ γsσ).length := by
+    simpa only [BC.TypeDecl.length_fieldTypesExists] using hk
+  have hfield := BC.TypeDecl.fieldTypesExists_wellFormedL hD hd hw.toL k hk
+  have hfieldθ := BC.TypeDecl.fieldTypesExists_wellFormedL hD hd hwθ k hkθ
+  have hrelθ := BC.TypeDecl.fieldTypesExists_substSymbolicIds_layoutEquivalent
     η.symm (substSymbolicIds_wf_okRec η.symm hD hτ hargs hclts) hd hn k hk
-  have hfieldc : (T_d.fieldTypes n αs ts)[k].LCv [] := BC.Ty.ClosedIn.toLCv
-    (BC.TypeDecl.fieldTypes_getElem_closed (n := n) (αs := αs) hD hd hw.1.2 k hk)
+  have hfieldc : (T_d.fieldTypesExists n αs ts γs)[k].LCv [] := BC.Ty.ClosedIn.toLCv
+    (BC.TypeDecl.fieldTypesExists_closed hD hd (BC.Tys.LC_iff.mp hw.1.2) _ (List.getElem_mem hk))
   have hrelσ := hrelθ.substRec hD (σ := σ) hσc (hfield.substSymbolicIds hfieldc η.symm) hfieldθ
   have hrelη := hrelσ.substSymbolicIds η
-  have hraw : (T_d.fieldTypes n αs tsθ).map (BC.Ty.subst σ) =
-      T_d.fieldTypes n αsσ tsσ :=
-    fieldTypes_subst hD hd (by simpa only [tsθ, List.length_map] using Nat.le_of_eq hτ)
-  have hrawAt : (T_d.fieldTypes n αs tsθ)[k].subst σ =
-      (T_d.fieldTypes n αsσ tsσ)[k] := by
+  have hraw : (T_d.fieldTypesExists n αs tsθ γs).map (BC.Ty.subst σ) =
+      T_d.fieldTypesExists n αsσ tsσ γsσ :=
+    fieldTypes_subst_exists hD hd (by simpa only [tsθ, List.length_map] using Nat.le_of_eq hτ)
+  have hrawAt : (T_d.fieldTypesExists n αs tsθ γs)[k].subst σ =
+      (T_d.fieldTypesExists n αsσ tsσ γsσ)[k] := by
     have he := congrArg (fun vs : List BC.Ty => vs[k]?) hraw
     simpa only [List.getElem?_map, List.getElem?_eq_getElem hkθ,
       List.getElem?_eq_getElem hkσ, Option.map_some, Option.some.injEq] using he
   change BC.Ty.LayoutEquivalent D
-    (((T_d.fieldTypes n αs ts)[k].substSymbolicIds η.symm).subst σ |>.substSymbolicIds η)
-    (((T_d.fieldTypes n αs tsθ)[k].subst σ).substSymbolicIds η) at hrelη
+    (((T_d.fieldTypesExists n αs ts γs)[k].substSymbolicIds η.symm).subst σ |>.substSymbolicIds η)
+    (((T_d.fieldTypesExists n αs tsθ γs)[k].subst σ).substSymbolicIds η) at hrelη
   rw [hrawAt, hconj _ hfield] at hrelη
-  have hrel_last := BC.TypeDecl.fieldTypes_substSymbolicIds_layoutEquivalent
+  have hrel_last := BC.TypeDecl.fieldTypesExists_substSymbolicIds_layoutEquivalent
     η (substSymbolicIds_wf_okRec η hD (by simpa only [tsσ, tsθ, List.length_map] using hτ) hargsσ
       hcltsσ) hd hn k hkσ
   have hconjArgs : tsσ.map (BC.Ty.substSymbolicIds η) =
@@ -271,7 +272,7 @@ theorem source_fieldTypes_instantiate_layout
     apply List.map_congr_left
     intro v hv
     exact hconj v (hargs v hv)
-  simpa only [αsσ, hconjArgs] using hrelη.trans hrel_last
+  simpa only [αsσ, γsσ, hconjArgs] using hrelη.trans hrel_last
 
 theorem source_instantiate_compat
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx}
@@ -294,7 +295,7 @@ theorem source_instantiate_compat
 
 theorem source_unfold_cons_layout
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl}
-    {αs : List (Option Lifetime)} {ts : List BC.Ty} {n : Nat}
+    {αs : List (Option Lifetime)} {ts : List BC.Ty} {n : Nat} {γs : List (Option Lifetime)}
     (ν : SymbolicId → SymbolicId) (σ : BC.RenSubst) (η : Equiv.Perm SymbolicId)
     (hη : ∀ a ∈ Δ_s.names,
       (σ.applyTy a).substSymbolicIds η = (σ.applyTy a).substSymbolicIds ν)
@@ -304,9 +305,9 @@ theorem source_unfold_cons_layout
     (hi : ∀ v ∈ ts, (instantiateValueWithSymbolicIds ν σ v).WellFormedLayout D Δ) :
     BC.Ty.LayoutEquivalent D
       (.cons T n (ts.map (instantiateValueWithSymbolicIds ν σ))
-        (T_d.fieldTypes n (αs.map (Option.map σ.applyLft))
-          (ts.map (instantiateValueWithSymbolicIds ν σ))))
-      (instantiateValueWithSymbolicIds ν σ (.cons T n ts (T_d.fieldTypes n αs ts))) := by
+        (T_d.fieldTypesExists n (αs.map (Option.map σ.applyLft))
+          (ts.map (instantiateValueWithSymbolicIds ν σ)) (γs.map (Option.map σ.applyLft))))
+      (instantiateValueWithSymbolicIds ν σ (.cons T n ts (T_d.fieldTypesExists n αs ts γs))) := by
   simp only [instantiateValueWithSymbolicIds]
   refine .cons rfl rfl (by simp only [List.length_map]) ?_ ?_ ?_
   · intro i hi'
@@ -315,10 +316,10 @@ theorem source_unfold_cons_layout
     simpa only [List.getElem_map] using
       (source_instantiate_compat ν σ η hη hD hσc
         ((BC.Ty.WellFormedV.adt_iff.mp hw).2.1 _ hm) (hi _ hm)).symm
-  · simp only [BC.TypeDecl.fieldTypes, List.length_map]
+  · simp only [BC.TypeDecl.length_fieldTypesExists, List.length_map]
   · intro k hk
-    have hk' : k < (T_d.fieldTypes n αs ts).length := by
-      simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hk
+    have hk' : k < (T_d.fieldTypesExists n αs ts γs).length := by
+      simpa only [BC.TypeDecl.length_fieldTypesExists] using hk
     simpa only [List.getElem_map] using
       (source_fieldTypes_instantiate_layout ν σ η hη hD hσc hd hn hw hi k hk').symm
 
@@ -342,7 +343,7 @@ theorem source_env_write
 theorem source_folded_branch
     {D : BC.DeclCtx} {Δ_s Δ : BC.TyVarCtx} {Ξ : BC.LftCtx}
     {T : String} {T_d : BC.TypeDecl} {αs : List (Option Lifetime)}
-    {ts us : List BC.Ty} {c : Nat} {Ω Ω' Ω_a : BC.Env}
+    {ts us : List BC.Ty} {c : Nat} {γs : List (Option Lifetime)} {Ω Ω' Ω_a : BC.Env}
     {p : BC.Place} {π : BC.Path}
     (ν : SymbolicId → SymbolicId) (σ : BC.RenSubst) (η : Equiv.Perm SymbolicId)
     (hη : ∀ a ∈ Δ_s.names,
@@ -356,13 +357,14 @@ theorem source_folded_branch
     (hargs : ∀ i (hi : i < us.length), BC.Ty.LayoutEquivalent D us[i]
       (ts.map (instantiateValueWithSymbolicIds ν σ))[i])
     (hb : BC.Env.LayoutEquivalent D Ω_a (instantiateEnvWithSymbolicIds ν σ Ω))
-    (he : BC.Env.Write Ω π (.cons T c ts (T_d.fieldTypes c αs ts)) Ω') :
+    (he : BC.Env.Write Ω π (.cons T c ts (T_d.fieldTypesExists c αs ts γs)) Ω') :
     ∃ Ω_a', BC.Env.Write Ω_a π
-        (.cons T c us (T_d.fieldTypes c (αs.map (Option.map σ.applyLft)) us)) Ω_a' ∧
+        (.cons T c us (T_d.fieldTypesExists c (αs.map (Option.map σ.applyLft)) us
+          (γs.map (Option.map σ.applyLft)))) Ω_a' ∧
       BC.Env.LayoutEquivalent D Ω_a' (instantiateEnvWithSymbolicIds ν σ Ω') ∧
       (∀ p ∈ Ω'.bindings, p.2.WellFormedV D Δ_s) := by
   have hwroot := envAccess_wellFormed hw ha
-  have hcompat := unfold_cons_compat hd hc hwroot
+  have hcompat := unfold_cons_compat_exists (γs := γs) hD hd hc hwroot
   have hwnew := (BC.Compat.wellFormedL_iff hD hcompat).mpr hwroot.toL
   have hwout := envWrite_wellFormed hD he (envAccess_read ha) hw hcompat
   have hrelArgs := BC.Ty.LayoutEquivalent.adt
@@ -373,7 +375,7 @@ theorem source_folded_branch
     intro v hv
     exact ((BC.Ty.WellFormedL.adt_iff.mp hwi).2 _ (List.mem_map.mpr ⟨v, hv, rfl⟩)).toLayout
       (BC.Tys.LC_iff.mp hlci.2 _ (List.mem_map.mpr ⟨v, hv, rfl⟩))
-  have hbridge := source_unfold_cons_layout ν σ η hη hD hσc hd hc hwroot hiargs
+  have hbridge := source_unfold_cons_layout (γs := γs) ν σ η hη hD hσc hd hc hwroot hiargs
   have hnew := (unfold_cons_layout hD hd hi hwi hlen hargs).trans hbridge
   have hwrite := source_env_write ν σ η hη hw hwout hwnew he
   obtain ⟨Ω_a', hwrite', hlayout⟩ := hb.write hnew hwrite
@@ -491,13 +493,13 @@ private theorem symbolicIds_substDecl_subset {T_d : BC.TypeDecl} :
 
 theorem source_unfold_symbolicIds_subset
     {D : BC.DeclCtx} {T : String} {T_d : BC.TypeDecl}
-    {αs : List (Option Lifetime)} {ts : List BC.Ty} {c : Nat}
+    {αs : List (Option Lifetime)} {ts : List BC.Ty} {c : Nat} {γs : List (Option Lifetime)}
     (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d)
     (hc : c < T_d.constructors.length) :
-    (BC.Ty.cons T c ts (T_d.fieldTypes c αs ts)).symbolicIds ⊆
+    (BC.Ty.cons T c ts (T_d.fieldTypesExists c αs ts γs)).symbolicIds ⊆
       (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) ts).symbolicIds := by
   intro s hs
-  obtain ⟨-, -, -, -, -, -, -, -, -, hsym⟩ :=
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, hsym⟩ :=
     hD.consistent hd
   have hctor : T_d.ctor c ∈ T_d.constructors := by
     simp only [BC.TypeDecl.ctor, List.getElem?_eq_getElem hc, Option.getD_some]
@@ -505,7 +507,7 @@ theorem source_unfold_symbolicIds_subset
   simp only [BC.Ty.symbolicIds] at hs ⊢
   obtain ⟨υ, hυ, hsυ⟩ := ((mem_foldl_union BC.Ty.symbolicIds _ ∅ s).mp hs).resolve_left
     (Finset.notMem_empty s)
-  rw [BC.TypeDecl.fieldTypes_eq_substDecl] at hυ
+  rw [BC.TypeDecl.fieldTypesExists_eq_substDecl] at hυ
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hυ
   exact symbolicIds_substDecl_subset f _ ts (hsym _ hctor f hf) s hsυ
 

@@ -98,6 +98,8 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
   | lit hv hτ => cases hv
   | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
+  | pinnedMutBorrow hv hτ hle hp hinner => cases hv
+  | folded hv hne hs => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
@@ -128,6 +130,7 @@ private theorem Value.EndTransform.box {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
+    hiddenLive := h.hiddenLive
     subtypeBack := by
       simpa only [Value.toBC] using
         BC.SubtypeM.box rfl rfl h.subtypeBack
@@ -164,6 +167,12 @@ private theorem Value.EndTransform.box {Δ : TyVarCtx}
       rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.wrap (e := PathElem.deref)
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      rfl (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.wrap (e := PathElem.deref) rfl
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowOrigins
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
@@ -174,7 +183,7 @@ private theorem Value.EndTransform.box {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.box target, π, .base hP rfl,
-          fun hwf => ⟨⟨Α, htargetWf⟩,
+          fun _ hHL => ⟨⟨Α, htargetWf⟩, h.hiddenLive hHL,
             fun hview =>
               h.box_sharedView hD (BC.Ctx.Le.refl Γ) hview⟩⟩
     | derefBox hv hP hinner =>
@@ -185,6 +194,7 @@ private theorem Value.EndTransform.box {Δ : TyVarCtx}
         exact ⟨out', π', .derefBox rfl rfl hinner', hpres⟩
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
+    | derefPinnedMutBorrow hv hP hallow hinner => cases hv
     | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
@@ -400,6 +410,8 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
   | lit hv hτ => cases hv
   | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
+  | pinnedMutBorrow hv hτ hle hp hinner => cases hv
+  | folded hv hne hs => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
@@ -431,6 +443,7 @@ private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
+    hiddenLive := h.hiddenLive
     subtypeBack := by
       simpa only [Value.toBC] using
         BC.SubtypeM.mutLoan rfl rfl (.refl) h.subtypeBack
@@ -467,6 +480,12 @@ private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
       rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.wrap (e := PathElem.loan)
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      rfl (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.wrap (e := PathElem.loan) rfl
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowOrigins
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
@@ -477,7 +496,7 @@ private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.fakeMutLoan α target, π, .base hP rfl,
-          fun hwf => ⟨⟨Α, htargetWf⟩,
+          fun _ hHL => ⟨⟨Α, htargetWf⟩, h.hiddenLive hHL,
             fun hview => h.fakeMutLoan_sharedView hD α
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | enterFakeMutLoan hv hinner =>
@@ -489,6 +508,7 @@ private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
+    | derefPinnedMutBorrow hv hP hallow hinner => cases hv
     | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
@@ -693,6 +713,8 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
   | lit hv hτ => cases hv
   | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
+  | pinnedMutBorrow hv hτ hle hp hinner => cases hv
+  | folded hv hne hs => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
@@ -725,6 +747,7 @@ private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
+    hiddenLive := h.hiddenLive
     subtypeBack := .reflOld (by simp [Value.toBC])
     sharedView := h.virtualMutLoan_sharedView α₀ α τ_f τs
     placeEval := ?_
@@ -759,6 +782,12 @@ private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
       rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.wrap (e := PathElem.loan)
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      rfl (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.wrap (e := PathElem.loan) rfl
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowOrigins
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
@@ -769,7 +798,7 @@ private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.virtualMutLoan α₀ α target τ_f τs, π,
-          .base hP rfl, fun hwf => ⟨⟨Α, htargetWf⟩,
+          .base hP rfl, fun _ hHL => ⟨⟨Α, htargetWf⟩, h.hiddenLive hHL,
             fun hview => h.virtualMutLoan_sharedView
               α₀ α τ_f τs (BC.Ctx.Le.refl Γ) hview⟩⟩
     | enterVirtualMutLoan hv hallow hinner =>
@@ -782,6 +811,7 @@ private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
+    | derefPinnedMutBorrow hv hP hallow hinner => cases hv
     | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv
@@ -984,6 +1014,8 @@ private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
   | lit hv hτ => cases hv
   | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
+  | pinnedMutBorrow hv hτ hle hp hinner => cases hv
+  | folded hv hne hs => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared => cases hv
@@ -1009,6 +1041,7 @@ private theorem Value.EndTransform.bot {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
+    hiddenLive := h.hiddenLive
     subtypeBack := .reflOld (by simp [Value.toBC])
     sharedView := h.bot_sharedView τ
     placeEval := ?_
@@ -1043,6 +1076,12 @@ private theorem Value.EndTransform.bot {Δ : TyVarCtx}
       rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.wrap (e := PathElem.bot)
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      rfl (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.wrap (e := PathElem.bot) rfl
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowOrigins
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
@@ -1053,7 +1092,7 @@ private theorem Value.EndTransform.bot {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.bot (some target) τ, π, .base hP rfl,
-          fun hwf => ⟨⟨Α, htargetWf⟩, fun hview =>
+          fun _ hHL => ⟨⟨Α, htargetWf⟩, h.hiddenLive hHL, fun hview =>
             h.bot_sharedView τ (BC.Ctx.Le.refl Γ) hview⟩⟩
     | enterVirtualBottom hv hinner =>
         rename_i source' τ'
@@ -1069,6 +1108,7 @@ private theorem Value.EndTransform.bot {Δ : TyVarCtx}
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
+    | derefPinnedMutBorrow hv hP hallow hinner => cases hv
     | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
@@ -1244,6 +1284,8 @@ private theorem Value.EndTransform.deadMutBorrow_sharedView {Δ : TyVarCtx}
   | lit hv hτ => cases hv
   | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
+  | pinnedMutBorrow hv hτ hle hp hinner => cases hv
+  | folded hv hne hs => cases hv
   | deadMutBorrow hv hτ hle hp hc =>
       cases hv
       exact .deadMutBorrow rfl hτ hle hp hc
@@ -1273,6 +1315,7 @@ private theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
+    hiddenLive := h.hiddenLive
     subtypeBack := .reflOld (by simp [Value.toBC])
     sharedView := h.deadMutBorrow_sharedView α τ_p_0 τ_p τ_c_0 τ_c
     placeEval := ?_
@@ -1307,6 +1350,12 @@ private theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
       rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.wrap (e := PathElem.bot)
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      rfl (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.wrap (e := PathElem.bot) rfl
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowOrigins
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
@@ -1317,7 +1366,7 @@ private theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some target), π, .base hP rfl,
-          fun hwf => ⟨⟨Α, htargetWf⟩, fun hview =>
+          fun _ hHL => ⟨⟨Α, htargetWf⟩, h.hiddenLive hHL, fun hview =>
             h.deadMutBorrow_sharedView α τ_p_0 τ_p τ_c_0 τ_c (BC.Ctx.Le.refl Γ) hview⟩⟩
     | enterVirtualBottom hv hinner => cases hv
     | enterDeadMutBorrow hv hinner =>
@@ -1329,6 +1378,7 @@ private theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
+    | derefPinnedMutBorrow hv hP hallow hinner => cases hv
     | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
@@ -1504,6 +1554,8 @@ private theorem Value.EndTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
   | lit hv hτ => cases hv
   | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
+  | pinnedMutBorrow hv hτ hle hp hinner => cases hv
+  | folded hv hne hs => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
   | shrBorrow hv hτ hle hshared => cases hv
   | deadShrBorrow hv hτ hle hshared =>
@@ -1533,6 +1585,7 @@ private theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
+    hiddenLive := h.hiddenLive
     subtypeBack := .reflOld (by simp [Value.toBC])
     sharedView := h.deadShrBorrow_sharedView α τ₀ τ_s
     placeEval := ?_
@@ -1567,6 +1620,12 @@ private theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
       rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.wrap (e := PathElem.bot)
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      rfl (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.wrap (e := PathElem.bot) rfl
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowOrigins
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
@@ -1577,7 +1636,7 @@ private theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.deadShrBorrow α τ₀ τ_s (some target), π, .base hP rfl,
-          fun hwf => ⟨⟨Α, htargetWf⟩, fun hview =>
+          fun _ hHL => ⟨⟨Α, htargetWf⟩, h.hiddenLive hHL, fun hview =>
             h.deadShrBorrow_sharedView α τ₀ τ_s (BC.Ctx.Le.refl Γ) hview⟩⟩
     | enterVirtualBottom hv hinner => cases hv
     | enterDeadMutBorrow hv hinner => cases hv
@@ -1589,6 +1648,7 @@ private theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
+    | derefPinnedMutBorrow hv hP hallow hinner => cases hv
     | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
@@ -1725,6 +1785,7 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
+    hiddenLive := h.hiddenLive
     subtypeBack := .reflOld (by simp only [Value.toBC])
     sharedView := hshared.sharedView
     placeEval := ?_
@@ -1759,6 +1820,12 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
       rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.wrap (e := PathElem.var)
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      rfl (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.wrap (e := PathElem.var) rfl
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowOrigins
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
@@ -1769,11 +1836,12 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.var name target, π, .base hP rfl,
-          fun _ => ⟨⟨Α, htargetWf⟩,
+          fun _ hHL => ⟨⟨Α, htargetWf⟩, h.hiddenLive hHL,
             hshared.sharedView (BC.Ctx.Le.refl Γ)⟩⟩
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
+    | derefPinnedMutBorrow hv hP hallow hinner => cases hv
     | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
@@ -1962,6 +2030,8 @@ private theorem Value.EndTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
   | lit hv hτ => cases hv
   | tuple hv hτ hlen hcomponents => cases hv
   | mutBorrow hv hτ hle hp hinner => cases hv
+  | pinnedMutBorrow hv hτ hle hp hinner => cases hv
+  | folded hv hne hs => cases hv
   | deadMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrBorrow hv hτ hle hshared => cases hv
@@ -2009,6 +2079,7 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
+    hiddenLive := h.hiddenLive
     subtypeBack := .reflOld (by simp [Value.toBC])
     sharedView := fun _ hview =>
       Value.EndTransform.cyclicMutBorrow_sharedView ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c hview
@@ -2024,6 +2095,12 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
       Value.CyclicLinksR.cyclicMutBorrow h.toRetainedTransform h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.wrap (e := PathElem.cycle)
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      rfl (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.wrap (e := PathElem.cycle) rfl
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowOrigins
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
@@ -2033,13 +2110,14 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c target, π,
-          .base hP rfl, fun hwf => ⟨⟨Α, htargetWf⟩,
+          .base hP rfl, fun _ hHL => ⟨⟨Α, htargetWf⟩, h.hiddenLive hHL,
             fun hview =>
               Value.EndTransform.cyclicMutBorrow_sharedView
                 ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c hview⟩⟩
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
+    | derefPinnedMutBorrow hv hP hallow hinner => cases hv
     | derefShrBorrow hv hloan hallow hinner => cases hv
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
@@ -2233,6 +2311,7 @@ private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
   refine {
     sourceWf := hs
     targetWf := ht
+    hiddenLive := h.hiddenLive
     subtypeBack := ?_
     sharedView := hshared.sharedView
     placeEval := ?_
@@ -2246,6 +2325,12 @@ private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
     cyclicLinks := Value.CyclicLinksR.wrap child child rfl rfl trivial trivial h.cyclicLinks
     reservedRecords := h.reservedRecords.wrap rfl rfl
     sharedLoanUnique := ?_
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.wrap (e := PathElem.ifThenElse)
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      rfl (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.wrap (e := PathElem.ifThenElse) rfl
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowOrigins
     borrowEdgeOrigin := ?_
   }
   · cases b with
@@ -2264,10 +2349,10 @@ private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.ifThenElse s b target other₀ other, π, .base hP rfl,
-          fun _ => ⟨⟨Α, ht⟩, hshared.sharedView (BC.Ctx.Le.refl Γ)⟩⟩
+          fun _ hHL => ⟨⟨Α, ht⟩, h.hiddenLive hHL, hshared.sharedView (BC.Ctx.Le.refl Γ)⟩⟩
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
     | cyclicResBorrow hv | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
-    | derefShrBorrow hv
+    | derefShrBorrow hv | derefPinnedMutBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
     | cyclicMutLoan hv | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
     | fieldTuple hv | fieldAdt hv | fieldVariants hv => cases hv
@@ -2341,7 +2426,7 @@ private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
         obtain ⟨Q, rfl, ho'⟩ := ho.ifThenElse_inner (by simp)
         exact lift (h.borrowEdgeOrigin hus (.mutBorrow ho' hi))
 
-private theorem Value.endTransform_write {Δ : TyVarCtx}
+theorem Value.endTransform_write {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target old new : Value} {P : PathElems}
     (hD : D.WellFormed)
@@ -2476,6 +2561,27 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
         ih hsourceWf.2.2.2.1 htargetWf.2.2.2.1 hinnerLoans
           hreadInner hlocal
       exact htransform.mutBorrow hD ℓ α₀ α τ_p_0 τ_p
+        hsourceWf htargetWf
+  | @pinnedMutBorrow source new target current out ℓ α₀ β_c τ_p_0 τ_p τ_c P Q
+      hsource hP htarget hinner ih =>
+      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      subst source
+      subst P
+      subst target
+      obtain ⟨child, hchild, hreadInner⟩ :=
+        Read.cons_iff.mp hread
+      simp only [Value.childAt, Option.some.injEq] at hchild
+      subst child
+      have hinnerLoans : current.loanSet ⊆ Λ := by
+        intro k hk
+        apply hsourceLoans
+        have hk' : k ∈ current.loans := by
+          simpa [Value.loanSet] using hk
+        simp [Value.loanSet, Value.loans, hk']
+      have htransform :=
+        ih hsourceWf.2.2.2.1 htargetWf.2.2.2.1 hinnerLoans
+          hreadInner hlocal
+      exact htransform.pinnedMutBorrow ℓ α₀ τ_p_0 τ_p τ_c
         hsourceWf htargetWf
   | @cyclicMutBorrow source new target v_c v'_c ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c
       P Q hsource hP htarget hinner ih =>
@@ -2661,13 +2767,13 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
       | _ => simp_all
 
   | @fieldAdt _ _ _ component componentTarget T n? cons αs τs
-      values index _ _
+      values _ _ _ index _ _
       hroot hlookup hP hout hinner ih =>
       intro hsourceWf htargetWf hsourceLoans hread hlocal
       subst hroot
       subst hout
       cases hread with
-      | @fieldAdt _ _ readComponent _ _ _ _ _ readValues readIndex
+      | @fieldAdt _ _ readComponent _ _ _ _ _ readValues _ _ _ readIndex
           _ readP hroot' hlookup' hP' hreadInner =>
           injection hroot'
           subst_vars
@@ -2681,11 +2787,11 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
           obtain ⟨hi, hget⟩ :=
             List.getElem?_eq_some_iff.mp hlookup
           have hsourceComponentWf :=
-            Values.WellFormed.get hsourceWf.2.1 index hi
+            Values.WellFormed.get hsourceWf.adt_values index hi
           rw [hget] at hsourceComponentWf
           have htargetComponentWf :
               componentTarget.WellFormed D Δ Γ Α true := by
-            have hwf := Values.WellFormed.get htargetWf.2.1 index (by
+            have hwf := Values.WellFormed.get htargetWf.adt_values index (by
               simpa using hi)
             simpa [List.getElem_set, hi] using hwf
           have hcomponentLoans : component.loanSet ⊆ Λ := by
@@ -2761,7 +2867,8 @@ private theorem EnvWrite.rootEndTransform {Δ : TyVarCtx}
       ∀ {root target : Value},
         Ω.lookup π.pos = some root →
         Write root π.projs new target →
-        target.WellFormed D Δ Γ ∅ true) :
+        target.WellFormed D Δ Γ ∅ true)
+    (hcl : Env.hctx Γ Ω = Γ) :
     ∃ binder source target,
       Env.RootEndTransform D Δ Γ Ω Ω'
         π.pos binder source target := by
@@ -2777,9 +2884,10 @@ private theorem EnvWrite.rootEndTransform {Δ : TyVarCtx}
             Option.map_eq_some_iff.mp hlook
           simp only at hvalue
           subst source₀
-          have hsourceWf : source.WellFormed D Δ Γ ∅ true :=
-            (hwf.bindingsWf (binder, source)
+          have hsourceWf : source.WellFormed D Δ Γ ∅ true := by
+            have h := (hwf.bindingsWf (binder, source)
               (List.mem_of_getElem? hget)).to_allowDead
+            simpa only [hcl] using h
           have htargetWf : target.WellFormed D Δ Γ ∅ true :=
             htargetRootWf hlook hwriteValue
           have hsourceLoans : source.loanSet ⊆ Ω.loanSet :=
@@ -2802,6 +2910,56 @@ Reorganization is allowed to reach inside a cyclic mutable borrow —
 stored there must be ended like any other — and `Value.endTransform_write`
 handles such a write through `Value.EndTransform.cyclicMutBorrow`, so no
 restriction on the write path is needed. -/
+
+/-- A single end-write keeps the loan of every pinned mutable borrow. -/
+theorem EnvWrite.endWrite_pinnedLoans {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω' : Env} {π : Path} {old new : Value}
+    (hwf : Env.WellFormed D Δ (Γ.kill Alpha) Ω true)
+    (hread : EnvRead Ω π old)
+    (hwrite : EnvWrite Ω π new Ω')
+    (htransform :
+      old.WellFormed D Δ (Γ.kill Alpha) (Ω.alphaAt (Γ.kill Alpha) π) true →
+      Value.EndTransform D Δ (Γ.kill Alpha) (Ω.alphaAt (Γ.kill Alpha) π)
+        Ω.loanSet old new)
+    (htargetRootWf :
+      ∀ {root target : Value},
+        Ω.lookup π.pos = some root →
+        Write root π.projs new target →
+        target.WellFormed D Δ (Γ.kill Alpha) ∅ true)
+    (hcl : Env.hctx (Γ.kill Alpha) Ω = Γ.kill Alpha)
+    (hpin : Env.PinnedLoans Ω) : Env.PinnedLoans Ω' := by
+  obtain ⟨binder, source, target, hroot⟩ :=
+    hwrite.rootEndTransform hwf.declsWf hwf hread
+      htransform htargetRootWf hcl
+  exact hroot.pinnedLoans hpin
+
+/-- A single end-write keeps `pinned_links`, given the unicity of borrows afterwards. -/
+theorem EnvWrite.endWrite_pinnedLinksAt {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω' : Env} {π : Path} {old new : Value}
+    (hwf : Env.WellFormed D Δ (Γ.kill Alpha) Ω true)
+    (hread : EnvRead Ω π old)
+    (hwrite : EnvWrite Ω π new Ω')
+    (htransform :
+      old.WellFormed D Δ (Γ.kill Alpha) (Ω.alphaAt (Γ.kill Alpha) π) true →
+      Value.EndTransform D Δ (Γ.kill Alpha) (Ω.alphaAt (Γ.kill Alpha) π)
+        Ω.loanSet old new)
+    (htargetRootWf :
+      ∀ {root target : Value},
+        Ω.lookup π.pos = some root →
+        Write root π.projs new target →
+        target.WellFormed D Δ (Γ.kill Alpha) ∅ true)
+    (hcl : Env.hctx (Γ.kill Alpha) Ω = Γ.kill Alpha)
+    (huniq : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
+      EnvRead Ω' π v → EnvRead Ω' π' v' →
+      v.mutBorrowId = some ℓ → v'.mutBorrowId = some ℓ → π' = π)
+    (hpin : Env.PinnedLinksAt D Δ (Γ.kill Alpha) Ω) :
+    Env.PinnedLinksAt D Δ (Γ.kill Alpha) Ω' := by
+  obtain ⟨binder, source, target, hroot⟩ :=
+    hwrite.rootEndTransform hwf.declsWf hwf hread
+      htransform htargetRootWf hcl
+  exact hroot.pinnedLinksAt huniq hpin
 
 /-- Environment well-formedness (and the absence of hard shared borrows) after a
     reorganization write whose local effect is an end-transform and whose
@@ -2827,13 +2985,15 @@ theorem EnvWrite.endWrite_rootPreserves {Δ : TyVarCtx}
     (hsymbols : ∀ {ρ s vis lv}, EnvRead Ω' ρ (.lit (some (s, vis)) lv) →
       ∃ ρ₀ vis₀ lv₀, EnvRead Ω ρ₀ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit)
     (hconditionals : ∀ {ρ s b v τ_i_0 τ}, EnvRead Ω' ρ (.ifThenElse s b v τ_i_0 τ) →
-      ∃ ρ₀ v₀ τ₀_i_0 τ₀, EnvRead Ω ρ₀ (.ifThenElse s b v₀ τ₀_i_0 τ₀)) :
+      ∃ ρ₀ v₀ τ₀_i_0 τ₀, EnvRead Ω ρ₀ (.ifThenElse s b v₀ τ₀_i_0 τ₀))
+    (hcl : Env.hctx (Γ.kill Alpha) Ω = Γ.kill Alpha)
+    (hcl' : Env.hctx (Γ.kill Alpha) Ω' = Γ.kill Alpha) :
     Env.WellFormed D Δ (Γ.kill Alpha) Ω' true ∧
       Ω'.NoHardShrBorrow (Γ.kill Alpha) := by
   obtain ⟨binder, source, target, hroot⟩ :=
     hwrite.rootEndTransform hwf.declsWf hwf hread
-      htransform htargetRootWf
-  exact ⟨hroot.wellFormed hwf hnosb hsymbols hconditionals,
+      htransform htargetRootWf hcl
+  exact ⟨hroot.wellFormed hwf hnosb hsymbols hconditionals hcl hcl',
     Env.RootEndTransform.noHardShrBorrow (Γ' := Γ.kill Alpha) hroot hnosb⟩
 
 end BorrowCheck.LLBCA

@@ -124,13 +124,13 @@ inductive UpdateView (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       project, so the `cons` flag must be `true`. -/
   | fieldAdt : ∀ {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' υ_f υ'_f : Value} {P Q : Projs}
-      {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
-      {τs : List BC.Ty} {υs : List Value} {f : Nat} {τ_n : BC.Ty},
-      v = .adt T n true αs τs υs →
+      {T : String} {n : Nat} {αs : Option AdtHeader}
+      {τs : List BC.Ty} {υs : List Value} {f : Nat} {τ_n : BC.Ty} {ηs ζ φ},
+      v = .adt T n true αs τs υs ηs ζ φ →
       P = BC.Proj.tupleField f :: Q →
       υs[f]? = some υ_f →
       UpdateView D Δ Γ Α Λ υ_f Q τ_n υ'_f →
-      v' = .adt T n true αs τs (υs.set f υ'_f) →
+      v' = .adt T n true αs τs (υs.set f υ'_f) ηs ζ φ →
       UpdateView D Δ Γ Α Λ v P τ_n v'
 
 /-- View update at a place: `𝒟, Δ, Γ, Ω ⊢ p ← τ_n ⇒ Ω'` (UpdateView-Place). -/

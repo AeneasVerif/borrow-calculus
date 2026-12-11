@@ -4,7 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cyclic.RestoreCyclic
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.HardStep
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
-public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 @[expose] public section
 
@@ -44,7 +44,11 @@ theorem SequenceLinks.compose {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rfl rfl (twoLinkChain h₀.sharedBorrowOrigins h₁.sharedBorrowOrigins)
     cyclicLinks := Value.CyclicLinks.chain (vl := [source, middle, target]) (n := 2)
       rfl rfl (twoLinkChain h₀.cyclicLinks h₁.cyclicLinks)
-    reservedRecords := ReservedRecords.rel_trans h₀.reservedRecords h₁.reservedRecords }
+    reservedRecords := ReservedRecords.rel_trans h₀.reservedRecords h₁.reservedRecords
+    pinnedMutBorrowTargets := h₀.pinnedMutBorrowTargets.trans h₁.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.chain
+      (vl := [source, middle, target]) (n := 2)
+      rfl rfl (twoLinkChain h₀.pinnedMutBorrowOrigins h₁.pinnedMutBorrowOrigins) }
 
 /-- Cutting the hard CRB inside its actual owner current is locally safe.
     In particular, a Frozen occurrence would freeze its dead real lifetime,
@@ -57,7 +61,8 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : current.WellFormed D Δ (Γ.kill Alpha) ∅ true)
     (hr : Read current P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts))
     (hd : BC.LftDead (Γ.kill Alpha) (some β₀))
-    {Γv : BC.LftCtx} (hval : current.AllValidLifetimes Γv) :
+    {Γv : BC.LftCtx} (hval : current.AllValidLifetimes Γv)
+    (hhid : ∀ η ∈ current.hidden, η ∈ (Γ.kill Alpha).live) :
     ∃ cut, Write current P (.deadMutBorrow none f₀ f p (latestFuture p ts) none) cut ∧
       Value.EndWritePreserves D Δ Γ ∅ Alpha true current cut true := by
   have hb := hw.read_at hr
@@ -84,12 +89,32 @@ theorem Value.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
       (Value.deadMutBorrow none f₀ f p (latestFuture p ts) none).toBC
       (Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts).toBC := by
     simp only [Value.toBC]
-    exact .mutBorrow rfl rfl (.deadLe hβ) (.refl) (.refl)
+    exact .mutBorrow rfl rfl (.deadLe hβ) (.reflOld rfl) (.reflOld rfl)
+  have hmbWf : (BC.Ty.mutBorrow β f (latestFuture p ts)).WellFormed D Δ.toBC :=
+    BC.Ty.WellFormed.mutBorrow_iff.mpr ⟨hb.2.2.1, hb.2.2.2.2.2.1,
+      BC.Ty.WellFormed.latestFuture hb.2.2.2.2.2.2.1 hb.2.2.2.2.2.2.2, lftVar_LC_bind _ _⟩
+  /- Forgettable-DeadMutableBorrow keeps the subtyping half of the cyclic reserved borrow's
+     Forgettable-MutableBorrow premise (its current lifetime `β` is dead). -/
+  have hforgetDead : ∀ {Γe : BC.LftCtx}, EndFieldCtx (Γ.kill Alpha) (Γ.kill Alpha) Γe →
+      ∀ {Α' : BC.LftSet} {inside : Bool},
+      Forgettable D Δ Γe Α' inside (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) →
+      Forgettable D Δ Γe Α' inside (.deadMutBorrow none f₀ f p (latestFuture p ts) none) := by
+    intro Γe hΓe Α' inside hfo
+    generalize hy : Value.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts = y at hfo
+    cases hfo with
+    | cyclicResBorrow ht hbc =>
+        rw [← hy] at ht
+        cases ht
+        have hsub := (BC.Forgettable.mutBorrow_inv hD hmbWf hbc).1
+        rw [BC.LftCtx.kill_eq_of_dead (hΓe.ctxLe.lftDead hβ)] at hsub
+        exact .deadMutBorrow rfl (by rw [BC.LftCtx.kill_eq_of_dead (.emptyDead rfl)]; exact hsub)
+    | _ => subst_vars; simp_all
   obtain ⟨cut, hwrite⟩ := read_write_exists hr (.deadMutBorrow none f₀ f p (latestFuture p ts) none)
   have hbv := hval.read hr
   exact ⟨cut, hwrite, Value.endWrite_preserves hD hw (fun h => by cases h)
-    hr hwrite hn he hf hs hval ⟨(Or.inl rfl), hbv.2.2.2.1, hbv.2.2.2.2.1, hbv.2.2.2.2.2.1,
-      BC.Ty.ValidLifetimes.latestFuture hbv.2.2.2.2.2.1 hbv.2.2.2.2.2.2⟩⟩
+    hr hwrite hn he hf hs hforgetDead
+    hval ⟨BC.LftValid_none, hbv.2.2.2.1, hbv.2.2.2.2.1, hbv.2.2.2.2.2.1,
+      BC.Ty.ValidLifetimes.latestFuture hbv.2.2.2.2.2.1 hbv.2.2.2.2.2.2⟩ hhid⟩
 
 /-- Prepare the actual two return sequences: the borrow's promise sequence
     uses the empty observer, then the owner's future sequence uses its ambient
@@ -102,106 +127,137 @@ theorem Env.ReorgInvariant.prepare_cyclicResBorrow_return {D : BC.DeclCtx} {Δ :
     {β_b : Option Lifetime} {f_l f_b_0 f_b p : BC.Ty} {ts_l ts_b : List BC.Ty} {current : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hborrow : Read current P (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
-    (hcurrent : HasType D Δ (Γ.kill Alpha) ∅ current p)
-    (hfuture : BC.Subtype D Δ.toBC (Γ.kill Alpha) ∅ f_b f_l)
-    (hdead : BC.LftDead (Γ.kill Alpha) (some β₀))
-    (hreturn : BC.Subtype D Δ.toBC (Γ.kill Alpha) ∅ (latestFuture p ts_b) f_b) :
+    (hcurrent : HasType D Δ (Env.hctx (Γ.kill Alpha) Ω) ∅ current p)
+    (hfuture : BC.Subtype D Δ.toBC (Env.hctx (Γ.kill Alpha) Ω) ∅ f_b f_l)
+    (hdead : BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) (some β₀))
+    (hreturn : BC.Subtype D Δ.toBC (Env.hctx (Γ.kill Alpha) Ω) ∅ (latestFuture p ts_b) f_b) :
     ∃ cut v_p v_f,
       Write current P (.deadMutBorrow none f_b_0 f_b p (latestFuture p ts_b) none) cut ∧
-      Value.EndWritePreserves D Δ Γ ∅ Alpha true current cut true ∧
-      subtypedValSequence D Δ (Γ.kill Alpha) ∅ Ω.loanSet cut (p :: ts_b) v_p ∧
-      subtypedValSequence D Δ (Γ.kill Alpha) (Ω.alphaAt (Γ.kill Alpha) π_l) Ω.loanSet v_p (f_l :: ts_l) v_f ∧
+      Value.EndWritePreserves D Δ (Env.hctx (Γ.kill Alpha) Ω) ∅ ∅ true current cut
+        true ∧
+      subtypedValSequence D Δ (Env.hctx (Γ.kill Alpha) Ω) ∅ Ω.loanSet cut (p :: ts_b) v_p ∧
+      subtypedValSequence D Δ (Env.hctx (Γ.kill Alpha) Ω) (Ω.alphaAt (Env.hctx (Γ.kill Alpha) Ω) π_l) Ω.loanSet v_p (f_l :: ts_l) v_f ∧
       v_p.toBC = latestFuture p ts_b ∧ v_f.toBC = latestFuture f_l ts_l ∧
-      v_f.WellFormed D Δ (Γ.kill Alpha) (Ω.alphaAt (Γ.kill Alpha) π_l) true ∧
-      v_f.AllValidLifetimes Γ ∧
-      SequenceLinks D Δ (Γ.kill Alpha) Ω.loanSet cut v_p ∧
-      SequenceLinks D Δ (Γ.kill Alpha) Ω.loanSet v_p v_f ∧
-      v_f.hardCountIn (Γ.kill Alpha) ≤ cut.hardCountIn (Γ.kill Alpha) ∧
-      cut.hardCountIn (Γ.kill Alpha) < current.hardCountIn (Γ.kill Alpha) := by
+      v_f.WellFormed D Δ (Env.hctx (Γ.kill Alpha) Ω) (Ω.alphaAt (Env.hctx (Γ.kill Alpha) Ω) π_l) true ∧
+      v_f.AllValidLifetimes (Γ.extend Ω.hidden []) ∧
+      SequenceLinks D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω.loanSet cut v_p ∧
+      SequenceLinks D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω.loanSet v_p v_f ∧
+      v_f.hardCountIn (Env.hctx (Γ.kill Alpha) Ω) ≤ cut.hardCountIn (Env.hctx (Γ.kill Alpha) Ω) ∧
+      cut.hardCountIn (Env.hctx (Γ.kill Alpha) Ω) < current.hardCountIn (Env.hctx (Γ.kill Alpha) Ω) ∧
+      cut.ACKept v_p ∧ v_p.ACKept v_f := by
   have hD := hinv.wellFormed.declsWf
   have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hinv.wellFormed.declsWf
   have hrBorrow := hloan.append (.cyclicResLoan rfl rfl hborrow)
   have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hrBorrow hinv.wellFormed.declsWf
   have hlLoan := hinv.allValid.read hloan
   have hlBorrow := hinv.allValid.read hrBorrow
-  have hcurrentWf : current.WellFormed D Δ (Γ.kill Alpha) ∅ true := by
+  have hcurrentWf : current.WellFormed D Δ (Env.hctx (Γ.kill Alpha) Ω) ∅ true := by
     /- The retained content is well formed at the stored set `Α_c`. Every member
        of `Α_c` is dead: by the coverage conjunct of the cyclic reserved borrow it
        is dead or below a live member of `filterLe (some β₀) _`, and that filter
        has no live member once `β₀` is dead. -/
-    refine hwLoan.2.2.2.1.change_alpha (fun γ hγ => .inl ?_)
+    refine hwLoan.2.2.2.1.change_alpha
+      (hHL := (hloan.append (.cyclicResLoan rfl rfl (.base rfl rfl))).hiddenLive_hctx _)
+      (fun γ hγ => .inl ?_)
     cases γ with
     | none => exact (.emptyDead rfl)
     | some g =>
         rcases hwBorrow.2.1 g hγ with hd | ⟨x, hx, -, hnd⟩
         · exact hd.2
         · exact absurd (BC.LftSet.dead_of_mem_filterLe hdead hx) hnd
-  obtain ⟨cut, hwrite, hcut⟩ := Value.cut_cyclicResBorrow hD hcurrentWf hborrow hdead
-    hlLoan.2.2.2.1
-  have hlCut : cut.AllValidLifetimes Γ :=
+  have hk0 := BC.LftCtx.killSet_empty (Env.hctx (Γ.kill Alpha) Ω)
+  obtain ⟨cut, hwrite, hcut⟩ := Value.cut_cyclicResBorrow
+    (Γ := Env.hctx (Γ.kill Alpha) Ω) (Alpha := ∅) hD (by rw [hk0]; exact hcurrentWf)
+    hborrow (by rw [hk0]; exact hdead) hlLoan.2.2.2.1
+    (fun η h => by
+      rw [hk0]
+      exact (Env.hctx_live_mem_iff _ _ η).2 (Or.inr (hloan.hidden_subset η (by
+        simpa [Value.hidden] using h))))
+  have hcutSub : BC.Subtype D Δ.toBC (Env.hctx (Γ.kill Alpha) Ω) ∅ cut.toBC
+      current.toBC := by
+    have h := hcut.subtype
+    rwa [hk0] at h
+  have hcutWf : cut.WellFormed D Δ (Env.hctx (Γ.kill Alpha) Ω) ∅ true := by
+    have h := hcut.wellFormed
+    rwa [hk0] at h
+  have hcutHL : cut.HiddenLive (Env.hctx (Γ.kill Alpha) Ω) := fun η hη => by
+    rcases hwrite.hidden_subset η hη with h | h
+    · exact (hloan.append (.cyclicResLoan rfl rfl (.base rfl rfl))).hiddenLive_hctx _ η h
+    · simp [Value.hidden] at h
+  have hlCut : cut.AllValidLifetimes (Γ.extend Ω.hidden []) :=
     hlLoan.2.2.2.1.write hwrite ⟨(Or.inl rfl), hlBorrow.2.2.2.1, hlBorrow.2.2.2.2.1,
       hlBorrow.2.2.2.2.2.1,
       BC.Ty.ValidLifetimes.latestFuture hlBorrow.2.2.2.2.2.1 hlBorrow.2.2.2.2.2.2⟩
-  have hseqP : subtypeSequence D Δ (Γ.kill Alpha) ∅ cut.toBC (p :: ts_b) :=
-    ⟨BC.Subtype.trans hcut.subtype hcurrent,
+  have hseqP : subtypeSequence D Δ (Env.hctx (Γ.kill Alpha) Ω) ∅ cut.toBC (p :: ts_b) :=
+    ⟨BC.Subtype.trans hcutSub hcurrent,
       hwBorrow.2.2.2.2.1.retarget_alpha
         (fun _ hγ => Or.inl (BC.LftSet.dead_of_mem_filterLe hdead hγ))⟩
-  have hlP : ∀ t ∈ p :: ts_b, t.ValidLifetimes Γ := by
+  have hlP : ∀ t ∈ p :: ts_b, t.ValidLifetimes (Γ.extend Ω.hidden []) := by
     intro t ht
     rcases List.mem_cons.mp ht with rfl | ht
     · exact hlBorrow.2.2.2.2.2.1
     · exact hlBorrow.2.2.2.2.2.2 t ht
-  obtain ⟨v_p, hsp, htp, hwp, hlp, hcp⟩ := transportSubtypeSequenceBackward hD
+  have hcutAD : cut.AnchorsDead (Env.hctx (Γ.kill Alpha) Ω) :=
+    hwrite.anchorsDead trivial (hloan.anchorsContained hinv.hiddenWf.2.2.2.2).1
+  obtain ⟨v_p, hsp, htp, hwp, hlp, hcp, hap⟩ := transportSubtypeSequenceBackward (hHL := hcutHL)
+    (hAD := hcutAD) hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet ∪ cut.loanSet)
-    Finset.subset_union_left Finset.subset_union_right hcut.wellFormed rfl hlCut hlP hseqP
+    Finset.subset_union_left Finset.subset_union_right hcutWf rfl hlCut hlP hseqP
   have htp' : v_p.toBC = latestFuture p ts_b := by simpa [latestFuture] using htp
-  have htypeF : BC.Subtype D Δ.toBC (Γ.kill Alpha) (Ω.alphaAt (Γ.kill Alpha) π_l) v_p.toBC f_l := by
+  have htypeF : BC.Subtype D Δ.toBC (Env.hctx (Γ.kill Alpha) Ω) (Ω.alphaAt (Env.hctx (Γ.kill Alpha) Ω) π_l) v_p.toBC f_l := by
     rw [htp']
     exact (BC.Subtype.trans hreturn hfuture).mono_alpha (Finset.empty_subset _)
-  have hseqF : subtypeSequence D Δ (Γ.kill Alpha) (Ω.alphaAt (Γ.kill Alpha) π_l) v_p.toBC (f_l :: ts_l) :=
+  have hseqF : subtypeSequence D Δ (Env.hctx (Γ.kill Alpha) Ω) (Ω.alphaAt (Env.hctx (Γ.kill Alpha) Ω) π_l) v_p.toBC (f_l :: ts_l) :=
     ⟨htypeF, hwLoan.2.2.1⟩
-  have hlF : ∀ t ∈ f_l :: ts_l, t.ValidLifetimes Γ := by
+  have hlF : ∀ t ∈ f_l :: ts_l, t.ValidLifetimes (Γ.extend Ω.hidden []) := by
     intro t ht
     rcases List.mem_cons.mp ht with rfl | ht
     · exact hlLoan.2.2.2.2.1
     · exact hlLoan.2.2.2.2.2 t ht
-  obtain ⟨v_f, hsf, htf, hwf, hlf, hcf⟩ := transportSubtypeSequenceBackward hD
+  obtain ⟨v_f, hsf, htf, hwf, hlf, hcf, haf⟩ := transportSubtypeSequenceBackward
+    (hHL := fun η hη => hcutHL η (by rwa [hsp.hidden_eq] at hη))
+    (hAD := hsp.anchorsDead hcutAD) hD
     (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet ∪ v_p.loanSet)
-    Finset.subset_union_left Finset.subset_union_right hwp.of_empty_alpha rfl hlp hlF hseqF
+    Finset.subset_union_left Finset.subset_union_right hwp.of_empty_alpha
+    rfl hlp hlF hseqF
   have htf' : v_f.toBC = latestFuture f_l ts_l := by simpa [latestFuture] using htf
-  have hmass : v_f.hardCountIn (Γ.kill Alpha) ≤ cut.hardCountIn (Γ.kill Alpha) :=
+  have hmass : v_f.hardCountIn (Env.hctx (Γ.kill Alpha) Ω) ≤ cut.hardCountIn (Env.hctx (Γ.kill Alpha) Ω) :=
     le_trans (Value.hardCountIn_le_of_forall hcf) (Value.hardCountIn_le_of_forall hcp)
-  have hcutMass : cut.hardCountIn (Γ.kill Alpha) < current.hardCountIn (Γ.kill Alpha) := by
+  have hcutMass : cut.hardCountIn (Env.hctx (Γ.kill Alpha) Ω) < current.hardCountIn (Env.hctx (Γ.kill Alpha) Ω) := by
     apply Value.hardCount_write_lt hborrow hwrite
-    have hn : ¬ BC.LftLive (Γ.kill Alpha) β₀ := fun h => hdead.not_live h
+    have hn : ¬ BC.LftLive (Env.hctx (Γ.kill Alpha) Ω) β₀ := fun h => hdead.not_live h
     simp [Value.hardCountIn, Value.endingLifetimes, hn]
   exact ⟨cut, v_p, v_f, hwrite, hcut, hsp, hsf, htp', htf', hwf, hlf,
-    subtypedValSequence.links hD hcut.wellFormed hsp,
-    subtypedValSequence.links hD hwp.of_empty_alpha hsf, hmass, hcutMass⟩
+    subtypedValSequence.links hD hcutWf hsp hcutHL,
+    subtypedValSequence.links hD hwp.of_empty_alpha hsf
+      (fun η hη => hcutHL η (by rwa [hsp.hidden_eq] at hη)), hmass, hcutMass, hap, haf⟩
 
 private theorem BC.Ty.EndLifetimes.normalized_mutLoan_left
-    {D : BC.DeclCtx} {Γ : BC.LftCtx} {β : Lifetime} {f target : BC.Ty}
+    {D : BC.DeclCtx} {Ξ Γ : BC.LftCtx} {β : Lifetime} {f target : BC.Ty}
+    (hΞ : ∀ a, BC.LftDead Ξ a → BC.LftDead Γ a)
     (h : BC.Ty.EndLifetimes D Γ (.mutLoan (some β) f) target) :
     BC.Ty.EndLifetimes D Γ
-      (.mutLoan (BC.LftVar.ofOpt (if BC.LftDead Γ (some β) then none else some β)) f)
+      (.mutLoan (BC.LftVar.ofOpt (if BC.LftDead Ξ (some β) then none else some β)) f)
         target := by
-  cases h with
-  | symbolic hv | ifThenElse hv => cases hv
-  | mutLoanDead hv ht hd hi =>
-      injection hv with hα hf
-      rw [BC.LftVar.some_free_eq_monadLift] at hα
-      subst hα hf
-      rw [if_pos hd]
-      exact .mutLoanDead (α := none) rfl ht (.emptyDead rfl) hi
-  | mutLoanLive hv ht hl hi =>
-      injection hv with hα hf
-      rw [BC.LftVar.some_free_eq_monadLift] at hα
-      subst hα hf
-      rw [if_neg hl.not_dead]
-      exact .mutLoanLive (α := some β) rfl ht hl hi
-  | var hv | lit hv | tuple hv | mutBorrowDead hv | mutBorrowLive hv | shrBorrowDead hv
-  | shrBorrowLive hv | shrLoanDead hv | shrLoanLive hv | resBorrow hv | resLoan hv
-  | box hv | adt hv | cons hv | bot hv | fnPtr hv | variants hv => cases hv
+  by_cases hdΞ : BC.LftDead Ξ (some β)
+  · rw [if_pos hdΞ]
+    cases h with
+    | symbolic hv | ifThenElse hv => cases hv
+    | mutLoanDead hv ht hd hi =>
+        injection hv with hα hf
+        rw [BC.LftVar.some_free_eq_monadLift] at hα
+        subst hα hf
+        exact .mutLoanDead (α := none) rfl ht (.emptyDead rfl) hi
+    | mutLoanLive hv ht hl hi =>
+        injection hv with hα hf
+        rw [BC.LftVar.some_free_eq_monadLift] at hα
+        subst hα hf
+        exact (hl.not_dead (hΞ _ hdΞ)).elim
+    | var hv | lit hv | tuple hv | mutBorrowDead hv | mutBorrowLive hv | shrBorrowDead hv
+    | shrBorrowLive hv | shrLoanDead hv | shrLoanLive hv | resBorrow hv | resLoan hv
+    | box hv | adt hv | cons hv | bot hv | fnPtr hv | variants hv => cases hv
+  · rw [if_neg hdΞ]
+    exact h
 
 /-- Construct the nested reserved return from the prepared sequences. This
     gives the actual raw ending, pinned BC result, and strict runtime decrease;
@@ -214,42 +270,42 @@ theorem Env.ReorgInvariant.cyclicResBorrow_return_step {D : BC.DeclCtx} {Δ : Ty
     {current cut v_p v_f : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hborrow : Read current P (.cyclicResBorrow ℓ Α_c β₀ β_b f_b_0 f_b p ts_b))
-    (hdead : BC.LftDead (Γ.kill Alpha) (some β₀))
+    (hdead : BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) (some β₀))
     (hwrite : Write current P (.deadMutBorrow none f_b_0 f_b p (latestFuture p ts_b) none) cut)
-    (hseqP : subtypedValSequence D Δ (Γ.kill Alpha) ∅ Ω.loanSet cut (p :: ts_b) v_p)
-    (hseqF : subtypedValSequence D Δ (Γ.kill Alpha) (Ω.alphaAt (Γ.kill Alpha) π_l)
+    (hseqP : subtypedValSequence D Δ (Env.hctx (Γ.kill Alpha) Ω) ∅ Ω.loanSet cut (p :: ts_b) v_p)
+    (hseqF : subtypedValSequence D Δ (Env.hctx (Γ.kill Alpha) Ω) (Ω.alphaAt (Env.hctx (Γ.kill Alpha) Ω) π_l)
       Ω.loanSet v_p (f_l :: ts_l) v_f)
     (hto : v_f.toBC = latestFuture f_l ts_l)
-    (hmass : v_f.hardCountIn (Γ.kill Alpha) < current.hardCountIn (Γ.kill Alpha)) :
+    (hmass : v_f.hardCountIn (Env.hctx (Γ.kill Alpha) Ω) < current.hardCountIn (Env.hctx (Γ.kill Alpha) Ω)) :
     ∃ Ω' β'_l,
-      β'_l = (if BC.LftDead (Γ.kill Alpha) (some β_l) then none else some β_l) ∧
+      β'_l = (if BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) (some β_l) then none else some β_l) ∧
       EnvWrite Ω π_l (if vis then .fakeMutLoan β'_l v_f else v_f) Ω' ∧
-      DirectReorgEnd D Δ (Γ.kill Alpha) Ω Ω' ∧
-      Ω'.hardCountIn (Γ.kill Alpha) < Ω.hardCountIn (Γ.kill Alpha) ∧
+      DirectReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω' ∧
+      Ω'.hardCountIn (Env.hctx (Γ.kill Alpha) Ω) < Ω.hardCountIn (Env.hctx (Γ.kill Alpha) Ω) ∧
       BC.Env.EndLifetimes D (Γ.kill Alpha) Ω'.toBC Ω'_r := by
   classical
-  let β'_l := if BC.LftDead (Γ.kill Alpha) (some β_l) then none else some β_l
+  let β'_l := if BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) (some β_l) then none else some β_l
   obtain ⟨Ω', houterWrite⟩ := hloan.write_exists (new := if vis then .fakeMutLoan β'_l v_f else v_f)
   obtain ⟨π_src, v_src, P_src, hsrc, houter⟩ :
       ∃ (π_src : Path) (v_src : Value) (P_src : Projs),
         EnvRead Ω π_src v_src ∧
-        OuterSharedLoans (Γ.kill Alpha) Ω ∅ π_src v_src P_src (Ω.alphaAt (Γ.kill Alpha) π_l) π_l := by
-    rcases Env.outerSharedLoans_alphaAt (Γ := Γ.kill Alpha)
+        OuterSharedLoans (Env.hctx (Γ.kill Alpha) Ω) Ω ∅ π_src v_src P_src (Ω.alphaAt (Env.hctx (Γ.kill Alpha) Ω) π_l) π_l := by
+    rcases Env.outerSharedLoans_alphaAt (Γ := (Env.hctx (Γ.kill Alpha) Ω))
         hinv.wellFormed.bindingsWf hinv.wellFormed.cmbHasCml hloan hinv.wellFormed.declsWf with hwalk | hf
     · exact hwalk
-    · exact (hdead.not_live ((Γ.kill Alpha).frozenLive hf.1)).elim
-  have hstep : DirectReorgEnd D Δ (Γ.kill Alpha) Ω Ω' :=
+    · exact (hdead.not_live ((Env.hctx (Γ.kill Alpha) Ω).frozenLive hf.1)).elim
+  have hstep : DirectReorgEnd D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω Ω' :=
     .cyclicResBorrowMutReturn hloan hborrow hdead hwrite
       (hseqP.mono_alpha (Finset.empty_subset _)) hsrc houter hseqF rfl rfl houterWrite
-  have hbalance := Env.hardCount_write_balance (Γ := Γ.kill Alpha) hloan houterWrite
-  have hnewCount : (if vis then Value.fakeMutLoan β'_l v_f else v_f).hardCountIn (Γ.kill Alpha) =
-      v_f.hardCountIn (Γ.kill Alpha) := by
+  have hbalance := Env.hardCount_write_balance (Γ := (Env.hctx (Γ.kill Alpha) Ω)) hloan houterWrite
+  have hnewCount : (if vis then Value.fakeMutLoan β'_l v_f else v_f).hardCountIn (Env.hctx (Γ.kill Alpha) Ω) =
+      v_f.hardCountIn (Env.hctx (Γ.kill Alpha) Ω) := by
     cases vis with
     | false => rfl
     | true => exact Value.hardCountIn_fakeMutLoan
   rw [hnewCount, Value.hardCountIn_eq _ (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current)] at hbalance
   dsimp only at hbalance
-  have hstrict : Ω'.hardCountIn (Γ.kill Alpha) < Ω.hardCountIn (Γ.kill Alpha) := by omega
+  have hstrict : Ω'.hardCountIn (Env.hctx (Γ.kill Alpha) Ω) < Ω.hardCountIn (Env.hctx (Γ.kill Alpha) Ω) := by omega
   obtain ⟨Ω_bc, heq, hend⟩ := hinv.bcEnd
   rw [← heq] at hend
   refine ⟨Ω', β'_l, rfl, houterWrite, hstep, hstrict, ?_⟩
@@ -259,7 +315,8 @@ theorem Env.ReorgInvariant.cyclicResBorrow_return_step {D : BC.DeclCtx} {Δ : Ty
   | false => simpa only [Bool.false_eq_true, ↓reduceIte, Value.toBC, hto] using hold
   | true =>
       simpa only [↓reduceIte, Value.toBC, hto, β'_l, BC.LftVar.monadLift_eq_ofOpt] using
-        BC.Ty.EndLifetimes.normalized_mutLoan_left (by simpa only [Value.toBC] using hold)
+        BC.Ty.EndLifetimes.normalized_mutLoan_left (fun _ h => BC.LftDead.of_extend_nil (BC.LftDead.hctx_iff.mp h))
+          (by simpa only [Value.toBC] using hold)
 
 private theorem Write.cyclicResBorrowCut_shrBorrow_origin
     {current cut : Value} {P Q : PathElems} {f₀ f p₀ p : BC.Ty}
@@ -273,7 +330,7 @@ private theorem Write.cyclicResBorrowCut_shrBorrow_origin
   | ifThenElse hv => cases hv
     | base hP hv => cases hv
     | var hv | derefBox hv | derefMutBorrow hv
-    | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
+    | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
     | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv
     | bot hv | deadShrBorrow hv | deadMutBorrow hv | fieldTuple hv | fieldAdt hv
         | fieldVariants hv => cases hv
@@ -339,7 +396,7 @@ private theorem Forgettable.cyclicResLoan_future {D : BC.DeclCtx} {Δ : TyVarCtx
       cases hv
       exact bcForgettable_mutLoanLatest_inside_inv (α := some β) hD hwf hts hf
   | var hv | tuple hv | lit hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
-  | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
+  | cyclicMutLoan hv | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
   | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resBorrow hv | activatedResBorrow hv
   | cyclicResBorrow hv | resLoan hv | activatedResLoan hv | box hv | bot hv | adt hv | fnPtr hv
       | variants hv => cases hv
@@ -350,65 +407,97 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β'_l : Option Lifetime} {f_l : BC.Ty} {ts_l : List BC.Ty} {current v_f : Value}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
-    (hdead : BC.LftDead (Γ.kill Alpha) (some β₀))
-    (hβ : β'_l = (if BC.LftDead (Γ.kill Alpha) (some β_l) then none else some β_l))
+    (hdead : BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) (some β₀))
+    (hβ : β'_l = (if BC.LftDead (Env.hctx (Γ.kill Alpha) Ω) (some β_l) then none
+      else some β_l))
     (hto : v_f.toBC = latestFuture f_l ts_l)
-    (hwf : v_f.WellFormed D Δ (Γ.kill Alpha) (Ω.alphaAt (Γ.kill Alpha) π_l) true)
-    (hlF : v_f.AllValidLifetimes Γ)
+    (hwf : v_f.WellFormed D Δ (Env.hctx (Γ.kill Alpha) Ω)
+      (Ω.alphaAt (Env.hctx (Γ.kill Alpha) Ω) π_l) true)
+    (hlF : v_f.AllValidLifetimes (Γ.extend Ω.hidden []))
+    (hfHL : v_f.HiddenLive (Env.hctx (Γ.kill Alpha) Ω))
+    (hfAD : v_f.AnchorsDead (Env.hctx (Γ.kill Alpha) Ω))
     (hwrite : EnvWrite Ω π_l (if vis then .fakeMutLoan β'_l v_f else v_f) Ω') :
-    Env.GiveBackLocalPreserves D Δ Γ Alpha Ω' := by
+    (∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ (Env.hctx (Γ.kill Alpha) Ω) ∅ true) ∧
+      Env.EndableOrNoHard D Δ (Env.hctx (Γ.kill Alpha) Ω)
+        (Env.hctx (Γ.kill Alpha) Ω) Ω' ∧
+      Env.AnonDroppable D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω' := by
   classical
   have hD := hinv.wellFormed.declsWf
-  have hfrozen : (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).Frozen (Γ.kill Alpha) →
-      (if vis then Value.fakeMutLoan β'_l v_f else v_f).Frozen (Γ.kill Alpha) := by
-    intro hf
-    exact (hdead.not_live ((Γ.kill Alpha).frozenLive hf.1)).elim
+  have hk0 := BC.LftCtx.killSet_empty (Env.hctx (Γ.kill Alpha) Ω)
   have hnewWf :
       (if vis then Value.fakeMutLoan β'_l v_f else v_f).WellFormed
-        D Δ (Γ.kill Alpha) (Ω.alphaAt (Γ.kill Alpha) π_l) true := by
+        D Δ (Env.hctx (Γ.kill Alpha) Ω)
+        (Ω.alphaAt (Env.hctx (Γ.kill Alpha) Ω) π_l) true := by
     cases vis with
     | false => exact hwf
     | true => exact hwf
-  have hforget : ∀ {Α' : BC.LftSet} {inside : Bool},
-      ForgetSide Γ Alpha (Ω.alphaAt (Γ.kill Alpha) π_l) Α' inside
-        (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current) →
-      Forgettable D Δ (Γ.kill Alpha) Α' inside (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current) →
-      Forgettable D Δ (Γ.kill Alpha) Α' inside
-        (if vis then Value.fakeMutLoan β'_l v_f else v_f) := by
-    intro Α' inside hside hf
+  have hforget : ∀ {Γe : BC.LftCtx},
+      EndFieldCtx ((Env.hctx (Γ.kill Alpha) Ω).kill ∅)
+        ((Env.hctx (Γ.kill Alpha) Ω).kill ∅) Γe →
+      ∀ {Α' : BC.LftSet} {inside : Bool},
+      ForgetSide (Env.hctx (Γ.kill Alpha) Ω) ∅
+        (Ω.alphaAt (Env.hctx (Γ.kill Alpha) Ω) π_l) Α' inside
+        (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current) (Env.hctx (Γ.kill Alpha) Ω) →
+      Forgettable D Δ Γe Α' inside (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current) →
+      Forgettable D Δ Γe Α' inside (if vis then Value.fakeMutLoan β'_l v_f else v_f) := by
+    intro Γe hΓe Α' inside hside hf
+    have hle : BC.Ctx.Le (Env.hctx (Γ.kill Alpha) Ω) Γe := hΓe.ctxLe_empty
+    have hHLE : v_f.HiddenLive Γe := by
+      have h := hΓe.hiddenLive (v := v_f)
+      rw [hk0] at h
+      exact h hfHL
+    have hADE : v_f.AnchorsDead Γe := by
+      have h := hΓe.anchorsDead (v := v_f)
+      rw [hk0] at h
+      exact h hfAD
+    have hwfE := hwf.mono hD hle
+      (fun _ hx => by rw [hΓe.2.1, hk0]; exact hx)
+      (fun _ _ hd => by have h := hΓe.dead_back hd; rwa [hk0] at h)
+      (fun η hη _ => hHLE η hη)
     have hloanWf := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan hD
     obtain ⟨hinner, hallow⟩ :=
       hf.cyclicResLoan_future hD hloanWf.2.2.2.2.2.1 hloanWf.2.2.2.2.2.2
-    have hvalue : Forgettable D Δ (Γ.kill Alpha) Α' inside v_f := by
+    have hvalue : Forgettable D Δ Γe Α' inside v_f := by
       rcases hside with hins | hfrozen | hretarget
       · subst hins
-        have h₀ : Forgettable D Δ (Γ.kill Alpha) (Ω.alphaAt (Γ.kill Alpha) π_l) true v_f :=
-          transportForgettableBackward hD hwf hlF hto hinner.change_alpha_inside
+        have h₀ : Forgettable D Δ Γe
+            (Ω.alphaAt (Env.hctx (Γ.kill Alpha) Ω) π_l) true v_f :=
+          transportForgettableBackward (hanc := hADE) (hHL := hHLE) hD hwfE hlF hto hinner.change_alpha_inside
         exact h₀.change_alpha_inside
-      · exact (hdead.not_live ((Γ.kill Alpha).frozenLive hfrozen.1)).elim
-      · exact transportForgettableBackward hD
-          (hwf.change_alpha (fun a ha => hretarget a ha)) hlF hto hinner
-    have hallow' : inside = true ∨ BC.LftDead (Γ.kill Alpha) β'_l := by
+      · rw [hk0] at hfrozen
+        exact (hdead.not_live ((Env.hctx (Γ.kill Alpha) Ω).frozenLive hfrozen.1)).elim
+      · exact transportForgettableBackward (hanc := hADE) (hHL := hHLE) hD
+          (hwfE.change_alpha (hHL := hHLE) (fun β hβ => (hretarget β hβ).imp hle.lftDead
+            fun ⟨γ, hγ, hl⟩ => ⟨γ, hγ, hle.lftLe hl⟩)) hlF hto hinner
+    have hallow' : inside = true ∨ BC.LftDead Γe β'_l := by
       rcases hallow with hi | hd
       · exact .inl hi
-      · rw [hβ, if_pos hd]
+      · have hd' := hΓe.dead_back hd
+        rw [hk0] at hd'
+        rw [hβ, if_pos hd']
         exact .inr (.emptyDead rfl)
     cases vis with
     | false => exact hvalue
     | true => exact .fakeMutLoan rfl hallow' hvalue
-  have hendable : (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).Endable D Δ (Γ.kill Alpha) →
-      (if vis then Value.fakeMutLoan β'_l v_f else v_f).Endable D Δ (Γ.kill Alpha) := by
+  have hendable : (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).Endable D Δ
+        (Env.hctx (Γ.kill Alpha) Ω) →
+      (if vis then Value.fakeMutLoan β'_l v_f else v_f).Endable D Δ
+        (Env.hctx (Γ.kill Alpha) Ω) := by
     intro he
     simp only [Value.Endable] at he
-    have hf : v_f.Endable D Δ (Γ.kill Alpha) := Value.Endable.of_toBC hto
-      (fun a ha => (Finset.mem_filter.mp ha).1) hwf hinv.group he
+    have hf : v_f.Endable D Δ (Env.hctx (Γ.kill Alpha) Ω) := by
+      have h := Value.Endable.of_toBC (Γ := Env.hctx (Γ.kill Alpha) Ω) (Alpha := ∅)
+        hto (subset_refl _) hwf
+        (fun α hα => by rw [hk0]; exact (Env.hctx (Γ.kill Alpha) Ω).frozenLive hα)
+        (by rw [hk0]; exact he)
+      rwa [hk0] at h
     cases vis with
     | false => exact hf
     | true => simpa only [↓reduceIte, Value.Endable] using hf
-  have hback : BC.Subtype D Δ.toBC (Γ.kill Alpha) ∅
+  have hback : BC.Subtype D Δ.toBC (Env.hctx (Γ.kill Alpha) Ω) ∅
       (if vis then Value.fakeMutLoan β'_l v_f else v_f).toBC
       (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC := by
-    have hle : BC.LftLe (Γ.kill Alpha) β'_l (some β_l) := by
+    have hle : BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) β'_l (some β_l) := by
       rw [hβ]
       split
       · exact .deadLe (.emptyDead rfl)
@@ -421,7 +510,8 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
         simp only [↓reduceIte, Value.toBC, hto]
         exact .mutLoan rfl rfl hle (.refl)
   have hlLoan := hinv.allValid.read hloan
-  have hlNew : (if vis then Value.fakeMutLoan β'_l v_f else v_f).AllValidLifetimes Γ := by
+  have hlNew : (if vis then Value.fakeMutLoan β'_l v_f else v_f).AllValidLifetimes
+      (Γ.extend Ω.hidden []) := by
     cases vis with
     | false => exact hlF
     | true =>
@@ -430,15 +520,39 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_return_local {D : BC.DeclCtx
         split
         · exact Or.inl rfl
         · exact (BC.LftValid_some.mpr (hlLoan.2.1))
-  have hlocal := hwrite.endWrite_preserves_transport_side hD
-    hinv.wellFormed.bindingsWf hinv.endable hinv.anonDroppable hloan
+  have hloanDying : ¬ (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).HardHeadLive
+      (Env.hctx (Γ.kill Alpha) Ω) := fun h => hdead.not_live h
+  have h := hwrite.endWrite_preserves_transport_var (Γ := Env.hctx (Γ.kill Alpha) Ω)
+    (Alpha := ∅) (Γh := Env.hctx (Γ.kill Alpha) Ω) hD
+    (EndFieldCtx.self _)
+    (by rw [hk0]; exact hinv.wellFormed.bindingsWf) (by rw [hk0]; exact hinv.endableOrNoHardΞ)
+    (by rw [hk0]; exact hinv.anonDroppable) hloan
     (fun {mode} hm _ => by
       have he : mode = true := hm rfl
       subst mode
+      rw [hk0]
       exact hnewWf)
-    hforget hendable (fun h => absurd h.1 hdead.not_live) (fun h _ => absurd h.1 hdead.not_live)
-    hfrozen hback hinv.allValid hlNew
-  exact ⟨hlocal.bindingsWf, hlocal.endable, hlocal.anonDroppable⟩
+    (by
+      intro Γe hΓe Α' inside hside hf
+      rw [hk0] at hside
+      exact hforget hΓe hside hf)
+    (by rw [hk0]; exact hendable)
+    (fun h => (hloanDying h.hardHeadLive).elim) (fun h _ => (hloanDying h).elim) hback
+    (fun _ hk => (hk.elim rfl).elim)
+    (fun _ hf => by
+      rw [hk0] at hf
+      exact (hdead.not_live ((Env.hctx (Γ.kill Alpha) Ω).frozenLive hf.1)).elim)
+    (fun hΓe => hback.mono hΓe.ctxLe_empty) hinv.allValid hlNew
+    (fun x hx => by
+      rw [hk0]
+      exact (Env.hctx_live_mem_iff _ _ x).2 (Or.inr hx))
+  have hbw := h.bindingsWf
+  have hall : Env.EndableOrNoHard D Δ ((Env.hctx (Γ.kill Alpha) Ω).kill ∅)
+      (Env.hctx (Γ.kill Alpha) Ω) Ω' := fun {_} {_} hm => h.endable hm
+  have hdrop : Env.AnonDroppable D Δ ((Env.hctx (Γ.kill Alpha) Ω).kill ∅) Ω' :=
+    fun {_} {_} hm hb => h.anonDroppable hm hb
+  rw [hk0] at hbw hall hdrop
+  exact ⟨hbw, hall, hdrop⟩
 
 end BorrowCheck.LLBCA
 

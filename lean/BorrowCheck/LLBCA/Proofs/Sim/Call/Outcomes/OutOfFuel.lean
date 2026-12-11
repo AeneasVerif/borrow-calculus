@@ -22,6 +22,7 @@ theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1))))
     (htypes : ∀ k < ops.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ ∅ (υs k) (τ.substFunDecl f_d αs τs))
+    (hvvυ : ∀ k, (υs k).VariantsValid Γ) (hvvΩ : Env.VariantsValid Γ (Ωs ops.length))
     (hbody : f_d.body = .loop b :: tail) :
     EvalStmt D Δ Γ Ω 1 (.call p f αs τs ops) .outOfFuel := by
   obtain ⟨σ, hσlft, hσty, hfresh⟩ :=
@@ -32,6 +33,8 @@ theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (Ω_e := Ω_c.pushCallFrame (Ωs ops.length))
     rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops rfl hσlft hσty hstart hsteps
     ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inr rfl)
+    (Env.VariantsValid.pushCallFrame_envCall (fun k => (hvvυ k).mono_live fun _ h => h)
+      fun x v hv => (hvvΩ x v hv).mono_live fun _ h => h)
   · intro k hk x τ hget
     exact input_hasType_subst hD hwf hσlft hσty hlenτ hwargs hget (htypes k hk x τ hget)
   · refine .seqExit (s := .loop (BC.Block.subst σ b))
@@ -56,6 +59,7 @@ theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (htypes : ∀ k < ops.length, ∀ lv x τ, ops[k]? = some (.lit lv) →
       f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ ∅ (.lit none ⟨false, lv⟩) (τ.substFunDecl f_d αs τs))
+    (hvvΩ : Env.VariantsValid Γ Ω)
     (hbody : f_d.body = .loop b :: tail) :
     EvalStmt D Δ Γ Ω 1 (.call p f αs τs ops) .outOfFuel := by
   obtain ⟨σ, hσlft, hσty, hfresh⟩ :=
@@ -69,6 +73,12 @@ theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (σ := σ) (Γ₁ := Γ.freeze) (Ω_c := Ω_c) (Ω_e := Ω_c.pushCallFrame Ω)
     rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops rfl hσlft hσty rfl ?_
     ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inr rfl)
+    (Env.VariantsValid.pushCallFrame_envCall (fun k => by
+        simp only [υs]
+        split
+        · exact Value.VariantsValid.lit
+        · exact Value.VariantsValid.lit)
+      fun x v hv => (hvvΩ x v hv).mono_live fun _ h => h)
   · intro k hk op hget
     obtain ⟨lv, rfl⟩ := hliterals op (List.mem_of_getElem? hget)
     exact .lit rfl (by simp [υs, hget]) rfl

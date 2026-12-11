@@ -44,6 +44,15 @@
     `bc_unfold x …` (Reorg-Subtype unfolding the outermost structs of `x …`, of
     every variable without argument, into their constructor, before accessing
     their fields).
+  - Existential lifetimes (`BorrowCheck.BC.Proofs.Tactics.Exists`):
+    `bc_fold p with 'g… as τ` (Reorg-Fold at `p`, hiding `'g…`; `as τ` gives
+    the folded type, by default without lifetime arguments), `bc_reveal p with
+    'g…` (Reorg-Unfold at `p`, revealing the existential lifetimes as the fresh
+    `'g…`), `bc_forget_mut p { fold q with 'g… as τ, … }`
+    (Reorg-Forget-MutableBorrow of the borrow at `p`, its kill-step folding the
+    constructor applications at the places `q` below `*p`), and `bc_step with
+    'g…` on a `match` whose constructors have existential lifetimes, revealed
+    as the fresh `'g…` (by default `#γ0`, `#γ1`, …).
   - Joins: `bc_join hint` evaluates the next `if`/`switch`/`match` with every
     branch ending normally reorganized into the state of the hint, from which
     the rest of the block is evaluated once (last goal); `bc_reorg hint`
@@ -67,6 +76,7 @@ import BorrowCheck.BC.Syntax.Term
 import BorrowCheck.BC.Proofs.Tactics.Join
 import BorrowCheck.BC.Proofs.Tactics.StorageDead
 import BorrowCheck.BC.Proofs.Tactics.DropGlue
+import BorrowCheck.BC.Proofs.Tactics.Exists
 import BorrowCheck.BC.Proofs.EnvLegacy
 
 namespace BorrowCheck.BC.Tactics
@@ -92,6 +102,7 @@ deriving instance ToExpr for LftVarConstraint
 deriving instance ToExpr for LftConstraint
 deriving instance ToExpr for Ty
 deriving instance ToExpr for Env
+deriving instance ToExpr for PathElem
 
 /-- `evalExpr`, confined here: the closed term `e` of type `ty` (which must be
     the Lean type `α`) compiled and run. Its results are only used to build terms
@@ -378,6 +389,28 @@ opaque evalFinset (α : Type) (αe : Expr) (s : Expr) : MetaM (List α)
     sets computed by evaluation, and proved equal by `decide`). -/
 def normLftCtxImpl (g : MVarId) : TacticM MVarId := do
   let some args ← wpBlockArgs? g | return g
+  -- the extensions `Γ ∪ {β⃗, C}` (Reorg-Unfold, Eval-Match-Adt) are first rewritten
+  -- into their computable form
+  let mut g := g
+  let mut args := args
+  let Γ₀ ← instantiateMVars args[2]!
+  if Γ₀.containsConst (fun n => n == ``LftCtx.extend || n == ``LftCtx.addLives ||
+      n == ``LftCtx.extendConstraints) && !Γ₀.hasMVar then
+    let s ← saveState
+    try
+      let mut thms : SimpTheorems := {}
+      for n in [``extend_eq_extendB, ``addLives_eq_extendB, ``extendConstraints_image_toFinset,
+          ``killSet_eq_killSetB, ``LftCtx.killOpt] do
+        thms ← if (← getConstInfo n).isThm then thms.addConst n else thms.addDeclToUnfold n
+      let ctx ← Simp.mkContext (simpTheorems := #[thms]) (congrTheorems := ← getSimpCongrTheorems)
+      let (r, _) ← Meta.simp Γ₀ ctx
+      if r.expr != Γ₀ then
+        let g' ← mkFreshExprSyntheticOpaqueMVar
+          (mkAppN (mkConst ``WPBlock) (args.set! 2 r.expr)) (← g.getTag)
+        g.assign (← mkAppM ``wpBlock_congr_lftCtx #[← r.getProof, g'])
+        g := g'.mvarId!
+        args := args.set! 2 r.expr
+    catch _ => s.restore
   let Γ ← instantiateMVars args[2]!
   if Γ.isAppOf ``LftCtx.ofLists || Γ.hasMVar || Γ.hasFVar then return g
   let s ← saveState
@@ -620,6 +653,30 @@ def splitBranches (g : MVarId) : TacticM (List MVarId) := do
 def lftTerm (stx : Syntax) : TacticM Term := do
   let name := stx[1].getId.toString (escape := false)
   `(({ name := $(quote name) } : Lifetime))
+
+/-- The names of the existential lifetimes revealed for the constructors of the
+    type declaration `T_d` (a closed term, possibly applied to `ext`): taken in
+    order from `names`, then `#γ0`, `#γ1`, … (no lifetime of a crate has such
+    a name); one list per constructor. -/
+def existentialNames (T_d : Expr) (names : Array String) : TacticM (List (List Lifetime)) := do
+  let e ← elimExt (← instantiateMVars T_d)
+  let f ← withLocalDeclD `c (mkConst ``Constructor) fun c => do
+    mkLambdaFVars #[c] (← mkAppM ``List.length #[← mkAppM ``Constructor.«exists» #[c]])
+  let cs ← mkAppM ``TypeDecl.constructors #[e]
+  let counts ← evalClosed (List Nat) (mkApp (mkConst ``List [0]) (mkConst ``Nat))
+    (← mkAppM ``List.map #[f, cs])
+  let total := counts.foldl (· + ·) 0
+  unless names.isEmpty || names.size == total do
+    throwError "bc: the constructors have {total} existential lifetimes, {names.size} given"
+  let mut i := 0
+  let mut out := #[]
+  for n in counts do
+    let mut l := #[]
+    for _ in [0:n] do
+      l := l.push (⟨names.getD i s!"#γ{i}"⟩ : Lifetime)
+      i := i + 1
+    out := out.push l.toList
+  return out.toList
 
 /-- Evaluate an assignment's rvalue with explicit borrow lifetimes; with `bot`,
     a mutable borrow promising `⊥(τ)` (the borrow passed to `drop_glue`). -/
@@ -864,16 +921,79 @@ def rejoin (g : MVarId) : TacticM Unit := do
   let gs ← runOn g (← `(tactic| exact wpBlock_nil BorrowCheck.BC.Reorg.refl (JoinPost.unit rfl rfl)))
   unless gs.isEmpty do throwError "bc: cannot close the branch at the join"
 
+/-- Run `x`, prefixing its failure with the premise `what` it was proving. -/
+def premise {α : Type} (tac what : String) (x : TacticM α) : TacticM α := do
+  try x catch e => throwError "{tac}: cannot prove {what}:{indentD e.toMessageData}"
+
+/-- `apply e` keeping the new goals in the order of the premises of `e`. -/
+def applyInOrder (g : MVarId) (e : Term) : TacticM (List MVarId) := g.withContext do
+  let e ← Term.withSynthesize (elabTermForApply e)
+  g.apply e { newGoals := .all }
+
+/-- The unassigned propositional goals among `gs`, in order; the others (the data
+    of the rule, computed by unification) become natural metavariables. -/
+def propGoals (gs : List MVarId) : TacticM (List MVarId) := do
+  let mut out := #[]
+  for g in gs do
+    if ← g.isAssigned then continue
+    if ← isProp (← g.getType) then out := out.push g else g.setKind .natural
+  return out.toList
+
+/-- Prove `Fresh n γs X` for concrete lifetimes `γs`. -/
+def solveFresh (g : MVarId) : TacticM Unit := do
+  unless ← closesWith g (solveTop g) do
+    unless ← closesWith g (evalTactic (← `(tactic| (unfold BorrowCheck.BC.Fresh; bc_decide)))) do
+      throwError "bc: the lifetimes are not fresh{indentExpr (← g.getType)}"
+
+/-- Eval-Match-Adt revealing the existential lifetimes of the matched
+    constructor as the fresh lifetimes `exNames` (`existentialNames`). -/
+def matchExStep (g : MVarId) (exNames : Array String) : TacticM (List MVarId) := do
+  let γsTy ← mkArrow (mkConst ``Nat) (← mkAppM ``List #[mkConst ``Lifetime])
+  let γsM ← mkFreshExprMVar γsTy
+  let γsS ← g.withContext (Term.exprToSyntax γsM)
+  let gs ← applyInOrder g (← `(wpStmt_matchAdtEx (γs := $γsS)))
+  let [hacc, hdecl, hlt, hcover, hbranches] ← propGoals gs
+    | throwError "bc_step: unexpected goals for a match"
+  let hdeclTy ← instantiateMVars (← hdecl.getType)
+  solveTop hacc
+  solveTop hdecl
+  let T_d ← instantiateMVars hdeclTy.appArg!
+  let L := toExpr (← existentialNames T_d exNames)
+  let γsV ← withLocalDeclD `k (mkConst ``Nat) fun k => do
+    mkLambdaFVars #[k] (← mkAppM ``Option.getD
+      #[← mkAppM ``GetElem?.getElem? #[L, k], ← mkAppOptM ``List.nil #[mkConst ``Lifetime]])
+  unless ← isDefEq γsM γsV do throwError "bc_step: cannot set the existential lifetimes"
+  let _ ← runOn hlt (← `(tactic| bc_decide))
+  let _ ← runOn hcover (← `(tactic| bc_decide))
+  let mut newGoals := []
+  for bg in ← splitBranches hbranches do
+    let gs ← runOn bg (← `(tactic| refine ⟨?_, ?_, ?_, ?_, ?_⟩))
+    let mut props := #[]
+    for g' in gs do
+      if ← isProp (← g'.getType) then props := props.push g'
+      -- the environment of the branch is computed by the write
+      else g'.setKind .natural
+    let #[hf, hns, hw, hbr] := props | throwError "bc_step: unexpected goals for a branch"
+    solveFresh hf
+    -- no existential lifetime: no condition on the shared loans and borrows
+    let [hns] ← runOn hns (← `(tactic| intro hne)) | throwError "bc_step: noshared"
+    unless ← closesWith hns (evalTactic (← `(tactic| (exfalso; apply hne; bc_decide)))) do
+      solveTop hns
+    solveTop hw
+    newGoals := newGoals ++ (← closeAborts (← post (← normGoal hbr)))
+  return newGoals
+
 /-- Evaluate the statement of the `WPStmt` goal `g`; returns the remaining
     block-evaluation goals (continuations, branches). -/
-def stmtStep (g : MVarId) (lfts : Array Term) (bot : Bool := false) :
+def stmtStep (g : MVarId) (lfts : Array Term) (bot : Bool := false)
+    (exNames : Array String := #[]) :
     TacticM (List MVarId) := bcTimed "stmtStep" do
   let mut newGoals : List MVarId := []
   let ty ← instantiateMVars (← g.getType)
   let s ← whnfD ty.getAppArgs[4]!
   let some c := s.getAppFn.constName? | throwError "bc_step: unknown statement"
-  unless lfts.isEmpty || c == ``Statement.assign do
-    throwError "bc_step: `with` applies to an assignment only"
+  unless lfts.isEmpty || c == ``Statement.assign || c == ``Statement.match do
+    throwError "bc_step: `with` applies to an assignment or a match only"
   if c == ``Statement.assign then
     let gs ← runOn g (← `(tactic| apply wpStmt_assign))
     if !lfts.isEmpty then
@@ -925,16 +1045,29 @@ def stmtStep (g : MVarId) (lfts : Array Term) (bot : Bool := false) :
           pure (some (← post hbranch))
         | _ => pure none
       catch _ => pure none
+    -- the constructors without existential lifetimes: `wpStmt_matchAdt'`
+    let noEx ← if viaCons.isSome || !exNames.isEmpty then pure none else
+      try
+        s'.restore
+        match ← runOn g (← `(tactic| apply wpStmt_matchAdt')) with
+        | hacc :: hdecl :: hlt :: hcover :: hnoex :: hbranches :: _ =>
+          solveTop hacc
+          solveTop hdecl
+          let _ ← runOn hlt (← `(tactic| bc_decide))
+          let _ ← runOn hcover (← `(tactic| bc_decide))
+          let _ ← runOn hnoex (← `(tactic| bc_decide))
+          pure (some hbranches)
+        | _ => pure none
+      catch _ => pure none
     match viaCons with
     | some gs => newGoals ← closeAborts gs
     | none =>
-      s'.restore
-      match ← runOn g (← `(tactic| apply wpStmt_matchAdt')) with
-      | hacc :: hdecl :: hlt :: hcover :: hbranches :: _ =>
-        solveTop hacc
-        solveTop hdecl
-        let _ ← runOn hlt (← `(tactic| bc_decide))
-        let _ ← runOn hcover (← `(tactic| bc_decide))
+      match noEx with
+      | none =>
+        -- existential lifetimes revealed as fresh lifetimes (Eval-Match-Adt)
+        s'.restore
+        newGoals ← matchExStep g exNames
+      | some hbranches =>
         for bg in ← splitBranches hbranches do
           let gs ← runOn bg (← `(tactic| refine ⟨?_, ?_, ?_⟩))
           let mut hw? := none
@@ -950,7 +1083,6 @@ def stmtStep (g : MVarId) (lfts : Array Term) (bot : Bool := false) :
             solveTop hw
             newGoals := newGoals ++ (← closeAborts (← post (← normGoal hbr)))
           | _, _ => throwError "bc_step: unexpected goals for a branch"
-      | _ => throwError "bc_step: unexpected goals for a match"
   else
     throwError "bc_step: unsupported statement {c}"
   return newGoals
@@ -971,7 +1103,8 @@ def leaveFinished : TacticM Unit := do
 
 /-- Evaluate the next statement of the main `WPBlock` goal (with `lfts`, the
     next assignment, after leaving the finished blocks). -/
-def step (lfts : Array Term) (bot : Bool := false) : TacticM Unit := do
+def step (lfts : Array Term) (bot : Bool := false) (exNames : Array String := #[]) :
+    TacticM Unit := do
   unless lfts.isEmpty do leaveFinished
   -- before a `return`, drop the inputs and locals
   if let some args ← wpBlockArgs? (← getMainGoal) then
@@ -997,14 +1130,16 @@ def step (lfts : Array Term) (bot : Bool := false) : TacticM Unit := do
   else
     let [g] ← runOn g (← `(tactic| apply wpBlock_cons BorrowCheck.BC.Reorg.refl))
       | throwError "bc_step: unexpected goals"
-    newGoals ← stmtStep g lfts bot
+    newGoals ← stmtStep g lfts bot exNames
   setGoals (newGoals ++ rest.tail)
 
 syntax (name := bcStep) "bc_step" (&" with" (ppSpace BorrowCheck.BC.Syntax.lftP)+)? : tactic
 
 @[tactic bcStep] def evalBcStep : Tactic := fun stx => do
   let lfts ← if stx[1].getNumArgs == 0 then pure #[] else stx[1][1].getArgs.mapM lftTerm
-  step lfts
+  -- on a `match`, the lifetimes name the revealed existential lifetimes
+  let names := if stx[1].getNumArgs == 0 then #[] else stx[1][1].getArgs.map lftName
+  step lfts (exNames := names)
 
 /-! ### Join hints -/
 
@@ -1536,7 +1671,8 @@ partial def Ty.unfoldStructs (D : DeclCtx) : Ty → Ty
   | .adt T αs τs =>
     match D.types.find? (·.name == T) with
     | some T_d =>
-      if T_d.constructors.length == 1 then
+      -- Subtype-Adt-Struct only unfolds constructors without existential lifetimes
+      if T_d.constructors.length == 1 && (T_d.ctorExists 0).isEmpty then
         .cons T 0 τs (T_d.fieldTypes 0 (αs.map LftVar.toFree?) τs)
       else .adt T αs τs
     | none => .adt T αs τs
@@ -1559,6 +1695,200 @@ syntax (name := bcUnfold) "bc_unfold" (ppSpace colGt ident)* : tactic
   let D ← evalClosed DeclCtx (mkConst ``DeclCtx) (← elimExt (← instantiateMVars args[0]!))
   subtypeTo fun Ω => ⟨Ω.bindings.map fun (x, τ) =>
     if xs.isEmpty || xs.contains x then (x, Ty.unfoldStructs D τ) else (x, τ)⟩
+
+/-! ### Existential lifetimes -/
+
+/-- The table of the declarations of the crate of the goal `g`, for the types of
+    the hints (empty when the crate is not known). -/
+def goalTable (g : MVarId) : TacticM BorrowCheck.BC.Syntax.Table := do
+  let some args ← wpBlockArgs? g | return {}
+  try
+    pure (BorrowCheck.BC.Syntax.Print.tableOf
+      (← BorrowCheck.BC.Syntax.Print.Decode.crateOf (← instantiateMVars args[0]!)))
+  catch _ => pure {}
+
+/-- A list of lifetimes `[⟨"a"⟩, …]`, as a term. -/
+def lftListTerm (names : Array String) : TacticM Term := do
+  let ts ← names.mapM fun a => `(({ name := $(quote a) } : Lifetime))
+  `(([$ts,*] : List Lifetime))
+
+/-- The folded type of a constructor application, by default: `.cons T n τs υs`
+    is folded into `T<τs>` without lifetime arguments; otherwise the type of
+    the hint `as τ`. -/
+def setFoldTarget (g : MVarId) (τ τ' : Expr) (hint : Option Syntax) : TacticM Unit := do
+  let τ' ← instantiateMVars τ'
+  unless τ'.isMVar do return
+  match hint with
+  | some h =>
+    let v ← evalHintTy (← goalTable g) h
+    unless ← isDefEq τ' (toExpr v) do throwError "bc: cannot fold into the type of the hint"
+  | none =>
+    let τ ← whnfD (← instantiateMVars τ)
+    unless τ.isAppOfArity ``Ty.cons 4 do
+      throwError "bc: the folded place does not hold a constructor application{indentExpr τ}"
+    let nil ← mkAppOptM ``List.nil #[← mkAppM ``Option #[mkConst ``LftVar]]
+    let v := mkApp3 (mkConst ``Ty.adt) (τ.getArg! 0) nil (τ.getArg! 2)
+    unless ← isDefEq τ' v do throwError "bc: cannot set the folded type"
+
+/-- Prove `Γ ⊢ valid(Ω)` in a context `kill(Γ, Α)`. -/
+def solveValidKilled (g : MVarId) : TacticM Unit := do
+  let gs ← runOn g (← `(tactic| try rw [killSet_eq_killSetB]))
+  for g in gs do solveTop g
+
+/-- Prove a side condition on the lifetime context (membership, disjointness,
+    absence of constraints): by computation. -/
+def solveLftSide (g : MVarId) : TacticM Unit := do
+  unless ← tryDecide g do
+    unless ← closesWith g (solveTop g) do
+      throwError "bc: cannot prove the side condition{indentExpr (← g.getType)}"
+
+/-- `bc_fold p with 'g… as τ`: Reorg-Fold at the place `p`, hiding the lifetimes
+    `'g…` (the existential lifetimes of the constructor, in order); `as τ` gives
+    the folded type (by default the type without lifetime arguments). -/
+syntax (name := bcFold) "bc_fold " bc_place (&" with" (ppSpace BorrowCheck.BC.Syntax.lftP)+)?
+  (&" as" bc_ty)? : tactic
+
+@[tactic bcFold] def evalBcFold : Tactic := fun stx => do
+  let g ← getMainGoal
+  let rest := (← getUnsolvedGoals).tail
+  let names := if stx[2].getNumArgs == 0 then #[] else stx[2][1].getArgs.map lftName
+  let hint := if stx[3].getNumArgs == 0 then none else some stx[3][1]
+  let p : TSyntax `bc_place := ⟨stx[1]⟩
+  let γs ← lftListTerm names
+  let gs ← applyInOrder g (← `(wpBlock_fold (p := [bc_place| $p]) (γs := $γs)))
+  let [hacc, hfold, hlive, hfrozen, hunc, hend, hw, hvalid, hwp] ← propGoals gs
+    | throwError "bc_fold: unexpected goals"
+  let foldTy ← instantiateMVars (← hfold.getType)
+  solveTop hacc
+  setFoldTarget g (foldTy.getArg! 4) (foldTy.getArg! 5) hint
+  solveTop hfold
+  solveTop hw
+  for h in [hlive, hfrozen, hunc] do solveLftSide h
+  let [hend] ← runOn hend (← `(tactic| intro _)) | throwError "bc_fold: endable"
+  solveTop hend
+  solveValidKilled hvalid
+  setGoals ((← normGoal hwp) :: rest)
+
+/-- `bc_reveal p with 'g…`: Reorg-Unfold at the place `p` (a structure),
+    revealing its existential lifetimes as the fresh lifetimes `'g…` (by default
+    `#γ0`, `#γ1`, …). -/
+syntax (name := bcReveal) "bc_reveal " bc_place (&" with" (ppSpace BorrowCheck.BC.Syntax.lftP)+)? :
+  tactic
+
+@[tactic bcReveal] def evalBcReveal : Tactic := fun stx => do
+  let g ← getMainGoal
+  let rest := (← getUnsolvedGoals).tail
+  let names := if stx[2].getNumArgs == 0 then #[] else stx[2][1].getArgs.map lftName
+  let p : TSyntax `bc_place := ⟨stx[1]⟩
+  let γsTy ← mkAppM ``List #[mkConst ``Lifetime]
+  let γsM ← mkFreshExprMVar γsTy
+  let γsS ← g.withContext (Term.exprToSyntax γsM)
+  let gs ← applyInOrder g (← `(wpBlock_unfold (p := [bc_place| $p]) (γs := $γsS)))
+  let [hacc, hdecl, hone, hfresh, hw, hwp] ← propGoals gs
+    | throwError "bc_reveal: unexpected goals"
+  let hdeclTy ← instantiateMVars (← hdecl.getType)
+  solveTop hacc
+  solveTop hdecl
+  let T_d ← instantiateMVars hdeclTy.appArg!
+  let some l := (← existentialNames T_d names).head? | throwError "bc_reveal: no constructor"
+  unless ← isDefEq γsM (toExpr l) do throwError "bc_reveal: cannot set the lifetimes"
+  let _ ← runOn hone (← `(tactic| bc_decide))
+  solveFresh hfresh
+  solveTop hw
+  setGoals ((← normGoal hwp) :: rest)
+
+/-- A fold of the kill-step of `bc_forget_mut`: the place of the constructor
+    application below the forgotten borrow, the hidden lifetimes, the folded
+    type. -/
+syntax bcForgetFold := &"fold " bc_place (&" with" (ppSpace BorrowCheck.BC.Syntax.lftP)+)?
+  (&" as" bc_ty)?
+
+/-- `bc_forget_mut p { fold q with 'g… as τ, … }`: Reorg-Forget-MutableBorrow of
+    the live mutable borrow at `p`, whose kill-step folds, in order, the
+    constructor applications at the places `q` (below `*p`, through boxes and
+    fields only), hiding the lifetimes `'g…`. -/
+syntax (name := bcForgetMut) "bc_forget_mut " bc_place (" {" bcForgetFold,* "}")? : tactic
+
+/-- The projections of `q` below `*p`, as path elements. -/
+def noBorrowLoanPath (p q : Place) : TacticM (List PathElem) := do
+  let pre := p.projs ++ [Proj.deref]
+  unless q.var == p.var && pre.isPrefixOf q.projs do
+    throwError "bc_forget_mut: the fold place is not below the forgotten borrow"
+  return (q.projs.drop pre.length).map fun
+    | .deref => PathElem.deref
+    | .tupleField n => PathElem.field n
+    | .consField _ _ f => PathElem.field f
+
+@[tactic bcForgetMut] def evalBcForgetMut : Tactic := fun stx => do
+  let g ← getMainGoal
+  let rest := (← getUnsolvedGoals).tail
+  g.withContext do
+  let p : TSyntax `bc_place := ⟨stx[1]⟩
+  let folds := if stx[2].getNumArgs == 0 then #[] else stx[2][1].getSepArgs
+  let evalPlace (q : TSyntax `bc_place) : TacticM Place := do
+    let e ← Term.elabTerm (← `([bc_place| $q])) (some (mkConst ``Place))
+    Term.synthesizeSyntheticMVarsNoPostponing
+    evalClosed Place (mkConst ``Place) (← instantiateMVars e)
+  let pv ← evalPlace p
+  let n := folds.size
+  let mut Pis := #[]
+  let mut γss := #[]
+  for f in folds do
+    Pis := Pis.push (← noBorrowLoanPath pv (← evalPlace ⟨f[1]⟩))
+    γss := γss.push ((if f[2].getNumArgs == 0 then #[] else f[2][1].getArgs.map lftName).toList.map
+      (⟨·⟩ : String → Lifetime))
+  -- the unknown lists, of known lengths: computed by unification
+  let holes (k : Nat) : TacticM Term := do
+    let hs ← (List.range k).toArray.mapM fun _ => `(_)
+    `(([$hs,*] : List Ty))
+  let peTerm (e : PathElem) : TacticM Term := match e with
+    | .deref => `(PathElem.deref)
+    | .loan => `(PathElem.loan)
+    | .field n => `(PathElem.field ($(Syntax.mkNumLit (toString n)) : Nat))
+  let PisT ← Pis.mapM fun Pi => do
+    let es ← Pi.toArray.mapM peTerm
+    `(([$es,*] : PathElems))
+  let PisS ← `(([$PisT,*] : List PathElems))
+  let γssT ← γss.mapM fun l => lftListTerm (l.toArray.map (·.name))
+  let γssS ← `(([$γssT,*] : List (List Lifetime)))
+  let gs ← applyInOrder g (← `(wpBlock_forgetMutBorrow (p := [bc_place| $p]) (n := $(quote n))
+      (Pis := $PisS) (γss := $γssS) (τs := $(← holes (n + 1))) (υs := $(← holes n))
+      (υs' := $(← holes n))))
+  let [hacc, l₁, l₂, l₃, l₄, l₅, h₀, hsteps, hnd, hlive, hfrozen, hβ, hunc, hdisj, hend, hsub,
+      hforget, hw, hvalid, hwp] ← propGoals gs
+    | throwError "bc_forget_mut: unexpected goals"
+  premise "bc_forget_mut" "the access" (solveTop hacc)
+  for h in [l₁, l₂, l₃, l₄, l₅] do
+    let _ ← runOn h (← `(tactic| rfl))
+  premise "bc_forget_mut" "the first current" (solveTop h₀)
+  -- the kill-step folds, one by one
+  let mut hs := hsteps
+  for k in [0:n] do
+    let [h0, hs'] ← runOn hs (← `(tactic| apply forall_lt_succ_intro))
+      | throwError "bc_forget_mut: cannot split the folds"
+    let ty ← instantiateMVars (← h0.getType)
+    let h0 ← h0.replaceTargetDefEq ty.headBeta
+    let [hfp, hrd, hfd, hwr] ← runOn h0 (← `(tactic| refine ⟨?_, ?_, ?_, ?_⟩))
+      | throwError "bc_forget_mut: unexpected goals for a fold"
+    premise "bc_forget_mut" "the no-borrow-loan path" (solveTop hfp)
+    premise "bc_forget_mut" "the read" (solveTop hrd)
+    let hint := if folds[k]![3].getNumArgs == 0 then none else some folds[k]![3][1]
+    let fdTy ← whnfR (← instantiateMVars (← hfd.getType))
+    setFoldTarget g (← whnfD (fdTy.getArg! 4)) (← whnfD (fdTy.getArg! 5)) hint
+    premise "bc_forget_mut" "the fold" (solveTop hfd)
+    premise "bc_forget_mut" "the write of the fold" (solveTop hwr)
+    -- the next folds, with the indices shifted
+    let ty ← instantiateMVars (← hs'.getType)
+    hs ← hs'.replaceTargetDefEq ty.headBeta
+  let _ ← runOn hs (← `(tactic| exact forall_lt_zero_intro))
+  for h in [hnd, hlive, hfrozen, hβ, hunc, hdisj] do solveLftSide h
+  let [hend] ← runOn hend (← `(tactic| intro _)) | throwError "bc_forget_mut: endable"
+  premise "bc_forget_mut" "endable" (solveTop hend)
+  premise "bc_forget_mut" "the subtyping of the folded current" (solveTop hsub)
+  premise "bc_forget_mut" "forgettable" (solveTop hforget)
+  premise "bc_forget_mut" "the write" (solveTop hw)
+  premise "bc_forget_mut" "valid" (solveValidKilled hvalid)
+  setGoals ((← normGoal hwp) :: rest)
 
 /-! ### Functions -/
 

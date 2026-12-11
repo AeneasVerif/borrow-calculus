@@ -772,7 +772,8 @@ private theorem compat_subst_closed {D : BC.DeclCtx} {σ : BC.RenSubst}
       have heq := hd.unique hd'
       subst U_d'
       have hlenτ : U_d.typeVars.length ≤ ts'.length := by omega
-      refine .consAdtOld (τf := (U_d.fieldTypes n as' ts').map (BC.Ty.subst σ)) rfl rfl hd
+      refine .consAdtOld (τf := (U_d.fieldTypes n as' ts').map
+          (BC.Ty.subst σ)) rfl rfl hd
         (by simpa using hlenα) (by simpa using hlenArgs) ?_ hn ?_ ?_ ?_ (by simpa using harity)
       · intro j hj
         simp only [List.getElem_map]

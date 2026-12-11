@@ -123,6 +123,8 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
   | box hv hτ hinner => cases hv
   | botBot hv hτ hc => cases hv
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
+  | pinnedMutBorrow hv => cases hv
+  | folded hv => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | botEnter hv hinner => cases hv
   | deadMutBorrowEnter hv hinner => cases hv
@@ -146,6 +148,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
+    hiddenLive := h.hiddenLive
     subtypeBack := by
       have hb := h.subtypeBack
       cases vis with
@@ -184,6 +187,12 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
       rfl rfl trivial trivial h.cyclicLinks
     sharedLoanUnique := ?_
     reservedRecords := h.reservedRecords.wrap rfl rfl
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.wrap (e := PathElem.loan)
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      rfl (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowTargets
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.wrap (e := PathElem.loan) rfl
+      (by intro e'; cases e' with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      (by intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]) h.pinnedMutBorrowOrigins
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
@@ -193,7 +202,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.shrLoan vis ℓ α target, π, .base hP rfl,
-          fun hwf => ⟨⟨Α, htargetWf⟩,
+          fun hwf hHL => ⟨⟨Α, htargetWf⟩, h.hiddenLive hHL,
             fun hview => h.shrLoan_sharedView hD vis ℓ α
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | enterSharedLoan hv hk hinner =>
@@ -204,6 +213,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
         exact ⟨out', π',
           .enterSharedLoan rfl hk hinner', hpres⟩
     | derefBox hv hP hinner => cases hv
+    | derefPinnedMutBorrow hv => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
     | derefShrBorrow hv hloan hallow hinner => cases hv

@@ -35,16 +35,18 @@ theorem CompatType.of_toBC_shape {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {v w : Valu
     (`Variants` → `Cons-Variants`, `Variants-Adt` → `Adt`, `Variants-Cons` → `Cons`). -/
 theorem SharedSubtypeVT.variants_to_adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v : Value} {τ : BC.Ty} (h : SharedSubtypeVT D Δ Γ v τ)
-    {T : String} {n : Nat} {q : Bool} {αs : Option (List (Option Lifetime))}
+    {T : String} {n : Nat} {q : Bool} {αs : Option AdtHeader} {φ : Bool}
     {τs : List BC.Ty} {vs : List Value} {V : List (Option (List BC.Ty))}
     (hv : v = .variants T n τs vs V)
-    (hc : ∀ σ, CompatType D (.variants T n τs vs V) σ → CompatType D (.adt T n q αs τs vs) σ) :
-    SharedSubtypeVT D Δ Γ (.adt T n q αs τs vs) τ := by
+    (hc : ∀ σ, CompatType D (.variants T n τs vs V) σ →
+      CompatType D (.adt T n q αs τs vs [] none φ) σ) :
+    SharedSubtypeVT D Δ Γ (.adt T n q αs τs vs [] none φ) τ := by
   induction h with
   | lit he => rw [hv] at he; cases he
   | var he => rw [hv] at he; cases he
   | mutBorrow he => rw [hv] at he; cases he
   | cyclicMutBorrow he => rw [hv] at he; cases he
+  | pinnedMutBorrow he => rw [hv] at he; cases he
   | deadMutBorrow he => rw [hv] at he; cases he
   | shrBorrow he => rw [hv] at he; cases he
   | deadShrBorrow he => rw [hv] at he; cases he
@@ -79,16 +81,17 @@ theorem SharedSubtypeVT.variants_to_adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hv)
   | shrLoanRight hτ _ ih => exact .shrLoanRight hτ (ih hv)
   | adt he => rw [hv] at he; cases he
+  | folded he => rw [hv] at he; cases he
   | cons he => rw [hv] at he; cases he
   | variants he hτ hd hlenτ hcompat hV' hlk hlen hfields hσ hlenm hcm =>
       rw [hv] at he
       cases he
       exact .consVariants rfl hτ hd hlenτ hcompat hV' hlk hlen hfields hσ hlenm hcm
   | consVariants he => rw [hv] at he; cases he
-  | variantsAdt he hτ hd hlenα hlenτ hcompat hn hσ hlen hfields =>
+  | variantsAdt he hτ hd hlenα hlenτ hcompat hn hex hσ hlen hfields =>
       rw [hv] at he
       cases he
-      exact .adt rfl hτ hd hlenα hlenτ hcompat hn hσ hlen hfields
+      exact .adt rfl hτ hd hlenα hlenτ hcompat hn hex hσ hlen hfields
   | variantsCons he hτ hlenτ hcompat hlen hfields =>
       rw [hv] at he
       cases he
@@ -102,16 +105,18 @@ theorem SharedSubtypeVT.variants_to_adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     with the same actual constructor and fields (converse of `variants_to_adt`). -/
 theorem SharedSubtypeVT.adt_to_variants {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v : Value} {τ : BC.Ty} (h : SharedSubtypeVT D Δ Γ v τ)
-    {T : String} {n : Nat} {q : Bool} {αs : Option (List (Option Lifetime))}
+    {T : String} {n : Nat} {q : Bool} {αs : Option AdtHeader} {φ : Bool}
     {τs : List BC.Ty} {vs : List Value} {V : List (Option (List BC.Ty))}
-    (hv : v = .adt T n q αs τs vs)
-    (hc : ∀ σ, CompatType D (.adt T n q αs τs vs) σ → CompatType D (.variants T n τs vs V) σ) :
+    (hv : v = .adt T n q αs τs vs [] none φ)
+    (hc : ∀ σ, CompatType D (.adt T n q αs τs vs [] none φ) σ →
+      CompatType D (.variants T n τs vs V) σ) :
     SharedSubtypeVT D Δ Γ (.variants T n τs vs V) τ := by
   induction h with
   | lit he => rw [hv] at he; cases he
   | var he => rw [hv] at he; cases he
   | mutBorrow he => rw [hv] at he; cases he
   | cyclicMutBorrow he => rw [hv] at he; cases he
+  | pinnedMutBorrow he => rw [hv] at he; cases he
   | deadMutBorrow he => rw [hv] at he; cases he
   | shrBorrow he => rw [hv] at he; cases he
   | deadShrBorrow he => rw [hv] at he; cases he
@@ -145,10 +150,14 @@ theorem SharedSubtypeVT.adt_to_variants {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
   | shrLoanLeft he => rw [hv] at he; cases he
   | mutLoanRight hτ _ ih => exact .mutLoanRight hτ (ih hv)
   | shrLoanRight hτ _ ih => exact .shrLoanRight hτ (ih hv)
-  | adt he hτ hd hlenα hlenτ hcompat hn hσ hlen hfields =>
+  | adt he hτ hd hlenα hlenτ hcompat hn hex hσ hlen hfields =>
       rw [hv] at he
       cases he
-      exact .variantsAdt rfl hτ hd hlenα hlenτ hcompat hn hσ hlen hfields
+      exact .variantsAdt rfl hτ hd hlenα hlenτ hcompat hn hex hσ hlen hfields
+  | folded he hne =>
+      rw [hv] at he
+      cases he
+      simp at hne
   | cons he hτ hlenτ hcompat hlen hfields =>
       rw [hv] at he
       cases he

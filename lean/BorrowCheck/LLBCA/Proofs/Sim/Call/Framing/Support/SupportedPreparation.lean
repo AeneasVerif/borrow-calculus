@@ -86,7 +86,7 @@ theorem SupportedMatchPreparation.snapshot
     (hl : Ω.lookup i = some v) :
     ∃ bases : SnapTable,
       SupportedMatchPreparation D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false ∅)) ∧
-      Ω.SnapshotTable D Δ Γ bases ∧
+      Ω.SnapshotTable D Δ (Env.hctx Γ Ω) bases ∧
       Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases false ∅)) := by
   obtain ⟨bases, hp, ht, hi⟩ := MatchPreparation.snapshot hinv hl
   exact ⟨bases, ⟨hp, cyclic_snapshot_root_support hinv ht hl⟩, ht, hi⟩
@@ -96,7 +96,7 @@ theorem SupportedMatchPreparation.snapshot_all
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     ∃ bases : SnapTable,
       SupportedMatchPreparation D Δ Γ Ω (Ω.cyclicSnapshot bases) ∧
-      Ω.SnapshotTable D Δ Γ bases ∧
+      Ω.SnapshotTable D Δ (Env.hctx Γ Ω) bases ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshot bases) := by
   obtain ⟨bases, hp, ht, hi⟩ := MatchPreparation.snapshot_all hinv
   exact ⟨bases, ⟨hp, cyclic_snapshot_support hinv ht⟩, ht, hi⟩
@@ -117,7 +117,10 @@ theorem SupportedMatchPreparation.of_snapshotTables
       obtain ⟨hv, himages⟩ := hinv.cyclicSnapshotPrefix_views hs source.bindings.length
       have hp : SupportedMatchPreparation D Δ Γ source (source.cyclicSnapshot bases) :=
         .cyclic ⟨⟨hr, hv, himages, source.cyclicSnapshotPrefix_frameLength bases _,
-          source.cyclicSnapshotPrefix_spineVis bases _⟩,
+          source.cyclicSnapshotPrefix_spineVis bases _,
+          Env.OrdinaryBases.cyclicSnapshotPrefix
+            (by simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive) hs _,
+          source.cyclicSnapshotPrefix_spineFixed_m173B bases _⟩,
           cyclic_snapshot_support hinv hs⟩
       exact hp.trans (ih hi)
 

@@ -112,7 +112,7 @@ private theorem Write.cyclicResLoan_target
       cases hv
       exact ⟨_, ht⟩
   | var hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
-  | derefBox hv | derefMutBorrow hv
+  | derefBox hv | derefMutBorrow hv | pinnedMutBorrow hv
   | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
   | bot hv | deadMutBorrow hv | deadShrBorrow hv
   | fieldTuple hv | fieldAdt hv | fieldVariants hv | ifThenElse hv => cases hv
@@ -171,7 +171,7 @@ private theorem Write.cyclicResBorrow_not_ancestor
   | base hp ht => exact hn hp
   | var hv hp ht | resLoan hv hp ht | cyclicResLoan hv hp ht
   | activatedResLoan hv hp ht | activatedResBorrow hv hp ht
-  | derefBox hv hp ht | derefMutBorrow hv hp ht
+  | derefBox hv hp ht | derefMutBorrow hv hp ht | pinnedMutBorrow hv hp ht
   | cyclicMutBorrow hv hp ht | virtualMutLoan hv hp ht
   | fakeMutLoan hv hp ht | shrLoan hv hp ht | bot hv hp ht
   | deadMutBorrow hv hp ht | deadShrBorrow hv hp ht
@@ -391,6 +391,13 @@ private theorem DirectSimpleEnd.closedCycles {Γ : BC.LftCtx}
       · intro _ _ _ _ _ _ _ _ h
         cases h
         exact ⟨none, τ_p_0, τ_p, τ_c_0, τ_c, v, rfl⟩
+  | pinnedMutBorrowReset hread hdead hwrite =>
+      refine Env.closedCycles_header_write hread hwrite ?_
+        (by intro _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h)
+        (by intro _ _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed
+      intro e
+      cases e with
+      | deref | loan | bot | var | cycle | field i | ifThenElse => rfl
   | fakeMutLoan hread hmem hdead hwrite =>
       refine Env.closedCycles_header_write hread hwrite ?_ ?_ ?_
         (by intro _ _ _ _ _ _ _ _ h; cases h) (by intro _ _ _ _ _ _ _ _ h; cases h) hclosed

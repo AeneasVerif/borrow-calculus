@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatementComposition
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.PreparedStatementBranches
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.RenamedStatements
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.RenamedReorganization
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.InstantiatedStatements
 public import BorrowCheck.LLBCA.Proofs.RenSubst
 
@@ -89,6 +90,8 @@ theorem renamedCheckingBodyMap
     reorg := ?_
     subtype := ?_
     context := fun _ _ _ h => h
+    extend := fun _ _ => rfl
+    fresh := fun _ _ _ h => h
     valid := fun _ _ h => env_allValid_substSymbolicIds ρ h
     literal := ?_
     constructor := ?_
@@ -174,9 +177,9 @@ theorem renamedCheckingBodyMap
         subst s
         cases hatomic
   · intro Ξ Ξ' Ω Ω' Ω_a he hsig hw hwa hr
-    obtain ⟨hrenamed, hfrozen, hw'⟩ := reorg_renameSymbolicIds hρ hD hw he
+    obtain ⟨⟨Ω_r, hrenamed, hrel, hwr⟩, hfrozen, hw'⟩ := reorg_renameSymbolicIds hρ hD hw he
     obtain ⟨E, he_a, hr_a, hw_a⟩ := hrenamed.layoutEquivalent hD (hΦwf Ω hw) hwa hr
-    refine ⟨E, he_a, hr_a, hw_a, ?_, hw'⟩
+    refine ⟨E, he_a, hr_a.trans hrel, hw_a, ?_, hw'⟩
     intro α ha
     rw [hfrozen]
     exact hsig α ha
@@ -199,22 +202,25 @@ theorem renamedCheckingBodyMap
     obtain ⟨v, ha_a, hv⟩ := hr.access ha_i
     obtain ⟨us, ws, rfl⟩ := hv.cons_head
     exact ⟨us, ws, ha_a⟩
-  · intro Ξ Ω Ω_a p π T αs ts T_d branches Ωs ha hd hbounds hwrites hsig hw hwa hr
+  · intro Ξ Ω Ω_a p π T αs ts T_d branches γs Ωs ha hd hbounds hnoshared hwrites hsig hw hwa
+      hr
     have ha_i := ha.substSymbolicIds ρ
     simp only [BC.Ty.substSymbolicIds] at ha_i
     have hwroot := envAccess_wellFormed hw ha
-    let V := fun n => (BC.Ty.cons T n ts (T_d.fieldTypes n αs ts)).substSymbolicIds ρ
+    let V := fun n =>
+      (BC.Ty.cons T n ts (T_d.fieldTypesExists n αs ts ((γs n).map some))).substSymbolicIds ρ
     have hbridge (n : Nat) (hn : n < T_d.constructors.length) :
         BC.Ty.LayoutEquivalent D
           (.cons T n (ts.map (BC.Ty.substSymbolicIds ρ))
-            (T_d.fieldTypes n αs (ts.map (BC.Ty.substSymbolicIds ρ)))) (V n) :=
+            (T_d.fieldTypesExists n αs (ts.map (BC.Ty.substSymbolicIds ρ)) ((γs n).map some))) (V n) :=
       unfold_cons_rename_layout ρ hD hd hn hwroot.toL hwroot.closed
     have hwrite_i (k : Nat) (b : BC.Block) (hget : branches[k]? = some b) :
         BC.Env.Write (Φ Ω) π (V k) (Φ (Ωs k)) :=
       (hwrites k b hget).substSymbolicIds ρ
-    obtain ⟨us, Es, ha_a, hEs⟩ := folded_layout_front Φ V hD hd ha ha_i hbounds
-      hwrites hwrite_i hbridge hw (hΦwf Ω hw) hwa hr
-    exact ⟨_, us, Es, ha_a, hEs⟩
+    obtain ⟨us, Es, ha_a, hEs⟩ := folded_layout_front (γs := fun k => (γs k).map some) Φ V hD
+      hd ha ha_i hbounds hwrites hwrite_i hbridge hw (hΦwf Ω hw) hwa hr
+    refine ⟨_, us, Es, ha_a, fun k b hget => ⟨fun hne => ?_, hEs k b hget⟩⟩
+    exact envNoShared_renamed_layout ρ (hnoshared k b hget hne) hr
   · classical
     intro Ξ Ω Ω_a p π T ts T_d V branches Ωs ha hd hbounds hwrites hsig hw hwa hr
     have ha_i := ha.substSymbolicIds ρ

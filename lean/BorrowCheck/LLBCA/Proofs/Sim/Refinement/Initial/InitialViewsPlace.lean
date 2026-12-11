@@ -18,6 +18,8 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         ∃ d, w = .mutBorrow ℓ α₀ α τ₀ τ d ∧ InitialViews D Δ Γ c d
     | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c =>
         ∃ d, w = .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c d ∧ InitialViews D Δ Γ c d
+    | .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
+        ∃ d, w = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c d ∧ InitialViews D Δ Γ c d
     | .virtualMutLoan α₀ α c τ_f τs =>
         ∃ d, w = .virtualMutLoan α₀ α d τ_f τs ∧ InitialViews D Δ Γ c d
     | .fakeMutLoan α c =>
@@ -27,8 +29,8 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | .shrBorrow ℓ α₀ τ₀ α τ =>
         ∃ σ₀, w = .shrBorrow ℓ α₀ σ₀ α τ ∧
           BC.SharedSubtype D Δ.toBC Γ σ₀ τ₀
-    | .adt T n cons αs τs cs =>
-        ∃ ds, w = .adt T n cons αs τs ds ∧ InitialViewsList D Δ Γ cs ds
+    | .adt T n cons αs τs cs ηs ζ φ =>
+        ∃ ds, w = .adt T n cons αs τs ds ηs ζ φ ∧ InitialViewsList D Δ Γ cs ds
     | .variants T n τs cs V =>
         ∃ ds, w = .variants T n τs ds V ∧ InitialViewsList D Δ Γ cs ds
     | .bot (some c) τ =>
@@ -50,14 +52,14 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | _ => w = v := by
   unfold InitialViews at h
   split at h
-  case h_1 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_17 | h_18 | h_12 | h_13
-  | h_14 | h_15 | h_16 | h_19 =>
+  case h_1 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 | h_14
+  | h_15 | h_16 | h_17 | h_18 | h_19 | h_20 =>
       obtain ⟨heq, hc⟩ := h
       cases heq
       exact ⟨_, rfl, hc⟩
   case h_2 | h_3 =>
       exact ⟨_, rfl, h⟩
-  case h_20 =>
+  case h_21 =>
       cases h
       cases v with
       | resBorrow | cyclicResBorrow => rfl
@@ -67,6 +69,7 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | lit q l | mutLoan vis ℓ α₀ α τ_f τs | cyclicMutLoan vis ℓ Α_c α τ_f τs
       | fnPtr f τs τ_fn => rfl
       | var x c | box c | mutBorrow ℓ α₀ α τ₀ τ c | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c
+      | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c
       | virtualMutLoan α₀ α c τ_f τs | fakeMutLoan α c | shrLoan vis ℓ α c =>
           exact ⟨_, rfl, InitialViews.refl _⟩
       | ifThenElse s b c τ_i_0 τ =>
@@ -88,14 +91,16 @@ theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     | .mutBorrow ℓ a₀ α p₀ p d => ∃ c, v = .mutBorrow ℓ a₀ α p₀ p c ∧ InitialViews D Δ Γ c d
     | .cyclicMutBorrow ℓ Α_c β p₀ p t₀ t d =>
         ∃ c, v = .cyclicMutBorrow ℓ Α_c β p₀ p t₀ t c ∧ InitialViews D Δ Γ c d
+    | .pinnedMutBorrow ℓ a₀ β_c p₀ p t d =>
+        ∃ c, v = .pinnedMutBorrow ℓ a₀ β_c p₀ p t c ∧ InitialViews D Δ Γ c d
     | .virtualMutLoan a₀ α d f ts =>
         ∃ c, v = .virtualMutLoan a₀ α c f ts ∧ InitialViews D Δ Γ c d
     | .fakeMutLoan α d => ∃ c, v = .fakeMutLoan α c ∧ InitialViews D Δ Γ c d
     | .shrLoan vis ℓ α d => ∃ c, v = .shrLoan vis ℓ α c ∧ InitialViews D Δ Γ c d
     | .shrBorrow ℓ a₀ p α t =>
         ∃ p₀, v = .shrBorrow ℓ a₀ p₀ α t ∧ BC.SharedSubtype D Δ.toBC Γ p p₀
-    | .adt T n cons αs ts ds =>
-        ∃ cs, v = .adt T n cons αs ts cs ∧ InitialViewsList D Δ Γ cs ds
+    | .adt T n cons αs ts ds ηs ζ φ =>
+        ∃ cs, v = .adt T n cons αs ts cs ηs ζ φ ∧ InitialViewsList D Δ Γ cs ds
     | .variants T n ts ds V =>
         ∃ cs, v = .variants T n ts cs V ∧ InitialViewsList D Δ Γ cs ds
     | .bot (some d) t => ∃ c, v = .bot (some c) t ∧ InitialViews D Δ Γ c d
@@ -116,17 +121,18 @@ theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     | _ => v = w := by
   unfold InitialViews at h
   split at h
-  case h_1 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_17 | h_18 | h_12 | h_13
-  | h_14 | h_15 | h_16 | h_19 =>
+  case h_1 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 | h_14
+  | h_15 | h_16 | h_17 | h_18 | h_19 | h_20 =>
       obtain ⟨he, hc⟩ := h
       cases he
       exact ⟨_, rfl, hc⟩
   case h_2 | h_3 => exact ⟨_, rfl, h⟩
-  case h_20 =>
+  case h_21 =>
       cases h
       cases v with
       | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | fnPtr => rfl
       | var x c | box c | mutBorrow ℓ a₀ α p₀ p c | cyclicMutBorrow ℓ Α_c α p₀ p t₀ t c
+      | pinnedMutBorrow ℓ a₀ β_c p₀ p t c
       | virtualMutLoan a₀ α c f ts | fakeMutLoan α c | shrLoan vis ℓ α c
       | resLoan res ℓ a₀ α p c vis b₀ β f ts | cyclicResLoan vis ℓ Α_c b₀ β f ts c
       | activatedResLoan α p t β f c | activatedResBorrow α p β f c =>
@@ -159,12 +165,12 @@ theorem InitialViewsList.lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
 /-- Transport a finite place derivation through initial-view changes, including
     shared and cyclic jumps, without any acyclicity or uniqueness assumption. -/
 theorem Env.InitialViews.placeEval
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : BC.LftCtx} {Ω Ω' : Env}
     {π π' : Path} {v w out : Value} {P : Projs} {k : Capa}
     (hΩ : Env.InitialViews D Δ Γ Ω Ω')
     (hrel : LLBCA.InitialViews D Δ Γ v w)
-    (h : PlaceEval Γ Ω π v P k out π') :
-    ∃ out', PlaceEval Γ Ω' π w P k out' π' ∧
+    (h : PlaceEval Γp Ω π v P k out π') :
+    ∃ out', PlaceEval Γp Ω' π w P k out' π' ∧
       LLBCA.InitialViews D Δ Γ out out' := by
   induction h generalizing w with
   | enterReservedLoan hv hk hi ih =>
@@ -206,6 +212,11 @@ theorem Env.InitialViews.placeEval
       obtain ⟨c, rfl, hc⟩ := hrel.invert
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .derefMutBorrow rfl rfl hk he, ho⟩
+  | derefPinnedMutBorrow hv hp hk hr ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .derefPinnedMutBorrow rfl rfl hk he, ho⟩
   | derefMutBorrowDerefCapa hv hp hk hle hr ih =>
       subst_vars
       obtain ⟨c, rfl, hc⟩ := hrel.invert
@@ -291,12 +302,12 @@ theorem InitialViewsList.lookup_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 /-- Transport a place derivation of the refined environment back to the
     original one, with the same runtime path. -/
 theorem Env.InitialViews.placeEval_back
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : BC.LftCtx} {Ω Ω' : Env}
     {π π' : Path} {v w out : Value} {P : Projs} {k : Capa}
     (hΩ : Env.InitialViews D Δ Γ Ω Ω')
     (hrel : LLBCA.InitialViews D Δ Γ v w)
-    (h : PlaceEval Γ Ω' π w P k out π') :
-    ∃ out₀, PlaceEval Γ Ω π v P k out₀ π' := by
+    (h : PlaceEval Γp Ω' π w P k out π') :
+    ∃ out₀, PlaceEval Γp Ω π v P k out₀ π' := by
   induction h generalizing v with
   | enterReservedLoan hv hk hi ih =>
       subst_vars
@@ -339,6 +350,11 @@ theorem Env.InitialViews.placeEval_back
       obtain ⟨c, rfl, hc⟩ := hrel.invert_back
       obtain ⟨out', he⟩ := ih hc
       exact ⟨out', .derefMutBorrow rfl rfl hk he⟩
+  | derefPinnedMutBorrow hv hp hk hr ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert_back
+      obtain ⟨out', he⟩ := ih hc
+      exact ⟨out', .derefPinnedMutBorrow rfl rfl hk he⟩
   | derefMutBorrowDerefCapa hv hp hk hle hr ih =>
       subst_vars
       obtain ⟨c, rfl, hc⟩ := hrel.invert_back

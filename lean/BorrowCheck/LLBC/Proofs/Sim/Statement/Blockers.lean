@@ -113,7 +113,7 @@ theorem ExecutionState.store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem ExecutionState.free {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ τ_b : BC.Ty}
     (hs : ExecutionState D Δ Γ Ω) (hp : Place Γ Ω p .mut (.box v) π)
-    (ht : v.toBC = τ) (hf : Forgettable D Δ Γ ∅ false v)
+    (ht : v.toBC = τ) (hf : Forgettable D Δ (Env.hctx Γ Ω) ∅ false v)
     (hover : Overwritable Ω v)
     (hc : BC.Compat D τ_b (.box τ)) (hw : EnvWrite Ω π (.bot none τ_b) Ω') :
     ExecutionState D Δ Γ (Ω'.pushAnon v) := by

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PairingTransport
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedEndTransport
 
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -61,42 +62,20 @@ private theorem Option.rel_some_left {R : α → β → Prop} {x : α} {y : Opti
   cases h with
   | some hr => exact ⟨_, rfl, hr⟩
 
-theorem Env.WellFormed.crlCurrentForgettable_of_reservedOrigin
-    {D Δ Γ source target} {allowSource allowTarget : Bool}
-    (hwf : source.WellFormed D Δ Γ allowSource)
+/-- The current of a cyclic reserved loan of a well-formed environment is forgettable at
+    `inside = true`: `Value.WellFormed` states it in the loan's own clause. -/
+theorem Env.crlCurrentForgettable_of_bindingsWf
+    {D Δ Γ target} {allowTarget : Bool} (hD : D.WellFormed)
     (hbindings : ∀ p ∈ target.bindings, p.2.WellFormed D Δ Γ ∅ allowTarget)
-    {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv target)
-    (horigin : ∀ {π v d}, EnvRead target π v → v.reservedDescriptor = some d →
-      ∃ π₀ v₀ d₀, EnvRead source π₀ v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
-        ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d)
     {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
     {τ_f : BC.Ty} {τ_s : List BC.Ty} {current : Value}
     (hr : EnvRead target π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s current)) :
     Forgettable D Δ Γ ∅ true current := by
-  have hvc : current.AllValidLifetimes Γv := (hval.read hr).2.2.2.1
-  obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := horigin hr rfl
-  have hk : d₀.stableKey = (2, ℓ, [β₀], τ_f) := hrel.1
-  obtain ⟨c₀, hc₀, htype⟩ := Option.rel_some_right hrel.2.2.1
-  rw [d₀.eq_of_stableKey hk, hc₀] at hd₀
-  obtain ⟨vis₀, β', ts₀, rfl, _⟩ := Value.reservedDescriptor_cyclicResLoan hd₀
   cases hr with
   | base hlook hread =>
       obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hlook
-      obtain ⟨Α, hloan⟩ := (hbindings (b, _) hb).read hread hwf.declsWf
-      exact hwf.forgettable_of_crlCurrent_subtype hr₀ hloan.2.2.2.1 hvc
-        (htype (.refl))
-
-theorem Env.ReservedEndpointTransport.crlCurrentForgettable
-    {D Δ Γ source target} {allowSource allowTarget : Bool}
-    (h : Env.ReservedEndpointTransport D Δ Γ source target)
-    (hwf : source.WellFormed D Δ Γ allowSource)
-    (hbindings : ∀ p ∈ target.bindings, p.2.WellFormed D Δ Γ ∅ allowTarget)
-    {Γv : BC.LftCtx} (hval : Env.AllValidLifetimes Γv target)
-    {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
-    {τ_f : BC.Ty} {τ_s : List BC.Ty} {current : Value}
-    (hr : EnvRead target π (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τ_s current)) :
-    Forgettable D Δ Γ ∅ true current :=
-  hwf.crlCurrentForgettable_of_reservedOrigin hbindings hval h.origin hr
+      obtain ⟨Α, hloan⟩ := (hbindings (b, _) hb).read hread hD
+      exact hloan.2.2.2.2.1
 
 theorem Env.ReservedEndpointTransport.reservedPairs {D Δ Γ source target}
     (h : Env.ReservedEndpointTransport D Δ Γ source target)

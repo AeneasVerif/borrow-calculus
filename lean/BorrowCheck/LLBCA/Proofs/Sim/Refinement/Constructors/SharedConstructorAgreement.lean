@@ -1,7 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Observation.CyclicObservation
-public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.WfCtxP2
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorObservation
 
 @[expose] public section
@@ -67,7 +67,7 @@ private theorem SharedSubtypeVT.cons_transparent
       subst hv
       have hn : ¬ BC.LftDead Γ _ := not_dead_of_live_le hal.1 hle
       exact (hn hs.mutLoan_cons_inv.1).elim
-  | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
+  | lit | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | folded | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | cyclicMutLoan | fakeMutLoan
   | shrLoan | box | botBot | adt | variants | consVariants | variantsAdt | variantsCons | cons
   | bot | mutLoanRight | shrLoanRight | fnPtr
@@ -89,7 +89,7 @@ private theorem SharedSubtypeVT.cml_cons_future
   cases h with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
   | cyclicMutLoan hv hm hs => cases hv; exact ⟨_, hm, hs.mutLoan_cons_inv.2⟩
-  | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
+  | lit | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | folded | deadMutBorrow
   | shrBorrow | deadShrBorrow
   | mutLoan | virtualMutLoan | fakeMutLoan | virtualMutLoanSkip
   | fakeMutLoanSkip | shrLoan | box | botBot | botEnter | adt | variants | consVariants
@@ -112,7 +112,7 @@ private theorem SharedSubtypeVT.conditional_cons
   | bot ht | mutLoanRight ht | shrLoanRight ht | shrBorrowDeadRight ht | mutBorrowDeadRight ht
   | resLoanDeadRight ht | resBorrowRight ht => cases ht
   | lit hv | symbolicElim hv | symbolicSubtype hv | var hv | tuple hv
-  | mutBorrow hv | cyclicMutBorrow hv | deadMutBorrow hv
+  | mutBorrow hv | cyclicMutBorrow hv | pinnedMutBorrow hv | folded hv | deadMutBorrow hv
   | shrBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv
   | virtualMutLoan hv | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv
   | shrLoan hv | shrLoanLeft hv | box hv | botBot hv | botEnter hv | adt hv | cons hv
@@ -130,8 +130,8 @@ theorem SharedSubtypeVT.cons_index_eq
     {π : Path} {v : Value} {T U : String} {c n : Nat}
     {τs σs fields fields' : List BC.Ty}
     (hΩ : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hr : EnvRead Ω π v)
-    (h : SharedSubtypeVT D Δ Γ v (.cons T c τs fields))
-    (h' : SharedSubtypeVT D Δ Γ v (.cons U n σs fields')) : c = n := by
+    (h : SharedSubtypeVT D Δ (Env.hctx Γ Ω) v (.cons T c τs fields))
+    (h' : SharedSubtypeVT D Δ (Env.hctx Γ Ω) v (.cons U n σs fields')) : c = n := by
   cases h with
   | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
       cases ht
@@ -141,7 +141,10 @@ theorem SharedSubtypeVT.cons_index_eq
       cases h' with
       | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
       | cons hv ht hlenτ hh hlen hs => cases hv; cases ht; rfl
-      | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
+      | folded hv hne' =>
+          cases hv
+          simp at hne'
+      | lit | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | deadMutBorrow
       | shrBorrow | deadShrBorrow
       | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan | virtualMutLoanSkip
       | fakeMutLoanSkip | shrLoan | box | botBot | botEnter | adt | variants | consVariants
@@ -158,7 +161,8 @@ theorem SharedSubtypeVT.cons_index_eq
       cases h' with
       | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
       | variantsCons hv ht hlenτ hh hlen hs => cases hv; cases ht; rfl
-      | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
+      | folded hv => cases hv
+      | lit | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | deadMutBorrow
       | shrBorrow | deadShrBorrow
       | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan | virtualMutLoanSkip
       | fakeMutLoanSkip | shrLoan | box | botBot | botEnter | adt | variants | consVariants
@@ -173,21 +177,21 @@ theorem SharedSubtypeVT.cons_index_eq
       subst v
       exact hs.cons_index_eq hΩ hacyc
         (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_read_hctx hr) rfl)
   | activatedResBorrowSkip hv hs =>
       subst v
       exact hs.cons_index_eq hΩ hacyc
         (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_read_hctx hr) rfl)
   | resLoan hv ha hb hp hc hm hs =>
       subst v
-      have hl := (hΩ.allLive_of_envRead hr).2.2.1
+      have hl := (hΩ.allLive_read_hctx hr).2.2.1
       have hfalse : False :=
         SharedReservedRoot.resLoan (fun hd => (BC.LftDead.leDead hd hb).not_live hl) hs
       exact hfalse.elim
   | cyclicResLoan hv hb hm hs =>
       subst v
-      have hl := (hΩ.allLive_of_envRead hr).1
+      have hl := (hΩ.allLive_read_hctx hr).1
       exact ((BC.LftDead.leDead hs.mutLoan_cons_inv.1 hb).not_live hl).elim
   | resBorrow hv ha hb hm hf hs =>
       have hh := hs.toShape
@@ -196,51 +200,74 @@ theorem SharedSubtypeVT.cons_index_eq
       subst v
       exact hs.cons_index_eq hΩ hacyc
         (hr.append (Read.virtualMutLoan rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_read_hctx hr) rfl)
   | fakeMutLoanSkip hv hs =>
       subst v
       exact hs.cons_index_eq hΩ hacyc
         (hr.append (Read.fakeMutLoan rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_read_hctx hr) rfl)
   | botEnter hv hs =>
       subst v
       exact hs.cons_index_eq hΩ hacyc
         (hr.append (Read.bot rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_read_hctx hr) rfl)
   | deadShrBorrowEnter hv hs =>
       subst v
       exact hs.cons_index_eq hΩ hacyc
         (hr.append (Read.deadShrBorrow rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_read_hctx hr) rfl)
   | deadMutBorrowEnter hv hs =>
       subst v
       exact hs.cons_index_eq hΩ hacyc
         (hr.append (Read.deadMutBorrow rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_read_hctx hr) rfl)
   | shrLoanLeft hv hs =>
       subst v
       exact hs.cons_index_eq hΩ hacyc
         (hr.append (Read.shrLoan rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_read_hctx hr) rfl)
   | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs =>
       subst v
-      have hn : ¬ BC.LftDead Γ _ :=
-        not_dead_of_live_le (hΩ.allLive_of_envRead hr).1 hle
+      have hn : ¬ BC.LftDead (Env.hctx Γ Ω) _ :=
+        not_dead_of_live_le (hΩ.allLive_read_hctx hr).1 hle
       exact (hn hs.mutLoan_cons_inv.1).elim
   | cyclicMutLoan hv hm hs =>
       subst v
       obtain ⟨τ_view, hm', hs'⟩ := h'.cml_cons_future
-      obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, child, hb, htype⟩ := hΩ.cmlToCmb hr
+      obtain ⟨π_b, β, τ_p_0, τ_p, τ_c_0, τ_c, child, hb, -⟩ := hΩ.cmlToCmbH hr
       have hc := hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hw := Env.wellFormed_read_at hΩ.bindingsWf hc hΩ.declsWf
-      have hbase := hΩ.toWellFormed.cml_payload_view hr hb hm
-      have hbase' := hΩ.toWellFormed.cml_payload_view hr hb hm'
+      have hbase := hΩ.toWellFormed.cml_payload_viewH hr hb hm
+      have hbase' := hΩ.toWellFormed.cml_payload_viewH hr hb hm'
       have hleft := BC.SubtypeM.trans hbase hs.mutLoan_cons_inv.2
       have hright := BC.SubtypeM.trans hbase' hs'
       exact BC.SharedSubtype.common_source_cons_index hleft hright hΩ.declsWf hw.toBC_V
         (hΩ.noEmptyView hacyc hc (hw.shared_toBC hΩ.declsWf))
+  | folded hv hne hs =>
+      subst v
+      cases h' with
+      | folded hv' hne' hs' =>
+          cases hv'
+          obtain ⟨Α, T_d, -, -, hα, -⟩ := hΩ.wellFormed_of_envRead_hctx hr
+          exact BC.SharedSubtype.common_source_cons_index hs hs' hΩ.declsWf
+            (hα _ _ rfl).2.2.1.toV (hΩ.noEmptyView hacyc hr (.folded rfl hne .refl))
+      | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
+      | cons hv =>
+          cases hv
+          simp at hne
+      | lit | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | deadMutBorrow
+      | shrBorrow | deadShrBorrow
+      | mutLoan | virtualMutLoan | cyclicMutLoan | fakeMutLoan | virtualMutLoanSkip
+      | fakeMutLoanSkip | shrLoan | box | botBot | botEnter | adt | bot
+      | variants | consVariants | variantsAdt | variantsCons
+      | shrLoanLeft | mutLoanRight | shrLoanRight | fnPtr
+      | deadMutBorrowEnter | deadShrBorrowEnter | mutBorrowDeadRight | shrBorrowDeadRight =>
+          simp_all only [reduceCtorEq]
+      | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
+      | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
+      | resLoanDeadRight | resBorrowRight => simp_all only [reduceCtorEq]
   | lit hv ht => simp only [reduceCtorEq] at ht
-  | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
+  | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | variants
   | consVariants | variantsAdt | bot
   | mutLoanRight | shrLoanRight | shrBorrowDeadRight | mutBorrowDeadRight =>

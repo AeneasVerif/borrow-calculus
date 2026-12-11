@@ -41,6 +41,10 @@ theorem Read.pathToLLBC_append {v w : Value} {P : PathElems} (h : Read v P w)
       subst hv
       subst hP
       simp [Value.pathToLLBC, ih, Option.bind_map, Option.map_bind, Function.comp_def]
+  | pinnedMutBorrow hv hP hr ih =>
+      subst hv
+      subst hP
+      simp [Value.pathToLLBC, ih, Option.bind_map, Option.map_bind, Function.comp_def]
   | cyclicMutBorrow hv hP hr ih =>
       subst hv
       subst hP
@@ -164,6 +168,17 @@ theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨w₀, rfl, hrel⟩ := hrel
       obtain ⟨hr₀, hl₀, hπ₀⟩ := extend_prefix (Qi := [.deref]) hr hl hπ
         (.derefMutBorrow rfl rfl (.base rfl rfl)) (.mutBorrow rfl rfl (.base rfl rfl))
+        (by simp [Value.pathToLLBC])
+      obtain ⟨π'_l, wr, hπ', hrr, ht, hout⟩ := ih hr₀ hl₀ hπ₀ hrel
+      exact ⟨π'_l, wr, hπ', hrr, .derefMutBorrow rfl rfl ht, hout⟩
+  | @derefPinnedMutBorrow π π' v v_c w ℓ α₀ β_c τ₀ τ τ_c P Q k hv hP hk hp ih =>
+      intro π_l wt hr hl hπ hrel
+      subst hv
+      subst hP
+      rw [ToLLBC.cases_iff] at hrel
+      obtain ⟨w₀, rfl, hrel⟩ := hrel
+      obtain ⟨hr₀, hl₀, hπ₀⟩ := extend_prefix (Qi := [.deref]) hr hl hπ
+        (.pinnedMutBorrow rfl rfl (.base rfl rfl)) (.mutBorrow rfl rfl (.base rfl rfl))
         (by simp [Value.pathToLLBC])
       obtain ⟨π'_l, wr, hπ', hrr, ht, hout⟩ := ih hr₀ hl₀ hπ₀ hrel
       exact ⟨π'_l, wr, hπ', hrr, .derefMutBorrow rfl rfl ht, hout⟩
@@ -301,7 +316,7 @@ theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (by simp [Value.pathToLLBC, hget])
       obtain ⟨π'_l, wr, hπ', hrr, ht, hout⟩ := ih hr₀ hl₀ hπ₀ hrel
       exact ⟨π'_l, wr, hπ', hrr, .fieldTuple rfl hget' rfl ht, hout⟩
-  | @fieldAdt π π' v v_f w T n cons αs τs vs i P Q k hv hget hP hp ih =>
+  | @fieldAdt π π' v v_f w T n cons αs τs vs _ _ _ i P Q k hv hget hP hp ih =>
       intro π_l wt hr hl hπ hrel
       subst hv
       subst hP
@@ -368,6 +383,9 @@ theorem PlaceEval.map_relation {Γ : BC.LftCtx} {Ω Ω' : Env}
   | derefMutBorrow hv hP hk hp ih =>
       obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .deref)
       exact ⟨ρ', hR', .derefMutBorrow hv hP hk hp'⟩
+  | derefPinnedMutBorrow hv hP hk hp ih =>
+      obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .deref)
+      exact ⟨ρ', hR', .derefPinnedMutBorrow hv hP hk hp'⟩
   | derefMutBorrowDerefCapa hv hP hk hl hp ih =>
       obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .deref)
       exact ⟨ρ', hR', .derefMutBorrowDerefCapa hv hP hk hl hp'⟩
@@ -429,6 +447,8 @@ theorem PlaceEval.immut_context {Γ Γ' : BC.LftCtx} {Ω : Env}
   | ifThenElse hv hp ih => exact .ifThenElse hv (ih hk)
   | derefBox hv hP hp ih => exact .derefBox hv hP (ih hk)
   | derefMutBorrow hv hP hcap hp ih => exact .derefMutBorrow hv hP hcap (ih hk)
+  | derefPinnedMutBorrow hv hP hcap hp ih =>
+      exact .derefPinnedMutBorrow hv hP (Or.inl hk) (ih hk)
   | derefMutBorrowDerefCapa hv hP hcap hl hp ih =>
       rw [hk] at hcap
       cases hcap

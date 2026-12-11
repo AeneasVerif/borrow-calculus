@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RvalueBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ReorgBorrowGraph
 
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -76,7 +77,8 @@ private theorem Value.borrow_loanSet {v v_c : Value} {ℓ : LoanId}
       simp [Value.loanSet, Value.loans]
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow => cases h
   | mutBorrow id α₀ α τ_p current
-  | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c current =>
+  | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c current
+  | pinnedMutBorrow id α₀ β_c τ_p_0 τ_p τ_c current =>
       cases h
       simp [Value.loanSet, Value.loans]
   | lit l
@@ -97,7 +99,7 @@ private theorem Value.borrow_loanSet {v v_c : Value} {ℓ : LoanId}
 private theorem Value.borrowId_loanSet {v : Value} {ℓ : LoanId}
     (h : v.mutBorrowId = some ℓ) : ℓ ∈ v.loanSet := by
   cases v with
-  | mutBorrow | cyclicMutBorrow | resBorrow | cyclicResBorrow =>
+  | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | resBorrow | cyclicResBorrow =>
       cases h
       simp [Value.loanSet, Value.loans]
   | lit | var | tuple | box | deadMutBorrow | mutLoan | cyclicMutLoan | virtualMutLoan
@@ -206,7 +208,8 @@ theorem Env.BorrowDepAcyclic.borrow_mutable {D : BC.DeclCtx} {Δ : TyVarCtx}
             cases he
         | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow => cases hid
         | mutBorrow id α₀ α τ_p current
-        | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c current => cases hid; rfl
+        | cyclicMutBorrow id Α_c α τ_p_0 τ_p τ_c_0 τ_c current
+        | pinnedMutBorrow id α₀ β_c τ_p_0 τ_p τ_c current => cases hid; rfl
         | lit l
         | var name v
         | tuple vs
@@ -298,7 +301,7 @@ theorem Env.BorrowDepAcyclic.borrow_reserved {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hread' : EnvRead (Env.consAnon (.resBorrow true ℓ α α p [] β (some β) f f) Ω')
           ⟨i + 1, P⟩ u := .base hlookup hread
       cases u with
-      | mutBorrow | cyclicMutBorrow =>
+      | mutBorrow | cyclicMutBorrow | pinnedMutBorrow =>
           cases hid
           have hp := congrArg Path.pos (hu.borrowUnique hroot hread' rfl rfl)
           simp at hp

@@ -38,16 +38,18 @@ theorem source_match_variants
     ∃ (c : Nat) (υs : List BC.Ty) (v : Value) (π_v : Path),
       BC.Variants.lookup V c = some υs ∧
       Place Γ E p .immut v π_v ∧
-      ((∃ (cons : Bool) (αs' : Option (List (Option Lifetime))) (τs' : List BC.Ty)
-          (vs : List Value), v = .adt T c cons αs' τs' vs) ∨
+      ((∃ (cons : Bool) (αs' : Option AdtHeader) (τs' : List BC.Ty) (vs : List Value)
+          (φ : Bool), v = .adt T c cons αs' τs' vs [] none φ) ∨
         ∃ (τs' : List BC.Ty) (vs : List Value) (V' : List (Option (List BC.Ty))),
           v = .variants T c τs' vs V') ∧
       ∀ Ω_r, BC.Env.Write (E.toBCWithSymbolicIds ν) π (.cons T c τs υs) Ω_r →
-        ∃ E' η, RawRefine D Δ Γ E E' ∧ Env.SimInvariant D Δ Γ [] E' ∧
+        ∃ E' η, Refine D Δ Γ E E' ∧ Env.SimInvariant D Δ Γ [] E' ∧
           Function.Injective η ∧ NamespaceAgrees S ν η ∧
           BC.Env.LayoutEquivalent D (E'.toBCWithSymbolicIds η) Ω_r ∧
           (∀ b ∈ E'.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-          FrameTransport E.outFrames E'.outFrames := by
+          FrameTransport E.outFrames E'.outFrames ∧
+          (∀ L Φ : Nat → Finset Lifetime, (∀ k, L k ⊆ Γ.frozen) → Env.KillCarry D Δ L Φ Γ E Γ E') ∧
+          ∀ L : Finset Lifetime, Env.RCarryF_m297A D Δ L Γ E Γ E' := by
   obtain ⟨η, hinput, hagree⟩ := runtime_namespace_permutation E hinj S
   rw [← hinput] at ha
   have ha₀ := ha.substSymbolicIds η.symm
@@ -55,12 +57,12 @@ theorem source_match_variants
   have hplace := matchPlace_variants hi ha₀
   have hc : ∃ c υs μs v π_v, BC.Variants.lookup V c = some υs ∧
       υs.map (BC.Ty.substSymbolicIds η.symm) = μs ∧ Place Γ E p .immut v π_v ∧
-      ((∃ cons αs' τs' vs, v = .adt T c cons αs' τs' vs) ∨
+      ((∃ cons αs' τs' vs φ, v = .adt T c cons αs' τs' vs [] none φ) ∨
         ∃ τs' vs V', v = .variants T c τs' vs V') := by
-    rcases hplace with ⟨c, μs, cons, αs₀, τs₀, vs, π_v, hlk, hp, -⟩ |
+    rcases hplace with ⟨c, μs, cons, αs₀, τs₀, vs, π_v, φ, hlk, hp, -⟩ |
       ⟨c, μs, τs₀, vs, V', π_v, hlk, hp, -⟩
     · obtain ⟨υs, hυ, hμ⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hlk
-      exact ⟨c, υs, μs, _, π_v, hυ, hμ, hp, Or.inl ⟨cons, αs₀, τs₀, vs, rfl⟩⟩
+      exact ⟨c, υs, μs, _, π_v, hυ, hμ, hp, Or.inl ⟨cons, αs₀, τs₀, vs, φ, rfl⟩⟩
     · obtain ⟨υs, hυ, hμ⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hlk
       exact ⟨c, υs, μs, _, π_v, hυ, hμ, hp, Or.inr ⟨τs₀, vs, V', rfl⟩⟩
   obtain ⟨c, υs, μs, v, π_v, hυ, hμ, hp, hshape⟩ := hc
@@ -73,9 +75,9 @@ theorem source_match_variants
   have hlk : BC.Variants.lookup (V.map (Option.map (List.map (BC.Ty.substSymbolicIds η.symm))))
       c = some μs := by
     rw [BC.Variants.lookup_map_optMap, hυ, Option.map_some, hμ]
-  obtain ⟨E', href, hi', hb', hv', hf'⟩ :=
+  obtain ⟨E', href, hi', hb', hv', hf', hk'⟩ :=
     refinePlace_frameTransport_matchVariants hD hi hv ha₀ hd hlk hp hshape hw₀
-  refine ⟨E', η, href.toRaw hD hi, hi', η.injective, hagree, ?_, hv', hf'⟩
+  refine ⟨E', η, href, hi', η.injective, hagree, ?_, hv', hf', hk'⟩
   rw [Env.toBCWithSymbolicIds, hb', env_substSymbolicIds_perm_symm]
   exact BC.Env.LayoutEquivalent.refl _
 

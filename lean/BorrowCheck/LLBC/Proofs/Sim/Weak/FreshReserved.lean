@@ -10,7 +10,9 @@ theorem Value.borrowId_loanSet {v : Value} {ℓ : LoanId}
     (hi : v.mutBorrowId = some ℓ) : ℓ ∈ v.loanSet := by
   rcases Value.mutBorrowId_eq_some_iff.mp hi with
     ⟨α₀, α, p₀, p, c, rfl⟩ | ⟨A, α, _, p, _, c, v, rfl⟩ |
-    ⟨_, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨A, β₀, β, f₀, f, p, ts, rfl⟩
+    ⟨_, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨A, β₀, β, f₀, f, p, ts, rfl⟩ |
+    ⟨α₀, _, p₀, p, c, v, rfl⟩
+  · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
@@ -176,11 +178,19 @@ theorem Env.freshReserved_weak
     obtain ⟨q, r, hq, hR, hl, hb⟩ := hregularBack hu trivial
     obtain ⟨vis₀, c₀, c, tf₀, ss₀, rfl, ht⟩ := WeakHeads.mutLoan hl
     obtain ⟨q_b, b₀, b, tp₀, tp, vc, hbr, hc⟩ := hs.mlToMb hq
-    obtain ⟨q_b', after, hbr', hR', hl', hb'⟩ := hforward hbr
-    obtain ⟨d₀, d, tp₀', tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
-    exact ⟨q_b', d₀, d, tp₀', tp', vc', hbr', BC.Compat.ofShapeRec (hu.weak_value hbindings).1.toL
-      (hbr'.weak_value hbindings).2.2.1.toL
-      (hu.weak_value hbindings).1.closed (hbr'.weak_value hbindings).2.2.1.closed (ht.symm.trans (hc.toShape.trans hp.symm))⟩
+    rcases hbr with hbr | ⟨τ_c, hbr⟩
+    · obtain ⟨q_b', after, hbr', hR', hl', hb'⟩ := hforward hbr
+      obtain ⟨d₀, d, tp₀', tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
+      exact ⟨q_b', d₀, d, tp₀', tp', vc', Or.inl hbr',
+        BC.Compat.ofShapeRec (hu.weak_value hbindings).1.toL
+          (hbr'.weak_value hbindings).2.2.1.toL (hu.weak_value hbindings).1.closed
+          (hbr'.weak_value hbindings).2.2.1.closed (ht.symm.trans (hc.toShape.trans hp.symm))⟩
+    · obtain ⟨q_b', after, hbr', hR', hl', hb'⟩ := hforward hbr
+      obtain ⟨d₀, δ, tp₀', tp', tc', vc', rfl, hp⟩ := WeakHeads.pinnedBorrow hb'.symm
+      exact ⟨q_b', d₀, δ, tp₀', tp', vc', Or.inr ⟨tc', hbr'⟩,
+        BC.Compat.ofShapeRec (hu.weak_value hbindings).1.toL
+          (hbr'.weak_value hbindings).2.2.2.1.toL (hu.weak_value hbindings).1.closed
+          (hbr'.weak_value hbindings).2.2.2.1.closed (ht.symm.trans (hc.toShape.trans hp.symm))⟩
   · intro ρ k b₀ b pin tp vc hu
     obtain ⟨q, r, hq, hR, hl, hb⟩ := hregularBack hu trivial
     obtain ⟨c₀, c, pin₀, tp₀, vc₀, rfl, hp⟩ := WeakHeads.mutBorrow hb

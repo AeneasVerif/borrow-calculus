@@ -225,13 +225,14 @@ theorem Ty.PlaceProj.write_constructor_refinement
     (ha : Ty.PlaceProj Γ source P k (.adt T (αs.map LftVar.ofOpt) τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hlenα : αs.length = T_d.lifetimes.length) (hlenτ : T_d.typeVars.length = τs.length)
-    (hw : Ty.Write source Pi (.cons T c τs (T_d.fieldTypes c αs τs)) target)
+    (hex : T_d.ctorExists c = [])
+    (hw : Write source Pi (.cons T c τs (T_d.fieldTypes c αs τs)) target)
     (hl : source.ValidLifetimes Γ)
     (hwf : source.WellFormed D Δ) :
     SharedSubtype D Δ Γ target source ∧ target.ValidLifetimes Γ := by
   refine ha.write_shared_refinement
     (.consAdtOld rfl rfl hT hlenα rfl (fun _ _ => .refl) hc rfl rfl
-      (fun i hi => .reflOld (show _ = (T_d.fieldTypes c αs τs)[i]'hi from rfl)) hlenτ.symm)
+      (fun i hi => .reflOld (show _ = (T_d.fieldTypes c αs τs)[i]'hi from rfl)) hlenτ.symm hex)
     (fun h => ?_) hw hl hwf
   rw [Ty.ValidLifetimes_cons]
   intro τ hτ

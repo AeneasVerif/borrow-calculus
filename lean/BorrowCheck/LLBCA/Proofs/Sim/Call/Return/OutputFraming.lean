@@ -22,7 +22,7 @@ theorem widen_move_named_root_framed
     ∃ (i j : Nat) (old out : Value) (Ω_w Ω_r : Env),
       Ω.toBC.bindings[j]? = some (x, τ) ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
-      Subtype D Δ Γ ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
+      Subtype D Δ (Env.hctx Γ Ω) ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
       EnvWrite Ω ⟨i, []⟩ out Ω_w ∧
       EvalOp D Δ Γ Ω_w (.move ⟨x, []⟩) out Ω_r ∧
       Env.SimInvariant D Δ Γ [out] Ω_r ∧
@@ -30,7 +30,8 @@ theorem widen_move_named_root_framed
       (∀ b ∈ (Env.consAnonList [out] Ω_r).bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       Env.SimInvariant D Δ Γ [] Ω_w ∧ Ω_w.lookup i = some out ∧
-      Ω_r = Ω_w.update i (.bot none τ') := by
+      Ω_r = Ω_w.update i (.bot none τ') ∧ Env.HeldPinned Γ [out] Ω_r ∧
+      Env.HeldPinned2 Γ [out] Ω_r := by
   obtain ⟨i, j, old, out, Ω_w, hgetBC, hfind, hlook, hfindBC, hplace,
     hto, hs, ht, hwrite, himage, hinv_w⟩ :=
     widen_named_root_resolved hinv hlookup hsub hvalid
@@ -44,8 +45,8 @@ theorem widen_move_named_root_framed
   obtain ⟨k, hfBC, hgBC⟩ := bc_lookupVar_resolve hlookup'
   have hlBC : (Ω.update i out).toBC.lookup k = some τ' := by
     simp [BC.Env.lookup, hgBC]
-  obtain ⟨hm, hi, himage'⟩ := move_named_root hinv_w hf hl hfBC hlBC ht hmv
-  rw [Env.update_override] at hm hi
+  obtain ⟨hm, hi, himage', hheld, hheld2⟩ := move_named_root hinv_w hf hl hfBC hlBC ht hmv
+  rw [Env.update_override] at hm hi hheld hheld2
   have hlookBC : Ω.toBC.lookup j = some τ := by simp [BC.Env.lookup, hgetBC]
   have hacc : BC.Env.PlaceProj Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
     .baseOld hfindBC hlookBC (.baseOld rfl rfl rfl) rfl
@@ -64,6 +65,6 @@ theorem widen_move_named_root_framed
     (empty_payloads_var_frozen (by simp [varPayloads]))
   exact ⟨i, j, old, out, Ω.update i out, Ω.update i (.bot none τ'),
     hgetBC, hplace, hs, ht, hwrite, hm, hi, hfinalImage, hout,
-    consAnon_var_frozen hvout hvbase, hinv_w, hl, (Env.update_override).symm⟩
+    consAnon_var_frozen hvout hvbase, hinv_w, hl, (Env.update_override).symm, hheld, hheld2⟩
 
 end BorrowCheck.LLBCA.Call

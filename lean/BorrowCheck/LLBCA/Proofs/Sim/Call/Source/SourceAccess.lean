@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceCheckingMaps
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdate
 public import BorrowCheck.LLBCA.Proofs.RenSubst
 
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -75,9 +76,9 @@ theorem source_matchPlace_cons
     (hinj : Function.Injective ν) (hi : Env.SimInvariant D Δ Γ [] E)
     (ha : BC.Env.PlaceProj Γ (E.toBCWithSymbolicIds ν) p .immut τ π)
     (hl : BC.Ty.LayoutEquivalent D τ (.cons T c τs υs)) :
-    (∃ (cons : Bool) (αs : Option (List (Option Lifetime)))
-      (τs' : List BC.Ty) (vs : List Value) (π_v : Path),
-      Place Γ E p .immut (.adt T c cons αs τs' vs) π_v) ∨
+    (    ∃ (cons : Bool) (αs : Option AdtHeader)
+      (τs' : List BC.Ty) (vs : List Value) (π_v : Path) (ζ : Option BC.Lifetime) (φ : Bool),
+      Place Γ E p .immut (.adt T c cons αs τs' vs [] ζ φ) π_v) ∨
     (∃ (τs' : List BC.Ty) (vs : List Value) (V : List (Option (List BC.Ty))) (π_v : Path),
       Place Γ E p .immut (.variants T c τs' vs V) π_v) := by
   classical

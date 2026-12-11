@@ -716,13 +716,13 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
         simpa only [List.getElem_map] using hfield
   case consAdt =>
       intros
-      rename_i h₀ h₁ hd hα hlenτ hargs hn hfields hlenυ hsubs ihυ harity σ Ξ' hσ
+      rename_i h₀ h₁ hd hα hlenτ hargs hn hfields hlenυ hsubs ihυ harity hex σ Ξ' hσ
       subst h₀
       subst h₁
       simp only [Ty.substLifetimes, LftVar.map_map_ofOpt_rename]
       refine .consAdtOld rfl rfl hd (by simpa using hα) (by simpa using hlenτ) ?_ hn
         (TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
-        (by simpa) (fun k hk => ?_) (by simpa using harity)
+        (by simpa) (fun k hk => ?_) (by simpa using harity) hex
       · intro j hj
         simpa only [List.getElem_map] using
           Compat.substLifetimes σ (hargs j (by simpa using hj))
@@ -730,13 +730,13 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
         simpa only [List.getElem_map] using hfield
   case adtStruct =>
       intros
-      rename_i h₀ h₁ hd hα hone hlenτ hargs hfields hlenυ hsubs ihυ harity σ Ξ' hσ
+      rename_i h₀ h₁ hd hα hone hlenτ hargs hfields hlenυ hsubs ihυ harity hex σ Ξ' hσ
       subst h₀
       subst h₁
       simp only [Ty.substLifetimes, LftVar.map_map_ofOpt_rename]
       refine .adtStructOld rfl rfl hd (by simpa using hα) hone (by simpa using hlenτ) ?_
         (TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
-        (by simpa) (fun k hk => ?_) (by simpa using harity)
+        (by simpa) (fun k hk => ?_) (by simpa using harity) hex
       · intro j hj
         simpa only [List.getElem_map] using
           Compat.substLifetimes σ (hargs j (by simpa using hj))
@@ -838,12 +838,12 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
       simpa only [List.getElem_map] using harg
   case fstruct =>
       intros
-      rename_i hτ hd hlenα hlenτ hone hτf _ ih σ Ξ' hσ
+      rename_i hτ hd hlenα hlenτ hone hτf _ ih hex σ Ξ' hσ
       subst hτ
       simp only [Ty.substLifetimes, LftVar.map_map_ofOpt_rename]
       refine .structOld rfl hd (by simpa only [List.length_map] using hlenα)
         (by simpa only [List.length_map] using hlenτ) hone
-        (TypeDecl.fieldTypes_substLifetimes (σ := σ) hτf) (fun k hk => ?_)
+        (TypeDecl.fieldTypes_substLifetimes (σ := σ) hτf) (fun k hk => ?_) hex
       have hfield := ih (σ := σ) (Ξ' := Ξ') k (by simpa using hk)
       simpa only [List.getElem_map] using hfield
   case fcons =>
@@ -995,16 +995,18 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
         rfl
       · simpa only [List.getElem_map] using ih k (by simpa using hk) (σ := σ) (Ξ' := Ξ')
   case variantsAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ h₀ h₁ hd hα hlenτ harity hargs hV hσd hlen _ ih σ Ξ' hσ
+      intro _ _ _ _ _ _ _ _ _ _ _ _ h₀ h₁ hd hα hlenτ harity hargs hV hex hσd hlen _ ih σ Ξ' hσ
       subst h₀ h₁ hσd
       rw [Ty.substLifetimes_variants]
       simp only [Ty.substLifetimes, LftVar.map_map_ofOpt_rename]
       refine .variantsAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
-        (by simpa using harity) (fun j hj => ?_) (by simpa using hV)
+        (by simpa using harity) (fun j hj => ?_) (by simpa using hV) (fun n υs h => ?_)
         rfl (fun n υs h => ?_)
         (fun n υs h k hk hk' => ?_)
       · simpa only [List.getElem_map] using
           Compat.substLifetimes σ (hargs j (by simpa using hj))
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        exact hex n υs₀ h₀
       · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
         simpa using hlen n υs₀ h₀
       · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h

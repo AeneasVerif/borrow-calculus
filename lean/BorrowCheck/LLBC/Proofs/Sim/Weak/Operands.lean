@@ -70,7 +70,8 @@ theorem cons_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     · intro π vis ℓ α₀ α τ ts hr
       obtain ⟨ρ, he, hs⟩ := read_lit_tail hr (by intro he; cases he)
       obtain ⟨σ, β₀, β, tp₀, tp, vc, hb, ht⟩ := h.1.mlToMb hs
-      exact ⟨succPath σ, β₀, β, tp₀, tp, vc, read_succ hb, ht⟩
+      exact ⟨succPath σ, β₀, β, tp₀, tp, vc,
+        hb.imp read_succ (fun ⟨τ_c, h⟩ => ⟨τ_c, read_succ h⟩), ht⟩
     · intro π ℓ α₀ α tp₀ tp vc hr
       obtain ⟨ρ, he, hs⟩ := read_lit_tail hr (by intro he; cases he)
       obtain ⟨σ, vis, β₀, β, τ, ts, hl, ht⟩ := h.1.mbToMl hs
@@ -127,7 +128,8 @@ theorem cons_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     · intro π vis ℓ α₀ α τ ts hr
       obtain ⟨ρ, he, hs⟩ := read_fnPtr_tail hr (by intro he; cases he)
       obtain ⟨σ, β₀, β, tp₀, tp, vc, hb, ht⟩ := h.1.mlToMb hs
-      exact ⟨succPath σ, β₀, β, tp₀, tp, vc, read_succ hb, ht⟩
+      exact ⟨succPath σ, β₀, β, tp₀, tp, vc,
+        hb.imp read_succ (fun ⟨τ_c, h⟩ => ⟨τ_c, read_succ h⟩), ht⟩
     · intro π ℓ α₀ α tp₀ tp vc hr
       obtain ⟨ρ, he, hs⟩ := read_fnPtr_tail hr (by intro he; cases he)
       obtain ⟨σ, vis, β₀, β, τ, ts, hl, ht⟩ := h.1.mbToMl hs
@@ -166,8 +168,11 @@ theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {l
       exact succPath_injective (h.1.borrowUnique (read_succ hr) (read_succ hr') hid hid')
     · intro π vis ℓ α₀ α τ ts hr
       obtain ⟨σ, β₀, β, tp₀, tp, vc, hb, ht⟩ := h.1.mlToMb (read_succ hr)
-      obtain ⟨σ', he, hb'⟩ := read_lit_tail hb (by intro he; cases he)
-      exact ⟨σ', β₀, β, tp₀, tp, vc, hb', ht⟩
+      rcases hb with hb | ⟨τ_c, hb⟩
+      · obtain ⟨σ', he, hb'⟩ := read_lit_tail hb (by intro he; cases he)
+        exact ⟨σ', β₀, β, tp₀, tp, vc, Or.inl hb', ht⟩
+      · obtain ⟨σ', he, hb'⟩ := read_lit_tail hb (by intro he; cases he)
+        exact ⟨σ', β₀, β, tp₀, tp, vc, Or.inr ⟨τ_c, hb'⟩, ht⟩
     · intro π ℓ α₀ α tp₀ tp vc hr
       obtain ⟨σ, vis, β₀, β, τ, ts, hl, ht⟩ := h.1.mbToMl (read_succ hr)
       obtain ⟨σ', he, hl'⟩ := read_lit_tail hl (by intro he; cases he)
@@ -200,8 +205,11 @@ theorem tail_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       exact succPath_injective (h.1.borrowUnique (read_succ hr) (read_succ hr') hid hid')
     · intro π vis ℓ α₀ α τ ts hr
       obtain ⟨σ, β₀, β, tp₀, tp, vc, hb, ht⟩ := h.1.mlToMb (read_succ hr)
-      obtain ⟨σ', he, hb'⟩ := read_fnPtr_tail hb (by intro he; cases he)
-      exact ⟨σ', β₀, β, tp₀, tp, vc, hb', ht⟩
+      rcases hb with hb | ⟨τ_c, hb⟩
+      · obtain ⟨σ', he, hb'⟩ := read_fnPtr_tail hb (by intro he; cases he)
+        exact ⟨σ', β₀, β, tp₀, tp, vc, Or.inl hb', ht⟩
+      · obtain ⟨σ', he, hb'⟩ := read_fnPtr_tail hb (by intro he; cases he)
+        exact ⟨σ', β₀, β, tp₀, tp, vc, Or.inr ⟨τ_c, hb'⟩, ht⟩
     · intro π ℓ α₀ α tp₀ tp vc hr
       obtain ⟨σ, vis, β₀, β, τ, ts, hl, ht⟩ := h.1.mbToMl (read_succ hr)
       obtain ⟨σ', he, hl'⟩ := read_fnPtr_tail hl (by intro he; cases he)
@@ -350,7 +358,7 @@ private theorem weak_cons {D : BC.DeclCtx} {Δ : TyVarCtx}
     (he : Td.fieldTypes n αs ts = fs) (hlen : vs.length = fs.length)
     (hf : ∀ i (hi : i < vs.length) (hif : i < fs.length), CompatType D vs[i] fs[i])
     (hvs : Values.WeakWellFormed D Δ vs) :
-    (Value.adt T n true none ts vs).WeakWellFormed D Δ := by
+    (Value.adt T n true none ts vs [] none false).WeakWellFormed D Δ := by
   have hargsR : ∀ t ∈ ts, t.WellFormedL D Δ.toBC := fun t ht => (hargs t ht).toL
   have hh : (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) ts).WellFormedL D Δ.toBC :=
     BC.Ty.WellFormedL.adt_iff.mpr ⟨⟨Td, hd, by simpa using ha, ht⟩, hargsR⟩
@@ -358,10 +366,10 @@ private theorem weak_cons {D : BC.DeclCtx} {Δ : TyVarCtx}
       ts).WellFormedL D Δ.toBC :=
     BC.Ty.WellFormedL.adt_iff.mpr ⟨⟨Td, hd, by simp, ht⟩, hargsR⟩
   have hcl : ∀ t ∈ ts, t.Closed := fun t h => (hargs t h).closed
-  refine ⟨⟨Td, hd, by simp, by simp, ht.symm, hn, ?_⟩, hvs, hargs⟩
+  refine ⟨⟨Td, hd, by simp, by simp, ht.symm, hn, fun _ => ⟨rfl, rfl, rfl⟩, ?_⟩, hvs, hargs⟩
   dsimp only
   intro fs' he'
-  simp only [Option.getD_none] at he'
+  simp only [Option.map_none, Option.getD_none] at he'
   have hlenf : fs.length = fs'.length := by
     rw [← he, ← he']
     simp only [BC.TypeDecl.fieldTypes, List.length_map]
@@ -453,7 +461,7 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         operand_sequence_preserves henvs hvalues h₀
           (fun i hi hcur => ⟨ih i hi hcur, (hsteps i hi).closed_preserves hcur.2⟩)
       rw [hend] at hstack
-      have hagg : (Value.adt T n true none τs vs).WeakWellFormed D Δ :=
+      have hagg : (Value.adt T n true none τs vs [] none false).WeakWellFormed D Δ :=
         weak_cons hs.1.declsWf hd hn (by simp [BC.TypeDecl.emptyLftArgs]) hτ hargs heq hlen (fun i hi hi' => hf i hi)
           (Values.WeakWellFormed.of_mem (fun v hv => hstack.1.held hv))
       apply hstack.1.pack hagg rfl rfl
@@ -507,7 +515,7 @@ theorem OperandPreservation.evalOp_preserves {D : BC.DeclCtx} {Δ : TyVarCtx}
         (fun i hi hcur => ⟨ih i hi hcur.1 hcur.2,
           ((hsteps i hi).weak_preserves hcur.2).1⟩)
       rw [hend] at hstack
-      exact hstack.1.cons hd hn (by simp [BC.TypeDecl.emptyLftArgs])
+      exact hstack.1.cons (αs := T_d.emptyLftArgs) hd hn (by simp [BC.TypeDecl.emptyLftArgs])
         hτ hargs hlen hfields
 
 end BorrowCheck.LLBCA

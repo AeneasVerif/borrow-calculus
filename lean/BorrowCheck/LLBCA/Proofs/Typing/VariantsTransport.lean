@@ -563,7 +563,7 @@ theorem Subtype.cons_to_variants {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
         ((Λ ∪ (Value.tuple (vs.take k ++ vs.drop (k + 1))).loanSet) ∪
           (Value.tuple (vs'.take k)).loanSet)
         vs[k] vs'[k]) :
-    Subtype D Δ Γ Α Λ (.adt T n true none τs vs) (.variants T n τs' vs' W) := by
+    Subtype D Δ Γ Α Λ (.adt T n true none τs vs [] none false) (.variants T n τs' vs' W) := by
   obtain ⟨-, ⟨T_d', hd', -, hlenW', -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hwf'
   obtain rfl := hd.unique hd'
   rw [List.length_set] at hlenW'
@@ -591,10 +591,11 @@ theorem Subtype.variants_to_cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
         ((Λ ∪ (Value.tuple (vs.take k ++ vs.drop (k + 1))).loanSet) ∪
           (Value.tuple (vs'.take k)).loanSet)
         vs[k] vs'[k]) :
-    Subtype D Δ Γ Α Λ (.variants T n τs vs V) (.adt T n true none τs' vs') :=
+    Subtype D Δ Γ Α Λ (.variants T n τs vs V) (.adt T n true none τs' vs' [] none false) :=
   .transRule
     (.variantsCons rfl rfl hd hn hlenV hlen hf)
-    (.adt rfl rfl (by simp) (by simp) hlenτ hargs (fun _ _ h => nomatch h) rfl
+    (.adt rfl rfl (by simp) (by simp) hlenτ hargs (fun _ _ _ _ h => nomatch h)
+      (fun h => absurd rfl h) rfl rfl (fun h => absurd rfl h) rfl
       (fun _ _ => .refl rfl) (fun h => nomatch h))
 
 /-- Restoring the looked-up variant of a set of variants after overwriting it. -/
@@ -652,5 +653,33 @@ theorem _root_.BorrowCheck.BC.SubtypeM.cons_to_variants_lookup {D : BC.DeclCtx}
   have h := BC.SubtypeM.cons_to_variants_set (Γ := Γ) (Α := Α) (m := m) (υs := υs)
     (V := V.set n none) (x := some υs) (by rw [hset]; exact hwf) hd hn
   rwa [hset] at h
+
+/-- Every set of variants of `v` whose actual constructor has an entry has a well-formed BC view,
+    with any entry at the actual constructor (proof-only, round m637A; given by well-formedness). -/
+def Value.VariantsWf (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (v : Value) : Prop :=
+  ∀ Q T n τs vs V, Read v Q (.variants T n τs vs V) → n < V.length →
+    ∃ x, (BC.Ty.variants T τs (V.set n x)).WellFormed D Δ
+
+theorem Value.VariantsWf.child {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {v c : Value} {e : PathElem}
+    (h : v.VariantsWf D Δ) (hc : v.childAt e = some c) : c.VariantsWf D Δ :=
+  fun Q _ _ _ _ _ hr hn => h (e :: Q) _ _ _ _ _ (Read.cons_iff.mpr ⟨c, hc, hr⟩) hn
+
+theorem Value.VariantsWf.read {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {v c : Value} {P : PathElems}
+    (h : v.VariantsWf D Δ) (hr : Read v P c) : c.VariantsWf D Δ :=
+  fun Q _ _ _ _ _ hq hn => h (P ++ Q) _ _ _ _ _ (hr.append hq) hn
+
+/-- `Value.VariantsWf.child`, the edge given by a read through it. -/
+theorem Value.VariantsWf.step {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {v c out : Value}
+    {e : PathElem} {P : PathElems} (h : v.VariantsWf D Δ) (_ : Read v (e :: P) out)
+    (hc : v.childAt e = some c) : c.VariantsWf D Δ :=
+  h.child hc
+
+/-- Weak well-formedness gives it. -/
+theorem Value.VariantsWf.of_weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
+    (h : v.WeakWellFormed D Δ) : v.VariantsWf D Δ.toBC := by
+  intro Q T n τs vs V hr _
+  have hw := h.read hr
+  obtain ⟨-, ⟨T_d, -, -, hwf, -⟩, -⟩ := hw
+  exact ⟨_, hwf⟩
 
 end BorrowCheck.LLBCA

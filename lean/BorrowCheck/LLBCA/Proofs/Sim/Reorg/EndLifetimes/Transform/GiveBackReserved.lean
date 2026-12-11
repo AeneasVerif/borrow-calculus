@@ -56,7 +56,7 @@ private theorem Write.reserved_origin {source target new : Value} {P : PathElems
       simp only [Value.reservedDescriptor, Option.some.injEq] at hd
       subst d
       exact ⟨_, rfl, rfl, rfl⟩
-  | var hv hp ho hi | derefBox hv hp ho hi | derefMutBorrow hv hp ho hi
+  | var hv hp ho hi | derefBox hv hp ho hi | derefMutBorrow hv hp ho hi | pinnedMutBorrow hv hp ho hi
   | cyclicMutBorrow hv hp ho hi
   | virtualMutLoan hv hp ho hi | fakeMutLoan hv hp ho hi | shrLoan hv hp ho hi
   | activatedResLoan hv hp ho hi | activatedResBorrow hv hp ho hi | bot hv hp ho hi | deadMutBorrow hv hp ho hi | deadShrBorrow hv hp ho hi

@@ -36,7 +36,7 @@ private theorem singletonEnv.allValid
   intro p hp
   simp [singletonEnv, Env.consAnon] at hp
   subst p
-  exact h
+  exact Value.AllValidLifetimes.hctx_iff.mpr <| h.monoLive fun _ ha => BC.LftCtx.live_extend_nil ha
 
 private theorem singletonEnv.allNoHard
     {Γ : BC.LftCtx} {v : Value}
@@ -131,6 +131,11 @@ private theorem DirectSimpleEnd.singleton_inv
       obtain ⟨v', hw, hΩ⟩ := hwrite.singleton_inv
       exact ⟨v', .step hr hw (fun hread hwrite => by
         exact .deadMutBorrow hread hmem hwrite), hΩ⟩
+  | pinnedMutBorrowReset hread hmem hwrite =>
+      obtain ⟨hpos, hr⟩ := hread.singleton_inv
+      obtain ⟨v', hw, hΩ⟩ := hwrite.singleton_inv
+      exact ⟨v', .step hr hw (fun hread hwrite => by
+        exact .pinnedMutBorrowReset hread hmem hwrite), hΩ⟩
   | deadShrBorrow hread hmem hwrite =>
       obtain ⟨hpos, hr⟩ := hread.singleton_inv
       obtain ⟨v', hw, hΩ⟩ := hwrite.singleton_inv
@@ -168,16 +173,16 @@ private theorem DirectSimpleEnd.singleton_inv
         exact .cyclicMutLoan hread hmem hdead hwrite), hΩ⟩
 
 theorem Value.simpleEndRun
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {v : Value}
+    {Γ Ξ : BC.LftCtx} {v : Value}
     (hvalid : v.AllValidLifetimes Γ)
-    (hhard : v.NoHardPendingIn (Γ.kill Alpha))
+    (hhard : v.NoHardPendingIn Ξ)
     (hfuture : ∀ {P : PathElems} {w : Value}, Read v P w →
-      w.PendingFutureValid (Γ.kill Alpha)) :
+      w.PendingFutureValid Ξ) :
     ∃ v',
-      SimpleValueEnd (Γ.kill Alpha) v v' ∧
-      v'.AllValidLifetimes Γ ∧
-      v'.NoHardPendingIn (Γ.kill Alpha) ∧
-      v'.noLifetimeFor (Γ.kill Alpha) := by
+      SimpleValueEnd Ξ v v' ∧
+      v'.AllValidLifetimes (Γ.extend v.hidden []) ∧
+      v'.NoHardPendingIn Ξ ∧
+      v'.noLifetimeFor Ξ := by
   obtain ⟨Ω', hsteps, hvalid', hhard', hnone⟩ :=
     Env.simpleEndRun
       (singletonEnv.allValid hvalid)
@@ -187,10 +192,10 @@ theorem Value.simpleEndRun
         obtain ⟨hpos, hi⟩ := hr.singleton_inv
         exact hfuture hi)
   have key : ∀ {Ω'},
-      SimpleReorgEnd (Γ.kill Alpha)
+      SimpleReorgEnd Ξ
         (singletonEnv v) Ω' →
       ∃ v',
-        SimpleValueEnd (Γ.kill Alpha) v v' ∧
+        SimpleValueEnd Ξ v v' ∧
         Ω' = singletonEnv v' := by
     intro Ω' hsteps
     induction hsteps with
@@ -202,17 +207,19 @@ theorem Value.simpleEndRun
         obtain ⟨out, hs, hout⟩ := hlast.singleton_inv
         exact ⟨out, Relation.ReflTransGen.tail hp hs, hout⟩
   obtain ⟨v', hvalueSteps, hΩ'⟩ := key hsteps
+  have hhid : Ω'.hidden = (singletonEnv v).hidden := hsteps.hidden_eq
   subst Ω'
-  have hvValid : v'.AllValidLifetimes Γ := by
-    exact hvalid'
-      (.anon, v')
-      (by simp [singletonEnv, Env.consAnon])
-  have hvHard : v'.NoHardPendingIn (Γ.kill Alpha) := by
+  have hvh : (singletonEnv v).hidden = v.hidden := by
+    simp [singletonEnv, Env.hidden]
+  have hvValid : v'.AllValidLifetimes (Γ.extend v.hidden []) := by
+    have h := hvalid' (.anon, v') (by simp [singletonEnv, Env.consAnon])
+    rwa [Value.AllValidLifetimes.hctx_iff, hhid, hvh] at h
+  have hvHard : v'.NoHardPendingIn Ξ := by
     exact hhard'
       (.anon, v')
       (by simp [singletonEnv, Env.consAnon])
-  have hvNone : v'.noLifetimeFor (Γ.kill Alpha) := by
-    exact hnone
+  have hvNone : v'.noLifetimeFor Ξ := by
+    exact Env.pendingCount_eq_zero_bindings.mp hnone
       (.anon, v')
       (by simp [singletonEnv, Env.consAnon])
   exact ⟨v', hvalueSteps, hvValid, hvHard, hvNone⟩

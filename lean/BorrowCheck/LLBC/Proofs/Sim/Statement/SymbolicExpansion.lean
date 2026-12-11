@@ -62,6 +62,11 @@ theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
       simp only [Value.WeakWellFormed] at hw
       simp only [Value.expandFn]
       exact .mutBorrow rfl (ih hw.2.1) he
+  | pinnedMutBorrow hv hc he ih =>
+      subst hv
+      simp only [Value.WeakWellFormed] at hw
+      simp only [Value.expandFn]
+      exact .pinnedMutBorrow rfl (ih hw.2.2.1) he
   | deadMutBorrowSome hv hc ih =>
       subst hv
       simp only [Value.WeakWellFormed] at hw
@@ -164,7 +169,7 @@ theorem toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
       exact .box rfl (ih hw) he
   | adt hv htypes hvalues ht hc he ih =>
       subst hv
-      rename_i T n cons αs ts ts' vs ws
+      rename_i T n cons αs ts ts' vs ws ηs ζ φ
       simp only [Value.WeakWellFormed] at hw
       simp only [Value.expandFn]
       have hchildren : ∀ k (hk : k < (vs.map (Value.expandFn s b)).length),
@@ -257,33 +262,39 @@ private theorem futures_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     ((hw.2 t₀ ht₀).2.trans (metadata_compat s b t₀ ((hw.2 t₀ ht₀).1).toV).symm)
 
 private theorem adt_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
+    {T : String} {n : Nat} {cons : Bool} {αs αs' : Option LLBCA.AdtHeader}
     {ts ts' : List BC.Ty} {vs ws : List Value}
-    (hD : D.WellFormed) (hw : (Value.adt T n cons αs ts vs).WeakWellFormed D Δ)
+    (hD : D.WellFormed) (hw : (Value.adt T n cons αs ts vs ηs ζ φ).WeakWellFormed D Δ)
+    (hsame : αs'.map Prod.fst = αs.map Prod.fst)
+    (hhdr : ∀ Td, D.HasTypeDecl T Td → ∀ as θ₀, αs' = some (as, θ₀) →
+      (∃ (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Ty),
+        θ₀ = .adt T (αs₀.map BC.LftVar.ofOpt) τs₀ ∧
+        αs₀.length = Td.lifetimes.length ∧ τs₀.length = Td.typeVars.length) ∧
+      BC.Ty.WellFormed D Δ.toBC θ₀ ∧ BC.Compat D θ₀ (.adt T (as.map BC.LftVar.ofOpt) ts'))
     (hlen : ts.length = ts'.length)
     (hargs : ∀ i (hi : i < ts.length), BC.Compat D ts[i] ts'[i])
     (hchildren : Values.WeakWellFormed D Δ ws)
     (hcomp : List.Forall₂ (BC.Compat D) (vs.map Value.toBC) (ws.map Value.toBC))
     (hargsW' : ∀ τ ∈ ts', τ.WellFormed D Δ.toBC) :
-    (Value.adt T n cons αs ts' ws).WeakWellFormed D Δ ∧
-      BC.Compat D (Value.adt T n cons αs ts vs).toBC
-        (Value.adt T n cons αs ts' ws).toBC := by
-  obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hargsWf⟩ := hw
-  have hchoose : (αs.getD (List.replicate Td.lifetimes.length none)).length =
+    (Value.adt T n cons αs' ts' ws ηs ζ φ).WeakWellFormed D Δ ∧
+      BC.Compat D (Value.adt T n cons αs ts vs ηs ζ φ).toBC
+        (Value.adt T n cons αs' ts' ws ηs ζ φ).toBC := by
+  obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hcons, hf⟩, hvs, hargsWf⟩ := hw
+  have hchoose : ((αs.map Prod.fst).getD (List.replicate Td.lifetimes.length none)).length =
       Td.lifetimes.length := by
     cases αs with
     | none => simp
-    | some αs => exact hα αs rfl
+    | some αs => exact (hα αs.1 αs.2 rfl).1
   have hheader : BC.Compat D
-      (.adt T (αs.getD (List.replicate Td.lifetimes.length none)) ts)
-      (.adt T (αs.getD (List.replicate Td.lifetimes.length none)) ts') :=
-    .adt (αs := αs.getD (List.replicate Td.lifetimes.length none))
-      (αs' := αs.getD (List.replicate Td.lifetimes.length none))
+      (.adt T ((αs.map Prod.fst).getD (List.replicate Td.lifetimes.length none)) ts)
+      (.adt T ((αs.map Prod.fst).getD (List.replicate Td.lifetimes.length none)) ts') :=
+    .adt (αs := (αs.map Prod.fst).getD (List.replicate Td.lifetimes.length none))
+      (αs' := (αs.map Prod.fst).getD (List.replicate Td.lifetimes.length none))
       (by rw [coeLft_eq_map]) (by rw [coeLft_eq_map]) rfl hlen hargs
   have hheaderSrc : BC.Ty.WellFormedL D Δ.toBC
-      (.adt T (αs.getD (List.replicate Td.lifetimes.length none)) ts) :=
+      (.adt T ((αs.map Prod.fst).getD (List.replicate Td.lifetimes.length none)) ts) :=
     BC.Ty.WellFormedL.adt_iff.mpr ⟨⟨Td, hd, ((length_coe _).trans hchoose).symm, ht.symm⟩, (fun _x _hx => (hargsWf _x _hx).toL)⟩
-  have hheaderC : (BC.Ty.adt T (αs.getD (List.replicate Td.lifetimes.length none)) ts).Closed := by
+  have hheaderC : (BC.Ty.adt T ((αs.map Prod.fst).getD (List.replicate Td.lifetimes.length none)) ts).Closed := by
     refine ⟨fun α hα => ?_, BC.Tys.LC_iff.mpr fun τ hτ => (hargsWf τ hτ).closed⟩
     rw [coeLft_eq_map] at hα
     obtain ⟨a, -, rfl⟩ := List.mem_map.mp hα
@@ -292,31 +303,47 @@ private theorem adt_weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hshapes : ts.map BC.Ty.shape = ts'.map BC.Ty.shape := by
     have hs := hheader.toShape
     simpa only [BC.Ty.shape, BC.Shape.adt.injEq, true_and] using hs
-  have hnew : (Value.adt T n cons αs ts' ws).WeakWellFormed D Δ := by
-    refine ⟨⟨Td, hd, hshape, hα, hlen.symm.trans ht, hn, ?_⟩, hchildren, hargsW'⟩
+  have hshape' : cons = true ↔ αs' = none := by
+    rw [← Option.map_eq_none_iff (f := Prod.fst), hsame, Option.map_eq_none_iff]
+    exact hshape
+  have hα' : ∀ as θ₀, αs' = some (as, θ₀) → as.length = Td.lifetimes.length ∧
+      (∃ (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Ty),
+        θ₀ = .adt T (αs₀.map BC.LftVar.ofOpt) τs₀ ∧
+        αs₀.length = Td.lifetimes.length ∧ τs₀.length = Td.typeVars.length) ∧
+      BC.Ty.WellFormed D Δ.toBC θ₀ ∧ BC.Compat D θ₀ (.adt T (as.map BC.LftVar.ofOpt) ts') := by
+    intro as θ₀ he
+    have h₁ : αs.map Prod.fst = some as := by rw [← hsame, he]; rfl
+    obtain ⟨⟨as', θ'⟩, hαs, has⟩ := Option.map_eq_some_iff.mp h₁
+    subst has
+    exact ⟨(hα as' θ' hαs).1, hhdr Td hd as' θ₀ he⟩
+  have hnew : (Value.adt T n cons αs' ts' ws ηs ζ φ).WeakWellFormed D Δ := by
+    refine ⟨⟨Td, hd, hshape', hα', hlen.symm.trans ht, hn, hcons, ?_⟩, hchildren, hargsW'⟩
     dsimp only
+    rw [hsame]
     intro fields he
     subst fields
     obtain ⟨hlenf, hf⟩ := hf _ rfl
     have hlenf' :
-        (Td.fieldTypes n (αs.getD (List.replicate Td.lifetimes.length none)) ts).length =
-        (Td.fieldTypes n (αs.getD (List.replicate Td.lifetimes.length none)) ts').length := by
+        (Td.fieldTypes n ((αs.map Prod.fst).getD (List.replicate Td.lifetimes.length none)) ts).length =
+        (Td.fieldTypes n ((αs.map Prod.fst).getD (List.replicate Td.lifetimes.length none)) ts').length := by
       simp [BC.TypeDecl.fieldTypes]
     have hlenv : vs.length = ws.length := by simpa using hcomp.length_eq
     refine ⟨by omega, ?_⟩
     intro i hi hif
     have hiv : i < vs.length := by omega
     have hif' : i < (Td.fieldTypes n
-        (αs.getD (List.replicate Td.lifetimes.length none)) ts).length := by omega
+        ((αs.map Prod.fst).getD (List.replicate Td.lifetimes.length none)) ts).length := by omega
     have hfield := BC.TypeDecl.fieldTypes_compatRec hD hd
       (by rw [← coeLft_eq_map]; exact hheaderSrc) (by rw [← coeLft_eq_map]; exact hheaderWf)
       hshapes (fun τ hτ => (hargsWf τ hτ).closed) (fun τ hτ => (hargsW' τ hτ).closed) i hif' hif
     have hchild := hcomp.get (by simpa using hiv) (by simpa using hi)
     simp only [List.get_eq_getElem, List.getElem_map] at hchild
     exact hchild.symm.trans ((hf i hiv hif').trans hfield)
-  have hold : (Value.adt T n cons αs ts vs).WeakWellFormed D Δ :=
-    ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hargsWf⟩
-  exact ⟨hnew, (repr_adt_fold hd hold).trans (hheader.trans (repr_adt_fold hd hnew).symm)⟩
+  have hold : (Value.adt T n cons αs ts vs ηs ζ φ).WeakWellFormed D Δ :=
+    ⟨⟨Td, hd, hshape, hα, ht, hn, hcons, hf⟩, hvs, hargsWf⟩
+  refine ⟨hnew, (repr_adt_fold hd hold).trans (hheader.trans ?_)⟩
+  rw [← hsame]
+  exact (repr_adt_fold hd hnew).symm
 
 mutual
 
@@ -422,6 +449,17 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
         wellFormed_expand hD s b hwc,
         hp.symm.trans (hpp₀.trans hp₀), wellFormed_expand hD s b hwp₀,
         hc₀.symm.trans (hc₀c.trans hc), wellFormed_expand hD s b hwc₀⟩,
+        .mutBorrow rfl rfl hp hc⟩
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 tp tc v =>
+      obtain ⟨hpc, hvc, hwv, hwp, hwc, hpp₀, hwp₀⟩ := hw
+      have hp := (metadata_compat s b tp hwp.toV).symm
+      have hc := (metadata_compat s b tc hwc.toV).symm
+      have hp₀ := (metadata_compat s b τ_p_0 hwp₀.toV).symm
+      obtain ⟨hnew, hchild⟩ := weak_compat hD s b v hwv
+      simp only [Value.expandFn, Value.toBC]
+      exact ⟨⟨hp.symm.trans (hpc.trans hc), hchild.symm.trans (hvc.trans hc),
+        hnew, wellFormed_expand hD s b hwp, wellFormed_expand hD s b hwc,
+        hp.symm.trans (hpp₀.trans hp₀), wellFormed_expand hD s b hwp₀⟩,
         .mutBorrow rfl rfl hp hc⟩
   | virtualMutLoan α₀ α v tf ts =>
       obtain ⟨hnew, hchild⟩ := weak_compat hD s b v hw.1
@@ -575,7 +613,23 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       cases cons with
       | false =>
           simp only [Bool.false_eq_true, ↓reduceIte]
-          refine adt_weak_compat hD hw (List.length_map ..).symm ?_ hnew hcomp ?_
+          refine adt_weak_compat hD hw (by rw [Option.map_map]; rfl) ?_
+            (List.length_map ..).symm ?_ hnew hcomp ?_
+          · intro Td hTd as θ he
+            cases αs with
+            | none => cases he
+            | some h =>
+                obtain ⟨as', θ'⟩ := h
+                simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at he
+                obtain ⟨rfl, rfl⟩ := he
+                obtain ⟨Td', hd', -, hα, -⟩ := hw.1
+                cases hTd.unique hd'
+                obtain ⟨-, ⟨αs₀, τs₀, rfl, h₁, h₂⟩, hwθ, hcθ⟩ := hα _ θ' rfl
+                refine ⟨⟨αs₀, τs₀.map (BC.Ty.expandFn s b), by simp only [BC.Ty.expandFn],
+                  h₁, by simpa using h₂⟩, wellFormed_expand hD s b hwθ, ?_⟩
+                exact (metadata_compat s b _ hwθ.toV).trans
+                  (adtHeader_compat_args hcθ rfl (by simp) fun j hj => by
+                    simpa using (metadata_compat s b _ (hw.2.2 _ (List.getElem_mem hj)).toV).symm)
           · intro i hi
             simp only [List.getElem_map]
             exact (metadata_compat s b _ (((hw.2.2 _ (List.getElem_mem hi)))).toV).symm
@@ -584,7 +638,10 @@ theorem weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
             exact wellFormed_expand hD s b (hw.2.2 τ₀ h₀)
       | true =>
           simp only [↓reduceIte]
-          exact adt_weak_compat hD hw rfl (fun _ _ => .refl) hnew hcomp hw.2.2
+          exact adt_weak_compat hD hw rfl (fun _ _ _ _ he => by
+            have hnone := hw.1.choose_spec.2.1.mp rfl
+            rw [hnone] at he
+            cases he) rfl (fun _ _ => .refl) hnew hcomp hw.2.2
   | variants T n ts vs V =>
       have hsrcL : (BC.Ty.variants T ts (V.set n (some (vs.map Value.toBC)))).WellFormedL D
           Δ.toBC := by simpa only [Value.toBC] using hw.toBC
@@ -707,7 +764,7 @@ private theorem selected_inv {s : SymbolicId} {v : Value} (hs : selected s v = t
       subst symbol
       exact ⟨bit, child, τ_i_0, τ, rfl⟩
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
-  | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
+  | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
   | activatedResLoan | cyclicResLoan | box | adt | bot | fnPtr | variants => cases hs
 
@@ -730,7 +787,7 @@ private theorem child_expand {s : SymbolicId} {b : Bool} {v : Value}
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse =>
               simp [Value.expandFn, Value.childAt]
-  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
   | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr
   | variants =>
@@ -744,7 +801,7 @@ private theorem child_size {v child : Value} {e : PathElem}
   cases hr with
   | base he => cases he
   | var hv he hr | derefBox hv he hr | derefMutBorrow hv he hr
-  | cyclicMutBorrow hv he hr
+  | cyclicMutBorrow hv he hr | pinnedMutBorrow hv he hr
   | virtualMutLoan hv he hr | fakeMutLoan hv he hr | bot hv he hr | shrLoan hv he hr
   | deadMutBorrow hv he hr | deadShrBorrow hv he hr
   | activatedResBorrow hv he hr | resLoan hv he hr | activatedResLoan hv he hr
@@ -874,6 +931,10 @@ theorem heads {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       have hc := (weak_compat hD s b v hw.2.2.1).2.toShape
       simp only [Value.expandFn, WeakHeads.loan, WeakHeads.borrow, ← hc]
       trivial
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 tp tc v =>
+      simp only [Value.expandFn, WeakHeads.loan, WeakHeads.borrow,
+        (metadata_compat s b tp hw.2.2.2.1.toV).toShape]
+      trivial
   | resBorrow res ℓ α₀ α τ ts β₀ β tf₀ tf =>
       simp only [Value.expandFn, WeakHeads.loan, WeakHeads.borrow,
         (metadata_compat s b τ hw.2.1.toV).toShape]
@@ -985,7 +1046,7 @@ private theorem cyclicMutLoan_source {s : SymbolicId} {b : Bool} {v : Value}
       cases ov with
       | none => simp [Value.expandFn] at he
       | some v => simp [Value.expandFn] at he
-  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutBorrow | virtualMutLoan
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
   | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr | variants =>
       simp [Value.expandFn] at he
@@ -1007,7 +1068,7 @@ private theorem cyclicResBorrow_source {s : SymbolicId} {b : Bool} {v : Value}
       cases ov with
       | none => simp [Value.expandFn] at he
       | some v => simp [Value.expandFn] at he
-  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
   | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr | variants =>
       simp [Value.expandFn] at he

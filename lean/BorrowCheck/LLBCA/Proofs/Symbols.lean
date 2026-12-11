@@ -81,6 +81,12 @@ theorem Value.toBC_symbolicIds_subset (v : Value) : v.toBC.symbolicIds ⊆ v.sym
     intro u hu
     simp only [Finset.mem_union] at hu ⊢
     tauto
+  case pinnedMutBorrow =>
+    intros
+    simp only [Value.toBC, Value.symbolicIds, BC.Ty.symbolicIds]
+    intro u hu
+    simp only [Finset.mem_union] at hu ⊢
+    tauto
   case virtualMutLoan =>
     intro α₀ α v f ts ih
     simp only [Value.toBC, Value.symbolicIds, BC.Ty.symbolicIds]
@@ -165,14 +171,18 @@ theorem Value.toBC_symbolicIds_subset (v : Value) : v.toBC.symbolicIds ⊆ v.sym
       · exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_union_left _ hp))
       · exact Finset.mem_union_right _ ht
   case adt =>
-    intro T n cons αs ts vs ih
+    intro T n cons αs ts vs ηs ζ φ ih
     cases cons with
     | true => simpa only [Value.toBC, Value.symbolicIds, BC.Ty.symbolicIds, ↓reduceIte, Finset.empty_union] using ih
     | false =>
         cases αs with
-        | none | some αs =>
+        | none =>
             simp only [Value.toBC, Value.symbolicIds, BC.Ty.symbolicIds, Bool.false_eq_true, ↓reduceIte]
-            exact Finset.subset_union_left
+            exact Finset.subset_union_right.trans Finset.subset_union_left
+        | some hd =>
+            obtain ⟨αs, θ₀⟩ := hd
+            simp only [Value.toBC, Value.symbolicIds, BC.Ty.symbolicIds, Bool.false_eq_true, ↓reduceIte]
+            exact Finset.subset_union_right.trans Finset.subset_union_left
   case variants =>
     intro T n τs vs V ih
     simp only [Value.toBC, Value.symbolicIds]

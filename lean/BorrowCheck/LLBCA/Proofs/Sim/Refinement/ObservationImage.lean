@@ -247,10 +247,10 @@ theorem SharedSubtype.preserves_promiseField
       intro Γ _ v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case consAdt =>
-      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih _
+      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hex hf hlen hs ih _
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case adtStruct =>
-      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih _
+      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hex hnτ ht hf hlen hs ih _
       exact promiseFieldBelow_none (by simp only [he₁, promiseField])
   case variants =>
       intro Γ _ v w T td ts ts' V V' σ hv hw hd hlenτ hlt hc hlen hlen' hpres hlens hs hσ hnl
@@ -263,7 +263,7 @@ theorem SharedSubtype.preserves_promiseField
       intro Γ _ v w T td k ts ts' υs υs' V hv hw hd hlen hlenτ hc hlk hnone hlenυ hs ih
       exact promiseFieldBelow_none (by simp only [hw, promiseField])
   case variantsAdt =>
-      intro Γ _ v w T td αs' ts ts' V σ hv hw hd hla hlenτ hlt hc hlen hσ hlens hs ih
+      intro Γ _ v w T td αs' ts ts' V σ hv hw hd hla hlenτ hlt hc hlen hexv hσ hlens hs ih
       exact promiseFieldBelow_none (by simp only [hw, promiseField])
   case mutBorrowDeadRight =>
       intro Γ _ v₀ v₁ α τ_0 τ_p τ_c _ hw hd _ _ _
@@ -414,7 +414,7 @@ theorem Value.no_opaque_observation
     (ho : τ.ObservationHead) (hl : τ.ValidLifetimes Γ) (hlc : τ.Closed)
     (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC τ) :
     match v with
-    | .mutLoan .. | .virtualMutLoan .. | .cyclicMutBorrow ..
+    | .mutLoan .. | .virtualMutLoan .. | .cyclicMutBorrow .. | .pinnedMutBorrow ..
       | .deadMutBorrow .. | .deadShrBorrow .. | .bot ..
       | .resLoan .. | .resBorrow .. | .cyclicResLoan .. => False
     | _ => True := by
@@ -481,6 +481,9 @@ theorem Value.no_opaque_observation
         | none => exact hw.2.1
         | some _ => exact hw.2.1
       exact (hs.observation_source ho hl hlc) (by simpa using hd)
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 p c inner =>
+      simp only [Value.toBC] at hs
+      exact (hs.observation_source ho hl hlc) (by simpa using hw.2.2.2.2.2.2)
   | deadShrBorrow α τ₀ τ inner =>
       simp only [Value.toBC] at hs
       have hd : BC.LftDead Γ α := by

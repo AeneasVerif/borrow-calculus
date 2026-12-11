@@ -1,7 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Observation.CyclicObservation
-public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 @[expose] public section
 
@@ -36,7 +36,7 @@ private theorem SharedSubtypeVT.adt_transparent
       subst hv
       have hn : ¬ BC.LftDead Γ _ := not_dead_of_live_le hal.1 hle
       exact (hn (htgt.mutLoan_inv hs).1).elim
-  | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
+  | lit | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | folded | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | cyclicMutLoan | fakeMutLoan
   | shrLoan | box | botBot | adt | variants | consVariants | variantsAdt | variantsCons | cons | bot
   | mutLoanRight | shrLoanRight | fnPtr
@@ -61,7 +61,7 @@ private theorem SharedSubtypeVT.cml_adt_future
   | cyclicMutLoan hv hm hs =>
       cases hv
       exact ⟨_, hm, (htgt.mutLoan_inv hs).2⟩
-  | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
+  | lit | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | folded | deadMutBorrow
   | shrBorrow | deadShrBorrow
   | mutLoan | virtualMutLoan | fakeMutLoan | virtualMutLoanSkip
   | fakeMutLoanSkip | shrLoan | box | botBot | botEnter | adt | variants | consVariants
@@ -89,7 +89,7 @@ private theorem SharedSubtypeVT.resLoan_not_adt
       exact htgt.not_reservedRoot
         (SharedReservedRoot.resLoan (fun hd => (BC.LftDead.leDead hd hb).not_live hl) hs)
   | var | lit | tuple | box | mutBorrow | deadMutBorrow | shrBorrow
-  | deadShrBorrow | mutLoan | cyclicMutBorrow | cyclicMutLoan
+  | deadShrBorrow | mutLoan | cyclicMutBorrow | pinnedMutBorrow | folded | cyclicMutLoan
   | virtualMutLoan | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan
   | botBot | botEnter | shrLoanLeft | adt | variants | consVariants | variantsAdt | variantsCons
   | cons | resBorrow | cyclicResLoan | cyclicResBorrow
@@ -103,14 +103,14 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hp : PlaceEval Γ Ω pre v P k out π) :
+    (hp : PlaceEval (Env.hctx Γ Ω) Ω pre v P k out π) :
     ∀ {T : String} {T_d : BC.TypeDecl} {c : Nat} {τ_p τ_n : BC.Ty},
       out.ConsLeaf T c →
       P = [] → EnvRead Ω pre v → D.HasTypeDecl T T_d → BC.Ty.MatchTarget T T_d c τ_p τ_n →
-      SharedSubtypeVT D Δ Γ v τ_p →
+      SharedSubtypeVT D Δ (Env.hctx Γ Ω) v τ_p →
       ∃ (tables : List SnapTable) (w : Value),
         Ω.SnapshotTables D Δ Γ tables ∧ EnvRead (Ω.cyclicSnapshots tables) pre w ∧
-        SharedSubtypeVT D Δ Γ w τ_n := by
+        SharedSubtypeVT D Δ (Env.hctx Γ Ω) w τ_n := by
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   induction hp with
@@ -119,7 +119,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       subst hv
       cases hs with
       | var | lit | tuple | box | mutBorrow | deadMutBorrow | shrBorrow
-      | deadShrBorrow | mutLoan | cyclicMutBorrow | cyclicMutLoan
+      | deadShrBorrow | mutLoan | cyclicMutBorrow | pinnedMutBorrow | folded | cyclicMutLoan
       | virtualMutLoan | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan
       | botBot | botEnter | shrLoanLeft | adt | variants | consVariants | variantsAdt | variantsCons
       | cons | resLoan | resBorrow | cyclicResLoan
@@ -132,11 +132,11 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterReservedLoan hv hk hp ih =>
       intro T Td c τ_p τ_n ho hn hr hT htgt hs
       subst hv
-      exact (hs.resLoan_not_adt htgt (hΩ.allLive_of_envRead hr).2.2.1).elim
+      exact (hs.resLoan_not_adt htgt (hΩ.allLive_read_hctx hr).2.2.1).elim
   | enterActivatedResLoan hv hp ih =>
       intro T Td c τ_p τ_n ho hn hr hT htgt hs
       subst hv
-      have hs' := hs.adt_transparent htgt (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent htgt (hΩ.allLive_read_hctx hr) rfl
       obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
         (hr.append (Read.activatedResLoan rfl rfl (.base rfl rfl))) hT htgt hs'
       obtain ⟨f₁, c₁, hroot⟩ := hr.cyclicSnapshots_activatedResLoan tables
@@ -146,7 +146,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterActivatedResBorrow hv hp ih =>
       intro T Td c τ_p τ_n ho hn hr hT htgt hs
       subst hv
-      have hs' := hs.adt_transparent htgt (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent htgt (hΩ.allLive_read_hctx hr) rfl
       obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
         (hr.append (Read.activatedResBorrow rfl rfl (.base rfl rfl))) hT htgt hs'
       obtain ⟨p₁, c₁, hroot⟩ := hr.cyclicSnapshots_activatedResBorrow tables
@@ -160,10 +160,12 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | base hP hout =>
       intro T T_d c τ_p τ_n ho hn hr hT htgt hs
       subst_vars
-      exact ⟨[], _, .nil rfl, hr, hs.leaf_target hT htgt ho⟩
+      have hw := Env.wellFormed_read_at hΩ.bindingsWf hr hΩ.declsWf
+      exact ⟨[], _, .nil rfl, hr, hs.leaf_target hT htgt ho hΩ.declsWf hw⟩
   | derefBox hv hP hp ih
   | derefMutBorrow hv hP hk hp ih
   | derefMutBorrowDerefCapa hv hP hk hle hp ih
+  | derefPinnedMutBorrow hv hP hk hp ih
   | fieldTuple hv hget hP hp ih
   | fieldAdt hv hget hP hp ih =>
       intro T T_d c τ_p τ_n ho hn hr hT htgt hs
@@ -179,7 +181,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterVirtualBottom hv hp ih =>
       intro T T_d c τ_p τ_n ho hn hr hT htgt hs
       subst hv
-      have hs' := hs.adt_transparent htgt (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent htgt (hΩ.allLive_read_hctx hr) rfl
       obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
         (hr.append (Read.bot rfl rfl (.base rfl rfl))) hT htgt hs'
       obtain ⟨c₁, hroot⟩ := hr.cyclicSnapshots_bot tables
@@ -189,7 +191,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterDeadMutBorrow hv hp ih =>
       intro T T_d c τ_p τ_n ho hn hr hT htgt hs
       subst hv
-      have hs' := hs.adt_transparent htgt (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent htgt (hΩ.allLive_read_hctx hr) rfl
       obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
         (hr.append (Read.deadMutBorrow rfl rfl (.base rfl rfl))) hT htgt hs'
       obtain ⟨c₁, hroot⟩ := hr.cyclicSnapshots_deadMutBorrow tables
@@ -199,7 +201,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterDeadShrBorrow hv hp ih =>
       intro T T_d c τ_p τ_n ho hn hr hT htgt hs
       subst hv
-      have hs' := hs.adt_transparent htgt (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent htgt (hΩ.allLive_read_hctx hr) rfl
       obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
         (hr.append (Read.deadShrBorrow rfl rfl (.base rfl rfl))) hT htgt hs'
       obtain ⟨c₁, hroot⟩ := hr.cyclicSnapshots_deadShrBorrow tables
@@ -209,7 +211,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterVirtualMutLoan hv hk hp ih =>
       intro T T_d c τ_p τ_n ho hn hr hT htgt hs
       subst hv
-      have hs' := hs.adt_transparent htgt (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent htgt (hΩ.allLive_read_hctx hr) rfl
       obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
         (hr.append (Read.virtualMutLoan rfl rfl (.base rfl rfl))) hT htgt hs'
       obtain ⟨c₁, τs₁, hroot⟩ := hr.cyclicSnapshots_virtualMutLoan tables
@@ -219,7 +221,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterSharedLoan hv hk hp ih =>
       intro T T_d c τ_p τ_n ho hn hr hT htgt hs
       subst hv
-      have hs' := hs.adt_transparent htgt (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent htgt (hΩ.allLive_read_hctx hr) rfl
       obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
         (hr.append (Read.shrLoan rfl rfl (.base rfl rfl))) hT htgt hs'
       obtain ⟨vis₁, c₁, hroot, -⟩ := hr.cyclicSnapshots_shrLoan tables
@@ -229,7 +231,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterFakeMutLoan hv hp ih =>
       intro T T_d c τ_p τ_n ho hn hr hT htgt hs
       subst hv
-      have hs' := hs.adt_transparent htgt (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent htgt (hΩ.allLive_read_hctx hr) rfl
       obtain ⟨tables, w, ht, hw, hobs⟩ := ih ho hn
         (hr.append (Read.fakeMutLoan rfl rfl (.base rfl rfl))) hT htgt hs'
       obtain ⟨c₁, hroot⟩ := hr.cyclicSnapshots_fakeMutLoan tables
@@ -243,7 +245,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       obtain ⟨τ_view, hm, hview⟩ := hs.cml_adt_future htgt
       have hchild := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hcw := Env.wellFormed_read_at hΩ.bindingsWf hchild hΩ.declsWf
-      have hbase := hΩ.toWellFormed.cml_payload_view hr hborrow hm
+      have hbase := hΩ.toWellFormed.cml_payload_viewH hr hborrow hm
       have hsource := BC.SubtypeM.trans hbase hview
       subst P
       obtain ⟨tables, w, ht, hw, hobs, href, hi, hbc⟩ :=
@@ -268,19 +270,20 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
 /-- Finite shared-view constructor preparation, including live-current cyclic
     loans. Only the retained-payload recursive call uses a BC-image premise;
     the starting value needs genuine SharedSubtypeVT support, not image
-    equality. The original constructor index is fixed throughout. -/
+    equality. The original constructor index is fixed throughout; at a folded ADT target it
+    has no existential lifetimes. Place evaluation and the shared views run in `Γ ∪ {hidden(Ω), ∅}`. -/
 theorem PlaceEval.snapshot_shared_constructor_target
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {τ_p τ_n : BC.Ty} {out : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hp : PlaceEval Γ Ω pre v [] k out π) (hleaf : out.ConsLeaf T c)
+    (hp : PlaceEval (Env.hctx Γ Ω) Ω pre v [] k out π) (hleaf : out.ConsLeaf T c)
     (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d)
     (htgt : BC.Ty.MatchTarget T T_d c τ_p τ_n)
-    (hs : SharedSubtypeVT D Δ Γ v τ_p) :
+    (hs : SharedSubtypeVT D Δ (Env.hctx Γ Ω) v τ_p) :
     ∃ (tables : List SnapTable) (w : Value),
       Ω.SnapshotTables D Δ Γ tables ∧ EnvRead (Ω.cyclicSnapshots tables) pre w ∧
-      SharedSubtypeVT D Δ Γ w τ_n ∧
+      SharedSubtypeVT D Δ (Env.hctx Γ Ω) w τ_n ∧
       Refine D Δ Γ Ω (Ω.cyclicSnapshots tables) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshots tables) ∧
       (Ω.cyclicSnapshots tables).toBC = Ω.toBC := by
@@ -296,16 +299,17 @@ theorem PlaceEval.snapshot_shared_constructor
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {αs' : List (Option Lifetime)}
     {τs' : List BC.Ty} {out : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hp : PlaceEval Γ Ω pre v [] k out π) (hleaf : out.ConsLeaf T c)
-    (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d)
-    (hs : SharedSubtypeVT D Δ Γ v (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
+    (hp : PlaceEval (Env.hctx Γ Ω) Ω pre v [] k out π) (hleaf : out.ConsLeaf T c)
+    (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d) (hex : T_d.ctorExists c = [])
+    (hs : SharedSubtypeVT D Δ (Env.hctx Γ Ω) v (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
     ∃ (tables : List SnapTable) (w : Value),
       Ω.SnapshotTables D Δ Γ tables ∧ EnvRead (Ω.cyclicSnapshots tables) pre w ∧
-      SharedSubtypeVT D Δ Γ w (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
+      SharedSubtypeVT D Δ (Env.hctx Γ Ω) w
+        (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
       Refine D Δ Γ Ω (Ω.cyclicSnapshots tables) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshots tables) ∧
       (Ω.cyclicSnapshots tables).toBC = Ω.toBC :=
-  hp.snapshot_shared_constructor_target hinv hleaf hr hT (Or.inl ⟨αs', τs', rfl, rfl⟩) hs
+  hp.snapshot_shared_constructor_target hinv hleaf hr hT (Or.inl ⟨αs', τs', rfl, rfl, hex⟩) hs
 
 end BorrowCheck.LLBCA
 

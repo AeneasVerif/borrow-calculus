@@ -13,6 +13,7 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
     {Ω Ω' : Env} {changed : Nat}
     {binder : Binder} {source target : Value}
     (hwf : Env.WellFormed D Δ (Γ.kill Alpha) Ω true)
+    (hcl : BC.Ctx.Le (Env.hctx (Γ.kill Alpha) Ω) (Γ.kill Alpha))
     (hnosb : Ω.NoHardShrBorrow (Γ.kill Alpha))
     (htransform : Env.RootEndTransform D Δ
       (Γ.kill Alpha) Ω Ω'
@@ -27,13 +28,7 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
     ∃ out' π',
       PlaceEval (Γ.kill Alpha) Ω'
         pre' v P capa out' π' ∧
-      (∀ {Α₀ : BC.LftSet},
-        out.WellFormed D Δ (Γ.kill Alpha) Α₀ true →
-        (∃ Α' : BC.LftSet,
-          out'.WellFormed D Δ (Γ.kill Alpha) Α' true) ∧
-        ∀ {τ : BC.Ty},
-          SharedSubtypeVT D Δ (Γ.kill Alpha) out τ →
-          SharedSubtypeVT D Δ (Γ.kill Alpha) out' τ) := by
+      Value.PlaceKept D Δ (Γ.kill Alpha) out out' := by
   induction hpe generalizing ρ pre' with
   | ifThenElse hv hi ih =>
       subst hv
@@ -63,13 +58,10 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))) hcap (π_l ++ [PathElem.loan])
       obtain ⟨out', π', he, ht₁⟩ := hcur.placeEval hmid hcap
       refine ⟨out', π', .cyclicResBorrow hv hp hk hl' he, ?_⟩
-      intro Α hw
-      obtain ⟨⟨Α_m, hw_m⟩, hs₀⟩ := ht₀ hw
-      obtain ⟨hw_out, hs₁⟩ := ht₁ hw_m
-      exact ⟨hw_out, fun hs => hs₁ (hs₀ hs)⟩
+      exact ht₀.trans ht₁
   | base hP hout =>
       exact ⟨_, pre', .base hP hout,
-        fun hwf => ⟨⟨_, hwf⟩, fun hview => hview⟩⟩
+        Value.PlaceKept.refl _⟩
   | derefBox hv hP hinner ih =>
       subst hv
       have hroot' := hroot.append
@@ -85,6 +77,13 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         ih hroot' hcap (pre' ++ [PathElem.deref])
       exact ⟨out', π',
         .derefMutBorrow rfl hP hallow hpe', hview⟩
+  | derefPinnedMutBorrow hv hP hk hinner ih =>
+      subst hv
+      have hroot' := hroot.append
+        (Read.pinnedMutBorrow rfl rfl (Read.base rfl rfl))
+      obtain ⟨out', π', hpe', hview⟩ :=
+        ih hroot' hcap (pre' ++ [PathElem.deref])
+      exact ⟨out', π', .derefPinnedMutBorrow rfl hP hk hpe', hview⟩
   | derefMutBorrowDerefCapa hv hP hk hle hinner ih =>
       subst hv
       have hroot' := hroot.append
@@ -99,7 +98,7 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       hv hloan hallow hinner ih =>
       subst hv
       obtain ⟨π_l, vis_l, β₀, v_l₀, hloan₀, hα₀β₀, -⟩ :=
-        hwf.sbToSl hroot
+        hwf.sbToSl_le hcl hroot
       have hloan₀' : EnvRead Ω π_l
           (.shrLoan vis_l ℓ β₀ v_l₀) := hloan₀
       have hloanPath : π_out = π_l :=
@@ -127,11 +126,7 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         hloanPlace hmid hcap
       exact ⟨out', π',
         .derefShrBorrow rfl hloan' hallow hout,
-        fun hwfOut => by
-          obtain ⟨⟨Α_m, hwfMid⟩, hviews₀⟩ := hview₀ hwfOut
-          obtain ⟨hwfOut', hviews₁⟩ := hview₁ hwfMid
-          exact ⟨hwfOut', fun hview =>
-            hviews₁ (hviews₀ hview)⟩⟩
+        hview₀.trans hview₁⟩
   | enterSharedLoan hv hk hinner ih =>
       subst hv
       have hroot' := hroot.append
@@ -176,11 +171,7 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       obtain ⟨out', π', hout, hview₁⟩ :=
         hvalueTransform.placeEval hmid hcap
       exact ⟨out', π', .cyclicMutLoan rfl hborrow' hout,
-        fun hwfOut => by
-          obtain ⟨⟨Α_m, hwfMid⟩, hviews₀⟩ := hview₀ hwfOut
-          obtain ⟨hwfOut', hviews₁⟩ := hview₁ hwfMid
-          exact ⟨hwfOut', fun hview =>
-            hviews₁ (hviews₀ hview)⟩⟩
+        hview₀.trans hview₁⟩
   | enterVirtualBottom hv hinner ih =>
       subst hv
       have hroot' := hroot.append
@@ -245,6 +236,7 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
       (Γ.kill Alpha) Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ (Γ.kill Alpha) Ω true)
+    (hcl : BC.Ctx.Le (Env.hctx (Γ.kill Alpha) Ω) (Γ.kill Alpha))
     (hnosb : Ω.NoHardShrBorrow (Γ.kill Alpha)) :
     ∀ {π_b' : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {τ₀ : BC.Ty}
@@ -260,7 +252,7 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
   obtain ⟨π_b, α, τ, hborrow, -, -, -, -⟩ :=
     h.sharedBorrowOrigin hborrow'
   obtain ⟨π_l, vis_l, β, v_l, hloan, hα₀β, hshared⟩ :=
-    hwf.sbToSl hborrow
+    hwf.sbToSl_le hcl hborrow
   have hα₀Live :
       BC.LftLive (Γ.kill Alpha) α₀ :=
     hnosb hborrow
@@ -289,30 +281,36 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     (hsymbols : ∀ {π s vis lv}, EnvRead Ω' π (.lit (some (s, vis)) lv) →
       ∃ ρ vis₀ lv₀, EnvRead Ω ρ (.lit (some (s, vis₀)) lv₀) ∧ lv.lit = lv₀.lit)
     (hconditionals : ∀ {π s b v τ_i_0 τ}, EnvRead Ω' π (.ifThenElse s b v τ_i_0 τ) →
-      ∃ ρ v₀ τ₀_i_0 τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀_i_0 τ₀)) :
+      ∃ ρ v₀ τ₀_i_0 τ₀, EnvRead Ω ρ (.ifThenElse s b v₀ τ₀_i_0 τ₀))
+    (hcl : Env.hctx (Γ.kill Alpha) Ω = Γ.kill Alpha)
+    (hcl' : Env.hctx (Γ.kill Alpha) Ω' = Γ.kill Alpha) :
     Env.WellFormed D Δ (Γ.kill Alpha) Ω' true := by
+  have hle : BC.Ctx.Le (Env.hctx (Γ.kill Alpha) Ω) (Γ.kill Alpha) := by
+    rw [hcl]
+    exact BC.Ctx.Le.refl _
   refine {
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
     bindingsWf := ?_
-    mlToMb := h.mlToMb hwf
-    mbToMl := h.mbToMl hwf
-    cmlToCmb := h.cmlToCmb hwf
-    cmbToCml := h.cmbToCml hwf
-    rlToRb := h.rlToRb hwf
-    rbToRl := h.rbToRl hwf
-    crlToCrb := h.crlToCrb hwf
-    crbToCrl := h.crbToCrl hwf
+    mlToMbH := by simp only [hcl']; exact h.mlToMb hwf hle
+    mbToMlH := by simp only [hcl']; exact h.mbToMl hwf hle
+    cmlToCmbH := by simp only [hcl']; exact h.cmlToCmb hwf hle
+    cmbToCmlH := by simp only [hcl']; exact h.cmbToCml hwf hle
+    rlToRbH := by simp only [hcl']; exact h.rlToRb hwf hle
+    rbToRlH := by simp only [hcl']; exact h.rbToRl hwf hle
+    crlToCrbH := by simp only [hcl']; exact h.crlToCrb hwf hle
+    crbToCrlH := by simp only [hcl']; exact h.crbToCrl hwf hle
     loanUnique := h.loanUnique hwf
     borrowUnique := h.borrowUnique hwf
-    sbToSl := h.sbToSl hwf hnosb
+    sbToSlH := by simp only [hcl']; exact h.sbToSl hwf hle hnosb
     symbolicAgreement := ?_
     symbolicConditionalAgreement := ?_
     conditionalAgreement := ?_ }
   · intro p hp
     rw [h.output] at hp
+    simp only [hcl']
     rcases Env.mem_bindings_update Ω changed target p hp with hp | ⟨he, old, hm, hl⟩
-    · exact hwf.bindingsWf p hp
+    · exact hcl ▸ hwf.bindingsWf p hp
     · rw [he]
       exact h.transform.targetWf
   · intro π π' s vis vis' lv lv' hr hr'

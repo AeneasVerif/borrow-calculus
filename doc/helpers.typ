@@ -110,6 +110,8 @@
 #let jexpand(s, b, t, t2) = $#t2 = #pexpand(s, b, t)$
 // The lifetime arguments instantiating every lifetime parameter of a type declaration with ∅.
 #let dlftemptyargs(td) = $#ov($emptyset$)$
+// The instantiation of the existential lifetimes of a constructor with ∅.
+#let dexistsemptyargs(td, n) = $#ov($emptyset$)$
 // The free lifetime denoted by a lifetime of a type: an implicit coercion.
 #let lftfree(a) = a
 #let symbof(t) = $#kw("symbolic_ids") (#t)$
@@ -204,10 +206,15 @@
 
 /// Extension of a lifetime context with opened lifetimes and constraints: Γ ∪ {β⃗, 𝒞}
 #let lextend(g, bs, c) = $#g union {#bs, #c}$
+/// Extending a lifetime context with constraints only, rendered Γ ∪ 𝒞
+#let lextendc(g, c) = $#g union #c$
 
 /// Γ ∪ {γ} ∪ {γ ≤ α | α ∈ Γ.live}: Γ with a fresh live lifetime γ placed below every live
 /// lifetime of Γ (Lean `LftCtx.freshBelow`).
 #let lfreshbelow(g, gam) = $#g union {#gam} union {#gam <= alpha | alpha in #g.#kw("live")}$
+/// `Γ` extended by the fresh lifetimes `x⃗_m` in turn, each below the live lifetimes before it
+/// (Lean `gs.foldl LftCtx.freshBelow Γ`).
+#let lfreshbelows(g, x) = $#g union {#ov($#x _m$)} union {#x _m <= alpha | alpha in (#g).#kw("live") union {#x _(m') | m' < m}}$
 
 /// Replacing ∅ and every free lifetime dead in Γ by γ in τ (bound lifetimes
 /// are unchanged): replace_dead(Γ, γ, τ)
@@ -322,8 +329,26 @@
 
 /// The declared field types of the nth constructor of a type declaration,
 /// instantiated at the given lifetime and type arguments:
-/// T_d.field_types n ⃗α? ⃗τ
-#let dfieldtypes(decl, n, l, t) = $#decl.#kw("field_types") thin #n thin #l thin #t$
+/// T_d.field_types n ⃗α? ⃗τ (and optionally the instantiation ⃗γ? of the existential lifetimes)
+#let dfieldtypes(decl, n, l, t, ..g) = {
+  if g.pos().len() == 0 {
+    $#decl.#kw("field_types") thin #n thin #l thin #t$
+  } else {
+    $#decl.#kw("field_types") thin #n thin #l thin #t thin #(g.pos().at(0))$
+  }
+}
+
+/// Existential lifetimes of a constructor: T_d.C_n.exists (and its l-th element)
+#let dconsexists(decl, n) = $#dcons(decl, n).#kw("exists")$
+#let dconsexistsat(decl, n, l) = $#dcons(decl, n).#kw("exists")#box[$bracket.l #l bracket.r$]$
+/// Free lifetimes of a declared field type at the positions where existential lifetimes are forbidden
+#let prestrictedlfts(t) = $#box[#raw("restricted_lfts")$(#t)$]$
+/// The path π (resp. the projections Π in τ) dereferences no shared borrow and enters no shared loan
+#let pnoshared(o, pi) = $#box[#raw("no_shared")$(#o, #pi)$]$
+/// Fold judgement: 𝒟, Δ, Γ ⊢ τ ↝^fold_γ⃗ τ'
+#let jfold(dctx, delta, g, gs, a, b) = $#dctx, #delta, #g tack.r #a arrow.r.squiggly^#kw("fold")_#gs #b$
+/// Borrow-free path: no_borrow_loan_path(τ, Π)
+#let pnoborrowloanpath(t, pi) = $#box[#raw("no_borrow_loan_path")$(#t, #pi)$]$
 
 /// Boolean disjunction of two `inside` flags.
 #let borelse(a, b) = $#a or #b$
@@ -769,6 +794,9 @@
 // CMB ℓ Α_c α τ_(p,0) τ_p τ_(c,0) τ_c v_c
 #let avcmb(l, aa, a, tp0, tp, tc0, tc, vc) = $#kw("CMB") thin #l thin #aa thin #a thin #tp0 thin #tc0 thin \(#tp | #tc\) thin #vc$
 
+// PMB ℓ α_0 β^? τ_(p,0) τ_p τ_c v_c
+#let avpmb(l, a0, b, tp0, tp, tc, vc) = $#kw("PMB") thin #l thin #a0 thin #b thin #tp0 thin \(#tp | #tc\) thin #vc$
+
 #let avrl(res, l, a0, a, tp, vc, vis, b0, b, tf, ts) = $#kw("RL") thin #res thin #l thin (#a0, #a) thin (#tp | #vc) thin #vis thin (#b0, #b) thin #tf thin #ts$
 
 #let avrb(res, l, a0, a, tp, ts, b0, b, tf0, tf) = $#kw("RB") thin #res thin #l thin (#a0, #a) thin #tp thin #ts thin (#b0, #b) thin #tf0 thin #tf$
@@ -796,7 +824,87 @@
 // DSB α τ_0 τ v^?
 #let avdsb(a, t0, t, v) = $#kw("DSB") thin #a thin #t0 thin #t thin #v$
 
-#let avadt(adt, n, cons, l, t, vs) = $#kw("Adt") thin #adt thin #n thin #cons thin #l thin #t thin #vs$
+/// Adt T n cons α⃗?? τ⃗ υ⃗ η⃗ ζ? φ (η⃗: hidden list, ζ?: fold anchor, φ: folded at forget time)
+#let avadt(adt, n, cons, l, t, vs, hs, k, f) = $#kw("Adt") thin #adt thin #n thin #cons thin #l thin #t thin #vs thin #hs thin #k thin #f$
+/// LLBCα value fold: 𝒟, Δ, Γ ⊢_ζ? v ↝^fold_γ⃗ v'
+#let jfoldv(dctx, delta, g, k, gs, a, b) = $#dctx, #delta, #g tack.r_#k #a arrow.r.squiggly^#kw("fold")_#gs #b$
+/// Hidden lifetimes of a value or an environment: hidden(x)
+#let phidden(x) = $#box[#raw("hidden")$(#x)$]$
+/// Renaming of the lifetimes of an LLBCα environment or value outside layout annotations: ρ · Ω
+#let prename(r, x) = $#r dot #x$
+/// The renaming {η⃗ ↦ γ⃗} of the lifetimes η⃗ to γ⃗
+#let prenamemap(es, gs) = ${#es |-> #gs}$
+/// Well-formed hidden lifetimes: hidden_wf(Γ, Ω)
+#let phiddenwf(g, o) = $#box[#raw("hidden_wf")$(#g, #o)$]$
+#let panchorshidden(v) = $#box[#raw("anchors_hidden")$(#v)$]$
+#let pvacollapse(r, g, o) = $#box[#raw("va_collapse")$(#r, #g, #o)$]$
+#let panchors(x) = $#box[#raw("anchors")$(#x)$]$
+#let preach(o, z) = $#box[#raw("reach")]_(#o) (#z)$
+#let pprot(g, o) = $#box[#raw("prot")$(#g, #o)$]$
+#let pfrz(g, o) = $#box[#raw("frz")$(#g, #o)$]$
+#let pchain(o, a) = $#box[#raw("chain")]_(#o) (#a)$
+#let panchorsacyclic(o) = $#box[#raw("anchors_acyclic")$(#o)$]$
+/// Dead mutable borrows of named bindings and held values have their give-back typing in every
+/// weakening that makes them endable: dead_forms(𝒟, Δ, Γ, H, Ω)
+#let pdeadforms(d, delta, g, h, o) = $#box[#raw("dead_forms")$(#d, #delta, #g, #h, #o)$]$
+/// Dead mutable borrows of persistent anonymous bindings: dead_forms_anon(𝒟, Δ, Γ, H, Ω)
+#let pdeadformsanon(d, delta, g, h, o) = $#box[#raw("dead_forms_anon")$(#d, #delta, #g, #h, #o)$]$
+/// Dead mutable borrows outside the current frame: dead_forms_outer(𝒟, Δ, Γ, Ω)
+#let pdeadformsouter(d, delta, g, o) = $#box[#raw("dead_forms_outer")$(#d, #delta, #g, #o)$]$
+/// Its stored restriction to the hidden, protected, unfrozen initial lifetimes at non-visible
+/// paths: outer_prot_forms(𝒟, Δ, Γ, Ω)
+#let pouterprotforms(d, delta, g, o) = $#box[#raw("outer_prot_forms")$(#d, #delta, #g, #o)$]$
+/// Dead mutable borrows lacking their give-back typing: unfit_frozen(𝒟, Δ, Γ, Ω)
+#let punfitfrozen(d, delta, g, o) = $#box[#raw("unfit_frozen")$(#d, #delta, #g, #o)$]$
+/// Dead mutable borrows in pinned or cyclic mutable-borrow contents: pinned_dead_forms(𝒟, Δ, Γ, Ω)
+#let ppinneddeadforms(d, delta, g, o) = $#box[#raw("pinned_dead_forms")$(#d, #delta, #g, #o)$]$
+/// Fold anchors below the live pinned mutable borrows are dead: pmb_anchors_hidden(Γ, Ω)
+#let ppmbanchorshidden(g, o) = $#box[#raw("pmb_anchors_hidden")$(#g, #o)$]$
+/// Forget-MutableBorrow folds hide a lifetime: phi_fold_exists(Ω)
+#let pphifoldexists(o) = $#box[#raw("phi_fold_exists")$(#o)$]$
+#let lhext(g, o) = $#g^(#o)$
+/// Fold anchors dead in Γ during lifetime ending: anchors_dead(Γ, v)
+#let panchorsdead(g, v) = $#box[#raw("anchors_dead")$(#g, #v)$]$
+/// Fold anchors in container contents dead with the container: anchors_contained(Γ, v)
+#let panchorscontained(g, v) = $#box[#raw("anchors_contained")$(#g, #v)$]$
+/// hidden_wf during Reorg-EndLifetimes: hidden_wf_end(Γ, Α, Ω)
+#let phiddenwfend(g, a, o) = $#box[#raw("hidden_wf_end")$(#g, #a, #o)$]$
+/// Initial lifetimes of the borrows and loans that BC sees: init_lfts(v)
+#let pinitlfts(v) = $#box[#raw("init_lfts")$(#v)$]$
+#let pvariantsvalid(g, v) = $#g tack.r #box[#raw("valid_variants")$(#v)$]$
+/// The hidden initial lifetimes that BC sees are protected: hidden_pinned(Γ, Ω)
+#let phiddenpinned(g, o) = $#box[#raw("hidden_pinned")$(#g, #o)$]$
+/// Links of the pinned mutable borrows: pinned_links(𝒟, Δ, Γ, Ω)
+#let ppinnedlinks(d, dl, g, o) = $#box[#raw("pinned_links")$(#d, #dl, #g, #o)$]$
+/// Kill-steps of the borrows in contents that BC cannot update: frozen_kill_steps(𝒟, Δ, Γ, Ω)
+#let pfrozenkillsteps(d, dl, g, o) = $#box[#raw("frozen_kill_steps")$(#d, #dl, #g, #o)$]$
+/// Kill-steps at the other views of a hidden unprotected initial lifetime: fks_view_hid(𝒟, Δ, Γ, Ω)
+#let pfksviewhid(d, dl, g, o) = $#box[#raw("fks_view_hid")$(#d, #dl, #g, #o)$]$
+#let pvarfrozen(g, o) = $#box[#raw("var_frozen")$(#g, #o)$]$
+/// Hard initial lifetimes of a node: hard_lfts(v)
+#let phardlfts(v) = $#box[#raw("hard_lfts")$(#v)$]$
+/// Forgettable covers of the revealed lifetimes in outer contents: outer_revealed_covered(𝒟, Δ, Γ, Ω)
+#let pouterrevealed(d, dl, g, o) = $#box[#raw("outer_revealed_covered")$(#d, #dl, #g, #o)$]$
+/// Value-guided structural walk of an anchor's type, through type-level loans iff l: struct_at(𝒟, l, v, τ, P, τ')
+#let pstructatd(d, l, v, t, p, u) = $#box[#raw("struct_at")$(#d, #l, #v, #t, #p, #u)$]$
+/// A path below a ⊥ of an anchor's typing: below_bot(𝒟, v, P)
+#let pbelowbot(d, v, p) = $#box[#raw("below_bot")$(#d, #v, #p)$]$
+/// The promise of a mutable borrow covers a path of its content: promise_covers(𝒟, w, τ_p, X)
+#let ppromisecovers(d, w, t, x) = $#box[#raw("promise_covers")$(#d, #w, #t, #x)$]$
+/// A path of a value passes a hiding shape of its BC view in a context: hid_below(𝒟, Γ, v, P)
+#let phidbelow(d, g, v, p) = $#box[#raw("hid_below")$(#d, #g, #v, #p)$]$
+/// Subject borrows have their landing subjects promise-landed (outer frames), or promise-landed or below a hiding shape (current frame): promise_landed(𝒟, Γ, Ω)
+#let ppromiselanded(d, g, o) = $#box[#raw("promise_landed")$(#d, #g, #o)$]$
+/// A mutable borrow wrap-crossable from a folded value above it: wrap_crossable(𝒟, v, S)
+#let pwrapcross(d, v, s) = $#box[#raw("wrap_crossable")$(#d, #v, #s)$]$
+/// P3-X, the exposed tracked borrows of the caller frames are not wrap-crossable: tracked_uncrossable_x(𝒟, L, Φ, Ω)
+#let ptrackedx(d, l, f, o) = $#box[#raw("tracked_uncrossable_x")$(#d, #l, #f, #o)$]$
+/// The held twin of promise_landed: held_promise_landed(𝒟, H, Ω_H)
+#let pheldpromise(d, h, o) = $#box[#raw("held_promise_landed")$(#d, #h, #o)$]$
+/// Hidden and unfrozen outer mutable loans are landed; hidden current-frame ones are landed or below a hiding shape: loans_landed(𝒟, Γ, Ω)
+#let ploanslanded(d, g, o) = $#box[#raw("loans_landed")$(#d, #g, #o)$]$
+/// The hidden loans of the held values are landed or below a hiding shape: held_loans_landed(𝒟, H, Ω_H)
+#let pheldlanded(d, h, o) = $#box[#raw("held_loans_landed")$(#d, #h, #o)$]$
 
 /// LLBCα set of variants: Variants T n ⟨τ⃗⟩ υ⃗ V (actual constructor C_n with field
 /// values υ⃗; V gives the field types of the other variants of the set)
@@ -879,6 +987,39 @@
 
 /// frozen_lifetimes(Γ, x): every lifetime of x is empty or frozen in Γ
 #let pfrozenlfts(g, x) = $#box[#raw("frozen_lifetimes")$(#g, #x)$]$
+
+/// frozen_lifetimes(Γ, X, x): every lifetime of x is empty, frozen in Γ, or in X
+#let pfrozenlftsh(g, xs, x) = $#box[#raw("frozen_lifetimes")$(#g, #xs, #x)$]$
+
+/// outer_frozen(Γ, Ω): the framing invariant
+#let pouterfrozen(g, o) = $#box[#raw("outer_frozen")$(#g, #o)$]$
+
+/// outer_anchor(Γ, Ω): the continuation of outer_frozen through the fake loan of a visible
+/// activated reserved loan of an outer frame
+#let pouteranchor(g, o) = $#box[#raw("outer_anchor")$(#g, #o)$]$
+
+/// mem(Γ, Ω): the member lifetimes, (Γ.live ∪ prot(Γ, Ω)) \ (Γ.frozen ∪ frz(Γ, Ω))
+#let pmemlfts(g, o) = $#box[#raw("mem")$(#g, #o)$]$
+
+/// outer_unexposed(𝒟, Γ, Ω): the continuation of outer_frozen into the folded values of the
+/// frames below the current one (no exposed MB of an outer binding carries a member lifetime)
+#let pouterunexposed(d, g, o) = $#box[#raw("outer_unexposed")$(#d, #g, #o)$]$
+
+/// outer_nf_syn(Γ, Ω): in the frames below the current one, a landing subject of a non-frozen
+/// lifetime is off the folded spine, in activated content or inside a fold hiding it (no ⊥ disjunct)
+#let pouternfsyn(g, o) = $#box[#raw("outer_nf_syn")$(#g, #o)$]$
+
+/// outer_mb_syn(Γ, Ω): in the frames below the current one, a mutable borrow whose initial
+/// lifetime is neither frozen nor frozen-reached is off the folded spine, in activated content or
+/// inside a fold hiding its chain (the borrow twin of outer_nf_syn)
+#let poutermbsyn(g, o) = $#box[#raw("outer_mb_syn")$(#g, #o)$]$
+
+/// rb_hidden_eq(Ω): every reserved borrow of Ω (any binding, any frame, any path) whose initial
+/// reservation lifetime or initial borrow lifetime is hidden has the two equal
+#let prbhiddeneq(o) = $#box[#raw("rb_hidden_eq")$(#o)$]$
+
+/// peel(v): v with every shared-loan and conditional layer removed, at every position
+#let ppeel(v) = $#box[#raw("peel")$(#v)$]$
 
 #let efresh(o, l) = $#l in.not #o$
 
@@ -1078,6 +1219,12 @@
 /// The value contains only concrete, non-optional frozen lifetimes.
 #let pvaluefrozen(gamma, value) = $#box[#raw("frozen_value")] thin (#gamma, #value)$
 
+/// Every inspected lifetime of a BC type is frozen: frozen_type(Γ, τ)
+#let ptypefrozen(gamma, t) = $#box[#raw("frozen_type")] thin (#gamma, #t)$
+
+/// Extension of a lifetime context with live and frozen lifetimes: Γ ∪ {β⃗}^frozen
+#let laddfrozenv(g, bs) = $#g union {#bs}^#kw("frozen")$
+
 #let pvaluewf(dctx, delta, gamma, value) = $#box[#raw("well_formed")] thin (#dctx, #delta, #gamma, #value)$
 
 #let pfrozenctx(gamma) = $#box[#raw("frozen")] thin (#gamma)$
@@ -1124,12 +1271,16 @@
 
 /// lifetimes(x): the lifetimes occurring in a type, a value or an environment
 #let plfts(x) = $#box[#raw("lifetimes")$(#x)$]$
+/// Free lifetimes of a type, ignoring layout annotations: lifetimes_nl(τ)
+#let plftsnl(t) = $#box[#raw("lifetimes_nl")$(#t)$]$
 
 /// wf_fun_decl(𝒟, f_d): f_d is a well-formed function declaration
 #let pwffundecl(dctx, decl) = $#box[#raw("wf_fun_decl")$(#dctx, #decl)$]$
 
 /// Lifetime context inclusion: Γ ≤ Γ'
 #let jlftctxle(g, g2) = $#g <= #g2$
+/// Weakening of a lifetime context: Γ ⊑ Γ'
+#let jlftctxweak(g, g2) = $#g subset.eq.sq #g2$
 
 /// Declaration lookup as a premise: 𝒟[T] = T_d (also 𝒟[f] = f_d).
 /// Used by the *generated* document (it is the `@[typst]` target of

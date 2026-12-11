@@ -1495,7 +1495,7 @@ theorem Ty.FnVars.exists_of_wellFormed {D : DeclCtx} {Δ : TyVarCtx} :
 /-- The well-formed callability conditions of a declared type. -/
 theorem DeclCtx.WellFormed.wfCall {D : DeclCtx} (hD : D.WellFormed) {T : String}
     {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) : T_d.WfCall D :=
-  (hD.typeDecl hd).2.2.2.2.2.2
+  (hD.typeDecl hd).2.2.2.2.2.2.1
 
 /-- A variable of `Ty.fnVars D τ` belongs to a `fn_vars(𝒟, τ)` set, for a well-formed
     `τ`. -/
@@ -1968,7 +1968,7 @@ theorem TypeDecl.fieldTypes_sharedSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
   simp only [TypeDecl.fieldTypes_eq_substDecl, List.getElem_map]
   have hn : n < T_d.constructors.length := by
     by_contra hn
-    have hempty : T_d.ctor n = ⟨none, []⟩ := by
+    have hempty : T_d.ctor n = ⟨none, [], []⟩ := by
       simp only [TypeDecl.ctor,
         List.getElem?_eq_none (show T_d.constructors.length ≤ n by omega),
         Option.getD_none]
@@ -1979,12 +1979,12 @@ theorem TypeDecl.fieldTypes_sharedSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
   have hwff : ((T_d.ctor n).types[k]'hk).WellFormed D T_d.tyVarCtx :=
     hctors.types (TypeDecl.ctor_mem hn) k hk
   have hsh : VarSharedHyp D Δ Γ T_d τs τs' ((T_d.ctor n).types[k]'hk).typeVars :=
-    fun j hj _ => TypeDecl.tyArg_bridgeShared hcons.2.2.2.2.1 hlenτ hτ j hj
+    fun j hj _ => TypeDecl.tyArg_bridgeShared hcons.2.2.2.2.2.1 hlenτ hτ j hj
   exact (hwf.substDeclShared (hcall.field hctors (TypeDecl.ctor_mem hn) (List.getElem_mem hk))
-    hok.shape (TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hα) hsh
-    (SubstWfOkC.of_positional hok hargs hargs' hcons.2.2.2.2.1) hwff
+    hok.shape (TypeDecl.lftArg_bridge hcons.2.2.2.2.1 hlenα hα) hsh
+    (SubstWfOkC.of_positional hok hargs hargs' hcons.2.2.2.2.2.1) hwff
     (Ty.WellFormed.arityOk hwff)
-    (hcons.2.1 _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk))).out_cov
+    (hcons.2.2.1 _ (TypeDecl.ctor_mem hn) _ (List.getElem_mem hk))).out_cov
 
 /-! ### Properties of a declared type -/
 

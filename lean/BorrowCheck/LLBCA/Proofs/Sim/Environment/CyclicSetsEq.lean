@@ -23,6 +23,144 @@ def Env.eraseCyclicSets (Ω : Env) : Env :=
 def Env.CyclicSetsEq (Ω Ω' : Env) : Prop :=
   Ω.eraseCyclicSets = Ω'.eraseCyclicSets
 
+mutual
+theorem Value.hidden_eraseCyclicSets : ∀ (v : Value), v.eraseCyclicSets.hidden = v.hidden
+  | .var _ v => by simp only [Value.eraseCyclicSets, Value.hidden, Value.hidden_eraseCyclicSets v]
+  | .tuple vs => by
+      simp only [Value.eraseCyclicSets, Value.hidden, Values.hidden_eraseCyclicSets vs]
+  | .mutBorrow _ _ _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.hidden, Value.hidden_eraseCyclicSets v]
+  | .pinnedMutBorrow _ _ _ _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.hidden, Value.hidden_eraseCyclicSets v]
+  | .cyclicMutLoan .. => by simp only [Value.eraseCyclicSets, Value.hidden]
+  | .cyclicMutBorrow _ _ _ _ _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.hidden, Value.hidden_eraseCyclicSets v]
+  | .virtualMutLoan _ _ v _ _ => by
+      simp only [Value.eraseCyclicSets, Value.hidden, Value.hidden_eraseCyclicSets v]
+  | .fakeMutLoan _ v => by
+      simp only [Value.eraseCyclicSets, Value.hidden, Value.hidden_eraseCyclicSets v]
+  | .shrLoan _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.hidden, Value.hidden_eraseCyclicSets v]
+  | .activatedResBorrow _ _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.hidden, Value.hidden_eraseCyclicSets v]
+  | .cyclicResBorrow .. => by simp only [Value.eraseCyclicSets, Value.hidden]
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ => by
+      simp only [Value.eraseCyclicSets, Value.hidden, Value.hidden_eraseCyclicSets v]
+  | .activatedResLoan _ _ _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.hidden, Value.hidden_eraseCyclicSets v]
+  | .cyclicResLoan _ _ _ _ _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.hidden, Value.hidden_eraseCyclicSets v]
+  | .box v => by simp only [Value.eraseCyclicSets, Value.hidden, Value.hidden_eraseCyclicSets v]
+  | .adt _ _ _ _ _ vs _ _ _ => by
+      simp only [Value.eraseCyclicSets, Value.hidden, Values.hidden_eraseCyclicSets vs]
+  | .variants _ _ _ vs _ => by
+      simp only [Value.eraseCyclicSets, Value.hidden, Values.hidden_eraseCyclicSets vs]
+  | .bot (some v) _ => by
+      simp only [Value.eraseCyclicSets, Value.hidden, Value.hidden_eraseCyclicSets v]
+  | .deadMutBorrow _ _ _ _ _ (some v) => by
+      simp only [Value.eraseCyclicSets, Value.hidden, Value.hidden_eraseCyclicSets v]
+  | .deadShrBorrow _ _ _ (some v) => by
+      simp only [Value.eraseCyclicSets, Value.hidden, Value.hidden_eraseCyclicSets v]
+  | .ifThenElse _ _ v _ _ => by
+      simp only [Value.eraseCyclicSets, Value.hidden, Value.hidden_eraseCyclicSets v]
+  | .lit .. | .mutLoan .. | .shrBorrow .. | .deadMutBorrow _ _ _ _ _ none
+  | .deadShrBorrow _ _ _ none
+  | .resBorrow .. | .bot none _ | .fnPtr .. => by simp only [Value.eraseCyclicSets]
+
+theorem Values.hidden_eraseCyclicSets :
+    ∀ (vs : List Value), Values.hidden (Values.eraseCyclicSets vs) = Values.hidden vs
+  | [] => rfl
+  | v :: vs => by
+      simp only [Values.eraseCyclicSets, Values.hidden, Value.hidden_eraseCyclicSets v,
+        Values.hidden_eraseCyclicSets vs]
+end
+
+theorem Env.hidden_eraseCyclicSets (Ω : Env) : Ω.eraseCyclicSets.hidden = Ω.hidden := by
+  obtain ⟨elems⟩ := Ω
+  simp only [Env.eraseCyclicSets, Env.hidden, Env.bindings]
+  induction elems with
+  | nil => rfl
+  | cons e es ih =>
+      cases e with
+      | frame => simpa using ih
+      | binding b v => simpa [Value.hidden_eraseCyclicSets] using ih
+
+theorem Env.CyclicSetsEq.hidden {Ω Ω' : Env} (h : Env.CyclicSetsEq Ω Ω') :
+    Ω'.hidden = Ω.hidden := by
+  rw [← Env.hidden_eraseCyclicSets Ω, ← Env.hidden_eraseCyclicSets Ω']
+  exact congrArg Env.hidden h.symm
+
+mutual
+theorem Value.folds_eraseCyclicSets : ∀ (v : Value), v.eraseCyclicSets.folds = v.folds
+  | .var _ v => by simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .tuple vs => by
+      simp only [Value.eraseCyclicSets, Value.folds, Values.folds_eraseCyclicSets vs]
+  | .mutBorrow _ _ _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .pinnedMutBorrow _ _ _ _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .cyclicMutLoan .. => by simp only [Value.eraseCyclicSets, Value.folds]
+  | .cyclicMutBorrow _ _ _ _ _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .virtualMutLoan _ _ v _ _ => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .fakeMutLoan _ v => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .shrLoan _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .activatedResBorrow _ _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .cyclicResBorrow .. => by simp only [Value.eraseCyclicSets, Value.folds]
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .activatedResLoan _ _ _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .cyclicResLoan _ _ _ _ _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .box v => by simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .adt _ _ _ _ _ vs _ _ _ => by
+      simp only [Value.eraseCyclicSets, Value.folds, Values.folds_eraseCyclicSets vs]
+  | .variants _ _ _ vs _ => by
+      simp only [Value.eraseCyclicSets, Value.folds, Values.folds_eraseCyclicSets vs]
+  | .bot (some v) _ => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .deadMutBorrow _ _ _ _ _ (some v) => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .deadShrBorrow _ _ _ (some v) => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .ifThenElse _ _ v _ _ => by
+      simp only [Value.eraseCyclicSets, Value.folds, Value.folds_eraseCyclicSets v]
+  | .lit .. | .mutLoan .. | .shrBorrow .. | .deadMutBorrow _ _ _ _ _ none
+  | .deadShrBorrow _ _ _ none
+  | .resBorrow .. | .bot none _ | .fnPtr .. => by simp only [Value.eraseCyclicSets]
+
+theorem Values.folds_eraseCyclicSets :
+    ∀ (vs : List Value), Values.folds (Values.eraseCyclicSets vs) = Values.folds vs
+  | [] => rfl
+  | v :: vs => by
+      simp only [Values.eraseCyclicSets, Values.folds, Value.folds_eraseCyclicSets v,
+        Values.folds_eraseCyclicSets vs]
+end
+
+theorem Env.folds_eraseCyclicSets (Ω : Env) : Ω.eraseCyclicSets.folds = Ω.folds := by
+  obtain ⟨elems⟩ := Ω
+  simp only [Env.eraseCyclicSets, Env.folds, Env.bindings]
+  induction elems with
+  | nil => rfl
+  | cons e es ih =>
+      cases e with
+      | frame => simpa using ih
+      | binding b v => simpa [Value.folds_eraseCyclicSets] using ih
+
+theorem Env.CyclicSetsEq.folds {Ω Ω' : Env} (h : Env.CyclicSetsEq Ω Ω') :
+    Ω'.folds = Ω.folds := by
+  rw [← Env.folds_eraseCyclicSets Ω, ← Env.folds_eraseCyclicSets Ω']
+  exact congrArg Env.folds h.symm
+
+theorem Env.CyclicSetsEq.hctx {Ω Ω' : Env} (h : Env.CyclicSetsEq Ω Ω') (Γ : BC.LftCtx) :
+    Env.hctx Γ Ω' = Env.hctx Γ Ω :=
+  Env.hctx_eq_of_folds h.folds
+
 theorem Env.CyclicSetsEq.refl (Ω : Env) : Env.CyclicSetsEq Ω Ω := rfl
 
 theorem Env.CyclicSetsEq.symm {Ω Ω' : Env} (h : Env.CyclicSetsEq Ω Ω') :
@@ -258,6 +396,24 @@ theorem Value.eq_mutBorrow_of_eraseCyclicSets {v : Value} {ℓ : LoanId} {α₀ 
   | .bot none _, h | .bot (some _) _, h =>
       simp [Value.eraseCyclicSets] at h
 
+theorem Value.eq_pinnedMutBorrow_of_eraseCyclicSets {v : Value} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime}
+    {τ_p_0 τ_p τ_c : BC.Ty} {c : Value}
+    (h : v.eraseCyclicSets = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c) :
+    ∃ u, v = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c u ∧ u.eraseCyclicSets = c := by
+  match v, h with
+  | .pinnedMutBorrow _ _ _ _ _ _ u, h =>
+      simp only [Value.eraseCyclicSets, Value.pinnedMutBorrow.injEq] at h
+      exact ⟨u, by simp only [h], by simp only [h]⟩
+  | .lit .., h | .var .., h | .tuple .., h | .mutLoan .., h | .cyclicMutLoan .., h
+  | .cyclicMutBorrow .., h | .mutBorrow .., h | .virtualMutLoan .., h | .fakeMutLoan .., h | .shrLoan .., h
+  | .shrBorrow .., h | .resBorrow .., h | .activatedResBorrow .., h | .cyclicResBorrow .., h
+  | .resLoan .., h | .activatedResLoan .., h | .cyclicResLoan .., h | .box .., h
+  | .ifThenElse .., h | .adt .., h | .deadMutBorrow _ _ _ _ _ none, h
+  | .deadMutBorrow _ _ _ _ _ (some _), h
+  | .deadShrBorrow _ _ _ none, h | .deadShrBorrow _ _ _ (some _), h
+  | .bot none _, h | .bot (some _) _, h =>
+      simp [Value.eraseCyclicSets] at h
+
 theorem Value.eq_shrLoan_of_eraseCyclicSets {v : Value} {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {c : Value}
     (h : v.eraseCyclicSets = .shrLoan vis ℓ α c) :
@@ -439,12 +595,12 @@ theorem Value.eq_tuple_of_eraseCyclicSets {v : Value} {c : List Value}
       simp [Value.eraseCyclicSets] at h
 
 theorem Value.eq_adt_of_eraseCyclicSets {v : Value} {T : String} {n : Nat} {cons : Bool}
-    {αs? : Option (List (Option Lifetime))}
+    {αs? : Option AdtHeader}
     {τs : List BC.Ty} {c : List Value}
-    (h : v.eraseCyclicSets = .adt T n cons αs? τs c) :
-    ∃ u, v = .adt T n cons αs? τs u ∧ Values.eraseCyclicSets u = c := by
+    (h : v.eraseCyclicSets = .adt T n cons αs? τs c ηs ζ φ) :
+    ∃ u, v = .adt T n cons αs? τs u ηs ζ φ ∧ Values.eraseCyclicSets u = c := by
   match v, h with
-  | .adt _ _ _ _ _ u, h =>
+  | .adt _ _ _ _ _ u _ _ _, h =>
       simp only [Value.eraseCyclicSets, Value.adt.injEq] at h
       exact ⟨u, by simp only [h], by simp only [h]⟩
   | .lit .., h | .var .., h | .tuple .., h | .mutLoan .., h | .mutBorrow .., h
@@ -536,6 +692,12 @@ theorem PlaceEval.cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env} {π π' : Path} {
       obtain ⟨u, rfl, hu⟩ := Value.eq_mutBorrow_of_eraseCyclicSets he.symm
       obtain ⟨w₁, hp, hw⟩ := ih (hr.child rfl) hu.symm
       exact ⟨w₁, .derefMutBorrow rfl hP hk hp, hw⟩
+  | derefPinnedMutBorrow hs hP hk _ ih =>
+      intro v₁ hr he
+      subst hs
+      obtain ⟨u, rfl, hu⟩ := Value.eq_pinnedMutBorrow_of_eraseCyclicSets he.symm
+      obtain ⟨w₁, hp, hw⟩ := ih (hr.child rfl) hu.symm
+      exact ⟨w₁, .derefPinnedMutBorrow rfl hP hk hp, hw⟩
   | derefMutBorrowDerefCapa hs hP hk hle _ ih =>
       intro v₁ hr he
       subst hs
@@ -658,7 +820,7 @@ theorem Place.cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {k : C
   | base hx hl hp =>
       obtain ⟨v₁, hl₁, he⟩ := hΩ.lookup hl
       obtain ⟨w₁, hp₁, hw⟩ := hp.cyclicSetsEq hΩ ha (.base hl₁ (.base rfl rfl)) he
-      exact ⟨w₁, .base (by rw [← hΩ.findVarPos]; exact hx) hl₁ hp₁, hw⟩
+      exact ⟨w₁, .base (by rw [← hΩ.findVarPos]; exact hx) hl₁ (by rw [hΩ.hctx]; exact hp₁), hw⟩
 
 /-- `Γ ⊢ Ω ≈_cyclic Ω'` transports place evaluation, provided the halves of every
     cyclic pair of `Ω` agree on their stored set and identifiers are unique. -/
@@ -687,6 +849,8 @@ theorem Value.loans_eraseCyclicSets : (v : Value) → v.eraseCyclicSets.loans = 
       simp only [Value.eraseCyclicSets, Value.loans, Values.loans_eraseCyclicSets vs]
   | .mutBorrow _ _ _ _ _ v => by
       simp only [Value.eraseCyclicSets, Value.loans, Value.loans_eraseCyclicSets v]
+  | .pinnedMutBorrow _ _ _ _ _ _ v => by
+      simp only [Value.eraseCyclicSets, Value.loans, Value.loans_eraseCyclicSets v]
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => by
       simp only [Value.eraseCyclicSets, Value.loans, Value.loans_eraseCyclicSets v]
   | .virtualMutLoan _ _ v _ _ => by
@@ -705,7 +869,7 @@ theorem Value.loans_eraseCyclicSets : (v : Value) → v.eraseCyclicSets.loans = 
       simp only [Value.eraseCyclicSets, Value.loans, Value.loans_eraseCyclicSets v]
   | .box v => by
       simp only [Value.eraseCyclicSets, Value.loans, Value.loans_eraseCyclicSets v]
-  | .adt _ _ _ _ _ vs => by
+  | .adt _ _ _ _ _ vs _ _ _ => by
       simp only [Value.eraseCyclicSets, Value.loans, Values.loans_eraseCyclicSets vs]
   | .variants _ _ _ vs _ => by
       simp only [Value.eraseCyclicSets, Value.loans, Values.loans_eraseCyclicSets vs]

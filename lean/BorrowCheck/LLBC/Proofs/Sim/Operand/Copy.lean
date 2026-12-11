@@ -91,8 +91,8 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         exact hcopies.get hi (by simpa only [← hcopies.length_eq] using hi)
       · rw [ToLLBC.cases_iff]
         exact ⟨ws', rfl, hrels⟩
-  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' hv hv' hlen hc hd hshape' hlenτ
-      hcompat hfold ih =>
+  | @adt v v' T T_d n cons cons' αs? αs'? τs τs' vs vs' φ φ' hv hv' hlen hc hd hshape' hex hφ
+      hlenτ hcompat hfold ih =>
       intro hD w hw he
       subst hv; subst hv'
       rw [ToLLBC.cases_iff] at he
@@ -119,7 +119,7 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         exact hcopies.get hi (by simpa only [← hcopies.length_eq] using hi)
       · rw [ToLLBC.cases_iff]
         exact ⟨τs₁, ws', rfl, hτs', hrels⟩
-  | @adtVariants v v' T T_d n cons αs? τs τs' vs vs' V' σ hv hv' hlen hc hd hlenτ
+  | @adtVariants v v' T T_d n cons αs? τs τs' vs vs' V' σ φ hv hv' hlen hc hd hcons hlenτ
       hcompat hV'len hlookupNone hσ hlens hcompats hvalid ih =>
       intro hD w hw he
       subst hv; subst hv'
@@ -192,9 +192,9 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ih hD hw.2.2.2.2 he
 
 theorem _root_.BorrowCheck.LLBC.SimInv.copy_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v v' : Value} {w : LLBC.Value}
+    {Γ Γ' : BC.LftCtx} {Ω : Env} {π : Path} {v v' : Value} {w : LLBC.Value}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hr : EnvRead Ω π v)
-    (hc : Copy D Δ Γ v v') (he : ToLLBC D Δ v w) :
+    (hc : Copy D Δ Γ' v v') (he : ToLLBC D Δ v w) :
     ∃ w', LLBC.Copy D w w' ∧ ToLLBC D Δ v' w' := by
   exact Copy.toLLBC hinv.1.tyVarsWf.typesClosed hc hinv.1.declsWf (hinv.1.read hr) he
 

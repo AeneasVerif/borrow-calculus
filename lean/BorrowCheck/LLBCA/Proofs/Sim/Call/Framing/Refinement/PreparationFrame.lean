@@ -21,10 +21,10 @@ theorem refine_frames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | step hd ht ih =>
       apply ih.trans
       cases hd with
-      | physical hl hs hc hw => exact write_frames hw
+      | physical hl hs _ _ hc hw => exact write_frames hw
       | initial hl hr hs hs' hv hc hw => exact write_frames hw
       | current hl hr hn hs hs' hv hc hw => exact write_frames hw
-      | cyclic hl hr hc hp hw => exact write_frames hw
+      | cyclic hl hr hc hp hob hinit hw => exact write_frames hw
 
 theorem bindingImages_trans {Ω Ω₁ Ω₂ : Env}
     (h₁ : Env.BindingImages Ω Ω₁) (h₂ : Env.BindingImages Ω₁ Ω₂) :

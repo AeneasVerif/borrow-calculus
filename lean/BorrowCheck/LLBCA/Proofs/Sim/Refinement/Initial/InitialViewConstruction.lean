@@ -3,7 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewsLocal
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Current.CurrentViewConstruction
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewsTransport
-public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.WfCtxP2
 
 @[expose] public section
 
@@ -79,6 +79,12 @@ theorem Write.initial_wellFormed
       have hrel := InitialViews.of_write hr hsub hw
       exact ⟨hsrc.1, hsrc.2.1, hrel.hasType_exact hsrc.2.2.1,
         ih hr hsrc.2.2.2.1 rfl, hsrc.2.2.2.2⟩
+  | pinnedMutBorrow hv hPi hout hw ih =>
+      subst_vars
+      have hr := hread.after_child rfl
+      have hrel := InitialViews.of_write hr hsub hw
+      exact ⟨hsrc.1, hsrc.2.1, hrel.hasType_exact hsrc.2.2.1,
+        ih hr hsrc.2.2.2.1 rfl, hsrc.2.2.2.2⟩
   | resLoan hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
@@ -140,21 +146,19 @@ theorem Write.initial_wellFormed
       have hchild := Values.WellFormed.get hsrc i hi
       rw [heq] at hchild
       exact Values.WellFormed.set hsrc hi (ih hr hchild rfl)
-  | @fieldAdt source new target inner inner' T n cons αs τs vs i Pi Q
+  | @fieldAdt source new target inner inner' T n cons αs τs vs _ _ _ i Pi Q
       hv hget hPi hout hw ih =>
       subst_vars
       obtain ⟨hi, heq⟩ := List.getElem?_eq_some_iff.mp hget
       have hr := hread.after_child (by simpa [Value.childAt] using hget)
       have hrel := InitialViews.of_write hr hsub hw
-      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, hfields⟩, hvals, hhead⟩ := hsrc
+      simp only [Value.WellFormed] at hsrc ⊢
+      obtain ⟨T_d, hT, hshape, hαs, hτs, hbound, hcons, hnc, hlen, hcomp, htyped, hvals,
+        hhead⟩ := hsrc
       have hchild := Values.WellFormed.get hvals i hi
       rw [heq] at hchild
-      refine ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, ?_⟩,
+      refine ⟨T_d, hT, hshape, hαs, hτs, hbound, hcons, hnc, by simpa using hlen, ?_, ?_,
         Values.WellFormed.set hvals hi (ih hr hchild rfl), hhead⟩
-      dsimp only
-      intro τf hf
-      obtain ⟨hlen, hcomp, htyped⟩ := hfields τf hf
-      refine ⟨by simpa using hlen, ?_, ?_⟩
       · intro k hk hk'
         have hk₀ : k < vs.length := by simpa using hk
         by_cases hki : k = i
@@ -195,19 +199,24 @@ theorem Write.initial_wellFormed
 /-- Construct a checked initial step at an arbitrary physical path. The
     replacement's actual shared link is supplied against the source, while all
     enclosing binding guards are derived, including anonymous and outer-frame
-    obligations. -/
+    obligations. The new pin is related to the old one, and linked, in `Env.hctx Γ Ω`,
+    where the binding is well formed. -/
 theorem EnvWrite.initialRefine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ'₀ τ : BC.Ty} {α : Option Lifetime}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hborrow : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
-    (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
+    (hsub : BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) τ'₀ τ₀)
     (hlive : ∀ Γ', τ₀.ValidLifetimes Γ' → τ'₀.ValidLifetimes Γ')
-    (hfrozen : BCValueAllFrozenDeep Γ τ₀ → BCValueAllFrozenDeep Γ τ'₀)
-    (hlink : (Value.shrBorrow ℓ α₀ τ'₀ α τ).SharedBorrowLinked D Δ Γ Ω)
-    (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ'₀ α τ) Ω') :
+    (hfrozen : BCValueAllFrozenDeep (Env.hctx Γ Ω) τ₀ →
+      BCValueAllFrozenDeep (Env.hctx Γ Ω) τ'₀)
+    (hlink : (Value.shrBorrow ℓ α₀ τ'₀ α τ).SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω)
+    (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ'₀ α τ) Ω')
+    (hfrozenΓ : BCValueAllFrozenDeep Γ τ₀ → BCValueAllFrozenDeep Γ τ'₀) :
     Refine D Δ Γ Ω Ω' := by
+  have hhw : Env.HiddenWf Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.hiddenWf
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hold := Env.wellFormed_read_at hwf.bindingsWf hborrow hwf.declsWf
@@ -222,7 +231,7 @@ theorem EnvWrite.initialRefine
       (hal : (Value.shrBorrow ℓ α₀ τ₀ α τ).AllValidLifetimes Γ') :
       (Value.shrBorrow ℓ α₀ τ'₀ α τ).AllValidLifetimes Γ' :=
     ⟨hal.1, hlive Γ' hal.2.1, hal.2.2⟩
-  have hmbnew : (Value.shrBorrow ℓ α₀ τ'₀ α τ).MutBorrowLinked D Δ Γ Ω := by
+  have hmbnew : (Value.shrBorrow ℓ α₀ τ'₀ α τ).MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω := by
     intro Q k β₀ β τ_p_0 τ_p c hr
     obtain ⟨hp, heq⟩ := hr.shrBorrow_eq
     cases heq
@@ -242,25 +251,34 @@ theorem EnvWrite.initialRefine
       have hrel := InitialViews.of_write hr hsub hw
       have hwout := hw.initial_wellFormed hr hsub hnewwf hfrozen
         (hwf.bindingsWf _ hmem)
-      have halout := (hwf.allLive_of_envRead hroot).write hw
-        (hnewlive Γ (hwf.allLive_of_envRead hborrow))
-      have hmbout : out.MutBorrowLinked D Δ Γ Ω :=
-        hw.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead hroot) hmbnew
-      have hsbout : out.SharedBorrowLinked D Δ Γ Ω :=
-        hw.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead hroot) hlink
+      have halout := (hwf.allLive_read_hctx hroot).write hw
+        (hnewlive _ (hwf.allLive_read_hctx hborrow))
+      have hmbout : out.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω :=
+        hw.mutBorrowLinked (hwf.mutBorrowLinked_of_envRead_hctx hroot) hmbnew
+      have hsbout : out.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω :=
+        hw.sharedBorrowLinked (hwf.sharedBorrowLinked_of_envRead_hctx hroot) hlink
+      have hto : out.toBC = root.toBC := hw.toBC_congr hr (by simp only [Value.toBC])
       refine .step (.initial hlook hr hsub hcurrent hw ?_
         (.base hlook (.base rfl rfl) rfl)) (.refl rfl)
-      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_⟩
+      refine ⟨b, root, hget, hwout, halout, hmbout, hsbout, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · intro hAnon
         exact hrel.forgettable (hinv.core.anonDroppable hmem hAnon)
-      · intro houter
-        have houtget : Ω.outFrames.bindings[π.pos - Ω.curFrame.bindings.length]? =
-            some (b, root) := by
-          rw [Env.outFrames_bindings]
-          rwa [Env.bindings_eq_curFrame_append, List.getElem?_append_right houter] at hget
-        have hf := hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)
-        exact hf.write hw.eraseHidden.eraseCyclicSets
-          (hnewlive _ (hf.read hr.eraseHidden.eraseCyclicSets))
+      · rintro - hfold
+        rw [hto, hw.initLfts_congr hr (by simp only [Value.initLfts])]
+        exact hfold
+      · exact hw.hidden_eq fun r hr' => by
+          rw [← hr.det hr']
+          simp only [Value.hidden]
+      · exact hw.anchorsHidden (by simp only [Value.AnchorsHidden]) (hhw.2.2.2 _ _ hmem)
+      · intro x hx
+        subst hx
+        rw [hto]
+        exact hhw.2.2.1 x root hmem
+      · intro P name w hq
+        have hvf' := (show Env.VarPayloadsFrozen Γ Ω by
+            simpa only [Env.consAnonList_nil] using hinv.varFrozen).initialWrite
+          hwf.toWellFormed hlook hr hw hfrozenΓ
+        exact hvf'.envRead (π := ⟨π.pos, P⟩) (.base (Env.lookup_update_self hlook) hq)
 
 end BorrowCheck.LLBCA
 

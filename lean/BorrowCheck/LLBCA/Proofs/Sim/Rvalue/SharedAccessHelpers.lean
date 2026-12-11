@@ -63,6 +63,11 @@ theorem PlaceEval.envRead_output {Ω : Env}
       subst hP
       exact ih (hread.append
         (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))
+  | derefPinnedMutBorrow hv hP _ _ ih =>
+      subst hv
+      subst hP
+      exact ih (hread.append
+        (Read.pinnedMutBorrow rfl rfl (Read.base rfl rfl)))
   | derefMutBorrowDerefCapa hv hP _ _ _ ih =>
       subst hv
       subst hP
@@ -501,18 +506,20 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow {Δ 
   simp only [sharedAccessBlocked, sharedAccessBlockedAux] at hb
   exact hb.not_live hβlive
 
-theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+/-- A value read in a well-formed environment is a shared subtype of its BC view, in a context
+    `Γ'` that `Env.hctx Γ Ω` derives. -/
+theorem Env.WellFormedAndLive.sharedSubtype_refl_le {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {ρ : Path} {v : Value} {τ : BC.Ty}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) {Γ' : LftCtx} (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ')
     (hread : EnvRead Ω ρ v) (hto : v.toBC = τ) :
-    SharedSubtypeVT D Δ Γ v τ := by
+    SharedSubtypeVT D Δ Γ' v τ := by
   rw [← hto]
   cases hread with
   | base hlook hinner =>
       obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf.bindingsWf (b_mem, _) h_mem
       obtain ⟨_, hreadWf⟩ := hroot.read hinner hwf.declsWf
-      exact hreadWf.shared_toBC hwf.declsWf
+      exact (hreadWf.shared_toBC hwf.declsWf).mono hcl
 
 /-- Membership in the future-view list of a loan is a BC subtype of the base
     future type. -/
@@ -605,7 +612,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
 /-- A depth-indexed copy of `BC.Ty.PlaceProj`.
 
     `BC.Ty.PlaceProj` lives in `Prop`, so a derivation cannot be measured directly;
-    `placeEval_shared_subtype` nevertheless has to induct on *how big the BC
+    `placeEval_shared_subtype_aux` nevertheless has to induct on *how big the BC
     access derivation is*, because the `PlaceProj-CyclicMutableLoan` jump
     consumes no place projection and resets the `SharedSubtypeVT` derivation —
     only the BC access is guaranteed to shrink (BC must have taken
@@ -745,6 +752,23 @@ theorem _root_.BorrowCheck.BC.Ty.PlaceProj.fnView {D : BC.DeclCtx} {Δ : BC.TyVa
   | fieldTuple he _ _ _ _ _ | fieldCons he _ _ _ _ _ =>
       subst he
       simp [BC.Ty.FnView] at hv
+
+/-- An immutable place evaluation does not consult its lifetime context. -/
+theorem Place.changeCtx_immut {Γ Γ' : LftCtx} {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
+    (h : Place Γ Ω p .immut v π) : Place Γ' Ω p .immut v π := by
+  cases h with
+  | base hf hl hpe => exact .base hf hl (hpe.changeCtx_of_ne_deref (fun _ h => by cases h))
+
+/-- BC shared subtyping between types whose lifetimes are live in `Γ` holds in `Γ ∪ {X, ∅}`. -/
+theorem BC.SharedSubtype.extend_nil_of_live {Δ : TyVarCtx} {Γ : LftCtx} {X : List Lifetime}
+    {τ₀ τ₁ : BC.Ty} (hD : D.WellFormed)
+    (hl₀ : ∀ a ∈ τ₀.lifetimes, BC.LftLive Γ a) (hl₁ : ∀ a ∈ τ₁.lifetimes, BC.LftLive Γ a)
+    (hw₀ : τ₀.WellFormedL D Δ.toBC) (hc₀ : τ₀.Closed) (hc₁ : τ₁.Closed)
+    (h : BC.SharedSubtype D Δ.toBC Γ τ₀ τ₁) :
+    BC.SharedSubtype D Δ.toBC (Γ.extend X []) τ₀ τ₁ :=
+  BorrowCheck.BC.SharedSubtype.keep (F := Γ.live) hD (subset_refl _)
+    (fun _ hc => BC.LftCtx.mem_extend_nil_constraints.mpr hc)
+    (fun _ hx hn => (hn hx).elim) hl₀ hl₁ hw₀ hc₀ hc₁ h
 
 end BorrowCheck.LLBCA
 

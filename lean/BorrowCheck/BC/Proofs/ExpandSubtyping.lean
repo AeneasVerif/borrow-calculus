@@ -429,11 +429,9 @@ theorem TypeDecl.fieldTypes_expand_layoutEquivalent
     exact List.getElem_mem hn
   have hk' : k < (T_d.ctor n).types.length := by
     simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hk
-  obtain ⟨hconsistent, hctors, hvariance, hmove, hcopy, hcall, hforget⟩ :=
-    hok.decls.typeDecl hd
+  obtain ⟨hconsistent, hctors, -⟩ := hok.decls.typeDecl hd
   have hw := hctors.types hctor k hk'
-  obtain ⟨hbound, hnonempty, hlfts, hnames, htynames, hmoveLen, hcopyLen, hforgetLen,
-    hcallLen, hs⟩ := hconsistent
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, hs⟩ := hconsistent
   have hs' := hs _ hctor _ (List.getElem_mem hk')
   simpa only [TypeDecl.fieldTypes_eq_substDecl, List.getElem_map] using
     Ty.substDecl_expand_layoutEquivalent gs gb hok hw.toLayoutBound.toL hw.closed hs'
@@ -830,17 +828,19 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
           ((Ty.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
           (Ty.Closed.variants_field hc hn hk) (by lcv_close)
   case sVariantsAdt =>
-    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hσ hlen _ ih hw hw'
+    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hex hσ hlen _ ih hw hw'
       hc hc'
     subst he₀ he₁ hσ
     have hargs' := (Ty.WellFormedL.adt_iff.mp hw').2
     rw [Ty.expandFn_variants]
     simp only [Ty.expandFn]
     refine .variantsAdt rfl rfl hd hα (by simpa using hlenτ) (by simpa using harity)
-      (fun j hj => ?_) (by simpa using hV)
+      (fun j hj => ?_) (by simpa using hV) (fun n υs h => ?_)
       rfl (fun n υs h => ?_) (fun n υs h k hk hk' => ?_)
     · simp only [List.getElem_map]
       exact (hargs j hj).trans (hρ (hargs' _ (List.getElem_mem (by omega))) (by lcv_close))
+    · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+      exact hex n υs₀ h₀
     · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
       simpa using hlen n υs₀ h₀
     · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
@@ -920,17 +920,19 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
           ((Ty.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
           (Ty.Closed.variants_field hc hn hk) (by lcv_close)
   case variantsAdt =>
-    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hσ hlen _ ih hw hw'
+    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hex hσ hlen _ ih hw hw'
       hc hc'
     subst he₀ he₁ hσ
     have hargs' := (Ty.WellFormedL.adt_iff.mp hw').2
     rw [Ty.expandFn_variants]
     simp only [Ty.expandFn]
     refine .variantsAdt rfl rfl hd hα (by simpa using hlenτ) (by simpa using harity)
-      (fun j hj => ?_) (by simpa using hV)
+      (fun j hj => ?_) (by simpa using hV) (fun n υs h => ?_)
       rfl (fun n υs h => ?_) (fun n υs h k hk hk' => ?_)
     · simp only [List.getElem_map]
       exact (hargs j hj).trans (hρ (hargs' _ (List.getElem_mem (by omega))) (by lcv_close))
+    · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+      exact hex n υs₀ h₀
     · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
       simpa using hlen n υs₀ h₀
     · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
@@ -1010,17 +1012,19 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
           ((Ty.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
           (Ty.Closed.variants_field hc hn hk) (by lcv_close)
   case fnVariantsAdt =>
-    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hσ hlen _ ih hw hw'
+    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hex hσ hlen _ ih hw hw'
       hc hc'
     subst he₀ he₁ hσ
     have hargs' := (Ty.WellFormedL.adt_iff.mp hw').2
     rw [Ty.expandFn_variants]
     simp only [Ty.expandFn]
     refine .variantsAdt rfl rfl hd hα (by simpa using hlenτ) (by simpa using harity)
-      (fun j hj => ?_) (by simpa using hV)
+      (fun j hj => ?_) (by simpa using hV) (fun n υs h => ?_)
       rfl (fun n υs h => ?_) (fun n υs h k hk hk' => ?_)
     · simp only [List.getElem_map]
       exact (hargs j hj).trans (hρ (hargs' _ (List.getElem_mem (by omega))) (by lcv_close))
+    · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+      exact hex n υs₀ h₀
     · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
       simpa using hlen n υs₀ h₀
     · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
@@ -1250,7 +1254,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       ih i hi (hw.2.2 _ (List.getElem_mem hi)) (hw'.2.2 _ (List.getElem_mem (by omega)))
         (hc.2 _ (List.getElem_mem hi)) (hc'.2 _ (List.getElem_mem (by omega)))
   case sConsAdt =>
-    intro Γ _ v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hcar
+    intro Γ _ v w T T_d n αs ts us vs fs he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hcar hex
       hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Ty.WellFormedL.adt_iff.mp hw').2
@@ -1263,7 +1267,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       simp only [Ty.ClosedIn, Tys.LC_iff] at hc
       exact hc.2
     simp only [Ty.expandFn]
-    refine .consAdtOld rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_ (by simpa using hcar)
+    refine .consAdtOld rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_ (by simpa using hcar) hex
     · intro i hi
       simp only [List.getElem_map]
       exact (ht i hi).trans (hρ (hargs _ (List.getElem_mem (by omega)))
@@ -1278,7 +1282,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       have hshared := (namespace_field_subtypes hD hρ hd hc' hw' hn i hk Γ ∅ .shared).1
       simpa only [List.getElem_map] using SubtypeM.trans hren hshared
   case sAdtStruct =>
-    intro Γ _ v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hcar
+    intro Γ _ v w T T_d αs ts us vs fs he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hcar hex
       hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Ty.WellFormedL.adt_iff.mp hw).2
@@ -1292,7 +1296,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       exact hc'.2
     have hn : 0 < T_d.constructors.length := by omega
     simp only [Ty.expandFn]
-    refine .adtStructOld rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_ (by simpa using hcar)
+    refine .adtStructOld rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_ (by simpa using hcar) hex
     · intro i hi
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
@@ -1599,7 +1603,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
         (hc.2 _ (List.getElem_mem hi)) (hc'.2 _ (List.getElem_mem (by omega)))
   case consAdt =>
     intro Γ Α v w T T_d n αs ts us vs fs
-      he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hcar hw hw' hc hc'
+      he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hcar hex hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Ty.WellFormedL.adt_iff.mp hw').2
     have hargsc : ∀ x ∈ us, x.LCv [] := by
@@ -1611,7 +1615,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       simp only [Ty.ClosedIn, Tys.LC_iff] at hc
       exact hc.2
     simp only [Ty.expandFn]
-    refine .consAdtOld rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_ (by simpa using hcar)
+    refine .consAdtOld rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_ (by simpa using hcar) hex
     · intro i hi
       simp only [List.getElem_map]
       exact (ht i hi).trans (hρ (hargs _ (List.getElem_mem (by omega)))
@@ -1628,7 +1632,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       simpa only [List.getElem_map] using SubtypeM.trans hren hbridge
   case adtStruct =>
     intro Γ Α v w T T_d αs ts us vs fs
-      he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hcar hw hw' hc hc'
+      he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hcar hex hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Ty.WellFormedL.adt_iff.mp hw).2
     have hargsc : ∀ x ∈ ts, x.LCv [] := by
@@ -1641,7 +1645,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       exact hc'.2
     have hn : 0 < T_d.constructors.length := by omega
     simp only [Ty.expandFn]
-    refine .adtStructOld rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_ (by simpa using hcar)
+    refine .adtStructOld rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_ (by simpa using hcar) hex
     · intro i hi
       simp only [List.length_map] at hi
       simp only [List.getElem_map]
@@ -1788,11 +1792,11 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
     simpa only [List.getElem_map] using
       ih i hi (hw.2.2 _ (List.getElem_mem hi)) (hc.2 _ (List.getElem_mem hi))
   case fStruct =>
-    intro Γ Α inside v T T_d αs ts fs he hd hlenα hlenτ hone hefields hf ih hw hc
+    intro Γ Α inside v T T_d αs ts fs he hd hlenα hlenτ hone hefields hf ih hex hw hc
     subst he; subst hefields
     have hn : 0 < T_d.constructors.length := by omega
     simp only [Ty.expandFn]
-    refine .structOld rfl hd hlenα (by simpa using hlenτ) hone rfl ?_
+    refine .structOld rfl hd hlenα (by simpa using hlenτ) hone rfl ?_ hex
     intro i hi
     have hk : i < (T_d.fieldTypes 0 αs ts).length := by
       simpa only [TypeDecl.fieldTypes_eq_substDecl, List.length_map] using hi
@@ -2019,7 +2023,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
         (hc.2 _ (List.getElem_mem hi)) (hc'.2 _ (List.getElem_mem (by omega)))
   case fnConsAdt =>
     intro Γ Α v w T T_d n αs ts us vs fs
-      he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hcar hw hw' hc hc'
+      he₀ he₁ hd hlenα hlent ht hn hf hlenv hv ih hcar hex hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Ty.WellFormedL.adt_iff.mp hw').2
     have hargsc : ∀ x ∈ us, x.LCv [] := by
@@ -2031,7 +2035,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       simp only [Ty.ClosedIn, Tys.LC_iff] at hc
       exact hc.2
     simp only [Ty.expandFn]
-    refine .consAdtOld rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_ (by simpa using hcar)
+    refine .consAdtOld rfl rfl hd hlenα (by simpa using hlent) ?_ hn rfl ?_ ?_ (by simpa using hcar) hex
     · intro i hi
       simp only [List.getElem_map]
       exact (ht i hi).trans (hρ (hargs _ (List.getElem_mem (by omega)))
@@ -2048,7 +2052,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       simpa only [List.getElem_map] using SubtypeM.trans hren hbridge
   case fnAdtStruct =>
     intro Γ Α v w T T_d αs ts us vs fs
-      he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hcar hw hw' hc hc'
+      he₀ he₁ hd hlenα hone hlent ht hf hlenv hv ih hcar hex hw hw' hc hc'
     subst he₀; subst he₁; subst hf
     have hargs := (Ty.WellFormedL.adt_iff.mp hw).2
     have hargsc : ∀ x ∈ ts, x.LCv [] := by
@@ -2061,7 +2065,7 @@ private theorem subtypeBlock_expand (hD : D.WellFormed)
       exact hc'.2
     have hn : 0 < T_d.constructors.length := by omega
     simp only [Ty.expandFn]
-    refine .adtStructOld rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_ (by simpa using hcar)
+    refine .adtStructOld rfl rfl hd hlenα hone (by simpa using hlent) ?_ rfl ?_ ?_ (by simpa using hcar) hex
     · intro i hi
       simp only [List.length_map] at hi
       simp only [List.getElem_map]

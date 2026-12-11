@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Destination
 public import BorrowCheck.BC.Proofs.Basic
 public import BorrowCheck.LLBCA.Proofs.RenSubst
 
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -212,17 +213,20 @@ theorem store_held_result_namespace
     {Ω : Env} {v : Value} {τ τ_dest : BC.Ty} {p : BC.Place}
     {π_dest : BC.Path} {Ω_r' : BC.Env} {ν : SymbolicId → SymbolicId}
     (hinj : Function.Injective ν)
-    (hinv : Env.SimInvariant D Δ Γ [v] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [v] Ω) (hheld : Env.HeldPinned Γ [v] Ω)
+    (hheld2 : Env.HeldPinned2 Γ [v] Ω)
     (hvars : ∀ b ∈ (Env.consAnonList [v] Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
+    (hval : ∀ a ∈ v.toBC.lifetimes, a ∈ Γ.lifetimes)
     (hto : v.toBCWithSymbolicIds ν = τ) (hm : v.toBC.Moveable D Δ.toBC)
     (hacc : BC.Env.PlaceProj Γ (Ω.toBCWithSymbolicIds ν) p .mut τ_dest π_dest)
     (hdrop : BC.Forgettable D Δ.toBC Γ ∅ false τ_dest)
     (hcompat : BC.Compat D τ τ_dest)
     (hwr : BC.Env.Write (Ω.toBCWithSymbolicIds ν) π_dest τ Ω_r') :
     ∃ (old : Value) (π : Path) (Ω_w : Env),
-      Place Γ Ω p .mut old π ∧ Forgettable D Δ Γ ∅ false old ∧
-      Compat D v old ∧ EnvWrite Ω π v Ω_w ∧
+      Place Γ Ω p .mut old π ∧
+      Forgettable D Δ (Env.hctx Γ (Env.consAnonList [v] Ω)) ∅ false old ∧
+      Compat D v old ∧ EnvWrite Ω π v Ω_w ∧ Ω.VisiblePath π ∧
       Env.SimInvariant D Δ Γ [] (Ω_w.pushAnon old) ∧
       (Ω_w.pushAnon old).toBCWithSymbolicIds ν = Ω_r' ∧
       (Ω_w.pushAnon old).outFrames = Ω.outFrames ∧
@@ -254,14 +258,14 @@ theorem store_held_result_namespace
       (BC.Ty.ClosedIn.substSymbolicIds ν (held_value_closed hinv (List.mem_singleton_self _)))
   have hcompat₀ := hcompat.substSymbolicIdsRec hwτ hwdest hlτ hldest.toLCv ρ
   rw [hnew] at hcompat₀
-  obtain ⟨old, π, Ω_w, hp, hd, hb, hc, hw, hi, he, hf, hv⟩ :=
-    store_held_result hinv hvars rfl hm hacc₀ hdrop₀ hcompat₀ hwr₀
+  obtain ⟨old, π, Ω_w, hp, hd, hb, hc, hw, hvis, hi, he, hf, hv⟩ :=
+    store_held_result hinv hheld hheld2 hvars hval rfl hm hacc₀ hdrop₀ hcompat₀ hwr₀
   have hback := hwr₀.substSymbolicIds ν
   change BC.Env.Write (Ω.toBCWithSymbolicIds ν) π_dest (v.toBCWithSymbolicIds ν)
     ((Ω_r'.substSymbolicIds ρ).substSymbolicIds ν) at hback
   rw [hto] at hback
   have hout := BC.Env.Write.det hback hwr
-  refine ⟨old, π, Ω_w, hp, hd, hc, hw, hi, ?_, hf, hv⟩
+  refine ⟨old, π, Ω_w, hp, hd, hc, hw, hvis, hi, ?_, hf, hv⟩
   rw [Env.toBCWithSymbolicIds, he, hout]
 
 end BorrowCheck.LLBCA.Call

@@ -245,6 +245,55 @@ theorem evalOp_value_allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
       exact ih i (by omega) (hvalid i (by omega))
 
+/-- An rvalue evaluated in a valid environment has a valid value. -/
+theorem evalRv_value_allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : BC.Env} {rv : BC.Rvalue} {τ : BC.Ty} {Ω' : BC.Env}
+    (hD : D.WellFormed) (h : BC.EvalRv D Δ Γ Ω rv τ Ω') (hΩ : BC.Env.ValidLifetimes Γ Ω) :
+    τ.ValidLifetimes Γ := by
+  cases h with
+  | op hrv hop => exact evalOp_value_allValid hop hΩ
+  | mutBorrow hrv hacc hcompat hp hβ hge hw hτ =>
+      subst hτ
+      exact .mutBorrow (α := some _) rfl (BC.LftValid_some.mpr hβ) hp (envAccess_allValid hΩ hacc)
+  | resBorrow hrv hacc hα hle hcp hcf hp hf hw hτ =>
+      subst hτ
+      exact .resBorrow (α := some _) (β := some _) rfl (BC.LftValid_some.mpr hα)
+        (BC.LftValid_some.mpr (hle.live hα)) hp hf
+  | shrBorrowFresh hrv hacc hβ hge ha hw hτ =>
+      subst hτ
+      exact .shrBorrow (α := some _) rfl (BC.LftValid_some.mpr hβ) ha
+  | shrBorrowBorrow hrv hacc hβ hge hacc' ha hτ =>
+      subst hτ
+      exact .shrBorrow (α := some _) rfl (BC.LftValid_some.mpr hβ) ha
+  | shrBorrowLoan hrv hacc hβ hge hacc' ha hτ =>
+      subst hτ
+      exact .shrBorrow (α := some _) rfl (BC.LftValid_some.mpr hβ) ha
+  | boolNot hrv hop hτ | binOpCmp hrv hop₁ hop₂ hτ | binOpBoolCmp hrv hop₁ hop₂ hτ
+  | binOpBoolBit hrv hop₁ hop₂ hτ =>
+      subst hτ
+      exact .lit rfl
+  | binOpArith hrv hop₁ hop₂ hτ | intNot hrv hop hτ | intNeg hrv hop hsigned hτ
+  | binOpBit hrv hop₁ hop₂ hτ | binOpShift hrv hop₁ hop₂ hτ | intCast hrv hop hτ
+  | boolCast hrv hop hτ =>
+      subst hτ
+      exact .lit rfl
+  | new hrv hop hτ =>
+      subst hτ
+      exact .box rfl (evalOp_value_allValid hop hΩ)
+  | fnPtr hrv hf hlenα hlenτ hfresh hτfn hsig hlive hCo hΓ' hτs hwτs hmove hcopy hforget hsym =>
+      rw [hτfn, hf.fnSig_eq]
+      refine _root_.BorrowCheck.BC.FunDecl.sig_allValid hD hf ?_
+        (fun τ hτ => by
+          obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+          exact (hτs j hj).allValid)
+        (fun τ hτ => by
+          obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+          exact (hwτs j hj).closed)
+      intro κ hκ
+      obtain ⟨α, hα, rfl⟩ := List.mem_map.mp hκ
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hα
+      exact (hlive i hi).liveOpt
+
 /-- Writing along a path does not depend on the written value. -/
 theorem write_exists {v a b o : BC.Ty} {P : BC.PathElems} (h : BC.Ty.Write v P a o) :
     ∃ o', BC.Ty.Write v P b o' := by

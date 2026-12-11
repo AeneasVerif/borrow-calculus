@@ -84,6 +84,11 @@ theorem Value.Expand.expandFn (s : SymbolicId) (b : Bool) {D : BC.DeclCtx} {Δ :
       exact .cyclicMutBorrow rfl rfl (bc_expand s b hw.2.2.2.2.2.2.1) (bc_expand s b hw.2.2.2.1)
         (bc_expand s b hw.2.2.2.2.2.2.2.2) (bc_expand s b hw.2.2.2.2.1)
         (ih' _ (by simp only [Value.cyclicMutBorrow.sizeOf_spec]; omega) hw.2.2.1)
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v₀ =>
+      rw [Value.expandFn]
+      exact .pinnedMutBorrow rfl rfl (bc_expand s b hw.2.2.2.2.2.2) (bc_expand s b hw.2.2.2.1)
+        (bc_expand s b hw.2.2.2.2.1)
+        (ih' _ (by simp only [Value.pinnedMutBorrow.sizeOf_spec]; omega) hw.2.2.1)
   | virtualMutLoan α₀ α v₀ τ_f τs =>
       rw [Value.expandFn]
       exact .virtualMutLoan rfl rfl (ih' _ (by simp only [Value.virtualMutLoan.sizeOf_spec]; omega) hw.1) (bc_expand s b hw.2.2.1)
@@ -143,7 +148,7 @@ theorem Value.Expand.expandFn (s : SymbolicId) (b : Bool) {D : BC.DeclCtx} {Δ :
       rw [Value.expandFn]
       exact .box rfl rfl (ih' _ (by simp only [Value.box.sizeOf_spec]; omega) hw)
   | adt T n cons αs τs vs =>
-      obtain ⟨-, hws, hτs⟩ := hw
+      obtain ⟨⟨Td, -, -, hα, -⟩, hws, hτs⟩ := hw
       rw [Value.expandFn]
       cases cons with
       | true =>
@@ -151,9 +156,14 @@ theorem Value.Expand.expandFn (s : SymbolicId) (b : Bool) {D : BC.DeclCtx} {Δ :
           exact .adtCons rfl rfl (by simp only [List.length_map])
             (hlist vs (by simp only [Value.adt.sizeOf_spec]; omega) hws)
       | false =>
-          rw [if_neg Bool.false_ne_true]
-          exact .adt rfl rfl (bc_expands s b (fun τ hτ => (hτs τ hτ).closed))
+          rw [if_neg Bool.false_ne_true, if_neg Bool.false_ne_true]
+          refine .adt rfl rfl ?_ (bc_expands s b (fun τ hτ => (hτs τ hτ).closed))
             (by simp only [List.length_map]) (hlist vs (by simp only [Value.adt.sizeOf_spec]; omega) hws)
+          cases αs with
+          | none => exact .none
+          | some hd =>
+              obtain ⟨αs, θ₀⟩ := hd
+              exact .some ⟨rfl, bc_expand s b (hα αs θ₀ rfl).2.2.1⟩
   | variants T n τs vs V =>
       obtain ⟨hnone, ⟨T_d, -, -, hV, -⟩, hws⟩ := hw
       have hc := hV.closed

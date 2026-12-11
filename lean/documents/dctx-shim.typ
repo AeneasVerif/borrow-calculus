@@ -142,6 +142,10 @@
     ${#lpart, #helpers.dat(decl, "typeVars", $j$) |-> #math.attach(ts, br: $j$)}$
   }
 }
+// `BC.TypeDecl.substParamsExists T_d n αs τs γs`: the substitution
+// `σ = {T_d.lifetimes[i] ↦ α?_i, T_d.typeVars[j] ↦ τ_j, T_d.C_n.exists[l] ↦ γ_l}`
+// (Eval-Match-Adt, the unfolding reorganizations).
+#let dsubstparamsexists(decl, n, ls, ts, gs) = ${#helpers.dat(decl, "lifetimes", $i$) |-> #math.attach(ls, br: $i$), #helpers.dat(decl, "typeVars", $j$) |-> #math.attach(ts, br: $j$), #helpers.dconsexistsat(decl, n, $l$) |-> #math.attach(gs, br: $l$)}$
 // `BC.Subst.ofRenaming ρ θ`: the substitution `σ` with `σ(α) = ρ(α)` and
 // `σ(a) = θ(a)` (the total renaming `σ` of `Eval-Call-Body-*` in LLBCα).
 #let substofrenaming(r, t) = ${alpha |-> #r (alpha), a |-> #t (a)}$

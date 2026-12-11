@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 public import BorrowCheck.BC.Proofs.Basic
 
+
 @[expose] public section
 
 /-!
@@ -372,7 +373,7 @@ namespace BorrowCheck.LLBCA
 /-- **The reorganization before `Eval-CallPtr`**: introduce a fresh lifetime `γ`
     and place it below every live lifetime. The environment is unchanged. -/
 theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {γ : Lifetime} {Ω : Env} (hfresh : Γ.fresh γ)
+    {γ : Lifetime} {Ω : Env} (hfresh : Γ.fresh γ) (hγX : γ ∉ Ω.hidden)
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Reorg D Δ Γ Ω (Γ.freshBelow γ) Ω ∧ Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ω := by
   have hstep : ∀ S : Finset Lifetime, S ⊆ Γ.live →
@@ -384,7 +385,7 @@ theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
         intro _
         rw [BC.LftCtx.freshBelowOn_empty]
         exact ⟨Reorg.single (DirectReorg.freshLifetime hfresh rfl rfl),
-          Env.SimInvariant.addLive hfresh hinv⟩
+          Env.SimInvariant.addLive hfresh hγX hinv⟩
     | insert l S _ ih =>
         intro hsub
         have hl : l ∈ Γ.live := hsub (Finset.mem_insert_self _ _)
@@ -401,13 +402,20 @@ theorem reorganization_freshBelow_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
 
 /-- **Ending the fresh lifetime of `Eval-CallPtr-Body-Return`.** The BC image
     does not mention `γ`, so it is its own end point, and the named bindings
-    satisfy the relaxed endability of the pipeline. -/
+    satisfy the relaxed endability of the pipeline. R1′ under a non-endable root (`hR1'`,
+    `Env.VisibleHiddenProtIfHard`) is the G-19 carry of `reports/bc3-assess-g19.md` §3, and `hdying`
+    (`Env.DyingLoansIfHard`) is `reports/bc3-inv-g19.md` §3.2. Since round 27 it routes through the
+    Call-path End lemma `Call.reorganization_endLifetimes_frameTransport_of`. -/
 theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {γ : Lifetime} {Ω : Env}
     (hγ : γ ∉ Γ.live)
     (hinv : Env.SimInvariant D Δ (Γ.freshBelow γ) [] Ω)
-    (hendable : Env.EndableOrNoHard D Δ Γ Ω)
-    (hnone : ∀ p ∈ Ω.toBC.bindings, p.2.NoLifetimeFor Γ) :
+    (hendable : Env.EndableOrNoHard D Δ Γ (Env.hctx Γ Ω) Ω)
+    (hnone : ∀ p ∈ Ω.toBC.bindings, p.2.NoLifetimeFor Γ)
+    (hR1' : Env.VisibleHiddenProtIfHard D Δ Γ Ω) (hdying : Env.DyingLoansIfHard D Δ Γ Ω)
+    (hca : Env.CurAnchIfHard_m201I D Δ Γ Ω)
+    (hG19 : ReorgEnd.G19RunIfHard_m384A D Δ (Γ.freshBelow γ) {γ} Ω)
+    (hPin : ReorgEnd.PinIfHard_m447A D Δ (Γ.freshBelow γ) {γ} Ω) :
     ∃ Ω', Reorg D Δ (Γ.freshBelow γ) Ω Γ Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω.toBC := by
   have hk := BC.LftCtx.killSet_freshBelow hγ
@@ -421,11 +429,18 @@ theorem reorganization_endFresh_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     | named x =>
         simp only [Option.some.injEq] at he
         exact he ▸ hv
-  obtain ⟨Ω', hreorg, hinv', hto⟩ :=
-    reorganization_endLifetimes_sim_of hinv (BC.LftCtx.noOutliveFrozen_freshBelow hγ)
-      (by rw [hk]; exact hendable)
+  have hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
+      Read b.2 P (.var name w) → w.Frozen (Γ.freshBelow γ) := by
+    have h := hinv.varFrozen
+    simp only [Env.consAnonList_nil] at h
+    exact h
+  obtain ⟨Ω', hreorg, hinv', hto, -, -, -⟩ :=
+    Call.reorganization_endLifetimes_frameTransport_of (Γ₀ := Γ.freshBelow γ)
+      (Φ := fun _ => (Γ.freshBelow γ).frozen) subset_rfl hinv
+      (BC.LftCtx.noOutliveFrozen_freshBelow hγ) (by rw [hk]; exact hendable)
       (BC.Env.EndLifetimes.refl_of_noLifetime hinv.core.wellFormedAndLive.declsWf (by rw [hk]; exact hnone)
-        hwfBC)
+        hwfBC) hvars (by rw [hk]; exact hR1') (by rw [hk]; exact hdying) (by rw [hk]; exact hca)
+      hG19 hPin
   have hctx : (Γ.freshBelow γ).endLifetimes {γ} = Γ := hk
   rw [hctx] at hreorg hinv'
   exact ⟨Ω', hreorg, hinv', hto⟩

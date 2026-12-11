@@ -39,7 +39,8 @@ theorem List.exists_of_forall_lt {α : Type} {n : Nat} {P : Nat → α → Prop}
 
 mutual
 /-- Every ADT of the value, at every position, is seen by BC as a constructor
-    application. Hidden-mode snapshots have this shape. -/
+    application, except folded ADTs with hidden lifetimes (whose constructor has
+    existentials). Hidden-mode snapshots have this shape. -/
 def Value.Exposed : Value → Prop
   | .lit _ _ => True
   | .var _ v => v.Exposed
@@ -49,6 +50,7 @@ def Value.Exposed : Value → Prop
   | .deadMutBorrow _ _ _ _ _ _ => True
   | .cyclicMutLoan .. => True
   | .cyclicMutBorrow _ _ _ _ _ _ _ v => v.Exposed
+  | .pinnedMutBorrow _ _ _ _ _ _ v => v.Exposed
   | .virtualMutLoan _ _ v _ _ => v.Exposed
   | .fakeMutLoan _ v => v.Exposed
   | .shrLoan _ _ _ v => v.Exposed
@@ -61,7 +63,7 @@ def Value.Exposed : Value → Prop
   | .activatedResLoan _ _ _ _ _ v => v.Exposed
   | .cyclicResLoan _ _ _ _ _ _ _ c => c.Exposed
   | .box v => v.Exposed
-  | .adt _ _ cons _ _ vs => cons = true ∧ Values.Exposed vs
+  | .adt _ _ cons _ _ vs ηs _ _ => (cons = true ∨ ηs ≠ []) ∧ Values.Exposed vs
   | .bot none _ => True
   | .bot (some v) _ => v.Exposed
   | .ifThenElse _ _ v _ _ => v.Exposed
@@ -135,8 +137,8 @@ inductive Value.Realized (D : BC.DeclCtx) (Γ : LftCtx) : Value → Value → Pr
       v = .shrLoan vis ℓ α c → w = .shrLoan vis' ℓ α c' →
       (vis' = vis ∨ vis' = false) → Value.Realized D Γ c c' → Value.Realized D Γ v w
   | adt : ∀ {v w : Value} {T : String} {n : Nat} {cons : Bool}
-      {αs : Option (List (Option Lifetime))} {τs : List BC.Ty} {vs ws : List Value},
-      v = .adt T n cons αs τs vs → w = .adt T n cons αs τs ws →
+      {αs : Option AdtHeader} {τs : List BC.Ty} {vs ws : List Value} {ηs ζ φ},
+      v = .adt T n cons αs τs vs ηs ζ φ → w = .adt T n cons αs τs ws ηs ζ φ →
       (hlen : vs.length = ws.length) →
       (∀ i (hi : i < vs.length), Value.Realized D Γ vs[i] (ws[i]'(hlen ▸ hi))) →
       Value.Realized D Γ v w
@@ -246,13 +248,57 @@ theorem realize_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {F : BC.Lf
     (hyw : y.WellFormedL D Δ.toBC) (hyc : y.Closed := by lcv_close) : BC.Compat D y x :=
   .trans (hy.toCompatRec hD hyw hyc) (he.compat hD hx).symm
 
+theorem Values.hidden_congr {vs ws : List Value} (hlen : vs.length = ws.length)
+    (h : ∀ i (hi : i < vs.length), (ws[i]'(hlen ▸ hi)).hidden = vs[i].hidden) :
+    Values.hidden ws = Values.hidden vs := by
+  induction vs generalizing ws with
+  | nil =>
+      cases ws with
+      | nil => rfl
+      | cons w ws => simp at hlen
+  | cons v vs ih =>
+      cases ws with
+      | nil => simp at hlen
+      | cons w ws =>
+          have h0 := h 0 (by simp)
+          simp only [List.getElem_cons_zero] at h0
+          simp only [Values.hidden, h0,
+            ih (by simpa using hlen) (fun i hi => h (i + 1) (by simpa using hi))]
+
+/-- A realization keeps the hidden lists: it keeps every ADT's `η⃗` and only rewrites types
+    and annotations. -/
+theorem Value.Realized.hidden_eq {D : BC.DeclCtx} {Γ : BC.LftCtx} {v w : Value}
+    (h : Value.Realized D Γ v w) : w.hidden = v.hidden := by
+  induction h with
+  | refl he => rw [he]
+  | tuple hv hw hlen _ ih =>
+      subst hv hw
+      simpa only [Value.hidden] using Values.hidden_congr hlen ih
+  | adt hv hw hlen _ ih =>
+      subst hv hw
+      simp only [Value.hidden, Values.hidden_congr hlen ih]
+  | box hv hw _ ih | fakeMutLoan hv hw _ ih | mutBorrow hv hw _ ih =>
+      subst hv hw
+      simpa only [Value.hidden] using ih
+  | shrLoan hv hw _ _ ih | ifThenElse hv hw _ _ ih | resLoan hv hw _ _ ih =>
+      subst hv hw
+      simpa only [Value.hidden] using ih
+  | mutLoan hv hw | virtualMutLoan hv hw | cyclicMutLoan hv hw | cyclicResLoan hv hw
+  | resBorrow hv hw | cyclicResBorrow hv hw | activatedResLoan hv hw
+  | activatedResBorrow hv hw =>
+      subst hv hw
+      simp only [Value.hidden]
+  | variants hv hw hlen _ _ _ ih =>
+      subst hv hw
+      simpa only [Value.hidden] using Values.hidden_congr hlen ih
+
 /-- **Existence of a realization.** Every erasure of the image of a well-formed,
     exposed value in permissive mode, at an index covered by the value's local index,
     is realized by a well-formed value whose image lies below it at the empty index. -/
 theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hD : D.WellFormed) (s : Value) {Α F : BC.LftSet} {e : BC.Ty}
     (hs : s.WellFormed D Δ Γ Α true) (hx : s.Exposed) (hFA : BC.AlphaRetarget Γ F Α)
-    (he : BC.SnapErasure D Γ F s.toBC e) :
+    (he : BC.SnapErasure D Γ F s.toBC e) (hHL : s.HiddenLive Γ) :
     ∃ d, Value.Realized D Γ s d ∧ BC.Subtype D Δ.toBC Γ ∅ d.toBC e ∧
       d.WellFormed D Δ Γ Α true := by
   cases s with
@@ -309,6 +355,13 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .mutBorrow rfl rfl (.refl) (.refl)
         ((hc.sound hD (hs.weak hD).2.2.2.2.1).retarget_alpha
           (BC.AlphaRetarget.filterLe_dead hs.2.1))
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
+      refine ⟨_, .refl rfl, ?_, hs⟩
+      simp only [Value.toBC] at he ⊢
+      obtain ⟨c', rfl, hc⟩ := he.inv_mutBorrow
+      exact .mutBorrow rfl rfl (.reflOld rfl) (.reflOld rfl)
+        ((hc.sound hD hs.2.2.2.2.2.1).retarget_alpha
+          (BC.AlphaRetarget.filterLe_dead hs.2.2.2.2.2.2))
   | activatedResLoan α p c β f u =>
       obtain ⟨hdead, hbc, hu, ht⟩ := hs
       simp only [Value.toBC] at he
@@ -436,6 +489,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       simp only [Value.toBC] at he
       obtain ⟨c', rfl, hc⟩ := he.inv_box
       obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hs hx hFA hc
+        (fun η hη => hHL η (by simpa only [Value.hidden] using hη))
       refine ⟨.box d, .box rfl rfl hr, ?_, hw⟩
       simp only [Value.toBC]
       exact .box rfl rfl hle
@@ -443,6 +497,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       simp only [Value.toBC] at he
       obtain ⟨c', rfl, hc⟩ := he.inv_mutLoan
       obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hs hx hFA hc
+        (fun η hη => hHL η (by simpa only [Value.hidden] using hη))
       refine ⟨.fakeMutLoan α d, .fakeMutLoan rfl rfl hr, ?_, hw⟩
       simp only [Value.toBC]
       exact .mutLoan rfl rfl (.refl) hle
@@ -451,7 +506,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       simp only [Value.toBC] at he
       obtain ⟨c', rfl, he'⟩ := he.inv_mutBorrow
       obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hc hx
-        (hFA.filterLe.trans (BC.AlphaRetarget.filterLe_le hα)) he'
+        (hFA.filterLe.trans (BC.AlphaRetarget.filterLe_le hα)) he' (fun η hη => hHL η (by simpa only [Value.hidden] using hη))
       refine ⟨.mutBorrow ℓ α₀ α τ_p_0 τ_p d, .mutBorrow rfl rfl hr, ?_, ⟨hα, ?_, hpin, hw, hpw⟩⟩
       · simp only [Value.toBC]
         exact .mutBorrow rfl rfl (.refl) (.refl) hle.of_empty_alpha
@@ -462,7 +517,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | false =>
           simp only [Value.toBC] at he
           simp only [Bool.false_eq_true, ↓reduceIte] at hc
-          obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hc hx hFA he
+          obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hc hx hFA he (fun η hη => hHL η (by simpa only [Value.hidden] using hη))
           refine ⟨.shrLoan false ℓ α d, .shrLoan rfl rfl (Or.inl rfl) hr, ?_, ⟨hvis, ?_⟩⟩
           · simpa only [Value.toBC] using hle
           · simpa only [Bool.false_eq_true, ↓reduceIte] using hw
@@ -471,14 +526,17 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           simp only [Value.toBC] at he
           rcases he.inv_shrLoan with ⟨c', rfl, he'⟩ | ⟨hsub, he'⟩
           · obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hc hx (hFA.insert_right α) he'
+              (fun η hη => hHL η (by simpa only [Value.hidden] using hη))
             refine ⟨.shrLoan true ℓ α d, .shrLoan rfl rfl (Or.inl rfl) hr, ?_, ⟨hvis, ?_⟩⟩
             · simp only [Value.toBC]
               exact .shrLoan rfl rfl (.refl) hle.of_empty_alpha
             · simpa only [↓reduceIte] using hw
           · obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hc hx (hFA.insert_right α) he'
+              (fun η hη => hHL η (by simpa only [Value.hidden] using hη))
             refine ⟨.shrLoan false ℓ α d, .shrLoan rfl rfl (Or.inr rfl) hr, ?_, ?_⟩
             · simpa only [Value.toBC] using hle
             · refine Value.WellFormed.hideSubsumed ?_ (HiddenJustified.of_subsumed hsub hFA)
+                (fun η hη => hHL η (by simpa only [Value.hidden, hr.hidden_eq] using hη))
               simp only [Value.WellFormed, ↓reduceIte]
               exact ⟨(by intro h; cases h), hw⟩
   | ifThenElse σ b c τ_i_0 τ =>
@@ -487,7 +545,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | false =>
           simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte] at he
           obtain ⟨τ', c', rfl, hτ, he'⟩ := he.inv_ifThenElse
-          obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hc hx hFA he'
+          obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hc hx hFA he' (fun η hη => hHL η (by simpa only [Value.hidden] using hη))
           have hsub : BC.SharedSubtype D Δ.toBC Γ τ τ' :=
             (hτ.sound hD hτw).toSharedRec
           refine ⟨.ifThenElse σ false d τ_i_0 τ', .ifThenElse rfl rfl hr ⟨F, hτ⟩, ?_,
@@ -499,7 +557,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | true =>
           simp only [Value.toBC, ↓reduceIte] at he
           obtain ⟨c', τ', rfl, he', hτ⟩ := he.inv_ifThenElse
-          obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hc hx hFA he'
+          obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hc hx hFA he' (fun η hη => hHL η (by simpa only [Value.hidden] using hη))
           have hsub : BC.SharedSubtype D Δ.toBC Γ τ τ' :=
             (hτ.sound hD hτw).toSharedRec
           refine ⟨.ifThenElse σ true d τ_i_0 τ', .ifThenElse rfl rfl hr ⟨F, hτ⟩, ?_,
@@ -532,7 +590,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           simp only [Value.toBC] at he
           obtain ⟨c', f', rfl, hce, hfe⟩ := he.inv_resLoan
           obtain ⟨d, hr, hle, hw⟩ := c.exists_realize hD hc hx
-            (hFA.filterLe.trans (BC.AlphaRetarget.filterLe_le hα)) hce
+            (hFA.filterLe.trans (BC.AlphaRetarget.filterLe_le hα)) hce (fun η hη => hHL η (by simpa only [Value.hidden] using hη))
           obtain ⟨hstep, hseq', hτs', -⟩ := SuffixStep.realize hD hseq hfw hτs hFA hfe
           refine ⟨.resLoan true ℓ α₀ α p d vis β₀ β f (ts ++ [f']), .resLoan rfl rfl hr hstep,
             ?_, ⟨hα, hβ, hαβ, hw, ?_, hpf, hseq', (by intro h; cases h), hvis, hpw, hfw,
@@ -555,6 +613,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         simp only [List.getElem_map] at hei
         obtain ⟨d, hd⟩ := cs[i].exists_realize hD (Values.WellFormed.get hs i hi)
           (Values.Exposed.get hx i hi) hFA hei
+          (fun η hη => hHL η (by simpa only [Value.hidden] using Values.mem_hidden_of_getElem hi hη))
         exact ⟨d, fun _ => hd⟩
       obtain ⟨ds, hdlen, hds'⟩ := List.exists_of_forall_lt hall
       have hds := fun i (hi : i < ds.length) => hds' i hi (by omega)
@@ -567,10 +626,32 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         have hi' : i < ds.length := by simpa using hi
         simpa only [List.getElem_map] using (hds i hi').2.1
       · exact Values.WellFormed.of_forall_get (fun i hi => (hds i hi).2.2)
-  | adt T n cons αs τs cs =>
+  | adt T n cons αs τs cs ηs ζ φ =>
       obtain ⟨hcons, hxs⟩ := hx
-      subst hcons
-      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hn, hfields⟩, hcs, hhead⟩ := hs
+      cases cons
+      case false =>
+          /- A folded ADT with hidden lifetimes: its constructor has existentials, so the
+             image `T⟨α⃗⟩⟨τ⃗⟩` only erases to itself and the value realizes itself. -/
+          have hne : ηs ≠ [] := hcons.resolve_left Bool.false_ne_true
+          refine ⟨_, .refl rfl, ?_, hs⟩
+          obtain ⟨T_d, hT, hshape, -, -, hn, -, hnc, -⟩ := id hs
+          obtain ⟨hlenη, -⟩ := hnc rfl
+          cases αs with
+          | none => exact absurd (hshape.mpr rfl) Bool.false_ne_true
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
+              simp only [Value.toBC] at he ⊢
+              rw [coeLft_eq_map] at he ⊢
+              rcases he.inv_adt with h | ⟨T_d', υs, hd', hone, hex, -⟩
+              · rw [h]
+                exact .reflOld rfl
+              · obtain rfl := hT.unique hd'
+                have hn0 : n = 0 := by omega
+                subst hn0
+                rw [hex, List.length_nil, List.length_eq_zero_iff] at hlenη
+                exact absurd hlenη hne
+      simp only [Value.WellFormed] at hs
+      obtain ⟨T_d, hT, hshape, hαs, hτs, hn, hc, hnc, hl, hcompat, -, hcs, hhead⟩ := hs
       simp only [Value.toBC] at he
       obtain ⟨es, rfl, hlen, hes⟩ := he.inv_cons
       have hlen' : cs.length = es.length := by simpa using hlen
@@ -584,10 +665,12 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         simp only [List.getElem_map] at hei
         obtain ⟨d, hd⟩ := cs[i].exists_realize hD (Values.WellFormed.get hcs i hi)
           (Values.Exposed.get hxs i hi) hFA hei
+          (fun η hη => hHL η (by
+            simp only [Value.hidden, List.mem_append, Values.mem_hidden_of_getElem hi hη, or_true]))
         exact ⟨d, fun _ => hd⟩
       obtain ⟨ds, hdlen, hds'⟩ := List.exists_of_forall_lt hall
       have hds := fun i (hi : i < ds.length) => hds' i hi (by omega)
-      refine ⟨.adt T n true αs τs ds, .adt rfl rfl hdlen.symm ?_, ?_, ?_⟩
+      refine ⟨.adt T n true αs τs ds ηs ζ φ, .adt rfl rfl hdlen.symm ?_, ?_, ?_⟩
       · intro i hi
         exact (hds i (by omega)).1
       · simp only [Value.toBC]
@@ -595,11 +678,9 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         intro i hi
         have hi' : i < ds.length := by simpa using hi
         simpa only [List.getElem_map] using (hds i hi').2.1
-      · refine ⟨⟨T_d, hT, hshape, hαs, hτs, hn, ?_⟩, Values.WellFormed.of_forall_get fun i hi =>
-          (hds i hi).2.2, hhead⟩
-        intro _ τf hτf
-        obtain ⟨hl, hcompat, -⟩ := hfields τf hτf
-        refine ⟨by omega, ?_, (by intro h; cases h)⟩
+      · simp only [Value.WellFormed]
+        refine ⟨T_d, hT, hshape, hαs, hτs, hn, hc, hnc, hdlen.trans hl, ?_, nofun,
+          Values.WellFormed.of_forall_get fun i hi => (hds i hi).2.2, hhead⟩
         intro k hk hk'
         have hk₀ : k < cs.length := by omega
         have hek := hes k (by simpa using hk₀)
@@ -643,6 +724,7 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
         obtain ⟨d, hd⟩ := cs[i].exists_realize hD (Values.WellFormed.get hcs i hi)
           (Values.Exposed.get hx i hi) hFA (hes i hi)
+          (fun η hη => hHL η (by simpa only [Value.hidden] using Values.mem_hidden_of_getElem hi hη))
         exact ⟨d, fun _ => hd⟩
       obtain ⟨ds, hdlen, hds'⟩ := List.exists_of_forall_lt hall
       have hds := fun i (hi : i < ds.length) => hds' i hi (by omega)
@@ -805,7 +887,7 @@ theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
         | true =>
             simp only [Value.toBC]
             exact .shrLoanRightOld rfl rfl (ih hc Γ' _)
-  | @adt v w T n cons αs τs vs ws hv hw hlen _ ih =>
+  | @adt v w T n cons αs τs vs ws ηs ζ φ hv hw hlen _ ih =>
       subst hv hw
       intro hwS Γ' G
       cases cons with
@@ -822,7 +904,9 @@ theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       | false =>
           cases αs with
           | none => exact .reflOld (by simp only [Value.toBC])
-          | some αs => exact .reflOld (by simp only [Value.toBC])
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
+              exact .reflOld (by simp only [Value.toBC])
   | @variants v w T n τs vs ws V V' hv hw hlen _ _ hann ih =>
       subst hv hw
       intro hwS Γ' G
@@ -959,7 +1043,7 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
   induction h with
   | refl he =>
       subst he
-      exact fun _ _  => .refl
+      exact fun _ _ => .refl
   | @tuple v w vs ws hv hw hlen _ ih =>
       subst hv hw
       intro hwS Γ'
@@ -1009,7 +1093,7 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
         | true =>
             simp only [Value.toBC]
             exact .shrLoanRightOld rfl rfl (ih hc Γ').of_empty_alpha
-  | @adt v w T n cons αs τs vs ws hv hw hlen _ ih =>
+  | @adt v w T n cons αs τs vs ws ηs ζ φ hv hw hlen _ ih =>
       subst hv hw
       intro hwS Γ'
       cases cons with
@@ -1026,7 +1110,9 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       | false =>
           cases αs with
           | none => exact .reflOld (by simp only [Value.toBC])
-          | some αs => exact .reflOld (by simp only [Value.toBC])
+          | some hdr =>
+              obtain ⟨αs, θ₀⟩ := hdr
+              exact .reflOld (by simp only [Value.toBC])
   | @variants v w T n τs vs ws V V' hv hw hlen _ _ hann ih =>
       subst hv hw
       intro hwS Γ'
@@ -1402,23 +1488,24 @@ theorem CyclicRepr.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | adt hv hw hlen _ ih =>
       subst hv hw
       intro hws
-      rcases hrel.invert_back with ⟨q, αs₀, cs, rfl, hq, hcs⟩ | ⟨cs, V, rfl, rfl, rfl, hcs⟩
+      rcases hrel.invert_back with ⟨q, αs₀, cs, ζ₀, φ₀, rfl, hq, hcs, hann⟩ |
+        ⟨cs, V, rfl, rfl, rfl, hcs, rfl, rfl, rfl⟩
       · have hlen' := hcs.forall₂.length_eq
         exact ⟨rfl, rfl, rfl, hq, CyclicReprList.of_getElem (hlen'.trans hlen) fun i hi =>
           ih i (by omega) (hcs.forall₂.get hi (by omega))
-            (Values.WeakWellFormed.mem hws.2.1 (List.getElem_mem _))⟩
+            (Values.WeakWellFormed.mem hws.2.1 (List.getElem_mem _)), rfl, hann⟩
       · have hlen' := hcs.forall₂.length_eq
         exact ⟨rfl, rfl, rfl, rfl, rfl, CyclicReprList.of_getElem (hlen'.trans hlen) fun i hi =>
           ih i (by omega) (hcs.forall₂.get hi (by omega))
-            (Values.WeakWellFormed.mem hws.2.1 (List.getElem_mem _))⟩
+            (Values.WeakWellFormed.mem hws.2.1 (List.getElem_mem _)), rfl, rfl, rfl⟩
   | variants hv hw hlen _ _ hann ih =>
       subst hv hw
       intro hws
       obtain ⟨cs, V₀, rfl, ⟨F, hF⟩, hcs⟩ := hrel.invert_back
       obtain ⟨G, hG⟩ := hann
       have hlen' := hcs.forall₂.length_eq
-      exact ⟨rfl, rfl, rfl, ⟨F ∪ G, hF.trans hG⟩, CyclicReprList.of_getElem (hlen'.trans hlen)
-        fun i hi => ih i (by omega) (hcs.forall₂.get hi (by omega))
+      exact ⟨rfl, rfl, rfl, ⟨F ∪ G, hF.trans hG⟩, CyclicReprList.of_getElem (hlen'.trans hlen) fun i hi =>
+        ih i (by omega) (hcs.forall₂.get hi (by omega))
           (Values.WeakWellFormed.mem hws.2.2 (List.getElem_mem _))⟩
   | box hv hw _ ih =>
       subst hv hw
@@ -1550,7 +1637,7 @@ theorem Value.exists_realize_oracle {D : BC.DeclCtx} (hD : D.WellFormed) (Δ : T
         Value,
       (∀ A T n αs τs k s, Value.Realized D Γ s (R A T n αs τs k s)) ∧
       ∀ A T T_d n αs τs k s φ, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
-        s.WellFormed D Δ Γ A true → s.Exposed → BC.Subtype D Δ.toBC Γ A s.toBC φ →
+        s.WellFormed D Δ Γ A true → s.Exposed → s.HiddenLive Γ → BC.Subtype D Δ.toBC Γ A s.toBC φ →
         s.toBC.LCv [] → φ.LCv [] →
         BC.Subtype D Δ.toBC Γ ∅ (R A T n αs τs k s).toBC φ ∧
           (R A T n αs τs k s).WellFormed D Δ Γ A true := by
@@ -1558,31 +1645,32 @@ theorem Value.exists_realize_oracle {D : BC.DeclCtx} (hD : D.WellFormed) (Δ : T
   have h : ∀ (A : BC.LftSet) (T : String) (n : Nat) (αs : List (Option Lifetime))
       (τs : List BC.Ty) (k : Nat) (s : Value), ∃ d, Value.Realized D Γ s d ∧
         ∀ T_d φ, D.HasTypeDecl T T_d → (T_d.fieldTypes n αs τs)[k]? = some φ →
-          s.WellFormed D Δ Γ A true → s.Exposed → BC.Subtype D Δ.toBC Γ A s.toBC φ →
+          s.WellFormed D Δ Γ A true → s.Exposed → s.HiddenLive Γ →
+          BC.Subtype D Δ.toBC Γ A s.toBC φ →
           s.toBC.LCv [] → φ.LCv [] →
           BC.Subtype D Δ.toBC Γ ∅ d.toBC φ ∧ d.WellFormed D Δ Γ A true := by
     intro A T n αs τs k s
     by_cases hpre : ∃ T_d φ, D.HasTypeDecl T T_d ∧ (T_d.fieldTypes n αs τs)[k]? = some φ ∧
-        s.WellFormed D Δ Γ A true ∧ s.Exposed ∧ BC.Subtype D Δ.toBC Γ A s.toBC φ ∧
+        s.WellFormed D Δ Γ A true ∧ s.Exposed ∧ s.HiddenLive Γ ∧ BC.Subtype D Δ.toBC Γ A s.toBC φ ∧
         s.toBC.LCv [] ∧ φ.LCv []
-    · obtain ⟨T_d, φ, hT, hφ, hs, hx, hle, hl₀, hl₁⟩ := hpre
+    · obtain ⟨T_d, φ, hT, hφ, hs, hx, hHL, hle, hl₀, hl₁⟩ := hpre
       obtain ⟨e, he, hel⟩ := hle.erasure_pullback hD (hs.weak hD).toBCWF
         (fun a ha => Or.inl (BC.SnapErasure.subsumed_self a ha)) .refl
-      obtain ⟨d, hr, hde, hdw⟩ := s.exists_realize hD hs hx BC.AlphaRetarget.same he
+      obtain ⟨d, hr, hde, hdw⟩ := s.exists_realize hD hs hx BC.AlphaRetarget.same he hHL
       refine ⟨d, hr, ?_⟩
-      intro T_d' φ' hT' hφ' _ _ _ _ _
+      intro T_d' φ' hT' hφ' _ _ _ _ _ _
       have hTd : T_d' = T_d := Option.some.inj (hT'.symm.trans hT)
       subst hTd
       have hφe : φ' = φ := Option.some.inj (hφ'.symm.trans hφ)
       subst hφe
       exact ⟨hde.trans hel, hdw⟩
     · refine ⟨s, .refl rfl, ?_⟩
-      intro T_d φ hT hφ hs hx hle hl₀ hl₁
-      exact (hpre ⟨T_d, φ, hT, hφ, hs, hx, hle, hl₀, hl₁⟩).elim
+      intro T_d φ hT hφ hs hx hHL hle hl₀ hl₁
+      exact (hpre ⟨T_d, φ, hT, hφ, hs, hx, hHL, hle, hl₀, hl₁⟩).elim
   choose R hR using h
   exact ⟨R, fun A T n αs τs k s => (hR A T n αs τs k s).1,
-    fun A T T_d n αs τs k s φ hT hφ hs hx hle hl₀ hl₁ =>
-      (hR A T n αs τs k s).2 T_d φ hT hφ hs hx hle hl₀ hl₁⟩
+    fun A T T_d n αs τs k s φ hT hφ hs hx hHL hle hl₀ hl₁ =>
+      (hR A T n αs τs k s).2 T_d φ hT hφ hs hx hHL hle hl₀ hl₁⟩
 
 /-! ### Local assembly of image facts and exposure -/
 
@@ -1603,9 +1691,9 @@ theorem CyclicRepr.OrdinaryBases.of_childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
       {f₀ f p : BC.Ty} {ts : List BC.Ty}, v = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts →
       ∃ p' ts', w = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p' ts' ∧
         BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' ts') (latestFuture p ts))
-    (hadt : ∀ {T : String} {n : Nat} {αs : Option (List (Option Lifetime))}
-      {τs : List BC.Ty} {cs : List Value}, v = .adt T n false αs τs cs →
-      BC.Subtype D Δ.toBC Γ ∅ w.toBC (Value.adt T n false αs τs cs).toBC)
+    (hadt : ∀ {T : String} {n : Nat} {αs : Option AdtHeader}
+      {τs : List BC.Ty} {cs : List Value} {ηs ζ φ}, v = .adt T n false αs τs cs ηs ζ φ →
+      BC.Subtype D Δ.toBC Γ ∅ w.toBC (Value.adt T n false αs τs cs ηs ζ φ).toBC)
     (hchild : ∀ e c, v.childAt e = some c →
       ∃ d, w.childAt e = some d ∧ CyclicRepr.OrdinaryBases D Δ Γ c d) :
     CyclicRepr.OrdinaryBases D Δ Γ v w where
@@ -1646,7 +1734,7 @@ theorem CyclicRepr.OrdinaryBases.of_childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
         obtain ⟨p', ts', hs, hle⟩ := hb.crb hr
         exact ⟨p', ts', Read.cons_iff.mpr ⟨d, hd, hs⟩, hle⟩
   adt := by
-    intro P T n αs τs cs d hr hd
+    intro P T n αs τs cs ηs ζ φ d hr hd
     cases P with
     | nil =>
         have he := hr.det (.base rfl rfl)
@@ -1663,8 +1751,8 @@ theorem CyclicRepr.OrdinaryBases.of_childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
 
 /-- Exposure follows from the root and the children. -/
 theorem Value.Exposed.of_childAt {v : Value}
-    (hroot : ∀ {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
-      {τs : List BC.Ty} {vs : List Value}, v = .adt T n cons αs τs vs → cons = true)
+    (hroot : ∀ {T : String} {n : Nat} {cons : Bool} {αs : Option AdtHeader}
+      {τs : List BC.Ty} {vs : List Value} {ηs ζ φ}, v = .adt T n cons αs τs vs ηs ζ φ → cons = true)
     (hchild : ∀ e c, v.childAt e = some c → c.Exposed) : v.Exposed := by
   cases v with
   | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
@@ -1673,6 +1761,7 @@ theorem Value.Exposed.of_childAt {v : Value}
   | box c => exact hchild .deref c rfl
   | mutBorrow ℓ α₀ α τ_0 τ c => exact hchild .deref c rfl
   | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c c => exact hchild .cycle c rfl
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c => exact hchild .deref c rfl
   | virtualMutLoan α₀ α c τ_f τs => exact hchild .loan c rfl
   | fakeMutLoan α c => exact hchild .loan c rfl
   | shrLoan vis ℓ α c => exact hchild .loan c rfl
@@ -1691,7 +1780,7 @@ theorem Value.Exposed.of_childAt {v : Value}
       exact Values.Exposed.of_get fun i hi =>
         hchild (.field i) vs[i] (by simp only [Value.childAt, List.getElem?_eq_getElem hi])
   | adt T n cons αs τs vs =>
-      exact ⟨hroot rfl, Values.Exposed.of_get fun i hi =>
+      exact ⟨.inl (hroot rfl), Values.Exposed.of_get fun i hi =>
         hchild (.field i) vs[i] (by simp only [Value.childAt, List.getElem?_eq_getElem hi])⟩
   | variants T n τs vs V =>
       exact Values.Exposed.of_get fun i hi =>

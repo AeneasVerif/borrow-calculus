@@ -77,10 +77,12 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       α' = α ∧ τ'₀ = τ₀ ∧ τ' = τ ∧ CyclicReprOpt D Δ Γ v v'
   | .bot v τ, .bot v' τ' =>
       τ' = τ ∧ CyclicReprOpt D Δ Γ v v'
-  | .adt Τ n? q αs τs vs, .adt Τ' n'? q' αs' τs' vs' =>
+  | .adt Τ n? q αs τs vs ηs ζ φ, .adt Τ' n'? q' αs' τs' vs' ηs' ζ' φ' =>
       Τ' = Τ ∧ n'? = n? ∧ τs' = τs ∧
-      ((q' = q ∧ αs' = αs) ∨ (q = false ∧ q' = true ∧ αs' = none)) ∧
-      CyclicReprList D Δ Γ vs vs'
+      ((q' = q ∧ αs' = αs) ∨ (q = false ∧ q' = true ∧ αs' = none ∧
+        ∃ T_d, D.HasTypeDecl Τ T_d ∧ T_d.ctorExists n? = [])) ∧
+      CyclicReprList D Δ Γ vs vs' ∧
+      ηs' = ηs ∧ (q' = false → ζ' = ζ ∧ φ' = φ)
   | .cyclicMutLoan vis ℓ Α_c α τ_f τ_s, .cyclicMutLoan vis' ℓ' Α_c' α' τ'_f τ'_s =>
       vis' = vis ∧ ℓ' = ℓ ∧ Α_c' = Α_c ∧ α' = α ∧
       BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f ∧
@@ -110,12 +112,16 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
         CyclicRepr D Δ Γ v v'
   | .fnPtr f τs τ_fn τ_fn_0, .fnPtr f' τs' τ'_fn τ'_fn_0 =>
       f' = f ∧ τs' = τs ∧ τ'_fn = τ_fn ∧ τ'_fn_0 = τ_fn_0
+  | .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v,
+      .pinnedMutBorrow ℓ' α'₀ β'_c τ'_p_0 τ'_p τ'_c v' =>
+      ℓ' = ℓ ∧ α'₀ = α₀ ∧ β'_c = β_c ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ τ'_c = τ_c ∧ CyclicRepr D Δ Γ v v'
   | .variants Τ n τs vs V, .variants Τ' n' τs' vs' V' =>
       Τ' = Τ ∧ n' = n ∧ τs' = τs ∧
         (∃ F, BC.SnapErasure D Γ F (.variants Τ τs V) (.variants Τ τs V')) ∧
         CyclicReprList D Δ Γ vs vs'
-  | .variants Τ n τs vs _, .adt Τ' n' q' αs' τs' vs' =>
-      Τ' = Τ ∧ n' = n ∧ τs' = τs ∧ q' = true ∧ αs' = none ∧ CyclicReprList D Δ Γ vs vs'
+  | .variants Τ n τs vs _, .adt Τ' n' q' αs' τs' vs' ηs' ζ' φ' =>
+      Τ' = Τ ∧ n' = n ∧ τs' = τs ∧ q' = true ∧ αs' = none ∧ CyclicReprList D Δ Γ vs vs' ∧
+        ηs' = [] ∧ ζ' = none ∧ φ' = false
   | _, _ => False
 
 /-- Pointwise cyclic representation with identical list length and order. -/
@@ -152,6 +158,35 @@ def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v' : Value) : Pr
       (τ_s_b : List BC.Ty),
       Read v' Pi_b (.cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τ_s_b) ∧
       HasType D Δ Γ ∅ v_c τ_p ∧ BC.Subtype D Δ.toBC Γ ∅ τ_b τ_f)
+
+/-- The image facts of a cyclic representation: every cyclic mutable loan and every
+    (cyclic) reserved borrow of the old value has, at the same path of the new value,
+    a node of the same kind whose latest future view lies below the old one at the
+    empty index, and every abstract ADT of the old value has, at the same path, a node
+    whose image lies below the abstract one at the empty index. Being index-free, these
+    facts survive every filter of the BC image. The operational representation
+    relation itself requires only shared bounds. -/
+structure CyclicRepr.OrdinaryBases (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (v w : Value) : Prop where
+  cml : ∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
+    {α : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty},
+    Read v P (.cyclicMutLoan vis ℓ Α_c α τ_f τs) →
+    ∃ σ σs, Read w P (.cyclicMutLoan vis ℓ Α_c α σ σs) ∧
+      BC.Subtype D Δ.toBC Γ ∅ (latestFuture σ σs) (latestFuture τ_f τs)
+  rb : ∀ {P : PathElems} {res : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {p : BC.Ty}
+    {ts : List BC.Ty} {β₀ : Lifetime} {β : Option Lifetime} {f₀ f : BC.Ty},
+    Read v P (.resBorrow res ℓ α₀ α p ts β₀ β f₀ f) →
+    ∃ ts', Read w P (.resBorrow res ℓ α₀ α p ts' β₀ β f₀ f) ∧
+      BC.Subtype D Δ.toBC Γ ∅ (latestFuture p ts') (latestFuture p ts)
+  crb : ∀ {P : PathElems} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ : Lifetime}
+    {β : Option Lifetime} {f₀ f p : BC.Ty} {ts : List BC.Ty},
+    Read v P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts) →
+    ∃ p' ts', Read w P (.cyclicResBorrow ℓ Α_c β₀ β f₀ f p' ts') ∧
+      BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' ts') (latestFuture p ts)
+  adt : ∀ {P : PathElems} {T : String} {n : Nat} {αs : Option AdtHeader}
+    {τs : List BC.Ty} {cs : List Value} {d : Value} {ηs ζ φ},
+    Read v P (.adt T n false αs τs cs ηs ζ φ) → Read w P d →
+    BC.Subtype D Δ.toBC Γ ∅ d.toBC (Value.adt T n false αs τs cs ηs ζ φ).toBC
 
 end BorrowCheck.LLBCA
 

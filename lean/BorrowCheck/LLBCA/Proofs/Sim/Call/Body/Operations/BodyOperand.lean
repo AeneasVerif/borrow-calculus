@@ -171,7 +171,8 @@ theorem evalOp_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
         · simpa only [List.getElem_map] using congrArg (substEnv σ) hzero
         · simpa only [List.getElem_map, List.length_map] using congrArg (substEnv σ) hlast
         · intro k hk
-          simpa [υs_a] using (hspec k hk).1
+          have hk' : k < ops.length := by simpa using hk
+          simpa [υs_a] using (hspec k hk').1
         · intro k hk
           have hk₁ : k < (T_d.fieldTypes n T_d.emptyLftArgs
               (τargs.map (BC.Ty.subst σ))).length := by

@@ -37,6 +37,29 @@ theorem EqModComp.variants_same {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T : String}
 
 mutual
 
+
+/-- A constructor application has no fold anchor and no fold flag (weak well-formedness), so
+    `EqModComp-Adt` relates it to itself. -/
+private theorem adt_flag_refl {cons φ : Bool} {ηs : List Lifetime} {ζ : Option Lifetime}
+    (h : cons = true → ηs = [] ∧ ζ = none ∧ φ = false) : φ = (φ && !cons) := by
+  cases cons with
+  | false => simp
+  | true => simp [(h rfl).2.2]
+
+private theorem adt_cons_refl {cons φ : Bool} {ηs : List Lifetime} {ζ : Option Lifetime}
+    (h : cons = true → ηs = [] ∧ ζ = none ∧ φ = false) :
+    ηs ≠ [] → cons = false ∧ cons = false := by
+  intro hne
+  cases cons with
+  | false => exact ⟨rfl, rfl⟩
+  | true => exact absurd (h rfl).1 hne
+
+private theorem adt_anchor_refl {cons φ : Bool} {ηs : List Lifetime} {ζ : Option Lifetime}
+    (h : cons = true → ηs = [] ∧ ζ = none ∧ φ = false) : ζ = (if cons then none else ζ) := by
+  cases cons with
+  | false => simp
+  | true => simp [(h rfl).2.1]
+
 theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (hw : v.WeakWellFormed D Δ) : EqModComp D v v := by
   cases v with
@@ -74,6 +97,9 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
   | cyclicMutBorrow ℓ Α_c α τ_p_0 tp τ_c_0 tc v =>
       exact .cyclicMutBorrow rfl (.refl) (.refl)
         (EqModComp.refl_weak hw.2.2.1) rfl
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 tp tc v =>
+      exact .pinnedMutBorrow rfl (.reflOld rfl) (.reflOld rfl)
+        (EqModComp.refl_weak hw.2.2.1) rfl
   | virtualMutLoan α₀ α v τ ts =>
       exact .virtualMutLoan rfl (EqModComp.refl_weak hw.1) (.refl)
         (fun t ht => (hw.2.2.2 t ht).2) rfl
@@ -100,13 +126,15 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       | some v =>
           exact .bot rfl (.refl) (.some rfl (EqModComp.refl_weak hw.2.1) rfl) rfl
   | adt T n cons αs ts vs =>
-      obtain ⟨Td, hd, hshape, hα, -⟩ := hw.1
+      obtain ⟨Td, hd, hshape, hα, -, -, hcons, -⟩ := hw.1
       refine .adt rfl hshape hshape ?_ ?_ rfl
-        (fun _ _ => .refl) (EqModCompList.refl_weak hw.2.1) rfl
-      · intro βs hβ γs he
+        (fun _ _ => .refl) (EqModCompList.refl_weak hw.2.1) (fun _ _ => rfl)
+        (fun h => absurd rfl h)
+        (adt_cons_refl hcons) (adt_flag_refl hcons) (adt_anchor_refl hcons) rfl
+      · intro βs hβ γs θ he
         have hβ : βs = αs := by simpa using hβ
-        exact ⟨Td, hd, hα γs (hβ.symm.trans he)⟩
-      · intro xs ys hx hy
+        exact ⟨Td, hd, (hα γs θ (hβ.symm.trans he)).1⟩
+      · intro xs θ ys θ' hx hy
         exact Option.some.inj (hx.symm.trans hy)
   | variants T n ts vs V =>
       obtain ⟨hnone, ⟨T_d, -, -, hV, -⟩, hvs⟩ := hw
@@ -178,6 +206,10 @@ theorem Write.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx}
   | derefMutBorrow hv hP hout h ih =>
       subst hv; subst hP; subst hout
       exact .mutBorrow rfl (.refl) (ih hw.2.1 (hr.after_child rfl) hnew) rfl
+  | pinnedMutBorrow hv hP hout h ih =>
+      subst hv; subst hP; subst hout
+      exact .pinnedMutBorrow rfl (.reflOld rfl) (.reflOld rfl)
+        (ih hw.2.2.1 (hr.after_child rfl) hnew) rfl
   | cyclicMutBorrow hv hP hout h ih =>
       subst hv; subst hP; subst hout
       exact .cyclicMutBorrow rfl (.refl) (.refl)
@@ -209,14 +241,16 @@ theorem Write.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx}
         (ih (hw.get hg) (hr.after_child (by simp [Value.childAt, hg])) hnew)) rfl
   | fieldAdt hv hg hP hout h ih =>
       subst hv; subst hP; subst hout
-      obtain ⟨Td, hd, hshape, hα, -⟩ := hw.1
+      obtain ⟨Td, hd, hshape, hα, -, -, hcons, -⟩ := hw.1
       refine .adt rfl hshape hshape ?_ ?_ rfl
         (fun _ _ => .refl) (EqModCompList.set_weak hw.2.1 hg
-        (ih (hw.2.1.get hg) (hr.after_child (by simp [Value.childAt, hg])) hnew)) rfl
-      · intro βs hβ γs he
+        (ih (hw.2.1.get hg) (hr.after_child (by simp [Value.childAt, hg])) hnew))
+        (fun _ _ => rfl) (fun h => absurd rfl h) (adt_cons_refl hcons) (adt_flag_refl hcons)
+        (adt_anchor_refl hcons) rfl
+      · intro βs hβ γs θ he
         simp at hβ
-        exact ⟨Td, hd, hα γs (hβ.symm.trans he)⟩
-      · intro xs ys hx hy
+        exact ⟨Td, hd, (hα γs θ (hβ.symm.trans he)).1⟩
+      · intro xs θ ys θ' hx hy
         exact Option.some.inj (hx.symm.trans hy)
   | fieldVariants hv hg hP hout h ih =>
       subst hv; subst hP; subst hout
@@ -266,9 +300,10 @@ theorem EnvEqModComp.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
               | succ i =>
                   exact .binding rfl (EqModComp.refl_weak hu) (ih htail hl) rfl
 
-theorem EnvSubtype.update_lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem EnvSubtype.update_lookup_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v w : Value} (hl : Ω.lookup i = some v)
-    (hsub : Subtype D Δ Γ ∅ Ω.loanSet v w) : EnvSubtype D Δ Γ Ω (Ω.update i w) := by
+    (hsub : Subtype D Δ (Env.hctx Γ Ω) ∅ Ω.loanSet v w) :
+    EnvSubtype D Δ Γ Ω (Ω.update i w) := by
   simp only [Env.lookup] at hl
   obtain ⟨⟨b, v₀⟩, hget, he⟩ := Option.map_eq_some_iff.mp hl
   dsimp at he

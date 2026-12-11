@@ -84,12 +84,17 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
       subst v
       exact (((hs.resLoan_to_resBorrow_dead hβl).leDead hle).not_live hv.2.2.1).elim
   | lit he ht => cases ht
-  | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
+  | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | pinnedMutBorrow he ht
+  | deadMutBorrow he ht
   | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
   | cyclicResBorrow he ht | activatedResLoan he ht | box he ht | tuple he ht
   | botBot he ht | adt he ht | cons he ht | variants he ht | consVariants he ht
   | variantsAdt he ht | variantsCons he ht => cases ht
   | fnPtr he ht => cases ht
+  | folded he hne hs =>
+      subst v
+      obtain ⟨αs₀, τs₀, rfl⟩ := hw.pinnedHeader_adt
+      exact absurd hs.toShape (by simp [BC.Ty.shape])
   | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht
   | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases ht
 termination_by sizeOf v
@@ -136,12 +141,14 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
             trivial (hc.wellFormedWF hD hw)
       | lit he htarget => cases htarget
       | var he htarget | mutBorrow he htarget | cyclicMutBorrow he htarget
+      | pinnedMutBorrow he htarget
       | deadMutBorrow he htarget | shrBorrow he htarget | deadShrBorrow he htarget
       | fakeMutLoan he htarget | shrLoan he htarget | cyclicResBorrow he htarget
       | activatedResLoan he htarget | box he htarget | tuple he htarget
       | botBot he htarget | adt he htarget | cons he htarget | variants he htarget
       | consVariants he htarget | variantsAdt he htarget | variantsCons he htarget => cases htarget
       | fnPtr he htarget => cases he
+      | folded he hne hs => cases he
       | resBorrow he | resLoan he | cyclicResLoan he | cyclicMutLoan he
       | mutLoan he | virtualMutLoan he | activatedResLoanSkip he
       | virtualMutLoanSkip he

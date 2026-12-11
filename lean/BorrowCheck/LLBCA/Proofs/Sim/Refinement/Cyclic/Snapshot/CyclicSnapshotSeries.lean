@@ -30,7 +30,7 @@ inductive Env.SnapshotTables (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
   | cons : ∀ {Ω : Env} {tables : List SnapTable}
       {bases : SnapTable} {tail : List SnapTable},
       tables = bases :: tail →
-      Ω.SnapshotTable D Δ Γ bases →
+      Ω.SnapshotTable D Δ (Env.hctx Γ Ω) bases →
       (Ω.cyclicSnapshot bases).SnapshotTables D Δ Γ tail →
       Ω.SnapshotTables D Δ Γ tables
 
@@ -304,7 +304,8 @@ theorem EnvRead.cyclicSnapshots_cmb
 theorem Env.SnapshotTables.ctx
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {tables : List SnapTable}
-    (h : Ω.SnapshotTables D Δ Γ tables) : ∀ bases ∈ tables, bases.ctx = Γ := by
+    (h : Ω.SnapshotTables D Δ Γ tables) :
+    ∀ bases ∈ tables, ∃ Ω₀ : Env, bases.ctx = Env.hctx Γ Ω₀ := by
   induction h with
   | nil heq =>
       subst heq
@@ -314,14 +315,15 @@ theorem Env.SnapshotTables.ctx
       subst heq
       intro b hb
       rcases List.mem_cons.mp hb with rfl | hm
-      · exact hs.ctx
+      · exact ⟨_, hs.ctx⟩
       · exact ih b hm
 
 theorem Env.SnapshotTables.snoc
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {tables : List SnapTable} {bases : SnapTable}
     (h : Ω.SnapshotTables D Δ Γ tables)
-    (hb : (Ω.cyclicSnapshots tables).SnapshotTable D Δ Γ bases) :
+    (hb : (Ω.cyclicSnapshots tables).SnapshotTable D Δ
+      (Env.hctx Γ (Ω.cyclicSnapshots tables)) bases) :
     Ω.SnapshotTables D Δ Γ (tables ++ [bases]) := by
   induction h with
   | nil heq =>

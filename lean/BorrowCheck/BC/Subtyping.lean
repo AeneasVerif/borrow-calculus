@@ -375,6 +375,7 @@ inductive SubtypeM (D : DeclCtx) (Δ : TyVarCtx) :
       τs'.length = T_d.typeVars.length →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       n < T_d.constructors.length →
+      T_d.ctorExists n = [] →
       σ = T_d.substParams αs' τs' →
       (hlenυ : υs.length = (T_d.ctor n).fields.length) →
       (∀ k (hk : k < υs.length),
@@ -390,6 +391,7 @@ inductive SubtypeM (D : DeclCtx) (Δ : TyVarCtx) :
       D.HasTypeDecl T T_d →
       αs.length = T_d.lifetimes.length →
       T_d.constructors.length = 1 →
+      T_d.ctorExists 0 = [] →
       (hlenτ : τs.length = τs'.length) →
       τs'.length = T_d.typeVars.length →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
@@ -513,7 +515,9 @@ inductive SubtypeM (D : DeclCtx) (Δ : TyVarCtx) :
       (∀ k (hk : k < υs.length), SubtypeM D Δ Γ Α m υs[k] υs'[k]) →
       SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-Variants-Adt. The bound `hk'` is Lean-only: it follows from the
-      preceding length premise. -/
+      preceding length premise. As for `Subtype-Cons-Adt`, the constructors of
+      the set have no existential lifetime (constructors with existential
+      lifetimes are folded by `Reorg-Fold`). -/
   | variantsAdt : ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
       {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl}
       {αs' : List (Option Lifetime)} {τs τs' : List Ty}
@@ -526,6 +530,7 @@ inductive SubtypeM (D : DeclCtx) (Δ : TyVarCtx) :
       τs'.length = T_d.typeVars.length →
       (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       V.length = T_d.constructors.length →
+      (∀ n υs, Variants.lookup V n = some υs → T_d.ctorExists n = []) →
       σ = T_d.substParams αs' τs' →
       (∀ n υs, Variants.lookup V n = some υs → υs.length = (T_d.ctor n).fields.length) →
       (∀ n υs, Variants.lookup V n = some υs →
@@ -744,6 +749,7 @@ inductive Forgettable (D : DeclCtx) (Δ : TyVarCtx) :
       (hlenα : T_d.lifetimes.length = αs.length) →
       (hlenτ : T_d.typeVars.length = τs.length) →
       T_d.constructors.length = 1 →
+      T_d.ctorExists 0 = [] →
       σ = T_d.substParams αs τs →
       (∀ k (hk : k < (T_d.ctor 0).fields.length),
         Forgettable D Δ Γ Α inside (Ty.subst σ (T_d.ctor 0).fields[k])) →

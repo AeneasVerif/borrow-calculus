@@ -28,6 +28,8 @@ private theorem pointer_loans_nonempty {v : Value}
         rcases Value.mutBorrowId_eq_some_iff.mp hi with
           ⟨α₀, α, τ₀, τ, u, rfl⟩ | ⟨A, α, _, tp, _, tc, u, rfl⟩
           | ⟨_, α₀, α, p, ts, β₀, β, f₀, f, rfl⟩ | ⟨A, β₀, β, f₀, f, p, ts, rfl⟩
+          | ⟨α₀, _, τ₀, τ, tc, u, rfl⟩
+        · simp [Value.loans]
         · simp [Value.loans]
         · simp [Value.loans]
         · simp [Value.loans]

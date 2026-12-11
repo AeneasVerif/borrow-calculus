@@ -5,6 +5,7 @@ public import BorrowCheck.BC.Proofs.ReorgLegacy
 public import BorrowCheck.LLBCA.Proofs.ToBC
 public import BorrowCheck.LLBCA.Proofs.Subtyping
 public import BorrowCheck.LLBCA.Proofs.EnlargeCyclicSets
+public import BorrowCheck.LLBCA.Proofs.WfCtx
 
 @[expose] public section
 
@@ -387,10 +388,10 @@ theorem EnvSubtypeAux.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
 
 /-- The old, weaker shape of environment subtyping: the pointwise relation at the
     seed `Ω.loanSet`, recovered from the accumulated form. -/
-theorem EnvSubtype.forall₂ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem EnvSubtype.forall₂_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') :
     List.Forall₂
-      (fun p p' => p.1 = p'.1 ∧ Subtype D Δ Γ ∅ Ω.loanSet p.2 p'.2)
+      (fun p p' => p.1 = p'.1 ∧ Subtype D Δ (Env.hctx Γ Ω) ∅ Ω.loanSet p.2 p'.2)
       Ω.bindings Ω'.bindings :=
   EnvSubtypeAux.forall₂ Ω.elems Ω'.elems Ω.loanSet Ω.loanSet h
     Finset.Subset.rfl
@@ -464,6 +465,8 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       (heq : BC.LftEq Γ (some α) (some β)) →
       α ∉ Γ.frozen →
       (hfixed : ∀ α' ≠ α, σ α' = α') →
+      α ∉ Ω.hidden →
+      β ∉ Ω.hidden →
       Γ' = BC.LftCtx.substLifetimes σ Γ →
       Ω' = Env.substLifetimes σ Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
@@ -477,6 +480,7 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Γ' = Γ →
       EnvSubtype D Δ Γ Ω Ω' →
       Env.AllValidLifetimes Γ Ω' →
+      Env.VariantsValid Γ Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
   /-- Reorg-EnlargeCyclicSets -/
   | enlargeCyclicSets :
@@ -487,7 +491,7 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       BC.NoOutliveFrozen Γ Α →
       Env.EndableDying D Δ (Γ.kill Α) Ω →
       Γ' = Γ.kill Α →
-      ReorgEnd D Δ (Γ.kill Α) Ω Ω_e →
+      ReorgEnd D Δ (Env.hctx (Γ.kill Α) Ω) Ω Ω_e →
       Ω_e.noLifetimeFor (Γ.kill Α) →
       /- Phase-exit condition: no cycle may be left broken when the phase ends,
          which is exactly the simulation invariant's own requirement. -/
@@ -522,6 +526,86 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvWrite Ω π' (.ifThenElse s false v τ' τ') Ω' →
       Γ' = Γ →
       DirectReorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-Fold: fold the constructor application at a place reached with `mut`,
+      hiding the lifetimes `γ⃗`, which are removed from `Γ`. -/
+  | fold : ∀ {p : BC.Place} {π : Path} {v v' : Value} {γs : List Lifetime},
+      Place Γ Ω p .mut v π →
+      FoldValue D Δ Γ none γs v v' →
+      γs.toFinset ⊆ Γ.live →
+      γs.toFinset ∩ Γ.frozen = ∅ →
+      (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer →
+        c.shorter ∉ γs.toFinset ∧ c.longer ∉ γs.toFinset) →
+      EnvWrite Ω π v' Ω' →
+      Γ' = Γ.kill γs.toFinset →
+      DirectReorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-Unfold: unfold a structure at a place reached with `mut`, revealing its
+      hidden lifetimes under the fresh names `γ⃗`, renamed in all of `Ω`. -/
+  | unfold : ∀ {p : BC.Place} {π : Path} {T : String} {T_d : BC.TypeDecl}
+      {αs : List (Option Lifetime)} {θ₀ : BC.Ty} {τs : List BC.Ty} {υs : List Value}
+      {ηs γs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+      {ρ : Lifetime → Lifetime},
+      Place Γ Ω p .mut (.adt T 0 false (some (αs, θ₀)) τs υs ηs ζ φ) π →
+      LftDead (Env.hctx Γ Ω) ζ →
+      D.HasTypeDecl T T_d →
+      T_d.constructors.length = 1 →
+      BC.Fresh ηs.length γs (Γ.lifetimes ∪ (Ω.lifetimesNl \ ηs.toFinset)) →
+      ρ = renameMap ηs γs →
+      Γ' = Γ.extend γs [] →
+      EnvWrite (Ω.rename ρ) π
+        (.adt T 0 true none τs (υs.map (Value.rename ρ)) [] none false) Ω' →
+      DirectReorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-Forget-MutableBorrow (see `Reorg.forgetMutBorrow`). -/
+  | forgetMutBorrow : ∀ {p : BC.Place} {π : Path} {ℓ : LoanId} {β₀ β : Lifetime}
+      {τ_p_0 τ_p : BC.Ty} {v₀ : Value} {n : Nat}
+      {Pis : List PathElems} {γss : List (List Lifetime)} {vs us us' : List Value}
+      {H : Finset Lifetime},
+      Place Γ Ω p .mut (.mutBorrow ℓ β₀ (some β) τ_p_0 τ_p v₀) π →
+      (hlenPi : Pis.length = γss.length) →
+      (hlenγ : γss.length = n) →
+      H = γss.flatten.toFinset →
+      (hlenv : vs.length = n + 1) →
+      (hlenu : us.length = n) →
+      (hlenu' : us'.length = n) →
+      vs[0] = v₀ →
+      (∀ k (hk : k < n),
+        vs[k].NoBorrowLoanPath Pis[k] ∧
+        Read vs[k] Pis[k] us[k] ∧
+        FoldValue D Δ Γ (some β) γss[k] us[k] us'[k] ∧
+        Write vs[k] Pis[k] us'[k] vs[k + 1]) →
+      (∀ k (hk : k < n), γss[k] ≠ []) →
+      γss.flatten.Nodup →
+      H ⊆ Γ.live →
+      H ∩ Γ.frozen = ∅ →
+      β ∉ H →
+      (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ H ∧ c.longer ∉ H) →
+      EnvWrite Ω π
+        (.bot (some (.mutBorrow ℓ β₀ (some β) τ_p_0 τ_p vs[n]))
+          (.mutBorrow (some β) τ_p v₀.toBC)) Ω' →
+      Γ' = Γ.kill H →
+      DirectReorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-RenameHidden -/
+  | renameHidden : ∀ {ρ : Lifetime → Lifetime},
+      Function.Injective ρ →
+      (∀ α ∈ Γ.lifetimes, ρ α = α) →
+      (∀ x v α, (BC.Binder.named x, v) ∈ Ω.bindings →
+        α ∈ v.toBC.lifetimes → ρ α = α) →
+      Γ' = Γ →
+      Ω' = Ω.rename ρ →
+      DirectReorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-EndDeadSharedBorrow -/
+  | endDeadShrBorrow : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ₀ τ : BC.Ty},
+      EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ none τ) →
+      EnvWrite Ω π (.deadShrBorrow none τ₀ τ none) Ω' →
+      Γ' = Γ →
+      DirectReorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-PinDeadMutableBorrow -/
+  | pinDeadMutBorrow : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty}
+      {v_c : Value},
+      EnvRead Ω π (.mutBorrow ℓ α₀ none τ_p_0 τ_p v_c) →
+      BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ v_c.toBC τ_p →
+      EnvWrite Ω π (.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p v_c.toBC v_c) Ω' →
+      Γ' = Γ →
+      DirectReorg D Δ Γ Ω Γ' Ω'
 
 section ReorgLegacy
 
@@ -540,13 +624,13 @@ theorem DirectReorg.toReorg {Γ Γ' : LftCtx} {Ω Ω' : Env}
   | addConstraint hα hβ hΓ hΩ =>
       subst hΓ hΩ
       exact .addConstraint hα hβ
-  | collapseLifetimes hmap heq hfr hfixed hΓ hΩ =>
+  | collapseLifetimes hmap heq hfr hfixed hα hβ hΓ hΩ =>
       subst hΓ hΩ
-      exact .collapseLifetimes hmap heq hfr hfixed
+      exact .collapseLifetimes hmap heq hfr hfixed hα hβ
   | substLifetimes hinj hfixed hΓ hΩ => exact .substLifetimes hinj hfixed hΓ hΩ
-  | subtype hΓ hsub hval =>
+  | subtype hΓ hsub hval hvv =>
       subst hΓ
-      exact .subtype hsub hval
+      exact .subtype hsub hval hvv
   | enlargeCyclicSets h hΓ =>
       subst hΓ
       exact .enlargeCyclicSets h
@@ -560,6 +644,21 @@ theorem DirectReorg.toReorg {Γ Γ' : LftCtx} {Ω Ω' : Env}
   | addIfThenElseFalse hp hp' hc hv hw hW hΓ =>
       subst hΓ
       exact .addIfThenElseFalse hp hp' hc hv hw hW
+  | fold hp hf hl hfr hc hw hΓ => exact .fold hp hf hl hfr hc hw hΓ
+  | unfold hp hd hT h1 hfr hρ hΓ hw => exact .unfold hp hd hT h1 hfr hρ hΓ hw
+  | forgetMutBorrow hp hlenPi hlenγ hH hlenv hlenu hlenu' h0 hsteps hne hnd hl hfr hβ hc hw
+      hΓ =>
+      exact .forgetMutBorrow hp hlenPi hlenγ hH hlenv hlenu hlenu' h0 hsteps hne hnd hl hfr hβ
+        hc hw hΓ
+  | renameHidden hinj hfix hnamed hΓ hΩ =>
+      subst hΓ
+      exact .renameHidden hinj hfix hnamed hΩ
+  | endDeadShrBorrow hr hw hΓ =>
+      subst hΓ
+      exact .endDeadShrBorrow hr hw
+  | pinDeadMutBorrow hr hs hw hΓ =>
+      subst hΓ
+      exact .pinDeadMutBorrow hr hs hw
 
 /-- The reflexive-transitive closure of the direct rules, on pairs. -/
 abbrev DirectReorgRTG (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (Γ' : LftCtx)
@@ -576,10 +675,10 @@ theorem Reorg.toRTG {Γ Γ' : LftCtx} {Ω Ω' : Env} (h : Reorg D Δ Γ Ω Γ' �
   | equiv hle hle' => exact .single (.equiv hle hle' rfl)
   | freshLifetime hfresh => exact .single (.freshLifetime (BC.LftCtx.fresh_iff.mpr hfresh) rfl rfl)
   | addConstraint hα hβ => exact .single (.addConstraint hα hβ rfl rfl)
-  | collapseLifetimes hmap heq hfr hfixed =>
-      exact .single (.collapseLifetimes hmap heq hfr hfixed rfl rfl)
+  | collapseLifetimes hmap heq hfr hfixed hα hβ =>
+      exact .single (.collapseLifetimes hmap heq hfr hfixed hα hβ rfl rfl)
   | substLifetimes hinj hfixed hΓ hΩ => exact .single (.substLifetimes hinj hfixed hΓ hΩ)
-  | subtype hsub hval => exact .single (.subtype rfl hsub hval)
+  | subtype hsub hval hvv => exact .single (.subtype rfl hsub hval hvv)
   | enlargeCyclicSets h => exact .single (.enlargeCyclicSets h rfl)
   | endLifetimes hno hend hΓ hre hnl hcc hΩ =>
       exact .single (.endLifetimes hno hend hΓ hre hnl hcc hΩ)
@@ -588,6 +687,15 @@ theorem Reorg.toRTG {Γ Γ' : LftCtx} {Ω Ω' : Env} (h : Reorg D Δ Γ Ω Γ' �
       exact .single (.addIfThenElseTrue hp hp' hc hv hw hW rfl)
   | addIfThenElseFalse hp hp' hc hv hw hW =>
       exact .single (.addIfThenElseFalse hp hp' hc hv hw hW rfl)
+  | fold hp hf hl hfr hc hw hΓ => exact .single (.fold hp hf hl hfr hc hw hΓ)
+  | unfold hp hd hT h1 hfr hρ hΓ hw => exact .single (.unfold hp hd hT h1 hfr hρ hΓ hw)
+  | forgetMutBorrow hp hlenPi hlenγ hH hlenv hlenu hlenu' h0 hsteps hne hnd hl hfr hβ hc hw
+      hΓ =>
+      exact .single (.forgetMutBorrow hp hlenPi hlenγ hH hlenv hlenu hlenu' h0 hsteps hne hnd
+        hl hfr hβ hc hw hΓ)
+  | renameHidden hinj hfix hnamed hΩ => exact .single (.renameHidden hinj hfix hnamed rfl hΩ)
+  | endDeadShrBorrow hr hw => exact .single (.endDeadShrBorrow hr hw rfl)
+  | pinDeadMutBorrow hr hs hw => exact .single (.pinDeadMutBorrow hr hs hw rfl)
 
 /-- A sequence of direct rules is a reorganization. -/
 theorem Reorg.ofRTG {Γ Γ' : LftCtx} {Ω Ω' : Env} (h : DirectReorgRTG D Δ Γ Ω Γ' Ω') :

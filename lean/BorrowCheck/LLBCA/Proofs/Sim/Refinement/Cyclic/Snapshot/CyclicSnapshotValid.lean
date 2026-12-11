@@ -47,14 +47,14 @@ theorem Value.Realized.allValid {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx}
       subst hv hw
       exact Values.AllValidLifetimes.of_forall_getElem fun i hi =>
         ih i (by omega) (Values.AllValidLifetimes.get hs i (by omega))
-  | @adt v w T n cons αs τs vs ws hv hw hlen _ ih =>
+  | @adt v w T n cons αs τs vs ws _ _ _ hv hw hlen _ ih =>
       subst hv hw
       have hf : ∀ (hvs : Values.AllValidLifetimes Γ' vs), Values.AllValidLifetimes Γ' ws :=
         fun hvs => Values.AllValidLifetimes.of_forall_getElem fun i hi =>
           ih i (by omega) (Values.AllValidLifetimes.get hvs i (by omega))
       cases αs with
-      | none => exact hf hs
-      | some αs => exact ⟨hs.1, hs.2.1, hf hs.2.2⟩
+      | none => exact ⟨hs.1, hf hs.2⟩
+      | some αs => exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hf hs.2.2.2.2⟩
   | box hv hw _ ih =>
       subst hv hw
       exact ih hs
@@ -226,7 +226,7 @@ theorem Value.Realized.toBC_allValid {D : BC.DeclCtx}
       refine BC.Tys.allValidLifetimes_of_getElem (by simp [hlen]) (fun i hi hx => ?_) hs
       simpa only [List.getElem_map] using ih i (by simpa using hi)
         (by simpa only [List.getElem_map] using hx)
-  | @adt v w T n cons αs τs vs ws hv hw hlen _ ih =>
+  | @adt v w T n cons αs τs vs ws _ _ _ hv hw hlen _ ih =>
       subst hv hw
       cases cons with
       | true =>
@@ -238,7 +238,7 @@ theorem Value.Realized.toBC_allValid {D : BC.DeclCtx}
       | false =>
           cases αs with
           | none => simpa only [Value.toBC] using hs
-          | some αs => simpa only [Value.toBC] using hs
+          | some αs => obtain ⟨αs, θ₀⟩ := αs; simpa only [Value.toBC] using hs
   | @variants v w T n τs vs ws V V' hv hw hlen _ hnV hann ih =>
       subst hv hw
       obtain ⟨F, he⟩ := hann
@@ -418,15 +418,15 @@ theorem Value.Realized.allValid_eraseHidden {D : BC.DeclCtx}
       subst hv hw
       simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
       exact hlist hlen ih hs
-  | @adt v w T n cons αs τs vs ws hv hw hlen _ ih =>
+  | @adt v w T n cons αs τs vs ws _ _ _ hv hw hlen _ ih =>
       subst hv hw
       cases αs with
       | none =>
           simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
-          exact hlist hlen ih hs
+          exact ⟨hs.1, hlist hlen ih hs.2⟩
       | some αs =>
           simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
-          exact ⟨hs.1, hs.2.1, hlist hlen ih hs.2.2⟩
+          exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hlist hlen ih hs.2.2.2.2⟩
   | variants hv hw hlen _ _ hann ih =>
       subst hv hw
       obtain ⟨F, he⟩ := hann
@@ -522,7 +522,7 @@ theorem Values.eraseCyclicSets_getElem (vs : List Value) (i : Nat) (hi : i < vs.
 /-- Realized fields keep their lifetimes valid. -/
 theorem SnapTable.realizeFields_allValid (bases : SnapTable)
     {Γ : BC.LftCtx} {hidden : Bool} {A : BC.LftSet} {T : String} {n : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty} {ss : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {ss : List Value}
     (h : Values.AllValidLifetimes Γ ss) :
     Values.AllValidLifetimes Γ (bases.realizeFields hidden A T n cons αs τs ss) := by
   refine Values.AllValidLifetimes.of_forall_getElem fun i hi => ?_
@@ -534,7 +534,7 @@ theorem SnapTable.realizeFields_allValid (bases : SnapTable)
 /-- Realized fields keep their lifetimes valid, cyclic sets erased. -/
 theorem SnapTable.realizeFields_allValid_ecs (bases : SnapTable) {Γ : BC.LftCtx}
     {hidden : Bool} {A : BC.LftSet} {T : String} {n : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty} {ss : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {ss : List Value}
     (h : Values.AllValidLifetimes Γ (Values.eraseCyclicSets ss)) :
     Values.AllValidLifetimes Γ
       (Values.eraseCyclicSets (bases.realizeFields hidden A T n cons αs τs ss)) := by
@@ -655,7 +655,7 @@ private theorem Values.snapshot_allValid_eh_ecs
 /-- Realized fields keep the lifetimes of their erased view valid. -/
 theorem SnapTable.realizeFields_allValid_eh_ecs (bases : SnapTable) {Γ : BC.LftCtx}
     {hidden : Bool} {A : BC.LftSet} {T : String} {n : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty} {ss : List Value}
+    {αs : Option AdtHeader} {τs : List BC.Ty} {ss : List Value}
     (h : Values.AllValidLifetimes Γ
       (Values.eraseCyclicSets (Values.eraseHiddenLoanLifetimes ss))) :
     Values.AllValidLifetimes Γ (Values.eraseCyclicSets
@@ -773,6 +773,10 @@ theorem Value.cyclicSnapshot_image_allValid_eh
       simp only [Value.toBC, BC.Ty.ValidLifetimes_mutBorrow, BC.LftVar.monadLift_eq_ofOpt,
           BC.LftValidV_ofOpt]
       exact ⟨hal.1, hal.2.2.2.1, hal.2.2.2.2.2.1⟩
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 p c child =>
+      simp only [Value.toBC, BC.Ty.ValidLifetimes_mutBorrow, BC.LftVar.monadLift_eq_ofOpt,
+          BC.LftValidV_ofOpt]
+      exact ⟨hal.2.1, hal.2.2.2.1, hal.2.2.2.2.1⟩
   | virtualMutLoan α₀ α child f ts =>
       simp only [Value.toBC, BC.Ty.ValidLifetimes_mutLoan, BC.LftValidV_free]
       exact ⟨hal.2.1, BC.Ty.ValidLifetimes.latestFuture hal.2.2.2.1 hal.2.2.2.2⟩
@@ -858,13 +862,28 @@ theorem Value.cyclicSnapshot_image_allValid_eh
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
       exact vs[i].cyclicSnapshot_image_allValid_eh _ (Values.AllValidLifetimes.get_eh_ecs hal i hi)
         (hb.subread (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-  | adt T n cons αs τs vs =>
+  | adt T n cons αs τs vs ηs ζ φ =>
       have hfields : Values.AllValidLifetimes Γ
           (Values.eraseCyclicSets (Values.eraseHiddenLoanLifetimes vs)) := by
         cases αs with
-        | none => exact hal
-        | some αs => exact hal.2.2
-      simp only [Bool.or_true, Value.toBC, BC.Ty.ValidLifetimes_cons,
+        | none => exact hal.2
+        | some αs => exact hal.2.2.2.2
+      cases hk : (cons || (ηs.isEmpty || αs.isNone)) with
+      | false =>
+          obtain ⟨rfl, hk⟩ := Bool.or_eq_false_iff.mp hk
+          obtain ⟨hE, hN⟩ := Bool.or_eq_false_iff.mp hk
+          cases αs with
+          | none => simp at hN
+          | some αs =>
+              obtain ⟨αs, θ₀⟩ := αs
+              simp only [hN, Bool.or_false, Bool.not_false, Bool.and_false,
+                Bool.false_eq_true, ↓reduceIte, Value.toBC]
+              rw [coeLft_eq_map]
+              refine BC.Ty.ValidLifetimes_adt.mpr ⟨fun α hα => ?_, hal.2.1⟩
+              obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hα
+              exact BC.LftValidV_ofOpt.mpr (hal.1 a ha)
+      | true => ?_
+      simp only [Bool.true_and, hk, Value.toBC, BC.Ty.ValidLifetimes_cons,
           ← BC.Tys.allValidLifetimes_iff]
       rw [BC.Tys.allValidLifetimes_iff]
       intro x hx
@@ -874,7 +893,7 @@ theorem Value.cyclicSnapshot_image_allValid_eh
         simpa only [SnapTable.realizeFields_length, Values.cyclicSnapshot_length] using hi
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi₀)
       rw [SnapTable.realizeFields_getElem, Values.cyclicSnapshot_get bases true A vs i hi₀]
-      exact (bases.realizeAt_realized true A T n cons αs τs i _).toBC_allValid
+      exact (bases.realizeAt_realized _ A T n cons αs τs i _).toBC_allValid
         (vs[i].cyclicSnapshot_image_allValid_eh _
           (Values.AllValidLifetimes.get_eh_ecs hfields i hi₀)
           (hb.subread (.fieldAdt rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl))))
@@ -980,6 +999,10 @@ theorem Value.cyclicSnapshot_allValid
       exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1, hal.2.2.2.2.2.1,
         c.cyclicSnapshot_allValid true _ hal.2.2.2.2.2.2
         (hb.subread (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)))⟩
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
+      exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1,
+        c.cyclicSnapshot_allValid true _ hal.2.2.2.2.2
+        (hb.subread (Read.pinnedMutBorrow rfl rfl (.base rfl rfl)))⟩
   | virtualMutLoan α₀ α c τ_f τs =>
       exact ⟨hal.1, hal.2.1, c.cyclicSnapshot_allValid hidden _ hal.2.2.1
         (hb.subread (Read.virtualMutLoan rfl rfl (.base rfl rfl))), hal.2.2.2⟩
@@ -1028,25 +1051,26 @@ theorem Value.cyclicSnapshot_allValid
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
       exact cs[i].cyclicSnapshot_allValid hidden _ (Values.AllValidLifetimes.get hal i hi)
         (hb.subread (Read.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-  | adt T n cons αs τs cs =>
+  | adt T n cons αs τs cs ηs =>
       have hfields : Values.AllValidLifetimes Γ cs := by
         cases αs with
-        | none => exact hal
-        | some αs => exact hal.2.2
+        | none => exact hal.2
+        | some αs => exact hal.2.2.2.2
       have hout : Values.AllValidLifetimes Γ (Values.cyclicSnapshot bases hidden A cs) := by
         apply Values.snapshot_allValid
         intro i hi
         have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
         exact cs[i].cyclicSnapshot_allValid hidden _ (Values.AllValidLifetimes.get hfields i hi)
           (hb.subread (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-      have hout' := bases.realizeFields_allValid (hidden := hidden) (A := A) (T := T)
+      have hout' := bases.realizeFields_allValid
+        (hidden := hidden && (ηs.isEmpty || αs.isNone)) (A := A) (T := T)
         (n := n) (cons := cons) (αs := αs) (τs := τs) hout
       dsimp only
       split
-      · exact hout'
+      · exact ⟨Or.inl rfl, hout'⟩
       · cases αs with
-        | none => exact hout'
-        | some αs => exact ⟨hal.1, hal.2.1, hout'⟩
+        | none => exact ⟨hal.1, hout'⟩
+        | some αs => exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hout'⟩
   | variants T n τs cs V =>
       have hout : Values.AllValidLifetimes Γ (Values.cyclicSnapshot bases hidden A cs) := by
         apply Values.snapshot_allValid
@@ -1057,7 +1081,7 @@ theorem Value.cyclicSnapshot_allValid
           (hb.subread (Read.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
       dsimp only
       split
-      · exact hout
+      · exact ⟨by simp [BC.LftValid], hout⟩
       · exact ⟨hout, hal.2⟩
 termination_by sizeOf v
 decreasing_by
@@ -1141,6 +1165,10 @@ theorem Value.cyclicSnapshot_allValid_ecs
       exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1, hal.2.2.2.2.2.1,
         c.cyclicSnapshot_allValid_ecs true _ hal.2.2.2.2.2.2
         (hb.subread (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)))⟩
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
+      exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1,
+        c.cyclicSnapshot_allValid_ecs true _ hal.2.2.2.2.2
+        (hb.subread (Read.pinnedMutBorrow rfl rfl (.base rfl rfl)))⟩
   | virtualMutLoan α₀ α c τ_f τs =>
       exact ⟨hal.1, hal.2.1, c.cyclicSnapshot_allValid_ecs hidden _ hal.2.2.1
         (hb.subread (Read.virtualMutLoan rfl rfl (.base rfl rfl))), hal.2.2.2⟩
@@ -1189,11 +1217,11 @@ theorem Value.cyclicSnapshot_allValid_ecs
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
       exact cs[i].cyclicSnapshot_allValid_ecs hidden _ (Values.AllValidLifetimes.get_ecs hal i hi)
         (hb.subread (Read.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-  | adt T n cons αs τs cs =>
+  | adt T n cons αs τs cs ηs =>
       have hfields : Values.AllValidLifetimes Γ (Values.eraseCyclicSets cs) := by
         cases αs with
-        | none => exact hal
-        | some αs => exact hal.2.2
+        | none => exact hal.2
+        | some αs => exact hal.2.2.2.2
       have hout : Values.AllValidLifetimes Γ
           (Values.eraseCyclicSets (Values.cyclicSnapshot bases hidden A cs)) := by
         apply Values.snapshot_allValid_ecs
@@ -1202,14 +1230,15 @@ theorem Value.cyclicSnapshot_allValid_ecs
         exact cs[i].cyclicSnapshot_allValid_ecs hidden _
           (Values.AllValidLifetimes.get_ecs hfields i hi)
           (hb.subread (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-      have hout' := bases.realizeFields_allValid_ecs (hidden := hidden) (A := A) (T := T)
+      have hout' := bases.realizeFields_allValid_ecs
+        (hidden := hidden && (ηs.isEmpty || αs.isNone)) (A := A) (T := T)
         (n := n) (cons := cons) (αs := αs) (τs := τs) hout
       dsimp only
       split
-      · exact hout'
+      · exact ⟨Or.inl rfl, hout'⟩
       · cases αs with
-        | none => exact hout'
-        | some αs => exact ⟨hal.1, hal.2.1, hout'⟩
+        | none => exact ⟨hal.1, hout'⟩
+        | some αs => exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hout'⟩
   | variants T n τs cs V =>
       have hout : Values.AllValidLifetimes Γ
           (Values.eraseCyclicSets (Values.cyclicSnapshot bases hidden A cs)) := by
@@ -1221,7 +1250,7 @@ theorem Value.cyclicSnapshot_allValid_ecs
           (hb.subread (Read.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
       dsimp only
       split
-      · exact hout
+      · exact ⟨by simp [BC.LftValid], hout⟩
       · exact ⟨hout, hal.2⟩
 termination_by sizeOf v
 decreasing_by
@@ -1309,6 +1338,10 @@ theorem Value.cyclicSnapshot_allValid_eh_ecs
       exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1, hal.2.2.2.2.2.1,
         c.cyclicSnapshot_allValid_eh_ecs true _ hal.2.2.2.2.2.2
         (hb.subread (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)))⟩
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c =>
+      exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hal.2.2.2.2.1,
+        c.cyclicSnapshot_allValid_eh_ecs true _ hal.2.2.2.2.2
+        (hb.subread (Read.pinnedMutBorrow rfl rfl (.base rfl rfl)))⟩
   | virtualMutLoan α₀ α c τ_f τs =>
       exact ⟨hal.1, hal.2.1, c.cyclicSnapshot_allValid_eh_ecs hidden _ hal.2.2.1
         (hb.subread (Read.virtualMutLoan rfl rfl (.base rfl rfl))), hal.2.2.2⟩
@@ -1358,12 +1391,12 @@ theorem Value.cyclicSnapshot_allValid_eh_ecs
       exact cs[i].cyclicSnapshot_allValid_eh_ecs hidden _
         (Values.AllValidLifetimes.get_eh_ecs hal i hi)
         (hb.subread (Read.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-  | adt T n cons αs τs cs =>
+  | adt T n cons αs τs cs ηs =>
       have hfields : Values.AllValidLifetimes Γ
           (Values.eraseCyclicSets (Values.eraseHiddenLoanLifetimes cs)) := by
         cases αs with
-        | none => exact hal
-        | some αs => exact hal.2.2
+        | none => exact hal.2
+        | some αs => exact hal.2.2.2.2
       have hout : Values.AllValidLifetimes Γ (Values.eraseCyclicSets
           (Values.eraseHiddenLoanLifetimes (Values.cyclicSnapshot bases hidden A cs))) := by
         apply Values.snapshot_allValid_eh_ecs
@@ -1372,14 +1405,15 @@ theorem Value.cyclicSnapshot_allValid_eh_ecs
         exact cs[i].cyclicSnapshot_allValid_eh_ecs hidden _
           (Values.AllValidLifetimes.get_eh_ecs hfields i hi)
           (hb.subread (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-      have hout' := bases.realizeFields_allValid_eh_ecs (hidden := hidden) (A := A) (T := T)
+      have hout' := bases.realizeFields_allValid_eh_ecs
+        (hidden := hidden && (ηs.isEmpty || αs.isNone)) (A := A) (T := T)
         (n := n) (cons := cons) (αs := αs) (τs := τs) hout
       dsimp only
       split
-      · exact hout'
+      · exact ⟨Or.inl rfl, hout'⟩
       · cases αs with
-        | none => exact hout'
-        | some αs => exact ⟨hal.1, hal.2.1, hout'⟩
+        | none => exact ⟨hal.1, hout'⟩
+        | some αs => exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hout'⟩
   | variants T n τs cs V =>
       have hout : Values.AllValidLifetimes Γ (Values.eraseCyclicSets
           (Values.eraseHiddenLoanLifetimes (Values.cyclicSnapshot bases hidden A cs))) := by
@@ -1391,7 +1425,7 @@ theorem Value.cyclicSnapshot_allValid_eh_ecs
           (hb.subread (Read.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
       dsimp only
       split
-      · exact hout
+      · exact ⟨by simp [BC.LftValid], hout⟩
       · exact ⟨hout, hal.2⟩
 termination_by sizeOf v
 decreasing_by
@@ -1425,12 +1459,12 @@ theorem Value.snapshot_lives_of_partners
 
 /-- The fields of an ADT value have valid lifetimes when the value has. -/
 theorem Value.AllValidLifetimes.adt_fields {Γ : BC.LftCtx} {T : String} {n : Nat}
-    {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs : List BC.Ty}
-    {vs : List Value} (h : (Value.adt T n cons αs? τs vs).AllValidLifetimes Γ) :
+    {cons : Bool} {αs? : Option AdtHeader} {τs : List BC.Ty}
+    {vs : List Value} (h : (Value.adt T n cons αs? τs vs ηs ζ φ).AllValidLifetimes Γ) :
     Values.AllValidLifetimes Γ vs := by
   cases αs? with
-  | none => exact h
-  | some αs => exact h.2.2
+  | none => exact h.2
+  | some αs => exact h.2.2.2.2
 
 /-- The table entries a snapshot of `v` materializes have valid lifetimes when
     `v` has: the bases come with their validity, and the views are erasures. -/

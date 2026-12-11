@@ -245,4 +245,3 @@ theorem EvalOp.literal_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
 
 end BorrowCheck.LLBCA
 
-end

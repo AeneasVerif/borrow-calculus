@@ -46,6 +46,12 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       ToLLBC D Δ v_c w_c →
       w = .mutBorrow ℓ w_c →
       ToLLBC D Δ v w
+  | pinnedMutBorrow : ∀ {v v_c : Value} {w w_c : LLBC.Value} {ℓ : LoanId}
+      {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty},
+      v = .pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c →
+      ToLLBC D Δ v_c w_c →
+      w = .mutBorrow ℓ w_c →
+      ToLLBC D Δ v w
   | deadMutBorrowNone : ∀ {v : Value} {w : LLBC.Value} {α : Option Lifetime}
       {τ_p_0 τ_p τ_c_0 τ_c τ : BC.Ty},
       v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c none →
@@ -133,9 +139,10 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       v = .box v₀ → ToLLBC D Δ v₀ w₀ →
       w = .box id_box w₀ → ToLLBC D Δ v w
   | adt : ∀ {v : Value} {w : LLBC.Value} {T : String} {n : Nat}
-      {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs τs' : List BC.Ty}
-      {vs : List Value} {ws : List LLBC.Value},
-      v = .adt T n cons αs? τs vs →
+      {cons : Bool} {αs? : Option AdtHeader} {τs τs' : List BC.Ty}
+      {vs : List Value} {ws : List LLBC.Value} {ηs : List Lifetime} {ζ : Option Lifetime}
+      {φ : Bool},
+      v = .adt T n cons αs? τs vs ηs ζ φ →
       (htypes : τs.length = τs'.length) →
       (hvalues : vs.length = ws.length) →
       (∀ j (hj : j < τs.length), BC.Compat D (τs[j].subst Δ.layoutSubst) τs'[j]) →
@@ -215,6 +222,7 @@ attribute [docRule "Var"] ToLLBC.var
 attribute [docRule "Tuple"] ToLLBC.tuple
 attribute [docRule "MutableLoan"] ToLLBC.mutLoan
 attribute [docRule "MutableBorrow"] ToLLBC.mutBorrow
+attribute [docRule "PinnedMutableBorrow"] ToLLBC.pinnedMutBorrow
 attribute [docRule "DeadMutableBorrow-None"] ToLLBC.deadMutBorrowNone
 attribute [docRule "DeadMutableBorrow-Some"] ToLLBC.deadMutBorrowSome
 attribute [docRule "CyclicMutableLoan"] ToLLBC.cyclicMutLoan

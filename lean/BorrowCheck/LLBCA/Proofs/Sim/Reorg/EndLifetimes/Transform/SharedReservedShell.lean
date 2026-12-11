@@ -22,6 +22,16 @@ def ReservedShell.wrap : ReservedShell → Value → Value
   | .activatedLoan α p c β f, v => .activatedResLoan α p c β f v
   | .activatedBorrow α p β f, v => .activatedResBorrow α p β f v
 
+theorem ReservedShell.hidden_wrap (s : ReservedShell) (v : Value) :
+    (s.wrap v).hidden = v.hidden := by
+  cases s with | loan | cyclicLoan | activatedLoan | activatedBorrow => rfl
+
+theorem ReservedShell.hiddenLive_wrap {Γ : BC.LftCtx} (s : ReservedShell) {v w : Value}
+    (h : v.HiddenLive Γ → w.HiddenLive Γ) (hl : (s.wrap v).HiddenLive Γ) :
+    (s.wrap w).HiddenLive Γ := fun η hη => by
+  rw [s.hidden_wrap] at hη
+  exact h (fun η' h' => hl η' (by rw [s.hidden_wrap]; exact h')) η hη
+
 theorem ReservedShell.childAt_loan (s : ReservedShell) (v : Value) :
     (s.wrap v).childAt .loan = some v := by
   cases s with
@@ -49,7 +59,7 @@ theorem Write.reservedShell_ancestor {s : ReservedShell} {source current new : V
       | activatedBorrow => cases ht; exact ⟨_, hs⟩
       | loan | cyclicLoan | activatedLoan => cases ht
   | var hs hp ht | derefBox hs hp ht | derefMutBorrow hs hp ht
-  | cyclicMutBorrow hs hp ht
+  | cyclicMutBorrow hs hp ht | pinnedMutBorrow hs hp ht
   | virtualMutLoan hs hp ht | fakeMutLoan hs hp ht | shrLoan hs hp ht | bot hs hp ht
   | deadMutBorrow hs hp ht | deadShrBorrow hs hp ht
   | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | fieldVariants hs hg hp ht
@@ -78,7 +88,7 @@ theorem Write.reservedShell_target {s : ReservedShell} {current target new : Val
       cases s with
       | activatedBorrow => cases hs; exact ⟨_, _, hp, ht, hi⟩
       | loan | cyclicLoan | activatedLoan => cases hs
-  | var hs | derefBox hs | derefMutBorrow hs
+  | var hs | derefBox hs | derefMutBorrow hs | pinnedMutBorrow hs
   | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | shrLoan hs | bot hs
   | deadMutBorrow hs | deadShrBorrow hs
   | fieldTuple hs | fieldAdt hs | fieldVariants hs | ifThenElse hs =>
@@ -172,7 +182,8 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
       exact .resBorrowRight rfl (s.sharedView hD h hs ht hΓ hi)
   | var he | lit he | tuple he | box he | mutBorrow he | deadMutBorrow he
   | shrBorrow he | deadShrBorrow he
-  | mutLoan he | cyclicMutBorrow he | cyclicMutLoan he | virtualMutLoan he
+  | mutLoan he | cyclicMutBorrow he | pinnedMutBorrow he | folded he | cyclicMutLoan he
+  | virtualMutLoan he
   | fakeMutLoan he | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he
   | botBot he | botEnter he | deadMutBorrowEnter he | deadShrBorrowEnter he
   | shrLoanLeft he | adt he | cons he
@@ -193,6 +204,7 @@ theorem Value.SharedTransform.reservedShell {D Δ Γ source target Α}
   sourceWf := ⟨Α, hs⟩
   targetWf := ⟨Α, ht⟩
   shape := s.shape h
+  hiddenLive := s.hiddenLive_wrap h.hiddenLive
   sharedView := s.sharedView hD h hs ht
   placeDeref := by
     intro Ω π π_out P δ out hlive he
@@ -200,7 +212,7 @@ theorem Value.SharedTransform.reservedShell {D Δ Γ source target Α}
     | base hp hv =>
         subst out
         exact ⟨s.wrap target, π, .base hp rfl,
-          fun _ => ⟨⟨Α, ht⟩, s.sharedView hD h hs ht (BC.Ctx.Le.refl Γ)⟩⟩
+          fun _ hHL => ⟨⟨Α, ht⟩, s.hiddenLive_wrap h.hiddenLive hHL, s.sharedView hD h hs ht (BC.Ctx.Le.refl Γ)⟩⟩
     | enterReservedLoan hv hk hi =>
         cases s with
         | loan =>
@@ -223,6 +235,7 @@ theorem Value.SharedTransform.reservedShell {D Δ Γ source target Α}
             exact ⟨out', π', .enterActivatedResBorrow rfl he', hp⟩
         | loan | cyclicLoan | activatedLoan => cases hv
     | cyclicResBorrow hv | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
+    | derefPinnedMutBorrow hv
     | derefShrBorrow hv | enterSharedLoan hv
     | enterVirtualMutLoan hv | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv
     | enterDeadMutBorrow hv | enterDeadShrBorrow hv

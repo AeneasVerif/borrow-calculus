@@ -138,6 +138,9 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
           simp only [Value.toBC]
           exact .mutBorrow rfl hal.1 hal.2.2.2.1 hal.2.2.2.2.2.1
+      | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c inner =>
+          simp only [Value.toBC]
+          exact .mutBorrow rfl hal.2.1 hal.2.2.2.1 hal.2.2.2.2.1
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.toBC]
           exact .mutLoan (α := some α) rfl (BC.LftValid_some.mpr hal.2.1)
@@ -221,15 +224,16 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
               | none =>
                   obtain ⟨T_d, hd, hshape, _⟩ := hwf.1
                   simp at hshape
-              | some αs =>
+              | some hdr =>
+                  obtain ⟨αs, θ₀⟩ := hdr
                   simp only [Value.toBC, coeLft_eq_map]
                   exact .adt rfl (fun i hi => hal.1 _ (List.getElem_mem hi))
                     (fun j hj => hal.2.1 _ (List.getElem_mem hj))
           | true =>
               have hvs : Values.AllValidLifetimes Γ vs := by
                 cases αs with
-                | none => exact hal
-                | some αs => exact hal.2.2
+                | none => exact hal.2
+                | some αs => exact hal.2.2.2.2
               simp only [Value.toBC]
               refine .cons rfl (fun i hi => ?_)
               have hi' : i < vs.length := by simpa only [List.length_map] using hi

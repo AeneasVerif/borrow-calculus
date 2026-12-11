@@ -84,6 +84,57 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Env.Subtype D Δ Γ Ω Ω' →
       Env.ValidLifetimes Γ Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
+  | fold : ∀ {p : Place} {π : Path} {τ τ' : Ty} {γs : List Lifetime},
+      Env.PlaceProj Γ Ω p .mut τ π →
+      Fold D Δ Γ γs τ τ' →
+      γs.toFinset ⊆ Γ.live →
+      γs.toFinset ∩ Γ.frozen = ∅ →
+      (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer →
+        c.shorter ∉ γs.toFinset ∧ c.longer ∉ γs.toFinset) →
+      (γs ≠ [] → Env.Endable D Δ Γ Ω) →
+      Env.Write Ω π τ' Ω' →
+      Γ' = Γ.kill γs.toFinset →
+      Env.ValidLifetimes Γ' Ω' →
+      DirectReorg D Δ Γ Ω Γ' Ω'
+  | unfold : ∀ {p : Place} {π : Path} {T : String} {αs : List (Option Lifetime)}
+      {τs : List Ty} {T_d : TypeDecl} {γs : List Lifetime},
+      Env.PlaceProj Γ Ω p .mut (.adt T (αs.map LftVar.ofOpt) τs) π →
+      D.HasTypeDecl T T_d →
+      T_d.constructors.length = 1 →
+      Fresh (T_d.ctorExists 0).length γs Γ.lifetimes →
+      Γ' = Γ.extend γs [] →
+      Env.Write Ω π (.cons T 0 τs (T_d.fieldTypesExists 0 αs τs (γs.map some))) Ω' →
+      DirectReorg D Δ Γ Ω Γ' Ω'
+  | forgetMutBorrow : ∀ {p : Place} {π : Path} {β : Lifetime} {τ_p τ_c : Ty} {n : Nat}
+      {Pis : List PathElems} {γss : List (List Lifetime)} {τs υs υs' : List Ty}
+      {H : Finset Lifetime},
+      Env.PlaceProj Γ Ω p .mut (.mutBorrow (some β) τ_p τ_c) π →
+      (hlenPi : Pis.length = γss.length) →
+      (hlenγ : γss.length = n) →
+      (hlenτ : τs.length = n + 1) →
+      (hlenυ : υs.length = n) →
+      (hlenυ' : υs'.length = n) →
+      τs[0] = τ_c →
+      H = γss.flatten.toFinset →
+      (∀ k (hk : k < n),
+        NoBorrowLoanPath τs[k] Pis[k] ∧
+        Ty.Read τs[k] Pis[k] υs[k] ∧
+        Fold D Δ (Γ.killOpt (some β)) γss[k] υs[k] υs'[k] ∧
+        Ty.Write τs[k] Pis[k] υs'[k] τs[k + 1]) →
+      γss.flatten.Nodup →
+      H ⊆ Γ.live →
+      H ∩ Γ.frozen = ∅ →
+      β ∉ H →
+      (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ H ∧ c.longer ∉ H) →
+      H ∩ (τs[n].lifetimes ∪ τ_p.lifetimes) = ∅ →
+      (H ≠ ∅ → Env.Endable D Δ Γ Ω) →
+      Subtype D Δ (Γ.killOpt (some β)) ∅ τs[n] τ_p →
+      Forgettable D Δ (Γ.extendConstraints (H.image (fun γ => (⟨β, γ⟩ : LftConstraint))))
+        ∅ true τ_c →
+      Env.Write Ω π (.bot (.mutBorrow (some β) τ_p τ_c)) Ω' →
+      Γ' = Γ.kill H →
+      Env.ValidLifetimes Γ' Ω' →
+      DirectReorg D Δ Γ Ω Γ' Ω'
   | freshSymbolic : ∀ {s : SymbolicId} {p : Place} {π : Path} {τ_lit : Literal.Ty},
       s ∉ Ω.symbolicIds →
       Env.PlaceProj Γ Ω p .mut (.lit τ_lit) π →
@@ -132,6 +183,10 @@ theorem DirectReorg.toReorg {Γ Γ' : LftCtx} {Ω Ω' : Env}
   | subtype hΓ hsub hval =>
       subst hΓ
       exact .subtype hsub hval
+  | fold hacc hf hl hfr hc he hw hΓ hv => exact .fold hacc hf hl hfr hc he hw hΓ hv
+  | unfold hacc hd h1 hfr hΓ hw => exact .unfold hacc hd h1 hfr hΓ hw
+  | forgetMutBorrow hacc hlenPi hlenγ hlenτ hlenυ hlenυ' h0 hH hk hnd hl hfr hβ hc hd he hs hf hw hΓ hv =>
+      exact .forgetMutBorrow hacc hlenPi hlenγ hlenτ hlenυ hlenυ' h0 hH hk hnd hl hfr hβ hc hd he hs hf hw hΓ hv
   | freshSymbolic hs hacc hw hΓ =>
       subst hΓ
       exact .freshSymbolic hs hacc hw
@@ -162,6 +217,10 @@ theorem Reorg.toRTG {Γ Γ' : LftCtx} {Ω Ω' : Env} (h : Reorg D Δ Γ Ω Γ' �
       exact .single (.collapseLifetimes hmap heq hfr hfixed rfl rfl)
   | substLifetimes hinj hfixed hΓ hΩ => exact .single (.substLifetimes hinj hfixed hΓ hΩ)
   | subtype hsub hval => exact .single (.subtype rfl hsub hval)
+  | fold hacc hf hl hfr hc he hw hΓ hv => exact .single (.fold hacc hf hl hfr hc he hw hΓ hv)
+  | unfold hacc hd h1 hfr hΓ hw => exact .single (.unfold hacc hd h1 hfr hΓ hw)
+  | forgetMutBorrow hacc hlenPi hlenγ hlenτ hlenυ hlenυ' h0 hH hk hnd hl hfr hβ hc hd he hs hf hw hΓ hv =>
+      exact .single (.forgetMutBorrow hacc hlenPi hlenγ hlenτ hlenυ hlenυ' h0 hH hk hnd hl hfr hβ hc hd he hs hf hw hΓ hv)
   | freshSymbolic hs hacc hw => exact .single (.freshSymbolic hs hacc hw rfl)
   | addIfThenElseTrue hacc hacc' hc hv hw hW =>
       exact .single (.addIfThenElseTrue hacc hacc' hc hv hw hW rfl)

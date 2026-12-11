@@ -52,7 +52,7 @@ theorem write_borrowId {v out : Value} {Q : PathElems} {τ : BC.Ty} {ℓ : LoanI
     v.mutBorrowId = some ℓ := by
   cases hw with
   | ifThenElse hv hp ho => subst ho; simp [Value.mutBorrowId] at hi
-  | derefMutBorrow hv hp ho | cyclicMutBorrow hv hp ho =>
+  | derefMutBorrow hv hp ho | cyclicMutBorrow hv hp ho | pinnedMutBorrow hv hp ho =>
       subst hv; subst ho; exact hi
   | base hp ho | var hv hp ho | derefBox hv hp ho
   | virtualMutLoan hv hp ho | fakeMutLoan hv hp ho
@@ -74,7 +74,26 @@ theorem write_mutBorrow_forward {v out : Value} {Q : PathElems} {τ : BC.Ty}
   | derefMutBorrow hv hp ho =>
       cases hv
       exact ⟨_, ho⟩
-  | var hv | derefBox hv | cyclicMutBorrow hv
+  | var hv | derefBox hv | cyclicMutBorrow hv | pinnedMutBorrow hv
+  | virtualMutLoan hv | fakeMutLoan hv | bot hv | deadShrBorrow hv | deadMutBorrow hv
+  | shrLoan hv | activatedResBorrow hv
+  | activatedResLoan hv | resLoan hv | cyclicResLoan hv | fieldTuple hv | fieldAdt hv
+  | fieldVariants hv => cases hv
+
+
+theorem write_pinnedMutBorrow_forward {v out : Value} {Q : PathElems} {τ : BC.Ty}
+    {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {p₀ p c₀ : BC.Ty}
+    (hw : Write v Q (.bot none τ) out) (hn : Q ≠ [])
+    (hv : ∃ c, v = .pinnedMutBorrow ℓ α₀ β_c p₀ p c₀ c) :
+    ∃ c, out = .pinnedMutBorrow ℓ α₀ β_c p₀ p c₀ c := by
+  obtain ⟨c, rfl⟩ := hv
+  cases hw with
+  | ifThenElse hv => cases hv
+  | base hp ho => exact (hn hp).elim
+  | pinnedMutBorrow hv hp ho =>
+      cases hv
+      exact ⟨_, ho⟩
+  | var hv | derefBox hv | cyclicMutBorrow hv | derefMutBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | bot hv | deadShrBorrow hv | deadMutBorrow hv | shrLoan hv | activatedResBorrow hv
   | activatedResLoan hv | resLoan hv | cyclicResLoan hv | fieldTuple hv | fieldAdt hv
       | fieldVariants hv => cases hv
@@ -90,7 +109,7 @@ theorem write_mutBorrow_backward {v out : Value} {Q : PathElems} {τ : BC.Ty}
       cases ho
       exact ⟨_, hv⟩
   | base hp ho | var hv hp ho | derefBox hv hp ho
-  | cyclicMutBorrow hv hp ho | virtualMutLoan hv hp ho
+  | cyclicMutBorrow hv hp ho | pinnedMutBorrow hv hp ho | virtualMutLoan hv hp ho
   | fakeMutLoan hv hp ho | bot hv hp ho | deadShrBorrow hv hp ho | deadMutBorrow hv hp ho | shrLoan hv hp ho | activatedResBorrow hv hp ho
   | activatedResLoan hv hp ho | resLoan hv hp ho | cyclicResLoan hv hp ho
   | fieldTuple hv hg hp ho | fieldAdt hv hg hp ho
@@ -108,7 +127,7 @@ theorem write_cyclicMutBorrow_forward {v out : Value} {Q : PathElems} {τ : BC.T
   | cyclicMutBorrow hv hp ho =>
       cases hv
       exact ⟨_, ho⟩
-  | var hv | derefBox hv | derefMutBorrow hv
+  | var hv | derefBox hv | derefMutBorrow hv | pinnedMutBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | bot hv | deadShrBorrow hv | deadMutBorrow hv | shrLoan hv | activatedResBorrow hv
   | activatedResLoan hv | resLoan hv | cyclicResLoan hv | fieldTuple hv | fieldAdt hv
       | fieldVariants hv => cases hv
@@ -134,7 +153,7 @@ theorem write_leaf_forward {v out : Value} {Q : PathElems} {τ : BC.Ty}
       subst hv
       have he := hleaf .var
       simp [Value.childAt] at he
-  | derefBox hv | derefMutBorrow hv =>
+  | derefBox hv | derefMutBorrow hv | pinnedMutBorrow hv =>
       subst hv
       have he := hleaf .deref
       simp [Value.childAt] at he
@@ -172,7 +191,7 @@ theorem write_mutLoan_backward {v out : Value} {Q : PathElems} {τ : BC.Ty}
   cases hw with
   | ifThenElse hv hp ho => cases ho
   | base hp ho | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho
-  | cyclicMutBorrow hv hp ho
+  | cyclicMutBorrow hv hp ho | pinnedMutBorrow hv hp ho
   | virtualMutLoan hv hp ho | fakeMutLoan hv hp ho | bot hv hp ho | deadShrBorrow hv hp ho | deadMutBorrow hv hp ho | shrLoan hv hp ho
   | activatedResBorrow hv hp ho | activatedResLoan hv hp ho | resLoan hv hp ho
   | cyclicResLoan hv hp ho | fieldTuple hv hg hp ho | fieldAdt hv hg hp ho
@@ -185,7 +204,7 @@ theorem write_cyclicMutLoan_backward {v out : Value} {Q : PathElems} {τ : BC.Ty
   cases hw with
   | ifThenElse hv hp ho => cases ho
   | base hp ho | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho
-  | cyclicMutBorrow hv hp ho
+  | cyclicMutBorrow hv hp ho | pinnedMutBorrow hv hp ho
   | virtualMutLoan hv hp ho | fakeMutLoan hv hp ho | bot hv hp ho | deadShrBorrow hv hp ho | deadMutBorrow hv hp ho | shrLoan hv hp ho
   | activatedResBorrow hv hp ho | activatedResLoan hv hp ho | resLoan hv hp ho
   | cyclicResLoan hv hp ho | fieldTuple hv hg hp ho | fieldAdt hv hg hp ho
@@ -204,7 +223,7 @@ theorem write_resLoan_backward {v out : Value} {Q : PathElems} {τ : BC.Ty}
       cases ho
       exact ⟨_, hv⟩
   | base hp ho | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho
-  | cyclicMutBorrow hv hp ho
+  | cyclicMutBorrow hv hp ho | pinnedMutBorrow hv hp ho
   | virtualMutLoan hv hp ho | fakeMutLoan hv hp ho | bot hv hp ho | deadShrBorrow hv hp ho | deadMutBorrow hv hp ho | shrLoan hv hp ho
   | activatedResBorrow hv hp ho | activatedResLoan hv hp ho | cyclicResLoan hv hp ho
   | fieldTuple hv hg hp ho | fieldAdt hv hg hp ho
@@ -222,7 +241,7 @@ theorem write_cyclicResLoan_backward {v out : Value} {Q : PathElems} {τ : BC.Ty
       cases ho
       exact ⟨_, hv⟩
   | base hp ho | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho
-  | cyclicMutBorrow hv hp ho
+  | cyclicMutBorrow hv hp ho | pinnedMutBorrow hv hp ho
   | virtualMutLoan hv hp ho | fakeMutLoan hv hp ho | bot hv hp ho | deadShrBorrow hv hp ho | deadMutBorrow hv hp ho | shrLoan hv hp ho
   | activatedResBorrow hv hp ho | activatedResLoan hv hp ho | resLoan hv hp ho
   | fieldTuple hv hg hp ho | fieldAdt hv hg hp ho
@@ -237,7 +256,7 @@ theorem write_resBorrow_backward {v out : Value} {Q : PathElems} {τ : BC.Ty}
   cases hw with
   | ifThenElse hv hp ho => cases ho
   | base hp ho | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho
-  | cyclicMutBorrow hv hp ho
+  | cyclicMutBorrow hv hp ho | pinnedMutBorrow hv hp ho
   | virtualMutLoan hv hp ho | fakeMutLoan hv hp ho | bot hv hp ho | deadShrBorrow hv hp ho | deadMutBorrow hv hp ho | shrLoan hv hp ho
   | activatedResBorrow hv hp ho | activatedResLoan hv hp ho | resLoan hv hp ho
   | cyclicResLoan hv hp ho | fieldTuple hv hg hp ho | fieldAdt hv hg hp ho
@@ -252,7 +271,7 @@ theorem write_cyclicResBorrow_backward {v out : Value} {Q : PathElems} {τ : BC.
   cases hw with
   | ifThenElse hv hp ho => cases ho
   | base hp ho | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho
-  | cyclicMutBorrow hv hp ho
+  | cyclicMutBorrow hv hp ho | pinnedMutBorrow hv hp ho
   | virtualMutLoan hv hp ho | fakeMutLoan hv hp ho | bot hv hp ho | deadShrBorrow hv hp ho | deadMutBorrow hv hp ho | shrLoan hv hp ho
   | activatedResBorrow hv hp ho | activatedResLoan hv hp ho | resLoan hv hp ho
   | cyclicResLoan hv hp ho | fieldTuple hv hg hp ho | fieldAdt hv hg hp ho
@@ -312,6 +331,7 @@ theorem Write.loans_subset_of_nil {v out new : Value} {P : PathElems}
       subst hv; subst hout
       simpa only [Value.loans] using ih hn
   | derefMutBorrow hv hP hout hw ih | cyclicMutBorrow hv hP hout hw ih
+  | pinnedMutBorrow hv hP hout hw ih
   | shrLoan hv hP hout hw ih | resLoan hv hP hout hw ih | cyclicResLoan hv hP hout hw ih =>
       subst hv; subst hout
       intro ℓ hℓ
@@ -367,6 +387,7 @@ theorem Write.loanSet_subset {v out new : Value} {P : PathElems}
       subst hv; subst ho
       simpa only [Value.loanSet, Value.loans] using ih
   | derefMutBorrow hv hp ho hi ih | cyclicMutBorrow hv hp ho hi ih | shrLoan hv hp ho hi ih
+  | pinnedMutBorrow hv hp ho hi ih
   | resLoan hv hp ho hi ih | cyclicResLoan hv hp ho hi ih =>
       subst hv; subst ho
       intro k hk

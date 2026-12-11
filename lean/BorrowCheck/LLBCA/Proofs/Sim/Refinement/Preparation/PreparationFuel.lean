@@ -58,10 +58,10 @@ theorem Value.PreparationFuel.sharedChild
 /-- The actual finite evaluation supplies zero-entry fuel. Borrow uniqueness
     makes the bound valid for every matching retained-payload read. -/
 theorem PlaceEval.preparationFuel
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γp : BC.LftCtx} {Ω : Env} {allow : Bool}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
     (hwf : Env.WellFormed D Δ Γ Ω allow)
-    (hp : PlaceEval Γ Ω pre v P k out π)
+    (hp : PlaceEval Γp Ω pre v P k out π)
     {T : String} {n : Nat} (ho : out.ConsLeaf T n) :
     ∃ fuel, v.PreparationFuel Ω fuel := by
   induction hp with
@@ -71,10 +71,11 @@ theorem PlaceEval.preparationFuel
       simp only [Value.PreparationFuel]
   | base hP hout =>
       subst hout
-      rcases ho with ⟨cons, αs, τs, values, rfl⟩ | ⟨τs, values, V, rfl⟩
+      rcases ho with ⟨cons, αs, τs, values, ηs, ζ, φ, rfl⟩ | ⟨τs, values, V, rfl⟩
       · exact ⟨0, by simp only [Value.PreparationFuel]⟩
       · exact ⟨0, by simp only [Value.PreparationFuel]⟩
   | derefBox he hP hp ih | derefMutBorrow he hP hk hp ih
+  | derefPinnedMutBorrow he hP hk hp ih
   | derefMutBorrowDerefCapa he hP hk hle hp ih | derefShrBorrow he hl hk hp ih
   | fieldTuple he hi hP hp ih | fieldAdt he hi hP hp ih | fieldVariants he hi hP hp ih
   | cyclicResBorrow he hP hk hl hp ih =>

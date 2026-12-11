@@ -25,27 +25,41 @@ private theorem toFree?_some_free (a : Lifetime) :
 theorem Value.adt_constructor_image_shared
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {T : String} {n : Nat} {cons : Bool}
-    {αs : Option (List (Option Lifetime))} {τs : List BC.Ty} {values : List Value}
-    (hw : (Value.adt T n cons αs τs values).WellFormed D Δ Γ Α allow) :
+    {αs : Option AdtHeader} {τs : List BC.Ty} {values : List Value}
+    (hη : ηs = [])
+    (hw : (Value.adt T n cons αs τs values ηs ζ φ).WellFormed D Δ Γ Α allow) :
     BC.SharedSubtype D Δ.toBC Γ
       (.cons T n τs (values.map Value.toBC))
-      (Value.adt T n cons αs τs values).toBC := by
+      (Value.adt T n cons αs τs values ηs ζ φ).toBC := by
+  subst hη
+  cases ζ with
+  | some β =>
+      obtain ⟨T_d, -, -, -, -, -, hc, hnc, -⟩ := hw
+      cases cons with
+      | true => cases (hc rfl).2.1
+      | false => exact ((hnc rfl).2.2 (Option.some_ne_none β) rfl).elim
+  | none =>
   cases cons with
   | true => simp only [Value.toBC]; exact .refl
   | false =>
-      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hc, hfields⟩, hvalues, hhead⟩ := hw
+      obtain ⟨T_d, hT, hshape, hαs, hτs, hc, -, hnc, hlen, -, htyped, -, -⟩ := hw
+      have hex : T_d.ctorExists n = [] := List.length_eq_zero_iff.mp (hnc rfl).1.symm
       cases αs with
       | none => cases hshape.mpr rfl
       | some αs =>
-          obtain ⟨hlen, hcompat, htyped⟩ := hfields (T_d.fieldTypes n αs τs) rfl
+          obtain ⟨αs, θ₀⟩ := αs
+          simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some,
+            List.map_nil] at hlen htyped
+          simp only [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] at hlen htyped
           simp only [Value.toBC, coeLft_eq_map]
           refine .consAdtOld rfl rfl hT
-            (by simpa using hαs _ rfl) rfl
-            (fun j hj => .refl) hc rfl (by simpa using hlen) ?_ hτs
+            (by simpa using (hαs _ _ rfl).1) rfl
+            (fun j hj => .refl) hc rfl
+            (by simpa using hlen) ?_ hτs hex
           intro i hi
           have hiv : i < values.length := by simpa using hi
-          simpa only [List.getElem_map] using
-            BC.Subtype.toSharedRec (htyped rfl i hiv (by omega))
+          simpa only [List.getElem_map, BC.LftCtx.killOpt] using
+            BC.Subtype.toSharedRec (htyped trivial i hiv (by omega))
 
 /-- The constructor image of a set of variants is below its image (it adds its
     other variants, `Subtype-Cons-Variants` then `Subtype-Variants`). -/
@@ -150,7 +164,8 @@ private theorem SharedSubtypeVT.pendingBorrow_initial_currentSim
       rw [BC.LftVar.some_free_eq_monadLift] at h₃
       subst h₂ h₃ h₄
       exact (hi.pendingBorrow_not_live_mutBorrow hv hγ).elim
-  | lit he | var he | mutBorrow he | cyclicMutBorrow he | deadMutBorrow he
+  | lit he | var he | mutBorrow he | cyclicMutBorrow he | pinnedMutBorrow he | folded he
+  | deadMutBorrow he
   | shrBorrow he | deadShrBorrow he
   | mutLoan he | virtualMutLoan he | cyclicMutLoan he | fakeMutLoan he
   | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he | cyclicResBorrow he
@@ -187,7 +202,8 @@ private theorem SharedSubtypeVT.cyclicBorrow_live_currentSim
       rw [BC.LftVar.some_free_eq_monadLift] at h₁
       subst h₁ h₂ h₃
       exact BC.SubtypeM.trans ((hw.2.2.2.2.1.mem_subtype hm).toSharedRec) hs
-  | lit he | var he | mutBorrow he | cyclicMutBorrow he | deadMutBorrow he
+  | lit he | var he | mutBorrow he | cyclicMutBorrow he | pinnedMutBorrow he | folded he
+  | deadMutBorrow he
   | shrBorrow he | deadShrBorrow he
   | mutLoan he | virtualMutLoan he | cyclicMutLoan he | fakeMutLoan he
   | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he | resBorrow he
@@ -349,9 +365,9 @@ theorem Value.cyclicSnapshot_constructor_reflection
         (hlen : olds.length = news.length)
         (hfields : ∀ i (hi : i < news.length) (hi' : i < olds.length),
           BC.ConstructorRefines D olds[i] news[i])
-        (hbound : ∀ {αv : Option (List (Option Lifetime))} {τv : List BC.Ty}
-          {values : List Value} {cons : Bool},
-          v = .adt T n cons αv τv values →
+        (hbound : ∀ {αv : Option AdtHeader} {τv : List BC.Ty}
+          {values : List Value} {cons : Bool} {ζ φ},
+          v = .adt T n cons αv τv values [] ζ φ →
           BC.SharedSubtype D Δ.toBC bases.ctx (.cons T n τv (values.map Value.toBC))
             (.cons T n τs olds))
         (hboundV : ∀ {τv : List BC.Ty} {values : List Value} {V : List (Option (List BC.Ty))},
@@ -361,6 +377,12 @@ theorem Value.cyclicSnapshot_constructor_reflection
         BC.SharedSubtype D Δ.toBC bases.ctx (v.cyclicSnapshot bases true Α).toBC η := by
       subst η
       cases hs with
+      | pinnedMutBorrow he =>
+          subst v
+          exact (Value.no_opaque_observation hw hv ho hl hlc himage).elim
+      | folded he hne hfs =>
+          subst v
+          exact (hw.foldedHidden.not_cons hne hfs).elim
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
@@ -378,8 +400,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | cons he ht hlenτ hh hlenV hcomponents =>
           subst v
           cases ht
-          rename_i flag αv τv values
-          have hci := Value.adt_constructor_image_shared hw
+          rename_i flag αv τv values φ
+          have hci := Value.adt_constructor_image_shared rfl hw
           have hciw := hci.wf_bwd hD hvF
           have hcicl := (hci.closed_iff hD).mpr hvcl
           have hold := hbound rfl
@@ -387,7 +409,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
             BC.Ty.ValidLifetimes.ofUnfoldStep hlold
           obtain ⟨hname, hindex, hlenArgs, hhead, hlenOld, holdfields⟩ :=
             hold.structural_componentsRec hD hciw hcicl holdlive
-          simp only [Value.cyclicSnapshot, Bool.or_true, Value.toBC]
+          simp only [Value.cyclicSnapshot, List.isEmpty_nil, Bool.true_or, Bool.and_true,
+            Bool.or_true, Value.toBC]
           refine .cons rfl rfl hlenArgs hhead
             (by simp only [List.length_map, SnapTable.realizeFields_length,
               Values.cyclicSnapshot_length, hlenV]) ?_
@@ -396,7 +419,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
             SnapTable.realizeFields_length, Values.cyclicSnapshot_length] using hi
           have hiNew : i < news.length := by omega
           have hiOld : i < olds.length := by omega
-          have hread : Read (.adt T n flag αv τv values) [.field i] values[i] :=
+          have hread : Read (.adt T n flag αv τv values [] none φ) [.field i] values[i] :=
             .fieldAdt rfl (List.getElem?_eq_getElem hiValue) rfl (.base rfl rfl)
           have himg : BC.SharedSubtype D Δ.toBC bases.ctx values[i].toBC olds[i] := by
             have hfield := holdfields i (by simpa using hiValue)
@@ -474,6 +497,13 @@ theorem Value.cyclicSnapshot_constructor_reflection
       rename_i old new
       have ho : (BC.Ty.box old).ObservationHead := trivial
       cases hs with
+      | pinnedMutBorrow he =>
+          subst v
+          exact (Value.no_opaque_observation hw hv ho hl hlc himage).elim
+      | folded he hne hfs =>
+          subst v
+          obtain ⟨αs₀, τs₀, rfl⟩ := hw.pinnedHeader_adt
+          exact absurd hfs.toShape (by simp [BC.Ty.shape])
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
@@ -531,6 +561,13 @@ theorem Value.cyclicSnapshot_constructor_reflection
         simp only [BC.ConstructorRefines]
         exact ⟨trivial, trivial, hcf⟩
       cases hs with
+      | pinnedMutBorrow he =>
+          subst v
+          exact (Value.no_opaque_observation hw hv ho hl hlc himage).elim
+      | folded he hne hfs =>
+          subst v
+          obtain ⟨αs₀, τs₀, rfl⟩ := hw.pinnedHeader_adt
+          exact absurd hfs.toShape (by simp [BC.Ty.shape])
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
@@ -614,6 +651,13 @@ theorem Value.cyclicSnapshot_constructor_reflection
       obtain ⟨α, rfl⟩ := BC.LftVar.free_of_LC_nil hlc.1
       have ho : (BC.Ty.shrBorrow (some α) old).ObservationHead := trivial
       cases hs with
+      | pinnedMutBorrow he =>
+          subst v
+          exact (Value.no_opaque_observation hw hv ho hl hlc himage).elim
+      | folded he hne hfs =>
+          subst v
+          obtain ⟨αs₀, τs₀, rfl⟩ := hw.pinnedHeader_adt
+          exact absurd hfs.toShape (by simp [BC.Ty.shape])
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
@@ -686,6 +730,13 @@ theorem Value.cyclicSnapshot_constructor_reflection
       rename_i olds news
       have ho : (BC.Ty.tuple olds).ObservationHead := trivial
       cases hs with
+      | pinnedMutBorrow he =>
+          subst v
+          exact (Value.no_opaque_observation hw hv ho hl hlc himage).elim
+      | folded he hne hfs =>
+          subst v
+          obtain ⟨αs₀, τs₀, rfl⟩ := hw.pinnedHeader_adt
+          exact absurd hfs.toShape (by simp [BC.Ty.shape])
       | symbolicElim he ht | symbolicSubtype he ht | ifThenElseTrue he ht | ifThenElseFalse he ht =>
           cases ht
       | resLoan he | resBorrow he | cyclicResLoan he =>
@@ -753,15 +804,15 @@ theorem Value.cyclicSnapshot_constructor_reflection
       rename_i olds T n τs news
       apply reflect_cons rfl trivial hl.unfoldStep
         (fun i hi => BC.Tys.LC_iff.mp hlc.2 _ (List.getElem_mem hi)) hlen hcf
-      · intro αv τv values flag he
+      · intro αv τv values flag ζ φ he
         subst v
-        have hci := Value.adt_constructor_image_shared hw
+        have hci := Value.adt_constructor_image_shared rfl hw
         exact BC.SubtypeM.trans hci himage
       · intro τv values V he
         subst v
         exact BC.SubtypeM.trans (Value.variants_constructor_image_shared hw) himage
     case h_8 =>
-      obtain ⟨rfl, rfl, T_d, hT, hn, hlen, hcf⟩ := hcf
+      obtain ⟨rfl, rfl, T_d, hT, hn, hex, hlen, hcf⟩ := hcf
       rename_i αs T n τs news
       obtain ⟨αs, rfl⟩ := BC.LftVar.exists_map_ofOpt_of_closed hlc.1
       simp only [map_toFree?_map_ofOpt] at hlen hcf
@@ -769,19 +820,19 @@ theorem Value.cyclicSnapshot_constructor_reflection
       have holdcl := (himage.closed_iff hD).mp hvcl
       obtain ⟨hbelow, htarget, hlift⟩ :=
         BC.SharedSubtype.constructor_common_refinement_of_subtype (.refl)
-          (Γ := bases.ctx) (c := n) hD hT hn hτ₀F
+          (Γ := bases.ctx) (c := n) hD hT hn hex hτ₀F
       apply reflect_cons rfl trivial (hlift bases.ctx hl).unfoldStep
         (fun i hi => BC.TypeDecl.fieldTypes_closed_of_wellFormedV hD hT
           (himage.wf_fwd hD hw.toBC_V.toWF).toV i hi) hlen hcf
-      · intro αv τv values flag he
+      · intro αv τv values flag ζ φ he
         subst v
-        have hci := Value.adt_constructor_image_shared hw
-        exact BC.SharedSubtype.constructor_target (BC.SubtypeM.trans hci himage) hD hT
+        have hci := Value.adt_constructor_image_shared rfl hw
+        exact BC.SharedSubtype.constructor_target (BC.SubtypeM.trans hci himage) hD hT hex
           (hci.wf_bwd hD hvF)
       · intro τv values V he
         subst v
         have hci := Value.variants_constructor_image_shared hw
-        exact BC.SharedSubtype.constructor_target (BC.SubtypeM.trans hci himage) hD hT
+        exact BC.SharedSubtype.constructor_target (BC.SubtypeM.trans hci himage) hD hT hex
           (hci.wf_bwd hD hvF)
     case h_9 =>
       obtain ⟨rfl, rfl, rfl, hcf⟩ := hcf
@@ -826,7 +877,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
         | none => simp [BC.LftVar.ofOpt]
         | some a => simp only [BC.LftVar.ofOpt, Option.map_some, Option.some.sizeOf_spec]; omega
       by_cases hmutable : BC.SharedSubtype D Δ.toBC bases.ctx v.toBC (.mutBorrow (some β) f old)
-      · have hold := SharedSubtypeVT.trans hD hw (hw.shared_toBC hD) hmutable
+      · have hold := SharedSubtypeVT.trans hD hw
+          (hw.shared_toBC hD) hmutable
         have hlold : (BC.Ty.mutBorrow (some β) f old).ValidLifetimes bases.ctx :=
           (BC.Ty.ValidLifetimes.ofUnfoldStep ⟨hl.unfoldStep.2.1, hl.unfoldStep.2.2.2, hl.unfoldStep.2.2.1⟩)
         have hview := SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hw hv hold hlold hnewLive hs
@@ -873,7 +925,8 @@ theorem Value.cyclicSnapshot_constructor_reflection
                   exact hi.cyclicBorrow_live_currentSim hw
                     (BC.LftValidV_free.mp hnewLive.unfoldStep.2.1)
               | lit he ht => cases ht
-              | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
+              | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | pinnedMutBorrow he ht
+              | deadMutBorrow he ht
               | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
               | cyclicResBorrow he ht | activatedResLoan he ht
               | box he ht | tuple he ht | botBot he ht | adt he ht | cons he ht | variants he ht
@@ -884,7 +937,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
               | activatedResLoanSkip he | activatedResBorrowSkip he
               | virtualMutLoanSkip he
               | fakeMutLoanSkip he | botEnter he | shrLoanLeft he
-              | deadMutBorrowEnter he | deadShrBorrowEnter he => cases he
+              | deadMutBorrowEnter he | deadShrBorrowEnter he | folded he => cases he
               | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht
               | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases ht
             simp only [Value.toBC] at himage
@@ -897,6 +950,12 @@ theorem Value.cyclicSnapshot_constructor_reflection
               (BC.SubtypeM.trans (.resBorrowRight (α := none) (β := some β) rfl rfl)
                 (.resBorrow (α := none) (α' := a₀) (β := some β) (β' := some β) rfl rfl
                   (.deadLe (.emptyDead rfl)) (.refl) (.refl) (.refl)))
+        | pinnedMutBorrow ℓ a₀ β_c p₀ p c child =>
+            simp only [Value.toBC] at himage
+            obtain ⟨hβ, -, -⟩ := himage.mutBorrow_resBorrow_components (α := β_c)
+              (BC.LftValidV_free.mp hl.unfoldStep.2.1)
+            exact ((hw.2.2.2.2.2.2.leDead hβ).not_live
+              (BC.LftValidV_free.mp hl.unfoldStep.2.1)).elim
         | cyclicMutLoan vis ℓ Α_c a future ts =>
             have hnew := hs.cml_constructor_base rfl hw hD hnewLive trivial
             obtain ⟨hbaseW, hbase⟩ := hb [] vis ℓ Α_c a future ts (.base rfl rfl)
@@ -1062,7 +1121,9 @@ theorem Value.cyclicSnapshot_constructor_reflection
             | false =>
                 cases αs with
                 | none => simp only [Value.toBC, BC.Ty.shape, reduceCtorEq] at hshape
-                | some αs => simp only [Value.toBC, BC.Ty.shape, reduceCtorEq] at hshape
+                | some αs =>
+                    obtain ⟨αs, θ₀⟩ := αs
+                    simp only [Value.toBC, BC.Ty.shape, reduceCtorEq] at hshape
             | true => simp only [Value.toBC, BC.Ty.shape, reduceCtorEq] at hshape
         | variants T n τs values V =>
             have hshape := himage.toShape
@@ -1074,9 +1135,9 @@ theorem Value.cyclicSnapshot_constructor_reflection
       simp only [BC.Ty.Closed, BC.Ty.ClosedIn, BC.Variants.LC_iff] at hlcV
       apply reflect_cons rfl trivial ((BC.Ty.ValidLifetimes_variants.mp hl) σs hmem)
         (fun i hi => hlcV.2 σs hmem _ (List.getElem_mem hi)) hlen hcf
-      · intro αv τv values flag he
+      · intro αv τv values flag ζ φ he
         subst v
-        have hci := Value.adt_constructor_image_shared hw
+        have hci := Value.adt_constructor_image_shared rfl hw
         exact BC.SharedSubtype.cons_variants_select (BC.SubtypeM.trans hci himage) hD
           (hci.wf_bwd hD hvF) hσ
       · intro τv values W he

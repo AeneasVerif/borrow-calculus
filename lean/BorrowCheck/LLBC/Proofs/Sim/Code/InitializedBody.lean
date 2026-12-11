@@ -141,13 +141,13 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
     observation is up to lifetimes, so both instantiations agree. -/
 theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ : BC.LftCtx}
     {Ω_e : Env} {Ω_l : LLBC.Env} {n m : Nat} {γ : Lifetime}
-    {f : String} {f_d : BC.FunDecl} {σ : BC.RenSubst}
+    {f : String} {f_d : BC.FunDecl} {σ : BC.RenSubst} {ρ : Lifetime → Lifetime}
     {τs τs_l : List BC.Ty} {ops ops_l : List BC.Operand}
     {Ωs : Nat → Env} {υs : Nat → Value} {o_b : Outcome}
     (hd : D.HasFunDecl f f_d) (hm : m = ops.length) (hi : m = f_d.inputs.length)
     (hτ : τs.length = f_d.typeVars.length)
     (hσt : ∀ (j : Nat) a τ, f_d.typeVars[j]? = some a → τs[j]? = some τ →
-      σ.applyTy a = BC.Ty.replaceDead Γ₀ γ τ)
+      σ.applyTy a = BC.Ty.replaceDead Γ₀ γ (τ.substLifetimes ρ))
     (hops : ∀ k < m, ∀ op_k, ops[k]? = some op_k →
       EvalOp D Δ Γ₀
         (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))
@@ -196,7 +196,7 @@ theorem callPtr_initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ₁ :
       rw [← BC.Ty.eraseLifetimes_subst_mapOpt (fun _ => none),
         show (σ.applyTy f_d.typeVars[j]).mapOptLifetimes (fun _ => none) =
           (σ.applyTy f_d.typeVars[j]).eraseLifetimes from rfl,
-        hσj, BC.eraseLifetimes_mapOpt]
+        hσj, BC.eraseLifetimes_mapOpt, BC.Ty.substLifetimes_eq_mapOpt, BC.eraseLifetimes_mapOpt]
       exact BC.Ty.eraseLifetimes_subst_mapOpt _ _ _
   exact initialized_body (Ωs := fun k => Ωs (k + 1)) (Ω := Ωs 1) hd
     (by simp only [LLBC.FunDecl.erasedArgs, List.length_replicate]) hlenσ hwargs hm hi

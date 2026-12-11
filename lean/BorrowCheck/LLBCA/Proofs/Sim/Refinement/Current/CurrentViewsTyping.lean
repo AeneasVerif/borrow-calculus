@@ -97,6 +97,10 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .cyclicMutBorrow rfl hσ hge hp hc
+  | pinnedMutBorrow hv hσ hge hp hc =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .pinnedMutBorrow rfl hσ hge hp hc
   | deadMutBorrow hv hσ hge hp hc =>
       rw [hv] at hrel
       rw [hrel.invert]
@@ -157,44 +161,68 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .deadShrBorrowEnter rfl hs
-  | adt hv hσ hT hlenα hlenτ hc hm hf hlen hs ih =>
+  | @adt _ _ _ _ _ _ cons _ _ _ _ _ _ _ hv hσ hT hlenα hlenτ hc hm hη hf hlen hs ih =>
       rw [hv] at hrel hsrc
-      obtain ⟨ws, rfl, hr⟩ := hrel.adt
+      obtain ⟨ws, ηs', ζ', φ', rfl, hr, hann⟩ := hrel.adt
       have hlen' := hr.forall₂.length_eq
-      refine .adt rfl hσ hT hlenα hlenτ hc hm hf (hlen'.symm.trans hlen) ?_
+      obtain ⟨rfl, rfl⟩ : ηs' = [] ∧ ζ' = none := by
+        cases cons with
+        | false => exact ⟨(hann rfl).1, (hann rfl).2.1⟩
+        | true =>
+            obtain ⟨_, _, _, _, _, _, hcw, _⟩ := hw
+            exact ⟨(hcw rfl).1, (hcw rfl).2.1⟩
+      refine .adt rfl hσ hT hlenα hlenτ hc hm hη hf (hlen'.symm.trans hlen) ?_
       intro i hi
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hri
-        (Values.WellFormed.get hsrc.2.1 i (by omega))
-        (Values.WellFormed.get hw.2.1 i hi)
-  | cons hv hσ hlenτ hc hlen hs ih =>
+        (Values.WellFormed.get hsrc.adt_values i (by omega))
+        (Values.WellFormed.get hw.adt_values i hi)
+  | @cons _ _ _ _ _ cons _ _ _ _ _ _ hv hσ hlenτ hc hlen hs ih =>
       rw [hv] at hrel hsrc
-      obtain ⟨ws, rfl, hr⟩ := hrel.adt
+      obtain ⟨ws, ηs', ζ', φ', rfl, hr, hann⟩ := hrel.adt
       have hlen' := hr.forall₂.length_eq
+      obtain ⟨rfl, rfl⟩ : ηs' = [] ∧ ζ' = none := by
+        cases cons with
+        | false => exact ⟨(hann rfl).1, (hann rfl).2.1⟩
+        | true =>
+            obtain ⟨_, _, _, _, _, _, hcw, _⟩ := hw
+            exact ⟨(hcw rfl).1, (hcw rfl).2.1⟩
       refine .cons rfl hσ hlenτ hc (hlen'.symm.trans hlen) ?_
       intro i hi
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hri
-        (Values.WellFormed.get hsrc.2.1 i (by omega))
-        (Values.WellFormed.get hw.2.1 i hi)
+        (Values.WellFormed.get hsrc.adt_values i (by omega))
+        (Values.WellFormed.get hw.adt_values i hi)
+  | folded hv hne hs =>
+      rw [hv] at hrel
+      obtain ⟨ws, ηs', ζ', φ', rfl, -, hann⟩ := hrel.adt
+      obtain ⟨rfl, rfl, rfl⟩ := hann rfl
+      exact .folded rfl hne hs
   | variants hv hσ hT hlenτ hc hV hlk hlen hs hσ' hlenm hcm ih =>
       rw [hv] at hrel
       rw [hrel.invert]
       exact .variants rfl hσ hT hlenτ hc hV hlk hlen hs hσ' hlenm hcm
-  | consVariants hv hσ hT hlenτ hc hV hlk hlen hs hσ' hlenm hcm ih =>
+  | @consVariants _ _ _ _ _ _ cons _ _ _ _ _ _ _ _ hv hσ hT hlenτ hc hV hlk hlen hs hσ' hlenm
+      hcm ih =>
       rw [hv] at hrel hsrc
-      obtain ⟨ws, rfl, hr⟩ := hrel.adt
+      obtain ⟨ws, ηs', ζ', φ', rfl, hr, hann⟩ := hrel.adt
       have hlen' := hr.forall₂.length_eq
+      obtain ⟨rfl, rfl⟩ : ηs' = [] ∧ ζ' = none := by
+        cases cons with
+        | false => exact ⟨(hann rfl).1, (hann rfl).2.1⟩
+        | true =>
+            obtain ⟨_, _, _, _, _, _, hcw, _⟩ := hw
+            exact ⟨(hcw rfl).1, (hcw rfl).2.1⟩
       refine .consVariants rfl hσ hT hlenτ hc hV hlk (hlen'.symm.trans hlen) ?_ hσ' hlenm hcm
       intro i hi
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hri
-        (Values.WellFormed.get hsrc.2.1 i (by omega))
-        (Values.WellFormed.get hw.2.1 i hi)
-  | variantsAdt hv hσ hT hlenα hlenτ hc hm hf hlen hs ih =>
+        (Values.WellFormed.get hsrc.adt_values i (by omega))
+        (Values.WellFormed.get hw.adt_values i hi)
+  | variantsAdt hv hσ hT hlenα hlenτ hc hm hex hf hlen hs ih =>
       rw [hv] at hrel
       rw [hrel.invert]
-      exact .variantsAdt rfl hσ hT hlenα hlenτ hc hm hf hlen hs
+      exact .variantsAdt rfl hσ hT hlenα hlenτ hc hm hex hf hlen hs
   | variantsCons hv hσ hlenτ hc hlen hs ih =>
       rw [hv] at hrel
       rw [hrel.invert]

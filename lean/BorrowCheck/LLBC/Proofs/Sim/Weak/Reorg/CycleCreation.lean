@@ -61,16 +61,24 @@ theorem Env.WeakWellFormed.create_cyclic_pair
   · intro π vis₁ k γ₀ γ sf ss ht
     obtain ⟨π₀, hsLoan, hrel⟩ := Env.cyclicPair_mutLoanOrigin hb hinner hw ht
     obtain ⟨π_b₀, δ₀, δ, sp₀, sp, current, hsBorrow, hc⟩ := hs.mlToMb hsLoan
-    have hne : π_b₀ ≠ π_b := by
-      intro he
-      subst π_b₀
-      have hv := hb.det hsBorrow
-      cases hv
-      exact Env.cyclicPair_origin_ne_loan hinner hw ht hrel
-        (hs.loanUnique hl hsLoan rfl rfl)
-    obtain ⟨π', current', htBorrow, hrel'⟩ :=
-      Env.cyclicPair_mutBorrowTarget hb hr hinner hw hsBorrow hne
-    exact ⟨π', δ₀, δ, sp₀, sp, current', htBorrow, hc⟩
+    rcases hsBorrow with hsBorrow | ⟨τ_c, hsBorrow⟩
+    · have hne : π_b₀ ≠ π_b := by
+        intro he
+        subst π_b₀
+        have hv := hb.det hsBorrow
+        cases hv
+        exact Env.cyclicPair_origin_ne_loan hinner hw ht hrel
+          (hs.loanUnique hl hsLoan rfl rfl)
+      obtain ⟨π', current', htBorrow, hrel'⟩ :=
+        Env.cyclicPair_mutBorrowTarget hb hr hinner hw hsBorrow hne
+      exact ⟨π', δ₀, δ, sp₀, sp, current', Or.inl htBorrow, hc⟩
+    · have hne : π_b₀ ≠ π_b := by
+        intro he
+        subst π_b₀
+        cases hb.det hsBorrow
+      obtain ⟨π', current', htBorrow, hrel'⟩ :=
+        Env.cyclicPair_pinnedMutBorrowTarget hb hr hinner hw hsBorrow hne
+      exact ⟨π', δ₀, δ, sp₀, sp, current', Or.inr ⟨τ_c, htBorrow⟩, hc⟩
   · intro π k γ₀ γ sp₀ sp current ht
     obtain ⟨π₀, oldCurrent, hsBorrow, hrel⟩ :=
       Env.cyclicPair_mutBorrowOrigin hb hinner hw ht

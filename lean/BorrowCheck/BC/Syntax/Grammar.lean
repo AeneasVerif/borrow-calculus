@@ -210,14 +210,17 @@ syntax bcHasCond := ident ":" (&"Move" <|> &"Copy")
     copyable) when `A`, `B` are; `has Move`: unconditionally (`Elab.lean`). -/
 syntax bcHas := &"has" (&"Move" <|> &"Copy") (&"if" sepBy1(bcHasCond, " and ", &" and "))?
 syntax bcField := (atomic(ident ":"))? bc_ty
-syntax bcVariant := ident (("(" bc_ty,* ")") <|> ("{" bcField,*,? "}"))?
+/-- `exists 'a, 'b,`: the existential lifetimes of a constructor, before its fields
+    (`Elab.lean`). -/
+syntax bcExists := &"exists" (lftP ",")+
+syntax bcVariant := ident (("(" (bcExists)? bc_ty,* ")") <|> ("{" (bcExists)? bcField,*,? "}"))?
 
 syntax (name := itemEnum) &"enum" ident (ltP bcTyParam,* gtP)?
   (&"where" bcWhere,+)? (bcHas,+)? "{" bcVariant,*,? "}" : bc_item
 syntax (name := itemStructTuple) &"struct" ident (ltP bcTyParam,* gtP)?
-  "(" bc_ty,* ")" (&"where" bcWhere,+)? (bcHas,+)? ";" : bc_item
+  "(" (bcExists)? bc_ty,* ")" (&"where" bcWhere,+)? (bcHas,+)? ";" : bc_item
 syntax (name := itemStructNamed) &"struct" ident (ltP bcTyParam,* gtP)?
-  (&"where" bcWhere,+)? (bcHas,+)? "{" bcField,*,? "}" : bc_item
+  (&"where" bcWhere,+)? (bcHas,+)? "{" (bcExists)? bcField,*,? "}" : bc_item
 syntax (name := itemStructUnit) &"struct" ident (ltP bcTyParam,* gtP)?
   (&"where" bcWhere,+)? (bcHas,+)? ";" : bc_item
 syntax bcLocal := &"let" ident ":" bc_ty ";"

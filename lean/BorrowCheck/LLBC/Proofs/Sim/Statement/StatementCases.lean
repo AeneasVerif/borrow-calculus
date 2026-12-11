@@ -102,10 +102,10 @@ theorem switchFallback_case {p : BC.Place} {π : Path} {lv : Literal}
     exact hn
 
 theorem match_case {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
-    {αs : Option (List (Option BC.Lifetime))} {τs : List BC.Ty} {vs : List Value}
+    {αs : Option LLBCA.AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {π : Path} {Ω' : Env} {b : BC.Block} {branches : BC.PartialMap Nat BC.Block}
     (he : s = .match p branches)
-    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
+    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs ηs ζ φ) π)
     (hb : branches[c]? = some b) (hr : RawRefine D Δ Γ Ω Ω')
     (ih : BlockSimulation D Δ Γ Ω' n b o) :
     StatementSimulation D Δ Γ Ω n s o := by
@@ -211,7 +211,7 @@ theorem free_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω' : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
     {p : BC.Place} {v : Value} {π : Path} {τ τ_b : BC.Ty}
     (he : s = .free p) (hp : Place Γ Ω p .mut (.box v) π) (ht : v.toBC = τ)
-    (hf : Forgettable D Δ Γ ∅ false v) (hover : Overwritable Ω v)
+    (hf : Forgettable D Δ (Env.hctx Γ Ω) ∅ false v) (hover : Overwritable Ω v)
     (hc : BC.Compat D τ_b (.box τ))
     (hw : EnvWrite Ω π (.bot none τ_b) Ω₁) (hΩ : Ω' = Ω₁.pushAnon v)
     (ho : o = .state .unit Γ Ω') : StatementSimulation D Δ Γ Ω n s o := by

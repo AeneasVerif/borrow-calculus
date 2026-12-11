@@ -11,7 +11,9 @@ namespace BorrowCheck.BC
     arguments, borrow/loan lifetimes, and ordinary-borrow promises. Empty mutable loans and nonempty
     borrows admit changes underneath. Empty-future reserved loans refine their
     future, and nonempty-future reserved borrows refine their promise view;
-    their other metadata and the remaining opaque forms stay fixed. A set of variants refines to
+    their other metadata and the remaining opaque forms stay fixed. A folded
+    ADT is refined only to a constructor without existential lifetimes, as
+    Eval-Match-Adt does when it instantiates none. A set of variants refines to
     the view of one of its present constructors (BC `Eval-Match-Variants` through a shared
     borrow), its fields refining pointwise. -/
 def ConstructorRefines (D : DeclCtx) (old new : Ty) : Prop :=
@@ -32,7 +34,7 @@ def ConstructorRefines (D : DeclCtx) (old new : Ty) : Prop :=
       ∀ i (hi : i < ηs.length) (hi' : i < σs.length), ConstructorRefines D σs[i] ηs[i]
   | .adt T αs τs, .cons U n υs ηs =>
       U = T ∧ υs = τs ∧ ∃ T_d, D.HasTypeDecl T T_d ∧
-      n < T_d.constructors.length ∧
+      n < T_d.constructors.length ∧ T_d.ctorExists n = [] ∧
       (T_d.fieldTypes n (αs.map LftVar.toFree?) τs).length = ηs.length ∧
       ∀ i (hi : i < ηs.length) (hi' : i < (T_d.fieldTypes n (αs.map LftVar.toFree?) τs).length),
         ConstructorRefines D (T_d.fieldTypes n (αs.map LftVar.toFree?) τs)[i] ηs[i]

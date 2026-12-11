@@ -23,11 +23,11 @@ private theorem weak_future {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 private theorem weak_adt_fold {D : BC.DeclCtx} {Δ : TyVarCtx}
     {T : String} {Td : BC.TypeDecl} {tag : Nat} {cons : Bool}
-    {αs? : Option (List (Option Lifetime))} {αs : List (Option Lifetime)}
+    {αs? : Option AdtHeader} {αs : List (Option Lifetime)}
     {ts : List BC.Ty} {vs : List Value}
-    (h : (Value.adt T tag cons αs? ts vs).WeakWellFormed D Δ)
+    (h : (Value.adt T tag cons αs? ts vs ηs ζ φ).WeakWellFormed D Δ)
     (hd : D.HasTypeDecl T Td) (ha : αs.length = Td.lifetimes.length) :
-    BC.Compat D (Value.adt T tag cons αs? ts vs).toBC (.adt T (αs.map BC.LftVar.ofOpt) ts) := by
+    BC.Compat D (Value.adt T tag cons αs? ts vs ηs ζ φ).toBC (.adt T (αs.map BC.LftVar.ofOpt) ts) := by
   have hbc := h.toBC
   have hcl := h.toBC_closed
   obtain ⟨⟨Td', hd', hshape, hα, ht, hn, hfields⟩, hvs, hargs⟩ := h
@@ -44,7 +44,9 @@ private theorem weak_adt_fold {D : BC.DeclCtx} {Δ : TyVarCtx}
   | false =>
       cases αs? with
       | none => cases hshape.mpr rfl
-      | some => simp only [Value.toBC, BC.Ty.shape]
+      | some p =>
+          obtain ⟨_, _⟩ := p
+          simp only [Value.toBC, BC.Ty.shape]
   | true => simp [Value.toBC, BC.Ty.shape]
 
 /-- A set of variants whose actual variant `n` is compatible, field by field, with
@@ -185,6 +187,13 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (hcp.trans (hp.toCompatRec hD hwp').symm)
         (hcc.symm.trans (hc.toCompatRec hD hwc₀.toL))
+  | pinnedMutBorrow hv ht hl hp hs ih =>
+      subst hv; subst ht
+      obtain ⟨-, hcv, hwv, -, -, hcp, hwp₀⟩ := hw
+      have hwp' := (hp.wellFormedL_iff hD).mpr hwp₀.toL
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl (hcp.trans (hp.toCompatRec hD hwp').symm)
+        (hcv.symm.trans (ih hwv))
   | deadMutBorrow hv ht hl hp hc =>
       subst hv; subst ht
       obtain ⟨-, -, -, hcp, hwp₀, hcc, hwc₀⟩ := hw.deadMutBorrow_base
@@ -276,16 +285,33 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | adt hv ht hd hα hlenτ hc hm hf hlen hs ih =>
       subst hv; subst ht
       exact (weak_adt_fold hw hd hα).trans (.adt rfl rfl rfl hlenτ hc)
+  | @folded _ _ τ' θ₀ T n αs τs υs ηs ζ φ hv hne hs =>
+      subst hv
+      -- the shared core of a hidden or anchored fold is its pinned initial header `θ₀`
+      have hcore := Value.WeakWellFormed.sharedCore_compat hw
+      have hsc : (Value.adt T n false (some (αs, θ₀)) τs υs ηs ζ φ).sharedCore D = θ₀ := by
+        cases ηs with
+        | cons η ηs => exact Value.sharedCore_adt_hidden _ _ _ _ _ _ _ _ _ _ _
+        | nil =>
+            cases ζ with
+            | some ζ => exact Value.sharedCore_adt_anchor _ _ _ _ _ _ _ _ _
+            | none => exact absurd rfl (hne.resolve_left (fun h => h rfl))
+      rw [hsc] at hcore
+      obtain ⟨⟨Td, hd, -, ha, -⟩, -, -⟩ := hw
+      have hθ := (ha αs θ₀ rfl).2.2.1
+      exact hcore.symm.trans (hs.toCompatRec hD hθ.toL hθ.closed)
   | cons hv ht hlenτ hc hlen hs ih =>
       subst hv; subst ht
-      rename_i Γ T n cons αs ts ts' vs fs
+      rename_i Γ T n cons αs ts ts' vs fs φ
       have hwhole := hw
-      obtain ⟨⟨Td, hd, hshape, ha, ht, hm, hf⟩, hvs, hh⟩ := hw
-      have hα : (αs.getD (List.replicate Td.lifetimes.length none)).length =
+      obtain ⟨⟨Td, hd, hshape, ha, ht, hm, -, hf⟩, hvs, hh⟩ := hw
+      have hα : ((αs.map Prod.fst).getD (List.replicate Td.lifetimes.length none)).length =
           Td.lifetimes.length := by
         cases αs with
         | none => simp
-        | some as => exact ha as rfl
+        | some p =>
+            obtain ⟨as, θ⟩ := p
+            exact (ha as θ rfl).1
       obtain ⟨hlenf, hfields⟩ := hf _ rfl
       refine (weak_adt_fold hwhole hd ?_).trans (BC.Compat.symm (.consAdtOld rfl rfl hd ?_
         hlenτ.symm (fun j hj => (hc j (by omega)).symm) hm rfl (hlen.symm.trans hlenf) ?_ ht))
@@ -323,22 +349,22 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
           (by omega) hV' hlk hlenf hcompatf hlen
           (fun k hk _ => ih k hk (hvs.get (List.getElem?_eq_getElem hk))) hlenm hcm))
   | consVariants hv ht hd hlenτ hc hV' hlk hlen hs hσ hlenm hcm ih =>
-      rename_i Γ T T_d n cons αs ts ts' vs V' μs σ
+      rename_i Γ T T_d n cons αs ts ts' vs V' μs σ φ
       subst hv; subst ht; subst hσ
       have hwhole := hw
-      obtain ⟨⟨Td, hd₀, hshape, ha, htl, -, hf⟩, hvs, hargs⟩ := hw
+      obtain ⟨⟨Td, hd₀, hshape, ha, htl, -, -, hf⟩, hvs, hargs⟩ := hw
       obtain rfl := hd.unique hd₀
       obtain ⟨hlenf, hfields⟩ := hf _ rfl
       have hargs' : ∀ t ∈ ts', BC.Ty.WellFormed D Δ.toBC t := by
         intro t hmem
         obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
         exact (hc i (by omega)).wf_fwd hD (hargs _ (List.getElem_mem (by omega)))
-      have hα : (αs.getD (List.replicate T_d.lifetimes.length none)).length =
+      have hα : ((αs.map Prod.fst).getD (List.replicate T_d.lifetimes.length none)).length =
           T_d.lifetimes.length := by
         cases αs with
         | none => simp
-        | some as => exact ha as rfl
-      have hh : (BC.Ty.adt T ((αs.getD (List.replicate T_d.lifetimes.length none)).map
+        | some hdr => exact (ha hdr.1 hdr.2 rfl).1
+      have hh : (BC.Ty.adt T (((αs.map Prod.fst).getD (List.replicate T_d.lifetimes.length none)).map
           BC.LftVar.ofOpt) ts).WellFormedL D Δ.toBC :=
         BC.Ty.WellFormedL.adt_iff.mpr
           ⟨⟨T_d, hd, by simpa using hα.symm, htl.symm⟩, fun t h => (hargs t h).toL⟩
@@ -371,7 +397,7 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
           rw [hlk] at hm
           cases hm
           have hkv : k < vs.length := by omega
-          have hkf : k < (T_d.fieldTypes m (αs.getD (List.replicate T_d.lifetimes.length none))
+          have hkf : k < (T_d.fieldTypes m ((αs.map Prod.fst).getD (List.replicate T_d.lifetimes.length none))
               ts).length := by
             rw [BC.TypeDecl.length_fieldTypes]; exact hk'
           have hkf' : k < (T_d.fieldTypes m T_d.emptyLftArgs ts').length := by

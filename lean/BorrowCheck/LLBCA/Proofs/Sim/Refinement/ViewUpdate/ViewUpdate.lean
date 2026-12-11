@@ -43,7 +43,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewsTransp
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorView
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Observation.CyclicSharedObservation
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.VisibleViewSpine
-public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.HiddenEnd
 
 @[expose] public section
 
@@ -262,7 +262,7 @@ private theorem bcWrite_cons_inv {T : String} {n : Nat}
 /-- **The place a `match` accesses evaluates to a constructor application.**
 
     BC's `Eval-Match-Adt` accesses exactly `Τ⟨ᾱ?, τ̄⟩` at `immut`.
-    `access_shared` (`Sim/Rvalue/SharedAccess.lean`) mirrors that access and
+    `access_shared_hidden` (`Sim/Rvalue/SharedAccess.lean`) mirrors that access and
     relates the two by `SharedSubtypeVT`; this lemma normalizes the value it
     returns to the ADT underneath, which `Value.WellFormed` forces to carry a
     constructor index.
@@ -273,82 +273,87 @@ private theorem bcWrite_cons_inv {T : String} {n : Nat}
     prefix need not be the physical path witnessing the input value.
 
     The measure is `|Ω.loanSet| - |V|`, exactly as in
-    `Place.normalize_sharedBorrow` (`Sim/Rvalue/SharedNormalize.lean`): only
+    `Place.normalize_sharedBorrow_aux` (`Sim/Rvalue/SharedNormalize.lean`): only
     `SharedSubtype-CyclicMutableLoan` consumes nothing on the BC side, and
     `Env.ZeroReach` together with `Env.BorrowDepAcyclic` forbid revisiting a
     cyclic loan. -/
-theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
-    ∀ (m : Nat) {Γ : LftCtx} {Ω : Env} {V : Finset LoanId}
+theorem PlaceEval.normalize_adt_aux_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} :
+    ∀ (m : Nat) {Γ₀ Γ Γp : LftCtx} {Ω : Env} {V : Finset LoanId}
       {pre ρ : Path} {root : Value} {P : Projs} {k : Capa}
       {v : Value} {π : Path} {T : String} {T_d : BC.TypeDecl}
       {αs : List (Option Lifetime)} {τs : List BC.Ty},
-    Env.WellFormedAndLive D Δ Γ Ω →
+    Env.WellFormedAndLive D Δ Γ₀ Ω → BC.Ctx.Le (Env.hctx Γ₀ Ω) Γ →
+    (∀ {ρ : Path} {w : Value}, EnvRead Ω ρ w → w.AllValidLifetimes Γ) →
     Ω.BorrowDepAcyclic → V ⊆ Ω.loanSet → Ω.loanSet.card - V.card ≤ m →
     D.HasTypeDecl T T_d →
     (k = .immut ∨ ∃ γ, k = .deref γ) →
     EnvRead Ω ρ root →
-    PlaceEval Γ Ω pre root P k v π →
+    PlaceEval Γp Ω pre root P k v π →
     SharedSubtypeVT D Δ Γ v (.adt T αs τs) →
     Value.AllValidLifetimes Γ v →
     Env.ZeroReach Ω V v →
-    (∃ (c : Nat) (cons : Bool) (αs₀ : Option (List (Option Lifetime)))
-      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path),
+    (∃ (c : Nat) (cons : Bool) (αs₀ : Option AdtHeader)
+      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path) (ηs : List BC.Lifetime)
+      (ζ : Option BC.Lifetime) (φ : Bool),
       c < T_d.constructors.length ∧
-      PlaceEval Γ Ω pre root P k (.adt T c cons αs₀ τs₀ vs) π_v ∧
-      SharedSubtypeVT D Δ Γ (.adt T c cons αs₀ τs₀ vs)
-        (.cons T c τs (T_d.fieldTypes c αs τs))) ∨
+      PlaceEval Γp Ω pre root P k (.adt T c cons αs₀ τs₀ vs ηs ζ φ) π_v ∧
+      (T_d.ctorExists c = [] → SharedSubtypeVT D Δ Γ (.adt T c cons αs₀ τs₀ vs ηs ζ φ)
+        (.cons T c τs (T_d.fieldTypes c αs τs)))) ∨
     (∃ (c : Nat) (τs₀ : List BC.Ty) (vs : List Value)
       (V : List (Option (List BC.Ty))) (π_v : Path),
       c < T_d.constructors.length ∧
-      PlaceEval Γ Ω pre root P k (.variants T c τs₀ vs V) π_v ∧
+      PlaceEval Γp Ω pre root P k (.variants T c τs₀ vs V) π_v ∧
       SharedSubtypeVT D Δ Γ (.variants T c τs₀ vs V)
         (.cons T c τs (T_d.fieldTypes c αs τs))) := by
   intro m
   induction m using Nat.strong_induction_on with
   | h m decrV =>
-  intro Γ Ω V pre ρ root P k v π T T_d αs τs hwf hacyc hVsub hVcard hT hcap hroot hpl hrel hal hzr
+  intro Γ₀ Γ Γp Ω V pre ρ root P k v π T T_d αs τs hwf hcl hval hacyc hVsub hVcard hT hcap hroot hpl hrel hal hzr
   generalize htarget : BC.Ty.adt T αs τs = target at hrel
   rw [coeLft_eq_map] at htarget
   induction hrel generalizing pre ρ root P k π with
   | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
       cases htarget.trans ht
-  | adt hv hτ hT' hlenα hlenτ hcompat hm' hfields hlen htyping ih =>
+  | adt hv hτ hT' hlenα hlenτ hcompat hm' hη hfields hlen htyping ih =>
       subst hv
       injection (htarget.trans hτ) with hTT hα hτs
       rw [BC.LftVar.map_ofOpt_inj] at hα
       subst hTT hα
       cases hτs
       obtain rfl := BC.DeclCtx.HasTypeDecl.unique hT' hT
-      obtain ⟨hlen', htyping'⟩ := SharedSubtypeVT.adt_fieldsOld hfields hlen htyping
-      refine Or.inl ⟨_, _, _, _, _, π, hm', hpl,
-        .cons rfl rfl hlenτ hcompat hlen' ?_⟩
+      refine Or.inl ⟨_, _, _, _, _, π, _, _, _, hm', hpl, fun hex => ?_⟩
+      subst hfields
+      refine .cons rfl rfl hlenτ hcompat (by rw [BC.TypeDecl.length_fieldTypes]; exact hlen) ?_
       intro k hk
-      exact htyping' k hk (by omega)
-  | variantsAdt hv hτ hT' hlenα hlenτ hcompat hm' hfields hlen htyping ih =>
+      have h := htyping k hk
+      rwa [BC.TypeDecl.subst_field_getElem (hlen ▸ hk)] at h
+  | variantsAdt hv hτ hT' hlenα hlenτ hcompat hm' hex hfields hlen htyping ih =>
       subst hv
       injection (htarget.trans hτ) with hTT hα hτs
       rw [BC.LftVar.map_ofOpt_inj] at hα
       subst hTT hα
       cases hτs
       obtain rfl := BC.DeclCtx.HasTypeDecl.unique hT' hT
-      obtain ⟨hlen', htyping'⟩ := SharedSubtypeVT.adt_fieldsOld hfields hlen htyping
-      refine Or.inr ⟨_, _, _, _, π, hm', hpl,
-        .variantsCons rfl rfl hlenτ hcompat hlen' ?_⟩
+      refine Or.inr ⟨_, _, _, _, π, hm', hpl, ?_⟩
+      subst hfields
+      refine .variantsCons rfl rfl hlenτ hcompat
+        (by rw [BC.TypeDecl.length_fieldTypes]; exact hlen) ?_
       intro k hk
-      exact htyping' k hk (by omega)
+      have h := htyping k hk
+      rwa [BC.TypeDecl.subst_field_getElem (hlen ▸ hk)] at h
   | botEnter hv _ ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hcl hval hcap hroot
         (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal
         (hzr.elem (Read.bot rfl rfl (Read.base rfl rfl)) rfl) htarget
   | deadShrBorrowEnter hv _ ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hcl hval hcap hroot
         (hpl.then_empty (.enterDeadShrBorrow rfl (.base rfl rfl))) hal.2.2.2
         (hzr.elem (Read.deadShrBorrow rfl rfl (Read.base rfl rfl)) rfl) htarget
   | deadMutBorrowEnter hv _ ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hcl hval hcap hroot
         (hpl.then_empty (.enterDeadMutBorrow rfl (.base rfl rfl))) hal.2.2.2.2.2
         (hzr.elem (Read.deadMutBorrow rfl rfl (Read.base rfl rfl)) rfl) htarget
   | shrBorrowDeadRight ht | mutBorrowDeadRight ht =>
@@ -359,27 +364,27 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         rcases hcap with rfl | ⟨γ, rfl⟩
         · decide
         · simp
-      exact ih hwf hcap hroot
+      exact ih hcl hval hcap hroot
         (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl))) hal.2
         (hzr.elem (Read.shrLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
   | virtualMutLoanSkip hv _ ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hcl hval hcap hroot
         (hpl.then_empty (.enterVirtualMutLoan rfl hcap (.base rfl rfl))) hal.2.2.1
         (hzr.elem (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
   | fakeMutLoanSkip hv _ ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hcl hval hcap hroot
         (hpl.then_empty (.enterFakeMutLoan rfl (.base rfl rfl))) hal.2
         (hzr.elem (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)) rfl) htarget
   | activatedResLoanSkip hv _ ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hcl hval hcap hroot
         (hpl.then_empty (.enterActivatedResLoan rfl (.base rfl rfl))) hal.2.2.1
         (hzr.elem (Read.activatedResLoan rfl rfl (.base rfl rfl)) rfl) htarget
   | activatedResBorrowSkip hv _ ih =>
       subst hv
-      exact ih hwf hcap hroot
+      exact ih hcl hval hcap hroot
         (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1
         (hzr.elem (Read.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) htarget
   | resLoan hv ha hb hp hc hm hs ih =>
@@ -424,16 +429,16 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
           (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq).toMutOrCyclicLoan = some ℓ :=
         rfl
       obtain ⟨ρ_l, hread_l⟩ := hpl.outputEnvRead hroot
-      obtain ⟨_, hcmlWf⟩ := hwf.wellFormed_of_envRead hread_l
+      obtain ⟨_, hcmlWf⟩ := hwf.wellFormed_of_envRead_hctx hread_l
       obtain ⟨π_b, β_b, τ_bp_0, τ_bp, τ_bc_0, τ_bc, v_c, hborrow, hty⟩ :=
-        hwf.cmlToCmb hread_l
+        hwf.cmlToCmbH hread_l
       have hreadC := hborrow.append
         (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp_0 τ_bp τ_bc_0 τ_bc v_c)
           rfl rfl (Read.base rfl rfl))
-      have halC := hwf.allLive_read hreadC
-      obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
+      have halC := hval hreadC
+      obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead_hctx hreadC
       have hviewC :=
-        HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty
+        (HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty).mono hcl
       have hrelC := SharedSubtypeVT.trans hwf.declsWf hwfC hviewC hsub
       have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
       have hmemΩ : ℓ ∈ Ω.loanSet :=
@@ -442,7 +447,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
             Value.toMutOrCyclicLoan_mem_loans hloanId)
       exact decrV _ (lt_of_lt_of_le
           (Env.ZeroReach.card_lt hVsub hmemΩ hnotMem) hVcard)
-        hwf hacyc (Env.ZeroReach.insert_subset hVsub hread_l hloanId)
+        hwf hcl hval hacyc (Env.ZeroReach.insert_subset hVsub hread_l hloanId)
         (le_refl _) hT hcap hroot
         (hpl.then_empty (.cyclicMutLoan rfl hborrow (.base rfl rfl)))
         (by rw [coeLft_eq_map]; exact hrelC) halC
@@ -453,27 +458,79 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | fnPtr hv hτ' =>
       rw [← htarget] at hτ'
       cases hτ'
+  | pinnedMutBorrow hv hτ =>
+      cases htarget.trans hτ
+  | folded hv hne hs =>
+      subst hv
+      obtain ⟨ρ', hr'⟩ := hpl.envRead_output hroot
+      obtain ⟨_, hwv⟩ := hwf.wellFormed_of_envRead_hctx hr'
+      obtain ⟨αs₀, τs₀, rfl⟩ := hwv.foldedHidden.2.2 _ _ rfl
+      rw [← htarget] at hs
+      have hshape := hs.toShape
+      simp only [BC.Ty.shape] at hshape
+      injection hshape with hTT
+      subst hTT
+      obtain ⟨T_d', hT', hn, hex⟩ := hwv.foldedHidden.2.1 (hne.elim id hwv.foldedHidden.1)
+      obtain rfl := hT'.unique hT
+      exact Or.inl ⟨_, _, _, _, _, π, _, _, _, hn, hpl, fun h => (hex h).elim⟩
   | _ =>
       clear decrV
       grind [BC.Literal.Val.toType]
 
+/-- `PlaceEval.normalize_adt_aux_hctx` with the well-formedness in the reasoning context
+    `Env.hctx Γ₁ Ω` itself, by idempotence (`Env.hctx_idem`). -/
+theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
+    ∀ (m : Nat) {Γ₁ Γp : LftCtx} {Ω : Env} {V : Finset LoanId}
+      {pre ρ : Path} {root : Value} {P : Projs} {k : Capa}
+      {v : Value} {π : Path} {T : String} {T_d : BC.TypeDecl}
+      {αs : List (Option Lifetime)} {τs : List BC.Ty},
+    Env.WellFormedAndLive D Δ (Env.hctx Γ₁ Ω) Ω →
+    (∀ {ρ : Path} {w : Value}, EnvRead Ω ρ w → w.AllValidLifetimes (Env.hctx Γ₁ Ω)) →
+    Ω.BorrowDepAcyclic → V ⊆ Ω.loanSet → Ω.loanSet.card - V.card ≤ m →
+    D.HasTypeDecl T T_d →
+    (k = .immut ∨ ∃ γ, k = .deref γ) →
+    EnvRead Ω ρ root →
+    PlaceEval Γp Ω pre root P k v π →
+    SharedSubtypeVT D Δ (Env.hctx Γ₁ Ω) v (.adt T αs τs) →
+    Value.AllValidLifetimes (Env.hctx Γ₁ Ω) v →
+    Env.ZeroReach Ω V v →
+    (∃ (c : Nat) (cons : Bool) (αs₀ : Option AdtHeader)
+      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path) (ηs : List BC.Lifetime)
+      (ζ : Option BC.Lifetime) (φ : Bool),
+      c < T_d.constructors.length ∧
+      PlaceEval Γp Ω pre root P k (.adt T c cons αs₀ τs₀ vs ηs ζ φ) π_v ∧
+      (T_d.ctorExists c = [] →
+        SharedSubtypeVT D Δ (Env.hctx Γ₁ Ω) (.adt T c cons αs₀ τs₀ vs ηs ζ φ)
+          (.cons T c τs (T_d.fieldTypes c αs τs)))) ∨
+    (∃ (c : Nat) (τs₀ : List BC.Ty) (vs : List Value)
+      (V : List (Option (List BC.Ty))) (π_v : Path),
+      c < T_d.constructors.length ∧
+      PlaceEval Γp Ω pre root P k (.variants T c τs₀ vs V) π_v ∧
+      SharedSubtypeVT D Δ (Env.hctx Γ₁ Ω) (.variants T c τs₀ vs V)
+        (.cons T c τs (T_d.fieldTypes c αs τs))) := by
+  intro m Γ₁ Γp Ω V pre ρ root P k v π T T_d αs τs hwf
+  exact PlaceEval.normalize_adt_aux_hctx m hwf
+    (by rw [Env.hctx_idem]; exact BC.Ctx.Le.refl _)
+
 /-- Lift physical-input ADT normalization to a named place. -/
 private theorem Place.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
-    (m : Nat) {Γ : LftCtx} {Ω : Env} {V : Finset LoanId} {p : BC.Place}
+    (m : Nat) {Γ₀ Γ : LftCtx} {Ω : Env} {V : Finset LoanId} {p : BC.Place}
     {v : Value} {π : Path} {T : String} {T_d : BC.TypeDecl}
     {αs : List (Option Lifetime)} {τs : List BC.Ty}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hwf : Env.WellFormedAndLive D Δ Γ₀ Ω) (hcl : BC.Ctx.Le (Env.hctx Γ₀ Ω) Γ)
+    (hval : ∀ {ρ : Path} {w : Value}, EnvRead Ω ρ w → w.AllValidLifetimes Γ)
     (hacyc : Ω.BorrowDepAcyclic) (hVsub : V ⊆ Ω.loanSet)
     (hVcard : Ω.loanSet.card - V.card ≤ m)
     (hT : D.HasTypeDecl T T_d) (hpl : Place Γ Ω p .immut v π)
     (hrel : SharedSubtypeVT D Δ Γ v (.adt T αs τs))
     (hal : v.AllValidLifetimes Γ) (hzr : Env.ZeroReach Ω V v) :
-    (∃ (c : Nat) (cons : Bool) (αs₀ : Option (List (Option Lifetime)))
-      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path),
+    (∃ (c : Nat) (cons : Bool) (αs₀ : Option AdtHeader)
+      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path) (ηs : List BC.Lifetime)
+      (ζ : Option BC.Lifetime) (φ : Bool),
       c < T_d.constructors.length ∧
-      Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v ∧
-      SharedSubtypeVT D Δ Γ (.adt T c cons αs₀ τs₀ vs)
-        (.cons T c τs (T_d.fieldTypes c αs τs))) ∨
+      Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs ζ φ) π_v ∧
+      (T_d.ctorExists c = [] → SharedSubtypeVT D Δ Γ (.adt T c cons αs₀ τs₀ vs ηs ζ φ)
+        (.cons T c τs (T_d.fieldTypes c αs τs)))) ∨
     (∃ (c : Nat) (τs₀ : List BC.Ty) (vs : List Value)
       (V : List (Option (List BC.Ty))) (π_v : Path),
       c < T_d.constructors.length ∧
@@ -483,9 +540,11 @@ private theorem Place.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
   cases hpl with
   | @base i root hfind hlook hpe =>
       have hroot : EnvRead Ω ⟨i, []⟩ root := .base hlook (.base rfl rfl)
-      rcases hpe.normalize_adt_aux m hwf hacyc hVsub hVcard hT (Or.inl rfl) hroot hrel hal hzr
-        with ⟨c, cons, αs₀, τs₀, vs, π_v, hc, hpe', hview⟩ | ⟨c, τs₀, vs, V, π_v, hc, hpe', hview⟩
-      · exact Or.inl ⟨c, cons, αs₀, τs₀, vs, π_v, hc, .base hfind hlook hpe', hview⟩
+      rcases hpe.normalize_adt_aux_hctx m hwf hcl hval hacyc hVsub hVcard hT (Or.inl rfl) hroot
+          hrel hal hzr with
+        ⟨c, cons, αs₀, τs₀, vs, π_v, ηs, ζ, φ, hc, hpe', hview⟩ |
+        ⟨c, τs₀, vs, V, π_v, hc, hpe', hview⟩
+      · exact Or.inl ⟨c, cons, αs₀, τs₀, vs, π_v, ηs, ζ, φ, hc, .base hfind hlook hpe', hview⟩
       · exact Or.inr ⟨c, τs₀, vs, V, π_v, hc, .base hfind hlook hpe', hview⟩
 
 private theorem bcSharedSubtype_mutLoan_cons
@@ -498,29 +557,30 @@ private theorem bcSharedSubtype_mutLoan_cons
 
 /-- Normalize a shared constructor view without changing its constructor index.
     Cyclic redirection uses the existing zero-reach budget and acyclicity. -/
-theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
-    ∀ (m : Nat) {Γ : LftCtx} {Ω : Env} {V : Finset LoanId}
+theorem PlaceEval.normalize_cons_aux_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} :
+    ∀ (m : Nat) {Γ₀ Γ Γp : LftCtx} {Ω : Env} {V : Finset LoanId}
       {pre ρ : Path} {root : Value} {P : Projs} {k : Capa}
       {v : Value} {π : Path} {T : String} {c : Nat}
       {τs fields : List BC.Ty},
-    Env.WellFormedAndLive D Δ Γ Ω →
+    Env.WellFormedAndLive D Δ Γ₀ Ω → BC.Ctx.Le (Env.hctx Γ₀ Ω) Γ →
+    (∀ {ρ : Path} {w : Value}, EnvRead Ω ρ w → w.AllValidLifetimes Γ) →
     Ω.BorrowDepAcyclic → V ⊆ Ω.loanSet → Ω.loanSet.card - V.card ≤ m →
     (k = .immut ∨ ∃ γ, k = .deref γ) →
     EnvRead Ω ρ root →
-    PlaceEval Γ Ω pre root P k v π →
+    PlaceEval Γp Ω pre root P k v π →
     SharedSubtypeVT D Δ Γ v (.cons T c τs fields) →
     Value.AllValidLifetimes Γ v →
     Env.ZeroReach Ω V v →
-    (∃ (cons : Bool) (αs₀ : Option (List (Option Lifetime)))
-      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path),
-      PlaceEval Γ Ω pre root P k (.adt T c cons αs₀ τs₀ vs) π_v) ∨
+    (∃ (cons : Bool) (αs₀ : Option AdtHeader)
+      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path) (ζ : Option BC.Lifetime) (φ : Bool),
+      PlaceEval Γp Ω pre root P k (.adt T c cons αs₀ τs₀ vs [] ζ φ) π_v) ∨
     (∃ (τs₀ : List BC.Ty) (vs : List Value) (V : List (Option (List BC.Ty)))
-      (π_v : Path), PlaceEval Γ Ω pre root P k (.variants T c τs₀ vs V) π_v) := by
+      (π_v : Path), PlaceEval Γp Ω pre root P k (.variants T c τs₀ vs V) π_v) := by
   intro m
   induction m using Nat.strong_induction_on with
   | h m decrV =>
-    intro Γ Ω V pre ρ root P k v π T c τs fields
-      hwf hacyc hVsub hVcard hcap hroot hpl hrel hal hzr
+    intro Γ₀ Γ Γp Ω V pre ρ root P k v π T c τs fields
+      hwf hcl hval hacyc hVsub hVcard hcap hroot hpl hrel hal hzr
     generalize htarget : BC.Ty.cons T c τs fields = target at hrel
     induction hrel generalizing pre ρ root P k π with
     | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
@@ -528,24 +588,24 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
     | cons hv ht hlenτ hc hlen hfields ih =>
         subst hv
         cases htarget.trans ht
-        exact Or.inl ⟨_, _, _, _, π, hpl⟩
+        exact Or.inl ⟨_, _, _, _, π, _, _, hpl⟩
     | variantsCons hv ht hlenτ hc hlen hfields ih =>
         subst hv
         cases htarget.trans ht
         exact Or.inr ⟨_, _, _, π, hpl⟩
     | botEnter hv h ih =>
         subst hv
-        exact ih hwf hcap hroot
+        exact ih hcl hval hcap hroot
           (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal
           (hzr.elem (Read.bot rfl rfl (.base rfl rfl)) rfl) htarget
     | deadShrBorrowEnter hv h ih =>
         subst hv
-        exact ih hwf hcap hroot
+        exact ih hcl hval hcap hroot
           (hpl.then_empty (.enterDeadShrBorrow rfl (.base rfl rfl))) hal.2.2.2
           (hzr.elem (Read.deadShrBorrow rfl rfl (.base rfl rfl)) rfl) htarget
     | deadMutBorrowEnter hv h ih =>
         subst hv
-        exact ih hwf hcap hroot
+        exact ih hcl hval hcap hroot
           (hpl.then_empty (.enterDeadMutBorrow rfl (.base rfl rfl))) hal.2.2.2.2.2
           (hzr.elem (Read.deadMutBorrow rfl rfl (.base rfl rfl)) rfl) htarget
     | shrBorrowDeadRight ht | mutBorrowDeadRight ht =>
@@ -556,27 +616,27 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
           rcases hcap with rfl | ⟨γ, rfl⟩
           · decide
           · simp
-        exact ih hwf hcap hroot
+        exact ih hcl hval hcap hroot
           (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl))) hal.2
           (hzr.elem (Read.shrLoan rfl rfl (.base rfl rfl)) rfl) htarget
     | virtualMutLoanSkip hv h ih =>
         subst hv
-        exact ih hwf hcap hroot
+        exact ih hcl hval hcap hroot
           (hpl.then_empty (.enterVirtualMutLoan rfl hcap (.base rfl rfl))) hal.2.2.1
           (hzr.elem (Read.virtualMutLoan rfl rfl (.base rfl rfl)) rfl) htarget
     | fakeMutLoanSkip hv h ih =>
         subst hv
-        exact ih hwf hcap hroot
+        exact ih hcl hval hcap hroot
           (hpl.then_empty (.enterFakeMutLoan rfl (.base rfl rfl))) hal.2
           (hzr.elem (Read.fakeMutLoan rfl rfl (.base rfl rfl)) rfl) htarget
     | activatedResLoanSkip hv h ih =>
         subst hv
-        exact ih hwf hcap hroot
+        exact ih hcl hval hcap hroot
           (hpl.then_empty (.enterActivatedResLoan rfl (.base rfl rfl))) hal.2.2.1
           (hzr.elem (Read.activatedResLoan rfl rfl (.base rfl rfl)) rfl) htarget
     | activatedResBorrowSkip hv h ih =>
         subst hv
-        exact ih hwf hcap hroot
+        exact ih hcl hval hcap hroot
           (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1
           (hzr.elem (Read.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) htarget
     | resLoan hv ha hb hp hc hm hs ih =>
@@ -614,16 +674,16 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         have hloanId :
             (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq).toMutOrCyclicLoan = some ℓ := rfl
         obtain ⟨ρ_l, hread_l⟩ := hpl.outputEnvRead hroot
-        obtain ⟨Α, hcmlWf⟩ := hwf.wellFormed_of_envRead hread_l
+        obtain ⟨Α, hcmlWf⟩ := hwf.wellFormed_of_envRead_hctx hread_l
         obtain ⟨π_b, β_b, τ_bp_0, τ_bp, τ_bc_0, τ_bc, v_c, hborrow, hty⟩ :=
-          hwf.cmlToCmb hread_l
+          hwf.cmlToCmbH hread_l
         have hreadC := hborrow.append
           (Read.cyclicMutBorrow
             (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp_0 τ_bp τ_bc_0 τ_bc v_c) rfl rfl (.base rfl rfl))
-        have halC := hwf.allLive_read hreadC
-        obtain ⟨Α_c, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
+        have halC := hval hreadC
+        obtain ⟨Α_c, hwfC⟩ := hwf.wellFormed_of_envRead_hctx hreadC
         have hviewC :=
-          HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty
+          (HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty).mono hcl
         have hrelC := SharedSubtypeVT.trans hwf.declsWf hwfC hviewC hsub
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=
@@ -631,15 +691,22 @@ theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
             (by simpa [Value.loanSet] using Value.toMutOrCyclicLoan_mem_loans hloanId)
         exact decrV _ (lt_of_lt_of_le
             (Env.ZeroReach.card_lt hVsub hmemΩ hnotMem) hVcard)
-          hwf hacyc (Env.ZeroReach.insert_subset hVsub hread_l hloanId)
+          hwf hcl hval hacyc (Env.ZeroReach.insert_subset hVsub hread_l hloanId)
           (le_refl _) hcap hroot
           (hpl.then_empty (.cyclicMutLoan rfl hborrow (.base rfl rfl)))
           hrelC halC (Env.ZeroReach.jump hzr hborrow rfl hloanId)
     | lit =>
         clear decrV
         grind [BC.Literal.Val.toType]
-    | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
-    | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | variants
+    | folded hv hne hs =>
+        subst hv
+        rw [← htarget] at hs
+        obtain ⟨ρ', hr'⟩ := hpl.envRead_output hroot
+        obtain ⟨_, hwv⟩ := hwf.wellFormed_of_envRead_hctx hr'
+        exact (hwv.foldedHidden.not_cons hne hs).elim
+    | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | deadMutBorrow
+    | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt
+    | variants
     | consVariants | variantsAdt | bot | mutLoanRight | shrLoanRight =>
         simp_all only [reduceCtorEq]
     | fnPtr hv hτ' =>
@@ -653,21 +720,23 @@ theorem matchPlace_cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
     {τs fields : List BC.Ty}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hacc : BC.Env.PlaceProj Γ Ω.toBC p .immut (.cons T c τs fields) π) :
-    (∃ (cons : Bool) (αs₀ : Option (List (Option Lifetime)))
-      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path),
-      Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v) ∨
+    (∃ (cons : Bool) (αs₀ : Option AdtHeader)
+      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path) (ζ : Option BC.Lifetime) (φ : Bool),
+      Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs [] ζ φ) π_v) ∨
     (∃ (τs₀ : List BC.Ty) (vs : List Value) (V : List (Option (List BC.Ty)))
       (π_v : Path), Place Γ Ω p .immut (.variants T c τs₀ vs V) π_v) := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  obtain ⟨v, π_v, ρ', hpl, hrel, hread, hal⟩ := access_shared hwf hacyc hacc
+  have hhw : Env.HiddenWf Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+  obtain ⟨v, π_v, ρ', hpl, hrel, hread, hal⟩ := access_shared_hctx hwf hhw hacyc hacc
   cases hpl with
   | @base i root hfind hlook hp =>
       have hroot : EnvRead Ω ⟨i, []⟩ root := .base hlook (.base rfl rfl)
-      rcases hp.normalize_cons_aux Ω.loanSet.card hwf hacyc
+      rcases hp.normalize_cons_aux_hctx Ω.loanSet.card hwf (BC.Ctx.Le.refl _)
+          (fun h => hwf.allLive_read_hctx h) hacyc
           (Finset.empty_subset _) (by simp) (Or.inl rfl) hroot hrel hal Env.ZeroReach.empty with
-        ⟨cons, αs₀, τs₀, vs, π_v, hp⟩ | ⟨τs₀, vs, V, π_v, hp⟩
-      · exact Or.inl ⟨cons, αs₀, τs₀, vs, π_v, .base hfind hlook hp⟩
+        ⟨cons, αs₀, τs₀, vs, π_v, ζ, φ, hp⟩ | ⟨τs₀, vs, V, π_v, hp⟩
+      · exact Or.inl ⟨cons, αs₀, τs₀, vs, π_v, ζ, φ, .base hfind hlook hp⟩
       · exact Or.inr ⟨τs₀, vs, V, π_v, .base hfind hlook hp⟩
 
 theorem matchPlace_adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -676,24 +745,28 @@ theorem matchPlace_adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.Env.PlaceProj Γ Ω.toBC p .immut (.adt T αs τs) π)
     (hT : D.HasTypeDecl T T_d) :
-    (∃ (c : Nat) (cons : Bool) (αs₀ : Option (List (Option Lifetime)))
-      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path),
+    (∃ (c : Nat) (cons : Bool) (αs₀ : Option AdtHeader)
+      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path) (ηs : List BC.Lifetime)
+      (ζ : Option BC.Lifetime) (φ : Bool),
       c < T_d.constructors.length ∧
-      Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v) ∨
+      Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs ζ φ) π_v) ∨
     (∃ (c : Nat) (τs₀ : List BC.Ty) (vs : List Value)
       (V : List (Option (List BC.Ty))) (π_v : Path),
       c < T_d.constructors.length ∧
       Place Γ Ω p .immut (.variants T c τs₀ vs V) π_v ∧
-      SharedSubtypeVT D Δ Γ (.variants T c τs₀ vs V)
+      SharedSubtypeVT D Δ (Env.hctx Γ Ω) (.variants T c τs₀ vs V)
         (.cons T c τs (T_d.fieldTypes c αs τs))) := by
+  have hhw : Env.HiddenWf Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.hiddenWf
   obtain ⟨⟨hwf, -, -⟩, -, hacyc⟩ := hinv
   rw [Env.consAnonList_nil] at hwf
-  obtain ⟨v, π_v, ρ', hpl, hrel, hread, hal⟩ := access_shared hwf hacyc hacc
-  rcases Place.normalize_adt_aux Ω.loanSet.card (V := ∅) hwf hacyc
-      (Finset.empty_subset _) (by simp) hT hpl hrel hal Env.ZeroReach.empty with
-    ⟨c, cons, αs₀, τs₀, vs, π_v, hc, hpl, -⟩ | hvariants
-  · exact Or.inl ⟨c, cons, αs₀, τs₀, vs, π_v, hc, hpl⟩
-  · exact Or.inr hvariants
+  obtain ⟨v, π_v, ρ', hpl, hrel, hread, hal⟩ := access_shared_hctx hwf hhw hacyc hacc
+  rcases Place.normalize_adt_aux Ω.loanSet.card (V := ∅) hwf (BC.Ctx.Le.refl _)
+      (fun h => hwf.allLive_read_hctx h) hacyc
+      (Finset.empty_subset _) (by simp) hT hpl.changeCtx_immut hrel hal Env.ZeroReach.empty with
+    ⟨c, cons, αs₀, τs₀, vs, π_v, ηs, ζ, φ, hc, hpl, -⟩ |
+    ⟨c, τs₀, vs, V, π_v, hc, hpl, hview⟩
+  · exact Or.inl ⟨c, cons, αs₀, τs₀, vs, π_v, ηs, ζ, φ, hc, hpl.changeCtx_immut⟩
+  · exact Or.inr ⟨c, τs₀, vs, V, π_v, hc, hpl.changeCtx_immut, hview⟩
 
 /-- Exact folded access supplies the selected constructor's shared view to
     any ADT-valued derivation of the same place. Agreement fixes its value,
@@ -702,25 +775,27 @@ theorem matchPlace_adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
 theorem matchPlace_constructor_view {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {p : BC.Place} {π : BC.Path} {T : String} {T_d : BC.TypeDecl}
     {c : Nat} {cons : Bool} {αs : List (Option Lifetime)}
-    {αs₀ : Option (List (Option Lifetime))}
+    {αs₀ : Option AdtHeader}
     {τs τs₀ : List BC.Ty} {vs : List Value} {π_v : Path}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.Env.PlaceProj Γ Ω.toBC p .immut (.adt T αs τs) π)
-    (hT : D.HasTypeDecl T T_d)
-    (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v) :
-    SharedSubtypeVT D Δ Γ (.adt T c cons αs₀ τs₀ vs)
+    (hT : D.HasTypeDecl T T_d) (hex : T_d.ctorExists c = [])
+    (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs ζ φ) π_v) :
+    SharedSubtypeVT D Δ (Env.hctx Γ Ω) (.adt T c cons αs₀ τs₀ vs ηs ζ φ)
       (.cons T c τs (T_d.fieldTypes c αs τs)) := by
+  have hhw : Env.HiddenWf Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.hiddenWf
   obtain ⟨⟨hwf, -, -⟩, -, hacyc⟩ := hinv
   rw [Env.consAnonList_nil] at hwf
-  obtain ⟨v, π₀, ρ', hpl₀, hrel, hread, hal⟩ := access_shared hwf hacyc hacc
-  rcases Place.normalize_adt_aux Ω.loanSet.card (V := ∅) hwf hacyc
-      (Finset.empty_subset _) (by simp) hT hpl₀ hrel hal Env.ZeroReach.empty with
-    ⟨c', cons', αs₀', τs₀', vs', π_v', hc', hpl', hshared⟩ |
+  obtain ⟨v, π₀, ρ', hpl₀, hrel, hread, hal⟩ := access_shared_hctx hwf hhw hacyc hacc
+  rcases Place.normalize_adt_aux Ω.loanSet.card (V := ∅) hwf (BC.Ctx.Le.refl _)
+      (fun h => hwf.allLive_read_hctx h) hacyc
+      (Finset.empty_subset _) (by simp) hT hpl₀.changeCtx_immut hrel hal Env.ZeroReach.empty with
+    ⟨c', cons', αs₀', τs₀', vs', π_v', ηs', ζ', φ', hc', hpl', hshared⟩ |
     ⟨c', τs₀', vs', V', π_v', hc', hpl', hshared⟩
-  · obtain ⟨heq, -⟩ := hpl.adt_agree hwf.toWellFormed hpl'
+  · obtain ⟨heq, -⟩ := hpl.adt_agree hwf.toWellFormed hpl'.changeCtx_immut
     cases heq
-    exact hshared
-  · exact (hpl.adt_variants_absurd hwf.toWellFormed hpl').elim
+    exact hshared hex
+  · exact (hpl.adt_variants_absurd hwf.toWellFormed hpl'.changeCtx_immut).elim
 
 private theorem bcSharedSubtype_mutLoan_variants
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -737,34 +812,35 @@ private theorem bcSharedSubtype_mutLoan_variants
 /-- Normalize a shared view that is a set of variants `W` (`Eval-Match-Variants`):
     the place holds a constructor `c` of `W`, as an ADT value or as a set of
     variants, whose shared view is the constructor `T.C_c⟨τs⟩ W(c)`. -/
-theorem PlaceEval.normalize_variants_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
-    ∀ (m : Nat) {Γ : LftCtx} {Ω : Env} {V : Finset LoanId}
+theorem PlaceEval.normalize_variants_aux_hctx {D : BC.DeclCtx} {Δ : TyVarCtx} :
+    ∀ (m : Nat) {Γ₀ Γ Γp : LftCtx} {Ω : Env} {V : Finset LoanId}
       {pre ρ : Path} {root : Value} {P : Projs} {k : Capa}
       {v : Value} {π : Path} {T : String} {τs : List BC.Ty}
       {W : List (Option (List BC.Ty))},
-    Env.WellFormedAndLive D Δ Γ Ω →
+    Env.WellFormedAndLive D Δ Γ₀ Ω → BC.Ctx.Le (Env.hctx Γ₀ Ω) Γ →
+    (∀ {ρ : Path} {w : Value}, EnvRead Ω ρ w → w.AllValidLifetimes Γ) →
     Ω.BorrowDepAcyclic → V ⊆ Ω.loanSet → Ω.loanSet.card - V.card ≤ m →
     (k = .immut ∨ ∃ γ, k = .deref γ) →
     EnvRead Ω ρ root →
-    PlaceEval Γ Ω pre root P k v π →
+    PlaceEval Γp Ω pre root P k v π →
     SharedSubtypeVT D Δ Γ v (.variants T τs W) →
     Value.AllValidLifetimes Γ v →
     Env.ZeroReach Ω V v →
-    (∃ (c : Nat) (μs : List BC.Ty) (cons : Bool) (αs₀ : Option (List (Option Lifetime)))
-      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path),
+    (∃ (c : Nat) (μs : List BC.Ty) (cons : Bool) (αs₀ : Option AdtHeader)
+      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path) (φ : Bool),
       BC.Variants.lookup W c = some μs ∧
-      PlaceEval Γ Ω pre root P k (.adt T c cons αs₀ τs₀ vs) π_v ∧
-      SharedSubtypeVT D Δ Γ (.adt T c cons αs₀ τs₀ vs) (.cons T c τs μs)) ∨
+      PlaceEval Γp Ω pre root P k (.adt T c cons αs₀ τs₀ vs [] none φ) π_v ∧
+      SharedSubtypeVT D Δ Γ (.adt T c cons αs₀ τs₀ vs [] none φ) (.cons T c τs μs)) ∨
     (∃ (c : Nat) (μs : List BC.Ty) (τs₀ : List BC.Ty) (vs : List Value)
       (V : List (Option (List BC.Ty))) (π_v : Path),
       BC.Variants.lookup W c = some μs ∧
-      PlaceEval Γ Ω pre root P k (.variants T c τs₀ vs V) π_v ∧
+      PlaceEval Γp Ω pre root P k (.variants T c τs₀ vs V) π_v ∧
       SharedSubtypeVT D Δ Γ (.variants T c τs₀ vs V) (.cons T c τs μs)) := by
   intro m
   induction m using Nat.strong_induction_on with
   | h m decrV =>
-    intro Γ Ω V pre ρ root P k v π T τs W
-      hwf hacyc hVsub hVcard hcap hroot hpl hrel hal hzr
+    intro Γ₀ Γ Γp Ω V pre ρ root P k v π T τs W
+      hwf hcl hval hacyc hVsub hVcard hcap hroot hpl hrel hal hzr
     generalize htarget : BC.Ty.variants T τs W = target at hrel
     induction hrel generalizing pre ρ root P k π with
     | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht | ifThenElseFalse hv ht =>
@@ -776,20 +852,20 @@ theorem PlaceEval.normalize_variants_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
     | consVariants hv ht hT hlenτ hc hlenV hlk hlen hfields hσ hlens hcomps ih =>
         subst hv
         cases htarget.trans ht
-        exact Or.inl ⟨_, _, _, _, _, _, π, hlk, hpl, .cons rfl rfl hlenτ hc hlen hfields⟩
+        exact Or.inl ⟨_, _, _, _, _, _, π, _, hlk, hpl, .cons rfl rfl hlenτ hc hlen hfields⟩
     | botEnter hv h ih =>
         subst hv
-        exact ih hwf hcap hroot
+        exact ih hcl hval hcap hroot
           (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal
           (hzr.elem (Read.bot rfl rfl (.base rfl rfl)) rfl) htarget
     | deadShrBorrowEnter hv h ih =>
         subst hv
-        exact ih hwf hcap hroot
+        exact ih hcl hval hcap hroot
           (hpl.then_empty (.enterDeadShrBorrow rfl (.base rfl rfl))) hal.2.2.2
           (hzr.elem (Read.deadShrBorrow rfl rfl (.base rfl rfl)) rfl) htarget
     | deadMutBorrowEnter hv h ih =>
         subst hv
-        exact ih hwf hcap hroot
+        exact ih hcl hval hcap hroot
           (hpl.then_empty (.enterDeadMutBorrow rfl (.base rfl rfl))) hal.2.2.2.2.2
           (hzr.elem (Read.deadMutBorrow rfl rfl (.base rfl rfl)) rfl) htarget
     | shrBorrowDeadRight ht | mutBorrowDeadRight ht =>
@@ -800,27 +876,27 @@ theorem PlaceEval.normalize_variants_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
           rcases hcap with rfl | ⟨γ, rfl⟩
           · decide
           · simp
-        exact ih hwf hcap hroot
+        exact ih hcl hval hcap hroot
           (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl))) hal.2
           (hzr.elem (Read.shrLoan rfl rfl (.base rfl rfl)) rfl) htarget
     | virtualMutLoanSkip hv h ih =>
         subst hv
-        exact ih hwf hcap hroot
+        exact ih hcl hval hcap hroot
           (hpl.then_empty (.enterVirtualMutLoan rfl hcap (.base rfl rfl))) hal.2.2.1
           (hzr.elem (Read.virtualMutLoan rfl rfl (.base rfl rfl)) rfl) htarget
     | fakeMutLoanSkip hv h ih =>
         subst hv
-        exact ih hwf hcap hroot
+        exact ih hcl hval hcap hroot
           (hpl.then_empty (.enterFakeMutLoan rfl (.base rfl rfl))) hal.2
           (hzr.elem (Read.fakeMutLoan rfl rfl (.base rfl rfl)) rfl) htarget
     | activatedResLoanSkip hv h ih =>
         subst hv
-        exact ih hwf hcap hroot
+        exact ih hcl hval hcap hroot
           (hpl.then_empty (.enterActivatedResLoan rfl (.base rfl rfl))) hal.2.2.1
           (hzr.elem (Read.activatedResLoan rfl rfl (.base rfl rfl)) rfl) htarget
     | activatedResBorrowSkip hv h ih =>
         subst hv
-        exact ih hwf hcap hroot
+        exact ih hcl hval hcap hroot
           (hpl.then_empty (.enterActivatedResBorrow rfl (.base rfl rfl))) hal.2.2.1
           (hzr.elem (Read.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) htarget
     | resLoan hv ha hb hp hc hm hs ih =>
@@ -859,17 +935,17 @@ theorem PlaceEval.normalize_variants_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
         have hloanId :
             (Value.cyclicMutLoan vis ℓ Α_c α τ_f τ_seq).toMutOrCyclicLoan = some ℓ := rfl
         obtain ⟨ρ_l, hread_l⟩ := hpl.outputEnvRead hroot
-        obtain ⟨Α, hcmlWf⟩ := hwf.wellFormed_of_envRead hread_l
+        obtain ⟨Α, hcmlWf⟩ := hwf.wellFormed_of_envRead_hctx hread_l
         obtain ⟨π_b, β_b, τ_bp_0, τ_bp, τ_bc_0, τ_bc, v_c, hborrow, hty⟩ :=
-          hwf.cmlToCmb hread_l
+          hwf.cmlToCmbH hread_l
         have hreadC := hborrow.append
           (Read.cyclicMutBorrow
             (v := Value.cyclicMutBorrow ℓ Α_c β_b τ_bp_0 τ_bp τ_bc_0 τ_bc v_c) rfl rfl
             (.base rfl rfl))
-        have halC := hwf.allLive_read hreadC
-        obtain ⟨Α_c, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
+        have halC := hval hreadC
+        obtain ⟨Α_c, hwfC⟩ := hwf.wellFormed_of_envRead_hctx hreadC
         have hviewC :=
-          HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty
+          (HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hmem hty).mono hcl
         have hrelC := SharedSubtypeVT.trans hwf.declsWf hwfC hviewC hsub
         have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
         have hmemΩ : ℓ ∈ Ω.loanSet :=
@@ -877,20 +953,57 @@ theorem PlaceEval.normalize_variants_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
             (by simpa [Value.loanSet] using Value.toMutOrCyclicLoan_mem_loans hloanId)
         exact decrV _ (lt_of_lt_of_le
             (Env.ZeroReach.card_lt hVsub hmemΩ hnotMem) hVcard)
-          hwf hacyc (Env.ZeroReach.insert_subset hVsub hread_l hloanId)
+          hwf hcl hval hacyc (Env.ZeroReach.insert_subset hVsub hread_l hloanId)
           (le_refl _) hcap hroot
           (hpl.then_empty (.cyclicMutLoan rfl hborrow (.base rfl rfl)))
           hrelC halC (Env.ZeroReach.jump hzr hborrow rfl hloanId)
     | lit =>
         clear decrV
         grind [BC.Literal.Val.toType]
-    | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
+    | folded hv hne hs =>
+        subst hv
+        rw [← htarget] at hs
+        obtain ⟨ρ', hr'⟩ := hpl.envRead_output hroot
+        obtain ⟨_, hwv⟩ := hwf.wellFormed_of_envRead_hctx hr'
+        exact (hwv.folded_not_variants hne hwf.declsWf hs).elim
+    | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | deadMutBorrow
     | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons
     | variantsCons | variantsAdt | bot | mutLoanRight | shrLoanRight =>
         simp_all only [reduceCtorEq]
     | fnPtr hv hτ' =>
         rw [← htarget] at hτ'
         cases hτ'
+
+/-- `PlaceEval.normalize_variants_aux_hctx` with the well-formedness in the reasoning
+    context `Env.hctx Γ₁ Ω` itself, by idempotence (`Env.hctx_idem`). -/
+theorem PlaceEval.normalize_variants_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
+    ∀ (m : Nat) {Γ₁ Γp : LftCtx} {Ω : Env} {V : Finset LoanId}
+      {pre ρ : Path} {root : Value} {P : Projs} {k : Capa}
+      {v : Value} {π : Path} {T : String} {τs : List BC.Ty}
+      {W : List (Option (List BC.Ty))},
+    Env.WellFormedAndLive D Δ (Env.hctx Γ₁ Ω) Ω →
+    (∀ {ρ : Path} {w : Value}, EnvRead Ω ρ w → w.AllValidLifetimes (Env.hctx Γ₁ Ω)) →
+    Ω.BorrowDepAcyclic → V ⊆ Ω.loanSet → Ω.loanSet.card - V.card ≤ m →
+    (k = .immut ∨ ∃ γ, k = .deref γ) →
+    EnvRead Ω ρ root →
+    PlaceEval Γp Ω pre root P k v π →
+    SharedSubtypeVT D Δ (Env.hctx Γ₁ Ω) v (.variants T τs W) →
+    Value.AllValidLifetimes (Env.hctx Γ₁ Ω) v →
+    Env.ZeroReach Ω V v →
+    (∃ (c : Nat) (μs : List BC.Ty) (cons : Bool) (αs₀ : Option AdtHeader)
+      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path) (φ : Bool),
+      BC.Variants.lookup W c = some μs ∧
+      PlaceEval Γp Ω pre root P k (.adt T c cons αs₀ τs₀ vs [] none φ) π_v ∧
+      SharedSubtypeVT D Δ (Env.hctx Γ₁ Ω) (.adt T c cons αs₀ τs₀ vs [] none φ)
+        (.cons T c τs μs)) ∨
+    (∃ (c : Nat) (μs : List BC.Ty) (τs₀ : List BC.Ty) (vs : List Value)
+      (V : List (Option (List BC.Ty))) (π_v : Path),
+      BC.Variants.lookup W c = some μs ∧
+      PlaceEval Γp Ω pre root P k (.variants T c τs₀ vs V) π_v ∧
+      SharedSubtypeVT D Δ (Env.hctx Γ₁ Ω) (.variants T c τs₀ vs V) (.cons T c τs μs)) := by
+  intro m Γ₁ Γp Ω V pre ρ root P k v π T τs W hwf
+  exact PlaceEval.normalize_variants_aux_hctx m hwf
+    (by rw [Env.hctx_idem]; exact BC.Ctx.Le.refl _)
 
 /-- Existing BC access at a set of variants realizes, at the same place, a
     constructor of the set (as an ADT value or as a set of variants), together
@@ -900,27 +1013,31 @@ theorem matchPlace_variants {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω :
     {W : List (Option (List BC.Ty))}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.Env.PlaceProj Γ Ω.toBC p .immut (.variants T τs W) π) :
-    (∃ (c : Nat) (μs : List BC.Ty) (cons : Bool) (αs₀ : Option (List (Option Lifetime)))
-      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path),
+    (∃ (c : Nat) (μs : List BC.Ty) (cons : Bool) (αs₀ : Option AdtHeader)
+      (τs₀ : List BC.Ty) (vs : List Value) (π_v : Path) (φ : Bool),
       BC.Variants.lookup W c = some μs ∧
-      Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v ∧
-      SharedSubtypeVT D Δ Γ (.adt T c cons αs₀ τs₀ vs) (.cons T c τs μs)) ∨
+      Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs [] none φ) π_v ∧
+      SharedSubtypeVT D Δ (Env.hctx Γ Ω) (.adt T c cons αs₀ τs₀ vs [] none φ)
+        (.cons T c τs μs)) ∨
     (∃ (c : Nat) (μs : List BC.Ty) (τs₀ : List BC.Ty) (vs : List Value)
       (V : List (Option (List BC.Ty))) (π_v : Path),
       BC.Variants.lookup W c = some μs ∧
       Place Γ Ω p .immut (.variants T c τs₀ vs V) π_v ∧
-      SharedSubtypeVT D Δ Γ (.variants T c τs₀ vs V) (.cons T c τs μs)) := by
-  obtain ⟨⟨hwf, -, -⟩, -, hacyc⟩ := hinv
-  rw [Env.consAnonList_nil] at hwf
-  obtain ⟨v, π_v, ρ', hpl, hrel, hread, hal⟩ := access_shared hwf hacyc hacc
+      SharedSubtypeVT D Δ (Env.hctx Γ Ω) (.variants T c τs₀ vs V) (.cons T c τs μs)) := by
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hhw : Env.HiddenWf Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+  obtain ⟨v, π_v, ρ', hpl, hrel, hread, hal⟩ :=
+    access_shared_hctx hwf hhw hinv.borrowDepAcyclic hacc
   cases hpl with
   | @base i root hfind hlook hp =>
       have hroot : EnvRead Ω ⟨i, []⟩ root := .base hlook (.base rfl rfl)
-      rcases hp.normalize_variants_aux Ω.loanSet.card hwf hacyc
+      rcases hp.normalize_variants_aux_hctx Ω.loanSet.card hwf (BC.Ctx.Le.refl _)
+          (fun h => hwf.allLive_read_hctx h) hinv.borrowDepAcyclic
           (Finset.empty_subset _) (by simp) (Or.inl rfl) hroot hrel hal Env.ZeroReach.empty with
-        ⟨c, μs, cons, αs₀, τs₀, vs, π_v, hlk, hp, hview⟩ |
+        ⟨c, μs, cons, αs₀, τs₀, vs, π_v, φ, hlk, hp, hview⟩ |
         ⟨c, μs, τs₀, vs, V, π_v, hlk, hp, hview⟩
-      · exact Or.inl ⟨c, μs, cons, αs₀, τs₀, vs, π_v, hlk, .base hfind hlook hp, hview⟩
+      · exact Or.inl ⟨c, μs, cons, αs₀, τs₀, vs, π_v, φ, hlk, .base hfind hlook hp, hview⟩
       · exact Or.inr ⟨c, μs, τs₀, vs, V, π_v, hlk, .base hfind hlook hp, hview⟩
 
 /-! ### The refined initial view of a shared borrow
@@ -937,15 +1054,15 @@ the two type bounds alone do not establish that linkage. -/
     at `Read v R (SB ℓ α₀ τ₀ α? σ)`, whose current view BC accessed at `Q`
     and wrote `τ_n` into, giving `σ'` — and a refined initial view for *that*
     borrow completes the exact write. Checked preservation is proved separately. -/
-private def UpdateViewOutcome (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+private def UpdateViewOutcome (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γw : LftCtx)
     (Α : BC.LftSet) (τ_p τ_n : BC.Ty)
     (v : Value) (P : Projs) (τ' : BC.Ty) : Prop :=
   (∃ (R : PathElems) (Α_w : BC.LftSet) (w : Value),
-    WriteRead v R w ∧ Α_w = Value.alphaAt Γ Α v R ∧
-    w.WellFormed D Δ Γ Α_w ∧ w.AllValidLifetimes Γ ∧
+    WriteRead v R w ∧ v.VisibleAlong R ∧ PathElem.bot ∉ R ∧ Α_w = Value.alphaAt Γw Α v R ∧
+    w.WellFormed D Δ Γw Α_w ∧ w.AllValidLifetimes Γw ∧
     w.NoBareCyclicMutLoan ∧ w.toBC = τ_p ∧
     ¬ w.IsSharedLoan ∧ ¬ w.IsFakeMutLoan ∧
-    (∀ Ω pre, ∃ π, PlaceEval Γ Ω pre v P .immut w π) ∧
+    (∀ Ω pre, ∃ π, PlaceEval Γw Ω pre v P .immut w π) ∧
     ∀ w', w'.toBC = τ_n →
       ∃ v', v'.toBC = τ' ∧ Write v R w' v') ∨
   (∃ (R : PathElems) (ℓ : LoanId) (α₀ : Lifetime)
@@ -955,12 +1072,10 @@ private def UpdateViewOutcome (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     VisibleViewSpine Γ v R (.shrBorrow ℓ α₀ τ₀ α σ) ∧ α ≠ none ∧
     BC.Ty.PlaceProj Γ σ Q .immut τ_p Pi_b ∧
     BC.Ty.Write σ Pi_b τ_n σ' ∧
-    (∀ Ω pre w π, PlaceEval Γ Ω (pre ++ R)
+    (∀ Ω pre w π, PlaceEval Γw Ω (pre ++ R)
       (.shrBorrow ℓ α₀ τ₀ α σ) (.deref :: Q) .immut w π →
-      PlaceEval Γ Ω pre v P .immut w π) ∧
+      PlaceEval Γw Ω pre v P .immut w π) ∧
     ∀ τ'₀ : BC.Ty,
-      BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀ →
-      BC.SharedSubtype D Δ.toBC Γ τ'₀ σ' →
       ∃ v', v'.toBC = τ' ∧
         Write v R (.shrBorrow ℓ α₀ τ'₀ α σ') v')
 
@@ -969,24 +1084,27 @@ private def UpdateViewOutcome (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     `f`, and a pending borrow keeps its data with `e` prefixed to its read path
     and `f` composed into its continuation. -/
 private theorem UpdateViewOutcome.map {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Α Α' : BC.LftSet}
+    {Γ Γw : LftCtx} {Α Α' : BC.LftSet}
     {τ_p τ_n : BC.Ty} {v w : Value} {P P' : Projs}
     {τ' τ'' : BC.Ty} (e : PathElem)
     (hstep : ∀ {R : PathElems} {r : Value}, WriteRead w R r → WriteRead v (e :: R) r)
     (hspine : ∀ {R : PathElems} {r : Value},
       VisibleViewSpine Γ w R r → VisibleViewSpine Γ v (e :: R) r)
-    (hplace : ∀ {Ω pre r π}, PlaceEval Γ Ω (pre ++ [e]) w P' .immut r π →
-      PlaceEval Γ Ω pre v P .immut r π)
-    (hindex : ∀ R, Value.alphaAt Γ Α v (e :: R) = Value.alphaAt Γ Α' w R)
+    (hvis : ∀ {R : PathElems}, w.VisibleAlong R → v.VisibleAlong (e :: R))
+    (hplace : ∀ {Ω pre r π}, PlaceEval Γw Ω (pre ++ [e]) w P' .immut r π →
+      PlaceEval Γw Ω pre v P .immut r π)
+    (hindex : ∀ R, Value.alphaAt Γw Α v (e :: R) = Value.alphaAt Γw Α' w R)
     (f : ∀ w' : Value, w'.toBC = τ'' →
       ∃ v', v'.toBC = τ' ∧
         ∀ {R a}, Write w R a w' → Write v (e :: R) a v')
-    (h : UpdateViewOutcome D Δ Γ Α' τ_p τ_n w P' τ'') :
-    UpdateViewOutcome D Δ Γ Α τ_p τ_n v P τ' := by
-  rcases h with ⟨R, Α_w, u, hr, hΑ, hwf, hal, hcyc, hto, hnsl, hnfml, hp, hcont⟩ |
+    (h : UpdateViewOutcome D Δ Γ Γw Α' τ_p τ_n w P' τ'')
+    (he : e ≠ .bot := by nofun) :
+    UpdateViewOutcome D Δ Γ Γw Α τ_p τ_n v P τ' := by
+  rcases h with ⟨R, Α_w, u, hr, hv, hbot, hΑ, hwf, hal, hcyc, hto, hnsl, hnfml, hp, hcont⟩ |
     ⟨R, ℓ, α₀, τ₀, α, σ, σ', Q, Pi_b,
       hread, hcurrent, hnonempty, haccb, hwrb, hlift, hcont⟩
-  · refine Or.inl ⟨e :: R, Α_w, u, hstep hr, hΑ.trans (hindex R).symm,
+  · refine Or.inl ⟨e :: R, Α_w, u, hstep hr, hvis hv,
+      fun hm => (List.mem_cons.mp hm).elim (fun h => he h.symm) hbot, hΑ.trans (hindex R).symm,
       hwf, hal, hcyc, hto,
       hnsl, hnfml, ?_, ?_⟩
     · intro Ω pre
@@ -1007,8 +1125,8 @@ private theorem UpdateViewOutcome.map {D : BC.DeclCtx} {Δ : TyVarCtx}
         simp only [List.append_assoc, List.singleton_append]
       rw [heq]
       exact hp
-    · intro τ'₀ h₁ h₂
-      obtain ⟨w', htow, hwrite⟩ := hcont τ'₀ h₁ h₂
+    · intro τ'₀
+      obtain ⟨w', htow, hwrite⟩ := hcont τ'₀
       obtain ⟨v', htov, hmap⟩ := f w' htow
       exact ⟨v', htov, hmap hwrite⟩
 
@@ -1057,13 +1175,13 @@ private theorem _root_.BorrowCheck.BC.Ty.PlaceProj.not_from_blocked
       exact hb
 
 private theorem UpdateViewOutcome.base
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : LftCtx} {Α : BC.LftSet}
     {v : Value} {τ_p τ_n : BC.Ty}
-    (hw : v.WellFormed D Δ Γ Α) (hl : v.AllValidLifetimes Γ)
+    (hw : v.WellFormed D Δ Γw Α) (hl : v.AllValidLifetimes Γw)
     (hc : v.ClosedCycles) (hto : v.toBC = τ_p)
     (hsl : ¬ v.IsSharedLoan) (hfml : ¬ v.IsFakeMutLoan) :
-    UpdateViewOutcome D Δ Γ Α τ_p τ_n v [] τ_n :=
-  .inl ⟨[], Α, v, .base rfl rfl, rfl, hw, hl, Value.NoBareCyclicMutLoan.of_closedCycles hc, hto, hsl, hfml,
+    UpdateViewOutcome D Δ Γ Γw Α τ_p τ_n v [] τ_n :=
+  .inl ⟨[], Α, v, .base rfl rfl, trivial, List.not_mem_nil, rfl, hw, hl, Value.NoBareCyclicMutLoan.of_closedCycles hc, hto, hsl, hfml,
     fun Ω pre => ⟨pre, PlaceEval.base (Ω := Ω) rfl rfl⟩,
     fun w ht => ⟨w, ht, .base rfl rfl⟩⟩
 
@@ -1087,14 +1205,16 @@ set_option maxRecDepth 2048 in
     Checked refinement is established by the environment consumers, without
     assuming the legacy `UpdateView` judgement can enter a reservation. -/
 private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {τ_p : BC.Ty} {Α : BC.LftSet} {v : Value}
+    {Γ Γw : LftCtx} {τ_p : BC.Ty} {Α : BC.LftSet} {v : Value}
     {τ τ' τ_n : BC.Ty} {P : Projs} {Pi : BC.PathElems}
-    (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α)
-    (hl : v.AllValidLifetimes Γ) (hclosed : v.ClosedCycles) (hto : v.toBC = τ)
+    (hD : D.WellFormed) (hdw : ∀ {a : Option Lifetime}, BC.LftDead Γw a → BC.LftDead Γ a)
+    (hw : v.WellFormed D Δ Γw Α)
+    (hl : v.AllValidLifetimes Γw) (hτl : ∀ a ∈ τ.lifetimes, BC.LftLive Γ a)
+    (hclosed : v.ClosedCycles) (hto : v.toBC = τ)
     (htarget : τ_p.MatchAccess)
     (ha : BC.Ty.PlaceProj Γ τ P .immut τ_p Pi)
     (hwrite : BC.Ty.Write τ Pi τ_n τ') :
-    UpdateViewOutcome D Δ Γ Α τ_p τ_n v P τ' := by
+    UpdateViewOutcome D Δ Γ Γw Α τ_p τ_n v P τ' := by
   subst τ
   cases v with
   | lit q l =>
@@ -1156,28 +1276,28 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
       | true =>
           exact (ha.not_from_blocked htarget (by
             simp only [Value.toBC, BC.Ty.BlockedAdtAccess]
-            exact fun hd => hd.not_live hl.2.1)).elim
+            exact fun hd => hd.not_live (hτl _ (by simp [Value.toBC, BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?, BC.LftVar.ofOpt])))).elim
   | virtualMutLoan a₀ a child f ts =>
       exact (ha.not_from_blocked htarget (by
         simp only [Value.toBC, BC.Ty.BlockedAdtAccess, BC.LftVar.toFree?.eq_1]
-        exact fun hd => hd.not_live hl.2.1)).elim
+        exact fun hd => hd.not_live (hτl _ (by simp [Value.toBC, BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])))).elim
   | cyclicResLoan vis ℓ Α_c b₀ b f ts child =>
       cases vis with
       | false => exact ((hw.2.1 rfl).not_live hl.2.1).elim
       | true =>
           exact (ha.not_from_blocked htarget (by
             simp only [Value.toBC, BC.Ty.BlockedAdtAccess, BC.LftVar.toFree?.eq_1]
-            exact fun hd => hd.not_live hl.2.1)).elim
+            exact fun hd => hd.not_live (hτl _ (by simp [Value.toBC, BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])))).elim
   | activatedResLoan a p c b f child =>
       exact (ha.not_from_blocked htarget (by
         simpa only [Value.toBC, BC.Ty.BlockedAdtAccess, BC.LftVar.toFree?_monadLift]
-          using hw.1)).elim
+          using hdw hw.1)).elim
   | deadMutBorrow a τ_p_0 p τ_c_0 c ov =>
-      have hd : BC.LftDead Γ a := by
+      have hd : BC.LftDead Γw a := by
         cases ov with
         | none => exact hw.2.1
         | some _ => exact hw.2.1
-      have hla : BC.LftValid Γ a := by
+      have hla : BC.LftValid Γw a := by
         cases ov with
         | none => exact hl.1
         | some _ => exact hl.1
@@ -1188,11 +1308,11 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
             simp only [Value.toBC, BC.Ty.BlockedAdtAccess, BC.LftVar.monadLift_eq_ofOpt,
               BC.LftVar.ofOpt_none])).elim
   | deadShrBorrow a τ₀ t ov =>
-      have hd : BC.LftDead Γ a := by
+      have hd : BC.LftDead Γw a := by
         cases ov with
         | none => exact hw.1
         | some _ => exact hw.1
-      have hla : BC.LftValid Γ a := by
+      have hla : BC.LftValid Γw a := by
         cases ov with
         | none => exact hl.1
         | some _ => exact hl.1
@@ -1209,15 +1329,22 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact (ha.not_from_blocked htarget (by
             simp only [Value.toBC, BC.Ty.BlockedAdtAccess, BC.LftVar.monadLift_eq_ofOpt,
               BC.LftVar.ofOpt_none])).elim
+  | pinnedMutBorrow ℓ a₀ β_c τ_p_0 τ_p τ_c child =>
+      cases β_c with
+      | some b => exact (hw.2.2.2.2.2.2.not_live (BC.LftValid_some.mp hl.2.1)).elim
+      | none =>
+          exact (ha.not_from_blocked htarget (by
+            simp only [Value.toBC, BC.Ty.BlockedAdtAccess, BC.LftVar.monadLift_eq_ofOpt,
+              BC.LftVar.ofOpt_none])).elim
   | box child =>
       simp only [Value.toBC] at ha hwrite
       cases ha with
       | derefBox hv hP hPi ha =>
           cases hv; subst P; subst Pi
           obtain ⟨out, rfl, hchildWrite⟩ := bcWrite_box_inv hwrite
-          have hresult := updateView_of_access (v := child) hD hw hl (hclosed.unbox) rfl
+          have hresult := updateView_of_access (v := child) hD hdw hw hl (fun a ha => hτl a (by simp [Value.toBC, BC.Ty.lifetimes, ha])) (hclosed.unbox) rfl
             htarget ha hchildWrite
-          apply hresult.map .deref (fun hr => .derefBox rfl rfl hr) (fun hr => hr)
+          apply hresult.map .deref (fun hr => .derefBox rfl rfl hr) (fun hr => hr) (fun hv => hv)
             (fun hp => .derefBox rfl rfl hp) (fun R => rfl)
           intro w hw
           refine ⟨.box w, ?_, fun hr => .derefBox rfl rfl rfl hr⟩
@@ -1234,9 +1361,9 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
           | derefMutBorrow hv hP hPi hk ha =>
               cases hv; subst P; subst Pi
               obtain ⟨out, rfl, hchildWrite⟩ := bcWrite_mutBorrow_inv hwrite
-              have hresult := updateView_of_access hD hw.2.2.2.1 hl.2.2.2.2
+              have hresult := updateView_of_access hD hdw hw.2.2.2.1 hl.2.2.2.2 (fun a ha => hτl a (by simp [Value.toBC, BC.Ty.lifetimes, ha]))
                 (hclosed.child (e := .deref) trivial rfl) rfl htarget ha hchildWrite
-              apply hresult.map .deref (fun hr => .derefMutBorrow rfl rfl hr) (fun hr => hr)
+              apply hresult.map .deref (fun hr => .derefMutBorrow rfl rfl hr) (fun hr => hr) (fun hv => hv)
                 (fun hp => .derefMutBorrow rfl rfl (.inr (.inl rfl)) hp) (fun R => rfl)
               intro w hw
               refine ⟨.mutBorrow ℓ a₀ (some a) p₀ p w, ?_, fun hr => .derefMutBorrow rfl rfl rfl hr⟩
@@ -1262,20 +1389,24 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
                       change Path.mk i (R ++ []) = Path.mk i R
                       exact congrArg (Path.mk i) (List.append_nil R)
                 simpa only [heq] using hp
-              · intro initial' hb ht
+              · intro initial'
                 exact ⟨.shrBorrow ℓ a₀ initial' (some a) out, by simp only [Value.toBC], .base rfl rfl⟩
           | base hp hτ hPi => rw [hτ] at htarget; exact (htarget : False).elim
           | derefBox hv | derefMutBorrow hv | enterMutLoan hv | enterShrLoan hv
           | enterResLoan hv | fieldTuple hv | fieldCons hv => cases hv
   | resLoan res ℓ a₀ a p child vis b₀ b f ts =>
       cases vis with
-      | false => exact (((hw.2.2.2.2.2.2.2.2.1 rfl).leDead hw.2.1).not_live hl.2.2.1).elim
+      | false =>
+          exact (((hw.2.2.2.2.2.2.2.2.1 rfl).leDead hw.2.1).not_live hl.2.2.1).elim
       | true =>
           cases res with
           | false =>
               exact (ha.not_from_blocked htarget (by
                 simp only [Value.toBC, BC.Ty.BlockedAdtAccess, BC.LftVar.toFree?_monadLift]
-                exact fun hd => (hd.leDead hw.2.1).not_live hl.2.2.1)).elim
+                intro hd
+                cases b with
+                | none => exact (BC.LftDead.leDead (.emptyDead rfl) hw.2.1).not_live hl.2.2.1
+                | some x => exact hd.not_live (hτl _ (by simp [Value.toBC, BC.Ty.lifetimes, BC.LftVar.freeLifetimes, BC.LftVar.toFree?])))).elim
           | true =>
               simp only [Value.toBC] at ha hwrite
               cases ha with
@@ -1284,9 +1415,9 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
                   rw [BC.LftVar.monadLift_inj] at ha' hb'
                   subst ha' hp' hc' hb' hf'; subst P; subst Pi
                   obtain ⟨out, rfl, hchildWrite⟩ := bcWrite_resLoan_inv hwrite
-                  have hresult := updateView_of_access hD hw.2.2.2.1 hl.2.2.2.2.1
+                  have hresult := updateView_of_access hD hdw hw.2.2.2.1 hl.2.2.2.2.1 (fun a ha => hτl a (by simp [Value.toBC, BC.Ty.lifetimes, ha]))
                     (hclosed.child (e := .loan) trivial rfl) rfl htarget ha hchildWrite
-                  apply hresult.map .loan (fun hr => .resLoan rfl rfl hr) (fun hr => hr)
+                  apply hresult.map .loan (fun hr => .resLoan rfl rfl hr) (fun hr => hr) (fun hv => hv)
                     (fun hp => .enterReservedLoan rfl (.inr (.inl rfl)) hp) (fun R => rfl)
                   intro w hw
                   refine ⟨.resLoan true ℓ a₀ a p w true b₀ b f ts, ?_, fun hr => .resLoan rfl rfl rfl hr⟩
@@ -1298,9 +1429,9 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases vis with
       | false =>
           simp only [Value.toBC] at ha hwrite
-          have hresult := updateView_of_access hD hw.2 hl.2
+          have hresult := updateView_of_access hD hdw hw.2 hl.2 (fun a ha => hτl a (by simp [Value.toBC, ha]))
             (hclosed.child (e := .loan) trivial rfl) rfl htarget ha hwrite
-          apply hresult.map .loan (fun hr => .shrLoan rfl rfl hr) (fun hr => hr)
+          apply hresult.map .loan (fun hr => .shrLoan rfl rfl hr) (fun hr => hr) (fun hv => hv)
             (fun hp => .enterSharedLoan rfl (by decide) hp) (fun R => rfl)
           intro w hw
           exact ⟨.shrLoan false ℓ a w, by simpa only [Value.toBC] using hw, fun hr => .shrLoan rfl rfl rfl hr⟩
@@ -1312,9 +1443,9 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
               rw [BC.LftVar.monadLift_inj] at ha'
               subst ha' hc'; subst P; subst Pi
               obtain ⟨out, rfl, hchildWrite⟩ := bcWrite_shrLoan_inv hwrite
-              have hresult := updateView_of_access hD hw.2 hl.2
+              have hresult := updateView_of_access hD hdw hw.2 hl.2 (fun a ha => hτl a (by simp [Value.toBC, BC.Ty.lifetimes, ha]))
                 (hclosed.child (e := .loan) trivial rfl) rfl htarget ha hchildWrite
-              apply hresult.map .loan (fun hr => .shrLoan rfl rfl hr) (fun hr => hr)
+              apply hresult.map .loan (fun hr => .shrLoan rfl rfl hr) (fun hr => hr) (fun hv => hv)
                 (fun hp => .enterSharedLoan rfl (by decide) hp) (fun R => rfl)
               intro w hw
               refine ⟨.shrLoan true ℓ a w, ?_, fun hr => .shrLoan rfl rfl rfl hr⟩
@@ -1330,9 +1461,9 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
           rw [BC.LftVar.monadLift_inj] at ha'
           subst ha' hc'; subst P; subst Pi
           obtain ⟨out, rfl, hchildWrite⟩ := bcWrite_mutLoan_inv hwrite
-          have hresult := updateView_of_access (v := child) hD hw hl.2
+          have hresult := updateView_of_access (v := child) hD hdw hw hl.2 (fun a ha => hτl a (by simp [Value.toBC, BC.Ty.lifetimes, ha]))
             (hclosed.child (e := .loan) trivial rfl) rfl htarget ha hchildWrite
-          apply hresult.map .loan (fun hr => .fakeMutLoan rfl rfl hr) (fun hr => ⟨hd, hr⟩)
+          apply hresult.map .loan (fun hr => .fakeMutLoan rfl rfl hr) (fun hr => ⟨hd, hr⟩) (fun hv => hv)
             (fun hp => .enterFakeMutLoan rfl hp) (fun R => rfl)
           intro w hw
           refine ⟨.fakeMutLoan a w, ?_, fun hr => .fakeMutLoan rfl rfl rfl hr⟩
@@ -1351,14 +1482,16 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
           have hleaf : vs[i].toBC = leaf := by simpa only [List.getElem_map] using he
           obtain ⟨old, out, hget', rfl, hchildWrite⟩ := bcWrite_tuple_inv hwrite
           cases Option.some.inj (hget.symm.trans hget')
-          have hresult := updateView_of_access hD (Values.WellFormed.get hw i hiv)
+          have hresult := updateView_of_access hD hdw (Values.WellFormed.get hw i hiv)
             (Values.AllValidLifetimes.get hl i hiv)
+            (fun a ha => hτl a (by simp only [Value.toBC, BC.Ty.lifetimes]; exact mem_foldl_union_lifetimes.mpr (Or.inr ⟨_, List.mem_map_of_mem (List.getElem_mem hiv), by rw [hleaf]; exact ha⟩)))
             (hclosed.child (e := .field i) trivial
               (by simpa only [Value.childAt] using List.getElem?_eq_getElem hiv))
             hleaf htarget ha hchildWrite
           apply hresult.map (.field i)
             (fun hr => .fieldTuple rfl (List.getElem?_eq_getElem hiv) rfl hr)
             (fun hr => ⟨hiv, hr⟩)
+            (fun hv => ⟨_, List.getElem?_eq_getElem hiv, hv⟩)
             (fun hp => .fieldTuple rfl (List.getElem?_eq_getElem hiv) rfl hp)
             (fun R => by simp only [Value.alphaAt, List.getElem?_eq_getElem hiv])
           intro w hw
@@ -1368,14 +1501,15 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
       | base hp hτ hPi => rw [hτ] at htarget; exact (htarget : False).elim
       | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | enterMutLoan hv
       | enterShrLoan hv | enterResLoan hv | fieldCons hv => cases hv
-  | adt U n cons as args vs =>
+  | adt U n cons as args vs ηs ζ φ =>
       cases cons with
       | false =>
           cases as with
           | none =>
-              obtain ⟨⟨Td, hT, hshape, hrest⟩, htail⟩ := hw
+              obtain ⟨Td, hT, hshape, -⟩ := hw
               cases hshape.mpr rfl
           | some as =>
+              obtain ⟨as, θ₀⟩ := as
               simp only [Value.toBC] at ha hwrite
               cases ha with
               | base hP hτ hPi =>
@@ -1398,22 +1532,24 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
               have hleaf : vs[i].toBC = leaf := by simpa only [List.getElem_map] using he
               obtain ⟨old, out, hget', rfl, hchildWrite⟩ := bcWrite_cons_inv hwrite
               cases Option.some.inj (hget.symm.trans hget')
-              have hvl : Values.AllValidLifetimes Γ vs := by
+              have hvl : Values.AllValidLifetimes Γw vs := by
                 cases as with
-                | none => exact hl
-                | some => exact hl.2.2
-              have hresult := updateView_of_access hD (Values.WellFormed.get hw.2.1 i hiv)
+                | none => exact hl.2
+                | some => exact hl.2.2.2.2
+              have hresult := updateView_of_access hD hdw (Values.WellFormed.get hw.adt_values i hiv)
                 (Values.AllValidLifetimes.get hvl i hiv)
+                (fun a ha => hτl a (by simp only [Value.toBC, BC.Ty.lifetimes]; exact mem_foldl_union_lifetimes.mpr (Or.inr ⟨_, List.mem_map_of_mem (List.getElem_mem hiv), by rw [hleaf]; exact ha⟩)))
                 (hclosed.child (e := .field i) trivial
                   (by simpa only [Value.childAt] using List.getElem?_eq_getElem hiv))
                 hleaf htarget ha hchildWrite
-              apply hresult.map (v := .adt U n true as args vs) (.field i)
+              apply hresult.map (v := .adt U n true as args vs ηs ζ φ) (.field i)
                 (fun hr => .fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl hr)
                 (fun hr => ⟨hiv, hr⟩)
+                (fun hv => ⟨_, List.getElem?_eq_getElem hiv, hv⟩)
                 (fun hp => .fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl hp)
                 (fun R => by simp only [Value.alphaAt, List.getElem?_eq_getElem hiv])
               intro w hw
-              refine ⟨.adt U n true as args (vs.set i w), ?_, fun hr =>
+              refine ⟨.adt U n true as args (vs.set i w) ηs ζ φ, ?_, fun hr =>
                 .fieldAdt rfl (List.getElem?_eq_getElem hiv) rfl rfl hr⟩
               simp only [Value.toBC, List.map_set, hw]
           | base hp hτ hPi => rw [hτ] at htarget; exact (htarget : False).elim
@@ -1432,7 +1568,7 @@ decreasing_by
 /-- The specific shared borrow reached by an update descent, together with
     the continuation that writes a chosen initial view at that same node.
     Invariant preservation additionally requires actual linkage of that view. -/
-def SharedViewUpdatePlaceOutcome (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+def SharedViewUpdatePlaceOutcome (Γ : LftCtx)
     (Ω : Env) (p : BC.Place) (τ_p τ_n : BC.Ty) (Ω_c : BC.Env) : Prop :=
   ∃ (π_b : Path) (ℓ : LoanId) (α₀ : Lifetime)
       (τ₀ : BC.Ty) (α : Option Lifetime) (σ σ' : BC.Ty) (Q : Projs)
@@ -1446,11 +1582,9 @@ def SharedViewUpdatePlaceOutcome (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     α ≠ none ∧
     BC.Ty.PlaceProj Γ σ Q .immut τ_p Pi_b ∧
     BC.Ty.Write σ Pi_b τ_n σ' ∧
-    (∀ w π, PlaceEval Γ Ω π_b (.shrBorrow ℓ α₀ τ₀ α σ)
+    (∀ w π, PlaceEval (Env.hctx Γ Ω) Ω π_b (.shrBorrow ℓ α₀ τ₀ α σ)
       (.deref :: Q) .immut w π → Place Γ Ω p .immut w π) ∧
     ∀ τ'₀,
-      BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀ →
-      BC.SharedSubtype D Δ.toBC Γ τ'₀ σ' →
       ∃ Ω_l, Ω_l.toBC = Ω_c ∧
         EnvWrite Ω π_b (.shrBorrow ℓ α₀ τ'₀ α σ') Ω_l
 
@@ -1463,15 +1597,17 @@ def UpdateViewPlaceOutcome (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     EnvRead Ω π_w w ∧
     Ω.findVarPos p.var = some π_w.pos ∧
     (∀ root, Ω.lookup π_w.pos = some root → WriteRead root π_w.projs w) ∧
-    Α_w = Ω.alphaAt Γ π_w ∧
-    w.WellFormed D Δ Γ Α_w ∧ w.AllValidLifetimes Γ ∧
+    (∀ root, Ω.lookup π_w.pos = some root → root.VisibleAlong π_w.projs) ∧
+    PathElem.bot ∉ π_w.projs ∧
+    Α_w = Ω.alphaAt (Env.hctx Γ Ω) π_w ∧
+    w.WellFormed D Δ (Env.hctx Γ Ω) Α_w ∧ w.AllValidLifetimes (Env.hctx Γ Ω) ∧
     w.NoBareCyclicMutLoan ∧ w.toBC = τ_p ∧
     ¬ w.IsSharedLoan ∧ ¬ w.IsFakeMutLoan ∧
     (∃ π, Place Γ Ω p .immut w π) ∧
     ∀ w', w'.toBC = τ_n →
       ∃ Ω_l, Ω_l.toBC = Ω_c ∧
         EnvWrite Ω π_w w' Ω_l) ∨
-  SharedViewUpdatePlaceOutcome D Δ Γ Ω p τ_p τ_n Ω_c
+  SharedViewUpdatePlaceOutcome Γ Ω p τ_p τ_n Ω_c
 
 /-- Lift the value descent to the containing binding, preserving exact
     conversion without requiring a physical conversion at a shared leaf. -/
@@ -1499,13 +1635,31 @@ theorem updateViewPlace_of_access {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hσ : σ = old_r := Option.some.inj (hlook_r.symm.trans hlook_wr)
           subst hσ
           obtain ⟨b_l, hmem_l⟩ := Env.mem_bindings_of_lookup hlook_l
-          have hwf_b : v_b.WellFormed D Δ Γ ∅ :=
+          have hwf_b : v_b.WellFormed D Δ (Env.hctx Γ Ω) ∅ :=
             hwfE.bindingsWf (b_l, v_b) hmem_l
-          have hal_b : v_b.AllValidLifetimes Γ := hwfE.allLive (b_l, v_b) hmem_l
-          have hout := (show UpdateViewOutcome D Δ Γ ∅
+          have hal_b : v_b.AllValidLifetimes (Env.hctx Γ Ω) :=
+            hwfE.allLive_read_hctx (π := ⟨i_l, []⟩) (.base hlook_l (.base rfl rfl))
+          have hτl_b : ∀ a ∈ σ.lifetimes, BC.LftLive Γ a := by
+            intro a ha
+            have hhw : Env.HiddenWf Γ Ω := by simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+            obtain ⟨b_lp, hget_l, hbval⟩ := Option.map_eq_some_iff.mp hlook_l
+            have hnamed := Env.binder_of_findVarPos hfind_l hget_l
+            obtain ⟨b', v'⟩ := b_lp
+            simp only at hbval hnamed
+            subst hbval hnamed
+            rw [← hto_eq] at ha
+            have hlive := BC.Ty.lifetimes_allLive
+              (toBC_allLive (hwf_b.weak hD) hal_b rfl) a ha
+            rcases (Env.hctx_live_mem_iff Γ Ω a).1 hlive with h | h
+            · exact h
+            · have hin : a ∈ Ω.hidden.toFinset ∩ v'.toBC.lifetimes :=
+                Finset.mem_inter.mpr ⟨List.mem_toFinset.mpr h, ha⟩
+              rw [hhw.2.2.1 _ v' (List.mem_of_getElem? hget_l)] at hin
+              simp at hin
+          have hout := (show UpdateViewOutcome D Δ Γ (Env.hctx Γ Ω) ∅
               τ_p τ_n v_b p.projs out_r from
-            updateView_of_access hD hwf_b hal_b (hccE.root hlook_l)
-              hto_eq htarget hacc_inner hwrite_r)
+            updateView_of_access hD (fun h => BC.LftDead.of_extend_nil (BC.LftDead.hctx_iff.mp h)) hwf_b hal_b hτl_b
+              (hccE.root hlook_l) hto_eq htarget hacc_inner hwrite_r)
           have finish : ∀ {R w}, (∃ v_new,
                 v_new.toBC = out_r ∧ Write v_b R w v_new) →
               ∃ Ω_l, Ω_l.toBC = Ω_c ∧
@@ -1543,25 +1697,29 @@ theorem updateViewPlace_of_access {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             simp only [hget_r']
             exact congrArg BC.Env.mk hupdb
           rcases hout with
-            ⟨R, Α_w, w, hr, hΑ, hwf, hal, hcyc, hto, hnsl, hnfml, hp, hdone⟩ |
+            ⟨R, Α_w, w, hr, hvR, hbot, hΑ, hwf, hal, hcyc, hto, hnsl, hnfml, hp, hdone⟩ |
             ⟨R, ℓ, α₀, τ₀, α, σ_b, σ_b', Q, Pi_b,
               hread_b, hspine_b, hnonempty_b, hacc_b, hwr_b, hlift, hcont⟩
           · obtain ⟨π_w, hp_w⟩ := hp Ω ⟨i_l, []⟩
             refine Or.inl ⟨⟨i_l, R⟩, Α_w, w, .base hlook_l hr.toRead,
-              hfind_l, ?_,
+              hfind_l, ?_, fun root hlook => ?_, hbot,
               by simpa only [Env.alphaAt, hlook_l] using hΑ,
               hwf, hal, hcyc, hto, hnsl, hnfml,
-              ⟨π_w, .base hfind_l hlook_l hp_w⟩,
+              ⟨π_w, .base hfind_l hlook_l (hp_w.changeCtx_of_ne_deref (fun _ h => by cases h))⟩,
               fun w' hto => finish (hdone w' hto)⟩
-            intro root hlook
-            have heq := Option.some.inj (hlook_l.symm.trans hlook)
-            subst root
-            exact hr
+            · intro root hlook
+              have heq := Option.some.inj (hlook_l.symm.trans hlook)
+              subst root
+              exact hr
+            · have heq := Option.some.inj (hlook_l.symm.trans hlook)
+              subst root
+              exact hvR
           · refine Or.inr ⟨⟨i_l, R⟩, ℓ, α₀, τ₀, α, σ_b, σ_b', Q,
               Pi_b, EnvRead.base hlook_l hread_b.toRead, hfind_l, ?_, ?_,
               hnonempty_b, hacc_b, hwr_b,
-              (fun w π hp => .base hfind_l hlook_l (hlift Ω ⟨i_l, []⟩ w π hp)),
-              fun τ'₀ hss₀ hss' => finish (hcont τ'₀ hss₀ hss')⟩
+              (fun w π hp => .base hfind_l hlook_l
+                ((hlift Ω ⟨i_l, []⟩ w π hp).changeCtx_of_ne_deref (fun _ h => by cases h))),
+              fun τ'₀ => finish (hcont τ'₀)⟩
             · intro root hlook
               have heq := Option.some.inj (hlook_l.symm.trans hlook)
               subst root
@@ -1571,21 +1729,49 @@ theorem updateViewPlace_of_access {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               subst root
               exact hspine_b
 
+/-- The facts of a completed physical construction at the write position `π_w`, the written
+    value `w` and the resulting environment `Ω_l`. -/
+def PhysicalViewUpdatePlaceAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    (Ω : Env) (p : BC.Place) (v : Value) (τ_p τ_n : BC.Ty) (Ω_c : BC.Env)
+    (π_w : Path) (w : Value) (Ω_l : Env) : Prop :=
+    EnvRead Ω π_w v ∧
+    Ω.findVarPos p.var = some π_w.pos ∧
+    (∀ root, Ω.lookup π_w.pos = some root → WriteRead root π_w.projs v) ∧
+    v.WellFormed D Δ (Env.hctx Γ Ω) (Ω.alphaAt (Env.hctx Γ Ω) π_w) ∧
+    v.toBC = τ_p ∧
+    Subtype D Δ (Env.hctx Γ Ω) (Ω.alphaAt (Env.hctx Γ Ω) π_w) Ω.loanSet v w ∧
+    w.toBC = τ_n ∧ w.AllValidLifetimes (Env.hctx Γ Ω) ∧
+    w.WellFormed D Δ (Env.hctx Γ Ω) (Ω.alphaAt (Env.hctx Γ Ω) π_w) ∧
+    w.MutLoanLinked D Δ (Env.hctx Γ Ω) ∧ w.MutBorrowLinked D Δ (Env.hctx Γ Ω) Ω ∧
+    w.SharedBorrowLinked D Δ (Env.hctx Γ Ω) Ω ∧
+    EnvWrite Ω π_w w Ω_l ∧ Ω_l.toBC = Ω_c ∧
+    v.FoldsKept D Δ (Env.hctx Γ Ω) (Ω.alphaAt (Env.hctx Γ Ω) π_w) w ∧ v.ResKept w ∧
+    v.ACKept w ∧ PathElem.bot ∉ π_w.projs
+
 /-- A completed physical construction, retaining the local retargeting
     properties and the precise write that installs that same witness.
     This is not a claim that arbitrary allowed updates preserve invariants. -/
 def PhysicalViewUpdatePlaceResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (p : BC.Place) (v : Value) (τ_p τ_n : BC.Ty) (Ω_c : BC.Env) : Prop :=
-  ∃ (π_w : Path) (w : Value) (Ω_l : Env),
-    EnvRead Ω π_w v ∧
-    Ω.findVarPos p.var = some π_w.pos ∧
-    (∀ root, Ω.lookup π_w.pos = some root → WriteRead root π_w.projs v) ∧
-    v.WellFormed D Δ Γ (Ω.alphaAt Γ π_w) ∧ v.toBC = τ_p ∧
-    Subtype D Δ Γ (Ω.alphaAt Γ π_w) Ω.loanSet v w ∧ w.toBC = τ_n ∧
-    w.AllValidLifetimes Γ ∧ w.WellFormed D Δ Γ (Ω.alphaAt Γ π_w) ∧
-    w.MutLoanLinked D Δ Γ ∧ w.MutBorrowLinked D Δ Γ Ω ∧
-    w.SharedBorrowLinked D Δ Γ Ω ∧
-    EnvWrite Ω π_w w Ω_l ∧ Ω_l.toBC = Ω_c
+  ∃ (π_w : Path) (w : Value) (Ω_l : Env), PhysicalViewUpdatePlaceAt D Δ Γ Ω p v τ_p τ_n Ω_c π_w w Ω_l
+
+/-- `PhysicalViewUpdatePlaceResult` with the fields of the folded values hiding a lifetime kept
+    (`Value.FoldFieldsKept`), the write position visible in its root, and no Forget-MB fold
+    exposed by the old value (`Value.HeadersOk`, for `Value.ForgetKept.of_foldsKept`): the input of
+    `RetargetedBindings.simInvariant_of_sim_resOnO` (`reports/bc3-hcs-design-v17.md` R24.2,
+    consumer (iii-c)). -/
+def PhysicalViewUpdatePlaceResultF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    (Ω : Env) (p : BC.Place) (v : Value) (τ_p τ_n : BC.Ty) (Ω_c : BC.Env) : Prop :=
+  ∃ (π_w : Path) (w : Value) (Ω_l : Env), PhysicalViewUpdatePlaceAt D Δ Γ Ω p v τ_p τ_n Ω_c π_w w Ω_l ∧
+    v.FoldFieldsKept w ∧ (∀ root, Ω.lookup π_w.pos = some root → root.VisibleAlong π_w.projs) ∧
+    ∀ Γe Αe inside, v.HeadersOk D Δ Γe Αe inside
+
+theorem PhysicalViewUpdatePlaceResultF.toResult {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {p : BC.Place} {v : Value} {τ_p τ_n : BC.Ty} {Ω_c : BC.Env}
+    (h : PhysicalViewUpdatePlaceResultF D Δ Γ Ω p v τ_p τ_n Ω_c) :
+    PhysicalViewUpdatePlaceResult D Δ Γ Ω p v τ_p τ_n Ω_c :=
+  let ⟨π_w, w, Ω_l, h, _⟩ := h
+  ⟨π_w, w, Ω_l, h⟩
 
 private theorem coeLfts_inj {as bs : List (Option Lifetime)}
     (h : (do let a ← as; pure (BC.LftVar.ofOpt a) : List (Option BC.LftVar)) =
@@ -1607,30 +1793,34 @@ private theorem coeLfts_inj {as bs : List (Option Lifetime)}
     recorded enclosing index and retained with the concrete write. The only
     alternative is a refinement request at the particular shared borrow reached
     by this same place, with an evaluation lift back to the original place. -/
-theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem updateViewPlace_constructionF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {Ω_c : BC.Env} {p : BC.Place} {π : BC.Path}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {αs₀ : Option (List (Option Lifetime))}
+    {αs : List (Option Lifetime)} {αs₀ : Option AdtHeader}
     {τs τs₀ : List BC.Ty}
     {vs : List Value} {π_v : Path}
     (hD : D.WellFormed) (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.Env.PlaceProj Γ Ω.toBC p .immut (.adt T αs τs) π)
-    (hT : D.HasTypeDecl T T_d)
-    (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v)
+    (hT : D.HasTypeDecl T T_d) (hex : T_d.ctorExists c = [])
+    (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs ζ φ) π_v)
     (hwr : BC.Env.Write Ω.toBC π
       (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_c) :
-    PhysicalViewUpdatePlaceResult D Δ Γ Ω p
-      (.adt T c cons αs₀ τs₀ vs) (.adt T αs τs)
+    PhysicalViewUpdatePlaceResultF D Δ Γ Ω p
+      (.adt T c cons αs₀ τs₀ vs ηs ζ φ) (.adt T αs τs)
       (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_c ∨
-    SharedViewUpdatePlaceOutcome D Δ Γ Ω p (.adt T αs τs)
+    SharedViewUpdatePlaceOutcome Γ Ω p (.adt T αs τs)
       (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_c := by
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hhw : Env.HiddenWf Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+  have hΩh := hΩ.extend_hidden hhw.not_live
   rcases updateViewPlace_of_access hD hinv hacc trivial hwr with
-    ⟨π_w, Α_w, w, hr, hfind, hphysical, hΑ, hwf, hal, hcyc, hto, hnsl, hnfml,
+    ⟨π_w, Α_w, w, hr, hfind, hphysical, hvisR, hbot, hΑ, hwf, hal₀, hcyc, hto, hnsl, hnfml,
       ⟨π', hp⟩, hcont⟩ |
     hshared
   · subst Α_w
+    have hal : w.AllValidLifetimes (Env.hctx Γ Ω) := hal₀
     apply Value.toBC_cases hto
     case adt =>
         intros
@@ -1644,15 +1834,28 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         have hsome : ∃ as, αs₀ = some as := by
           cases αs₀ with
           | none =>
-              obtain ⟨_, _, hshape, _⟩ := hwf.1
+              obtain ⟨_, _, hshape, -⟩ := hwf
               cases hshape.mpr rfl
           | some as => exact ⟨as, rfl⟩
-        obtain ⟨as, rfl⟩ := hsome
-        obtain ⟨w', hsub, hto, hal', hwf', hml, hmb, hsb⟩ :=
-          Value.retargetFoldedAdt hD hΩ hT hr hwf
+        obtain ⟨⟨as, θ₀⟩, rfl⟩ := hsome
+        have hwf₀ := hwf
+        obtain ⟨T_d', hT', -, -, -, -, -, hlenη, -⟩ := hwf₀
+        obtain rfl := BC.DeclCtx.HasTypeDecl.unique hT' hT
+        have hηs : ηs = [] :=
+          List.length_eq_zero_iff.mp ((hlenη rfl).1.trans (by rw [hex]; rfl))
+        subst hηs
+        have hζ : ζ = none := by
+          cases ζ with
+          | none => rfl
+          | some β => exact absurd rfl ((hlenη rfl).2.2 (by simp))
+        subst hζ
+        obtain ⟨w', ⟨hsub, hto, hal', hwf', hml, hmb, hsb⟩, hfk, hrk, hak, hff, -⟩ :=
+          Value.retargetFoldedAdt hD hΩ (BC.Ctx.Le.refl _) hT hr hwf hal (hr.hiddenLive_hctx _)
+            (hr.anchorsDead_of_hiddenWf hhw hbot)
         obtain ⟨Ω_l, hbc, hwrite⟩ := hcont w' hto
-        exact Or.inl ⟨π_w, w', Ω_l, hr, hfind, hphysical, hwf, by simp only [Value.toBC, Option.getD_some],
-          hsub, hto, hal', hwf', hml, hmb, hsb, hwrite, hbc⟩
+        exact Or.inl ⟨π_w, w', Ω_l, ⟨hr, hfind, hphysical, hwf, by simp only [Value.toBC, Option.map_some, Option.getD_some],
+          hsub, hto, hal', hwf', hml, hmb, hsb, hwrite, hbc, hfk, hrk, hak, hbot⟩, hff, hvisR,
+          Env.PhiFoldExists.headersOk_noHidden hinv.phiFoldExists hr⟩
     case mutLoanHidden =>
         intros
         rename_i hv hτ
@@ -1685,7 +1888,7 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         rename_i hv hτ
         cases hτ
     case var | box | mutLoanVisible | cyclicMutLoanVisible | mutBorrow
-        | deadMutBorrow | cyclicMutBorrow | virtualMutLoan | fakeMutLoan
+        | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan
         | shrLoanVisible | shrBorrow | deadShrBorrow | cons | bot
         | resLoanReserved | resLoanVisible | resBorrowReserved | resBorrowMutable
         | activatedResLoan | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
@@ -1707,6 +1910,121 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         obtain ⟨n, C, τs_fn, τ_ret, rfl⟩ := hwf.fnPtr_shape
         cases hτ
   · exact Or.inr hshared
+
+/-- The instantiated field types of a constructor mention no lifetime beyond those of the
+    folded ADT type they unfold. -/
+theorem BC.Ty.cons_fieldTypes_lifetimes_subset {T : String} {T_d : BC.TypeDecl}
+    {c : Nat} {αs : List (Option Lifetime)} {τs : List BC.Ty} :
+    (BC.Ty.cons T c τs (T_d.fieldTypes c αs τs)).lifetimes ⊆
+      (BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs).lifetimes := by
+  intro a ha
+  simp only [BC.Ty.lifetimes] at ha
+  rcases mem_foldl_union_lifetimes.mp ha with h | ⟨τ, hτ, haτ⟩
+  · simp at h
+  simp only [BC.TypeDecl.fieldTypes, List.mem_map] at hτ
+  obtain ⟨σ, -, rfl⟩ := hτ
+  simp only [BC.Ty.lifetimes, Finset.mem_union, List.mem_toFinset, List.mem_flatMap]
+  rw [BC.Ty.subst_substParams] at haτ
+  rcases BC.Ty.mem_substDecl_lifetimes _ haτ with hlft | ⟨v, hv, hvmem⟩
+  · left
+    obtain ⟨o, ho, hoeq⟩ := List.mem_map.mp hlft
+    obtain rfl : o = some a := by
+      cases o with
+      | none => simp [BC.LftVar.ofOpt] at hoeq
+      | some x => simp [BC.LftVar.ofOpt] at hoeq; rw [hoeq]
+    exact ⟨BC.LftVar.ofOpt (some a), List.mem_map_of_mem ho, by
+      simp [BC.LftVar.ofOpt, BC.LftVar.toFree?]⟩
+  · right
+    exact mem_foldl_union_lifetimes.mpr (Or.inr ⟨v, hv, hvmem⟩)
+
+/-- A constructor application mentions no lifetime beyond those of a set of variants holding its
+    fields as the constructor's entry. -/
+theorem BC.Ty.cons_variants_lifetimes_subset {T : String} {c : Nat} {τs υs : List BC.Ty}
+    {W : List (Option (List BC.Ty))} (hlk : BC.Variants.lookup W c = some υs) :
+    (BC.Ty.cons T c τs υs).lifetimes ⊆ (BC.Ty.variants T τs W).lifetimes := by
+  intro a ha
+  simp only [BC.Ty.lifetimes] at ha
+  rcases mem_foldl_union_lifetimes.mp ha with h | ⟨υ, hυ, haυ⟩
+  · simp at h
+  exact BC.Ty.mem_lifetimes_variants.mpr ⟨υs, BC.Variants.lookup_mem hlk, υ, hυ, haυ⟩
+
+/-- A physical update of a named place keeps `hidden_wf` at the rewritten root: subtyping
+    keeps the hidden list and the hidden fold anchors of the replaced value
+    (`Subtype.hidden_eq`, `Subtype.anchorsHidden`), and a written value whose BC view adds no
+    lifetime keeps the BC view of the named root free of hidden lifetimes. -/
+theorem EnvWrite.physicalHidden_selfref {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {π : Path} {old new : Value} {x : String}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hfind : Ω.findVarPos x = some π.pos)
+    (hread : ∀ root, Ω.lookup π.pos = some root → WriteRead root π.projs old)
+    (hsub : Subtype D Δ (Env.hctx Γ Ω) (Ω.alphaAt (Env.hctx Γ Ω) π)
+      Ω.loanSet old new)
+    (hlft : new.toBC.lifetimes ⊆ old.toBC.lifetimes) :
+    ∀ root out, Ω.lookup π.pos = some root → Write root π.projs new out →
+      out.hidden = root.hidden ∧ out.AnchorsHidden ∧
+      Ω.hidden.toFinset ∩ out.toBC.lifetimes = ∅ := by
+  intro root out hl hw
+  have hhw : Env.HiddenWf Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.hiddenWf
+  have hr : Read root π.projs old := (hread root hl).toRead
+  obtain ⟨⟨b, r⟩, hget, hr'⟩ := Option.map_eq_some_iff.mp hl
+  simp only at hr'
+  subst r
+  have hmem : (b, root) ∈ Ω.bindings := List.mem_of_getElem? hget
+  have hnamed := Env.binder_of_findVarPos hfind hget
+  subst hnamed
+  refine ⟨Write.hidden_eq hw fun r hr₁ => ?_, ?_, ?_⟩
+  · rw [hr₁.det hr]
+    exact hsub.hidden_eq
+  · exact Write.anchorsHidden_of_read hw (fun r hr₁ ha => by
+      rw [hr₁.det hr] at ha
+      exact hsub.anchorsHidden ha) (hhw.2.2.2 _ _ hmem)
+  · apply Finset.eq_empty_of_forall_notMem
+    intro a ha
+    obtain ⟨hah, hao⟩ := Finset.mem_inter.mp ha
+    have hroot : a ∈ Ω.hidden.toFinset ∩ root.toBC.lifetimes :=
+      Finset.mem_inter.mpr ⟨hah, Write.toBC_lifetimes_mono hw hr hlft hao⟩
+    rw [hhw.2.2.1 x root hmem] at hroot
+    simp at hroot
+
+/-- `updateViewPlace_constructionF` without the kept fold fields and the visibility. -/
+theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {Ω_c : BC.Env} {p : BC.Place} {π : BC.Path}
+    {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
+    {αs : List (Option Lifetime)} {αs₀ : Option AdtHeader}
+    {τs τs₀ : List BC.Ty}
+    {vs : List Value} {π_v : Path}
+    (hD : D.WellFormed) (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hacc : BC.Env.PlaceProj Γ Ω.toBC p .immut (.adt T αs τs) π)
+    (hT : D.HasTypeDecl T T_d) (hex : T_d.ctorExists c = [])
+    (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs ζ φ) π_v)
+    (hwr : BC.Env.Write Ω.toBC π
+      (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_c) :
+    PhysicalViewUpdatePlaceResult D Δ Γ Ω p
+      (.adt T c cons αs₀ τs₀ vs ηs ζ φ) (.adt T αs τs)
+      (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_c ∨
+    SharedViewUpdatePlaceOutcome Γ Ω p (.adt T αs τs)
+      (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_c :=
+  (updateViewPlace_constructionF hD hinv hacc hT hex hpl hwr).imp_left
+    PhysicalViewUpdatePlaceResultF.toResult
+
+/-- `PhysicalViewUpdatePlaceResultF` with the forgettability of the old value kept by the new
+    one (`Value.ForgetKept`) in place of the headers of the old value's exposed Forget-MB folds:
+    the physical branch of `Eval-Match-Variants` exposes a set of variants as its actual
+    constructor with the same fields, which keeps its forgettability directly
+    (`Value.ForgetKept.variants_cons`), whatever the headers below it. -/
+def PhysicalViewUpdatePlaceResultK (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    (Ω : Env) (p : BC.Place) (v : Value) (τ_p τ_n : BC.Ty) (Ω_c : BC.Env) : Prop :=
+  ∃ (π_w : Path) (w : Value) (Ω_l : Env), PhysicalViewUpdatePlaceAt D Δ Γ Ω p v τ_p τ_n Ω_c π_w w Ω_l ∧
+    v.FoldFieldsKept w ∧ (∀ root, Ω.lookup π_w.pos = some root → root.VisibleAlong π_w.projs) ∧
+    v.ForgetKept D Δ (Env.hctx Γ Ω) (Ω.alphaAt (Env.hctx Γ Ω) π_w) w
+
+theorem PhysicalViewUpdatePlaceResultK.toResult {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {p : BC.Place} {v : Value} {τ_p τ_n : BC.Ty} {Ω_c : BC.Env}
+    (h : PhysicalViewUpdatePlaceResultK D Δ Γ Ω p v τ_p τ_n Ω_c) :
+    PhysicalViewUpdatePlaceResult D Δ Γ Ω p v τ_p τ_n Ω_c :=
+  let ⟨π_w, w, Ω_l, h, _⟩ := h
+  ⟨π_w, w, Ω_l, h⟩
 
 /-- A physical leaf whose BC image is a set of variants is a set of variants. -/
 private theorem physical_variants_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -1751,7 +2069,7 @@ private theorem physical_variants_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       rename_i hv hτ hlen hfields
       cases hτ
   case var | box | mutLoanVisible | cyclicMutLoanVisible | mutBorrow
-      | deadMutBorrow | cyclicMutBorrow | virtualMutLoan | fakeMutLoan
+      | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan
       | shrLoanVisible | shrBorrow | deadShrBorrow | cons | bot
       | resLoanReserved | resLoanVisible | resBorrowReserved | resBorrowMutable
       | activatedResLoan | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
@@ -1773,12 +2091,36 @@ private theorem physical_variants_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       obtain ⟨n, C, τs_fn, τ_ret, rfl⟩ := hwf.fnPtr_shape
       cases hτ
 
+/-- Exposing a set of variants as its actual constructor keeps its forgettability
+    (`Forgettable-Variants` gives the fields at the same context, `Forgettable-Adt` takes them
+    with no hidden lifetime and no fold anchor). -/
+theorem Value.ForgetKept.variants_cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {T : String} {c : Nat} {τs : List BC.Ty} {vs : List Value}
+    {V : List (Option (List BC.Ty))}
+    (hwf : (Value.variants T c τs vs V).WellFormed D Δ Γ Α) :
+    (Value.variants T c τs vs V).ForgetKept D Δ Γ Α (.adt T c true none τs vs [] none false) := by
+  obtain ⟨-, ⟨T_d, hd, hn, hVwf, hf⟩, -⟩ := hwf
+  obtain ⟨-, ⟨T_d', hd', hτlen, -, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+  obtain rfl := hd.unique hd'
+  obtain ⟨hlenf, -⟩ := hf _ rfl
+  intro Γe Αe inside _ _ _ _ hfg
+  have hfields : ∀ k (hk : k < vs.length), Forgettable D Δ Γe Αe inside vs[k] := by
+    cases hfg with
+    | variants htarget hfs _ =>
+        injection htarget
+        subst_vars
+        exact hfs
+    | _ => simp only [reduceCtorEq] at *
+  exact .adt rfl hd ⟨fun _ => rfl, fun _ => rfl⟩ hτlen hn
+    (hlenf.trans (BC.TypeDecl.length_fieldTypes _ _ _ _)) (fun h => by cases h.1)
+    (BC.LftCtx.extend_nil_of_live (X := []) (fun _ hx => nomatch hx)).symm hfields
+
 /-- `updateViewPlace_construction` for `Eval-Match-Variants`: the place holds a
     set of variants of actual constructor `c`. Physically, the leaf is that set
     of variants, which becomes its constructor application with the same field
-    values (`Value.retargetVariantsCons`); otherwise the update stops at a shared
-    borrow. -/
-theorem updateViewPlace_construction_variants {D : BC.DeclCtx} {Δ : TyVarCtx}
+    values (`Value.retargetVariantsConsAt`), keeping what `.refines_variants` needs;
+    otherwise the update stops at a shared borrow. -/
+theorem updateViewPlace_construction_variantsK {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {Ω_c : BC.Env} {p : BC.Place} {π : BC.Path}
     {T : String} {c : Nat} {τs τs₀ : List BC.Ty} {W V : List (Option (List BC.Ty))}
     {υs : List BC.Ty} {vs : List Value} {π_v : Path}
@@ -1787,13 +2129,13 @@ theorem updateViewPlace_construction_variants {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hlk : BC.Variants.lookup W c = some υs)
     (hpl : Place Γ Ω p .immut (.variants T c τs₀ vs V) π_v)
     (hwr : BC.Env.Write Ω.toBC π (.cons T c τs υs) Ω_c) :
-    PhysicalViewUpdatePlaceResult D Δ Γ Ω p
+    PhysicalViewUpdatePlaceResultK D Δ Γ Ω p
       (.variants T c τs₀ vs V) (.variants T τs W) (.cons T c τs υs) Ω_c ∨
-    SharedViewUpdatePlaceOutcome D Δ Γ Ω p (.variants T τs W) (.cons T c τs υs) Ω_c := by
+    SharedViewUpdatePlaceOutcome Γ Ω p (.variants T τs W) (.cons T c τs υs) Ω_c := by
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   rcases updateViewPlace_of_access hD hinv hacc trivial hwr with
-    ⟨π_w, Α_w, w, hr, hfind, hphysical, hΑ, hwf, hal, hcyc, hto, hnsl, -,
+    ⟨π_w, Α_w, w, hr, hfind, hphysical, hvisR, hbot, hΑ, hwf, hal, hcyc, hto, hnsl, -,
       ⟨π', hp⟩, hcont⟩ |
     hshared
   · subst Α_w
@@ -1806,30 +2148,49 @@ theorem updateViewPlace_construction_variants {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [BC.Variants.lookup_set_self hlt] at hlk
       exact (Option.some.inj hlk).symm
     subst hυs
-    obtain ⟨w', hsub, hto', hal', hwf', hml, hmb, hsb⟩ :=
-      Value.retargetVariantsCons hD hΩ hr hwf
-    obtain ⟨Ω_l, hbc, hwrite⟩ := hcont w' hto'
-    exact Or.inl ⟨π_w, w', Ω_l, hr, hfind, hphysical, hwf, hto, hsub, hto', hal', hwf', hml,
-      hmb, hsb, hwrite, hbc⟩
+    obtain ⟨hsub, hto', hal', hwf', hml, hmb, hsb⟩ :=
+      Value.retargetVariantsConsAt hΩ (BC.Ctx.Le.refl _) hr hwf hal
+    obtain ⟨Ω_l, hbc, hwrite⟩ := hcont _ hto'
+    exact Or.inl ⟨π_w, _, Ω_l, ⟨hr, hfind, hphysical, hwf, hto, hsub, hto', hal', hwf', hml,
+      hmb, hsb, hwrite, hbc, Value.FoldsKept.variants_cons, Value.ResKept.variants_cons,
+      Value.ACKept.variants_cons, hbot⟩, Value.FoldFieldsKept.variants_cons, hvisR,
+      Value.ForgetKept.variants_cons hwf⟩
   · exact Or.inr hshared
+
+/-- `updateViewPlace_construction_variantsK` without the kept forgettability, fold fields and
+    visibility. -/
+theorem updateViewPlace_construction_variants {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {Ω_c : BC.Env} {p : BC.Place} {π : BC.Path}
+    {T : String} {c : Nat} {τs τs₀ : List BC.Ty} {W V : List (Option (List BC.Ty))}
+    {υs : List BC.Ty} {vs : List Value} {π_v : Path}
+    (hD : D.WellFormed) (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hacc : BC.Env.PlaceProj Γ Ω.toBC p .immut (.variants T τs W) π)
+    (hlk : BC.Variants.lookup W c = some υs)
+    (hpl : Place Γ Ω p .immut (.variants T c τs₀ vs V) π_v)
+    (hwr : BC.Env.Write Ω.toBC π (.cons T c τs υs) Ω_c) :
+    PhysicalViewUpdatePlaceResult D Δ Γ Ω p
+      (.variants T c τs₀ vs V) (.variants T τs W) (.cons T c τs υs) Ω_c ∨
+    SharedViewUpdatePlaceOutcome Γ Ω p (.variants T τs W) (.cons T c τs υs) Ω_c :=
+  (updateViewPlace_construction_variantsK hD hinv hacc hlk hpl hwr).imp_left
+    PhysicalViewUpdatePlaceResultK.toResult
 
 /-- At a set-of-variants access, a place holding an ADT value is never the physical
     leaf (whose BC image is a set of variants): its update stops at a shared borrow. -/
 theorem updateViewPlace_adt_variants_shared {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {Ω_c : BC.Env} {p : BC.Place} {π : BC.Path}
-    {T : String} {c : Nat} {cons : Bool} {αs₀ : Option (List (Option Lifetime))}
+    {T : String} {c : Nat} {cons : Bool} {αs₀ : Option AdtHeader}
     {τs τs₀ : List BC.Ty} {W : List (Option (List BC.Ty))}
-    {vs : List Value} {π_v : Path} {τ_n : BC.Ty}
+    {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {π_v : Path}
+    {τ_n : BC.Ty}
     (hD : D.WellFormed) (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.Env.PlaceProj Γ Ω.toBC p .immut (.variants T τs W) π)
-    (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v)
+    (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs ηs ζ φ) π_v)
     (hwr : BC.Env.Write Ω.toBC π τ_n Ω_c) :
-    SharedViewUpdatePlaceOutcome D Δ Γ Ω p (.variants T τs W) τ_n Ω_c := by
+    SharedViewUpdatePlaceOutcome Γ Ω p (.variants T τs W) τ_n Ω_c := by
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   rcases updateViewPlace_of_access hD hinv hacc trivial hwr with
-    ⟨π_w, Α_w, w, hr, hfind, hphysical, hΑ, hwf, hal, hcyc, hto, hnsl, -,
-      ⟨π', hp⟩, hcont⟩ |
+    ⟨π_w, Α_w, w, -, -, -, -, -, hΑ, hwf, hal, hcyc, hto, hnsl, -, ⟨π', hp⟩, -⟩ |
     hshared
   · subst Α_w
     obtain ⟨c', τs', vs', V', rfl, -, -⟩ := physical_variants_leaf hwf hal hcyc hnsl hto
@@ -1838,21 +2199,23 @@ theorem updateViewPlace_adt_variants_shared {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 /-- A completed physical branch is a checked refinement preserving the full
     invariant, counted acyclicity, and exact chosen BC environment. Its actual
-    named write is retained for caller-frame preservation. -/
-theorem PhysicalViewUpdatePlaceResult.refines
+    named write is retained for caller-frame preservation. The residual kill-steps of the target
+    come from `RetargetedBindings.residualKillStepsOn` (`reports/bc3-hcs-design-v17.md` R24.2,
+    consumer (iii-c)). -/
+theorem PhysicalViewUpdatePlaceResultF.refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {Ω_c : BC.Env}
     {p : BC.Place} {v : Value} {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Ty}
-    (hT : D.HasTypeDecl T T_d)
+    (hT : D.HasTypeDecl T T_d) (hex : T_d.ctorExists c = [])
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (h : PhysicalViewUpdatePlaceResult D Δ Γ Ω p v (.adt T αs τs)
+    (h : PhysicalViewUpdatePlaceResultF D Δ Γ Ω p v (.adt T αs τs)
       (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_c) :
     ∃ Ω_l,
       Refine D Δ Γ Ω Ω_l ∧
       Env.SimInvariant D Δ Γ [] Ω_l ∧ Ω_l.toBC = Ω_c ∧
       ∃ π_w w, Ω.findVarPos p.var = some π_w.pos ∧ EnvWrite Ω π_w w Ω_l := by
-  obtain ⟨π_w, w, Ω_l, hr, hfind, hphysical, hwf, hto, hsub, htow,
-    halw, hwfw, hml, hmb, hsb, hwrite, hbc⟩ := h
+  obtain ⟨π_w, w, Ω_l, ⟨hr, hfind, hphysical, hwf, hto, hsub, htow,
+    halw, hwfw, hml, hmb, hsb, hwrite, hbc, hfk, hrk, hak, hbot⟩, hff, hvis, hhdr⟩ := h
   have hwfBC := hwfw.toBC
   rw [htow] at hwfBC
   obtain ⟨T_d', hT', hlenτ, hc, hlen, hfields⟩ := (BC.Ty.WellFormedL.cons_iff.mp hwfBC).2.1
@@ -1868,27 +2231,91 @@ theorem PhysicalViewUpdatePlaceResult.refines
     rw [htow, hto]
     exact .consAdtOld rfl (by rw [coeLft_eq_map]) hT
       (by simpa only [coeLft_eq_map, List.length_map] using ha.symm) rfl (fun _ _ => .refl)
-      hc rfl rfl (fun i hi => .refl) hlenτ.symm
-  have hinv' :=
-    hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb
+      hc rfl rfl (fun i hi => .refl) hlenτ.symm hex
+  have hlft : w.toBC.lifetimes ⊆ v.toBC.lifetimes := by
+    rw [htow, hto, coeLft_eq_map]
+    exact BC.Ty.cons_fieldTypes_lifetimes_subset
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hback hwfw halw hmb hsb
+  have hD : D.WellFormed := hwfΩ.declsWf
+  have hkept := Value.ForgetKept.of_foldsKept hD hfk hback hhdr hwf hwfw.to_allowDead halw
+    (fun η hη => hr.hiddenLive_hctx _ η (hsub.hidden_subset η hη))
+  have hinv' :=
+    hwrite.retarget_preservesOn hinv hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb hlft
+      hbot hak hff hvis
+  have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb
+    (EnvWrite.physicalHidden_selfref hinv hfind hphysical hsub hlft)
+    (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hbot hak hff hvis
   exact ⟨Ω_l, href, hinv', hbc, π_w, w, hfind, hwrite⟩
 
-/-- The legacy physical update retains its invariant-preservation contract. -/
-theorem PhysicalViewUpdatePlaceResult.preserves
+/-- The data of the kept physical branch of `Eval-Match-Variants` that the invariant
+    preservation needs (as in `PhysicalViewUpdatePlaceResultF.refines`): the branch entry
+    `T.C_c⟨τs⟩ W(c)` is below the set of variants `T⟨τs⟩.W` in every context
+    (`BC.SubtypeM.cons_to_variants_set`) and mentions no other lifetime. -/
+theorem PhysicalViewUpdatePlaceResultK.variants_back
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {Ω_c : BC.Env}
-    {p : BC.Place} {v : Value} {T : String} {T_d : BC.TypeDecl} {c : Nat}
-    {αs : List (Option Lifetime)} {τs : List BC.Ty}
-    (hT : D.HasTypeDecl T T_d)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (h : PhysicalViewUpdatePlaceResult D Δ Γ Ω p v (.adt T αs τs)
-      (.cons T c τs (T_d.fieldTypes c αs τs)) Ω_c) :
+    {p : BC.Place} {T : String} {c : Nat} {τs τs₀ υs : List BC.Ty}
+    {W V : List (Option (List BC.Ty))} {vs : List Value}
+    (hlk : BC.Variants.lookup W c = some υs)
+    (h : PhysicalViewUpdatePlaceResultK D Δ Γ Ω p (.variants T c τs₀ vs V)
+      (.variants T τs W) (.cons T c τs υs) Ω_c) :
+    ∃ (π_w : Path) (w : Value) (Ω_l : Env),
+      PhysicalViewUpdatePlaceAt D Δ Γ Ω p (.variants T c τs₀ vs V) (.variants T τs W)
+        (.cons T c τs υs) Ω_c π_w w Ω_l ∧
+      (Value.variants T c τs₀ vs V).FoldFieldsKept w ∧
+      (∀ root, Ω.lookup π_w.pos = some root → root.VisibleAlong π_w.projs) ∧
+      (Value.variants T c τs₀ vs V).ForgetKept D Δ (Env.hctx Γ Ω)
+        (Ω.alphaAt (Env.hctx Γ Ω) π_w) w ∧
+      (∀ (Γ' : LftCtx) (Α' : BC.LftSet),
+        BC.Subtype D Δ.toBC Γ' Α' w.toBC (Value.variants T c τs₀ vs V).toBC) ∧
+      w.toBC.lifetimes ⊆ (Value.variants T c τs₀ vs V).toBC.lifetimes := by
+  obtain ⟨π_w, w, Ω_l, hat, hff, hvis, hkept⟩ := h
+  refine ⟨π_w, w, Ω_l, hat, hff, hvis, hkept, ?_⟩
+  obtain ⟨-, -, -, hwf, hto, -, htow, -⟩ := hat
+  have hvs : (Value.variants T c τs₀ vs V).toBC =
+      .variants T τs₀ (V.set c (some (vs.map Value.toBC))) := by
+    simp only [Value.toBC]
+  rw [hvs] at hto
+  obtain ⟨rfl, rfl⟩ : τs₀ = τs ∧ V.set c (some (vs.map Value.toBC)) = W := by
+    simpa only [BC.Ty.variants.injEq, true_and] using hto
+  have hυs : υs = vs.map Value.toBC := by
+    have hlt := BC.Variants.lt_length_of_lookup hlk
+    rw [List.length_set] at hlt
+    have hself := hlk
+    rw [BC.Variants.lookup_set_self hlt] at hself
+    exact (Option.some.inj hself).symm
+  subst hυs
+  obtain ⟨-, ⟨T_d, hd, hn, hVwf, -⟩, -⟩ := hwf
+  refine ⟨fun Γ' Α' => ?_, ?_⟩
+  · rw [htow, hvs]
+    exact BC.SubtypeM.cons_to_variants_set hVwf hd hn
+  · rw [htow, hvs]
+    exact BC.Ty.cons_variants_lifetimes_subset hlk
+
+/-- `PhysicalViewUpdatePlaceResultF.refines` for the physical branch of `Eval-Match-Variants`
+    (`PhysicalViewUpdatePlaceResultK.variants_back`). -/
+theorem PhysicalViewUpdatePlaceResultK.refines_variants
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {Ω_c : BC.Env}
+    {p : BC.Place} {T : String} {c : Nat} {τs τs₀ υs : List BC.Ty}
+    {W V : List (Option (List BC.Ty))} {vs : List Value}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hlk : BC.Variants.lookup W c = some υs)
+    (h : PhysicalViewUpdatePlaceResultK D Δ Γ Ω p (.variants T c τs₀ vs V)
+      (.variants T τs W) (.cons T c τs υs) Ω_c) :
     ∃ Ω_l,
-      Env.SimInvariant D Δ Γ [] Ω_l ∧ Ω_l.toBC = Ω_c := by
-  obtain ⟨Ω_l, hr, hi, he, -⟩ := h.refines hT hinv
-  exact ⟨Ω_l, hi, he⟩
+      Refine D Δ Γ Ω Ω_l ∧
+      Env.SimInvariant D Δ Γ [] Ω_l ∧ Ω_l.toBC = Ω_c ∧
+      ∃ π_w w, Ω.findVarPos p.var = some π_w.pos ∧ EnvWrite Ω π_w w Ω_l := by
+  obtain ⟨π_w, w, Ω_l, ⟨-, hfind, hphysical, -, -, hsub, -, halw, hwfw, -, hmb, hsb, hwrite,
+    hbc, -, hrk, hak, hbot⟩, hff, hvis, hkept, hback, hlft⟩ := h.variants_back hlk
+  have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hinv' :=
+    hwrite.retarget_preservesOn hinv hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb hlft
+      hbot hak hff hvis
+  have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hkept hrk hback hwfw halw hmb hsb
+    (EnvWrite.physicalHidden_selfref hinv hfind hphysical hsub hlft)
+    (by simpa only [Env.consAnonList_nil] using hinv.varFrozen) hbot hak hff hvis
+  exact ⟨Ω_l, href, hinv', hbc, π_w, w, hfind, hwrite⟩
 
 end BorrowCheck.LLBCA
 

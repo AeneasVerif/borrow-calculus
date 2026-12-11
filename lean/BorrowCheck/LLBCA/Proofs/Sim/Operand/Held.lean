@@ -12,6 +12,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.MutablePaths
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
+public import BorrowCheck.LLBCA.HiddenCtx
 
 @[expose] public section
 
@@ -103,9 +104,11 @@ theorem place_mut_lift {Ω_base : Env} {held : List Value} {p : BC.Place} {v : V
     Place Γ (Env.consAnonList held Ω_base) p .mut v ⟨held.length + i, Pi⟩ := by
   cases h with
   | base hfind hlook hpe =>
+      have hpe' := (hpe.consAnonListShift (held := held)).changeCtx_of_ne_deref
+        (Γ' := Env.hctx Γ (Env.consAnonList held Ω_base)) (fun _ h => by cases h)
       exact Place.base (findVarPos_consAnonList held Ω_base p.var hfind)
         ((lookup_consAnonList held Ω_base _).trans hlook)
-        (by simpa using hpe.consAnonListShift (held := held))
+        (by simpa using hpe')
 
 /-- The folded-ADT side condition survives the shift by a held prefix. -/
 theorem Env.UnfoldedPath.consAnonList {Ω : Env} {held : List Value}
@@ -152,6 +155,34 @@ theorem envWrite_consAnonList_inv {Ω_base Ω_out : Env} {held : List Value} {i 
       refine ⟨Ω_base.update i v', ?_, EnvWrite.base ?_ hwrite rfl⟩
       · rw [hout]; exact update_consAnonList held Ω_base i v'
       · exact (lookup_consAnonList held Ω_base i).symm.trans hl
+
+/-- The held values carry no hidden, unprotected (`Env.prot`) initial lifetime that BC would see
+    once they are written into a named binding: `hidden_pinned` for the held prefix. Proof-side:
+    the operand and rvalue simulations output it for their results, which `hidden_pinned` does not
+    cover. -/
+def Env.HeldPinned (Γ : BC.LftCtx) (held : List Value) (Ω : Env) : Prop :=
+  ∀ v ∈ held, ∀ a ∈ v.initLfts, a ∈ (Env.consAnonList held Ω).hidden →
+    a ∈ Env.prot Γ (Env.consAnonList held Ω)
+
+/-- Clause 2 of `Env.HeldPinned` (design v16 §6.5, P33, lemma HELD): every unpinned mutable
+    borrow of a held value, at a position that is pinnable for its initial lifetime `α₀` once the
+    value is named, has `α₀` protected when it is hidden. The held counterpart of
+    `Env.HiddenPinned2` (L7.2). Proof-side. -/
+def Env.HeldPinned2 (Γ : BC.LftCtx) (held : List Value) (Ω : Env) : Prop :=
+  ∀ v ∈ held, ∀ (P : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+    (τ_p_0 τ_p : BC.Ty) (w : Value),
+    Read v P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+    v.PinnableAlong (fun η => η = α₀ ∨ η ∈ (Env.consAnonList held Ω).chain α₀) P →
+    α₀ ∈ (Env.consAnonList held Ω).hidden → α₀ ∈ Env.prot Γ (Env.consAnonList held Ω)
+
+/-- Stage-7 alias of `Env.HeldPinned2` (flipped at S7d). -/
+@[reducible] def Env.HeldPinned2W (Γ : BC.LftCtx) (held : List Value) (Ω : Env) : Prop :=
+  Env.HeldPinned2 Γ held Ω
+
+/-- Producers state P33 on its real body (`Env.HeldPinned2`). -/
+theorem Env.HeldPinned2W.ofReal {Γ : BC.LftCtx} {held : List Value} {Ω : Env}
+    (h : Env.HeldPinned2 Γ held Ω) : Env.HeldPinned2W Γ held Ω :=
+  h
 
 end BorrowCheck.LLBCA
 

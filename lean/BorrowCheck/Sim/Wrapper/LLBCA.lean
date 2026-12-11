@@ -47,21 +47,21 @@ theorem wrapperLLBCAEnv_wellFormedAndLive {D : BC.DeclCtx} (hD : D.WellFormed) :
       List.mem_singleton] at hp
     subst hp
     exact .lit rfl
-  mlToMb := fun h => by cases wrapperLLBCAEnv_read h
-  mbToMl := fun h => by cases wrapperLLBCAEnv_read h
-  cmlToCmb := fun h => by cases wrapperLLBCAEnv_read h
-  cmbToCml := fun h => by cases wrapperLLBCAEnv_read h
-  rlToRb := fun h => by cases wrapperLLBCAEnv_read h
-  rbToRl := fun h => by cases wrapperLLBCAEnv_read h
-  crlToCrb := fun h => by cases wrapperLLBCAEnv_read h
-  crbToCrl := fun h => by cases wrapperLLBCAEnv_read h
+  mlToMbH := fun h => by cases wrapperLLBCAEnv_read h
+  mbToMlH := fun h => by cases wrapperLLBCAEnv_read h
+  cmlToCmbH := fun h => by cases wrapperLLBCAEnv_read h
+  cmbToCmlH := fun h => by cases wrapperLLBCAEnv_read h
+  rlToRbH := fun h => by cases wrapperLLBCAEnv_read h
+  rbToRlH := fun h => by cases wrapperLLBCAEnv_read h
+  crlToCrbH := fun h => by cases wrapperLLBCAEnv_read h
+  crbToCrlH := fun h => by cases wrapperLLBCAEnv_read h
   loanUnique := fun h _ hl _ => by
     rw [wrapperLLBCAEnv_read h] at hl
     simp [Value.loanId] at hl
   borrowUnique := fun h _ hl _ => by
     rw [wrapperLLBCAEnv_read h] at hl
     simp [Value.mutBorrowId] at hl
-  sbToSl := fun h => by cases wrapperLLBCAEnv_read h
+  sbToSlH := fun h => by cases wrapperLLBCAEnv_read h
   symbolicAgreement := fun h => by cases wrapperLLBCAEnv_read h
   symbolicConditionalAgreement := fun h => by cases wrapperLLBCAEnv_read h
   conditionalAgreement := fun h => by cases wrapperLLBCAEnv_read h

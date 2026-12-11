@@ -80,10 +80,11 @@ def Ty.CopyableD (D : DeclCtx) (Γ : LftCtx) (Δ : TyVarCtx) : Ty → Prop
   | .resBorrow .. => False
   | .mutBorrow .. => False
   | .box _ => False
-  /- A folded ADT: every instantiated field of every constructor is below a
-     copyable type. -/
+  /- A folded ADT: no constructor has existential lifetimes, and every instantiated
+     field of every constructor is below a copyable type. -/
   | .adt T αs τs =>
       ∃ T_d αs₀, D.HasTypeDecl T T_d ∧ αs = αs₀.map LftVar.ofOpt ∧
+        (∀ n, T_d.ctorExists n = []) ∧
         ∀ n, ∀ σ ∈ T_d.fieldTypes n αs₀ τs, σ.CopyableBelow D Γ Δ
   | .cons _ _ _ υs => ∀ υ ∈ υs, υ.CopyableBelow D Γ Δ
   | .bot _ => False
@@ -259,6 +260,16 @@ theorem Copyable.substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
       exact ih n υs₀ h₀ k hk (fun α hα => hb (Ty.mem_lifetimes_variants.mpr
         ⟨υs₀, Variants.lookup_mem h₀, _, List.getElem_mem hk, hα⟩))
 
+/-- No constructor of a declaration with a copy clause has existential lifetimes
+    (`TypeDecl.WfCopyable`). -/
+theorem TypeDecl.ctorExists_nil_of_copy {D : DeclCtx} (hD : D.WellFormed) {T : String}
+    {T_d : TypeDecl} {C : List Bool} (hd : D.HasTypeDecl T T_d) (hC : T_d.copy = some C)
+    (n : Nat) : T_d.ctorExists n = [] := by
+  by_cases hn : n < T_d.constructors.length
+  · exact ((hD.typeDecl hd).2.2.2.2.1 C hC n hn).1
+  · simp [TypeDecl.ctorExists, TypeDecl.ctor,
+      List.getElem?_eq_none (show T_d.constructors.length ≤ n by omega)]
+
 /-- **The instantiated fields of a copyable folded ADT are copyable**: they are
     copyable in the declaration's context extended by its copy clause
     (`TypeDecl.WfCopyable`), and the arguments the clause selects are
@@ -279,7 +290,14 @@ theorem Copyable.fieldTypes {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {T
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
   have hcopy : Copyable D T_d.tyVarCtxCopy f := hwfT.2.2.2.2.1.types hC hctor hf
-  have hbound : f.lifetimes ⊆ T_d.boundLifetimes := (hwfT.1.1 _ hctor f hf).1
+  -- a copyable declaration has no existential lifetime
+  have hn : n < T_d.constructors.length := by
+    by_contra hn
+    simp [TypeDecl.ctor, List.getElem?_eq_none (show T_d.constructors.length ≤ n by omega),
+      Constructor.types] at hf
+  have hex : (T_d.ctor n).exists = [] := (hwfT.2.2.2.2.1 C hC n hn).1
+  have hbound : f.lifetimes ⊆ T_d.boundLifetimes := fun x hx => by
+    simpa [hex] using (hwfT.1.1 _ hctor f hf).1 hx
   refine Copyable.substDecl (fun α hα => ?_) (fun a ha => ?_) hcopy hbound
   · have hmem := TypeDecl.lftArg_mem (αs := (αs.map some).map LftVar.ofOpt) hα
       (by simpa using hlenα)
@@ -297,7 +315,7 @@ theorem Copyable.fieldTypes {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {T
       injection hC' with hCC
       subst hCC
       have hiτ : i < τs.length := by omega
-      rw [TypeDecl.tyArg_getElem hwfT.1.2.2.2.2.1 hi, List.getElem?_eq_getElem hiτ,
+      rw [TypeDecl.tyArg_getElem hwfT.1.2.2.2.2.2.1 hi, List.getElem?_eq_getElem hiτ,
         Option.getD_some]
       exact hargs i hiτ hCi
 
@@ -354,7 +372,8 @@ theorem Ty.CopyableD.of_copyable {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx}
       have hαs : ∀ α ∈ αs.map some, LftValid Γ α := by
         intro α hα
         exact LftValidV_ofOpt.mp (hval.1 _ (List.mem_map_of_mem hα))
-      refine ⟨T_d, αs.map some, hd, rfl, fun n σ hσ => ⟨σ, ?_, ?_, ?_, .refl⟩⟩
+      refine ⟨T_d, αs.map some, hd, rfl, TypeDecl.ctorExists_nil_of_copy hD hd hC,
+        fun n σ hσ => ⟨σ, ?_, ?_, ?_, .refl⟩⟩
       · exact Copyable.fieldTypes hD hd hC (by simpa using hlα) hlen hargs n hσ
       · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hσ
         exact TypeDecl.fieldTypes_wellFormed hD hd (by simpa [List.map_map] using hw) k hk
@@ -583,7 +602,7 @@ theorem SubtypeM.copyableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ
   case adt =>
       intro Γ₀ _ m₀ _ _ T T_d αs αs' τs τs' he₀ he₁ hd hlenα hα hlenτ hτ _ hw hc
       subst he₀; subst he₁
-      obtain ⟨T_d', αs₀, hd', hαs, hfields⟩ := hc
+      obtain ⟨T_d', αs₀, hd', hαs, hex, hfields⟩ := hc
       obtain rfl := hd.unique hd'
       obtain rfl : αs' = αs₀ := List.map_injective_iff.mpr
         (fun _ _ h => LftVar.ofOpt_inj.mp h) hαs
@@ -601,7 +620,7 @@ theorem SubtypeM.copyableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ
         ⟨hD, hnt₀, hnt₁, fun v hv => (hargs v hv).toL, fun v hv => (hargs' v hv).toL, hshape,
           fun v hv => Ty.WellFormed.closed v (hargs v hv),
           fun v hv => Ty.WellFormed.closed v (hargs' v hv)⟩
-      refine ⟨T_d, αs, hd, rfl, fun n σ hσ => ?_⟩
+      refine ⟨T_d, αs, hd, rfl, hex, fun n σ hσ => ?_⟩
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hσ
       have hsub := TypeDecl.fieldTypes_sharedSubtype (n := n) (hD.consistent hd)
         (hD.wfVarianceCond hd) (hD.wellFormedCtors hd) (hD.wfCall hd) hok hlenα hα hlenτ
@@ -616,9 +635,9 @@ theorem SubtypeM.copyableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ
       exact Ty.CopyableBelow.of_sharedSubtype (hυ k hk).toSharedAny
         (hc _ (List.getElem_mem (by omega)))
   case consAdt =>
-      intro Γ₀ _ _ _ _ T T_d n αs' τs τs' υs τf he₀ he₁ hd _ _ _ _ hτf hlenυ hυ _ _ _ hc
+      intro Γ₀ _ _ _ _ T T_d n αs' τs τs' υs τf he₀ he₁ hd _ _ _ _ hτf hlenυ hυ _ _ _ _ hc
       subst he₀; subst he₁
-      obtain ⟨T_d', αs₀, hd', hαs, hfields⟩ := hc
+      obtain ⟨T_d', αs₀, hd', hαs, -, hfields⟩ := hc
       obtain rfl := hd.unique hd'
       obtain rfl : αs' = αs₀ := List.map_injective_iff.mpr
         (fun _ _ h => LftVar.ofOpt_inj.mp h) hαs
@@ -629,10 +648,15 @@ theorem SubtypeM.copyableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ
       exact Ty.CopyableBelow.of_sharedSubtype (hυ k hk).toSharedAny
         (hfields n _ (List.getElem_mem (by omega)))
   case adtStruct =>
-      intro Γ₀ _ _ _ _ T T_d αs τs τs' υs τf he₀ he₁ hd _ hone _ _ hτf hlenυ hυ _ _ _ hc
+      intro Γ₀ _ _ _ _ T T_d αs τs τs' υs τf he₀ he₁ hd _ hone _ _ hτf hlenυ hυ _ _ hex _ hc
       subst he₀; subst he₁
       simp only [Ty.CopyableD] at hc
-      refine ⟨T_d, αs, hd, rfl, fun n σ hσ => ?_⟩
+      refine ⟨T_d, αs, hd, rfl, fun n => ?_, fun n σ hσ => ?_⟩
+      · cases n with
+        | zero => exact hex
+        | succ n =>
+            simp [TypeDecl.ctorExists, TypeDecl.ctor,
+              List.getElem?_eq_none (show T_d.constructors.length ≤ n + 1 by omega)]
       cases n with
       | zero =>
           rw [hτf] at hσ
@@ -690,7 +714,7 @@ theorem SubtypeM.copyableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ
       exact Ty.CopyableBelow.of_sharedSubtype (hυ k hk).toSharedAny
         (hc _ (List.getElem_mem (by omega)))
   case variantsAdt =>
-      intro Γ₀ _ _ _ _ T T_d αs' τs τs' V σ he₀ he₁ hd _ _ _ _ _ hσ hlen hυ _ _ hc
+      intro Γ₀ _ _ _ _ T T_d αs' τs τs' V σ he₀ he₁ hd _ _ _ _ _ _ hσ hlen hυ _ _ hc
       subst he₀ he₁ hσ
       obtain ⟨T_d', αs₀, hd', hαs, hfields⟩ := hc
       obtain rfl := hd.unique hd'
@@ -705,7 +729,7 @@ theorem SubtypeM.copyableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {Γ
         simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
       have hs := (hυ n υs hn k hk hk').toSharedAny
       rw [← TypeDecl.getElem_fieldTypes hkf hk'] at hs
-      exact Ty.CopyableBelow.of_sharedSubtype hs (hfields n _ (List.getElem_mem hkf))
+      exact Ty.CopyableBelow.of_sharedSubtype hs (hfields.2 n _ (List.getElem_mem hkf))
   case fVariants => intros; trivial
   case sharedShrLoanLeft =>
       intros

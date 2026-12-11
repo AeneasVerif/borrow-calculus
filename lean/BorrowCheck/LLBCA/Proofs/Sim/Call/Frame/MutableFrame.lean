@@ -11,8 +11,8 @@ namespace BorrowCheck.LLBCA.Call
 environment jump follows a closed cyclic pair, which has the same root. -/
 theorem mutable_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Projs}
-    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
-    (h : PlaceEval Γ Ω π v P .mut v' π') (hr : EnvRead Ω π v) :
+    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles) {Γp : BC.LftCtx}
+    (h : PlaceEval Γp Ω π v P .mut v' π') (hr : EnvRead Ω π v) :
     π'.pos = π.pos := by
   generalize hk : Capa.mut = k at h
   induction h with
@@ -29,6 +29,11 @@ theorem mutable_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | derefMutBorrowDerefCapa hs hp hcap hl h ih =>
       subst_vars
       cases hk
+  | derefPinnedMutBorrow hs hp hcap h ih =>
+      subst_vars
+      rcases hcap with he | ⟨γ, he, hl⟩
+      · cases he
+      · cases he
   | derefShrBorrow hs hloan hcap h ih =>
       subst_vars
       rcases hcap with he | ⟨γ, he, hl⟩

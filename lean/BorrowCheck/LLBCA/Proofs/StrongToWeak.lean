@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 public import BorrowCheck.BC.Proofs.HR.WellFormedV
 public import BorrowCheck.BC.Proofs.CompatClosed
 public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.BCFieldTypesExists
 
 @[expose] public section
 
@@ -64,6 +65,10 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨hc, BC.Subtype.toCompatRec hD hty hv.toBC,
         hv.weak hD, hp, hcur, hsub.wf_compat hD hp, hsub.wf_fwd hD hp,
         hshr.wf_compat hD hc₀, hc₀⟩
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 tp tc v =>
+      obtain ⟨hsub, hc, hty, hv, hp, hcur, -⟩ := h
+      exact ⟨hc, BC.Subtype.toCompatRec hD hty hv.toBC,
+        hv.weak hD, hp, hcur, hsub.wf_compat hD hp, hsub.wf_fwd hD hp⟩
   | virtualMutLoan α₀ α v tf ts =>
       exact ⟨h.1.weak hD, BC.Subtype.toCompatRec hD h.2.2.1 h.1.toBC,
         h.2.2.2.2.2.1, strong_sequence_weak hD h.2.2.2.1 h.2.2.2.2.2.1 h.2.2.2.2.2.2⟩
@@ -106,13 +111,24 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨hc.trans hlatest.symm, hf, hpin.wf_compat hD hf,
         hpin.wf_fwd hD hf, hp, strong_sequence_weak hD hs hp hts⟩
   | box v => exact Value.WellFormed.weak (v := v) h hD
-  | adt T n cons αs ts vs =>
-      obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hh⟩ := h
-      refine ⟨⟨Td, hd, hshape, hα, ht, hn, ?_⟩, hvs.weak hD, hh⟩
-      dsimp only
+  | adt T n cons αs ts vs ηs ζ φ =>
+      obtain ⟨Td, hd, hshape, hα, ht, hn, hcons, -, hlen, hcompat, -, hvs, hh⟩ := h
+      refine ⟨⟨Td, hd, hshape,
+        (fun a t he => let x := hα a t he;
+          ⟨x.1, x.2.1, x.2.2.1, x.2.2.2.toCompat hD x.2.2.1⟩), ht, hn, hcons, ?_⟩,
+        hvs.weak hD, hh⟩
+      dsimp only at hlen hcompat ⊢
       intro fields he
-      have hfields := hf fields he
-      exact ⟨hfields.1, hfields.2.1⟩
+      subst he
+      have hlenEq : ∀ (A A' G : List (Option Lifetime)),
+          (Td.fieldTypesExists n A ts G).length = (Td.fieldTypes n A' ts).length := by
+        intro A A' G
+        simp [BC.TypeDecl.fieldTypesExists, BC.TypeDecl.fieldTypes]
+      have hw : ∀ τ ∈ ts, τ.WellFormedLayout D Δ.toBC := fun τ hτ => (hh τ hτ).toLayout
+      refine ⟨hlen.trans (hlenEq _ _ _), fun k hk hk' => ?_⟩
+      have hk₀ := hlen ▸ hk
+      exact (hcompat k hk hk₀).trans
+        (BC.TypeDecl.fieldTypesExists_compat_fieldTypes hD hd ht.symm hw k hk₀ hk')
   | variants T n ts vs V =>
       obtain ⟨hnone, hfields, hvs⟩ := h
       exact ⟨hnone, hfields, hvs.weak hD⟩
@@ -143,27 +159,31 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   refine ⟨h.declsWf, h.tyVarsWf, hbindings, h.loanUnique, h.borrowUnique,
     ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intros; rename_i hl
-    obtain ⟨π_b, β₀, β, p₀, p, c, hb, hrel⟩ := h.mlToMb hl
-    exact ⟨π_b, β₀, β, p₀, p, c, hb,
-      (hrel.2.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL
-        ((hb.weak_value hbindings).2.2.1).closed).symm⟩
+    obtain ⟨π_b, β₀, β, p₀, p, c, hb, hrel⟩ := h.mlToMbH hl
+    rcases hb with hb | ⟨τ_c, hb⟩
+    · exact ⟨π_b, β₀, β, p₀, p, c, .inl hb,
+        (hrel.2.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL
+          ((hb.weak_value hbindings).2.2.1).closed).symm⟩
+    · exact ⟨π_b, β₀, β, p₀, p, c, .inr ⟨τ_c, hb⟩,
+        (hrel.2.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.2.1).toL
+          ((hb.weak_value hbindings).2.2.2.1).closed).symm⟩
   · intros; rename_i hb
-    obtain ⟨π_l, vis, α₀, α, f, ts, hl, hrel⟩ := h.mbToMl hb
+    obtain ⟨π_l, vis, α₀, α, f, ts, hl, hrel⟩ := h.mbToMlH hb
     exact ⟨π_l, vis, α₀, α, f, ts, hl,
       (hrel.2.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL
         ((hb.weak_value hbindings).2.2.1).closed).symm⟩
   · intros; rename_i hl
-    obtain ⟨π_b, β, p₀, p, c₀, c, vc, hb, ht⟩ := h.cmlToCmb hl
+    obtain ⟨π_b, β, p₀, p, c₀, c, vc, hb, ht⟩ := h.cmlToCmbH hl
     exact ⟨π_b, β, p₀, p, c₀, c, vc, hb,
       BC.Subtype.toCompatRec h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC
         (hb.weak_value hbindings).2.2.1.toBC_closed⟩
   · intros; rename_i hb
-    obtain ⟨π_l, vis, α, f, ts, hl, ht⟩ := h.cmbToCml hb
+    obtain ⟨π_l, vis, α, f, ts, hl, ht⟩ := h.cmbToCmlH hb
     exact ⟨π_l, vis, α, f, ts, hl,
       BC.Subtype.toCompatRec h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC
         (hb.weak_value hbindings).2.2.1.toBC_closed⟩
   · intros; rename_i hl hb
-    obtain ⟨π_b, res_b, α, β, p, f₀, f, ts, hb₀, hp, hf⟩ := h.rlToRb hl
+    obtain ⟨π_b, res_b, α, β, p, f₀, f, ts, hb₀, hp, hf⟩ := h.rlToRbH hl
     have hpath := h.borrowUnique hb hb₀ rfl rfl
     rw [hpath] at hb₀
     have he := hb.det hb₀
@@ -171,7 +191,7 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact (hf.toCompatRec h.declsWf ((hb.weak_value hbindings).2.2.1).toL
       ((hb.weak_value hbindings).2.2.1).closed).symm
   · intros; rename_i hl hb
-    obtain ⟨π_b, β, f₀, f, p, ts, hb₀, ht, hf⟩ := h.crlToCrb hl
+    obtain ⟨π_b, β, f₀, f, p, ts, hb₀, ht, hf⟩ := h.crlToCrbH hl
     have hpath := h.borrowUnique hb hb₀ rfl rfl
     rw [hpath] at hb₀
     have he := hb.det hb₀
@@ -270,6 +290,9 @@ theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx}
       | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c inner =>
           simp only [Value.toBC, BC.Ty.LCv]
           exact ⟨lftVar_LC_coe _ [], lcvOf hwf.2.1, lcvOf hwf.2.2.1⟩
+      | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c inner =>
+          simp only [Value.toBC, BC.Ty.LCv]
+          exact ⟨lftVar_LC_coe _ [], lcvOf hwf.2.1, lcvOf hwf.2.2.1⟩
       | virtualMutLoan α₀ α inner τ_f τs =>
           simp only [Value.toBC, BC.Ty.LCv]
           exact ⟨lftVar_LC_coe (some α) [], latestFuture_lcvOf hwf.2.1 hwf.2.2⟩
@@ -313,7 +336,8 @@ theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx}
               | none =>
                   obtain ⟨T_d, hd, hshape, _⟩ := hwf.1
                   simp at hshape
-              | some αs =>
+              | some hdr =>
+                  obtain ⟨αs, θ₀⟩ := hdr
                   simp only [Value.toBC, BC.Ty.LCv, BC.Tys.LCv_iff]
                   refine ⟨fun α hα => ?_, fun τ hτ => lcvOf (hwf.2.1 τ hτ)⟩
                   simp only [List.bind_eq_flatMap, List.mem_flatMap, List.pure_def,

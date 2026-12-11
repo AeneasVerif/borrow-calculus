@@ -3,7 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformDissolve
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.ReturnReservedPairs
 public import BorrowCheck.LLBCA.Proofs.Typing.LoanWrapper
-public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.WfCtxP3
 
 @[expose] public section
 
@@ -128,11 +128,49 @@ theorem Env.resolveReserved_mutBorrow_target {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     obtain ⟨child', hout⟩ := hwb.mutBorrowTarget_outside hmid hn
     exact ⟨π, α, promise, child', hout, .refl⟩
 
+theorem Env.resolveReserved_pinnedMutBorrow_target {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx}
+    {Ω Ω₁ Ω₂ : Env} {π_l π_b π : Path} {vis : Bool} {ℓ k : LoanId}
+    {β₀ β_l α₀ : Lifetime} {β_b β_c : Option Lifetime}
+    {f_l f_b₀ f_b p promise₀ promise τ_c : BC.Ty} {ts_l ts_b : List BC.Ty}
+    {current out child : Value}
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b))
+    (hdisj : Path.Disjoint π_l π_b)
+    (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
+    (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b₀ f_b out) Ω₂)
+    (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
+    (hr : EnvRead Ω π (.pinnedMutBorrow k α₀ β_c promise₀ promise τ_c child)) :
+    ∃ π' β'_c promise' τ'_c child',
+      EnvRead Ω₂ π' (.pinnedMutBorrow k α₀ β'_c promise₀ promise' τ'_c child') ∧
+      BC.Subtype D Δ.toBC Γ ∅ promise' promise := by
+  classical
+  by_cases hpre : Path.IsPrefix π_l π
+  · obtain ⟨Q, rfl, hread⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hl hr hpre
+      (by
+        intro e
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (by intro he; cases he)
+    obtain ⟨Q', β'_c, promise', τ'_c, child', htarget, _, hpromise⟩ :=
+      hlinks.pinnedMutBorrowTargets.read hread
+    exact ⟨π_b ++ (.deref :: Q'), β'_c, promise', τ'_c, child',
+      hwb.read_written.append (.derefMutBorrow rfl rfl htarget), hpromise⟩
+  · obtain ⟨mid, hmid⟩ := hwl.pinnedMutBorrowTarget_outside hr hpre
+    have hb₁ := (hwl.read_disjoint hdisj).mpr hb
+    have hn := EnvRead.leaf_not_prefix hb₁ hmid
+      (by
+        intro e
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (by intro he; cases he)
+    obtain ⟨child', hout⟩ := hwb.pinnedMutBorrowTarget_outside hmid hn
+    exact ⟨π, β_c, promise, τ_c, child', hout, .reflOld rfl⟩
+
 theorem Env.resolveReserved_mlToMb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω₂ : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
     {β₀ β_l : Lifetime} {β_b : Option Lifetime}
     {f_l f_b₀ f_b p : BC.Ty} {ts_l ts_b : List BC.Ty} {current out : Value}
     (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b)
@@ -142,18 +180,24 @@ theorem Env.resolveReserved_mlToMb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out) :
     ∀ {π vis k a₀ a f ts}, EnvRead Ω₂ π (.mutLoan vis k a₀ a f ts) →
       ∃ π' b₀ b promise₀ promise child,
-        EnvRead Ω₂ π' (.mutBorrow k b₀ b promise₀ promise child) ∧
+        (EnvRead Ω₂ π' (.mutBorrow k b₀ b promise₀ promise child) ∨
+          ∃ τ_c, EnvRead Ω₂ π' (.pinnedMutBorrow k b₀ b promise₀ promise τ_c child)) ∧
         relatedMutb D Δ Γ a₀ b₀ f promise := by
   intro π vis' k a₀ a f ts hr
   rcases Env.resolveReserved_mutLoan_origin hl hwl hwb hlinks hr with
     ⟨hπ, he⟩ | ⟨π₀, vis₀, a₁, ts₀, hsource⟩
   · obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := Value.mutLoan.inj he
-    exact ⟨π_b, a₀, β_b, f_b₀, f_b, out, hwb.read_written, rfl, hfuture⟩
-  · obtain ⟨π₀b, b₀, b, promise₀, promise, child, hborrow, hrelated⟩ := hwf.mlToMb hsource
-    obtain ⟨π', b', promise', child', htarget, hpromise⟩ :=
-      Env.resolveReserved_mutBorrow_target hl hb hdisj hwl hwb hlinks hborrow
-    exact ⟨π', b₀, b', promise₀, promise', child', htarget, hrelated.1,
-      BC.SubtypeM.trans hpromise hrelated.2⟩
+    exact ⟨π_b, a₀, β_b, f_b₀, f_b, out, Or.inl hwb.read_written, rfl, hfuture⟩
+  · obtain ⟨π₀b, b₀, b, promise₀, promise, child, hborrow, hrelated⟩ := hwf.mlToMb_le hcl hsource
+    rcases hborrow with hborrow | ⟨τ_c, hborrow⟩
+    · obtain ⟨π', b', promise', child', htarget, hpromise⟩ :=
+        Env.resolveReserved_mutBorrow_target hl hb hdisj hwl hwb hlinks hborrow
+      exact ⟨π', b₀, b', promise₀, promise', child', Or.inl htarget, hrelated.1,
+        .trans hpromise hrelated.2⟩
+    · obtain ⟨π', b', promise', τ'_c, child', htarget, hpromise⟩ :=
+        Env.resolveReserved_pinnedMutBorrow_target hl hb hdisj hwl hwb hlinks hborrow
+      exact ⟨π', b₀, b', promise₀, promise', child', Or.inr ⟨τ'_c, htarget⟩, hrelated.1,
+        .trans hpromise hrelated.2⟩
 
 theorem SequenceLinks.mutBorrow_origin_typed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId} {source target : Value}
@@ -268,6 +312,7 @@ theorem Env.resolveReserved_mbToMl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     {β₀ β_l : Lifetime} {β_b : Option Lifetime}
     {f_l f_b₀ f_b p : BC.Ty} {ts_l ts_b : List BC.Ty} {current out : Value}
     (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b)
@@ -284,10 +329,71 @@ theorem Env.resolveReserved_mbToMl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   · obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := Value.mutBorrow.inj he
     exact ⟨π_l, vis, b₀, β_l, f_l, ts_l,
       (hwb.read_disjoint hdisj.symm).mpr hwl.read_written, rfl, hfuture⟩
-  · obtain ⟨π₀l, vis₀, a₀, a, f, ts, hloan, hrelated⟩ := hwf.mbToMl hsource
+  · obtain ⟨π₀l, vis₀, a₀, a, f, ts, hloan, hrelated⟩ := hwf.mbToMl_le hcl hsource
     obtain ⟨π', vis', a', ts', htarget⟩ :=
       Env.resolveReserved_mutLoan_target hl hb hdisj hwl hwb hlinks hloan
     exact ⟨π', vis', a₀, a', f, ts', htarget, hrelated.1, BC.SubtypeM.trans hpromise hrelated.2⟩
+
+/-- A pinned mutable borrow after resolving a cyclic reservation comes from one before it. -/
+theorem Env.resolveReserved_pinnedMutBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx}
+    {Ω Ω₁ Ω₂ : Env} {π_l π_b π : Path} {vis : Bool} {ℓ k : LoanId}
+    {β₀ β_l a₀ : Lifetime} {β_b β_c : Option Lifetime}
+    {f_l f_b₀ f_b q₀ q c : BC.Ty} {ts_l : List BC.Ty} {current out w : Value}
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
+    (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
+    (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b₀ f_b out) Ω₂)
+    (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
+    (hr : EnvRead Ω₂ π (.pinnedMutBorrow k a₀ β_c q₀ q c w)) :
+    ∃ π₀ b₀ β'_c q' c' w', EnvRead Ω π₀ (.pinnedMutBorrow k b₀ β'_c q₀ q' c' w') := by
+  have hmid : ∀ {ρ : Path} {b₀ : Lifetime} {β'_c : Option Lifetime} {r r' : BC.Ty} {u : Value},
+      EnvRead Ω₁ ρ (.pinnedMutBorrow k b₀ β'_c q₀ r r' u) →
+      ∃ π₀ b₀ β''_c q' c' w', EnvRead Ω π₀ (.pinnedMutBorrow k b₀ β''_c q₀ q' c' w') := by
+    intro ρ b₀ β'_c r r' u hmid
+    rcases hwl.read_cases hmid with ⟨_, hsource⟩ | ⟨Q, hπ, hnew⟩ |
+      ⟨Q, hπ, hn, v₀, hsource, hw⟩
+    · exact ⟨ρ, b₀, β'_c, r, r', u, hsource⟩
+    · obtain ⟨hQ, he⟩ := hnew.leaf_value (by
+        intro e
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
+      cases he
+    · obtain ⟨u₀, rfl⟩ := hw.pinnedMutBorrow_ancestor hn
+      exact ⟨ρ, b₀, β'_c, r, r', u₀, hsource⟩
+  rcases hwb.read_cases hr with ⟨_, hm⟩ | ⟨Q, rfl, hnew⟩ | ⟨Q, hπ, hn, v₀, hm, hw⟩
+  · exact hmid hm
+  · rcases hnew.single_child (Value.single_child_of_equations (e := .deref) (inner := out)
+        (by
+          intro e
+          cases e with
+          | var | deref | loan | cycle | bot | field | ifThenElse => rfl)) with
+      ⟨hQ, he⟩ | ⟨Q, rfl, hread⟩
+    · cases he
+    · obtain ⟨Q₀, b₀, β'_c, q', c', w', hsource, -⟩ := hlinks.pinnedMutBorrowOrigins.read hread
+      exact ⟨π_l ++ (.loan :: Q₀), b₀, β'_c, q', c', w',
+        hl.append (.cyclicResLoan rfl rfl hsource)⟩
+  · obtain ⟨u₀, rfl⟩ := hw.pinnedMutBorrow_ancestor hn
+    exact hmid hm
+
+/-- Resolving a cyclic reservation keeps the loan of every pinned mutable borrow. -/
+theorem Env.resolveReserved_pinnedLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω₁ Ω₂ : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
+    {β₀ β_l : Lifetime} {β_b : Option Lifetime}
+    {f_l f_b₀ f_b p : BC.Ty} {ts_l ts_b : List BC.Ty} {current out : Value}
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b))
+    (hdisj : Path.Disjoint π_l π_b)
+    (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
+    (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b₀ f_b out) Ω₂)
+    (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
+    (hpin : Env.PinnedLoans Ω) : Env.PinnedLoans Ω₂ := by
+  intro π k a₀ β_c q₀ q c w hr
+  obtain ⟨π₀, b₀, _, q', c', w', hs⟩ :=
+    Env.resolveReserved_pinnedMutBorrow_origin hl hwl hwb hlinks hr
+  obtain ⟨π_m, vis', e₀, e, f, ts, hml⟩ := hpin hs
+  obtain ⟨π', vis'', e', ts', ht⟩ :=
+    Env.resolveReserved_mutLoan_target hl hb hdisj hwl hwb hlinks hml
+  exact ⟨π', vis'', e₀, e', f, ts', ht⟩
 
 theorem Env.resolveReserved_cml_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω₂ : Env} {π_l π_b π : Path} {vis vis' : Bool} {ℓ k : LoanId}
@@ -414,6 +520,40 @@ theorem EnvWrite.cmb_target_outside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     exact ⟨next, hout.read_written, Value.write_subtype_back (hlocal.after_child rfl) hi hback (hΩa hcmb).cyclicMutBorrow_child⟩
   · exact ⟨current, (hw.read_disjoint ⟨hn, hp⟩).mpr hcmb, .refl⟩
 
+/-- The pinned analogue of `EnvWrite.cmb_target_outside`. -/
+theorem EnvWrite.pmb_target_outside {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} {p q : Path} {old new : Value} {ℓ : LoanId} {α₀ : Lifetime}
+    {promise₀ promise stored : BC.Ty} {current : Value}
+    (hback : BC.Subtype D Δ.toBC Γ ∅ new.toBC old.toBC)
+    (hr : EnvRead Ω p old) (hw : EnvWrite Ω p new Ω')
+    (hcmb : EnvRead Ω q (.pinnedMutBorrow ℓ α₀ β_c promise₀ promise stored current))
+    (hn : ¬ Path.IsPrefix p q) (hΩa : Ω.AnnotationsWf D Δ.toBC) :
+    ∃ next, EnvRead Ω' q (.pinnedMutBorrow ℓ α₀ β_c promise₀ promise stored next) ∧
+      BC.Subtype D Δ.toBC Γ ∅ next.toBC current.toBC := by
+  classical
+  by_cases hp : Path.IsPrefix q p
+  · obtain ⟨S, hS⟩ := hp.2
+    have hne : S ≠ [] := by
+      rintro rfl
+      simp only [List.append_nil] at hS
+      exact hn ⟨hp.1.symm, hS ▸ List.prefix_rfl⟩
+    have he : p = ⟨q.pos, q.projs ++ S⟩ := by
+      have hpos := hp.1.symm
+      cases p
+      simp_all
+    subst p
+    have hq : (⟨q.pos, q.projs⟩ : Path) = q := by cases q; rfl
+    obtain ⟨root, target, hroot, hwrite, hout⟩ := EnvWrite.split hw
+    rw [hq] at hroot hout
+    have he := hroot.det hcmb
+    subst root
+    obtain ⟨R, next, hS', rfl, hi⟩ := hwrite.pinnedMutBorrow_target_inner hne
+    have hlocal : Read (.pinnedMutBorrow ℓ α₀ β_c promise₀ promise stored current) S old :=
+      EnvRead.inside_from_prefix hcmb hr rfl
+    rw [hS'] at hlocal
+    exact ⟨next, hout.read_written, Value.write_subtype_back (hlocal.after_child rfl) hi hback (by have h := hΩa hcmb; simp only [Value.AnnotationsWf] at h; exact h.2.2)⟩
+  · exact ⟨current, (hw.read_disjoint ⟨hn, hp⟩).mpr hcmb, .reflOld rfl⟩
+
 private theorem EnvWrite.clearLoan_cmb_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π_l π : Path} {vis : Bool} {ℓ k : LoanId} {β₀ β_l : Lifetime}
     {β : Option Lifetime} {f p₀ p c₀ c : BC.Ty} {ts : List BC.Ty} {child old : Value}
@@ -532,6 +672,7 @@ theorem Env.resolveReserved_cmlToCmb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     {β₀ β_l : Lifetime} {β_b : Option Lifetime}
     {f_l f_b₀ f_b p : BC.Ty} {ts_l ts_b : List BC.Ty} {current out : Value}
     (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b)
@@ -545,7 +686,7 @@ theorem Env.resolveReserved_cmlToCmb {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
         HasType D Δ Γ ∅ child f := by
   intro π vis' k Α' α f ts hr
   obtain ⟨π₀, vis₀, α₀, ts₀, hsource⟩ := Env.resolveReserved_cml_origin hl hwl hwb hlinks hr
-  obtain ⟨π₀b, β, promise₀, promise, stored₀, stored, child, hborrow, htype⟩ := hwf.cmlToCmb hsource
+  obtain ⟨π₀b, β, promise₀, promise, stored₀, stored, child, hborrow, htype⟩ := hwf.cmlToCmb_le hcl hsource
   obtain ⟨π', β', promise'₀, promise', stored'₀, stored', child', htarget, hsub⟩ :=
     Env.resolveReserved_cmb_target hl hb hdisj hwl hwb hto hlinks hborrow
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
@@ -556,6 +697,7 @@ theorem Env.resolveReserved_cmbToCml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     {β₀ β_l : Lifetime} {β_b : Option Lifetime}
     {f_l f_b₀ f_b p : BC.Ty} {ts_l ts_b : List BC.Ty} {current out : Value}
     (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b)
@@ -570,7 +712,7 @@ theorem Env.resolveReserved_cmbToCml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   obtain ⟨π₀, β₀, p₀₀, p₀, c₀₀, c₀, child₀, hsource, hsub⟩ :=
     Env.resolveReserved_cmb_origin hl hb hdisj hwl hwb hto hlinks hr
       (Env.AnnotationsWf.of_wellFormed hwf.bindingsWf)
-  obtain ⟨π₀l, vis₀, α, f, ts, hloan, htype⟩ := hwf.cmbToCml hsource
+  obtain ⟨π₀l, vis₀, α, f, ts, hloan, htype⟩ := hwf.cmbToCml_le hcl hsource
   obtain ⟨π', vis', α', ts', htarget⟩ := Env.resolveReserved_cml_target hl hb hdisj hwl hwb hlinks hloan
   exact ⟨π', vis', α', f, ts', htarget, BC.SubtypeM.trans hsub htype⟩
 
@@ -582,6 +724,7 @@ private theorem Value.reservedDescriptor_owned {v : Value} {d : ReservedDescript
   | resLoan | cyclicResLoan => cases hd; exact .inl rfl
   | resBorrow | cyclicResBorrow => cases hd; exact .inr rfl
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | activatedResBorrow | activatedResLoan | box | adt | variants | bot | fnPtr => cases hd
 
@@ -818,9 +961,12 @@ theorem Env.resolveReserved_reservedPairs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
     (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b₀ f_b out) Ω₂)
     (hto : out.toBC = latestFuture p ts_b)
-    (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out) :
+    (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
+    (hcl : Env.hctx Γ Ω = Γ) :
     Ω₂.ReservedPairs D Δ Γ := by
-  apply hwf.reservedPairs.transport_except (consumed := ℓ)
+  have hpairs := hwf.reservedPairs_hctx
+  simp only [hcl] at hpairs
+  apply hpairs.transport_except (consumed := ℓ)
   · intro π v d hr hd
     obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, _⟩ :=
       Env.resolveReserved_reserved_origin hwf.loanUnique hwf.borrowUnique hl hb hdisj hwl hwb hto hlinks hr hd
@@ -845,7 +991,8 @@ private theorem Read.ownedBorrow_nonempty_trace {v w : Value} {P : PathElems} {k
       obtain ⟨child, hc, hi⟩ := Read.cons_iff.mp hr
       rcases Value.mutBorrowId_eq_some_iff.mp hid with
         ⟨a₀, a, q, p, current, rfl⟩ | ⟨A, b, _, p, _, c, current, rfl⟩ |
-        ⟨_, a₀, a, p, ts, b₀, b, g, f, rfl⟩ | ⟨A, b₀, b, g, f, p, ts, rfl⟩
+        ⟨_, a₀, a, p, ts, b₀, b, g, f, rfl⟩ | ⟨A, b₀, b, g, f, p, ts, rfl⟩ |
+        ⟨a₀, _, q, p, c, current, rfl⟩
       · cases e with
         | deref => simp [PathElems.borrowTrace, PathElem.borrowTrace?]
         | var | loan | cycle | bot | field | ifThenElse => simp only [Value.childAt, reduceCtorEq] at hc
@@ -856,6 +1003,9 @@ private theorem Read.ownedBorrow_nonempty_trace {v w : Value} {P : PathElems} {k
         | var | deref | loan | cycle | bot | field | ifThenElse => simp only [Value.childAt, reduceCtorEq] at hc
       · cases e with
         | var | deref | loan | cycle | bot | field | ifThenElse => simp only [Value.childAt, reduceCtorEq] at hc
+      · cases e with
+        | deref => simp [PathElems.borrowTrace, PathElem.borrowTrace?]
+        | var | loan | cycle | bot | field | ifThenElse => simp only [Value.childAt, reduceCtorEq] at hc
 
 private theorem Read.ownedBorrow_prefix_eq {root v w : Value} {P Q : PathElems} {k : LoanId}
     (hp : Read root P v) (hq : Read root Q w) (hid : v.mutBorrowId = some k)
@@ -899,13 +1049,16 @@ private theorem SequenceLinks.borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ Q w, Read source Q w ∧ w.mutBorrowId = some k ∧ Q.borrowTrace = P.borrowTrace := by
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
     ⟨a₀, a, q, p, current, rfl⟩ | ⟨A, b, _, p, _, c, current, rfl⟩ |
-    ⟨_, a₀, a, p, ts, b₀, b, g, f, rfl⟩ | ⟨A, b₀, b, g, f, p, ts, rfl⟩
+    ⟨_, a₀, a, p, ts, b₀, b, g, f, rfl⟩ | ⟨A, b₀, b, g, f, p, ts, rfl⟩ |
+    ⟨a₀, _, q, p, c, current, rfl⟩
   · obtain ⟨Q, b₀, b, p₀, c₀, hs, ht⟩ := h.mutBorrowOrigins.read hr
     exact ⟨Q, _, hs, rfl, ht⟩
   · obtain ⟨Q, b₀, _, p₀, _, c₀, hs, ht⟩ := h.cyclicLinks.borrowOrigin hr
     exact ⟨Q, _, hs, rfl, ht⟩
   · exact h.reservedBorrow_origin hr rfl (by simp [ReservedDescriptor.Side])
   · exact h.reservedBorrow_origin hr rfl (by simp [ReservedDescriptor.Side])
+  · obtain ⟨Q, b₀, _, p₀, c₀, w₀, hs, ht⟩ := h.pinnedMutBorrowOrigins.read hr
+    exact ⟨Q, _, hs, rfl, ht⟩
 
 private theorem SequenceLinks.borrow_unique {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId} {source target : Value}
@@ -928,7 +1081,7 @@ private theorem Write.borrowId_nonempty {source target new : Value} {P : PathEle
   | ifThenElse hs hp ht hi => subst source; subst target; rfl
   | base hp ht => exact (hn hp).elim
   | var hs hp ht hi | derefBox hs hp ht hi | derefMutBorrow hs hp ht hi
-  | cyclicMutBorrow hs hp ht hi
+  | cyclicMutBorrow hs hp ht hi | pinnedMutBorrow hs hp ht hi
   | virtualMutLoan hs hp ht hi | fakeMutLoan hs hp ht hi | shrLoan hs hp ht hi
   | resLoan hs hp ht hi | activatedResLoan hs hp ht hi | activatedResBorrow hs hp ht hi
   | cyclicResLoan hs hp ht hi | bot hs hp ht hi | deadShrBorrow hs hp ht hi | deadMutBorrow hs hp ht hi
@@ -1220,7 +1373,7 @@ private theorem Write.loanId_nonempty {source target new : Value} {P : PathElems
   | ifThenElse hs hp ht hi => subst source; subst target; rfl
   | base hp ht => exact (hn hp).elim
   | var hs hp ht hi | derefBox hs hp ht hi | derefMutBorrow hs hp ht hi
-  | cyclicMutBorrow hs hp ht hi
+  | cyclicMutBorrow hs hp ht hi | pinnedMutBorrow hs hp ht hi
   | virtualMutLoan hs hp ht hi | fakeMutLoan hs hp ht hi | shrLoan hs hp ht hi
   | resLoan hs hp ht hi | activatedResLoan hs hp ht hi | activatedResBorrow hs hp ht hi
   | cyclicResLoan hs hp ht hi | bot hs hp ht hi | deadShrBorrow hs hp ht hi | deadMutBorrow hs hp ht hi
@@ -1440,6 +1593,91 @@ theorem SequenceLinks.ownedLoan_unique {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hp : Read target P v) (hq : Read target Q w)
     (hi : v.loanId = some k) (hi' : w.loanId = some k) : Q = P :=
   h.loan_unique hu hm hshared hp hq hi hi'
+
+/-- The pinned analogue of `Env.resolveReserved_cmb_target`, with the promised view. -/
+theorem Env.resolveReserved_pmb_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω₁ Ω₂ : Env} {π_l π_b π : Path} {vis : Bool} {ℓ k : LoanId}
+    {β₀ β_l a₀ : Lifetime} {β_b : Option Lifetime}
+    {f_l f_b₀ f_b p promise₀ promise stored : BC.Ty} {ts_l ts_b : List BC.Ty}
+    {current out child : Value}
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b))
+    (hdisj : Path.Disjoint π_l π_b)
+    (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
+    (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b₀ f_b out) Ω₂)
+    (hto : out.toBC = latestFuture p ts_b)
+    (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
+    (hr : EnvRead Ω π (.pinnedMutBorrow k a₀ β_c promise₀ promise stored child))
+    (hΩa : Ω.AnnotationsWf D Δ.toBC) :
+    ∃ π' β'_c p' c' child', EnvRead Ω₂ π' (.pinnedMutBorrow k a₀ β'_c promise₀ p' c' child') ∧
+      BC.Subtype D Δ.toBC Γ ∅ p' promise ∧
+      BC.Subtype D Δ.toBC Γ ∅ child'.toBC child.toBC := by
+  classical
+  have hbackL : BC.Subtype D Δ.toBC Γ ∅
+      (Value.mutLoan vis ℓ β₀ β_l f_l ts_l).toBC
+      (Value.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current).toBC := by
+    cases vis with
+    | false => exact .reflOld (by simp only [Value.toBC])
+    | true => exact .reflOld (by simp only [Value.toBC, BC.LftVar.ofOpt_some])
+  have hbackB : BC.Subtype D Δ.toBC Γ ∅
+      (Value.mutBorrow ℓ β₀ β_b f_b₀ f_b out).toBC
+      (Value.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b).toBC :=
+    .reflOld (by simp only [Value.toBC, hto])
+  by_cases hpre : Path.IsPrefix π_l π
+  · obtain ⟨Q, rfl, hread⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hl hr hpre
+      (by
+        intro e
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (by intro he; cases he)
+    obtain ⟨Q', β'_c, p', c', child', htarget, -, hp, hc⟩ := hlinks.pinnedMutBorrowTargets.readC hread
+    exact ⟨π_b ++ (.deref :: Q'), β'_c, p', c', child',
+      hwb.read_written.append (.derefMutBorrow rfl rfl htarget), hp, hc⟩
+  · obtain ⟨mid, hmid, hs₁⟩ := hwl.pmb_target_outside hbackL hl hr hpre hΩa
+    have hb₁ := (hwl.read_disjoint hdisj).mpr hb
+    have hΩ₁a : Ω₁.AnnotationsWf D Δ.toBC := hΩa.envWrite (hΩa hl).cyclicResLoan_mutLoan hwl
+    have hn := EnvRead.leaf_not_prefix hb₁ hmid
+      (by
+        intro e
+        cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (by intro he; cases he)
+    obtain ⟨next, hout, hs₂⟩ := hwb.pmb_target_outside hbackB hb₁ hmid hn hΩ₁a
+    exact ⟨π, β_c, promise, stored, next, hout, .reflOld rfl, .trans hs₂ hs₁⟩
+
+/-- Resolving a reserved pair keeps `pinned_links`, given the unicity of borrows afterwards. -/
+theorem Env.resolveReserved_pinnedLinksAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω₁ Ω₂ : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
+    {β₀ β_l : Lifetime} {β_b : Option Lifetime}
+    {f_l f_b₀ f_b p : BC.Ty} {ts_l ts_b : List BC.Ty} {current out : Value}
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l f_l ts_l current))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ Α_c β₀ β_b f_b₀ f_b p ts_b))
+    (hdisj : Path.Disjoint π_l π_b)
+    (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
+    (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b₀ f_b out) Ω₂)
+    (hto : out.toBC = latestFuture p ts_b)
+    (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
+    (hΩa : Ω.AnnotationsWf D Δ.toBC)
+    (huniq : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
+      EnvRead Ω₂ π v → EnvRead Ω₂ π' v' →
+      v.mutBorrowId = some ℓ → v'.mutBorrowId = some ℓ → π' = π)
+    (hpin : Env.PinnedLinksAt D Δ Γ Ω) : Env.PinnedLinksAt D Δ Γ Ω₂ := by
+  have hback : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty}
+      {v_c : Value},
+      EnvRead Ω₂ π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) →
+      ∃ (π₀ : Path) (β₀ : Lifetime) (β'_c : Option Lifetime) (σ_p σ_c : BC.Ty) (w_c : Value),
+        EnvRead Ω π₀ (.pinnedMutBorrow ℓ β₀ β'_c τ_p_0 σ_p σ_c w_c) :=
+    fun hr => Env.resolveReserved_pinnedMutBorrow_origin hl hwl hwb hlinks hr
+  have hloanT : ∀ {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty}
+      {v_c : Value} {π_m : Path} {vis : Bool} {α_m : Lifetime} {τ_f : BC.Ty}
+      {τs : List BC.Ty},
+      EnvRead Ω₂ π (.pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v_c) →
+      EnvRead Ω π_m (.mutLoan vis ℓ α₀ α_m τ_f τs) →
+      ∃ (π'' : Path) (vis' : Bool) (α_l' : Lifetime) (τs' : List BC.Ty),
+        EnvRead Ω₂ π'' (.mutLoan vis' ℓ α₀ α_l' τ_f τs') :=
+    fun _ hml => Env.resolveReserved_mutLoan_target hl hb hdisj hwl hwb hlinks hml
+  exact hpin.transport
+    (Env.pinnedOrigin_of_target hback
+      (fun hr => Env.resolveReserved_pmb_target hl hb hdisj hwl hwb hto hlinks hr hΩa) huniq)
+    hloanT
 
 end BorrowCheck.LLBCA
 

@@ -36,6 +36,24 @@ private theorem bc_wf {D : BC.DeclCtx} {δ : BC.TyVarCtx} (hD : D.WellFormed)
     (hw : τ.WellFormed D δ) : τ'.WellFormed D δ :=
   h.wellFormed hD hw
 
+/-- A BC expansion of an ADT type is an ADT type with as many arguments. -/
+private theorem expand_adt_inv {s : SymbolicId} {b : Bool} {T : String}
+    {αs : List (Option Lifetime)} {τs : List BC.Ty} {θ : BC.Ty}
+    (h : BC.Ty.Expand s b (.adt T (αs.map BC.LftVar.ofOpt) τs) θ) :
+    ∃ (αs' : List (Option Lifetime)) (τs' : List BC.Ty),
+      θ = .adt T (αs'.map BC.LftVar.ofOpt) τs' ∧ αs'.length = αs.length ∧
+        τs'.length = τs.length := by
+  cases h with
+  | @adt τ₀ τ₁ T₁ αs₁ τs₁ τs'₁ h h' hlen _ =>
+      simp only [BC.Ty.adt.injEq] at h
+      obtain ⟨rfl, hα, rfl⟩ := h
+      subst h'
+      refine ⟨αs₁, τs'₁, rfl, ?_, hlen.symm⟩
+      simpa only [List.length_map] using (congrArg List.length hα).symm
+  | lit h | var h | tuple h | mutBorrow h | shrBorrow h | resBorrow h | box h | cons h
+  | mutLoan h | shrLoan h | resLoan h | bot h | fnPtr h | symbolic h | ifThenElseTrue h
+  | ifThenElseFalse h | ifThenElseOther h | variants h => cases h
+
 /-- Every element of a pointwise expansion is the expansion of an element. -/
 private theorem values_expand_mem {s : SymbolicId} {b : Bool} {ts ts' : List BC.Ty}
     (h : BC.Tys.Expand s b ts ts') {t' : BC.Ty} (ht' : t' ∈ ts') :
@@ -166,6 +184,18 @@ theorem weak_compat_rel {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
         bc_wf hD hp' hwp, bc_wf hD hc' hwc, hp.symm.trans (hpp₀.trans hp0),
         bc_wf hD hp₀ hwp₀, hc0.symm.trans (hc₀c.trans hc), bc_wf hD hc₀ hwc₀⟩,
         .mutBorrow rfl rfl hp hc⟩
+  | pinnedMutBorrow h h' hp₀' hp' hc' _ ih =>
+      subst h h'
+      intro hw
+      obtain ⟨hpc, hvc, hwv, hwp, hwc, hpp₀, hwp₀⟩ := hw
+      have hp := bc_compat hD hp' hwp
+      have hc := bc_compat hD hc' hwc
+      have hp0 := bc_compat hD hp₀' hwp₀
+      obtain ⟨hnew, hchild⟩ := ih hwv
+      simp only [Value.toBC]
+      exact ⟨⟨hp.symm.trans (hpc.trans hc), hchild.symm.trans (hvc.trans hc), hnew,
+        bc_wf hD hp' hwp, bc_wf hD hc' hwc, hp.symm.trans (hpp₀.trans hp0),
+        bc_wf hD hp₀' hwp₀⟩, .mutBorrow rfl rfl hp hc⟩
   | @virtualMutLoan v v' α₀ α v_l v'_l τ_f τ'_f τ_s τ'_s h h' _ hf' hs ih =>
       subst h h'
       intro hw
@@ -318,7 +348,7 @@ theorem weak_compat_rel {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       exact ⟨⟨hf.symm.trans (hw.1.trans hp), bc_wf hD hf' hw.2.1,
         hf.symm.trans (hw.2.2.1.trans hf₀), bc_wf hD hf₀' hw.2.2.2.1, hcurrent⟩,
         .mutBorrow rfl rfl hf hcomp⟩
-  | @adtCons v v' T n αs τs vs vs' h h' hlen _ ih =>
+  | @adtCons v v' T n αs τs vs vs' ηs ζ φ h h' hlen _ ih =>
       subst h h'
       intro hw
       have hc : ∀ i (hi : i < vs.length), vs'[i].WeakWellFormed D Δ ∧
@@ -330,8 +360,11 @@ theorem weak_compat_rel {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       have hcomp : List.Forall₂ (BC.Compat D) (vs.map Value.toBC) (vs'.map Value.toBC) := by
         refine List.forall₂_iff_get.mpr ⟨by simp [hlen], fun i h₁ h₂ => ?_⟩
         simpa only [List.get_eq_getElem, List.getElem_map] using (hc i (by simpa using h₁)).2
-      exact adt_weak_compat hD hw rfl (fun _ _ => .refl) hnew hcomp hw.2.2
-  | @adt v v' T n αs τs τs' vs vs' h h' hτs hlen _ ih =>
+      exact adt_weak_compat hD hw rfl (fun _ _ _ _ he => by
+        have hnone := hw.1.choose_spec.2.1.mp rfl
+        rw [hnone] at he
+        cases he) rfl (fun _ _ => .refl) hnew hcomp hw.2.2
+  | @adt v v' T n αs αs' τs τs' vs vs' ηs ζ φ h h' hαs hτs hlen _ ih =>
       subst h h'
       intro hw
       have hc : ∀ i (hi : i < vs.length), vs'[i].WeakWellFormed D Δ ∧
@@ -344,7 +377,27 @@ theorem weak_compat_rel {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
         refine List.forall₂_iff_get.mpr ⟨by simp [hlen], fun i h₁ h₂ => ?_⟩
         simpa only [List.get_eq_getElem, List.getElem_map] using (hc i (by simpa using h₁)).2
       obtain ⟨hτlen, hτget⟩ := List.forall₂_iff_get.mp hτs
-      refine adt_weak_compat hD hw hτlen ?_ hnew hcomp ?_
+      refine adt_weak_compat hD hw ?_ ?_ hτlen ?_ hnew hcomp ?_
+      · cases hαs with
+        | none => rfl
+        | some hh => simp only [Option.map_some, hh.1]
+      · intro Td hTd as θ he
+        cases hαs with
+        | none => cases he
+        | @some h₀ h₁ hh =>
+            cases he
+            obtain ⟨as₀, θ₀⟩ := h₀
+            obtain ⟨hfst, hexp⟩ := hh
+            simp only at hfst hexp
+            subst hfst
+            obtain ⟨Td', hd', -, hα, -⟩ := hw.1
+            cases hTd.unique hd'
+            obtain ⟨-, ⟨αs₀, τs₀, rfl, h₁, h₂⟩, hwθ, hcθ⟩ := hα _ θ₀ rfl
+            obtain ⟨αs₁, τs₁, rfl, hl₁, hl₂⟩ := expand_adt_inv hexp
+            refine ⟨⟨αs₁, τs₁, rfl, hl₁.trans h₁, hl₂.trans h₂⟩, bc_wf hD hexp hwθ, ?_⟩
+            refine (bc_compat hD hexp hwθ).symm.trans (hcθ.trans ?_)
+            exact .adt rfl rfl rfl hτlen fun j hj =>
+              bc_compat hD (hτget j hj (by omega)) (hw.2.2 _ (List.getElem_mem hj))
       · intro i hi
         exact bc_compat hD (hτget i hi (by omega)) (hw.2.2 _ (List.getElem_mem hi))
       · intro τ' hτ'
@@ -527,6 +580,12 @@ theorem toLLBC_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {s : SymbolicId} {b : Bool} 
       rw [ToLLBC.cases_iff] at ht ⊢
       obtain ⟨w_c, rfl, ht⟩ := ht
       exact ⟨w_c, rfl, ih hw.2.1 ht⟩
+  | pinnedMutBorrow h h' _ _ _ _ ih =>
+      subst h h'
+      intro w hw ht
+      rw [ToLLBC.cases_iff] at ht ⊢
+      obtain ⟨w_c, rfl, ht⟩ := ht
+      exact ⟨w_c, rfl, ih hw.2.2.1 ht⟩
   | deadMutBorrowSome h h' _ _ _ _ _ ih =>
       subst h h'
       intro w hw ht
@@ -619,7 +678,7 @@ theorem toLLBC_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {s : SymbolicId} {b : Bool} 
       rw [ToLLBC.cases_iff] at ht ⊢
       obtain ⟨τ, w_c, rfl, ht, hc⟩ := ht
       exact ⟨τ, w_c, rfl, ih hw.1 ht, metadata_layout_rel hD hw.2.1.toV hf hc⟩
-  | @adtCons v v' T n αs τs vs vs' h h' hlen _ ih =>
+  | @adtCons v v' T n αs τs vs vs' ηs ζ φ h h' hlen _ ih =>
       subst h h'
       intro w hw ht
       rw [ToLLBC.cases_iff] at ht ⊢
@@ -639,7 +698,7 @@ theorem toLLBC_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {s : SymbolicId} {b : Bool} 
       have hi : i < vs.length := by omega
       exact ih i hi (hw.2.2.mem (List.getElem_mem hi))
         (hs.get hi (by simpa [← hs.length_eq] using hi))
-  | @adt v v' T n αs τs τs' vs vs' h h' hτs hlen _ ih =>
+  | @adt v v' T n αs αs' τs τs' vs vs' ηs ζ φ h h' hαs hτs hlen _ ih =>
       subst h h'
       intro w hw ht
       rw [ToLLBC.cases_iff] at ht ⊢
@@ -735,8 +794,8 @@ private theorem expand_ite_same {s : SymbolicId} {b bit : Bool} {v₀ v' : Value
   | ifThenElseOther he hs => cases he; exact (hs rfl).elim
   | lit he | var he | tuple he | mutLoan he | mutBorrow he | deadMutBorrowNone he
   | deadMutBorrowSome he | deadShrBorrowNone he | deadShrBorrowSome he
-  | cyclicMutLoan he | cyclicMutBorrow he | virtualMutLoan he | fakeMutLoan he
-  | shrLoan he | shrBorrow he | resBorrow he | activatedResBorrow he
+  | cyclicMutLoan he | cyclicMutBorrow he | pinnedMutBorrow he | virtualMutLoan he
+  | fakeMutLoan he | shrLoan he | shrBorrow he | resBorrow he | activatedResBorrow he
   | cyclicResBorrow he | resLoan he | activatedResLoan he | cyclicResLoan he | box he
   | adtCons he | adt he | botNone he | botSome he | fnPtr he | variants he => cases he
 
@@ -775,6 +834,11 @@ private theorem child_rel {s : SymbolicId} {b : Bool} {v v' : Value}
       | deref => exact .some hv
       | loan | bot | var | cycle | field | ifThenElse => simp [Value.childAt]
   | mutBorrow h h' _ _ hv =>
+      subst h h'
+      cases e with
+      | deref => exact .some hv
+      | loan | bot | var | cycle | field | ifThenElse => simp [Value.childAt]
+  | pinnedMutBorrow h h' _ _ _ hv =>
       subst h h'
       cases e with
       | deref => exact .some hv
@@ -829,7 +893,7 @@ private theorem child_rel {s : SymbolicId} {b : Bool} {v v' : Value}
       cases e with
       | field i => exact hlist hlen hvs i
       | deref | loan | bot | var | cycle | ifThenElse => simp [Value.childAt]
-  | adt h h' _ hlen hvs =>
+  | adt h h' _ _ hlen hvs =>
       subst h h'
       cases e with
       | field i => exact hlist hlen hvs i
@@ -935,6 +999,10 @@ theorem heads_rel {D : BC.DeclCtx} {Δ : TyVarCtx} {s : SymbolicId} {b : Bool} {
       subst h h'
       have hc := (weak_compat_rel hD hv hw.2.2.1).2.toShape
       simp only [WeakHeads.loan, WeakHeads.borrow, ← hc]
+      trivial
+  | pinnedMutBorrow h h' _ hp _ _ =>
+      subst h h'
+      simp only [WeakHeads.loan, WeakHeads.borrow, (bc_compat hD hp hw.2.2.2.1).toShape]
       trivial
   | resBorrow h h' hp _ _ _ =>
       subst h h'
@@ -1065,7 +1133,8 @@ private theorem cyclicMutLoan_source_rel {s : SymbolicId} {b : Bool} {v w : Valu
       subst h h'
       cases he
   | lit h h' | var h h' | tuple h h' | box h h' | mutLoan h h' | mutBorrow h h'
-  | deadMutBorrowNone h h' | deadMutBorrowSome h h' | cyclicMutBorrow h h' | virtualMutLoan h h' | fakeMutLoan h h'
+  | deadMutBorrowNone h h' | deadMutBorrowSome h h' | cyclicMutBorrow h h' | pinnedMutBorrow h h'
+  | virtualMutLoan h h' | fakeMutLoan h h'
   | shrLoan h h' | shrBorrow h h' | deadShrBorrowNone h h' | deadShrBorrowSome h h' | resBorrow h h'
   | activatedResBorrow h h' | cyclicResBorrow h h' | resLoan h h' | activatedResLoan h h'
   | cyclicResLoan h h' | adtCons h h' | adt h h' | botNone h h' | botSome h h' | fnPtr h h'
@@ -1090,7 +1159,8 @@ private theorem cyclicResBorrow_source_rel {s : SymbolicId} {b : Bool} {v w : Va
       subst h h'
       cases he
   | lit h h' | var h h' | tuple h h' | box h h' | mutLoan h h' | mutBorrow h h'
-  | deadMutBorrowNone h h' | deadMutBorrowSome h h' | cyclicMutLoan h h' | cyclicMutBorrow h h' | virtualMutLoan h h'
+  | deadMutBorrowNone h h' | deadMutBorrowSome h h' | cyclicMutLoan h h' | cyclicMutBorrow h h'
+  | pinnedMutBorrow h h' | virtualMutLoan h h'
   | fakeMutLoan h h' | shrLoan h h' | shrBorrow h h' | deadShrBorrowNone h h' | deadShrBorrowSome h h' | resBorrow h h'
   | activatedResBorrow h h' | resLoan h h' | activatedResLoan h h' | cyclicResLoan h h'
   | adtCons h h' | adt h h' | botNone h h' | botSome h h' | fnPtr h h' | variants h h' =>
@@ -1109,7 +1179,8 @@ private theorem cyclicMutBorrow_target_rel {s : SymbolicId} {b : Bool} {w : Valu
   | ifThenElseSame h _ => cases h
   | ifThenElseOther h => cases h
   | lit h | var h | tuple h | box h | mutLoan h | mutBorrow h | deadMutBorrowNone h | deadMutBorrowSome h
-  | cyclicMutLoan h | virtualMutLoan h | fakeMutLoan h | shrLoan h | shrBorrow h
+  | cyclicMutLoan h | pinnedMutBorrow h | virtualMutLoan h | fakeMutLoan h | shrLoan h
+  | shrBorrow h
   | deadShrBorrowNone h | deadShrBorrowSome h | resBorrow h | activatedResBorrow h | cyclicResBorrow h | resLoan h
   | activatedResLoan h | cyclicResLoan h | adtCons h | adt h | botNone h | botSome h
   | fnPtr h | variants h => cases h
@@ -1127,8 +1198,8 @@ private theorem cyclicResLoan_target_rel {s : SymbolicId} {b : Bool} {w : Value}
   | ifThenElseSame h _ => cases h
   | ifThenElseOther h => cases h
   | lit h | var h | tuple h | box h | mutLoan h | mutBorrow h | deadMutBorrowNone h | deadMutBorrowSome h
-  | cyclicMutLoan h | cyclicMutBorrow h | virtualMutLoan h | fakeMutLoan h | shrLoan h
-  | shrBorrow h | deadShrBorrowNone h | deadShrBorrowSome h | resBorrow h | activatedResBorrow h | cyclicResBorrow h
+  | cyclicMutLoan h | cyclicMutBorrow h | pinnedMutBorrow h | virtualMutLoan h | fakeMutLoan h
+  | shrLoan h | shrBorrow h | deadShrBorrowNone h | deadShrBorrowSome h | resBorrow h | activatedResBorrow h | cyclicResBorrow h
   | resLoan h | activatedResLoan h | adtCons h | adt h | botNone h | botSome h
   | fnPtr h | variants h => cases h
 

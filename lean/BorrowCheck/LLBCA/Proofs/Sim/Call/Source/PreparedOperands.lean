@@ -524,9 +524,9 @@ theorem evalOp_instantiateWithSymbolicIds_layout
         have hc₂ := ((hPs ⟨i, by omega⟩).2.1.compatV hD (hPs ⟨i, by omega⟩).2.2.toL
           (instantiateValueWithSymbolicIds_wellFormed ν σ η hη hσ hwv)).symm
         exact hc₀.trans (hc₁.trans hc₂)
-      have hf' : T_d.fieldTypes n T_d.emptyLftArgs (τargs.map (BC.Ty.subst σ)) =
-          τf.map (BC.Ty.subst σ) := by
-        rw [← hf, fieldTypes_subst (σ := σ) (n := n) hD hd (Nat.le_of_eq hty)]
+      have hf' : T_d.fieldTypes n T_d.emptyLftArgs (τargs.map (BC.Ty.subst σ)) = τf.map (BC.Ty.subst σ) := by
+        rw [← hf,
+          fieldTypes_subst (σ := σ) (n := n) hD hd (Nat.le_of_eq hty)]
         simp [BC.TypeDecl.emptyLftArgs]
       have heval : BC.EvalOp D Δ Γ Ω_a
           (instantiateOperandWithSymbolicIds ν σ (.cons T n τargs ops))

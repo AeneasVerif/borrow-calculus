@@ -33,6 +33,9 @@ theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
     | .cyclicMutBorrow ℓ _ α tp₀ tp tc₀ tc u =>
         ∃ Α'_c tp' tc' u', w = .cyclicMutBorrow ℓ Α'_c α tp₀ tp' tc₀ tc' u' ∧
           BC.Compat D tp tp' ∧ BC.Compat D tc tc' ∧ EqModComp D u u'
+    | .pinnedMutBorrow ℓ α₀ β_c tp₀ tp tc u =>
+        ∃ tp' tc' u', w = .pinnedMutBorrow ℓ α₀ β_c tp₀ tp' tc' u' ∧
+          BC.Compat D tp tp' ∧ BC.Compat D tc tc' ∧ EqModComp D u u'
     | .virtualMutLoan α₀ α u τ _ =>
         ∃ u' τ' ts', w = .virtualMutLoan α₀ α u' τ' ts' ∧
           EqModComp D u u' ∧ BC.Compat D τ τ' ∧
@@ -63,13 +66,13 @@ theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
     | .cyclicResBorrow ℓ _ β₀ β f₀ f p _ =>
         ∃ Α'_c f' p' ts', w = .cyclicResBorrow ℓ Α'_c β₀ β f₀ f' p' ts' ∧
           BC.Compat D p p' ∧ BC.Compat D f f' ∧ ∀ t ∈ ts', BC.Compat D p' t
-    | .adt T n _ _ ts vs =>
-        ∃ cons' αs'? ts' ws, w = .adt T n cons' αs'? ts' ws ∧
+    | .adt T n _ _ ts vs _ _ _ =>
+        ∃ cons' αs'? ts' ws ηs ζ φ, w = .adt T n cons' αs'? ts' ws ηs ζ φ ∧
           (∃ hlen : ts.length = ts'.length,
             ∀ i (hi : i < ts.length), BC.Compat D ts[i] ts'[i]) ∧ EqModCompList D vs ws
     | .variants T n _ vs _ =>
         (∃ ts' ws V', w = .variants T n ts' ws V' ∧ EqModCompList D vs ws) ∨
-          ∃ ts' ws, w = .adt T n true none ts' ws ∧ EqModCompList D vs ws
+          ∃ ts' ws, w = .adt T n true none ts' ws [] none false ∧ EqModCompList D vs ws
     | .fnPtr f τs τ_fn τ_fn_0 =>
         ∃ τ'_fn, w = .fnPtr f τs τ'_fn τ_fn_0 ∧ BC.Compat D τ_fn τ'_fn
     | .bot u τ =>
@@ -87,6 +90,7 @@ theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
   | deadMutBorrow hv hp hc hr hw => subst v; exact ⟨_, _, _, hw, hp, hc, hr⟩
   | cyclicMutLoan hv hc ht hw => subst v; exact ⟨_, _, _, hw, hc, ht⟩
   | cyclicMutBorrow hv hp hc hr hw => subst v; exact ⟨_, _, _, _, hw, hp, hc, hr⟩
+  | pinnedMutBorrow hv hp hc hr hw => subst v; exact ⟨_, _, _, hw, hp, hc, hr⟩
   | virtualMutLoan hv hr hc ht hw => subst v; exact ⟨_, _, _, hw, hr, hc, ht⟩
   | fakeMutLoan hv hr hw => subst v; exact ⟨_, hw, hr⟩
   | shrLoan hv hr hw => subst v; exact ⟨_, _, hw, hr⟩
@@ -98,8 +102,8 @@ theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
   | activatedResBorrow hv hw hp hf hr => subst v; exact ⟨_, _, _, hw, hp, hf, hr⟩
   | cyclicResLoan hv hw hf hs hr => subst v; exact ⟨_, _, _, _, hw, hf, hs, hr⟩
   | cyclicResBorrow hv hw hp hf hs => subst v; exact ⟨_, _, _, _, hw, hp, hf, hs⟩
-  | adt hv hshape hshape' harities hboth hl ht hr hw =>
-      subst v; exact ⟨_, _, _, _, hw, ⟨hl, ht⟩, hr⟩
+  | adt hv hshape hshape' harities hboth hl ht hr hτ hex hη hφ hζ hw =>
+      subst v; exact ⟨_, _, _, _, _, _, _, hw, ⟨hl, ht⟩, hr⟩
   | variants hv hw _ _ _ _ _ _ _ _ _ _ _ _ _ hr => subst v; exact .inl ⟨_, _, _, hw, hr⟩
   | variantsCons hv hw _ _ hr => subst v; exact .inr ⟨_, _, hw, hr⟩
   | bot hv hc hr hw => subst v; exact ⟨_, _, hw, hc, hr⟩
@@ -127,6 +131,9 @@ theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
         ∃ Α_c τ ts, v = .cyclicMutLoan vis ℓ Α_c α τ ts ∧ BC.Compat D τ τ'
     | .cyclicMutBorrow ℓ _ α tp₀ tp' tc₀ tc' u' =>
         ∃ Α_c tp tc u, v = .cyclicMutBorrow ℓ Α_c α tp₀ tp tc₀ tc u ∧
+          BC.Compat D tp tp' ∧ BC.Compat D tc tc' ∧ EqModComp D u u'
+    | .pinnedMutBorrow ℓ α₀ β_c tp₀ tp' tc' u' =>
+        ∃ tp tc u, v = .pinnedMutBorrow ℓ α₀ β_c tp₀ tp tc u ∧
           BC.Compat D tp tp' ∧ BC.Compat D tc tc' ∧ EqModComp D u u'
     | .virtualMutLoan α₀ α u' τ' _ =>
         ∃ u τ ts, v = .virtualMutLoan α₀ α u τ ts ∧
@@ -156,8 +163,8 @@ theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
     | .cyclicResBorrow ℓ _ β₀ β f₀ f' p' _ =>
         ∃ Α_c f p ts, v = .cyclicResBorrow ℓ Α_c β₀ β f₀ f p ts ∧
           BC.Compat D p p' ∧ BC.Compat D f f'
-    | .adt T n _ _ ts' ws =>
-        (∃ cons αs? ts vs, v = .adt T n cons αs? ts vs ∧
+    | .adt T n _ _ ts' ws _ _ _ =>
+        (∃ cons αs? ts vs ηs ζ φ, v = .adt T n cons αs? ts vs ηs ζ φ ∧
           (∃ hlen : ts.length = ts'.length,
             ∀ i (hi : i < ts.length), BC.Compat D ts[i] ts'[i]) ∧ EqModCompList D vs ws) ∨
           ∃ ts vs V, v = .variants T n ts vs V ∧ EqModCompList D vs ws
@@ -180,6 +187,7 @@ theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
   | deadMutBorrow hv hp hc hr hw => subst w; exact ⟨_, _, _, hv, hp, hc, hr⟩
   | cyclicMutLoan hv hc ht hw => subst w; exact ⟨_, _, _, hv, hc⟩
   | cyclicMutBorrow hv hp hc hr hw => subst w; exact ⟨_, _, _, _, hv, hp, hc, hr⟩
+  | pinnedMutBorrow hv hp hc hr hw => subst w; exact ⟨_, _, _, hv, hp, hc, hr⟩
   | virtualMutLoan hv hr hc ht hw => subst w; exact ⟨_, _, _, hv, hr, hc⟩
   | fakeMutLoan hv hr hw => subst w; exact ⟨_, hv, hr⟩
   | shrLoan hv hr hw => subst w; exact ⟨_, _, hv, hr⟩
@@ -191,8 +199,8 @@ theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
   | activatedResBorrow hv hw hp hf hr => subst w; exact ⟨_, _, _, hv, hp, hf, hr⟩
   | cyclicResLoan hv hw hf hs hr => subst w; exact ⟨_, _, _, _, hv, hf, hr⟩
   | cyclicResBorrow hv hw hp hf hs => subst w; exact ⟨_, _, _, _, hv, hp, hf⟩
-  | adt hv hshape hshape' harities hboth hl ht hr hw =>
-      subst w; exact .inl ⟨_, _, _, _, hv, ⟨hl, ht⟩, hr⟩
+  | adt hv hshape hshape' harities hboth hl ht hr hτ hex hη hφ hζ hw =>
+      subst w; exact .inl ⟨_, _, _, _, _, _, _, hv, ⟨hl, ht⟩, hr⟩
   | variants hv hw _ _ _ _ _ _ _ _ _ _ _ _ _ hr => subst w; exact ⟨_, _, _, hv, hr⟩
   | variantsCons hv hw _ _ hr => subst w; exact .inr ⟨_, _, _, hv, hr⟩
   | bot hv hc hr hw => subst w; exact ⟨_, _, hv, hc, hr⟩
@@ -225,12 +233,13 @@ theorem EqModComp.ids {D : BC.DeclCtx} {v w : Value}
   | deadMutBorrow hv hp hc hw => subst v; subst w; exact ⟨rfl, rfl⟩
   | cyclicMutLoan hv hc ht hw => subst v; subst w; exact ⟨rfl, rfl⟩
   | cyclicMutBorrow hv hp hc hr hw => subst v; subst w; exact ⟨rfl, rfl⟩
+  | pinnedMutBorrow hv hp hc hr hw => subst v; subst w; exact ⟨rfl, rfl⟩
   | virtualMutLoan hv hr hc ht hw => subst v; subst w; exact ⟨rfl, rfl⟩
   | fakeMutLoan hv hr hw => subst v; subst w; exact ⟨rfl, rfl⟩
   | shrLoan hv hr hw => subst v; subst w; exact ⟨rfl, rfl⟩
   | shrBorrow hv h₀ hc hw => subst v; subst w; exact ⟨rfl, rfl⟩
   | deadShrBorrow hv hc hw => subst v; subst w; exact ⟨rfl, rfl⟩
-  | adt hv hshape hshape' harities hboth hl ht hr hw =>
+  | adt hv hshape hshape' harities hboth hl ht hr hτ hex hη hφ hζ hw =>
       subst v; subst w; exact ⟨rfl, rfl⟩
   | variants hv hw _ _ _ _ _ _ _ _ _ _ _ _ _ hr | variantsCons hv hw _ _ hr =>
       subst v; subst w; exact ⟨rfl, rfl⟩
@@ -312,6 +321,11 @@ theorem EqModComp.childAt {D : BC.DeclCtx} {v w : Value}
       cases e with
       | cycle => exact .some hr
       | var | deref | loan | bot | field i | ifThenElse => exact .none
+  | pinnedMutBorrow hv hp hc hr hw =>
+      subst v; subst w
+      cases e with
+      | deref => exact .some hr
+      | var | loan | cycle | bot | field i | ifThenElse => exact .none
   | virtualMutLoan hv hr hc ht hw =>
       subst v; subst w
       cases e with
@@ -343,7 +357,7 @@ theorem EqModComp.childAt {D : BC.DeclCtx} {v w : Value}
           cases e with
           | bot => exact .some hr
           | var | deref | loan | cycle | field i | ifThenElse => exact .none
-  | adt hv hshape hshape' harities hboth hl ht hr hw | variants hv hw _ _ _ _ _ _ _ _ _ _ _ _ _ hr
+  | adt hv hshape hshape' harities hboth hl ht hr hτ hex hη hφ hζ hw | variants hv hw _ _ _ _ _ _ _ _ _ _ _ _ _ hr
   | variantsCons hv hw _ _ hr =>
       subst v; subst w
       cases e with

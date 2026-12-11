@@ -56,6 +56,7 @@ theorem placeEval_lit_nil {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
   | derefBox hv _ _ => cases hv
   | derefMutBorrow hv _ _ _ => cases hv
   | derefMutBorrowDerefCapa hv _ _ _ _ => cases hv
+  | derefPinnedMutBorrow hv _ _ _ => cases hv
   | enterSharedLoan hv _ _ => cases hv
   | enterVirtualMutLoan hv _ _ => cases hv
   | enterFakeMutLoan hv _ => cases hv
@@ -272,7 +273,7 @@ theorem program_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
     obtain ⟨Ω_b_l, rfl, hEnv_b⟩ := hrel.state_inv
     simp only [LLBCA.Outcome.ExecutionState] at hstate
     obtain ⟨Ω_p_l, hprepare, hEnv_p, hstate_p⟩ :=
-      hsubout.mutable_write_transfer hp hwout hstate hEnv_b
+      hsubout.mutable_write_transfer (LLBCA.TyVarCtx.WellFormed.empty D _) hp hwout hstate hEnv_b
     have hbody_p := hbody_l.reorg_suffix .return Ω_b_l Ω_p_l rfl hprepare
     obtain ⟨w_out, Ω_m_l, hmove_l, hOut, -⟩ := LLBCA.EvalOp.toLLBC hstate_p hEnv_p hmove
     simp only [BC.Operand.subst] at hmove_l

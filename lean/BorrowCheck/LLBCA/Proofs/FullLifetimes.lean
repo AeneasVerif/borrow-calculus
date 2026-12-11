@@ -17,6 +17,12 @@ type (with `BC.Ty.fullLifetimes`). See `BC.Proofs.FullLifetimes`.
 
 namespace BorrowCheck.LLBCA
 
+/-- Every lifetime of a folded header, `θ₀` included (with its layout annotations).
+    Proof-only. -/
+def headerAllLifetimes : Option AdtHeader → Finset Lifetime
+  | none => ∅
+  | some (αs, θ₀) => (αs.flatMap Option.toList).toFinset ∪ θ₀.fullLifetimes
+
 /-- Every lifetime occurring in an LLBCα value, *including* the lifetimes of its
     layout annotations. Proof-only. -/
 def Value.fullLifetimes : Value → Finset Lifetime
@@ -40,6 +46,9 @@ def Value.fullLifetimes : Value → Finset Lifetime
   | .cyclicMutBorrow _ Α_c β τ_p_0 τ_p τ_c_0 τ_c v =>
       lftSetLifetimes Α_c ∪ optionalLifetimeSet β ∪ τ_p_0.fullLifetimes ∪ τ_p.fullLifetimes ∪
         τ_c_0.fullLifetimes ∪ τ_c.fullLifetimes ∪ v.fullLifetimes
+  | .pinnedMutBorrow _ α₀ β τ_p_0 τ_p τ_c v =>
+      {α₀} ∪ optionalLifetimeSet β ∪ τ_p_0.fullLifetimes ∪ τ_p.fullLifetimes ∪
+        τ_c.fullLifetimes ∪ v.fullLifetimes
   | .virtualMutLoan α₀ α v τ_f τs =>
       {α₀, α} ∪ v.fullLifetimes ∪ τ_f.fullLifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅
@@ -47,9 +56,10 @@ def Value.fullLifetimes : Value → Finset Lifetime
   | .shrLoan _ _ α v => optionalLifetimeSet α ∪ v.fullLifetimes
   | .shrBorrow _ α₀ τ₀ α τ =>
       {α₀} ∪ τ₀.fullLifetimes ∪ optionalLifetimeSet α ∪ τ.fullLifetimes
-  | .adt _ _ _ αs? τs vs =>
-      (αs?.toList.flatten.flatMap Option.toList).toFinset ∪
+  | .adt _ _ _ αs? τs vs ηs ζ _ =>
+      headerAllLifetimes αs? ∪
         τs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅ ∪
+        ηs.toFinset ∪ optionalLifetimeSet ζ ∪
         vs.foldl (fun acc v => acc ∪ v.fullLifetimes) ∅
   | .variants T _ τs vs V =>
       (BC.Ty.variants T τs V).fullLifetimes ∪ vs.foldl (fun acc v => acc ∪ v.fullLifetimes) ∅

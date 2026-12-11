@@ -94,7 +94,7 @@ theorem ConstructorRefines.initial_supportRec
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact hf Γ h
   case h_8 =>
-      obtain ⟨rfl, rfl, T_d, hT, hc, hlen, h⟩ := h
+      obtain ⟨rfl, rfl, T_d, hT, hc, hex, hlen, h⟩ := h
       obtain ⟨αs, rfl⟩ := LftVar.exists_map_ofOpt_of_closed (Ty.WellFormedV.adt_iff.mp hw).2.2
       simp only [List.map_map, Function.comp_def, LftVar.toFree?_ofOpt, List.map_id'] at h hlen
       obtain ⟨hl, hf⟩ := list_initial_support hlen (fun i hi hi' =>
@@ -110,7 +110,7 @@ theorem ConstructorRefines.initial_supportRec
           (fun α hα => LftValidV_ofOpt.mp (hv.unfoldStep.1 _ (List.mem_map_of_mem hα)))
           hv.unfoldStep.2 _ (List.getElem_mem hi)
       · intro Γ hfr
-        have hfr' := hfr.constructor hD hT hc hw.toL
+        have hfr' := hfr.constructor hD hT hc hex hw.toL
         simp only [BCValueAllFrozenDeep] at hfr' ⊢
         exact hf Γ hfr'
   case h_9 =>

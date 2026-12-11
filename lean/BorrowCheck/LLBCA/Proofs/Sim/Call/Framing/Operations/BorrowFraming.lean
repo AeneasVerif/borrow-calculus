@@ -35,7 +35,8 @@ theorem read_payloads_var_frozen {Γ₀ : BC.LftCtx} {Ω : Env} {π : Path}
 
 theorem mut_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {out : Value}
-    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
+    (hw : Env.WellFormed D Δ Γ Ω) (hvf : Env.VarPayloadsFrozen Γ Ω)
+    (hc : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (h : EvalRv D Δ Γ Ω (.mutBorrow p) out Ω') :
@@ -46,7 +47,7 @@ theorem mut_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   | mutBorrow he hp hcompat hav hl hle hf hwrite hv =>
       subst out
       have hr := place_envRead hp
-      have hn := place_no_var hw hc hp (by simp) (by simp)
+      have hn := place_no_var hw hvf hc hp (by simp) (by simp)
       refine ⟨write_outFrames_current (mutable_place_current hw hc hp) hwrite, ?_⟩
       exact consAnon_var_frozen
         (read_payloads_var_frozen hvars hr (by simp [varPayloads]))
@@ -73,7 +74,8 @@ theorem mut_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem reserved_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {out : Value}
-    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
+    (hw : Env.WellFormed D Δ Γ Ω) (hvf : Env.VarPayloadsFrozen Γ Ω)
+    (hc : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (h : EvalRv D Δ Γ Ω (.resBorrow p) out Ω') :
@@ -84,7 +86,7 @@ theorem reserved_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   | resBorrow he hp hf hα hβ hab hpc hpf halp half hwrite hv =>
       subst out
       have hr := place_envRead hp
-      have hn := place_no_var hw hc hp (by simp) (by simp)
+      have hn := place_no_var hw hvf hc hp (by simp) (by simp)
       refine ⟨write_outFrames_current (mutable_place_current hw hc hp) hwrite, ?_⟩
       exact consAnon_var_frozen
         (empty_payloads_var_frozen (by simp [varPayloads]))
@@ -147,10 +149,12 @@ theorem erasedEq_write_frameTransport {Ω Ω' : Env} {π : Path} {old new : Valu
           · subst i
             simp only [List.getElem_set_self]
             rw [(List.getElem?_eq_some_iff.mp hg).2]
-            refine ⟨rfl, hwr.toBC_congr hrd hbc, fun Ξ hv => ?_⟩
-            exact Value.AllValidLifetimes.write hv hwr.eraseHidden.eraseCyclicSets
-              (he ▸ Value.AllValidLifetimes.read hv hrd.eraseHidden.eraseCyclicSets)
-          · simp [Ne.symm hpos]
+            refine NamedImage.of_eq (hwr.toBC_congr hrd hbc) (hwr.initLfts_congr hrd ?_)
+            have h := congrArg Value.initLfts he
+            simpa only [Value.initLfts_eraseCyclicSets,
+              Value.initLfts_eraseHiddenLoanLifetimes] using h
+          · simp only [List.getElem_set_ne (Ne.symm hpos)]
+            exact NamedImage.refl _
 
 /-- Enlarging stored cyclic sets transports every binding. -/
 theorem enlargeCyclicSets_frameTransport {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -212,7 +216,8 @@ creation writes the accessed payload itself; reuse wraps the reached value in a
 hidden loan, so caller frames are only transported (`FrameTransport`). -/
 theorem shared_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env} {p : BC.Place} {out : Value}
-    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
+    (hw : Env.WellFormed D Δ Γ Ω) (hvf : Env.VarPayloadsFrozen Γ Ω)
+    (hc : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (h : EvalRv D Δ Γ Ω (.shrBorrow p) out Ω') :
@@ -223,7 +228,7 @@ theorem shared_borrow_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   | shrBorrowFresh he hp hl hge hsub hav hf hwrite hv =>
       subst out
       have hr := place_noShrDeref_envRead hc hp
-      have hn := place_no_var hw hc hp (by simp) (by simp)
+      have hn := place_no_var hw hvf hc hp (by simp) (by simp)
       refine ⟨.of_outFrames_eq (write_outFrames_current (noShrDeref_place_current hw hc hp)
         hwrite), ?_⟩
       exact consAnon_var_frozen

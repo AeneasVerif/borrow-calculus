@@ -23,6 +23,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Defs
 public import BorrowCheck.LLBCA.Proofs.Retarget
 public import Mathlib.Data.Finset.Card
 
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
@@ -54,7 +55,7 @@ private theorem Value.toMutOrCyclicBorrow_mutBorrowId {v v_c : Value} {ℓ : Loa
     (h : v.toMutOrCyclicBorrow = some (ℓ, v_c)) : v.mutBorrowId = some ℓ := by
   cases v with
   | ifThenElse => simp [Value.toMutOrCyclicBorrow] at h
-  | mutBorrow | cyclicMutBorrow =>
+  | mutBorrow | cyclicMutBorrow | pinnedMutBorrow =>
       simp_all [Value.toMutOrCyclicBorrow, Value.mutBorrowId]
   | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan
       | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot | fnPtr
@@ -68,7 +69,7 @@ private theorem Value.toMutOrCyclicBorrow_toBorrowCurrent {v v_c : Value} {ℓ :
     v.toBorrowCurrent = some (ℓ, v_c) := by
   cases v with
   | ifThenElse => simp [Value.toMutOrCyclicBorrow] at h
-  | mutBorrow | cyclicMutBorrow =>
+  | mutBorrow | cyclicMutBorrow | pinnedMutBorrow =>
       simpa only [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] using h
   | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot | fnPtr
@@ -82,7 +83,7 @@ private theorem Value.toMutOrCyclicLoan_loanId {v : Value} {ℓ : LoanId}
   | ifThenElse => simp [Value.toMutOrCyclicLoan] at h
   | mutLoan | cyclicMutLoan | resLoan | cyclicResLoan =>
       simp_all [Value.toMutOrCyclicLoan, Value.loanId]
-  | lit | var | tuple | box | mutBorrow | deadMutBorrow | cyclicMutBorrow
+  | lit | var | tuple | box | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow
       | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot | fnPtr
       | variants =>
       simp [Value.toMutOrCyclicLoan] at h
@@ -97,7 +98,7 @@ private theorem Value.toMutOrCyclicBorrow_mem_loans {v v_c : Value} {ℓ : LoanI
     (h : v.toMutOrCyclicBorrow = some (ℓ, v_c)) : ℓ ∈ v.loans := by
   cases v with
   | ifThenElse => simp [Value.toMutOrCyclicBorrow] at h
-  | mutBorrow | cyclicMutBorrow =>
+  | mutBorrow | cyclicMutBorrow | pinnedMutBorrow =>
       simp_all [Value.toMutOrCyclicBorrow, Value.loans]
   | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan
       | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot | fnPtr
@@ -110,7 +111,7 @@ private theorem Value.toBorrowCurrent_mem_loans {v v_c : Value} {ℓ : LoanId}
     (h : v.toBorrowCurrent = some (ℓ, v_c)) : ℓ ∈ v.loans := by
   cases v with
   | ifThenElse => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] at h
-  | mutBorrow | cyclicMutBorrow | resLoan | cyclicResLoan =>
+  | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | resLoan | cyclicResLoan =>
       simp_all [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow, Value.loans]
   | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot | fnPtr
@@ -124,7 +125,7 @@ theorem Value.toMutOrCyclicLoan_mem_loans {v : Value} {ℓ : LoanId}
   | ifThenElse => simp [Value.toMutOrCyclicLoan] at h
   | mutLoan | cyclicMutLoan | resLoan | cyclicResLoan =>
       simp_all [Value.toMutOrCyclicLoan, Value.loans]
-  | lit | var | tuple | box | mutBorrow | deadMutBorrow | cyclicMutBorrow
+  | lit | var | tuple | box | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow
       | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot | fnPtr
       | variants =>
       simp [Value.toMutOrCyclicLoan] at h
@@ -282,7 +283,7 @@ private theorem Env.BorrowDepAcyclic.not_degenerate_selfLoan {Ω : Env}
 /-! ### The termination measure for shared access through a cyclic mutable loan
 
 This is the payoff the invariant was designed for. In
-`placeEval_shared_subtype` (and in `Place.normalize_sharedBorrow`), the
+`placeEval_shared_subtype` (and in `Place.normalize_sharedBorrow_aux`), the
 alternative `SharedSubtype-MutableLoan-Dead-Left` applied to
 `SharedSubtype-CyclicMutableLoan` forces `PlaceProj-CyclicMutableLoan` on the
 LLBC^α side while BC consumes no access step, so the access fuel does not
@@ -313,7 +314,7 @@ theorem Env.ZeroReach.empty {Ω : Env} {v : Value} : Env.ZeroReach Ω ∅ v := b
 
 /-- Descending through wrappers that cross no indirection preserves the
     hypothesis. This is what the `.bot`/`.loan` steps of
-    `placeEval_shared_subtype` use. -/
+    `placeEval_shared_subtype_aux` use. -/
 private theorem Env.ZeroReach.read {Ω : Env} {V : Finset LoanId} {v v₀ : Value}
     {Q₀ : PathElems} (h : Env.ZeroReach Ω V v)
     (hrd : Read v Q₀ v₀) (hQ₀ : PathElems.derefCount Q₀ = 0) :

@@ -56,6 +56,7 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
   refine {
     sourceWf := hs
     targetWf := ht
+    hiddenLive := hshared.hiddenLive
     subtypeBack := ?_
     sharedView := hshared.sharedView
     placeEval := ?_
@@ -70,6 +71,22 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
       (s.child source) (s.child target) (s.notCyclic source) (s.notCyclic target) h.cyclicLinks
     reservedRecords := ?_
     sharedLoanUnique := ?_
+    pinnedMutBorrowTargets := Value.PinnedMutBorrowTargets.ofChildren
+      (by
+        intro ℓ α₀ β_c p₀ p τ v he
+        cases s with
+        | loan | cyclicLoan | activatedLoan | activatedBorrow => cases he)
+      (fun e u hu => by
+        obtain ⟨rfl, rfl⟩ := ReservedShell.child_inv hu
+        exact ⟨_, s.child target, h.pinnedMutBorrowTargets⟩)
+    pinnedMutBorrowOrigins := Value.PinnedMutBorrowOrigins.ofChildren
+      (by
+        intro ℓ α₀ β_c p₀ p τ v he
+        cases s with
+        | loan | cyclicLoan | activatedLoan | activatedBorrow => cases he)
+      (fun e u hu => by
+        obtain ⟨rfl, rfl⟩ := ReservedShell.child_inv hu
+        exact ⟨_, s.child source, h.pinnedMutBorrowOrigins⟩)
     borrowEdgeOrigin := ?_
   }
   · cases s with
@@ -94,7 +111,7 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     | base hP hout =>
         subst out
         exact ⟨s.wrap target, π, .base hP rfl,
-          fun _ => ⟨⟨Α, ht⟩, hshared.sharedView (BC.Ctx.Le.refl Γ)⟩⟩
+          fun _ hHL => ⟨⟨Α, ht⟩, hshared.hiddenLive hHL, hshared.sharedView (BC.Ctx.Le.refl Γ)⟩⟩
     | enterReservedLoan hv hcap hi =>
         cases s with
         | loan =>
@@ -117,6 +134,7 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
             exact ⟨out', π', .enterActivatedResBorrow rfl hp', hr⟩
         | loan | cyclicLoan | activatedLoan => cases hv
     | cyclicResBorrow hv | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
+    | derefPinnedMutBorrow hv
     | derefShrBorrow hv | enterSharedLoan hv
     | enterVirtualMutLoan hv | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv
     | enterDeadMutBorrow hv | enterDeadShrBorrow hv

@@ -38,6 +38,9 @@ def Value.expandFn (s : SymbolicId) (b : Bool) : Value → Value
   | .cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v =>
       .cyclicMutBorrow ℓ Α_c α (τ_p_0.expandFn s b) (τ_p.expandFn s b) (τ_c_0.expandFn s b)
         (τ_c.expandFn s b) (expandFn s b v)
+  | .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v =>
+      .pinnedMutBorrow ℓ α₀ β_c (τ_p_0.expandFn s b) (τ_p.expandFn s b) (τ_c.expandFn s b)
+        (expandFn s b v)
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan α₀ α (expandFn s b v) (τ_f.expandFn s b)
         (τs.map (BC.Ty.expandFn s b))
@@ -66,9 +69,10 @@ def Value.expandFn (s : SymbolicId) (b : Bool) : Value → Value
       .cyclicResLoan vis ℓ Α_c β₀ β (τ_f.expandFn s b) (τs.map (BC.Ty.expandFn s b))
         (expandFn s b v)
   | .box v => .box (expandFn s b v)
-  | .adt T n cons αs τs vs =>
-      .adt T n cons αs (if cons then τs else τs.map (BC.Ty.expandFn s b))
-        (vs.map (expandFn s b))
+  | .adt T n cons αs τs vs ηs ζ φ =>
+      .adt T n cons (if cons then αs else αs.map fun (αs, θ₀) => (αs, θ₀.expandFn s b))
+        (if cons then τs else τs.map (BC.Ty.expandFn s b))
+        (vs.map (expandFn s b)) ηs ζ φ
   | .variants T n τs vs V =>
       .variants T n τs (vs.map (expandFn s b))
         (V.map (Option.map (List.map (BC.Ty.expandFn s b))))

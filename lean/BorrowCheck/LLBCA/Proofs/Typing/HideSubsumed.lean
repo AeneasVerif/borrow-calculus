@@ -65,16 +65,18 @@ open BorrowCheck.BC (LftCtx)
     `Value.WellFormed.change_alpha`, restated with `BC.AlphaRetarget`. -/
 theorem Value.WellFormed.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α Α' : BC.LftSet} {allowDead : Bool} {v : Value}
-    (h : v.WellFormed D Δ Γ Α allowDead) (hΑ : BC.AlphaRetarget Γ Α Α') :
+    (h : v.WellFormed D Δ Γ Α allowDead) (hΑ : BC.AlphaRetarget Γ Α Α')
+    (hHL : v.HiddenLive Γ) :
     v.WellFormed D Δ Γ Α' allowDead :=
-  h.change_alpha hΑ
+  h.change_alpha (hHL := hHL) hΑ
 
 /-- The list counterpart of `Value.WellFormed.retarget`. -/
 theorem Values.WellFormed.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α Α' : BC.LftSet} {allowDead : Bool} {vs : List Value}
-    (h : Values.WellFormed D Δ Γ Α vs allowDead) (hΑ : BC.AlphaRetarget Γ Α Α') :
+    (h : Values.WellFormed D Δ Γ Α vs allowDead) (hΑ : BC.AlphaRetarget Γ Α Α')
+    (hHL : (Value.tuple vs).HiddenLive Γ) :
     Values.WellFormed D Δ Γ Α' vs allowDead :=
-  h.change_alpha hΑ
+  h.change_alpha hΑ hHL
 
 /-- LLBCα typing is monotone along the cover preorder. -/
 theorem HasType.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -93,9 +95,10 @@ theorem subtypeSequence.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-- LLBCα forgettability is monotone along the cover preorder. -/
 theorem Forgettable.retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α Α' : BC.LftSet} {inside : Bool} {v : Value}
-    (h : Forgettable D Δ Γ Α inside v) (hΑ : BC.AlphaRetarget Γ Α Α') :
+    (h : Forgettable D Δ Γ Α inside v) (hΑ : BC.AlphaRetarget Γ Α Α')
+    (hHL : v.HiddenLive Γ) :
     Forgettable D Δ Γ Α' inside v :=
-  h.retarget_alpha hΑ.forgettable
+  h.retarget_alpha (hHL := hHL) hΑ.forgettable
 
 /-- The side condition of a hidden shared loan, as in `Value.WellFormed`. -/
 abbrev HiddenJustified (Γ : LftCtx) (Α : BC.LftSet) (allowDead : Bool)
@@ -123,14 +126,14 @@ theorem HiddenJustified.of_live {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool
 theorem Value.WellFormed.hideSubsumed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value}
     (h : (Value.shrLoan true ℓ α v).WellFormed D Δ Γ Α allowDead)
-    (hα : HiddenJustified Γ Α allowDead α) :
+    (hα : HiddenJustified Γ Α allowDead α) (hHL : v.HiddenLive Γ) :
     (Value.shrLoan false ℓ α v).WellFormed D Δ Γ Α allowDead := by
   refine ⟨fun _ => hα, ?_⟩
   have hv : v.WellFormed D Δ Γ (insert α Α) allowDead := by
     simpa only [Value.WellFormed, if_true] using h.2
   simpa only [if_false, Bool.false_eq_true] using
     hv.retarget (BC.AlphaRetarget.insert_covered (by
-      simpa only [BC.LftVar.monadLift_eq_ofOpt] using hα.covered))
+      simpa only [BC.LftVar.monadLift_eq_ofOpt] using hα.covered)) hHL
 
 /-- Revealing a hidden shared loan always preserves well-formedness: the payload's
     index grows from `Α` to `insert α Α`. -/
@@ -180,15 +183,15 @@ theorem Value.toBC_visible_subtype_hidden {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     loan it discharges the lifetime that the loan adds to its payload's index. -/
 theorem Forgettable.hide {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value}
-    (h : Forgettable D Δ Γ Α inside (.shrLoan true ℓ α v)) :
+    (h : Forgettable D Δ Γ Α inside (.shrLoan true ℓ α v)) (hHL : v.HiddenLive Γ) :
     Forgettable D Δ Γ Α inside (.shrLoan false ℓ α v) := by
   cases h with
   | shrLoan hv hguard hi =>
       cases hv
-      exact .shrLoan rfl (fun hf => by cases hf) (hi.of_shrLoan_alpha hguard)
+      exact .shrLoan rfl (fun hf => by cases hf) (hi.of_shrLoan_alpha hguard hHL)
   | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
   | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv
-  | virtualMutLoan hv | cyclicMutBorrow hv | fakeMutLoan hv | box hv | adt hv
+  | virtualMutLoan hv | cyclicMutBorrow hv | pinnedMutBorrow hv | fakeMutLoan hv | box hv | adt hv
   | bot hv | resBorrow hv | resLoan hv | activatedResBorrow hv
   | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv | variants hv => cases hv
 
@@ -229,7 +232,8 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {inside : Bool}
     (hread : Read source P (.shrLoan true ℓ α u))
     (hwrite : Write source P (.shrLoan false ℓ α u) target)
-    (hf : Forgettable D Δ Γ Α inside source) (hsw : source.WeakWellFormed D Δ) :
+    (hf : Forgettable D Δ Γ Α inside source) (hsw : source.WeakWellFormed D Δ)
+    (hHL : source.HiddenLive Γ) :
     Forgettable D Δ Γ Α inside target := by
   generalize heq : Value.shrLoan false ℓ α u = replacement at hwrite
   induction hwrite generalizing Γ Α inside with
@@ -237,7 +241,7 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst hp; subst hout; subst heq
       have he := hread.det (.base rfl rfl)
       subst he
-      exact hf.hide
+      exact hf.hide hHL
   | var hv hp hout hw ih =>
       subst_vars
       cases hf with
@@ -245,7 +249,7 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           cases hv
           exact .var rfl hflag
       | ifThenElse hv | lit hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
-      | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv
+      | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv | pinnedMutBorrow hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
       | activatedResBorrow hv | activatedResLoan hv
       | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv | variants hv => cases hv
@@ -254,10 +258,10 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases hf with
       | box hv hi =>
           cases hv
-          exact .box rfl (ih (hread.after_child rfl) hi hsw rfl)
+          exact .box rfl (ih (hread.after_child rfl) hi hsw hHL rfl)
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
-      | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | adt hv | bot hv | resBorrow hv
+      | cyclicMutBorrow hv | pinnedMutBorrow hv | fakeMutLoan hv | shrLoan hv | adt hv | bot hv | resBorrow hv
       | resLoan hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv
       | cyclicResBorrow hv | fnPtr hv | variants hv => cases hv
   | fakeMutLoan hv hp hout hw ih =>
@@ -265,10 +269,10 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases hf with
       | fakeMutLoan hv ha hi =>
           cases hv
-          exact .fakeMutLoan rfl ha (ih (hread.after_child rfl) hi hsw rfl)
+          exact .fakeMutLoan rfl ha (ih (hread.after_child rfl) hi hsw hHL rfl)
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
-      | cyclicMutBorrow hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
+      | cyclicMutBorrow hv | pinnedMutBorrow hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
       | activatedResBorrow hv | activatedResLoan hv
       | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv | variants hv => cases hv
   | derefMutBorrow hv hp hout hw ih =>
@@ -278,9 +282,9 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           cases hv
           have hr := hread.after_child rfl
           exact .mutBorrow rfl (.trans (hw.hide_image hr hsw.2.1 _ ∅) ht)
-            (ih hr hi hsw.2.1 rfl)
+            (ih hr hi hsw.2.1 hHL rfl)
       | ifThenElse hv | lit hv | var hv | tuple hv | shrBorrow hv | deadMutBorrow hv
-      | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv
+      | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv | pinnedMutBorrow hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
       | activatedResBorrow hv | activatedResLoan hv
       | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv | variants hv => cases hv
@@ -290,22 +294,33 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | resLoan hv ht hi hf =>
           cases hv
           have hr := hread.after_child rfl
-          exact .resLoan rfl (.trans (hw.hide_image hr hsw.1 _ ∅) ht) (ih hr hi hsw.1 rfl) hf
+          exact .resLoan rfl (.trans (hw.hide_image hr hsw.1 _ ∅) ht) (ih hr hi hsw.1 hHL rfl) hf
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
-      | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
+      | cyclicMutBorrow hv | pinnedMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
       | resBorrow hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv
       | cyclicResBorrow hv | fnPtr hv | variants hv => cases hv
   | cyclicMutBorrow hv hp hout hw ih =>
       subst_vars
       cases hf with
-      | cyclicMutBorrow hv ht hf =>
+      | cyclicMutBorrow hv ht hi =>
           cases hv
-          exact .cyclicMutBorrow rfl ht hf
+          exact .cyclicMutBorrow rfl ht (ih (hread.after_child rfl) hi hsw.2.2.1 hHL rfl)
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
-      | activatedResBorrow hv | activatedResLoan hv
+      | activatedResBorrow hv | activatedResLoan hv | pinnedMutBorrow hv
+      | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv | variants hv => cases hv
+  | pinnedMutBorrow hv hp hout hw ih =>
+      subst_vars
+      cases hf with
+      | pinnedMutBorrow hv ht hi =>
+          cases hv
+          exact .pinnedMutBorrow rfl ht (ih (hread.after_child rfl) hi hsw.2.2.1 hHL rfl)
+      | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
+      | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
+      | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
+      | activatedResBorrow hv | activatedResLoan hv | cyclicMutBorrow hv
       | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv | variants hv => cases hv
   | cyclicResLoan hv hp hout hw ih =>
       subst_vars
@@ -315,7 +330,7 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           exact .cyclicResLoan rfl hf
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
-      | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
+      | cyclicMutBorrow hv | pinnedMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
       | resBorrow hv | resLoan hv | activatedResBorrow hv | activatedResLoan hv
       | cyclicResBorrow hv | fnPtr hv | variants hv => cases hv
   | activatedResLoan hv hp hout hw ih =>
@@ -323,10 +338,10 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases hf with
       | activatedResLoan hv hf hi =>
           cases hv
-          exact .activatedResLoan rfl hf (ih (hread.after_child rfl) hi hsw.2.1 rfl)
+          exact .activatedResLoan rfl hf (ih (hread.after_child rfl) hi hsw.2.1 hHL rfl)
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
-      | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
+      | cyclicMutBorrow hv | pinnedMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
       | resBorrow hv | resLoan hv
       | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv
           | variants hv => cases hv
@@ -335,10 +350,10 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases hf with
       | activatedResBorrow hv hf hi =>
           cases hv
-          exact .activatedResBorrow rfl hf (ih (hread.after_child rfl) hi hsw.2.1 rfl)
+          exact .activatedResBorrow rfl hf (ih (hread.after_child rfl) hi hsw.2.1 hHL rfl)
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
-      | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
+      | cyclicMutBorrow hv | pinnedMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv
       | resBorrow hv | resLoan hv
       | activatedResLoan hv | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv
           | variants hv => cases hv
@@ -347,9 +362,9 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases hf with
       | virtualMutLoan hv hf hi =>
           cases hv
-          exact .virtualMutLoan rfl hf (ih (hread.after_child rfl) hi hsw.1 rfl)
+          exact .virtualMutLoan rfl hf (ih (hread.after_child rfl) hi hsw.1 hHL rfl)
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
-      | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | cyclicMutBorrow hv
+      | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | cyclicMutBorrow hv | pinnedMutBorrow hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
       | activatedResBorrow hv | activatedResLoan hv
       | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv | variants hv => cases hv
@@ -358,10 +373,10 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       cases hf with
       | shrLoan hv ha hi =>
           cases hv
-          exact .shrLoan rfl ha (ih (hread.after_child rfl) hi hsw rfl)
+          exact .shrLoan rfl ha (ih (hread.after_child rfl) hi hsw hHL rfl)
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
-      | cyclicMutBorrow hv | fakeMutLoan hv | box hv | adt hv | bot hv | resBorrow hv
+      | cyclicMutBorrow hv | pinnedMutBorrow hv | fakeMutLoan hv | box hv | adt hv | bot hv | resBorrow hv
       | resLoan hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv
       | cyclicResBorrow hv | fnPtr hv | variants hv => cases hv
   | bot hv hp hout hw ih =>
@@ -392,33 +407,39 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           · subst j
             have hh := hf i hi
             rw [he] at hh
-            simpa only [List.getElem_set_self] using ih hr hh (Values.WeakWellFormed.get hsw hget) rfl
+            simpa only [List.getElem_set_self] using ih hr hh (Values.WeakWellFormed.get hsw hget)
+              (fun η hη => hHL η (Values.mem_hidden_of_getElem hi (by rw [he]; exact hη))) rfl
           · simpa [List.getElem_set, Ne.symm heq] using hf j hj'
       | ifThenElse hv | lit hv | var hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
-      | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv
+      | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv | pinnedMutBorrow hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
       | activatedResBorrow hv | activatedResLoan hv
       | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv | variants hv => cases hv
-  | @fieldAdt source replacement target inner inner' T n cons as args vs i P Q hv hget hp hout hw
+  | @fieldAdt source replacement target inner inner' T n cons as args vs _ _ _ i P Q hv hget hp hout hw
       ih =>
       subst_vars
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hget
       have hr := hread.after_child (by simpa [Value.childAt] using hget)
       cases hf with
-      | adt hv hd hshape hargs hn hlen hfold hf =>
+      | adt hv hd hshape hargs hn hlen hfold hΓh hf =>
           cases hv
-          refine .adt rfl hd hshape hargs hn (by simpa using hlen) hfold ?_
+          refine .adt rfl hd hshape hargs hn (by simpa using hlen) hfold hΓh ?_
           intro j hj
           have hj' : j < vs.length := by simpa using hj
           by_cases heq : j = i
           · subst j
             have hh := hf i hi
             rw [he] at hh
-            simpa only [List.getElem_set_self] using ih hr hh (Values.WeakWellFormed.get hsw.2.1 hget) rfl
+            simpa only [List.getElem_set_self] using ih hr hh (Values.WeakWellFormed.get hsw.2.1 hget)
+              (by
+                rw [hΓh]
+                exact fun η hη => (BC.LftCtx.mem_extend_live_iff_of_longer
+                  (BC.anchorConstraints_longer _ _)).mpr (Or.inl (hHL η (List.mem_append_right _
+                    (Values.mem_hidden_of_getElem hi (by rw [he]; exact hη)))))) rfl
           · simpa [List.getElem_set, Ne.symm heq] using hf j hj'
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
-      | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | bot hv | resBorrow hv
+      | cyclicMutBorrow hv | pinnedMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | bot hv | resBorrow hv
       | resLoan hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv
       | cyclicResBorrow hv | fnPtr hv | variants hv => cases hv
   | @fieldVariants source replacement target inner inner' T n τs vs V i P Q hv hget hp hout hw ih =>
@@ -436,21 +457,22 @@ theorem Write.hide_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             have hh := hf i hi
             rw [he] at hh
             simpa only [List.getElem_set_self] using
-              ih hr hh (Values.WeakWellFormed.get hsw.2.2 hget) rfl
+              ih hr hh (Values.WeakWellFormed.get hsw.2.2 hget)
+                (fun η hη => hHL η (Values.mem_hidden_of_getElem hi (by rw [he]; exact hη))) rfl
           · simpa [List.getElem_set, Ne.symm heq] using hf j hj'
       | ifThenElse hv | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv
       | deadMutBorrow hv | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv
-      | cyclicMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | bot hv | resBorrow hv
-      | resLoan hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv
+      | cyclicMutBorrow hv | pinnedMutBorrow hv | fakeMutLoan hv | shrLoan hv | box hv | bot hv
+      | resBorrow hv | resLoan hv | activatedResBorrow hv | activatedResLoan hv | cyclicResLoan hv
       | cyclicResBorrow hv | fnPtr hv | adt hv => cases hv
   | ifThenElse hv hp hout hw ih =>
       subst_vars
       cases hf with
       | ifThenElse hv hc ht =>
           cases hv
-          exact .ifThenElse rfl (ih (hread.after_child rfl) hc hsw.1 rfl) ht
+          exact .ifThenElse rfl (ih (hread.after_child rfl) hc hsw.1 hHL rfl) ht
       | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | deadMutBorrow hv
-      | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv
+      | deadShrBorrow hv | mutLoan hv | cyclicMutLoan hv | virtualMutLoan hv | cyclicMutBorrow hv | pinnedMutBorrow hv
       | fakeMutLoan hv | shrLoan hv | box hv | adt hv | bot hv | resBorrow hv | resLoan hv
       | activatedResBorrow hv | activatedResLoan hv
       | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv | variants hv => cases hv
@@ -468,7 +490,8 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     (hread : Read source P (.shrLoan true ℓ α u))
     (hwrite : Write source P (.shrLoan false ℓ α u) target)
     (hsource : source.WellFormed D Δ Γ Α allow)
-    (hcov : ∃ γ ∈ Value.alphaAt Γ Α source P, BC.LftLe Γ α γ ∧ ¬ BC.LftDead Γ γ) :
+    (hcov : ∃ γ ∈ Value.alphaAt Γ Α source P, BC.LftLe Γ α γ ∧ ¬ BC.LftDead Γ γ)
+    (hHL : source.HiddenLive Γ) :
     target.WellFormed D Δ Γ Α allow := by
   generalize heq : Value.shrLoan false ℓ α u = replacement at hwrite
   induction hwrite generalizing Α allow with
@@ -478,87 +501,94 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       subst he
       obtain ⟨γ, hγ, hle, hlive⟩ := hcov
       exact hsource.hideSubsumed (.of_live hγ hle hlive)
+        (fun η hη => hHL η (by simpa only [Value.hidden] using hη))
   | derefBox hv hp hout hw ih | fakeMutLoan hv hp hout hw ih =>
       subst_vars
-      exact ih (hread.after_child rfl) hsource (by simpa only [Value.alphaAt] using hcov) rfl
+      exact ih (hread.after_child rfl) hsource (by simpa only [Value.alphaAt] using hcov) hHL rfl
   | var hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
       obtain ⟨τ, hτ, hchild, htyped, hfrozen, hτwf, hforget, hcopy⟩ := hsource
-      have hc' := ih hr hchild (by simpa only [Value.alphaAt] using hcov) rfl
+      have hc' := ih hr hchild (by simpa only [Value.alphaAt] using hcov) hHL rfl
       refine ⟨τ, hτ, hc', .trans (hw.hide_image hr (hchild.weak hD) Γ Α) htyped,
         hw.hide_frozen hr hfrozen, hτwf, ?_, hcopy⟩
       intro hforgettable
-      exact hw.hide_forgettable hr (hforget hforgettable) (hchild.weak hD)
+      exact hw.hide_forgettable hr (hforget hforgettable) (hchild.weak hD) hHL
   | derefMutBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hc' := ih hr hsource.2.2.2.1 (by simpa only [Value.alphaAt] using hcov) rfl
+      have hc' := ih hr hsource.2.2.2.1 (by simpa only [Value.alphaAt] using hcov) hHL rfl
       exact ⟨hsource.1, (hw.hide_image hr (hsource.2.2.2.1.weak hD) Γ ∅).toCompatRec hD hc'.toBC |>.trans hsource.2.1,
         hsource.2.2.1, hc', hsource.2.2.2.2⟩
   | cyclicMutBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
       exact ⟨hsource.1, hsource.2.1, .trans (hw.hide_image hr (hsource.2.2.2.1.weak hD) Γ ∅) hsource.2.2.1,
-        ih hr hsource.2.2.2.1 (by simpa only [Value.alphaAt] using hcov) rfl,
+        ih hr hsource.2.2.2.1 (by simpa only [Value.alphaAt] using hcov) hHL rfl,
+        hsource.2.2.2.2⟩
+  | pinnedMutBorrow hv hp hout hw ih =>
+      subst_vars
+      have hr := hread.after_child rfl
+      exact ⟨hsource.1, hsource.2.1, .trans (hw.hide_image hr (hsource.2.2.2.1.weak hD) Γ ∅) hsource.2.2.1,
+        ih hr hsource.2.2.2.1 (by simpa only [Value.alphaAt] using hcov) hHL rfl,
         hsource.2.2.2.2⟩
   | resLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hc' := ih hr hsource.2.2.2.1 (by simpa only [Value.alphaAt] using hcov) rfl
+      have hc' := ih hr hsource.2.2.2.1 (by simpa only [Value.alphaAt] using hcov) hHL rfl
       obtain ⟨ha, hb₀, hab, hc, hcomp, hfuture, hseq, hhidden, hrest⟩ := hsource
       refine ⟨ha, hb₀, hab, hc', (hw.hide_image hr (hc.weak hD) Γ ∅).toCompatRec hD hc'.toBC |>.trans hcomp,
         hfuture, hseq, ?_, hrest⟩
       intro he
       obtain ⟨hd, ht, hf⟩ := hhidden he
-      exact ⟨hd, .trans (hw.hide_image hr (hc.weak hD) Γ ∅) ht, hw.hide_forgettable hr hf (hc.weak hD)⟩
+      exact ⟨hd, .trans (hw.hide_image hr (hc.weak hD) Γ ∅) ht, hw.hide_forgettable hr hf (hc.weak hD) hHL⟩
   | cyclicResLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hc' := ih hr hsource.2.2.2.1 (by simpa only [Value.alphaAt] using hcov) rfl
+      have hc' := ih hr hsource.2.2.2.1 (by simpa only [Value.alphaAt] using hcov) hHL rfl
       exact ⟨hsource.1, hsource.2.1, hsource.2.2.1,
-        hc', hw.hide_forgettable hr hsource.2.2.2.2.1 (hsource.2.2.2.1.weak hD), hsource.2.2.2.2.2⟩
+        hc', hw.hide_forgettable hr hsource.2.2.2.2.1 (hsource.2.2.2.1.weak hD) hHL, hsource.2.2.2.2.2⟩
   | activatedResLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
       exact ⟨hsource.1, hsource.2.1,
-        ih hr hsource.2.2.1 (by simpa only [Value.alphaAt] using hcov) rfl,
+        ih hr hsource.2.2.1 (by simpa only [Value.alphaAt] using hcov) hHL rfl,
         .trans (hw.hide_image hr (hsource.2.2.1.weak hD) Γ Α) hsource.2.2.2⟩
   | activatedResBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      exact ⟨hsource.1, ih hr hsource.2.1 (by simpa only [Value.alphaAt] using hcov) rfl,
+      exact ⟨hsource.1, ih hr hsource.2.1 (by simpa only [Value.alphaAt] using hcov) hHL rfl,
         .trans (hw.hide_image hr (hsource.2.1.weak hD) Γ Α) hsource.2.2⟩
   | virtualMutLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hc' := ih hr hsource.1 (by simpa only [Value.alphaAt] using hcov) rfl
+      have hc' := ih hr hsource.1 (by simpa only [Value.alphaAt] using hcov) hHL rfl
       exact ⟨hc', hsource.2.1, .trans (hw.hide_image hr (hsource.1.weak hD) _ Α) hsource.2.2.1,
-        hsource.2.2.2.1, hw.hide_forgettable hr hsource.2.2.2.2.1 (hsource.1.weak hD), hsource.2.2.2.2.2⟩
+        hsource.2.2.2.1, hw.hide_forgettable hr hsource.2.2.2.2.1 (hsource.1.weak hD) hHL, hsource.2.2.2.2.2⟩
   | shrLoan hv hp hout hw ih =>
       subst_vars
       exact ⟨hsource.1,
-        ih (hread.after_child rfl) hsource.2 (by simpa only [Value.alphaAt] using hcov) rfl⟩
+        ih (hread.after_child rfl) hsource.2 (by simpa only [Value.alphaAt] using hcov) hHL rfl⟩
   | bot hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hc' := ih hr hsource.2.2.1 (by simpa only [Value.alphaAt] using hcov) rfl
-      exact ⟨hw.hide_forgettable hr hsource.1 (hsource.2.2.1.weak hD),
+      have hc' := ih hr hsource.2.2.1 (by simpa only [Value.alphaAt] using hcov) hHL rfl
+      exact ⟨hw.hide_forgettable hr hsource.1 (hsource.2.2.1.weak hD) hHL,
         (hw.hide_image hr (hsource.2.2.1.weak hD) Γ Α).toCompatRec hD hc'.toBC |>.trans hsource.2.1,
         hc', hsource.2.2.2⟩
   | deadMutBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
       obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hf, hct, hwi⟩ := hsource
-      have hc' := ih hr hwi (by simpa only [Value.alphaAt] using hcov) rfl
-      exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hw.hide_forgettable hr hf (hwi.weak hD),
+      have hc' := ih hr hwi (by simpa only [Value.alphaAt] using hcov) hHL rfl
+      exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, hw.hide_forgettable hr hf (hwi.weak hD) hHL,
         (hw.hide_image hr (hwi.weak hD) Γ Α).toCompatRec hD hc'.toBC |>.trans hct, hc'⟩
   | deadShrBorrow hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
       obtain ⟨h₁, h₂, h₃, h₄, hf, hct, hwi⟩ := hsource
-      have hc' := ih hr hwi (by simpa only [Value.alphaAt] using hcov) rfl
-      exact ⟨h₁, h₂, h₃, h₄, hw.hide_forgettable hr hf (hwi.weak hD),
+      have hc' := ih hr hwi (by simpa only [Value.alphaAt] using hcov) hHL rfl
+      exact ⟨h₁, h₂, h₃, h₄, hw.hide_forgettable hr hf (hwi.weak hD) hHL,
         (hw.hide_image hr (hwi.weak hD) Γ Α).toCompatRec hD hc'.toBC |>.trans hct, hc'⟩
   | fieldTuple hv hget hp hout hw ih =>
       subst_vars
@@ -567,23 +597,25 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       have hc := Values.WellFormed.get hsource _ hi
       rw [he] at hc
       exact Values.WellFormed.set hsource hi
-        (ih hr hc (by simpa only [Value.alphaAt, hget] using hcov) rfl)
-  | @fieldAdt source replacement target inner inner' T n cons as args vs i P Q hv hget hp hout hw
+        (ih hr hc (by simpa only [Value.alphaAt, hget] using hcov)
+          (fun η hη => hHL η (Values.mem_hidden_of_getElem hi (by rw [he]; exact hη))) rfl)
+  | @fieldAdt source replacement target inner inner' T n cons as args vs ηs ζ φ i P Q hv hget hp hout hw
       ih =>
       subst_vars
       obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hget
       have hr := hread.after_child (by simpa [Value.childAt] using hget)
-      obtain ⟨⟨Td, hT, hshape, hαs, hτs, hc, hfields⟩, hvalues, hhead⟩ := hsource
+      obtain ⟨Td, hT, hshape, hαs, hτs, hc, hcons, hnc, hlen, hcompatible, htyped, hvalues,
+        hhead⟩ := hsource
       have hs := Values.WellFormed.get hvalues i hi
       rw [he] at hs
-      have hn := ih hr hs (by simpa only [Value.alphaAt, hget] using hcov) rfl
+      have hn := ih hr hs (by simpa only [Value.alphaAt, hget] using hcov)
+        (fun η hη => hHL η (List.mem_append_right _
+          (Values.mem_hidden_of_getElem hi (by rw [he]; exact hη)))) rfl
       have hb := hw.hide_image (D := D) (Δ := Δ) hr (hs.weak hD) Γ
+      have hbK := hw.hide_image (D := D) (Δ := Δ) hr (hs.weak hD) (Γ.killOpt ζ)
       have hcomp := (hb Α).toCompatRec hD hn.toBC
-      refine ⟨⟨Td, hT, hshape, hαs, hτs, hc, ?_⟩, Values.WellFormed.set hvalues hi hn, hhead⟩
-      dsimp only
-      intro types ht
-      obtain ⟨hlen, hcompatible, htyped⟩ := hfields types ht
-      refine ⟨by simpa using hlen, ?_, ?_⟩
+      refine ⟨Td, hT, hshape, hαs, hτs, hc, hcons, hnc, by simpa using hlen, ?_, ?_,
+        Values.WellFormed.set hvalues hi hn, hhead⟩
       · intro j hj hj'
         have hj₀ : j < vs.length := by simpa using hj
         by_cases hji : j = i
@@ -598,7 +630,7 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
         · subst j
           have hold := htyped hfalse i hi hj'
           rw [he] at hold
-          simpa only [List.getElem_set_self, HasType] using BC.Subtype.trans (hb Α) hold
+          simpa only [List.getElem_set_self, HasType] using BC.Subtype.trans (hbK Α) hold
         · simpa [List.getElem_set, Ne.symm hji] using htyped hfalse j hj₀ hj'
   | @fieldVariants source replacement target inner inner' T n τs vs V i P Q hv hget hp hout hw ih =>
       subst_vars
@@ -607,7 +639,8 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       obtain ⟨hnone, ⟨Td, hT, hn, hbc, hfields⟩, hvalues⟩ := hsource
       have hs := Values.WellFormed.get hvalues i hi
       rw [he] at hs
-      have hn' := ih hr hs (by simpa only [Value.alphaAt, hget] using hcov) rfl
+      have hn' := ih hr hs (by simpa only [Value.alphaAt, hget] using hcov)
+        (fun η hη => hHL η (Values.mem_hidden_of_getElem hi (by rw [he]; exact hη))) rfl
       have hb := hw.hide_image (D := D) (Δ := Δ) hr (hs.weak hD) Γ
       have hcomp := (hb Α).toCompatRec hD hn'.toBC
       refine ⟨hnone, ⟨Td, hT, hn, hbc, ?_⟩, Values.WellFormed.set hvalues hi hn'⟩
@@ -625,7 +658,7 @@ theorem Write.hideSubsumed_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   | ifThenElse hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
-      have hc' := ih hr hsource.1 (by simpa only [Value.alphaAt] using hcov) rfl
+      have hc' := ih hr hsource.1 (by simpa only [Value.alphaAt] using hcov) hHL rfl
       exact ⟨hc', hsource.2.1,
         (hw.hide_image hr (hsource.1.weak hD) Γ Α).toCompatRec hD hc'.toBC |>.trans hsource.2.2.1, hsource.2.2.2⟩
 

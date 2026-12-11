@@ -28,7 +28,7 @@ theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
           simp at hα
           subst hα
           exact hd.not_live hγ
-  | lit he | var he | mutBorrow he | cyclicMutBorrow he | deadMutBorrow he
+  | lit he | var he | mutBorrow he | cyclicMutBorrow he | pinnedMutBorrow he | deadMutBorrow he
   | shrBorrow he | deadShrBorrow he
   | mutLoan he | virtualMutLoan he | cyclicMutLoan he | fakeMutLoan he
   | virtualMutLoanSkip he | fakeMutLoanSkip he | shrLoan he | cyclicResBorrow he
@@ -37,7 +37,7 @@ theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
   | resLoanDeadRight he | box he | tuple he | botBot he | botEnter he | deadMutBorrowEnter he
   | deadShrBorrowEnter he | bot he | shrBorrowDeadRight he
   | shrLoanLeft he | mutLoanRight he | shrLoanRight he
-  | adt he | cons he | symbolicElim he | symbolicSubtype he
+  | adt he | folded he | cons he | symbolicElim he | symbolicSubtype he
   | ifThenElseTrue he | ifThenElseFalse he | fnPtr he
   | variants he | consVariants he | variantsAdt he | variantsCons he => cases he
 

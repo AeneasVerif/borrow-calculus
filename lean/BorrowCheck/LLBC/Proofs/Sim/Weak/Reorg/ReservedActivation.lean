@@ -22,7 +22,9 @@ private theorem Read.weakActivation_leaf {leaf v : Value} {P : PathElems}
 
 theorem identity_links (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Λ : Finset LoanId) (v : Value) : SequenceLinks D Δ Γ Λ v v := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ReservedRecords.rel_refl _⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ReservedRecords.rel_refl _,
+    Value.PinnedMutBorrowTargets.refl,
+    (Subtype.refl (D := D) (Δ := Δ) (Γ := Γ) (Α := ∅) (Λ := Λ) (v := v) rfl).pinnedMutBorrowOrigins⟩
   · constructor
     intro Q res ℓ α₀ α tf ts hr
     exact ⟨Q, res, α, ts, hr, rfl, .refl, ∅, .refl⟩
@@ -211,12 +213,19 @@ theorem Env.activateReserved_identity_weak
       ⟨π₀, visible₀, a₁, suffix₀, ho⟩
     · cases he
       exact ⟨π_b ++ (if res_b then [PathElem.loan] else []), β₀, β_b, f_b_0, f_b, current,
-        Env.activateReserved_ownBorrow hwBorrow, hfuture⟩
+        Or.inl (Env.activateReserved_ownBorrow hwBorrow), hfuture⟩
     · obtain ⟨ρ, b₀, b, p₀, p, c, hb, hc⟩ := hs.mlToMb ho
-      obtain ⟨ρ', b', p', c', hb', hp⟩ :=
-        Env.activateReserved_mutBorrow_target hloan hborrow hdisj hlinks hwLoan hwBorrow hb
-      have hpwf := (hb'.weak_value hb₂).2.2.1
-      exact ⟨ρ', b₀, b', p₀, p', c', hb', hc.trans (hp.toCompatRec hs.declsWf hpwf.toL).symm⟩
+      rcases hb with hb | ⟨τ_c, hb⟩
+      · obtain ⟨ρ', b', p', c', hb', hp⟩ :=
+          Env.activateReserved_mutBorrow_target hloan hborrow hdisj hlinks hwLoan hwBorrow hb
+        have hpwf := (hb'.weak_value hb₂).2.2.1
+        exact ⟨ρ', b₀, b', p₀, p', c', Or.inl hb',
+          hc.trans (hp.toCompatRec hs.declsWf hpwf.toL).symm⟩
+      · obtain ⟨ρ', b', p', τ'_c, c', hb', hp⟩ :=
+          Env.activateReserved_pinnedMutBorrow_target hloan hborrow hdisj hlinks hwLoan hwBorrow hb
+        have hpwf := (hb'.weak_value hb₂).2.2.2.1
+        exact ⟨ρ', b₀, b', p₀, p', c', Or.inr ⟨τ'_c, hb'⟩,
+          hc.trans (hp.toCompatRec hs.declsWf hpwf.toL).symm⟩
   · intro π k b₀ b p₀ p c hr
     rcases Env.activateReserved_mutBorrow_origin hloan hlinks hwLoan hwBorrow hr with he |
       ⟨π₀, b', p', c', ho, hp⟩

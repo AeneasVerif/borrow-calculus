@@ -195,11 +195,11 @@ theorem SourceConstructorRefines.reverse_subtype
         (Tys.ValidLifetimes.getElem hl.unfoldStep i hi) (hsubs.get hi hi') hguard
   | adt T as args =>
       obtain ⟨as, rfl⟩ := LftVar.exists_map_ofOpt_of_closed hw.closed.1
-      rcases h.adt_inv with heq | ⟨n, fields, Td, heq, hT, hn, hlen, hfields⟩
+      rcases h.adt_inv with heq | ⟨n, fields, Td, heq, hT, hn, hex, hlen, hfields⟩
       · exact (he heq).elim
       · subst new
         simp only [map_toFree?_map_ofOpt] at hlen hfields
-        obtain ⟨_, Td', hT', hone, hn0, hargs, hsubs⟩ :=
+        obtain ⟨_, Td', hT', hone, hn0, -, hargs, hsubs⟩ :=
           hs.folded_cons_components hD hw
         cases hT.unique hT'
         subst n
@@ -209,17 +209,20 @@ theorem SourceConstructorRefines.reverse_subtype
           simpa only [List.length_map] using hα'.symm
         have hnorm : SharedSubtype D Δ Γ (.adt T (as.map LftVar.ofOpt) args)
             (.cons T 0 args (Td.fieldTypes 0 as args)) :=
-          .adtStructOld rfl rfl hT hα hone rfl (fun _ _ => .refl) rfl rfl (fun _ _ => .refl)
-            hτ.symm
-        have hnormLive := ((ConstructorRefines.fold (c := 0) hT (by omega)).initial_support hD hw).1 Γ hl
-        refine .adtStructOld rfl rfl hT hα hone rfl (fun _ _ => .refl) rfl hlen ?_ hτ.symm
+          .adtStructOld rfl rfl hT hα hone rfl
+            (fun _ _ => .refl) rfl rfl (fun _ _ => .refl)
+            hτ.symm hex
+        have hnormLive :=
+          ((ConstructorRefines.fold (c := 0) hT (by omega) hex).initial_support hD hw).1 Γ hl
+        refine .adtStructOld rfl rfl hT hα hone rfl
+          (fun _ _ => .refl) rfl hlen ?_ hτ.symm hex
         intro i hi
         have hi' : i < fields.length := by omega
         have hguard : ConstructorRefines D (Td.fieldTypes 0 as args)[i] fields[i] ∨
             AccessCoherent D Δ Γ (Td.fieldTypes 0 as args)[i] := by
           rcases hg with hg | hg
           · rw [ConstructorRefines] at hg
-            obtain ⟨_, _, Td', hT', hn', hlen', hf⟩ := hg
+            obtain ⟨_, _, Td', hT', hn', -, hlen', hf⟩ := hg
             cases hT.unique hT'
             simp only [map_toFree?_map_ofOpt] at hf
             exact .inl (hf i hi' hi)

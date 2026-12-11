@@ -31,7 +31,7 @@ theorem Write.cycleHead_eq {v n out : Value} {P : PathElems}
     (h : Write v P n out) (hP : P ≠ []) : v.cycleHead = out.cycleHead := by
   cases h with
   | base hp _ => exact (hP hp).elim
-  | var hv _ ho _ | derefBox hv _ ho _ | derefMutBorrow hv _ ho _
+  | var hv _ ho _ | derefBox hv _ ho _ | derefMutBorrow hv _ ho _ | pinnedMutBorrow hv _ ho _
   | cyclicMutBorrow hv _ ho _ | virtualMutLoan hv _ ho _
   | fakeMutLoan hv _ ho _ | bot hv _ ho _ | deadMutBorrow hv _ ho _ | deadShrBorrow hv _ ho _
   | shrLoan hv _ ho _ | activatedResBorrow hv _ ho _
@@ -271,7 +271,7 @@ private theorem Write.var_cons_inv {name : String} {payload n out : Value} {R : 
       cases hv
       cases hp
       exact ⟨_, ho, hi⟩
-  | derefBox hv | derefMutBorrow hv | cyclicMutBorrow hv
+  | derefBox hv | derefMutBorrow hv | pinnedMutBorrow hv | cyclicMutBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv
   | shrLoan hv
   | activatedResBorrow hv | resLoan hv | activatedResLoan hv | cyclicResLoan hv
@@ -280,22 +280,24 @@ private theorem Write.var_cons_inv {name : String} {payload n out : Value} {R : 
 /-- Ending the lifetime of a shared loan preserves any payload property that is stable
     under ending the lifetime of a *hidden* shared loan: a visible loan with a non-frozen
     lifetime cannot sit below a variable wrapper, while a hidden one may (`Value.Frozen`
-    exempts hidden loans). -/
-theorem EnvWrite.var_payload_property_shrLoanEnd
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {ad : Bool}
+    exempts hidden loans). The frozen lifetimes are read in any context `Γf` that freezes every
+    value under a variable wrapper (`hvarF`). -/
+theorem EnvWrite.var_payload_property_shrLoanEnd_of_underVar
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γf : BC.LftCtx} {Ω Ω' : Env} {ad : Bool}
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {w : Value}
     {P : Value → Prop}
     (hwf : Env.WellFormed D Δ Γ Ω ad)
+    (hvarF : ∀ {π : Path} {v : Value}, EnvRead Ω π v → PathElem.var ∈ π.projs → v.Frozen Γf)
     (hp : ∀ {ρ name payload}, EnvRead Ω ρ (.var name payload) → P payload)
     (hstable : ∀ {v v' : Value} {Q : PathElems} {ℓ : LoanId} {α : Option Lifetime}
       {w : Value}, P v → Read v Q (.shrLoan false ℓ α w) →
       Write v Q (.shrLoan false ℓ none w) v' → P v')
-    (hnf : ¬ BC.LftFrozenOpt Γ α)
+    (hnf : ¬ BC.LftFrozenOpt Γf α)
     (hr : EnvRead Ω π (.shrLoan vis ℓ α w))
     (hw : EnvWrite Ω π (.shrLoan vis ℓ none w) Ω') :
     ∀ {ρ name payload}, EnvRead Ω' ρ (.var name payload) → P payload := by
   by_cases hvar : PathElem.var ∈ π.projs
-  · have hf := hwf.envRead_frozen_of_underVar hr hvar
+  · have hf := hvarF hr hvar
     have hvis : vis = false := hf.1.resolve_right hnf
     subst hvis
     obtain ⟨pos, projs⟩ := π
@@ -328,6 +330,42 @@ theorem EnvWrite.var_payload_property_shrLoanEnd
         exact hstable (hp hvr) hs hwi
   · exact hw.var_payload_property hp hvar
       (by simpa only [Call.varPayloads] using hr.var_payload_property hp)
+
+/-- `EnvWrite.var_payload_property_shrLoanEnd_of_underVar` with the frozen lifetimes read in
+    `Env.hctx Γ Ω`. -/
+theorem EnvWrite.var_payload_property_shrLoanEnd_hctx
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {ad : Bool}
+    {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {w : Value}
+    {P : Value → Prop}
+    (hwf : Env.WellFormed D Δ Γ Ω ad)
+    (hp : ∀ {ρ name payload}, EnvRead Ω ρ (.var name payload) → P payload)
+    (hstable : ∀ {v v' : Value} {Q : PathElems} {ℓ : LoanId} {α : Option Lifetime}
+      {w : Value}, P v → Read v Q (.shrLoan false ℓ α w) →
+      Write v Q (.shrLoan false ℓ none w) v' → P v')
+    (hnf : ¬ BC.LftFrozenOpt (Env.hctx Γ Ω) α)
+    (hr : EnvRead Ω π (.shrLoan vis ℓ α w))
+    (hw : EnvWrite Ω π (.shrLoan vis ℓ none w) Ω') :
+    ∀ {ρ name payload}, EnvRead Ω' ρ (.var name payload) → P payload :=
+  hw.var_payload_property_shrLoanEnd_of_underVar hwf
+    (fun hr hm => hwf.envRead_frozen_hctx_of_underVar hr hm) hp hstable hnf hr
+
+/-- `EnvWrite.var_payload_property_shrLoanEnd_of_underVar` for a lifetime not frozen in `Γ`, by
+    `var_frozen(Γ, Ω)`. -/
+theorem EnvWrite.var_payload_property_shrLoanEnd_of_varFrozen
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {ad : Bool}
+    {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {w : Value}
+    {P : Value → Prop}
+    (hwf : Env.WellFormed D Δ Γ Ω ad) (hvf : Env.VarPayloadsFrozen Γ Ω)
+    (hp : ∀ {ρ name payload}, EnvRead Ω ρ (.var name payload) → P payload)
+    (hstable : ∀ {v v' : Value} {Q : PathElems} {ℓ : LoanId} {α : Option Lifetime}
+      {w : Value}, P v → Read v Q (.shrLoan false ℓ α w) →
+      Write v Q (.shrLoan false ℓ none w) v' → P v')
+    (hnf : ¬ BC.LftFrozenOpt Γ α)
+    (hr : EnvRead Ω π (.shrLoan vis ℓ α w))
+    (hw : EnvWrite Ω π (.shrLoan vis ℓ none w) Ω') :
+    ∀ {ρ name payload}, EnvRead Ω' ρ (.var name payload) → P payload :=
+  hw.var_payload_property_shrLoanEnd_of_underVar hwf (fun hr hm => hvf.envRead_frozen_of_underVar hr hm)
+    hp hstable hnf hr
 
 end BorrowCheck.LLBCA
 

@@ -5,7 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.InitialLoanPath
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedCurrent
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.BCUnfold
 public import BorrowCheck.LLBCA.Proofs.Typing.WeakViewWellFormed
-public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.WfCtxP2
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdate
 
 @[expose] public section
@@ -249,14 +249,16 @@ namespace BorrowCheck.LLBCA
 
 private theorem no_live_reserved_empty_future
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
+    (hval : ∀ {ρ : Path} {w : Value}, EnvRead Ω ρ w → w.AllValidLifetimes Γ)
+    (hacyc : Ω.BorrowDepAcyclic)
     {V : Finset LoanId} {v : Value} {ρ : Path}
     (hV : V ⊆ Ω.loanSet) (hr : EnvRead Ω ρ v) (hz : Env.ZeroReach Ω V v)
     {α : Lifetime} {p c f : BC.Ty} (hα : BC.LftLive Γ α)
     (hs : SharedSubtypeVT D Δ Γ v (.resLoan (some α) p c none f))
     (htc : (BC.Ty.resLoan (some α) p c none f).Closed) : False := by
   have hw := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr
-  have hv := hwf.allLive_of_envRead hr
+  have hv := hval hr
   have htW := SharedSubtypeVT.wellFormedWF hwf.declsWf hw hs
   cases hs with
   | resLoan he ha hb hp hc hm hs =>
@@ -283,71 +285,82 @@ private theorem no_live_reserved_empty_future
       exact hd.not_live hα
   | virtualMutLoanSkip he hi =>
       subst v
-      exact no_live_reserved_empty_future hwf hacyc hV
+      exact no_live_reserved_empty_future hwf hcl hval hacyc hV
         (hr.append (.virtualMutLoan rfl rfl (.base rfl rfl)))
         (hz.elem (.virtualMutLoan rfl rfl (.base rfl rfl)) rfl) hα hi htc
   | fakeMutLoanSkip he hi =>
       subst v
-      exact no_live_reserved_empty_future hwf hacyc hV
+      exact no_live_reserved_empty_future hwf hcl hval hacyc hV
         (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl)))
         (hz.elem (.fakeMutLoan rfl rfl (.base rfl rfl)) rfl) hα hi htc
   | botEnter he hi =>
       subst v
-      exact no_live_reserved_empty_future hwf hacyc hV
+      exact no_live_reserved_empty_future hwf hcl hval hacyc hV
         (hr.append (.bot rfl rfl (.base rfl rfl)))
         (hz.elem (.bot rfl rfl (.base rfl rfl)) rfl) hα hi htc
   | deadMutBorrowEnter he hi =>
       subst v
-      exact no_live_reserved_empty_future hwf hacyc hV
+      exact no_live_reserved_empty_future hwf hcl hval hacyc hV
         (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
         (hz.elem (.deadMutBorrow rfl rfl (.base rfl rfl)) rfl) hα hi htc
   | deadShrBorrowEnter he hi =>
       subst v
-      exact no_live_reserved_empty_future hwf hacyc hV
+      exact no_live_reserved_empty_future hwf hcl hval hacyc hV
         (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
         (hz.elem (.deadShrBorrow rfl rfl (.base rfl rfl)) rfl) hα hi htc
   | shrLoanLeft he hi =>
       subst v
-      exact no_live_reserved_empty_future hwf hacyc hV
+      exact no_live_reserved_empty_future hwf hcl hval hacyc hV
         (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
         (hz.elem (.shrLoan rfl rfl (.base rfl rfl)) rfl) hα hi htc
   | activatedResLoanSkip he hi =>
       subst v
-      exact no_live_reserved_empty_future hwf hacyc hV
+      exact no_live_reserved_empty_future hwf hcl hval hacyc hV
         (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
         (hz.elem (.activatedResLoan rfl rfl (.base rfl rfl)) rfl) hα hi htc
   | activatedResBorrowSkip he hi =>
       subst v
-      exact no_live_reserved_empty_future hwf hacyc hV
+      exact no_live_reserved_empty_future hwf hcl hval hacyc hV
         (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
         (hz.elem (.activatedResBorrow rfl rfl (.base rfl rfl)) rfl) hα hi htc
   | @cyclicMutLoan Γ v target vis ℓ Α_c a β future view suffix he hm hs =>
       subst v
-      obtain ⟨π_b, b, promise₀, promise, current₀, current, child, hborrow, htyped⟩ := hwf.cmlToCmb hr
+      obtain ⟨π_b, b, promise₀, promise, current₀, current, child, hborrow, htyped⟩ := hwf.cmlToCmb_le hcl hr
       have hread := hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))
       have hchild := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hread
-      have hbaseView := (hw.2.2.1.mem_subtype hm).toSharedRec
+      have hbaseView :=
+        ((hw.2.2.1.mem_subtype hm).mono hcl).toSharedRec
       have htarget : BC.SharedSubtype D Δ.toBC Γ view (.resLoan (some α) p c none f) :=
         BC.SubtypeM.trans (.sharedMutLoanRightOld rfl rfl rfl (.refl)) hs
       have hchildTarget := BC.SubtypeM.trans (htyped.toSharedRec)
         (BC.SubtypeM.trans hbaseView htarget)
       have hview := SharedSubtypeVT.trans hwf.declsWf hchild
-        (hchild.shared_toBC hwf.declsWf) hchildTarget
+        ((hchild.shared_toBC hwf.declsWf).mono
+          hcl) hchildTarget
       have hid : (Value.cyclicMutLoan vis ℓ Α_c a future suffix).toMutOrCyclicLoan = some ℓ := rfl
       have hnot := hz.not_mem hacyc hid
       have hmem : ℓ ∈ Ω.loanSet := hr.loanSet_subset
         (by simpa [Value.loanSet] using Value.toMutOrCyclicLoan_mem_loans hid)
       have hdecr := Env.ZeroReach.card_lt hV hmem hnot
-      exact no_live_reserved_empty_future hwf hacyc
+      exact no_live_reserved_empty_future hwf hcl hval hacyc
         (Env.ZeroReach.insert_subset hV hr hid) hread (hz.jump hborrow rfl hid) hα hview htc
   | lit he ht => simp only [reduceCtorEq] at ht
   | symbolicElim he ht | symbolicSubtype he ht
   | ifThenElseTrue he ht | ifThenElseFalse he ht => cases ht
-  | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
+  | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | pinnedMutBorrow he ht | deadMutBorrow he ht
   | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
   | cyclicResBorrow he ht | activatedResBorrow he ht | box he ht | tuple he ht
   | botBot he ht | adt he ht | cons he ht | variants he ht
   | consVariants he ht | variantsAdt he ht | variantsCons he ht => cases ht
+  | folded he hne hs =>
+    subst v
+    obtain ⟨a₀, t₀, rfl⟩ :=
+      (Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr).pinnedHeader_adt
+    rcases hs.live_reserved_source (β := none) hwf.declsWf hα with
+      ⟨_, _, _, _, _, hsrc⟩ | ⟨_, _, hsrc⟩ | ⟨_, _, hsrc⟩
+    · cases hsrc
+    · cases hsrc
+    · cases hsrc
   | resBorrowRight ht | bot ht | mutLoanRight ht | shrLoanRight ht => cases ht
   | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases ht
   | fnPtr he ht => cases ht
@@ -363,56 +376,91 @@ decreasing_by
     | apply Prod.Lex.right
       omega
 
-theorem Env.WellFormedAndLive.no_live_reserved_empty_future
+theorem Env.WellFormedAndLive.no_live_reserved_empty_future_le
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
+    (hval : ∀ {ρ : Path} {w : Value}, EnvRead Ω ρ w → w.AllValidLifetimes Γ)
+    (hacyc : Ω.BorrowDepAcyclic)
     {ρ : Path} {v : Value} {α : Lifetime} {p c f : BC.Ty}
     (hr : EnvRead Ω ρ v) (hα : BC.LftLive Γ α)
     (hs : SharedSubtypeVT D Δ Γ v (.resLoan (some α) p c none f)) : False :=
-  BorrowCheck.LLBCA.no_live_reserved_empty_future hwf hacyc (Finset.empty_subset _) hr .empty hα hs
+  BorrowCheck.LLBCA.no_live_reserved_empty_future hwf hcl hval hacyc (Finset.empty_subset _) hr
+    .empty hα hs
     (hs.closed hwf.declsWf (Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr))
 
-/-- No environment value has an empty set of variants as a shared view
-    (a corollary of `PlaceEval.normalize_variants_aux`). -/
+/-- No value of `Ω` has an empty set of variants as a shared view, in a context `Γ` where
+    every value read in `Ω` is valid and that `Env.hctx Γ₀ Ω` derives (a corollary of
+    `PlaceEval.normalize_variants_aux_hctx`). -/
+theorem Env.WellFormedAndLive.no_empty_variants_view_le
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ₀ Ω) (hcl : BC.Ctx.Le (Env.hctx Γ₀ Ω) Γ)
+    (hval : ∀ {ρ : Path} {w : Value}, EnvRead Ω ρ w → w.AllValidLifetimes Γ)
+    (hacyc : Ω.BorrowDepAcyclic)
+    {ρ : Path} {v : Value} {T : String} {τs : List BC.Ty} {V : List (Option (List BC.Ty))}
+    (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ Γ v (.variants T τs V))
+    (hV : ∀ n, BC.Variants.lookup V n = none) : False := by
+  rcases PlaceEval.normalize_variants_aux_hctx Ω.loanSet.card hwf hcl hval hacyc
+      (Finset.empty_subset _) (by simp) (Or.inl rfl) hr
+      (PlaceEval.base (Γ := Γ) (π := ρ) (k := .immut) rfl rfl) hs (hval hr) Env.ZeroReach.empty with
+    ⟨c, μs, -, -, -, -, -, -, hlk, -⟩ | ⟨c, μs, -, -, -, -, hlk, -⟩
+  · rw [hV c] at hlk
+    cases hlk
+  · rw [hV c] at hlk
+    cases hlk
+
+/-- `no_empty_variants_view_le` in `Env.hctx Γ Ω`. -/
 theorem Env.WellFormedAndLive.no_empty_variants_view
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     {ρ : Path} {v : Value} {T : String} {τs : List BC.Ty} {V : List (Option (List BC.Ty))}
-    (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ Γ v (.variants T τs V))
-    (hV : ∀ n, BC.Variants.lookup V n = none) : False := by
-  rcases PlaceEval.normalize_variants_aux Ω.loanSet.card hwf hacyc (Finset.empty_subset _)
-      (by simp) (Or.inl rfl) hr (PlaceEval.base (π := ρ) (k := .immut) rfl rfl) hs
-      (hwf.allLive_of_envRead hr) Env.ZeroReach.empty with
-    ⟨c, μs, -, -, -, -, -, hlk, -⟩ | ⟨c, μs, -, -, -, -, hlk, -⟩
-  · rw [hV c] at hlk
-    cases hlk
-  · rw [hV c] at hlk
-    cases hlk
+    (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ (Env.hctx Γ Ω) v (.variants T τs V))
+    (hV : ∀ n, BC.Variants.lookup V n = none) : False :=
+  hwf.no_empty_variants_view_le (BC.Ctx.Le.refl _) (fun h => hwf.allLive_read_hctx h) hacyc hr
+    hs hV
 
-theorem Env.WellFormedAndLive.accessCoherent
+/-- Access coherence of a shared view of a value of `Ω`, in a context `Γ` where every value read
+    in `Ω` is valid and that `Env.hctx Γ Ω` derives. -/
+theorem Env.WellFormedAndLive.accessCoherent_of_valid_le
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hcl : BC.Ctx.Le (Env.hctx Γ Ω) Γ)
+    (hval : ∀ {ρ : Path} {w : Value}, EnvRead Ω ρ w → w.AllValidLifetimes Γ)
+    (hacyc : Ω.BorrowDepAcyclic)
     {ρ : Path} {v : Value} {source : BC.Ty}
     (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ Γ v source) :
     BC.AccessCoherent D Δ.toBC Γ source := by
   intro σ P Pi leaf hl hview ha hleaf
   have hv := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr
   have hs' := SharedSubtypeVT.trans hwf.declsWf hv hs hview
-  obtain ⟨out, π, hp, ht, hout⟩ := placeEval_shared_subtype hwf hacyc ha (.immut rfl rfl)
-    v hs' P rfl σ rfl ρ ρ (hwf.allLive_of_envRead hr) hl hr
+  obtain ⟨out, π, hp, ht, hout⟩ := placeEval_shared_subtype_of_valid_le hwf hcl hval hacyc ha
+    (.immut rfl rfl) v hs' ρ ρ hl hr
   obtain ⟨π', hr'⟩ := hp.envRead_output hr
   rcases hleaf with ⟨α, p, c, f, rfl, hα⟩ | ⟨T, τs, V, rfl, hV⟩
-  · exact hwf.no_live_reserved_empty_future hacyc hr' hα ht
-  · exact hwf.no_empty_variants_view hacyc hr' ht hV
+  · exact hwf.no_live_reserved_empty_future_le hcl hval hacyc hr' hα ht
+  · exact hwf.no_empty_variants_view_le hcl hval hacyc hr' ht hV
 
-/-- The shared views of environment values have no empty shared view. -/
+/-- `accessCoherent_of_valid` in `Env.hctx Γ Ω`, where every value of `Ω` is valid. -/
+theorem Env.WellFormedAndLive.accessCoherent_hctx
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
+    (hacyc : Ω.BorrowDepAcyclic)
+    {ρ : Path} {v : Value} {source : BC.Ty}
+    (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ (Env.hctx Γ Ω) v source) :
+    BC.AccessCoherent D Δ.toBC (Env.hctx Γ Ω) source :=
+  (hwf.hctx_self hX).accessCoherent_of_valid_le
+    (by rw [Env.hctx_idem]; exact BC.Ctx.Le.refl _) (fun h => hwf.allLive_read_hctx h)
+    hacyc hr hs
+
+/-- The shared views of the values of `Ω` in `Env.hctx Γ Ω` have no empty set of variants as a
+    shared view. -/
 theorem Env.WellFormedAndLive.noEmptyView
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     {ρ : Path} {v : Value} {source : BC.Ty}
-    (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ Γ v source) :
-    BC.NoEmptyView D Δ.toBC Γ source :=
-  BC.AccessCoherent.noEmptyView (hwf.accessCoherent hacyc hr hs)
+    (hr : EnvRead Ω ρ v) (hs : SharedSubtypeVT D Δ (Env.hctx Γ Ω) v source) :
+    BC.NoEmptyView D Δ.toBC (Env.hctx Γ Ω) source := by
+  intro T τs V hV hsub
+  have hv := Env.wellFormed_read_at (hD := hwf.declsWf) hwf.bindingsWf hr
+  exact hwf.no_empty_variants_view hacyc hr (SharedSubtypeVT.trans hwf.declsWf hv hs hsub) hV
 
 end BorrowCheck.LLBCA
 

@@ -466,6 +466,19 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout, hl, LLBC.erasedLifetime]
       · simp only [Value.toBC, BC.Ty.subst, layout_rename]
         exact .mutBorrow (α := none) rfl rfl (hc.trans hp) hc
+  | pinnedMutBorrow ℓ α₀ β_c τ_p_0 tp tc v =>
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨w_c, rfl, he⟩ := he
+      obtain ⟨hpc, ht, hwv, -, hwc, -, -⟩ := hw
+      obtain ⟨τ_l, hl, hc⟩ := Value.WeakWellFormed.layout_toLLBC hD hΔ hwv he
+      have hcl := weak_compat_layout hD hwv ht
+      have hcp := Call.compat_layout (Δ := Δ) hD hwc.arityOk hpc.symm
+      simp only [LLBC.Value.HasLayout] at hl
+      refine ⟨.mutBorrow none τ_l τ_l, ?_, ?_⟩
+      · simp [LLBC.Value.HasLayout, LLBC.Value.layout, hl, LLBC.erasedLifetime]
+      · simp only [Value.toBC, BC.Ty.subst, layout_rename]
+        exact .mutBorrow (α := none) rfl rfl ((hc.trans hcl).trans hcp)
+          (hc.trans hcl)
   | deadMutBorrow α τ_p_0 tp τ_c_0 tc ov =>
       cases ov with
       | none =>
@@ -620,12 +633,12 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout, hl]
       · simp only [Value.toBC, BC.Ty.subst]
         exact .box rfl rfl hc
-  | adt T tag cons αs ts vs =>
+  | adt T tag cons αs ts vs ηs ζ φ =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨ts', ws, rfl, hAnn, he⟩ := he
       have hwBC := hw.toBC
       have hcl := hw.toBC_closed
-      obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hfields⟩, hvs, hwargs⟩ := hw
+      obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hcons, hfields⟩, hvs, hwargs⟩ := hw
       have hheader : BC.Ty.WellFormedL D Δ.toBC
           (.adt T (List.replicate Td.lifetimes.length none) ts) :=
         BC.Ty.WellFormedL.adt_iff.mpr
@@ -633,14 +646,16 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hfoldCl : (BC.Ty.adt T (List.replicate Td.lifetimes.length none) ts).Closed :=
         ⟨fun α hα => by rw [List.eq_of_mem_replicate hα]; trivial,
           values_closedIn_of_forall fun τ hτ => (hwargs τ hτ).closed⟩
-      have hfold : BC.Compat D (Value.adt T tag cons αs ts vs).toBC
+      have hfold : BC.Compat D (Value.adt T tag cons αs ts vs ηs ζ φ).toBC
           (.adt T (List.replicate Td.lifetimes.length none) ts) := by
         apply BC.Compat.ofShapeRec hwBC hheader hcl hfoldCl
         cases cons with
         | false =>
             cases αs with
             | none => simp [Value.toBC, BC.Ty.shape]
-            | some lfts => simp [Value.toBC, BC.Ty.shape]
+            | some hdr =>
+                obtain ⟨lfts, θ₀⟩ := hdr
+                simp [Value.toBC, BC.Ty.shape]
         | true => simp [Value.toBC, BC.Ty.shape]
       have hfold' := Call.compat_layout (Δ := Δ) hD hwBC.arityOk hfold
       have hhead : BC.Compat D (.adt T (List.replicate Td.lifetimes.length LLBC.erasedLifetime) ts')
@@ -748,16 +763,16 @@ theorem CompatType.toLLBC_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem Value.WeakWellFormed.variants_cons {D : BC.DeclCtx} {Δ : TyVarCtx} {T : String}
     {n : Nat} {τs : List BC.Ty} {vs : List Value} {V : List (Option (List BC.Ty))}
     (hw : (Value.variants T n τs vs V).WeakWellFormed D Δ) :
-    (Value.adt T n true none τs vs).WeakWellFormed D Δ ∧
-      BC.Compat D (Value.variants T n τs vs V).toBC (Value.adt T n true none τs vs).toBC := by
+    (Value.adt T n true none τs vs [] none false).WeakWellFormed D Δ ∧
+      BC.Compat D (Value.variants T n τs vs V).toBC
+        (Value.adt T n true none τs vs [] none false).toBC := by
   have hsrc := hw
   obtain ⟨-, ⟨Td, hd, hn, hVwf, hf⟩, hvs⟩ := hw
   obtain ⟨-, ⟨Td', hd', hτlen, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
   obtain rfl := hd.unique hd'
-  have hn' : (Value.adt T n true none τs vs).WeakWellFormed D Δ := by
-    refine ⟨⟨Td, hd, by simp, by simp, hτlen.symm, hn, ?_⟩, hvs,
+  have hn' : (Value.adt T n true none τs vs [] none false).WeakWellFormed D Δ := by
+    refine ⟨⟨Td, hd, by simp, by simp, hτlen.symm, hn, by simp, ?_⟩, hvs,
       fun t ht => hVwf.variants_inv.1 t ht⟩
-    simp only [Option.getD_none]
     exact hf
   refine ⟨hn', BC.Compat.ofShapeRec hsrc.toBC hn'.toBC hsrc.toBC_closed hn'.toBC_closed ?_⟩
   rw [Value.variants_toBC_shape]

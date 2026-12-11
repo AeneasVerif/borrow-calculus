@@ -265,7 +265,53 @@ theorem wpStmt_switch {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (fun lv h o ho => (Classical.choose_spec (hb lv h)).2 o ho)
     (fun b hb => (hother b hb).1) (fun b hb o ho => (hother b hb).2 o ho), fun o ho => ho⟩
 
-open Classical in
+/-- The instantiation of the binders of a constructor without existential lifetimes, at no
+    existential argument, is the instantiation of the binders of the declaration. -/
+theorem TypeDecl.substParamsExists_nil {T_d : TypeDecl} {n : Nat}
+    {αs : List (Option Lifetime)} {τs : List Ty} (hex : T_d.ctorExists n = []) :
+    T_d.substParamsExists n αs τs [] = T_d.substParams αs τs := by
+  simp only [TypeDecl.substParamsExists, TypeDecl.substParams, hex, List.append_nil,
+    Subst.ofParams, Subst.mk.injEq, and_true]
+  funext α
+  split
+  · rename_i i hi
+    have hlt : i < T_d.lifetimes.length := by
+      have := (List.findIdx?_eq_some_iff_getElem.mp hi).1
+      simpa using this
+    simp [hlt]
+  · rfl
+
+/-- `Eval-Match-Adt`, revealing the existential lifetimes of the constructor `k` as the
+    fresh lifetimes `γs k`. -/
+theorem wpStmt_matchAdtEx {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {p : Place} {π : Path} {T : String} {τs : List Ty} {T_d : TypeDecl}
+    {branches : PartialMap Nat Block} {αs : List (Option Lifetime)}
+    {γs : Nat → List Lifetime} {Q : Outcome → Prop}
+    (hacc : Env.PlaceProj Γ Ω p .immut (.adt T (αs.map LftVar.ofOpt) τs) π)
+    (hdecl : D.HasTypeDecl T T_d)
+    (hlt : ∀ k ∈ branches, k < T_d.constructors.length)
+    (hcover : ∀ n < T_d.constructors.length, n ∈ branches)
+    (hbranches : ∀ (k : Nat) b, branches[k]? = some b →
+      Fresh (T_d.ctorExists k).length (γs k) Γ.lifetimes ∧
+      (T_d.ctorExists k ≠ [] → EnvNoShared Ω π) ∧
+      ∃ Ω_k, Env.Write Ω π (.cons T k τs (T_d.fieldTypesExists k αs τs ((γs k).map some)))
+          Ω_k ∧
+        WPBlock D Δ (Γ.extend (γs k) []) Ω_k b Q) :
+    WPStmt D Δ Γ Ω (.match p branches) Q := by
+  have hb := fun k (h : k ∈ branches) => hbranches k _ (partialMap_getElem?_of_mem h)
+  have hwp : ∀ k (h : k ∈ branches),
+      WPBlock D Δ (Γ.extend (γs k) []) (Classical.choose (hb k h).2.2) branches[k] Q :=
+    fun k h => (Classical.choose_spec (hb k h).2.2).2
+  exact ⟨{o | Q o}, EvalStmt.matchAdt (γs := γs) (Γs := fun k => Γ.extend (γs k) [])
+    (σs := fun k => T_d.substParamsExists k αs τs ((γs k).map some))
+    (Ωs := fun k h => Classical.choose (hb k h).2.2)
+    (Outs := fun k h => Classical.choose (hwp k h)) rfl hacc hdecl hlt hcover
+    (fun k h => (hb k h).1) (fun _ _ => rfl) (fun k h => (hb k h).2.1) (fun _ _ => rfl)
+    (fun k h => (Classical.choose_spec (hb k h).2.2).1)
+    (fun k h => (Classical.choose_spec (hwp k h)).1)
+    (fun k h o ho => (Classical.choose_spec (hwp k h)).2 o ho), fun o ho => ho⟩
+
+/-- `Eval-Match-Adt` on a type without existential lifetimes. -/
 theorem wpStmt_matchAdt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {p : Place} {π : Path} {T : String} {τs : List Ty} {T_d : TypeDecl}
     {branches : PartialMap Nat Block} {αs : List (Option Lifetime)}
@@ -274,19 +320,28 @@ theorem wpStmt_matchAdt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hdecl : D.HasTypeDecl T T_d)
     (hlt : ∀ k ∈ branches, k < T_d.constructors.length)
     (hcover : ∀ n < T_d.constructors.length, n ∈ branches)
+    (hnoex : ∀ n < T_d.constructors.length, T_d.ctorExists n = [])
     (hwrite : ∀ (k : Nat) b, branches[k]? = some b →
       Env.Write Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) (Ωs k))
     (hbranches : ∀ (k : Nat) b, branches[k]? = some b → WPBlock D Δ Γ (Ωs k) b Q) :
     WPStmt D Δ Γ Ω (.match p branches) Q := by
-  have hb : ∀ k (h : k ∈ branches), WPBlock D Δ Γ (Ωs k) branches[k] Q := fun k h =>
-    hbranches k _ (partialMap_getElem?_of_mem h)
-  exact ⟨{o | Q o}, EvalStmt.matchAdt (Ωs := fun k _ => Ωs k)
-    (Outs := fun k h => Classical.choose (hb k h)) rfl hacc hdecl hlt hcover rfl
-    (fun k h => hwrite k _ (partialMap_getElem?_of_mem h))
-    (fun k h => (Classical.choose_spec (hb k h)).1)
-    (fun k h o ho => (Classical.choose_spec (hb k h)).2 o ho), fun o ho => ho⟩
+  have hnil : ∀ k b, branches[k]? = some b → T_d.ctorExists k = [] := fun k b hb =>
+    hnoex k (hlt k (partialMap_mem_of_getElem? hb))
+  have hext : Γ.extend [] [] = Γ := by
+    cases Γ
+    simp [LftCtx.extend, LftCtx.kill]
+  refine wpStmt_matchAdtEx (γs := fun _ => []) hacc hdecl hlt hcover
+    (fun k b hb => ⟨?_, fun hne => absurd (hnil k b hb) hne, Ωs k, ?_, ?_⟩)
+  · rw [hnil k b hb]
+    exact ⟨rfl, List.nodup_nil, by simp⟩
+  · have hσ := TypeDecl.substParamsExists_nil (αs := αs) (τs := τs) (hnil k b hb)
+    simp only [List.map_nil, TypeDecl.fieldTypesExists, hσ]
+    exact hwrite k b hb
+  · rw [hext]
+    exact hbranches k b hb
 
-/-- `Eval-Match-Adt` with the environment of each branch given by the branch. -/
+/-- `Eval-Match-Adt` on a type without existential lifetimes, with the environment of
+    each branch given by the branch. -/
 theorem wpStmt_matchAdt' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {p : Place} {π : Path} {T : String} {τs : List Ty} {T_d : TypeDecl}
     {branches : PartialMap Nat Block} {αs : List (Option Lifetime)}
@@ -295,6 +350,7 @@ theorem wpStmt_matchAdt' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hdecl : D.HasTypeDecl T T_d)
     (hlt : ∀ k ∈ branches, k < T_d.constructors.length)
     (hcover : ∀ n < T_d.constructors.length, n ∈ branches)
+    (hnoex : ∀ n < T_d.constructors.length, T_d.ctorExists n = [])
     (hbranches : ∀ (k : Nat) b, branches[k]? = some b →
       ∃ Ω_k, Env.Write Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) Ω_k ∧
         WPBlock D Δ Γ Ω_k b Q) :
@@ -313,7 +369,7 @@ theorem wpStmt_matchAdt' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     simp only [Ωs, hex, dif_pos]
     rw [← hb']
     exact hspec
-  exact wpStmt_matchAdt hacc hdecl hlt hcover (fun k b hb => (hΩs k b hb).1)
+  exact wpStmt_matchAdt hacc hdecl hlt hcover hnoex (fun k b hb => (hΩs k b hb).1)
     (fun k b hb => (hΩs k b hb).2)
 
 theorem wpStmt_matchCons {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}

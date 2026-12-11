@@ -51,6 +51,7 @@ namespace BorrowCheck.LLBCA
     `C_o` between optional free lifetimes (coercion artefact of the
     ⚠ Convention): a function pointer whose opened constraints leave a bound
     lifetime is not frozen. -/
+@[typst "ptypefrozen" [true, true]]
 def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Ty → Prop
   | .lit _ => True
   | .var _ => True
@@ -128,6 +129,12 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
       BC.LftFrozenOpt Γ β ∧
       BCValueAllFrozenDeep Γ τ_p_0 ∧ BCValueAllFrozenDeep Γ τ_p ∧
       BCValueAllFrozenDeep Γ τ_c_0 ∧ BCValueAllFrozenDeep Γ τ_c ∧ v.Frozen Γ
+  | .pinnedMutBorrow _ _ _ τ_p_0 τ_p τ_c v =>
+      /- BC sees a pinned mutable borrow as the dead borrow `&β mut (τ_p | τ_c)`; reading `none`
+         for its view is equivalent, since a well-formed `β` is dead and frozen lifetimes are
+         live. -/
+      BC.LftFrozenOpt Γ none ∧ BCValueAllFrozenDeep Γ τ_p_0 ∧ BCValueAllFrozenDeep Γ τ_p ∧
+      BCValueAllFrozenDeep Γ τ_c ∧ v.Frozen Γ
   | .virtualMutLoan α₀ α v τ_f τs =>
       α₀ ∈ Γ.frozen ∧ α ∈ Γ.frozen ∧ v.Frozen Γ ∧
       BCValueAllFrozenDeep Γ τ_f ∧
@@ -169,11 +176,11 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
       β₀ ∈ Γ.frozen ∧ β ∈ Γ.frozen ∧ v_c.Frozen Γ ∧
       BCValueAllFrozenDeep Γ τ_f ∧ ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
   | .box v => v.Frozen Γ
-  | .adt _ _ cons αs? τs vs =>
+  | .adt _ _ cons αs? τs vs _ _ _ =>
       Values.Frozen Γ vs ∧
-      (cons = false → ∃ αs, αs? = some αs ∧
+      (cons = false → ∃ αs θ₀, αs? = some (αs, θ₀) ∧
         (∀ α ∈ αs, BC.LftFrozenOpt Γ α) ∧
-        ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ)
+        (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) ∧ BCValueAllFrozenDeep Γ θ₀)
   | .variants T _ τs vs V =>
       Values.Frozen Γ vs ∧ BCValueAllFrozenDeep Γ (.variants T τs V)
   | .bot none _ => True

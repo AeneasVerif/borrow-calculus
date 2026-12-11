@@ -6,6 +6,7 @@ public import BorrowCheck.BC.Proofs.StatementRank
 public import BorrowCheck.BC.Proofs.ExpandGraph
 public import BorrowCheck.BC.Proofs.ExpandAnnotations
 
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
@@ -259,6 +260,9 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
     BC.Env.Subtype D Δ (κ Ξ) Ω_a (Φ Ω')
   context : ∀ Ξ Ξ', (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     Ξ.Le Ξ' → (κ Ξ).Le (κ Ξ')
+  extend : ∀ Ξ (γs : List BC.Lifetime), κ (Ξ.extend γs []) = (κ Ξ).extend γs []
+  fresh : ∀ Ξ n (γs : List BC.Lifetime), BC.Fresh n γs Ξ.lifetimes →
+    BC.Fresh n γs (κ Ξ).lifetimes
   valid : ∀ Ξ Ω, BC.Env.ValidLifetimes Ξ Ω →
     BC.Env.ValidLifetimes (κ Ξ) (Φ Ω)
   literal : ∀ Ξ Ω Ω_a p π τ,
@@ -276,12 +280,14 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
     BC.Env.LayoutEquivalent D Ω_a (Φ Ω) →
     ∃ τs_a υs_a, BC.Env.PlaceProj (κ Ξ) Ω_a p .immut (.cons T n τs_a υs_a) π
   folded : ∀ Ξ Ω Ω_a p π T (αs : List (Option BC.Lifetime)) τs T_d,
-      ∀ (branches : BC.PartialMap Nat BC.Block) (Ωs : Nat → BC.Env),
+      ∀ (branches : BC.PartialMap Nat BC.Block) (γs : Nat → List BC.Lifetime)
+        (Ωs : Nat → BC.Env),
     BC.Env.PlaceProj Ξ Ω p .immut (.adt T (αs.map BC.LftVar.ofOpt) τs) π →
     D.HasTypeDecl T T_d →
     (∀ k ∈ branches, k < T_d.constructors.length) →
+    (∀ k b, branches[k]? = some b → T_d.ctorExists k ≠ [] → BC.EnvNoShared Ω π) →
     (∀ k b, branches[k]? = some b →
-      BC.Env.Write Ω π (.cons T k τs (T_d.fieldTypes k αs τs)) (Ωs k)) →
+      BC.Env.Write Ω π (.cons T k τs (T_d.fieldTypesExists k αs τs ((γs k).map some))) (Ωs k)) →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
     (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) →
@@ -289,7 +295,9 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
     ∃ αs_a : List (Option BC.Lifetime), ∃ τs_a, ∃ Es : Nat → BC.Env,
       BC.Env.PlaceProj (κ Ξ) Ω_a p .immut (.adt T (αs_a.map BC.LftVar.ofOpt) τs_a) π ∧
       ∀ k b, branches[k]? = some b →
-        BC.Env.Write Ω_a π (.cons T k τs_a (T_d.fieldTypes k αs_a τs_a)) (Es k) ∧
+        (T_d.ctorExists k ≠ [] → BC.EnvNoShared Ω_a π) ∧
+        BC.Env.Write Ω_a π (.cons T k τs_a (T_d.fieldTypesExists k αs_a τs_a ((γs k).map some)))
+          (Es k) ∧
         BC.Env.LayoutEquivalent D (Es k) (Φ (Ωs k)) ∧
         (∀ p ∈ (Es k).bindings, p.2.WellFormedV D Δ) ∧
         (∀ p ∈ (Ωs k).bindings, p.2.WellFormedV D f_d.tyVarCtx)
@@ -473,40 +481,60 @@ theorem CheckingBodyMap.statement
         refine .matchCons rfl ha_a (BC.PartialMap.mem_map.mpr hn) ?_ heval (fun _ h => h)
         rw [← hgetn]
         rfl
-    | @matchAdt Ξ Ω s Out p π T τs T_d branches αs σ Ωs outs
-        hs ha hd hbounds hcover hσ hwrites hbranches hsubsets =>
-        subst s hσ
+    | @matchAdt Ξ Ω s Out p π T τs T_d branches αs γs Γs σs Ωs outs
+        hs ha hd hbounds hcover hfresh hΓs hnoshared hσs hwrites hbranches hsubsets =>
+        subst s
         let Ωs' : Nat → BC.Env := fun k => if h : k ∈ branches then Ωs k h else Ω
         have hΩs' : ∀ k (hk : k ∈ branches), Ωs' k = Ωs k hk := fun k hk => dif_pos hk
         obtain ⟨αs_a, τs_a, Es, ha_a, hEs⟩ := M.folded Ξ Ω Ω_a p π T αs τs T_d
-          branches Ωs' ha hd hbounds (fun k b hget => by
+          branches γs Ωs' ha hd hbounds
+          (fun k _ hget => hnoshared k (BC.PartialMap.getElem?_eq_some_iff.1 hget).1)
+          (fun k _ hget => by
             obtain ⟨hk, -⟩ := BC.PartialMap.getElem?_eq_some_iff.1 hget
-            rw [hΩs' k hk]
+            have hf : T_d.fieldTypesExists k αs τs ((γs k).map some) =
+                (T_d.ctor k).types.map (BC.Ty.subst (σs k)) := by
+              rw [hσs k hk]
+              rfl
+            rw [hΩs' k hk, hf]
             exact hwrites k hk) hsig hw hwa hr
         have hbranches' : ∀ k (hk : k ∈ branches), ∃ C,
-            BC.EvalBlock D Δ (κ Ξ) (Es k) (B branches[k]) C ∧
+            BC.EvalBlock D Δ (κ (Γs k)) (Es k) (B branches[k]) C ∧
             ∀ o ∈ C, MappedSourceOutcome D Δ f_d κ Φ Out o := by
           intro k hk
           have hget : branches[k]? = some branches[k] :=
             BC.PartialMap.getElem?_eq_some_iff.2 ⟨hk, rfl⟩
-          obtain ⟨-, hr_k, hwa_k, hw_k⟩ := hEs k _ hget
+          obtain ⟨-, -, hr_k, hwa_k, hw_k⟩ := hEs k _ hget
           rw [hΩs' k hk] at hr_k hw_k
+          have hsig_k : ∀ α ∈ f_d.lifetimes, α ∈ (Γs k).frozen := by
+            rw [hΓs k hk, BC.LftCtx.extend_nil_frozen]
+            exact hsig
           obtain ⟨C, he, hC⟩ := M.block hD (hbranches k hk)
             (constructorBranchSymbolicIds_get (by simpa only [statementSymbolicIds] using hsym) hget)
-            hsig hw_k (Es k) hwa_k hr_k
+            hsig_k hw_k (Es k) hwa_k hr_k
           exact ⟨C, he, fun o ho => (hC o ho).mono (hsubsets k hk)⟩
         choose Cs hCs using hbranches'
         refine ⟨{o | MappedSourceOutcome D Δ f_d κ Φ Out o}, ?_, fun o ho => ho⟩
         rw [M.match_eq]
-        refine .matchAdt (Ωs := fun k _ => Es k)
-          (Outs := fun k hk => Cs k (BC.PartialMap.mem_map.mp hk)) rfl ha_a hd ?_ ?_ rfl ?_ ?_ ?_
+        refine .matchAdt (γs := γs) (Γs := fun k => κ (Γs k))
+          (σs := fun k => T_d.substParamsExists k αs_a τs_a ((γs k).map some))
+          (Ωs := fun k _ => Es k)
+          (Outs := fun k hk => Cs k (BC.PartialMap.mem_map.mp hk))
+          rfl ha_a hd ?_ ?_ ?_ ?_ ?_ (fun _ _ => rfl) ?_ ?_ ?_
         · intro k hk
           exact hbounds k (BC.PartialMap.mem_map.mp hk)
         · intro n hn
           exact BC.PartialMap.mem_map.mpr (hcover n hn)
         · intro k hk
+          exact M.fresh Ξ _ _ (hfresh k (BC.PartialMap.mem_map.mp hk))
+        · intro k hk
+          show κ (Γs k) = _
+          rw [hΓs k (BC.PartialMap.mem_map.mp hk), M.extend]
+        · intro k hk hne
           exact (hEs k _ (BC.PartialMap.getElem?_eq_some_iff.2
-            ⟨BC.PartialMap.mem_map.mp hk, rfl⟩)).1
+            ⟨BC.PartialMap.mem_map.mp hk, rfl⟩)).1 hne
+        · intro k hk
+          exact (hEs k _ (BC.PartialMap.getElem?_eq_some_iff.2
+            ⟨BC.PartialMap.mem_map.mp hk, rfl⟩)).2.1
         · intro k hk
           exact (hCs k (BC.PartialMap.mem_map.mp hk)).1
         · intro k hk o ho

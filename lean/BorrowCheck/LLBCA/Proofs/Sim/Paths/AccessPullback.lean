@@ -207,10 +207,10 @@ theorem SharedSubtype.preserves_accessFields
       intro Γ _ v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih kind
       exact accessFieldsBelow_none (by simp only [he₁, accessFields])
   case consAdt =>
-      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih harity kind
+      intro Γ _ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hex hf hlen hs ih harity kind
       exact accessFieldsBelow_none (by simp only [he₁, accessFields])
   case adtStruct =>
-      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih harity kind
+      intro Γ _ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hex hnτ ht hf hlen hs ih harity kind
       exact accessFieldsBelow_none (by simp only [he₁, accessFields])
   case variants | consVariants | variantsCons | variantsAdt =>
       intros
@@ -553,22 +553,23 @@ private theorem struct_equiv
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T : String} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {τs : List Ty}
     (hT : D.HasTypeDecl T T_d) (hn : T_d.constructors.length = 1)
-    (hlenα : αs.length = T_d.lifetimes.length)
+    (hlenα : αs.length = T_d.lifetimes.length) (hex : T_d.ctorExists 0 = [])
     (hw : (Ty.adt T (αs.map LftVar.ofOpt) τs).WellFormed D Δ) :
     SharedSubtype D Δ Γ (.cons T 0 τs (T_d.fieldTypes 0 αs τs)) (.adt T (αs.map LftVar.ofOpt) τs) ∧
     SharedSubtype D Δ Γ (.adt T (αs.map LftVar.ofOpt) τs) (.cons T 0 τs (T_d.fieldTypes 0 αs τs)) := by
   obtain ⟨⟨Td, hd, -, hτlen⟩, -, -⟩ := Ty.WellFormed.adt_iff.mp hw
   obtain rfl := hT.unique hd
   exact ⟨.consAdtOld rfl rfl hT hlenα rfl (fun _ _ => .refl) (by omega) rfl rfl
-      (fun i hi => .refl) hτlen.symm,
+      (fun i hi => .refl) hτlen.symm hex,
     .adtStructOld rfl rfl hT hlenα hn rfl (fun _ _ => .refl) rfl rfl
-      (fun i hi => .refl) hτlen.symm⟩
+      (fun i hi => .refl) hτlen.symm hex⟩
 
 private theorem InitialAccess.struct
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T : String} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {τs σs ws : List Ty} {i : Nat}
     {target : Ty} {Q : Projs} {Pi_current : PathElems}
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hn : T_d.constructors.length = 1)
+    (hex : T_d.ctorExists 0 = [])
     (hw : (Ty.adt T (αs.map LftVar.ofOpt) τs).WellFormed D Δ)
     (hlenτ : τs.length = σs.length)
     (hcompat : ∀ j (hj : j < τs.length), Compat D τs[j] σs[j])
@@ -584,12 +585,12 @@ private theorem InitialAccess.struct
     obtain ⟨⟨Td, hd, ha, _⟩, _⟩ := Ty.WellFormedL.adt_iff.mp hw.toL
     obtain rfl := hT.unique hd
     simpa only [List.length_map] using ha.symm
-  obtain ⟨hb, hr⟩ := struct_equiv (Δ := Δ) (Γ := Γ) hT hn hlenα hw
+  obtain ⟨hb, hr⟩ := struct_equiv (Δ := Δ) (Γ := Γ) hT hn hlenα hex hw
   obtain ⟨hb', ht', hl⟩ :=
     SharedSubtype.constructor_common_refinement_of_subtype (.refl)
-      (Γ := Γ) (c := 0) hD hT (by omega) hw
+      (Γ := Γ) (c := 0) hD hT (by omega) hex hw
   exact (InitialAccess.cons hlenτ hcompat hlen hi hfields h).equiv_source hb hr hl
-    (fun Γ' h => h.constructor hD hT (by omega) hw.toL)
+    (fun Γ' h => h.constructor hD hT (by omega) hex hw.toL)
 
 private theorem InitialAccess.of_adt
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source : Ty}
@@ -887,17 +888,17 @@ private theorem initial_access_fuel
       rcases hs.cons_source_head hm hsl with hadt | hcons | hrl | hvar
       · obtain ⟨V, as, ts, rfl⟩ := hadt
         obtain ⟨as, rfl⟩ := LftVar.exists_map_ofOpt_of_closed hcl.1
-        obtain ⟨rfl, Td, hT, hone, rfl, hargs, hf⟩ := hs.folded_cons_components hD hw
+        obtain ⟨rfl, Td, hT, hone, rfl, hex0, hargs, hf⟩ := hs.folded_cons_components hD hw
         have hlen := hf.length_eq
         have hiv : i < (Td.fieldTypes 0 as ts).length := by omega
         have hlenα : as.length = Td.lifetimes.length := by
           obtain ⟨⟨Td', hd, ha, _⟩, _⟩ := Ty.WellFormedL.adt_iff.mp hw.toL
           obtain rfl := hT.unique hd
           simpa only [List.length_map] using ha.symm
-        obtain ⟨he, he'⟩ := struct_equiv (Δ := Δ) (Γ := Γ) hT hone hlenα hw
+        obtain ⟨he, he'⟩ := struct_equiv (Δ := Δ) (Γ := Γ) hT hone hlenα hex0 hw
         obtain ⟨hbelow, htarget, hlife⟩ :=
           SharedSubtype.constructor_common_refinement_of_subtype (.refl)
-            (Γ := Γ) (c := 0) hD hT (by omega) hw
+            (Γ := Γ) (c := 0) hD hT (by omega) hex0 hw
         have hle : Tys.ValidLifetimes Γ (Td.fieldTypes 0 as ts) := (hlife Γ hls).unfoldStep
         have hfields : ∀ j (hj : j < (Td.fieldTypes 0 as ts).length),
             SharedSubtype D Δ Γ (Td.fieldTypes 0 as ts)[j] ws[j] :=
@@ -910,7 +911,7 @@ private theorem initial_access_fuel
           (live_get hle i hiv)
           (AccessCoherent.cons_field hiv (hco.mono he') hle)
           (live_get hl.unfoldStep i hi') (hfields i hiv) ha).struct
-            hD hT hone hw hlenτ hcompat hlen hiv hfields
+            hD hT hone hex0 hw hlenτ hcompat hlen hiv hfields
       · obtain ⟨V, k, ts, vs, rfl⟩ := hcons
         obtain ⟨rfl, rfl, hargs, hf⟩ := hs.cons_components hD hw
         have hlen := hf.length_eq

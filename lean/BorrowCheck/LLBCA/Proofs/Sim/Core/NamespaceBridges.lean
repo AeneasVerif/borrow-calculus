@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.NamespaceContracts
 
+
 @[expose] public section
 
 namespace BorrowCheck.LLBCA

@@ -103,7 +103,7 @@ theorem BC.Ty.endDead_addLives {Ξ : BC.LftCtx} {βs : List Lifetime} {τ : BC.T
     (hβ : ∀ β ∈ βs, β ∉ τ.lifetimes) :
     τ.endDeadLifetimes (Ξ.addLives βs) = τ.endDeadLifetimes Ξ := by
   unfold BC.Ty.endDeadLifetimes
-  refine BC.Ty.mapOptLifetimesNoLayout_congr (by simp [BC.LftDead.emptyDead]) τ fun x hx => ?_
+  refine BC.Ty.mapOptLifetimesNoLayout_congr (by simp [BC.LftDead.emptyDead rfl]) τ fun x hx => ?_
   have hxβ : x ∉ βs := fun h => hβ x h hx
   have hiff : BC.LftDead (Ξ.addLives βs) (some x) ↔ BC.LftDead Ξ (some x) := by
     rw [BC.LftDead.some_iff, BC.LftDead.some_iff, BC.LftLive.addLives_iff]

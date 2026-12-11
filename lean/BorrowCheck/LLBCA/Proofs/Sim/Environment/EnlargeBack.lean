@@ -117,7 +117,7 @@ def Env.BorrowsUnique (Ω : Env) : Prop :=
 theorem Value.loanId_eraseCyclicSets (v : Value) :
     v.eraseCyclicSets.loanId = v.loanId := by
   match v with
-  | .lit .. | .var .. | .tuple .. | .mutLoan .. | .mutBorrow .. | .cyclicMutLoan ..
+  | .lit .. | .var .. | .tuple .. | .mutLoan .. | .mutBorrow .. | .pinnedMutBorrow .. | .cyclicMutLoan ..
   | .cyclicMutBorrow .. | .virtualMutLoan .. | .fakeMutLoan .. | .shrLoan ..
   | .shrBorrow .. | .resBorrow .. | .activatedResBorrow .. | .cyclicResBorrow ..
   | .resLoan .. | .activatedResLoan .. | .cyclicResLoan .. | .box .. | .ifThenElse ..
@@ -128,7 +128,7 @@ theorem Value.loanId_eraseCyclicSets (v : Value) :
 theorem Value.mutBorrowId_eraseCyclicSets (v : Value) :
     v.eraseCyclicSets.mutBorrowId = v.mutBorrowId := by
   match v with
-  | .lit .. | .var .. | .tuple .. | .mutLoan .. | .mutBorrow .. | .cyclicMutLoan ..
+  | .lit .. | .var .. | .tuple .. | .mutLoan .. | .mutBorrow .. | .pinnedMutBorrow .. | .cyclicMutLoan ..
   | .cyclicMutBorrow .. | .virtualMutLoan .. | .fakeMutLoan .. | .shrLoan ..
   | .shrBorrow .. | .resBorrow .. | .activatedResBorrow .. | .cyclicResBorrow ..
   | .resLoan .. | .activatedResLoan .. | .cyclicResLoan .. | .box .. | .ifThenElse ..
@@ -313,14 +313,14 @@ theorem Env.WellFormed.cyclicSetsAgree {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   refine ⟨?_, ?_⟩
   case refine_1 =>
     intro π_l π_b vis ℓ Α_l Α_b α β τ_f τ_p_0 τ_p τ_c_0 τ_c τs v_c hl hb
-    obtain ⟨π_b', _, _, _, _, _, _, hb', -⟩ := hwf.cmlToCmb hl
+    obtain ⟨π_b', _, _, _, _, _, _, hb', -⟩ := hwf.cmlToCmbH hl
     have hπ := hwf.borrowUnique (ℓ := ℓ) hb hb' rfl rfl
     subst hπ
     cases EnvRead.det hb hb'
     rfl
   case refine_2 =>
     intro π_l π_b vis ℓ Α_l Α_b β₀ β₀' β_l β_b τ_f_b_0 τ_f_l τ_f_b τ_p τ_s_l τ_s_b v_c hl hb
-    obtain ⟨π_b', _, _, _, _, _, hb', -⟩ := hwf.crlToCrb hl
+    obtain ⟨π_b', _, _, _, _, _, hb', -⟩ := hwf.crlToCrbH hl
     have hπ := hwf.borrowUnique (ℓ := ℓ) hb hb' rfl rfl
     subst hπ
     cases EnvRead.det hb hb'
@@ -448,11 +448,11 @@ theorem Value.frozen_eraseCyclicSets {Γ : BC.LftCtx} :
   | .tuple vs => by
       simp only [Value.eraseCyclicSets, Value.Frozen]
       exact Values.frozen_eraseCyclicSets vs
-  | .adt _ _ _ _ _ vs => by
+  | .adt _ _ _ _ _ vs _ _ _ => by
       simp only [Value.eraseCyclicSets, Value.Frozen, Values.frozen_eraseCyclicSets vs]
   | .variants _ _ _ vs _ => by
       simp only [Value.eraseCyclicSets, Value.Frozen, Values.frozen_eraseCyclicSets vs]
-  | .mutBorrow _ _ _ _ _ w | .cyclicMutBorrow _ _ _ _ _ _ _ w
+  | .mutBorrow _ _ _ _ _ w | .pinnedMutBorrow _ _ _ _ _ _ w | .cyclicMutBorrow _ _ _ _ _ _ _ w
   | .virtualMutLoan _ _ w _ _ | .fakeMutLoan _ w | .shrLoan _ _ _ w
   | .activatedResBorrow _ _ _ _ w
   | .resLoan _ _ _ _ _ w _ _ _ _ _ | .activatedResLoan _ _ _ _ _ w

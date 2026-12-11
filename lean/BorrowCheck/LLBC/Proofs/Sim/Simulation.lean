@@ -64,11 +64,11 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeStatementCases.switchSymbolic_case hs htrue hfalse hp hexp ih
   case «match» =>
     intros
-    rename_i hs hp hb hr hbody ih
-    exact CodeStatementCases.match_case hs hp hb hr ih
+    rename_i hs hp hb hshared hfresh hρ hΓ_l hnil hreveal hr hbody hVV ih
+    exact CodeStatementCases.match_case hs hp hb hfresh hρ hΓ_l hnil hreveal hr ih
   case matchVariants =>
     intros
-    rename_i hs hp hb hr hbody ih
+    rename_i hs hp hb hr hbody hVV ih
     exact CodeStatementCases.matchVariants_case hs hp hb hr ih
   case loopOutOfFuel =>
     intros
@@ -76,11 +76,11 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeStatementCases.loopOutOfFuel_case hs hn ho
   case loopContinue =>
     intros
-    rename_i hs hn hle hsub hlive hb ht ihb ihs
+    rename_i hs hn hle hsub hlive hb ht hVV ihb ihs
     exact CodeStatementCases.loopContinue_case hs hn hle hsub hlive ihb ihs
   case loopExit =>
     intros
-    rename_i hs hn hle hsub hlive hb hl ih
+    rename_i hs hn hle hsub hlive hb hl hVV ih
     exact CodeStatementCases.loopExit_case hs hn hle hsub hlive ih hl
   case callOutOfFuel =>
     intros
@@ -90,7 +90,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     rename_i hs hn hd hα hτ hwargs hm hi hσ hsl hst hz hops hinputs hf hΓ hsub hframe
       hbody hle hp hsubout hwout hoverFrame hmove hdrop hpop hpDest hcDest hfDest hOverwriteDest
-      hwDest hfinal ho ih
+      hwDest hfinal ho hVV hVout ih
     subst hσ
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
@@ -104,7 +104,9 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨Ω_b_l, rfl, hEnv_b⟩ := hbody_rel.state_inv
     simp only [Outcome.ExecutionState] at hbody_state
     obtain ⟨Ω_p_l, hprepare, hEnv_p, hstate_p⟩ :=
-      hsubout.mutable_write_transfer hp hwout hbody_state hEnv_b
+      hsubout.mutable_write_transfer
+        (TyVarCtx.WellFormed.hctx_of hbody_state.1.declsWf hbody_state.1.tyVarsWf)
+        hp hwout hbody_state hEnv_b
     have hbody_p := hbody_l.reorg_suffix .return Ω_b_l Ω_p_l rfl hprepare
     obtain ⟨w_out, Ω_m_l, hmove_l, hOut, hEnv_m⟩ :=
       EvalOp.toLLBC hstate_p hEnv_p hmove
@@ -142,7 +144,7 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
   case callBodyStop =>
     intros
     rename_i hs hn hd hα hτ hwargs hm hi hσ hsl hst hz hops hinputs hf hΓ hsub hframe
-      hbody hstop ih
+      hbody hstop hVV ih
     subst hσ
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
@@ -161,9 +163,9 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact CodeStatementCases.callPtrOutOfFuel_case hs hn ho
   case callPtrBodyReturn =>
     intros
-    rename_i hs hn hr hop hγ hd hm hi hτ hσ hσl hσt hops hinputs hwfσ hcons hfresh hΓ hsub
+    rename_i hs hn hr hop hγ hd hm hi hτ hσ hσl _ hσt hops hinputs hwfσ hcons hfresh hΓ hsub
       hframe hbody hle hp hsubout hwout hoverFrame hmove hdrop hpop hpDest hcDest hfDest
-      hOverwriteDest hwDest hfinal hr' ho ih
+      hOverwriteDest hwDest hfinal hr' ho hVV hVout ih
     subst hσ
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
@@ -181,7 +183,9 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨Ω_b_l, rfl, hEnv_b⟩ := hbody_rel.state_inv
     simp only [Outcome.ExecutionState] at hbody_state
     obtain ⟨Ω_p_l, hprepare, hEnv_p, hstate_p⟩ :=
-      hsubout.mutable_write_transfer hp hwout hbody_state hEnv_b
+      hsubout.mutable_write_transfer
+        (TyVarCtx.WellFormed.hctx_of hbody_state.1.declsWf hbody_state.1.tyVarsWf)
+        hp hwout hbody_state hEnv_b
     have hbody_p := hbody_l.reorg_suffix .return Ω_b_l Ω_p_l rfl hprepare
     obtain ⟨w_out, Ω_m_l, hmove_l, hOut, hEnv_m⟩ :=
       EvalOp.toLLBC hstate_p hEnv_p hmove
@@ -219,8 +223,8 @@ theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
       hover_l hcompat hw_l rfl hr'_l rfl
   case callPtrBodyStop =>
     intros
-    rename_i hs hn hr hop hγ hd hm hi hτ hσ hσl hσt hops hinputs hwfσ hcons hfresh hΓ hsub
-      hframe hbody hstop ih
+    rename_i hs hn hr hop hγ hd hm hi hτ hσ hσl _ hσt hops hinputs hwfσ hcons hfresh hΓ hsub
+      hframe hbody hstop hVV ih
     subst hσ
     intro sl hcode hstate Ω_l hEnv
     rw [hs, BC.Statement.subst] at hcode
