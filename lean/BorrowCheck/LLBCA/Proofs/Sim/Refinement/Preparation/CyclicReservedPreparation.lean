@@ -70,13 +70,12 @@ theorem PlaceEval.crb_step
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {Q : Projs}
     {ℓ : LoanId} {b₀ : Lifetime} {β : Option Lifetime}
     {future₀ future initial : BC.Ty} {suffix : List BC.Ty}
-    {T : String} {n : Nat} {cons : Bool} {as : Option AdtHeader}
-    {args : List BC.Ty} {vs : List Value}
-    (hp : PlaceEval Γ Ω pre (.cyclicResBorrow ℓ Α_c b₀ β future₀ future initial suffix) (.deref :: Q) .immut
-      (.adt T n cons as args vs ηs ζ φ) π) :
+    {out : Value}
+    (hp : PlaceEval Γ Ω pre (.cyclicResBorrow ℓ Α_c b₀ β future₀ future initial suffix)
+      (.deref :: Q) .immut out π) :
     ∃ π_l vis β_l f ts current,
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f ts current) ∧
-      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) current Q .immut (.adt T n cons as args vs ηs ζ φ) π := by
+      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) current Q .immut out π := by
   cases hp with
   | ifThenElse hv => cases hv
   | cyclicResBorrow hv hQ hk hl hp =>
@@ -86,7 +85,7 @@ theorem PlaceEval.crb_step
   | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
   | derefPinnedMutBorrow hv
   | enterSharedLoan hv | enterFakeMutLoan hv | enterVirtualMutLoan hv
-  | enterVirtualBottom hv | cyclicMutLoan hv | fieldTuple hv | fieldAdt hv
+  | enterVirtualBottom hv | cyclicMutLoan hv | fieldTuple hv | fieldAdt hv | fieldVariants hv
   | enterDeadMutBorrow hv | enterDeadShrBorrow hv
   | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
 

@@ -277,6 +277,15 @@ private theorem Value.AllValidLifetimes.mutLoansLive_killSet
             omega)
             (Values.AllValidLifetimes.get hfields i hi)
             (Values.noLifetimeFor_get hnone i hi) rfl)
+    | variants T n? τs vs V =>
+        simp only [Value.noLifetimeFor] at hnone
+        exact Values.MutLoansLive.of_get (fun i hi =>
+          ih vs[i].depth (by
+            have hlt := Values.getElem_sizeOf_lt vs i hi
+            simp [Value.depth] at hdepth ⊢
+            omega)
+            (Values.AllValidLifetimes.get hall.1 i hi)
+            (Values.noLifetimeFor_get hnone i hi) rfl)
 
 private theorem BC.LftCtx.killSet_kill_pending
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -383,6 +392,7 @@ theorem EnvRead.mutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
       | shrLoan hvalue _ _ => simp at hvalue
       | fieldTuple hvalue _ _ _ => simp at hvalue
       | fieldAdt hvalue _ _ _ => simp at hvalue
+      | fieldVariants hvalue _ _ _ => simp at hvalue
       | ifThenElse hvalue _ _ => simp at hvalue
     · rcases Classical.em (P_b <+: P_l) with ⟨Q, hQ⟩ | hnotbl
       · -- the loan is reachable from the borrow: the first step is `deref`
@@ -442,6 +452,7 @@ theorem EnvRead.mutLoan_disjoint_or_inside_pinned {Ω : Env} {π_l π_b : Path}
       | shrLoan hvalue _ _ => simp at hvalue
       | fieldTuple hvalue _ _ _ => simp at hvalue
       | fieldAdt hvalue _ _ _ => simp at hvalue
+      | fieldVariants hvalue _ _ _ => simp at hvalue
       | ifThenElse hvalue _ _ => simp at hvalue
     · rcases Classical.em (P_b <+: P_l) with ⟨Q, hQ⟩ | hnotbl
       · -- the loan is reachable from the borrow: the first step is `deref`

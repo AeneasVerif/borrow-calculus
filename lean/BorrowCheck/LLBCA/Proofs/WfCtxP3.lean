@@ -326,6 +326,15 @@ theorem BC.Ty.Endable.extend_nil_of_not_mem {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
       exact .ifThenElse rfl
         (ih₀ (fun x hx hm => hX x hx (by simp [BC.Ty.lifetimes, hm])) hw'.2.1 (by lcv_close))
         (ih₁ (fun x hx hm => hX x hx (by simp [BC.Ty.lifetimes, hm])) hw'.2.2 (by lcv_close))
+  | variants hv _ ih =>
+      intro hX hw hc
+      subst hv
+      refine .variants rfl fun n υs hn k hk => ih n υs hn k hk (fun x hx hm => hX x hx
+          (BC.Ty.mem_lifetimes_variants.mpr ⟨υs, BC.Variants.lookup_mem hn, _,
+            List.getElem_mem hk, hm⟩))
+        ((BC.Ty.WellFormedL.variants_iff.mp hw).2.2 υs (BC.Variants.lookup_mem hn) _
+          (List.getElem_mem hk))
+        (hc.variants_field hn hk)
 
 /-- BC endability moves to a context `Γ'` above `Γ` whose dead lifetimes, except those of `Z`, are
     dead in `Γ`. -/
@@ -408,6 +417,12 @@ theorem BC.Ty.Endable.of_le_dead {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Γ' : B
       subst hv
       exact .ifThenElse rfl (ih₀ fun z hzZ hm => hz z hzZ (by simp [BC.Ty.lifetimes, hm]))
         (ih₁ fun z hzZ hm => hz z hzZ (by simp [BC.Ty.lifetimes, hm]))
+  | variants hv _ ih =>
+      intro hz
+      subst hv
+      exact .variants rfl fun n υs hn k hk => ih n υs hn k hk fun z hzZ hm => hz z hzZ
+        (BC.Ty.mem_lifetimes_variants.mpr ⟨υs, BC.Variants.lookup_mem hn, _,
+          List.getElem_mem hk, hm⟩)
 
 /-- BC endability moves to a context `Γ'` above `Γ` that kills no lifetime of the type except
     those of `Z`. -/

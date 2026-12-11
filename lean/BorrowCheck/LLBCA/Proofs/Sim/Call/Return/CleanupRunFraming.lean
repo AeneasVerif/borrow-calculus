@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.CleanupProvenance
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Reorganization.EndingFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Run
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VariantsValid
 
 @[expose] public section
 
@@ -138,7 +139,9 @@ theorem dropDeadHidden_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   have hretarget := Env.dropDeadHidden_retargets hw
   have hsub := hretarget.envSubtype (Env.frames_dropDeadHidden Ω).symm
-  exact ⟨Reorg.single (.subtype rfl hsub (Env.AllValidLifetimes.dropDeadHidden hw.allLive)),
+  have hval := Env.AllValidLifetimes.dropDeadHidden hw.allLive
+  exact ⟨Reorg.single (.subtype rfl hsub hval
+      (Env.VariantsValid.of_hidden hval hhw.dropDeadHidden.2.2.1)),
     hretarget.simInvariantPending_of_permissiveV2 hw.declsWf hw hd hc hacyc
       (fun a => by rw [Env.hidden_dropDeadHidden]) hhw.dropDeadHidden hf.dropDeadHidden
       hanch.dropDeadHidden_m151D hp.dropDeadHidden hpl hfks horc hhw.2.2.2 hac (Env.VarPayloadsFrozen.mono hvars hΓ₀)

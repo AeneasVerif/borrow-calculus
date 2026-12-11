@@ -250,8 +250,9 @@ theorem Env.actBotRowOfK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
     Env.ActBotRow_m379B D Δ Γ Ω i S P a u b := by
   intro R R' N Rrest π τ_b Αn Γw hst hnr hf _ _
   have hD : D.WellFormed := hs.1.declsWf
-  obtain ⟨hpath, hread, hP, hsp, hsub, hreb, -, -, -, -, -, -⟩ := id hst
-  obtain ⟨R₂, Rrest₂, P₂, C, π₂, rfl, hs₂, hrC, hd, hspC, hstop⟩ := hsp.firstStop_m382B
+  obtain ⟨hpath, hread, hP, hsp, hsub, hreb, -, -, -, hse, -, -⟩ := id hst
+  obtain ⟨_, _, hwk, -⟩ := hse
+  obtain ⟨R₂, Rrest₂, P₂, C, π₂, rfl, hs₂, hrC, hd, hspC, hstop⟩ := hsp.firstStop_m382B hwk
   have hnmb : ∀ (R₁' R₂' : BC.PathElems) (a : Option BC.LftVar) (p c' : BC.Ty),
       P₂ = R₁' ++ .deref :: R₂' → ¬ BC.Ty.LoanAtFP N.toBC R₁' (.mutBorrow a p c') := by
     intro R₁' R₂' _ _ _ hPm
@@ -370,7 +371,7 @@ theorem Env.actDrActRowOfK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
         (by simp [Value.openNodesP_m79C]) (by simp [Value.openNodesA_m363I])
       simp only [Value.toBC] at hw h ⊢
       exact BC.Forgettable.resBorrow_anyIndex_m382B hD hw h Α'' ins'
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
   | virtualMutLoan | cyclicResBorrow | resLoan | cyclicResLoan | box | adt | bot | fnPtr
   | ifThenElse => exact hV.elim
@@ -1368,6 +1369,11 @@ theorem Env.actFoldDispatchK_m394B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       cases hd.unique hT₂
       exact (hns₂ ⟨hone, hex⟩).elim
   | adtStructAdt _ hv₀ _ hd hone hex =>
+      simp only [BC.Ty.adt.injEq] at hv₀
+      obtain ⟨rfl, -, -⟩ := hv₀
+      cases hd.unique hT₂
+      exact (hns₂ ⟨hone, hex⟩).elim
+  | adtVariants hv₀ _ _ hd hone hex =>
       simp only [BC.Ty.adt.injEq] at hv₀
       obtain ⟨rfl, -, -⟩ := hv₀
       cases hd.unique hT₂

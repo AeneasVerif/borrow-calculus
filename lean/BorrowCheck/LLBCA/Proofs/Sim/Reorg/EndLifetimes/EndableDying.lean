@@ -380,6 +380,11 @@ private theorem Value.endableDying_of_read
       refine Values.endableDying_of_read hinv hfacts vs (fun w hw => ?_) hwf.adt_values
       obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hw
       exact EnvRead.child hr (.fieldAdt rfl hi rfl (.base rfl rfl))
+  | .variants _ _ _ vs _, _, hr, hwf => by
+      simp only [Value.EndableDying]
+      refine Values.endableDying_of_read hinv hfacts vs (fun w hw => ?_) hwf.2.2
+      obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hw
+      exact EnvRead.child hr (.fieldVariants rfl hi rfl (.base rfl rfl))
   | .bot none _, _, _, _ => by simp only [Value.EndableDying]
   | .bot (some w) _, _, hr, hwf => by
       simp only [Value.EndableDying]
@@ -438,6 +443,7 @@ theorem BC.Ty.Endable.mono_live {Δ : BC.TyVarCtx} (h₁ : BC.Ctx.Le Ξ Ξ')
   | cons hv _ ih => exact .cons hv ih
   | symbolic hv => exact .symbolic hv
   | ifThenElse hv _ _ ih₀ ih₁ => exact .ifThenElse hv ih₀ ih₁
+  | variants hv _ ih => exact .variants hv ih
 
 /-- `endable_source` moves along a weakening of the context that kills no live lifetime, and to a
     larger enclosing set. -/
@@ -535,6 +541,8 @@ theorem Value.EndableDying.mono_live (h₁ : BC.Ctx.Le Ξ Ξ')
   | .bot (some v) _, _, _, hA, h => Value.EndableDying.mono_live h₁ hd hlive (v := v) hA h
   | .fnPtr .., _, _, _, _ => trivial
   | .adt _ _ _ _ _ vs _ _ _, _, _, hA, h =>
+      Values.EndableDying.mono_live h₁ hd hlive (vs := vs) hA h
+  | .variants _ _ _ vs _, _, _, hA, h =>
       Values.EndableDying.mono_live h₁ hd hlive (vs := vs) hA h
   | .ifThenElse _ _ v _ _, _, _, hA, h => Value.EndableDying.mono_live h₁ hd hlive (v := v) hA h
 

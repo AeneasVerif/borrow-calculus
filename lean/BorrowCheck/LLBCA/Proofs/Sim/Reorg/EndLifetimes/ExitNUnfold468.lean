@@ -162,7 +162,8 @@ private theorem nunfold_vav_set {Γ : BC.LftCtx} {w : Value} (hw : w.AllValidLif
     formed by `Value.WellFormed.unfoldNode`). -/
 theorem Env.NestedUnfoldStep_m468A.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {i : Nat} {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hcc : Ω.ClosedCycles)
     (h : Env.NestedUnfoldStep_m468A D Δ Γ i Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
@@ -255,8 +256,10 @@ theorem Env.NestedUnfoldStep_m468A.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     (Value.ACKept.of_anchors (hwK.anchors_of_anchors hrK
       (Value.anchors_setField hk (hwP.anchors_of_anchors hrc ⟨id, id⟩))))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive hvv),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs, Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩
@@ -294,7 +297,8 @@ theorem Env.RetargetFacts.nestedUnfoldStep_m468A {D : BC.DeclCtx} {Δ : TyVarCtx
       Ω'.anchors = Ω.anchors := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
+  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ :=
+    h.reorg hwf hinv.hiddenWf hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, h₁, τs₁, vs₁, φ₁,
     T_d₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, hcur, -, rfl⟩ := h
   have hctK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).IsContentContainer := by

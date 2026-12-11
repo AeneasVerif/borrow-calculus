@@ -28,13 +28,32 @@ theorem Value.anchChildOk_eraseCyclicSets_m151D (S : Lifetime → Prop) (v : Val
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | adt | fnPtr | ifThenElse => exact Iff.rfl
+  | cyclicResLoan | box | adt | fnPtr | ifThenElse | variants => exact Iff.rfl
+
+theorem Value.isVariantsNode_eraseCyclicSets_m637 (v : Value) :
+    v.eraseCyclicSets.IsVariantsNode ↔ v.IsVariantsNode := by
+  cases v with
+  | bot o | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none | some => simp [Value.eraseCyclicSets, Value.IsVariantsNode]
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+    | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+    | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | variants | fnPtr
+    | ifThenElse =>
+      simp [Value.eraseCyclicSets, Value.IsVariantsNode]
 
 theorem Value.structAlong_eraseCyclicSets_m151D {v v₁ : Value} {P : PathElems}
-    (he : v.eraseCyclicSets = v₁.eraseCyclicSets) (h : v.StructAlong P) : v₁.StructAlong P := by
-  refine Value.StructAlong.of_visibleAlong_m151D ?_ (Value.StructAlong.edges_m151D h)
-  rw [← Value.visibleAlong_eraseCyclicSets, ← he, Value.visibleAlong_eraseCyclicSets]
-  exact Value.StructAlong.visibleAlong_m151D h
+    (he : v.eraseCyclicSets = v₁.eraseCyclicSets) (h : v.StructAlong P) : v₁.StructAlong P :=
+  Value.StructAlong.of_sim_m637 (fun a b => a.eraseCyclicSets = b.eraseCyclicSets)
+    (fun a b e c hab hc => by
+      have hx : (b.visibleChildAt e).map Value.eraseCyclicSets = some c.eraseCyclicSets := by
+        rw [← Value.visibleChildAt_eraseCyclicSets, ← hab, Value.visibleChildAt_eraseCyclicSets, hc]
+        rfl
+      obtain ⟨d, hd, hde⟩ := Option.map_eq_some_iff.mp hx
+      exact ⟨d, hd, hde.symm⟩)
+    (fun a b hab hb => (Value.isVariantsNode_eraseCyclicSets_m637 a).mp
+      (hab ▸ (Value.isVariantsNode_eraseCyclicSets_m637 b).mpr hb))
+    he h
 
 /-- **The stored form on a root only reads what the stored cyclic sets do not affect.** -/
 theorem Value.AnchStored_m151D.of_eraseCyclicSets {G : Finset Lifetime} {root root' : Value}
@@ -73,7 +92,7 @@ theorem Value.peelW_eraseCyclicSets_m160A :
   | .activatedResLoan _ _ _ _ _ c | .activatedResBorrow _ _ _ _ c | .box c | .bot (some c) _
   | .deadMutBorrow _ _ _ _ _ (some c) | .deadShrBorrow _ _ _ (some c) => by
       simp only [Value.eraseCyclicSets, Value.peelW_m155I, Value.peelW_eraseCyclicSets_m160A c]
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => by
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => by
       simp only [Value.eraseCyclicSets, Value.peelW_m155I, Values.peelW_eraseCyclicSets_m160A vs]
 
 theorem Values.peelW_eraseCyclicSets_m160A :

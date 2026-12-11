@@ -133,6 +133,12 @@ theorem Value.FSpine_m404B.loanSpine_m438B :
           cases e with
           | ifThenElse => exact Value.FSpine_m404B.loanSpine_m438B R (N := w) h
           | _ => exact h.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨c, hc, hR⟩ := h
+              exact ⟨c, hc, Value.FSpine_m404B.loanSpine_m438B R hR⟩
+          | _ => exact h.elim
       | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | pinnedMutBorrow | virtualMutLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow
       | resLoan | activatedResBorrow | activatedResLoan | cyclicResLoan | bot | fnPtr =>
@@ -146,6 +152,12 @@ theorem Value.LoanSpineAlong.cons_m438B {act : Bool} {v c : Value} {e : PathElem
     (h' : c.LoanSpineAlong act Q') : v.LoanSpineAlong act (e :: Q') := by
   cases v with
   | tuple vs =>
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          exact ⟨c, hc, h'⟩
+      | _ => exact h.elim
+  | variants T n τs vs V =>
       cases e with
       | field i =>
           simp only [Value.childAt] at hc

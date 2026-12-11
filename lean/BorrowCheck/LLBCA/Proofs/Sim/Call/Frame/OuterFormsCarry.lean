@@ -396,7 +396,7 @@ inductive Env.OuterTouchStep (D : BC.DeclCtx) (Δ : TyVarCtx) (L : Nat → Finse
   | shrBorrowKill {Ξ : LftCtx} {Ω Ω' : Env} {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
       {τ₀ : BC.Ty} {α : Option Lifetime} {τ : BC.Ty}
       (hr : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ)) (hd : BC.LftDead (Env.hctx Ξ Ω) α)
-      (hw : EnvWrite Ω π (.deadShrBorrow none τ₀ τ none) Ω') :
+      (hw : EnvWrite Ω π (.deadShrBorrow none τ₀ τ none) Ω') (hvw : Env.VariantsWf D Δ Ω) :
       Env.OuterTouchStep D Δ L Ξ Ω Ξ Ω'
   /-- Reorg-PinDeadMutableBorrow at an invisible path, any frame (`Env.KillCarry.pin`). -/
   | pin {Ξ : LftCtx} {Ω Ω' : Env} {π : Path} {ℓ : LoanId} {α₀ : Lifetime} {τ_p_0 τ_p : BC.Ty}

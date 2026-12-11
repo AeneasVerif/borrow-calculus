@@ -738,6 +738,20 @@ theorem Value.EndLifetimes.visibleChildAt {Ξ : BC.LftCtx} {v w : Value}
       cases e with
       | field i => exact getElem?_rel_of_pointwise hlen hes i
       | deref | loan | bot | var | cycle | ifThenElse => exact .none
+  | @variants v w T n τs ρs vs ws V V' hv hw hlen hes hty =>
+      subst_vars
+      obtain ⟨τs', V'', he, -, -, hVl, -⟩ := BC.Ty.EndLifetimes.variants_inv hty
+      cases he
+      cases e with
+      | field i =>
+          simp only [Value.visibleChildAt]
+          rw [← hVl]
+          by_cases hn : n < V.length
+          · rw [if_pos hn, if_pos hn]
+            exact getElem?_rel_of_pointwise hlen hes i
+          · rw [if_neg hn, if_neg hn]
+            exact .none
+      | deref | loan | bot | var | cycle | ifThenElse => exact .none
   | lit | var | mutLoan | cyclicMutLoan | shrBorrow | deadShrBorrowNone | deadShrBorrowSome | resBorrow
     | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | botNone | botSome
     | deadMutBorrowNone | deadMutBorrowSome | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | adt | fnPtr =>
@@ -806,6 +820,11 @@ theorem Value.EndLifetimes.upToFoldedChildAt {Ξ : BC.LftCtx} {v w : Value}
       | field i => exact getElem?_rel_of_pointwise hlen hes i
       | deref | loan | bot | var | cycle | ifThenElse => exact .none
   | @adt v w T n αs αs' θ₀ θ'₀ ts ts' vs ws ηs ζ ζ' φ hv hw hlenα hα hlenτ het hθ hlen hes hζ =>
+      subst_vars
+      cases e with
+      | field i => exact getElem?_rel_of_pointwise hlen hes i
+      | deref | loan | bot | var | cycle | ifThenElse => exact .none
+  | @variants v w T n τs ρs vs ws V V' hv hw hlen hes hty =>
       subst_vars
       cases e with
       | field i => exact getElem?_rel_of_pointwise hlen hes i
@@ -1457,6 +1476,14 @@ theorem Value.dropDeadHidden_visibleChildAt_isSome {v : Value}
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
         simp [Value.dropDeadHidden, Value.visibleChildAt, Values.dropDeadHidden_eq_map]
+  | variants T n τs vs V =>
+      cases e with
+      | deref | loan | bot | var | cycle | ifThenElse =>
+        simp [Value.dropDeadHidden, Value.visibleChildAt]
+      | field i =>
+        by_cases hn : n < V.length
+        · simp [Value.dropDeadHidden, Value.visibleChildAt, Values.dropDeadHidden_eq_map, hn]
+        · simp [Value.dropDeadHidden, Value.visibleChildAt, hn]
 
 theorem Value.dropDeadHidden_upToFoldedChildAt_isSome {v : Value}
     (hv : ∀ ℓ w, v ≠ .shrLoan false ℓ none w) (e : PathElem) :
@@ -1485,7 +1512,7 @@ theorem Value.dropDeadHidden_upToFoldedChildAt_isSome {v : Value}
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | resBorrow
     | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt
-    | fnPtr | ifThenElse =>
+    | variants | fnPtr | ifThenElse =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
         simp [Value.dropDeadHidden, Value.upToFoldedChildAt, Values.dropDeadHidden_eq_map]
@@ -1523,7 +1550,7 @@ theorem Value.dropDeadHidden_childAt_cases {v : Value}
         cases e with
         | deref | loan | bot | var | cycle | field | ifThenElse =>
           simp_all [Value.dropDeadHidden, Value.childAt]
-  | tuple vs | adt _ _ _ _ _ vs =>
+  | tuple vs | adt _ _ _ _ _ vs | variants _ _ _ vs =>
       right
       intro e d h
       cases e with
@@ -1754,7 +1781,8 @@ theorem Value.dropDeadHidden_peel : ∀ v : Value, ∃ (P : PathElems) (x : Valu
   | .activatedResBorrow .. | .cyclicResLoan .. | .cyclicResBorrow .. | .var ..
   | .tuple .. | .mutLoan .. | .mutBorrow .. | .pinnedMutBorrow .. | .deadMutBorrow ..
   | .cyclicMutLoan .. | .cyclicMutBorrow .. | .virtualMutLoan .. | .fakeMutLoan ..
-  | .shrBorrow .. | .deadShrBorrow .. | .box .. | .adt .. | .bot .. | .ifThenElse .. =>
+  | .shrBorrow .. | .deadShrBorrow .. | .box .. | .adt .. | .variants .. | .bot ..
+  | .ifThenElse .. =>
       peel_stop (by simp)
 
 /-- **Every read of the dropped value is a read of the source along a corresponding path**,
@@ -2741,7 +2769,7 @@ structure Env.ClassKillFormsMoving (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.Lft
     BC.LftDead Ξ (some α₀) → Path.Disjoint π_l π_b →
     subtypedValSequence D Δ Ξ (BC.LftSet.filterLe Ξ (some β₀) Α_b) s.loanSet
       v_c (τ_p_b :: τ_s_b) v_p →
-    nl.NoMB → nl.toBC = (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).toBC →
+    nl.NoMB → nl.VariantsWf D Δ.toBC → nl.toBC = (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).toBC →
     (res_l = true ∨
       nl.HardWithin (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).hardInitLfts) →
     nl.hidden = [] →
@@ -2807,7 +2835,7 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-            (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hC
+            (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf hC
             (fun _ _ _ _ _ _ => nofun)
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl)
@@ -2817,7 +2845,7 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-            (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hC
+            (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf hC
             (fun _ _ _ _ _ _ => nofun)
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl)
@@ -2829,7 +2857,7 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-            (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hC
+            (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf hC
             (fun _ _ _ _ _ _ => nofun)
           simp only [Value.toBC]
           exact .shrBorrow rfl rfl (.deadLe hv.1) (.reflOld rfl)
@@ -2839,7 +2867,7 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-            (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hC
+            (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf hC
             (fun _ _ _ _ _ _ => nofun)
           simp only [Value.toBC]
           exact .shrBorrow rfl rfl (.deadLe hv.1) (.reflOld rfl)
@@ -2847,7 +2875,7 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
       refine hO.write_leaf hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hC
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf hC
         (fun _ _ _ _ _ _ => nofun)
       simp only [Value.toBC]
       exact .shrBorrow rfl rfl (.deadLe hd) (.reflOld rfl)
@@ -2856,7 +2884,7 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
       refine hO.write_leaf hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hC
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf hC
         (fun _ _ _ _ _ _ => nofun)
       simp only [Value.toBC]
       exact .shrBorrow rfl rfl (.deadLe (hd.leDead hv.1)) (.reflOld rfl)
@@ -2864,7 +2892,7 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
       refine hO.write_leaf hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hC
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf hC
         (fun _ _ _ _ _ _ => nofun)
       cases vis with
       | false => exact .reflOld (by simp only [Value.toBC])
@@ -2872,12 +2900,12 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
           simp only [Value.toBC]
           exact .shrLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
   | mutBorrowKeep hr hd _ hw =>
-      exact hO.mutBorrowKeep hr hd hw hC (hkeep _ _ _ _ _ _ _ hr hd)
+      exact hO.mutBorrowKeep hwf.variantsWf hr hd hw hC (hkeep _ _ _ _ _ _ _ hr hd)
   | fakeMutLoan hr _ hw =>
       refine hO.write_leaf hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hC
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf hC
         (fun _ _ _ _ _ _ => nofun)
       simp only [Value.toBC]
       exact .mutLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
@@ -2886,7 +2914,7 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
       refine hO.write_leaf hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hC
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf hC
         (fun _ _ _ _ _ _ => nofun)
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl)
@@ -2895,7 +2923,7 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
       refine hO.write_leaf hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hC
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf hC
         (fun _ _ _ _ _ _ => nofun)
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl)
@@ -2903,7 +2931,7 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
       refine hO.write_leaf hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hC
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf hC
         (fun _ _ _ _ _ _ => nofun)
       cases vis with
       | false => exact .reflOld (by simp only [Value.toBC])
@@ -2914,7 +2942,7 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
       refine hO.write_leaf hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hC
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf hC
         (fun _ _ _ _ _ _ => nofun)
       cases res with
       | false =>
@@ -2928,7 +2956,7 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
       refine hO.write_leaf hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hC
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf hC
         (fun _ _ _ _ _ _ => nofun)
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
@@ -2937,7 +2965,7 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
       refine hO.write_leaf hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hC
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf hC
         (fun _ _ _ _ _ _ => nofun)
       simp only [Value.toBC]
       exact .resBorrow rfl rfl (BC.LftEq.endLifetime _ _).2 (BC.LftEq.endLifetime _ _).1
@@ -2947,7 +2975,7 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => cases res with | _ => rfl)
         (fun e => by cases e with | _ => cases res with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hC
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf hC
         (fun _ _ _ _ _ _ => nofun)
       cases res with
       | false =>
@@ -2960,7 +2988,7 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
       refine hO.write_leaf hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hC
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf hC
         (fun _ _ _ _ _ _ => nofun)
       simp only [Value.toBC]
       exact .resLoan rfl rfl (BC.LftEq.endLifetime _ _).1 (BC.LftEq.endLifetime _ _).2
@@ -2980,7 +3008,8 @@ theorem Env.ClassKillFormsH.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCt
       exact hmove.cyclicMutBorrow hwf hΞ hRs hO hrb hrl hdisj hw₁ hseq hw₂
   | resBorrowActivate hrl hrb hα₀ hdisj _ _ hseq hvb hvb' hβ hvis hvl hvl' hvl'' hw₁ hw₂ =>
       subst hvb hvb' hβ hvis hvl hvl' hvl''
-      refine hmove.resBorrowActivate hwf hΞ hRs hO hrl hrb hα₀ hdisj hseq ?_ ?_
+      refine hmove.resBorrowActivate hwf hΞ hRs hO hrl hrb hα₀ hdisj hseq ?_
+        Value.resBorrowActivate_loan_variantsWf ?_
         (Value.resActivate_loan_extra_m218I rfl).1 (Value.resActivate_loan_hidden_m223A rfl)
         hw₁ hw₂
       · exact Value.resBorrowActivate_loan_noMB
@@ -3457,6 +3486,7 @@ theorem Env.ClassLandedOff.cyclic_m6 {C : Env → Path → Lifetime → Option L
                       simp only [Value.toBC]
                       exact .reflOld rfl
                 have hle := Write.subtype_back_le hww hrl' hleaf
+                  ((((hwf.variantsWf _ _ hrb).child hch).read hro).child (e := .deref) rfl)
                 unfold HasType at hf ⊢
                 exact (hle ∅).trans hf
       | var | deref | loan | bot | field | ifThenElse =>
@@ -3632,6 +3662,7 @@ def Env.StateFactsM21 (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (x : Env
 def Env.GiveBackFormsM44 (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
   ∀ {Ξ : BC.LftCtx} {Ω₁ t : Env} {π_w : Path} {v_w new : Value},
     Env.StateFactsM21 D Δ Ξ t → EnvRead Ω₁ π_w v_w → EnvWrite Ω₁ π_w new t →
+    Env.VariantsWf D Δ Ω₁ →
     (∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC v_w.toBC) →
     (∀ ℓ α₀ α τ_p_0 τ_p w, v_w ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     Env.OuterRevealedCoveredAt D Δ Ξ t.hidden Ξ Ω₁ →
@@ -3726,7 +3757,7 @@ theorem Env.GiveBackFormsM44.apply_m44 {Δ : TyVarCtx} (hG : Env.GiveBackFormsM4
     (horc : Env.OuterRevealedCoveredAt D Δ Γk X Ξ Ω₁) (hΓk : Γk.frozen ⊆ Ξ.frozen)
     (hX : ∀ a, a ∈ X → a ∈ t.hidden)
     (hF : Env.OuterFramesFrozen Γf Ω₁) (hΓf : Γf.frozen ⊆ Ξ.live)
-    (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new t)
+    (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new t) (hvw₁ : Env.VariantsWf D Δ Ω₁)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC v_w.toBC)
     (hn : ∀ ℓ α₀ α τ_p_0 τ_p w, v_w ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
     {a₀ : Lifetime} (hai : a₀ ∈ v_w.initLfts) (hah : a₀ ∈ v_w.hardInitLfts)
@@ -3740,7 +3771,7 @@ theorem Env.GiveBackFormsM44.apply_m44 {Δ : TyVarCtx} (hG : Env.GiveBackFormsM4
     | emptyDead h => cases h
     | dead h hn' => cases h; exact hn'
   have hid : Env.hctx Ξ t = Ξ := ht.2.2.1
-  refine hG ht hr hw hsub hn (horc.mono_m44 hΓk hX) ?_ hout hS htr
+  refine hG ht hr hw hvw₁ hsub hn (horc.mono_m44 hΓk hX) ?_ hout hS htr
   intro x root hm hrd
   refine ⟨fun hvis => hnl (hΓf ((Finset.union_subset_union (hrd.toBC_lifetimes_subset hvis)
       (hrd.initLfts_subset hvis)).trans (hF x root hm) (Finset.mem_union_right _ hai))),
@@ -3796,7 +3827,7 @@ theorem Env.GBSliceM44.mutBorrowKill_m44 {Δ : TyVarCtx} {Ξ : BC.LftCtx}
   rw [hΞ] at hv
   have h₁ : Env.OuterRevealedCoveredAt D Δ Γk X Ξ Ω₁ :=
     horc.envWrite hF hC hrb hw₁ fun root root' hlk hrd hwr _ hvisF =>
-      horc.write_cover hlk hrd hwr
+      horc.write_cover hlk hrd hwr (hwf.variantsWf.root hlk)
         (fun hvis => hnl (hΓf ((hvisF hvis).1 (Finset.mem_union_right _ (by simp [Value.initLfts])))))
         (fun Α => by
           simp only [Value.toBC]
@@ -3806,7 +3837,8 @@ theorem Env.GBSliceM44.mutBorrowKill_m44 {Δ : TyVarCtx} {Ξ : BC.LftCtx}
   obtain ⟨hF₁, -⟩ := hF.envWrite_cycleFree hC hrb hw₁ fun _ _ hold _ =>
     (hnl (hΓf (hold (by simp [Value.initLfts])))).elim
   exact hG.apply_m44 ht h₁ hΓk (fun a ha => hhid a (hXs a ha)) hF₁ hΓf
-    ((hw₁.read_disjoint hdisj).mpr hrl) hw₂
+    ((hw₁.read_disjoint hdisj).mpr hrl) hw₂ (hw₁.variantsWf hwf.variantsWf
+      (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)))
     (Value.giveBackLe_mutLoan_m44 hseq.toBC_latest (hα'.imp (·.2) (·.2)))
     (fun _ _ _ _ _ _ h => by cases h) (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hα₀
     hout hS₁ htr
@@ -3840,7 +3872,7 @@ theorem Env.GBSliceM44.pinnedMutBorrowKill_m44 {Δ : TyVarCtx} {Ξ : BC.LftCtx}
       by_cases hvis : root.VisibleAlong π_b.projs
       · exact horc.write_visibleLeaf hlk hrd hwr hvis
           ⟨by simp [Value.IsContentContainer], Value.childAt_deadMutBorrow_m44⟩
-      · exact horc.write_cover hlk hrd hwr hvis (fun Α => by
+      · exact horc.write_cover hlk hrd hwr (hwf.variantsWf.root hlk) hvis (fun Α => by
             simp only [Value.toBC]
             exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl))
           (hnew_of_empty (.of_leaf (by simp [Value.hardInitLfts]) rfl
@@ -3852,7 +3884,8 @@ theorem Env.GBSliceM44.pinnedMutBorrowKill_m44 {Δ : TyVarCtx} {Ξ : BC.LftCtx}
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩
   exact hG.apply_m44 ht h₁ hΓk (fun a ha => hhid a (hXs a ha)) hF₁ hΓf
-    ((hw₁.read_disjoint hdisj).mpr hrl) hw₂
+    ((hw₁.read_disjoint hdisj).mpr hrl) hw₂ (hw₁.variantsWf hwf.variantsWf
+      (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)))
     (Value.giveBackLe_mutLoan_m44 hseq.toBC_latest (hα'.imp (·.2) (·.2)))
     (fun _ _ _ _ _ _ h => by cases h) (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hα₀
     hout hS₁ htr
@@ -3874,7 +3907,7 @@ theorem Env.GBSliceM44.virtualMutLoan_m44 {Δ : TyVarCtx} {Ξ : BC.LftCtx}
   obtain ⟨hs, ht, hout, ℓ₁, α₁, a₁, τ₁, τ₂, w₁, hS₁, htr⟩ := hP
   cases Read.det hrS hS₁
   obtain ⟨Γk, Γf, X, horc, hXs, hΓk, hF, -, hΓf⟩ := Env.GBSliceM44.facts_m44 hs
-  exact hG.apply_m44 ht horc hΓk (fun a ha => hhid a (hXs a ha)) hF hΓf hr hw
+  exact hG.apply_m44 ht horc hΓk (fun a ha => hhid a (hXs a ha)) hF hΓf hr hw hs.1.variantsWf
     (Value.giveBackLe_virtualMutLoan_m44 hseq.toBC_latest (hα'.imp (·.2) (·.2)))
     (fun _ _ _ _ _ _ h => by cases h) (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hα₀
     hout hS₁ htr
@@ -3901,7 +3934,7 @@ theorem Env.GBSliceM44.cyclicResBorrowMutReturn_m44 {Δ : TyVarCtx} {Ξ : BC.Lft
   obtain ⟨hs, ht, hout, ℓ₁, α₁, a₁, τ₁, τ₂, w₁, hS₁, htr⟩ := hP
   cases Read.det hrS hS₁
   obtain ⟨Γk, Γf, X, horc, hXs, hΓk, hF, -, hΓf⟩ := Env.GBSliceM44.facts_m44 hs
-  exact hG.apply_m44 ht horc hΓk (fun a ha => hhid a (hXs a ha)) hF hΓf hrl hw
+  exact hG.apply_m44 ht horc hΓk (fun a ha => hhid a (hXs a ha)) hF hΓf hrl hw hs.1.variantsWf
     (Value.giveBackLe_mutReturn_m44 hseq.toBC_latest (BC.LftLe.endLft_left _))
     (fun _ _ _ _ _ _ h => by cases h) (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hβ₀
     hout hS₁ htr
@@ -4006,7 +4039,7 @@ structure Env.ClassKillFormsMovingRest (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC
     BC.LftDead Ξ (some α₀) → Path.Disjoint π_l π_b →
     subtypedValSequence D Δ Ξ (BC.LftSet.filterLe Ξ (some β₀) Α_b) s.loanSet
       v_c (τ_p_b :: τ_s_b) v_p →
-    nl.NoMB → nl.toBC = (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).toBC →
+    nl.NoMB → nl.VariantsWf D Δ.toBC → nl.toBC = (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).toBC →
     (res_l = true ∨
       nl.HardWithin (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).hardInitLfts) →
     nl.hidden = [] →
@@ -4133,7 +4166,7 @@ structure Env.ClassKillFormsMovingRestOff_m231B (D : BC.DeclCtx) (Δ : TyVarCtx)
     BC.LftDead Ξ (some α₀) → Path.Disjoint π_l π_b →
     subtypedValSequence D Δ Ξ (BC.LftSet.filterLe Ξ (some β₀) Α_b) s.loanSet
       v_c (τ_p_b :: τ_s_b) v_p →
-    nl.NoMB → nl.toBC = (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).toBC →
+    nl.NoMB → nl.VariantsWf D Δ.toBC → nl.toBC = (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).toBC →
     (res_l = true ∨
       nl.HardWithin (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).hardInitLfts) →
     nl.hidden = [] →
@@ -4279,7 +4312,7 @@ theorem Env.ClassKillFormsMoving.of_rest_m6 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
       (not_or_intro hP hG) hrS hvis hc
   virtualMutLoan := by
     intro s t π_l α₀ α α' v v_f τ_f τs Α_l hwf hΞ hRs hO hr hα₀ hα' hseq hw hhid
-    refine hO.virtualMutLoan hr hα' hseq hw (hCw hw) fun S a b c d e g hrS hvis hc => ?_
+    refine hO.virtualMutLoan hwf.variantsWf hr hα' hseq hw (hCw hw) fun S a b c d e g hrS hvis hc => ?_
     by_cases hG : Env.GBSliceM44 D Δ Ξ s t π_l (.fakeMutLoan α' v_f) S
     · exact Env.GBSliceM44.virtualMutLoan_m44 hSl.2.2 hr hα₀ hα' hseq hw hhid hG hrS
     exact Env.ClassLandedOff.of_new_m7 hwf hΞ hO hr rfl
@@ -4322,8 +4355,9 @@ theorem Env.ClassKillFormsMoving.of_rest_m6 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
           (hrest.cyclicMutBorrow hwf hΞ hRs hO hrb hrl hdisj hw₁ hseq hw₂) S a b c d e g id
   resBorrowActivate := by
     intro s Ω₁ t π_l π_b res_l res_b vis ℓ α₀ α_b β₀ α_l β_b β_l τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b
-      τ_s_l τ_s_b v_c v_p Α_b nl hwf hΞ hRs hO hrl hrb hα₀ hdisj hseq hno heq hnlH hnlh hw₁ hw₂
-    refine hO.resBorrowActivate hrl hrb hdisj hseq hno heq hw₁ hw₂ (hCw hw₁) (hCw hw₂) ?_
+      τ_s_l τ_s_b v_c v_p Α_b nl hwf hΞ hRs hO hrl hrb hα₀ hdisj hseq hno hnlw heq hnlH hnlh hw₁ hw₂
+    refine hO.resBorrowActivate hwf.variantsWf hrl hrb hdisj hseq hno hnlw heq hw₁ hw₂ (hCw hw₁)
+      (hCw hw₂) ?_
     intro S ℓ' β₀' β σ_0 σ w hrS hvis hc
     by_cases hP : Env.SlotM10 Ξ s π_b α₀ ∧ S = (if res_b then [PathElem.loan] else [])
     · obtain ⟨hslot, rfl⟩ := hP
@@ -4342,18 +4376,18 @@ theorem Env.ClassKillFormsMoving.of_rest_m6 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
       rw [subtypedValSequence.toBC_latest hseq]
       exact hk
     · exact Env.ClassLandedOff.of_new_m7 hwf hΞ hO hrl rfl
-        (hrest.resBorrowActivate hwf hΞ hRs hO hrl hrb hα₀ hdisj hseq hno heq hnlH hnlh hw₁ hw₂)
+        (hrest.resBorrowActivate hwf hΞ hRs hO hrl hrb hα₀ hdisj hseq hno hnlw heq hnlH hnlh hw₁ hw₂)
         S ℓ' β₀' β σ_0 σ w hP hrS hvis hc
   resBorrowCyclic := by
     intro s t π_l nv hwf hΞ hRs hO hex hw
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hrl, -, heq, hsh⟩ := id hex
-    exact hO.resBorrowCyclic hrl heq hw (hCw hw) fun S a b c d e g =>
+    exact hO.resBorrowCyclic hwf.variantsWf hrl heq hw (hCw hw) fun S a b c d e g =>
       Env.ClassLandedOff.wrapped_m7 hwf hΞ hO hrl rfl hsh
         (hrest.resBorrowCyclic hwf hΞ hRs hO hex hw _ _ hrl rfl) S a b c d e g id
   cyclicResBorrow := by
     intro s Ω₁ t π_l π_b vis ℓ Α_c β₀ β β_b τ_f τ_b_0 τ_b τ_p τs τs' v_c v_p Α_b hwf hΞ hRs hO
       hrl hrb hdisj hseq hw₁ hw₂
-    refine hO.cyclicResBorrow hrl hrb hdisj hseq hw₁ hw₂ (hCw hw₁) (hCw hw₂) ?_
+    refine hO.cyclicResBorrow hwf.variantsWf hrl hrb hdisj hseq hw₁ hw₂ (hCw hw₁) (hCw hw₂) ?_
     intro S ℓ' β₀' β' σ_0 σ w hrS hvis hc
     by_cases hP : Env.SlotM10 Ξ s π_b β₀ ∧ S = []
     · obtain ⟨hslot, rfl⟩ := hP
@@ -4373,7 +4407,7 @@ theorem Env.ClassKillFormsMoving.of_rest_m6 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
         hrS hvis hc
   cyclicResBorrowMutReturn := by
     intro s t π_l vis ℓ Α_c β₀ β_l τ_f τs v_c v_p v_f Α_l hwf hΞ hRs hO hrl hβ₀ hseq hw hhid
-    refine hO.cyclicResBorrowMutReturn hrl hseq hw (hCw hw) fun S a b c d e g hrS hvis hc => ?_
+    refine hO.cyclicResBorrowMutReturn hwf.variantsWf hrl hseq hw (hCw hw) fun S a b c d e g hrS hvis hc => ?_
     by_cases hG : Env.GBSliceM44 D Δ Ξ s t π_l
         (if vis then .fakeMutLoan (Ξ.endLft (some β_l)) v_f else v_f) S
     · exact Env.GBSliceM44.cyclicResBorrowMutReturn_m44 hSl.2.2 hrl hβ₀ hseq hw hhid hG
@@ -4596,7 +4630,7 @@ theorem Env.ClassKillFormsMoving.of_rest_m21 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
     have hFs := hRF s hRs
     have hOn : Env.ClassKillFormsH D Δ Ξ H (Env.AndStateNfrM21 D Δ Ξ C F) s :=
       hO.mono_m21 fun _ _ _ h => ⟨h.1, h.2.1⟩
-    refine Env.ClassKillFormsH.tagOut_m21 ((hO.tagIn_m21 t hFs).virtualMutLoan hr hα' hseq hw
+    refine Env.ClassKillFormsH.tagOut_m21 ((hO.tagIn_m21 t hFs).virtualMutLoan hwf.variantsWf hr hα' hseq hw
       (Env.TagStateM21.src hFs (hCw hw)) fun S a b c d e g hrS hvis hc => ?_)
     by_cases hG : Env.GBSliceM44 D Δ Ξ s t π_l (.fakeMutLoan α' v_f) S
     · exact Env.GBSliceM44.virtualMutLoan_m44 hSl.2.2 hr hα₀ hα' hseq hw hhid hG hrS
@@ -4668,12 +4702,12 @@ theorem Env.ClassKillFormsMoving.of_rest_m21 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
           hvis (Env.TagStateM21.out hc))
   resBorrowActivate := by
     intro s Ω₁ t π_l π_b res_l res_b vis ℓ α₀ α_b β₀ α_l β_b β_l τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b
-      τ_s_l τ_s_b v_c v_p Α_b nl hwf hΞ hRs hO hrl hrb hα₀ hdisj hseq hno heq hnlH hnlh hw₁ hw₂
+      τ_s_l τ_s_b v_c v_p Α_b nl hwf hΞ hRs hO hrl hrb hα₀ hdisj hseq hno hnlw heq hnlH hnlh hw₁ hw₂
     have hFs := hRF s hRs
     have hOn : Env.ClassKillFormsH D Δ Ξ H (Env.AndStateNfrM21 D Δ Ξ C F) s :=
       hO.mono_m21 fun _ _ _ h => ⟨h.1, h.2.1⟩
-    refine Env.ClassKillFormsH.tagOut_m21 ((hO.tagIn_m21 t hFs).resBorrowActivate hrl hrb hdisj
-      hseq hno heq hw₁ hw₂ (Env.TagStateM21.src hFs (hCw hw₁)) (Env.TagStateM21.tgt (hCw hw₂)) ?_)
+    refine Env.ClassKillFormsH.tagOut_m21 ((hO.tagIn_m21 t hFs).resBorrowActivate hwf.variantsWf hrl
+      hrb hdisj hseq hno hnlw heq hw₁ hw₂ (Env.TagStateM21.src hFs (hCw hw₁)) (Env.TagStateM21.tgt (hCw hw₂)) ?_)
     intro S ℓ' β₀' β σ_0 σ w hrS hvis hc
     by_cases hP : Env.SlotM10 Ξ s π_b α₀ ∧ S = (if res_b then [PathElem.loan] else [])
     · obtain ⟨hslot, rfl⟩ := hP
@@ -4693,7 +4727,7 @@ theorem Env.ClassKillFormsMoving.of_rest_m21 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
       exact hk
     · exact Env.ClassLandedOff.nfr_m21 (EnvWrite.read_written hw₂) hFk
         (Env.ClassLandedOff.of_new_m7 hwf hΞ hOn hrl rfl
-          (hrest.resBorrowActivate hwf hΞ hRs hOn hrl hrb hα₀ hdisj hseq hno heq hnlH hnlh
+          (hrest.resBorrowActivate hwf hΞ hRs hOn hrl hrb hα₀ hdisj hseq hno hnlw heq hnlH hnlh
             hw₁ hw₂))
         S ℓ' β₀' β σ_0 σ w hP hrS hvis (Env.TagStateM21.out hc)
   resBorrowCyclic := by
@@ -4702,7 +4736,7 @@ theorem Env.ClassKillFormsMoving.of_rest_m21 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
     have hOn : Env.ClassKillFormsH D Δ Ξ H (Env.AndStateNfrM21 D Δ Ξ C F) s :=
       hO.mono_m21 fun _ _ _ h => ⟨h.1, h.2.1⟩
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hrl, -, heq, hsh⟩ := id hex
-    exact Env.ClassKillFormsH.tagOut_m21 ((hO.tagIn_m21 t hFs).resBorrowCyclic hrl heq hw
+    exact Env.ClassKillFormsH.tagOut_m21 ((hO.tagIn_m21 t hFs).resBorrowCyclic hwf.variantsWf hrl heq hw
       (Env.TagStateM21.src hFs (hCw hw)) fun S a b c d e g hrS hvis hc =>
         Env.ClassLandedOff.nfr_m21 (EnvWrite.read_written hw) hFk
           (Env.ClassLandedOff.wrapped_m7 hwf hΞ hOn hrl rfl hsh
@@ -4714,7 +4748,7 @@ theorem Env.ClassKillFormsMoving.of_rest_m21 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
     have hFs := hRF s hRs
     have hOn : Env.ClassKillFormsH D Δ Ξ H (Env.AndStateNfrM21 D Δ Ξ C F) s :=
       hO.mono_m21 fun _ _ _ h => ⟨h.1, h.2.1⟩
-    refine Env.ClassKillFormsH.tagOut_m21 ((hO.tagIn_m21 t hFs).cyclicResBorrow hrl hrb hdisj hseq
+    refine Env.ClassKillFormsH.tagOut_m21 ((hO.tagIn_m21 t hFs).cyclicResBorrow hwf.variantsWf hrl hrb hdisj hseq
       hw₁ hw₂ (Env.TagStateM21.src hFs (hCw hw₁)) (Env.TagStateM21.tgt (hCw hw₂)) ?_)
     intro S ℓ' β₀' β' σ_0 σ w hrS hvis hc
     by_cases hP : Env.SlotM10 Ξ s π_b β₀ ∧ S = []
@@ -4739,7 +4773,7 @@ theorem Env.ClassKillFormsMoving.of_rest_m21 {Δ : TyVarCtx} {K Ξ : BC.LftCtx}
     have hFs := hRF s hRs
     have hOn : Env.ClassKillFormsH D Δ Ξ H (Env.AndStateNfrM21 D Δ Ξ C F) s :=
       hO.mono_m21 fun _ _ _ h => ⟨h.1, h.2.1⟩
-    refine Env.ClassKillFormsH.tagOut_m21 ((hO.tagIn_m21 t hFs).cyclicResBorrowMutReturn hrl hseq
+    refine Env.ClassKillFormsH.tagOut_m21 ((hO.tagIn_m21 t hFs).cyclicResBorrowMutReturn hwf.variantsWf hrl hseq
       hw (Env.TagStateM21.src hFs (hCw hw)) fun S a b c d e g hrS hvis hc => ?_)
     by_cases hG : Env.GBSliceM44 D Δ Ξ s t π_l
         (if vis then .fakeMutLoan (Ξ.endLft (some β_l)) v_f else v_f) S
@@ -4803,31 +4837,31 @@ theorem Env.OuterViewMovingKept.of_movingLanded {Δ : TyVarCtx} {K Ξ : BC.LftCt
   cases hstep with
   | deadMutBorrow hr hw => exact hf.deadMutBorrow hwfs hΞs hr hw
   | deadShrBorrow hr hw => exact hf.deadShrBorrow hwfs hΞs hr hw
-  | shrBorrowKeep hr hd _ hw => exact hf.shrBorrowKeep hr hd hw
+  | shrBorrowKeep hr hd _ hw => exact hf.shrBorrowKeep hwfs.variantsWf hr hd hw
   | shrBorrowKill hr hd hw =>
       obtain ⟨Α, hv⟩ := hwfs.readValue_ext hΞs hr
-      exact hf.shrBorrowKill hr hv.1 hd hw
-  | shrLoan hr _ hw => exact hf.shrLoan hr hw
-  | mutBorrowKeep hr hd _ hw => exact hf.mutBorrowKeep hr hd hw
-  | fakeMutLoan hr _ hw => exact hf.fakeMutLoan hr hw
+      exact hf.shrBorrowKill hwfs.variantsWf hr hv.1 hd hw
+  | shrLoan hr _ hw => exact hf.shrLoan hwfs.variantsWf hr hw
+  | mutBorrowKeep hr hd _ hw => exact hf.mutBorrowKeep hwfs.variantsWf hr hd hw
+  | fakeMutLoan hr _ hw => exact hf.fakeMutLoan hwfs.variantsWf hr hw
   | cyclicMutBorrowKeep hr hw => exact hf.cyclicMutBorrowKeep hwfs hΞs hr hw
   | pinnedMutBorrowReset hr _ hw => exact hf.pinnedMutBorrowReset hwfs hΞs hr hw
-  | cyclicMutLoan hr _ hw => exact hf.cyclicMutLoan hr hw
-  | resBorrowKeep hr hd _ hw => exact hf.resBorrowKeep hr hd hw
-  | cyclicResBorrowKeep hr hd _ hw => exact hf.cyclicResBorrowKeep hr hd hw
+  | cyclicMutLoan hr _ hw => exact hf.cyclicMutLoan hwfs.variantsWf hr hw
+  | resBorrowKeep hr hd _ hw => exact hf.resBorrowKeep hwfs.variantsWf hr hd hw
+  | cyclicResBorrowKeep hr hd _ hw => exact hf.cyclicResBorrowKeep hwfs.variantsWf hr hd hw
   | activatedResBorrow hr hα hβ hw =>
       subst hα hβ
-      exact hf.activatedResBorrow hr hw
-  | resLoanKeep hr hd _ hw => exact hf.resLoanKeep hr hd hw
+      exact hf.activatedResBorrow hwfs.variantsWf hr hw
+  | resLoanKeep hr hd _ hw => exact hf.resLoanKeep hwfs.variantsWf hr hd hw
   | activatedResLoan hr hα hβ hw =>
       subst hα hβ
-      exact hf.activatedResLoan hr hw
+      exact hf.activatedResLoan hwfs.variantsWf hr hw
   | enlargeCyclicSets he => exact hf.of_cyclicSetsEq (EnlargeCyclicSets.cyclicSetsEq he)
   | mutBorrowKill hrb hrl hdisj hα₀ hα' hw₁ _ _ hseq hw₂ =>
       exact hf.mutBorrowKill hwfs hΞs hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂
         (hL.mutBorrowKill hc hf hrb hrl hdisj hα₀ hα' hw₁ hseq hw₂)
   | virtualMutLoan hr hα₀ hα' _ _ hseq hw =>
-      exact hf.virtualMutLoan hr hα' hseq hw (hL.virtualMutLoan hc hf hr hα₀ hα' hseq hw)
+      exact hf.virtualMutLoan hwfs.variantsWf hr hα' hseq hw (hL.virtualMutLoan hc hf hr hα₀ hα' hseq hw)
   | mutBorrowCyclic hrb hrl hα₀ hα' hwc hw =>
       exact hf.mutBorrowCyclic hwfs hΞs hrb hrl hα₀ hα' hwc hw
         (hL.mutBorrowCyclic hc hf hrb hrl hα₀ hα' hwc hw)
@@ -4841,18 +4875,18 @@ theorem Env.OuterViewMovingKept.of_movingLanded {Δ : TyVarCtx} {K Ξ : BC.LftCt
         (hL.cyclicMutBorrow hc hf hrb hrl hdisj hw₁ hseq hw₂)
   | resBorrowActivate hrl hrb hα₀ hdisj _ _ hseq hvb hvb' hβ hvis hvl hvl' hvl'' hw₁ hw₂ =>
       subst hvb hvb' hβ hvis hvl hvl' hvl''
-      exact hf.resBorrowActivate hrl hrb hdisj hseq hw₁ hw₂
+      exact hf.resBorrowActivate hwfs.variantsWf hrl hrb hdisj hseq hw₁ hw₂
         (hL.resBorrowActivate hc hf hrl hrb hα₀ hdisj hseq hw₁ hw₂)
   | resBorrowCyclic hrl hrc hα₀ hvb hvb' hwc hβ hvis hvl hvl' hvl'' hw =>
       subst hvb hvb' hβ hvis hvl hvl'
-      exact hf.resBorrowCyclic hrl hrc hwc hvl'' hw
+      exact hf.resBorrowCyclic hwfs.variantsWf hrl hrc hwc hvl'' hw
         (hL.resBorrowCyclic hc hf ⟨_, _, _, _, _, _, _, _, _, _, _, hrl, hα₀⟩ hw)
   | cyclicResBorrow hrl hrb hdisj _ _ hseq hw₁ hw₂ =>
-      exact hf.cyclicResBorrow hrl hrb hdisj hseq hw₁ hw₂
+      exact hf.cyclicResBorrow hwfs.variantsWf hrl hrb hdisj hseq hw₁ hw₂
         (hL.cyclicResBorrow hc hf hrl hrb hdisj hseq hw₁ hw₂)
   | cyclicResBorrowMutReturn hrl _ hβ₀ _ _ _ _ hseq hβ' hv' hw =>
       subst hβ' hv'
-      exact hf.cyclicResBorrowMutReturn hrl hseq hw
+      exact hf.cyclicResBorrowMutReturn hwfs.variantsWf hrl hseq hw
         (hL.cyclicResBorrowMutReturn hc hf hrl hβ₀ hseq hw)
 
 /-- **O1 along a checked `ReorgEnd` trace**: the lowerings by the O1 twins (`Core/FksLower.lean`),
@@ -4884,25 +4918,25 @@ theorem Env.OuterViewKillStepsAt.trace {Δ : TyVarCtx} {K Ξ : BC.LftCtx} {X : L
       cases hstep with
       | deadMutBorrow hr hw => exact hf.deadMutBorrow hwfs hΞs hr hw
       | deadShrBorrow hr hw => exact hf.deadShrBorrow hwfs hΞs hr hw
-      | shrBorrowKeep hr hd _ hw => exact hf.shrBorrowKeep hr hd hw
+      | shrBorrowKeep hr hd _ hw => exact hf.shrBorrowKeep hwfs.variantsWf hr hd hw
       | shrBorrowKill hr hd hw =>
           obtain ⟨Α, hv⟩ := hwfs.readValue_ext hΞs hr
-          exact hf.shrBorrowKill hr hv.1 hd hw
-      | shrLoan hr _ hw => exact hf.shrLoan hr hw
-      | mutBorrowKeep hr hd _ hw => exact hf.mutBorrowKeep hr hd hw
-      | fakeMutLoan hr _ hw => exact hf.fakeMutLoan hr hw
+          exact hf.shrBorrowKill hwfs.variantsWf hr hv.1 hd hw
+      | shrLoan hr _ hw => exact hf.shrLoan hwfs.variantsWf hr hw
+      | mutBorrowKeep hr hd _ hw => exact hf.mutBorrowKeep hwfs.variantsWf hr hd hw
+      | fakeMutLoan hr _ hw => exact hf.fakeMutLoan hwfs.variantsWf hr hw
       | cyclicMutBorrowKeep hr hw => exact hf.cyclicMutBorrowKeep hwfs hΞs hr hw
       | pinnedMutBorrowReset hr _ hw => exact hf.pinnedMutBorrowReset hwfs hΞs hr hw
-      | cyclicMutLoan hr _ hw => exact hf.cyclicMutLoan hr hw
-      | resBorrowKeep hr hd _ hw => exact hf.resBorrowKeep hr hd hw
-      | cyclicResBorrowKeep hr hd _ hw => exact hf.cyclicResBorrowKeep hr hd hw
+      | cyclicMutLoan hr _ hw => exact hf.cyclicMutLoan hwfs.variantsWf hr hw
+      | resBorrowKeep hr hd _ hw => exact hf.resBorrowKeep hwfs.variantsWf hr hd hw
+      | cyclicResBorrowKeep hr hd _ hw => exact hf.cyclicResBorrowKeep hwfs.variantsWf hr hd hw
       | activatedResBorrow hr hα hβ hw =>
           subst hα hβ
-          exact hf.activatedResBorrow hr hw
-      | resLoanKeep hr hd _ hw => exact hf.resLoanKeep hr hd hw
+          exact hf.activatedResBorrow hwfs.variantsWf hr hw
+      | resLoanKeep hr hd _ hw => exact hf.resLoanKeep hwfs.variantsWf hr hd hw
       | activatedResLoan hr hα hβ hw =>
           subst hα hβ
-          exact hf.activatedResLoan hr hw
+          exact hf.activatedResLoan hwfs.variantsWf hr hw
       | enlargeCyclicSets he => exact hf.of_cyclicSetsEq (EnlargeCyclicSets.cyclicSetsEq he)
       | mutBorrowKill | virtualMutLoan | mutBorrowCyclic | pinnedMutBorrowKill
         | pinnedMutBorrowCyclic | cyclicMutBorrow | resBorrowActivate | resBorrowCyclic
@@ -4946,7 +4980,8 @@ theorem ReorgEnd.orc_run {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset Lifeti
     exact h0.of_outFrames (fun p hp => hp) (by rw [hgroup.killSet_frozen])
       (fun a ha => .inl ha) hle'
   obtain ⟨hob, hFb, hCb, hhb⟩ := ShrEnvEnd.outerRevealedCoveredAt hgroup hbatch hF
-    hcc.outerCycleFree (fun _ => Iff.rfl) (h0K.at hcc) hsb (hfl := hfl)
+    hcc.outerCycleFree (fun _ => Iff.rfl) (h0K.at hcc)
+    hwf.toWellFormed.variantsWf hsb (hfl := hfl)
   intro s' hs'
   obtain ⟨ho, -, -, hhs⟩ :=
     ReorgEnd.Checked.outerRevealedCoveredAt hgroup hs' hFb hCb hhb hob (hfl := hfl)
@@ -4981,7 +5016,7 @@ theorem Env.OuterViewKillStepsAt.checked {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro ρ ℓ α₀ τ₀ α τ hr
     obtain ⟨Α, hv⟩ := hwf.toWellFormed.readValue_hctx hr
     exact hle.lftLe hv.1
-  have hb := (hfks2.outerViewEntry hhw hgroup).shrEnvEnd hbatch hsb
+  have hb := (hfks2.outerViewEntry hhw hgroup).shrEnvEnd hbatch hwf.toWellFormed.variantsWf hsb
   have hbh : ∀ a, a ∈ Ω_b.hidden ↔ a ∈ Ω.hidden :=
     ReorgEnd.hidden_iff (ShrEnvEnd.toReorgEnd' (D := D) (Δ := Δ) hbatch)
   exact Env.OuterViewKillStepsAt.trace hmove hsteps hbh
@@ -5207,7 +5242,8 @@ theorem ReorgEnd.Checked.stateFactsM44 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha :
     exact h0.of_outFrames (fun p hp => hp) (by rw [hgroup.killSet_frozen])
       (fun a ha => .inl ha) hle'
   obtain ⟨hob, hFb, hCb, hhb⟩ := ShrEnvEnd.outerRevealedCoveredAt hgroup hbatch hF
-    hcc.outerCycleFree (fun _ => Iff.rfl) (h0K.at hcc) hsb (hfl := hfl)
+    hcc.outerCycleFree (fun _ => Iff.rfl) (h0K.at hcc)
+    hwfΩ.toWellFormed.variantsWf hsb (hfl := hfl)
   obtain ⟨ho, hFx, hCx, hhx⟩ :=
     ReorgEnd.Checked.outerRevealedCoveredAt hgroup hpre hFb hCb hhb hob (hfl := hfl)
   refine ⟨Γ.kill Alpha, Env.hctx Γ Ω, Ω.hidden, ho, hhx, Env.frozen_subset_hctx _ _, hFx, hCx,
@@ -5254,7 +5290,8 @@ theorem ReorgEnd.Checked.outerFramesFrozen_m223A {Δ : TyVarCtx} {Γ : BC.LftCtx
     exact h0.of_outFrames (fun p hp => hp) (by rw [hgroup.killSet_frozen])
       (fun a ha => .inl ha) hle'
   obtain ⟨hob, hFb, hCb, hhb⟩ := ShrEnvEnd.outerRevealedCoveredAt hgroup hbatch hF
-    hcc.outerCycleFree (fun _ => Iff.rfl) (h0K.at hcc) hsb (hfl := hfl)
+    hcc.outerCycleFree (fun _ => Iff.rfl) (h0K.at hcc)
+    hwfΩ.toWellFormed.variantsWf hsb (hfl := hfl)
   exact (ReorgEnd.Checked.outerRevealedCoveredAt hgroup hpre hFb hCb hhb hob (hfl := hfl)).2.1
 
 /-- **The `⊥`-image case of the TC-K residual** (round 33b, G19-K at the state `u` itself, on every
@@ -5366,7 +5403,7 @@ theorem ReorgEnd.g19Open_or_killForm {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem Env.ClassKillFormsH.shrEnvEnd {Δ : TyVarCtx} {Ξ : BC.LftCtx}
     {C : Env → Path → Lifetime → Option Lifetime → Prop} {Ω Ω' : Env}
     (hsteps : ShrEnvEnd Ξ Ω Ω') (hO : Env.ClassKillFormsH D Δ Ξ H C Ω)
-    (hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) → BC.LftLe Ξ α (some α₀))
+    (hvw : Env.VariantsWf D Δ Ω) (hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) → BC.LftLe Ξ α (some α₀))
     (hC : ∀ {s t : Env} {π : Path} {nv : Value}, EnvWrite s π nv t →
       Env.ClassBackM231 C s t) :
     Env.ClassKillFormsH D Δ Ξ H C Ω' := by
@@ -5378,7 +5415,8 @@ theorem Env.ClassKillFormsH.shrEnvEnd {Δ : TyVarCtx} {Ξ : BC.LftCtx}
           have hle := hsb _ _ _ _ _ _ (ShrEnvEnd.shrBorrow_read_back hprefix hr)
           refine ih.write_leaf hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
             (fun e => by cases e with | _ => rfl) (fun e => by cases e with | _ => rfl)
-            (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) (hC hw)
+            (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
+            (ShrEnvEnd.variantsWf hprefix hvw) (hC hw)
             (fun _ _ _ _ _ _ => nofun)
           simp only [Value.toBC]
           exact .shrBorrow rfl rfl (.deadLe (hd.leDead hle)) (.reflOld rfl)
@@ -5762,7 +5800,7 @@ theorem ReorgEnd.startClassForms_run {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : F
     intro ρ ℓ α₀ τ₀ α τ hr
     obtain ⟨Α, hv⟩ := hwf.toWellFormed.readValue_hctx hr
     exact hle.lftLe hv.1
-  have hb := hentry.shrEnvEnd hbatch hsb fun _ _ _ _ _ h => h
+  have hb := hentry.shrEnvEnd hbatch hwf.toWellFormed.variantsWf hsb fun _ _ _ _ _ h => h
   exact Env.ClassKillFormsH.trace (fun _ _ _ _ _ h => h) (fun _ _ _ _ _ _ _ _ _ _ _ h => h) hmove
     hsteps (fun h => ReorgEnd.ksReach_run_m45 hinv hgroup hbatch h) hb
 
@@ -5790,7 +5828,7 @@ theorem ReorgEnd.startClassForms_run_m6 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha 
     intro ρ ℓ α₀ τ₀ α τ hr
     obtain ⟨Α, hv⟩ := hwf.toWellFormed.readValue_hctx hr
     exact hle.lftLe hv.1
-  have hb := hentry.shrEnvEnd hbatch hsb fun _ _ _ _ _ h => h
+  have hb := hentry.shrEnvEnd hbatch hwf.toWellFormed.variantsWf hsb fun _ _ _ _ _ h => h
   exact Env.ClassKillFormsH.trace_m6 (fun _ _ _ _ _ h => h) (fun _ _ _ _ _ _ _ _ _ _ _ h => h) hmove
     hsteps (fun h => ReorgEnd.ksReach_run_m45 hinv hgroup hbatch h) hb
 
@@ -6048,7 +6086,7 @@ theorem ReorgEnd.startClassFormsRest_run_m21 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro ρ ℓ α₀ τ₀ α τ hr
     obtain ⟨Α, hv⟩ := hwf.toWellFormed.readValue_hctx hr
     exact hle.lftLe hv.1
-  have hb := hentry.shrEnvEnd hbatch hsb fun _ _ _ _ _ h => h
+  have hb := hentry.shrEnvEnd hbatch hwf.toWellFormed.variantsWf hsb fun _ _ _ _ _ h => h
   have hmv := Env.ClassKillFormsMoving.of_rest_m21 (K := Γ.kill Alpha) hSl
     (fun _ h => ⟨h.1.1, h.1.2.1, h.2.1⟩) (fun _ h => h.2.2)
     (fun hx _ _ _ _ _ _ _ hfr hr => Env.StateFactsM21.formedKill_m21 hx hfr hr)
@@ -6091,7 +6129,7 @@ theorem ReorgEnd.startClassFormsRest_run_m35 {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro ρ ℓ α₀ τ₀ α τ hr
     obtain ⟨Α, hv⟩ := hwf.toWellFormed.readValue_hctx hr
     exact hle.lftLe hv.1
-  have hb := hentry.shrEnvEnd hbatch hsb fun _ _ _ _ _ h => h
+  have hb := hentry.shrEnvEnd hbatch hwf.toWellFormed.variantsWf hsb fun _ _ _ _ _ h => h
   have hmv := Env.ClassKillFormsMoving.of_rest_m21 (K := Γ.kill Alpha) hSl
     (fun _ h => ⟨h.1.1, h.1.2.1, h.2.1⟩) (fun _ h => h.2.2)
     (fun hx _ _ _ _ _ _ _ hfr hr => Env.StateFactsM21.formedKill_m21 hx hfr hr)
@@ -6138,7 +6176,7 @@ theorem ReorgEnd.startClassFormsRestS_run_m231B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro ρ ℓ α₀ τ₀ α τ hr
     obtain ⟨Α, hv⟩ := hwf.toWellFormed.readValue_hctx hr
     exact hle.lftLe hv.1
-  have hb := hentry.shrEnvEnd hbatch hsb fun _ => hCb _ _
+  have hb := hentry.shrEnvEnd hbatch hwf.toWellFormed.variantsWf hsb fun _ => hCb _ _
   have hmv := Env.ClassKillFormsMoving.of_rest_m21 (K := Γ.kill Alpha) hSl
     (fun _ h => ⟨h.1.1.1, h.1.1.2.1, h.2.1⟩) (fun _ h => h.2.2)
     (fun hx _ _ _ _ _ _ _ hfr hr => Env.StateFactsM21.formedKill_m21 hx hfr hr)
@@ -6505,7 +6543,7 @@ theorem ReorgEnd.startClassFormsRestD_run_m99B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro ρ ℓ α₀ τ₀ α τ hr
     obtain ⟨Α, hv⟩ := hwf.toWellFormed.readValue_hctx hr
     exact hle.lftLe hv.1
-  have hb := hentry.shrEnvEnd hbatch hsb fun _ _ _ _ _ h => h
+  have hb := hentry.shrEnvEnd hbatch hwf.toWellFormed.variantsWf hsb fun _ _ _ _ _ h => h
   have hmv := Env.ClassKillFormsMoving.of_rest_m21 (K := Γ.kill Alpha) hSl
     (fun _ h => ⟨h.1.1, h.1.2.1, h.2.1⟩) (fun _ h => h.2.2)
     (fun hx _ _ _ _ _ _ _ hfr hr => Env.StateFactsM21.formedKill_m21 hx hfr hr)
@@ -6588,7 +6626,7 @@ theorem Env.GBSliceM44.cyclicMutBorrow_m218I {Ξ : BC.LftCtx}
       by_cases hvis : root.VisibleAlong π_b.projs
       · exact horc.write_visibleLeaf hlk hrd hwr hvis
           ⟨by simp [Value.IsContentContainer], Value.childAt_deadMutBorrow_m44⟩
-      · exact horc.write_cover hlk hrd hwr hvis (fun Α => by
+      · exact horc.write_cover hlk hrd hwr (hwf.variantsWf.root hlk) hvis (fun Α => by
             simp only [Value.toBC]
             exact .mutBorrow rfl rfl (.deadLe (And.left (And.right hv))) (.reflOld rfl) (.reflOld rfl))
           (hnew_of_empty (.of_leaf (by simp [Value.hardInitLfts]) rfl
@@ -6600,6 +6638,7 @@ theorem Env.GBSliceM44.cyclicMutBorrow_m218I {Ξ : BC.LftCtx}
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩
   refine hG ht ((hw₁.read_disjoint hdisj).mpr hrl) hw₂
+    (hw₁.variantsWf hs.1.variantsWf (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)))
     (Value.giveBack_cyclicMutLoan_le hseq.toBC_latest) (fun _ _ _ _ _ _ h => by cases h)
     (h₁.mono_m44 hΓk fun a ha => hhid a (hXs a ha)) ?_ hout hS₁ htr
   intro x root hm hrd
@@ -6662,7 +6701,7 @@ theorem Env.GBSliceM44.cyclicResBorrow_m218I {Ξ : BC.LftCtx}
       · exact horc.write_visibleLeaf hlk hrd hwr hvis
           ⟨by simp [Value.IsContentContainer],
             fun e => by cases e with | _ => rfl⟩
-      · exact horc.write_cover hlk hrd hwr hvis
+      · exact horc.write_cover hlk hrd hwr (hs.1.variantsWf.root hlk) hvis
           (fun Α => by
             cases vis with
             | false | true =>
@@ -6682,6 +6721,7 @@ theorem Env.GBSliceM44.cyclicResBorrow_m218I {Ξ : BC.LftCtx}
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩
   refine hG ht ((hw₁.read_disjoint hdisj).mpr hrb) hw₂
+    (hw₁.variantsWf hs.1.variantsWf Value.VariantsWf.mutLoan)
     (fun _ => .reflOld (Value.cyclicResBorrow_mutBorrow hseq.toBC_latest))
     (fun _ _ _ _ _ _ h => by cases h)
     (h₁.mono_m44 hΓk fun a ha => hhid a (hXs a ha)) ?_ hout hS₁ htr
@@ -6710,6 +6750,7 @@ theorem Env.GBSliceM44.resBorrowActivate_m218I {Ξ : BC.LftCtx}
     (hseq : subtypedValSequence D Δ Ξ (BC.LftSet.filterLe Ξ (some β₀) Α_b) s.loanSet
       v_c (τ_p_b :: τ_s_b) v_p)
     (heq : nl.toBC = (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).toBC)
+    (hnlw : nl.VariantsWf D Δ.toBC)
     (hnlH : res_l = true ∨ nl.HardWithin
       (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).hardInitLfts)
     (hw₁ : EnvWrite s π_l nl Ω₁)
@@ -6745,7 +6786,7 @@ theorem Env.GBSliceM44.resBorrowActivate_m218I {Ξ : BC.LftCtx}
     horc.envWrite hF hC hrl hw₁ fun root root' hlk hrd hwr _ hvisF => by
       have hPv : ¬ root.VisibleAlong π_l.projs := fun hvis => hnl (hΓf
         ((hvisF hvis).left (Finset.mem_union_right _ (by simp [Value.initLfts]))))
-      refine horc.write_cover hlk hrd hwr hPv (fun Α => .reflOld heq) ?_
+      refine horc.write_cover hlk hrd hwr (hs.1.variantsWf.root hlk) hPv (fun Α => .reflOld heq) ?_
       rcases hnlH with hres | hH
       · subst hres
         exact hnew_of_qualified (fun _ _ _ _ _ _ hne => by cases hne)
@@ -6755,6 +6796,7 @@ theorem Env.GBSliceM44.resBorrowActivate_m218I {Ξ : BC.LftCtx}
     (hnl (hΓf (hold (by simp [Value.initLfts])))).elim
   exact hG.apply_m44 ht h₁ hΓk (fun a ha => hhid a (hXs a ha)) hF₁ hΓf
     ((hw₁.read_disjoint hdisj).mpr hrb) hw₂
+    (hw₁.variantsWf hs.1.variantsWf hnlw)
     (fun _ => .reflOld (Value.resActivate_borrow hseq.toBC_latest))
     (fun _ _ _ _ _ _ h => by cases h) (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hα₀
     hout hS₁ htr
@@ -7000,13 +7042,13 @@ theorem Env.ClassKillFormsMovingRest.af_m231B (hG : Env.GiveBackFormsM44 D Δ) :
         (hw₂.curFrame_bindings_length.trans hw₁.curFrame_bindings_length) hR.2.2 hr hc) hr
   · -- resBorrowActivate: the twin, under the field's two premises on `nl`
     intro s Ω₁ t π_l π_b res_l res_b vis ℓ α₀ α_b β₀ α_l β_b β_l τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b
-      τ_s_l τ_s_b v_c v_p Α_b nl _ hΞ hR _ hrl hrb hα₀ hdisj hseq _ heq hnlH hnlh hw₁ hw₂
+      τ_s_l τ_s_b v_c v_p Α_b nl _ hΞ hR _ hrl hrb hα₀ hdisj hseq _ hnlw heq hnlH hnlh hw₁ hw₂
       S_t ℓ' β₀' β' σ_0 σ w' _ hr _ hc _
     have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
       Call.Env.hidden_two_writes_m218I hrl hw₁ ((hw₁.read_disjoint hdisj).mpr hrb) hw₂ (by
         cases res_b with
         | false | true => simp [Value.hidden, hseq.hidden_eq, hnlh])
-    exact Call.Env.GBSliceM44.resBorrowActivate_m218I hG hΞ hrl hrb hα₀ hdisj hseq heq hnlH hw₁
+    exact Call.Env.GBSliceM44.resBorrowActivate_m218I hG hΞ hrl hrb hα₀ hdisj hseq heq hnlw hnlH hw₁
       hw₂ hhid (ReorgEnd.KSClassAF_m107B.gbSliceN_m231B hR.1.1
         (hw₂.curFrame_bindings_length.trans hw₁.curFrame_bindings_length) hR.2.2 hr hc) hr
   · -- resBorrowCyclic: the in-place transfer
@@ -7201,17 +7243,17 @@ theorem Env.ClassKillFormsMovingRest.ks_of_cur_m231B (hG : Env.GiveBackFormsM44 
     · exact hcur.cyclicMutBorrow hwf hΞ hR hO hrb hrl hdisj hw₁ hseq hw₂ S_t ℓ' β₀ β' σ_0 σ w'
         ho hr hvis hc hn
   · intro s Ω₁ t π_l π_b res_l res_b vis ℓ α₀ α_b β₀ α_l β_b β_l τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b
-      τ_s_l τ_s_b v_c v_p Α_b nl hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno heq hnlH hnlh hw₁ hw₂
+      τ_s_l τ_s_b v_c v_p Α_b nl hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno hnlw heq hnlH hnlh hw₁ hw₂
       S_t ℓ' β₀' β' σ_0 σ w' hnP hr hvis hc hn
     by_cases ho : Ω₀.OutsideCurFrame (π_b ++ S_t)
     · have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
         Call.Env.hidden_two_writes_m218I hrl hw₁ ((hw₁.read_disjoint hdisj).mpr hrb) hw₂ (by
           cases res_b with
           | false | true => simp [Value.hidden, hseq.hidden_eq, hnlh])
-      exact Call.Env.GBSliceM44.resBorrowActivate_m218I hG hΞ hrl hrb hα₀ hdisj hseq heq hnlH
+      exact Call.Env.GBSliceM44.resBorrowActivate_m218I hG hΞ hrl hrb hα₀ hdisj hseq heq hnlw hnlH
         hw₁ hw₂ hhid (ReorgEnd.KSClass.gbSliceN_m231B hhw hR.1.1
           (hw₂.curFrame_bindings_length.trans hw₁.curFrame_bindings_length) hR.2.2 hr hc ho) hr
-    · exact hcur.resBorrowActivate hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno heq hnlH hnlh hw₁ hw₂
+    · exact hcur.resBorrowActivate hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno hnlw heq hnlH hnlh hw₁ hw₂
         S_t ℓ' β₀' β' σ_0 σ w' (not_or_intro hnP ho) hr hvis hc hn
   · intro s t π_l nv _ _ hR _ _ hw oldL v_c hro hch S_t S ℓ' β₀ β σ_0 σ w hrS hQ hC hn
     obtain ⟨Q, Pi_b, old, nb, v'_c, rfl, hrp, hleaf, hollnf, hwi, hQ'⟩ := hQ
@@ -7353,7 +7395,8 @@ variable {Δ : TyVarCtx}
 
 /-- Copy of `Value.forgetStepM40_of_childAt_m273A`. -/
 theorem Value.forgetStepM40_of_childAt_m369I {v c : Value} {e : PathElem}
-    (hc : v.childAt e = some c) (hv : ¬ ∃ name, v = .var name c) : v.ForgetStepM40 e c := by
+    (hc : v.childAt e = some c) (hv : ¬ ∃ name, v = .var name c)
+    (hvl : ∀ T n τs vs V, v = .variants T n τs vs V → n < V.length) : v.ForgetStepM40 e c := by
   cases v with
   | var name u =>
       cases e with
@@ -7387,6 +7430,12 @@ theorem Value.forgetStepM40_of_childAt_m369I {v c : Value} {e : PathElem}
   | tuple vs =>
       cases e with
       | field i => exact .inl (.inl (by simpa [Value.forgetChildAt, Value.childAt] using hc))
+      | var | deref | loan | bot | cycle | ifThenElse => simp [Value.childAt] at hc
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          exact .inl (.inl (by
+            simpa [Value.forgetChildAt, Value.childAt, hvl T n τs vs V rfl] using hc))
       | var | deref | loan | bot | cycle | ifThenElse => simp [Value.childAt] at hc
   | box u | mutBorrow _ _ _ _ _ u =>
       cases e with
@@ -7438,7 +7487,13 @@ theorem Forgettable.forgetAll_mutBorrow_m369I {Γ : BC.LftCtx} (hD : D.WellForme
             exact Forgettable.forgetAll_mutBorrow_m369I hD (hfc hfv) hwc hlc (hanc.read hr1) hrc
         | _ => simp_all
       · obtain ⟨Α'', inside', hfc⟩ :=
-          hf.forgetStepM40 (Value.forgetStepM40_of_childAt_m369I hc hvar) hwf hlive hanc
+          hf.forgetStepM40 (Value.forgetStepM40_of_childAt_m369I hc hvar fun _ _ _ _ _ he => by
+            subst he
+            obtain ⟨-, ⟨T_d, hd, hn, hVwf, -⟩, -⟩ := hwf
+            obtain ⟨-, ⟨T_d', hd', -, hlenV, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+            obtain rfl := hd.unique hd'
+            rw [List.length_set] at hlenV
+            omega) hwf hlive hanc
         exact Forgettable.forgetAll_mutBorrow_m369I hD hfc (hwf.read_at hr1) hlc (hanc.read hr1)
           hrc
 
@@ -7609,14 +7664,15 @@ theorem ReorgEnd.hcls_noWitness_m369I {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
 theorem Env.SourceAt.shrEnvEnd_m371A {Δ : TyVarCtx} {Γ Γv Ξ : BC.LftCtx}
     {Alpha : Finset Lifetime} {S : Set Nat} {Ω Ω' : Env} (hK : Γ.kill Alpha = Ξ)
     (hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) → BC.LftLe Ξ α (some α₀))
-    (hs : ShrEnvEnd Ξ Ω Ω') (h : Env.SourceAt D Δ Γ Γv Alpha S Ω) :
+    (hs : ShrEnvEnd Ξ Ω Ω') (h : Env.SourceAt D Δ Γ Γv Alpha S Ω)
+    (hvw : Env.VariantsWf D Δ Ω) :
     Env.SourceAt D Δ Γ Γv Alpha S Ω' := by
   induction hs with
   | refl => exact h
   | @tail b c hprefix hlast ih =>
       cases hlast with
       | kill hr hd hw =>
-          refine ih.write hr hw fun _ => ?_
+          refine ih.write hr hw (ShrEnvEnd.variantsWf hprefix hvw) fun _ => ?_
           subst hK
           simp only [Value.toBC]
           exact .shrBorrow rfl rfl
@@ -7739,7 +7795,8 @@ theorem ReorgEnd.tck_evidenceRoot_m371A {Γ : BC.LftCtx} {Alpha : Finset Lifetim
     exact hle.lftLe hv.1
   have hsrcu : Env.SourceAt D Δ (Env.hctx Γ Ω) Γ (Alpha.filter (· ∉ Ω.hidden)) S u :=
     Env.SourceAt.checked hKΞ hu₀
-      (Env.SourceAt.shrEnvEnd_m371A hKΞ hsb hbatch (hinv.sourceAtScoped_m371A hgroup hSE))
+      (Env.SourceAt.shrEnvEnd_m371A hKΞ hsb hbatch (hinv.sourceAtScoped_m371A hgroup hSE)
+        hwfΩ.toWellFormed.variantsWf)
   /- `α₀` is hidden and unprotected in `kill(Γ, Α)` (the outer disjunct is excluded) -/
   have hhx : ∀ a, a ∈ u.hidden ↔ a ∈ Ω.hidden := ReorgEnd.hidden_iff htr
   have hprotu : Env.prot (Γ.kill Alpha) u = Env.prot (Γ.kill Alpha) Ω :=
@@ -7963,7 +8020,8 @@ theorem ReorgEnd.tck_entryCover_m380A {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     exact hle.lftLe hv.1
   obtain ⟨Q, P, hπ, hcov, -⟩ := hce
   obtain ⟨-, c, hc, hsrc⟩ :=
-    Env.CoverAt_m380A.checked hKΞ hu₀ (Env.CoverAt_m380A.shrEnvEnd hKΞ hsb hbatch hcov)
+    Env.CoverAt_m380A.checked hKΞ hu₀ (Env.CoverAt_m380A.shrEnvEnd hKΞ hsb hbatch hcov
+        hwfΩ.toWellFormed.variantsWf)
   exact ReorgEnd.tck_evidenceCover_m377I hhw hgroup hwfu hclu hAD (ReorgEnd.hidden_iff htr)
     (Env.prot_congr_perm rfl (ReorgEnd.anchors_iff htr))
     (fun a => Env.chain_congr_perm (fun b => ReorgEnd.hidden_iff htr b) (ReorgEnd.anchors_iff htr) a)
@@ -8032,7 +8090,8 @@ theorem ReorgEnd.ksE_form_m371A {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω �
         exact hle.lftLe hv.1
       have hsrct : Env.SourceAt D Δ (Env.hctx Γ Ω) Γ (Alpha.filter (· ∉ Ω.hidden)) S t :=
         Env.SourceAt.checked hKΞ hct
-          (Env.SourceAt.shrEnvEnd_m371A hKΞ hsb hbatch (hinv.sourceAtScoped_m371A hgroup hSE))
+          (Env.SourceAt.shrEnvEnd_m371A hKΞ hsb hbatch (hinv.sourceAtScoped_m371A hgroup hSE)
+        hwfΩ.toWellFormed.variantsWf)
       rcases ReorgEnd.evidenceRoot_core_m371A hhw hgroup hwft hclt hAD hsrct
           (ReorgEnd.hidden_iff htr) hr hα₀.1 hα₀.2 hb hS hlt with hk | ⟨hlive, hex⟩
       · exact hk
@@ -8085,7 +8144,8 @@ theorem ReorgEnd.ksCover_form_m380A {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {
     exact hle.lftLe hv.1
   obtain ⟨Q, P, hπ, hcov, -⟩ := hce
   obtain ⟨-, c, hcr, hsrc⟩ :=
-    Env.CoverAt_m380A.checked hKΞ hct (Env.CoverAt_m380A.shrEnvEnd hKΞ hsb hbatch hcov)
+    Env.CoverAt_m380A.checked hKΞ hct (Env.CoverAt_m380A.shrEnvEnd hKΞ hsb hbatch hcov
+        hwfΩ.toWellFormed.variantsWf)
   have hrc : Read c P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
     have hr' : EnvRead t ⟨ρ.pos, Q ++ P⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
       rw [← hπ]; exact hr
@@ -8139,7 +8199,7 @@ theorem ReorgEnd.startClassFormsRestSF_run_m371A {Δ : TyVarCtx} {Γ : BC.LftCtx
     intro ρ ℓ α₀ τ₀ α τ hr
     obtain ⟨Α, hv⟩ := hwf.toWellFormed.readValue_hctx hr
     exact hle.lftLe hv.1
-  have hb := hentry.shrEnvEnd hbatch hsb fun _ => hCb _ _
+  have hb := hentry.shrEnvEnd hbatch hwf.toWellFormed.variantsWf hsb fun _ => hCb _ _
   have hmv := Env.ClassKillFormsMoving.of_rest_m21 (K := Γ.kill Alpha) hSl
     (fun _ h => ⟨h.1.1.1, h.1.1.2.1, h.2.1⟩) (fun _ h => h.2.2)
     (fun hx _ _ _ _ _ _ _ hfr hr => Env.StateFactsM21.formedKill_m21 hx.1 hfr hr)
@@ -8253,20 +8313,20 @@ theorem Env.ClassKillFormsMovingRest.ks_of_curE_m371A {Γs : BC.LftCtx} {Alpha :
     · exact hcur.cyclicMutBorrow hwf hΞ hR hO hrb hrl hdisj hw₁ hseq hw₂ S_t ℓ' β₀ β' σ_0 σ w'
         (not_or_intro ho hE) hr hvis hc hn
   · intro s Ω₁ t π_l π_b res_l res_b vis ℓ α₀ α_b β₀ α_l β_b β_l τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b
-      τ_s_l τ_s_b v_c v_p Α_b nl hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno heq hnlH hnlh hw₁ hw₂
+      τ_s_l τ_s_b v_c v_p Α_b nl hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno hnlw heq hnlH hnlh hw₁ hw₂
       S_t ℓ' β₀' β' σ_0 σ w' hnP hr hvis hc hn
     by_cases ho : Ω₀.OutsideCurFrame (π_b ++ S_t)
     · have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
         Call.Env.hidden_two_writes_m218I hrl hw₁ ((hw₁.read_disjoint hdisj).mpr hrb) hw₂ (by
           cases res_b with
           | false | true => simp [Value.hidden, hseq.hidden_eq, hnlh])
-      exact Call.Env.GBSliceM44.resBorrowActivate_m218I hG hΞ hrl hrb hα₀ hdisj hseq heq hnlH
+      exact Call.Env.GBSliceM44.resBorrowActivate_m218I hG hΞ hrl hrb hα₀ hdisj hseq heq hnlw hnlH
         hw₁ hw₂ hhid (ReorgEnd.startPart_gbSliceN_m376A hhw hR.1.1
           (hw₂.curFrame_bindings_length.trans hw₁.curFrame_bindings_length) hR.2.2.1 hr
           hc.1.1 hc.2.1.1 ho) hr
     by_cases hE : E (π_b ++ S_t)
     · exact hEform hc.2.1.1 hc.2.1.2 hc.1 hE ((EnvWrite.read_written hw₂).append hr)
-    · exact hcur.resBorrowActivate hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno heq hnlH hnlh hw₁ hw₂
+    · exact hcur.resBorrowActivate hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno hnlw heq hnlH hnlh hw₁ hw₂
         S_t ℓ' β₀' β' σ_0 σ w' (not_or_intro hnP (not_or_intro ho hE)) hr hvis hc hn
   · intro s t π_l nv _ _ hR _ _ hw oldL v_c hro hch S_t S ℓ' β₀ β σ_0 σ w hrS hQ hC hn
     obtain ⟨Q, Pi_b, old, nb, v'_c, rfl, hrp, hleaf, hollnf, hwi, hQ'⟩ := hQ
@@ -8393,13 +8453,13 @@ theorem Env.ClassKillFormsMovingRest.ksO_m384A {Γs : BC.LftCtx} {Alpha : Finset
         (hw₂.curFrame_bindings_length.trans hw₁.curFrame_bindings_length) hR.2.2 hr
         hc.1.1.1 hc.2.1 hc.1.2) hr
   · intro s Ω₁ t π_l π_b res_l res_b vis ℓ α₀ α_b β₀ α_l β_b β_l τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b
-      τ_s_l τ_s_b v_c v_p Α_b nl _ hΞ hR _ hrl hrb hα₀ hdisj hseq _ heq hnlH hnlh hw₁ hw₂
+      τ_s_l τ_s_b v_c v_p Α_b nl _ hΞ hR _ hrl hrb hα₀ hdisj hseq _ hnlw heq hnlH hnlh hw₁ hw₂
       S_t ℓ' β₀' β' σ_0 σ w' _ hr _ hc _
     have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
       Call.Env.hidden_two_writes_m218I hrl hw₁ ((hw₁.read_disjoint hdisj).mpr hrb) hw₂ (by
         cases res_b with
         | false | true => simp [Value.hidden, hseq.hidden_eq, hnlh])
-    exact Call.Env.GBSliceM44.resBorrowActivate_m218I hG hΞ hrl hrb hα₀ hdisj hseq heq hnlH
+    exact Call.Env.GBSliceM44.resBorrowActivate_m218I hG hΞ hrl hrb hα₀ hdisj hseq heq hnlw hnlH
       hw₁ hw₂ hhid (ReorgEnd.startPart_gbSliceN_m376A hhw hR.1.1
         (hw₂.curFrame_bindings_length.trans hw₁.curFrame_bindings_length) hR.2.2 hr
         hc.1.1.1 hc.2.1 hc.1.2) hr
@@ -9396,7 +9456,7 @@ theorem ReorgEnd.frozenKillSteps {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro ρ ℓ α₀ τ₀ α τ hr
     obtain ⟨Α, hv⟩ := hwf.toWellFormed.readValue_hctx hr
     exact hle.lftLe hv.1
-  obtain ⟨hfb, hhb⟩ := hentry.shrEnvEnd hbatch hsb
+  obtain ⟨hfb, hhb⟩ := hentry.shrEnvEnd hbatch hwf.toWellFormed.variantsWf hsb
   have hbatchR : ReorgEnd D Δ Ξ Ω Ω_b := ShrEnvEnd.toReorgEnd' hbatch
   have htrace : ReorgEnd D Δ Ξ Ω Ω_f := hbatchR.trans hsteps.toReorgEnd
   have hΞf : Ξ = Env.hctx K Ω_f := id (ReorgEnd.hctx_eq htrace).symm
@@ -9523,25 +9583,25 @@ theorem ReorgEnd.frozenKillSteps {Δ : TyVarCtx} {Γ : BC.LftCtx}
         cases hstep with
         | deadMutBorrow hr hw => exact hf.deadMutBorrow hwfs hΞs hr hw
         | deadShrBorrow hr hw => exact hf.deadShrBorrow hwfs hΞs hr hw
-        | shrBorrowKeep hr hd _ hw => exact hf.shrBorrowKeep hr hd hw
+        | shrBorrowKeep hr hd _ hw => exact hf.shrBorrowKeep hwfs.variantsWf hr hd hw
         | shrBorrowKill hr hd hw =>
             obtain ⟨Α, hv⟩ := hwfs.readValue_ext hΞs hr
-            exact hf.shrBorrowKill hr hv.1 hd hw
-        | shrLoan hr _ hw => exact hf.shrLoan hr hw
-        | mutBorrowKeep hr hd hl hw => exact hf.mutBorrowKeep hr hd hl hw
-        | fakeMutLoan hr _ hw => exact hf.fakeMutLoan hr hw
+            exact hf.shrBorrowKill hwfs.variantsWf hr hv.1 hd hw
+        | shrLoan hr _ hw => exact hf.shrLoan hwfs.variantsWf hr hw
+        | mutBorrowKeep hr hd hl hw => exact hf.mutBorrowKeep hwfs.variantsWf hr hd hl hw
+        | fakeMutLoan hr _ hw => exact hf.fakeMutLoan hwfs.variantsWf hr hw
         | cyclicMutBorrowKeep hr hw => exact hf.cyclicMutBorrowKeep hwfs hΞs hr hw
         | pinnedMutBorrowReset hr _ hw => exact hf.pinnedMutBorrowReset hwfs hΞs hr hw
-        | cyclicMutLoan hr _ hw => exact hf.cyclicMutLoan hr hw
-        | resBorrowKeep hr hd _ hw => exact hf.resBorrowKeep hr hd hw
-        | cyclicResBorrowKeep hr hd _ hw => exact hf.cyclicResBorrowKeep hr hd hw
+        | cyclicMutLoan hr _ hw => exact hf.cyclicMutLoan hwfs.variantsWf hr hw
+        | resBorrowKeep hr hd _ hw => exact hf.resBorrowKeep hwfs.variantsWf hr hd hw
+        | cyclicResBorrowKeep hr hd _ hw => exact hf.cyclicResBorrowKeep hwfs.variantsWf hr hd hw
         | activatedResBorrow hr hα hβ hw =>
             subst hα hβ
-            exact hf.activatedResBorrow hr hw
-        | resLoanKeep hr hd _ hw => exact hf.resLoanKeep hr hd hw
+            exact hf.activatedResBorrow hwfs.variantsWf hr hw
+        | resLoanKeep hr hd _ hw => exact hf.resLoanKeep hwfs.variantsWf hr hd hw
         | activatedResLoan hr hα hβ hw =>
             subst hα hβ
-            exact hf.activatedResLoan hr hw
+            exact hf.activatedResLoan hwfs.variantsWf hr hw
         | enlargeCyclicSets he => exact hf.of_cyclicSetsEq (EnlargeCyclicSets.cyclicSetsEq he)
         | mutBorrowKill hb hl hdisj hα₀ hsplit hw₀ _ _ hseq hw₁ =>
             exact hf.mutBorrowKill_of_below hwfs hΞs hb hl hdisj hα₀ (hsplit.imp (·.2) (·.2)) hw₀
@@ -9553,7 +9613,7 @@ theorem ReorgEnd.frozenKillSteps {Δ : TyVarCtx} {Γ : BC.LftCtx}
             exact hf.cyclicMutBorrow_of_below hwfs hΞs hb hl hdisj hw₀ hseq hw₁ hhs
               (hgive _ _ hl trivial)
         | virtualMutLoan hl _ hsplit _ _ hseq hw =>
-            exact hf.virtualMutLoan_of_below hl (hsplit.imp (·.2) (·.2)) hseq hw hhs
+            exact hf.virtualMutLoan_of_below hwfs.variantsWf hl (hsplit.imp (·.2) (·.2)) hseq hw hhs
               (hgive _ _ hl trivial)
         | mutBorrowCyclic hb hl hα₀ hsplit hwi hw =>
             exact hf.mutBorrowCyclic_of_below hwfs hΞs hb hl hα₀ (hsplit.imp (·.2) (·.2)) hwi hw
@@ -9562,15 +9622,15 @@ theorem ReorgEnd.frozenKillSteps {Δ : TyVarCtx} {Γ : BC.LftCtx}
             exact hf.pinnedMutBorrowCyclic_of_below hwfs hΞs hb hw hhs (hgive _ _ hb trivial)
         | resBorrowActivate hl hb _ hdisj _ _ hseq hvb hv'b hβ' hvis' hvl hv'l hv''l hw₀ hw₁ =>
             subst hvb hv'b hβ' hvis' hvl hv'l hv''l
-            exact hf.resBorrowActivate_of_below hl hb hdisj hseq hw₀ hw₁ hhs (hgive _ _ hb trivial)
+            exact hf.resBorrowActivate_of_below hwfs.variantsWf hl hb hdisj hseq hw₀ hw₁ hhs (hgive _ _ hb trivial)
         | resBorrowCyclic hl hrb _ hvb hv'b hwi hβ' hvis' hvl hv'l hv''l hw =>
             subst hvb hv'b hβ' hvis' hvl hv'l hv''l
-            exact hf.resBorrowCyclic_of_below hl hrb hwi hw hhs (hgive _ _ hl trivial)
+            exact hf.resBorrowCyclic_of_below hwfs.variantsWf hl hrb hwi hw hhs (hgive _ _ hl trivial)
         | cyclicResBorrow hl hb hdisj _ _ hseq hw₀ hw₁ =>
-            exact hf.cyclicResBorrow_of_below hl hb hdisj hseq hw₀ hw₁ hhs (hgive _ _ hb trivial)
+            exact hf.cyclicResBorrow_of_below hwfs.variantsWf hl hb hdisj hseq hw₀ hw₁ hhs (hgive _ _ hb trivial)
         | cyclicResBorrowMutReturn hl _ _ _ _ _ _ hseq hβ hv hw =>
             subst hβ hv
-            exact hf.cyclicResBorrowMutReturn_of_below hl hseq hw hhs (hgive _ _ hl trivial)
+            exact hf.cyclicResBorrowMutReturn_of_below hwfs.variantsWf hl hseq hw hhs (hgive _ _ hl trivial)
   /- The chains of the phase start are those of the exit: the steps keep the anchor pairs. -/
   have hchain : ∀ α₀, Env.chain Ω_f α₀ = Env.chain Ω α₀ :=
     Env.chain_congr_perm (ReorgEnd.hidden_iff htrace) (ReorgEnd.anchors_iff htrace)
@@ -9866,7 +9926,7 @@ theorem ReorgEnd.p2kForms_run {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset L
     intro ρ ℓ α₀ τ₀ α τ hr
     obtain ⟨Α, hv⟩ := hwf.toWellFormed.readValue_hctx hr
     exact hle.lftLe hv.1
-  have hb := (hp2.classEntry (Alpha := Alpha) hhw).shrEnvEnd hbatch hsb
+  have hb := (hp2.classEntry (Alpha := Alpha) hhw).shrEnvEnd hbatch hwf.toWellFormed.variantsWf hsb
     fun hw => Env.ClassBackM231.of_ungated (Env.OuterGateClass.of_envWrite hw)
   exact Env.ClassKillFormsH.trace (fun h => Env.ClassBackM231.of_ungated (Env.OuterGateClass.of_step h))
     (fun _ _ _ _ _ _ _ _ _ _ _ hc => Env.OuterGateClass.keep hc) hmove hsteps (fun _ => trivial) hb
@@ -9899,7 +9959,7 @@ theorem ReorgEnd.p2kForms_run_m6 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finse
     intro ρ ℓ α₀ τ₀ α τ hr
     obtain ⟨Α, hv⟩ := hwf.toWellFormed.readValue_hctx hr
     exact hle.lftLe hv.1
-  have hb := (hp2.classEntry (Alpha := Alpha) hhw).shrEnvEnd hbatch hsb
+  have hb := (hp2.classEntry (Alpha := Alpha) hhw).shrEnvEnd hbatch hwf.toWellFormed.variantsWf hsb
     fun hw => Env.ClassBackM231.of_ungated (Env.OuterGateClass.of_envWrite hw)
   exact Env.ClassKillFormsH.trace_m6 (fun h => Env.ClassBackM231.of_ungated (Env.OuterGateClass.of_step h))
     (fun _ _ _ _ _ _ _ _ _ _ _ hc => Env.OuterGateClass.keep hc) hmove hsteps
@@ -9940,7 +10000,7 @@ theorem ReorgEnd.p2kFormsRest_run_m21 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : 
     intro ρ ℓ α₀ τ₀ α τ hr
     obtain ⟨Α, hv⟩ := hwf.toWellFormed.readValue_hctx hr
     exact hle.lftLe hv.1
-  have hb := (hp2.classEntry (Alpha := Alpha) hhw).shrEnvEnd hbatch hsb
+  have hb := (hp2.classEntry (Alpha := Alpha) hhw).shrEnvEnd hbatch hwf.toWellFormed.variantsWf hsb
     fun hw => Env.ClassBackM231.of_ungated (Env.OuterGateClass.of_envWrite hw)
   have hmv := Env.ClassKillFormsMoving.of_rest_m21 (K := Γ.kill Alpha) hSl
     (fun _ h => ⟨h.1.1.1, h.1.1.2.1, h.2.1⟩) (fun _ h => h.2.2)

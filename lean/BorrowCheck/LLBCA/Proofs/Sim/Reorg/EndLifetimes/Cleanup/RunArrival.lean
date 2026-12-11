@@ -821,7 +821,7 @@ theorem Value.crlId_eraseCyclicSets_m48w3 (v : Value) :
   | .cyclicMutBorrow .. | .virtualMutLoan .. | .fakeMutLoan .. | .shrLoan ..
   | .shrBorrow .. | .resBorrow .. | .activatedResBorrow .. | .cyclicResBorrow ..
   | .resLoan .. | .activatedResLoan .. | .cyclicResLoan .. | .box .. | .ifThenElse ..
-  | .adt .. | .deadMutBorrow _ _ _ _ _ none | .deadMutBorrow _ _ _ _ _ (some _)
+  | .adt .. | .variants .. | .deadMutBorrow _ _ _ _ _ none | .deadMutBorrow _ _ _ _ _ (some _)
   | .deadShrBorrow _ _ _ none | .deadShrBorrow _ _ _ (some _) | .bot none _
   | .bot (some _) _ | .fnPtr .. => rfl
 
@@ -832,7 +832,7 @@ theorem Value.crbId_eraseCyclicSets_m48w3 (v : Value) :
   | .cyclicMutBorrow .. | .virtualMutLoan .. | .fakeMutLoan .. | .shrLoan ..
   | .shrBorrow .. | .resBorrow .. | .activatedResBorrow .. | .cyclicResBorrow ..
   | .resLoan .. | .activatedResLoan .. | .cyclicResLoan .. | .box .. | .ifThenElse ..
-  | .adt .. | .deadMutBorrow _ _ _ _ _ none | .deadMutBorrow _ _ _ _ _ (some _)
+  | .adt .. | .variants .. | .deadMutBorrow _ _ _ _ _ none | .deadMutBorrow _ _ _ _ _ (some _)
   | .deadShrBorrow _ _ _ none | .deadShrBorrow _ _ _ (some _) | .bot none _
   | .bot (some _) _ | .fnPtr .. => rfl
 
@@ -1643,7 +1643,7 @@ theorem Value.hidShr_eraseCyclicSets_m49w3 (v : Value) :
   | .cyclicMutBorrow .. | .virtualMutLoan .. | .fakeMutLoan .. | .shrLoan ..
   | .shrBorrow .. | .resBorrow .. | .activatedResBorrow .. | .cyclicResBorrow ..
   | .resLoan .. | .activatedResLoan .. | .cyclicResLoan .. | .box .. | .ifThenElse ..
-  | .adt .. | .deadMutBorrow _ _ _ _ _ none | .deadMutBorrow _ _ _ _ _ (some _)
+  | .adt .. | .variants .. | .deadMutBorrow _ _ _ _ _ none | .deadMutBorrow _ _ _ _ _ (some _)
   | .deadShrBorrow _ _ _ none | .deadShrBorrow _ _ _ (some _) | .bot none _
   | .bot (some _) _ | .fnPtr .. => rfl
 

@@ -17,6 +17,7 @@ module
 public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.BC.Proofs.EndableSubst
 public import BorrowCheck.BC.Proofs.ForgetInversion
+public import BorrowCheck.BC.Proofs.VariantsPointwise
 
 @[expose] public section
 
@@ -379,6 +380,78 @@ theorem Ty.LowerCur.wellFormed {D : DeclCtx} {Δ : TyVarCtx} {g : Lifetime} {L :
 
 /-! ### Lowering below a subtyping -/
 
+/-- A constructor application below a set of variants containing its constructor stays below it
+    after its fields are replaced by fields below that variant (Subtype-Cons-Variants into the
+    singleton set, then Subtype-Variants). -/
+theorem Subtype.cons_variants_fields {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
+    {Γ : LftCtx} {Α : LftSet} {T : String} {n : Nat} {τs τs' υs υs' υs₁ : List Ty}
+    {V' : List (Option (List Ty))}
+    (h : Subtype D Δ Γ Α (.cons T n τs υs) (.variants T τs' V'))
+    (hw : (Ty.cons T n τs υs).WellFormed D Δ)
+    (hlk : Variants.lookup V' n = some υs₁) (hlen : υs'.length = υs₁.length)
+    (hf : ∀ k (hk : k < υs'.length) (hk' : k < υs₁.length), Subtype D Δ Γ Α υs'[k] υs₁[k]) :
+    Subtype D Δ Γ Α (.cons T n τs υs') (.variants T τs' V') := by
+  have hw' := h.wf_fwd hD hw
+  obtain ⟨-, ⟨T_d, hd, hτlen, hVlen, hflen, hfcompat⟩, -⟩ :=
+    Ty.WellFormedL.variants_iff.mp hw'.toL
+  obtain ⟨hτs', -⟩ := Ty.WellFormed.variants_inv hw'
+  obtain ⟨hτs, -, -⟩ := Ty.WellFormed.cons_iff.mp hw
+  have hshape := (h.toCompat hD hw).toShape
+  simp only [Ty.shape, Shape.adt.injEq, true_and] at hshape
+  have hlenτ : τs.length = τs'.length := by simpa using congrArg List.length hshape
+  have hn : n < V'.length := by
+    by_contra hge
+    simp [Variants.lookup, List.getElem?_eq_none (Nat.le_of_not_lt hge)] at hlk
+  let W : List (Option (List Ty)) := (V'.map fun _ => none).set n (some υs')
+  have hWlen : W.length = V'.length := by simp [W]
+  have hWn : Variants.lookup W n = some υs' := Variants.lookup_set_self (by simpa using hn)
+  have hWne : ∀ m, m ≠ n → Variants.lookup W m = none := by
+    intro m hm
+    rw [Variants.lookup_set_ne hm]
+    simp only [Variants.lookup, List.getElem?_map]
+    cases V'[m]? with
+    | none => rfl
+    | some _ => rfl
+  have h₁ : Subtype D Δ Γ Α (.cons T n τs υs') (.variants T τs W) :=
+    .consVariants rfl rfl hd (hWlen.trans hVlen.symm) hWn hWne
+  have h₂ : Subtype D Δ Γ Α (.variants T τs W) (.variants T τs' V') := by
+    refine .variants rfl rfl hd hlenτ hτlen.symm (fun j hj => ?_) hWlen hVlen.symm
+      (fun m hm => ?_) (fun m μs μs' hm => ?_) (fun m μs μs' hm k hk hk' => ?_) rfl
+      (fun m μs' hm => ?_) (fun m μs' hm k hk hk' => ?_)
+    · refine Compat.ofShape (hτs _ (List.getElem_mem hj))
+        (hτs' _ (List.getElem_mem (hlenτ ▸ hj))) ?_
+      have := congrArg (fun l => l[j]?) hshape
+      simpa [List.getElem?_map, List.getElem?_eq_getElem hj,
+        List.getElem?_eq_getElem (hlenτ ▸ hj)] using this
+    · by_cases hmn : m = n
+      · subst hmn
+        rw [hlk]
+        simp
+      · exact absurd (hWne m hmn) hm
+    · obtain ⟨hW, hV⟩ := hm
+      by_cases hmn : m = n
+      · subst hmn
+        rw [hWn] at hW
+        rw [hlk] at hV
+        cases hW
+        cases hV
+        exact hlen
+      · rw [hWne m hmn] at hW
+        cases hW
+    · obtain ⟨hW, hV⟩ := hm
+      by_cases hmn : m = n
+      · subst hmn
+        rw [hWn] at hW
+        rw [hlk] at hV
+        cases hW
+        cases hV
+        exact hf k hk hk'
+      · rw [hWne m hmn] at hW
+        cases hW
+    · exact (hflen m μs' hm.2).symm
+    · exact hfcompat m μs' hm.2 k hk hk'
+  exact .trans h₁ h₂
+
 /-- **Lowering the current lifetime `g` of borrows of the source of a trans-free subtyping**
     whose target does not mention `g` (its lifetimes are valid in `Γ₀`, where `g` is not
     live), when `g` is live and unconstrained in `Γ` and is not an enclosing target shared
@@ -413,6 +486,27 @@ theorem SubtypeTF.lowerCur {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {g 
       intro _ _ _ _ _ _ τ' hl hne
       subst hs
       exact absurd (hl.eq_self rfl) hne
+  | variants hs | variantsAdt hs | variantsStruct hs | variantsCons hs | adtVariants hs =>
+      intro _ _ _ _ _ _ τ' hl hne
+      subst hs
+      exact absurd (hl.eq_self rfl) hne
+  | @consVariants Γ Α v₀ v₁ T n τs τs' υs υs₁ V' hs ho hsub hlk hlenυ hυ ih =>
+      intro hg hu hΑ hσ hle hw τ' hlow hne
+      subst hs ho
+      obtain ⟨υs', hlen', hls, rfl⟩ := hlow.inv_cons
+      have hσs : ∀ τ ∈ υs₁, τ.ValidLifetimes Γ₀ := fun τ hτ =>
+        Ty.ValidLifetimes_variants.mp hσ υs₁ (Variants.lookup_mem hlk) τ hτ
+      have hfields : ∀ k (hk' : k < υs'.length), SubtypeTF D Δ Γ Α υs'[k] (υs₁[k]'(by omega)) := by
+        intro k hk'
+        have hk₀ : k < υs.length := hlen' ▸ hk'
+        by_cases hce : υs'[k] = υs[k]
+        · rw [hce]
+          exact hυ k hk₀
+        · exact ih k hk₀ hg hu hΑ (hσs _ (List.getElem_mem _)) hle
+            ((Ty.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem _)) _ (hls k hk₀) hce
+      refine .consVariants rfl rfl ?_ hlk (hlen'.symm.trans hlenυ) hfields
+      exact hsub.cons_variants_fields hD hw hlk (hlen'.symm.trans hlenυ)
+        fun k hk _ => (hfields k hk).toSubtype
   | @mutBorrow Γ Α v₀ v₁ α β τ_p τ'_p τ_c τ'_c hs ho hl hp hc hwf _ ihc =>
       intro hg hu hΑ hσ hle hw τ' hlow hne
       subst hs ho

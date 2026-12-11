@@ -148,7 +148,7 @@ theorem Env.KillStepsCarry.of_botWrap_m83I {L Φ : Nat → Finset Lifetime} {Ξ 
       Value.DWCrossK_m133A D Δ (fun α₀ _ => α₀ ∈ L k' ∧ α₀ ∉ Φ k') (Env.hctx Ξ.thaw Ω) root R
         (.bot (some n) τ_b)) :
     Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ Ω' :=
-  Env.KillStepsCarry.one_write (π := ⟨p, []⟩) (.base hl (.base rfl rfl))
+  Env.KillStepsCarry.one_write (hvw := .inr hto) (π := ⟨p, []⟩) (.base hl (.base rfl rfl))
     (.base hl (.base rfl rfl) hE) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) hK
     fun k' F hF hk' π' hp _ => by
       obtain ⟨hl', hw'⟩ := EnvWrite.deadWrap_iterate_m51A hl hrn hwr hE k' hp
@@ -183,7 +183,7 @@ theorem Env.KillStepsCarryV.of_botWrap_m83I {L Φ : Nat → Finset Lifetime} {Ξ
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write (π := ⟨p, []⟩) k' (.base hl (.base rfl rfl))
     (.base hl (.base rfl rfl) hE) (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
-    (fun π' hp _ _ => ?_) hk'
+    (.inr hto) (fun π' hp _ _ => ?_) hk'
   obtain ⟨hl', hw'⟩ := EnvWrite.deadWrap_iterate_m51A hl hrn hwr hE k' hp
   by_cases hlt : π'.pos < (Env.outFrames^[k'] Ω).curFrame.bindings.length
   · exact Env.CallerKillStepsVBelow.of_lt_curFrame
@@ -272,15 +272,11 @@ theorem Value.actBotWrap_cross_m83I {Tr : Lifetime → Option Lifetime → Prop}
         HasType D Δ (Θ.killOpt b) ∅ w τ_p → HasType D Δ (Θ.killOpt b) ∅ w' τ_p) :
     Value.DWCrossK_m133A D Δ Tr Θ root (Q ++ .loan :: P) (.bot (some n) τ_b) := by
   obtain ⟨-, -, -, hwu, -⟩ := Env.ActWrapStep.readWrite hrK hwK hs hc hrc hwP
-  have hbc : ∀ (G : BC.LftCtx) (Α : BC.LftSet),
-      BC.Subtype D Δ.toBC G Α (u.actSet c').toBC u.toBC := fun G Α => by
-    have he : (u.actSet c').toBC = u.toBC := by
-      cases u with
-      | activatedResBorrow => simp only [Value.actSet, Value.toBC]
-      | activatedResLoan => simp only [Value.actSet, Value.toBC]
-      | _ => simp [Value.actStored] at hs
-    rw [he]
-    exact BC.Subtype.refl' _
+  have hbc : (u.actSet c').toBC = u.toBC := by
+    cases u with
+    | activatedResBorrow => simp only [Value.actSet, Value.toBC]
+    | activatedResLoan => simp only [Value.actSet, Value.toBC]
+    | _ => simp [Value.actStored] at hs
   intro R₁ P₂ ℓ α₀ α τ_p_0 τ_p w w' hR hr₁ hw₁ htr b ht
   rcases List.append_eq_append_iff.mp hR with ⟨a', rfl, hfa⟩ | ⟨c'', rfl, hdc⟩
   · cases a' with
@@ -311,9 +307,9 @@ theorem Value.actBotWrap_cross_m83I {Tr : Lifetime → Option Lifetime → Prop}
         obtain ⟨v₁, v₁', hv₁, hw₁', hw₂⟩ := Write.split hw₁
         obtain rfl := Read.det hv₁ huR
         obtain rfl := Write.det hw₁' hwu
-        have hsub := Write.subtype_back_le hw₂ huR (hbc (Θ.killOpt b))
         unfold HasType at ht ⊢
-        exact (hsub ∅).trans ht
+        rw [Write.toBC_congr hw₂ huR hbc]
+        exact ht
 
 /-- **`Call.Env.KillCarry` across an outer activated `⊥`-wrap** (plan R1 of
     `reports/bc3-wI-m80.md`): the activated node `u` at `Q` of the binding `root` (at `p`) has

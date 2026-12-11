@@ -26,7 +26,7 @@ namespace BorrowCheck.LLBCA.Call
 theorem Env.RevealPayload.write_orc {D : BC.DeclCtx} {Δ : TyVarCtx} {G Γk Θ : BC.LftCtx}
     {F : Finset Lifetime} {X : List Lifetime} {Ω₀ Ω : Env} {i : Nat} {root root' n nv : Value}
     {P : PathElems} (h : Env.RevealPayload D Δ G F Ω) (hl : Ω.lookup i = some root)
-    (hr : Read root P n) (hw : Write root P nv root')
+    (hvw : Env.VariantsWf D Δ Ω) (hr : Read root P n) (hw : Write root P nv root')
     (hsub : ∀ Α, BC.SubtypeM D Δ.toBC G Α .regular nv.toBC n.toBC)
     (hsubE : ∀ x r, (BC.Binder.named x, r) ∈ Ω.outFrames.bindings →
       (BC.Binder.named x, r) ∈ Ω₀.outFrames.bindings)
@@ -36,7 +36,7 @@ theorem Env.RevealPayload.write_orc {D : BC.DeclCtx} {Δ : TyVarCtx} {G Γk Θ :
       ¬ root.VisibleAlong P ∧
         ((∃ a ∈ n.hardInitLfts, a ∉ Γk.frozen ∧ a ∉ X) ∨ n.EscapedAt root P)) :
     Env.RevealPayload D Δ G F (Ω.update i root') := by
-  refine h.write hl hr hw hsub fun x Q₀ e R y' c' u' _ hmem₀ hvis _ _ _ _ _ _ _ _ => .inr ?_
+  refine h.write hl (.inl hvw) hr hw hsub fun x Q₀ e R y' c' u' _ hmem₀ hvis _ _ _ _ _ _ _ _ => .inr ?_
   obtain ⟨hP, hq⟩ := hob x (hsubE x root hmem₀)
   refine ⟨fun ⟨S, hS⟩ => hP ?_, fun y c RP hm hvis₀ hy hct hyc hcn hfree hPe => ?_⟩
   · subst hS
@@ -57,7 +57,7 @@ theorem Env.RevealPayload.cyclicConvert {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC
     {P π_l : PathElems} {vis_l : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α₀ α_l : Lifetime}
     {α'_l : Option Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (h : Env.RevealPayload D Δ G F Ω) (hl : Ω.lookup i = some root)
-    (hr : Read root P n) (hw : Write root P nv root')
+    (hvw : Env.VariantsWf D Δ Ω) (hr : Read root P n) (hw : Write root P nv root')
     (hP : (∀ x r, (BC.Binder.named x, r) ∈ Ω.outFrames.bindings → (Read r P n ∨ Read r P n₁) →
       ¬ r.VisibleAlong P) ∨ (n₁.IsContentContainer ∧ nv.IsContentContainer))
     (hml : Read root (P ++ PathElem.deref :: π_l) (.mutLoan vis_l ℓ α₀ α_l τ_f τs))
@@ -76,7 +76,7 @@ theorem Env.RevealPayload.cyclicConvert {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC
   obtain ⟨root₁, hw₁⟩ := read_write_exists hr n₁
   have hwA' : Write root (P ++ PathElem.deref :: π_l) (.cyclicMutLoan vis_l ℓ Α_c α'_l τ_f τs)
       root₁ := Write.append hr hwA hw₁
-  have hA := h.write_leaf hl hml hwA' (cml_toBC_le hα) (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)
+  have hA := h.write_leaf hl (.inl hvw) hml hwA' (cml_toBC_le hα) (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl)
     (by simp [Value.IsContentContainer])
     (fun _ ⟨a, ha, _⟩ => by simp [Value.hardInitLfts] at ha)
   have hl₁ : (Ω.update i root₁).lookup i = some root₁ := Env.lookup_update_self hl
@@ -84,8 +84,13 @@ theorem Env.RevealPayload.cyclicConvert {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC
     (fun e S h' => by
       have := congrArg List.length h'
       simp at this)
+  have hvn := (hvw.root hl).read hr
+  have hv'c := hwv.variantsWf (hvn.child hnc) (.of_leaf (fun _ _ _ _ _ => nofun)
+    (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))
+  have hvw₁ : Env.VariantsWf D Δ (Ω.update i root₁) :=
+    EnvWrite.variantsWf (π := ⟨i, P⟩) (.base hl hw₁ rfl) hvw (hn₁.variantsWf hvn hv'c)
   rw [← Env.update_update_same Ω i root₁]
-  refine hA.relabel hl₁ hw₁.readback (Write.overwrite hw₁ hw) (fun x hm₁ => ?_) hsub hn₁0 hnv
+  refine hA.relabel hl₁ hvw₁ hw₁.readback (Write.overwrite hw₁ hw) (fun x hm₁ => ?_) hsub hn₁0 hnv
     (fun _ => hfs) hhard
   rcases hP with hinv | hcont
   · left

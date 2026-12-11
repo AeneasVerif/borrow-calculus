@@ -53,6 +53,7 @@ def AdtIF_m476A (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Ty → Prop
   | .bot _ => True
   | .fnPtr _ _ _ _ => True
   | .symbolic _ _ => True
+  | .variants _ _ _ => True
 
 /-- **The index-free part is transported backward along regular subtyping and read off a
     forgettability derivation outside an indirection** (round m476A; the `forgetHead_block`
@@ -79,11 +80,12 @@ theorem adtIF_block_m476A {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
       ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget
       ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
-      ?symbolicSubtype ?ifThenElse ?sharedShrLoanLeft ?sharedBot
+      ?symbolicSubtype ?ifThenElse ?variants ?consVariants ?variantsCons ?variantsAdt
+      ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight ?sharedMutLoanRight
       ?sharedResLoan ?sharedResLoanActivate ?covariant ?contravariant ?invariant ?fSubtype
       ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow
-      ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse,
+      ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse ?fVariants,
     @Forgettable.recAll D Δ
       (fun Γ Α m a b _ => m = .regular → a.WellFormed D Δ →
         Forgettable D Δ Γ Α false b → AdtIF_m476A D Δ Γ b → AdtIF_m476A D Δ Γ a)
@@ -94,11 +96,12 @@ theorem adtIF_block_m476A {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
       ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget
       ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
-      ?symbolicSubtype ?ifThenElse ?sharedShrLoanLeft ?sharedBot
+      ?symbolicSubtype ?ifThenElse ?variants ?consVariants ?variantsCons ?variantsAdt
+      ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight ?sharedMutLoanRight
       ?sharedResLoan ?sharedResLoanActivate ?covariant ?contravariant ?invariant ?fSubtype
       ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow
-      ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse⟩
+      ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse ?fVariants⟩
   case refl =>
     intro Γ Α m v₀ τ he _ _ _ hG
     subst he
@@ -107,6 +110,26 @@ theorem adtIF_block_m476A {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     intro Γ Α m v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ hm hw hF hG
     subst hm
     exact ih₀ rfl hw (.subtype h₁ hF) (ih₁ rfl (h₀.wf_fwd hD hw) hF hG)
+  case variants =>
+    intros
+    subst_vars
+    trivial
+  case consVariants =>
+    intros
+    subst_vars
+    trivial
+  case variantsCons =>
+    intros
+    subst_vars
+    trivial
+  case variantsAdt =>
+    intros
+    subst_vars
+    trivial
+  case fVariants =>
+    intros
+    subst_vars
+    trivial
   case literalValue =>
     intro Γ Α m v₀ v₁ lit he₀
     intros
@@ -126,13 +149,13 @@ theorem adtIF_block_m476A {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     intro Γ Α m v₀ v₁ α β τ τ' he₀ he₁ _ _ ih hm hw hF hG
     subst he₀ he₁ hm
     simp only [AdtIF_m476A] at hG ⊢
-    exact ih rfl (Ty.WellFormed.mutLoan_iff.mp hw).1
+    exact ih rfl (BC.Ty.WellFormed.mutLoan_iff.mp hw).1
       (.subtype (.mutLoanRightOld rfl rfl .refl) hF) hG
   case shrLoan =>
     intro Γ Α m v₀ v₁ α β τ τ' he₀ he₁ _ _ ih hm hw hF hG
     subst he₀ he₁ hm
     simp only [AdtIF_m476A] at hG ⊢
-    exact ih rfl (Ty.WellFormed.shrLoan_iff.mp hw).1
+    exact ih rfl (BC.Ty.WellFormed.shrLoan_iff.mp hw).1
       ((Forgettable.subtype (.shrLoanRightOld rfl rfl .refl) hF).mono_alpha
         (Finset.subset_insert _ _)) hG
   case resBorrow =>
@@ -158,7 +181,7 @@ theorem adtIF_block_m476A {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     have hH := hF.forgetHead hD hwb
     simp only [ForgetHead, LftVar.toFree?_bind_free] at hH
     simp only [AdtIF_m476A] at hG ⊢
-    exact ihf rfl (Ty.WellFormed.resLoan_iff.mp hw).2.2.2.2.1 hH.2.2.1 hG
+    exact ihf rfl (BC.Ty.WellFormed.resLoan_iff.mp hw).2.2.2.2.1 hH.2.2.1 hG
   case resLoanActivate =>
     intro Γ Α m v₀ v₁ α β τ_p τ_c τ_f he₀ he₁ _ _ _ _ _ _ _ _ hG
     subst he₀ he₁
@@ -173,7 +196,7 @@ theorem adtIF_block_m476A {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     intro Γ Α m v₀ v₁ α β τ τ' he₀ he₁ _ _ _ _ ih hm hw hF hG
     subst he₀ he₁ hm
     simp only [AdtIF_m476A]
-    exact ih rfl (Ty.WellFormed.shrLoan_iff.mp hw).1 hF hG
+    exact ih rfl (BC.Ty.WellFormed.shrLoan_iff.mp hw).1 hF hG
   case box =>
     intro Γ Α m v₀ v₁ τ τ' he₀
     intros
@@ -200,12 +223,12 @@ theorem adtIF_block_m476A {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     intro Γ Α m v₀ v₁ α τ τ' he₀ he₁ _ _ _ ih hm hw hF hG
     subst he₀ he₁ hm
     simp only [AdtIF_m476A]
-    exact ih rfl (Ty.WellFormed.mutLoan_iff.mp hw).1 hF hG
+    exact ih rfl (BC.Ty.WellFormed.mutLoan_iff.mp hw).1 hF hG
   case shrLoanDeadLeft =>
     intro Γ Α m v₀ v₁ α τ τ' he₀ he₁ _ _ _ ih hm hw hF hG
     subst he₀ he₁ hm
     simp only [AdtIF_m476A]
-    exact ih rfl (Ty.WellFormed.shrLoan_iff.mp hw).1 hF hG
+    exact ih rfl (BC.Ty.WellFormed.shrLoan_iff.mp hw).1 hF hG
   case mutLoanRightForget =>
     intro Γ Α m v₀ v₁ α τ τ' he₀ he₁ _ hs _ ih _ hm hw hF hG
     subst he₀ he₁ hm
@@ -327,12 +350,12 @@ theorem adtIF_block_m476A {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     intro Γ Α inside v β τ hv _ _ ih hw hin
     subst hv
     simp only [AdtIF_m476A]
-    exact ih (Ty.WellFormed.mutLoan_iff.mp hw).1 hin
+    exact ih (BC.Ty.WellFormed.mutLoan_iff.mp hw).1 hin
   case fShrLoan =>
     intro Γ Α inside v β τ hv _ _ ih hw hin
     subst hv
     simp only [AdtIF_m476A]
-    exact ih (Ty.WellFormed.shrLoan_iff.mp hw).1 hin
+    exact ih (BC.Ty.WellFormed.shrLoan_iff.mp hw).1 hin
   case fResBorrow =>
     intro Γ Α inside v α β τ_p τ_f hv _ _ _ _
     subst hv
@@ -341,7 +364,7 @@ theorem adtIF_block_m476A {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     intro Γ Α inside v α β τ_p τ_c τ_f hv _ _ _ ihl hw hin
     subst hv
     obtain ⟨-, -, -, -, hwf, -, hcβ⟩ := Ty.WellFormed.resLoan_iff.mp hw
-    have hl := ihl (Ty.WellFormed.mutLoan_iff.mpr ⟨hwf, hcβ⟩) hin
+    have hl := ihl (BC.Ty.WellFormed.mutLoan_iff.mpr ⟨hwf, hcβ⟩) hin
     simp only [AdtIF_m476A] at hl ⊢
     exact hl
   case fAdt =>
@@ -414,7 +437,7 @@ theorem Ty.LoanAtFP.forgettableND_m476A {D : DeclCtx} {Δ : TyVarCtx} (hD : D.We
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
       have hmem := List.mem_of_getElem? hget
-      exact ih (fun h => hnd (List.mem_cons_of_mem _ h)) (Ty.WellFormed.tuple_iff.mp hw _ hmem)
+      exact ih (fun h => hnd (List.mem_cons_of_mem _ h)) (BC.Ty.WellFormed.tuple_iff.mp hw _ hmem)
         (hh _ hmem)
   | cons hget _ ih =>
       intro hnd Γ Α inside hw hf
@@ -422,7 +445,7 @@ theorem Ty.LoanAtFP.forgettableND_m476A {D : DeclCtx} {Δ : TyVarCtx} (hD : D.We
       simp only [ForgetHead] at hh
       have hmem := List.mem_of_getElem? hget
       exact ih (fun h => hnd (List.mem_cons_of_mem _ h))
-        ((Ty.WellFormed.cons_iff.mp hw).2.2 _ hmem) (hh _ hmem)
+        ((BC.Ty.WellFormed.cons_iff.mp hw).2.2 _ hmem) (hh _ hmem)
   | mutBorrow _ _ =>
       intro hnd
       exact absurd (List.mem_cons_self ..) hnd
@@ -430,26 +453,35 @@ theorem Ty.LoanAtFP.forgettableND_m476A {D : DeclCtx} {Δ : TyVarCtx} (hD : D.We
       intro hnd Γ Α inside hw hf
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
-      exact ih (fun h => hnd (List.mem_cons_of_mem _ h)) (Ty.WellFormed.mutLoan_iff.mp hw).1
+      exact ih (fun h => hnd (List.mem_cons_of_mem _ h)) (BC.Ty.WellFormed.mutLoan_iff.mp hw).1
         hh.2.1
   | shrLoan _ ih =>
       intro hnd Γ Α inside hw hf
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
-      exact ih (fun h => hnd (List.mem_cons_of_mem _ h)) (Ty.WellFormed.shrLoan_iff.mp hw).1
+      exact ih (fun h => hnd (List.mem_cons_of_mem _ h)) (BC.Ty.WellFormed.shrLoan_iff.mp hw).1
         hh.2.1
   | ite0 _ ih =>
       intro hnd Γ Α inside hw hf
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
       exact ih (fun h => hnd (List.mem_cons_of_mem _ h))
-        (Ty.WellFormed.ifThenElse_iff.mp hw).2.1 hh.1
+        (BC.Ty.WellFormed.ifThenElse_iff.mp hw).2.1 hh.1
   | ite1 _ ih =>
       intro hnd Γ Α inside hw hf
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
       exact ih (fun h => hnd (List.mem_cons_of_mem _ h))
-        (Ty.WellFormed.ifThenElse_iff.mp hw).2.2 hh.2
+        (BC.Ty.WellFormed.ifThenElse_iff.mp hw).2.2 hh.2
+  | variants hl hk _ ih =>
+      intro hnd Γ Α inside hw hf
+      have hh := hf.forgetHead hD hw
+      simp only [ForgetHead] at hh
+      obtain ⟨hkl, e₀⟩ := List.getElem?_eq_some_iff.mp hk
+      have hw₀ := (BC.Ty.WellFormed.variants_inv hw).2 _ _ hl _ hkl
+      rw [e₀] at hw₀
+      exact ih (fun h => hnd (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h))) hw₀
+        (hh _ (Variants.lookup_mem hl) _ (List.mem_of_getElem? hk))
 
 /-- A box type is forgettable outside an indirection at every index once it is at one
     (round m476A, WRAP-BOX: its content is forgettable inside, where the index is inert). -/
@@ -510,6 +542,12 @@ theorem Value.SLPathFP.firstDeref_m476A {N : Value} {R : PathElems} {P : BC.Path
       · exact .inl (by simpa using hnd)
       · exact .inr ⟨.field i :: Rb, Rr, .field i :: Pb, Pr, d, rfl, rfl, by simpa using hnd,
           .adt hget hs, Read.cons_iff.mpr ⟨v, by simp [Value.childAt, hget], hr⟩, hd⟩
+  | @variants T n τs vs V i v P P' hn hget _ ih =>
+      rcases ih with hnd | ⟨Rb, Rr, Pb, Pr, d, rfl, rfl, hnd, hs, hr, hd⟩
+      · exact .inl (by simpa using hnd)
+      · exact .inr ⟨.field i :: Rb, Rr, .field n :: .field i :: Pb, Pr, d, rfl, rfl,
+          by simpa using hnd, .variants hn hget hs,
+          Read.cons_iff.mpr ⟨v, by simp [Value.childAt, hget], hr⟩, hd⟩
   | @fakeMutLoan α v P P' _ ih =>
       rcases ih with hnd | ⟨Rb, Rr, Pb, Pr, d, rfl, rfl, hnd, hs, hr, hd⟩
       · exact .inl (by simpa using hnd)
@@ -748,6 +786,11 @@ noncomputable def Value.alphaAtV_m476A (Γ : BC.LftCtx) : BC.LftSet → Value �
       match vs[i]? with
       | some v => Value.alphaAtV_m476A Γ Α v P
       | none => Α
+  /- round m639A: a field of a set-of-variants value (as `Value.alphaAt`) -/
+  | Α, .variants _ _ _ vs _, .field i :: P =>
+      match vs[i]? with
+      | some v => Value.alphaAtV_m476A Γ Α v P
+      | none => Α
   | Α, _, _ => Α
 
 /-- **The BC view of a write along a loan-spine path is below the old view** (round m476A;
@@ -759,12 +802,12 @@ noncomputable def Value.alphaAtV_m476A (Γ : BC.LftCtx) : BC.LftSet → Value �
     index lifts to the root. -/
 theorem Value.SLPathFP.toBC_subV_m476A {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {c : Value} {R : PathElems} {R' : BC.PathElems} (h : c.SLPathFP R R') :
-    ∀ {old new c' : Value} {Α : BC.LftSet}, Read c R old →
+    ∀ {old new c' : Value} {Α : BC.LftSet}, c.toBC.WellFormed D Δ → Read c R old →
       Write c R new c' → BC.Subtype D Δ Γ (Value.alphaAtV_m476A Γ Α c R) new.toBC old.toBC →
       BC.Subtype D Δ Γ Α c'.toBC c.toBC := by
   induction h with
   | nil =>
-      intro old new out Α hr hw hs
+      intro old new out Α _ hr hw hs
       cases Read.det hr (.base rfl rfl)
       cases hw with
       | base _ ho =>
@@ -772,33 +815,40 @@ theorem Value.SLPathFP.toBC_subV_m476A {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ :
           simpa only [Value.alphaAtV_m476A] using hs
       | _ => simp_all
   | box _ ih =>
-      intro old new out Α hr hw hs
+      intro old new out Α hwf hr hw hs
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
+      simp only [Value.toBC] at hwf
       cases hw with
       | derefBox hv hp ho hin =>
           cases hv; cases hp; subst ho
           simp only [Value.toBC]
-          exact .box rfl rfl (ih hcr hin (by simpa only [Value.alphaAtV_m476A] using hs))
+          exact .box rfl rfl (ih (BC.Ty.WellFormed.box_iff.mp hwf) hcr hin
+            (by simpa only [Value.alphaAtV_m476A] using hs))
       | _ => simp_all
   | mutBorrow _ ih =>
-      intro old new out Α hr hw hs
+      intro old new out Α hwf hr hw hs
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
+      simp only [Value.toBC] at hwf
       cases hw with
       | derefMutBorrow hv hp ho hin =>
           cases hv; cases hp; subst ho
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl BC.LftLe.refl .refl
-            (ih hcr hin (by simpa only [Value.alphaAtV_m476A] using hs))
+            (ih (BC.Ty.WellFormed.mutBorrow_iff.mp hwf).2.2.1 hcr hin
+              (by simpa only [Value.alphaAtV_m476A] using hs))
       | _ => simp_all
   | @tuple vs i v P P' hget _ ih =>
-      intro old new out Α hr hw hs
+      intro old new out Α hwf hr hw hs
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, hget, Option.some.injEq] at hc
       subst hc
+      simp only [Value.toBC] at hwf
+      have hwv : v.toBC.WellFormed D Δ :=
+        BC.Ty.WellFormed.tuple_iff.mp hwf _ (List.mem_map_of_mem (List.mem_of_getElem? hget))
       cases hw with
       | fieldTuple hvs hg hp ho hin =>
           cases hvs; cases hp; subst ho
@@ -810,15 +860,18 @@ theorem Value.SLPathFP.toBC_subV_m476A {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ :
             simp only [List.getElem_set_self, List.getElem_map]
             have hvj : vs[j] = v := (List.getElem?_eq_some_iff.mp hget).2
             rw [hvj]
-            exact ih hcr hin (by simpa only [Value.alphaAtV_m476A, hget] using hs)
+            exact ih hwv hcr hin (by simpa only [Value.alphaAtV_m476A, hget] using hs)
           · rw [List.getElem_set_ne (Ne.symm hji)]
             exact .refl
       | _ => simp_all
   | @adt T n hdr τs vs ηs ζ φ i v P P' hget _ ih =>
-      intro old new out Α hr hw hs
+      intro old new out Α hwf hr hw hs
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, hget, Option.some.injEq] at hc
       subst hc
+      simp only [Value.toBC] at hwf
+      have hwv : v.toBC.WellFormed D Δ :=
+        (BC.Ty.WellFormed.cons_iff.mp hwf).2.2 _ (List.mem_map_of_mem (List.mem_of_getElem? hget))
       cases hw with
       | fieldAdt hvs hg hp ho hin =>
           cases hvs; cases hp; subst ho
@@ -830,68 +883,133 @@ theorem Value.SLPathFP.toBC_subV_m476A {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ :
             simp only [List.getElem_set_self, List.getElem_map]
             have hvj : vs[j] = v := (List.getElem?_eq_some_iff.mp hget).2
             rw [hvj]
-            exact ih hcr hin (by simpa only [Value.alphaAtV_m476A, hget] using hs)
+            exact ih hwv hcr hin (by simpa only [Value.alphaAtV_m476A, hget] using hs)
           · rw [List.getElem_set_ne (Ne.symm hji)]
             exact .refl
       | _ => simp_all
+  | @variants T n τs vs V i v P P' hnV hget _ ih =>
+      intro old new out Α hwf hr hw hs
+      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt, hget, Option.some.injEq] at hc
+      subst hc
+      simp only [Value.toBC] at hwf
+      obtain ⟨hil, e₀⟩ := List.getElem?_eq_some_iff.mp hget
+      have hl₀ : BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) n =
+          some (vs.map Value.toBC) := BC.Variants.lookup_set_self hnV
+      have hwv : v.toBC.WellFormed D Δ := by
+        have h₀ := (BC.Ty.WellFormed.variants_inv hwf).2 n _ hl₀ i (by simpa using hil)
+        simpa [e₀] using h₀
+      obtain ⟨T_d, hT, hlenτ, hlenV, -⟩ := BC.Ty.WellFormed.variantsDecl_m639 hwf
+      cases hw with
+      | fieldVariants hvs hg hp ho hin =>
+          cases hvs; cases hp; subst ho
+          rw [hget] at hg; cases hg
+          rename_i v'
+          have hrec := ih hwv hcr hin (by simpa only [Value.alphaAtV_m476A, hget] using hs)
+          simp only [Value.toBC]
+          have hlook : ∀ m, BC.Variants.lookup (V.set n (some ((vs.set i v').map Value.toBC))) m =
+              none ↔ BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) m = none := by
+            intro m
+            by_cases hmn : m = n
+            · subst hmn
+              rw [BC.Variants.lookup_set_self hnV, BC.Variants.lookup_set_self hnV]
+              simp
+            · rw [BC.Variants.lookup_set_ne hmn, BC.Variants.lookup_set_ne hmn]
+          have hpair : ∀ m υs υs',
+              BC.Variants.lookup (V.set n (some ((vs.set i v').map Value.toBC))) m = some υs ∧
+                BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) m = some υs' →
+              (m = n ∧ υs = (vs.set i v').map Value.toBC ∧ υs' = vs.map Value.toBC) ∨
+                (m ≠ n ∧ υs = υs') := by
+            intro m υs υs' ⟨h₁, h₂⟩
+            by_cases hmn : m = n
+            · subst hmn
+              rw [BC.Variants.lookup_set_self hnV, Option.some.injEq] at h₁ h₂
+              exact .inl ⟨rfl, h₁.symm, h₂.symm⟩
+            · rw [BC.Variants.lookup_set_ne hmn] at h₁ h₂
+              rw [h₁] at h₂
+              exact .inr ⟨hmn, Option.some.inj h₂⟩
+          refine .variants rfl rfl hT rfl hlenτ.symm (fun j _ => BC.Compat.reflOld rfl)
+            (by simp) (by simpa using hlenV.symm) (fun m hm => ?_) (fun m υs υs' hm => ?_)
+            (fun m υs υs' hm k hk hk' => ?_) rfl (fun m υs' hm => ?_) (fun m υs' hm => ?_)
+          · exact fun h' => hm ((hlook m).mpr h')
+          · rcases hpair m υs υs' hm with ⟨-, rfl, rfl⟩ | ⟨-, rfl⟩
+            · simp
+            · rfl
+          · rcases hpair m υs υs' hm with ⟨-, rfl, rfl⟩ | ⟨-, rfl⟩
+            · by_cases hki : k = i
+              · subst hki
+                simp only [List.getElem_map, List.getElem_set_self]
+                rw [e₀]
+                exact hrec
+              · simp only [List.getElem_map, List.getElem_set_ne (Ne.symm hki)]
+                exact .refl
+            · exact .refl
+          · exact absurd ((hlook m).mp hm.1) (by rw [hm.2]; simp)
+          · exact absurd ((hlook m).mp hm.1) (by rw [hm.2]; simp)
+      | _ => simp_all
   | fakeMutLoan _ ih =>
-      intro old new out Α hr hw hs
+      intro old new out Α hwf hr hw hs
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
+      simp only [Value.toBC] at hwf
       cases hw with
       | fakeMutLoan hv hp ho hin =>
           cases hv; cases hp; subst ho
           simp only [Value.toBC]
-          exact .mutLoan rfl rfl .refl (ih hcr hin
+          exact .mutLoan rfl rfl .refl (ih (BC.Ty.WellFormed.mutLoan_iff.mp hwf).1 hcr hin
             (by simpa only [Value.alphaAtV_m476A] using hs))
       | _ => simp_all
   | shrLoanVis _ ih =>
-      intro old new out Α hr hw hs
+      intro old new out Α hwf hr hw hs
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
+      simp only [Value.toBC] at hwf
       cases hw with
       | shrLoan hv hp ho hin =>
           cases hv; cases hp; subst ho
           simp only [Value.toBC]
-          exact BC.SubtypeM.shrLoanOld rfl rfl .refl (ih hcr hin
+          exact BC.SubtypeM.shrLoanOld rfl rfl .refl (ih (BC.Ty.WellFormed.shrLoan_iff.mp hwf).1 hcr hin
             (by simpa only [Value.alphaAtV_m476A, if_true] using hs))
       | _ => simp_all
   | shrLoanHid _ ih =>
-      intro old new out Α hr hw hs
+      intro old new out Α hwf hr hw hs
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
+      simp only [Value.toBC] at hwf
       cases hw with
       | shrLoan hv hp ho hin =>
           cases hv; cases hp; subst ho
           simp only [Value.toBC]
-          exact ih hcr hin
+          exact ih hwf hcr hin
             (by simpa only [Value.alphaAtV_m476A, Bool.false_eq_true, if_false] using hs)
       | _ => simp_all
   | iteT _ ih =>
-      intro old new out Α hr hw hs
+      intro old new out Α hwf hr hw hs
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
+      simp only [Value.toBC, if_true] at hwf
       cases hw with
       | ifThenElse hv hp ho hin =>
           cases hv; cases hp; subst ho
           simp only [Value.toBC, if_true]
-          exact .ifThenElse rfl rfl (ih hcr hin
+          exact .ifThenElse rfl rfl (ih (BC.Ty.WellFormed.ifThenElse_iff.mp hwf).2.1 hcr hin
             (by simpa only [Value.alphaAtV_m476A] using hs)) .refl
       | _ => simp_all
   | iteF _ ih =>
-      intro old new out Α hr hw hs
+      intro old new out Α hwf hr hw hs
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
+      simp only [Value.toBC, Bool.false_eq_true, if_false] at hwf
       cases hw with
       | ifThenElse hv hp ho hin =>
           cases hv; cases hp; subst ho
           simp only [Value.toBC, Bool.false_eq_true, if_false]
-          exact .ifThenElse rfl rfl .refl (ih hcr hin
+          exact .ifThenElse rfl rfl .refl (ih (BC.Ty.WellFormed.ifThenElse_iff.mp hwf).2.2 hcr hin
             (by simpa only [Value.alphaAtV_m476A] using hs))
       | _ => simp_all
 

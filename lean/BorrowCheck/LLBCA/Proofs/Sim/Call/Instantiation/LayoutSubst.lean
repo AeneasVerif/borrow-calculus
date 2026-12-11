@@ -94,6 +94,16 @@ private theorem Ty.LayoutEquivalent.substArity
       intro σ hσc ha
       simp only [Ty.subst]
       exact .bot rfl rfl (LLBCA.Call.compat_subst_of_closed hD hσc ha hc)
+  | variants hv hw hlenτ ht hV hnone hlenυ hs ih =>
+      subst hv; subst hw
+      intro σ hσc ha
+      obtain ⟨_, _, _, hτs, hVa⟩ := ha
+      rw [Ty.subst_variants, Ty.subst_variants]
+      exact Ty.LayoutEquivalent.variants_map (Ty.subst σ) hlenτ
+        (fun i hi => LLBCA.Call.compat_subst_of_closed hD hσc (Tys.ArityOk.get hτs i hi) (ht i hi))
+        hV hnone hlenυ
+        (fun n υs υs' h h' k hk hk' => ih n υs υs' h h' k hk hk' hσc
+          ((Variants.ArityOk_iff.mp hVa υs (Variants.lookup_mem h)).get k hk))
   | ifThenElse hv hw ha hb iha ihb =>
       subst hv; subst hw
       intro σ hσc ha'

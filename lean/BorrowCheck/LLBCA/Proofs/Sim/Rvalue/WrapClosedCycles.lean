@@ -26,7 +26,7 @@ theorem Write.notCycleTarget_of_nonempty {source new out : Value} {S : PathElems
   | activatedResLoan hv hp hout hi | cyclicResLoan hv hp hout hi =>
       subst hout
       trivial
-  | fieldTuple hv hg hp hout hi | fieldAdt hv hg hp hout hi =>
+  | fieldTuple hv hg hp hout hi | fieldAdt hv hg hp hout hi | fieldVariants hv hg hp hout hi =>
       subst hout
       trivial
   | ifThenElse hv hp hout hi =>
@@ -46,6 +46,7 @@ theorem Write.cyclicMutBorrow_source {new : Value} {S : PathElems}
   | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv | activatedResBorrow hv
   | deadMutBorrow hv | deadShrBorrow hv
   | resLoan hv | activatedResLoan hv | cyclicResLoan hv | fieldTuple hv | fieldAdt hv
+      | fieldVariants hv
   | ifThenElse hv => cases hv
 
 theorem Write.cyclicResLoan_source {new : Value} {S : PathElems}
@@ -62,6 +63,7 @@ theorem Write.cyclicResLoan_source {new : Value} {S : PathElems}
   | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv | activatedResBorrow hv
   | deadMutBorrow hv | deadShrBorrow hv
   | resLoan hv | activatedResLoan hv | cyclicMutBorrow hv | fieldTuple hv | fieldAdt hv
+      | fieldVariants hv
   | ifThenElse hv => cases hv
 
 /-- Inserting the `.loan` edge at `cut` preserves a strict prefix ending in `e`. -/

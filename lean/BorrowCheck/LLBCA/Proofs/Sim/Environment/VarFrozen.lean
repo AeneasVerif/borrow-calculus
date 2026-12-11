@@ -112,7 +112,7 @@ private theorem Write.var_cons_inv' {name : String} {payload n out : Value} {R :
   | derefBox hv | derefMutBorrow hv | pinnedMutBorrow hv | cyclicMutBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv | shrLoan hv
   | activatedResBorrow hv | resLoan hv | activatedResLoan hv | cyclicResLoan hv
-  | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
+  | fieldTuple hv | fieldAdt hv | ifThenElse hv | fieldVariants hv => cases hv
 
 /-- **A write anywhere**, possibly under a type variable, keeps `var_frozen` when the written
     value has the variable payloads of the overwritten one and the step it makes inside a frozen

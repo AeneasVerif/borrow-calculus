@@ -70,7 +70,8 @@ theorem CyclicRepr.phiFoldExistsV (hD : D.WellFormed) (hrel : CyclicRepr D Δ K 
   intro Q T n q hdr τs vs ηs ζ hr'
   obtain ⟨r, hr, hrr⟩ := hrel.read_back hr'
   have hinv := hrr.invert_back
-  obtain ⟨q₀, αs₀, cs, ζ₀, φ₀, rfl, -, -, hfl⟩ := hinv
+  obtain ⟨q₀, αs₀, cs, ζ₀, φ₀, rfl, -, -, hfl⟩ | ⟨-, -, -, -, -, -, -, -, hφ⟩ := hinv
+  case inr => cases hφ
   cases q with
   | false =>
       obtain ⟨-, hφ⟩ := hfl rfl
@@ -147,7 +148,8 @@ theorem CyclicRepr.fold_back (hrel : CyclicRepr D Δ K v v')
     ∃ cs, Read v Q (.adt T n false αs τs cs ηs ζ φ) ∧ CyclicReprList D Δ K cs ds := by
   obtain ⟨r, hr, hrr⟩ := hrel.read_back h
   have hinv := hrr.invert_back
-  obtain ⟨q, αs₀, cs, ζ₀, φ₀, rfl, hq, hl, hfl⟩ := hinv
+  obtain ⟨q, αs₀, cs, ζ₀, φ₀, rfl, hq, hl, hfl⟩ | ⟨-, -, -, hq, -⟩ := hinv
+  case inr => cases hq
   obtain ⟨rfl, rfl⟩ := hfl rfl
   rcases hq with ⟨rfl, rfl⟩ | ⟨-, h₁, -⟩
   · exact ⟨cs, hr, hl⟩

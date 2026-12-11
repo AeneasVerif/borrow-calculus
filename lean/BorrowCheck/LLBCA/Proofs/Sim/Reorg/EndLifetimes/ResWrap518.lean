@@ -41,6 +41,12 @@ theorem Value.LoanSpineAlong.cons_m518B {act : Bool} {v c : Value} {e : PathElem
           simp only [Value.childAt] at hc
           exact ⟨c, hc, h'⟩
       | _ => exact h.elim
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          exact ⟨c, hc, h'⟩
+      | _ => exact h.elim
   | box w =>
       cases e with
       | deref =>
@@ -446,7 +452,7 @@ theorem Env.s1Cand_m518B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     obtain ⟨N₁, hN₁, hN₁M⟩ := hrM.split
     cases Read.det hN₁ hrN
     exact hN₁M
-  rcases Value.LoanSpineAlong.splitRes_m515I R₂ N hlsN with ⟨P₂, hs⟩ |
+  rcases Value.LoanSpineAlong.splitRes_m515I R₂ N hlsN hnwfN.variantsGuarded_m638 with ⟨P₂, hs⟩ |
     ⟨Rr, Rrest, Pr, ℓ', a₀, a, σ_p, v_c, vis, b₀, b, σ_f, σs, rfl, hsr, hru, -⟩
   · exact absurd ⟨R₂, [], P₂, ℓ, α₀, α, τ_p_0, τ_p, w, by simp, hs, hrNM⟩ hno
   · rcases hsr.firstDeref_m476A with hnd | ⟨Rb, Rr', Pb, Pr', d, rfl, -, hnd, hsb, hrb, hdk⟩

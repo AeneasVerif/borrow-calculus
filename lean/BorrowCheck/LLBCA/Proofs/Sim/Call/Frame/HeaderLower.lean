@@ -84,7 +84,7 @@ theorem Ty.structAt_substDecl_mutBorrow {T_d : TypeDecl} {L L' : List (Option Lf
               obtain ⟨β', P', C', h', hβ⟩ := ih τ₀ h₀
               exact ⟨β', P', C', .cons (by rw [List.getElem?_map, hτ₀]; rfl) h', hβ⟩
       | lit | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | adt | bot | fnPtr
-      | symbolic | ifThenElse =>
+      | symbolic | ifThenElse | variants =>
           simp only [Ty.substDecl] at h
           cases h
 
@@ -315,7 +315,7 @@ theorem Env.readFold_lowerWrite {πf : Path} {T' : String} {n' : Nat} {hdr : Opt
         · exact ⟨v, by rw [List.getElem?_set_ne (Ne.symm hjj)]; exact hj', hvR⟩
     | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
     | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | fieldTuple | ifThenElse => simp_all
+    | cyclicResLoan | fieldTuple | fieldVariants | ifThenElse => simp_all
   · exact ⟨hdr, vs', (EnvWrite.read_disjoint hw ⟨h1, h2⟩).mpr hf, .inl rfl,
       fun j v R hj hvR => ⟨v, hj, hvR⟩⟩
 

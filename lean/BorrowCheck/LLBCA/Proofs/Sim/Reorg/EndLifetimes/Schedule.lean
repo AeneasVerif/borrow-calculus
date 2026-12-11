@@ -143,12 +143,16 @@ private theorem Value.Frozen.hardHeadLive {Γh : BC.LftCtx} {u : Value} (h : u.F
   | cyclicResBorrow => exact Γh.frozenLive h.1
   | lit | var | tuple | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-  | activatedResLoan | activatedResBorrow | box | adt | bot | fnPtr | ifThenElse => trivial
+  | activatedResLoan | activatedResBorrow | box | adt | variants | bot | fnPtr | ifThenElse =>
+      trivial
 
-/-- A typed container whose child `toBC` does not convert is a content container: an unfolded
-    ADT value converts its fields. -/
-private theorem Value.IsTypedContainer.isContentContainer {y c : Value} {e : PathElem}
-    (h : y.IsTypedContainer) (hc : y.childAt e = some c) (hv : y.visibleChildAt e = none) :
+/-- A well-formed typed container whose child `toBC` does not convert is a content container:
+    an unfolded ADT value converts its fields, and a well-formed set of variants has an entry for
+    its actual constructor. -/
+private theorem Value.IsTypedContainer.isContentContainer {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {a : Bool} {y c : Value} {e : PathElem}
+    (h : y.IsTypedContainer) (hw : y.WellFormed D Δ Γ Α a) (hc : y.childAt e = some c)
+    (hv : y.visibleChildAt e = none) :
     y.IsContentContainer := by
   cases y with
   | adt T n cons =>
@@ -159,6 +163,8 @@ private theorem Value.IsTypedContainer.isContentContainer {y c : Value} {e : Pat
           | deref | loan | bot | var | cycle | field | ifThenElse =>
             simp_all [Value.childAt, Value.visibleChildAt]
   | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow => trivial
+  | variants =>
+      exact absurd hw.variants_lt_length_ksb (Nat.not_lt.mpr h)
   | _ => simp [Value.IsTypedContainer] at h
 
 /-- **The residual heads of the outer frames** (Q6). A node `u` with a dying hard head, read in a
@@ -214,7 +220,7 @@ private theorem Env.ReorgInvariant.outerHead_selfref {Δ : TyVarCtx}
         exact absurd (hcf hr hvis hpos) (by simp [Value.isCycleEntry])
     | lit | var | tuple | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | activatedResLoan | activatedResBorrow | box | adt | bot | fnPtr | ifThenElse =>
+    | activatedResLoan | activatedResBorrow | box | adt | variants | bot | fnPtr | ifThenElse =>
         exact absurd trivial hhard
   · cases u with
     | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
@@ -238,7 +244,7 @@ private theorem Env.ReorgInvariant.outerHead_selfref {Δ : TyVarCtx}
               hyc hcR hfree (fun _ _ _ _ _ _ h => by cases h) hhard
             exact absurd hfw (hnf (Q₀ ++ e :: R₁) R₂ w (by simp)
               (hy.append (Read.cons_iff.mpr ⟨c, hyc, hR₁⟩)))
-          · exact absurd (Value.IsTypedContainer.isContentContainer htc hyc hyv) hmc
+          · exact absurd (Value.IsTypedContainer.isContentContainer htc hwfy hyc hyv) hmc
         · cases e with
           | loan => simp [Value.forgetSourceAt] at hfe
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hyc
@@ -259,7 +265,7 @@ private theorem Env.ReorgInvariant.outerHead_selfref {Δ : TyVarCtx}
           | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at hyc
     | lit | var | tuple | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | activatedResLoan | activatedResBorrow | box | adt | bot | fnPtr | ifThenElse =>
+    | activatedResLoan | activatedResBorrow | box | adt | variants | bot | fnPtr | ifThenElse =>
         exact absurd trivial hhard
 
 /-- A strict prefix of `Q ++ [e]` is a prefix of `Q`. -/

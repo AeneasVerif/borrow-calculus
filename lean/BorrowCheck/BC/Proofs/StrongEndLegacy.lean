@@ -15,6 +15,7 @@ module
 
 public import BorrowCheck.BC.StrongReorganization
 public import BorrowCheck.BC.Proofs.EndLifetimesLegacy
+public import BorrowCheck.Tactics.RestrictRec
 
 @[expose] public section
 
@@ -53,8 +54,40 @@ theorem Ty.StrongEndLifetimes.fnPtrLiveOld {Γ Γ' : LftCtx} {τ τ' τ₀ τ'�
   exact .fnPtrLive rfl h1 h2 h3 h4 hlen' (hlen'.symm.trans hlen) h7 h8 h9 h10
     (LftVarConstraint.openBody_eq_map_openFree h11) h12
 
-@[induction_eliminator]
-theorem Ty.StrongEndLifetimes.legacyRec
+/-- The minor premise of `StrongEnd-Variants` in `Ty.StrongEndLifetimes.legacyRec`. -/
+def Ty.StrongEndLifetimes.LegacyMinor.variants
+    (motive : (Γ : LftCtx) → (τ τ' : Ty) → Ty.StrongEndLifetimes D Δ Γ τ τ' → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {τ τ' : Ty} {T : String} {τs τs' : List Ty}
+    {V V' : List (Option (List Ty))} (he : τ = .variants T τs V)
+    (he' : τ' = .variants T τs' V') (hlenτ : τs.length = τs'.length)
+    (hc : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) (hlenV : V.length = V'.length)
+    (hnone : ∀ n, Variants.lookup V n = none ↔ Variants.lookup V' n = none)
+    (hlenυ : ∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+      υs.length = υs'.length)
+    (h : ∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+      ∀ k (hk : k < υs.length) (hk' : k < υs'.length),
+        Ty.StrongEndLifetimes D Δ Γ υs[k] υs'[k]),
+    (∀ n υs υs' (hυs : Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs')
+      k (hk : k < υs.length) (hk' : k < υs'.length),
+      motive Γ υs[k] υs'[k] (h n υs υs' hυs k hk hk')) →
+    motive Γ τ τ' (.variants he he' hlenτ hc hlenV hnone hlenυ h)
+
+/-- The case `StrongEnd-Variants` of `Ty.StrongEndLifetimes.legacyCases`. -/
+def Ty.StrongEndLifetimes.LegacyCase.variants
+    (motive : (Γ : LftCtx) → (τ τ' : Ty) → Ty.StrongEndLifetimes D Δ Γ τ τ' → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {τ τ' : Ty} {T : String} {τs τs' : List Ty}
+    {V V' : List (Option (List Ty))} (he : τ = .variants T τs V)
+    (he' : τ' = .variants T τs' V') (hlenτ : τs.length = τs'.length)
+    (hc : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) (hlenV : V.length = V'.length)
+    (hnone : ∀ n, Variants.lookup V n = none ↔ Variants.lookup V' n = none)
+    (hlenυ : ∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+      υs.length = υs'.length)
+    (h : ∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+      ∀ k (hk : k < υs.length) (hk' : k < υs'.length),
+        Ty.StrongEndLifetimes D Δ Γ υs[k] υs'[k]),
+    motive Γ τ τ' (.variants he he' hlenτ hc hlenV hnone hlenυ h)
+
+theorem Ty.StrongEndLifetimes.legacyRecRaw
     {motive : (Γ : LftCtx) → (τ τ' : Ty) → Ty.StrongEndLifetimes D Δ Γ τ τ' → Prop}
     (lit : ∀ {Γ : LftCtx} {τ τ' : Ty} {l : Literal.Ty} (h0 : τ = .lit l) (h1 : τ' = .lit l),
       motive Γ τ τ' (.lit h0 h1))
@@ -106,6 +139,7 @@ theorem Ty.StrongEndLifetimes.legacyRec
       motive Γ τ τ' (.symbolic h0 h1))
     (ifThenElse : ∀ {Γ : LftCtx} {τ τ' τ₀ τ₁ τ'₀ τ'₁ : Ty} {s : SymbolicId} (h0 : τ = .ifThenElse s τ₀ τ₁) (h1 : τ' = .ifThenElse s τ'₀ τ'₁) (h2 : Ty.StrongEndLifetimes D Δ Γ τ₀ τ'₀) (h3 : Ty.StrongEndLifetimes D Δ Γ τ₁ τ'₁),
       motive Γ τ₀ τ'₀ h2 → motive Γ τ₁ τ'₁ h3 → motive Γ τ τ' (.ifThenElse h0 h1 h2 h3))
+    (variants : Ty.StrongEndLifetimes.LegacyMinor.variants motive)
     {Γ : LftCtx} {τ τ' : Ty} (h : Ty.StrongEndLifetimes D Δ Γ τ τ') : motive Γ τ τ' h := by
   induction h using Ty.StrongEndLifetimes.rec with
   | lit h0 h1 => exact lit h0 h1
@@ -137,9 +171,18 @@ theorem Ty.StrongEndLifetimes.legacyRec
         (hfree ▸ hC') ihs ih
   | symbolic h0 h1 => exact symbolic h0 h1
   | ifThenElse h0 h1 h2 h3 ih0 ih1 => exact ifThenElse h0 h1 h2 h3 ih0 ih1
+  | variants he he' hlenτ hc hlenV hnone hlenυ h ih =>
+      exact variants he he' hlenτ hc hlenV hnone hlenυ h ih
 
-@[cases_eliminator]
-theorem Ty.StrongEndLifetimes.legacyCases
+/- `Ty.StrongEndLifetimes`, eliminated with its former rules (`Ty.StrongEndLifetimes.legacyRecRaw`,
+with its
+   minor premises spelled out). -/
+derive_unfolded Ty.StrongEndLifetimes.legacyRec from Ty.StrongEndLifetimes.legacyRecRaw
+  unfolding [Ty.StrongEndLifetimes.LegacyMinor]
+
+attribute [induction_eliminator] Ty.StrongEndLifetimes.legacyRec
+
+theorem Ty.StrongEndLifetimes.legacyCasesRaw
     {motive : (Γ : LftCtx) → (τ τ' : Ty) → Ty.StrongEndLifetimes D Δ Γ τ τ' → Prop}
     (lit : ∀ {Γ : LftCtx} {τ τ' : Ty} {l : Literal.Ty} (h0 : τ = .lit l) (h1 : τ' = .lit l),
       motive Γ τ τ' (.lit h0 h1))
@@ -191,6 +234,7 @@ theorem Ty.StrongEndLifetimes.legacyCases
       motive Γ τ τ' (.symbolic h0 h1))
     (ifThenElse : ∀ {Γ : LftCtx} {τ τ' τ₀ τ₁ τ'₀ τ'₁ : Ty} {s : SymbolicId} (h0 : τ = .ifThenElse s τ₀ τ₁) (h1 : τ' = .ifThenElse s τ'₀ τ'₁) (h2 : Ty.StrongEndLifetimes D Δ Γ τ₀ τ'₀) (h3 : Ty.StrongEndLifetimes D Δ Γ τ₁ τ'₁),
       motive Γ τ τ' (.ifThenElse h0 h1 h2 h3))
+    (variants : Ty.StrongEndLifetimes.LegacyCase.variants motive)
     {Γ : LftCtx} {τ τ' : Ty} (h : Ty.StrongEndLifetimes D Δ Γ τ τ') : motive Γ τ τ' h := by
   induction h using Ty.StrongEndLifetimes.legacyRec with
   | lit h0 h1 => exact lit h0 h1
@@ -218,6 +262,16 @@ theorem Ty.StrongEndLifetimes.legacyCases
   | fnPtrLive h0 h1 h2 h3 h4 hlen hlen' h7 h8 h9 h10 h11 h12 => exact fnPtrLive h0 h1 h2 h3 h4 hlen hlen' h7 h8 h9 h10 h11 h12
   | symbolic h0 h1 => exact symbolic h0 h1
   | ifThenElse h0 h1 h2 h3 => exact ifThenElse h0 h1 h2 h3
+  | variants he he' hlenτ hc hlenV hnone hlenυ h =>
+      exact variants he he' hlenτ hc hlenV hnone hlenυ h
+
+/- Case analysis on `Ty.StrongEndLifetimes` with its former rules
+(`Ty.StrongEndLifetimes.legacyCasesRaw`,
+   with its cases spelled out). -/
+derive_unfolded Ty.StrongEndLifetimes.legacyCases from Ty.StrongEndLifetimes.legacyCasesRaw
+  unfolding [Ty.StrongEndLifetimes.LegacyCase]
+
+attribute [cases_eliminator] Ty.StrongEndLifetimes.legacyCases
 
 end BorrowCheck.BC
 

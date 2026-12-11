@@ -107,7 +107,7 @@ theorem EnvWrite.insertBot_back {E E' : Env} {π : Path} {c : Value}
           | base hp _ => cases hp
           | var | derefBox | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan
           | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan
-          | fieldTuple | fieldAdt | ifThenElse => simp_all
+          | fieldTuple | fieldAdt | fieldVariants | ifThenElse => simp_all
 
 /-- The wrap at depth, seen from the binding: a `⊥` inserted over `c` at `Q ++ .field k :: P`. -/
 theorem EnvWrite.wrapAt_insert {E E' : Env} {p : Nat} {Q P : PathElems} {c f' : Value}

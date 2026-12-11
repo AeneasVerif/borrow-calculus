@@ -78,7 +78,8 @@ theorem EnvWrite.insertMat_back_m475B {E E' : Env} {π : Path} {ℓ : LoanId} {�
           | bot hv | var hv | derefBox hv | pinnedMutBorrow hv | cyclicMutBorrow hv
           | deadMutBorrow hv | deadShrBorrow hv
           | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | activatedResBorrow hv | resLoan hv
-          | activatedResLoan hv | cyclicResLoan hv | ifThenElse hv | fieldTuple hv | fieldAdt hv =>
+          | activatedResLoan hv | cyclicResLoan hv | ifThenElse hv | fieldTuple hv | fieldAdt hv
+          | fieldVariants hv =>
               simp_all
 
 /-- Below ActMAT's write, the folded ancestors hiding a lifetime are the source's (none is inside

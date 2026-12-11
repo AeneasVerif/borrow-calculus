@@ -128,7 +128,8 @@ theorem EnvRead.extend_m391A {s : Env} {π : Path} {n v : Value} {S : PathElems}
     site** (the cover node is at or below the write: lowered; beside it: kept). -/
 theorem Env.ForgCov_m388A.carry_m391A {Ξ : BC.LftCtx} {s₁ s₂ : Env} {π_w π : Path}
     {old new : Value} (h : Env.ForgCov_m388A D Δ Ξ s₁ π) (hr : EnvRead s₁ π_w old)
-    (hw : EnvWrite s₁ π_w new s₂) (hlow : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
+    (hw : EnvWrite s₁ π_w new s₂) (hvw : Env.VariantsWf D Δ s₁)
+    (hlow : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
     (hns : ¬ ∃ e T, π.pos = π_w.pos ∧ π.projs = π_w.projs ++ e :: T) :
     Env.ForgCov_m388A D Δ Ξ s₂ π := by
   obtain ⟨Q, R, c, Α, inside, hπ, hc, hf⟩ := h
@@ -155,17 +156,17 @@ theorem Env.ForgCov_m388A.carry_m391A {Ξ : BC.LftCtx} {s₁ s₂ : Env} {π_w �
     · subst h
       exact ⟨Q, R, v, Α, inside, hπ, hv, hf⟩
     · exact ⟨Q, R, v, Α, inside, hπ, hv,
-        BC.Forgettable.of_subtype (hlv D Δ Ξ hlow Α) hf⟩
+        BC.Forgettable.of_subtype (hlv D Δ Ξ hlow (hvw _ _ hc) Α) hf⟩
 
 /-- **A landing cover is kept by a lowering write that is not strictly above the site.** -/
 theorem Env.LCov_m391A.carry {Ξ : BC.LftCtx} {EC : Path → Prop} {s₁ s₂ : Env}
     {π_w π : Path} {old new : Value} (h : Env.LCov_m391A D Δ Ξ EC s₁ π)
-    (hr : EnvRead s₁ π_w old) (hw : EnvWrite s₁ π_w new s₂)
+    (hr : EnvRead s₁ π_w old) (hw : EnvWrite s₁ π_w new s₂) (hvw : Env.VariantsWf D Δ s₁)
     (hlow : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
     (hns : ¬ ∃ e T, π.pos = π_w.pos ∧ π.projs = π_w.projs ++ e :: T) :
     Env.LCov_m391A D Δ Ξ EC s₂ π := by
   rcases h with h | h | h
-  · exact .inl (h.carry_m391A hr hw hlow hns)
+  · exact .inl (h.carry_m391A hr hw hvw hlow hns)
   · exact .inr (.inl (h.carry hw hr hns))
   · exact .inr (.inr h)
 
@@ -222,7 +223,7 @@ theorem Env.PotSite_m391A.back {Ξ : BC.LftCtx} {s₁ s₂ : Env} {π_w π : Pat
     write keeps. -/
 theorem Env.LandInv_m391A.write {Ξ : BC.LftCtx} {R : Nat → Prop} {EC : Path → Prop}
     {s₁ s₂ : Env} {π_w : Path} {old new : Value} (hJ : Env.LandInv_m391A D Δ Ξ R EC s₁)
-    (hr : EnvRead s₁ π_w old) (hw : EnvWrite s₁ π_w new s₂)
+    (hr : EnvRead s₁ π_w old) (hw : EnvWrite s₁ π_w new s₂) (hvw : Env.VariantsWf D Δ s₁)
     (hlow : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
     (hin : ∀ (S : PathElems) (v : Value), R π_w.pos → Read new S v →
       Env.PotSite_m391A Ξ s₂ (π_w ++ S) v → Env.LCov_m391A D Δ Ξ EC s₂ (π_w ++ S)) :
@@ -232,7 +233,7 @@ theorem Env.LandInv_m391A.write {Ξ : BC.LftCtx} {R : Nat → Prop} {EC : Path �
   · obtain ⟨S, rfl⟩ := Path.eq_append_of_isPrefix_m391A hpre
     exact hin S v hR (hw.read_written.below_m391A hrd) hp
   · obtain ⟨x, hx, hpx⟩ := hp.back hr hw hrd hpre
-    exact (hJ π x hR hx hpx).carry hr hw hlow (Path.not_strict_of_not_prefix_m391A hpre)
+    exact (hJ π x hR hx hpx).carry hr hw hvw hlow (Path.not_strict_of_not_prefix_m391A hpre)
 
 /-! ### The written values -/
 
@@ -255,10 +256,10 @@ theorem Env.LandInv_m391A.hin_land {Ξ : BC.LftCtx} {EC : Path → Prop}
     write (the write at the site lowers its own node). -/
 theorem Env.LandInv_m391A.cov_at {Ξ : BC.LftCtx} {R : Nat → Prop} {EC : Path → Prop}
     {s₁ s₂ : Env} {π_w : Path} {old new : Value} (hJ : Env.LandInv_m391A D Δ Ξ R EC s₁)
-    (hr : EnvRead s₁ π_w old) (hw : EnvWrite s₁ π_w new s₂)
+    (hr : EnvRead s₁ π_w old) (hw : EnvWrite s₁ π_w new s₂) (hvw : Env.VariantsWf D Δ s₁)
     (hlow : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC) (hR : R π_w.pos)
     (hp : Env.PotSite_m391A Ξ s₁ π_w old) : Env.LCov_m391A D Δ Ξ EC s₂ π_w :=
-  (hJ π_w old hR hr hp).carry hr hw hlow (Path.not_strict_self_m391A _)
+  (hJ π_w old hR hr hp).carry hr hw hvw hlow (Path.not_strict_self_m391A _)
 
 /-- A view reset: the same head and the same children. -/
 structure Value.Reset_m391A (old new : Value) : Prop where
@@ -337,7 +338,7 @@ theorem Env.Above_m391A.fwd_reset {idf : Value → Option LoanId} {e₀ : PathEl
     with a cover the reset keeps. -/
 theorem Env.LandInv_m391A.hin_reset {Ξ : BC.LftCtx} {R : Nat → Prop} {EC : Path → Prop}
     {s₁ s₂ : Env} {π_w : Path} {old new : Value} (hJ : Env.LandInv_m391A D Δ Ξ R EC s₁)
-    (hr : EnvRead s₁ π_w old) (hw : EnvWrite s₁ π_w new s₂)
+    (hr : EnvRead s₁ π_w old) (hw : EnvWrite s₁ π_w new s₂) (hvw : Env.VariantsWf D Δ s₁)
     (hlow : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC) (hrs : Value.Reset_m391A old new) :
     ∀ (S : PathElems) (v : Value), R π_w.pos → Read new S v →
       Env.PotSite_m391A Ξ s₂ (π_w ++ S) v → Env.LCov_m391A D Δ Ξ EC s₂ (π_w ++ S) := by
@@ -362,7 +363,7 @@ theorem Env.LandInv_m391A.hin_reset {Ξ : BC.LftCtx} {R : Nat → Prop} {EC : Pa
     · obtain ⟨c', hc', h | ⟨-, -, hlv⟩⟩ := hw.read_fwd_m391A hr hc hQ
       · subst h
         exact .inl ⟨Q, R', c', Α, inside, hπ, hc', hf⟩
-      · exact .inl ⟨Q, R', c', Α, inside, hπ, hc', BC.Forgettable.of_subtype (hlv D Δ Ξ hlow Α) hf⟩
+      · exact .inl ⟨Q, R', c', Α, inside, hπ, hc', BC.Forgettable.of_subtype (hlv D Δ Ξ hlow (hvw _ _ hc) Α) hf⟩
   · have hsrc : ∀ y', Value.SameHead_m391A y y' → ∃ c', y'.forgetSourceAt e = some c' :=
       fun y' h => Option.isSome_iff_exists.mp (by rw [h.src e, hyc]; rfl)
     by_cases hQ : π_w.IsPrefix ⟨(π_w ++ S).pos, Q₁⟩
@@ -386,7 +387,7 @@ theorem Value.mutBorrowId_of_cmb_m391A {v : Value} {ℓ : LoanId} (h : v.cmbId_m
   | cyclicMutBorrow => exact h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
-  | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt
+  | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | variants
   | bot | fnPtr | ifThenElse => exact nomatch h
 
 theorem Value.loanId_of_crl_m391A {v : Value} {ℓ : LoanId} (h : v.crlId_m391A = some ℓ) :
@@ -395,7 +396,7 @@ theorem Value.loanId_of_crl_m391A {v : Value} {ℓ : LoanId} (h : v.crlId_m391A 
   | cyclicResLoan => exact h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | pinnedMutBorrow
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | box | adt
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | box | adt | variants
   | bot | fnPtr | ifThenElse => exact nomatch h
 
 /-- A node with no child and no potential head: nothing below it is a potential head. -/
@@ -486,25 +487,25 @@ def Env.ECAt_m391A (Ξ : BC.LftCtx) (EC : Path → Prop) (s : Env) : Prop :=
 
 /-- A view reset across one write. -/
 theorem Env.LandInv_m391A.reset {s t : Env} {π : Path} {old new : Value}
-    (hJ : Env.LandInv_m391A D Δ Ξ R EC s) (hr : EnvRead s π old) (hw : EnvWrite s π new t)
+    (hJ : Env.LandInv_m391A D Δ Ξ R EC s) (hr : EnvRead s π old) (hw : EnvWrite s π new t) (hvw : Env.VariantsWf D Δ s)
     (hlow : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC) (hrs : Value.Reset_m391A old new) :
     Env.LandInv_m391A D Δ Ξ R EC t :=
-  hJ.write hr hw hlow (hJ.hin_reset hr hw hlow hrs)
+  hJ.write hr hw hvw hlow (hJ.hin_reset hr hw hvw hlow hrs)
 
 /-- A leaf write (no child, no potential head) across one write. -/
 theorem Env.LandInv_m391A.leaf {s t : Env} {π : Path} {old new : Value}
-    (hJ : Env.LandInv_m391A D Δ Ξ R EC s) (hr : EnvRead s π old) (hw : EnvWrite s π new t)
+    (hJ : Env.LandInv_m391A D Δ Ξ R EC s) (hr : EnvRead s π old) (hw : EnvWrite s π new t) (hvw : Env.VariantsWf D Δ s)
     (hlow : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC) (hch : ∀ e, new.childAt e = none)
     (hpn : ¬ new.PotHead_m391A Ξ) : Env.LandInv_m391A D Δ Ξ R EC t :=
-  hJ.write hr hw hlow (Env.LandInv_m391A.hin_none (Value.noPot_of_leaf_m391A hch hpn))
+  hJ.write hr hw hvw hlow (Env.LandInv_m391A.hin_none (Value.noPot_of_leaf_m391A hch hpn))
 
 /-- A landing at a potential site across one write. -/
 theorem Env.LandInv_m391A.land (hEC : ∀ (π : Path) (S : PathElems), EC π → EC (π ++ S))
     {s t : Env} {π : Path} {old new : Value}
-    (hJ : Env.LandInv_m391A D Δ Ξ R EC s) (hr : EnvRead s π old) (hw : EnvWrite s π new t)
+    (hJ : Env.LandInv_m391A D Δ Ξ R EC s) (hr : EnvRead s π old) (hw : EnvWrite s π new t) (hvw : Env.VariantsWf D Δ s)
     (hlow : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
     (hp : Env.PotSite_m391A Ξ s π old) : Env.LandInv_m391A D Δ Ξ R EC t :=
-  hJ.write hr hw hlow (Env.LandInv_m391A.hin_land hEC fun hR => hJ.cov_at hr hw hlow hR hp)
+  hJ.write hr hw hvw hlow (Env.LandInv_m391A.hin_land hEC fun hR => hJ.cov_at hr hw hvw hlow hR hp)
 
 /-- A cyclic mutable loan whose cyclic borrow is beside it, at a well-formed state: no cyclic
     mutable borrow of its identifier lies above it (the borrow is unique). -/
@@ -600,7 +601,7 @@ theorem Value.sameHead_erase_m391A (v : Value) : Value.SameHead_m391A v v.eraseC
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
-  | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
+  | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | variants | fnPtr | ifThenElse =>
       simp only [Value.eraseCyclicSets]
       exact ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩
@@ -674,7 +675,7 @@ theorem Env.LandInv_m391A.conv
     {s t : Env} {π_w : Path} {ob new core v_c v'_c ol nl : Value}
     {W P_l : PathElems} {e_o e_n : PathElem}
     (hJ : Env.LandInv_m391A D Δ Ξ R EC s) (hECs : Env.ECAt_m391A Ξ EC s)
-    (hr : EnvRead s π_w ob) (hw : EnvWrite s π_w new t)
+    (hr : EnvRead s π_w ob) (hw : EnvWrite s π_w new t) (hvw : Env.VariantsWf D Δ s)
     (hlow : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC ob.toBC)
     (hoc : ob.childAt e_o = some v_c) (hnc : ¬ ob.CoverNode_m380A Ξ)
     (hocmb : ob.cmbId_m391A = none) (hocrl : ob.crlId_m391A = none)
@@ -705,8 +706,9 @@ theorem Env.LandInv_m391A.conv
     obtain ⟨y', hy', h | ⟨-, hsh, hlv⟩⟩ := Write.read_fwd_m391A hwi hrl hy hn
     · subst h
       exact ⟨y', hy', .refl _, fun _ => .reflOld rfl⟩
-    · exact ⟨y', hy', hsh, hlv D Δ Ξ hlowl⟩
-  refine hJ.write hr hw hlow ?_
+    · exact ⟨y', hy', hsh, hlv D Δ Ξ hlowl
+        (((hvw _ _ hr).child hoc).read hy)⟩
+  refine hJ.write hr hw hvw hlow ?_
   intro S v hR hrd hp
   obtain ⟨X, rfl, hX⟩ := hshape S v hrd hp.1
   by_cases hPX : P_l <+: X
@@ -813,7 +815,7 @@ theorem Env.LandInv_m391A.conv
           rw [hZ]
           simp
         · refine .inl ⟨Q, Z ++ W ++ e_n :: X, c', Α, inside, ?_, hc',
-            BC.Forgettable.of_subtype (hlv D Δ Ξ hlow Α) hf⟩
+            BC.Forgettable.of_subtype (hlv D Δ Ξ hlow (hvw _ _ hc) Α) hf⟩
           change π_w.projs ++ (W ++ e_n :: X) = Q ++ (Z ++ W ++ e_n :: X)
           rw [hZ]
           simp
@@ -956,8 +958,8 @@ theorem Env.LandInv_m391A.mutBorrowCyclic {Ξ : BC.LftCtx} {R : Nat → Prop} {E
     exact hcl
   have hlowl := Value.mutLoanCyclicLow_m391A (D := D) (Δ := Δ) (Ξ := Ξ) (α₀ := α₀)
     (Α_c := Α_c) (vis := vis_l) (ℓ := ℓ) (τ_f := τ_f) (τs := τs) (hsplit.imp (·.2) (·.2))
-  have hle := hwi.subtype_back_le hrl hlowl
-  refine hJ.conv (e_o := .deref) (e_n := .cycle) hECs hb hw (fun _ => ?_) rfl
+  have hle := hwi.subtype_back_le hrl hlowl ((hwf.variantsWf _ _ hb).child (e := .deref) rfl)
+  refine hJ.conv (e_o := .deref) (e_n := .cycle) hECs hb hw hwf.variantsWf (fun _ => ?_) rfl
     (fun h => hα₀.not_live h) rfl rfl
     (fun h => by simp [Value.forgetSourceAt] at h) (.base rfl rfl) rfl Value.cmbShape_m391A hrl hwi
     hlowl (Env.cmlBelow_noPot_m391A hw.read_written)
@@ -987,7 +989,7 @@ theorem Env.LandInv_m391A.pinnedMutBorrowCyclic {Ξ : BC.LftCtx} {R : Nat → Pr
     exact hcl
   have hlowl := Value.mutLoanCyclicLow_m391A (D := D) (Δ := Δ) (Ξ := Ξ) (α₀ := α₀)
     (Α_c := Α_c) (vis := vis_l) (ℓ := ℓ) (τ_f := τ_f) (τs := τs) (hsplit.imp (·.2) (·.2))
-  refine hJ.conv (e_o := .deref) (e_n := .cycle) hECs hb hw (fun _ => ?_) rfl (fun h => h)
+  refine hJ.conv (e_o := .deref) (e_n := .cycle) hECs hb hw hwf.variantsWf (fun _ => ?_) rfl (fun h => h)
     rfl rfl
     (fun h => by simp [Value.forgetSourceAt] at h) (.base rfl rfl) rfl Value.cmbShape_m391A hrl hwi
     hlowl (Env.cmlBelow_noPot_m391A hw.read_written)
@@ -1034,6 +1036,7 @@ theorem Value.crbWrapRead_m391A {Ξ : BC.LftCtx} {b : Bool} {α β : Option Life
 theorem Env.LandInv_m391A.resBorrowCyclic {Ξ : BC.LftCtx} {R : Nat → Prop} {EC : Path → Prop}
     (hEC : ∀ (π : Path) (S : PathElems), EC π → EC (π ++ S)) {s t : Env}
     (hECs : Env.ECAt_m391A Ξ EC s) (hJ : Env.LandInv_m391A D Δ Ξ R EC s)
+    (hvw : Env.VariantsWf D Δ s)
     {π_l : Path} {Pi_b : PathElems} {res_l res_b vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet}
     {α₀ α_b β₀ : Lifetime} {α_l β_b β_l : Option Lifetime}
     {τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b : BC.Ty} {τ_s_l τ_s_b : List BC.Ty} {v_c v'_c : Value}
@@ -1063,14 +1066,14 @@ theorem Env.LandInv_m391A.resBorrowCyclic {Ξ : BC.LftCtx} {R : Nat → Prop} {E
     fun _ => .reflOld Value.resCycBorrowEq_m391A
   have hlow := Value.resCycLoanLow_m391A (res_l := res_l) (vis := vis) (ℓ := ℓ) (Α_c := Α_c)
     (α₀ := α₀) (β₀ := β₀) (α_l := α_l) (β_l := β_l) (τ_p_l := τ_p_l) (τ_f_l := τ_f_l)
-    (τ_s_l := τ_s_l) (hwi.subtype_back_le hrb hlowl)
+    (τ_s_l := τ_s_l) (hwi.subtype_back_le hrb hlowl ((hvw _ _ hl).child (e := .loan) rfl))
   by_cases hβd : BC.LftDead Ξ (some β₀)
-  · exact hJ.land hEC hl hw hlow (.of_noCyc hβd rfl rfl)
+  · exact hJ.land hEC hl hw hvw hlow (.of_noCyc hβd rfl rfl)
   · have hcore_t := hw.read_written.extend_m391A (Value.wrapCore_m391A (b₁ := res_l)
       (b₂ := vis && β_l.isNone) (α := α_l) (β := β_l) (τ_p := τ_p_l) (τ_c := v'_c.toBC)
       (τ_f := latestFuture τ_f_l τ_s_l)
       (core := .cyclicResLoan (vis && β_l.isSome) ℓ Α_c β₀ (β_l.getD β₀) τ_f_l τ_s_l v'_c))
-    refine hJ.conv (e_o := .loan) (e_n := .loan) hECs hl hw hlow rfl
+    refine hJ.conv (e_o := .loan) (e_n := .loan) hECs hl hw hvw hlow rfl
       (fun h => hα₀.not_live h) rfl rfl
       (fun _ => rfl) Value.wrapCore_m391A rfl ?_ hrb hwi hlowl ?_
     · intro S v hr hp
@@ -1123,21 +1126,21 @@ theorem DirectReorgEnd.landInv_m391A (hEC : ∀ (π : Path) (S : PathElems), EC 
       cases v? with
       | none =>
           have hd : BC.LftDead Ξ α := hv.2.1
-          refine hJ.reset hr hw (fun _ => ?_) (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
+          refine hJ.reset hr hw hwf.variantsWf (fun _ => ?_) (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩ fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
       | some _ =>
           have hd : BC.LftDead Ξ α := hv.2.1
-          refine hJ.reset hr hw (fun _ => ?_) (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
+          refine hJ.reset hr hw hwf.variantsWf (fun _ => ?_) (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩ fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
   | pinnedMutBorrowReset hr _ hw =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hr
-      refine hJ.reset hr hw (fun _ => ?_)
+      refine hJ.reset hr hw hwf.variantsWf (fun _ => ?_)
         (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩ fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
@@ -1149,20 +1152,20 @@ theorem DirectReorgEnd.landInv_m391A (hEC : ∀ (π : Path) (S : PathElems), EC 
       cases v? with
       | none =>
           have hd : BC.LftDead Ξ α := hv.1
-          refine hJ.reset hr hw (fun _ => ?_) (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
+          refine hJ.reset hr hw hwf.variantsWf (fun _ => ?_) (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩ fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
           simp only [Value.toBC]
           exact .shrBorrow rfl rfl (.deadLe hd) (.reflOld rfl)
       | some _ =>
           have hd : BC.LftDead Ξ α := hv.1
-          refine hJ.reset hr hw (fun _ => ?_) (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
+          refine hJ.reset hr hw hwf.variantsWf (fun _ => ?_) (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩ fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
           simp only [Value.toBC]
           exact .shrBorrow rfl rfl (.deadLe hd) (.reflOld rfl)
   | shrBorrowKeep hr hd _ hw =>
-      refine hJ.reset hr hw (fun _ => ?_)
+      refine hJ.reset hr hw hwf.variantsWf (fun _ => ?_)
         (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩ fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
@@ -1170,25 +1173,25 @@ theorem DirectReorgEnd.landInv_m391A (hEC : ∀ (π : Path) (S : PathElems), EC 
       exact .shrBorrow rfl rfl (.deadLe hd) (.reflOld rfl)
   | shrBorrowKill hr hd hw =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hr
-      refine hJ.leaf hr hw (fun _ => ?_) (fun e => ?_) (fun h => h)
+      refine hJ.leaf hr hw hwf.variantsWf (fun _ => ?_) (fun e => ?_) (fun h => h)
       · simp only [Value.toBC]
         exact .shrBorrow rfl rfl (.deadLe (hd.leDead hv.1)) (.reflOld rfl)
       · cases e with
         | var | deref | loan | cycle | bot | field | ifThenElse => rfl
   | shrLoan hr _ hw =>
-      exact hJ.reset hr hw Value.shrLoanLow_m391A
+      exact hJ.reset hr hw hwf.variantsWf Value.shrLoanLow_m391A
         (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩ fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
   | mutBorrowKeep hr hd _ hw =>
-      refine hJ.reset hr hw (fun _ => ?_)
+      refine hJ.reset hr hw hwf.variantsWf (fun _ => ?_)
         (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩ fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
   | fakeMutLoan hr _ hw =>
-      refine hJ.reset hr hw (fun _ => ?_)
+      refine hJ.reset hr hw hwf.variantsWf (fun _ => ?_)
         (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩ fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
@@ -1196,24 +1199,24 @@ theorem DirectReorgEnd.landInv_m391A (hEC : ∀ (π : Path) (S : PathElems), EC 
       exact .mutLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
   | cyclicMutBorrowKeep hr hw =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hr
-      refine hJ.reset hr hw (fun _ => ?_)
+      refine hJ.reset hr hw hwf.variantsWf (fun _ => ?_)
         (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩ fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl)
   | cyclicMutLoan hr _ hw =>
-      exact hJ.reset hr hw Value.cyclicMutLoanLow_m391A
+      exact hJ.reset hr hw hwf.variantsWf Value.cyclicMutLoanLow_m391A
         (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩ fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
   | resBorrowKeep hr hd _ hw =>
-      exact hJ.reset hr hw (Value.resBorrowKeepLow_m391A hd)
+      exact hJ.reset hr hw hwf.variantsWf (Value.resBorrowKeepLow_m391A hd)
         (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩ fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
   | cyclicResBorrowKeep hr hd _ hw =>
-      refine hJ.reset hr hw (fun _ => ?_)
+      refine hJ.reset hr hw hwf.variantsWf (fun _ => ?_)
         (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩ fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
@@ -1221,7 +1224,7 @@ theorem DirectReorgEnd.landInv_m391A (hEC : ∀ (π : Path) (S : PathElems), EC 
       exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
   | @activatedResBorrow π α α' β β' τ_p τ_f v_b hr hα hβ hw =>
       subst hα hβ
-      refine hJ.reset hr hw (fun _ => ?_)
+      refine hJ.reset hr hw hwf.variantsWf (fun _ => ?_)
         (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩ fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
@@ -1229,13 +1232,13 @@ theorem DirectReorgEnd.landInv_m391A (hEC : ∀ (π : Path) (S : PathElems), EC 
       exact .resBorrow rfl rfl (BC.LftEq.endLifetime _ α).2 (BC.LftEq.endLifetime _ β).1
         (.reflOld rfl) (.reflOld rfl)
   | resLoanKeep hr hd _ hw =>
-      exact hJ.reset hr hw (Value.resLoanKeepLow_m391A hd)
+      exact hJ.reset hr hw hwf.variantsWf (Value.resLoanKeepLow_m391A hd)
         (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => Value.resLoan_src_m391A e⟩
           fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
   | @activatedResLoan π α α' β β' τ_p τ_c τ_f v_l hr hα hβ hw =>
       subst hα hβ
-      refine hJ.reset hr hw (fun _ => ?_)
+      refine hJ.reset hr hw hwf.variantsWf (fun _ => ?_)
         (reset_rfl_m391A ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩ fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
@@ -1245,72 +1248,77 @@ theorem DirectReorgEnd.landInv_m391A (hEC : ∀ (π : Path) (S : PathElems), EC 
   | enlargeCyclicSets he => exact hJ.cyclicSetsEq (EnlargeCyclicSets.cyclicSetsEq he)
   | mutBorrowKill hb hl hdisj hα₀ hsplit hw₀ _ _ hseq hw₁ =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hb
-      have hJ₁ := hJ.leaf hb hw₀ (fun _ => by
+      have hJ₁ := hJ.leaf hb hw₀ hwf.variantsWf (fun _ => by
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe (hα₀.leDead hv.1)) (.reflOld rfl) (.reflOld rfl))
         (fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (fun h => h)
       have hl₁ := (hw₀.read_disjoint hdisj).mpr hl
-      exact hJ₁.land hEC hl₁ hw₁
+      exact hJ₁.land hEC hl₁ hw₁ (hw₀.variantsWf hwf.variantsWf
+        (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)))
         (Value.giveBackLe_mutLoan_m44 hseq.toBC_latest (hsplit.imp (·.2) (·.2)))
         (.of_noCyc hα₀ rfl rfl)
   | pinnedMutBorrowKill hb hl hdisj hα₀ hsplit hw₀ _ _ hseq hw₁ =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hb
-      have hJ₁ := hJ.leaf hb hw₀ (fun _ => by
+      have hJ₁ := hJ.leaf hb hw₀ hwf.variantsWf (fun _ => by
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl))
         (fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (fun h => h)
       have hl₁ := (hw₀.read_disjoint hdisj).mpr hl
-      exact hJ₁.land hEC hl₁ hw₁
+      exact hJ₁.land hEC hl₁ hw₁ (hw₀.variantsWf hwf.variantsWf
+        (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)))
         (Value.giveBackLe_mutLoan_m44 hseq.toBC_latest (hsplit.imp (·.2) (·.2)))
         (.of_noCyc hα₀ rfl rfl)
   | cyclicMutBorrow hb hl hdisj hw₀ _ _ hseq hw₁ =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hb
-      have hJ₁ := hJ.leaf hb hw₀ (fun _ => by
+      have hJ₁ := hJ.leaf hb hw₀ hwf.variantsWf (fun _ => by
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl))
         (fun e => by cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl) (fun h => h)
       have hl₁ := (hw₀.read_disjoint hdisj).mpr hl
-      refine hJ₁.land hEC hl₁ hw₁ (fun _ => .reflOld (Value.cyclicGiveBackEq_m391A hseq.toBC_latest))
+      refine hJ₁.land hEC hl₁ hw₁ (hw₀.variantsWf hwf.variantsWf
+        (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))) (fun _ => .reflOld (Value.cyclicGiveBackEq_m391A hseq.toBC_latest))
         ⟨trivial, fun ℓ' hℓ ha => ?_, fun _ h => nomatch h⟩
       cases hℓ
       exact Env.cmlNoAbove_m391A hwf hb hdisj
         (ha.back (fun _ _ h => h.cmb) hw₀ hdisj.1)
   | virtualMutLoan hl hα₀ hsplit _ _ hseq hw =>
-      exact hJ.land hEC hl hw
+      exact hJ.land hEC hl hw hwf.variantsWf
         (Value.giveBackLe_virtualMutLoan_m44 hseq.toBC_latest (hsplit.imp (·.2) (·.2)))
         (.of_noCyc hα₀ rfl rfl)
   | cyclicResBorrowMutReturn hl _ hβ₀ _ _ _ _ hseq hβ hv hw =>
       subst hβ hv
-      exact hJ.land hEC hl hw (Value.mutReturnLow_m391A hseq.toBC_latest)
+      exact hJ.land hEC hl hw hwf.variantsWf (Value.mutReturnLow_m391A hseq.toBC_latest)
         (.of_noCyc hβ₀ rfl rfl)
   | resBorrowActivate hl hb hα₀ hdisj _ _ hseq hvb hv'b hβ' hvis' hvl hv'l hv''l hw₀ hw₁ =>
       subst hvb hv'b hβ' hvis' hvl hv'l hv''l
-      have hJ₁ := hJ.write hl hw₀ (fun _ => .reflOld Value.resActLoanEq_m391A) (by
+      have hJ₁ := hJ.write hl hw₀ hwf.variantsWf (fun _ => .reflOld Value.resActLoanEq_m391A) (by
         intro S v hR hrd hp
         obtain ⟨T, -, hT⟩ := Value.wrapRead_m391A hrd hp.1
         cases T with
         | nil =>
             obtain rfl := Read.det hT (.base rfl rfl)
-            exact (hJ.cov_at hl hw₀ (fun _ => .reflOld Value.resActLoanEq_m391A) hR
+            exact (hJ.cov_at hl hw₀ hwf.variantsWf (fun _ => .reflOld Value.resActLoanEq_m391A) hR
               (.of_noCyc hp.1 rfl rfl)).append hEC S
         | cons e T =>
             obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hT
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc)
       have hb₁ := (hw₀.read_disjoint hdisj).mpr hb
-      exact hJ₁.land hEC hb₁ hw₁ (fun _ => .reflOld (Value.resActBorrowEq_m391A hseq.toBC_latest))
+      exact hJ₁.land hEC hb₁ hw₁
+        (hw₀.variantsWf hwf.variantsWf Value.resBorrowActivate_loan_variantsWf)
+        (fun _ => .reflOld (Value.resActBorrowEq_m391A hseq.toBC_latest))
         (.of_noCyc hα₀ rfl rfl)
   | cyclicResBorrow hl hb hdisj _ _ hseq hw₀ hw₁ =>
-      have hJ₁ := hJ.write hl hw₀ (fun _ => .reflOld Value.cycResLoanEq_m391A) (by
+      have hJ₁ := hJ.write hl hw₀ hwf.variantsWf (fun _ => .reflOld Value.cycResLoanEq_m391A) (by
         intro S v hR hrd hp
         cases S with
         | nil =>
             obtain rfl := Read.det hrd (.base rfl rfl)
             rw [Path.append_nil_m391A]
-            exact hJ.cov_at hl hw₀ (fun _ => .reflOld Value.cycResLoanEq_m391A) hR
+            exact hJ.cov_at hl hw₀ hwf.variantsWf (fun _ => .reflOld Value.cycResLoanEq_m391A) hR
               (.of_noCyc hp.1 rfl rfl)
         | cons e T =>
             obtain ⟨c, hc, -⟩ := Read.cons_iff.mp hrd
@@ -1318,7 +1326,8 @@ theorem DirectReorgEnd.landInv_m391A (hEC : ∀ (π : Path) (S : PathElems), EC 
             | var | deref | loan | cycle | bot | field | ifThenElse =>
                 simp [Value.childAt] at hc)
       have hb₁ := (hw₀.read_disjoint hdisj).mpr hb
-      refine hJ₁.land hEC hb₁ hw₁ (fun _ => .reflOld (by simp [Value.toBC, hseq.toBC_latest]))
+      refine hJ₁.land hEC hb₁ hw₁ (hw₀.variantsWf hwf.variantsWf Value.VariantsWf.mutLoan)
+        (fun _ => .reflOld (by simp [Value.toBC, hseq.toBC_latest]))
         ⟨trivial, (fun _ h => nomatch h), fun ℓ' hℓ ha => ?_⟩
       cases hℓ
       exact Env.crbNoAbove_m391A hwf hl hdisj (ha.back (fun _ _ h => h.crl) hw₀ hdisj.1)
@@ -1328,7 +1337,7 @@ theorem DirectReorgEnd.landInv_m391A (hEC : ∀ (π : Path) (S : PathElems), EC 
       exact hJ.pinnedMutBorrowCyclic hwf hΞs hECs hb hl hsplit hwi hw
   | resBorrowCyclic hl hrb hα₀ hvb hv'b hwi hβ' hvis' hvl hv'l hv''l hw =>
       subst hvb hv'b hβ' hvis' hvl hv'l hv''l
-      exact hJ.resBorrowCyclic hEC hECs hl hrb hα₀ hwi hw
+      exact hJ.resBorrowCyclic hEC hECs hwf.variantsWf hl hrb hα₀ hwi hw
 
 end Rules
 
@@ -1341,14 +1350,14 @@ variable {Ξ : BC.LftCtx} {R : Nat → Prop} {EC : Path → Prop}
     writes a dead shared borrow, a leaf, over a shared borrow, lowering its view). -/
 theorem Env.LandInv_m391A.shrEnvEnd {Ω Ω' : Env}
     (hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) → BC.LftLe Ξ α (some α₀))
-    (hs : ShrEnvEnd Ξ Ω Ω') (h : Env.LandInv_m391A D Δ Ξ R EC Ω) :
+    (hs : ShrEnvEnd Ξ Ω Ω') (h : Env.LandInv_m391A D Δ Ξ R EC Ω) (hvw : Env.VariantsWf D Δ Ω) :
     Env.LandInv_m391A D Δ Ξ R EC Ω' := by
   induction hs with
   | refl => exact h
   | @tail b c hprefix hlast ih =>
       cases hlast with
       | kill hr hd hw =>
-          refine ih.leaf hr hw (fun _ => ?_) (fun e => ?_) (fun h => h)
+          refine ih.leaf hr hw (ShrEnvEnd.variantsWf hprefix hvw) (fun _ => ?_) (fun e => ?_) (fun h => h)
           · simp only [Value.toBC]
             exact .shrBorrow rfl rfl
               (.deadLe (hd.leDead (hsb _ _ _ _ _ _ (ShrEnvEnd.shrBorrow_read_back hprefix hr))))
@@ -1402,7 +1411,7 @@ theorem Env.LandSite_m388A.potSite_m391A {Ξ : BC.LftCtx} {s : Env}
       exact Env.crbNoAbove_m391A hwf hl hdisj
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow
   | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResBorrow | resLoan
-  | activatedResLoan | box | adt | bot | fnPtr | ifThenElse => exact h.elim
+  | activatedResLoan | box | adt | variants | bot | fnPtr | ifThenElse => exact h.elim
 
 /-- **DF′ from the landing invariant at the phase start** (round m391A): the invariant is carried
     across the batch and along the run (`Env.LandInv_m391A.shrEnvEnd`,
@@ -1435,9 +1444,10 @@ theorem ReorgEnd.g19Land_of_landInv_m391A {Γ : BC.LftCtx} {Alpha : Finset Lifet
       Env.ECAt_m391A (Env.hctx (Γ.kill Alpha) Ω) (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) x := by
     intro x hx π ⟨Q, P, hπ, hcov, hvis⟩
     obtain ⟨hnodes, -⟩ :=
-      Env.CoverAt_m380A.checked hKΞ hx (Env.CoverAt_m380A.shrEnvEnd hKΞ hsb hbatch hcov)
+      Env.CoverAt_m380A.checked hKΞ hx (Env.CoverAt_m380A.shrEnvEnd hKΞ hsb hbatch hcov
+        hwfΩ.toWellFormed.variantsWf)
     exact ⟨Q, P, hπ, fun P' => ⟨Q, P', rfl, hcov, hvis⟩, hnodes⟩
-  have hJs := ReorgEnd.Checked.landInv_m391A hEC hs hECrun (hJ0.shrEnvEnd hsb hbatch)
+  have hJs := ReorgEnd.Checked.landInv_m391A hEC hs hECrun (hJ0.shrEnvEnd hsb hbatch hwfΩ.toWellFormed.variantsWf)
   rcases hJs π v ⟨hlt, hroot⟩ hrd (hls.potSite_m391A hwfs) with h | h | h
   · exact .inl h
   · exact .inr h
@@ -1465,7 +1475,7 @@ theorem Value.PotHead_m391A.lft {Ξ : BC.LftCtx} {v : Value} (h : v.PotHead_m391
   | cyclicResBorrow => exact nomatch hrb
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow
   | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResBorrow | activatedResLoan
-  | box | adt | bot | fnPtr | ifThenElse => exact h.elim
+  | box | adt | variants | bot | fnPtr | ifThenElse => exact h.elim
 
 /-- **The landing invariant at the phase start** (round m391A): from the closed cycles and a cover
     of the dying nodes of the relevant roots (`hcov`: a node other than a mutable borrow, read along
@@ -1501,7 +1511,7 @@ theorem ReorgEnd.landInv_entry_m391A {Γ : BC.LftCtx} {Alpha : Finset Lifetime} 
         | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutBorrow
         | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
         | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-        | cyclicResLoan | box | adt | bot | fnPtr | ifThenElse => exact nomatch hml
+        | cyclicResLoan | box | adt | variants | bot | fnPtr | ifThenElse => exact nomatch hml
     | none =>
         cases hrb : v.crbId_m391A with
         | some ℓ =>
@@ -1512,7 +1522,7 @@ theorem ReorgEnd.landInv_entry_m391A {Γ : BC.LftCtx} {Alpha : Finset Lifetime} 
             | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutBorrow
             | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
             | deadShrBorrow | resBorrow | activatedResBorrow | cyclicMutLoan | resLoan
-            | activatedResLoan | cyclicResLoan | box | adt | bot | fnPtr | ifThenElse =>
+            | activatedResLoan | cyclicResLoan | box | adt | variants | bot | fnPtr | ifThenElse =>
                 exact nomatch hrb
         | none =>
             have hnmb : ∀ ℓ α₀ α τ_p_0 τ_p w, v ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w := by
@@ -1562,7 +1572,7 @@ theorem Value.NoHardPendingIn.hardInit_live_m391A {Γ : BC.LftCtx} {v : Value}
       exact h
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResBorrow
-  | activatedResLoan | box | adt | bot | fnPtr | ifThenElse =>
+  | activatedResLoan | box | adt | variants | bot | fnPtr | ifThenElse =>
       simp [Value.hardInitLfts] at ha
 
 /-- A hard initial lifetime of a frozen node is frozen. -/
@@ -1603,7 +1613,7 @@ theorem Value.Frozen.hardInit_m391A {Γ : BC.LftCtx} {v : Value} (h : v.Frozen �
       exact h.1
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResBorrow
-  | activatedResLoan | box | adt | bot | fnPtr | ifThenElse =>
+  | activatedResLoan | box | adt | variants | bot | fnPtr | ifThenElse =>
       simp [Value.hardInitLfts] at ha
 
 end BorrowCheck.LLBCA

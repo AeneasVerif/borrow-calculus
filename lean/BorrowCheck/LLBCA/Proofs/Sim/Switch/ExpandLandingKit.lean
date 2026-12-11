@@ -40,10 +40,25 @@ def Ty.walkErase_m19 : Ty → Ty
   | .tuple τs => .tuple (τs.map walkErase_m19)
   | .adt T αs τs => .adt T αs (τs.map walkErase_m19)
   | .cons T n _ υs => .cons T n [] (υs.map walkErase_m19)
+  | .variants T _ V => .variants T [] (V.map fun υs? => match _ : υs? with
+      | none => none
+      | some υs => some (υs.map walkErase_m19))
   | .bot _ => .bot (.tuple [])
   | .fnPtr _ _ _ _ => .fnPtr 0 [] [] (.tuple [])
   | .symbolic s l => .symbolic s l
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s (walkErase_m19 τ₀) (walkErase_m19 τ₁)
+
+/-- The walk image of a set of variants, with the map over the variants written with
+    `Option.map`. -/
+theorem Ty.walkErase_variants_m19 (T : String) (τs : List Ty) (V : List (Option (List Ty))) :
+    Ty.walkErase_m19 (.variants T τs V) =
+      .variants T [] (V.map (Option.map (List.map Ty.walkErase_m19))) := by
+  simp only [Ty.walkErase_m19, Ty.variants.injEq, true_and]
+  congr 1
+  funext υs?
+  cases υs? with
+  | none => rfl
+  | some => rfl
 
 /-- A type argument looked up after a map is the mapped lookup (round m19). -/
 theorem TypeDecl.tyArg_getD_map_m19 (T_d : TypeDecl) (f : Ty → Ty) (hf : ∀ a, f (.var a) = .var a)
@@ -90,6 +105,12 @@ theorem Ty.walkErase_substDecl_congr_m19 (T_d : TypeDecl) (L : List (Option LftV
     (motive_2 := fun fs => ∀ L : List (Option LftVar),
       (fs.map (Ty.substDecl T_d L τs)).map Ty.walkErase_m19 =
         (fs.map (Ty.substDecl T_d L τs')).map Ty.walkErase_m19)
+    (motive_3 := fun V => ∀ fs, some fs ∈ V → ∀ L : List (Option LftVar),
+      (fs.map (Ty.substDecl T_d L τs)).map Ty.walkErase_m19 =
+        (fs.map (Ty.substDecl T_d L τs')).map Ty.walkErase_m19)
+    (motive_4 := fun fs? => ∀ fs, fs? = some fs → ∀ L : List (Option LftVar),
+      (fs.map (Ty.substDecl T_d L τs)).map Ty.walkErase_m19 =
+        (fs.map (Ty.substDecl T_d L τs')).map Ty.walkErase_m19)
     (t := f)
   case lit | symbolic => intros; simp only [Ty.substDecl]
   case var =>
@@ -129,10 +150,26 @@ theorem Ty.walkErase_substDecl_congr_m19 (T_d : TypeDecl) (L : List (Option LftV
   case ifThenElse =>
     intro s v w ihv ihw L
     simp only [Ty.substDecl, Ty.walkErase_m19, ihv, ihw]
+  case variants =>
+    intro T vs V _ ihV L
+    rw [Ty.substDecl_variants, Ty.substDecl_variants, Ty.walkErase_variants_m19,
+      Ty.walkErase_variants_m19, Variants.map_optMap_map, Variants.map_optMap_map]
+    congr 1
+    apply Variants.map_optMap_congr
+    intro ws hws
+    simpa only [List.map_map] using ihV ws hws L
   case nil => intro L; rfl
   case cons =>
     intro v vs ih ihs L
     simp only [List.map_cons, ih, ihs]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- **Simplifying an instantiation of a declared type is instantiating at the simplified
     arguments, up to the walk image** (round m19): a declared field type carries no symbolic
@@ -150,6 +187,14 @@ theorem Ty.walkErase_expand_substDecl_m19 (s : SymbolicId) (c : Bool) (T_d : Typ
       ((f.substDecl T_d L τs).expandFn s c).walkErase_m19 =
         (f.substDecl T_d L (τs.map (Ty.expandFn s c))).walkErase_m19)
     (motive_2 := fun fs => (∀ f ∈ fs, f.symbolicIds = ∅) → ∀ L : List (Option LftVar),
+      ((fs.map (Ty.substDecl T_d L τs)).map (Ty.expandFn s c)).map Ty.walkErase_m19 =
+        (fs.map (Ty.substDecl T_d L (τs.map (Ty.expandFn s c)))).map Ty.walkErase_m19)
+    (motive_3 := fun V => ∀ fs, some fs ∈ V → (∀ f ∈ fs, f.symbolicIds = ∅) →
+      ∀ L : List (Option LftVar),
+      ((fs.map (Ty.substDecl T_d L τs)).map (Ty.expandFn s c)).map Ty.walkErase_m19 =
+        (fs.map (Ty.substDecl T_d L (τs.map (Ty.expandFn s c)))).map Ty.walkErase_m19)
+    (motive_4 := fun fs? => ∀ fs, fs? = some fs → (∀ f ∈ fs, f.symbolicIds = ∅) →
+      ∀ L : List (Option LftVar),
       ((fs.map (Ty.substDecl T_d L τs)).map (Ty.expandFn s c)).map Ty.walkErase_m19 =
         (fs.map (Ty.substDecl T_d L (τs.map (Ty.expandFn s c)))).map Ty.walkErase_m19)
     (t := f)
@@ -204,11 +249,35 @@ theorem Ty.walkErase_expand_substDecl_m19 (s : SymbolicId) (c : Bool) (T_d : Typ
   case ifThenElse =>
     intro s' v w _ _ hf
     simp [Ty.symbolicIds] at hf
+  case variants =>
+    intro T vs V _ ihV hf L
+    have hfV : ∀ ws, some ws ∈ V → ∀ f ∈ ws, f.symbolicIds = ∅ := by
+      intro ws hws f hfw
+      refine Finset.eq_empty_of_forall_notMem fun x hx => ?_
+      have hmem : x ∈ (Ty.variants T vs V).symbolicIds :=
+        Ty.mem_symbolicIds_variants.mpr ⟨ws, hws, f, hfw, hx⟩
+      rw [hf] at hmem
+      simp at hmem
+    rw [Ty.substDecl_variants, Ty.expandFn_variants, Ty.substDecl_variants,
+      Ty.walkErase_variants_m19, Ty.walkErase_variants_m19]
+    simp only [Variants.map_optMap_map]
+    congr 1
+    apply Variants.map_optMap_congr
+    intro ws hws
+    simpa only [List.map_map] using ihV ws hws (hfV ws hws) L
   case nil => intros; rfl
   case cons =>
     intro v vs ih ihs hf L
     simp only [List.map_cons, ih (hf v List.mem_cons_self) L,
       ihs (fun f hf' => hf f (List.mem_cons_of_mem v hf')) L]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- The fields of a constructor of a consistent declaration carry no symbolic identifier
     (round m19). -/
@@ -250,6 +319,13 @@ theorem BC.TypeDecl.fieldTypesExists_walkErase_m19 (T_d : BC.TypeDecl) (n : Nat)
   rw [List.getElem?_map] at hk ⊢
   obtain ⟨f, hf, rfl⟩ := Option.map_eq_some_iff.mp hk
   exact ⟨_, by rw [hf]; rfl, BC.Ty.walkErase_substDecl_congr_m19 _ _ h f⟩
+
+/-- The declared field types are the field types without existential instances. -/
+theorem Value.fieldTypes_getElem?_nil_m637S (T_d : BC.TypeDecl) (n : Nat)
+    (αs : List (Option Lifetime)) (τs : List BC.Ty) (k : Nat) :
+    (T_d.fieldTypes n αs τs)[k]? = (T_d.fieldTypesExists n αs τs [])[k]? := by
+  rw [show ([] : List (Option Lifetime)) = List.replicate 0 none from rfl,
+    BC.TypeDecl.fieldTypesExists_replicate_none]
 
 /-- **A walk only reads the walk image of its type** (round m19). -/
 theorem Value.StructAtD.walkErase_m19 {lt : Bool} {v : Value} {τ u : BC.Ty} {P : PathElems}
@@ -399,6 +475,53 @@ theorem Value.StructAtD.walkErase_m19 {lt : Bool} {v : Value} {τ u : BC.Ty} {P 
           obtain ⟨u', hu', he'⟩ := ih he
           exact ⟨u', .cons hwk hυ' hu', he'⟩
       | _ => simp [BC.Ty.walkErase_m19] at hτ
+  | variants hltV hnV hwk hυ _ ih =>
+      intro τ' hτ
+      cases τ' with
+      | variants T' τs'' V' =>
+          rw [BC.Ty.walkErase_variants_m19, BC.Ty.walkErase_variants_m19,
+            BC.Ty.variants.injEq] at hτ
+          obtain ⟨rfl, -, hV⟩ := hτ
+          obtain ⟨υs', hnV', hυs⟩ := BC.Variants.lookup_of_map_optMap_eq hV hnV
+          obtain ⟨υ', hυ', he⟩ := List.getElem?_of_map_eq_m19 hυs hυ
+          obtain ⟨u', hu', he'⟩ := ih he
+          exact ⟨u', .variants hltV hnV' hwk hυ' hu', he'⟩
+      | _ => simp [BC.Ty.walkErase_m19] at hτ
+  | vField hltV hwk hυ _ ih =>
+      intro τ' hτ
+      cases hυ with
+      | variants hnV hυk =>
+          cases τ' with
+          | variants T' τs'' V' =>
+              rw [BC.Ty.walkErase_variants_m19, BC.Ty.walkErase_variants_m19,
+                BC.Ty.variants.injEq] at hτ
+              obtain ⟨rfl, -, hV⟩ := hτ
+              obtain ⟨υs', hnV', hυs⟩ := BC.Variants.lookup_of_map_optMap_eq hV hnV
+              obtain ⟨υ', hυ', he⟩ := List.getElem?_of_map_eq_m19 hυs hυk
+              obtain ⟨u', hu', he'⟩ := ih he
+              exact ⟨u', .vField hltV hwk (.variants hnV' hυ') hu', he'⟩
+          | _ => simp [BC.Ty.walkErase_m19] at hτ
+      | cons hυk =>
+          cases τ' with
+          | cons T' n' τs'' υs' =>
+              simp only [BC.Ty.walkErase_m19, BC.Ty.cons.injEq] at hτ
+              obtain ⟨rfl, rfl, -, hυs⟩ := hτ
+              obtain ⟨υ', hυ', he⟩ := List.getElem?_of_map_eq_m19 hυs hυk
+              obtain ⟨u', hu', he'⟩ := ih he
+              exact ⟨u', .vField hltV hwk (.cons hυ') hu', he'⟩
+          | _ => simp [BC.Ty.walkErase_m19] at hτ
+      | @adt T_d αsT τsT _ hT hτk =>
+          cases τ' with
+          | adt T' αs' τsT' =>
+              simp only [BC.Ty.walkErase_m19, BC.Ty.adt.injEq] at hτ
+              obtain ⟨rfl, rfl, hτs⟩ := hτ
+              rw [Value.fieldTypes_getElem?_nil_m637S] at hτk
+              obtain ⟨τk', hτk', he⟩ :=
+                BC.TypeDecl.fieldTypesExists_walkErase_m19 T_d _ αsT _ hτs hτk
+              rw [← Value.fieldTypes_getElem?_nil_m637S] at hτk'
+              obtain ⟨u', hu', he'⟩ := ih he
+              exact ⟨u', .vField hltV hwk (.adt hT hτk') hu', he'⟩
+          | _ => simp [BC.Ty.walkErase_m19] at hτ
   | @adt T n c h τs' vs ηs ζ φ T_d αsT τsT k w τ u P hT hwk hτk _ ih =>
       intro τ' hτ
       cases τ' with
@@ -448,7 +571,7 @@ theorem Value.holdsLiveRes_expandFn_m19 (s : SymbolicId) (c : Bool) :
   | .lit .. | .var .. | .tuple .. | .mutLoan .. | .mutBorrow .. | .cyclicMutLoan ..
   | .cyclicMutBorrow .. | .pinnedMutBorrow .. | .virtualMutLoan .. | .shrBorrow ..
   | .resBorrow .. | .activatedResBorrow .. | .cyclicResBorrow .. | .activatedResLoan ..
-  | .cyclicResLoan .. | .box .. | .adt .. | .fnPtr .. => by
+  | .cyclicResLoan .. | .box .. | .adt .. | .variants .. | .fnPtr .. => by
       simp [Value.expandFn, Value.HoldsLiveRes]
 
 /-- Away from a guard, simplification keeps being a live reservation (round m19). -/
@@ -477,7 +600,7 @@ theorem Value.isLiveRes_expandFn_m19 {s : SymbolicId} {c : Bool} {v : Value}
       | some => simp [Value.expandFn, Value.IsLiveRes]
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
-  | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | fnPtr =>
+  | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | variants | fnPtr =>
       simp [Value.expandFn, Value.IsLiveRes]
 
 /-- A node with a child is no guard when the child is not reached by `.ifThenElse` (round m19). -/
@@ -635,6 +758,59 @@ theorem Value.StructAtD.expandFn_m19 (hD : D.WellFormed) {s : SymbolicId} {c : B
       rw [Value.trProjs_cons_of_ne (Value.not_guard_of_childAt_m19 hc (by simp)) hc]
       simp only [Value.expandFn, BC.Ty.expandFn]
       exact .cons (by rw [List.getElem?_map, hwk]; rfl) (by rw [List.getElem?_map, hυ]; rfl) hu'
+  | @variants T n cn hd τs' vs ηs ζ φ τs Vv υs k w υ u P hltV hnV hwk hυ _ ih =>
+      intro hg
+      have hc : (Value.adt T n cn hd τs' vs ηs ζ φ).childAt (.field k) = some w := by
+        simpa [Value.childAt] using hwk
+      obtain ⟨u', hu', hbu⟩ := ih (hg.child hc)
+      refine ⟨u', ?_, hbu⟩
+      rw [Value.trProjs_cons_of_ne (Value.not_guard_of_childAt_m19 hc (by simp)) hc]
+      rw [BC.Ty.expandFn_variants]
+      simp only [Value.expandFn]
+      exact .variants hltV (by rw [BC.Variants.lookup_map_optMap, hnV]; rfl)
+        (by rw [List.getElem?_map, hwk]; rfl) (by rw [List.getElem?_map, hυ]; rfl) hu'
+  | @vField T n τsF vs VF τF k w υ u P hltV hwk hυ _ ih =>
+      intro hg
+      have hc : (Value.variants T n τsF vs VF).childAt (.field k) = some w := by
+        simpa [Value.childAt] using hwk
+      obtain ⟨u', hu', hbu⟩ := ih (hg.child hc)
+      have hwk' : (vs.map (Value.expandFn s c))[k]? = some (w.expandFn s c) := by
+        rw [List.getElem?_map, hwk]; rfl
+      rw [Value.trProjs_cons_of_ne (Value.not_guard_of_childAt_m19 hc (by simp)) hc]
+      cases hυ with
+      | variants hnV hυk =>
+          refine ⟨u', ?_, hbu⟩
+          rw [BC.Ty.expandFn_variants]
+          simp only [Value.expandFn]
+          exact .vField hltV hwk' (.variants (by rw [BC.Variants.lookup_map_optMap, hnV]; rfl)
+            (by rw [List.getElem?_map, hυk]; rfl)) hu'
+      | cons hυk =>
+          refine ⟨u', ?_, hbu⟩
+          simp only [Value.expandFn, BC.Ty.expandFn]
+          exact .vField hltV hwk' (.cons (by rw [List.getElem?_map, hυk]; rfl)) hu'
+      | @adt T_d αsT τsT _ hT hτk =>
+          have hcons : T_d.Consistent := by
+            obtain ⟨hc', -⟩ := hD.1 T_d hT.mem
+            exact hc'
+          rw [Value.fieldTypes_getElem?_nil_m637S, BC.TypeDecl.fieldTypesExists_eq_substDecl,
+            List.getElem?_map] at hτk
+          obtain ⟨f, hf, rfl⟩ := Option.map_eq_some_iff.mp hτk
+          have hfs : f.symbolicIds = ∅ :=
+            BC.TypeDecl.ctor_symbolicIds_m19 hcons n f (List.mem_of_getElem? hf)
+          have he := BC.Ty.walkErase_expand_substDecl_m19 s c (T_d.ctorBinders n) τsT f hfs
+            (((T_d.lifetimes.mapIdx (fun i _ => (αsT[i]?).getD none) ++ []).map
+              BC.LftVar.ofOpt))
+          obtain ⟨u'', hu'', he''⟩ := hu'.walkErase_m19 he.symm
+          refine ⟨u'', ?_, fun A hA => ?_⟩
+          · simp only [Value.expandFn, BC.Ty.expandFn]
+            refine .vField hltV hwk' (.adt hT ?_) hu''
+            rw [Value.fieldTypes_getElem?_nil_m637S, BC.TypeDecl.fieldTypesExists_eq_substDecl,
+              List.getElem?_map, hf]
+            rfl
+          · obtain ⟨A', rfl⟩ := hbu A hA
+            cases u'' with
+            | bot B => exact ⟨B, rfl⟩
+            | _ => simp [BC.Ty.walkErase_m19] at he''
   | @adt T n cn hd τs' vs ηs ζ φ T_d αsT τsT k w τ u P hT hwk hτk _ ih =>
       intro hg
       have hc : (Value.adt T n cn hd τs' vs ηs ζ φ).childAt (.field k) = some w := by
@@ -690,7 +866,7 @@ theorem Value.foldedSpineAlong_single_expand_iff_m19 {s : SymbolicId} {c : Bool}
               simp [Value.expandFn, Value.FoldedSpineAlong]
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
-  | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | fnPtr =>
+  | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | variants | fnPtr =>
       cases e with
       | deref | loan | bot | var | cycle | field _ | ifThenElse =>
           simp [Value.expandFn, Value.FoldedSpineAlong]

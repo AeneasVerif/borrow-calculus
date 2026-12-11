@@ -180,7 +180,7 @@ theorem Value.activatedContent_childAt {v c : Value} (h : v.activatedContent = s
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | box | adt | bot | fnPtr | ifThenElse =>
+    | cyclicResLoan | box | adt | variants | bot | fnPtr | ifThenElse =>
     simp_all [Value.activatedContent, Value.childAt, Value.forgetSourceAt]
 
 theorem Value.plainWrapped_childAt {v c : Value} (h : v.plainWrapped = some c) :
@@ -189,7 +189,7 @@ theorem Value.plainWrapped_childAt {v c : Value} (h : v.plainWrapped = some c) :
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | box | adt | bot | fnPtr | ifThenElse =>
+    | cyclicResLoan | box | adt | variants | bot | fnPtr | ifThenElse =>
     simp_all [Value.plainWrapped, Value.childAt, Value.forgetSourceAt]
 
 /-- An unchanged post-state node is read, in the pre-state, at the pre-state path. -/
@@ -418,6 +418,16 @@ theorem Value.forgettable_child_any {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
               exact .inl (Value.IsContentContainer.forgettable_child hD
                 (by simp [Value.IsContentContainer]) hwf hah (e := .field f)
                 (by simpa [Value.childAt] using hc) hf)
+  | variants =>
+      cases e with
+      | deref | loan | bot | var | cycle | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | field =>
+          simp only [Value.childAt] at hc
+          have hn := hwf.variants_lt_length_ksb
+          simp only [Value.toBC, BC.ForgetHead] at hh
+          exact .inl ⟨_, _, hh _ (List.mem_of_getElem? (List.getElem?_set_self hn)) _
+            (List.mem_map_of_mem (List.mem_of_getElem? hc))⟩
   | bot =>
       cases e with
       | deref | loan | var | cycle | field | ifThenElse =>
@@ -454,7 +464,7 @@ theorem Value.eq_resLoan_of_hard_child {x c : Value} {e : PathElem} {a : Lifetim
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
-    | adt | bot | fnPtr | ifThenElse =>
+    | adt | variants | bot | fnPtr | ifThenElse =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
           simp_all [Value.childAt, Value.hardInitLfts, Value.forgetSourceAt]
@@ -489,7 +499,7 @@ theorem Value.WalkTreeF.Crossed.eq_resLoan_of_hard {v v' : Value} {t : Value.Wal
       | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
         | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
         | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
-        | activatedResLoan | cyclicResLoan | box | adt | bot | fnPtr | ifThenElse =>
+        | activatedResLoan | cyclicResLoan | box | adt | variants | bot | fnPtr | ifThenElse =>
         simp_all [Value.activatedContent, Value.hardInitLfts]
   | wrapBot _ ih | wrapFML _ ih | wrapARL _ ih => exact ih ha hQ
   | @unwrap v _ _ h _ _ _ _ =>
@@ -497,7 +507,7 @@ theorem Value.WalkTreeF.Crossed.eq_resLoan_of_hard {v v' : Value} {t : Value.Wal
       | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
         | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
         | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
-        | activatedResLoan | cyclicResLoan | box | adt | bot | fnPtr | ifThenElse =>
+        | activatedResLoan | cyclicResLoan | box | adt | variants | bot | fnPtr | ifThenElse =>
         simp_all [Value.plainWrapped, Value.hardInitLfts]
 
 /-- A cover of a node on a forget-free path that is not frozen descends one step: either it lies
@@ -583,7 +593,7 @@ theorem Value.IsForgetSourceNode.forgetSourceAt_ne {v c : Value} {e : PathElem}
     | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
       | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-      | cyclicResLoan | box | adt | bot | fnPtr | ifThenElse =>
+      | cyclicResLoan | box | adt | variants | bot | fnPtr | ifThenElse =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
         cases e₀ with

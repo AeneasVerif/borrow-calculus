@@ -84,7 +84,8 @@ def Env.PassActLeaf_m576A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i :
     the BC view (`Env.ActLowerBAStep_m552A.reorg` with a generic leaf). -/
 theorem Env.PassActLeaf_m576A.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {i : Nat} {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hcc : Ω.ClosedCycles)
     (h : Env.PassActLeaf_m576A D Δ Γ i Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
@@ -130,8 +131,10 @@ theorem Env.PassActLeaf_m576A.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs' halOut hwfOut hmbOut hsbOut
     (Value.ACKept.of_anchors (hwAll.anchors_of_anchors hrAll hak))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive hvv),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs', Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩
@@ -151,7 +154,7 @@ theorem fold_pass_actLeaf_m576A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
   have hhw : Env.HiddenWf Γ₀ Ω := hcons ▸ hinv.hiddenWf
   have hD : D.WellFormed := hwf.declsWf
   obtain ⟨hreorg, -, -, -, hto, hb, hhid, hancEq⟩ :=
-    h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
+    h.reorg hwf hhw hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨x, root, out, Q, u, c, c', τ_s, S, X, X', hget, hQ, hrK, hwK, hs, hc, -, hS, hrc, hwP,
     -, -, -, hch, hnmb, -, hnvar, hcmb, hcrl, -, hresX, hfold, -, hcur, rfl⟩ := h
   obtain ⟨hrAll, hwAll, hru, hwu, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
@@ -187,7 +190,7 @@ theorem fold_pass_actLeaf_m576A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
         exact hcS
     | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-      | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+      | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
       | ifThenElse => simp [Value.actStored] at hs
   have hsp : root.FoldedSpineAlong (Q ++ .loan :: S) :=
     (Value.FoldedSpineAlong.append_iff_tuD hrK).mpr ⟨hQ, huS⟩
@@ -304,7 +307,7 @@ theorem Value.drNode_m576A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCtx} {�
       exact ⟨h1, h2, h3, h4, h5, hτ'v⟩
   | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
     | ifThenElse => simp [Value.actStored] at hs
 
 /-! ### One DR-NEST step of the pass: an activated container, a fold-field container -/
@@ -608,7 +611,7 @@ theorem fold_pass_drAfter_m576A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
         | activatedResLoan => exact ⟨_, rfl⟩
         | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
           | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-          | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+          | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
           | ifThenElse => exact absurd hY (by simp [Value.IsActivatedReserved])
       obtain ⟨cY, hcY⟩ := hcY
       have hcompwfY := (Value.comp_facts_m571A hsY hcY hwfY).1
@@ -734,7 +737,7 @@ theorem fold_pass_drRunA_m576A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftC
         | deref | bot | var | cycle | field | ifThenElse => simp [Value.childAt] at hcX
     | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-      | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+      | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
       | ifThenElse => exact absurd hact (by simp [Value.IsActivatedReserved])
   subst he
   obtain ⟨P₀, uM, Α'', r, PM, CM, hch, hut, htwf, htv, htl, hcont⟩ := hdat hact T' a rfl hrr
@@ -886,7 +889,7 @@ theorem fold_pass_drRunF_m576A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftC
         | deref | bot | var | cycle | field | ifThenElse => simp [Value.childAt] at hcX
     | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-      | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+      | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
       | ifThenElse => exact absurd hact (by simp [Value.IsActivatedReserved])
   subst he
   obtain ⟨P₀, uM, Α'', r, PM, CM, hch, hut, htwf, htv, ⟨T_d, hk', hT, htl⟩, hcont⟩ :=

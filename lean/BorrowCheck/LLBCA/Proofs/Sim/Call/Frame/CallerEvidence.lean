@@ -121,7 +121,8 @@ theorem Env.ReorgInvariant.callerEvidence_ce {Γs : BC.LftCtx} {Alpha : Finset L
                   horc x root Q₀ e R y c u hmemO hQ₀ hy hmc hyc hcR hff hmb htrig
                 exact absurd ⟨Q₀ ++ e :: R₁, R₂, w, by simp,
                   hy.append (Read.cons_iff.mpr ⟨c, hyc, hR₁⟩), Α', inside, hfw⟩ hfp
-              · exact absurd (Value.IsTypedContainer.isContentContainer htc hyc hyv) hmc
+              · obtain ⟨Α, hwfy⟩ := (hri.wellFormed.bindingsWf _ hmem).read hy hD
+                exact absurd (Value.IsTypedContainer.isContentContainer htc hwfy hyc hyv) hmc
             · cases e with
               | loan => simp [Value.forgetSourceAt] at hfe
               | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hyc

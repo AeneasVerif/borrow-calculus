@@ -257,7 +257,7 @@ theorem Value.resFalseLoans_eraseTypes : ∀ v : Value, v.eraseTypes.resFalseLoa
       simp only [Value.eraseTypes, Value.resFalseLoans, Value.resFalseLoans_eraseTypes c]
   | .resLoan _ _ _ _ _ c _ _ _ _ _ => by
       simp only [Value.eraseTypes, Value.resFalseLoans, Value.resFalseLoans_eraseTypes c]
-  | .tuple vs => by
+  | .tuple vs | .variants _ _ _ vs _ => by
       simp only [Value.eraseTypes, Value.resFalseLoans, Values.resFalseLoans_eraseTypes vs]
   | .adt _ _ cons _ _ vs _ _ _ => by
       cases cons with
@@ -582,7 +582,9 @@ theorem Env.restoreCallerLayout {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVar
             hinv.outerMbSyn_nil_m367B.layout_m367B (D := D) hcurL hchL
               (fun p => by rw [RetargetedBindings.anchors_eq hbindings]) hlayL)
     refine ⟨Ω', Reorg.single (DirectReorg.subtype rfl (hbindings.envSubtype hframes)
-        hinv'.core.wellFormedAndLive.allLive), hcur', hinv', ?_, ?_, hhid,
+        hinv'.core.wellFormedAndLive.allLive
+        (Env.VariantsValid.of_hidden hinv'.core.wellFormedAndLive.allLive hinv'.hiddenWf.2.2.1)),
+      hcur', hinv', ?_, ?_, hhid,
       RetargetedBindings.anchors_eq hbindings, ?_, ?_, ?_, ?_⟩
     · rw [hout']
       exact ⟨hfS, ρ, hρ, hbS⟩

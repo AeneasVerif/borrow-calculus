@@ -203,7 +203,7 @@ def ReorgEnd.G19Entry_m388A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
 /-- **A forgettable ancestor-or-self is kept by a lowering write at it or beside it.** -/
 theorem Env.ForgCov_m388A.write {Ξ : BC.LftCtx} {X X' : Env} {π_w π : Path} {old new : Value}
     (h : Env.ForgCov_m388A D Δ Ξ X π) (hr : EnvRead X π_w old) (hw : EnvWrite X π_w new X')
-    (hlow : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
+    (hvw : Env.VariantsWf D Δ X) (hlow : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
     (hpos : π_w = π ∨ Path.Disjoint π_w π) : Env.ForgCov_m388A D Δ Ξ X' π := by
   obtain ⟨Q, R, c, Α, inside, hπ, hc, hf⟩ := h
   by_cases hp : π_w.pos = π.pos
@@ -232,7 +232,7 @@ theorem Env.ForgCov_m388A.write {Ξ : BC.LftCtx} {X X' : Env} {π_w π : Path} {
             obtain rfl := Read.det hm hrc
             exact hmT
           exact ⟨Q, R, c', Α, inside, hπ, (EnvRead.root_iff_m380A hl').mpr hc',
-            BC.Forgettable.of_subtype (hwT.subtype_back_le hco hlow Α) hf⟩
+            BC.Forgettable.of_subtype (hwT.subtype_back_le hco hlow ((hvw.root hl).read hrc) Α) hf⟩
   · exact ⟨Q, R, c, Α, inside, hπ,
       (hw.read_disjoint (p' := ⟨π.pos, Q⟩) (Path.disjoint_of_pos_ne hp)).mpr hc, hf⟩
 
@@ -401,7 +401,8 @@ theorem ReorgEnd.g19Off_m388A (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) 
     refine ReorgEnd.g19LandForm_m388A hbatch hL hS hR.2.2.2 hwf hrl hα₀ (fun h => ?_) hc.2.1.1
       hoff ((EnvWrite.read_written hw₂).append hr) (hnf hc.1 fun h => hoff (.inl h))
     rcases h with h | h
-    · exact .inl ((h.write hrb hw₁ hlb (.inr hdisj)).write hrl₁ hw₂
+    · exact .inl ((h.write hrb hw₁ hwf.variantsWf hlb (.inr hdisj)).write hrl₁ hw₂
+        (hw₁.variantsWf hwf.variantsWf (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)))
         (Value.giveBackLe_mutLoan_m44 hseq.toBC_latest (hα'.imp (·.2) (·.2))) (.inl rfl))
     · exact .inr ((h.carry hw₁ hrb hdisj.not_strict_m391A).carry hw₂ hrl₁
         (Path.not_strict_self_m391A _))
@@ -409,7 +410,7 @@ theorem ReorgEnd.g19Off_m388A (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) 
       hnP hr' hvis hc hn
     have hoff := fun h => hnP (.inr h)
     exact ReorgEnd.g19LandForm_m388A hbatch hL hS hR.2.2.2 hwf hr hα₀
-      (fun h => h.imp (fun h => h.write hr hw (Value.giveBackLe_virtualMutLoan_m44
+      (fun h => h.imp (fun h => h.write hr hw hwf.variantsWf (Value.giveBackLe_virtualMutLoan_m44
           hseq.toBC_latest (hα'.imp (·.2) (·.2))) (.inl rfl))
         (fun h => h.carry hw hr (Path.not_strict_self_m391A _))) hc.2.1.1 hoff
       ((EnvWrite.read_written hw).append hr') (hnf hc.1 fun h => hoff (.inl h))
@@ -426,7 +427,8 @@ theorem ReorgEnd.g19Off_m388A (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) 
     refine ReorgEnd.g19LandForm_m388A hbatch hL hS hR.2.2.2 hwf hrl hα₀ (fun h => ?_) hc.2.1.1
       hoff ((EnvWrite.read_written hw₂).append hr) (hnf hc.1 fun h => hoff (.inl h))
     rcases h with h | h
-    · exact .inl ((h.write hrb hw₁ hlb (.inr hdisj)).write hrl₁ hw₂
+    · exact .inl ((h.write hrb hw₁ hwf.variantsWf hlb (.inr hdisj)).write hrl₁ hw₂
+        (hw₁.variantsWf hwf.variantsWf (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)))
         (Value.giveBackLe_mutLoan_m44 hseq.toBC_latest (hα'.imp (·.2) (·.2))) (.inl rfl))
     · exact .inr ((h.carry hw₁ hrb hdisj.not_strict_m391A).carry hw₂ hrl₁
         (Path.not_strict_self_m391A _))
@@ -443,18 +445,19 @@ theorem ReorgEnd.g19Off_m388A (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) 
       ⟨π_b, _, _, _, _, _, _, hrb, hdisj⟩ (fun h => ?_) hc.2.1.1 hnP
       ((EnvWrite.read_written hw₂).append hr) (hnf hc.1 fun h => hnP (.inl h))
     rcases h with h | h
-    · exact .inl ((h.write hrb hw₁ hlb (.inr hdisj)).write hrl₁ hw₂
+    · exact .inl ((h.write hrb hw₁ hwf.variantsWf hlb (.inr hdisj)).write hrl₁ hw₂
+        (hw₁.variantsWf hwf.variantsWf (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)))
         (fun _ => .reflOld (cyclicGiveBack_eq_m388A hseq.toBC_latest)) (.inl rfl))
     · exact .inr ((h.carry hw₁ hrb hdisj.not_strict_m391A).carry hw₂ hrl₁
         (Path.not_strict_self_m391A _))
   · intro s Ω₁ t π_l π_b res_l res_b vis ℓ α₀ α_b β₀ α_l β_b β_l τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b
-      τ_s_l τ_s_b v_c v_p Α_b nl hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno heq hnlH hnlh hw₁ hw₂
+      τ_s_l τ_s_b v_c v_p Α_b nl hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno hnlw heq hnlH hnlh hw₁ hw₂
       S_t ℓ' β₀' β' σ_0 σ w' hnP hr hvis hc hn
     have hoff := fun h => hnP (.inr h)
     have hrb₁ := (hw₁.read_disjoint hdisj).mpr hrb
     exact ReorgEnd.g19LandForm_m388A hbatch hL hS hR.2.2.2 hwf hrb hα₀
-      (fun h => h.imp (fun h => (h.write hrl hw₁ (fun _ => .reflOld heq) (.inr hdisj)).write
-          hrb₁ hw₂ (fun _ => .reflOld (resActBorrow_eq_m388A hseq.toBC_latest)) (.inl rfl))
+      (fun h => h.imp (fun h => (h.write hrl hw₁ hwf.variantsWf (fun _ => .reflOld heq) (.inr hdisj)).write
+          hrb₁ hw₂ (hw₁.variantsWf hwf.variantsWf hnlw) (fun _ => .reflOld (resActBorrow_eq_m388A hseq.toBC_latest)) (.inl rfl))
         (fun h => (h.carry hw₁ hrl hdisj.not_strict_m391A).carry hw₂ hrb₁
           (Path.not_strict_self_m391A _)))
       hc.2.1.1 hoff ((EnvWrite.read_written hw₂).append hr) (hnf hc.1 fun h => hoff (.inl h))
@@ -464,8 +467,8 @@ theorem ReorgEnd.g19Off_m388A (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) 
     have hrb₁ := (hw₁.read_disjoint hdisj).mpr hrb
     exact ReorgEnd.g19LandForm_m388A hbatch hL hS hR.2.2.2 hwf hrb
       ⟨π_l, _, _, _, _, _, hrl, hdisj⟩
-      (fun h => h.imp (fun h => (h.write hrl hw₁ (fun _ => .reflOld cycResLoan_eq_m388A)
-          (.inr hdisj)).write hrb₁ hw₂
+      (fun h => h.imp (fun h => (h.write hrl hw₁ hwf.variantsWf (fun _ => .reflOld cycResLoan_eq_m388A)
+          (.inr hdisj)).write hrb₁ hw₂ (hw₁.variantsWf hwf.variantsWf Value.VariantsWf.mutLoan)
           (fun _ => .reflOld (by simp [Value.toBC, hseq.toBC_latest])) (.inl rfl))
         (fun h => (h.carry hw₁ hrl hdisj.not_strict_m391A).carry hw₂ hrb₁
           (Path.not_strict_self_m391A _)))
@@ -474,7 +477,7 @@ theorem ReorgEnd.g19Off_m388A (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) 
       β σ_0 σ w' hnP hr hvis hc hn
     have hoff := fun h => hnP (.inr h)
     exact ReorgEnd.g19LandForm_m388A hbatch hL hS hR.2.2.2 hwf hrl hβ₀
-      (fun h => h.imp (fun h => h.write hrl hw (Value.giveBackLe_mutReturn_m44 hseq.toBC_latest
+      (fun h => h.imp (fun h => h.write hrl hw hwf.variantsWf (Value.giveBackLe_mutReturn_m44 hseq.toBC_latest
           (BC.LftLe.endLft_left _)) (.inl rfl))
         (fun h => h.carry hw hrl (Path.not_strict_self_m391A _)))
       hc.2.1.1 hoff ((EnvWrite.read_written hw).append hr) (hnf hc.1 fun h => hoff (.inl h))
@@ -590,14 +593,16 @@ theorem ReorgEnd.evForm_m388A (hinv : Env.SimInvariant D Δ Γ [] Ω)
           · exact h
         have hsrct : Env.SourceAt D Δ (Env.hctx Γ Ω) Γ (Alpha.filter (· ∉ Ω.hidden)) S t :=
           Env.SourceAt.checked hKΞ hct
-            (Env.SourceAt.shrEnvEnd_m371A hKΞ hsb hbatch (hinv.sourceAtScoped_m371A hgroup hSE))
+            (Env.SourceAt.shrEnvEnd_m371A hKΞ hsb hbatch (hinv.sourceAtScoped_m371A hgroup hSE)
+              hwfΩ.toWellFormed.variantsWf)
         rcases ReorgEnd.evidenceRoot_core_m371A hhw hgroup hwft hclt hAD hsrct
             (ReorgEnd.hidden_iff htr) hr hα₀.1 hα₀.2 hb hS hlt with hk | ⟨-, hex'⟩
         · exact hk
         · exact absurd hex' hex
   · obtain ⟨Q, P, hπ, hcov, -⟩ := hce
     obtain ⟨-, c, hcr, hsrc⟩ :=
-      Env.CoverAt_m380A.checked hKΞ hct (Env.CoverAt_m380A.shrEnvEnd hKΞ hsb hbatch hcov)
+      Env.CoverAt_m380A.checked hKΞ hct (Env.CoverAt_m380A.shrEnvEnd hKΞ hsb hbatch hcov
+        hwfΩ.toWellFormed.variantsWf)
     have hrc : Read c P (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
       have hr' : EnvRead t ⟨ρ.pos, Q ++ P⟩ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) := by
         rw [← hπ]; exact hr
@@ -743,12 +748,12 @@ theorem ReorgEnd.g19LRest_m388A (hinv : Env.SimInvariant D Δ Γ [] Ω)
     · exact hcur.cyclicMutBorrow hwf hΞ hR hO hrb hrl hdisj hw₁ hseq hw₂ S_t ℓ' β₀ β' σ_0 σ w'
         (not_or_intro hc.1.2.1 hE) hr hvis hc hn
   · intro s Ω₁ t π_l π_b res_l res_b vis ℓ α₀ α_b β₀ α_l β_b β_l τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b
-      τ_s_l τ_s_b v_c v_p Α_b nl hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno heq hnlH hnlh hw₁ hw₂
+      τ_s_l τ_s_b v_c v_p Α_b nl hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno hnlw heq hnlH hnlh hw₁ hw₂
       S_t ℓ' β₀' β' σ_0 σ w' hnP hr hvis hc hn
     by_cases hE : ReorgEnd.EvCovPos_m380A D Δ Γ Alpha Ω S (π_b ++ S_t)
     · exact ReorgEnd.evForm_m388A hinv hgroup hbatch hSE hc.2.1.1 hc.2.1.2
         ⟨hc.1.1.1, hc.1.1.2.2⟩ hc.1.2.2 hE ((EnvWrite.read_written hw₂).append hr)
-    · exact hcur.resBorrowActivate hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno heq hnlH hnlh hw₁ hw₂
+    · exact hcur.resBorrowActivate hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno hnlw heq hnlH hnlh hw₁ hw₂
         S_t ℓ' β₀' β' σ_0 σ w' (not_or_intro hnP (not_or_intro hc.1.2.1 hE)) hr hvis hc hn
   · intro s t π_l nv _ _ hR _ _ hw oldL v_c hro hch S_t S ℓ' β₀ β σ_0 σ w hrS hQ hC hn
     obtain ⟨Q, Pi_b, old, nb, v'_c, rfl, hrp, hleaf, hollnf, hwi, hQ'⟩ := hQ
@@ -858,7 +863,7 @@ theorem ReorgEnd.g19LEntry_m388A (hE1 : ReorgEnd.G19Entry_m388A D Δ Γ Alpha Ω
       omega
     exact hE1 π ℓ α₀ α τ_p_0 τ_p w hr hlt hroot hnce hcL.1.1 hcL.1.2.1 hcL.1.2.2
       (Env.not_ifhChain_m231B hcL.2.2)
-  have hEb := hE0.shrEnvEnd hbatch hsb fun _ ρ a o hg h =>
+  have hEb := hE0.shrEnvEnd hbatch hwfΩ.toWellFormed.variantsWf hsb fun _ ρ a o hg h =>
     ⟨ReorgEnd.G19ClassL_m388A.back Γ Alpha Ω _ _ ρ a o hg h.1, h.2⟩
   intro π ℓ α₀ α τ_p_0 τ_p w hr hvis hc
   obtain ⟨hwfb, hanonb, hclb, -⟩ := id hFb

@@ -41,7 +41,7 @@ private def Value.namespaceAtoms : Value → List NamespaceAtom
   | .lit none lv => [.literal lv.lit]
   | .lit (some (s, _)) lv => [.literal lv.lit, .symbolic s lv.lit]
   | .ifThenElse s b v _ _ => .conditional s b :: v.namespaceAtoms
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => vs.flatMap Value.namespaceAtoms
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => vs.flatMap Value.namespaceAtoms
   | .var _ v | .box v | .mutBorrow _ _ _ _ _ v | .pinnedMutBorrow _ _ _ _ _ _ v
   | .cyclicMutBorrow _ _ _ _ _ _ _ v | .virtualMutLoan _ _ v _ _
   | .fakeMutLoan _ v | .shrLoan _ _ _ v
@@ -127,6 +127,40 @@ private theorem Subtype.namespaceAtoms {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨w, hw, ha⟩ := List.mem_flatMap.mp ha
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
       exact List.mem_flatMap.mpr ⟨_, List.getElem_mem (by omega), ih i (by omega) ha⟩
+  case variants =>
+    intro Α Λ source target T T_d n τs τs' vs vs' V V' σ hv hv' hT₀ hlenτ₀ harity₀ hτs₀ hVV₀ hV'₀
+      hnone hincl₀ hlenμ₀ hμ₀ hσ₀ hlnew₀ hcnew₀ hlen hs ih
+    subst hv hv'
+    simp only [Value.namespaceAtoms]
+    intro a ha
+    obtain ⟨w, hw, ha⟩ := List.mem_flatMap.mp ha
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+    exact List.mem_flatMap.mpr ⟨_, List.getElem_mem (by omega), ih i (by omega) ha⟩
+  case consVariants =>
+    intro Α Λ source target T T_d n τs vs vs' V hv hv' hT hn hV hnone hlen hs ih
+    subst hv hv'
+    simp only [Value.namespaceAtoms]
+    intro a ha
+    obtain ⟨w, hw, ha⟩ := List.mem_flatMap.mp ha
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+    exact List.mem_flatMap.mpr ⟨_, List.getElem_mem (by omega), ih i (by omega) ha⟩
+  case variantsCons =>
+    intro Α Λ source target T T_d n τs vs vs' V hv hv' hT hn hV hlen hs ih
+    subst hv hv'
+    simp only [Value.namespaceAtoms]
+    intro a ha
+    obtain ⟨w, hw, ha⟩ := List.mem_flatMap.mp ha
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+    exact List.mem_flatMap.mpr ⟨_, List.getElem_mem (by omega), ih i (by omega) ha⟩
+  case variantsAdt =>
+    intro Α Λ source target T T_d n τs τs' αs' σ vs vs' V hv hv' hlenτ hcompat hlen hs hT hα hn hex
+      hσ htyped ih
+    subst hv hv'
+    simp only [Value.namespaceAtoms]
+    intro a ha
+    obtain ⟨w, hw, ha⟩ := List.mem_flatMap.mp ha
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+    exact List.mem_flatMap.mpr ⟨_, List.getElem_mem (by omega), ih i (by omega) ha⟩
   case symbolicElim =>
       intros
       subst_vars
@@ -269,6 +303,15 @@ private theorem Value.namespaceAtoms_read {v : Value} {a : NamespaceAtom}
             (.fieldAdt rfl (by simpa only [he] using List.getElem?_eq_getElem hi)
               rfl (.base rfl rfl))
             (ih (sizeOf inner) (by simp at hn; omega) ha rfl)
+      | variants T c ts vs V =>
+          simp only [Value.namespaceAtoms, List.mem_flatMap] at ha
+          obtain ⟨inner, hm, ha⟩ := ha
+          have hs := List.sizeOf_lt_of_mem hm
+          obtain ⟨i, hi, he⟩ := List.getElem_of_mem hm
+          exact namespaceRead_prepend
+            (.fieldVariants rfl (by simpa only [he] using List.getElem?_eq_getElem hi)
+              rfl (.base rfl rfl))
+            (ih (sizeOf inner) (by simp at hn; omega) ha rfl)
       | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
           simp [Value.namespaceAtoms] at ha
 
@@ -289,7 +332,7 @@ private theorem Read.namespaceAtoms {v w : Value} {P : PathElems}
       simp only [Value.namespaceAtoms]
       intro a ha
       exact List.mem_cons_of_mem _ (ih ha)
-  | fieldTuple hv hg hp hi ih | fieldAdt hv hg hp hi ih =>
+  | fieldTuple hv hg hp hi ih | fieldAdt hv hg hp hi ih | fieldVariants hv hg hp hi ih =>
       subst_vars
       simp only [Value.namespaceAtoms]
       intro a ha
@@ -390,6 +433,7 @@ private theorem Read.mutLoan_path_eq_nil
   | shrLoan hvalue _ _ => simp at hvalue
   | fieldTuple hvalue _ _ _ => simp at hvalue
   | fieldAdt hvalue _ _ _ => simp at hvalue
+  | fieldVariants hvalue _ _ _ => simp at hvalue
 
   | cyclicMutBorrow hvalue _ _ => simp at hvalue
   | ifThenElse hvalue => cases hvalue
@@ -1449,6 +1493,8 @@ private theorem Value.AllValidLifetimes.inter {Γ₁ Γ₂ Γ₃ : BC.LftCtx}
                 exact ⟨fun α hα => ho (h.1 α hα) (h'.1 α hα), hbs h.2.1 h'.2.1,
                   hb h.2.2.1 h'.2.2.1, ho h.2.2.2.1 h'.2.2.2.1,
                   hvals vs (by simp at hsize ⊢; omega) h.2.2.2.2 h'.2.2.2.2⟩
+        | variants T n τs vs V =>
+            exact ⟨hvals vs (by simp at hsize ⊢; omega) h.1 h'.1, hb h.2 h'.2⟩
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) h₁ h₂
 
 /-- An outer-frame value frozen up to `X` and valid in `Γ ∪ {Y, ∅}` is frozen up to `Y`, when
@@ -2583,6 +2629,14 @@ private theorem PlaceEval.retargetEnv {Δ : TyVarCtx}
         ih hroot' hcap (pre' ++ [PathElem.field _])
       exact ⟨out', π',
         .fieldAdt rfl hlookup hP hpe', hsteps⟩
+  | fieldVariants hv hlookup hP hinner ih =>
+      subst hv
+      have hroot' := hroot.append
+        (Read.fieldVariants rfl hlookup rfl (Read.base rfl rfl))
+      obtain ⟨out', π', hpe', hsteps⟩ :=
+        ih hroot' hcap (pre' ++ [PathElem.field _])
+      exact ⟨out', π',
+        .fieldVariants rfl hlookup hP hpe', hsteps⟩
 
 private theorem PlaceEval.retarget_shared {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {Λ₀ Λ : Finset LoanId}
@@ -2863,7 +2917,7 @@ private theorem Value.loanKindIdx_eq_three {v : Value}
   | shrLoan vis ℓ α w => exact ⟨vis, ℓ, α, w, rfl⟩
   | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow
       | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan
-      | shrBorrow | deadShrBorrow | adt | bot | ifThenElse | fnPtr =>
+      | shrBorrow | deadShrBorrow | adt | variants | bot | ifThenElse | fnPtr =>
           simp [Value.loanKindIdx] at h
 
 private theorem envRead_loanId_mem {Ω : Env} {π : Path} {v : Value}
@@ -3201,7 +3255,7 @@ private theorem BindingRetargets.symbolicOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
   | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resLoan | resBorrow | activatedResLoan | activatedResBorrow
-  | cyclicResLoan | cyclicResBorrow | box | adt | bot | ifThenElse | fnPtr =>
+  | cyclicResLoan | cyclicResBorrow | box | adt | variants | bot | ifThenElse | fnPtr =>
       cases ha
 
 private theorem BindingRetargets.conditionalOrigin {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -3219,7 +3273,7 @@ private theorem BindingRetargets.conditionalOrigin {D : BC.DeclCtx} {Δ : TyVarC
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | resLoan | resBorrow | activatedResLoan | activatedResBorrow
-  | cyclicResLoan | cyclicResBorrow | box | adt | bot | fnPtr =>
+  | cyclicResLoan | cyclicResBorrow | box | adt | variants | bot | fnPtr =>
       cases ha
 
 /-- Strict well-formedness along a context weakening that may kill lifetimes, for a value
@@ -3447,6 +3501,10 @@ theorem Value.WellFormed.mono_valid {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Α : B
               listKey vs hvals hvs
                 (fun η hη => hrv η (by simp only [Value.hidden]; exact List.mem_append_right _ hη))
                 hvsSize, hwfa⟩
+        | variants T m τs vs V =>
+            exact ⟨hwf.1, hwf.2.1,
+              listKey vs hval.1 hwf.2.2 (by simpa only [Value.hidden] using hrv)
+                (by simp at hsize ⊢; omega)⟩
   exact key (sizeOf v + 1) hIdx hval hwf hrev (Nat.lt_succ_self _)
 
 

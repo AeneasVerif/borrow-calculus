@@ -61,6 +61,12 @@ theorem Value.FoldedSpineAlong.pinAlong_m471B : ∀ (P : PathElems) {v : Value},
               obtain ⟨c, hc, hcP⟩ := h
               exact ⟨c, hc, Value.FoldedSpineAlong.pinAlong_m471B P hcP⟩
           | _ => exact h.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨c, hc, hcP⟩ := h
+              exact ⟨c, hc, Value.FoldedSpineAlong.pinAlong_m471B P hcP⟩
+          | _ => exact h.elim
       | fakeMutLoan _ w =>
           cases e with
           | loan => exact ⟨w, rfl, Value.FoldedSpineAlong.pinAlong_m471B P h⟩
@@ -95,7 +101,8 @@ theorem Value.FoldedSpineAlong.pinAlong_m471B : ∀ (P : PathElems) {v : Value},
 /-- A loan-spine step without activation enters a visible child, along whose rest the spine goes
     on. -/
 theorem Value.LoanSpineAlong.visCons_m471B {x : Value} {e : PathElem} {S : PathElems}
-    (h : x.LoanSpineAlong false (e :: S)) :
+    (h : x.LoanSpineAlong false (e :: S))
+    (hg : ∀ T n τs vs V, x = .variants T n τs vs V → n < V.length) :
     ∃ c, x.visibleChildAt e = some c ∧ c.LoanSpineAlong false S := by
   cases x with
   | box w =>
@@ -123,6 +130,13 @@ theorem Value.LoanSpineAlong.visCons_m471B {x : Value} {e : PathElem} {S : PathE
       | false =>
           cases e with
           | var | deref | loan | cycle | bot | ifThenElse | field _ => exact h.elim
+  | variants T n τs vs V =>
+      have hn := hg T n τs vs V rfl
+      cases e with
+      | field i =>
+          obtain ⟨c, hc, hcS⟩ := h
+          exact ⟨c, by simp [Value.visibleChildAt, hn, hc], hcS⟩
+      | _ => exact h.elim
   | fakeMutLoan _ w =>
       cases e with
       | loan => exact ⟨w, rfl, h⟩
@@ -156,11 +170,152 @@ theorem Value.LoanSpineAlong.visCons_m471B {x : Value} {e : PathElem} {S : PathE
 
 /-- A loan spine without activation is a visible path. -/
 theorem Value.LoanSpineAlong.visible_m471B : ∀ (P : PathElems) {v : Value},
-    v.LoanSpineAlong false P → v.VisibleAlong P
-  | [], v, _ => Value.visibleAlong_nil v
-  | _ :: P, _, h => by
+    v.LoanSpineAlong false P → v.VariantsGuarded_m637 → v.VisibleAlong P
+  | [], v, _, _ => Value.visibleAlong_nil v
+  | e :: P, _, h, hg => by
       obtain ⟨c, hc, hcP⟩ := Value.LoanSpineAlong.visCons_m471B h
-      exact Value.visibleAlong_cons.mpr ⟨c, hc, Value.LoanSpineAlong.visible_m471B P hcP⟩
+        (fun T n τs vs V he => hg [] T n τs vs V (by subst he; exact .base rfl rfl))
+      exact Value.visibleAlong_cons.mpr ⟨c, hc, Value.LoanSpineAlong.visible_m471B P hcP
+        fun Q T n τs vs V hq => hg (e :: Q) T n τs vs V
+          (Read.cons_iff.mpr ⟨c, Value.childAt_of_visibleChildAt hc, hq⟩)⟩
+
+/-- Merge m638: a node read in a well-formed value is well-formed (at some index and mode). -/
+theorem Value.WellFormed.read_any_m638 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v r : Value} {P : PathElems} (hread : Read v P r) :
+    ∀ {Α : BC.LftSet} {a : Bool}, v.WellFormed D Δ Γ Α a → ∃ Α' a', r.WellFormed D Δ Γ Α' a' := by
+  induction hread with
+  | ifThenElse hv hP _ ih =>
+      intro Α a hwf
+      subst hv; subst hP
+      exact ih hwf.1
+  | base hP hv =>
+      intro Α a hwf
+      subst hv
+      exact ⟨Α, a, hwf⟩
+  | var hv hP _ ih =>
+      intro Α a hwf
+      subst hv; subst hP
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨_, _, hwfInner, _, _⟩ := hwf
+      exact ih hwfInner
+  | derefBox hv hP _ ih =>
+      intro Α a hwf
+      subst hv; subst hP
+      simp only [Value.WellFormed] at hwf
+      exact ih hwf
+  | derefMutBorrow hv hP _ ih =>
+      intro Α a hwf
+      subst hv; subst hP
+      simp only [Value.WellFormed] at hwf
+      exact ih hwf.2.2.2.1
+  | pinnedMutBorrow hv hP _ ih =>
+      intro Α a hwf
+      subst hv; subst hP
+      simp only [Value.WellFormed] at hwf
+      exact ih hwf.2.2.2.1
+  | cyclicMutBorrow hv hP _ ih =>
+      intro Α a hwf
+      subst hv; subst hP
+      simp only [Value.WellFormed] at hwf
+      exact ih hwf.2.2.2.1
+  | virtualMutLoan hv hP _ ih =>
+      intro Α a hwf
+      subst hv; subst hP
+      simp only [Value.WellFormed] at hwf
+      exact ih hwf.1
+  | fakeMutLoan hv hP _ ih =>
+      intro Α a hwf
+      subst hv; subst hP
+      simp only [Value.WellFormed] at hwf
+      exact ih hwf
+  | resLoan hv hP _ ih =>
+      intro Α a hwf
+      subst hv; subst hP
+      exact ih hwf.2.2.2.1
+  | cyclicResLoan hv hP _ ih =>
+      intro Α a hwf
+      subst hv; subst hP
+      exact ih hwf.2.2.2.1
+  | activatedResLoan hv hP _ ih =>
+      intro Α a hwf
+      subst hv; subst hP
+      exact ih hwf.2.2.1
+  | activatedResBorrow hv hP _ ih =>
+      intro Α a hwf
+      subst hv; subst hP
+      exact ih hwf.2.1
+  | bot hv hP _ ih =>
+      intro Α a hwf
+      subst hv; subst hP
+      simp only [Value.WellFormed] at hwf
+      exact ih hwf.2.2.1
+  | shrLoan hv hP _ ih =>
+      intro Α a hwf
+      subst hv; subst hP
+      simp only [Value.WellFormed] at hwf
+      exact ih hwf.2
+  | deadMutBorrow hv hP _ ih =>
+      intro Α a hwf
+      subst hv; subst hP
+      exact ih hwf.2.2.2.2.2.2.2.2.2
+  | deadShrBorrow hv hP _ ih =>
+      intro Α a hwf
+      subst hv; subst hP
+      exact ih hwf.2.2.2.2.2.2
+  | fieldTuple hv hlookup hP _ ih =>
+      intro Α a hwf
+      subst hv; subst hP
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      subst hget
+      exact ih (Values.WellFormed.get hwf _ hi)
+  | fieldAdt hv hlookup hP _ ih =>
+      intro Α a hwf
+      subst hv; subst hP
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      subst hget
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hvs, _⟩ := hwf
+      exact ih (Values.WellFormed.get hvs _ hi)
+  | fieldVariants hv hlookup hP _ ih =>
+      intro Α a hwf
+      subst hv; subst hP
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      subst hget
+      exact ih (Values.WellFormed.get hwf.2.2 _ hi)
+
+/-- Merge m638: the sets of variants of a well-formed value are guarded. -/
+theorem Value.WellFormed.variantsGuarded_m638 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {a : Bool} {v : Value} (hw : v.WellFormed D Δ Γ Α a) :
+    v.VariantsGuarded_m637 := fun _ _ _ _ _ _ hq => by
+  obtain ⟨_, _, hr⟩ := Value.WellFormed.read_any_m638 hq hw
+  exact hr.variants_lt_length_ksb
+
+/-- Merge m638: the guard passes to a node read in the value. -/
+theorem Value.VariantsGuarded_m637.read_m638 {v c : Value} {P : PathElems}
+    (hg : v.VariantsGuarded_m637) (hr : Read v P c) : c.VariantsGuarded_m637 :=
+  fun Q T n τs vs V hq => hg (P ++ Q) T n τs vs V (Read.append hr hq)
+
+/-- Merge m638: the guard of a field of an ADT value. -/
+theorem Value.VariantsGuarded_m637.adtField_m638 {T : String} {n : Nat} {cons : Bool}
+    {hd : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length)
+    (hg : (Value.adt T n cons hd τs vs ηs ζ φ).VariantsGuarded_m637) : vs[k].VariantsGuarded_m637 :=
+  hg.read_m638 (P := [.field k]) (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], .base rfl rfl⟩)
+
+/-- Merge m638: the guard of the content of an activated reserved borrow. -/
+theorem Value.VariantsGuarded_m637.arb_m638 {a β : Option Lifetime} {τ_p τ_f : BC.Ty} {c : Value}
+    (hg : (Value.activatedResBorrow a τ_p β τ_f c).VariantsGuarded_m637) : c.VariantsGuarded_m637 :=
+  hg.read_m638 Read.arbLoan_m428B
+
+/-- Merge m638: the named bindings of an environment whose sets of variants are guarded give
+    the guard of every node read at a binding. -/
+theorem Env.variantsGuarded_read_m638 {Ω : Env} {i : Nat} {x : String} {root c : Value}
+    {Q : PathElems}
+    (hgv : ∀ x root, (BC.Binder.named x, root) ∈ Ω.bindings → root.VariantsGuarded_m637)
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hr : Read root Q c) : c.VariantsGuarded_m637 :=
+  (hgv x root (List.mem_of_getElem? hget)).read_m638 hr
 
 /-- A pinnable prefix of the target of a write at `P` is a pinnable prefix of the source (copy of
     `Write.pinnable_self_back_m463B`). -/
@@ -514,9 +669,10 @@ theorem Value.subjBackR_shrWrapArl_m471B {old N : Value} {α' β' : Option Lifet
 /-- **A write on a loan spine carries the correspondence of the written node.** -/
 theorem Value.subjBackR_write_m471B {c c' old nt : Value} {P Pc : PathElems}
     (hw : Write c P nt c') (hr : Read c P old) (hsp : c.LoanSpineAlong false P)
+    (hg : c.VariantsGuarded_m637)
     (hnt : Value.SubjBackR_m471B old nt Pc) : Value.SubjBackR_m471B c c' (P ++ Pc) := by
   intro U H α₁ b ℓ α₀ α τ_p_0 τ_p w' hrd hpa hpin hrp
-  have hvP : c.VisibleAlong P := Value.LoanSpineAlong.visible_m471B P hsp
+  have hvP : c.VisibleAlong P := Value.LoanSpineAlong.visible_m471B P hsp hg
   have hvP' : c'.VisibleAlong P := (hw.visibleAlong_iff P (fun e S he => by
     have := congrArg List.length he
     simp at this)).mpr hvP
@@ -673,11 +829,11 @@ theorem Value.subjBackR_leafBlock_m471B {T : String} {n : Nat} {cons : Bool}
     {hd : Option AdtHeader} {τs τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
     {ζ : Option Lifetime} {φ : Bool} {k : Nat} (hk : k < vs.length) {f' old nt : Value}
     {P : PathElems} (hP : vs[k].LoanSpineAlong false P) (hrc : Read vs[k] P old)
-    (hwP : Write vs[k] P nt f') (hb : ∀ H, nt.PinBlocks H)
+    (hwP : Write vs[k] P nt f') (hg : vs[k].VariantsGuarded_m637) (hb : ∀ H, nt.PinBlocks H)
     (hm : ∀ ℓ α₀ α τ_p_0 τ_p w, nt ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) :
     Value.SubjBackR_m471B (.adt T n cons hd τs vs ηs ζ φ)
       (.adt T n cons hd τs' (vs.set k f') ηs ζ φ) (.field k :: P) := by
-  have h := Value.subjBackR_write_m471B hwP hrc hP
+  have h := Value.subjBackR_write_m471B hwP hrc hP hg
     (Value.subjBackR_block_m471B (old := old) (Pc := []) hb hm)
   rw [List.append_nil] at h
   exact Value.subjBackR_adtField_m471B hk h
@@ -689,10 +845,11 @@ theorem Value.subjBackR_leafArl_m471B {T : String} {n : Nat} {cons : Bool}
     {P : PathElems} {α' β' : Option Lifetime} {τ_p' τ_c' X : BC.Ty}
     (L : List (LoanId × Option Lifetime)) (hP : vs[k].LoanSpineAlong false P)
     (hrc : Read vs[k] P N)
-    (hwP : Write vs[k] P (Value.shrWrap_m117C L (.activatedResLoan α' τ_p' τ_c' β' X N)) f') :
+    (hwP : Write vs[k] P (Value.shrWrap_m117C L (.activatedResLoan α' τ_p' τ_c' β' X N)) f')
+    (hg : vs[k].VariantsGuarded_m637) :
     Value.SubjBackR_m471B (.adt T n cons hd τs vs ηs ζ φ)
       (.adt T n cons hd τs' (vs.set k f') ηs ζ φ) (.field k :: P) := by
-  have h := Value.subjBackR_write_m471B hwP hrc hP
+  have h := Value.subjBackR_write_m471B hwP hrc hP hg
     (Value.subjBackR_shrWrapArl_m471B (old := N) (Pc := []) L)
   rw [List.append_nil] at h
   exact Value.subjBackR_adtField_m471B hk h
@@ -703,18 +860,23 @@ theorem Value.RaiseWrap.subjBackR_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     {Α : BC.LftSet} {K K' c : Value} {P : PathElems} {lf : Value.WrapLeaf}
     (h : Value.RaiseWrap D Δ Γ Α K K' P c lf) : Value.SubjBackR_m471B K K' P := by
   induction h with
-  | leafBot hk _ _ _ _ hP hrc hwP =>
-      exact Value.subjBackR_leafBlock_m471B hk hP hrc hwP (fun _ => by simp [Value.PinBlocks])
+  | leafBot hk _ _ _ hw hP hrc hwP =>
+      exact Value.subjBackR_leafBlock_m471B hk hP hrc hwP
+        (hw.variantsGuarded_m638.adtField_m638 hk) (fun _ => by simp [Value.PinBlocks])
         (fun _ _ _ _ _ _ he => by cases he)
-  | leafVml hk _ _ _ _ hP hrc hwP =>
-      exact Value.subjBackR_leafBlock_m471B hk hP hrc hwP (fun _ => by simp [Value.PinBlocks])
+  | leafVml hk _ _ _ hw hP hrc hwP =>
+      exact Value.subjBackR_leafBlock_m471B hk hP hrc hwP
+        (hw.variantsGuarded_m638.adtField_m638 hk) (fun _ => by simp [Value.PinBlocks])
         (fun _ _ _ _ _ _ he => by cases he)
-  | leafRes hk _ _ _ _ hP hrc hwP =>
-      exact Value.subjBackR_leafBlock_m471B hk hP hrc hwP (fun _ => by simp [Value.PinBlocks])
+  | leafRes hk _ _ _ hw hP hrc hwP =>
+      exact Value.subjBackR_leafBlock_m471B hk hP hrc hwP
+        (hw.variantsGuarded_m638.adtField_m638 hk) (fun _ => by simp [Value.PinBlocks])
         (fun _ _ _ _ _ _ he => by cases he)
-  | leafArl hk _ _ _ _ hP hrc hwP => exact Value.subjBackR_leafArl_m471B hk [] hP hrc hwP
-  | step hk _ _ _ _ hR hrK _ hwR _ _ _ ih =>
-      exact Value.subjBackR_adtField_m471B hk (Value.subjBackR_write_m471B hwR hrK hR ih)
+  | leafArl hk _ _ _ hw hP hrc hwP =>
+      exact Value.subjBackR_leafArl_m471B hk [] hP hrc hwP (hw.variantsGuarded_m638.adtField_m638 hk)
+  | step hk _ _ _ hw hR hrK _ hwR _ _ _ ih =>
+      exact Value.subjBackR_adtField_m471B hk (Value.subjBackR_write_m471B hwR hrK hR
+        (hw.variantsGuarded_m638.adtField_m638 hk) ih)
 
 /-- **The subjects of a RAISE-DR chain's result are its source's**, at the same paths, with the
     chain's crossings. -/
@@ -722,21 +884,24 @@ theorem Value.RaiseDR_m385I.subjBackR_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     {Α : BC.LftSet} {K K' : Value} {P : PathElems} {C : Value}
     (h : Value.RaiseDR_m385I D Δ Γ Α K K' P C) : Value.SubjBackR_m471B K K' P := by
   induction h with
-  | leafDR hk _ _ _ _ hP hrC hwP =>
-      exact Value.subjBackR_leafBlock_m471B hk hP hrC hwP (fun _ => by simp [Value.PinBlocks])
+  | leafDR hk _ _ _ hw hP hrC hwP =>
+      exact Value.subjBackR_leafBlock_m471B hk hP hrC hwP
+        (hw.variantsGuarded_m638.adtField_m638 hk) (fun _ => by simp [Value.PinBlocks])
         (fun _ _ _ _ _ _ he => by cases he)
-  | step hk _ _ _ _ hR hrK _ hwR _ ih =>
-      exact Value.subjBackR_adtField_m471B hk (Value.subjBackR_write_m471B hwR hrK hR ih)
-  | arbLeaf _ _ _ hP hrC hwP =>
-      have h := Value.subjBackR_write_m471B hwP hrC hP
+  | step hk _ _ _ hw hR hrK _ hwR _ ih =>
+      exact Value.subjBackR_adtField_m471B hk (Value.subjBackR_write_m471B hwR hrK hR
+        (hw.variantsGuarded_m638.adtField_m638 hk) ih)
+  | arbLeaf _ _ hw hP hrC hwP =>
+      have h := Value.subjBackR_write_m471B hwP hrC hP hw.variantsGuarded_m638.arb_m638
         (Value.subjBackR_block_m471B (Pc := []) (fun _ => by simp [Value.PinBlocks])
           (fun _ _ _ _ _ _ he => by cases he))
       rw [List.append_nil] at h
       exact Value.subjBackR_arb_m471B h
-  | arbStep _ _ _ hR hrK _ hwR _ ih =>
-      exact Value.subjBackR_arb_m471B (Value.subjBackR_write_m471B hwR hrK hR ih)
-  | arbLeafA _ _ _ _ hP hrC hleaf hwP =>
-      have h := Value.subjBackR_write_m471B hwP hrC hP
+  | arbStep _ _ hw hR hrK _ hwR _ ih =>
+      exact Value.subjBackR_arb_m471B (Value.subjBackR_write_m471B hwR hrK hR
+        hw.variantsGuarded_m638.arb_m638 ih)
+  | arbLeafA _ _ _ hw hP hrC hleaf hwP =>
+      have h := Value.subjBackR_write_m471B hwP hrC hP hw.variantsGuarded_m638.arb_m638
         (Value.subjBackR_block_m471B (Pc := []) hleaf.pinBlocks hleaf.ne_mb)
       rw [List.append_nil] at h
       exact Value.subjBackR_arb_m471B h
@@ -1168,6 +1333,7 @@ theorem Env.PostWalkStepAWc_m419I.memberBack_m471B {D : BC.DeclCtx} {Δ : TyVarC
 theorem Env.PostWalkStep.memberBack_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Tr : Nat → Lifetime → Prop} {Ω Ω' : Env} (hs : Env.PostWalkStep D Δ Γ Tr Ω Ω')
     (hnf : ¬ Env.PostWalkStepFF_m605B D Δ Γ Ω Ω') (hnr : ¬ Env.PostWalkStepRC_m620A D Δ Γ Ω Ω')
+    (hgv : ∀ x root, (BC.Binder.named x, root) ∈ Ω.bindings → root.VariantsGuarded_m637)
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hanc : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
     ∃ (i : Nat) (Q Pc : PathElems), Env.MemberBack_m471B D Δ Γ Ω Ω' i Q Pc := by
   rcases hs with hW | hDR | hAL | hAWc | hRD | hFF | hRC
@@ -1181,8 +1347,9 @@ theorem Env.PostWalkStep.memberBack_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       w₁, β, τ'_p, τ'_c, hget, hfs, hrK, hwr, hsp, hrM, hwM, -, -, -, -, -, rfl⟩ := hfd
     refine ⟨i, Q, .field k :: P, Env.memberBack_anchor_m471B hget hfs hrK hwr
       (by simp [Value.toBC]) Value.visibleChildAt_fold_m471B Value.visibleChildAt_fold_m471B
-      (Value.subjBackR_leafBlock_m471B hk hsp hrM hwM (fun _ => by simp [Value.PinBlocks])
-        (fun _ _ _ _ _ _ he => by cases he)) ?_ hhid hanc⟩
+      (Value.subjBackR_leafBlock_m471B hk hsp hrM hwM
+        ((Env.variantsGuarded_read_m638 hgv hget hrK).adtField_m638 hk)
+        (fun _ => by simp [Value.PinBlocks]) (fun _ _ _ _ _ _ he => by cases he)) ?_ hhid hanc⟩
     intro U P₂ ℓ α₀ α τ_p_0 τ_p w w' hP hr hr' hα hnh hR
     cases U with
     | nil => exact absurd (Read.det (.base rfl rfl) hr) (fun he => by cases he)
@@ -1204,7 +1371,8 @@ theorem Env.PostWalkStep.memberBack_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       -⟩ := hAL
     exact ⟨i, Q, .field k :: P, Env.memberBack_anchor_m471B hget hfs hrK hwr
       (by simp [Value.toBC]) Value.visibleChildAt_fold_m471B Value.visibleChildAt_fold_m471B
-      (Value.subjBackR_leafArl_m471B hk L hsp hrN hwN)
+      (Value.subjBackR_leafArl_m471B hk L hsp hrN hwN
+        ((Env.variantsGuarded_read_m638 hgv hget hrK).adtField_m638 hk))
       (hg.hx_m471B fun _ _ _ _ _ _ he => by cases he) hhid hanc⟩
   · obtain ⟨πw, h⟩ := hAWc.memberBack_m471B hhid hanc
     exact ⟨πw.pos, [], πw.projs, h⟩
@@ -1253,13 +1421,14 @@ theorem Env.PostWalkStep.ordStep_of_fksRW_m471B {D : BC.DeclCtx} {Δ : TyVarCtx}
       Env.TrigCov_m466B D Δ Γ Ω → Env.TrigCov_m466B D Δ Γ Ω')
     (hrc : Env.PostWalkStepRC_m620A D Δ Γ Ω Ω' →
       Env.TrigCov_m466B D Δ Γ Ω → Env.TrigCov_m466B D Δ Γ Ω')
+    (hgv : ∀ x root, (BC.Binder.named x, root) ∈ Ω.bindings → root.VariantsGuarded_m637)
     (hhid : ∀ a, a ∈ Ω'.hidden ↔ a ∈ Ω.hidden) (hanc : ∀ p, p ∈ Ω'.anchors ↔ p ∈ Ω.anchors) :
     Env.OrdStep_m466B D Δ Γ Tr Ω Ω' := by
   by_cases hnf : Env.PostWalkStepFF_m605B D Δ Γ Ω Ω'
   · exact ⟨hs, hff hnf⟩
   by_cases hnr : Env.PostWalkStepRC_m620A D Δ Γ Ω Ω'
   · exact ⟨hs, hrc hnr⟩
-  obtain ⟨i, Q, Pc, hm⟩ := hs.memberBack_m471B hnf hnr hhid hanc
+  obtain ⟨i, Q, Pc, hm⟩ := hs.memberBack_m471B hnf hnr hgv hhid hanc
   exact Env.OrdStep_m466B.of_located_m471B hs hm (Env.CrossSafe_m471B.of_fksRW_m471B hf i Q Pc)
     hhid hanc
 
@@ -1276,7 +1445,7 @@ theorem Env.OrdStep_m466B.of_fieldLeaf_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     (hrK : Read root Q (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ))
     (hwK : Write root Q (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ) out)
     (hP : vs[k].LoanSpineAlong false P) (hrc : Read vs[k] P old) (hwP : Write vs[k] P nt f')
-    (hnt : Value.SubjBackR_m471B old nt [])
+    (hgk : vs[k].VariantsGuarded_m637) (hnt : Value.SubjBackR_m471B old nt [])
     (hx : ∀ (U P₂ : PathElems) (ℓ : LoanId) (α₀ α : Lifetime) (τ_p_0 τ_p : BC.Ty) (w w' : Value),
       PathElem.field k :: P = U ++ .deref :: P₂ →
       Read (.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ) U (.mutBorrow ℓ α₀ (some α) τ_p_0 τ_p w) →
@@ -1287,7 +1456,7 @@ theorem Env.OrdStep_m466B.of_fieldLeaf_m471B {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     (hsafe : Env.CrossSafeF_m471B D Δ Γ Ω i (Q ++ .field k :: P))
     (hh : (Ω.update i out).hidden = Ω.hidden) (ha : (Ω.update i out).anchors = Ω.anchors) :
     Env.OrdStep_m466B D Δ Γ Tr Ω (Ω.update i out) := by
-  have hsb := Value.subjBackR_write_m471B hwP hrc hP hnt
+  have hsb := Value.subjBackR_write_m471B hwP hrc hP hgk hnt
   rw [List.append_nil] at hsb
   have hhid : ∀ a, a ∈ (Ω.update i out).hidden ↔ a ∈ Ω.hidden := fun a => by rw [hh]
   have hanc : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors := fun p => by rw [ha]
@@ -1351,6 +1520,7 @@ theorem Env.FoldDeadRightAtL_m471B.ordStep_m471B {D : BC.DeclCtx} {Δ : TyVarCtx
     {Γ : BC.LftCtx} {Tr : Nat → Lifetime → Prop} {i : Nat} {Ω Ω' : Env} {L₀ : PathElems}
     (h : Env.FoldDeadRightAtL_m471B D Δ Γ i Ω Ω' L₀) (hG : Env.DrStepGated_m20w3 D Δ Γ Tr Ω i Ω')
     (hsafe : Env.CrossSafeF_m471B D Δ Γ Ω i L₀)
+    (hgv : ∀ x root, (BC.Binder.named x, root) ∈ Ω.bindings → root.VariantsGuarded_m637)
     (hHA : Env.PostWalkStep D Δ Γ Tr Ω Ω' → Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors) :
     Env.OrdStep_m466B D Δ Γ Tr Ω Ω' := by
   have hs : Env.PostWalkStep D Δ Γ Tr Ω Ω' := .inr (.inl ⟨i, h.toAt, hG⟩)
@@ -1358,6 +1528,7 @@ theorem Env.FoldDeadRightAtL_m471B.ordStep_m471B {D : BC.DeclCtx} {Δ : TyVarCtx
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, P, f', ℓ₁, α₁, α₁', τ₁_0, τ₁, w₁,
     β, τ'_p, τ'_c, hget, hfs, hrK, hwr, hsp, hrM, hwM, -, -, -, -, -, rfl, Y, hY⟩ := h
   refine Env.OrdStep_m466B.of_fieldLeaf_m471B hk hs hget hfs hrK hwr hsp hrM hwM
+    ((Env.variantsGuarded_read_m638 hgv hget hrK).adtField_m638 hk)
     (Value.subjBackR_block_m471B (fun _ => by simp [Value.PinBlocks])
       (fun _ _ _ _ _ _ he => by cases he)) ?_
     (by rw [hY] at hsafe; exact Env.CrossSafeF_m471B.prefix hsafe) hh ha

@@ -182,11 +182,14 @@ theorem Forgettable.source_or_pinnedAnchored {Δ : TyVarCtx} {K : BC.LftCtx} (hD
           | none =>
               rcases Value.forgetBlocked_cases' hcd hfc with ⟨name, h⟩ |
                   ⟨T, n, cons, αs, τs, υs, ηs, z, φ, h⟩ |
-                  ⟨ℓ', α₀', β_c, τ₀', τ', τ_c, h, -⟩ | ⟨ℓ', Α_c, β, τ₀', τ', τ_c0, τ_c, h, -⟩
+                  ⟨ℓ', α₀', β_c, τ₀', τ', τ_c, h, -⟩ | ⟨ℓ', Α_c, β, τ₀', τ', τ_c0, τ_c, h, -⟩ |
+                  ⟨T, n, τs, υs, V, h, hle⟩
               · exact absurd h (hnv name)
               · exact absurd h (hna T n cons αs τs υs ηs z φ)
               · exact absurd h (hnp ℓ' α₀' β_c τ₀' τ' τ_c)
               · exact absurd h (hnc ℓ' Α_c β τ₀' τ' τ_c0 τ_c)
+              · subst h
+                exact absurd hwfc.variants_lt_length_ksb (by omega)
         · refine .inr (.inl ⟨hsd, hcd1.anchorsDead ?_ had⟩)
           simpa using hne.symm
         · exact hpin hne hsd hpm
@@ -222,6 +225,11 @@ theorem Forgettable.source_or_pinnedAnchored {Δ : TyVarCtx} {K : BC.LftCtx} (hD
                           τ', τ_c, u, hQ, hb, hpmb, hu⟩⟩
                     · exact hrec (hpin (by simp) (hs.adt_field_dead hD hwfc hηs (.dead rfl hz) hcd) hpm)
               | _ => simp [Value.childAt] at hcd
+      | variants T n τs vs V =>
+          refine hgen (fun _ h => nomatch h) (fun _ _ _ _ _ _ _ _ _ h => by cases h)
+            (fun _ _ _ _ _ _ h => nomatch h) (fun _ _ _ _ _ _ _ h => nomatch h) ?_
+          rintro rfl
+          simp [Value.childAt] at hcd
       | bot o τ =>
           cases o with
           | none =>

@@ -511,6 +511,9 @@ theorem inFnVars_mem_tyvars {D : DeclCtx} {τ : Ty} {a : String}
     simp only [Ty.typeVars]
     exact (mem_foldl_union _ _ _ _).mpr (Or.inr ⟨_, List.getElem_mem hk, ih⟩)
   | fnPtr hv ha => subst hv; exact ha
+  | variants hv hn hk _ ih =>
+    subst hv
+    exact Ty.mem_typeVars_variants.mpr ⟨_, Variants.lookup_mem hn, _, List.getElem_mem hk, ih⟩
 
 /-- The type variables compared in the `fnptr` mode occur in the type. -/
 theorem fnVars_subset_tyvars {D : DeclCtx} {τ : Ty} {A : Set String}
@@ -578,6 +581,15 @@ theorem fnVars_subset_tyvars {D : DeclCtx} {τ : Ty} {A : Set String}
     simp only [Ty.typeVars, Finset.mem_coe]
     exact (mem_foldl_union _ _ _ _).mpr (Or.inr ⟨_, List.getElem_mem hk, this⟩)
   | fnPtr hv hA => subst hv hA; exact subset_rfl
+  | variants hv hlen _ hA ih =>
+    subst hv hA
+    intro a ha
+    simp only [Set.mem_iUnion] at ha
+    obtain ⟨n, υs, h, k, hak⟩ := ha
+    have hk := Nat.lt_of_lt_of_eq k.isLt (hlen n υs h)
+    have := ih n υs h k hk k.isLt hak
+    simp only [Finset.mem_coe] at this ⊢
+    exact Ty.mem_typeVars_variants.mpr ⟨υs, Variants.lookup_mem h, _, List.getElem_mem hk, this⟩
 
 /-- *Well-formed existential lifetimes*, constructor by constructor and field by
     field (the form `bc_wf` checks, splitting the concrete lists). -/

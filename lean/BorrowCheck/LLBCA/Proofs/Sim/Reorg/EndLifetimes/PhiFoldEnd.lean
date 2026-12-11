@@ -75,6 +75,11 @@ theorem Value.EndLifetimes.phiOk {D : BC.DeclCtx} {Γ : BC.LftCtx} {v v' : Value
       intro hp
       exact Values.PhiOk.of_get fun k hk =>
         ih k (by omega) (Values.PhiOk.get hp k (by omega))
+  | variants hv hv' hlen _ _ ih =>
+      subst hv hv'
+      intro hp
+      exact Values.PhiOk.of_get fun k hk =>
+        ih k (by omega) (Values.PhiOk.get hp k (by omega))
   | adt hv hv' _ _ _ _ _ hlenυ _ _ ih =>
       subst hv hv'
       rintro ⟨hφ, hp⟩

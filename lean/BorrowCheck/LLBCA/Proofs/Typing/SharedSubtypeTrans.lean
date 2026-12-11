@@ -127,6 +127,8 @@ private theorem SharedSubtypeVT.loanView {Δ : TyVarCtx} {Γ : LftCtx}
       · exact .inr (.deadShrBorrowEnter hv hr)
   | adt hv ht => intro β f he; cases ht; cases he
   | cons hv ht => intro β f he; cases ht; cases he
+  | variants hv ht | consVariants hv ht | variantsAdt hv ht | variantsCons hv ht =>
+      intro β f he; cases ht; cases he
   | bot ht hc => intro β f he; cases ht; cases he
   | mutBorrowDeadRight ht hc => intro β f he; cases ht; cases he
   | shrBorrowDeadRight ht hc => intro β f he; cases ht; cases he
@@ -160,9 +162,21 @@ private theorem SharedSubtypeVT.literal_view {Δ : TyVarCtx} {Γ : LftCtx}
   | activatedResLoanSkip hv | activatedResBorrowSkip hv | shrLoan hv | box hv
   | botBot hv | botEnter hv | deadMutBorrowEnter hv | deadShrBorrowEnter hv | adt hv | cons hv | shrLoanLeft hv
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
-  | fnPtr hv => cases hv
+  | fnPtr hv | variants hv | consVariants hv | variantsAdt hv | variantsCons hv => cases hv
   | bot ht | mutBorrowDeadRight ht | shrBorrowDeadRight ht | mutLoanRight ht | shrLoanRight ht
   | resLoanDeadRight ht | resBorrowRight ht => cases ht
+
+/-- In a set of variants with a single present variant `n`, any present variant is `n`. -/
+private theorem lookup_unique_index {V : List (Option (List BC.Ty))} {n n₀ : Nat}
+    {υs μs : List BC.Ty} (hn : BC.Variants.lookup V n = some υs)
+    (hnone : ∀ n', n' ≠ n → BC.Variants.lookup V n' = none)
+    (hlk : BC.Variants.lookup V n₀ = some μs) : n₀ = n ∧ μs = υs := by
+  by_cases hne : n₀ = n
+  · subst hne
+    rw [hn] at hlk
+    exact ⟨rfl, (Option.some.inj hlk).symm⟩
+  · rw [hnone n₀ hne] at hlk
+    cases hlk
 
 set_option maxHeartbeats 1000000 in
 /-- Shared subtyping from well-formed LLBCα values composes with BC shared
@@ -303,6 +317,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
           (BC.SubtypeM.trans hpromise hpromise₀)
           (ihv hwf.2.2.2.1 hinner hcurrent (by
             simp only [Value.pinnedMutBorrow.sizeOf_spec]; omega))
+    | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+        simp at hτ
   have keyInner : ∀ {Γwf : LftCtx} {Αwf : BC.LftSet} {allowDead : Bool}
       {v : Value},
       (∀ {Γ₀ Γwf₀ : LftCtx} {Αwf₀ : BC.LftSet} {allowDead₀ : Bool}
@@ -388,6 +404,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | adt hv ht | cons hv ht => cases ht
             | bot ht | mutBorrowDeadRight ht | shrBorrowDeadRight ht | mutLoanRight ht | shrLoanRight ht
             | resLoanDeadRight ht | resBorrowRight ht => cases ht
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | transRule h₀₁ h₁₂ ih₀₁ ih₁₂ =>
             intro Γ hΓ h
             exact ih₁₂ hΓ (ih₀₁ hΓ h)
@@ -456,6 +474,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | adt hv ht | cons hv ht => cases ht
             | bot ht | mutBorrowDeadRight ht | shrBorrowDeadRight ht | mutLoanRight ht | shrLoanRight ht
             | resLoanDeadRight ht | resBorrowRight ht => cases ht
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | @symbolicElim Γbase _ src tgt s l hsource htarget =>
             intro Γ hΓ h
             subst src; subst tgt
@@ -515,6 +535,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | adt hv ht | cons hv ht => cases ht
             | bot ht | mutBorrowDeadRight ht | shrBorrowDeadRight ht | mutLoanRight ht | shrLoanRight ht
             | resLoanDeadRight ht | resBorrowRight ht => cases ht
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | @symbolicSubtype Γbase _ src tgt s l l' hsource htarget hinner ihInner =>
             intro Γ hΓ h
             subst src; subst tgt
@@ -536,10 +558,10 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 (hstep.shared_change_alpha ∅))
             | cyclicMutLoan hv hm hs => exact .cyclicMutLoan hv hm (BC.SubtypeM.trans hs
                 (hstep.shared_change_alpha ∅))
-            | resLoan hv ha hb hp hc hm hs => exact .resLoan hv ha hb hp hc hm (BC.SubtypeM.trans
-                hs (hstep.shared_change_alpha ∅))
-            | resBorrow hv ha hb hm hf hs => exact .resBorrow hv ha hb hm hf (BC.SubtypeM.trans
-                hs (hstep.shared_change_alpha ∅))
+            | resLoan hv ha hb hp hc hm hs => exact .resLoan hv ha hb hp hc hm (BC.SubtypeM.trans hs
+                (hstep.shared_change_alpha ∅))
+            | resBorrow hv ha hb hm hf hs => exact .resBorrow hv ha hb hm hf (BC.SubtypeM.trans hs
+                (hstep.shared_change_alpha ∅))
             | cyclicResLoan hv hb hm hs => exact .cyclicResLoan hv hb hm (BC.SubtypeM.trans hs
                 (hstep.shared_change_alpha ∅))
             | virtualMutLoanSkip hv hi =>
@@ -581,6 +603,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | adt hv ht | cons hv ht => cases ht
             | bot ht | mutBorrowDeadRight ht | shrBorrowDeadRight ht | mutLoanRight ht | shrLoanRight ht
             | resLoanDeadRight ht | resBorrowRight ht => cases ht
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | @ifThenElse Γbase _ src tgt τ₀ τ₁ τ'₀ τ'₁ s hsource htarget h₀ h₁ ih₀ ih₁ =>
             intro Γ hΓ h
             subst src; subst tgt
@@ -611,10 +635,10 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 (hstep.shared_change_alpha ∅))
             | cyclicMutLoan hv hm hs => exact .cyclicMutLoan hv hm (BC.SubtypeM.trans hs
                 (hstep.shared_change_alpha ∅))
-            | resLoan hv ha hb hp hc hm hs => exact .resLoan hv ha hb hp hc hm (BC.SubtypeM.trans
-                hs (hstep.shared_change_alpha ∅))
-            | resBorrow hv ha hb hm hf hs => exact .resBorrow hv ha hb hm hf (BC.SubtypeM.trans
-                hs (hstep.shared_change_alpha ∅))
+            | resLoan hv ha hb hp hc hm hs => exact .resLoan hv ha hb hp hc hm (BC.SubtypeM.trans hs
+                (hstep.shared_change_alpha ∅))
+            | resBorrow hv ha hb hm hf hs => exact .resBorrow hv ha hb hm hf (BC.SubtypeM.trans hs
+                (hstep.shared_change_alpha ∅))
             | cyclicResLoan hv hb hm hs => exact .cyclicResLoan hv hb hm (BC.SubtypeM.trans hs
                 (hstep.shared_change_alpha ∅))
             | virtualMutLoanSkip hv hi =>
@@ -656,6 +680,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             | adt hv ht | cons hv ht => cases ht
             | bot ht | mutBorrowDeadRight ht | shrBorrowDeadRight ht | mutLoanRight ht | shrLoanRight ht
             | resLoanDeadRight ht | resBorrowRight ht => cases ht
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | sharedBot hsource htarget hcompat =>
             intro Γ hΓ h
             subst hsource
@@ -814,6 +840,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 subst hv
                 exact .activatedResBorrowSkip rfl (ihv hwf.2.1 hi hstep
                   (by simp only [Value.activatedResBorrow.sizeOf_spec]; omega))
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | resBorrow hsource htarget ha hb hp hf ihP =>
             intro Γ hΓ h
             replace ha := hΓ.lftLe ha
@@ -907,6 +935,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 subst hv
                 exact .activatedResBorrowSkip rfl (ihv hwf.2.1 hi hstep
                   (by simp only [Value.activatedResBorrow.sizeOf_spec]; omega))
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | @sharedResLoanActivate Γbase _ src tgt α β p c f hsource htarget hd hpc hcf =>
             intro Γ hΓ h
             replace hd := hΓ.lftDead hd
@@ -994,6 +1024,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 subst hv
                 exact .activatedResBorrowSkip rfl (ihv hwf.2.1 hi hstep
                   (by simp only [Value.activatedResBorrow.sizeOf_spec]; omega))
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | @resLoanActivate Γbase _ src tgt α β p c f hsource htarget hd hcf hforg =>
             intro Γ hΓ h
             replace hd := hΓ.lftDead hd
@@ -1081,6 +1113,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 subst hv
                 exact .activatedResBorrowSkip rfl (ihv hwf.2.1 hi hstep
                   (by simp only [Value.activatedResBorrow.sizeOf_spec]; omega))
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | @resBorrowActivate Γbase _ src tgt α β p f hsource htarget hd =>
             intro Γ hΓ h
             replace hd := hΓ.lftDead hd
@@ -1169,6 +1203,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 subst hv
                 exact .activatedResBorrowSkip rfl (ihv hwf.2.1 hi hstep
                   (by simp only [Value.activatedResBorrow.sizeOf_spec]; omega))
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | mutBorrow hsource htarget hα hpromise hcurrent ihCurrent =>
             intro Γ hΓ h
             replace hα := hΓ.lftLe hα
@@ -1323,6 +1359,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                   (ihv hwf.2.2.2.1 hinner (hcurrent.shared_change_alpha ∅) (by
                     simp only [Value.pinnedMutBorrow.sizeOf_spec]
                     omega))
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | shrBorrow hsource htarget hα hcurrent ihCurrent =>
             intro Γ hΓ h
             replace hα := hΓ.lftLe hα
@@ -1456,6 +1494,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                     (.shrBorrow rfl rfl hα hcurrent))
             | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
             | pinnedMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | @mutLoan Γbase _ src tgt α β τ_inner τ'_inner hsource htarget hα hcurrent ihCurrent =>
             intro Γ hΓ h
             replace hα := hΓ.lftLe hα
@@ -1590,6 +1630,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                     (.mutLoan rfl rfl hα (hcurrent.shared_change_alpha ∅)))
             | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
             | pinnedMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | shrLoan hsource htarget _ hcurrent ihCurrent =>
             intro Γ hΓ h
             replace hcurrent := hcurrent.mono hΓ
@@ -1718,6 +1760,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                     (BC.SubtypeM.shrLoan_shared (hcurrent.shared_change_alpha ∅)))
             | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
             | pinnedMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | box hsource htarget hcurrent ihCurrent =>
             intro Γ hΓ h
             replace hcurrent := hcurrent.mono hΓ
@@ -1834,6 +1878,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                     hinner (.box rfl rfl (hcurrent.shared_change_alpha ∅)))
             | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
             | pinnedMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | @tuple Γbase _ src tgt τs τs' hsource htarget hlen hcomponents ihComponents =>
             intro Γ hΓ h
             replace hcomponents := fun i hi => (hcomponents i hi).mono hΓ
@@ -1949,6 +1995,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                     hinner htuple)
             | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
             | pinnedMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | @mutLoanDeadLeft Γbase _ src tgt α_lft τ_source τ_target hsource htarget hdead hcurrent ihCurrent =>
             intro Γ hΓ h
             replace hdead := hΓ.lftDead hdead
@@ -2074,6 +2122,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                     hinner (houter.shared_change_alpha ∅))
             | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
             | pinnedMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | @sharedShrLoanLeft Γbase _ src tgt α_lft τ_source τ_target hsource htarget hcurrent ihCurrent =>
             intro Γ hΓ h
             replace hcurrent := hcurrent.mono hΓ
@@ -2194,6 +2244,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                     (houter.shared_change_alpha ∅))
             | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
             | pinnedMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | @shrLoanSubsumed Γbase _ src tgt α_lft _ τ_source τ_target hsource htarget _ _ hcurrent
             ihCurrent =>
             intro Γ hΓ h
@@ -2315,6 +2367,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                     (houter.shared_change_alpha ∅))
             | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
             | pinnedMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | @shrLoanDeadLeft Γbase _ src tgt α_lft τ_source τ_target hsource htarget _ hcurrent
             ihCurrent =>
             intro Γ hΓ h
@@ -2436,6 +2490,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                     (houter.shared_change_alpha ∅))
             | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
             | pinnedMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | adt hsource htarget hdB hlenα hlft hlenτ hargs ihArgs =>
             intro Γ hΓ h
             replace hlft := fun i hi => (hlft i hi).mono hΓ
@@ -2531,6 +2587,69 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 have hvlt := Values.getElem_sizeOf_lt _ k hk
                 simp only [Value.adt.sizeOf_spec]
                 omega
+            | variantsAdt hv hτ hdV hlenαV hlenτV hcompat hm hex hfieldTypes hlen hfields =>
+                /- Both the intermediate `τ` and the target `τ'` are folded ADTs.
+                   The BC `SharedSubtype-Adt` step carries the pointwise
+                   lifetime/type-argument premises (`hlenα`, `hlft`, `hlenτ`,
+                   `hargs`), which `TypeDecl.fieldTypes_sharedSubtype` turns into a
+                   BC shared subtyping between the field types at the two argument
+                   tuples. Composing `SharedSubtype-Adt`'s own field premises
+                   (`hfields`, at the intermediate arguments) with those field
+                   steps through `ihv` (on the strictly smaller `vs[k]`) supplies
+                   the field premises at the target arguments. -/
+                injection hτ
+                subst_free
+                obtain ⟨hlen, hfields⟩ := SharedSubtypeVT.adt_fieldsOld rfl hlen hfields
+                have hwfCur := SharedSubtypeVT.wellFormed hD hwf
+                  (.variantsAdtOld rfl rfl hdV hlenαV hlenτV hcompat hm hex rfl hlen hfields)
+                have hcCur := SharedSubtypeVT.closed hD hwf
+                  (.variantsAdtOld rfl rfl hdV hlenαV hlenτV hcompat hm hex rfl hlen hfields)
+                obtain rfl := hdB.unique hdV
+                have hstep := BC.SubtypeM.adtOld (Α := ∅) (m := .shared)
+                    rfl rfl hdB hlenα hlft hlenτ
+                    hargs
+                have hwfTgt := (hstep.wellFormedL_iff hD hcCur).mp hwfCur
+                have hwfCurW := SharedSubtypeVT.wellFormedWF hD hwf
+                  (.variantsAdtOld rfl rfl hdV hlenαV hlenτV hcompat hm hex rfl hlen hfields)
+                have hwfsV := (BC.Ty.WellFormed.adt_iff.mp hwfCurW).2.1
+                have hwfsB := (BC.Ty.WellFormed.adt_iff.mp (hstep.wf_fwd hD hwfCurW)).2.1
+                obtain ⟨⟨_, hdCur, _, hlenTVcur⟩, hargsCur⟩ :=
+                  BC.Ty.WellFormedL.adt_iff.mp hwfCur
+                obtain rfl := hdB.unique hdCur
+                obtain ⟨⟨_, hdTgt, hlenLftTgt, hlenTVtgt⟩, hargsTgt⟩ :=
+                  BC.Ty.WellFormedL.adt_iff.mp hwfTgt
+                obtain rfl := hdB.unique hdTgt
+                have hcCur := SharedSubtypeVT.closed hD hwf
+                  (.variantsAdtOld rfl rfl hdV hlenαV hlenτV hcompat hm hex rfl hlen hfields)
+                have hcTgt := (hstep.closed_iff hD).mp hcCur
+                simp only [BC.Ty.Closed, BC.Ty.ClosedIn, BC.Tys.LC_iff,
+                  List.forall_mem_map, BC.LftVar.LC_ofOpt, implies_true, true_and]
+                  at hcCur hcTgt
+                have hok : BC.SubstWfOk D _ Δ.toBC _ _ :=
+                  ⟨hD, hlenTVcur, hlenTVtgt, hargsCur, hargsTgt, by
+                    refine List.ext_getElem (by simpa using hlenτ) fun j hj _ => ?_
+                    simp only [List.getElem_map]
+                    exact adtArgs_toShape hlenτ hargs j (by simpa using hj), hcCur, hcTgt⟩
+                refine .variantsAdtOld rfl rfl hdB (by simpa using hlenLftTgt.symm)
+                    (hlenτV.trans hlenτ)
+                  (fun j hj => (hcompat j hj).trans
+                    (BC.Compat.ofShapeRec (hargsCur _ (List.getElem_mem (by omega)))
+                      (hargsTgt _ (List.getElem_mem (by omega)))
+                      (hcCur _ (List.getElem_mem (by omega)))
+                      (hcTgt _ (List.getElem_mem (by omega)))
+                      (adtArgs_toShape hlenτ hargs j (by omega))))
+                  hm hex rfl (by
+                    simp only [BC.TypeDecl.fieldTypes, List.length_map] at hlen ⊢
+                    omega) (fun k hk hk' => ?_)
+                have hkS := hlen ▸ hk
+                refine ihv (Values.WellFormed.get hwf.2.2 k hk)
+                  (hfields k hk hkS)
+                  (BC.TypeDecl.fieldTypes_sharedSubtype (hD.consistent hdB)
+                    (hD.wfVarianceCond hdB) (hD.wellFormedCtors hdB) (hD.wfCall hdB) hok
+                    hlenα hlft hlenτ hargs hwfsV hwfsB k hkS) ?_
+                have hvlt := Values.getElem_sizeOf_lt _ k hk
+                simp only [Value.variants.sizeOf_spec]
+                omega
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
                 exact .virtualMutLoanSkip rfl
@@ -2605,6 +2724,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                     hinner (.adtOld rfl rfl hdB hlenα hlft hlenτ hargs))
             | cyclicMutBorrow hv hτ ha0 hpromise hinner => simp at hτ
             | pinnedMutBorrow hv hτ ha0 hpromise hinner => simp at hτ
+            | variants hv hτ | consVariants hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | cons hsource htarget hlenτ hargs hlenυ hfields ihFields =>
             intro Γ hΓ h
             replace hfields := fun i hi => (hfields i hi).mono hΓ
@@ -2648,6 +2769,18 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                   (hfieldsv k hk) ((hfields k hkμ).shared_change_alpha ∅)
                 have hvlt := Values.getElem_sizeOf_lt _ k hk
                 simp only [Value.adt.sizeOf_spec]
+                omega
+            | variantsCons hv hτ hlenτV hcompat hlenv hfieldsv =>
+                injection hτ
+                subst_free
+                refine .variantsCons rfl rfl (hlenτV.trans hlenτ)
+                  (fun j hj => (hcompat j hj).trans (hargs j (by omega)))
+                  (by omega) (fun k hk => ?_)
+                have hkμ := hlenv ▸ hk
+                apply ihv (Values.WellFormed.get hwf.2.2 k hk)
+                  (hfieldsv k hk) ((hfields k hkμ).shared_change_alpha ∅)
+                have hvlt := Values.getElem_sizeOf_lt _ k hk
+                simp only [Value.variants.sizeOf_spec]
                 omega
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
@@ -2732,6 +2865,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                     (fun k hk => (hfields k hk).shared_change_alpha ∅)))
             | cyclicMutBorrow hv hτ ha0 hpromise hinner => simp at hτ
             | pinnedMutBorrow hv hτ ha0 hpromise hinner => simp at hτ
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ =>
+                simp at hτ
         | consAdt hsource htarget hdB hlenα hlenτ hargs hnidx hfieldTypes hlenυ hfields ihFields
             harity hex =>
             intro Γ hΓ h
@@ -2776,6 +2911,19 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                   (hfieldsv k hk) ((hfields k (by omega)).shared_change_alpha ∅) ?_
                 have hvlt := Values.getElem_sizeOf_lt _ k hk
                 simp only [Value.adt.sizeOf_spec]
+                omega
+            | variantsCons hv hτ hlenτV hcompat hlenv hfieldsv =>
+                /- Compose the field steps via `ihv` on strictly smaller values;
+                   compose annotation compatibility separately. -/
+                injection hτ
+                subst_free
+                refine .variantsAdtOld rfl rfl hdB hlenα (hlenτV.trans hlenτ)
+                  (fun j hj => (hcompat j hj).trans (hargs j (by omega)))
+                  hnidx hex rfl (by omega) (fun k hk hk' => ?_)
+                refine ihv (Values.WellFormed.get hwf.2.2 k hk)
+                  (hfieldsv k hk) ((hfields k (by omega)).shared_change_alpha ∅) ?_
+                have hvlt := Values.getElem_sizeOf_lt _ k hk
+                simp only [Value.variants.sizeOf_spec]
                 omega
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
@@ -2860,6 +3008,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                         hlenυ (fun k hk => (hfields k hk).shared_change_alpha ∅) harity hex))
             | cyclicMutBorrow hv hτ ha0 hpromise hinner => simp at hτ
             | pinnedMutBorrow hv hτ ha0 hpromise hinner => simp at hτ
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ =>
+                simp at hτ
         | adtStruct hsource htarget hdB hlenα hone hlenτ hargs hfieldTypes hlenυ
             hfields ihFields harity hex =>
             intro Γ hΓ h
@@ -2914,6 +3064,28 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                   (hfieldsv k hk hkf) ((hfields k hkf).shared_change_alpha ∅) ?_
                 have hvlt := Values.getElem_sizeOf_lt _ k hk
                 simp only [Value.adt.sizeOf_spec]
+                omega
+            | variantsAdt hv hτ hdV hlenαV hlenτV hcompatv hmv _ hfieldTypesv hlenv hfieldsv =>
+                /- `SharedSubtype-Adt` carries its field premises `hfieldsv`
+                   (`vs[k] ≤ˢ (fieldTypes m ᾱ' τ̄')[k]`), instantiated at the target
+                   ADT's arguments. `Adt-Struct` forces a single constructor
+                   (`hone`), so `m = 0` and those field types are exactly the
+                   `Adt-Struct` field types read by `hfields` (`(fieldTypes 0 …)[k]
+                   ≤ υs[k]`). Composing the two pointwise through `ihv` closes the
+                   `SharedSubtype-Cons` field premises. -/
+                injection hτ
+                subst_free
+                obtain ⟨hlenv, hfieldsv⟩ := SharedSubtypeVT.adt_fieldsOld rfl hlenv hfieldsv
+                obtain rfl := hdB.unique hdV
+                obtain rfl := Nat.lt_one_iff.mp (hone ▸ hmv)
+                refine .variantsCons rfl rfl (hlenτV.trans hlenτ)
+                  (fun j hj => (hcompatv j hj).trans (hargs j (by omega)))
+                  (by omega) (fun k hk => ?_)
+                have hkf := hlenv ▸ hk
+                refine ihv (Values.WellFormed.get hwf.2.2 k hk)
+                  (hfieldsv k hk hkf) ((hfields k hkf).shared_change_alpha ∅) ?_
+                have hvlt := Values.getElem_sizeOf_lt _ k hk
+                simp only [Value.variants.sizeOf_spec]
                 omega
             | virtualMutLoanSkip hv hinner =>
                 subst_vars
@@ -2998,6 +3170,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                       (fun k hk => (hfields k hk).shared_change_alpha ∅) harity hex))
             | cyclicMutBorrow hv hτ ha0 hpromise hinner => simp at hτ
             | pinnedMutBorrow hv hτ ha0 hpromise hinner => simp at hτ
+            | variants hv hτ | consVariants hv hτ | variantsCons hv hτ =>
+                simp at hτ
         | @mutLoanRight Γbase _ src tgt α τ τ'_inner hsource htarget hinner ihInner =>
             intro Γ hΓ h
             subst hsource
@@ -3011,6 +3185,425 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             have hctx := BC.Ctx.Le.kill_self Γ α
             exact .mutLoanRight rfl
               (ihInner (BC.Ctx.Le.kill hΓ _) (h.mono hctx))
+        | variants hs ht hT hlenτ harity hτs hV hV' hnone hlenυ hυs hσ hlen hcomp ih =>
+            intro Γ hΓ h
+            have hυsΓ := fun m υs υs' (hm : _ ∧ _) k (hk : k < List.length υs)
+                (hk' : k < List.length υs') =>
+              ((hυs m υs υs' hm k hk hk').mono hΓ).shared_change_alpha ∅
+            subst hs; subst ht
+            have hstep := BC.SubtypeM.variants (Α := ∅) (m := .shared) (Γ := Γ) rfl rfl hT hlenτ
+              harity hτs hV hV' hnone hlenυ hυsΓ hσ hlen hcomp
+            cases h with
+            | fnPtr hv hτ => cases hτ
+            | folded hv hne hs => exact .folded hv hne (BC.SubtypeM.trans hs hstep)
+            | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht
+            | ifThenElseFalse hv ht =>
+                cases ht
+            | resLoan hv ha hb hp hc hm hs =>
+                exact .resLoan hv ha hb hp hc hm (BC.SubtypeM.trans hs hstep)
+            | resBorrow hv ha hb hm hf hs =>
+                exact .resBorrow hv ha hb hm hf (BC.SubtypeM.trans hs hstep)
+            | cyclicResLoan hv hb hm hs =>
+                exact .cyclicResLoan hv hb hm (BC.SubtypeM.trans hs hstep)
+            | cyclicResBorrow hv ht => simp at ht
+            | activatedResLoan hv ht => simp at ht
+            | activatedResBorrow hv ht => simp at ht
+            | activatedResLoanSkip hv hi =>
+                subst hv
+                exact .activatedResLoanSkip rfl (ihv hwf.2.2.1 hi hstep
+                  (by simp only [Value.activatedResLoan.sizeOf_spec]; omega))
+            | activatedResBorrowSkip hv hi =>
+                subst hv
+                exact .activatedResBorrowSkip rfl (ihv hwf.2.1 hi hstep
+                  (by simp only [Value.activatedResBorrow.sizeOf_spec]; omega))
+            | resLoanDeadRight ht => simp at ht
+            | resBorrowRight ht => simp at ht
+            | virtualMutLoanSkip hv hinner =>
+                subst_vars
+                exact .virtualMutLoanSkip rfl (ihv hwf.1 hinner hstep (by
+                  simp only [Value.virtualMutLoan.sizeOf_spec]; omega))
+            | fakeMutLoanSkip hv hinner =>
+                subst_vars
+                rename_i a0 tsrc vinner
+                change vinner.WellFormed D Δ Γwf Αwf allowDead at hwf
+                exact .fakeMutLoanSkip rfl (ihv hwf hinner hstep (by
+                  simp only [Value.fakeMutLoan.sizeOf_spec]; omega))
+            | shrLoanLeft hv hinner =>
+                subst_vars
+                rename_i l0 a0 vinner
+                obtain ⟨-, hwf⟩ := hwf
+                exact .shrLoanLeft rfl (ihv hwf hinner hstep (by
+                  simp only [Value.shrLoan.sizeOf_spec]; omega))
+            | botEnter hv hinner =>
+                subst_vars
+                exact .botEnter rfl (ihv hwf.2.2.1 hinner hstep (by
+                  simp only [Value.bot.sizeOf_spec, Option.some.sizeOf_spec]; omega))
+            | deadMutBorrowEnter hv hinner =>
+                subst_vars
+                exact .deadMutBorrowEnter rfl (ihv hwf.2.2.2.2.2.2.2.2.2 hinner hstep (by
+                  simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
+            | deadShrBorrowEnter hv hinner =>
+                subst_vars
+                exact .deadShrBorrowEnter rfl (ihv hwf.2.2.2.2.2.2 hinner hstep (by
+                  simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
+            | mutLoan hv ha0 hmem hinner =>
+                subst hv
+                exact .mutLoan rfl ha0 hmem (BC.SubtypeM.trans hinner hstep)
+            | virtualMutLoan hv ha0 hmem hinner =>
+                subst hv
+                exact .virtualMutLoan rfl ha0 hmem (BC.SubtypeM.trans hinner hstep)
+            | cyclicMutLoan hv hmem hinner =>
+                subst hv
+                exact .cyclicMutLoan rfl hmem (BC.SubtypeM.trans hinner hstep)
+            | var hv hτ | lit hv hτ | tuple hv hτ | mutBorrow hv hτ | deadMutBorrow hv hτ
+            | shrBorrow hv hτ | deadShrBorrow hv hτ | fakeMutLoan hv hτ | shrLoan hv hτ | box hv hτ
+            | botBot hv hτ | cyclicMutBorrow hv hτ | pinnedMutBorrow hv hτ => simp at hτ
+            | bot hτ | mutBorrowDeadRight hτ | shrBorrowDeadRight hτ | mutLoanRight hτ
+            | shrLoanRight hτ => simp at hτ
+            | adt hv hτ | cons hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
+            | variants hv hτ hd hlenτV hcompat hVlenV hlk hlenv hfieldsv hσv hlenm hcm =>
+                have hvt := SharedSubtypeVT.variants hv hτ hd hlenτV hcompat hVlenV hlk hlenv
+                  hfieldsv hσv hlenm hcm
+                have hwfCur := SharedSubtypeVT.wellFormed hD hwf hvt
+                have hcCur := SharedSubtypeVT.closed hD hwf hvt
+                have hwfTgt := (hstep.wellFormedL_iff hD hcCur).mp hwfCur
+                subst hv
+                injection hτ
+                subst_free
+                obtain ⟨-, ⟨T_d', hd', -, hVlen', hlenF', hcompF'⟩, -⟩ :=
+                  BC.Ty.WellFormedL.variants_iff.mp hwfTgt
+                obtain rfl := hd.unique hd'
+                obtain ⟨μs', hlk'⟩ := Option.ne_none_iff_exists'.mp
+                  (hnone _ (by rw [hlk]; exact Option.some_ne_none _))
+                have hlenμ := hlenυ _ _ _ ⟨hlk, hlk'⟩
+                refine .variants rfl rfl hd (hlenτV.trans hlenτ)
+                  (fun j hj => (hcompat j hj).trans (hτs j (by omega))) hVlen'.symm hlk'
+                  (hlenv.trans hlenμ) (fun k hk => ?_) rfl
+                  (fun m μs h => (hlenF' m μs h.2).symm) (fun m μs h => hcompF' m μs h.2)
+                refine ihv (Values.WellFormed.get hwf.2.2 k hk) (hfieldsv k hk)
+                  (hυsΓ _ _ _ ⟨hlk, hlk'⟩ k (by omega) (by omega)) ?_
+                have hvlt := Values.getElem_sizeOf_lt _ k hk
+                simp only [Value.variants.sizeOf_spec]
+                omega
+            | consVariants hv hτ hd hlenτV hcompat hVlenV hlk hlenv hfieldsv hσv hlenm hcm =>
+                have hvt := SharedSubtypeVT.consVariants hv hτ hd hlenτV hcompat hVlenV hlk hlenv
+                  hfieldsv hσv hlenm hcm
+                have hwfCur := SharedSubtypeVT.wellFormed hD hwf hvt
+                have hcCur := SharedSubtypeVT.closed hD hwf hvt
+                have hwfTgt := (hstep.wellFormedL_iff hD hcCur).mp hwfCur
+                subst hv
+                injection hτ
+                subst_free
+                obtain ⟨-, ⟨T_d', hd', -, hVlen', hlenF', hcompF'⟩, -⟩ :=
+                  BC.Ty.WellFormedL.variants_iff.mp hwfTgt
+                obtain rfl := hd.unique hd'
+                obtain ⟨μs', hlk'⟩ := Option.ne_none_iff_exists'.mp
+                  (hnone _ (by rw [hlk]; exact Option.some_ne_none _))
+                have hlenμ := hlenυ _ _ _ ⟨hlk, hlk'⟩
+                refine .consVariants rfl rfl hd (hlenτV.trans hlenτ)
+                  (fun j hj => (hcompat j hj).trans (hτs j (by omega))) hVlen'.symm hlk'
+                  (hlenv.trans hlenμ) (fun k hk => ?_) rfl
+                  (fun m μs h => (hlenF' m μs h.2).symm) (fun m μs h => hcompF' m μs h.2)
+                refine ihv (Values.WellFormed.get hwf.adt_values k hk) (hfieldsv k hk)
+                  (hυsΓ _ _ _ ⟨hlk, hlk'⟩ k (by omega) (by omega)) ?_
+                have hvlt := Values.getElem_sizeOf_lt _ k hk
+                simp only [Value.adt.sizeOf_spec]
+                omega
+        | consVariants hs ht hT hV hn hnone =>
+            intro Γ hΓ h
+            subst hs; subst ht
+            rename_i T T_d n τs υs V
+            have hstep := BC.SubtypeM.consVariants (D := D) (Δ := Δ.toBC) (Α := ∅) (m := .shared)
+              (Γ := Γ) (τs := τs)
+              rfl rfl hT hV hn hnone
+            cases h with
+            | fnPtr hv hτ => cases hτ
+            | folded hv hne hs => exact .folded hv hne (BC.SubtypeM.trans hs hstep)
+            | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht
+            | ifThenElseFalse hv ht =>
+                cases ht
+            | resLoan hv ha hb hp hc hm hs =>
+                exact .resLoan hv ha hb hp hc hm (BC.SubtypeM.trans hs hstep)
+            | resBorrow hv ha hb hm hf hs =>
+                exact .resBorrow hv ha hb hm hf (BC.SubtypeM.trans hs hstep)
+            | cyclicResLoan hv hb hm hs =>
+                exact .cyclicResLoan hv hb hm (BC.SubtypeM.trans hs hstep)
+            | cyclicResBorrow hv ht => simp at ht
+            | activatedResLoan hv ht => simp at ht
+            | activatedResBorrow hv ht => simp at ht
+            | activatedResLoanSkip hv hi =>
+                subst hv
+                exact .activatedResLoanSkip rfl (ihv hwf.2.2.1 hi hstep
+                  (by simp only [Value.activatedResLoan.sizeOf_spec]; omega))
+            | activatedResBorrowSkip hv hi =>
+                subst hv
+                exact .activatedResBorrowSkip rfl (ihv hwf.2.1 hi hstep
+                  (by simp only [Value.activatedResBorrow.sizeOf_spec]; omega))
+            | resLoanDeadRight ht => simp at ht
+            | resBorrowRight ht => simp at ht
+            | virtualMutLoanSkip hv hinner =>
+                subst_vars
+                exact .virtualMutLoanSkip rfl (ihv hwf.1 hinner hstep (by
+                  simp only [Value.virtualMutLoan.sizeOf_spec]; omega))
+            | fakeMutLoanSkip hv hinner =>
+                subst_vars
+                rename_i a0 tsrc vinner
+                change vinner.WellFormed D Δ Γwf Αwf allowDead at hwf
+                exact .fakeMutLoanSkip rfl (ihv hwf hinner hstep (by
+                  simp only [Value.fakeMutLoan.sizeOf_spec]; omega))
+            | shrLoanLeft hv hinner =>
+                subst_vars
+                rename_i l0 a0 vinner
+                obtain ⟨-, hwf⟩ := hwf
+                exact .shrLoanLeft rfl (ihv hwf hinner hstep (by
+                  simp only [Value.shrLoan.sizeOf_spec]; omega))
+            | botEnter hv hinner =>
+                subst_vars
+                exact .botEnter rfl (ihv hwf.2.2.1 hinner hstep (by
+                  simp only [Value.bot.sizeOf_spec, Option.some.sizeOf_spec]; omega))
+            | deadMutBorrowEnter hv hinner =>
+                subst_vars
+                exact .deadMutBorrowEnter rfl (ihv hwf.2.2.2.2.2.2.2.2.2 hinner hstep (by
+                  simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
+            | deadShrBorrowEnter hv hinner =>
+                subst_vars
+                exact .deadShrBorrowEnter rfl (ihv hwf.2.2.2.2.2.2 hinner hstep (by
+                  simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
+            | mutLoan hv ha0 hmem hinner =>
+                subst hv
+                exact .mutLoan rfl ha0 hmem (BC.SubtypeM.trans hinner hstep)
+            | virtualMutLoan hv ha0 hmem hinner =>
+                subst hv
+                exact .virtualMutLoan rfl ha0 hmem (BC.SubtypeM.trans hinner hstep)
+            | cyclicMutLoan hv hmem hinner =>
+                subst hv
+                exact .cyclicMutLoan rfl hmem (BC.SubtypeM.trans hinner hstep)
+            | var hv hτ | lit hv hτ | tuple hv hτ | mutBorrow hv hτ | deadMutBorrow hv hτ
+            | shrBorrow hv hτ | deadShrBorrow hv hτ | fakeMutLoan hv hτ | shrLoan hv hτ | box hv hτ
+            | botBot hv hτ | cyclicMutBorrow hv hτ | pinnedMutBorrow hv hτ => simp at hτ
+            | bot hτ | mutBorrowDeadRight hτ | shrBorrowDeadRight hτ | mutLoanRight hτ
+            | shrLoanRight hτ => simp at hτ
+            | adt hv hτ | variants hv hτ | variantsAdt hv hτ | consVariants hv hτ =>
+                simp at hτ
+            | cons hv hτ hlenτV hcompat hlenv hfieldsv =>
+                injection hτ
+                subst_free
+                exact .consVariants rfl rfl hT hlenτV hcompat hV hn hlenv hfieldsv rfl
+                  (fun m μs ⟨hmn, hm⟩ => by rw [hnone m hmn] at hm; cases hm)
+                  (fun m μs ⟨hmn, hm⟩ => by rw [hnone m hmn] at hm; cases hm)
+            | variantsCons hv hτ hlenτV hcompat hlenv hfieldsv =>
+                injection hτ
+                subst_free
+                exact .variants rfl rfl hT hlenτV hcompat hV hn hlenv hfieldsv rfl
+                  (fun m μs ⟨hmn, hm⟩ => by rw [hnone m hmn] at hm; cases hm)
+                  (fun m μs ⟨hmn, hm⟩ => by rw [hnone m hmn] at hm; cases hm)
+        | variantsCons hs ht hT hV hlenτ hτs hn hnone hlenυ hυs ih =>
+            intro Γ hΓ h
+            have hυsΓ := fun k (hk : k < _) => ((hυs k hk).mono hΓ).shared_change_alpha ∅
+            subst hs; subst ht
+            have hstep := BC.SubtypeM.variantsCons (Α := ∅) (m := .shared) (Γ := Γ) rfl rfl hT hV
+              hlenτ hτs hn hnone hlenυ hυsΓ
+            cases h with
+            | fnPtr hv hτ => cases hτ
+            | folded hv hne hs => exact .folded hv hne (BC.SubtypeM.trans hs hstep)
+            | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht
+            | ifThenElseFalse hv ht =>
+                cases ht
+            | resLoan hv ha hb hp hc hm hs =>
+                exact .resLoan hv ha hb hp hc hm (BC.SubtypeM.trans hs hstep)
+            | resBorrow hv ha hb hm hf hs =>
+                exact .resBorrow hv ha hb hm hf (BC.SubtypeM.trans hs hstep)
+            | cyclicResLoan hv hb hm hs =>
+                exact .cyclicResLoan hv hb hm (BC.SubtypeM.trans hs hstep)
+            | cyclicResBorrow hv ht => simp at ht
+            | activatedResLoan hv ht => simp at ht
+            | activatedResBorrow hv ht => simp at ht
+            | activatedResLoanSkip hv hi =>
+                subst hv
+                exact .activatedResLoanSkip rfl (ihv hwf.2.2.1 hi hstep
+                  (by simp only [Value.activatedResLoan.sizeOf_spec]; omega))
+            | activatedResBorrowSkip hv hi =>
+                subst hv
+                exact .activatedResBorrowSkip rfl (ihv hwf.2.1 hi hstep
+                  (by simp only [Value.activatedResBorrow.sizeOf_spec]; omega))
+            | resLoanDeadRight ht => simp at ht
+            | resBorrowRight ht => simp at ht
+            | virtualMutLoanSkip hv hinner =>
+                subst_vars
+                exact .virtualMutLoanSkip rfl (ihv hwf.1 hinner hstep (by
+                  simp only [Value.virtualMutLoan.sizeOf_spec]; omega))
+            | fakeMutLoanSkip hv hinner =>
+                subst_vars
+                rename_i a0 tsrc vinner
+                change vinner.WellFormed D Δ Γwf Αwf allowDead at hwf
+                exact .fakeMutLoanSkip rfl (ihv hwf hinner hstep (by
+                  simp only [Value.fakeMutLoan.sizeOf_spec]; omega))
+            | shrLoanLeft hv hinner =>
+                subst_vars
+                rename_i l0 a0 vinner
+                obtain ⟨-, hwf⟩ := hwf
+                exact .shrLoanLeft rfl (ihv hwf hinner hstep (by
+                  simp only [Value.shrLoan.sizeOf_spec]; omega))
+            | botEnter hv hinner =>
+                subst_vars
+                exact .botEnter rfl (ihv hwf.2.2.1 hinner hstep (by
+                  simp only [Value.bot.sizeOf_spec, Option.some.sizeOf_spec]; omega))
+            | deadMutBorrowEnter hv hinner =>
+                subst_vars
+                exact .deadMutBorrowEnter rfl (ihv hwf.2.2.2.2.2.2.2.2.2 hinner hstep (by
+                  simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
+            | deadShrBorrowEnter hv hinner =>
+                subst_vars
+                exact .deadShrBorrowEnter rfl (ihv hwf.2.2.2.2.2.2 hinner hstep (by
+                  simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
+            | mutLoan hv ha0 hmem hinner =>
+                subst hv
+                exact .mutLoan rfl ha0 hmem (BC.SubtypeM.trans hinner hstep)
+            | virtualMutLoan hv ha0 hmem hinner =>
+                subst hv
+                exact .virtualMutLoan rfl ha0 hmem (BC.SubtypeM.trans hinner hstep)
+            | cyclicMutLoan hv hmem hinner =>
+                subst hv
+                exact .cyclicMutLoan rfl hmem (BC.SubtypeM.trans hinner hstep)
+            | var hv hτ | lit hv hτ | tuple hv hτ | mutBorrow hv hτ | deadMutBorrow hv hτ
+            | shrBorrow hv hτ | deadShrBorrow hv hτ | fakeMutLoan hv hτ | shrLoan hv hτ | box hv hτ
+            | botBot hv hτ | cyclicMutBorrow hv hτ | pinnedMutBorrow hv hτ => simp at hτ
+            | bot hτ | mutBorrowDeadRight hτ | shrBorrowDeadRight hτ | mutLoanRight hτ
+            | shrLoanRight hτ => simp at hτ
+            | adt hv hτ | cons hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
+            | variants hv hτ hd hlenτV hcompat hVlenV hlk hlenv hfieldsv hσv hlenm hcm =>
+                subst hv
+                injection hτ
+                subst_free
+                obtain ⟨rfl, rfl⟩ := lookup_unique_index hn hnone hlk
+                refine .variantsCons rfl rfl (hlenτV.trans hlenτ)
+                  (fun j hj => (hcompat j hj).trans (hτs j (by omega))) (hlenv.trans hlenυ)
+                  (fun k hk => ?_)
+                refine ihv (Values.WellFormed.get hwf.2.2 k hk) (hfieldsv k hk)
+                  (hυsΓ k (by omega)) ?_
+                have hvlt := Values.getElem_sizeOf_lt _ k hk
+                simp only [Value.variants.sizeOf_spec]
+                omega
+            | consVariants hv hτ hd hlenτV hcompat hVlenV hlk hlenv hfieldsv hσv hlenm hcm =>
+                subst hv
+                injection hτ
+                subst_free
+                obtain ⟨rfl, rfl⟩ := lookup_unique_index hn hnone hlk
+                refine .cons rfl rfl (hlenτV.trans hlenτ)
+                  (fun j hj => (hcompat j hj).trans (hτs j (by omega))) (hlenv.trans hlenυ)
+                  (fun k hk => ?_)
+                refine ihv (Values.WellFormed.get hwf.adt_values k hk) (hfieldsv k hk)
+                  (hυsΓ k (by omega)) ?_
+                have hvlt := Values.getElem_sizeOf_lt _ k hk
+                simp only [Value.adt.sizeOf_spec]
+                omega
+        | variantsAdt hs ht hT hα hlenτ harity hτs hV hex hσ hlen hυs ih =>
+            intro Γ hΓ h
+            have hυsΓ := fun m υs (hm : BC.Variants.lookup _ m = some υs) k
+                (hk : k < List.length υs)
+                hk' => ((hυs m υs hm k hk hk').mono hΓ).shared_change_alpha ∅
+            subst hs; subst ht
+            have hstep := BC.SubtypeM.variantsAdt (Α := ∅) (m := .shared) (Γ := Γ) rfl rfl hT hα
+              hlenτ harity hτs hV hex hσ hlen hυsΓ
+            cases h with
+            | fnPtr hv hτ => cases hτ
+            | folded hv hne hs => exact .folded hv hne (BC.SubtypeM.trans hs hstep)
+            | symbolicElim hv ht | symbolicSubtype hv ht | ifThenElseTrue hv ht
+            | ifThenElseFalse hv ht =>
+                cases ht
+            | resLoan hv ha hb hp hc hm hs =>
+                exact .resLoan hv ha hb hp hc hm (BC.SubtypeM.trans hs hstep)
+            | resBorrow hv ha hb hm hf hs =>
+                exact .resBorrow hv ha hb hm hf (BC.SubtypeM.trans hs hstep)
+            | cyclicResLoan hv hb hm hs =>
+                exact .cyclicResLoan hv hb hm (BC.SubtypeM.trans hs hstep)
+            | cyclicResBorrow hv ht => simp at ht
+            | activatedResLoan hv ht => simp at ht
+            | activatedResBorrow hv ht => simp at ht
+            | activatedResLoanSkip hv hi =>
+                subst hv
+                exact .activatedResLoanSkip rfl (ihv hwf.2.2.1 hi hstep
+                  (by simp only [Value.activatedResLoan.sizeOf_spec]; omega))
+            | activatedResBorrowSkip hv hi =>
+                subst hv
+                exact .activatedResBorrowSkip rfl (ihv hwf.2.1 hi hstep
+                  (by simp only [Value.activatedResBorrow.sizeOf_spec]; omega))
+            | resLoanDeadRight ht => simp at ht
+            | resBorrowRight ht => simp at ht
+            | virtualMutLoanSkip hv hinner =>
+                subst_vars
+                exact .virtualMutLoanSkip rfl (ihv hwf.1 hinner hstep (by
+                  simp only [Value.virtualMutLoan.sizeOf_spec]; omega))
+            | fakeMutLoanSkip hv hinner =>
+                subst_vars
+                rename_i a0 tsrc vinner
+                change vinner.WellFormed D Δ Γwf Αwf allowDead at hwf
+                exact .fakeMutLoanSkip rfl (ihv hwf hinner hstep (by
+                  simp only [Value.fakeMutLoan.sizeOf_spec]; omega))
+            | shrLoanLeft hv hinner =>
+                subst_vars
+                rename_i l0 a0 vinner
+                obtain ⟨-, hwf⟩ := hwf
+                exact .shrLoanLeft rfl (ihv hwf hinner hstep (by
+                  simp only [Value.shrLoan.sizeOf_spec]; omega))
+            | botEnter hv hinner =>
+                subst_vars
+                exact .botEnter rfl (ihv hwf.2.2.1 hinner hstep (by
+                  simp only [Value.bot.sizeOf_spec, Option.some.sizeOf_spec]; omega))
+            | deadMutBorrowEnter hv hinner =>
+                subst_vars
+                exact .deadMutBorrowEnter rfl (ihv hwf.2.2.2.2.2.2.2.2.2 hinner hstep (by
+                  simp only [Value.deadMutBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
+            | deadShrBorrowEnter hv hinner =>
+                subst_vars
+                exact .deadShrBorrowEnter rfl (ihv hwf.2.2.2.2.2.2 hinner hstep (by
+                  simp only [Value.deadShrBorrow.sizeOf_spec, Option.some.sizeOf_spec]; omega))
+            | mutLoan hv ha0 hmem hinner =>
+                subst hv
+                exact .mutLoan rfl ha0 hmem (BC.SubtypeM.trans hinner hstep)
+            | virtualMutLoan hv ha0 hmem hinner =>
+                subst hv
+                exact .virtualMutLoan rfl ha0 hmem (BC.SubtypeM.trans hinner hstep)
+            | cyclicMutLoan hv hmem hinner =>
+                subst hv
+                exact .cyclicMutLoan rfl hmem (BC.SubtypeM.trans hinner hstep)
+            | var hv hτ | lit hv hτ | tuple hv hτ | mutBorrow hv hτ | deadMutBorrow hv hτ
+            | shrBorrow hv hτ | deadShrBorrow hv hτ | fakeMutLoan hv hτ | shrLoan hv hτ | box hv hτ
+            | botBot hv hτ | cyclicMutBorrow hv hτ | pinnedMutBorrow hv hτ => simp at hτ
+            | bot hτ | mutBorrowDeadRight hτ | shrBorrowDeadRight hτ | mutLoanRight hτ
+            | shrLoanRight hτ => simp at hτ
+            | adt hv hτ | cons hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
+            | variants hv hτ hd hlenτV hcompat hVlenV hlk hlenv hfieldsv hσv hlenm hcm =>
+                subst hv
+                injection hτ
+                subst_free
+                have hn₀ := BC.Variants.lt_length_of_lookup hlk
+                have hlenμ := hlen _ _ hlk
+                refine .variantsAdt rfl rfl hT hα (hlenτV.trans hlenτ)
+                  (fun j hj => (hcompat j hj).trans (hτs j (by omega))) (by omega) (hex _ _ hlk) rfl
+                  (hlenv.trans hlenμ) (fun k hk => ?_)
+                refine ihv (Values.WellFormed.get hwf.2.2 k hk) (hfieldsv k hk)
+                  (hυsΓ _ _ hlk k (by omega) (by omega)) ?_
+                have hvlt := Values.getElem_sizeOf_lt _ k hk
+                simp only [Value.variants.sizeOf_spec]
+                omega
+            | consVariants hv hτ hd hlenτV hcompat hVlenV hlk hlenv hfieldsv hσv hlenm hcm =>
+                subst hv
+                injection hτ
+                subst_free
+                have hn₀ := BC.Variants.lt_length_of_lookup hlk
+                have hlenμ := hlen _ _ hlk
+                refine .adt rfl rfl hT hα (hlenτV.trans hlenτ)
+                  (fun j hj => (hcompat j hj).trans (hτs j (by omega))) (by omega) (hex _ _ hlk) rfl
+                  (hlenv.trans hlenμ) (fun k hk => ?_)
+                refine ihv (Values.WellFormed.get hwf.adt_values k hk) (hfieldsv k hk)
+                  (hυsΓ _ _ hlk k (by omega) (by omega)) ?_
+                have hvlt := Values.getElem_sizeOf_lt _ k hk
+                simp only [Value.adt.sizeOf_spec]
+                omega
         | bot hsource htarget _ hcompat =>
             intro Γ hΓ h
             subst hsource
@@ -3121,6 +3714,8 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 subst hv
                 exact .activatedResBorrowSkip rfl (ihv hwf.2.1 hi hstep
                   (by simp only [Value.activatedResBorrow.sizeOf_spec]; omega))
+            | variants hv hτ | consVariants hv hτ | variantsAdt hv hτ | variantsCons hv hτ =>
+                simp at hτ
   have key : ∀ N, ∀ {Γ Γwf : LftCtx} {Αwf : BC.LftSet} {allowDead : Bool}
       {v : Value} {τ τ' : BC.Ty},
       v.WellFormed D Δ Γwf Αwf allowDead →
@@ -3417,6 +4012,31 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                       simpa [HasType, BC.LftCtx.killOpt] using h
                     exact SharedSubtypeVT.trans hD hwfk (hfields k hk)
                       (hsub'.toSharedRec)
+        | variants T m τs vs V =>
+            obtain ⟨-, ⟨T_d, hd, hnlt, hV, -⟩, hvs⟩ := hwf
+            have hfields : ∀ k (hk : k < vs.length),
+                SharedSubtypeVT D Δ Γ vs[k] vs[k].toBC := by
+              intro k hk
+              refine ih (Values.WellFormed.get hvs k hk) ?_
+              have hcomponent := Values.getElem_sizeOf_lt vs k hk
+              simp only [Value.variants.sizeOf_spec] at hsize
+              omega
+            obtain ⟨-, ⟨T_d', hd', -, hVlen, hlenF, hcompF⟩, -⟩ :=
+              BC.Ty.WellFormedL.variants_iff.mp hV.toL
+            obtain rfl := hd.unique hd'
+            rw [List.length_set] at hVlen
+            have hnV : m < V.length := hVlen ▸ hnlt
+            simp only [Value.toBC]
+            refine .variants rfl rfl hd rfl (fun _ _ => BC.Compat.reflOld rfl)
+              (by rw [List.length_set]; exact hVlen.symm) (BC.Variants.lookup_set_self hnV)
+              (by simp) (fun k hk => ?_) rfl (fun m' μs hm => ?_) (fun m' μs hm l hl hl' => ?_)
+            · simpa only [List.getElem_map] using hfields k hk
+            · obtain ⟨hmn, hm'⟩ := hm
+              rw [BC.Variants.lookup_set_ne hmn] at hm'
+              exact (hlenF m' μs (by rw [BC.Variants.lookup_set_ne hmn]; exact hm')).symm
+            · obtain ⟨hmn, hm'⟩ := hm
+              rw [BC.Variants.lookup_set_ne hmn] at hm'
+              exact hcompF m' μs (by rw [BC.Variants.lookup_set_ne hmn]; exact hm') l hl hl'
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 end BorrowCheck.LLBCA

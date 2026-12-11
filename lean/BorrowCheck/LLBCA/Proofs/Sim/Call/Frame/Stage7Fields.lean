@@ -48,7 +48,7 @@ theorem Value.PinBlocks.mono {H H' : Lifetime → Prop} {w : Value} (hb : w.PinB
       simp only [Value.PinBlocks]
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | fakeMutLoan
   | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-  | activatedResLoan | box | adt | fnPtr | ifThenElse =>
+  | activatedResLoan | box | adt | variants | fnPtr | ifThenElse =>
       simp only [Value.PinBlocks] at hb ⊢
       exact hmono hb
 
@@ -78,7 +78,7 @@ theorem Value.PinnableAlong.mono {H H' : Lifetime → Prop} {v : Value} {P : Pat
         simp only [Value.PinBlocks]
     | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | fakeMutLoan
     | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-    | activatedResLoan | box | adt | fnPtr | ifThenElse =>
+    | activatedResLoan | box | adt | variants | fnPtr | ifThenElse =>
         simp only [Value.PinBlocks] at hb ⊢
         exact hmono hb
   exact fun P₁ e P₂ w hP hr hb => h P₁ e P₂ w hP hr (key w hb)
@@ -266,7 +266,7 @@ theorem Write.pinBlocks_iff {old nt r : Value} {e : PathElem} {S : PathElems}
       simp only [Value.PinBlocks.resLoan_iff]
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
   | fakeMutLoan | bot | shrLoan | activatedResBorrow | activatedResLoan | cyclicResLoan
-  | fieldTuple | fieldAdt | ifThenElse | deadMutBorrow | deadShrBorrow =>
+  | fieldTuple | fieldAdt | fieldVariants | ifThenElse | deadMutBorrow | deadShrBorrow =>
       subst_vars
       simp [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
 
@@ -278,7 +278,7 @@ theorem Write.eq_mutBorrow {old nt : Value} {e : PathElem} {S : PathElems} {ℓ 
   cases h with
   | base | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
   | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan
-  | fieldTuple | fieldAdt | ifThenElse | deadMutBorrow | deadShrBorrow => simp_all
+  | fieldTuple | fieldAdt | fieldVariants | ifThenElse | deadMutBorrow | deadShrBorrow => simp_all
 
 /-- **A pinnable mutable borrow after a write of a value holding none** was a pinnable mutable
     borrow with the same initial lifetime before it, for fewer pinning lifetimes. -/

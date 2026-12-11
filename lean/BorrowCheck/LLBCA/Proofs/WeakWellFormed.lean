@@ -8,10 +8,23 @@ public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.LLBCA.Proofs.ToBC
 public import BorrowCheck.BC.Proofs.OpenMap
 public import BorrowCheck.BC.Proofs.Binders
+public import BorrowCheck.BC.Proofs.VariantsCompat
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
+
+/-- A present variant of `V` survives setting an absent index of `V`. -/
+theorem _root_.BorrowCheck.BC.Variants.mem_set_of_lookup_none
+    {V : List (Option (List BC.Ty))} {n : Nat} {x : Option (List BC.Ty)} {υs : List BC.Ty}
+        (hn : BC.Variants.lookup V n = none)
+    (h : some υs ∈ V) : some υs ∈ V.set n x := by
+  obtain ⟨m, hm, hget⟩ := List.mem_iff_getElem.mp h
+  have hmn : m ≠ n := by
+    rintro rfl
+    simp [BC.Variants.lookup, List.getElem?_eq_getElem hm, hget] at hn
+  exact List.mem_iff_getElem.mpr
+    ⟨m, by simpa using hm, by simp [List.getElem_set_ne (Ne.symm hmn), hget]⟩
 
 /-- Static context consistency, weak local views, uniqueness, and compatible
     mutable and reserved loan/borrow links. Cycle containment is a separate boundary invariant. -/
@@ -179,6 +192,9 @@ theorem Value.WeakWellFormed.read {D : BC.DeclCtx} {Δ : TyVarCtx}
   | fieldAdt he hg hp hr ih =>
       subst he
       exact ih (Values.WeakWellFormed.get h.2.1 hg)
+  | fieldVariants he hg hp hr ih =>
+      subst he
+      exact ih (Values.WeakWellFormed.get h.2.2 hg)
 
 theorem EnvRead.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Ω : Env} {π : Path} {v : Value}
@@ -426,6 +442,41 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
           · intro τ hτ
             obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
             exact Values.WeakWellFormed.toBC hvs v hv
+  | variants T n ts vs V =>
+      obtain ⟨hnone, ⟨Td, hd, hn, hV, hfields⟩, hvs⟩ := h
+      obtain ⟨hargs, ⟨Td', hd', hτlen, hVlen, hlenF, hcomp⟩, hwV⟩ :=
+        BC.Ty.WellFormedL.variants_iff.mp hV.toL
+      have heq := hd.unique hd'
+      subst Td'
+      rw [List.length_set] at hVlen
+      obtain ⟨hlen, hcompat⟩ := hfields _ rfl
+      have hnV : n < V.length := hVlen ▸ hn
+      simp only [Value.toBC]
+      rw [BC.Ty.WellFormedL.variants_iff]
+      refine ⟨hargs, ⟨Td, hd, hτlen, by rw [List.length_set]; exact hVlen, fun m υs hm => ?_,
+        fun m υs hm k hk hk' => ?_⟩, fun υs hυs υ hυ => ?_⟩
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [BC.Variants.lookup_set_self hnV] at hm
+          cases hm
+          rw [List.length_map, hlen, BC.TypeDecl.length_fieldTypes]
+        · rw [BC.Variants.lookup_set_ne hmn] at hm
+          exact hlenF m υs (by rw [BC.Variants.lookup_set_ne hmn]; exact hm)
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [BC.Variants.lookup_set_self hnV] at hm
+          cases hm
+          have hv : k < vs.length := by simpa only [List.length_map] using hk
+          have hc := (weak_compat_view (hcompat k hv (by rw [← hlen]; exact hv))).symm
+          simp only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem_map] at hc
+          simpa only [List.getElem_map] using hc
+        · rw [BC.Variants.lookup_set_ne hmn] at hm
+          exact hcomp m υs (by rw [BC.Variants.lookup_set_ne hmn]; exact hm) k hk hk'
+      · rcases BC.Variants.mem_of_mem_set hυs with hm | he
+        · exact hwV υs (BC.Variants.mem_set_of_lookup_none hnone hm) υ hυ
+        · cases he
+          obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hυ
+          exact Values.WeakWellFormed.toBC hvs v hv
   | bot ov τ =>
       cases ov with
       | none =>
@@ -679,6 +730,17 @@ theorem Value.WeakWellFormed.toBC_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : V
           intro τ hτ
           obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
           exact Values.WeakWellFormed.toBC_closed hvs v hv
+  | variants T n ts vs V =>
+      obtain ⟨hnone, ⟨Td, -, -, hV, -⟩, hvs⟩ := h
+      have hc := hV.closed
+      simp only [BC.Ty.Closed, BC.Ty.ClosedIn, BC.Variants.LC_iff] at hc
+      simp only [Value.toBC, BC.Ty.Closed, BC.Ty.ClosedIn, BC.Variants.LC_iff]
+      refine ⟨hc.1, fun υs hυs υ hυ => ?_⟩
+      rcases BC.Variants.mem_of_mem_set hυs with hm | he
+      · exact hc.2 υs (BC.Variants.mem_set_of_lookup_none hnone hm) υ hυ
+      · cases he
+        obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hυ
+        exact Values.WeakWellFormed.toBC_closed hvs v hv
   | bot ov τ =>
       cases ov with
       | none =>
@@ -954,6 +1016,27 @@ theorem Value.WeakWellFormed.sharedCore_compat {D : BC.DeclCtx} {Δ : TyVarCtx} 
             have hk' : k < vs.length := by simpa only [List.length_map] using hk
             simpa only [List.getElem_map, CompatType] using hcompat k hk' (by omega)
           exact hcore.trans himage.symm
+  | variants T n ts vs V =>
+      have hwf := Value.WeakWellFormed.toBC h
+      obtain ⟨-, ⟨Td, hd, hn, hV, hfields⟩, hvs⟩ := h
+      have hτlen := (BC.Ty.WellFormedL.variants_iff.mp hV.toL).2.1
+      obtain ⟨Td', hd', hτlen, hVlen, -⟩ := hτlen
+      have heq := hd.unique hd'
+      subst Td'
+      have hfc := Values.WeakWellFormed.sharedCore_compat hvs
+      obtain ⟨hlen, hcompat⟩ := hfields _ rfl
+      simp only [Value.toBC] at hwf
+      simp only [Value.sharedCore, Value.toBC]
+      have hcore : BC.Compat D (.cons T n ts (vs.map (Value.sharedCore D)))
+          (.adt T (Td.emptyLftArgs.map BC.LftVar.ofOpt) ts) := by
+        refine .consAdtOld (αs' := Td.emptyLftArgs) rfl rfl hd
+          (by simp [BC.TypeDecl.emptyLftArgs]) rfl (fun _ _ => .refl) hn rfl
+          (by simpa only [List.length_map] using hlen) ?_ hτlen.symm
+        intro k hk
+        have hk' : k < vs.length := by simpa only [List.length_map] using hk
+        simpa only [List.getElem_map] using
+          (hfc vs[k] (List.getElem_mem hk')).trans (hcompat k hk' (by omega))
+      exact hcore.trans (BC.Compat.variants_fold hwf hd).symm
   | bot ov τ =>
       cases ov with
       | none =>
@@ -1110,6 +1193,15 @@ theorem Value.WeakWellFormed.sharedCore_closed {D : BC.DeclCtx} {Δ : TyVarCtx} 
       rw [hcore]; dsimp only [BC.Ty.Closed, BC.Ty.ClosedIn]
       refine ⟨values_closedIn_of_mem (fun τ hτ => (hargs τ hτ).closed),
         values_closedIn_of_mem ?_⟩
+      intro τ hτ
+      obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
+      exact Values.WeakWellFormed.sharedCore_closed hvs v hv
+  | variants T n ts vs V =>
+      obtain ⟨-, ⟨Td, -, -, hV, -⟩, hvs⟩ := h
+      have hc := hV.closed
+      simp only [BC.Ty.Closed, BC.Ty.ClosedIn] at hc
+      simp only [Value.sharedCore]; dsimp only [BC.Ty.Closed, BC.Ty.ClosedIn]
+      refine ⟨hc.1, values_closedIn_of_mem ?_⟩
       intro τ hτ
       obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
       exact Values.WeakWellFormed.sharedCore_closed hvs v hv

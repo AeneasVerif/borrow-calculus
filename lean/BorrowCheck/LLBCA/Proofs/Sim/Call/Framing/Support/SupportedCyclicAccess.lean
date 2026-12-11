@@ -8,6 +8,22 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.SourceConstru
 
 namespace BorrowCheck.LLBCA.Call
 
+theorem prepare_shared_constructor_supported_target
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {pre π : Path} {v : Value} {k : Capa}
+    {T : String} {T_d : BC.TypeDecl} {c : Nat} {τ_p τ_n : BC.Ty} {out : Value}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hp : PlaceEval (Env.hctx Γ Ω) Ω pre v [] k out π) (hleaf : out.ConsLeaf T c)
+    (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d)
+    (htgt : BC.Ty.MatchTarget T T_d c τ_p τ_n)
+    (hs : SharedSubtypeVT D Δ (Env.hctx Γ Ω) v τ_p) :
+    ∃ Ω₁ w, SupportedMatchPreparation D Δ Γ Ω Ω₁ ∧ EnvRead Ω₁ pre w ∧
+      SharedSubtypeVT D Δ (Env.hctx Γ Ω) w τ_n ∧
+      Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by
+  obtain ⟨tables, w, ht, hr', hobs, -, hi, hbc⟩ :=
+    hp.snapshot_shared_constructor_target hinv hleaf hr hT htgt hs
+  exact ⟨Ω.cyclicSnapshots tables, w, .of_snapshotTables ht hinv, hr', hobs, hi, hbc⟩
+
 theorem prepare_shared_constructor_supported
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {k : Capa}
@@ -20,10 +36,9 @@ theorem prepare_shared_constructor_supported
     (hs : SharedSubtypeVT D Δ (Env.hctx Γ Ω) v (.adt T (αs'.map BC.LftVar.ofOpt) τs')) :
     ∃ Ω₁ w, SupportedMatchPreparation D Δ Γ Ω Ω₁ ∧ EnvRead Ω₁ pre w ∧
       SharedSubtypeVT D Δ (Env.hctx Γ Ω) w (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
-      Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by
-  obtain ⟨tables, w, ht, hr', hobs, -, hi, hbc⟩ :=
-    hp.snapshot_shared_constructor hinv hr hT hex hs
-  exact ⟨Ω.cyclicSnapshots tables, w, .of_snapshotTables ht hinv, hr', hobs, hi, hbc⟩
+      Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC :=
+  prepare_shared_constructor_supported_target hinv hp (Or.inl ⟨_, _, _, _, _, _, _, rfl⟩) hr hT
+    (Or.inl ⟨αs', τs', rfl, rfl, hex⟩) hs
 
 theorem SupportedMatchPreparation.finish_cyclic_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}

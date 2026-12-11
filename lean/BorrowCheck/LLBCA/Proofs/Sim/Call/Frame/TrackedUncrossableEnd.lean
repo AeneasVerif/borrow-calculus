@@ -428,6 +428,11 @@ theorem Value.EndLifetimes.childAt_tu {Γ : LftCtx} {v v' : Value}
       cases e with
       | field j => exact List.rel_getElem?_tu h5 (fun i hi _ => h6 i hi) j
       | deref | loan | bot | var | cycle | ifThenElse => exact .none
+  | variants h1 h2 h3 h4 _ =>
+      subst h1 h2
+      cases e with
+      | field j => exact List.rel_getElem?_tu h3 (fun i hi _ => h4 i hi) j
+      | deref | loan | bot | var | cycle | ifThenElse => exact .none
   | fnPtr h1 h2 h3 h4 h5 h6 =>
       subst h1 h2
       cases e with
@@ -558,6 +563,20 @@ theorem Value.EndLifetimes.single_tu {Γ : LftCtx} {v v' : Value}
       cases e with
       | field j =>
           have hc := List.rel_getElem?_tu h5 (fun i hi _ => h6 i hi) j
+          refine ⟨fun hw => ?_, fun hw => ?_⟩
+          · simp only [Value.FoldedSpineAlong] at hw ⊢
+            obtain ⟨x, hx, -⟩ := hw
+            rw [hx] at hc
+            obtain ⟨y, hy, -⟩ := Option.Rel.some_right_tu hc
+            exact ⟨y, hy, trivial⟩
+          · simp [Value.BoxBorrowIteAlong] at hw
+      | deref | loan | bot | var | cycle | ifThenElse =>
+          simp [Value.FoldedSpineAlong, Value.BoxBorrowIteAlong]
+  | variants h1 h2 h3 h4 _ =>
+      subst h1 h2
+      cases e with
+      | field j =>
+          have hc := List.rel_getElem?_tu h3 (fun i hi _ => h4 i hi) j
           refine ⟨fun hw => ?_, fun hw => ?_⟩
           · simp only [Value.FoldedSpineAlong] at hw ⊢
             obtain ⟨x, hx, -⟩ := hw

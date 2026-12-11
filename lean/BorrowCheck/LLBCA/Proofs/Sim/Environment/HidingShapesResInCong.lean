@@ -156,6 +156,13 @@ theorem Value.AnchorsHidden.child_m82A {v c : Value} {e : PathElem} (h : v.Ancho
           obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.mp hc
           exact Values.AnchorsHidden.get h.2 j hj
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+  | variants T n τs vs V =>
+      cases e with
+      | field j =>
+          simp only [Value.childAt] at hc
+          obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+          exact Values.AnchorsHidden.get h j hj
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
 
 /-- Hidden fold anchors descend along a read crossing no `.bot`. -/
 theorem Value.AnchorsHidden.read_m82A : ∀ {R : PathElems} {v y : Value}, v.AnchorsHidden →
@@ -182,6 +189,7 @@ theorem SpineTo_m62D.foldedSpine_m82A {v u : Value} {R : PathElems} {π : List H
   | shrLoan _ ih => exact ih
   | resLoan _ ih => exact ih
   | ite _ ih => exact ih
+  | variants hget _ ih => exact ⟨_, hget, ih⟩
 
 /-- An innermost fold drop below a read node is one below the reading value. -/
 theorem Value.FoldDropIn_m76D.read_m82A {Δ : TyVarCtx} {Γ Γw : BC.LftCtx} {u : Value}

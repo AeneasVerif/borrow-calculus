@@ -275,6 +275,24 @@ theorem Write.pinAlong_back {v nt v' : Value} {T : PathElems} (hw : Write v T nt
               · rw [List.getElem?_set_ne (Ne.symm hj)] at hc
                 exact Value.pinAlong_cons.mpr ⟨c, hc, hpc⟩
           | var | deref | loan | cycle | bot | ifThenElse => exact (hpa.not_none rfl).elim
+  | @fieldVariants v₀ v_n out₀ υ_f υ' T n τs υs V f projs Pi hv hf hP hout _ ih =>
+      subst hv hP hout
+      intro S hpa hS
+      cases S with
+      | nil => trivial
+      | cons e S =>
+          cases e with
+          | field j =>
+              obtain ⟨c, hc, hpc⟩ := Value.pinAlong_cons.mp hpa
+              simp only [Value.pinChildAt] at hc
+              by_cases hj : j = f
+              · subst hj
+                rw [List.getElem?_set_self (List.getElem?_eq_some_iff.mp hf).1] at hc
+                cases hc
+                exact Value.pinAlong_cons.mpr ⟨υ_f, hf, ih hpc fun U hU => hS U (by rw [hU]; rfl)⟩
+              · rw [List.getElem?_set_ne (Ne.symm hj)] at hc
+                exact Value.pinAlong_cons.mpr ⟨c, hc, hpc⟩
+          | var | deref | loan | cycle | bot | ifThenElse => exact (hpa.not_none rfl).elim
   | ifThenElse hv hP hout _ ih =>
       subst hv hP hout
       intro S hpa hS

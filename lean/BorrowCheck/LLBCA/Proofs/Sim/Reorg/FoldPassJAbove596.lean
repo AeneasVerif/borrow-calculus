@@ -289,7 +289,7 @@ theorem Env.actJAboveV_m596B {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellFormedAn
             obtain ⟨c', hcand⟩ := Env.actWrapIdxCoreW_m556A hwf hhw hget hQ hrK hs hc hls₁ hrN hsp
               hrX hnd (M592I.arlIF hD hb) hfN hJ hreb
             exact .inl ⟨R₁ ++ R₂, U, τ_s, _, _, c', rfl, hs, hcand⟩
-    | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
     | virtualMutLoan | cyclicResBorrow | resLoan | cyclicResLoan | box | adt | bot | fnPtr
     | ifThenElse => simp [Value.actStored] at hsX
@@ -381,7 +381,8 @@ theorem fold_pass_jAboveAR_m596B {Γ₀ : BC.LftCtx} {A : Lifetime → Prop} {Ω
   have hcwf : c.toBC.WellFormed D Δ.toBC := (hwfc.weak hD).toBCWF
   have hty : BC.Subtype D Δ.toBC (Env.hctx Γ₀ Ω) (Value.alphaAt (Env.hctx Γ₀ Ω) ∅ root Q)
       c.toBC τ_s := Value.actStored_hasType_m556A hs hc hwfu
-  rcases Value.resDescF_m584A _ S (Nat.lt_succ_self _) c V _ τ_s hS hrV hcwf
+  rcases Value.resDescF_m584A hD _ S (Nat.lt_succ_self _) c V _ τ_s hS hwfc.variantsGuarded_m638 hrV
+      hcwf
       (hty.toTransFree hD hcwf) with
     ⟨N, t, Α', hrN, hst, htg, hT', hB, hFv, hrb⟩ |
     ⟨R₁, R₂, N, t, Α', hR, hrN, hj, htg, hT', hB, hrb⟩ |
@@ -493,7 +494,7 @@ theorem Env.foldWrapBoxCandW_m596B {Γ : BC.LftCtx} {Ω : Env}
   have hwN : N.toBC.WellFormed D Δ.toBC := (hnwfN.weak hD).toBCWF
   obtain ⟨hfN, hJ⟩ := M596B.forgJ hD hwN hj hsh
   have hkv' : vs₀[k]? = some vs₀[k] := List.getElem?_eq_getElem hkv
-  rcases Value.LoanSpineAlong.splitRes_m515I R₂ N hls₂ with ⟨P₂, hsp⟩ |
+  rcases Value.LoanSpineAlong.splitRes_m515I R₂ N hls₂ hnwfN.variantsGuarded_m638 with ⟨P₂, hsp⟩ |
     ⟨Rr, Rrest, Pr, ℓ', a₀, a, σ_p, v_c, vis, b₀, b, σ_f, σs, rfl, hsr, hru, -⟩
   · rcases hsp.firstDeref_m476A with hnd | ⟨Rb, Rr', Pb, Pr', d, hRb, -, hnd, hsb, hrb, hdk⟩
     · exact .inr ⟨P₂, hsp, hnd⟩
@@ -637,7 +638,7 @@ theorem Env.foldJAboveV_m596B {Γ : BC.LftCtx} {Ω : Env}
             obtain ⟨f', hcand⟩ := Env.wrapIdxCoreW_m518B hwf hhw hget hQ₀ hrK₀ hkv' hls₁ hrN hsp
               hrX hnd (M592I.arlIF hD hb) hT₀ hk' hfN hJ hreb
             exact .inl ⟨R₂, [], _, _, f', by simp, hcand⟩
-    | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
     | virtualMutLoan | cyclicResBorrow | resLoan | cyclicResLoan | box | adt | bot | fnPtr
     | ifThenElse => simp [Value.actStored] at hsX

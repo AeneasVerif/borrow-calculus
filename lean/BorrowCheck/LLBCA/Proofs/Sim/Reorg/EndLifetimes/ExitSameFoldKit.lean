@@ -190,7 +190,7 @@ theorem Env.KillStepsCarry.of_sameFold_m110A {L Φ : Nat → Finset Lifetime} {�
       Value.DWCrossAt_m51A D Δ (fun b _ => b ∈ L k' ∧ b ∉ Φ k') Θ root R nv)
     (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω)) :
     Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ Ω' :=
-  Env.KillStepsCarry.one_write (π := ⟨p, []⟩) (.base hl (.base rfl rfl))
+  Env.KillStepsCarry.one_write (hvw := .inr hto) (π := ⟨p, []⟩) (.base hl (.base rfl rfl))
     (.base hl (.base rfl rfl) hE) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) hK
     fun k' F hF hk' π' hp _ => by
       obtain ⟨hl', hw'⟩ := EnvWrite.deadWrap_iterate_m51A hl hrn hwr hE k' hp
@@ -224,7 +224,7 @@ theorem Env.KillStepsCarryV.of_sameFold_m110A {L Φ : Nat → Finset Lifetime} {
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write (π := ⟨p, []⟩) k' (.base hl (.base rfl rfl))
     (.base hl (.base rfl rfl) hE) (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
-    (fun π' hp _ _ => ?_) hk'
+    (.inr hto) (fun π' hp _ _ => ?_) hk'
   obtain ⟨hl', hw'⟩ := EnvWrite.deadWrap_iterate_m51A hl hrn hwr hE k' hp
   by_cases hlt : π'.pos < (Env.outFrames^[k'] Ω).curFrame.bindings.length
   · exact Env.CallerKillStepsVBelow.of_lt_curFrame
@@ -579,10 +579,7 @@ theorem Env.OuterFormsCarry.of_sameFold_m110A {L : Nat → Finset Lifetime} {Ξ 
   have hrAll : Read root (Q ++ ek :: P) n := hrK.append (Read.cons_iff.mpr ⟨cK, hKc, hrc⟩)
   have hwAll : Write root (Q ++ ek :: P) nv out := Write.append hrK hwKP hwo
   have hwW : EnvWrite Ω ⟨p, Q ++ ek :: P⟩ nv (Ω.update p out) := .base hl hwAll rfl
-  have hbc : ∀ (G : BC.LftCtx) (Α : BC.LftSet), BC.Subtype D Δ.toBC G Α K'.toBC K.toBC :=
-    fun G Α => by
-      rw [Write.toBC_container hct hwK]
-      exact BC.Subtype.refl' _
+  have hbc : K'.toBC = K.toBC := Write.toBC_container hct hwK
   have hnmbK : ∀ ℓ' β₀ β σ_0 σ u, K ≠ .mutBorrow ℓ' β₀ β σ_0 σ u := by
     rintro ℓ' β₀ β σ_0 σ u rfl
     simp [Value.IsContentContainer] at hct
@@ -635,9 +632,9 @@ theorem Env.OuterFormsCarry.of_sameFold_m110A {L : Nat → Finset Lifetime} {Ξ 
         obtain ⟨v₁, v₁', hv₁, hw₁, hw₂⟩ := Write.split hwr
         obtain rfl := Read.det hv₁ huR
         obtain rfl := Write.det hw₁ hwKP
-        have hsub := Write.subtype_back_le hw₂ huR (hbc (Env.hctx Ξ.thaw Ω))
         unfold HasType at ht ⊢
-        exact (hsub ∅).trans ht
+        rw [Write.toBC_congr hw₂ huR hbc]
+        exact ht
 
 /-- Round m173B: **a content container other than an activated reserved loan, written at `Q`,
     is a leaf of the anchor carry**: it has no visible child and its head is accepted below an
@@ -660,13 +657,15 @@ theorem Value.AnchStep_m155I.container_m173B {root out old K' : Value} {Q : Path
         | true => simp [Value.IsContentContainer] at hct
     | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | virtualMutLoan
       | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | resLoan
-      | cyclicResLoan | box | bot | fnPtr | ifThenElse => simp [Value.IsContentContainer] at hct
+      | cyclicResLoan | box | variants | bot | fnPtr | ifThenElse =>
+        simp [Value.IsContentContainer] at hct
   · cases K' with
     | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow | adt =>
         simp [Value.AnchChildOk_m148I]
     | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | virtualMutLoan
       | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | resLoan
-      | cyclicResLoan | box | bot | fnPtr | ifThenElse => simp [Value.IsContentContainer] at hct
+      | cyclicResLoan | box | variants | bot | fnPtr | ifThenElse =>
+        simp [Value.IsContentContainer] at hct
 
 /-! ### The assembly -/
 

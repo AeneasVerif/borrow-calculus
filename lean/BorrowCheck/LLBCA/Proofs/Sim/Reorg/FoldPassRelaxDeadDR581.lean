@@ -569,12 +569,13 @@ theorem fold_pass_ls1Deep_m581B {Γ₀ : BC.LftCtx} {Ω : Env}
   · exact .inr (.inr (.inr (.inl (hUF hex))))
   have hns := BC.TypeDecl.notStruct_of_hiding_m576F
     (n := n₂) (T_d := T_d₂) hn₂ hex
-  rcases himg with ⟨αs', τs', rfl⟩ | ⟨τs', υs, rfl⟩
+  rcases himg with ⟨αs', τs', rfl⟩ | ⟨τs', υs, rfl⟩ | ⟨τs', V', rfl⟩
   · exact .inr (.inr (.inr (.inr (.inr ⟨Q, R', S₂, k, T, n, αs, θ, τs, vs, ηs, φ, vs[k], T_d, _,
       k₂, T₂, n₂, αs₂, θ₂, τs₂, vs₂, ηs₂, φ₂, f₂, T_d₂, αs', τs', Α'', hPQ, hrK, hpaQ,
       List.getElem?_eq_getElem hkv, hT, List.getElem?_eq_getElem hk, hR', hK₂, hf₂, hnext, hT₂, hex,
       hsub, fun N' f'' hw hN' => hr N' f'' hw (hrb' _ _ .nil hN')⟩))))
   · exact (Env.consImgHiding_m576F hT₂ hns hsub).elim
+  · exact (hns (BC.SubtypeTF.adt_variants_struct_m639 hT₂ hsub)).elim
 
 /-! ## The (LS1) chain producer: level by level -/
 

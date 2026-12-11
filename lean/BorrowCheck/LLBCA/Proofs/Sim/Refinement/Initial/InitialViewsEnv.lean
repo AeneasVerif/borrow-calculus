@@ -40,6 +40,10 @@ theorem InitialViews.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases hh
       simp only [Value.hidden, InitialViewsList.hidden_eq hc]
   case h_20 =>
+      obtain ⟨hh, hc⟩ := h
+      cases hh
+      simp only [Value.hidden, InitialViewsList.hidden_eq hc]
+  case h_21 =>
       cases h
       rfl
 termination_by sizeOf v
@@ -84,6 +88,10 @@ theorem InitialViews.initLfts_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       | false => simp only [Value.initLfts]
       | true => simp only [Value.initLfts, InitialViewsList.initLfts_eq hc]
   case h_20 =>
+      obtain ⟨hh, hc⟩ := h
+      cases hh
+      simp only [Value.initLfts, InitialViewsList.initLfts_eq hc]
+  case h_21 =>
       cases h
       rfl
 termination_by sizeOf v
@@ -156,6 +164,10 @@ theorem InitialViews.folds_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases hh
       simp only [Value.folds, InitialViewsList.folds_eq hc]
   case h_20 =>
+      obtain ⟨hh, hc⟩ := h
+      cases hh
+      simp only [Value.folds, InitialViewsList.folds_eq hc]
+  case h_21 =>
       cases h
       rfl
 termination_by sizeOf v
@@ -345,9 +357,9 @@ theorem InitialViews.borrowRecognizer
       have hid := congrArg (fun p => p.2.1) h.1
       exact .some ⟨hid, h.2⟩
   case h_1 | h_2 | h_3 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_14 | h_15 | h_17 | h_18
-    | h_19 =>
+    | h_19 | h_20 =>
       exact .none
-  case h_20 =>
+  case h_21 =>
       cases h
       cases v.toBorrowCurrent with
       | none => exact .none
@@ -380,12 +392,12 @@ theorem InitialViews.loanRecognizer
   unfold InitialViews at h
   split at h
   case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_14 | h_15 | h_17
-    | h_18 | h_19 =>
+    | h_18 | h_19 | h_20 =>
       rfl
   case h_13 | h_16 =>
       have hid := congrArg (fun p => p.2.1) h.1
       simpa only [Value.toMutOrCyclicLoan] using congrArg some hid.symm
-  case h_20 =>
+  case h_21 =>
       cases h
       rfl
 

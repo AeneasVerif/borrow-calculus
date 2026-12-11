@@ -588,7 +588,7 @@ theorem Env.RealStepClass_m75D.realStep {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω'
   | rewriteAt h hanc hkept _ =>
       exact h.realStep hs (h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hanc) hkept
   | toBCRewrite h hanc hkept _ =>
-      exact h.realStep hs (h.reorg hs.1 hs.2.2.1 hs.2.2.2.1 hanc) hkept
+      exact h.realStep hs (h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hanc) hkept
 
 /-- **R10.3 across a restricted step** (round m490B, R10.3 round I): every class step carries,
     under R10.3, its R10.3 data (`Env.StepFF_m490B`: a fold-field rewrite re-checked at `∅`, or a

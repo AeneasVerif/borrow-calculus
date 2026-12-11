@@ -28,18 +28,22 @@ namespace BorrowCheck.LLBCA
     folded value the target exposes, a typed container at a visible path of the source. -/
 theorem CyclicRepr.visibleAlong_back_outer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {S : PathElems} :
-    ∀ {v w : Value}, CyclicRepr D Δ Γ v w → w.VisibleAlong S →
+    ∀ {v w : Value}, CyclicRepr D Δ Γ v w →
+      (∀ P T n τs vs V, Read v P (.variants T n τs vs V) → n < V.length) →
+      w.VisibleAlong S →
       v.VisibleAlong S ∨ ∃ (S₁ : PathElems) (k : Nat) (S₂ : PathElems) (z : Value),
         S = S₁ ++ .field k :: S₂ ∧ v.VisibleAlong S₁ ∧ Read v S₁ z ∧ z.IsContentContainer := by
   induction S with
-  | nil => exact fun _ _ => .inl (Value.visibleAlong_nil _)
+  | nil => exact fun _ _ _ => .inl (Value.visibleAlong_nil _)
   | cons e S ih =>
-      intro v w h hw
+      intro v w h hV hw
       obtain ⟨d, hd, hdS⟩ := Value.visibleAlong_cons.mp hw
-      rcases h.visibleChildAt_back hd with ⟨c, hc, hcd⟩ |
+      rcases h.visibleChildAt_back
+          (fun T n τs vs V he => hV [] T n τs vs V (he ▸ .base rfl rfl)) hd with ⟨c, hc, hcd⟩ |
         ⟨T, n, αs, τs, cs, ηs, ζ, φ, k, c, T_d, rfl, rfl, -⟩
       · have hch := Value.childAt_of_visibleChildAt hc
-        rcases ih hcd hdS with hv | ⟨S₁, k, S₂, z, rfl, hv₁, hr₁, hz⟩
+        rcases ih hcd (fun P T n τs vs V hr => hV (e :: P) T n τs vs V
+            (Read.cons_iff.mpr ⟨c, hch, hr⟩)) hdS with hv | ⟨S₁, k, S₂, z, rfl, hv₁, hr₁, hz⟩
         · exact .inl (Value.visibleAlong_cons.mpr ⟨c, hc, hv⟩)
         · exact .inr ⟨e :: S₁, k, S₂, z, rfl, Value.visibleAlong_cons.mpr ⟨c, hc, hv₁⟩,
             Read.cons_iff.mpr ⟨c, hch, hr₁⟩, hz⟩
@@ -119,7 +123,8 @@ theorem CyclicRepr.isContentContainer_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
       obtain ⟨d, p₀, rfl, -⟩ := h.invert_back
       simp [Value.IsContentContainer]
   | adt T n q' αs τs ds ηs ζ' φ' =>
-      obtain ⟨q, αs₀, cs, ζ, φ, rfl, hq, -⟩ := h.invert_back
+      rcases h.invert_back with ⟨q, αs₀, cs, ζ, φ, rfl, hq, -⟩ | ⟨-, -, -, rfl, -⟩
+      case inr => simp [Value.IsContentContainer] at hw
       cases q' with
       | true => simp [Value.IsContentContainer] at hw
       | false =>
@@ -214,6 +219,18 @@ theorem Value.toBC_forgettable_visibleChild {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
           | false =>
               simp only [Value.toBC, Bool.false_eq_true, if_false, BC.ForgetHead] at hh
               exact ⟨_, _, hh.2⟩
+      | _ => simp [Value.visibleChildAt] at hc
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          simp only [Value.visibleChildAt] at hc
+          split at hc
+          · rename_i hnV
+            obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+            simp only [Value.toBC, BC.ForgetHead] at hh
+            exact ⟨_, _, hh _ (List.mem_of_getElem? (List.getElem?_set_self hnV)) _
+              (List.mem_map_of_mem (List.getElem_mem hi))⟩
+          · cases hc
       | _ => simp [Value.visibleChildAt] at hc
   | _ => cases e with | _ => simp [Value.visibleChildAt] at hc
 
@@ -401,7 +418,8 @@ theorem Env.OuterRevealedCovered.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   obtain ⟨Z₀, ez, Rz, z, hPZ, hZvis, hz, hzct⟩ : ∃ Z₀ ez Rz z,
       Q₀ ++ e :: R = Z₀ ++ ez :: Rz ∧ v.VisibleAlong Z₀ ∧ Read v Z₀ z ∧
         z.IsContentContainer := by
-    rcases LLBCA.CyclicRepr.visibleAlong_back_outer hrel hvis with hv |
+    rcases LLBCA.CyclicRepr.visibleAlong_back_outer hrel
+        (hwv.variants_reads_lt_length hD) hvis with hv |
       ⟨S₁, k, S₂, z, rfl, hv₁, hz, hzct⟩
     · obtain ⟨y, hy, hyy⟩ := hrel.read_back hy'
       exact ⟨Q₀, e, R, y, rfl, hv, hy, hyy.isContentContainer_back hct'⟩

@@ -264,6 +264,20 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
         (.adt T c true none τs (vs.map (Value.rename ρ)) [] none false) Ω_r) →
       RawRefine D Δ Γ_l Ω_r Ω_l →
       EvalBlock D Δ Γ_l Ω_l n b_l o →
+      Env.VariantsValid Γ_l Ω_l →
+      EvalStmt D Δ Γ Ω n s o
+  /-- Eval-Match-Variants: select the branch of the actual constructor of a set
+      of variants (the branches of the other variants of the set are not
+      evaluated) and refine its entry state. -/
+  | matchVariants : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
+      {o : Outcome} {p T c τs vs V π Ω_l b_l}
+      {branches : BC.PartialMap Nat Block},
+      s = .match p branches →
+      Place Γ Ω p .immut (.variants T c τs vs V) π →
+      branches[c]? = some b_l →
+      RawRefine D Δ Γ Ω Ω_l →
+      EvalBlock D Δ Γ Ω_l n b_l o →
+      Env.VariantsValid Γ Ω_l →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Loop-OutOfFuel -/
   | loopOutOfFuel : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
@@ -284,6 +298,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Env.AllValidLifetimes Γ₁ Ω₁ →
       EvalBlock D Δ Γ₁ Ω₁ n' b (.state (.continue 0) Γ' Ω') →
       EvalStmt D Δ Γ' Ω' n' s o →
+      Env.VariantsValid Γ₁ Ω₁ →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Loop-Exit: the body leaves the loop, and its outcome is transmitted
       one loop level further out. `lift` is undefined on `()` and on
@@ -298,6 +313,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Env.AllValidLifetimes Γ₁ Ω₁ →
       EvalBlock D Δ Γ₁ Ω₁ n' b o →
       o.lift = some o' →
+      Env.VariantsValid Γ₁ Ω₁ →
       EvalStmt D Δ Γ Ω n s o'
   /-- Eval-Call-OutOfFuel -/
   | callOutOfFuel : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
@@ -374,6 +390,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       EnvWrite Ω'₄ π_dest v_out Ω'₅ →
       Ω'' = Ω'₅.pushAnon v_dest →
       o = .state .unit Γ Ω'' →
+      Env.VariantsValid Γ₁ Ω_e →
+      v_out.VariantsValid Γ →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Call-Body-Stop: the callee aborted, or ran out of fuel; the outcome is
       transmitted to the caller unchanged. -/
@@ -409,6 +427,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Ω_e = Ω_c.pushCallFrame (Ωs m) →
       EvalBlock D Δ Γ₁ Ω_e n' (BC.Block.subst σ f_d.body) o →
       (o.isAbort ∨ o.isOutOfFuel) →
+      Env.VariantsValid Γ₁ Ω_e →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-CallPtr-OutOfFuel -/
   | callPtrOutOfFuel : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
@@ -494,6 +513,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Ω'₆ = Ω'₅.pushAnon v_dest →
       Reorg D Δ Γ₀ Ω'₆ Γ Ω'' →
       o = .state .unit Γ Ω'' →
+      Env.VariantsValid Γ₁ Ω_e →
+      v_out.VariantsValid Γ₀ →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-CallPtr-Body-Stop: the callee aborted, or ran out of fuel; the
       outcome is transmitted to the caller unchanged. The environments are named
@@ -539,6 +560,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Ω_e = Ω_c.pushCallFrame (Ωs (m + 1)) →
       EvalBlock D Δ Γ₁ Ω_e n' (BC.Block.subst σ f_d.body) o →
       (o.isAbort ∨ o.isOutOfFuel) →
+      Env.VariantsValid Γ₁ Ω_e →
       EvalStmt D Δ Γ Ω n s o
   | switchSymbolic : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {stmt : Statement}
       {o : Outcome} {p : BC.Place} {π_BC : BC.Path} {π : Path}
@@ -597,6 +619,7 @@ attribute [docRule "Free"] EvalStmt.free
 attribute [docRule "Switch-Branch"] EvalStmt.switchBranch
 attribute [docRule "Switch-Fallback"] EvalStmt.switchFallback
 attribute [docRule "Match"] EvalStmt.«match»
+attribute [docRule "Match-Variants"] EvalStmt.matchVariants
 attribute [docRule "Loop-OutOfFuel"] EvalStmt.loopOutOfFuel
 attribute [docRule "Loop-Continue"] EvalStmt.loopContinue
 attribute [docRule "Loop-Exit"] EvalStmt.loopExit

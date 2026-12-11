@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViews
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
+public import BorrowCheck.LLBCA.Proofs.Typing.VariantsSharedViews
 public import BorrowCheck.BC.Proofs.SharedTransitivity
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Observation.CyclicFutureObservations
 public import BorrowCheck.BC.Proofs.Basic
@@ -157,7 +158,13 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
   case h_25 =>
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, -⟩ := h
       simp only [Value.toBC]
-  case h_26 => cases h
+  case h_26 =>
+      obtain ⟨rfl, rfl, rfl, -, -⟩ := h
+      simp only [Value.toBC, BC.Ty.shape]
+  case h_27 =>
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, -⟩ := h
+      simp only [Value.toBC, BC.Ty.shape]
+  case h_28 => cases h
 termination_by sizeOf v
 
 theorem CyclicReprList.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
@@ -399,6 +406,74 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel hsrc
       obtain ⟨c, rfl, hr⟩ := hrel.invert
       exact .pinnedMutBorrow rfl hσ hge hp (ih hΓ hr hsrc.2.2.2.1 hw.2.2.2.1)
+  | variants hv hτ hd hlenτ hcompat hV' hlk hlen hfields hσ hlenm hcm ih =>
+      rw [hv] at hrel hsrc
+      rcases hrel.invert with ⟨ws, V'', rfl, -, hr⟩ | ⟨ws, rfl, hr⟩
+      · have hlen' := hr.forall₂.length_eq
+        refine .variants rfl hτ hd hlenτ hcompat hV' hlk (hlen'.symm.trans hlen) ?_ hσ hlenm hcm
+        intro i hi
+        have hri := hr.forall₂.get (by omega) hi
+        exact ih i (by omega) hΓ hri
+          (Values.WellFormed.get hsrc.2.2 i (by omega))
+          (Values.WellFormed.get hw.2.2 i hi)
+      · have hlen' := hr.forall₂.length_eq
+        refine .consVariants rfl hτ hd hlenτ hcompat hV' hlk (hlen'.symm.trans hlen) ?_ hσ hlenm hcm
+        intro i hi
+        have hri := hr.forall₂.get (by omega) hi
+        exact ih i (by omega) hΓ hri
+          (Values.WellFormed.get hsrc.2.2 i (by omega))
+          (Values.WellFormed.get hw.adt_values i hi)
+  | consVariants hv hτ hd hlenτ hcompat hV' hlk hlen hfields hσ hlenm hcm ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨q, αs', ws, ζ', φ', rfl, hq, hr, hζq⟩ := hrel.invert
+      have hζ' : ζ' = none := by
+        cases q with
+        | false => exact (hζq rfl).1
+        | true =>
+            obtain ⟨_, _, _, _, _, _, hcw, _⟩ := hw
+            exact (hcw rfl).2.1
+      subst hζ'
+      have hlen' := hr.forall₂.length_eq
+      refine .consVariants rfl hτ hd hlenτ hcompat hV' hlk (hlen'.symm.trans hlen) ?_ hσ hlenm hcm
+      intro i hi
+      have hri := hr.forall₂.get (by omega) hi
+      exact ih i (by omega) hΓ hri
+        (Values.WellFormed.get hsrc.adt_values i (by omega))
+        (Values.WellFormed.get hw.adt_values i hi)
+  | variantsAdt hv hτ hd hlenα hlenτ hcompat hn hex hσ hlen hfields ih =>
+      rw [hv] at hrel hsrc
+      rcases hrel.invert with ⟨ws, V'', rfl, -, hr⟩ | ⟨ws, rfl, hr⟩
+      · have hlen' := hr.forall₂.length_eq
+        refine .variantsAdt rfl hτ hd hlenα hlenτ hcompat hn hex hσ (hlen'.symm.trans hlen) ?_
+        intro i hi
+        have hri := hr.forall₂.get (by omega) hi
+        exact ih i (by omega) hΓ hri
+          (Values.WellFormed.get hsrc.2.2 i (by omega))
+          (Values.WellFormed.get hw.2.2 i hi)
+      · have hlen' := hr.forall₂.length_eq
+        refine .adt rfl hτ hd hlenα hlenτ hcompat hn hex hσ (hlen'.symm.trans hlen) ?_
+        intro i hi
+        have hri := hr.forall₂.get (by omega) hi
+        exact ih i (by omega) hΓ hri
+          (Values.WellFormed.get hsrc.2.2 i (by omega))
+          (Values.WellFormed.get hw.adt_values i hi)
+  | variantsCons hv hτ hlenτ hcompat hlen hfields ih =>
+      rw [hv] at hrel hsrc
+      rcases hrel.invert with ⟨ws, V'', rfl, -, hr⟩ | ⟨ws, rfl, hr⟩
+      · have hlen' := hr.forall₂.length_eq
+        refine .variantsCons rfl hτ hlenτ hcompat (hlen'.symm.trans hlen) ?_
+        intro i hi
+        have hri := hr.forall₂.get (by omega) hi
+        exact ih i (by omega) hΓ hri
+          (Values.WellFormed.get hsrc.2.2 i (by omega))
+          (Values.WellFormed.get hw.2.2 i hi)
+      · have hlen' := hr.forall₂.length_eq
+        refine .cons rfl hτ hlenτ hcompat (hlen'.symm.trans hlen) ?_
+        intro i hi
+        have hri := hr.forall₂.get (by omega) hi
+        exact ih i (by omega) hΓ hri
+          (Values.WellFormed.get hsrc.2.2 i (by omega))
+          (Values.WellFormed.get hw.adt_values i hi)
   | bot hσ hc => exact .bot hσ (hrel.compatType hD hsrc hw hc)
   | mutBorrowDeadRight hσ hdeadR hc => exact .mutBorrowDeadRight hσ hdeadR (hrel.compatType hD hsrc hw hc)
   | shrBorrowDeadRight hσ hdeadR hc => exact .shrBorrowDeadRight hσ hdeadR (hrel.compatType hD hsrc hw hc)

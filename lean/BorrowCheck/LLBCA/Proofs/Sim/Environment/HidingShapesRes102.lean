@@ -324,6 +324,9 @@ theorem Env.fgModeB_m102D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   | adt _ _ _ =>
       intro hun R R' Α' h
       exact (by simp [Value.HoldsLiveRes, Env.FgModeB_m102D] at h : False).elim
+  | variants _ _ _ =>
+      intro hun R R' Α' h
+      exact (by simp [Value.HoldsLiveRes, Env.FgModeB_m102D] at h : False).elim
   | @fakeMutLoan a₁ w _ R₁ π₁ _ ih =>
       intro hun R R' Α' h
       have hVwf := h.wf hs
@@ -810,7 +813,8 @@ theorem Env.resFakeBK_m392B {κ : Prop} (hs : Env.RealState_m68D D Δ Γ Ω) (hG
   | literalValue h0 | symbolicElim h0 | symbolicSubtype h0 | ifThenElse h0 | symbolicLeft h0
   | mutBorrow h0 | shrBorrow h0 | shrLoan h0 | resLoan h0 | resBorrow h0 | resLoanLeft h0
   | resBorrowLeft h0 | shrLoanSubsumed h0 | box h0 | tuple h0 | shrLoanDeadLeft h0 | adt h0
-  | cons h0 | consAdt _ h0 | adtStruct _ h0 | adtStructAdt _ h0 | fnPtr h0 =>
+  | cons h0 | consAdt _ h0 | adtStruct _ h0 | adtStructAdt _ h0 | fnPtr h0 | variants h0
+  | consVariants h0 | variantsAdt h0 | adtVariants h0 | variantsStruct h0 | variantsCons h0 =>
       simp [Value.toBC] at h0
 
 /-- **A fake mutable loan holding a live reservation** (round m78A): Subtype-MutableLoan and
@@ -929,7 +933,8 @@ theorem Env.resShrVisBK_m392B {κ : Prop} (hs : Env.RealState_m68D D Δ Γ Ω) (
   | literalValue h0 | symbolicElim h0 | symbolicSubtype h0 | ifThenElse h0 | symbolicLeft h0
   | mutBorrow h0 | shrBorrow h0 | mutLoan h0 | resLoan h0 | resBorrow h0 | resLoanLeft h0
   | resBorrowLeft h0 | box h0 | tuple h0 | mutLoanDeadLeft h0 | adt h0
-  | cons h0 | consAdt _ h0 | adtStruct _ h0 | adtStructAdt _ h0 | fnPtr h0 =>
+  | cons h0 | consAdt _ h0 | adtStruct _ h0 | adtStructAdt _ h0 | fnPtr h0 | variants h0
+  | consVariants h0 | variantsAdt h0 | adtVariants h0 | variantsStruct h0 | variantsCons h0 =>
       simp [Value.toBC] at h0
 
 /-- **A visible shared loan holding a live reservation** (round m78A). -/
@@ -1047,7 +1052,8 @@ theorem Env.resIteBK_m392B {κ : Prop} (hs : Env.RealState_m68D D Δ Γ Ω) (hG 
   | mutBorrow h0 | shrBorrow h0 | mutLoan h0 | shrLoan h0 | resLoan h0 | resBorrow h0
   | resLoanLeft h0 | resBorrowLeft h0 | shrLoanSubsumed h0 | box h0 | tuple h0
   | mutLoanDeadLeft h0 | shrLoanDeadLeft h0 | adt h0
-  | cons h0 | consAdt _ h0 | adtStruct _ h0 | adtStructAdt _ h0 | fnPtr h0 =>
+  | cons h0 | consAdt _ h0 | adtStruct _ h0 | adtStructAdt _ h0 | fnPtr h0 | variants h0
+  | consVariants h0 | variantsAdt h0 | adtVariants h0 | variantsStruct h0 | variantsCons h0 =>
       simp [Value.toBC, ite_eq_iff] at h0
 
 /-- **A conditional holding a live reservation** (round m78A): Subtype-IfThenElse moves to the
@@ -1125,7 +1131,8 @@ theorem Env.resLiveBK_m392B {κ : Prop} {B : Nat} (hs : Env.RealState_m68D D Δ 
   | mutBorrow h0 | shrBorrow h0 | mutLoan h0 | shrLoan h0 | resBorrow h0
   | resBorrowLeft h0 | shrLoanSubsumed h0 | box h0 | tuple h0 | mutLoanDeadLeft h0
   | shrLoanDeadLeft h0 | adt h0
-  | cons h0 | consAdt _ h0 | adtStruct _ h0 | adtStructAdt _ h0 | fnPtr h0 =>
+  | cons h0 | consAdt _ h0 | adtStruct _ h0 | adtStructAdt _ h0 | fnPtr h0 | variants h0
+  | consVariants h0 | variantsAdt h0 | adtVariants h0 | variantsStruct h0 | variantsCons h0 =>
       simp [Value.toBC] at h0
 
 /-- **A live reservation in the reservation mode** (round m78A): Subtype-Refl is impossible; the

@@ -81,6 +81,10 @@ theorem Read.pathToLLBC_append {v w : Value} {P : PathElems} (h : Read v P w)
       subst hv
       subst hP
       simp [Value.pathToLLBC, hget, ih, Option.bind_map, Option.map_bind, Function.comp_def]
+  | fieldVariants hv hget hP hr ih =>
+      subst hv
+      subst hP
+      simp [Value.pathToLLBC, hget, ih, Option.bind_map, Option.map_bind, Function.comp_def]
 
 theorem EnvRead.pathToLLBC_append {Ω : Env} {π : Path} {v : Value}
     {π_l : LLBC.Path} {Q : PathElems} {Qi : LLBC.PathElems}
@@ -324,6 +328,18 @@ theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (by simp [Value.pathToLLBC, hget])
       obtain ⟨π'_l, wr, hπ', hrr, ht, hout⟩ := ih hr₀ hl₀ hπ₀ hrel
       exact ⟨π'_l, wr, hπ', hrr, .fieldAdt rfl hget' rfl ht, hout⟩
+  | @fieldVariants π π' v v_f w T n τs vs V i P Q k hv hget hP hp ih =>
+      intro π_l wt hr hl hπ hrel
+      subst hv
+      subst hP
+      rw [ToLLBC.cases_iff] at hrel
+      obtain ⟨τs', ws, rfl, hAnn, hs⟩ := hrel
+      obtain ⟨wi, hget', hrel⟩ := ToLLBC.list_lookup hs hget
+      obtain ⟨hr₀, hl₀, hπ₀⟩ := extend_prefix (Qi := [.field i]) hr hl hπ
+        (.fieldVariants rfl hget rfl (.base rfl rfl)) (.fieldAdt rfl hget' rfl (.base rfl rfl))
+        (by simp [Value.pathToLLBC, hget])
+      obtain ⟨π'_l, wr, hπ', hrr, ht, hout⟩ := ih hr₀ hl₀ hπ₀ hrel
+      exact ⟨π'_l, wr, hπ', hrr, .fieldAdt rfl hget' rfl ht, hout⟩
 
 theorem Place.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_l : LLBC.Env}
@@ -418,6 +434,9 @@ theorem PlaceEval.map_relation {Γ : BC.LftCtx} {Ω Ω' : Env}
   | fieldAdt hv hg hP hp ih =>
       obtain ⟨ρ', hR', hp'⟩ := ih (happend hR (.field _))
       exact ⟨ρ', hR', .fieldAdt hv hg hP hp'⟩
+  | fieldVariants hv hg hP hp ih =>
+      obtain ⟨ρ', hR', hp'⟩ := ih (happend hR (.field _))
+      exact ⟨ρ', hR', .fieldVariants hv hg hP hp'⟩
 
 theorem PlaceEval.immut_context {Γ Γ' : BC.LftCtx} {Ω : Env}
     {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
@@ -449,6 +468,7 @@ theorem PlaceEval.immut_context {Γ Γ' : BC.LftCtx} {Ω : Env}
   | enterDeadShrBorrow hv hp ih => exact .enterDeadShrBorrow hv (ih hk)
   | fieldTuple hv hg hP hp ih => exact .fieldTuple hv hg hP (ih hk)
   | fieldAdt hv hg hP hp ih => exact .fieldAdt hv hg hP (ih hk)
+  | fieldVariants hv hg hP hp ih => exact .fieldVariants hv hg hP (ih hk)
 
 end BorrowCheck.LLBCA
 

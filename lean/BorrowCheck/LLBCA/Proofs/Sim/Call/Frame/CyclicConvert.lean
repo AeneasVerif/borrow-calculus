@@ -58,7 +58,7 @@ theorem EnvWrite.cyclicConvert_back {G : BC.LftCtx} {E E' : Env} {π : Path}
     (hrl : Read v_c L lo) (hwl : Write v_c L ln v'_c) (hlo : ∀ e, lo.childAt e = none)
     (hln : ∀ e, ln.childAt e = none)
     (hloadt : ∀ T n cons h τs υs ηs ζ φ, lo ≠ .adt T n cons h τs υs ηs ζ φ)
-    (hsub : ∀ Α, BC.Subtype D Δ.toBC G Α ln.toBC lo.toBC)
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC G Α ln.toBC lo.toBC) (hvw : Env.VariantsWf D Δ E)
     {S : PathElems} {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p₀ p : BC.Ty}
     {w : Value} (hx : EnvRead E' (π ++ S) (.mutBorrow ℓ a₀ a p₀ p w)) :
     ∃ S₁ w₀, EnvRead E (π ++ (PathElem.deref :: S₁)) (.mutBorrow ℓ a₀ a p₀ p w₀) ∧
@@ -82,7 +82,7 @@ theorem EnvWrite.cyclicConvert_back {G : BC.LftCtx} {E E' : Env} {π : Path}
       change (E.update p root').lookup p = _ at hlx
       obtain rfl := Option.some.inj (hl'.symm.trans hlx)
       obtain ⟨S₁, w₀, rfl, hrS, hle, hIFH, hIFNH⟩ := Value.cyclicConvert_back hrd hwr ho hoadt hrl hwl
-        hlo hln hloadt hsub hrx
+        hlo hln hloadt hsub (hvw.root hl) hrx
       refine ⟨S₁, w₀, .base hl hrS, fun ho' => ?_, hle, ?_, ?_⟩
       · have ho₀ : E.OutsideCurFrame ⟨p, Q ++ PathElem.deref :: S₁⟩ := by
           unfold Env.OutsideCurFrame at ho' ⊢
@@ -118,11 +118,11 @@ theorem Env.CallerKillStepsBelow.of_cyclicConvert {Γ : BC.LftCtx} {F : Finset L
     (hrl : Read v_c L lo) (hwl : Write v_c L ln v'_c) (hlo : ∀ e, lo.childAt e = none)
     (hln : ∀ e, ln.childAt e = none)
     (hloadt : ∀ T n cons h τs υs ηs ζ φ, lo ≠ .adt T n cons h τs υs ηs ζ φ)
-    (hsub : ∀ Α, BC.Subtype D Δ.toBC (Γ.extend X []) Α ln.toBC lo.toBC) :
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC (Γ.extend X []) Α ln.toBC lo.toBC) (hvw : Env.VariantsWf D Δ E) :
     Env.CallerKillStepsBelow D Δ Γ F X E' π := by
   intro S ℓ α₀ α τ_p_0 τ_p w hx _ hout hF hfr hfold
   obtain ⟨S₁, w₀, hx₀, hout₀, hle, hIFH, hIFNH⟩ :=
-    EnvWrite.cyclicConvert_back hr hw hnv ho hoadt hrl hwl hlo hln hloadt hsub hx
+    EnvWrite.cyclicConvert_back hr hw hnv ho hoadt hrl hwl hlo hln hloadt hsub hvw hx
   obtain ⟨hlive, hkill⟩ := hpre _ ℓ α₀ α τ_p_0 τ_p w₀ hx₀ (hout₀ hout).1 (hout₀ hout).2 hF hfr
     (hfold.imp_right fun hn hi => hn (hIFH α₀ hi))
   refine ⟨fun ha => ?_, fun ha => ?_⟩
@@ -146,11 +146,11 @@ theorem Env.CallerKillStepsVBelow.of_cyclicConvert {P : Lifetime → Lifetime �
     (hrl : Read v_c L lo) (hwl : Write v_c L ln v'_c) (hlo : ∀ e, lo.childAt e = none)
     (hln : ∀ e, ln.childAt e = none)
     (hloadt : ∀ T n cons h τs υs ηs ζ φ, lo ≠ .adt T n cons h τs υs ηs ζ φ)
-    (hsub : ∀ Α, BC.Subtype D Δ.toBC Θ Α ln.toBC lo.toBC) :
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC Θ Α ln.toBC lo.toBC) (hvw : Env.VariantsWf D Δ E) :
     Env.CallerKillStepsVBelow D Δ P Θ E' π := by
   intro S ℓ α₀ a τ_p_0 τ_p w hx _ hout hP
   obtain ⟨S₁, w₀, hx₀, hout₀, hle, -, -⟩ :=
-    EnvWrite.cyclicConvert_back hr hw hnv ho hoadt hrl hwl hlo hln hloadt hsub hx
+    EnvWrite.cyclicConvert_back hr hw hnv ho hoadt hrl hwl hlo hln hloadt hsub hvw hx
   have h₀ := hpre _ ℓ α₀ a τ_p_0 τ_p w₀ hx₀ (hout₀ hout).1 (hout₀ hout).2 hP
   unfold HasType at h₀ ⊢
   exact ((hle ∅).mono (BC.Ctx.Le.kill_self _ _)).trans h₀
@@ -173,13 +173,15 @@ theorem Env.KillStepsCarry.cyclicConvert {L Φ : Nat → Finset Lifetime} {Ξ : 
     (hrl : Read v_c L₀ lo) (hwl : Write v_c L₀ ln v'_c) (hlo : ∀ e, lo.childAt e = none)
     (hln : ∀ e, ln.childAt e = none)
     (hloadt : ∀ T n cons h τs υs ηs ζ φ, lo ≠ .adt T n cons h τs υs ηs ζ φ)
-    (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α ln.toBC lo.toBC) :
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α ln.toBC lo.toBC)
+    (hvw : Env.VariantsWf D Δ Ω) :
     Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ Ω' := fun k _ _ hk => by
   refine Env.KillStepsOutside.ofRun hK (Env.CallerKillSteps.iterate_write k hr hw
-    (fun Α => (hsubW Α).mono (Env.hctx_thaw_le_run Ξ Ω)) (fun π' hp hq _ => ?_) hk.toRun)
+    (fun Α => (hsubW Α).mono (Env.hctx_thaw_le_run Ξ Ω)) (.inl hvw) (fun π' hp hq _ => ?_) hk.toRun)
   obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k hp hq
   exact Env.CallerKillStepsBelow.of_cyclicConvert hk.toRun hr' hw' (hnv k π' hp hq) ho hoadt
-    hrl hwl hlo hln hloadt fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω)
+    hrl hwl hlo hln hloadt (fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω))
+    (Env.VariantsWf.iterate_outFrames hvw k)
 
 /-- **The outer-view carry across a cyclic conversion** at a site invisible in every frame below
     the current one (`Env.CallerKillStepsVBelow.of_cyclicConvert`). -/
@@ -198,15 +200,17 @@ theorem Env.KillStepsCarryV.cyclicConvert {L Φ : Nat → Finset Lifetime} {Ξ :
     (hrl : Read v_c L₀ lo) (hwl : Write v_c L₀ ln v'_c) (hlo : ∀ e, lo.childAt e = none)
     (hln : ∀ e, ln.childAt e = none)
     (hloadt : ∀ T n cons h τs υs ηs ζ φ, lo ≠ .adt T n cons h τs υs ηs ζ φ)
-    (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α ln.toBC lo.toBC) :
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α ln.toBC lo.toBC)
+    (hvw : Env.VariantsWf D Δ Ω) :
     Env.KillStepsCarryV D Δ L Φ Ξ Ω Ξ Ω' := Env.KillStepsCarryV.of_pairs_m290B fun k _ _ hk => by
   have hk' := hk.mono (fun _ _ => id) (Env.hctx_thaw_le_run Ξ Ω)
   refine (Env.CallerKillStepsV.iterate_write k hr hw
-    (fun Α => (hsubW Α).mono (Env.hctx_thaw_le_run Ξ Ω)) (fun π' hp hq _ => ?_) hk').mono
+    (fun Α => (hsubW Α).mono (Env.hctx_thaw_le_run Ξ Ω)) (.inl hvw) (fun π' hp hq _ => ?_) hk').mono
     (fun _ _ => id) (Env.hctx_run_le_thaw hK)
   obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k hp hq
   exact Env.CallerKillStepsVBelow.of_cyclicConvert hk' hr' hw' (hnv k π' hp hq) ho hoadt hrl hwl
-    hlo hln hloadt fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω)
+    hlo hln hloadt (fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω))
+    (Env.VariantsWf.iterate_outFrames hvw k)
 
 end Call
 

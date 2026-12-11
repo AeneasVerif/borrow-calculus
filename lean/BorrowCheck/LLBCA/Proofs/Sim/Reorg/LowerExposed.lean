@@ -96,6 +96,7 @@ theorem Write.toBC_lowerCur {v out : Value} {P : PathElems} {ℓ : LoanId} {α�
   | resLoan hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | activatedResLoan hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | cyclicResLoan hv hp => subst hv hp; simp [Value.LowerAlong] at hl
+  | fieldVariants hv _ hp => subst hv hp; simp [Value.LowerAlong] at hl
   | @fieldTuple v₀ v_n out₀ v_i v_i' vs i projs Pi hv hget hp hout _ ih =>
       subst hv hp hout
       obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
@@ -204,6 +205,7 @@ theorem Write.subtype_lowerAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   | resLoan hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | activatedResLoan hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | cyclicResLoan hv hp => subst hv hp; simp [Value.LowerAlong] at hl
+  | fieldVariants hv _ hp => subst hv hp; simp [Value.LowerAlong] at hl
   | derefBox hv hp hout _ ih =>
       intro Α Λ ad hwf hvalid hsub
       subst hv hp hout
@@ -408,6 +410,7 @@ theorem Write.wellFormed_lowerAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   | resLoan hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | activatedResLoan hv hp => subst hv hp; simp [Value.LowerAlong] at hl
   | cyclicResLoan hv hp => subst hv hp; simp [Value.LowerAlong] at hl
+  | fieldVariants hv _ hp => subst hv hp; simp [Value.LowerAlong] at hl
   | derefBox hv hp hout _ ih =>
       intro Α ad hwf
       subst hv hp hout
@@ -567,6 +570,7 @@ theorem Value.PinAlong.writeRead {v r : Value} {P : PathElems} (hpa : v.PinAlong
       next => cases hc; exact .resLoan rfl rfl hw
       next => cases hc; exact .derefBox rfl rfl hw
       next => exact .fieldAdt rfl hc rfl hw
+      next => exact .fieldVariants rfl hc rfl hw
       next => cases hc; exact .ifThenElse rfl rfl hw
       next => cases hc; exact .activatedResBorrow rfl rfl hw
       next => cases hc; exact .activatedResLoan rfl rfl hw
@@ -743,6 +747,7 @@ theorem Env.FrozenKillStepsV1.lowerAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
           | shrLoan _ hp | activatedResBorrow _ hp | resLoan _ hp | activatedResLoan _ hp
           | cyclicResLoan _ hp | ifThenElse _ hp => cases hp
           | fieldTuple _ _ _ hout => cases hout
+          | fieldVariants _ _ _ hout => cases hout
   have hhid : Ω'.hidden = Ω.hidden := EnvWrite.hidden_eq hw hr (by simp only [Value.hidden])
   have hE : Env.hctx Γ Ω' = Env.hctx Γ Ω :=
     id (EnvWrite.hctx_eq hw hr (by simp [Value.folds]))
@@ -1434,7 +1439,7 @@ def Value.mbWeight : Value → Nat
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .box v
   | .bot (some v) _ | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) =>
       v.mbWeight
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.mbWeight vs
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => Values.mbWeight vs
 
 def Values.mbWeight : List Value → Nat
   | [] => 0
@@ -1494,6 +1499,13 @@ theorem Write.mbWeight_eq {w w' nv ov : Value} {P : PathElems} (hw : Write w P n
       omega
   | @fieldAdt v v_n out υ_f υ' T n cons αs τs υs ηs ζ φ f projs Pi hv hlookup hP hout hinner
       ih =>
+      intro hr
+      subst hv hP hout
+      have h := ih (hr.after_child hlookup)
+      have hs := Values.mbWeight_set (x := υ') hlookup
+      simp only [Value.mbWeight]
+      omega
+  | @fieldVariants v v_n out υ_f υ' T n τs υs V f projs Pi hv hlookup hP hout hinner ih =>
       intro hr
       subst hv hP hout
       have h := ih (hr.after_child hlookup)
@@ -1573,6 +1585,13 @@ theorem Write.pinAlong {v nv out : Value} {P : PathElems} (hw : Write v P nv out
       subst hc
       obtain ⟨hi, -⟩ := List.getElem?_eq_some_iff.mp hget
       exact Value.pinAlong_cons.mpr ⟨_, by simp [Value.pinChildAt, hi], ih hpc⟩
+  | fieldVariants hv hget hp hout _ ih =>
+      subst hv hp hout
+      obtain ⟨c, hc, hpc⟩ := Value.pinAlong_cons.mp hpa
+      simp only [Value.pinChildAt, hget, Option.some.injEq] at hc
+      subst hc
+      obtain ⟨hi, -⟩ := List.getElem?_eq_some_iff.mp hget
+      exact Value.pinAlong_cons.mpr ⟨_, by simp [Value.pinChildAt, hi], ih hpc⟩
 
 /-! ### Side conditions of the lowering from the state -/
 
@@ -1624,6 +1643,12 @@ theorem Value.alphaAt_not_mem {Γ : BC.LftCtx} {g : Lifetime} (hu : Γ.Unconstra
       next vs i =>
           simp only [Value.alphaAt, hc]
           exact ih c Α hvc hltc hΑ
+      next =>
+          split at hc
+          next =>
+              simp only [Value.alphaAt, hc]
+              exact ih c Α hvc hltc hΑ
+          next => cases hc
       next =>
           cases hc
           exact ih c Α hvc hltc hΑ

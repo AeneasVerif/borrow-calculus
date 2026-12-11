@@ -112,7 +112,8 @@ theorem SubtypeTF.loanKeep_m494A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
   | refl | literalValue | symbolicElim | symbolicSubtype | ifThenElse | symbolicLeft | mutBorrow
     | shrBorrow | resLoan | resBorrow | resLoanLeft | resBorrowLeft | resLoanRight
     | resBorrowRight | tuple | bot | mutBorrowDeadRight | shrBorrowDeadRight | mutLoanRightForget
-    | adt | cons | consAdt | adtStruct | adtStructAdt | fnPtr =>
+    | adt | cons | consAdt | adtStruct | adtStructAdt | fnPtr | variants | consVariants
+    | variantsAdt | adtVariants | variantsStruct | variantsCons =>
       exact hfb
 
 end BorrowCheck.BC
@@ -171,7 +172,7 @@ theorem Value.actIndexUp_m494A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCtx
   rcases Value.actDescUp_m489A hD hwfu hs hc hsR hrn with
     ⟨t, Α', hs', -, hT, -, -, hI, hr⟩ | ⟨P₁, P₂, u₁, t, Α', hP, hst, hj, -, hT, -, -, -, -⟩
   · exact .inl ⟨t, Α', hs', hT, (hsR.idxUp_m489A hD hwfc hI).imp_right (·.toTgtShrOn), hr⟩
-  · obtain ⟨R₁, R₂, rfl, hs₁, -⟩ := hsR.split_fwv hP
+  · obtain ⟨R₁, R₂, rfl, hs₁, -⟩ := hsR.split_fwv hP hst
     obtain ⟨N, hN, -⟩ := Read.split hrn
     have hst' := hs₁.read_toBC hN
     cases BC.Ty.LoanAtFP.det_fwv hst hst'

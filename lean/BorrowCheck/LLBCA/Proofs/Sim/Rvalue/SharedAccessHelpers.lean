@@ -118,6 +118,11 @@ theorem PlaceEval.envRead_output {Ω : Env}
       subst hP
       exact ih (hread.append
         (Read.fieldAdt rfl hlookup rfl (Read.base rfl rfl)))
+  | fieldVariants hv hlookup hP hinner ih =>
+      subst hv
+      subst hP
+      exact ih (hread.append
+        (Read.fieldVariants rfl hlookup rfl (Read.base rfl rfl)))
 
 /-- Proof-only classification of types whose accessible root is blocked.
     Dead loan wrappers propagate the classification to their payload. -/
@@ -215,7 +220,8 @@ private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx
       subst hw
       exact fun _ => trivial
   | box hv | tuple hv | adt hv | cons hv | consAdt hv | adtStruct hv
-  | literalValue hv | symbolicElim hv | symbolicSubtype hv | ifThenElse hv =>
+  | literalValue hv | symbolicElim hv | symbolicSubtype hv | ifThenElse hv
+  | variants hv | consVariants hv | variantsCons hv | variantsAdt hv =>
       subst hv
       simp only [sharedAccessBlockedAux, false_implies]
   | covariant hs ih => trivial
@@ -330,7 +336,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_copy {Δ : TyVarCt
   | fnPtr hs ht =>
       subst hs
       exact fun _ hb => hb
-  | adt hs ht _ _ _ _ | cons hs ht _ _ _ =>
+  | adt hs ht _ _ _ _ | cons hs ht _ _ _ | variants hs ht _ _ _ _ _ =>
       subst hs
       exact fun _ hb => hb
 
@@ -600,7 +606,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
         exact Or.inr (Or.inr (Or.inr (Or.inl ⟨α, tp, tc, rfl, hb⟩)))
     | shrBorrow α τ =>
         exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨α, τ, rfl, hb⟩))))
-    | lit | var | tuple | box | adt | cons | symbolic | ifThenElse | fnPtr =>
+    | lit | var | tuple | box | adt | variants | cons | symbolic | ifThenElse | fnPtr =>
         simp only [sharedAccessBlocked, sharedAccessBlockedAux] at hb
 
 /-- A depth-indexed copy of `BC.Ty.PlaceProj`.

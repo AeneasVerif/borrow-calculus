@@ -114,7 +114,7 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       BC.LftLe (Env.hctx (Γ.kill Alpha) Ω) α (some α₀) := fun _ _ _ _ _ _ hr =>
     (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr hinv.wellFormed.declsWf).1
   obtain ⟨hkb, hhb⟩ := Env.KillCarry.shrEnvEnd (D := D) (Δ := Δ) (L := L)
-    (Env.endHardShrBorrows_shr (fun _ hα => .dead rfl hα) Ω) hsb
+    (Env.endHardShrBorrows_shr (fun _ hα => .dead rfl hα) Ω) hsb hinv.wellFormed.variantsWf
   /- the callee's own `outer_revealed_covered` of the run, after the batch of hard shared borrows
      (`Env.SimInvariant.outerRevealed_endLifetimes`): the covers of the loans given back into -/
   have hhw : Env.HiddenWf Γ Ω := by simpa [Env.consAnonList] using hsim.hiddenWf
@@ -122,7 +122,9 @@ theorem cleanup_run_caller_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [Env.consAnonList_nil] using hsim.outerRevealedCovered
   obtain ⟨horcB, -, -, -⟩ := ShrEnvEnd.outerRevealedCoveredAt hinv.group
     (Env.endHardShrBorrows_shr (fun _ h => .dead rfl h) Ω) houter.stored hclosed.outerCycleFree
-    (fun _ => Iff.rfl) ((h0.killSet hinv.group hhw.not_live).at hclosed) hsb (hfl := hfl)
+    (fun _ => Iff.rfl) ((h0.killSet hinv.group hhw.not_live).at hclosed)
+    (by simpa only [Env.consAnonList_nil] using hsim.core.wellFormedAndLive.toWellFormed.variantsWf)
+    hsb (hfl := hfl)
   obtain ⟨Pd', hq, hch⟩ := Env.KillCarry.reorgEndChecked (L := L)
     (by simpa only [hctxB] using hcheckedAt) hif hinv.group hFbatch
     (fun a ha => (hfl a ha).imp id (hhb a).mpr) hCbatch

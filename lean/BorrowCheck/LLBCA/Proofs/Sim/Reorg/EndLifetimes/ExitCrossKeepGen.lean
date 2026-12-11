@@ -257,7 +257,8 @@ theorem ks_step {n : Nat} (hS : ∀ m < n, K.KS m) (hFn : K.KF n) : K.KS n := by
       exact ks_refl hS _ _ _ P u s' hk hn hw hrep hu
   | literalValue | symbolicElim | symbolicSubtype | ifThenElse | symbolicLeft | shrBorrow
     | mutLoan | shrLoan | resLoan | resBorrow | resLoanLeft | resBorrowLeft | shrLoanSubsumed
-    | mutLoanDeadLeft | shrLoanDeadLeft | adt | adtStruct | adtStructAdt | fnPtr =>
+    | mutLoanDeadLeft | shrLoanDeadLeft | adt | adtStruct | adtStructAdt | fnPtr | variants
+    | variantsAdt | adtVariants | variantsStruct | variantsCons =>
       intro P u s' hk hn hw hrep hu
       have hsh := src_structHead (K := K) hrep hu
       subst_vars
@@ -342,6 +343,39 @@ theorem ks_step {n : Nat} (hS : ∀ m < n, K.KS m) (hFn : K.KF n) : K.KS n := by
             · simp only [List.getElem_set_ne (Ne.symm hjk)]
               exact hall j hj'
           · exact .inr (.inl (h.lift fun hg => ⟨_, .cons (List.getElem?_eq_getElem hk'') hg⟩))
+          · exact .inr (.inr (h.lift fun hs => .cons hget hs))
+  | @consVariants Γ Α v₀ v₁ T m τs τs' υs υs' V' hs ho hcore hlk hlenυ hall ih =>
+      intro P u s' hk hn hw hrep hu
+      subst hs ho
+      cases hrep with
+      | nil =>
+          rcases K.hleafS Γ hk Α _ (hu ▸ SubtypeTF.consVariants rfl rfl hcore hlk hlenυ hall)
+            with h | h
+          · exact .inl h
+          · exact .inr (.inl ⟨true, Γ, Α, _, hk, .nil, h⟩)
+      | @cons _ _ _ _ k υ υ'' _ _ P' hget hr =>
+          obtain ⟨hk', hυk⟩ := List.getElem?_eq_some_iff.mp hget
+          have hυ := List.mem_of_getElem? hget
+          have ih' := ih k hk'
+          rw [hυk] at ih'
+          rcases ih' P' u υ'' hk (by simp only [List.length_cons] at hn; omega)
+              ((Ty.WellFormed.cons_iff.mp hw).2.2 _ hυ) hr hu with h | h | h
+          · have hf : ∀ j (hj : j < (υs.set k υ'').length),
+                SubtypeTF D Δ Γ Α (υs.set k υ'')[j] (υs'[j]'(by simpa [← hlenυ] using hj)) := by
+              intro j hj
+              have hj' : j < υs.length := by simpa using hj
+              by_cases hjk : j = k
+              · subst hjk
+                simp only [List.getElem_set_self]
+                exact h
+              · simp only [List.getElem_set_ne (Ne.symm hjk)]
+                exact hall j hj'
+            refine .inl (.consVariants rfl rfl ?_ hlk (by simpa using hlenυ) hf)
+            exact Subtype.cons_variants_fields K.hD hcore hw hlk (by simpa using hlenυ)
+              fun j hj _ => (hf j hj).toSubtype
+          · have hk'' : k < υs'.length := hlenυ ▸ hk'
+            exact .inr (.inl (h.lift fun hg =>
+              ⟨_, .variants hlk (List.getElem?_eq_getElem hk'') hg⟩))
           · exact .inr (.inr (h.lift fun hs => .cons hget hs))
   | @consAdt Γ Α v₀ v₁ T T_d m αs' τs τs' υs τf hlen' hs ho hdecl hαlen hlenτ hcomp hwf hm hex
       hτf hlenυ hall ih =>

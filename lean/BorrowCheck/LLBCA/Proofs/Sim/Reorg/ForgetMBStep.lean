@@ -1631,7 +1631,7 @@ theorem Value.ownInitLfts_avoid_anc_m57D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' :
   | pinnedMutBorrow _ _ hout _ | fakeMutLoan _ _ hout _ | bot _ _ hout _
   | deadMutBorrow _ _ hout _ | deadShrBorrow _ _ hout _ | shrLoan _ _ hout _
   | activatedResBorrow _ _ hout _ | activatedResLoan _ _ hout _ | fieldTuple _ _ _ hout _
-  | fieldAdt _ _ _ hout _ | ifThenElse _ _ hout _ =>
+  | fieldAdt _ _ _ hout _ | fieldVariants _ _ _ hout _ | ifThenElse _ _ hout _ =>
       subst hout
       simp [Value.ownInitLfts] at ha
 

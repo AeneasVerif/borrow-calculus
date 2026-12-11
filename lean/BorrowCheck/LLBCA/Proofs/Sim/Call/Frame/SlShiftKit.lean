@@ -141,7 +141,7 @@ theorem PathElems.ShiftTuD.split_deref_tuD {W S P₂ F' : PathElems}
   rcases h.eq_or_tuD with ⟨rfl, hn⟩ | ⟨Y, hY, rfl⟩
   · exact ⟨S, P₂, rfl, .out fun e Y he => hn e (Y ++ .deref :: P₂) (by rw [he]; simp)⟩
   · rcases List.append_eq_append_iff.mp hY with ⟨a', hW, hd⟩ | ⟨c', hS, hY'⟩
-    ·       cases a' with
+    · cases a' with
       | nil =>
           simp only [List.append_nil] at hW
           subst hW
@@ -339,6 +339,36 @@ theorem Value.StructAtD.slIns_tuD {lt : Bool} {x : Value} {τ u : BC.Ty} {P : Pa
           cases hc
           cases hc₀
           exact .cons (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ
+            (ih hP hr' hw')
+  | @variants T₀ n cn hd τs' vs ηs ζ φ τs Vv υs k w υ u P hltV hnV hwk hυ h' ih =>
+      intro T Y m x' vis ℓ α hP hr hw
+      cases T with
+      | nil => exact Value.StructAtD.slIns_nil_tuD (.variants hltV hnV hwk hυ h') hP hr hw
+      | cons e T =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, hP⟩ := hP
+          obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw
+          obtain ⟨c₀, hc₀, hr'⟩ := Read.cons_iff.mp hr
+          simp only [Value.childAt] at hc hc₀
+          rw [hwk] at hc hc₀
+          cases hc
+          cases hc₀
+          exact .variants hltV hnV (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ
+            (ih hP hr' hw')
+  | @vField T₀ n τsF vs VF τF k w υ u P hltV hwk hυ h' ih =>
+      intro T Y m x' vis ℓ α hP hr hw
+      cases T with
+      | nil => exact Value.StructAtD.slIns_nil_tuD (.vField hltV hwk hυ h') hP hr hw
+      | cons e T =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, hP⟩ := hP
+          obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw
+          obtain ⟨c₀, hc₀, hr'⟩ := Read.cons_iff.mp hr
+          simp only [Value.childAt] at hc hc₀
+          rw [hwk] at hc hc₀
+          cases hc
+          cases hc₀
+          exact .vField hltV (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ
             (ih hP hr' hw')
   | @adt T₀ n cn hd τs' vs ηs ζ φ T_d αsT τsT k w τ u P hT hwk hτ h' ih =>
       intro T Y m x' vis ℓ α hP hr hw
@@ -546,6 +576,32 @@ theorem Value.StructAtD.slDel_tuD {lt : Bool} {x' : Value} {τ u : BC.Ty} {P : P
           cases hc
           obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE0
           exact ⟨he, .cons (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ hw₀⟩
+  | @variants T₀ n cn hd τs' vs ηs ζ φ τs Vv υs k w υ u P hltV hnV hwk hυ h' ih =>
+      intro T Y e m x vis ℓ α hP hr hw hE0
+      cases T with
+      | nil => cases Write.nil_eq_tuD hw
+      | cons e₀ T =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, hP⟩ := hP
+          obtain ⟨c, c₀, hc, rfl, hr', hw'⟩ := Write.slBack_cons_tuD hr hw
+          simp only [Value.childAt] at hc
+          rw [hwk] at hc
+          cases hc
+          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE0
+          exact ⟨he, .variants hltV hnV (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ hw₀⟩
+  | @vField T₀ n τsF vs VF τF k w υ u P hltV hwk hυ h' ih =>
+      intro T Y e m x vis ℓ α hP hr hw hE0
+      cases T with
+      | nil => cases Write.nil_eq_tuD hw
+      | cons e₀ T =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, hP⟩ := hP
+          obtain ⟨c, c₀, hc, rfl, hr', hw'⟩ := Write.slBack_cons_tuD hr hw
+          simp only [Value.childAt] at hc
+          rw [hwk] at hc
+          cases hc
+          obtain ⟨he, hw₀⟩ := ih hP hr' hw' hE0
+          exact ⟨he, .vField hltV (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ hw₀⟩
   | @adt T₀ n cn hd τs' vs ηs ζ φ T_d αsT τsT k w τ u P hT hwk hτ h' ih =>
       intro T Y e m x vis ℓ α hP hr hw hE0
       cases T with
@@ -750,6 +806,8 @@ theorem Value.StructAtD.nil_transfer_tuD {a b : Value} {τ u : BC.Ty}
   | mutBorrow => simp at hP
   | tuple => simp at hP
   | cons => simp at hP
+  | variants  => simp at hP
+  | vField => simp at hP
   | adt => simp at hP
 
 /-- **A landing walk whose last step enters the loan child of a node not a live reservation stops
@@ -891,6 +949,30 @@ theorem Value.StructAtD.trunc_loan_tuD {x : Value} {τ u : BC.Ty} {P : PathElems
           rw [hwk] at hc
           cases hc
           exact .cons hwk hυ (ih hP hr' hnl)
+  | variants hltV hnV hwk hυ h' ih =>
+      intro S n hP hr hnl
+      cases S with
+      | nil => simp at hP
+      | cons e S =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, hP⟩ := hP
+          obtain ⟨c, hc, hr'⟩ := Read.cons_iff.mp hr
+          simp only [Value.childAt] at hc
+          rw [hwk] at hc
+          cases hc
+          exact .variants hltV hnV hwk hυ (ih hP hr' hnl)
+  | vField hltV hwk hυ h' ih =>
+      intro S n hP hr hnl
+      cases S with
+      | nil => simp at hP
+      | cons e S =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, hP⟩ := hP
+          obtain ⟨c, hc, hr'⟩ := Read.cons_iff.mp hr
+          simp only [Value.childAt] at hc
+          rw [hwk] at hc
+          cases hc
+          exact .vField hltV hwk hυ (ih hP hr' hnl)
   | adt hT hwk hτ h' ih =>
       intro S n hP hr hnl
       cases S with
@@ -966,6 +1048,8 @@ theorem Value.StructAtD.child_of_ne_nil_tuD {n : Value} {τ u : BC.Ty}
   | mutBorrow => exact ⟨.deref, _, rfl⟩
   | tuple hwi => exact ⟨.field _, _, hwi⟩
   | cons hwk => exact ⟨.field _, _, hwk⟩
+  | variants hltV hnV hwk => exact ⟨.field _, _, hwk⟩
+  | vField hltV hwk => exact ⟨.field _, _, hwk⟩
   | adt _ hwk => exact ⟨.field _, _, hwk⟩
 
 /-- **A crossing walk leaves a loan node folded spines pass through its loan child.** -/
@@ -999,6 +1083,8 @@ theorem Value.StructAtD.spineLoan_inv_tuD {n : Value} {τ u : BC.Ty} {a : PathEl
   | mutBorrow => simp [Value.FoldedSpineAlong] at hs
   | tuple => simp [Value.FoldedSpineAlong] at hs
   | cons => simp [Value.FoldedSpineAlong] at hs
+  | variants  => simp [Value.FoldedSpineAlong] at hs
+  | vField => simp [Value.FoldedSpineAlong] at hs
   | adt => simp [Value.FoldedSpineAlong] at hs
 
 /-- **A typing anchor is kept by a write not strictly above it** (at it or below it, or elsewhere);
@@ -1457,6 +1543,8 @@ theorem Value.StructAtD.not_nil_mutBorrow_tuD {lt : Bool} {v : Value} {τ u : BC
   | mutBorrow => simp at hP
   | tuple => simp at hP
   | cons => simp at hP
+  | variants  => simp at hP
+  | vField => simp at hP
   | adt => simp at hP
 
 /-- **Deep below ⊥ below the loan child of a loan node not a live reservation**, whose parent is
@@ -1738,6 +1826,8 @@ theorem Value.StructAtD.loan_spine_tuD {v : Value} {τ u : BC.Ty} {P : PathElems
   | mutBorrow => cases hQ
   | tuple => cases hQ
   | cons => cases hQ
+  | variants  => cases hQ
+  | vField => cases hQ
   | adt => cases hQ
 
 /-- **A crossable borrow of `big` is a crossable borrow of `small`** (E2 at the edge below an

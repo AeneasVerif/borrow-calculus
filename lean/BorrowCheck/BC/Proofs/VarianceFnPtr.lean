@@ -264,6 +264,18 @@ theorem Ty.noEmptyLifetime_openLft (βs : List Lifetime) :
         exact ⟨hopt (h.1 c₀ hc₀).1, hopt (h.1 c₀ hc₀).2⟩
       · obtain ⟨w₀, hw₀, rfl⟩ := List.mem_map.mp hw
         exact ihs w₀ hw₀ (k + 1) (h.2.1 w₀ hw₀)
+  | variants _ τs V ihτ ihV =>
+      intro k h
+      rw [Ty.open_variants]
+      simp only [Ty.noEmptyLifetime] at h ⊢
+      refine ⟨?_, ?_⟩
+      · intro w hw
+        obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hw
+        exact ihτ v hv k (h.1 v hv)
+      · intro υs' hυs' υ' hυ'
+        obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+        obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+        exact ihV υs h₀ υ hυ k (h.2 υs h₀ υ hυ)
 
 /-- Opening a binder does not change the type variables. -/
 theorem Ty.typeVars_openLft_eq (βs : List (Option Lifetime)) :
@@ -282,7 +294,7 @@ theorem Ty.typeVars_openLft_eq (βs : List (Option Lifetime)) :
       · exact .inl hx
       · exact .inr ⟨_, ⟨v, hv, rfl⟩, by rwa [ih v hv k]⟩
   refine Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow
-    ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intro _ _; simp only [Ty.open]
   case var => intro _ _; simp only [Ty.open]
   case tuple => intro _ ih k; simp only [Ty.open, Ty.typeVars]; exact hlist ih k
@@ -302,6 +314,11 @@ theorem Ty.typeVars_openLft_eq (βs : List (Option Lifetime)) :
     simp only [Ty.open, Ty.typeVars, ih, hlist ihs (k + 1)]
   case symbolic => intro _ _ _; simp only [Ty.open]
   case ifThenElse => intro _ _ _ ih₀ ih₁ k; simp only [Ty.open, Ty.typeVars, ih₀, ih₁]
+  case variants =>
+    intro _ _ V _ ihV k
+    rw [Ty.open_variants, Ty.typeVars_variants, Ty.typeVars_variants,
+      Variants.unionMap_map_optMap]
+    exact Variants.unionMap_congr fun υs hυs => hlist (ihV υs hυs) k
 
 /-- Opening the instantiation of a component of a function pointer at lifetimes
     fresh for the declaration and the component is instantiating its opening at

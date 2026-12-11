@@ -19,7 +19,7 @@ def Value.operandNodes : Value → Nat
   | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) | .bot (some v) _
   | .ifThenElse _ _ v _ _ =>
       1 + v.operandNodes
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => 1 + (vs.map Value.operandNodes).sum
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => 1 + (vs.map Value.operandNodes).sum
   | _ => 1
 termination_by v => sizeOf v
 
@@ -52,6 +52,7 @@ theorem nodes_zero {v : Value} (h : v.operandNodes = 0) : ∃ τ, v = .bot none 
       | some v => simp [Value.operandNodes] at h
   | box v => simp [Value.operandNodes] at h
   | adt T tag cons αs τs vs => simp [Value.operandNodes] at h
+  | variants T tag τs vs V => simp [Value.operandNodes] at h
   | bot ov τ =>
       cases ov with
       | none => exact ⟨τ, rfl⟩
@@ -149,6 +150,12 @@ theorem write_nodes {v out old : Value} {P : PathElems} {τ : BC.Ty}
       simp only [Value.operandNodes]
       omega
   | @fieldAdt v new out vi vi' T tag cons αs τs vs _ _ _ i P Q hv hg hP hout hw ih =>
+      subst hv; subst hP; subst hout
+      have hi := ih (hr.after_child hg) hn
+      have hs := sum_set_eq (v' := vi') Value.operandNodes hg
+      simp only [Value.operandNodes]
+      omega
+  | @fieldVariants v new out vi vi' T tag τs vs V i P Q hv hg hP hout hw ih =>
       subst hv; subst hP; subst hout
       have hi := ih (hr.after_child hg) hn
       have hs := sum_set_eq (v' := vi') Value.operandNodes hg
@@ -745,13 +752,12 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       intro Ω_l h hEnv
       subst hop
       exact weak_move_transfer h hEnv hp hm hc hw
-  | copy hop hp hc hΩ =>
+  | @copy _ _ _ _ _ p π hop hp hc hΩ _ =>
       intro Ω_l h hEnv
       subst hop; subst hΩ
       obtain ⟨π_l, w, hπ, hp_l, hr_l, hrel⟩ := place_related hp hEnv
       obtain ⟨w', hc_l, he'⟩ := hc.toLLBC h.1.tyVarsWf.typesClosed h.1.declsWf
         (h.1.read hp.read_at_output) hrel
-      rename_i p π
       refine ⟨w', Ω_l, .copy (p := p) (π := π_l) ?_ ?_ hc_l rfl,
         he', hEnv, EnvEvolution.refl hEnv⟩
       · simp [BC.Operand.subst]

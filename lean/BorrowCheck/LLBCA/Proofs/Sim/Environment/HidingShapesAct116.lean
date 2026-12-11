@@ -75,6 +75,12 @@ theorem Value.LoanSpineAlong.cons_m116C {act : Bool} {v c : Value} {e : PathElem
               exact ⟨c, hc, h'⟩
           | _ => exact h.elim
       | false => simp [Value.LoanSpineAlong] at h
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          exact ⟨c, hc, h'⟩
+      | _ => exact h.elim
   | fakeMutLoan _ w =>
       cases e with
       | loan =>

@@ -72,7 +72,7 @@ theorem Value.bare_of_peelW_m160A {x : Value} (h : x.BareWriteSite_m147D) :
       | true => simp [Value.BareWriteSite_m147D] at h
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResBorrow
-  | activatedResLoan | box | adt | bot | fnPtr | ifThenElse =>
+  | activatedResLoan | box | adt | bot | fnPtr | ifThenElse | variants =>
       simp [Value.BareWriteSite_m147D] at h
 
 /-- The peel of a node that is not a wrapper is a bare-write site only if the node is. -/
@@ -103,7 +103,8 @@ theorem Value.bare_peelW_back_m160A {x : Value} (hx : x.NotWrap_m160A)
       | none => simp [Value.peelW_m155I, Value.BareWriteSite_m147D] at h
       | some w => simp [Value.peelW_m155I, Value.BareWriteSite_m147D] at h
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
-  | fakeMutLoan | shrBorrow | activatedResBorrow | activatedResLoan | box | adt | fnPtr =>
+  | fakeMutLoan | shrBorrow | activatedResBorrow | activatedResLoan | box | adt | fnPtr
+  | variants =>
       simp [Value.peelW_m155I, Value.BareWriteSite_m147D] at h
 
 /-- A visible child or an activated reserved loan in the peel of a node comes from one in the
@@ -156,6 +157,13 @@ theorem Value.structAlong_peelW_head_m160A {nt : Value} (hx : nt.NotWrap_m160A) 
           | var | deref | loan | cycle | bot | ifThenElse =>
               simp [Value.peelW_m155I, Value.StructAlong] at h
       | false => simp [Value.peelW_m155I, Value.StructAlong] at h
+  | variants T n ts vs V =>
+      cases e with
+      | field i =>
+          simp only [Value.peelW_m155I] at h
+          exact absurd h (by simp [Value.StructAlong])
+      | var | deref | loan | cycle | bot | ifThenElse =>
+          simp [Value.peelW_m155I, Value.StructAlong] at h
   | box w =>
       cases e with
       | deref => exact trivial
@@ -807,6 +815,16 @@ theorem Value.EndLifetimes.peelW_m160A {D : BC.DeclCtx} {Ξ : BC.LftCtx} {r r' :
       subst h1 h2
       refine .cons rfl rfl hlenτ hτ (by simp only [Values.peelW_length_m160A, hlenυ])
         (fun k hk => ?_)
+      have hk' : k < υs.length := by simpa only [Values.peelW_length_m160A] using hk
+      rw [Values.peelW_getElem_m160A υs k hk hk',
+        Values.peelW_getElem_m160A υs' k
+          (by simpa only [Values.peelW_length_m160A, ← hlenυ] using hk)
+          (by rw [← hlenυ]; exact hk')]
+      exact ih k hk'
+  | @variants v v' T n τs ρs υs υs' V V' h1 h2 hlenυ _ hV ih =>
+      subst h1 h2
+      refine .variants rfl rfl (by simp only [Values.peelW_length_m160A, hlenυ])
+        (fun k hk => ?_) hV
       have hk' : k < υs.length := by simpa only [Values.peelW_length_m160A] using hk
       rw [Values.peelW_getElem_m160A υs k hk hk',
         Values.peelW_getElem_m160A υs' k

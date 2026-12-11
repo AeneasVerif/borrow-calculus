@@ -155,6 +155,13 @@ theorem Value.AnchorsHidden.childNB_m540 {v c : Value} {e : PathElem} (h : v.Anc
           obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.mp hc
           exact Values.AnchorsHidden.get h.2 j hj
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+  | variants T n τs vs V =>
+      cases e with
+      | field j =>
+          simp only [Value.childAt] at hc
+          obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+          exact Values.AnchorsHidden.get h j hj
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
 
 /-- Hidden fold anchors descend along a read crossing no `.bot` (copy of
     `Value.AnchorsHidden.read_m82A`). -/
@@ -392,6 +399,13 @@ theorem Value.alphaAt_good_m536C {Γ : BC.LftCtx} {Ω : Env}
               simp only [Value.alphaAt]
               exact Value.alphaAt_good_m536C hnl hhw κ₀ Q d Α hs hΑ (hdown d rfl)
           | var | field | cycle | bot | deref | loan => exact (show False from hs).elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨c, hc, hs'⟩ := hs
+              simp only [Value.alphaAt, hc]
+              exact Value.alphaAt_good_m536C hnl hhw κ₀ Q c Α hs' hΑ (hdown c (by simp [Value.childAt, hc]))
+          | var | loan | cycle | bot | deref | ifThenElse => exact (show False from hs).elim
       | _ => cases e with | _ => exact (show False from hs).elim
 
 
@@ -414,6 +428,11 @@ theorem Value.FoldedSpineAlong.noBot_m536C : ∀ {Q : PathElems} {v : Value},
             exact ⟨by simp, Value.FoldedSpineAlong.noBot_m536C hc⟩
         | _ => exact (show False from hs).elim
       | adt _ _ _ _ _ vs _ _ _ => cases e with
+        | field i =>
+            obtain ⟨c, -, hc⟩ := hs
+            exact ⟨by simp, Value.FoldedSpineAlong.noBot_m536C hc⟩
+        | _ => exact (show False from hs).elim
+      | variants _ _ _ vs _ => cases e with
         | field i =>
             obtain ⟨c, -, hc⟩ := hs
             exact ⟨by simp, Value.FoldedSpineAlong.noBot_m536C hc⟩

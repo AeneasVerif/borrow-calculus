@@ -380,6 +380,17 @@ theorem Value.NoHardPendingIn.of_eraseHidden {Γ : BC.LftCtx} {v : Value}
             have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
             simp only [Value.adt.sizeOf_spec] at hsize
             omega) hget rfl
+      | variants T c ts vs V =>
+          simp only [Value.eraseHiddenLoanLifetimes, Value.NoHardPendingIn,
+            Values.eraseHiddenLoanLifetimes_eq_map] at h ⊢
+          apply values_noHard_of_get
+          intro i hi
+          have hget := Values.NoHardPendingIn.get h i (by simpa using hi)
+          simp only [List.getElem_map] at hget
+          exact ih (sizeOf vs[i]) (by
+            have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+            simp only [Value.variants.sizeOf_spec] at hsize
+            omega) hget rfl
       | bot inner τ =>
           cases inner with
           | none => trivial
@@ -459,6 +470,17 @@ theorem Value.NoHardPendingIn.of_eraseCyclicSets {Γ : BC.LftCtx} {v : Value}
           exact ih (sizeOf vs[i]) (by
             have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
             simp only [Value.adt.sizeOf_spec] at hsize
+            omega) hget rfl
+      | variants T c ts vs V =>
+          simp only [Value.eraseCyclicSets, Value.NoHardPendingIn, Values.eraseCyclicSets_eq_map]
+              at h ⊢
+          apply values_noHard_of_get
+          intro i hi
+          have hget := Values.NoHardPendingIn.get h i (by simpa using hi)
+          simp only [List.getElem_map] at hget
+          exact ih (sizeOf vs[i]) (by
+            have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+            simp only [Value.variants.sizeOf_spec] at hsize
             omega) hget rfl
       | bot inner τ =>
           cases inner with

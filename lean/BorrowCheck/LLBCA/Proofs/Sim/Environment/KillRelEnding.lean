@@ -238,6 +238,28 @@ private theorem killRel_openLft {Ξ : BC.LftCtx} {βs : List Lifetime} :
             (fun β hβ h => hf β hβ (BC.Tys.mem_foldl_lifetimes ha h)) hab) hfields⟩
           simp only [List.map_map, Function.comp_def, BC.Ty.shape_openLft]
           exact hshapes
+  | variants T ts V iht ihV =>
+      intro b k hf hr
+      match b with
+      | .variants U ss W =>
+          obtain ⟨rfl, hshapes, hV⟩ := hr
+          obtain ⟨hlen, hlk⟩ := BC.KillRelVs.iff.mp hV
+          simp only [BC.Ty.open_variants, BC.KillRel]
+          refine ⟨trivial, ?_, BC.KillRelVs.iff.mpr ⟨by simp only [List.length_map, hlen],
+            fun n => ?_⟩⟩
+          · simp only [List.map_map, Function.comp_def, BC.Ty.shape_openLft]
+            exact hshapes
+          · rw [BC.Variants.lookup_map_optMap, BC.Variants.lookup_map_optMap]
+            have hn := hlk n
+            generalize hu : BC.Variants.lookup V n = o at hn ⊢
+            generalize BC.Variants.lookup W n = o' at hn ⊢
+            cases hn with
+            | none => exact .none
+            | @some us ws hus =>
+                refine .some (killRels_map (fun a ha b hab => ihV us
+                  (BC.Variants.lookup_mem hu) a ha b k (fun β hβ h => hf β hβ
+                    (BC.Ty.mem_lifetimes_variants.mpr
+                      ⟨us, BC.Variants.lookup_mem hu, a, ha, h⟩)) hab) hus)
   | bot τ ih =>
       intro b k _ hr
       match b with
@@ -491,6 +513,41 @@ theorem killRel_endLifetimesRec {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : BC.Ty
               (hfields.get i hi (by simpa only [← hfields.length] using hi))
               (hca.2 _ (List.getElem_mem hi))
               (hcb.2 _ (List.getElem_mem (by simpa only [← hfields.length] using hi)))
+  | variants T ts V iht ihV =>
+      match b with
+      | .variants U ss W =>
+          obtain ⟨rfl, hshapes, hV⟩ := hr
+          obtain ⟨hlen, hlk⟩ := BC.KillRelVs.iff.mp hV
+          obtain ⟨hargs, -, hVwf⟩ := BC.Ty.WellFormedL.variants_iff.mp hwa
+          obtain ⟨hargs', -, hVwf'⟩ := BC.Ty.WellFormedL.variants_iff.mp hwb
+          simp only [BC.Ty.Closed, BC.Ty.ClosedIn, BC.Tys.LC_iff, BC.Variants.LC_iff] at hca hcb
+          have hlenτ := BC.Tys.shape_map_length hshapes
+          have hrel : ∀ n υs υs', BC.Variants.lookup V n = some υs ∧
+              BC.Variants.lookup W n = some υs' → BC.KillRels Ξ υs υs' := by
+            intro n υs υs' h
+            have hn := hlk n
+            rw [h.1, h.2] at hn
+            exact Option.rel_some_some.mp hn
+          refine .variants rfl rfl hlenτ ?_ hlen ?_ (fun n υs υs' h => (hrel n υs υs' h).length) ?_
+          · intro i hi
+            have hi' : i < ss.length := hlenτ ▸ hi
+            exact BC.Compat.ofShapeRec (hargs _ (List.getElem_mem hi))
+              (hargs' _ (List.getElem_mem hi')) (hca.1 _ (List.getElem_mem hi))
+              (hcb.1 _ (List.getElem_mem hi'))
+              (BC.Tys.shape_map_getElem hshapes i hi hi')
+          · intro n
+            have hn := hlk n
+            generalize BC.Variants.lookup V n = o at hn ⊢
+            generalize BC.Variants.lookup W n = o' at hn ⊢
+            cases hn with
+            | none => exact Iff.rfl
+            | some => simp only [reduceCtorEq]
+          · intro n υs υs' h k hk hk'
+            have hm := BC.Variants.lookup_mem h.1
+            have hm' := BC.Variants.lookup_mem h.2
+            exact ihV υs hm _ (List.getElem_mem hk) (hVwf υs hm _ (List.getElem_mem hk))
+              (hVwf' υs' hm' _ (List.getElem_mem hk')) ((hrel n υs υs' h).get k hk hk')
+              (hca.2 υs hm _ (List.getElem_mem hk)) (hcb.2 υs' hm' _ (List.getElem_mem hk'))
   | bot τ ih =>
       match b with
       | .bot τ' =>

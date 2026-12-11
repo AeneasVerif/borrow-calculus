@@ -48,6 +48,7 @@ def Value.endingLifetimes (hard : Bool) : Value → List Lifetime
   | .cyclicResBorrow _ _ β₀ β _ _ _ _ => β₀ :: (if hard then [] else β.toList)
   | .box v => v.endingLifetimes hard
   | .adt _ _ _ _ _ vs _ _ _ => Values.endingLifetimes hard vs
+  | .variants _ _ _ vs _ => Values.endingLifetimes hard vs
   | .bot none _ => []
   | .bot (some v) _ => v.endingLifetimes hard
   | .fnPtr .. => []
@@ -95,6 +96,7 @@ def Value.NoHardPendingIn (Γ : BC.LftCtx) : Value → Prop
   | .cyclicResBorrow _ _ β₀ _ _ _ _ _ => BC.LftLive Γ β₀
   | .box v => v.NoHardPendingIn Γ
   | .adt _ _ _ _ _ vs _ _ _ => Values.NoHardPendingIn Γ vs
+  | .variants _ _ _ vs _ => Values.NoHardPendingIn Γ vs
   | .bot none _ => True
   | .bot (some v) _ => v.NoHardPendingIn Γ
   | .fnPtr .. => True
@@ -222,6 +224,14 @@ theorem Value.hardCount_eq_countP (Alpha : Finset Lifetime) (v : Value) :
           exact ih (sizeOf vs[i]) (by
             have hlt := Values.getElem_sizeOf_lt vs i hi
             simp only [Value.adt.sizeOf_spec] at hsize
+            omega) vs[i] rfl
+      | variants T idx τs vs V =>
+          apply Values.hardCount_eq_countP_of
+          intro w hw
+          obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
+          exact ih (sizeOf vs[i]) (by
+            have hlt := Values.getElem_sizeOf_lt vs i hi
+            simp only [Value.variants.sizeOf_spec] at hsize
             omega) vs[i] rfl
       | bot inner τ =>
           cases inner with
@@ -403,6 +413,15 @@ theorem Value.endingLifetimes_live (Γ : BC.LftCtx) (v : Value) :
             have hlt := Values.getElem_sizeOf_lt vs i hi
             simp only [Value.adt.sizeOf_spec] at hsize
             omega) vs[i] rfl
+      | variants T idx τs vs V =>
+          simp only [Value.NoHardPendingIn, Value.noLifetimeFor, Value.endingLifetimes]
+          apply Values.endingLifetimes_live_of
+          intro w hw
+          obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
+          exact ih (sizeOf vs[i]) (by
+            have hlt := Values.getElem_sizeOf_lt vs i hi
+            simp only [Value.variants.sizeOf_spec] at hsize
+            omega) vs[i] rfl
       | bot inner τ =>
           cases inner with
           | none =>
@@ -463,6 +482,7 @@ theorem Value.NoHardPendingIn.monoLive {Γ Γ' : BC.LftCtx}
   | .cyclicResBorrow .., h => hl _ h
   | .box v, h => Value.NoHardPendingIn.monoLive hl (v := v) h
   | .adt _ _ _ _ _ vs _ _ _, h => Values.NoHardPendingIn.monoLive hl (vs := vs) h
+  | .variants _ _ _ vs _, h => Values.NoHardPendingIn.monoLive hl (vs := vs) h
   | .bot none _, h => h
   | .bot (some v) _, h => Value.NoHardPendingIn.monoLive hl (v := v) h
   | .fnPtr .., h => h
@@ -554,7 +574,7 @@ theorem Value.NoHardPendingIn.read
       rw [hget] at hcomponent
       exact ih hcomponent
 
-  | fieldAdt hv hlookup hP hinner ih =>
+  | fieldAdt hv hlookup hP hinner ih | fieldVariants hv hlookup hP hinner ih =>
       subst hv
       obtain ⟨hi, hget⟩ :=
         List.getElem?_eq_some_iff.mp hlookup
@@ -576,7 +596,8 @@ theorem Value.NoHardPendingIn.write
   | cyclicResLoan hv hp ho hi ih =>
       subst hv; subst ho
       exact ⟨h.1, h.2.1, ih h.2.2 hnew⟩
-  | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih | ifThenElse hv hp ho hi ih =>
+  | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih
+  | ifThenElse hv hp ho hi ih =>
       subst hv; subst ho
       exact ih h hnew
   | base hP hout =>
@@ -629,7 +650,7 @@ theorem Value.NoHardPendingIn.write
       exact Values.NoHardPendingIn.set h hi
         (ih hcomponent hnew)
 
-  | fieldAdt hv hlookup hP hout hinner ih =>
+  | fieldAdt hv hlookup hP hout hinner ih | fieldVariants hv hlookup hP hout hinner ih =>
       subst hv
       subst hout
       obtain ⟨hi, hget⟩ :=
@@ -699,6 +720,7 @@ theorem Value.hardCountIn_eq (Γ : BC.LftCtx) (v : Value) :
       | .cyclicResBorrow _ _ β₀ _ _ _ _ _ => if ¬ BC.LftLive Γ β₀ then 1 else 0
       | .box w => w.hardCountIn Γ
       | .adt _ _ _ _ _ vs _ _ _ => Values.hardCountIn Γ vs
+      | .variants _ _ _ vs _ => Values.hardCountIn Γ vs
       | .bot none _ => 0
       | .bot (some w) _ => w.hardCountIn Γ
       | .fnPtr .. => 0 := by
@@ -737,6 +759,7 @@ theorem Value.hardCountIn_eq (Γ : BC.LftCtx) (v : Value) :
       | some w => rfl
   | box => rfl
   | adt T n? cons αs τs vs => exact (Values.hardCountIn_eq_countP Γ vs).symm
+  | variants T idx τs vs V => exact (Values.hardCountIn_eq_countP Γ vs).symm
   | bot inner τ =>
       cases inner with
       | none => rfl
@@ -832,6 +855,10 @@ open Classical
 
 @[simp] theorem Value.hardCountIn_adt :
     (Value.adt T n? cons αs τs vs ηs ζ φ).hardCountIn Γ = Values.hardCountIn Γ vs :=
+  Value.hardCountIn_eq Γ _
+
+@[simp] theorem Value.hardCountIn_variants {V : List (Option (List BC.Ty))} :
+    (Value.variants T n? τs vs V).hardCountIn Γ = Values.hardCountIn Γ vs :=
   Value.hardCountIn_eq Γ _
 
 @[simp] theorem Value.hardCountIn_bot_none :

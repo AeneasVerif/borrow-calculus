@@ -137,7 +137,7 @@ theorem Value.nodeClass_m25 (w : Value) :
               obtain ⟨αs, θ⟩ := h
               simp [Value.StructNode_m25, Value.childAt, Value.toBC]
   | var | tuple | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | shrBorrow
-  | deadShrBorrow | cyclicResBorrow | box =>
+  | deadShrBorrow | cyclicResBorrow | box | variants =>
       exact .inr (.inr (.inr (.inr (.inr (.inr
         (by simp [Value.StructNode_m25, Value.childAt, Value.toBC]))))))
 
@@ -939,7 +939,7 @@ theorem Value.ownViewGenC_m27 {Subj L : Value → PathElems → Prop}
           exact (hg.1 trivial).elim
       | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
       | cyclicMutBorrow | pinnedMutBorrow | shrBorrow | deadShrBorrow | resBorrow
-      | cyclicResBorrow | box | adt | bot | fnPtr | ifThenElse =>
+      | cyclicResBorrow | box | adt | bot | fnPtr | ifThenElse | variants =>
           simp [Value.childAt] at hc
   | @box c τ' u P h ih =>
       intro A hu ls n hτ hch hg hag' hag hnn S₂ hsub
@@ -1015,6 +1015,50 @@ theorem Value.ownViewGenC_m27 {Subj L : Value → PathElems → Prop}
           exact K.lift (K.dispatch h hcτ (.refl c) hsubc fun n'' hn' hg' he' =>
             ih rfl [] n'' (by rw [he']; exact hcτ) hn' hg' (.nil _) (hag.child hc)
               (hnn.child hc) hsubc) hc
+  | @variants T n' cn hd τs' vs ηs ζ φ τs Vv υs k c υ u P hltV hnV hw hυ h ih =>
+      intro A hu ls n hτ hch hg hag' hag hnn S₂ hsub
+      obtain rfl := hch.eq_of_not_node (by simp [Value.ChainNode_m27])
+      obtain ⟨rfl, he⟩ := OwnWrap_m27.apply_eq_of_not_wrap hτ.symm (fun _ _ _ h => by cases h)
+        (fun _ _ h => by cases h) (fun _ _ h => by cases h)
+      /- An ADT value's view is a constructor or an ADT type, never a set of variants. -/
+      cases cn with
+      | true => simp [Value.toBC] at he
+      | false =>
+          cases hd with
+          | none => simp [Value.toBC] at he
+          | some hh =>
+              obtain ⟨αs, θ⟩ := hh
+              simp [Value.toBC] at he
+  | @vField T n' τsF vs VF τF k c υ u P hltV hw hυ h ih =>
+      intro A hu ls n hτ hch hg hag' hag hnn S₂ hsub
+      subst hu
+      obtain rfl := hch.eq_of_not_node (by simp [Value.ChainNode_m27])
+      obtain ⟨rfl, he⟩ := OwnWrap_m27.apply_eq_of_not_wrap hτ.symm
+        (fun _ _ _ h => by cases h; cases hυ) (fun _ _ h => by cases h; cases hυ)
+        (fun _ _ h => by cases h; cases hυ)
+      /- The view of a set-of-variants value is a set of variants whose variant `n'` is the
+         fields' views. -/
+      have hc : (Value.variants T n' τsF vs VF).childAt (.field k) = some c := hw
+      have hcτ : υ = OwnWrap_m27.apply [] c.toBC := by
+        cases hυ with
+        | variants hn hυk =>
+            simp only [Value.toBC] at he
+            injection he with _ _ hW
+            subst hW
+            by_cases hlt : n' < VF.length
+            · rw [BC.Variants.lookup_set_self hlt] at hn
+              cases hn
+              rw [List.getElem?_map, hw] at hυk
+              exact (Option.some.inj hυk).symm
+            · rw [List.set_eq_of_length_le (by omega)] at hn
+              simp [BC.Variants.lookup, List.getElem?_eq_none (show VF.length ≤ n' by omega)] at hn
+        | cons => simp [Value.toBC] at he
+        | adt => simp [Value.toBC] at he
+      simp only [List.cons_append] at hsub ⊢
+      have hsubc := K.childOf hsub hc
+      exact K.lift (K.dispatch h hcτ (.refl c) hsubc fun n'' hn' hg' he' =>
+        ih rfl [] n'' (by rw [he']; exact hcτ) hn' hg' (.nil _) (hag.child hc)
+          (hnn.child hc) hsubc) hc
   | @adt T n' cn hd τs' vs ηs ζ φ T_d αsT τsT k c τ' u P hT hw hτk h ih =>
       intro A hu ls n hτ hch hg hag' hag hnn S₂ hsub
       subst hu

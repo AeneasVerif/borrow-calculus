@@ -62,6 +62,16 @@ theorem Overwritable.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
       have hi' : i < υs.length := by simpa only [he.length_eq] using hi
       exact ih _ (List.getElem_mem hi') (he.get hi' hi)
+  | variants hv h ih =>
+      rename_i Τ n τs υs V
+      subst hv
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨τs', ws, rfl, hAnn, he⟩ := he
+      refine .adt rfl ?_
+      intro w hw
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+      have hi' : i < υs.length := by simpa only [he.length_eq] using hi
+      exact ih _ (List.getElem_mem hi') (he.get hi' hi)
   | mutBorrow hv =>
       subst hv
       rw [ToLLBC.cases_iff] at he

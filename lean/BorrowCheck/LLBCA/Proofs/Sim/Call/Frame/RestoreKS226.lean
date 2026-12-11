@@ -167,12 +167,13 @@ theorem Env.KillStepsCarryVHid_m209C.one_write {L Φ : Nat → Finset Lifetime} 
     {Ω Ω' : Env} {π : Path} {old new : Value} (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new.toBC old.toBC)
     (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hin : Call.Env.KillCarryBelowV D Δ Φ Ξ Ω Ω' π)
-    (hhid : ∀ k x, x ∈ (Env.outFrames^[k] Ω').hidden ↔ x ∈ (Env.outFrames^[k] Ω).hidden) :
+    (hhid : ∀ k x, x ∈ (Env.outFrames^[k] Ω').hidden ↔ x ∈ (Env.outFrames^[k] Ω).hidden)
+    (hvw : Env.VariantsWf D Δ Ω ∨ new.toBC = old.toBC) :
     Env.KillStepsCarryVHid_m209C D Δ L Φ Ξ Ω Ξ Ω' := by
   intro k a _ hΦ hk
   unfold Env.CallerKillStepsVHid_m209C at hk ⊢
   have h₁ := Call.Env.CallerKillStepsV.iterate_write k hr hw
-    (fun Α => (hsub Α).mono (Call.Env.hctx_thaw_le_run Ξ Ω))
+    (fun Α => (hsub Α).mono (Call.Env.hctx_thaw_le_run Ξ Ω)) hvw
     (fun π' hp hq _ => (hin k π' hp hq).mono
       (fun α₀ a' (h : a' = a ∧ a ∉ (Env.outFrames^[k] Ω).hidden.toFinset ∧
         α₀ ∈ (Env.outFrames^[k] Ω).hidden.toFinset) =>

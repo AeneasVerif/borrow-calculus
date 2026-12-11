@@ -50,57 +50,8 @@ theorem fieldTypes_subst_exists {D : BC.DeclCtx} {σ : BC.RenSubst} {T : String}
   rw [hf, BC.TypeDecl.fieldTypesExists_substDecl hD hd hlen, hlα, hlγ, ← hv]
 
 theorem value_lifetimes_substSymbols (ρ : SymbolicId → SymbolicId) (v : BC.Ty) :
-    (v.substSymbolicIds ρ).lifetimes = v.lifetimes := by
-  apply BC.Ty.rec
-    (motive_1 := fun v => (v.substSymbolicIds ρ).lifetimes = v.lifetimes)
-    (motive_2 := fun vs => ∀ acc : Finset Lifetime,
-      (vs.map (BC.Ty.substSymbolicIds ρ)).foldl (fun acc τ => acc ∪ τ.lifetimes) acc =
-        vs.foldl (fun acc τ => acc ∪ τ.lifetimes) acc)
-    (t := v)
-  case lit => intro l; simp only [BC.Ty.substSymbolicIds]
-  case var => intro a; simp only [BC.Ty.substSymbolicIds]
-  case tuple =>
-    intro vs ih
-    simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ih]
-  case fnPtr =>
-    intro n C τs τ ihs ih
-    simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ihs, ih]
-  case mutBorrow =>
-    intro α p c ihp ihc
-    simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ihp, ihc]
-  case shrBorrow =>
-    intro α v ih
-    simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ih]
-  case mutLoan =>
-    intro α v ih
-    simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ih]
-  case shrLoan =>
-    intro α v ih
-    simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ih]
-  case resBorrow =>
-    intro α p β f ihp ihf
-    simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ihp, ihf]
-  case resLoan =>
-    intro α p c β f ihp ihc ihf
-    simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ihp, ihc, ihf]
-  case box =>
-    intro v ih
-    simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ih]
-  case adt =>
-    intro T αs vs ih
-    simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ih]
-  case cons =>
-    intro T n ts vs iht ihv
-    simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, ihv]
-  case bot => intro v ih; simp only [BC.Ty.substSymbolicIds]
-  case symbolic => intro s l; simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes]
-  case ifThenElse =>
-    intro s a b iha ihb
-    simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, iha, ihb]
-  case nil => intro acc; rfl
-  case cons =>
-    intro v vs ih ihs acc
-    simp only [List.map_cons, List.foldl_cons, ih, ihs]
+    (v.substSymbolicIds ρ).lifetimes = v.lifetimes :=
+  BC.Ty.lifetimes_substSymbolicIds ρ v
 
 theorem env_layoutEquivalent_substSymbols {D : BC.DeclCtx} {Ω Ω' : BC.Env}
     (h : BC.Env.LayoutEquivalent D Ω Ω') (ρ : SymbolicId → SymbolicId) :

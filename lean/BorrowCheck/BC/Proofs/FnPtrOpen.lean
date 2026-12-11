@@ -763,18 +763,18 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
       ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
-      ?sharedShrLoanLeft ?sharedBot
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants
+      ?consVariants ?variantsCons ?variantsAdt ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
       ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse Γ Α m a b h rfl
+      ?fSymbolic ?fIfThenElse ?fVariants Γ Α m a b h rfl
   case covariant | contravariant | invariant =>
       intros; trivial
   case fSubtype | fVar | fBox | fTuple | fLit | fMutBorrow | fShrBorrow | fMutLoan | fShrLoan
     | fResBorrow | fResLoan | fAdt | fCons | fStruct | fBot | fFnPtr | fSymbolic
-    | fIfThenElse =>
+    | fIfThenElse | fVariants =>
       intros; trivial
   case refl =>
       intros; rename_i he _ _ _ hp
@@ -799,7 +799,7 @@ theorem SubtypeM.fnPeel_transport {D : DeclCtx} {Δ : TyVarCtx} {m : SubtypeMode
       exact Or.inr (hΓ.lftDead hd)
   case literalValue | box
     | tuple | adt | cons | consAdt | adtStruct | symbolicElim | symbolicSubtype
-    | ifThenElse =>
+    | ifThenElse | variants | consVariants | variantsCons | variantsAdt =>
       intros; rename_i hp
       subst_vars
       exact hp.elim

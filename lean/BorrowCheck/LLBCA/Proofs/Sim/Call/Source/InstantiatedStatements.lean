@@ -117,7 +117,7 @@ private theorem lifetimes_subst_ty_subset {ty : String → BC.Ty}
       · exact Finset.mem_union_left _ (BC.Tys.mem_foldl_union_iff.mpr (.inr ⟨w, hw, h⟩))
       · exact Finset.mem_union_right _ h
   refine BC.Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intro _; simp [BC.Ty.subst, BC.Ty.lifetimes]
   case symbolic => intro _ _; simp [BC.Ty.subst, BC.Ty.lifetimes]
   case bot => intro _ _; simp [BC.Ty.subst, BC.Ty.lifetimes]
@@ -199,6 +199,15 @@ private theorem lifetimes_subst_ty_subset {ty : String → BC.Ty}
     have h₁ := @ih₁ x
     simp only [BC.Ty.subst, BC.Ty.lifetimes, Finset.mem_union] at hx h₀ h₁ ⊢
     tauto
+  case variants =>
+    intro U τs V _ ihV x hx
+    rw [BC.Ty.subst_variants, BC.Ty.mem_lifetimes_variants] at hx
+    obtain ⟨ws, hws, w', hw', hxw⟩ := hx
+    obtain ⟨υs, h₀, rfl⟩ := BC.Variants.some_mem_map_optMap.mp hws
+    obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hw'
+    rcases Finset.mem_union.mp (ihV υs h₀ υ hυ hxw) with h | h
+    · exact Finset.mem_union_left _ (BC.Ty.mem_lifetimes_variants.mpr ⟨υs, h₀, υ, hυ, h⟩)
+    · exact Finset.mem_union_right _ h
 
 /-- **A function-pointer rvalue under the call instantiation.** The binder of the
     signature is re-opened at lifetimes `β⃗'` fresh for the target side; the forget
@@ -855,7 +864,8 @@ theorem evalCall_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftC
         rw [substFunDecl_subst_of_wellFormed (Nat.le_of_eq hty.symm) hτ] at ht
         rw [BC.Ty.subst_funSubstParams]
         simp only [υs_a, List.getElem_ofFn]
-        exact BC.SubtypeM.trans ((hsteps k hk').choose_spec.2.subtypeM _ _ _ _) ht
+        exact BC.SubtypeM.trans
+          ((hsteps k hk').choose_spec.2.subtypeM (hwf _ (hvals k hk').toWF).toL _ _ _ _) ht
   | assign he => cases he
   | abort he => cases he
   | nop he => cases he
@@ -867,6 +877,7 @@ theorem evalCall_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftC
   | switchSymbolic he => cases he
   | matchCons he => cases he
   | matchAdt he => cases he
+  | matchVariants he => cases he
   | loop he => cases he
   | callPtr he => cases he
 
@@ -1030,7 +1041,8 @@ theorem evalCallPtr_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.L
         rw [← hopen]
         have ht := hsub _ _ (hvals k hk') (hwτs _ (List.getElem_mem hkτ)).toV
           (by simpa only [List.getElem_map] using hargs k hk')
-        exact BC.SubtypeM.trans ((hsteps k hk').choose_spec.2.subtypeM _ _ _ _) ht
+        exact BC.SubtypeM.trans
+          ((hsteps k hk').choose_spec.2.subtypeM (hwf _ (hvals k hk').toWF).toL _ _ _ _) ht
   | assign he => cases he
   | abort he => cases he
   | nop he => cases he
@@ -1042,6 +1054,7 @@ theorem evalCallPtr_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.L
   | switchSymbolic he => cases he
   | matchCons he => cases he
   | matchAdt he => cases he
+  | matchVariants he => cases he
   | loop he => cases he
   | call he => cases he
 
@@ -1072,6 +1085,21 @@ theorem CopyApprox.substSymbolicIds {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC
       subst ha; subst hi
       simp only [BC.Ty.substSymbolicIds]
       exact .ifThenElse rfl rfl ih₀ ih₁
+  | variants ha hi hlen hnone hlens hs ih =>
+      subst ha; subst hi
+      rw [BC.Ty.substSymbolicIds_variants, BC.Ty.substSymbolicIds_variants]
+      refine .variants rfl rfl (by simpa only [List.length_map] using hlen) (fun n => by
+        rw [BC.Variants.lookup_map_optMap_eq_none, BC.Variants.lookup_map_optMap_eq_none]
+        exact hnone n) ?_ ?_
+      · intro n ws ws' h
+        obtain ⟨υs, h₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp h.1
+        obtain ⟨υs', h₀', rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp h.2
+        simpa only [List.length_map] using hlens n υs υs' ⟨h₀, h₀'⟩
+      · intro n ws ws' h k hk hk'
+        obtain ⟨υs, h₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp h.1
+        obtain ⟨υs', h₀', rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp h.2
+        simpa only [List.getElem_map] using
+          ih n υs υs' ⟨h₀, h₀'⟩ k (by simpa using hk) (by simpa using hk')
 
 /-- The value of an instantiated rvalue is below (in every enclosing shared-loan set and
     mode) a well-formed value `y` layout equivalent to the instantiated generic value;
@@ -1141,7 +1169,7 @@ theorem evalRv_instantiateRenamed_layout
       fun hv => happη.allValid ((hτ_a.allValidLifetimes Γ).mp hv)⟩
     exact BC.SubtypeM.trans
       (hτ_a.subtypeRecCS hD m Δ Γ Α hwτ_a.toWF.closed hwc.toWF.closed hwτ_a.toL hwc.toL).1
-      (happη.subtypeM Δ Γ Α m)
+      (happη.subtypeM hwy.toL Δ Γ Α m)
   refine ⟨τ_a, Ω_a', ?_, hbelow, hΩ_a.trans hΩ_comp, hwτ_a, hwΩ_a⟩
   simpa only [rvalueWithSymbolicIds_eq_self, instantiateRvalueWithSymbolicIds_eq_subst] using he_a
 
@@ -1233,7 +1261,7 @@ theorem evalAssign_instantiateRenamed_layout
       simp only [statementWithSymbolicIds, instantiateStatementWithSymbolicIds]
       exact .assign rfl hrv_a ha_a hf_a hc_a hwrite_a rfl
   | abort he | nop he | «return» he | «break» he | «continue» he
-  | free he | switch he | matchCons he | matchAdt he | loop he | call he
+  | free he | switch he | matchCons he | matchAdt he | matchVariants he | loop he | call he
   | switchSymbolic he | callPtr he => cases he
 
 theorem evalFree_instantiateRenamed_layout
@@ -1299,7 +1327,7 @@ theorem evalFree_instantiateRenamed_layout
       simp only [statementWithSymbolicIds, instantiateStatementWithSymbolicIds]
       exact .free rfl ha_a hf_a hc_a hwrite_a rfl
   | assign he | abort he | nop he | «return» he | «break» he | «continue» he
-  | switch he | matchCons he | matchAdt he | loop he | call he
+  | switch he | matchCons he | matchAdt he | matchVariants he | loop he | call he
   | switchSymbolic he | callPtr he => cases he
 
 theorem evalCall_instantiateRenamed_layout

@@ -36,7 +36,7 @@ variable {D : BC.DeclCtx}
     explicit hypothesis of `Env.callRealize_m102D`; asked at every fold site and hidden subject
     whose path lies on the root's folded spine, out of activated content):
     * `hideNt` — round m81D's `Env.HideNt_m81D`. Verdict: TRUE-argued; reduced (round m91D,
-      `Env.hideNtWF_m91D`) to `BC.ForgetReplayAdt_m91D` (UNKNOWN at enums),
+      `Env.hideNtWF_m91D`, since removed) to `BC.ForgetReplayAdt_m91D` (UNKNOWN at enums),
       `BC.CoreReplayWF_m91D` (TRUE-argued), `Env.StoredUnc_m91D` (corner c2, UNKNOWN),
       `Env.FoldTyUnc_m91D` (corner c3, UNKNOWN). Index question: investigator round m101C;
     * `botIdx` — the index fact of the `⊥` row at kind `b` (`Env.BotIndexB_m102D`; `b = false`:

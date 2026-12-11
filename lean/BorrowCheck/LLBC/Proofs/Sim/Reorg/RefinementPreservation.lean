@@ -17,7 +17,7 @@ def Value.CyclicBaseShape : Value → Prop
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v => v.CyclicBaseShape
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => ∀ v ∈ vs, v.CyclicBaseShape
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => ∀ v ∈ vs, v.CyclicBaseShape
   | .deadMutBorrow _ _ _ _ _ ov | .deadShrBorrow _ _ _ ov | .bot ov _ =>
       ∀ v, ov = some v → v.CyclicBaseShape
   | .lit .. | .mutLoan .. | .shrBorrow .. | .resBorrow .. | .cyclicResBorrow .. | .fnPtr .. => True
@@ -55,6 +55,9 @@ theorem Value.CyclicBaseShape.read {v u : Value} {P : PathElems}
       subst hv; simp only [Value.CyclicBaseShape] at h
       exact ih (h _ (List.mem_of_getElem? hg))
   | fieldAdt hv hg hp hr ih =>
+      subst hv; simp only [Value.CyclicBaseShape] at h
+      exact ih (h _ (List.mem_of_getElem? hg))
+  | fieldVariants hv hg hp hr ih =>
       subst hv; simp only [Value.CyclicBaseShape] at h
       exact ih (h _ (List.mem_of_getElem? hg))
 
@@ -118,6 +121,11 @@ theorem Value.CyclicBaseShape.of_reads {v : Value}
       intro v hv
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
       exact of_reads (fun hr => h (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr))
+  | variants T tag ts vs V =>
+      simp only [Value.CyclicBaseShape]
+      intro v hv
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
+      exact of_reads (fun hr => h (.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl hr))
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov =>
       simp only [Value.CyclicBaseShape]
       intro v he
@@ -204,6 +212,12 @@ theorem Value.CyclicBaseShape.write {v out new : Value} {P : PathElems}
       · exact h u hu
       · exact ih (h _ (List.mem_of_getElem? hg)) hn
   | fieldAdt hv hg hp he hw ih =>
+      subst hv; subst he; simp only [Value.CyclicBaseShape] at h ⊢
+      intro u hu
+      rcases List.mem_or_eq_of_mem_set hu with hu | rfl
+      · exact h u hu
+      · exact ih (h _ (List.mem_of_getElem? hg)) hn
+  | fieldVariants hv hg hp he hw ih =>
       subst hv; subst he; simp only [Value.CyclicBaseShape] at h ⊢
       intro u hu
       rcases List.mem_or_eq_of_mem_set hu with hu | rfl
@@ -360,6 +374,31 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   case adt =>
     intro Α Λ v v' T tag cons cons' αs αs' ts ts' vs vs' ηs ζ ζ' φ φ'
       hv hv' hshape hshape' hlents hargs hh hη hφ hζ hex hlen hs ht ih h
+    subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢
+    intro u hu
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+    exact ih i (by omega) (h _ (List.getElem_mem (by omega)))
+  case variants =>
+    intro Α Λ v v' T _ n ts ts' vs vs' V V' _ hv hv' _ _ _ _ _ _ hnone _ _ _ _ _ _ hlen hs ih h
+    subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢
+    intro u hu
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+    exact ih i (by omega) (h _ (List.getElem_mem (by omega)))
+  case consVariants =>
+    intro Α Λ v v' T T_d n ts vs vs' V hv hv' hd hn hV hnone hlen hs ih h
+    subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢
+    intro u hu
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+    exact ih i (by omega) (h _ (List.getElem_mem (by omega)))
+  case variantsCons =>
+    intro Α Λ v v' T T_d n ts vs vs' V hv hv' hd hn hV hlen hs ih h
+    subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢
+    intro u hu
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+    exact ih i (by omega) (h _ (List.getElem_mem (by omega)))
+  case variantsAdt =>
+    intro Α Λ v v' T T_d n ts ts' αs' σ vs vs' V hv hv' hlenτ hcompat hlen hs hd hα hn hex hσ
+      htyped ih h
     subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢
     intro u hu
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu

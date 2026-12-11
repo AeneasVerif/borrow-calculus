@@ -126,6 +126,97 @@ theorem SubtypeTF.rlCur_m587B {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : 
     (τ'_c := τ_c') (τ_f := τ_f) (τ'_f := τ_f) (by simp only [LftVar.monadLift_eq_ofOpt])
     (by simp only [LftVar.monadLift_eq_ofOpt]) .refl .refl (.refl rfl) h (.refl rfl) hwf
 
+/-- Proof-only (merge m639): **Subtype-Variants between two copies of a well-formed set of variants
+    whose present variant `n` is replaced on each side** by field-wise related lists of fields (the
+    declaration facts come from the well-formedness of the original set). -/
+theorem SubtypeTF.variants_setBoth_m571V {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {T : String} {τs : List Ty} {V : List (Option (List Ty))} {n : Nat} {υs μs μs' : List Ty}
+    (hwf : (Ty.variants T τs V).WellFormed D Δ) (hl : Variants.lookup V n = some υs)
+    (hlen : μs.length = μs'.length)
+    (hμ : ∀ j (hj : j < μs.length) (hj' : j < μs'.length), SubtypeTF D Δ Γ Α μs[j] μs'[j]) :
+    SubtypeTF D Δ Γ Α (.variants T τs (V.set n (some μs)))
+      (.variants T τs (V.set n (some μs'))) := by
+  have hnV : n < V.length := Variants.lt_length_of_lookup hl
+  obtain ⟨-, ⟨T_d, hd, hτlen, hVlen, -, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hwf.toL
+  have hnone : ∀ m, Variants.lookup (V.set n (some μs)) m ≠ none →
+      Variants.lookup (V.set n (some μs')) m ≠ none := by
+    intro m hm
+    by_cases hmn : m = n
+    · subst hmn
+      rw [Variants.lookup_set_self hnV]
+      exact Option.some_ne_none _
+    · rw [Variants.lookup_set_ne hmn] at hm ⊢
+      exact hm
+  have hlen' : ∀ m ws ws', Variants.lookup (V.set n (some μs)) m = some ws ∧
+      Variants.lookup (V.set n (some μs')) m = some ws' → ws.length = ws'.length := by
+    rintro m ws ws' ⟨h1, h2⟩
+    by_cases hmn : m = n
+    · subst hmn
+      rw [Variants.lookup_set_self hnV, Option.some.injEq] at h1 h2
+      subst h1 h2
+      exact hlen
+    · rw [Variants.lookup_set_ne hmn] at h1 h2
+      rw [h1, Option.some.injEq] at h2
+      subst h2
+      rfl
+  have hall : ∀ m ws ws', Variants.lookup (V.set n (some μs)) m = some ws ∧
+      Variants.lookup (V.set n (some μs')) m = some ws' →
+        ∀ j (hj : j < ws.length) (hj' : j < ws'.length), SubtypeTF D Δ Γ Α ws[j] ws'[j] := by
+    rintro m ws ws' ⟨h1, h2⟩ j hj hj'
+    by_cases hmn : m = n
+    · subst hmn
+      rw [Variants.lookup_set_self hnV, Option.some.injEq] at h1 h2
+      subst h1 h2
+      exact hμ j hj hj'
+    · rw [Variants.lookup_set_ne hmn] at h1 h2
+      rw [h1, Option.some.injEq] at h2
+      subst h2
+      exact .refl rfl
+  have hvac : ∀ m ws', ¬ (Variants.lookup (V.set n (some μs)) m = none ∧
+      Variants.lookup (V.set n (some μs')) m = some ws') := by
+    rintro m ws' ⟨h1, h2⟩
+    by_cases hmn : m = n
+    · subst hmn
+      rw [Variants.lookup_set_self hnV] at h1
+      exact Option.some_ne_none _ h1
+    · rw [Variants.lookup_set_ne hmn] at h1 h2
+      rw [h1] at h2
+      cases h2
+  exact .variants rfl rfl (.variants rfl rfl hd rfl hτlen.symm (fun _ _ => .refl) (by simp)
+    (by rw [List.length_set]; exact hVlen.symm) hnone hlen'
+    (fun m ws ws' hm j hj hj' => (hall m ws ws' hm j hj hj').toSubtype) rfl
+    (fun m ws' hm => absurd hm (hvac m ws')) (fun m ws' hm => absurd hm (hvac m ws')))
+    hnone hlen' hall
+
+/-- Proof-only (merge m639): **a well-formed set of variants is below itself with a field of a
+    present variant replaced by a supertype** (`SubtypeTF.variants_setBoth_m571V` with the source
+    unchanged). -/
+theorem SubtypeTF.variants_setTgt_m571V {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {T : String} {τs : List Ty} {V : List (Option (List Ty))} {n k : Nat} {υs : List Ty}
+    {υ' : Ty} (hwf : (Ty.variants T τs V).WellFormed D Δ) (hl : Variants.lookup V n = some υs)
+    (hk : k < υs.length) (h : SubtypeTF D Δ Γ Α υs[k] υ') :
+    SubtypeTF D Δ Γ Α (.variants T τs V) (.variants T τs (V.set n (some (υs.set k υ')))) := by
+  have hV : V.set n (some υs) = V := by
+    have hnV : n < V.length := Variants.lt_length_of_lookup hl
+    have hVn : V[n] = some υs := by
+      unfold Variants.lookup at hl
+      rw [List.getElem?_eq_getElem hnV] at hl
+      cases hv : V[n] with
+      | none => rw [hv] at hl; cases hl
+      | some ws => rw [hv] at hl; cases hl; rfl
+    rw [← hVn]
+    exact List.set_getElem_self hnV
+  have h' := SubtypeTF.variants_setBoth_m571V (Γ := Γ) (Α := Α) (μs := υs) (μs' := υs.set k υ')
+    hwf hl (by simp) (fun j hj hj' => by
+      by_cases hjk : j = k
+      · subst hjk
+        simp only [List.getElem_set_self]
+        exact h
+      · simp only [List.getElem_set_ne (Ne.symm hjk)]
+        exact .refl rfl)
+  rw [hV] at h'
+  exact h'
+
 /-! ### Paths through reserved headers (round m571A, DR-RUN at depth ≥ 2)
 
 A nested activated node's BC view is its HEADER (`&a res τ_p β τ_f` / `&a res (τ_p|τ_c) β τ_f`); the
@@ -160,6 +251,12 @@ inductive Ty.AtX_m571A : Ty → PathElems → Ty → Prop
       (deterministic against `resFut`'s `.loan`). -/
   | resCurL {α β : Option LftVar} {τ_p τ_c τ_f u : Ty} {P : PathElems} :
       Ty.AtX_m571A τ_c P u → Ty.AtX_m571A (.resLoan α τ_p τ_c β τ_f) (.deref :: P) u
+  /-- Merge m639: the field `k` of the variant `n` of a set of variants, encoded as the fields `n`
+      then `k` (`Ty.LoanAtFP.variants`). -/
+  | variants {T : String} {τs : List Ty} {V : List (Option (List Ty))} {n : Nat}
+      {υs : List Ty} {k : Nat} {υ u : Ty} {P : PathElems} :
+      Variants.lookup V n = some υs → υs[k]? = some υ → Ty.AtX_m571A υ P u →
+      Ty.AtX_m571A (.variants T τs V) (.field n :: .field k :: P) u
 
 /-- `Ty.LoanReplaceFP` through reserved-borrow currents and reserved-loan futures. -/
 inductive Ty.ReplX_m571A : Ty → PathElems → Ty → Ty → Ty → Prop
@@ -195,6 +292,13 @@ inductive Ty.ReplX_m571A : Ty → PathElems → Ty → Ty → Ty → Prop
   | resCurL {α β : Option LftVar} {τ_p τ_c τ'_c τ_f u w : Ty} {P : PathElems} :
       Ty.ReplX_m571A τ_c P u w τ'_c →
       Ty.ReplX_m571A (.resLoan α τ_p τ_c β τ_f) (.deref :: P) u w (.resLoan α τ_p τ'_c β τ_f)
+  /-- Merge m639: the field `k` of the variant `n` of a set of variants
+      (`Ty.LoanReplaceFP.variants`). -/
+  | variants {T : String} {τs : List Ty} {V : List (Option (List Ty))} {n : Nat}
+      {υs : List Ty} {k : Nat} {υ υ' u w : Ty} {P : PathElems} :
+      Variants.lookup V n = some υs → υs[k]? = some υ → Ty.ReplX_m571A υ P u w υ' →
+      Ty.ReplX_m571A (.variants T τs V) (.field n :: .field k :: P) u w
+        (.variants T τs (V.set n (some (υs.set k υ'))))
 
 /-- `LoanCongrFP` through the reserved-borrow and reserved-loan congruences (Subtype-ReservedBorrow:
     the current at the filtered index; Subtype-ReservedLoan: the future at the index). -/
@@ -259,6 +363,21 @@ inductive CongrX_m571A (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       CongrX_m571A D Δ Γ (LftSet.filterLe Γ α Α) τ_c τ'_c P u t Α' →
       CongrX_m571A D Δ Γ Α (.resLoan (LftVar.ofOpt α) τ_p τ_c (LftVar.ofOpt β) τ_f)
         (.resLoan (LftVar.ofOpt α') τ'_p τ'_c (LftVar.ofOpt β') τ'_f) (.deref :: P) u t Α'
+  /-- Merge m639: Subtype-Variants at a field of a present variant (`LoanCongrFP.variants`); the
+      rebuild of the two sets of variants from any two related fields replacing the reached ones
+      (TWO-SIDED, for `replace2`) is recorded. -/
+  | variants {Α Α' : LftSet} {T : String} {τs τs' : List Ty} {V V' : List (Option (List Ty))}
+      {n : Nat} {υs υs' : List Ty} {k : Nat} {σ τ u t : Ty} {P : PathElems} :
+      (Ty.variants T τs V).WellFormed D Δ →
+      SubtypeTF D Δ Γ Α (.variants T τs V) (.variants T τs' V') →
+      Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+      υs[k]? = some σ → υs'[k]? = some τ →
+      (∀ σ' τ', SubtypeTF D Δ Γ Α σ' τ' →
+        SubtypeTF D Δ Γ Α (.variants T τs (V.set n (some (υs.set k σ'))))
+          (.variants T τs' (V'.set n (some (υs'.set k τ'))))) →
+      CongrX_m571A D Δ Γ Α σ τ P u t Α' →
+      CongrX_m571A D Δ Γ Α (.variants T τs V) (.variants T τs' V') (.field n :: .field k :: P) u t
+        Α'
 
 namespace Ty.AtX_m571A
 
@@ -278,6 +397,7 @@ theorem replace_exists {σ u : Ty} {P : PathElems} (h : Ty.AtX_m571A σ P u) (w 
   | resCur _ ih => obtain ⟨σ', h'⟩ := ih; exact ⟨_, .resCur h'⟩
   | resFut _ ih => obtain ⟨σ', h'⟩ := ih; exact ⟨_, .resFut h'⟩
   | resCurL _ ih => obtain ⟨σ', h'⟩ := ih; exact ⟨_, .resCurL h'⟩
+  | variants hl hget _ ih => obtain ⟨σ', h'⟩ := ih; exact ⟨_, .variants hl hget h'⟩
 
 /-- A path through loans is an extended path. -/
 theorem ofFP {σ u : Ty} {P : PathElems} (h : Ty.LoanAtFP σ P u) : Ty.AtX_m571A σ P u := by
@@ -291,6 +411,7 @@ theorem ofFP {σ u : Ty} {P : PathElems} (h : Ty.LoanAtFP σ P u) : Ty.AtX_m571A
   | shrLoan _ ih => exact .shrLoan ih
   | ite0 _ ih => exact .ite0 ih
   | ite1 _ ih => exact .ite1 ih
+  | variants hl hget _ ih => exact .variants hl hget ih
 
 /-- Extended paths compose. -/
 theorem append {σ n u : Ty} {P Q : PathElems} (h : Ty.AtX_m571A σ P n)
@@ -308,6 +429,7 @@ theorem append {σ n u : Ty} {P Q : PathElems} (h : Ty.AtX_m571A σ P n)
   | resCur _ ih => exact .resCur (ih h')
   | resFut _ ih => exact .resFut (ih h')
   | resCurL _ ih => exact .resCurL (ih h')
+  | variants hl hget _ ih => exact .variants hl hget (ih h')
 
 /-- Well-formedness descends along an extended path. -/
 theorem wellFormed {D : DeclCtx} {Δ : TyVarCtx} {σ u : Ty} {P : PathElems}
@@ -326,6 +448,9 @@ theorem wellFormed {D : DeclCtx} {Δ : TyVarCtx} {σ u : Ty} {P : PathElems}
   | resCur _ ih => exact ih (Ty.WellFormed.resBorrow_iff.mp hw).2.1
   | resFut _ ih => exact ih (Ty.WellFormed.resLoan_iff.mp hw).2.2.2.2.1
   | resCurL _ ih => exact ih (Ty.WellFormed.resLoan_iff.mp hw).2.2.2.1
+  | variants hl hget _ ih =>
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hget
+      exact ih ((Ty.WellFormed.variants_inv hw).2 _ _ hl _ hk)
 
 /-- A node read along an extended path names only lifetimes of the type. -/
 theorem lifetimes_subset {σ u : Ty} {P : PathElems} (h : Ty.AtX_m571A σ P u) :
@@ -365,6 +490,9 @@ theorem lifetimes_subset {σ u : Ty} {P : PathElems} (h : Ty.AtX_m571A σ P u) :
       refine ih.trans fun x hx => ?_
       simp only [Ty.lifetimes, Finset.mem_union]
       exact .inl (.inl (.inr hx))
+  | variants hl hget _ ih =>
+      exact ih.trans fun x hx => Ty.mem_lifetimes_variants.mpr
+        ⟨_, Variants.lookup_mem hl, _, List.mem_of_getElem? hget, hx⟩
 
 /-- A node read along an extended path of a valid type is valid. -/
 theorem allValid {Γ : LftCtx} {σ u : Ty} {P : PathElems} (h : Ty.AtX_m571A σ P u)
@@ -382,6 +510,9 @@ theorem allValid {Γ : LftCtx} {σ u : Ty} {P : PathElems} (h : Ty.AtX_m571A σ 
   | resCur _ ih => exact ih (Ty.ValidLifetimes_resBorrow.mp hv).2.2.1
   | resFut _ ih => exact ih (Ty.ValidLifetimes_resLoan.mp hv).2.2.2.2
   | resCurL _ ih => exact ih (Ty.ValidLifetimes_resLoan.mp hv).2.2.2.1
+  | variants hl hget _ ih =>
+      exact ih (Ty.ValidLifetimes_variants.mp hv _ (Variants.lookup_mem hl) _
+        (List.mem_of_getElem? hget))
 
 end Ty.AtX_m571A
 
@@ -403,6 +534,7 @@ theorem read {σ u w σ' : Ty} {P : PathElems} (h : Ty.ReplX_m571A σ P u w σ')
   | resCur _ ih => exact .resCur ih
   | resFut _ ih => exact .resFut ih
   | resCurL _ ih => exact .resCurL ih
+  | variants hl hget _ ih => exact .variants hl hget ih
 
 /-- A replacement along a path through loans is an extended one. -/
 theorem ofFP {σ u w σ' : Ty} {P : PathElems} (h : Ty.LoanReplaceFP σ P u w σ') :
@@ -417,6 +549,7 @@ theorem ofFP {σ u w σ' : Ty} {P : PathElems} (h : Ty.LoanReplaceFP σ P u w σ
   | shrLoan _ ih => exact .shrLoan ih
   | ite0 _ ih => exact .ite0 ih
   | ite1 _ ih => exact .ite1 ih
+  | variants hl hget _ ih => exact .variants hl hget ih
 
 /-- A replacement inside the node replaced along a path through loans. -/
 theorem appendFP {σ n n' u w σ' : Ty} {P Q : PathElems} (h : Ty.LoanReplaceFP σ P n n' σ')
@@ -431,6 +564,7 @@ theorem appendFP {σ n n' u w σ' : Ty} {P Q : PathElems} (h : Ty.LoanReplaceFP 
   | shrLoan _ ih => exact .shrLoan (ih h')
   | ite0 _ ih => exact .ite0 (ih h')
   | ite1 _ ih => exact .ite1 (ih h')
+  | variants hl hget _ ih => exact .variants hl hget (ih h')
 
 /-- The lifetimes of a replacement are the source's and the new node's. -/
 theorem lifetimes_subset {σ u w σ' : Ty} {P : PathElems} (h : Ty.ReplX_m571A σ P u w σ') :
@@ -511,6 +645,20 @@ theorem lifetimes_subset {σ u w σ' : Ty} {P : PathElems} (h : Ty.ReplX_m571A �
       · rcases Finset.mem_union.mp (ih hx) with hx | hx
         · exact .inl (.inr hx)
         · exact .inr hx
+  | @variants T τs V n υs k υ υ' u w P hl hget _ ih =>
+      intro x hx
+      obtain ⟨μs, hμs, ρ, hρ, hx₁⟩ := Ty.mem_lifetimes_variants.mp hx
+      rcases Variants.mem_of_mem_set hμs with hμs | hμs
+      · exact Finset.mem_union_left _ (Ty.mem_lifetimes_variants.mpr ⟨μs, hμs, ρ, hρ, hx₁⟩)
+      · rw [Option.some.injEq] at hμs
+        subst hμs
+        rcases List.mem_or_eq_of_mem_set hρ with hρ | rfl
+        · exact Finset.mem_union_left _
+            (Ty.mem_lifetimes_variants.mpr ⟨υs, Variants.lookup_mem hl, ρ, hρ, hx₁⟩)
+        · rcases Finset.mem_union.mp (ih hx₁) with hx | hx
+          · exact Finset.mem_union_left _ (Ty.mem_lifetimes_variants.mpr
+              ⟨υs, Variants.lookup_mem hl, υ, List.mem_of_getElem? hget, hx⟩)
+          · exact Finset.mem_union_right _ hx
 
 /-- A replacement by a valid node of a valid type is valid. -/
 theorem validLifetimes {Γ : LftCtx} {σ u w σ' : Ty} {P : PathElems}
@@ -555,6 +703,16 @@ theorem validLifetimes {Γ : LftCtx} {σ u w σ' : Ty} {P : PathElems}
   | resCurL _ ih =>
       obtain ⟨h1, h2, h3, h4, h5⟩ := Ty.ValidLifetimes_resLoan.mp hσ
       exact Ty.ValidLifetimes_resLoan.mpr ⟨h1, h2, h3, ih h4 hw, h5⟩
+  | @variants T τs V n υs k υ υ' u w P hl hget _ ih =>
+      have hall := Ty.ValidLifetimes_variants.mp hσ
+      refine Ty.ValidLifetimes_variants.mpr fun μs hμs ρ hρ => ?_
+      rcases Variants.mem_of_mem_set hμs with hμs | hμs
+      · exact hall μs hμs ρ hρ
+      · rw [Option.some.injEq] at hμs
+        subst hμs
+        rcases List.mem_or_eq_of_mem_set hρ with hρ | rfl
+        · exact hall υs (Variants.lookup_mem hl) ρ hρ
+        · exact ih (hall υs (Variants.lookup_mem hl) υ (List.mem_of_getElem? hget)) hw
 
 /-- A replacement by a compatible well-formed node of a well-formed type is well formed and
     compatible (`BC.Ty.LoanReplaceFP.wf_m348A` with the reserved headers). -/
@@ -678,6 +836,11 @@ theorem wf {D : DeclCtx} {Δ : TyVarCtx} :
       exact .resLoan (α := LftVar.toFree? α) (β := LftVar.toFree? β) (τ_p := τ_p) (τ_c := τ'_c)
         (τ_f := τ_f) (by simp only [LftVar.monadLift_eq_ofOpt]) (hpc.trans h2)
         ((hpc.trans h2).symm.trans hpf) h2.symm
+  | variants hl hget _ ih =>
+      intro hσ hw hc
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hget
+      obtain ⟨h1, h2⟩ := ih ((Ty.WellFormed.variants_inv hσ).2 _ _ hl _ hk) hw hc
+      exact Ty.LoanReplaceFP.wf_m348A (.variants hl hget .nil) hσ h1 h2
 
 /-- **A one-node replacement whose node step holds at every index is a supertype at every index**
     (m567I's `drCtx_sub` over the positions of `Ty.ReplX_m571A`: Subtype-ReservedBorrow on the
@@ -759,6 +922,11 @@ theorem subAny {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       obtain ⟨a', rfl⟩ := LftVar.LC_nil_exists hcl₁
       obtain ⟨b', rfl⟩ := LftVar.LC_nil_exists hcl₂
       exact SubtypeTF.rlCur_m587B (ih hc hu _) hp
+  | variants hl hget _ ih =>
+      intro hσ hu Α
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hget
+      exact SubtypeTF.variants_setTgt_m571V hσ hl hk
+        (ih ((Ty.WellFormed.variants_inv hσ).2 _ _ hl _ hk) hu Α)
 
 end Ty.ReplX_m571A
 
@@ -773,7 +941,7 @@ theorem leaf {Α Α' : LftSet} {σ τ u t : Ty} {P : PathElems}
   | nil h => exact h
   | box _ ih | mutBorrow _ _ _ _ ih | tuple _ _ _ _ _ ih | cons _ _ _ _ _ _ _ _ ih
   | mutLoan _ _ ih | shrLoan _ _ ih | ite0 _ _ ih | ite1 _ _ ih | resCur _ _ _ _ _ ih
-  | resFut _ _ _ _ _ _ ih | resCurL _ _ _ _ _ _ ih => exact ih
+  | resFut _ _ _ _ _ _ ih | resCurL _ _ _ _ _ _ ih | variants _ _ _ _ _ _ _ _ ih => exact ih
 
 /-- **The two-sided rebuild of an extended congruent decomposition** (replacing the
     source's leaf `u` by `w` and the target's leaf `t` by `w'`, `w ≤ w'` at the reached index; the siblings
@@ -895,6 +1063,21 @@ theorem replace2 {Α Α' : LftSet} {σ τ u t : Ty} {P : PathElems}
               exact .resLoan (α := α) (α' := α') (β := β) (β' := β')
                 (by simp only [LftVar.monadLift_eq_ofOpt]) (by simp only [LftVar.monadLift_eq_ofOpt])
                 hge hle hp (ih ht' hr' hw) hf hwf
+  | variants _ _ hl hl' hk hk' hreb _ ih =>
+      intro w' τ' ht w σ' hr hw
+      cases ht with
+      | variants hg' hgk' ht' =>
+          rw [hl'] at hg'
+          cases hg'
+          rw [hk'] at hgk'
+          cases hgk'
+          cases hr with
+          | variants hg hgk hr' =>
+              rw [hl] at hg
+              cases hg
+              rw [hk] at hgk
+              cases hgk
+              exact hreb _ _ (ih ht' hr' hw)
 
 end CongrX_m571A
 
@@ -969,6 +1152,19 @@ theorem CongrX_m571A.refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       obtain ⟨b', rfl⟩ := LftVar.LC_nil_exists hcl₂
       obtain ⟨Α', h'⟩ := ih hc (Α := LftSet.filterLe Γ a' Α)
       exact ⟨Α', .resCurL .refl .refl (.refl rfl) (.refl rfl) hp h'⟩
+  | @variants T τs V n υs k υ u P hl hget _ ih =>
+      intro hw Α
+      obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
+      obtain ⟨Α', h'⟩ := ih (by rw [← e₀]; exact (Ty.WellFormed.variants_inv hw).2 _ _ hl _ hk)
+        (Α := Α)
+      exact ⟨Α', .variants hw (.refl rfl) hl hl hget hget (fun _ _ hσ' =>
+        SubtypeTF.variants_setBoth_m571V hw hl (by simp) fun j _ _ => by
+          by_cases hjk : j = k
+          · subst hjk
+            simp only [List.getElem_set_self]
+            exact hσ'
+          · simp only [List.getElem_set_ne (Ne.symm hjk)]
+            exact .refl rfl) h'⟩
 
 end BorrowCheck.BC
 
@@ -1012,7 +1208,7 @@ theorem Value.atX_stored_m571A {X : Value} {σ u : BC.Ty} {P : BC.PathElems}
       exact .mutLoan h
   | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
     | ifThenElse => simp [Value.actStored] at hs
 
 /-- The stored type of the re-chosen node is the replacement of the old one at `compStep`. -/
@@ -1031,7 +1227,7 @@ theorem Value.replX_stored_m571A {X : Value} {σ u w τ' : BC.Ty} {P : BC.PathEl
       exact ⟨_, rfl, .mutLoan h⟩
   | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
     | ifThenElse => simp [Value.actStored] at hs
 
 /-- The BC view (the header) of the re-chosen node is the replacement of the old one inside the
@@ -1050,7 +1246,7 @@ theorem Value.replX_toBC_m571A {X : Value} {σ u w τ' : BC.Ty} {P : BC.PathElem
       exact .resFut h
   | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
     | ifThenElse => simp [Value.actStored] at hs
 
 /-- The re-chosen node is still activated, with the same content. -/
@@ -1073,7 +1269,7 @@ theorem Value.setComp_facts_m571A {X c : Value} {σ τ' : BC.Ty} (hs : X.actStor
       · cases e with | deref | loan | bot | var | cycle | field | ifThenElse => rfl
   | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
     | ifThenElse => simp [Value.actStored] at hs
 
 /-- The component of a well-formed activated node is well formed, the stored typing is its content's
@@ -1099,7 +1295,7 @@ theorem Value.comp_facts_m571A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         hty⟩
   | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
     | ifThenElse => simp [Value.actStored] at hs
 
 /-! ### The DR-RUN chain (round m571A, DR-RUN of `reports/bc3-wI-m567.md` at any depth) -/

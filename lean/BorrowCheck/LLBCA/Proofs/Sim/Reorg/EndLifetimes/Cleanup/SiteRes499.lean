@@ -45,6 +45,8 @@ theorem Value.StructAtD.nilRes_m499I {v : Value} (hv : v.HoldsLiveRes) :
   | resBorrow _ _ _ => intro hP; cases hP
   | tuple _ _ _ _ => intro hP; cases hP
   | cons _ _ _ _ => intro hP; cases hP
+  | variants hltV hnV _ _ _ _ => intro hP; cases hP
+  | vField hltV _ _ _ _ => intro hP; cases hP
   | adt _ _ _ _ _ => intro hP; cases hP
 
 /-- **LEMMA A** (round m499I): a landing image of `τ` at a path crossing the `.loan` of a live
@@ -226,6 +228,38 @@ theorem Value.StructAtD.throughRes_m499I :
           rcases ih rfl hr' hu with hb | ⟨a, b, p, c, f, hs⟩
           · exact .inl hb
           · exact .inr ⟨a, b, p, c, f, .cons hw hυ hs⟩
+  | variants hltV hnV hw hυ _ ih =>
+      intro P_u R₂ u hP hr hu
+      cases P_u with
+      | nil =>
+          cases Read.det hr (.base rfl rfl)
+          exact hu.elim
+      | cons e P_u' =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, rfl⟩ := hP
+          obtain ⟨c, hc, hr'⟩ := Read.cons_iff.mp hr
+          simp only [Value.childAt] at hc
+          rw [hw] at hc
+          cases hc
+          rcases ih rfl hr' hu with hb | ⟨a, b, p, c, f, hs⟩
+          · exact .inl hb
+          · exact .inr ⟨a, b, p, c, f, .variants hltV hnV hw hυ hs⟩
+  | vField hltV hw hυ _ ih =>
+      intro P_u R₂ u hP hr hu
+      cases P_u with
+      | nil =>
+          cases Read.det hr (.base rfl rfl)
+          exact hu.elim
+      | cons e P_u' =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, rfl⟩ := hP
+          obtain ⟨c, hc, hr'⟩ := Read.cons_iff.mp hr
+          simp only [Value.childAt] at hc
+          rw [hw] at hc
+          cases hc
+          rcases ih rfl hr' hu with hb | ⟨a, b, p, c, f, hs⟩
+          · exact .inl hb
+          · exact .inr ⟨a, b, p, c, f, .vField hltV hw hυ hs⟩
   | adt hT hw hτ _ ih =>
       intro P_u R₂ u hP hr hu
       cases P_u with

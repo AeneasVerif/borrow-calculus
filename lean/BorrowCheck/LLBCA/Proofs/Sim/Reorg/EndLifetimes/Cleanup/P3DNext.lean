@@ -472,7 +472,8 @@ theorem Write.through_mutBorrow_m1w3 {v v' x w : Value} {A S : PathElems} {ℓ :
   | bot hv | var hv | derefBox hv | pinnedMutBorrow hv | cyclicMutBorrow hv
   | deadMutBorrow hv | deadShrBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | activatedResBorrow hv | resLoan hv
-  | activatedResLoan hv | cyclicResLoan hv | ifThenElse hv | fieldTuple hv | fieldAdt hv =>
+  | activatedResLoan hv | cyclicResLoan hv | ifThenElse hv | fieldTuple hv | fieldAdt hv
+  | fieldVariants hv =>
       simp_all
 
 /-- **An exposed borrow after a write not above it was exposed before.** -/

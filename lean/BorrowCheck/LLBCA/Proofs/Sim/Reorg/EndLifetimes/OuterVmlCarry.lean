@@ -137,7 +137,8 @@ theorem EnvWrite.insertVml_back {E E' : Env} {π : Path} {n : Value} {ρ : Lifet
           | bot hv | var hv | derefBox hv | pinnedMutBorrow hv | cyclicMutBorrow hv
           | deadMutBorrow hv | deadShrBorrow hv
           | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | activatedResBorrow hv | resLoan hv
-          | activatedResLoan hv | cyclicResLoan hv | ifThenElse hv | fieldTuple hv | fieldAdt hv =>
+          | activatedResLoan hv | cyclicResLoan hv | ifThenElse hv | fieldTuple hv | fieldAdt hv
+          | fieldVariants hv =>
               simp_all
 
 
@@ -540,7 +541,7 @@ theorem Env.RevealPayload.childRewrite {G : BC.LftCtx} {F : Finset Lifetime} {E 
   have hsub : ∀ Α, BC.SubtypeM D Δ.toBC G Α .regular K'.toBC K.toBC := fun _ => by
     rw [Write.toBC_container hct hwK]
     exact BC.Subtype.refl' _
-  have hpre := Write.forgettable_pre hrK hsub
+  have hpre := Write.forgettable_pre_or hrK hsub (.inr (Write.toBC_container hct hwK))
   have hK'e : K'.childAt ek = some cK' := by
     obtain ⟨d, hd, hdr⟩ := Read.cons_iff.mp hwK.readback
     rw [Read.det hdr (.base rfl rfl)]
@@ -589,7 +590,7 @@ theorem Env.RevealPayload.childRewrite {G : BC.LftCtx} {F : Finset Lifetime} {E 
     rw [hv, Option.some.injEq] at hc
     subst hc
     exact hvf
-  refine hp.write hl hrK hw hsub ?_
+  refine hp.write hl (.inr (Write.toBC_container hct hwK)) hrK hw hsub ?_
   intro x Q₀ e R y' c' u' _ hmem₀ hvis hy' hct' hyc hu hfree hmb hob hPZ
   left
   obtain ⟨T₀, hZ⟩ := hPZ

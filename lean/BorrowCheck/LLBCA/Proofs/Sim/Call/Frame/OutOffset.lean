@@ -158,6 +158,10 @@ theorem Write.loans_eq {w w' nt : Value} {P : PathElems} (h : Write w P nt w')
       subst hv hout
       simp only [Value.loans]
       rw [Values.loans_set_eq hl (ih fun r hr => hold r (.fieldAdt rfl hl hP hr))]
+  | fieldVariants hv hl hP hout _ ih =>
+      subst hv hout
+      simp only [Value.loans]
+      rw [Values.loans_set_eq hl (ih fun r hr => hold r (.fieldVariants rfl hl hP hr))]
   | var hv hP hout _ ih =>
       subst hv hout
       simp only [Value.loans]

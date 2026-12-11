@@ -180,7 +180,8 @@ theorem Env.postPhaseWalk_walk_m625A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Φ : Nat 
   exact ⟨Ω_w, hwk, Env.WrapDone.of_RWA_m323I hdL hArb
     (Env.fksRRestOuter_of_mbSyn_m386B (hmbW Ω_w hwk) (hcoreW Ω_w hwk).hiddenWf)
     (Env.FksV2O_m140D.of_halves_m247A (hUW Ω_w hwk)
-      (Env.fksOuterView_of_premises_m317I hppw)), hnl⟩
+      (Env.fksOuterView_of_premises_m317I hppw))
+    (hcoreW Ω_w hwk).variantsGuarded_m637, hnl⟩
 
 /-- **The post-phase walk** (round m625A: the former `Env.postPhaseWalk_kit` of
     `Cleanup/PostWalkKit.lean`, over the RC-W walk `Env.postPhaseWalk_walk_m625A`): after the closing

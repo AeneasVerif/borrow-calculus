@@ -127,7 +127,8 @@ theorem _root_.BorrowCheck.LLBCA.Write.forgetSourceAt_cons {z z' new s : Value} 
       subst hs
       exact ⟨_, rfl, hinner⟩
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan | shrLoan
-  | activatedResBorrow | activatedResLoan | fieldTuple | fieldAdt | ifThenElse => subst_vars; simp_all [Value.forgetSourceAt]
+  | activatedResBorrow | activatedResLoan | fieldTuple | fieldAdt | fieldVariants | ifThenElse =>
+      subst_vars; simp_all [Value.forgetSourceAt]
 
 /-- Dead fold anchors pass to the children other than a bottom's content. -/
 theorem _root_.BorrowCheck.LLBCA.Value.AnchorsDead.child {Γ : BC.LftCtx} {v c : Value}
@@ -247,6 +248,13 @@ theorem _root_.BorrowCheck.LLBCA.Value.AnchorsDead.child {Γ : BC.LftCtx} {v c :
           obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hc
           exact Values.AnchorsDead.get h _ hk
       | deref | loan | bot | var | cycle | ifThenElse => simp [Value.childAt] at hc
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+          exact Values.AnchorsDead.get h _ hk
+      | deref | loan | bot | var | cycle | ifThenElse => simp [Value.childAt] at hc
   | bot o τ =>
       cases e with
       | bot => exact absurd rfl he
@@ -297,7 +305,9 @@ theorem _root_.BorrowCheck.LLBCA.Value.ForgetFreeAlong.bot_not_mem :
     or a typed container. -/
 theorem _root_.BorrowCheck.LLBCA.Value.forgetFree_visibleBlocked {y c : Value} {e : PathElem}
     (hc : y.childAt e = some c) (hv : y.visibleChildAt e = none)
-    (hf : y.forgetSourceAt e = none) : (∃ name, y = .var name c) ∨ y.IsContentContainer := by
+    (hf : y.forgetSourceAt e = none)
+    (hvl : ∀ T n τs vs V, y = .variants T n τs vs V → n < V.length) :
+    (∃ name, y = .var name c) ∨ y.IsContentContainer := by
   rcases Value.visibleBlocked_cases hc hv with h | h | ⟨_, _, _, _, rfl⟩ |
       ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, rfl⟩ |
       ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, rfl⟩
@@ -309,6 +319,9 @@ theorem _root_.BorrowCheck.LLBCA.Value.forgetFree_visibleBlocked {y c : Value} {
         | false => trivial
         | true => cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp_all [Value.childAt, Value.visibleChildAt]
     | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow => trivial
+    | variants T n τs vs V =>
+        simp only [Value.IsTypedContainer] at h
+        exact absurd h (Nat.not_le.mpr (hvl T n τs vs V rfl))
     | _ => simp [Value.IsTypedContainer] at h
   · cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp_all [Value.childAt, Value.forgetSourceAt]
   · cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp_all [Value.childAt, Value.forgetSourceAt]
@@ -325,7 +338,7 @@ theorem _root_.BorrowCheck.LLBCA.Value.IsContentContainer.childAt_ne_bot {y c : 
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | adt | bot | fnPtr | ifThenElse =>
+  | cyclicResLoan | box | adt | variants | bot | fnPtr | ifThenElse =>
       simp_all [Value.IsContentContainer, Value.childAt]
 
 /-- Proof-only: the facts of a give-back at `π_w` (the loan `v_w` of `Ω₁` it writes into) from
@@ -475,6 +488,32 @@ def Env.ContainerLive (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx) (F : Fin
     (α = none ∨ E.InsideFoldedNotHiding (π ++ S) α₀) →
     HasType D Δ (Ξ.thaw.extend X []) ∅ w τ_p ∨ Pd (π ++ S)
 
+
+/-- A set of variants strictly above a write path, in a root whose target is well formed, has an
+    entry for its actual constructor (the write keeps the constructor and the list of variants). -/
+theorem _root_.BorrowCheck.LLBCA.Write.variants_lt_of_target {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {a : Bool} {root root' new y : Value} {Q R : PathElems} {e : PathElem}
+    (hD : D.WellFormed) (hw : Write root (Q ++ e :: R) new root') (hQ : Read root Q y)
+    (hwf : root'.WellFormed D Δ Γ Α a) :
+    ∀ T n τs vs V, y = .variants T n τs vs V → n < V.length := by
+  intro T n τs vs V hy
+  obtain ⟨v₁, v₁', hv₁, hw₁, hw₂⟩ := Write.split hw
+  obtain rfl := Read.det hv₁ hQ
+  subst hy
+  have hhead : ∃ vs', v₁' = .variants T n τs vs' V := by
+    cases hw₁ with
+    | fieldVariants hv _ _ ho _ =>
+        cases hv
+        exact ⟨_, ho⟩
+    | base hp _ => cases hp
+    | _ => simp_all
+  obtain ⟨vs', rfl⟩ := hhead
+  obtain ⟨-, ⟨T_d, hd, hn, hVwf, -⟩, -⟩ := hwf.read_at hw₂.readback hD
+  obtain ⟨-, ⟨T_d', hd', -, hlenV, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+  obtain rfl := hd.unique hd'
+  rw [List.length_set] at hlenV
+  omega
+
 /-- **The killed form at the current lifetime below the site of a write**, in the state it
     reaches, at depth `k`: the cover route of `Env.CallerContainerBelow.of_write_core`, up to its
     residual `Env.ContainerKillResidual`. It holds for every live mutable borrow there, whatever
@@ -483,6 +522,7 @@ theorem Env.killAtView_of_write {Ξ : BC.LftCtx} {X : List Lifetime} {Ω₁ Ω' 
     {v_w new : Value} (k : Nat) {π' : Path}
     (hD : D.WellFormed) (hf : Env.CleanupFacts D Δ (Ξ.extend X []) Ω')
     (hX : ∀ a ∈ Ω'.hidden, a ∈ X) (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new Ω')
+    (hvw₁ : Env.VariantsWf D Δ Ω₁)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Ξ.extend X []) Α new.toBC v_w.toBC)
     (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs)
     {Φk : Finset Lifetime} (hcase : Env.MovingWrite D Δ Ξ X Ω₁ π_w v_w new)
@@ -612,7 +652,8 @@ theorem Env.killAtView_of_write {Ξ : BC.LftCtx} {X : List Lifetime} {Ω₁ Ω' 
     swap
     · -- the loan lies below a var payload
       exact .inr (.inr ⟨Q, e, R0, y, c₀, hP, hQ, hyc,
-        (Value.forgetFree_visibleBlocked hyc hyv hffy.1).resolve_right hcc⟩)
+        (Value.forgetFree_visibleBlocked hyc hyv hffy.1
+          (Write.variants_lt_of_target hD (hP ▸ hwr) hQ hwf')).resolve_right hcc⟩)
     -- the loan lies below a PMB/CMB/folded container: its cover
     have hdy' : (∃ a ∈ v_w.hardInitLfts, a ∉ Ξ.frozen ∧ a ∉ X) ∨
         v_w.EscapedAt root (Q ++ e :: R0) := by
@@ -630,7 +671,8 @@ theorem Env.killAtView_of_write {Ξ : BC.LftCtx} {X : List Lifetime} {Ω₁ Ω' 
     obtain ⟨m, hm, hR2⟩ := Read.split hrd
     obtain rfl := Read.det hm hA0
     have hbt : BC.Forgettable D Δ.toBC (Ξ.extend X []) Α true w₀'.toBC := by
-      have h' := BC.Forgettable.subtype (Write.subtype_back_le hwt hR2 hsub Α) hbf
+      have h' := BC.Forgettable.subtype (Write.subtype_back_le hwt hR2 hsub
+        (((Env.VariantsWf.iterate_outFrames hvw₁ k).root hl).read hA0) Α) hbf
       cases inside
       · exact h'.inside_true
       · exact h'
@@ -673,6 +715,7 @@ private theorem Env.CallerContainerBelow.of_write_core {Ξ : BC.LftCtx} {F : Fin
     (k : Nat) {π' : Path}
     (hD : D.WellFormed) (hf : Env.CleanupFacts D Δ (Ξ.extend X []) Ω')
     (hX : ∀ a ∈ Ω'.hidden, a ∈ X) (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new Ω')
+    (hvw₁ : Env.VariantsWf D Δ Ω₁)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Ξ.extend X []) Α new.toBC v_w.toBC)
     (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs)
     {Φk : Finset Lifetime} (hdisj : Disjoint F Φk)
@@ -683,7 +726,7 @@ private theorem Env.CallerContainerBelow.of_write_core {Ξ : BC.LftCtx} {F : Fin
   have hle : BC.Ctx.Le (Ξ.extend X []) (Ξ.thaw.extend X []) := BC.Ctx.Le.extend_thaw Ξ X
   intro S ℓ α₀ α τ_p_0 τ_p w _ _ _ _ _ hx hnv hout hF hfr _ _ _ _ _ _ hfold
   have hk : α ≠ none → HasType D Δ ((Ξ.extend X []).killOpt α) ∅ w τ_p := fun hα =>
-    Env.killAtView_of_write k hD hf hX hr hw hsub hp hq hcase hA hkill hx hout hα
+    Env.killAtView_of_write k hD hf hX hr hw hvw₁ hsub hp hq hcase hA hkill hx hout hα
       (.inl (Finset.disjoint_left.mp hdisj hF))
   have hvMB := Env.wellFormed_read_at
     (fun p hp => hf.1 p (Env.mem_bindings_of_mem_iterate_outFrames k hp)) hx hD
@@ -826,7 +869,7 @@ theorem _root_.BorrowCheck.LLBCA.Value.forgetSourceAt_bot_of_childAt_m44 {v c : 
       | some u => simpa [Value.childAt, Value.forgetSourceAt] using h
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
-  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | variants | fnPtr
   | ifThenElse => simp [Value.childAt] at h
 
 /-- A forget-free read path crosses no `.bot` step. -/
@@ -871,6 +914,7 @@ theorem Env.killAtViewN_of_write_m221I {Ξ : BC.LftCtx} {X : List Lifetime} {Ω�
     {v_w new : Value} (k : Nat) {π' : Path}
     (hD : D.WellFormed) (hf : Env.CleanupFacts D Δ (Ξ.extend X []) Ω')
     (hX : ∀ a ∈ Ω'.hidden, a ∈ X) (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new Ω')
+    (hvw₁ : Env.VariantsWf D Δ Ω₁)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Ξ.extend X []) Α new.toBC v_w.toBC)
     (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs)
     {Φk : Finset Lifetime} (hcase : Env.MovingWrite D Δ Ξ X Ω₁ π_w v_w new)
@@ -1000,7 +1044,8 @@ theorem Env.killAtViewN_of_write_m221I {Ξ : BC.LftCtx} {X : List Lifetime} {Ω�
     swap
     · -- the loan lies below a var payload
       exact .inr (.inr ⟨Q, e, R0, y, c₀, hP, hQ, hyc,
-        (Value.forgetFree_visibleBlocked hyc hyv hffy.1).resolve_right hcc⟩)
+        (Value.forgetFree_visibleBlocked hyc hyv hffy.1
+          (Write.variants_lt_of_target hD (hP ▸ hwr) hQ hwf')).resolve_right hcc⟩)
     -- the loan lies below a PMB/CMB/folded container: its cover
     have hdy' : (∃ a ∈ v_w.hardInitLfts, a ∉ Ξ.frozen ∧ a ∉ X) ∨
         v_w.EscapedAt root (Q ++ e :: R0) := by
@@ -1018,7 +1063,8 @@ theorem Env.killAtViewN_of_write_m221I {Ξ : BC.LftCtx} {X : List Lifetime} {Ω�
     obtain ⟨m, hm, hR2⟩ := Read.split hrd
     obtain rfl := Read.det hm hA0
     have hbt : BC.Forgettable D Δ.toBC (Ξ.extend X []) Α true w₀'.toBC := by
-      have h' := BC.Forgettable.subtype (Write.subtype_back_le hwt hR2 hsub Α) hbf
+      have h' := BC.Forgettable.subtype (Write.subtype_back_le hwt hR2 hsub
+        (((Env.VariantsWf.iterate_outFrames hvw₁ k).root hl).read hA0) Α) hbf
       cases inside
       · exact h'.inside_true
       · exact h'
@@ -1047,6 +1093,7 @@ theorem Env.killAtViewN_of_write_m221I {Ξ : BC.LftCtx} {X : List Lifetime} {Ω�
 def _root_.BorrowCheck.LLBCA.Env.GiveBackFormsN_m221I (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
   ∀ {Ξ : BC.LftCtx} {Ω₁ t : Env} {π_w : Path} {v_w new : Value},
     Env.StateFactsM21 D Δ Ξ t → EnvRead Ω₁ π_w v_w → EnvWrite Ω₁ π_w new t →
+    Env.VariantsWf D Δ Ω₁ →
     (∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC v_w.toBC) →
     (∀ ℓ α₀ α τ_p_0 τ_p w, v_w ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     Env.OuterRevealedCoveredAt D Δ Ξ t.hidden Ξ Ω₁ →
@@ -1064,7 +1111,7 @@ def _root_.BorrowCheck.LLBCA.Env.GiveBackFormsN_m221I (D : BC.DeclCtx) (Δ : TyV
     landed mutable borrow, the dead-viewed ones included (the live form at the view `∅`). -/
 theorem _root_.BorrowCheck.LLBCA.Env.giveBackFormsN_m221I :
     _root_.BorrowCheck.LLBCA.Env.GiveBackFormsN_m221I D Δ := by
-  intro Ξ Ω₁ t π_w v_w new hst hr hw hsub hn horc hob hout S ℓ α₀ a τ_p_0 τ_p w hS htr
+  intro Ξ Ω₁ t π_w v_w new hst hr hw hvw₁ hsub hn horc hob hout S ℓ α₀ a τ_p_0 τ_p w hS htr
   obtain ⟨hwf, hanon, hid, ⟨Γ₀, A₀, Ω_r, heq, hri⟩, -⟩ := hst
   have hD : D.WellFormed := hwf.declsWf
   have hext : Ξ.extend t.hidden [] = Ξ := BC.LftCtx.extend_nil_of_live fun x hx => by
@@ -1131,7 +1178,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.giveBackFormsN_m221I :
         rw [hext]
         exact hk
       · exfalso
-        rcases Env.offForgetRoute_shape_m42 hre hfr with hv | ⟨y', root'', hb', hff⟩
+        rcases Env.offForgetRoute_shape_m42 hwf hre hfr with hv | ⟨y', root'', hb', hff⟩
         · exact htrack htr' (hvarF hm hrr hv)
         · rw [hget] at hb'
           cases hb'
@@ -1146,7 +1193,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.giveBackFormsN_m221I :
       | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hyc
   have hx : EnvRead (Env.outFrames^[0] t) (π_w ++ S) (.mutBorrow ℓ α₀ a τ_p_0 τ_p w) :=
     EnvRead.append (EnvWrite.read_written hw) hS
-  have hk := Env.killAtViewN_of_write_m221I (Φk := Ξ.frozen) 0 hD hf (fun x hx => hx) hr hw
+  have hk := Env.killAtViewN_of_write_m221I (Φk := Ξ.frozen) 0 hD hf (fun x hx => hx) hr hw hvw₁
     (fun Α => by rw [hext]; exact hsub Α) rfl rfl
     (.inl ⟨hn, by rw [hext]; exact horc, hob⟩) hA hkill hx hout htr
   rw [hext] at hk
@@ -1489,6 +1536,7 @@ theorem Env.CallerContainerBelow.of_write {Ξ : BC.LftCtx} {F : Finset Lifetime}
     {X : List Lifetime} {Ω₁ Ω' : Env} {π_w : Path} {v_w new : Value} (k : Nat) {π' : Path}
     (hD : D.WellFormed) (hf : Env.CleanupFacts D Δ (Ξ.extend X []) Ω')
     (hX : ∀ a ∈ Ω'.hidden, a ∈ X) (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new Ω')
+    (hvw₁ : Env.VariantsWf D Δ Ω₁)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Ξ.extend X []) Α new.toBC v_w.toBC)
     (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs)
     {Φ : Nat → Finset Lifetime} (hvf : Env.VarFrozenAt Φ Ω') (hdisj : Disjoint F (Φ k))
@@ -1496,7 +1544,7 @@ theorem Env.CallerContainerBelow.of_write {Ξ : BC.LftCtx} {F : Finset Lifetime}
     (hpmb : ∀ p ∈ Ω'.bindings, p.2.PmbDeadAll (Ξ.extend X []))
     (hlive : Env.ContainerLive D Δ Ξ F X (fun _ => False) (Env.outFrames^[k] Ω') π') :
     Env.CallerContainerBelow D Δ Ξ.thaw F X (fun _ => False) (Env.outFrames^[k] Ω') π' :=
-  Env.CallerContainerBelow.of_write_core k hD hf hX hr hw hsub hp hq hdisj hcase hA
+  Env.CallerContainerBelow.of_write_core k hD hf hX hr hw hvw₁ hsub hp hq hdisj hcase hA
     (Env.CallerContainerBelow.residual_killed k hvf hpmb) hlive
 
 /-- `Env.CallerContainerBelow.of_write` with a pending predicate (round m33, F-a1): the pending
@@ -1505,6 +1553,7 @@ theorem Env.CallerContainerBelow.of_writeP {Ξ : BC.LftCtx} {F : Finset Lifetime
     {X : List Lifetime} {Pd : Path → Prop} {Ω₁ Ω' : Env} {π_w : Path} {v_w new : Value} (k : Nat)
     {π' : Path} (hD : D.WellFormed) (hf : Env.CleanupFacts D Δ (Ξ.extend X []) Ω')
     (hX : ∀ a ∈ Ω'.hidden, a ∈ X) (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new Ω')
+    (hvw₁ : Env.VariantsWf D Δ Ω₁)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Ξ.extend X []) Α new.toBC v_w.toBC)
     (hp : π'.pos + Env.outOffset k Ω₁ = π_w.pos) (hq : π'.projs = π_w.projs)
     {Φ : Nat → Finset Lifetime} (hvf : Env.VarFrozenAt Φ Ω') (hdisj : Disjoint F (Φ k))
@@ -1512,7 +1561,7 @@ theorem Env.CallerContainerBelow.of_writeP {Ξ : BC.LftCtx} {F : Finset Lifetime
     (hpmb : ∀ p ∈ Ω'.bindings, p.2.PmbDeadAll (Ξ.extend X []))
     (hlive : Env.ContainerLive D Δ Ξ F X Pd (Env.outFrames^[k] Ω') π') :
     Env.CallerContainerBelow D Δ Ξ.thaw F X Pd (Env.outFrames^[k] Ω') π' :=
-  Env.CallerContainerBelow.of_write_core k hD hf hX hr hw hsub hp hq hdisj hcase hA
+  Env.CallerContainerBelow.of_write_core k hD hf hX hr hw hvw₁ hsub hp hq hdisj hcase hA
     (Env.CallerContainerBelow.residual_killed k hvf hpmb) hlive
 
 /-- The live forms below a moving site are monotone in the pending predicate. -/
@@ -1530,6 +1579,7 @@ theorem Env.KillCarryBelowV.of_write {Φ : Nat → Finset Lifetime} {Ξ : BC.Lft
     {π_w : Path} {v_w new : Value} (hD : D.WellFormed)
     (hf : Env.CleanupFacts D Δ ((Env.hctx Ξ Ω).extend Ω.hidden []) Ω')
     (hX : ∀ a ∈ Ω'.hidden, a ∈ Ω.hidden) (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new Ω')
+    (hvw₁ : Env.VariantsWf D Δ Ω₁)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC ((Env.hctx Ξ Ω).extend Ω.hidden []) Α new.toBC v_w.toBC)
     (hoff : ∀ k, Env.outOffset k Ω₁ = Env.outOffset k Ω) (hvf : Env.VarFrozenAt Φ Ω')
     (hcase : Env.MovingWrite D Δ (Env.hctx Ξ Ω) Ω.hidden Ω₁ π_w v_w new)
@@ -1541,7 +1591,7 @@ theorem Env.KillCarryBelowV.of_write {Φ : Nat → Finset Lifetime} {Ξ : BC.Lft
   have h := Env.CallerContainerBelow.residual_killed (D := D) (Δ := Δ) (Ω₁ := Ω₁) k (π' := π')
     hvf hpmb
   exact HasType.mono (BC.Ctx.Le.kill (BC.Ctx.Le.extend_thaw _ _) (some a))
-    (Env.killAtView_of_write k hD hf hX hr hw hsub hp' hq hcase hA h hx hout (by simp)
+    (Env.killAtView_of_write k hD hf hX hr hw hvw₁ hsub hp' hq hcase hA h hx hout (by simp)
       (htr.imp_right fun h => ⟨a, rfl, h⟩))
 
 

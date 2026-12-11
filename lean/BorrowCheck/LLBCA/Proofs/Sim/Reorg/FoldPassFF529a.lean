@@ -85,6 +85,12 @@ theorem SubtypeTF.adtIdx_m529B (hD : D.WellFormed) {T : String} {T_d : TypeDecl}
   | resBorrowRight h1 hsub hwb =>
       subst h1
       exact .resBorrowRight rfl (ih (by simp only [Ty.size] at hm ⊢; omega) hσ hw hsub) hwb
+  | adtVariants h0 _ _ hd hone hex =>
+      subst hσ
+      simp only [Ty.adt.injEq] at h0
+      obtain ⟨rfl, -, -⟩ := h0
+      cases hT.unique hd
+      exact absurd ⟨hone, hex⟩ hns
   | _ =>
       subst hσ
       contradiction
@@ -450,7 +456,7 @@ theorem Env.leafUnfoldFF_m529B {Ω : Env} (hff : Env.FoldedFieldsAtEmpty D Δ Γ
     {φ : Bool} {T_d : BC.TypeDecl} {ad : Bool} {Α₂ : BC.LftSet}
     (hget : Ω.bindings[i]? = some (b, root))
     (hrK : Read root Q₀ (.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ vs₀ ηs₀ none φ₀))
-    (hR : vs₀[k₀].SLPathFP R R')
+    (hR : vs₀[k₀].SLPathFP R R') (hwk : vs₀[k₀].toBC.WellFormed D Δ.toBC)
     (hrN : Read vs₀[k₀] R (.adt T n false (some (αs, θ)) τs vs [] none φ))
     (hwfN : (Value.adt T n false (some (αs, θ)) τs vs [] none φ).WellFormed D Δ (Env.hctx Γ Ω) Α₂
       ad)
@@ -475,7 +481,7 @@ theorem Env.leafUnfoldFF_m529B {Ω : Env} (hff : Env.FoldedFieldsAtEmpty D Δ Γ
     exact hc
   · have hnode := Value.unfold_toBC_sub_ff_m482I hT hex hwfN hloc
       (Value.alphaAtV_m476A (Env.hctx Γ Ω) ∅ vs₀[k₀] R)
-    have hcong := hR.toBC_subV_m476A (D := D) (Δ := Δ.toBC) (Γ := Env.hctx Γ Ω) (Α := ∅) hrN hw''
+    have hcong := hR.toBC_subV_m476A (D := D) (Δ := Δ.toBC) (Γ := Env.hctx Γ Ω) (Α := ∅) hwk hrN hw''
       hnode
     rw [BC.LftCtx.kill_eq_of_dead (.emptyDead rfl)]
     exact .trans hcong (hff.fieldTy_m503A hget hrK hT₀ hk₀ hk')

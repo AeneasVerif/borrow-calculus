@@ -6,6 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Statements.LoopFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Refinement.RefineFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceCheckingMaps
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceMatch
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceMatchVariants
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceLayout
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSwitch
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceSymbolicSwitch
@@ -133,7 +134,8 @@ private theorem source_statement_step
           subst Out
           exact sourceNoPrefix ⟨.abort, .abort rfl rfl, _, hρ, trivial, trivial, trivial⟩
       | assign he | nop he | «return» he | «break» he | «continue» he | free he
-      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | matchVariants he | loop he
+      | call he | callPtr he =>
           cases he
   | nop =>
       cases hbc with
@@ -141,7 +143,8 @@ private theorem source_statement_step
           subst Out
           exact sourceNoPrefix ⟨_, .nop rfl rfl, hstate .unit (Set.mem_singleton _)⟩
       | assign he | abort he | «return» he | «break» he | «continue» he | free he
-      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | matchVariants he | loop he
+      | call he | callPtr he =>
           cases he
   | «return» =>
       cases hbc with
@@ -149,7 +152,8 @@ private theorem source_statement_step
           subst Out
           exact sourceNoPrefix ⟨_, .return rfl rfl, hstate .return (Set.mem_singleton _)⟩
       | assign he | abort he | nop he | «break» he | «continue» he | free he
-      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | matchVariants he | loop he
+      | call he | callPtr he =>
           cases he
   | «break» m =>
       cases hbc with
@@ -159,7 +163,8 @@ private theorem source_statement_step
           subst Out
           exact sourceNoPrefix ⟨_, .break rfl rfl, hstate (.break m) (Set.mem_singleton _)⟩
       | assign he | abort he | nop he | «return» he | «continue» he | free he
-      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | matchVariants he | loop he
+      | call he | callPtr he =>
           cases he
   | «continue» m =>
       cases hbc with
@@ -169,7 +174,8 @@ private theorem source_statement_step
           subst Out
           exact sourceNoPrefix ⟨_, .continue rfl rfl, hstate (.continue m) (Set.mem_singleton _)⟩
       | assign he | abort he | nop he | «return» he | «break» he | free he
-      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | matchVariants he | loop he
+      | call he | callPtr he =>
           cases he
   | assign p rv =>
       obtain ⟨ρ, C, hρ, hsource, htarget, hC⟩ := ht.statement ν₀ imported protectedSymbols
@@ -251,7 +257,8 @@ private theorem source_statement_step
           rw [hframes]
           exact .refl _
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
-      | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he | callPtr he =>
+      | switch he | switchSymbolic he | matchCons he | matchAdt he | matchVariants he | loop he
+      | call he | callPtr he =>
           cases he
   | switch p branches fallback =>
       subst protectedSymbols
@@ -340,7 +347,8 @@ private theorem source_statement_step
             | refl he => exact he
             | tuple he he' | mutBorrow he he' | shrBorrow he he' | mutLoan he he'
             | shrLoan he he' | resBorrow he he' | resLoan he he' | box he he'
-            | adt he he' | cons he he' | bot he he' | ifThenElse he he' | fnPtr he he' => cases he'
+            | adt he he' | cons he he' | bot he he' | ifThenElse he he' | fnPtr he he'
+            | variants he he' => cases he'
           subst hτ
           obtain ⟨s_r, vis, transparent, c, π_v, hguard, hrawAccess, hplace⟩ :=
             source_symbolicPlace_tagged hinj hinv hacc_a
@@ -467,7 +475,8 @@ private theorem source_statement_step
                 exact hwv.weak hD)
               (Env.SynStep_m372B.expandFn_m372B E s_r c |>.toCarry _))⟩
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
-      | free he | matchCons he | matchAdt he | loop he | call he | callPtr he => cases he
+      | free he | matchCons he | matchAdt he | matchVariants he | loop he | call he
+      | callPtr he => cases he
   | «match» p branches =>
       subst protectedSymbols
       have hmatch : statementWithSymbolicIds ν₀ (.match p branches) = .match p branches := by
@@ -492,8 +501,7 @@ private theorem source_statement_step
           obtain ⟨τ_a, hacc_a, hlayout⟩ :=
             source_access_layout ht hinj₀ hsig hw hb hacc
           simp only [substCapa, instantiateValueWithSymbolicIds] at hacc_a hlayout
-          obtain ⟨cons, αs, τs', vs, π_v, ζ, φ, hplace⟩ :=
-            source_matchPlace_cons hinj hinv hacc_a hlayout
+          have hplace := source_matchPlace_cons hinj hinv hacc_a hlayout
           rw [← hbfixed] at hbody
           have hsmall : BC.Statement.blockRank b <
               BC.Statement.rank (BC.Statement.match p branches) :=
@@ -502,12 +510,19 @@ private theorem source_statement_step
             hBlocks b hsmall (Φ := Φ) hinj₀ hinj hagree himported
               (by simp only [hbsy, Finset.empty_subset]) rfl hprepared ht hty hf₀ hcs₀
               hsig hw hinv (.inl hb) hv hsaved hbody hΦ hP3
-          refine sourceNoPrefix ⟨out, evalStmt_match_unhidden
-            (branches := branches.map (BC.Block.subst σ))
-            ?_ hplace ?_ (.refl rfl) hebody,
-            hresult.mono hout⟩
-          · simp only [BC.Statement.subst, substCtorBranches_eq_map]
-          · exact BC.PartialMap.getElem?_map_of_getElem? hget
+          rcases hplace with ⟨cons, αs, τs', vs, π_v, ζ, φ, hplace⟩ | ⟨τs', vs, V, π_v, hplace⟩
+          · refine sourceNoPrefix ⟨out, evalStmt_match_unhidden
+              (branches := branches.map (BC.Block.subst σ))
+              ?_ hplace ?_ (.refl rfl) hebody (simInvariant_variantsValid hinv),
+              hresult.mono hout⟩
+            · simp only [BC.Statement.subst, substCtorBranches_eq_map]
+            · exact BC.PartialMap.getElem?_map_of_getElem? hget
+          · refine sourceNoPrefix ⟨out, .matchVariants
+              (branches := branches.map (BC.Block.subst σ))
+              ?_ hplace ?_ (.refl rfl) hebody (simInvariant_variantsValid hinv),
+              hresult.mono hout⟩
+            · simp only [BC.Statement.subst, substCtorBranches_eq_map]
+            · exact BC.PartialMap.getElem?_map_of_getElem? hget
       | matchAdt he hacc hdecl hbounds hcover hfresh hΓs hnoshared hσs hwrites hbodies hout =>
           injection he with hp hbranches
           subst hp
@@ -524,7 +539,7 @@ private theorem source_statement_step
             exact BC.LftVar.map_rename_ofOpt _ a
           rw [hαs] at hlayout
           obtain ⟨ts_a, hlen, rfl, hargs⟩ := hlayout.adt_right
-          obtain ⟨c, cons, αs', τs', vs, π_v, ηs, ζ, φ, hc, hplace, hηs, hbranch⟩ :=
+          obtain ⟨c, v_m, π_v, hc, hplace, hshape, hbranch⟩ :=
             source_match_folded (imported ∪ ∅) hD hinj hinv hv hacc_a hdecl
           have hcm : c ∈ branches := hcover c hc
           obtain ⟨b, hget⟩ := BC.PartialMap.mem_dom_iff.mp hcm
@@ -575,6 +590,10 @@ private theorem source_statement_step
             obtain ⟨i_r, Pi⟩ := π
             obtain ⟨i_l, c', θ₀, υs, ηs', φ', hc', hpl, hm, hu, hbot, hnd, hlenη⟩ :=
               unfold_transfer η' hinv hacc_m hdecl
+            obtain ⟨cons, αs', τs', vs, ηs, ζ, φ, rfl, -⟩ | ⟨τs', vs, V, rfl⟩ := hshape
+            swap
+            · exact (Place.adt_variants_absurd hwfE.toWellFormed (Place.immut_of_mut hpl)
+                hplace).elim
             obtain ⟨heqv, -⟩ := Place.adt_agree hwfE.toWellFormed (Place.immut_of_mut hpl) hplace
             injection heqv with _ hcc'
             subst hcc'
@@ -663,12 +682,13 @@ private theorem source_statement_step
                 (BC.PartialMap.getElem?_map_of_getElem? hget)
                 (fun _ => ⟨hm₀.noShared hl₀, .emptyDead rfl⟩) (fresh_self hfl.2.1 hγΓ) rfl rfl
                 (fun h => absurd h hγne) (fun _ => hw₁') (.refl rfl) hebody
+                (Env.VariantsValid.of_hidden hinv₁.core.wellFormedAndLive.allLive
+                  hinv₁.hiddenWf.2.2.1)
             rw [hΓc] at hfinal
             exact ⟨Ω₀, out, hr₀, fun h => (h.1 p branches rfl).elim, hst,
               hfinal.prependOn hframes.of_lift
                 ⟨fun _ hP3 => ⟨hk₁ _ (fun _ => hL) hP3, hP3r _ _ (fun _ => hL) hP3⟩, hNRm.mono hL,
                   hRRm.mono_m342 hL, hSyR.mono hL⟩⟩
-          obtain rfl := hηs hexc
           have hγ : γs c = [] := List.eq_nil_of_length_eq_zero (by
             have h := (hfresh c hcm).1
             rwa [hexc, List.length_nil] at h)
@@ -718,10 +738,119 @@ private theorem source_statement_step
             (hresult.mono (hout c hcm))
           have hst : EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E n
               ((BC.Statement.match p branches).subst σ) out := by
-            refine evalStmt_match_unhidden (branches := branches.map (BC.Block.subst σ))
-              ?_ hplace ?_ (href.toRaw hD hinv) hebody
-            · simp only [BC.Statement.subst, substCtorBranches_eq_map]
-            · exact BC.PartialMap.getElem?_map_of_getElem? hget
+            rcases hshape with ⟨cons, αs', τs', vs, ηs, ζ, φ, rfl, hηs⟩ | ⟨τs', vs, V, rfl⟩
+            · obtain rfl := hηs hexc
+              refine evalStmt_match_unhidden (branches := branches.map (BC.Block.subst σ))
+                ?_ hplace ?_ (href.toRaw hD hinv) hebody (simInvariant_variantsValid hi')
+              · simp only [BC.Statement.subst, substCtorBranches_eq_map]
+              · exact BC.PartialMap.getElem?_map_of_getElem? hget
+            · refine .matchVariants (branches := branches.map (BC.Block.subst σ))
+                ?_ hplace ?_ (href.toRaw hD hinv) hebody (simInvariant_variantsValid hi')
+              · simp only [BC.Statement.subst, substCtorBranches_eq_map]
+              · exact BC.PartialMap.getElem?_map_of_getElem? hget
+          exact sourceNoPrefix ⟨out, hst,
+            hfinal.prepend hf' (.of_carry (fun _ => hk' _ _ fun _ => hL) (fun hP =>
+              Env.TrackedUnexposed.refine_m258B href hP)
+              (Env.NCarryR_m262B.of_anchorsEq_m262B
+                (fun _ _ h => Env.TrackedUnexposed.refine_m258B href h)
+                (Refine.anchors_iff href hD)) (.ofF_m342 hRk')
+              ((Refine.synStep_m372B href hD).toCarry _))⟩
+      | matchVariants he hacc hdecl hbounds hcover hwrites hbodies hout =>
+          injection he with hp hbranches
+          subst hp
+          subst hbranches
+          rename_i π T ts T_d V Ωs outs
+          obtain ⟨τ_a, hacc_a, hlayout⟩ :=
+            source_access_layout ht hinj₀ hsig hw hb hacc
+          simp only [substCapa] at hacc_a
+          rw [instantiateValueWithSymbolicIds_variants] at hlayout
+          obtain ⟨us, W, rfl, hlenτ, hτ, -, hnoneW, hlensW, hfieldsW⟩ := hlayout.variants_right
+          obtain ⟨c, υs_a, v_m, π_v, hυa, hplace, hshape, hbranch⟩ :=
+            source_match_variants (imported ∪ ∅) hD hinj hinv hv hacc_a hdecl
+          obtain ⟨υs, hυ⟩ : ∃ υs, BC.Variants.lookup V c = some υs := by
+            cases h' : BC.Variants.lookup V c with
+            | none =>
+                have hn : BC.Variants.lookup (V.map (Option.map (List.map
+                    (instantiateValueWithSymbolicIds ν₀ σ)))) c = none := by
+                  rw [BC.Variants.lookup_map_optMap, h']
+                  rfl
+                rw [(hnoneW c).mpr hn] at hυa
+                cases hυa
+            | some υs => exact ⟨υs, rfl⟩
+          have hυi : BC.Variants.lookup (V.map (Option.map (List.map
+              (instantiateValueWithSymbolicIds ν₀ σ)))) c =
+              some (υs.map (instantiateValueWithSymbolicIds ν₀ σ)) := by
+            rw [BC.Variants.lookup_map_optMap, hυ]
+            rfl
+          have hcm : c ∈ branches := hcover c υs hυ
+          obtain ⟨b, hget⟩ := BC.PartialMap.mem_dom_iff.mp hcm
+          have hbeq : branches[c]'hcm = b := by
+            obtain ⟨_, he⟩ := BC.PartialMap.getElem?_eq_some_iff.1 hget
+            exact he
+          obtain ⟨η, hη⟩ := exists_namespace_permutation hinj₀
+            (sourceCallerSymbolicIds f_d σ saved)
+          have himages (a : String) (ha : a ∈ f_d.tyVarCtx.names) :
+              (σ.applyTy a).substSymbolicIds η = (σ.applyTy a).substSymbolicIds ν₀ := by
+            apply BC.Ty.substSymbolicIds_congr
+            intro s hs
+            apply hη
+            apply Finset.mem_union_right
+            exact (mem_foldl_union (fun a => (σ.applyTy a).symbolicIds) f_d.typeVars ∅ s).mpr
+              (Or.inr ⟨a, ha, hs⟩)
+          have hwrite := hwrites c hcm υs hυ
+          have hl := hlensW c υs_a _ hυa hυi
+          obtain ⟨Ω_a', hwrite_a, hlayout_a, hw'⟩ :=
+            source_variants_branch ν₀ σ η himages hD hdecl hw hacc hυ
+              (by simpa using hlenτ) (fun i hi hi' => hτ i hi (by simpa using hi'))
+              hl (fun k hk hk' => hfieldsW c υs_a _ hυa hυi k hk hk') hb hwrite
+          obtain ⟨E', ν', href, hi', hn', ha', hb', hv', hf', hk', hRk'⟩ := hbranch Ω_a' hwrite_a
+          have hagree' : NamespaceAgrees (imported ∪ ∅) ν₀ ν' :=
+            fun s hs => (ha' s hs).trans (hagree s hs)
+          have hsubset : (Ωs c hcm).symbolicIds ⊆ Ω_s.symbolicIds := by
+            refine envWrite_symbolicIds_subset hwrite ?_
+            intro s hs
+            apply envRead_symbolicIds_subset (envAccess_read hacc)
+            rw [BC.Ty.mem_symbolicIds_variants]
+            simp only [BC.Ty.symbolicIds] at hs
+            obtain ⟨u, hu, hsu⟩ := ((mem_foldl_union BC.Ty.symbolicIds υs ∅ s).mp hs).resolve_left
+              (Finset.notMem_empty s)
+            exact ⟨υs, BC.Variants.lookup_mem hυ, u, hu, hsu⟩
+          have hp' : PreparedSourceNamespace (imported.image ν₀)
+              ((∅ : Finset SymbolicId).image ν₀) (Ωs c hcm) := by
+            unfold PreparedSourceNamespace at hprepared ⊢
+            exact hprepared.mono_left (Finset.union_subset_union hsubset (Finset.Subset.refl _))
+          have hbsy : blockSymbolicIds b = ∅ :=
+            Finset.subset_empty.mp ((constructor_branch_symbolicIds hget).trans hsymbols)
+          have hbfixed : blockWithSymbolicIds ν₀ b = b := by
+            apply checking_block_fixed
+            intro s hs
+            rw [hbsy] at hs
+            exact (Finset.notMem_empty s hs).elim
+          have hsmall : BC.Statement.blockRank b <
+              BC.Statement.rank (BC.Statement.match p branches) :=
+            BC.Statement.blockRank_lt_match_branch hget
+          have hbody := hbodies c hcm υs hυ
+          rw [hbeq, ← hbfixed] at hbody
+          obtain ⟨out, hebody, hresult⟩ :=
+            hBlocks b hsmall (Φ := Φ) hinj₀ hn' hagree' himported
+              (by simp only [hbsy, Finset.empty_subset]) rfl hp' ht hty hf₀ hcs₀
+              hsig hw' hi' (.inl (hb'.trans hlayout_a)) hv' (hsaved.trans (hf'.toOn _)) hbody
+              hΦ (Env.TrackedUnexposed.refine_m258B href hP3)
+          have hroot := prepareCheckingMap_prepared hprepared
+          simp only [Finset.image_empty, Finset.union_empty] at hroot
+          have hfinal := SourceResult.recheck himported hroot
+            (hresult.mono (hout c hcm υs hυ))
+          have hst : EvalStmt D Δ (liftContext Γ Ξ σ.applyLft) E n
+              ((BC.Statement.match p branches).subst σ) out := by
+            rcases hshape with ⟨cons, αs', τs', vs, φ, rfl⟩ | ⟨τs', vs, V', rfl⟩
+            · refine evalStmt_match_unhidden (branches := branches.map (BC.Block.subst σ))
+                ?_ hplace ?_ (href.toRaw hD hinv) hebody (simInvariant_variantsValid hi')
+              · simp only [BC.Statement.subst, substCtorBranches_eq_map]
+              · exact BC.PartialMap.getElem?_map_of_getElem? hget
+            · refine .matchVariants (branches := branches.map (BC.Block.subst σ))
+                ?_ hplace ?_ (href.toRaw hD hinv) hebody (simInvariant_variantsValid hi')
+              · simp only [BC.Statement.subst, substCtorBranches_eq_map]
+              · exact BC.PartialMap.getElem?_map_of_getElem? hget
           exact sourceNoPrefix ⟨out, hst,
             hfinal.prepend hf' (.of_carry (fun _ => hk' _ _ fun _ => hL) (fun hP =>
               Env.TrackedUnexposed.refine_m258B href hP)
@@ -782,7 +911,9 @@ private theorem source_statement_step
               | some out' =>
                   have hfinal := SourceResult.recheck himported hroot (hresult₀.lift hlift)
                   refine sourceNoPrefix ⟨out', .loopExit ?_ rfl hleActual hentry
-                    hi₁.core.wellFormedAndLive.allLive hebody hlift,
+                    hi₁.core.wellFormedAndLive.allLive hebody hlift
+                    (Env.VariantsValid.of_hidden hi₁.core.wellFormedAndLive.allLive
+                      hi₁.hiddenWf.2.2.1),
                     hfinal.prepend hf₁ ⟨fun _ hP => ⟨(hk₁.1 _ _).1, (hk₁.1 _ _).2 hP⟩,
                       hk₁.2.1 _, .ofF_m342 hk₁.2.2.1, hk₁.2.2.2 _⟩⟩
                   simp only [BC.Statement.subst]
@@ -837,7 +968,9 @@ private theorem source_statement_step
                                     (SourceResult.of_checkingFamily saved hD ht.closed hinj₀ hρh.1
                                       hCloop hloopResult)
                                   refine sourceNoPrefix ⟨out', .loopContinue ?_ rfl hleActual
-                                    hentry hi₁.core.wellFormedAndLive.allLive hebody heloop,
+                                    hentry hi₁.core.wellFormedAndLive.allLive hebody heloop
+                                    (Env.VariantsValid.of_hidden
+                                      hi₁.core.wellFormedAndLive.allLive hi₁.hiddenWf.2.2.1),
                                     hfinal.prependOn ((hf₁.toOn _).trans hframe.1)
                                       (OutcomeCarry.trans ⟨fun _ hP =>
                                         ⟨(hk₁.1 _ _).1, (hk₁.1 _ _).2 hP⟩,
@@ -845,7 +978,8 @@ private theorem source_statement_step
                                         hframe.2.2)⟩
                                   simp only [BC.Statement.subst]
           | assign he | abort he | nop he | «return» he | «break» he | «continue» he
-          | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | call he | callPtr he =>
+          | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | matchVariants he
+          | call he | callPtr he =>
               cases he
   | call p f αs τs ops =>
       have hsempty : statementSymbolicIds (.call p f αs τs ops) = ∅ :=
@@ -997,7 +1131,8 @@ private theorem source_pending_realization
   · obtain ⟨E', ν', hs, hi', hν', ha, hb, hv', hf, hk⟩ :=
       source_loop_entry S hi hν hv ⟨fun _ h => h, fun _ h => h, fun _ _ h => h⟩ hsub
         (hvalid (Env.SimInvariant.image_allValid hi ν))
-    refine ⟨E', ν', .single (.subtype rfl hs hi'.core.wellFormedAndLive.allLive), hi', hν',
+    refine ⟨E', ν', .single (.subtype rfl hs hi'.core.wellFormedAndLive.allLive
+      (Env.VariantsValid.of_hidden hi'.core.wellFormedAndLive.allLive hi'.hiddenWf.2.2.1)), hi', hν',
       ha, ?_, hv', hf, hk⟩
     rw [hb]
     exact hl

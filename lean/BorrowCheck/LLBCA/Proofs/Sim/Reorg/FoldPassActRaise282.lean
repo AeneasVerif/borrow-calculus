@@ -49,7 +49,7 @@ def Value.arlCount_m282B : Value → Nat
   | .fakeMutLoan _ v | .shrLoan _ _ _ v | .activatedResBorrow _ _ _ _ v
   | .cyclicResLoan _ _ _ _ _ _ _ v | .box v | .bot (some v) _
   | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) => v.arlCount_m282B
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.arlCount_m282B vs
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => Values.arlCount_m282B vs
   | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan .. | .shrBorrow ..
   | .deadShrBorrow _ _ _ none | .resBorrow .. | .cyclicResBorrow .. | .bot none _
   | .fnPtr .. => 0
@@ -113,6 +113,17 @@ theorem Write.arlCount_add_m282B {v nv v' : Value} {P : PathElems} (hw : Write v
       simp only [Value.arlCount_m282B]
       omega
   | @fieldAdt v₀ v_n out₀ υ_f υ' T n cons αs? τs υs ηs ζ φ f projs Pi hv hf hP hout _ ih =>
+      intro old hr
+      subst hv hP hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt] at hc
+      rw [hf] at hc
+      cases hc
+      have := ih hrc
+      have hs := Values.arlCount_set_m282B (x := υ') hf
+      simp only [Value.arlCount_m282B]
+      omega
+  | @fieldVariants v₀ v_n out₀ υ_f υ' T n τs υs V f projs Pi hv hf hP hout _ ih =>
       intro old hr
       subst hv hP hout
       obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr

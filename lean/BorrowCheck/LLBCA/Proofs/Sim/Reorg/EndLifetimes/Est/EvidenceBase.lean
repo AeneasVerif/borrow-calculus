@@ -358,6 +358,18 @@ theorem Value.hardCount_pos_ready_read
         exact ⟨.field i :: Q, r,
           .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr,
           hh, hf⟩
+    | variants T n τs vs V =>
+        simp only [Value.hardCountIn_variants] at hpos
+        obtain ⟨i, hi, hcomponent⟩ :=
+          Values.hardCount_pos hpos
+        obtain ⟨Q, r, hr, hh, hf⟩ :=
+          ih (sizeOf vs[i]) (by
+            have hlt := Values.getElem_sizeOf_lt vs i hi
+            simp at hsize
+            omega) hcomponent rfl
+        exact ⟨.field i :: Q, r,
+          .fieldVariants rfl (List.getElem?_eq_getElem hi) rfl hr,
+          hh, hf⟩
 
 theorem Env.hardCount_pos_ready_read
     {Ξ : BC.LftCtx} {Ω : Env}
@@ -641,7 +653,7 @@ theorem Forgettable.tuple_get {Δ : TyVarCtx}
   | deadShrBorrow htarget => cases htarget
   | box htarget hinner => cases htarget
   | bot htarget => cases htarget
-  | adt =>
+  | adt | variants =>
       simp only [reduceCtorEq] at *
 
 theorem Forgettable.adt_get {Δ : TyVarCtx}
@@ -664,6 +676,40 @@ theorem Forgettable.adt_get {Δ : TyVarCtx}
       subst_vars
       simp only [Option.toList_none, List.flatMap_nil, BC.LftCtx.extend_nil_nil] at hfields
       exact hfields i hi
+  | var htarget hconstraint => cases htarget
+  | tuple htarget hcomponents => cases htarget
+  | lit htarget => cases htarget
+  | mutBorrow htarget hsub hinner => cases htarget
+  | deadMutBorrow htarget hinner => cases htarget
+  | mutLoan htarget hinner => cases htarget
+  | cyclicMutLoan htarget hinner => cases htarget
+  | cyclicMutBorrow htarget hsub => cases htarget
+  | pinnedMutBorrow htarget hsub hforg => cases htarget
+  | virtualMutLoan htarget houter hinner => cases htarget
+  | fakeMutLoan htarget hallow hinner => cases htarget
+  | shrLoan htarget hallow hinner => cases htarget
+  | shrBorrow htarget => cases htarget
+  | deadShrBorrow htarget => cases htarget
+  | box htarget hinner => cases htarget
+  | bot htarget => cases htarget
+  | variants htarget => cases htarget
+
+theorem Forgettable.variants_get {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}
+    {T : String} {n : Nat} {τs : List BC.Ty} {values : List Value}
+    {V : List (Option (List BC.Ty))}
+    (h : Forgettable D Δ Γ Α inside (.variants T n τs values V))
+    (i : Nat) (hi : i < values.length) :
+    Forgettable D Δ Γ Α inside values[i] := by
+  cases h with
+  | ifThenElse hv => cases hv
+  | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
+  | cyclicResLoan hv | cyclicResBorrow hv | fnPtr hv => cases hv
+  | variants htarget hfields _ =>
+      injection htarget
+      subst_vars
+      exact hfields i hi
+  | adt htarget => cases htarget
   | var htarget hconstraint => cases htarget
   | tuple htarget hcomponents => cases htarget
   | lit htarget => cases htarget
@@ -800,6 +846,10 @@ def BCValueChildSources
   | .cons _ _ _ υs =>
       ∀ k (hk : k < υs.length),
         BCValueEndableSource D Δ Γ Γv Alpha υs[k]
+  /- A set of variants exposes the fields of each of its variants, as `cons`. -/
+  | .variants _ _ V =>
+      ∀ n υs, BC.Variants.lookup V n = some υs → ∀ k (hk : k < υs.length),
+        BCValueEndableSource D Δ Γ Γv Alpha υs[k]
   | .bot _ => True
   | .fnPtr _ _ _ _ => True
 
@@ -871,6 +921,11 @@ theorem BCValueChildSources_of_forgettable {Δ : TyVarCtx}
       simp only [BC.ForgetHead] at hH
       intro k hk
       exact BCValueEndableSource_of_forgettable (hH _ (List.getElem_mem hk))
+  | variants _ _ _ =>
+      simp only [BC.ForgetHead] at hH
+      intro n υs hlk k hk
+      exact BCValueEndableSource_of_forgettable
+        (hH υs (BC.Variants.lookup_mem hlk) _ (List.getElem_mem hk))
   | bot _ => trivial
   | fnPtr _ _ _ _ => trivial
 
@@ -967,6 +1022,12 @@ theorem endable_live_childSources {Δ : TyVarCtx}
       rw [BC.Ty.ValidLifetimes_cons] at hlive
       intro k hk
       exact Or.inl ⟨∅, _, .reflOld rfl, h k hk, hlive _ (List.getElem_mem hk)⟩
+  | variants hv h =>
+      subst hv
+      rw [BC.Ty.ValidLifetimes_variants] at hlive
+      intro n υs hlk k hk
+      exact Or.inl ⟨∅, _, .reflOld rfl, h n υs hlk k hk,
+        hlive υs (BC.Variants.lookup_mem hlk) _ (List.getElem_mem hk)⟩
   | adtPending hv _ _ hf =>
       subst hv
       intro hlc
@@ -1150,6 +1211,20 @@ theorem instForgettable_childSources {Δ : TyVarCtx}
       rw [List.getElem_map]
       have hmem := List.getElem_mem hk'
       exact src (hH _ hmem) (hwfs _ hmem) (hval _ hmem) (hne.2 _ hmem)
+  | variants _ _ V =>
+      simp only [BC.ForgetHead] at hH
+      have hwfs := (BC.Ty.WellFormed.variants_inv hwf).2
+      rw [BC.Ty.ValidLifetimes_variants] at hval
+      simp only [BC.Ty.noEmptyLifetime] at hne
+      rw [BC.Ty.substDecl_variants]
+      intro n υs hlk k hk
+      obtain ⟨υs₀, hlk₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hlk
+      have hk' : k < υs₀.length := by simpa only [List.length_map] using hk
+      rw [List.getElem_map]
+      have hmem₀ := BC.Variants.lookup_mem hlk₀
+      have hmem := List.getElem_mem hk'
+      exact src (hH _ hmem₀ _ hmem) (hwfs n υs₀ hlk₀ k hk') (hval _ hmem₀ _ hmem)
+        (hne.2 _ hmem₀ _ hmem)
   | adt U βs As =>
       simp only [BC.ForgetHead] at hH
       obtain ⟨⟨U_d, hdU, hlenβ, hlenA⟩, -, hβcl⟩ := BC.Ty.WellFormed.adt_iff.mp hwf
@@ -1221,7 +1296,7 @@ theorem BCValueDeepSources.childSources {Δ : TyVarCtx}
   | .shrLoan _ _ => exact h.1
   | .resLoan .. => exact h.1
   | .lit _ | .symbolic .. | .ifThenElse .. | .var _ | .tuple _ | .mutBorrow .. | .shrBorrow ..
-  | .box _ | .adt .. | .cons .. | .bot _ | .resBorrow .. | .fnPtr .. => exact h
+  | .box _ | .adt .. | .cons .. | .variants .. | .bot _ | .resBorrow .. | .fnPtr .. => exact h
 
 /-- A loan payload is below the loan, so anything the loan is below, the payload
     is below too. -/
@@ -1302,7 +1377,7 @@ theorem endable_live_deepSources {Δ : TyVarCtx}
           hlive_u.2⟩
   | lit _ | symbolic _ _ | ifThenElse _ _ _ _ _
   | var _ | tuple _ _ | mutBorrow _ _ _ _ _ | shrBorrow _ _ _
-  | box _ _ | adt _ _ _ _ | cons _ _ _ _ _ _ | bot _ _ | fnPtr _ =>
+  | box _ _ | adt _ _ _ _ | cons _ _ _ _ _ _ | variants _ _ _ _ _ | bot _ _ | fnPtr _ =>
       intro hwf hend hlive
       exact endable_live_childSources hD hwf hend hlive
 
@@ -1358,7 +1433,7 @@ theorem instForgettable_deepSources {Δ : TyVarCtx}
       exact ⟨hchild, ih hH.2.1 hwf.1 hval.2 hne.2⟩
   | resBorrow _ _ _ _ _ _ | lit _ | symbolic _ _ | ifThenElse _ _ _ _ _
   | tuple _ _ | mutBorrow _ _ _ _ _ | shrBorrow _ _ _
-  | box _ _ | adt _ _ _ _ | cons _ _ _ _ _ _ | bot _ _ | fnPtr _ =>
+  | box _ _ | adt _ _ _ _ | cons _ _ _ _ _ _ | variants _ _ _ _ _ | bot _ _ | fnPtr _ =>
       intro Α_d inside hforget hwf hval hne
       have hchild := instForgettable_childSources hD hsh hargs hforget hwf hval hne
       simp only [BC.Ty.substDecl] at hchild ⊢
@@ -1440,7 +1515,7 @@ theorem BCValueDeepSources_of_forgettable {Δ : TyVarCtx}
         ih (BC.Ty.WellFormedL.shrLoan_iff.mp hwf) (by lcv_close) hinner⟩
   | lit _ | symbolic _ _ | ifThenElse _ _ _ _ _
   | var _ | tuple _ _ | mutBorrow _ _ _ _ _ | shrBorrow _ _ _
-  | box _ _ | adt _ _ _ _ | cons _ _ _ _ _ _ | bot _ _ | fnPtr _ =>
+  | box _ _ | adt _ _ _ _ | cons _ _ _ _ _ _ | variants _ _ _ _ _ | bot _ _ | fnPtr _ =>
       intro Α inside hwf hlc hforget
       exact BCValueChildSources_of_forgettable hD hwf hlc hforget
 
@@ -1481,7 +1556,8 @@ theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
     ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant hsub rfl
+    ?adtStructAdt ?fnPtr ?variants ?consVariants ?variantsAdt ?adtVariants ?variantsStruct
+    ?variantsCons ?covariant ?contravariant ?invariant hsub rfl
   case refl =>
       intro Γ₀ Α₀ v₀ τ he hctx hval hes hds hwf hlS
       subst he
@@ -1794,6 +1870,85 @@ theorem BCValueDeepSources_of_subtypeTF {Δ : TyVarCtx}
           (hcs (adt_closed_of_compat hD hlenτ hcompat hlS.2) T_d hdB 0 hex k hk')
       · rw [fieldTypes_eq_nil (by omega)] at hk
         exact absurd hk (by simp)
+  case variants =>
+      intro Γ₀ Α₀ source target T τs τs' V V' hsource htarget hsub hpres hlens hcomponents
+        ihComponents hctx hval hes hds hwfS hlS
+      subst_vars
+      have hcs := hds.childSources
+      simp only [BCValueChildSources] at hcs
+      intro n υs hlk k hk
+      obtain ⟨υs', hlk'⟩ := Option.ne_none_iff_exists'.mp
+        (hpres n (by simp only [hlk, ne_eq, reduceCtorEq, not_false_eq_true]))
+      have hk' : k < υs'.length := by rw [← hlens n υs υs' ⟨hlk, hlk'⟩]; exact hk
+      exact BCValueEndableSource_mono
+        (hcomponents n υs υs' ⟨hlk, hlk'⟩ k hk hk').toSubtype (hcs n υs' hlk' k hk')
+  case consVariants =>
+      intro Γ₀ Α₀ source target T n τs τs' υs υs' V' hsource htarget hsub hlk hlenυ hcomponents
+        ihComponents hctx hval hes hds hwfS hlS
+      subst_vars
+      have hcs := hds.childSources
+      simp only [BCValueChildSources] at hcs
+      intro k hk
+      exact BCValueEndableSource_mono
+        (hcomponents k hk).toSubtype (hcs n υs' hlk k (by omega))
+  case variantsAdt =>
+      intro Γ₀ Α₀ source target T T_d αs' τs τs' V hsource htarget hsub hdB hex hlens
+        hcomponents ihComponents hctx hval hes hds hwfS hlS
+      subst_vars
+      have hcs := hds.childSources
+      simp only [BCValueChildSources, List.map_map, Function.comp_def, BC.LftVar.toFree?_ofOpt,
+        List.map_id'] at hcs
+      intro n υs hlk k hk
+      have hk' : k < (T_d.fieldTypes n αs' τs').length := by rw [← hlens n υs hlk]; exact hk
+      exact BCValueEndableSource_mono (hcomponents n υs hlk k hk hk').toSubtype
+        (hcs ((hsub.closed_iff hD).mp hlS) T_d hdB n (hex n υs hlk) k hk')
+  case adtVariants =>
+      intro Γ₀ Α₀ source target T T_d αs τs τs' υs' V' hsource htarget hsub hdB hone hex hlk hlen
+        hcomponents ihComponents hctx hval hes hds hwfS hlS
+      subst_vars
+      have hcs := hds.childSources
+      simp only [BCValueChildSources] at hcs
+      rintro - T_dg hdg n - k hk
+      obtain rfl := hdB.unique hdg
+      simp only [List.map_map, Function.comp_def, BC.LftVar.toFree?_ofOpt, List.map_id'] at hk ⊢
+      by_cases hn0 : n = 0
+      · subst hn0
+        exact BCValueEndableSource_mono
+          (hcomponents k hk).toSubtype (hcs 0 υs' hlk k (by omega))
+      · rw [fieldTypes_eq_nil (by omega)] at hk
+        exact absurd hk (by simp)
+  case variantsStruct =>
+      intro Γ₀ Α₀ source target T T_d τs τs' υs' V hsource htarget hsub hdB hone hex hlens
+        hcomponents ihComponents hctx hval hes hds hwfS hlS
+      subst_vars
+      have hcs := hds.childSources
+      simp only [BCValueChildSources] at hcs
+      obtain ⟨-, ⟨T_d', hd', -, hlenV, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hwfS
+      obtain rfl := hdB.unique hd'
+      intro n ws hlk k hk
+      have hn : n < V.length := by
+        by_contra hge
+        simp only [BC.Variants.lookup, List.getElem?_eq_none (Nat.le_of_not_lt hge),
+          Option.join_none, reduceCtorEq] at hlk
+      have hn0 : n = 0 := by omega
+      subst hn0
+      have hk' : k < υs'.length := by rw [← hlens ws hlk]; exact hk
+      exact BCValueEndableSource_mono
+        (hcomponents ws hlk k hk hk').toSubtype (hcs k hk')
+  case variantsCons =>
+      intro Γ₀ Α₀ source target T n τs τs' υs' V hsource htarget hsub hnone hlens hcomponents
+        ihComponents hctx hval hes hds hwfS hlS
+      subst_vars
+      have hcs := hds.childSources
+      simp only [BCValueChildSources] at hcs
+      intro m ws hlk k hk
+      have hmn : m = n := by
+        by_contra hne
+        simp only [hnone m hne, reduceCtorEq] at hlk
+      subst hmn
+      have hk' : k < υs'.length := by rw [← hlens ws hlk]; exact hk
+      exact BCValueEndableSource_mono
+        (hcomponents ws hlk k hk hk').toSubtype (hcs k hk')
   case covariant | contravariant | invariant => intros; trivial
 
 theorem BCValueEndableSource_childSources {Δ : TyVarCtx}
@@ -1911,7 +2066,7 @@ theorem endable_live_deadBorrow {Δ : TyVarCtx}
         (BC.Ty.Endable_shrLoan.mp hend)
         hlive_u.2
   | lit _ | symbolic _ _ | ifThenElse _ _ _ _ _ | var _ | tuple _ _ | shrBorrow _ _ _ | box _ _
-  | adt _ _ _ _ | cons _ _ _ _ _ _ | bot _ _ | fnPtr _ =>
+  | adt _ _ _ _ | cons _ _ _ _ _ _ | variants _ _ _ _ _ | bot _ _ | fnPtr _ =>
       intro _ _ _ _
       trivial
 
@@ -1951,7 +2106,7 @@ theorem BCValueDeadBorrow_of_forgettable {Δ : TyVarCtx}
       exact ih (BC.Ty.WellFormedL.shrLoan_iff.mp hw) (by lcv_close)
         (BC.Forgettable.shrLoan_inv' hD hw hlc hforget).1
   | lit _ | symbolic _ _ | ifThenElse _ _ _ _ _ | var _ | tuple _ _ | shrBorrow _ _ _ | box _ _
-  | adt _ _ _ _ | cons _ _ _ _ _ _ | bot _ _ | fnPtr _ =>
+  | adt _ _ _ _ | cons _ _ _ _ _ _ | variants _ _ _ _ _ | bot _ _ | fnPtr _ =>
       intro _ _ _ _ _
       trivial
 
@@ -1984,13 +2139,15 @@ theorem BCValueDeadBorrow_of_subtypeTF {Δ : TyVarCtx}
     ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant hsub rfl hsourceWf hsourceL
+    ?adtStructAdt ?fnPtr ?variants ?consVariants ?variantsAdt ?adtVariants ?variantsStruct
+    ?variantsCons ?covariant ?contravariant ?invariant hsub rfl hsourceWf hsourceL
   case refl =>
       intro Γ₀ Α₀ v₀ τ he _ _ _ hd
       subst he
       exact hd
   case literalValue | symbolicElim | symbolicSubtype | symbolicLeft | shrBorrow | fnPtr
-    | ifThenElse | box | tuple | adt | cons | consAdt | adtStruct | adtStructAdt =>
+    | ifThenElse | box | tuple | adt | variants | cons | consAdt | adtStruct | adtStructAdt
+    | consVariants | variantsAdt | adtVariants | variantsStruct | variantsCons =>
       intros
       subst_vars
       trivial
@@ -2177,7 +2334,7 @@ theorem instForgettable_deadBorrow {Δ : TyVarCtx}
       simp only [BC.Ty.substDecl, BCValueDeadBorrow]
       exact ih hH.2.1 hwf.1 hval.2 hne.2
   | lit _ | symbolic _ _ | ifThenElse _ _ _ _ _ | tuple _ _ | shrBorrow _ _ _ | box _ _
-  | adt _ _ _ _ | cons _ _ _ _ _ _ | bot _ _ | fnPtr _ =>
+  | adt _ _ _ _ | cons _ _ _ _ _ _ | variants _ _ _ _ _ | bot _ _ | fnPtr _ =>
       intro Α_d inside _ _ _ _
       simp only [BC.Ty.substDecl, BCValueDeadBorrow]
 

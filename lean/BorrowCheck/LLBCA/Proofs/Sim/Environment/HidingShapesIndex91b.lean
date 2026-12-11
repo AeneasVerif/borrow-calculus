@@ -129,6 +129,21 @@ theorem forgetReplayWF_of_adt_m91D {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFor
         LftVar.monadLift_eq_ofOpt]) (.mutBorrow rfl hh.1.1 hh.1.2.change_alpha_inside)
         (.mutLoan rfl (ih f (by simp only [Ty.resLoan.sizeOf_spec]; omega) Α Α' hwf hh.2.2.1 hI
           hU.inv_resLoan.2) (Or.inr hh.2.1))
+  | variants T τs V =>
+      obtain ⟨-, ⟨T_d, hd, hlenτ, hlenV, hlens, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw.toL
+      have hwυ := (Ty.WellFormed.variants_inv hw).2
+      have hUs := hU.inv_variants
+      simp only [ForgetHead] at hh
+      refine .variants rfl hd hlenτ hlenV.symm (fun m υs h => (hlens m υs h).symm)
+        fun m υs h k hk => ?_
+      have hm := Variants.lookup_mem h
+      have hmk := List.getElem_mem hk
+      have h1 := List.sizeOf_lt_of_mem hmk
+      have h2 := List.sizeOf_lt_of_mem hm
+      exact ih υs[k] (by
+          simp only [Ty.variants.sizeOf_spec, Option.some.sizeOf_spec] at h2 ⊢
+          omega)
+        Α Α' (hwυ m υs h k hk) (hh υs hm _ hmk) hI (hUs υs hm _ hmk)
   | ifThenElse s τ₀ τ₁ =>
       obtain ⟨-, hw₀, hw₁⟩ := Ty.WellFormed.ifThenElse_iff.mp hw
       obtain ⟨hU₀, hU₁⟩ := hU.inv_ifThenElse
@@ -217,7 +232,8 @@ theorem SubtypeTF.replayWF_m91D {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
     ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h
+    ?adtStructAdt ?fnPtr ?variants ?consVariants ?variantsAdt ?adtVariants ?variantsStruct
+    ?variantsCons ?covariant ?contravariant ?invariant h
   case refl => intro _ _ _ _ he₀ _ _ _ _ _; exact .refl he₀
   case literalValue =>
       intro _ _ _ _ _ h₀ h₁ _ _ _ _ _
@@ -372,6 +388,46 @@ theorem SubtypeTF.replayWF_m91D {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
   case fnPtr =>
       intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ h _ _ _ _ _
       exact .fnPtr he₀ he₁ h
+  case variants =>
+      intro Γ _ _ _ _ _ _ _ _ he₀ he₁ hsub hincl hlen _ ih B Α' hI hU hw
+      have hUs := (he₀ ▸ hU).inv_variants
+      have hwυ := (Ty.WellFormed.variants_inv (he₀ ▸ hw)).2
+      exact .variants he₀ he₁ (hS Γ B _ Α' _ _ hw hsub hI hU) hincl hlen
+        (fun n υs υs' h k hk hk' => ih n υs υs' h k hk hk' B Α' hI
+          (hUs υs (Variants.lookup_mem h.1) _ (List.getElem_mem hk)) (hwυ n υs h.1 k hk))
+  case consVariants =>
+      intro Γ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hsub hlk hlenυ _ ih B Α' hI hU hw
+      have hUs := (he₀ ▸ hU).inv_cons
+      obtain ⟨-, -, hwυ⟩ := Ty.WellFormed.cons_iff.mp (he₀ ▸ hw)
+      exact .consVariants he₀ he₁ (hS Γ B _ Α' _ _ hw hsub hI hU) hlk hlenυ
+        (fun k hk => ih k hk B Α' hI (hUs _ (List.getElem_mem hk)) (hwυ _ (List.getElem_mem hk)))
+  case variantsAdt =>
+      intro Γ _ _ _ _ _ _ _ _ _ he₀ he₁ hsub hd hex hlen _ ih B Α' hI hU hw
+      have hUs := (he₀ ▸ hU).inv_variants
+      have hwυ := (Ty.WellFormed.variants_inv (he₀ ▸ hw)).2
+      exact .variantsAdt he₀ he₁ (hS Γ B _ Α' _ _ hw hsub hI hU) hd hex hlen
+        (fun n υs h k hk hk' => ih n υs h k hk hk' B Α' hI
+          (hUs υs (Variants.lookup_mem h) _ (List.getElem_mem hk)) (hwυ n υs h k hk))
+  case adtVariants =>
+      intro Γ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hsub hd hone hex hlk hlen _ ih B Α' hI hU hw
+      have hUf := (he₀ ▸ hU).inv_adtFields hd
+      have hwF := TypeDecl.fieldTypes_wellFormed (n := 0) hD hd (he₀ ▸ hw)
+      exact .adtVariants he₀ he₁ (hS Γ B _ Α' _ _ hw hsub hI hU) hd hone hex hlk hlen
+        (fun k hk => ih k hk B Α' hI (hUf k hk) (hwF k hk))
+  case variantsStruct =>
+      intro Γ _ _ _ _ _ _ _ _ _ he₀ he₁ hsub hd hone hex hlen _ ih B Α' hI hU hw
+      have hUs := (he₀ ▸ hU).inv_variants
+      have hwυ := (Ty.WellFormed.variants_inv (he₀ ▸ hw)).2
+      exact .variantsStruct he₀ he₁ (hS Γ B _ Α' _ _ hw hsub hI hU) hd hone hex hlen
+        (fun ws h k hk hk' => ih ws h k hk hk' B Α' hI
+          (hUs ws (Variants.lookup_mem h) _ (List.getElem_mem hk)) (hwυ 0 ws h k hk))
+  case variantsCons =>
+      intro Γ _ _ _ _ _ _ _ _ _ he₀ he₁ hsub hnone hlen _ ih B Α' hI hU hw
+      have hUs := (he₀ ▸ hU).inv_variants
+      have hwυ := (Ty.WellFormed.variants_inv (he₀ ▸ hw)).2
+      exact .variantsCons he₀ he₁ (hS Γ B _ Α' _ _ hw hsub hI hU) hnone hlen
+        (fun ws h k hk hk' => ih ws h k hk hk' B Α' hI
+          (hUs ws (Variants.lookup_mem h) _ (List.getElem_mem hk)) (hwυ _ ws h k hk))
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial

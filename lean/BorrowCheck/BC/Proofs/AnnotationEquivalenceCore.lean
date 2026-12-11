@@ -41,6 +41,18 @@ def Ty.eraseAllLfts : Ty → Ty
   | .fnPtr n _ τs τ => .fnPtr n [] (τs.map Ty.eraseAllLfts) τ.eraseAllLfts
   | .symbolic s l => .symbolic s l
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s τ₀.eraseAllLfts τ₁.eraseAllLfts
+  | .variants T τs V =>
+      .variants T (τs.map Ty.eraseAllLfts) (V.map fun υs? => match _ : υs? with
+        | none => none
+        | some υs => some (υs.map Ty.eraseAllLfts))
+
+theorem Ty.eraseAllLfts_variants (T : String) (τs : List Ty) (V : List (Option (List Ty))) :
+    (Ty.variants T τs V).eraseAllLfts =
+      .variants T (τs.map Ty.eraseAllLfts) (V.map (Option.map (List.map Ty.eraseAllLfts))) := by
+  simp only [Ty.eraseAllLfts, Ty.variants.injEq, true_and]
+  congr 1
+  funext υs?
+  cases υs? <;> rfl
 
 /-- Erasing every lifetime keeps the shape. -/
 theorem Ty.shape_eraseAllLfts (τ : Ty) : τ.eraseAllLfts.shape = τ.shape := by
@@ -67,6 +79,9 @@ theorem Ty.shape_eraseAllLfts (τ : Ty) : τ.eraseAllLfts.shape = τ.shape := by
       simp only [Ty.eraseAllLfts, Ty.shape, List.map_map, Function.comp_def,
         List.map_congr_left ihv, ih]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Ty.eraseAllLfts, Ty.shape, ih₀]
+  | variants T τs V ihτ _ =>
+      rw [Ty.eraseAllLfts_variants]
+      simp only [Ty.shape, List.map_map, Function.comp_def, List.map_congr_left ihτ]
 
 /-- Erasing every lifetime forgets an opening. -/
 theorem Ty.eraseAllLfts_openLft (a : List (Option Lifetime)) (τ : Ty) :
@@ -100,6 +115,14 @@ theorem Ty.eraseAllLfts_openLft (a : List (Option Lifetime)) (τ : Ty) :
       intro k; simp only [Ty.open, Ty.eraseAllLfts, hlist vs ihv (k + 1), ih (k + 1)]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro k; simp only [Ty.open, Ty.eraseAllLfts, ih₀ k, ih₁ k]
+  | variants T τs V ihτ ihV =>
+      intro k
+      rw [Ty.open_variants, Ty.eraseAllLfts_variants, Ty.eraseAllLfts_variants, hlist τs ihτ k,
+        Variants.map_optMap_map]
+      congr 1
+      exact Variants.map_optMap_congr fun υs hυs => by
+        rw [← List.map_map]
+        exact hlist υs (ihV υs hυs) k
 
 @[simp] theorem Ty.eraseAllLfts_openBody (a : List (Option Lifetime)) (τ : Ty) :
     (τ.open a).eraseAllLfts = τ.eraseAllLfts :=
@@ -138,6 +161,14 @@ theorem Ty.eraseAllLfts_closeLft (βs : List Lifetime) (τ : Ty) :
       intro k; simp only [Ty.close, Ty.eraseAllLfts, hlist vs ihv (k + 1), ih (k + 1)]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro k; simp only [Ty.close, Ty.eraseAllLfts, ih₀ k, ih₁ k]
+  | variants T τs V ihτ ihV =>
+      intro k
+      rw [Ty.close_variants, Ty.eraseAllLfts_variants, Ty.eraseAllLfts_variants, hlist τs ihτ k,
+        Variants.map_optMap_map]
+      congr 1
+      exact Variants.map_optMap_congr fun υs hυs => by
+        rw [← List.map_map]
+        exact hlist υs (ihV υs hυs) k
 
 /-- Erasing every lifetime forgets a shift. -/
 theorem Ty.eraseAllLfts_shiftLft (τ : Ty) :
@@ -172,6 +203,14 @@ theorem Ty.eraseAllLfts_shiftLft (τ : Ty) :
       intro c; simp only [Ty.shiftLft, Ty.eraseAllLfts, hlist vs ihv (c + 1), ih (c + 1)]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro c; simp only [Ty.shiftLft, Ty.eraseAllLfts, ih₀ c, ih₁ c]
+  | variants T τs V ihτ ihV =>
+      intro c
+      rw [Ty.shiftLft_variants, Ty.eraseAllLfts_variants, Ty.eraseAllLfts_variants, hlist τs ihτ c,
+        Variants.map_optMap_map]
+      congr 1
+      exact Variants.map_optMap_congr fun υs hυs => by
+        rw [← List.map_map]
+        exact hlist υs (ihV υs hυs) c
 
 /-- Erasing every lifetime forgets a map of the free lifetimes. -/
 theorem Ty.eraseAllLfts_mapOptLifetimes (g : Option Lifetime → Option Lifetime)
@@ -205,6 +244,13 @@ theorem Ty.eraseAllLfts_mapOptLifetimes (g : Option Lifetime → Option Lifetime
       simp only [Ty.mapOptLifetimes, Ty.eraseAllLfts, hlist vs ihv, ih]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.mapOptLifetimes, Ty.eraseAllLfts, ih₀, ih₁]
+  | variants T τs V ihτ ihV =>
+      rw [Ty.mapOptLifetimes_variants, Ty.eraseAllLfts_variants, Ty.eraseAllLfts_variants,
+        hlist τs ihτ, Variants.map_optMap_map]
+      congr 1
+      exact Variants.map_optMap_congr fun υs hυs => by
+        rw [← List.map_map]
+        exact hlist υs (ihV υs hυs)
 
 /-- Erasing every lifetime forgets a renaming. -/
 theorem Ty.eraseAllLfts_substLifetimes (ρ : Lifetime → Lifetime) (τ : Ty) :
@@ -286,6 +332,15 @@ theorem Ty.eraseAllLfts_substDecl_congr (T_d : TypeDecl) (τ : Ty) :
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro αs αs' τs τs' h
       simp only [Ty.substDecl, Ty.eraseAllLfts, ih₀ αs αs' τs τs' h, ih₁ αs αs' τs τs' h]
+  | variants T τs₀ V ihτ ihV =>
+      intro αs αs' τs τs' h
+      rw [Ty.substDecl_variants, Ty.substDecl_variants, Ty.eraseAllLfts_variants,
+        Ty.eraseAllLfts_variants, hlist τs₀ ihτ αs αs' τs τs' h, Variants.map_optMap_map,
+        Variants.map_optMap_map]
+      congr 1
+      exact Variants.map_optMap_congr fun υs hυs => by
+        rw [← List.map_map, ← List.map_map]
+        exact hlist υs (ihV υs hυs) αs αs' τs τs' h
 
 /-- The erasure of the layout annotations of a declaration instantiation only depends on
     the erasures of the type arguments. -/
@@ -359,6 +414,14 @@ theorem Ty.eraseLayout_substDecl_congr (T_d : TypeDecl) (τ : Ty) :
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro αs τs τs' h
       simp only [Ty.substDecl, Ty.eraseLayout, ih₀ αs τs τs' h, ih₁ αs τs τs' h]
+  | variants T τs₀ V _ ihV =>
+      intro αs τs τs' h
+      rw [Ty.substDecl_variants, Ty.substDecl_variants, Ty.eraseLayout_variants,
+        Ty.eraseLayout_variants, Variants.map_optMap_map, Variants.map_optMap_map]
+      congr 1
+      exact Variants.map_optMap_congr fun υs hυs => by
+        rw [← List.map_map, ← List.map_map]
+        exact hlist υs (ihV υs hυs) αs τs τs' h
 
 /-- Two lists with the same images have the same images elementwise. -/
 private theorem map_eq_getElem {f : Ty → Ty} {xs ys : List Ty}
@@ -503,6 +566,45 @@ private theorem layoutEquivalent_of_erase_aux {D : DeclCtx} (hD : D.WellFormed)
         obtain ⟨-, hw₀, hw₁⟩ := Ty.WellFormedLayout.ifThenElse_iff.mp hw
         exact .ifThenElse rfl rfl (ih _ _ (by omega) hv₀ hw₀ h₀ ha.1)
           (ih _ _ (by omega) hv₁ hw₁ h₁ ha.2)
+    | variants T τs V =>
+        obtain ⟨τs', V', rfl, hes⟩ := Ty.eraseLayout_eq_variants he
+        rw [Ty.eraseAllLfts_variants, Ty.eraseAllLfts_variants, Ty.variants.injEq] at ha
+        obtain ⟨-, haτ, haV⟩ := ha
+        simp only [Ty.nodes] at hN
+        obtain ⟨hvτ, -, hvυ⟩ := Ty.WellFormedLayout.variants_iff.mp hv
+        obtain ⟨hwτ, -, hwυ⟩ := Ty.WellFormedLayout.variants_iff.mp hw
+        have hlenτ : τs'.length = τs.length := by simpa using congrArg List.length haτ
+        have hlenV : V'.length = V.length := by simpa using congrArg List.length hes
+        have hpair : ∀ n υs υs', Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+            υs'.map Ty.eraseLayout = υs.map Ty.eraseLayout ∧
+              υs'.map Ty.eraseAllLfts = υs.map Ty.eraseAllLfts := by
+          intro n υs υs' h h'
+          obtain ⟨w₁, hw₁, he₁⟩ := Variants.lookup_of_map_optMap_eq hes h
+          obtain ⟨w₂, hw₂, he₂⟩ := Variants.lookup_of_map_optMap_eq haV h
+          rw [h'] at hw₁ hw₂
+          cases hw₁
+          cases hw₂
+          exact ⟨he₁, he₂⟩
+        refine .variants rfl rfl hlenτ.symm (fun i hi => compat_of_eraseAllLfts
+            (hvτ _ (List.getElem_mem hi)) (hwτ _ (List.getElem_mem _))
+            (map_eq_getElem haτ i _ hi).symm) hlenV.symm (fun n => ?_)
+          (fun n υs υs' h h' => (List.length_eq_of_map_eraseLayout (hpair n υs υs' h h').1).symm)
+          (fun n υs υs' h h' k hk hk' => ih _ _ (hlt hk (by
+              have := Variants.nodes_le_of_mem (Variants.lookup_mem h)
+              omega))
+            (hvυ υs (Variants.lookup_mem h) _ (List.getElem_mem hk))
+            (hwυ υs' (Variants.lookup_mem h') _ (List.getElem_mem hk'))
+            (map_eq_getElem (hpair n υs υs' h h').1 k hk' hk)
+            (map_eq_getElem (hpair n υs υs' h h').2 k hk' hk))
+        have := congrArg (fun W => Variants.lookup W n) hes
+        simp only [Variants.lookup_map_optMap] at this
+        constructor
+        · intro h
+          rw [h, Option.map_none] at this
+          exact Option.map_eq_none_iff.mp this
+        · intro h
+          rw [h, Option.map_none] at this
+          exact Option.map_eq_none_iff.mp this.symm
 
 /-- **Values differing only in the lifetimes of their layout annotations are layout
     equivalent**: well-formed values with the same erasure of their layout annotations
@@ -556,6 +658,15 @@ theorem Ty.eraseLayout_substDecl_eraseLayout (T_d : TypeDecl) (τ : Ty) :
       simp only [Ty.eraseLayout, Ty.substDecl, hlist vs ihv, ih]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro αs τs; simp only [Ty.eraseLayout, Ty.substDecl, ih₀ αs τs, ih₁ αs τs]
+  | variants T τs₀ V _ ihV =>
+      intro αs τs
+      simp only [Ty.eraseLayout_variants, Ty.substDecl_variants, List.map_nil,
+        Variants.map_optMap_map]
+      congr 1
+      exact Variants.map_optMap_congr fun υs hυs => by
+        have := hlist υs (ihV υs hυs) αs τs
+        simp only [List.map_map] at this ⊢
+        exact this
 
 /-- Erasing the layout annotations commutes with a map of the free lifetimes. -/
 theorem Ty.eraseLayout_mapOptLifetimes (g : Option Lifetime → Option Lifetime) (τ : Ty) :
@@ -587,6 +698,14 @@ theorem Ty.eraseLayout_mapOptLifetimes (g : Option Lifetime → Option Lifetime)
   | fnPtr n C vs τ ihv ih => simp only [Ty.mapOptLifetimes, Ty.eraseLayout, hlist vs ihv, ih]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.mapOptLifetimes, Ty.eraseLayout, ih₀, ih₁]
+  | variants T τs V _ ihV =>
+      simp only [Ty.mapOptLifetimes_variants, Ty.eraseLayout_variants, List.map_nil,
+        Variants.map_optMap_map]
+      congr 1
+      exact Variants.map_optMap_congr fun υs hυs => by
+        have := hlist υs (ihV υs hυs)
+        simp only [List.map_map] at this ⊢
+        exact this
 
 /-- Erasing the layout annotations introduces no `∅`. -/
 theorem Ty.noEmptyLifetime_eraseLayout (τ : Ty) (h : τ.noEmptyLifetime) :
@@ -651,6 +770,14 @@ theorem Ty.noEmptyLifetime_eraseLayout (τ : Ty) (h : τ.noEmptyLifetime) :
       simp only [Ty.noEmptyLifetime] at h
       simp only [Ty.eraseLayout, Ty.noEmptyLifetime]
       exact ⟨ih₀ h.1, ih₁ h.2⟩
+  | variants T τs V _ ihV =>
+      simp only [Ty.noEmptyLifetime] at h
+      rw [Ty.eraseLayout_variants]
+      simp only [Ty.noEmptyLifetime, List.not_mem_nil, false_imp_iff, forall_const, true_and]
+      intro υs' hυs' υ' hυ'
+      obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+      exact ihV υs h₀ υ hυ (h.2 υs h₀ υ hυ)
 
 end BorrowCheck.BC
 

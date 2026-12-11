@@ -20,6 +20,7 @@ theorem writeRead_no_var {v w : Value} {P : PathElems} (h : WriteRead v P w) :
   | deadShrBorrow hv hp hr ih => simp [hp, ih]
   | fieldTuple hv hg hp hr ih => simp [hp, ih]
   | fieldAdt hv hg hp hr ih => simp [hp, ih]
+  | fieldVariants hv hg hp hr ih => simp [hp, ih]
   | resLoan hv hp hr ih => simp [hp, ih]
   | activatedResLoan hv hp hr ih => simp [hp, ih]
   | activatedResBorrow hv hp hr ih => simp [hp, ih]
@@ -55,6 +56,7 @@ theorem write_var_frozen_no_var {Γ₀ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {
       | shrLoan hv hp ht hw => cases ht
       | fieldTuple hv hg hp ht hw => cases ht
       | fieldAdt hv hg hp ht hw => cases ht
+      | fieldVariants hv hg hp ht hw => cases ht
       | resLoan hv hp ht hw => cases ht
       | cyclicResLoan hv hp ht hw => cases ht
       | activatedResLoan hv hp ht hw => cases ht

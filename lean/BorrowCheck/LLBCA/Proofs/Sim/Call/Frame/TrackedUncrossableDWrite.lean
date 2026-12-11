@@ -217,6 +217,30 @@ theorem Value.StructAtD.split_tuD {lt : Bool} {v : Value} {τ u : BC.Ty} {P : Pa
           simp only [List.cons_append, List.cons.injEq] at hP
           obtain ⟨rfl, rfl⟩ := hP
           exact ih rfl (Read.after_child hr hw)
+  | variants hltV hnV hw hυ h' ih =>
+      intro A B n hP hr
+      cases A with
+      | nil =>
+          obtain rfl := Read.det hr (.base rfl rfl)
+          simp only [List.nil_append] at hP
+          subst hP
+          exact ⟨_, .variants hltV hnV (τs := []) hw hυ h'⟩
+      | cons a A =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, rfl⟩ := hP
+          exact ih rfl (Read.after_child hr hw)
+  | vField hltV hw hυ h' ih =>
+      intro A B n hP hr
+      cases A with
+      | nil =>
+          obtain rfl := Read.det hr (.base rfl rfl)
+          simp only [List.nil_append] at hP
+          subst hP
+          exact ⟨_, .vField hltV hw hυ h'⟩
+      | cons a A =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, rfl⟩ := hP
+          exact ih rfl (Read.after_child hr hw)
   | adt hT hw hτ h' ih =>
       intro A B n hP hr
       cases A with
@@ -247,7 +271,7 @@ theorem Value.not_foldedSpineAlong_bot_tuD {v : Value} {Y : PathElems} :
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt
-  | fnPtr | ifThenElse => simp [Value.FoldedSpineAlong] at hs
+  | variants | fnPtr | ifThenElse => simp [Value.FoldedSpineAlong] at hs
 
 /-- A folded spine has no `.bot` step. -/
 theorem Value.FoldedSpineAlong.bot_not_mem_tuD : ∀ {P : PathElems} {v : Value},
@@ -305,6 +329,12 @@ theorem Value.StructAtD.nil_of_childAt_tuD {x : Value}
       subst hv
       exact absurd (hxc (.field _) _ hw) (by simp)
   | cons hw =>
+      subst hv
+      exact absurd (hxc (.field _) _ hw) (by simp)
+  | variants hltV hnV hw =>
+      subst hv
+      exact absurd (hxc (.field _) _ hw) (by simp)
+  | vField hltV hw =>
       subst hv
       exact absurd (hxc (.field _) _ hw) (by simp)
   | adt _ hw =>

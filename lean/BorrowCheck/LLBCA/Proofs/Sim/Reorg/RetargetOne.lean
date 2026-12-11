@@ -36,6 +36,48 @@ borrows off it are kept (`Env.update_keptFrom_pass`), and the positions it cross
 
 namespace BorrowCheck.LLBCA
 
+/-- The lifetimes of the other variants of a set of variants are lifetimes of its BC view (a
+    local copy of `Value.lifetimes_variants_set_none_subset_toBC`, `Environment/VariantsValid.lean`,
+    which this module does not import). -/
+private theorem Value.lifetimes_variants_set_none_subset_toBC_ro {T : String} {n : Nat}
+    {τs : List BC.Ty} {vs : List Value} {V : List (Option (List BC.Ty))} :
+    (BC.Ty.variants T τs (V.set n none)).lifetimes ⊆
+      (Value.variants T n τs vs V).toBC.lifetimes := by
+  intro x hx
+  obtain ⟨υs, hυs, υ, hυ, hx⟩ := BC.Ty.mem_lifetimes_variants.mp hx
+  obtain ⟨m, hm, he⟩ := List.getElem_of_mem hυs
+  have hmn : m ≠ n := by
+    rintro rfl
+    simp at he
+  rw [List.getElem_set_ne (Ne.symm hmn)] at he
+  simp only [Value.toBC]
+  refine BC.Ty.mem_lifetimes_variants.mpr ⟨υs, List.mem_iff_getElem.mpr ⟨m, by simpa using hm, ?_⟩,
+    υ, hυ, hx⟩
+  rw [List.getElem_set_ne (Ne.symm hmn)]
+  exact he
+
+/-- `Env.VariantsValid` from `Env.AllValidLifetimes` and the third conjunct of `hidden_wf` (a local
+    copy of `Env.VariantsValid.of_hidden`, `Environment/VariantsValid.lean`). -/
+private theorem Env.VariantsValid.of_hidden_ro {Γ : BC.LftCtx} {Ω : Env}
+    (hal : Env.AllValidLifetimes Γ Ω)
+    (h3 : ∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings →
+      Ω.hidden.toFinset ∩ v.toBC.lifetimes = ∅) : Env.VariantsValid Γ Ω := by
+  intro x v hv P T n τs vs V hvis hr
+  have hV : (BC.Ty.variants T τs V).ValidLifetimes (Env.hctx Γ Ω) := ((hal _ hv).read hr).2
+  rw [BC.Ty.allValidLifetimes_iff_lifetimes] at hV ⊢
+  intro a ha
+  have hlive := hV a (BC.Ty.mem_lifetimes_variants.mpr
+    (by
+      obtain ⟨υs, hυs, υ, hυ, hx⟩ := BC.Ty.mem_lifetimes_variants.mp ha
+      exact ⟨υs, (List.mem_or_eq_of_mem_set hυs).resolve_right (by simp), υ, hυ, hx⟩))
+  have hbc := Read.toBC_lifetimes_subset hr hvis
+    (Value.lifetimes_variants_set_none_subset_toBC_ro ha)
+  rcases Finset.mem_union.mp hlive with h | h
+  · exact h
+  · have hmem : a ∈ Ω.hidden.toFinset ∩ v.toBC.lifetimes := Finset.mem_inter.mpr ⟨h, hbc⟩
+    rw [h3 x v hv] at hmem
+    simp at hmem
+
 /-- **The data of a one-binding retarget** that `sim_inv` and its FKS-free part
     (`Env.SimInvariantCore`) need across it (`reports/bc3-hcs-design-v17.md` R10.4): the retargeted
     bindings, the kept hidden lifetimes, `hidden_wf`, the outer bindings' lifetimes,
@@ -2269,9 +2311,10 @@ theorem Env.WrapStepAtDepthF.retargetFacts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
       i < Ω.curFrame.bindings.length) :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.RetargetFacts D Δ Γ Ω Ω' ∧ Ω'.toBC = Ω.toBC ∧
       Ω'.anchors = Ω.anchors := by
-  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg
-    (by simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive)
-    hinv.borrowDepAcyclic hinv.closedCycles hlive
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
+    hlive (Env.VariantsValid.of_hidden_ro hwf.allLive hinv.hiddenWf.2.2.1)
   obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, c, τ_b, A, f', hget, -,
     hrK, hwK, -, -, hrc, hwP, -, -, -, -, -, -, hΩ'⟩ := h
   have hi := hcur i x root out hget hΩ'
@@ -2373,6 +2416,29 @@ theorem Value.walkShape_adt {T : String} {n : Nat} {h : Option AdtHeader} {τs :
     | _ => simp [Value.childAt]
   source e := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt]
   keep e _ h := by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt] at h
+  hard := by simp [Value.hardInitLfts]
+  ctor := rfl
+  fold := rfl
+  init := rfl
+
+theorem Value.walkShape_variants {T : String} {n : Nat} {τs : List BC.Ty} {vs : List Value}
+    {V : List (Option (List BC.Ty))} {i : Nat} (hi : i < vs.length) (u : Value) :
+    (Value.variants T n τs vs V).WalkShape (.variants T n τs (vs.set i u) V) where
+  child e := by
+    cases e with
+    | field j =>
+        simp only [Value.childAt]
+        by_cases hji : j = i
+        · subst hji
+          simp [hi]
+        · simp [List.getElem?_set_ne (Ne.symm hji)]
+    | _ => simp [Value.childAt]
+  source e := by
+    cases e with
+    | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt]
+  keep e _ h := by
+    cases e with
+    | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.forgetSourceAt] at h
   hard := by simp [Value.hardInitLfts]
   ctor := rfl
   fold := rfl
@@ -3015,6 +3081,67 @@ theorem Value.walkTree_writeAt_spine {c nv : Value} {act : Bool}
                       | _ => simp [Value.childAt] at h) t
               | _ => simp_all
           | _ => exact hP.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨u, hu, hPu⟩ := hP
+              cases hw with
+              | fieldVariants hv hget hp ho hin =>
+                  cases hv; cases hp; subst ho
+                  rw [hu] at hget
+                  cases hget
+                  obtain ⟨d, hd, hdr⟩ := Read.cons_iff.mp hr
+                  simp only [Value.childAt, hu, Option.some.injEq] at hd
+                  subst hd
+                  obtain ⟨⟨t, ht⟩⟩ := Value.walkTree_writeAt_spine hleaf P hPu hdr hin
+                  have hi : i < vs.length := (List.getElem?_eq_some_iff.mp hu).1
+                  rename_i vi
+                  refine ⟨⟨.node (Value.walkShape_variants hi _) (fun e c c' _ hc hc' => by
+                    cases e with
+                    | field j =>
+                        have hc2 : vs[j]? = some c := hc
+                        exact if hj : j = i then
+                          have h1 : u = c := Option.some.inj (hu.symm.trans (hj ▸ hc2))
+                          have hc3 : (vs.set i vi)[j]? = some c' := hc'
+                          have h2 : vi = c' := Option.some.inj
+                            ((List.getElem?_set_self hi).symm.trans (hj ▸ hc3))
+                          h1 ▸ h2 ▸ t
+                        else
+                          have hc3 : (vs.set i vi)[j]? = some c' := hc'
+                          have h3 : c = c' := Option.some.inj (hc2.symm.trans
+                            ((List.getElem?_set_ne (Ne.symm hj)).symm.trans hc3))
+                          h3 ▸ .same c
+                    | _ => exact absurd hc (by simp [Value.childAt])), fun P' x hcr hx => ?_⟩⟩
+                  cases hcr with
+                  | node => cases Read.det hx (.base rfl rfl); exact .inl (by simp [Value.hardInitLfts])
+                  | @child _ _ _ _ e₁ c₁ c₁' _ hc₁ hc₁' P₁ hcr₁ =>
+                      obtain ⟨d, hd, hdx⟩ := Read.cons_iff.mp hx
+                      have hdc : c₁ = d := Option.some.inj (hc₁.symm.trans hd)
+                      subst hdc
+                      cases e₁ with
+                      | field j =>
+                          have hc2 : vs[j]? = some c₁ := hc₁
+                          dsimp only at hcr₁
+                          by_cases hj : j = i
+                          · subst hj
+                            have e1 : u = c₁ := Option.some.inj (hu.symm.trans hc2)
+                            have hc3 : (vs.set j vi)[j]? = some c₁' := hc₁'
+                            have e2 : vi = c₁' := Option.some.inj
+                              ((List.getElem?_set_self hi).symm.trans hc3)
+                            subst e1 e2
+                            rw [dif_pos rfl] at hcr₁
+                            exact (ht P₁ x hcr₁ hdx).imp_right
+                              fun ⟨S, hS⟩ => ⟨S, by rw [hS]; rfl⟩
+                          · rw [dif_neg hj] at hcr₁
+                            have hc3 : (vs.set i vi)[j]? = some c₁' := hc₁'
+                            have e3 : c₁ = c₁' := Option.some.inj (hc2.symm.trans
+                              ((List.getElem?_set_ne (Ne.symm hj)).symm.trans hc3))
+                            subst e3
+                            exact .inl ((Value.WalkTree.wrapGood_same (P := P₁ ++ [.bot]) P₁ x hcr₁ hdx).resolve_right
+                              (by simp))
+                      | _ => exact absurd hc₁ (by simp [Value.childAt])
+              | _ => simp_all
+          | _ => exact hP.elim
       | _ =>
           cases e with
           | _ => exact hP.elim
@@ -3069,6 +3196,7 @@ theorem Env.RetargetFacts.wrapAtDepthF_outerRt {D : BC.DeclCtx} {Δ : TyVarCtx} 
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := Env.wrapAtDepthF_reorg hwf hinv.borrowDepAcyclic
     hinv.closedCycles hk hget hQ hrK hwK hwfK hP hrc hwP hcwf hforg hcomp hτb hrt
+    (Env.VariantsValid.of_hidden_ro hwf.allLive hinv.hiddenWf.2.2.1)
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   have hctK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).IsContentContainer := by
     simp [Value.IsContentContainer]
@@ -3457,6 +3585,7 @@ theorem Env.RetargetFacts.normStepAtDepthF {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
+    (Env.VariantsValid.of_hidden_ro hwf.allLive hinv.hiddenWf.2.2.1)
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, ℓ, α₀, α, τ_p_0, τ_p, w,
     f', act, hget, -, hrK, hwK, -, hP, -, hrc, hwP, hP37, -, -, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]

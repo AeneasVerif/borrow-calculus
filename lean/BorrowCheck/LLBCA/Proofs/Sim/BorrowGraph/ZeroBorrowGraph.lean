@@ -25,6 +25,7 @@ def Value.BorrowBound (R : LoanId → LoanId → Prop) : Value → Prop
   | .pinnedMutBorrow ℓ _ _ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
   | .tuple vs => Values.BorrowBound R vs
   | .adt _ _ _ _ _ vs _ _ _ => Values.BorrowBound R vs
+  | .variants _ _ _ vs _ => Values.BorrowBound R vs
   | .virtualMutLoan _ _ v _ _ => v.BorrowBound R
   | .fakeMutLoan _ v => v.BorrowBound R
   | .shrLoan _ _ _ v => v.BorrowBound R
@@ -74,6 +75,9 @@ theorem Value.BorrowBound.read {R : LoanId → LoanId → Prop}
   | fieldAdt hv hget hP hr ih =>
       subst hv
       exact ih (Values.borrowBound_iff.mp h _ (List.mem_of_getElem? hget))
+  | fieldVariants hv hget hP hr ih =>
+      subst hv
+      exact ih (Values.borrowBound_iff.mp h _ (List.mem_of_getElem? hget))
 
 theorem Value.BorrowBound.root {R : LoanId → LoanId → Prop}
     {v v_c : Value} {ℓ : LoanId} (h : v.BorrowBound R)
@@ -103,6 +107,7 @@ theorem Value.BorrowBound.root {R : LoanId → LoanId → Prop}
   | shrBorrow id α₀ τ₀ α τ
   | deadShrBorrow α τ v
   | adt T n cons αs τs vs
+  | variants T n τs vs V
   | bot v τ
   | fnPtr f τs τ_fn => cases hid
 
@@ -217,6 +222,12 @@ theorem Value.borrowBound_of_reads {R : LoanId → LoanId → Prop} (v : Value)
     intro v hv
     obtain ⟨i, hi⟩ := List.getElem?_of_mem hv
     exact ih v hv (fun hr => h (.fieldAdt rfl hi rfl hr))
+  case variants =>
+    intro T n τs vs V ih h
+    apply Values.borrowBound_iff.mpr
+    intro v hv
+    obtain ⟨i, hi⟩ := List.getElem?_of_mem hv
+    exact ih v hv (fun hr => h (.fieldVariants rfl hi rfl hr))
   case nil => simp
   case cons =>
     intro v vs ih iht w hw h
@@ -353,6 +364,20 @@ theorem Write.borrowBound {R : LoanId → LoanId → Prop}
       · intro h
         exact Values.borrowBound_iff.mpr
           (List.forall_set_transfer hget hb (Values.borrowBound_iff.mp h))
+  | fieldVariants hv hget hP hout hw ih =>
+      subst hv
+      subst hP
+      subst hout
+      simp only [Read.cons_iff, Value.childAt, hget, Option.some.injEq] at hr
+      obtain ⟨_, rfl, hr⟩ := hr
+      obtain ⟨hz, hb⟩ := ih hr hzero hnew
+      constructor
+      · intro ℓ h
+        exact Values.zeroBound_iff.mpr
+          (List.forall_set_transfer hget (hz ℓ) (Values.zeroBound_iff.mp h))
+      · intro h
+        exact Values.borrowBound_iff.mpr
+          (List.forall_set_transfer hget hb (Values.borrowBound_iff.mp h))
 
 theorem Env.BorrowBound.write {R : LoanId → LoanId → Prop}
     {Ω Ω' : Env} {π : Path} {old new : Value}
@@ -468,7 +493,7 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · assumption
     · assumption
     · assumption
-  case adt =>
+  case adt | variants | consVariants | variantsCons | variantsAdt =>
     intros
     subst_vars
     apply Values.borrowBound_transfer

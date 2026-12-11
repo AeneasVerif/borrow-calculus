@@ -76,6 +76,8 @@ Overwritable-ActivatedReservedLoan
 # to their concrete payload.
 Overwritable-Symbolic
 Overwritable-IfThenElse
+# Sets of variants delegate to the fields of their actual constructor, as ADTs do.
+Overwritable-Variants
 
 # --- Equational definitions mechanized as inductive judgements --------------
 # The reference defines moveable (10-operand), no_lifetime_for (llbca),
@@ -103,6 +105,7 @@ Endable-SharedLoan
 Endable-Symbolic
 Endable-Tuple
 Endable-Var
+Endable-Variants
 FnVars-Adt
 FnVars-Bottom
 FnVars-Box
@@ -119,6 +122,7 @@ FnVars-SharedLoan
 FnVars-Symbolic
 FnVars-Tuple
 FnVars-Var
+FnVars-Variants
 HasDeadBorrow-Adt-Arg
 HasDeadBorrow-Adt-Call
 HasDeadBorrow-Adt-Lifetime
@@ -142,6 +146,7 @@ HasDeadBorrow-SharedBorrow
 HasDeadBorrow-SharedBorrow-Dead
 HasDeadBorrow-SharedLoan
 HasDeadBorrow-Tuple
+HasDeadBorrow-Variants
 Moveable-Adt
 Moveable-Bot
 Moveable-Box
@@ -158,6 +163,7 @@ Moveable-SharedLoan
 Moveable-Symbolic
 Moveable-Tuple
 Moveable-Var
+Moveable-Variants
 NoLifetimeFor-Adt
 NoLifetimeFor-Bottom
 NoLifetimeFor-Box
@@ -186,6 +192,7 @@ NoShared-ReservedLoan
 NoLifetimeFor-Symbolic
 NoLifetimeFor-Tuple
 NoLifetimeFor-Var
+NoLifetimeFor-Variants
 StrongEndable-Adt
 StrongEndable-Adt-Dead
 StrongEndable-Bottom
@@ -209,6 +216,7 @@ StrongEndable-SharedLoan
 StrongEndable-Symbolic
 StrongEndable-Tuple
 StrongEndable-Var
+StrongEndable-Variants
 WellFormed-Adt
 WellFormed-Bot
 WellFormed-Box
@@ -225,3 +233,4 @@ WellFormed-SharedLoan
 WellFormed-Symbolic
 WellFormed-Tuple
 WellFormed-Var
+WellFormed-Variants

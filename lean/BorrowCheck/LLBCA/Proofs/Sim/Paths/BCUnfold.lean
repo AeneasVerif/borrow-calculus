@@ -53,6 +53,7 @@ def bcValidStep (Γ : LftCtx) : BC.Ty → Prop
   | .fnPtr _ C τs τ =>
       (∀ c ∈ C, BC.LftValidV Γ c.shorter ∧ BC.LftValidV Γ c.longer) ∧
         BC.Tys.ValidLifetimes Γ τs ∧ τ.ValidLifetimes Γ
+  | .variants _ _ V => ∀ υs, some υs ∈ V → ∀ υ ∈ υs, BC.Ty.ValidLifetimes Γ υ
 
 theorem bcValidStep_iff {Γ : LftCtx} {τ : BC.Ty} :
     BC.Ty.ValidLifetimes Γ τ ↔ bcValidStep Γ τ := by
@@ -73,6 +74,7 @@ theorem bcValidStep_iff {Γ : LftCtx} {τ : BC.Ty} :
   | symbolic => exact BC.Ty.ValidLifetimes_symbolic
   | ifThenElse => exact BC.Ty.ValidLifetimes_ifThenElse
   | fnPtr => exact BC.Ty.ValidLifetimes_fnPtr
+  | variants => exact BC.Ty.ValidLifetimes_variants
 
 theorem _root_.BorrowCheck.BC.Ty.ValidLifetimes.unfoldStep {Γ : LftCtx} {τ : BC.Ty}
     (h : BC.Ty.ValidLifetimes Γ τ) : bcValidStep Γ τ :=
@@ -127,6 +129,7 @@ def bcLiveStep (Γ : LftCtx) : BC.Ty → Prop
   | .fnPtr _ C τs τ =>
       (∀ c ∈ C, BC.LftLiveOptV Γ c.shorter ∧ BC.LftLiveOptV Γ c.longer) ∧
         BC.Tys.LiveLifetimes Γ τs ∧ τ.LiveLifetimes Γ
+  | .variants _ _ V => ∀ υs, some υs ∈ V → ∀ υ ∈ υs, BC.Ty.LiveLifetimes Γ υ
 
 theorem bcLiveStep_iff {Γ : LftCtx} {τ : BC.Ty} :
     BC.Ty.LiveLifetimes Γ τ ↔ bcLiveStep Γ τ := by
@@ -147,6 +150,7 @@ theorem bcLiveStep_iff {Γ : LftCtx} {τ : BC.Ty} :
   | symbolic => exact BC.Ty.LiveLifetimes_symbolic
   | ifThenElse => exact BC.Ty.LiveLifetimes_ifThenElse
   | fnPtr => exact BC.Ty.LiveLifetimes_fnPtr
+  | variants => exact BC.Ty.LiveLifetimes_variants
 
 theorem _root_.BorrowCheck.BC.Ty.LiveLifetimes.unfoldStep {Γ : LftCtx} {τ : BC.Ty}
     (h : BC.Ty.LiveLifetimes Γ τ) : bcLiveStep Γ τ :=

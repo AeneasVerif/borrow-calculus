@@ -40,6 +40,7 @@ def EnumHead_m101C (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Ty → Prop
   | .resBorrow _ _ _ _ => True
   | .ifThenElse _ _ _ => True
   | .cons _ _ _ _ => True
+  | .variants _ _ _ => True
   | .lit _ => True
   | .shrBorrow _ _ => True
   | .bot _ => True
@@ -68,11 +69,12 @@ theorem enumHead_block_m101C {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
       ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget
       ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
-      ?symbolicSubtype ?ifThenElse ?sharedShrLoanLeft ?sharedBot
+      ?symbolicSubtype ?ifThenElse ?variants ?consVariants ?variantsCons ?variantsAdt
+      ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight ?sharedMutLoanRight
       ?sharedResLoan ?sharedResLoanActivate ?covariant ?contravariant ?invariant ?fSubtype
       ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow
-      ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse,
+      ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse ?fVariants,
     @Forgettable.recAll D Δ
       (fun Γ Α m a b _ => m = .regular → a.WellFormed D Δ → ∀ inside : Bool,
         Forgettable D Δ Γ Α inside b → EnumHead_m101C D Δ Γ b → EnumHead_m101C D Δ Γ a)
@@ -83,11 +85,12 @@ theorem enumHead_block_m101C {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
       ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget
       ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
-      ?symbolicSubtype ?ifThenElse ?sharedShrLoanLeft ?sharedBot
+      ?symbolicSubtype ?ifThenElse ?variants ?consVariants ?variantsCons ?variantsAdt
+      ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight ?sharedMutLoanRight
       ?sharedResLoan ?sharedResLoanActivate ?covariant ?contravariant ?invariant ?fSubtype
       ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow
-      ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse⟩
+      ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse ?fVariants⟩
   case refl =>
     intro Γ Α m v₀ τ he _ _ _ _ hH
     subst he
@@ -262,6 +265,26 @@ theorem enumHead_block_m101C {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     intros
     subst he₀
     simp only [EnumHead_m101C]
+  case variants =>
+    intro Γ Α m v₀ v₁ T T_d τs τs' V V' σ he₀
+    intros
+    subst he₀
+    simp only [EnumHead_m101C]
+  case consVariants =>
+    intro Γ Α m v₀ v₁ T T_d n τs υs V he₀
+    intros
+    subst he₀
+    simp only [EnumHead_m101C]
+  case variantsCons =>
+    intro Γ Α m v₀ v₁ T T_d n τs τs' υs υs' V he₀
+    intros
+    subst he₀
+    simp only [EnumHead_m101C]
+  case variantsAdt =>
+    intro Γ Α m v₀ v₁ T T_d αs' τs τs' V σ he₀
+    intros
+    subst he₀
+    simp only [EnumHead_m101C]
   case sharedShrLoanLeft =>
     intro _ _ m _ _ _ _ _ hsh _ _ _ _ hm _ _ _ _
     exact absurd (hsh.symm.trans hm) (by decide)
@@ -366,6 +389,11 @@ theorem enumHead_block_m101C {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) :
     intro Γ Α inside v τ₀ τ₁ s hv h₀ h₁ _ _ _
     subst hv
     simp only [EnumHead_m101C]
+  case fVariants =>
+    intro Γ Α inside v T T_d τs V hv
+    intros
+    subst hv
+    simp only [EnumHead_m101C]
 
 /-- **Enum heads are index-free** (round m101C): a well-formed folded ADT type whose declaration
     is not a structure is forgettable at every index and position as soon as it is forgettable
@@ -422,8 +450,8 @@ theorem forgetReplayWF_of_struct_m101C {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
   forgetReplayWF_of_adt_m91D hD (forgetReplayAdt_of_struct_m101C hD hS)
 
 /-- Proof-only (round m101C): **the heads whose forgettability outside an indirection does not
-    read the index**: every head but a tuple, a constructor application, a conditional, a loan
-    (mutable, shared, reserved) and a folded structure. -/
+    read the index**: every head but a tuple, a constructor application, a set of variants, a
+    conditional, a loan (mutable, shared, reserved) and a folded structure. -/
 def Ty.IdxFreeHead_m101C (D : DeclCtx) : Ty → Prop
   | .tuple _ => False
   | .mutLoan _ _ => False
@@ -431,6 +459,7 @@ def Ty.IdxFreeHead_m101C (D : DeclCtx) : Ty → Prop
   | .resLoan _ _ _ _ _ => False
   | .ifThenElse _ _ _ => False
   | .cons _ _ _ _ => False
+  | .variants _ _ _ => False
   | .adt T _ _ => ∀ T_d, D.HasTypeDecl T T_d → ¬ T_d.IsStruct_m87D
   | .var _ => True
   | .box _ => True
@@ -478,6 +507,7 @@ theorem Forgettable.idxFreeHead_m101C {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Well
   | resLoan α p c β f => exact hh.elim
   | ifThenElse s τ₀ τ₁ => exact hh.elim
   | cons T k τs υs => exact hh.elim
+  | variants T τs V => exact hh.elim
 
 end BorrowCheck.BC
 

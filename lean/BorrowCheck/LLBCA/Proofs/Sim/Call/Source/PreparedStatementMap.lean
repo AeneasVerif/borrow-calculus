@@ -13,6 +13,54 @@ public import BorrowCheck.LLBCA.Proofs.RenSubst
 namespace BorrowCheck.LLBCA.Call
 
 
+/-- Inversion of layout equivalence towards a set of variants. -/
+theorem _root_.BorrowCheck.BC.Ty.LayoutEquivalent.variants_right {D : BC.DeclCtx} {v : BC.Ty}
+    {T : String} {τs : List BC.Ty} {V : List (Option (List BC.Ty))}
+    (h : BC.Ty.LayoutEquivalent D v (.variants T τs V)) :
+    ∃ τs' V', v = .variants T τs' V' ∧ ∃ _ : τs'.length = τs.length,
+      (∀ i (hi : i < τs'.length) (hi' : i < τs.length), BC.Compat D τs'[i] τs[i]) ∧
+      V'.length = V.length ∧
+      (∀ n, BC.Variants.lookup V' n = none ↔ BC.Variants.lookup V n = none) ∧
+      (∀ n υs υs', BC.Variants.lookup V' n = some υs → BC.Variants.lookup V n = some υs' →
+        υs.length = υs'.length) ∧
+      (∀ n υs υs', BC.Variants.lookup V' n = some υs → BC.Variants.lookup V n = some υs' →
+        ∀ k (hk : k < υs.length) (hk' : k < υs'.length),
+          BC.Ty.LayoutEquivalent D υs[k] υs'[k]) := by
+  cases h with
+  | refl he =>
+      refine ⟨τs, V, he, rfl, fun _ _ _ => .refl, rfl, fun _ => Iff.rfl, ?_, ?_⟩
+      · intro n υs υs' h h'
+        rw [h] at h'
+        cases h'
+        rfl
+      · intro n υs υs' h h' k hk hk'
+        rw [h] at h'
+        cases h'
+        exact .refl rfl
+  | variants hv hw hlenτ hτ hV hnone hlenυ hs =>
+      cases hw
+      exact ⟨_, _, hv, hlenτ, fun i hi _ => hτ i hi, hV, hnone, hlenυ, hs⟩
+  | tuple hv hw | mutBorrow hv hw | shrBorrow hv hw | mutLoan hv hw
+  | shrLoan hv hw | resBorrow hv hw | resLoan hv hw | box hv hw | adt hv hw | cons hv hw
+  | bot hv hw | ifThenElse hv hw | fnPtr hv hw => cases hw
+
+/-- A constructor application of a present variant of a well-formed set of variants is
+    compatible with the set. -/
+theorem cons_variants_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T : String}
+    {T_d : BC.TypeDecl} {τs υs : List BC.Ty} {V : List (Option (List BC.Ty))} {k : Nat}
+    (hd : D.HasTypeDecl T T_d) (hw : (BC.Ty.variants T τs V).WellFormedV D Δ)
+    (hk : BC.Variants.lookup V k = some υs) :
+    BC.Compat D (.cons T k τs υs) (.variants T τs V) := by
+  obtain ⟨-, ⟨T_d', hd', hτlen, hVlen, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hw.toL
+  obtain rfl := hd.unique hd'
+  obtain ⟨hlenF, hcF⟩ := hw.toL.variants_fields hd hk
+  have hn : k < T_d.constructors.length := hVlen ▸ BC.Variants.lt_length_of_lookup hk
+  have hcons : BC.Compat D (.cons T k τs υs)
+      (.adt T (T_d.emptyLftArgs.map BC.LftVar.ofOpt) τs) :=
+    .consAdtOld rfl rfl hd (by simp [BC.TypeDecl.emptyLftArgs]) rfl (fun _ _ => .refl) hn rfl
+      hlenF.symm (fun i hi => hcF i hi) hτlen.symm
+  exact hcons.trans (BC.Compat.variants_fold hw.toL hd).symm
+
 /-- **The checking map of a callee body under a symbol renaming.** The source evaluation
     is replayed in any environment layout-equivalent to the renamed one; statements are
     renamed (for a symbol-free body, they are unchanged). -/
@@ -48,6 +96,7 @@ theorem renamedCheckingBodyMap
     literal := ?_
     constructor := ?_
     folded := ?_
+    variants := ?_
     symbolic := ?_ }
   · intro p bs fallback
     cases bs with
@@ -124,7 +173,7 @@ theorem renamedCheckingBodyMap
         apply single _ Ω Ω_a hOut ?_ hr hw hwa
         simp only [statementWithSymbolicIds]
         exact .continue rfl rfl
-    | switch hs | matchCons hs | matchAdt hs | loop hs | switchSymbolic hs =>
+    | switch hs | matchCons hs | matchAdt hs | matchVariants hs | loop hs | switchSymbolic hs =>
         subst s
         cases hatomic
   · intro Ξ Ξ' Ω Ω' Ω_a he hsig hw hwa hr
@@ -146,7 +195,7 @@ theorem renamedCheckingBodyMap
         obtain rfl := hv.eq_of_lit_right
         exact ha_a
     | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow
-    | resLoan | box | adt | cons | bot | symbolic | ifThenElse | fnPtr => cases hlit
+    | resLoan | box | adt | cons | bot | symbolic | ifThenElse | fnPtr | variants => cases hlit
   · intro Ξ Ω Ω_a p π T n ts vs ha hsig hw hwa hr
     have ha_i := ha.substSymbolicIds ρ
     simp only [BC.Ty.substSymbolicIds] at ha_i
@@ -172,6 +221,59 @@ theorem renamedCheckingBodyMap
       hd ha ha_i hbounds hwrites hwrite_i hbridge hw (hΦwf Ω hw) hwa hr
     refine ⟨_, us, Es, ha_a, fun k b hget => ⟨fun hne => ?_, hEs k b hget⟩⟩
     exact envNoShared_renamed_layout ρ (hnoshared k b hget hne) hr
+  · classical
+    intro Ξ Ω Ω_a p π T ts T_d V branches Ωs ha hd hbounds hwrites hsig hw hwa hr
+    have ha_i := ha.substSymbolicIds ρ
+    rw [BC.Ty.substSymbolicIds_variants] at ha_i
+    obtain ⟨v, ha_a, hv⟩ := hr.access ha_i
+    obtain ⟨ts_a, V_a, rfl, hlenτ, hτ, -, hnoneV, hlensV, hfieldsV⟩ := hv.variants_right
+    have hnone : ∀ k, BC.Variants.lookup V k = none ↔ BC.Variants.lookup V_a k = none := by
+      intro k
+      rw [hnoneV k, BC.Variants.lookup_map_optMap_eq_none]
+    have hwroot := envAccess_wellFormed hw ha
+    have hwroot_a := envAccess_wellFormed hwa ha_a
+    have hsteps : ∀ k : Nat, ∃ E, ∀ b υs_a, branches[k]? = some b →
+        BC.Variants.lookup V_a k = some υs_a →
+        BC.Env.Write Ω_a π (.cons T k ts_a υs_a) E ∧
+        BC.Env.LayoutEquivalent D E (Φ (Ωs k)) ∧
+        (∀ p ∈ E.bindings, p.2.WellFormedV D f_d.tyVarCtx) ∧
+        (∀ p ∈ (Ωs k).bindings, p.2.WellFormedV D f_d.tyVarCtx) := by
+      intro k
+      cases hget : branches[k]? with
+      | none => exact ⟨Ω_a, fun b υs_a hb => by cases hb⟩
+      | some b =>
+          cases hυa : BC.Variants.lookup V_a k with
+          | none => exact ⟨Ω_a, fun b' υs_a _ h => by cases h⟩
+          | some υs_a =>
+              obtain ⟨υs, hυ⟩ : ∃ υs, BC.Variants.lookup V k = some υs := by
+                cases h' : BC.Variants.lookup V k with
+                | none =>
+                    rw [(hnone k).mp h'] at hυa
+                    cases hυa
+                | some υs => exact ⟨υs, rfl⟩
+              have hυρ : BC.Variants.lookup (V.map (Option.map (List.map
+                  (BC.Ty.substSymbolicIds ρ)))) k = some (υs.map (BC.Ty.substSymbolicIds ρ)) := by
+                rw [BC.Variants.lookup_map_optMap, hυ]
+                rfl
+              have hwk : BC.Env.Write (Φ Ω) π
+                  (.cons T k ts (υs.map (BC.Ty.substSymbolicIds ρ))) (Φ (Ωs k)) := by
+                simpa only [BC.Ty.substSymbolicIds] using
+                  (hwrites k b υs hget hυ).substSymbolicIds ρ
+              have hl := hlensV k υs_a _ hυa hυρ
+              have hnew : BC.Ty.LayoutEquivalent D (.cons T k ts_a υs_a)
+                  (.cons T k ts (υs.map (BC.Ty.substSymbolicIds ρ))) :=
+                .cons rfl rfl hlenτ (fun i hi => hτ i hi (by omega)) hl
+                  (fun i hi => hfieldsV k υs_a _ hυa hυρ i hi (by omega))
+              obtain ⟨E, he, hrE⟩ := hr.write hnew hwk
+              refine ⟨E, fun b' υs' _ h => ?_⟩
+              cases h
+              exact ⟨he, hrE,
+                envWrite_wellFormed hD he (envAccess_read ha_a) hwa
+                  (cons_variants_compat hd hwroot_a hυa),
+                envWrite_wellFormed hD (hwrites k b υs hget hυ) (envAccess_read ha) hw
+                  (cons_variants_compat hd hwroot hυ)⟩
+    choose Es hEs using hsteps
+    exact ⟨ts_a, V_a, Es, ha_a, hnone, fun k b υs_a hget hυa => hEs k b υs_a hget hυa⟩
   · intro Ξ Ω Ω_a p π symbol ha hsig hw hwa hr
     have ha_i := ha.substSymbolicIds ρ
     simp only [BC.Ty.substSymbolicIds] at ha_i
@@ -435,7 +537,7 @@ theorem instantiated_atomic_statement
         evalCallPtr_instantiateRenamed_layout ν ρ σ η hη hD hσ (hcallPtr Ξ hsig)
           hsource hw Ω_a hwa hr
       exact single .unit E E_a hOut he (.inl hrel) hwE
-  | switch hs | matchCons hs | matchAdt hs | loop hs | switchSymbolic hs =>
+  | switch hs | matchCons hs | matchAdt hs | matchVariants hs | loop hs | switchSymbolic hs =>
       subst s
       cases hatomic
 

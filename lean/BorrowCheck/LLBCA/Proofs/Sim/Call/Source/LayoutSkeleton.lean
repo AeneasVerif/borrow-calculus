@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.OpenBinders
 public import BorrowCheck.BC.Proofs.LayoutEquivalentSubtyping
 public import BorrowCheck.BC.Proofs.ToShared
+public import BorrowCheck.BC.Proofs.VariantsPointwise
 
 /-! # The layout-free skeleton of a BC type
 
@@ -36,6 +37,17 @@ def BC.Ty.skel : BC.Ty → BC.Ty
   | .fnPtr n C τs τ => .fnPtr n C (τs.map skel) (skel τ)
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s (skel τ₀) (skel τ₁)
+  | .variants T _ V =>
+      .variants T [] (V.map fun υs? => match _ : υs? with
+        | none => none
+        | some υs => some (υs.map skel))
+
+theorem BC.Ty.skel_variants (T : String) (τs : List BC.Ty) (V : List (Option (List BC.Ty))) :
+    BC.Ty.skel (.variants T τs V) = .variants T [] (V.map (Option.map (List.map BC.Ty.skel))) := by
+  simp only [BC.Ty.skel, BorrowCheck.BC.Ty.variants.injEq, true_and]
+  congr 1
+  funext υs?
+  cases υs? <;> rfl
 
 /-- The skeleton commutes with opening a binder. -/
 theorem BC.Ty.skel_openLft (βs : List (Option Lifetime)) (τ : BC.Ty) :
@@ -45,6 +57,12 @@ theorem BC.Ty.skel_openLft (βs : List (Option Lifetime)) (τ : BC.Ty) :
     (motive_2 := fun τs => ∀ k,
       (τs.map (BorrowCheck.BC.Ty.open βs k)).map BC.Ty.skel =
         (τs.map BC.Ty.skel).map (BorrowCheck.BC.Ty.open βs k))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ k,
+      (υs.map (BorrowCheck.BC.Ty.open βs k)).map BC.Ty.skel =
+        (υs.map BC.Ty.skel).map (BorrowCheck.BC.Ty.open βs k))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ k,
+      (υs.map (BorrowCheck.BC.Ty.open βs k)).map BC.Ty.skel =
+        (υs.map BC.Ty.skel).map (BorrowCheck.BC.Ty.open βs k))
     (t := τ)
   case lit | var | symbolic | bot =>
     intros; simp only [BorrowCheck.BC.Ty.open, BC.Ty.skel, List.map_nil]
@@ -76,10 +94,19 @@ theorem BC.Ty.skel_openLft (βs : List (Option Lifetime)) (τ : BC.Ty) :
   case ifThenElse =>
     intro s a b iha ihb k
     simp only [BorrowCheck.BC.Ty.open, BC.Ty.skel, iha k, ihb k]
+  case variants =>
+    intro T τs V _ ihV k
+    rw [BorrowCheck.BC.Ty.open_variants, BC.Ty.skel_variants, BC.Ty.skel_variants,
+      BorrowCheck.BC.Ty.open_variants, List.map_nil,
+      BorrowCheck.BC.Variants.map_optMap_comm fun υs h => ihV υs h k]
   case nil => intros; rfl
   case cons =>
     intro τ τs ih ihs k
     simp only [List.map_cons, ih k, ihs k]
+  case nil => exact BorrowCheck.BC.Variants.forall_nil
+  case cons => intro υs? V h₀ h; exact BorrowCheck.BC.Variants.forall_cons h₀ h
+  case none => exact BorrowCheck.BC.OptTys.forall_none
+  case some => intro υs h; exact BorrowCheck.BC.OptTys.forall_some h
 
 theorem BC.Ty.skel_openBody (βs : List (Option Lifetime)) (τ : BC.Ty) :
     BC.Ty.skel (τ.open βs) = (BC.Ty.skel τ).open βs :=
@@ -150,6 +177,11 @@ theorem BC.Ty.allValid_skel :
       intro Γ; simp only [BC.Ty.skel]
       rw [BC.Ty.ValidLifetimes_ifThenElse, BC.Ty.ValidLifetimes_ifThenElse]
       exact and_congr ih₀ ih₁
+  | variants T τs V _ ihV =>
+      intro Γ
+      rw [BC.Ty.skel_variants, BC.Ty.ValidLifetimes_variants, BC.Ty.ValidLifetimes_variants,
+        BorrowCheck.BC.Variants.forall_mem_map_optMap]
+      exact forall₂_congr fun υs hυs => forall₂_congr fun υ hυ => ihV υs hυs υ hυ
   | fnPtr n C τs τ ihτs ihτ _ =>
       intro Γ; simp only [BC.Ty.skel]
       rw [BC.Ty.ValidLifetimes_fnPtr, BC.Ty.ValidLifetimes_fnPtr]
@@ -214,6 +246,10 @@ theorem BC.Ty.LayoutEquivalent.skel_eq {D : BorrowCheck.BC.DeclCtx} {v w : BC.Ty
           (by rw [← BC.Ty.skel_openBody, ← BC.Ty.skel_openBody]; exact ih βs hlenβ)]
   | ifThenElse hv hw _ _ iha ihb =>
       subst hv hw; simp only [BC.Ty.skel, iha, ihb]
+  | variants hv hw _ _ hV hnone hlenυ _ ih =>
+      subst hv hw
+      rw [BC.Ty.skel_variants, BC.Ty.skel_variants,
+        BorrowCheck.BC.Variants.map_optMap_eq_of_pointwise hV hnone hlenυ ih]
 
 /-- Validity is invariant under layout equivalence. -/
 theorem BC.Ty.LayoutEquivalent.allValid_iff {D : BorrowCheck.BC.DeclCtx} {v w : BC.Ty}
@@ -251,6 +287,19 @@ theorem BC.Ty.lifetimes_skel (τ : BC.Ty) : (BC.Ty.skel τ).lifetimes = τ.lifet
   | cons T n ts υs _ ihυ => simp only [BC.Ty.skel, BorrowCheck.BC.Ty.lifetimes, hlist ihυ]
   | fnPtr n C τs τ ihs ih =>
       simp only [BC.Ty.skel, BorrowCheck.BC.Ty.lifetimes, hlist ihs, ih]
+  | variants T τs V _ ihV =>
+      ext α
+      rw [BC.Ty.skel_variants, BorrowCheck.BC.Ty.mem_lifetimes_variants,
+        BorrowCheck.BC.Ty.mem_lifetimes_variants]
+      constructor
+      · rintro ⟨υs', hV', υ', hυ', hα⟩
+        obtain ⟨x, hx, hfx⟩ := List.mem_map.mp hV'
+        obtain ⟨υs, rfl, rfl⟩ := Option.map_eq_some_iff.mp hfx
+        obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+        exact ⟨υs, hx, υ, hυ, ihV υs hx υ hυ ▸ hα⟩
+      · rintro ⟨υs, hV, υ, hυ, hα⟩
+        exact ⟨υs.map BC.Ty.skel, List.mem_map.mpr ⟨some υs, hV, rfl⟩, BC.Ty.skel υ,
+          List.mem_map_of_mem hυ, (ihV υs hV υ hυ).symm ▸ hα⟩
 
 /-- Layout-equivalent types have the same free lifetimes. -/
 theorem BC.Ty.LayoutEquivalent.lifetimes_eq {D : BorrowCheck.BC.DeclCtx} {v w : BC.Ty}
@@ -324,6 +373,11 @@ theorem BC.Ty.allLive_skel :
       intro Γ; simp only [BC.Ty.skel]
       rw [BC.Ty.LiveLifetimes_ifThenElse, BC.Ty.LiveLifetimes_ifThenElse]
       exact and_congr ih₀ ih₁
+  | variants T τs V _ ihV =>
+      intro Γ
+      rw [BC.Ty.skel_variants, BC.Ty.LiveLifetimes_variants, BC.Ty.LiveLifetimes_variants,
+        BorrowCheck.BC.Variants.forall_mem_map_optMap]
+      exact forall₂_congr fun υs hυs => forall₂_congr fun υ hυ => ihV υs hυs υ hυ
   | fnPtr n C τs τ ihτs ihτ _ =>
       intro Γ; simp only [BC.Ty.skel]
       rw [BC.Ty.LiveLifetimes_fnPtr, BC.Ty.LiveLifetimes_fnPtr]
@@ -424,6 +478,12 @@ theorem BC.Ty.allLive_substSymbolicIds (ρ : SymbolicId → SymbolicId) :
       refine ⟨h.1, fun τ' hτ' => ?_, ihτ h.2.2⟩
       obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ'
       exact ihτs τ₀ hτ₀ (h.2.1 τ₀ hτ₀)
+  | variants T τs V _ ihV =>
+      intro Γ h
+      rw [BorrowCheck.BC.Ty.substSymbolicIds_variants]
+      rw [BC.Ty.LiveLifetimes_variants] at h ⊢
+      exact BorrowCheck.BC.Variants.forall_map_optMap_of
+        (fun υs hυs υ hυ hl => ihV υs hυs υ hυ hl) h
 
 end BorrowCheck.LLBCA
 

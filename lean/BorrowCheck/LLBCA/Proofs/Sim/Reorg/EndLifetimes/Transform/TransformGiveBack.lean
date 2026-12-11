@@ -86,6 +86,7 @@ theorem Write.mutBorrow_ancestor
   | shrLoan hv hP hout hinner => cases hout
   | fieldTuple hv hlookup hP hout hinner => cases hout
   | fieldAdt hv hlookup hP hout hinner => cases hout
+  | fieldVariants hv hlookup hP hout hinner => cases hout
 
 
 theorem Write.pinnedMutBorrow_ancestor
@@ -118,6 +119,7 @@ theorem Write.pinnedMutBorrow_ancestor
   | shrLoan hv hP hout hinner => cases hout
   | fieldTuple hv hlookup hP hout hinner => cases hout
   | fieldAdt hv hlookup hP hout hinner => cases hout
+  | fieldVariants hv hlookup hP hout hinner => cases hout
 
 theorem Write.mutBorrow_target
     {new : Value} {S : PathElems}
@@ -150,6 +152,7 @@ theorem Write.mutBorrow_target
   | shrLoan hv hP hout hinner => cases hv
   | fieldTuple hv hlookup hP hout hinner => cases hv
   | fieldAdt hv hlookup hP hout hinner => cases hv
+  | fieldVariants hv hlookup hP hout hinner => cases hv
 
 
 theorem Write.pinnedMutBorrow_target
@@ -183,6 +186,7 @@ theorem Write.pinnedMutBorrow_target
   | shrLoan hv hP hout hinner => cases hv
   | fieldTuple hv hlookup hP hout hinner => cases hv
   | fieldAdt hv hlookup hP hout hinner => cases hv
+  | fieldVariants hv hlookup hP hout hinner => cases hv
 
 theorem Write.shrLoan_ancestor
     {source new : Value} {S : PathElems} {vis : Bool}
@@ -211,6 +215,7 @@ theorem Write.shrLoan_ancestor
   | deadMutBorrow hv hP hout hinner | deadShrBorrow hv hP hout hinner => cases hout
   | fieldTuple hv hlookup hP hout hinner => cases hout
   | fieldAdt hv hlookup hP hout hinner => cases hout
+  | fieldVariants hv hlookup hP hout hinner => cases hout
 
 private theorem Write.shrLoan_target
     {new : Value} {S : PathElems} {vis : Bool}
@@ -241,6 +246,7 @@ private theorem Write.shrLoan_target
   | deadMutBorrow hv hP hout hinner | deadShrBorrow hv hP hout hinner => cases hv
   | fieldTuple hv hlookup hP hout hinner => cases hv
   | fieldAdt hv hlookup hP hout hinner => cases hv
+  | fieldVariants hv hlookup hP hout hinner => cases hv
 
 theorem Read.deadMutBorrow_none_eq
     {α : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty}
@@ -265,6 +271,7 @@ theorem Read.deadMutBorrow_none_eq
   | shrLoan hv hQ hinner => cases hv
   | fieldTuple hv hlookup hQ hinner => cases hv
   | fieldAdt hv hlookup hQ hinner => cases hv
+  | fieldVariants hv hlookup hQ hinner => cases hv
 
 private theorem Read.mutLoan_eq
     {vis vis' : Bool} {ℓ k : LoanId} {α₀ α β₀ β : Lifetime}
@@ -290,6 +297,7 @@ private theorem Read.mutLoan_eq
   | shrLoan hv hQ hinner => cases hv
   | fieldTuple hv hlookup hQ hinner => cases hv
   | fieldAdt hv hlookup hQ hinner => cases hv
+  | fieldVariants hv hlookup hQ hinner => cases hv
 
 theorem Write.mutLoan_not_ancestor
     {source new : Value} {S : PathElems}
@@ -316,6 +324,7 @@ theorem Write.mutLoan_not_ancestor
   | shrLoan hv hQ hout hinner => cases hout
   | fieldTuple hv hlookup hQ hout hinner => cases hout
   | fieldAdt hv hlookup hQ hout hinner => cases hout
+  | fieldVariants hv hlookup hQ hout hinner => cases hout
 
 theorem Write.shrBorrow_not_ancestor
     {source new : Value} {S : PathElems}
@@ -342,6 +351,7 @@ theorem Write.shrBorrow_not_ancestor
   | shrLoan hv hQ hout hinner => cases hout
   | fieldTuple hv hlookup hQ hout hinner => cases hout
   | fieldAdt hv hlookup hQ hout hinner => cases hout
+  | fieldVariants hv hlookup hQ hout hinner => cases hout
 
 theorem EnvWrite.returnBorrow_mutLoanOrigin
     {Ω Ω₁ : Env} {π_b π : Path}
@@ -843,6 +853,7 @@ private theorem EnvRead.mutLoan_not_prefix
           | fieldTuple hv hlookup hQ hinner => cases hv
 
           | fieldAdt hv hlookup hQ hinner => cases hv
+          | fieldVariants hv hlookup hQ hinner => cases hv
 
 theorem EnvRead.mutLoan_prefix_eq
     {Ω : Env} {π_l π : Path}
@@ -2024,6 +2035,7 @@ theorem Write.cyclicMutLoan_not_ancestor
   | shrLoan hv hQ hout hinner => cases hout
   | fieldTuple hv hlookup hQ hout hinner => cases hout
   | fieldAdt hv hlookup hQ hout hinner => cases hout
+  | fieldVariants hv hlookup hQ hout hinner => cases hout
 
 /-- A write that produces a cyclic mutable borrow from strictly above it started
     from a cyclic mutable borrow with the same identifier and stored types, and
@@ -2057,6 +2069,7 @@ theorem Write.cyclicMutBorrow_ancestor
   | shrLoan hv hQ hout hinner => cases hout
   | fieldTuple hv hlookup hQ hout hinner => cases hout
   | fieldAdt hv hlookup hQ hout hinner => cases hout
+  | fieldVariants hv hlookup hQ hout hinner => cases hout
 
 /-- Dual of `Write.cyclicMutBorrow_ancestor`: writing strictly inside a cyclic
     mutable borrow leaves the borrow itself untouched. -/
@@ -2088,6 +2101,7 @@ theorem Write.cyclicMutBorrow_target
   | shrLoan hv hQ hout hinner => cases hv
   | fieldTuple hv hlookup hQ hout hinner => cases hv
   | fieldAdt hv hlookup hQ hout hinner => cases hv
+  | fieldVariants hv hlookup hQ hout hinner => cases hv
 
 /-- The side conditions `Value.endWrite_preserves` imposes on a reorganization
     write, bundled: exactly what `Env.ReorgInvariant.preserve_giveBack_local`
@@ -2204,6 +2218,7 @@ theorem EnvWrite.cyclicMutBorrowTarget_subtype {Δ : TyVarCtx} {allowDead : Bool
                   | shrLoan hv _ _ => cases hv
                   | fieldTuple hv _ _ _ => cases hv
                   | fieldAdt hv _ _ _ => cases hv
+                  | fieldVariants hv _ _ _ => cases hv
             have hsub :=
               Value.write_subtype_back (Α := ∅) hreadOld hinnerWrite
                 hnewSubtype hvcWf.annotationsWf
@@ -2247,6 +2262,7 @@ theorem Write.pinnedMutBorrow_target_inner
   | shrLoan hv hQ hout hinner => cases hv
   | fieldTuple hv hlookup hQ hout hinner => cases hv
   | fieldAdt hv hlookup hQ hout hinner => cases hv
+  | fieldVariants hv hlookup hQ hout hinner => cases hv
 
 /-- The pinned analogue of `EnvWrite.cyclicMutBorrowTarget_subtype`. -/
 theorem EnvWrite.pinnedMutBorrowTarget_subtype {Δ : TyVarCtx} {allowDead : Bool}
@@ -2333,6 +2349,7 @@ theorem EnvWrite.pinnedMutBorrowTarget_subtype {Δ : TyVarCtx} {allowDead : Bool
                   | shrLoan hv _ _ => cases hv
                   | fieldTuple hv _ _ _ => cases hv
                   | fieldAdt hv _ _ _ => cases hv
+                  | fieldVariants hv _ _ _ => cases hv
             have hsub :=
               Value.write_subtype_back (Α := ∅) hreadOld hinnerWrite
                 hnewSubtype hvcWf.choose_spec.annotationsWf
@@ -2986,7 +3003,7 @@ private theorem Value.giveBackLoanKind_reserved {v : Value} {d : ReservedDescrip
       rfl
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | mutLoan
   | cyclicMutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-  | activatedResLoan | activatedResBorrow | box | adt | bot | ifThenElse | fnPtr =>
+  | activatedResLoan | activatedResBorrow | box | adt | variants | bot | ifThenElse | fnPtr =>
       simp [Value.reservedDescriptor] at hd
 
 private theorem Value.giveBackBorrowKind_reserved {v : Value} {d : ReservedDescriptor}
@@ -2998,7 +3015,7 @@ private theorem Value.giveBackBorrowKind_reserved {v : Value} {d : ReservedDescr
       rfl
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | mutLoan
   | cyclicMutLoan | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-  | activatedResLoan | activatedResBorrow | box | adt | bot | ifThenElse | fnPtr =>
+  | activatedResLoan | activatedResBorrow | box | adt | variants | bot | ifThenElse | fnPtr =>
       simp [Value.reservedDescriptor] at hd
 
 private theorem Value.giveBackLoanKind_eq_three {v : Value}
@@ -3008,7 +3025,7 @@ private theorem Value.giveBackLoanKind_eq_three {v : Value}
   | lit => simp [Value.giveBackLoanKind] at h
   | var => simp [Value.giveBackLoanKind] at h
   | tuple => simp [Value.giveBackLoanKind] at h
-  | adt => simp [Value.giveBackLoanKind] at h
+  | adt | variants => simp [Value.giveBackLoanKind] at h
   | mutLoan => simp [Value.giveBackLoanKind] at h
   | mutBorrow => simp [Value.giveBackLoanKind] at h
   | deadMutBorrow => simp [Value.giveBackLoanKind] at h

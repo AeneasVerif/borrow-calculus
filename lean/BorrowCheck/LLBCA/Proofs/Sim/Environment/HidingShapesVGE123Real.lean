@@ -624,6 +624,126 @@ theorem adt (hD : D.WellFormed) {T : String} {n : Nat} {cons : Bool} {αs? : Opt
             exact .trans hcons (hE.le hD hw Γ ∅)
           exact ⟨_, .unfold hl' ⟨T_d, hT, hex⟩ hv hdown, hcons⟩
 
+/-- **The set of variants** (round m637A): the fields of the actual constructor are realized one
+    by one (as a constructor value's); the other variants are moved to their erasure (BC's
+    `Subtype-Variants` at the index, the erasure being sound and retargeting), so the realized view
+    differs from the erasure only at the actual constructor. -/
+theorem variants (hD : D.WellFormed) {T : String} {n : Nat} {τs : List BC.Ty}
+    {vs : List Value} {V : List (Option (List BC.Ty))}
+    (ih : ∀ i (hi : i < vs.length), Value.VGEReal_m123D D Δ Γ vs[i]) :
+    Value.VGEReal_m123D D Δ Γ (.variants T n τs vs V) := by
+  intro W F x hwf hHL hre hE
+  have hw := (hwf.weak hD).toBCWF
+  have hHLi : ∀ i (hi : i < vs.length), vs[i].HiddenLive Γ := fun i hi =>
+    hHL.sub_m123D fun η hη => by
+      simp only [Value.hidden]
+      exact Values.hidden_mem_m123D hi hη
+  simp only [Value.WellFormed] at hwf
+  obtain ⟨hnone, ⟨T_d, hd, hn, -, -⟩, hvs⟩ := hwf
+  simp only [Value.toBC] at hE hw
+  obtain ⟨-, ⟨T_d', hd', hτ, hctors, -, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hw.toL
+  obtain rfl := hd.unique hd'
+  rw [List.length_set] at hctors
+  have hnV : n < V.length := by omega
+  obtain ⟨V₂, rfl, hlenV₂, hnone₂, hlens₂, hpt₂⟩ := BC.SnapErasure.inv_variants hE
+  rw [List.length_set] at hlenV₂
+  have hnV₂ : n < V₂.length := by omega
+  have hself : BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) n =
+      some (vs.map Value.toBC) := BC.Variants.lookup_set_self hnV
+  have hne : ∀ m μs, BC.Variants.lookup V m = some μs → m ≠ n := fun m μs h hm => by
+    subst hm
+    rw [hnone] at h
+    cases h
+  obtain ⟨υs', hυs'⟩ : ∃ υs', BC.Variants.lookup V₂ n = some υs' := by
+    cases h : BC.Variants.lookup V₂ n with
+    | none =>
+        have h' := (hnone₂ n).mpr h
+        rw [hself] at h'
+        cases h'
+    | some υs' => exact ⟨υs', rfl⟩
+  have hlenυ : vs.length = υs'.length := by
+    simpa using hlens₂ n _ _ hself hυs'
+  /- the fields of the actual constructor, realized one by one -/
+  obtain ⟨vs', hl', hv, hl'', hle⟩ := fields υs' hlenυ fun i hi => by
+    have hEi := hpt₂ n _ _ hself hυs' i (by rw [List.length_map]; exact hi) (by omega)
+    simp only [List.getElem_map] at hEi
+    exact ih i hi W F _ (hvs.get i hi) (hHLi i hi) hre hEi
+  /- the other variants, moved to the erasure (the actual constructor taken out) -/
+  have hErase : BC.SnapErasure D Γ F (.variants T τs V) (.variants T τs (V₂.set n none)) := by
+    refine .variants (by rw [List.length_set]; exact hlenV₂) (fun m => ?_)
+      (fun m μs μs' h h' => ?_) (fun m μs μs' h h' => ?_)
+    · by_cases hm : m = n
+      · subst hm
+        rw [BC.Variants.lookup_set_self hnV₂]
+        exact ⟨fun _ => rfl, fun _ => hnone⟩
+      · have := hnone₂ m
+        rw [BC.Variants.lookup_set_ne hm] at this ⊢
+        exact this
+    · have hm := hne m μs h
+      rw [BC.Variants.lookup_set_ne hm] at h'
+      exact hlens₂ m μs μs' (by rw [BC.Variants.lookup_set_ne hm]; exact h) h'
+    · have hm := hne m μs h
+      rw [BC.Variants.lookup_set_ne hm] at h'
+      exact hpt₂ m μs μs' (by rw [BC.Variants.lookup_set_ne hm]; exact h) h'
+  have hptW : ∀ m μs μs', BC.Variants.lookup V m = some μs →
+      BC.Variants.lookup (V₂.set n none) m = some μs' →
+      ∀ l (hl : l < μs.length) (hl' : l < μs'.length),
+        BC.Subtype D Δ.toBC Γ W μs[l] μs'[l] := by
+    intro m μs μs' h h' l hl hl'
+    have hm := hne m μs h
+    rw [BC.Variants.lookup_set_ne hm] at h'
+    have hmV : BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) m = some μs := by
+      rw [BC.Variants.lookup_set_ne hm]
+      exact h
+    exact ((hpt₂ m μs μs' hmV h' l hl hl').sound hD
+      (hw.variants_inv.2 m μs hmV l hl)).retarget_alpha hre
+  /- the realized view is below the erasure at `∅`: only the actual constructor differs -/
+  have hnn : ∀ m μs', BC.Variants.lookup (V₂.set n (some (vs'.map Value.toBC))) m = none →
+      BC.Variants.lookup V₂ m = some μs' → False := by
+    intro m μs' h h'
+    by_cases hm : m = n
+    · subst hm
+      rw [BC.Variants.lookup_set_self hnV₂] at h
+      cases h
+    · rw [BC.Variants.lookup_set_ne hm, h'] at h
+      cases h
+  refine ⟨.variants T n τs vs' (V₂.set n none),
+    .variants hl' hv ⟨F, hErase⟩ hptW ⟨hnone, T_d, hd, hτ.symm, hctors.symm⟩, ?_⟩
+  simp only [Value.toBC, List.set_set]
+  refine .variants rfl rfl hd rfl hτ.symm (fun _ _ => BC.Compat.reflOld rfl)
+    (by rw [List.length_set]) (by omega) (fun m hm => ?_) (fun m μs μs' h => ?_)
+    (fun m μs μs' h => ?_) rfl (fun m μs' h => (hnn m μs' h.1 h.2).elim)
+    (fun m μs' h => (hnn m μs' h.1 h.2).elim)
+  · by_cases hmn : m = n
+    · subst hmn
+      rw [hυs']
+      exact Option.some_ne_none _
+    · rw [BC.Variants.lookup_set_ne hmn] at hm
+      exact hm
+  · obtain ⟨h₁, h₂⟩ := h
+    by_cases hmn : m = n
+    · subst hmn
+      rw [BC.Variants.lookup_set_self hnV₂] at h₁
+      rw [hυs'] at h₂
+      obtain rfl := Option.some.inj h₁
+      obtain rfl := Option.some.inj h₂
+      exact hl''
+    · rw [BC.Variants.lookup_set_ne hmn, h₂] at h₁
+      obtain rfl := Option.some.inj h₁
+      rfl
+  · obtain ⟨h₁, h₂⟩ := h
+    intro k hk hk'
+    by_cases hmn : m = n
+    · subst hmn
+      rw [BC.Variants.lookup_set_self hnV₂] at h₁
+      rw [hυs'] at h₂
+      obtain rfl := Option.some.inj h₁
+      obtain rfl := Option.some.inj h₂
+      exact hle k hk
+    · rw [BC.Variants.lookup_set_ne hmn, h₂] at h₁
+      obtain rfl := Option.some.inj h₁
+      exact .refl
+
 /-! ## Totality -/
 
 theorem of_fuel (hD : D.WellFormed) :
@@ -675,6 +795,11 @@ theorem of_fuel (hD : D.WellFormed) :
           refine adt hD fun i hi => of_fuel hD n _ ?_
           have := List.sizeOf_lt_of_mem (List.getElem_mem hi)
           simp only [Value.adt.sizeOf_spec] at h
+          omega
+      | variants T k τs vs V =>
+          refine variants hD fun i hi => of_fuel hD n _ ?_
+          have := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+          simp only [Value.variants.sizeOf_spec] at h
           omega
       | bot v? τ => exact bot
       | fnPtr f τs τ_fn τ_fn_0 => exact fnPtr

@@ -49,13 +49,16 @@ theorem Value.CoverNode_m380A.write_cons {Ξ : BC.LftCtx} {n n' new : Value} {e 
   | fieldAdt hv _ _ ho _ =>
       subst hv ho
       trivial
+  | fieldVariants hv _ _ ho _ =>
+      subst hv ho
+      trivial
 
 /-- **A visible node with a live hard head is a cover node** (the nodes above the destination of
     `Eval-CallPtr-Body-Return`: visible, with their hard heads live, `hvisLive`). -/
 theorem Value.coverNode_of_visible_m380A {Ξ : BC.LftCtx} {n c : Value} {e : PathElem}
     (hv : n.visibleChildAt e = some c) (hh : n.HardHeadLive Ξ) : n.CoverNode_m380A Ξ := by
   cases n with
-  | tuple | box | adt | ifThenElse | fakeMutLoan | shrLoan => trivial
+  | tuple | box | adt | variants | ifThenElse | fakeMutLoan | shrLoan => trivial
   | mutBorrow => exact hh
   | resLoan res =>
       cases res with
@@ -72,7 +75,8 @@ theorem Value.coverNode_eraseCyclicSets_m380A {Ξ : BC.LftCtx} (v : Value) :
   cases v with
   | lit | var | tuple | mutBorrow | mutLoan | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | resLoan | activatedResLoan
-  | activatedResBorrow | cyclicResLoan | cyclicResBorrow | box | adt | fnPtr | ifThenElse =>
+  | activatedResBorrow | cyclicResLoan | cyclicResBorrow | box | adt | variants | fnPtr
+  | ifThenElse =>
       simp only [Value.eraseCyclicSets, Value.CoverNode_m380A]
   | deadMutBorrow _ _ _ _ _ o =>
       cases o with
@@ -120,7 +124,7 @@ def Value.CoverPath_m380A (Ξ : BC.LftCtx) (root : Value) (Q : PathElems) : Prop
 theorem Value.coverWrite_m380A {Δ : TyVarCtx} {Γk Ξ : BC.LftCtx} {root root' old new c : Value}
     {P Q : PathElems} (hw : Write root P new root') (hr : Read root P old)
     (hlk : Value.LowKeep_m380A D Δ Γk Ξ old new)
-    (hpath : Value.CoverPath_m380A Ξ root Q) (hc : Read root Q c) :
+    (hpath : Value.CoverPath_m380A Ξ root Q) (hc : Read root Q c) (hvw : root.VariantsWf D Δ.toBC) :
     Value.CoverPath_m380A Ξ root' Q ∧
       ∃ c', Read root' Q c' ∧ ∀ Α, BC.Subtype D Δ.toBC Γk Α c'.toBC c.toBC := by
   by_cases hs : ∃ e T, Q = P ++ e :: T
@@ -173,7 +177,7 @@ theorem Value.coverWrite_m380A {Δ : TyVarCtx} {Γk Ξ : BC.LftCtx} {root root' 
       · subst hT
         obtain ⟨m, hm, hmold⟩ := Read.split hr
         obtain rfl := Read.det hm hc
-        exact ⟨c', hc', hwT.subtype_back_le hmold hlk.1⟩
+        exact ⟨c', hc', hwT.subtype_back_le hmold hlk.1 (hvw.read hc)⟩
 
 /-! ### The carried cover -/
 
@@ -206,7 +210,8 @@ variable {Δ : TyVarCtx} {Γs Γv Ξ : BC.LftCtx} {Alpha : Finset Lifetime} {pos
 /-- **A lowering write keeping cover nodes keeps a cover.** -/
 theorem Env.CoverAt_m380A.write {Ω Ω' : Env} {π : Path} {old new : Value}
     (h : Env.CoverAt_m380A D Δ Γs Γv Alpha Ξ pos Q Ω) (hr : EnvRead Ω π old)
-    (hw : EnvWrite Ω π new Ω') (hlk : Value.LowKeep_m380A D Δ (Γs.kill Alpha) Ξ old new) :
+    (hw : EnvWrite Ω π new Ω') (hlk : Value.LowKeep_m380A D Δ (Γs.kill Alpha) Ξ old new)
+    (hvw : Env.VariantsWf D Δ Ω) :
     Env.CoverAt_m380A D Δ Γs Γv Alpha Ξ pos Q Ω' := by
   obtain ⟨hpath, c, hc, hsrc⟩ := h
   by_cases hpos : π.pos = pos
@@ -223,7 +228,7 @@ theorem Env.CoverAt_m380A.write {Ω Ω' : Env} {π : Path} {old new : Value}
           (fun Q₁ e Q₂ hQ => by
             obtain ⟨n, hn, hcn⟩ := hpath Q₁ e Q₂ hQ
             exact ⟨n, (EnvRead.root_iff_m380A hl).mp hn, hcn⟩)
-          ((EnvRead.root_iff_m380A hl).mp hc)
+          ((EnvRead.root_iff_m380A hl).mp hc) (hvw.root hl)
         refine ⟨fun Q₁ e Q₂ hQ => ?_, c', (EnvRead.root_iff_m380A hl').mpr hc',
           BCValueEndableSource_mono (hsub ∅) hsrc⟩
         obtain ⟨n, hn, hcn⟩ := hp' Q₁ e Q₂ hQ
@@ -254,10 +259,12 @@ theorem Env.CoverAt_m380A.step {s t : Env} (hK : Γs.kill Alpha = Ξ)
     (h : Env.CoverAt_m380A D Δ Γs Γv Alpha Ξ pos Q s) (hstep : DirectReorgEnd D Δ Ξ s t) :
     Env.CoverAt_m380A D Δ Γs Γv Alpha Ξ pos Q t := by
   rcases DirectReorgEnd.writes_m380A (Γ := Γs) hK hwf hΞs hstep with
-    heq | ⟨π, o, n, hr, hw, hlk⟩ | ⟨π₁, o₁, n₁, s₁, π₂, o₂, n₂, hr₁, hw₁, hlk₁, hr₂, hw₂, hlk₂⟩
+    heq | ⟨π, o, n, hr, hw, hlk⟩ |
+      ⟨π₁, o₁, n₁, s₁, π₂, o₂, n₂, hr₁, hw₁, hvn₁, hlk₁, hr₂, hw₂, hlk₂⟩
   · exact h.of_cyclicSetsEq heq
-  · exact h.write hr hw hlk
-  · exact (h.write hr₁ hw₁ hlk₁).write hr₂ hw₂ hlk₂
+  · exact h.write hr hw hlk hwf.variantsWf
+  · exact (h.write hr₁ hw₁ hlk₁ hwf.variantsWf).write hr₂ hw₂ hlk₂
+      (hw₁.variantsWf hwf.variantsWf hvn₁)
 
 /-- **A cover along a checked trace** of the phase context `Ξ = kill(Γs, Α)`. -/
 theorem Env.CoverAt_m380A.checked {Ω Ω' : Env} (hK : Γs.kill Alpha = Ξ)
@@ -276,14 +283,15 @@ theorem Env.CoverAt_m380A.checked {Ω Ω' : Env} (hK : Γs.kill Alpha = Ξ)
     shared borrow over a shared borrow (no cover node), lowering its view. -/
 theorem Env.CoverAt_m380A.shrEnvEnd {Ω Ω' : Env} (hK : Γs.kill Alpha = Ξ)
     (hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) → BC.LftLe Ξ α (some α₀))
-    (hs : ShrEnvEnd Ξ Ω Ω') (h : Env.CoverAt_m380A D Δ Γs Γv Alpha Ξ pos Q Ω) :
+    (hs : ShrEnvEnd Ξ Ω Ω') (h : Env.CoverAt_m380A D Δ Γs Γv Alpha Ξ pos Q Ω)
+    (hvw : Env.VariantsWf D Δ Ω) :
     Env.CoverAt_m380A D Δ Γs Γv Alpha Ξ pos Q Ω' := by
   induction hs with
   | refl => exact h
   | @tail b c hprefix hlast ih =>
       cases hlast with
       | kill hr hd hw =>
-          refine ih.write hr hw ⟨fun _ => ?_, fun h => h.elim⟩
+          refine ih.write hr hw ⟨fun _ => ?_, fun h => h.elim⟩ (ShrEnvEnd.variantsWf hprefix hvw)
           subst hK
           simp only [Value.toBC]
           exact .shrBorrow rfl rfl

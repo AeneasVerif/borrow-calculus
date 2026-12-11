@@ -123,7 +123,8 @@ theorem reorganization_renameHiddenAway_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         (Env.hctx_le_of_anchors hsubH fun q hq => by rwa [RetargetedBindings.anchors_eq hr]))
   refine ⟨(Ω.substLifetimes ρ).withCurFrame out,
     (Reorg.single (DirectReorg.substLifetimes ρ.injective hfrozen hΓ rfl)).trans
-      (Reorg.single (DirectReorg.subtype rfl hs hi₂.core.wellFormedAndLive.allLive)),
+      (Reorg.single (DirectReorg.subtype rfl hs hi₂.core.wellFormedAndLive.allLive
+        (Env.VariantsValid.of_hidden hi₂.core.wellFormedAndLive.allLive hi₂.hiddenWf.2.2.1))),
     hi₂, hb₂, envSubtype_preserves_var_frozen hs
       (rename_env_var_frozen (fun a ha => hfrozen a (hf ha)) hvars), ?_, ?_, ?_, ?_,
     /- round m262B: an injective renaming fixing the frozen lifetimes, then a retargeting of the

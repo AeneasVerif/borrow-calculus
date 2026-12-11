@@ -88,7 +88,8 @@ theorem SharedSubtypeVT.resBorrow_to_mutBorrow_of_live
   | deadMutBorrow he ht
   | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
   | cyclicResBorrow he ht | activatedResLoan he ht | box he ht | tuple he ht
-  | botBot he ht | adt he ht | cons he ht => cases ht
+  | botBot he ht | adt he ht | cons he ht | variants he ht | consVariants he ht
+  | variantsAdt he ht | variantsCons he ht => cases ht
   | fnPtr he ht => cases ht
   | folded he hne hs =>
       subst v
@@ -144,7 +145,8 @@ theorem SharedSubtypeVT.activatedBorrow_reserved_current
       | deadMutBorrow he htarget | shrBorrow he htarget | deadShrBorrow he htarget
       | fakeMutLoan he htarget | shrLoan he htarget | cyclicResBorrow he htarget
       | activatedResLoan he htarget | box he htarget | tuple he htarget
-      | botBot he htarget | adt he htarget | cons he htarget => cases htarget
+      | botBot he htarget | adt he htarget | cons he htarget | variants he htarget
+      | consVariants he htarget | variantsAdt he htarget | variantsCons he htarget => cases htarget
       | fnPtr he htarget => cases he
       | folded he hne hs => cases he
       | resBorrow he | resLoan he | cyclicResLoan he | cyclicMutLoan he

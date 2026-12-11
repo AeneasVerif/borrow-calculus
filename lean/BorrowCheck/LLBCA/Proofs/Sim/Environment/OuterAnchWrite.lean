@@ -75,7 +75,7 @@ theorem Write.anchChildOk_of_cons_m154D {old new r : Value} {e : PathElem} {S : 
   | activatedResLoan hv _ hout | cyclicResLoan hv _ hout | ifThenElse hv _ hout =>
       subst hv hout
       exact h
-  | fieldTuple hv _ _ hout | fieldAdt hv _ _ hout =>
+  | fieldTuple hv _ _ hout | fieldAdt hv _ _ hout | fieldVariants hv _ _ hout =>
       subst hv hout
       exact h
 
@@ -153,9 +153,9 @@ theorem Value.AnchStored_m151D.write_noCfg_m154D {G : Finset Lifetime} {root out
           obtain ⟨v₀, rfl, hwv, -⟩ := Write.cons_inv_fakeMutLoan_m154D hwc
           rcases hwv.read_cases hrM with ⟨hdisj, hr₁⟩ | ⟨S, rfl, hnS⟩ |
             ⟨S, hZS, hSne, m, hm, hwm⟩
-          · have hR₀ : v₀.StructAlong R := Value.StructAlong.of_visibleAlong_m151D
-              ((hwv.visibleAlong_iff R fun e S he => hdisj.1 ⟨e :: S, he.symm⟩).mp
-                hR.visibleAlong_m151D) hR.edges_m151D
+          · have hR₀ : v₀.StructAlong R :=
+              (hwv.structAlong_iff_m637 R fun e S he => hdisj.1 ⟨e :: S, he.symm⟩).mp
+                hR
             exact h.mb Q₀ a τ_p₁ τ_c₁ β τ_f γ v₀ R ℓ α₀ α τ_p_0 τ_p w hv₀ hr₀ hR₀ hr₁
           · cases S with
             | nil =>
@@ -175,11 +175,11 @@ theorem Value.AnchStored_m151D.write_noCfg_m154D {G : Finset Lifetime} {root out
             | nil => exact absurd rfl hSne
             | cons e' S =>
                 obtain ⟨w₀, rfl, -, -⟩ := Write.cons_inv_mutBorrow hwm
-                have hR₀ : v₀.StructAlong R := Value.StructAlong.of_visibleAlong_m151D
-                  ((hwv.visibleAlong_iff R fun e'' S'' he => by
+                have hR₀ : v₀.StructAlong R :=
+                  (hwv.structAlong_iff_m637 R fun e'' S'' he => by
                     have := congrArg List.length he
                     rw [hZS] at this
-                    simp at this).mp hR.visibleAlong_m151D) hR.edges_m151D
+                    simp at this).mp hR
                 exact h.mb Q₀ a τ_p₁ τ_c₁ β τ_f γ v₀ R ℓ α₀ α τ_p_0 τ_p w₀ hv₀ hr₀ hR₀ hm
 
 /-- A write of a leaf node (no visible child) that is not an activated reserved loan, a fake loan

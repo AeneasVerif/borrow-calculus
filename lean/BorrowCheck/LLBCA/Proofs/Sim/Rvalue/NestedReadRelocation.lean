@@ -34,12 +34,12 @@ theorem Write.mutableSpineHead_eq {v w new : Value} {P : PathElems}
   | base hp hw => exact (hne hp).elim
   | var hv hp hw hi | derefBox hv hp hw hi | derefMutBorrow hv hp hw hi | pinnedMutBorrow hv hp hw hi
   | cyclicMutBorrow hv hp hw hi | virtualMutLoan hv hp hw hi
-  | fakeMutLoan hv hp hw hi | shrLoan hv hp hw hi | bot hv hp hw hi | deadMutBorrow hv hp hw hi | deadShrBorrow hv hp hw hi 
+  | fakeMutLoan hv hp hw hi | shrLoan hv hp hw hi | bot hv hp hw hi | deadMutBorrow hv hp hw hi | deadShrBorrow hv hp hw hi
   | resLoan hv hp hw hi | cyclicResLoan hv hp hw hi
   | activatedResLoan hv hp hw hi | activatedResBorrow hv hp hw hi =>
       subst hv; subst hw
       rfl
-  | fieldTuple hv hg hp hw hi | fieldAdt hv hg hp hw hi =>
+  | fieldTuple hv hg hp hw hi | fieldAdt hv hg hp hw hi | fieldVariants hv hg hp hw hi =>
       subst hv; subst hw
       rfl
   | ifThenElse hv hp hw hi =>
@@ -160,7 +160,7 @@ private theorem Write.nested_mutBorrow_source {source new : Value} {P : PathElem
   | fakeMutLoan hv hp ho hi | shrLoan hv hp ho hi | bot hv hp ho hi | deadMutBorrow hv hp ho hi | deadShrBorrow hv hp ho hi 
   | resLoan hv hp ho hi | cyclicResLoan hv hp ho hi
   | activatedResLoan hv hp ho hi | activatedResBorrow hv hp ho hi => cases ho
-  | fieldTuple hv hg hp ho hi | fieldAdt hv hg hp ho hi => cases ho
+  | fieldTuple hv hg hp ho hi | fieldAdt hv hg hp ho hi | fieldVariants hv hg hp ho hi => cases ho
   | ifThenElse hv hp ho hi => cases ho
 
 private theorem Write.nested_mutBorrow_target {target new : Value} {P : PathElems}
@@ -178,7 +178,7 @@ private theorem Write.nested_mutBorrow_target {target new : Value} {P : PathElem
   | fakeMutLoan hv hp ho hi | shrLoan hv hp ho hi | bot hv hp ho hi | deadMutBorrow hv hp ho hi | deadShrBorrow hv hp ho hi 
   | resLoan hv hp ho hi | cyclicResLoan hv hp ho hi
   | activatedResLoan hv hp ho hi | activatedResBorrow hv hp ho hi => cases hv
-  | fieldTuple hv hg hp ho hi | fieldAdt hv hg hp ho hi => cases hv
+  | fieldTuple hv hg hp ho hi | fieldAdt hv hg hp ho hi | fieldVariants hv hg hp ho hi => cases hv
   | ifThenElse hv hp ho hi => cases hv
 
 theorem MutRead.nest_mutBorrow_read {root out current new : Value}
@@ -246,9 +246,9 @@ private theorem Write.nested_resLoan_source {source new : Value} {P : PathElems}
       exact ⟨_, hv⟩
   | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho | pinnedMutBorrow hv hp ho
   | cyclicMutBorrow hv hp ho | virtualMutLoan hv hp ho
-  | fakeMutLoan hv hp ho | shrLoan hv hp ho | bot hv hp ho | deadMutBorrow hv hp ho | deadShrBorrow hv hp ho | cyclicResLoan hv hp ho 
+  | fakeMutLoan hv hp ho | shrLoan hv hp ho | bot hv hp ho | deadMutBorrow hv hp ho | deadShrBorrow hv hp ho | cyclicResLoan hv hp ho
   | activatedResLoan hv hp ho | activatedResBorrow hv hp ho | fieldTuple hv hg hp ho
-  | fieldAdt hv hg hp ho | ifThenElse hv hp ho => cases ho
+  | fieldAdt hv hg hp ho | fieldVariants hv hg hp ho | ifThenElse hv hp ho => cases ho
 
 private theorem Write.nested_resLoan_target {target new : Value} {P : PathElems}
     {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
@@ -263,7 +263,7 @@ private theorem Write.nested_resLoan_target {target new : Value} {P : PathElems}
   | var hv | derefBox hv | derefMutBorrow hv | pinnedMutBorrow hv
   | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv 
   | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv | fieldTuple hv
-  | fieldAdt hv | ifThenElse hv => cases hv
+  | fieldAdt hv | fieldVariants hv | ifThenElse hv => cases hv
 
 theorem MutRead.nest_resLoan_read {root out current new : Value} {P Q : PathElems}
     {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
@@ -652,6 +652,9 @@ theorem PlaceEval.mapEnvExists {Γ : BC.LftCtx} {Ω Ω' : Env}
   | fieldAdt hv hg hP hi ih =>
       obtain ⟨ρ, hr⟩ := ih (pre ++ [PathElem.field _])
       exact ⟨ρ, .fieldAdt hv hg hP hr⟩
+  | fieldVariants hv hg hP hi ih =>
+      obtain ⟨ρ, hr⟩ := ih (pre ++ [PathElem.field _])
+      exact ⟨ρ, .fieldVariants hv hg hP hr⟩
 
 end BorrowCheck.LLBCA
 

@@ -35,7 +35,8 @@ def SubtypeTF.ArlFoundAny_fwv (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : 
 /-- One step of the descent to any node (w3's `SubtypeTF.arlPath_step`, without the head and
     the index bound of the found node). -/
 theorem SubtypeTF.arlPathAny_step_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {σ σ₀ u : Ty} {e : PathElem} {P : PathElems} (hσ : σ.StructHead) (hwf : σ.WellFormed D Δ)
+    {σ σ₀ u : Ty} {e : PathElem} {P : PathElems} (hD : D.WellFormed) (hσ : σ.StructHead)
+    (hwf : σ.WellFormed D Δ)
     (h₁ : Ty.StructAt σ [e] σ₀)
     (hrep : ∀ P' u' w σ', Ty.ReplaceAt σ (e :: P') u' w σ' →
       ∃ σ₀', Ty.ReplaceAt σ₀ P' u' w σ₀' ∧ Ty.ReplaceAt σ [e] σ₀ σ₀' σ')
@@ -48,7 +49,7 @@ theorem SubtypeTF.arlPathAny_step_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     ⟨τ₀, Α₀, hp, hh, hs, -, hi, hr⟩ | ⟨τ₀, Α₀, hp, hj, hi, hr⟩
   swap
   · exact .inr (SubtypeTF.ArlPre.of_peel hp hj hi hr)
-  rcases SubtypeTF.arlChild_step hσ hwf h₁ hh hs with ⟨τu, hstep, hlu, hsu, hru⟩ | hjDR
+  rcases SubtypeTF.arlChild_step hD hσ hwf h₁ hh hs with ⟨τu, hstep, hlu, hsu, hru⟩ | hjDR
   swap
   · exact .inr (SubtypeTF.ArlPre.of_peel hp hjDR hi hr)
   rcases ih hsu with ⟨t, Α', hpt, hut, hrt⟩ |
@@ -72,7 +73,7 @@ theorem SubtypeTF.arlPathAny_step_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 /-- **The transparent descent along a structural path to any node** (w3's
     `SubtypeTF.arlPath_inv` without its conditions on the node: the descent stops at `u` itself,
     before peeling the target there). -/
-theorem SubtypeTF.arlPathAny_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+theorem SubtypeTF.arlPathAny_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (hD : D.WellFormed) :
     ∀ {σ P u}, Ty.StructAt σ P u → ∀ {Α : LftSet} {τ : Ty},
       σ.WellFormed D Δ → SubtypeTF D Δ Γ Α σ τ →
       SubtypeTF.ArlFoundAny_fwv D Δ Γ Α σ τ P u ∨ SubtypeTF.ArlPre D Δ Γ Α σ τ P := by
@@ -86,14 +87,14 @@ theorem SubtypeTF.arlPathAny_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
   | @box σ₀ u P hσ₀ ih =>
       intro Α τ hwf h
       have hwf₀ := Ty.WellFormed.box_iff.mp hwf
-      refine SubtypeTF.arlPathAny_step_fwv (show (Ty.box σ₀).StructHead from trivial) hwf
+      refine SubtypeTF.arlPathAny_step_fwv hD (show (Ty.box σ₀).StructHead from trivial) hwf
         (.box .nil) (fun P' u' w σ' hr => ?_) (fun h' => ih hwf₀ h') h
       cases hr with
       | box hr' => exact ⟨_, hr', .box .nil⟩
   | @tuple σs i σ₀ u P hget hσ₀ ih =>
       intro Α τ hwf h
       have hwf₀ := Ty.WellFormed.tuple_iff.mp hwf _ (List.mem_of_getElem? hget)
-      refine SubtypeTF.arlPathAny_step_fwv (show (Ty.tuple σs).StructHead from trivial) hwf
+      refine SubtypeTF.arlPathAny_step_fwv hD (show (Ty.tuple σs).StructHead from trivial) hwf
         (.tuple hget .nil) (fun P' u' w σ' hr => ?_) (fun h' => ih hwf₀ h') h
       cases hr with
       | tuple hg hr' =>
@@ -103,7 +104,7 @@ theorem SubtypeTF.arlPathAny_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
   | @cons T n τs υs k υ u P hget hσ₀ ih =>
       intro Α τ hwf h
       have hwf₀ := (Ty.WellFormed.cons_iff.mp hwf).2.2 _ (List.mem_of_getElem? hget)
-      refine SubtypeTF.arlPathAny_step_fwv (show (Ty.cons T n τs υs).StructHead from trivial)
+      refine SubtypeTF.arlPathAny_step_fwv hD (show (Ty.cons T n τs υs).StructHead from trivial)
         hwf (.cons hget .nil) (fun P' u' w σ' hr => ?_) (fun h' => ih hwf₀ h') h
       cases hr with
       | cons hg hr' =>
@@ -113,7 +114,7 @@ theorem SubtypeTF.arlPathAny_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
   | @mutBorrow α τ_p τ_c u P hσ₀ ih =>
       intro Α τ hwf h
       have hwf₀ := (Ty.WellFormed.mutBorrow_iff.mp hwf).2.2.1
-      refine SubtypeTF.arlPathAny_step_fwv
+      refine SubtypeTF.arlPathAny_step_fwv hD
         (show (Ty.mutBorrow α τ_p τ_c).StructHead from trivial) hwf (.mutBorrow .nil)
         (fun P' u' w σ' hr => ?_) (fun h' => ih hwf₀ h') h
       cases hr with
@@ -195,7 +196,7 @@ theorem Value.fieldLoan_descent_fwv {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC
       (.mutLoan (BC.LftVar.ofOpt γ) v.toBC) := by
     simpa only [Value.toBC, BC.LftVar.monadLift_eq_ofOpt] using Read.structAt_toBC hrL hR₀
   have hvwf : v.toBC.WellFormed D Δ := (BC.Ty.WellFormed.mutLoan_iff.mp (hst.wellFormed hwff)).1
-  rcases BC.SubtypeTF.arlPathAny_fwv hst hwff hsub with ⟨t, Α₁, hp, hs, hr⟩ | hpre
+  rcases BC.SubtypeTF.arlPathAny_fwv hD hst hwff hsub with ⟨t, Α₁, hp, hs, hr⟩ | hpre
   · exact .inr ⟨t, Α₁, hp, hr, BC.SubtypeTF.arlTop_inv hD (t.size + 1) (Nat.lt_succ_self _)
       (Read.structAt_toBC hrM hR₁) (by simp [Value.toBC, BC.Ty.StructHead])
       (fun _ _ _ _ h => by simp [Value.toBC] at h) hvwf hs⟩

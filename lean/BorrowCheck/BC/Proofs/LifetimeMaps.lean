@@ -126,6 +126,10 @@ theorem Ty.allLifetimes_mapOptLifetimes {P Q : Option LftVar → Prop}
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.mapOptLifetimes, Ty.allLifetimes]
       exact fun ⟨h₀, h₁⟩ => ⟨ih₀ h₀, ih₁ h₁⟩
+  | variants T τs V _ ihV =>
+      rw [Ty.mapOptLifetimes_variants]
+      simp only [Ty.allLifetimes, Variants.forall_mem_map_optMap]
+      exact fun h υs hm υ hυ => ihV υs hm υ hυ (h υs hm υ hυ)
 
 /-- `∀ α? ∈ τ, P(α?)` is transported along a lifetime map leaving layout
     annotations. -/
@@ -177,6 +181,10 @@ theorem Ty.allLifetimes_mapOptLifetimesNoLayout {P Q : Option LftVar → Prop}
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.mapOptLifetimesNoLayout, Ty.allLifetimes]
       exact fun ⟨h₀, h₁⟩ => ⟨ih₀ h₀, ih₁ h₁⟩
+  | variants T τs V _ ihV =>
+      rw [Ty.mapOptLifetimesNoLayout_variants]
+      simp only [Ty.allLifetimes, Variants.forall_mem_map_optMap]
+      exact fun h υs hm υ hυ => ihV υs hm υ hυ (h υs hm υ hυ)
 
 /-- Valid lifetimes survive a lifetime map that sends valid lifetimes to valid
     lifetimes (`⊥` annotations and constructor layout arguments are not
@@ -322,6 +330,16 @@ theorem Ty.LiveLifetimes.endableRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
       simp only [Ty.Closed, Ty.ClosedIn] at hc
       exact .ifThenElse rfl (ih₀ hw.2.1 hc.1 h.1) (ih₁ hw.2.2 hc.2 h.2)
   | fnPtr => exact fun _ _ _ => .fnPtr rfl
+  | variants T τs V _ ihV =>
+      intro hw hc h
+      rw [Ty.LiveLifetimes_variants] at h
+      have hwV := (Ty.WellFormedL.variants_iff.mp hw).2.2
+      simp only [Ty.Closed, Ty.ClosedIn] at hc
+      exact .variants rfl fun n υs hn k hk =>
+        ihV υs (Variants.lookup_mem hn) _ (List.getElem_mem hk)
+          (hwV υs (Variants.lookup_mem hn) _ (List.getElem_mem hk))
+          (Variants.LC_iff.mp hc.2 υs (Variants.lookup_mem hn) _ (List.getElem_mem hk))
+          (h υs (Variants.lookup_mem hn) _ (List.getElem_mem hk))
 
 /-- `Ty.LiveLifetimes.endableRec` from a well-formed type. -/
 theorem Ty.LiveLifetimes.endable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -422,7 +440,7 @@ theorem Copy.fnSubView {D D' : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {φ τ
     (∃ n C τs τ_o, τ' = .fnPtr n C τs τ_o) ∧ SharedSubtype D Δ Γ φ τ' := by
   induction hc with
   | lit hs ht | var hs ht | shrBorrow hs ht | tuple hs ht | symbolic hs ht | ifThenElse hs ht
-  | adt hs ht | cons hs ht =>
+  | adt hs ht | cons hs ht | variants hs ht =>
       subst hs
       simp only [Ty.FnSubView] at hv
   | shrLoan hs _ ih =>
@@ -523,6 +541,32 @@ theorem Copyable.mapOpt {D : DeclCtx} {Δ : TyVarCtx}
       exact ih k (by simpa using hk) (fun α hα => hg α (by
         simp only [Ty.lifetimes]
         exact Tys.mem_foldl_lifetimes (List.getElem_mem _) hα))
+  | variants hv _ ih =>
+      intro hg
+      subst hv
+      rw [Ty.mapOptLifetimes_variants]
+      refine .variants rfl fun n υs hn k hk => ?_
+      obtain ⟨υs₀, hn₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn
+      simp only [List.getElem_map]
+      exact ih n υs₀ hn₀ k (by simpa using hk) fun α hα => hg α
+        (Ty.mem_lifetimes_variants.mpr ⟨υs₀, Variants.lookup_mem hn₀, _, List.getElem_mem _, hα⟩)
+
+/-- A set of variants is moveable iff all the fields of its variants are. -/
+theorem Ty.isMoveable_variants {D : DeclCtx} {Δ : TyVarCtx} {T : String} {τs : List Ty}
+    {V : List (Option (List Ty))} :
+    Ty.Moveable D Δ (.variants T τs V) ↔ ∀ υs, some υs ∈ V → ∀ υ ∈ υs, υ.Moveable D Δ := by
+  constructor
+  · intro h
+    cases h with
+    | variants heq h =>
+        cases heq
+        intro υs hm υ hυ
+        obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hm
+        obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+        exact h n υs hn k hk
+    | _ => cases ‹_ = _›
+  · exact fun h => .variants rfl fun n υs hn k hk =>
+      h υs (Variants.lookup_mem hn) _ (List.getElem_mem hk)
 
 /-- Moveability is preserved by a lifetime map that fixes `∅`. -/
 theorem Ty.Moveable.mapOpt {D : DeclCtx} {Δ : TyVarCtx}
@@ -582,6 +626,11 @@ theorem Ty.Moveable.mapOpt {D : DeclCtx} {Δ : TyVarCtx}
       intro h
       simp only [Ty.mapOptLifetimes, Ty.isMoveable_ifThenElse] at h ⊢
       exact ⟨ih₀ h.1, ih₁ h.2⟩
+  | variants T τs V _ ihV =>
+      intro h
+      rw [Ty.isMoveable_variants] at h
+      rw [Ty.mapOptLifetimes_variants, Ty.isMoveable_variants, Variants.forall_mem_map_optMap]
+      exact fun υs hm υ hυ => ihV υs hm υ hυ (h υs hm υ hυ)
 
 /-- `Ty.Moveable.mapOpt` for the map leaving layout annotations. -/
 theorem Ty.Moveable.mapOptNoLayout {D : DeclCtx} {Δ : TyVarCtx}
@@ -641,6 +690,12 @@ theorem Ty.Moveable.mapOptNoLayout {D : DeclCtx} {Δ : TyVarCtx}
       intro h
       simp only [Ty.mapOptLifetimesNoLayout, Ty.isMoveable_ifThenElse] at h ⊢
       exact ⟨ih₀ h.1, ih₁ h.2⟩
+  | variants T τs V _ ihV =>
+      intro h
+      rw [Ty.isMoveable_variants] at h
+      rw [Ty.mapOptLifetimesNoLayout_variants, Ty.isMoveable_variants,
+          Variants.forall_mem_map_optMap]
+      exact fun υs hm υ hυ => ihV υs hm υ hυ (h υs hm υ hυ)
 
 /-- The type-argument lookup commutes with mapping the arguments. -/
 private theorem TypeDecl.tyArg_map {T_d : TypeDecl} {τs : List Ty} {e : Ty → Ty}
@@ -658,6 +713,12 @@ theorem Ty.mapOptLifetimesNoLayout_shiftLft (g : Option Lifetime → Option Life
       (τ.mapOptLifetimesNoLayout g).shiftLft c)
     (motive_2 := fun τs => ∀ c, (τs.map (Ty.shiftLft c)).map (Ty.mapOptLifetimesNoLayout g) =
       (τs.map (Ty.mapOptLifetimesNoLayout g)).map (Ty.shiftLft c))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ c, (υs.map (Ty.shiftLft c)).map
+                            (Ty.mapOptLifetimesNoLayout g) =
+      (υs.map (Ty.mapOptLifetimesNoLayout g)).map (Ty.shiftLft c))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ c, (υs.map (Ty.shiftLft c)).map
+                              (Ty.mapOptLifetimesNoLayout g) =
+      (υs.map (Ty.mapOptLifetimesNoLayout g)).map (Ty.shiftLft c))
     (t := τ)
   case lit | var | symbolic =>
     intros
@@ -699,10 +760,24 @@ theorem Ty.mapOptLifetimesNoLayout_shiftLft (g : Option Lifetime → Option Life
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ c
     simp only [Ty.shiftLft, Ty.mapOptLifetimesNoLayout, ih₀, ih₁]
+  case variants =>
+    intro T τs V _ ihV c
+    rw [Ty.shiftLft_variants, Ty.mapOptLifetimesNoLayout_variants,
+      Ty.mapOptLifetimesNoLayout_variants, Ty.shiftLft_variants]
+    congr 1
+    exact Variants.map_optMap_comm fun υs hm => ihV υs hm c
   case nil => intro c; rfl
   case cons =>
     intro τ τs ih ihs c
     simp only [List.map_cons, ih, ihs]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- Transport of a pointwise property along index-wise related lists. -/
 theorem List.forall_mem_of_getElem_rel {α β : Type} {P : α → Prop} {Q : β → Prop}
@@ -759,6 +834,33 @@ inductive Ty.LftMapRel (g : Option Lifetime → Option Lifetime) : Ty → Ty →
   | ifThenElse {s : SymbolicId} {τ₀ τ₁ τ'₀ τ'₁ : Ty} :
       LftMapRel g τ₀ τ'₀ → LftMapRel g τ₁ τ'₁ →
       LftMapRel g (.ifThenElse s τ₀ τ₁) (.ifThenElse s τ'₀ τ'₁)
+  | variants {T : String} {τs τs₂ : List Ty} {V V' : List (Option (List Ty))}
+      (hlen : V.length = V'.length)
+      (hnone : ∀ n, Variants.lookup V n = none ↔ Variants.lookup V' n = none)
+      (hlenυ : ∀ n υs υs', Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+        υs.length = υs'.length)
+      (h : ∀ n υs υs', Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+        ∀ k (hk : k < υs.length) (hk' : k < υs'.length), LftMapRel g υs[k] υs'[k]) :
+      LftMapRel g (.variants T τs V) (.variants T τs₂ V')
+
+/-- `Ty.LftMapRel.variants` between two images of a set of variants. -/
+theorem Ty.LftMapRel.variants_map {g : Option Lifetime → Option Lifetime} {f₁ f₂ : Ty → Ty}
+    {T : String} {τs τs₂ : List Ty} {V : List (Option (List Ty))}
+    (h : ∀ υs, some υs ∈ V → ∀ υ ∈ υs, Ty.LftMapRel g (f₁ υ) (f₂ υ)) :
+    Ty.LftMapRel g (.variants T τs (V.map (Option.map (List.map f₁))))
+      (.variants T τs₂ (V.map (Option.map (List.map f₂)))) := by
+  refine .variants (by simp) (fun n => by
+      rw [Variants.lookup_map_optMap_eq_none, Variants.lookup_map_optMap_eq_none])
+    (fun n υs υs' h₁ h₂ => ?_) (fun n υs υs' h₁ h₂ k hk hk' => ?_)
+  · obtain ⟨υs₁, e₁, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₁
+    obtain ⟨υs₂, e₂, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₂
+    obtain rfl := Option.some.inj (e₁.symm.trans e₂)
+    simp
+  · obtain ⟨υs₁, e₁, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₁
+    obtain ⟨υs₂, e₂, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₂
+    obtain rfl := Option.some.inj (e₁.symm.trans e₂)
+    simp only [List.getElem_map]
+    exact h _ (Variants.lookup_mem e₁) _ (List.getElem_mem _)
 
 /-- The layout-preserving lifetime map is an instance of the relation. -/
 theorem Ty.LftMapRel.noLayout (g : Option Lifetime → Option Lifetime) :
@@ -801,6 +903,9 @@ theorem Ty.LftMapRel.noLayout (g : Option Lifetime → Option Lifetime) :
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.mapOptLifetimesNoLayout]
       exact .ifThenElse ih₀ ih₁
+  | variants T τs V _ ihV =>
+      rw [Ty.mapOptLifetimesNoLayout_variants]
+      simpa using Ty.LftMapRel.variants_map (f₁ := id) (τs := τs) (τs₂ := τs) (T := T) ihV
 
 /-- Instantiating a lifetime with mapped arguments is mapping the instantiation,
     when the map fixes `∅`. -/
@@ -906,6 +1011,10 @@ theorem Ty.LftMapRel.substDecl {g : Option Lifetime → Option Lifetime} (hg : g
       intro αs τs
       simp only [Ty.substDecl]
       exact .ifThenElse (ih₀ αs τs) (ih₁ αs τs)
+  | variants U υs V _ ihV =>
+      intro αs τs
+      rw [Ty.substDecl_variants, Ty.substDecl_variants]
+      exact Ty.LftMapRel.variants_map fun ws hm w hw => ihV ws hm w hw αs τs
 
 
 
@@ -946,6 +1055,11 @@ theorem Ty.mapOptLifetimesNoLayout_comp (g₁ g₂ : Option Lifetime → Option 
       congr 1
       exact List.map_congr_left ihs
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Ty.mapOptLifetimesNoLayout, ih₀, ih₁]
+  | variants T τs V _ ihV =>
+      rw [Ty.mapOptLifetimesNoLayout_variants, Ty.mapOptLifetimesNoLayout_variants,
+        Ty.mapOptLifetimesNoLayout_variants, Variants.map_optMap_map]
+      congr 1
+      exact Variants.map_optMap_congr fun υs hm => List.map_congr_left (ihV υs hm)
 
 /-- The free lifetimes of the endpoints of a member constraint are live. -/
 theorem LftVarConstraint.freeLive_of_mem {Γ : LftCtx} {C : List LftVarConstraint}
@@ -1024,6 +1138,11 @@ theorem Ty.mapOptLifetimesNoLayout_eq_self_of_allLifetimes {P : Option LftVar �
       simp only [Ty.allLifetimes]
       rintro ⟨h₀, h₁⟩
       simp only [Ty.mapOptLifetimesNoLayout, ih₀ h₀, ih₁ h₁]
+  | variants T τs V _ ihV =>
+      simp only [Ty.allLifetimes]
+      intro h
+      rw [Ty.mapOptLifetimesNoLayout_variants, Variants.map_optMap_id fun υs hm =>
+        hlist υs fun υ hυ => ihV υs hm υ hυ (h υs hm υ hυ)]
 
 /-- A layout-preserving lifetime map fixing every valid lifetime fixes a type
     with valid lifetimes. -/
@@ -1081,6 +1200,13 @@ theorem Ty.mapOptLifetimesNoLayout_mapOpt {g₁ g₂ h : Option Lifetime → Opt
       exact List.map_congr_left ihs
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.mapOptLifetimes, Ty.mapOptLifetimesNoLayout, ih₀, ih₁]
+  | variants T τs V _ ihV =>
+      rw [Ty.mapOptLifetimes_variants, Ty.mapOptLifetimesNoLayout_variants,
+        Ty.mapOptLifetimesNoLayout_variants, Ty.mapOptLifetimes_variants]
+      congr 1
+      exact Variants.map_optMap_comm fun υs hm => by
+        simp only [List.map_map]
+        exact List.map_congr_left (ihV υs hm)
 
 /-- Mapping a symbol-preserving function over a list preserves the folded
     symbolic ids. -/
@@ -1122,6 +1248,10 @@ theorem Ty.symbolicIds_mapOptLifetimesNoLayout (g : Option Lifetime → Option L
       simp only [Ty.mapOptLifetimesNoLayout, Ty.symbolicIds, ih]
       rw [Tys.foldl_symbolicIds_map τs ∅ ihs]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Ty.mapOptLifetimesNoLayout, Ty.symbolicIds, ih₀, ih₁]
+  | variants T τs V _ ihV =>
+      rw [Ty.mapOptLifetimesNoLayout_variants, Ty.symbolicIds_variants, Ty.symbolicIds_variants,
+        Variants.unionMap_map_optMap]
+      exact Variants.unionMap_congr fun υs hm => Tys.foldl_symbolicIds_map υs ∅ (ihV υs hm)
 
 /-- A lifetime map does not change the symbolic ids. -/
 theorem Ty.symbolicIds_mapOptLifetimes (g : Option Lifetime → Option Lifetime) :
@@ -1149,6 +1279,10 @@ theorem Ty.symbolicIds_mapOptLifetimes (g : Option Lifetime → Option Lifetime)
       simp only [Ty.mapOptLifetimes, Ty.symbolicIds, ih]
       rw [Tys.foldl_symbolicIds_map τs ∅ ihs]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Ty.mapOptLifetimes, Ty.symbolicIds, ih₀, ih₁]
+  | variants T τs V _ ihV =>
+      rw [Ty.mapOptLifetimes_variants, Ty.symbolicIds_variants, Ty.symbolicIds_variants,
+        Variants.unionMap_map_optMap]
+      exact Variants.unionMap_congr fun υs hm => Tys.foldl_symbolicIds_map υs ∅ (ihV υs hm)
 
 /-- The folded symbolic ids of a list are empty iff those of every element are. -/
 theorem Tys.foldl_symbolicIds_eq_empty :
@@ -1208,6 +1342,16 @@ theorem Ty.substSymbolicIds_eq_self_of_symbolicIds {η : SymbolicId → Symbolic
       intro h
       simp only [Ty.symbolicIds, Finset.union_eq_empty, Tys.foldl_symbolicIds_eq_empty] at h
       simp only [Ty.substSymbolicIds, hl τs ihs h.1.2, ih h.2]
+  | variants T τs V _ ihV =>
+      intro h
+      have h' : ∀ υs, some υs ∈ V → ∀ υ ∈ υs, υ.symbolicIds = ∅ := by
+        intro υs hm υ hυ
+        refine Finset.eq_empty_of_forall_notMem fun s hs => ?_
+        have := (Ty.mem_symbolicIds_variants (T := T) (τs := τs)).mpr ⟨υs, hm, υ, hυ, hs⟩
+        rw [h] at this
+        simp at this
+      rw [Ty.substSymbolicIds_variants, Variants.map_optMap_id fun υs hm =>
+        hl υs (fun υ hυ => ihV υs hm υ hυ) (h' υs hm)]
 
 /-- Shifting does not change the symbolic ids. -/
 theorem Ty.symbolicIds_shiftLft (τ : Ty) : ∀ c, (τ.shiftLft c).symbolicIds = τ.symbolicIds := by
@@ -1239,6 +1383,12 @@ theorem Ty.symbolicIds_shiftLft (τ : Ty) : ∀ c, (τ.shiftLft c).symbolicIds =
       simp only [Ty.shiftLft, Ty.symbolicIds, ih]
       rw [Tys.foldl_symbolicIds_map τs ∅ (fun τ hτ => ihs τ hτ (c + 1))]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ => intro c; simp only [Ty.shiftLft, Ty.symbolicIds, ih₀, ih₁]
+  | variants T τs V _ ihV =>
+      intro c
+      rw [Ty.shiftLft_variants, Ty.symbolicIds_variants, Ty.symbolicIds_variants,
+        Variants.unionMap_map_optMap]
+      exact Variants.unionMap_congr fun υs hm =>
+        Tys.foldl_symbolicIds_map υs ∅ (fun υ hυ => ihV υs hm υ hυ c)
 
 private theorem Ty.symbolicIds_substDecl_empty_aux {T_d : TypeDecl} (τ : Ty) :
     ∀ (αs : List (Option LftVar)) (τs : List Ty), (∀ τ ∈ τs, τ.symbolicIds = ∅) →
@@ -1311,6 +1461,20 @@ private theorem Ty.symbolicIds_substDecl_empty_aux {T_d : TypeDecl} (τ : Ty) :
       simp only [Ty.symbolicIds, Finset.union_eq_empty, Tys.foldl_symbolicIds_eq_empty] at h
       simp only [Ty.substDecl, Ty.symbolicIds, ih _ _ hτs' h.2, Finset.union_empty]
       exact hl _ _ vs (fun v hv => ihs v hv _ _ hτs') h.1.2
+  | variants U υs V _ ihV =>
+      intro αs τs hτs h
+      rw [Ty.substDecl_variants]
+      refine Finset.eq_empty_of_forall_notMem fun s hs => ?_
+      obtain ⟨ws, hm, w, hw, hs⟩ := Ty.mem_symbolicIds_variants.mp hs
+      obtain ⟨ws₀, hm₀, rfl⟩ := Variants.some_mem_map_optMap.mp hm
+      obtain ⟨w₀, hw₀, rfl⟩ := List.mem_map.mp hw
+      have h₀ : w₀.symbolicIds = ∅ := by
+        refine Finset.eq_empty_of_forall_notMem fun s' hs' => ?_
+        have := (Ty.mem_symbolicIds_variants (T := U) (τs := υs)).mpr ⟨ws₀, hm₀, w₀, hw₀, hs'⟩
+        rw [h] at this
+        simp at this
+      rw [ihV ws₀ hm₀ w₀ hw₀ αs τs hτs h₀] at hs
+      simp at hs
 
 /-- Instantiating a symbol-free type with symbol-free arguments is symbol free. -/
 theorem Ty.symbolicIds_substDecl_empty {T_d : TypeDecl} {αs : List (Option LftVar)}

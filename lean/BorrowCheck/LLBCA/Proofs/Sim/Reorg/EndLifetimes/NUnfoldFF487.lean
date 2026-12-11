@@ -65,6 +65,12 @@ theorem Value.SLPathFP.alphaAtV_le_alphaAt_m482I {Γ : BC.LftCtx} {c : Value} {R
       exact ih (fun R₁ R₂ ℓ α₀ α τ_p_0 τ_p w hR hr =>
         hv (.field i :: R₁) R₂ ℓ α₀ α τ_p_0 τ_p w (by rw [hR]; rfl)
           (Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hget], hr⟩)) hA
+  | @variants T n τs vs V i v P P' _ hget _ ih =>
+      intro Α Α' hv hA
+      simp only [Value.alphaAtV_m476A, Value.alphaAt, hget]
+      exact ih (fun R₁ R₂ ℓ α₀ α τ_p_0 τ_p w hR hr =>
+        hv (.field i :: R₁) R₂ ℓ α₀ α τ_p_0 τ_p w (by rw [hR]; rfl)
+          (Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hget], hr⟩)) hA
   | @fakeMutLoan α v P P' _ ih =>
       intro Α Α' hv hA
       simp only [Value.alphaAtV_m476A, Value.alphaAt]
@@ -152,7 +158,7 @@ theorem Value.unfold_toBC_sub_ff_m482I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
 theorem Env.nunfoldRecheckFF_m482I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCtx}
     {Α₀ Α₂ : BC.LftSet} {ad ad' : Bool} {T₀ : String} {n₀ : Nat} {αs₀ : List (Option Lifetime)}
     {θ₀ : BC.Ty} {τs₀ : List BC.Ty} {vs₀ : List Value} {ηs₀ : List Lifetime} {φ₀ : Bool}
-    {k₀ : Nat} (hk₀ : k₀ < vs₀.length)
+    {k₀ : Nat} (hD : D.WellFormed) (hk₀ : k₀ < vs₀.length)
     (hwfK₀ : (Value.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ vs₀ ηs₀ none φ₀).WellFormed D Δ Γh Α₀ ad)
     {R : PathElems} {R' : BC.PathElems} (hR : vs₀[k₀].SLPathFP R R') {T : String} {n : Nat}
     {αs : List (Option Lifetime)} {θ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {φ : Bool}
@@ -165,10 +171,11 @@ theorem Env.nunfoldRecheckFF_m482I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.Lf
       ∀ (hk' : k₀ < (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some)).length),
         BC.Subtype D Δ.toBC Γh Α₀ f₀'.toBC (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] := by
   intro T_d₀ hT₀ hk'
-  obtain ⟨-, hfield⟩ := hwfK₀.foldedField hk₀
+  obtain ⟨hwfk, hfield⟩ := hwfK₀.foldedField hk₀
   have hnode := Value.unfold_toBC_sub_ff_m482I hT hex hwfN hff
     (Value.alphaAtV_m476A Γh Α₀ vs₀[k₀] R)
-  have hcong := hR.toBC_subV_m476A (D := D) (Δ := Δ.toBC) (Γ := Γh) (Α := Α₀) hrN hwP hnode
+  have hcong := hR.toBC_subV_m476A (D := D) (Δ := Δ.toBC) (Γ := Γh) (Α := Α₀)
+    (hwfk.weak hD).toBCWF hrN hwP hnode
   obtain ⟨-, hty⟩ := hfield T_d₀ hT₀ hk'
   have hty' : BC.Subtype D Δ.toBC Γh Α₀ vs₀[k₀].toBC
       (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] := by
@@ -207,7 +214,7 @@ theorem Env.nestedUnfoldLSF_m482I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   obtain ⟨f₀', hwP⟩ := read_write_exists hrN (.adt T n true none τs vs [] none false)
   obtain ⟨out, hwK⟩ := read_write_exists hrK
     (.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ (vs₀.set k₀ f₀') ηs₀ none φ₀)
-  have hre := Env.nunfoldRecheckFF_m482I hk₀ hwfK₀ hR hT hex hrN hwfN hff hwP
+  have hre := Env.nunfoldRecheckFF_m482I hwf.declsWf hk₀ hwfK₀ hR hT hex hrN hwfN hff hwP
   refine ⟨f₀', out, hwP, hwK,
     Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk₀) rfl rfl hwP) hwK,
     x, root, out, Q₀, T₀, n₀, αs₀, θ₀, τs₀, vs₀, ηs₀, none, φ₀, k₀, hk₀, R, T, n, (αs, θ), τs, vs,
@@ -264,8 +271,8 @@ theorem Env.nestedUnfoldLSF_ff_m487A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   have hffN := (hffe.read hrAll).root
   have hnode := Value.unfold_toBC_sub_ff_m482I hT hex hwfN hffN
     (Value.alphaAtV_m476A (Env.hctx Γ Ω) ∅ vs₀[k₀] R)
-  have hcong := hR.toBC_subV_m476A (D := D) (Δ := Δ.toBC) (Γ := Env.hctx Γ Ω) (Α := ∅) hrN hwP
-    hnode
+  have hcong := hR.toBC_subV_m476A (D := D) (Δ := Δ.toBC) (Γ := Env.hctx Γ Ω) (Α := ∅)
+    (((hwfK₀.foldedField hk₀).1.weak hwf.declsWf).toBCWF) hrN hwP hnode
   have hty := (Value.FFAR_iff_children.mp hK₀).1 αs₀ θ₀ T_d₀ rfl rfl hT₀ k₀ hk₀ hk'
   have hty' : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) ∅ vs₀[k₀].toBC
       (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] := by

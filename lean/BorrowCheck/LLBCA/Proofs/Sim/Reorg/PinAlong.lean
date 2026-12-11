@@ -12,7 +12,7 @@ node, its BC view and its shared core, so it keeps `sim_inv` whenever every ance
 pinned node only looks at its child through its BC view, its well-formedness, or its shared
 view. `Value.PinAlong` is the class of such paths: the visible paths (tuples, ADT fields,
 boxes, mutable borrows, fake mutable loans, shared loans, reserved loans of reserved borrows,
-conditionals) extended with the fields of folded ADT values.
+conditionals) extended with the fields of folded ADT values and of sets of variants.
 -/
 
 @[expose] public section
@@ -28,6 +28,7 @@ def Value.pinChildAt : Value → PathElem → Option Value
   | .resLoan true _ _ _ _ v _ _ _ _ _, .loan => some v
   | .box v, .deref => some v
   | .adt _ _ _ _ _ vs _ _ _, .field i => vs[i]?
+  | .variants _ _ _ vs _, .field i => vs[i]?
   | .ifThenElse _ _ v _ _, .ifThenElse => some v
   | .activatedResBorrow _ _ _ _ v, .loan => some v
   | .activatedResLoan _ _ _ _ _ v, .loan => some v
@@ -40,7 +41,7 @@ def Value.PinAlong : Value → PathElems → Prop
 
 /-- The heads of the nodes `pinChildAt` goes through. -/
 def Value.pinSpineHead : Value → Bool
-  | .tuple .. | .mutBorrow .. | .fakeMutLoan .. | .shrLoan .. | .box .. | .adt ..
+  | .tuple .. | .mutBorrow .. | .fakeMutLoan .. | .shrLoan .. | .box .. | .adt .. | .variants ..
   | .ifThenElse .. | .activatedResBorrow .. | .activatedResLoan .. => true
   | .resLoan res .. => res
   | _ => false
@@ -59,12 +60,14 @@ theorem Value.pinChildAt_childAt {v c : Value} {e : PathElem} (h : v.pinChildAt 
   next => exact h
   next => exact h
   next => exact h
+  next => exact h
   next => cases h
 
 theorem Value.pinSpineHead_of_pinChildAt {v c : Value} {e : PathElem}
     (h : v.pinChildAt e = some c) : v.pinSpineHead = true := by
   unfold Value.pinChildAt at h
   split at h
+  next => rfl
   next => rfl
   next => rfl
   next => rfl
@@ -162,6 +165,7 @@ theorem Value.PinAlong.cycleFreePath {v : Value} {P : PathElems} (hpa : v.PinAlo
         next => trivial
         next => trivial
         next => trivial
+        next => trivial
         next => cases hc
       · rw [Value.pinChildAt_childAt hc] at hc'
         cases hc'
@@ -178,6 +182,10 @@ theorem Value.visibleChildAt_pinChildAt {v c : Value} {e : PathElem}
   next => exact hc
   next => exact hc
   next => exact hc
+  next =>
+      split at hc
+      next => exact hc
+      next => cases hc
   next => exact hc
   next => cases hc
 
@@ -227,7 +235,7 @@ theorem Value.PinnableAlong.pinAlong {H : Lifetime → Prop} :
           | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.childAt]
       | lit | tuple | mutLoan | mutBorrow | cyclicMutLoan | fakeMutLoan
         | shrLoan | shrBorrow | resBorrow | activatedResBorrow
-        | cyclicResBorrow | activatedResLoan | box | adt | fnPtr | ifThenElse =>
+        | cyclicResBorrow | activatedResLoan | box | adt | fnPtr | ifThenElse | variants =>
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse =>
             simp_all [Value.childAt, Value.pinChildAt]
@@ -246,7 +254,7 @@ theorem Write.pinSpineHead_eq {v w new : Value} {P : PathElems}
   | activatedResLoan hv hp hw hi | activatedResBorrow hv hp hw hi =>
       subst hv; subst hw
       rfl
-  | fieldTuple hv hg hp hw hi | fieldAdt hv hg hp hw hi =>
+  | fieldTuple hv hg hp hw hi | fieldAdt hv hg hp hw hi | fieldVariants hv hg hp hw hi =>
       subst hv; subst hw
       rfl
   | ifThenElse hv hp hw hi =>
@@ -357,8 +365,8 @@ private theorem SharedSubtypeVT.pin_root_aux {Γ : BC.LftCtx} {v : Value} {τ : 
   | activatedResBorrow hv | activatedResBorrowSkip hv | resLoan hv | cyclicResLoan hv
   | activatedResLoan hv | activatedResLoanSkip hv | box hv | tuple hv | fnPtr hv | botBot hv
   | botEnter hv | deadMutBorrowEnter hv | deadShrBorrowEnter hv | shrLoanLeft hv | adt hv
-  | folded hv | cons hv | symbolicElim hv
-  | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
+  | folded hv | cons hv | variants hv | consVariants hv | variantsAdt hv | variantsCons hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv =>
       intro he
       rw [he] at hv
       cases hv
@@ -758,6 +766,93 @@ private theorem SharedSubtypeVT.pin_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.Ty
           · simp only [List.getElem_set_ne (fun h => hji h.symm)]
             exact hall j (by simpa using hj)
       | _ => simp only [reduceCtorEq] at *
+  | variants hv hτ hD hlenτ hcompτ hVlen hlk hlen hall hσ hlenO hcompO ih =>
+      intro S v' hS hr hw
+      subst hv
+      cases hw with
+      | base hS' _ => exact (hS hS').elim
+      | @fieldVariants _ _ _ υ_f υ' _ _ _ υs _ i _ Pi hv' hget hp hout hi =>
+          cases hv'
+          subst hp hout
+          obtain ⟨hi', hgeti⟩ := List.getElem?_eq_some_iff.mp hget
+          refine .variants rfl hτ hD hlenτ hcompτ hVlen hlk (by simpa using hlen)
+            (fun j hj => ?_) hσ hlenO hcompO
+          by_cases hji : j = i
+          · subst hji
+            simp only [List.getElem_set_self]
+            have hin := hall j hi'
+            have ihj := @ih j hi'
+            simp only [hgeti] at hin ihj
+            exact pin_combine hin ihj
+              (hr.after_child (by simp [Value.childAt, hget])) hi
+          · simp only [List.getElem_set_ne (fun h => hji h.symm)]
+            exact hall j (by simpa using hj)
+      | _ => simp only [reduceCtorEq] at *
+  | consVariants hv hτ hD hlenτ hcompτ hVlen hlk hlen hall hσ hlenO hcompO ih =>
+      intro S v' hS hr hw
+      subst hv
+      cases hw with
+      | base hS' _ => exact (hS hS').elim
+      | @fieldAdt _ _ _ υ_f υ' _ _ _ _ _ υs _ _ _ i _ Pi hv' hget hp hout hi =>
+          cases hv'
+          subst hp hout
+          obtain ⟨hi', hgeti⟩ := List.getElem?_eq_some_iff.mp hget
+          refine .consVariants rfl hτ hD hlenτ hcompτ hVlen hlk (by simpa using hlen)
+            (fun j hj => ?_) hσ hlenO hcompO
+          by_cases hji : j = i
+          · subst hji
+            simp only [List.getElem_set_self]
+            have hin := hall j hi'
+            have ihj := @ih j hi'
+            simp only [hgeti] at hin ihj
+            exact pin_combine hin ihj
+              (hr.after_child (by simp [Value.childAt, hget])) hi
+          · simp only [List.getElem_set_ne (fun h => hji h.symm)]
+            exact hall j (by simpa using hj)
+      | _ => simp only [reduceCtorEq] at *
+  | variantsAdt hv hτ hD hlenα hlenτ hcompτ hn hη hf hlen hall ih =>
+      intro S v' hS hr hw
+      subst hv
+      cases hw with
+      | base hS' _ => exact (hS hS').elim
+      | @fieldVariants _ _ _ υ_f υ' _ _ _ υs _ i _ Pi hv' hget hp hout hi =>
+          cases hv'
+          subst hp hout
+          obtain ⟨hi', hgeti⟩ := List.getElem?_eq_some_iff.mp hget
+          refine .variantsAdt rfl hτ hD hlenα hlenτ hcompτ hn hη hf (by simpa using hlen)
+            (fun j hj => ?_)
+          by_cases hji : j = i
+          · subst hji
+            simp only [List.getElem_set_self]
+            have hin := hall j hi'
+            have ihj := @ih j hi'
+            simp only [hgeti] at hin ihj
+            exact pin_combine hin ihj
+              (hr.after_child (by simp [Value.childAt, hget])) hi
+          · simp only [List.getElem_set_ne (fun h => hji h.symm)]
+            exact hall j (by simpa using hj)
+      | _ => simp only [reduceCtorEq] at *
+  | variantsCons hv hτ hlenτ hcompτ hlen hall ih =>
+      intro S v' hS hr hw
+      subst hv
+      cases hw with
+      | base hS' _ => exact (hS hS').elim
+      | @fieldVariants _ _ _ υ_f υ' _ _ _ υs _ i _ Pi hv' hget hp hout hi =>
+          cases hv'
+          subst hp hout
+          obtain ⟨hi', hgeti⟩ := List.getElem?_eq_some_iff.mp hget
+          refine .variantsCons rfl hτ hlenτ hcompτ (by simpa using hlen) (fun j hj => ?_)
+          by_cases hji : j = i
+          · subst hji
+            simp only [List.getElem_set_self]
+            have hin := hall j hi'
+            have ihj := @ih j hi'
+            simp only [hgeti] at hin ihj
+            exact pin_combine hin ihj
+              (hr.after_child (by simp [Value.childAt, hget])) hi
+          · simp only [List.getElem_set_ne (fun h => hji h.symm)]
+            exact hall j (by simpa using hj)
+      | _ => simp only [reduceCtorEq] at *
   | symbolicElim hv =>
       intro S v' hS hr hw
       subst hv
@@ -933,6 +1028,29 @@ theorem Value.WellFormed.write_pinAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
           exact h
         · rw [List.getElem_set_ne (Ne.symm hkf)]
           exact hhas hcons k (by simpa using hk) hk'
+  | @fieldVariants v v_n out υ_f υ' T n τs υs V f projs Pi hv hlookup hP hout hinner ih =>
+      intro Α ad hwf hread hpa
+      subst hv hP hout
+      obtain ⟨hp', hr'⟩ := hpa.step hread hlookup
+      obtain ⟨hf, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      obtain ⟨hlk, ⟨T_d, hd, hn, hτwf, hlay⟩, hwfυs⟩ := hwf
+      have hwf_f := Values.WellFormed.get hwfυs f hf
+      rw [hget] at hwf_f
+      have hc := hinner.toBC_congr hr' hto
+      refine ⟨hlk, ⟨T_d, hd, hn, hτwf, fun τf hτf => ?_⟩,
+        Values.WellFormed.set hwfυs hf (ih hto hnode hwf_f hr' hp')⟩
+      obtain ⟨hlenυ, hcompat⟩ := hlay τf hτf
+      refine ⟨by simpa using hlenυ, fun k hk hk' => ?_⟩
+      by_cases hkf : k = f
+      · subst hkf
+        have h := hcompat k (by simpa using hk) hk'
+        rw [hget] at h
+        rw [List.getElem_set_self]
+        unfold CompatType at h ⊢
+        rw [hc]
+        exact h
+      · rw [List.getElem_set_ne (Ne.symm hkf)]
+        exact hcompat k (by simpa using hk) hk'
   | ifThenElse hv hP hout hinner ih =>
       intro Α ad hwf hread hpa
       subst hv hP hout
@@ -1065,6 +1183,29 @@ theorem Value.WellFormed.write_pinAlong_at {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
           exact h
         · rw [List.getElem_set_ne (Ne.symm hkf)]
           exact hhas hcons k (by simpa using hk) hk'
+  | @fieldVariants v v_n out υ_f υ' T n τs υs V f projs Pi hv hlookup hP hout hinner ih =>
+      intro Α ad hnode hwf hread hpa
+      subst hv hP hout
+      obtain ⟨hp', hr'⟩ := hpa.step hread hlookup
+      obtain ⟨hf, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      obtain ⟨hlk, ⟨T_d, hd, hn, hτwf, hlay⟩, hwfυs⟩ := hwf
+      have hwf_f := Values.WellFormed.get hwfυs f hf
+      rw [hget] at hwf_f
+      have hc := hinner.toBC_congr hr' hto
+      refine ⟨hlk, ⟨T_d, hd, hn, hτwf, fun τf hτf => ?_⟩,
+        Values.WellFormed.set hwfυs hf (ih hto (by simpa only [Value.alphaAt, hlookup] using hnode) hwf_f hr' hp')⟩
+      obtain ⟨hlenυ, hcompat⟩ := hlay τf hτf
+      refine ⟨by simpa using hlenυ, fun k hk hk' => ?_⟩
+      by_cases hkf : k = f
+      · subst hkf
+        have h := hcompat k (by simpa using hk) hk'
+        rw [hget] at h
+        rw [List.getElem_set_self]
+        unfold CompatType at h ⊢
+        rw [hc]
+        exact h
+      · rw [List.getElem_set_ne (Ne.symm hkf)]
+        exact hcompat k (by simpa using hk) hk'
   | ifThenElse hv hP hout hinner ih =>
       intro Α ad hnode hwf hread hpa
       subst hv hP hout

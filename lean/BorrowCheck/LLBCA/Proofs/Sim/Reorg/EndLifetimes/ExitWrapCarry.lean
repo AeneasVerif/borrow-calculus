@@ -51,7 +51,8 @@ theorem Write.structAlong_hardInitLfts_ewc {x u nv : Value} :
           subst hout
           rfl
       | var | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan
-      | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | ifThenElse =>
+      | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | fieldVariants
+      | ifThenElse =>
           simp_all [Value.StructAlong]
 
 
@@ -177,7 +178,8 @@ theorem Value.forgettable_branch_ewc {G : BC.LftCtx} (hD : D.WellFormed) :
           | _ => simp [Value.childAt] at hc
       | var | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
       | deadMutBorrow | deadShrBorrow
-      | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | ifThenElse =>
+      | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | fieldVariants
+      | ifThenElse =>
           simp_all [Value.StructAlong]
 
 
@@ -346,15 +348,11 @@ theorem Env.OuterFormsCarry.outerActWrap_oft {L : Nat → Finset Lifetime} {Ξ :
   have hwW : EnvWrite Ω ⟨p, Q ++ .loan :: P⟩ (.bot (some n) τ_b) (Ω.update p out) :=
     .base hl hwAll rfl
   have hrE : EnvRead Ω ⟨p, Q⟩ u := .base hl hrK
-  have hbc : ∀ (G : BC.LftCtx) (Α : BC.LftSet),
-      BC.Subtype D Δ.toBC G Α (u.actSet c').toBC u.toBC := fun G Α => by
-    have he : (u.actSet c').toBC = u.toBC := by
-      cases u with
-      | activatedResBorrow => simp only [Value.actSet, Value.toBC]
-      | activatedResLoan => simp only [Value.actSet, Value.toBC]
-      | _ => simp [Value.actStored] at hs
-    rw [he]
-    exact BC.Subtype.refl' _
+  have hbc : (u.actSet c').toBC = u.toBC := by
+    cases u with
+    | activatedResBorrow => simp only [Value.actSet, Value.toBC]
+    | activatedResLoan => simp only [Value.actSet, Value.toBC]
+    | _ => simp [Value.actStored] at hs
   have hch : ∀ β, Env.chain Ω β = Env.chain (Ω.update p out) β :=
     Env.chain_congr_perm (fun x => by rw [hh]) (fun q => by rw [ha])
   have hchain : ∀ {q q' : Path} {α₀ : Lifetime},
@@ -408,9 +406,9 @@ theorem Env.OuterFormsCarry.outerActWrap_oft {L : Nat → Finset Lifetime} {Ξ :
         obtain ⟨v₁, v₁', hv₁, hw₁, hw₂⟩ := Write.split hwr
         obtain rfl := Read.det hv₁ huR
         obtain rfl := Write.det hw₁ hwu
-        have hsub := Write.subtype_back_le hw₂ huR (hbc (Env.hctx Ξ.thaw Ω))
         unfold HasType at ht ⊢
-        exact (hsub ∅).trans ht
+        rw [Write.toBC_congr hw₂ huR hbc]
+        exact ht
 
 end Call
 

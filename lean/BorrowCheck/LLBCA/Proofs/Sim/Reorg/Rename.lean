@@ -104,6 +104,23 @@ theorem renameBC_lifetimes (ρ : Lifetime → Lifetime) (τ : BC.Ty) :
         simp [BC.LftVarConstraint.mapFree, BC.LftVarConstraint.substLifetimes]
       simp only [BC.Ty.mapOptLifetimesNoLayout, BC.Ty.lifetimes, Finset.image_union, ih,
         foldl_lifetimes_image ρ _ τs ihs, hC, BC.LftVarConstraint.lifetimes_substLifetimes]
+  | variants T τs V _ ihV =>
+      rw [BC.Ty.mapOptLifetimesNoLayout_variants]
+      ext x
+      simp only [BC.Ty.mem_lifetimes_variants, Finset.mem_image]
+      constructor
+      · rintro ⟨υs', hυs', υ', hυ', hx⟩
+        obtain ⟨o, ho, he⟩ := List.mem_map.mp hυs'
+        obtain ⟨υs, rfl, rfl⟩ := Option.map_eq_some_iff.mp he
+        obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+        rw [ihV υs ho υ hυ, Finset.mem_image] at hx
+        obtain ⟨y, hy, rfl⟩ := hx
+        exact ⟨y, ⟨υs, ho, υ, hυ, hy⟩, rfl⟩
+      · rintro ⟨y, ⟨υs, ho, υ, hυ, hy⟩, rfl⟩
+        refine ⟨υs.map (BC.Ty.mapOptLifetimesNoLayout (Option.map ρ)),
+          List.mem_map.mpr ⟨some υs, ho, rfl⟩, _, List.mem_map_of_mem hυ, ?_⟩
+        rw [ihV υs ho υ hυ]
+        exact Finset.mem_image_of_mem ρ hy
 
 theorem latestFuture_renameBC (ρ : Lifetime → Lifetime) :
     ∀ (τ_f : BC.Ty) (τs : List BC.Ty),
@@ -118,6 +135,63 @@ private theorem option_map_toFinset (ρ : Lifetime → Lifetime) (o : Option Lif
   | some a => simp
 
 attribute [local simp] option_map_toFinset
+
+private theorem rename_variants_eq (ρ : Lifetime → Lifetime) (T : String) (n : Nat)
+    (τs : List BC.Ty) (vs : List Value) (V : List (Option (List BC.Ty))) :
+    (Value.variants T n τs vs V).rename ρ =
+      .variants T n τs (vs.map (Value.rename ρ)) (V.map (Option.map (List.map (renameBC ρ)))) := by
+  simp only [Value.rename, Value.variants.injEq, true_and]
+  congr 1
+  funext o
+  cases o with
+  | none => rfl
+  | some υs => rfl
+
+/-- The lifetimes of the BC view of a renamed set of variants: the other variants are renamed by
+    `renameBC`, the actual one is given by its (renamed) fields `X'`. -/
+private theorem variants_set_lifetimes_rename (ρ : Lifetime → Lifetime) (T : String)
+    (τs : List BC.Ty) (V : List (Option (List BC.Ty))) (n : Nat) (X X' : List BC.Ty)
+    (hX : ∀ x, (∃ υ ∈ X', x ∈ υ.lifetimes) ↔ ∃ y, (∃ υ ∈ X, y ∈ υ.lifetimes) ∧ ρ y = x) :
+    (BC.Ty.variants T τs ((V.map (Option.map (List.map (renameBC ρ)))).set n (some X'))).lifetimes
+      = (BC.Ty.variants T τs (V.set n (some X))).lifetimes.image ρ := by
+  ext x
+  simp only [BC.Ty.mem_lifetimes_variants, Finset.mem_image]
+  constructor
+  · rintro ⟨υs', hυs', υ', hυ', hx⟩
+    obtain ⟨m, hm, he⟩ := List.getElem_of_mem hυs'
+    by_cases hmn : m = n
+    · subst hmn
+      rw [List.getElem_set_self] at he
+      cases he
+      obtain ⟨y, ⟨υ, hυ, hy⟩, rfl⟩ := (hX x).mp ⟨υ', hυ', hx⟩
+      exact ⟨y, ⟨X, List.mem_iff_getElem.mpr ⟨m, by simpa using hm, List.getElem_set_self ..⟩,
+        υ, hυ, hy⟩, rfl⟩
+    · rw [List.getElem_set_ne (Ne.symm hmn), List.getElem_map] at he
+      have hm' : m < V.length := by simpa using hm
+      obtain ⟨υs, he₀, rfl⟩ := Option.map_eq_some_iff.mp he
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+      rw [renameBC_lifetimes, Finset.mem_image] at hx
+      obtain ⟨y, hy, rfl⟩ := hx
+      refine ⟨y, ⟨υs, List.mem_iff_getElem.mpr ⟨m, by simpa using hm', ?_⟩, υ, hυ, hy⟩, rfl⟩
+      rw [List.getElem_set_ne (Ne.symm hmn)]
+      exact he₀
+  · rintro ⟨y, ⟨υs, hυs, υ, hυ, hy⟩, rfl⟩
+    obtain ⟨m, hm, he⟩ := List.getElem_of_mem hυs
+    by_cases hmn : m = n
+    · subst hmn
+      rw [List.getElem_set_self] at he
+      cases he
+      obtain ⟨υ', hυ', hx⟩ := (hX (ρ y)).mpr ⟨y, ⟨υ, hυ, hy⟩, rfl⟩
+      exact ⟨X', List.mem_iff_getElem.mpr ⟨m, by simpa using hm, List.getElem_set_self ..⟩,
+        υ', hυ', hx⟩
+    · rw [List.getElem_set_ne (Ne.symm hmn)] at he
+      have hm' : m < V.length := by simpa using hm
+      refine ⟨υs.map (renameBC ρ), List.mem_iff_getElem.mpr ⟨m, by simpa using hm', ?_⟩,
+        renameBC ρ υ, List.mem_map_of_mem hυ, ?_⟩
+      · rw [List.getElem_set_ne (Ne.symm hmn), List.getElem_map, he]
+        rfl
+      · rw [renameBC_lifetimes]
+        exact Finset.mem_image_of_mem ρ hy
 
 mutual
 /-- The initial lifetimes of `ρ · v` are the images of those of `v`. -/
@@ -155,6 +229,11 @@ theorem Value.initLfts_rename (ρ : Lifetime → Lifetime) :
           Finset.image_insert]
   | .tuple vs => by
       simp only [Value.rename, Value.initLfts, Values.initLfts_rename ρ vs]
+  | .variants _ n _ vs V => by
+      simp only [Value.rename, Value.initLfts, Values.initLfts_rename ρ vs, List.length_map]
+      split
+      · rfl
+      · simp
   | .adt _ _ cons αs? _ vs _ _ _ => by
       cases cons with
       | false => simp [Value.rename, Value.initLfts]
@@ -186,6 +265,16 @@ theorem Value.toBC_lifetimes_rename (ρ : Lifetime → Lifetime) :
       have h := Values.toBC_lifetimes_rename ρ ∅ vs
       rw [Finset.image_empty] at h
       simpa only [Value.rename, Value.toBC, BC.Ty.lifetimes] using h
+  | .variants T n τs vs V => by
+      have h := Values.toBC_lifetimes_rename ρ ∅ vs
+      rw [Finset.image_empty] at h
+      rw [rename_variants_eq]
+      simp only [Value.toBC]
+      refine variants_set_lifetimes_rename ρ T τs V n _ _ fun x => ?_
+      have hx := congrArg (x ∈ ·) h
+      simp only [BC.Tys.mem_foldl_union_iff, Finset.mem_image,
+        Finset.notMem_empty, false_or, eq_iff_iff] at hx
+      exact hx
   | .mutLoan vis .. => by
       cases vis with
       | false => simp [Value.rename, Value.toBC, latestFuture_renameBC, renameBC_lifetimes]

@@ -91,9 +91,7 @@ theorem Value.AnchOK_m149A.write_newVis_m211B {G : Finset Lifetime}
           · have hS : ∀ T, R ≠ Z ++ T := fun T hT => hZR ⟨T, hT⟩
             obtain ⟨r, hrR, hrel'⟩ := Write.read_back_nonext hwv hrv hS hn
             refine .inl ⟨γ, v₀, r, hA₀,
-              Value.StructAlong.of_visibleAlong_m146D
-                ((Write.visibleAlong_nonext hwv hS).mp (Value.StructAlong.visibleAlong_m146D hR))
-                (Value.StructAlong.edges_m146D hR), hrR, fun U hU => ?_, ?_⟩
+              (hwv.structAlong_iff_m637 R fun e S h => hS _ h).mp hR, hrR, fun U hU => ?_, ?_⟩
             · rw [hWZ] at hU
               simp only [List.append_assoc, List.cons_append] at hU
               exact hS U (List.cons.inj (List.cons.inj (List.append_cancel_left hU)).2).2
@@ -765,7 +763,7 @@ theorem Env.curAnchStepF_run_m211B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     | cyclicMutLoan vis ℓ Α_c α τ_f τs => exact absurd rfl (h1 vis ℓ Α_c α τ_f τs)
     | cyclicResBorrow ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τs =>
         exact absurd rfl (h2 ℓ Α_c β₀ β_b τ_b_0 τ_b τ_p τs)
-    | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutBorrow
+    | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt
     | bot | fnPtr | ifThenElse =>

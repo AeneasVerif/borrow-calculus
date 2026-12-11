@@ -150,7 +150,7 @@ theorem Value.FFAR_iff_children {v : Value} :
       cases e with
       | ifThenElse => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
       | var | deref | loan | cycle | bot | field => simp [Value.childAt] at hc
-  | tuple vs =>
+  | tuple vs | variants _ _ _ vs _ =>
       simp only [Value.FFAR, Value.FFRoot, true_and]
       rw [Values.FFAR_iff_get]
       refine ⟨fun h e c hc => ?_, fun h f c hc => h (.field f) c hc⟩
@@ -221,7 +221,7 @@ theorem Value.FFRoot.strictView {x : Value} (h : x.FFRoot D Δ Γ)
           | none => exact absurd rfl (hx ℓ w)
           | some a => simp [Value.strictView, Value.FFRoot]
   | tuple | mutBorrow | virtualMutLoan | fakeMutLoan | resLoan | activatedResLoan
-  | activatedResBorrow | box | ifThenElse =>
+  | activatedResBorrow | box | ifThenElse | variants =>
       simp [Value.strictView, Value.FFRoot]
   | lit | var | mutLoan | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | shrBorrow
   | resBorrow | cyclicResLoan | cyclicResBorrow | fnPtr =>
@@ -258,7 +258,7 @@ theorem Value.FFRoot.mono {Γ' : LftCtx} {x : Value} (hle : BC.Ctx.Le Γ Γ')
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-  | box | bot | fnPtr | ifThenElse => trivial
+  | box | bot | fnPtr | ifThenElse | variants => trivial
 
 /-- **R10.3 along a context weakening** (G1: a killed lifetime, an added constraint, an
     equivalent context): the field typings move to the weaker context. -/

@@ -83,6 +83,21 @@ theorem Copy.initLfts_subset_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           simp only [Value.toBC, BC.Ty.lifetimes]
           exact mem_foldl_union_lifetimes.mpr
             (Or.inr ⟨_, List.mem_map.mpr ⟨_, List.getElem_mem hk, rfl⟩, h'⟩)
+  | @adtVariants v v' T T_d n cons αs? τs τs' υs υs' V' σ φ hv hv' hlen hcp hd hex hlenτ
+      hcompat hVlen hlk hσ hlens hcomps hval ih =>
+      subst hv'
+      intro a ha
+      by_cases hn : n < V'.length
+      · simp only [Value.initLfts, hn, ↓reduceIte] at ha
+        obtain ⟨u, hu, hau⟩ := Values.mem_initLfts.mp ha
+        obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hu
+        have h' := ih k (by omega) hau
+        simp only [Value.toBC]
+        refine BC.Ty.mem_lifetimes_variants.mpr ⟨_, ?_, _,
+          List.mem_map.mpr ⟨_, List.getElem_mem hk, rfl⟩, h'⟩
+        exact List.mem_of_getElem? (by rw [List.getElem?_set_self hn])
+      · simp [Value.initLfts, hn] at ha
+  | variantsSkip _ _ ih => exact ih
   | shrLoan _ _ ih => exact ih
   | virtualMutLoanSkip _ _ ih => exact ih
   | fakeMutLoanSkip _ _ ih => exact ih
@@ -270,6 +285,17 @@ theorem BC.Copy.lifetimes_subset {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ τ' : B
       · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hσ
         exact mem_foldl_union_lifetimes.mpr
           (Or.inr ⟨_, List.getElem_mem (by omega), ih i (by omega) haσ⟩)
+  | variants hv hv' _ hnone hlen _ ih =>
+      subst hv hv'
+      intro a ha
+      obtain ⟨υs', hυs', υ', hυ', ha'⟩ := BC.Ty.mem_lifetimes_variants.mp ha
+      obtain ⟨n, hn'⟩ := BC.Variants.exists_lookup_of_mem hυs'
+      obtain ⟨υs, hn⟩ := Option.ne_none_iff_exists'.mp
+        (fun h => by rw [(hnone n).mp h] at hn'; cases hn')
+      obtain ⟨k, hk', rfl⟩ := List.getElem_of_mem hυ'
+      have hk : k < υs.length := by rw [hlen n υs υs' ⟨hn, hn'⟩]; exact hk'
+      exact BC.Ty.mem_lifetimes_variants.mpr ⟨υs, BC.Variants.lookup_mem hn, _,
+        List.getElem_mem hk, ih n υs υs' ⟨hn, hn'⟩ k hk hk' ha'⟩
   | shrLoan hv _ ih =>
       subst hv
       intro a ha
@@ -421,6 +447,11 @@ theorem Value.initLfts_live {Γ : LftCtx} :
   | .adt _ _ true (some _) _ vs _ _ _, h, a, ha => Values.initLfts_live vs h.2.2.2.2 a ha
   | .adt _ _ false _ _ _ _ _ _, _, a, ha => by simp [Value.initLfts] at ha
   | .ifThenElse _ _ v _ _, h, a, ha => Value.initLfts_live v h.1 a ha
+  | .variants _ n _ vs V, h, a, ha => by
+      by_cases hn : n < V.length
+      · simp only [Value.initLfts, hn, ↓reduceIte] at ha
+        exact Values.initLfts_live vs h.1 a ha
+      · simp [Value.initLfts, hn] at ha
   | .lit .., _, a, ha => by simp [Value.initLfts] at ha
   | .var .., _, a, ha => by simp [Value.initLfts] at ha
   | .deadMutBorrow .., _, a, ha => by simp [Value.initLfts] at ha

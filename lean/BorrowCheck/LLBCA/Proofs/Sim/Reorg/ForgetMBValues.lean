@@ -545,6 +545,16 @@ theorem Read.initLfts_of_visible {ℓ : LoanId} {α₀ : Lifetime} {α : Option 
               simp only [Value.initLfts]
               exact Read.initLfts_of_visible hcP hv
           | _ => simp [Value.VisibleAlong] at hv
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨hn, u, hu, huP⟩ := hv
+              simp only [Value.childAt] at hc
+              rw [hc] at hu
+              cases hu
+              simp only [Value.initLfts, if_pos hn]
+              exact Values.mem_initLfts_of_get hc (Read.initLfts_of_visible hcP huP)
+          | _ => simp [Value.VisibleAlong] at hv
       | _ =>
           cases e with
           | _ => simp [Value.VisibleAlong] at hv

@@ -78,6 +78,7 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | box htarget hinner => simp at htarget
   | adt htarget hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
+  | variants htarget => simp at htarget
 
 
 /-- A write keeps the validity of an environment, once the context is extended by the hidden

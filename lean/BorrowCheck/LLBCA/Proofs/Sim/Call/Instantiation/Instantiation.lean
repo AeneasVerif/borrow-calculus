@@ -56,6 +56,11 @@ private theorem wellFormedL_names {D : BC.DeclCtx} {Δ₀ Δ₁ : BC.TyVarCtx}
       obtain ⟨ihs, ih⟩ := ihopen 0 (βs.map some)
       exact BC.Ty.WellFormedL.fnPtr_iff.mpr
         ⟨βs, hlen, hC, fun v hv => ihs v hv (hτs v hv), ih hτ⟩
+  | variants T τs V ihτ ihV =>
+      intro h
+      obtain ⟨hτs, hdata, hV⟩ := BC.Ty.WellFormedL.variants_iff.mp h
+      exact BC.Ty.WellFormedL.variants_iff.mpr ⟨fun v hv => ihτ v hv (hτs v hv), hdata,
+        fun υs hυs υ hυ => ihV υs hυs υ hυ (hV υs hυs υ hυ)⟩
 
 private theorem adapter_wellFormedLayout {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {f_d : BC.FunDecl} {T_d : BC.TypeDecl} {αs : List (Option BC.LftVar)}

@@ -157,6 +157,20 @@ theorem BC.CDC_m521B.crossMBS_m612A {Δ : BC.TyVarCtx} {ok : Option Lifetime →
               obtain ⟨ΑZ, β, τ'_p, τc, PG, hg, hgd, hge, hp, hc⟩ := ih hP hL
               exact ⟨ΑZ, β, τ'_p, τc, _, .cons hτ hg,
                 fun hs hgo => hgd (hs.along (.cons hτ .nil)) hgo, hge, hp, hc⟩
+  | consVariants _ _ _ hlk _ _ hσ hτ _ ih =>
+      intro P₁ P₂ a τ_p σZ hP hL
+      cases P₁ with
+      | nil => cases hL
+      | cons e P₁ =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, hP⟩ := hP
+          cases hL with
+          | cons hσ' hL =>
+              rw [hσ] at hσ'
+              cases hσ'
+              obtain ⟨ΑZ, β, τ'_p, τc, PG, hg, hgd, hge, hp, hc⟩ := ih hP hL
+              exact ⟨ΑZ, β, τ'_p, τc, _, .variants hlk hτ hg,
+                fun hs hgo => hgd (hs.along (.variants hlk hτ .nil)) hgo, hge, hp, hc⟩
   | consAdt _ hT _ _ _ _ _ hex hf _ _ hσ hτ _ ih =>
       intro P₁ P₂ a τ_p σZ hP hL
       cases P₁ with
@@ -174,6 +188,33 @@ theorem BC.CDC_m521B.crossMBS_m612A {Δ : BC.TyVarCtx} {ok : Option Lifetime →
               exact ⟨ΑZ, β, τ'_p, τc, _, .adt (γs := []) hT (by rw [hex]; rfl) (by simp) hτ' hg,
                 fun hs hgo => hgd (hs.along (.adt (γs := []) hT (by rw [hex]; rfl) (by simp) hτ' .nil))
                   hgo, hge, hp, hc⟩
+  | variants _ _ hl hk hst _ _ ih =>
+      intro P₁ P₂ a τ_p σZ hP hL
+      cases P₁ with
+      | nil => cases hL
+      | cons e P₁ =>
+          cases P₁ with
+          | nil => cases hL
+          | cons e' P₁ =>
+              simp only [List.cons_append, List.cons.injEq] at hP
+              obtain ⟨rfl, rfl, hP⟩ := hP
+              cases hL with
+              | variants hl' hk' hL =>
+                  rw [hl] at hl'
+                  cases hl'
+                  rw [hk] at hk'
+                  cases hk'
+                  obtain ⟨ΑZ, β, τ'_p, τc, PG, hg, hgd, hge, hp, hc⟩ := ih hP hL
+                  rcases hst with ⟨τs', V', υs', rfl, hl₁, hk₁⟩ | ⟨T_d, αs', τs', rfl, hT, hex, hF⟩ |
+                    ⟨τs', υs', rfl, hk₁⟩
+                  · exact ⟨ΑZ, β, τ'_p, τc, _, .variants hl₁ hk₁ hg,
+                      fun hs hgo => hgd (hs.along (.variants hl₁ hk₁ .nil)) hgo, hge, hp, hc⟩
+                  · rw [← BC.TypeDecl.fieldTypes_of_ctorExists_nil hex _ _ []] at hF
+                    exact ⟨ΑZ, β, τ'_p, τc, _, .adt (γs := []) hT (by rw [hex]; rfl) (by simp) hF hg,
+                      fun hs hgo => hgd (hs.along (.adt (γs := []) hT (by rw [hex]; rfl) (by simp) hF
+                        .nil)) hgo, hge, hp, hc⟩
+                  · exact ⟨ΑZ, β, τ'_p, τc, _, .cons hk₁ hg,
+                      fun hs hgo => hgd (hs.along (.cons hk₁ .nil)) hgo, hge, hp, hc⟩
   | ite0 _ _ ih =>
       intro P₁ P₂ a τ_p σZ hP hL
       cases P₁ with
@@ -390,6 +431,14 @@ theorem BC.Ty.LoanAtFP.botForgMB_m612A {Δ : TyVarCtx} (hD : D.WellFormed) {β :
           subst h0
           exact BC.Ty.LoanAtFP.forgettable_m362B hD (.ite1 h') hw hfg
       | _ => simp only [reduceCtorEq] at *
+  | variants hl hg h' _ =>
+      intro hm hw Γ Α A hsub
+      subst hm
+      cases hsub with
+      | bot h0 _ hfg _ _ =>
+          subst h0
+          exact BC.Ty.LoanAtFP.forgettable_m362B hD (.variants hl hg h') hw hfg
+      | _ => simp only [reduceCtorEq] at *
 
 /-- **A dead-viewed crossing passed by no certificate is forgotten** (round m612A; VIS-DEAD on the new field's own
     typing): in a value `f` typed trans-free against `F`, at a mutable borrow `Y` with a DEAD view read at `P₁`
@@ -437,8 +486,7 @@ theorem Value.crossDeadForg_m612A {Δ : TyVarCtx} {Γh : BC.LftCtx} (hD : D.Well
                 obtain ⟨-, hc₂⟩ := hc₂
                 exact absurd (List.append_eq_nil_iff.mp hc₂.symm).2 hP₂s
           · exact ⟨c', hc₁⟩
-        obtain ⟨y, hy₁, hyS⟩ := BC.Ty.LoanAtFP.split_m509B hLY
-        cases BC.Ty.LoanAtFP.det_fwv hy₁ hlt
+        have hyS := BC.Ty.LoanAtFP.split_m509B hlt hLY
         have hu₁w : u₁.WellFormed D Δ.toBC := BC.Ty.LoanAtFP.wellFormed hlt hwf
         have hYw := BC.Ty.LoanAtFP.wellFormed hLY hwf
         have hfY : ∃ (Α₂ : BC.LftSet) (ins : Bool),

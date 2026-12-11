@@ -98,11 +98,12 @@ theorem Env.CallerKillStepsBelowQ.of_cyclicConvert {Γ : BC.LftCtx} {F : Finset 
     (hrl : Read v_c L lo) (hwl : Write v_c L ln v'_c) (hlo : ∀ e, lo.childAt e = none)
     (hln : ∀ e, ln.childAt e = none)
     (hloadt : ∀ T n cons h τs υs ηs ζ φ, lo ≠ .adt T n cons h τs υs ηs ζ φ)
-    (hsub : ∀ Α, BC.Subtype D Δ.toBC (Γ.extend X []) Α ln.toBC lo.toBC) :
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC (Γ.extend X []) Α ln.toBC lo.toBC)
+    (hvw : Env.VariantsWf D Δ E) :
     Env.CallerKillStepsBelowQ D Δ Γ F X Pd' E' π := by
   intro S ℓ α₀ α τ_p_0 τ_p w hx _ hout hF hfr hfold
   obtain ⟨S₁, w₀, hx₀, hout₀, hle, hIFH, hIFNH⟩ :=
-    EnvWrite.cyclicConvert_back hr hw hnv ho hoadt hrl hwl hlo hln hloadt hsub hx
+    EnvWrite.cyclicConvert_back hr hw hnv ho hoadt hrl hwl hlo hln hloadt hsub hvw hx
   obtain ⟨hlive, hkill⟩ := hpre _ ℓ α₀ α τ_p_0 τ_p w₀ hx₀ (hout₀ hout).1 (hout₀ hout).2 hF hfr
     (hfold.imp_right fun hn hi => hn (hIFH α₀ hi))
   refine ⟨fun ha => ?_, fun ha => ?_⟩
@@ -132,14 +133,16 @@ theorem Env.KillStepsCarryQ.cyclicConvert {L Φ : Nat → Finset Lifetime} {Ξ :
     (hrl : Read v_c L₀ lo) (hwl : Write v_c L₀ ln v'_c) (hlo : ∀ e, lo.childAt e = none)
     (hln : ∀ e, ln.childAt e = none)
     (hloadt : ∀ T n cons h τs υs ηs ζ φ, lo ≠ .adt T n cons h τs υs ηs ζ φ)
-    (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α ln.toBC lo.toBC) :
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α ln.toBC lo.toBC)
+    (hvw : Env.VariantsWf D Δ Ω) :
     Env.KillStepsCarryQ D Δ L Φ Ξ Ω Ξ Ω' Pd Pd' := fun k _ _ hk => by
   refine Env.KillStepsOutsideQ.ofRun hK (Env.CallerKillStepsQ.iterate_write k hr hw
-    (fun Α => (hsubW Α).mono (Env.hctx_thaw_le_run Ξ Ω)) (fun π' hp hq _ => ?_)
+    (fun Α => (hsubW Α).mono (Env.hctx_thaw_le_run Ξ Ω)) (.inl hvw) (fun π' hp hq _ => ?_)
     (hk.toRun.mono_pd (hPd k)))
   obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k hp hq
   exact Env.CallerKillStepsBelowQ.of_cyclicConvert hk.toRun hr' hw' (hnv k π' hp hq) ho hoadt
-    hrl hwl hlo hln hloadt fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω)
+    hrl hwl hlo hln hloadt (fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω))
+    (Env.VariantsWf.iterate_outFrames hvw k)
 
 /-- **The live forms below a ReservedBorrow-Cyclic write of an `RL(false)`**, from a pending
     source (only its dead-viewed clauses are used, never pending). -/

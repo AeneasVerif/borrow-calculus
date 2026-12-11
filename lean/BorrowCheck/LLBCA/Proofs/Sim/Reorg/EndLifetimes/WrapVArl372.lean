@@ -65,6 +65,9 @@ theorem Value.SLPathFP.not_inArl_m372B {c : Value} {P : PathElems} {P' : BC.Path
   | adt hv _ ih =>
       exact fun h => ih (h.cons_m372B (by simpa [Value.childAt] using hv)
         (fun _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ h => by cases h))
+  | variants _ hv _ ih =>
+      exact fun h => ih (h.cons_m372B (by simpa [Value.childAt] using hv)
+        (fun _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ h => by cases h))
   | fakeMutLoan _ ih =>
       exact fun h => ih (h.cons_m372B rfl (fun _ _ _ _ _ h => by cases h)
         (fun _ _ _ _ _ _ h => by cases h))

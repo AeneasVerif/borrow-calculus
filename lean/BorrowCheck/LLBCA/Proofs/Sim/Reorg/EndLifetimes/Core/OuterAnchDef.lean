@@ -249,7 +249,7 @@ theorem Env.OuterAnchChild_m148I.mono {Γ Γ' : BC.LftCtx} {Ω : Env}
   | cyclicMutLoan => exact h₀
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan | shrLoan
   | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | box | adt
-  | fnPtr | ifThenElse | bot | deadMutBorrow | deadShrBorrow => trivial
+  | variants | fnPtr | ifThenElse | bot | deadMutBorrow | deadShrBorrow => trivial
 
 /-- The corrected conjunct is monotone in the frozen lifetimes. -/
 theorem Env.OuterAnch_m148I.mono {Γ Γ' : BC.LftCtx} {Ω : Env}

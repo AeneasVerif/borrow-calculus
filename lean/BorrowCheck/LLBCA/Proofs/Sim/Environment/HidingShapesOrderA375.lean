@@ -54,7 +54,7 @@ def Value.openNodesA_m363I : Value → Nat
   | .shrLoan _ _ _ v | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .box v
   | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) =>
       v.openNodesA_m363I + 1
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.openNodesA_m363I vs + 1
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => Values.openNodesA_m363I vs + 1
   | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan .. | .shrBorrow ..
   | .deadShrBorrow _ _ _ none | .resBorrow .. | .cyclicResBorrow .. | .bot none _
   | .fnPtr .. => 1
@@ -92,7 +92,7 @@ theorem Value.openNodesA_pos_m375B {v : Value} (h : ¬ v.IsWrapA_m375B) :
     0 < v.openNodesA_m363I := by
   cases v with
   | virtualMutLoan => exact absurd trivial h
-  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
   | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
       simp [Value.openNodesA_m363I]
@@ -180,6 +180,20 @@ theorem Write.openNodesA_add_m375B {w w' nv : Value} {P : PathElems} (hw : Write
       have hs := Values.openNodesA_set_m375B (x := υ') hf
       simp only [Value.openNodesA_m363I]
       omega
+  | @fieldVariants v₀ v_n out₀ υ_f υ' T n τs υs V f projs Pi hv hf hP hout _ ih =>
+      intro old hr hsp
+      subst hv hP hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt] at hc
+      rw [hf] at hc
+      cases hc
+      obtain ⟨c', hc', hsp'⟩ := hsp
+      rw [hf] at hc'
+      cases hc'
+      have := ih hrc hsp'
+      have hs := Values.openNodesA_set_m375B (x := υ') hf
+      simp only [Value.openNodesA_m363I]
+      omega
 
 /-- **A write of a node with the same 7th count keeps the count**, at any path (below a wrapper
     both sides count `0`). -/
@@ -226,6 +240,17 @@ theorem Write.openNodesA_eq_m375B {w w' nv : Value} {P : PathElems} (hw : Write 
       simp only [Value.openNodesA_m363I]
       omega
   | @fieldAdt v₀ v_n out₀ υ_f υ' T n cons αs? τs υs ηs ζ φ f projs Pi hv hf hP hout _ ih =>
+      intro old hr he
+      subst hv hP hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt] at hc
+      rw [hf] at hc
+      cases hc
+      have := ih hrc he
+      have hs := Values.openNodesA_set_m375B (x := υ') hf
+      simp only [Value.openNodesA_m363I]
+      omega
+  | @fieldVariants v₀ v_n out₀ υ_f υ' T n τs υs V f projs Pi hv hf hP hout _ ih =>
       intro old hr he
       subst hv hP hout
       obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr

@@ -264,6 +264,20 @@ theorem Value.covView_visibleChildAt {D : BC.DeclCtx} (ν : SymbolicId → Symbo
               exact ⟨_, List.mem_map_of_mem (List.mem_of_getElem? h), hc⟩
           | _ => simp [Value.visibleChildAt] at h
       | false => simp [Value.visibleChildAt] at h
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          simp only [Value.visibleChildAt] at h
+          by_cases hn : n < V.length
+          · rw [if_pos hn] at h
+            simp only [Value.toBC, BC.Ty.substSymbolicIds_variants, BC.Ty.covViewChild]
+            refine ⟨(vs.map Value.toBC).map (BC.Ty.substSymbolicIds ν), ?_,
+              _, List.mem_map_of_mem (List.mem_map_of_mem (List.mem_of_getElem? h)), hc⟩
+            exact List.mem_map.mpr ⟨some (vs.map Value.toBC),
+              List.mem_of_getElem? (List.getElem?_set_self hn), rfl⟩
+          · rw [if_neg hn] at h
+            cases h
+      | _ => simp [Value.visibleChildAt] at h
   | ifThenElse s b =>
       cases e with
       | ifThenElse =>

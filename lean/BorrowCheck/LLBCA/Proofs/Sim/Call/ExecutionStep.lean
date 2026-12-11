@@ -65,6 +65,10 @@ private theorem instantiateValue_id (σ : BC.RenSubst) (τ : BC.Ty) :
     (motive_1 := fun τ => ∀ σ : BC.RenSubst, instantiateValueWithSymbolicIds id σ τ = τ.subst σ)
     (motive_2 := fun τs => ∀ σ : BC.RenSubst,
       τs.map (instantiateValueWithSymbolicIds id σ) = τs.map (BC.Ty.subst σ))
+    (motive_3 := fun V => ∀ τs, some τs ∈ V → ∀ σ : BC.RenSubst,
+      τs.map (instantiateValueWithSymbolicIds id σ) = τs.map (BC.Ty.subst σ))
+    (motive_4 := fun τs? => ∀ τs, τs? = some τs → ∀ σ : BC.RenSubst,
+      τs.map (instantiateValueWithSymbolicIds id σ) = τs.map (BC.Ty.subst σ))
     (t := τ)
   case lit | bot | symbolic =>
     intros
@@ -112,10 +116,26 @@ private theorem instantiateValue_id (σ : BC.RenSubst) (τ : BC.Ty) :
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ σ
     simp only [instantiateValueWithSymbolicIds, BC.Ty.subst, ih₀ σ, ih₁ σ]
+  case variants =>
+    intro T τs V _ ihV σ
+    have hinst : instantiateValueWithSymbolicIds id σ (.variants T τs V) =
+        .variants T (τs.map (BC.Ty.subst σ))
+          (V.map (Option.map (List.map (instantiateValueWithSymbolicIds id σ)))) := by
+      simp only [instantiateValueWithSymbolicIds, BC.Ty.variants.injEq, true_and]
+      congr 1
+      funext υs?
+      cases υs? <;> rfl
+    rw [hinst, BC.Ty.subst_variants]
+    congr 1
+    exact BC.Variants.map_optMap_congr (fun υs hυs => ihV υs hυs σ)
   case nil => intro σ; rfl
   case cons =>
     intro τ τs ih ihs σ
     simp only [List.map_cons, ih σ, ihs σ]
+  case nil => exact BC.Variants.forall_nil
+  case cons => intro υs? V h₀ h; exact BC.Variants.forall_cons h₀ h
+  case none => exact BC.OptTys.forall_none
+  case some => intro υs h; exact BC.OptTys.forall_some h
 
 private theorem lftVar_LC_map_rename {A : List Nat} {f : Lifetime → Lifetime}
     {a : Option BC.LftVar} (ha : BC.LftVar.ClosedIn A a) : BC.LftVar.ClosedIn A (a.map (BC.LftVar.rename f)) := by
@@ -133,6 +153,12 @@ private theorem instantiateValue_LCv (ν : SymbolicId → SymbolicId) (τ : BC.T
     (motive_1 := fun τ => ∀ (A : List Nat) (σ : BC.RenSubst), (∀ a, (σ.applyTy a).ClosedIn A) →
       τ.LCv A → (instantiateValueWithSymbolicIds ν σ τ).LCv A)
     (motive_2 := fun τs => ∀ (A : List Nat) (σ : BC.RenSubst), (∀ a, (σ.applyTy a).ClosedIn A) →
+      BC.Tys.LCv A τs → BC.Tys.LCv A (τs.map (instantiateValueWithSymbolicIds ν σ)))
+    (motive_3 := fun V => ∀ τs, some τs ∈ V → ∀ (A : List Nat) (σ : BC.RenSubst),
+      (∀ a, (σ.applyTy a).ClosedIn A) →
+      BC.Tys.LCv A τs → BC.Tys.LCv A (τs.map (instantiateValueWithSymbolicIds ν σ)))
+    (motive_4 := fun τs? => ∀ τs, τs? = some τs → ∀ (A : List Nat) (σ : BC.RenSubst),
+      (∀ a, (σ.applyTy a).ClosedIn A) →
       BC.Tys.LCv A τs → BC.Tys.LCv A (τs.map (instantiateValueWithSymbolicIds ν σ)))
     (t := τ)
   case lit | symbolic =>
@@ -193,11 +219,31 @@ private theorem instantiateValue_LCv (ν : SymbolicId → SymbolicId) (τ : BC.T
     intro s τ₀ τ₁ ih₀ ih₁ A σ hσ h
     simp only [instantiateValueWithSymbolicIds, BC.Ty.LCv]
     exact ⟨ih₀ A σ hσ h.1, ih₁ A σ hσ h.2⟩
+  case variants =>
+    intro T τs V _ ihV A σ hσ h
+    have hinst : instantiateValueWithSymbolicIds ν σ (.variants T τs V) =
+        .variants T (τs.map (BC.Ty.subst σ))
+          (V.map (Option.map (List.map (instantiateValueWithSymbolicIds ν σ)))) := by
+      simp only [instantiateValueWithSymbolicIds, BC.Ty.variants.injEq, true_and]
+      congr 1
+      funext υs?
+      cases υs? <;> rfl
+    rw [hinst]
+    simp only [BC.Ty.LCv, BC.Variants.LCv_iff] at h ⊢
+    intro υs hυs υ hυ
+    obtain ⟨υs?, hmem, hυs?⟩ := List.mem_map.mp hυs
+    obtain ⟨υs₀, rfl, rfl⟩ := Option.map_eq_some_iff.mp hυs?
+    have h₀ := ihV υs₀ hmem A σ hσ (BC.Tys.LCv_iff.mpr (h υs₀ hmem))
+    exact BC.Tys.LCv_iff.mp h₀ υ hυ
   case nil => intros; trivial
   case cons =>
     intro τ τs ih ihs A σ hσ h
     simp only [List.map_cons, BC.Tys.LCv]
     exact ⟨ih A σ hσ h.1, ihs A σ hσ h.2⟩
+  case nil => exact BC.Variants.forall_nil
+  case cons => intro υs? V h₀ h; exact BC.Variants.forall_cons h₀ h
+  case none => exact BC.OptTys.forall_none
+  case some => intro υs h; exact BC.OptTys.forall_some h
 
 private theorem instantiateEnv_id (σ : BC.RenSubst) (Ω : BC.Env) :
     instantiateEnvWithSymbolicIds id σ Ω = substEnv σ Ω := by
@@ -681,7 +727,9 @@ theorem call_frozen_induction_step_prot
                   rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs rfl
                   hσlft hσty hlstart hchain hinputTypesCaller hfresh rfl
                   hentrySubtype hentryFrame hbodyExec
-                  (Or.inr (by simp only [Outcome.isOutOfFuel])), trivial, trivial, trivial, trivial⟩
+                  (Or.inr (by simp only [Outcome.isOutOfFuel]))
+                  (Env.VariantsValid.of_hidden hi_e.core.wellFormedAndLive.allLive
+                    hi_e.hiddenWf.2.2.1), trivial, trivial, trivial, trivial⟩
           | abort =>
               exact ⟨.abort,
                 .callBodyStop (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
@@ -689,7 +737,9 @@ theorem call_frozen_induction_step_prot
                   rfl rfl hdecl hlenα hlenτraw hwargsRaw rfl hleninputs rfl
                   hσlft hσty hlstart hchain hinputTypesCaller hfresh rfl
                   hentrySubtype hentryFrame hbodyExec
-                  (Or.inl (by simp only [Outcome.isAbort])), trivial, trivial, trivial, trivial⟩
+                  (Or.inl (by simp only [Outcome.isAbort]))
+                  (Env.VariantsValid.of_hidden hi_e.core.wellFormedAndLive.allLive
+                    hi_e.hiddenWf.2.2.1), trivial, trivial, trivial, trivial⟩
           | state r Γ_b Ω_b₀ =>
               classical
               obtain ⟨ρ, hρ, hsim_b, hnamespace_b, hf_b, hv_b₀, hkc_b⟩ := hbodyResult
@@ -1354,6 +1404,18 @@ theorem call_frozen_induction_step_prot
                 have hl := BC.Ty.lifetimes_allLive hvΓ a ha
                 simp only [BC.LftCtx.lifetimes, Finset.mem_union]
                 exact Or.inl hl
+              have hvv_out : v_out.VariantsValid Γ := by
+                intro P T n τs vs V hvis hrd
+                rw [BC.Ty.allValidLifetimes_iff_lifetimes]
+                have hvΓ := (hrawLayout.allValidLifetimes Γ).mp
+                  (signature_subst_allValid hwf hσlft hσty hαs hlargsRaw
+                    (fun τ hτ => (hwargsRaw τ hτ).closed)
+                    (List.mem_append_right _ (List.mem_singleton_self _)))
+                intro a ha
+                have ha' := Read.toBC_lifetimes_subset hrd hvis
+                  (Value.lifetimes_variants_set_none_subset_toBC ha)
+                rw [htype_out] at ha'
+                exact BC.Ty.lifetimes_allLive hvΓ a ha'
               have hmoved : v_out.toBC.Moveable D Δ.toBC := by
                 rw [htype_out]
                 exact hmove_desired
@@ -1390,6 +1452,8 @@ theorem call_frozen_induction_step_prot
                     (Env.hctx_le_hctx _ _) hforget_dest fun η _ hη => by
                       rwa [Env.hctx_live, ← Env.hctx_live])
                   hover_dest hwrite_dest rfl rfl
+                  (Env.VariantsValid.of_hidden hi_e.core.wellFormedAndLive.allLive
+                    hi_e.hiddenWf.2.2.1) hvv_out
               have hfin_anc : ∀ q ∈ Ω_b.anchors, q ∈ (Ω_dest.pushAnon v_dest).anchors :=
                 fun q hq => Env.anchors_mem_of_folds
                   (fun f hf => (EnvWrite.store_folds_perm (Place.read_at_output hplace_dest)
@@ -1860,8 +1924,8 @@ theorem call_frozen_induction_step_prot
                 exact OutcomeCallerFrame.of_return_mem hargsCaller hframe_r hwrite_dest hvis_dest
                   hPv hPb hmem
       | assign he | abort he | nop he | «return» he | «break» he | «continue» he
-      | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he
-      | callPtr he =>
+      | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | matchVariants he
+      | loop he | callPtr he =>
           cases he
 
 /-- The call interface without the G-19 carry (used by the plain Eval-Call simulation,

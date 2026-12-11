@@ -68,6 +68,7 @@ noncomputable def Value.skel_m166A : Value → Value
   | .box c => .box c.skel_m166A
   | .adt T n cons αs _ vs ηs ζ φ =>
       .adt T n cons (αs.map fun h => (h.1, skelTy_m166A)) [] (Values.skel_m166A vs) ηs ζ φ
+  | .variants T n _ vs V => .variants T n [] (Values.skel_m166A vs) (V.map fun _ => none)
   | .bot none _ => .bot none skelTy_m166A
   | .bot (some c) _ => .bot (some c.skel_m166A) skelTy_m166A
   | .fnPtr f _ _ _ => .fnPtr f [] skelTy_m166A skelTy_m166A
@@ -102,7 +103,7 @@ theorem Values.skel_set_m166A : ∀ (vs : List Value) (i : Nat) (v v' : Value),
 theorem Value.childAt_skel_m166A (v : Value) (e : PathElem) :
     v.skel_m166A.childAt e = (v.childAt e).map Value.skel_m166A := by
   cases v with
-  | tuple | adt =>
+  | tuple | adt | variants =>
       cases e with
       | deref | loan | cycle | bot | var | field | ifThenElse =>
           simp [Value.skel_m166A, Value.childAt, Values.skel_eq_map_m166A]
@@ -139,6 +140,14 @@ theorem Value.visibleChildAt_skel_m166A (v : Value) (e : PathElem) :
       cases e with
       | deref | loan | cycle | bot | var | field | ifThenElse =>
           simp [Value.skel_m166A, Value.visibleChildAt, Values.skel_eq_map_m166A]
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          by_cases hn : n < V.length
+          · simp [Value.skel_m166A, Value.visibleChildAt, Values.skel_eq_map_m166A, hn]
+          · simp [Value.skel_m166A, Value.visibleChildAt, hn]
+      | deref | loan | cycle | bot | var | ifThenElse =>
+          simp [Value.skel_m166A, Value.visibleChildAt]
   | bot o | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
       cases o with
       | none | some =>
@@ -162,7 +171,8 @@ theorem Value.anchChildOk_skel_m166A {S : Lifetime → Prop} (c : Value) :
       | none | some => simp [Value.skel_m166A, Value.AnchChildOk_m148I]
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
     | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
-    | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse =>
+    | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse
+    | variants =>
       simp [Value.skel_m166A, Value.AnchChildOk_m148I]
 
 /-! ### Transport between values with the same skeleton -/
@@ -260,43 +270,31 @@ theorem Value.StructAlong.edges_m146D : ∀ {v : Value} {P : PathElems}, v.Struc
             | var | deref | loan | cycle | bot | field _ | ifThenElse =>
                 exact (show False from h).elim
 
-/-- A visible path through `deref` / `field` edges only is structural (moved here from
-    `EndLifetimes/ExitOSV.lean`). -/
-theorem Value.StructAlong.of_visibleAlong_m146D : ∀ {v : Value} {P : PathElems},
-    v.VisibleAlong P → (∀ e ∈ P, e = .deref ∨ ∃ i, e = .field i) → v.StructAlong P
-  | _, [], _, _ => trivial
-  | v, e :: P, hv, he => by
-      obtain ⟨c, hc, hcv⟩ := Value.visibleAlong_cons.mp hv
-      have ih : c.StructAlong P := Value.StructAlong.of_visibleAlong_m146D hcv
-        fun e' h' => he e' (List.mem_cons_of_mem e h')
-      rcases he e List.mem_cons_self with rfl | ⟨i, rfl⟩
-      · cases v with
-        | mutBorrow _ _ _ _ _ w =>
-            simp only [Value.visibleChildAt, Option.some.injEq] at hc
-            subst hc
-            exact ih
-        | box w =>
-            simp only [Value.visibleChildAt, Option.some.injEq] at hc
-            subst hc
-            exact ih
-        | _ => simp [Value.visibleChildAt] at hc
-      · cases v with
-        | tuple vs =>
-            simp only [Value.visibleChildAt] at hc
-            exact ⟨c, hc, ih⟩
-        | adt _ _ b _ _ vs _ _ _ =>
-            cases b with
-            | true =>
-                simp only [Value.visibleChildAt] at hc
-                exact ⟨c, hc, ih⟩
-            | false => simp [Value.visibleChildAt] at hc
-        | _ => simp [Value.visibleChildAt] at hc
+theorem Value.isVariantsNode_skel_m637 (v : Value) :
+    v.skel_m166A.IsVariantsNode ↔ v.IsVariantsNode := by
+  cases v with
+  | bot o | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
+      cases o with
+      | none | some => simp [Value.skel_m166A, Value.IsVariantsNode]
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+    | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
+    | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | variants | fnPtr
+    | ifThenElse =>
+      simp [Value.skel_m166A, Value.IsVariantsNode]
 
 /-- Structural paths transport between values with the same skeleton. -/
 theorem Value.StructAlong.of_skel_m166A {P : PathElems} {x y : Value}
     (h : y.skel_m166A = x.skel_m166A) (hy : y.StructAlong P) : x.StructAlong P :=
-  Value.StructAlong.of_visibleAlong_m146D (Value.VisibleAlong.of_skel_m166A h hy.visibleAlong_m151D)
-    hy.edges_m146D
+  Value.StructAlong.of_sim_m637 (fun y x => y.skel_m166A = x.skel_m166A)
+    (fun y x e c h hc => by
+      have hx : (x.visibleChildAt e).map Value.skel_m166A = some c.skel_m166A := by
+        rw [← Value.visibleChildAt_skel_m166A, ← h, Value.visibleChildAt_skel_m166A, hc]
+        rfl
+      obtain ⟨d, hd, hde⟩ := Option.map_eq_some_iff.mp hx
+      exact ⟨d, hd, hde.symm⟩)
+    (fun y x h hx => (Value.isVariantsNode_skel_m637 y).mp
+      (h ▸ (Value.isVariantsNode_skel_m637 x).mpr hx))
+    h hy
 
 /-! ### Inversions -/
 
@@ -426,6 +424,10 @@ theorem Write.skel_eq_m166A {root out old nt : Value} {W : PathElems}
       subst_vars
       have hb := ih (hr.after_child (by simpa [Value.childAt] using hget)) h
       simp only [Value.skel_m166A, Values.skel_set_m166A _ _ _ _ hget hb]
+  | fieldVariants hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hr.after_child (by simpa [Value.childAt] using hget)) h
+      simp only [Value.skel_m166A, Values.skel_set_m166A _ _ _ _ hget hb]
 
 /-- **The same-shape mutable borrow class keeps the peeled per-root form** (activated NORM:
     a mutable borrow rewritten with another current lifetime and other stored types; m155I's
@@ -469,6 +471,10 @@ theorem Value.skel_peelW_expandFn_m166A (s : SymbolicId) (b : Bool) :
             if_false, Values.skel_peelW_expandFn_m166A s b vs, Value.adt.injEq, and_true]
           cases αs with
           | none | some => simp
+  | .variants T n τs vs V => by
+      simp only [Value.expandFn, Value.peelW_m155I, Value.skel_m166A,
+        Values.skel_peelW_expandFn_m166A s b vs, List.map_map]
+      rfl
   | .ifThenElse s' b' c τ₀ τ => by
       by_cases hs : s = s'
       · simp only [Value.expandFn, if_pos hs, Value.peelW_m155I]

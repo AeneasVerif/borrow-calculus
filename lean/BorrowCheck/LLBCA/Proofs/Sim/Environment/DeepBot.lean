@@ -75,6 +75,19 @@ theorem Value.IsLiveRes.holds {v : Value} (h : v.IsLiveRes) : v.HoldsLiveRes := 
       | false => exact h.elim
   | _ => exact h.elim
 
+/-- (Merge with sets of variants) the type `υ` of the field `k` of the variant `n` of `T`, read at
+    a structural type of a set-of-variants value: a set of variants `T⟨τs⟩.W` (`W(n) = υs`), the
+    constructor application `T::n⟨τs⟩(υs)`, or the ADT `T⟨αs, τs⟩` (its declared field types). -/
+inductive Value.VFieldTy (D : BC.DeclCtx) (T : String) (n k : Nat) : BC.Ty → BC.Ty → Prop
+  | variants {τs : List BC.Ty} {W : List (Option (List BC.Ty))} {υs : List BC.Ty} {υ : BC.Ty} :
+      BC.Variants.lookup W n = some υs → υs[k]? = some υ →
+      Value.VFieldTy D T n k (.variants T τs W) υ
+  | cons {τs υs : List BC.Ty} {υ : BC.Ty} :
+      υs[k]? = some υ → Value.VFieldTy D T n k (.cons T n τs υs) υ
+  | adt {T_d : BC.TypeDecl} {αsT : List (Option Lifetime)} {τsT : List BC.Ty} {υ : BC.Ty} :
+      D.HasTypeDecl T T_d → (T_d.fieldTypes n αsT τsT)[k]? = some υ →
+      Value.VFieldTy D T n k (.adt T (αsT.map BC.LftVar.ofOpt) τsT) υ
+
 /-- Value-guided structural walk of the type `τ` assigned to the value `v`, to the type `u` at
     `P` (design R27.36 §1.1, fixes F1 and F4). With `lt = true` (landing) the walk passes
     type-level loan layers and the conditional type of any value whose two branches reach `u`; with `lt = false` (crossing) it does neither, and a value-level loan step only
@@ -159,6 +172,23 @@ inductive Value.StructAtD (D : BC.DeclCtx) (lt : Bool) :
       Value.StructAtD D lt w τ P u →
       Value.StructAtD D lt (.adt T n c h τs' vs ηs ζ φ) (.adt T (αsT.map BC.LftVar.ofOpt) τsT)
         (.field k :: P) u
+  /-- (Merge with sets of variants; landing only) a constructed ADT value at a set of variants
+      `T⟨τs⟩.V`: the field types of its actual constructor `n` in the set (`V(n) = υs`). -/
+  | variants {T : String} {n : Nat} {c : Bool} {h : Option AdtHeader} {τs' : List BC.Ty}
+      {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+      {τs : List BC.Ty} {V : List (Option (List BC.Ty))} {υs : List BC.Ty} {k : Nat}
+      {w : Value} {υ u : BC.Ty} {P : PathElems} :
+      lt = true → BC.Variants.lookup V n = some υs → vs[k]? = some w → υs[k]? = some υ →
+      Value.StructAtD D lt w υ P u →
+      Value.StructAtD D lt (.adt T n c h τs' vs ηs ζ φ) (.variants T τs V) (.field k :: P) u
+  /-- (Merge with sets of variants; landing only) a field of a set-of-variants value
+      `.variants T n τs₀ vs V₀`, at the type of the field `k` of its variant `n` in a structural
+      type (`Value.VFieldTy`). -/
+  | vField {T : String} {n : Nat} {τs₀ : List BC.Ty} {vs : List Value}
+      {V₀ : List (Option (List BC.Ty))} {τ : BC.Ty} {k : Nat} {w : Value} {υ u : BC.Ty}
+      {P : PathElems} :
+      lt = true → vs[k]? = some w → Value.VFieldTy D T n k τ υ → Value.StructAtD D lt w υ P u →
+      Value.StructAtD D lt (.variants T n τs₀ vs V₀) τ (.field k :: P) u
 
 /-- A typing anchor at `Q` (fix F2): the node `v` read at `Q` is typed by `τ`, which BC does not
     see: the declared type of the field `k` of a folded value at `Q₀` (`Q = Q₀ ++ [field k]`), the
@@ -513,7 +543,7 @@ theorem Value.StructAtD.toLanding {D : BC.DeclCtx} {v : Value} {τ u : BC.Ty} {P
   induction h with
   | nil => exact .nil
   | tyIte hlt | botBelow hlt | tyMutLoan hlt | tyShrLoan hlt | tyResLoan hlt | resLoanCur hlt
-  | resBorrow hlt => exact absurd hlt Bool.false_ne_true
+  | resBorrow hlt | variants hlt | vField hlt => exact absurd hlt Bool.false_ne_true
   | tyMutLoanE _ ih => exact .tyMutLoanE ih
   | tyShrLoanE _ ih => exact .tyShrLoanE ih
   | ite _ ih => exact .ite ih

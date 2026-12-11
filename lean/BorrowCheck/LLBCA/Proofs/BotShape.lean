@@ -68,7 +68,7 @@ theorem Ty.StructAt.of_botShape {σ : Ty} {P : PathElems} {B : Ty}
       cases τ with
       | bot A => exact ⟨A, .nil⟩
       | box | tuple | cons | mutBorrow | lit | var | mutLoan | shrBorrow | shrLoan | resBorrow
-      | resLoan | adt | fnPtr | symbolic | ifThenElse => simp [Ty.botShape] at hτ
+      | resLoan | adt | fnPtr | symbolic | ifThenElse | variants => simp [Ty.botShape] at hτ
   | box _ ih =>
       intro τ hτ
       cases τ with
@@ -77,7 +77,7 @@ theorem Ty.StructAt.of_botShape {σ : Ty} {P : PathElems} {B : Ty}
           obtain ⟨A, hA⟩ := ih hm hτ
           exact ⟨A, .box hA⟩
       | bot | tuple | cons | mutBorrow | lit | var | mutLoan | shrBorrow | shrLoan | resBorrow
-      | resLoan | adt | fnPtr | symbolic | ifThenElse => simp [Ty.botShape] at hτ
+      | resLoan | adt | fnPtr | symbolic | ifThenElse | variants => simp [Ty.botShape] at hτ
   | tuple hget _ ih =>
       intro τ hτ
       cases τ with
@@ -89,7 +89,7 @@ theorem Ty.StructAt.of_botShape {σ : Ty} {P : PathElems} {B : Ty}
           obtain ⟨A, hA⟩ := ih hm rfl
           exact ⟨A, .tuple h₁ hA⟩
       | bot | box | cons | mutBorrow | lit | var | mutLoan | shrBorrow | shrLoan | resBorrow
-      | resLoan | adt | fnPtr | symbolic | ifThenElse => simp [Ty.botShape] at hτ
+      | resLoan | adt | fnPtr | symbolic | ifThenElse | variants => simp [Ty.botShape] at hτ
   | cons hget _ ih =>
       intro τ hτ
       cases τ with
@@ -101,7 +101,7 @@ theorem Ty.StructAt.of_botShape {σ : Ty} {P : PathElems} {B : Ty}
           obtain ⟨A, hA⟩ := ih hm rfl
           exact ⟨A, .cons h₁ hA⟩
       | bot | box | tuple | mutBorrow | lit | var | mutLoan | shrBorrow | shrLoan | resBorrow
-      | resLoan | adt | fnPtr | symbolic | ifThenElse => simp [Ty.botShape] at hτ
+      | resLoan | adt | fnPtr | symbolic | ifThenElse | variants => simp [Ty.botShape] at hτ
   | mutBorrow _ ih =>
       intro τ hτ
       cases τ with
@@ -110,7 +110,7 @@ theorem Ty.StructAt.of_botShape {σ : Ty} {P : PathElems} {B : Ty}
           obtain ⟨A, hA⟩ := ih hm hτ.2.2
           exact ⟨A, .mutBorrow hA⟩
       | bot | box | tuple | cons | lit | var | mutLoan | shrBorrow | shrLoan | resBorrow
-      | resLoan | adt | fnPtr | symbolic | ifThenElse => simp [Ty.botShape] at hτ
+      | resLoan | adt | fnPtr | symbolic | ifThenElse | variants => simp [Ty.botShape] at hτ
 
 /-- `renameBC`'s map keeps the skeleton. -/
 theorem Ty.botShape_mapOptLifetimesNoLayout (g : Option Lifetime → Option Lifetime)
@@ -119,6 +119,7 @@ theorem Ty.botShape_mapOptLifetimesNoLayout (g : Option Lifetime → Option Life
     (motive_1 := fun τ => (τ.mapOptLifetimesNoLayout g).botShape = τ.botShape)
     (motive_2 := fun vs =>
       (vs.map (Ty.mapOptLifetimesNoLayout g)).map Ty.botShape = vs.map Ty.botShape)
+    (motive_3 := fun _ => True) (motive_4 := fun _ => True)
     (t := τ)
   case tuple =>
     intro vs ih
@@ -138,7 +139,7 @@ theorem Ty.botShape_mapOptLifetimesNoLayout (g : Option Lifetime → Option Life
     intro s τ₀ τ₁ ih₀ ih₁
     simp only [Ty.mapOptLifetimesNoLayout, Ty.botShape, ih₀, ih₁]
   case lit | var | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | adt | bot | fnPtr
-    | symbolic =>
+    | symbolic | variants =>
     intros
     simp only [Ty.mapOptLifetimesNoLayout, Ty.botShape]
   case nil => rfl
@@ -146,6 +147,10 @@ theorem Ty.botShape_mapOptLifetimesNoLayout (g : Option Lifetime → Option Life
     intro v vs ih ihs
     simp only [List.map_cons]
     rw [ih, ihs]
+  case nil => trivial
+  case cons => intros; trivial
+  case none => trivial
+  case some => intros; trivial
 
 /-- The skeleton of an instantiated declared type depends on the type arguments only through
     their skeletons, and not on the lifetime arguments. -/
@@ -164,6 +169,7 @@ theorem Ty.botShape_substDecl (T_d : TypeDecl) (τ : Ty) :
         ((T_d.tyArg τs₂ a).getD (.var a)).botShape) →
       (vs.map (Ty.substDecl T_d l₁ τs₁)).map Ty.botShape =
         (vs.map (Ty.substDecl T_d l₂ τs₂)).map Ty.botShape)
+    (motive_3 := fun _ => True) (motive_4 := fun _ => True)
     (t := τ)
   case var =>
     intro a l₁ l₂ τs₁ τs₂ h
@@ -188,7 +194,8 @@ theorem Ty.botShape_substDecl (T_d : TypeDecl) (τ : Ty) :
     intro s τ₀ τ₁ ih₀ ih₁ l₁ l₂ τs₁ τs₂ h
     simp only [Ty.substDecl, Ty.botShape]
     rw [ih₀ l₁ l₂ τs₁ τs₂ h, ih₁ l₁ l₂ τs₁ τs₂ h]
-  case lit | symbolic | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | adt | bot | fnPtr =>
+  case lit | symbolic | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | adt | bot | fnPtr
+    | variants =>
     intros
     simp only [Ty.substDecl, Ty.botShape]
   case nil => intros; rfl
@@ -196,6 +203,10 @@ theorem Ty.botShape_substDecl (T_d : TypeDecl) (τ : Ty) :
     intro v vs ih ihs l₁ l₂ τs₁ τs₂ h
     simp only [List.map_cons]
     rw [ih l₁ l₂ τs₁ τs₂ h, ihs l₁ l₂ τs₁ τs₂ h]
+  case nil => trivial
+  case cons => intros; trivial
+  case none => trivial
+  case some => intros; trivial
 
 /-- A type argument looked up in mapped arguments is the mapped one. -/
 theorem TypeDecl.tyArg_map (T_d : TypeDecl) (τs : List Ty) (f : Ty → Ty) (a : String) :
@@ -230,6 +241,7 @@ theorem Ty.botShape_substLifetimes (σ : Lifetime → Lifetime) (τ : Ty) :
     (motive_1 := fun τ => (τ.substLifetimes σ).botShape = τ.botShape)
     (motive_2 := fun vs =>
       (vs.map (Ty.substLifetimes σ)).map Ty.botShape = vs.map Ty.botShape)
+    (motive_3 := fun _ => True) (motive_4 := fun _ => True)
     (t := τ)
   case tuple =>
     intro vs ih
@@ -249,7 +261,7 @@ theorem Ty.botShape_substLifetimes (σ : Lifetime → Lifetime) (τ : Ty) :
     intro s τ₀ τ₁ ih₀ ih₁
     simp only [Ty.substLifetimes, Ty.botShape, ih₀, ih₁]
   case lit | var | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | adt | bot | fnPtr
-    | symbolic =>
+    | symbolic | variants =>
     intros
     simp only [Ty.substLifetimes, Ty.botShape]
   case nil => rfl
@@ -257,6 +269,10 @@ theorem Ty.botShape_substLifetimes (σ : Lifetime → Lifetime) (τ : Ty) :
     intro v vs ih ihs
     simp only [List.map_cons]
     rw [ih, ihs]
+  case nil => trivial
+  case cons => intros; trivial
+  case none => trivial
+  case some => intros; trivial
 
 
 /-- Proof-only (round 20, F2): `BC.Ty.StructAt` that may also enter either branch of a
@@ -327,7 +343,7 @@ theorem Ty.StructAtI.of_botShape {σ : Ty} {P : PathElems} {B : Ty}
       cases τ with
       | bot A => exact ⟨A, .nil⟩
       | box | tuple | cons | mutBorrow | lit | var | mutLoan | shrBorrow | shrLoan | resBorrow
-      | resLoan | adt | fnPtr | symbolic | ifThenElse => simp [Ty.botShape] at hτ
+      | resLoan | adt | fnPtr | symbolic | ifThenElse | variants => simp [Ty.botShape] at hτ
   | box _ ih =>
       intro τ hτ
       cases τ with
@@ -336,7 +352,7 @@ theorem Ty.StructAtI.of_botShape {σ : Ty} {P : PathElems} {B : Ty}
           obtain ⟨A, hA⟩ := ih hm hτ
           exact ⟨A, .box hA⟩
       | bot | tuple | cons | mutBorrow | lit | var | mutLoan | shrBorrow | shrLoan | resBorrow
-      | resLoan | adt | fnPtr | symbolic | ifThenElse => simp [Ty.botShape] at hτ
+      | resLoan | adt | fnPtr | symbolic | ifThenElse | variants => simp [Ty.botShape] at hτ
   | tuple hget _ ih =>
       intro τ hτ
       cases τ with
@@ -348,7 +364,7 @@ theorem Ty.StructAtI.of_botShape {σ : Ty} {P : PathElems} {B : Ty}
           obtain ⟨A, hA⟩ := ih hm rfl
           exact ⟨A, .tuple h₁ hA⟩
       | bot | box | cons | mutBorrow | lit | var | mutLoan | shrBorrow | shrLoan | resBorrow
-      | resLoan | adt | fnPtr | symbolic | ifThenElse => simp [Ty.botShape] at hτ
+      | resLoan | adt | fnPtr | symbolic | ifThenElse | variants => simp [Ty.botShape] at hτ
   | cons hget _ ih =>
       intro τ hτ
       cases τ with
@@ -360,7 +376,7 @@ theorem Ty.StructAtI.of_botShape {σ : Ty} {P : PathElems} {B : Ty}
           obtain ⟨A, hA⟩ := ih hm rfl
           exact ⟨A, .cons h₁ hA⟩
       | bot | box | tuple | mutBorrow | lit | var | mutLoan | shrBorrow | shrLoan | resBorrow
-      | resLoan | adt | fnPtr | symbolic | ifThenElse => simp [Ty.botShape] at hτ
+      | resLoan | adt | fnPtr | symbolic | ifThenElse | variants => simp [Ty.botShape] at hτ
   | mutBorrow _ ih =>
       intro τ hτ
       cases τ with
@@ -369,7 +385,7 @@ theorem Ty.StructAtI.of_botShape {σ : Ty} {P : PathElems} {B : Ty}
           obtain ⟨A, hA⟩ := ih hm hτ.2.2
           exact ⟨A, .mutBorrow hA⟩
       | bot | box | tuple | cons | lit | var | mutLoan | shrBorrow | shrLoan | resBorrow
-      | resLoan | adt | fnPtr | symbolic | ifThenElse => simp [Ty.botShape] at hτ
+      | resLoan | adt | fnPtr | symbolic | ifThenElse | variants => simp [Ty.botShape] at hτ
   | ite₀ _ ih =>
       intro τ hτ
       cases τ with
@@ -378,7 +394,7 @@ theorem Ty.StructAtI.of_botShape {σ : Ty} {P : PathElems} {B : Ty}
           obtain ⟨A, hA⟩ := ih hm hτ.2.1
           exact ⟨A, .ite₀ hA⟩
       | bot | box | tuple | cons | mutBorrow | lit | var | mutLoan | shrBorrow | shrLoan
-      | resBorrow | resLoan | adt | fnPtr | symbolic => simp [Ty.botShape] at hτ
+      | resBorrow | resLoan | adt | fnPtr | symbolic | variants => simp [Ty.botShape] at hτ
   | ite₁ _ ih =>
       intro τ hτ
       cases τ with
@@ -387,7 +403,7 @@ theorem Ty.StructAtI.of_botShape {σ : Ty} {P : PathElems} {B : Ty}
           obtain ⟨A, hA⟩ := ih hm hτ.2.2
           exact ⟨A, .ite₁ hA⟩
       | bot | box | tuple | cons | mutBorrow | lit | var | mutLoan | shrBorrow | shrLoan
-      | resBorrow | resLoan | adt | fnPtr | symbolic => simp [Ty.botShape] at hτ
+      | resBorrow | resLoan | adt | fnPtr | symbolic | variants => simp [Ty.botShape] at hτ
 
 /-- **The `⊥` skeleton of a constructor's field types does not depend on the lifetime
     arguments** (round 21: the header change of an outer LOWER). -/
@@ -466,6 +482,7 @@ theorem Ty.EndLifetimes.botShape_eq {D : DeclCtx} {Γ : LftCtx} {τ τ' : Ty}
       subst h₁ h₂
       simp only [Ty.botShape]
       rw [ih₀, ih₁]
+  | variants h₁ h₂ => subst h₁ h₂; simp [Ty.botShape]
 
 /-- **A `⊥` along a conditional structural path of a field type survives ending the lifetimes of
     the instantiation** (round 22, the metadata End of an outer folded value): the lifetime

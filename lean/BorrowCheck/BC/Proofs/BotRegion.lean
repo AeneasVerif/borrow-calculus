@@ -204,6 +204,8 @@ theorem SubtypeTF.bot_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftS
   | adtStruct _ _ h1 => simp only [hw, reduceCtorEq] at h1
   | adtStructAdt _ _ h1 => simp only [hw, reduceCtorEq] at h1
   | fnPtr _ h1 => simp only [hw, reduceCtorEq] at h1
+  | variants _ h1 | consVariants _ h1 | variantsAdt _ h1 | adtVariants _ h1 | variantsStruct _ h1
+  | variantsCons _ h1 => simp only [hw, reduceCtorEq] at h1
 
 /-- `SubtypeTF.bot_inv` keeping the side conditions of the loan rules (Dead-Left, Subsumed). -/
 theorem SubtypeTF.bot_inv_side {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
@@ -259,6 +261,8 @@ theorem SubtypeTF.bot_inv_side {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α :
   | adtStruct _ _ h1 => simp only [hw, reduceCtorEq] at h1
   | adtStructAdt _ _ h1 => simp only [hw, reduceCtorEq] at h1
   | fnPtr _ h1 => simp only [hw, reduceCtorEq] at h1
+  | variants _ h1 | consVariants _ h1 | variantsAdt _ h1 | adtVariants _ h1 | variantsStruct _ h1
+  | variantsCons _ h1 => simp only [hw, reduceCtorEq] at h1
 
 /-- **A node reaching a mutable borrow along `ForgetAt` below a `⊥` is forgettable** (deep D1):
     the dead or subsumed loans crossed on the way are forgettable by their side conditions. -/

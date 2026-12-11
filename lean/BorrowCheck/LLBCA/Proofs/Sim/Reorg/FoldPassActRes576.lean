@@ -135,7 +135,8 @@ theorem Env.actResDescP_m582A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
   set Γh := Env.hctx Γ Ω with hΓh
   set Α₀ := Value.alphaAt Γh ∅ root Q with hΑ₀
   have hty : BC.Subtype D Δ.toBC Γh Α₀ c.toBC τ_s := Value.actStored_hasType_m556A hs hc hwfu
-  have hout := Value.resDescF_m584A _ P' (Nat.lt_succ_self _) c _ Α₀ τ_s hls hrM hcwf
+  have hout := Value.resDescF_m584A hD _ P' (Nat.lt_succ_self _) c _ Α₀ τ_s hls
+    hwfc.variantsGuarded_m638 hrM hcwf
     (hty.toTransFree hD hcwf)
   /- a node judgement at a loan-spine prefix: an (R) candidate or WRAP-V -/
   have hnode : ∀ (R₁ R₂ : PathElems) (N : Value) (t : BC.Ty) (Α' : BC.LftSet), P' = R₁ ++ R₂ →
@@ -455,7 +456,8 @@ theorem BC.SubtypeTF.reachedAdtTrR_m582A {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ
       (∃ (t' : BC.Ty) (Α'' : BC.LftSet),
         ((∃ (αs' : List (Option Lifetime)) (τs' : List BC.Ty),
             t' = .adt T (αs'.map BC.LftVar.ofOpt) τs') ∨
-          ∃ (τs' υs : List BC.Ty), t' = .cons T 0 τs' υs) ∧
+          (∃ (τs' υs : List BC.Ty), t' = .cons T 0 τs' υs) ∨
+          ∃ (τs' : List BC.Ty) (V' : List (Option (List BC.Ty))), t' = .variants T τs' V') ∧
         BC.SubtypeTF D Δ Γ Α'' (.adt T (αs.map BC.LftVar.ofOpt) τs) t' ∧
         BC.SubtypeTF.DescTgt_m186B D Δ τ t' ∧ BC.Ty.TgtAlong_m457I D τ P t' ∧
         BC.LftSet.ArlBound Γ Α τ Α'' ∧
@@ -487,7 +489,12 @@ theorem BC.SubtypeTF.reachedAdtTrR_m582A {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ
       simp only [BC.Ty.adt.injEq] at h0
       obtain ⟨rfl, -, -⟩ := h0
       subst h1
-      exact .inr ⟨_, Α', .inr ⟨_, _, rfl⟩, h₀, htg, hT, hB, hrb⟩
+      exact .inr ⟨_, Α', .inr (.inl ⟨_, _, rfl⟩), h₀, htg, hT, hB, hrb⟩
+  | adtVariants h0 h1 =>
+      simp only [BC.Ty.adt.injEq] at h0
+      obtain ⟨rfl, -, -⟩ := h0
+      subst h1
+      exact .inr ⟨_, Α', .inr (.inr ⟨_, _, rfl⟩), h₀, htg, hT, hB, hrb⟩
   | bot h0 h1 =>
       subst h1
       exact .inl ⟨_, Α', .inl ⟨_, rfl, h₀⟩, htg, hT, hrb⟩
@@ -597,7 +604,7 @@ theorem Env.actWrapKCandW_m582A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       · cases hb
     · exact ⟨hfB, fun N' _ hf' hc' =>
         BC.SubtypeTF.drLeaf_m410I (hcomp.wf_fwd hD hwN) hdead hcomp N' hf' hc'⟩
-  rcases Value.LoanSpineAlong.splitRes_m515I R₂ N hls₂ with ⟨P₂, hsp⟩ |
+  rcases Value.LoanSpineAlong.splitRes_m515I R₂ N hls₂ hnwfN.variantsGuarded_m638 with ⟨P₂, hsp⟩ |
     ⟨Rr, Rrest, Pr, ℓ', a₀, a, σ_p, v_c, vis, b₀, b, σ_f, σs, rfl, hsr, hru, -⟩
   · /- no reservation on the segment: WRAP-K, WRAP-BOX, or the struct -/
     rcases hsp.firstDeref_m476A with hnd | ⟨Rb, Rr', Pb, Pr', d, hRb, -, hnd, hsb, hrb, hdk⟩
@@ -814,7 +821,8 @@ theorem fold_pass_actChainLR_m582A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
           by rw [hR₂]; simp, hs, hcand⟩
       · exact (hnStr ⟨h1, h0⟩).elim
   /- RES-DESC (with shared-loan bounds) of the stored typing along `R` -/
-  rcases Value.resDescS_m527B _ R (Nat.lt_succ_self _) c _ Α₀ τ_s hR hK₁ hcwf
+  rcases Value.resDescS_m527B hD _ R (Nat.lt_succ_self _) c _ Α₀ τ_s hR hwfc.variantsGuarded_m638
+      hK₁ hcwf
       (hty.toTransFree hD hcwf) with
     ⟨N, t, Β, hrN, hsK, hDt, hTl, hB, hSL, hr⟩ |
     ⟨R₁, R₂, N, t, Β, hRe, hrN, hj, hDt, hTl, hB, hr⟩ |
@@ -846,9 +854,10 @@ theorem fold_pass_actChainLR_m582A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
       (hTgK.lifetimes_subset.trans hTl) (fun _ => (hDt.trans hDtK).1 hD hfty) hjK
       (fun N' c' hw hN' => hr N' c' hw (hrbK _ _ .nil hN')))
   have hTl' : t'.lifetimes ⊆ τ_s.lifetimes := hTg'.lifetimes_subset.trans hTl
-  rcases himg with ⟨αs', τs', rfl⟩ | ⟨τs', υs, rfl⟩
-  swap
+  rcases himg with ⟨αs', τs', rfl⟩ | ⟨τs', υs, rfl⟩ | ⟨τs', V', rfl⟩
+  rotate_left
   · exact (hnStr (BC.SubtypeTF.adt_cons_struct_m476A hT₁ hsub)).elim
+  · exact (hnStr (BC.SubtypeTF.adt_variants_struct_m639 hT₁ hsub)).elim
   rcases BC.SubtypeTF.relaxData_m420A hT₁ hτwf hsub with hd | ⟨hone, hex, -⟩
   swap
   · exact (hnStr ⟨hone, hex⟩).elim
@@ -981,7 +990,7 @@ theorem Env.actWrapBoxCandW_m582A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       · cases hb
     · exact ⟨hfB, fun N' _ hf' hc' =>
         BC.SubtypeTF.drLeaf_m410I (hcomp.wf_fwd hD hwN) hdead hcomp N' hf' hc'⟩
-  rcases Value.LoanSpineAlong.splitRes_m515I R₂ N hls₂ with ⟨P₂, hsp⟩ |
+  rcases Value.LoanSpineAlong.splitRes_m515I R₂ N hls₂ hnwfN.variantsGuarded_m638 with ⟨P₂, hsp⟩ |
     ⟨Rr, Rrest, Pr, ℓ', a₀, a, σ_p, v_c, vis, b₀, b, σ_f, σs, rfl, hsr, hru, -⟩
   · rcases hsp.firstDeref_m476A with hnd | ⟨Rb, Rr', Pb, Pr', d, hRb, -, hnd, hsb, hrb, hdk⟩
     · exact .inr ⟨P₂, hsp, hnd⟩
@@ -1078,7 +1087,7 @@ theorem fold_pass_drRunAR_m582A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
         | deref | bot | var | cycle | field | ifThenElse => simp [Value.childAt] at hcX
     | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-      | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+      | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
       | ifThenElse => exact absurd hact (by simp [Value.IsActivatedReserved])
   subst he
   obtain ⟨P₀, uM, Α'', r, PM, CM, hch, hut, htwf, htv, htl, hcont⟩ := hdat hact T' a rfl hrr
@@ -1182,7 +1191,7 @@ theorem fold_pass_actResDR_m582A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
   have hfty : τ_s.WellFormed D Δ.toBC := Value.actStored_tyWf_m473A hs hwfu
   have hcwf : c.toBC.WellFormed D Δ.toBC := (hwfc.weak hD).toBCWF
   have hty : BC.Subtype D Δ.toBC Γh Α₀ c.toBC τ_s := Value.actStored_hasType_m556A hs hc hwfu
-  rcases Value.resDesc_m515I _ S (Nat.lt_succ_self _) c _ Α₀ τ_s hls hrX hcwf
+  rcases Value.resDesc_m515I hD _ S (Nat.lt_succ_self _) c _ Α₀ τ_s hls hwfc.variantsGuarded_m638 hrX hcwf
       (hty.toTransFree hD hcwf) with
     ⟨N, t, Β, hrN, hsX, -, hTl, -, hr⟩ |
     ⟨R₁, R₂, N, t, Β, hRe, hrN, hj, hDt, hTl, -, hr⟩ |

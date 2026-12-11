@@ -38,6 +38,7 @@ theorem Value.VisibleAlong.head_m170A : ∀ {v : Value} {e : PathElem} {P : Path
   | .resLoan true .., .loan, _, _ => trivial
   | .box _, .deref, _, _ => trivial
   | .adt _ _ true .., .field _, _, ⟨w, hw, _⟩ => ⟨w, hw, trivial⟩
+  | .variants .., .field _, _, ⟨_, w, hw, _⟩ => ⟨w, hw, trivial⟩
   | .ifThenElse .., .ifThenElse, _, _ => trivial
 
 /-- A structural path leaves a node by a folded-spine step. -/
@@ -149,6 +150,19 @@ theorem Value.SpineFixed.step_m170A {x x' : Value} (h : Value.SpineFixed x x') {
                 subst hw'
                 exact ⟨hv, fun hc => ⟨cs[i], List.getElem?_eq_getElem hi, hc⟩⟩
       | var | deref | loan | cycle | bot | ifThenElse => exact (show False from hs).elim
+  | @variants _ _ _ _ cs ds hlen hall =>
+      cases e with
+      | field i =>
+          obtain ⟨w, hw, -⟩ := hs
+          have hi' : i < ds.length := (List.getElem?_eq_some_iff.mp hw).1
+          have hi : i < cs.length := hlen ▸ hi'
+          refine ⟨cs[i], ds[i], List.getElem?_eq_getElem hi, List.getElem?_eq_getElem hi',
+            hall i hi hi', ?_, fun _ hv => (show False from hv).elim⟩
+          rintro P ⟨hn, w', hw', hv⟩
+          rw [List.getElem?_eq_getElem hi', Option.some.injEq] at hw'
+          subst hw'
+          exact ⟨hv, fun hc => ⟨hn, cs[i], List.getElem?_eq_getElem hi, hc⟩⟩
+      | var | deref | loan | cycle | bot | ifThenElse => exact (show False from hs).elim
 
 /-- **Visible read-back**: a node at a visible path of the right side is related to the node at
     the same path of the left side, where the path is visible too. -/
@@ -216,7 +230,7 @@ theorem CyclicRepr.anchChildOk_m170A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
       exact hc
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan | shrLoan
   | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | box | adt
-  | fnPtr | ifThenElse | bot | deadMutBorrow | deadShrBorrow => trivial
+  | fnPtr | ifThenElse | bot | deadMutBorrow | deadShrBorrow | variants => trivial
 
 /-! ### Both relations descend to the peels -/
 
@@ -296,6 +310,10 @@ theorem CyclicRepr.peelW_m170A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | .adt _ _ _ _ _ cs _ _ _, _, h => by
       obtain ⟨_, _, ds, _, _, rfl, hq, hl, hz⟩ := h.invert
       exact ⟨rfl, rfl, rfl, hq, CyclicReprList.peelW_m170A hl, rfl, hz⟩
+  | .variants _ _ _ cs _, _, h => by
+      rcases h.invert with ⟨ds, _, rfl, hF, hl⟩ | ⟨ds, rfl, hl⟩
+      · exact ⟨rfl, rfl, rfl, hF, CyclicReprList.peelW_m170A hl⟩
+      · exact ⟨rfl, rfl, rfl, rfl, rfl, CyclicReprList.peelW_m170A hl, rfl, rfl, rfl⟩
   | .bot none _, _, h => by
       obtain ⟨od, rfl, ho⟩ := h.invert
       cases od with
@@ -356,6 +374,10 @@ theorem Value.SpineInert.peelW_m170A {n : Value} (hn : n.SpineInert) :
       | nil => exact ⟨hn, fun _ => Iff.rfl, fun _ => Iff.rfl, fun _ => Iff.rfl⟩
       | cons v vs => exact (hn (.field 0) ⟨v, rfl, trivial⟩).elim
   | adt _ _ _ _ _ vs _ _ _ =>
+      cases vs with
+      | nil => exact ⟨hn, fun _ => Iff.rfl, fun _ => Iff.rfl, fun _ => Iff.rfl⟩
+      | cons v vs => exact (hn (.field 0) ⟨v, rfl, trivial⟩).elim
+  | variants _ _ _ vs _ =>
       cases vs with
       | nil => exact ⟨hn, fun _ => Iff.rfl, fun _ => Iff.rfl, fun _ => Iff.rfl⟩
       | cons v vs => exact (hn (.field 0) ⟨v, rfl, trivial⟩).elim
@@ -432,6 +454,19 @@ theorem Value.SpineFixed.peelW_m170A {v v' : Value} (h : Value.SpineFixed v v') 
       exact ih i h₁' h₂'
   | @adt _ _ _ _ _ _ _ _ cs ds hlen _ ih =>
       refine .adt (by rw [Values.peelW_length_m160A, Values.peelW_length_m160A, hlen])
+        fun i h₁ h₂ => ?_
+      have h₁' : i < cs.length := Values.peelW_length_m160A cs ▸ h₁
+      have h₂' : i < ds.length := Values.peelW_length_m160A ds ▸ h₂
+      have e₁ := Values.peelW_getElem?_m155I cs i
+      have e₂ := Values.peelW_getElem?_m155I ds i
+      rw [List.getElem?_eq_getElem h₁, List.getElem?_eq_getElem h₁', Option.map_some,
+        Option.some.injEq] at e₁
+      rw [List.getElem?_eq_getElem h₂, List.getElem?_eq_getElem h₂', Option.map_some,
+        Option.some.injEq] at e₂
+      rw [e₁, e₂]
+      exact ih i h₁' h₂'
+  | @variants _ _ _ _ cs ds hlen _ ih =>
+      refine .variants (by rw [Values.peelW_length_m160A, Values.peelW_length_m160A, hlen])
         fun i h₁ h₂ => ?_
       have h₁' : i < cs.length := Values.peelW_length_m160A cs ▸ h₁
       have h₂' : i < ds.length := Values.peelW_length_m160A ds ▸ h₂

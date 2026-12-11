@@ -82,7 +82,7 @@ theorem Value.SLPathFP.noRes_m584A {v : Value} {P : PathElems} {P' : BC.PathElem
           simp only [Value.childAt, Option.some.injEq] at hc
           subst hc
           exact ih hP hr'
-  | tuple hget _ ih | adt hget _ ih =>
+  | tuple hget _ ih | adt hget _ ih | variants _ hget _ ih =>
       intro S₁ S₂ _ _ _ _ _ _ _ _ _ _ hP hr
       cases S₁ with
       | nil => cases hr.det (.base rfl rfl)
@@ -227,7 +227,7 @@ variable {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
 /-- **The `SLPathFP` layer with the filter tracking** (`Value.SLPathFP.descLayer_m515I` on m575A's
     `BC.SubtypeTF.fieldDescTrF_m575A`). -/
 theorem Value.SLPathFP.descLayerF_m584A {v u : Value} {P : PathElems} {P' : BC.PathElems}
-    {Α : BC.LftSet} {τ : BC.Ty} (hs : v.SLPathFP P P') (hru : Read v P u)
+    {Α : BC.LftSet} {τ : BC.Ty} (hD : D.WellFormed) (hs : v.SLPathFP P P') (hru : Read v P u)
     (hwf : v.toBC.WellFormed D Δ) (h : BC.SubtypeTF D Δ Γ Α v.toBC τ) :
     (∃ (t : BC.Ty) (Α' : BC.LftSet), BC.SubtypeTF D Δ Γ Α' u.toBC t ∧
       BC.SubtypeTF.DescTgt_m186B D Δ τ t ∧ t.lifetimes ⊆ τ.lifetimes ∧
@@ -240,12 +240,12 @@ theorem Value.SLPathFP.descLayerF_m584A {v u : Value} {P : PathElems} {P' : BC.P
       BC.LftSet.ArlBound Γ Α τ Α' ∧
       ∀ N' v', Write v P₁ N' v' → BC.SubtypeTF D Δ Γ Α' N'.toBC t →
         BC.SubtypeTF D Δ Γ Α v'.toBC τ) := by
-  rcases BC.SubtypeTF.fieldDescTrF_m575A _ _ (Nat.lt_succ_self _) (Nat.lt_succ_self _)
+  rcases BC.SubtypeTF.fieldDescTrF_m575A hD _ _ (Nat.lt_succ_self _) (Nat.lt_succ_self _)
       (hs.read_toBC hru) hwf h with ⟨t, Α', hst, htg, hT, hB, -, hF, hr⟩ |
     ⟨P₁', P₂', u₁, t, Α', hP, hst, hj, htg, hT, hB, -, hr⟩
   · exact .inl ⟨t, Α', hst, htg, hT.lifetimes_subset, hB, Value.SrcFiltV_m584A.ofSL hs hF,
       fun N' v' hw hN' => hr N'.toBC v'.toBC (hs.write_toBC hru hw) hN'⟩
-  · obtain ⟨R₁, R₂, rfl, hs₁, -⟩ := hs.split_fwv hP
+  · obtain ⟨R₁, R₂, rfl, hs₁, -⟩ := hs.split_fwv hP hst
     obtain ⟨N, hrN, -⟩ := hru.split
     have hNu : N.toBC = u₁ := BC.Ty.LoanAtFP.det_fwv (hs₁.read_toBC hrN) hst
     subst hNu
@@ -255,23 +255,24 @@ theorem Value.SLPathFP.descLayerF_m584A {v u : Value} {P : PathElems} {P' : BC.P
 /-- **RES-DESC with the filter tracking** (round m584A; `Value.resDesc_m515I`'s induction, the
     reached outcome tracked: the `SLPathFP` layer by `Value.SLPathFP.descLayerF_m584A`, the crossed
     reservation by `Value.SrcFiltV_m584A.throughRes` — its current is descended at `filterLe a Α₁`,
-    whose members are below the reservation's region). -/
-theorem Value.resDescF_m584A :
+    whose members are below the reservation's region). Round m639A: the value's sets of variants
+    are guarded (SPLIT-RES's hypothesis). -/
+theorem Value.resDescF_m584A (hD : D.WellFormed) :
     ∀ (n : Nat) (P : PathElems), P.length < n → ∀ (v M : Value) (Α : BC.LftSet) (τ : BC.Ty),
-      v.LoanSpineAlong false P → Read v P M → v.toBC.WellFormed D Δ →
+      v.LoanSpineAlong false P → v.VariantsGuarded_m637 → Read v P M → v.toBC.WellFormed D Δ →
       BC.SubtypeTF D Δ Γ Α v.toBC τ → Value.ResDescOutF_m584A D Δ Γ Α v τ P := by
   intro n
   induction n with
   | zero => intro P hP; exact absurd hP (Nat.not_lt_zero _)
   | succ n ih =>
-  intro P hPn v M Α τ hls hrM hwf h
-  rcases Value.LoanSpineAlong.splitRes_m515I P v hls with ⟨P', hs⟩ | ⟨R₁, R₂, R₁', ℓ, a₀, a, σ_p, w,
+  intro P hPn v M Α τ hls hg hrM hwf h
+  rcases Value.LoanSpineAlong.splitRes_m515I P v hls hg with ⟨P', hs⟩ | ⟨R₁, R₂, R₁', ℓ, a₀, a, σ_p, w,
       vis, b₀, b, σ_f, σs, rfl, hs₁, hru, hlw⟩
-  · rcases hs.descLayerF_m584A hrM hwf h with ⟨t, Α', hst, htg, hT, hB, hF, hr⟩ |
+  · rcases hs.descLayerF_m584A hD hrM hwf h with ⟨t, Α', hst, htg, hT, hB, hF, hr⟩ |
       ⟨P₁, P₂, N, t, Α', hP, hrN, hj, htg, hT, hB, hr⟩
     · exact .inl ⟨M, t, Α', hrM, hst, htg, hT, hB, hF, hr⟩
     · exact .inr (.inl ⟨P₁, P₂, N, t, Α', hP, hrN, hj, htg, hT, hB, hr⟩)
-  · rcases hs₁.descLayerF_m584A hru hwf h with ⟨t, Α', hst, htg, hT, hB, hF₁, hr⟩ |
+  · rcases hs₁.descLayerF_m584A hD hru hwf h with ⟨t, Α', hst, htg, hT, hB, hF₁, hr⟩ |
       ⟨P₁, P₂, N, t, Α', hP, hrN, hj, htg, hT, hB, hr⟩
     · rw [Value.toBC_resLoanTrue_m515I] at hst
       have hwu : (BC.Ty.resLoan (BC.LftVar.ofOpt a) σ_p w.toBC (BC.LftVar.ofOpt b)
@@ -309,7 +310,9 @@ theorem Value.resDescF_m584A :
         have hlt : R₂.length < n := by
           simp only [List.length_append, List.length_cons] at hPn
           omega
-        rcases ih R₂ hlt w M _ c' hlw hrw hwc hc with
+        have hgw : w.VariantsGuarded_m637 := fun Q T n τs vs V hr =>
+          hg (R₁ ++ .loan :: Q) T n τs vs V (Read.throughRes_m515I hru hr)
+        rcases ih R₂ hlt w M _ c' hlw hgw hrw hwc hc with
           ⟨N, t₂, Α₂, hrN, hs₂, htg₂, hT₂, hB₂, hF₂, hr₂⟩ |
           ⟨P₁, P₂, N, t₂, Α₂, rfl, hrN, hj₂, htg₂, hT₂, hB₂, hr₂⟩ |
           ⟨P₁, P₂, ℓ', a₀', a', σ_p', w₂, vis', b₀', b', σ_f', σs', t₂, Α₂, rfl, hrN, hx₂, htg₂,

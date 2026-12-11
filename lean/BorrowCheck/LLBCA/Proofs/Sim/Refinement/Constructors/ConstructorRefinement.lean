@@ -12,7 +12,8 @@ namespace BorrowCheck.BC
 
 theorem ConstructorRefines.refl (D : DeclCtx) (v : Ty) : ConstructorRefines D v v := by
   cases v with
-  | lit l | var x | adt T αs τs | bot σ | symbolic s l | ifThenElse s τ₀ τ₁ | fnPtr τs τ =>
+  | lit l | var x | adt T αs τs | bot σ | symbolic s l | ifThenElse s τ₀ τ₁ | fnPtr τs τ
+  | variants T τs V =>
       simp [ConstructorRefines]
   | resLoan α p c β f =>
       cases β with
@@ -124,6 +125,12 @@ theorem ConstructorRefines.sharedSubtypeRec
       exact .resBorrow rfl rfl (.refl) (.refl)
         (h.sharedSubtypeRec hD hw'.2.1).of_empty_alpha (.refl)
   case h_11 =>
+      obtain ⟨rfl, rfl, σs, hσ, hlen, h⟩ := h
+      have hfw := (Ty.WellFormed.variants_inv hw).2 _ σs hσ
+      exact SubtypeM.trans (SubtypeM.cons rfl rfl rfl (fun _ _ => .refl) hlen.symm
+          (fun i hi => (h i hi (by omega)).sharedSubtypeRec hD (hfw i (by omega))))
+        (BC.SubtypeM.cons_to_variants_lookup hw hσ)
+  case h_12 =>
       subst new
       exact .refl
 termination_by sizeOf new
@@ -193,6 +200,12 @@ theorem ConstructorRefines.closedIn
       exact ⟨hw.closed.1, h.closedIn hD (Ty.WellFormed.resBorrow_iff.mp hw).2.1, hw.closed.2.2.1,
         hw.closed.2.2.2⟩
   case h_11 =>
+      obtain ⟨rfl, rfl, σs, hσ, hlen, h⟩ := h
+      have hfw := (Ty.WellFormed.variants_inv hw).2 _ σs hσ
+      refine ⟨hw.closed.1, Tys.LC_iff.mpr fun v hv => ?_⟩
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
+      exact (h i hi (by omega)).closedIn hD (hfw i (by omega))
+  case h_12 =>
       subst new
       exact hw.closed
 termination_by sizeOf new
@@ -239,6 +252,108 @@ theorem ConstructorRefines.fold
   simp only [map_toFree?_map_ofOpt, true_and]
   exact ⟨T_d, hT, hc, hex, rfl,
     fun i hi hi' => ConstructorRefines.refl D _⟩
+
+/-- A set of variants refines to the view of one of its present constructors. -/
+theorem ConstructorRefines.variants_refl
+    {D : DeclCtx} {T : String} {c : Nat} {τs σs : List Ty} {V : List (Option (List Ty))}
+    (h : Variants.lookup V c = some σs) :
+    ConstructorRefines D (.variants T τs V) (.cons T c τs σs) := by
+  rw [ConstructorRefines]
+  exact ⟨rfl, rfl, σs, h, rfl, fun i _ _ => ConstructorRefines.refl D _⟩
+
+theorem ResStable.refl (D : DeclCtx) (Γ : LftCtx) (v : Ty) : ResStable D Γ v v := by
+  cases v with
+  | lit l | var x | adt T αs τs | bot σ | symbolic s l | ifThenElse s τ₀ τ₁ | fnPtr τs τ
+  | variants T τs V =>
+      simp [ResStable]
+  | resLoan α p c β f =>
+      cases β with
+      | none => rw [ResStable]; exact ResStable.refl D Γ f
+      | some β => simp [ResStable]
+  | resBorrow α p β f =>
+      cases β with
+      | none => simp [ResStable]
+      | some β => rw [ResStable]; exact ⟨.inr rfl, ResStable.refl D Γ p⟩
+  | box σ => rw [ResStable]; exact ResStable.refl D Γ σ
+  | mutBorrow α promise σ =>
+      cases α with
+      | none => simp [ResStable]
+      | some α => rw [ResStable]; exact ResStable.refl D Γ σ
+  | shrBorrow α σ =>
+      cases α with
+      | none => simp [ResStable]
+      | some α => rw [ResStable]; exact ResStable.refl D Γ σ
+  | mutLoan α σ =>
+      cases α with
+      | none => rw [ResStable]; exact ResStable.refl D Γ σ
+      | some α => simp [ResStable]
+  | shrLoan α σ => rw [ResStable]; exact ResStable.refl D Γ σ
+  | tuple σs =>
+      rw [ResStable]
+      exact fun i hi hi' => ResStable.refl D Γ σs[i]
+  | cons T c τs σs =>
+      rw [ResStable]
+      exact fun i hi hi' => ResStable.refl D Γ σs[i]
+termination_by sizeOf v
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    simp_wf <;> first
+    | omega
+    | have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+      omega
+
+theorem ResStable.fold
+    {D : DeclCtx} {Γ : LftCtx} {T : String} {T_d : TypeDecl} {c : Nat}
+    {αs : List (Option Lifetime)} {τs : List Ty} (hT : D.HasTypeDecl T T_d) :
+    ResStable D Γ (.adt T (αs.map LftVar.ofOpt) τs) (.cons T c τs (T_d.fieldTypes c αs τs)) := by
+  rw [ResStable]
+  intro T_d' hT' i hi hi'
+  cases hT.unique hT'
+  simp only [map_toFree?_map_ofOpt]
+  exact ResStable.refl D Γ _
+
+theorem ResStable.variants_refl
+    {D : DeclCtx} {Γ : LftCtx} {T : String} {c : Nat} {τs σs : List Ty}
+    {V : List (Option (List Ty))} (h : Variants.lookup V c = some σs) :
+    ResStable D Γ (.variants T τs V) (.cons T c τs σs) := by
+  rw [ResStable]
+  intro σs' h' i hi hi'
+  cases h.symm.trans h'
+  exact ResStable.refl D Γ _
+
+/-- `ResStable` through a fold: the refinement of a constructor view of an ADT is stable when
+    the refinement of its fields is. -/
+theorem ResStable.of_fold_cons
+    {D : DeclCtx} {Γ : LftCtx} {T : String} {T_d : TypeDecl} {c : Nat}
+    {αs : List (Option Lifetime)} {τs ηs : List Ty} (hT : D.HasTypeDecl T T_d)
+    (h : ResStable D Γ (.cons T c τs (T_d.fieldTypes c αs τs)) (.cons T c τs ηs)) :
+    ResStable D Γ (.adt T (αs.map LftVar.ofOpt) τs) (.cons T c τs ηs) := by
+  simp only [ResStable] at h ⊢
+  intro T_d' hT' i hi hi'
+  cases hT.unique hT'
+  simp only [map_toFree?_map_ofOpt] at hi' ⊢
+  exact h i hi hi'
+
+/-- `ResStable.of_fold_cons` for a set of variants and one of its present constructors. -/
+theorem ResStable.of_variants_cons
+    {D : DeclCtx} {Γ : LftCtx} {T : String} {c : Nat} {τs σs ηs : List Ty}
+    {V : List (Option (List Ty))} (hσ : Variants.lookup V c = some σs)
+    (h : ResStable D Γ (.cons T c τs σs) (.cons T c τs ηs)) :
+    ResStable D Γ (.variants T τs V) (.cons T c τs ηs) := by
+  simp only [ResStable] at h ⊢
+  intro σs' h' i hi hi'
+  cases hσ.symm.trans h'
+  exact h i hi hi'
+
+/-- A refinement of the reservation view of a reserved borrow whose reservation is dead. -/
+theorem ResStable.resBorrow_dead
+    {D : DeclCtx} {Γ : LftCtx} {a : Option Lifetime} {β : LftVar} {f old new : Ty}
+    (hd : LftDead Γ a) (h : ResStable D Γ old new) :
+    ResStable D Γ (.resBorrow (a >>= fun x => pure (LftVar.free x)) old (some β) f)
+      (.resBorrow (a >>= fun x => pure (LftVar.free x)) new (some β) f) := by
+  rw [ResStable, LftVar.toFree?_monadLift]
+  exact ⟨.inl hd, h⟩
 
 theorem ConstructorRefines.tuple_set
     {D : DeclCtx} {vs : List Ty} {i : Nat} {new : Ty} (hi : i < vs.length)
@@ -314,10 +429,10 @@ theorem ConstructorRefines.trans
           cases heq
           rw [ConstructorRefines]
           exact h₀.trans h₁
-      case h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 =>
+      case h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 =>
           rename_i heq
           cases heq
-      case h_11 =>
+      case h_12 =>
           subst h₀
           exact hwhole
   case h_2 =>
@@ -330,10 +445,10 @@ theorem ConstructorRefines.trans
           obtain ⟨rfl, rfl, h₀⟩ := h₀
           rw [ConstructorRefines]
           exact ⟨rfl, rfl, h₀.trans h₁⟩
-      case h_1 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 =>
+      case h_1 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 =>
           rename_i heq
           cases heq
-      case h_11 =>
+      case h_12 =>
           subst h₀
           exact hwhole
   case h_3 =>
@@ -346,10 +461,10 @@ theorem ConstructorRefines.trans
           obtain ⟨rfl, h₀⟩ := h₀
           rw [ConstructorRefines]
           exact ⟨rfl, h₀.trans h₁⟩
-      case h_1 | h_2 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 =>
+      case h_1 | h_2 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 =>
           rename_i heq
           cases heq
-      case h_11 =>
+      case h_12 =>
           subst h₀
           exact hwhole
   case h_4 =>
@@ -360,10 +475,10 @@ theorem ConstructorRefines.trans
           cases heq
           rw [ConstructorRefines]
           exact h₀.trans h₁
-      case h_1 | h_2 | h_3 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 =>
+      case h_1 | h_2 | h_3 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 =>
           rename_i heq
           cases heq
-      case h_11 =>
+      case h_12 =>
           subst h₀
           exact hwhole
   case h_5 =>
@@ -376,10 +491,10 @@ theorem ConstructorRefines.trans
           obtain ⟨rfl, h₀⟩ := h₀
           rw [ConstructorRefines]
           exact ⟨rfl, h₀.trans h₁⟩
-      case h_1 | h_2 | h_3 | h_4 | h_6 | h_7 | h_8 | h_9 | h_10 =>
+      case h_1 | h_2 | h_3 | h_4 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 =>
           rename_i heq
           cases heq
-      case h_11 =>
+      case h_12 =>
           subst h₀
           exact hwhole
   case h_6 =>
@@ -394,10 +509,10 @@ theorem ConstructorRefines.trans
           refine ⟨hlen₀.trans hlen₁, ?_⟩
           intro i hi hi'
           exact (h₀ i (by omega) hi').trans (h₁ i hi (by omega))
-      case h_1 | h_2 | h_3 | h_4 | h_5 | h_7 | h_8 | h_9 | h_10 =>
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_7 | h_8 | h_9 | h_10 | h_11 =>
           rename_i heq
           cases heq
-      case h_11 =>
+      case h_12 =>
           subst h₀
           exact hwhole
   case h_7 =>
@@ -420,19 +535,27 @@ theorem ConstructorRefines.trans
           refine ⟨rfl, rfl, T_d, hT, hc, hex, hlen₀.trans hlen₁, ?_⟩
           intro i hi hi'
           exact (h₀ i (by omega) hi').trans (h₁ i hi (by omega))
+      case h_11 =>
+          rename_i heq
+          cases heq
+          obtain ⟨rfl, rfl, σs, hσ, hlen₀, h₀⟩ := h₀
+          rw [ConstructorRefines]
+          refine ⟨rfl, rfl, σs, hσ, hlen₀.trans hlen₁, ?_⟩
+          intro i hi hi'
+          exact (h₀ i (by omega) hi').trans (h₁ i hi (by omega))
       case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_9 | h_10 =>
           rename_i heq
           cases heq
-      case h_11 =>
+      case h_12 =>
           subst h₀
           exact hwhole
   case h_8 =>
       unfold ConstructorRefines at h₀
       split at h₀
-      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 =>
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 =>
           rename_i heq
           cases heq
-      case h_11 =>
+      case h_12 =>
           subst h₀
           exact hwhole
   case h_9 =>
@@ -445,10 +568,10 @@ theorem ConstructorRefines.trans
           obtain ⟨rfl, rfl, rfl, h₀⟩ := h₀
           rw [ConstructorRefines]
           exact ⟨rfl, rfl, rfl, h₀.trans h₁⟩
-      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_10 =>
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_10 | h_11 =>
           rename_i heq
           cases heq
-      case h_11 =>
+      case h_12 =>
           subst h₀
           exact hwhole
   case h_10 =>
@@ -461,13 +584,22 @@ theorem ConstructorRefines.trans
           obtain ⟨rfl, rfl, rfl, h₀⟩ := h₀
           rw [ConstructorRefines]
           exact ⟨rfl, rfl, rfl, h₀.trans h₁⟩
-      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 =>
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_11 =>
           rename_i heq
           cases heq
-      case h_11 =>
+      case h_12 =>
           subst h₀
           exact hwhole
   case h_11 =>
+      unfold ConstructorRefines at h₀
+      split at h₀
+      case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 =>
+          rename_i heq
+          cases heq
+      case h_12 =>
+          subst h₀
+          exact hwhole
+  case h_12 =>
       subst h₁
       exact h₀
 termination_by sizeOf new

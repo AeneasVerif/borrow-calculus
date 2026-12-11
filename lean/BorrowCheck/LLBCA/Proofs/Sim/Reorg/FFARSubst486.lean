@@ -54,7 +54,7 @@ theorem Value.FFRoot.substLifetimes (σ : Lifetime → Lifetime) {Γ : LftCtx}
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-  | box | fnPtr | ifThenElse =>
+  | box | fnPtr | ifThenElse | variants =>
       simp [Value.substLifetimes, Value.FFRoot]
   | bot o τ =>
       cases o with

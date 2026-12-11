@@ -113,7 +113,7 @@ theorem Write.hwrap_loanId {w w' new : Value} {S : PathElems}
   | base hS' _ => exact (hS hS').elim
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
     | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse | deadMutBorrow
+    | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants | ifThenElse | deadMutBorrow
     | deadShrBorrow =>
       subst_vars
       rfl
@@ -126,7 +126,7 @@ theorem Write.hwrap_mutBorrowId {w w' new : Value} {S : PathElems}
   | base hS' _ => exact (hS hS').elim
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
     | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse | deadMutBorrow
+    | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants | ifThenElse | deadMutBorrow
     | deadShrBorrow =>
       subst_vars
       rfl
@@ -674,6 +674,93 @@ private theorem SharedSubtypeVT.hwrap_aux {Γ : BC.LftCtx} {v : Value} {τ : BC.
           subst hp hout
           obtain ⟨hi', hgeti⟩ := List.getElem?_eq_some_iff.mp hget
           refine .cons rfl hτ hlenτ hcompτ (by simpa using hlen) (fun j hj => ?_)
+          by_cases hji : j = i
+          · subst hji
+            simp only [List.getElem_set_self]
+            have hin := hall j hi'
+            have ihj := @ih j hi'
+            simp only [hgeti] at hin ihj
+            exact hwrap_combine hin ihj
+              (hr.after_child (by simp [Value.childAt, hget])) hi
+          · simp only [List.getElem_set_ne (fun h => hji h.symm)]
+            exact hall j (by simpa using hj)
+      | _ => simp only [reduceCtorEq] at *
+  | variants hv hτ hd hlenτ hcompτ hV' hlk hlen hall hσ hlenm hcm ih =>
+      intro S v' hS hr hw
+      subst hv
+      cases hw with
+      | base hS' _ => exact (hS hS').elim
+      | @fieldVariants _ _ _ υ_f υ' _ _ _ υs _ i _ Pi hv' hget hp hout hi =>
+          cases hv'
+          subst hp hout
+          obtain ⟨hi', hgeti⟩ := List.getElem?_eq_some_iff.mp hget
+          refine .variants rfl hτ hd hlenτ hcompτ hV' hlk (by simpa using hlen)
+            (fun j hj => ?_) hσ hlenm hcm
+          by_cases hji : j = i
+          · subst hji
+            simp only [List.getElem_set_self]
+            have hin := hall j hi'
+            have ihj := @ih j hi'
+            simp only [hgeti] at hin ihj
+            exact hwrap_combine hin ihj
+              (hr.after_child (by simp [Value.childAt, hget])) hi
+          · simp only [List.getElem_set_ne (fun h => hji h.symm)]
+            exact hall j (by simpa using hj)
+      | _ => simp only [reduceCtorEq] at *
+  | consVariants hv hτ hd hlenτ hcompτ hV' hlk hlen hall hσ hlenm hcm ih =>
+      intro S v' hS hr hw
+      subst hv
+      cases hw with
+      | base hS' _ => exact (hS hS').elim
+      | @fieldAdt _ _ _ υ_f υ' _ _ _ _ _ υs _ _ _ i _ Pi hv' hget hp hout hi =>
+          cases hv'
+          subst hp hout
+          obtain ⟨hi', hgeti⟩ := List.getElem?_eq_some_iff.mp hget
+          refine .consVariants rfl hτ hd hlenτ hcompτ hV' hlk (by simpa using hlen)
+            (fun j hj => ?_) hσ hlenm hcm
+          by_cases hji : j = i
+          · subst hji
+            simp only [List.getElem_set_self]
+            have hin := hall j hi'
+            have ihj := @ih j hi'
+            simp only [hgeti] at hin ihj
+            exact hwrap_combine hin ihj
+              (hr.after_child (by simp [Value.childAt, hget])) hi
+          · simp only [List.getElem_set_ne (fun h => hji h.symm)]
+            exact hall j (by simpa using hj)
+      | _ => simp only [reduceCtorEq] at *
+  | variantsAdt hv hτ hd hlenα hlenτ hcompτ hn hex hσ hlen hall ih =>
+      intro S v' hS hr hw
+      subst hv
+      cases hw with
+      | base hS' _ => exact (hS hS').elim
+      | @fieldVariants _ _ _ υ_f υ' _ _ _ υs _ i _ Pi hv' hget hp hout hi =>
+          cases hv'
+          subst hp hout
+          obtain ⟨hi', hgeti⟩ := List.getElem?_eq_some_iff.mp hget
+          refine .variantsAdt rfl hτ hd hlenα hlenτ hcompτ hn hex hσ (by simpa using hlen)
+            (fun j hj => ?_)
+          by_cases hji : j = i
+          · subst hji
+            simp only [List.getElem_set_self]
+            have hin := hall j hi'
+            have ihj := @ih j hi'
+            simp only [hgeti] at hin ihj
+            exact hwrap_combine hin ihj
+              (hr.after_child (by simp [Value.childAt, hget])) hi
+          · simp only [List.getElem_set_ne (fun h => hji h.symm)]
+            exact hall j (by simpa using hj)
+      | _ => simp only [reduceCtorEq] at *
+  | variantsCons hv hτ hlenτ hcompτ hlen hall ih =>
+      intro S v' hS hr hw
+      subst hv
+      cases hw with
+      | base hS' _ => exact (hS hS').elim
+      | @fieldVariants _ _ _ υ_f υ' _ _ _ υs _ i _ Pi hv' hget hp hout hi =>
+          cases hv'
+          subst hp hout
+          obtain ⟨hi', hgeti⟩ := List.getElem?_eq_some_iff.mp hget
+          refine .variantsCons rfl hτ hlenτ hcompτ (by simpa using hlen) (fun j hj => ?_)
           by_cases hji : j = i
           · subst hji
             simp only [List.getElem_set_self]
@@ -1559,6 +1646,31 @@ theorem PlaceEval.hwrap_fwd {Γ : BC.LftCtx} {π π_e : Path} {v w : Value} {Ps 
               exact hg
         | base h1 _ => exact (hS h1).elim
         | _ => simp only [reduceCtorEq] at *
+  | @fieldVariants _ _ _ _ _ _ _ _ υs _ f _ _ _ hv hg hP _ ih =>
+      intro hk ρ v₁ hc
+      subst hv
+      refine HwCorr.fwd_elim hk hc (fun hn hna => ?_) (fun hπ hS hPeq hw hr => ?_)
+      · obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.same_child hn hna _)
+        exact ⟨w₁, ρ_e, hne, .fieldVariants rfl hg hP hp⟩
+      · subst hπ
+        cases hw with
+        | @fieldVariants _ _ _ _ c₁ _ _ _ _ _ f' _ _ h1 h2 h3 h4 hw' =>
+            cases h1
+            subst h4
+            by_cases hj : f = f'
+            · subst hj
+              rw [hg] at h2
+              cases h2
+              obtain ⟨w₁, ρ_e, hne, hp⟩ := ih hk (HwCorr.above_child hPeq h3 hr hg hw')
+              refine ⟨w₁, ρ_e, hne, .fieldVariants rfl ?_ hP hp⟩
+              simp [(List.getElem?_eq_some_iff.mp hg).1]
+            · obtain ⟨w₁, ρ_e, hne, hp⟩ :=
+                ih hk (HwCorr.above_other hPeq h3 (by simpa using hj))
+              refine ⟨w₁, ρ_e, hne, .fieldVariants rfl ?_ hP hp⟩
+              rw [List.getElem?_set_ne (Ne.symm hj)]
+              exact hg
+        | base h1 _ => exact (hS h1).elim
+        | _ => simp only [reduceCtorEq] at *
 
 /-- Backward transport of a place evaluation through the wrap: the walk drops
     the `enterSharedLoan` step through the inserted hidden loan. -/
@@ -1959,6 +2071,34 @@ theorem PlaceEval.hwrap_back {Γ : BC.LftCtx} {ρ ρ_e : Path} {v₁ w₁ : Valu
                 obtain ⟨w, π_e, hne, hp⟩ :=
                   ih (HwCorr.above_other hPeq h3 (by simpa using hj)) (EnvRead.hw_child hrd hg)
                 exact ⟨w, π_e, hne, .fieldAdt rfl hg hP hp⟩
+          | base h1 _ => exact (hS h1).elim
+          | _ => simp only [reduceCtorEq] at *
+  | @fieldVariants _ _ _ _ _ _ _ _ υs _ f _ _ _ hv hg hP _ ih =>
+      intro π v hc hrd
+      subst hv
+      cases hc with
+      | same hn hna =>
+          obtain ⟨w, π_e, hne, hp⟩ :=
+            ih (HwCorr.same_child hn hna _) (EnvRead.hw_child hrd hg)
+          exact ⟨w, π_e, hne, .fieldVariants rfl hg hP hp⟩
+      | atCut _ _ _ h => cases h
+      | above hπ hρ hS hPeq hw hr =>
+          subst hπ hρ
+          cases hw with
+          | @fieldVariants _ _ _ _ c₁ _ _ _ _ _ f' _ _ h1 h2 h3 h4 hw' =>
+              subst h1
+              cases h4
+              by_cases hj : f = f'
+              · subst hj
+                simp [(List.getElem?_eq_some_iff.mp h2).1] at hg
+                subst hg
+                obtain ⟨w, π_e, hne, hp⟩ :=
+                  ih (HwCorr.above_child hPeq h3 hr h2 hw') (EnvRead.hw_child hrd h2)
+                exact ⟨w, π_e, hne, .fieldVariants rfl h2 hP hp⟩
+              · rw [List.getElem?_set_ne (Ne.symm hj)] at hg
+                obtain ⟨w, π_e, hne, hp⟩ :=
+                  ih (HwCorr.above_other hPeq h3 (by simpa using hj)) (EnvRead.hw_child hrd hg)
+                exact ⟨w, π_e, hne, .fieldVariants rfl hg hP hp⟩
           | base h1 _ => exact (hS h1).elim
           | _ => simp only [reduceCtorEq] at *
 

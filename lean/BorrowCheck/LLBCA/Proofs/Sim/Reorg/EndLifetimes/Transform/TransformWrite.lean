@@ -116,6 +116,7 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
   | deadMutBorrowEnter hv hinner => cases hv
   | deadShrBorrowEnter hv hinner => cases hv
   | shrLoanLeft hv hinner => cases hv
+  | variants hv | consVariants hv | variantsAdt hv | variantsCons hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 
 private theorem Value.EndTransform.box {Δ : TyVarCtx}
@@ -203,6 +204,7 @@ private theorem Value.EndTransform.box {Δ : TyVarCtx}
     | enterDeadShrBorrow hv hinner => cases hv
     | fieldTuple hv hlookup hP hinner => cases hv
     | fieldAdt hv hlookup hP hinner => cases hv
+    | fieldVariants hv hlookup hP hinner => cases hv
   · constructor
     intro Q vis ℓ α₀ α τ_f τs hread
     obtain ⟨R, rfl, hinner⟩ := hread.box_inner (by simp)
@@ -425,6 +427,7 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
   | deadMutBorrowEnter hv hinner => cases hv
   | deadShrBorrowEnter hv hinner => cases hv
   | shrLoanLeft hv hinner => cases hv
+  | variants hv | consVariants hv | variantsAdt hv | variantsCons hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 
 private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
@@ -514,6 +517,7 @@ private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
     | enterDeadShrBorrow hv hinner => cases hv
     | fieldTuple hv hlookup hP hinner => cases hv
     | fieldAdt hv hlookup hP hinner => cases hv
+    | fieldVariants hv hlookup hP hinner => cases hv
   · constructor
     intro Q vis ℓ α₀ β τ_f τs hread
     obtain ⟨R, rfl, hinner⟩ := hread.fakeMutLoan_inner (by simp)
@@ -726,6 +730,7 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
   | deadMutBorrowEnter hv hinner => cases hv
   | deadShrBorrowEnter hv hinner => cases hv
   | shrLoanLeft hv hinner => cases hv
+  | variants hv | consVariants hv | variantsAdt hv | variantsCons hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -815,6 +820,7 @@ private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
     | enterDeadShrBorrow hv hinner => cases hv
     | fieldTuple hv hlookup hP hinner => cases hv
     | fieldAdt hv hlookup hP hinner => cases hv
+    | fieldVariants hv hlookup hP hinner => cases hv
   · constructor
     intro Q vis ℓ β₀ β σ_f σs hread
     obtain ⟨R, rfl, hinner⟩ := hread.virtualMutLoan_inner (by simp)
@@ -964,7 +970,8 @@ private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
     intro σ hsourceCompat
     simpa only [CompatType, Value.toBC] using hsourceCompat
   cases hview with
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
+  | variants hv | consVariants hv | variantsAdt hv | variantsCons hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Ty.resLoan.sizeOf_spec, BC.Ty.mutLoan.sizeOf_spec] at hsmall
@@ -1108,6 +1115,7 @@ private theorem Value.EndTransform.bot {Δ : TyVarCtx}
     | enterFakeMutLoan hv hinner => cases hv
     | fieldTuple hv hlookup hP hinner => cases hv
     | fieldAdt hv hlookup hP hinner => cases hv
+    | fieldVariants hv hlookup hP hinner => cases hv
   · constructor
     intro Q vis ℓ α₀ β τ_f τs hread
     obtain ⟨R, rfl, hinner⟩ := hread.bot_inner (by simp)
@@ -1239,7 +1247,8 @@ private theorem Value.EndTransform.deadMutBorrow_sharedView {Δ : TyVarCtx}
     intro σ hsourceCompat
     simpa only [CompatType, Value.toBC] using hsourceCompat
   cases hview with
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
+  | variants hv | consVariants hv | variantsAdt hv | variantsCons hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Ty.resLoan.sizeOf_spec, BC.Ty.mutLoan.sizeOf_spec] at hsmall
@@ -1376,6 +1385,7 @@ private theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
     | enterFakeMutLoan hv hinner => cases hv
     | fieldTuple hv hlookup hP hinner => cases hv
     | fieldAdt hv hlookup hP hinner => cases hv
+    | fieldVariants hv hlookup hP hinner => cases hv
   · constructor
     intro Q vis ℓ α₀ β τ_f τs hread
     obtain ⟨R, rfl, hinner⟩ := hread.deadMutBorrow_inner (by simp)
@@ -1507,7 +1517,8 @@ private theorem Value.EndTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
     intro σ hsourceCompat
     simpa only [CompatType, Value.toBC] using hsourceCompat
   cases hview with
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
+  | variants hv | consVariants hv | variantsAdt hv | variantsCons hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Ty.resLoan.sizeOf_spec, BC.Ty.mutLoan.sizeOf_spec] at hsmall
@@ -1644,6 +1655,7 @@ private theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
     | enterFakeMutLoan hv hinner => cases hv
     | fieldTuple hv hlookup hP hinner => cases hv
     | fieldAdt hv hlookup hP hinner => cases hv
+    | fieldVariants hv hlookup hP hinner => cases hv
   · constructor
     intro Q vis ℓ α₀ β τ_f τs hread
     obtain ⟨R, rfl, hinner⟩ := hread.deadShrBorrow_inner (by simp)
@@ -1839,6 +1851,7 @@ private theorem Value.EndTransform.var {Δ : TyVarCtx}
     | enterDeadShrBorrow hv hinner => cases hv
     | fieldTuple hv hlookup hP hinner => cases hv
     | fieldAdt hv hlookup hP hinner => cases hv
+    | fieldVariants hv hlookup hP hinner => cases hv
   · constructor
     intro Q vis ℓ α₀ α τ_f τs hread
     obtain ⟨R, rfl, hinner⟩ := hread.var_inner (by simp)
@@ -1978,7 +1991,8 @@ private theorem Value.EndTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
     intro σ hsourceCompat
     simpa only [CompatType, Value.toBC] using hsourceCompat
   cases hview with
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
+  | variants hv | consVariants hv | variantsAdt hv | variantsCons hv => cases hv
   | cyclicMutBorrow hv hτ hle hp hc =>
       injection hv
       subst_vars
@@ -2114,6 +2128,7 @@ private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
     | enterDeadShrBorrow hv hinner => cases hv
     | fieldTuple hv hlookup hP hinner => cases hv
     | fieldAdt hv hlookup hP hinner => cases hv
+    | fieldVariants hv hlookup hP hinner => cases hv
   · constructor
     intro Q vis k γ₀ γ σ_f σs hread
     rcases hread.cyclicMutBorrow_root_or_inner with
@@ -2340,7 +2355,7 @@ private theorem Value.EndTransform.ifThenElse {Δ : TyVarCtx}
     | derefShrBorrow hv | derefPinnedMutBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
     | cyclicMutLoan hv | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
-    | fieldTuple hv | fieldAdt hv => cases hv
+    | fieldTuple hv | fieldAdt hv | fieldVariants hv => cases hv
   · constructor
     intro P vis ℓ α₀ α f ts hr
     obtain ⟨Q, rfl, hi⟩ := hr.ifThenElse_inner (by simp)
@@ -2794,6 +2809,49 @@ theorem Value.endTransform_write {Δ : TyVarCtx}
           exact htransform.adt hD hlookup hsourceLoans
             hsourceWf htargetWf
       | _ => simp_all
+  | @fieldVariants _ _ _ component componentTarget T n? τs values V index _ _
+      hroot hlookup hP hout hinner ih =>
+      intro hsourceWf htargetWf hsourceLoans hread hlocal
+      subst hroot
+      subst hout
+      cases hread with
+      | @fieldVariants _ _ readComponent _ _ _ readValues _ readIndex _ readP hroot' hlookup' hP'
+          hreadInner =>
+          injection hroot'
+          subst_vars
+          injection hP' with hindex hrest
+          injection hindex with hindex'
+          subst hindex'
+          subst hrest
+          have hcomponent :=
+            Option.some.inj (hlookup.symm.trans hlookup')
+          subst readComponent
+          obtain ⟨hi, hget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          have hsourceComponentWf :=
+            Values.WellFormed.get hsourceWf.2.2 index hi
+          rw [hget] at hsourceComponentWf
+          have htargetComponentWf :
+              componentTarget.WellFormed D Δ Γ Α true := by
+            have hwf := Values.WellFormed.get htargetWf.2.2 index (by
+              simpa using hi)
+            simpa [List.getElem_set, hi] using hwf
+          have hcomponentLoans : component.loanSet ⊆ Λ := by
+            intro k hk
+            apply hsourceLoans
+            have hk' : k ∈ component.loans := by
+              simpa [Value.loanSet] using hk
+            simpa [Value.loanSet, Value.loans] using
+              Values.loans_of_getElem?_eq_some hlookup hk'
+          /- The descent index steps through a field by the field lookup. -/
+          simp only [Value.alphaAt, hlookup] at hlocal
+          have htransform :=
+            ih hsourceComponentWf htargetComponentWf
+              hcomponentLoans hreadInner hlocal
+          exact htransform.variants hD hlookup hsourceLoans
+            hsourceWf htargetWf
+      | _ => simp_all
+
 private theorem EnvWrite.rootEndTransform {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value}

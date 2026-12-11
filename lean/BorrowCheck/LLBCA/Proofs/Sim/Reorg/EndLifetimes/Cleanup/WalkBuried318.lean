@@ -213,6 +213,12 @@ theorem Value.LoanSpineAlong.prefix_m322B {act : Bool} :
           | false =>
               cases e with
               | var | deref | loan | cycle | bot | field | ifThenElse => exact h.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨w, hw, hP⟩ := h
+              exact ⟨w, hw, Value.LoanSpineAlong.prefix_m322B hP⟩
+          | var | deref | loan | cycle | bot | ifThenElse => exact h.elim
       | fakeMutLoan α w =>
           cases e with
           | loan => exact Value.LoanSpineAlong.prefix_m322B (v := w) h

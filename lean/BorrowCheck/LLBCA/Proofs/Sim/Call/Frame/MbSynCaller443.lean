@@ -110,6 +110,23 @@ theorem Copy.avoidsInit_m443A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
           exact ih i hi' (hv.child (e := .field i)
             (by simp only [Value.childAt]; exact List.getElem?_eq_getElem hi'))
       | _ => simp [Value.childAt] at hc
+  | adtVariants hv₀ hv' hlen _ _ _ _ _ _ _ _ _ _ _ ih =>
+      subst hv₀ hv'
+      refine Value.AvoidsInit_m443A.of_children (by simp) fun e c hc => ?_
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+          have hi' : i < _ := hlen ▸ hi
+          exact ih i hi' (hv.child (e := .field i)
+            (by simp only [Value.childAt]; exact List.getElem?_eq_getElem hi'))
+      | _ => simp [Value.childAt] at hc
+  | variantsSkip hv₀ _ ih =>
+      subst hv₀
+      refine ih (Value.AvoidsInit_m443A.of_children (by simp) fun e c hc => ?_)
+      cases e with
+      | field i => exact hv.child (e := .field i) (by simpa [Value.childAt] using hc)
+      | _ => simp [Value.childAt] at hc
   | shrLoan hv₀ _ ih | virtualMutLoanSkip hv₀ _ ih | fakeMutLoanSkip hv₀ _ ih
   | activatedResBorrowSkip hv₀ _ ih | activatedResLoanSkip hv₀ _ ih =>
       subst hv₀
@@ -291,7 +308,7 @@ theorem EvalOp.chain_avoidsInit_m443A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
 theorem Value.foldedSpineAlong_single_iff_m443A (v : Value) (e : PathElem) :
     v.FoldedSpineAlong [e] ↔ v.pinSpineHead = true ∧ (v.childAt e).isSome := by
   cases v with
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
   | adt | bot | fnPtr | ifThenElse =>
@@ -310,7 +327,7 @@ theorem Value.foldedSpineAlong_single_iff_m443A (v : Value) (e : PathElem) :
 theorem Value.pinSpineHead_eraseTypes_m443A (v : Value) :
     v.eraseTypes.pinSpineHead = v.pinSpineHead := by
   cases v with
-  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
   | box | fnPtr | ifThenElse => rfl
@@ -324,7 +341,7 @@ theorem Value.pinSpineHead_eraseTypes_m443A (v : Value) :
 theorem Value.pinSpineHead_strictView_m443A (v : Value)
     (hv : ∀ ℓ u, v ≠ .shrLoan false ℓ none u) : v.strictView.pinSpineHead = v.pinSpineHead := by
   cases v with
-  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
   | box | fnPtr | ifThenElse | adt => simp [Value.strictView, Value.pinSpineHead]
@@ -421,7 +438,7 @@ theorem Value.strictView_mbSpine_m443A {v : Value} {P : PathElems} {ℓ : LoanId
                 cases o with
                 | none => simp [Value.strictView] at he
                 | some u => simp [Value.strictView] at he
-            | lit | var | tuple | mutLoan | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+            | lit | var | tuple | variants | mutLoan | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
             | virtualMutLoan | fakeMutLoan | shrBorrow | resBorrow | activatedResBorrow
             | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr
             | ifThenElse => simp [Value.strictView] at he

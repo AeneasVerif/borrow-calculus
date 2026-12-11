@@ -72,7 +72,7 @@ theorem Env.hctx_lftLe_hidden_chain {Γ : BC.LftCtx} {Ω : Env}
 theorem Env.estBelow {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : BC.LftCtx}
     {Α : BC.LftSet} {x : Value} {σ : BC.Ty} {R : PathElems} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
-    (hs : BC.SubtypeTF D Δ.toBC Γ Α x.toBC σ)
+    (hs : BC.SubtypeTF D Δ.toBC Γ Α x.toBC σ) (hwfx : x.toBC.WellFormed D Δ.toBC)
     (hdeep : ∀ σ', Relation.ReflTransGen (BC.Ty.BoundStep D) σ' σ →
       BC.Ty.KSDead D Δ.toBC Γ σ')
     (hr : Read x R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hv : x.VisibleAlong R)
@@ -80,7 +80,7 @@ theorem Env.estBelow {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {Γ : 
     HasType D Δ (Γ.killOpt α) ∅ w τ_p ∨
       (∃ b : Option Lifetime, ¬ BC.LftDead Γ b ∧ BC.LftGe Γ α b) ∨
       ∃ R₁ y, Read x R₁ y ∧ Value.DescendCover D Δ.toBC Γ y := by
-  rcases SubtypeTF.descendRead hs hr hv with ⟨Α', σ', hs', hstep⟩ | hcov
+  rcases SubtypeTF.descendRead hs hwfx hr hv with ⟨Α', σ', hs', hstep⟩ | hcov
   · simp only [Value.toBC] at hs' hwM
     rcases BC.SubtypeTF.killStep_or_live hD hwM σ' hs' (hdeep σ' hstep) with hk | hl
     · exact .inl (by unfold HasType; exact hk)

@@ -76,7 +76,7 @@ theorem EX_of_endable_pending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γv : BC.LftC
       exact absurd (h ▸ hpend) hnp
   | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | mutLoan hv | shrLoan hv
   | resBorrow hv | resLoan hv | box hv | bot hv | fnPtr hv | cons hv | symbolic hv
-  | ifThenElse hv => cases hv
+  | ifThenElse hv | variants hv => cases hv
 
 /-! ## Existential instances (P9″)
 
@@ -249,7 +249,7 @@ theorem EXLive_of_endable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γv : BC.LftCtx}
         (fieldType_childSources_live hD hd hargs hlenη hη hηv hk).1
   | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | mutLoan hv | shrLoan hv
   | resBorrow hv | resLoan hv | box hv | bot hv | fnPtr hv | cons hv | symbolic hv
-  | ifThenElse hv => cases hv
+  | ifThenElse hv | variants hv => cases hv
 
 /-- The forgettable form at a field of a fold with a dead anchor (no `Ω` needed): the anchor pairs
     `ζ ≤ η` hold by Lft-Dead-Le. -/
@@ -439,7 +439,7 @@ theorem BC.Ty.substDecl_congr_lftArg_on {T_d T_d' : BC.TypeDecl}
       x ∈ vs.foldl (fun acc τ => acc ∪ τ.fullLifetimes) ∅ := fun hv hx =>
     BC.Tys.mem_foldl_fullLifetimes_iff.mpr (.inr ⟨_, hv, hx⟩)
   refine BC.Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intro _ _ _ _ _; simp only [BC.Ty.substDecl]
   case symbolic => intro _ _ _ _ _ _; simp only [BC.Ty.substDecl]
   case var => intro _ _ _ _ _; simp only [BC.Ty.substDecl, BC.TypeDecl.tyArg, htv]
@@ -534,6 +534,19 @@ theorem BC.Ty.substDecl_congr_lftArg_on {T_d T_d' : BC.TypeDecl}
     simp only [BC.Ty.substDecl,
       ih₀ τs fun x hx => h x (by simp [BC.Ty.fullLifetimes, hx]),
       ih₁ τs fun x hx => h x (by simp [BC.Ty.fullLifetimes, hx])]
+  case variants =>
+    intro U vs V ihv ihV αs αs' τs h
+    rw [BC.Ty.substDecl_variants, BC.Ty.substDecl_variants]
+    congr 1
+    · exact List.map_congr_left fun v hv => ihv v hv τs fun x hx =>
+        h x (BC.Ty.mem_fullLifetimes_variants.mpr (.inl (hl hv hx)))
+    · refine List.map_congr_left fun o ho => ?_
+      cases o with
+      | none => rfl
+      | some ws =>
+          simp only [Option.map_some, Option.some.injEq]
+          exact List.map_congr_left fun w hw => ihV ws ho w hw τs fun x hx =>
+            h x (BC.Ty.mem_fullLifetimes_variants.mpr (.inr ⟨ws, ho, w, hw, hx⟩))
 
 /-- BC forgettability survives placing a fresh lifetime below the live ones, at any index not
     mentioning it (`BC.Forgettable.freshBelow_of_not_mem` at `∅`). -/
@@ -783,13 +796,14 @@ theorem EXLive_of_instG_adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γv : BC.LftCtx
         BC.Ty.noEmptyLifetime_fillEmpty η _, rfl⟩
   | lit _ | symbolic _ _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _
   | shrLoan _ _ | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | cons _ _ _ _ | bot _
-  | fnPtr _ _ _ _ | ifThenElse _ _ _ =>
+  | fnPtr _ _ _ _ | ifThenElse _ _ _ | variants _ _ _ =>
       simp [BC.Ty.substDecl] at he
 
 /-- What a supertype of a header must offer for EX-live, through the loans that trans-free
     subtyping may wrap around it: at an ADT, an endable (valid, well-formed),
     BC-forgettable or instantiated-forgettable ADT; at a constructor application, generalized
-    sources for its components. -/
+    sources for its components; at a set of variants, generalized sources for the fields of
+    each of its variants. -/
 def EXQ (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γv : BC.LftCtx) (Alpha : Finset Lifetime) :
     BC.Ty → Prop
   | .adt T βs τs =>
@@ -800,6 +814,8 @@ def EXQ (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γv : BC.LftCtx) (Alpha : Finset Li
         BC.Forgettable D Δ.toBC (Γ.kill Alpha) Α inside (.adt T βs τs)) ∨
       BCValueInstForgettable D Δ Γ Γv Alpha (.adt T βs τs)
   | .cons _ _ _ υs => ∀ k (hk : k < υs.length), BCValueEndableSource D Δ Γ Γv Alpha υs[k]
+  | .variants _ _ V => ∀ n υs, BC.Variants.lookup V n = some υs →
+      ∀ k (hk : k < υs.length), BCValueEndableSource D Δ Γ Γv Alpha υs[k]
   | .mutLoan _ τ => EXQ D Δ Γ Γv Alpha τ
   | .shrLoan _ τ => EXQ D Δ Γ Γv Alpha τ
   | .resLoan _ _ _ _ f => EXQ D Δ Γ Γv Alpha f
@@ -810,7 +826,7 @@ theorem EXQ_of_endable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γv : BC.LftCtx}
     ∀ (τ : BC.Ty), τ.Endable D Δ.toBC (Γ.kill Alpha) → τ.ValidLifetimes Γv →
       τ.WellFormed D Δ.toBC → EXQ D Δ Γ Γv Alpha τ := by
   refine BC.Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit | var | bot | symbolic => intros; simp [EXQ]
   case mutBorrow | shrBorrow | resBorrow | box | tuple | fnPtr | ifThenElse => intros; simp [EXQ]
   case mutLoan =>
@@ -849,13 +865,24 @@ theorem EXQ_of_endable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γv : BC.LftCtx}
     rw [BC.Ty.ValidLifetimes_cons] at hv
     intro k hk
     exact .inl ⟨∅, _, .reflOld rfl, he' _ (List.getElem_mem hk), hv _ (List.getElem_mem hk)⟩
+  case variants =>
+    intro T τs V _ _ he hv _
+    have he' : ∀ n υs, BC.Variants.lookup V n = some υs →
+        ∀ k (hk : k < υs.length), υs[k].Endable D Δ.toBC (Γ.kill Alpha) := by
+      cases he with
+      | variants heq h => injection heq with _ _ hV; subst hV; exact h
+      | _ => cases ‹_ = _›
+    rw [BC.Ty.ValidLifetimes_variants] at hv
+    intro n υs hn k hk
+    exact .inl ⟨∅, _, .reflOld rfl, he' n υs hn k hk,
+      hv υs (BC.Variants.lookup_mem hn) _ (List.getElem_mem hk)⟩
 
 theorem EXQ_of_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γv : BC.LftCtx}
     {Alpha : Finset Lifetime} (hD : D.WellFormed) :
     ∀ (τ : BC.Ty) {Α : BC.LftSet} {inside : Bool}, τ.WellFormed D Δ.toBC →
       BC.Forgettable D Δ.toBC (Γ.kill Alpha) Α inside τ → EXQ D Δ Γ Γv Alpha τ := by
   refine BC.Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit | var | bot | symbolic => intros; simp [EXQ]
   case mutBorrow | shrBorrow | resBorrow | box | tuple | fnPtr | ifThenElse => intros; simp [EXQ]
   case mutLoan =>
@@ -885,6 +912,12 @@ theorem EXQ_of_forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γv : BC.LftCtx}
     simp only [BC.ForgetHead] at hH
     intro k hk
     exact .inr (.inl ⟨_, _, hH _ (List.getElem_mem hk)⟩)
+  case variants =>
+    intro T τs V _ _ Α inside hw hf
+    have hH := hf.forgetHead hD hw
+    simp only [BC.ForgetHead] at hH
+    intro n υs hn k hk
+    exact .inr (.inl ⟨_, _, hH υs (BC.Variants.lookup_mem hn) _ (List.getElem_mem hk)⟩)
 
 theorem EXQ_of_instG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γv : BC.LftCtx}
     {Alpha : Finset Lifetime} (hD : D.WellFormed) {τ : BC.Ty}
@@ -945,6 +978,23 @@ theorem EXQ_of_instG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γv : BC.LftCtx}
       have hmem := List.getElem_mem hk'
       exact BCValueEndableSource_of_inst ⟨T_b, Γd, hsh, αs, τs, _, _, _, hargs, hH _ hmem,
         hwfs _ hmem, hv _ hmem, hn.2 _ hmem, rfl⟩
+  | variants U As W _ _ =>
+      intro Α_d inside hf
+      have hH := hf.forgetHead hD hw
+      simp only [BC.ForgetHead] at hH
+      have hwfs := hw.variants_inv.2
+      rw [BC.Ty.ValidLifetimes_variants] at hv
+      simp only [BC.Ty.noEmptyLifetime] at hn
+      rw [BC.Ty.substDecl_variants]
+      simp only [EXQ]
+      intro m υs hm k hk
+      obtain ⟨ws, hws, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hm
+      have hk' : k < ws.length := by simpa only [List.length_map] using hk
+      rw [List.getElem_map]
+      have hmem := List.getElem_mem hk'
+      have hwmem := BC.Variants.lookup_mem hws
+      exact BCValueEndableSource_of_inst ⟨T_b, Γd, hsh, αs, τs, _, _, _, hargs,
+        hH ws hwmem _ hmem, hwfs m ws hws k hk', hv ws hwmem _ hmem, hn.2 ws hwmem _ hmem, rfl⟩
   | lit _ | symbolic _ _ | bot _ _ | mutBorrow _ _ _ _ _ | shrBorrow _ _ _ | resBorrow _ _ _ _ _ _
   | box _ _ | tuple _ _ | fnPtr _ | ifThenElse _ _ _ _ _ =>
       intros
@@ -1000,14 +1050,16 @@ theorem EXLive_of_subtypeTF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γv : BC.LftCtx
     ?shrLoanSubsumed ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant hsub rfl
+    ?adtStructAdt ?fnPtr ?variants ?consVariants ?variantsAdt ?adtVariants ?variantsStruct
+    ?variantsCons ?covariant ?contravariant ?invariant hsub rfl
   case refl =>
     intro Γ₀ Α₀ v₀ τ he _ T αs τs hs hw hq T_d n k ηs hd hlenη hη hηv hk
     subst he hs
     exact EXLive_base hD hw hq hd hlenη hη hηv hk
   case literalValue | symbolicElim | symbolicSubtype | ifThenElse | symbolicLeft | mutBorrow
     | shrBorrow | mutLoan | shrLoan | resLoan | resBorrow | resLoanLeft | resBorrowLeft
-    | shrLoanSubsumed | box | tuple | mutLoanDeadLeft | shrLoanDeadLeft | cons | consAdt | fnPtr =>
+    | shrLoanSubsumed | box | tuple | mutLoanDeadLeft | shrLoanDeadLeft | cons | consAdt | fnPtr
+    | variants | consVariants | variantsAdt | variantsStruct | variantsCons =>
     intros
     subst_vars
     contradiction
@@ -1141,6 +1193,28 @@ theorem EXLive_of_subtypeTF {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γv : BC.LftCtx
       have hsrc := EXLive_base hD hwT' hq hdB (by rw [hex]) (by simp) (by simp) hk'
       simp only [List.map_nil, BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] at hsrc
       exact BCValueEndableSource_mono (hfields k hk).toSubtype hsrc
+    · have hnil : T_d.fieldTypesExists n αs τs (ηs.map some) = [] := by
+        simp [BC.TypeDecl.fieldTypesExists_eq_substDecl, BC.TypeDecl.ctor,
+          List.getElem?_eq_none (show T_d.constructors.length ≤ n by omega)]
+      rw [hnil] at hk
+      exact absurd hk (by simp)
+  case adtVariants =>
+    intro Γ₀ Α₀ v₀ v₁ T T_d αs τs τs' υs' V' hsource htarget _ hdB _ hex hlook hlen hcomponents _
+      hctx T₁ αs₁ τs₁ hs _ hq T_d' n k ηs hd hlenη _ _ hk
+    subst hctx htarget
+    rw [hsource] at hs
+    injection hs with hT hαs hτs
+    subst hT hτs
+    obtain rfl : αs = αs₁ := List.map_injective_iff.mpr (fun _ _ h => BC.LftVar.ofOpt_inj.mp h) hαs
+    obtain rfl := hdB.unique hd
+    by_cases hn0 : n = 0
+    · subst hn0
+      have hηs : ηs = [] := List.length_eq_zero_iff.mp (by rw [hlenη, hex]; rfl)
+      subst hηs
+      rw [List.map_nil, BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] at hk
+      simp only [List.map_nil, BC.TypeDecl.fieldTypes_of_ctorExists_nil hex]
+      have hkυ : k < υs'.length := hlen ▸ hk
+      exact BCValueEndableSource_mono (hcomponents k hk).toSubtype (hq 0 υs' hlook k hkυ)
     · have hnil : T_d.fieldTypesExists n αs τs (ηs.map some) = [] := by
         simp [BC.TypeDecl.fieldTypesExists_eq_substDecl, BC.TypeDecl.ctor,
           List.getElem?_eq_none (show T_d.constructors.length ≤ n by omega)]

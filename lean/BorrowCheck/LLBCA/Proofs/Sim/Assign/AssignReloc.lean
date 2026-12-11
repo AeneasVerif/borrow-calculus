@@ -207,6 +207,13 @@ private theorem PlaceEval.swap_heads {Γ : LftCtx}
         ih (hcorr.append (.field index))
       exact ⟨targetOut, hcorrOut,
         .fieldAdt hv hlookup hP hpe⟩
+  | fieldVariants hv hlookup hP hinner ih =>
+      rename_i innerSource innerOut root component output vs index
+        projs rest capa'
+      obtain ⟨targetOut, hcorrOut, hpe⟩ :=
+        ih (hcorr.append (.field index))
+      exact ⟨targetOut, hcorrOut,
+        .fieldVariants hv hlookup hP hpe⟩
 
 /-- The path map underlying `HeadSwapCorr`. -/
 private def headSwapPath (π : Path) : Path :=
@@ -429,6 +436,8 @@ private theorem PlaceEval.consAnon_to_pushAnon
 
   | fieldAdt hv hlookup hP hinner ih =>
       exact .fieldAdt hv hlookup hP ih
+  | fieldVariants hv hlookup hP hinner ih =>
+      exact .fieldVariants hv hlookup hP ih
 
 theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {v : Value}
@@ -721,7 +730,7 @@ theorem Write.replace {w out₁ out₂ n₁ n₂ : Value}
       | var hv | derefBox hv | derefMutBorrow hv
       | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv
       | fakeMutLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv | shrLoan hv
-      | fieldTuple hv | fieldAdt hv
+      | fieldTuple hv | fieldAdt hv | fieldVariants hv
       | resLoan hv | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv =>
           cases hv
   | resLoan he hP hout hi ih =>
@@ -917,6 +926,24 @@ theorem Write.replace {w out₁ out₂ n₁ n₂ : Value}
           obtain ⟨hi, hget⟩ :=
             List.getElem?_eq_some_iff.mp hlookup
           exact Write.fieldAdt rfl (by
+            simp [hi]) hP (by simp) (ih hw₂)
+      | _ => simp_all
+  | fieldVariants he hlookup hP hout _ ih =>
+      subst he
+      subst hout
+      cases h₂ with
+      | fieldVariants he₂ hlookup₂ hP₂ hout₂ hw₂ =>
+          cases he₂
+          injection hP₂.symm.trans hP with hiEq eP
+          injection hiEq with hiEq'
+          subst hiEq'
+          subst eP
+          have hcomponent :=
+            Option.some.inj (hlookup.symm.trans hlookup₂)
+          subst_vars
+          obtain ⟨hi, hget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          exact Write.fieldVariants rfl (by
             simp [hi]) hP (by simp) (ih hw₂)
       | _ => simp_all
 
@@ -1202,6 +1229,12 @@ theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
         ih (hrel.append (.field index))
       exact ⟨σ', hrel',
         .fieldAdt hu hlookup hP hpe⟩
+  | fieldVariants hu hlookup hP _ ih =>
+      rename_i index projs rest capa hinner
+      obtain ⟨σ', hrel', hpe⟩ :=
+        ih (hrel.append (.field index))
+      exact ⟨σ', hrel',
+        .fieldVariants hu hlookup hP hpe⟩
 
 /-- Loan heads exclude the ordinary mutable-spine constructors; pending
     reserved loans are handled separately because their currents may change. -/

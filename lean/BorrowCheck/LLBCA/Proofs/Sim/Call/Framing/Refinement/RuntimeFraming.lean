@@ -218,6 +218,24 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
       have hη : ηs.map ρ = ηs := map_fixed fun η hη => h.1.1.2 η (List.mem_toFinset.mpr hη)
       simp only [Value.substLifetimes, hl, type_list_fixed h.1.1.1.2, hv, hη,
         optional_fixed h.1.2]
+  | variants T n τs vs V =>
+      simp only [Value.fullLifetimes, Finset.mem_union, or_imp, forall_and] at h
+      have hty := substLifetimes_fixed (BC.Ty.variants T τs V) h.1
+      rw [BC.Ty.substLifetimes_variants] at hty
+      obtain ⟨-, hτs, hV⟩ := BC.Ty.variants.inj hty
+      have hv : vs.map (Value.substLifetimes ρ) = vs := by
+        apply map_fixed
+        intro v hv
+        exact runtimeValue_substLifetimes_fixed v
+          (((forall_support Value.fullLifetimes _ vs ∅).mp h.2).2 v hv)
+      simp only [Value.substLifetimes, hτs, hv]
+      conv_rhs => rw [← hV]
+      congr 1
+      apply List.map_congr_left
+      intro x hx
+      cases x with
+      | none => rfl
+      | some υs => rfl
   | bot v τ =>
       cases v with
       | none =>
@@ -283,6 +301,48 @@ theorem substLifetimes_pushCallFrame (ρ : Lifetime → Lifetime) (Ω_c Ω : Env
       (Ω_c.substLifetimes ρ).pushCallFrame (Ω.substLifetimes ρ) := by
   simp only [Env.pushCallFrame, Env.substLifetimes, List.map_append, List.map_cons]
 
+/-- The lifetimes of the other variants of a set of variants are lifetimes of its BC view (a
+    local copy of `Value.lifetimes_variants_set_none_subset_toBC`, `Environment/VariantsValid.lean`,
+    which this module does not import). -/
+private theorem Value.lifetimes_variants_set_none_subset_toBC_rf {T : String} {n : Nat}
+    {τs : List BC.Ty} {vs : List Value} {V : List (Option (List BC.Ty))} :
+    (BC.Ty.variants T τs (V.set n none)).lifetimes ⊆
+      (Value.variants T n τs vs V).toBC.lifetimes := by
+  intro x hx
+  obtain ⟨υs, hυs, υ, hυ, hx⟩ := BC.Ty.mem_lifetimes_variants.mp hx
+  obtain ⟨m, hm, he⟩ := List.getElem_of_mem hυs
+  have hmn : m ≠ n := by
+    rintro rfl
+    simp at he
+  rw [List.getElem_set_ne (Ne.symm hmn)] at he
+  simp only [Value.toBC]
+  refine BC.Ty.mem_lifetimes_variants.mpr ⟨υs, List.mem_iff_getElem.mpr ⟨m, by simpa using hm, ?_⟩,
+    υ, hυ, hx⟩
+  rw [List.getElem_set_ne (Ne.symm hmn)]
+  exact he
+
+/-- `Env.VariantsValid` from `Env.AllValidLifetimes` and the third conjunct of `hidden_wf` (a local
+    copy of `Env.VariantsValid.of_hidden`, `Environment/VariantsValid.lean`). -/
+private theorem Env.VariantsValid.of_hidden_rf {Γ : BC.LftCtx} {Ω : Env}
+    (hal : Env.AllValidLifetimes Γ Ω)
+    (h3 : ∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings →
+      Ω.hidden.toFinset ∩ v.toBC.lifetimes = ∅) : Env.VariantsValid Γ Ω := by
+  intro x v hv P T n τs vs V hvis hr
+  have hV : (BC.Ty.variants T τs V).ValidLifetimes (Env.hctx Γ Ω) := ((hal _ hv).read hr).2
+  rw [BC.Ty.allValidLifetimes_iff_lifetimes] at hV ⊢
+  intro a ha
+  have hlive := hV a (BC.Ty.mem_lifetimes_variants.mpr
+    (by
+      obtain ⟨υs, hυs, υ, hυ, hx⟩ := BC.Ty.mem_lifetimes_variants.mp ha
+      exact ⟨υs, (List.mem_or_eq_of_mem_set hυs).resolve_right (by simp), υ, hυ, hx⟩))
+  have hbc := Read.toBC_lifetimes_subset hr hvis
+    (Value.lifetimes_variants_set_none_subset_toBC_rf ha)
+  rcases Finset.mem_union.mp hlive with h | h
+  · exact h
+  · have hmem : a ∈ Ω.hidden.toFinset ∩ v.toBC.lifetimes := Finset.mem_inter.mpr ⟨h, hbc⟩
+    rw [h3 x v hv] at hmem
+    simp at hmem
+
 /-- Select the constructive current-frame subtype at an arbitrary call-body
 stage. Its exact suffix and counted acyclicity are part of the result. -/
 theorem exists_subtype_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -303,7 +363,8 @@ theorem exists_subtype_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have he := withCurFrame_pushCallFrame (Ω := Ω) hframe bs
   have hreorg : Reorg D Δ Γ (Ω_c.pushCallFrame Ω) Γ
       ((Ω_c.pushCallFrame Ω).withCurFrame bs) :=
-    Reorg.single (.subtype rfl hsub hi.core.wellFormedAndLive.allLive)
+    Reorg.single (.subtype rfl hsub hi.core.wellFormedAndLive.allLive
+      (Env.VariantsValid.of_hidden_rf hi.core.wellFormedAndLive.allLive hi.hiddenWf.2.2.1))
   rw [he] at hreorg hi ht
   refine ⟨⟨bs.map (fun p => .binding p.1 p.2)⟩, ?_, hreorg, hi, ht⟩
   simp only [List.mem_map]

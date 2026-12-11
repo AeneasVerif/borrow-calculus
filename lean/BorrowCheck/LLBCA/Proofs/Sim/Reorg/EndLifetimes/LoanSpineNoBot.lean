@@ -43,6 +43,7 @@ theorem Value.LoanSpineAlong.root_toBC_ne_bot {act : Bool} :
                   exact ihc τ (by simpa [Value.toBC] using hτ)
               | _ => simp [Value.childAt] at hc
       | tuple vs => simp [Value.toBC] at hτ
+      | variants => simp [Value.toBC] at hτ
       | box w => simp [Value.toBC] at hτ
       | mutBorrow => simp [Value.toBC] at hτ
       | fakeMutLoan => simp [Value.toBC] at hτ

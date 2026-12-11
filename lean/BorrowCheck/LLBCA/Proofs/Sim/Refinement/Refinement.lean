@@ -560,7 +560,8 @@ private theorem Env.OuterRevealedCovered.cyclicRepr_anyCtx {D : BC.DeclCtx} {Δ 
   obtain ⟨Z₀, ez, Rz, z, hPZ, hZvis, hz, hzct⟩ : ∃ Z₀ ez Rz z,
       Q₀ ++ e :: R = Z₀ ++ ez :: Rz ∧ v.VisibleAlong Z₀ ∧ Read v Z₀ z ∧
         z.IsContentContainer := by
-    rcases LLBCA.CyclicRepr.visibleAlong_back_outer hrel hvis with hv |
+    rcases LLBCA.CyclicRepr.visibleAlong_back_outer hrel
+        (hwv.variants_reads_lt_length hD) hvis with hv |
       ⟨S₁, k, S₂, z, rfl, hv₁, hz, hzct⟩
     · obtain ⟨y, hy, hyy⟩ := hrel.read_back hy'
       exact ⟨Q₀, e, R, y, rfl, hv, hy, hyy.isContentContainer_back hct'⟩

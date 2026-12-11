@@ -21,7 +21,10 @@ is inverted rule by rule, the target arbitrary, into round E2's two-path congrue
 * everything else STOPS at the current prefix (`BC.SubtypeTF.CongrStop_m600A`): a node judgement
   (`BC.SubtypeTF.ArlPreJ`: Subtype-Bot, RightForget at a region not dead, Dead-Right), or one of the
   steps `BC.CongrP_m595A` has no constructor for (Subtype-ReservedLoan-Left / -Right,
-  Subtype-Cons-Adt, a ReservedBorrow-Right or an activation whose continuation stops at once).
+  Subtype-Cons-Adt, a ReservedBorrow-Right or an activation whose continuation stops at once), or
+  (merge m639A) a set-of-variants step that is no congruence (Subtype-Variants-Adt, -Variants-Cons,
+  -Variants-Struct, Subtype-Cons-Variants); Subtype-Variants between two sets of variants descends
+  (`BC.CongrP_m595A.variants`).
 
 The measure is lexicographic: the source's size, then the target's. Proof-only; no rule or
 invariant changed.
@@ -45,7 +48,10 @@ namespace BorrowCheck.BC
       current;
     * (ACT) an activation (Subtype-ReservedBorrow-Left, dead reservation) whose continuation stops
       at the activated mutable-borrow form itself;
-    * (CA) Subtype-Cons-Adt (`u` an unfolded constructor, `t` a folded ADT). -/
+    * (CA) Subtype-Cons-Adt (`u` an unfolded constructor, `t` a folded ADT);
+    * (VN, merge m639A) a set of variants `u` against no set of variants (Subtype-Variants-Adt,
+      -Variants-Cons, -Variants-Struct);
+    * (CV, merge m639A) Subtype-Cons-Variants (`u` a constructor, `t` a set of variants). -/
 def SubtypeTF.CongrStop_m600A (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet)
     (u t : Ty) : Prop :=
   SubtypeTF.ArlPreJ D Δ Γ Α u t ∨
@@ -65,7 +71,11 @@ def SubtypeTF.CongrStop_m600A (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : 
     u = .resBorrow (LftVar.ofOpt α) τ_p (LftVar.ofOpt β) τ_f ∧ LftDead Γ α ∧
     SubtypeTF D Δ Γ Α (.mutBorrow (LftVar.ofOpt β) τ_f τ_p) t) ∨
   (∃ (T : String) (n : Nat) (τs υs : List Ty) (αs' : List (Option Lifetime)) (τs' : List Ty),
-    u = .cons T n τs υs ∧ t = .adt T (αs'.map LftVar.ofOpt) τs')
+    u = .cons T n τs υs ∧ t = .adt T (αs'.map LftVar.ofOpt) τs') ∨
+  (∃ (T : String) (τs : List Ty) (V : List (Option (List Ty))),
+    u = .variants T τs V ∧ ∀ T' τs' V', t ≠ .variants T' τs' V') ∨
+  (∃ (T : String) (n : Nat) (τs υs τs' : List Ty) (V' : List (Option (List Ty))),
+    u = .cons T n τs υs ∧ t = .variants T τs' V')
 
 /-- Proof-only (round m600A): **the outcome of the congruent descent** of `σ ≤ τ` along the source
     path `P` to `u`: `u` REACHED by a two-path congruent decomposition (target path `Pt`, target
@@ -95,6 +105,20 @@ theorem down {Α Α₀ : LftSet} {σ σ₀ τ τ₀ u : Ty} {e : PathElem} {P : 
   · obtain ⟨Pt', hc'⟩ := hw hc
     exact .inr ⟨e :: P₁, P₂, Pt', u₁, t, Β, by rw [hP]; rfl, hc', hat, hst⟩
 
+/-- Through two source steps `e₁ e₂` (a field of a present variant of a set of variants, merge
+    m639A). -/
+theorem downV {Α Α₀ : LftSet} {σ σ₀ τ τ₀ u : Ty} {e₁ e₂ : PathElem} {P : PathElems}
+    (h : SubtypeTF.CongrPDescRes_m600A D Δ Γ Α₀ σ₀ τ₀ P u)
+    (hw : ∀ {Ps Pt : PathElems} {x t : Ty} {Α' : LftSet},
+      CongrP_m595A D Δ Γ Α₀ σ₀ τ₀ Ps Pt x t Α' →
+      ∃ Pt', CongrP_m595A D Δ Γ Α σ τ (e₁ :: e₂ :: Ps) Pt' x t Α') :
+    SubtypeTF.CongrPDescRes_m600A D Δ Γ Α σ τ (e₁ :: e₂ :: P) u := by
+  rcases h with ⟨Pt, t, Β, hc⟩ | ⟨P₁, P₂, Pt, u₁, t, Β, hP, hc, hat, hst⟩
+  · obtain ⟨Pt', hc'⟩ := hw hc
+    exact .inl ⟨Pt', t, Β, hc'⟩
+  · obtain ⟨Pt', hc'⟩ := hw hc
+    exact .inr ⟨e₁ :: e₂ :: P₁, P₂, Pt', u₁, t, Β, by rw [hP]; rfl, hc', hat, hst⟩
+
 /-- Through a target peel (the source and its path unchanged). -/
 theorem peel {Α Α₀ : LftSet} {σ τ τ₀ u : Ty} {P : PathElems}
     (h : SubtypeTF.CongrPDescRes_m600A D Δ Γ Α₀ σ τ₀ P u)
@@ -116,9 +140,118 @@ theorem stopRoot {Α : LftSet} {σ τ u : Ty} {P : PathElems} (h : SubtypeTF D �
 
 end SubtypeTF.CongrPDescRes_m600A
 
+/-- Proof-only (merge m639A): **Subtype-Variants after replacing a field of a present variant on
+    BOTH sides** (trans-free; the two-sided rebuild of `BC.CongrP_m595A.variants`): two sets of
+    variants related by a trans-free subtyping stay related when the field `k` of the variant `n` is
+    replaced on each side by related types. -/
+theorem SubtypeTF.variants_setField2_m600V {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : LftSet} (hD : D.WellFormed) {T : String} {τs τs' : List Ty}
+    {V V' : List (Option (List Ty))} {n : Nat} {υs υs' : List Ty} {k : Nat} {σ' τ' : Ty}
+    (hwf : (Ty.variants T τs V).WellFormed D Δ)
+    (h : SubtypeTF D Δ Γ Α (.variants T τs V) (.variants T τs' V'))
+    (hl : Variants.lookup V n = some υs) (hl' : Variants.lookup V' n = some υs')
+    (hσ : SubtypeTF D Δ Γ Α σ' τ') :
+    SubtypeTF D Δ Γ Α (.variants T τs (V.set n (some (υs.set k σ'))))
+      (.variants T τs' (V'.set n (some (υs'.set k τ')))) := by
+  obtain ⟨hcore, hnone, hlen, hall⟩ : Subtype D Δ Γ Α (.variants T τs V) (.variants T τs' V') ∧
+      (∀ m, Variants.lookup V m ≠ none → Variants.lookup V' m ≠ none) ∧
+      (∀ m μs μs', Variants.lookup V m = some μs ∧ Variants.lookup V' m = some μs' →
+        μs.length = μs'.length) ∧
+      (∀ m μs μs', Variants.lookup V m = some μs ∧ Variants.lookup V' m = some μs' →
+        ∀ j (hj : j < μs.length) (hj' : j < μs'.length), SubtypeTF D Δ Γ Α μs[j] μs'[j]) := by
+    cases h with
+    | refl he =>
+        simp only [Ty.variants.injEq, true_and] at he
+        obtain ⟨rfl, rfl⟩ := he
+        refine ⟨.refl, fun _ hm => hm, fun m μs μs' ⟨h1, h2⟩ => ?_,
+          fun m μs μs' ⟨h1, h2⟩ j _ _ => ?_⟩
+        · rw [h1] at h2
+          cases h2
+          rfl
+        · rw [h1] at h2
+          cases h2
+          exact .refl rfl
+    | variants h0 h1 hc hn hle hf =>
+        cases h0
+        cases h1
+        exact ⟨hc, hn, hle, hf⟩
+    | _ =>
+        subst_vars
+        simp only [reduceCtorEq] at *
+  have hnV : n < V.length := Variants.lt_length_of_lookup hl
+  have hnV' : n < V'.length := Variants.lt_length_of_lookup hl'
+  have hlen₀ := hlen n υs υs' ⟨hl, hl'⟩
+  have hnone' : ∀ m, Variants.lookup (V.set n (some (υs.set k σ'))) m ≠ none →
+      Variants.lookup (V'.set n (some (υs'.set k τ'))) m ≠ none := by
+    intro m hm
+    by_cases hmn : m = n
+    · subst hmn
+      rw [Variants.lookup_set_self hnV']
+      exact Option.some_ne_none _
+    · rw [Variants.lookup_set_ne hmn] at hm ⊢
+      exact hnone m hm
+  have hlen' : ∀ m μs μs', Variants.lookup (V.set n (some (υs.set k σ'))) m = some μs ∧
+      Variants.lookup (V'.set n (some (υs'.set k τ'))) m = some μs' →
+        μs.length = μs'.length := by
+    rintro m μs μs' ⟨h1, h2⟩
+    by_cases hmn : m = n
+    · subst hmn
+      rw [Variants.lookup_set_self hnV, Option.some.injEq] at h1
+      rw [Variants.lookup_set_self hnV', Option.some.injEq] at h2
+      subst h1 h2
+      simpa using hlen₀
+    · rw [Variants.lookup_set_ne hmn] at h1 h2
+      exact hlen m μs μs' ⟨h1, h2⟩
+  have hall' : ∀ m μs μs', Variants.lookup (V.set n (some (υs.set k σ'))) m = some μs ∧
+      Variants.lookup (V'.set n (some (υs'.set k τ'))) m = some μs' →
+        ∀ j (hj : j < μs.length) (hj' : j < μs'.length), SubtypeTF D Δ Γ Α μs[j] μs'[j] := by
+    rintro m μs μs' ⟨h1, h2⟩ j hj hj'
+    by_cases hmn : m = n
+    · subst hmn
+      rw [Variants.lookup_set_self hnV, Option.some.injEq] at h1
+      rw [Variants.lookup_set_self hnV', Option.some.injEq] at h2
+      subst h1 h2
+      by_cases hjk : j = k
+      · subst hjk
+        simp only [List.getElem_set_self]
+        exact hσ
+      · simp only [List.getElem_set_ne (Ne.symm hjk)]
+        exact hall m υs υs' ⟨hl, hl'⟩ j (by simpa using hj) (by simpa using hj')
+    · rw [Variants.lookup_set_ne hmn] at h1 h2
+      exact hall m μs μs' ⟨h1, h2⟩ j hj hj'
+  have hside : ∀ m μs', Variants.lookup (V.set n (some (υs.set k σ'))) m = none ∧
+      Variants.lookup (V'.set n (some (υs'.set k τ'))) m = some μs' →
+        Variants.lookup V' m = some μs' := by
+    rintro m μs' ⟨h1, h2⟩
+    by_cases hmn : m = n
+    · subst hmn
+      rw [Variants.lookup_set_self hnV] at h1
+      cases h1
+    · rw [Variants.lookup_set_ne hmn] at h2
+      exact h2
+  have hw' := hcore.wf_fwd hD hwf
+  obtain ⟨-, ⟨T_d, hd, hτlen, hVlen', hflen, hfcompat⟩, -⟩ :=
+    Ty.WellFormedL.variants_iff.mp hw'.toL
+  obtain ⟨-, ⟨T_d₀, hd₀, -, hVlen₀, -, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hwf.toL
+  obtain rfl := hd₀.unique hd
+  obtain ⟨hτs', -⟩ := Ty.WellFormed.variants_inv hw'
+  obtain ⟨hτs, -⟩ := Ty.WellFormed.variants_inv hwf
+  have hshape := (hcore.toCompat hD hwf).toShape
+  simp only [Ty.shape, Shape.adt.injEq, true_and] at hshape
+  have hlenτ : τs.length = τs'.length := by simpa using congrArg List.length hshape
+  refine .variants rfl rfl (.variants rfl rfl hd hlenτ hτlen.symm (fun j hj => ?_)
+    (by simp; omega) (by rw [List.length_set]; exact hVlen'.symm) hnone' hlen'
+    (fun m μs μs' hm j hj hj' => (hall' m μs μs' hm j hj hj').toSubtype) rfl
+    (fun m μs' hm => (hflen m μs' (hside m μs' hm)).symm)
+    (fun m μs' hm j hj hj' => hfcompat m μs' (hside m μs' hm) j hj hj')) hnone' hlen' hall'
+  refine Compat.ofShape (hτs _ (List.getElem_mem hj)) (hτs' _ (List.getElem_mem (hlenτ ▸ hj))) ?_
+  have := congrArg (fun l => l[j]?) hshape
+  simpa [List.getElem?_map, List.getElem?_eq_getElem hj,
+    List.getElem?_eq_getElem (hlenτ ▸ hj)] using this
+
 /-- **The congruent descent of a trans-free subtyping along a source path** (round m600A, (R-a)):
     see the module docstring. By induction on the source's size, then the target's. -/
-theorem SubtypeTF.congrPDesc_m600A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+theorem SubtypeTF.congrPDesc_m600A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (hD : D.WellFormed) :
     ∀ (n m : Nat) {Α : LftSet} {σ τ : Ty} {P : PathElems} {u : Ty},
       σ.size < n → τ.size < m → Ty.AtX_m571A σ P u → σ.WellFormed D Δ →
       SubtypeTF D Δ Γ Α σ τ → SubtypeTF.CongrPDescRes_m600A D Δ Γ Α σ τ P u := by
@@ -355,7 +488,44 @@ theorem SubtypeTF.congrPDesc_m600A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
   | @consAdt _ _ _ _ T T_d n' αs' τs τs' υs τf _ h0 h1 =>
       subst h0 h1
       exact SubtypeTF.CongrPDescRes_m600A.stopRoot hkeep hσ
-        (.inr (.inr (.inr (.inr (.inr ⟨T, n', τs, υs, αs', τs', rfl, rfl⟩)))))
+        (.inr (.inr (.inr (.inr (.inr (.inl ⟨T, n', τs, υs, αs', τs', rfl, rfl⟩))))))
+  | @variants _ _ _ _ T τs τs' V V' h0 h1 _ hnone hlen hall =>
+      subst h0 h1
+      cases hσ with
+      | @variants _ _ _ nv υs k σ₀ _ P' hl hk hσ' =>
+          obtain ⟨υs', hl'⟩ := Option.ne_none_iff_exists'.mp
+            (hnone nv (by rw [hl]; exact Option.some_ne_none _))
+          obtain ⟨hkl, e₀⟩ := List.getElem?_eq_some_iff.mp hk
+          have hkl' : k < υs'.length := hlen nv υs υs' ⟨hl, hl'⟩ ▸ hkl
+          have hc := hall nv υs υs' ⟨hl, hl'⟩ k hkl hkl'
+          rw [e₀] at hc
+          have hk' : υs'[k]? = some υs'[k] := List.getElem?_eq_getElem hkl'
+          have hlt : σ₀.size < (Ty.variants T τs V).size := by
+            have h₁ := Tys.size_lt_of_mem (List.mem_of_getElem? hk)
+            have h₂ := Variants.size_lt_of_mem (Variants.lookup_mem hl)
+            simp only [Ty.size]
+            omega
+          have hw₀ : σ₀.WellFormed D Δ := by
+            rw [← e₀]
+            exact (Ty.WellFormed.variants_inv hwf).2 _ _ hl _ hkl
+          exact (child hlt hσ' hw₀ hc).downV fun hcg => ⟨_, .variants hwf hkeep hl hl' hk hk'
+            (fun _ _ hστ => SubtypeTF.variants_setField2_m600V hD hwf hkeep hl hl' hστ) hcg⟩
+  | variantsAdt h0 h1 =>
+      subst h0 h1
+      exact SubtypeTF.CongrPDescRes_m600A.stopRoot hkeep hσ
+        (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨_, _, _, rfl, fun _ _ _ he => by cases he⟩)))))))
+  | variantsStruct h0 h1 =>
+      subst h0 h1
+      exact SubtypeTF.CongrPDescRes_m600A.stopRoot hkeep hσ
+        (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨_, _, _, rfl, fun _ _ _ he => by cases he⟩)))))))
+  | variantsCons h0 h1 =>
+      subst h0 h1
+      exact SubtypeTF.CongrPDescRes_m600A.stopRoot hkeep hσ
+        (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨_, _, _, rfl, fun _ _ _ he => by cases he⟩)))))))
+  | consVariants h0 h1 =>
+      subst h0 h1
+      exact SubtypeTF.CongrPDescRes_m600A.stopRoot hkeep hσ
+        (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨_, _, _, _, _, _, rfl, rfl⟩)))))))
   | _ =>
       subst_vars
       cases hσ

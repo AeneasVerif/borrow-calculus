@@ -55,6 +55,7 @@ noncomputable def Value.cmbCount : Value → Nat
   | .cyclicResBorrow .. => 1
   | .box v => v.cmbCount
   | .adt _ _ _ _ _ vs _ _ _ => Values.cmbCount vs
+  | .variants _ _ _ vs _ => Values.cmbCount vs
   | .bot none _ => 0
   | .bot (some v) _ => v.cmbCount
   | .fnPtr .. => 0
@@ -276,6 +277,30 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     subst_vars
     simp only [Value.cmbCount]
     assumption
+  case variants =>
+    intros
+    rename_i hv hv' _ _ _ _ _ _ _ _ _ _ _ _ _ hlen _ ih
+    subst hv hv'
+    simp only [Value.cmbCount]
+    exact Values.cmbCount_le_of_getElem hlen (fun i hi _ => ih i hi)
+  case consVariants =>
+    intros
+    rename_i hv hv' _ _ _ _ hlen _ ih
+    subst hv hv'
+    simp only [Value.cmbCount]
+    exact Values.cmbCount_le_of_getElem hlen (fun i hi _ => ih i hi)
+  case variantsCons =>
+    intros
+    rename_i hv hv' _ _ _ hlen _ ih
+    subst hv hv'
+    simp only [Value.cmbCount]
+    exact Values.cmbCount_le_of_getElem hlen (fun i hi _ => ih i hi)
+  case variantsAdt =>
+    intros
+    rename_i hv hv' _ _ hlen _ _ _ _ _ _ _ ih
+    subst hv hv'
+    simp only [Value.cmbCount]
+    exact Values.cmbCount_le_of_getElem hlen (fun i hi _ => ih i hi)
   case adt =>
     intro _ _ _ _ _ _ _ _ _ _ _ _ vs vs' ηs ζ ζ' φ φ'
       hv hv' hshape hshape' hlenτ hcompat hfold hη hφ hζ hex hlen hfields htyped ih
@@ -330,6 +355,10 @@ private noncomputable def Value.cmbCountAt
           match vs[i]? with
           | none => none
           | some v => v.cmbCountAt P
+      | .variants _ _ _ vs _, .field i =>
+          match vs[i]? with
+          | none => none
+          | some v => v.cmbCountAt P
       | _, _ => none
 
 private theorem Read.cmbCountAt
@@ -368,6 +397,11 @@ private theorem Read.cmbCountAt
       simp only [Value.cmbCountAt, hlookup]
       exact ih
   | fieldAdt hv hlookup hP hinner ih =>
+      subst hv
+      subst hP
+      simp only [Value.cmbCountAt, hlookup]
+      exact ih
+  | fieldVariants hv hlookup hP hinner ih =>
       subst hv
       subst hP
       simp only [Value.cmbCountAt, hlookup]
@@ -443,6 +477,15 @@ private theorem Write.cmbCount_balance
         (new := replacement) hlookup
       omega
   | @fieldAdt _ _ _ old replacement T n? cns αs τs vs _ _ _ i projs Pi
+      hv hlookup hP hout hinner ih =>
+      subst hv
+      subst hP
+      subst hout
+      simp only [Value.cmbCount, Value.cmbCountAt, hlookup]
+      have hlist := Values.cmbCount_set_balance
+        (new := replacement) hlookup
+      omega
+  | @fieldVariants _ _ _ old replacement T n? τs vs V i projs Pi
       hv hlookup hP hout hinner ih =>
       subst hv
       subst hP

@@ -184,6 +184,15 @@ theorem Value.cyclicSnapshot_toBC
           (hh.subread
             (Read.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
       simp only [Value.cyclicSnapshot, Value.toBC, hm]
+  | variants T n τs cs V =>
+      have hm : (Values.cyclicSnapshot bases false A cs).map Value.toBC = cs.map Value.toBC := by
+        apply Values.snapshot_images
+        intro i hi
+        have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+        exact cs[i].cyclicSnapshot_toBC bases _
+          (hh.subread
+            (Read.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
+      simp only [Value.cyclicSnapshot, Bool.false_eq_true, ↓reduceIte, Value.toBC, hm]
   | adt T n cons αs τs cs =>
       have hm : (Values.cyclicSnapshot bases false A cs).map Value.toBC = cs.map Value.toBC := by
         apply Values.snapshot_images
@@ -252,6 +261,13 @@ theorem Value.cyclicSnapshot_initLfts (bases : SnapTable) (A : BC.LftSet) (v : V
         have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
         exact cs[i].cyclicSnapshot_initLfts bases A
       simp only [Value.cyclicSnapshot, Value.initLfts, hm]
+  | variants T n τs cs V =>
+      have hm : Values.initLfts (Values.cyclicSnapshot bases false A cs) = Values.initLfts cs := by
+        apply Values.snapshot_initLfts
+        intro i hi
+        have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+        exact cs[i].cyclicSnapshot_initLfts bases A
+      simp only [Value.cyclicSnapshot, Bool.false_eq_true, ↓reduceIte, Value.initLfts, hm]
   | adt T n cons αs τs cs =>
       have hm : Values.initLfts (Values.cyclicSnapshot bases false A cs) = Values.initLfts cs := by
         apply Values.snapshot_initLfts
@@ -317,6 +333,12 @@ theorem Value.Realized.anchorsHidden {D : BC.DeclCtx} {Γ : BC.LftCtx} {v w : Va
       subst hv hw
       simp only [Value.AnchorsHidden]
       exact id
+  | variants hv hw hlen _ _ _ ih =>
+      subst hv hw
+      intro hv
+      simp only [Value.AnchorsHidden] at hv ⊢
+      exact Values.anchorsHidden_of_get hlen fun i hi =>
+        ih i hi ((Values.anchorsHidden_iff.mp hv) _ (List.getElem_mem hi))
 
 /-- The cyclic snapshot keeps the fold anchors: it only resets the anchor of a value it turns
     into a constructor application. -/
@@ -399,6 +421,22 @@ theorem Value.anchorsHidden_cyclicSnapshot (bases : SnapTable) (hidden : Bool) (
       rw [Values.cyclicSnapshot_get bases hidden A cs i hi'']
       exact ih cs[i] (by simp at hv; omega)
         ((Values.anchorsHidden_iff.mp h) _ (List.getElem_mem hi'')) _ _
+  | variants T n τs cs V =>
+      simp only [Value.AnchorsHidden] at h
+      have hfs : Values.AnchorsHidden (Values.cyclicSnapshot bases hidden A cs) := by
+        apply Values.anchorsHidden_of_get (Values.cyclicSnapshot_length bases hidden A cs).symm
+        intro i hi
+        have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+        rw [Values.cyclicSnapshot_get bases hidden A cs i hi]
+        exact ih cs[i] (by simp at hv; omega)
+          ((Values.anchorsHidden_iff.mp h) _ (List.getElem_mem hi)) _ _
+      cases hidden with
+      | false =>
+          simp only [Value.cyclicSnapshot, Bool.false_eq_true, ↓reduceIte, Value.AnchorsHidden]
+          exact hfs
+      | true =>
+          simp only [Value.cyclicSnapshot, ↓reduceIte, Value.AnchorsHidden]
+          exact ⟨trivial, hfs⟩
 
 /-- The hidden-lifetime conjuncts of `CheckBinding` for the cyclic snapshot of a binding: the
     snapshot keeps the fold anchors, and its BC view is that of the binding. -/

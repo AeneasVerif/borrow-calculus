@@ -72,6 +72,7 @@ theorem CyclicRepr.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | bot v τ => exact ⟨rfl, CyclicReprOpt.refl v⟩
   | adt T n q αs τs vs =>
       exact ⟨rfl, rfl, rfl, Or.inl ⟨rfl, rfl⟩, CyclicReprList.refl vs, rfl, fun _ => ⟨rfl, rfl⟩⟩
+  | variants T n τs vs V => exact ⟨rfl, rfl, rfl, ⟨∅, .refl⟩, CyclicReprList.refl vs⟩
   | cyclicMutLoan vis ℓ Α_c α τ_f τs =>
       exact ⟨rfl, rfl, rfl, rfl, .refl, τs, List.forall₂_sharedSubtype_refl τs,
         ViewExt.refl⟩
@@ -157,6 +158,44 @@ theorem CyclicReprOpt.some {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | none => cases h
   | some w => exact ⟨w, rfl, h⟩
 
+/-- An erasure of a set of variants extends to the sets with the same variant set at
+    any position (left unchanged by the erasure). -/
+theorem _root_.BorrowCheck.BC.SnapErasure.variants_set {D : BC.DeclCtx} {Γ : BC.LftCtx}
+    {F : BC.LftSet} {T : String} {τs : List BC.Ty} {V V' : List (Option (List BC.Ty))}
+    (h : BC.SnapErasure D Γ F (.variants T τs V) (.variants T τs V')) (n : Nat)
+    (x : Option (List BC.Ty)) :
+    BC.SnapErasure D Γ F (.variants T τs (V.set n x)) (.variants T τs (V'.set n x)) := by
+  obtain ⟨W, hW, hlen, hnone, hlens, hpt⟩ := h.inv_variants
+  obtain ⟨-, -, rfl⟩ := BC.Ty.variants.inj hW
+  by_cases hn : n < V.length
+  · have hn' : n < V'.length := hlen ▸ hn
+    refine .variants (by simp only [List.length_set, hlen]) (fun m => ?_)
+      (fun m υs υs' hm hm' => ?_) (fun m υs υs' hm hm' => ?_)
+    · by_cases hmn : m = n
+      · subst hmn
+        rw [BC.Variants.lookup_set_self hn, BC.Variants.lookup_set_self hn']
+      · rw [BC.Variants.lookup_set_ne hmn, BC.Variants.lookup_set_ne hmn]
+        exact hnone m
+    · by_cases hmn : m = n
+      · subst hmn
+        rw [BC.Variants.lookup_set_self hn] at hm
+        rw [BC.Variants.lookup_set_self hn', hm] at hm'
+        cases hm'
+        rfl
+      · rw [BC.Variants.lookup_set_ne hmn] at hm hm'
+        exact hlens m υs υs' hm hm'
+    · intro k hk hk'
+      by_cases hmn : m = n
+      · subst hmn
+        rw [BC.Variants.lookup_set_self hn] at hm
+        rw [BC.Variants.lookup_set_self hn', hm] at hm'
+        cases hm'
+        exact .refl
+      · rw [BC.Variants.lookup_set_ne hmn] at hm hm'
+        exact hpt m υs υs' hm hm' k hk hk'
+  · rw [List.set_eq_of_length_le (by omega), List.set_eq_of_length_le (by omega)]
+    exact .variants hlen hnone hlens hpt
+
 /-- Complete constructor inversion, retaining the direction of the base bound. -/
 theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} (h : CyclicRepr D Δ Γ v w) :
@@ -218,7 +257,12 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | .ifThenElse s b c τ_i_0 τ =>
         ∃ d τ', w = .ifThenElse s b d τ_i_0 τ' ∧ (∃ F, BC.SnapErasure D Γ F τ τ') ∧
           CyclicRepr D Δ Γ c d
-    | .fnPtr f τs τ_fn τ_fn_0 => w = .fnPtr f τs τ_fn τ_fn_0 := by
+    | .fnPtr f τs τ_fn τ_fn_0 => w = .fnPtr f τs τ_fn τ_fn_0
+    | .variants T n τs cs V =>
+        (∃ ds V', w = .variants T n τs ds V' ∧
+          (∃ F, BC.SnapErasure D Γ F (.variants T τs V) (.variants T τs V')) ∧
+          CyclicReprList D Δ Γ cs ds) ∨
+        (∃ ds, w = .adt T n true none τs ds [] none false ∧ CyclicReprList D Δ Γ cs ds) := by
   unfold CyclicRepr at h
   split at h
   case h_1 => obtain ⟨rfl, rfl⟩ := h; rfl
@@ -274,7 +318,11 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case h_25 =>
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, hc⟩ := h
       exact ⟨_, rfl, hc⟩
-  case h_26 => cases h
+  case h_26 => obtain ⟨rfl, rfl, rfl, hV, hc⟩ := h; exact .inl ⟨_, _, rfl, hV, hc⟩
+  case h_27 =>
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, hc, rfl, rfl, rfl⟩ := h
+      exact .inr ⟨_, rfl, hc⟩
+  case h_28 => cases h
 
 private theorem bot_annot_weakWf {D : BC.DeclCtx} {Δ : TyVarCtx} {o : Option Value}
     {τ : BC.Ty} (h : (Value.bot o τ).WeakWellFormed D Δ) :
@@ -282,6 +330,39 @@ private theorem bot_annot_weakWf {D : BC.DeclCtx} {Δ : TyVarCtx} {o : Option Va
   cases o with
   | none => exact h
   | some v => exact h.2.2
+
+/-- The variants-to-variants case of `CyclicRepr.toRaw`, given the raw relation of the
+    fields. -/
+private theorem variants_toRaw_of_fields {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {F : BC.LftSet} {T : String} {n : Nat} {τs : List BC.Ty} {vs ws : List Value}
+    {V V' : List (Option (List BC.Ty))} (hD : D.WellFormed)
+    (hF : BC.SnapErasure D Γ F (.variants T τs V) (.variants T τs V'))
+    (hv : (Value.variants T n τs vs V).WeakWellFormed D Δ)
+    (hnew : BC.Variants.lookup V' n = none)
+    (hraw : EqModCompList D vs ws) :
+    EqModComp D (.variants T n τs vs V) (.variants T n τs ws V') := by
+  obtain ⟨V'', heq, hlenV, hnoneV, hlensV, hfV⟩ := hF.inv_variants
+  simp only [BC.Ty.variants.injEq, true_and] at heq
+  subst heq
+  obtain ⟨T_d, hd, -, hV, -⟩ := hv.2.1
+  obtain ⟨-, ⟨T_d', hd', harity, hVlen, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hV.toL
+  obtain rfl := hd.unique hd'
+  rw [List.length_set] at hVlen
+  have hfwf : ∀ m μs, BC.Variants.lookup V m = some μs →
+      ∀ l (hl : l < μs.length), μs[l].WellFormed D Δ.toBC := by
+    intro m μs hm
+    have hmn : m ≠ n := by
+      rintro rfl
+      rw [hv.1] at hm
+      cases hm
+    exact hV.variants_inv.2 m μs (by rw [BC.Variants.lookup_set_ne hmn]; exact hm)
+  exact .variants rfl rfl hd rfl harity.symm (fun _ _ => .refl) hlenV (by omega) hnew
+    (fun m hm e => hm ((hnoneV m).mpr e)) (fun m μs μs' h => hlensV m μs μs' h.1 h.2)
+    (fun m μs μs' h l hl hl' =>
+      (hfV m μs μs' h.1 h.2 l hl hl').compat (Δ := Δ.toBC) hD (hfwf m μs h.1 l hl)) rfl
+    (fun m μs' h => absurd ((hnoneV m).mp h.1) (by simp [h.2]))
+    (fun m μs' h => absurd ((hnoneV m).mp h.1) (by simp [h.2]))
+    hraw
 
 mutual
 /-- Translate checked view bounds at the same runtime endpoints. Source weak
@@ -465,7 +546,18 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨d, τ', rfl, hτ, hc⟩ := h.invert
       obtain ⟨F, hF⟩ := hτ
       exact .ifThenElse rfl rfl (hc.toRaw hD hv.1 hw.1) (hF.compat (Δ := Δ.toBC) hD hv.2.1)
+  | variants T n τs vs V =>
+      rcases h.invert with ⟨ws, V', he, ⟨F, hF⟩, hc⟩ | ⟨ws, he, hc⟩
+      · subst he
+        simp only [Value.WellFormed] at hw
+        exact variants_toRaw_of_fields hD hF hv hw.1 (hc.toRaw hD hv.2.2 hw.2.2)
+      · subst he
+        exact .variantsCons rfl rfl rfl (fun _ _ => .refl) (hc.toRaw hD hv.2.2 hw.adt_values)
 termination_by sizeOf v
+decreasing_by
+  all_goals
+    subst_vars
+    simp_wf <;> omega
 
 theorem CyclicReprList.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {vs ws : List Value}
@@ -533,10 +625,12 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | .deadShrBorrow α τ₀ τ d => ∃ c, v = .deadShrBorrow α τ₀ τ c ∧ CyclicReprOpt D Δ Γ c d
     | .bot d τ => ∃ c, v = .bot c τ ∧ CyclicReprOpt D Δ Γ c d
     | .adt T n q' αs τs ds ηs ζ' φ' =>
-        ∃ q αs₀ cs ζ φ, v = .adt T n q αs₀ τs cs ηs ζ φ ∧
+        (∃ q αs₀ cs ζ φ, v = .adt T n q αs₀ τs cs ηs ζ φ ∧
           ((q' = q ∧ αs = αs₀) ∨ (q = false ∧ q' = true ∧ αs = none ∧
             ∃ T_d, D.HasTypeDecl T T_d ∧ T_d.ctorExists n = [])) ∧
-          CyclicReprList D Δ Γ cs ds ∧ (q' = false → ζ' = ζ ∧ φ' = φ)
+          CyclicReprList D Δ Γ cs ds ∧ (q' = false → ζ' = ζ ∧ φ' = φ)) ∨
+        (∃ cs V, v = .variants T n τs cs V ∧ q' = true ∧ αs = none ∧
+          CyclicReprList D Δ Γ cs ds ∧ ηs = [] ∧ ζ' = none ∧ φ' = false)
     | .cyclicMutLoan vis ℓ Α_c α σ_f σs =>
         ∃ τ_f τs, v = .cyclicMutLoan vis ℓ Α_c α τ_f τs ∧
           BC.SharedSubtype D Δ.toBC Γ σ_f τ_f ∧
@@ -564,7 +658,11 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | .ifThenElse s b d τ_i_0 τ =>
         ∃ c τ₀, v = .ifThenElse s b c τ_i_0 τ₀ ∧ (∃ F, BC.SnapErasure D Γ F τ₀ τ) ∧
           CyclicRepr D Δ Γ c d
-    | .fnPtr f τs τ_fn τ_fn_0 => v = .fnPtr f τs τ_fn τ_fn_0 := by
+    | .fnPtr f τs τ_fn τ_fn_0 => v = .fnPtr f τs τ_fn τ_fn_0
+    | .variants T n τs ds V' =>
+        ∃ cs V, v = .variants T n τs cs V ∧
+          (∃ F, BC.SnapErasure D Γ F (.variants T τs V) (.variants T τs V')) ∧
+          CyclicReprList D Δ Γ cs ds := by
   unfold CyclicRepr at h
   split at h
   case h_1 => obtain ⟨rfl, rfl⟩ := h; rfl
@@ -593,7 +691,7 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case h_13 => obtain ⟨rfl, rfl, rfl, hc⟩ := h; exact ⟨_, rfl, hc⟩
   case h_15 =>
       obtain ⟨rfl, rfl, rfl, hq, hc, rfl, hζ⟩ := h
-      exact ⟨_, _, _, _, _, rfl, hq, hc, hζ⟩
+      exact .inl ⟨_, _, _, _, _, rfl, hq, hc, hζ⟩
   case h_16 =>
       obtain ⟨rfl, rfl, rfl, rfl, hb, hs⟩ := h
       exact ⟨_, _, rfl, hb, hs⟩
@@ -620,7 +718,11 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case h_25 =>
       obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, hc⟩ := h
       exact ⟨_, rfl, hc⟩
-  case h_26 => cases h
+  case h_26 => obtain ⟨rfl, rfl, rfl, hV, hc⟩ := h; exact ⟨_, _, rfl, hV, hc⟩
+  case h_27 =>
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, hc, rfl, rfl, rfl⟩ := h
+      exact .inr ⟨_, _, rfl, rfl, rfl, hc, rfl, rfl, rfl⟩
+  case h_28 => cases h
 
 theorem CyclicRepr.ids {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} (h : CyclicRepr D Δ Γ v w) :
@@ -637,7 +739,9 @@ theorem CyclicRepr.ids {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case h_23 => rfl
   case h_24 => obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
   case h_25 => obtain ⟨rfl, -⟩ := h; rfl
-  case h_26 => cases h
+  case h_26 => obtain ⟨rfl, rfl, rfl, -, -⟩ := h; rfl
+  case h_27 => obtain ⟨rfl, rfl, rfl, rfl, rfl, -⟩ := h; rfl
+  case h_28 => cases h
 
 theorem CyclicRepr.childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} (h : CyclicRepr D Δ Γ v w) (e : PathElem) :
@@ -732,7 +836,15 @@ theorem CyclicRepr.childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases e with
       | deref => exact .some h.2.2.2.2.2.2
       | var | loan | cycle | bot | field | ifThenElse => exact .none
-  case h_26 => cases h
+  case h_26 =>
+      cases e with
+      | field i => exact h.2.2.2.2.getElem? i
+      | var | deref | loan | cycle | bot | ifThenElse => exact .none
+  case h_27 =>
+      cases e with
+      | field i => exact h.2.2.2.2.2.1.getElem? i
+      | var | deref | loan | cycle | bot | ifThenElse => exact .none
+  case h_28 => cases h
 
 theorem CyclicRepr.read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w r : Value} {P : PathElems} (h : CyclicRepr D Δ Γ v w)

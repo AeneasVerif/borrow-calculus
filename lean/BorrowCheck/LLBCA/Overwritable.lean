@@ -28,6 +28,11 @@ inductive Overwritable : Env → Value → Prop where
       {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool},
       v = .adt Τ n cons αs? τs υs ηs ζ φ →
       (∀ υ ∈ υs, Overwritable Ω υ) → Overwritable Ω v
+  /-- Overwritable-Variants -/
+  | variants : ∀ {Ω : Env} {v : Value} {Τ : String} {n : Nat} {τs : List BC.Ty}
+      {υs : List Value} {V : List (Option (List BC.Ty))},
+      v = .variants Τ n τs υs V →
+      (∀ υ ∈ υs, Overwritable Ω υ) → Overwritable Ω v
   | mutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId} {α₀ : Lifetime}
       {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty},
       v = .mutBorrow ℓ α₀ α τ_p_0 τ_p v₀ → Overwritable Ω v
@@ -95,6 +100,7 @@ attribute [docRule "Var"] Overwritable.var
 attribute [docRule "Tuple"] Overwritable.tuple
 attribute [docRule "Box"] Overwritable.box
 attribute [docRule "Adt"] Overwritable.adt
+attribute [docRule "Variants"] Overwritable.variants
 attribute [docRule "MutableBorrow"] Overwritable.mutBorrow
 attribute [docRule "SharedBorrow"] Overwritable.shrBorrow
 attribute [docRule "CyclicMutableBorrow"] Overwritable.cyclicMutBorrow

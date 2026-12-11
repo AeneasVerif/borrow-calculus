@@ -585,13 +585,13 @@ theorem Env.SoftPromC_m316A.envWrite_inert_m316A {L Φ : Nat → Finset Lifetime
     (hx : x.InertTuD) (hSC : x.SoftSlotC_m210C → n.SoftSlotC_m210C)
     (hhold : x.HoldsLiveRes ↔ n.HoldsLiveRes := by exact Iff.rfl) :
     Env.SoftPromC_m316A D L Φ Ω' := by
-  obtain ⟨n₁, n₂, n₃, n₄, n₅, n₆, n₇, -, n₉⟩ := hn
-  obtain ⟨x₁, x₂, x₃, x₄, x₅, x₆, x₇, -, x₉⟩ := hx
+  obtain ⟨n₁, n₂, n₃, n₄, n₅, n₆, n₇, -, n₉, n₁₀⟩ := hn
+  obtain ⟨x₁, x₂, x₃, x₄, x₅, x₆, x₇, -, x₉, x₁₀⟩ := hx
   exact h.envWrite_same_m316A hr hw
-    (Value.WalkHeadEqTuD.of_not_tuD hc (fun e he => (hs e).mp he) n₁ n₂ n₃ n₄ n₅ n₉ x₉ hhold.mp)
+    (Value.WalkHeadEqTuD.of_not_tuD hc (fun e he => (hs e).mp he) n₁ n₂ n₃ n₄ n₅ n₉ x₉ hhold.mp n₁₀)
     (Value.AnchorHeadEqTuD.of_not_tuD (fun T k αs θ₀ => n₅ T k false (some (αs, θ₀))) n₆ n₇)
     (Value.WalkHeadEqTuD.of_not_tuD (fun e => (hc e).symm) (fun e he => (hs e).mpr he)
-      x₁ x₂ x₃ x₄ x₅ x₉ n₉ hhold.mpr)
+      x₁ x₂ x₃ x₄ x₅ x₉ n₉ hhold.mpr x₁₀)
     (Value.AnchorHeadEqTuD.of_not_tuD (fun T k αs θ₀ => x₅ T k false (some (αs, θ₀))) x₆ x₇)
     (fun _ _ _ _ _ _ he => absurd he (x₃ _ _ _ _ _ _)) hSC
 

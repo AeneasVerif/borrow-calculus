@@ -44,6 +44,7 @@ def Value.setChildTuD : Value → PathElem → Value → Value
   | .shrLoan vis ℓ α _, .loan, c => .shrLoan vis ℓ α c
   | .tuple vs, .field i, c => .tuple (vs.set i c)
   | .adt T n cn h τs vs ηs ζ φ, .field i, c => .adt T n cn h τs (vs.set i c) ηs ζ φ
+  | .variants T n τs vs V, .field i, c => .variants T n τs (vs.set i c) V
   | .ifThenElse s b _ τ_i_0 τ, .ifThenElse, c => .ifThenElse s b c τ_i_0 τ
   | v, _, _ => v
 
@@ -62,7 +63,7 @@ theorem Write.cons_tuD {v x v' : Value} {e : PathElem} {W : PathElems}
       subst hv ho
       cases hp
       exact ⟨_, _, rfl, hw', rfl⟩
-  | fieldTuple hv hi hp ho hw' | fieldAdt hv hi hp ho hw' =>
+  | fieldTuple hv hi hp ho hw' | fieldAdt hv hi hp ho hw' | fieldVariants hv hi hp ho hw' =>
       subst hv ho
       cases hp
       exact ⟨_, _, hi, hw', rfl⟩
@@ -78,6 +79,12 @@ theorem Value.childAt_setChildTuD_self {v c c' : Value} {e : PathElem}
           simp [Value.setChildTuD, Value.childAt, (List.getElem?_eq_some_iff.mp h).1]
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at h
   | adt T n cn hd τs vs ηs ζ φ =>
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at h
+          simp [Value.setChildTuD, Value.childAt, (List.getElem?_eq_some_iff.mp h).1]
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at h
+  | variants T n τs vs V =>
       cases e with
       | field i =>
           simp only [Value.childAt] at h
@@ -126,7 +133,7 @@ theorem Value.childAt_ite_setChildTuD {v c' : Value} {e : PathElem} (he : e ≠ 
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | adt | fnPtr =>
+  | cyclicResLoan | box | adt | variants | fnPtr =>
       cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl
 
 /-- A write below a node without a conditional child keeps it without one. -/
@@ -155,7 +162,7 @@ theorem Value.childAt_eq_loan_tuD {v w c : Value} {e : PathElem}
   | bot o τ => cases o with | none | some => simp [Value.childAt] at hl
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | box | adt
-  | fnPtr | ifThenElse => simp [Value.childAt] at hl
+  | variants | fnPtr | ifThenElse => simp [Value.childAt] at hl
 
 /-- Replacing the loan child keeps the node a loan node folded spines pass. -/
 theorem Value.foldedSpineAlong_loan_setChildTuD {v c' : Value}
@@ -170,7 +177,7 @@ theorem Value.foldedSpineAlong_loan_setChildTuD {v c' : Value}
   | bot o τ => cases o with | none | some => simp [Value.FoldedSpineAlong] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | shrBorrow | deadShrBorrow | resBorrow
-  | cyclicResBorrow | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
+  | cyclicResBorrow | cyclicResLoan | box | adt | variants | fnPtr | ifThenElse =>
       simp [Value.FoldedSpineAlong] at h
 
 /-- **A write in one child is a write below the node** (the converse of `Write.cons_tuD`). -/
@@ -185,6 +192,10 @@ theorem Write.of_cons_tuD {v c x c' : Value} {e : PathElem} {W : PathElems}
   | adt T n cn hd τs vs ηs ζ φ =>
       cases e with
       | field i => exact .fieldAdt rfl hc rfl rfl hw
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+  | variants T n τs vs V =>
+      cases e with
+      | field i => exact .fieldVariants rfl hc rfl rfl hw
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
   | bot o τ =>
       cases o with
@@ -336,6 +347,13 @@ theorem Value.setChildTuD_setChildTuD_self {v c c' : Value} {e : PathElem}
           obtain ⟨hlt, rfl⟩ := List.getElem?_eq_some_iff.mp hc
           simp [Value.setChildTuD, List.set_set]
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          obtain ⟨hlt, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+          simp [Value.setChildTuD, List.set_set]
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
   | bot o τ | deadMutBorrow _ _ _ _ τ o | deadShrBorrow _ _ τ o =>
       cases o with
       | none =>
@@ -373,7 +391,7 @@ theorem Value.foldedSpineAlong_cons_iff {v : Value} {e : PathElem} {Y : PathElem
           cases e with
           | deref | loan | bot | var | cycle | field _ | ifThenElse =>
               simp [Value.FoldedSpineAlong, Value.childAt]
-  | tuple vs | adt _ _ _ _ _ vs =>
+  | tuple vs | adt _ _ _ _ _ vs | variants _ _ _ vs _ =>
       cases e with
       | field i =>
           simp only [Value.FoldedSpineAlong, Value.childAt]
@@ -416,6 +434,11 @@ theorem Write.foldedSpineAlong_single {v x v' : Value} {e₁ : PathElem} {P : Pa
       | field j => exact hlen _ _ j _
       | deref | loan | bot | var | cycle | ifThenElse => simp [Value.FoldedSpineAlong]
   | fieldAdt hv hi hp ho hw' =>
+      subst_vars
+      cases e with
+      | field j => exact hlen _ _ j _
+      | deref | loan | bot | var | cycle | ifThenElse => simp [Value.FoldedSpineAlong]
+  | fieldVariants hv hi hp ho hw' =>
       subst_vars
       cases e with
       | field j => exact hlen _ _ j _
@@ -497,7 +520,7 @@ theorem Value.isLiveRes_setChildTuD {v c : Value} {e : PathElem} :
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
-  | adt | fnPtr | ifThenElse =>
+  | adt | variants | fnPtr | ifThenElse =>
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse =>
           simp [Value.setChildTuD, Value.IsLiveRes]
@@ -766,6 +789,25 @@ theorem Value.StructAtD.write_tuD {lt : Bool} {v : Value} {τ : BC.Ty} {P : Path
                 (fun hlt hxh n hr => hxH hlt hxh n (Read.cons_iff.mpr ⟨_, hcc, hr⟩)))
               · exact .cons (by rw [List.getElem?_set_ne hjk]; exact hwk) hυ h'
           | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+  | @variants T n cn hd τs' vs ηs ζ φ τs Vv υs k w υ u P hltV hnV hwk hυ h' ih =>
+      cases W with
+      | nil => exact absurd rfl (hW (.field k) P)
+      | cons e W =>
+          obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw
+          have hcc := hc
+          cases e with
+          | field j =>
+              simp only [Value.childAt] at hc
+              by_cases hjk : j = k
+              · subst hjk
+                rw [hwk] at hc
+                cases hc
+                exact .variants hltV hnV (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ
+                  (ih hw' (fun e Y h => hW e Y (by rw [h]; rfl))
+                    (fun h n hr => hx (by rw [h]) n (Read.cons_iff.mpr ⟨_, hcc, hr⟩))
+                (fun hlt hxh n hr => hxH hlt hxh n (Read.cons_iff.mpr ⟨_, hcc, hr⟩)))
+              · exact .variants hltV hnV (by rw [List.getElem?_set_ne hjk]; exact hwk) hυ h'
+          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
   | @adt T n cn hd τs' vs ηs ζ φ T_d αsT τsT k w τ u P hT hwk hτ h' ih =>
       cases W with
       | nil => exact absurd rfl (hW (.field k) P)
@@ -784,6 +826,25 @@ theorem Value.StructAtD.write_tuD {lt : Bool} {v : Value} {τ : BC.Ty} {P : Path
                     (fun h n hr => hx (by rw [h]) n (Read.cons_iff.mpr ⟨_, hcc, hr⟩))
                 (fun hlt hxh n hr => hxH hlt hxh n (Read.cons_iff.mpr ⟨_, hcc, hr⟩)))
               · exact .adt hT (by rw [List.getElem?_set_ne hjk]; exact hwk) hτ h'
+          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+  | @vField T n τs₀ vs V₀ τ k w υ u P hlt hwk hυ h' ih =>
+      cases W with
+      | nil => exact absurd rfl (hW (.field k) P)
+      | cons e W =>
+          obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw
+          have hcc := hc
+          cases e with
+          | field j =>
+              simp only [Value.childAt] at hc
+              by_cases hjk : j = k
+              · subst hjk
+                rw [hwk] at hc
+                cases hc
+                exact .vField hlt (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ
+                  (ih hw' (fun e Y h => hW e Y (by rw [h]; rfl))
+                    (fun h n hr => hx (by rw [h]) n (Read.cons_iff.mpr ⟨_, hcc, hr⟩))
+                (fun hlt hxh n hr => hxH hlt hxh n (Read.cons_iff.mpr ⟨_, hcc, hr⟩)))
+              · exact .vField hlt (by rw [List.getElem?_set_ne hjk]; exact hwk) hυ h'
           | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
 
 /-- **Folded spines are kept by a write that is not strictly above their end.** -/
@@ -926,7 +987,7 @@ theorem Write.nil_eq_tuD {v x v' : Value} (hw : Write v [] x v') : v' = x := by
   | virtualMutLoan _ hp | fakeMutLoan _ hp | bot _ hp | shrLoan _ hp | activatedResBorrow _ hp
   | deadMutBorrow _ hp | deadShrBorrow _ hp
   | resLoan _ hp | activatedResLoan _ hp | cyclicResLoan _ hp | ifThenElse _ hp => cases hp
-  | fieldTuple _ _ hp | fieldAdt _ _ hp => cases hp
+  | fieldTuple _ _ hp | fieldAdt _ _ hp | fieldVariants _ _ hp => cases hp
 
 /-- **A write is undone by writing the replaced node back.** -/
 theorem Write.reverse_tuD {v x v' u : Value} {W : PathElems} (hw : Write v W x v')

@@ -39,7 +39,7 @@ theorem Value.not_pinBlocks_false_m151D {v c : Value} {e : PathElem}
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan
-    | box | bot | fnPtr | ifThenElse | adt =>
+    | box | bot | fnPtr | ifThenElse | adt | variants =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
         simp_all [Value.visibleChildAt, Value.PinBlocks, Value.ownHidden, Value.foldInfo]
@@ -174,7 +174,7 @@ theorem bareWriteSite_cycleEntry_m151D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       | false => exact absurd (res_true_of_live_m147D hwf hval) (by simp)
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResBorrow
-  | activatedResLoan | box | adt | bot | fnPtr | ifThenElse => exact hb.elim
+  | activatedResLoan | box | adt | bot | fnPtr | ifThenElse | variants => exact hb.elim
 
 /-- A visible path takes no `.cycle` edge. -/
 theorem Value.VisibleAlong.cycle_not_mem_m151D :
@@ -188,7 +188,8 @@ theorem Value.VisibleAlong.cycle_not_mem_m151D :
         | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
           | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan
           | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-          | activatedResLoan | cyclicResLoan | box | bot | fnPtr | ifThenElse | adt | resLoan =>
+          | activatedResLoan | cyclicResLoan | box | bot | fnPtr | ifThenElse | adt | resLoan
+          | variants =>
             simp [Value.visibleChildAt] at hc
       · exact Value.VisibleAlong.cycle_not_mem_m151D hcv hm
 

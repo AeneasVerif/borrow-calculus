@@ -60,6 +60,22 @@ def Ty.sanitizeW (δ : Option Lifetime) (A : List Nat) : Ty → Ty
         (τs.map (sanitizeW δ (n :: A))) (sanitizeW δ (n :: A) τ)
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s (sanitizeW δ A τ₀) (sanitizeW δ A τ₁)
+  | .variants T τs V =>
+      .variants T (τs.map (sanitizeW δ A)) (V.map fun υs? => match _ : υs? with
+        | none => none
+        | some υs => some (υs.map (sanitizeW δ A)))
+
+theorem Ty.sanitizeW_variants (A : List Nat) (T : String) (τs : List Ty)
+    (V : List (Option (List Ty))) :
+    (Ty.variants T τs V).sanitizeW δ A =
+      .variants T (τs.map (Ty.sanitizeW δ A)) (V.map (Option.map (List.map
+          (Ty.sanitizeW δ A)))) := by
+  simp only [Ty.sanitizeW, Ty.variants.injEq, true_and]
+  congr 1
+  funext υs?
+  cases υs? with
+  | none => rfl
+  | some υs => rfl
 
 /-! ### Lifetimes -/
 
@@ -233,6 +249,11 @@ theorem LftVarConstraint.sanitizeW_eq_map (A : List Nat) (C : List LftVarConstra
       exact congrArg (Shape.fnPtr · τ.shape)
         (List.map_congr_left (fun τ hτ => ihs τ hτ (n :: A)))
   | ifThenElse s τ₀ τ₁ ih₀ _ => intro A; simp only [Ty.sanitizeW, Ty.shape, ih₀]
+  | variants T τs V ihτ _ =>
+      intro A
+      rw [Ty.sanitizeW_variants]
+      simp only [Ty.shape, List.map_map, Function.comp_def]
+      exact congrArg (Shape.adt T) (List.map_congr_left (fun τ hτ => ihτ τ hτ A))
 
 /-- Sanitizing closes a value under the enclosing binders. -/
 theorem Ty.closedIn_sanitizeW (τ : Ty) : ∀ A, (τ.sanitizeW δ A).ClosedIn A := by
@@ -274,6 +295,14 @@ theorem Ty.closedIn_sanitizeW (τ : Ty) : ∀ A, (τ.sanitizeW δ A).ClosedIn A 
       exact ⟨fun c _ => ⟨LftVar.closedIn_sanitizeW _ _, LftVar.closedIn_sanitizeW _ _⟩,
         fun τ hτ => ihs τ hτ (n :: A), ih (n :: A)⟩
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ => intro A; simp only [Ty.sanitizeW, Ty.ClosedIn]; exact ⟨ih₀ A, ih₁ A⟩
+  | variants T τs V ihτ ihV =>
+      intro A
+      rw [Ty.sanitizeW_variants]
+      simp only [Ty.ClosedIn, Tys.LC_iff, List.forall_mem_map, Variants.LC_iff]
+      refine ⟨fun τ hτ => ihτ τ hτ A, fun υs' hυs' υ' hυ' => ?_⟩
+      obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+      exact ihV υs h₀ υ hυ A
 
 theorem Ty.sanitizeW_of_LC (τ : Ty) : ∀ A, τ.ClosedIn A → τ.sanitizeW δ A = τ := by
   have hlist : ∀ (τs : List Ty) (A : List Nat),
@@ -329,6 +358,10 @@ theorem Ty.sanitizeW_of_LC (τ : Ty) : ∀ A, τ.ClosedIn A → τ.sanitizeW δ 
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro A h
       simp only [Ty.sanitizeW, ih₀ A h.1, ih₁ A h.2]
+  | variants T τs V ihτ ihV =>
+      intro A h
+      rw [Ty.sanitizeW_variants, hlist τs A ihτ h.1, Variants.map_optMap_id fun υs hυs =>
+        hlist υs A (ihV υs hυs) (Variants.closedIn_iff_tys.mp h.2 υs hυs)]
 
 /-- Sanitizing a well-formed (hence closed) type leaves it unchanged. -/
 theorem Ty.WellFormed.sanitizeW {D : DeclCtx} {Δ : TyVarCtx} {x : Ty}
@@ -385,6 +418,10 @@ theorem Ty.sanitizeW_shiftLft (A : List Nat) (m : Nat) (τ : Ty) :
       rw [e₁, e₂]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro B; simp only [Ty.shiftLft, Ty.sanitizeW, ih₀ B, ih₁ B]
+  | variants T τs V ihτ ihV =>
+      intro B
+      rw [Ty.shiftLft_variants, Ty.sanitizeW_variants, Ty.sanitizeW_variants, Ty.shiftLft_variants,
+        hlist τs B ihτ, Variants.map_optMap_comm fun υs hυs => hlist υs B (ihV υs hυs)]
 
 /-- Sanitizing an opened value, or opening a sanitized one. -/
 theorem Ty.sanitizeW_openLft {n : Nat} {βs : List (Option Lifetime)}
@@ -435,6 +472,10 @@ theorem Ty.sanitizeW_openLft {n : Nat} {βs : List (Option Lifetime)}
       rw [e₁, e₂]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro B; simp only [Ty.open, Ty.sanitizeW, ih₀ B, ih₁ B]
+  | variants T τs V ihτ ihV =>
+      intro B
+      rw [Ty.open_variants, Ty.sanitizeW_variants, Ty.sanitizeW_variants, Ty.open_variants,
+        hlist τs B ihτ, Variants.map_optMap_comm fun υs hυs => hlist υs B (ihV υs hυs)]
 
 theorem Ty.sanitizeW_openBody {n : Nat} {βs : List (Option Lifetime)}
     (hβ : βs.length = n) (τ : Ty) :
@@ -575,6 +616,14 @@ private theorem Ty.sanitizeW_substDecl_gen (T_d : TypeDecl) (f : Ty) :
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro A αs τs h
       simp only [Ty.substDecl, Ty.sanitizeW, ih₀ A αs τs h.1, ih₁ A αs τs h.2]
+  | variants U gs V ihg ihV =>
+      intro A αs τs h
+      rw [Ty.substDecl_variants, Ty.sanitizeW_variants, Ty.substDecl_variants,
+        hlist gs A αs τs ihg h.1, Variants.map_optMap_map]
+      congr 1
+      refine Variants.map_optMap_congr fun υs hυs => ?_
+      rw [← List.map_map]
+      exact hlist υs A αs τs (ihV υs hυs) (Variants.closedIn_iff_tys.mp h.2 υs hυs)
 
 /-- Instantiating a locally closed declared type commutes with sanitizing. -/
 theorem Ty.sanitizeW_substDecl (T_d : TypeDecl) (f : Ty) :
@@ -606,6 +655,19 @@ theorem TypeDecl.sanitizeW_fieldTypes {D : DeclCtx} (hD : D.WellFormed) {T : Str
   simp only [Function.comp_apply]
   rw [Ty.sanitizeW_substDecl T_d f [] (αs.map LftVar.ofOpt) τs
     (TypeDecl.ctor_fields_LC' hD hd n hf), LftVar.map_sanitizeW_ofOpt]
+
+/-- A declared field instantiated by `Ty.subst` commutes with sanitizing. -/
+theorem TypeDecl.sanitizeW_subst_field {D : DeclCtx} (hD : D.WellFormed) {T : String}
+    {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) {n k : Nat}
+    (hk : k < (T_d.ctor n).fields.length) (αs : List (Option Lifetime)) (τs : List Ty) :
+    (Ty.subst (T_d.substParams αs τs) (T_d.ctor n).fields[k]).sanitizeW δ [] =
+      Ty.subst (T_d.substParams αs (τs.map (Ty.sanitizeW δ []))) (T_d.ctor n).fields[k] := by
+  have hkf : k < (T_d.fieldTypes n αs τs).length := by
+    simpa [TypeDecl.fieldTypes, Constructor.types] using hk
+  have hkg : k < (T_d.fieldTypes n αs (τs.map (Ty.sanitizeW δ []))).length := by
+    simpa [TypeDecl.fieldTypes, Constructor.types] using hk
+  rw [← TypeDecl.getElem_fieldTypes hkf hk, ← TypeDecl.getElem_fieldTypes hkg hk]
+  simp only [← TypeDecl.sanitizeW_fieldTypes hD hd, List.getElem_map]
 
 /-! ### Well-formedness and compatibility -/
 
@@ -692,6 +754,21 @@ theorem Compat.sanitizeW_nil {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Ty}
       subst h₀
       simp only [Ty.sanitizeW]
       exact .ifThenElse rfl ih₀ ih₁
+  | @variantsAdt _ _ T T_d αs' τs τs' V σ h₀ h₁ hd hlenα hlenτ harity _ hV hσ hlenυ _ ihτ ihυ =>
+      subst h₀ h₁ hσ
+      rw [Ty.sanitizeW_variants]
+      simp only [Ty.sanitizeW, LftVar.map_sanitizeW_ofOpt]
+      refine .variantsAdt rfl rfl hd hlenα (by simpa using hlenτ) (by simpa using harity)
+        (fun j hj => ?_) (by simpa using hV)
+        rfl (fun n υs h => ?_) (fun n υs h k hk hk' => ?_)
+      · simp only [List.getElem_map]
+        exact ihτ j (by simpa using hj)
+      · obtain ⟨υs₀, h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        simpa using hlenυ n υs₀ h₀'
+      · obtain ⟨υs₀, h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        rw [List.length_map] at hk
+        rw [← TypeDecl.sanitizeW_subst_field hD hd hk', List.getElem_map]
+        exact ihυ n υs₀ h₀' k hk hk'
 
 
 /-- Sanitizing preserves well-formedness. -/
@@ -794,6 +871,25 @@ theorem Ty.WellFormedL.sanitizeW {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
         exact (ihopen 0 (βs.map some)).1 τ' hτ' (hτs τ' hτ')
       · rw [← Ty.sanitizeW_openBody hlen']
         exact (ihopen 0 (βs.map some)).2 hτ
+  | variants T τs V ihτ ihV =>
+      intro h
+      obtain ⟨hτs, ⟨T_d, hd, hlenτ, hV, hlen, hcomp⟩, hυs⟩ := Ty.WellFormedL.variants_iff.mp h
+      rw [Ty.sanitizeW_variants, Ty.WellFormedL.variants_iff]
+      refine ⟨?_, ⟨T_d, hd, by simpa using hlenτ, by simpa using hV, fun n υs h => ?_,
+        fun n υs h k hk hk' => ?_⟩, ?_⟩
+      · simp only [List.mem_map]
+        rintro _ ⟨τ, hτ, rfl⟩
+        exact ihτ τ hτ (hτs τ hτ)
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        simpa using hlen n υs₀ h₀
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        rw [List.length_map] at hk
+        rw [← TypeDecl.sanitizeW_subst_field hD hd hk', List.getElem_map]
+        exact Compat.sanitizeW_nil hD (hcomp n υs₀ h₀ k hk hk')
+      · intro υs' hυs' υ' hυ'
+        obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+        obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+        exact ihV υs h₀ υ hυ (hυs υs h₀ υ hυ)
 
 /-- A closed value is compatible with its sanitized form, which is itself.
     (For a value with a dangling bound lifetime this fails: the rules of `Compat`
@@ -887,6 +983,11 @@ theorem Ty.mapOpt_sanitizeW (g : Option Lifetime → Option Lifetime) (τ : Ty) 
         LftVarConstraint.mapFree_sanitizeW]
   | ifThenElse s a b iha ihb =>
       intro A; simp only [Ty.sanitizeW, Ty.mapOptLifetimes, iha A, ihb A]
+  | variants T τs V ihτ ihV =>
+      intro A
+      rw [Ty.sanitizeW_variants, Ty.mapOptLifetimes_variants, Ty.mapOptLifetimes_variants,
+        Ty.sanitizeW_variants, hlist τs A (fun v hv => ihτ v hv A),
+        Variants.map_optMap_comm fun υs hυs => hlist υs A (fun v hv => ihV υs hυs v hv A)]
 
 theorem LftVar.freeLifetimes_sanitizeW_subset (A : List Nat) (α : Option LftVar) :
     LftVar.freeLifetimes (LftVar.sanitizeW δ A α) ⊆
@@ -1027,6 +1128,19 @@ theorem Ty.fullLifetimes_sanitizeW_subset (τ : Ty) :
       rcases hx with hx | hx
       · rcases Finset.mem_union.mp (iha A hx) with h | h <;> tauto
       · rcases Finset.mem_union.mp (ihb A hx) with h | h <;> tauto
+  | variants T τs V ihτ ihV =>
+      intro A x hx
+      rw [Ty.sanitizeW_variants, Ty.mem_fullLifetimes_variants] at hx
+      rw [Finset.mem_union, Ty.mem_fullLifetimes_variants]
+      rcases hx with hx | ⟨υs', hυs', υ', hυ', hx⟩
+      · rcases Finset.mem_union.mp (hlist τs A (fun v hv => ihτ v hv A) hx) with h | h
+        · exact .inl (.inl h)
+        · exact .inr h
+      · obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+        obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+        rcases Finset.mem_union.mp (ihV υs h₀ υ hυ A hx) with h | h
+        · exact .inl (.inr ⟨υs, h₀, υ, hυ, h⟩)
+        · exact .inr h
 
 /-- Sanitizing commutes with erasing the layout annotations. -/
 theorem Ty.eraseLayout_sanitizeW (τ : Ty) :
@@ -1067,6 +1181,11 @@ theorem Ty.eraseLayout_sanitizeW (τ : Ty) :
         hlist τs (n :: A) (fun v hv => ihs v hv (n :: A)), ih (n :: A)]
   | ifThenElse s a b iha ihb =>
       intro A; simp only [Ty.sanitizeW, Ty.eraseLayout, iha A, ihb A]
+  | variants T τs V _ ihV =>
+      intro A
+      rw [Ty.sanitizeW_variants, Ty.eraseLayout_variants, Ty.eraseLayout_variants,
+        Ty.sanitizeW_variants, List.map_nil,
+        Variants.map_optMap_comm fun υs hυs => hlist υs A (fun v hv => ihV υs hυs v hv A)]
 
 /-- The lifetimes of a sanitized value (outside its layout annotations): those of the
     value, and the filler. -/
@@ -1324,13 +1443,14 @@ theorem subtypeMBlock_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
       ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants ?consVariants
+          ?variantsCons ?variantsAdt
       ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
       ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse,
+      ?fSymbolic ?fIfThenElse ?fVariants,
     @Forgettable.recAll D Δ
       (fun Γ Α m v₀ v₁ _ =>
         ∀ {δ : Option Lifetime}, SubtypeM D Δ Γ Α m (v₀.sanitizeW δ []) (v₁.sanitizeW δ []))
@@ -1343,13 +1463,14 @@ theorem subtypeMBlock_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
       ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants ?consVariants
+          ?variantsCons ?variantsAdt
       ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
       ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse⟩
+      ?fSymbolic ?fIfThenElse ?fVariants⟩
   case literalValue =>
       intros; rename_i he₀ he₁ δ
       subst he₀; subst he₁
@@ -1677,6 +1798,99 @@ theorem subtypeMBlock_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       simp only [List.length_map] at hk
       simp only [List.getElem_map]
       exact ih k hk
+  case variants =>
+      intros; rename_i hv₀ hv₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσ hlen' hcomp ih δ
+      subst hv₀ hv₁ hσ
+      rw [Ty.sanitizeW_variants, Ty.sanitizeW_variants]
+      refine .variants rfl rfl hd (by simpa using hlenτ) (by simpa using harity)
+        (fun j hj => ?_) (by simpa using hV) (by simpa using hV')
+        (fun n hn => ?_)
+        (fun n υs υs' h => ?_) (fun n υs υs' h k hk hk' => ?_) rfl (fun n υs' h => ?_)
+        (fun n υs' h k hk hk' => ?_)
+      · simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        exact Compat.sanitizeW hD (hargs j hj)
+      · rw [Ne, Variants.lookup_map_optMap_eq_none] at hn ⊢
+        exact hnone n hn
+      · obtain ⟨hl, hl'⟩ := h
+        obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl
+        obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+        simpa using hlenυ n υs₀ υs₀' ⟨h₀, h₀'⟩
+      · obtain ⟨hl, hl'⟩ := h
+        obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl
+        obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+        rw [List.length_map] at hk hk'
+        simp only [List.getElem_map]
+        exact ih n υs₀ υs₀' ⟨h₀, h₀'⟩ k hk hk'
+      · obtain ⟨hl, hl'⟩ := h
+        obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+        simpa using hlen' n υs₀' ⟨Variants.lookup_map_optMap_eq_none.mp hl, h₀'⟩
+      · obtain ⟨hl, hl'⟩ := h
+        obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+        rw [List.length_map] at hk
+        simp only [List.getElem_map]
+        rw [← TypeDecl.sanitizeW_subst_field hD hd hk']
+        exact Compat.sanitizeW hD
+          (hcomp n υs₀' ⟨Variants.lookup_map_optMap_eq_none.mp hl, h₀'⟩ k hk hk')
+  case consVariants =>
+      intros; rename_i hv₀ hv₁ hd hV hn hnone δ
+      subst hv₀ hv₁
+      rw [Ty.sanitizeW_variants]
+      simp only [Ty.sanitizeW]
+      refine .consVariants rfl rfl hd (by simpa using hV) ?_ (fun n' hn' => ?_)
+      · rw [Variants.lookup_map_optMap, hn]
+        rfl
+      · rw [Variants.lookup_map_optMap, hnone n' hn']
+        rfl
+  case variantsCons =>
+      intros; rename_i V hv₀ hv₁ hd hV hlenτ hargs hn hnone hlenυ _ ih δ
+      subst hv₀ hv₁
+      rw [Ty.sanitizeW_variants]
+      simp only [Ty.sanitizeW]
+      refine .variantsCons rfl rfl hd (by simpa using hV) (by simpa using hlenτ) (fun j hj => ?_)
+        ((Variants.lookup_map_optMap _ V _).trans (congrArg (Option.map (List.map _)) hn))
+        (fun n' hn' => ?_) (by simpa using hlenυ) (fun k hk => ?_)
+      · simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        exact Compat.sanitizeW hD (hargs j hj)
+      · rw [Variants.lookup_map_optMap, hnone n' hn']
+        rfl
+      · rw [List.length_map] at hk
+        simp only [List.getElem_map]
+        exact ih k hk
+  case variantsAdt =>
+      intros; rename_i hv₀ hv₁ hd hα hlenτ harity hargs hV hex hσ hlen _ ih δ
+      subst hv₀ hv₁ hσ
+      rw [Ty.sanitizeW_variants]
+      simp only [Ty.sanitizeW, LftVar.map_sanitizeW_ofOpt]
+      refine .variantsAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
+        (by simpa using harity) (fun j hj => ?_) (by simpa using hV) (fun n υs h => ?_)
+        rfl (fun n υs h => ?_)
+        (fun n υs h k hk hk' => ?_)
+      · simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        exact Compat.sanitizeW hD (hargs j hj)
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        exact hex n υs₀ h₀
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        simpa using hlen n υs₀ h₀
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        rw [List.length_map] at hk
+        simp only [List.getElem_map]
+        rw [← TypeDecl.sanitizeW_subst_field hD hd hk']
+        exact ih n υs₀ h₀ k hk hk'
+  case fVariants =>
+      intros; rename_i hv hd hτ hV hlen _ ih δ
+      subst hv
+      rw [Ty.sanitizeW_variants]
+      refine .variants rfl hd (by simpa using hτ) (by simpa using hV) (fun n υs h => ?_)
+        (fun n υs h k hk => ?_)
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        simpa using hlen n υs₀ h₀
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        rw [List.length_map] at hk
+        simp only [List.getElem_map]
+        exact ih n υs₀ h₀ k hk
   case fBot =>
       intros; rename_i hv δ
       subst hv
@@ -1812,6 +2026,10 @@ theorem Ty.sanitizeW_none_eq (τ : Ty) :
   | ifThenElse s a b iha ihb =>
       intro A
       simp only [Ty.sanitizeW, Ty.sanitize, iha A, ihb A]
+  | variants T τs V ihτ ihV =>
+      intro A
+      rw [Ty.sanitizeW_variants, Ty.sanitize_variants, hlist τs A (fun v hv => ihτ v hv A),
+        Variants.map_optMap_congr fun υs hυs => hlist υs A (fun v hv => ihV υs hυs v hv A)]
 
 /-- **Sanitizing preserves subtyping** (in both modes): the instance `δ = ∅` of
     `subtypeMBlock_sanitizeW`. -/

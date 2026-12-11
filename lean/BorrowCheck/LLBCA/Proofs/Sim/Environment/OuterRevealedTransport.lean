@@ -136,7 +136,8 @@ theorem Write.hardInitLfts_cons {y nv x : Value} {e : PathElem} {S : PathElems}
   | base hP _ => cases hP
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
     | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all [Value.hardInitLfts]
+    | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants | ifThenElse =>
+      simp_all [Value.hardInitLfts]
 
 /-- A write strictly below a node keeps it a typed container or not. -/
 theorem Write.isContentContainer_cons {y nv x : Value} {e : PathElem} {S : PathElems}
@@ -148,7 +149,8 @@ theorem Write.isContentContainer_cons {y nv x : Value} {e : PathElem} {S : PathE
       cases cons with | false | true => simp only [Value.IsContentContainer]
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
     | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | fieldTuple | ifThenElse => simp_all [Value.IsContentContainer]
+    | cyclicResLoan | fieldTuple | fieldVariants | ifThenElse =>
+      simp_all [Value.IsContentContainer]
 
 /-- A write strictly below a node keeps its forgettability sources. -/
 theorem Write.forgetSourceAt_none_cons {y nv x : Value} {e : PathElem} {S : PathElems}
@@ -164,7 +166,7 @@ theorem Write.forgetSourceAt_none_cons {y nv x : Value} {e : PathElem} {S : Path
           | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.forgetSourceAt]
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
     | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | activatedResLoan | cyclicResLoan
-    | fieldTuple | fieldAdt | ifThenElse =>
+    | fieldTuple | fieldAdt | fieldVariants | ifThenElse =>
       subst_vars; cases e' with | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.forgetSourceAt]
 
 /-- A write strictly below a mutable borrow leaves a mutable borrow. -/

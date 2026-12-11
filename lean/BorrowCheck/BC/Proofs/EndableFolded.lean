@@ -140,6 +140,7 @@ theorem Ty.StructAt.substDecl_inv {T_d : TypeDecl} {L : List (Option LftVar)}
       | fnPtr _ _ _ _ => simp only [Ty.substDecl] at h; cases h
       | symbolic _ _ => simp only [Ty.substDecl] at h; cases h
       | ifThenElse _ _ _ => simp only [Ty.substDecl] at h; cases h
+      | variants _ _ _ => simp only [Ty.substDecl] at h; cases h
 
 /-- The declared field `k` of the constructor `n` of `T_d` reads, along the structural path `R`,
     a two-state mutable borrow `&β mut (p | c)` with `p ≠ c`. The only case of the folded twin

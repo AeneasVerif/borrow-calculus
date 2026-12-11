@@ -52,9 +52,10 @@ theorem Value.AnchOK2_m167B.write_same {G : Finset Lifetime} {H : Lifetime → L
       have hrv : Read v₀ Z old := hA₀.read_inner (by rw [← hWZ]; exact hr)
       refine ⟨γ, v₀, ?_⟩
       obtain ⟨y, hy, hrel'⟩ := Write.read_back_sameChildren_m146D hrv hwv hs.child hn
-      refine ⟨y, hA₀, Value.StructAlong.of_visibleAlong_m146D
-        (Write.visibleAlong_back_sameVis_m146D hrv hwv hs.vis
-          (Value.StructAlong.visibleAlong_m146D hR)) (Value.StructAlong.edges_m146D hR), hy, ?_⟩
+      refine ⟨y, hA₀, Write.structAlong_back_sameVis_m637 hrv hwv hs.vis
+          (fun e P hP => by
+            obtain ⟨-, -, -, -, h⟩ := Value.StructAlong.head_m637 (hs.struct e P hP)
+            exact h) hR, hy, ?_⟩
       rcases hrel' with rfl | ⟨-, rfl, rfl⟩ | ⟨e', Z', -, hwy⟩
       · exact .inl rfl
       · exact .inr (.inl ⟨rfl, rfl⟩)

@@ -114,9 +114,11 @@ theorem Env.RetargetFacts.fieldRewrite_m174C {Γ : BC.LftCtx} {Ω : Env}
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs halOut hwfOut hmbOut hsbOut
     (Value.ACKept.of_anchors (hwK.anchors_of_anchors hrK (Value.anchors_setField hk hanc)))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hinv.hiddenWf hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   have hr : Reorg D Δ Γ Ω Γ (Ω.update i out) :=
     Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive)
+      hwf'.allLive hvv)
   have hh : (Ω.update i out).hidden = Ω.hidden := hb.hidden_eq
   have hctK : (Value.adt T n false (some (αs, θ₀)) τs vs ηs ζ φ).IsContentContainer := by
     simp [Value.IsContentContainer]

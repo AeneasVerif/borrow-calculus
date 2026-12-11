@@ -54,6 +54,7 @@ theorem WriteRead.var_not_mem {v w : Value} {P : PathElems} (h : WriteRead v P w
   | deadShrBorrow hv hp hr ih => simp [hp, ih]
   | fieldTuple hv hg hp hr ih => simp [hp, ih]
   | fieldAdt hv hg hp hr ih => simp [hp, ih]
+  | fieldVariants hv hg hp hr ih => simp [hp, ih]
   | resLoan hv hp hr ih => simp [hp, ih]
   | activatedResLoan hv hp hr ih => simp [hp, ih]
   | activatedResBorrow hv hp hr ih => simp [hp, ih]

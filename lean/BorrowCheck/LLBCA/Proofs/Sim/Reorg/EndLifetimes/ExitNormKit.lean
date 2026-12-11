@@ -182,7 +182,7 @@ theorem Env.KillStepsCarry.of_norm_m105A {L Φ : Nat → Finset Lifetime} {Ξ : 
         (.mutBorrow ℓ α₀ none τ_p_0 τ_p w))
     (hfull : HasType D Δ (Env.hctx Ξ.thaw Ω) ∅ w τ_p) :
     Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ Ω' :=
-  Env.KillStepsCarry.one_write (π := ⟨p, []⟩) (.base hl (.base rfl rfl))
+  Env.KillStepsCarry.one_write (hvw := .inr hto) (π := ⟨p, []⟩) (.base hl (.base rfl rfl))
     (.base hl (.base rfl rfl) hE) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) hK
     fun k' F hF hk' π' hp _ => by
       obtain ⟨hl', hw'⟩ := EnvWrite.deadWrap_iterate_m51A hl hrn hwr hE k' hp
@@ -216,7 +216,7 @@ theorem Env.KillStepsCarryV.of_norm_m105A {L Φ : Nat → Finset Lifetime} {Ξ :
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write (π := ⟨p, []⟩) k' (.base hl (.base rfl rfl))
     (.base hl (.base rfl rfl) hE) (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
-    (fun π' hp _ _ => ?_) hk'
+    (.inr hto) (fun π' hp _ _ => ?_) hk'
   obtain ⟨hl', hw'⟩ := EnvWrite.deadWrap_iterate_m51A hl hrn hwr hE k' hp
   by_cases hlt : π'.pos < (Env.outFrames^[k'] Ω).curFrame.bindings.length
   · exact Env.CallerKillStepsVBelow.of_lt_curFrame
@@ -246,10 +246,7 @@ theorem Value.containerCross_m105A {Tr : Lifetime → Option Lifetime → Prop} 
   have hwKP : Write K (ek :: P) nv K' := by
     have h := Write.append (Read.cons_iff.mpr ⟨cK, hKc, .base rfl rfl⟩) hwP hwK
     simpa using h
-  have hbc : ∀ (G : BC.LftCtx) (Α : BC.LftSet), BC.Subtype D Δ.toBC G Α K'.toBC K.toBC :=
-    fun G Α => by
-      rw [Write.toBC_container hct hwK]
-      exact BC.Subtype.refl' _
+  have hbc : K'.toBC = K.toBC := Write.toBC_container hct hwK
   have hnmb : ∀ ℓ α₀ α τ_p_0 τ_p w, K ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w := by
     rintro ℓ α₀ α τ_p_0 τ_p w rfl
     simp [Value.IsContentContainer] at hct
@@ -283,9 +280,9 @@ theorem Value.containerCross_m105A {Tr : Lifetime → Option Lifetime → Prop} 
         obtain ⟨v₁, v₁', hv₁, hw₁', hw₂⟩ := Write.split hw₁
         obtain rfl := Read.det hv₁ huR
         obtain rfl := Write.det hw₁' hwKP
-        have hsub := Write.subtype_back_le hw₂ huR (hbc G)
         unfold HasType at ht ⊢
-        exact (hsub ∅).trans ht
+        rw [Write.toBC_congr hw₂ huR hbc]
+        exact ht
 
 /-- **The K-form of `Call.Value.containerCross_m105A`** (round m133A, design KEEP): the crossing
     fact in the killed contexts of `Θ`, a borrow crossed below the container retyped by `hbelow`
@@ -303,10 +300,7 @@ theorem Value.containerCrossK_m133A {Tr : Lifetime → Option Lifetime → Prop}
   have hwKP : Write K (ek :: P) nv K' := by
     have h := Write.append (Read.cons_iff.mpr ⟨cK, hKc, .base rfl rfl⟩) hwP hwK
     simpa using h
-  have hbc : ∀ (G : BC.LftCtx) (Α : BC.LftSet), BC.Subtype D Δ.toBC G Α K'.toBC K.toBC :=
-    fun G Α => by
-      rw [Write.toBC_container hct hwK]
-      exact BC.Subtype.refl' _
+  have hbc : K'.toBC = K.toBC := Write.toBC_container hct hwK
   have hnmb : ∀ ℓ α₀ α τ_p_0 τ_p w, K ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w := by
     rintro ℓ α₀ α τ_p_0 τ_p w rfl
     simp [Value.IsContentContainer] at hct
@@ -344,9 +338,9 @@ theorem Value.containerCrossK_m133A {Tr : Lifetime → Option Lifetime → Prop}
         obtain ⟨v₁, v₁', hv₁, hw₁', hw₂⟩ := Write.split hw₁
         obtain rfl := Read.det hv₁ huR
         obtain rfl := Write.det hw₁' hwKP
-        have hsub := Write.subtype_back_le hw₂ huR (hbc (Θ.killOpt b))
         unfold HasType at ht ⊢
-        exact (hsub ∅).trans ht
+        rw [Write.toBC_congr hw₂ huR hbc]
+        exact ht
 
 /-! ### The covers -/
 
@@ -415,6 +409,25 @@ theorem Value.forgettable_descend_lsp_m105A {G : BC.LftCtx} (hD : D.WellFormed) 
                   exact Value.forgettable_descend_lsp_m105A hD P hPx hwfc hcP hf₁
               | var | deref | loan | cycle | bot | ifThenElse =>
                   simp [Value.LoanSpineAlong] at hP
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              simp only [Value.childAt] at hc
+              obtain ⟨x, hx, hPx⟩ := hP
+              obtain rfl : x = c := Option.some.inj (hx.symm.trans hc)
+              obtain ⟨-, ⟨T_d, hd, hn, hVwf, -⟩, -⟩ := hwf
+              have hnV : n < V.length := by
+                obtain ⟨-, ⟨T_d', hd', -, hlenV, -⟩, -⟩ :=
+                  BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+                obtain rfl := hd.unique hd'
+                rw [List.length_set] at hlenV
+                omega
+              simp only [Value.toBC] at hf hwfB
+              exact Value.forgettable_descend_lsp_m105A hD P hPx hwfc hcP
+                (BC.Forgettable.variants_fields hD hwfB hf _ (List.mem_set hnV _) _
+                  (List.mem_map.mpr ⟨x, List.mem_of_getElem? hc, rfl⟩))
+          | var | deref | loan | cycle | bot | ifThenElse =>
+              simp [Value.LoanSpineAlong] at hP
       | fakeMutLoan γ v₁ =>
           cases e with
           | loan =>
@@ -669,10 +682,7 @@ theorem Env.OuterFormsCarry.of_norm_m105A {L : Nat → Finset Lifetime} {Ξ : BC
   have hwW : EnvWrite Ω ⟨p, Q ++ ek :: P⟩ (.mutBorrow ℓ α₀ none τ_p_0 τ_p w)
       (Ω.update p out) := .base hl hwAll rfl
   have hrE : EnvRead Ω ⟨p, Q⟩ K := .base hl hrK
-  have hbc : ∀ (G : BC.LftCtx) (Α : BC.LftSet), BC.Subtype D Δ.toBC G Α K'.toBC K.toBC :=
-    fun G Α => by
-      rw [Write.toBC_container hct hwK]
-      exact BC.Subtype.refl' _
+  have hbc : K'.toBC = K.toBC := Write.toBC_container hct hwK
   have hnmb : ∀ ℓ' β₀ β σ_0 σ u, K ≠ .mutBorrow ℓ' β₀ β σ_0 σ u := by
     rintro ℓ' β₀ β σ_0 σ u rfl
     simp [Value.IsContentContainer] at hct
@@ -726,9 +736,9 @@ theorem Env.OuterFormsCarry.of_norm_m105A {L : Nat → Finset Lifetime} {Ξ : BC
         obtain ⟨v₁, v₁', hv₁, hw₁, hw₂⟩ := Write.split hwr
         obtain rfl := Read.det hv₁ huR
         obtain rfl := Write.det hw₁ hwKP
-        have hsub := Write.subtype_back_le hw₂ huR (hbc (Env.hctx Ξ.thaw Ω))
         unfold HasType at ht ⊢
-        exact (hsub ∅).trans ht
+        rw [Write.toBC_congr hw₂ huR hbc]
+        exact ht
 
 /-! ### The assembly -/
 

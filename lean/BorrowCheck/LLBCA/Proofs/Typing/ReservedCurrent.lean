@@ -97,6 +97,7 @@ private theorem CurrentReservedRoot.backward
   | resBorrowActivate hs ht | resBorrowRight hs ht
   | box hs ht | tuple hs ht | adt hs ht | cons hs ht | consAdt hs ht
   | adtStruct hs ht | sharedBot hs ht | bot hs ht _
+  | variants hs ht | consVariants hs ht | variantsCons hs ht | variantsAdt hs ht
   | mutBorrowDeadRight hs ht | sharedMutBorrowDeadRight hs ht
   | shrBorrowDeadRight hs ht | sharedShrBorrowDeadRight hs ht =>
       subst ht
@@ -204,7 +205,8 @@ theorem SharedSubtype.live_reserved_source
   | shrLoan a c =>
       obtain ⟨a', rfl⟩ := LftVar.closed_iff_exists_ofOpt.mp ho.1
       exact .inr (.inr ⟨a', c, by simp only [LftVar.monadLift_eq_ofOpt]⟩)
-  | lit | var | tuple | box | mutBorrow | shrBorrow | resBorrow | adt | cons | bot | fnPtr => exact ho.elim
+  | lit | var | tuple | box | mutBorrow | shrBorrow | resBorrow | adt | cons | bot | fnPtr
+  | variants => exact ho.elim
 
 /-- A reserved loan with a bound loan lifetime and the empty observer is only
     below a reserved loan observed by a live lifetime through its future: a

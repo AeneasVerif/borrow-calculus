@@ -85,6 +85,14 @@ theorem Ty.LoanAtFP.forgettable_noDeref_m382B (hD : D.WellFormed) :
       simp only [ForgetHead] at hh
       exact ih (fun h' => hd (List.mem_cons_of_mem _ h')) (Ty.WellFormed.ifThenElse_iff.mp hw).2.2
         hh.2
+  | variants hl hget _ ih =>
+      intro hd Γ Α inside hw hf
+      have hh := hf.forgetHead hD hw
+      simp only [ForgetHead] at hh
+      obtain ⟨hk, hυe⟩ := List.getElem?_eq_some_iff.mp hget
+      exact ih (fun h' => hd (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h')))
+        (hυe ▸ (Ty.WellFormed.variants_inv hw).2 _ _ hl _ hk)
+        (hh _ (Variants.lookup_mem hl) _ (List.mem_of_getElem? hget))
 
 
 /-- **Replacing a node along a loan path crossing no indirection keeps forgettability**, when the
@@ -162,6 +170,40 @@ theorem Forgettable.replaceMono_m382B (hD : D.WellFormed) {w : Ty} :
       simp only [ForgetHead] at hh
       exact .ifThenElse rfl hh.1 (ih (Ty.WellFormed.ifThenElse_iff.mp hwf).2.2
         (fun h' => hd (List.mem_cons_of_mem _ h')) hw hh.2)
+  | @variants T τs V n υs k υ υ' u w P hl hget _ ih =>
+      intro hwf hd Γ hw Α ins hF
+      have hh := hF.forgetHead hD hwf
+      simp only [ForgetHead] at hh
+      obtain ⟨-, ⟨T_d, hT, hτlen, hVlen, hlenF, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hwf.toL
+      have hnV : n < V.length := Variants.lt_length_of_lookup hl
+      have hυwf := (Ty.WellFormed.variants_inv hwf).2 n υs hl
+      refine .variants rfl hT hτlen (by rw [List.length_set]; exact hVlen.symm)
+        (fun m υs₁ hm => ?_) (fun m υs₁ hm j hj => ?_)
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [Variants.lookup_set_self hnV] at hm
+          cases hm
+          rw [List.length_set]
+          exact (hlenF m υs hl).symm
+        · rw [Variants.lookup_set_ne hmn] at hm
+          exact (hlenF m υs₁ hm).symm
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [Variants.lookup_set_self hnV] at hm
+          cases hm
+          have hj' : j < υs.length := by simpa using hj
+          by_cases hjk : j = k
+          · subst hjk
+            simp only [List.getElem_set_self]
+            have hmem : υ ∈ υs := List.mem_of_getElem? hget
+            obtain ⟨hkl, hυe⟩ := List.getElem?_eq_some_iff.mp hget
+            exact ih (hυe ▸ hυwf j hkl)
+              (fun h' => hd (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h'))) hw
+              (hh _ (Variants.lookup_mem hl) _ hmem)
+          · simp only [List.getElem_set_ne (Ne.symm hjk)]
+            exact hh _ (Variants.lookup_mem hl) _ (List.getElem_mem hj')
+        · rw [Variants.lookup_set_ne hmn] at hm
+          exact hh _ (Variants.lookup_mem hm) _ (List.getElem_mem hj)
 
 /-- **A reserved-loan type keeps its forgettability when its future does** (any index and
     flag). -/
@@ -198,7 +240,7 @@ theorem Write.isWrap_m382B {x x' nv : Value} {e : PathElem} {P : PathElems}
   | pinnedMutBorrow hv _ _ _ | fakeMutLoan hv _ _ _ | bot hv _ _ _ | shrLoan hv _ _ _
   | activatedResBorrow hv _ _ _ | resLoan hv _ _ _ | cyclicResLoan hv _ _ _
   | ifThenElse hv _ _ _ | deadMutBorrow hv _ _ _ | deadShrBorrow hv _ _ _
-  | fieldTuple hv _ _ _ _ | fieldAdt hv _ _ _ _ =>
+  | fieldTuple hv _ _ _ _ | fieldAdt hv _ _ _ _ | fieldVariants hv _ _ _ _ =>
       subst hv
       exact hx.elim
 
@@ -207,7 +249,7 @@ theorem Value.wrapCounts_zero_m382B {x : Value} (hx : x.IsWrap_m72D) :
     x.openNodesP_m79C = 0 ∧ x.openNodes_m72D = 0 := by
   cases x with
   | virtualMutLoan | activatedResLoan => exact ⟨rfl, rfl⟩
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | resLoan | cyclicResLoan | box | adt | bot | fnPtr
   | ifThenElse => exact hx.elim
@@ -268,56 +310,109 @@ def Value.BotStop_m382B (C : Value) (Rrest : PathElems) : Prop :=
 
 /-- **The first stop below a node** (proved): along a `SpineToA` path, the first box, mutable
     borrow, activated node, folded ADT, live reservation or the subject is read at an `SLPathFP`
-    prefix whose BC image crosses no indirection. -/
+    prefix whose BC image crosses no indirection. Merge m639A: given a structural walk of `N`'s
+    view along the path's type path (`hw`), which places the actual constructor of every set of
+    variants on the path among its variants (the guard of `SLPathFP.variants`). -/
 theorem SpineToA_m363I.firstStop_m382B {N u : Value} {Rrest : PathElems} {π : List HStep_m61D}
-    (h : SpineToA_m363I N Rrest π u) :
+    (h : SpineToA_m363I N Rrest π u) {Γ Γe : BC.LftCtx} {τe : BC.Ty}
+    (hw : WalkTo_m61D D Γ N.toBC π Γe τe) :
     ∃ (R₂ Rrest₂ : PathElems) (P₂ : BC.PathElems) (C : Value) (π₂ : List HStep_m61D),
       Rrest = R₂ ++ Rrest₂ ∧ N.SLPathFP R₂ P₂ ∧ Read N R₂ C ∧ BC.PathElem.deref ∉ P₂ ∧
       SpineToA_m363I C Rrest₂ π₂ u ∧ Value.BotStop_m382B C Rrest₂ := by
-  induction h with
+  induction h generalizing Γ Γe τe with
   | nil => exact ⟨[], [], [], _, [], rfl, .nil, .base rfl rfl, by simp, .nil, .inr (.inr (.inr
       (.inr (.inr (.inr rfl)))))⟩
   | box h _ => exact ⟨[], _, [], _, _, rfl, .nil, .base rfl rfl, by simp, .box h,
       .inl ⟨_, rfl⟩⟩
   | mutBorrow h _ => exact ⟨[], _, [], _, _, rfl, .nil, .base rfl rfl, by simp, .mutBorrow h,
       .inr (.inl ⟨_, _, _, _, _, _, rfl⟩)⟩
-  | tuple hget _ ih =>
-      obtain ⟨R₂, Rrest₂, P₂, C, π₂, rfl, hs, hr, hd, hsp, hst⟩ := ih
-      exact ⟨_ :: R₂, Rrest₂, _ :: P₂, C, π₂, rfl, .tuple hget hs,
-        Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hget], hr⟩, by simpa using hd, hsp, hst⟩
+  | @tuple ws j w u R π hget _ ih =>
+      simp only [Value.toBC] at hw
+      have hg' : (ws.map Value.toBC)[j]? = some w.toBC := by simp [hget]
+      cases hw with
+      | tuple hk hw' =>
+          rw [hg'] at hk
+          cases hk
+          obtain ⟨R₂, Rrest₂, P₂, C, π₂, rfl, hs, hr, hd, hsp, hst⟩ := ih hw'
+          exact ⟨_ :: R₂, Rrest₂, _ :: P₂, C, π₂, rfl, .tuple hget hs,
+            Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hget], hr⟩, by simpa using hd, hsp, hst⟩
   | @adt T n c hd τs vs ηs φ k w u R π hget h ih =>
       cases c with
       | true =>
-          obtain ⟨R₂, Rrest₂, P₂, C, π₂, rfl, hs, hr, hdr, hsp, hst⟩ := ih
-          exact ⟨_ :: R₂, Rrest₂, _ :: P₂, C, π₂, rfl, .adt hget hs,
-            Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hget], hr⟩, by simpa using hdr, hsp, hst⟩
+          simp only [Value.toBC] at hw
+          have hg' : (vs.map Value.toBC)[k]? = some w.toBC := by simp [hget]
+          cases hw with
+          | cons hk hw' =>
+              rw [hg'] at hk
+              cases hk
+              obtain ⟨R₂, Rrest₂, P₂, C, π₂, rfl, hs, hr, hdr, hsp, hst⟩ := ih hw'
+              exact ⟨_ :: R₂, Rrest₂, _ :: P₂, C, π₂, rfl, .adt hget hs,
+                Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hget], hr⟩, by simpa using hdr,
+                hsp, hst⟩
       | false =>
           exact ⟨[], _, [], _, _, rfl, .nil, .base rfl rfl, by simp, .adt hget h,
             .inr (.inr (.inr (.inr (.inl ⟨_, _, _, _, _, _, _, rfl⟩))))⟩
-  | fakeMutLoan _ ih =>
-      obtain ⟨R₂, Rrest₂, P₂, C, π₂, rfl, hs, hr, hd, hsp, hst⟩ := ih
+  | @variants T n τs vs V k w u R π hget _ ih =>
+      simp only [Value.toBC] at hw
+      have hg' : (vs.map Value.toBC)[k]? = some w.toBC := by simp [hget]
+      cases hw with
+      | variants hl hk hw' =>
+          have hnV : n < V.length := by
+            simpa using BC.Variants.lt_length_of_lookup hl
+          rw [BC.Variants.lookup_set_self hnV] at hl
+          cases hl
+          rw [hg'] at hk
+          cases hk
+          obtain ⟨R₂, Rrest₂, P₂, C, π₂, rfl, hs, hr, hd, hsp, hst⟩ := ih hw'
+          exact ⟨_ :: R₂, Rrest₂, _ :: _ :: P₂, C, π₂, rfl, .variants hnV hget hs,
+            Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hget], hr⟩, by simpa using hd, hsp, hst⟩
+  | @fakeMutLoan a₁ w u R π _ ih =>
+      simp only [Value.toBC] at hw
+      have hw' : ∃ Γ' Γe' τe', WalkTo_m61D D Γ' w.toBC π Γe' τe' := by
+        cases hw with
+        | nil => exact ⟨Γ, Γ, w.toBC, .nil⟩
+        | mutLoanL _ hw₁ => exact ⟨_, _, _, hw₁⟩
+      obtain ⟨Γ', Γe', τe', hw'⟩ := hw'
+      obtain ⟨R₂, Rrest₂, P₂, C, π₂, rfl, hs, hr, hd, hsp, hst⟩ := ih hw'
       exact ⟨_ :: R₂, Rrest₂, _ :: P₂, C, π₂, rfl, .fakeMutLoan hs,
         Read.cons_iff.mpr ⟨_, rfl, hr⟩, by simpa using hd, hsp, hst⟩
   | @shrLoan vis ℓ a w u R π _ ih =>
-      obtain ⟨R₂, Rrest₂, P₂, C, π₂, rfl, hs, hr, hd, hsp, hst⟩ := ih
       cases vis with
       | true =>
+          simp only [Value.toBC] at hw
+          have hw' : ∃ Γe' τe', WalkTo_m61D D Γ w.toBC π Γe' τe' := by
+            cases hw with
+            | nil => exact ⟨Γ, w.toBC, .nil⟩
+            | shrLoanL hw₁ => exact ⟨_, _, hw₁⟩
+          obtain ⟨Γe', τe', hw'⟩ := hw'
+          obtain ⟨R₂, Rrest₂, P₂, C, π₂, rfl, hs, hr, hd, hsp, hst⟩ := ih hw'
           exact ⟨_ :: R₂, Rrest₂, _ :: P₂, C, π₂, rfl, .shrLoanVis hs,
             Read.cons_iff.mpr ⟨_, rfl, hr⟩, by simpa using hd, hsp, hst⟩
       | false =>
+          simp only [Value.toBC] at hw
+          obtain ⟨R₂, Rrest₂, P₂, C, π₂, rfl, hs, hr, hd, hsp, hst⟩ := ih hw
           exact ⟨_ :: R₂, Rrest₂, P₂, C, π₂, rfl, .shrLoanHid hs,
             Read.cons_iff.mpr ⟨_, rfl, hr⟩, hd, hsp, hst⟩
   | resLoan h _ => exact ⟨[], _, [], _, _, rfl, .nil, .base rfl rfl, by simp, .resLoan h,
       .inr (.inr (.inr (.inr (.inr (.inl trivial)))))⟩
   | @ite s b w τ₀ τ u R π _ ih =>
-      obtain ⟨R₂, Rrest₂, P₂, C, π₂, rfl, hs, hr, hd, hsp, hst⟩ := ih
       cases b with
       | true =>
-          exact ⟨_ :: R₂, Rrest₂, _ :: P₂, C, π₂, rfl, .iteT hs,
-            Read.cons_iff.mpr ⟨_, rfl, hr⟩, by simpa using hd, hsp, hst⟩
+          simp only [Value.toBC, if_true] at hw
+          cases hw with
+          | ite hw' =>
+              simp only [if_true] at hw'
+              obtain ⟨R₂, Rrest₂, P₂, C, π₂, rfl, hs, hr, hd, hsp, hst⟩ := ih hw'
+              exact ⟨_ :: R₂, Rrest₂, _ :: P₂, C, π₂, rfl, .iteT hs,
+                Read.cons_iff.mpr ⟨_, rfl, hr⟩, by simpa using hd, hsp, hst⟩
       | false =>
-          exact ⟨_ :: R₂, Rrest₂, _ :: P₂, C, π₂, rfl, .iteF hs,
-            Read.cons_iff.mpr ⟨_, rfl, hr⟩, by simpa using hd, hsp, hst⟩
+          simp only [Value.toBC, Bool.false_eq_true, if_false] at hw
+          cases hw with
+          | ite hw' =>
+              simp only [Bool.false_eq_true, if_false] at hw'
+              obtain ⟨R₂, Rrest₂, P₂, C, π₂, rfl, hs, hr, hd, hsp, hst⟩ := ih hw'
+              exact ⟨_ :: R₂, Rrest₂, _ :: P₂, C, π₂, rfl, .iteF hs,
+                Read.cons_iff.mpr ⟨_, rfl, hr⟩, by simpa using hd, hsp, hst⟩
   | arl h _ => exact ⟨[], _, [], _, _, rfl, .nil, .base rfl rfl, by simp, .arl h,
       .inr (.inr (.inr (.inl ⟨_, _, _, _, _, _, rfl⟩)))⟩
   | arb h _ => exact ⟨[], _, [], _, _, rfl, .nil, .base rfl rfl, by simp, .arb h,
@@ -490,8 +585,9 @@ theorem Env.actBotRowOf_m382B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
     Env.ActBotRow_m379B D Δ Γ Ω i (Env.actDSite_m379B hs hcur hget hQ₀ hrNd hNd) P a u b := by
   intro R R' N Rrest π τ_b Αn Γw hst hnr hf _ _
   have hD : D.WellFormed := hs.1.declsWf
-  obtain ⟨hpath, hread, hP, hsp, hsub, hreb, -, -, -, -, -, -⟩ := id hst
-  obtain ⟨R₂, Rrest₂, P₂, C, π₂, rfl, hs₂, hrC, hd, hspC, hstop⟩ := hsp.firstStop_m382B
+  obtain ⟨hpath, hread, hP, hsp, hsub, hreb, -, -, -, hse, -, -⟩ := id hst
+  obtain ⟨_, _, hwk, -⟩ := hse
+  obtain ⟨R₂, Rrest₂, P₂, C, π₂, rfl, hs₂, hrC, hd, hspC, hstop⟩ := hsp.firstStop_m382B hwk
   have hnmb : ∀ (R₁' R₂' : BC.PathElems) (a : Option BC.LftVar) (p c' : BC.Ty),
       P₂ = R₁' ++ .deref :: R₂' → ¬ BC.Ty.LoanAtFP N.toBC R₁' (.mutBorrow a p c') := by
     intro R₁' R₂' _ _ _ hPm
@@ -627,7 +723,7 @@ theorem Env.actDrActRowOf_m382B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
         (by simp [Value.openNodesP_m79C]) (by simp [Value.openNodesA_m363I])
       simp only [Value.toBC] at hw h ⊢
       exact BC.Forgettable.resBorrow_anyIndex_m382B hD hw h Α'' ins'
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
   | virtualMutLoan | cyclicResBorrow | resLoan | cyclicResLoan | box | adt | bot | fnPtr
   | ifThenElse => exact hV.elim

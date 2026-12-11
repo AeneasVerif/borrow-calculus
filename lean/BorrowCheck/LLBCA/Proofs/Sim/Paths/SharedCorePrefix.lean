@@ -143,7 +143,7 @@ theorem PlaceEval.sharedCorePrefix
       exact .refl rfl
   | derefBox hv hQ hp ih | derefMutBorrow hv hQ hk hp ih | derefPinnedMutBorrow hv hQ hk hp ih
   | derefMutBorrowDerefCapa hv hQ hk hle hp ih
-  | fieldTuple hv hi hQ hp ih | fieldAdt hv hi hQ hp ih
+  | fieldTuple hv hi hQ hp ih | fieldAdt hv hi hQ hp ih | fieldVariants hv hi hQ hp ih
   | cyclicResBorrow hv hQ hk hl hp ih => cases hP; cases hQ
   | derefShrBorrow hv hl hk hp ih => cases hP
   | enterSharedLoan hv hk hp ih =>
@@ -245,7 +245,7 @@ theorem PlaceEval.sharedCore_observation_forward
       exact hs
   | derefBox hv hQ hp ih | derefMutBorrow hv hQ hk hp ih | derefPinnedMutBorrow hv hQ hk hp ih
   | derefMutBorrowDerefCapa hv hQ hk hle hp ih
-  | fieldTuple hv hi hQ hp ih | fieldAdt hv hi hQ hp ih
+  | fieldTuple hv hi hQ hp ih | fieldAdt hv hi hQ hp ih | fieldVariants hv hi hQ hp ih
   | cyclicResBorrow hv hQ hk hl hp ih => cases hP; cases hQ
   | derefShrBorrow hv hl hk hp ih => cases hP
   | enterSharedLoan hv hk hp ih =>

@@ -88,7 +88,8 @@ def Env.AnonOuterKillForm_m270I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx
 
 /-- Every child step but a `var` payload is a forgettability step of round m40. -/
 theorem Value.forgetStepM40_of_childAt_m273A {v c : Value} {e : PathElem}
-    (hc : v.childAt e = some c) (hv : ¬ ∃ name, v = .var name c) : v.ForgetStepM40 e c := by
+    (hc : v.childAt e = some c) (hv : ¬ ∃ name, v = .var name c)
+    (hvl : ∀ T n τs vs V, v = .variants T n τs vs V → n < V.length) : v.ForgetStepM40 e c := by
   cases v with
   | var name u =>
       cases e with
@@ -122,6 +123,12 @@ theorem Value.forgetStepM40_of_childAt_m273A {v c : Value} {e : PathElem}
   | tuple vs =>
       cases e with
       | field i => exact .inl (.inl (by simpa [Value.forgetChildAt, Value.childAt] using hc))
+      | var | deref | loan | bot | cycle | ifThenElse => simp [Value.childAt] at hc
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          exact .inl (.inl (by
+            simpa [Value.forgetChildAt, Value.childAt, hvl T n τs vs V rfl] using hc))
       | var | deref | loan | bot | cycle | ifThenElse => simp [Value.childAt] at hc
   | box u | mutBorrow _ _ _ _ _ u =>
       cases e with
@@ -176,7 +183,9 @@ theorem Forgettable.forgetAll_mutBorrow_m273A {Γ : BC.LftCtx} (hD : D.WellForme
             exact Forgettable.forgetAll_mutBorrow_m273A hD (hfc hfv) hwc hlc (hanc.read hr1) hrc
         | _ => simp_all
       · obtain ⟨Α'', inside', hfc⟩ :=
-          hf.forgetStepM40 (Value.forgetStepM40_of_childAt_m273A hc hvar) hwf hlive hanc
+          hf.forgetStepM40 (Value.forgetStepM40_of_childAt_m273A hc hvar fun _ _ _ _ _ he => by
+            subst he
+            exact hwf.variants_lt_length_ksb) hwf hlive hanc
         exact Forgettable.forgetAll_mutBorrow_m273A hD hfc (hwf.read_at hr1) hlc (hanc.read hr1)
           hrc
 

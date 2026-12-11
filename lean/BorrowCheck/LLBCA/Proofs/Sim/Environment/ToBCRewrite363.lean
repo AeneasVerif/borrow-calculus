@@ -76,7 +76,8 @@ def Env.ToBCRewriteAt_m363I (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (N
     lifetimes and the anchors — the same bundle `Env.FoldFieldRewriteAt_m109C.reorg` gives. -/
 theorem Env.ToBCRewriteAt_m363I.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {N₀ u₀ : Value}
     {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hcc : Ω.ClosedCycles)
     (h : Env.ToBCRewriteAt_m363I D Δ Γ N₀ u₀ Ω Ω')
     (hanc₀ : ∀ {Γa : BC.LftCtx},
       (N₀.AnchorsDead Γa → u₀.AnchorsDead Γa) ∧
@@ -109,8 +110,10 @@ theorem Env.ToBCRewriteAt_m363I.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {N₀ u�
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs halOut hwfOut hmbOut hsbOut
     (Value.ACKept.of_anchors (hwN.anchors_of_anchors hrN hanc))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwN.toBC_congr hrN hto)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive hvv),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs, Env.toBC_update_of_toBC hl (hwN.toBC_congr hrN hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩
@@ -238,7 +241,7 @@ theorem Env.ToBCRewriteAt_m363I.keepsEC {Δ : TyVarCtx} {Γ : BC.LftCtx} {N₀ u
     (hkept : N₀.ResKept u₀) (hfva : Env.FksViewHidUnprot_m112D D Δ Γ Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariantEC_m68D D Δ Γ [] Ω' ∧ Env.RealRel_m68D Ω Ω' :=
   have hs := hI.realState_m68D
-  h.keepsEC_of_reorg hI (h.reorg hs.1 hs.2.2.1 hs.2.2.2.1 hanc) hkept hfva
+  h.keepsEC_of_reorg hI (h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hanc) hkept hfva
 
 /-! ## Activated nodes: the content congruences and the lift of a content change -/
 

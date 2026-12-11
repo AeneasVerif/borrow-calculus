@@ -45,6 +45,7 @@ def Value.PhiOk : Value → Prop
   | .cyclicResLoan _ _ _ _ _ _ _ v => v.PhiOk
   | .box v => v.PhiOk
   | .adt _ _ _ _ _ vs ηs _ φ => (φ = true → ηs ≠ []) ∧ Values.PhiOk vs
+  | .variants _ _ _ vs _ => Values.PhiOk vs
   | .bot none _ => True
   | .bot (some v) _ => v.PhiOk
   | .fnPtr .. => True
@@ -90,6 +91,11 @@ theorem Read.phiOk {w r : Value} {P : PathElems} (h : Read w P r) : w.PhiOk → 
   | fieldAdt hv hl hp _ ih =>
       subst hv hp
       rintro ⟨-, ha⟩
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
+      exact ih (hget ▸ Values.PhiOk.get ha _ hi)
+  | fieldVariants hv hl hp _ ih =>
+      subst hv hp
+      intro ha
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
       exact ih (hget ▸ Values.PhiOk.get ha _ hi)
 
@@ -147,6 +153,8 @@ theorem Value.PhiFoldExists.phiOk : ∀ {v : Value}, v.PhiFoldExists → v.PhiOk
   | .fnPtr .., _ => trivial
   | .ifThenElse _ _ v _ _, h =>
       Value.PhiFoldExists.phiOk (v := v) (h.read (.ifThenElse rfl rfl (.base rfl rfl)))
+  | .variants _ _ _ vs _, h => Values.PhiFoldExists.phiOk (vs := vs) fun k hk =>
+      h.read (.fieldVariants rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl))
 
 /-- `Values.PhiOk` from `Value.PhiFoldExists` of every element. -/
 theorem Values.PhiFoldExists.phiOk :
@@ -223,6 +231,24 @@ theorem Subtype.phiOk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC
     subst hv hv'
     exact Values.PhiOk.of_get fun k hk =>
       (ih k (by omega)) (Values.PhiOk.get h k (by omega))
+  case variants =>
+    intro _ _ v v' _ _ _ _ _ vs vs' _ _ _ hv hv' _ _ _ _ _ _ _ _ _ _ _ _ _ hlen _ ih h
+    subst hv hv'
+    exact Values.PhiOk.of_get fun k hk => (ih k (by omega)) (Values.PhiOk.get h k (by omega))
+  case consVariants =>
+    intro _ _ v v' _ _ _ _ vs vs' _ hv hv' _ _ _ _ hlen _ ih h
+    subst hv hv'
+    exact Values.PhiOk.of_get fun k hk => (ih k (by omega)) (Values.PhiOk.get h.2 k (by omega))
+  case variantsCons =>
+    intro _ _ v v' _ _ _ _ vs vs' _ hv hv' _ _ _ hlen _ ih h
+    subst hv hv'
+    exact ⟨fun hφ => absurd hφ (by simp), Values.PhiOk.of_get fun k hk =>
+      (ih k (by omega)) (Values.PhiOk.get h k (by omega))⟩
+  case variantsAdt =>
+    intro _ _ v v' _ _ _ _ _ _ _ vs vs' _ hv hv' _ _ hlen _ _ _ _ _ _ _ ih h
+    subst hv hv'
+    exact ⟨fun hφ => absurd hφ (by simp), Values.PhiOk.of_get fun k hk =>
+      (ih k (by omega)) (Values.PhiOk.get h k (by omega))⟩
   case adt =>
     intro _ _ v v' _ _ _ cons' _ _ _ _ vs vs' _ _ _ _ _ hv hv' _ _ _ _ _ _ hφ _ _ hlen _ _ ih h
     subst hv hv'

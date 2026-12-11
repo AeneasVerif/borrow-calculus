@@ -36,7 +36,7 @@ theorem Value.eraseCyclicSets_eq_resBorrow_m418B {x : Value} {res : Bool} {ℓ :
       | some u => simp [Value.eraseCyclicSets] at he
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | activatedResBorrow | cyclicResBorrow
-  | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
+  | resLoan | activatedResLoan | cyclicResLoan | box | adt | variants | fnPtr | ifThenElse =>
       simp [Value.eraseCyclicSets] at he
 
 /-- **`rb_hidden_eq` along `Env.CyclicSetsEq`**. -/

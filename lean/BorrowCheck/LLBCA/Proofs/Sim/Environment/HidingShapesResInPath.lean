@@ -46,6 +46,11 @@ inductive Ty.LoanAtR_m82A : Ty → PathElems → Ty → Prop
       Ty.LoanAtR_m82A τ₁ P u → Ty.LoanAtR_m82A (.ifThenElse s τ₀ τ₁) (.field 1 :: P) u
   | resCur {α β : Option LftVar} {τ_p τ_c τ_f u : Ty} {P : PathElems} :
       Ty.LoanAtR_m82A τ_c P u → Ty.LoanAtR_m82A (.resLoan α τ_p τ_c β τ_f) (.loan :: P) u
+  /-- Merge m639: the field `k` of the variant `n` of a set of variants (`Ty.LoanAtFP.variants`). -/
+  | variants {T : String} {τs : List Ty} {V : List (Option (List Ty))} {n : Nat}
+      {υs : List Ty} {k : Nat} {υ u : Ty} {P : PathElems} :
+      Variants.lookup V n = some υs → υs[k]? = some υ → Ty.LoanAtR_m82A υ P u →
+      Ty.LoanAtR_m82A (.variants T τs V) (.field n :: .field k :: P) u
 
 /-- Proof-only (round m82A): `σ'` is `σ` with its node `u` at the path `P`
     (`Ty.LoanAtR_m82A`) replaced by `w`. -/
@@ -80,6 +85,13 @@ inductive Ty.LoanReplaceR_m82A : Ty → PathElems → Ty → Ty → Ty → Prop
       Ty.LoanReplaceR_m82A τ_c P u w τ_c' →
       Ty.LoanReplaceR_m82A (.resLoan α τ_p τ_c β τ_f) (.loan :: P) u w
         (.resLoan α τ_p τ_c' β τ_f)
+  /-- Merge m639: the field `k` of the variant `n` of a set of variants
+      (`Ty.LoanReplaceFP.variants`). -/
+  | variants {T : String} {τs : List Ty} {V : List (Option (List Ty))} {n : Nat}
+      {υs : List Ty} {k : Nat} {υ υ' u w : Ty} {P : PathElems} :
+      Variants.lookup V n = some υs → υs[k]? = some υ → Ty.LoanReplaceR_m82A υ P u w υ' →
+      Ty.LoanReplaceR_m82A (.variants T τs V) (.field n :: .field k :: P) u w
+        (.variants T τs (V.set n (some (υs.set k υ'))))
 
 /-- Proof-only (round m82A): the read relation of the descent of kind `b` (`false`: round
     m73D's `Ty.LoanAtFP`; `true`: `Ty.LoanAtR_m82A`). -/
@@ -106,6 +118,7 @@ theorem ofFP {σ u : Ty} {P : PathElems} (h : Ty.LoanAtFP σ P u) : Ty.LoanAtR_m
   | shrLoan _ ih => exact .shrLoan ih
   | ite0 _ ih => exact .ite0 ih
   | ite1 _ ih => exact .ite1 ih
+  | variants hl hk _ ih => exact .variants hl hk ih
 
 /-- Well-formedness descends. -/
 theorem wellFormed {D : DeclCtx} {Δ : TyVarCtx} :
@@ -124,6 +137,12 @@ theorem wellFormed {D : DeclCtx} {Δ : TyVarCtx} :
   | ite0 _ ih => exact fun hw => ih (Ty.WellFormed.ifThenElse_iff.mp hw).2.1
   | ite1 _ ih => exact fun hw => ih (Ty.WellFormed.ifThenElse_iff.mp hw).2.2
   | resCur _ ih => exact fun hw => ih (Ty.WellFormed.resLoan_iff.mp hw).2.2.2.1
+  | variants hl hk _ ih =>
+      intro hw
+      have hkl := List.getElem?_eq_some_iff.mp hk
+      have hwk := (Ty.WellFormed.variants_inv hw).2 _ _ hl _ hkl.1
+      rw [hkl.2] at hwk
+      exact ih hwk
 
 end Ty.LoanAtR_m82A
 
@@ -142,6 +161,7 @@ theorem ofFP {σ u w σ' : Ty} {P : PathElems} (h : Ty.LoanReplaceFP σ P u w σ
   | shrLoan _ ih => exact .shrLoan ih
   | ite0 _ ih => exact .ite0 ih
   | ite1 _ ih => exact .ite1 ih
+  | variants hl hk _ ih => exact .variants hl hk ih
 
 /-- **Along a path through loans, a replacement is one of round m73D** (the path never reaches
     a reserved-loan type). -/
@@ -190,6 +210,15 @@ theorem toFP {σ s : Ty} {P : PathElems} (hat : Ty.LoanAtFP σ P s) :
       intro u w σ' h
       cases h with
       | ite1 h' => exact .ite1 (ih h')
+  | variants hl hk _ ih =>
+      intro u w σ' h
+      cases h with
+      | variants hl₀ hk₀ h' =>
+          rw [hl] at hl₀
+          cases hl₀
+          rw [hk] at hk₀
+          cases hk₀
+          exact .variants hl hk (ih h')
 
 /-- A replacement at the empty path is the new value. -/
 theorem nil_inv {σ u w σ' : Ty} (h : Ty.LoanReplaceR_m82A σ [] u w σ') : σ' = w := by
@@ -262,6 +291,16 @@ theorem split {σ σ₁ : Ty} {P : PathElems} (h₁ : Ty.LoanAtR_m82A σ P σ₁
       | resCur h' =>
           obtain ⟨σ₁', hr, hr'⟩ := ih h'
           exact ⟨σ₁', hr, .resCur hr'⟩
+  | variants hl hk _ ih =>
+      intro R u w σ' h
+      cases h with
+      | variants hl₀ hk₀ h' =>
+          rw [hl] at hl₀
+          cases hl₀
+          rw [hk] at hk₀
+          cases hk₀
+          obtain ⟨σ₁', hr, hr'⟩ := ih h'
+          exact ⟨σ₁', hr, .variants hl hk hr'⟩
 
 end Ty.LoanReplaceR_m82A
 
@@ -444,6 +483,13 @@ inductive Value.SLPathR_m82A : Value → PathElems → BC.PathElems → Prop
       {P : PathElems} {P' : BC.PathElems} :
       Value.SLPathR_m82A v P P' →
       Value.SLPathR_m82A (.resLoan true ℓ α₀ α τ_p v vis β₀ β τ_f τs) (.loan :: P) (.loan :: P')
+  /-- Merge m639: a field of a set of variants whose actual constructor has an entry
+      (`Value.SLPathFP.variants`). -/
+  | variants {T : String} {n : Nat} {τs : List BC.Ty} {vs : List Value}
+      {V : List (Option (List BC.Ty))} {i : Nat} {v : Value} {P : PathElems}
+      {P' : BC.PathElems} :
+      n < V.length → vs[i]? = some v → Value.SLPathR_m82A v P P' →
+      Value.SLPathR_m82A (.variants T n τs vs V) (.field i :: P) (.field n :: .field i :: P')
 
 /-- Proof-only (round m82A): the loan path of the descent of kind `b` (`false`: round m73D's
     `Value.SLPathFP`; `true`: `Value.SLPathR_m82A`). -/
@@ -467,6 +513,7 @@ theorem ofFP {v : Value} {P : PathElems} {P' : BC.PathElems} (h : v.SLPathFP P P
   | shrLoanHid _ ih => exact .shrLoanHid ih
   | iteT _ ih => exact .iteT ih
   | iteF _ ih => exact .iteF ih
+  | variants hn hget _ ih => exact .variants hn hget ih
 
 /-- The path is a loan spine (the path of `Env.FoldFieldRewrite` / `Env.FoldWrapVAtEC_m72D`). -/
 theorem loanSpine {v : Value} {P : PathElems} {P' : BC.PathElems} (h : v.SLPathR_m82A P P') :
@@ -483,6 +530,7 @@ theorem loanSpine {v : Value} {P : PathElems} {P' : BC.PathElems} (h : v.SLPathR
   | iteT _ ih => exact ih
   | iteF _ ih => exact ih
   | resLoan _ ih => exact ih
+  | variants _ hget _ ih => exact ⟨_, hget, ih⟩
 
 /-- A read along the path is a read of the BC view along `P'`. -/
 theorem read_toBC {v : Value} {P : PathElems} {P' : BC.PathElems} (h : v.SLPathR_m82A P P') :
@@ -562,6 +610,14 @@ theorem read_toBC {v : Value} {P : PathElems} {P' : BC.PathElems} (h : v.SLPathR
       subst hc
       simp only [Value.toBC]
       exact .resCur (ih hcr)
+  | variants hn hget _ ih =>
+      intro r hr
+      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt, hget, Option.some.injEq] at hc
+      subst hc
+      simp only [Value.toBC]
+      exact .variants (BC.Variants.lookup_set_self hn) (by rw [List.getElem?_map, hget]; rfl)
+        (ih hcr)
 
 /-- A write along the path is a replacement of the BC view along `P'`. -/
 theorem write_toBC {v : Value} {P : PathElems} {P' : BC.PathElems} (h : v.SLPathR_m82A P P') :
@@ -688,6 +744,21 @@ theorem write_toBC {v : Value} {P : PathElems} {P' : BC.PathElems} (h : v.SLPath
           simp only [Value.toBC]
           exact .resCur (ih hcr hin)
       | _ => simp_all
+  | @variants T n τs vs V i v P P' hn hget _ ih =>
+      intro old new out hr hw
+      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt, hget, Option.some.injEq] at hc
+      subst hc
+      cases hw with
+      | fieldVariants hvs hg hp ho hin =>
+          cases hvs; cases hp; subst ho
+          rw [hget] at hg; cases hg
+          have h' := BC.Ty.LoanReplaceR_m82A.variants (T := T) (τs := τs)
+            (BC.Variants.lookup_set_self hn)
+            (by rw [List.getElem?_map, hget]; rfl) (ih hcr hin)
+          rw [List.set_set, ← List.map_set] at h'
+          simpa only [Value.toBC] using h'
+      | _ => simp_all
 
 /-- Loan paths entering reserved content compose. -/
 theorem append {v N : Value} {R S : PathElems} {R' S' : BC.PathElems}
@@ -747,6 +818,11 @@ theorem append {v N : Value} {R S : PathElems} {R' S' : BC.PathElems}
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
       exact .resLoan (ih hcr)
+  | variants hn hget _ ih =>
+      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt, hget, Option.some.injEq] at hc
+      subst hc
+      exact .variants hn hget (ih hcr)
 
 end Value.SLPathR_m82A
 
@@ -803,6 +879,11 @@ theorem Value.SLPathFP.append_m73D {v N : Value} {R S : PathElems} {R' S' : BC.P
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
       exact .iteF (ih hcr)
+  | variants hn hget _ ih =>
+      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt, hget, Option.some.injEq] at hc
+      subst hc
+      exact .variants hn hget (ih hcr)
 
 namespace Value.SLPathB_m82A
 

@@ -211,6 +211,12 @@ theorem openMbCount_child_le {H : Lifetime → Prop} {v c : Value} {e : PathElem
           simp only [Value.childAt] at hc
           simpa only [Value.openMbCount] using Values.openMbCount_le_of_mem hc
       | _ => simp [Value.childAt] at hc
+  | variants _ _ _ vs =>
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          simpa only [Value.openMbCount] using Values.openMbCount_le_of_mem hc
+      | _ => simp [Value.childAt] at hc
   | mutBorrow =>
       obtain ⟨rfl, -⟩ := childAt_sole rfl hc
       simp only [Value.openMbCount]
@@ -605,6 +611,23 @@ theorem Subtype.fwd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.L
       cases e with
       | field k => exact ⟨k, rfl, h⟩
       | _ => simp [Value.childAt] at h
+  | variants hv hv' _ _ _ _ _ _ _ _ _ _ _ _ _ hlen _ ih
+  | consVariants hv hv' _ _ _ _ hlen _ ih
+  | variantsCons hv hv' _ _ _ hlen _ ih
+  | variantsAdt hv hv' _ _ hlen _ _ _ _ _ _ _ ih =>
+      subst hv hv'
+      intro hvl
+      have hk : ∀ k (hk : k < _), _ := fun k hk => ih k hk (VmlLive.child hvl (E := .field k)
+        (by simp [Value.childAt, hk]))
+      refine ⟨by
+          simp only [Value.openMbCount]
+          exact Values.openMbCount_le_of_getElem hlen (fun k hk' _ => (hk k hk').1),
+        fwd_fields (fun e d h => ?_) (fun _ => rfl) (fun _ _ _ _ _ _ h => by cases h) hlen
+          (by simp only [Value.openMbCount]) (by simp only [Value.openMbCount])
+          (fun k hk' _ => (hk k hk').1) (fun k hk' _ => (hk k hk').2) (fun _ => by nb_simp) rfl⟩
+      cases e with
+      | field k => exact ⟨k, rfl, h⟩
+      | _ => simp [Value.childAt] at h
 
 /-! ### The reserved loans with a current, by identifier -/
 
@@ -621,7 +644,7 @@ def rlT : Value → List LoanId
   | .activatedResLoan _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .box v
   | .bot (some v) _ | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) => rlT v
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => rlTs vs
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => rlTs vs
   | .resLoan res ℓ _ _ _ v _ _ _ _ _ => (if res then [ℓ] else []) ++ rlT v
 
 def rlTs : List Value → List LoanId
@@ -642,7 +665,7 @@ theorem length_rlT : ∀ (v : Value), (rlT v).length = v.rlTrueCount
   | .bot (some v) _ | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) => by
       simp only [rlT, Value.rlTrueCount]
       exact length_rlT v
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => by
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => by
       simp only [rlT, Value.rlTrueCount]
       exact length_rlTs vs
   | .resLoan true _ _ _ _ v _ _ _ _ _ => by
@@ -681,6 +704,13 @@ theorem mem_rlT_of_child {v c : Value} {e : PathElem} {r : LoanId}
           simp only [rlT]
           exact mem_rlTs.mpr ⟨c, List.mem_of_getElem? hc, hr⟩
       | _ => simp [Value.childAt] at hc
+  | variants _ _ _ vs =>
+      cases e with
+      | field k =>
+          simp only [Value.childAt] at hc
+          simp only [rlT]
+          exact mem_rlTs.mpr ⟨c, List.mem_of_getElem? hc, hr⟩
+      | _ => simp [Value.childAt] at hc
   | resLoan res =>
       obtain ⟨rfl, -⟩ := childAt_sole rfl hc
       simp [rlT, hr]
@@ -712,7 +742,7 @@ theorem mem_rlT_of_child {v c : Value} {e : PathElem} {r : LoanId}
 theorem rlT_cases {v : Value} {r : LoanId} (hr : r ∈ rlT v) :
     v.resLoanFlag = some (r, true) ∨ ∃ e c, v.childAt e = some c ∧ r ∈ rlT c := by
   cases v with
-  | tuple vs | adt _ _ _ _ _ vs =>
+  | tuple vs | adt _ _ _ _ _ vs | variants _ _ _ vs =>
       simp only [rlT] at hr
       obtain ⟨c, hc, hrc⟩ := mem_rlTs.mp hr
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hc
@@ -814,7 +844,7 @@ theorem rlT_nodup : ∀ (v : Value), LoanUniqueIn v → (rlT v).Nodup := by
       have ihc : ∀ {c : Value} {e : PathElem}, v.childAt e = some c → (rlT c).Nodup :=
         fun hc => ih _ (hsize ▸ Value.sizeOf_childAt hc) _ rfl (hu.child hc)
       cases v with
-      | tuple vs | adt _ _ _ _ _ vs =>
+      | tuple vs | adt _ _ _ _ _ vs | variants _ _ _ vs =>
           simp only [rlT]
           have hflat : rlTs vs = (vs.map rlT).flatten := by
             clear ih ihc hu hsize
@@ -913,7 +943,7 @@ theorem rlT_sole {v c : Value} (hs : v.soleChild = some c) (hr : v.resLoanId = n
           exact ⟨rfl, rfl⟩
   | resLoan => simp [Value.resLoanId] at hr
   | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr | tuple
-  | adt => simp [Value.soleChild] at hs
+  | adt | variants => simp [Value.soleChild] at hs
 
 /-- The variables of the target are variables of the source. -/
 def VarO (v v' : Value) : Prop :=
@@ -1196,6 +1226,21 @@ theorem Subtype.origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : B
       · simp only [rlT, Value.resFalseLoans] at hr ⊢
         exact rlO_fields hlen (fun k hk' _ => (hk k hk').2) r hr
   | adt hv hv' _ _ _ _ _ _ _ _ _ hlen _ _ ih =>
+      subst hv hv'
+      intro hvl
+      have hk : ∀ k (hk : k < _), _ := fun k hk => ih k hk (VmlLive.child hvl (E := .field k)
+        (by simp [Value.childAt, hk]))
+      refine ⟨varO_fields (fun _ => rfl) (fun e d h => ?_) (fun _ _ h => by cases h) hlen
+          (fun k hk' _ => (hk k hk').1), fun r hr => ?_⟩
+      · cases e with
+        | field k => exact ⟨k, rfl, h⟩
+        | _ => simp [Value.childAt] at h
+      · simp only [rlT, Value.resFalseLoans] at hr ⊢
+        exact rlO_fields hlen (fun k hk' _ => (hk k hk').2) r hr
+  | variants hv hv' _ _ _ _ _ _ _ _ _ _ _ _ _ hlen _ ih
+  | consVariants hv hv' _ _ _ _ hlen _ ih
+  | variantsCons hv hv' _ _ _ hlen _ ih
+  | variantsAdt hv hv' _ _ hlen _ _ _ _ _ _ _ ih =>
       subst hv hv'
       intro hvl
       have hk : ∀ k (hk : k < _), _ := fun k hk => ih k hk (VmlLive.child hvl (E := .field k)

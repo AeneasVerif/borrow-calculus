@@ -59,7 +59,8 @@ def Killed (D : DeclCtx) (Δ : TyVarCtx) (Γ₁ : LftCtx) (U σ : Ty) : Prop :=
 def AdtTie (D : DeclCtx) (Δ : TyVarCtx) (Γ₁ Γ₂ : LftCtx) (U σ : Ty) (T : String) : Prop :=
   ∃ (V : Ty) (Α' : LftSet), SubtypeTF D Δ Γ₁ Α' σ V ∧ V.WellFormed D Δ ∧
     V.Endable D Δ Γ₂ ∧ V.lifetimes ⊆ U.lifetimes ∧
-    ((∃ αs' τs', V = .adt T αs' τs') ∨ ∃ n τs' υs, V = .cons T n τs' υs)
+    ((∃ αs' τs', V = .adt T αs' τs') ∨ (∃ n τs' υs, V = .cons T n τs' υs) ∨
+      ∃ τs' V', V = .variants T τs' V')
 
 /-- **What `σ ≤ U` ties the children of `σ`'s head to**, by head. -/
 def NodeInv (D : DeclCtx) (Δ : TyVarCtx) (Γ₁ Γ₂ : LftCtx) (σ U : Ty) : Prop :=
@@ -354,7 +355,10 @@ theorem nodeInv {σ : Ty} :
         exact NodeInv.of_adt ⟨_, _, hh, hw, he, subset_rfl, .inl ⟨_, _, rfl⟩⟩
     | adtStruct _ h0 h1 =>
         subst h0 h1
-        exact NodeInv.of_adt ⟨_, _, hh, hw, he, subset_rfl, .inr ⟨_, _, _, rfl⟩⟩
+        exact NodeInv.of_adt ⟨_, _, hh, hw, he, subset_rfl, .inr (.inl ⟨_, _, _, rfl⟩)⟩
+    | adtVariants h0 h1 =>
+        subst h0 h1
+        exact NodeInv.of_adt ⟨_, _, hh, hw, he, subset_rfl, .inr (.inr ⟨_, _, rfl⟩)⟩
     | bot h0 h1 hf _ _ =>
         subst h0 h1
         exact NodeInv.killed ⟨⟨_, _, hf⟩, .inl (.inl ⟨_, rfl⟩)⟩
@@ -386,7 +390,9 @@ theorem nodeInv {σ : Ty} :
           lifetimes_resBorrow_mutBorrow (.inr (.inr (.inr (.inr ⟨_, _, _, _, rfl⟩))))
     | literalValue h0 _ | symbolicElim h0 _ | symbolicSubtype h0 _ _ | symbolicLeft h0 _
     | mutBorrow h0 _ _ _ _ _ | shrBorrow h0 _ _ _ | box h0 _ _ | tuple h0 _ _ _
-    | cons h0 _ _ _ _ _ _ | consAdt _ h0 _ _ _ _ _ _ _ _ _ _ _ | fnPtr h0 _ _ =>
+    | cons h0 _ _ _ _ _ _ | consAdt _ h0 _ _ _ _ _ _ _ _ _ _ _ | fnPtr h0 _ _
+    | variants h0 _ | consVariants h0 _ | variantsAdt h0 _ | variantsStruct h0 _
+    | variantsCons h0 _ =>
         subst h0
         exact ⟨nofun, nofun, nofun, nofun, nofun, nofun⟩
 termination_by U => loanDepth U
@@ -413,7 +419,8 @@ decreasing_by
 def HeadInv (D : DeclCtx) (Δ : TyVarCtx) (Γ₁ Γ₂ : LftCtx) (σ U : Ty) : Prop :=
   (∃ Α inside, Forgettable D Δ Γ₁ Α inside σ) ∨
     ∃ Α' V, SubtypeTF D Δ Γ₁ Α' σ V ∧ V.WellFormed D Δ ∧ V.Endable D Δ Γ₂ ∧
-      V.lifetimes ⊆ U.lifetimes ∧ (V.StructHead ∨ ∃ T αs τs, V = .adt T αs τs)
+      V.lifetimes ⊆ U.lifetimes ∧
+      (V.StructHead ∨ (∃ T αs τs, V = .adt T αs τs) ∨ ∃ T τs W, V = .variants T τs W)
 
 theorem HeadInv.mono {σ U U' : Ty} (h : HeadInv D Δ Γ₁ Γ₂ σ U)
     (hs : U.lifetimes ⊆ U'.lifetimes) : HeadInv D Δ Γ₁ Γ₂ σ U' := by
@@ -449,7 +456,10 @@ theorem headInv {σ : Ty} (hσ : σ.StructHead) :
         exact .inr ⟨Α, _, hh, hw, he, subset_rfl, .inl trivial⟩
     | consAdt _ h0 h1 =>
         subst h0 h1
-        exact .inr ⟨Α, _, hh, hw, he, subset_rfl, .inr ⟨_, _, _, rfl⟩⟩
+        exact .inr ⟨Α, _, hh, hw, he, subset_rfl, .inr (.inl ⟨_, _, _, rfl⟩)⟩
+    | consVariants h0 h1 =>
+        subst h0 h1
+        exact .inr ⟨Α, _, hh, hw, he, subset_rfl, .inr (.inr ⟨_, _, _, rfl⟩)⟩
     | bot h0 h1 hf _ _ =>
         subst h0 h1
         exact .inl ⟨_, _, hf⟩
@@ -481,7 +491,9 @@ theorem headInv {σ : Ty} (hσ : σ.StructHead) :
     | resLoan h0 _ _ _ _ _ _ _ | resBorrow h0 _ _ _ _ _ _ | resLoanLeft h0 _ _ _ _ _ _ _
     | resBorrowLeft h0 _ _ | shrLoanSubsumed h0 _ _ _ _ | mutLoanDeadLeft h0 _ _ _
     | shrLoanDeadLeft h0 _ _ _ | adt h0 _ _ _ _ _ _ _ _ _ | adtStruct _ h0 _ _ _ _ _ _ _ _ _ _ _ _
-    | adtStructAdt _ h0 _ _ _ _ _ _ _ _ _ _ _ | fnPtr h0 _ _ =>
+    | adtStructAdt _ h0 _ _ _ _ _ _ _ _ _ _ _ | fnPtr h0 _ _
+    | variants h0 _ | variantsAdt h0 _ | adtVariants h0 _ | variantsStruct h0 _
+    | variantsCons h0 _ =>
         subst h0
         exact absurd hσ id
 termination_by U => loanDepth U

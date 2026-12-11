@@ -91,6 +91,15 @@ theorem Value.LoanSpineAlong.write_m574B {act : Bool} {v x v' : Value} {P : Path
           have hlt : f < υs.length := (List.getElem?_eq_some_iff.mp hf).1
           exact ⟨υ', by simp [List.getElem?_set_self hlt], ih hcs⟩
       | false => simp [Value.LoanSpineAlong] at h
+  | @fieldVariants v₀ v_n out υ_f υ' T n τs υs V f projs Pi hv hf hP hout _ ih =>
+      subst hv hP hout
+      intro h
+      simp only [Value.LoanSpineAlong] at h ⊢
+      obtain ⟨c, hc, hcs⟩ := h
+      rw [hf] at hc
+      cases hc
+      have hlt : f < υs.length := (List.getElem?_eq_some_iff.mp hf).1
+      exact ⟨υ', by simp [List.getElem?_set_self hlt], ih hcs⟩
 
 /-- **A VGE keeps the activated reserved loans and does not raise the folded ADT nodes** (round
     m574B): every constructor is a congruence or keeps its content verbatim; an in-place unfold
@@ -117,6 +126,12 @@ theorem Value.VGE_m123D.arlFold_m574B {Γ : BC.LftCtx} {A : BC.LftSet} {v v' : V
       | none => exact ⟨rfl, le_refl _⟩
       | some w => exact ⟨rfl, le_refl _⟩
   | @tuple A vs vs' hlen _ ih =>
+      simp only [Value.arlCount_m282B, Value.foldCount_m533B]
+      exact ⟨Values.fold_eq_m123D Values.arlCount_m282B Value.arlCount_m282B (· + ·)
+          (fun _ _ => by simp [Values.arlCount_m282B]) vs vs' hlen fun i hi _ => (ih i hi).1,
+        Values.sum_le_m123D Values.foldCount_m533B Value.foldCount_m533B
+          (fun _ _ => by simp [Values.foldCount_m533B]) vs vs' hlen fun i hi _ => (ih i hi).2⟩
+  | @variants A T n τs vs vs' V V' hlen _ _ _ _ ih =>
       simp only [Value.arlCount_m282B, Value.foldCount_m533B]
       exact ⟨Values.fold_eq_m123D Values.arlCount_m282B Value.arlCount_m282B (· + ·)
           (fun _ _ => by simp [Values.arlCount_m282B]) vs vs' hlen fun i hi _ => (ih i hi).1,

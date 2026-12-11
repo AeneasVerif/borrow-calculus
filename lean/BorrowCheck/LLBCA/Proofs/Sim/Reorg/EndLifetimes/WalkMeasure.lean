@@ -28,7 +28,7 @@ def Value.rlTrueCount : Value → Nat
   | .shrLoan _ _ _ v | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v
   | .cyclicResLoan _ _ _ _ _ _ _ v | .box v | .bot (some v) _
   | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) => v.rlTrueCount
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.rlTrueCount vs
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => Values.rlTrueCount vs
   | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan .. | .shrBorrow ..
   | .deadShrBorrow _ _ _ none | .resBorrow .. | .cyclicResBorrow .. | .bot none _
   | .fnPtr .. => 0
@@ -206,6 +206,17 @@ theorem Write.rlTrueCount_add {v nv v' : Value} {P : PathElems} (hw : Write v P 
       have hs := Values.rlTrueCount_set (x := υ') hf
       simp only [Value.rlTrueCount]
       omega
+  | @fieldVariants v₀ v_n out₀ υ_f υ' T n τs υs V f projs Pi hv hf hP hout _ ih =>
+      intro old hr
+      subst hv hP hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt] at hc
+      rw [hf] at hc
+      cases hc
+      have := ih hrc
+      have hs := Values.rlTrueCount_set (x := υ') hf
+      simp only [Value.rlTrueCount]
+      omega
   | ifThenElse hv hP hout _ ih =>
       intro old hr
       subst hv hP hout
@@ -355,7 +366,7 @@ def Value.foldCount_m533B : Value → Nat
   | .activatedResLoan _ _ _ _ _ v
   | .cyclicResLoan _ _ _ _ _ _ _ v | .box v | .bot (some v) _
   | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) => v.foldCount_m533B
-  | .tuple vs => Values.foldCount_m533B vs
+  | .tuple vs | .variants _ _ _ vs _ => Values.foldCount_m533B vs
   | .adt _ _ cons _ _ vs _ _ _ => Values.foldCount_m533B vs + (if cons = true then 0 else 1)
   | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan .. | .shrBorrow ..
   | .deadShrBorrow _ _ _ none | .resBorrow .. | .cyclicResBorrow .. | .bot none _
@@ -420,6 +431,17 @@ theorem Write.foldCount_add_m533B {v nv v' : Value} {P : PathElems} (hw : Write 
       simp only [Value.foldCount_m533B]
       omega
   | @fieldAdt v₀ v_n out₀ υ_f υ' T n cons αs? τs υs ηs ζ φ f projs Pi hv hf hP hout _ ih =>
+      intro old hr
+      subst hv hP hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt] at hc
+      rw [hf] at hc
+      cases hc
+      have := ih hrc
+      have hs := Values.foldCount_set_m533B (x := υ') hf
+      simp only [Value.foldCount_m533B]
+      omega
+  | @fieldVariants v₀ v_n out₀ υ_f υ' T n τs υs V f projs Pi hv hf hP hout _ ih =>
       intro old hr
       subst hv hP hout
       obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr

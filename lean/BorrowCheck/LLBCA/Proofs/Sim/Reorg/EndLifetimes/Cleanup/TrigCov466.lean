@@ -122,6 +122,7 @@ theorem Value.revealableChildAt_pin_m466B {v c : Value} {e : PathElem}
     next => exact h
     next => exact h
     next => exact h
+    next => exact h
     next => cases h
 
 /-- A revealable path is a pin path. -/

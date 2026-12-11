@@ -69,6 +69,10 @@ theorem LoanCongrFP.normIdxOK {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ Θ : LftCtx} 
   | ite1 _ _ ih =>
       intro hs hA
       exact ih (fun P₁ P₂ β t₂ hP hr => hs (.field 1 :: P₁) P₂ β t₂ (by simp [hP]) (.ite1 hr)) hA
+  | variants _ _ _ hl' _ hk' _ _ ih =>
+      intro hs hA
+      exact ih (fun P₁ P₂ β t₂ hP hr => hs (.field _ :: .field _ :: P₁) P₂ β t₂ (by simp [hP])
+        (.variants hl' hk' hr)) hA
   | @shrLoan _ _ _ β _ _ _ _ P _ _ ih =>
       intro hs hA
       refine ih (fun P₁ P₂ β' t₂ hP hr => hs (.loan :: P₁) P₂ β' t₂ (by simp [hP]) (.shrLoan hr))
@@ -148,7 +152,7 @@ theorem Value.normReadyAlong_of_normOK_loan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   have hrep := hsQ.write_toBC hrc' hwP
   simp only [Value.toBC] at hσQ hrep
   have hΘ := (BC.CtxBelow.refl Γh).kill ζ
-  rcases BC.SubtypeTF.loanPath_inv_FP hσQ hwfσ (hold.toTransFree hD hwfσ) hτQ with
+  rcases BC.SubtypeTF.loanPath_inv_FP hD hσQ hwfσ (hold.toTransFree hD hwfσ) hτQ with
     ⟨Α', hc⟩ | h1s
   · have hwfu := hσQ.wellFormed hwfσ
     rcases BC.SubtypeTF.mutBorrow_none_of_normOK hc.leaf hΘ hb

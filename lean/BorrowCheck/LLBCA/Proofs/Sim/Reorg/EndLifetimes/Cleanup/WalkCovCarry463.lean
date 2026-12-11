@@ -61,6 +61,12 @@ theorem Value.FoldedSpineAlong.pinAlong_m463B : ∀ (P : PathElems) {v : Value},
               obtain ⟨c, hc, hcP⟩ := h
               exact ⟨c, hc, Value.FoldedSpineAlong.pinAlong_m463B P hcP⟩
           | _ => exact h.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨c, hc, hcP⟩ := h
+              exact ⟨c, hc, Value.FoldedSpineAlong.pinAlong_m463B P hcP⟩
+          | _ => exact h.elim
       | fakeMutLoan _ w =>
           cases e with
           | loan => exact ⟨w, rfl, Value.FoldedSpineAlong.pinAlong_m463B P h⟩

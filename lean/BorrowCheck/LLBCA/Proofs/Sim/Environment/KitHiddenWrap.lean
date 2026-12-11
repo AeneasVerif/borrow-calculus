@@ -21,14 +21,14 @@ correspond to the old ones: a position not extending `π` is kept, and `π ++ lo
   `…_ext_fwd`): a mutable borrow above the wrap keeps its BC view (`Write.toBC_congr`); the only
   header the wrap could lose is a folded one whose fold is strictly above `π` and whose field path
   reaches below the wrap (a field path read by `BC.Ty.StructAt` never crosses a loan,
-  `BC.Ty.StructAt.loan_not_mem`); it does not exist when every fold above `π` is separated from
+  `BC.Ty.StructAt.loan_not_mem_khw`); it does not exist when every fold above `π` is separated from
   `π` by a loan (`…_ext_fwd`, `hsep`). Such folds exist on reachable states (an existential-free
   fold seen through a shared borrow typed by Subtype-Adt-Struct).
 * `Env.SimKitB.hiddenWrapPush` (`Rvalue/HiddenWrapLost.lean`) assembles the conjuncts
   `Env.SimKitB` of the step. -/
 
 /-- A BC field path read by `StructAt` crosses no loan. -/
-theorem _root_.BorrowCheck.BC.Ty.StructAt.loan_not_mem {τ u : BC.Ty} {R : BC.PathElems}
+theorem _root_.BorrowCheck.BC.Ty.StructAt.loan_not_mem_khw {τ u : BC.Ty} {R : BC.PathElems}
     (h : BC.Ty.StructAt τ R u) : PathElem.loan ∉ R.toLLBCA := by
   induction h with
   | nil => simp [BC.PathElems.toLLBCA]
@@ -263,7 +263,7 @@ theorem Value.HeaderAt.hiddenWrap_ext_back {D : BC.DeclCtx}
         | cons e c'' =>
             simp only [List.cons_append, List.cons.injEq] at hrest
             obtain ⟨-, hR⟩ := hrest
-            exact absurd (show PathElem.loan ∈ R.toLLBCA by rw [hR]; simp) hst.loan_not_mem
+            exact absurd (show PathElem.loan ∈ R.toLLBCA by rw [hR]; simp) hst.loan_not_mem_khw
 
 /-- Headers of the source below the wrap position are headers below the new loan, when every
     unanchored fold above the wrap position is separated from it by a loan (`hsep`). -/
@@ -310,7 +310,7 @@ theorem Value.HeaderAt.hiddenWrap_ext_fwd {D : BC.DeclCtx}
             obtain ⟨rfl, hR⟩ := hrest
             rcases hsep Q_f k c'' _ _ _ _ _ _ _ hQ hrf with hl | hl
             · exact absurd (show PathElem.loan ∈ R.toLLBCA by rw [hR]; exact List.mem_append_left _ hl)
-                hst.loan_not_mem
+                hst.loan_not_mem_khw
             · exact absurd (show PathElem.cycle ∈ R.toLLBCA by rw [hR]; exact List.mem_append_left _ hl)
                 (BC.PathElems.cycle_not_mem_toLLBCA R)
 

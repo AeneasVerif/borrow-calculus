@@ -250,7 +250,7 @@ theorem Env.OuterRevealedCovered.awc_m419I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
 /-- **ActC is a `Reorg-Subtype`** (the proof of `Env.ExitWrapDRStepAct.reorg`, verbatim: it never
     read the hard-free conjunct). -/
 theorem Env.ExitWrapDRStepActC_m419I.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    {Ω Ω' : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
     (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
     (h : Env.ExitWrapDRStepActC_m419I D Δ Γ Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
@@ -309,8 +309,10 @@ theorem Env.ExitWrapDRStepActC_m419I.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs' halOut hwfOut hmbOut hsbOut
     (hwAll.acKept hrAll hbotA hdw.1.acKept)
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive hvv),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs', Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩
@@ -329,7 +331,7 @@ theorem Env.PostWalkStepAWc_m419I.carry {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω'
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ :=
-    h.1.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
+    h.1.reorg hwf hinv.hiddenWf hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨hstep, π, n₀, d₀, hrπ, hwπ, hdw₀, -, hnvπ, hcurπ, hXπ, -⟩ := h
   have hfks' := hfks.deadWrapX_m419I hdw₀ hrπ hwπ hnvπ hcurπ hXπ hh ha
   obtain ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, d, hget, hQ, hrK, hwK, hs, hc, -, hP,
@@ -630,16 +632,28 @@ theorem Env.FksV2RRest_m140D.toOuter_m332A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
   unfold Env.OutsideCurFrame at hout
   omega
 
+/-- The named bindings of a simulated environment have their sets of variants guarded
+    (merge m637: from their well-formedness, `Value.WellFormed.variants_lt_length_ksb`). -/
+theorem Env.SimInvariantCore.variantsGuarded_m637 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (hinv : Env.SimInvariantCore D Δ Γ Ω) :
+    ∀ x root, (BC.Binder.named x, root) ∈ Ω.bindings → root.VariantsGuarded_m637 := by
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  intro x root hm Q T n τs vs V hq
+  exact ((hwf.bindingsWf _ hm).read_at hq hwf.declsWf).variants_lt_length_ksb
+
 /-- **The rest of (R) from the new `Done` clause and the narrowed rest** (m323I, kernel-checked in
     scratch there, ported): a current-frame subject of the rest is ARB-direct
     (`Env.fksV2RRest_shape_m140D`). -/
 theorem Env.FksV2RRest_m140D.of_arbCur_outer_m323I {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (ha : Env.FksV2RArbCur_m323I D Δ Γ Ω)
-    (ho : Env.FksV2RRestOuter_m323I D Δ Γ Ω) : Env.FksV2RRest_m140D D Δ Γ Ω := by
+    (ho : Env.FksV2RRestOuter_m323I D Δ Γ Ω)
+    (hg : ∀ x root, (BC.Binder.named x, root) ∈ Ω.bindings → root.VariantsGuarded_m637) :
+    Env.FksV2RRest_m140D D Δ Γ Ω := by
   intro π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hα hch hrev hin hnw
   by_cases hout : Ω.OutsideCurFrame π_b
   · exact ho π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hα hch hrev hin hout
-  · rcases Env.fksV2RRest_shape_m140D hrev hnv hch hnw with h | ⟨ho', -⟩
+  · rcases Env.fksV2RRest_shape_m140D hrev hnv hch hnw hg with h | ⟨ho', -⟩
     · refine ha π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hα hch ?_ h
       unfold Env.OutsideCurFrame at hout
       omega
@@ -649,9 +663,10 @@ theorem Env.FksV2RRest_m140D.of_arbCur_outer_m323I {Δ : TyVarCtx}
     ported). -/
 theorem Env.WrapDone.of_RWA_m323I {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hd : Env.WrapDoneRW_m140D D Δ Γ Ω) (ha : Env.FksV2RArbCur_m323I D Δ Γ Ω)
-    (ho : Env.FksV2RRestOuter_m323I D Δ Γ Ω) (hO : Env.FksV2O_m140D D Δ Γ Ω) :
+    (ho : Env.FksV2RRestOuter_m323I D Δ Γ Ω) (hO : Env.FksV2O_m140D D Δ Γ Ω)
+    (hg : ∀ x root, (BC.Binder.named x, root) ∈ Ω.bindings → root.VariantsGuarded_m637) :
     Env.WrapDone D Δ Γ Ω :=
-  Env.WrapDone.of_RW_m140D hd (Env.FksV2RRest_m140D.of_arbCur_outer_m323I ha ho) hO
+  Env.WrapDone.of_RW_m140D hd (Env.FksV2RRest_m140D.of_arbCur_outer_m323I ha ho hg) hO
 
 /-! ### The proved routes of the progress at a failing ARB-direct subject -/
 

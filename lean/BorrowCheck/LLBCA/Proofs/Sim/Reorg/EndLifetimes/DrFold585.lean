@@ -58,6 +58,7 @@ theorem Ty.ReplX_m571A.append_m585 {σ n n' u w σ' : Ty} {P Q : PathElems}
   | resCur _ ih => exact .resCur (ih h')
   | resFut _ ih => exact .resFut (ih h')
   | resCurL _ ih => exact .resCurL (ih h')
+  | variants hl hget _ ih => exact .variants hl hget (ih h')
 
 /-- An extended path reads at most one node. -/
 theorem Ty.AtX_m571A.det_m585 {σ u : Ty} {P : PathElems} (h : Ty.AtX_m571A σ P u) :
@@ -87,6 +88,15 @@ theorem Ty.AtX_m571A.det_m585 {σ u : Ty} {P : PathElems} (h : Ty.AtX_m571A σ P
   | resCur _ ih => intro u' h'; cases h' with | resCur h' => exact ih h'
   | resFut _ ih => intro u' h'; cases h' with | resFut h' => exact ih h'
   | resCurL _ ih => intro u' h'; cases h' with | resCurL h' => exact ih h'
+  | variants hl hget _ ih =>
+      intro u' h'
+      cases h' with
+      | variants hl' hget' h' =>
+          rw [hl] at hl'
+          cases hl'
+          rw [hget] at hget'
+          cases hget'
+          exact ih h'
 
 /-- The target of an extended congruent decomposition reads its leaf. -/
 theorem CongrX_m571A.readT_m585 {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α Α' : LftSet}
@@ -105,6 +115,7 @@ theorem CongrX_m571A.readT_m585 {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α 
   | resCur _ _ _ _ _ ih => exact .resCur ih
   | resFut _ _ _ _ _ _ ih => exact .resFut ih
   | resCurL _ _ _ _ _ _ ih => exact .resCurL ih
+  | variants _ _ _ hl' _ hk' _ _ ih => exact .variants hl' hk' ih
 
 /-- The source of an extended congruent decomposition reads its leaf. -/
 theorem CongrX_m571A.readS_m585 {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α Α' : LftSet}
@@ -123,6 +134,7 @@ theorem CongrX_m571A.readS_m585 {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α 
   | resCur _ _ _ _ _ ih => exact .resCur ih
   | resFut _ _ _ _ _ _ ih => exact .resFut ih
   | resCurL _ _ _ _ _ _ ih => exact .resCurL ih
+  | variants _ _ hl _ hk _ _ _ ih => exact .variants hl hk ih
 
 /-! ### The fold hop -/
 
@@ -493,18 +505,20 @@ theorem write_toBC {v : Value} {P : PathElems} {P' : BC.PathElems}
           exact .resCurL (ih hcr hin)
       | _ => simp_all
 
-/-- A loan spine is a path through live reservations. -/
+/-- A loan spine of a value whose sets of variants are guarded is a path through live
+    reservations. -/
 theorem ofLoanSpine : ∀ (m : Nat) {v : Value} {P : PathElems}, P.length < m →
-    v.LoanSpineAlong false P → ∃ P', v.SLPathRX_m585 P P'
-  | 0, _, _, hlen, _ => absurd hlen (Nat.not_lt_zero _)
-  | m + 1, v, P, hlen, h => by
-      rcases Value.LoanSpineAlong.splitRes_m515I P v h with ⟨P', hP⟩ |
+    v.LoanSpineAlong false P → v.VariantsGuarded_m637 → ∃ P', v.SLPathRX_m585 P P'
+  | 0, _, _, hlen, _, _ => absurd hlen (Nat.not_lt_zero _)
+  | m + 1, v, P, hlen, h, hg => by
+      rcases Value.LoanSpineAlong.splitRes_m515I P v h hg with ⟨P', hP⟩ |
         ⟨R₁, R₂, R₁', ℓ, a₀, a, σ_p, w, vis, b₀, b, σ_f, σs, rfl, hR₁, hrl, hR₂⟩
       · exact ⟨P', .fp hP⟩
       · have hlen' : R₂.length < m := by
           simp only [List.length_append, List.length_cons] at hlen
           omega
-        obtain ⟨R₂', h₂⟩ := ofLoanSpine m hlen' hR₂
+        obtain ⟨R₂', h₂⟩ := ofLoanSpine m hlen' hR₂ fun Q T n τs vs V hr =>
+          hg (R₁ ++ .loan :: Q) T n τs vs V (Read.throughRes_m515I hrl hr)
         exact ⟨_, .rl hR₁ hrl h₂⟩
 
 end Value.SLPathRX_m585
@@ -827,6 +841,20 @@ inductive CongrP_m595A (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       CongrP_m595A D Δ Γ Α (.mutBorrow (LftVar.ofOpt β) τ_f τ_p) τ (.deref :: Ps) Pt u t Α' →
       CongrP_m595A D Δ Γ Α (.resBorrow (LftVar.ofOpt α) τ_p (LftVar.ofOpt β) τ_f) τ (.loan :: Ps) Pt
         u t Α'
+  /-- Merge m639: Subtype-Variants at a field of a present variant (`CongrX_m571A.variants`, the
+      same field on both sides; the two-sided rebuild recorded). -/
+  | variants {Α Α' : LftSet} {T : String} {τs τs' : List Ty} {V V' : List (Option (List Ty))}
+      {n : Nat} {υs υs' : List Ty} {k : Nat} {σ τ u t : Ty} {Ps Pt : PathElems} :
+      (Ty.variants T τs V).WellFormed D Δ →
+      SubtypeTF D Δ Γ Α (.variants T τs V) (.variants T τs' V') →
+      Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+      υs[k]? = some σ → υs'[k]? = some τ →
+      (∀ σ' τ', SubtypeTF D Δ Γ Α σ' τ' →
+        SubtypeTF D Δ Γ Α (.variants T τs (V.set n (some (υs.set k σ'))))
+          (.variants T τs' (V'.set n (some (υs'.set k τ'))))) →
+      CongrP_m595A D Δ Γ Α σ τ Ps Pt u t Α' →
+      CongrP_m595A D Δ Γ Α (.variants T τs V) (.variants T τs' V') (.field n :: .field k :: Ps)
+        (.field n :: .field k :: Pt) u t Α'
 
 namespace CongrP_m595A
 
@@ -839,7 +867,8 @@ theorem leaf {Α Α' : LftSet} {σ τ u t : Ty} {Ps Pt : PathElems}
   | box _ ih | mutBorrow _ _ _ _ ih | tuple _ _ _ _ _ ih | cons _ _ _ _ _ _ _ _ ih
   | mutLoan _ _ ih | shrLoan _ _ ih | ite0 _ _ ih | ite1 _ _ ih | resCur _ _ _ _ _ ih
   | resFut _ _ _ _ _ _ ih | resCurL _ _ _ _ _ _ ih | mutLoanDL _ _ ih | shrLoanDL _ _ ih
-  | shrLoanSub _ _ _ ih | mutLoanR _ ih | shrLoanR _ ih | resBorrowR _ _ ih | resBorrowL _ _ ih =>
+  | shrLoanSub _ _ _ ih | mutLoanR _ ih | shrLoanR _ ih | resBorrowR _ _ ih | resBorrowL _ _ ih
+  | variants _ _ _ _ _ _ _ _ ih =>
       exact ih
 
 theorem readS {Α Α' : LftSet} {σ τ u t : Ty} {Ps Pt : PathElems}
@@ -864,6 +893,7 @@ theorem readS {Α Α' : LftSet} {σ τ u t : Ty} {Ps Pt : PathElems}
   | resBorrowL _ _ ih =>
       cases ih with
       | mutBorrow h => exact .resCur h
+  | variants _ _ hl _ hk _ _ _ ih => exact .variants hl hk ih
 
 theorem readT {Α Α' : LftSet} {σ τ u t : Ty} {Ps Pt : PathElems}
     (h : CongrP_m595A D Δ Γ Α σ τ Ps Pt u t Α') : Ty.AtX_m571A τ Pt t := by
@@ -886,6 +916,7 @@ theorem readT {Α Α' : LftSet} {σ τ u t : Ty} {Ps Pt : PathElems}
   | resBorrowR _ _ ih =>
       cases ih with
       | mutBorrow h => exact .resCur h
+  | variants _ _ _ hl' _ hk' _ _ ih => exact .variants hl' hk' ih
 
 /-- The extended single-path decomposition is a two-path one. -/
 theorem ofX {Α Α' : LftSet} {σ τ u t : Ty} {P : PathElems}
@@ -904,6 +935,7 @@ theorem ofX {Α Α' : LftSet} {σ τ u t : Ty} {P : PathElems}
   | resCur hle hge hf hwf _ ih => exact .resCur hle hge hf hwf ih
   | resFut hge hle hp hc hwf _ ih => exact .resFut hge hle hp hc hwf ih
   | resCurL hge hle hp hf hwf _ ih => exact .resCurL hge hle hp hf hwf ih
+  | variants hw hs hl hl' hk hk' hreb _ ih => exact .variants hw hs hl hl' hk hk' hreb ih
 
 /-- **The two-sided rebuild of a two-path congruent decomposition** (peels and activation
     conversions included). -/
@@ -1066,6 +1098,21 @@ theorem replace2 {Α Α' : LftSet} {σ τ u t : Ty} {Ps Pt : PathElems}
       | @resCur _ _ _ τ_p' _ _ _ _ hr' =>
           exact .resBorrowLeft (α := α) (β := β) (τ_p := τ_p') (τ_f := τ_f) (by simp only [LftVar.monadLift_eq_ofOpt]) hd
             (by simpa only [LftVar.monadLift_eq_ofOpt] using ih ht (.mutBorrow hr') hw)
+  | variants _ _ hl hl' hk hk' hreb _ ih =>
+      intro w' τ' ht w σ' hr hw
+      cases ht with
+      | variants hg' hgk' ht' =>
+          rw [hl'] at hg'
+          cases hg'
+          rw [hk'] at hgk'
+          cases hgk'
+          cases hr with
+          | variants hg hgk hr' =>
+              rw [hl] at hg
+              cases hg
+              rw [hk] at hgk
+              cases hgk
+              exact hreb _ _ (ih ht' hr' hw)
 
 end CongrP_m595A
 
@@ -1122,6 +1169,16 @@ theorem Ty.AtX_m571A.replSelf_m595A {σ u : Ty} {P : PathElems} (h : Ty.AtX_m571
   | resCur _ ih => exact .resCur ih
   | resFut _ ih => exact .resFut ih
   | resCurL _ ih => exact .resCurL ih
+  | @variants T τs V n υs k υ u P hl hget _ ih =>
+      have hVn : V[n]? = some (some υs) := by
+        unfold Variants.lookup at hl
+        cases hv : V[n]? with
+        | none => rw [hv] at hl; cases hl
+        | some x => rw [hv] at hl; cases x with
+          | none => cases hl
+          | some ws => cases hl; rfl
+      have h' := Ty.ReplX_m571A.variants (T := T) (τs := τs) hl hget ih
+      rwa [listSetSelf_m595A hget, listSetSelf_m595A hVn] at h'
 
 namespace Ty.AtLs_m595A
 
@@ -1416,6 +1473,68 @@ end CongrLs_m595A
 
 /-! ### Call parameters (E-CALL): the `fnptr`-mode side -/
 
+/-- Proof-only (merge m639): **a well-formed set of variants is below itself, in any core mode, with
+    a field of a present variant replaced by a supertype** (Subtype-Variants; the declaration facts
+    from the well-formedness of the set). -/
+theorem SubtypeM.variants_setTgt_m585V {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {m : SubtypeMode} {T : String} {τs : List Ty} {V : List (Option (List Ty))} {n k : Nat}
+    {υs : List Ty} {υ' : Ty} (hwf : (Ty.variants T τs V).WellFormed D Δ)
+    (hl : Variants.lookup V n = some υs) (hk : k < υs.length) (h : SubtypeM D Δ Γ Α m υs[k] υ') :
+    SubtypeM D Δ Γ Α m (.variants T τs V) (.variants T τs (V.set n (some (υs.set k υ')))) := by
+  have hnV : n < V.length := Variants.lt_length_of_lookup hl
+  obtain ⟨-, ⟨T_d, hd, hτlen, hVlen, -, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hwf.toL
+  have hnone : ∀ i, Variants.lookup V i ≠ none →
+      Variants.lookup (V.set n (some (υs.set k υ'))) i ≠ none := by
+    intro i hi
+    by_cases hin : i = n
+    · subst hin
+      rw [Variants.lookup_set_self hnV]
+      exact Option.some_ne_none _
+    · rw [Variants.lookup_set_ne hin]
+      exact hi
+  have hlen : ∀ i ws ws', Variants.lookup V i = some ws ∧
+      Variants.lookup (V.set n (some (υs.set k υ'))) i = some ws' → ws.length = ws'.length := by
+    rintro i ws ws' ⟨h1, h2⟩
+    by_cases hin : i = n
+    · subst hin
+      rw [hl, Option.some.injEq] at h1
+      rw [Variants.lookup_set_self hnV, Option.some.injEq] at h2
+      subst h1 h2
+      simp
+    · rw [Variants.lookup_set_ne hin, h1, Option.some.injEq] at h2
+      subst h2
+      rfl
+  have hall : ∀ i ws ws', Variants.lookup V i = some ws ∧
+      Variants.lookup (V.set n (some (υs.set k υ'))) i = some ws' →
+        ∀ j (hj : j < ws.length) (hj' : j < ws'.length), SubtypeM D Δ Γ Α m ws[j] ws'[j] := by
+    rintro i ws ws' ⟨h1, h2⟩ j hj hj'
+    by_cases hin : i = n
+    · subst hin
+      rw [hl, Option.some.injEq] at h1
+      rw [Variants.lookup_set_self hnV, Option.some.injEq] at h2
+      subst h1 h2
+      by_cases hjk : j = k
+      · subst hjk
+        simp only [List.getElem_set_self]
+        exact h
+      · simp only [List.getElem_set_ne (Ne.symm hjk)]
+        exact .refl
+    · rw [Variants.lookup_set_ne hin, h1, Option.some.injEq] at h2
+      subst h2
+      exact .refl
+  have hvac : ∀ i ws', ¬ (Variants.lookup V i = none ∧
+      Variants.lookup (V.set n (some (υs.set k υ'))) i = some ws') := by
+    rintro i ws' ⟨h1, h2⟩
+    by_cases hin : i = n
+    · subst hin
+      rw [hl] at h1
+      cases h1
+    · rw [Variants.lookup_set_ne hin, h1] at h2
+      cases h2
+  exact .variants rfl rfl hd rfl hτlen.symm (fun _ _ => .refl) (by simp)
+    (by rw [List.length_set]; exact hVlen.symm) hnone hlen hall rfl
+    (fun i ws' hi => absurd hi (hvac i ws')) (fun i ws' hi => absurd hi (hvac i ws'))
+
 /-- **A one-node replacement whose node step holds at every index in a mode `m` is a supertype at
     every index in `m`** (core `SubtypeM`; the congruence rules used carry no mode guard, so `m` may
     be `fnptr` — the mode of a `Call` parameter). -/
@@ -1505,6 +1624,11 @@ theorem Ty.ReplX_m571A.subAnyM_m595A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         (τ_f := τ_f) (τ'_f := τ_f)
         (by simp only [LftVar.monadLift_eq_ofOpt]) (by simp only [LftVar.monadLift_eq_ofOpt])
         .refl .refl .refl (ih hc hu _) .refl
+  | variants hl hget _ ih =>
+      intro hσ hu Α
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hget
+      exact SubtypeM.variants_setTgt_m585V hσ hl hk
+        (ih ((Ty.WellFormed.variants_inv hσ).2 _ _ hl _ hk) hu Α)
 
 /-- Every hop of the list enters a covariant argument (call parameters allowed). -/
 def CovHsV_m595A (D : DeclCtx) (hs : Hops_m595A) : Prop :=

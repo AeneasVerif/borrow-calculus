@@ -148,6 +148,12 @@ private theorem bc_frozen_valid_core :
       simp only [BC.Ty.ClosedIn, BC.Tys.LC_iff] at hlc
       exact BC.Ty.ValidLifetimes_cons.mpr (fun v hv => ihv v hv (hlc.2 v hv) (h v hv))
   | bot τ ih => intro Γ hlc h; exact BC.Ty.ValidLifetimes_bot.mpr trivial
+  | variants T τs V iht ihV =>
+      intro Γ hlc h
+      simp only [BCValueAllFrozenDeep] at h
+      simp only [BC.Ty.ClosedIn, BC.Tys.LC_iff, BC.Variants.LC_iff] at hlc
+      exact BC.Ty.ValidLifetimes_variants.mpr
+        (fun υs hυs υ hυ => ihV υs hυs υ hυ (hlc.2 υs hυs υ hυ) (h υs hυs υ hυ))
 
 theorem bc_frozen_valid {Γ : BC.LftCtx} {τ : BC.Ty}
     (hlc : τ.Closed) (h : BCValueAllFrozenDeep Γ τ) : τ.ValidLifetimes Γ.frozenOnly :=
@@ -284,6 +290,11 @@ private theorem bc_frozen_intersection_core :
       have hv := BC.Ty.ValidLifetimes_cons.mp hv
       exact fun v hv' => ihv v hv' (hf v hv') (hv v hv')
   | bot τ ih => intro Γ₀ Γ hf hv; simp only [BCValueAllFrozenDeep]
+  | variants T τs V iht ihV =>
+      intro Γ₀ Γ hf hv
+      simp only [BCValueAllFrozenDeep] at hf ⊢
+      have hv := BC.Ty.ValidLifetimes_variants.mp hv
+      exact fun υs hυs υ hυ => ihV υs hυs υ hυ (hf υs hυs υ hυ) (hv υs hυs υ hυ)
 
 theorem bc_frozen_intersection {Γ₀ Γ : BC.LftCtx} {τ : BC.Ty}
     (hf : BCValueAllFrozenDeep Γ τ) (hv : τ.ValidLifetimes Γ₀.frozenOnly) :

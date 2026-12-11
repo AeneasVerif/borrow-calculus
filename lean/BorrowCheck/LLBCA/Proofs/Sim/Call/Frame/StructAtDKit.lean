@@ -80,6 +80,17 @@ structure Value.NodeMapTuD (D : BC.DeclCtx) (F : Value → Value) (f : BC.Ty →
     f (.resBorrow α τ_c β τ_f) = .resBorrow α' (f τ_c) β' τ_f'
   tResBorrowB : ∀ τ α' τ_c' β' τ_f', f τ = .resBorrow α' τ_c' β' τ_f' →
     ∃ α τ_c β τ_f, τ = .resBorrow α τ_c β τ_f
+  /-- (Merge with sets of variants) set-of-variants values and types, and the declared field
+      types of an ADT type (without existentials). -/
+  varF : ∀ T n τs vs V, ∃ τs' V', F (.variants T n τs vs V) = .variants T n τs' (vs.map F) V'
+  varB : ∀ v T n τs' vs' V', F v = .variants T n τs' vs' V' →
+    ∃ τs vs V, v = .variants T n τs vs V
+  tVar : ∀ T τs W, ∃ τs', f (.variants T τs W) = .variants T τs' (W.map (Option.map (List.map f)))
+  tVarB : ∀ τ T τs' W', f τ = .variants T τs' W' → ∃ τs W, τ = .variants T τs W
+  tAdtFields : ∀ (T_d : BC.TypeDecl) (T : String) (n : Nat) (αsT : List (Option Lifetime))
+    (τsT : List BC.Ty), ∃ αsT' : List (Option Lifetime),
+      f (.adt T (αsT.map BC.LftVar.ofOpt) τsT) = .adt T (αsT'.map BC.LftVar.ofOpt) (τsT.map f) ∧
+      T_d.fieldTypes n αsT' (τsT.map f) = (T_d.fieldTypes n αsT τsT).map f
 
 /-- A node-wise map sends a live reservation to one with the image content. -/
 theorem Value.NodeMapTuD.rlF_tuD {F : Value → Value} {f : BC.Ty → BC.Ty}
@@ -173,6 +184,30 @@ theorem Value.StructAtD.map_tuD {F : Value → Value} {f : BC.Ty → BC.Ty}
       obtain ⟨τs₁, hc⟩ := hM.tCons T n τs υs
       rw [he, hc]
       exact .cons (by rw [List.getElem?_map, hw]; rfl) (by rw [List.getElem?_map, hυ]; rfl) ih
+  | @variants T n c h τs' vs ηs ζ φ τs Vv υs k w υ u P hltV hnV hw hυ _ ih =>
+      obtain ⟨h', τs'', ηs', ζ', φ', he, -⟩ := hM.adtF T n c h τs' vs ηs ζ φ
+      obtain ⟨τs₁, hc⟩ := hM.tVar T τs Vv
+      rw [he, hc]
+      exact .variants hltV (by rw [BC.Variants.lookup_map_optMap, hnV]; rfl)
+        (by rw [List.getElem?_map, hw]; rfl) (by rw [List.getElem?_map, hυ]; rfl) ih
+  | @vField T n τsF vs VF τF k w υ u P hltV hw hυ _ ih =>
+      obtain ⟨τs', V', he⟩ := hM.varF T n τsF vs VF
+      rw [he]
+      have hw' : (vs.map F)[k]? = some (F w) := by rw [List.getElem?_map, hw]; rfl
+      cases hυ with
+      | @variants τs W υs υ hnV hυk =>
+          obtain ⟨τs₁, hc⟩ := hM.tVar T τs W
+          rw [hc]
+          exact .vField hltV hw' (.variants (by rw [BC.Variants.lookup_map_optMap, hnV]; rfl)
+            (by rw [List.getElem?_map, hυk]; rfl)) ih
+      | @cons τs υs υ hυk =>
+          obtain ⟨τs₁, hc⟩ := hM.tCons T n τs υs
+          rw [hc]
+          exact .vField hltV hw' (.cons (by rw [List.getElem?_map, hυk]; rfl)) ih
+      | @adt T_d αsT τsT υ hT hτk =>
+          obtain ⟨αsT', hfa, hft⟩ := hM.tAdtFields T_d T n αsT τsT
+          rw [hfa]
+          exact .vField hltV hw' (.adt hT (by rw [hft, List.getElem?_map, hτk]; rfl)) ih
   | @adt T n c h τs' vs ηs ζ φ T_d αsT τsT k w τ u P hT hw hτ _ ih =>
       obtain ⟨h', τs'', ηs', ζ', φ', he, hfd⟩ := hM.adtF T n c h τs' vs ηs ζ φ
       obtain ⟨αsT', hfa, hft⟩ := hfd T_d αsT τsT
@@ -399,6 +434,67 @@ theorem Value.StructAtD.map_back_tuD {F : Value → Value} {f : BC.Ty → BC.Ty}
       obtain ⟨υ₀, hυi, rfl⟩ := Option.map_eq_some_iff.mp hυ
       obtain ⟨u, hu, hfu⟩ := ih (v := w) (τ := υ₀) rfl rfl
       exact ⟨u, .cons hwi hυi hu, hfu⟩
+  | @variants T n c h τs₂ vs' ηs ζ φ τs Vv υs' k w' υ u' P hltV hnV hw hυ _ ih =>
+      intro v τ hv hτ
+      obtain ⟨h₀, τs₀, vs, ηs₀, ζ₀, φ₀, rfl⟩ := hM.adtB v T n c h τs₂ vs' ηs ζ φ hv
+      obtain ⟨h₁, τs₁, ηs₁, ζ₁, φ₁, he, -⟩ := hM.adtF T n c h₀ τs₀ vs ηs₀ ζ₀ φ₀
+      rw [he] at hv
+      simp only [Value.adt.injEq] at hv
+      obtain ⟨-, -, -, -, -, rfl, -⟩ := hv
+      rw [List.getElem?_map] at hw
+      obtain ⟨w, hwi, rfl⟩ := Option.map_eq_some_iff.mp hw
+      obtain ⟨τs₃, W, rfl⟩ := hM.tVarB τ T τs Vv hτ
+      obtain ⟨τs₄, hc⟩ := hM.tVar T τs₃ W
+      rw [hc] at hτ
+      simp only [BC.Ty.variants.injEq] at hτ
+      obtain ⟨-, -, rfl⟩ := hτ
+      obtain ⟨υs, hnV₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hnV
+      rw [List.getElem?_map] at hυ
+      obtain ⟨υ₀, hυi, rfl⟩ := Option.map_eq_some_iff.mp hυ
+      obtain ⟨u, hu, hfu⟩ := ih (v := w) (τ := υ₀) rfl rfl
+      exact ⟨u, .variants hltV hnV₀ hwi hυi hu, hfu⟩
+  | @vField T n τsF vs' VF τF k w' υ u' P hltV hw hυ _ ih =>
+      intro v τ hv hτ
+      obtain ⟨τs₀, vs, V₀, rfl⟩ := hM.varB v T n τsF vs' VF hv
+      obtain ⟨τs₁, V₁, he⟩ := hM.varF T n τs₀ vs V₀
+      rw [he] at hv
+      simp only [Value.variants.injEq] at hv
+      obtain ⟨-, -, -, rfl, -⟩ := hv
+      rw [List.getElem?_map] at hw
+      obtain ⟨w, hwi, rfl⟩ := Option.map_eq_some_iff.mp hw
+      cases hυ with
+      | @variants τs W' υs' υ' hnV hυk =>
+          obtain ⟨τs₃, W, rfl⟩ := hM.tVarB τ T τs W' hτ
+          obtain ⟨τs₄, hc⟩ := hM.tVar T τs₃ W
+          rw [hc] at hτ
+          simp only [BC.Ty.variants.injEq] at hτ
+          obtain ⟨-, -, rfl⟩ := hτ
+          obtain ⟨υs, hnV₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hnV
+          rw [List.getElem?_map] at hυk
+          obtain ⟨υ₀, hυi, rfl⟩ := Option.map_eq_some_iff.mp hυk
+          obtain ⟨u, hu, hfu⟩ := ih (v := w) (τ := υ₀) rfl rfl
+          exact ⟨u, .vField hltV hwi (.variants hnV₀ hυi) hu, hfu⟩
+      | @cons τs υs' υ' hυk =>
+          obtain ⟨τs₃, υs, rfl⟩ := hM.tConsB τ T n τs υs' hτ
+          obtain ⟨τs₄, hc⟩ := hM.tCons T n τs₃ υs
+          rw [hc] at hτ
+          simp only [BC.Ty.cons.injEq] at hτ
+          obtain ⟨-, -, -, rfl⟩ := hτ
+          rw [List.getElem?_map] at hυk
+          obtain ⟨υ₀, hυi, rfl⟩ := Option.map_eq_some_iff.mp hυk
+          obtain ⟨u, hu, hfu⟩ := ih (v := w) (τ := υ₀) rfl rfl
+          exact ⟨u, .vField hltV hwi (.cons hυi) hu, hfu⟩
+      | @adt T_d αsT' τsT' υ' hT hτk =>
+          obtain ⟨αsT, τsT, rfl⟩ := hM.tAdtB τ T αsT' τsT' hτ
+          obtain ⟨αsT₁, hfa, hft⟩ := hM.tAdtFields T_d T n αsT τsT
+          rw [hfa] at hτ
+          simp only [BC.Ty.adt.injEq] at hτ
+          obtain ⟨-, hα, rfl⟩ := hτ
+          obtain rfl := List.map_ofOpt_inj_tuD hα
+          rw [hft, List.getElem?_map] at hτk
+          obtain ⟨τ₀, hτi, rfl⟩ := Option.map_eq_some_iff.mp hτk
+          obtain ⟨u, hu, hfu⟩ := ih (v := w) (τ := τ₀) rfl rfl
+          exact ⟨u, .vField hltV hwi (.adt hT hτi) hu, hfu⟩
   | @adt T n c h τs₂ vs' ηs' ζ φ T_d αsT' τsT' k w' τ₂ u' P hT hw hτ₂ _ ih =>
       intro v τ hv hτ
       obtain ⟨h₀, τs₀, vs, ηs₀, ζ₀, φ₀, rfl⟩ := hM.adtB v T n c h τs₂ vs' ηs' ζ φ hv
@@ -486,6 +582,10 @@ theorem Value.StructAtD.mutBorrowTy2_tuD {lt : Bool} {v : Value} {β β' : Optio
   | resBorrow => cases hτ
   | tuple => cases hτ
   | cons => cases hτ
+  | variants => cases hτ
+  | vField _ _ hty _ =>
+      subst hτ
+      cases hty
   | adt => cases hτ
 
 section NodeMap

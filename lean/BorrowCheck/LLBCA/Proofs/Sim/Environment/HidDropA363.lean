@@ -59,6 +59,12 @@ inductive SpineToA_m363I : Value → PathElems → List HStep_m61D → Value →
       vs[k]? = some w → SpineToA_m363I w R π u →
       SpineToA_m363I (.adt T n c h τs vs ηs none φ) (.field k :: R)
         (.field n (if c then [] else ηs.map some) k :: π) u
+  /-- Merge m639: a field of a set of variants (`SpineTo_m62D.variants`). -/
+  | variants {T : String} {n : Nat} {τs : List BC.Ty} {vs : List Value}
+      {V : List (Option (List BC.Ty))} {k : Nat} {w u : Value} {R : PathElems}
+      {π : List HStep_m61D} :
+      vs[k]? = some w → SpineToA_m363I w R π u →
+      SpineToA_m363I (.variants T n τs vs V) (.field k :: R) (.field n [] k :: π) u
   | fakeMutLoan {a : Option Lifetime} {w u : Value} {R : PathElems} {π : List HStep_m61D} :
       SpineToA_m363I w R π u → SpineToA_m363I (.fakeMutLoan a w) (.loan :: R) π u
   | shrLoan {vis : Bool} {ℓ : LoanId} {a : Option Lifetime} {w u : Value} {R : PathElems}
@@ -129,6 +135,15 @@ theorem SpineToA_m363I.of_spine {R : PathElems} {v u : Value} (hr : Read v R u)
           obtain ⟨π, hπ⟩ := ih hrc
             (by obtain ⟨w, hw', hs⟩ := hsp; rw [hc] at hw'; cases hw'; exact hs) hahc
           exact ⟨_, .adt hc hπ⟩
+      next T n τs vs V i P heq =>
+          obtain ⟨rfl, rfl⟩ := List.cons.inj heq
+          simp only [Value.childAt] at hc
+          simp only [Value.AnchorsHidden] at hah
+          obtain ⟨hi, hw⟩ := List.getElem?_eq_some_iff.mp hc
+          have hahc : c.AnchorsHidden := hw ▸ Values.AnchorsHidden.get hah i hi
+          obtain ⟨π, hπ⟩ := ih hrc
+            (by obtain ⟨w, hw', hs⟩ := hsp; rw [hc] at hw'; cases hw'; exact hs) hahc
+          exact ⟨_, .variants hc hπ⟩
       next α w P heq =>
           obtain ⟨rfl, rfl⟩ := List.cons.inj heq
           simp only [Value.childAt, Option.some.injEq] at hc
@@ -298,6 +313,23 @@ theorem SpineToA_m363I.seesOrDropA {Δ : TyVarCtx} {Γ : BC.LftCtx}
         exact .inl ⟨Γe, τe, .tuple hk hwk, hd⟩
       · exact .inr (.inl (Value.FoldDropA_m363I.cons (by simp [Value.childAt, hget]) hdrop))
       · exact .inr (.inr (Value.ActDropA_m363I.cons (by simp [Value.childAt, hget]) hact))
+  | @variants T n τs vs V k w u R π hget _ ih =>
+      intro Α ad Γw hwf hah hΓ
+      have hnV : n < V.length := hwf.variants_lt_length_ksb
+      simp only [Value.AnchorsHidden] at hah
+      obtain ⟨hk, hw⟩ := List.getElem?_eq_some_iff.mp hget
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨-, -, hvs⟩ := hwf
+      have hwfw : w.WellFormed D Δ Γ Α ad := hw ▸ Values.WellFormed.get hvs k hk
+      have hahw : w.AnchorsHidden := hw ▸ Values.AnchorsHidden.get hah k hk
+      have hc : (Value.variants T n τs vs V).childAt (.field k) = some w := by
+        simp [Value.childAt, hget]
+      rcases ih hn hwfw hahw hΓ with ⟨Γe, τe, hwk, hd⟩ | hdrop | hact
+      · simp only [Value.toBC]
+        have hk' : (vs.map Value.toBC)[k]? = some w.toBC := by simp [hget]
+        exact .inl ⟨Γe, τe, .variants (BC.Variants.lookup_set_self hnV) hk' hwk, hd⟩
+      · exact .inr (.inl (Value.FoldDropA_m363I.cons hc hdrop))
+      · exact .inr (.inr (Value.ActDropA_m363I.cons hc hact))
   | @adt T n c hd τs vs ηs φ k w u R π hget hsp ih =>
       intro Α ad Γw hwf hah hΓ
       simp only [Value.AnchorsHidden] at hah
@@ -487,6 +519,12 @@ theorem SpineToA_m363I.exFold {v u : Value} {R : PathElems} {π : List HStep_m61
       exact ⟨.field i :: Q, e, S, T, n, hd, τs, vs, ηs, φ, by simp [hR],
         Read.cons_iff.mpr ⟨w, by simp [Value.childAt, hget], hr⟩, hm,
         by simpa [Value.folds] using Values.mem_folds_of_get_m67D hget hf⟩
+  | @variants T₀ n₀ τs₀ ws V k w u R π hget _ ih =>
+      obtain ⟨Q, e, S, T, n, hd, τs, vs, ηs, φ, hR, hr, hm, hf⟩ :=
+        ih (by simpa [hstepEx_m67D] using hℓ)
+      exact ⟨.field k :: Q, e, S, T, n, hd, τs, vs, ηs, φ, by simp [hR],
+        Read.cons_iff.mpr ⟨w, by simp [Value.childAt, hget], hr⟩, hm,
+        by simpa [Value.folds] using Or.inr (Values.mem_folds_of_get_m67D hget hf)⟩
   | @adt T n c hd τs vs ηs φ k w u R π hget _ ih =>
       simp only [pathEx_m67D_cons, hstepEx_m67D, List.mem_append] at hℓ
       rcases hℓ with hh | ht
@@ -621,6 +659,7 @@ theorem SpineTo_m62D.toA_m363I {v u : Value} {R : PathElems} {π : List HStep_m6
   | shrLoan _ ih => exact .shrLoan ih
   | resLoan _ ih => exact .resLoan ih
   | ite _ ih => exact .ite ih
+  | variants hget _ ih => exact .variants hget ih
 
 /-- A fold drop is a fold drop along `SpineToA`. -/
 theorem Value.FoldDrop_m70D.toA_m363I {Δ : TyVarCtx} {Γ Γw : BC.LftCtx} {v u : Value}

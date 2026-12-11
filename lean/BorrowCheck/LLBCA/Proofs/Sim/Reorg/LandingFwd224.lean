@@ -840,7 +840,7 @@ theorem Value.walkHeadEq_adtHdr_m224B {T : String} {k : Nat} {h h' : Option AdtH
     (fun _ _ _ _ _ he => by cases he), (fun _ he => by cases he),
     (fun _ _ _ _ _ _ he => by cases he), (fun _ he => by cases he),
     (fun _ _ _ _ _ _ _ _ _ he => by cases he; exact ⟨_, _, _, _, rfl⟩), (fun h => h),
-    (fun _ _ _ _ _ _ _ _ _ _ he => by cases he), (fun h => h)⟩
+    (fun _ _ _ _ _ _ _ _ _ _ he => by cases he), (fun h => h), (fun _ _ _ _ _ he => by cases he)⟩
 
 /-- An ADT value is no landing subject's node: no hard loan. -/
 theorem Value.adt_not_hardLoanAt_m224B {T : String} {k : Nat} {c : Bool} {h : Option AdtHeader}
@@ -961,11 +961,11 @@ theorem Value.TypeAnchor.write_raise_m224B {root root' v : Value} {W Q : PathEle
         | nil => exact absurd rfl hZ
         | cons e₁ Z => exact (Write.foldedSpineAlong_single hwZ .loan).mpr hcs
     · rcases hc₂ with ⟨-, rfl, rfl⟩ | rfl | ⟨Z, hWZ, -, hwZ⟩
-      · exact fun h => hres (hH.2.2.2.2.2.2.2.2.2 h)
+      · exact fun h => hres (hH.2.2.2.2.2.2.2.2.2.1 h)
       · exact hres
       · refine fun h => hres (Write.holdsLiveRes_back hwZ (fun hx m hm => ?_) h)
         obtain rfl := Read.det (hWZ ▸ hr) (hrc.append hm)
-        exact hH.2.2.2.2.2.2.2.2.2 hx
+        exact hH.2.2.2.2.2.2.2.2.2.1 hx
 
 /-- **Deep below `⊥` is kept by a header raise under the anchor-local clause** (round m224B; the
     former clause 4 of `Env.RaiseCert_m174C`, now a consequence of the new one). -/

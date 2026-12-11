@@ -100,6 +100,10 @@ theorem BC.Ty.lifetimes_substSymbols (σ : SymbolicId → SymbolicId) (v : BC.Ty
   | symbolic s l => simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes]
   | ifThenElse s a b iha ihb =>
       simp only [BC.Ty.substSymbolicIds, BC.Ty.lifetimes, iha, ihb]
+  | variants T τs V _ ihV =>
+      rw [BC.Ty.substSymbolicIds_variants, BC.Ty.lifetimes_variants, BC.Ty.lifetimes_variants,
+        BC.Variants.unionMap_map_optMap]
+      exact BC.Variants.unionMap_congr fun υs hυs => hlist υs (ihV υs hυs)
 
 open Classical in
 /-- The kept anchor of `η` in `Γ^Ω`, or `η` itself. -/

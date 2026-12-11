@@ -56,7 +56,7 @@ theorem Value.spineNames_setChildTuD_m312A {v c : Value} {e : PathElem} {a : Lif
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
-  | fnPtr | ifThenElse =>
+  | fnPtr | ifThenElse | variants =>
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => exact Iff.rfl
 

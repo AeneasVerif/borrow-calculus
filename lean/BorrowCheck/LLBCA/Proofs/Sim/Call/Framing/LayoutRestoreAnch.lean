@@ -37,7 +37,7 @@ theorem Value.peelW_strictView_m155I :
   | .shrLoan true _ _ c | .box c | .ifThenElse _ _ c _ _
   | .bot (some c) _ | .deadMutBorrow _ _ _ _ _ (some c) | .deadShrBorrow _ _ _ (some c) => by
       simp only [Value.strictView, Value.peelW_m155I, Value.peelW_strictView_m155I c]
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => by
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => by
       simp only [Value.strictView, Value.peelW_m155I, Values.peelW_strictView_m155I vs]
 
 theorem Values.peelW_strictView_m155I :
@@ -62,7 +62,7 @@ theorem Value.peelW_eraseTypes_m166A :
   | .cyclicResLoan _ _ _ _ _ _ _ c
   | .bot (some c) _ | .deadMutBorrow _ _ _ _ _ (some c) | .deadShrBorrow _ _ _ (some c) => by
       simp only [Value.eraseTypes, Value.peelW_m155I, Value.peelW_eraseTypes_m166A c]
-  | .tuple vs => by
+  | .tuple vs | .variants _ _ _ vs _ => by
       simp only [Value.eraseTypes, Value.peelW_m155I, Values.peelW_eraseTypes_m166A vs]
   | .adt _ _ cons _ _ vs _ _ _ => by
       cases cons with
@@ -98,6 +98,14 @@ theorem Value.visibleChildAt_eraseTypes_m166A (v : Value) (e : PathElem) :
       cases e with
       | deref | loan | cycle | bot | var | field | ifThenElse =>
           simp [Value.eraseTypes, Value.visibleChildAt, Values.eraseTypes_eq_map]
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          by_cases hn : n < V.length
+          · simp [Value.eraseTypes, Value.visibleChildAt, Values.eraseTypes_eq_map, hn]
+          · simp [Value.eraseTypes, Value.visibleChildAt, hn]
+      | deref | loan | cycle | bot | var | ifThenElse =>
+          simp [Value.eraseTypes, Value.visibleChildAt]
   | bot o =>
       cases o with
       | none | some =>

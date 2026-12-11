@@ -176,7 +176,7 @@ theorem rootU_not_replaceDead_fnPtr_m155I {U : Set Lifetime} {Γ : BC.LftCtx} {�
   | mutLoan | shrLoan | resLoan | ifThenElse =>
       simp [BC.Ty.replaceDead, BC.Ty.mapOptLifetimes] at hrd
   | lit | var | mutBorrow | shrBorrow | resBorrow | box | tuple | adt | cons | bot | fnPtr
-  | symbolic =>
+  | symbolic | variants =>
       simp [RootU_m155I] at h
 
 local macro "vac_m155I" : tactic =>
@@ -200,11 +200,11 @@ theorem rootU_subtype_m155I {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
-    ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants ?consVariants ?variantsCons ?variantsAdt
     ?covariant ?contravariant ?invariant
     ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-    ?fSymbolic ?fIfThenElse h
+    ?fSymbolic ?fIfThenElse ?fVariants h
   case refl =>
       intros
       rename_i he U hU hroot
@@ -340,6 +340,10 @@ theorem rootU_subtype_m155I {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
       subst he₁
       simp only [RootU_m155I] at hroot ⊢
       exact hroot.imp (ih₀ U hU) (ih₁ U hU)
+  case variants => vac_m155I
+  case consVariants => vac_m155I
+  case variantsCons => vac_m155I
+  case variantsAdt => vac_m155I
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
@@ -389,6 +393,7 @@ theorem rootU_subtype_m155I {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
       subst he
       simp only [RootU_m155I] at hroot
       exact hroot.elim (ih₀ hin U hU) (ih₁ hin U hU)
+  case fVariants => vac_m155I
 
 /-- A loan-like direct child with an initial lifetime in `U` has a root loan layer of `U` in its
     BC view (twin of `Value.anchChild_sees_m154D`). -/
@@ -450,7 +455,7 @@ theorem Value.anchChild_rootU_m155I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
           exact .inl ⟨β, hsU, rfl⟩
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan | shrLoan
   | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | box | adt
-  | fnPtr | ifThenElse | bot | deadMutBorrow | deadShrBorrow | cyclicMutLoan =>
+  | fnPtr | ifThenElse | bot | deadMutBorrow | deadShrBorrow | cyclicMutLoan | variants =>
       simp [Value.anchChildLft_m151D] at hl
 
 /-- **The premises of the former row `anchDirectEntry_m147D` are contradictory** (without its
@@ -524,6 +529,7 @@ theorem Value.peelW_childLft_m158I : ∀ (c : Value) {α₀ : Lifetime},
   | .shrBorrow .., _, h | .resBorrow .., _, h | .activatedResBorrow .., _, h
   | .cyclicResBorrow .., _, h | .activatedResLoan .., _, h | .box .., _, h | .adt .., _, h
   | .fnPtr .., _, h | .cyclicMutLoan .., _, h | .bot none _, _, h | .bot (some _) _, _, h
+  | .variants .., _, h
   | .deadMutBorrow _ _ _ _ _ none, _, h | .deadMutBorrow _ _ _ _ _ (some _), _, h
   | .deadShrBorrow _ _ _ none, _, h | .deadShrBorrow _ _ _ (some _), _, h => by
       simp [Value.peelW_m155I, Value.anchChildLft_m151D] at h
@@ -642,7 +648,7 @@ theorem Env.outerAnch_entry_m151D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
           exact (hcc.not_anchChild_cyclicP_m160A hj hvQ hrQ hcZ hrZ).elim
       | lit | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan | shrLoan
       | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | box | adt
-      | fnPtr | ifThenElse | bot | deadMutBorrow | deadShrBorrow => trivial
+      | fnPtr | ifThenElse | bot | deadMutBorrow | deadShrBorrow | variants => trivial
     · /- the caller's outer frames: the caller's own `outer_anchor` -/
       exact Value.anchChildOk_mono_m151D (fun _ ha => hfr ha)
         ((hst x root hout).child Q' a τ_p₁ τ_c₁ β τ_f c' hvis' hr')

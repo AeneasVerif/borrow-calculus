@@ -225,6 +225,46 @@ theorem Value.StructAtD.splitImg_m519A {v : Value} {τ u : BC.Ty} {P : PathElems
           subst hcw
           obtain ⟨Y, h1, h2⟩ := ih hu rfl hrc
           exact ⟨Y, .cons hw hυ h1, h2⟩
+  | @variants T n c h τs' vs ηs ζ φ τs Vv υs k w υ u P hltV hnV hw hυ h0 ih =>
+      intro A B n' hP hr
+      cases A with
+      | nil =>
+          cases Read.det hr (.base rfl rfl)
+          simp only [List.nil_append] at hP
+          subst hP
+          exact ⟨_, .nil, by simpa using (Value.StructAtD.variants hltV hnV hw hυ h0 :
+            Value.StructAtD D true (.adt T n c h τs' vs ηs ζ φ) (.variants T τs Vv) (.field k :: P) u)⟩
+      | cons e A' =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, rfl⟩ := hP
+          obtain ⟨c', hc, hrc⟩ := Read.cons_iff.mp hr
+          have hcw : c' = w := by
+            simp only [Value.childAt] at hc
+            rw [hw] at hc
+            exact (Option.some.inj hc).symm
+          subst hcw
+          obtain ⟨Y, h1, h2⟩ := ih hu rfl hrc
+          exact ⟨Y, .variants hltV hnV hw hυ h1, h2⟩
+  | @vField T n τsF vs VF τF k w υ u P hltV hw hυ h0 ih =>
+      intro A B n' hP hr
+      cases A with
+      | nil =>
+          cases Read.det hr (.base rfl rfl)
+          simp only [List.nil_append] at hP
+          subst hP
+          exact ⟨_, .nil, by simpa using (Value.StructAtD.vField hltV hw hυ h0 :
+            Value.StructAtD D true (.variants T n τsF vs VF) τF (.field k :: P) u)⟩
+      | cons e A' =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, rfl⟩ := hP
+          obtain ⟨c', hc, hrc⟩ := Read.cons_iff.mp hr
+          have hcw : c' = w := by
+            simp only [Value.childAt] at hc
+            rw [hw] at hc
+            exact (Option.some.inj hc).symm
+          subst hcw
+          obtain ⟨Y, h1, h2⟩ := ih hu rfl hrc
+          exact ⟨Y, .vField hltV hw hυ h1, h2⟩
   | @adt T n c h τs' vs ηs ζ φ T_d αsT τsT k w τ u P hd hw hτ h0 ih =>
       intro A B n' hP hr
       cases A with
@@ -261,7 +301,7 @@ theorem Value.FSpine_m404B.holdsLoan_m519A {v w : Value} {P : PathElems}
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
       simp [Value.HoldsLiveRes]
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow
   | resLoan | activatedResBorrow | activatedResLoan | cyclicResLoan | box | adt | bot | fnPtr
   | ifThenElse => exact h.elim
@@ -296,6 +336,8 @@ theorem Value.StructAtD.loanOnly_m519A {N : Value} {Y X : BC.Ty} {R : PathElems}
   | resBorrow => exact fun _ hl => absurd (hl _ (List.mem_cons_self ..)) (by simp)
   | tuple => exact fun _ hl => absurd (hl _ (List.mem_cons_self ..)) (by simp)
   | cons => exact fun _ hl => absurd (hl _ (List.mem_cons_self ..)) (by simp)
+  | variants => exact fun _ hl => absurd (hl _ (List.mem_cons_self ..)) (by simp)
+  | vField => exact fun _ hl => absurd (hl _ (List.mem_cons_self ..)) (by simp)
   | adt => exact fun _ hl => absurd (hl _ (List.mem_cons_self ..)) (by simp)
 
 /-- At the node itself, the image of a `⊥` type is `⊥`. -/
@@ -468,7 +510,7 @@ theorem BC.Subtype.loanElim_m519A {Δ : BC.TyVarCtx} (hD : D.WellFormed) {Γ : B
           | false =>
               simp only [Value.toBC] at hw hf ⊢
               exact BC.Subtype.loanElim_m519A hD R w N Α hs hl' hrc hw hf
-      | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+      | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | pinnedMutBorrow | virtualMutLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow
       | resLoan | activatedResBorrow | activatedResLoan | cyclicResLoan | box | adt | bot | fnPtr
       | ifThenElse => exact hs.elim

@@ -116,6 +116,9 @@ theorem Value.initLfts_eraseHiddenLoanLifetimes :
   | .tuple vs => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.initLfts,
         Values.initLfts_eraseHiddenLoanLifetimes vs]
+  | .variants _ _ _ vs _ => by
+      simp only [Value.eraseHiddenLoanLifetimes, Value.initLfts,
+        Values.initLfts_eraseHiddenLoanLifetimes vs]
   | .adt _ _ cons _ _ vs _ _ _ => by
       cases cons with | false | true => simp only [Value.eraseHiddenLoanLifetimes, Value.initLfts,
         Values.initLfts_eraseHiddenLoanLifetimes vs]
@@ -192,6 +195,9 @@ theorem _root_.BorrowCheck.LLBCA.Value.hidden_eraseHiddenLoanLifetimes :
       simp only [Value.eraseHiddenLoanLifetimes, Value.hidden,
         Value.hidden_eraseHiddenLoanLifetimes v]
   | .tuple vs => by
+      simp only [Value.eraseHiddenLoanLifetimes, Value.hidden,
+        Values.hidden_eraseHiddenLoanLifetimes vs]
+  | .variants _ _ _ vs _ => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.hidden,
         Values.hidden_eraseHiddenLoanLifetimes vs]
   | .mutBorrow _ _ _ _ _ v => by

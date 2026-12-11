@@ -95,6 +95,32 @@ theorem BC.Ty.layoutEquivalent_substLifetimes_agree {D : BC.DeclCtx} (hD : D.Wel
           exact ih _ (by omega) (hτs _ hm) f g fun a ha => hfg a (by
             simp only [BC.Ty.lifetimes, Finset.mem_union]
             exact .inr (mem_lifetimes_foldl hm ha))
+      | variants hv hτs _ _ _ _ _ hυs =>
+          subst hv
+          rw [BC.Ty.substLifetimes_variants, BC.Ty.substLifetimes_variants]
+          simp only [BC.Ty.size] at hs
+          refine .variants rfl rfl (by simp) (fun i hi => ?_) (by simp) (fun m => ?_)
+            (fun m υs υs' h h' => ?_) (fun m υs υs' h h' k hk hk' => ?_)
+          · simp only [List.length_map] at hi
+            simp only [List.getElem_map]
+            exact compat_substLifetimes_agree (hτs _ (List.getElem_mem hi)) f g
+          · simp only [BC.Variants.lookup_map_optMap, Option.map_eq_none_iff]
+          · rw [BC.Variants.lookup_map_optMap] at h h'
+            obtain ⟨μs, hμ, rfl⟩ := Option.map_eq_some_iff.mp h
+            rw [hμ] at h'
+            cases h'
+            simp only [List.length_map]
+          · rw [BC.Variants.lookup_map_optMap] at h h'
+            obtain ⟨μs, hμ, rfl⟩ := Option.map_eq_some_iff.mp h
+            rw [hμ] at h'
+            cases h'
+            simp only [List.length_map] at hk
+            simp only [List.getElem_map]
+            have hm := BC.Variants.lookup_mem hμ
+            have hsz := BC.Tys.size_getElem_lt hk
+            have hsz' := BC.Variants.size_lt_of_mem hm
+            exact ih _ (by omega) (hυs _ hm _ (List.getElem_mem hk)) f g fun a ha => hfg a
+              (BC.Ty.mem_lifetimes_variants.mpr ⟨μs, hm, _, List.getElem_mem hk, ha⟩)
       | cons hv hτs _ _ _ _ _ hυs =>
           subst hv
           simp only [BC.Ty.substLifetimes]

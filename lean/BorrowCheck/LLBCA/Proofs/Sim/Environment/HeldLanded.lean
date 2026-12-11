@@ -198,6 +198,26 @@ theorem Copy.not_hardLoanAt {Δ : TyVarCtx} {Γ : BC.LftCtx} {v w : Value}
               obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
               exact ih i (hlen ▸ hi) P a hl'
           | _ => simp [Value.childAt] at hc
+  | adtVariants _ hw hlen _ _ _ _ _ _ _ _ _ _ _ ih =>
+      subst hw
+      intro P a hl
+      cases P with
+      | nil =>
+          rcases (Value.LandSubjectAt.nil_cases hl) with ⟨_, _, _, _, _, h⟩ | ⟨_, _, _, _, h⟩ |
+              ⟨_, _, _, _, _, _, _, _, _, _, h⟩ | h
+          · cases h
+          · cases h
+          · cases h
+          · simp [Value.SoftNode] at h
+      | cons e P =>
+          obtain ⟨c, hc, hl'⟩ := (Value.LandSubjectAt.cons_exists hl)
+          cases e with
+          | field i =>
+              simp only [Value.childAt] at hc
+              obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+              exact ih i (hlen ▸ hi) P a hl'
+          | _ => simp [Value.childAt] at hc
+  | variantsSkip _ _ ih => exact ih
   | shrLoan _ _ ih => exact ih
   | virtualMutLoanSkip _ _ ih => exact ih
   | fakeMutLoanSkip _ _ ih => exact ih

@@ -28,7 +28,8 @@ variable {D : BC.DeclCtx}
 
 /-- A folded-spine step that is not a visible step enters activated content or a folded value. -/
 theorem Value.spineStep_invisible_tuD {v : Value} {e : PathElem}
-    (hs : v.FoldedSpineAlong [e]) (hv : v.visibleChildAt e = none) :
+    (hs : v.FoldedSpineAlong [e]) (hv : v.visibleChildAt e = none)
+    (hg : ∀ T n τs vs V, v = .variants T n τs vs V → n < V.length) :
     (e = .loan ∧ ((∃ (α : Option Lifetime) (τ_p : BC.Ty) (β : Option Lifetime)
         (τ_f : BC.Ty) (c : Value), v = .activatedResBorrow α τ_p β τ_f c) ∨
       (∃ (α : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty)
@@ -92,6 +93,14 @@ theorem Value.spineStep_invisible_tuD {v : Value} {e : PathElem}
       cases e with
       | ifThenElse => simp [Value.visibleChildAt] at hv
       | var | deref | loan | cycle | bot | field => simp [Value.FoldedSpineAlong] at hs
+  | variants T m τs υs V =>
+      have hm := hg T m τs υs V rfl
+      cases e with
+      | field i =>
+          simp only [Value.FoldedSpineAlong] at hs
+          obtain ⟨w, hw, -⟩ := hs
+          simp [Value.visibleChildAt, hw, hm] at hv
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.FoldedSpineAlong] at hs
   | _ =>
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.FoldedSpineAlong] at hs
@@ -99,19 +108,21 @@ theorem Value.spineStep_invisible_tuD {v : Value} {e : PathElem}
 /-- **Lemma V** (`reports/bc3-inv-gbcyc.md` §2, claim GB-3): a node is read at a visible
     position, off every folded spine, in activated content, or inside a folded value. -/
 theorem Value.visible_or_landedFree_tuD : ∀ {P : PathElems} {root n : Value}, Read root P n →
-    root.VisibleAlong P ∨ ¬ root.FoldedSpineAlong P ∨ root.InArlArbContent P ∨
+    root.VariantsGuarded_m637 → root.VisibleAlong P ∨ ¬ root.FoldedSpineAlong P ∨ root.InArlArbContent P ∨
       ∃ (Q : PathElems) (e : PathElem) (S : PathElems) (T : String) (m : Nat)
         (αs : Option AdtHeader) (τs : List BC.Ty) (υs : List Value) (ηs : List Lifetime)
         (ζ : Option Lifetime) (φ : Bool), P = Q ++ e :: S ∧
           Read root Q (.adt T m false αs τs υs ηs ζ φ)
-  | [], root, _, _ => .inl (Value.visibleAlong_nil root)
-  | e :: P, root, n, hr => by
+  | [], root, _, _, _ => .inl (Value.visibleAlong_nil root)
+  | e :: P, root, n, hr, hg => by
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
+      have hgc : c.VariantsGuarded_m637 := fun Q T m τs vs V hq =>
+        hg (e :: Q) T m τs vs V (Read.cons_iff.mpr ⟨c, hc, hq⟩)
       cases hvc : root.visibleChildAt e with
       | some c' =>
           obtain rfl : c' = c :=
             Option.some.inj ((Value.childAt_of_visibleChildAt hvc).symm.trans hc)
-          rcases Value.visible_or_landedFree_tuD hcr with hvis | hns | ⟨Q₀, R, u, hP, hru, hu⟩ |
+          rcases Value.visible_or_landedFree_tuD hcr hgc with hvis | hns | ⟨Q₀, R, u, hP, hru, hu⟩ |
               ⟨Q, e', S, T, m, αs, τs, υs, ηs, ζ, φ, hP, hrQ⟩
           · exact .inl (Value.visibleAlong_cons.mpr ⟨c', hvc, hvis⟩)
           · refine .inr (.inl fun hs => hns ?_)
@@ -125,7 +136,8 @@ theorem Value.visible_or_landedFree_tuD : ∀ {P : PathElems} {root n : Value}, 
               Read.cons_iff.mpr ⟨c', hc, hrQ⟩⟩))
       | none =>
           by_cases hs : root.FoldedSpineAlong [e]
-          · rcases Value.spineStep_invisible_tuD hs hvc with ⟨rfl, hu⟩ |
+          · rcases Value.spineStep_invisible_tuD hs hvc (fun T m τs vs V he =>
+                hg [] T m τs vs V (by subst he; exact .base rfl rfl)) with ⟨rfl, hu⟩ |
                 ⟨T, m, αs, τs, υs, ηs, ζ, φ, rfl⟩
             · exact .inr (.inr (.inl ⟨[], P, root, rfl, .base rfl rfl, hu⟩))
             · exact .inr (.inr (.inr ⟨[], e, P, T, m, αs, τs, υs, ηs, ζ, φ, rfl, .base rfl rfl⟩))

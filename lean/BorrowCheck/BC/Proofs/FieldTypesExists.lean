@@ -246,7 +246,7 @@ theorem TypeDecl.fieldTypesExists_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
 theorem Ty.substTy_ctorBinders (T_d : TypeDecl) (n : Nat) (τs : List Ty) :
     ∀ τ : Ty, τ.substTy (T_d.ctorBinders n) τs = τ.substTy T_d τs := by
   refine Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intro _; simp only [Ty.substTy]
   case symbolic => intro _ _; simp only [Ty.substTy]
   case var => intro _; simp only [Ty.substTy]; rfl
@@ -293,6 +293,10 @@ theorem Ty.substTy_ctorBinders (T_d : TypeDecl) (n : Nat) (τs : List Ty) :
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁
     simp only [Ty.substTy, ih₀, ih₁]
+  case variants =>
+    intro U vs V ih ihV
+    rw [Ty.substTy_variants, Ty.substTy_variants, List.map_congr_left ih,
+      Variants.map_optMap_congr fun υs hυs => List.map_congr_left (ihV υs hυs)]
 
 
 /-- **The instantiated field types of a constructor are well formed**, at well-formed type

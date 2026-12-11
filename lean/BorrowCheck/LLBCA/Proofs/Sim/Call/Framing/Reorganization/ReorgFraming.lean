@@ -33,7 +33,8 @@ theorem reorganization_subtype_frameTransport
   have hf : FrameTransport Ω.outFrames (Ω.withCurFrame bs).outFrames := by
     rw [hout]
     exact FrameTransport.refl _
-  exact ⟨Ω.withCurFrame bs, Reorg.single (.subtype rfl hs hi.core.wellFormedAndLive.allLive),
+  exact ⟨Ω.withCurFrame bs, Reorg.single (.subtype rfl hs hi.core.wellFormedAndLive.allLive
+      (Env.VariantsValid.of_hidden hi.core.wellFormedAndLive.allLive hi.hiddenWf.2.2.1)),
     hi, ⟨id, Function.injective_id, (Env.toBCWithSymbolicIds_id _).trans hb⟩,
     envSubtype_preserves_var_frozen hs hvars, hf.toOn _⟩
 

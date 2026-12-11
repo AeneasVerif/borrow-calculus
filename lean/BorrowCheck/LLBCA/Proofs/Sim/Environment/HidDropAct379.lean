@@ -352,7 +352,7 @@ theorem SpineToA_m363I.not_wrapA_m379B {N u : Value} {Rrest : PathElems} {π : L
       cases hsp with
       | nil => exact hself rfl trivial
   | bot o A => exact hnb o A rfl
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResLoan | box | adt
   | fnPtr | ifThenElse => exact hw.elim

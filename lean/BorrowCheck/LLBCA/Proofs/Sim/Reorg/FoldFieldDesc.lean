@@ -111,6 +111,311 @@ theorem consAdt {T : String} {T_d : TypeDecl} {n : Nat} {αs' : List (Option Lif
 
 end SubtypeTF.DescTgt_m186B
 
+/-- Proof-only (merge m637A): a set of variants below a folded ADT stays below it after its
+    variants are replaced by variants below the declared fields (Subtype-Variants-Adt). -/
+theorem coreVariantsAdt_m638 {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (hD : D.WellFormed) {A : BC.LftSet} {T : String}
+    {T_d : BC.TypeDecl} {τs τs' : List BC.Ty} {αs' : List (Option Lifetime)}
+    {V₀ V₁ : List (Option (List BC.Ty))}
+    (h : BC.Subtype D Δ Γ A (.variants T τs V₀) (.adt T (αs'.map BC.LftVar.ofOpt) τs'))
+    (hw : (BC.Ty.variants T τs V₀).WellFormed D Δ) (hlenV : V₁.length = V₀.length)
+    (hd : D.HasTypeDecl T T_d)
+    (hex : ∀ m υs, BC.Variants.lookup V₁ m = some υs → T_d.ctorExists m = [])
+    (hlen : ∀ m υs, BC.Variants.lookup V₁ m = some υs →
+      υs.length = (T_d.fieldTypes m αs' τs').length)
+    (hf : ∀ m υs, BC.Variants.lookup V₁ m = some υs →
+      ∀ k (hk : k < υs.length) (hk' : k < (T_d.fieldTypes m αs' τs').length),
+        BC.Subtype D Δ Γ A υs[k] (T_d.fieldTypes m αs' τs')[k]) :
+    BC.Subtype D Δ Γ A (.variants T τs V₁) (.adt T (αs'.map BC.LftVar.ofOpt) τs') := by
+  have hw' := h.wf_fwd hD hw
+  obtain ⟨⟨T_d', hd', hlft, harity⟩, hτs', -⟩ := BC.Ty.WellFormed.adt_iff.mp hw'
+  obtain rfl := hd.unique hd'
+  obtain ⟨-, ⟨T_d₀, hd₀, -, hVlen₀, -, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hw.toL
+  obtain rfl := hd.unique hd₀
+  obtain ⟨hτs, -⟩ := BC.Ty.WellFormed.variants_inv hw
+  have hshape := (h.toCompat hD hw).toShape
+  simp only [BC.Ty.shape, BC.Shape.adt.injEq, true_and] at hshape
+  have hlenτ : τs.length = τs'.length := by simpa using congrArg List.length hshape
+  refine .variantsAdt rfl rfl hd (by simpa using hlft.symm) hlenτ harity.symm (fun j hj => ?_)
+    (by omega) hex rfl (fun m υs hm => ?_) (fun m υs hm k hk hk' => ?_)
+  · refine BC.Compat.ofShape (hτs _ (List.getElem_mem hj))
+      (hτs' _ (List.getElem_mem (hlenτ ▸ hj))) ?_
+    have := congrArg (fun l => l[j]?) hshape
+    simpa [List.getElem?_map, List.getElem?_eq_getElem hj,
+      List.getElem?_eq_getElem (hlenτ ▸ hj)] using this
+  · rw [hlen m υs hm]
+    simp [BC.TypeDecl.fieldTypes, BC.Constructor.types]
+  · have hkf : k < (T_d.fieldTypes m αs' τs').length := by
+      simpa [BC.TypeDecl.fieldTypes, BC.Constructor.types] using hk'
+    rw [← BC.TypeDecl.getElem_fieldTypes hkf]
+    exact hf m υs hm k hk hkf
+
+
+/-- Proof-only (merge m637A): a set of variants with at most the variant `n'` below the
+    constructor application `n'` stays below it after that variant is replaced by fields below the
+    target's (Subtype-Variants-Cons). -/
+theorem coreVariantsCons_m638 {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (hD : D.WellFormed) {A : BC.LftSet} {T : String} {n' : Nat}
+    {τs τs' υs υs' : List BC.Ty} {V₀ V₁ : List (Option (List BC.Ty))}
+    (h : BC.Subtype D Δ Γ A (.variants T τs V₀) (.cons T n' τs' υs'))
+    (hw : (BC.Ty.variants T τs V₀).WellFormed D Δ) (hlenV : V₁.length = V₀.length)
+    (hn : BC.Variants.lookup V₁ n' = some υs) (hnone : ∀ m, m ≠ n' → BC.Variants.lookup V₁ m = none)
+    (hlenυ : υs.length = υs'.length)
+    (hf : ∀ k (hk : k < υs.length), BC.Subtype D Δ Γ A υs[k] (υs'[k]'(hlenυ ▸ hk))) :
+    BC.Subtype D Δ Γ A (.variants T τs V₁) (.cons T n' τs' υs') := by
+  have hw' := h.wf_fwd hD hw
+  obtain ⟨hτs', -, -⟩ := BC.Ty.WellFormed.cons_iff.mp hw'
+  obtain ⟨-, ⟨T_d₀, hd₀, -, hVlen₀, -, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hw.toL
+  obtain ⟨hτs, -⟩ := BC.Ty.WellFormed.variants_inv hw
+  have hshape := (h.toCompat hD hw).toShape
+  simp only [BC.Ty.shape, BC.Shape.adt.injEq, true_and] at hshape
+  have hlenτ : τs.length = τs'.length := by simpa using congrArg List.length hshape
+  refine .variantsCons rfl rfl hd₀ (by omega) hlenτ (fun j hj => ?_) hn hnone hlenυ hf
+  refine BC.Compat.ofShape (hτs _ (List.getElem_mem hj))
+    (hτs' _ (List.getElem_mem (hlenτ ▸ hj))) ?_
+  have := congrArg (fun l => l[j]?) hshape
+  simpa [List.getElem?_map, List.getElem?_eq_getElem hj,
+    List.getElem?_eq_getElem (hlenτ ▸ hj)] using this
+
+/-- Proof-only (merge m638A): **the target node `τ₀` of the field `k` of the variant `n` of a set
+    of variants** in a structural target `τ`: the field of the same variant of a set of variants,
+    the declared field of a folded ADT (constructor without existentials), or the field of the
+    constructor application. -/
+abbrev Ty.VariantsFieldStep_m638 (D : DeclCtx) (T : String) (n k : Nat) (τ τ₀ : Ty) : Prop :=
+  (∃ τs' V' υs', τ = .variants T τs' V' ∧ Variants.lookup V' n = some υs' ∧
+      υs'[k]? = some τ₀) ∨
+    (∃ T_d αs' τs', τ = .adt T (αs'.map LftVar.ofOpt) τs' ∧ D.HasTypeDecl T T_d ∧
+      T_d.ctorExists n = [] ∧ (T_d.fieldTypes n αs' τs')[k]? = some τ₀) ∨
+    (∃ τs' υs', τ = .cons T n τs' υs' ∧ υs'[k]? = some τ₀)
+
+/-- The target node names only lifetimes of the target. -/
+theorem Ty.VariantsFieldStep_m638.lifetimes_subset {D : DeclCtx} {T : String} {n k : Nat}
+    {τ τ₀ : Ty} (h : Ty.VariantsFieldStep_m638 D T n k τ τ₀) : τ₀.lifetimes ⊆ τ.lifetimes := by
+  rcases h with ⟨τs', V', υs', rfl, hl, hk⟩ | ⟨T_d, αs', τs', rfl, -, -, hF⟩ |
+    ⟨τs', υs', rfl, hk⟩
+  · exact fun x hx => Ty.mem_lifetimes_variants.mpr
+      ⟨υs', Variants.lookup_mem hl, _, List.mem_of_getElem? hk, hx⟩
+  · exact Ty.ArlPathAt.fieldType_lifetimes_subset hF
+  · intro x hx
+    simp only [Ty.lifetimes]
+    exact (mem_foldl_union _ _ _ _).mpr (.inr ⟨_, List.mem_of_getElem? hk, hx⟩)
+
+/-- The target node is determined by the target, the variant and the field. -/
+theorem Ty.VariantsFieldStep_m638.det {D : DeclCtx} {T : String} {n k : Nat} {τ τ₀ τ₁ : Ty}
+    (h₀ : Ty.VariantsFieldStep_m638 D T n k τ τ₀) (h₁ : Ty.VariantsFieldStep_m638 D T n k τ τ₁) :
+    τ₀ = τ₁ := by
+  rcases h₀ with ⟨τs', V', υs', rfl, hl, hk⟩ | ⟨T_d, αs', τs', rfl, hd, -, hF⟩ |
+    ⟨τs', υs', rfl, hk⟩
+  · rcases h₁ with ⟨τs₁, V₁, υs₁, he, hl₁, hk₁⟩ | ⟨_, _, _, he, -⟩ | ⟨_, _, he, -⟩
+    · simp only [Ty.variants.injEq] at he
+      obtain ⟨-, rfl, rfl⟩ := he
+      rw [hl] at hl₁
+      cases hl₁
+      rw [hk] at hk₁
+      exact Option.some.inj hk₁
+    · cases he
+    · cases he
+  · rcases h₁ with ⟨_, _, _, he, -⟩ | ⟨T_d₁, αs₁, τs₁, he, hd₁, -, hF₁⟩ | ⟨_, _, he, -⟩
+    · cases he
+    · simp only [Ty.adt.injEq] at he
+      obtain ⟨-, hα, rfl⟩ := he
+      have hα' : αs' = αs₁ := List.map_injective_iff.mpr (fun _ _ h => LftVar.ofOpt_inj.mp h) hα
+      subst hα'
+      obtain rfl := hd.unique hd₁
+      rw [hF] at hF₁
+      exact Option.some.inj hF₁
+    · cases he
+  · rcases h₁ with ⟨_, _, _, he, -⟩ | ⟨_, _, _, he, -⟩ | ⟨τs₁, υs₁, he, hk₁⟩
+    · cases he
+    · cases he
+    · simp only [Ty.cons.injEq] at he
+      obtain ⟨-, -, rfl, rfl⟩ := he
+      rw [hk] at hk₁
+      exact Option.some.inj hk₁
+
+/-- The target of a step is a structural target. -/
+theorem Ty.VariantsFieldStep_m638.str {D : DeclCtx} {T : String} {n k : Nat} {τ τ₀ : Ty}
+    (h : Ty.VariantsFieldStep_m638 D T n k τ τ₀) :
+    (∃ T' τs' V', τ = .variants T' τs' V') ∨ (∃ T' αs' τs', τ = .adt T' αs' τs') ∨
+      ∃ T' n' τs' υs', τ = .cons T' n' τs' υs' := by
+  rcases h with ⟨τs', V', -, rfl, -⟩ | ⟨-, αs', τs', rfl, -⟩ | ⟨τs', υs', rfl, -⟩
+  · exact .inl ⟨_, _, _, rfl⟩
+  · exact .inr (.inl ⟨_, _, _, rfl⟩)
+  · exact .inr (.inr ⟨_, _, _, _, rfl⟩)
+
+/-- **A trans-free subtyping at a set of variants entered at a field of a present variant**
+    (merge m638A): at a structural target (a set of variants, a folded ADT, a constructor) the
+    field `k` of the variant `n` of the source is below a field `τ₀` of the target (the target
+    node of a descent); every field below `τ₀` rebuilds the subtyping (Subtype-Refl,
+    Subtype-Variants, Subtype-Variants-Adt, Subtype-Variants-Cons, Subtype-Variants-Struct). -/
+theorem SubtypeTF.variants_fieldStep_m638 {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    (hD : D.WellFormed) {Α : LftSet} {T : String} {τs : List Ty} {V : List (Option (List Ty))}
+    {τ : Ty} {n : Nat} {υs : List Ty} {k : Nat} {σ₀ : Ty}
+    (hwf : (Ty.variants T τs V).WellFormed D Δ) (h : SubtypeTF D Δ Γ Α (.variants T τs V) τ)
+    (hstr : (∃ T' τs' V', τ = .variants T' τs' V') ∨ (∃ T' αs' τs', τ = .adt T' αs' τs') ∨
+      ∃ T' n' τs' υs', τ = .cons T' n' τs' υs')
+    (hl : Variants.lookup V n = some υs) (hk : υs[k]? = some σ₀) :
+    ∃ τ₀, SubtypeTF D Δ Γ Α σ₀ τ₀ ∧ SubtypeTF.DescTgt_m186B D Δ τ τ₀ ∧
+      Ty.VariantsFieldStep_m638 D T n k τ τ₀ ∧
+      ∀ σ₀', SubtypeTF D Δ Γ Α σ₀' τ₀ →
+        SubtypeTF D Δ Γ Α (.variants T τs (V.set n (some (υs.set k σ₀')))) τ := by
+  obtain ⟨hkl, e₀⟩ := List.getElem?_eq_some_iff.mp hk
+  have hnV : n < V.length := Variants.lt_length_of_lookup hl
+  have hwσ : σ₀.WellFormed D Δ := by
+    rw [← e₀]
+    exact (Ty.WellFormed.variants_inv hwf).2 _ _ hl _ hkl
+  have h₀ := h
+  cases h with
+  | refl he =>
+      subst he
+      refine ⟨σ₀, .refl rfl, ⟨fun _ _ => hwσ, fun _ hv => ?_⟩, .inl ⟨τs, V, υs, rfl, hl, hk⟩,
+        fun σ₀' hσ' => SubtypeTF.variants_setField_m638 hD hwf h₀ hl hl hkl fun _ => by
+          rw [e₀]
+          exact hσ'⟩
+      exact Ty.ValidLifetimes_variants.mp hv υs (Variants.lookup_mem hl) _ (List.mem_of_getElem? hk)
+  | @variants _ _ _ _ T₁ τs₁ τs' V₁ V' h0 h1 _ hnone hlen hall =>
+      simp only [Ty.variants.injEq] at h0
+      obtain ⟨rfl, rfl, rfl⟩ := h0
+      subst h1
+      obtain ⟨υs', hl'⟩ := Option.ne_none_iff_exists'.mp
+        (hnone n (by rw [hl]; exact Option.some_ne_none _))
+      have hkl' : k < υs'.length := hlen n υs υs' ⟨hl, hl'⟩ ▸ hkl
+      refine ⟨υs'[k], by rw [← e₀]; exact hall n υs υs' ⟨hl, hl'⟩ k hkl hkl',
+        ⟨fun _ hw => (Ty.WellFormed.variants_inv hw).2 _ _ hl' _ hkl',
+          fun _ hv => Ty.ValidLifetimes_variants.mp hv υs' (Variants.lookup_mem hl') _
+            (List.getElem_mem hkl')⟩,
+        .inl ⟨τs', V', υs', rfl, hl', List.getElem?_eq_getElem hkl'⟩,
+        fun σ₀' hσ' => SubtypeTF.variants_setField_m638 hD hwf h₀ hl hl' hkl fun _ => hσ'⟩
+  | @variantsAdt _ _ _ _ T₁ T_d αs' τs₁ τs' V₁ h0 h1 hcore hd hex hlen hall =>
+      simp only [Ty.variants.injEq] at h0
+      obtain ⟨rfl, rfl, rfl⟩ := h0
+      subst h1
+      have hlenμ := hlen n υs hl
+      have hkf : k < (T_d.fieldTypes n αs' τs').length := hlenμ ▸ hkl
+      refine ⟨(T_d.fieldTypes n αs' τs')[k], by rw [← e₀]; exact hall n υs hl k hkl hkf,
+        ⟨fun hD' hw => ?_, fun _ hv => ?_⟩,
+        .inr (.inl ⟨T_d, αs', τs', rfl, hd, hex n υs hl, List.getElem?_eq_getElem hkf⟩),
+        fun σ₀' hσ' => ?_⟩
+      · obtain ⟨⟨T_d', hd', -, harity⟩, hτs, -⟩ := Ty.WellFormed.adt_iff.mp hw
+        obtain rfl := hd.unique hd'
+        exact TypeDecl.fieldTypes_wellFormed_of_args hD' hd harity hτs k hkf
+      · obtain ⟨hαs, hτs⟩ := Ty.ValidLifetimes_adt.mp hv
+        exact TypeDecl.fieldTypes_allLive
+          (fun a ha => LftValidV_ofOpt.mp (hαs _ (List.mem_map_of_mem ha))) hτs n
+          (List.getElem_mem hkf)
+      · have hex' : ∀ m υs₁, Variants.lookup (V.set n (some (υs.set k σ₀'))) m = some υs₁ →
+            T_d.ctorExists m = [] := fun m υs₁ h1 => by
+          by_cases hmn : m = n
+          · subst hmn
+            exact hex _ _ hl
+          · rw [Variants.lookup_set_ne hmn] at h1
+            exact hex m υs₁ h1
+        have hlen' : ∀ m υs₁, Variants.lookup (V.set n (some (υs.set k σ₀'))) m = some υs₁ →
+            υs₁.length = (T_d.fieldTypes m αs' τs').length := fun m υs₁ h1 => by
+          by_cases hmn : m = n
+          · subst hmn
+            rw [Variants.lookup_set_self hnV] at h1
+            cases h1
+            simpa using hlenμ
+          · rw [Variants.lookup_set_ne hmn] at h1
+            exact hlen m υs₁ h1
+        have hall' : ∀ m υs₁, Variants.lookup (V.set n (some (υs.set k σ₀'))) m = some υs₁ →
+            ∀ j (hj : j < υs₁.length) (hj' : j < (T_d.fieldTypes m αs' τs').length),
+              SubtypeTF D Δ Γ Α υs₁[j] (T_d.fieldTypes m αs' τs')[j] := by
+          intro m υs₁ h1 j hj hj'
+          by_cases hmn : m = n
+          · subst hmn
+            rw [Variants.lookup_set_self hnV] at h1
+            cases h1
+            by_cases hjk : j = k
+            · subst hjk
+              simp only [List.getElem_set_self]
+              exact hσ'
+            · simp only [List.getElem_set_ne (Ne.symm hjk)]
+              exact hall m υs hl j (by simpa using hj) hj'
+          · rw [Variants.lookup_set_ne hmn] at h1
+            exact hall m υs₁ h1 j hj hj'
+        exact .variantsAdt rfl rfl (coreVariantsAdt_m638 hD hcore hwf (by simp) hd hex' hlen'
+          fun m υs hm j hj hj' => (hall' m υs hm j hj hj').toSubtype) hd hex' hlen' hall'
+  | @variantsCons _ _ _ _ T₁ n' τs₁ τs' υs' V₁ h0 h1 hcore hnone hlen hall =>
+      simp only [Ty.variants.injEq] at h0
+      obtain ⟨rfl, rfl, rfl⟩ := h0
+      subst h1
+      have hn' : n = n' := by
+        by_contra hne
+        rw [hnone n hne] at hl
+        cases hl
+      subst hn'
+      have hkl' : k < υs'.length := hlen υs hl ▸ hkl
+      refine ⟨υs'[k], by rw [← e₀]; exact hall υs hl k hkl hkl',
+        ⟨fun _ hw => (Ty.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hkl'),
+          fun _ hv => Ty.ValidLifetimes_cons.mp hv _ (List.getElem_mem hkl')⟩,
+        .inr (.inr ⟨τs', υs', rfl, List.getElem?_eq_getElem hkl'⟩), fun σ₀' hσ' => ?_⟩
+      have hlen₁ : (υs.set k σ₀').length = υs'.length := by simpa using hlen υs hl
+      have hfld : ∀ j (hj : j < (υs.set k σ₀').length) (hj' : j < υs'.length),
+          SubtypeTF D Δ Γ Α (υs.set k σ₀')[j] υs'[j] := by
+        intro j hj hj'
+        by_cases hjk : j = k
+        · subst hjk
+          simp only [List.getElem_set_self]
+          exact hσ'
+        · simp only [List.getElem_set_ne (Ne.symm hjk)]
+          exact hall υs hl j (by simpa using hj) hj'
+      have hW1 : Variants.lookup (V.set n (some (υs.set k σ₀'))) n = some (υs.set k σ₀') :=
+        Variants.lookup_set_self hnV
+      have hnone' : ∀ m, m ≠ n → Variants.lookup (V.set n (some (υs.set k σ₀'))) m = none :=
+        fun m hm => (Variants.lookup_set_ne hm).trans (hnone m hm)
+      exact .variantsCons rfl rfl
+        (coreVariantsCons_m638 hD hcore hwf (by simp) hW1 hnone' hlen₁
+          fun j hj => (hfld j hj (hlen₁ ▸ hj)).toSubtype)
+        hnone' (fun ws hws => by rw [hW1] at hws; cases hws; exact hlen₁)
+        (fun ws hws j hj hj' => by rw [hW1] at hws; cases hws; exact hfld j hj hj')
+  | @variantsStruct _ _ _ _ T₁ T_d τs₁ τs' υs' V₁ h0 h1 hcore hd hone hex0 hlen hall =>
+      simp only [Ty.variants.injEq] at h0
+      obtain ⟨rfl, rfl, rfl⟩ := h0
+      subst h1
+      obtain ⟨-, ⟨T_d₀, hd₀, -, hVlen₀, -, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hwf.toL
+      obtain rfl := hd.unique hd₀
+      have hn0 : n = 0 := by omega
+      subst hn0
+      have hkl' : k < υs'.length := hlen υs hl ▸ hkl
+      refine ⟨υs'[k], by rw [← e₀]; exact hall υs hl k hkl hkl',
+        ⟨fun _ hw => (Ty.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hkl'),
+          fun _ hv => Ty.ValidLifetimes_cons.mp hv _ (List.getElem_mem hkl')⟩,
+        .inr (.inr ⟨τs', υs', rfl, List.getElem?_eq_getElem hkl'⟩), fun σ₀' hσ' => ?_⟩
+      have hlen₁ : (υs.set k σ₀').length = υs'.length := by simpa using hlen υs hl
+      have hfld : ∀ j (hj : j < (υs.set k σ₀').length) (hj' : j < υs'.length),
+          SubtypeTF D Δ Γ Α (υs.set k σ₀')[j] υs'[j] := by
+        intro j hj hj'
+        by_cases hjk : j = k
+        · subst hjk
+          simp only [List.getElem_set_self]
+          exact hσ'
+        · simp only [List.getElem_set_ne (Ne.symm hjk)]
+          exact hall υs hl j (by simpa using hj) hj'
+      have hW1 : Variants.lookup (V.set 0 (some (υs.set k σ₀'))) 0 = some (υs.set k σ₀') :=
+        Variants.lookup_set_self hnV
+      have hnone' : ∀ m, m ≠ 0 → Variants.lookup (V.set 0 (some (υs.set k σ₀'))) m = none :=
+        fun m hm => by
+          have hle : (V.set 0 (some (υs.set k σ₀'))).length ≤ m := by
+            simp only [List.length_set]
+            omega
+          unfold Variants.lookup
+          rw [List.getElem?_eq_none hle]
+          rfl
+      exact .variantsStruct rfl rfl
+        (coreVariantsCons_m638 hD hcore hwf (by simp) hW1 hnone' hlen₁
+          fun j hj => (hfld j hj (hlen₁ ▸ hj)).toSubtype)
+        hd hone hex0 (fun ws hws => by rw [hW1] at hws; cases hws; exact hlen₁)
+        (fun ws hws j hj hj' => by rw [hW1] at hws; cases hws; exact hfld j hj hj')
+  | _ =>
+      exfalso
+      rcases hstr with ⟨_, _, _, rfl⟩ | ⟨_, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩
+      · subst_vars
+        simp only [reduceCtorEq] at *
+      · subst_vars
+        simp only [reduceCtorEq] at *
+      · subst_vars
+        simp only [reduceCtorEq] at *
+
 /-- Proof-only (round 32): the outcomes of the descent of `σ ≤ τ` along a path `P` of the source
     to `u`: `u` reached (below a target node `t`, at an index `Α'`), or a node judgement
     (`SubtypeTF.ArlPreJ`) at a prefix `P₁`; each with the rebuild for any replacement. Round
@@ -155,6 +460,24 @@ theorem down {Α Α₀ : LftSet} {σ σ₀ τ τ₀ u : Ty} {e : PathElem} {P : 
     exact hb (hr w σ₀' hr₀ hw)
   · refine .inr ⟨e :: P₁, P₂, u₁, t, Β, by rw [hP]; rfl, hstep hst, hj, hτ.trans ht,
       fun w σ' hrep' hw => ?_⟩
+    obtain ⟨σ₀', hr₀, hb⟩ := hrep hrep'
+    exact hb (hr w σ₀' hr₀ hw)
+
+/-- Through a source step of several path elements (the variant and field of a set of
+    variants, merge m638A). -/
+theorem downs {Α Α₀ : LftSet} {σ σ₀ τ τ₀ u : Ty} {E P : PathElems}
+    (h : SubtypeTF.FieldDescRes_fwv D Δ Γ Α₀ σ₀ τ₀ P u) (hτ : SubtypeTF.DescTgt_m186B D Δ τ τ₀)
+    (hstep : ∀ {Q x}, Ty.LoanAtFP σ₀ Q x → Ty.LoanAtFP σ (E ++ Q) x)
+    (hrep : ∀ {Q x w σ'}, Ty.LoanReplaceFP σ (E ++ Q) x w σ' →
+      ∃ σ₀', Ty.LoanReplaceFP σ₀ Q x w σ₀' ∧
+        (SubtypeTF D Δ Γ Α₀ σ₀' τ₀ → SubtypeTF D Δ Γ Α σ' τ)) :
+    SubtypeTF.FieldDescRes_fwv D Δ Γ Α σ τ (E ++ P) u := by
+  rcases h with ⟨t, Β, hs, ht, hr⟩ | ⟨P₁, P₂, u₁, t, Β, hP, hst, hj, ht, hr⟩
+  · refine .inl ⟨t, Β, hs, hτ.trans ht, fun w σ' hrep' hw => ?_⟩
+    obtain ⟨σ₀', hr₀, hb⟩ := hrep hrep'
+    exact hb (hr w σ₀' hr₀ hw)
+  · refine .inr ⟨E ++ P₁, P₂, u₁, t, Β, by rw [hP, List.append_assoc], hstep hst, hj,
+      hτ.trans ht, fun w σ' hrep' hw => ?_⟩
     obtain ⟨σ₀', hr₀, hb⟩ := hrep hrep'
     exact hb (hr w σ₀' hr₀ hw)
 
@@ -215,7 +538,7 @@ theorem LftVar.closed_lift_fwv {α : Option LftVar} (h : LftVar.ClosedIn [] α) 
   · simp [LftVar.ClosedIn] at h
 
 /-- **Subtype-Refl decomposed by congruences along a path through loans**. -/
-theorem LoanCongrFP.refl_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+theorem LoanCongrFP.refl_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (hD : D.WellFormed) :
     ∀ {σ P u}, Ty.LoanAtFP σ P u → σ.WellFormed D Δ → ∀ {Α : LftSet},
       ∃ Α', LoanCongrFP D Δ Γ Α σ σ P u u Α' := by
   intro σ P u h
@@ -261,10 +584,19 @@ theorem LoanCongrFP.refl_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       intro hw Α
       obtain ⟨Α', h⟩ := ih (Ty.WellFormed.ifThenElse_iff.mp hw).2.2 (Α := Α)
       exact ⟨Α', .ite1 (.refl rfl) h⟩
+  | variants hl hk _ ih =>
+      intro hw Α
+      obtain ⟨hkl, e₀⟩ := List.getElem?_eq_some_iff.mp hk
+      obtain ⟨Α', h⟩ := ih (by rw [← e₀]; exact (Ty.WellFormed.variants_inv hw).2 _ _ hl _ hkl)
+        (Α := Α)
+      exact ⟨Α', .variants hw (.refl rfl) hl hl hk hk (fun σ' hσ' =>
+        SubtypeTF.variants_setField_m638 hD hw (.refl rfl) hl hl hkl fun _ => by
+          rw [e₀]
+          exact hσ') h⟩
 
 /-- **The field descent along a loan path of the source** (`reports/bc3-inv-fold15.md` §2.1):
     see the module docstring. By induction on the source's size, then the target's. -/
-theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (hD : D.WellFormed) :
     ∀ (n m : Nat) {Α : LftSet} {σ τ : Ty} {P : PathElems} {u : Ty},
       σ.size < n → τ.size < m → Ty.LoanAtFP σ P u → σ.WellFormed D Δ →
       SubtypeTF D Δ Γ Α σ τ → SubtypeTF.FieldDescRes_fwv D Δ Γ Α σ τ P u := by
@@ -293,10 +625,42 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       cases hr
       exact hw
   | cons e P =>
+  /- merge m638A: a set of variants of the source, entered at a field of a present variant -/
+  have vcase : ∀ {T τs V}, σ = .variants T τs V →
+      ((∃ T' τs' V', τ = .variants T' τs' V') ∨ (∃ T' αs' τs', τ = .adt T' αs' τs') ∨
+        ∃ T' n' τs' υs', τ = .cons T' n' τs' υs') →
+      SubtypeTF.FieldDescRes_fwv D Δ Γ Α σ τ (e :: P) u := by
+    intro T τs V hσv hstr
+    subst hσv
+    cases hσ with
+    | @variants _ _ _ nv υs k σ₀ _ P' hl hk hσ' =>
+        obtain ⟨τ₀, hc, hτ, -, hreb⟩ := SubtypeTF.variants_fieldStep_m638 hD hwf h hstr hl hk
+        obtain ⟨hkl, e₀⟩ := List.getElem?_eq_some_iff.mp hk
+        have hlt : σ₀.size < (Ty.variants T τs V).size := by
+          have h₁ := Tys.size_lt_of_mem (List.mem_of_getElem? hk)
+          have h₂ := Variants.size_lt_of_mem (Variants.lookup_mem hl)
+          simp only [Ty.size]
+          omega
+        have hw₀ : σ₀.WellFormed D Δ := by
+          rw [← e₀]
+          exact (Ty.WellFormed.variants_inv hwf).2 _ _ hl _ hkl
+        exact (child hlt hσ' hw₀ hc).downs (E := [.field nv, .field k]) hτ
+          (fun h' => .variants hl hk h') fun hr => by
+            cases hr with
+            | variants hl₀ hk₀ hr' =>
+                rw [hl] at hl₀
+                cases hl₀
+                rw [hk] at hk₀
+                cases hk₀
+                exact ⟨_, hr', hreb _⟩
   cases h with
+  | variants h0 h1 => exact vcase h0 (.inl ⟨_, _, _, h1⟩)
+  | variantsAdt h0 h1 => exact vcase h0 (.inr (.inl ⟨_, _, _, h1⟩))
+  | variantsCons h0 h1 => exact vcase h0 (.inr (.inr ⟨_, _, _, _, h1⟩))
+  | variantsStruct h0 h1 => exact vcase h0 (.inr (.inr ⟨_, _, _, _, h1⟩))
   | refl he =>
       subst he
-      obtain ⟨Α', hcg⟩ := LoanCongrFP.refl_fwv (Γ := Γ) (Α := Α) hσ hwf
+      obtain ⟨Α', hcg⟩ := LoanCongrFP.refl_fwv hD (Γ := Γ) (Α := Α) hσ hwf
       exact .inl ⟨u, Α', hcg.leaf,
         ⟨fun _ hw' => hσ.wellFormed hw', fun _ hv => hσ.allValid hv⟩, fun w σ' hr hw => hcg.replace hr hw⟩
   | ifThenElse h0 h1 hc₀ hc₁ =>
@@ -504,6 +868,44 @@ theorem SubtypeTF.fieldDesc_fwv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
                 exact hc'
               · simp only [List.getElem_set_ne (Ne.symm hjk)]
                 exact hall j hj'
+  | @consVariants _ _ _ _ T n' τs τs' υs υs' V' h0 h1 hcore hlk hlenυ hall =>
+      subst h0 h1
+      cases hσ with
+      | @cons _ _ _ _ k σ₀ _ _ hget hσ' =>
+          obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
+          have hk' : k < υs'.length := hlenυ ▸ hk
+          have hck := hall k hk
+          rw [e₀] at hck
+          have hlt : σ₀.size < (Ty.cons T n' τs υs).size := by
+            have := Tys.size_lt_of_mem (List.mem_of_getElem? hget)
+            simp only [Ty.size]
+            omega
+          have hτ : SubtypeTF.DescTgt_m186B D Δ (.variants T τs' V') υs'[k] :=
+            ⟨fun _ hw => (Ty.WellFormed.variants_inv hw).2 n' υs' hlk k hk',
+              fun _ hv => Ty.ValidLifetimes_variants.mp hv υs' (Variants.lookup_mem hlk) _
+                (List.getElem_mem hk')⟩
+          refine (child hlt hσ' ((Ty.WellFormed.cons_iff.mp hwf).2.2 _
+            (List.mem_of_getElem? hget)) hck).down hτ (fun h => .cons hget h) fun hr => ?_
+          cases hr with
+          | @cons _ _ _ _ _ _ σ₀' _ _ _ hg hr' =>
+              rw [hget] at hg
+              cases hg
+              refine ⟨_, hr', fun hc' => ?_⟩
+              have hfld : ∀ j (hj : j < (υs.set k σ₀').length) (hj' : j < υs'.length),
+                  SubtypeTF D Δ Γ Α (υs.set k σ₀')[j] υs'[j] := by
+                intro j hj hj'
+                have hj₀ : j < υs.length := by simpa using hj
+                by_cases hjk : j = k
+                · subst hjk
+                  simp only [List.getElem_set_self]
+                  exact hc'
+                · simp only [List.getElem_set_ne (Ne.symm hjk)]
+                  exact hall j hj₀
+              have hlen' : (υs.set k σ₀').length = υs'.length := by simpa using hlenυ
+              exact .consVariants rfl rfl
+                (Subtype.cons_variants_fields hD hcore hwf hlk hlen'
+                  fun j hj hj' => (hfld j hj hj').toSubtype)
+                hlk hlen' fun j hj => hfld j hj (hlen' ▸ hj)
   | mutBorrowDeadRight h1 hd hf _ hc =>
       exact .inr ⟨[], e :: P, σ, τ, Α, rfl, .nil, .inr (.inr ⟨.inl ⟨_, _, _, h1, hd⟩, hf, h1 ▸ hc⟩), .refl,
         fun w σ' hr hw => by
@@ -562,6 +964,15 @@ theorem Ty.LoanAtFP.det_fwv : ∀ {τ P u u'}, Ty.LoanAtFP τ P u → Ty.LoanAtF
       intro h'
       cases h' with
       | ite1 h' => exact ih h'
+  | variants hl hk _ ih =>
+      intro h'
+      cases h' with
+      | variants hl' hk' h' =>
+          rw [hl] at hl'
+          cases hl'
+          rw [hk] at hk'
+          cases hk'
+          exact ih h'
 
 end BorrowCheck.BC
 
@@ -579,117 +990,179 @@ private theorem Value.SLPathFP.split_nil_fwv {v : Value} {R : PathElems} {R' P�
 /-- **A split of the BC path of a path through loans is the image of a split of the path**
     (a hidden shared loan's `.loan` goes with either side). -/
 theorem Value.SLPathFP.split_fwv {v : Value} {R : PathElems} {R' : BC.PathElems}
-    (h : v.SLPathFP R R') : ∀ {P₁ P₂ : BC.PathElems}, R' = P₁ ++ P₂ →
-      ∃ R₁ R₂, R = R₁ ++ R₂ ∧ v.SLPathFP R₁ P₁ ∧ ∀ {N}, Read v R₁ N → N.SLPathFP R₂ P₂ := by
+    (h : v.SLPathFP R R') : ∀ {P₁ P₂ : BC.PathElems} {y : BC.Ty}, R' = P₁ ++ P₂ →
+      BC.Ty.LoanAtFP v.toBC P₁ y → ∃ R₁ R₂, R = R₁ ++ R₂ ∧ v.SLPathFP R₁ P₁ ∧ ∀ {N}, Read v R₁ N → N.SLPathFP R₂ P₂ := by
   induction h with
   | nil =>
-      intro P₁ P₂ hP
+      intro P₁ P₂ _ hP _
       obtain ⟨rfl, rfl⟩ := List.append_eq_nil_iff.mp hP.symm
       exact Value.SLPathFP.split_nil_fwv .nil rfl
   | @box v P P' h' ih =>
-      intro P₁ P₂ hP
+      intro P₁ P₂ y hP hx
       rcases P₁ with _ | ⟨x, P₁⟩
       · exact Value.SLPathFP.split_nil_fwv (.box h') hP
       simp only [List.cons_append, List.cons.injEq] at hP
       obtain ⟨rfl, hP⟩ := hP
-      obtain ⟨R₁, R₂, rfl, hs, hrest⟩ := ih hP
+      have hx' : BC.Ty.LoanAtFP v.toBC P₁ y := by
+        simp only [Value.toBC] at hx
+        cases hx with
+        | box hx' => exact hx'
+      obtain ⟨R₁, R₂, rfl, hs, hrest⟩ := ih hP hx'
       refine ⟨.deref :: R₁, R₂, rfl, .box hs, fun hr => ?_⟩
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
       exact hrest hcr
   | @mutBorrow ℓ α₀ α τ_p_0 τ_p v P P' h' ih =>
-      intro P₁ P₂ hP
+      intro P₁ P₂ y hP hx
       rcases P₁ with _ | ⟨x, P₁⟩
       · exact Value.SLPathFP.split_nil_fwv (.mutBorrow h') hP
       simp only [List.cons_append, List.cons.injEq] at hP
       obtain ⟨rfl, hP⟩ := hP
-      obtain ⟨R₁, R₂, rfl, hs, hrest⟩ := ih hP
+      have hx' : BC.Ty.LoanAtFP v.toBC P₁ y := by
+        simp only [Value.toBC] at hx
+        cases hx with
+        | mutBorrow hx' => exact hx'
+      obtain ⟨R₁, R₂, rfl, hs, hrest⟩ := ih hP hx'
       refine ⟨.deref :: R₁, R₂, rfl, .mutBorrow hs, fun hr => ?_⟩
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
       exact hrest hcr
   | @tuple vs i v P P' hget h' ih =>
-      intro P₁ P₂ hP
+      intro P₁ P₂ y hP hx
       rcases P₁ with _ | ⟨x, P₁⟩
       · exact Value.SLPathFP.split_nil_fwv (.tuple hget h') hP
       simp only [List.cons_append, List.cons.injEq] at hP
       obtain ⟨rfl, hP⟩ := hP
-      obtain ⟨R₁, R₂, rfl, hs, hrest⟩ := ih hP
+      have hx' : BC.Ty.LoanAtFP v.toBC P₁ y := by
+        simp only [Value.toBC] at hx
+        cases hx with
+        | tuple hg hx' =>
+            rw [List.getElem?_map, hget] at hg
+            cases hg
+            exact hx'
+      obtain ⟨R₁, R₂, rfl, hs, hrest⟩ := ih hP hx'
       refine ⟨.field i :: R₁, R₂, rfl, .tuple hget hs, fun hr => ?_⟩
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, hget, Option.some.injEq] at hc
       subst hc
       exact hrest hcr
   | @adt T n hdr τs vs ηs ζ φ i v P P' hget h' ih =>
-      intro P₁ P₂ hP
+      intro P₁ P₂ y hP hx
       rcases P₁ with _ | ⟨x, P₁⟩
       · exact Value.SLPathFP.split_nil_fwv (.adt hget h') hP
       simp only [List.cons_append, List.cons.injEq] at hP
       obtain ⟨rfl, hP⟩ := hP
-      obtain ⟨R₁, R₂, rfl, hs, hrest⟩ := ih hP
+      have hx' : BC.Ty.LoanAtFP v.toBC P₁ y := by
+        simp only [Value.toBC] at hx
+        cases hx with
+        | cons hg hx' =>
+            rw [List.getElem?_map, hget] at hg
+            cases hg
+            exact hx'
+      obtain ⟨R₁, R₂, rfl, hs, hrest⟩ := ih hP hx'
       refine ⟨.field i :: R₁, R₂, rfl, .adt hget hs, fun hr => ?_⟩
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, hget, Option.some.injEq] at hc
       subst hc
       exact hrest hcr
   | @fakeMutLoan α v P P' h' ih =>
-      intro P₁ P₂ hP
+      intro P₁ P₂ y hP hx
       rcases P₁ with _ | ⟨x, P₁⟩
       · exact Value.SLPathFP.split_nil_fwv (.fakeMutLoan h') hP
       simp only [List.cons_append, List.cons.injEq] at hP
       obtain ⟨rfl, hP⟩ := hP
-      obtain ⟨R₁, R₂, rfl, hs, hrest⟩ := ih hP
+      have hx' : BC.Ty.LoanAtFP v.toBC P₁ y := by
+        simp only [Value.toBC] at hx
+        cases hx with
+        | mutLoan hx' => exact hx'
+      obtain ⟨R₁, R₂, rfl, hs, hrest⟩ := ih hP hx'
       refine ⟨.loan :: R₁, R₂, rfl, .fakeMutLoan hs, fun hr => ?_⟩
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
       exact hrest hcr
   | @shrLoanVis ℓ α v P P' h' ih =>
-      intro P₁ P₂ hP
+      intro P₁ P₂ y hP hx
       rcases P₁ with _ | ⟨x, P₁⟩
       · exact Value.SLPathFP.split_nil_fwv (.shrLoanVis h') hP
       simp only [List.cons_append, List.cons.injEq] at hP
       obtain ⟨rfl, hP⟩ := hP
-      obtain ⟨R₁, R₂, rfl, hs, hrest⟩ := ih hP
+      have hx' : BC.Ty.LoanAtFP v.toBC P₁ y := by
+        simp only [Value.toBC] at hx
+        cases hx with
+        | shrLoan hx' => exact hx'
+      obtain ⟨R₁, R₂, rfl, hs, hrest⟩ := ih hP hx'
       refine ⟨.loan :: R₁, R₂, rfl, .shrLoanVis hs, fun hr => ?_⟩
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
       exact hrest hcr
   | @shrLoanHid ℓ α v P P' h' ih =>
-      intro P₁ P₂ hP
+      intro P₁ P₂ y hP hx
       rcases P₁ with _ | ⟨x, P₁⟩
       · exact Value.SLPathFP.split_nil_fwv (.shrLoanHid h') hP
-      obtain ⟨R₁, R₂, rfl, hs, hrest⟩ := ih hP
+      obtain ⟨R₁, R₂, rfl, hs, hrest⟩ := ih hP (by simpa only [Value.toBC] using hx)
       refine ⟨.loan :: R₁, R₂, rfl, .shrLoanHid hs, fun hr => ?_⟩
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
       exact hrest hcr
   | @iteT s v τ_i_0 τ P P' h' ih =>
-      intro P₁ P₂ hP
+      intro P₁ P₂ y hP hx
       rcases P₁ with _ | ⟨x, P₁⟩
       · exact Value.SLPathFP.split_nil_fwv (.iteT h') hP
       simp only [List.cons_append, List.cons.injEq] at hP
       obtain ⟨rfl, hP⟩ := hP
-      obtain ⟨R₁, R₂, rfl, hs, hrest⟩ := ih hP
+      have hx' : BC.Ty.LoanAtFP v.toBC P₁ y := by
+        simp only [Value.toBC] at hx
+        cases hx with
+        | ite0 hx' => exact hx'
+      obtain ⟨R₁, R₂, rfl, hs, hrest⟩ := ih hP hx'
       refine ⟨.ifThenElse :: R₁, R₂, rfl, .iteT hs, fun hr => ?_⟩
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
       exact hrest hcr
   | @iteF s v τ_i_0 τ P P' h' ih =>
-      intro P₁ P₂ hP
+      intro P₁ P₂ y hP hx
       rcases P₁ with _ | ⟨x, P₁⟩
       · exact Value.SLPathFP.split_nil_fwv (.iteF h') hP
       simp only [List.cons_append, List.cons.injEq] at hP
       obtain ⟨rfl, hP⟩ := hP
-      obtain ⟨R₁, R₂, rfl, hs, hrest⟩ := ih hP
+      have hx' : BC.Ty.LoanAtFP v.toBC P₁ y := by
+        simp only [Value.toBC] at hx
+        cases hx with
+        | ite1 hx' => exact hx'
+      obtain ⟨R₁, R₂, rfl, hs, hrest⟩ := ih hP hx'
       refine ⟨.ifThenElse :: R₁, R₂, rfl, .iteF hs, fun hr => ?_⟩
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, Option.some.injEq] at hc
+      subst hc
+      exact hrest hcr
+  | @variants T n τs vs V i v P P' hn hget h' ih =>
+      intro P₁ P₂ y hP hx
+      rcases P₁ with _ | ⟨x, P₁⟩
+      · exact Value.SLPathFP.split_nil_fwv (.variants hn hget h') hP
+      rcases P₁ with _ | ⟨x', P₁⟩
+      · simp only [Value.toBC] at hx
+        cases hx
+      simp only [List.cons_append, List.cons.injEq] at hP
+      obtain ⟨rfl, rfl, hP⟩ := hP
+      have hx' : BC.Ty.LoanAtFP v.toBC P₁ y := by
+        simp only [Value.toBC] at hx
+        cases hx with
+        | variants hl hg hx' =>
+            rw [BC.Variants.lookup_set_self hn] at hl
+            cases hl
+            rw [List.getElem?_map, hget] at hg
+            cases hg
+            exact hx'
+      obtain ⟨R₁, R₂, rfl, hs, hrest⟩ := ih hP hx'
+      refine ⟨.field i :: R₁, R₂, rfl, .variants hn hget hs, fun hr => ?_⟩
+      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt, hget, Option.some.injEq] at hc
       subst hc
       exact hrest hcr
 
@@ -730,7 +1203,7 @@ theorem Env.FoldWrapVStep.of_fieldDesc {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
         refine ⟨ρ₀, rfl, ?_⟩
         by_contra hn
         exact hρ (.dead rfl hn)
-  obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := Value.SLPathFP.split_fwv hsR hPe
+  obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := Value.SLPathFP.split_fwv hsR hPe hst
   obtain ⟨N, hrN, hR₂⟩ := hrM.split
   cases BC.Ty.LoanAtFP.det_fwv hst (hs₁.read_toBC hrN)
   refine Env.FoldWrapVStep.of_selfTyped hwf hhw hcur hget hQ hrK hk hs₁.loanSpine hrN hρl hfg
@@ -793,7 +1266,7 @@ theorem Value.fieldDesc_of_wf_fwv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.Lft
   have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
   have hwfk := Values.WellFormed.get hvs k hk
   have hfwf : vs[k].toBC.WellFormed D Δ.toBC := (hwfk.weak hD).toBCWF
-  exact ⟨T_d, hT, hk', BC.SubtypeTF.fieldDesc_fwv _ _ (Nat.lt_succ_self _) (Nat.lt_succ_self _)
+  exact ⟨T_d, hT, hk', BC.SubtypeTF.fieldDesc_fwv hD _ _ (Nat.lt_succ_self _) (Nat.lt_succ_self _)
     (hsR.read_toBC hru) hfwf ((hty trivial k hk hk').toTransFree hD hfwf)⟩
 
 end BorrowCheck.LLBCA

@@ -45,7 +45,7 @@ theorem Value.foldInfo_eq_some {v : Value} {c : Bool} {ηs : List Lifetime}
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | bot | fnPtr | ifThenElse => simp [Value.foldInfo] at h
+  | cyclicResLoan | box | bot | fnPtr | ifThenElse | variants => simp [Value.foldInfo] at h
 
 theorem Value.foldInfo_substLifetimes (σ : Lifetime → Lifetime) (v : Value) :
     (v.substLifetimes σ).foldInfo = v.foldInfo.map (infoMap σ) := by
@@ -66,7 +66,8 @@ theorem Value.foldInfo_substLifetimes (σ : Lifetime → Lifetime) (v : Value) :
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | fnPtr | ifThenElse => simp [Value.substLifetimes, Value.foldInfo]
+  | cyclicResLoan | box | fnPtr | ifThenElse | variants =>
+      simp [Value.substLifetimes, Value.foldInfo]
 
 theorem Value.foldInfo_rename (ρ : Lifetime → Lifetime) (v : Value) :
     (v.rename ρ).foldInfo = v.foldInfo.map (infoMap ρ) := by
@@ -93,7 +94,7 @@ theorem Value.foldInfo_rename (ρ : Lifetime → Lifetime) (v : Value) :
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | fnPtr | ifThenElse => simp [Value.rename, Value.foldInfo]
+  | cyclicResLoan | box | fnPtr | ifThenElse | variants => simp [Value.rename, Value.foldInfo]
 
 theorem Value.ownHidden_of_foldInfo {v w : Value} {σ : Lifetime → Lifetime}
     (h : w.foldInfo = v.foldInfo.map (infoMap σ)) : w.ownHidden = v.ownHidden.map σ := by
@@ -129,7 +130,7 @@ theorem Value.pinBlocks_iff (H : Lifetime → Prop) (v : Value) :
       | true => simp [Value.PinBlocks]
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | fakeMutLoan
   | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-  | activatedResLoan | box | adt | fnPtr | ifThenElse => simp [Value.PinBlocks]
+  | activatedResLoan | box | adt | fnPtr | ifThenElse | variants => simp [Value.PinBlocks]
 
 theorem Value.pinBlocks_substLifetimes (σ : Lifetime → Lifetime) (H : Lifetime → Prop)
     (v : Value) : (v.substLifetimes σ).PinBlocks H ↔ v.PinBlocks (fun η => H (σ η)) := by
@@ -156,7 +157,7 @@ theorem Value.pinBlocks_substLifetimes (σ : Lifetime → Lifetime) (H : Lifetim
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
-  | adt | fnPtr | ifThenElse => simp [Value.PinBlocks, Value.substLifetimes]
+  | adt | fnPtr | ifThenElse | variants => simp [Value.PinBlocks, Value.substLifetimes]
 
 theorem Value.pinBlocks_rename (ρ : Lifetime → Lifetime) (H : Lifetime → Prop)
     (v : Value) : (v.rename ρ).PinBlocks H ↔ v.PinBlocks (fun η => H (ρ η)) := by
@@ -190,7 +191,7 @@ theorem Value.pinBlocks_rename (ρ : Lifetime → Lifetime) (H : Lifetime → Pr
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
-  | fnPtr | ifThenElse => simp [Value.PinBlocks, Value.rename]
+  | fnPtr | ifThenElse | variants => simp [Value.PinBlocks, Value.rename]
 
 theorem Read.rename_inv (ρ : Lifetime → Lifetime) :
     ∀ (P : PathElems) {v w : Value}, Read (v.rename ρ) P w →

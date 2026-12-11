@@ -172,7 +172,7 @@ theorem Env.SimInvariant.actWrapDRKept_m185B {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, d, hget, hQ, hrK, hwK, hs, hc, hwfK, hP, hrc, hdw,
       hwP, hleaf, hdwf, hdal, hre, hhf, hmb, fun _ => .inl hkT, rfl⟩
   obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ :=
-    hA.reorg hwf hcore.borrowDepAcyclic hcore.closedCycles
+    hA.reorg hwf hcore.hiddenWf hcore.borrowDepAcyclic hcore.closedCycles
   obtain ⟨hrAll, hwAll, hru, hwu, hwe⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs c'

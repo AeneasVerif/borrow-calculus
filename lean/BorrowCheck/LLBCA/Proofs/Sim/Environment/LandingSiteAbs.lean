@@ -160,6 +160,54 @@ inductive Step (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) :
       Step D Δ Γ Α (.adt T αv τs) (.adt T αv' τs')
   | fnPtr {Α : BC.LftSet} {n : Nat} {C : List BC.LftVarConstraint} {τs : List BC.Ty}
       {τ v₁ : BC.Ty} : Step D Δ Γ Α (.fnPtr n C τs τ) v₁
+  | consVariants {Α : BC.LftSet} {T : String} {n : Nat} {τs τs' υs υs' : List BC.Ty}
+      {V' : List (Option (List BC.Ty))} :
+      BC.Variants.lookup V' n = some υs' → (hlenυ : υs.length = υs'.length) →
+      (∀ k (hk : k < υs.length), BC.SubtypeTF D Δ Γ Α υs[k] (υs'[k]'(hlenυ ▸ hk))) →
+      Step D Δ Γ Α (.cons T n τs υs) (.variants T τs' V')
+  | adtVariants {Α : BC.LftSet} {T : String} {T_d : BC.TypeDecl} {αv : List (Option BC.LftVar)}
+      {αs : List (Option Lifetime)} {τs τs' υs' : List BC.Ty} {V' : List (Option (List BC.Ty))} :
+      αv = αs.map BC.LftVar.ofOpt → D.HasTypeDecl T T_d → T_d.constructors.length = 1 →
+      T_d.ctorExists 0 = [] → BC.Variants.lookup V' 0 = some υs' →
+      (hlen : (T_d.fieldTypes 0 αs τs).length = υs'.length) →
+      (∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
+        BC.SubtypeTF D Δ Γ Α (T_d.fieldTypes 0 αs τs)[k] (υs'[k]'(hlen ▸ hk))) →
+      Step D Δ Γ Α (.adt T αv τs) (.variants T τs' V')
+  /-- Subtype-Variants: the fields of the variants present on both sides. -/
+  | variants {Α : BC.LftSet} {T : String} {τs τs' : List BC.Ty}
+      {V V' : List (Option (List BC.Ty))} :
+      (∀ n, BC.Variants.lookup V n ≠ none → BC.Variants.lookup V' n ≠ none) →
+      (∀ n υs υs', BC.Variants.lookup V n = some υs ∧ BC.Variants.lookup V' n = some υs' →
+        υs.length = υs'.length) →
+      (∀ n υs υs', BC.Variants.lookup V n = some υs ∧ BC.Variants.lookup V' n = some υs' →
+        ∀ k (hk : k < υs.length) (hk' : k < υs'.length), BC.SubtypeTF D Δ Γ Α υs[k] υs'[k]) →
+      Step D Δ Γ Α (.variants T τs V) (.variants T τs' V')
+  /-- Subtype-Variants-Adt: the fields of each variant at its declared field types. -/
+  | variantsAdt {Α : BC.LftSet} {T : String} {T_d : BC.TypeDecl} {τs τs' : List BC.Ty}
+      {αs' : List (Option Lifetime)} {V : List (Option (List BC.Ty))} :
+      D.HasTypeDecl T T_d →
+      (∀ n υs, BC.Variants.lookup V n = some υs →
+        υs.length = (T_d.fieldTypes n αs' τs').length) →
+      (∀ n υs, BC.Variants.lookup V n = some υs →
+        ∀ k (hk : k < υs.length) (hk' : k < (T_d.fieldTypes n αs' τs').length),
+          BC.SubtypeTF D Δ Γ Α υs[k] (T_d.fieldTypes n αs' τs')[k]) →
+      Step D Δ Γ Α (.variants T τs V) (.adt T (αs'.map BC.LftVar.ofOpt) τs')
+  /-- Subtype-Variants-Struct: a structure's set of variants below its constructor application. -/
+  | variantsStruct {Α : BC.LftSet} {T : String} {T_d : BC.TypeDecl} {τs τs' υs' : List BC.Ty}
+      {V : List (Option (List BC.Ty))} :
+      D.HasTypeDecl T T_d → T_d.constructors.length = 1 →
+      (∀ ws, BC.Variants.lookup V 0 = some ws → ws.length = υs'.length) →
+      (∀ ws, BC.Variants.lookup V 0 = some ws →
+        ∀ k (hk : k < ws.length) (hk' : k < υs'.length), BC.SubtypeTF D Δ Γ Α ws[k] υs'[k]) →
+      Step D Δ Γ Α (.variants T τs V) (.cons T 0 τs' υs')
+  /-- Subtype-Variants-Cons: a set of variants with at most the variant `n`. -/
+  | variantsCons {Α : BC.LftSet} {T : String} {n : Nat} {τs τs' υs' : List BC.Ty}
+      {V : List (Option (List BC.Ty))} :
+      (∀ i, i ≠ n → BC.Variants.lookup V i = none) →
+      (∀ ws, BC.Variants.lookup V n = some ws → ws.length = υs'.length) →
+      (∀ ws, BC.Variants.lookup V n = some ws →
+        ∀ k (hk : k < ws.length) (hk' : k < υs'.length), BC.SubtypeTF D Δ Γ Α ws[k] υs'[k]) →
+      Step D Δ Γ Α (.variants T τs V) (.cons T n τs' υs')
 
 /-- Every trans-free derivation ends with one of the rules of `ABS.Step`. -/
 theorem Step.of_tf {Γ : BC.LftCtx} {Α : BC.LftSet} {v τ : BC.Ty}
@@ -209,6 +257,13 @@ theorem Step.of_tf {Γ : BC.LftCtx} {Α : BC.LftSet} {v τ : BC.Ty}
   | adtStructAdt _ h0 h1 hd hone hex _ _ _ _ _ hf _ =>
       subst h0 h1; exact .adtStructAdt rfl rfl hd hone hex hf
   | fnPtr h0 => subst h0; exact .fnPtr
+  | consVariants h0 h1 _ hυ hlenυ hs => subst h0 h1; exact .consVariants hυ hlenυ hs
+  | adtVariants h0 h1 _ hT hone hex hυ hlen hs =>
+      subst h0 h1; exact .adtVariants rfl hT hone hex hυ hlen hs
+  | variants h0 h1 _ hpres hlen hs => subst h0 h1; exact .variants hpres hlen hs
+  | variantsAdt h0 h1 _ hT _ hlen hs => subst h0 h1; exact .variantsAdt hT hlen hs
+  | variantsStruct h0 h1 _ hT hone _ hlen hs => subst h0 h1; exact .variantsStruct hT hone hlen hs
+  | variantsCons h0 h1 _ hnone hlen hs => subst h0 h1; exact .variantsCons hnone hlen hs
 
 /-- A node read at a dead borrow type through a Dead-Right step
     (`Subtype-MutableBorrow-Dead-Right`, `Subtype-SharedBorrow-Dead-Right`) is a dead-borrow site
@@ -270,6 +325,13 @@ theorem mem_cons_lifetimes {x : Lifetime} {T : String} {n : Nat} {τs υs : List
     x ∈ (BC.Ty.cons T n τs υs).lifetimes := by
   simp only [BC.Ty.lifetimes]
   exact mem_foldl_lifetimes_of_mem (List.mem_of_getElem? hυ) hx
+
+theorem mem_variants_lifetimes {x : Lifetime} {T : String} {τs : List BC.Ty}
+    {V : List (Option (List BC.Ty))} {n : Nat} {υs : List BC.Ty} {k : Nat} {υ : BC.Ty}
+    (hn : BC.Variants.lookup V n = some υs) (hυ : υs[k]? = some υ) (hx : x ∈ υ.lifetimes) :
+    x ∈ (BC.Ty.variants T τs V).lifetimes :=
+  BC.Ty.mem_lifetimes_variants.mpr
+    ⟨υs, BC.Variants.lookup_mem hn, υ, List.mem_of_getElem? hυ, hx⟩
 
 /-- Without existential arguments, the field types are the four-argument ones. -/
 theorem fieldTypesExists_nil_eq (T_d : BC.TypeDecl) (n : Nat) (αs : List (Option Lifetime))
@@ -1035,6 +1097,16 @@ namespace ABS
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {a : Lifetime}
 
+/-- Into a field of an ADT value at a set of variants (the field types of its constructor). -/
+theorem landedOrSite_variants {T : String} {n : Nat} {c : Bool}
+    {hd : Option AdtHeader} {τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} {τs : List BC.Ty} {V : List (Option (List BC.Ty))}
+    {υs : List BC.Ty} {k : Nat} {w : Value} {υ : BC.Ty} {P : PathElems}
+    (hn : BC.Variants.lookup V n = some υs) (hw : vs[k]? = some w) (hυ : υs[k]? = some υ)
+    (h : Value.LandedOrSite D Δ Γ w υ P) :
+    Value.LandedOrSite D Δ Γ (.adt T n c hd τs' vs ηs ζ φ) (.variants T τs V) (.field k :: P) :=
+  h.descend (by simpa [Value.childAt] using hw) fun _ _ hs => .variants rfl hn hw hυ hs
+
 /-- A field of a constructed ADT value (BC sees a constructor application) on the path. -/
 theorem cons_case {Α : BC.LftSet} {T : String} {n : Nat} {hd : Option AdtHeader}
     {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
@@ -1074,6 +1146,11 @@ theorem cons_case {Α : BC.LftSet} {T : String} {n : Nat} {hd : Option AdtHeader
         (fieldTypesExists_nil_getElem? T_d n αs' τs' k).trans (List.getElem?_eq_getElem _)
       exact .adt hT hw hτk (ch hd fun x hx =>
         (mem_fieldTypes_lifetimes (T := T) hτk hx).resolve_right (by simp))
+  | consVariants hυ hlenυ hs' =>
+      have hd := hs' k hk'
+      simp only [List.getElem_map, hwk] at hd
+      have hυ' := List.getElem?_eq_getElem (hlenυ ▸ hk')
+      exact landedOrSite_variants hυ hw hυ' (ch hd fun x hx => mem_variants_lifetimes hυ hυ' hx)
   | bot => exact .of_bot
   | mutBorrowDeadRight hd => exact .of_deadRight (.inl ⟨_, _, _, hd, rfl⟩)
   | shrBorrowDeadRight hd => exact .of_deadRight (.inr ⟨_, _, hd, rfl⟩)
@@ -1215,6 +1292,123 @@ theorem folded_case (hD : D.WellFormed) {Α : BC.LftSet} {T : String} {n : Nat}
         ((hf k hk').toSubtype.mono_alpha Finset.subset_union_left)) fun x hx hle =>
           (mem_fieldTypes_lifetimes (T := T) hτk hx).elim (fun hm => h.up x hm hle)
             (fun hm => by simp at hm))
+  | adtVariants hαv hT₁ hone hex hυ hlenυ hs' =>
+      have hαs := List.map_injective_iff.mpr (fun x y hxy => BC.LftVar.ofOpt_inj.mp hxy) hαv
+      subst hαs
+      cases hT.unique hT₁
+      obtain rfl : n = 0 := by omega
+      have hη : ηs = [] := by
+        have := (hc2 rfl).1
+        rw [hex] at this
+        exact List.eq_nil_of_length_eq_zero (by simpa using this)
+      subst hη
+      simp only [List.map_nil, fieldTypesExists_nil_eq] at hcont hk'
+      have hυk := List.getElem?_eq_getElem (hlenυ ▸ hk')
+      exact landedOrSite_variants hυ hw hυk (ch ((hcont.mono_alpha Finset.subset_union_right).trans
+        ((hs' k hk').toSubtype.mono_alpha Finset.subset_union_left)) fun x hx hle =>
+          h.up x (mem_variants_lifetimes hυ hυk hx) hle)
+  | bot => exact .of_bot
+  | mutBorrowDeadRight hd => exact .of_deadRight (.inl ⟨_, _, _, hd, rfl⟩)
+  | shrBorrowDeadRight hd => exact .of_deadRight (.inr ⟨_, _, hd, rfl⟩)
+  | mutLoanRight hs' => exact mutLoanRight (ihτ _ (sz_mutLoan _ _)) h hsrc hs'
+  | mutLoanRightForget hα hs' hfg =>
+      subst hα; exact rightForget (ihτ _ (sz_mutLoan _ _)) h hsrc hs' hfg
+  | shrLoanRight hα hs' => subst hα; exact shrLoanRight (ihτ _ (sz_shrLoan _ _)) h hsrc hs'
+  | resBorrowRight hα hβ hs' hw =>
+      subst hα hβ; exact resBorrowRight (ihτ _ (sz_resBorrow _ _ _ _)) h hsrc hs' hw
+  | resLoanRight hα hβ hd c₁ c₂ hi w₁ w₂ =>
+      subst hα hβ
+      generalize hb : BC.LftVar.ofOpt _ = b at hi
+      cases Step.of_tf hi with
+      | mutLoanRight hi' =>
+          subst hb
+          exact resLoanRight_right (ihτ _ (sz_resLoan _ _ _ _ _)) h hd c₁ c₂ w₁ w₂ hsrc hi'
+      | mutLoanRightForget hβ' hi' hfg =>
+          subst hb
+          cases BC.LftVar.ofOpt_inj.mp hβ'
+          exact resLoanRight_forget (ihτ _ (sz_resLoan _ _ _ _ _)) h hd c₁ c₂ w₁ w₂ hsrc hi'
+            hfg
+
+/-- Into a field of a set-of-variants value, at the type of the field of its variant in a
+    structural type. -/
+theorem landedOrSite_vField {T : String} {n : Nat} {τs₀ : List BC.Ty} {vs : List Value}
+    {V₀ : List (Option (List BC.Ty))} {τ : BC.Ty} {k : Nat} {w : Value} {υ : BC.Ty}
+    {P : PathElems} (hw : vs[k]? = some w) (hυ : Value.VFieldTy D T n k τ υ)
+    (h : Value.LandedOrSite D Δ Γ w υ P) :
+    Value.LandedOrSite D Δ Γ (.variants T n τs₀ vs V₀) τ (.field k :: P) :=
+  h.descend (by simpa [Value.childAt] using hw) fun _ _ hs => .vField rfl hw hυ hs
+
+/-- A field of a set of variants (an LLBCα `Value.variants`) on the path. The structural rules
+    (Subtype-Variants, -Variants-Adt, -Variants-Struct, -Variants-Cons) read the field at the type
+    of the field of the actual variant `n` (present on the right: it is present on the left);
+    the right rules shrink the type, and ⊥ and the Dead-Right types stop the walk. -/
+theorem variants_case {Α : BC.LftSet} {T : String} {n : Nat} {τs : List BC.Ty}
+    {vs : List Value} {V : List (Option (List BC.Ty))} {k : Nat} {τ : BC.Ty} {P : PathElems}
+    (ihc : ∀ τ', Goal D Δ Γ a P τ')
+    (ihτ : ∀ τ', sizeOf τ' < sizeOf τ → Goal D Δ Γ a (.field k :: P) τ')
+    (h : Hyp D Δ Γ a Α (.variants T n τs vs V) τ (.field k :: P)) :
+    Value.LandedOrSite D Δ Γ (.variants T n τs vs V) τ (.field k :: P) := by
+  obtain ⟨w, hw, hsp⟩ := h.spine
+  obtain ⟨hk, hwk⟩ := List.getElem?_eq_some_iff.mp hw
+  obtain ⟨Αw, ad, hwf⟩ := h.wf
+  obtain ⟨-, ⟨T_d, hT, hnT, hVwf, -⟩, hvs⟩ := hwf
+  have hnV : n < V.length := by
+    obtain ⟨-, ⟨T_d', hT', -, hlenV, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+    cases hT.unique hT'
+    rw [List.length_set] at hlenV
+    omega
+  have hwfw : ∃ (Αw : BC.LftSet) (ad : Bool), w.WellFormed D Δ Γ Αw ad :=
+    ⟨Αw, ad, hwk ▸ Values.WellFormed.get hvs k hk⟩
+  have ch : ∀ {Α' : BC.LftSet} {τ' : BC.Ty}, BC.SubtypeTF D Δ.toBC Γ Α' w.toBC τ' →
+      (∀ x ∈ τ'.lifetimes, x ∈ τ.lifetimes) → Value.LandedOrSite D Δ Γ w τ' P :=
+    fun hs hsub => ihc _ w _ (h.child hw hs hwfw (fun x hx => h.up x (hsub x hx))
+      (hwk ▸ Values.AnchorsHidden.get h.anch k hk) hsp)
+  have hsrc : (Value.variants T n τs vs V).toBC =
+      .variants T τs (V.set n (some (vs.map Value.toBC))) := by
+    simp [Value.toBC]
+  have hυw : (vs.map Value.toBC)[k]? = some w.toBC := by simp [hw]
+  have hk' : k < (vs.map Value.toBC).length := by simpa using hk
+  have hlk : BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) n =
+      some (vs.map Value.toBC) := BC.Variants.lookup_set_self hnV
+  have hs : Step D Δ.toBC Γ Α (.variants T τs (V.set n (some (vs.map Value.toBC)))) τ :=
+    Step.of_tf (hsrc ▸ h.ty)
+  cases hs with
+  | refl =>
+      exact landedOrSite_vField hw (.variants hlk hυw)
+        (ch (Α' := Α) (.refl rfl) fun x hx => mem_variants_lifetimes hlk hυw hx)
+  | variants hpres hlen hsub =>
+      obtain ⟨υs', hυs'⟩ := Option.ne_none_iff_exists'.mp (hpres n (by simp [hlk]))
+      have hk'' : k < υs'.length := hlen n _ _ ⟨hlk, hυs'⟩ ▸ hk'
+      have hd := hsub n _ _ ⟨hlk, hυs'⟩ k hk' hk''
+      simp only [List.getElem_map, hwk] at hd
+      have hυ' := List.getElem?_eq_getElem hk''
+      exact landedOrSite_vField hw (.variants hυs' hυ')
+        (ch hd fun x hx => mem_variants_lifetimes hυs' hυ' hx)
+  | @variantsAdt _ T_d₁ _ τs' αs' _ hT₁ hlen hsub =>
+      have hk'' : k < (T_d₁.fieldTypes n αs' τs').length := hlen n _ hlk ▸ hk'
+      have hd := hsub n _ hlk k hk' hk''
+      simp only [List.getElem_map, hwk] at hd
+      have hτk := List.getElem?_eq_getElem hk''
+      exact landedOrSite_vField hw (.adt hT₁ hτk) (ch hd fun x hx =>
+        (mem_fieldTypes_lifetimes (T := T)
+          ((fieldTypesExists_nil_getElem? _ _ _ _ k).trans hτk) hx).resolve_right (by simp))
+  | variantsStruct hT₁ hone hlen hsub =>
+      cases hT.unique hT₁
+      obtain rfl : n = 0 := by omega
+      have hk'' := hlen _ hlk ▸ hk'
+      have hd := hsub _ hlk k hk' hk''
+      simp only [List.getElem_map, hwk] at hd
+      have hυ' := List.getElem?_eq_getElem hk''
+      exact landedOrSite_vField hw (.cons hυ') (ch hd fun x hx => mem_cons_lifetimes hυ' hx)
+  | @variantsCons _ m _ _ _ _ hnone hlen hsub =>
+      obtain rfl : n = m := Classical.byContradiction fun hne => by
+        rw [hnone n hne] at hlk
+        cases hlk
+      have hk'' := hlen _ hlk ▸ hk'
+      have hd := hsub _ hlk k hk' hk''
+      simp only [List.getElem_map, hwk] at hd
+      have hυ' := List.getElem?_eq_getElem hk''
+      exact landedOrSite_vField hw (.cons hυ') (ch hd fun x hx => mem_cons_lifetimes hυ' hx)
   | bot => exact .of_bot
   | mutBorrowDeadRight hd => exact .of_deadRight (.inl ⟨_, _, _, hd, rfl⟩)
   | shrBorrowDeadRight hd => exact .of_deadRight (.inr ⟨_, _, hd, rfl⟩)
@@ -1319,6 +1513,10 @@ theorem step (hD : D.WellFormed) (hl : BC.LftLive Γ a) {P : PathElems} {τ : BC
               cases c with
               | true => exact cons_case ihc ihτ h
               | false => exact folded_case hD ihc ihτ h
+          | _ => exact h.spine.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field k => exact variants_case ihc ihτ h
           | _ => exact h.spine.elim
       | ifThenElse s b w τi0 τ' =>
           cases e with

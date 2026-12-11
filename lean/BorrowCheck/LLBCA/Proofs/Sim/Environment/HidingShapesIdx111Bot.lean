@@ -27,7 +27,7 @@ reservation), and stop
   i.e. D-RES with the content unchanged and the guard at `∅` (both lifetimes dead), no `act`;
 * at a folded structure: the hypothesis `Env.BotStructOpen_m111C` (re-seed at that fold);
 * the landing node itself is a contradiction (its view, forgettable at `false`, would be dead).
-Crossed: tuples, constructor applications, fake loans, visible / hidden shared loans, the live
+Crossed: tuples, constructor applications, sets of variants, fake loans, visible / hidden shared loans, the live
 branch of a conditional (`BC.Forgettable.forgetHead` gives the child's forgettability; the
 rebuild goes up by the forgettability rules).
 
@@ -131,6 +131,75 @@ theorem shape_set_m111C {L : List BC.Ty} {j : Nat} {x T : BC.Ty} (hx : L[j]? = s
       obtain ⟨hj, hxj⟩ := List.getElem?_eq_some_iff.mp hx
       simp [hj, hxj]
   · rfl
+
+/-- Replacing a field of a present variant of a well-formed set of variants by a well-formed
+    type of the same shape keeps the set of variants well formed. -/
+theorem wf_variants_setField_m111C {Δ : BC.TyVarCtx} {T : String} {τs : List BC.Ty}
+    {V : List (Option (List BC.Ty))} {n k : Nat} {υs : List BC.Ty} {x T' : BC.Ty}
+    (hw : (BC.Ty.variants T τs V).WellFormed D Δ) (hl : BC.Variants.lookup V n = some υs)
+    (hx : υs[k]? = some x) (hTw : T'.WellFormed D Δ) (hTs : T'.shape = x.shape) :
+    (BC.Ty.variants T τs (V.set n (some (υs.set k T')))).WellFormed D Δ := by
+  have hnV : n < V.length := BC.Variants.lt_length_of_lookup hl
+  obtain ⟨hk, hxe⟩ := List.getElem?_eq_some_iff.mp hx
+  cases hw with
+  | variants hv hτs hT hlenτ hlenV hσ hlenυ hcomp hυw =>
+      injection hv with hT' hτ' hV'
+      subst hT' hτ' hV'
+      have hxw : x.WellFormed D Δ := hxe ▸ hυw n υs hl k hk
+      refine .variants rfl hτs hT hlenτ (by rw [List.length_set]; exact hlenV) hσ
+        (fun m ws hm => ?_) (fun m ws hm j hj hj' => ?_) (fun m ws hm j hj => ?_)
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [BC.Variants.lookup_set_self hnV, Option.some.injEq] at hm
+          subst hm
+          rw [List.length_set]
+          exact hlenυ m υs hl
+        · rw [BC.Variants.lookup_set_ne hmn] at hm
+          exact hlenυ m ws hm
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [BC.Variants.lookup_set_self hnV, Option.some.injEq] at hm
+          subst hm
+          have hj₁ : j < υs.length := by simpa using hj
+          have hc := hcomp m υs hl j hj₁ hj'
+          by_cases hjk : j = k
+          · subst hjk
+            simp only [List.getElem_set_self]
+            rw [hxe] at hc
+            exact BC.Compat.trans hc (BC.Compat.ofShape hxw hTw hTs.symm)
+          · simp only [List.getElem_set_ne (Ne.symm hjk)]
+            exact hc
+        · rw [BC.Variants.lookup_set_ne hmn] at hm
+          exact hcomp m ws hm j hj hj'
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [BC.Variants.lookup_set_self hnV, Option.some.injEq] at hm
+          subst hm
+          have hj₁ : j < υs.length := by simpa using hj
+          by_cases hjk : j = k
+          · subst hjk
+            simp only [List.getElem_set_self]
+            exact hTw
+          · simp only [List.getElem_set_ne (Ne.symm hjk)]
+            exact hυw m υs hl j hj₁
+        · rw [BC.Variants.lookup_set_ne hmn] at hm
+          exact hυw m ws hm j hj
+  | lit hv => cases hv
+  | var hv => cases hv
+  | tuple hv => cases hv
+  | adt hv => cases hv
+  | cons hv => cases hv
+  | box hv => cases hv
+  | mutBorrow hv => cases hv
+  | shrBorrow hv => cases hv
+  | mutLoan hv => cases hv
+  | shrLoan hv => cases hv
+  | resBorrow hv => cases hv
+  | resLoan hv => cases hv
+  | bot hv => cases hv
+  | symbolic hv => cases hv
+  | ifThenElse hv => cases hv
+  | fnPtr hv => cases hv
 
 /-! ## The `⊥` row at an index-free node -/
 
@@ -361,6 +430,36 @@ theorem Env.botModeBK_m392B {κ : Prop} {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftC
                   intro T_d' hT'
                   cases hT.unique hT'
                   exact hstruct) hf)
+  | @variants T n τs vs V k w _ R₁ π₁ hget _ ih =>
+      intro R R' Α' hP h
+      have hVwf := h.wf hs
+      have hf := h.2.2.1
+      have hnV : n < V.length := by
+        have hrd : Read F.root (F.Q₀ ++ .field F.k :: R) (.variants T n τs vs V) :=
+          F.hrK.append (.fieldAdt rfl (List.getElem?_eq_getElem F.hk) rfl h.2.1)
+        have hsp' : F.root.FoldedSpineAlong (F.Q₀ ++ .field F.k :: R) := by
+          rw [hP] at hspP
+          exact Value.FoldedSpineAlong.prefix_m73D (B := .field k :: R₁) (by simpa using hspP)
+        exact (Value.WellFormed.read_at_spine hrd (hs.1.bindingsWf _ hmem)
+          hsp').variants_lt_length_ksb
+      simp only [Value.toBC] at hf hVwf
+      have hlook : BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) n =
+          some (vs.map Value.toBC) := BC.Variants.lookup_set_self hnV
+      have hhd := hf.forgetHead hD hVwf
+      simp only [BC.ForgetHead] at hhd
+      have hfw : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α' false w.toBC :=
+        hhd _ (BC.Variants.lookup_mem hlook) _ (List.mem_map_of_mem (List.mem_of_getElem? hget))
+      refine ih hun hstr (R := R ++ [.field k]) (by rw [hP]; simp)
+        (h.child (sV := .variants T τs (V.set n (some (vs.map Value.toBC))))
+          (by simp [Value.childAt, hget]) (.variants hnV hget .nil) (by simp only [Value.toBC])
+          hfw (fun T' s' hr hT' hTw hTs => ?_))
+      cases hr with
+      | variants hl hget' hr' =>
+          rw [hlook, Option.some.injEq] at hl
+          subst hl
+          cases hr'
+          exact ⟨BC.Forgettable.variants_setField_m639 hD hVwf hlook hf hT',
+            wf_variants_setField_m111C hVwf hlook hget' hTw hTs, by simp only [BC.Ty.shape]⟩
   | @fakeMutLoan a₁ w _ R₁ π₁ hsp₁ ih =>
       intro R R' Α' hP h
       by_cases hh : (Value.fakeMutLoan a₁ w).HoldsLiveRes

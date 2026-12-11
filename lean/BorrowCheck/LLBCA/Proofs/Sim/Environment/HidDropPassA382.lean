@@ -42,6 +42,9 @@ theorem SpineToA_m363I.toSpine_m382B {v u : Value} {R : PathElems} {π : List HS
   | adt hget _ ih =>
       exact .adt hget (ih fun h => harl (Value.InArlArbContent.cons_m62D
         (by simp [Value.childAt, hget]) h))
+  | variants hget _ ih =>
+      exact .variants hget (ih fun h => harl (Value.InArlArbContent.cons_m62D
+        (by simp [Value.childAt, hget]) h))
   | fakeMutLoan _ ih =>
       exact .fakeMutLoan (ih fun h => harl (Value.InArlArbContent.cons_m62D rfl h))
   | shrLoan _ ih =>

@@ -7,6 +7,7 @@ public import BorrowCheck.BC.Proofs.SubstDeclSyntax
 public import BorrowCheck.LLBCA.Frozen
 public import BorrowCheck.BC.Proofs.AllValid
 public import BorrowCheck.Tactics.SubstFree
+public import BorrowCheck.BC.Proofs.VariantsPointwise
 
 /-! # Opening function-pointer binders at arbitrary fresh lifetimes
 
@@ -278,6 +279,12 @@ theorem BC.Ty.ClosedIn.substLifetimes (σ : Lifetime → Lifetime) :
       intro A h
       simp only [BorrowCheck.BC.Ty.substLifetimes, BorrowCheck.BC.Ty.ClosedIn] at h ⊢
       exact ⟨ih₀ h.1, ih₁ h.2⟩
+  | variants T τs V ihτ ihV =>
+      intro A h
+      rw [BorrowCheck.BC.Ty.substLifetimes_variants]
+      simp only [BorrowCheck.BC.Ty.ClosedIn, BorrowCheck.BC.Variants.LC_iff] at h ⊢
+      exact ⟨hl ihτ h.1, BorrowCheck.BC.Variants.forall_map_optMap_of
+        (fun υs hυs υ hυ hc => ihV υs hυs υ hυ hc) h.2⟩
 
 private theorem foldl_typeVars_map {f : BC.Ty → BC.Ty} :
     ∀ (τs : List BC.Ty) (acc : Finset String), (∀ τ ∈ τs, (f τ).allTypeVars = τ.allTypeVars) →
@@ -336,6 +343,15 @@ theorem BC.Ty.allTypeVars_openLft (βs : List (Option Lifetime)) :
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro k
       simp only [BorrowCheck.BC.Ty.open, BorrowCheck.BC.Ty.allTypeVars, ih₀ k, ih₁ k]
+  | variants T τs V ihτ ihV =>
+      intro k
+      rw [BorrowCheck.BC.Ty.open_variants, BorrowCheck.BC.Ty.allTypeVars_variants,
+        BorrowCheck.BC.Ty.allTypeVars_variants, foldl_typeVars_map τs ∅ (fun τ hτ => ihτ τ hτ k),
+        BorrowCheck.BC.Variants.unionMap_map_optMap]
+      congr 1
+      apply BorrowCheck.BC.Variants.unionMap_congr
+      intro υs hυs
+      exact foldl_typeVars_map υs ∅ (fun υ hυ => ihV υs hυs υ hυ k)
 
 theorem BC.Ty.allTypeVars_openBody (βs : List (Option Lifetime)) (τ : BC.Ty) :
     (τ.open βs).allTypeVars = τ.allTypeVars :=
@@ -455,6 +471,12 @@ theorem BC.Ty.closedIn_openLft {βs : List Lifetime} {n : Nat} (hβ : βs.length
       intro A h
       simp only [BorrowCheck.BC.Ty.open, BorrowCheck.BC.Ty.ClosedIn] at h ⊢
       exact ⟨ih₀ A h.1, ih₁ A h.2⟩
+  | variants T τs V ihτ ihV =>
+      intro A h
+      rw [BorrowCheck.BC.Ty.open_variants]
+      simp only [BorrowCheck.BC.Ty.ClosedIn, BorrowCheck.BC.Variants.LC_iff] at h ⊢
+      exact ⟨hl ihτ h.1, BorrowCheck.BC.Variants.forall_map_optMap_of
+        (fun υs hυs υ hυ hc => ihV υs hυs υ hυ A hc) h.2⟩
 
 theorem BC.Ty.closed_openBody {βs : List Lifetime} {n : Nat} (hβ : βs.length = n)
     {τ : BC.Ty} (h : τ.ClosedIn [n]) : (τ.open (βs.map some)).ClosedIn [] :=
@@ -620,6 +642,16 @@ theorem BC.Ty.openLft_closeOpen_comm {βs δs γs : List Lifetime}
           (BC.Ty.open (γs.map some) j) =
         ((τs.map (BC.Ty.open (γs.map some) j)).map (BC.Ty.close βs k)).map
           (BC.Ty.open (δs.map some) k))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ (j k : Nat), j ≠ k →
+      ((υs.map (BC.Ty.close βs k)).map (BC.Ty.open (δs.map some) k)).map
+          (BC.Ty.open (γs.map some) j) =
+        ((υs.map (BC.Ty.open (γs.map some) j)).map (BC.Ty.close βs k)).map
+          (BC.Ty.open (δs.map some) k))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ (j k : Nat), j ≠ k →
+      ((υs.map (BC.Ty.close βs k)).map (BC.Ty.open (δs.map some) k)).map
+          (BC.Ty.open (γs.map some) j) =
+        ((υs.map (BC.Ty.open (γs.map some) j)).map (BC.Ty.close βs k)).map
+          (BC.Ty.open (δs.map some) k))
     (t := τ)
   case lit | var | symbolic =>
     intros; simp only [BorrowCheck.BC.Ty.open, BorrowCheck.BC.Ty.close]
@@ -665,10 +697,24 @@ theorem BC.Ty.openLft_closeOpen_comm {βs δs γs : List Lifetime}
     intro s v w ihv ihw j k h
     simp only [BorrowCheck.BC.Ty.open, BorrowCheck.BC.Ty.close, ihv j k h,
       ihw j k h]
+  case variants =>
+    intro T τs V ihτ ihV j k h
+    simp only [BorrowCheck.BC.Ty.open_variants, BorrowCheck.BC.Ty.close_variants, ihτ j k h,
+      BorrowCheck.BC.Variants.map_optMap_map]
+    congr 1
+    apply BorrowCheck.BC.Variants.map_optMap_congr
+    intro υs hυs
+    have := ihV υs hυs j k h
+    simp only [List.map_map] at this
+    exact this
   case nil => intros; rfl
   case cons =>
     intro v vs ih ihs j k h
     simp only [List.map_cons, ih j k h, ihs j k h]
+  case nil => exact BorrowCheck.BC.Variants.forall_nil
+  case cons => intro υs? V h₀ h; exact BorrowCheck.BC.Variants.forall_cons h₀ h
+  case none => exact BorrowCheck.BC.OptTys.forall_none
+  case some => intro υs h; exact BorrowCheck.BC.OptTys.forall_some h
 
 theorem BC.LftVar.closeOpen_ofOpt {βs δs : List Lifetime}
     (hlen : βs.length = δs.length) (k : Nat) (a : Option Lifetime) :
@@ -765,6 +811,12 @@ theorem BC.Ty.allLifetimes_closeLft {P Q : Option BC.LftVar → Prop} {βs : Lis
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [BorrowCheck.BC.Ty.close, BorrowCheck.BC.Ty.allLifetimes]
       exact fun ⟨h₀, h₁⟩ k => ⟨ih₀ h₀ k, ih₁ h₁ k⟩
+  | variants T τs V _ ihV =>
+      intro h k
+      rw [BorrowCheck.BC.Ty.close_variants]
+      simp only [BorrowCheck.BC.Ty.allLifetimes] at h ⊢
+      exact BorrowCheck.BC.Variants.forall_map_optMap_of
+        (fun υs hυs υ hυ hυ' => ihV υs hυs υ hυ hυ' k) h
 
 /-- Re-opening a closed binder at other lifetimes preserves validity, along the
     induced lifetime map, when the new opening lifetimes are live. -/

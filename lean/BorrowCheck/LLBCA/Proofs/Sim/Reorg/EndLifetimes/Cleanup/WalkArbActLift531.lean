@@ -51,7 +51,7 @@ theorem inv_shrBorrow_m531A {A : BC.LftSet} {x : Value} {ℓ : LoanId} {α₀ : 
   | hide | shrLoan | box | fakeMutLoan | tuple | mutBorrow | mutLoan | cyclicMutLoan
   | virtualMutLoan | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | resBorrow
   | cyclicResBorrow | activatedResBorrow | resLoan | cyclicResLoan | activatedResLoan
-  | ifThenElse | cons | unfold => cases ht
+  | ifThenElse | cons | unfold | variants => cases ht
 
 /-- At a reserved borrow, the source of a VGE is a reserved borrow with the same header (its
     promise sequence possibly shorter). -/
@@ -70,7 +70,7 @@ theorem inv_resBorrow_m531A {A : BC.LftSet} {x : Value} {res : Bool} {ℓ : Loan
   | hide | shrLoan | box | fakeMutLoan | tuple | mutBorrow | mutLoan | cyclicMutLoan
   | virtualMutLoan | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow
   | cyclicResBorrow | activatedResBorrow | resLoan | cyclicResLoan | activatedResLoan
-  | ifThenElse | cons | unfold => cases ht
+  | ifThenElse | cons | unfold | variants => cases ht
 
 /-- At a pinned mutable borrow, the source of a VGE is the same borrow up to its stored current. -/
 theorem inv_pinned_m531A {A : BC.LftSet} {x : Value} {ℓ : LoanId} {α₀ : Lifetime}
@@ -87,7 +87,7 @@ theorem inv_pinned_m531A {A : BC.LftSet} {x : Value} {ℓ : LoanId} {α₀ : Lif
   | hide | shrLoan | box | fakeMutLoan | tuple | mutBorrow | mutLoan | cyclicMutLoan
   | virtualMutLoan | deadMutBorrow | cyclicMutBorrow | resBorrow
   | cyclicResBorrow | activatedResBorrow | resLoan | cyclicResLoan | activatedResLoan
-  | ifThenElse | cons | unfold => cases ht
+  | ifThenElse | cons | unfold | variants => cases ht
 
 /-- At an ADT with a set flag, the source of a VGE is the same node (Subtype-Adt's targets have the
     flag unset). -/
@@ -104,7 +104,7 @@ theorem inv_phi_m531A {A : BC.LftSet} {x : Value} {T : String} {n : Nat} {cons :
   | hide | shrLoan | box | fakeMutLoan | tuple | mutBorrow | mutLoan | cyclicMutLoan
   | virtualMutLoan | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | resBorrow
   | cyclicResBorrow | activatedResBorrow | resLoan | cyclicResLoan | activatedResLoan
-  | ifThenElse => cases ht
+  | ifThenElse | variants => cases ht
 
 /-- **A VGE keeps the free live reservations** (it never changes a reservation flag nor the content
     of an activated reserved loan). -/
@@ -119,7 +119,7 @@ theorem rlFreeCount_eq_m531A {A : BC.LftSet} {v v' : Value} (h : Value.VGE_m123D
       cases res with
       | true => simp only [Value.rlFreeCount, ih]
       | false => simp only [Value.rlFreeCount, ih]
-  | tuple hlen _ ih | cons hlen _ ih | unfold hlen _ _ _ ih =>
+  | tuple hlen _ ih | cons hlen _ ih | unfold hlen _ _ _ ih | variants hlen _ _ _ _ ih =>
       simp only [Value.rlFreeCount]
       exact Values.fold_eq_m123D Values.rlFreeCount Value.rlFreeCount (· + ·)
         (fun _ _ => by simp [Values.rlFreeCount]) _ _ hlen fun i hi _ => ih i hi
@@ -139,7 +139,7 @@ theorem openMbCount_eq_m531A {A : BC.LftSet} {v v' : Value} (h : Value.VGE_m123D
   | hide _ _ ih | shrLoan _ _ ih | box _ ih | fakeMutLoan _ ih | mutBorrow _ ih
   | ifThenElse _ _ _ ih | resLoan _ _ _ _ _ _ _ ih =>
       simp only [Value.openMbCount, ih]
-  | tuple hlen _ ih | cons hlen _ ih | unfold hlen _ _ _ ih =>
+  | tuple hlen _ ih | cons hlen _ ih | unfold hlen _ _ _ ih | variants hlen _ _ _ _ ih =>
       simp only [Value.openMbCount]
       exact Values.fold_eq_m123D Values.openMbCount Value.openMbCount (· + ·)
         (fun _ _ => by simp [Values.openMbCount]) _ _ hlen fun i hi _ => ih i hi
@@ -164,7 +164,7 @@ theorem foldsNZ_m531A {A : BC.LftSet} {v v' : Value} (h : Value.VGE_m123D D Δ �
       exact Values.fold_eq_m123D (fun vs => (Values.folds vs).filter foldNZ_m531A)
         (fun v => v.folds.filter foldNZ_m531A) (· ++ ·)
         (fun _ _ => by simp [Values.folds, List.filter_append]) _ _ hlen fun i hi _ => ih i hi
-  | cons hlen _ ih | unfold hlen _ _ _ ih =>
+  | cons hlen _ ih | unfold hlen _ _ _ ih | variants hlen _ _ _ _ ih =>
       simp only [Value.folds, List.filter_cons, foldNZ_m531A, List.isEmpty_nil, Bool.not_true,
         Bool.false_eq_true, ↓reduceIte]
       exact Values.fold_eq_m123D (fun vs => (Values.folds vs).filter foldNZ_m531A)

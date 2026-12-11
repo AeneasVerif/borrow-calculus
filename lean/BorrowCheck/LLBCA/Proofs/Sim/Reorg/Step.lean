@@ -167,7 +167,9 @@ theorem Env.exists_retargeted_sim {Δ : TyVarCtx}
     Env.exists_retargeted_subtype_pinned hinv₁ hpin₁ (low := Ω₁.LowerableLiveAt)
       (fun ρ hρ => hlow₁ ⟨ρ, hρ⟩) (hto₁ ▸ hsub) hall hD
   exact ⟨Ω', hr₁.trans (.single (DirectReorg.subtype rfl hsubtype
-    hinv'.core.wellFormedAndLive.allLive)), hinv', hto⟩
+    hinv'.core.wellFormedAndLive.allLive
+    (Env.VariantsValid.of_hidden hinv'.core.wellFormedAndLive.allLive hinv'.hiddenWf.2.2.1))),
+    hinv', hto⟩
 
 /-- **Reorg-Subtype is simulated** (`Env.exists_retargeted_sim`). -/
 theorem reorganization_subtype_sim {Δ : TyVarCtx}
@@ -293,7 +295,9 @@ theorem reorganization_renameHiddenAway_sim {Δ : TyVarCtx}
     simpa [Env.consAnonList] using hinv₁.hiddenWf
   have hsubH := (hret.hiddenWf_selfref hhw₁).1
   refine ⟨Ω₂, (Reorg.single (DirectReorg.substLifetimes ρ.injective hfrozen hΓ rfl)).trans
-    (Reorg.single (DirectReorg.subtype rfl hsubtype hinv₂.core.wellFormedAndLive.allLive)),
+    (Reorg.single (DirectReorg.subtype rfl hsubtype hinv₂.core.wellFormedAndLive.allLive
+      (Env.VariantsValid.of_hidden hinv₂.core.wellFormedAndLive.allLive
+        hinv₂.hiddenWf.2.2.1))),
     hinv₂, hto, ?_⟩
   intro x hx hxH
   have hx₁ := hsubH x hxH
@@ -580,6 +584,13 @@ private theorem symbolicIds_lifetimes_commute (σ : SymbolicId → SymbolicId)
       simp only [BC.Ty.substLifetimes, BC.Ty.substSymbolicIds, List.map_map]
       congr 1
       exact List.map_congr_left ihv
+  | variants T ts V iht ihV =>
+      rw [BC.Ty.substLifetimes_variants, BC.Ty.substSymbolicIds_variants,
+        BC.Ty.substSymbolicIds_variants, BC.Ty.substLifetimes_variants,
+        BC.Variants.map_optMap_map, BC.Variants.map_optMap_map]
+      congr 1
+      exact BC.Variants.map_optMap_congr fun υs hυs =>
+        List.map_congr_left fun υ hυ => ihV υs hυs υ hυ
 
 private theorem env_symbolicIds_lifetimes_commute (σ : SymbolicId → SymbolicId)
     (ρ : Lifetime → Lifetime) (Ω : BC.Env) :

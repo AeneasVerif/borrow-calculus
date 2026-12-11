@@ -70,7 +70,8 @@ theorem SubtypeTF.structAt_descend_arlCases {D : DeclCtx} {Δ : TyVarCtx} {Γ : 
             subst_vars
             exact (hτ : False).elim
         | symbolicLeft | mutBorrow | resLoanLeft | resBorrowLeft | shrLoanSubsumed | tuple
-          | mutLoanDeadLeft | shrLoanDeadLeft | cons | adtStruct =>
+          | mutLoanDeadLeft | shrLoanDeadLeft | cons | adtStruct
+          | consVariants | variants | variantsAdt | adtVariants | variantsStruct | variantsCons =>
             simp only [reduceCtorEq] at *
       · exact .inr (.inl ⟨[], .deref :: P, τ, rfl, List.cons_ne_nil _ _, .nil, hτ⟩)
   | @tuple σs i σ₀ s P hget _ ih =>
@@ -105,7 +106,8 @@ theorem SubtypeTF.structAt_descend_arlCases {D : DeclCtx} {Δ : TyVarCtx} {Γ : 
             subst_vars
             exact (hτ : False).elim
         | symbolicLeft | mutBorrow | resLoanLeft | resBorrowLeft | shrLoanSubsumed | box
-          | mutLoanDeadLeft | shrLoanDeadLeft | cons | adtStruct =>
+          | mutLoanDeadLeft | shrLoanDeadLeft | cons | adtStruct
+          | consVariants | variants | variantsAdt | adtVariants | variantsStruct | variantsCons =>
             simp only [reduceCtorEq] at *
       · exact .inr (.inl ⟨[], .field i :: P, τ, rfl, List.cons_ne_nil _ _, .nil, hτ⟩)
   | @cons T n τs υs k υ s P hget _ ih =>
@@ -136,11 +138,12 @@ theorem SubtypeTF.structAt_descend_arlCases {D : DeclCtx} {Δ : TyVarCtx} {Γ : 
         | literalValue | symbolicElim | symbolicSubtype | ifThenElse | shrBorrow | mutLoan
           | shrLoan | resLoan | resBorrow | resLoanRight | resBorrowRight | bot
           | mutLoanRightForget | mutLoanRight | shrLoanRight | adt | consAdt | adtStructAdt
-          | fnPtr | shrBorrowDeadRight =>
+          | fnPtr | shrBorrowDeadRight | consVariants =>
             subst_vars
             exact (hτ : False).elim
         | symbolicLeft | mutBorrow | resLoanLeft | resBorrowLeft | shrLoanSubsumed | box | tuple
-          | mutLoanDeadLeft | shrLoanDeadLeft | adtStruct =>
+          | mutLoanDeadLeft | shrLoanDeadLeft | adtStruct
+          | variants | variantsAdt | adtVariants | variantsStruct | variantsCons =>
             simp only [reduceCtorEq] at *
       · exact .inr (.inl ⟨[], .field k :: P, τ, rfl, List.cons_ne_nil _ _, .nil, hτ⟩)
   | @mutBorrow α τ_p τ_c s P _ ih =>
@@ -176,7 +179,8 @@ theorem SubtypeTF.structAt_descend_arlCases {D : DeclCtx} {Δ : TyVarCtx} {Γ : 
             subst_vars
             exact (hτ : False).elim
         | symbolicLeft | resLoanLeft | resBorrowLeft | shrLoanSubsumed | box | tuple
-          | mutLoanDeadLeft | shrLoanDeadLeft | cons | adtStruct =>
+          | mutLoanDeadLeft | shrLoanDeadLeft | cons | adtStruct
+          | consVariants | variants | variantsAdt | adtVariants | variantsStruct | variantsCons =>
             simp only [reduceCtorEq] at *
       · exact .inr (.inl ⟨[], .deref :: P, τ, rfl, List.cons_ne_nil _ _, .nil, hτ⟩)
 
@@ -203,7 +207,8 @@ theorem SubtypeTF.mutBorrow_structHead_arlCases {D : DeclCtx} {Δ : TyVarCtx} {�
       subst_vars
       exact (ht : False).elim
   | symbolicLeft | resLoanLeft | resBorrowLeft | shrLoanSubsumed | box | tuple | mutLoanDeadLeft
-    | shrLoanDeadLeft | cons | adtStruct =>
+    | shrLoanDeadLeft | cons | adtStruct
+    | consVariants | variants | variantsAdt | adtVariants | variantsStruct | variantsCons =>
       simp only [reduceCtorEq] at *
 
 open Classical in
@@ -351,6 +356,11 @@ theorem Value.alphaAt_visible_notMem {Γ : BC.LftCtx} {H : Finset Lifetime}
       next vs i =>
           simp only [Value.alphaAt, hc]
           exact ih Α c hvc hltc hΑ
+      next n vs V i =>
+          split at hc
+          · simp only [Value.alphaAt, hc]
+            exact ih Α c hvc hltc hΑ
+          · cases hc
       next =>
           cases hc
           simp only [Value.alphaAt]
@@ -794,7 +804,7 @@ theorem Env.ArlMBImg.endable_dead {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.L
         exact hd hb
     | lit hv | var hv | tuple hv | mutBorrow hv | shrBorrow hv | mutLoan hv | shrLoan hv
     | resLoan hv | box hv | bot hv | fnPtr hv | adtPending hv | adt hv | cons hv | symbolic hv
-    | ifThenElse hv => simp only [reduceCtorEq] at hv
+    | ifThenElse hv | variants hv => simp only [reduceCtorEq] at hv
 
 /-- **`toBC w ≤ τ'_c ≤ τ'_p ≤ τ_p` from a dead clause** (`HasType.full_of_endable_deadRegion`
     with the dead clause `τ'_c ≤ τ'_p` given directly): `M = MB(…, some α, …, τ_p, w)` typed

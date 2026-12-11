@@ -132,6 +132,7 @@ private theorem Ty.substDecl_endLifetimesRec :
     fun h => LftVar.closed_iff_exists_ofOpt.mp h
   refine Ty.induct_open ?cLit ?cVar ?cMutBorrow ?cMutLoan ?cShrBorrow ?cShrLoan
     ?cResBorrow ?cResLoan ?cBox ?cTuple ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
+        ?cVariants
   case cSymbolic =>
       intro s l T_d Γ _ _ _ _ Δ αs τs τs' _ _ _ _
       simp only [Ty.substDecl]
@@ -475,6 +476,32 @@ private theorem Ty.substDecl_endLifetimesRec :
       simp only [List.getElem_map]
       exact hcompat hok (hw.1 _ (List.getElem_mem hj))
         (Tys.LC_iff.mp hc.1 _ (List.getElem_mem hj))
+  case cVariants =>
+      intro U vs V _ ihV T_d Γ hwf hc Δ₁ hW Δ αs τs τs' hok hann hlen hends
+      have hw := Ty.WellFormedL.variants_iff.mp hwf
+      have hW' := Ty.WellFormed.variants_inv hW
+      simp only [Ty.Closed, Ty.ClosedIn] at hc
+      have hcV := Variants.LC_iff.mp hc.2
+      rw [Ty.substDecl_variants, Ty.substDecl_variants]
+      refine .variants rfl rfl (by simp) (fun j hj => ?_) (by simp)
+        (fun n => by rw [Variants.lookup_map_optMap_eq_none, Variants.lookup_map_optMap_eq_none])
+        (fun n υs υs' hn => ?_) (fun n υs υs' hn k hk hk' => ?_)
+      · simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        exact hcompat hok (hw.1 _ (List.getElem_mem hj))
+          (Tys.LC_iff.mp hc.1 _ (List.getElem_mem hj))
+      · obtain ⟨υs₁, e₁, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn.1
+        obtain ⟨υs₂, e₂, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn.2
+        obtain rfl := Option.some.inj (e₁.symm.trans e₂)
+        simp
+      · obtain ⟨υs₁, e₁, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn.1
+        obtain ⟨υs₂, e₂, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn.2
+        obtain rfl := Option.some.inj (e₁.symm.trans e₂)
+        have hk₁ : k < υs₁.length := by simpa using hk
+        have hm := Variants.lookup_mem e₁
+        simp only [List.getElem_map]
+        exact ihV υs₁ hm _ (List.getElem_mem hk₁) (hw.2.2 υs₁ hm _ (List.getElem_mem hk₁))
+          (hcV υs₁ hm _ (List.getElem_mem hk₁)) (hW'.2 n υs₁ e₁ k hk₁) hok hann hlen hends
 
 /-- Instantiating a *declared* type commutes with normalization in `Γ`: the lifetime
     arguments are ended pointwise and the type arguments are ended by the

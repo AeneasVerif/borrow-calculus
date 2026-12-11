@@ -246,6 +246,19 @@ theorem Ty.symbolicIds_closeLft_empty (τ : Ty) :
       intro k βs h
       simp only [Ty.close, Ty.symbolicIds, Finset.union_eq_empty] at h ⊢
       exact ⟨⟨h.1.1, ih₀ k βs h.1.2⟩, ih₁ k βs h.2⟩
+  | variants T τs V _ ihV =>
+      intro k βs h
+      rw [Ty.close_variants]
+      refine Finset.eq_empty_of_forall_notMem fun s hs => ?_
+      obtain ⟨ws, hm, w, hw, hs⟩ := Ty.mem_symbolicIds_variants.mp hs
+      obtain ⟨ws₀, hm₀, rfl⟩ := Variants.some_mem_map_optMap.mp hm
+      obtain ⟨w₀, hw₀, rfl⟩ := List.mem_map.mp hw
+      have h₀ : w₀.symbolicIds = ∅ := Finset.eq_empty_of_forall_notMem fun s' hs' => by
+        have := (Ty.mem_symbolicIds_variants (T := T) (τs := τs)).mpr ⟨ws₀, hm₀, w₀, hw₀, hs'⟩
+        rw [h] at this
+        simp at this
+      rw [ihV ws₀ hm₀ w₀ hw₀ k βs h₀] at hs
+      simp at hs
 
 /-- The instantiated signature of a well-formed function at symbol-free type
     arguments is symbol free. -/
@@ -296,6 +309,11 @@ theorem Ty.LftDrop.refl_true : ∀ τ : Ty, Ty.LftDrop (fun _ => True) τ τ := 
     (fun _ _ _ _ _ ih => .cons rfl (hl ih)) (fun _ _ => .bot)
     (fun _ _ _ _ ih ihτ => .fnPtr rfl (hl ih) ihτ) (fun _ _ => .symbolic)
     (fun _ _ _ ih₀ ih₁ => .ifThenElse ih₀ ih₁)
+    (fun _ _ _ _ ihV => .variants rfl (fun _ => Iff.rfl)
+      (fun _ _ _ h h' => by obtain rfl := Option.some.inj (h.symm.trans h'); rfl)
+      (fun _ υs _ h h' _ hk _ => by
+        obtain rfl := Option.some.inj (h.symm.trans h')
+        exact ihV υs (Variants.lookup_mem h) _ (List.getElem_mem hk)))
 
 /-- Closing the lifetimes `βs` turns a lifetime valid in `Γ.addLives βs` into one
     valid in `Γ`. -/

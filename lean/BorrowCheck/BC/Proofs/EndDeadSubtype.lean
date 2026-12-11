@@ -266,6 +266,52 @@ theorem SubtypeM.endDeadLifetimes {D : DeclCtx} {Δ Δw : TyVarCtx} {Γ Ξ : Lft
   | fnPtr n C τs τ _ _ =>
       intro hc _ Α m
       exact SubtypeM.endDeadLifetimes_fnPtr hdead hc Α m
+  | variants T τs V _ ihV =>
+      intro hc hw Α m
+      simp only [Ty.Closed, Ty.ClosedIn] at hc
+      obtain ⟨-, ⟨T_d, hd, harity, hV, -, -⟩, hwυ⟩ := Ty.WellFormedL.variants_iff.mp hw
+      have hcV := Variants.LC_iff.mp hc.2
+      have hih : ∀ υs, some υs ∈ V → ∀ υ ∈ υs, ∀ (Α : LftSet) (m : SubtypeMode),
+          SubtypeM D Δ Ξ Α m υ (υ.endDeadLifetimes Γ) ∧
+            SubtypeM D Δ Ξ Α m (υ.endDeadLifetimes Γ) υ := fun υs hυs υ hυ =>
+        ihV υs hυs υ hυ (hcV υs hυs υ hυ) (hwυ υs hυs υ hυ)
+      have hmap : ∀ n υs υs', Variants.lookup V n = some υs →
+          Variants.lookup (V.map (Option.map (List.map (Ty.endDeadLifetimes Γ)))) n = some υs' →
+          υs' = υs.map (Ty.endDeadLifetimes Γ) := by
+        intro n υs υs' h₁ h₂
+        obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₂
+        rw [h₁] at h₀
+        cases h₀
+        rfl
+      have hT : (Ty.variants T τs V).endDeadLifetimes Γ =
+          .variants T τs (V.map (Option.map (List.map (Ty.endDeadLifetimes Γ)))) := by
+        rw [Ty.endDeadLifetimes, Ty.mapOptLifetimesNoLayout_variants]
+        rfl
+      rw [hT]
+      refine ⟨.variants rfl rfl hd rfl harity.symm (fun _ _ => Compat.reflOld rfl) (by simp)
+          (by simpa using hV.symm)
+          (fun n hn hn' => hn (Variants.lookup_map_optMap_eq_none.mp hn'))
+          (fun n υs υs' h => by rw [hmap n υs υs' h.1 h.2]; simp)
+          (fun n υs υs' h k hk hk' => ?_) rfl
+          (fun n υs' h => (Option.some_ne_none _
+            (h.2.symm.trans (Variants.lookup_map_optMap_eq_none.mpr h.1))).elim)
+          (fun n υs' h => (Option.some_ne_none _
+            (h.2.symm.trans (Variants.lookup_map_optMap_eq_none.mpr h.1))).elim),
+        .variants rfl rfl hd rfl harity.symm (fun _ _ => Compat.reflOld rfl) (by simp)
+          hV.symm
+          (fun n hn hn' => hn (Variants.lookup_map_optMap_eq_none.mpr hn'))
+          (fun n υs' υs h => by rw [hmap n υs υs' h.2 h.1]; simp)
+          (fun n υs' υs h k hk hk' => ?_) rfl
+          (fun n υs h => (Option.some_ne_none _
+            (h.2.symm.trans (Variants.lookup_map_optMap_eq_none.mp h.1))).elim)
+          (fun n υs h => (Option.some_ne_none _
+            (h.2.symm.trans (Variants.lookup_map_optMap_eq_none.mp h.1))).elim)⟩
+      · obtain rfl := hmap n υs υs' h.1 h.2
+        simp only [List.getElem_map]
+        exact (hih υs (Variants.lookup_mem h.1) _ (List.getElem_mem hk) Α m).1
+      · obtain rfl := hmap n υs υs' h.2 h.1
+        simp only [List.getElem_map]
+        exact (hih υs (Variants.lookup_mem h.2) _ (List.getElem_mem hk') Α m).2
 
 /-! ### Paths along an `endDead` image -/
 

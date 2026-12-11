@@ -77,6 +77,9 @@ theorem Ty.AtX_m571A.gpath_m621B {D : DeclCtx} {ok : Option Lifetime → Prop} :
   | resCurL _ ih =>
       obtain ⟨P', h'⟩ := ih
       exact ⟨_, .resLoanCur h'⟩
+  | variants hl hk _ ih =>
+      obtain ⟨P', h'⟩ := ih
+      exact ⟨_, .variants hl hk h'⟩
 
 /-- Well-formedness descends along an extended path through loans. -/
 theorem Ty.AtX_m571A.wf_m621B {D : DeclCtx} {Δ : TyVarCtx} :
@@ -97,6 +100,10 @@ theorem Ty.AtX_m571A.wf_m621B {D : DeclCtx} {Δ : TyVarCtx} :
   | resCur _ ih => exact fun hw => ih (Ty.WellFormed.resBorrow_iff.mp hw).2.1
   | resFut _ ih => exact fun hw => ih (Ty.WellFormed.resLoan_iff.mp hw).2.2.2.2.1
   | resCurL _ ih => exact fun hw => ih (Ty.WellFormed.resLoan_iff.mp hw).2.2.2.1
+  | variants hl hk _ ih =>
+      exact fun hw => by
+        obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.mp hk
+        exact ih ((Ty.WellFormed.variants_inv hw).2 _ _ hl _ hk')
 
 /-- The replacing node is read at the path of an extended replacement. -/
 theorem Ty.ReplX_m571A.readNew_m621B : ∀ {σ : Ty} {P : PathElems} {u w σ' : Ty},
@@ -117,6 +124,9 @@ theorem Ty.ReplX_m571A.readNew_m621B : ∀ {σ : Ty} {P : PathElems} {u w σ' : 
   | resCur _ ih => exact .resCur ih
   | resFut _ ih => exact .resFut ih
   | resCurL _ ih => exact .resCurL ih
+  | variants hl hg _ ih =>
+      exact .variants (Variants.lookup_set_self (Variants.lt_length_of_lookup hl))
+        (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hg).1) ih
 
 /-- Compatibility of two reserved-borrow types differing in their current. -/
 theorem Compat.resBorrowCurV_m621B {D : DeclCtx} {α β : Option LftVar} {τ_p τ'_p τ_f : Ty}
@@ -257,6 +267,11 @@ theorem Ty.ReplX_m571A.wf_m621B {D : DeclCtx} {Δ : TyVarCtx} :
       obtain ⟨h1, h2⟩ := ih hcw hw hc
       exact ⟨Ty.WellFormed.resLoan_iff.mpr ⟨hpc.trans h2, hpf, hp, h1, hf, hα, hβ⟩,
         Compat.resLoanCurV_m621B hα hβ hpc (hpc.symm.trans hpf) h2⟩
+  | variants hl hget _ ih =>
+      intro hσ hw hc
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hget
+      obtain ⟨h1, h2⟩ := ih ((Ty.WellFormed.variants_inv hσ).2 _ _ hl _ hk) hw hc
+      exact Ty.LoanReplaceFP.wf_m348A (.variants hl hget .nil) hσ h1 h2
 
 end BorrowCheck.BC
 
@@ -271,12 +286,13 @@ namespace BorrowCheck.LLBCA
 theorem DC621.normFull_deadGood {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCtx}
     (hD : D.WellFormed) {τ : BC.Ty} (hτ : BC.Ty.DeadGood_m256A D Δ.toBC Γh τ) {c c' : Value}
     (hcw : c.toBC.WellFormed D Δ.toBC) {S : PathElems} (hls : c.LoanSpineAlong false S)
+    (hg : c.VariantsGuarded_m637)
     {ℓ : LoanId} {α₀ : Lifetime} {a : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value}
     (hrM : Read c S (.mutBorrow ℓ α₀ a τ_p_0 τ_p w))
     (hwM : Write c S (.mutBorrow ℓ α₀ none τ_p_0 τ_p w) c') {Α : BC.LftSet}
     (hre : BC.Subtype D Δ.toBC Γh Α c'.toBC τ) :
     BC.Subtype D Δ.toBC Γh ∅ w.toBC τ_p := by
-  obtain ⟨S', hRX⟩ := Value.SLPathRX_m585.ofLoanSpine (S.length + 1) (Nat.lt_succ_self _) hls
+  obtain ⟨S', hRX⟩ := Value.SLPathRX_m585.ofLoanSpine (S.length + 1) (Nat.lt_succ_self _) hls hg
   have hrep := hRX.write_toBC hrM hwM
   have hMw : (Value.mutBorrow ℓ α₀ a τ_p_0 τ_p w).toBC.WellFormed D Δ.toBC :=
     hrep.read.wf_m621B hcw
@@ -348,7 +364,7 @@ theorem Env.actNormFullLS_endable_m621B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     (Value.PinAlong.foldedSpine Q hpQ)
   have hwfc := Value.actStored_wellFormed hs hc hwfu
   exact DC621.normFull_deadGood hD (Env.actStored_deadGood_m621B hwfL hhw hget hendr hpQ hrQ hs)
-    ((hwfc.weak hD).toBCWF) hls hrM hwM hre
+    ((hwfc.weak hD).toBCWF) hls hwfc.variantsGuarded_m638 hrM hwM hre
 
 /-- **The field instance of a fold read along a pin path of an endable root is dead-good**
     (round m348A's argument, `Env.normFullForm_endable_m348A`, as a lemma): the root's view is
@@ -425,7 +441,7 @@ theorem Env.normFullFormLS_endable_m621B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   have hfwf : vs[k].toBC.WellFormed D Δ.toBC :=
     ((Values.WellFormed.get hvs k hkv).weak hD).toBCWF
   exact DC621.normFull_deadGood hD (Env.foldField_deadGood_m621B hwfL hhw hget hendr hpQ hrK hT hk')
-    hfwf hls hrM hwM hre
+    hfwf hls (Values.WellFormed.get hvs k hkv).variantsGuarded_m638 hrM hwM hre
 
 /-- **A NORM-ready decomposition of the violator's path at an endable root gives its full form**
     (round m621B): the decomposition's fold is unanchored (`Read.adt_anchor_none`, pin path), its

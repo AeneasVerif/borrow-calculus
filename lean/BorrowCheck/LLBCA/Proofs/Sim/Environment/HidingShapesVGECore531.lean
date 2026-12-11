@@ -78,6 +78,10 @@ theorem childRel {A : BC.LftSet} {v v' : Value} (h : Value.VGE_m123D D Δ Γ A v
       cases e with
       | field i => exact childRel_list hlen hv i
       | deref | loan | bot | var | cycle | ifThenElse => exact .inl ⟨rfl, rfl⟩
+  | variants hlen hv _ _ _ _ =>
+      cases e with
+      | field i => exact childRel_list hlen hv i
+      | deref | loan | bot | var | cycle | ifThenElse => exact .inl ⟨rfl, rfl⟩
   | cons hlen hv _ =>
       cases e with
       | field i => exact childRel_list hlen hv i
@@ -172,7 +176,7 @@ theorem inv_mutBorrow {A : BC.LftSet} {x : Value} {ℓ : LoanId} {α₀ : Lifeti
   | hide | shrLoan | box | fakeMutLoan | tuple | mutLoan | cyclicMutLoan | virtualMutLoan
   | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | resBorrow | cyclicResBorrow
   | activatedResBorrow | resLoan | cyclicResLoan | activatedResLoan | ifThenElse | cons
-  | unfold => cases ht
+  | unfold | variants => cases ht
 
 /-- At a variable node, the source of a VGE is the same node. -/
 theorem inv_var {A : BC.LftSet} {x : Value} {a : String} {w : Value}
@@ -183,7 +187,7 @@ theorem inv_var {A : BC.LftSet} {x : Value} {a : String} {w : Value}
   | hide | shrLoan | box | fakeMutLoan | tuple | mutBorrow | mutLoan | cyclicMutLoan
   | virtualMutLoan | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | resBorrow
   | cyclicResBorrow | activatedResBorrow | resLoan | cyclicResLoan | activatedResLoan
-  | ifThenElse | cons | unfold => cases ht
+  | ifThenElse | cons | unfold | variants => cases ht
 
 /-- At a folded ADT with a hidden lifetime, the target of a VGE is the same ADT. -/
 theorem inv_hiding {A : BC.LftSet} {x' : Value} {T : String} {n : Nat}
@@ -201,7 +205,7 @@ theorem inv_hiding {A : BC.LftSet} {x' : Value} {T : String} {n : Nat}
   | hide | shrLoan | box | fakeMutLoan | tuple | mutBorrow | mutLoan | cyclicMutLoan
   | virtualMutLoan | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | resBorrow
   | cyclicResBorrow | activatedResBorrow | resLoan | cyclicResLoan | activatedResLoan
-  | ifThenElse => cases hs
+  | ifThenElse | variants => cases hs
 
 end Value.VGE_m123D
 
@@ -380,6 +384,24 @@ theorem Value.VGE_m123D.viewDown (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : BC.Lf
       simp only [List.getElem_map]
       exact ih k hk' (hws _ (List.mem_map.mpr ⟨vs[k], List.getElem_mem hk', rfl⟩))
   | unfold _ _ _ hdown _ => exact fun _ => hdown
+  | @variants A T n τs vs vs' V V' hlen _ hE _ hside ih =>
+      intro hw
+      obtain ⟨X, hE⟩ := hE
+      simp only [Value.toBC] at hw ⊢
+      by_cases hnV : n < V.length
+      · have hE' := snapErasure_variants_set_m637A (x := some (vs.map Value.toBC)) hE hside.1
+        refine .trans (subtype_variants_set_m637A (hE'.wellFormed hD hw) (by simp [hlen])
+          fun k hk hk' => ?_) (hE'.le hD hw Γ ∅)
+        have hk₀ : k < vs.length := by simp at hk'; omega
+        have hwk := hw.variants_inv.2 n _ (BC.Variants.lookup_set_self hnV) k hk'
+        simp only [List.getElem_map] at hwk ⊢
+        exact ih k hk₀ hwk
+      · obtain ⟨V₂, hV₂, hVV, -⟩ := BC.SnapErasure.inv_variants hE
+        obtain ⟨-, -, hV⟩ := BC.Ty.variants.inj hV₂
+        subst hV
+        rw [List.set_eq_of_length_le (by omega)] at hw ⊢
+        rw [List.set_eq_of_length_le (by omega)]
+        exact hE.le hD hw Γ ∅
 
 /-- **Forgettability of a VGE result** (round m123D, proved): at `inside = true` the index is
     inert, so `Forgettable.of_toBC` at the VGE's own index applies. -/

@@ -112,7 +112,7 @@ theorem Env.descRowBot_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat
       have hNw : ¬ N.IsWrapP_m79C := by
         intro hw
         cases hsp with
-        | box | mutBorrow | tuple | adt | fakeMutLoan | shrLoan | resLoan | ite =>
+        | box | mutBorrow | tuple | variants | adt | fakeMutLoan | shrLoan | resLoan | ite =>
             simp [Value.IsWrapP_m79C] at hw
       have hsp' : F.root.FoldedSpineAlong ((F.Q₀ ++ .field F.k :: R) ++ e :: rest) := by
         rw [hP] at hspP

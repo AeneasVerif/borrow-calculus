@@ -55,7 +55,7 @@ def Value.openNodes_m72D : Value → Nat
   | .shrLoan _ _ _ v | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .box v
   | .bot (some v) _ | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) =>
       v.openNodes_m72D + 1
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.openNodes_m72D vs + 1
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => Values.openNodes_m72D vs + 1
   | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan .. | .shrBorrow ..
   | .deadShrBorrow _ _ _ none | .resBorrow .. | .cyclicResBorrow .. | .bot none _
   | .fnPtr .. => 1
@@ -86,7 +86,7 @@ theorem Values.openNodes_set_m72D :
 theorem Value.openNodes_pos_m72D {v : Value} (h : ¬ v.IsWrap_m72D) : 0 < v.openNodes_m72D := by
   cases v with
   | virtualMutLoan | activatedResLoan => exact absurd trivial h
-  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
   | resLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
       simp [Value.openNodes_m72D]
@@ -176,6 +176,18 @@ theorem Write.openNodes_add_m72D {w w' nv : Value} {P : PathElems} (hw : Write w
       simp only [Value.openNodes_m72D]
       omega
   | @fieldAdt v₀ v_n out₀ υ_f υ' T n cons αs? τs υs ηs ζ φ f projs Pi hv hf hP hout _ ih =>
+      intro old hr hnw
+      subst hv hP hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      have ht := hnw.tail hc
+      simp only [Value.childAt] at hc
+      rw [hf] at hc
+      cases hc
+      have := ih hrc ht
+      have hs := Values.openNodes_set_m72D (x := υ') hf
+      simp only [Value.openNodes_m72D]
+      omega
+  | @fieldVariants v₀ v_n out₀ υ_f υ' T n τs υs V f projs Pi hv hf hP hout _ ih =>
       intro old hr hnw
       subst hv hP hout
       obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
@@ -281,7 +293,7 @@ theorem Value.wrapSiteOpen_of_unlanded_m72D {Ω : Env} {root : Value} {π R : Pa
           exact h (.inr (.inr (.inl ⟨P₁, P₂, _, hP, hr, .inr ⟨α, τ_p, τ_c, β, τ_f, c, rfl⟩⟩)))
       | var | deref | cycle | bot | field | ifThenElse =>
           simp [Value.FoldedSpineAlong] at hs
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | resLoan | cyclicResLoan | box | adt | bot | fnPtr
   | ifThenElse => exact hx

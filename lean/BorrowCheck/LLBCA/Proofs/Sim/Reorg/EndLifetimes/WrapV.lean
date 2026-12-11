@@ -426,8 +426,10 @@ theorem Env.ExitWrapVStepAct.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     (Value.ACKept.of_anchors (hwAll.anchors_of_anchors hrAll
       ⟨fun hd => hd, fun hc' => ⟨hAD _, hc'⟩⟩))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive hvv),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs', Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩
@@ -1479,7 +1481,8 @@ theorem Write.through_mutBorrow {v v' x w : Value} {A S : PathElems} {ℓ : Loan
   | bot hv | var hv | derefBox hv | pinnedMutBorrow hv | cyclicMutBorrow hv
   | deadMutBorrow hv | deadShrBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | activatedResBorrow hv | resLoan hv
-  | activatedResLoan hv | cyclicResLoan hv | ifThenElse hv | fieldTuple hv | fieldAdt hv =>
+  | activatedResLoan hv | cyclicResLoan hv | ifThenElse hv | fieldTuple hv | fieldAdt hv
+  | fieldVariants hv =>
       simp_all
 
 /-- **An outer WRAP-V is an outer VML write**: the container is the activated node, and no mutable
@@ -1851,7 +1854,8 @@ theorem Env.ExitWrapVStepAct.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     cases u with
     | activatedResBorrow => simp [Value.actSet, Value.visibleChildAt]
     | activatedResLoan => simp [Value.actSet, Value.visibleChildAt]
-    | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | box | adt | bot | fnPtr | ifThenElse =>
+    | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | box | adt | bot | fnPtr | ifThenElse
+    | variants =>
       simp [Value.actStored] at hs
   have hvar : PathElem.var ∉ Q ++ .loan :: P := by
     simp only [List.mem_append, List.mem_cons, not_or]
@@ -1869,7 +1873,7 @@ theorem Env.ExitWrapVStepAct.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | box | adt | bot | fnPtr
-    | ifThenElse => simp [Value.actStored] at hs
+    | ifThenElse | variants => simp [Value.actStored] at hs
   have hcross : ∀ (q : Path) (P₂ : PathElems) (ℓ' : LoanId) (α₀' : Lifetime)
       (α' : Option Lifetime) (τ0 τp : BC.Ty) (w w' : Value),
       EnvRead Ω q (.mutBorrow ℓ' α₀' α' τ0 τp w) →

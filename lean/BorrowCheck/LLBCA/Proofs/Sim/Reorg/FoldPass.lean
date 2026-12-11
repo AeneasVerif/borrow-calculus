@@ -45,7 +45,7 @@ def Value.openMbCount : Value → Nat
   | .fakeMutLoan _ v | .shrLoan _ _ _ v
   | .activatedResLoan _ _ _ _ _ v | .resLoan _ _ _ _ _ v _ _ _ _ _
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .box v => v.openMbCount
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.openMbCount vs
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => Values.openMbCount vs
 
 def Values.openMbCount : List Value → Nat
   | [] => 0
@@ -112,6 +112,13 @@ theorem Write.openMbCount_pin {w w' nv : Value} {P : PathElems}
       omega
   | @fieldAdt v v_n out υ_f υ' T n cons αs τs υs ηs ζ φ f projs Pi hv hlookup hP hout hinner
       ih =>
+      intro hr hpa
+      subst hv hP hout
+      have h := ih hnv (hr.after_child hlookup) (hpa.step hr hlookup).1
+      have hs := Values.openMbCount_set (x := υ') hlookup
+      simp only [Value.openMbCount]
+      omega
+  | @fieldVariants v v_n out υ_f υ' T n τs υs V f projs Pi hv hlookup hP hout hinner ih =>
       intro hr hpa
       subst hv hP hout
       have h := ih hnv (hr.after_child hlookup) (hpa.step hr hlookup).1
@@ -271,6 +278,12 @@ theorem Value.FoldedSpineAlong.pinAlong : ∀ (P : PathElems) {v : Value},
               obtain ⟨d, hd, h'⟩ := h
               exact ⟨d, hd, Value.FoldedSpineAlong.pinAlong P h'⟩
           | var | deref | loan | cycle | bot | ifThenElse => exact (show False from h).elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨d, hd, h'⟩ := h
+              exact ⟨d, hd, Value.FoldedSpineAlong.pinAlong P h'⟩
+          | var | deref | loan | cycle | bot | ifThenElse => exact (show False from h).elim
       | fakeMutLoan g d =>
           cases e with
           | loan => exact ⟨d, rfl, Value.FoldedSpineAlong.pinAlong P h⟩
@@ -348,7 +361,7 @@ theorem Value.ForgetRecAlong.pinAlong : ∀ (P : PathElems) {v : Value},
           cases e with
           | loan => exact ⟨d, rfl, Value.ForgetRecAlong.pinAlong P h⟩
           | var | deref | cycle | bot | field | ifThenElse => exact (show False from h).elim
-      | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | bot | fnPtr | ifThenElse =>
+      | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | bot | fnPtr | ifThenElse | variants =>
           cases e with | var | deref | loan | cycle | bot | field | ifThenElse => exact (show False from h).elim
 
 /-- A node read off a `⊥` has at most the open mutable borrows of the value. -/
@@ -369,7 +382,7 @@ theorem Read.openMbCount_le {u x : Value} {R : PathElems} (hr : Read u R x)
       have h := ih (by simpa using hb) (hnv.tail rfl)
       simp only [Value.openMbCount]
       omega
-  | fieldTuple hv hget hP _ ih | fieldAdt hv hget hP _ ih =>
+  | fieldTuple hv hget hP _ ih | fieldAdt hv hget hP _ ih | fieldVariants hv hget hP _ ih =>
       subst hv hP
       have h := ih (by simpa using hb) (hnv.tail hget)
       have hs := Values.openMbCount_le_of_getElem? hget
@@ -414,6 +427,12 @@ theorem Write.openMbCount_add {w w' nv old : Value} {P : PathElems} (hw : Write 
       have hs := Values.openMbCount_set (x := υ') hlookup
       simp only [Value.openMbCount]
       omega
+  | @fieldVariants v v_n out υ_f υ' T n τs υs V f projs Pi hv hlookup hP hout _ ih =>
+      subst hv hP hout
+      have h := ih (hr.after_child hlookup) (by simpa using hb) (hnv.tail hlookup)
+      have hs := Values.openMbCount_set (x := υ') hlookup
+      simp only [Value.openMbCount]
+      omega
 
 /-- **WRAP decreases the measure**: wrapping, off a `⊥`, a node with a mutable borrow off a `⊥`
     removes at least one open mutable borrow. -/
@@ -442,7 +461,7 @@ theorem Write.mutBorrow_cons_back {y nv : Value} {e : PathElem} {S : PathElems}
   | derefMutBorrow hv _ hout _ =>
       cases hout
       exact ⟨_, hv⟩
-  | bot | deadMutBorrow | deadShrBorrow | var | derefBox | pinnedMutBorrow | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | ifThenElse | fieldTuple | fieldAdt => simp_all
+  | bot | deadMutBorrow | deadShrBorrow | var | derefBox | pinnedMutBorrow | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | ifThenElse | fieldTuple | fieldAdt | fieldVariants => simp_all
 
 /-- A path strictly above `π` does not extend `π`. -/
 theorem Path.not_extends_of_above {π ρ : Path} {e : PathElem} {S : PathElems}
@@ -598,7 +617,7 @@ theorem Value.ForgetRecAlong.cons_child_m165C {f : Value} {e : PathElem} {P : Pa
           subst hc
           exact h
       | var | deref | cycle | bot | field | ifThenElse => exact (show False from h).elim
-  | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | bot | fnPtr | ifThenElse =>
+  | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | bot | fnPtr | ifThenElse | variants =>
       cases e with | var | deref | loan | cycle | bot | field | ifThenElse => exact (show False from h).elim
 
 /-- A structural step followed by a forget-rec path is a forget-rec path, and the child of a
@@ -644,7 +663,7 @@ theorem Value.StructAlong.cons_forgetRec_m165C {f : Value} {e : PathElem} {Q P :
       | false =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => exact (show False from h).elim
-  | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | bot | fnPtr | ifThenElse =>
+  | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | bot | fnPtr | ifThenElse | variants =>
       cases e with | var | deref | loan | cycle | bot | field | ifThenElse => exact (show False from h).elim
 
 /-- `Q ++ R` of a structural path `Q` followed by a forget-rec path `R` is a forget-rec path. -/
@@ -739,6 +758,7 @@ theorem Value.PinAlong.foldedSpine : ∀ (P : PathElems) {v : Value}, v.PinAlong
       next => cases hc; exact ih
       next => cases hc; exact ih
       next => exact ⟨c, hc, ih⟩
+      next => exact ⟨c, hc, ih⟩
       next => cases hc; exact ih
       next => cases hc; exact ih
       next => cases hc; exact ih
@@ -822,6 +842,15 @@ theorem Value.WellFormed.read_at_spine {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       cases hc
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hvs, _⟩ := hwf
       simpa only [Value.alphaAt, hlookup] using ih (Values.WellFormed.get hvs _ hi) hcs
+  | fieldVariants hv hlookup hP _ ih =>
+      intro Α hwf hs
+      subst hv hP
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      subst hget
+      obtain ⟨c, hc, hcs⟩ := hs
+      rw [hlookup] at hc
+      cases hc
+      simpa only [Value.alphaAt, hlookup] using ih (Values.WellFormed.get hwf.2.2 _ hi) hcs
   | var hv hP _ _ | pinnedMutBorrow hv hP _ _ | cyclicMutBorrow hv hP _ _
   | virtualMutLoan hv hP _ _ | cyclicResLoan hv hP _ _ | bot hv hP _ _
   | deadMutBorrow hv hP _ _ | deadShrBorrow hv hP _ _ =>
@@ -885,7 +914,7 @@ theorem Value.alphaS_retarget {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
           | false =>
               cases e with
               | var | deref | loan | cycle | bot | field | ifThenElse => exact hs.elim
-      | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | bot | fnPtr | ifThenElse =>
+      | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | bot | fnPtr | ifThenElse | variants =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => exact hs.elim
 
@@ -900,7 +929,7 @@ theorem Value.ForgetRecAlong.hardInitLfts_eq {u m : Value} {R : PathElems}
       rfl
   | cons e R =>
       cases u with
-      | mutLoan | virtualMutLoan | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow =>
+      | mutLoan | virtualMutLoan | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | variants =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => exact hs.elim
       | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResBorrow | activatedResLoan | box | adt | bot | fnPtr | ifThenElse => rfl
@@ -919,7 +948,7 @@ theorem Value.ForgetRecAlong.hardInitLfts_eq_m169A {u m : Value} {R : PathElems}
         rfl
     | cons e R =>
         cases u with
-        | mutLoan | virtualMutLoan | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow =>
+        | mutLoan | virtualMutLoan | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | variants =>
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse => exact hs.elim
         | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResBorrow | activatedResLoan | box | adt | bot | fnPtr | ifThenElse => rfl
@@ -2041,7 +2070,7 @@ theorem Value.StructAlong.hardInit_strict : ∀ (P' : PathElems) {f x : Value} {
       | box _ => rfl
       | mutBorrow _ _ _ _ _ _ => rfl
       | adt _ _ _ _ _ _ _ _ _ => rfl
-      | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | bot | fnPtr | ifThenElse =>
+      | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | bot | fnPtr | ifThenElse | variants =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => exact hs.elim
   | e :: P', f, x, S, hs, hS, hr => by
@@ -2085,7 +2114,7 @@ theorem Value.StructAlong.hardInit_strict : ∀ (P' : PathElems) {f x : Value} {
           | false =>
               cases e with
               | var | deref | loan | cycle | bot | field | ifThenElse => exact hs.elim
-      | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | bot | fnPtr | ifThenElse =>
+      | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | bot | fnPtr | ifThenElse | variants =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => exact hs.elim
 

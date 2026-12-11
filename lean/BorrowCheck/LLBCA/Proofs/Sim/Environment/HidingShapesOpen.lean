@@ -203,6 +203,10 @@ theorem Env.drModeC_m89A {b : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
       intro R R' Α' h
       exact (shape_contra_m74D ht' h.2.2.2.2.1 (by simp [Value.toBC, BC.Ty.shape])
         (by simp [Value.toBC, BC.Ty.shape])).elim
+  | variants _ _ _ =>
+      intro R R' Α' h
+      exact (shape_contra_m74D ht' h.2.2.2.2.1 (by simp [Value.toBC, BC.Ty.shape])
+        (by simp [Value.toBC, BC.Ty.shape])).elim
   | @adt T n c hd τs vs ηs φ k w _ R₁ π₁ _ _ _ =>
       intro R R' Α' h
       have hsV := h.2.2.2.2.1
@@ -528,7 +532,8 @@ theorem loanReflect_m74D {Δ : TyVarCtx} {b : Option Lifetime} {X : BC.Ty}
   | literalValue h0 | symbolicElim h0 | symbolicSubtype h0 | ifThenElse h0 | symbolicLeft h0
   | mutBorrow h0 | shrBorrow h0 | shrLoan h0 | resLoan h0 | resBorrow h0 | resLoanLeft h0
   | resBorrowLeft h0 | shrLoanSubsumed h0 | box h0 | tuple h0 | shrLoanDeadLeft h0 | adt h0
-  | cons h0 | consAdt _ h0 | adtStruct _ h0 | adtStructAdt _ h0 | fnPtr h0 =>
+  | cons h0 | consAdt _ h0 | adtStruct _ h0 | adtStructAdt _ h0 | fnPtr h0 | variants h0
+  | consVariants h0 | variantsAdt h0 | adtVariants h0 | variantsStruct h0 | variantsCons h0 =>
       cases h0
 
 /-- **The open case `vmlSelf` is vacuous** (round m74D; round m82A: at a state of kind `b`, no
@@ -730,7 +735,8 @@ theorem deadLoanPeel_m74D {Δ : BC.TyVarCtx} {β : Option Lifetime} {Fu : BC.Ty}
   | literalValue h0 | symbolicElim h0 | symbolicSubtype h0 | ifThenElse h0 | symbolicLeft h0
   | mutBorrow h0 | shrBorrow h0 | shrLoan h0 | resLoan h0 | resBorrow h0 | resLoanLeft h0
   | resBorrowLeft h0 | shrLoanSubsumed h0 | box h0 | tuple h0 | shrLoanDeadLeft h0 | adt h0
-  | cons h0 | consAdt _ h0 | adtStruct _ h0 | adtStructAdt _ h0 | fnPtr h0 =>
+  | cons h0 | consAdt _ h0 | adtStruct _ h0 | adtStructAdt _ h0 | fnPtr h0 | variants h0
+  | consVariants h0 | variantsAdt h0 | adtVariants h0 | variantsStruct h0 | variantsCons h0 =>
       cases h0
 
 /-- Proof-only (round m74D): **a chain of one-sided target rules ending in

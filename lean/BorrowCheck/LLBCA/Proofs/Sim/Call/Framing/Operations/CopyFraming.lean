@@ -242,7 +242,13 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     copy_mono (Env.hctx_le_hctx Γ _)
       (fun x hx => (Env.hctx_live_iff Γ _ x).mpr
         ((BC.LftCtx.extend_nil_live _ _ x).2 ((Env.hctx_live_mem_iff Γ _ x).mp hx))) hcopied
-  exact ⟨out, .copy rfl hp hcopiedH rfl,
+  have hvv : out.VariantsValid Γ := by
+    intro P T n τs vs V hvis hrd
+    have hτ := halτ
+    rw [BC.Ty.allValidLifetimes_iff_lifetimes] at hτ ⊢
+    exact fun a ha => hτ a (BC.Copy.lifetimes_subset hcopy
+      (hto ▸ Read.toBC_lifetimes_subset hrd hvis (Value.lifetimes_variants_set_none_subset_toBC ha)))
+  exact ⟨out, .copy rfl hp hcopiedH rfl hvv,
     houtInv, hto, houtVars⟩
 
 /-- The actual body-context constructor supplies both contextual inputs to

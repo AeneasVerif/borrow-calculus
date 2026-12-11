@@ -390,6 +390,54 @@ private theorem CyclicRepr.forgettable_transportAux {D : BC.DeclCtx} {Δ : TyVar
               (fun η hη _ hn => absurd (hηl η hη) hn)
             exact ih k hk' hc hb' hv'' hw' hwv' hHL' hle' hfr' hlive' hcov'
       | _ => simp [CyclicRepr] at h
+  | @variants Γe Αe inside _ T n τs vs V hv _ hbc ih =>
+      intro w Αv Αw h hb hv' hw hwv hHL hle hfr hlive hcov
+      subst hv
+      have hvar := hv'
+      obtain ⟨hnone, ⟨T_d, hd, hn, hVwf, hf⟩, -⟩ := hvar
+      cases w with
+      | variants T' n' τs' ws V' =>
+          obtain ⟨rfl, rfl, rfl, ⟨F, hF⟩, h'⟩ := h
+          have hlen := h'.forall₂.length_eq
+          refine .variants rfl (fun k hk => ?_)
+            (.subtype (hF.le hD (hVwf.variants_phantom hnone) Γe Αe) hbc)
+          have hk' : k < vs.length := hlen ▸ hk
+          have hc : CyclicRepr D Δ Γ vs[k] ws[k] := by
+            have := h'.getElem? k
+            rw [List.getElem?_eq_getElem hk', List.getElem?_eq_getElem hk] at this
+            cases this
+            assumption
+          obtain ⟨hb', hv'', hw', hwv', hHL'⟩ := CyclicRepr.foldsSub hD
+            (Read.fieldVariants rfl (List.getElem?_eq_getElem hk') rfl (.base rfl rfl))
+            (Read.fieldVariants rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl))
+            hb hv' hw hwv hHL
+          simp only [Value.alphaAt, List.getElem?_eq_getElem hk',
+            List.getElem?_eq_getElem hk] at hv'' hw'
+          exact ih k hk' hc hb' hv'' hw' hwv' hHL' hle hfr hlive hcov
+      | adt T' n' cons' αs' τs' ws ηs' ζ' φ' =>
+          obtain ⟨rfl, rfl, rfl, rfl, rfl, h', rfl, rfl, rfl⟩ := h
+          have hlen := h'.forall₂.length_eq
+          obtain ⟨-, ⟨T_d', hd', hτlen, -, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+          obtain rfl := hd.unique hd'
+          obtain ⟨hlenf, -⟩ := hf _ rfl
+          refine .adt rfl hd ⟨fun _ => rfl, fun _ => rfl⟩ hτlen hn
+            (hlen.symm.trans (hlenf.trans (BC.TypeDecl.length_fieldTypes _ _ _ _)))
+            (fun h => by cases h.1)
+            (BC.LftCtx.extend_nil_of_live (X := []) (fun _ hx => nomatch hx)).symm fun k hk => ?_
+          have hk' : k < vs.length := hlen ▸ hk
+          have hc : CyclicRepr D Δ Γ vs[k] ws[k] := by
+            have := h'.getElem? k
+            rw [List.getElem?_eq_getElem hk', List.getElem?_eq_getElem hk] at this
+            cases this
+            assumption
+          obtain ⟨hb', hv'', hw', hwv', hHL'⟩ := CyclicRepr.foldsSub hD
+            (Read.fieldVariants rfl (List.getElem?_eq_getElem hk') rfl (.base rfl rfl))
+            (Read.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl (.base rfl rfl))
+            hb hv' hw hwv hHL
+          simp only [Value.alphaAt, List.getElem?_eq_getElem hk',
+            List.getElem?_eq_getElem hk] at hv'' hw'
+          exact ih k hk' hc hb' hv'' hw' hwv' hHL' hle hfr hlive hcov
+      | _ => simp [CyclicRepr] at h
   | ifThenElse hv _ hbc ih =>
       intro w Αv Αw h hb hv' hw hwv hHL hle hfr hlive hcov
       subst hv

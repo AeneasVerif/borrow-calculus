@@ -148,6 +148,44 @@ theorem Value.forgettable_branch_lsp {G : BC.LftCtx} (hD : D.WellFormed) :
                 rw [List.getElem?_set_ne (Ne.symm hj)]
                 exact hc
           | _ => simp [Value.childAt] at hc
+      | @fieldVariants _ _ _ _ _ T n τs υs V f _ _ hv hget hp hout hw' =>
+          subst hv hout
+          simp only [List.cons.injEq] at hp
+          obtain ⟨rfl, rfl⟩ := hp
+          obtain ⟨x, hx, hPx⟩ := hP
+          obtain rfl : x = _ := Option.some.inj (hx.symm.trans hget)
+          obtain ⟨-, ⟨T_d, hd, hn, hVwf, -⟩, hwfs⟩ := hwf
+          have hnV : n < V.length := by
+            obtain ⟨-, ⟨T_d', hd', -, hlenV, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+            obtain rfl := hd.unique hd'
+            rw [List.length_set] at hlenV
+            omega
+          cases e' with
+          | field j' =>
+              simp only [Value.childAt] at hc
+              have hwfc : Value.WeakWellFormed D Δ c := Values.WeakWellFormed.get hwfs hc
+              simp only [Value.toBC] at hf hwfB
+              have hf₁ := BC.Forgettable.variants_fields hD hwfB hf (υs.map Value.toBC)
+                (List.mem_set hnV _) c.toBC (List.mem_map.mpr ⟨c, List.mem_of_getElem? hc, rfl⟩)
+              by_cases hj : j' = f
+              · subst hj
+                obtain rfl : c = _ := Option.some.inj (hc.symm.trans hget)
+                obtain ⟨R, w, hR, hRT, hr, hr', hcov⟩ := Value.forgettable_branch_lsp hD _ hPx
+                  hwfc hw' hcT (fun h' => hPT (List.cons_prefix_cons.mpr ⟨rfl, h'⟩))
+                  (fun h' => hTP (List.cons_prefix_cons.mpr ⟨rfl, h'⟩)) hf₁
+                refine ⟨.field j' :: R, w, List.cons_ne_nil _ _,
+                  List.cons_prefix_cons.mpr ⟨rfl, hRT⟩, Read.cons_iff.mpr ⟨_, hc, hr⟩,
+                  Read.cons_iff.mpr ⟨_, ?_, hr'⟩, hcov⟩
+                simp only [Value.childAt]
+                exact List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1
+              · refine ⟨[.field j'], c, List.cons_ne_nil _ _,
+                  List.cons_prefix_cons.mpr ⟨rfl, List.nil_prefix⟩,
+                  Read.cons_iff.mpr ⟨_, hc, .base rfl rfl⟩,
+                  Read.cons_iff.mpr ⟨_, ?_, .base rfl rfl⟩, Α, inside, hf₁⟩
+                simp only [Value.childAt]
+                rw [List.getElem?_set_ne (Ne.symm hj)]
+                exact hc
+          | _ => simp [Value.childAt] at hc
       | fakeMutLoan hv hp hout hw' =>
           subst hv hout
           simp only [List.cons.injEq] at hp

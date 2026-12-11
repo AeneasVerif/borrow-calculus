@@ -10,6 +10,31 @@ namespace BorrowCheck.BC
 
 
 
+private theorem variants_header_of_wf {D : DeclCtx} {Δ : TyVarCtx} {T : String}
+    {τs : List Ty} {V : List (Option (List Ty))} (h : (Ty.variants T τs V).WellFormed D Δ) :
+    ∃ Td, D.HasTypeDecl T Td ∧ Td.constructors.length = V.length := by
+  cases h with
+  | variants hv _ hd _ hlen _ _ _ =>
+      injection hv with hT hτ hV
+      subst hT hτ hV
+      exact ⟨_, hd, hlen⟩
+  | lit hv => cases hv
+  | var hv => cases hv
+  | tuple hv => cases hv
+  | adt hv => cases hv
+  | cons hv => cases hv
+  | box hv => cases hv
+  | mutBorrow hv => cases hv
+  | shrBorrow hv => cases hv
+  | mutLoan hv => cases hv
+  | shrLoan hv => cases hv
+  | resBorrow hv => cases hv
+  | resLoan hv => cases hv
+  | bot hv => cases hv
+  | symbolic hv => cases hv
+  | ifThenElse hv => cases hv
+  | fnPtr hv => cases hv
+
 /-- A coherent all-valid closed source of a shared view `.cons T n args fields`
     has a constructor view equivalent to it. -/
 theorem SharedSubtype.coherent_cons_viewRec
@@ -87,7 +112,28 @@ theorem SharedSubtype.coherent_cons_viewRec
   · obtain ⟨U, k, ts, fs, rfl⟩ := hcons
     obtain ⟨rfl, rfl, hargs, hfields⟩ := hs.cons_components hD hw
     exact ⟨ts, fs, .refl, .refl, hl⟩
-  · exact (hrl hreserved).elim
+  · rcases hreserved with hres | ⟨U, τs, V, rfl⟩
+    · exact (hrl hres).elim
+    · have hsh := hs.toShape
+      simp only [Ty.shape, Shape.adt.injEq] at hsh
+      obtain ⟨rfl, -⟩ := hsh
+      have hch := SharedSubtype.consChoice_back hs hD hw.toV n (by simp only [Ty.ConsChoice])
+      simp only [Ty.ConsChoice] at hch
+      have hne := hco.variants_nonempty hl
+      simp only [not_forall] at hne
+      obtain ⟨m, hm⟩ := hne
+      have hmn := hch m hm
+      subst hmn
+      obtain ⟨υs, hυs⟩ := Option.ne_none_iff_exists'.mp hm
+      have hother : ∀ k, k ≠ m → Variants.lookup V k = none := by
+        intro k hk
+        by_contra hk'
+        exact hk (hch k hk')
+      obtain ⟨Td, hd, hlenV⟩ := variants_header_of_wf hw
+      refine ⟨τs, υs, .variantsCons rfl rfl hd hlenV.symm rfl (fun _ _ => .refl) hυs hother rfl
+        (fun _ _ => .refl), .consVariants rfl rfl hd hlenV.symm hυs hother, ?_⟩
+      exact Ty.ValidLifetimes_cons.mpr fun υ hυ =>
+        Ty.ValidLifetimes_variants.mp hl υs (Variants.lookup_mem hυs) υ hυ
 termination_by sizeOf source
 
 end BorrowCheck.BC

@@ -113,6 +113,63 @@ inductive Value.StructAtDHead (D : BC.DeclCtx) (lt : Bool) :
       Value.StructAtD D lt w τ P u →
       Value.StructAtDHead D lt (.adt T n c h τs' vs ηs ζ φ)
         (.adt T (αsT.map BC.LftVar.ofOpt) τsT) (.field k :: P) u
+  | variants {T : String} {n : Nat} {c : Bool} {h : Option AdtHeader} {τs' : List BC.Ty}
+      {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+      {τs : List BC.Ty} {V : List (Option (List BC.Ty))} {υs : List BC.Ty} {k : Nat}
+      {w : Value} {υ u : BC.Ty} {P : PathElems} :
+      lt = true → BC.Variants.lookup V n = some υs → vs[k]? = some w → υs[k]? = some υ →
+      Value.StructAtD D lt w υ P u →
+      Value.StructAtDHead D lt (.adt T n c h τs' vs ηs ζ φ) (.variants T τs V) (.field k :: P) u
+  | vField {T : String} {n : Nat} {τs₀ : List BC.Ty} {vs : List Value}
+      {V₀ : List (Option (List BC.Ty))} {τ : BC.Ty} {k : Nat} {w : Value} {υ u : BC.Ty}
+      {P : PathElems} :
+      lt = true → vs[k]? = some w → Value.VFieldTy D T n k τ υ → Value.StructAtD D lt w υ P u →
+      Value.StructAtDHead D lt (.variants T n τs₀ vs V₀) τ (.field k :: P) u
+
+/-- Proof-only (merge with sets of variants): the type `υ` of the field `k` of the variant `n` of
+    `T` at a structural type, the ADT case at the existential instances `γs`. -/
+inductive Value.FieldTyG (D : BC.DeclCtx) (T : String) (n k : Nat)
+    (γs : List (Option Lifetime)) : BC.Ty → BC.Ty → Prop
+  | variants {τs : List BC.Ty} {W : List (Option (List BC.Ty))} {υs : List BC.Ty} {υ : BC.Ty} :
+      BC.Variants.lookup W n = some υs → υs[k]? = some υ →
+      Value.FieldTyG D T n k γs (.variants T τs W) υ
+  | cons {τs υs : List BC.Ty} {υ : BC.Ty} :
+      υs[k]? = some υ → Value.FieldTyG D T n k γs (.cons T n τs υs) υ
+  | adt {T_d : BC.TypeDecl} {αsT : List (Option Lifetime)} {τsT : List BC.Ty} {υ : BC.Ty} :
+      D.HasTypeDecl T T_d → (T_d.fieldTypesExists n αsT τsT γs)[k]? = some υ →
+      Value.FieldTyG D T n k γs (.adt T (αsT.map BC.LftVar.ofOpt) τsT) υ
+
+/-- Proof-only (merge with sets of variants): the field `k` of `v` is `c`, and the landing walk
+    enters it at the field `k` of the variant `n` of `T` in every structural type (an ADT value of
+    constructor `n`, whose existential instances are `γs`, or a set-of-variants value of actual
+    variant `n`, with `γs = []`). -/
+def Value.FieldNodeD (D : BC.DeclCtx) (v : Value) (T : String) (n k : Nat)
+    (γs : List (Option Lifetime)) (c : Value) : Prop :=
+  v.childAt (.field k) = some c ∧
+  ∀ σ υ X u, Value.FieldTyG D T n k γs σ υ → Value.StructAtD D true c υ X u →
+    Value.StructAtD D true v σ (.field k :: X) u
+
+theorem Value.FieldNodeD.ofAdt {T : String} {n : Nat} {cb : Bool} {hd : Option AdtHeader}
+    {τs' : List BC.Ty} {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    {k : Nat} {c : Value} (hvk : vs[k]? = some c) :
+    Value.FieldNodeD D (.adt T n cb hd τs' vs ηs ζ φ) T n k (if cb then [] else ηs.map some) c := by
+  refine ⟨by simpa [Value.childAt] using hvk, fun σ υ X u hty hs => ?_⟩
+  cases hty with
+  | variants hn hυ => exact .variants rfl hn hvk hυ hs
+  | cons hυ => exact .cons hvk hυ hs
+  | adt hT hτ => exact .adt hT hvk hτ hs
+
+theorem Value.FieldNodeD.ofVariants {T : String} {n : Nat} {τs₀ : List BC.Ty} {vs : List Value}
+    {V₀ : List (Option (List BC.Ty))} {k : Nat} {c : Value} (hvk : vs[k]? = some c) :
+    Value.FieldNodeD D (.variants T n τs₀ vs V₀) T n k [] c := by
+  refine ⟨by simpa [Value.childAt] using hvk, fun σ υ X u hty hs => ?_⟩
+  cases hty with
+  | variants hn hυ => exact .vField rfl hvk (.variants hn hυ) hs
+  | cons hυ => exact .vField rfl hvk (.cons hυ) hs
+  | @adt T_d αsT τsT _ hT hτ =>
+      refine .vField rfl hvk (.adt hT ?_) hs
+      rwa [show ([] : List (Option Lifetime)) = List.replicate 0 none from rfl,
+        BC.TypeDecl.fieldTypesExists_replicate_none] at hτ
 
 namespace Value.StructAtDHead
 
@@ -137,6 +194,8 @@ theorem toStructAtD {τ u : BC.Ty} (h : Value.StructAtDHead D lt v τ S u) :
   | tuple h1 h2 h3 => exact .tuple h1 h2 h3
   | cons h1 h2 h3 => exact .cons h1 h2 h3
   | adt h1 h2 h3 h4 => exact .adt h1 h2 h3 h4
+  | variants h1 h2 h3 h4 h5 => exact .variants h1 h2 h3 h4 h5
+  | vField h1 h2 h3 h4 => exact .vField h1 h2 h3 h4
 
 theorem inv_mutLoan {α : Option BC.LftVar} {τ : BC.Ty}
     (h : Value.StructAtDHead D lt v (.mutLoan α τ) S (.bot A)) :
@@ -144,6 +203,7 @@ theorem inv_mutLoan {α : Option BC.LftVar} {τ : BC.Ty}
   cases h with
   | tyMutLoan _ h => exact h
   | tyMutLoanE h => exact h
+  | vField _ _ hty _ => cases hty
 
 theorem inv_shrLoan {α : Option BC.LftVar} {τ : BC.Ty}
     (h : Value.StructAtDHead D lt v (.shrLoan α τ) S (.bot A)) :
@@ -151,6 +211,7 @@ theorem inv_shrLoan {α : Option BC.LftVar} {τ : BC.Ty}
   cases h with
   | tyShrLoan _ h => exact h
   | tyShrLoanE h => exact h
+  | vField _ _ hty _ => cases hty
 
 theorem inv_resLoan {α β : Option BC.LftVar} {τ_p τ_c τ_f : BC.Ty}
     (h : Value.StructAtDHead D lt v (.resLoan α τ_p τ_c β τ_f) S (.bot A)) :
@@ -158,6 +219,7 @@ theorem inv_resLoan {α β : Option BC.LftVar} {τ_p τ_c τ_f : BC.Ty}
   cases h with
   | tyResLoan _ h1 h2 => exact .inl ⟨h1, h2⟩
   | resLoanCur => exact .inr trivial
+  | vField _ _ hty _ => cases hty
 
 theorem inv_mutBorrow {β : Option BC.LftVar} {τ_p τ_c : BC.Ty}
     (h : Value.StructAtDHead D lt v (.mutBorrow β τ_p τ_c) S (.bot A)) :
@@ -166,6 +228,7 @@ theorem inv_mutBorrow {β : Option BC.LftVar} {τ_p τ_c : BC.Ty}
       Value.StructAtD D lt c τ_c P (.bot A) := by
   cases h with
   | mutBorrow h => exact ⟨_, _, _, _, _, _, _, rfl, rfl, h⟩
+  | vField _ _ hty _ => cases hty
 
 theorem inv_resBorrow {α β : Option BC.LftVar} {τ_c τ_f : BC.Ty}
     (h : Value.StructAtDHead D lt v (.resBorrow α τ_c β τ_f) S (.bot A)) :
@@ -174,12 +237,14 @@ theorem inv_resBorrow {α β : Option BC.LftVar} {τ_c τ_f : BC.Ty}
       Value.StructAtD D lt c τ_c P (.bot A) := by
   cases h with
   | resBorrow _ h => exact ⟨_, _, _, _, _, _, _, rfl, rfl, h⟩
+  | vField _ _ hty _ => cases hty
 
 theorem inv_box {τ : BC.Ty} (h : Value.StructAtDHead D lt v (.box τ) S (.bot A)) :
     ∃ (c : Value) (P : PathElems), v = .box c ∧ S = .deref :: P ∧
       Value.StructAtD D lt c τ P (.bot A) := by
   cases h with
   | box h => exact ⟨_, _, rfl, rfl, h⟩
+  | vField _ _ hty _ => cases hty
 
 theorem inv_tuple {τs : List BC.Ty}
     (h : Value.StructAtDHead D lt v (.tuple τs) S (.bot A)) :
@@ -188,28 +253,46 @@ theorem inv_tuple {τs : List BC.Ty}
       Value.StructAtD D lt c τ P (.bot A) := by
   cases h with
   | tuple h1 h2 h3 => exact ⟨_, _, _, _, _, rfl, rfl, h1, h2, h3⟩
+  | vField _ _ hty _ => cases hty
 
 theorem inv_cons {T : String} {n : Nat} {τs υs : List BC.Ty}
-    (h : Value.StructAtDHead D lt v (.cons T n τs υs) S (.bot A)) :
-    ∃ (c : Bool) (hd : Option AdtHeader) (τs' : List BC.Ty) (vs : List Value)
-      (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat) (w : Value) (υ : BC.Ty)
-      (P : PathElems), v = .adt T n c hd τs' vs ηs ζ φ ∧ S = .field k :: P ∧ vs[k]? = some w ∧
-      υs[k]? = some υ ∧ Value.StructAtD D lt w υ P (.bot A) := by
+    (h : Value.StructAtDHead D true v (.cons T n τs υs) S (.bot A)) :
+    ∃ (γs : List (Option Lifetime)) (k : Nat) (c : Value) (υ : BC.Ty) (P : PathElems),
+      S = .field k :: P ∧ υs[k]? = some υ ∧ Value.StructAtD D true c υ P (.bot A) ∧
+      Value.FieldNodeD D v T n k γs c := by
   cases h with
-  | cons h1 h2 h3 => exact ⟨_, _, _, _, _, _, _, _, _, _, _, rfl, rfl, h1, h2, h3⟩
+  | cons h1 h2 h3 => exact ⟨_, _, _, _, _, rfl, h2, h3, .ofAdt h1⟩
+  | vField _ h1 hty h3 =>
+      cases hty with
+      | cons hυ => exact ⟨_, _, _, _, _, rfl, hυ, h3, .ofVariants h1⟩
 
 theorem inv_adt {T : String} {αs : List (Option BC.LftVar)} {τs : List BC.Ty}
-    (h : Value.StructAtDHead D lt v (.adt T αs τs) S (.bot A)) :
-    ∃ (n : Nat) (c : Bool) (hd : Option AdtHeader) (τs' : List BC.Ty) (vs : List Value)
-      (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (T_d : BC.TypeDecl)
-      (αsT : List (Option Lifetime)) (k : Nat) (w : Value) (τ : BC.Ty) (P : PathElems),
-      v = .adt T n c hd τs' vs ηs ζ φ ∧ αs = αsT.map BC.LftVar.ofOpt ∧ S = .field k :: P ∧
-      D.HasTypeDecl T T_d ∧ vs[k]? = some w ∧
-      (T_d.fieldTypesExists n αsT τs (if c then [] else ηs.map some))[k]? = some τ ∧
-      Value.StructAtD D lt w τ P (.bot A) := by
+    (h : Value.StructAtDHead D true v (.adt T αs τs) S (.bot A)) :
+    ∃ (n : Nat) (γs : List (Option Lifetime)) (T_d : BC.TypeDecl)
+      (αsT : List (Option Lifetime)) (k : Nat) (c : Value) (τ : BC.Ty) (P : PathElems),
+      αs = αsT.map BC.LftVar.ofOpt ∧ S = .field k :: P ∧ D.HasTypeDecl T T_d ∧
+      (T_d.fieldTypesExists n αsT τs γs)[k]? = some τ ∧
+      Value.StructAtD D true c τ P (.bot A) ∧ Value.FieldNodeD D v T n k γs c := by
   cases h with
-  | adt h1 h2 h3 h4 =>
-      exact ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl, rfl, rfl, h1, h2, h3, h4⟩
+  | adt h1 h2 h3 h4 => exact ⟨_, _, _, _, _, _, _, _, rfl, rfl, h1, h3, h4, .ofAdt h2⟩
+  | vField _ h1 hty h3 =>
+      cases hty with
+      | adt hT hτ =>
+          refine ⟨_, [], _, _, _, _, _, _, rfl, rfl, hT, ?_, h3, .ofVariants h1⟩
+          rwa [show ([] : List (Option Lifetime)) = List.replicate 0 none from rfl,
+            BC.TypeDecl.fieldTypesExists_replicate_none]
+
+theorem inv_variants {T : String} {τs : List BC.Ty} {V : List (Option (List BC.Ty))}
+    (h : Value.StructAtDHead D true v (.variants T τs V) S (.bot A)) :
+    ∃ (n : Nat) (γs : List (Option Lifetime)) (υs : List BC.Ty) (k : Nat) (c : Value)
+      (υ : BC.Ty) (P : PathElems), S = .field k :: P ∧ BC.Variants.lookup V n = some υs ∧
+      υs[k]? = some υ ∧ Value.StructAtD D true c υ P (.bot A) ∧
+      Value.FieldNodeD D v T n k γs c := by
+  cases h with
+  | variants _ h2 h3 h4 h5 => exact ⟨_, _, _, _, _, _, _, rfl, h2, h4, h5, .ofAdt h3⟩
+  | vField _ h1 hty h3 =>
+      cases hty with
+      | variants hn hυ => exact ⟨_, _, _, _, _, _, _, rfl, hn, hυ, h3, .ofVariants h1⟩
 
 theorem inv_ite {s : SymbolicId} {τ₀ τ₁ : BC.Ty}
     (h : Value.StructAtDHead D lt v (.ifThenElse s τ₀ τ₁) S (.bot A)) :
@@ -221,6 +304,7 @@ theorem inv_ite {s : SymbolicId} {τ₀ τ₁ : BC.Ty}
   cases h with
   | tyIte _ h2 h3 => exact .inl ⟨_, _, h2, h3⟩
   | ite h1 => exact .inr ⟨_, _, _, _, _, rfl, rfl, h1⟩
+  | vField _ _ hty _ => cases hty
 
 end Value.StructAtDHead
 
@@ -273,6 +357,8 @@ theorem Value.StructAtD.peel {lt : Bool} {v : Value} {τ u : BC.Ty} {S : PathEle
   | tuple h1 h2 h3 => exact ⟨[], _, _, rfl, .nil, .tuple h1 h2 h3⟩
   | cons h1 h2 h3 => exact ⟨[], _, _, rfl, .nil, .cons h1 h2 h3⟩
   | adt h1 h2 h3 h4 => exact ⟨[], _, _, rfl, .nil, .adt h1 h2 h3 h4⟩
+  | variants h1 h2 h3 h4 h5 => exact ⟨[], _, _, rfl, .nil, .variants h1 h2 h3 h4 h5⟩
+  | vField h1 h2 h3 h4 => exact ⟨[], _, _, rfl, .nil, .vField h1 h2 h3 h4⟩
 
 /-- A landing walk to ⊥ extends to any longer path (`botBelow` past the ⊥). -/
 theorem Value.StructAtD.append_bot {v : Value} {τ B : BC.Ty} {P : PathElems}
@@ -300,6 +386,8 @@ theorem Value.StructAtD.append_bot {v : Value} {τ B : BC.Ty} {P : PathElems}
   | tuple h1 h2 _ ih => exact .tuple h1 h2 (ih R hu)
   | cons h1 h2 _ ih => exact .cons h1 h2 (ih R hu)
   | adt h1 h2 h3 _ ih => exact .adt h1 h2 h3 (ih R hu)
+  | variants h1 h2 h3 h4 _ ih => exact .variants h1 h2 h3 h4 (ih R hu)
+  | vField h1 h2 h3 _ ih => exact .vField h1 h2 h3 (ih R hu)
 
 /-- Proof-only: the path `S` is readable in `w` and carries no live reservation (D4). -/
 def Value.WalkOk (w : Value) (S : PathElems) : Prop :=
@@ -353,7 +441,7 @@ theorem Value.not_holdsLiveRes_of_read {z : Value} :
       | lit | var | tuple | mutLoan | cyclicMutLoan | mutBorrow | deadMutBorrow
       | pinnedMutBorrow | cyclicMutBorrow | virtualMutLoan | shrBorrow | deadShrBorrow
       | activatedResLoan | activatedResBorrow | resBorrow | cyclicResLoan | cyclicResBorrow
-      | box | adt | bot | fnPtr => exact hy
+      | box | adt | bot | fnPtr | variants => exact hy
 
 namespace Value.WalkOk
 
@@ -471,7 +559,8 @@ theorem Value.StructAtD.resBorrow_of_mutBorrow_m4w2 {α β : Option BC.LftVar} {
   induction h with
   | nil => intro hτ; subst hτ; exact .inr ⟨rfl, .nil⟩
   | tyIte | botBelow | tyMutLoan | tyShrLoan | tyMutLoanE | tyShrLoanE | tyResLoan | resLoanCur
-  | ite | box | resBorrow | tuple | cons | adt => intro hτ; cases hτ
+  | ite | box | resBorrow | tuple | cons | adt | variants => intro hτ; cases hτ
+  | vField _ _ hty => intro hτ; subst hτ; cases hty
   | vLoan hc hsp hres _ ih =>
       intro hτ
       rcases ih hτ with h' | ⟨hu, h'⟩
@@ -575,6 +664,7 @@ theorem resLoan {α β : Option BC.LftVar} {τ_p τ_c τ_f : BC.Ty} (hok : w.Wal
   | nil => simp [Value.SiteEndTy, Value.BorrowSiteTy] at hu
   | tyMutLoan _ h' => exact hc.wrap (.tyResLoan rfl hnh h')
   | tyMutLoanE h' => exact hc.wrap (.tyResLoan rfl hnh h')
+  | vField _ _ hty _ => cases hty
 
 /-- Subtype-ReservedBorrow-Right: the current's walk at the reserved-borrow type; a site at the
     mutable view becomes a site at the reserved-borrow type. -/
@@ -614,6 +704,20 @@ private theorem lt_of_fieldTypes_getElem {T_d : BC.TypeDecl} {n k : Nat}
       List.getElem?_eq_none (show T_d.constructors.length ≤ n by omega), Option.getD_none]
   simp [BC.TypeDecl.fieldTypesExists_eq_substDecl, hempty] at h
 
+/-- A present variant of a well-formed set of variants is a constructor of the declaration. -/
+theorem variants_lt_ctors_m637 {Δ : BC.TyVarCtx} {T : String} {τs : List BC.Ty}
+    {V : List (Option (List BC.Ty))} {T_d : BC.TypeDecl} {n : Nat} {υs : List BC.Ty}
+    (hwf : (BC.Ty.variants T τs V).WellFormed D Δ) (hd : D.HasTypeDecl T T_d)
+    (hn : BC.Variants.lookup V n = some υs) : n < T_d.constructors.length := by
+  cases hwf with
+  | variants hv _ hd' _ hlen _ _ _ _ =>
+      injection hv with hT _ hV
+      subst hT hV
+      cases hd.unique hd'
+      rw [hlen]
+      exact BC.Variants.lt_length_of_lookup hn
+  | _ => simp only [reduceCtorEq] at *
+
 /-- The induction step of `Value.StructAtD.botPrefix_of_subtype`, by induction on the trans-free
     derivation, for paths of length at most `N`, given the statement for shorter paths (`hout`,
     used by Subtype-Adt: its field types are compared by a new derivation). -/
@@ -634,7 +738,113 @@ private theorem botPrefix_step {Δ : BC.TyVarCtx} (hD : D.WellFormed) (N : Nat)
       intro w S A _ _ hw _
       subst hs
       obtain ⟨_, _, _, -, -, hh⟩ := hw.peel
-      cases hh
+      cases hh with
+      | vField _ _ hty _ => cases hty
+  | @variants Γ Α v₀ v₁ T τs τs' V V' hs ho _ hsome hlen _ ih =>
+      intro w S A hS hwf hw hok
+      subst hs ho
+      obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
+      have hok' := hok.drop hc.read
+      refine Value.BotOrSiteAt.chain hc ?_
+      obtain ⟨n, γs, υs, k, c, υ, P, rfl, hn, hυk, hP, hck, hF⟩ := hh.inv_variants
+      obtain ⟨υs', hn'⟩ := Option.ne_none_iff_exists'.mp (hsome n (by simp [hn]))
+      have hlenυ := hlen n υs υs' ⟨hn, hn'⟩
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυk
+      have hk' : k < υs'.length := hlenυ ▸ hk
+      simp only [List.length_append, List.length_cons] at hS
+      exact (ih n υs υs' ⟨hn, hn'⟩ k hk hk' (by omega)
+        ((BC.Ty.WellFormed.variants_inv hwf).2 n υs hn k hk) hP
+        (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, hck, .base rfl rfl⟩))).descend hck
+        fun _ _ hs => hF _ _ _ _ (.variants hn' (List.getElem?_eq_getElem hk')) hs
+  | @variantsAdt Γ Α v₀ v₁ T T_d αs' τs τs' V hs ho _ hd hex hlen _ ih =>
+      intro w S A hS hwf hw hok
+      subst hs ho
+      obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
+      have hok' := hok.drop hc.read
+      refine Value.BotOrSiteAt.chain hc ?_
+      obtain ⟨n, γs, υs, k, c, υ, P, rfl, hn, hυk, hP, hck, hF⟩ := hh.inv_variants
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυk
+      have hk' : k < (T_d.fieldTypes n αs' τs').length := hlen n υs hn ▸ hk
+      simp only [List.length_append, List.length_cons] at hS
+      have hτk : (T_d.fieldTypesExists n αs' τs' γs)[k]? =
+          some (T_d.fieldTypes n αs' τs')[k] := by
+        rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil (hex n υs hn)]
+        exact List.getElem?_eq_getElem hk'
+      exact (ih n υs hn k hk hk' (by omega)
+        ((BC.Ty.WellFormed.variants_inv hwf).2 n υs hn k hk) hP
+        (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, hck, .base rfl rfl⟩))).descend hck
+        fun _ _ hs => hF _ _ _ _ (.adt hd hτk) hs
+  | @variantsStruct Γ Α v₀ v₁ T T_d τs τs' υs' V hs ho _ hd hone _ hlen _ ih =>
+      intro w S A hS hwf hw hok
+      subst hs ho
+      obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
+      have hok' := hok.drop hc.read
+      refine Value.BotOrSiteAt.chain hc ?_
+      obtain ⟨n, γs, υs, k, c, υ, P, rfl, hn, hυk, hP, hck, hF⟩ := hh.inv_variants
+      have hn0 : n = 0 := by
+        have := variants_lt_ctors_m637 hwf hd hn
+        omega
+      subst hn0
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυk
+      have hk' : k < υs'.length := hlen υs hn ▸ hk
+      simp only [List.length_append, List.length_cons] at hS
+      exact (ih υs hn k hk hk' (by omega)
+        ((BC.Ty.WellFormed.variants_inv hwf).2 0 υs hn k hk) hP
+        (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, hck, .base rfl rfl⟩))).descend hck
+        fun _ _ hs => hF _ _ _ _ (.cons (List.getElem?_eq_getElem hk')) hs
+  | @variantsCons Γ Α v₀ v₁ T n₀ τs τs' υs' V hs ho _ hnone hlen _ ih =>
+      intro w S A hS hwf hw hok
+      subst hs ho
+      obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
+      have hok' := hok.drop hc.read
+      refine Value.BotOrSiteAt.chain hc ?_
+      obtain ⟨n, γs, υs, k, c, υ, P, rfl, hn, hυk, hP, hck, hF⟩ := hh.inv_variants
+      have hn0 : n = n₀ := by
+        by_contra hne
+        rw [hnone n hne] at hn
+        cases hn
+      subst hn0
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυk
+      have hk' : k < υs'.length := hlen υs hn ▸ hk
+      simp only [List.length_append, List.length_cons] at hS
+      exact (ih υs hn k hk hk' (by omega)
+        ((BC.Ty.WellFormed.variants_inv hwf).2 n υs hn k hk) hP
+        (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, hck, .base rfl rfl⟩))).descend hck
+        fun _ _ hs => hF _ _ _ _ (.cons (List.getElem?_eq_getElem hk')) hs
+  | @consVariants Γ Α v₀ v₁ T n τs τs' υs υs' V' hs ho _ hn' hlenυ _ ih =>
+      intro w S A hS hwf hw hok
+      subst hs ho
+      obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
+      have hok' := hok.drop hc.read
+      refine Value.BotOrSiteAt.chain hc ?_
+      obtain ⟨γs, k, c, υ, P, rfl, hυk, hP, hck, hF⟩ := hh.inv_cons
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυk
+      have hk' : k < υs'.length := hlenυ ▸ hk
+      simp only [List.length_append, List.length_cons] at hS
+      exact (ih k hk (by omega) ((BC.Ty.WellFormed.cons_iff.mp hwf).2.2 _ (List.getElem_mem hk))
+        hP (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, hck, .base rfl rfl⟩))).descend hck
+        fun _ _ hs => hF _ _ _ _ (.variants hn' (List.getElem?_eq_getElem hk')) hs
+  | @adtVariants Γ Α v₀ v₁ T T_d αs τs τs' υs' V' hs ho _ hd hone hex hn' hlen _ ih =>
+      intro w S A hS hwf hw hok
+      subst hs ho
+      obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
+      have hok' := hok.drop hc.read
+      refine Value.BotOrSiteAt.chain hc ?_
+      obtain ⟨n, γs, T_d', αsT, k, c, τ, P, hαs, rfl, hd'', hτk, hP, hck, hF⟩ :=
+        hh.inv_adt
+      cases hd.unique hd''
+      have hαe : αs = αsT := BC.LftVar.map_ofOpt_inj.mp hαs
+      subst hαe
+      have hn : n = 0 := by have := lt_of_fieldTypes_getElem hτk; omega
+      subst hn
+      rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] at hτk
+      have hwk := BC.TypeDecl.fieldTypes_wellFormed (n := 0) hD hd hwf
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hτk
+      have hk' : k < υs'.length := hlen ▸ hk
+      simp only [List.length_append, List.length_cons] at hS
+      exact (ih k hk (by omega) (hwk k hk) hP
+        (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, hck, .base rfl rfl⟩))).descend hck
+        fun _ _ hs => hF _ _ _ _ (.variants hn' (List.getElem?_eq_getElem hk')) hs
   | @ifThenElse Γ Α v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ s hs ho _ _ ih₀ ih₁ =>
       intro w S A hS hwf hw hok
       subst hs ho
@@ -798,8 +1008,8 @@ private theorem botPrefix_step {Δ : BC.TyVarCtx} (hD : D.WellFormed) (N : Nat)
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
       refine Value.BotOrSiteAt.chain hc ?_
-      obtain ⟨n, cb, hd', τs₀, vs, ηs, ζ, φ, T_d', αsT, k, c, τ, P, rfl, hαs, rfl, hd'', hvk, hτk,
-        hP⟩ := hh.inv_adt
+      obtain ⟨n, γs, T_d', αsT, k, c, τ, P, hαs, rfl, hd'', hτk, hP, hck, hF⟩ :=
+        hh.inv_adt
       cases hd.unique hd''
       have hαe : αs = αsT := BC.LftVar.map_ofOpt_inj.mp hαs
       subst hαe
@@ -818,7 +1028,7 @@ private theorem botPrefix_step {Δ : BC.TyVarCtx} (hD : D.WellFormed) (N : Nat)
           fun v hv => (hargs v hv).closed, fun v hv => (hargs' v hv).closed⟩
       obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hτk
       have hsub := BC.TypeDecl.fieldTypesExists_subtype (Α := ∅) (n := n)
-        (γs := if cb then [] else ηs.map some) (hD.consistent hd) (hD.wfVarianceCond hd)
+        (γs := γs) (hD.consistent hd) (hD.wfVarianceCond hd)
         (hD.wellFormedCtors hd) (hD.wfCall hd) hok₀ hlenα hα hlenτ
         (fun j hj => by
           by_cases hc : T_d.varIsCall j = true
@@ -827,53 +1037,47 @@ private theorem botPrefix_step {Δ : BC.TyVarCtx} (hD : D.WellFormed) (N : Nat)
               (hτ j hj).toSubtypeV)
         hargs hargs' k hk
       have hwk := BC.TypeDecl.fieldTypesExists_wellFormed_of_args hD hd hlenw hargs k hk
-      have hck : (Value.adt T n cb hd' τs₀ vs ηs ζ φ).childAt (.field k) = some c := by
-        simpa [Value.childAt] using hvk
       exact (hout (BC.Subtype.toTransFree hD hwk hsub) (by omega) hwk hP
         (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, hck, .base rfl rfl⟩))).descend hck
-        fun _ _ hs => .adt hd hvk (List.getElem?_eq_getElem _) hs
+        fun _ _ hs => hF _ _ _ _ (.adt hd (List.getElem?_eq_getElem _)) hs
   | @cons Γ Α v₀ v₁ T n τs τs' υs υs' hs ho _ _ hlenυ _ _ ih =>
       intro w S A hS hwf hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
       refine Value.BotOrSiteAt.chain hc ?_
-      obtain ⟨cb, hd, τs₀, vs, ηs, ζ, φ, k, c, υ, P, rfl, rfl, hvk, hυk, hP⟩ := hh.inv_cons
+      obtain ⟨γs, k, c, υ, P, rfl, hυk, hP, hck, hF⟩ := hh.inv_cons
       obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυk
       have hk' : k < υs'.length := hlenυ ▸ hk
       simp only [List.length_append, List.length_cons] at hS
-      have hck : (Value.adt T n cb hd τs₀ vs ηs ζ φ).childAt (.field k) = some c := by
-        simpa [Value.childAt] using hvk
       exact (ih k hk (by omega) ((BC.Ty.WellFormed.cons_iff.mp hwf).2.2 _ (List.getElem_mem hk))
         hP (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, hck, .base rfl rfl⟩))).descend hck
-        fun _ _ hs => .cons hvk (List.getElem?_eq_getElem hk') hs
+        fun _ _ hs => hF _ _ _ _ (.cons (List.getElem?_eq_getElem hk')) hs
   | @consAdt Γ Α v₀ v₁ T T_d n αs' τs τs' υs τf _ hs ho hd _ _ _ _ _ hex hτf hlenυ _ ih =>
       intro w S A hS hwf hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
       refine Value.BotOrSiteAt.chain hc ?_
-      obtain ⟨cb, hd', τs₀, vs, ηs, ζ, φ, k, c, υ, P, rfl, rfl, hvk, hυk, hP⟩ := hh.inv_cons
+      obtain ⟨γs, k, c, υ, P, rfl, hυk, hP, hck, hF⟩ := hh.inv_cons
       obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυk
       have hk' : k < τf.length := hlenυ ▸ hk
       simp only [List.length_append, List.length_cons] at hS
-      have hck : (Value.adt T n cb hd' τs₀ vs ηs ζ φ).childAt (.field k) = some c := by
-        simpa [Value.childAt] using hvk
-      have hτk : (T_d.fieldTypesExists n αs' τs' (if cb then [] else ηs.map some))[k]? =
+      have hτk : (T_d.fieldTypesExists n αs' τs' γs)[k]? =
           some τf[k] := by
         rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex, hτf]
         exact List.getElem?_eq_getElem hk'
       exact (ih k hk (by omega) ((BC.Ty.WellFormed.cons_iff.mp hwf).2.2 _ (List.getElem_mem hk))
         hP (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, hck, .base rfl rfl⟩))).descend hck
-        fun _ _ hs => .adt hd hvk hτk hs
+        fun _ _ hs => hF _ _ _ _ (.adt hd hτk) hs
   | @adtStruct Γ Α v₀ v₁ T T_d αs τs τs' υs τf _ hs ho hd _ hone hex _ _ hτf hlen _ _ _ ih =>
       intro w S A hS hwf hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
       refine Value.BotOrSiteAt.chain hc ?_
-      obtain ⟨n, cb, hd', τs₀, vs, ηs, ζ, φ, T_d', αsT, k, c, τ, P, rfl, hαs, rfl, hd'', hvk, hτk,
-        hP⟩ := hh.inv_adt
+      obtain ⟨n, γs, T_d', αsT, k, c, τ, P, hαs, rfl, hd'', hτk, hP, hck, hF⟩ :=
+        hh.inv_adt
       cases hd.unique hd''
       have hαe : αs = αsT := BC.LftVar.map_ofOpt_inj.mp hαs
       subst hαe
@@ -885,19 +1089,17 @@ private theorem botPrefix_step {Δ : BC.TyVarCtx} (hD : D.WellFormed) (N : Nat)
       obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hτk
       have hk' : k < υs.length := hlen ▸ hk
       simp only [List.length_append, List.length_cons] at hS
-      have hck : (Value.adt T 0 cb hd' τs₀ vs ηs ζ φ).childAt (.field k) = some c := by
-        simpa [Value.childAt] using hvk
       exact (ih k hk (by omega) (hwk k hk) hP
         (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, hck, .base rfl rfl⟩))).descend hck
-        fun _ _ hs => .cons hvk (List.getElem?_eq_getElem hk') hs
+        fun _ _ hs => hF _ _ _ _ (.cons (List.getElem?_eq_getElem hk')) hs
   | @adtStructAdt Γ Α v₀ v₁ T T_d αs αs' τs τs' _ hs ho hd hone hex _ _ _ _ _ _ _ ih =>
       intro w S A hS hwf hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
       refine Value.BotOrSiteAt.chain hc ?_
-      obtain ⟨n, cb, hd', τs₀, vs, ηs, ζ, φ, T_d', αsT, k, c, τ, P, rfl, hαs, rfl, hd'', hvk, hτk,
-        hP⟩ := hh.inv_adt
+      obtain ⟨n, γs, T_d', αsT, k, c, τ, P, hαs, rfl, hd'', hτk, hP, hck, hF⟩ :=
+        hh.inv_adt
       cases hd.unique hd''
       have hαe : αs = αsT := BC.LftVar.map_ofOpt_inj.mp hαs
       subst hαe
@@ -907,15 +1109,13 @@ private theorem botPrefix_step {Δ : BC.TyVarCtx} (hD : D.WellFormed) (N : Nat)
       have hwk := BC.TypeDecl.fieldTypes_wellFormed (n := 0) hD hd hwf
       obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hτk
       simp only [List.length_append, List.length_cons] at hS
-      have hck : (Value.adt T 0 cb hd' τs₀ vs ηs ζ φ).childAt (.field k) = some c := by
-        simpa [Value.childAt] using hvk
-      have hτk' : (T_d.fieldTypesExists 0 αs' τs' (if cb then [] else ηs.map some))[k]? =
+      have hτk' : (T_d.fieldTypesExists 0 αs' τs' γs)[k]? =
           some (T_d.fieldTypes 0 αs' τs')[k] := by
         rw [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex]
         exact List.getElem?_eq_getElem _
       exact (ih k hk (by omega) (hwk k hk) hP
         (hok'.drop (S₀ := [.field k]) (Read.cons_iff.mpr ⟨c, hck, .base rfl rfl⟩))).descend hck
-        fun _ _ hs => .adt hd hvk hτk' hs
+        fun _ _ hs => hF _ _ _ _ (.adt hd hτk') hs
   | covariant _ _ | contravariant _ _ | invariant _ _ _ _ => trivial
 
 /-- **The upward shape of the landing walk** (K-EC, DK11-7 with D4): along a trans-free subtyping

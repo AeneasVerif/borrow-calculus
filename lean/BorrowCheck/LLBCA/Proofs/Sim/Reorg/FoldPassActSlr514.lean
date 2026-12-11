@@ -143,9 +143,11 @@ theorem fold_pass_actSlr_m514B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftC
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs' halOut hwfOut hmbOut hsbOut
     (hwAll.acKept hrAll hbot (Value.ACKept.of_anchors hancN))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   have hreorg : Reorg D Δ Γ₀ Ω Γ₀ (Ω.update i out) :=
     Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive)
+      hwf'.allLive hvv)
   have hto' : out.toBC = root.toBC := hwK.toBC_congr hrK hto
   have htoE : (Ω.update i out).toBC = Ω.toBC := Env.toBC_update_of_toBC hl hto'
   have hhid : (Ω.update i out).hidden = Ω.hidden := hb.hidden_eq

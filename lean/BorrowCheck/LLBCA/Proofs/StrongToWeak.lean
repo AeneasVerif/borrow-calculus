@@ -129,6 +129,9 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hk₀ := hlen ▸ hk
       exact (hcompat k hk hk₀).trans
         (BC.TypeDecl.fieldTypesExists_compat_fieldTypes hD hd ht.symm hw k hk₀ hk')
+  | variants T n ts vs V =>
+      obtain ⟨hnone, hfields, hvs⟩ := h
+      exact ⟨hnone, hfields, hvs.weak hD⟩
   | bot ov τ =>
       cases ov with
       | none => exact h
@@ -351,6 +354,7 @@ theorem Value.BCWellFormed.toBC_LCv {D : BC.DeclCtx} {Δ : TyVarCtx}
                 have hlt := Values.getElem_sizeOf_lt vs i hi
                 simp only [Value.adt.sizeOf_spec] at hsize
                 omega) (Values.BCWellFormed.get hwf.2.2 i hi) rfl
+      | variants T index τs vs V => exact (Value.BCWellFormed.toBC_closed hwf).toLCv
       | bot inner τ => simp only [Value.toBC]; lcv_close
 
 end BorrowCheck.LLBCA

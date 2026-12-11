@@ -246,6 +246,17 @@ theorem Write.openNodesP_eq_m92C {w w' nv : Value} {P : PathElems} (hw : Write w
       have hs := Values.openNodesP_set_m79C (x := υ') hf
       simp only [Value.openNodesP_m79C]
       omega
+  | @fieldVariants v₀ v_n out₀ υ_f υ' T n τs υs V f projs Pi hv hf hP hout _ ih =>
+      intro old hr he
+      subst hv hP hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt] at hc
+      rw [hf] at hc
+      cases hc
+      have := ih hrc he
+      have hs := Values.openNodesP_set_m79C (x := υ') hf
+      simp only [Value.openNodesP_m79C]
+      omega
 
 /-- **A rewrite of a node of a folded field by a node with the same count keeps round m79C's
     count of the environment** (header retarget, in-place unfold, hide). -/

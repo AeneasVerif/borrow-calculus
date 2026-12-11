@@ -592,6 +592,132 @@ theorem Subtype.pmbExactOrigins {Δ : TyVarCtx}
               Read.fieldTuple rfl
                 (List.getElem?_eq_getElem hiSource) rfl hread₀,
               hbranches⟩
+  case variants =>
+    intro Α Λ source target T T_d n τs τs' vs vs' V V' σ hsource htarget hT₀ hlenτ₀ harity₀ hτs₀
+      hVV₀ hV'₀ hnone hincl₀ hlenμ₀ hμ₀ hσ₀ hlnew₀ hcnew₀ hlen hcomponents ih
+    subst source
+    subst target
+    constructor
+    intro Q ℓ α₀ β_c α pin τ_p w hread
+    cases Q with
+    | nil =>
+        have heq := Read.det hread (Read.base rfl rfl)
+        simp at heq
+    | cons e Q =>
+        rw [Read.cons_iff] at hread
+        obtain ⟨child, hchild, hread⟩ := hread
+        cases e with
+        | var | ifThenElse => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp [Value.childAt] at hchild
+        | bot => simp [Value.childAt] at hchild
+        | cycle => simp [Value.childAt] at hchild
+        | field i =>
+            simp only [Value.childAt] at hchild
+            obtain ⟨hi, hget⟩ :=
+              List.getElem?_eq_some_iff.mp hchild
+            subst child
+            have hiSource : i < vs.length := by omega
+            obtain ⟨Q₀, β₀, _, β, σ_p, u, hread₀, hbranches⟩ :=
+              (ih i hiSource).read hread
+            exact ⟨.field i :: Q₀, β₀, _, β, σ_p, u,
+              Read.fieldVariants rfl
+                (List.getElem?_eq_getElem hiSource) rfl hread₀,
+              hbranches⟩
+  case consVariants =>
+    intro Α Λ source target T T_d n τs vs vs' V hsource htarget hT hn hV hnone hlen hcomponents ih
+    subst source
+    subst target
+    constructor
+    intro Q ℓ α₀ β_c α pin τ_p w hread
+    cases Q with
+    | nil =>
+        have heq := Read.det hread (Read.base rfl rfl)
+        simp at heq
+    | cons e Q =>
+        rw [Read.cons_iff] at hread
+        obtain ⟨child, hchild, hread⟩ := hread
+        cases e with
+        | var | ifThenElse => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp [Value.childAt] at hchild
+        | bot => simp [Value.childAt] at hchild
+        | cycle => simp [Value.childAt] at hchild
+        | field i =>
+            simp only [Value.childAt] at hchild
+            obtain ⟨hi, hget⟩ :=
+              List.getElem?_eq_some_iff.mp hchild
+            subst child
+            have hiSource : i < vs.length := by omega
+            obtain ⟨Q₀, β₀, _, β, σ_p, u, hread₀, hbranches⟩ :=
+              (ih i hiSource).read hread
+            exact ⟨.field i :: Q₀, β₀, _, β, σ_p, u,
+              Read.fieldAdt rfl
+                (List.getElem?_eq_getElem hiSource) rfl hread₀,
+              hbranches⟩
+  case variantsCons =>
+    intro Α Λ source target T T_d n τs vs vs' V hsource htarget hT hn hV hlen hcomponents ih
+    subst source
+    subst target
+    constructor
+    intro Q ℓ α₀ β_c α pin τ_p w hread
+    cases Q with
+    | nil =>
+        have heq := Read.det hread (Read.base rfl rfl)
+        simp at heq
+    | cons e Q =>
+        rw [Read.cons_iff] at hread
+        obtain ⟨child, hchild, hread⟩ := hread
+        cases e with
+        | var | ifThenElse => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp [Value.childAt] at hchild
+        | bot => simp [Value.childAt] at hchild
+        | cycle => simp [Value.childAt] at hchild
+        | field i =>
+            simp only [Value.childAt] at hchild
+            obtain ⟨hi, hget⟩ :=
+              List.getElem?_eq_some_iff.mp hchild
+            subst child
+            have hiSource : i < vs.length := by omega
+            obtain ⟨Q₀, β₀, _, β, σ_p, u, hread₀, hbranches⟩ :=
+              (ih i hiSource).read hread
+            exact ⟨.field i :: Q₀, β₀, _, β, σ_p, u,
+              Read.fieldVariants rfl
+                (List.getElem?_eq_getElem hiSource) rfl hread₀,
+              hbranches⟩
+  case variantsAdt =>
+    intro Α Λ source target T T_d n τs τs' αs' σ vs vs' V hsource htarget hlenτ' hcompat' hlen
+      hcomponents hT hα hn hex hσ htyped ih
+    subst source
+    subst target
+    constructor
+    intro Q ℓ α₀ β_c α pin τ_p w hread
+    cases Q with
+    | nil =>
+        have heq := Read.det hread (Read.base rfl rfl)
+        simp at heq
+    | cons e Q =>
+        rw [Read.cons_iff] at hread
+        obtain ⟨child, hchild, hread⟩ := hread
+        cases e with
+        | var | ifThenElse => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp [Value.childAt] at hchild
+        | bot => simp [Value.childAt] at hchild
+        | cycle => simp [Value.childAt] at hchild
+        | field i =>
+            simp only [Value.childAt] at hchild
+            obtain ⟨hi, hget⟩ :=
+              List.getElem?_eq_some_iff.mp hchild
+            subst child
+            have hiSource : i < vs.length := by omega
+            obtain ⟨Q₀, β₀, _, β, σ_p, u, hread₀, hbranches⟩ :=
+              (ih i hiSource).read hread
+            exact ⟨.field i :: Q₀, β₀, _, β, σ_p, u,
+              Read.fieldVariants rfl
+                (List.getElem?_eq_getElem hiSource) rfl hread₀,
+              hbranches⟩
   case adt =>
     intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs' ηs ζ ζ' φ φ'
       hsource htarget hshape hshape' hlenτ hcompτ hargs hη hφ hζ hex hlen hcomponents hfields ih

@@ -80,6 +80,21 @@ theorem Value.mem_initLfts_cases {v : Value} {a : Lifetime} (h : a ∈ v.initLft
                     refine ⟨.field (i + 1), c, ?_, hac⟩
                     simpa [Value.visibleChildAt] using hc
                 | _ => simp [Value.visibleChildAt] at hc
+  | variants T n τs vs V =>
+      by_cases hn : n < V.length
+      · right
+        simp only [Value.initLfts, hn, ↓reduceIte] at h
+        obtain ⟨i, c, hc, hac⟩ : ∃ (i : Nat) (c : Value), vs[i]? = some c ∧ a ∈ c.initLfts := by
+          induction vs with
+          | nil => simp [Values.initLfts] at h
+          | cons u us ih =>
+              simp only [Values.initLfts, Finset.mem_union] at h
+              rcases h with h | h
+              · exact ⟨0, u, rfl, h⟩
+              · obtain ⟨i, c, hc, hac⟩ := ih h
+                exact ⟨i + 1, c, by simpa using hc, hac⟩
+        exact ⟨.field i, c, by simp [Value.visibleChildAt, hn, hc], hac⟩
+      · simp [Value.initLfts, hn] at h
   | mutBorrow ℓ α₀ α τ_p_0 τ_p v_c =>
       simp only [Value.initLfts, Finset.mem_union] at h
       rcases h with h | h

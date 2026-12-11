@@ -128,9 +128,13 @@ private theorem EvalStmt.reorg_exit_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
         .switchSymbolic hs hdom htrue hfalse haccess hplace hexp (ih r Γ' Ω' Ω'' he hr)⟩
   case «match» =>
       intros
-      rename_i hs hplace hbranch hη hfresh hρ hΓ hnil hwrite hrefine _ ih r Γ' Ω' Ω'' he _ hr
+      rename_i hs hplace hbranch hη hfresh hρ hΓ hnil hwrite hrefine _ hvv ih r Γ' Ω' Ω'' he _ hr
       exact ⟨_, .refl,
-        .match hs hplace hbranch hη hfresh hρ hΓ hnil hwrite hrefine (ih r Γ' Ω' Ω'' he hr)⟩
+        .match hs hplace hbranch hη hfresh hρ hΓ hnil hwrite hrefine (ih r Γ' Ω' Ω'' he hr) hvv⟩
+  case matchVariants =>
+      intros
+      rename_i hs hplace hbranch hrefine _ hvv ih r Γ' Ω' Ω'' he _ hr
+      exact ⟨_, .refl, .matchVariants hs hplace hbranch hrefine (ih r Γ' Ω' Ω'' he hr) hvv⟩
   case loopOutOfFuel =>
       intros
       rename_i ho r Γ' Ω' Ω'' he _ _
@@ -138,16 +142,17 @@ private theorem EvalStmt.reorg_exit_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases he
   case loopContinue =>
       intros
-      rename_i hs hn hleΓ hsubΩ hliveΩ _ _ ihblock ihstmt r Γ' Ω' Ω'' he hne hr
+      rename_i hs hn hleΓ hsubΩ hliveΩ _ _ hvv ihblock ihstmt r Γ' Ω' Ω'' he hne hr
       obtain ⟨Ω₀, hr₀, hstmt⟩ := ihstmt r Γ' Ω' Ω'' he hne hr
       exact ⟨_, .refl, .loopContinue hs hn hleΓ hsubΩ hliveΩ
-        (ihblock (.continue 0) _ _ Ω₀ rfl hr₀) hstmt⟩
+        (ihblock (.continue 0) _ _ Ω₀ rfl hr₀) hstmt hvv⟩
   case loopExit =>
       intros
-      rename_i hs hn hleΓ hsubΩ hliveΩ _ hlift ih r Γ' Ω' Ω'' he _ hr
+      rename_i hs hn hleΓ hsubΩ hliveΩ _ hlift hvv ih r Γ' Ω' Ω'' he _ hr
       subst he
       obtain ⟨r₀, rfl, hlift'⟩ := Outcome.lift_state hlift
-      exact ⟨_, .refl, .loopExit hs hn hleΓ hsubΩ hliveΩ (ih r₀ Γ' Ω' Ω'' rfl hr) (hlift' Ω'')⟩
+      exact ⟨_, .refl,
+        .loopExit hs hn hleΓ hsubΩ hliveΩ (ih r₀ Γ' Ω' Ω'' rfl hr) (hlift' Ω'') hvv⟩
   case callOutOfFuel =>
       intros
       rename_i ho r Γ' Ω' Ω'' he _ _
@@ -155,13 +160,13 @@ private theorem EvalStmt.reorg_exit_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases he
   case callBodyReturn =>
       intros
-      rename_i ho _ r Γ' Ω' Ω'' he hne _
+      rename_i ho _ _ _ r Γ' Ω' Ω'' he hne _
       rw [ho] at he
       cases he
       exact absurd rfl hne
   case callBodyStop =>
       intros
-      rename_i hstop _ r Γ' Ω' Ω'' he _ _
+      rename_i hstop _ _ r Γ' Ω' Ω'' he _ _
       subst he
       rcases hstop with h | h
       · cases h
@@ -173,13 +178,13 @@ private theorem EvalStmt.reorg_exit_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases he
   case callPtrBodyReturn =>
       intros
-      rename_i ho _ r Γ' Ω' Ω'' he hne _
+      rename_i ho _ _ _ r Γ' Ω' Ω'' he hne _
       rw [ho] at he
       cases he
       exact absurd rfl hne
   case callPtrBodyStop =>
       intros
-      rename_i hstop _ r Γ' Ω' Ω'' he _ _
+      rename_i hstop _ _ r Γ' Ω' Ω'' he _ _
       subst he
       rcases hstop with h | h
       · cases h
@@ -254,6 +259,9 @@ theorem EvalBlock.reorg_exit {D : BC.DeclCtx} {Δ : TyVarCtx}
       intros
       trivial
   case «match» =>
+      intros
+      trivial
+  case matchVariants =>
       intros
       trivial
   case loopOutOfFuel =>

@@ -31,6 +31,8 @@ theorem Value.strictView_eq_dropDeadHidden : ∀ v : Value, v.strictView = v.dro
       simp only [Value.strictView, Value.dropDeadHidden, Values.strictView_eq_dropDeadHidden vs]
   | .adt _ _ _ _ _ vs _ _ _ => by
       simp only [Value.strictView, Value.dropDeadHidden, Values.strictView_eq_dropDeadHidden vs]
+  | .variants _ _ _ vs _ => by
+      simp only [Value.strictView, Value.dropDeadHidden, Values.strictView_eq_dropDeadHidden vs]
   | .mutBorrow _ _ _ _ _ c | .virtualMutLoan _ _ c _ _ | .fakeMutLoan _ c
   | .activatedResLoan _ _ _ _ _ c | .activatedResBorrow _ _ _ _ c | .box c | .bot (some c) _
   | .ifThenElse _ _ c _ _ | .resLoan _ _ _ _ _ c _ _ _ _ _ | .shrLoan false _ none c
@@ -59,7 +61,7 @@ theorem Value.eraseTypes_upToFoldedChildAt_isSome (v : Value) (e : PathElem) :
   | adt T n cons => cases cons with | false | true => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.upToFoldedChildAt,
       Values.eraseTypes_eq_map]
   | resLoan res => cases res with | false | true => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.upToFoldedChildAt]
-  | tuple => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.upToFoldedChildAt, Values.eraseTypes_eq_map]
+  | tuple | variants => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.upToFoldedChildAt, Values.eraseTypes_eq_map]
   | bot o => cases o with | none | some => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.upToFoldedChildAt]
   | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
       cases o with

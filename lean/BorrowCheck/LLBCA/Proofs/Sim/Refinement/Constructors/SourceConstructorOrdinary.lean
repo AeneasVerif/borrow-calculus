@@ -94,6 +94,12 @@ theorem ConstructorRefines.subtypeRec
       exact .resBorrow rfl rfl (.refl) (.refl)
         (h.subtypeRec hD hw'.2.1) (.refl)
   case h_11 =>
+      obtain ⟨rfl, rfl, σs, hσ, hlen, h⟩ := h
+      have hfw := (Ty.WellFormed.variants_inv hw).2 _ σs hσ
+      exact SubtypeM.trans (SubtypeM.cons rfl rfl rfl (fun _ _ => .refl) hlen.symm
+          (fun i hi => (h i hi (by omega)).subtypeRec hD (hfw i (by omega))))
+        (BC.SubtypeM.cons_to_variants_lookup hw hσ)
+  case h_12 =>
       subst new
       exact .refl
 termination_by sizeOf new

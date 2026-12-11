@@ -20,6 +20,7 @@ def Value.upToFoldedChildAt : Value → PathElem → Option Value
   | .resLoan true _ _ _ _ v _ _ _ _ _, .loan => some v
   | .box v, .deref => some v
   | .adt _ _ _ _ _ vs _ _ _, .field i => vs[i]?
+  | .variants _ _ _ vs _, .field i => vs[i]?
   | .ifThenElse _ _ v _ _, .ifThenElse => some v
   | _, _ => none
 
@@ -67,6 +68,11 @@ theorem Value.visibleAlongUpToFolded_cons {v : Value} {e : PathElem} {P : PathEl
       | field i => simp [Value.VisibleAlongUpToFolded, Value.upToFoldedChildAt]
       | deref | loan | bot | var | cycle | ifThenElse =>
           simp [Value.VisibleAlongUpToFolded, Value.upToFoldedChildAt]
+  | variants =>
+      cases e with
+      | field i => simp [Value.VisibleAlongUpToFolded, Value.upToFoldedChildAt]
+      | deref | loan | bot | var | cycle | ifThenElse =>
+          simp [Value.VisibleAlongUpToFolded, Value.upToFoldedChildAt]
   | ifThenElse =>
       cases e with
       | ifThenElse => simp [Value.VisibleAlongUpToFolded, Value.upToFoldedChildAt]
@@ -108,6 +114,10 @@ theorem Value.childAt_of_upToFoldedChildAt {v c : Value} {e : PathElem}
       | deref => simpa [Value.upToFoldedChildAt, Value.childAt] using h
       | _ => simp [Value.upToFoldedChildAt] at h
   | adt =>
+      cases e with
+      | field i => simpa [Value.upToFoldedChildAt, Value.childAt] using h
+      | _ => simp [Value.upToFoldedChildAt] at h
+  | variants =>
       cases e with
       | field i => simpa [Value.upToFoldedChildAt, Value.childAt] using h
       | _ => simp [Value.upToFoldedChildAt] at h
@@ -269,6 +279,22 @@ theorem Write.visibleAlongUpToFolded_iff {v nv out : Value} {P : PathElems} (h :
               · simp [Value.visibleAlongUpToFolded_cons, Value.upToFoldedChildAt, List.getElem?_set_ne hj]
           | deref | loan | bot | var | cycle | ifThenElse => simp [Value.VisibleAlongUpToFolded]
   | @fieldAdt v₀ nv₀ out₀ υ_f υ' T n cons αs τs υs ηs ζ φ f P₀ Pi hv hg hP hout hw ih =>
+      subst hv hP hout
+      have hlt : f < υs.length := (List.getElem?_eq_some_iff.mp hg).1
+      cases Q with
+      | nil => simp [Value.visibleAlongUpToFolded_nil]
+      | cons e Q =>
+          cases e with
+          | field j =>
+              by_cases hj : f = j
+              · subst hj
+                simp only [Value.visibleAlongUpToFolded_cons, Value.upToFoldedChildAt,
+                  List.getElem?_set_self hlt, hg, Option.some.injEq, exists_eq_left']
+                exact ih Q (fun e S hQ' => hQ e S (by simp [hQ']))
+              · simp [Value.visibleAlongUpToFolded_cons, Value.upToFoldedChildAt,
+                  List.getElem?_set_ne hj]
+          | deref | loan | bot | var | cycle | ifThenElse => simp [Value.VisibleAlongUpToFolded]
+  | @fieldVariants v₀ nv₀ out₀ υ_f υ' T n τs υs V f P₀ Pi hv hg hP hout hw ih =>
       subst hv hP hout
       have hlt : f < υs.length := (List.getElem?_eq_some_iff.mp hg).1
       cases Q with
@@ -564,7 +590,7 @@ theorem Write.foldedHiding_iff {old nv r : Value} {e : PathElem} {S : PathElems}
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
     | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan
     | activatedResLoan
-    | cyclicResLoan | fieldTuple | ifThenElse =>
+    | cyclicResLoan | fieldTuple | fieldVariants | ifThenElse =>
       simp_all
 
 /-- A path `q` read through a strict extension of `π` strictly extends `π`. -/

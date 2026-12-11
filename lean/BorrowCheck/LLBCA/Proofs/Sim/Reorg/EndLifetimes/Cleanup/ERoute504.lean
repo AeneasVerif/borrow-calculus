@@ -119,20 +119,29 @@ theorem ArlEscN_m504B.eroute_m504B (hD : D.WellFormed) {v : Value} {P : PathElem
 
 /-- Proof-only (round m504B): **a constructed value of a constructor with existential lifetimes at a
     strict prefix of `P`** (the landing image of a folded ADT type at such a node instantiates the
-    existentials by `∅`, which the transparent paths of `BC.Ty.GPath_m256A` do not follow). -/
+    existentials by `∅`, which the transparent paths of `BC.Ty.GPath_m256A` do not follow). Merge
+    with sets of variants (round m637A): or a set-of-variants value, or an ADT value entered at a
+    set of variants, at a strict prefix of `P` (the transparent paths have no step into a set of
+    variants). -/
 def Value.ExCtorAlong_m504B (D : BC.DeclCtx) (v : Value) (P : PathElems) : Prop :=
-  ∃ (P₀ : PathElems) (e : PathElem) (P₁ : PathElems) (T : String) (n : Nat)
+  (∃ (P₀ : PathElems) (e : PathElem) (P₁ : PathElems) (T : String) (n : Nat)
     (h : Option AdtHeader) (τs' : List BC.Ty) (vs : List Value) (ηs : List Lifetime)
     (ζ : Option Lifetime) (φ : Bool) (T_d : BC.TypeDecl),
     P = P₀ ++ e :: P₁ ∧ Read v P₀ (.adt T n true h τs' vs ηs ζ φ) ∧ D.HasTypeDecl T T_d ∧
-      T_d.ctorExists n ≠ []
+      T_d.ctorExists n ≠ []) ∨
+  ∃ (P₀ : PathElems) (e : PathElem) (P₁ : PathElems) (N : Value),
+    P = P₀ ++ e :: P₁ ∧ Read v P₀ N ∧
+      ((∃ T n τs vs V, N = .variants T n τs vs V) ∨
+        ∃ T n c h τs vs ηs ζ φ, N = .adt T n c h τs vs ηs ζ φ)
 
 /-- `Value.ExCtorAlong_m504B` below a child. -/
 theorem Value.ExCtorAlong_m504B.cons {v w : Value} {e : PathElem} {P : PathElems}
     (hc : v.childAt e = some w) (h : w.ExCtorAlong_m504B D P) : v.ExCtorAlong_m504B D (e :: P) := by
-  obtain ⟨P₀, e', P₁, T, n, hh, τs', vs, ηs, ζ, φ, T_d, rfl, hr, hd, hex⟩ := h
-  exact ⟨e :: P₀, e', P₁, T, n, hh, τs', vs, ηs, ζ, φ, T_d, rfl,
-    Read.cons_iff.mpr ⟨w, hc, hr⟩, hd, hex⟩
+  rcases h with ⟨P₀, e', P₁, T, n, hh, τs', vs, ηs, ζ, φ, T_d, rfl, hr, hd, hex⟩ |
+    ⟨P₀, e', P₁, N, rfl, hr, hN⟩
+  · exact .inl ⟨e :: P₀, e', P₁, T, n, hh, τs', vs, ηs, ζ, φ, T_d, rfl,
+      Read.cons_iff.mpr ⟨w, hc, hr⟩, hd, hex⟩
+  · exact .inr ⟨e :: P₀, e', P₁, N, rfl, Read.cons_iff.mpr ⟨w, hc, hr⟩, hN⟩
 
 /-- A loan spine continues below a child. -/
 theorem Value.LoanSpineAlong.child_m504B {v w : Value} {e : PathElem} {P : PathElems}
@@ -254,6 +263,12 @@ theorem Value.StructAtD.gpath_m504B {Θ : BC.LftCtx} :
       · exact .inl hb
       · exact .inr (.inl (hx.cons hc))
       · exact .inr (.inr ⟨.field k :: P', .cons hυ hp⟩)
+  | @variants T n c h τs' vs ηs ζ φ τs Vv υs k w υ u P _ _ _ _ _ _ =>
+      exact fun _ => .inr (.inl (.inr ⟨[], .field k, P, _, rfl, .base rfl rfl,
+        .inr ⟨T, n, c, h, τs', vs, ηs, ζ, φ, rfl⟩⟩))
+  | @vField T n τsF vs VF τF k w υ u P _ _ _ _ _ =>
+      exact fun _ => .inr (.inl (.inr ⟨[], .field k, P, _, rfl, .base rfl rfl,
+        .inl ⟨T, n, τsF, vs, VF, rfl⟩⟩))
   | @adt T n c h τs' vs ηs ζ φ T_d αsT τsT k w τ u P hd hw hτ _ ih =>
       intro hL
       have hc : (Value.adt T n c h τs' vs ηs ζ φ).childAt (.field k) = some w := by
@@ -267,8 +282,8 @@ theorem Value.StructAtD.gpath_m504B {Θ : BC.LftCtx} :
             · exact .inr (.inl (hx.cons hc))
             · refine .inr (.inr ⟨.field k :: P', .adt (n := n) (γs := []) hd (by rw [hex]; rfl) (by simp) ?_ hp⟩)
               simpa using hτ
-          · exact .inr (.inl ⟨[], .field k, P, T, n, h, τs', vs, ηs, ζ, φ, T_d, rfl, .base rfl rfl,
-              hd, hex⟩)
+          · exact .inr (.inl (.inl ⟨[], .field k, P, T, n, h, τs', vs, ηs, ζ, φ, T_d, rfl, .base rfl rfl,
+              hd, hex⟩))
 
 /-- **The target's dead clause at the reserved-loan stop from a res-good field type** (round m504B;
     round m519A: read off the descent's path component `WDGood_m519A`, at an intact image or below a
@@ -346,7 +361,7 @@ theorem Value.IsLiveRes.eq_m504B {N : Value} (h : N.IsLiveRes) :
       cases res with
       | true => exact ⟨ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs_l, rfl⟩
       | false => exact h.elim
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | cyclicResBorrow | activatedResBorrow | activatedResLoan | cyclicResLoan | box | adt
   | bot | fnPtr | ifThenElse => exact h.elim

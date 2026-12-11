@@ -78,7 +78,7 @@ theorem Value.boxBorrowIteAlong_single_setChildTuD_m24 {v c₀ c : Value} {e₁ 
                   simp [Value.setChildTuD, Value.BoxBorrowIteAlong]
   | lit | var | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-  | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
+  | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse | variants =>
       cases e₁ with
       | var | deref | loan | cycle | bot | field | ifThenElse =>
           cases e with

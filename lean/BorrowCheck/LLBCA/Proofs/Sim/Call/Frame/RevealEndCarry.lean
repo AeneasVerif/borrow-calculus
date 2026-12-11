@@ -32,6 +32,33 @@ def Env.RevealPayloadAt (D : BC.DeclCtx) (Δ : TyVarCtx) (G : BC.LftCtx) (F : Fi
     ∃ R₁ R₂ w, R = R₁ ++ R₂ ∧ Read c R₁ w ∧
       ∃ Α inside, BC.Forgettable D Δ.toBC G Α inside w.toBC
 
+/-- `Write.forgettable_pre` for a write keeping the BC view of the written node: no well-formedness
+    of the sets of variants is needed (`Write.toBC_congr`). -/
+theorem Write.forgettable_pre_eq {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {root n nv : Value} {P : PathElems} (hr : Read root P n) (heq : nv.toBC = n.toBC) :
+    ∀ (R T : PathElems) (x x' : Value) (Α : BC.LftSet) (inside : Bool), P = R ++ T →
+      Read root R x → Write x T nv x' →
+      BC.Forgettable D Δ Γ Α inside x.toBC → BC.Forgettable D Δ Γ Α inside x'.toBC := by
+  intro R T x x' Α inside hT hx hwx hf
+  subst hT
+  obtain ⟨m, hm, hmT⟩ := hr.split
+  obtain rfl : m = x := Read.det hm hx
+  rw [Write.toBC_congr hwx hmT heq]
+  exact hf
+
+/-- `Write.forgettable_pre` from either the well-formedness of the sets of variants of the root or
+    a write keeping the BC view of the written node. -/
+theorem Write.forgettable_pre_or {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {root n nv : Value} {P : PathElems} (hr : Read root P n)
+    (hsub : ∀ Α, BC.SubtypeM D Δ Γ Α .regular nv.toBC n.toBC)
+    (hvw : root.VariantsWf D Δ ∨ nv.toBC = n.toBC) :
+    ∀ (R T : PathElems) (x x' : Value) (Α : BC.LftSet) (inside : Bool), P = R ++ T →
+      Read root R x → Write x T nv x' →
+      BC.Forgettable D Δ Γ Α inside x.toBC → BC.Forgettable D Δ Γ Α inside x'.toBC := by
+  rcases hvw with hvw | heq
+  · exact Write.forgettable_pre hr hsub hvw
+  · exact Write.forgettable_pre_eq hr heq
+
 /-- **The carried covers across a write below a cover.** Replacing, at `P`, a node `n` by a node
     `nv` whose BC view is below `n`'s keeps the covers off the written subtree (i). A tracked node
     at or below `P` is covered afresh, or (at most `nv` itself, below a typed container above `P`)
@@ -39,6 +66,7 @@ def Env.RevealPayloadAt (D : BC.DeclCtx) (Δ : TyVarCtx) (G : BC.LftCtx) (F : Fi
 theorem Env.RevealPayload.write {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
     {F : Finset Lifetime} {Ω : Env} {i : Nat} {root root' n nv : Value} {P : PathElems}
     (h : Env.RevealPayload D Δ G F Ω) (hl : Ω.lookup i = some root)
+    (hvw : Env.VariantsWf D Δ Ω ∨ nv.toBC = n.toBC)
     (hr : Read root P n) (hw : Write root P nv root')
     (hsub : ∀ Α, BC.SubtypeM D Δ.toBC G Α .regular nv.toBC n.toBC)
     (hnew : ∀ (x : String) (Q₀ : PathElems) (e : PathElem) (R : PathElems) (y' c' u' : Value),
@@ -64,7 +92,7 @@ theorem Env.RevealPayload.write {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
   subst w₀
   have hr'' : r' = root' := hr'
   subst r'
-  have hpre := Write.forgettable_pre hr hsub
+  have hpre := Write.forgettable_pre_or hr hsub (hvw.imp_left (·.root hl))
   -- the tracked nodes at or below the written path
   have hbelow : P <+: Q₀ ++ e :: R → ∃ R₁ R₂ w, R = R₁ ++ R₂ ∧ Read c' R₁ w ∧
       ∃ Α inside, BC.Forgettable D Δ.toBC G Α inside w.toBC := by
@@ -175,6 +203,7 @@ theorem Env.RevealPayload.write {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
 theorem Env.RevealPayload.write_within {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
     {F : Finset Lifetime} {Ω : Env} {i : Nat} {root root' n nv : Value} {P : PathElems}
     (h : Env.RevealPayload D Δ G F Ω) (hl : Ω.lookup i = some root)
+    (hvw : Env.VariantsWf D Δ Ω ∨ nv.toBC = n.toBC)
     (hr : Read root P n) (hw : Write root P nv root')
     (hsub : ∀ Α, BC.SubtypeM D Δ.toBC G Α .regular nv.toBC n.toBC)
     (hnc : ∀ S u, Read nv S u → nv.ForgetFreeAlong S → u.IsContentContainer →
@@ -185,7 +214,7 @@ theorem Env.RevealPayload.write_within {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.
       (∀ ℓ α₀ α τ_p_0 τ_p w, n ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
         ∃ a ∈ n.hardInitLfts, a ∈ F) :
     Env.RevealPayload D Δ G F (Ω.update i root') := by
-  refine h.write hl hr hw hsub fun x Q₀ e R y' c' u' _ hmem₀ hvis' hy' hct hyc hu hfree hmb hob
+  refine h.write hl hvw hr hw hsub fun x Q₀ e R y' c' u' _ hmem₀ hvis' hy' hct hyc hu hfree hmb hob
     hPZ => .inr ?_
   have hnotext : ¬ P <+: Q₀ := by
     rintro ⟨S, rfl⟩
@@ -231,7 +260,7 @@ theorem _root_.BorrowCheck.LLBCA.Write.visibleAlong_back_swap {v v' n nv : Value
     below `n`'s. -/
 theorem Env.RevealPayload.swap {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
     {F : Finset Lifetime} {Ω : Env} {i : Nat} {root root' n nv : Value} {P : PathElems}
-    (h : Env.RevealPayload D Δ G F Ω) (hl : Ω.lookup i = some root)
+    (h : Env.RevealPayload D Δ G F Ω) (hl : Ω.lookup i = some root) (hvw : Env.VariantsWf D Δ Ω)
     (hr : Read root P n) (hw : Write root P nv root')
     (hchild : ∀ e, nv.childAt e = n.childAt e)
     (hvc : ∀ e c, nv.visibleChildAt e = some c → n.visibleChildAt e = some c)
@@ -249,7 +278,7 @@ theorem Env.RevealPayload.swap {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
   subst w₀
   have hr'' : r' = root' := hr'
   subst r'
-  have hpre := Write.forgettable_pre hr hsub
+  have hpre := Write.forgettable_pre hr hsub (hvw.root hl)
   have hvis₀ := Write.visibleAlong_back_swap hw hr hvc Q₀ hvis
   obtain ⟨y, hy, hyy⟩ := Write.read_back_swap hw hr hchild hy'
   have hct₀ : y.IsContentContainer := by
@@ -297,7 +326,7 @@ theorem Env.RevealPayload.swap {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
     between typed containers. -/
 theorem Env.RevealPayload.relabel {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
     {F : Finset Lifetime} {Ω : Env} {i : Nat} {root root' n nv : Value} {P : PathElems}
-    (h : Env.RevealPayload D Δ G F Ω) (hl : Ω.lookup i = some root)
+    (h : Env.RevealPayload D Δ G F Ω) (hl : Ω.lookup i = some root) (hvw : Env.VariantsWf D Δ Ω)
     (hr : Read root P n) (hw : Write root P nv root')
     (hP : ∀ x, (BC.Binder.named x, root) ∈ Ω.outFrames.bindings →
       ¬ root.VisibleAlong P ∨ (n.IsContentContainer ∧ nv.IsContentContainer))
@@ -323,7 +352,7 @@ theorem Env.RevealPayload.relabel {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCt
   subst w₀
   have hr'' : r' = root' := hr'
   subst r'
-  have hpre := Write.forgettable_pre hr hsub
+  have hpre := Write.forgettable_pre hr hsub (hvw.root hl)
   have hvisP : root'.VisibleAlong P → root.VisibleAlong P := (Write.visibleAlong_iff hw P
     (fun e' S' he' => by
       have := congrArg List.length he'
@@ -509,6 +538,7 @@ theorem _root_.BorrowCheck.LLBCA.Read.of_childless {v u : Value} {S : PathElems}
 theorem Env.RevealPayload.write_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
     {F : Finset Lifetime} {Ω : Env} {i : Nat} {root root' n nv : Value} {P : PathElems}
     (h : Env.RevealPayload D Δ G F Ω) (hl : Ω.lookup i = some root)
+    (hvw : Env.VariantsWf D Δ Ω ∨ nv.toBC = n.toBC)
     (hr : Read root P n) (hw : Write root P nv root')
     (hsub : ∀ Α, BC.SubtypeM D Δ.toBC G Α .regular nv.toBC n.toBC)
     (hleaf : ∀ e, nv.childAt e = none) (hnc : ¬ nv.IsContentContainer)
@@ -517,7 +547,7 @@ theorem Env.RevealPayload.write_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.Lf
       (∀ ℓ α₀ α τ_p_0 τ_p w, n ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
         ∃ a ∈ n.hardInitLfts, a ∈ F) :
     Env.RevealPayload D Δ G F (Ω.update i root') :=
-  h.write_within hl hr hw hsub
+  h.write_within hl hvw hr hw hsub
     (fun _ _ hS _ hct => absurd ((Read.of_childless hleaf hS) ▸ hct) hnc)
     fun _ _ hS _ => (Read.of_childless hleaf hS) ▸ hhard
 
@@ -538,7 +568,7 @@ theorem Env.RevealPayload.envWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftC
 /-- `Env.RevealPayload.write_within` across an environment write. -/
 theorem Env.RevealPayload.envWrite_within {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
     {F : Finset Lifetime} {Ω Ω' : Env} {π : Path} {n nv : Value}
-    (h : Env.RevealPayload D Δ G F Ω) (hr : EnvRead Ω π n) (hw : EnvWrite Ω π nv Ω')
+    (h : Env.RevealPayload D Δ G F Ω) (hvw : Env.VariantsWf D Δ Ω) (hr : EnvRead Ω π n) (hw : EnvWrite Ω π nv Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC G Α nv.toBC n.toBC)
     (hnc : ∀ S u, Read nv S u → nv.ForgetFreeAlong S → u.IsContentContainer →
       ∀ x root, Ω.lookup π.pos = some root → (BC.Binder.named x, root) ∈ Ω.outFrames.bindings →
@@ -549,32 +579,32 @@ theorem Env.RevealPayload.envWrite_within {D : BC.DeclCtx} {Δ : TyVarCtx} {G : 
       (∀ ℓ α₀ α τ_p_0 τ_p w, n ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) ∧
         ∃ a ∈ n.hardInitLfts, a ∈ F) :
     Env.RevealPayload D Δ G F Ω' :=
-  Env.RevealPayload.envWrite hr hw fun _ _ hl hrd hwr => h.write_within hl hrd hwr hsub
+  Env.RevealPayload.envWrite hr hw fun _ _ hl hrd hwr => h.write_within hl (.inl hvw) hrd hwr hsub
     (fun S u hS hf hct x hm => hnc S u hS hf hct x _ hl hm) hhard
 
 /-- `Env.RevealPayload.envWrite_within` for a written leaf with no hard initial lifetime. -/
 theorem Env.RevealPayload.envWrite_leaf {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
     {F : Finset Lifetime} {Ω Ω' : Env} {π : Path} {n nv : Value}
-    (h : Env.RevealPayload D Δ G F Ω) (hr : EnvRead Ω π n) (hw : EnvWrite Ω π nv Ω')
+    (h : Env.RevealPayload D Δ G F Ω) (hvw : Env.VariantsWf D Δ Ω) (hr : EnvRead Ω π n) (hw : EnvWrite Ω π nv Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC G Α nv.toBC n.toBC)
     (hleaf : ∀ e, nv.childAt e = none) (hnc : ¬ nv.IsContentContainer)
     (hhard : nv.hardInitLfts = ∅) :
     Env.RevealPayload D Δ G F Ω' :=
   Env.RevealPayload.envWrite hr hw fun _ _ hl hrd hwr =>
-    h.write_leaf hl hrd hwr hsub hleaf hnc fun _ ⟨a, ha, _⟩ => by simp [hhard] at ha
+    h.write_leaf hl (.inl hvw) hrd hwr hsub hleaf hnc fun _ ⟨a, ha, _⟩ => by simp [hhard] at ha
 
 /-- `Env.RevealPayload.envWrite_within` for a written leaf keeping the hard initial lifetimes of
     the replaced node, no mutable borrow. -/
 theorem Env.RevealPayload.envWrite_leaf_same {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
     {F : Finset Lifetime} {Ω Ω' : Env} {π : Path} {n nv : Value}
-    (h : Env.RevealPayload D Δ G F Ω) (hr : EnvRead Ω π n) (hw : EnvWrite Ω π nv Ω')
+    (h : Env.RevealPayload D Δ G F Ω) (hvw : Env.VariantsWf D Δ Ω) (hr : EnvRead Ω π n) (hw : EnvWrite Ω π nv Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC G Α nv.toBC n.toBC)
     (hleaf : ∀ e, nv.childAt e = none) (hnc : ¬ nv.IsContentContainer)
     (hhard : nv.hardInitLfts ⊆ n.hardInitLfts)
     (hmb : ∀ ℓ α₀ α τ_p_0 τ_p w, n ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) :
     Env.RevealPayload D Δ G F Ω' :=
   Env.RevealPayload.envWrite hr hw fun _ _ hl hrd hwr =>
-    h.write_leaf hl hrd hwr hsub hleaf hnc fun _ ⟨a, ha, haF⟩ => ⟨hmb, a, hhard ha, haF⟩
+    h.write_leaf hl (.inl hvw) hrd hwr hsub hleaf hnc fun _ ⟨a, ha, haF⟩ => ⟨hmb, a, hhard ha, haF⟩
 
 /-- Every node of `v` has its hard initial lifetimes in `K` and is no typed container. -/
 def _root_.BorrowCheck.LLBCA.Value.HardIn (K : Finset Lifetime) (v : Value) : Prop :=
@@ -602,11 +632,11 @@ theorem _root_.BorrowCheck.LLBCA.Value.HardIn.of_leaf {K : Finset Lifetime} {v :
     lifetimes among those of the replaced node, no mutable borrow. -/
 theorem Env.RevealPayload.envWrite_hardIn {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
     {F : Finset Lifetime} {Ω Ω' : Env} {π : Path} {n nv : Value}
-    (h : Env.RevealPayload D Δ G F Ω) (hr : EnvRead Ω π n) (hw : EnvWrite Ω π nv Ω')
+    (h : Env.RevealPayload D Δ G F Ω) (hvw : Env.VariantsWf D Δ Ω) (hr : EnvRead Ω π n) (hw : EnvWrite Ω π nv Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC G Α nv.toBC n.toBC) (hin : nv.HardIn n.hardInitLfts)
     (hmb : ∀ ℓ α₀ α τ_p_0 τ_p w, n ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) :
     Env.RevealPayload D Δ G F Ω' :=
-  h.envWrite_within hr hw hsub (fun S u hS _ hct => absurd hct (hin S u hS).2)
+  h.envWrite_within hvw hr hw hsub (fun S u hS _ hct => absurd hct (hin S u hS).2)
     fun S u hS _ _ ⟨a, ha, haF⟩ => ⟨hmb, a, (hin S u hS).1 ha, haF⟩
 
 /-- Every node of `v` has its hard initial lifetimes in `K`. -/
@@ -629,13 +659,13 @@ theorem _root_.BorrowCheck.LLBCA.Value.HardAll.of_children {K : Finset Lifetime}
     written at a path BC does not see in the frames below the current one. -/
 theorem Env.RevealPayload.envWrite_hardAll {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
     {F : Finset Lifetime} {Ω Ω' : Env} {π : Path} {n nv : Value}
-    (h : Env.RevealPayload D Δ G F Ω) (hr : EnvRead Ω π n) (hw : EnvWrite Ω π nv Ω')
+    (h : Env.RevealPayload D Δ G F Ω) (hvw : Env.VariantsWf D Δ Ω) (hr : EnvRead Ω π n) (hw : EnvWrite Ω π nv Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC G Α nv.toBC n.toBC) (hin : nv.HardAll n.hardInitLfts)
     (hmb : ∀ ℓ α₀ α τ_p_0 τ_p w, n ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
     (hP : ∀ x root, Ω.lookup π.pos = some root →
       (BC.Binder.named x, root) ∈ Ω.outFrames.bindings → ¬ root.VisibleAlong π.projs) :
     Env.RevealPayload D Δ G F Ω' :=
-  h.envWrite_within hr hw hsub (fun _ _ _ _ _ x root hl hm => hP x root hl hm)
+  h.envWrite_within hvw hr hw hsub (fun _ _ _ _ _ x root hl hm => hP x root hl hm)
     fun S u hS _ _ ⟨a, ha, haF⟩ => ⟨hmb, a, hin S u hS ha, haF⟩
 
 /-- The subtyping of a written node against the replaced one, its nodes fixed by the read and the
@@ -798,11 +828,28 @@ theorem Env.RevealCarry.of_write {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat → F
     exact hk.mono hle (Finset.Subset.refl _)
   · exact (hstep k F π' hF hp hq hr' hw' hk).mono hle (Finset.Subset.refl _)
 
+/-- `Env.RevealCarry.of_write` with the well-formedness of the sets of variants of the frames at
+    the depth of the write, from that of the source. -/
+theorem Env.RevealCarry.of_writeV {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat → Finset Lifetime}
+    {Ω Ω' : Env} {Ξ : BC.LftCtx} {π : Path} {old new : Value} (hr : EnvRead Ω π old)
+    (hw : EnvWrite Ω π new Ω')
+    (hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ.thaw Ω')) (hvw : Env.VariantsWf D Δ Ω)
+    (hstep : ∀ (k : Nat) (F : Finset Lifetime) (π' : Path), F ⊆ L k →
+      π'.pos + Env.outOffset k Ω = π.pos → π'.projs = π.projs →
+      EnvRead (Env.outFrames^[k] Ω) π' old →
+      EnvWrite (Env.outFrames^[k] Ω) π' new (Env.outFrames^[k] Ω') →
+      Env.VariantsWf D Δ (Env.outFrames^[k] Ω) →
+      Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω) →
+      Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω')) :
+    Env.RevealCarry D Δ L Ξ Ω Ξ Ω' :=
+  Env.RevealCarry.of_write hr hw hle fun k F π' hF hp hq hr' hw' =>
+    hstep k F π' hF hp hq hr' hw' (Env.VariantsWf.iterate_outFrames hvw k)
+
 /-- The payload across a write whose tracked nodes at or below the written path are covered. -/
 theorem Env.RevealPayload.envWrite_below {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
     {F : Finset Lifetime} {Ω Ω' : Env} {π : Path} {n nv : Value}
     (h : Env.RevealPayload D Δ G F Ω) (hr : EnvRead Ω π n) (hw : EnvWrite Ω π nv Ω')
-    (hsub : ∀ Α, BC.Subtype D Δ.toBC G Α nv.toBC n.toBC)
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC G Α nv.toBC n.toBC) (hvw : Env.VariantsWf D Δ Ω)
     (hin : ∀ root', Ω'.lookup π.pos = some root' →
       Env.RevealPayloadAt D Δ G F Ω' root' π.projs) :
     Env.RevealPayload D Δ G F Ω' := by
@@ -812,7 +859,7 @@ theorem Env.RevealPayload.envWrite_below {D : BC.DeclCtx} {Δ : TyVarCtx} {G : B
   subst hroot
   obtain rfl := Write.det hwr₀ hwr
   subst hΩ₀
-  exact h.write hl hrd hwr hsub
+  exact h.write hl (.inl hvw) hrd hwr hsub
     fun x Q₀ e R y' c' u' hmem _ hvis hy' hct hyc hu hfree hmb hob hPZ =>
       .inl (hin _ (Env.lookup_update_self hl) x Q₀ e R y' c' u' hmem hvis hy' hct hyc hu hfree
         hmb hob hPZ)
@@ -823,10 +870,10 @@ theorem Env.RevealCarry.one_write {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat → 
     (hw : EnvWrite Ω π new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new.toBC old.toBC)
     (hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ.thaw Ω'))
-    (hin : Env.RevealCarryBelow D Δ L Ξ Ω Ω' π) :
+    (hin : Env.RevealCarryBelow D Δ L Ξ Ω Ω' π) (hvw : Env.VariantsWf D Δ Ω) :
     Env.RevealCarry D Δ L Ξ Ω Ξ Ω' :=
   Env.RevealCarry.of_write hr hw hle fun k F π' hF hp hq hr' hw' h =>
-    h.envWrite_below hr' hw' hsub fun root' hl => hin k F hF h π' hp hq root' hl
+    h.envWrite_below hr' hw' hsub (Env.VariantsWf.iterate_outFrames hvw k) fun root' hl => hin k F hF h π' hp hq root' hl
 
 /-- **The carry across a step made of two lowering writes**, the first one keeping the carried
     covers (`hstep₀`), given the tracked nodes below the second one. -/
@@ -834,24 +881,26 @@ theorem Env.RevealCarry.two_writes {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat →
     {Ξ : BC.LftCtx} {Ω Ω₁ Ω' : Env} {π₀ π₁ : Path} {old₀ new₀ old₁ new₁ : Value}
     (hr₀ : EnvRead Ω π₀ old₀) (hw₀ : EnvWrite Ω π₀ new₀ Ω₁)
     (hstep₀ : ∀ (F : Finset Lifetime) (E E' : Env) (π' : Path), EnvRead E π' old₀ →
-      EnvWrite E π' new₀ E' → Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F E →
+      EnvWrite E π' new₀ E' → Env.VariantsWf D Δ E → Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F E →
       Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F E')
     (hr₁ : EnvRead Ω₁ π₁ old₁) (hw₁ : EnvWrite Ω₁ π₁ new₁ Ω')
     (hsub₁ : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new₁.toBC old₁.toBC)
     (hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ.thaw Ω'))
-    (hin : Env.RevealCarryBelow D Δ L Ξ Ω Ω' π₁) :
+    (hin : Env.RevealCarryBelow D Δ L Ξ Ω Ω' π₁)
+    (hvw : Env.VariantsWf D Δ Ω) (hvn₀ : new₀.VariantsWf D Δ.toBC) :
     Env.RevealCarry D Δ L Ξ Ω Ξ Ω' := by
   intro k F hF hk
   have h₁ : Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω₁) := by
     rcases EnvWrite.iterate_outFrames_offset hr₀ hw₀ k with heq | ⟨π', -, -, hr', hw'⟩
     · rw [heq]
       exact hk
-    · exact hstep₀ F _ _ π' hr' hw' hk
+    · exact hstep₀ F _ _ π' hr' hw' (Env.VariantsWf.iterate_outFrames hvw k) hk
   refine Env.RevealPayload.mono ?_ hle (Finset.Subset.refl _)
   rcases EnvWrite.iterate_outFrames_offset hr₁ hw₁ k with heq | ⟨π', hp, hq, hr', hw'⟩
   · rw [heq]
     exact h₁
-  · refine h₁.envWrite_below hr' hw' hsub₁ fun root' hl => hin k F hF hk π' ?_ hq root' hl
+  · refine h₁.envWrite_below hr' hw' hsub₁
+      (Env.VariantsWf.iterate_outFrames (hw₀.variantsWf hvw hvn₀) k) fun root' hl => hin k F hF hk π' ?_ hq root' hl
     rw [← EnvWrite.outOffset_eq hw₀ k]
     exact hp
 
@@ -862,27 +911,31 @@ theorem Env.RevealCarry.two_writes_step {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Na
     (hstep₀ : ∀ (k : Nat) (F : Finset Lifetime) (π' : Path), π'.projs = π₀.projs →
       EnvRead (Env.outFrames^[k] Ω) π' old₀ →
       EnvWrite (Env.outFrames^[k] Ω) π' new₀ (Env.outFrames^[k] Ω₁) →
+      Env.VariantsWf D Δ (Env.outFrames^[k] Ω) →
       Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω) →
       Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω₁))
     (hr₁ : EnvRead Ω₁ π₁ old₁) (hw₁ : EnvWrite Ω₁ π₁ new₁ Ω')
     (hstep₁ : ∀ (k : Nat) (F : Finset Lifetime) (π' : Path), π'.projs = π₁.projs →
       EnvRead (Env.outFrames^[k] Ω₁) π' old₁ →
       EnvWrite (Env.outFrames^[k] Ω₁) π' new₁ (Env.outFrames^[k] Ω') →
+      Env.VariantsWf D Δ (Env.outFrames^[k] Ω₁) →
       Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω₁) →
       Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω'))
-    (hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ.thaw Ω')) :
+    (hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ.thaw Ω'))
+    (hvw : Env.VariantsWf D Δ Ω) (hvn₀ : new₀.VariantsWf D Δ.toBC) :
     Env.RevealCarry D Δ L Ξ Ω Ξ Ω' := by
   intro k F _ hk
   have h₁ : Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω₁) := by
     rcases EnvWrite.iterate_outFrames_offset hr₀ hw₀ k with heq | ⟨π', -, hq, hr', hw'⟩
     · rw [heq]
       exact hk
-    · exact hstep₀ k F π' hq hr' hw' hk
+    · exact hstep₀ k F π' hq hr' hw' (Env.VariantsWf.iterate_outFrames hvw k) hk
   refine Env.RevealPayload.mono ?_ hle (Finset.Subset.refl _)
   rcases EnvWrite.iterate_outFrames_offset hr₁ hw₁ k with heq | ⟨π', -, hq, hr', hw'⟩
   · rw [heq]
     exact h₁
-  · exact hstep₁ k F π' hq hr' hw' h₁
+  · exact hstep₁ k F π' hq hr' hw'
+      (Env.VariantsWf.iterate_outFrames (hw₀.variantsWf hvw hvn₀) k) h₁
 
 /-- The named outer bindings of the frames below a deeper frame are named outer bindings. -/
 theorem Env.mem_outFrames_of_iterate {Ω : Env} (k : Nat) {x : String} {r : Value}

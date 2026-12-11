@@ -65,6 +65,7 @@ theorem PlaceEval.empty_prefix {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} {v w 
       exact ⟨h1, (List.prefix_append _ _).trans h2⟩
   | fieldTuple _ _ hQ _ _ => subst hP; cases hQ
   | fieldAdt _ _ hQ _ _ => subst hP; cases hQ
+  | fieldVariants _ _ hQ _ _ => subst hP; cases hQ
 
 /-- A zero-projection evaluation starting at an ADT stops there: no transparent step applies to
     an ADT, and its field step needs a projection. -/
@@ -81,7 +82,8 @@ theorem PlaceEval.empty_adt {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} {v w : V
   | enterVirtualMutLoan h _ _ | enterFakeMutLoan h _ | cyclicMutLoan h _ _
   | enterVirtualBottom h _ | enterDeadMutBorrow h _ | enterDeadShrBorrow h _
   | enterActivatedResBorrow h _ | cyclicResBorrow h _ _ _ _
-  | enterReservedLoan h _ _ | enterActivatedResLoan h _ | fieldTuple h _ _ _ =>
+  | enterReservedLoan h _ _ | enterActivatedResLoan h _ | fieldTuple h _ _ _
+  | fieldVariants h _ _ _ =>
       rw [hv] at h
       cases h
 
@@ -302,6 +304,7 @@ theorem PlaceEval.empty_below {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} {w v' 
           exact ⟨T, by rw [← List.singleton_append, ← List.append_assoc]; exact hT⟩
   | fieldTuple _ _ hQ _ _ => subst hP; cases hQ
   | fieldAdt _ _ hQ _ _ => subst hP; cases hQ
+  | fieldVariants _ _ hQ _ _ => subst hP; cases hQ
 
 /-- **A mutable borrow below one result of a mutable place lies below every result**
     (`Place.below_agree`, W-ACC): two results are related by a zero-projection evaluation

@@ -26,9 +26,16 @@ variable {D : BC.DeclCtx}
 
 /-! ### Where a path leaves the BC view -/
 
+/-- Proof-only (merge m637): every set of variants read in `v` has its actual constructor among
+    its variants (`n < |V|`), as a well-formed value has
+    (`Value.WellFormed.variants_lt_length_ksb`). -/
+def Value.VariantsGuarded_m637 (v : Value) : Prop :=
+  ∀ Q T n τs vs V, Read v Q (.variants T n τs vs V) → n < V.length
+
 /-- A child step is visible to BC, leaves the folded spine, or enters a folded value or an
-    activated reservation (round m20). -/
-theorem Value.step_trichotomy_m20 {v c : Value} {e : PathElem} (hc : v.childAt e = some c) :
+    activated reservation (round m20). A set of variants is guarded (merge m637). -/
+theorem Value.step_trichotomy_m20 {v c : Value} {e : PathElem} (hc : v.childAt e = some c)
+    (hg : ∀ T n τs vs V, v = .variants T n τs vs V → n < V.length) :
     v.visibleChildAt e = some c ∨ ¬ v.FoldedSpineAlong [e] ∨
       (∃ T n hd τs υs ηs ζ φ, v = .adt T n false hd τs υs ηs ζ φ) ∨
       (∃ α τ_p β τ_f c', v = .activatedResBorrow α τ_p β τ_f c') ∨
@@ -41,6 +48,11 @@ theorem Value.step_trichotomy_m20 {v c : Value} {e : PathElem} (hc : v.childAt e
           cases e with
           | field i => exact .inl (by simpa [Value.visibleChildAt, Value.childAt] using hc)
           | deref | loan | bot | var | cycle | ifThenElse => simp [Value.childAt] at hc
+  | variants T n τs vs V =>
+      have hn := hg T n τs vs V rfl
+      cases e with
+      | field i => exact .inl (by simpa [Value.visibleChildAt, Value.childAt, hn] using hc)
+      | deref | loan | bot | var | cycle | ifThenElse => simp [Value.childAt] at hc
   | activatedResBorrow => exact .inr (.inr (.inr (.inl ⟨_, _, _, _, _, rfl⟩)))
   | activatedResLoan => exact .inr (.inr (.inr (.inr ⟨_, _, _, _, _, _, rfl⟩)))
   | resLoan res =>
@@ -65,18 +77,22 @@ theorem Value.step_trichotomy_m20 {v c : Value} {e : PathElem} (hc : v.childAt e
 /-- **Along a read path**: the path leaves the folded spine or enters activated content, or it
     is visible to BC, or it enters a folded value strictly above its end (round m20). -/
 theorem Value.path_trichotomy_m20 : ∀ {P : PathElems} {root y : Value}, Read root P y →
+    root.VariantsGuarded_m637 →
     (¬ root.FoldedSpineAlong P ∨ root.InArlArbContent P) ∨ root.VisibleAlong P ∨
       ∃ (Q : PathElems) (e : PathElem) (R : PathElems) (T : String) (n : Nat)
         (hd : Option AdtHeader) (τs : List BC.Ty) (υs : List Value) (ηs : List Lifetime)
         (ζ : Option Lifetime) (φ : Bool),
         P = Q ++ e :: R ∧ Read root Q (.adt T n false hd τs υs ηs ζ φ)
-  | [], root, _, _ => .inr (.inl (Value.visibleAlong_nil root))
-  | e :: P, root, y, hr => by
+  | [], root, _, _, _ => .inr (.inl (Value.visibleAlong_nil root))
+  | e :: P, root, y, hr, hg => by
       obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
       have hr₁ : Read root [e] c := Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩
-      rcases Value.step_trichotomy_m20 hc with hv | hns | ⟨T, n, hd, τs, υs, ηs, ζ, φ, rfl⟩ |
+      have hgc : c.VariantsGuarded_m637 := fun Q _ _ _ _ _ hq =>
+        hg (e :: Q) _ _ _ _ _ (Read.cons_iff.mpr ⟨c, hc, hq⟩)
+      rcases Value.step_trichotomy_m20 hc
+          (fun _ _ _ _ _ hv => hg [] _ _ _ _ _ (.base rfl hv.symm)) with hv | hns | ⟨T, n, hd, τs, υs, ηs, ζ, φ, rfl⟩ |
           ⟨α, τ_p, β, τ_f, c', rfl⟩ | ⟨α, τ_p, τ_c, β, τ_f, c', rfl⟩
-      · rcases Value.path_trichotomy_m20 hrc with (hns | harl) | hvis |
+      · rcases Value.path_trichotomy_m20 hrc hgc with (hns | harl) | hvis |
             ⟨Q, e', R, T, n, hd, τs, υs, ηs, ζ, φ, rfl, hrQ⟩
         · exact .inl (.inl fun hs => hns (by
             obtain ⟨-, c₁, hc₁, hs₁⟩ := Value.foldedSpineAlong_cons_iff.mp hs
@@ -115,14 +131,14 @@ theorem Value.LandSubjectAt.own_m20 {root : Value} {P : PathElems} {a : Lifetime
 /-- **A landing subject is landed off the spine or in activated content, seen by BC, or strictly
     inside a folded value** (round m20). -/
 theorem Value.LandSubjectAt.trichotomy_m20 {root : Value} {P : PathElems} {a : Lifetime}
-    (h : root.LandSubjectAt P a) :
+    (h : root.LandSubjectAt P a) (hg : root.VariantsGuarded_m637) :
     (¬ root.FoldedSpineAlong P ∨ root.InArlArbContent P) ∨ a ∈ root.initLfts ∨
       ∃ (Q : PathElems) (e : PathElem) (R : PathElems) (T : String) (n : Nat)
         (hd : Option AdtHeader) (τs : List BC.Ty) (υs : List Value) (ηs : List Lifetime)
         (ζ : Option Lifetime) (φ : Bool),
         P = Q ++ e :: R ∧ Read root Q (.adt T n false hd τs υs ηs ζ φ) := by
   obtain ⟨y, hr, hy⟩ := h.own_m20
-  rcases Value.path_trichotomy_m20 hr with hl | hvis | hf
+  rcases Value.path_trichotomy_m20 hr hg with hl | hvis | hf
   · exact .inl hl
   · exact .inr (.inl (Read.initLfts_subset hr hvis (Value.ownInitLfts_subset_initLfts y hy)))
   · exact .inr (.inr hf)
@@ -131,13 +147,14 @@ theorem Value.LandSubjectAt.trichotomy_m20 {root : Value} {P : PathElems} {a : L
     (round m20): its initial lifetime is one BC sees, and so is its view. -/
 theorem Value.ExposedMB.trichotomy_m20 {root w : Value} {S : PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
-    (hr : Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hexp : root.ExposedMB D S) :
+    (hr : Read root S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w)) (hexp : root.ExposedMB D S)
+    (hg : root.VariantsGuarded_m637) :
     (α₀ ∈ root.initLfts ∧ ∀ b, α = some b → b ∈ root.toBC.lifetimes) ∨
       ∃ (Q : PathElems) (e : PathElem) (R : PathElems) (T : String) (n : Nat)
         (hd : Option AdtHeader) (τs : List BC.Ty) (υs : List Value) (ηs : List Lifetime)
         (ζ : Option Lifetime) (φ : Bool),
         S = Q ++ e :: R ∧ Read root Q (.adt T n false hd τs υs ηs ζ φ) := by
-  rcases Value.path_trichotomy_m20 hr with (hns | harl) | hvis | hf
+  rcases Value.path_trichotomy_m20 hr hg with (hns | harl) | hvis | hf
   · exact absurd hexp.1 hns
   · exact absurd harl hexp.2.2
   · refine .inl ⟨Read.initLfts_subset hr hvis
@@ -273,6 +290,8 @@ theorem Env.LoansLanded.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat} {x
     (hfr : ∀ a, a ∉ Γ'.frozen → a ∉ Γ₀.frozen)
     (hinit : ∀ (j : Nat) (x : String) (w : Value),
       (Ω.update i root').bindings[j]? = some (.named x, w) → ∀ a ∈ w.initLfts, a ∉ γs)
+    (hvg : ∀ (j : Nat) (x : String) (w : Value),
+      (Ω.update i root').bindings[j]? = some (.named x, w) → w.VariantsGuarded_m637)
     (hγfr : ∀ a ∈ γs, a ∉ Γ₀.frozen) (hres : Env.FoldedSubjectsAvoid_m59D D Γ₀ γs Ω i Q) :
     Env.LoansLanded D Γ' (Ω.update i root') := by
   have hbind := Env.bindings_update Ω i root' hget
@@ -337,7 +356,7 @@ theorem Env.LoansLanded.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat} {x
         · exact .inl hF
         by_cases hA : root'.InArlArbContent P
         · exact .inr (.inr (.inl hA))
-        rcases hlP.trichotomy_m20 with hl | hI | ⟨Q₁, e, R, T₁, n₁, hd₁, τs₁, υs₁, ηs₁, ζ₁, φ₁,
+        rcases (hlP.trichotomy_m20 (hvg _ _ _ hb)) with hl | hI | ⟨Q₁, e, R, T₁, n₁, hd₁, τs₁, υs₁, ηs₁, ζ₁, φ₁,
             rfl, hrQ₁⟩
         · rcases hl with hns | harl
           · exact .inl hns
@@ -365,7 +384,7 @@ theorem Env.LoansLanded.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat} {x
       · exact .inl hF
       by_cases hA : r.InArlArbContent P
       · exact .inr (.inr (.inl hA))
-      rcases hlP.trichotomy_m20 with hl | hI | ⟨Q₁, e, R, T₁, n₁, hd₁, τs₁, υs₁, ηs₁, ζ₁, φ₁,
+      rcases (hlP.trichotomy_m20 (hvg _ _ _ hb)) with hl | hI | ⟨Q₁, e, R, T₁, n₁, hd₁, τs₁, υs₁, ηs₁, ζ₁, φ₁,
           rfl, hrQ₁⟩
       · rcases hl with hns | harl
         · exact .inl hns
@@ -406,10 +425,24 @@ def Ty.lftErase_m20 : Ty → Ty
   | .tuple τs => .tuple (τs.map lftErase_m20)
   | .adt T αs τs => .adt T (αs.map LftVar.erase_m20) (τs.map lftErase_m20)
   | .cons T n _ υs => .cons T n [] (υs.map lftErase_m20)
+  | .variants T _ V => .variants T [] (V.map fun υs? => match _ : υs? with
+      | none => none
+      | some υs => some (υs.map lftErase_m20))
   | .bot _ => .bot (.tuple [])
   | .fnPtr _ _ _ _ => .fnPtr 0 [] [] (.tuple [])
   | .symbolic s l => .symbolic s l
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s (lftErase_m20 τ₀) (lftErase_m20 τ₁)
+
+/-- The landing-walk image of a set of variants maps its variants (merge m637). -/
+theorem Ty.lftErase_variants_m20 (T : String) (τs : List Ty) (V : List (Option (List Ty))) :
+    (Ty.variants T τs V).lftErase_m20 =
+      .variants T [] (V.map (Option.map (List.map Ty.lftErase_m20))) := by
+  simp only [Ty.lftErase_m20]
+  congr 1
+  refine List.map_congr_left fun υs? _ => ?_
+  cases υs? with
+  | none => rfl
+  | some υs => rfl
 
 /-- An instantiated free lifetime is erased when the arguments are free or empty (round m20). -/
 theorem TypeDecl.substLftVar_erase_m20 (T_d : TypeDecl) {L₁ L₂ : List (Option LftVar)}
@@ -454,6 +487,14 @@ theorem Ty.lftErase_substDecl_congr_m20 (T_d : TypeDecl) {τs τs' : List Ty}
       (∀ x ∈ L₁, LftVar.erase_m20 x = none) → (∀ x ∈ L₂, LftVar.erase_m20 x = none) →
       (fs.map (Ty.substDecl T_d L₁ τs)).map Ty.lftErase_m20 =
         (fs.map (Ty.substDecl T_d L₂ τs')).map Ty.lftErase_m20)
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ (L₁ L₂ : List (Option LftVar)),
+      (∀ x ∈ L₁, LftVar.erase_m20 x = none) → (∀ x ∈ L₂, LftVar.erase_m20 x = none) →
+      (υs.map (Ty.substDecl T_d L₁ τs)).map Ty.lftErase_m20 =
+        (υs.map (Ty.substDecl T_d L₂ τs')).map Ty.lftErase_m20)
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ (L₁ L₂ : List (Option LftVar)),
+      (∀ x ∈ L₁, LftVar.erase_m20 x = none) → (∀ x ∈ L₂, LftVar.erase_m20 x = none) →
+      (υs.map (Ty.substDecl T_d L₁ τs)).map Ty.lftErase_m20 =
+        (υs.map (Ty.substDecl T_d L₂ τs')).map Ty.lftErase_m20)
     (t := f)
   case lit | symbolic => intros; simp only [Ty.substDecl]
   case var =>
@@ -501,10 +542,31 @@ theorem Ty.lftErase_substDecl_congr_m20 (T_d : TypeDecl) {τs τs' : List Ty}
   case ifThenElse =>
     intro s v w ihv ihw L₁ L₂ h₁ h₂
     simp only [Ty.substDecl, Ty.lftErase_m20, ihv L₁ L₂ h₁ h₂, ihw L₁ L₂ h₁ h₂]
+  case variants =>
+    intro U υs V _ ihV L₁ L₂ h₁ h₂
+    rw [Ty.substDecl_variants, Ty.substDecl_variants, Ty.lftErase_variants_m20,
+      Ty.lftErase_variants_m20, List.map_map, List.map_map]
+    congr 1
+    refine List.map_congr_left fun υs? hυs? => ?_
+    cases υs? with
+    | none => rfl
+    | some ws =>
+        simp only [Function.comp_apply, Option.map_some, List.map_map]
+        have := ihV ws hυs? L₁ L₂ h₁ h₂
+        simp only [List.map_map] at this
+        rw [this]
   case nil => intros; rfl
   case cons =>
     intro v vs ih ihs L₁ L₂ h₁ h₂
     simp only [List.map_cons, ih L₁ L₂ h₁ h₂, ihs L₁ L₂ h₁ h₂]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- Optional free lifetimes are erased (round m20). -/
 theorem LftVar.erase_ofOpt_m20 (α : Option Lifetime) : LftVar.erase_m20 (LftVar.ofOpt α) = none := by
@@ -697,6 +759,60 @@ theorem Value.StructAtD.lftErase_m20 {v : Value} {τ u : BC.Ty} {P : PathElems}
           obtain ⟨u', hu', he'⟩ := ih he
           exact ⟨u', .cons hwk hυ' hu', he'⟩
       | _ => simp [BC.Ty.lftErase_m20] at hτ
+  | @variants T n c h τs' vs ηs ζ φ τs V υs k w υ u P hltV hnV hwk hυ _ ih =>
+      intro τ' hτ
+      cases τ' with
+      | variants T' τs'' V' =>
+          rw [BC.Ty.lftErase_variants_m20, BC.Ty.lftErase_variants_m20] at hτ
+          simp only [BC.Ty.variants.injEq] at hτ
+          obtain ⟨rfl, -, hV⟩ := hτ
+          have hl : BC.Variants.lookup (V'.map (Option.map (List.map BC.Ty.lftErase_m20))) n =
+              some (υs.map BC.Ty.lftErase_m20) := by
+            rw [hV, BC.Variants.lookup_map_optMap, hnV, Option.map_some]
+          obtain ⟨υs', hnV', hυs⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hl
+          obtain ⟨υ', hυ', he⟩ := List.getElem?_of_map_eq_m19 hυs hυ
+          obtain ⟨u', hu', he'⟩ := ih he
+          exact ⟨u', .variants hltV hnV' hwk hυ' hu', he'⟩
+      | _ => simp [BC.Ty.lftErase_m20] at hτ
+  | @vField T n τsF vs VF τF k w υ u P hltV hwk hυ _ ih =>
+      intro τ' hτ
+      cases hυ with
+      | @variants τs W υs υ hnV hυk =>
+          cases τ' with
+          | variants T' τs'' V' =>
+              rw [BC.Ty.lftErase_variants_m20, BC.Ty.lftErase_variants_m20] at hτ
+              simp only [BC.Ty.variants.injEq] at hτ
+              obtain ⟨rfl, -, hV⟩ := hτ
+              have hl : BC.Variants.lookup (V'.map (Option.map (List.map BC.Ty.lftErase_m20)))
+                  n = some (υs.map BC.Ty.lftErase_m20) := by
+                rw [hV, BC.Variants.lookup_map_optMap, hnV, Option.map_some]
+              obtain ⟨υs', hnV', hυs⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hl
+              obtain ⟨υ', hυ', he⟩ := List.getElem?_of_map_eq_m19 hυs hυk
+              obtain ⟨u', hu', he'⟩ := ih he
+              exact ⟨u', .vField hltV hwk (.variants hnV' hυ') hu', he'⟩
+          | _ => simp [BC.Ty.lftErase_m20] at hτ
+      | cons hυk =>
+          cases τ' with
+          | cons T' n' τs'' υs' =>
+              simp only [BC.Ty.lftErase_m20, BC.Ty.cons.injEq] at hτ
+              obtain ⟨rfl, rfl, -, hυs⟩ := hτ
+              obtain ⟨υ', hυ', he⟩ := List.getElem?_of_map_eq_m19 hυs hυk
+              obtain ⟨u', hu', he'⟩ := ih he
+              exact ⟨u', .vField hltV hwk (.cons hυ') hu', he'⟩
+          | _ => simp [BC.Ty.lftErase_m20] at hτ
+      | @adt T_d αsT τsT _ hT hτk =>
+          cases τ' with
+          | adt T' αs' τsT' =>
+              simp only [BC.Ty.lftErase_m20, BC.Ty.adt.injEq] at hτ
+              obtain ⟨rfl, hαs, hτs⟩ := hτ
+              obtain ⟨αsT', rfl⟩ := BC.LftVar.ofOpt_of_erase_m20 hαs
+              rw [Value.fieldTypes_getElem?_nil_m637S] at hτk
+              obtain ⟨τk', hτk', he⟩ :=
+                BC.TypeDecl.fieldTypesExists_lftErase_m20 T_d _ (αs' := αsT') _ _ hτs hτk
+              rw [← Value.fieldTypes_getElem?_nil_m637S] at hτk'
+              obtain ⟨u', hu', he'⟩ := ih he
+              exact ⟨u', .vField hltV hwk (.adt hT hτk') hu', he'⟩
+          | _ => simp [BC.Ty.lftErase_m20] at hτ
   | @adt T n c h τs' vs ηs ζ φ T_d αsT τsT k w τ u P hT hwk hτk _ ih =>
       intro τ' hτ
       cases τ' with
@@ -764,6 +880,10 @@ theorem Value.StructAtD.foldNode_m20 {x : Value} {τ u : BC.Ty} {P : PathElems}
   | cons hwk hυ h' _ =>
       cases hx
       exact ⟨_, .cons hwk hυ h', fun A hA => ⟨A, hA⟩⟩
+  | variants hltV hnV hwk hυ h' _ =>
+      cases hx
+      exact ⟨_, .variants hltV hnV hwk hυ h', fun A hA => ⟨A, hA⟩⟩
+  | vField => cases hx
   | @adt T₀ n₀ c₀ h₀ τs₀ vs ηs ζ₀ φ₀ T_d αsT τsT k w τk u P hT hwk hτk hst _ =>
       cases hx
       obtain ⟨τk', hτk', he⟩ := BC.TypeDecl.fieldTypesExists_lftErase_m20 T_d n (αs' := αsT)
@@ -961,6 +1081,41 @@ theorem Value.StructAtD.foldIns_m20 {x : Value} {τ u : BC.Ty} {P : PathElems}
           cases hc₀
           obtain ⟨u', hu', hb⟩ := ih hP hr' hw'
           exact ⟨u', .cons (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ hu',
+            hb⟩
+  | @variants T₀ n₀ cn hd₀ τs₀ vs ηs ζ₀ φ₀ τs₁ Vv υs₁ k w υ u P hltV hnV hwk hυ h' ih =>
+      intro W Y x' hP hr hw
+      cases W with
+      | nil =>
+          cases Read.det hr (.base rfl rfl)
+          rw [Write.nil_eq_tuD hw]
+          exact Value.StructAtD.foldNode_m20 (τs := τs) (.variants hltV hnV hwk hυ h') rfl
+      | cons e W =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, hP⟩ := hP
+          obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw
+          obtain ⟨c₀, hc₀, hr'⟩ := Read.cons_iff.mp hr
+          simp only [Value.childAt] at hc hc₀
+          rw [hwk] at hc hc₀
+          cases hc
+          cases hc₀
+          obtain ⟨u', hu', hb⟩ := ih hP hr' hw'
+          exact ⟨u', .variants hltV hnV (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ hu',
+            hb⟩
+  | @vField T₀ n₀ τsF vs VF τF k w υ u P hltV hwk hυ h' ih =>
+      intro W Y x' hP hr hw
+      cases W with
+      | nil => cases Read.det hr (.base rfl rfl)
+      | cons e W =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, hP⟩ := hP
+          obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw
+          obtain ⟨c₀, hc₀, hr'⟩ := Read.cons_iff.mp hr
+          simp only [Value.childAt] at hc hc₀
+          rw [hwk] at hc hc₀
+          cases hc
+          cases hc₀
+          obtain ⟨u', hu', hb⟩ := ih hP hr' hw'
+          exact ⟨u', .vField hltV (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ hu',
             hb⟩
   | @adt T₀ n₀ cn hd₀ τs₀ vs ηs ζ₀ φ₀ T_d αsT τsT k w τ u P hT hwk hτ h' ih =>
       intro W Y x' hP hr hw
@@ -1292,6 +1447,8 @@ theorem Env.PromiseLandedInv.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Na
     (hfr : ∀ a, a ∉ Γ'.frozen → a ∉ Γ₀.frozen) (hlive : ∀ a, a ∈ Γ'.live → a ∈ Γ₀.live)
     (hinit : ∀ (j : Nat) (x : String) (w : Value),
       (Ω.update i root').bindings[j]? = some (.named x, w) → ∀ a ∈ w.initLfts, a ∉ γs)
+    (hvg : ∀ (j : Nat) (x : String) (w : Value),
+      (Ω.update i root').bindings[j]? = some (.named x, w) → w.VariantsGuarded_m637)
     (hviews : ∀ (j : Nat) (x : String) (w : Value),
       (Ω.update i root').bindings[j]? = some (.named x, w) → ∀ a ∈ w.toBC.lifetimes, a ∉ γs)
     (hγfr : ∀ a ∈ γs, a ∉ Γ₀.frozen) (hres : Env.FoldedSubjectsAvoid_m59D D Γ₀ γs Ω i Q) :
@@ -1341,7 +1498,7 @@ theorem Env.PromiseLandedInv.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Na
     · exact Value.PromiseLanded.of_lite_m20 hrS hexp (.inl hF)
     by_cases hA : r.InArlArbContent (S ++ .deref :: X)
     · exact Value.PromiseLanded.of_lite_m20 hrS hexp (.inr hA)
-    rcases hlr.trichotomy_m20 with hl | hI | ⟨Q₁, e, R, T₁, n₁, hd₁, τs₁, υs₁, ηs₁, ζ₁, φ₁, hP,
+    rcases (hlr.trichotomy_m20 (hvg _ _ _ hb)) with hl | hI | ⟨Q₁, e, R, T₁, n₁, hd₁, τs₁, υs₁, ηs₁, ζ₁, φ₁, hP,
         hrQ₁⟩
     · exact Value.PromiseLanded.of_lite_m20 hrS hexp hl
     · exact absurd hγ (hinit j x r hb a hI)
@@ -1352,7 +1509,7 @@ theorem Env.PromiseLandedInv.fold_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Na
       (τs₁ : List BC.Ty) (υs₁ : List Value) (ηs₁ : List Lifetime) (ζ₁ : Option Lifetime) (φ₁ : Bool),
       S = Q₁ ++ e :: R → Read r Q₁ (.adt T₁ n₁ false hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁) → G) → G := by
     intro G hnb hfold
-    rcases Value.ExposedMB.trichotomy_m20 hrS hexp with ⟨hI, hV⟩ | ⟨Q₁, e, R, T₁, n₁, hd₁, τs₁,
+    rcases Value.ExposedMB.trichotomy_m20 hrS hexp (hvg _ _ _ hb) with ⟨hI, hV⟩ | ⟨Q₁, e, R, T₁, n₁, hd₁, τs₁,
         υs₁, ηs₁, ζ₁, φ₁, hP, hrQ₁⟩
     · rcases hnb with hα | ⟨b, rfl, hbγ⟩
       · exact (hinit j x r hb α₀ hI hα).elim
@@ -1599,6 +1756,8 @@ theorem Env.LoansLanded.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat}
     (hfr : ∀ a, a ∉ Γ'.frozen → a ∉ Γ₀.frozen)
     (hinit : ∀ (j : Nat) (x : String) (w : Value),
       (Ω.update i root').bindings[j]? = some (.named x, w) → ∀ a ∈ w.initLfts, a ∉ H)
+    (hvg : ∀ (j : Nat) (x : String) (w : Value),
+      (Ω.update i root').bindings[j]? = some (.named x, w) → w.VariantsGuarded_m637)
     (hγfr : ∀ a ∈ H, a ∉ Γ₀.frozen) (hres : Env.FoldedSubjectsAvoid_m59D D Γ₀ H Ω i Q) :
     Env.LoansLanded D Γ' (Ω.update i root') := by
   have hbind := Env.bindings_update Ω i root' hget
@@ -1641,7 +1800,7 @@ theorem Env.LoansLanded.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat}
         · exact .inl hF
         by_cases hA : root'.InArlArbContent P
         · exact .inr (.inr (.inl hA))
-        rcases hlP.trichotomy_m20 with hl | hI | ⟨Q₁, e, R, T₁, n₁, hd₁, τs₁, υs₁, ηs₁, ζ₁, φ₁,
+        rcases (hlP.trichotomy_m20 (hvg _ _ _ hb)) with hl | hI | ⟨Q₁, e, R, T₁, n₁, hd₁, τs₁, υs₁, ηs₁, ζ₁, φ₁,
             rfl, hrQ₁⟩
         · rcases hl with hns | harl
           · exact .inl hns
@@ -1668,7 +1827,7 @@ theorem Env.LoansLanded.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i : Nat}
       · exact .inl hF
       by_cases hA : r.InArlArbContent P
       · exact .inr (.inr (.inl hA))
-      rcases hlP.trichotomy_m20 with hl | hI | ⟨Q₁, e, R, T₁, n₁, hd₁, τs₁, υs₁, ηs₁, ζ₁, φ₁,
+      rcases (hlP.trichotomy_m20 (hvg _ _ _ hb)) with hl | hI | ⟨Q₁, e, R, T₁, n₁, hd₁, τs₁, υs₁, ηs₁, ζ₁, φ₁,
           rfl, hrQ₁⟩
       · rcases hl with hns | harl
         · exact .inl hns
@@ -1695,6 +1854,8 @@ theorem Env.PromiseLandedInv.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i :
     (hfr : ∀ a, a ∉ Γ'.frozen → a ∉ Γ₀.frozen) (hlive : ∀ a, a ∈ Γ'.live → a ∈ Γ₀.live)
     (hinit : ∀ (j : Nat) (x : String) (w : Value),
       (Ω.update i root').bindings[j]? = some (.named x, w) → ∀ a ∈ w.initLfts, a ∉ H)
+    (hvg : ∀ (j : Nat) (x : String) (w : Value),
+      (Ω.update i root').bindings[j]? = some (.named x, w) → w.VariantsGuarded_m637)
     (hviews : ∀ (j : Nat) (x : String) (w : Value),
       (Ω.update i root').bindings[j]? = some (.named x, w) → ∀ a ∈ w.toBC.lifetimes, a ∉ H)
     (hγfr : ∀ a ∈ H, a ∉ Γ₀.frozen) (hres : Env.FoldedSubjectsAvoid_m59D D Γ₀ H Ω i Q) :
@@ -1741,7 +1902,7 @@ theorem Env.PromiseLandedInv.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i :
     · exact Value.PromiseLanded.of_lite_m20 hrS hexp (.inl hF)
     by_cases hA : r.InArlArbContent (S ++ .deref :: X)
     · exact Value.PromiseLanded.of_lite_m20 hrS hexp (.inr hA)
-    rcases hlr.trichotomy_m20 with hl | hI | ⟨Q₁, e, R, T₁, n₁, hd₁, τs₁, υs₁, ηs₁, ζ₁, φ₁, hP,
+    rcases (hlr.trichotomy_m20 (hvg _ _ _ hb)) with hl | hI | ⟨Q₁, e, R, T₁, n₁, hd₁, τs₁, υs₁, ηs₁, ζ₁, φ₁, hP,
         hrQ₁⟩
     · exact Value.PromiseLanded.of_lite_m20 hrS hexp hl
     · exact absurd hγ (hinit j x' r hb a hI)
@@ -1751,7 +1912,7 @@ theorem Env.PromiseLandedInv.cutHide_m20 {Γ₀ Γ' : BC.LftCtx} {Ω : Env} {i :
       (τs₁ : List BC.Ty) (υs₁ : List Value) (ηs₁ : List Lifetime) (ζ₁ : Option Lifetime) (φ₁ : Bool),
       S = Q₁ ++ e :: R → Read r Q₁ (.adt T₁ n₁ false hd₁ τs₁ υs₁ ηs₁ ζ₁ φ₁) → G) → G := by
     intro G hnb hfold
-    rcases Value.ExposedMB.trichotomy_m20 hrS hexp with ⟨hI, hV⟩ | ⟨Q₁, e, R, T₁, n₁, hd₁, τs₁,
+    rcases Value.ExposedMB.trichotomy_m20 hrS hexp (hvg _ _ _ hb) with ⟨hI, hV⟩ | ⟨Q₁, e, R, T₁, n₁, hd₁, τs₁,
         υs₁, ηs₁, ζ₁, φ₁, hP, hrQ₁⟩
     · rcases hnb with hα | ⟨c, rfl, hcγ⟩
       · exact (hinit j x' r hb α₀ hI hα).elim

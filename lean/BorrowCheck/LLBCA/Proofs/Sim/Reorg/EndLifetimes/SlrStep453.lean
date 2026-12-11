@@ -441,7 +441,8 @@ theorem EnvWrite.insertSlr_back_m453B {E E' : Env} {π : Path} {ℓn ℓ : LoanI
           | bot hv | var hv | derefBox hv | pinnedMutBorrow hv | cyclicMutBorrow hv
           | deadMutBorrow hv | deadShrBorrow hv
           | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | activatedResBorrow hv | resLoan hv
-          | activatedResLoan hv | cyclicResLoan hv | ifThenElse hv | fieldTuple hv | fieldAdt hv =>
+          | activatedResLoan hv | cyclicResLoan hv | ifThenElse hv | fieldTuple hv | fieldAdt hv
+          | fieldVariants hv =>
               simp_all
 
 /-- Below SLR-DEMOTE's written node (strictly below the settled loan), no position is inside a

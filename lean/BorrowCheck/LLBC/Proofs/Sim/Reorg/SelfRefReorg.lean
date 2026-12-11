@@ -86,6 +86,9 @@ def Value.layoutSubst (ρ g : Lifetime → Lifetime) : Value → Value
   | .adt T n cons αs? τs vs ηs ζ φ =>
       .adt T n cons (αs?.map fun (αs, θ₀) => (αs, fixBC ρ g θ₀)) (layoutArgs ρ g cons αs? τs)
         (vs.map (Value.layoutSubst ρ g)) ηs ζ φ
+  | .variants T n τs vs V =>
+      .variants T n (τs.map (BC.Ty.substLifetimes g)) (vs.map (Value.layoutSubst ρ g))
+        (V.map (Option.map (List.map (fixBC ρ g))))
   | .bot none τ => .bot none (τ.substLifetimes g)
   | .bot (some v) τ => .bot (some (v.layoutSubst ρ g)) (τ.substLifetimes g)
   | .fnPtr f τs τ_fn τ_fn_0 =>
@@ -268,6 +271,23 @@ theorem Value.rename_eq_layoutSubst {ρ g : Lifetime → Lifetime} (hg : ∀ x, 
           simp only [Value.rename, Value.substLifetimes, Value.layoutSubst, layoutArgs, hvs,
             fixBC_map_substLifetimes hg, Option.map_map, Function.comp_def,
             fixBC_substLifetimes hg]
+  | variants T n τs vs V =>
+      have hvs : vs.map (Value.rename ρ) =
+          (vs.map (Value.substLifetimes ρ)).map (Value.layoutSubst ρ g) := by
+        rw [List.map_map]
+        apply List.map_congr_left
+        intro u hu
+        exact Value.rename_eq_layoutSubst hg u
+      have hτs : (τs.map (BC.Ty.substLifetimes ρ)).map (BC.Ty.substLifetimes g) = τs := by
+        simp only [List.map_map, Function.comp_def, substLifetimes_left_inv hg, List.map_id']
+      simp only [Value.rename, Value.substLifetimes, Value.layoutSubst, hτs, hvs,
+        Value.variants.injEq, true_and, List.map_map]
+      apply List.map_congr_left
+      intro o _
+      cases o with
+      | none => rfl
+      | some υs =>
+          simp only [Function.comp_apply, Option.map_some, fixBC_map_substLifetimes hg]
 termination_by sizeOf v
 
 theorem Env.rename_eq_layoutSubst {ρ g : Lifetime → Lifetime} (hg : ∀ x, g (ρ x) = x)
@@ -320,6 +340,10 @@ theorem Value.childAt_layoutSubst (ρ g : Lifetime → Lifetime) (v : Value) (e 
       | var | deref | bot | cycle | loan | ifThenElse => simp [Value.layoutSubst, Value.childAt]
       | field i => simp [Value.layoutSubst, Value.childAt, List.getElem?_map]
   | adt T n cons αs ts vs =>
+      cases e with
+      | var | deref | bot | cycle | loan | ifThenElse => simp [Value.layoutSubst, Value.childAt]
+      | field i => simp [Value.layoutSubst, Value.childAt, List.getElem?_map]
+  | variants T n ts vs V =>
       cases e with
       | var | deref | bot | cycle | loan | ifThenElse => simp [Value.layoutSubst, Value.childAt]
       | field i => simp [Value.layoutSubst, Value.childAt, List.getElem?_map]
@@ -418,7 +442,7 @@ theorem Value.layoutSubst_eq_mutLoan {ρ g : Lifetime → Lifetime} {v : Value}
   | lit | var | tuple | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
   | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr
-  | ifThenElse =>
+  | ifThenElse | variants =>
       simp [Value.layoutSubst] at h
 
 theorem Value.layoutSubst_eq_cyclicMutLoan {ρ g : Lifetime → Lifetime} {v : Value}
@@ -447,7 +471,7 @@ theorem Value.layoutSubst_eq_cyclicMutLoan {ρ g : Lifetime → Lifetime} {v : V
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
   | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr
-  | ifThenElse =>
+  | ifThenElse | variants =>
       simp [Value.layoutSubst] at h
 
 theorem Value.layoutSubst_eq_resBorrow {ρ g : Lifetime → Lifetime} {v : Value}
@@ -476,7 +500,7 @@ theorem Value.layoutSubst_eq_resBorrow {ρ g : Lifetime → Lifetime} {v : Value
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | activatedResBorrow
   | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr
-  | ifThenElse =>
+  | ifThenElse | variants =>
       simp [Value.layoutSubst] at h
 
 theorem Value.layoutSubst_eq_cyclicResBorrow {ρ g : Lifetime → Lifetime} {v : Value}
@@ -505,7 +529,7 @@ theorem Value.layoutSubst_eq_cyclicResBorrow {ρ g : Lifetime → Lifetime} {v :
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow
   | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr
-  | ifThenElse =>
+  | ifThenElse | variants =>
       simp [Value.layoutSubst] at h
 
 theorem Value.layoutSubst_eq_mutBorrow {ρ g : Lifetime → Lifetime} {v : Value}
@@ -533,7 +557,7 @@ theorem Value.layoutSubst_eq_mutBorrow {ρ g : Lifetime → Lifetime} {v : Value
   | lit | var | tuple | mutLoan | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
   | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr
-  | ifThenElse =>
+  | ifThenElse | variants =>
       simp [Value.layoutSubst] at h
 
 theorem Value.layoutSubst_eq_cyclicMutBorrow {ρ g : Lifetime → Lifetime} {v : Value}
@@ -561,7 +585,7 @@ theorem Value.layoutSubst_eq_cyclicMutBorrow {ρ g : Lifetime → Lifetime} {v :
       | some => simp [Value.layoutSubst] at h
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | pinnedMutBorrow | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-  | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
+  | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse | variants =>
       simp [Value.layoutSubst] at h
 
 theorem Value.layoutSubst_eq_resLoan {ρ g : Lifetime → Lifetime} {v : Value}
@@ -591,7 +615,7 @@ theorem Value.layoutSubst_eq_resLoan {ρ g : Lifetime → Lifetime} {v : Value}
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt
-  | fnPtr | ifThenElse =>
+  | fnPtr | ifThenElse | variants =>
       simp [Value.layoutSubst] at h
 
 theorem Value.layoutSubst_eq_cyclicResLoan {ρ g : Lifetime → Lifetime} {v : Value}
@@ -620,7 +644,7 @@ theorem Value.layoutSubst_eq_cyclicResLoan {ρ g : Lifetime → Lifetime} {v : V
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | box | adt | fnPtr
-  | ifThenElse =>
+  | ifThenElse | variants =>
       simp [Value.layoutSubst] at h
 
 theorem Value.loanId_layoutSubst (ρ g : Lifetime → Lifetime) (v : Value) :
@@ -641,7 +665,7 @@ theorem Value.loanId_layoutSubst (ρ g : Lifetime → Lifetime) (v : Value) :
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box
-  | adt | fnPtr | ifThenElse =>
+  | adt | fnPtr | ifThenElse | variants =>
       simp [Value.layoutSubst, Value.loanId]
 
 theorem Value.mutBorrowId_layoutSubst (ρ g : Lifetime → Lifetime) (v : Value) :
@@ -662,7 +686,7 @@ theorem Value.mutBorrowId_layoutSubst (ρ g : Lifetime → Lifetime) (v : Value)
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box
-  | adt | fnPtr | ifThenElse =>
+  | adt | fnPtr | ifThenElse | variants =>
       simp [Value.layoutSubst, Value.mutBorrowId]
 
 /-- The layout annotations only rename lifetimes, which the shape of the BC view ignores. -/
@@ -768,6 +792,9 @@ theorem Value.shape_toBC_layoutSubst (ρ g : Lifetime → Lifetime) (v : Value) 
       | some v =>
           simp only [Value.layoutSubst, Value.toBC, BC.Ty.shape,
             BC.Ty.shape_renameLifetimes]
+  | variants T n τs vs V =>
+      simp only [Value.layoutSubst, Value.toBC, BC.Ty.shape, List.map_map, Function.comp_def,
+        BC.Ty.shape_renameLifetimes]
 termination_by sizeOf v
 
 /-- Two weakly well-formed values whose BC views have the same shape have compatible
@@ -868,6 +895,106 @@ private theorem adt_fields_fixBC {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.WellFo
   obtain ⟨hk₁, hc⟩ := fieldTypes_fixBC hD ρ g hd (αs := αs) hlenτ hargs k hk₀
   simpa only [List.getElem_map, CompatType] using
     BC.Compat.trans (CompatType.layoutSubst h₀ h₁ (hfields k hkv hk₀)) hc
+
+/-- Round m638B: the field types of a constructor at the empty lifetime arguments commute with a
+    lifetime renaming of the type arguments. -/
+private theorem fieldTypes_empty_substLifetimes {T_d : BC.TypeDecl} (m : Nat) (τs : List BC.Ty)
+    (g : Lifetime → Lifetime) :
+    T_d.fieldTypes m T_d.emptyLftArgs (τs.map (BC.Ty.substLifetimes g)) =
+      (T_d.fieldTypes m T_d.emptyLftArgs τs).map (BC.Ty.substLifetimes g) := by
+  have h := BC.TypeDecl.fieldTypes_substLifetimes (T_d := T_d) (n := m) (αs := T_d.emptyLftArgs)
+    (τs := τs) (σ := g) rfl
+  simpa only [BC.TypeDecl.emptyLftArgs, List.map_replicate, Option.map_none] using h
+
+/-- Round m638B: **the BC header of a set of variants** (its actual constructor `n` read at its
+    declared field types, `Value.WeakWellFormed`) under `Value.layoutSubst`: the type arguments
+    renamed by `g`, the other variants by `fixBC ρ g`. -/
+private theorem variants_header_layoutSubst {D : BC.DeclCtx} {δ : BC.TyVarCtx}
+    (hD : D.WellFormed) (ρ g : Lifetime → Lifetime) {T : String} {τs : List BC.Ty}
+    {V : List (Option (List BC.Ty))} {T_d : BC.TypeDecl} {n : Nat} (hd : D.HasTypeDecl T T_d)
+    (hnc : n < T_d.constructors.length)
+    (hw : (BC.Ty.variants T τs (V.set n (some (T_d.fieldTypes n T_d.emptyLftArgs τs)))).WellFormed
+      D δ) :
+    (BC.Ty.variants T (τs.map (BC.Ty.substLifetimes g))
+      ((V.map (Option.map (List.map (fixBC ρ g)))).set n
+        (some (T_d.fieldTypes n T_d.emptyLftArgs (τs.map (BC.Ty.substLifetimes g)))))).WellFormed
+      D δ := by
+  cases hw with
+  | variants hv hτs hd' hτlen hVlen hσ hflen hcomp hυs =>
+      injection hv with hT hτ hV
+      subst hT hτ hV hσ
+      obtain rfl := hd.unique hd'
+      have hn : n < V.length := by
+        rw [List.length_set] at hVlen
+        omega
+      have hlk : ∀ m υs', BC.Variants.lookup ((V.map (Option.map (List.map (fixBC ρ g)))).set n
+          (some (T_d.fieldTypes n T_d.emptyLftArgs (τs.map (BC.Ty.substLifetimes g))))) m =
+            some υs' →
+          (m = n ∧ υs' = (T_d.fieldTypes n T_d.emptyLftArgs τs).map (BC.Ty.substLifetimes g)) ∨
+          (∃ υs, BC.Variants.lookup (V.set n (some (T_d.fieldTypes n T_d.emptyLftArgs τs))) m =
+            some υs ∧ υs' = υs.map (fixBC ρ g)) := by
+        intro m υs' h
+        by_cases hmn : m = n
+        · subst hmn
+          rw [BC.Variants.lookup_set_self (by simpa using hn), fieldTypes_empty_substLifetimes]
+            at h
+          exact .inl ⟨rfl, (Option.some.inj h).symm⟩
+        · rw [BC.Variants.lookup_set_ne hmn, BC.Variants.lookup_map_optMap] at h
+          obtain ⟨υs, hυl, rfl⟩ := Option.map_eq_some_iff.mp h
+          exact .inr ⟨υs, by rw [BC.Variants.lookup_set_ne hmn]; exact hυl, rfl⟩
+      refine .variants rfl (fun j hj => ?_) hd (by simpa using hτlen) (by simpa using hVlen) rfl
+        (fun m υs' h => ?_) (fun m υs' h k hk hk' => ?_) (fun m υs' h k hk => ?_)
+      · simpa only [List.getElem_map] using
+          BC.Ty.WellFormed.renameLifetimes g (hτs j (by simpa using hj))
+      · rcases hlk m υs' h with ⟨rfl, rfl⟩ | ⟨υs, hυl, rfl⟩
+        · rw [List.length_map]
+          exact hflen m _ (BC.Variants.lookup_set_self hn)
+        · rw [List.length_map]
+          exact hflen m υs hυl
+      · rcases hlk m υs' h with ⟨rfl, rfl⟩ | ⟨υs, hυl, rfl⟩
+        · have hkf : k < (T_d.fieldTypes m T_d.emptyLftArgs (τs.map (BC.Ty.substLifetimes g))).length := by
+            simpa only [fieldTypes_empty_substLifetimes, List.length_map] using hk
+          have he : ((T_d.fieldTypes m T_d.emptyLftArgs τs).map (BC.Ty.substLifetimes g))[k] =
+              (T_d.fieldTypes m T_d.emptyLftArgs (τs.map (BC.Ty.substLifetimes g)))[k] := by
+            simp only [fieldTypes_empty_substLifetimes]
+          rw [he, BC.TypeDecl.getElem_fieldTypes hkf hk']
+          exact BC.Compat.reflOld rfl
+        · have hk₀ : k < υs.length := by simpa using hk
+          have hkf₀ : k < (T_d.fieldTypes m T_d.emptyLftArgs τs).length := by
+            simpa [BC.TypeDecl.fieldTypes, BC.Constructor.types] using hk'
+          have hkf : k < (T_d.fieldTypes m T_d.emptyLftArgs (τs.map (BC.Ty.substLifetimes g))).length := by
+            simpa only [fieldTypes_empty_substLifetimes, List.length_map] using hkf₀
+          have hsub : BC.Ty.subst (T_d.substParams T_d.emptyLftArgs (τs.map (BC.Ty.substLifetimes g)))
+              (T_d.ctor m).fields[k] =
+              (BC.Ty.subst (T_d.substParams T_d.emptyLftArgs τs) (T_d.ctor m).fields[k]).substLifetimes g := by
+            rw [← BC.TypeDecl.getElem_fieldTypes hkf hk', ← BC.TypeDecl.getElem_fieldTypes hkf₀ hk']
+            simp only [fieldTypes_empty_substLifetimes, List.getElem_map]
+          have hυw := hυs m υs hυl k hk₀
+          rw [hsub, List.getElem_map]
+          exact (BC.Compat.renameLifetimes g (hcomp m υs hυl k hk₀ hk')).trans
+            ((hυw.compat_substLifetimes g).symm.trans (compat_fixBC hD ρ g hυw))
+      · rcases hlk m υs' h with ⟨rfl, rfl⟩ | ⟨υs, hυl, rfl⟩
+        · have hk₀ : k < (T_d.fieldTypes m T_d.emptyLftArgs τs).length := by simpa using hk
+          simpa only [List.getElem_map] using BC.Ty.WellFormed.renameLifetimes g
+            (hυs m _ (BC.Variants.lookup_set_self hn) k hk₀)
+        · have hk₀ : k < υs.length := by simpa using hk
+          simpa only [List.getElem_map] using fixBC_wellFormed hD ρ g (hυs m υs hυl k hk₀)
+  | lit hv => cases hv
+  | var hv => cases hv
+  | tuple hv => cases hv
+  | adt hv => cases hv
+  | cons hv => cases hv
+  | box hv => cases hv
+  | mutBorrow hv => cases hv
+  | shrBorrow hv => cases hv
+  | mutLoan hv => cases hv
+  | shrLoan hv => cases hv
+  | resBorrow hv => cases hv
+  | resLoan hv => cases hv
+  | bot hv => cases hv
+  | symbolic hv => cases hv
+  | ifThenElse hv => cases hv
+  | fnPtr hv => cases hv
 
 mutual
 
@@ -1020,6 +1147,24 @@ theorem Value.WeakWellFormed.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx}
           have hv' := Value.WeakWellFormed.layoutSubst hD ρ g hw.2.1
           exact ⟨CompatType.layoutSubst_subst hD hw.2.1 hv' hw.1, hv',
             BC.Ty.WellFormed.renameLifetimes g hw.2.2⟩
+  | variants T n τs vs V =>
+      simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
+      obtain ⟨hnone, ⟨Td, hd, hn, hVwf, hf⟩, hvs⟩ := hw
+      have hvs' := Values.WeakWellFormed.layoutSubst hD ρ g hvs
+      refine ⟨by rw [BC.Variants.lookup_map_optMap, hnone]; rfl,
+        ⟨Td, hd, hn, variants_header_layoutSubst hD ρ g hd hn hVwf, ?_⟩, hvs'⟩
+      intro τf he
+      rw [fieldTypes_empty_substLifetimes] at he
+      subst τf
+      obtain ⟨hlen, hfields⟩ := hf _ rfl
+      refine ⟨by simpa using hlen, ?_⟩
+      intro k hk hk'
+      have hkv : k < vs.length := by simpa using hk
+      have h₀ : vs[k].WeakWellFormed D Δ := Values.WeakWellFormed.get hvs (List.getElem?_eq_getElem hkv)
+      have h₁ : (vs[k].layoutSubst ρ g).WeakWellFormed D Δ :=
+        Values.WeakWellFormed.get hvs' (by rw [List.getElem?_map, List.getElem?_eq_getElem hkv]; rfl)
+      simpa only [List.getElem_map] using
+        CompatType.layoutSubst_subst hD h₀ h₁ (hfields k hkv (by simpa using hk'))
   | adt T n cons αs? τs vs ηs ζ φ =>
       simp only [Value.layoutSubst, Value.WeakWellFormed] at hw ⊢
       obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hcons₃, hf⟩, hvs, hargs⟩ := hw
@@ -1439,6 +1584,26 @@ theorem ToLLBC.layoutSubst {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLB
           have hjt : j < ts.length := by simpa only [List.length_map] using hj
           simpa only [List.getElem_map] using
             compat_layout_fix hD ρ g (hargs _ (List.getElem_mem hjt)) (hts j hjt)
+  | @variants v w T n ts ts_l vs ws V hv hlent hlenv hts hvs hw ih =>
+      subst hv; subst hw
+      intro hwv
+      simp only [Value.WeakWellFormed] at hwv
+      obtain ⟨-, ⟨Td, -, -, hVwf, -⟩, hvsw⟩ := hwv
+      have hargs := (BC.Ty.WellFormed.variants_inv hVwf).1
+      have hlen' : (vs.map (Value.layoutSubst ρ g)).length = ws.length := by
+        simpa only [List.length_map] using hlenv
+      have hfields : ∀ k (hk : k < (vs.map (Value.layoutSubst ρ g)).length),
+          ToLLBC D Δ (vs.map (Value.layoutSubst ρ g))[k] ws[k] := by
+        intro k hk
+        have hkv : k < vs.length := by simpa only [List.length_map] using hk
+        simpa only [List.getElem_map] using
+          ih k hkv (Values.WeakWellFormed.get hvsw (List.getElem?_eq_getElem hkv))
+      simp only [Value.layoutSubst]
+      refine .variants rfl (by simpa only [List.length_map] using hlent) hlen' ?_ hfields rfl
+      intro j hj
+      have hjt : j < ts.length := by simpa only [List.length_map] using hj
+      simpa only [List.getElem_map] using
+        (layout_lifetime_compat hD g (hargs _ (List.getElem_mem hjt))).symm.trans (hts j hjt)
   | botNone hv hc hw =>
       subst hv; subst hw
       intro hwv
@@ -2103,6 +2268,24 @@ theorem Value.rename_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {ρ₁ ρ₂ : Lifet
                     subst hx
                     simp [Value.lifetimes, headerLifetimes, hα]
           simp only [Value.rename, hαs, hτs, hηs, hζ, hvs']
+  | variants T n τs vs V =>
+      simp only [Value.WeakWellFormed] at hw
+      obtain ⟨-, -, hws⟩ := hw
+      have hvs' : vs.map (Value.rename ρ₁) = vs.map (Value.rename ρ₂) :=
+        hvs vs (fun u hu => by simp_wf; have := List.sizeOf_lt_of_mem hu; omega) hws
+          (fun x hx => h x (by simp [Value.lifetimes, hx]))
+      simp only [Value.rename, hvs', Value.variants.injEq, true_and]
+      apply List.map_congr_left
+      intro o ho
+      cases o with
+      | none => rfl
+      | some υs =>
+          simp only [Option.some.injEq]
+          apply List.map_congr_left
+          intro υ hυ
+          exact renameBC_congr υ fun x hx => h x (by
+            simp only [Value.lifetimes, Finset.mem_union]
+            exact .inl (BC.Ty.mem_lifetimes_variants.mpr ⟨υs, ho, υ, hυ, hx⟩))
 termination_by sizeOf v
 
 theorem Env.rename_congr {D : BC.DeclCtx} {Δ : TyVarCtx} {ρ₁ ρ₂ : Lifetime → Lifetime}

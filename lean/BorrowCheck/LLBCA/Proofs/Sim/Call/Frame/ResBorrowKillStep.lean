@@ -27,7 +27,7 @@ namespace BorrowCheck.BC
 private theorem value_sizeOf_pos_rbk (v : Ty) : 0 < sizeOf v := by
   cases v with
   | lit | var | mutBorrow | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | box | tuple
-    | adt | cons | bot | fnPtr | symbolic | ifThenElse =>
+    | adt | cons | variants | bot | fnPtr | symbolic | ifThenElse =>
         simp
         omega
 

@@ -168,7 +168,7 @@ theorem return_bottom_lookup_namespace
   cases τ_raw with
   | bot τ' => exact ⟨τ', hraw⟩
   | lit | var | symbolic | ifThenElse | tuple | mutBorrow | shrBorrow
-  | mutLoan | shrLoan | resBorrow | resLoan | box | adt | cons | fnPtr =>
+  | mutLoan | shrLoan | resBorrow | resLoan | box | adt | cons | fnPtr | variants =>
       simp only [BC.Ty.substSymbolicIds, BC.Ty.isBot, Bool.false_eq_true] at hb
 
 /-- The bindings of the BC image of a simulated environment with held values are well

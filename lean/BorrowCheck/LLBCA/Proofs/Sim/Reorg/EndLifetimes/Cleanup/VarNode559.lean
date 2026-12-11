@@ -128,6 +128,7 @@ theorem Ty.GPath_m256A.adt_inv_m559B {D : DeclCtx} {ok : Option Lifetime → Pro
   | resBorrow => cases hσ
   | ite0 => cases hσ
   | ite1 => cases hσ
+  | variants => cases hσ
 
 /-! ### The relation between two instantiations of a declared skeleton -/
 

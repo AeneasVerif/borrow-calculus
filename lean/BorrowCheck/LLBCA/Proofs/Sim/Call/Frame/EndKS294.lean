@@ -216,6 +216,7 @@ theorem Env.SimKitKS.stepM_m294A {Γ : BC.LftCtx} {Ω Ω₁ : Env}
 theorem Env.ksSource_of_write_m294A {Γ : BC.LftCtx} {E E' : Env} {π : Path} {old new : Value}
     (hr : EnvRead E π old) (hw : EnvWrite E π new E')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Γ E) Α new.toBC old.toBC)
+    (hvw : Env.VariantsWf D Δ E ∨ new.toBC = old.toBC)
     (hh : E'.hidden = E.hidden) (ha : E'.anchors = E.anchors)
     (hin : ∀ (S : PathElems) (ℓ : LoanId) (α₀ a : Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
       EnvRead E' (π ++ S) (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w) → E'.OutsideCurFrame (π ++ S) →
@@ -264,8 +265,10 @@ theorem Env.ksSource_of_write_m294A {Γ : BC.LftCtx} {E E' : Env} {π : Path} {o
           simp only [Value.childAt, Option.some.injEq] at hce
           subst hce
           exact hcs
-        have hle : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Γ E) Α w.toBC w₀.toBC :=
-          hw₀.subtype_back_le hread₀ hsub
+        have hle : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Γ E) Α w.toBC w₀.toBC := by
+          rcases hvw with hvw | heq
+          · exact hw₀.subtype_back_le hread₀ hsub ((hvw _ _ hy).child (e := .deref) rfl)
+          · exact fun _ => .reflOld (Write.toBC_congr hw₀ hread₀ heq)
         refine ⟨q, w₀, hy, fun b h₀ => ?_, hifh, hout₀, hnv₀⟩
         unfold HasType at h₀ ⊢
         exact ((hle ∅).mono (BC.Ctx.Le.kill_self _ _)).trans h₀
@@ -406,7 +409,8 @@ theorem Env.PostWalkStepW.ksSource_m294A {Γ : BC.LftCtx} {Tr : Nat → Lifetime
   have hwE : EnvWrite Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs vs' ηs ζ φ) (Ω.update i out) :=
     .base hl hwK rfl
   refine Env.ksSource_of_write_m294A hrE hwE
-    (fun _ => by rw [Value.toBC_fold_content _ vs]; exact BC.Subtype.refl' _) hh ha
+    (fun _ => by rw [Value.toBC_fold_content _ vs]; exact BC.Subtype.refl' _)
+    (.inr (by rw [Value.toBC_fold_content _ vs])) hh ha
     fun S ℓ α₀ a τ_p_0 τ_p w hx hout _ hmem =>
       Env.ksSourceBelow_anchor_m294A hrE hwE hrw.mbCorr hrw.visBack_m183A hh ha
         (fun hi S₁ P₂ ℓ₁ α₁ a₁ τ₁ τ₂ w₁ w₂ hP hr₁ _ hmem₁ => False.elim ?_) S ℓ α₀ a τ_p_0 τ_p w hx
@@ -432,7 +436,8 @@ theorem Env.PostWalkStepDRG.ksSource_m294A {Γ : BC.LftCtx} {Tr : Nat → Lifeti
   have hwE : EnvWrite Ω ⟨i, Q⟩ (.adt T n false hd τs vs' ηs ζ φ) (Ω.update i out) :=
     .base hl hwK rfl
   exact Env.ksSource_of_write_m294A hrE hwE
-    (fun _ => by rw [Value.toBC_fold_content _ vs]; exact BC.Subtype.refl' _) hh ha
+    (fun _ => by rw [Value.toBC_fold_content _ vs]; exact BC.Subtype.refl' _)
+    (.inr (by rw [Value.toBC_fold_content _ vs])) hh ha
     fun S ℓ α₀ a τ_p_0 τ_p w hx hout _ hmem =>
       Env.ksSourceBelow_anchor_m294A hrE hwE hmc hvb hh ha
         (fun hi S₁ P₂ ℓ₁ α₁ a₁ τ₁ τ₂ w₁ w₂ hP hr₁ hr₂ hmem₁ b h₀ =>
@@ -454,7 +459,8 @@ theorem Env.PostWalkStepAL_m140D.ksSource_m294A {Γ : BC.LftCtx} {Tr : Nat → L
   have hwE : EnvWrite Ω ⟨i, Q⟩ (.adt T n false (some (αs, θ₀)) τs (vs.set k f') ηs ζ φ)
       (Ω.update i out) := .base hl hwK rfl
   refine Env.ksSource_of_write_m294A hrE hwE
-    (fun _ => by rw [Value.toBC_fold_content _ vs]; exact BC.Subtype.refl' _) hh ha
+    (fun _ => by rw [Value.toBC_fold_content _ vs]; exact BC.Subtype.refl' _)
+    (.inr (by rw [Value.toBC_fold_content _ vs])) hh ha
     fun S ℓ α₀ a τ_p_0 τ_p w hx hout hnvis hmem =>
       Env.ksSourceBelow_insert_m294A hk hrE hwE hrN hwP
         (Value.arlLift_read_m163B Ls α' β' τ_p' τ_c' X N)
@@ -482,7 +488,7 @@ theorem Env.PostWalkStepAWc_m419I.ksSource_m332A {Γ : BC.LftCtx} {Ω Ω' : Env}
   obtain ⟨i, x, root, out, hget, hi, hto, rfl⟩ := hs.rootData
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   refine Env.ksSource_of_write_m294A (π := ⟨i, []⟩) (.base hl (.base rfl rfl))
-    (.base hl (.base rfl rfl) rfl) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) hh ha
+    (.base hl (.base rfl rfl) rfl) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) (.inr hto) hh ha
     fun S ℓ α₀ a τ_p_0 τ_p w _ hout _ _ => absurd hout ?_
   unfold Env.OutsideCurFrame
   rw [Env.curFrame_bindings_length_update]
@@ -496,7 +502,7 @@ theorem Env.PostWalkStepRD_m385I.ksSource_m391A {Γ : BC.LftCtx} {Tr : Nat → L
   obtain ⟨i, x, root, out, hget, hi, hto, rfl⟩ := hs.rootData
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   refine Env.ksSource_of_write_m294A (π := ⟨i, []⟩) (.base hl (.base rfl rfl))
-    (.base hl (.base rfl rfl) rfl) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) hh ha
+    (.base hl (.base rfl rfl) rfl) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) (.inr hto) hh ha
     fun S ℓ α₀ a τ_p_0 τ_p w _ hout _ _ => absurd hout ?_
   unfold Env.OutsideCurFrame
   rw [Env.curFrame_bindings_length_update]
@@ -510,7 +516,7 @@ theorem Env.PostWalkStepFF_m605B.ksSource_m605B {Γ : BC.LftCtx} {Ω Ω' : Env}
   obtain ⟨i, x, root, out, hget, hi, hto, rfl⟩ := hs.rootData
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   refine Env.ksSource_of_write_m294A (π := ⟨i, []⟩) (.base hl (.base rfl rfl))
-    (.base hl (.base rfl rfl) rfl) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) hh ha
+    (.base hl (.base rfl rfl) rfl) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) (.inr hto) hh ha
     fun S ℓ α₀ a τ_p_0 τ_p w _ hout _ _ => absurd hout ?_
   unfold Env.OutsideCurFrame
   rw [Env.curFrame_bindings_length_update]
@@ -524,7 +530,7 @@ theorem Env.PostWalkStepRC_m620A.ksSource_m620A {Γ : BC.LftCtx} {Ω Ω' : Env}
   obtain ⟨i, x, root, out, hget, hi, hto, rfl⟩ := hs.rootData
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
   refine Env.ksSource_of_write_m294A (π := ⟨i, []⟩) (.base hl (.base rfl rfl))
-    (.base hl (.base rfl rfl) rfl) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) hh ha
+    (.base hl (.base rfl rfl) rfl) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) (.inr hto) hh ha
     fun S ℓ α₀ a τ_p_0 τ_p w _ hout _ _ => absurd hout ?_
   unfold Env.OutsideCurFrame
   rw [Env.curFrame_bindings_length_update]

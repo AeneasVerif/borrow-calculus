@@ -39,7 +39,7 @@ theorem W3APS.step {D : BC.DeclCtx} {Δ : TyVarCtx} {K : BC.LftCtx} {Α : BC.Lft
       rcases Value.forgetBlocked_cases' hc hfc with ⟨name, rfl⟩ |
           ⟨T, n, cons, αs, τs, υs, ηs, z, φ, rfl⟩ |
           ⟨ℓ, α₀, β_c, τ_p_0, τ_p, τ_c, rfl, rfl⟩ |
-          ⟨ℓ, Α_c, β, τ_p_0, τ_p, τ_c_0, τ_c, rfl, rfl⟩
+          ⟨ℓ, Α_c, β, τ_p_0, τ_p, τ_c_0, τ_c, rfl, rfl⟩ | ⟨T, n, τs, vs, V, rfl, hle⟩
       · cases e with
         | deref | loan | bot | cycle | field | ifThenElse => simp [Value.childAt] at hc
         | var => ?_
@@ -58,6 +58,7 @@ theorem W3APS.step {D : BC.DeclCtx} {Δ : TyVarCtx} {K : BC.LftCtx} {Α : BC.Lft
         exact ⟨_, _, h⟩
       · exact ⟨∅, true, hf.pinnedMutBorrow_content⟩
       · exact ⟨∅, true, hf.cyclicMutBorrow_content⟩
+      · exact absurd hwf.variants_lt_length_ksb (by omega)
 
 /-- Descent along any path avoiding type-variable payloads. -/
 theorem W3APS.descend {D : BC.DeclCtx} {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.WellFormed) :

@@ -393,7 +393,7 @@ theorem Env.KillStepsCarry.of_deadWrapT_m325B {L Φ : Nat → Finset Lifetime} {
     (hcross : ∀ k', Env.outOffset (k' + 1) Ω ≤ p →
       Value.DWCrossK_m133A D Δ (fun α₀ _ => α₀ ∈ L k' ∧ α₀ ∉ Φ k') (Env.hctx Ξ.thaw Ω) root R d) :
     Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ Ω' :=
-  Env.KillStepsCarry.one_write (π := ⟨p, []⟩) (.base hl (.base rfl rfl))
+  Env.KillStepsCarry.one_write (hvw := .inr hto) (π := ⟨p, []⟩) (.base hl (.base rfl rfl))
     (.base hl (.base rfl rfl) hE) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) hK
     fun k' F hF hk' π' hp _ => by
       obtain ⟨hl', hw'⟩ := EnvWrite.deadWrap_iterate_m51A hl hrn hwr hE k' hp
@@ -425,7 +425,7 @@ theorem Env.KillStepsCarryV.of_deadWrapT_m325B {L Φ : Nat → Finset Lifetime} 
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write (π := ⟨p, []⟩) k' (.base hl (.base rfl rfl))
     (.base hl (.base rfl rfl) hE) (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
-    (fun π' hp _ _ => ?_) hk'
+    (.inr hto) (fun π' hp _ _ => ?_) hk'
   obtain ⟨hl', hw'⟩ := EnvWrite.deadWrap_iterate_m51A hl hrn hwr hE k' hp
   by_cases hlt : π'.pos < (Env.outFrames^[k'] Ω).curFrame.bindings.length
   · exact Env.CallerKillStepsVBelow.of_lt_curFrame

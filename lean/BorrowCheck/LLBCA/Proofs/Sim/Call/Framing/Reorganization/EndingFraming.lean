@@ -107,6 +107,10 @@ theorem ending_payloads_frozen {D : BC.DeclCtx} {Γ Ξ : BC.LftCtx} {v v' : Valu
       subst_vars
       simp only [varPayloads] at hf ⊢
       exact payloads_frozen_flatMap hlv ih hf
+  | variants hs ht hlv hv hbc ih =>
+      subst_vars
+      simp only [varPayloads] at hf ⊢
+      exact payloads_frozen_flatMap hlv ih hf
   | botNone hs ht hc =>
       subst_vars
       simp only [varPayloads, List.not_mem_nil, false_implies, forall_const]

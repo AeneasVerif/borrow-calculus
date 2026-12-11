@@ -109,7 +109,8 @@ theorem Env.SimInvariant.outerRevealed_endLifetimes {Δ : TyVarCtx} {Γ : BC.Lft
       exact hle.lftLe hv.1
     obtain ⟨hb, hFb, hCb, hhb⟩ := ShrEnvEnd.outerRevealedCoveredAt hgroup
       (Env.endHardShrBorrows_shr (fun _ h => .dead rfl h) Ω) hF hC (fun _ => Iff.rfl)
-      ((h0.killSet hgroup hhw.not_live).at hcc) hsb (hfl := hfl)
+      ((h0.killSet hgroup hhw.not_live).at hcc)
+      hwf.toWellFormed.variantsWf hsb (hfl := hfl)
     obtain ⟨hs', -, -, hhs⟩ := ReorgEnd.Checked.outerRevealedCoveredAt hgroup hs hFb hCb hhb hb
       (hfl := hfl)
     have hW : Env.hctx (Γ.kill Alpha) s = Ξ := id (ReorgEnd.hctx_eq
@@ -144,7 +145,7 @@ theorem Value.exists_hardInitLfts_of_not_hardHeadLive {Γh : BC.LftCtx} {u : Val
   | cyclicResLoan _ _ _ β₀ => exact ⟨β₀, by simp [Value.hardInitLfts], h⟩
   | cyclicResBorrow _ _ β₀ => exact ⟨β₀, by simp [Value.hardInitLfts], h⟩
   | mutBorrow ℓ α₀ α τ_p_0 τ_p w => exact absurd rfl (hmb ℓ α₀ α τ_p_0 τ_p w)
-  | lit | var | tuple | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | activatedResLoan | activatedResBorrow | box | adt | bot | fnPtr | ifThenElse =>
       exact absurd trivial h

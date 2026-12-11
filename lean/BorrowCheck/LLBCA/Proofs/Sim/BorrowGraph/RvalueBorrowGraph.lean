@@ -67,6 +67,9 @@ theorem PlaceEval.read_at_output {Γ : BC.LftCtx} {Ω : Env}
   | fieldAdt hv hget hP hp ih =>
       subst hv
       exact ih (hr.append (.fieldAdt rfl hget rfl (.base rfl rfl)))
+  | fieldVariants hv hget hP hp ih =>
+      subst hv
+      exact ih (hr.append (.fieldVariants rfl hget rfl (.base rfl rfl)))
 
 theorem Place.read_at_output {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place}
     {k : Capa} {v : Value} {π : Path} (hp : Place Γ Ω p k v π) :

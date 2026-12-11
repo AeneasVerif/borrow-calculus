@@ -82,6 +82,11 @@ theorem Ty.LayoutEquivalent.shiftLft {D : DeclCtx} (hD : D.WellFormed) {v w : Ty
       simp only [Ty.shiftLft]
       exact .adt rfl rfl hd (by simpa using hlen)
         (fun i hi => by simpa only [List.getElem_map] using ih i (by simpa using hi) c)
+  | variants hv hw hlenτ hτ hV hnone hlenυ _ ih =>
+      subst hv; subst hw
+      rw [Ty.shiftLft_variants, Ty.shiftLft_variants]
+      exact .variants_map _ hlenτ (fun i hi => (hτ i hi).shiftLft hD c) hV hnone hlenυ
+        (fun n υs υs' h h' j hj hj' => ih n υs υs' h h' j hj hj' c)
   | cons hv hw hlent ht hlen hs ih =>
       subst hv; subst hw
       simp only [Ty.shiftLft]
@@ -174,7 +179,7 @@ private theorem substDecl_layout_argsRec {D : DeclCtx} {Δ : TyVarCtx} {T_d : Ty
       Ty.LayoutEquivalent D (v.substDecl T_d (αs.map LftVar.ofOpt) ts)
         (v.substDecl T_d (αs.map LftVar.ofOpt) us))
     ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan ?box ?tuple ?adt
-    ?cons ?bot ?fnPtr ?symbolic ?ifThenElse v
+    ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants v
   case lit | symbolic =>
     intros
     simp only [Ty.substDecl]
@@ -259,6 +264,38 @@ private theorem substDecl_layout_argsRec {D : DeclCtx} {Δ : TyVarCtx} {T_d : Ty
     simp only [Ty.WellFormedL] at hw
     simp only [Ty.substDecl]
     exact .bot rfl rfl (ha.compat hD _ hw (by lcv_close))
+  case variants =>
+    intro T τs V _ ihV T_d αs ts us ha hw hc
+    obtain ⟨hτw, -, hVw⟩ := Ty.WellFormedL.variants_iff.mp hw
+    have hcl : (∀ τ ∈ τs, τ.Closed) ∧ ∀ υs, some υs ∈ V → ∀ υ ∈ υs, υ.Closed := by
+      simp only [Ty.Closed, Ty.ClosedIn] at hc
+      exact ⟨fun τ hτ => Tys.LC_iff.mp hc.1 τ hτ,
+        fun υs h υ hυ => Variants.LC_iff.mp hc.2 υs h υ hυ⟩
+    rw [Ty.substDecl_variants, Ty.substDecl_variants]
+    refine .variants rfl rfl (by simp only [List.length_map]) ?_ (by simp only [List.length_map])
+      ?_ ?_ ?_
+    · intro i hi
+      simp only [List.length_map] at hi
+      simpa only [List.getElem_map] using
+        ha.compat hD _ (hτw _ (List.getElem_mem hi)) (hcl.1 _ (List.getElem_mem hi))
+    · intro n
+      simp only [Variants.lookup_map_optMap, Option.map_eq_none_iff]
+    · intro n υs υs' h h'
+      rw [Variants.lookup_map_optMap] at h h'
+      obtain ⟨μs, hμ, rfl⟩ := Option.map_eq_some_iff.mp h
+      rw [hμ] at h'
+      cases h'
+      simp only [List.length_map]
+    · intro n υs υs' h h' k hk hk'
+      rw [Variants.lookup_map_optMap] at h h'
+      obtain ⟨μs, hμ, rfl⟩ := Option.map_eq_some_iff.mp h
+      rw [hμ] at h'
+      cases h'
+      simp only [List.length_map] at hk
+      have hm := Variants.lookup_mem hμ
+      simpa only [List.getElem_map] using
+        ihV μs hm _ (List.getElem_mem hk) T_d αs ts us ha (hVw μs hm _ (List.getElem_mem hk))
+          (hcl.2 μs hm _ (List.getElem_mem hk))
   case ifThenElse =>
     intro s left right ihl ihr T_d αs ts us ha hw hc
     simp only [Ty.WellFormedL] at hw

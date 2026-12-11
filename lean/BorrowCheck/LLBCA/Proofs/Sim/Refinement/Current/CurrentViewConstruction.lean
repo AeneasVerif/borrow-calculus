@@ -103,7 +103,7 @@ theorem CurrentViewSpine.write_wellFormed
   | cyclicMutBorrow hv hPi hout hw ih | pinnedMutBorrow hv hPi hout hw ih
   | virtualMutLoan hv hPi hout hw ih | bot hv hPi hout hw ih
   | deadMutBorrow hv hPi hout hw ih | deadShrBorrow hv hPi hout hw ih
-  | ifThenElse hv hPi hout hw ih =>
+  | ifThenElse hv hPi hout hw ih | fieldVariants hv hget hPi hout hw ih =>
       subst_vars
       cases hspine
 

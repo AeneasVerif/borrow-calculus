@@ -83,6 +83,9 @@ theorem Value.AnchorsHidden.rename (ρ : Lifetime → Lifetime) : ∀ {v : Value
   | .adt _ _ false _ _ vs _ _ _, ⟨hζ, h⟩ => by
       simp only [Value.rename, Value.AnchorsHidden, hζ, Option.map_none, true_and]
       exact Values.AnchorsHidden.rename ρ (vs := vs) h
+  | .variants _ _ _ vs _, h => by
+      simp only [Value.rename, Value.AnchorsHidden]
+      exact Values.AnchorsHidden.rename ρ (vs := vs) h
   | .bot none _, _ => by simp only [Value.rename, Value.AnchorsHidden]
   | .bot (some _) _, _ => by simp only [Value.rename, Value.AnchorsHidden]
   | .fnPtr .., _ => by simp only [Value.rename, Value.AnchorsHidden]
@@ -128,7 +131,8 @@ theorem Value.rename_eq_pinnedMutBorrow {ρ : Lifetime → Lifetime} {w : Value}
           simp [Value.rename] at h
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan
     | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-    | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse => simp [Value.rename] at h
+    | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse | variants =>
+      simp [Value.rename] at h
 
 /-- A renaming keeps the context-free form. -/
 theorem Value.PmbContentsHidden.rename (ρ : Lifetime → Lifetime) {v : Value}

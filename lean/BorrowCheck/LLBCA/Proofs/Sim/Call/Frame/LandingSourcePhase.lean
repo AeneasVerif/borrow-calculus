@@ -177,6 +177,7 @@ private theorem Forgettable.vml_inv_lsp {Γ : BC.LftCtx} {Α : BC.LftSet} {insid
   | deadShrBorrow htarget => simp at htarget
   | box htarget _ => simp at htarget
   | adt htarget _ _ _ _ _ _ _ => simp at htarget
+  | variants htarget _ _ => simp at htarget
   | bot htarget => simp at htarget
 
 /-- Forgettable-CyclicMutableLoan, inverted. -/

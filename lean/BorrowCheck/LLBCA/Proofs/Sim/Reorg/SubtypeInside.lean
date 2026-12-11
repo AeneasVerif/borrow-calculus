@@ -27,6 +27,48 @@ namespace BorrowCheck.LLBCA
 
 variable {D : BC.DeclCtx}
 
+/-- The lifetimes of the other variants of a set of variants are lifetimes of its BC view (a
+    local copy of `Value.lifetimes_variants_set_none_subset_toBC`, `Environment/VariantsValid.lean`,
+    which this module does not import). -/
+private theorem Value.lifetimes_variants_set_none_subset_toBC_si {T : String} {n : Nat}
+    {τs : List BC.Ty} {vs : List Value} {V : List (Option (List BC.Ty))} :
+    (BC.Ty.variants T τs (V.set n none)).lifetimes ⊆
+      (Value.variants T n τs vs V).toBC.lifetimes := by
+  intro x hx
+  obtain ⟨υs, hυs, υ, hυ, hx⟩ := BC.Ty.mem_lifetimes_variants.mp hx
+  obtain ⟨m, hm, he⟩ := List.getElem_of_mem hυs
+  have hmn : m ≠ n := by
+    rintro rfl
+    simp at he
+  rw [List.getElem_set_ne (Ne.symm hmn)] at he
+  simp only [Value.toBC]
+  refine BC.Ty.mem_lifetimes_variants.mpr ⟨υs, List.mem_iff_getElem.mpr ⟨m, by simpa using hm, ?_⟩,
+    υ, hυ, hx⟩
+  rw [List.getElem_set_ne (Ne.symm hmn)]
+  exact he
+
+/-- `Env.VariantsValid` from `Env.AllValidLifetimes` and the third conjunct of `hidden_wf` (a local
+    copy of `Env.VariantsValid.of_hidden`, `Environment/VariantsValid.lean`). -/
+private theorem Env.VariantsValid.of_hidden_si {Γ : BC.LftCtx} {Ω : Env}
+    (hal : Env.AllValidLifetimes Γ Ω)
+    (h3 : ∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings →
+      Ω.hidden.toFinset ∩ v.toBC.lifetimes = ∅) : Env.VariantsValid Γ Ω := by
+  intro x v hv P T n τs vs V hvis hr
+  have hV : (BC.Ty.variants T τs V).ValidLifetimes (Env.hctx Γ Ω) := ((hal _ hv).read hr).2
+  rw [BC.Ty.allValidLifetimes_iff_lifetimes] at hV ⊢
+  intro a ha
+  have hlive := hV a (BC.Ty.mem_lifetimes_variants.mpr
+    (by
+      obtain ⟨υs, hυs, υ, hυ, hx⟩ := BC.Ty.mem_lifetimes_variants.mp ha
+      exact ⟨υs, (List.mem_or_eq_of_mem_set hυs).resolve_right (by simp), υ, hυ, hx⟩))
+  have hbc := Read.toBC_lifetimes_subset hr hvis
+    (Value.lifetimes_variants_set_none_subset_toBC_si ha)
+  rcases Finset.mem_union.mp hlive with h | h
+  · exact h
+  · have hmem : a ∈ Ω.hidden.toFinset ∩ v.toBC.lifetimes := Finset.mem_inter.mpr ⟨h, hbc⟩
+    rw [h3 x v hv] at hmem
+    simp at hmem
+
 /-- **The kit conjuncts across a view-preserving Reorg-Subtype at a named binding**
     (`Env.SimKitB`): PMB and PFE across the retargeting. No dead forms (the former residue R-DF-RT
     is deleted, `reports/bc3-w2-r2b.md`). -/
@@ -192,7 +234,8 @@ theorem Env.SimInvariant.subtypeNamed_ofG {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
          landing clauses and the kill-step kit of an outer binding come from -/
       exact fin (Nat.le_of_not_lt hi) hpf hvf hk hbindings
   refine ⟨Reorg.single (DirectReorg.subtype rfl
-      (hbindings.envSubtype (Env.frames_update Ω i out).symm) hval), hsim,
+      (hbindings.envSubtype (Env.frames_update Ω i out).symm) hval
+      (Env.VariantsValid.of_hidden_si hval hhw''.2.2.1)), hsim,
     Env.toBC_update_of_toBC hl hto⟩
 
 /-- `Env.SimInvariant.subtypeNamed` for a subtyping that keeps the unreserved loans: L7.2 by

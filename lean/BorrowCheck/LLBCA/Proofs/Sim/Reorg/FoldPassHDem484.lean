@@ -288,16 +288,34 @@ theorem Value.HidesG_m484A.mb_back {y z : Value} (h : Value.HidesG_m484A y z) :
 /-- **The hides lower the BC view** (in every context, at every index): a hidden shared loan's
     view is below the visible one (`Value.toBC_hidden_subtype_visible`), lifted through the write
     (`Write.subtype_back_le`). -/
+theorem Value.HidesG_m484A.variantsWf {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {w w' : Value}
+    (h : Value.HidesG_m484A w w') (hvw : w.VariantsWf D Δ) : w'.VariantsWf D Δ := by
+  induction h with
+  | refl => exact hvw
+  | tail _ h₁ ih =>
+      obtain ⟨S, ℓ, β, u, -, hr, hw⟩ := h₁
+      refine hw.variantsWf ih (.of_children (fun _ _ _ _ _ => nofun) fun e c hc => ?_)
+      cases e with
+      | deref | bot | var | cycle | field | ifThenElse => simp [Value.childAt] at hc
+      | loan =>
+          simp only [Value.childAt, Option.some.injEq] at hc
+          subst hc
+          exact (ih.read hr).child (e := .loan) rfl
+
+/-- **The hides lower the BC view** (in every context, at every index): a hidden shared loan's
+    view is below the visible one (`Value.toBC_hidden_subtype_visible`), lifted through the write
+    (`Write.subtype_back_le`). -/
 theorem Value.HidesG_m484A.toBC_le {D : BC.DeclCtx} {Δ : TyVarCtx} {w w' : Value}
-    (h : Value.HidesG_m484A w w') :
+    (h : Value.HidesG_m484A w w') (hvw : w.VariantsWf D Δ.toBC) :
     ∀ (Γ : BC.LftCtx) (Α : BC.LftSet), BC.Subtype D Δ.toBC Γ Α w'.toBC w.toBC := by
   induction h with
   | refl => exact fun _ _ => BC.SubtypeM.refl
-  | tail _ h₁ ih =>
+  | tail hp h₁ ih =>
       intro Γ Α
       obtain ⟨S, ℓ, β, u, -, hr, hw⟩ := h₁
       exact BC.Subtype.trans (Write.subtype_back_le hw hr
-        (fun _ => Value.toBC_hidden_subtype_visible) Α) (ih Γ Α)
+        (fun _ => Value.toBC_hidden_subtype_visible) (Value.HidesG_m484A.variantsWf hp hvw) Α)
+        (ih Γ Α)
 
 /-- Proof-only (round m484A): **an HDEMOTE candidate of the fold pass** (FHIDE-X then P-DEMOTE):
     in a current-frame binding `i`, inside the field `k` of a folded value read at the folded spine
@@ -351,7 +369,8 @@ theorem Subtype.hdemote_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
 theorem Value.MbFoldBackLeK_m126D.hdemote_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCtx}
     {ℓ : LoanId} {a₀ b₀ : Lifetime}
     {a b : Option Lifetime} {τ_p τ_f : BC.Ty} {τs_f : List BC.Ty} {v_c v'_c : Value} {vis : Bool}
-    (hh : Value.HidesG_m484A v_c v'_c) :
+    (hh : Value.HidesG_m484A v_c v'_c)
+    (hvr : (Value.resLoan true ℓ a₀ a τ_p v_c vis b₀ b τ_f τs_f).VariantsWf D Δ.toBC) :
     Value.MbFoldBackLeK_m126D D Δ Γh (.resLoan true ℓ a₀ a τ_p v_c vis b₀ b τ_f τs_f)
       (.resLoan false ℓ a₀ none τ_p v'_c vis b₀ b τ_f τs_f) := by
   refine ⟨fun R ℓ' α₀ a' τ_p_0 τ_p' w' hr => ?_, fun R name w hr => ?_⟩
@@ -368,7 +387,9 @@ theorem Value.MbFoldBackLeK_m126D.hdemote_m484A {D : BC.DeclCtx} {Δ : TyVarCtx}
             refine ⟨.loan :: R', w, Read.cons_iff.mpr ⟨v_c, rfl, hy⟩, fun τ ht => ?_,
               fun ch hi => ?_⟩
             · unfold HasType at ht ⊢
-              exact BC.Subtype.trans (hww.toBC_le (D := D) (Δ := Δ) _ _) ht
+              exact BC.Subtype.trans (hww.toBC_le (D := D) (Δ := Δ)
+                ((hvr.read ((Read.cons_iff (e := .loan)).mpr ⟨v_c, rfl, hy⟩)).child (e := .deref) rfl) _ _)
+                ht
             · obtain ⟨Q_f, e', S', T, n, αs, τs, υs, ηs, ζ, φ, hQ, hrf, hη⟩ := hi
               cases Q_f with
               | nil => cases Read.det hrf (.base rfl rfl)
@@ -482,6 +503,7 @@ theorem fold_pass_hdemCand_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
     simp [Value.VisibleAlong] at hu
   have hmb := Value.MbFoldBackLeK_m126D.hdemote_m484A (D := D) (Δ := Δ) (Γh := Γh) (ℓ := ℓ)
     (a₀ := a₀) (b₀ := b₀) (a := a) (b := b) (τ_p := τ_p) (τ_f := τ_f) (τs_f := τs_f) (vis := vis) hhs'
+    (hwf.toWellFormed.variantsWf _ _ hEr)
   have hfva : Env.FksViewHidUnprot_m112D D Δ Γ₀ (Ω.update i out) := by
     have hI := Env.SimInvariant.toEC_m90I hinv
     have hsrc : Env.FksViewHidUnprot_m112D D Δ Γ₀ Ω := by
@@ -719,7 +741,8 @@ theorem Value.slr_read_backG_m484A {ℓn ℓ : LoanId} {a₀ b₀ : Lifetime} {a
 theorem Value.MbFoldBackLeK_m126D.slr_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCtx}
     {ℓn ℓ : LoanId} {a₀ b₀ : Lifetime}
     {a b γ : Option Lifetime} {τ_p τ_f : BC.Ty} {τs_f : List BC.Ty} {v_c v'_c : Value} {vis : Bool}
-    (hh : Value.HidesG_m484A v_c v'_c) :
+    (hh : Value.HidesG_m484A v_c v'_c)
+    (hvr : (Value.resLoan true ℓ a₀ a τ_p v_c vis b₀ b τ_f τs_f).VariantsWf D Δ.toBC) :
     Value.MbFoldBackLeK_m126D D Δ Γh (.resLoan true ℓ a₀ a τ_p v_c vis b₀ b τ_f τs_f)
       (.shrLoan true ℓn γ (.resLoan false ℓ a₀ none τ_p v'_c vis b₀ b τ_f τs_f)) := by
   refine ⟨fun R ℓ' α₀ a' τ_p_0 τ_p' w' hr => ?_, fun R name w hr => ?_⟩
@@ -730,7 +753,8 @@ theorem Value.MbFoldBackLeK_m126D.slr_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     · obtain ⟨w, rfl, hww⟩ := hhy.mb_back rfl
       refine ⟨.loan :: R', w, hy, fun τ ht => ?_, fun ch hi => ?_⟩
       · unfold HasType at ht ⊢
-        exact BC.Subtype.trans (hww.toBC_le (D := D) (Δ := Δ) _ _) ht
+        exact BC.Subtype.trans (hww.toBC_le (D := D) (Δ := Δ)
+          ((hvr.read hy).child (e := .deref) rfl) _ _) ht
       · obtain ⟨Q_f, e', S', T, n, αs, τs, υs, ηs, ζ, φ, hQ, hrf, hη⟩ := hi
         cases Q_f with
         | nil => cases Read.det hrf (.base rfl rfl)
@@ -806,6 +830,7 @@ theorem fold_pass_slrCandG_m484A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
   have hmb := Value.MbFoldBackLeK_m126D.slr_m484A (D := D) (Δ := Δ) (Γh := Env.hctx Γ₀ Ω) (ℓn := ℓn)
     (ℓ := ℓ) (a₀ := a₀) (b₀ := b₀) (a := a) (b := b) (γ := γ) (τ_p := τ_p) (τ_f := τ_f)
     (τs_f := τs_f) (vis := vis) hhs'
+    (hwf.toWellFormed.variantsWf _ _ (EnvRead.base (π := ⟨i, Q ++ .field k :: R₁⟩) hl hrAll))
   have hfva : Env.FksViewHidUnprot_m112D D Δ Γ₀ (Ω.update i out) := by
     have hI := Env.SimInvariant.toEC_m90I hinv
     have hsrc : Env.FksViewHidUnprot_m112D D Δ Γ₀ Ω := by

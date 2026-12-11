@@ -49,6 +49,7 @@ theorem Env.SourceAt.empty {Ω : Env} : Env.SourceAt D Δ Γ Γv Alpha ∅ Ω :=
 /-- **A write that lowers the BC view of the written node keeps `Env.SourceAt`.** -/
 theorem Env.SourceAt.write {Ω Ω' : Env} {π : Path} {old new : Value}
     (h : Env.SourceAt D Δ Γ Γv Alpha S Ω) (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
+    (hvw : Env.VariantsWf D Δ Ω)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Γ.kill Alpha) Α new.toBC old.toBC) :
     Env.SourceAt D Δ Γ Γv Alpha S Ω' := by
   intro pos x v hS hm
@@ -75,7 +76,7 @@ theorem Env.SourceAt.write {Ω Ω' : Env} {π : Path} {old new : Value}
                 rw [hl] at hl'
                 cases hl'
                 exact hrd
-          exact BCValueEndableSource_mono (hwr.subtype_back_le hrd hsub ∅) (h hS hgetC)
+          exact BCValueEndableSource_mono (hwr.subtype_back_le hrd hsub (hvw.root hl) ∅) (h hS hgetC)
         · rw [List.getElem?_set_ne (Ne.symm hpos)] at hm
           exact h hS hm
       · rw [Env.curFrame_bindings_update_of_none Ω π.pos v'
@@ -85,17 +86,18 @@ theorem Env.SourceAt.write {Ω Ω' : Env} {π : Path} {old new : Value}
 /-- Writes that keep the BC view of the written node keep `Env.SourceAt`. -/
 theorem Env.SourceAt.write_eq {Ω Ω' : Env} {π : Path} {old new : Value}
     (h : Env.SourceAt D Δ Γ Γv Alpha S Ω) (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
-    (heq : new.toBC = old.toBC) : Env.SourceAt D Δ Γ Γv Alpha S Ω' :=
-  h.write hr hw fun _ => .reflOld heq
+    (heq : new.toBC = old.toBC) (hvw : Env.VariantsWf D Δ Ω) : Env.SourceAt D Δ Γ Γv Alpha S Ω' :=
+  h.write hr hw hvw fun _ => .reflOld heq
 
 /-- Two successive lowering writes. -/
 theorem Env.SourceAt.write₂ {Ω Ω₁ Ω' : Env} {π₁ π₂ : Path} {o₁ n₁ o₂ n₂ : Value}
     (h : Env.SourceAt D Δ Γ Γv Alpha S Ω) (hr₁ : EnvRead Ω π₁ o₁) (hw₁ : EnvWrite Ω π₁ n₁ Ω₁)
     (hs₁ : ∀ Α, BC.Subtype D Δ.toBC (Γ.kill Alpha) Α n₁.toBC o₁.toBC)
     (hr₂ : EnvRead Ω₁ π₂ o₂) (hw₂ : EnvWrite Ω₁ π₂ n₂ Ω')
-    (hs₂ : ∀ Α, BC.Subtype D Δ.toBC (Γ.kill Alpha) Α n₂.toBC o₂.toBC) :
+    (hs₂ : ∀ Α, BC.Subtype D Δ.toBC (Γ.kill Alpha) Α n₂.toBC o₂.toBC)
+    (hvw : Env.VariantsWf D Δ Ω) (hn₁ : n₁.VariantsWf D Δ.toBC) :
     Env.SourceAt D Δ Γ Γv Alpha S Ω' :=
-  Env.SourceAt.write (Env.SourceAt.write h hr₁ hw₁ hs₁) hr₂ hw₂ hs₂
+  Env.SourceAt.write (Env.SourceAt.write h hr₁ hw₁ hvw hs₁) hr₂ hw₂ (hw₁.variantsWf hvw hn₁) hs₂
 
 /-- Enlarging the sets stored in cyclic values keeps every BC view. -/
 theorem Env.SourceAt.of_cyclicSetsEq {Ω Ω' : Env} (h : Env.SourceAt D Δ Γ Γv Alpha S Ω)
@@ -406,8 +408,7 @@ theorem Env.SourceAt.step {Ξ : BC.LftCtx} {s t : Env} (hK : Γ.kill Alpha = Ξ)
   | deadMutBorrow hr hw =>
       rename_i α τ_p_0 τ_p τ_c_0 τ_c v?
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hr
-      apply h.write hr hw
-      intro _
+      refine h.write hr hw hwf.variantsWf fun _ => ?_
       cases v? with
       | none =>
           have hd : BC.LftDead (Γ.kill Alpha) α := hv.2.1
@@ -420,8 +421,7 @@ theorem Env.SourceAt.step {Ξ : BC.LftCtx} {s t : Env} (hK : Γ.kill Alpha = Ξ)
   | deadShrBorrow hr hw =>
       rename_i α τ₀ τ v?
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hr
-      apply h.write hr hw
-      intro _
+      refine h.write hr hw hwf.variantsWf fun _ => ?_
       cases v? with
       | none =>
           have hd : BC.LftDead (Γ.kill Alpha) α := hv.1
@@ -432,49 +432,49 @@ theorem Env.SourceAt.step {Ξ : BC.LftCtx} {s t : Env} (hK : Γ.kill Alpha = Ξ)
           simp only [Value.toBC]
           exact .shrBorrow rfl rfl (.deadLe hd) (.reflOld rfl)
   | shrBorrowKeep hr hd _ hw =>
-      refine h.write hr hw fun _ => ?_
+      refine h.write hr hw hwf.variantsWf fun _ => ?_
       simp only [Value.toBC]
       exact .shrBorrow rfl rfl (.deadLe hd) (.reflOld rfl)
   | shrBorrowKill hr hd hw =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hr
-      refine h.write hr hw fun _ => ?_
+      refine h.write hr hw hwf.variantsWf fun _ => ?_
       simp only [Value.toBC]
       exact .shrBorrow rfl rfl (.deadLe (hd.leDead hv.1)) (.reflOld rfl)
-  | shrLoan hr _ hw => exact h.write hr hw shrLoan_le
+  | shrLoan hr _ hw => exact h.write hr hw hwf.variantsWf shrLoan_le
   | mutBorrowKeep hr hd _ hw =>
-      refine h.write hr hw fun _ => ?_
+      refine h.write hr hw hwf.variantsWf fun _ => ?_
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
   | fakeMutLoan hr _ hw =>
-      refine h.write hr hw fun _ => ?_
+      refine h.write hr hw hwf.variantsWf fun _ => ?_
       simp only [Value.toBC]
       exact .mutLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
   | cyclicMutBorrowKeep hr hw =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hr
-      refine h.write hr hw fun _ => ?_
+      refine h.write hr hw hwf.variantsWf fun _ => ?_
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl)
   | pinnedMutBorrowReset hr _ hw =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hr
-      refine h.write hr hw fun _ => ?_
+      refine h.write hr hw hwf.variantsWf fun _ => ?_
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl)
-  | cyclicMutLoan hr _ hw => exact h.write hr hw cyclicMutLoan_le
-  | resBorrowKeep hr hd _ hw => exact h.write hr hw (resBorrowKeep_le hd)
+  | cyclicMutLoan hr _ hw => exact h.write hr hw hwf.variantsWf cyclicMutLoan_le
+  | resBorrowKeep hr hd _ hw => exact h.write hr hw hwf.variantsWf (resBorrowKeep_le hd)
   | cyclicResBorrowKeep hr hd _ hw =>
-      refine h.write hr hw fun _ => ?_
+      refine h.write hr hw hwf.variantsWf fun _ => ?_
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
   | @activatedResBorrow π α α' β β' τ_p τ_f v_b hr hα hβ hw =>
       subst hα hβ
-      refine h.write hr hw fun _ => ?_
+      refine h.write hr hw hwf.variantsWf fun _ => ?_
       simp only [Value.toBC]
       exact .resBorrow rfl rfl (BC.LftEq.endLifetime _ α).2 (BC.LftEq.endLifetime _ β).1
         (.reflOld rfl) (.reflOld rfl)
-  | resLoanKeep hr hd _ hw => exact h.write hr hw (resLoanKeep_le hd)
+  | resLoanKeep hr hd _ hw => exact h.write hr hw hwf.variantsWf (resLoanKeep_le hd)
   | @activatedResLoan π α α' β β' τ_p τ_c τ_f v_l hr hα hβ hw =>
       subst hα hβ
-      refine h.write hr hw fun _ => ?_
+      refine h.write hr hw hwf.variantsWf fun _ => ?_
       simp only [Value.toBC]
       exact .resLoan rfl rfl (BC.LftEq.endLifetime _ α).1 (BC.LftEq.endLifetime _ β).2
         (.reflOld rfl) (.reflOld rfl) (.reflOld rfl)
@@ -482,23 +482,26 @@ theorem Env.SourceAt.step {Ξ : BC.LftCtx} {s t : Env} (hK : Γ.kill Alpha = Ξ)
   | mutBorrowKill hb hl hdisj hα₀ hsplit hw₀ _ _ hseq hw₁ =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hb
       refine h.write₂ hb hw₀ (fun _ => ?_) ((hw₀.read_disjoint hdisj).mpr hl) hw₁
-        (giveBack_le hseq.toBC_latest (hsplit.imp (·.2) (·.2)))
+        (giveBack_le hseq.toBC_latest (hsplit.imp (·.2) (·.2))) hwf.variantsWf
+        (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe (hα₀.leDead hv.1)) (.reflOld rfl) (.reflOld rfl)
   | pinnedMutBorrowKill hb hl hdisj _ hsplit hw₀ _ _ hseq hw₁ =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hb
       refine h.write₂ hb hw₀ (fun _ => ?_) ((hw₀.read_disjoint hdisj).mpr hl) hw₁
-        (giveBack_le hseq.toBC_latest (hsplit.imp (·.2) (·.2)))
+        (giveBack_le hseq.toBC_latest (hsplit.imp (·.2) (·.2))) hwf.variantsWf
+        (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl)
   | cyclicMutBorrow hb hl hdisj hw₀ _ _ hseq hw₁ =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hb
       refine h.write₂ hb hw₀ (fun _ => ?_) ((hw₀.read_disjoint hdisj).mpr hl) hw₁
-        (fun _ => .reflOld (cyclicGiveBack_eq hseq.toBC_latest))
+        (fun _ => .reflOld (cyclicGiveBack_eq hseq.toBC_latest)) hwf.variantsWf
+        (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl)
   | virtualMutLoan hl _ hsplit _ _ hseq hw =>
-      refine h.write hl hw fun _ => ?_
+      refine h.write hl hw hwf.variantsWf fun _ => ?_
       simp only [Value.toBC, hseq.toBC_latest]
       rcases hsplit with ⟨-, rfl⟩ | ⟨-, rfl⟩
       · exact .mutLoan (α := some _) (β := some _) rfl rfl (.reflOld rfl) (.reflOld rfl)
@@ -506,32 +509,33 @@ theorem Env.SourceAt.step {Ξ : BC.LftCtx} {s t : Env} (hK : Γ.kill Alpha = Ξ)
   | mutBorrowCyclic hb hl hα₀ hsplit hwi hw =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hb
       have hle := hwi.subtype_back_le (D := D) (Δ := Δ) (Γ := Γ.kill Alpha) (hb.child_read rfl hl)
-        (mutLoanCyclic_le (hsplit.imp (·.2) (·.2)))
+        (mutLoanCyclic_le (hsplit.imp (·.2) (·.2))) ((hwf.variantsWf _ _ hb).child (e := .deref) rfl)
       intro pos x v hS hm
-      refine Env.SourceAt.write h hb hw (fun _ => ?_) hS hm
+      refine h.write hb hw hwf.variantsWf (fun _ => ?_) hS hm
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe (hα₀.leDead hv.1)) (.reflOld rfl) (hle _)
   | pinnedMutBorrowCyclic hb _ _ _ _ hw =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hb
-      refine h.write hb hw fun _ => ?_
+      refine h.write hb hw hwf.variantsWf fun _ => ?_
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl)
   | resBorrowActivate hl hb _ hdisj _ _ hseq hvb hv'b hβ' hvis' hvl hv'l hv''l hw₀ hw₁ =>
       subst hvb hv'b hβ' hvis' hvl hv'l hv''l
       exact h.write₂ hl hw₀ (fun _ => .reflOld resActLoan_eq) ((hw₀.read_disjoint hdisj).mpr hb)
-        hw₁ (fun _ => .reflOld (resActBorrow_eq hseq.toBC_latest))
+        hw₁ (fun _ => .reflOld (resActBorrow_eq hseq.toBC_latest)) hwf.variantsWf
+        Value.resBorrowActivate_loan_variantsWf
   | resBorrowCyclic hl hrb _ hvb hv'b hwi hβ' hvis' hvl hv'l hv''l hw =>
       subst hvb hv'b hβ' hvis' hvl hv'l hv''l
       have hle := hwi.subtype_back_le (D := D) (Δ := Δ) (Γ := Γ.kill Alpha) hrb
-        (fun _ => .reflOld resCycBorrow_eq)
+        (fun _ => .reflOld resCycBorrow_eq) ((hwf.variantsWf _ _ hl).child (e := .loan) rfl)
       intro pos x v hS hm
-      exact Env.SourceAt.write h hl hw (resCycLoan_le hle) hS hm
+      exact h.write hl hw hwf.variantsWf (resCycLoan_le hle) hS hm
   | cyclicResBorrow hl hb hdisj _ _ hseq hw₀ hw₁ =>
       exact h.write₂ hl hw₀ (fun _ => .reflOld cycResLoan_eq) ((hw₀.read_disjoint hdisj).mpr hb)
-        hw₁ (fun _ => .reflOld (by simp [Value.toBC, hseq.toBC_latest]))
+        hw₁ (fun _ => .reflOld (by simp [Value.toBC, hseq.toBC_latest])) hwf.variantsWf Value.VariantsWf.mutLoan
   | cyclicResBorrowMutReturn hl _ _ _ _ _ _ hseq hβ hv hw =>
       subst hβ hv
-      exact h.write hl hw (mutReturn_le hseq.toBC_latest)
+      exact h.write hl hw hwf.variantsWf (mutReturn_le hseq.toBC_latest)
 
 /-! ### The writes of a step (round m380A, CE of `reports/bc3-wI-m377.md`)
 
@@ -549,6 +553,7 @@ def Value.CoverNode_m380A (Ξ : BC.LftCtx) : Value → Prop
   | .tuple _ => True
   | .box _ => True
   | .adt _ _ _ _ _ _ _ _ _ => True
+  | .variants _ _ _ _ _ => True
   | .ifThenElse _ _ _ _ _ => True
   | .fakeMutLoan _ _ => True
   | .shrLoan _ _ _ _ => True
@@ -636,10 +641,11 @@ theorem DirectReorgEnd.writes_m380A {Ξ : BC.LftCtx} {s t : Env} (hK : Γ.kill A
     Env.CyclicSetsEq s t ∨
       (∃ π old new, EnvRead s π old ∧ EnvWrite s π new t ∧
         Value.LowKeep_m380A D Δ (Γ.kill Alpha) Ξ old new) ∨
-      (∃ π₁ o₁ n₁ s₁ π₂ o₂ n₂, EnvRead s π₁ o₁ ∧ EnvWrite s π₁ n₁ s₁ ∧
+      (∃ π₁ o₁ n₁ s₁ π₂ o₂ n₂, EnvRead s π₁ o₁ ∧ EnvWrite s π₁ n₁ s₁ ∧ n₁.VariantsWf D Δ.toBC ∧
         Value.LowKeep_m380A D Δ (Γ.kill Alpha) Ξ o₁ n₁ ∧
         EnvRead s₁ π₂ o₂ ∧ EnvWrite s₁ π₂ n₂ t ∧
         Value.LowKeep_m380A D Δ (Γ.kill Alpha) Ξ o₂ n₂) := by
+  have hvw := hwf.variantsWf
   subst hK
   cases hstep with
   | deadMutBorrow hr hw =>
@@ -722,21 +728,24 @@ theorem DirectReorgEnd.writes_m380A {Ξ : BC.LftCtx} {s t : Env} (hK : Γ.kill A
   | enlargeCyclicSets he => exact .inl (EnlargeCyclicSets.cyclicSetsEq he)
   | mutBorrowKill hb hl hdisj hα₀ hsplit hw₀ _ _ hseq hw₁ =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hb
-      refine .inr (.inr ⟨_, _, _, _, _, _, _, hb, hw₀, ⟨fun _ => ?_, fun h => (hα₀.not_live h).elim⟩,
+      refine .inr (.inr ⟨_, _, _, _, _, _, _, hb, hw₀,
+        (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)), ⟨fun _ => ?_, fun h => (hα₀.not_live h).elim⟩,
         (hw₀.read_disjoint hdisj).mpr hl, hw₁,
         giveBack_le hseq.toBC_latest (hsplit.imp (·.2) (·.2)), fun h => h.elim⟩)
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe (hα₀.leDead hv.1)) (.reflOld rfl) (.reflOld rfl)
   | pinnedMutBorrowKill hb hl hdisj _ hsplit hw₀ _ _ hseq hw₁ =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hb
-      refine .inr (.inr ⟨_, _, _, _, _, _, _, hb, hw₀, ⟨fun _ => ?_, fun h => h.elim⟩,
+      refine .inr (.inr ⟨_, _, _, _, _, _, _, hb, hw₀,
+        (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)), ⟨fun _ => ?_, fun h => h.elim⟩,
         (hw₀.read_disjoint hdisj).mpr hl, hw₁,
         giveBack_le hseq.toBC_latest (hsplit.imp (·.2) (·.2)), fun h => h.elim⟩)
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl)
   | cyclicMutBorrow hb hl hdisj hw₀ _ _ hseq hw₁ =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hb
-      refine .inr (.inr ⟨_, _, _, _, _, _, _, hb, hw₀, ⟨fun _ => ?_, fun h => h.elim⟩,
+      refine .inr (.inr ⟨_, _, _, _, _, _, _, hb, hw₀,
+        (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)), ⟨fun _ => ?_, fun h => h.elim⟩,
         (hw₀.read_disjoint hdisj).mpr hl, hw₁,
         fun _ => .reflOld (cyclicGiveBack_eq hseq.toBC_latest), fun h => h.elim⟩)
       simp only [Value.toBC]
@@ -750,7 +759,7 @@ theorem DirectReorgEnd.writes_m380A {Ξ : BC.LftCtx} {s t : Env} (hK : Γ.kill A
   | mutBorrowCyclic hb hl hα₀ hsplit hwi hw =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hb
       have hle := hwi.subtype_back_le (D := D) (Δ := Δ) (Γ := Γ.kill Alpha) (hb.child_read rfl hl)
-        (mutLoanCyclic_le (hsplit.imp (·.2) (·.2)))
+        (mutLoanCyclic_le (hsplit.imp (·.2) (·.2))) ((hvw _ _ hb).child (e := .deref) rfl)
       refine .inr (.inl ⟨_, _, _, hb, hw, fun _ => ?_, fun h => (hα₀.not_live h).elim⟩)
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe (hα₀.leDead hv.1)) (.reflOld rfl) (hle _)
@@ -761,17 +770,17 @@ theorem DirectReorgEnd.writes_m380A {Ξ : BC.LftCtx} {s t : Env} (hK : Γ.kill A
       exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl)
   | resBorrowActivate hl hb hα₀ hdisj _ _ hseq hvb hv'b hβ' hvis' hvl hv'l hv''l hw₀ hw₁ =>
       subst hvb hv'b hβ' hvis' hvl hv'l hv''l
-      exact .inr (.inr ⟨_, _, _, _, _, _, _, hl, hw₀,
+      exact .inr (.inr ⟨_, _, _, _, _, _, _, hl, hw₀, Value.resBorrowActivate_loan_variantsWf,
         ⟨fun _ => .reflOld resActLoan_eq, fun h => (hα₀.not_live h).elim⟩,
         (hw₀.read_disjoint hdisj).mpr hb, hw₁,
         fun _ => .reflOld (resActBorrow_eq hseq.toBC_latest), fun h => h.elim⟩)
   | resBorrowCyclic hl hrb hα₀ hvb hv'b hwi hβ' hvis' hvl hv'l hv''l hw =>
       subst hvb hv'b hβ' hvis' hvl hv'l hv''l
       have hle := hwi.subtype_back_le (D := D) (Δ := Δ) (Γ := Γ.kill Alpha) hrb
-        (fun _ => .reflOld resCycBorrow_eq)
+        (fun _ => .reflOld resCycBorrow_eq) ((hvw _ _ hl).child (e := .loan) rfl)
       exact .inr (.inl ⟨_, _, _, hl, hw, resCycLoan_le hle, fun h => (hα₀.not_live h).elim⟩)
   | cyclicResBorrow hl hb hdisj _ _ hseq hw₀ hw₁ =>
-      exact .inr (.inr ⟨_, _, _, _, _, _, _, hl, hw₀, ⟨fun _ => .reflOld cycResLoan_eq,
+      exact .inr (.inr ⟨_, _, _, _, _, _, _, hl, hw₀, Value.VariantsWf.mutLoan, ⟨fun _ => .reflOld cycResLoan_eq,
         fun h => h.elim⟩, (hw₀.read_disjoint hdisj).mpr hb, hw₁,
         fun _ => .reflOld (by simp [Value.toBC, hseq.toBC_latest]), fun h => h.elim⟩)
   | cyclicResBorrowMutReturn hl _ _ _ _ _ _ hseq hβ hv hw =>

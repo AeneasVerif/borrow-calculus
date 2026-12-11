@@ -22,15 +22,17 @@ private theorem CyclicRepr.SpineVis.set {vs : List Value} {j : Nat} {old new : V
   · rw [if_neg hij]
     exact CyclicRepr.SpineVis.refl _
 
-/-- Writing a value of the same spine visibility keeps spine visibility. -/
+/-- Writing a value of the same spine visibility and the same initial lifetimes keeps spine
+    visibility. -/
 theorem CyclicRepr.SpineVis.of_write {source target old new : Value} {Pi : PathElems}
     (hr : Read source Pi old) (h : CyclicRepr.SpineVis old new)
+    (hinit : new.initLfts = old.initLfts)
     (hw : Write source Pi new target) : CyclicRepr.SpineVis source target := by
   induction hw with
   | ifThenElse hv hp hout hw ih =>
       subst_vars
       simp only [CyclicRepr.SpineVis]
-      exact ih (hr.after_child rfl) h
+      exact ih (hr.after_child rfl) h hinit
   | base hp hout =>
       subst_vars
       have he := hr.det (.base rfl rfl)
@@ -40,15 +42,15 @@ theorem CyclicRepr.SpineVis.of_write {source target old new : Value} {Pi : PathE
   | fakeMutLoan hv hp hout hw ih =>
       subst_vars
       simp only [CyclicRepr.SpineVis]
-      exact ih (hr.after_child rfl) h
+      exact ih (hr.after_child rfl) h hinit
   | shrLoan hv hp hout hw ih =>
       subst_vars
       simp only [CyclicRepr.SpineVis, true_and]
-      exact ih (hr.after_child rfl) h
+      exact ih (hr.after_child rfl) h hinit
   | resLoan hv hp hout hw ih =>
       subst_vars
       simp only [CyclicRepr.SpineVis]
-      exact ih (hr.after_child rfl) h
+      exact ih (hr.after_child rfl) h hinit
   | var hv hp hout hw ih | bot hv hp hout hw ih | virtualMutLoan hv hp hout hw ih
   | deadShrBorrow hv hp hout hw ih | deadMutBorrow hv hp hout hw ih
   | cyclicMutBorrow hv hp hout hw ih | pinnedMutBorrow hv hp hout hw ih
@@ -60,7 +62,7 @@ theorem CyclicRepr.SpineVis.of_write {source target old new : Value} {Pi : PathE
       subst_vars
       simp only [CyclicRepr.SpineVis]
       exact CyclicRepr.SpineVis.set hget
-        (ih (hr.after_child (by simpa [Value.childAt] using hget)) h)
+        (ih (hr.after_child (by simpa [Value.childAt] using hget)) h hinit)
   | @fieldAdt source new target inner inner' T n cons αs τs vs _ _ _ i Pi Q hv hget hp hout hw ih =>
       subst_vars
       cases cons with
@@ -68,8 +70,14 @@ theorem CyclicRepr.SpineVis.of_write {source target old new : Value} {Pi : PathE
       | true =>
           simp only [CyclicRepr.SpineVis]
           exact CyclicRepr.SpineVis.set hget
-            (ih (hr.after_child (by simpa [Value.childAt] using hget)) h)
-
+            (ih (hr.after_child (by simpa [Value.childAt] using hget)) h hinit)
+  | fieldVariants hv hget hp hout hw =>
+      subst_vars
+      simp only [CyclicRepr.SpineVis]
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      have he := (Write.fieldTuple rfl hget rfl rfl hw).initLfts_congr
+        (Read.cons_iff.mpr ⟨c, by simpa [Value.childAt] using hc, hrc⟩) hinit
+      simpa only [Value.initLfts] using he
 
 theorem EnvWrite.refine_cyclicBase_raw
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -77,7 +85,7 @@ theorem EnvWrite.refine_cyclicBase_raw
     {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
-    (hcf : BC.SourceConstructorRefines D Γ old new)
+    (hcf : BC.SourceConstructorRefines D (Env.hctx Γ Ω) old new)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω') :
     RawRefine D Δ Γ Ω Ω' := by
   cases hw with
@@ -90,12 +98,10 @@ theorem EnvWrite.refine_cyclicBase_raw
         | base hlook' hread =>
             cases Option.some.inj (hlook.symm.trans hlook')
             exact hread
-      have hcfH : BC.SourceConstructorRefines D (Env.hctx Γ Ω) old new :=
-        hcf.mono_live (fun _ ha => (Env.hctx_live_mem_iff Γ Ω _).mpr (.inl ha))
       have hrepr : CyclicRepr D Δ (Env.hctx Γ Ω) root target :=
         hwrite.refine_cyclicBase_repr hread
-          (hcfH.subtypeRec hwf.declsWf (hroot.read_at hread hwf.declsWf).2.2.2.2.2.2.1)
-      have htarget := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcfH hroot
+          (hcf.subtypeRec hwf.declsWf (hroot.read_at hread hwf.declsWf).2.2.2.2.2.2.1)
+      have htarget := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcf hroot
         (fun η hη => (Env.hctx_live_mem_iff Γ Ω η).2
           (Or.inr (Env.mem_hidden_of_lookup hlook η hη)))
       exact .eqModComp (EnvEqModComp.update
@@ -153,7 +159,7 @@ theorem EnvWrite.refine_cyclicBase_images
         | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
         | deadShrBorrow hv | deadMutBorrow hv
         | resLoan hv | activatedResLoan hv | activatedResBorrow hv
-        | fieldTuple hv | fieldAdt hv => cases hv
+        | fieldTuple hv | fieldAdt hv | fieldVariants hv => cases hv
       have himage := hwriteRoot.toBC_eq_of_same hloanRead hnewEq
       exact Env.BindingImages.update hget himage
 
@@ -164,7 +170,7 @@ theorem EnvWrite.refine_cyclicBase
     {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
-    (hcf : BC.SourceConstructorRefines D Γ old new)
+    (hcf : BC.SourceConstructorRefines D (Env.hctx Γ Ω) old new)
     (howner : ∀ {π_l vis β_l f ts current Α_c},
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f ts current) →
       HasType D Δ (Env.hctx Γ Ω) ∅ current new)
@@ -177,9 +183,7 @@ theorem EnvWrite.refine_cyclicBase
   have hhw : Env.HiddenWf Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.hiddenWf
   have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf
-  have hcfH : BC.SourceConstructorRefines D (Env.hctx Γ Ω) old new :=
-    hcf.mono_live (fun _ ha => (Env.hctx_live_mem_iff Γ Ω _).mpr (.inl ha))
-  obtain ⟨hnewwf, hback, hfrozen, hlive⟩ := cyclicResBorrow_refine_local hwf.declsWf hlocal hcfH
+  obtain ⟨hnewwf, hback, hfrozen, hlive⟩ := cyclicResBorrow_refine_local hwf.declsWf hlocal hcf
   have hall (Ξ : BC.LftCtx) {A : BC.LftSet}
       (h : (Value.cyclicResBorrow ℓ A b₀ β future₀ future old suffix).AllValidLifetimes Ξ) :
       (Value.cyclicResBorrow ℓ A b₀ β future₀ future new suffix).AllValidLifetimes Ξ :=
@@ -215,16 +219,16 @@ theorem EnvWrite.refine_cyclicBase
       have hroot := hwf.bindingsWf _ hmem
       have hrepr : CyclicRepr D Δ (Env.hctx Γ Ω) root target :=
         hwrite.refine_cyclicBase_repr hread
-          (hcfH.subtypeRec hwf.declsWf hlocal.2.2.2.2.2.2.1)
+          (hcf.subtypeRec hwf.declsWf hlocal.2.2.2.2.2.2.1)
       have hob : CyclicRepr.OrdinaryBases D Δ (Env.hctx Γ Ω) root target :=
         CyclicRepr.OrdinaryBases.of_write hread hwrite
           (CyclicRepr.OrdinaryBases.cyclicResBorrow
-            (hcfH.subtypeRec hwf.declsWf hlocal.2.2.2.2.2.2.1))
+            (hcf.subtypeRec hwf.declsWf hlocal.2.2.2.2.2.2.1))
       have hinit : target.initLfts ⊆ root.initLfts := fun a ha => by
         rwa [hwrite.initLfts_congr hread (by simp only [Value.initLfts])] at ha
       have hhid : ∀ η ∈ root.hidden, η ∈ (Env.hctx Γ Ω).live := fun η hη =>
         (Env.hctx_live_mem_iff Γ Ω η).2 (Or.inr (Env.mem_hidden_of_lookup hlook η hη))
-      have ht := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcfH hroot hhid
+      have ht := hwrite.refine_cyclicBase_wellFormed hwf.declsWf hread hcf hroot hhid
       have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root := .base hlook (.base rfl rfl)
       have hal := (hwf.allLive_read_hctx hrootRead).write hwrite (hall _ (hwf.allLive_read_hctx hr))
       have hpay : ∀ Γ₀ : BC.LftCtx, (∀ {Q name c}, Read root Q (.var name c) → c.Frozen Γ₀) →
@@ -249,7 +253,8 @@ theorem EnvWrite.refine_cyclicBase
             | cyclicMutBorrow hv hp ho | pinnedMutBorrow hv hp ho
             | virtualMutLoan hv hp ho | fakeMutLoan hv hp ho | shrLoan hv hp ho | bot hv hp ho
             | deadShrBorrow hv hp ho | deadMutBorrow hv hp ho
-            | fieldTuple hv hi hp ho | fieldAdt hv hi hp ho => cases ho
+            | fieldTuple hv hi hp ho | fieldAdt hv hi hp ho
+            | fieldVariants hv hi hp ho => cases ho
           obtain ⟨payload, rfl⟩ := hsourceVar
           have hleaf : Read (.var name payload) S (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix) := by
             rw [hP] at hread
@@ -268,7 +273,7 @@ theorem EnvWrite.refine_cyclicBase
           hpay Γ fun hq => (show Env.VarPayloadsFrozen Γ Ω by
             simpa only [Env.consAnonList_nil] using hinv.varFrozen) _ hmem hq⟩
         · intro hAnon
-          exact hwrite.refine_cyclicBase_forgettable hwf.declsWf hread hcfH hroot ht hhid
+          exact hwrite.refine_cyclicBase_forgettable hwf.declsWf hread hcf hroot ht hhid
             (hinv.core.anonDroppable hmem hAnon)
         · intro _ hsrc
           have hi := himages π.pos
@@ -302,7 +307,7 @@ theorem EnvWrite.refine_cyclicBase
           (.base hlook (.base rfl rfl) rfl) hfixT) (.refl rfl),
           Env.CyclicRepr.update hget hrepr, himages, Env.curFrame_bindings_length_update ..,
           Env.SpineVis.update hget (CyclicRepr.SpineVis.of_write hread
-            (by simp only [CyclicRepr.SpineVis]) hwrite), Env.OrdinaryBases.update hlook hob,
+            (by simp only [CyclicRepr.SpineVis]) (by simp only [Value.initLfts]) hwrite), Env.OrdinaryBases.update hlook hob,
           Env.SpineFixed_m173B.update hget hfixT⟩
       refine ⟨.cyclic hp, Call.PreparationSupport.update hlook ?_ ?_⟩
       · intro Ξ hvalid
@@ -481,7 +486,7 @@ theorem EnvWrite.rebase_cyclicBase_from_current
           (.base hlook (.base rfl rfl) rfl) hfixT) (.refl rfl),
           Env.CyclicRepr.update hget hrepr, himages, Env.curFrame_bindings_length_update ..,
           Env.SpineVis.update hget (CyclicRepr.SpineVis.of_write hread
-            (by simp only [CyclicRepr.SpineVis]) hwrite), Env.OrdinaryBases.update hlook hob,
+            (by simp only [CyclicRepr.SpineVis]) (by simp only [Value.initLfts]) hwrite), Env.OrdinaryBases.update hlook hob,
           Env.SpineFixed_m173B.update hget hfixT⟩
       refine ⟨.cyclic hp, hpayloads, ?_⟩
       rw [Env.bindings_update _ _ _ hget]

@@ -49,6 +49,57 @@ private theorem weak_adt_fold {D : BC.DeclCtx} {Δ : TyVarCtx}
           simp only [Value.toBC, BC.Ty.shape]
   | true => simp [Value.toBC, BC.Ty.shape]
 
+/-- A set of variants whose actual variant `n` is compatible, field by field, with
+    the fields of a weakly well-formed constructor view at shape-equal arguments, and
+    whose other variants are compatible with the declared fields, is compatible with
+    the folded ADT. -/
+private theorem variants_target_compat {D : BC.DeclCtx} (hD : D.WellFormed)
+    {Δ : BC.TyVarCtx} {T : String} {T_d : BC.TypeDecl} {n : Nat} {τs τs' : List BC.Ty}
+    {V' : List (Option (List BC.Ty))} {μs : List BC.Ty} {vs : List Value}
+    (hd : D.HasTypeDecl T T_d)
+    (hh : (BC.Ty.adt T (T_d.emptyLftArgs.map BC.LftVar.ofOpt) τs).WellFormedL D Δ)
+    (hh' : (BC.Ty.adt T (T_d.emptyLftArgs.map BC.LftVar.ofOpt) τs').WellFormedL D Δ)
+    (hshapes : τs.map BC.Ty.shape = τs'.map BC.Ty.shape)
+    (hcl : ∀ t ∈ τs, t.Closed) (hcl' : ∀ t ∈ τs', t.Closed)
+    (hτlen' : τs'.length = T_d.typeVars.length) (hV' : V'.length = T_d.constructors.length)
+    (hlk : BC.Variants.lookup V' n = some μs)
+    (hlenf : vs.length = (T_d.fieldTypes n T_d.emptyLftArgs τs).length)
+    (hcompatf : ∀ k (hk : k < vs.length) (hk' : k < (T_d.fieldTypes n T_d.emptyLftArgs τs).length),
+      CompatType D vs[k] (T_d.fieldTypes n T_d.emptyLftArgs τs)[k])
+    (hlen : vs.length = μs.length)
+    (hμ : ∀ k (hk : k < vs.length) (hk' : k < μs.length), BC.Compat D vs[k].toBC μs[k])
+    (hlenm : ∀ m μs', m ≠ n ∧ BC.Variants.lookup V' m = some μs' →
+      μs'.length = (T_d.ctor m).fields.length)
+    (hcm : ∀ m μs', m ≠ n ∧ BC.Variants.lookup V' m = some μs' →
+      ∀ l (hl : l < μs'.length) (hl' : l < (T_d.ctor m).fields.length),
+        BC.Compat D (BC.Ty.subst (T_d.substParams T_d.emptyLftArgs τs') (T_d.ctor m).fields[l])
+          μs'[l]) :
+    BC.Compat D (.adt T (T_d.emptyLftArgs.map BC.LftVar.ofOpt) τs') (.variants T τs' V') := by
+  refine (BC.Compat.variantsAdt rfl rfl hd (by simp [BC.TypeDecl.emptyLftArgs]) rfl hτlen'
+    (fun _ _ => .refl) hV' rfl (fun m υs hm => ?_)
+    (fun m υs hm k hk hk' => ?_)).symm
+  · by_cases hmn : m = n
+    · subst hmn
+      rw [hlk] at hm
+      cases hm
+      rw [← hlen, hlenf, BC.TypeDecl.length_fieldTypes]
+    · exact hlenm m υs ⟨hmn, hm⟩
+  · by_cases hmn : m = n
+    · subst hmn
+      rw [hlk] at hm
+      cases hm
+      have hkv : k < vs.length := by omega
+      have hkf : k < (T_d.fieldTypes m T_d.emptyLftArgs τs).length := by
+        rw [BC.TypeDecl.length_fieldTypes]; exact hk'
+      have hkf' : k < (T_d.fieldTypes m T_d.emptyLftArgs τs').length := by
+        rw [BC.TypeDecl.length_fieldTypes]; exact hk'
+      have hfield := BC.TypeDecl.fieldTypes_compatRec hD hd hh hh' hshapes hcl hcl' k hkf hkf'
+      simp only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem_map] at hfield
+      have hc := (hμ k hkv hk).symm.trans (compat_view (hcompatf k hkv hkf))
+      simp only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem_map] at hc
+      exact hc.trans hfield
+    · exact (hcm m υs ⟨hmn, hm⟩ k hk hk').symm
+
 theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {v : Value} {τ : BC.Ty}
     (h : SharedSubtypeVT D Δ Γ v τ) (hD : D.WellFormed)
@@ -270,6 +321,120 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hiv : i < _ := lt_of_lt_of_eq hi hlen.symm
       exact (ih i hiv (hvs.get (List.getElem?_eq_getElem hiv))).symm.trans
         (compat_view (hfields i hiv (lt_of_lt_of_eq hiv hlenf)))
+  | variants hv ht hd hlenτ hc hV' hlk hlen hs hσ hlenm hcm ih =>
+      rename_i Γ T T_d n τs τs' vs V V' μs σ
+      subst hv; subst ht; subst hσ
+      have hwL := hw.toBC
+      obtain ⟨-, ⟨Td, hd₀, -, hVwf, hf⟩, hvs⟩ := hw
+      obtain rfl := hd.unique hd₀
+      obtain ⟨hlenf, hcompatf⟩ := hf _ rfl
+      obtain ⟨hh, hcl⟩ := hVwf.variants_header hd
+      obtain ⟨-, ⟨T_d', hd', hτlen, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+      obtain rfl := hd.unique hd'
+      have hargs' : ∀ t ∈ τs', BC.Ty.WellFormed D Δ.toBC t := by
+        intro t hmem
+        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
+        exact (hc i (by omega)).wf_fwd hD (hVwf.variants_inv.1 _ (List.getElem_mem (by omega)))
+      have hh' : (BC.Ty.adt T (T_d.emptyLftArgs.map BC.LftVar.ofOpt) τs').WellFormedL D Δ.toBC :=
+        BC.Ty.WellFormedL.adt_iff.mpr
+          ⟨⟨T_d, hd, by simp [BC.TypeDecl.emptyLftArgs], by omega⟩, fun t h => (hargs' t h).toL⟩
+      have hshapes : τs.map BC.Ty.shape = τs'.map BC.Ty.shape := by
+        apply List.ext_getElem
+        · simpa only [List.length_map] using hlenτ
+        · intro j hj hj'
+          simpa only [List.getElem_map] using (hc j (by simpa using hj)).toShape
+      simp only [Value.toBC] at hwL ⊢
+      exact (BC.Compat.variants_fold hwL hd).trans ((BC.Compat.adt rfl rfl rfl hlenτ hc).trans
+        (variants_target_compat hD hd hh hh' hshapes hcl (fun t h => (hargs' t h).closed)
+          (by omega) hV' hlk hlenf hcompatf hlen
+          (fun k hk _ => ih k hk (hvs.get (List.getElem?_eq_getElem hk))) hlenm hcm))
+  | consVariants hv ht hd hlenτ hc hV' hlk hlen hs hσ hlenm hcm ih =>
+      rename_i Γ T T_d n cons αs ts ts' vs V' μs σ φ
+      subst hv; subst ht; subst hσ
+      have hwhole := hw
+      obtain ⟨⟨Td, hd₀, hshape, ha, htl, -, -, hf⟩, hvs, hargs⟩ := hw
+      obtain rfl := hd.unique hd₀
+      obtain ⟨hlenf, hfields⟩ := hf _ rfl
+      have hargs' : ∀ t ∈ ts', BC.Ty.WellFormed D Δ.toBC t := by
+        intro t hmem
+        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
+        exact (hc i (by omega)).wf_fwd hD (hargs _ (List.getElem_mem (by omega)))
+      have hα : ((αs.map Prod.fst).getD (List.replicate T_d.lifetimes.length none)).length =
+          T_d.lifetimes.length := by
+        cases αs with
+        | none => simp
+        | some hdr => exact (ha hdr.1 hdr.2 rfl).1
+      have hh : (BC.Ty.adt T (((αs.map Prod.fst).getD (List.replicate T_d.lifetimes.length none)).map
+          BC.LftVar.ofOpt) ts).WellFormedL D Δ.toBC :=
+        BC.Ty.WellFormedL.adt_iff.mpr
+          ⟨⟨T_d, hd, by simpa using hα.symm, htl.symm⟩, fun t h => (hargs t h).toL⟩
+      have hh' : (BC.Ty.adt T (T_d.emptyLftArgs.map BC.LftVar.ofOpt) ts').WellFormedL D Δ.toBC :=
+        BC.Ty.WellFormedL.adt_iff.mpr
+          ⟨⟨T_d, hd, by simp [BC.TypeDecl.emptyLftArgs], by omega⟩, fun t h => (hargs' t h).toL⟩
+      have hshapes : ts.map BC.Ty.shape = ts'.map BC.Ty.shape := by
+        apply List.ext_getElem
+        · simpa only [List.length_map] using hlenτ
+        · intro j hj hj'
+          simpa only [List.getElem_map] using (hc j (by simpa using hj)).toShape
+      have hcl : ∀ t ∈ ts, t.Closed := fun t h => (hargs t h).closed
+      have hcl' : ∀ t ∈ ts', t.Closed := fun t h => (hargs' t h).closed
+      have hμ : ∀ k (hk : k < vs.length) (hk' : k < μs.length), BC.Compat D vs[k].toBC μs[k] :=
+        fun k hk _ => ih k hk (hvs.get (List.getElem?_eq_getElem hk))
+      refine (weak_adt_fold hwhole hd (αs := T_d.emptyLftArgs)
+        (by simp [BC.TypeDecl.emptyLftArgs])).trans
+        ((BC.Compat.adt rfl rfl rfl hlenτ hc).trans ?_)
+      refine (BC.Compat.variantsAdt rfl rfl hd (by simp [BC.TypeDecl.emptyLftArgs]) rfl
+        (by omega) (fun _ _ => .refl) hV' rfl (fun m υs hm => ?_)
+        (fun m υs hm k hk hk' => ?_)).symm
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [hlk] at hm
+          cases hm
+          rw [← hlen, hlenf, BC.TypeDecl.length_fieldTypes]
+        · exact hlenm m υs ⟨hmn, hm⟩
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [hlk] at hm
+          cases hm
+          have hkv : k < vs.length := by omega
+          have hkf : k < (T_d.fieldTypes m ((αs.map Prod.fst).getD (List.replicate T_d.lifetimes.length none))
+              ts).length := by
+            rw [BC.TypeDecl.length_fieldTypes]; exact hk'
+          have hkf' : k < (T_d.fieldTypes m T_d.emptyLftArgs ts').length := by
+            rw [BC.TypeDecl.length_fieldTypes]; exact hk'
+          have hfield := BC.TypeDecl.fieldTypes_compatRec hD hd hh hh' hshapes hcl hcl' k hkf hkf'
+          simp only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem_map] at hfield
+          have hc' := (hμ k hkv hk).symm.trans (compat_view (hfields k hkv hkf))
+          simp only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem_map] at hc'
+          exact hc'.trans hfield
+        · exact (hcm m υs ⟨hmn, hm⟩ k hk hk').symm
+  | variantsAdt hv ht hd hα hlenτ hc hm hσ hlen hs ih =>
+      subst hv; subst ht
+      have hwL := hw.toBC
+      obtain ⟨-, ⟨Td, hd₀, -, -, -⟩, -⟩ := hw
+      obtain rfl := hd.unique hd₀
+      simp only [Value.toBC] at hwL ⊢
+      exact (BC.Compat.variants_fold hwL hd).trans
+        (BC.Compat.adt rfl rfl (by simp [BC.TypeDecl.emptyLftArgs, hα]) hlenτ hc)
+  | variantsCons hv ht hlenτ hc hlen hs ih =>
+      rename_i Γ T n τs τs' V vs μs
+      subst hv; subst ht
+      have hwL := hw.toBC
+      obtain ⟨-, ⟨T_d, hd, hm, hVwf, hf⟩, hvs⟩ := hw
+      obtain ⟨hlenf, hfields⟩ := hf _ rfl
+      obtain ⟨-, ⟨T_d', hd', hτlen, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+      obtain rfl := hd.unique hd'
+      simp only [Value.toBC] at hwL ⊢
+      refine (BC.Compat.variants_fold hwL hd).trans (BC.Compat.symm (.consAdt rfl rfl hd
+        (by simp [BC.TypeDecl.emptyLftArgs]) hlenτ.symm (by omega)
+        (fun j hj => (hc j (by omega)).symm) hm rfl ?_ ?_))
+      · rw [← hlen, hlenf, BC.TypeDecl.length_fieldTypes]
+      · intro k hk
+        have hkv : k < vs.length := by omega
+        have hkf : k < (T_d.fieldTypes n T_d.emptyLftArgs τs).length := by omega
+        have hc' := (ih k hkv (hvs.get (List.getElem?_eq_getElem hkv))).symm.trans
+          (compat_view (hfields k hkv hkf))
+        simpa only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem_map] using hc'
   | bot ht hc =>
       subst ht
       exact (BC.Compat.bot rfl (compat_view hc).symm).symm

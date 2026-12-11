@@ -74,7 +74,7 @@ theorem fold_pass_actWrapR_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
     ⟨x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, hQ, hrK, hwK, hs, hc, hwfK, hP, hrc, hwP,
       hnwf, hforg, hcomp, hτb, hre, rfl⟩
   obtain ⟨hreorg, -, -, -, hto, hb, hhid, hancEq⟩ :=
-    hA.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
+    hA.reorg hwf hhw hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨hrAll, hwAll, hru, hwu, -⟩ := Env.ActWrapStep.readWrite hrK hwK hs hc hrc hwP
   obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs c'
   have hto' : out.toBC = root.toBC := hwK.toBC_congr hrK (Value.actStored_toBC hs c')
@@ -269,9 +269,11 @@ theorem fold_pass_actNorm_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs' halOut hwfOut hmbOut hsbOut
     (Value.ACKept.of_anchors (hwAll.anchors_of_anchors hrAll ⟨id, id⟩))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   have hreorg : Reorg D Δ Γ₀ Ω Γ₀ (Ω.update π_b.pos out) :=
     Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive)
+      hwf'.allLive hvv)
   have htoE : (Ω.update π_b.pos out).toBC = Ω.toBC :=
     Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto)
   have hhid : (Ω.update π_b.pos out).hidden = Ω.hidden := hb.hidden_eq
@@ -393,7 +395,8 @@ def Env.PassActUnfold_m481A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i
     `Env.ActNestedUnfoldStep_m477A.reorg`, which reads neither (CF) nor the no-fake-loan clause). -/
 theorem Env.PassActUnfold_m481A.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {i : Nat} {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hcc : Ω.ClosedCycles)
     (h : Env.PassActUnfold_m481A D Δ Γ i Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
@@ -445,8 +448,10 @@ theorem Env.PassActUnfold_m481A.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs' halOut hwfOut hmbOut hsbOut
     (Value.ACKept.of_anchors (hwAll.anchors_of_anchors hrAll ⟨id, id⟩))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive hvv),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs', Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩
@@ -466,7 +471,7 @@ theorem fold_pass_actUnfold_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.L
   have hhw : Env.HiddenWf Γ₀ Ω := hcons ▸ hinv.hiddenWf
   have hD : D.WellFormed := hwf.declsWf
   obtain ⟨hreorg, -, -, -, hto, hb, hhid, hancEq⟩ :=
-    h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
+    h.reorg hwf hhw hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, hd, τs, vs, φ, T_d, hget, hQ, hrK, hwK, hs, hc,
     -, hS, hrc, hwP, -, -, -, hcur, rfl⟩ := h
   obtain ⟨hrAll, hwAll, hru, hwu, hwe⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
@@ -573,7 +578,8 @@ def Env.PassActRelax_m481A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i 
     P-RELAX, `Subtype.relaxFoldedHeaderData`). -/
 theorem Env.PassActRelax_m481A.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {i : Nat} {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hcc : Ω.ClosedCycles)
     (h : Env.PassActRelax_m481A D Δ Γ i Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
@@ -624,8 +630,10 @@ theorem Env.PassActRelax_m481A.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs' halOut hwfOut hmbOut hsbOut
     (Value.ACKept.of_anchors (hwAll.anchors_of_anchors hrAll ⟨id, id⟩))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive hvv),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs', Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩
@@ -643,7 +651,7 @@ theorem fold_pass_actRelax_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lf
   have hhw : Env.HiddenWf Γ₀ Ω := hcons ▸ hinv.hiddenWf
   have hD : D.WellFormed := hwf.declsWf
   obtain ⟨hreorg, -, -, -, hto, hb, hhid, hancEq⟩ :=
-    h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
+    h.reorg hwf hhw hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, αs, αs', θ, τs, τs', vs, ηs, φ, T_d, hget, hQ,
     hrK, hwK, hs, hc, -, hS, hrc, hwP, -, -, -, -, -, hcur, rfl⟩ := h
   obtain ⟨hrAll, hwAll, hru, hwu, hwe⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP
@@ -1053,8 +1061,10 @@ theorem Env.passActUnfoldLSV_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   obtain ⟨out, hwK⟩ := read_write_exists hrK (u.actSet c')
   have hty := Value.actStored_hasType_m477A hs hc hwfu
   have hnode := Value.unfold_toBC_sub_m468A hT hex hwfV
+  have hD : D.WellFormed := hwf.declsWf
+  have hwc := hwfu.read_at (Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩)
   have hcong := hR.toBC_subV_m476A (D := D) (Δ := Δ.toBC) (Γ := Env.hctx Γ Ω)
-    (Α := Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) hrN hwP hnode
+    (Α := Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) (hwc.toBC.toWF hwc.toBC_closed) hrN hwP hnode
   have hre : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
       c'.toBC τ_s := .trans hcong (by simpa only [HasType] using hty)
   obtain ⟨-, hw₁, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrN hwP
@@ -1201,7 +1211,7 @@ theorem fold_pass_actChainAt_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
               hget hrr hpa hpin hπ hrK hc ⟨τ_s, c', hs, hQ'.loanSpine, hwM, hre⟩
             exact .inl ⟨Ω', hstep, hrl, .inr ⟨hmb, hrd, hnv, hpn⟩⟩
           · -- a node judgement at a node of `M`'s path
-            obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hQ'.split_fwv hP
+            obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hQ'.split_fwv hP hst
             obtain ⟨N, hrN, hNM⟩ := hrcM.split
             have hu : N.toBC = u₁ := BC.Ty.LoanAtFP.det_fwv (hs₁.read_toBC hrN) hst
             subst hu
@@ -1246,7 +1256,7 @@ theorem fold_pass_actChainAt_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
             ⟨t, Β, hsub, -, hTt, -, -, -⟩ | ⟨P₁, P₂, u₁, t, Β, hP, hst, hj, hDt, hTt, -, -, hrb⟩
           · exact hstop ⟨Q, S, e :: T', u, c, τ_s, hπ, hrK, hpQ, hs, hc,
               .inr ⟨List.cons_ne_nil e T', _, X, hQ', hrX, .inl ⟨t, Β, hsub, hTt⟩⟩⟩
-          · obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hQ'.split_fwv hP
+          · obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hQ'.split_fwv hP hst
             obtain ⟨N, hrN, hNX⟩ := hrX.split
             have hu : N.toBC = u₁ := BC.Ty.LoanAtFP.det_fwv (hs₁.read_toBC hrN) hst
             subst hu
@@ -1381,8 +1391,9 @@ theorem fold_pass_actChainAt_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
             exact .inl (hRo (P' := (R ++ []) ++ .field k :: (S₀ ++ T)) (by rw [hπ]; simp)
               ⟨R ++ [], .field k :: (S₀ ++ T), τ_s, C, C.toBC, c', by simp, hs, hcand⟩)
           · exact hstop hleftR
-        rcases himg with ⟨αs', τs', rfl⟩ | ⟨τs', υs, rfl⟩
-        swap
+        rcases himg with ⟨αs', τs', rfl⟩ | ⟨τs', υs, rfl⟩ | ⟨τs', V', rfl⟩
+        rotate_left
+        · exact hstop hleftR
         · exact hstop hleftR
         /- an ADT image: ActNRAISE (round m481A) of `K` to an admissible header, then the FOLD-level
            walk below it (the subject at the end of the chain: `T = []`) -/
@@ -1469,7 +1480,7 @@ theorem fold_pass_actChainAt_m481A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.
           hpin₁, hπN', hw₁.readback, hf', hnext, hT₁, hk₁, ?_⟩)
         rw [hΘ₁, hK'to]
         exact hgood
-      · obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hR.split_fwv hP
+      · obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hR.split_fwv hP hst
         obtain ⟨N, hrN, hNK⟩ := hK.split
         have hu : N.toBC = u₁ := BC.Ty.LoanAtFP.det_fwv (hs₁.read_toBC hrN) hst
         subst hu

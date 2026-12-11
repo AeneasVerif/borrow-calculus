@@ -66,6 +66,20 @@ theorem BC.Ty.allLifetimes_skel (τ : BC.Ty) :
   | fnPtr n C τs τ ihs ih =>
       simp only [BC.Ty.skel, BorrowCheck.BC.Ty.fullLifetimes,
         BorrowCheck.BC.Ty.lifetimes, foldl_union_skel _ _ ihs, ih]
+  | variants T τs V _ ihV =>
+      rw [BC.Ty.skel_variants]
+      ext α
+      rw [BorrowCheck.BC.Ty.mem_fullLifetimes_variants, BorrowCheck.BC.Ty.mem_lifetimes_variants]
+      constructor
+      · rintro (h | ⟨υs, hυs, υ, hυ, hα⟩)
+        · simp at h
+        · obtain ⟨o, ho, he⟩ := List.mem_map.mp hυs
+          obtain ⟨ws, rfl, rfl⟩ := Option.map_eq_some_iff.mp he
+          obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ
+          exact ⟨ws, ho, w, hw, (ihV ws ho w hw) ▸ hα⟩
+      · rintro ⟨ws, hws, w, hw, hα⟩
+        exact Or.inr ⟨ws.map BC.Ty.skel, List.mem_map.mpr ⟨some ws, hws, rfl⟩, BC.Ty.skel w,
+          List.mem_map_of_mem hw, (ihV ws hws w hw).symm ▸ hα⟩
 
 /-- The symbols only depend on the skeleton. -/
 theorem BC.Ty.symbols_skel (τ : BC.Ty) : (BC.Ty.skel τ).symbolicIds = τ.symbolicIds := by
@@ -89,6 +103,19 @@ theorem BC.Ty.symbols_skel (τ : BC.Ty) : (BC.Ty.skel τ).symbolicIds = τ.symbo
       simp only [BC.Ty.skel, BorrowCheck.BC.Ty.symbolicIds, foldl_union_skel _ _ ihυ]
   | fnPtr n C τs τ ihs ih =>
       simp only [BC.Ty.skel, BorrowCheck.BC.Ty.symbolicIds, foldl_union_skel _ _ ihs, ih]
+  | variants T τs V _ ihV =>
+      rw [BC.Ty.skel_variants]
+      ext s
+      rw [BorrowCheck.BC.Ty.mem_symbolicIds_variants, BorrowCheck.BC.Ty.mem_symbolicIds_variants]
+      constructor
+      · rintro ⟨υs, hυs, υ, hυ, hs⟩
+        obtain ⟨o, ho, he⟩ := List.mem_map.mp hυs
+        obtain ⟨ws, rfl, rfl⟩ := Option.map_eq_some_iff.mp he
+        obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ
+        exact ⟨ws, ho, w, hw, (ihV ws ho w hw) ▸ hs⟩
+      · rintro ⟨ws, hws, w, hw, hs⟩
+        exact ⟨ws.map BC.Ty.skel, List.mem_map.mpr ⟨some ws, hws, rfl⟩, BC.Ty.skel w,
+          List.mem_map_of_mem hw, (ihV ws hws w hw).symm ▸ hs⟩
 
 private theorem map_skel_substLifetimes (ρ : Lifetime → Lifetime) {τs : List BC.Ty}
     (ih : ∀ τ ∈ τs, BC.Ty.skel (τ.substLifetimes ρ) = (BC.Ty.skel τ).substLifetimes ρ) :
@@ -125,6 +152,17 @@ theorem BC.Ty.skel_substLifetimes (ρ : Lifetime → Lifetime) (τ : BC.Ty) :
   | fnPtr n C τs τ ihs ih =>
       simp only [BC.Ty.skel, BorrowCheck.BC.Ty.substLifetimes,
         map_skel_substLifetimes ρ ihs, ih]
+  | variants T τs V _ ihV =>
+      rw [BorrowCheck.BC.Ty.substLifetimes_variants, BC.Ty.skel_variants, BC.Ty.skel_variants,
+        BorrowCheck.BC.Ty.substLifetimes_variants]
+      simp only [List.map_nil, List.map_map, BorrowCheck.BC.Ty.variants.injEq, true_and]
+      apply List.map_congr_left
+      intro o ho
+      cases o with
+      | none => rfl
+      | some ws =>
+          simp only [Function.comp_apply, Option.map_some, List.map_map, Option.some.injEq]
+          exact List.map_congr_left (fun w hw => ihV ws ho w hw)
 
 /-- A renaming fixing the free lifetimes of a view keeps its skeleton: it only renames the
     lifetimes of its layout annotations. -/

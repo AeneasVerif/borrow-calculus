@@ -36,7 +36,7 @@ def Value.deadMbCount : Value → Nat
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .box v
   | .bot (some v) _ | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) =>
       v.deadMbCount
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.deadMbCount vs
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => Values.deadMbCount vs
 
 def Values.deadMbCount : List Value → Nat
   | [] => 0
@@ -98,6 +98,13 @@ theorem Write.deadMbCount_pin {w w' nv : Value} {P : PathElems}
       omega
   | @fieldAdt v v_n out υ_f υ' T n cons αs τs υs ηs ζ φ f projs Pi hv hlookup hP hout hinner
       ih =>
+      intro hr
+      subst hv hP hout
+      have h := ih hnv (hr.after_child hlookup)
+      have hs := Values.deadMbCount_set (x := υ') hlookup
+      simp only [Value.deadMbCount]
+      omega
+  | @fieldVariants v v_n out υ_f υ' T n τs υs V f projs Pi hv hlookup hP hout hinner ih =>
       intro hr
       subst hv hP hout
       have h := ih hnv (hr.after_child hlookup)
@@ -252,6 +259,26 @@ theorem Value.endable_visibleChild {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.
                   have h' := hall i (by simpa using hi)
                   simpa [hget] using h'
               | _ => simp_all
+      | _ => simp [Value.visibleChildAt] at h
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          have hn : n < V.length := by
+            by_contra hn
+            simp [Value.visibleChildAt, hn] at h
+          simp only [Value.visibleChildAt, hn, if_true] at h
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp h
+          simp only [Value.toBC] at hend
+          cases hend with
+          | variants hv hall =>
+              injection hv with h1 h2 h3
+              subst h3
+              have hl : BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) n =
+                  some (vs.map Value.toBC) := by
+                simp [BC.Variants.lookup, hn]
+              have h' := hall n _ hl i (by simpa using hi)
+              simpa [hget] using h'
+          | _ => simp_all
       | _ => simp [Value.visibleChildAt] at h
   | ifThenElse s b w τ_i_0 τ =>
       cases e with

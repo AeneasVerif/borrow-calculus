@@ -17,6 +17,7 @@ public import BorrowCheck.LLBCA.Reorganization
 public import BorrowCheck.BC.Proofs.Reorganization
 public import BorrowCheck.LLBCA.Proofs.StrongToWeak
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportMeasures
+public import BorrowCheck.LLBCA.Proofs.Typing.VariantsTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.TargetSupport
 public import BorrowCheck.BC.Proofs.Basic
 
@@ -68,10 +69,13 @@ noncomputable def Value.liveTransportWork : Value → Nat
   | .cyclicResBorrow _ _ β₀ β _ f p ts =>
       1 + sizeOf β₀ + sizeOf β + bcValueWork f + bcValueWork p + bcListWork ts
   | .box v => 1 + v.liveTransportWork
-  /- The fields of an ADT node do not count: the transport realizes them through the
-     `Value.adtCount` component of its measure (`reports/bc3-wC-m485.md` C1). -/
+  /- The fields of an ADT node or a set of variants do not count: the transport realizes
+     them through the `Value.adtCount` component of its measure (`reports/bc3-wC-m485.md`
+     C1). -/
   | .adt T n _ αs ts vs _ _ _ =>
       3 + sizeOf T + sizeOf n + sizeOf (αs.map Prod.fst) + bcListWork ts + vs.length
+  | .variants T n ts vs _ =>
+      3 + sizeOf T + sizeOf n + bcListWork ts + vs.length
   | .bot none τ => 1 + sizeOf τ
   | .bot (some v) τ => 1 + v.liveTransportWork + sizeOf τ
   | .fnPtr _ τs τ_fn _ => 1 + bcListWork τs + bcValueWork τ_fn
@@ -97,7 +101,7 @@ def Value.resTrueCount : Value → Nat
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .box v
   | .bot (some v) _ | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) =>
       v.resTrueCount
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.resTrueCount vs
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => Values.resTrueCount vs
   | .resLoan res _ _ _ _ v _ _ _ _ _ => (if res then 1 else 0) + v.resTrueCount
 
 def Values.resTrueCount : List Value → Nat
@@ -118,7 +122,7 @@ def Value.resFalseLoans : Value → List LoanId
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .box v
   | .bot (some v) _ | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) =>
       v.resFalseLoans
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.resFalseLoans vs
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => Values.resFalseLoans vs
   | .resLoan res ℓ _ _ _ v _ _ _ _ _ => (if res then [] else [ℓ]) ++ v.resFalseLoans
 
 def Values.resFalseLoans : List Value → List LoanId
@@ -580,6 +584,13 @@ theorem Value.AllValidLifetimes.noHardPendingIn {Γ : LftCtx} {v : Value}
             have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
             simp only [Value.adt.sizeOf_spec] at hsize
             omega) (Values.AllValidLifetimes.get hlvs i hi) rfl
+      | variants T c ts vs V =>
+          apply Values.noHard_of_get
+          intro i hi
+          exact ih (sizeOf vs[i]) (by
+            have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+            simp only [Value.variants.sizeOf_spec] at hsize
+            omega) (Values.AllValidLifetimes.get hvalid.1 i hi) rfl
       | bot inner τ =>
           cases inner with
           | none => trivial
@@ -861,9 +872,31 @@ private theorem Literal.materialize_tf {D : BC.DeclCtx} {Δ : TyVarCtx}
   | mutBorrow hs | shrBorrow hs | mutLoan hs | shrLoan hs | resLoan hs | resBorrow hs
   | resLoanLeft hs | resBorrowLeft hs | shrLoanSubsumed hs | box hs | tuple hs
   | mutLoanDeadLeft hs | shrLoanDeadLeft hs | adt hs | cons hs | consAdt _ hs
-  | adtStruct _ hs | adtStructAdt _ hs | fnPtr hs => cases hs
+  | adtStruct _ hs | adtStructAdt _ hs | fnPtr hs | variants hs | variantsAdt hs
+  | variantsStruct hs | variantsCons hs => cases hs
+  | consVariants _ ht | adtVariants _ ht => cases ht
   | bot hs ht | mutLoanRightForget hs ht | mutLoanRight hs ht | shrLoanRight hs ht => cases ht
   | resLoanRight ht | resBorrowRight ht | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases ht
+
+private theorem bcValueWork_get_le_bcListWork (τs : List BC.Ty) (i : Nat) (hi : i < τs.length) :
+    bcValueWork τs[i] ≤ bcListWork τs := by
+  induction τs generalizing i with
+  | nil => simp at hi
+  | cons τ τs ih =>
+      cases i with
+      | zero =>
+          simp only [List.getElem_cons_zero, bcListWork]
+          omega
+      | succ i =>
+          simp only [List.getElem_cons_succ, bcListWork]
+          have := ih i (by simpa using hi)
+          omega
+
+private theorem sizeOf_lookup_lt {V : List (Option (List BC.Ty))} {n : Nat} {μs : List BC.Ty}
+    (h : BC.Variants.lookup V n = some μs) : sizeOf μs < sizeOf V := by
+  have := List.sizeOf_lt_of_mem (BC.Variants.lookup_mem h)
+  simp only [Option.some.sizeOf_spec] at this
+  omega
 
 private theorem sizeOf_le_coe (a : Option Lifetime) :
     1 ≤ sizeOf a ∧ sizeOf a ≤ sizeOf (BC.LftVar.ofOpt a) := by
@@ -997,6 +1030,26 @@ theorem Subtype.anchorsDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α :
       | false => exact hζ
     exact Values.anchorsDead_of_forall_get fun k hk =>
       ih k (by omega) (Values.anchorsDead_get hvs k (by omega))
+  case variants =>
+    intro _ _ v v' _ _ _ _ _ vs vs' _ _ _ hv hv' _ _ _ _ _ _ _ _ _ _ _ _ _ hlen _ ih h
+    subst hv hv'
+    exact Values.anchorsDead_of_forall_get fun k hk =>
+      ih k (by omega) (Values.anchorsDead_get h k (by omega))
+  case consVariants =>
+    intro _ _ v v' _ _ _ _ vs vs' _ hv hv' _ _ _ _ hlen _ ih h
+    subst hv hv'
+    exact Values.anchorsDead_of_forall_get fun k hk =>
+      ih k (by omega) (Values.anchorsDead_get h.2 k (by omega))
+  case variantsCons =>
+    intro _ _ v v' _ _ _ _ vs vs' _ hv hv' _ _ _ hlen _ ih h
+    subst hv hv'
+    exact ⟨BC.LftDead.emptyDead rfl, Values.anchorsDead_of_forall_get fun k hk =>
+      ih k (by omega) (Values.anchorsDead_get h k (by omega))⟩
+  case variantsAdt =>
+    intro _ _ v v' _ _ _ _ _ _ _ vs vs' _ hv hv' _ _ hlen _ _ _ _ _ _ _ ih h
+    subst hv hv'
+    exact ⟨BC.LftDead.emptyDead rfl, Values.anchorsDead_of_forall_get fun k hk =>
+      ih k (by omega) (Values.anchorsDead_get h k (by omega))⟩
 
 private theorem Values.anchorsHidden_of_forall_get :
     ∀ {vs : List Value}, (∀ k (hk : k < vs.length), vs[k].AnchorsHidden) →
@@ -1080,6 +1133,26 @@ theorem Subtype.anchorsHidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α
       | false => exact hζ
     exact Values.anchorsHidden_of_forall_get fun k hk =>
       ih k (by omega) (Values.anchorsHidden_get hvs k (by omega))
+  case variants =>
+    intro _ _ v v' _ _ _ _ _ vs vs' _ _ _ hv hv' _ _ _ _ _ _ _ _ _ _ _ _ _ hlen _ ih h
+    subst hv hv'
+    exact Values.anchorsHidden_of_forall_get fun k hk =>
+      ih k (by omega) (Values.anchorsHidden_get h k (by omega))
+  case consVariants =>
+    intro _ _ v v' _ _ _ _ vs vs' _ hv hv' _ _ _ _ hlen _ ih h
+    subst hv hv'
+    exact Values.anchorsHidden_of_forall_get fun k hk =>
+      ih k (by omega) (Values.anchorsHidden_get h.2 k (by omega))
+  case variantsCons =>
+    intro _ _ v v' _ _ _ _ vs vs' _ hv hv' _ _ _ hlen _ ih h
+    subst hv hv'
+    exact ⟨rfl, Values.anchorsHidden_of_forall_get fun k hk =>
+      ih k (by omega) (Values.anchorsHidden_get h k (by omega))⟩
+  case variantsAdt =>
+    intro _ _ v v' _ _ _ _ _ _ _ vs vs' _ hv hv' _ _ hlen _ _ _ _ _ _ _ ih h
+    subst hv hv'
+    exact ⟨rfl, Values.anchorsHidden_of_forall_get fun k hk =>
+      ih k (by omega) (Values.anchorsHidden_get h k (by omega))⟩
 
 /-- A subtyped-value sequence sets no fold anchor. -/
 theorem subtypedValSequence.anchorsDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -1088,7 +1161,97 @@ theorem subtypedValSequence.anchorsDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
   | _, _, [], _, h, ha => h ▸ ha
   | _, _, _ :: _, _, ⟨_, hs, _, _, hrest⟩, ha => subtypedValSequence.anchorsDead hrest (hs.anchorsDead ha)
 
-set_option maxHeartbeats 1000000 in
+/-- `Value.TransportKeptF` into a set of variants, field by field, from a set of variants or an
+    ADT value without hidden lifetimes. -/
+private theorem Value.TransportKeptF.to_variants {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {y : Value} {vs outs : List Value} {T : String} {m : Nat}
+    {τs : List BC.Ty} {W : List (Option (List BC.Ty))}
+    (hy : (∃ T₀ m₀ τs₀ V₀, y = .variants T₀ m₀ τs₀ vs V₀) ∨
+      ∃ T₀ m₀ c hdr τs₀ ζ φ, y = .adt T₀ m₀ c hdr τs₀ vs [] ζ φ)
+    (hlen : outs.length = vs.length)
+    (h : ∀ j (hj : j < vs.length) (hj' : j < outs.length),
+      vs[j].TransportKeptF D Δ Γ Α outs[j]) :
+    y.TransportKeptF D Δ Γ Α (.variants T m τs outs W) := by
+  obtain ⟨hc, hF⟩ := Values.FFKept.of_get hlen fun j hj hj' => (h j hj hj').2.2.2.2
+  have hfo : ∀ {Γe : LftCtx} {Αe : BC.LftSet} {inside : Bool}, BC.Ctx.Le Γ Γe →
+      (∀ x ∈ Γ.live, x ∈ Γe.live) →
+      (∀ β ∈ Α, inside = true ∨ BC.LftDead Γe β ∨ ∃ γ ∈ Αe, BC.LftLe Γe β γ) →
+      Values.FoldsOk D Δ Γe Αe inside vs → Values.FoldsOk D Δ Γe Αe inside outs :=
+    fun hle hl hΑ hv => Values.FoldsOk.of_get fun j hj =>
+      (h j (by omega) hj).1 hle hl hΑ (Values.FoldsOk.get hv j (by omega))
+  have hres : ∀ r ∈ Values.resFalseLoans vs, r ∈ Values.resFalseLoans outs :=
+    Values.resKept_of_get hlen fun j hj hj' => (h j hj hj').2.1
+  have hac : ∀ {Γa : LftCtx}, Values.AnchorsDead Γa vs → Values.AnchorsDead Γa outs ∧
+      (Values.AnchorsContained Γa vs → Values.AnchorsContained Γa outs) :=
+    fun hd => Values.acKept_of_get hlen (fun j hj hj' => (h j hj hj').2.2.1) hd
+  have hch : ∀ e d', (Value.variants T m τs outs W).childAt e = some d' →
+      ∃ e₀ d, y.childAt e₀ = some d ∧ d.FoldFieldsKeptV d' := by
+    intro e d' hd'
+    cases e with
+    | field i =>
+        change outs[i]? = some d' at hd'
+        obtain ⟨hi', rfl⟩ := List.getElem?_eq_some_iff.mp hd'
+        refine ⟨.field i, vs[i]'(by omega), ?_, (h i (by omega) hi').2.2.2.1⟩
+        rcases hy with ⟨_, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, _, rfl⟩
+        · exact List.getElem?_eq_getElem _
+        · exact List.getElem?_eq_getElem _
+    | _ => simp [Value.childAt] at hd'
+  rcases hy with ⟨T₀, m₀, τs₀, V₀, rfl⟩ | ⟨T₀, m₀, c, hdr, τs₀, ζ, φ, rfl⟩
+  · exact ⟨fun _ _ _ hle hl hΑ hv => hfo hle hl hΑ hv, hres, fun hd => hac hd,
+      Value.FoldFieldsKeptV.of_children (fun _ _ _ _ _ _ _ _ he _ => by cases he)
+        (fun _ ⟨_, _, _, _, _, _, _, _, he, _⟩ => by cases he) hch,
+      ⟨by simp only [Value.adtCount]; omega, hF⟩⟩
+  · have hnil : ∀ z : Option Lifetime, (z.toList.flatMap fun ζ =>
+        ([] : List Lifetime).map fun η => (⟨some ζ, some η⟩ : BC.LftOptConstraint)) = [] :=
+      fun _ => List.flatMap_eq_nil_iff.mpr fun _ _ => rfl
+    refine ⟨fun _ _ _ hle hl hΑ hv => hfo hle hl hΑ ?_, hres, fun hd => hac hd.2,
+      Value.FoldFieldsKeptV.of_children (fun _ _ _ _ _ _ _ _ he _ => by cases he)
+        (fun _ ⟨_, _, _, _, _, _, _, _, he, ha⟩ => by cases he; simp at ha) hch,
+      ⟨by simp only [Value.adtCount]; omega, fun hv => hF hv.2⟩⟩
+    have hfo' := hv.2
+    simp only [hnil, BC.LftCtx.extend_nil_nil] at hfo'
+    exact hfo'
+
+/-- `Value.TransportKeptF` from a set of variants into an ADT value without hidden lifetimes nor
+    fold anchor, field by field, given the folded-field typing at `∅` of the target. -/
+private theorem Value.TransportKeptF.variants_to_adt {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : BC.LftSet} {T T' : String} {m m' : Nat} {τs τs' : List BC.Ty}
+    {V : List (Option (List BC.Ty))} {vs outs : List Value} {c' : Bool}
+    {hdr' : Option AdtHeader} {φ' : Bool}
+    (hlen : outs.length = vs.length)
+    (h : ∀ j (hj : j < vs.length) (hj' : j < outs.length),
+      vs[j].TransportKeptF D Δ Γ Α outs[j])
+    (hloc : ∀ (αs : List (Option Lifetime)) (θ₀ : BC.Ty) (T_d : BC.TypeDecl),
+      c' = false → hdr' = some (αs, θ₀) → D.HasTypeDecl T' T_d →
+      ∀ k (hk : k < outs.length)
+        (hk' : k < (T_d.fieldTypesExists m' αs τs' (([] : List Lifetime).map some)).length),
+        HasType D Δ (Γ.killOpt none) ∅ outs[k]
+          (T_d.fieldTypesExists m' αs τs' (([] : List Lifetime).map some))[k]) :
+    (Value.variants T m τs vs V).TransportKeptF D Δ Γ Α
+      (.adt T' m' c' hdr' τs' outs [] none φ') := by
+  obtain ⟨hc, hF⟩ := Values.FFKept.of_get hlen fun j hj hj' => (h j hj hj').2.2.2.2
+  refine ⟨fun _ _ _ hle hl hΑ hv => ⟨Or.inl (.emptyDead rfl), ?_⟩,
+    Values.resKept_of_get hlen fun j hj hj' => (h j hj hj').2.1,
+    fun hd => ?_,
+    Value.FoldFieldsKeptV.of_children
+      (fun _ _ _ _ _ _ _ _ he hη => by cases he; exact absurd rfl hη)
+      (fun _ ⟨_, _, _, _, _, _, _, _, he, _⟩ => by cases he) ?_,
+    ⟨by simp only [Value.adtCount]; omega, fun hv => ⟨hloc, hF hv⟩⟩⟩
+  · simp only [Option.toList_none, List.flatMap_nil, BC.LftCtx.extend_nil_nil]
+    exact Values.FoldsOk.of_get fun j hj =>
+      (h j (by omega) hj).1 hle hl hΑ (Values.FoldsOk.get hv j (by omega))
+  · obtain ⟨h1, h2⟩ := Values.acKept_of_get hlen (fun j hj hj' => (h j hj hj').2.2.1) hd
+    exact ⟨⟨.emptyDead rfl, h1⟩, h2⟩
+  · intro e d' hd'
+    cases e with
+    | field i =>
+        change outs[i]? = some d' at hd'
+        obtain ⟨hi', rfl⟩ := List.getElem?_eq_some_iff.mp hd'
+        exact ⟨.field i, vs[i]'(by omega), List.getElem?_eq_getElem _,
+          (h i (by omega) hi').2.2.2.1⟩
+    | _ => simp [Value.childAt] at hd'
+
+set_option maxHeartbeats 2000000 in
 theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
     {Γ Γ' Γh : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
     {v : Value} {τ τ' : BC.Ty}
@@ -1201,6 +1364,382 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
               Forgettable D Δ Γ Α inside v := fun hf =>
             transportForgettableBackward hD hwf (Value.AllValidLifetimesH.toValid hl hvalid)
               hto hf hHL hAD
+          have hwfτC : BC.Ty.WellFormed D Δ.toBC τ := hto ▸ (hwf.weak hD).toBCWF
+          /- Field-wise transport, shared by the set-of-variants cases: each field
+             of `vs` is retargeted to the matching type of `μs`, along a BC
+             subtyping step made trans-free. The fields are realized through the
+             `Value.adtCount` component of the measure: a field has fewer ADT nodes
+             than the node it sits in. -/
+          have buildFields : ∀ {Λ₁ : Finset LoanId} (vs : List Value) (μs : List BC.Ty),
+              (∀ i (hi : i < vs.length), vs[i].adtCount < a) →
+              (Value.tuple vs).loanSet ⊆ Λ₁ → vs.length = μs.length →
+              Values.WellFormed D Δ Γ Α vs true → Values.AllValidLifetimesH Γ' Γh vs →
+              (∀ η ∈ Values.hidden vs, η ∈ Γ.live) → Values.AnchorsDead Γ vs →
+              BC.Tys.ValidLifetimes Γ' μs →
+              (∀ i (hi : i < vs.length) (hi' : i < μs.length),
+                BC.Subtype D Δ.toBC Γ Α vs[i].toBC μs[i]) →
+              Values.resTrueCount vs ≤ k →
+              ∃ outs : List Value, ∃ hlenOut : vs.length = outs.length,
+                (∀ j (hj : j < vs.length),
+                  Subtype D Δ Γ Α
+                    ((Λ₁ ∪ (Value.tuple (vs.take j ++ vs.drop (j + 1))).loanSet) ∪
+                      (Value.tuple (outs.take j)).loanSet)
+                    vs[j] (outs[j]'(hlenOut ▸ hj))) ∧
+                outs.map Value.toBC = μs ∧
+                Values.AllValidLifetimesH Γ' Γh outs ∧
+                (∀ (Alpha : Finset Lifetime), (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+                  Values.hardCount Alpha outs ≤ Values.hardCount Alpha vs) ∧
+                Values.resTrueCount outs ≤ Values.resTrueCount vs ∧
+                (∀ j (hj : j < vs.length) (hj' : j < outs.length),
+                  vs[j].TransportKeptF D Δ Γ Α outs[j]) := by
+            intro Λ₁ vs μs hlt hΛ₁ hlenμ hwfvs hvalidvs hHLvs hADvs hallμs hfieldSub hkvs
+            have build : ∀ i, (hi : i ≤ vs.length) →
+                ∃ outs : List Value,
+                  outs.length = i ∧
+                  (∀ j (hj : j < i) (hjOut : j < outs.length),
+                    Subtype D Δ Γ Α
+                      (Λ₁ ∪ (Value.tuple (outs.take j)).loanSet)
+                      (vs[j]'(by omega)) (outs[j]'hjOut)) ∧
+                  (∀ j (hj : j < i) (hjOut : j < outs.length),
+                    (outs[j]'hjOut).toBC = μs[j]'(by omega)) ∧
+                  Values.AllValidLifetimesH Γ' Γh outs ∧
+                  (∀ (Alpha : Finset Lifetime),
+                    (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+                    Values.hardCount Alpha outs ≤ Values.hardCount Alpha (vs.take i)) ∧
+                  Values.resTrueCount outs ≤ Values.resTrueCount (vs.take i) ∧
+                  (∀ j (hj : j < i) (hjOut : j < outs.length),
+                    (vs[j]'(by omega)).TransportKeptF D Δ Γ Α (outs[j]'hjOut)) := by
+              intro i hi
+              induction i with
+              | zero =>
+                  exact ⟨[], rfl, (fun _ hj _ => by omega), (fun _ hj _ => by omega), trivial,
+                    (fun _ _ => Nat.zero_le _), Nat.zero_le _, (fun _ hj _ => by omega)⟩
+              | succ i ihi =>
+                  have hiElem : i < vs.length := by omega
+                  have hiμ : i < μs.length := by omega
+                  obtain ⟨outs, hlenOut, hsubsOut, htosOut, hvalidOut, hcleanOut, hrcOut,
+                      hkeptsOut⟩ := ihi (by omega)
+                  have hΛi : vs[i].loanSet ⊆ Λ₁ ∪ (Value.tuple outs).loanSet := by
+                    intro ℓ hℓ
+                    exact Finset.mem_union_left _
+                      (hΛ₁ (loanSet_get_subset_tuple vs i hiElem hℓ))
+                  have hσsub := hfieldSub i hiElem hiμ
+                  have hwfi := Values.WellFormed.get hwfvs i hiElem
+                  obtain ⟨out, hsubOut, htoOut, -, -, hvalidOne, hcleanOne, hrcOne, hkeptOne⟩ :=
+                    (iha _ (hlt i hiElem) _).1 (Nat.le_refl _) hΛi rfl hwfi
+                      (fun η hη => hHLvs η (Values.mem_hidden_of_getElem hiElem hη))
+                      (Values.anchorsDead_get hADvs i hiElem)
+                      (Values.AllValidLifetimesH.get hvalidvs i hiElem)
+                      (BC.Tys.ValidLifetimes.get hallμs i hiμ)
+                      (hσsub.toTransFreeRec hD (hwfi.weak hD).toBCWF (hwfi.weak hD).toBC_closed
+                        ((hσsub.closed_iff hD).mp (hwfi.weak hD).toBC_closed))
+                      (Nat.lt_succ_self _)
+                      (le_trans (Values.resTrueCount_get_le vs i hiElem) hkvs)
+                  have htakeVs : vs.take (i + 1) = vs.take i ++ [vs[i]] := by
+                    rw [List.take_add_one, List.getElem?_eq_getElem hiElem]
+                    rfl
+                  refine ⟨outs ++ [out], by simp [hlenOut], ?_, ?_,
+                    Values.AllValidLifetimesH.append_one hvalidOut hvalidOne, ?_, ?_, ?_⟩
+                  · intro j hj hjOut
+                    by_cases hji : j < i
+                    · convert hsubsOut j hji (by omega) using 1
+                      · rw [List.take_append_of_le_length (by omega)]
+                      · exact List.getElem_append_left (by omega)
+                    · have hjiEq : j = i := by omega
+                      subst j
+                      have htakeOut : outs.take i = outs :=
+                        (List.take_eq_self_iff outs).mpr (by omega)
+                      simpa [hlenOut, htakeOut,
+                        List.take_append_of_le_length (show i ≤ outs.length by omega)] using
+                        hsubOut
+                  · intro j hj hjOut
+                    by_cases hji : j < i
+                    · convert htosOut j hji (by omega) using 1
+                      exact congrArg Value.toBC (List.getElem_append_left (by omega))
+                    · have hjiEq : j = i := by omega
+                      subst j
+                      simpa [hlenOut] using htoOut
+                  · intro Alpha hdead
+                    have h1 := hcleanOut Alpha hdead
+                    have h2 := hcleanOne Alpha hdead
+                    rw [htakeVs, Values.hardCount_append_one, Values.hardCount_append_one]
+                    omega
+                  · rw [htakeVs, Values.resTrueCount_append_one, Values.resTrueCount_append_one]
+                    omega
+                  · intro j hj hjOut
+                    by_cases hji : j < i
+                    · rw [List.getElem_append_left (by omega)]
+                      exact hkeptsOut j hji (by omega)
+                    · have hjiEq : j = i := by omega
+                      subst j
+                      have hlast : (outs ++ [out])[i]'hjOut = out := by
+                        simp [hlenOut]
+                      rw [hlast]
+                      exact hkeptOne
+            obtain ⟨outs, hlenOut, hsubsOut, htosOut, hvalidOut, hcleanOut, hrcOut,
+                hkeptsOut⟩ := build vs.length (by omega)
+            have htakeVs : vs.take vs.length = vs := (List.take_eq_self_iff vs).mpr (by omega)
+            rw [htakeVs] at hrcOut hcleanOut
+            refine ⟨outs, hlenOut.symm, ?_, ?_, hvalidOut, hcleanOut, hrcOut,
+              fun j hj hj' => hkeptsOut j hj hj'⟩
+            · intro j hj
+              apply Subtype.antiLoanSet (hsub := hsubsOut j hj (by omega))
+              intro ℓ hℓ
+              simp only [Finset.mem_union] at hℓ ⊢
+              rcases hℓ with (hbase | hprefix)
+              · rcases hbase with hbase | hother
+                · exact Or.inl hbase
+                · exact Or.inl (hΛ₁ (tupleLoanSet_mono
+                    (fun w hw => by
+                      simp only [List.mem_append] at hw
+                      rcases hw with hw | hw
+                      · exact List.mem_of_mem_take hw
+                      · exact List.mem_of_mem_drop hw)
+                    hother))
+              · exact Or.inr hprefix
+            · exact Values.toBC_map_eq (by omega) (fun j hj => htosOut j (by omega) hj)
+          /- A set of variants transported to a set of variants of the same actual
+             constructor: the fields are retargeted, the other variants follow the BC
+             step (`Subtype-Variants`). -/
+          have variantsToVariants : ∀ {T : String} {m : Nat} {τs₀ : List BC.Ty}
+              {vs : List Value} {V₀ : List (Option (List BC.Ty))} {τs' : List BC.Ty}
+              {V' : List (Option (List BC.Ty))} {μs : List BC.Ty},
+              v = .variants T m τs₀ vs V₀ → τ' = .variants T τs' V' →
+              BC.Variants.lookup V' m = some μs →
+              (∀ i, BC.Variants.lookup V₀ i ≠ none → BC.Variants.lookup V' i ≠ none) →
+              (∀ i υs υs', BC.Variants.lookup V₀ i = some υs ∧
+                BC.Variants.lookup V' i = some υs' → υs.length = υs'.length) →
+              (∀ i υs υs', BC.Variants.lookup V₀ i = some υs ∧
+                BC.Variants.lookup V' i = some υs' →
+                ∀ k (hk : k < υs.length) (hk' : k < υs'.length),
+                  BC.Subtype D Δ.toBC Γ Α υs[k] υs'[k]) →
+              vs.length = μs.length →
+              (∀ k (hk : k < vs.length) (hk' : k < μs.length),
+                BC.Subtype D Δ.toBC Γ Α vs[k].toBC μs[k]) →
+              ∃ v', Subtype D Δ Γ Α Λ v v' ∧ v'.toBC = τ' ∧
+                v'.WellFormed D Δ Γ Α true ∧
+                v'.liveTransportWork ≤ v.liveTransportWork + bcValueWork τ' ∧
+                v'.AllValidLifetimesH Γ' Γh ∧
+                (∀ Alpha : Finset Lifetime, (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+                  v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
+                v'.resTrueCount ≤ v.resTrueCount ∧ v.TransportKeptF D Δ Γ Α v' := by
+            intro T m τs₀ vs V₀ τs' V' μs hv hτ' hμ hcont hlens hpt hlenμ hfs
+            subst hv hτ'
+            have hτeq : τ = .variants T τs₀ (V₀.set m (some (vs.map Value.toBC))) := by
+              rw [← hto]
+              simp only [Value.toBC]
+            have hwfSrc := hwf
+            obtain ⟨hnone0, ⟨T_d, hd, hn, hVwf, -⟩, hwfvs⟩ := hwf
+            obtain ⟨-, ⟨T_d', hd', -, hlenV₀, -, -⟩, -⟩ :=
+              BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+            obtain rfl := hd.unique hd'
+            rw [List.length_set] at hlenV₀
+            obtain ⟨-, ⟨T_d'', hd'', -, hlenV', -, -⟩, -⟩ :=
+              BC.Ty.WellFormedL.variants_iff.mp hwfτ'C.toL
+            obtain rfl := hd.unique hd''
+            have hsh := (BC.Subtype.toCompat hD hsubBC hwfτC).toShape
+            rw [hτeq] at hsh
+            simp only [BC.Ty.shape, BC.Shape.adt.injEq] at hsh
+            obtain ⟨hlenτ, hargs⟩ := BC.Tys.compat_of_shape
+              (BC.Ty.WellFormed.variants_inv hVwf).1 (BC.Ty.WellFormed.variants_inv hwfτ'C).1 hsh.2
+            have hallμs : BC.Tys.ValidLifetimes Γ' μs :=
+              BC.Ty.ValidLifetimes_variants.mp hallτ' μs (BC.Variants.lookup_mem hμ)
+            have hτwork := bcListWork_le_sizeOf τs'
+            have hlt : ∀ i (hi : i < vs.length), vs[i].adtCount < a := fun i hi => by
+              have := Values.adtCount_get_le vs i hi
+              simp only [Value.adtCount] at hA
+              omega
+            obtain ⟨outs, hlenOut, hsubs, hmapOut, hvalidOut, hcleanOut, hrcOut, hkepts⟩ :=
+              buildFields (Λ₁ := Λ) vs μs hlt hΛ hlenμ hwfvs hvalid.1 hHL hAD hallμs hfs
+                (by simpa only [Value.resTrueCount] using hk)
+            have hlenW : V₀.length = (V'.set m none).length := by rw [List.length_set]; omega
+            obtain ⟨hcont', hlens', hpt'⟩ :
+                (∀ i, BC.Variants.lookup V₀ i ≠ none →
+                  BC.Variants.lookup (V'.set m none) i ≠ none) ∧
+                (∀ i υs υs', BC.Variants.lookup V₀ i = some υs ∧
+                  BC.Variants.lookup (V'.set m none) i = some υs' → υs.length = υs'.length) ∧
+                (∀ i υs υs', BC.Variants.lookup V₀ i = some υs ∧
+                  BC.Variants.lookup (V'.set m none) i = some υs' →
+                    ∀ k (hk : k < υs.length) (hk' : k < υs'.length),
+                      BC.Subtype D Δ.toBC Γ Α υs[k] υs'[k]) := by
+              refine ⟨?_, ?_, ?_⟩
+              · intro i hi
+                have him : i ≠ m := by
+                  rintro rfl
+                  exact hi hnone0
+                rw [BC.Variants.lookup_set_ne him]
+                exact hcont i hi
+              · intro i υs υs' h
+                exact hlens i υs υs' ⟨h.1, (BC.Variants.lookup_set_none_eq_some h.2).2⟩
+              · intro i υs υs' h
+                exact hpt i υs υs' ⟨h.1, (BC.Variants.lookup_set_none_eq_some h.2).2⟩
+            subst hmapOut
+            have hfull : (BC.Ty.variants T τs' ((V'.set m none).set m
+                (some (T_d.fieldTypes m T_d.emptyLftArgs τs')))).WellFormed D Δ.toBC := by
+              rw [List.set_set]
+              exact hwfτ'C.variants_set_decl hD hd hn
+            have hsubV : Subtype D Δ Γ Α Λ (.variants T m τs₀ vs V₀)
+                (.variants T m τs' outs (V'.set m none)) :=
+              Subtype.variants_of_wf hd hlenτ hargs hlenW hfull.toL
+                (BC.Variants.lookup_set_none_self _ _) hcont' hlens' hpt' hlenOut hsubs
+            refine ⟨_, hsubV, ?_, hwfSrc.subtype hD hsubV hHL, ?_, ?_, ?_, ?_,
+              Value.TransportKeptF.to_variants (.inl ⟨_, _, _, _, rfl⟩) hlenOut.symm hkepts⟩
+            · simp only [Value.toBC]
+              rw [BC.Variants.set_set_of_lookup _ hμ]
+            · simp only [Value.liveTransportWork, bcValueWork, BC.Ty.variants.sizeOf_spec]
+              omega
+            · refine ⟨hvalidOut, BC.Ty.ValidLifetimes_variants.mpr fun υs hυs => ?_⟩
+              rcases BC.Variants.mem_of_mem_set hυs with h | h
+              · exact BC.Ty.ValidLifetimes_variants.mp hallτ' υs h
+              · cases h
+            · intro Alpha hdead
+              simpa only [Value.hardCount] using hcleanOut Alpha hdead
+            · simpa only [Value.resTrueCount] using hrcOut
+          /- A set of variants transported to its constructor application
+             (`Subtype-Variants-Cons`, then `Subtype-Adt`). -/
+          have variantsToCons : ∀ {T : String} {m : Nat} {τs₀ : List BC.Ty}
+              {vs : List Value} {V₀ : List (Option (List BC.Ty))} {τs' υs' : List BC.Ty},
+              v = .variants T m τs₀ vs V₀ → τ' = .cons T m τs' υs' →
+              vs.length = υs'.length →
+              (∀ k (hk : k < vs.length) (hk' : k < υs'.length),
+                BC.Subtype D Δ.toBC Γ Α vs[k].toBC υs'[k]) →
+              ∃ v', Subtype D Δ Γ Α Λ v v' ∧ v'.toBC = τ' ∧
+                v'.WellFormed D Δ Γ Α true ∧
+                v'.liveTransportWork ≤ v.liveTransportWork + bcValueWork τ' ∧
+                v'.AllValidLifetimesH Γ' Γh ∧
+                (∀ Alpha : Finset Lifetime, (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+                  v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
+                v'.resTrueCount ≤ v.resTrueCount ∧ v.TransportKeptF D Δ Γ Α v' := by
+            intro T m τs₀ vs V₀ τs' υs' hv hτ' hlenυ hfs
+            subst hv hτ'
+            have hτeq : τ = .variants T τs₀ (V₀.set m (some (vs.map Value.toBC))) := by
+              rw [← hto]
+              simp only [Value.toBC]
+            have hwfSrc := hwf
+            obtain ⟨-, ⟨T_d, hd, hn, hVwf, -⟩, hwfvs⟩ := hwf
+            obtain ⟨-, ⟨T_d', hd', -, hlenV₀, -, -⟩, -⟩ :=
+              BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+            obtain rfl := hd.unique hd'
+            rw [List.length_set] at hlenV₀
+            have hargsWF' := (BC.Ty.WellFormed.cons_iff.mp hwfτ'C).1
+            have hsh := (BC.Subtype.toCompat hD hsubBC hwfτC).toShape
+            rw [hτeq] at hsh
+            simp only [BC.Ty.shape, BC.Shape.adt.injEq] at hsh
+            obtain ⟨hlenτ, hargs⟩ := BC.Tys.compat_of_shape
+              (BC.Ty.WellFormed.variants_inv hVwf).1 hargsWF' hsh.2
+            have hallυs : BC.Tys.ValidLifetimes Γ' υs' := BC.Ty.ValidLifetimes_cons.mp hallτ'
+            have hτwork := bcListWork_le_sizeOf τs'
+            have hlt : ∀ i (hi : i < vs.length), vs[i].adtCount < a := fun i hi => by
+              have := Values.adtCount_get_le vs i hi
+              simp only [Value.adtCount] at hA
+              omega
+            obtain ⟨outs, hlenOut, hsubs, hmapOut, hvalidOut, hcleanOut, hrcOut, hkepts⟩ :=
+              buildFields (Λ₁ := Λ) vs υs' hlt hΛ hlenυ hwfvs hvalid.1 hHL hAD hallυs hfs
+                (by simpa only [Value.resTrueCount] using hk)
+            subst hmapOut
+            have hsubV : Subtype D Δ Γ Α Λ (.variants T m τs₀ vs V₀)
+                (.adt T m true none τs' outs [] none false) :=
+              Subtype.variants_to_cons hd hn hlenV₀.symm hlenτ hargs hlenOut hsubs
+            refine ⟨_, hsubV, by simp only [Value.toBC], hwfSrc.subtype hD hsubV hHL, ?_,
+              ⟨by simp [BC.LftValid], hvalidOut⟩, ?_, ?_,
+              Value.TransportKeptF.variants_to_adt hlenOut.symm hkepts
+                (fun _ _ _ h => absurd h (by decide))⟩
+            · simp only [Value.liveTransportWork, bcValueWork, BC.Ty.cons.sizeOf_spec,
+                Option.map_none, Option.none.sizeOf_spec]
+              omega
+            · intro Alpha hdead
+              simpa only [Value.hardCount] using hcleanOut Alpha hdead
+            · simpa only [Value.resTrueCount] using hrcOut
+          /- An ADT value without hidden lifetimes (a constructor application, or a
+             folded value whose constructor has no existential lifetime) transported to
+             a set of variants of its constructor: `Subtype-Adt` unfolds it and
+             retargets its fields, then `Subtype-Cons-Variants` and `Subtype-Variants`
+             build the set. -/
+          have adtToVariants : ∀ {T : String} {m : Nat} {cons : Bool}
+              {hdr : Option AdtHeader} {τs₀ : List BC.Ty} {vs : List Value}
+              {ζ : Option Lifetime} {φ : Bool}
+              {τs' : List BC.Ty} {V' : List (Option (List BC.Ty))} {μs : List BC.Ty},
+              v = .adt T m cons hdr τs₀ vs [] ζ φ → τ' = .variants T τs' V' →
+              τ.shape = .adt T (τs₀.map BC.Ty.shape) →
+              BC.Variants.lookup V' m = some μs →
+              vs.length = μs.length →
+              (∀ k (hk : k < vs.length) (hk' : k < μs.length),
+                BC.Subtype D Δ.toBC Γ Α vs[k].toBC μs[k]) →
+              ∃ v', Subtype D Δ Γ Α Λ v v' ∧ v'.toBC = τ' ∧
+                v'.WellFormed D Δ Γ Α true ∧
+                v'.liveTransportWork ≤ v.liveTransportWork + bcValueWork τ' ∧
+                v'.AllValidLifetimesH Γ' Γh ∧
+                (∀ Alpha : Finset Lifetime, (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
+                  v'.hardCount Alpha ≤ v.hardCount Alpha) ∧
+                v'.resTrueCount ≤ v.resTrueCount ∧ v.TransportKeptF D Δ Γ Α v' := by
+            intro T m cons hdr τs₀ vs ζ φ τs' V' μs hv hτ' hshτ hμ hlenμ hfs
+            subst hv hτ'
+            have hvalidvs : Values.AllValidLifetimesH Γ' Γh vs := by
+              cases hdr with
+              | none => exact hvalid.2
+              | some p =>
+                  obtain ⟨αs, θ₀⟩ := p
+                  exact hvalid.2.2.2.2
+            have hwfSrc := hwf
+            obtain ⟨T_d, hd, hshape, -, -, hn, hcons, hnc, -, -, -, hwfvs, hargsWF⟩ := hwf
+            /- Without hidden lifetimes, the value has no fold anchor, and its
+               constructor has no existential lifetime. -/
+            have hζex : ζ = none ∧ (cons ≠ true → T_d.ctorExists m = []) := by
+              cases cons with
+              | true => exact ⟨(hcons rfl).2.1, fun h => absurd rfl h⟩
+              | false =>
+                  obtain ⟨hηlen, -, hζne⟩ := hnc rfl
+                  refine ⟨?_, fun _ => (List.eq_nil_of_length_eq_zero hηlen.symm)⟩
+                  by_contra hne
+                  exact hζne hne rfl
+            obtain ⟨rfl, hexm⟩ := hζex
+            obtain ⟨-, ⟨T_d'', hd'', -, hlenV', -, -⟩, -⟩ :=
+              BC.Ty.WellFormedL.variants_iff.mp hwfτ'C.toL
+            obtain rfl := hd.unique hd''
+            have hsh := (BC.Subtype.toCompat hD hsubBC hwfτC).toShape
+            rw [hshτ] at hsh
+            simp only [BC.Ty.shape, BC.Shape.adt.injEq] at hsh
+            obtain ⟨hlenτ, hargs⟩ := BC.Tys.compat_of_shape
+              hargsWF (BC.Ty.WellFormed.variants_inv hwfτ'C).1 hsh.2
+            have hallμs : BC.Tys.ValidLifetimes Γ' μs :=
+              BC.Ty.ValidLifetimes_variants.mp hallτ' μs (BC.Variants.lookup_mem hμ)
+            have hτwork := bcListWork_le_sizeOf τs'
+            have hlt : ∀ i (hi : i < vs.length), vs[i].adtCount < a := fun i hi => by
+              have := Values.adtCount_get_le vs i hi
+              simp only [Value.adtCount] at hA
+              omega
+            obtain ⟨outs, hlenOut, hsubs, hmapOut, hvalidOut, hcleanOut, hrcOut, hkepts⟩ :=
+              buildFields (Λ₁ := Λ) vs μs hlt hΛ hlenμ hwfvs hvalidvs
+                (fun η hη => hHL η (List.mem_append_right _ hη)) hAD.2 hallμs hfs
+                (by simpa only [Value.resTrueCount] using hk)
+            subst hmapOut
+            have hfull : (BC.Ty.variants T τs' ((V'.set m none).set m
+                (some (T_d.fieldTypes m T_d.emptyLftArgs τs')))).WellFormed D Δ.toBC := by
+              rw [List.set_set]
+              exact hwfτ'C.variants_set_decl hD hd hn
+            have hsubV : Subtype D Δ Γ Α Λ (.adt T m cons hdr τs₀ vs [] none φ)
+                (.variants T m τs' outs (V'.set m none)) :=
+              .transRule (v₁ := .adt T m true none τs' outs [] none false)
+                (.adt rfl rfl hshape (by simp) hlenτ hargs (by simp)
+                  (fun h => (h rfl).elim) (by simp) (by simp)
+                  (fun hne => ⟨T_d, hd, hexm hne⟩) hlenOut hsubs (by simp))
+                (Subtype.cons_to_variants hd hn (BC.Variants.lookup_set_none_self _ _) rfl
+                  (fun _ _ => .refl) hfull.toL rfl
+                  (fun _ _ => .refl rfl))
+            refine ⟨_, hsubV, ?_, hwfSrc.subtype hD hsubV hHL, ?_, ?_, ?_, ?_,
+              Value.TransportKeptF.to_variants (.inr ⟨_, _, _, _, _, _, _, rfl⟩) hlenOut.symm
+                hkepts⟩
+            · simp only [Value.toBC]
+              rw [BC.Variants.set_set_of_lookup _ hμ]
+            · simp only [Value.liveTransportWork, bcValueWork, BC.Ty.variants.sizeOf_spec]
+              omega
+            · refine ⟨hvalidOut, BC.Ty.ValidLifetimes_variants.mpr fun υs hυs => ?_⟩
+              rcases BC.Variants.mem_of_mem_set hυs with h | h
+              · exact BC.Ty.ValidLifetimes_variants.mp hallτ' υs h
+              · cases h
+            · intro Alpha hdead
+              simpa only [Value.hardCount] using hcleanOut Alpha hdead
+            · simpa only [Value.resTrueCount] using hrcOut
           /- `toBC`'s hidden-SL case produces no BC wrapper at all, so a hidden
              LLBCα shared loan is a possible source of *every* BC shape: it
              reappears as an extra alternative in every `ToBC` inversion below,
@@ -1317,20 +1856,24 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
             case tuple =>
                 intro vs ts hv ht hlen hfields
                 cases ht
-            case litUntagged | litHidden | var | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+            case litUntagged | litHidden | var | mutLoanVisible | mutBorrow | adt | cons | variants
+                | deadMutBorrow
                 | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan
                 | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanReserved | resLoanVisible
                 | resBorrowReserved | resBorrowMutable | activatedResLoan | activatedResBorrow
-                | cyclicResLoanVisible | cyclicResBorrow | box | bot | ifThenElseTrue | ifThenElseFalse =>
+                | cyclicResLoanVisible | cyclicResBorrow | box | bot | ifThenElseTrue
+                | ifThenElseFalse =>
                 intros
                 rename_i he
                 cases he
           cases hsub with
           | symbolicLeft hs hc => exact symbolicLeft hs hc
           | symbolicElim hs ht =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst ht
               exact symbolicLeft hs (.refl rfl)
           | literalValue hsource htarget =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource; subst htarget
               rename_i actual
               apply Value.toBC_cases hto
@@ -1390,7 +1933,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
               case tuple =>
                   intro vs ts hv ht hlen hfields
                   cases ht
-              case var | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+              case var | mutLoanVisible | mutBorrow | adt | cons | variants | deadMutBorrow
                   | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan
                   | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanReserved | resLoanVisible
                   | resBorrowReserved | resBorrowMutable | activatedResLoan | activatedResBorrow
@@ -1400,6 +1943,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   rename_i he
                   cases he
           | symbolicSubtype hsource htarget hinner =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource; subst htarget
               apply Value.toBC_cases hto
               case fnPtr =>
@@ -1451,15 +1995,17 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
               case tuple =>
                   intro vs ts hv ht hlen hfields
                   cases ht
-              case litUntagged | litHidden | var | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+              case litUntagged | litHidden | var | mutLoanVisible | mutBorrow | adt | cons | variants | deadMutBorrow
                   | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan
                   | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanReserved | resLoanVisible
                   | resBorrowReserved | resBorrowMutable | activatedResLoan | activatedResBorrow
-                  | cyclicResLoanVisible | cyclicResBorrow | box | bot | ifThenElseTrue | ifThenElseFalse =>
+                  | cyclicResLoanVisible | cyclicResBorrow | box | bot | ifThenElseTrue
+                  | ifThenElseFalse =>
                   intros
                   rename_i he
                   cases he
           | ifThenElse hsource htarget h₀ h₁ =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource; subst htarget
               apply Value.toBC_cases hto
               case fnPtr =>
@@ -1543,7 +2089,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
               case tuple =>
                   intro vs ts hv ht hlen hfields
                   cases ht
-              case litUntagged | litHidden | var | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+              case litUntagged | litHidden | var | mutLoanVisible | mutBorrow | adt | cons | variants | deadMutBorrow
                   | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan
                   | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanReserved | resLoanVisible
                   | resBorrowReserved | resBorrowMutable | activatedResLoan | activatedResBorrow
@@ -1552,10 +2098,12 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   rename_i he
                   cases he
           | refl heq =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst heq
               exact ⟨v, .refl rfl, hto, hwf, by omega, hvalid,
                 fun _ _ => Nat.le_refl _, Nat.le_refl _, by folds_kept_trivial⟩
           | resLoanRight htarget hdead hpc hcf hcont hwpR hwcR =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst htarget
               rename_i α β p c f
               have htyped : BC.Subtype D Δ.toBC Γ Α v.toBC (.mutLoan _ f) :=
@@ -1573,6 +2121,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
               have := sizeOf_le_coe β
               omega
           | resBorrowRight htarget hcont hwfR =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst htarget
               rename_i α β p f
               have htyped : BC.Subtype D Δ.toBC Γ Α v.toBC (.mutBorrow _ f p) :=
@@ -1597,6 +2146,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
               have := sizeOf_le_coe β
               omega
           | resLoan hsource htarget hα hβ hp hc hf hwpR =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource
               subst htarget
               rename_i α α' β β' p p' c c' f f'
@@ -1725,13 +2275,14 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   rename_i hv he ht
                   exact hiddenShrLoan hv he ht
               case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons
-                  | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow
+                  | variants                  | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow
                   | deadShrBorrow | resLoanVisible | resBorrowReserved | activatedResBorrow
                   | cyclicResLoanVisible | cyclicResBorrow | box | bot =>
                   intros
                   simp only [reduceCtorEq] at *
           | resBorrow hsource htarget hα hβ hp hf hwfR =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource
               subst htarget
               rename_i α α' β β' p p' f f'
@@ -1875,13 +2426,14 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   rename_i hv he ht
                   exact hiddenShrLoan hv he ht
               case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons
-                  | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow
+                  | variants                  | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow
                   | deadShrBorrow | resLoanVisible | resLoanReserved | activatedResLoan
                   | cyclicResLoanVisible | cyclicResBorrow | box | bot =>
                   intros
                   simp only [reduceCtorEq] at *
           | resLoanLeft hsource hpc hcf hcs hce hforget hcont hwpR =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource
               rename_i α β p c f e
               have hcurrent : BC.Subtype D Δ.toBC Γ ∅ e p ∧
@@ -2085,13 +2637,14 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   rename_i hv he ht
                   exact hiddenShrLoan hv he ht
               case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons
-                  | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow
+                  | variants                  | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow
                   | deadShrBorrow | resLoanVisible | resBorrowReserved | activatedResBorrow
                   | cyclicResLoanVisible | cyclicResBorrow | box | bot =>
                   intros
                   simp only [reduceCtorEq] at *
           | resBorrowLeft hsource hdead hcont =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource
               rename_i α β p f
               apply Value.toBC_cases hto
@@ -2213,13 +2766,14 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   rename_i hv he ht
                   exact hiddenShrLoan hv he ht
               case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons
-                  | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow
+                  | variants                  | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow
                   | deadShrBorrow | resLoanVisible | resLoanReserved | activatedResLoan
                   | cyclicResLoanVisible | cyclicResBorrow | box | bot =>
                   intros
                   simp only [reduceCtorEq] at *
           | bot hsource htarget hforget hcompat hwbR =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource
               subst htarget
               have hforgetV : Forgettable D Δ Γ Α false v :=
@@ -2236,6 +2790,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   omega, hvalid,
                 fun _ _ => Nat.le_refl _, Nat.le_refl _, by folds_kept_trivial⟩
           | @mutBorrowDeadRight _ _ _ _ α τ_p τ_c htarget hdead hforget hpc hcompat =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               /- Subtype-MutableBorrow-Dead-Right: keep the whole source value as
                  the retained value of a fresh dead mutable borrow. -/
               subst htarget
@@ -2259,6 +2814,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                 fun _ _ => by simp only [Value.hardCount, le_refl],
                 Nat.le_refl _, by folds_kept_trivial⟩
           | @shrBorrowDeadRight _ _ _ _ α τ_b htarget hdead hforget hcompat =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               /- Subtype-SharedBorrow-Dead-Right: keep the whole source value as
                  the retained value of a fresh dead shared borrow. -/
               subst htarget
@@ -2281,6 +2837,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                 fun _ _ => by simp only [Value.hardCount, le_refl],
                 Nat.le_refl _, by folds_kept_trivial⟩
           | mutLoanRightForget hsource htarget hinner hforget =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource
               subst htarget
               rename_i α τ_inner
@@ -2354,6 +2911,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                       hclean' Alpha hdead,
                     by simpa only [Value.resTrueCount] using hrc', by folds_kept_via hkept'⟩
           | mutLoanRight hsource htarget hinner =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource
               subst htarget
               rename_i α τ_inner
@@ -2376,6 +2934,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   hclean' Alpha hdead,
                 by simpa only [Value.resTrueCount] using hrc', by folds_kept_via hkept'⟩
           | shrLoanRight hsource htarget hinner =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource
               subst htarget
               rename_i α τ_inner
@@ -2404,6 +2963,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                 ⟨fun _ _ _ hle hl hΑ hv => hkept'.1 hle hl (BC.LftSet.cover_ite_insert (vis := true) hΑ)
                   (hv.mono_alpha (Finset.subset_insert _ _) fun η hη => hl η (hHL η hη)), by res_kept, by ac_kept, by ffk_kept, by fff_kept⟩⟩
           | mutBorrow hsource htarget hα hpromise hcurrent hwpR =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource
               subst htarget
               rename_i α β τ_p τ'_p τ_c τ'_c
@@ -2723,6 +3283,10 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   intros
                   rename_i hv _ _ htype
                   simp at htype
+              case variants =>
+                  intros
+                  rename_i hv htype
+                  simp at htype
               case resLoanReserved | resLoanVisible | resBorrowReserved | activatedResLoan
                   | activatedResBorrow | cyclicResLoanVisible =>
                   intros
@@ -2734,6 +3298,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   subst hv
                   exact hideCyclicReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
           | shrBorrow hsource htarget hα hshared =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource
               subst htarget
               rename_i α β τ_inner τ'_inner
@@ -2854,7 +3419,8 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons
+                  | variants | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | box | bot =>
                   intros
                   simp only [reduceCtorEq] at *
@@ -2869,6 +3435,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   subst hv
                   exact hideCyclicReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
           | mutLoan hsource htarget hα hinner =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource
               subst htarget
               rename_i α β τ_inner τ'_inner
@@ -3321,7 +3888,8 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case litUntagged | litHidden | var | tuple | mutBorrow | adt | cons | deadMutBorrow
+              case litUntagged | litHidden | var | tuple | mutBorrow | adt | cons | variants
+                  | deadMutBorrow
                   | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [reduceCtorEq] at *
@@ -3430,6 +3998,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   subst hv
                   exact hideCyclicReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
           | shrLoan hsource htarget hα hinner =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource
               subst htarget
               rename_i α β τ_inner τ'_inner
@@ -3546,7 +4115,8 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons
+                  | variants | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [reduceCtorEq] at *
@@ -3561,6 +4131,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   subst hv
                   exact hideCyclicReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
           | box hsource htarget hinner =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource
               subst htarget
               rename_i τb τb'
@@ -3653,8 +4224,10 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
-                  | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | bot =>
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons
+                  | variants | deadMutBorrow
+                  | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow
+                  | bot =>
                   intros
                   simp only [reduceCtorEq] at *
               case resLoanReserved | resLoanVisible | resBorrowReserved | activatedResLoan
@@ -3668,6 +4241,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   subst hv
                   exact hideCyclicReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
           | fnPtr hsource htarget hsubFn =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource
               subst htarget
               apply Value.toBC_cases hto
@@ -3739,8 +4313,10 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case litUntagged | litHidden | var | tuple | box | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
-                  | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | bot =>
+              case litUntagged | litHidden | var | tuple | box | mutLoanVisible | mutBorrow | adt
+                  | cons | variants | deadMutBorrow
+                  | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow
+                  | bot =>
                   intros
                   simp only [reduceCtorEq] at *
               case resLoanReserved | resLoanVisible | resBorrowReserved | activatedResLoan
@@ -3754,6 +4330,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   subst hv
                   exact hideCyclicReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
           | tuple hsource htarget hlen hcomponents =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource
               subst htarget
               apply Value.toBC_cases hto
@@ -4020,8 +4597,10 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case litUntagged | litHidden | var | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
-                  | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
+              case litUntagged | litHidden | var | mutLoanVisible | mutBorrow | adt | cons
+                  | variants | deadMutBorrow
+                  | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box
+                      | bot =>
                   intros
                   simp only [reduceCtorEq] at *
               case resLoanReserved | resLoanVisible | resBorrowReserved | activatedResLoan
@@ -4035,6 +4614,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   subst hv
                   exact hideCyclicReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
           | mutLoanDeadLeft hsource htarget hdead hinner =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource
               subst htarget
               rename_i α τ_inner
@@ -4220,7 +4800,8 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case litUntagged | litHidden | var | tuple | mutBorrow | adt | cons | deadMutBorrow
+              case litUntagged | litHidden | var | tuple | mutBorrow | adt | cons | variants
+                  | deadMutBorrow
                   | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [reduceCtorEq] at *
@@ -4286,6 +4867,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                     · exact hvalid.2.2.2.2.2 σ hσ
                     · exact List.mem_singleton.mp hσ ▸ hallτ'
           | shrLoanDeadLeft hsource htarget hdead hinner =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               subst hsource
               subst htarget
               rename_i α τ_inner
@@ -4395,7 +4977,8 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons
+                  | variants | deadMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [reduceCtorEq] at *
@@ -4410,6 +4993,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   subst hv
                   exact hideCyclicReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
           | shrLoanSubsumed hsource htarget hmem hle hinner =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               /- `Subtype-SharedLoan-Subsumed` leaves the *target* alone and
                  peels a shared loan off the *source*, so the answer is
                  `Subtype-SharedLoan` re-hiding that loan: `toBC`'s hidden-SL case
@@ -4512,7 +5096,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                     fun _ _ => Nat.le_refl _, Nat.le_refl _, by folds_kept_trivial⟩
                   simp only [Value.liveTransportWork, bcListWork_append_one]
                   omega
-              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | cons | variants | deadMutBorrow
                   | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan
                   | shrBorrow | deadShrBorrow | box | bot =>
                   intros
@@ -4528,6 +5112,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   subst hv
                   exact hideCyclicReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
           | adt hsource htarget hdB hlenα hlft hlenτ hargs hcall hwTR hwSR =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               rename_i T _ βs βs' τs' τs''
               subst hsource
               subst htarget
@@ -4766,8 +5351,10 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | cons | deadMutBorrow
-                  | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | cons
+                  | variants | deadMutBorrow
+                  | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box
+                      | bot =>
                   intros
                   simp only [reduceCtorEq] at *
               case resLoanReserved | resLoanVisible | resBorrowReserved | activatedResLoan
@@ -4782,6 +5369,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   exact hideCyclicReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
           | adtStructAdt harity hsource htarget hdB hone hexS hlenβ hlenβ' hlenτ hcompArgs hwfArgs hfields
               hwSR =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               rename_i T T_d βs βs' τs' τs''
               subst hsource; subst htarget
               clear ih hsize
@@ -5101,7 +5689,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | cons | deadMutBorrow
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | cons | variants | deadMutBorrow
                   | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan
                   | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
@@ -5118,6 +5706,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   exact hideCyclicReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
           | consAdt harity hsource htarget hdB hlenβ' hlenτ hargs hwfArgs hnidx hex hfieldTypes hlenυ
               hfields =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               rename_i T _ n βs' τs' τs'' μs τf
               subst hsource
               subst htarget
@@ -5437,8 +6026,10 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | deadMutBorrow
-                  | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt
+                  | variants | deadMutBorrow
+                  | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box
+                      | bot =>
                   intros
                   simp only [reduceCtorEq] at *
               case resLoanReserved | resLoanVisible | resBorrowReserved | activatedResLoan
@@ -5452,6 +6043,7 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   subst hv
                   exact hideCyclicReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
           | cons hsource htarget hlenτ hargs hlenυ hfields hwTR =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               rename_i T n τs' τs'' μs μs'
               subst hsource
               subst htarget
@@ -5764,8 +6356,10 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt | deadMutBorrow
-                  | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt
+                  | variants | deadMutBorrow
+                  | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box
+                      | bot =>
                   intros
                   simp only [reduceCtorEq] at *
               case resLoanReserved | resLoanVisible | resBorrowReserved | activatedResLoan
@@ -5778,8 +6372,736 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   rename_i hv htype
                   subst hv
                   exact hideCyclicReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
+          | variants hsource htarget hcore hcont hlens hpt =>
+              rename_i T τs τs' V V'
+              subst hsource
+              subst htarget
+              apply Value.toBC_cases hto
+              case fnPtr =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he,
+                      fnPtrForeignHead])).elim
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i he
+                  cases he
+              case resBorrowMutable =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  subst_vars
+                  simp only [reduceCtorEq] at *
+              case resLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  subst_vars
+                  exact hideReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
+              case mutLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  /- `toBC`'s hidden-ML case: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideMutLoanStep htype (hwf.2.1 rfl) hwf hvalid hwfτ'C
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ _ => Nat.le_refl _, Nat.le_refl _, by folds_kept_trivial⟩
+                  simp only [Value.liveTransportWork, bcListWork_append_one]
+                  omega
+              case cyclicMutLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  /- `toBC`'s hidden-ML case: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'C
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ _ => Nat.le_refl _, Nat.le_refl _, by folds_kept_trivial⟩
+                  simp only [Value.liveTransportWork, bcListWork_append_one]
+                  omega
+              case cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  simp at htype
+              case variants =>
+                  intro T₀ m τs₀ vs V₀ hv hτ
+                  injection hτ with hT hτs hV
+                  subst hT hτs hV
+                  have hwf₀ := hwf
+                  rw [hv] at hwf₀
+                  obtain ⟨hnone0, ⟨T_d, hd, hn, hVwf, -⟩, -⟩ := hwf₀
+                  obtain ⟨-, ⟨T_d', hd', -, hlenV₀, -, -⟩, -⟩ :=
+                    BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+                  obtain rfl := hd.unique hd'
+                  rw [List.length_set] at hlenV₀
+                  have hlkV : BC.Variants.lookup (V₀.set m (some (vs.map Value.toBC))) m =
+                      some (vs.map Value.toBC) :=
+                    BC.Variants.lookup_set_self (by omega)
+                  obtain ⟨μs, hμ⟩ := Option.ne_none_iff_exists'.mp
+                    (hcont m (by rw [hlkV]; exact Option.some_ne_none _))
+                  have hlenμ : vs.length = μs.length := by
+                    simpa only [List.length_map] using hlens m _ _ ⟨hlkV, hμ⟩
+                  refine variantsToVariants hv rfl hμ ?_ ?_ ?_ hlenμ ?_
+                  · intro i hi
+                    have him : i ≠ m := by
+                      rintro rfl
+                      exact hi hnone0
+                    exact hcont i (by rwa [BC.Variants.lookup_set_ne him])
+                  · intro i υs υs' h
+                    have him : i ≠ m := by
+                      rintro rfl
+                      rw [hnone0] at h
+                      cases h.1
+                    exact hlens i υs υs' ⟨by rw [BC.Variants.lookup_set_ne him]; exact h.1, h.2⟩
+                  · intro i υs υs' h k hk hk'
+                    have him : i ≠ m := by
+                      rintro rfl
+                      rw [hnone0] at h
+                      cases h.1
+                    exact (hpt i υs υs'
+                      ⟨by rw [BC.Variants.lookup_set_ne him]; exact h.1, h.2⟩ k hk hk').toSubtype
+                  · intro k hk hk'
+                    have h := (hpt m _ _ ⟨hlkV, hμ⟩ k (by simpa using hk) hk').toSubtype
+                    rw [List.getElem_map] at h
+                    exact h
+              case shrLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htoInner htype
+                  exact hiddenShrLoan hv htoInner htype
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt
+                  | cons | deadMutBorrow | virtualMutLoan | fakeMutLoan | shrLoanVisible
+                  | shrBorrow | deadShrBorrow | box | bot =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  simp only [reduceCtorEq] at *
+              case resLoanReserved | resLoanVisible | resBorrowReserved | activatedResLoan
+                  | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i htype
+                  cases htype
+              case cyclicResLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  subst hv
+                  exact hideCyclicReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
+          | consVariants hsource htarget hcore hlk hlenυ hfields =>
+              rename_i T n τs τs' υs υs' V'
+              subst hsource
+              subst htarget
+              apply Value.toBC_cases hto
+              case fnPtr =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he,
+                      fnPtrForeignHead])).elim
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i he
+                  cases he
+              case resBorrowMutable =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  subst_vars
+                  simp only [reduceCtorEq] at *
+              case resLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  subst_vars
+                  exact hideReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
+              case mutLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  /- `toBC`'s hidden-ML case: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideMutLoanStep htype (hwf.2.1 rfl) hwf hvalid hwfτ'C
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ _ => Nat.le_refl _, Nat.le_refl _, by folds_kept_trivial⟩
+                  simp only [Value.liveTransportWork, bcListWork_append_one]
+                  omega
+              case cyclicMutLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  /- `toBC`'s hidden-ML case: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'C
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ _ => Nat.le_refl _, Nat.le_refl _, by folds_kept_trivial⟩
+                  simp only [Value.liveTransportWork, bcListWork_append_one]
+                  omega
+              case cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  simp at htype
+              case cons =>
+                  intros
+                  rename_i T₀ n₀ αs τs₀ vs ηs ζ φ flds hv hlenTo htos hτ
+                  injection hτ with hT hn hτs hμ
+                  subst hT hn hτs hμ
+                  have hwf₀ := hwf
+                  rw [hv] at hwf₀
+                  obtain ⟨_, _, _, _, _, _, hcons, -⟩ := hwf₀
+                  obtain ⟨rfl, -, -⟩ := hcons rfl
+                  refine adtToVariants hv rfl (by simp only [BC.Ty.shape]) hlk (by omega) ?_
+                  intro k hk hk'
+                  rw [htos k hk]
+                  exact (hfields k (by omega)).toSubtype
+              case shrLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htoInner htype
+                  exact hiddenShrLoan hv htoInner htype
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt
+                  | variants | deadMutBorrow | virtualMutLoan | fakeMutLoan | shrLoanVisible
+                  | shrBorrow | deadShrBorrow | box | bot =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  simp only [reduceCtorEq] at *
+              case resLoanReserved | resLoanVisible | resBorrowReserved | activatedResLoan
+                  | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i htype
+                  cases htype
+              case cyclicResLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  subst hv
+                  exact hideCyclicReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
+          | variantsAdt hsource htarget hcore hdB hex hlens hpt =>
+              rename_i T T_d αs' τs τs' V
+              subst hsource
+              subst htarget
+              apply Value.toBC_cases hto
+              case fnPtr =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he,
+                      fnPtrForeignHead])).elim
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i he
+                  cases he
+              case resBorrowMutable =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  subst_vars
+                  simp only [reduceCtorEq] at *
+              case resLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  subst_vars
+                  exact hideReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
+              case mutLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  /- `toBC`'s hidden-ML case: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideMutLoanStep htype (hwf.2.1 rfl) hwf hvalid hwfτ'C
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ _ => Nat.le_refl _, Nat.le_refl _, by folds_kept_trivial⟩
+                  simp only [Value.liveTransportWork, bcListWork_append_one]
+                  omega
+              case cyclicMutLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  /- `toBC`'s hidden-ML case: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'C
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ _ => Nat.le_refl _, Nat.le_refl _, by folds_kept_trivial⟩
+                  simp only [Value.liveTransportWork, bcListWork_append_one]
+                  omega
+              case cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  simp at htype
+              case variants =>
+                  clear variantsToVariants variantsToCons adtToVariants
+                  intro T₀ m τs₀ vs V₀ hv hτ
+                  injection hτ with hT hτs hV
+                  subst hT hτs hV
+                  subst hv
+                  have hwfSrc := hwf
+                  obtain ⟨-, ⟨T_d₀, hd, hn, hVwf, -⟩, hwfvs⟩ := hwf
+                  obtain rfl := hdB.unique hd
+                  obtain ⟨-, ⟨T_d₁, hd₁, -, hlenV₀, -, -⟩, -⟩ :=
+                    BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+                  obtain rfl := hdB.unique hd₁
+                  rw [List.length_set] at hlenV₀
+                  have hlkV : BC.Variants.lookup (V₀.set m (some (vs.map Value.toBC))) m =
+                      some (vs.map Value.toBC) :=
+                    BC.Variants.lookup_set_self (by omega)
+                  have hexm : T_d.ctorExists m = [] := hex m _ hlkV
+                  have hlenF : vs.length = (T_d.fieldTypes m αs' τs').length := by
+                    simpa only [List.length_map] using hlens m _ hlkV
+                  have hhas : ∀ k (hk : k < vs.length)
+                      (hk' : k < (T_d.fieldTypes m αs' τs').length),
+                      BC.Subtype D Δ.toBC Γ Α vs[k].toBC (T_d.fieldTypes m αs' τs')[k] := by
+                    intro k hk hk'
+                    have h := (hpt m _ hlkV k (by simpa using hk) hk').toSubtype
+                    rw [List.getElem_map] at h
+                    exact h
+                  have hsh := (BC.Subtype.toCompat hD hsubBC hwfτC).toShape
+                  simp only [BC.Ty.shape, BC.Shape.adt.injEq] at hsh
+                  obtain ⟨⟨T_d₂, hd₂, hlenα, -⟩, hargsWF', -⟩ :=
+                    BC.Ty.WellFormed.adt_iff.mp hwfτ'C
+                  obtain rfl := hdB.unique hd₂
+                  obtain ⟨hlenτ, hargs⟩ := BC.Tys.compat_of_shape
+                    (BC.Ty.WellFormed.variants_inv hVwf).1 hargsWF' hsh.2
+                  have hlenα' : αs'.length = T_d.lifetimes.length := by
+                    simpa using hlenα.symm
+                  have hallA := hallτ'
+                  rw [BC.Ty.ValidLifetimes_adt] at hallA
+                  have hallF : BC.Tys.ValidLifetimes Γ' (T_d.fieldTypes m αs' τs') :=
+                    tysValidLifetimes_of_mem fun t ht =>
+                      BC.TypeDecl.fieldTypes_allLive (liveLfts_of_validOrBound hallA.1)
+                        (tysValidLifetimes_of_mem hallA.2) m ht
+                  /- C1 (`reports/bc3-wC-m485.md`): the new fold does not keep the fields of
+                     the set of variants, which are typed only at `Α` against the field
+                     types; each field is realized exactly, through the `Value.adtCount`
+                     component of the measure, so the fold's fields are typed at `∅` by
+                     reflexivity. -/
+                  have hlt : ∀ i (hi : i < vs.length), vs[i].adtCount < a := fun i hi => by
+                    have := Values.adtCount_get_le vs i hi
+                    simp only [Value.adtCount] at hA
+                    omega
+                  obtain ⟨outs, hlenOut, hsubs, hmapOut, hvalidOut, hcleanOut, hrcOut,
+                      hkepts⟩ :=
+                    buildFields (Λ₁ := Λ) vs _ hlt hΛ hlenF hwfvs hvalid.1 hHL hAD hallF hhas
+                      (by simpa only [Value.resTrueCount] using hk)
+                  have htos' : ∀ k (hk : k < outs.length),
+                      outs[k].toBC = (T_d.fieldTypes m αs' τs')[k]'(by omega) := fun k hk => by
+                    simp only [← hmapOut, List.getElem_map]
+                  have e : T_d.fieldTypesExists m αs' τs' [] = T_d.fieldTypes m αs' τs' :=
+                    BC.TypeDecl.fieldTypesExists_replicate_none T_d m αs' τs' 0
+                  have hsubV : Subtype D Δ Γ Α Λ (.variants T m τs vs V₀)
+                      (.adt T m false (some (αs', .adt T (αs'.map BC.LftVar.ofOpt) τs')) τs'
+                        outs [] none false) :=
+                    .variantsAdt rfl rfl hlenτ hargs hlenOut hsubs hdB hlenα' hn hexm rfl
+                      (fun k hk hk' => by
+                        simp only [BC.TypeDecl.subst_field_getElem]
+                        rw [htos' k hk]
+                        exact .refl)
+                  refine ⟨_, hsubV, (by simp only [Value.toBC, coeLfts_eq_map]),
+                    hwfSrc.subtype hD hsubV hHL, ?_, ?_, ?_, ?_,
+                    Value.TransportKeptF.variants_to_adt hlenOut.symm hkepts ?_⟩
+                  · have h₁ := bcListWork_le_sizeOf τs'
+                    have h₂ := sizeOf_le_map_ofOpt αs'
+                    simp only [Value.liveTransportWork, bcValueWork,
+                      BC.Ty.adt.sizeOf_spec, Option.map_some, Option.some.sizeOf_spec]
+                    omega
+                  · exact ⟨liveLfts_of_validOrBound hallA.1, fun τ hτ => hallA.2 τ hτ, hallτ',
+                      by simp [BC.LftValid], hvalidOut⟩
+                  · intro Alpha hdead
+                    simpa only [Value.hardCount] using hcleanOut Alpha hdead
+                  · simpa only [Value.resTrueCount] using hrcOut
+                  · intro αs θ₁ T_d' _ hhd hT k hk hk'
+                    simp only [Option.some.injEq, Prod.mk.injEq] at hhd
+                    obtain ⟨rfl, rfl⟩ := hhd
+                    obtain rfl := hdB.unique hT
+                    simp only [HasType, List.map_nil, e, BC.LftCtx.killOpt]
+                    rw [htos' k hk]
+                    exact .refl
+              case shrLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htoInner htype
+                  exact hiddenShrLoan hv htoInner htype
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt
+                  | cons | deadMutBorrow | virtualMutLoan | fakeMutLoan | shrLoanVisible
+                  | shrBorrow | deadShrBorrow | box | bot =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  simp only [reduceCtorEq] at *
+              case resLoanReserved | resLoanVisible | resBorrowReserved | activatedResLoan
+                  | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i htype
+                  cases htype
+              case cyclicResLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  subst hv
+                  exact hideCyclicReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
+          | adtVariants hsource htarget hcore hdB hone hex hlk hlen hfields =>
+              rename_i T T_d αs τs τs' υs' V'
+              subst hsource
+              subst htarget
+              apply Value.toBC_cases hto
+              case fnPtr =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he,
+                      fnPtrForeignHead])).elim
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i he
+                  cases he
+              case resBorrowMutable =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  subst_vars
+                  simp only [reduceCtorEq] at *
+              case resLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  subst_vars
+                  exact hideReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
+              case mutLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  /- `toBC`'s hidden-ML case: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideMutLoanStep htype (hwf.2.1 rfl) hwf hvalid hwfτ'C
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ _ => Nat.le_refl _, Nat.le_refl _, by folds_kept_trivial⟩
+                  simp only [Value.liveTransportWork, bcListWork_append_one]
+                  omega
+              case cyclicMutLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  /- `toBC`'s hidden-ML case: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'C
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ _ => Nat.le_refl _, Nat.le_refl _, by folds_kept_trivial⟩
+                  simp only [Value.liveTransportWork, bcListWork_append_one]
+                  omega
+              case cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  simp at htype
+              case adt =>
+                  intros
+                  rename_i T₀ nn αs? τs₀ vs ηs ζ φ hv hτ
+                  have hwf₀ := hwf
+                  rw [hv] at hwf₀
+                  have hsome : ∃ p, αs? = some p := by
+                    cases αs? with
+                    | none =>
+                        obtain ⟨Td, hd, hshape, _⟩ := hwf₀
+                        simp at hshape
+                    | some p => exact ⟨p, rfl⟩
+                  obtain ⟨⟨lfts, θ₀⟩, rfl⟩ := hsome
+                  simp only [Option.map_some, Option.getD_some] at hτ
+                  injection hτ with hT hβ hτs'
+                  subst hT; subst hτs'
+                  rw [coeLfts_eq_map, BC.LftVar.map_ofOpt_inj] at hβ
+                  subst αs
+                  obtain ⟨T_d₀, hd, -, -, -, hnnlt, -, hnc, hlenvf, -, hhasvs, -, -⟩ := hwf₀
+                  simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some]
+                    at hlenvf hhasvs
+                  obtain rfl := hdB.unique hd
+                  obtain rfl : nn = 0 := by rw [hone] at hnnlt; omega
+                  obtain ⟨hηlen, -, hζne⟩ := hnc rfl
+                  obtain rfl : ηs = [] :=
+                    List.eq_nil_of_length_eq_zero (by simpa [hex] using hηlen)
+                  obtain rfl : ζ = none := by
+                    by_contra hne
+                    exact hζne hne rfl
+                  have e0 : T_d.fieldTypesExists 0 lfts τs [] = T_d.fieldTypes 0 lfts τs :=
+                    BC.TypeDecl.fieldTypesExists_replicate_none T_d 0 lfts τs 0
+                  simp only [List.map_nil, e0] at hlenvf hhasvs
+                  refine adtToVariants hv rfl (by simp only [BC.Ty.shape]) hlk (by omega) ?_
+                  intro i hi hi'
+                  exact BC.Subtype.trans (hhasvs trivial i hi (by omega))
+                    (hfields i (by omega)).toSubtype
+              case shrLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htoInner htype
+                  exact hiddenShrLoan hv htoInner htype
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | cons
+                  | variants | deadMutBorrow | virtualMutLoan | fakeMutLoan | shrLoanVisible
+                  | shrBorrow | deadShrBorrow | box | bot =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  simp only [reduceCtorEq] at *
+              case resLoanReserved | resLoanVisible | resBorrowReserved | activatedResLoan
+                  | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i htype
+                  cases htype
+              case cyclicResLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  subst hv
+                  exact hideCyclicReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
+          | variantsStruct hsource htarget hcore hdB hone hex hlens hpt =>
+              rename_i T T_d τs τs' υs' V
+              subst hsource
+              subst htarget
+              apply Value.toBC_cases hto
+              case fnPtr =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he,
+                      fnPtrForeignHead])).elim
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i he
+                  cases he
+              case resBorrowMutable =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  subst_vars
+                  simp only [reduceCtorEq] at *
+              case resLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  subst_vars
+                  exact hideReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
+              case mutLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  /- `toBC`'s hidden-ML case: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideMutLoanStep htype (hwf.2.1 rfl) hwf hvalid hwfτ'C
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ _ => Nat.le_refl _, Nat.le_refl _, by folds_kept_trivial⟩
+                  simp only [Value.liveTransportWork, bcListWork_append_one]
+                  omega
+              case cyclicMutLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  /- `toBC`'s hidden-ML case: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'C
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ _ => Nat.le_refl _, Nat.le_refl _, by folds_kept_trivial⟩
+                  simp only [Value.liveTransportWork, bcListWork_append_one]
+                  omega
+              case cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  simp at htype
+              case variants =>
+                  intro T₀ m τs₀ vs V₀ hv hτ
+                  injection hτ with hT hτs hV
+                  subst hT hτs hV
+                  have hwf₀ := hwf
+                  rw [hv] at hwf₀
+                  obtain ⟨-, ⟨T_d₀, hd, hn, hVwf, -⟩, -⟩ := hwf₀
+                  obtain rfl := hdB.unique hd
+                  obtain ⟨-, ⟨T_d₁, hd₁, -, hlenV₀, -, -⟩, -⟩ :=
+                    BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+                  obtain rfl := hdB.unique hd₁
+                  rw [List.length_set] at hlenV₀
+                  obtain rfl : m = 0 := by rw [hone] at hn; omega
+                  have hlkV : BC.Variants.lookup (V₀.set 0 (some (vs.map Value.toBC))) 0 =
+                      some (vs.map Value.toBC) :=
+                    BC.Variants.lookup_set_self (by omega)
+                  refine variantsToCons hv rfl
+                    (by simpa only [List.length_map] using hlens _ hlkV) ?_
+                  intro k hk hk'
+                  have h := (hpt _ hlkV k (by simpa using hk) hk').toSubtype
+                  rw [List.getElem_map] at h
+                  exact h
+              case shrLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htoInner htype
+                  exact hiddenShrLoan hv htoInner htype
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt
+                  | cons | deadMutBorrow | virtualMutLoan | fakeMutLoan | shrLoanVisible
+                  | shrBorrow | deadShrBorrow | box | bot =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  simp only [reduceCtorEq] at *
+              case resLoanReserved | resLoanVisible | resBorrowReserved | activatedResLoan
+                  | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i htype
+                  cases htype
+              case cyclicResLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  subst hv
+                  exact hideCyclicReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
+          | variantsCons hsource htarget hcore hothers hlens hpt =>
+              rename_i T n τs τs' υs' V
+              subst hsource
+              subst htarget
+              apply Value.toBC_cases hto
+              case fnPtr =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intro _ _ _ _ hv he
+                  subst hv
+                  exact (Value.WellFormed.fnPtr_visible_absurd hwf (by simp [← he,
+                      fnPtrForeignHead])).elim
+              case litVisible | ifThenElseTrue | ifThenElseFalse =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i he
+                  cases he
+              case resBorrowMutable =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  subst_vars
+                  simp only [reduceCtorEq] at *
+              case resLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  subst_vars
+                  exact hideReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
+              case mutLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  /- `toBC`'s hidden-ML case: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideMutLoanStep htype (hwf.2.1 rfl) hwf hvalid hwfτ'C
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ _ => Nat.le_refl _, Nat.le_refl _, by folds_kept_trivial⟩
+                  simp only [Value.liveTransportWork, bcListWork_append_one]
+                  omega
+              case cyclicMutLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  /- `toBC`'s hidden-ML case: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'C
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ _ => Nat.le_refl _, Nat.le_refl _, by folds_kept_trivial⟩
+                  simp only [Value.liveTransportWork, bcListWork_append_one]
+                  omega
+              case cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  simp at htype
+              case variants =>
+                  intro T₀ m τs₀ vs V₀ hv hτ
+                  injection hτ with hT hτs hV
+                  subst hT hτs hV
+                  have hwf₀ := hwf
+                  rw [hv] at hwf₀
+                  obtain ⟨-, ⟨T_d, hd, hn, hVwf, -⟩, -⟩ := hwf₀
+                  obtain ⟨-, ⟨T_d', hd', -, hlenV₀, -, -⟩, -⟩ :=
+                    BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+                  obtain rfl := hd.unique hd'
+                  rw [List.length_set] at hlenV₀
+                  have hlkV : BC.Variants.lookup (V₀.set m (some (vs.map Value.toBC))) m =
+                      some (vs.map Value.toBC) :=
+                    BC.Variants.lookup_set_self (by omega)
+                  have hmn : m = n := by
+                    by_contra hne
+                    rw [hothers m hne] at hlkV
+                    cases hlkV
+                  subst hmn
+                  refine variantsToCons hv rfl
+                    (by simpa only [List.length_map] using hlens _ hlkV) ?_
+                  intro k hk hk'
+                  have h := (hpt _ hlkV k (by simpa using hk) hk').toSubtype
+                  rw [List.getElem_map] at h
+                  exact h
+              case shrLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htoInner htype
+                  exact hiddenShrLoan hv htoInner htype
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | adt
+                  | cons | deadMutBorrow | virtualMutLoan | fakeMutLoan | shrLoanVisible
+                  | shrBorrow | deadShrBorrow | box | bot =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  simp only [reduceCtorEq] at *
+              case resLoanReserved | resLoanVisible | resBorrowReserved | activatedResLoan
+                  | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i htype
+                  cases htype
+              case cyclicResLoanHidden =>
+                  clear buildFields variantsToVariants variantsToCons adtToVariants
+                  intros
+                  rename_i hv htype
+                  subst hv
+                  exact hideCyclicReservedLoanStep hD hwf hHL hvalid hallτ' hsubBC
           | adtStruct harity hsource htarget hdB hlenαB hlen1 hex hlenτsτs'' hhdr hftypes hlenυ hfields hwSR
               hwTR =>
+              clear buildFields variantsToVariants variantsToCons adtToVariants
               /- `Subtype-Adt-Struct` unfolds the source ADT `T⟨ᾱ⟩⟨τ̄⟩` into the
                  constructor `Cons(T, 0, τ̄', ῡ)`. The source LLBCα value is
                  a folded `.adt T 0 false … ᾱ τ̄ vs` (via `toBC`'s folded-ADT case, whose
@@ -6155,8 +7477,10 @@ theorem transportSubtypeBackwardCoreHKeptF {Δ : TyVarCtx}
                   intros
                   rename_i hv htoInner htype
                   exact hiddenShrLoan hv htoInner htype
-              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | cons | deadMutBorrow
-                  | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
+              case litUntagged | litHidden | var | tuple | mutLoanVisible | mutBorrow | cons
+                  | variants | deadMutBorrow
+                  | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box
+                      | bot =>
                   intros
                   simp only [reduceCtorEq] at *
               case resLoanReserved | resLoanVisible | resBorrowReserved | activatedResLoan

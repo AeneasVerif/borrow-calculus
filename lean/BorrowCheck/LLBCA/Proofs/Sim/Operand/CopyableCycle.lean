@@ -93,6 +93,11 @@ theorem copyable_of_copy {Δ₀ : BC.TyVarCtx} {τ τ' : BC.Ty}
   | fnPtr hv _ => exact .fnPtr hv
   | adt hv _ hd hC hlen hargs => exact .adt hv hd hC hlen hargs
   | cons hv _ hlen _ ih => exact .cons hv (fun k hk => ih k hk)
+  | variants hv _ hlen hnone hlens hpt ih =>
+      refine .variants hv (fun n υs hn k hk => ?_)
+      obtain ⟨υs', hn'⟩ := Option.ne_none_iff_exists'.mp
+        (fun h => by rw [(hnone n).mpr h] at hn; cases hn)
+      exact ih n υs υs' ⟨hn, hn'⟩ k hk (by rw [← hlens n υs υs' ⟨hn, hn'⟩]; exact hk)
 
 /-- The coercion of a list of optional lifetimes is the pointwise coercion. -/
 theorem coe_list_ofOpt (αs : List (Option Lifetime)) :
@@ -335,6 +340,29 @@ private theorem noIndirection_of_copyableD (hD : D.WellFormed) {Δ : TyVarCtx} {
                   (htyped trivial f hf (by omega)).mono hle
                 exact BC.Ty.CopyableBelow.of_sharedSubtype (hty : BC.Subtype ..).toShared
                   (hfieldsD.2 n _ (List.getElem_mem _))
+      simpa [PathElem.derefCount] using
+        ih (hbelow.copyableD hD (hwfF.weak hD).toBCWF) ⟨Α, hwfF⟩ halF
+  | @fieldVariants v v' υ_f T n τs υs V f projs Pi hv hlook hQ _ ih =>
+      /- `Read-Field-Variants`: `.field f` is uncounted, and the field's view is a field
+         of the actual variant of the set of variants, below a copyable type. -/
+      intro hcp hwf hal
+      subst hv; subst hQ
+      obtain ⟨hf, hget⟩ := List.getElem?_eq_some_iff.mp hlook
+      subst hget
+      obtain ⟨Α, hwf⟩ := hwf
+      have hwfF := Values.WellFormed.get hwf.2.2 f hf
+      have halF : υs[f].AllValidLifetimes Γw :=
+        hal.read (.fieldVariants rfl (List.getElem?_eq_getElem hf) rfl (.base rfl rfl))
+      obtain ⟨-, ⟨T_d, hd, hn, hbc, -⟩, -⟩ := hwf
+      obtain ⟨-, ⟨T_d', hd', -, hlenV, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hbc.toL
+      obtain rfl := hd.unique hd'
+      rw [List.length_set] at hlenV
+      have hnV : n < V.length := hlenV ▸ hn
+      have hmem : some (υs.map Value.toBC) ∈ V.set n (some (υs.map Value.toBC)) :=
+        List.mem_iff_getElem.mpr ⟨n, by simpa only [List.length_set] using hnV, by simp⟩
+      simp only [Value.toBC, BC.Ty.CopyableD] at hcp
+      have hbelow : υs[f].toBC.CopyableBelow D Γ Δ.toBC :=
+        hcp _ hmem _ (List.mem_map_of_mem (List.getElem_mem hf))
       simpa [PathElem.derefCount] using
         ih (hbelow.copyableD hD (hwfF.weak hD).toBCWF) ⟨Α, hwfF⟩ halF
 

@@ -44,10 +44,82 @@ def Env.WrapStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env
     BC.Ty.WellFormed D Δ.toBC τ_b ∧
     Ω' = Ω.update i (.adt T n false (some (αs, θ₀)) τs (vs.set k (.bot (some vs[k]) τ_b)) ηs ζ φ)
 
+/-! ### The other variants stay valid (`Env.VariantsValid`, round m637A)
+
+A wrap only rewrites the fields of a folded ADT value, which are invisible: the sets of variants
+at visible positions, and their other variants, are kept. -/
+
+/-- A write at a nonempty path into a set of variants comes from a set of variants with the same
+    type arguments and other variants. -/
+theorem Write.variants_inv {old x W : Value} {S : PathElems} (hw : Write old S x W)
+    (hS : S ≠ []) {T : String} {n : Nat} {τs : List BC.Ty} {vs : List Value}
+    {V : List (Option (List BC.Ty))} (hW : W = .variants T n τs vs V) :
+    ∃ vs₀, old = .variants T n τs vs₀ V := by
+  cases hw with
+  | base hP => exact absurd hP hS
+  | fieldVariants hv _ _ hout _ =>
+      subst hv
+      rw [hW] at hout
+      cases hout
+      exact ⟨_, rfl⟩
+  | _ => simp_all
+
+/-- A folded ADT value has no visible set of variants. -/
+theorem Value.VariantsValid.foldedAdt {Γ : BC.LftCtx} {T : String} {n : Nat}
+    {hdr : Option AdtHeader} {τs : List BC.Ty} {vs : List Value} {ηs : List Lifetime}
+    {ζ : Option Lifetime} {φ : Bool} :
+    (Value.adt T n false hdr τs vs ηs ζ φ).VariantsValid Γ := by
+  intro P T' n' τs' vs' V hvis hr
+  cases P with
+  | nil => cases hr.det (.base rfl rfl)
+  | cons e P =>
+      obtain ⟨c, hc, -⟩ := Value.visibleAlong_cons.mp hvis
+      cases e with
+      | _ => simp [Value.visibleChildAt] at hc
+
+/-- A write keeps `VariantsValid` when the written value has it: a visible read of the result
+    either is a visible read of the written value, or reads (at the same position, with the same
+    visibility) a set of variants of the source with the same other variants. -/
+theorem Value.VariantsValid.write {Γ : BC.LftCtx} {root new out : Value} {Q : PathElems}
+    (hw : Write root Q new out) (h : root.VariantsValid Γ) (hn : new.VariantsValid Γ) :
+    out.VariantsValid Γ := by
+  intro P T n τs vs V hvis hrd
+  rcases hw.read_cases hrd with ⟨hd, hr⟩ | ⟨S, rfl, hS⟩ | ⟨S, rfl, hS, old, hold, hwo⟩
+  · refine h P T n τs vs V ((hw.visibleAlong_iff P fun e S he => ?_).mp hvis) hr
+    exact hd.1 ⟨e :: S, he.symm⟩
+  · exact hn S T n τs vs V (Value.visibleAlong_append_read hvis hw.readback) hS
+  · obtain ⟨vs₀, rfl⟩ := hwo.variants_inv hS rfl
+    refine h P T n τs vs₀ V ((hw.visibleAlong_iff P fun e S' he => ?_).mp hvis) hold
+    have hlen := congrArg List.length he
+    simp only [List.length_append, List.length_cons] at hlen
+    omega
+
+/-- Updating a named binding by a write of a value with `VariantsValid` keeps
+    `Env.VariantsValid`. -/
+theorem Env.VariantsValid.update_write {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {x : String}
+    {root new out : Value} {Q : PathElems} (hvv : Env.VariantsValid Γ Ω)
+    (hget : Ω.bindings[i]? = some (.named x, root)) (hw : Write root Q new out)
+    (hn : new.VariantsValid Γ) : Env.VariantsValid Γ (Ω.update i out) := by
+  intro y v hv
+  rcases Env.mem_bindings_update Ω i out _ hv with hv | ⟨hv, w, hmem, hl⟩
+  · exact hvv y v hv
+  · have hl' : Ω.lookup i = some root := by simp [Env.lookup, hget]
+    have hwr : w = root := Option.some.inj (hl.symm.trans hl')
+    rw [hwr] at hmem
+    simp only at hv
+    rw [hv]
+    exact Value.VariantsValid.write hw (hvv y root hmem) hn
+
+/-- A root wrap keeps `Env.VariantsValid`. -/
+theorem Env.WrapStep.variantsValid {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hvv : Env.VariantsValid Γ Ω) (h : Env.WrapStep D Δ Γ Ω Ω') : Env.VariantsValid Γ Ω' := by
+  obtain ⟨i, x, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, τ_b, hk, hget, -, -, -, -, rfl⟩ := h
+  exact hvv.update_write hget (.base rfl rfl) Value.VariantsValid.foldedAdt
+
 /-- **One wrap is a `Reorg-Subtype` keeping the structural invariants.** -/
 theorem Env.WrapStep.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
-    (h : Env.WrapStep D Δ Γ Ω Ω') :
+    (h : Env.WrapStep D Δ Γ Ω Ω') (hvv : Env.VariantsValid Γ Ω) :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
@@ -76,7 +148,7 @@ theorem Env.WrapStep.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
       (Value.anchors_setField hk (u := .bot (some vs[k]) τ_b) ⟨fun _ => trivial, id⟩))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive (hvv.update_write hget (.base rfl rfl) Value.VariantsValid.foldedAdt)),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc, hb, hb.hidden_eq,
     hb.anchors_eq⟩
 
@@ -84,19 +156,27 @@ theorem Env.WrapStep.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
 def Env.WrapWalk (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Env → Env → Prop :=
   Relation.ReflTransGen (Env.WrapStep D Δ Γ)
 
+/-- A root wrap walk keeps `Env.VariantsValid`. -/
+theorem Env.WrapWalk.variantsValid {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hvv : Env.VariantsValid Γ Ω) (h : Env.WrapWalk D Δ Γ Ω Ω') : Env.VariantsValid Γ Ω' := by
+  induction h with
+  | refl => exact hvv
+  | tail _ hstep ih => exact hstep.variantsValid ih
+
 /-- **A wrap walk is a composite `Reorg` keeping the structural invariants**, the hidden
     lifetimes and the anchor pairs. -/
 theorem Env.WrapWalk.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.WrapWalk D Δ Γ Ω Ω') :
-    Env.WellFormedAndLive D Δ Γ Ω → Ω.BorrowDepAcyclic →
+    Env.WellFormedAndLive D Δ Γ Ω → Ω.BorrowDepAcyclic → Env.VariantsValid Γ Ω →
       Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
         Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   induction h with
-  | refl => exact fun hwf hacyc => ⟨.refl, hwf, hacyc, rfl, rfl⟩
-  | tail _ hstep ih =>
-      intro hwf hacyc
-      obtain ⟨hr, hwf₁, hacyc₁, hh₁, ha₁⟩ := ih hwf hacyc
+  | refl => exact fun hwf hacyc _ => ⟨.refl, hwf, hacyc, rfl, rfl⟩
+  | tail hw hstep ih =>
+      intro hwf hacyc hvv
+      obtain ⟨hr, hwf₁, hacyc₁, hh₁, ha₁⟩ := ih hwf hacyc hvv
       obtain ⟨hr₂, hwf₂, hacyc₂, -, hh₂, ha₂⟩ := hstep.reorg hwf₁ hacyc₁
+        (Env.WrapWalk.variantsValid hvv hw)
       exact ⟨hr.trans hr₂, hwf₂, hacyc₂, hh₂.trans hh₁, ha₂.trans ha₁⟩
 
 /-- A wrap keeps `closed_cycles`: the rewritten root is an LLBCα subtype of the old one
@@ -139,10 +219,17 @@ def Env.WrapStepAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : E
     CompatType D vs[k] τ_b ∧ BC.Ty.WellFormed D Δ.toBC τ_b ∧
     Ω' = Ω.update i out
 
+/-- A nested wrap keeps `Env.VariantsValid`. -/
+theorem Env.WrapStepAt.variantsValid {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hvv : Env.VariantsValid Γ Ω) (h : Env.WrapStepAt D Δ Γ Ω Ω') : Env.VariantsValid Γ Ω' := by
+  obtain ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, τ_b, hk, hget, -, hw, -, -, -,
+    -, -, rfl⟩ := h
+  exact hvv.update_write hget hw Value.VariantsValid.foldedAdt
+
 /-- **One nested wrap is a `Reorg-Subtype` keeping the structural invariants and the BC view.** -/
 theorem Env.WrapStepAt.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
-    (h : Env.WrapStepAt D Δ Γ Ω Ω') :
+    (h : Env.WrapStepAt D Δ Γ Ω Ω') (hvv : Env.VariantsValid Γ Ω) :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
@@ -186,7 +273,7 @@ theorem Env.WrapStepAt.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
       (Value.anchors_setField hk (u := .bot (some vs[k]) τ_b) ⟨fun _ => trivial, id⟩)))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive (hvv.update_write hget hw Value.VariantsValid.foldedAdt)),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs, Env.toBC_update_of_toBC hl (hw.toBC_congr hr.toRead hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩
@@ -195,20 +282,29 @@ theorem Env.WrapStepAt.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
 def Env.WrapWalkAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Env → Env → Prop :=
   Relation.ReflTransGen (Env.WrapStepAt D Δ Γ)
 
+/-- A nested wrap walk keeps `Env.VariantsValid`. -/
+theorem Env.WrapWalkAt.variantsValid {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hvv : Env.VariantsValid Γ Ω) (h : Env.WrapWalkAt D Δ Γ Ω Ω') : Env.VariantsValid Γ Ω' := by
+  induction h with
+  | refl => exact hvv
+  | tail _ hstep ih => exact hstep.variantsValid ih
+
 /-- **A nested wrap walk is a composite `Reorg`** keeping the structural invariants (local
     well-formedness and validity, `BorrowDepAcyclic`, `closed_cycles`), the BC view, the hidden
     lifetimes and the anchor pairs. -/
 theorem Env.WrapWalkAt.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.WrapWalkAt D Δ Γ Ω Ω') :
     Env.WellFormedAndLive D Δ Γ Ω → Ω.BorrowDepAcyclic → Ω.ClosedCycles →
+      Env.VariantsValid Γ Ω →
       Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
         Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧ Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   induction h with
-  | refl => exact fun hwf hacyc hcc => ⟨.refl, hwf, hacyc, hcc, rfl, rfl, rfl⟩
-  | tail _ hstep ih =>
-      intro hwf hacyc hcc
-      obtain ⟨hr, hwf₁, hacyc₁, hcc₁, ht₁, hh₁, ha₁⟩ := ih hwf hacyc hcc
+  | refl => exact fun hwf hacyc hcc _ => ⟨.refl, hwf, hacyc, hcc, rfl, rfl, rfl⟩
+  | tail hw hstep ih =>
+      intro hwf hacyc hcc hvv
+      obtain ⟨hr, hwf₁, hacyc₁, hcc₁, ht₁, hh₁, ha₁⟩ := ih hwf hacyc hcc hvv
       obtain ⟨hr₂, hwf₂, hacyc₂, hcc₂, ht₂, -, hh₂, ha₂⟩ := hstep.reorg hwf₁ hacyc₁ hcc₁
+        (Env.WrapWalkAt.variantsValid hvv hw)
       exact ⟨hr.trans hr₂, hwf₂, hacyc₂, hcc₂, ht₂.trans ht₁, hh₂.trans hh₁, ha₂.trans ha₁⟩
 
 /-- A root wrap keeps `closed_cycles` and the BC view. -/
@@ -898,6 +994,54 @@ theorem Subtype.congr_of_toBC_eq {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVa
                   exact .ifThenElse rfl rfl (ih Λ' hΛ') (.reflOld rfl)
               | _ => simp_all
           | _ => simp [Value.FoldedSpineAlong] at hP
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨v, hv, hPv⟩ := hP
+              cases hw with
+              | fieldVariants hvs hget hp ho hin =>
+                  cases hvs; cases hp; subst ho
+                  rw [hv] at hget; cases hget
+                  obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+                  simp only [Value.childAt, hv, Option.some.injEq] at hc; subst hc
+                  have hwfc := hwf.read_at (P := [.field i])
+                    (Read.cons_iff.mpr ⟨v, by simp [Value.childAt, hv], .base rfl rfl⟩)
+                  simp only [Value.alphaAt, hv] at hwfc
+                  have ih := Subtype.congr_of_toBC_eq hD P hPv hrc hin hto hwfc
+                    (by simpa [Value.alphaAt, hv] using hleaf)
+                  have hvi : vs[i] = v := (List.getElem?_eq_some_iff.mp hv).2
+                  obtain ⟨hnone, ⟨T_d, -, -, hVwf, -⟩, -⟩ := hwf
+                  obtain ⟨-, ⟨T_d', hd, harity, hVlen, -⟩, -⟩ :=
+                    BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+                  rw [List.length_set] at hVlen
+                  intro Λ' hΛ'
+                  rename_i υ'
+                  refine .variants rfl rfl hd rfl harity.symm (fun _ _ => .refl) rfl hVlen.symm
+                    hnone (fun _ h => h) (fun m μs μs' h => ?_) (fun m μs μs' h l hl hl' => ?_)
+                    rfl (fun m μs' h => ?_) (fun m μs' h l hl hl' => ?_) (by simp) (fun j hj => ?_)
+                  · obtain ⟨h₁, h₂⟩ := h
+                    rw [h₁] at h₂
+                    cases h₂
+                    rfl
+                  · obtain ⟨h₁, h₂⟩ := h
+                    rw [h₁] at h₂
+                    cases h₂
+                    exact .refl
+                  · obtain ⟨h₁, h₂⟩ := h
+                    rw [h₁] at h₂
+                    cases h₂
+                  · obtain ⟨h₁, h₂⟩ := h
+                    rw [h₁] at h₂
+                    cases h₂
+                  · by_cases hji : j = i
+                    · subst hji
+                      simp only [List.getElem_set_self, hvi]
+                      exact ih _
+                        (hΛ'.trans (Finset.subset_union_left.trans Finset.subset_union_left))
+                    · simp only [List.getElem_set_ne (Ne.symm hji)]
+                      exact .refl rfl
+              | _ => simp_all
+          | _ => simp [Value.FoldedSpineAlong] at hP
       | _ => simp [Value.FoldedSpineAlong] at hP
 
 /-! ### Depth wraps through constructed ADT fields (R6.2)
@@ -1161,6 +1305,7 @@ def Value.LoanSpineAlong (act : Bool) : Value → PathElems → Prop
   | .box v, .deref :: P => v.LoanSpineAlong act P
   | .mutBorrow _ _ _ _ _ v, .deref :: P => v.LoanSpineAlong act P
   | .adt _ _ true _ _ vs _ _ _, .field i :: P => ∃ v, vs[i]? = some v ∧ v.LoanSpineAlong act P
+  | .variants _ _ _ vs _, .field i :: P => ∃ v, vs[i]? = some v ∧ v.LoanSpineAlong act P
   | .fakeMutLoan _ v, .loan :: P => v.LoanSpineAlong act P
   | .shrLoan _ _ _ v, .loan :: P => v.LoanSpineAlong act P
   | .resLoan true _ _ _ _ v _ _ _ _ _, .loan :: P => v.LoanSpineAlong act P
@@ -1170,7 +1315,7 @@ def Value.LoanSpineAlong (act : Bool) : Value → PathElems → Prop
   | _, _ :: _ => False
 
 /-- A visible path is a loan spine crossing no activated node (round m141A: moved here from
-    `Reorg/EndLifetimes/ExitLive.lean`, unchanged, for the post-phase walk). -/
+    `Reorg/EndLifetimes/ExitLive.lean`, for the post-phase walk). -/
 theorem Value.VisibleAlong.loanSpine : ∀ (P : PathElems) {v : Value}, v.VisibleAlong P →
     v.LoanSpineAlong false P
   | [], _, _ => trivial
@@ -1186,6 +1331,10 @@ theorem Value.VisibleAlong.loanSpine : ∀ (P : PathElems) {v : Value}, v.Visibl
       next => cases hc; exact ih
       next => cases hc; exact ih
       next vs i => exact ⟨c, hc, ih⟩
+      next T n τs vs V i =>
+        split at hc
+        · exact ⟨c, hc, ih⟩
+        · cases hc
       next => cases hc; exact ih
       next => cases hc
 
@@ -1281,6 +1430,12 @@ theorem Value.LoanSpineAlong.foldedSpine {act : Bool} :
       | activatedResLoan _ _ _ _ _ w =>
           cases e with
           | loan => exact Value.LoanSpineAlong.foldedSpine P (v := w) h.2
+          | _ => exact h.elim
+      | variants =>
+          cases e with
+          | field i =>
+              obtain ⟨w, hw, hP⟩ := h
+              exact ⟨w, hw, Value.LoanSpineAlong.foldedSpine P hP⟩
           | _ => exact h.elim
       | _ =>
           cases e with
@@ -1437,6 +1592,28 @@ theorem Write.toBC_replaceIn {act : Bool} :
                   cases hv; cases hp; subst ho
                   simp only [Value.toBC]
                   exact .keep
+              | _ => simp_all
+          | _ => exact hP.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨v, hv, hPv⟩ := hP
+              cases hw with
+              | fieldVariants hvs hget hp ho hin =>
+                  cases hvs; cases hp; subst ho
+                  rw [hv] at hget; cases hget
+                  obtain ⟨c, hcc, hrc⟩ := Read.cons_iff.mp hr
+                  simp only [Value.childAt, hv, Option.some.injEq] at hcc; subst hcc
+                  by_cases hn : n < V.length
+                  · have hlk : BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) n =
+                        some (vs.map Value.toBC) := by
+                      simp [BC.Variants.lookup, hn]
+                    have h := BC.Ty.ReplaceIn.variants (T := T) (τs := τs) (k := i) hlk
+                      (by simp [hv]) (Write.toBC_replaceIn P hPv hrc hin)
+                    rw [List.set_set] at h
+                    simpa only [Value.toBC, List.map_set] using h
+                  · simp only [Value.toBC, List.set_eq_of_length_le (show V.length ≤ n by omega)]
+                    exact .keep
               | _ => simp_all
           | _ => exact hP.elim
       | _ =>
@@ -1676,6 +1853,32 @@ theorem Subtype.write_spine {D : BC.DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
                     (BC.Subtype.trans hre hty)
               | _ => simp_all
           | _ => exact hP.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨v, hv, hPv⟩ := hP
+              obtain ⟨hnone, ⟨T_d, hd, -, hbcw, -⟩, hvsw⟩ := hwf
+              cases hw with
+              | fieldVariants hvs hget hp ho hin =>
+                  cases hvs; cases hp; subst ho
+                  rw [hv] at hget; cases hget
+                  obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+                  simp only [Value.childAt, hv, Option.some.injEq] at hc; subst hc
+                  have hrv : Read (.variants T n τs vs V) [.field i] v :=
+                    Read.cons_iff.mpr ⟨v, by simp [Value.childAt, hv], .base rfl rfl⟩
+                  have hi : i < vs.length := (List.getElem?_eq_some_iff.mp hv).1
+                  have hwfv : v.WellFormed D Δ Γ Α ad := by
+                    have h := Values.WellFormed.get hvsw i hi
+                    rwa [(List.getElem?_eq_some_iff.mp hv).2] at h
+                  have hsub := Subtype.write_spine hD P (Α := Α) (Λ := Λ) hPv hbc hwfv hrc hin
+                    ((Read.loanSet_subset hrv).trans hΛ)
+                    (by simpa [Value.alphaAt, hv] using hleaf)
+                  have hΛt : (Value.tuple vs).loanSet ⊆ Λ := by
+                    simpa [Value.loanSet, Value.loans] using hΛ
+                  exact Subtype.variants_same hd hbcw.toL hnone (by simp)
+                    (fun j hj => subtype_set_fields hv hΛt hsub j hj)
+              | _ => simp_all
+          | _ => exact hP.elim
       | _ =>
           cases e with
           | _ => exact hP.elim
@@ -1739,7 +1942,8 @@ theorem Env.wrapAtDepthF_reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
         BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
           vs[k].toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] →
         BC.Subtype D Δ.toBC ((Env.hctx Γ Ω).killOpt ζ) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
-          f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
+          f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k])
+    (hvv : Env.VariantsValid Γ Ω) :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.WellFormedAndLive D Δ Γ (Ω.update i out) ∧
       (Ω.update i out).BorrowDepAcyclic ∧ (Ω.update i out).ClosedCycles ∧
       (Ω.update i out).toBC = Ω.toBC ∧
@@ -1832,7 +2036,7 @@ theorem Env.wrapAtDepthF_reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       (Value.anchors_setField hk (hwP.anchors_of_anchors hrc ⟨fun _ => trivial, id⟩))))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive (hvv.update_write hget hwK Value.VariantsValid.foldedAdt)),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs, Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩
@@ -1859,7 +2063,8 @@ def Env.WrapStepPathLive (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω Ω' : Env) : Prop
     declared field type (`Env.WrapStepPathLive`, for `BC.Subtype.replace_botAt`). -/
 theorem Env.WrapStepAtDepthF.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
-    (h : Env.WrapStepAtDepthF D Δ Γ Ω Ω') (hlive : Env.WrapStepPathLive D Γ Ω Ω') :
+    (h : Env.WrapStepAtDepthF D Δ Γ Ω Ω') (hlive : Env.WrapStepPathLive D Γ Ω Ω')
+    (hvv : Env.VariantsValid Γ Ω) :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
@@ -1868,7 +2073,7 @@ theorem Env.WrapStepAtDepthF.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : En
     hrK, hwK, hwfK, hP, hrc, hwP, hbot, hcA, hcwf, hforg, hcomp, hτb, rfl⟩ := h
   have hD : D.WellFormed := hwf.declsWf
   refine Env.wrapAtDepthF_reorg hwf hacyc hcc hk hget hQ hrK hwK hwfK hP hrc hwP hcwf hforg hcomp
-    hτb ?_
+    hτb ?_ hvv
   intro T_d hT hk' htf
   obtain ⟨hst, hwfτ⟩ := hbot T_d hT hk'
   have hwff := (hwfK.foldedField hk).1
@@ -1938,12 +2143,13 @@ theorem Env.WrapStepAtDepth.toF {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     given `Env.WrapStepPathLive`. -/
 theorem Env.WrapStepAtDepth.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
-    (h : Env.WrapStepAtDepth D Δ Γ Ω Ω') (hlive : Env.WrapStepPathLive D Γ Ω Ω') :
+    (h : Env.WrapStepAtDepth D Δ Γ Ω Ω') (hlive : Env.WrapStepPathLive D Γ Ω Ω')
+    (hvv : Env.VariantsValid Γ Ω) :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors :=
-  h.toF.reorg hwf hacyc hcc hlive
+  h.toF.reorg hwf hacyc hcc hlive hvv
 
 /-! ### LOWER: lowering the header of an unanchored folded value (v17.6 R6.3) -/
 
@@ -2080,7 +2286,7 @@ def Env.NormStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i : 
     invariants and the BC view. -/
 theorem Env.NormStepAtDepthF.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
-    (h : Env.NormStepAtDepthF D Δ Γ i Ω Ω') :
+    (h : Env.NormStepAtDepthF D Δ Γ i Ω Ω') (hvv : Env.VariantsValid Γ Ω) :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
@@ -2178,7 +2384,7 @@ theorem Env.NormStepAtDepthF.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat} {�
       (Value.anchors_setField hk (hwP.anchors_of_anchors hrc ⟨id, id⟩))))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive (hvv.update_write hget hwK Value.VariantsValid.foldedAdt)),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs, Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩

@@ -323,6 +323,17 @@ theorem Value.alphaAt_good_visible_m420A {Θ : BC.LftCtx} {G : Option Lifetime �
                     Value.alphaAt_good_visible_m420A hG hnone Q hcQ hcl h
               | false => simp [Value.visibleChildAt] at hc
           | _ => simp [Value.visibleChildAt] at hc
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              have hc' : vs[i]? = some c := by
+                simp only [Value.visibleChildAt] at hc
+                split at hc
+                · exact hc
+                · cases hc
+              simpa only [Value.alphaAt, hc'] using
+                Value.alphaAt_good_visible_m420A hG hnone Q hcQ hcl h
+          | _ => simp [Value.visibleChildAt] at hc
       | ifThenElse s b u τ₀ τ₁ =>
           cases e with
           | ifThenElse =>

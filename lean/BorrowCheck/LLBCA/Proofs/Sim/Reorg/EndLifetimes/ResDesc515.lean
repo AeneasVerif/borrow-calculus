@@ -68,8 +68,8 @@ abbrev ResX2_m515I (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (a : Option Lifet
 theorem Ty.sizeOf_pos_m515I (v : Ty) : 0 < sizeOf v := by
   cases v with
   | lit | var | mutBorrow | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | box | tuple | adt
-    | cons | bot | fnPtr | symbolic | ifThenElse =>
-    simp only [Ty.lit.sizeOf_spec, Ty.var.sizeOf_spec, Ty.tuple.sizeOf_spec,
+    | cons | bot | fnPtr | symbolic | ifThenElse | variants =>
+    simp only [Ty.lit.sizeOf_spec, Ty.variants.sizeOf_spec, Ty.var.sizeOf_spec, Ty.tuple.sizeOf_spec,
       Ty.mutBorrow.sizeOf_spec, Ty.mutLoan.sizeOf_spec, Ty.shrBorrow.sizeOf_spec,
       Ty.shrLoan.sizeOf_spec, Ty.resBorrow.sizeOf_spec, Ty.resLoan.sizeOf_spec,
       Ty.box.sizeOf_spec, Ty.adt.sizeOf_spec, Ty.cons.sizeOf_spec, Ty.bot.sizeOf_spec,
@@ -253,18 +253,20 @@ namespace BorrowCheck.LLBCA
 
 /-- **SPLIT-RES** (m515I's `splitRes`): a loan spine with no activated node is an `SLPathFP` path,
     or an `SLPathFP` path `R₁` to a FIRST live reservation, its `.loan`, and a loan spine of the
-    reservation's current. -/
+    reservation's current. A field of a set of variants is an `SLPathFP` step when the set's
+    actual constructor has an entry (`Value.SLPathFP.variants`), so the value's sets of variants
+    are guarded (`Value.VariantsGuarded_m637`, well-formedness; round m639A). -/
 theorem Value.LoanSpineAlong.splitRes_m515I : ∀ (P : PathElems) (v : Value),
-    v.LoanSpineAlong false P →
+    v.LoanSpineAlong false P → v.VariantsGuarded_m637 →
     (∃ P' : BC.PathElems, v.SLPathFP P P') ∨
     ∃ (R₁ R₂ : PathElems) (R₁' : BC.PathElems) (ℓ : LoanId) (a₀ : Lifetime) (a : Option Lifetime)
       (σ_p : BC.Ty) (w : Value) (vis : Bool) (b₀ : Lifetime) (b : Option Lifetime) (σ_f : BC.Ty)
       (σs : List BC.Ty),
       P = R₁ ++ .loan :: R₂ ∧ v.SLPathFP R₁ R₁' ∧
       Read v R₁ (.resLoan true ℓ a₀ a σ_p w vis b₀ b σ_f σs) ∧ w.LoanSpineAlong false R₂
-  | [], v, _ => .inl ⟨[], .nil⟩
-  | e :: P, v, hP => by
-      have lift : ∀ {c : Value} {e : PathElem},
+  | [], _, _, _ => .inl ⟨[], .nil⟩
+  | e :: P, v, hP, hg => by
+      have lift : ∀ {c : Value},
           v.childAt e = some c → c.LoanSpineAlong false P →
           (∀ {Q Q'}, c.SLPathFP Q Q' → ∃ Q'', v.SLPathFP (e :: Q) Q'') →
           ((∃ P' : BC.PathElems, v.SLPathFP (e :: P) P') ∨
@@ -274,8 +276,9 @@ theorem Value.LoanSpineAlong.splitRes_m515I : ∀ (P : PathElems) (v : Value),
               e :: P = R₁ ++ .loan :: R₂ ∧ v.SLPathFP R₁ R₁' ∧
               Read v R₁ (.resLoan true ℓ a₀ a σ_p w vis b₀ b σ_f σs) ∧
               w.LoanSpineAlong false R₂) := by
-        intro c e hc hP' hup
-        rcases splitRes_m515I P c hP' with ⟨P', hs⟩ | ⟨R₁, R₂, R₁', ℓ, a₀, a, σ_p, w, vis, b₀, b, σ_f,
+        intro c hc hP' hup
+        rcases splitRes_m515I P c hP'
+            (fun Q T n τs vs V hr => hg (e :: Q) T n τs vs V (Read.cons_iff.mpr ⟨c, hc, hr⟩)) with ⟨P', hs⟩ | ⟨R₁, R₂, R₁', ℓ, a₀, a, σ_p, w, vis, b₀, b, σ_f,
             σs, rfl, hs, hr, hw⟩
         · obtain ⟨Q'', h⟩ := hup hs
           exact .inl ⟨Q'', h⟩
@@ -341,6 +344,13 @@ theorem Value.LoanSpineAlong.splitRes_m515I : ∀ (P : PathElems) (v : Value),
           cases e with
           | loan => exact absurd hP.1 Bool.false_ne_true
           | _ => exact hP.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨c, hc, hP'⟩ := id hP
+              exact lift (by simp [Value.childAt, hc]) hP' fun hs =>
+                ⟨_, .variants (hg [] T n τs vs V (.base rfl rfl)) hc hs⟩
+          | _ => exact hP.elim
       | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
       | virtualMutLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | cyclicResLoan
       | bot | fnPtr =>
@@ -368,6 +378,12 @@ theorem Value.LoanSpineAlong.prefix_m518B {act : Bool} :
           cases e with
           | deref => exact Value.LoanSpineAlong.prefix_m518B (v := w) h
           | var | field | loan | cycle | bot | ifThenElse => exact h.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨w, hw, hP⟩ := h
+              exact ⟨w, hw, Value.LoanSpineAlong.prefix_m518B hP⟩
+          | var | deref | loan | cycle | bot | ifThenElse => exact h.elim
       | adt T n cons hd τs vs ηs ζ φ =>
           cases cons with
           | true =>
@@ -500,7 +516,7 @@ variable {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     path `P` reading `u`, the descent reaches `u` (with the rebuild at `P`) or judges a node at a
     prefix. -/
 theorem Value.SLPathFP.descLayer_m515I {v u : Value} {P : PathElems} {P' : BC.PathElems}
-    {Α : BC.LftSet} {τ : BC.Ty} (hs : v.SLPathFP P P') (hru : Read v P u)
+    {Α : BC.LftSet} {τ : BC.Ty} (hD : D.WellFormed) (hs : v.SLPathFP P P') (hru : Read v P u)
     (hwf : v.toBC.WellFormed D Δ) (h : BC.SubtypeTF D Δ Γ Α v.toBC τ) :
     (∃ (t : BC.Ty) (Α' : BC.LftSet), BC.SubtypeTF D Δ Γ Α' u.toBC t ∧
       BC.SubtypeTF.DescTgt_m186B D Δ τ t ∧ t.lifetimes ⊆ τ.lifetimes ∧
@@ -513,12 +529,12 @@ theorem Value.SLPathFP.descLayer_m515I {v u : Value} {P : PathElems} {P' : BC.Pa
       BC.LftSet.ArlBound Γ Α τ Α' ∧
       ∀ N' v', Write v P₁ N' v' → BC.SubtypeTF D Δ Γ Α' N'.toBC t →
         BC.SubtypeTF D Δ Γ Α v'.toBC τ) := by
-  rcases BC.SubtypeTF.fieldDescTr_m457I _ _ (Nat.lt_succ_self _) (Nat.lt_succ_self _)
+  rcases BC.SubtypeTF.fieldDescTr_m457I hD _ _ (Nat.lt_succ_self _) (Nat.lt_succ_self _)
       (hs.read_toBC hru) hwf h with ⟨t, Α', hst, htg, hT, hB, -, hr⟩ |
     ⟨P₁', P₂', u₁, t, Α', hP, hst, hj, htg, hT, hB, -, hr⟩
   · exact .inl ⟨t, Α', hst, htg, hT.lifetimes_subset, hB,
       fun N' v' hw hN' => hr N'.toBC v'.toBC (hs.write_toBC hru hw) hN'⟩
-  · obtain ⟨R₁, R₂, rfl, hs₁, -⟩ := hs.split_fwv hP
+  · obtain ⟨R₁, R₂, rfl, hs₁, -⟩ := hs.split_fwv hP hst
     obtain ⟨N, hrN, -⟩ := hru.split
     have hNu : N.toBC = u₁ := BC.Ty.LoanAtFP.det_fwv (hs₁.read_toBC hrN) hst
     subst hNu
@@ -529,23 +545,24 @@ theorem Value.SLPathFP.descLayer_m515I {v u : Value} {P : PathElems} {P' : BC.Pa
     activated node reading `M`, through any number of live reservations (strong induction on the
     path's length: `Value.LoanSpineAlong.splitRes_m515I`, DESC-TRACK on the `SLPathFP` layer,
     RES-HEAD at the crossed reservation, the recursion into its current at `filterLe a Α₁` against
-    the X1 target's current, composed by `BC.ResX1_m515I.cong`). -/
-theorem Value.resDesc_m515I :
+    the X1 target's current, composed by `BC.ResX1_m515I.cong`). The value's sets of variants are
+    guarded (`Value.VariantsGuarded_m637`, SPLIT-RES's hypothesis; round m639A). -/
+theorem Value.resDesc_m515I (hD : D.WellFormed) :
     ∀ (n : Nat) (P : PathElems), P.length < n → ∀ (v M : Value) (Α : BC.LftSet) (τ : BC.Ty),
-      v.LoanSpineAlong false P → Read v P M → v.toBC.WellFormed D Δ →
+      v.LoanSpineAlong false P → v.VariantsGuarded_m637 → Read v P M → v.toBC.WellFormed D Δ →
       BC.SubtypeTF D Δ Γ Α v.toBC τ → Value.ResDescOut_m515I D Δ Γ Α v τ P := by
   intro n
   induction n with
   | zero => intro P hP; exact absurd hP (Nat.not_lt_zero _)
   | succ n ih =>
-  intro P hPn v M Α τ hls hrM hwf h
-  rcases Value.LoanSpineAlong.splitRes_m515I P v hls with ⟨P', hs⟩ | ⟨R₁, R₂, R₁', ℓ, a₀, a, σ_p, w, vis, b₀, b,
+  intro P hPn v M Α τ hls hg hrM hwf h
+  rcases Value.LoanSpineAlong.splitRes_m515I P v hls hg with ⟨P', hs⟩ | ⟨R₁, R₂, R₁', ℓ, a₀, a, σ_p, w, vis, b₀, b,
       σ_f, σs, rfl, hs₁, hru, hlw⟩
-  · rcases hs.descLayer_m515I hrM hwf h with ⟨t, Α', hst, htg, hT, hB, hr⟩ |
+  · rcases hs.descLayer_m515I hD hrM hwf h with ⟨t, Α', hst, htg, hT, hB, hr⟩ |
       ⟨P₁, P₂, N, t, Α', hP, hrN, hj, htg, hT, hB, hr⟩
     · exact .inl ⟨M, t, Α', hrM, hst, htg, hT, hB, hr⟩
     · exact .inr (.inl ⟨P₁, P₂, N, t, Α', hP, hrN, hj, htg, hT, hB, hr⟩)
-  · rcases hs₁.descLayer_m515I hru hwf h with ⟨t, Α', hst, htg, hT, hB, hr⟩ |
+  · rcases hs₁.descLayer_m515I hD hru hwf h with ⟨t, Α', hst, htg, hT, hB, hr⟩ |
       ⟨P₁, P₂, N, t, Α', hP, hrN, hj, htg, hT, hB, hr⟩
     · rw [Value.toBC_resLoanTrue_m515I] at hst
       have hwu : (BC.Ty.resLoan (BC.LftVar.ofOpt a) σ_p w.toBC (BC.LftVar.ofOpt b)
@@ -582,7 +599,9 @@ theorem Value.resDesc_m515I :
         have hlt : R₂.length < n := by
           simp only [List.length_append, List.length_cons] at hPn
           omega
-        rcases ih R₂ hlt w M _ c' hlw hrw hwc hc with
+        have hgw : w.VariantsGuarded_m637 := fun Q T n τs vs V hr =>
+          hg (R₁ ++ .loan :: Q) T n τs vs V (Read.throughRes_m515I hru hr)
+        rcases ih R₂ hlt w M _ c' hlw hgw hrw hwc hc with
           ⟨N, t₂, Α₂, hrN, hs₂, htg₂, hT₂, hB₂, hr₂⟩ |
           ⟨P₁, P₂, N, t₂, Α₂, rfl, hrN, hj₂, htg₂, hT₂, hB₂, hr₂⟩ |
           ⟨P₁, P₂, ℓ', a₀', a', σ_p', w₂, vis', b₀', b', σ_f', σs', t₂, Α₂, rfl, hrN, hx₂, htg₂,
@@ -625,7 +644,8 @@ theorem Value.resDesc_of_wf_m515I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.Lft
   have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
   have hwfk := Values.WellFormed.get hvs k hk
   have hfwf : vs[k].toBC.WellFormed D Δ.toBC := (hwfk.weak hD).toBCWF
-  exact ⟨T_d, hT, hk', Value.resDesc_m515I _ R (Nat.lt_succ_self _) vs[k] M Α _ hls hrM hfwf
+  exact ⟨T_d, hT, hk', Value.resDesc_m515I hD _ R (Nat.lt_succ_self _) vs[k] M Α _ hls
+    hwfk.variantsGuarded_m638 hrM hfwf
     ((hty trivial k hk hk').toTransFree hD hfwf)⟩
 
 /-! ### HID-BELOW-VIEW on the composite's reached outcome; VIS-NO-HBV's core for it -/

@@ -119,7 +119,8 @@ private def FutureObservation (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | source@(.resBorrow α _ β _) =>
       (∃ a, α = LftVar.ofOpt a ∧ LftDead Γ a) ∧ (∃ b, β = LftVar.ofOpt b ∧ ¬ LftDead Γ b) ∧
         SharedSubtype D Δ Γ source future
-  | source@(.box _) | source@(.tuple _) | source@(.adt ..) | source@(.cons ..) =>
+  | source@(.box _) | source@(.tuple _) | source@(.adt ..) | source@(.cons ..)
+  | source@(.variants ..) =>
       SharedSubtype D Δ Γ source future
   | _ => False
 
@@ -228,6 +229,22 @@ private theorem FutureObservation.backward
       subst hs; subst ht
       exact fun ho => SubtypeM.trans (.adtStructOld rfl rfl hT hα hone hlenτ hτ hfields
           hlenf (fun k hk => (hf k hk).shared_change_alpha ∅) harity hex) ho
+  | variants hs ht hT hlenτ harity hτs hV hV' hnone hlenυ hυs hσ hlen hcomp _ =>
+      subst hs; subst ht
+      exact fun ho => SubtypeM.trans (.variants rfl rfl hT hlenτ harity hτs hV hV' hnone hlenυ
+        (fun n υs υs' h k hk hk' => (hυs n υs υs' h k hk hk').shared_change_alpha ∅) hσ hlen
+        hcomp) ho
+  | consVariants hs ht hT hV hn hnone =>
+      subst hs; subst ht
+      exact fun ho => SubtypeM.trans (.consVariants rfl rfl hT hV hn hnone) ho
+  | variantsCons hs ht hT hV hlenτ hτs hn hnone hlenυ hυs _ =>
+      subst hs; subst ht
+      exact fun ho => SubtypeM.trans (.variantsCons rfl rfl hT hV hlenτ hτs hn hnone hlenυ
+        (fun k hk => (hυs k hk).shared_change_alpha ∅)) ho
+  | variantsAdt hs ht hT hα hlenτ harity hτs hV hex hσ hlen hυs _ =>
+      subst hs; subst ht
+      exact fun ho => SubtypeM.trans (.variantsAdt rfl rfl hT hα hlenτ harity hτs hV hex hσ hlen
+        (fun n υs h k hk hk' => (hυs n υs h k hk hk').shared_change_alpha ∅)) ho
   | fnPtr _ _ _ hv₁ =>
       obtain ⟨_, _, _, rfl⟩ := BorrowCheck.BC.Ty.eq_fnPtr_of_mapOptLifetimes hv₁
       exact fun ho => ho.elim
@@ -288,7 +305,7 @@ private theorem FutureObservation.toShared
         (.mutLoanDeadLeftOld rfl rfl (by decide) hd (FutureObservation.toShared h.2.2 hh.2.2.2.2.1))
   | mutBorrow | shrBorrow => exact h.2
   | resBorrow => exact h.2.2
-  | box | tuple | adt | cons => exact h
+  | box | tuple | adt | cons | variants => exact h
   | lit | var | bot | fnPtr => exact h.elim
 termination_by sizeOf source
 
@@ -309,13 +326,14 @@ theorem InitialLoanPath.project_observation
     (h : SharedSubtype D Δ Γ source target)
     (hl : target.ValidLifetimes Γ) (hc : target.Closed)
     (ho : match target with
-      | .box _ | .tuple _ | .adt .. | .cons .. | .mutBorrow (some _) _ _ | .shrBorrow (some _) _ => True
+      | .box _ | .tuple _ | .adt .. | .cons .. | .variants .. | .mutBorrow (some _) _ _
+      | .shrBorrow (some _) _ => True
       | _ => False) :
     SharedSubtype D Δ Γ projected target := by
   have ht : FutureObservation D Δ Γ target target := by
     cases target with
     | symbolic | ifThenElse => cases ho
-    | box | tuple | adt | cons => exact .refl
+    | box | tuple | adt | cons | variants => exact .refl
     | mutBorrow α p c =>
         rcases α with _ | (a | b)
         · cases ho
@@ -434,6 +452,7 @@ private theorem LiveInitialLoan.backward
   | resBorrowActivate hs ht | resBorrowRight hs ht
   | box hs ht | tuple hs ht | adt hs ht | cons hs ht | consAdt hs ht
   | adtStruct hs ht | sharedBot hs ht | bot hs ht _
+  | variants hs ht | consVariants hs ht | variantsCons hs ht | variantsAdt hs ht
   | mutBorrowDeadRight hs ht | sharedMutBorrowDeadRight hs ht
   | shrBorrowDeadRight hs ht | sharedShrBorrowDeadRight hs ht =>
       subst ht
@@ -507,7 +526,8 @@ private theorem LiveInitialLoan.extract
       obtain ⟨a', p, c', b, f, hp, hrest⟩ := LiveInitialLoan.extract (source := c) h.2
       exact ⟨a', p, c', b, f,
         .shrLoan (α := a) (by simp only [LftVar.monadLift_eq_ofOpt]) hp, hrest⟩
-  | lit | var | tuple | box | mutBorrow | shrBorrow | resBorrow | adt | cons | bot | fnPtr =>
+  | lit | var | tuple | box | mutBorrow | shrBorrow | resBorrow | adt | cons | bot | fnPtr
+  | variants =>
       exact h.elim
 termination_by sizeOf source
 
@@ -552,7 +572,8 @@ private theorem LiveInitialLoan.toShared
       rw [← LftVar.monadLift_eq_ofOpt a] at hw ⊢
       exact .sharedShrLoanLeftOld rfl rfl rfl
         (LiveInitialLoan.toShared (source := c) h.2 (Ty.WellFormed.shrLoan_iff.mp hw).1 hwp)
-  | lit | var | tuple | box | mutBorrow | shrBorrow | resBorrow | adt | cons | bot | fnPtr =>
+  | lit | var | tuple | box | mutBorrow | shrBorrow | resBorrow | adt | cons | bot | fnPtr
+  | variants =>
       exact h.elim
 termination_by sizeOf source
 

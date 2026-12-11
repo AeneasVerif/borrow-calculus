@@ -212,14 +212,14 @@ theorem BC.SubtypeTF.mutBorrow_head_inv_m254A {D : BC.DeclCtx} {Δ : BC.TyVarCtx
     (`BC.SubtypeTF.ArlPre`: Subtype-Bot, RightForget at a region not dead, a Dead-Right rule —
     ED's `forget` / `rfLive` escapes). -/
 theorem Env.endableDescentImg_struct_m254A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {Α : BC.LftSet} {τ_f τ'' : BC.Ty} {R : BC.PathElems} {b : Option Lifetime}
+    (hD : D.WellFormed) {Ω : Env} {Α : BC.LftSet} {τ_f τ'' : BC.Ty} {R : BC.PathElems} {b : Option Lifetime}
     {τ'_p τ'_c : BC.Ty} (hwf : τ_f.WellFormed D Δ.toBC)
     (hsub : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α τ_f τ'')
     (hgood : BC.Ty.DeadGoodAlong_m254A D Δ.toBC (Env.hctx Γ Ω) τ'')
     (hst : BC.Ty.StructAt τ_f R (.mutBorrow b τ'_p τ'_c)) :
     Env.ImgGoodAbove_m254A D Δ Γ Ω b τ'_p τ'_c ∨
       BC.SubtypeTF.ArlPre D Δ.toBC (Env.hctx Γ Ω) Α τ_f τ'' R := by
-  rcases BC.SubtypeTF.arlPath_inv hst trivial (fun T n τs υs h => by cases h) hwf hsub with
+  rcases BC.SubtypeTF.arlPath_inv hD hst trivial (fun T n τs υs h => by cases h) hwf hsub with
     ⟨t, Α', hpt, hht, hut, -, -⟩ | hpre
   · obtain ⟨b', P, C, rfl⟩ := BC.SubtypeTF.mutBorrow_head_inv_m254A hut hht
     exact .inl ⟨Α', b', P, C, hut, fun hb' => hgood R b' P C hpt hb'⟩
@@ -261,6 +261,14 @@ theorem BC.Ty.Endable.arlPath_m254A {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC
         he | ⟨P₁, P₂, k, T, αs, τs, rfl, hp, ha⟩
       · exact .inl he
       · exact .inr ⟨.field _ :: P₁, P₂, k, T, αs, τs, rfl, .cons hget hp, ha⟩
+  | @variants T τs V m k υs υ u P hl hk _ ih =>
+      intro hend
+      obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.mp hk
+      rcases ih (hend.variants_field_m638B hl _ hk') with
+        he | ⟨P₁, P₂, k', T', αs, τs', rfl, hp, ha⟩
+      · exact .inl he
+      · exact .inr ⟨.field _ :: P₁, P₂, k', T', αs, τs', rfl,
+          .variants hl (List.getElem?_eq_getElem hk') hp, ha⟩
   | @mutBorrow α τ_p τ_c u P _ ih =>
       intro hend
       have hc : τ_c.Endable D Δ Γ := by

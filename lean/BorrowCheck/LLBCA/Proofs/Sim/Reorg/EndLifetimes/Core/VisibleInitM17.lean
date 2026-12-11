@@ -42,6 +42,15 @@ theorem Value.initLfts_of_visibleChildAt_m17 {v c : Value} {e : PathElem} {a : L
           simp only [Value.initLfts]
           exact Values.initLfts_of_getElem_m17 h ha
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.visibleChildAt] at h
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          by_cases hn : n < V.length
+          · simp only [Value.visibleChildAt, hn, ↓reduceIte] at h
+            simp only [Value.initLfts, hn, ↓reduceIte]
+            exact Values.initLfts_of_getElem_m17 h ha
+          · simp [Value.visibleChildAt, hn] at h
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.visibleChildAt] at h
   | mutBorrow =>
       cases e with
       | deref =>

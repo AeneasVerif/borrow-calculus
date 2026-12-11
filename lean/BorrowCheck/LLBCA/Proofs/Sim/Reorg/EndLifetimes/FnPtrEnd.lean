@@ -80,6 +80,14 @@ theorem BC.KillRel.endDead (Ξ : BC.LftCtx) :
   | cons T n τs υs _ ihυ =>
       simp only [BC.Ty.mapOptLifetimesNoLayout]
       exact ⟨rfl, rfl, rfl, killRels_map_self ihυ⟩
+  | variants T τs V _ ihV =>
+      rw [BC.Ty.mapOptLifetimesNoLayout_variants]
+      refine ⟨rfl, rfl, BC.KillRelVs.iff.mpr ⟨by simp only [List.length_map], fun n => ?_⟩⟩
+      rw [BC.Variants.lookup_map_optMap]
+      cases h : BC.Variants.lookup V n with
+      | none => exact .none
+      | some υs =>
+          exact .some (killRels_map_self fun υ hυ => ihV υs (BC.Variants.lookup_mem h) υ hυ)
 
 /-- **Replacing the dead lifetimes by `∅` is an ending** (`End`), for a well-formed
     type. -/
@@ -439,6 +447,10 @@ theorem lftsSat_and {P Q : Option BC.LftVar → Prop} :
       intro h h'
       rw [BC.Ty.LftsSat, BC.Tys.lftsSat_iff] at h h' ⊢
       exact fun υ hυ => ihυ υ hυ (h υ hυ) (h' υ hυ)
+  | variants T τs V _ ihV =>
+      intro h h'
+      rw [BC.Ty.LftsSat, BC.Variants.lftsSat_iff] at h h' ⊢
+      exact fun υs hυs υ hυ => ihV υs hυs υ hυ (h υs hυs υ hυ) (h' υs hυs υ hυ)
   | fnPtr n C τs τ ihs ih =>
       intro h h'
       rw [BC.Ty.LftsSat, BC.Tys.lftsSat_iff] at h h' ⊢

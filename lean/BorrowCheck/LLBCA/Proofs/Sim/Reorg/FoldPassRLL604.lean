@@ -30,46 +30,83 @@ Proof-only; no rule or invariant changed.
 
 namespace BorrowCheck.BC
 
-/-- An extended path splits at any prefix. -/
-theorem Ty.AtX_m571A.split_m604A : ∀ {A : BC.PathElems} {σ u : BC.Ty} {B : BC.PathElems},
-    BC.Ty.AtX_m571A σ (A ++ B) u → ∃ n, BC.Ty.AtX_m571A σ A n ∧ BC.Ty.AtX_m571A n B u
-  | [], σ, _, _, h => ⟨σ, .nil, h⟩
-  | e :: A, σ, u, B, h => by
-      rw [List.cons_append] at h
+/-- An extended path splits at a prefix it reads (round m639A: the prefix read is given, since a
+    prefix ending between the variant and the field of a set of variants reads nothing). -/
+theorem Ty.AtX_m571A.split_m604A {σ n : BC.Ty} {A : BC.PathElems} (h₁ : BC.Ty.AtX_m571A σ A n) :
+    ∀ {B : BC.PathElems} {u : BC.Ty}, BC.Ty.AtX_m571A σ (A ++ B) u → BC.Ty.AtX_m571A n B u := by
+  induction h₁ with
+  | nil => exact fun h => h
+  | box _ ih =>
+      intro B u h
+      simp only [List.cons_append] at h
       cases h with
-      | box h =>
-          obtain ⟨n, h1, h2⟩ := Ty.AtX_m571A.split_m604A h
-          exact ⟨n, .box h1, h2⟩
-      | tuple hg h =>
-          obtain ⟨n, h1, h2⟩ := Ty.AtX_m571A.split_m604A h
-          exact ⟨n, .tuple hg h1, h2⟩
-      | cons hg h =>
-          obtain ⟨n, h1, h2⟩ := Ty.AtX_m571A.split_m604A h
-          exact ⟨n, .cons hg h1, h2⟩
-      | mutBorrow h =>
-          obtain ⟨n, h1, h2⟩ := Ty.AtX_m571A.split_m604A h
-          exact ⟨n, .mutBorrow h1, h2⟩
-      | mutLoan h =>
-          obtain ⟨n, h1, h2⟩ := Ty.AtX_m571A.split_m604A h
-          exact ⟨n, .mutLoan h1, h2⟩
-      | shrLoan h =>
-          obtain ⟨n, h1, h2⟩ := Ty.AtX_m571A.split_m604A h
-          exact ⟨n, .shrLoan h1, h2⟩
-      | ite0 h =>
-          obtain ⟨n, h1, h2⟩ := Ty.AtX_m571A.split_m604A h
-          exact ⟨n, .ite0 h1, h2⟩
-      | ite1 h =>
-          obtain ⟨n, h1, h2⟩ := Ty.AtX_m571A.split_m604A h
-          exact ⟨n, .ite1 h1, h2⟩
-      | resCur h =>
-          obtain ⟨n, h1, h2⟩ := Ty.AtX_m571A.split_m604A h
-          exact ⟨n, .resCur h1, h2⟩
-      | resFut h =>
-          obtain ⟨n, h1, h2⟩ := Ty.AtX_m571A.split_m604A h
-          exact ⟨n, .resFut h1, h2⟩
-      | resCurL h =>
-          obtain ⟨n, h1, h2⟩ := Ty.AtX_m571A.split_m604A h
-          exact ⟨n, .resCurL h1, h2⟩
+      | box h => exact ih h
+  | mutBorrow _ ih =>
+      intro B u h
+      simp only [List.cons_append] at h
+      cases h with
+      | mutBorrow h => exact ih h
+  | mutLoan _ ih =>
+      intro B u h
+      simp only [List.cons_append] at h
+      cases h with
+      | mutLoan h => exact ih h
+  | shrLoan _ ih =>
+      intro B u h
+      simp only [List.cons_append] at h
+      cases h with
+      | shrLoan h => exact ih h
+  | ite0 _ ih =>
+      intro B u h
+      simp only [List.cons_append] at h
+      cases h with
+      | ite0 h => exact ih h
+  | ite1 _ ih =>
+      intro B u h
+      simp only [List.cons_append] at h
+      cases h with
+      | ite1 h => exact ih h
+  | resCur _ ih =>
+      intro B u h
+      simp only [List.cons_append] at h
+      cases h with
+      | resCur h => exact ih h
+  | resFut _ ih =>
+      intro B u h
+      simp only [List.cons_append] at h
+      cases h with
+      | resFut h => exact ih h
+  | resCurL _ ih =>
+      intro B u h
+      simp only [List.cons_append] at h
+      cases h with
+      | resCurL h => exact ih h
+  | tuple hg _ ih =>
+      intro B u h
+      simp only [List.cons_append] at h
+      cases h with
+      | tuple hg' h =>
+          rw [hg] at hg'
+          cases hg'
+          exact ih h
+  | cons hg _ ih =>
+      intro B u h
+      simp only [List.cons_append] at h
+      cases h with
+      | cons hg' h =>
+          rw [hg] at hg'
+          cases hg'
+          exact ih h
+  | variants hl hg _ ih =>
+      intro B u h
+      simp only [List.cons_append] at h
+      cases h with
+      | variants hl' hg' h =>
+          rw [hl] at hl'
+          cases hl'
+          rw [hg] at hg'
+          cases hg'
+          exact ih h
 
 end BorrowCheck.BC
 
@@ -188,9 +225,11 @@ theorem fold_pass_actSlrG_m604A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.Lft
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs' halOut hwfOut hmbOut hsbOut
     (hwAll.acKept hrAll hbot (Value.ACKept.of_anchors hancN))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   have hreorg : Reorg D Δ Γ₀ Ω Γ₀ (Ω.update i out) :=
     Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive)
+      hwf'.allLive hvv)
   have hto' : out.toBC = root.toBC := hwK.toBC_congr hrK hto
   have htoE : (Ω.update i out).toBC = Ω.toBC := Env.toBC_update_of_toBC hl hto'
   have hhid : (Ω.update i out).hidden = Ω.hidden := hb.hidden_eq
@@ -325,6 +364,26 @@ theorem Value.SLPathFP.noResPrefix_m604A {v : Value} {P : PathElems} {P' : BC.Pa
               simp only [List.getElem?_map, hget, Option.map_some, Option.some.injEq] at hg
               subst hg
               exact ih hP hne hat
+  | variants hn hget _ ih =>
+      intro P₁ P₂ a b τp τc τf hP hne hat
+      simp only [Value.toBC] at hat
+      cases P₁ with
+      | nil => cases hat
+      | cons e P₁ =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, hP⟩ := hP
+          cases P₁ with
+          | nil => cases hat
+          | cons e' P₁ =>
+              simp only [List.cons_append, List.cons.injEq] at hP
+              obtain ⟨rfl, hP⟩ := hP
+              cases hat with
+              | variants hl hg hat =>
+                  rw [BC.Variants.lookup_set_self hn] at hl
+                  cases hl
+                  simp only [List.getElem?_map, hget, Option.map_some, Option.some.injEq] at hg
+                  subst hg
+                  exact ih hP hne hat
   | fakeMutLoan _ ih =>
       intro P₁ P₂ a b τp τc τf hP hne hat
       simp only [Value.toBC] at hat
@@ -406,9 +465,8 @@ theorem Value.SLPathRX_m585.resPrefix_m604A {v : Value} {P : PathElems} {P' : BC
             simp only [List.cons_append, List.cons.injEq] at hc'
             obtain ⟨rfl, hQ'⟩ := hc'
             subst hP₁
-            obtain ⟨n, hn, hnr⟩ := BC.Ty.AtX_m571A.split_m604A hat
             have hW := BC.Ty.AtX_m571A.ofFP (hP.read_toBC hrl)
-            cases hn.det_m585 hW
+            have hnr := BC.Ty.AtX_m571A.split_m604A hW hat
             simp only [Value.toBC] at hnr
             cases hnr with
             | resCurL hnr =>

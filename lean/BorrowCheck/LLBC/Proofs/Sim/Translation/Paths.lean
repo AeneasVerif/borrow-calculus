@@ -31,6 +31,8 @@ def Value.pathToLLBC : Value → PathElems → Option LLBC.PathElems
       (vs[i]?).bind (fun v => (v.pathToLLBC P).map (.field i :: ·))
   | .adt _ _ _ _ _ vs _ _ _, .field i :: P =>
       (vs[i]?).bind (fun v => (v.pathToLLBC P).map (.field i :: ·))
+  | .variants _ _ _ vs _, .field i :: P =>
+      (vs[i]?).bind (fun v => (v.pathToLLBC P).map (.field i :: ·))
   | _, _ => none
 termination_by _ P => P.length
 
@@ -130,6 +132,15 @@ theorem Read.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v r : Value} {P : PathElem
       exact ⟨.field i :: Pi, wr, by simp [Value.pathToLLBC, hget, hPi],
         .fieldTuple rfl hw_i rfl hr, hrel⟩
   | @fieldAdt v r v_i T n cons αs τs vs _ _ _ i projs P hv hget hP h ih =>
+      intro w ht
+      subst hv; subst hP
+      rw [ToLLBC.cases_iff] at ht
+      obtain ⟨τs', ws, rfl, htypes, ht⟩ := ht
+      obtain ⟨w_i, hw_i, hrel_i⟩ := ToLLBC.list_lookup ht hget
+      obtain ⟨Pi, wr, hPi, hr, hrel⟩ := ih hrel_i
+      exact ⟨.field i :: Pi, wr, by simp [Value.pathToLLBC, hget, hPi],
+        .fieldAdt rfl hw_i rfl hr, hrel⟩
+  | @fieldVariants v r v_i T n τs vs V i projs P hv hget hP h ih =>
       intro w ht
       subst hv; subst hP
       rw [ToLLBC.cases_iff] at ht
@@ -269,6 +280,17 @@ theorem Write.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v v_n out : Value} {P : P
       rw [ToLLBC.cases_iff]
       exact ⟨_, rfl, ToLLBC.list_set ht hrel i⟩
   | @fieldAdt v v_n out v_i v_i' T n cons αs τs vs _ _ _ i projs P hv hget hP ho h ih =>
+      intro w w_n ht hn
+      subst hv; subst hP; subst ho
+      rw [ToLLBC.cases_iff] at ht
+      obtain ⟨τs', ws, rfl, htypes, ht⟩ := ht
+      obtain ⟨w_i, hget', hrel_i⟩ := ToLLBC.list_lookup ht hget
+      obtain ⟨Pi, wout, hPi, hw, hrel⟩ := ih hrel_i hn
+      refine ⟨.field i :: Pi, .adt T n τs' (ws.set i wout), by simp [Value.pathToLLBC, hget, hPi],
+        .fieldAdt rfl hget' rfl rfl hw, ?_⟩
+      rw [ToLLBC.cases_iff]
+      exact ⟨_, _, rfl, htypes, ToLLBC.list_set ht hrel i⟩
+  | @fieldVariants v v_n out v_i v_i' T n τs vs V i projs P hv hget hP ho h ih =>
       intro w w_n ht hn
       subst hv; subst hP; subst ho
       rw [ToLLBC.cases_iff] at ht
@@ -435,6 +457,13 @@ theorem Read.pathToLLBC_branches {v u : Value} {P : PathElems} (hr : Read v P u)
       simp only [PathElems.branches, PathElem.branch?, targetBranches, List.filterMap_cons]
       exact congrArg (List.cons _) (ih hq)
   | fieldAdt hv hg hp hr ih =>
+      intro Pi he
+      subst hv; subst hp
+      simp only [Value.pathToLLBC, hg, Option.bind_some] at he
+      obtain ⟨Q, hq, rfl⟩ := Option.map_eq_some_iff.mp he
+      simp only [PathElems.branches, PathElem.branch?, targetBranches, List.filterMap_cons]
+      exact congrArg (List.cons _) (ih hq)
+  | fieldVariants hv hg hp hr ih =>
       intro Pi he
       subst hv; subst hp
       simp only [Value.pathToLLBC, hg, Option.bind_some] at he
@@ -683,6 +712,25 @@ theorem Write.pathToLLBC_frame {v out new : Value} {P : PathElems}
                   ih Q (disjoint_cons_tail hd)]
               · simp only [Value.pathToLLBC, List.getElem?_set_ne hij]
   | @fieldAdt v new out vi vi' T tag cons αs ts vs _ _ _ i P R hv hg hp hout h ih =>
+      intro Q hd; subst hv; subst hp; subst hout
+      cases Q with
+      | nil => exact (hd.2 List.nil_prefix).elim
+      | cons e Q =>
+          cases e with
+          | deref => simp [Value.pathToLLBC]
+          | loan => simp [Value.pathToLLBC]
+          | bot => simp [Value.pathToLLBC]
+          | var => simp [Value.pathToLLBC]
+          | cycle => simp [Value.pathToLLBC]
+          | ifThenElse => simp [Value.pathToLLBC]
+          | field j =>
+              by_cases hij : i = j
+              · subst j
+                have hi := (List.getElem?_eq_some_iff.mp hg).1
+                simp only [Value.pathToLLBC, hg, List.getElem?_set_self hi, Option.bind_some,
+                  ih Q (disjoint_cons_tail hd)]
+              · simp only [Value.pathToLLBC, List.getElem?_set_ne hij]
+  | @fieldVariants v new out vi vi' T tag ts vs V i P R hv hg hp hout h ih =>
       intro Q hd; subst hv; subst hp; subst hout
       cases Q with
       | nil => exact (hd.2 List.nil_prefix).elim

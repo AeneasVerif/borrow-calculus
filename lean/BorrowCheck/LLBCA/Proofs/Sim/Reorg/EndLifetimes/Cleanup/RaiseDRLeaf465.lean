@@ -306,7 +306,7 @@ theorem Env.PostWalkStepRD_m385I.of_raiseDRLC_m479B {Δ : TyVarCtx} {Γ : BC.Lft
   have hanc : ∀ p, p ∈ (Ω.update i out).anchors ↔ p ∈ Ω.anchors := fun p => by rw [ha]
   /- the step is located at its anchor and chain -/
   have hsbR := Value.subjBackR_write_m471B hwR hrK₁ (Value.StructAlong.loanSpine R hR)
-    hRD.subjBackR_m471B
+    (hwfK.variantsGuarded_m638.adtField_m638 hk) hRD.subjBackR_m471B
   have hm := Env.memberBack_anchor_m471B (Pc := .field k :: (R ++ .field k₁ :: P₁)) hb hQ hrK hwK
     (by simp [Value.toBC]) Value.visibleChildAt_fold_m471B Value.visibleChildAt_fold_m471B
     (Value.subjBackR_adtField_m471B hk hsbR)

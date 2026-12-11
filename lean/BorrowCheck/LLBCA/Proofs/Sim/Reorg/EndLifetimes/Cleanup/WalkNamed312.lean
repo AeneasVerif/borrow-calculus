@@ -87,6 +87,32 @@ theorem Value.StructAtD.lifetimes_m312A {lt : Bool} {v : Value} {τ : BC.Ty} {P 
           obtain rfl : w' = w := Option.some.inj (hw'.symm.trans hw)
           simp only [BC.Ty.lifetimes]
           exact BC.Tys.mem_foldl_union_iff.mpr (.inr ⟨υ, List.mem_of_getElem? hυ, ih hsp' hx⟩)
+  | @variants T n c h τs' vs ηs ζ φ τs Vv υs k w υ u P hltV hnV hw hυ _ ih =>
+      intro hsp x hx
+      cases c with
+      | false => exact absurd hsp (by simp [Value.LoanSpineAlong])
+      | true =>
+          obtain ⟨w', hw', hsp'⟩ := hsp
+          obtain rfl : w' = w := Option.some.inj (hw'.symm.trans hw)
+          exact BC.Ty.mem_lifetimes_variants.mpr
+            ⟨υs, BC.Variants.lookup_mem hnV, υ, List.mem_of_getElem? hυ, ih hsp' hx⟩
+  | @vField T n τsF vs VF τF k w υ u P hltV hw hυ _ ih =>
+      intro hsp x hx
+      obtain ⟨w', hw', hsp'⟩ := hsp
+      obtain rfl : w' = w := Option.some.inj (hw'.symm.trans hw)
+      have hx' := ih hsp' hx
+      cases hυ with
+      | variants hn hυk =>
+          exact BC.Ty.mem_lifetimes_variants.mpr
+            ⟨_, BC.Variants.lookup_mem hn, υ, List.mem_of_getElem? hυk, hx'⟩
+      | cons hυk =>
+          simp only [BC.Ty.lifetimes]
+          exact BC.Tys.mem_foldl_union_iff.mpr (.inr ⟨υ, List.mem_of_getElem? hυk, hx'⟩)
+      | adt _ hτk =>
+          rw [Value.fieldTypes_getElem?_nil_m637S] at hτk
+          rcases ABS.mem_fieldTypes_lifetimes hτk hx' with h' | h'
+          · exact h'
+          · simp at h'
   | @adt T n c h τs' vs ηs ζ φ T_d αsT τsT k w τ u P _ hw hτ _ ih =>
       intro hsp x hx
       cases c with

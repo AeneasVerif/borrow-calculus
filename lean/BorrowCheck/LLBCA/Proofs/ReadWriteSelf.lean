@@ -36,6 +36,11 @@ theorem Read.write_self {v old : Value} {P : PathElems} (h : Read v P old) :
         obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hg
         rw [← he, List.set_getElem_self]
       exact .fieldAdt hv hg hP (by rw [hset]; exact hv) ih
+  | @fieldVariants v old vi T n ts vs V i P Q hv hg hP hr ih =>
+      have hset : vs.set i vi = vs := by
+        obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hg
+        rw [← he, List.set_getElem_self]
+      exact .fieldVariants hv hg hP (by rw [hset]; exact hv) ih
 
 end BorrowCheck.LLBCA
 

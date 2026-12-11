@@ -65,6 +65,12 @@ inductive Ty.ArlPathAt (D : DeclCtx) : Ty → PathElems → Ty → Prop
       {τs : List Ty} {F u : Ty} {P : PathElems} :
       D.HasTypeDecl T T_d → T_d.ctorExists n = [] → (T_d.fieldTypes n αs τs)[k]? = some F →
       Ty.ArlPathAt D F P u → Ty.ArlPathAt D (.adt T (αs.map LftVar.ofOpt) τs) (.field k :: P) u
+  /-- Round m638B: a field of a present variant of a set of variants (Subtype-Cons-Variants: an
+      unfolded constructor of the source below the set of variants). -/
+  | variants {T : String} {τs : List Ty} {V : List (Option (List Ty))} {m k : Nat}
+      {υs : List Ty} {υ u : Ty} {P : PathElems} :
+      Variants.lookup V m = some υs → υs[k]? = some υ → Ty.ArlPathAt D υ P u →
+      Ty.ArlPathAt D (.variants T τs V) (.field k :: P) u
 
 namespace Ty.ArlPathAt
 
@@ -91,6 +97,7 @@ theorem append {D : DeclCtx} {τ m u : Ty} {P₁ P₂ : PathElems}
   | resLoan _ ih => exact .resLoan (ih h₂)
   | resBorrow _ ih => exact .resBorrow (ih h₂)
   | consAdt hd hex hF _ ih => exact .consAdt hd hex hF (ih h₂)
+  | variants hl hk _ ih => exact .variants hl hk (ih h₂)
 
 /-- One step after a transparent descent, then a transparent path. -/
 theorem stepWith {D : DeclCtx} {τ τ₀ τu t : Ty} {e : PathElem} {P : PathElems}
@@ -153,6 +160,9 @@ theorem lifetimes_subset {D : DeclCtx} {τ u : Ty} {P : PathElems}
       simp only [Ty.lifetimes, Finset.mem_union] at hx ⊢
       tauto
   | consAdt _ _ hF _ ih => exact ih.trans (fieldType_lifetimes_subset hF)
+  | @variants T τs V m k υs υ u P hl hk _ ih =>
+      exact ih.trans fun x hx => Ty.mem_lifetimes_variants.mpr
+        ⟨υs, Variants.lookup_mem hl, υ, List.mem_of_getElem? hk, hx⟩
 
 theorem wellFormed {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {τ u : Ty}
     {P : PathElems} (h : Ty.ArlPathAt D τ P u) : τ.WellFormed D Δ → u.WellFormed D Δ := by
@@ -178,6 +188,10 @@ theorem wellFormed {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) {τ u : Ty}
       intro hw
       obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hF
       exact ih (TypeDecl.fieldTypes_wellFormed hD hd hw _ hk)
+  | variants hl hk _ ih =>
+      intro hw
+      obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.mp hk
+      exact ih ((Ty.WellFormed.variants_inv hw).2 _ _ hl _ hk')
 
 end Ty.ArlPathAt
 
@@ -188,9 +202,10 @@ def Ty.ArlHead (t : Ty) : Prop :=
   t.StructHead
 
 /-- Proof-only: the node where the transparent descent of a structural source continues into an
-    instantiated field type: an ADT type (Subtype-Cons-Adt). -/
+    instantiated field type: an ADT type (Subtype-Cons-Adt); round m638B: or into a field of a
+    present variant: a set of variants (Subtype-Cons-Variants). -/
 def Ty.ArlStopNode (t : Ty) : Prop :=
-  ∃ T αs τs, t = .adt T αs τs
+  (∃ T αs τs, t = .adt T αs τs) ∨ ∃ T τs V, t = .variants T τs V
 
 /-- Proof-only: the transparent path along a prefix of `P` passes a shared loan type (whose
     Subtype-SharedLoan-Right extends the index by the loan's region). -/
@@ -418,6 +433,12 @@ theorem SubtypeTF.arlPeel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       | shrBorrow h0 =>
           subst h0
           exact hσ.elim
+      | variants h0 | variantsAdt h0 | adtVariants h0 | variantsStruct h0 | variantsCons h0 =>
+          subst h0
+          exact hσ.elim
+      | consVariants _ h1 =>
+          subst h1
+          exact absurd (.inr (.inr ⟨_, _, _, rfl⟩)) hτ
       | mutLoan h0 =>
           subst h0
           exact hσ.elim
@@ -513,7 +534,7 @@ theorem SubtypeTF.arlPeel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
           exact absurd (.inl trivial) hτ
       | consAdt _ _ h1 =>
           subst h1
-          exact absurd (.inr ⟨_, _, _, rfl⟩) hτ
+          exact absurd (.inr (.inl ⟨_, _, _, rfl⟩)) hτ
       | adtStruct _ h0 =>
           subst h0
           exact hσ.elim
@@ -621,14 +642,39 @@ theorem SubtypeTF.structHead_adt_inv_arlLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ :
           hall' k _ _ (List.getElem?_eq_getElem hk) (List.getElem?_eq_getElem (by omega))
   | _ => simp_all [Ty.StructHead]
 
+/-- Round m638B: **inverting a structural source below a set of variants** (trans-free): only
+    Subtype-Cons-Variants, so the source is an unfolded constructor whose variant is present in
+    the target, its fields below the variant's. -/
+theorem SubtypeTF.structHead_variants_inv_arlLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : LftSet} {σ : Ty} {T' : String} {τs' : List Ty} {V' : List (Option (List Ty))}
+    (hσ : σ.StructHead) (h : SubtypeTF D Δ Γ Α σ (.variants T' τs' V')) :
+    ∃ (n : Nat) (τs υs υs' : List Ty), σ = .cons T' n τs υs ∧
+      Subtype D Δ Γ Α σ (.variants T' τs' V') ∧ Variants.lookup V' n = some υs' ∧
+      ∃ hlen : υs.length = υs'.length,
+        ∀ k (hk : k < υs.length), SubtypeTF D Δ Γ Α υs[k] (υs'[k]'(hlen ▸ hk)) := by
+  generalize ht : Ty.variants T' τs' V' = t at h
+  cases h with
+  | refl he =>
+      subst he ht
+      exact hσ.elim
+  | consVariants h0 h1 hcore hlk hlen hall =>
+      subst h0 h1
+      simp only [Ty.variants.injEq] at ht
+      obtain ⟨rfl, rfl, rfl⟩ := ht
+      exact ⟨_, _, _, _, rfl, hcore, hlk, hlen, hall⟩
+  | _ => simp_all [Ty.StructHead]
+
 /-- The child of a structural source's step below a head or an ADT type of the target: its
     target node one step down (a structural child, or an instantiated field type), the subtyping
     at the structural index, and the rebuild of the step; or (round m4, #27 of
     `reports/bc3-inv-deadright.md`: the step is a mutable borrow related to the target only by
     Subtype-MutableBorrow-Dead-Right, whose contents are not compared) the node judgement
-    `SubtypeTF.ArlPreJ` (Dead-Right) of the source node itself. -/
+    `SubtypeTF.ArlPreJ` (Dead-Right) of the source node itself. Round m638B: below a set of
+    variants (Subtype-Cons-Variants), the field of the constructor's variant; the rebuild needs
+    the declarations' well-formedness (`BC.Subtype.cons_variants_fields`). -/
 theorem SubtypeTF.arlChild_step {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {σ σ₀ τ₀ : Ty}
-    {e : PathElem} {Α₀ : LftSet} (hσ : σ.StructHead) (hwf : σ.WellFormed D Δ)
+    {e : PathElem} {Α₀ : LftSet} (hD : D.WellFormed) (hσ : σ.StructHead)
+    (hwf : σ.WellFormed D Δ)
     (h₁ : Ty.StructAt σ [e] σ₀) (hh : τ₀.ArlHead ∨ τ₀.ArlStopNode)
     (hs : SubtypeTF D Δ Γ Α₀ σ τ₀) :
     (∃ τu, (∀ {Q t}, Ty.ArlPathAt D τu Q t → Ty.ArlPathAt D τ₀ (e :: Q) t) ∧
@@ -637,7 +683,7 @@ theorem SubtypeTF.arlChild_step {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {σ 
       ∀ σ₀' σ', Ty.ReplaceAt σ [e] σ₀ σ₀' σ' →
         SubtypeTF D Δ Γ (Ty.alphaS Γ Α₀ σ [e]) σ₀' τu → SubtypeTF D Δ Γ Α₀ σ' τ₀) ∨
       SubtypeTF.ArlPreJ D Δ Γ Α₀ σ τ₀ := by
-  rcases hh with hh | ⟨T', αs, τs', rfl⟩
+  rcases hh with hh | ⟨T', αs, τs', rfl⟩ | ⟨T', τs', V', rfl⟩
   · rcases SubtypeTF.structPath_inv h₁ hwf hs with ⟨τu, hstu, hsu, hru⟩ |
         ⟨Q₁, e', Q₂, τ₁, hQ, hst₁, hn⟩ | hdr
     rotate_right
@@ -696,11 +742,48 @@ theorem SubtypeTF.arlChild_step {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {σ 
               exact hw
             · rw [List.getElem?_set_ne (Ne.symm hkk)] at hυ'
               exact hall k' υ' F' hυ' hF'
+  · obtain ⟨n, τs, υs, υs', rfl, hcore, hlk, hlen, hall⟩ :=
+      SubtypeTF.structHead_variants_inv_arlLoan hσ hs
+    cases h₁ with
+    | @cons _ _ _ _ k υ _ _ hget h₂ =>
+        have hυ : σ₀ = υ := by
+          cases h₂
+          rfl
+        subst hυ
+        obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
+        have hk' : k < υs'.length := hlen ▸ hk
+        have hα : Ty.alphaS Γ Α₀ (.cons T' n τs υs) [.field k] = Α₀ := by
+          simp only [Ty.alphaS, hget]
+        refine .inl ⟨υs'[k], fun h => .variants hlk (List.getElem?_eq_getElem hk') h,
+          fun x hx => Ty.mem_lifetimes_variants.mpr
+            ⟨υs', Variants.lookup_mem hlk, υs'[k], List.getElem_mem hk', hx⟩, ?_,
+          fun σ₀' σ' hr hw => ?_⟩
+        · rw [hα, ← e₀]
+          exact hall k hk
+        · rw [hα] at hw
+          cases hr with
+          | cons hg hr' =>
+              rw [hget] at hg
+              cases hg
+              cases hr'
+              have hf : ∀ j (hj : j < (υs.set k σ₀').length),
+                  SubtypeTF D Δ Γ Α₀ (υs.set k σ₀')[j] (υs'[j]'(by simpa [← hlen] using hj)) := by
+                intro j hj
+                have hj' : j < υs.length := by simpa using hj
+                by_cases hjk : j = k
+                · subst hjk
+                  simp only [List.getElem_set_self]
+                  exact hw
+                · simp only [List.getElem_set_ne (Ne.symm hjk)]
+                  exact hall j hj'
+              exact .consVariants rfl rfl (Subtype.cons_variants_fields hD hcore hwf hlk
+                (by simpa using hlen) fun j hj _ => (hf j hj).toSubtype) hlk (by simpa using hlen) hf
 
 /-- One step of the descent: peel `τ` to a head or an ADT type, invert the structural congruence
     or Subtype-Cons-Adt (`SubtypeTF.arlChild_step`) at one element, continue with the child. -/
 theorem SubtypeTF.arlPath_step {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {σ σ₀ u : Ty}
-    {e : PathElem} {P : PathElems} (hσ : σ.StructHead) (hwf : σ.WellFormed D Δ)
+    {e : PathElem} {P : PathElems} (hD : D.WellFormed) (hσ : σ.StructHead)
+    (hwf : σ.WellFormed D Δ)
     (h₁ : Ty.StructAt σ [e] σ₀)
     (hrep : ∀ P' u' w σ', Ty.ReplaceAt σ (e :: P') u' w σ' →
       ∃ σ₀', Ty.ReplaceAt σ₀ P' u' w σ₀' ∧ Ty.ReplaceAt σ [e] σ₀ σ₀' σ')
@@ -712,7 +795,7 @@ theorem SubtypeTF.arlPath_step {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {σ �
     ⟨τ₀, Α₀, hp, hh, hs, hb, hi, hr⟩ | ⟨τ₀, Α₀, hp, hj, hi, hr⟩
   swap
   · exact .inr (SubtypeTF.ArlPre.of_peel hp hj hi hr)
-  rcases SubtypeTF.arlChild_step hσ hwf h₁ hh hs with ⟨τu, hstep, hlu, hsu, hru⟩ | hjDR
+  rcases SubtypeTF.arlChild_step hD hσ hwf h₁ hh hs with ⟨τu, hstep, hlu, hsu, hru⟩ | hjDR
   swap
   · exact .inr (SubtypeTF.ArlPre.of_peel hp hjDR hi hr)
   rcases ih hsu with ⟨t, Α', hpt, hht, hut, hbt, hrt⟩ |
@@ -737,7 +820,7 @@ theorem SubtypeTF.arlPath_step {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {σ �
 /-- **The transparent descent along a structural path of the source** (trans-free). `M`'s node
     `u` is a structural head other than a constructor (a constructor would stop below an ADT type
     of the target without an outcome). -/
-theorem SubtypeTF.arlPath_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+theorem SubtypeTF.arlPath_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (hD : D.WellFormed) :
     ∀ {σ P u}, Ty.StructAt σ P u → u.StructHead →
       (∀ T n τs υs, u ≠ .cons T n τs υs) → ∀ {Α : LftSet} {τ : Ty},
       σ.WellFormed D Δ → SubtypeTF D Δ Γ Α σ τ →
@@ -748,24 +831,26 @@ theorem SubtypeTF.arlPath_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       intro Α τ _ h
       rcases SubtypeTF.arlPeel (τ.size + 1) (Nat.lt_succ_self _) hu h with
         ⟨τ₀, Α₀, hp, hh, hs, hb, -, hr⟩ | ⟨τ₀, Α₀, hp, hj, hi, hr⟩
-      · rcases hh with hh | ⟨T', αs, τs', rfl⟩
+      · rcases hh with hh | ⟨T', αs, τs', rfl⟩ | ⟨T', τs', V', rfl⟩
         · refine .inl ⟨τ₀, Α₀, hp, hh, hs, hb, fun w σ' hrep hw => ?_⟩
           cases hrep
           exact hr w hw
         · obtain ⟨n, τs, υs, -, -, rfl, -⟩ := SubtypeTF.structHead_adt_inv_arlLoan hu hs
           exact absurd rfl (hnc _ n τs υs)
+        · obtain ⟨n, τs, υs, -, rfl, -⟩ := SubtypeTF.structHead_variants_inv_arlLoan hu hs
+          exact absurd rfl (hnc _ n τs υs)
       · exact .inr (SubtypeTF.ArlPre.of_peel hp hj hi hr)
   | @box σ₀ u P hσ₀ ih =>
       intro Α τ hwf h
       have hwf₀ := Ty.WellFormed.box_iff.mp hwf
-      refine SubtypeTF.arlPath_step (show (Ty.box σ₀).StructHead from trivial) hwf
+      refine SubtypeTF.arlPath_step hD (show (Ty.box σ₀).StructHead from trivial) hwf
         (.box .nil) (fun P' u' w σ' hr => ?_) (fun h' => ih hu hnc hwf₀ h') h
       cases hr with
       | box hr' => exact ⟨_, hr', .box .nil⟩
   | @tuple σs i σ₀ u P hget hσ₀ ih =>
       intro Α τ hwf h
       have hwf₀ := Ty.WellFormed.tuple_iff.mp hwf _ (List.mem_of_getElem? hget)
-      refine SubtypeTF.arlPath_step (show (Ty.tuple σs).StructHead from trivial) hwf
+      refine SubtypeTF.arlPath_step hD (show (Ty.tuple σs).StructHead from trivial) hwf
         (.tuple hget .nil) (fun P' u' w σ' hr => ?_) (fun h' => ih hu hnc hwf₀ h') h
       cases hr with
       | tuple hg hr' =>
@@ -775,7 +860,7 @@ theorem SubtypeTF.arlPath_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
   | @cons T n τs υs k υ u P hget hσ₀ ih =>
       intro Α τ hwf h
       have hwf₀ := (Ty.WellFormed.cons_iff.mp hwf).2.2 _ (List.mem_of_getElem? hget)
-      refine SubtypeTF.arlPath_step (show (Ty.cons T n τs υs).StructHead from trivial) hwf
+      refine SubtypeTF.arlPath_step hD (show (Ty.cons T n τs υs).StructHead from trivial) hwf
         (.cons hget .nil) (fun P' u' w σ' hr => ?_) (fun h' => ih hu hnc hwf₀ h') h
       cases hr with
       | cons hg hr' =>
@@ -785,7 +870,7 @@ theorem SubtypeTF.arlPath_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
   | @mutBorrow α τ_p τ_c u P hσ₀ ih =>
       intro Α τ hwf h
       have hwf₀ := (Ty.WellFormed.mutBorrow_iff.mp hwf).2.2.1
-      refine SubtypeTF.arlPath_step (show (Ty.mutBorrow α τ_p τ_c).StructHead from trivial)
+      refine SubtypeTF.arlPath_step hD (show (Ty.mutBorrow α τ_p τ_c).StructHead from trivial)
         hwf (.mutBorrow .nil) (fun P' u' w σ' hr => ?_) (fun h' => ih hu hnc hwf₀ h') h
       cases hr with
       | mutBorrow hr' => exact ⟨_, hr', .mutBorrow .nil⟩
@@ -915,7 +1000,7 @@ theorem SubtypeTF.arlTop_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (hD : D
       cases h with
       | refl he =>
           subst he
-          exact SubtypeTF.ArlTopRes.of_path (SubtypeTF.arlPath_inv hσ hu hnc hwf (.refl rfl))
+          exact SubtypeTF.ArlTopRes.of_path (SubtypeTF.arlPath_inv hD hσ hu hnc hwf (.refl rfl))
             .mutLoan hmono fun hw => .mutLoan (α := γ) (β := γ)
               (by simp only [LftVar.monadLift_eq_ofOpt])
               (by simp only [LftVar.monadLift_eq_ofOpt]) (.reflOld rfl) hw
@@ -923,13 +1008,13 @@ theorem SubtypeTF.arlTop_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (hD : D
           simp only [LftVar.monadLift_eq_ofOpt, Ty.mutLoan.injEq, LftVar.ofOpt_inj] at h0
           obtain ⟨rfl, rfl⟩ := h0
           subst h1
-          exact SubtypeTF.ArlTopRes.of_path (SubtypeTF.arlPath_inv hσ hu hnc hwf hsub) .mutLoan
+          exact SubtypeTF.ArlTopRes.of_path (SubtypeTF.arlPath_inv hD hσ hu hnc hwf hsub) .mutLoan
             hmono fun hw => .mutLoan (by simp only [LftVar.monadLift_eq_ofOpt]) rfl hle hw
       | @mutLoanDeadLeft _ _ _ _ α τ₁ τ' h0 h1 hd hsub =>
           simp only [LftVar.monadLift_eq_ofOpt, Ty.mutLoan.injEq, LftVar.ofOpt_inj] at h0
           obtain ⟨rfl, rfl⟩ := h0
           subst h1
-          exact SubtypeTF.ArlTopRes.of_path (SubtypeTF.arlPath_inv hσ hu hnc hwf hsub) id id
+          exact SubtypeTF.ArlTopRes.of_path (SubtypeTF.arlPath_inv hD hσ hu hnc hwf hsub) id id
             fun hw => .mutLoanDeadLeft (by simp only [LftVar.monadLift_eq_ofOpt]) rfl hd hw
       | @mutLoanRight _ _ _ _ ρ τ₁ τ' h0 h1 hsub =>
           subst h0 h1
@@ -984,7 +1069,7 @@ theorem SubtypeTF.arlTop_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (hD : D
       | @resBorrowRight _ _ _ _ α β τ_p τ_f h1 hsub hwτ =>
           subst h1
           obtain ⟨hd, hs⟩ := SubtypeTF.mutLoan_mutBorrow_inv_arlLoan hD hwf hsub
-          refine SubtypeTF.ArlTopRes.of_path (SubtypeTF.arlPath_inv hσ hu hnc hwf hs) .resBorrow
+          refine SubtypeTF.ArlTopRes.of_path (SubtypeTF.arlPath_inv hD hσ hu hnc hwf hs) .resBorrow
             (fun hb => hb.mono fun x hx => ?_)
             fun hw => .resBorrowRight rfl
               (.mutLoanDeadLeft (by simp only [LftVar.monadLift_eq_ofOpt]) rfl hd hw) hwτ
@@ -1008,6 +1093,8 @@ theorem SubtypeTF.arlTop_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (hD : D
       | resBorrowLeft h0 => cases h0
       | shrLoanSubsumed h0 => cases h0
       | box h0 => cases h0
+      | variants h0 | consVariants h0 | variantsAdt h0 | adtVariants h0 | variantsStruct h0
+      | variantsCons h0 => cases h0
       | tuple h0 => cases h0
       | shrLoanDeadLeft h0 => cases h0
       | adt h0 => cases h0
@@ -1194,6 +1281,12 @@ theorem Env.forgetHead_arlPath_kill {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC
         BC.TypeDecl.fieldTypesExists_replicate_none]
       simp only [List.map_map, Function.comp_def, BC.LftVar.toFree?_ofOpt, List.map_id']
       exact List.getElem_mem hk
+  | variants hl hk _ ih =>
+      intro Α ins hw hh
+      obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.mp hk
+      have hw' := (BC.Ty.WellFormed.variants_inv hw).2 _ _ hl _ hk'
+      exact ih himg hw' (BC.Forgettable.forgetHead hD hw'
+        (hh _ (BC.Variants.lookup_mem hl) _ (List.getElem_mem hk')))
 
 /-- An instantiated lifetime variable of a declared node, named by its declaration and not empty,
     is the image of a lifetime argument, hence not dead when no argument is. -/
@@ -1503,6 +1596,31 @@ theorem Env.arlPath_deadClause_decl {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC
               (fun a ha => hl a (Env.fieldTypes_lifetimes_subset_arl hmem (hlF ▸ ha)))
               (hfF Γ_d Α ins hhF))
       | _ => simp [BC.Ty.substDecl] at hu
+  | @variants T τs_v V m k υs υ u' P' hlk hk h' ih =>
+      intro hP g hu hg
+      have hP' : P'.length ≤ N := by simp only [List.length_cons] at hP; omega
+      obtain ⟨hw, hne, hl, Α, ins, hh⟩ := hg
+      cases g with
+      | var a =>
+          simp only [BC.Ty.substDecl] at hu
+          exact hE a hh hP (by rw [← hu]; exact .variants hlk hk h') himg
+      | variants T' gτs gV =>
+          rw [BC.Ty.substDecl_variants] at hu
+          simp only [BC.Ty.variants.injEq] at hu
+          obtain ⟨-, -, rfl⟩ := hu
+          obtain ⟨gυs, hgl, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hlk
+          rw [List.getElem?_map] at hk
+          obtain ⟨g', hg', rfl⟩ := Option.map_eq_some_iff.mp hk
+          have hm := List.mem_of_getElem? hg'
+          have hmV := BC.Variants.lookup_mem hgl
+          simp only [BC.Ty.noEmptyLifetime] at hne
+          have hwg : g'.WellFormed D Δ_d := by
+            obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.mp hg'
+            exact (BC.Ty.WellFormed.variants_inv hw).2 _ _ hgl _ hk'
+          exact ih himg hP' rfl (.of_forgettable hD hwg (hne.2 _ hmV _ hm)
+            (fun a ha => hl a (BC.Ty.mem_lifetimes_variants.mpr ⟨gυs, hmV, g', hm, ha⟩))
+            (hh _ hmV _ hm))
+      | _ => simp [BC.Ty.substDecl] at hu
 
 /-- **The dead clause of a mutable-borrow image inside an instantiated field type of an endable
     ADT type** (round 30; round 50: every case, the former residue ARL-ADT-DEAD closed;
@@ -1630,7 +1748,7 @@ theorem Env.arlPath_deadClause_len {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.
             (BC.Ty.WellFormed.mutBorrow_iff.mp hw).2.2.1 hc
       | lit hv | var hv | box hv | tuple hv | shrBorrow hv | mutLoan hv | shrLoan hv
       | resBorrow hv | resLoan hv | bot hv | fnPtr hv | adtPending hv | adt hv | cons hv
-      | symbolic hv | ifThenElse hv => simp only [reduceCtorEq] at hv
+      | symbolic hv | ifThenElse hv | variants hv => simp only [reduceCtorEq] at hv
   | mutLoan _ ih =>
       intro hP hw he
       cases he with
@@ -1640,7 +1758,7 @@ theorem Env.arlPath_deadClause_len {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.
           exact ih himg hP (BC.Ty.WellFormed.mutLoan_iff.mp hw).1 hc
       | lit hv | var hv | box hv | tuple hv | mutBorrow hv | shrBorrow hv | shrLoan hv
       | resBorrow hv | resLoan hv | bot hv | fnPtr hv | adtPending hv | adt hv | cons hv
-      | symbolic hv | ifThenElse hv => simp only [reduceCtorEq] at hv
+      | symbolic hv | ifThenElse hv | variants hv => simp only [reduceCtorEq] at hv
   | shrLoan _ ih =>
       intro hP hw he
       cases he with
@@ -1650,7 +1768,7 @@ theorem Env.arlPath_deadClause_len {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.
           exact ih himg hP (BC.Ty.WellFormed.shrLoan_iff.mp hw).1 hc
       | lit hv | var hv | box hv | tuple hv | mutBorrow hv | shrBorrow hv | mutLoan hv
       | resBorrow hv | resLoan hv | bot hv | fnPtr hv | adtPending hv | adt hv | cons hv
-      | symbolic hv | ifThenElse hv => simp only [reduceCtorEq] at hv
+      | symbolic hv | ifThenElse hv | variants hv => simp only [reduceCtorEq] at hv
   | resLoan _ ih =>
       intro hP hw he
       obtain ⟨-, -, -, -, hfw, -, hβw⟩ := BC.Ty.WellFormed.resLoan_iff.mp hw
@@ -1662,7 +1780,7 @@ theorem Env.arlPath_deadClause_len {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.
             (BC.Ty.Endable.mutLoan rfl hf)
       | lit hv | var hv | box hv | tuple hv | mutBorrow hv | shrBorrow hv | mutLoan hv
       | shrLoan hv | resBorrow hv | bot hv | fnPtr hv | adtPending hv | adt hv | cons hv
-      | symbolic hv | ifThenElse hv => simp only [reduceCtorEq] at hv
+      | symbolic hv | ifThenElse hv | variants hv => simp only [reduceCtorEq] at hv
   | resBorrow _ ih =>
       intro hP hw he
       obtain ⟨hcw, hpw, hfw, -, hβw⟩ := BC.Ty.WellFormed.resBorrow_iff.mp hw
@@ -1674,12 +1792,24 @@ theorem Env.arlPath_deadClause_len {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.
             (BC.Ty.Endable.mutBorrow rfl hd hp)
       | lit hv | var hv | box hv | tuple hv | mutBorrow hv | shrBorrow hv | mutLoan hv
       | shrLoan hv | resLoan hv | bot hv | fnPtr hv | adtPending hv | adt hv | cons hv
-      | symbolic hv | ifThenElse hv => simp only [reduceCtorEq] at hv
+      | symbolic hv | ifThenElse hv | variants hv => simp only [reduceCtorEq] at hv
   | @consAdt T T_d n k αs τs F u P' hd hex hF hp _ =>
       intro hP hw he
       have hlt : P'.length < N := by simp only [List.length_cons] at hP; omega
       exact Env.arlPath_deadClause_adtField hD hd hex hF hw he hp himg hb
         fun h' hQ himg' hw' he' => IH _ hlt h' himg' hQ hw' he'
+  | variants hl hk _ ih =>
+      intro hP hw he
+      obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.mp hk
+      cases he with
+      | variants hv hf =>
+          simp only [BC.Ty.variants.injEq] at hv
+          obtain ⟨-, -, rfl⟩ := hv
+          exact ih himg (by simp only [List.length_cons] at hP; omega)
+            ((BC.Ty.WellFormed.variants_inv hw).2 _ _ hl _ hk') (hf _ _ hl _ hk')
+      | lit hv | var hv | box hv | tuple hv | mutBorrow hv | shrBorrow hv | mutLoan hv
+      | shrLoan hv | resBorrow hv | resLoan hv | bot hv | fnPtr hv | adtPending hv | adt hv
+      | cons hv | symbolic hv | ifThenElse hv => simp only [reduceCtorEq] at hv
 
 /-- **The dead clause of a mutable-borrow image read through the transparent layers of an endable
     type** (round 30; replaces `BC.Ty.ArlPathAt.endable`): BC's `endable` descends along the

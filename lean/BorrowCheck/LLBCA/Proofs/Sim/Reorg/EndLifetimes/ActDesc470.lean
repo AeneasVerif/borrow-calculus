@@ -53,9 +53,9 @@ theorem Value.actDescTr_of_wf_m470I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.L
         exact hwfu.2.2.2
     | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-      | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+      | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
       | ifThenElse => simp [Value.actStored] at hs
-  exact BC.SubtypeTF.fieldDescTr_m457I _ _ (Nat.lt_succ_self _) (Nat.lt_succ_self _)
+  exact BC.SubtypeTF.fieldDescTr_m457I hD _ _ (Nat.lt_succ_self _) (Nat.lt_succ_self _)
     (hsR.read_toBC hrn) hfwf (BC.Subtype.toTransFree hD hfwf hty)
 
 /-- The stored type of an activated node names only lifetimes of the node's BC view. -/
@@ -76,7 +76,7 @@ theorem Value.actStored_lifetimes_m473A {u : Value} {τ_s : BC.Ty} (hs : u.actSt
       tauto
   | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
     | ifThenElse => simp [Value.actStored] at hs
 
 /-- The stored type of a well-formed activated node is well formed. -/
@@ -96,7 +96,7 @@ theorem Value.actStored_tyWf_m473A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.Lf
       exact BC.Ty.WellFormed.mutLoan_iff.mpr ⟨hf, hb⟩
   | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
     | ifThenElse => simp [Value.actStored] at hs
 
 /-- Proof-only (round m473A): **`BC.SubtypeTF.ReachedMBTr_m460A` with the RightForget outcome

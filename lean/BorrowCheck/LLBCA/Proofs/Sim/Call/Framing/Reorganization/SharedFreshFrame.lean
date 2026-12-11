@@ -86,6 +86,9 @@ theorem noShrDeref_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx}
   | fieldAdt hs hg hp h ih =>
       subst_vars
       exact ih (hr.append (.fieldAdt rfl hg rfl (.base rfl rfl))) rfl
+  | fieldVariants hs hg hp h ih =>
+      subst_vars
+      exact ih (hr.append (.fieldVariants rfl hg rfl (.base rfl rfl))) rfl
 
 theorem noShrDeref_place_current {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {v : Value} {π : Path}

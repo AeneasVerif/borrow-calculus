@@ -129,6 +129,7 @@ theorem Write.crossed_content {f f' nd : Value} {P₁ P₂ : PathElems} {ℓ : L
   | cyclicResLoan he => cases he
   | fieldTuple he => cases he
   | fieldAdt he => cases he
+  | fieldVariants he => cases he
   | ifThenElse he => cases he
 
 /-- **The old crossing fact gives the walk's** (a ⊥ leaf, `Value.WrapCrossTracked.transfer`): the

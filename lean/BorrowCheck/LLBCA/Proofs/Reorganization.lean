@@ -480,6 +480,7 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Γ' = Γ →
       EnvSubtype D Δ Γ Ω Ω' →
       Env.AllValidLifetimes Γ Ω' →
+      Env.VariantsValid Γ Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
   /-- Reorg-EnlargeCyclicSets -/
   | enlargeCyclicSets :
@@ -627,9 +628,9 @@ theorem DirectReorg.toReorg {Γ Γ' : LftCtx} {Ω Ω' : Env}
       subst hΓ hΩ
       exact .collapseLifetimes hmap heq hfr hfixed hα hβ
   | substLifetimes hinj hfixed hΓ hΩ => exact .substLifetimes hinj hfixed hΓ hΩ
-  | subtype hΓ hsub hval =>
+  | subtype hΓ hsub hval hvv =>
       subst hΓ
-      exact .subtype hsub hval
+      exact .subtype hsub hval hvv
   | enlargeCyclicSets h hΓ =>
       subst hΓ
       exact .enlargeCyclicSets h
@@ -677,7 +678,7 @@ theorem Reorg.toRTG {Γ Γ' : LftCtx} {Ω Ω' : Env} (h : Reorg D Δ Γ Ω Γ' �
   | collapseLifetimes hmap heq hfr hfixed hα hβ =>
       exact .single (.collapseLifetimes hmap heq hfr hfixed hα hβ rfl rfl)
   | substLifetimes hinj hfixed hΓ hΩ => exact .single (.substLifetimes hinj hfixed hΓ hΩ)
-  | subtype hsub hval => exact .single (.subtype rfl hsub hval)
+  | subtype hsub hval hvv => exact .single (.subtype rfl hsub hval hvv)
   | enlargeCyclicSets h => exact .single (.enlargeCyclicSets h rfl)
   | endLifetimes hno hend hΓ hre hnl hcc hΩ =>
       exact .single (.endLifetimes hno hend hΓ hre hnl hcc hΩ)

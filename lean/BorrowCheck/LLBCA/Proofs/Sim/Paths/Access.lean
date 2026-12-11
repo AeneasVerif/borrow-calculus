@@ -105,7 +105,7 @@ private theorem reserved_mutBorrow_absurd {Δ : TyVarCtx} {Γ : LftCtx}
       simp [Value.ReservedImage, Value.toBC] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-  | deadShrBorrow | box | adt | bot | ifThenElse | fnPtr =>
+  | deadShrBorrow | box | adt | variants | bot | ifThenElse | fnPtr =>
       simp [Value.ReservedImage] at h
 
 private theorem BC.lifetimes_sub_foldl {τs : List BC.Ty} {τ : BC.Ty} (h : τ ∈ τs) :
@@ -418,7 +418,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ Ξ : LftCtx} {X : List Li
         intros; rename_i he ht
         subst v
         exact (Value.WellFormed.visibleFnPtr_foreign_absurd hwf (by rw [← ht]; rfl)).elim
-      case var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+      case var | tuple | mutLoanVisible | mutBorrow | adt | variants | cons | deadMutBorrow
         | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan
         | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanVisible
         | resBorrowReserved | resBorrowMutable

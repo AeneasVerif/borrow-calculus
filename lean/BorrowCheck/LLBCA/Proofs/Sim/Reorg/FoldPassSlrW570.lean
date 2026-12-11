@@ -273,6 +273,8 @@ theorem Value.PinAlong.innermostOpaque_m570B : ∀ {P : PathElems} {v : Value}, 
           cases cons with
           | true => exact (hn (by simp only [Value.LoanSpineAlong]; exact ⟨c, hc, hs⟩)).elim
           | false => exact .inl ⟨T, n, hd, τs, vs, ηs, ζ, φ, i, rfl, rfl⟩
+        next T n τs vs V i =>
+          exact (hn (by simp only [Value.LoanSpineAlong]; exact ⟨c, hc, hs⟩)).elim
         next =>
           simp only [Option.some.injEq] at hc
           subst hc
@@ -309,7 +311,7 @@ theorem Env.passOpaqueSplit_m570B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
           u = .activatedResLoan a τ_p τ_c β τ_f c))) := by
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hns : ¬ root.LoanSpineAlong false π_b.projs := fun hl =>
-    hnv ⟨x, root, hget, Value.LoanSpineAlong.visible_m471B _ hl⟩
+    hnv ⟨x, root, hget, Value.LoanSpineAlong.visible_m471B _ hl (hwf.bindingsWf _ hmem).variantsGuarded_m638⟩
   obtain ⟨Q, e, R, X, c, hP, hrX, hc, hs, hX⟩ := Value.PinAlong.innermostOpaque_m570B hpa hns
   have hpaQ : root.PinAlong Q := Value.PinAlong.prefix_of_append Q (hP ▸ hpa)
   rcases hX with ⟨T, n, hd, τs, vs, ηs, ζ, φ, k, rfl, rfl⟩ | ⟨a, τ_p, β, τ_f, c', rfl, rfl⟩ |

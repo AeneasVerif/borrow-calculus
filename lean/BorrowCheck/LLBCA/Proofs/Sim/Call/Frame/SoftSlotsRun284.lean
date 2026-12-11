@@ -112,19 +112,22 @@ theorem Value.SoftSlotC_m210C.inert_m284A {n : Value} (h : n.SoftSlotC_m210C) : 
       (fun _ _ _ _ _ _ _ _ _ h => by cases h), (fun _ _ _ _ _ h => by cases h),
       (fun _ _ _ _ _ _ h => by cases h),
       Value.not_loanAt_tuD (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h),
-      fun h => h⟩
+      fun h => h,
+      fun _ _ _ _ _ h => by cases h⟩
   · exact ⟨(fun _ _ _ _ _ h => by cases h), (fun _ h => by cases h),
       (fun _ _ _ _ _ _ h => by cases h), (fun _ h => by cases h),
       (fun _ _ _ _ _ _ _ _ _ h => by cases h), (fun _ _ _ _ _ h => by cases h),
       (fun _ _ _ _ _ _ h => by cases h),
       Value.not_loanAt_tuD (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h),
-      fun h => h⟩
+      fun h => h,
+      fun _ _ _ _ _ h => by cases h⟩
   · exact ⟨(fun _ _ _ _ _ h => by cases h), (fun _ h => by cases h),
       (fun _ _ _ _ _ _ h => by cases h), (fun _ h => by cases h),
       (fun _ _ _ _ _ _ _ _ _ h => by cases h), (fun _ _ _ _ _ h => by cases h),
       (fun _ _ _ _ _ _ h => by cases h),
       Value.not_loanAt_tuD (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h),
-      fun h => h⟩
+      fun h => h,
+      fun _ _ _ _ _ h => by cases h⟩
 
 /-- Chain-free landing excludes exposure. -/
 theorem Value.LandedFreeD.not_exposed_m284A {root : Value} {P : PathElems}
@@ -362,7 +365,7 @@ theorem Env.SoftSlotsC_m210C.envWrite_same_m284A {Ω Ω' : Env} {π : Path} {u x
     Env.SoftSlotsC_m210C D Ω' := by
   have hxH : x.HoldsLiveRes → u.HoldsLiveRes := by
     obtain ⟨-, -, -, -, -, -, -, -, -, hh⟩ := hH
-    exact hh
+    exact hh.1
   refine h.envWrite_m284A hw (fun x' root _ u' _ hb hwr hu' P _ _ _ hWP hP => ?_)
     fun x' root out u' hi hb hwr hu' X n hrX hn => ?_
   · obtain ⟨b₀, root₀, hb₀, hrd⟩ := EnvRead.iff_bindings.mp hr

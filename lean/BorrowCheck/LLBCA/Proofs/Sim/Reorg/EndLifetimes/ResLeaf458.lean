@@ -161,6 +161,34 @@ theorem noMbCons_m458B {σ' σ : Ty} {e : PathElem} {Pm : PathElems}
       obtain ⟨rfl, hP⟩ := hP
       exact h R₁'' R₂' a p c hP (hstep hl)
 
+/-- Proof-only (merge m638): the declaration facts of a well-formed set of variants. -/
+theorem Ty.WellFormed.variants_decl_m638 {T : String} {τs : List Ty} {V : List (Option (List Ty))}
+    (h : (Ty.variants T τs V).WellFormed D Δ) :
+    ∃ T_d, D.HasTypeDecl T T_d ∧ T_d.typeVars.length = τs.length ∧
+      T_d.constructors.length = V.length ∧
+      ∀ n υs, Variants.lookup V n = some υs → (T_d.ctor n).fields.length = υs.length := by
+  cases h with
+  | variants hv _ hT hlenτ hlenV _ hlenυ _ _ =>
+      injection hv with hT' hτ' hV'
+      subst hT' hτ' hV'
+      exact ⟨_, hT, hlenτ, hlenV, hlenυ⟩
+  | lit hv => cases hv
+  | var hv => cases hv
+  | tuple hv => cases hv
+  | adt hv => cases hv
+  | cons hv => cases hv
+  | box hv => cases hv
+  | mutBorrow hv => cases hv
+  | shrBorrow hv => cases hv
+  | resBorrow hv => cases hv
+  | mutLoan hv => cases hv
+  | shrLoan hv => cases hv
+  | resLoan hv => cases hv
+  | bot hv => cases hv
+  | symbolic hv => cases hv
+  | ifThenElse hv => cases hv
+  | fnPtr hv => cases hv
+
 /-- **Replacing a node off any mutable borrow keeps forgettability when the replacement is
     forgettable wherever the replaced node is** (m361I's `BC.Forgettable.replace_m361I`, whose
     replacement is forgettable everywhere, generalized). -/
@@ -209,6 +237,41 @@ theorem Forgettable.replaceG_m458B (hD : D.WellFormed) {Γ : LftCtx} {u w : Ty}
           hnm (.field j :: R₁) R₂ a p c (by simp [hR]) (.cons hget h)) (hh _ hmem)
       · simp only [List.getElem_set_ne (Ne.symm hjk)]
         exact hh _ (List.getElem_mem hj')
+  | @variants T τs V n υs k υ υ' u w P hl hget _ ih =>
+      intro hwf hnm Α ins hF
+      have hh := hF.forgetHead hD hwf
+      simp only [ForgetHead] at hh
+      have hυwf := (Ty.WellFormed.variants_inv hwf).2
+      have hnV : n < V.length := Variants.lt_length_of_lookup hl
+      obtain ⟨hkυ, hυeq⟩ := List.getElem?_eq_some_iff.mp hget
+      have hυ : Forgettable D Δ Γ Α ins υ' :=
+        ih hw (hυeq ▸ hυwf n υs hl k hkυ) (fun R₁ R₂ a p c hR h =>
+          hnm (.field n :: .field k :: R₁) R₂ a p c (by simp [hR]) (.variants hl hget h))
+          (hh υs (Variants.lookup_mem hl) υ (List.mem_of_getElem? hget))
+      obtain ⟨T_d, hT, hlenτ, hlenV, hlenυ⟩ := Ty.WellFormed.variants_decl_m638 hwf
+      refine .variants rfl hT hlenτ (by rw [List.length_set]; exact hlenV.symm)
+        (fun m ws hm => ?_) (fun m ws hm j hj => ?_)
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [Variants.lookup_set_self hnV, Option.some.injEq] at hm
+          subst hm
+          rw [List.length_set]
+          exact (hlenυ m υs hl).symm
+        · rw [Variants.lookup_set_ne hmn] at hm
+          exact (hlenυ m ws hm).symm
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [Variants.lookup_set_self hnV, Option.some.injEq] at hm
+          subst hm
+          have hj' : j < υs.length := by simpa using hj
+          by_cases hjk : j = k
+          · subst hjk
+            simp only [List.getElem_set_self]
+            exact hυ
+          · simp only [List.getElem_set_ne (Ne.symm hjk)]
+            exact hh υs (Variants.lookup_mem hl) _ (List.getElem_mem hj')
+        · rw [Variants.lookup_set_ne hmn] at hm
+          exact hh ws (Variants.lookup_mem hm) _ (List.getElem_mem hj)
   | mutBorrow _ _ =>
       intro _ hnm
       exact absurd .nil (hnm [] _ _ _ _ rfl)

@@ -78,7 +78,7 @@ theorem Value.dropDeadHidden_loanHead_m49w3 :
   | .cyclicMutBorrow .., _, h | .fakeMutLoan .., _, h | .shrLoan false _ (some _) _, _, h
   | .shrLoan true _ _ _, _, h | .shrBorrow .., _, h | .deadShrBorrow _ _ _ none, _, h
   | .deadShrBorrow _ _ _ (some _), _, h | .box _, _, h | .adt .., _, h | .bot none _, _, h
-  | .bot (some _) _, _, h | .ifThenElse .., _, h => by
+  | .bot (some _) _, _, h | .ifThenElse .., _, h | .variants .., _, h => by
       simp [Value.dropDeadHidden, Value.loanAt_nil_iff_m46w3] at h
 
 /-- Round m359B: **a slot head of a dropped value is one of the source** (any slot head,
@@ -122,7 +122,7 @@ theorem Value.dropDeadHidden_slotHead_m359B :
   | .cyclicMutBorrow .., _, h | .fakeMutLoan .., _, h | .shrLoan false _ (some _) _, _, h
   | .shrLoan true _ _ _, _, h | .shrBorrow .., _, h | .deadShrBorrow _ _ _ none, _, h
   | .deadShrBorrow _ _ _ (some _), _, h | .box _, _, h | .adt .., _, h | .bot none _, _, h
-  | .bot (some _) _, _, h | .ifThenElse .., _, h => by
+  | .bot (some _) _, _, h | .ifThenElse .., _, h | .variants .., _, h => by
       simp [Value.dropDeadHidden, Value.SlotHead_m48w3, Value.loanAt_nil_iff_m46w3] at h
 
 /-- The metadata End keeps a mutable or virtual mutable loan head and its initial lifetime. -/

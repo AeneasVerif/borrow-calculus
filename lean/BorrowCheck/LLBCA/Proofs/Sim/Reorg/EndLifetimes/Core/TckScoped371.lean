@@ -34,7 +34,7 @@ namespace BorrowCheck.BC
 private theorem ty_sizeOf_pos_m371A (v : Ty) : 0 < sizeOf v := by
   cases v with
   | lit | var | mutBorrow | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | box | tuple
-    | adt | cons | bot | fnPtr | symbolic | ifThenElse =>
+    | adt | variants | cons | bot | fnPtr | symbolic | ifThenElse =>
       simp
       omega
 
@@ -667,6 +667,28 @@ theorem Value.EvS_m371A.readOf {Δ : TyVarCtx}
       · refine (ih henv' hwfComponent ?_).cast
         rw [← hget]
         exact Value.EvS_m371A.frozen_read hDw hfz hstep
+  | @fieldVariants _ _ component T n τs values V index _ R hvalue hlookup hP hinner ih =>
+      subst hvalue
+      have henv' := henv.append (Read.fieldVariants rfl hlookup rfl (Read.base rfl rfl))
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      have hwfComponent := Values.WellFormed.get hwf.2.2 index hi
+      rw [hget] at hwfComponent
+      subst hP
+      refine (ih henv' hwfComponent ?_).cast
+      rcases hevidence with ⟨Αf, inside, Γf, hle', hforget⟩ | hsource | hfz
+      · have hforgetComponent := hforget.variants_get index hi
+        rw [hget] at hforgetComponent
+        exact .inl ⟨_, _, _, hle', hforgetComponent⟩
+      · have hn : n < V.length := hwf.variants_lt_length_ksb
+        have hs := BCValueEndableSource_childSources hDw
+          (by simpa only [Value.toBC] using hwf.toBC) (by simpa only [Value.toBC,
+              BC.Ty.Closed] using (hwf.weak hDw).toBC_closed) hsource
+        simp only [Value.toBC, BCValueChildSources] at hs
+        have hc := hs n _ (BC.Variants.lookup_set_self (by simpa using hn)) index
+          (by simpa using hi)
+        exact .inr (.inl (by simpa only [List.getElem_map, hget] using hc))
+      · exact Value.EvS_m371A.frozen_read hDw hfz
+          (Read.fieldVariants rfl hlookup rfl (Read.base rfl rfl))
 
 /-- **W: the scoped witness of the root evidence** (`Env.killStep_of_rootEvidence` with a scoped
     source): at a state `u` of the phase context `Ξ = kill(Γ, Α)`, a mutable borrow below a root

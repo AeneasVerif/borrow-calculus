@@ -41,6 +41,20 @@ def Ty.skelTuD : Ty → Ty
   | .fnPtr n _ _ _ => .fnPtr n [] [] (.tuple [])
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s τ₀.skelTuD τ₁.skelTuD
+  | .variants T τs V =>
+      .variants T (τs.map Ty.skelTuD) (V.map fun υs? => match _ : υs? with
+        | none => none
+        | some υs => some (υs.map Ty.skelTuD))
+
+theorem Ty.skelTuD_variants (T : String) (τs : List Ty) (V : List (Option (List Ty))) :
+    Ty.skelTuD (.variants T τs V) =
+      .variants T (τs.map Ty.skelTuD) (V.map (Option.map (List.map Ty.skelTuD))) := by
+  simp only [Ty.skelTuD, Ty.variants.injEq, true_and]
+  congr 1
+  funext υs?
+  cases υs? with
+  | none => rfl
+  | some υs => rfl
 
 /-! ### Skeletons of instantiations -/
 
@@ -135,6 +149,16 @@ theorem Ty.skel_substDecl_tuD {T_d : TypeDecl} :
   | ifThenElse s a b iha ihb =>
       intro L L' τs τs' hL hτ
       simp only [Ty.substDecl, Ty.skelTuD, iha hL hτ, ihb hL hτ]
+  | variants U υs W ihυ ihW =>
+      intro L L' τs τs' hL hτ
+      rw [Ty.substDecl_variants, Ty.substDecl_variants, Ty.skelTuD_variants, Ty.skelTuD_variants,
+        Variants.map_optMap_map, Variants.map_optMap_map, List.map_map, List.map_map]
+      congr 1
+      · exact List.map_congr_left fun t ht => by
+          simpa only [Function.comp_apply] using ihυ t ht hL hτ
+      · refine Variants.map_optMap_congr fun ws hws => ?_
+        exact List.map_congr_left fun t ht => by
+          simpa only [Function.comp_apply] using ihW ws hws t ht hL hτ
 
 /-- An optional lifetime of a type, erased, is `∅`. -/
 theorem LftVar.eraseTuD_ofOpt (a : Option Lifetime) :
@@ -216,6 +240,14 @@ theorem Ty.skel_eraseLifetimes_tuD (τ : Ty) : τ.eraseLifetimes.skelTuD = τ.sk
   | bot => simp only [Ty.mapOptLifetimes, Ty.skelTuD]
   | fnPtr => simp only [Ty.mapOptLifetimes, Ty.skelTuD]
   | ifThenElse s a b iha ihb => simp only [Ty.mapOptLifetimes, Ty.skelTuD, iha, ihb]
+  | variants U υs W ihυ ihW =>
+      rw [Ty.mapOptLifetimes_variants, Ty.skelTuD_variants, Ty.skelTuD_variants,
+        Variants.map_optMap_map, List.map_map]
+      congr 1
+      · exact List.map_congr_left fun t ht => by simpa only [Function.comp_apply] using ihυ t ht
+      · refine Variants.map_optMap_congr fun ws hws => ?_
+        exact List.map_congr_left fun t ht => by
+          simpa only [Function.comp_apply] using ihW ws hws t ht
 
 /-- Lists of types with equal erased shapes have equal skeletons (round m335A, NRAISE). -/
 theorem Ty.skelMap_of_erase_m335A {τs τs' : List Ty}
@@ -407,6 +439,52 @@ theorem Value.StructAtD.skel_tuD {lt : Bool} {v : Value} {τ u : BC.Ty} {P : Pat
           obtain ⟨A', h'⟩ := ih hu t hst
           exact ⟨A', .cons hw ht h'⟩
       | _ => simp [BC.Ty.skelTuD] at hs
+  | variants hltV hnV hw hυ _ ih =>
+      intro τ' hs
+      cases τ' with
+      | variants T' ts W' =>
+          rw [BC.Ty.skelTuD_variants, BC.Ty.skelTuD_variants, BC.Ty.variants.injEq] at hs
+          obtain ⟨rfl, -, hV⟩ := hs
+          obtain ⟨us, hnV', hus⟩ := BC.Variants.lookup_of_map_optMap_eq hV hnV
+          obtain ⟨t, ht, hst⟩ := BC.List.getElem?_skel_tuD hus hυ
+          obtain ⟨A', h'⟩ := ih hu t hst
+          exact ⟨A', .variants hltV hnV' hw ht h'⟩
+      | _ => simp [BC.Ty.skelTuD] at hs
+  | @vField _ n _ _ _ _ _ _ _ _ _ hltV hw hυ _ ih =>
+      intro τ' hs
+      cases hυ with
+      | variants hnV hυk =>
+          cases τ' with
+          | variants T' ts W' =>
+              rw [BC.Ty.skelTuD_variants, BC.Ty.skelTuD_variants, BC.Ty.variants.injEq] at hs
+              obtain ⟨rfl, -, hV⟩ := hs
+              obtain ⟨us, hnV', hus⟩ := BC.Variants.lookup_of_map_optMap_eq hV hnV
+              obtain ⟨t, ht, hst⟩ := BC.List.getElem?_skel_tuD hus hυk
+              obtain ⟨A', h'⟩ := ih hu t hst
+              exact ⟨A', .vField hltV hw (.variants hnV' ht) h'⟩
+          | _ => simp [BC.Ty.skelTuD] at hs
+      | cons hυk =>
+          cases τ' with
+          | cons T' n' ts us =>
+              simp only [BC.Ty.skelTuD, BC.Ty.cons.injEq] at hs
+              obtain ⟨rfl, rfl, -, hus⟩ := hs
+              obtain ⟨t, ht, hst⟩ := BC.List.getElem?_skel_tuD hus hυk
+              obtain ⟨A', h'⟩ := ih hu t hst
+              exact ⟨A', .vField hltV hw (.cons ht) h'⟩
+          | _ => simp [BC.Ty.skelTuD] at hs
+      | @adt T_d αsT τsT _ hT hτk =>
+          cases τ' with
+          | adt T' βs ts =>
+              simp only [BC.Ty.skelTuD, BC.Ty.adt.injEq] at hs
+              obtain ⟨rfl, hβ, hts⟩ := hs
+              obtain ⟨αs', rfl⟩ := BC.List.eq_map_ofOpt_of_erase_tuD hβ
+              have hft := T_d.fieldTypes_skel_tuD n (αs := αsT) (αs' := αs') [] hts.symm
+              rw [Value.fieldTypes_getElem?_nil_m637S] at hτk
+              obtain ⟨t, ht, hst⟩ := BC.List.getElem?_skel_tuD hft.symm hτk
+              rw [← Value.fieldTypes_getElem?_nil_m637S] at ht
+              obtain ⟨A', h'⟩ := ih hu t hst
+              exact ⟨A', .vField hltV hw (.adt hT ht) h'⟩
+          | _ => simp [BC.Ty.skelTuD] at hs
   | @adt T n c h τs' vs ηs ζ φ T_d αsT τsT k w τ₀ u P hT hw hτ _ ih =>
       intro τ' hs
       cases τ' with
@@ -515,11 +593,11 @@ theorem Value.TypeAnchor.write_skel_tuD {root root' x n v : Value} {W Q : PathEl
         | nil => exact absurd rfl hZ
         | cons e₁ Z => exact (Write.foldedSpineAlong_single hwZ .loan).mpr hcs
     · rcases hc₂ with ⟨-, rfl, rfl⟩ | rfl | ⟨Z, hWZ, -, hwZ⟩
-      · exact fun h => hres (hH.2.2.2.2.2.2.2.2.2 h)
+      · exact fun h => hres (hH.2.2.2.2.2.2.2.2.2.1 h)
       · exact hres
       · refine fun h => hres (Write.holdsLiveRes_back hwZ (fun hx m hm => ?_) h)
         obtain rfl := Read.det (hWZ ▸ hr) (hrc.append hm)
-        exact hH.2.2.2.2.2.2.2.2.2 hx
+        exact hH.2.2.2.2.2.2.2.2.2.1 hx
 
 /-- **Deep below ⊥ is kept by a same-shape rewrite changing anchor types up to skeleton.** -/
 theorem Value.BelowBotD.write_skel_tuD {root root' x n : Value} {W S : PathElems}
@@ -574,7 +652,8 @@ theorem Value.headSkel_adtHeader_tuD {T : String} {k : Nat} {αs αs' : List (Op
       (fun _ _ _ _ _ he => by cases he), (fun _ he => by cases he),
       (fun _ _ _ _ _ _ he => by cases he), (fun _ he => by cases he),
       (fun _ _ _ _ _ _ _ _ _ he => by cases he; exact ⟨_, _, _, _, rfl⟩), (fun h => h),
-      (fun _ _ _ _ _ _ _ _ _ _ he => by cases he), (fun h => h)⟩
+      (fun _ _ _ _ _ _ _ _ _ _ he => by cases he), (fun h => h),
+      (fun _ _ _ _ _ he => by cases he)⟩
   refine ⟨hW, hW, ⟨fun _ _ _ _ _ _ _ _ _ he => ?_, (fun _ _ _ _ _ he => by cases he),
     (fun _ _ _ _ _ _ he => by cases he)⟩, fun a hl => ?_⟩
   · cases he
@@ -608,7 +687,8 @@ theorem Value.headSkel_adtHeaderL_tuD_m414I {T : String} {k : Nat} {αs αs' : L
       (fun _ _ _ _ _ he => by cases he), (fun _ he => by cases he),
       (fun _ _ _ _ _ _ he => by cases he), (fun _ he => by cases he),
       (fun _ _ _ _ _ _ _ _ _ he => by cases he; exact ⟨_, _, _, _, rfl⟩), (fun h => h),
-      (fun _ _ _ _ _ _ _ _ _ _ he => by cases he), (fun h => h)⟩
+      (fun _ _ _ _ _ _ _ _ _ _ he => by cases he), (fun h => h),
+      (fun _ _ _ _ _ he => by cases he)⟩
   refine ⟨hW, hW, ⟨fun _ _ _ _ _ _ _ _ _ he => ?_, (fun _ _ _ _ _ he => by cases he),
     (fun _ _ _ _ _ _ he => by cases he)⟩, fun a hl => ?_⟩
   · cases he

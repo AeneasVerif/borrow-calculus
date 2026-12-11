@@ -104,6 +104,14 @@ theorem Ty.AtX_m571A.forgettable_m604A {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
       exact ih (Ty.WellFormed.resLoan_iff.mp hw).2.2.2.1 hh.1.2
+  | variants hl hk _ ih =>
+      intro Γ Α inside hw hf
+      have hh := hf.forgetHead hD hw
+      simp only [ForgetHead] at hh
+      have hkl := List.getElem?_eq_some_iff.mp hk
+      have hwk := (Ty.WellFormed.variants_inv hw).2 _ _ hl _ hkl.1
+      rw [hkl.2] at hwk
+      exact ih hwk (hh _ (Variants.lookup_mem hl) _ (List.mem_of_getElem? hk))
 
 /-! ### Safe replacement paths -/
 
@@ -134,6 +142,13 @@ inductive Ty.ReplXS_m604A : Ty → PathElems → Ty → Ty → Ty → Prop
   | resFut {α β : Option LftVar} {τ_p τ_c τ_f τ'_f u w : Ty} {P : PathElems} :
       Ty.ReplXS_m604A τ_f P u w τ'_f →
       Ty.ReplXS_m604A (.resLoan α τ_p τ_c β τ_f) (.loan :: P) u w (.resLoan α τ_p τ_c β τ'_f)
+  /-- Merge m639: the field `k` of the variant `n` of a set of variants
+      (`Ty.LoanReplaceFP.variants`). -/
+  | variants {T : String} {τs : List Ty} {V : List (Option (List Ty))} {n : Nat}
+      {υs : List Ty} {k : Nat} {υ υ' u w : Ty} {P : PathElems} :
+      Variants.lookup V n = some υs → υs[k]? = some υ → Ty.ReplXS_m604A υ P u w υ' →
+      Ty.ReplXS_m604A (.variants T τs V) (.field n :: .field k :: P) u w
+        (.variants T τs (V.set n (some (υs.set k υ'))))
 
 namespace Ty.ReplXS_m604A
 
@@ -150,6 +165,7 @@ theorem toX {σ u w σ' : Ty} {P : PathElems} (h : Ty.ReplXS_m604A σ P u w σ')
   | ite0 _ ih => exact .ite0 ih
   | ite1 _ ih => exact .ite1 ih
   | resFut _ ih => exact .resFut ih
+  | variants hl hk _ ih => exact .variants hl hk ih
 
 /-- A safe replacement inside the node replaced along a `deref`-free loan path. -/
 theorem ofFPND {σ n n' u w σ' : Ty} {P Q : PathElems} (h : Ty.LoanReplaceFP σ P n n' σ')
@@ -167,6 +183,9 @@ theorem ofFPND {σ n n' u w σ' : Ty} {P Q : PathElems} (h : Ty.LoanReplaceFP σ
   | shrLoan _ ih => exact .shrLoan (ih (fun hm => hnd (List.mem_cons_of_mem _ hm)) h')
   | ite0 _ ih => exact .ite0 (ih (fun hm => hnd (List.mem_cons_of_mem _ hm)) h')
   | ite1 _ ih => exact .ite1 (ih (fun hm => hnd (List.mem_cons_of_mem _ hm)) h')
+  | variants hl hk _ ih =>
+      exact .variants hl hk (ih (fun hm => hnd (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hm)))
+        h')
 
 end Ty.ReplXS_m604A
 
@@ -252,6 +271,15 @@ theorem Forgettable.replXS_m604A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (hD
           LftVar.ofOpt_toFree?_of_closed hcβ]) ?_ ?_
       · exact .mutBorrow rfl hsub hfc
       · exact .mutLoan rfl (ih hw hfwf hff) hside
+  | @variants T τs V n υs k υ υ' u w P hl hk _ ih =>
+      intro hwf Α ins hF
+      have hh := hF.forgetHead hD hwf
+      simp only [ForgetHead] at hh
+      have hkl := List.getElem?_eq_some_iff.mp hk
+      have hwk := (Ty.WellFormed.variants_inv hwf).2 _ _ hl _ hkl.1
+      rw [hkl.2] at hwk
+      exact Forgettable.variants_setField_m639 hD hwf hl hF
+        (ih hw hwk (hh _ (Variants.lookup_mem hl) _ (List.mem_of_getElem? hk)))
 
 /-- **The image of the subject inside a forgettable ARL's future is forgettable at every index when
     it is a mutable-borrow type** (round m604A; m601C cp. 4: the forgettability of the judged ARL's

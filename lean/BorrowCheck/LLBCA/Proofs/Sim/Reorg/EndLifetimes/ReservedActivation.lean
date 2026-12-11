@@ -639,6 +639,7 @@ theorem Forgettable.resLoan_activation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   | deadShrBorrow htarget => simp at htarget
   | box htarget => simp at htarget
   | adt htarget => simp at htarget
+  | variants htarget => simp at htarget
   | bot htarget => simp at htarget
   | fnPtr htarget => simp at htarget
 

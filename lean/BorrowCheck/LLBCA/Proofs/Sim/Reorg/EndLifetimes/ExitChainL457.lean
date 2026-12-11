@@ -112,8 +112,9 @@ theorem Env.chainNormDataL_m460A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftC
     a lifetime of `τ` —, ReservedLoan-Right, ReservedBorrow-Right) are undone with the tracking
     kept: a node judgement (`BC.SubtypeTF.ArlPreJ`: Subtype-Bot, RightForget at a live region,
     Dead-Right), or a HEAD image of the same declaration — an ADT `T<αs', τs'>` (Refl,
-    Subtype-Adt, the structure round trip Subtype-Adt-Struct-Adt) or a constructed `T::0<τs', υs>`
-    (Subtype-Adt-Struct) — a tracked target node with its bounded index: the NRAISE-B image `K'`
+    Subtype-Adt, the structure round trip Subtype-Adt-Struct-Adt), a constructed `T::0<τs', υs>`
+    (Subtype-Adt-Struct) or (merge m638, round m639A) a set of variants `T<τs'>.V'` (a structure
+    below a set of variants, `BC.SubtypeTF.adtVariants`) — a tracked target node with its bounded index: the NRAISE-B image `K'`
     of the chain's `step` (or its structure unfolding). -/
 theorem BC.SubtypeTF.reachedAdtTr_m460A {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {σ τ : BC.Ty} {P : BC.PathElems} {T : String} {αs : List (Option Lifetime)}
@@ -131,7 +132,8 @@ theorem BC.SubtypeTF.reachedAdtTr_m460A {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ 
       (∃ (t' : BC.Ty) (Α'' : BC.LftSet),
         ((∃ (αs' : List (Option Lifetime)) (τs' : List BC.Ty),
             t' = .adt T (αs'.map BC.LftVar.ofOpt) τs') ∨
-          ∃ (τs' υs : List BC.Ty), t' = .cons T 0 τs' υs) ∧
+          (∃ (τs' υs : List BC.Ty), t' = .cons T 0 τs' υs) ∨
+          ∃ (τs' : List BC.Ty) (V' : List (Option (List BC.Ty))), t' = .variants T τs' V') ∧
         BC.SubtypeTF D Δ Γ Α'' (.adt T (αs.map BC.LftVar.ofOpt) τs) t' ∧
         BC.SubtypeTF.DescTgt_m186B D Δ τ t' ∧ BC.Ty.TgtAlong_m457I D τ P t' ∧
         BC.LftSet.ArlBound Γ Α τ Α'' ∧
@@ -163,7 +165,12 @@ theorem BC.SubtypeTF.reachedAdtTr_m460A {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ 
       simp only [BC.Ty.adt.injEq] at h0
       obtain ⟨rfl, -, -⟩ := h0
       subst h1
-      exact .inr ⟨_, Α', .inr ⟨_, _, rfl⟩, h₀, htg, hT, hB, hrb⟩
+      exact .inr ⟨_, Α', .inr (.inl ⟨_, _, rfl⟩), h₀, htg, hT, hB, hrb⟩
+  | adtVariants h0 h1 =>
+      simp only [BC.Ty.adt.injEq] at h0
+      obtain ⟨rfl, -, -⟩ := h0
+      subst h1
+      exact .inr ⟨_, Α', .inr (.inr ⟨_, _, rfl⟩), h₀, htg, hT, hB, hrb⟩
   | bot h0 h1 =>
       subst h1
       exact .inl ⟨_, Α', .inl ⟨_, rfl, h₀⟩, hrb⟩
@@ -220,6 +227,23 @@ theorem BC.SubtypeTF.reachedAdtTr_m460A {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ 
       exact ih hlt hsub (htg.trans .resBorrow) (hT.append_nil (.peelRB .nil)) hB
         fun w σ' hr hw => hrb w σ' hr (.resBorrowRight rfl hw hwτ)
   | _ => simp only [reduceCtorEq] at *
+
+/-- **A folded ADT typed below a set of variants is a one-constructor existential-free struct**
+    (round m639A, the twin of `BC.SubtypeTF.adt_cons_struct_m476A`: the only trans-free rule from
+    an ADT to a set of variants is `BC.SubtypeTF.adtVariants`). -/
+theorem BC.SubtypeTF.adt_variants_struct_m639 {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {T : String} {αs : List (Option Lifetime)} {τs : List BC.Ty} {T' : String}
+    {τs' : List BC.Ty} {V' : List (Option (List BC.Ty))} {T_d : BC.TypeDecl}
+    (hT : D.HasTypeDecl T T_d)
+    (h : BC.SubtypeTF D Δ Γ Α (.adt T (αs.map BC.LftVar.ofOpt) τs) (.variants T' τs' V')) :
+    T_d.constructors.length = 1 ∧ T_d.ctorExists 0 = [] := by
+  cases h with
+  | adtVariants h0 _ _ hd hone hex =>
+      simp only [BC.Ty.adt.injEq] at h0
+      obtain ⟨rfl, -, -⟩ := h0
+      cases hd.unique hT
+      exact ⟨hone, hex⟩
+  | _ => simp_all
 
 end BorrowCheck.LLBCA
 

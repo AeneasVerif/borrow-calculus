@@ -43,6 +43,10 @@ theorem Value.folds_substLifetimes (σ : Lifetime → Lifetime) :
       simp only [Value.substLifetimes, Value.folds, List.map_cons]
       rw [Values.folds_substLifetimes σ vs]
       rfl
+  | .variants _ _ _ vs _ => by
+      simp only [Value.substLifetimes, Value.folds, List.map_cons]
+      rw [Values.folds_substLifetimes σ vs]
+      rfl
 
 theorem Values.folds_substLifetimes (σ : Lifetime → Lifetime) :
     ∀ vs : List Value,
@@ -75,6 +79,10 @@ theorem Value.folds_rename (ρ : Lifetime → Lifetime) :
       rw [Values.folds_rename ρ vs]
       rfl
   | .adt _ _ true (some _) _ vs _ _ _ | .adt _ _ false _ _ vs _ _ _ => by
+      simp only [Value.rename, Value.folds, List.map_cons]
+      rw [Values.folds_rename ρ vs]
+      rfl
+  | .variants _ _ _ vs _ => by
       simp only [Value.rename, Value.folds, List.map_cons]
       rw [Values.folds_rename ρ vs]
       rfl

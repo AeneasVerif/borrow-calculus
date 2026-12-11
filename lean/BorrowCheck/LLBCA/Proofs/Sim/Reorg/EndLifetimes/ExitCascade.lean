@@ -42,7 +42,8 @@ theorem Value.FoldedSpineAlong.bot_not_mem : ∀ {v : Value} {P : PathElems},
   | .ifThenElse _ _ _ _ _, .ifThenElse :: _, h => by
       simp only [List.mem_cons, reduceCtorEq, false_or]
       exact Value.FoldedSpineAlong.bot_not_mem (v := _) h
-  | .tuple _, .field _ :: _, h | .adt _ _ _ _ _ _ _ _ _, .field _ :: _, h => by
+  | .tuple _, .field _ :: _, h | .adt _ _ _ _ _ _ _ _ _, .field _ :: _, h
+  | .variants _ _ _ _ _, .field _ :: _, h => by
       obtain ⟨w, -, hw⟩ := h
       simp only [List.mem_cons, reduceCtorEq, false_or]
       exact Value.FoldedSpineAlong.bot_not_mem hw

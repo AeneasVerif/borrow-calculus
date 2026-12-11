@@ -128,6 +128,27 @@ private theorem WfDeclTy.not_ifThenElseR {D : DeclCtx} {p : Variance} {T_d : Typ
   | fnPtr heq => cases heq
   | bot heq => cases heq
 
+/-- No declared type is a set of variants. -/
+private theorem WfDeclTy.not_variantsR {D : DeclCtx} {p : Variance} {T_d : TypeDecl}
+    {T : String} {τs : List Ty} {V : List (Option (List Ty))} :
+    ¬ WfDeclTy D p T_d (.variants T τs V) := by
+  intro h
+  cases h.variance with
+  | var _ heq => cases heq
+  | lit heq => cases heq
+  | tuple heq => cases heq
+  | mutBorrow heq => cases heq
+  | shrBorrow heq => cases heq
+  | mutLoan heq => cases heq
+  | resBorrow heq => cases heq
+  | resLoan heq => cases heq
+  | shrLoan heq => cases heq
+  | box heq => cases heq
+  | adt heq => cases heq
+  | cons heq => cases heq
+  | fnPtr heq => cases heq
+  | bot heq => cases heq
+
 /-- The nested-ADT step: the fields of an instantiated declared ADT `U` are the instantiations
     of the fields of the declared ADT, which are `WfDeclTy`. -/
 private theorem WfDeclTy.adt_fieldR {D : DeclCtx} (hD : D.WellFormed) {p : Variance}
@@ -215,7 +236,7 @@ theorem Ty.CovView.substDeclRes {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           exact .inl trivial
       | lit _ | tuple _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
-      | symbolic _ _ | ifThenElse _ _ _ =>
+      | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @mutBorrowCurrent x α g τ_p τ_c hx hc ih =>
@@ -234,7 +255,7 @@ theorem Ty.CovView.substDeclRes {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           · exact .inr hL
       | lit _ | tuple _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
-      | symbolic _ _ | ifThenElse _ _ _ =>
+      | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @resBorrow x α β τ_p τ_f hx =>
@@ -253,7 +274,7 @@ theorem Ty.CovView.substDeclRes {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           exact .inl trivial
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
-      | symbolic _ _ | ifThenElse _ _ _ =>
+      | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @resBorrowPromise x α β g τ_p τ_f hx hc ih =>
@@ -272,7 +293,7 @@ theorem Ty.CovView.substDeclRes {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           · exact .inr hL
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
-      | symbolic _ _ | ifThenElse _ _ _ =>
+      | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @mutLoan x α g τ hx hc ih =>
@@ -290,7 +311,7 @@ theorem Ty.CovView.substDeclRes {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           · exact .inr hL
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | shrLoan _ _ | resBorrow _ _ _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
-      | symbolic _ _ | ifThenElse _ _ _ =>
+      | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @shrLoan x α g τ hx hc ih =>
@@ -308,7 +329,7 @@ theorem Ty.CovView.substDeclRes {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           · exact .inr hL
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | resBorrow _ _ _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
-      | symbolic _ _ | ifThenElse _ _ _ =>
+      | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @resLoan x α β g τ_p τ_c τ_f hx hc ih =>
@@ -326,7 +347,7 @@ theorem Ty.CovView.substDeclRes {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           · exact .inr hL
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
-      | symbolic _ _ | ifThenElse _ _ _ =>
+      | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @box x g τ hx hc ih =>
@@ -343,7 +364,7 @@ theorem Ty.CovView.substDeclRes {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           · exact .inr hL
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | adt _ _ _ | cons _ _ _ _ | bot _
-      | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ =>
+      | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @tuple x g τs τ hx hm hc ih =>
@@ -363,7 +384,7 @@ theorem Ty.CovView.substDeclRes {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           · exact .inr hL
       | lit _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _
-      | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ =>
+      | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @cons x g U n τs υs υ hx hm hc ih =>
@@ -383,7 +404,7 @@ theorem Ty.CovView.substDeclRes {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           · exact .inr hL
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | bot _
-      | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ =>
+      | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @ifThenElseLeft x g s τ₀ τ₁ hx hc _ =>
@@ -391,6 +412,7 @@ theorem Ty.CovView.substDeclRes {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       cases f with
       | var a => exact hvar hv (hf ▸ .ifThenElseLeft hx hc)
       | ifThenElse _ _ _ => exact absurd hv WfDeclTy.not_ifThenElseR
+      | variants _ _ _ => exact absurd hv WfDeclTy.not_variantsR
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _
       | fnPtr _ _ _ _ | symbolic _ _ =>
@@ -401,6 +423,7 @@ theorem Ty.CovView.substDeclRes {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       cases f with
       | var a => exact hvar hv (hf ▸ .ifThenElseRight hx hc)
       | ifThenElse _ _ _ => exact absurd hv WfDeclTy.not_ifThenElseR
+      | variants _ _ _ => exact absurd hv WfDeclTy.not_variantsR
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _
       | fnPtr _ _ _ _ | symbolic _ _ =>
@@ -426,6 +449,16 @@ theorem Ty.CovView.substDeclRes {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
           · exact .inr hL
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | cons _ _ _ _ | bot _
+      | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
+          subst hx
+          simp [Ty.substDecl] at hf
+  | @variants x g U τt V υs υ hx hV hm hc _ =>
+      intro f hf hv
+      cases f with
+      | var a => exact hvar hv (hf ▸ .variants hx hV hm hc)
+      | variants _ _ _ => exact absurd hv WfDeclTy.not_variantsR
+      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
+      | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _
       | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
@@ -440,7 +473,7 @@ private theorem covView_of_replaceDead_fnPtrR {D : DeclCtx} {Γ : LftCtx} {γ : 
   | fnPtr _ _ _ _ => exact h.inv.elim
   | lit _ | var _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _
   | shrLoan _ _ | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _
-  | cons _ _ _ _ | bot _ | symbolic _ _ | ifThenElse _ _ _ =>
+  | cons _ _ _ _ | bot _ | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
       simp [Ty.replaceDead, Ty.mapOptLifetimes] at hv
 
 /-- A variance-indexed `fnptr` subtyping at a covariant or invariant argument keeps every
@@ -476,11 +509,12 @@ theorem subtypeBlock_regular_covView {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
       ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?variants ?consVariants ?variantsCons ?variantsAdt
       ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow
       ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
-      ?fFnPtr ?fSymbolic ?fIfThenElse
+      ?fFnPtr ?fSymbolic ?fIfThenElse ?fVariants
   case refl =>
       intros; rename_i he _ g hg
       subst he
@@ -680,6 +714,46 @@ theorem subtypeBlock_regular_covView {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
       rcases hg.inv with hg | hg
       · exact (ih₀ hm g hg).map fun ht => .ifThenElseLeft rfl ht
       · exact (ih₁ hm g hg).map fun ht => .ifThenElseRight rfl ht
+  case variants =>
+      intros; rename_i he₀ he₁ _ _ _ _ _ _ hnone hlenυ _ _ _ _ ih hm g hg
+      subst he₀ he₁
+      obtain ⟨υs, hV, υ, hυ, hg⟩ := hg.inv
+      obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hV
+      obtain ⟨υs', hn'⟩ := Option.ne_none_iff_exists'.mp (hnone n (by rw [hn]; simp))
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+      have hk' : k < υs'.length := hlenυ n υs υs' ⟨hn, hn'⟩ ▸ hk
+      exact (ih n υs υs' ⟨hn, hn'⟩ k hk hk' hm g hg).map fun ht =>
+        .variants rfl (Variants.lookup_mem hn') (List.getElem_mem _) ht
+  case consVariants =>
+      intros; rename_i he₀ he₁ _ _ hn _ _ g hg
+      subst he₀ he₁
+      obtain ⟨υ, hυ, hg⟩ := hg.inv
+      exact .inl ⟨g, .variants rfl (Variants.lookup_mem hn) hυ hg, .reflOld rfl⟩
+  case variantsCons =>
+      intros; rename_i he₀ he₁ _ _ _ _ hn hnone _ _ ih hm g hg
+      subst he₀ he₁
+      obtain ⟨υs₀, hV, υ, hυ, hg⟩ := hg.inv
+      obtain ⟨n₀, hn₀⟩ := Variants.exists_lookup_of_mem hV
+      obtain rfl : n₀ = _ := by
+        by_contra hne
+        rw [hnone n₀ hne] at hn₀
+        cases hn₀
+      rw [hn] at hn₀
+      cases hn₀
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+      exact (ih k hk hm g hg).map fun ht => .cons rfl (List.getElem_mem _) ht
+  case variantsAdt =>
+      intros; rename_i T T_d αs' _ τs' _ _ he₀ he₁ hd _ _ _ _ _ hex hσ hlen _ ih hm g hg
+      subst he₀ he₁ hσ
+      obtain ⟨υs, hV, υ, hυ, hg⟩ := hg.inv
+      obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hV
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+      have hk' : k < (T_d.ctor n).fields.length := hlen n υs hn ▸ hk
+      have hkf : k < (T_d.fieldTypes n αs' τs').length := by
+        simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+      refine (ih n υs hn k hk hk' hm g hg).map fun ht => .adt rfl hd (hex n υs hn) ?_ ht
+      rw [← TypeDecl.getElem_fieldTypes hkf hk']
+      exact List.getElem_mem _
   case sharedShrLoanLeft =>
       intros; rename_i hsh _ _ _ _ hm _ _
       exact absurd (hsh.symm.trans hm) (by decide)
@@ -713,6 +787,7 @@ theorem subtypeBlock_regular_covView {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
       intros; rename_i ih _ hm _ g hg
       exact ih hm g hg
   case fSubtype => intros; trivial
+  case fVariants => intros; trivial
   case fVar => intros; trivial
   case fBox => intros; trivial
   case fTuple => intros; trivial
@@ -783,6 +858,11 @@ inductive Ty.CovNode (D : DeclCtx) : Ty → Option Lifetime → Ty → Ty → Pr
   | resLoanFuture {v : Ty} {α β : Option LftVar} {g : Option Lifetime}
       {τ_p τ_c τ_f P C : Ty} :
       v = .resLoan α τ_p τ_c β τ_f → Ty.CovNode D τ_f g P C → Ty.CovNode D v g P C
+  /-- The fields of the variants of a set of variants, as for a constructor application. -/
+  | variants {v : Ty} {g : Option Lifetime} {T : String} {τs : List Ty}
+      {V : List (Option (List Ty))} {υs : List Ty} {υ P C : Ty} :
+      v = .variants T τs V → some υs ∈ V → υ ∈ υs → Ty.CovNode D υ g P C →
+        Ty.CovNode D v g P C
 
 /-- A borrow node's view is a covariant view, through futures (`Ty.CovViewF`). -/
 theorem Ty.CovNode.covViewF {D : DeclCtx} {v : Ty} {g : Option Lifetime} {P C : Ty}
@@ -802,6 +882,7 @@ theorem Ty.CovNode.covViewF {D : DeclCtx} {v : Ty} {g : Option Lifetime} {P C : 
   | ifThenElseRight he _ ih => exact .ifThenElseRight he ih
   | adt he hd hex hm _ ih => exact .adt he hd hex hm ih
   | resLoanFuture he _ ih => exact .resLoanFuture he ih
+  | variants he hV hm _ ih => exact .variants he hV hm ih
 
 /-- One step of `Ty.CovNode`, by the head of the type. -/
 def Ty.covNodeChild (D : DeclCtx) (Q : Ty → Prop) (g : Option Lifetime) (P C : Ty) :
@@ -818,6 +899,7 @@ def Ty.covNodeChild (D : DeclCtx) (Q : Ty → Prop) (g : Option Lifetime) (P C :
   | .adt T lts τs => ∃ (αs : List (Option Lifetime)) (T_d : TypeDecl) (n : Nat) (f : Ty),
       lts = αs.map LftVar.ofOpt ∧ D.HasTypeDecl T T_d ∧ T_d.ctorExists n = [] ∧
         f ∈ T_d.fieldTypes n αs τs ∧ Q f
+  | .variants _ _ V => ∃ υs, some υs ∈ V ∧ ∃ υ ∈ υs, Q υ
   | _ => False
 
 theorem Ty.CovNode.inv {D : DeclCtx} {v : Ty} {g : Option Lifetime} {P C : Ty}
@@ -838,6 +920,7 @@ theorem Ty.CovNode.inv {D : DeclCtx} {v : Ty} {g : Option Lifetime} {P C : Ty}
   | ifThenElseRight he h => subst he; exact .inr h
   | adt he hd hex hm h => subst he; exact ⟨_, _, _, _, rfl, hd, hex, hm, h⟩
   | resLoanFuture he h => subst he; exact .inr h
+  | variants he hV hm h => subst he; exact ⟨_, hV, _, hm, h⟩
 
 /-- **The kill-step of a borrow node of a forgettable type** (round 34b): a well-formed
     forgettable type gives every covariantly reached borrow node `&g mut (P | C)` its kill-step
@@ -934,6 +1017,14 @@ theorem Forgettable.covNode_kill {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
       exact ih (Ty.WellFormed.resLoan_iff.mp hw).2.2.2.2.1 hh.2.2.1
+  | variants he hV hm _ ih =>
+      intro Α inside hw hf
+      subst he
+      have hh := hf.forgetHead hD hw
+      simp only [ForgetHead] at hh
+      obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hV
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hm
+      exact ih ((Ty.WellFormed.variants_inv hw).2 n _ hn k hk) (hh _ hV _ hm)
 
 
 /-- Proof-only: **the fate of a borrow node `&g mut (P | C)` along a regular subtyping into `τ'`**
@@ -1009,6 +1100,9 @@ theorem Ty.CovNode.of_child {D : DeclCtx} {v : Ty} {g : Option Lifetime} {P C : 
   | adt T lts τs =>
       obtain ⟨αs, T_d, n, f, rfl, hd, hex, hm, h⟩ := h
       exact .adt rfl hd hex hm h
+  | variants T τs V =>
+      obtain ⟨υs, hV, υ, hm, h⟩ := h
+      exact .variants rfl hV hm h
   | lit _ => exact h.elim
   | var _ => exact h.elim
   | shrBorrow _ _ => exact h.elim
@@ -1080,7 +1174,7 @@ theorem Ty.CovNode.substDeclNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
           exact .inl ⟨trivial, trivial, trivial⟩
       | lit _ | tuple _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
-      | symbolic _ _ | ifThenElse _ _ _ =>
+      | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @resBorrow x α g P C hx =>
@@ -1100,7 +1194,7 @@ theorem Ty.CovNode.substDeclNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
           exact .inl ⟨trivial, trivial, trivial⟩
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
-      | symbolic _ _ | ifThenElse _ _ _ =>
+      | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @mutBorrowCurrent x α g τ_p τ_c P C hx hc ih =>
@@ -1116,7 +1210,7 @@ theorem Ty.CovNode.substDeclNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
           exact .inr hn
       | lit _ | tuple _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
-      | symbolic _ _ | ifThenElse _ _ _ =>
+      | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @resBorrowPromise x α β g τ_p τ_f P C hx hc ih =>
@@ -1132,7 +1226,7 @@ theorem Ty.CovNode.substDeclNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
           exact .inr hn
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
-      | symbolic _ _ | ifThenElse _ _ _ =>
+      | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @mutLoan x α g τ P C hx hc ih =>
@@ -1148,7 +1242,7 @@ theorem Ty.CovNode.substDeclNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
           exact hn
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | shrLoan _ _ | resBorrow _ _ _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
-      | symbolic _ _ | ifThenElse _ _ _ =>
+      | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @shrLoan x α g τ P C hx hc ih =>
@@ -1164,7 +1258,7 @@ theorem Ty.CovNode.substDeclNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
           exact hn
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | resBorrow _ _ _ _
       | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
-      | symbolic _ _ | ifThenElse _ _ _ =>
+      | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @resLoan x α β g τ_p τ_c τ_f P C hx hc ih =>
@@ -1180,7 +1274,7 @@ theorem Ty.CovNode.substDeclNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
           exact .inl hn
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
-      | symbolic _ _ | ifThenElse _ _ _ =>
+      | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @resLoanFuture x α β g τ_p τ_c τ_f P C hx hc ih =>
@@ -1196,7 +1290,7 @@ theorem Ty.CovNode.substDeclNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
           exact .inr hn
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
-      | symbolic _ _ | ifThenElse _ _ _ =>
+      | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @box x g τ P C hx hc ih =>
@@ -1211,7 +1305,7 @@ theorem Ty.CovNode.substDeclNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
           exact hn
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | adt _ _ _ | cons _ _ _ _ | bot _
-      | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ =>
+      | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @tuple x g τs τ P C hx hm hc ih =>
@@ -1229,7 +1323,7 @@ theorem Ty.CovNode.substDeclNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
           exact ⟨_, List.mem_map_of_mem (List.getElem_mem hk), hn⟩
       | lit _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _
-      | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ =>
+      | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @cons x g U n τs υs υ P C hx hm hc ih =>
@@ -1247,7 +1341,7 @@ theorem Ty.CovNode.substDeclNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
           exact ⟨_, List.mem_map_of_mem (List.getElem_mem hk), hn⟩
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | bot _
-      | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ =>
+      | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
   | @ifThenElseLeft x g s τ₀ τ₁ P C hx hc _ =>
@@ -1255,6 +1349,7 @@ theorem Ty.CovNode.substDeclNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
       cases f with
       | var a => exact hvar hv (hf ▸ .ifThenElseLeft hx hc)
       | ifThenElse _ _ _ => exact absurd hv WfDeclTy.not_ifThenElseR
+      | variants _ _ _ => exact absurd hv WfDeclTy.not_variantsR
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _
       | fnPtr _ _ _ _ | symbolic _ _ =>
@@ -1265,6 +1360,7 @@ theorem Ty.CovNode.substDeclNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
       cases f with
       | var a => exact hvar hv (hf ▸ .ifThenElseRight hx hc)
       | ifThenElse _ _ _ => exact absurd hv WfDeclTy.not_ifThenElseR
+      | variants _ _ _ => exact absurd hv WfDeclTy.not_variantsR
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _
       | fnPtr _ _ _ _ | symbolic _ _ =>
@@ -1288,6 +1384,16 @@ theorem Ty.CovNode.substDeclNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
           exact (ih rfl hF).map fun hn => .adt (hsub αs' τs') hd hex (hmem αs' τs') hn
       | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
       | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | cons _ _ _ _ | bot _
+      | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ =>
+          subst hx
+          simp [Ty.substDecl] at hf
+  | @variants x g U τt V υs υ P C hx hV hm hc _ =>
+      intro f hf hv
+      cases f with
+      | var a => exact hvar hv (hf ▸ .variants hx hV hm hc)
+      | variants _ _ _ => exact absurd hv WfDeclTy.not_variantsR
+      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
+      | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _
       | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ =>
           subst hx
           simp [Ty.substDecl] at hf
@@ -1323,11 +1429,12 @@ theorem subtypeBlock_regular_covNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
       ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?variants ?consVariants ?variantsCons ?variantsAdt
       ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow
       ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
-      ?fFnPtr ?fSymbolic ?fIfThenElse
+      ?fFnPtr ?fSymbolic ?fIfThenElse ?fVariants
   case refl =>
       intros; rename_i he _ _ g P C hn
       subst he
@@ -1571,6 +1678,49 @@ theorem subtypeBlock_regular_covNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
       rcases hn.inv with hn | hn
       · exact (ih₀ hm hw₀ g P C hn).map fun h => .ifThenElseLeft rfl h
       · exact (ih₁ hm hw₁ g P C hn).map fun h => .ifThenElseRight rfl h
+  case variants =>
+      intros; rename_i he₀ he₁ _ _ _ _ _ _ hnone hlenυ _ _ _ _ ih hm hw g P C hg
+      subst he₀ he₁
+      obtain ⟨υs, hV, υ, hυ, hg⟩ := hg.inv
+      obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hV
+      obtain ⟨υs', hn'⟩ := Option.ne_none_iff_exists'.mp (hnone n (by rw [hn]; simp))
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+      have hk' : k < υs'.length := hlenυ n υs υs' ⟨hn, hn'⟩ ▸ hk
+      exact (ih n υs υs' ⟨hn, hn'⟩ k hk hk' hm ((Ty.WellFormed.variants_inv hw).2 n υs hn k hk)
+        g P C hg).map fun h => .variants rfl (Variants.lookup_mem hn') (List.getElem_mem _) h
+  case consVariants =>
+      intros; rename_i he₀ he₁ _ _ hn _ _ _ g P C hg
+      subst he₀ he₁
+      obtain ⟨υ, hυ, hg⟩ := hg.inv
+      exact Ty.NodeRes.refl (.variants rfl (Variants.lookup_mem hn) hυ hg)
+  case variantsCons =>
+      intros; rename_i he₀ he₁ _ _ _ _ hn hnone _ _ ih hm hw g P C hg
+      subst he₀ he₁
+      obtain ⟨υs₀, hV, υ, hυ, hg⟩ := hg.inv
+      obtain ⟨n₀, hn₀⟩ := Variants.exists_lookup_of_mem hV
+      obtain rfl : n₀ = _ := by
+        by_contra hne
+        rw [hnone n₀ hne] at hn₀
+        cases hn₀
+      have hn₁ := hn₀
+      rw [hn] at hn₀
+      cases hn₀
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+      exact (ih k hk hm ((Ty.WellFormed.variants_inv hw).2 _ _ hn₁ k hk) g P C hg).map
+        fun h => .cons rfl (List.getElem_mem _) h
+  case variantsAdt =>
+      intros; rename_i T T_d αs' _ τs' _ _ he₀ he₁ hd _ _ _ _ _ hex hσ hlen _ ih hm hw g P C hg
+      subst he₀ he₁ hσ
+      obtain ⟨υs, hV, υ, hυ, hg⟩ := hg.inv
+      obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hV
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+      have hk' : k < (T_d.ctor n).fields.length := hlen n υs hn ▸ hk
+      have hkf : k < (T_d.fieldTypes n αs' τs').length := by
+        simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+      refine (ih n υs hn k hk hk' hm ((Ty.WellFormed.variants_inv hw).2 n υs hn k hk) g P C
+        hg).map fun h => .adt rfl hd (hex n υs hn) ?_ h
+      rw [← TypeDecl.getElem_fieldTypes hkf hk']
+      exact List.getElem_mem _
   case sharedShrLoanLeft =>
       intros; rename_i hsh _ _ _ _ hm _ _ _ _ _
       rw [hsh] at hm
@@ -1611,6 +1761,7 @@ theorem subtypeBlock_regular_covNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
       intros; rename_i ih _ hm _ hw g P C hn
       exact ih hm hw g P C hn
   case fSubtype => intros; trivial
+  case fVariants => intros; trivial
   case fVar => intros; trivial
   case fBox => intros; trivial
   case fTuple => intros; trivial

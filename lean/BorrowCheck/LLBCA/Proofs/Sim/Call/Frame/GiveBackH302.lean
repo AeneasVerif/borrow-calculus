@@ -28,7 +28,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 def Env.GiveBackFormsH_m302A (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
   ∀ {Ξ : BC.LftCtx} {Ω₁ t : Env} {π_w : Path} {v_w new : Value},
     Env.StateFactsM21 D Δ Ξ t → EnvRead Ω₁ π_w v_w → EnvWrite Ω₁ π_w new t →
-    (∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC v_w.toBC) →
+    Env.VariantsWf D Δ Ω₁ → (∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC v_w.toBC) →
     (∀ ℓ α₀ α τ_p_0 τ_p w, v_w ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
     Env.OuterRevealedCoveredAt D Δ Ξ t.hidden Ξ Ω₁ →
     (∀ x root, (BC.Binder.named x, root) ∈ Ω₁.outFrames.bindings → Read root π_w.projs v_w →
@@ -45,7 +45,7 @@ def Env.GiveBackFormsH_m302A (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
     `Env.giveBackFormsN_m221I`, the residual at `Ξ.frozen \\ hidden(t)`. -/
 theorem Env.giveBackFormsH_m302A :
     Env.GiveBackFormsH_m302A D Δ := by
-  intro Ξ Ω₁ t π_w v_w new hst hr hw hsub hn horc hob hout S ℓ α₀ a τ_p_0 τ_p w hS htr
+  intro Ξ Ω₁ t π_w v_w new hst hr hw hvw₁ hsub hn horc hob hout S ℓ α₀ a τ_p_0 τ_p w hS htr
   obtain ⟨hwf, hanon, hid, ⟨Γ₀, A₀, Ω_r, heq, hri⟩, -⟩ := hst
   have hD : D.WellFormed := hwf.declsWf
   have hext : Ξ.extend t.hidden [] = Ξ := BC.LftCtx.extend_nil_of_live fun x hx => by
@@ -122,7 +122,7 @@ theorem Env.giveBackFormsH_m302A :
         rw [hext]
         exact hk
       · exfalso
-        rcases Env.offForgetRoute_shape_m42 hre hfr with hv | ⟨y', root'', hb', hff⟩
+        rcases Env.offForgetRoute_shape_m42 hwf hre hfr with hv | ⟨y', root'', hb', hff⟩
         · exact htrack htr' (hvarF hm hrr hv)
         · rw [hget] at hb'
           cases hb'
@@ -143,7 +143,7 @@ theorem Env.giveBackFormsH_m302A :
     · exact .inr ⟨c, rfl, fun hm => h (Finset.mem_sdiff.mp hm).1⟩
     · exact .inl fun hm => (Finset.mem_sdiff.mp hm).2 (List.mem_toFinset.mpr h)
   have hk := Env.killAtViewN_of_write_m221I (Φk := Ξ.frozen \ t.hidden.toFinset) 0 hD hf
-    (fun x hx => hx) hr hw (fun Α => by rw [hext]; exact hsub Α) rfl rfl
+    (fun x hx => hx) hr hw hvw₁ (fun Α => by rw [hext]; exact hsub Α) rfl rfl
     (.inl ⟨hn, by rw [hext]; exact horc, hob⟩) hA hkill hx hout htr'
   rw [hext] at hk
   exact hk
@@ -163,7 +163,7 @@ theorem Env.GiveBackFormsH_m302A.applyH_m302A {Δ : TyVarCtx} (hG : Env.GiveBack
     (horc : Env.OuterRevealedCoveredAt D Δ Γk X Ξ Ω₁) (hΓk : Γk.frozen ⊆ Ξ.frozen)
     (hX : ∀ a, a ∈ X → a ∈ t.hidden)
     (hF : Env.OuterFramesFrozen Γf Ω₁) (hΓf : Γf.frozen ⊆ Ξ.live)
-    (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new t)
+    (hr : EnvRead Ω₁ π_w v_w) (hw : EnvWrite Ω₁ π_w new t) (hvw₁ : Env.VariantsWf D Δ Ω₁)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC v_w.toBC)
     (hn : ∀ ℓ α₀ α τ_p_0 τ_p w, v_w ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
     {a₀ : Lifetime} (hai : a₀ ∈ v_w.initLfts) (hah : a₀ ∈ v_w.hardInitLfts)
@@ -177,7 +177,7 @@ theorem Env.GiveBackFormsH_m302A.applyH_m302A {Δ : TyVarCtx} (hG : Env.GiveBack
     | emptyDead h => cases h
     | dead h hn' => cases h; exact hn'
   have hid : Env.hctx Ξ t = Ξ := ht.2.2.1
-  refine hG ht hr hw hsub hn (horc.mono_m44 hΓk hX) ?_ hout hS htr
+  refine hG ht hr hw hvw₁ hsub hn (horc.mono_m44 hΓk hX) ?_ hout hS htr
   intro x root hm hrd
   refine ⟨fun hvis => hnl (hΓf ((Finset.union_subset_union (hrd.toBC_lifetimes_subset hvis)
       (hrd.initLfts_subset hvis)).trans (hF x root hm) (Finset.mem_union_right _ hai))),
@@ -214,7 +214,7 @@ theorem Env.GBSliceH_m302A.mutBorrowKill_m44 {Δ : TyVarCtx} {Ξ : BC.LftCtx}
   rw [hΞ] at hv
   have h₁ : Env.OuterRevealedCoveredAt D Δ Γk X Ξ Ω₁ :=
     horc.envWrite hF hC hrb hw₁ fun root root' hlk hrd hwr _ hvisF =>
-      horc.write_cover hlk hrd hwr
+      horc.write_cover hlk hrd hwr (hs.1.variantsWf.root hlk)
         (fun hvis => hnl (hΓf ((hvisF hvis).1 (Finset.mem_union_right _ (by simp [Value.initLfts])))))
         (fun Α => by
           simp only [Value.toBC]
@@ -225,6 +225,7 @@ theorem Env.GBSliceH_m302A.mutBorrowKill_m44 {Δ : TyVarCtx} {Ξ : BC.LftCtx}
     (hnl (hΓf (hold (by simp [Value.initLfts])))).elim
   exact hG.applyH_m302A ht h₁ hΓk (fun a ha => hhid a (hXs a ha)) hF₁ hΓf
     ((hw₁.read_disjoint hdisj).mpr hrl) hw₂
+    (hw₁.variantsWf hs.1.variantsWf (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)))
     (Value.giveBackLe_mutLoan_m44 hseq.toBC_latest (hα'.imp (·.2) (·.2)))
     (fun _ _ _ _ _ _ h => by cases h) (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hα₀
     hout hS₁ htr
@@ -258,7 +259,7 @@ theorem Env.GBSliceH_m302A.pinnedMutBorrowKill_m44 {Δ : TyVarCtx} {Ξ : BC.LftC
       by_cases hvis : root.VisibleAlong π_b.projs
       · exact horc.write_visibleLeaf hlk hrd hwr hvis
           ⟨by simp [Value.IsContentContainer], Value.childAt_deadMutBorrow_m44⟩
-      · exact horc.write_cover hlk hrd hwr hvis (fun Α => by
+      · exact horc.write_cover hlk hrd hwr (hs.1.variantsWf.root hlk) hvis (fun Α => by
             simp only [Value.toBC]
             exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl))
           (hnew_of_empty (.of_leaf (by simp [Value.hardInitLfts]) rfl
@@ -271,6 +272,7 @@ theorem Env.GBSliceH_m302A.pinnedMutBorrowKill_m44 {Δ : TyVarCtx} {Ξ : BC.LftC
       | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩
   exact hG.applyH_m302A ht h₁ hΓk (fun a ha => hhid a (hXs a ha)) hF₁ hΓf
     ((hw₁.read_disjoint hdisj).mpr hrl) hw₂
+    (hw₁.variantsWf hs.1.variantsWf (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)))
     (Value.giveBackLe_mutLoan_m44 hseq.toBC_latest (hα'.imp (·.2) (·.2)))
     (fun _ _ _ _ _ _ h => by cases h) (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hα₀
     hout hS₁ htr
@@ -292,7 +294,7 @@ theorem Env.GBSliceH_m302A.virtualMutLoan_m44 {Δ : TyVarCtx} {Ξ : BC.LftCtx}
   obtain ⟨hs, ht, hout, ℓ₁, α₁, a₁, τ₁, τ₂, w₁, hS₁, htr⟩ := hP
   cases Read.det hrS hS₁
   obtain ⟨Γk, Γf, X, horc, hXs, hΓk, hF, -, hΓf⟩ := Env.GBSliceM44.facts_m44 hs
-  exact hG.applyH_m302A ht horc hΓk (fun a ha => hhid a (hXs a ha)) hF hΓf hr hw
+  exact hG.applyH_m302A ht horc hΓk (fun a ha => hhid a (hXs a ha)) hF hΓf hr hw hs.1.variantsWf
     (Value.giveBackLe_virtualMutLoan_m44 hseq.toBC_latest (hα'.imp (·.2) (·.2)))
     (fun _ _ _ _ _ _ h => by cases h) (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hα₀
     hout hS₁ htr
@@ -319,7 +321,7 @@ theorem Env.GBSliceH_m302A.cyclicResBorrowMutReturn_m44 {Δ : TyVarCtx} {Ξ : BC
   obtain ⟨hs, ht, hout, ℓ₁, α₁, a₁, τ₁, τ₂, w₁, hS₁, htr⟩ := hP
   cases Read.det hrS hS₁
   obtain ⟨Γk, Γf, X, horc, hXs, hΓk, hF, -, hΓf⟩ := Env.GBSliceM44.facts_m44 hs
-  exact hG.applyH_m302A ht horc hΓk (fun a ha => hhid a (hXs a ha)) hF hΓf hrl hw
+  exact hG.applyH_m302A ht horc hΓk (fun a ha => hhid a (hXs a ha)) hF hΓf hrl hw hs.1.variantsWf
     (Value.giveBackLe_mutReturn_m44 hseq.toBC_latest (BC.LftLe.endLft_left _))
     (fun _ _ _ _ _ _ h => by cases h) (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hβ₀
     hout hS₁ htr
@@ -349,7 +351,7 @@ theorem Env.GBSliceH_m302A.cyclicMutBorrow_m218I {Ξ : BC.LftCtx}
       by_cases hvis : root.VisibleAlong π_b.projs
       · exact horc.write_visibleLeaf hlk hrd hwr hvis
           ⟨by simp [Value.IsContentContainer], Value.childAt_deadMutBorrow_m44⟩
-      · exact horc.write_cover hlk hrd hwr hvis (fun Α => by
+      · exact horc.write_cover hlk hrd hwr (hs.1.variantsWf.root hlk) hvis (fun Α => by
             simp only [Value.toBC]
             exact .mutBorrow rfl rfl (.deadLe (And.left (And.right hv))) (.reflOld rfl) (.reflOld rfl))
           (hnew_of_empty (.of_leaf (by simp [Value.hardInitLfts]) rfl
@@ -361,6 +363,7 @@ theorem Env.GBSliceH_m302A.cyclicMutBorrow_m218I {Ξ : BC.LftCtx}
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩
   refine hG ht ((hw₁.read_disjoint hdisj).mpr hrl) hw₂
+    (hw₁.variantsWf hs.1.variantsWf (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)))
     (Value.giveBack_cyclicMutLoan_le hseq.toBC_latest) (fun _ _ _ _ _ _ h => by cases h)
     (h₁.mono_m44 hΓk fun a ha => hhid a (hXs a ha)) ?_ hout hS₁ htr
   intro x root hm hrd
@@ -423,7 +426,7 @@ theorem Env.GBSliceH_m302A.cyclicResBorrow_m218I {Ξ : BC.LftCtx}
       · exact horc.write_visibleLeaf hlk hrd hwr hvis
           ⟨by simp [Value.IsContentContainer],
             fun e => by cases e with | _ => rfl⟩
-      · exact horc.write_cover hlk hrd hwr hvis
+      · exact horc.write_cover hlk hrd hwr (hs.1.variantsWf.root hlk) hvis
           (fun Α => by
             cases vis with
             | false | true =>
@@ -443,6 +446,7 @@ theorem Env.GBSliceH_m302A.cyclicResBorrow_m218I {Ξ : BC.LftCtx}
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => rfl⟩
   refine hG ht ((hw₁.read_disjoint hdisj).mpr hrb) hw₂
+    (hw₁.variantsWf hs.1.variantsWf Value.VariantsWf.mutLoan)
     (fun _ => .reflOld (Value.cyclicResBorrow_mutBorrow hseq.toBC_latest))
     (fun _ _ _ _ _ _ h => by cases h)
     (h₁.mono_m44 hΓk fun a ha => hhid a (hXs a ha)) ?_ hout hS₁ htr
@@ -471,6 +475,7 @@ theorem Env.GBSliceH_m302A.resBorrowActivate_m218I {Ξ : BC.LftCtx}
     (hseq : subtypedValSequence D Δ Ξ (BC.LftSet.filterLe Ξ (some β₀) Α_b) s.loanSet
       v_c (τ_p_b :: τ_s_b) v_p)
     (heq : nl.toBC = (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).toBC)
+    (hnlw : nl.VariantsWf D Δ.toBC)
     (hnlH : res_l = true ∨ nl.HardWithin
       (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).hardInitLfts)
     (hw₁ : EnvWrite s π_l nl Ω₁)
@@ -506,7 +511,7 @@ theorem Env.GBSliceH_m302A.resBorrowActivate_m218I {Ξ : BC.LftCtx}
     horc.envWrite hF hC hrl hw₁ fun root root' hlk hrd hwr _ hvisF => by
       have hPv : ¬ root.VisibleAlong π_l.projs := fun hvis => hnl (hΓf
         ((hvisF hvis).left (Finset.mem_union_right _ (by simp [Value.initLfts]))))
-      refine horc.write_cover hlk hrd hwr hPv (fun Α => .reflOld heq) ?_
+      refine horc.write_cover hlk hrd hwr (hs.1.variantsWf.root hlk) hPv (fun Α => .reflOld heq) ?_
       rcases hnlH with hres | hH
       · subst hres
         exact hnew_of_qualified (fun _ _ _ _ _ _ hne => by cases hne)
@@ -516,6 +521,7 @@ theorem Env.GBSliceH_m302A.resBorrowActivate_m218I {Ξ : BC.LftCtx}
     (hnl (hΓf (hold (by simp [Value.initLfts])))).elim
   exact hG.applyH_m302A ht h₁ hΓk (fun a ha => hhid a (hXs a ha)) hF₁ hΓf
     ((hw₁.read_disjoint hdisj).mpr hrb) hw₂
+    (hw₁.variantsWf hs.1.variantsWf hnlw)
     (fun _ => .reflOld (Value.resActivate_borrow hseq.toBC_latest))
     (fun _ _ _ _ _ _ h => by cases h) (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hα₀
     hout hS₁ htr

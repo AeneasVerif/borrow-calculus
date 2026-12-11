@@ -129,7 +129,8 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
   | botEnter hv hinner => cases hv
   | deadMutBorrowEnter hv hinner => cases hv
   | deadShrBorrowEnter hv hinner => cases hv
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
+  | variants hv | consVariants hv | variantsAdt hv | variantsCons hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 
 theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
@@ -224,6 +225,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     | enterDeadShrBorrow hv hinner => cases hv
     | fieldTuple hv hlookup hP hinner => cases hv
     | fieldAdt hv hlookup hP hinner => cases hv
+    | fieldVariants hv hlookup hP hinner => cases hv
   · constructor
     intro Q vis k β₀ β τ_f τs hread
     rcases hread.shrLoan_root_or_inner with

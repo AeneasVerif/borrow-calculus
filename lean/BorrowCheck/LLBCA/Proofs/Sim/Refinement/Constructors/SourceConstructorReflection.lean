@@ -127,7 +127,7 @@ private theorem source_constructor_reflection_exact
       | fnPtr | bot | var =>
           exact keep (by simp only [Value.toBC, BC.Ty.CurrentRefinementOpaque])
       | lit | symbolic | ifThenElse | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan
-      | resBorrow | resLoan | box | adt | cons =>
+      | resBorrow | resLoan | box | adt | variants | cons =>
           exact (hw.visibleFnPtr_foreign_absurd rfl).elim
   | box child =>
       simp only [Value.toBC] at hcf
@@ -448,6 +448,46 @@ private theorem source_constructor_reflection_exact
             (BC.SubtypeM.trans ((htable.erase _ _ _).shared hwf.declsWf
               (BC.Ty.borrowCurrent_wellFormed hcs he) _).of_empty_alpha
                   hcurrent.of_empty_alpha) (.refl)
+  | variants T n τs vs V =>
+      have hcoreF := (hw.weak hwf.declsWf).sharedCore_wf hwf.declsWf
+      simp only [Value.sharedCore] at hmax hcoreF
+      simp only [Value.toBC] at hcf
+      rcases hcf.variants_inv with he | ⟨m, σs, fields, he, hσ, hlen, hc⟩
+      · rw [he]
+        simpa only [Value.toBC] using snapshot_source_bound hwf.declsWf hw hv hb
+      · subst η
+        obtain ⟨_, hmn, hargs, hfields⟩ := hmax.cons_components hwf.declsWf hcoreF
+        subst m
+        have hnV : n < V.length := by
+          simpa only [List.length_set] using BC.Variants.lt_length_of_lookup hσ
+        rw [BC.Variants.lookup_set_self hnV] at hσ
+        cases hσ
+        have hn : vs.length = fields.length := by simpa only [List.length_map] using hlen
+        simp only [Value.cyclicSnapshot, ↓reduceIte, Value.toBC]
+        refine .cons rfl rfl rfl (fun _ _ => .refl)
+          (by simpa only [List.length_map, Values.cyclicSnapshot_length] using hn) ?_
+        intro i hi
+        have hiv : i < vs.length := by
+          simpa only [List.length_map, Values.cyclicSnapshot_length] using hi
+        have hif : i < fields.length := by omega
+        have hiκ : i < (vs.map (Value.sharedCore D)).length := by
+          simp only [List.length_map]; omega
+        have hcurrent : BC.SharedSubtype D Δ.toBC bases.ctx (vs[i].sharedCore D) fields[i] := by
+          simpa only [List.get_eq_getElem, List.getElem_map] using hfields.get (i := i) hiκ hif
+        have hchild := (vs[i].sharedCore_shared D Δ _ (Values.WellFormed.get hw.2.2 i hiv)).trans
+          hwf.declsWf (Values.WellFormed.get hw.2.2 i hiv) hcurrent
+        have hcfchild : BC.SourceConstructorRefines D bases.ctx vs[i].toBC fields[i] := by
+          have hh := hc i (by simpa only [List.length_map] using hiv) hif
+          simp only [List.getElem_map] at hh
+          exact hh
+        have hread : Read (.variants T n τs vs V) [PathElem.field i] vs[i] :=
+          .fieldVariants rfl (List.getElem?_eq_getElem hiv) rfl (.base rfl rfl)
+        have hbound := source_constructor_reflection_exact hwf hΓ hacyc (hr.append hread)
+          htable hchild hcfchild
+        rw [Env.alphaAt_append' hr, Value.alphaAt_fieldVariants hiv] at hbound
+        simp only [List.getElem_map]
+        rw [Values.cyclicSnapshot_get bases true _ vs i hiv]
+        exact hbound
   | tuple vs =>
       simp only [Value.toBC] at hcf
       obtain ⟨fields, rfl, hlen, hc⟩ := hcf.tuple_inv

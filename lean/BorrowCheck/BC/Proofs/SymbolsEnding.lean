@@ -115,6 +115,22 @@ theorem Ty.EndLifetimes.substSymbolicIds {D : DeclCtx} {Γ : LftCtx}
       subst hv; subst hw
       simp only [Ty.substSymbolicIds]
       exact .ifThenElse rfl rfl iht ihf
+  | @variants _ _ _ T τs τs' V V' hv hw hlenτ hτs hV hnone hlenυ hs ih =>
+      subst hv; subst hw
+      rw [Ty.substSymbolicIds_variants, Ty.substSymbolicIds_variants]
+      refine .variants rfl rfl hlenτ hτs (by simpa only [List.length_map] using hV) ?_ ?_ ?_
+      · intro n
+        rw [Variants.lookup_map_optMap_eq_none, Variants.lookup_map_optMap_eq_none]
+        exact hnone n
+      · intro n υs υs' ⟨h₁, h₂⟩
+        obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₁
+        obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₂
+        simpa only [List.length_map] using hlenυ n υs₀ υs₀' ⟨h₀, h₀'⟩
+      · intro n υs υs' ⟨h₁, h₂⟩ k hk hk'
+        obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₁
+        obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₂
+        simpa only [List.getElem_map] using ih n υs₀ υs₀' ⟨h₀, h₀'⟩ k
+          (by simpa only [List.length_map] using hk) (by simpa only [List.length_map] using hk')
 
 theorem Env.EndLifetimes.substSymbolicIds {D : DeclCtx} {Γ : LftCtx}
     {Ω Ω' : Env} (h : EndLifetimes D Γ Ω Ω') (ρ : SymbolicId → SymbolicId) :
@@ -242,6 +258,18 @@ theorem Ty.Endable.substSymbolicIdsRec {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
       simp only [Ty.Closed, Ty.ClosedIn] at hc
       simp only [Ty.substSymbolicIds]
       exact .ifThenElse rfl (ih₀ hw.2.1 hc.1) (ih₁ hw.2.2 hc.2)
+  | @variants v T τs V hv hs ih =>
+      subst hv
+      have hwV := (Ty.WellFormedL.variants_iff.mp hw).2.2
+      simp only [Ty.Closed, Ty.ClosedIn, Variants.LC_iff] at hc
+      rw [Ty.substSymbolicIds_variants]
+      refine .variants rfl fun n υs hn k hk => ?_
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn
+      have hk' : k < υs₀.length := by simpa only [List.length_map] using hk
+      have hm := List.getElem_mem hk'
+      simpa only [List.getElem_map] using
+        ih n υs₀ h₀ k hk' (hwV _ (Variants.lookup_mem h₀) _ hm) (hc.2 _ (Variants.lookup_mem h₀)
+            _ hm)
 
 theorem Ty.Endable.substSymbolicIds {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v : Ty} (h : v.Endable D Δ Γ) (hD : D.WellFormed)

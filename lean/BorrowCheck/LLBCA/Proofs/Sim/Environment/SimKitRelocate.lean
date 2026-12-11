@@ -469,6 +469,7 @@ theorem Write.nodeKind_w2 {old new r : Value} {S : PathElems} (h : Write old S n
   | activatedResLoan hv _ hout _ => subst hv hout; simp [Value.PinnedOrCyclicNode]
   | cyclicResLoan hv _ hout _ => subst hv hout; simp [Value.PinnedOrCyclicNode]
   | fieldTuple hv _ _ hout _ => subst hv hout; simp [Value.PinnedOrCyclicNode]
+  | fieldVariants hv _ _ hout _ => subst hv hout; simp [Value.PinnedOrCyclicNode]
   | fieldAdt hv _ _ hout _ =>
       subst hv hout
       refine ⟨by simp [Value.PinnedOrCyclicNode], ?_⟩

@@ -96,7 +96,7 @@ theorem Value.LevelsG_m602A.noRLL_m604A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ 
             rfl
         | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
           | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-          | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+          | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
           | ifThenElse => simp [Value.actStored] at hs
       have hY := ih hpaY hrY'
       rw [hαY] at hY
@@ -247,7 +247,7 @@ theorem Env.arlNoneLeft_of_m604A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftC
   obtain ⟨-, -, hσwf, hty⟩ := Value.comp_facts_m571A hsV hcV hwfV
   have hwfc := Value.actStored_wellFormed hsV hcV hwfV
   have hcwf : v.toBC.WellFormed D Δ.toBC := (hwfc.weak hD).toBCWF
-  refine ⟨BC.SubtypeTF.congrPDesc_m600A (v.toBC.size + 1) (σV.size + 1) (Nat.lt_succ_self _)
+  refine ⟨BC.SubtypeTF.congrPDesc_m600A hD (v.toBC.size + 1) (σV.size + 1) (Nat.lt_succ_self _)
     (Nat.lt_succ_self _) (hRX.read_toBC hrM) hcwf (hty.toTransFree hD hcwf),
     hnr v σV PX PX' hsV hcV hRX, ?_,
     fun P₀ u_M Β hcp hfu ⟨τ', hsafe⟩ => hno α τp τc τf v σV hV hsV PX PX' hPV hRX P₀ u_M Β hcp hfu
@@ -309,7 +309,7 @@ theorem Env.JAboveLeftR_m602A.refine_m604A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ�
         rfl
     | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-      | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+      | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
       | ifThenElse => simp [Value.actStored] at hs
   rcases hJA with ⟨t, Α', h1, h2, h3, h4, h5, h6, h7, h8⟩ | harl
   · refine .inl ⟨t, Α', h1, h2, h3, h4, h5, h6, h7, h8, fun hlev => ?_⟩

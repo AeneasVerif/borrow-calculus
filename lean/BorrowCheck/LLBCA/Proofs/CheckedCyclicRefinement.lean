@@ -27,8 +27,12 @@ mutual
     of all CML future views and SB current types. Actual children, including
     retained values, are related recursively. CML suffixes keep their order;
     SB initial types remain identical. ADT exposure erases lifetime
-    metadata; unchanged flags preserve it. The target binding check requires
-    initial support for new SB currents and validity of the new ordinary chain.
+    metadata; unchanged flags preserve it. A set of variants keeps its header,
+    relating the fields of its actual constructor; its other variants may be
+    erased (`SnapErasure`), as the other alternative of a conditional; it may
+    also be exposed to its actual constructor, dropping its other variants. The
+    target binding check requires initial support for new SB currents and
+    validity of the new ordinary chain.
     An activated loan may synchronize its future annotation with a smaller one
     (an erasure of the prepared payload's actual BC image, or of the old future).
     Activated-borrow promises decrease ordinarily; the other alternative of a
@@ -111,6 +115,13 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
   | .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v,
       .pinnedMutBorrow ℓ' α'₀ β'_c τ'_p_0 τ'_p τ'_c v' =>
       ℓ' = ℓ ∧ α'₀ = α₀ ∧ β'_c = β_c ∧ τ'_p_0 = τ_p_0 ∧ τ'_p = τ_p ∧ τ'_c = τ_c ∧ CyclicRepr D Δ Γ v v'
+  | .variants Τ n τs vs V, .variants Τ' n' τs' vs' V' =>
+      Τ' = Τ ∧ n' = n ∧ τs' = τs ∧
+        (∃ F, BC.SnapErasure D Γ F (.variants Τ τs V) (.variants Τ τs V')) ∧
+        CyclicReprList D Δ Γ vs vs'
+  | .variants Τ n τs vs _, .adt Τ' n' q' αs' τs' vs' ηs' ζ' φ' =>
+      Τ' = Τ ∧ n' = n ∧ τs' = τs ∧ q' = true ∧ αs' = none ∧ CyclicReprList D Δ Γ vs vs' ∧
+        ηs' = [] ∧ ζ' = none ∧ φ' = false
   | _, _ => False
 
 /-- Pointwise cyclic representation with identical list length and order. -/

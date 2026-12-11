@@ -72,6 +72,101 @@ theorem compat (hD : D.WellFormed) {τ₀ : BC.Ty} {τs τs' : List BC.Ty}
 
 end StoredErase_m123D
 
+/-- A BC erasure of a set of variants keeps erasing once the same variant is set on both sides
+    at an index absent from the source (round m637A). -/
+theorem snapErasure_variants_set_m637A {Γ : BC.LftCtx} {F : BC.LftSet} {T : String}
+    {τs : List BC.Ty} {V V' : List (Option (List BC.Ty))} {n : Nat} {x : Option (List BC.Ty)}
+    (h : BC.SnapErasure D Γ F (.variants T τs V) (.variants T τs V'))
+    (hn : BC.Variants.lookup V n = none) :
+    BC.SnapErasure D Γ F (.variants T τs (V.set n x)) (.variants T τs (V'.set n x)) := by
+  obtain ⟨V₂, hV₂, hVV, hnone, hlens, hpt⟩ := BC.SnapErasure.inv_variants h
+  obtain ⟨-, -, hV⟩ := BC.Ty.variants.inj hV₂
+  subst hV
+  by_cases hnV : n < V.length
+  · have hnV' : n < V'.length := hVV ▸ hnV
+    refine .variants (by simp only [List.length_set, hVV]) (fun m => ?_)
+      (fun m μs μs' h h' => ?_) (fun m μs μs' h h' => ?_)
+    · by_cases hm : m = n
+      · subst hm
+        rw [BC.Variants.lookup_set_self hnV, BC.Variants.lookup_set_self hnV']
+      · rw [BC.Variants.lookup_set_ne hm, BC.Variants.lookup_set_ne hm]
+        exact hnone m
+    · by_cases hm : m = n
+      · subst hm
+        rw [BC.Variants.lookup_set_self hnV] at h
+        rw [BC.Variants.lookup_set_self hnV', h] at h'
+        obtain rfl := Option.some.inj h'
+        rfl
+      · rw [BC.Variants.lookup_set_ne hm] at h h'
+        exact hlens m μs μs' h h'
+    · by_cases hm : m = n
+      · subst hm
+        rw [BC.Variants.lookup_set_self hnV] at h
+        rw [BC.Variants.lookup_set_self hnV', h] at h'
+        obtain rfl := Option.some.inj h'
+        exact fun _ _ _ => .refl
+      · rw [BC.Variants.lookup_set_ne hm] at h h'
+        exact hpt m μs μs' h h'
+  · rw [List.set_eq_of_length_le (by omega), List.set_eq_of_length_le (by omega)]
+    exact h
+
+/-- BC `Subtype-Variants` between two sets of variants differing only at one variant, whose
+    fields are related pointwise (round m637A). -/
+theorem subtype_variants_set_m637A {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {A : BC.LftSet}
+    {T : String} {τs : List BC.Ty} {V : List (Option (List BC.Ty))} {n : Nat}
+    {μs μs' : List BC.Ty} (hw : (BC.Ty.variants T τs (V.set n (some μs'))).WellFormed D Δ)
+    (hlen : μs.length = μs'.length)
+    (hpt : ∀ k (hk : k < μs.length) (hk' : k < μs'.length), BC.Subtype D Δ Γ A μs[k] μs'[k]) :
+    BC.Subtype D Δ Γ A (.variants T τs (V.set n (some μs))) (.variants T τs (V.set n (some μs'))) := by
+  by_cases hnV : n < V.length
+  · obtain ⟨-, ⟨T_d, hd, hτ, hctors, -, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hw.toL
+    rw [List.length_set] at hctors
+    have hnn : ∀ m ν, BC.Variants.lookup (V.set n (some μs)) m = none →
+        BC.Variants.lookup (V.set n (some μs')) m = some ν → False := by
+      intro m ν h h'
+      by_cases hm : m = n
+      · subst hm
+        rw [BC.Variants.lookup_set_self hnV] at h
+        cases h
+      · rw [BC.Variants.lookup_set_ne hm] at h h'
+        rw [h] at h'
+        cases h'
+    refine .variants rfl rfl hd rfl hτ.symm (fun _ _ => BC.Compat.reflOld rfl)
+      (by simp only [List.length_set]) (by rw [List.length_set]; exact hctors.symm)
+      (fun m hm => ?_) (fun m ν ν' h => ?_) (fun m ν ν' h => ?_) rfl
+      (fun m ν' h => (hnn m ν' h.1 h.2).elim) (fun m ν' h => (hnn m ν' h.1 h.2).elim)
+    · by_cases hmn : m = n
+      · subst hmn
+        rw [BC.Variants.lookup_set_self hnV]
+        exact Option.some_ne_none _
+      · rw [BC.Variants.lookup_set_ne hmn] at hm ⊢
+        exact hm
+    · obtain ⟨h₁, h₂⟩ := h
+      by_cases hmn : m = n
+      · subst hmn
+        rw [BC.Variants.lookup_set_self hnV] at h₁ h₂
+        obtain rfl := Option.some.inj h₁
+        obtain rfl := Option.some.inj h₂
+        exact hlen
+      · rw [BC.Variants.lookup_set_ne hmn] at h₁ h₂
+        rw [h₁] at h₂
+        obtain rfl := Option.some.inj h₂
+        rfl
+    · obtain ⟨h₁, h₂⟩ := h
+      intro k hk hk'
+      by_cases hmn : m = n
+      · subst hmn
+        rw [BC.Variants.lookup_set_self hnV] at h₁ h₂
+        obtain rfl := Option.some.inj h₁
+        obtain rfl := Option.some.inj h₂
+        exact hpt k hk hk'
+      · rw [BC.Variants.lookup_set_ne hmn] at h₁ h₂
+        rw [h₁] at h₂
+        obtain rfl := Option.some.inj h₂
+        exact .refl
+  · rw [List.set_eq_of_length_le (by omega), List.set_eq_of_length_le (by omega)]
+    exact .refl
+
 namespace Value.VGE_m123D
 
 variable {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -86,7 +181,7 @@ theorem hidden_eq {A : BC.LftSet} {v v' : Value} (h : Value.VGE_m123D D Δ Γ A 
   | ifThenElse _ _ _ ih =>
       simp only [Value.hidden, ih]
   | resLoan _ _ _ _ _ _ _ ih => simp only [Value.hidden, ih]
-  | tuple hlen _ ih =>
+  | tuple hlen _ ih | variants hlen _ _ _ _ ih =>
       simp only [Value.hidden]
       exact Values.fold_eq_m123D Values.hidden Value.hidden (· ++ ·)
         (fun _ _ => by simp [Values.hidden]) _ _ hlen fun i hi _ => ih i hi
@@ -210,6 +305,15 @@ theorem valid {A : BC.LftSet} {v v' : Value} (h : Value.VGE_m123D D Δ Γ A v v'
         (fun _ _ => by simp [Values.AllValidLifetimes])
         (fun _ _ => by simp [Values.AllValidLifetimes]) trivial _ _ hlen
         (fun i hi _ => ih i hi) hv
+  | variants hlen _ hE _ _ ih =>
+      intro Γ' hv
+      obtain ⟨X, hE⟩ := hE
+      simp only [Value.AllValidLifetimes] at hv ⊢
+      exact ⟨Values.all_imp_m123D (Values.AllValidLifetimes Γ') (Value.AllValidLifetimes Γ')
+        (Value.AllValidLifetimes Γ') (Values.AllValidLifetimes Γ')
+        (fun _ _ => by simp [Values.AllValidLifetimes])
+        (fun _ _ => by simp [Values.AllValidLifetimes]) trivial _ _ hlen
+        (fun i hi _ => ih i hi) hv.1, hE.allValidLifetimes Γ' hv.2⟩
   | cons hlen _ ih =>
       intro Γ' hv
       simp only [Value.AllValidLifetimes] at hv ⊢
@@ -422,6 +526,24 @@ theorem wf (hD : D.WellFormed) {A : BC.LftSet} {v v' : Value}
       exact BC.Compat.trans (BC.Compat.symm ((hv k hk₀).compat hD (h10.get k hk₀)))
         (BC.Compat.trans hkf (BC.TypeDecl.fieldTypesExists_compat hD hT h3.symm
           (fun τ hτ => (h11 τ hτ).toLayout) k _ hk'))
+  | @variants A T n τs vs vs' V V' hlen hv hE _ _ ih =>
+      intro hwf hHL
+      have hHLi : ∀ i (hi : i < vs.length), vs[i].HiddenLive Γ := fun i hi η hη =>
+        hHL η (by simp only [Value.hidden]; exact Values.hidden_mem_m123D hi hη)
+      obtain ⟨X, hE⟩ := hE
+      simp only [Value.WellFormed] at hwf ⊢
+      obtain ⟨hn, ⟨T_d, hT, hnc, hw, hf⟩, hvs⟩ := hwf
+      obtain ⟨hl, hc⟩ := hf _ rfl
+      obtain ⟨V₂, hV₂, -, hnone, -⟩ := BC.SnapErasure.inv_variants hE
+      obtain ⟨-, -, rfl⟩ := BC.Ty.variants.inj hV₂
+      refine ⟨(hnone n).mp hn, ⟨T_d, hT, hnc,
+        (snapErasure_variants_set_m637A hE hn).wellFormed hD hw, fun τf hτf => ?_⟩,
+        Values.wf_of_get_m123D fun i hi =>
+          ih i (by omega) (hvs.get i (by omega)) (hHLi i (by omega))⟩
+      subst hτf
+      refine ⟨by rw [← hlen]; exact hl, fun k hk hk' => ?_⟩
+      exact BC.Compat.trans (BC.Compat.symm ((hv k (by omega)).compat hD (hvs.get k (by omega))))
+        (hc k (by omega) hk')
 
 end Value.VGE_m123D
 

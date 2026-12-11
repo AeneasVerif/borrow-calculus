@@ -136,13 +136,13 @@ theorem Env.ClassKillFormsMovingRest.g1_m234I {Γs : BC.LftCtx} {Alpha : Finset 
     exact Env.GBSliceM44.cyclicMutBorrow_m218I hG hwf hΞ hrb hrl hdisj hw₁ hseq
       hw₂ hhid (Env.G1C_m234I.gbSlice hR.2.2 hr hc) hr
   · intro s Ω₁ t π_l π_b res_l res_b vis ℓ α₀ α_b β₀ α_l β_b β_l τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b
-      τ_s_l τ_s_b v_c v_p Α_b nl _ hΞ hR _ hrl hrb hα₀ hdisj hseq _ heq hnlH hnlh hw₁ hw₂
+      τ_s_l τ_s_b v_c v_p Α_b nl _ hΞ hR _ hrl hrb hα₀ hdisj hseq _ hnlw heq hnlH hnlh hw₁ hw₂
       S_t ℓ' β₀' β' σ_0 σ w' _ hr _ hc _
     have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
       Env.hidden_two_writes_m218I hrl hw₁ ((hw₁.read_disjoint hdisj).mpr hrb) hw₂ (by
         cases res_b with
         | false | true => simp [Value.hidden, hseq.hidden_eq, hnlh])
-    exact Env.GBSliceM44.resBorrowActivate_m218I hG hΞ hrl hrb hα₀ hdisj hseq heq
+    exact Env.GBSliceM44.resBorrowActivate_m218I hG hΞ hrl hrb hα₀ hdisj hseq heq hnlw
       hnlH hw₁ hw₂ hhid (Env.G1C_m234I.gbSlice hR.2.2 hr hc) hr
   · intro s t π_l nv _ _ hR _ _ hw oldL v_c hro hch S_t S ℓ' β₀ β σ_0 σ w hrS _ hC hn
     exact Env.G1_transfer_m234I hgroup (ρ_s := π_l ++ (PathElem.loan :: S))
@@ -199,7 +199,8 @@ theorem ReorgEnd.o1Forms_run_m234I {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     intro ρ ℓ α₀ τ₀ α τ hr
     obtain ⟨Α, hv⟩ := hwf.toWellFormed.readValue_hctx hr
     exact hle.lftLe hv.1
-  have hb := (Env.g1_classEntry_m234I (Alpha := Alpha) hfks2 hhw hgroup).shrEnvEnd hbatch hsb
+  have hb := (Env.g1_classEntry_m234I (Alpha := Alpha) hfks2 hhw hgroup).shrEnvEnd hbatch
+    hwf.toWellFormed.variantsWf hsb
     fun hw => Env.ClassBackM231.of_ungated (Env.OuterGateClass.of_envWrite hw)
   have hmv := Env.ClassKillFormsMoving.of_rest_m21 (K := Γ.kill Alpha) hSl
     (fun _ h => ⟨h.1.1.1, h.1.1.2.1, h.2.1⟩) (fun _ h => h.2.2)

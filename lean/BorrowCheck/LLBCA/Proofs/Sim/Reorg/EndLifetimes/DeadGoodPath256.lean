@@ -63,6 +63,11 @@ inductive Ty.GPath_m256A (D : DeclCtx) (ok : Option Lifetime → Prop) : Ty → 
       D.HasTypeDecl T T_d → γs.length = (T_d.ctorExists n).length → (∀ g ∈ γs, ok g) →
       (T_d.fieldTypesExists n αs τs γs)[k]? = some F → Ty.GPath_m256A D ok F P u →
       Ty.GPath_m256A D ok (.adt T (αs.map LftVar.ofOpt) τs) (.field k :: P) u
+  /-- Round m638B: a field of a present variant of a set of variants (as `Ty.ArlPathAt`). -/
+  | variants {T : String} {τs : List Ty} {V : List (Option (List Ty))} {m k : Nat}
+      {υs : List Ty} {υ u : Ty} {P : PathElems} :
+      Variants.lookup V m = some υs → υs[k]? = some υ → Ty.GPath_m256A D ok υ P u →
+      Ty.GPath_m256A D ok (.variants T τs V) (.field k :: P) u
 
 namespace Ty.GPath_m256A
 
@@ -83,6 +88,7 @@ theorem append {D : DeclCtx} {ok : Option Lifetime → Prop} {τ m u : Ty} {P₁
   | ite0 _ ih => exact .ite0 (ih h₂)
   | ite1 _ ih => exact .ite1 (ih h₂)
   | adt hd hl hok hF _ ih => exact .adt hd hl hok hF (ih h₂)
+  | variants hl hk _ ih => exact .variants hl hk (ih h₂)
 
 /-- A weaker side condition on the existentials keeps the path. -/
 theorem mono {D : DeclCtx} {ok ok' : Option Lifetime → Prop} (hok : ∀ g, ok g → ok' g)
@@ -101,6 +107,7 @@ theorem mono {D : DeclCtx} {ok ok' : Option Lifetime → Prop} (hok : ∀ g, ok 
   | ite0 _ ih => exact .ite0 ih
   | ite1 _ ih => exact .ite1 ih
   | adt hd hl hg hF _ ih => exact .adt hd hl (fun g hm => hok g (hg g hm)) hF ih
+  | variants hl hk _ ih => exact .variants hl hk ih
 
 /-- `Ty.ArlPathAt` is a path (existential-free constructors). -/
 theorem of_arlPathAt {D : DeclCtx} {ok : Option Lifetime → Prop} {τ u : Ty} {P : PathElems}
@@ -119,6 +126,7 @@ theorem of_arlPathAt {D : DeclCtx} {ok : Option Lifetime → Prop} {τ u : Ty} {
       refine .adt (n := n) (γs := []) hd (by simp [hex]) (by simp) ?_ ih
       rw [TypeDecl.fieldTypes_of_ctorExists_nil hex]
       exact hF
+  | variants hl hk _ ih => exact .variants hl hk ih
 
 end Ty.GPath_m256A
 
@@ -328,6 +336,24 @@ theorem adt_elim {k : Nat} {T : String} {αs : List (Option Lifetime)} {τs : Li
   fun _ _ _ _ _ hd hlen hok hF _ hk' P b p c hl hp hb =>
     h (.field _ :: P) b p c (by simp only [List.length_cons]; omega) (.adt hd hlen hok hF hp) hb
 
+/-- Round m638B: the fields of the present variants of a set of variants. -/
+theorem variants_intro {k : Nat} {T : String} {τs : List Ty} {V : List (Option (List Ty))}
+    (hc : ∀ (m : Nat) (υs : List Ty), Variants.lookup V m = some υs → ∀ (i : Nat) (υ : Ty),
+      υs[i]? = some υ → ∀ k', k' < k → Ty.DeadGoodN_m256A D Δ Γ k' υ) :
+    Ty.DeadGoodN_m256A D Δ Γ k (.variants T τs V) := by
+  intro P b p c hl hp hb
+  cases hp with
+  | variants hlk hget hp' =>
+      simp only [List.length_cons] at hl
+      exact hc _ _ hlk _ _ hget _ (by omega) _ b p c le_rfl hp' hb
+
+theorem variants_elim {k : Nat} {T : String} {τs : List Ty} {V : List (Option (List Ty))}
+    (h : Ty.DeadGoodN_m256A D Δ Γ k (.variants T τs V)) :
+    ∀ (m : Nat) (υs : List Ty), Variants.lookup V m = some υs → ∀ (i : Nat) (υ : Ty),
+      υs[i]? = some υ → ∀ k', k' < k → Ty.DeadGoodN_m256A D Δ Γ k' υ :=
+  fun _ _ hlk _ _ hget _ hk' P b p c hl hp hb =>
+    h (.field _ :: P) b p c (by simp only [List.length_cons]; omega) (.variants hlk hget hp) hb
+
 end Ty.DeadGoodN_m256A
 
 /-! ### Forgettability descends along the paths -/
@@ -420,6 +446,12 @@ theorem ForgetHead.gpath_m256A {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
         rw [← (List.getElem?_eq_some_iff.mp hF).2]
         exact TypeDecl.fieldTypesExists_wellFormed hD hd hw k hk
       exact ih hFw ((hh T_d hd n γs F (List.mem_of_getElem? hF)).forgetHead hD hFw)
+  | @variants T τs V m k υs υ u P hl hget _ ih =>
+      intro Γ Α inside hw hh
+      simp only [ForgetHead] at hh
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hget
+      have hw' := (Ty.WellFormed.variants_inv hw).2 m υs hl k hk
+      exact ih hw' ((hh υs (Variants.lookup_mem hl) _ (List.getElem_mem hk)).forgetHead hD hw')
 
 /-- **A forgettable type has the kill-step of every mutable-borrow type along its paths.** -/
 theorem Forgettable.gpath_kill_m256A {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
@@ -469,11 +501,12 @@ theorem Ty.DeadGoodN_m256A.down {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget
       ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
-      ?symbolicSubtype ?ifThenElse ?sharedShrLoanLeft ?sharedBot
+      ?symbolicSubtype ?ifThenElse ?variants ?consVariants ?variantsCons ?variantsAdt
+      ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight ?sharedMutLoanRight
       ?sharedResLoan ?sharedResLoanActivate ?covariant ?contravariant ?invariant ?fSubtype
       ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow
-      ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse
+      ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse ?fVariants
     case refl =>
       intro Γ Α m v₀ τ he _ _ hG
       subst he
@@ -689,6 +722,45 @@ theorem Ty.DeadGoodN_m256A.down {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       obtain ⟨g₀, g₁⟩ := Ty.DeadGoodN_m256A.ite_elim hG
       obtain ⟨-, hw₀, hw₁⟩ := Ty.WellFormed.ifThenElse_iff.mp hw
       exact Ty.DeadGoodN_m256A.ite_intro (ih₀ rfl hw₀ g₀) (ih₁ rfl hw₁ g₁)
+    case variants =>
+      intro Γ Α m v₀ v₁ T T_d τs τs' V V' σ he₀ he₁ _ _ _ _ _ _ hnone hlenυ hυ _ _ _ _ hm hw hG
+      subst he₀ he₁ hm
+      refine Ty.DeadGoodN_m256A.variants_intro fun n υs hn i υ hget k' hk' => ?_
+      obtain ⟨υs', hn'⟩ := Option.ne_none_iff_exists'.mp (hnone n (by simp [hn]))
+      obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hget
+      have hl := hlenυ n υs υs' ⟨hn, hn'⟩
+      exact ihk k' hk' (hυ n υs υs' ⟨hn, hn'⟩ i hi (hl ▸ hi))
+        ((Ty.WellFormed.variants_inv hw).2 n υs hn i hi)
+        (Ty.DeadGoodN_m256A.variants_elim hG n υs' hn' i _
+          (List.getElem?_eq_getElem (hl ▸ hi)) k' hk')
+    case consVariants =>
+      intro Γ Α m v₀ v₁ T T_d n τs υs V he₀ he₁ _ _ hn _ hm _ hG
+      subst he₀ he₁ hm
+      exact Ty.DeadGoodN_m256A.cons_intro fun i υ hget k' hk' =>
+        Ty.DeadGoodN_m256A.variants_elim hG n υs hn i υ hget k' hk'
+    case variantsCons =>
+      intro Γ Α m v₀ v₁ T T_d n τs τs' υs υs' V he₀ he₁ _ _ _ _ hn hnone hlenυ hυ _ hm hw hG
+      subst he₀ he₁ hm
+      refine Ty.DeadGoodN_m256A.variants_intro fun n' υs₀ hn' i υ hget k' hk' => ?_
+      obtain ⟨-, rfl⟩ := Variants.eq_of_lookup_singleton hn hnone hn'
+      obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hget
+      exact ihk k' hk' (hυ i hi) ((Ty.WellFormed.variants_inv hw).2 n _ hn i hi)
+        (Ty.DeadGoodN_m256A.cons_elim hG i _ (List.getElem?_eq_getElem (by omega)) k' hk')
+    case variantsAdt =>
+      intro Γ Α m v₀ v₁ T T_d αs' τs τs' V σ he₀ he₁ hd _ _ _ _ _ hex hσ hlen hυ _ hm hw hG
+      subst he₀ he₁ hm hσ
+      have hG' := Ty.DeadGoodN_m256A.adt_elim hG
+      refine Ty.DeadGoodN_m256A.variants_intro fun n υs hn i υ hget k' hk' => ?_
+      obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hget
+      have hi' : i < (T_d.ctor n).fields.length := hlen n υs hn ▸ hi
+      have hif : i < (T_d.fieldTypes n αs' τs').length := by
+        simpa [TypeDecl.fieldTypes, Constructor.types] using hi'
+      have hF : (T_d.fieldTypesExists n αs' τs' [])[i]? =
+          some (Ty.subst (T_d.substParams αs' τs') (T_d.ctor n).fields[i]) := by
+        rw [TypeDecl.fieldTypes_of_ctorExists_nil (hex n υs hn), List.getElem?_eq_getElem hif,
+          TypeDecl.getElem_fieldTypes hif hi']
+      exact ihk k' hk' (hυ n υs hn i hi hi') ((Ty.WellFormed.variants_inv hw).2 n υs hn i hi)
+        (hG' T_d n [] i _ hd (by simp [hex n υs hn]) (by simp) hF k' hk')
     case sharedShrLoanLeft =>
       intro _ _ m _ _ _ _ _ hsh _ _ _ _ hm _ _
       exact absurd (hsh.symm.trans hm) (by decide)
@@ -731,6 +803,7 @@ theorem Ty.DeadGoodN_m256A.down {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
     case fFnPtr => intros; trivial
     case fSymbolic => intros; trivial
     case fIfThenElse => intros; trivial
+    case fVariants => intros; trivial
   intro Γ Α a b h hw hG
   exact key h rfl hw hG
 
@@ -820,6 +893,13 @@ theorem Ty.GPath_m256A.substDecl {D : DeclCtx} (hD : D.WellFormed) {ok : Option 
         (fun _ _ => trivial) ?_ (ih hFw)
       rw [← hcomp, List.getElem?_map, hF]
       rfl
+  | @variants T τs' V m k υs υ u P hl hget _ ih =>
+      intro hw
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hget
+      rw [Ty.substDecl_variants]
+      exact .variants (m := m) (Variants.lookup_map_optMap_eq_some.mpr ⟨υs, hl, rfl⟩)
+        (by rw [List.getElem?_map, List.getElem?_eq_getElem hk]; rfl)
+        (ih ((Ty.WellFormed.variants_inv hw).2 m υs hl k hk))
 
 /-- The binders of a declaration name a value of a long enough argument list. -/
 theorem TypeDecl.lftArg_mem_m256A {U : TypeDecl} {Lv : List (Option Lifetime)} {x : Lifetime}
@@ -919,6 +999,21 @@ theorem substDecl_eq_cons_m256A {f : Ty} {T : String} {n : Nat} {ts us : List Ty
       simp only [Ty.substDecl, Ty.cons.injEq] at h
       obtain ⟨rfl, rfl, -, h⟩ := h
       exact ⟨gs, ws, rfl, h⟩
+  | var a => exact absurd rfl (hv a)
+  | _ => simp [Ty.substDecl] at h
+
+/-- Round m638B. -/
+theorem substDecl_eq_variants_m256A {f : Ty} {T : String} {ts : List Ty}
+    {V : List (Option (List Ty))} (hv : ∀ a, f ≠ .var a)
+    (h : f.substDecl U L τs = .variants T ts V) :
+    ∃ gs gV, f = .variants T gs gV ∧
+      gV.map (Option.map (List.map (Ty.substDecl U L τs))) = V := by
+  cases f with
+  | variants T' gs gV =>
+      rw [Ty.substDecl_variants] at h
+      simp only [Ty.variants.injEq] at h
+      obtain ⟨rfl, -, h⟩ := h
+      exact ⟨gs, gV, rfl, h⟩
   | var a => exact absurd rfl (hv a)
   | _ => simp [Ty.substDecl] at h
 
@@ -1131,6 +1226,28 @@ theorem Ty.declDescent_m256A {D : DeclCtx} (hD : D.WellFormed) {Θ : LftCtx} :
           simp only [Ty.lifetimes]
           exact Tys.mem_foldl_lifetimes hgm hx)) hLv hLl
       exact ⟨a, hfa, ⟨_, .cons hgget hP₁⟩, P₂, by simp only [List.length_cons]; omega, hp₂⟩
+  | @variants T τs₀ V m i υs υ u' P' hlk hget hp' ih =>
+      intro hl b p c hu hb Δ_d Γ_d ins Α U Lv τs s ht hsw hsf hne hbnd hLv hLl
+      by_cases hv : ∃ a, s = .var a
+      · obtain ⟨a, rfl⟩ := hv
+        exact declDescent_var_m256A hsf ht (.variants hlk hget hp')
+      obtain ⟨gs, gV, rfl, hgV⟩ := substDecl_eq_variants_m256A (fun a h => hv ⟨a, h⟩) ht
+      subst hgV
+      obtain ⟨gυs, hgl, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hlk
+      obtain ⟨g, hgget, hg⟩ := getElem?_map_substDecl_m256A hget
+      have hgm := List.mem_of_getElem? hgget
+      have hmV := Variants.lookup_mem hgl
+      simp only [ForgetHead] at hsf
+      have hgw : g.WellFormed D Δ_d := by
+        obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hgget
+        exact (Ty.WellFormed.variants_inv hsw).2 _ _ hgl _ hk
+      simp only [Ty.noEmptyLifetime] at hne
+      simp only [List.length_cons] at hl
+      obtain ⟨a, hfa, ⟨P₁, hP₁⟩, P₂, hl₂, hp₂⟩ := ih (by omega) hu hb hg hgw
+        ((hsf gυs hmV g hgm).forgetHead hD hgw) (hne.2 gυs hmV g hgm)
+        (fun x hx => hbnd x (Ty.mem_lifetimes_variants.mpr ⟨gυs, hmV, g, hgm, hx⟩)) hLv hLl
+      exact ⟨a, hfa, ⟨_, .variants hgl hgget hP₁⟩, P₂, by simp only [List.length_cons]; omega,
+        hp₂⟩
   | @mutBorrow ρ τ_p τ_c u' P' hp' ih =>
       intro hl b p c hu hb Δ_d Γ_d ins Α U Lv τs s ht hsw hsf hne hbnd hLv hLl
       by_cases hv : ∃ a, s = .var a
@@ -1352,6 +1469,17 @@ theorem Ty.declDescent_m256A {D : DeclCtx} (hD : D.WellFormed) {Θ : LftCtx} :
 
 /-! ### An endable type is dead-good -/
 
+/-- Round m638B: Endable-Variants, inverted at a field of a present variant. -/
+theorem Ty.Endable.variants_field_m638B {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T : String}
+    {τs : List Ty} {V : List (Option (List Ty))} (h : Ty.Endable D Δ Γ (.variants T τs V))
+    {n : Nat} {υs : List Ty} (hn : Variants.lookup V n = some υs) (k : Nat)
+    (hk : k < υs.length) : υs[k].Endable D Δ Γ := by
+  cases h with
+  | variants heq h =>
+      cases heq
+      exact h n υs hn k hk
+  | _ => cases ‹_ = _›
+
 /-- **An endable type is dead-good** (round m256A): `Endable` descends along the paths (box, tuple,
     constructor fields, the current of a mutable borrow, loan contents, the current and the future of
     a reserved loan, the mutable borrow a reserved borrow stands for, a conditional's branches) and
@@ -1393,6 +1521,12 @@ theorem Ty.Endable.deadGoodN_m256A {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFor
       have hmem := List.mem_of_getElem? hget
       exact ih (by omega) (Ty.Endable_cons.mp hend _ hmem)
         ((Ty.WellFormed.cons_iff.mp hw).2.2 _ hmem) hu hb
+  | variants hlk hget _ ih =>
+      intro hl hend hw b p c hu hb
+      simp only [List.length_cons] at hl
+      obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hget
+      exact ih (by omega) (hend.variants_field_m638B hlk _ hi)
+        ((Ty.WellFormed.variants_inv hw).2 _ _ hlk _ hi) hu hb
   | @mutBorrow ρ τ_p τ_c u' P' _ ih =>
       intro hl hend hw b p c hu hb
       simp only [List.length_cons] at hl
@@ -1526,6 +1660,7 @@ theorem Value.PinAlong.bot_not_mem_m256A : ∀ {v : Value} {Q : PathElems}, v.Pi
         next => simp_all
         next => simp_all
         next => simp_all
+        next => simp_all
       · exact Value.PinAlong.bot_not_mem_m256A hQ hm
 
 /-- **One step of the pin-path descent** (round m256A): the dead-good fact of a node's BC view goes to
@@ -1601,6 +1736,11 @@ theorem Value.deadGood_pinChild_m256A {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.W
             have hF := hg.along (.adt hd (by simpa using hηl) hok
               (List.getElem?_eq_getElem hik') .nil)
             exact BC.Ty.DeadGood_m256A.down hD hty hcw hF
+  next T n τs vs V i =>
+    have hn : n < V.length := hwf.variants_lt_length_ksb
+    simp only [Value.toBC] at hg
+    exact hg.along (.variants (BC.Variants.lookup_set_self hn)
+      (by rw [List.getElem?_map, hpc]; rfl) .nil)
   next s b w τi0 τ =>
     cases hpc
     cases b with

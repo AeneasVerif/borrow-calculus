@@ -566,6 +566,67 @@ theorem Subtype.mbOrigin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         refine .inr ⟨a, hHa, ?_⟩
         rw [(hηs (List.ne_nil_of_mem ha)).2]
         exact ⟨_, _, _, _, _, _, _, _, rfl, ha⟩
+  | variants hv hv' _ _ _ _ _ _ _ _ _ _ _ _ _ hlen _ ih =>
+      subst hv hv'
+      intro hvl
+      exact node (fun _ _ _ _ _ _ h => by cases h)
+        (fields_ch (fun _ => rfl) (fun _ => rfl)
+          (fun e he => by
+            cases e with
+            | field k => exact absurd rfl (he k)
+            | _ => rfl)
+          hlen (fun k hk _ => ih k hk (VmlLive.child hvl (E := .field k)
+            (by simp [Value.childAt, hk]))))
+        (fun _ h => absurd h (not_foldedHiding fun _ _ _ _ _ _ _ _ h => by cases h))
+        (fun h => False.elim h) (fun r h => by simp [Value.resLoanId] at h)
+        (fun h => absurd h (by simp [Value.PinBlocksW, Value.PinBlocks, Value.ownHidden,
+          Value.foldInfo]))
+  | consVariants hv hv' _ _ _ _ hlen _ ih =>
+      subst hv hv'
+      intro hvl
+      exact node (fun _ _ _ _ _ _ h => by cases h)
+        (fields_ch (fun _ => rfl) (fun _ => rfl)
+          (fun e he => by
+            cases e with
+            | field k => exact absurd rfl (he k)
+            | _ => rfl)
+          hlen (fun k hk _ => ih k hk (VmlLive.child hvl (E := .field k)
+            (by simp [Value.childAt, hk]))))
+        (fun _ h => absurd h (not_foldedHiding fun _ _ _ _ _ _ _ _ h => by cases h))
+        (fun h => False.elim h) (fun r h => by simp [Value.resLoanId] at h)
+        (fun h => absurd h (by simp [Value.PinBlocksW, Value.PinBlocks, Value.ownHidden,
+          Value.foldInfo]))
+  | variantsCons hv hv' _ _ _ hlen _ ih =>
+      subst hv hv'
+      intro hvl
+      exact node (fun _ _ _ _ _ _ h => by cases h)
+        (fields_ch (fun _ => rfl) (fun _ => rfl)
+          (fun e he => by
+            cases e with
+            | field k => exact absurd rfl (he k)
+            | _ => rfl)
+          hlen (fun k hk _ => ih k hk (VmlLive.child hvl (E := .field k)
+            (by simp [Value.childAt, hk]))))
+        (fun _ h => absurd h (not_foldedHiding fun _ _ _ _ _ _ _ _ h => by cases h))
+        (fun h => False.elim h) (fun r h => by simp [Value.resLoanId] at h)
+        (fun h => absurd h (by simp [Value.PinBlocksW, Value.PinBlocks, Value.ownHidden,
+          Value.foldInfo]))
+  | variantsAdt hv hv' _ _ hlen _ _ _ _ _ _ _ ih =>
+      subst hv hv'
+      intro hvl
+      refine node (fun _ _ _ _ _ _ h => by cases h)
+        (fields_ch (fun _ => rfl) (fun _ => rfl)
+          (fun e he => by
+            cases e with
+            | field k => exact absurd rfl (he k)
+            | _ => rfl)
+          hlen (fun k hk _ => ih k hk (VmlLive.child hvl (E := .field k)
+            (by simp [Value.childAt, hk]))))
+        (fun a ⟨_, _, _, _, _, _, _, _, he, ha⟩ => ?_) (fun h => False.elim h)
+        (fun r h => by simp [Value.resLoanId] at h) (fun ⟨hb, _⟩ => ?_)
+      · cases he
+      · obtain ⟨a, ha, -⟩ := hb
+        simp [Value.ownHidden, Value.foldInfo] at ha
 
 /-- Every folded value of `v'` with hidden lifetimes is a folded value of `v` with the same hidden
     lifetimes and the same fields, or their strict views (`Value.strictView`, which keeps every

@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
 public import BorrowCheck.Tactics.Termination
 public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.Typing.VariantsTransport
 
 @[expose] public section
 
@@ -26,6 +27,7 @@ noncomputable def Value.strictView : Value → Value
   | .activatedResBorrow α p β f v => .activatedResBorrow α p β f v.strictView
   | .box v => .box v.strictView
   | .adt T n cons αs ts vs ηs ζ φ => .adt T n cons αs ts (Values.strictView vs) ηs ζ φ
+  | .variants T n ts vs V => .variants T n ts (Values.strictView vs) V
   | .bot (some v) τ => .bot (some v.strictView) τ
   | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) =>
       .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v.strictView)
@@ -98,6 +100,14 @@ end
           intro v hv
           have hs := List.sizeOf_lt_of_mem hv
           exact Value.strictView_toBC v
+  | variants T n ts vs V =>
+      simp only [Value.strictView, Value.toBC, strictView_list_map, List.map_map]
+      have hmap : vs.map (Value.toBC ∘ Value.strictView) = vs.map Value.toBC := by
+        apply List.map_congr_left
+        intro v hv
+        have hs := List.sizeOf_lt_of_mem hv
+        exact Value.strictView_toBC v
+      rw [hmap]
   | bot ov τ =>
       cases ov with
       | none => simp only [Value.strictView]
@@ -177,6 +187,16 @@ theorem Value.strictView_allLive {Γ : BC.LftCtx} {v : Value}
       cases αs with
       | none => exact ⟨h.1, ho⟩
       | some as => exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, ho⟩
+  | variants T n ts vs V =>
+      have ho : Values.AllValidLifetimes Γ (Values.strictView vs) := by
+        rw [strictView_list_map]
+        apply Values.allLive_map
+        intro v hv
+        obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv
+        obtain ⟨i, hi', rfl⟩ := List.getElem_of_mem hw
+        have hs := List.sizeOf_lt_of_mem (List.getElem_mem hi')
+        exact Value.strictView_allLive (Values.AllValidLifetimes.get h.1 i hi')
+      exact ⟨ho, h.2⟩
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -264,6 +284,13 @@ theorem Forgettable.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Value.strictView, strictView_list_map]
       refine .adt rfl hd hshape hlenτ hn
         (by simpa using hlenvs) hclause hΓh ?_
+      intro k hk
+      have hk' : k < vs.length := by simpa using hk
+      simpa using ih k hk'
+  | @variants Γ Α inside v T n τs vs V hv _ hbc ih =>
+      subst hv
+      simp only [Value.strictView, strictView_list_map]
+      refine .variants rfl ?_ hbc
       intro k hk
       have hk' : k < vs.length := by simpa using hk
       simpa using ih k hk'
@@ -481,6 +508,34 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
                       (by simpa only [strictView_list_map, List.length_map] using hi')
                       (by simpa only [BC.TypeDecl.length_fieldTypesExists, BC.Constructor.types,
                         List.length_map] using hif)
+      | variants T tag ts vs V =>
+          obtain ⟨hnone, ⟨Td, hd, htag, hV, hfield⟩, hvs⟩ := hw
+          have hfields : ∀ i (hi : i < vs.length),
+              vs[i].strictView.WellFormed D Δ Γ Α false ∧
+                ∀ Λ, Subtype D Δ Γ Α Λ vs[i] vs[i].strictView := by
+            intro i hi'
+            have hs := Values.getElem_sizeOf_lt vs i hi'
+            exact ih (sizeOf vs[i]) (by simp at hsize; omega) (Values.WellFormed.get hvs i hi')
+              (Values.AllValidLifetimes.get hl.1 i hi') (Values.StrictIslands.get hi i hi') rfl
+          have hnewFields : Values.WellFormed D Δ Γ Α (Values.strictView vs) false := by
+            rw [strictView_list_map]
+            apply Values.wf_map
+            intro v hv
+            obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv
+            obtain ⟨i, hi', rfl⟩ := List.getElem_of_mem hw
+            exact (hfields i hi').1
+          constructor
+          · refine ⟨hnone, ⟨Td, hd, htag, hV, fun fields he => ?_⟩, hnewFields⟩
+            obtain ⟨hlen, hcompat⟩ := hfield fields he
+            refine ⟨by simpa only [strictView_list_map, List.length_map] using hlen, ?_⟩
+            intro i hi' hif
+            simpa only [strictView_list_map, List.getElem_map, CompatType, Value.strictView_toBC]
+                using
+              hcompat i (by simpa only [strictView_list_map, List.length_map] using hi') hif
+          · intro Λ
+            refine Subtype.variants_same hd hV.toL hnone (by simp [strictView_list_map]) ?_
+            intro i hi'
+            simpa only [strictView_list_map, List.getElem_map] using (hfields i hi').2 _
 
 end BorrowCheck.LLBCA
 

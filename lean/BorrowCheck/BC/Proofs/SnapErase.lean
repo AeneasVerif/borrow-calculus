@@ -97,6 +97,13 @@ inductive SnapErasure (D : DeclCtx) (Γ : LftCtx) : LftSet → Ty → Ty → Pro
       SnapErasure D Γ F τ₀ τ₀' →
       SnapErasure D Γ F τ₁ τ₁' →
       SnapErasure D Γ F (.ifThenElse s τ₀ τ₁) (.ifThenElse s τ₀' τ₁')
+  | variants : ∀ {F : LftSet} {T : String} {τs : List Ty} {V V' : List (Option (List Ty))},
+      V.length = V'.length → (∀ n, Variants.lookup V n = none ↔ Variants.lookup V' n = none) →
+        (∀ n υs υs', Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+        υs.length = υs'.length) →
+      (∀ n υs υs', Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+        ∀ k (hk : k < υs.length) (hk' : k < υs'.length), SnapErasure D Γ F υs[k] υs'[k]) →
+      SnapErasure D Γ F (.variants T τs V) (.variants T τs V')
 
 namespace SnapErasure
 
@@ -157,6 +164,15 @@ theorem sound (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Ty}
       intro hw
       obtain ⟨-, hw₀, hw₁⟩ := Ty.WellFormed.ifThenElse_iff.mp hw
       exact .ifThenElse rfl rfl (ih₀ hw₀) (ih₁ hw₁)
+  | @variants F T τs V V' hV hnone hlen _ ih =>
+      intro hw
+      obtain ⟨-, ⟨T_d, hd, hτ, hctors, -, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw.toL
+      exact .variants rfl rfl hd rfl hτ.symm (fun _ _ => .refl) hV (hV.symm.trans hctors.symm)
+        (fun n hn h' => hn ((hnone n).mpr h')) (fun n υs υs' h => hlen n υs υs' h.1 h.2)
+        (fun n υs υs' h k hk hk' =>
+          ih n υs υs' h.1 h.2 k hk hk' (hw.variants_inv.2 n υs h.1 k hk))
+        rfl (fun n υs' h => absurd ((hnone n).mp h.1) (by simp [h.2]))
+        (fun n υs' h => absurd ((hnone n).mp h.1) (by simp [h.2]))
 
 /-- An erasure of a well-formed value is below it, at any context and index. The
     well-formedness gives the premises of Subtype-Cons-Adt at the folded ADTs (`unfold`). -/
@@ -214,6 +230,15 @@ theorem le (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Ty}
       intro hw
       obtain ⟨-, hw₀, hw₁⟩ := Ty.WellFormed.ifThenElse_iff.mp hw
       exact fun Γ' G => .ifThenElse rfl rfl (ih₀ hw₀ Γ' G) (ih₁ hw₁ Γ' G)
+  | @variants F T τs V V' hV hnone hlen _ ih =>
+      intro hw Γ' G
+      obtain ⟨-, ⟨T_d, hd, hτ, hctors, -, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw.toL
+      exact .variants rfl rfl hd rfl hτ.symm (fun _ _ => .refl) hV.symm hctors.symm
+        (fun n hn h' => hn ((hnone n).mp h')) (fun n υs' υs h => (hlen n υs υs' h.2 h.1).symm)
+        (fun n υs' υs h k hk' hk =>
+          ih n υs υs' h.2 h.1 k hk hk' (hw.variants_inv.2 n υs h.2 k hk) Γ' G)
+        rfl (fun n υs h => absurd ((hnone n).mpr h.1) (by simp [h.2]))
+        (fun n υs h => absurd ((hnone n).mpr h.1) (by simp [h.2]))
 
 /-- An erasure of a well-formed value is a shared subtype of it, at any context. -/
 theorem shared (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Ty}
@@ -272,6 +297,15 @@ theorem shared (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Ty}
       intro hw
       obtain ⟨-, hw₀, hw₁⟩ := Ty.WellFormed.ifThenElse_iff.mp hw
       exact fun Γ' => .ifThenElse rfl rfl (ih₀ hw₀ Γ') (ih₁ hw₁ Γ')
+  | @variants F T τs V V' hV hnone hlen _ ih =>
+      intro hw Γ'
+      obtain ⟨-, ⟨T_d, hd, hτ, hctors, -, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw.toL
+      exact .variants rfl rfl hd rfl hτ.symm (fun _ _ => .refl) hV.symm hctors.symm
+        (fun n hn h' => hn ((hnone n).mp h')) (fun n υs' υs h => (hlen n υs υs' h.2 h.1).symm)
+        (fun n υs' υs h k hk' hk =>
+          ih n υs υs' h.2 h.1 k hk hk' (hw.variants_inv.2 n υs h.2 k hk) Γ')
+        rfl (fun n υs h => absurd ((hnone n).mpr h.1) (by simp [h.2]))
+        (fun n υs h => absurd ((hnone n).mpr h.1) (by simp [h.2]))
 
 /-- An erasure of a well-formed value is compatible with it. -/
 theorem compat (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Ty}
@@ -299,6 +333,7 @@ theorem toShape {Γ : LftCtx} {F : LftSet} {x x' : Ty} (h : SnapErasure D Γ F x
   | unfold => simp only [Ty.shape]
   | cons => simp only [Ty.shape]
   | ifThenElse _ _ ih₀ _ => simp only [Ty.shape, ih₀]
+  | variants => simp only [Ty.shape]
 
 private theorem fieldTypes_LC (hD : D.WellFormed) {T : String} {T_d : TypeDecl} {n : Nat}
     {αs : List (Option Lifetime)} {τs : List Ty} (hd : D.HasTypeDecl T T_d)
@@ -352,6 +387,16 @@ theorem lc (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Ty}
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hy
       exact ih k (by omega) (hυ _ (List.getElem_mem _))
   | ifThenElse _ _ ih₀ ih₁ => exact fun hx => ⟨ih₀ hx.1, ih₁ hx.2⟩
+  | @variants F T τs V V' hV hnone hlen _ ih =>
+      intro hx
+      refine ⟨hx.1, Variants.LC_iff.mpr fun υs' hυs' υ' hυ' => ?_⟩
+      obtain ⟨n, hn'⟩ := Variants.exists_lookup_of_mem hυs'
+      obtain ⟨υs, hn⟩ := Option.ne_none_iff_exists'.mp
+        (fun e => by simp [(hnone n).mp e] at hn')
+      obtain ⟨k, hk', rfl⟩ := List.getElem_of_mem hυ'
+      have hl := hlen n υs υs' hn hn'
+      exact ih n υs υs' hn hn' k (by omega) hk'
+        (Variants.LC_iff.mp hx.2 υs (Variants.lookup_mem hn) _ (List.getElem_mem _))
 
 /-- An erasure keeps a value closed outside its layout annotations. -/
 theorem lcv (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Ty}
@@ -388,6 +433,17 @@ theorem lcv (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Ty}
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hy
       exact ih k (by omega) (hυ _ (List.getElem_mem _))
   | ifThenElse _ _ ih₀ ih₁ => exact fun hx => ⟨ih₀ hx.1, ih₁ hx.2⟩
+  | @variants F T τs V V' hV hnone hlen _ ih =>
+      intro hx
+      simp only [Ty.LCv, Variants.LCv_iff] at hx ⊢
+      intro υs' hυs' υ' hυ'
+      obtain ⟨n, hn'⟩ := Variants.exists_lookup_of_mem hυs'
+      obtain ⟨υs, hn⟩ := Option.ne_none_iff_exists'.mp
+        (fun e => by simp [(hnone n).mp e] at hn')
+      obtain ⟨k, hk', rfl⟩ := List.getElem_of_mem hυ'
+      have hl := hlen n υs υs' hn hn'
+      exact ih n υs υs' hn hn' k (by omega) hk' (hx υs (Variants.lookup_mem hn) _
+          (List.getElem_mem _))
 
 /-- An erasure of a well-formed value is well formed. -/
 theorem wellFormed (hD : D.WellFormed) {Γ : LftCtx} {F : LftSet} {x x' : Ty}
@@ -403,6 +459,53 @@ theorem exists_list {n : Nat} {P : Nat → Ty → Prop} (h : ∀ i, i < n → �
   intro i hi
   simp only [List.getElem_ofFn]
   exact Classical.choose_spec (h i (by simpa using hi))
+
+/-- A family of existentials over the fields of the variants of a set of variants yields a
+    set of variants of witnesses. -/
+theorem exists_variants {P : Nat → Nat → Ty → Prop} :
+    ∀ {V : List (Option (List Ty))},
+    (∀ n υs, Variants.lookup V n = some υs → ∀ k, k < υs.length → ∃ y, P n k y) →
+    ∃ W : List (Option (List Ty)), W.length = V.length ∧
+      (∀ n, Variants.lookup V n = none ↔ Variants.lookup W n = none) ∧
+      ∀ n υs ws, Variants.lookup V n = some υs → Variants.lookup W n = some ws →
+        ws.length = υs.length ∧ ∀ k (hk : k < ws.length), P n k ws[k] := by
+  intro V
+  induction V generalizing P with
+  | nil =>
+      intro _
+      exact ⟨[], rfl, fun n => by simp [Variants.lookup], fun n υs ws h => by
+        simp [Variants.lookup] at h⟩
+  | cons o V ih =>
+      intro h
+      obtain ⟨W, hW, hnone, hP⟩ := ih (P := fun n k y => P (n + 1) k y)
+        (fun n υs hn k hk => h (n + 1) υs (by simpa [Variants.lookup] using hn) k hk)
+      cases o with
+      | none =>
+          refine ⟨none :: W, by simp [hW], fun n => ?_, fun n υs ws h₁ h₂ => ?_⟩
+          · cases n with
+            | zero => simp [Variants.lookup]
+            | succ n => simpa [Variants.lookup] using hnone n
+          · cases n with
+            | zero => simp [Variants.lookup] at h₁
+            | succ n =>
+                exact hP n υs ws (by simpa [Variants.lookup] using h₁)
+                  (by simpa [Variants.lookup] using h₂)
+      | some υs₀ =>
+          obtain ⟨ys, hys, hPy⟩ := exists_list (n := υs₀.length) (P := fun k y => P 0 k y)
+            (fun k hk => h 0 υs₀ (by simp [Variants.lookup]) k hk)
+          refine ⟨some ys :: W, by simp [hW], fun n => ?_, fun n υs ws h₁ h₂ => ?_⟩
+          · cases n with
+            | zero => simp [Variants.lookup]
+            | succ n => simpa [Variants.lookup] using hnone n
+          · cases n with
+            | zero =>
+                simp only [Variants.lookup, List.getElem?_cons_zero, Option.join_some,
+                  Option.some.injEq] at h₁ h₂
+                subst h₁ h₂
+                exact ⟨hys, hPy⟩
+            | succ n =>
+                exact hP n υs ws (by simpa [Variants.lookup] using h₁)
+                  (by simpa [Variants.lookup] using h₂)
 
 /-- Filtering below a longer lifetime preserves subsumption. -/
 theorem filterLe_subsumed {Γ : LftCtx} {μ₁ μ₂ : Option Lifetime} {F₁ F₂ : LftSet}
@@ -510,6 +613,9 @@ theorem mono {Γ : LftCtx} {F₁ : LftSet} {x y : Ty} (h : SnapErasure D Γ F₁
       exact fun hF => .unfold hd hone hex hlenα hlen (fun k hk => ih k hk hF)
   | cons hlen _ ih => exact fun hF => .cons hlen (fun k hk => ih k hk hF)
   | ifThenElse _ _ ih₀ ih₁ => exact fun hF => .ifThenElse (ih₀ hF) (ih₁ hF)
+  | variants hV hnone hlen _ ih =>
+      exact fun hF => .variants hV hnone hlen
+        (fun n υs υs' h h' k hk hk' => ih n υs υs' h h' k hk hk' hF)
 
 /-- Lifting an erasure below a shorter lifetime to a longer one. -/
 theorem lift {Γ : LftCtx} {F : LftSet} {μ₁ μ₂ : Option Lifetime} {x y : Ty}
@@ -661,6 +767,23 @@ theorem inv_cons {Γ : LftCtx} {F : LftSet} {T : String} {n : Nat} {τs υs : Li
   | refl => exact ⟨υs, rfl, rfl, fun _ _ => .refl⟩
   | cons hlen h => exact ⟨_, rfl, hlen, h⟩
 
+theorem inv_variants {Γ : LftCtx} {F : LftSet} {T : String} {τs : List Ty}
+    {V : List (Option (List Ty))} {y : Ty} (h : SnapErasure D Γ F (.variants T τs V) y) :
+    ∃ V', y = .variants T τs V' ∧ V.length = V'.length ∧
+      (∀ n, Variants.lookup V n = none ↔ Variants.lookup V' n = none) ∧
+      (∀ n υs υs', Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+        υs.length = υs'.length) ∧
+      (∀ n υs υs', Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+        ∀ k (hk : k < υs.length) (hk' : k < υs'.length), SnapErasure D Γ F υs[k] υs'[k]) := by
+  cases h with
+  | refl =>
+      refine ⟨V, rfl, rfl, fun _ => Iff.rfl, fun n υs υs' h h' => ?_, fun n υs υs' h h' k _ _ => ?_⟩
+      · obtain rfl := Option.some.inj (h.symm.trans h')
+        rfl
+      · obtain rfl := Option.some.inj (h.symm.trans h')
+        exact .refl
+  | variants hV hnone hlen h => exact ⟨_, rfl, hV, hnone, hlen, h⟩
+
 theorem inv_adt {Γ : LftCtx} {F : LftSet} {T : String} {αs : List (Option Lifetime)}
     {τs : List Ty} {y : Ty} (h : SnapErasure D Γ F (.adt T (αs.map LftVar.ofOpt) τs) y) :
     y = .adt T (αs.map LftVar.ofOpt) τs ∨
@@ -736,6 +859,22 @@ theorem trans {Γ : LftCtx} {F : LftSet} {x y : Ty} (h₁ : SnapErasure D Γ F x
       cases h₂ with
       | refl => exact .ifThenElse (ih₀ .refl) (ih₁ .refl)
       | ifThenElse h₀ h₁ => exact .ifThenElse (ih₀ h₀) (ih₁ h₁)
+  | variants hV hnone hlen _ ih =>
+      intro G z h₂
+      cases h₂ with
+      | refl =>
+          exact .variants hV hnone hlen
+            (fun n υs υs' h h' k hk hk' => ih n υs υs' h h' k hk hk' .refl)
+      | variants hV₂ hnone₂ hlen₂ h₂ =>
+          refine .variants (hV.trans hV₂) (fun n => (hnone n).trans (hnone₂ n))
+            (fun n υs υs'' h h'' => ?_) (fun n υs υs'' h h'' k hk hk'' => ?_)
+          · obtain ⟨υs', h'⟩ := Option.ne_none_iff_exists'.mp
+              (fun e => by simp [(hnone n).mpr e] at h)
+            exact (hlen n υs υs' h h').trans (hlen₂ n υs' υs'' h' h'')
+          · obtain ⟨υs', h'⟩ := Option.ne_none_iff_exists'.mp
+              (fun e => by simp [(hnone n).mpr e] at h)
+            have hl := hlen n υs υs' h h'
+            exact ih n υs υs' h h' k hk (by omega) (h₂ n υs' υs'' h' h'' k (by omega) hk'')
 
 /-- **Joining two erasures.** Two erasures of a value at the same index can be
     erased further to a common value: drop the loans either of them drops, and
@@ -825,6 +964,61 @@ theorem join {Γ : LftCtx} {F : LftSet} {x x₁ : Ty} (h₁ : SnapErasure D Γ F
       obtain ⟨τ₀₃, h₀₁₃, h₀₂₃⟩ := ih₀ h₀₂
       obtain ⟨τ₁₃, h₁₁₃, h₁₂₃⟩ := ih₁ h₁₂
       exact ⟨_, .ifThenElse h₀₁₃ h₁₁₃, .ifThenElse h₀₂₃ h₁₂₃⟩
+  | @variants F T τs V V₁ hV hnone hlen _ ih =>
+      intro x₂ h₂
+      obtain ⟨V₂, rfl, hV₂, hnone₂, hlen₂, hi₂⟩ := inv_variants h₂
+      have hget₁ : ∀ n υs₁, Variants.lookup V₁ n = some υs₁ →
+          ∃ υs υs₂, Variants.lookup V n = some υs ∧ Variants.lookup V₂ n = some υs₂ := by
+        intro n υs₁ h₁
+        obtain ⟨υs, h⟩ := Option.ne_none_iff_exists'.mp
+          (show Variants.lookup V n ≠ none from fun e => by simp [(hnone n).mp e] at h₁)
+        obtain ⟨υs₂, h₂⟩ := Option.ne_none_iff_exists'.mp
+          (show Variants.lookup V₂ n ≠ none from fun e => by simp [(hnone₂ n).mpr e] at h)
+        exact ⟨υs, υs₂, h, h₂⟩
+      have hget₂ : ∀ n υs₂, Variants.lookup V₂ n = some υs₂ →
+          ∃ υs υs₁, Variants.lookup V n = some υs ∧ Variants.lookup V₁ n = some υs₁ := by
+        intro n υs₂ h₂
+        obtain ⟨υs, h⟩ := Option.ne_none_iff_exists'.mp
+          (show Variants.lookup V n ≠ none from fun e => by simp [(hnone₂ n).mp e] at h₂)
+        obtain ⟨υs₁, h₁⟩ := Option.ne_none_iff_exists'.mp
+          (show Variants.lookup V₁ n ≠ none from fun e => by simp [(hnone n).mpr e] at h)
+        exact ⟨υs, υs₁, h, h₁⟩
+      obtain ⟨W, hW, hnoneW, hPW⟩ := exists_variants (V := V)
+        (P := fun n k z => ∀ υs₁ υs₂, Variants.lookup V₁ n = some υs₁ →
+          Variants.lookup V₂ n = some υs₂ → ∀ (hk₁ : k < υs₁.length) (hk₂ : k < υs₂.length),
+            SnapErasure D Γ F υs₁[k] z ∧ SnapErasure D Γ F υs₂[k] z)
+        (fun n υs h k hk => by
+          by_cases hc : ∃ υs₁ υs₂, Variants.lookup V₁ n = some υs₁ ∧
+              Variants.lookup V₂ n = some υs₂ ∧ k < υs₁.length ∧ k < υs₂.length
+          · obtain ⟨υs₁, υs₂, h₁, h₂', hk₁, hk₂⟩ := hc
+            obtain ⟨z, hz₁, hz₂⟩ := ih n υs υs₁ h h₁ k hk hk₁ (hi₂ n υs υs₂ h h₂' k hk hk₂)
+            refine ⟨z, fun υs₁' υs₂' h₁' h₂'' _ _ => ?_⟩
+            obtain rfl := Option.some.inj (h₁.symm.trans h₁')
+            obtain rfl := Option.some.inj (h₂'.symm.trans h₂'')
+            exact ⟨hz₁, hz₂⟩
+          · exact ⟨.lit .bool, fun υs₁ υs₂ h₁ h₂' hk₁ hk₂ =>
+              absurd ⟨υs₁, υs₂, h₁, h₂', hk₁, hk₂⟩ hc⟩)
+      refine ⟨.variants T τs W,
+        .variants (hV.symm.trans hW.symm) (fun n => (hnone n).symm.trans (hnoneW n))
+          (fun n υs₁ ws h₁ hw => ?_) (fun n υs₁ ws h₁ hw k hk₁ hkw => ?_),
+        .variants (hV₂.symm.trans hW.symm) (fun n => (hnone₂ n).symm.trans (hnoneW n))
+          (fun n υs₂ ws h₂ hw => ?_) (fun n υs₂ ws h₂ hw k hk₂ hkw => ?_)⟩
+      · obtain ⟨υs, υs₂, h, -⟩ := hget₁ n υs₁ h₁
+        rw [(hPW n υs ws h hw).1]
+        exact (hlen n υs υs₁ h h₁).symm
+      · obtain ⟨υs, υs₂, h, h₂⟩ := hget₁ n υs₁ h₁
+        have := (hPW n υs ws h hw).1
+        have := hlen n υs υs₁ h h₁
+        have := hlen₂ n υs υs₂ h h₂
+        exact ((hPW n υs ws h hw).2 k hkw υs₁ υs₂ h₁ h₂ hk₁ (by omega)).1
+      · obtain ⟨υs, υs₁, h, -⟩ := hget₂ n υs₂ h₂
+        rw [(hPW n υs ws h hw).1]
+        exact (hlen₂ n υs υs₂ h h₂).symm
+      · obtain ⟨υs, υs₁, h, h₁⟩ := hget₂ n υs₂ h₂
+        have := (hPW n υs ws h hw).1
+        have := hlen n υs υs₁ h h₁
+        have := hlen₂ n υs υs₂ h h₂
+        exact ((hPW n υs ws h hw).2 k hkw υs₁ υs₂ h₁ h₂ (by omega) hk₂).2
 
 /-! ### Transfer across a change of lifetime context -/
 
@@ -937,6 +1131,44 @@ theorem transfer (hD : D.WellFormed) {Γ₁ Γ₂ Γ' : LftCtx}
       obtain ⟨τ₀, h₀, hs₀⟩ := ih₀ hw₀ hF
       obtain ⟨τ₁, h₁, hs₁⟩ := ih₁ hw₁ hF
       exact ⟨_, .ifThenElse h₀ h₁, fun G => .ifThenElse rfl rfl (hs₀ G) (hs₁ G)⟩
+  | @variants F T τs V V' hV hnone hlen _ ih =>
+      intro hw F₂ hF
+      obtain ⟨-, ⟨T_d, hd, hτ, hctors, -, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw.toL
+      have hget : ∀ n υs, Variants.lookup V n = some υs → ∃ υs', Variants.lookup V' n = some υs' :=
+        fun n υs h => Option.ne_none_iff_exists'.mp (fun e => by simp [(hnone n).mpr e] at h)
+      obtain ⟨W, hW, hnoneW, hPW⟩ := exists_variants (V := V)
+        (P := fun n k y => ∀ υs υs', Variants.lookup V n = some υs →
+          Variants.lookup V' n = some υs' → ∀ (hk : k < υs.length) (hk' : k < υs'.length),
+            SnapErasure D Γ₂ F₂ υs[k] y ∧ ∀ G, Subtype D Δ Γ' G y υs'[k])
+        (fun n υs h k hk => by
+          obtain ⟨υs', h'⟩ := hget n υs h
+          have := hlen n υs υs' h h'
+          obtain ⟨y, hy, hs⟩ := ih n υs υs' h h' k hk (by omega)
+            (hw.variants_inv.2 n υs h k hk) hF
+          refine ⟨y, fun υs₀ υs₀' h₀ h₀' _ _ => ?_⟩
+          obtain rfl := Option.some.inj (h.symm.trans h₀)
+          obtain rfl := Option.some.inj (h'.symm.trans h₀')
+          exact ⟨hy, hs⟩)
+      have hgetW : ∀ n ws, Variants.lookup W n = some ws → ∃ υs, Variants.lookup V n = some υs :=
+        fun n ws h => Option.ne_none_iff_exists'.mp (fun e => by simp [(hnoneW n).mp e] at h)
+      refine ⟨.variants T τs W, .variants hW.symm hnoneW
+          (fun n υs ws h hw' => (hPW n υs ws h hw').1.symm)
+        (fun n υs ws h hw' k hk hkw => ?_), fun G => ?_⟩
+      · obtain ⟨υs', h'⟩ := hget n υs h
+        have := hlen n υs υs' h h'
+        have := (hPW n υs ws h hw').1
+        exact ((hPW n υs ws h hw').2 k hkw υs υs' h h' hk (by omega)).1
+      · refine .variants rfl rfl hd rfl hτ.symm (fun _ _ => .refl) (hW.trans hV)
+          (hV.symm.trans hctors.symm)
+          (fun n hn e => hn ((hnoneW n).mp ((hnone n).mpr e)))
+          (fun n ws υs' h => ?_) (fun n ws υs' h k hk hk' => ?_) rfl
+          (fun n υs' h => absurd ((hnone n).mp ((hnoneW n).mpr h.1)) (by simp [h.2]))
+          (fun n υs' h => absurd ((hnone n).mp ((hnoneW n).mpr h.1)) (by simp [h.2]))
+        · obtain ⟨υs, h₀⟩ := hgetW n ws h.1
+          exact (hPW n υs ws h₀ h.1).1.trans (hlen n υs υs' h₀ h.2)
+        · obtain ⟨υs, h₀⟩ := hgetW n ws h.1
+          have := (hPW n υs ws h₀ h.1).1
+          exact ((hPW n υs ws h₀ h.1).2 k hk υs υs' h₀ h.2 (by omega) hk').2 G
 
 /-- Re-erasure into a killed context. -/
 theorem transfer_kill (hD : D.WellFormed) {Γ : LftCtx} (α : Option Lifetime) {F : LftSet}
@@ -1118,7 +1350,9 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
             simp only [List.getElem_map]
             exact (hP k (by omega) hk).1
           · exact (hP k (by omega) (by omega)).2
-      | lit _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => simp [Ty.substDecl] at hf
+      | lit _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _
+          | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
+            | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ => simp [Ty.substDecl] at hf
   | @mutBorrow F₁ αt pt ct ct' hc ih =>
       intro f hf hv F₂ hF G
       cases f with
@@ -1137,7 +1371,9 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
           simp only [Ty.substDecl, TypeDecl.substLftVar_bind, Option.bind_some]
           exact ⟨_, .mutBorrow he,
             .mutBorrow rfl rfl hle' (hsub hgp).out_contra hs⟩
-      | lit _ | tuple _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => simp [Ty.substDecl] at hf
+      | lit _ | tuple _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _
+          | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
+            | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ => simp [Ty.substDecl] at hf
   | @mutLoan F₁ αt τt τt' h ih =>
       intro f hf hv F₂ hF G
       cases f with
@@ -1151,7 +1387,9 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
           obtain ⟨e, he, hs⟩ := ih rfl hg hF G
           simp only [Ty.substDecl, TypeDecl.substLftVar_bind, Option.bind_some]
           exact ⟨_, .mutLoan he, .mutLoan rfl rfl (LftComp.of_le hle (hlft i hi)) hs⟩
-      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | shrLoan _ _ | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => simp [Ty.substDecl] at hf
+      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | shrLoan _ _ | resBorrow _ _ _ _
+          | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
+            | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ => simp [Ty.substDecl] at hf
   | @shrLoanKeep F₁ δt τt τt' h ih =>
       intro f hf hv F₂ hF G
       cases f with
@@ -1165,7 +1403,9 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
           obtain ⟨e, he, hs⟩ := ih rfl hg hF (insert (T_d.lftArg αs' (T_d.lifetimes[i]).name) G)
           simp only [Ty.substDecl, TypeDecl.substLftVar_bind, Option.bind_some]
           exact ⟨_, .shrLoanKeep he, .shrLoanOld rfl rfl (LftComp.of_le hle (hlft i hi)) hs⟩
-      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => simp [Ty.substDecl] at hf
+      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | resBorrow _ _ _ _
+          | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
+            | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ => simp [Ty.substDecl] at hf
   | @shrLoanDrop F₁ δt τt τt' hδ h ih =>
       intro f hf hv F₂ hF G
       cases f with
@@ -1183,7 +1423,9 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
               (T_d.lftArg αs' (T_d.lifetimes[i]).name) := LftComp.of_le hle (hlft i hi)
           simp only [Ty.substDecl, TypeDecl.substLftVar_bind, Option.bind_some]
           exact ⟨e, .shrLoanDrop ⟨γ', hγ', (hle'.trans hδγ).trans hγγ'⟩ he, hs⟩
-      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => simp [Ty.substDecl] at hf
+      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | resBorrow _ _ _ _
+          | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
+            | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ => simp [Ty.substDecl] at hf
   | @resBorrow F₁ αt βt pt pt' ft hp ih =>
       intro f hf hv F₂ hF G
       cases f with
@@ -1202,7 +1444,9 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
           simp only [Ty.substDecl, substLftVar_name]
           exact ⟨_, .resBorrow he, .resBorrow rfl rfl (LftComp.of_le hαle (hlft i hi)) hβ' hs
             (hsub hff).out_contra⟩
-      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => simp [Ty.substDecl] at hf
+      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
+          | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
+            | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ => simp [Ty.substDecl] at hf
   | @resLoan F₁ αt βt pt ct ct' ft ft' hc hf' ihc ihf =>
       intro f hf hv F₂ hF G
       cases f with
@@ -1222,7 +1466,9 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
           simp only [Ty.substDecl, substLftVar_name]
           exact ⟨_, .resLoan hec hef, .resLoan rfl rfl hα' (LftComp.of_le hβle (hlft j hj))
             (hsub hfp).out_contra hsc hsf⟩
-      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => simp [Ty.substDecl] at hf
+      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
+          | resBorrow _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
+            | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ => simp [Ty.substDecl] at hf
   | @box F₁ τt τt' h ih =>
       intro f hf hv F₂ hF G
       cases f with
@@ -1233,7 +1479,9 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
           obtain ⟨e, he, hs⟩ := ih rfl hv.box_inv hF G
           simp only [Ty.substDecl]
           exact ⟨_, .box he, .box rfl rfl hs⟩
-      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => simp [Ty.substDecl] at hf
+      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
+          | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
+            | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ => simp [Ty.substDecl] at hf
   | @unfold F₁ U U_d βt υt ws hd hone hex hlenα hlen h ih =>
       intro f hf hv F₂ hF G
       cases f with
@@ -1295,7 +1543,9 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
           | cons heq => cases heq
           | fnPtr heq => cases heq
           | bot heq => cases heq
-      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => simp [Ty.substDecl] at hf
+      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
+          | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _
+            | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ => simp [Ty.substDecl] at hf
   | @cons F₁ U n υt ws ws' hlen h ih =>
       intro f hf hv F₂ hF G
       cases f with
@@ -1323,13 +1573,25 @@ theorem SnapErasure.pullback_substDecl {D : DeclCtx} (hD : D.WellFormed) {Δ : T
           · simp only [List.length_map] at hj
             simp only [List.getElem_map]
             exact Ty.compat_substDecl hok.toSubstWfOk (hargsW _ (List.getElem_mem hj)).toBound
-      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => simp [Ty.substDecl] at hf
+      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
+          | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | bot _ | fnPtr _ _ _ _
+            | symbolic _ _ | ifThenElse _ _ _ | variants _ _ _ => simp [Ty.substDecl] at hf
   | @ifThenElse F₁ s τ₀ τ₁ τ₀' τ₁' h₀ h₁ _ _ =>
       intro f hf hv F₂ hF G
       cases f with
       | var a => exact SnapErasure.pullback_var_wf hargs (.ifThenElse h₀ h₁) hv hf hF G
       | ifThenElse _ _ _ => exact absurd hv.variance WfVariance.not_ifThenElse
-      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _ | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ => simp [Ty.substDecl] at hf
+      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
+          | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _
+            | fnPtr _ _ _ _ | symbolic _ _ | variants _ _ _ => simp [Ty.substDecl] at hf
+  | @variants F₁ T τs V V' hV hnone hlen h _ =>
+      intro f hf hv F₂ hF G
+      cases f with
+      | var a => exact SnapErasure.pullback_var_wf hargs (.variants hV hnone hlen h) hv hf hF G
+      | variants _ _ _ => exact hv.variance.staticHead.elim
+      | lit _ | tuple _ | mutBorrow _ _ _ | shrBorrow _ _ | mutLoan _ _ | shrLoan _ _
+      | resBorrow _ _ _ _ | resLoan _ _ _ _ _ | box _ | adt _ _ _ | cons _ _ _ _ | bot _
+      | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => simp [Ty.substDecl] at hf
 
 /-- Erasing a well-formed value keeps it forgettable: the erasure is below the
     value at any index (`SnapErasure.le`), and Forgettable-Subtype moves
@@ -1440,27 +1702,32 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
       ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan ?sResBorrow
       ?sResBorrowActivate ?sResBorrowRight ?sResLoanDeadRight ?sBox ?sTuple ?sMutLoanDeadLeft
       ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
-      ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutBorrowDeadRight ?sSharedShrBorrowDeadRight ?sSharedMutLoanRight
+      ?sSymbolicSubtype ?sIfThenElse ?sVariants ?sConsVariants ?sVariantsCons ?sVariantsAdt
+          ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutBorrowDeadRight ?sSharedShrBorrowDeadRight
+            ?sSharedMutLoanRight
       ?sSharedResLoan ?sSharedResLoanActivate ?sCovariant ?sContravariant ?sInvariant ?refl
       ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow ?resBorrowActivate
       ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple
       ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt
-      ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+      ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants
+          ?consVariants ?variantsCons ?variantsAdt ?covariant
       ?contravariant ?invariant
       ?fnRefl ?fnLiteralValue ?fnMutBorrow ?fnShrBorrow ?fnMutLoan ?fnShrLoan ?fnResBorrow
       ?fnResBorrowRight ?fnResLoan ?fnBox ?fnTuple ?fnBot ?fnMutLoanRight ?fnShrLoanRight ?fnAdt
-      ?fnCons ?fnConsAdt ?fnAdtStruct ?fnFnPtr ?fnIfThenElse ?fnCovariant ?fnContravariant
+      ?fnCons ?fnConsAdt ?fnAdtStruct ?fnFnPtr ?fnIfThenElse ?fnVariants ?fnConsVariants
+          ?fnVariantsCons ?fnVariantsAdt ?fnCovariant ?fnContravariant
       ?fnInvariant
       ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan
       ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic
-      ?fIfThenElse).2.1 h hw hw' hc hc'
+      ?fIfThenElse ?fVariants).2.1 h hw hw' hc hc'
   case sRefl | sLiteralValue | sMutBorrow | sShrBorrow | sMutLoan | sShrLoan
     | sResBorrow | sResBorrowActivate | sResBorrowRight | sSharedResLoan | sSharedResLoanActivate
     | sResLoanDeadRight | sBox | sTuple | sSharedBot | sSharedMutBorrowDeadRight
     | sSharedShrBorrowDeadRight | sMutLoanDeadLeft | sSharedShrLoanLeft
     | sSharedMutLoanRight | sMutLoanRight | sShrLoanRight | sAdt | sCons | sConsAdt | sAdtStruct | sFnPtr
-    | sSymbolicElim | sSymbolicSubtype | sIfThenElse | sCovariant | sContravariant
-    | sInvariant =>
+    | sSymbolicElim | sSymbolicSubtype | sIfThenElse | sVariants | sConsVariants | sVariantsCons
+    | sVariantsAdt
+    | sCovariant | sContravariant | sInvariant =>
       intros; intros; trivial
   case fSubtype =>
     intro _ _ _ _ _ ht _ iht ihf hw hc Γ₂ A₂ hΓ hA F G hcov
@@ -1961,6 +2228,293 @@ private theorem Subtype.erasure_pullbackSanitized {D : DeclCtx} (hD : D.WellForm
           exact ⟨x, fun _ => ⟨hx, hs⟩⟩)
       exact ⟨.cons T n τs xs, .cons hxs.symm (fun k hk => (hP k (by omega) hk).1),
         .cons rfl rfl hlenτ hargs (by omega) (fun k hk => (hP k hk (by omega)).2)⟩
+  case variants | fnVariants =>
+    intros; intros
+    rename_i T T_d τs τs' V V' σ he0 he1 hd hlenτ harity hargs hV hV' hnone hlenυ _ hσ hlen0
+      hcomp ih hw hw' hc hc'
+    subst he0 he1
+    intro Γ₂ A₂ hΓ hA F G y' hcov hE
+    obtain ⟨W', rfl, hlW, hnW, hlenW, heW⟩ := hE.inv_variants
+    have hget : ∀ n υs, Variants.lookup V n = some υs → ∃ υs' ws',
+        Variants.lookup V' n = some υs' ∧ Variants.lookup W' n = some ws' ∧
+          υs.length = υs'.length ∧ υs'.length = ws'.length := by
+      intro n υs h₀
+      obtain ⟨υs', h₁⟩ := Option.ne_none_iff_exists'.mp
+        (hnone n (show Variants.lookup V n ≠ none from fun e => by simp [e] at h₀))
+      obtain ⟨ws', h₂⟩ := Option.ne_none_iff_exists'.mp
+        (show Variants.lookup W' n ≠ none from fun e => by simp [(hnW n).mpr e] at h₁)
+      exact ⟨υs', ws', h₁, h₂, hlenυ n υs υs' ⟨h₀, h₁⟩, hlenW n υs' ws' h₁ h₂⟩
+    obtain ⟨W, hW, hnoneW, hPW⟩ := SnapErasure.exists_variants (V := V)
+      (P := fun n k x => ∀ υs υs' ws', Variants.lookup V n = some υs →
+        Variants.lookup V' n = some υs' → Variants.lookup W' n = some ws' →
+        ∀ (hk : k < υs.length) (hk' : k < ws'.length),
+          SnapErasure D Γ₂ F υs[k] x ∧ Subtype D Δ Γ₂ G x ws'[k])
+      (fun n υs h₀ k hk => by
+        obtain ⟨υs', ws', h₁, h₂, hl₁, hl₂⟩ := hget n υs h₀
+        obtain ⟨x, hx, hs⟩ := ih n υs υs' ⟨h₀, h₁⟩ k hk (by omega)
+          (hw.variants_field h₀ hk) (hw'.variants_field h₁ (by omega))
+          (Ty.Closed.variants_field hc h₀ hk) (Ty.Closed.variants_field hc' h₁ (by omega))
+          Γ₂ A₂ hΓ hA F G _ hcov (heW n υs' ws' h₁ h₂ k (by omega) (by omega))
+        refine ⟨x, fun υs₁ υs₁' ws₁ e₀ e₁ e₂ _ _ => ?_⟩
+        obtain rfl := Option.some.inj (h₀.symm.trans e₀)
+        obtain rfl := Option.some.inj (h₁.symm.trans e₁)
+        obtain rfl := Option.some.inj (h₂.symm.trans e₂)
+        exact ⟨hx, hs⟩)
+    have hW_some : ∀ n ws, Variants.lookup W n = some ws → ∃ υs, Variants.lookup V n = some υs :=
+      fun n ws h => Option.ne_none_iff_exists'.mp fun e => by simp [(hnoneW n).mp e] at h
+    refine ⟨.variants T τs W, .variants hW.symm hnoneW
+      (fun n υs ws h₀ h₁ => (hPW n υs ws h₀ h₁).1.symm) (fun n υs ws h₀ h₁ k hk hk' => ?_),
+      .variants rfl rfl hd hlenτ harity hargs (by omega) (by omega)
+        (fun n hn e => ?_)
+        (fun n ws ws' hn => ?_) (fun n ws ws' hn k hk hk' => ?_) hσ
+        (fun n ws' hn => ?_) (fun n ws' hn k hk hk' => ?_)⟩
+    · obtain ⟨υs', ws', e₁, e₂, hl₁, hl₂⟩ := hget n υs h₀
+      exact ((hPW n υs ws h₀ h₁).2 k hk' υs υs' ws' h₀ e₁ e₂ hk (by omega)).1
+    · obtain ⟨υs, h₀⟩ := hW_some n _ (Option.ne_none_iff_exists'.mp hn).choose_spec
+      obtain ⟨υs', ws', h₁, h₂, -, -⟩ := hget n υs h₀
+      simp [e] at h₂
+    · obtain ⟨υs, h₀⟩ := hW_some n ws hn.1
+      obtain ⟨υs', ws'', h₁, h₂, hl₁, hl₂⟩ := hget n υs h₀
+      obtain rfl := Option.some.inj (hn.2.symm.trans h₂)
+      rw [(hPW n υs ws h₀ hn.1).1]
+      omega
+    · obtain ⟨υs, h₀⟩ := hW_some n ws hn.1
+      obtain ⟨υs', ws'', h₁, h₂, hl₁, hl₂⟩ := hget n υs h₀
+      obtain rfl := Option.some.inj (hn.2.symm.trans h₂)
+      have hl := (hPW n υs ws h₀ hn.1).1
+      exact ((hPW n υs ws h₀ hn.1).2 k hk υs υs' ws' h₀ h₁ h₂ (by omega) hk').2
+    · obtain ⟨υs', h₁⟩ := Option.ne_none_iff_exists'.mp
+        (show Variants.lookup V' n ≠ none from fun e => by simp [(hnW n).mp e] at hn)
+      have h₀ : Variants.lookup V n = none := (hnoneW n).mpr hn.1
+      rw [← hlenW n υs' ws' h₁ hn.2]
+      exact hlen0 n υs' ⟨h₀, h₁⟩
+    · obtain ⟨υs', h₁⟩ := Option.ne_none_iff_exists'.mp
+        (show Variants.lookup V' n ≠ none from fun e => by simp [(hnW n).mp e] at hn)
+      have h₀ : Variants.lookup V n = none := (hnoneW n).mpr hn.1
+      have hl := hlenW n υs' ws' h₁ hn.2
+      exact .trans (hcomp n υs' ⟨h₀, h₁⟩ k (by omega) hk')
+        (SnapErasure.compat hD (heW n υs' ws' h₁ hn.2 k (by omega) hk)
+          ((hw'.variants_field h₁ (by omega)).toWF (Ty.Closed.variants_field hc' h₁ (by omega))))
+  case consVariants | fnConsVariants =>
+    intros; intros
+    rename_i T T_d n τs υs V he0 he1 hd hV hn hnone _ _ _ _
+    subst he0 he1
+    intro Γ₂ A₂ hΓ hA F G y' hcov hE
+    obtain ⟨W', rfl, hlW, hnW, hlenW, heW⟩ := hE.inv_variants
+    obtain ⟨ws', h₂⟩ := Option.ne_none_iff_exists'.mp
+      (show Variants.lookup W' n ≠ none from fun e => by simp [(hnW n).mpr e] at hn)
+    have hl := hlenW n υs ws' hn h₂
+    exact ⟨.cons T n τs ws', .cons hl (fun k hk => heW n υs ws' hn h₂ k hk (by omega)),
+      .consVariants rfl rfl hd (by omega) h₂ (fun n' hn' => (hnW n').mp (hnone n' hn'))⟩
+  case variantsCons | fnVariantsCons =>
+    intros; intros
+    rename_i T T_d n τs τs' υs υs' V he0 he1 hd hV hlenτ hargs hn hnone hlenυ _ ih hw hw' hc hc'
+    subst he0 he1
+    intro Γ₂ A₂ hΓ hA F G y' hcov hE
+    obtain ⟨ys, rfl, hlen', he⟩ := hE.inv_cons
+    have hwυ' := (Ty.WellFormedL.cons_iff.mp hw').2.2
+    have hcυ' : ∀ υ ∈ υs', υ.Closed := by
+      have hc₂ := hc'
+      simp only [Ty.ClosedIn, Tys.LC_iff] at hc₂
+      exact hc₂.2
+    obtain ⟨W, hW, hnoneW, hPW⟩ := SnapErasure.exists_variants (V := V)
+      (P := fun _ k x => ∀ (hk : k < υs.length) (hk' : k < ys.length),
+        SnapErasure D Γ₂ F υs[k] x ∧ Subtype D Δ Γ₂ G x ys[k])
+      (fun m ws h₀ k hk => by
+        obtain ⟨rfl, rfl⟩ := Variants.eq_of_lookup_singleton hn hnone h₀
+        obtain ⟨x, hx, hs⟩ := ih k hk (hw.variants_field h₀ hk)
+          (hwυ' _ (List.getElem_mem (by omega))) (Ty.Closed.variants_field hc h₀ hk)
+          (hcυ' _ (List.getElem_mem (by omega))) Γ₂ A₂ hΓ hA F G _ hcov (he k (by omega))
+        exact ⟨x, fun _ _ => ⟨hx, hs⟩⟩)
+    obtain ⟨xs, hxs⟩ := Option.ne_none_iff_exists'.mp
+      (show Variants.lookup W n ≠ none from fun e => by simp [(hnoneW n).mpr e] at hn)
+    obtain ⟨hlx, hPx⟩ := hPW n υs xs hn hxs
+    refine ⟨.variants T τs W, .variants hW.symm hnoneW
+        (fun m ws ws' h₀ h₁ => (hPW m ws ws' h₀ h₁).1.symm)
+        (fun m ws ws' h₀ h₁ k hk hk' => ?_),
+      .variantsCons rfl rfl hd (by omega) hlenτ hargs hxs (fun m hm => ?_) (by omega)
+        (fun k hk => (hPx k hk (by omega) (by omega)).2)⟩
+    · obtain ⟨rfl, rfl⟩ := Variants.eq_of_lookup_singleton hn hnone h₀
+      obtain rfl := Option.some.inj (hxs.symm.trans h₁)
+      exact (hPx k hk' hk (by omega)).1
+    · exact (hnoneW m).mp (hnone m hm)
+  case variantsAdt | fnVariantsAdt =>
+    intros; intros
+    rename_i T T_d αs' τs τs' V σ he0 he1 hd hα hlenτ harity hargs hV hex hσ hlen _ ih hw hw' hc hc'
+    subst he0 he1 hσ
+    intro Γ₂ A₂ hΓ hA F G y' hcov hE
+    have hwadt := hw'.toLayout hc'
+    have hτc : Tys.ClosedIn [] τs' := by
+      have hc₂ := hc'
+      simp only [Ty.ClosedIn, Tys.LC_iff] at hc₂
+      simpa [Tys.LC_iff] using hc₂.2
+    have hfw : ∀ n k (hk : k < (T_d.ctor n).fields.length),
+        (Ty.subst (T_d.substParams αs' τs') (T_d.ctor n).fields[k]).WellFormedL D Δ ∧
+          (Ty.subst (T_d.substParams αs' τs') (T_d.ctor n).fields[k]).ClosedIn [] := by
+      intro n k hk
+      have hk₀ : k < (T_d.fieldTypes n αs' τs').length := by
+        rw [TypeDecl.length_fieldTypes]
+        exact hk
+      rw [← TypeDecl.getElem_fieldTypes hk₀ hk]
+      exact ⟨TypeDecl.fieldTypes_wellFormedL hD hd hw' k hk₀ hτc,
+        (TypeDecl.fieldTypes_wellFormedLayout hD hd hwadt k hk₀).closed _⟩
+    rcases hE.inv_adt with rfl | ⟨T_d', ys, hd', hone, -, -, rfl, hlen', he⟩
+    · obtain ⟨W, hW, hnoneW, hPW⟩ := SnapErasure.exists_variants (V := V)
+        (P := fun n k x => ∀ υs, Variants.lookup V n = some υs →
+          ∀ (hk : k < υs.length) (hk' : k < (T_d.ctor n).fields.length),
+            SnapErasure D Γ₂ F υs[k] x ∧
+              Subtype D Δ Γ₂ G x (Ty.subst (T_d.substParams αs' τs') (T_d.ctor n).fields[k]))
+        (fun n υs h₀ k hk => by
+          have hl := hlen n υs h₀
+          obtain ⟨x, hx, hs⟩ := ih n υs h₀ k hk (by omega)
+            (hw.variants_field h₀ hk) (hfw n k (by omega)).1
+            (Ty.Closed.variants_field hc h₀ hk) (hfw n k (by omega)).2
+            Γ₂ A₂ hΓ hA F G _ hcov .refl
+          refine ⟨x, fun υs₁ e₀ _ _ => ?_⟩
+          obtain rfl := Option.some.inj (h₀.symm.trans e₀)
+          exact ⟨hx, hs⟩)
+      have hW_some : ∀ n ws, Variants.lookup W n = some ws →
+          ∃ υs, Variants.lookup V n = some υs :=
+        fun n ws h => Option.ne_none_iff_exists'.mp fun e => by simp [(hnoneW n).mp e] at h
+      refine ⟨.variants T τs W, .variants hW.symm hnoneW
+        (fun n υs ws h₀ h₁ => (hPW n υs ws h₀ h₁).1.symm)
+        (fun n υs ws h₀ h₁ k hk hk' => ((hPW n υs ws h₀ h₁).2 k hk' υs h₀ hk
+          (by have := hlen n υs h₀; omega)).1),
+        .variantsAdt rfl rfl hd hα hlenτ harity hargs (by omega) (fun n ws h₁ => ?_)
+          rfl (fun n ws h₁ => ?_)
+          (fun n ws h₁ k hk hk' => ?_)⟩
+      · obtain ⟨υs, h₀⟩ := hW_some n ws h₁
+        exact hex n υs h₀
+      · obtain ⟨υs, h₀⟩ := hW_some n ws h₁
+        rw [(hPW n υs ws h₀ h₁).1]
+        exact hlen n υs h₀
+      · obtain ⟨υs, h₀⟩ := hW_some n ws h₁
+        have hl := (hPW n υs ws h₀ h₁).1
+        exact ((hPW n υs ws h₀ h₁).2 k hk υs h₀ (by omega) hk').2
+    · /- The target ADT is a structure unfolded by its erasure to `cons T 0 τs' ys`; the
+         erased source is the singleton set of the variant `0` (Subtype-Variants-Cons) or
+         the empty set (Subtype-Variants, then Subtype-Variants-Cons). -/
+      obtain rfl := hd.unique hd'
+      have hlys : ys.length = (T_d.ctor 0).fields.length := by
+        rw [← hlen', TypeDecl.length_fieldTypes]
+      have hfe : ∀ k (hk : k < (T_d.ctor 0).fields.length),
+          SnapErasure D Γ₂ F (Ty.subst (T_d.substParams αs' τs') (T_d.ctor 0).fields[k]) ys[k] := by
+        intro k hk
+        have hk₀ : k < (T_d.fieldTypes 0 αs' τs').length := by
+          rw [TypeDecl.length_fieldTypes]
+          exact hk
+        have hek := he k hk₀
+        rwa [TypeDecl.getElem_fieldTypes hk₀ hk] at hek
+      have hV1 : V.length = 1 := hV.trans hone
+      have hidx : ∀ n υs, Variants.lookup V n = some υs → n = 0 := by
+        intro n υs h₀
+        have := Variants.lt_length_of_lookup h₀
+        omega
+      have hkys : ∀ n υs, Variants.lookup V n = some υs → υs.length = ys.length := by
+        intro n υs h₀
+        obtain rfl := hidx n υs h₀
+        rw [hlen 0 υs h₀, hlys]
+      obtain ⟨W, hW, hnoneW, hPW⟩ := SnapErasure.exists_variants (V := V)
+        (P := fun n k x => ∀ υs, Variants.lookup V n = some υs →
+          ∀ (hk : k < υs.length) (hk' : k < ys.length),
+            SnapErasure D Γ₂ F υs[k] x ∧ Subtype D Δ Γ₂ G x ys[k])
+        (fun n υs h₀ k hk => by
+          obtain rfl := hidx n υs h₀
+          have hl := hlen 0 υs h₀
+          obtain ⟨x, hx, hs⟩ := ih 0 υs h₀ k hk (by omega)
+            (hw.variants_field h₀ hk) (hfw 0 k (by omega)).1
+            (Ty.Closed.variants_field hc h₀ hk) (hfw 0 k (by omega)).2
+            Γ₂ A₂ hΓ hA F G _ hcov (hfe k (by omega))
+          refine ⟨x, fun υs₁ e₀ _ _ => ?_⟩
+          obtain rfl := Option.some.inj (h₀.symm.trans e₀)
+          exact ⟨hx, hs⟩)
+      have hW_some : ∀ n ws, Variants.lookup W n = some ws →
+          ∃ υs, Variants.lookup V n = some υs :=
+        fun n ws h => Option.ne_none_iff_exists'.mp fun e => by simp [(hnoneW n).mp e] at h
+      have hnoneW' : ∀ n', n' ≠ 0 → Variants.lookup W n' = none := by
+        intro n' hn'
+        cases hx : Variants.lookup W n' with
+        | none => rfl
+        | some _ =>
+            have := Variants.lt_length_of_lookup hx
+            omega
+      refine ⟨.variants T τs W, .variants hW.symm hnoneW
+        (fun n υs ws h₀ h₁ => (hPW n υs ws h₀ h₁).1.symm)
+        (fun n υs ws h₀ h₁ k hk hk' => ((hPW n υs ws h₀ h₁).2 k hk' υs h₀ hk
+          (by have := hkys n υs h₀; omega)).1), ?_⟩
+      cases hW0 : Variants.lookup W 0 with
+      | some xs =>
+          obtain ⟨υs, h₀⟩ := hW_some 0 xs hW0
+          obtain ⟨hlx, hPx⟩ := hPW 0 υs xs h₀ hW0
+          have hl := hkys 0 υs h₀
+          exact .variantsCons rfl rfl hd (by omega) hlenτ hargs hW0 hnoneW' (by omega)
+            (fun k hk => (hPx k hk υs h₀ (by omega) (by omega)).2)
+      | none =>
+          /- `W` is empty: `T⟨τs⟩.{} ≤ T⟨τs'⟩.{C_0 ys} ≤ T.C_0⟨τs'⟩ ys` (Subtype-Variants:
+             the new variant only needs its layout; then Subtype-Variants-Cons). -/
+          have hWe : ∀ n, Variants.lookup W n = none := by
+            intro n
+            by_cases hn0 : n = 0
+            · subst hn0
+              exact hW0
+            · exact hnoneW' n hn0
+          have hlkY : ∀ n υs', Variants.lookup [some ys] n = some υs' → n = 0 ∧ υs' = ys := by
+            intro n υs' h
+            cases n with
+            | zero => exact ⟨rfl, (Option.some.inj (by simpa [Variants.lookup] using h)).symm⟩
+            | succ n => simp [Variants.lookup] at h
+          have hwτ' : ∀ v ∈ τs', v.WellFormedLayout D Δ :=
+            (Ty.WellFormedLayout.adt_iff.mp hwadt).2.1
+          have hwF := fun k hk =>
+            SnapErasure.compat hD (hfe k hk) ((hfw 0 k hk).1.toWF (hfw 0 k hk).2)
+          refine SubtypeM.trans (τ₁ := .variants T τs' [some ys])
+            (.variants rfl rfl hd hlenτ harity hargs (by simp [hW, hV1]) (by simp [hone])
+              (fun n h => absurd (hWe n) h) (fun n υs υs' h => absurd h.1 (by simp [hWe n]))
+              (fun n υs υs' h => absurd h.1 (by simp [hWe n])) rfl
+              (fun n υs' h => ?_) (fun n υs' h k hk hk' => ?_))
+            (.variantsCons rfl rfl hd (by simp [hone]) rfl (fun _ _ => .refl)
+              (n := 0) (by simp [Variants.lookup]) (fun n' hn' => ?_) rfl (fun _ _ => .refl))
+          · obtain ⟨rfl, rfl⟩ := hlkY n υs' h.2
+            exact hlys
+          · obtain ⟨rfl, rfl⟩ := hlkY n υs' h.2
+            have hk₀ : k < (T_d.fieldTypes 0 T_d.emptyLftArgs τs').length := by
+              rw [TypeDecl.length_fieldTypes]
+              exact hk'
+            have hk₁ : k < (T_d.fieldTypes 0 αs' τs').length := by
+              rw [TypeDecl.length_fieldTypes]
+              exact hk'
+            have hc := TypeDecl.fieldTypes_compat_of_args hD hd harity.symm rfl hwτ' hwτ'
+              (fun _ _ => .refl) k hk₀ hk₁
+            rw [TypeDecl.getElem_fieldTypes hk₀ hk', TypeDecl.getElem_fieldTypes hk₁ hk'] at hc
+            exact hc.trans (hwF k hk')
+          · cases n' with
+            | zero => exact absurd rfl hn'
+            | succ n' => simp [Variants.lookup]
+  case fVariants =>
+    intro _ _ ins _ T _ τs V hv hd hlenτ hV hlen _ ih hw hc Γ₂ A₂ hΓ hA F G hcov
+    subst hv
+    obtain ⟨W, hW, hnoneW, hPW⟩ := SnapErasure.exists_variants (V := V)
+      (P := fun n k y => ∀ υs, Variants.lookup V n = some υs → ∀ hk : k < υs.length,
+        SnapErasure D Γ₂ F υs[k] y ∧ Forgettable D Δ Γ₂ G ins y)
+      (fun n υs h₀ k hk => by
+        obtain ⟨y, hy, hf⟩ := ih n υs h₀ k hk (hw.variants_field h₀ hk)
+            (Ty.Closed.variants_field hc h₀ hk)
+          Γ₂ A₂ hΓ hA F G hcov
+        refine ⟨y, fun υs₁ e₀ _ => ?_⟩
+        obtain rfl := Option.some.inj (h₀.symm.trans e₀)
+        exact ⟨hy, hf⟩)
+    have hW_some : ∀ n ws, Variants.lookup W n = some ws → ∃ υs, Variants.lookup V n = some υs :=
+      fun n ws h => Option.ne_none_iff_exists'.mp fun e => by simp [(hnoneW n).mp e] at h
+    refine ⟨.variants T τs W, .variants hW.symm hnoneW
+      (fun n υs ws h₀ h₁ => (hPW n υs ws h₀ h₁).1.symm)
+      (fun n υs ws h₀ h₁ k hk hk' => ((hPW n υs ws h₀ h₁).2 k hk' υs h₀ hk).1),
+      .variants rfl hd hlenτ (by omega) (fun n ws h₁ => ?_) (fun n ws h₁ k hk => ?_)⟩
+    · obtain ⟨υs, h₀⟩ := hW_some n ws h₁
+      rw [(hPW n υs ws h₀ h₁).1]
+      exact hlen n υs h₀
+    · obtain ⟨υs, h₀⟩ := hW_some n ws h₁
+      have hl := (hPW n υs ws h₀ h₁).1
+      exact ((hPW n υs ws h₀ h₁).2 k hk υs h₀ (by omega)).2
   case consAdt =>
     intros; intros
     rename_i T T_d n αs' τs τs' υs τf he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ harity hex
@@ -2457,6 +3011,24 @@ theorem SnapErasure.sanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {F 
       intro hl
       simp only [Ty.sanitize]
       exact .ifThenElse (ih₀ hl.1) (ih₁ hl.2)
+  | @variants F T τs V V' hV hnone hlen _ ih =>
+      intro hl
+      simp only [Ty.LCv, Variants.LCv_iff] at hl
+      rw [Ty.sanitize_variants, Ty.sanitize_variants]
+      refine .variants (by simpa using hV) (fun n => ?_) (fun n υs υs' h h' => ?_)
+        (fun n υs υs' h h' k hk hk' => ?_)
+      · simp only [Variants.lookup_map_optMap_eq_none]
+        exact hnone n
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h'
+        simpa using hlen n υs₀ υs₀' h₀ h₀'
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h'
+        rw [List.length_map] at hk hk'
+        simp only [List.getElem_map]
+        exact ih n υs₀ υs₀' h₀ h₀' k hk hk' (hl υs₀ (Variants.lookup_mem h₀) _
+            (List.getElem_mem hk))
+
 
 /-- An erasure of the sanitization of a value closed outside its layout
     annotations is the sanitization of an erasure of the value. -/
@@ -2487,7 +3059,7 @@ theorem SnapErasure.desanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {
           simp only [List.getElem_map]
           exact (hP i (by simpa using h₁) (by simp only [List.length_map] at h₁; omega)).2
       | lit | var | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | box | adt
-      | cons | bot | fnPtr | symbolic | ifThenElse => simp [Ty.sanitize] at hs
+      | cons | bot | fnPtr | symbolic | ifThenElse | variants => simp [Ty.sanitize] at hs
   | @mutBorrow F α p c c' _ ih =>
       intro x hl hs
       cases x with
@@ -2500,7 +3072,7 @@ theorem SnapErasure.desanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {
           refine ⟨.mutBorrow α p₀ c₁, .mutBorrow hc₁, ?_⟩
           simp only [Ty.sanitize, LftVar.sanitize_bind_free, hp, hce]
       | lit | var | tuple | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | box | adt
-      | cons | bot | fnPtr | symbolic | ifThenElse => simp [Ty.sanitize] at hs
+      | cons | bot | fnPtr | symbolic | ifThenElse | variants => simp [Ty.sanitize] at hs
   | @mutLoan F α τ τ' _ ih =>
       intro x hl hs
       cases x with
@@ -2513,7 +3085,7 @@ theorem SnapErasure.desanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {
           refine ⟨.mutLoan α t₁, .mutLoan ht₁, ?_⟩
           simp only [Ty.sanitize, LftVar.sanitize_bind_free, hte]
       | lit | var | tuple | mutBorrow | shrBorrow | shrLoan | resBorrow | resLoan | box | adt
-      | cons | bot | fnPtr | symbolic | ifThenElse => simp [Ty.sanitize] at hs
+      | cons | bot | fnPtr | symbolic | ifThenElse | variants => simp [Ty.sanitize] at hs
   | @shrLoanKeep F δ τ τ' _ ih =>
       intro x hl hs
       cases x with
@@ -2526,7 +3098,7 @@ theorem SnapErasure.desanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {
           refine ⟨.shrLoan δ t₁, .shrLoanKeep ht₁, ?_⟩
           simp only [Ty.sanitize, LftVar.sanitize_bind_free, hte]
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | resBorrow | resLoan | box | adt
-      | cons | bot | fnPtr | symbolic | ifThenElse => simp [Ty.sanitize] at hs
+      | cons | bot | fnPtr | symbolic | ifThenElse | variants => simp [Ty.sanitize] at hs
   | @shrLoanDrop F δ τ τ' hsub _ ih =>
       intro x hl hs
       cases x with
@@ -2538,7 +3110,7 @@ theorem SnapErasure.desanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {
           obtain ⟨t₁, ht₁, hte⟩ := ih hl.2 ht
           exact ⟨t₁, .shrLoanDrop hsub ht₁, hte⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | resBorrow | resLoan | box | adt
-      | cons | bot | fnPtr | symbolic | ifThenElse => simp [Ty.sanitize] at hs
+      | cons | bot | fnPtr | symbolic | ifThenElse | variants => simp [Ty.sanitize] at hs
   | @resBorrow F α β p p' f _ ih =>
       intro x hl hs
       cases x with
@@ -2552,7 +3124,7 @@ theorem SnapErasure.desanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {
           refine ⟨.resBorrow α p₁ β f₀, .resBorrow hp₁, ?_⟩
           simp only [Ty.sanitize, LftVar.sanitize_bind_free, hpe, hf]
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan | box | adt
-      | cons | bot | fnPtr | symbolic | ifThenElse => simp [Ty.sanitize] at hs
+      | cons | bot | fnPtr | symbolic | ifThenElse | variants => simp [Ty.sanitize] at hs
   | @resLoan F α β p c c' f f' _ _ ihc ihf =>
       intro x hl hs
       cases x with
@@ -2567,7 +3139,7 @@ theorem SnapErasure.desanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {
           refine ⟨.resLoan α p₀ c₁ β f₁, .resLoan hc₁ hf₁, ?_⟩
           simp only [Ty.sanitize, LftVar.sanitize_bind_free, hp, hce, hfe]
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | box | adt
-      | cons | bot | fnPtr | symbolic | ifThenElse => simp [Ty.sanitize] at hs
+      | cons | bot | fnPtr | symbolic | ifThenElse | variants => simp [Ty.sanitize] at hs
   | @box F τ τ' _ ih =>
       intro x hl hs
       cases x with
@@ -2576,7 +3148,7 @@ theorem SnapErasure.desanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {
           obtain ⟨t₁, ht₁, hte⟩ := ih (x := t) hl hs
           exact ⟨.box t₁, .box ht₁, by simp only [Ty.sanitize, hte]⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan
-      | adt | cons | bot | fnPtr | symbolic | ifThenElse => simp [Ty.sanitize] at hs
+      | adt | cons | bot | fnPtr | symbolic | ifThenElse | variants => simp [Ty.sanitize] at hs
   | @unfold F T T_d αs τs υs hd hone hex hlenα hlen _ ih =>
       intro x hl hs
       cases x with
@@ -2610,7 +3182,7 @@ theorem SnapErasure.desanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {
           simp only [List.getElem_map]
           exact (hP k (by simp only [List.length_map] at h₁; omega) (by simp only [List.length_map] at h₁; omega)).2
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan
-      | box | cons | bot | fnPtr | symbolic | ifThenElse => simp [Ty.sanitize] at hs
+      | box | cons | bot | fnPtr | symbolic | ifThenElse | variants => simp [Ty.sanitize] at hs
   | @cons F T n τs υs υs' hlen _ ih =>
       intro x hl hs
       cases x with
@@ -2634,7 +3206,7 @@ theorem SnapErasure.desanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {
           simp only [List.getElem_map]
           exact (hP k (by simpa using h₁) (by simp only [List.length_map] at h₁; omega)).2
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan
-      | box | adt | bot | fnPtr | symbolic | ifThenElse => simp [Ty.sanitize] at hs
+      | box | adt | bot | fnPtr | symbolic | ifThenElse | variants => simp [Ty.sanitize] at hs
   | @ifThenElse F s τ₀ τ₁ τ₀' τ₁' _ _ ih₀ ih₁ =>
       intro x hl hs
       cases x with
@@ -2646,7 +3218,76 @@ theorem SnapErasure.desanitize {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx} {
           exact ⟨.ifThenElse s₀ u₀ u₁, .ifThenElse hu₀ hu₁,
             by simp only [Ty.sanitize, he₀, he₁]⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan
-      | box | adt | cons | bot | fnPtr | symbolic => simp [Ty.sanitize] at hs
+      | box | adt | cons | bot | fnPtr | symbolic | variants => simp [Ty.sanitize] at hs
+  | @variants F T τs V V' hV hnone hlen _ ih =>
+      intro x hl hs
+      cases x with
+      | variants T₀ τs₀ V₀ =>
+          rw [Ty.sanitize_variants] at hs
+          injection hs with hT hτ hV₀
+          subst hT hτ hV₀
+          simp only [Ty.LCv, Variants.LCv_iff] at hl
+          have hget : ∀ n υs₀, Variants.lookup V₀ n = some υs₀ →
+              ∃ υs', Variants.lookup V' n = some υs' ∧
+                Variants.lookup (V₀.map (Option.map (List.map (Ty.sanitize [])))) n =
+                  some (υs₀.map (Ty.sanitize [])) := by
+            intro n υs₀ h₀
+            have h₁ : Variants.lookup (V₀.map (Option.map (List.map (Ty.sanitize [])))) n =
+                some (υs₀.map (Ty.sanitize [])) := by
+              rw [Variants.lookup_map_optMap, h₀]
+              rfl
+            obtain ⟨υs', h'⟩ := Option.ne_none_iff_exists'.mp
+              (show Variants.lookup V' n ≠ none from fun e => by simp [(hnone n).mpr e] at h₁)
+            exact ⟨υs', h', h₁⟩
+          obtain ⟨W, hW, hnoneW, hPW⟩ := exists_variants (V := V₀)
+            (P := fun n k y => ∀ υs₀ υs', Variants.lookup V₀ n = some υs₀ →
+              Variants.lookup V' n = some υs' → ∀ (hk : k < υs₀.length) (hk' : k < υs'.length),
+                SnapErasure D Γ F υs₀[k] y ∧ y.sanitize [] = υs'[k])
+            (fun n υs₀ h₀ k hk => by
+              obtain ⟨υs', h', h₁⟩ := hget n υs₀ h₀
+              have hl' := hlen n _ υs' h₁ h'
+              rw [List.length_map] at hl'
+              obtain ⟨y, hy, hys⟩ := ih n _ υs' h₁ h' k (by simpa using hk) (by omega)
+                (hl υs₀ (Variants.lookup_mem h₀) _ (List.getElem_mem hk))
+                (by simp only [List.getElem_map])
+              refine ⟨y, fun υs₁ υs₁' h₁' h₁'' _ _ => ?_⟩
+              obtain rfl := Option.some.inj (h₀.symm.trans h₁')
+              obtain rfl := Option.some.inj (h'.symm.trans h₁'')
+              exact ⟨hy, hys⟩)
+          refine ⟨.variants T₀ τs₀ W, .variants hW.symm hnoneW
+            (fun n υs₀ ws h₀ hw => (hPW n υs₀ ws h₀ hw).1.symm)
+            (fun n υs₀ ws h₀ hw k hk hkw => ?_), ?_⟩
+          · obtain ⟨υs', h', h₁⟩ := hget n υs₀ h₀
+            have := hlen n _ υs' h₁ h'
+            rw [List.length_map] at this
+            exact ((hPW n υs₀ ws h₀ hw).2 k hkw υs₀ υs' h₀ h' hk (by omega)).1
+          · rw [Ty.sanitize_variants]
+            congr 1
+            refine Variants.ext_lookup (by simp [hW, ← hV]) fun n => ?_
+            rw [Variants.lookup_map_optMap]
+            cases hw : Variants.lookup W n with
+            | none =>
+                have h₀ := (hnoneW n).mpr hw
+                have h₁ : Variants.lookup (V₀.map (Option.map (List.map (Ty.sanitize [])))) n =
+                    none := by
+                  rw [Variants.lookup_map_optMap, h₀]
+                  rfl
+                exact ((hnone n).mp h₁).symm
+            | some ws =>
+                obtain ⟨υs₀, h₀⟩ := Option.ne_none_iff_exists'.mp
+                  (show Variants.lookup V₀ n ≠ none from fun e => by simp [(hnoneW n).mp e] at hw)
+                obtain ⟨υs', h', h₁⟩ := hget n υs₀ h₀
+                rw [h']
+                have hl₀ := (hPW n υs₀ ws h₀ hw).1
+                have hl' := hlen n _ υs' h₁ h'
+                rw [List.length_map] at hl'
+                simp only [Option.map_some, Option.some.injEq]
+                refine List.ext_getElem (by simp; omega) fun k hk hk' => ?_
+                simp only [List.getElem_map]
+                exact ((hPW n υs₀ ws h₀ hw).2 k (by simpa using hk) υs₀ υs' h₀ h' (by
+                  simp at hk; omega) hk').2
+      | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | box
+      | adt | cons | bot | fnPtr | symbolic | ifThenElse => simp [Ty.sanitize] at hs
 
 theorem Subtype.erasure_pullback {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {A : LftSet} {x y : Ty} (h : Subtype D Δ Γ A x y)
@@ -2736,6 +3377,17 @@ theorem SnapErasure.allValidLifetimes {D : DeclCtx} {Γ : LftCtx}
       intro Γ' hv
       rw [Ty.ValidLifetimes_ifThenElse] at hv ⊢
       exact ⟨ih₀ Γ' hv.1, ih₁ Γ' hv.2⟩
+  | @variants F T τs V V' hV hnone hlen _ ih =>
+      intro Γ' hv
+      rw [Ty.ValidLifetimes_variants] at hv ⊢
+      intro υs' hυs' υ' hυ'
+      obtain ⟨n, hn'⟩ := Variants.exists_lookup_of_mem hυs'
+      obtain ⟨υs, hn⟩ := Option.ne_none_iff_exists'.mp
+        (fun e => by simp [(hnone n).mp e] at hn')
+      obtain ⟨k, hk', rfl⟩ := List.getElem_of_mem hυ'
+      have hl := hlen n υs υs' hn hn'
+      exact ih n υs υs' hn hn' k (by omega) hk' Γ'
+        (hv υs (Variants.lookup_mem hn) _ (List.getElem_mem _))
 
 /-! ### The common form of L and GL, and its two readings -/
 

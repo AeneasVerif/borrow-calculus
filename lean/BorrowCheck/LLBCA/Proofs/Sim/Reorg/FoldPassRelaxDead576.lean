@@ -152,6 +152,10 @@ theorem Value.pinChildAt_cases_m576F {v c : Value} {e : PathElem} (h : v.pinChil
         simp only [Value.LoanSpineAlong]
         exact ⟨fun ⟨c', hc', hP⟩ => by rw [h] at hc'; cases hc'; exact hP, fun hP => ⟨c, h, hP⟩⟩
     | false => exact .inl ⟨T, n, hd, τs, vs, ηs, ζ, φ, i, rfl, rfl, h⟩
+  next T n τs vs V i =>
+    refine .inr (.inr fun P => ?_)
+    simp only [Value.LoanSpineAlong]
+    exact ⟨fun ⟨c', hc', hP⟩ => by rw [h] at hc'; cases hc'; exact hP, fun hP => ⟨c, h, hP⟩⟩
   next =>
     simp only [Option.some.injEq] at h
     subst h
@@ -249,7 +253,7 @@ theorem Env.ffChainShapeLR_m576F {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellForm
     Env.ExitChainShapeLR_m527B D root π := by
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hns : ¬ root.LoanSpineAlong false π.projs := fun hl =>
-    hnv ⟨x, root, hget, Value.LoanSpineAlong.visible_m471B _ hl⟩
+    hnv ⟨x, root, hget, Value.LoanSpineAlong.visible_m471B _ hl (hwf.bindingsWf _ hmem).variantsGuarded_m638⟩
   obtain ⟨Q, k, R, T, n, hd, τs, vs, ηs, ζ, φ, c, hP, hQ, hrK, hk, -⟩ :=
     Value.PinAlong.outermostFold_m576F hpa hna hns
   have hpaQ : root.PinAlong Q := Value.PinAlong.prefix_of_append Q (hP ▸ hpa)
@@ -265,7 +269,7 @@ theorem Env.ffChainShapeLR_m576F {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellForm
       have hrc : Read (Value.adt T n false (some (αs, θ)) τs vs ηs ζ φ) [.field k] c :=
         Read.cons_iff.mpr ⟨c, hk, .base rfl rfl⟩
       refine ⟨Q, R, k, T, n, αs, θ, τs, vs, ηs, ζ, φ, c, T_d, hlen ▸ hkv, hP, hrK,
-        Value.LoanSpineAlong.visible_m471B _ hQ, hk, hT, ?_⟩
+        Value.LoanSpineAlong.visible_m471B _ hQ (hwf.bindingsWf _ hmem).variantsGuarded_m638, hk, hT, ?_⟩
       exact Env.ffChainLR_m576F hwf hhw hmem R.length R (Q ++ [.field k]) c le_rfl
         (by simpa [hP] using hpa) (hrK.append hrc)
         (Value.NoActOn_m576F.append (Q := Q ++ [.field k]) (by simpa [hP] using hna)

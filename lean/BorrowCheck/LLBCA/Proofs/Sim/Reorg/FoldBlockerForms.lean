@@ -96,6 +96,8 @@ theorem fieldGood_peelGoodSub {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx}
         fun x hx => h.2 ?_⟩)
       rw [hαs]
       exact BC.TypeDecl.fieldTypes_lifetimes_subset hτf hx
+  variants := fun _ _ _ _ υ h hW hm => ⟨h.1.variants hD hW hm, fun x hx => h.2
+    (BC.Ty.mem_lifetimes_variants.mpr ⟨_, hW, υ, hm, hx⟩)⟩
 
 open PinnedFormSteps in
 /-- **The live mirror with the `…-Right` rules peeled** (FoldHide #8 R-IMG-HDR; round 30: the
@@ -131,7 +133,7 @@ theorem form_of_mirror_live_peel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftC
   rcases structPath_peelG hG Q hst hwσ hTF hgU with
     ⟨Α', V, hV, hgV⟩ | ⟨Q₁, Q₂, σ₁, rfl, hσ₁, Α₀, i₀, hf⟩ | ⟨-, -, -, -, -, -, -, -, -, hR⟩
   · rcases headInvG hG (σ := .mutBorrow (BC.LftVar.ofOpt (some a)) P₀ C₀) trivial V hV hgV with
-      ⟨Α₀, i₀, hf⟩ | ⟨Α'', V', hV', hgV', hV'h | ⟨T, αs, τs, rfl⟩⟩
+      ⟨Α₀, i₀, hf⟩ | ⟨Α'', V', hV', hgV', hV'h | ⟨T, αs, τs, rfl⟩ | ⟨T, τs, W, rfl⟩⟩
     · exact .inl (hkill .nil hwm hf)
     · rcases mirror_node_live hD hwm (τ := V') (Q := []) .nil
           (fun β P C he hβ => (he ▸ hgV'.1).dead hD hX hβ) hV' with
@@ -141,6 +143,11 @@ theorem form_of_mirror_live_peel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftC
       · obtain ⟨rfl, rfl⟩ := List.append_eq_nil_iff.mp hQ.symm
         cases hst₁
         exact absurd hV'h hn₁
+    · exact absurd hV' (by
+        intro h
+        cases h with
+        | refl h0 => cases h0
+        | _ => simp_all)
     · exact absurd hV' (by
         intro h
         cases h with
@@ -198,12 +205,12 @@ theorem form_of_bcForgettable_kill {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     ((Env.anchorClosed_of_mem hm).read hrn) hnv hr
   exact (Forgettable.mutBorrow_inv hmb).1
 
-/-- A trans-free subtyping from a mutable-borrow type to a structurally headed or ADT type ends at a
-    mutable-borrow type. -/
+/-- A trans-free subtyping from a mutable-borrow type to a structurally headed, ADT or
+    set-of-variants type ends at a mutable-borrow type. -/
 theorem subtypeTF_mutBorrow_target {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {α : Option BC.LftVar} {P C V : BC.Ty}
     (h : BC.SubtypeTF D Δ Γ Α (.mutBorrow α P C) V)
-    (hV : V.StructHead ∨ ∃ T αs τs, V = .adt T αs τs) :
+    (hV : V.StructHead ∨ (∃ T αs τs, V = .adt T αs τs) ∨ ∃ T τs W, V = .variants T τs W) :
     ∃ β P' C', V = .mutBorrow β P' C' := by
   cases h with
   | refl h0 => exact ⟨_, _, _, h0.symm⟩
@@ -326,7 +333,7 @@ theorem form_live_chainN {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
           rcases pathNode_cases hc' hns hps hfs hev with ⟨γ, rfl, rfl⟩ | ⟨vis, ℓ', α, rfl, rfl⟩ |
               ⟨ℓ', α₀', α, τ_p₁, vis, β₀, β, τ_f, τs, rfl, rfl⟩ | ⟨s, bb, τ_i_0, τ, rfl, rfl⟩ |
               ⟨a', τ_p₁, τ_c₁, β, τ_f, rfl, rfl⟩ | ⟨α, τ'_p, β, τ_f, rfl, rfl⟩ |
-              ⟨T', m, hdr, τs, vs, ηs, ζ, φ, k, rfl, rfl, hk⟩
+              ⟨T', m, hdr, τs, vs, ηs, ζ, φ, k, rfl, rfl, hk⟩ | ⟨T', m, τs, vs, W, k, rfl, rfl, hk⟩
           · simp only [Value.toBC] at hinv
             rcases hinv.1 _ _ rfl with ht | ⟨hkf, -⟩
             · obtain ⟨Α₂, U₂, hU₂, hgU₂⟩ := tie_stepG hrefl ht
@@ -405,14 +412,14 @@ theorem form_live_chainN {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
             · exact hres fun T_d' hd' => (hd.unique hd') ▸ hex
             obtain rfl := hηe hex
             simp only [List.map_nil, BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] at hτf
-            rcases hinv.2.2.2.2.2 _ _ _ hσ with hGσ | ⟨hkf, -⟩ | ⟨V', Α₃, hσV, hgV', hV'⟩
+            rcases hinv.2.2.2.2.2.1 _ _ _ hσ with hGσ | ⟨hkf, -⟩ | ⟨V', Α₃, hσV, hgV', hV'⟩
             · rw [hσ] at hGσ
               rcases FieldGood.adt hD hGσ.1 with hFσ | hfg
               · exact hkn ⟨_, _, by rw [hσ]; exact hFσ⟩
               · exact hrec htie₁ ⟨hfg T_d m k τf αs rfl hd hex hτf, fun x hx => hGσ.2
                   (BC.TypeDecl.fieldTypes_lifetimes_subset hτf hx)⟩
             · exact hkn hkf
-            · rcases hV' with ⟨αsV, τs', rfl⟩ | ⟨n', τs', υs, rfl⟩
+            · rcases hV' with ⟨αsV, τs', rfl⟩ | ⟨n', τs', υs, rfl⟩ | ⟨τs', W, rfl⟩
               · rcases FieldGood.adt hD hgV'.1 with hFV | hfg
                 · exact hkn ⟨Α₃, false, .subtype hσV.toSubtype
                     (hFV.mono_alpha (Finset.empty_subset _))⟩
@@ -437,6 +444,52 @@ theorem form_live_chainN {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
               · rw [hσ] at hσV
                 obtain ⟨Α₄, U₂, hU₂, hmem⟩ := fold_adtStruct_tie hwf hm hrn hζ hk hσ hσV
                 exact hrec hU₂ (hG.cons _ _ _ _ _ hgV' hmem)
+              · rw [hσ] at hσV
+                obtain ⟨Α₄, U₂, υs', hU₂, hW, hmem⟩ := fold_adtVariants_tie hwf hm hrn hζ hk hσ hσV
+                exact hrec hU₂ (hG.variants _ _ _ _ _ hgV' hW hmem)
+          · /- a set of variants: the field of its actual constructor `m` (at the position `m` of
+               the list of variants of its BC view, `m < |W|` by well-formedness) is tied to a
+               field type of a `FieldGood` type, or the BC view is forgettable (the kill-step) -/
+            have hmW : m < W.length := hwn.variants_lt_length_ksb
+            have hσv : (Value.variants T' m τs vs W).toBC =
+                .variants T' τs (W.set m (some (vs.map Value.toBC))) := by
+              simp only [Value.toBC]
+            have hlk : BC.Variants.lookup (W.set m (some (vs.map Value.toBC))) m =
+                some (vs.map Value.toBC) := BC.Variants.lookup_set_self hmW
+            obtain ⟨hkv, rfl⟩ := List.getElem?_eq_some_iff.mp hk
+            have hkm : k < (vs.map Value.toBC).length := by simpa using hkv
+            have hmemk : vs[k].toBC ∈ vs.map Value.toBC :=
+              List.mem_map_of_mem (List.getElem_mem hkv)
+            rcases hinv.2.2.2.2.2.2 _ _ _ hσv with hGσ | ⟨hkf, -⟩ | ⟨V', Α₃, hσV, hgV', hV'⟩
+            · rw [hσv] at hGσ
+              exact hrec hrefl (hG.variants _ _ _ _ _ hGσ (BC.Variants.lookup_mem hlk) hmemk)
+            · exact hkn hkf
+            · have hσV' := hσV
+              rw [hσv] at hσV'
+              rcases hV' with ⟨τs', W', rfl⟩ | ⟨αs', τs', rfl⟩ | ⟨n', τs', υs', rfl⟩
+              · obtain ⟨υs', hk', hl', hf⟩ := variants_tie_variants hσV' hlk hkm
+                have h := hf.toSubtype
+                simp only [List.getElem_map] at h
+                exact hrec h (hG.variants _ _ _ _ _ hgV' (BC.Variants.lookup_mem hl')
+                  (List.getElem_mem hk'))
+              · rcases FieldGood.adt hD hgV'.1 with hFV | hfg
+                · exact hkn ⟨Α₃, false, .subtype hσV.toSubtype
+                    (hFV.mono_alpha (Finset.empty_subset _))⟩
+                · obtain ⟨αs₁, T_d, hk', rfl, hd, hex, hf⟩ := variants_tie_adt hσV' hlk hkm
+                  have h := hf.toSubtype
+                  simp only [List.getElem_map] at h
+                  have hτf := List.getElem?_eq_getElem hk'
+                  exact hrec h ⟨hfg T_d m k _ αs₁ rfl hd hex hτf, fun x hx => hgV'.2
+                    (BC.TypeDecl.fieldTypes_lifetimes_subset hτf hx)⟩
+              · have hm0 : ∀ T_d, D.HasTypeDecl T' T_d → T_d.constructors.length = 1 → m = 0 :=
+                  fun T_d hd hone => by
+                    obtain ⟨-, ⟨T_d', hd', hmc, -⟩, -⟩ := hwn
+                    obtain rfl := hd.unique hd'
+                    omega
+                obtain ⟨hk', hf⟩ := variants_tie_cons hσV' hlk hkm hm0
+                have h := hf.toSubtype
+                simp only [List.getElem_map] at h
+                exact hrec h (hG.cons _ _ _ _ _ hgV' (List.getElem_mem hk'))
       · rw [hQ] at hstn
         obtain ⟨σ₂, hσ₂, hσ₂'⟩ := BC.Ty.StructAt.split_arlShapes hstn
         cases hσ₂.det hσ₁
@@ -486,6 +539,12 @@ theorem Value.noVisibleChild_fbf {x c : Value} {e : PathElem} (hc : x.childAt e 
           | field i => simp [Value.childAt, Value.visibleChildAt] at hc hv; simp_all
           | _ => simp [Value.childAt] at hc
       | false => cases e' with | _ => simp [Value.visibleChildAt]
+  | variants T n τs vs V =>
+      by_cases hn : n < V.length
+      · cases e with
+        | field i => simp [Value.childAt, Value.visibleChildAt, hn] at hc hv; simp_all
+        | _ => simp [Value.childAt] at hc
+      · cases e' with | _ => simp [Value.visibleChildAt, hn]
   | ifThenElse s b v τ_i_0 τ =>
       cases e with
       | ifThenElse => simp [Value.visibleChildAt] at hv

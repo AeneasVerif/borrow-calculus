@@ -89,6 +89,10 @@ theorem read_write_exists {v r : Value} {P : PathElems}
       intro nv
       obtain ⟨out', hw⟩ := ih nv
       exact ⟨_, .fieldAdt hv hlookup hp rfl hw⟩
+  | fieldVariants hv hlookup hp _ ih =>
+      intro nv
+      obtain ⟨out', hw⟩ := ih nv
+      exact ⟨_, .fieldVariants hv hlookup hp rfl hw⟩
 
 theorem EnvWrite.read_written
     {Ω Ω' : Env} {π : Path} {v : Value}
@@ -161,6 +165,12 @@ inductive WriteRead : Value → PathElems → Value → Prop where
       v = .adt T n cons αs τs vs ηs ζ φ → vs[i]? = some v_i →
       Pi = .field i :: Q →
       WriteRead v_i Q out → WriteRead v Pi out
+  | fieldVariants : ∀ {v v_i out : Value} {T : String} {n : Nat}
+      {τs : List BC.Ty} {vs : List Value} {V : List (Option (List BC.Ty))}
+      {i : Nat} {Pi Q : PathElems},
+      v = .variants T n τs vs V → vs[i]? = some v_i →
+      Pi = .field i :: Q →
+      WriteRead v_i Q out → WriteRead v Pi out
 
 theorem WriteRead.toRead {v out : Value} {Pi : PathElems}
     (hread : WriteRead v Pi out) : Read v Pi out := by
@@ -182,6 +192,8 @@ theorem WriteRead.toRead {v out : Value} {Pi : PathElems}
       exact .fieldTuple hv hlookup hPi ih
   | fieldAdt hv hlookup hPi hinner ih =>
       exact .fieldAdt hv hlookup hPi ih
+  | fieldVariants hv hlookup hPi hinner ih =>
+      exact .fieldVariants hv hlookup hPi ih
 
 theorem WriteRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
     (hread : WriteRead v₀ (P₀ ++ P₁) v₂) :
@@ -266,6 +278,12 @@ theorem WriteRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
           subst hrest
           obtain ⟨v₁, hleft, hright⟩ := ih hinner
           exact ⟨v₁, .fieldAdt hv hlookup rfl hleft, hright⟩
+      | fieldVariants hv hlookup hP hinner =>
+          injection hP with he hrest
+          subst he
+          subst hrest
+          obtain ⟨v₁, hleft, hright⟩ := ih hinner
+          exact ⟨v₁, .fieldVariants hv hlookup rfl hleft, hright⟩
 
 /-- The root a `mut`/`noShrDeref` place evaluation ends up in: either the
     starting value itself, or — after `PlaceProj-CyclicMutableLoan` jumped to the
@@ -441,6 +459,16 @@ private theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
           simp [List.append_assoc],
           .fieldAdt hv hlookup rfl hread⟩
       · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
+  | @fieldVariants π π' v v_i v' T n? τs vs V i P Q k
+      hv hlookup hP _ ih =>
+      intro hk
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · exact ⟨_, _, .field i :: Pi, Or.inl ⟨rfl, rfl⟩, by
+          rw [hπ]
+          simp [List.append_assoc],
+          .fieldVariants hv hlookup rfl hread⟩
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
 
 /-- A restricted writable evaluation from a locally cycle-closed root retains
     the established WriteRead-or-cycle interface. Local closure is essential:
@@ -577,6 +605,14 @@ theorem placeEval_writeRead_or_cycle {Γ : LftCtx} {Ω : Env} {π π' : Path}
       · exact Or.inl ⟨.field i :: Pi, by
           rw [hπ]; simp [List.append_assoc],
           .fieldAdt hv hlookup rfl hread⟩
+      · exact Or.inr hcyc
+  | @fieldVariants π π' v v_i v' T n? τs vs V i P Q k hv hlookup hP _ ih =>
+      intro hk
+      have hc : _ := hv ▸ hclosed
+      rcases ih (hc.child (e := .field i) trivial hlookup) hk with ⟨Pi, hπ, hread⟩ | hcyc
+      · exact Or.inl ⟨.field i :: Pi, by
+          rw [hπ]; simp [List.append_assoc],
+          .fieldVariants hv hlookup rfl hread⟩
       · exact Or.inr hcyc
 
 private theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
@@ -730,6 +766,16 @@ private theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
       rcases hsrc with ⟨rfl, rfl⟩ | henv
       · refine ⟨_, _, PathElem.field i :: Pi, Or.inl ⟨rfl, rfl⟩, ?_,
           .fieldAdt hv hlookup rfl hread⟩
+        rw [hπ]
+        simp [List.append_assoc]
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
+  | @fieldVariants π π' v v_i v' T n? τs vs V i P Q k
+      hv hlookup hP _ ih =>
+      intro hk
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · refine ⟨_, _, PathElem.field i :: Pi, Or.inl ⟨rfl, rfl⟩, ?_,
+          .fieldVariants hv hlookup rfl hread⟩
         rw [hπ]
         simp [List.append_assoc]
       · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩

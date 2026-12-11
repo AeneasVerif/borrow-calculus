@@ -248,7 +248,7 @@ def Value.openNodesP_m79C : Value → Nat
   | .shrLoan _ _ _ v | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .box v
   | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) =>
       v.openNodesP_m79C + 1
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.openNodesP_m79C vs + 1
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => Values.openNodesP_m79C vs + 1
   | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan .. | .shrBorrow ..
   | .deadShrBorrow _ _ _ none | .resBorrow .. | .cyclicResBorrow .. | .bot none _
   | .fnPtr .. => 1
@@ -280,7 +280,7 @@ theorem Value.openNodesP_pos_m79C {v : Value} (h : ¬ v.IsWrapP_m79C) :
     0 < v.openNodesP_m79C := by
   cases v with
   | virtualMutLoan | activatedResLoan => exact absurd trivial h
-  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
   | resLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
       simp [Value.openNodesP_m79C]
@@ -355,6 +355,18 @@ theorem Write.openNodesP_add_m79C {w w' nv : Value} {P : PathElems} (hw : Write 
       simp only [Value.openNodesP_m79C]
       omega
   | @fieldAdt v₀ v_n out₀ υ_f υ' T n cons αs? τs υs ηs ζ φ f projs Pi hv hf hP hout _ ih =>
+      intro old hr hnw hb
+      subst hv hP hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      have ht := hnw.tail hc
+      simp only [Value.childAt] at hc
+      rw [hf] at hc
+      cases hc
+      have := ih hrc ht (fun h => hb (List.mem_cons_of_mem _ h))
+      have hs := Values.openNodesP_set_m79C (x := υ') hf
+      simp only [Value.openNodesP_m79C]
+      omega
+  | @fieldVariants v₀ v_n out₀ υ_f υ' T n τs υs V f projs Pi hv hf hP hout _ ih =>
       intro old hr hnw hb
       subst hv hP hout
       obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr

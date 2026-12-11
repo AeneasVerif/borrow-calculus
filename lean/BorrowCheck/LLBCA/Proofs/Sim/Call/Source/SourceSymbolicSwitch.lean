@@ -117,6 +117,16 @@ theorem instantiateValueWithSymbolicIds_expand {D : BC.DeclCtx} {Δ : BC.TyVarCt
       (∀ a ∈ Δ.names, s ∉ ((σ.applyTy a).substSymbolicIds ν).symbolicIds) →
       (vs.map (BC.Ty.expandFn s b)).map (instantiateValueWithSymbolicIds ν σ) =
         (vs.map (instantiateValueWithSymbolicIds ν σ)).map (BC.Ty.expandFn s b))
+    (motive_3 := fun V => ∀ vs, some vs ∈ V → (∀ v ∈ vs, ∀ a ∈ v.allTypeVars, a ∈ Δ.names) →
+      ∀ σ : BC.RenSubst,
+      (∀ a ∈ Δ.names, s ∉ ((σ.applyTy a).substSymbolicIds ν).symbolicIds) →
+      (vs.map (BC.Ty.expandFn s b)).map (instantiateValueWithSymbolicIds ν σ) =
+        (vs.map (instantiateValueWithSymbolicIds ν σ)).map (BC.Ty.expandFn s b))
+    (motive_4 := fun vs? => ∀ vs, vs? = some vs →
+      (∀ v ∈ vs, ∀ a ∈ v.allTypeVars, a ∈ Δ.names) → ∀ σ : BC.RenSubst,
+      (∀ a ∈ Δ.names, s ∉ ((σ.applyTy a).substSymbolicIds ν).symbolicIds) →
+      (vs.map (BC.Ty.expandFn s b)).map (instantiateValueWithSymbolicIds ν σ) =
+        (vs.map (instantiateValueWithSymbolicIds ν σ)).map (BC.Ty.expandFn s b))
     (t := v)
   case lit | symbolic | bot =>
     intros
@@ -198,12 +208,36 @@ theorem instantiateValueWithSymbolicIds_expand {D : BC.DeclCtx} {Δ : BC.TyVarCt
             ihl hl σ havoid
     · simp only [BC.Ty.expandFn, instantiateValueWithSymbolicIds, hs, ↓reduceIte,
         ihl hl σ havoid, ihr hr σ havoid]
+  case variants =>
+    intro T τs V _ ihV hw σ havoid
+    have hinst : ∀ W, instantiateValueWithSymbolicIds ν σ (.variants T τs W) =
+        .variants T (τs.map (BC.Ty.subst σ))
+          (W.map (Option.map (List.map (instantiateValueWithSymbolicIds ν σ)))) := by
+      intro W
+      simp only [instantiateValueWithSymbolicIds, BC.Ty.variants.injEq, true_and]
+      congr 1
+      funext υs?
+      cases υs? <;> rfl
+    rw [BC.Ty.expandFn_variants, hinst, hinst, BC.Ty.expandFn_variants,
+      BC.Variants.map_optMap_map, BC.Variants.map_optMap_map]
+    congr 1
+    apply BC.Variants.map_optMap_congr
+    intro υs hυs
+    have h := ihV υs hυs
+      (fun w hw' a ha => hw a (BC.Ty.mem_allTypeVars_variants.mpr (.inr ⟨υs, hυs, w, hw', ha⟩)))
+      σ havoid
+    simp only [List.map_map] at h
+    exact h
   case nil => intros; rfl
   case cons =>
     intro v vs ih iht hw σ havoid
     have hv := hw v (List.mem_cons_self ..)
     have hvs := fun u hu => hw u (List.mem_cons_of_mem v hu)
     simp only [List.map_cons, ih hv σ havoid, iht hvs σ havoid]
+  case nil => exact BC.Variants.forall_nil
+  case cons => intro υs? V h₀ h; exact BC.Variants.forall_cons h₀ h
+  case none => exact BC.OptTys.forall_none
+  case some => intro υs h; exact BC.OptTys.forall_some h
 
 theorem instantiateEnvWithSymbolicIds_expand {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {ν : SymbolicId → SymbolicId} {σ : BC.RenSubst} {s : SymbolicId} (b : Bool)

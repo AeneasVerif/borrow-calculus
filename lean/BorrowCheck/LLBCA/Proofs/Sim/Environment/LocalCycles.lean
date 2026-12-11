@@ -122,7 +122,7 @@ theorem Value.ClosedCycles.root_not_target {v : Value} (h : v.ClosedCycles) :
   | cyclicResBorrow => exact h.cyclicResBorrow_elim
   | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resLoan
-  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | adt | bot
+  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | adt | variants | bot
   | fnPtr => trivial
 
 private theorem Value.ClosedCycles.retag {v w : Value} (h : v.ClosedCycles)
@@ -382,6 +382,18 @@ theorem Value.ClosedCycles.adt {T : String} {n : Nat} {cons : Bool}
       exact he ▸ h i hi
   | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
 
+theorem Value.ClosedCycles.variants {T : String} {n : Nat} {ts : List BC.Ty} {vs : List Value}
+    {V : List (Option (List BC.Ty))}
+    (h : ∀ i (hi : i < vs.length), vs[i].ClosedCycles) :
+    (Value.variants T n ts vs V).ClosedCycles := by
+  refine .of_children trivial ?_
+  intro e c hc
+  cases e with
+  | field i =>
+      obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hc
+      exact he ▸ h i hi
+  | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+
 private theorem Value.ClosedCycles.cyclicMutBorrow_congr {ℓ : LoanId}
     {α β : Option Lifetime} {p₀ p c₀ c p'₀ p' c'₀ c' : BC.Ty} {v : Value}
     (h : (Value.cyclicMutBorrow ℓ Α_c α p₀ p c₀ c v).ClosedCycles) :
@@ -428,13 +440,14 @@ theorem Read.no_cycle_of_safe {v w : Value} {P : PathElems}
   | var hv hp hi ih | derefBox hv hp hi ih | derefMutBorrow hv hp hi ih | pinnedMutBorrow hv hp hi ih
   | virtualMutLoan hv hp hi ih | fakeMutLoan hv hp hi ih | resLoan hv hp hi ih
   | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih
-  | shrLoan hv hp hi ih | bot hv hp hi ih | deadMutBorrow hv hp hi ih | deadShrBorrow hv hp hi ih | ifThenElse hv hp hi ih =>
+  | shrLoan hv hp hi ih | bot hv hp hi ih | deadMutBorrow hv hp hi ih | deadShrBorrow hv hp hi ih
+  | ifThenElse hv hp hi ih =>
       subst hv; subst hp
       simpa using ih (hsafe.2 _ rfl)
   | cyclicMutBorrow hv hp hi ih | cyclicResLoan hv hp hi ih =>
       subst hv; subst hp
       exact hsafe.1.elim
-  | fieldTuple hv hg hp hi ih | fieldAdt hv hg hp hi ih =>
+  | fieldTuple hv hg hp hi ih | fieldAdt hv hg hp hi ih | fieldVariants hv hg hp hi ih =>
       subst hv; subst hp
       simpa using ih (hsafe.2 _ hg)
 
@@ -529,7 +542,7 @@ theorem PlaceEval.local_cycles {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
       · trivial
       · rfl
       · exact ih (hclosed.child (e := .bot) trivial rfl) hk
-  | fieldTuple hv hg hP hi ih | fieldAdt hv hg hP hi ih =>
+  | fieldTuple hv hg hP hi ih | fieldAdt hv hg hP hi ih | fieldVariants hv hg hP hi ih =>
       subst hv
       apply lift_local_path (e := .field _)
       · trivial
@@ -615,6 +628,18 @@ theorem Value.ClosedCycles.write {w nv out : Value} {P : PathElems}
       have hc : (Value.adt T n cons αs ts vs ηs ζ φ).childAt (.field i) = some inner := hg
       have hi := ih (h.child trivial hc) hn (hsafe.2 _ hc)
       apply Value.ClosedCycles.adt
+      intro j hj
+      simp only [List.length_set] at hj
+      by_cases he : j = i
+      · subst j
+        simpa only [List.getElem_set_self] using hi
+      · simp only [List.getElem_set, if_neg (Ne.symm he)]
+        exact h.child (e := .field j) trivial (List.getElem?_eq_getElem hj)
+  | @fieldVariants w nv out inner inner' T n ts vs V i P Q hv hg hp ho hw ih =>
+      subst_vars
+      have hc : (Value.variants T n ts vs V).childAt (.field i) = some inner := hg
+      have hi := ih (h.child trivial hc) hn (hsafe.2 _ hc)
+      apply Value.ClosedCycles.variants
       intro j hj
       simp only [List.length_set] at hj
       by_cases he : j = i
@@ -809,6 +834,36 @@ theorem Subtype.closedCycles {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
   case adt =>
     intro Α Λ source target T n cons cons' αs αs' ts ts' vs vs' ηs ζ ζ' φ φ'
       hv hv' hshape hshape' hlenT hc ht hη hφ hζ hex hlen hs hf ih h
+    subst source; subst target
+    apply Value.ClosedCycles.adt
+    intro i hi
+    exact ih i (by omega)
+      (h.child (e := .field i) trivial (List.getElem?_eq_getElem (by omega)))
+  case variants =>
+    intro Α Λ source target T T_d n τs τs' vs vs' V V' σ hv hv' hT hlenτ harity hτs hVV hV'
+      hnone hincl hlenμ hμ hσ hlnew hcnew hlen hs ih h
+    subst source; subst target
+    apply Value.ClosedCycles.variants
+    intro i hi
+    exact ih i (by omega)
+      (h.child (e := .field i) trivial (List.getElem?_eq_getElem (by omega)))
+  case consVariants =>
+    intro Α Λ source target T T_d n τs vs vs' V hv hv' hT hn hV hnone hlen hs ih h
+    subst source; subst target
+    apply Value.ClosedCycles.variants
+    intro i hi
+    exact ih i (by omega)
+      (h.child (e := .field i) trivial (List.getElem?_eq_getElem (by omega)))
+  case variantsCons =>
+    intro Α Λ source target T T_d n τs vs vs' V hv hv' hT hn hV hlen hs ih h
+    subst source; subst target
+    apply Value.ClosedCycles.adt
+    intro i hi
+    exact ih i (by omega)
+      (h.child (e := .field i) trivial (List.getElem?_eq_getElem (by omega)))
+  case variantsAdt =>
+    intro Α Λ source target T T_d n τs τs' αs' σ vs vs' V hv hv' hlenτ hcompat hlen hs hT hα hn hex hσ
+      htyped ih h
     subst source; subst target
     apply Value.ClosedCycles.adt
     intro i hi

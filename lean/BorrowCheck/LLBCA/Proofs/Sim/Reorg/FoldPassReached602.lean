@@ -99,6 +99,7 @@ theorem comp_m602A {Α Α' Β : LftSet} {σ τ u t u' t' : Ty} {Ps Pt Ps' Pt' : 
   | shrLoanR _ ih => exact .shrLoanR (ih h')
   | resBorrowR _ hwτ ih => exact .resBorrowR (ih h') hwτ
   | resBorrowL hd _ ih => exact .resBorrowL hd (ih h')
+  | variants hw hs hl hl' hk hk' hreb _ ih => exact .variants hw hs hl hl' hk hk' hreb (ih h')
 
 end CongrP_m595A
 
@@ -118,10 +119,12 @@ def AdtHopData_m602A (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T : String) (T
 
 /-- Proof-only (round m602A): **where the target peel at an ADT source stops**: a node judgement or
     a reserved step (`BC.SubtypeTF.CongrStop_m600A`), a constructor target (Subtype-Adt-Struct), or
-    a struct's unfold / refold comparison (Subtype-Adt-Struct-Adt). -/
+    a struct's unfold / refold comparison (Subtype-Adt-Struct-Adt). Merge m639: a set-of-variants
+    target (a structure below a set of variants) is a stop, like a constructor target. -/
 def AdtPeelStop_m602A (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : LftSet) (u t : Ty) : Prop :=
   SubtypeTF.CongrStop_m600A D Δ Γ Α u t ∨
-  (∃ (T : String) (n : Nat) (τs υs : List Ty), t = .cons T n τs υs) ∨
+  ((∃ (T : String) (n : Nat) (τs υs : List Ty), t = .cons T n τs υs) ∨
+    (∃ (T : String) (τs' : List Ty) (V' : List (Option (List Ty))), t = .variants T τs' V')) ∨
   (∃ (T : String) (αs' : List (Option Lifetime)) (τs' : List Ty) (T_d : TypeDecl),
     t = .adt T (αs'.map LftVar.ofOpt) τs' ∧ D.HasTypeDecl T T_d ∧ T_d.constructors.length = 1 ∧
     T_d.ctorExists 0 = [])
@@ -218,12 +221,15 @@ theorem SubtypeTF.adtPeel_m602A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
         by simpa only [LftVar.monadLift_eq_ofOpt] using hsub⟩))))))
   | @adtStruct _ _ _ _ T' T_d αs₀ τs₀ τs' υs τf _ _ h1 =>
       subst h1
-      exact .inr (stop (.inr (.inl ⟨T', 0, τs', υs, rfl⟩)))
+      exact .inr (stop (.inr (.inl (.inl ⟨T', 0, τs', υs, rfl⟩))))
   | @adtStructAdt _ _ _ _ T' T_d αs₀ αs' τs₀ τs' _ h0 h1 hT hc1 hc0 =>
       simp only [Ty.adt.injEq] at h0
       obtain ⟨rfl, -, -⟩ := h0
       subst h1
       exact .inr (stop (.inr (.inr ⟨T, αs', τs', T_d, rfl, hT, hc1, hc0⟩)))
+  | @adtVariants _ _ _ _ T' T_d αs₀ τs₀ τs' υs' V' _ h1 =>
+      subst h1
+      exact .inr (stop (.inr (.inl (.inr ⟨T', τs', V', rfl⟩))))
   | _ => simp only [reduceCtorEq] at *
 
 /-- Proof-only (round m602A): **where the congruent descent to a multi-hop location stops** (by
@@ -261,7 +267,7 @@ def CongrLsStop_m602A (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
     the hop's argument must be covariant and not a `Call` parameter, and the descent continues in
     the argument at `∅`. Result: a two-path multi-hop decomposition `BC.CongrLs_m595A`, or
     `BC.CongrLsStop_m602A`. -/
-theorem SubtypeTF.congrLsDesc_m602A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+theorem SubtypeTF.congrLsDesc_m602A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (hD : D.WellFormed) :
     ∀ {hs : Hops_m595A} {Α : LftSet} {σ τ : Ty} {P : PathElems} {u : Ty},
       Ty.AtLs_m595A σ P hs u → σ.WellFormed D Δ → SubtypeTF D Δ Γ Α σ τ →
       (∃ (Pt : PathElems) (hsT : Hops_m595A) (t : Ty) (Α' : LftSet),
@@ -272,7 +278,7 @@ theorem SubtypeTF.congrLsDesc_m602A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
       intro Α σ τ P u hat hwf h
       cases hat with
       | x hx =>
-          rcases SubtypeTF.congrPDesc_m600A (σ.size + 1) (τ.size + 1) (Nat.lt_succ_self _)
+          rcases SubtypeTF.congrPDesc_m600A hD (σ.size + 1) (τ.size + 1) (Nat.lt_succ_self _)
               (Nat.lt_succ_self _) hx hwf h with ⟨Pt, t, Β, hc⟩ | hstop
           · exact .inl ⟨Pt, [], t, Β, .x hc⟩
           · exact .inr hstop
@@ -284,7 +290,7 @@ theorem SubtypeTF.congrLsDesc_m602A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
           have hadt := hA.wellFormed hwf
           obtain ⟨-, hτwf, hcl⟩ := Ty.WellFormed.adt_iff.mp hadt
           obtain ⟨αs, rfl⟩ := listOfOpt_m585 hcl
-          rcases SubtypeTF.congrPDesc_m600A (σ.size + 1) (τ.size + 1) (Nat.lt_succ_self _)
+          rcases SubtypeTF.congrPDesc_m600A hD (σ.size + 1) (τ.size + 1) (Nat.lt_succ_self _)
               (Nat.lt_succ_self _) hA hwf h with
             ⟨Pt, t₁, Β, hc⟩ | ⟨P₁, P₂, Pt, u₁, t₁, Β, hP, hc, hat₁, hst⟩
           swap
@@ -597,7 +603,7 @@ theorem Env.descG_m602A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCtx} {Mv :
       obtain ⟨-, -, hσwf, hty⟩ := Value.comp_facts_m571A hs hc hwf
       have hwfc := Value.actStored_wellFormed hs hc hwf
       have hcwf : cX.toBC.WellFormed D Δ.toBC := (hwfc.weak hD).toBCWF
-      rcases BC.SubtypeTF.congrLsDesc_m602A (.x (hSX.read_toBC hrM)) hcwf
+      rcases BC.SubtypeTF.congrLsDesc_m602A hD (.x (hSX.read_toBC hrM)) hcwf
           (hty.toTransFree hD hcwf) with ⟨Pt, hsT, t, Β, hcg⟩ | hstop
       · by_cases hok : BC.MBAt_m602A X.compStep_m571A Pt t
         · obtain ⟨P₀, rX, τmp, τmc, rfl, rfl⟩ := hok
@@ -614,7 +620,7 @@ theorem Env.descG_m602A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCtx} {Mv :
       rcases ih hwfY with ⟨LY, hsY, uY, acc, hY⟩ | hY
       swap
       · exact .inr (.actDeeper hs hc hSY hrY hY)
-      rcases BC.SubtypeTF.congrLsDesc_m602A
+      rcases BC.SubtypeTF.congrLsDesc_m602A hD
           (BC.Ty.AtLs_m595A.prepend_m602A (hSY.read_toBC hrY) hY.top.2) hcwf
           (hty.toTransFree hD hcwf) with ⟨Pt, hsT, t, Β, hcg⟩ | hstop
       · by_cases hok : BC.MBAt_m602A X.compStep_m571A Pt t
@@ -771,7 +777,7 @@ theorem Env.JAboveLeftR_m596B.refine_m602A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ�
     have htwf₀ := htg.1 hD hfty
     refine .inl ⟨t, Α', hst, htg, hT', hB, hFv, hrb, hjV, fun hlev => Env.descG_m602A hD hlev hwfV,
       fun LV hsV uV acc hdesc =>
-        ⟨BC.SubtypeTF.congrLsDesc_m602A hdesc.top.2 (hwfV.weak hD).toBCWF hst, ?_⟩⟩
+        ⟨BC.SubtypeTF.congrLsDesc_m602A hD hdesc.top.2 (hwfV.weak hD).toBCWF hst, ?_⟩⟩
     intro Pt hsT tV Β hcg r PM CM hmwf hmv hmt hdl ⟨hacc, hM⟩
     obtain ⟨V', hch, hre⟩ := Env.reachedClassGB_m602A hD hdesc hcg htwf₀ hmwf hmt hacc
     have hrd : BC.LftDead (Env.hctx Γ₀ Ω) r := by
@@ -861,7 +867,7 @@ theorem Env.JAboveLeftF_m596B.refine_m602A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ�
   have htwf₀ := htg.1 hD hFwf
   refine ⟨T_d, hT, hk', .inl ⟨t, Α', hst, htg, hT', hB, hFv, hrb, hjV,
     fun hlev => Env.descG_m602A hD hlev hwfV, fun LV hsV uV acc hdesc =>
-      ⟨BC.SubtypeTF.congrLsDesc_m602A hdesc.top.2 (hwfV.weak hD).toBCWF hst, ?_⟩⟩⟩
+      ⟨BC.SubtypeTF.congrLsDesc_m602A hD hdesc.top.2 (hwfV.weak hD).toBCWF hst, ?_⟩⟩⟩
   intro Pt hsT tV Β hcg r PM CM hmwf hmv hmt hdl ⟨hacc, hM⟩
   obtain ⟨V', hch, hre⟩ := Env.reachedClassGB_m602A hD hdesc hcg htwf₀ hmwf hmt hacc
   have hrd : BC.LftDead (Env.hctx Γ₀ Ω) r := by

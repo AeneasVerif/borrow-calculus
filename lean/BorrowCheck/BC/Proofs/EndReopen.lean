@@ -94,6 +94,27 @@ theorem Ty.LayoutEquivalent.lifetimes_eq {D : DeclCtx} {v w : Ty}
         hopen _ _ βs (hnot _ fun x hx => Finset.mem_union_left _ (hτv x hx))
           (hnot _ fun x hx => Finset.mem_union_right _ (hτv' x hx)) (ih βs hβ.1)]
   | ifThenElse hv hw _ _ ih₀ ih₁ => subst hv hw; simp only [Ty.lifetimes, ih₀, ih₁]
+  | variants hv hw _ _ _ hnone hlenυ _ ih =>
+      subst hv hw
+      ext x
+      simp only [Ty.mem_lifetimes_variants]
+      constructor
+      · rintro ⟨υs, hm, υ, hυ, hx⟩
+        obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hm
+        obtain ⟨υs', hn'⟩ := Option.ne_none_iff_exists'.mp
+          (show Variants.lookup _ n ≠ none from fun e => by simp [(hnone n).mpr e] at hn)
+        obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+        have hl := hlenυ n υs υs' hn hn'
+        exact ⟨υs', Variants.lookup_mem hn', υs'[k], List.getElem_mem (by omega),
+          (ih n υs υs' hn hn' k hk (by omega)) ▸ hx⟩
+      · rintro ⟨υs', hm, υ, hυ, hx⟩
+        obtain ⟨n, hn'⟩ := Variants.exists_lookup_of_mem hm
+        obtain ⟨υs, hn⟩ := Option.ne_none_iff_exists'.mp
+          (show Variants.lookup _ n ≠ none from fun e => by simp [(hnone n).mp e] at hn')
+        obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+        have hl := hlenυ n υs υs' hn hn'
+        exact ⟨υs, Variants.lookup_mem hn, υs[k], List.getElem_mem (by omega),
+          (ih n υs υs' hn hn' k (by omega) hk).symm ▸ hx⟩
 
 /-- Ending the lifetimes of a layout-equivalent value may produce the same result:
     `End-Bottom` and `End-Cons` replace the layout annotations by any compatible ones,
@@ -116,7 +137,8 @@ theorem Ty.LayoutEquivalent.endLifetimes_left
       | lit he | var he | adt he | cons he | mutBorrowDead he | mutBorrowLive he
       | shrBorrowDead he | shrBorrowLive he | mutLoanDead he | mutLoanLive he
       | shrLoanDead he | shrLoanLive he | resBorrow he | resLoan he | box he
-      | bot he | symbolic he | ifThenElse he | fnPtr he => cases he
+      | bot he | symbolic he | ifThenElse he | fnPtr he
+      | variants he => cases he
   | mutBorrow hv hw hp hc ihp ihc =>
       subst hv; subst hw
       intro Γ u he
@@ -130,7 +152,8 @@ theorem Ty.LayoutEquivalent.endLifetimes_left
       | lit he | var he | tuple he | adt he | cons he
       | shrBorrowDead he | shrBorrowLive he | mutLoanDead he | mutLoanLive he
       | shrLoanDead he | shrLoanLive he | resBorrow he | resLoan he | box he
-      | bot he | symbolic he | ifThenElse he | fnPtr he => cases he
+      | bot he | symbolic he | ifThenElse he | fnPtr he
+      | variants he => cases he
   | shrBorrow hv hw h ih =>
       subst hv; subst hw
       intro Γ u he
@@ -144,7 +167,8 @@ theorem Ty.LayoutEquivalent.endLifetimes_left
       | lit he | var he | tuple he | adt he | cons he
       | mutBorrowDead he | mutBorrowLive he | mutLoanDead he | mutLoanLive he
       | shrLoanDead he | shrLoanLive he | resBorrow he | resLoan he | box he
-      | bot he | symbolic he | ifThenElse he | fnPtr he => cases he
+      | bot he | symbolic he | ifThenElse he | fnPtr he
+      | variants he => cases he
   | mutLoan hv hw h ih =>
       subst hv; subst hw
       intro Γ u he
@@ -158,7 +182,8 @@ theorem Ty.LayoutEquivalent.endLifetimes_left
       | lit he | var he | tuple he | adt he | cons he
       | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
       | shrLoanDead he | shrLoanLive he | resBorrow he | resLoan he | box he
-      | bot he | symbolic he | ifThenElse he | fnPtr he => cases he
+      | bot he | symbolic he | ifThenElse he | fnPtr he
+      | variants he => cases he
   | shrLoan hv hw h ih =>
       subst hv; subst hw
       intro Γ u he
@@ -172,7 +197,8 @@ theorem Ty.LayoutEquivalent.endLifetimes_left
       | lit he | var he | tuple he | adt he | cons he
       | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
       | mutLoanDead he | mutLoanLive he | resBorrow he | resLoan he | box he
-      | bot he | symbolic he | ifThenElse he | fnPtr he => cases he
+      | bot he | symbolic he | ifThenElse he | fnPtr he
+      | variants he => cases he
   | resBorrow hv hw hp hf ihp ihf =>
       subst hv; subst hw
       intro Γ u he
@@ -183,7 +209,8 @@ theorem Ty.LayoutEquivalent.endLifetimes_left
       | lit he | var he | tuple he | adt he | cons he
       | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
       | mutLoanDead he | mutLoanLive he | shrLoanDead he | shrLoanLive he
-      | resLoan he | box he | bot he | symbolic he | ifThenElse he | fnPtr he => cases he
+      | resLoan he | box he | bot he | symbolic he | ifThenElse he | fnPtr he
+      | variants he => cases he
   | resLoan hv hw hp hc hf ihp ihc ihf =>
       subst hv; subst hw
       intro Γ u he
@@ -194,7 +221,8 @@ theorem Ty.LayoutEquivalent.endLifetimes_left
       | lit he | var he | tuple he | adt he | cons he
       | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
       | mutLoanDead he | mutLoanLive he | shrLoanDead he | shrLoanLive he
-      | resBorrow he | box he | bot he | symbolic he | ifThenElse he | fnPtr he => cases he
+      | resBorrow he | box he | bot he | symbolic he | ifThenElse he | fnPtr he
+      | variants he => cases he
   | box hv hw h ih =>
       subst hv; subst hw
       intro Γ u he
@@ -205,7 +233,8 @@ theorem Ty.LayoutEquivalent.endLifetimes_left
       | lit he | var he | tuple he | adt he | cons he
       | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
       | mutLoanDead he | mutLoanLive he | shrLoanDead he | shrLoanLive he
-      | resBorrow he | resLoan he | bot he | symbolic he | ifThenElse he | fnPtr he => cases he
+      | resBorrow he | resLoan he | bot he | symbolic he | ifThenElse he | fnPtr he
+      | variants he => cases he
   | adt hv hw hd hlen hs ih =>
       subst hv; subst hw
       intro Γ u he
@@ -217,7 +246,8 @@ theorem Ty.LayoutEquivalent.endLifetimes_left
       | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
       | mutLoanDead he | mutLoanLive he | shrLoanDead he | shrLoanLive he
       | resBorrow he | resLoan he | box he | bot he | symbolic he | ifThenElse he
-      | fnPtr he => cases he
+      | fnPtr he
+      | variants he => cases he
   | cons hv hw hlent ht hlen hs ih =>
       subst hv; subst hw
       intro Γ u he
@@ -231,7 +261,8 @@ theorem Ty.LayoutEquivalent.endLifetimes_left
       | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
       | mutLoanDead he | mutLoanLive he | shrLoanDead he | shrLoanLive he
       | resBorrow he | resLoan he | box he | bot he | symbolic he | ifThenElse he
-      | fnPtr he => cases he
+      | fnPtr he
+      | variants he => cases he
   | bot hv hw hc =>
       subst hv; subst hw
       intro Γ u he
@@ -242,7 +273,8 @@ theorem Ty.LayoutEquivalent.endLifetimes_left
       | lit he | var he | tuple he | adt he | cons he
       | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
       | mutLoanDead he | mutLoanLive he | shrLoanDead he | shrLoanLive he
-      | resBorrow he | resLoan he | box he | symbolic he | ifThenElse he | fnPtr he => cases he
+      | resBorrow he | resLoan he | box he | symbolic he | ifThenElse he | fnPtr he
+      | variants he => cases he
   | ifThenElse hv hw ha hb iha ihb =>
       subst hv; subst hw
       intro Γ u he
@@ -253,7 +285,8 @@ theorem Ty.LayoutEquivalent.endLifetimes_left
       | lit he | var he | tuple he | adt he | cons he
       | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
       | mutLoanDead he | mutLoanLive he | shrLoanDead he | shrLoanLive he
-      | resBorrow he | resLoan he | box he | bot he | symbolic he | fnPtr he => cases he
+      | resBorrow he | resLoan he | box he | bot he | symbolic he | fnPtr he
+      | variants he => cases he
   | @fnPtr v w n C τs τs' τ τ' hv hw hlen hs h ihs ih =>
       subst hv; subst hw
       intro Γ u he
@@ -271,7 +304,31 @@ theorem Ty.LayoutEquivalent.endLifetimes_left
       | lit he | var he | tuple he | adt he | cons he
       | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
       | mutLoanDead he | mutLoanLive he | shrLoanDead he | shrLoanLive he
-      | resBorrow he | resLoan he | box he | bot he | symbolic he | ifThenElse he => cases he
+      | resBorrow he | resLoan he | box he | bot he | symbolic he | ifThenElse he
+      | variants he => cases he
+  | @variants _ _ T τs τs' V V' hv hw hlenτ hτ hV hnone hlenυ _ ih =>
+      subst hv; subst hw
+      intro Γ u he
+      cases he with
+      | variants he hu hlenτ' hτ' hV' hnone' hlenυ' hh =>
+          cases he
+          have hmid : ∀ n υs, Variants.lookup V n = some υs →
+              ∃ υs', Variants.lookup V' n = some υs' := fun n υs h =>
+            Option.ne_none_iff_exists'.mp fun e => by simp [(hnone n).mpr e] at h
+          refine .variants rfl hu (hlenτ.trans hlenτ')
+            (fun i hi => (hτ i hi).trans (hτ' i (by omega))) (hV.trans hV')
+            (fun n => (hnone n).trans (hnone' n)) (fun n υs υs'' hn => ?_)
+            (fun n υs υs'' hn k hk hk'' => ?_)
+          · obtain ⟨υs', h'⟩ := hmid n υs hn.1
+            exact (hlenυ n υs υs' hn.1 h').trans (hlenυ' n υs' υs'' ⟨h', hn.2⟩)
+          · obtain ⟨υs', h'⟩ := hmid n υs hn.1
+            have hl := hlenυ n υs υs' hn.1 h'
+            exact ih n υs υs' hn.1 h' k hk (by omega) (hh n υs' υs'' ⟨h', hn.2⟩ k (by omega) hk'')
+      | lit he | var he | tuple he | adt he | cons he
+      | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
+      | mutLoanDead he | mutLoanLive he | shrLoanDead he | shrLoanLive he
+      | resBorrow he | resLoan he | box he | bot he | symbolic he | ifThenElse he
+      | fnPtr he => cases he
 
 /-- **Renaming the lifetimes of a well-formed pointer that do not occur outside its layout
     annotations only changes the layout annotations of its components**, at every
@@ -552,6 +609,19 @@ theorem Ty.EndLifetimes.congr_agree {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVa
       · intro x hx; simp [Ty.lifetimes, hx]
       · simp only [Ty.size]; omega
       · intro x hx; simp [Ty.lifetimes, hx]
+    | @variants _ _ _ T τs τs' V V' h₀ h₁ hlenτ hτ hV hnone hlenυ hends =>
+      subst h₀
+      have hwV := (Ty.WellFormedLayout.variants_iff.mp hw).2.2
+      refine .variants rfl h₁ hlenτ hτ hV hnone hlenυ fun n υs υs' hn k hk hk' =>
+        IH _ ?_ (hends n υs υs' hn k hk hk')
+          (hwV υs (Variants.lookup_mem hn.1) _ (List.getElem_mem hk)) (hag.mono ?_)
+      · have h₁ := Tys.size_lt_of_mem (List.getElem_mem hk)
+        have h₂ := Variants.size_lt_of_mem (Variants.lookup_mem hn.1)
+        simp only [Ty.size]
+        omega
+      · intro x hx
+        exact Ty.mem_lifetimes_variants.mpr
+          ⟨υs, Variants.lookup_mem hn.1, _, List.getElem_mem hk, hx⟩
     | @fnPtr _ _ _ _ τ₀ _ _ n C _ τs _ _ βs₀ h₀ h₁ hfr₀ hΓ' hlen hlen' hends hτs' hend hτ'₀ hC hC' =>
       subst h₀
       have hfull := Ty.EndLifetimes.fnPtrOld rfl h₁ hfr₀ hΓ' hlen hlen' hends hτs' hend hτ'₀ hC hC'

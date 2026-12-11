@@ -77,6 +77,7 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
   | activatedResBorrow hv | activatedResBorrowSkip hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResLoanSkip hv | cyclicResLoan hv | shrLoan hv
   | box hv | botBot hv | botEnter hv | adt hv | cons hv | shrLoanLeft hv | fnPtr hv
+  | variants hv | consVariants hv | variantsAdt hv | variantsCons hv
   | deadMutBorrowEnter hv | deadShrBorrowEnter hv =>
       intro he hΓ
       cases hv
@@ -121,6 +122,7 @@ theorem Value.SharedTransform.activate_resLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
   | derefPinnedMutBorrow hv
   | enterSharedLoan hv | enterVirtualMutLoan hv
   | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
+      | fieldVariants hv
   | enterDeadMutBorrow hv | enterDeadShrBorrow hv
   | cyclicResBorrow hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
 
@@ -200,6 +202,7 @@ private theorem SharedSubtypeVT.activate_borrow_view {D : BC.DeclCtx} {Δ : TyVa
   | activatedResBorrow hv | activatedResBorrowSkip hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResLoanSkip hv | cyclicResLoan hv | shrLoan hv
   | box hv | botBot hv | botEnter hv | adt hv | cons hv | shrLoanLeft hv | fnPtr hv
+  | variants hv | consVariants hv | variantsAdt hv | variantsCons hv
   | deadMutBorrowEnter hv | deadShrBorrowEnter hv =>
       intro he hΓ
       cases hv
@@ -244,6 +247,7 @@ theorem Value.SharedTransform.activate_resBorrow {D : BC.DeclCtx} {Δ : TyVarCtx
   | derefPinnedMutBorrow hv
   | enterSharedLoan hv | enterVirtualMutLoan hv
   | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
+      | fieldVariants hv
   | enterDeadMutBorrow hv | enterDeadShrBorrow hv
   | enterReservedLoan hv | cyclicResBorrow hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
 
@@ -393,7 +397,8 @@ private theorem activation_sharedBorrow_origin
       | var hv | derefBox hv | derefMutBorrow hv
       | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
-      | bot hv | deadShrBorrow hv | deadMutBorrow hv | fieldTuple hv | fieldAdt hv => cases hv
+      | bot hv | deadShrBorrow hv | deadMutBorrow hv | fieldTuple hv | fieldAdt hv
+          | fieldVariants hv => cases hv
     · exact (hw.shrBorrow_not_ancestor hn).elim
   · have hinner : ∃ R, Read (.mutBorrow ℓ β₀ β_b f_b_0 f_b returned) R
         (.shrBorrow k a₀ initial b t) := by

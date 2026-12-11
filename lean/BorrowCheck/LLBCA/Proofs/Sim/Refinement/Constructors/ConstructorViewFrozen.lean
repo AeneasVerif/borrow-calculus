@@ -119,6 +119,15 @@ private theorem noEmptyLifetime_openLft (βs : List Lifetime) :
         exact ⟨hopt (h.1 c₀ hc₀).1, hopt (h.1 c₀ hc₀).2⟩
       · obtain ⟨w₀, hw₀, rfl⟩ := List.mem_map.mp hw
         exact ihs w₀ hw₀ (k + 1) (h.2.1 w₀ hw₀)
+  | variants _ τs V ihτ ihV =>
+      intro k h
+      rw [BC.Ty.open_variants]
+      simp only [BC.Ty.noEmptyLifetime] at h ⊢
+      refine ⟨?_, BC.Variants.forall_map_optMap_of
+        (fun υs hυs υ hυ hu => ihV υs hυs υ hυ k hu) h.2⟩
+      intro v hv
+      obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
+      exact ihτ u hu k (h.1 u hu)
 
 /-- Field instantiation introduces no non-frozen lifetime when declared fields
     contain no empty lifetimes and every substituted binder is frozen. -/
@@ -217,6 +226,18 @@ theorem BCValueAllFrozenDeep.substDecl {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
       have hsize := BC.Tys.size_lt_of_mem hυ
       exact BCValueAllFrozenDeep.substDecl (hnone.2 υ hυ) (hcl.2 υ hυ)
         (fun a ha => hlft a (BC.Tys.mem_foldl_lifetimes hυ ha)) hty
+  | variants U σs V =>
+      simp only [BC.Ty.noEmptyLifetime] at hnone
+      simp only [BC.Ty.Closed, BC.Ty.ClosedIn, BC.Variants.LC_iff] at hcl
+      rw [BC.Ty.substDecl_variants]
+      simp only [BCValueAllFrozenDeep]
+      intro υs' hυs' υ' hυ'
+      obtain ⟨υs, hυs, rfl⟩ := BC.Variants.some_mem_map_optMap.mp hυs'
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+      have hsize := BC.Tys.size_lt_of_mem hυ
+      have hsizeV := BC.Variants.size_lt_of_mem hυs
+      exact BCValueAllFrozenDeep.substDecl (hnone.2 υs hυs υ hυ) (hcl.2 υs hυs υ hυ)
+        (fun a ha => hlft a (BC.Ty.mem_lifetimes_variants.mpr ⟨υs, hυs, υ, hυ, ha⟩)) hty
   | bot σ => simp only [BC.Ty.substDecl, BCValueAllFrozenDeep]
   | fnPtr m C σs σ =>
       have hnb : ∀ a, a ∉ T_d.boundLifetimes → T_d.lftArg αs a = none := by
@@ -497,6 +518,11 @@ theorem BCValueAllFrozenDeep.snapErasure
       intro hf
       simp only [BCValueAllFrozenDeep] at hf ⊢
       exact ⟨ih₀ hf.1, ih₁ hf.2⟩
+  | variants _ hnone hlen _ ih =>
+      intro hf
+      simp only [BCValueAllFrozenDeep] at hf ⊢
+      exact BC.Variants.forall_of_pointwise hnone (fun n υs υs' h => hlen n υs υs' h.1 h.2)
+        (fun n υs υs' h k hk hk' hx => ih n υs υs' h.1 h.2 k hk hk' hx) hf
 
 end BorrowCheck.LLBCA
 

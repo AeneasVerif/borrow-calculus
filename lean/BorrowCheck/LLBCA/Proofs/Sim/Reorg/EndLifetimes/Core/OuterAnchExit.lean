@@ -111,7 +111,7 @@ theorem Write.bare_of_cons_m149A {old new r : Value} {e : PathElem} {S : PathEle
       subst hv hout
       rw [Value.bare_cyclicResLoan_m149A] at h ⊢
       exact h
-  | fieldTuple hv _ _ hout | fieldAdt hv _ _ hout =>
+  | fieldTuple hv _ _ hout | fieldAdt hv _ _ hout | fieldVariants hv _ _ hout =>
       subst hv hout
       exact h
 
@@ -127,7 +127,7 @@ theorem Write.directOK_of_cons_m149A {old new r : Value} {e : PathElem} {S : Pat
   | activatedResLoan hv _ hout | cyclicResLoan hv _ hout | ifThenElse hv _ hout =>
       subst hv hout
       exact h
-  | fieldTuple hv _ _ hout | fieldAdt hv _ _ hout =>
+  | fieldTuple hv _ _ hout | fieldAdt hv _ _ hout | fieldVariants hv _ _ hout =>
       subst hv hout
       exact h
 
@@ -153,29 +153,16 @@ theorem Write.nil_inv_m149A {v nt out : Value} (h : Write v [] nt out) : out = n
 theorem Value.structAlong_append_m149A {v r : Value} {P U : PathElems} (h : Read v P r) :
     v.StructAlong (P ++ U) ↔ v.StructAlong P ∧ r.StructAlong U := by
   constructor
-  · intro hs
-    have hv := (Read.visibleAlong_append h U).mp (Value.StructAlong.visibleAlong_m146D hs)
-    have he := Value.StructAlong.edges_m146D hs
-    exact ⟨Value.StructAlong.of_visibleAlong_m146D hv.1 fun e he' =>
-        he e (List.mem_append_left U he'),
-      Value.StructAlong.of_visibleAlong_m146D hv.2 fun e he' =>
-        he e (List.mem_append_right P he')⟩
+  · exact Value.StructAlong.split_m637 h
   · rintro ⟨h1, h2⟩
-    refine Value.StructAlong.of_visibleAlong_m146D ((Read.visibleAlong_append h U).mpr
-      ⟨Value.StructAlong.visibleAlong_m146D h1, Value.StructAlong.visibleAlong_m146D h2⟩) ?_
-    intro e he'
-    rcases List.mem_append.mp he' with hm | hm
-    · exact Value.StructAlong.edges_m146D h1 e hm
-    · exact Value.StructAlong.edges_m146D h2 e hm
+    exact Value.StructAlong.append h h1 h2
 
 /-- A structural path not passing strictly through the written position stays structural back
     across the write. -/
 theorem Value.structAlong_back_m149A {v₀ v nt : Value} {Z R : PathElems}
     (hw : Write v₀ Z nt v) (hR : v.StructAlong R) (hne : ∀ e S, R ≠ Z ++ e :: S) :
     v₀.StructAlong R :=
-  Value.StructAlong.of_visibleAlong_m146D
-    ((hw.visibleAlong_iff R hne).mp (Value.StructAlong.visibleAlong_m146D hR))
-    (Value.StructAlong.edges_m146D hR)
+  (hw.structAlong_iff_m637 R hne).mp hR
 
 /-! ### Reading a configuration back across a write -/
 
@@ -318,9 +305,10 @@ theorem Value.AnchOK_m149A.write_same {G : Finset Lifetime} {H : Lifetime → Li
       have hrv : Read v₀ Z old := hA₀.read_inner (by rw [← hWZ]; exact hr)
       refine ⟨γ, v₀, ?_⟩
       obtain ⟨y, hy, hrel'⟩ := Write.read_back_sameChildren_m146D hrv hwv hs.child hn
-      refine ⟨y, hA₀, Value.StructAlong.of_visibleAlong_m146D
-        (Write.visibleAlong_back_sameVis_m146D hrv hwv hs.vis
-          (Value.StructAlong.visibleAlong_m146D hR)) (Value.StructAlong.edges_m146D hR), hy, ?_⟩
+      refine ⟨y, hA₀, Write.structAlong_back_sameVis_m637 hrv hwv hs.vis
+          (fun e P hP => by
+            obtain ⟨-, -, -, -, h⟩ := Value.StructAlong.head_m637 (hs.struct e P hP)
+            exact h) hR, hy, ?_⟩
       rcases hrel' with rfl | ⟨-, rfl, rfl⟩ | ⟨e', Z', -, hwy⟩
       · exact .inl rfl
       · exact .inr (.inl ⟨rfl, rfl⟩)
@@ -417,9 +405,7 @@ theorem Value.AnchOK_m149A.write_new {G : Finset Lifetime} {H : Lifetime → Lif
           · have hS : ∀ T, R ≠ Z ++ T := fun T hT => hZR ⟨T, hT⟩
             obtain ⟨r, hrR, hrel'⟩ := Write.read_back_nonext hwv hrv hS hn
             refine .inl ⟨γ, v₀, r, hA₀,
-              Value.StructAlong.of_visibleAlong_m146D
-                ((Write.visibleAlong_nonext hwv hS).mp (Value.StructAlong.visibleAlong_m146D hR))
-                (Value.StructAlong.edges_m146D hR), hrR, fun U hU => ?_, ?_⟩
+              (hwv.structAlong_iff_m637 R fun e S h => hS _ h).mp hR, hrR, fun U hU => ?_, ?_⟩
             · rw [hWZ] at hU
               simp only [List.append_assoc, List.cons_append] at hU
               exact hS U (List.cons.inj (List.cons.inj (List.append_cancel_left hU)).2).2
@@ -540,7 +526,7 @@ theorem Value.directOK_eraseCyclicSets_m149A (G : Finset Lifetime) (v : Value) :
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | adt | fnPtr | ifThenElse => exact Iff.rfl
+  | cyclicResLoan | box | adt | fnPtr | ifThenElse | variants => exact Iff.rfl
 
 theorem Value.bare_eraseCyclicSets_m149A (v : Value) :
     v.eraseCyclicSets.BareWriteSite_m147D ↔ v.BareWriteSite_m147D := by
@@ -564,13 +550,11 @@ theorem Value.bare_eraseCyclicSets_m149A (v : Value) :
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan
-  | box | adt | fnPtr | ifThenElse => exact Iff.rfl
+  | box | adt | fnPtr | ifThenElse | variants => exact Iff.rfl
 
 theorem Value.structAlong_eraseCyclicSets_m149A {v v₁ : Value} {P : PathElems}
-    (he : v.eraseCyclicSets = v₁.eraseCyclicSets) (h : v.StructAlong P) : v₁.StructAlong P := by
-  refine Value.StructAlong.of_visibleAlong_m146D ?_ (Value.StructAlong.edges_m146D h)
-  rw [← Value.visibleAlong_eraseCyclicSets, ← he, Value.visibleAlong_eraseCyclicSets]
-  exact Value.StructAlong.visibleAlong_m146D h
+    (he : v.eraseCyclicSets = v₁.eraseCyclicSets) (h : v.StructAlong P) : v₁.StructAlong P :=
+  Value.structAlong_eraseCyclicSets_m151D he h
 
 theorem Value.anchorAt_eraseCyclicSets_m149A {root root' c : Value} {Q : PathElems}
     (he : root'.eraseCyclicSets = root.eraseCyclicSets) (hA : root'.AnchorAt_m149A Q c) :
@@ -1054,7 +1038,7 @@ theorem Value.EndLifetimes.directOK_m149A {Ξ : BC.LftCtx} {r r' : Value}
   | deadShrBorrowSome | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
   | activatedResLoan | cyclicResLoan | box | botNone | botSome | tuple | mutBorrow
   | deadMutBorrowNone | deadMutBorrowSome | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
-  | adt | cons | fnPtr | ifThenElse =>
+  | adt | cons | fnPtr | ifThenElse | variants =>
       subst_vars
       exact hd
 
@@ -1065,7 +1049,7 @@ theorem Value.EndLifetimes.bare_back_m149A {Ξ : BC.LftCtx} {r r' : Value}
   | deadShrBorrowSome | activatedResBorrow | cyclicResBorrow
   | activatedResLoan | box | botNone | botSome | tuple | mutBorrow
   | deadMutBorrowNone | deadMutBorrowSome | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
-  | adt | cons | fnPtr | ifThenElse =>
+  | adt | cons | fnPtr | ifThenElse | variants =>
       subst_vars
       exact hb
   | mutLoan =>
@@ -1096,7 +1080,7 @@ theorem Value.EndLifetimes.pinBlocks_m149A {Ξ : BC.LftCtx} {r r' : Value}
   | deadShrBorrowSome | resBorrow | activatedResBorrow | cyclicResBorrow
   | activatedResLoan | cyclicResLoan | box | botNone | botSome | tuple | mutBorrow
   | deadMutBorrowNone | deadMutBorrowSome | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
-  | adt | cons | fnPtr | ifThenElse =>
+  | adt | cons | fnPtr | ifThenElse | variants =>
       subst_vars
       exact hb
   | @resLoan v v' v_c v'_c res =>
@@ -1107,9 +1091,24 @@ theorem Value.EndLifetimes.pinBlocks_m149A {Ξ : BC.LftCtx} {r r' : Value}
 
 theorem Value.EndLifetimes.structAlong_back_m149A {Ξ : BC.LftCtx} {r r' : Value}
     {R : PathElems} (h : r.EndLifetimes D Ξ r') (hs : r'.StructAlong R) : r.StructAlong R :=
-  Value.StructAlong.of_visibleAlong_m146D
-    ((Value.EndLifetimes.visibleAlong_iff h).mpr (Value.StructAlong.visibleAlong_m146D hs))
-    (Value.StructAlong.edges_m146D hs)
+  Value.StructAlong.of_sim_m637 (fun a b => b.EndLifetimes D Ξ a)
+    (fun a b e c hab hc => by
+      have hr := hab.visibleChildAt e
+      rw [hc] at hr
+      revert hr
+      generalize b.visibleChildAt e = o
+      intro hr
+      cases hr with
+      | some hcd => exact ⟨_, rfl, hcd⟩)
+    (fun a b hab hb => by
+      cases hab with
+      | variants hv hv' =>
+          subst hv'
+          exact trivial
+      | _ =>
+          subst_vars
+          exact absurd hb id)
+    h hs
 
 /-- **`Value.EndLifetimes` keeps `outer_anchor` on a root**: it keeps every node kind, every
     initial lifetime, every visible path and every pin blocker. -/
@@ -1202,7 +1201,7 @@ theorem Value.anchChildOk_congr_m149A {S S' : Lifetime → Prop} (hS : ∀ a, S 
   | cyclicMutLoan => exact Iff.rfl
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan | shrLoan
   | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | box | adt
-  | fnPtr | ifThenElse | bot | deadMutBorrow | deadShrBorrow => exact Iff.rfl
+  | fnPtr | ifThenElse | bot | deadMutBorrow | deadShrBorrow | variants => exact Iff.rfl
 
 /-- `outer_anchor` read per root. -/
 theorem Env.OuterAnch_m148I.toAnchOK_m149A {Γ : BC.LftCtx} {Ω : Env}

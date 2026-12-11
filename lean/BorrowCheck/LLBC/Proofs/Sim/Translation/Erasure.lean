@@ -55,6 +55,10 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
           ∃ τs' ws, w = .adt T n τs' ws ∧
             List.Forall₂ (fun τ τ' => BC.Compat D (τ.subst Δ.layoutSubst) τ') τs τs' ∧
             List.Forall₂ (ToLLBC D Δ) vs ws
+      | .variants T n τs vs _ =>
+          ∃ τs' ws, w = .adt T n τs' ws ∧
+            List.Forall₂ (fun τ τ' => BC.Compat D (τ.subst Δ.layoutSubst) τ') τs τs' ∧
+            List.Forall₂ (ToLLBC D Δ) vs ws
       | .bot none τ => ∃ τ', w = .bot τ' ∧ BC.Compat D (τ.subst Δ.layoutSubst) τ'
       | .fnPtr f τs _ _ =>
           ∃ τs', τs'.map BC.Ty.eraseLifetimes =
@@ -88,6 +92,11 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
         subst hv; exact ⟨_, _, hw, h, hc⟩
     | box hv h hw => subst hv; exact ⟨_, _, hw, h⟩
     | adt hv ht hvlen htypes hs hw =>
+        subst hv
+        exact ⟨_, _, hw,
+          List.forall₂_of_length_eq_of_get ht (fun i hi hj => htypes i hi),
+          List.forall₂_of_length_eq_of_get hvlen (fun i hi hj => hs i hi)⟩
+    | variants hv ht hvlen htypes hs hw =>
         subst hv
         exact ⟨_, _, hw,
           List.forall₂_of_length_eq_of_get ht (fun i hi hj => htypes i hi),
@@ -143,6 +152,11 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
     | adt T n cons αs τs vs =>
         rintro ⟨τs', ws, hw, ht, hs⟩
         exact .adt rfl ht.length_eq hs.length_eq
+          (fun i hi => ht.get hi (by simpa [← ht.length_eq] using hi))
+          (fun i hi => hs.get hi (by simpa [← hs.length_eq] using hi)) hw
+    | variants T n τs vs V =>
+        rintro ⟨τs', ws, hw, ht, hs⟩
+        exact .variants rfl ht.length_eq hs.length_eq
           (fun i hi => ht.get hi (by simpa [← ht.length_eq] using hi))
           (fun i hi => hs.get hi (by simpa [← hs.length_eq] using hi)) hw
     | bot ov τ =>
@@ -217,6 +231,8 @@ theorem ToLLBC.loans_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.V
       subst hv; subst hw; exact congrArg _ ih
   | box hv h hw ih => subst hv; subst hw; exact ih
   | adt hv ht hvlen htypes hs hw ih => subst hv; subst hw; exact loans_of_pointwise hvlen ih
+  | variants hv ht hvlen htypes hs hw ih =>
+      subst hv; subst hw; exact loans_of_pointwise hvlen ih
   | botNone hv hc hw => subst hv; subst hw; rfl
   | botSome hv h ih => subst hv; exact ih
   | fnPtr hv he hw => subst hv; subst hw; rfl
@@ -661,6 +677,15 @@ theorem ToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) :
       obtain ⟨ws, h⟩ := ToLLBC.list_exists D Δ vs
       refine ⟨.adt T n (τs.map (BC.Ty.subst Δ.layoutSubst)) ws,
         .adt rfl (by simp) h.length_eq ?_ ?_ rfl⟩
+      · intro i hi
+        simp only [List.getElem_map]
+        exact .refl
+      · intro i hi
+        exact h.get hi (by simpa only [← h.length_eq] using hi)
+  | variants T n τs vs V =>
+      obtain ⟨ws, h⟩ := ToLLBC.list_exists D Δ vs
+      refine ⟨.adt T n (τs.map (BC.Ty.subst Δ.layoutSubst)) ws,
+        .variants rfl (by simp) h.length_eq ?_ ?_ rfl⟩
       · intro i hi
         simp only [List.getElem_map]
         exact .refl

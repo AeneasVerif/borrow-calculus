@@ -139,7 +139,7 @@ theorem Value.subjA_of_strictView_m537 {n : Value} {a : Lifetime}
   | lit | var | mutLoan | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | shrBorrow
   | resBorrow | cyclicResLoan | cyclicResBorrow | fnPtr =>
       simpa only [Value.strictView] using h
-  | tuple | mutBorrow | fakeMutLoan | activatedResLoan | activatedResBorrow | box | adt
+  | tuple | variants | mutBorrow | fakeMutLoan | activatedResLoan | activatedResBorrow | box | adt
   | ifThenElse =>
       exact absurd h (Value.noSubjA_of_m402A (by simp [Value.strictView, Value.isSubjA_m402A]) a)
   | shrLoan vis ℓ α u =>
@@ -295,6 +295,25 @@ theorem Copy.avoidsLand_m537 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
           have hi' : i < _ := hlen ▸ hi
           exact ih i hi' (hv.child (e := .field i)
             (by simp only [Value.childAt]; exact List.getElem?_eq_getElem hi'))
+      | _ => simp [Value.childAt] at hc
+  | adtVariants hv₀ hv' hlen _ _ _ _ _ _ _ _ _ _ _ ih =>
+      subst hv₀ hv'
+      refine Value.AvoidsLand_m537.of_children
+        (Value.noSubjA_of_m402A (by simp [Value.isSubjA_m402A]) a) fun e c hc => ?_
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+          have hi' : i < _ := hlen ▸ hi
+          exact ih i hi' (hv.child (e := .field i)
+            (by simp only [Value.childAt]; exact List.getElem?_eq_getElem hi'))
+      | _ => simp [Value.childAt] at hc
+  | variantsSkip hv₀ _ ih =>
+      subst hv₀
+      refine ih (Value.AvoidsLand_m537.of_children
+        (Value.noSubjA_of_m402A (by simp [Value.isSubjA_m402A]) a) fun e c hc => ?_)
+      cases e with
+      | field i => exact hv.child (e := .field i) (by simpa [Value.childAt] using hc)
       | _ => simp [Value.childAt] at hc
   | shrLoan hv₀ _ ih | virtualMutLoanSkip hv₀ _ ih | fakeMutLoanSkip hv₀ _ ih
   | activatedResBorrowSkip hv₀ _ ih | activatedResLoanSkip hv₀ _ ih =>

@@ -65,6 +65,7 @@ theorem Forgettable.to_inside_true {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
           obtain ⟨αs, θ₀, hsome, hlenα, hforget⟩ := hclause hc
           exact ⟨αs, θ₀, hsome, hlenα, bcForgettable_to_inside_true hforget⟩)
         hΓh ih
+  | variants hv _ hbc ih => exact .variants hv ih (bcForgettable_to_inside_true hbc)
   | ifThenElse he hv ht ih => exact .ifThenElse he ih (bcForgettable_to_inside_true ht)
 
 /-- Forgettability with any enclosing shared-loan set holds inside a mutable borrow with the

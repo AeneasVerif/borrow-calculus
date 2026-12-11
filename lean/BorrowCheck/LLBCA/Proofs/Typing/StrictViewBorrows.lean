@@ -59,6 +59,18 @@ theorem Value.strictView_children (v : Value)
         | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.strictView, Value.childAt, strictView_map]
       · cases cons <;> cases e with
         | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.strictView, Value.visibleChildAt, strictView_map]
+  | variants T n τs vs V =>
+      refine ⟨Value.strictView, fun c => .inl rfl, fun e => ?_, fun e => ?_⟩
+      · cases e with
+        | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.strictView, Value.childAt, strictView_map]
+      · cases e with
+        | field i =>
+            simp only [Value.strictView, Value.visibleChildAt, strictView_map]
+            split
+            · simp
+            · rfl
+        | var | deref | loan | cycle | bot | ifThenElse =>
+            simp [Value.strictView, Value.visibleChildAt]
   | resLoan res ℓ α₀ α p u vis β₀ β f ts =>
       refine ⟨Value.strictView, fun c => .inl rfl, fun e => ?_, fun e => ?_⟩
       · cases e with
@@ -172,7 +184,7 @@ theorem Value.strictView_mutBorrow_back {v : Value} {P : PathElems} {ℓ : LoanI
             | lit | var | tuple | mutLoan | cyclicMutLoan | cyclicMutBorrow
             | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow
             | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-            | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
+            | cyclicResLoan | box | adt | fnPtr | ifThenElse | variants =>
                 simp [Value.strictView] at he
         | cons e P =>
             obtain ⟨c', hc', hr⟩ := Read.cons_iff.mp h

@@ -126,7 +126,7 @@ theorem Value.wrapCounts_m89A {N u : Value} (hN : ¬ N.IsWrap_m72D) (hu : u.IsWr
     cases u with
     | virtualMutLoan => exact ⟨rfl, rfl⟩
     | activatedResLoan => exact ⟨rfl, rfl⟩
-    | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
     | activatedResBorrow | cyclicResBorrow | resLoan | cyclicResLoan | box | adt | bot | fnPtr
     | ifThenElse => exact hu.elim
@@ -140,7 +140,7 @@ theorem Value.wrapCounts_m89A {N u : Value} (hN : ¬ N.IsWrap_m72D) (hu : u.IsWr
         | some w => rfl
         | none => exact hP.elim
     | virtualMutLoan | activatedResLoan => exact (hN trivial).elim
-    | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+    | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
     | activatedResBorrow | cyclicResBorrow | resLoan | cyclicResLoan | box | adt | fnPtr
     | ifThenElse => exact hP.elim
@@ -254,7 +254,7 @@ theorem Env.FoldWrapVAtEC_m72D.realLt3P_m89A {Mb : Value → Prop} {Δ : TyVarCt
       cases N with
       | bot o A => exact hNb' o A rfl
       | virtualMutLoan | activatedResLoan => exact hNnw trivial
-      | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
+      | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
       | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
       | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | cyclicResLoan | box | adt
       | fnPtr | ifThenElse => exact hw
@@ -289,7 +289,7 @@ theorem Env.FoldArlWrapAt_m72D.realLt3P_m89A {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
     cases N with
     | bot o A => exact hNb' o A rfl
     | virtualMutLoan | activatedResLoan => exact hNnw trivial
-    | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
+    | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
     | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | cyclicResLoan | box | adt
     | fnPtr | ifThenElse => exact hw

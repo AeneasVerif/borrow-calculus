@@ -113,6 +113,7 @@ theorem Env.CallerKillSteps.write_le_below {Γ : BC.LftCtx} {F : Finset Lifetime
     {X : List Lifetime} {Ω Ω' : Env} (h : Env.CallerKillSteps D Δ Γ F (Γ.extend X []) Ω) {π : Path}
     {old new : Value} (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Γ.extend X []) Α new.toBC old.toBC)
+    (hvw : Env.VariantsWf D Δ Ω ∨ new.toBC = old.toBC)
     (hin : Env.CallerKillStepsBelow D Δ Γ F X Ω' π) :
     Env.CallerKillSteps D Δ Γ F (Γ.extend X []) Ω' := by
   have hout : ∀ ρ : Path, Ω'.OutsideCurFrame ρ ↔ Ω.OutsideCurFrame ρ := by
@@ -161,7 +162,10 @@ theorem Env.CallerKillSteps.write_le_below {Γ : BC.LftCtx} {F : Finset Lifetime
           subst hce
           exact hcs
         have hle : ∀ Α, BC.Subtype D Δ.toBC (Γ.extend X []) Α w.toBC w₀.toBC :=
-          hw₀.subtype_back_le hread₀ hsub
+          by
+            rcases hvw with hvw | heq
+            · exact hw₀.subtype_back_le hread₀ hsub ((hvw _ _ hy).child (e := .deref) rfl)
+            · exact fun _ => .reflOld (Write.toBC_congr hw₀ hread₀ heq)
         obtain ⟨hn₀, hs₀⟩ := h π_b ℓ a₀ a p₀ p w₀ hy hnv₀ hout₀ hF hfr hfold₀
         exact ⟨fun ha => hty hle (hn₀ (hnh ha)), fun ha => hty
           (fun Α => (hle Α).mono (BC.Ctx.Le.kill_self _ _)) (hs₀ ha)⟩
@@ -175,6 +179,12 @@ theorem Env.CallerKillStepsBelow.of_noMutBorrow {Γ : BC.LftCtx} {F : Finset Lif
   obtain rfl := EnvRead.det hv₁ hw.read_written
   exact absurd hrx (hno S ℓ α₀ α τ_p_0 τ_p w)
 
+/-- `Env.VariantsWf` of the frames below the current one, at any depth. -/
+theorem Env.VariantsWf.iterate_outFrames {Ω : Env} (h : Env.VariantsWf D Δ Ω) (k : Nat) :
+    Env.VariantsWf D Δ (Env.outFrames^[k] Ω) := fun _ u hu => by
+  obtain ⟨π', hu'⟩ := EnvRead.of_iterate_outFrames k hu
+  exact h π' u hu'
+
 /-- **A write at every depth below the current frame**: either it leaves the frames there alone,
     or it is the same write there, and the carried kill-steps survive it given its lowering and the
     clauses below the written path in the frames reached (`hin`). -/
@@ -182,6 +192,7 @@ theorem Env.CallerKillSteps.iterate_write {Γ : BC.LftCtx} {F : Finset Lifetime}
     {X : List Lifetime} {Ω Ω' : Env} {π : Path} {old new : Value} (k : Nat)
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Γ.extend X []) Α new.toBC old.toBC)
+    (hvw : Env.VariantsWf D Δ Ω ∨ new.toBC = old.toBC)
     (hin : ∀ π', π'.pos + Env.outOffset k Ω = π.pos → π'.projs = π.projs →
       EnvWrite (Env.outFrames^[k] Ω) π' new (Env.outFrames^[k] Ω') →
       Env.CallerKillStepsBelow D Δ Γ F X (Env.outFrames^[k] Ω') π')
@@ -190,7 +201,7 @@ theorem Env.CallerKillSteps.iterate_write {Γ : BC.LftCtx} {F : Finset Lifetime}
   rcases EnvWrite.iterate_outFrames_offset hr hw k with heq | ⟨π', hp, hq, hr', hw'⟩
   · rw [heq]
     exact h
-  · exact h.write_le_below hr' hw' hsub (hin π' hp hq hw')
+  · exact h.write_le_below hr' hw' hsub (hvw.imp_left fun h => Env.VariantsWf.iterate_outFrames h k) (hin π' hp hq hw')
 
 /-- Proof-only: the clauses of `Env.CallerKillSteps` below `π` at the mutable borrows that lie below
     a typed container (an anchored value, or one visible up to folded values) or a var payload: the
@@ -393,12 +404,13 @@ def Env.KillCarryBelow (D : BC.DeclCtx) (Δ : TyVarCtx) (L Φ : Nat → Finset L
 theorem Env.KillStepsCarry.one_write {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value} (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new.toBC old.toBC)
-    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hin : Env.KillCarryBelow D Δ L Φ Ξ Ω Ω' π) :
+    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hin : Env.KillCarryBelow D Δ L Φ Ξ Ω Ω' π)
+    (hvw : Env.VariantsWf D Δ Ω ∨ new.toBC = old.toBC) :
     Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ Ω' := fun k F hF hk => by
   have hin' := hin k F hF hk
   exact Env.KillStepsOutside.ofRun hK
     (Env.CallerKillSteps.iterate_write k hr hw (fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω))
-      (fun π' hp hq _ => hin' π' hp hq) hk.toRun)
+      hvw (fun π' hp hq _ => hin' π' hp hq) hk.toRun)
 
 /-- **The carry across a step made of two lowering writes**, the first one writing no mutable
     borrow, given the clauses below the second one. -/
@@ -408,14 +420,16 @@ theorem Env.KillStepsCarry.two_writes {L Φ : Nat → Finset Lifetime} {Ξ : BC.
     (hsub₀ : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new₀.toBC old₀.toBC)
     (hno₀ : new₀.NoMutBorrow) (hr₁ : EnvRead Ω₁ π₁ old₁) (hw₁ : EnvWrite Ω₁ π₁ new₁ Ω')
     (hsub₁ : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new₁.toBC old₁.toBC)
-    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hin : Env.KillCarryBelow D Δ L Φ Ξ Ω Ω' π₁) :
+    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hin : Env.KillCarryBelow D Δ L Φ Ξ Ω Ω' π₁)
+    (hvw : Env.VariantsWf D Δ Ω) (hvn₀ : new₀.VariantsWf D Δ.toBC) :
     Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ Ω' := fun k F hF hk => by
   have hin' := hin k F hF hk
   have h₁ := Env.CallerKillSteps.iterate_write k hr₀ hw₀
-    (fun Α => (hsub₀ Α).mono (Env.hctx_thaw_le_run Ξ Ω))
+    (fun Α => (hsub₀ Α).mono (Env.hctx_thaw_le_run Ξ Ω)) (.inl hvw)
     (fun _ _ _ hw' => .of_noMutBorrow hw' hno₀) hk.toRun
   refine Env.KillStepsOutside.ofRun hK (Env.CallerKillSteps.iterate_write k hr₁ hw₁
-    (fun Α => (hsub₁ Α).mono (Env.hctx_thaw_le_run Ξ Ω)) (fun π' hp hq _ => ?_) h₁)
+    (fun Α => (hsub₁ Α).mono (Env.hctx_thaw_le_run Ξ Ω)) (.inl (hw₀.variantsWf hvw hvn₀))
+    (fun π' hp hq _ => ?_) h₁)
   exact hin' π' (by rw [← EnvWrite.outOffset_eq hw₀ k]; exact hp) hq
 
 

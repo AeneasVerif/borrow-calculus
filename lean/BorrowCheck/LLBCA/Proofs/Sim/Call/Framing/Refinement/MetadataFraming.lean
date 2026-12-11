@@ -20,6 +20,16 @@ theorem bc_ending_refl_of_valid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.Lft
   BC.Ty.EndLifetimes.refl_of_noLifetime hD
     (BC.Ty.ValidLifetimes.noLifetimeFor_of_closed τ h hwf.closed) hwf
 
+/-- `bc_ending_refl_of_valid` for the other variants of a set-of-variants value whose full
+    set (with the actual constructor `n`) is well formed. -/
+theorem bc_ending_refl_of_valid_phantom {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {T : String} {τs : List BC.Ty} {V : List (Option (List BC.Ty))} {n : Nat}
+    {x : Option (List BC.Ty)} (h : (BC.Ty.variants T τs V).ValidLifetimes Γ)
+    (hwf : (BC.Ty.variants T τs (V.set n x)).WellFormed D Δ)
+    (hnone : BC.Variants.lookup V n = none) (hD : D.WellFormed := by assumption) :
+    BC.Ty.EndLifetimes D Γ (.variants T τs V) (.variants T τs V) := by
+  exact bc_ending_refl_of_valid _ h (hwf.variants_phantom hnone)
+
 private theorem endLftFree_list_eq_self {Γ : BC.LftCtx} {αs : List (Option Lifetime)}
     (h : ∀ α ∈ αs, BC.LftValid Γ α) :
     ∀ i (hi : i < αs.length), αs[i] = Γ.endLft αs[i] := by
@@ -160,6 +170,14 @@ theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} (hD : D.W
       exact .cons rfl rfl rfl (fun i hi => .refl) rfl
         (fun i hi => ih i hi (Values.AllValidLifetimes.get h.2 i hi)
           (hw.2.1.get (List.getElem?_eq_getElem hi)))
+  | variants hs ht hlv hv hbc ih =>
+      subst_vars
+      exact .variants rfl rfl rfl
+        (fun i hi => ih i hi (Values.AllValidLifetimes.get h.1 i hi)
+          (hw.2.2.get (List.getElem?_eq_getElem hi)))
+        (by
+          obtain ⟨T_dF, -, -, hbcF, -⟩ := hw.2.1
+          exact bc_ending_refl_of_valid_phantom h.2 hbcF hw.1)
   | botNone hs ht hc => subst_vars; exact .botNone rfl rfl (.refl)
   | botSome hs ht hv hc ih =>
       subst_vars
@@ -199,6 +217,7 @@ noncomputable def _root_.BorrowCheck.LLBCA.Value.restrictCyclicSets (Γ : BC.Lft
       .cyclicResLoan vis ℓ (BC.LftSet.validIn Γ Α_c) β₀ β τ_f τs (v_c.restrictCyclicSets Γ)
   | .box v => .box (v.restrictCyclicSets Γ)
   | .adt T n cons αs? τs vs ηs ζ φ => .adt T n cons αs? τs (Values.restrictCyclicSets Γ vs) ηs ζ φ
+  | .variants T n τs vs V => .variants T n τs (Values.restrictCyclicSets Γ vs) V
   | .bot (some v) τ => .bot (some (v.restrictCyclicSets Γ)) τ
   | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) =>
       .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some (v.restrictCyclicSets Γ))
@@ -267,6 +286,9 @@ theorem _root_.BorrowCheck.LLBCA.Value.restrictCyclicSets_erased (Γ : BC.LftCtx
       simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
         Value.eraseCyclicSets, Value.restrictCyclicSets_erased Γ v]
   | .adt _ _ _ _ _ vs _ _ _ => by
+      simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
+        Value.eraseCyclicSets, Values.restrictCyclicSets_erased Γ vs]
+  | .variants _ _ _ vs _ => by
       simp only [Value.restrictCyclicSets, Value.eraseHiddenLoanLifetimes,
         Value.eraseCyclicSets, Values.restrictCyclicSets_erased Γ vs]
   | .bot (some v) _ => by
@@ -447,6 +469,16 @@ theorem runtime_ending_restrict_of_erasedValid {D : BC.DeclCtx} {Γ : BC.LftCtx}
         (by simp [Values.restrictCyclicSets_eq_map]) ?_
       intro i hi
       have hr := ih i hi (erased_fields h.2 i hi) (hw.2.1.get (List.getElem?_eq_getElem hi))
+      simpa only [Values.restrictCyclicSets_eq_map, List.getElem_map] using hr
+  | @variants _ _ _ _ _ _ υs _ _ _ hs ht hlv hv hbc ih =>
+      subst_vars
+      refine .variants (υs' := Values.restrictCyclicSets Γ υs) rfl rfl
+        (by simp [Values.restrictCyclicSets_eq_map]) ?_
+        (by
+          obtain ⟨T_dF, -, -, hbcF, -⟩ := hw.2.1
+          exact bc_ending_refl_of_valid_phantom h.2 hbcF hw.1)
+      intro i hi
+      have hr := ih i hi (erased_fields h.1 i hi) (hw.2.2.get (List.getElem?_eq_getElem hi))
       simpa only [Values.restrictCyclicSets_eq_map, List.getElem_map] using hr
   | botNone hs ht hc => subst_vars; exact .botNone rfl rfl (.refl)
   | botSome hs ht hv hc ih =>

@@ -1807,6 +1807,14 @@ theorem Value.alphaAt_hidFree_visible_m431B {Γ : BC.LftCtx} {Ω : Env}
                   exact Value.alphaAt_hidFree_visible_m431B hhw P hcv hΑ hlc
               | _ => simp [Value.visibleChildAt] at hc
           | false => cases e with | _ => simp [Value.visibleChildAt] at hc
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨-, hci⟩ : n < V.length ∧ vs[i]? = some c := by
+                simpa [Value.visibleChildAt] using hc
+              simp only [Value.alphaAt, hci]
+              exact Value.alphaAt_hidFree_visible_m431B hhw P hcv hΑ hlc
+          | _ => simp [Value.visibleChildAt] at hc
       | ifThenElse s b w τ_i_0 τ =>
           cases e with
           | ifThenElse =>

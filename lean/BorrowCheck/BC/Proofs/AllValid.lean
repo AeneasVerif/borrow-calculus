@@ -76,6 +76,9 @@ theorem Ty.allLifetimes_mono {P Q : Option LftVar → Prop} (hPQ : ∀ α, P α 
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.allLifetimes]
       exact fun ⟨h₀, h₁⟩ => ⟨ih₀ h₀, ih₁ h₁⟩
+  | variants T τs V _ ihV =>
+      simp only [Ty.allLifetimes]
+      exact fun h υs hυs υ hυ => ihV υs hυs υ hυ (h υs hυs υ hυ)
 
 /-- `∀ α? ∈ τ[σ], P(α?)` is `∀ α? ∈ τ, P(σ(α?))`. -/
 theorem Ty.allLifetimes_substLifetimes {P : Option LftVar → Prop}
@@ -113,6 +116,10 @@ theorem Ty.allLifetimes_substLifetimes {P : Option LftVar → Prop}
   | symbolic => simp [Ty.substLifetimes, Ty.allLifetimes]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.substLifetimes, Ty.allLifetimes, ih₀, ih₁]
+  | variants T τs V _ ihV =>
+      simp only [Ty.substLifetimes_variants, Ty.allLifetimes, Variants.forall_mem_map_optMap]
+      exact forall_congr' fun υs => imp_congr_right fun hυs =>
+        forall_congr' fun υ => imp_congr_right fun hυ => ihV υs hυs υ hυ
 
 /-- Opening a lifetime variable leaves it unchanged or yields one of the
     opening lifetimes. -/
@@ -192,6 +199,9 @@ theorem Ty.allLifetimes_openLft {P Q : Option LftVar → Prop} {βs : List (Opti
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.open, Ty.allLifetimes]
       exact fun ⟨h₀, h₁⟩ k => ⟨ih₀ h₀ k, ih₁ h₁ k⟩
+  | variants T τs V _ ihV =>
+      simp only [Ty.open_variants, Ty.allLifetimes, Variants.forall_mem_map_optMap]
+      exact fun h k υs hυs υ hυ => ihV υs hυs υ hυ (h υs hυs υ hυ) k
 
 @[simp] theorem Ty.ValidLifetimes_lit {Γ : LftCtx} {τ_lit : Literal.Ty} :
     Ty.ValidLifetimes Γ (Ty.lit τ_lit) ↔ True := by
@@ -267,6 +277,13 @@ theorem Ty.ValidLifetimes_cons {Γ : LftCtx} {T : String} {n : Nat} {τs υs : L
 
 theorem Ty.ValidLifetimes_ifThenElse {Γ : LftCtx} {s : SymbolicId} {τ₀ τ₁ : Ty} :
     Ty.ValidLifetimes Γ (Ty.ifThenElse s τ₀ τ₁) ↔ Ty.ValidLifetimes Γ τ₀ ∧ Ty.ValidLifetimes Γ τ₁ := by
+  rw [Ty.allValidLifetimes_iff, Ty.allLifetimes]
+  exact Iff.rfl
+
+theorem Ty.ValidLifetimes_variants {Γ : LftCtx} {T : String} {τs : List Ty}
+    {V : List (Option (List Ty))} :
+    Ty.ValidLifetimes Γ (Ty.variants T τs V) ↔
+      ∀ υs, some υs ∈ V → ∀ υ ∈ υs, Ty.ValidLifetimes Γ υ := by
   rw [Ty.allValidLifetimes_iff, Ty.allLifetimes]
   exact Iff.rfl
 
@@ -354,6 +371,13 @@ theorem Ty.LiveLifetimes_cons {Γ : LftCtx} {T : String} {n : Nat} {τs υs : Li
 
 theorem Ty.LiveLifetimes_ifThenElse {Γ : LftCtx} {s : SymbolicId} {τ₀ τ₁ : Ty} :
     Ty.LiveLifetimes Γ (Ty.ifThenElse s τ₀ τ₁) ↔ Ty.LiveLifetimes Γ τ₀ ∧ Ty.LiveLifetimes Γ τ₁ := by
+  rw [Ty.allLiveLifetimes_iff, Ty.allLifetimes]
+  exact Iff.rfl
+
+theorem Ty.LiveLifetimes_variants {Γ : LftCtx} {T : String} {τs : List Ty}
+    {V : List (Option (List Ty))} :
+    Ty.LiveLifetimes Γ (Ty.variants T τs V) ↔
+      ∀ υs, some υs ∈ V → ∀ υ ∈ υs, Ty.LiveLifetimes Γ υ := by
   rw [Ty.allLiveLifetimes_iff, Ty.allLifetimes]
   exact Iff.rfl
 
@@ -699,6 +723,19 @@ theorem Ty.noLifetimeFor_ifThenElse {Γ : LftCtx} {s : SymbolicId} {τ₀ τ₁ 
     | ifThenElse heq h₀ h₁ => cases heq; exact ⟨h₀, h₁⟩
     | _ => cases ‹_ = _›
   · exact fun h => .ifThenElse rfl h.1 h.2
+
+theorem Ty.noLifetimeFor_variants {Γ : LftCtx} {T : String} {τs : List Ty}
+    {V : List (Option (List Ty))} :
+    Ty.NoLifetimeFor Γ (Ty.variants T τs V) ↔
+      ∀ n υs, Variants.lookup V n = some υs → ∀ υ ∈ υs, Ty.NoLifetimeFor Γ υ := by
+  constructor
+  · intro h
+    cases h with
+    | variants heq h =>
+      cases heq
+      exact fun n υs hυs => List.forall_mem_iff_forall_getElem.mpr (h n υs hυs)
+    | _ => cases ‹_ = _›
+  · exact fun h => .variants rfl fun n υs hυs => List.forall_mem_iff_forall_getElem.mp (h n υs hυs)
 
 theorem Ty.noLifetimeFor_fnPtr {Γ : LftCtx} {n : Nat} {C : List LftVarConstraint} {τs : List Ty} {τ : Ty} :
     Ty.NoLifetimeFor Γ (Ty.fnPtr n C τs τ) ↔ ∃ βs : List Lifetime, Fresh n βs (Γ.lifetimes ∪ (Ty.fnPtr n C τs τ).lifetimes) ∧

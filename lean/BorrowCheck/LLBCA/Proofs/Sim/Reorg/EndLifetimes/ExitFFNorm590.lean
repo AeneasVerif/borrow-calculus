@@ -106,6 +106,10 @@ theorem Value.VGE_m123D.foldCount_le_m590A {Δ : TyVarCtx} {Γ : BC.LftCtx} {A :
       simp only [Value.foldCount_m533B]
       exact Values.sum_le_m123D Values.foldCount_m533B Value.foldCount_m533B
         (fun _ _ => by simp [Values.foldCount_m533B]) vs vs' hlen fun i hi _ => ih i hi
+  | @variants A T n τs vs vs' V V' hlen _ _ _ _ ih =>
+      simp only [Value.foldCount_m533B]
+      exact Values.sum_le_m123D Values.foldCount_m533B Value.foldCount_m533B
+        (fun _ _ => by simp [Values.foldCount_m533B]) vs vs' hlen fun i hi _ => ih i hi
   | @cons A T n τs vs vs' ζ φ hlen _ ih =>
       simp only [Value.foldCount_m533B, if_true]
       have := Values.sum_le_m123D Values.foldCount_m533B Value.foldCount_m533B
@@ -131,7 +135,7 @@ theorem Value.pinChildAt_of_head_m590A {v c : Value} {e : PathElem}
               revert hc
               simp [Value.pinChildAt, Value.childAt]
       | false => simp [Value.pinSpineHead] at hh
-  | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow
+  | tuple | variants | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow
   | activatedResLoan =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
@@ -143,8 +147,8 @@ theorem Value.pinChildAt_of_head_m590A {v c : Value} {e : PathElem}
 
 /-- Proof-only (round m590A): the heads a revealable path goes through. -/
 def Value.revealHead_m590A : Value → Bool
-  | .tuple .. | .mutBorrow .. | .fakeMutLoan .. | .shrLoan .. | .box .. | .adt .. | .ifThenElse ..
-  | .activatedResBorrow .. => true
+  | .tuple .. | .mutBorrow .. | .fakeMutLoan .. | .shrLoan .. | .box .. | .adt .. | .variants ..
+  | .ifThenElse .. | .activatedResBorrow .. => true
   | .resLoan res .. => res
   | _ => false
 
@@ -160,7 +164,7 @@ theorem Value.revealHead_of_revealableChildAt_m590A {v c : Value} {e : PathElem}
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse =>
               simp [Value.revealableChildAt, Value.upToFoldedChildAt] at h
-  | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow => rfl
+  | tuple | variants | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow => rfl
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | cyclicResLoan | bot
   | fnPtr | activatedResLoan =>
@@ -180,7 +184,7 @@ theorem Value.revealableChildAt_of_head_m590A {v c : Value} {e : PathElem}
               revert hc
               simp [Value.revealableChildAt, Value.upToFoldedChildAt, Value.childAt]
       | false => simp [Value.revealHead_m590A] at hh
-  | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow =>
+  | tuple | variants | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
           revert hc
@@ -200,7 +204,7 @@ theorem pinSpineHead_back_m590A {A : BC.LftSet} {x x' : Value}
   | refl | hide | shrLoan | box | fakeMutLoan | tuple | mutBorrow | mutLoan | cyclicMutLoan
   | virtualMutLoan | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | resBorrow
   | cyclicResBorrow | activatedResBorrow | resLoan | cyclicResLoan | activatedResLoan | ifThenElse
-  | cons | unfold => exact hs
+  | cons | unfold | variants => exact hs
 
 /-- A VGE keeps the revealable head, backwards (round m590A). -/
 theorem revealHead_back_m590A {A : BC.LftSet} {x x' : Value}
@@ -210,7 +214,7 @@ theorem revealHead_back_m590A {A : BC.LftSet} {x x' : Value}
   | refl | hide | shrLoan | box | fakeMutLoan | tuple | mutBorrow | mutLoan | cyclicMutLoan
   | virtualMutLoan | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | resBorrow
   | cyclicResBorrow | activatedResBorrow | resLoan | cyclicResLoan | activatedResLoan | ifThenElse
-  | cons | unfold => exact hs
+  | cons | unfold | variants => exact hs
 
 /-- **A pin path of the target of a VGE is one of its source** (round m590A). -/
 theorem pinAlong_back_m590A : ∀ (P : PathElems) {A : BC.LftSet} {v v' : Value},
@@ -250,7 +254,8 @@ end Value.VGE_m123D
     (round m590A; the first half of `Env.FFNormStep_m564.facts_m574B`: the fold's Subtype-Adt lifted
     to the binding by `Subtype.congr_of_toBC_eq_at_m109C`). -/
 theorem Env.ExitFFNormStep_m590A.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hcc : Ω.ClosedCycles)
     (h : Env.ExitFFNormStep_m590A D Δ Γ Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
@@ -291,8 +296,10 @@ theorem Env.ExitFFNormStep_m590A.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs halOut hwfOut hmbOut hsbOut
     (hwK.acKept hrK hQ.bot_not_mem hacK)
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive hvv),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs, Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩
@@ -416,7 +423,8 @@ theorem EnvWrite.ffNorm_mb_back_m590A {Δ : TyVarCtx} {Γh : BC.LftCtx} {E E' : 
           | base hp _ => cases hp
           | var | derefBox | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan
           | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan
-          | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
+          | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants | ifThenElse =>
+              simp_all
 
 /-- **A fold hiding a chain above a position strictly below the written fold is kept** (round
     m590A): above the written position by the write's spine, the written fold hides nothing
@@ -825,7 +833,7 @@ theorem Env.ExitFFNormStep_m590A.facts {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' 
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hhw : Env.HiddenWf Γ Ω := hinv.hiddenWf
-  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
+  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hhw hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨i, x, root, out, W, T, n, αs, θ₀, τs, vs, vs', φ, hget, hi, hQ, hnvW, hrK, hwK, htup,
     hlr, -, -, -, -, hcf, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -942,6 +950,15 @@ theorem Value.LoanSpineAlong.write_m590A {act : Bool} {v x v' : Value} {P : Path
           have hlt : f < υs.length := (List.getElem?_eq_some_iff.mp hf).1
           exact ⟨υ', by simp [List.getElem?_set_self hlt], ih hcs⟩
       | false => simp [Value.LoanSpineAlong] at h
+  | @fieldVariants v₀ v_n out υ_f υ' T n τs υs V f projs Pi hv hf hP hout _ ih =>
+      subst hv hP hout
+      intro h
+      simp only [Value.LoanSpineAlong] at h ⊢
+      obtain ⟨c, hc, hcs⟩ := h
+      rw [hf] at hc
+      cases hc
+      have hlt : f < υs.length := (List.getElem?_eq_some_iff.mp hf).1
+      exact ⟨υ', by simp [List.getElem?_set_self hlt], ih hcs⟩
 
 /-- **(CF) at the written position survives the write** (round m590A): a borrow strictly above the
     written position is one of the source with the same header (the write passes through it), and
@@ -986,7 +1003,8 @@ theorem Env.NestedUnfoldStep_m468A.fksFresh_m590A {Δ : TyVarCtx} {Γ : BC.LftCt
     (h : Env.NestedUnfoldStep_m468A D Δ Γ i Ω Ω') : Env.FksFresh D Δ Γ Ω Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  obtain ⟨-, -, -, -, -, -, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
+  obtain ⟨-, -, -, -, -, -, hh, ha⟩ :=
+    h.reorg hwf hinv.hiddenWf hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, h₁, τs₁, vs₁, φ₁,
     T_d₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, -, -, -, -, hcur, hcf, rfl⟩ := h
   have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
@@ -1125,7 +1143,7 @@ theorem Env.exitFFNUnfold_exists_m590A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : En
       hwAll₁, htup, hlr, hsub, hloc, hwfK', hrider, hcf, rfl⟩
   /- the state after FF-NORM -/
   obtain ⟨-, hwf₁, -, -, -, -, hhid₁, hanc₁⟩ :=
-    hFN.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
+    hFN.reorg hwf hinv.hiddenWf hinv.borrowDepAcyclic hinv.closedCycles
   have hΘ : Env.hctx Γ (Ω.update i out₁) = Env.hctx Γ Ω :=
     Env.hctx_congr (fun a => by rw [hhid₁]) fun p => by rw [hanc₁]
   have hcur₁ : i < (Ω.update i out₁).curFrame.bindings.length := by

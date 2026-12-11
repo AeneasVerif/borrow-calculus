@@ -74,6 +74,7 @@ theorem Ty.LoanAtFP.append_m69D {σ u m : Ty} {P R : PathElems} (h₁ : Ty.LoanA
   | shrLoan _ ih => exact .shrLoan (ih h₂)
   | ite0 _ ih => exact .ite0 (ih h₂)
   | ite1 _ ih => exact .ite1 (ih h₂)
+  | variants hl hk _ ih => exact .variants hl hk (ih h₂)
 
 /-- A replacement along `P ++ R` splits at the node read at `P`. -/
 theorem Ty.LoanReplaceFP.split_m69D {σ σ₁ : Ty} {P : PathElems} (h₁ : Ty.LoanAtFP σ P σ₁) :
@@ -135,6 +136,16 @@ theorem Ty.LoanReplaceFP.split_m69D {σ σ₁ : Ty} {P : PathElems} (h₁ : Ty.L
       | ite1 h' =>
           obtain ⟨σ₁', hr, hr'⟩ := ih h'
           exact ⟨σ₁', hr, .ite1 hr'⟩
+  | variants hl hk _ ih =>
+      intro R u w σ' h
+      cases h with
+      | variants hl₀ hk₀ h' =>
+          rw [hl] at hl₀
+          cases hl₀
+          rw [hk] at hk₀
+          cases hk₀
+          obtain ⟨σ₁', hr, hr'⟩ := ih h'
+          exact ⟨σ₁', hr, .variants hl hk hr'⟩
 
 /-- **Forgettability descends along a loan path** (as `Forgettable.descend`, with the two
     branches of a conditional type), for some index and some `inside` flag. -/
@@ -187,6 +198,14 @@ theorem Ty.LoanAtFP.forgettable_m69D {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
       exact ih (Ty.WellFormed.ifThenElse_iff.mp hw).2.2 hh.2
+  | variants hl hk _ ih =>
+      intro Γ Α inside hw hf
+      have hh := hf.forgetHead hD hw
+      simp only [ForgetHead] at hh
+      have hkl := List.getElem?_eq_some_iff.mp hk
+      have hwk := (Ty.WellFormed.variants_inv hw).2 _ _ hl _ hkl.1
+      rw [hkl.2] at hwk
+      exact ih hwk (hh _ (Variants.lookup_mem hl) _ (List.mem_of_getElem? hk))
 
 /-- Proof-only (round m69D): **a borrow leaf below a target-only mutable loan forgotten by
     Subtype-MutableLoan-RightForget** (crate RF). The trans-free `σ ≤ τ` decomposes by congruences

@@ -112,6 +112,12 @@ theorem Value.LoanSpineAlong.of_append_m295B {act : Bool} :
           | false =>
               cases e with
               | var | deref | loan | cycle | bot | field | ifThenElse => exact h.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨w, hw, hP⟩ := h
+              exact ⟨w, hw, Value.LoanSpineAlong.of_append_m295B hP⟩
+          | var | deref | loan | cycle | bot | ifThenElse => exact h.elim
       | fakeMutLoan α w =>
           cases e with
           | loan => exact Value.LoanSpineAlong.of_append_m295B (v := w) h
@@ -285,7 +291,7 @@ theorem Env.RevealPayload.fieldRewriteMoved_m295B {G : BC.LftCtx} {F : Finset Li
       (Value.adt T n false h τs vs ηs ζ φ).toBC := fun _ => by
     rw [Value.toBC_fold_content h vs]
     exact BC.Subtype.refl' _
-  have hpre := Write.forgettable_pre hrK hsub
+  have hpre := Write.forgettable_pre_or hrK hsub (.inr (by rw [Value.toBC_fold_content h vs]))
   have hnode : ∀ {T₀ : PathElems} {u : Value}, Read root' (Q ++ T₀) u →
       root'.ForgetFreeAlong (Q ++ T₀) → (∃ a ∈ u.hardInitLfts, a ∈ F) →
       (∀ ℓ α₀ α τ_p_0 τ_p w, u ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
@@ -333,7 +339,7 @@ theorem Env.RevealPayload.fieldRewriteMoved_m295B {G : BC.LftCtx} {F : Finset Li
     simp only [Value.childAt, hv, Option.some.injEq] at hc
     subst hc
     exact hvf
-  refine hp.write hl hrK hw hsub ?_
+  refine hp.write hl (.inr (by rw [Value.toBC_fold_content h vs])) hrK hw hsub ?_
   intro x Q₀ e R y' c' u' _ hmem₀ hvis hy' hct' hyc hu hfree hmb hob hPZ
   left
   obtain ⟨T₀, hZ⟩ := hPZ

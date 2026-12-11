@@ -111,7 +111,7 @@ noncomputable def Value.ffCount_m605B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γh : BC
   | .activatedResLoan _ _ _ _ _ v
   | .cyclicResLoan _ _ _ _ _ _ _ v | .box v | .bot (some v) _
   | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) => v.ffCount_m605B D Δ Γh
-  | .tuple vs => Values.ffCount_m605B D Δ Γh vs
+  | .tuple vs | .variants _ _ _ vs _ => Values.ffCount_m605B D Δ Γh vs
   | .adt T n cons hd τs vs ηs ζ φ => Values.ffCount_m605B D Δ Γh vs +
       (if (Value.adt T n cons hd τs vs ηs ζ φ).FoldedFieldsLocal D Δ Γh then 0 else 1)
   | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan .. | .shrBorrow ..
@@ -243,6 +243,17 @@ theorem Write.ffCount_add_m605B {Δ : TyVarCtx} {Γh : BC.LftCtx} {v nv v' : Val
         omega
       · rw [if_neg (fun h' => hF (hiff.mp h')), if_neg hF]
         omega
+  | @fieldVariants v₀ v_n out₀ υ_f υ' T n τs υs V f projs Pi hv hf hP hout _ ih =>
+      intro old hr hto
+      subst hv hP hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt] at hc
+      rw [hf] at hc
+      cases hc
+      have := ih hrc hto
+      have hs := Values.ffCount_set_m605B (D := D) (Δ := Δ) (Γh := Γh) (x := υ') hf
+      simp only [Value.ffCount_m605B]
+      omega
 
 private theorem sum_map_set_m605B {f : BC.Binder × Value → Nat} :
     ∀ {l : List (BC.Binder × Value)} {i : Nat} {x y : BC.Binder × Value}, l[i]? = some y →

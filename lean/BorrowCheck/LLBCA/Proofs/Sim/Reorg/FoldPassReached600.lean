@@ -77,7 +77,7 @@ theorem Value.atX_comp_of_stored_m600A {X : Value} {σ u : BC.Ty} {P : BC.PathEl
       | mutLoan h => exact h
   | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
     | ifThenElse => simp [Value.actStored] at hs
 
 /-- The header reads the component by `loan`. -/
@@ -95,7 +95,7 @@ theorem Value.atX_toBC_of_comp_m600A {X : Value} {σ u : BC.Ty} {P : BC.PathElem
       exact .resFut h
   | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
     | ifThenElse => simp [Value.actStored] at hs
 
 /-- The stored type of a valid activated node is valid. -/
@@ -116,7 +116,7 @@ theorem Value.stored_valid_m600A {Γ : BC.LftCtx} {X : Value} {σ : BC.Ty}
         ⟨by simpa only [BC.LftVar.monadLift_eq_ofOpt, BC.LftValidV_ofOpt] using hβ, hf⟩
   | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
     | ifThenElse => simp [Value.actStored] at hs
 
 end BorrowCheck.LLBCA

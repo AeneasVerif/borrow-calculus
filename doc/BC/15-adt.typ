@@ -408,7 +408,9 @@ $
 & #pfnvars($cal(D)$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$)
   = union.big_k #pfnvars($cal(D)$, $upsilon_k$) \
 & #pfnvars($cal(D)$, $#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$)
-  = #ptyvars($#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$)
+  = #ptyvars($#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$) \
+& #pfnvars($cal(D)$, $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $n$)$)$)
+  = union.big_(n, #ov($upsilon_k$) | #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$)) union.big_k #pfnvars($cal(D)$, $upsilon_k$)
 $
 ]
 We require that every such type variable be marked #kw("Call"):
@@ -449,6 +451,8 @@ $
   #plfts($#ov($ell^?_i$)$) union union.big_j #plfts($tau_j$) \
 & #prestrictedlfts($#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$)$)
   = union.big_k #prestrictedlfts($upsilon_k$) \
+& #prestrictedlfts($#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $n$)$)$)
+  = union.big_(n, #ov($upsilon_k$) | #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$)) union.big_k #prestrictedlfts($upsilon_k$) \
 & #prestrictedlfts($#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$) \
 & quad = #plfts($#tfnptr($n$, $cal(C)$, $#ov($tau_k$)$, $tau$)$)
 $

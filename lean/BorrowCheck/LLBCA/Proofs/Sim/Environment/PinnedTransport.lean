@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.CyclicSetsEq
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VisibleChild
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.InsideFolded
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.WriteReadCases
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.MutablePaths
@@ -25,109 +26,7 @@ their content and the premise of `frozen_kill_steps`. -/
 
 namespace BorrowCheck.LLBCA
 
-/-! ### Visible paths in a value -/
-
-/-- The child value that `toBC` converts at the path element `e`, if any: the step
-    `Value.VisibleAlong` enters. -/
-def Value.visibleChildAt : Value → PathElem → Option Value
-  | .tuple vs, .field i => vs[i]?
-  | .mutBorrow _ _ _ _ _ v, .deref => some v
-  | .fakeMutLoan _ v, .loan => some v
-  | .shrLoan _ _ _ v, .loan => some v
-  | .resLoan true _ _ _ _ v _ _ _ _ _, .loan => some v
-  | .box v, .deref => some v
-  | .adt _ _ true _ _ vs _ _ _, .field i => vs[i]?
-  | .ifThenElse _ _ v _ _, .ifThenElse => some v
-  | _, _ => none
-
-theorem Value.visibleAlong_nil (v : Value) : v.VisibleAlong [] := by
-  simp [Value.VisibleAlong]
-
-theorem Value.visibleAlong_cons {v : Value} {e : PathElem} {P : PathElems} :
-    v.VisibleAlong (e :: P) ↔ ∃ c, v.visibleChildAt e = some c ∧ c.VisibleAlong P := by
-  cases v with
-  | tuple vs =>
-      cases e with
-      | field i => simp [Value.VisibleAlong, Value.visibleChildAt]
-      | _ => simp [Value.VisibleAlong, Value.visibleChildAt]
-  | mutBorrow =>
-      cases e with
-      | deref => simp [Value.VisibleAlong, Value.visibleChildAt]
-      | _ => simp [Value.VisibleAlong, Value.visibleChildAt]
-  | fakeMutLoan =>
-      cases e with
-      | loan => simp [Value.VisibleAlong, Value.visibleChildAt]
-      | _ => simp [Value.VisibleAlong, Value.visibleChildAt]
-  | shrLoan =>
-      cases e with
-      | loan => simp [Value.VisibleAlong, Value.visibleChildAt]
-      | _ => simp [Value.VisibleAlong, Value.visibleChildAt]
-  | resLoan res =>
-      cases res with
-      | true =>
-          cases e with
-          | loan => simp [Value.VisibleAlong, Value.visibleChildAt]
-          | _ => simp [Value.VisibleAlong, Value.visibleChildAt]
-      | false => simp [Value.VisibleAlong, Value.visibleChildAt]
-  | box =>
-      cases e with
-      | deref => simp [Value.VisibleAlong, Value.visibleChildAt]
-      | _ => simp [Value.VisibleAlong, Value.visibleChildAt]
-  | adt T n cons =>
-      cases cons with
-      | true =>
-          cases e with
-          | field i => simp [Value.VisibleAlong, Value.visibleChildAt]
-          | _ => simp [Value.VisibleAlong, Value.visibleChildAt]
-      | false => simp [Value.VisibleAlong, Value.visibleChildAt]
-  | ifThenElse =>
-      cases e with
-      | ifThenElse => simp [Value.VisibleAlong, Value.visibleChildAt]
-      | _ => simp [Value.VisibleAlong, Value.visibleChildAt]
-  | _ => simp [Value.VisibleAlong, Value.visibleChildAt]
-
-theorem Value.childAt_of_visibleChildAt {v c : Value} {e : PathElem}
-    (h : v.visibleChildAt e = some c) : v.childAt e = some c := by
-  cases v with
-  | tuple vs =>
-      cases e with
-      | field i => simpa [Value.visibleChildAt, Value.childAt] using h
-      | _ => simp [Value.visibleChildAt] at h
-  | mutBorrow =>
-      cases e with
-      | deref => simpa [Value.visibleChildAt, Value.childAt] using h
-      | _ => simp [Value.visibleChildAt] at h
-  | fakeMutLoan =>
-      cases e with
-      | loan => simpa [Value.visibleChildAt, Value.childAt] using h
-      | _ => simp [Value.visibleChildAt] at h
-  | shrLoan =>
-      cases e with
-      | loan => simpa [Value.visibleChildAt, Value.childAt] using h
-      | _ => simp [Value.visibleChildAt] at h
-  | resLoan res =>
-      cases res with
-      | true =>
-          cases e with
-          | loan => simpa [Value.visibleChildAt, Value.childAt] using h
-          | _ => simp [Value.visibleChildAt] at h
-      | false => simp [Value.visibleChildAt] at h
-  | box =>
-      cases e with
-      | deref => simpa [Value.visibleChildAt, Value.childAt] using h
-      | _ => simp [Value.visibleChildAt] at h
-  | adt T n cons =>
-      cases cons with
-      | true =>
-          cases e with
-          | field i => simpa [Value.visibleChildAt, Value.childAt] using h
-          | _ => simp [Value.visibleChildAt] at h
-      | false => simp [Value.visibleChildAt] at h
-  | ifThenElse =>
-      cases e with
-      | ifThenElse => simpa [Value.visibleChildAt, Value.childAt] using h
-      | _ => simp [Value.visibleChildAt] at h
-  | _ => simp [Value.visibleChildAt] at h
+/-! ### Visible paths in a value (the basic facts are in `VisibleChild`) -/
 
 theorem Value.upToFoldedChildAt_of_visibleChildAt {v c : Value} {e : PathElem}
     (h : v.visibleChildAt e = some c) : v.upToFoldedChildAt e = some c := by
@@ -149,6 +48,13 @@ theorem Value.upToFoldedChildAt_of_visibleChildAt {v c : Value} {e : PathElem}
   | tuple =>
       cases e with
       | field i => simpa [Value.visibleChildAt, Value.upToFoldedChildAt] using h
+      | _ => simp [Value.visibleChildAt] at h
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          by_cases hn : n < V.length
+          · simpa [Value.visibleChildAt, Value.upToFoldedChildAt, hn] using h
+          · simp [Value.visibleChildAt, hn] at h
       | _ => simp [Value.visibleChildAt] at h
   | mutBorrow | box =>
       cases e with
@@ -268,6 +174,14 @@ theorem Value.initLfts_visibleChildAt {v c : Value} {e : PathElem}
               simpa [Value.initLfts] using Values.initLfts_subset_of_getElem? h
           | _ => simp [Value.visibleChildAt] at h
       | false => simp [Value.visibleChildAt] at h
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          by_cases hn : n < V.length
+          · simp only [Value.visibleChildAt, hn, ↓reduceIte] at h
+            simpa [Value.initLfts, hn] using Values.initLfts_subset_of_getElem? h
+          · simp [Value.visibleChildAt, hn] at h
+      | _ => simp [Value.visibleChildAt] at h
   | ifThenElse =>
       cases e with
       | ifThenElse =>
@@ -342,6 +256,14 @@ theorem Value.visibleChildAt_eraseCyclicSets (v : Value) (e : PathElem) :
       cases o with
       | none => simp [Value.eraseCyclicSets, Value.visibleChildAt]
       | some u => simp [Value.eraseCyclicSets, Value.visibleChildAt]
+  | variants =>
+      cases e with
+      | field i =>
+          simp only [Value.eraseCyclicSets, Value.visibleChildAt, Values.eraseCyclicSets_eq_map]
+          split
+          · simp
+          · rfl
+      | _ => simp [Value.eraseCyclicSets, Value.visibleChildAt]
   | _ => simp [Value.eraseCyclicSets, Value.visibleChildAt]
 
 theorem Value.visibleAlong_eraseCyclicSets (v : Value) (P : PathElems) :
@@ -385,6 +307,11 @@ theorem Value.upToFoldedChildAt_eraseCyclicSets (v : Value) (e : PathElem) :
       cases o with
       | none => simp [Value.eraseCyclicSets, Value.upToFoldedChildAt]
       | some => simp [Value.eraseCyclicSets, Value.upToFoldedChildAt]
+  | variants =>
+      cases e with
+      | field i =>
+          simp [Value.eraseCyclicSets, Value.upToFoldedChildAt, Values.eraseCyclicSets_eq_map]
+      | _ => simp [Value.eraseCyclicSets, Value.upToFoldedChildAt]
   | mutBorrow | fakeMutLoan | shrLoan | box | ifThenElse =>
       cases e with
       | _ => simp [Value.eraseCyclicSets, Value.upToFoldedChildAt]
@@ -596,6 +523,24 @@ theorem Write.visibleAlong_iff {v nv out : Value} {P : PathElems} (h : Write v P
                       List.getElem?_set_ne hj]
               | _ => simp [Value.VisibleAlong]
           | false => simp [Value.VisibleAlong]
+  | @fieldVariants v₀ nv₀ out₀ υ_f υ' T n τs υs V f P₀ Pi hv hg hP hout hw ih =>
+      subst hv hP hout
+      have hlt : f < υs.length := (List.getElem?_eq_some_iff.mp hg).1
+      cases Q with
+      | nil => simp [Value.visibleAlong_nil]
+      | cons e Q =>
+          cases e with
+          | field j =>
+              by_cases hn : n < V.length
+              · by_cases hj : f = j
+                · subst hj
+                  simp only [Value.visibleAlong_cons, Value.visibleChildAt, hn, ↓reduceIte,
+                    List.getElem?_set_self hlt, hg, Option.some.injEq, exists_eq_left']
+                  exact ih Q (fun e S hQ' => hQ e S (by simp [hQ']))
+                · simp [Value.visibleAlong_cons, Value.visibleChildAt, hn,
+                    List.getElem?_set_ne hj]
+              · simp [Value.visibleAlong_cons, Value.visibleChildAt, hn]
+          | _ => simp [Value.VisibleAlong]
   | ifThenElse hv hP hout hw ih =>
       subst hv hP hout
       cases Q with
@@ -1709,98 +1654,19 @@ theorem Write.initLfts_subset_new {source target new : Value} {P : PathElems}
           · rcases Finset.mem_union.mp (ih ha) with ha | ha
             · exact Finset.mem_union_left _ (Values.initLfts_subset_of_getElem? hget ha)
             · exact Finset.mem_union_right _ ha
+  | @fieldVariants source new target inner inner' T n τs vs V i P Q hv hget hP hout hinner ih =>
+      subst_vars
+      by_cases hn : n < V.length
+      · simp only [Value.initLfts, hn, ↓reduceIte]
+        intro a ha
+        rcases Finset.mem_union.mp (Values.initLfts_set_subset_union ha) with ha | ha
+        · exact Finset.mem_union_left _ ha
+        · rcases Finset.mem_union.mp (ih ha) with ha | ha
+          · exact Finset.mem_union_left _ (Values.initLfts_subset_of_getElem? hget ha)
+          · exact Finset.mem_union_right _ ha
+      · simp [Value.initLfts, hn]
 
 /-! ### The BC view and the initial lifetimes along a path -/
-
-theorem Value.toBC_lifetimes_visibleChildAt {v c : Value} {e : PathElem}
-    (h : v.visibleChildAt e = some c) : c.toBC.lifetimes ⊆ v.toBC.lifetimes := by
-  intro x hx
-  cases v with
-  | tuple vs =>
-      cases e with
-      | field i =>
-          simp only [Value.visibleChildAt] at h
-          simp only [Value.toBC, BC.Ty.lifetimes]
-          exact mem_foldl_union_lifetimes.mpr
-            (Or.inr ⟨c.toBC, List.mem_map.mpr ⟨c, List.mem_of_getElem? h, rfl⟩, hx⟩)
-      | _ => simp [Value.visibleChildAt] at h
-  | mutBorrow =>
-      cases e with
-      | deref =>
-          simp only [Value.visibleChildAt, Option.some.injEq] at h
-          subst h
-          simp [Value.toBC, BC.Ty.lifetimes, hx]
-      | _ => simp [Value.visibleChildAt] at h
-  | fakeMutLoan =>
-      cases e with
-      | loan =>
-          simp only [Value.visibleChildAt, Option.some.injEq] at h
-          subst h
-          simp [Value.toBC, BC.Ty.lifetimes, hx]
-      | _ => simp [Value.visibleChildAt] at h
-  | shrLoan vis =>
-      cases e with
-      | loan =>
-          simp only [Value.visibleChildAt, Option.some.injEq] at h
-          subst h
-          cases vis with
-          | false => simpa [Value.toBC] using hx
-          | true => simp [Value.toBC, BC.Ty.lifetimes, hx]
-      | _ => simp [Value.visibleChildAt] at h
-  | resLoan res =>
-      cases res with
-      | true =>
-          cases e with
-          | loan =>
-              simp only [Value.visibleChildAt, Option.some.injEq] at h
-              subst h
-              simp [Value.toBC, BC.Ty.lifetimes, hx]
-          | _ => simp [Value.visibleChildAt] at h
-      | false => simp [Value.visibleChildAt] at h
-  | box =>
-      cases e with
-      | deref =>
-          simp only [Value.visibleChildAt, Option.some.injEq] at h
-          subst h
-          simpa [Value.toBC, BC.Ty.lifetimes] using hx
-      | _ => simp [Value.visibleChildAt] at h
-  | adt T n cons =>
-      cases cons with
-      | true =>
-          cases e with
-          | field i =>
-              simp only [Value.visibleChildAt] at h
-              simp only [Value.toBC, BC.Ty.lifetimes]
-              exact mem_foldl_union_lifetimes.mpr
-                (Or.inr ⟨c.toBC, List.mem_map.mpr ⟨c, List.mem_of_getElem? h, rfl⟩, hx⟩)
-          | _ => simp [Value.visibleChildAt] at h
-      | false => simp [Value.visibleChildAt] at h
-  | ifThenElse s b =>
-      cases e with
-      | ifThenElse =>
-          simp only [Value.visibleChildAt, Option.some.injEq] at h
-          subst h
-          cases b with
-          | false => simp [Value.toBC, BC.Ty.lifetimes, hx]
-          | true => simp [Value.toBC, BC.Ty.lifetimes, hx]
-      | _ => simp [Value.visibleChildAt] at h
-  | _ => simp [Value.visibleChildAt] at h
-
-/-- The lifetimes of the BC view of a value read along a visible path are lifetimes of the BC
-    view of the root. -/
-theorem Read.toBC_lifetimes_subset {v r : Value} {P : PathElems} (h : Read v P r)
-    (hv : v.VisibleAlong P) : r.toBC.lifetimes ⊆ v.toBC.lifetimes := by
-  induction P generalizing v with
-  | nil =>
-      have he := Read.det h (.base rfl rfl)
-      subst he
-      exact Finset.Subset.refl _
-  | cons e P ih =>
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp h
-      obtain ⟨c', hc', hv'⟩ := Value.visibleAlong_cons.mp hv
-      obtain rfl : c' = c :=
-        Option.some.inj ((Value.childAt_of_visibleChildAt hc').symm.trans hc)
-      exact (ih hcr hv').trans (Value.toBC_lifetimes_visibleChildAt hc')
 
 /-- A write along a path that is not visible keeps the BC view and the initial lifetimes BC
     sees: it changes a child that neither `toBC` nor `init_lfts` looks at. -/
@@ -1886,6 +1752,20 @@ theorem Write.outer_eq_of_not_visibleAlong {source target new : Value} {P : Path
           have hr₁ : Read (.adt T n true αs τs vs ηs ζ φ) [.field i] inner :=
             .fieldAdt rfl hget rfl (.base rfl rfl)
           exact ⟨hw₁.toBC_congr hr₁ hc.1, hw₁.initLfts_congr hr₁ hc.2⟩
+  | @fieldVariants source new target inner inner' T n τs vs V i P Q hv hget hP hout hinner ih =>
+      subst_vars
+      by_cases hnV : n < V.length
+      · have hc := ih (fun h => hn (Value.visibleAlong_cons.mpr
+          ⟨_, by simp [Value.visibleChildAt, hnV, hget], h⟩))
+        have hw₁ : Write (.variants T n τs vs V) [.field i] inner'
+            (.variants T n τs (vs.set i inner') V) :=
+          .fieldVariants rfl hget rfl rfl (.base rfl rfl)
+        have hr₁ : Read (.variants T n τs vs V) [.field i] inner :=
+          .fieldVariants rfl hget rfl (.base rfl rfl)
+        exact ⟨hw₁.toBC_congr hr₁ hc.1, hw₁.initLfts_congr hr₁ hc.2⟩
+      · have hle : V.length ≤ n := by omega
+        exact ⟨by simp only [Value.toBC, List.set_eq_of_length_le hle],
+          by simp [Value.initLfts, hnV]⟩
 
 /-- A write keeps the BC view and the initial lifetimes BC sees of its root within those of the
     root and of the written value, and when it reaches a position BC sees, the value read

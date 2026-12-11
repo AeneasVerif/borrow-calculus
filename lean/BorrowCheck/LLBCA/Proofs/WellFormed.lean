@@ -407,6 +407,10 @@ noncomputable def Value.alphaAt (Γ : LftCtx) : BC.LftSet → Value → PathElem
       match vs[i]? with
       | some v => Value.alphaAt Γ Α v P
       | none => Α
+  | Α, .variants _ _ _ vs _, .field i :: P =>
+      match vs[i]? with
+      | some v => Value.alphaAt Γ Α v P
+      | none => Α
   | Α, _, _ => Α
 
 /-- The coverage conjunct of the cyclic clauses of `Value.WellFormed` (cyclic mutable
@@ -657,6 +661,12 @@ theorem mapOptNoLayout_congr_lifetimes {f g : Option Lifetime → Option Lifetim
       intro h
       simp only [BC.Ty.lifetimes] at h
       simp only [BC.Ty.mapOptLifetimesNoLayout, mapOptNoLayouts_congr_lifetimes ihυ h]
+  | variants T τs V _ ihV =>
+      intro h
+      rw [BC.Ty.mapOptLifetimesNoLayout_variants, BC.Ty.mapOptLifetimesNoLayout_variants]
+      refine congrArg _ (BC.Variants.map_optMap_congr fun υs hυs =>
+        List.map_congr_left fun υ hυ => ihV υs hυs υ hυ fun x hx => h x ?_)
+      exact BC.Ty.mem_lifetimes_variants.mpr ⟨υs, hυs, υ, hυ, hx⟩
   | fnPtr n C τs τ ihs ih =>
       intro h
       simp only [BC.Ty.lifetimes, Finset.mem_union] at h
@@ -1497,6 +1507,23 @@ theorem Value.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx}
               omega
             exact ⟨T_d, hd, hshape, hα, hτ, hn, hc, hnc, hlen, hcompat, htyped,
               listKey vs hvs hvsSize, hwfa⟩
+        | variants T index τs vs V =>
+            obtain ⟨hnone, hfields, hvs⟩ := hwf
+            have listKey : ∀ vs : List Value,
+                Values.WellFormed D Δ Γ Α vs false →
+                sizeOf vs < n + 1 →
+                Values.WellFormed D Δ Γ Α vs true := by
+              intro vs
+              induction vs with
+              | nil => intro _ _; trivial
+              | cons w ws ihTail =>
+                  intro hws hsz
+                  exact ⟨ih hws.1 (by simp at hsz; omega),
+                    ihTail hws.2 (by simp at hsz ⊢; omega)⟩
+            have hvsSize : sizeOf vs < n + 1 := by
+              simp only [Value.variants.sizeOf_spec] at hsize
+              omega
+            exact ⟨hnone, hfields, listKey vs hvs hvsSize⟩
   exact key (sizeOf v + 1) h (Nat.lt_succ_self _)
 
 /-- The list counterpart of `Value.WellFormed.mono_allowDead`. -/
@@ -1629,6 +1656,14 @@ private theorem Value.WellFormed.read_at_true {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hvs, _⟩ := hwf
       simpa only [Value.alphaAt, hlookup] using
         ih (Values.WellFormed.get hvs _ hi)
+  | fieldVariants hv hlookup hP _ ih =>
+      subst hv
+      subst hP
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      subst hget
+      simpa only [Value.alphaAt, hlookup] using
+        ih (Values.WellFormed.get hwf.2.2 _ hi)
 
 /-- Every value reachable inside a well-formed value is well-formed, at the
     *permissive* mode.
@@ -1739,7 +1774,7 @@ theorem Value.alphaAt_append {Γ : LftCtx} {v r : Value} {P : PathElems}
       subst hP
       simp only [Value.alphaAt, List.cons_append, hlookup]
       exact ih
-  | fieldAdt hv hlookup hP _ ih =>
+  | fieldAdt hv hlookup hP _ ih | fieldVariants hv hlookup hP _ ih =>
       intro Α Q
       subst hv
       subst hP
@@ -1778,6 +1813,12 @@ theorem Value.alphaAt_write_self {Γ : LftCtx} {Α : BC.LftSet}
       exact ih
   | @fieldAdt _ _ _ vi vi' T n? cons αs τs vs _ _ _ i _ _
       hv hlookup hP hout _ ih =>
+      subst hv; subst hP; subst hout
+      obtain ⟨hi, _⟩ := List.getElem?_eq_some_iff.mp hlookup
+      have hset : (vs.set i vi')[i]? = some vi' := by simp [hi]
+      simp only [Value.alphaAt, hlookup, hset]
+      exact ih
+  | @fieldVariants _ _ _ vi vi' T n τs vs V i _ _ hv hlookup hP hout _ ih =>
       subst hv; subst hP; subst hout
       obtain ⟨hi, _⟩ := List.getElem?_eq_some_iff.mp hlookup
       have hset : (vs.set i vi')[i]? = some vi' := by simp [hi]
@@ -1851,7 +1892,7 @@ theorem Value.Frozen.read {Γ : LftCtx} {v r : Value} {P : PathElems}
       subst hget
       exact ih
         (Values.Frozen.get (by simpa only [Value.Frozen] using hfrozen) _ hi)
-  | fieldAdt hv hlookup _ _ ih =>
+  | fieldAdt hv hlookup _ _ ih | fieldVariants hv hlookup _ _ ih =>
       subst hv
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       subst hget
@@ -1965,6 +2006,11 @@ theorem Value.AllValidLifetimes.read {Γ : LftCtx} {w r : Value}
       cases αs? with
       | none => exact ih (Values.AllValidLifetimes.get hal.2 _ hi)
       | some αs => exact ih (Values.AllValidLifetimes.get hal.2.2.2.2 _ hi)
+  | fieldVariants he0 hlookup _ _ ih =>
+      subst he0
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      subst hget
+      exact ih (Values.AllValidLifetimes.get hal.1 _ hi)
 
 /-- Future-view sequences are preserved by lifetime-context weakening. -/
 theorem subtypeSequence.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
@@ -2169,6 +2215,10 @@ theorem Forgettable.change_alpha_of_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
   | ifThenElse he _ ht ih =>
       subst he
       exact .ifThenElse rfl (ih hΑ hhid) (ht.change_alpha_of_inside hΑ)
+  | variants hv _ hbc ih =>
+      subst hv
+      exact .variants rfl (fun i hi => ih i hi hΑ (fun η hη =>
+        hhid η (Values.mem_hidden_of_getElem hi hη))) (hbc.change_alpha_of_inside hΑ)
 
 /-- `Forgettable.change_alpha_of_hidden` for a value whose hidden lifetimes are live: no
     lifetime of `Α` dropped as dead is one of them. -/
@@ -2489,6 +2539,26 @@ theorem Value.WellFormed.change_alpha_of_hidden {D : BC.DeclCtx} {Δ : TyVarCtx}
                   (fun ⟨γ, hγ, hle⟩ => ⟨γ, hγ, BC.LftLe.kill_mono ζ hle⟩)),
               listKey vs hvs (fun η hη => hhid η (List.mem_append_right _ hη)) hvsSize,
               hwfa⟩
+        | variants T idx τs vs V =>
+            obtain ⟨hnone, hfields, hvs⟩ := hwf
+            have listKey : ∀ vs : List Value,
+                Values.WellFormed D Δ Γ Α vs allowDead →
+                (∀ η ∈ Values.hidden vs, some η ∈ Α → η ∉ Γ.live → some η ∈ Α') →
+                sizeOf vs < n + 1 →
+                Values.WellFormed D Δ Γ Α' vs allowDead := by
+              intro vs
+              induction vs with
+              | nil => intro _ _ _; trivial
+              | cons w ws ihTail =>
+                  intro hws hh hsz
+                  exact ⟨ih hws.1 hΑ (fun η hη => hh η (List.mem_append_left _ hη))
+                      (by simp at hsz; omega),
+                    ihTail hws.2 (fun η hη => hh η (List.mem_append_right _ hη))
+                      (by simp at hsz ⊢; omega)⟩
+            have hvsSize : sizeOf vs < n + 1 := by
+              simp only [Value.variants.sizeOf_spec] at hsize
+              omega
+            exact ⟨hnone, hfields, listKey vs hvs hhid hvsSize⟩
   exact key (sizeOf v + 1) h hΑ hhid (Nat.lt_succ_self _)
 
 /-- `Value.WellFormed.change_alpha_of_hidden` for a value whose hidden lifetimes are live:
@@ -2680,6 +2750,10 @@ theorem Forgettable.mono_of_hidden {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.Lf
   | ifThenElse he _ ht ih =>
       subst he
       exact .ifThenElse rfl (ih hΓΓ' hrev) (ht.mono hΓΓ')
+  | variants hv _ hbc ih =>
+      subst hv
+      exact .variants rfl (fun i hi => ih i hi hΓΓ' (fun η hη =>
+        hrev η (Values.mem_hidden_of_getElem hi hη))) (hbc.mono hΓΓ')
 
 theorem Values.AnchorsDead.get {Γ : LftCtx} {vs : List Value} (h : Values.AnchorsDead Γ vs) :
     ∀ k (hk : k < vs.length), vs[k].AnchorsDead Γ := by
@@ -2819,6 +2893,12 @@ theorem Forgettable.lower {Δ : TyVarCtx} {S T : LftCtx} {Α : BC.LftSet}
       subst he
       exact .ifThenElse rfl (ih hHL hanc hc hl)
         (ht.mono (BC.Ctx.Le.of_subset hc fun _ hx => .dead rfl fun h => hx (hl h)))
+  | variants hv _ hbc ih =>
+      subst hv
+      exact .variants rfl (fun i hi => ih i hi
+        (fun η hη => hHL η (Values.mem_hidden_of_getElem hi hη))
+        (Values.AnchorsDead.get hanc i hi) hc hl)
+        (hbc.mono (BC.Ctx.Le.of_subset hc fun _ hx => .dead rfl fun h => hx (hl h)))
 
 /-- The (*) conditions survive a change between two contexts deriving the same
     orderings (each a weakening of the other): both contexts have the same live
@@ -3045,6 +3125,14 @@ theorem not_mem_lifetimes_mapOpt {g : Option Lifetime → Option Lifetime}
   | cons T n τs υs ihτ ihυ =>
       simp only [BC.Ty.mapOptLifetimes, BC.Ty.lifetimes] at h ⊢
       exact hlist υs ihυ h
+  | variants T τs V _ ihV =>
+      rw [BC.Ty.mapOptLifetimes_variants]
+      intro hm
+      obtain ⟨υs, hυs, υ, hυ, hxυ⟩ := BC.Ty.mem_lifetimes_variants.mp hm
+      obtain ⟨υs₀, hυs₀, rfl⟩ := BC.Variants.some_mem_map_optMap.mp hυs
+      obtain ⟨υ₀, hυ₀, rfl⟩ := List.mem_map.mp hυ
+      exact ihV υs₀ hυs₀ υ₀ hυ₀ (fun h' => h (BC.Ty.mem_lifetimes_variants.mpr
+        ⟨υs₀, hυs₀, υ₀, hυ₀, h'⟩)) hxυ
   | fnPtr n C τs τ ihs ih =>
       simp only [BC.Ty.mapOptLifetimes, BC.Ty.lifetimes, Finset.mem_union,
         not_or] at h ⊢
@@ -3548,6 +3636,23 @@ theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
               exact ⟨αs, θ₀, hsome, fun α hα => hopt (hlfts α hα),
                 fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (htypes τ hτ),
                 BCValueAllFrozenDeep.mono hΓΓ' hθ⟩
+        | variants T idx τs vs V =>
+            have listKey : ∀ vs : List Value,
+                Values.Frozen Γ vs →
+                sizeOf vs < n + 1 →
+                Values.Frozen Γ' vs := by
+              intro vs
+              induction vs with
+              | nil =>
+                  intro h hsize
+                  trivial
+              | cons v vs ihTail =>
+                  intro h hsize
+                  exact ⟨ih h.1 (by simp at hsize; omega),
+                    ihTail h.2 (by simp at hsize ⊢; omega)⟩
+            refine ⟨listKey vs h.1 ?_, BCValueAllFrozenDeep.mono hΓΓ' h.2⟩
+            simp only [Value.variants.sizeOf_spec] at hsize
+            omega
   exact key (sizeOf v + 1) h (Nat.lt_succ_self _)
 
 /-- Value well-formedness is preserved by lifetime-context weakening.
@@ -3770,6 +3875,28 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
               (fun αs θ₀ he => let h := hα αs θ₀ he; ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.mono hΓΓ'⟩), hτ, hn, hc, hnc, hlen, hcompat,
               fun hc' k hk hk' => (htype hc' k hk hk').mono (hΓΓ'.kill _),
               listKey vs (fun η hη => hrev η (List.mem_append_right _ hη)) hvs hvsSize, hwfa⟩
+        | variants T idx τs vs V =>
+            obtain ⟨hnone, hfields, hvs⟩ := hwf
+            have listKey : ∀ vs : List Value,
+                (∀ η ∈ Values.hidden vs, η ∈ Γ.live → η ∈ Γ'.live) →
+                Values.WellFormed D Δ Γ Α vs allowDead →
+                sizeOf vs < n + 1 →
+                Values.WellFormed D Δ Γ' Α vs allowDead := by
+              intro vs
+              induction vs with
+              | nil =>
+                  intro _ hwf hsize
+                  trivial
+              | cons v vs ihTail =>
+                  intro hh hwf hsize
+                  exact ⟨ih hDeadBack (fun η hη => hh η (List.mem_append_left _ hη)) hwf.1
+                      (by simp at hsize; omega),
+                    ihTail (fun η hη => hh η (List.mem_append_right _ hη)) hwf.2
+                      (by simp at hsize ⊢; omega)⟩
+            have hvsSize : sizeOf vs < n + 1 := by
+              simp only [Value.variants.sizeOf_spec] at hsize
+              omega
+            exact ⟨hnone, hfields, listKey vs hrev hvs hvsSize⟩
   exact key (sizeOf v + 1) hDeadBack hrev hwf (Nat.lt_succ_self _)
 
 /-- **Lowering well-formedness** (permissive mode) from `S` to a context `T` with fewer live
@@ -4004,8 +4131,26 @@ theorem Value.WellFormed.lower {D : BC.DeclCtx} {Δ : TyVarCtx} {S T : LftCtx}
               listKey vs hvs (fun η hη => hHL η (List.mem_append_right _ hη)) (fun hb => (hanc hb).2)
                 hvsSize,
               hwfa⟩
+        | variants T' idx τs vs V =>
+            obtain ⟨hnone, hfields, hvs⟩ := hwf
+            have listKey : ∀ vs : List Value,
+                Values.WellFormed D Δ S Α vs true → (∀ η ∈ Values.hidden vs, η ∈ S.live) →
+                (b = false → Values.AnchorsDead S vs) → sizeOf vs < n + 1 →
+                Values.WellFormed D Δ T Α' vs true := by
+              intro vs
+              induction vs with
+              | nil => intro _ _ _ _; trivial
+              | cons w ws ihTail =>
+                  intro hws hh ha hsz
+                  exact ⟨ih hws.1 hΑ (fun η hη => hh η (List.mem_append_left _ hη))
+                      (fun hb => (ha hb).1) (by simp at hsz; omega),
+                    ihTail hws.2 (fun η hη => hh η (List.mem_append_right _ hη))
+                      (fun hb => (ha hb).2) (by simp at hsz ⊢; omega)⟩
+            have hvsSize : sizeOf vs < n + 1 := by
+              simp only [Value.variants.sizeOf_spec] at hsize
+              omega
+            exact ⟨hnone, hfields, listKey vs hvs hHL hanc hvsSize⟩
   exact key (sizeOf v + 1) (b := false) hwf hΑ hHL (fun _ => hanc) (Nat.lt_succ_self _)
-
 theorem subtypeSequence.baseToLatest {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {τ_f : BC.Ty} {τs : List BC.Ty}
     (h : subtypeSequence D Δ Γ Α τ_f τs) :
@@ -4141,6 +4286,15 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value} {τ :
   | folded hv hne hs => exact .folded hv hne (hs.mono hΓΓ')
   | cons hv hτ hlenτ hcompat hlen _ ih =>
       exact .cons hv hτ hlenτ hcompat hlen (fun k hk => ih k hk hΓΓ')
+  | variants hv hτ hd hlenτ hcompat hV' hlk hlen _ hσ hlenm hcm ih =>
+      exact .variants hv hτ hd hlenτ hcompat hV' hlk hlen (fun k hk => ih k hk hΓΓ') hσ hlenm hcm
+  | consVariants hv hτ hd hlenτ hcompat hV' hlk hlen _ hσ hlenm hcm ih =>
+      exact .consVariants hv hτ hd hlenτ hcompat hV' hlk hlen (fun k hk => ih k hk hΓΓ') hσ
+        hlenm hcm
+  | variantsAdt hv hτ hd hlenα hlenτ hcompat hm hex hσ hlen _ ih =>
+      exact .variantsAdt hv hτ hd hlenα hlenτ hcompat hm hex hσ hlen (fun k hk => ih k hk hΓΓ')
+  | variantsCons hv hτ hlenτ hcompat hlen _ ih =>
+      exact .variantsCons hv hτ hlenτ hcompat hlen (fun k hk => ih k hk hΓΓ')
 
 /-- LLBCα subtyping preserves liveness of every concrete mutable loan. -/
 private theorem Values.MutLoansLive.pointwise {Γ : LftCtx} :
@@ -4295,6 +4449,26 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     subst hv
     subst hv'
     exact Values.MutLoansLive.pointwise _ _ hlen (fun i hi => ih i hi) h
+  case variants =>
+    intro _ Λ v v' T T_d n τs τs' vs vs' V V' σ hv hv' _ _ _ _ _ _ _ _ _ _ _ _ _ hlen _ ih h
+    subst v
+    subst v'
+    exact Values.MutLoansLive.pointwise vs vs' hlen (fun i hi => ih i hi) h
+  case consVariants =>
+    intro _ Λ v v' T T_d n τs vs vs' V hv hv' _ _ _ _ hlen _ ih h
+    subst v
+    subst v'
+    exact Values.MutLoansLive.pointwise vs vs' hlen (fun i hi => ih i hi) h
+  case variantsCons =>
+    intro _ Λ v v' T T_d n τs vs vs' V hv hv' _ _ _ hlen _ ih h
+    subst v
+    subst v'
+    exact Values.MutLoansLive.pointwise vs vs' hlen (fun i hi => ih i hi) h
+  case variantsAdt =>
+    intro _ Λ v v' T T_d n τs τs' αs' σ vs vs' V hv hv' _ _ hlen _ _ _ _ _ _ _ ih h
+    subst v
+    subst v'
+    exact Values.MutLoansLive.pointwise vs vs' hlen (fun i hi => ih i hi) h
   case bot =>
     intro _ Λ v v' v_inner v'_inner τ hv hv' hinner
       hforget hcompat ih h
@@ -4648,6 +4822,48 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                     exact ⟨⟨T_d, hd, (length_coe αs).trans (hlenα αs θ₀ rfl).1 |>.symm,
                       hlenτ.symm⟩,
                       fun τ hτ => (hwfa τ hτ).toL⟩
+        | variants T idx ts vs V =>
+            obtain ⟨hnone, ⟨Td, hd, hn, hV, hfs⟩, hvs⟩ := hwf
+            have hfields : ∀ k (hk : k < vs.length),
+                BC.Ty.WellFormedL D Δ.toBC vs[k].toBC := by
+              intro k hk
+              refine ih (Values.WellFormed.get hvs k hk) ?_
+              have hcomponent := Values.getElem_sizeOf_lt vs k hk
+              simp only [Value.variants.sizeOf_spec] at hsize
+              omega
+            obtain ⟨hargs, ⟨Td', hd', hτlen, hVlen, hlenF, hcomp⟩, hwV⟩ :=
+              BC.Ty.WellFormedL.variants_iff.mp hV.toL
+            obtain rfl := hd.unique hd'
+            rw [List.length_set] at hVlen
+            obtain ⟨hlen, hcompat⟩ := hfs _ rfl
+            have hnV : idx < V.length := hVlen ▸ hn
+            simp only [Value.toBC]
+            rw [BC.Ty.WellFormedL.variants_iff]
+            refine ⟨hargs, ⟨Td, hd, hτlen, by rw [List.length_set]; exact hVlen,
+              fun m υs hm => ?_, fun m υs hm k hk hk' => ?_⟩, fun υs hυs υ hυ => ?_⟩
+            · by_cases hmn : m = idx
+              · subst hmn
+                rw [BC.Variants.lookup_set_self hnV] at hm
+                cases hm
+                rw [List.length_map, hlen, BC.TypeDecl.length_fieldTypes]
+              · rw [BC.Variants.lookup_set_ne hmn] at hm
+                exact hlenF m υs (by rw [BC.Variants.lookup_set_ne hmn]; exact hm)
+            · by_cases hmn : m = idx
+              · subst hmn
+                rw [BC.Variants.lookup_set_self hnV] at hm
+                cases hm
+                have hv : k < vs.length := by simpa only [List.length_map] using hk
+                have hc : BC.Compat D vs[k].toBC _ := hcompat k hv (by rw [← hlen]; exact hv)
+                simp only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem_map] at hc
+                simpa only [List.getElem_map] using hc.symm
+              · rw [BC.Variants.lookup_set_ne hmn] at hm
+                exact hcomp m υs (by rw [BC.Variants.lookup_set_ne hmn]; exact hm) k hk hk'
+            · rcases BC.Variants.mem_of_mem_set hυs with hm | he
+              · exact hwV υs (BC.Variants.mem_set_of_lookup_none hnone hm) υ hυ
+              · cases he
+                obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hυ
+                obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hv
+                exact hfields k hk
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 /-! ### Inversion of `Value.WellFormed` at the value shapes carrying an optional
@@ -4814,6 +5030,17 @@ def Value.BCWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → Prop
           ∀ k (hk : k < vs.length) (hk' : k < τf.length),
             CompatType D vs[k] τf[k]) ∧
       (∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ) ∧
+      Values.BCWellFormed D Δ vs
+  | .variants T n τs vs V =>
+      BC.Variants.lookup V n = none ∧
+      (∃ T_d, D.HasTypeDecl T T_d ∧
+        n < T_d.constructors.length ∧
+        BC.Ty.WellFormed D Δ.toBC
+          (.variants T τs (V.set n (some (T_d.fieldTypes n T_d.emptyLftArgs τs)))) ∧
+        ∀ τf, T_d.fieldTypes n T_d.emptyLftArgs τs = τf →
+          vs.length = τf.length ∧
+          ∀ k (hk : k < vs.length) (hk' : k < τf.length),
+            CompatType D vs[k] τf[k]) ∧
       Values.BCWellFormed D Δ vs
   | .bot none τ => BC.Ty.WellFormed D Δ.toBC τ
   | .bot (some v) τ =>
@@ -4983,6 +5210,17 @@ theorem Value.BCWellFormed.toBC_closed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Val
           intro τ hτ
           obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hτ
           exact Values.BCWellFormed.toBC_closed hvs v hv
+  | variants T n ts vs V =>
+      obtain ⟨hnone, ⟨Td, -, -, hV, -⟩, hvs⟩ := h
+      have hc := hV.closed
+      simp only [BC.Ty.Closed, BC.Ty.ClosedIn, BC.Variants.LC_iff] at hc
+      simp only [Value.toBC, BC.Ty.Closed, BC.Ty.ClosedIn, BC.Variants.LC_iff]
+      refine ⟨hc.1, fun υs hυs υ hυ => ?_⟩
+      rcases BC.Variants.mem_of_mem_set hυs with hm | he
+      · exact hc.2 υs (BC.Variants.mem_set_of_lookup_none hnone hm) υ hυ
+      · cases he
+        obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hυ
+        exact Values.BCWellFormed.toBC_closed hvs v hv
   | bot ov τ =>
       cases ov with
       | none =>
@@ -5176,6 +5414,10 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
                 hlenτ, hnlt, hlenf, hcompat⟩, fun τ hτ => (hwfa τ hτ),
               listKey vs hvs (by
                 simp only [Value.adt.sizeOf_spec] at hsize; omega)⟩
+        | variants T idx τs vs V =>
+            obtain ⟨hnone, hfields, hvs⟩ := hwf
+            exact ⟨hnone, hfields, listKey vs hvs (by
+              simp only [Value.variants.sizeOf_spec] at hsize; omega)⟩
         | bot inner τ =>
             cases inner with
             | none =>
@@ -5397,6 +5639,48 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
                     simp only [Value.toBC, BC.Ty.WellFormedL.adt_iff]
                     exact ⟨⟨T_d, hd, (length_coe αs).trans (hlenα αs θ₀ rfl).1 |>.symm,
                       hlenτ.symm⟩, fun τ hτ => (hwfa τ hτ).toL⟩
+        | variants T idx ts vs V =>
+            obtain ⟨hnone, ⟨Td, hd, hn, hV, hfs⟩, hvs⟩ := hwf
+            have hfields : ∀ k (hk : k < vs.length),
+                BC.Ty.WellFormedL D Δ.toBC vs[k].toBC := by
+              intro k hk
+              refine ih (Values.BCWellFormed.get hvs k hk) ?_
+              have hcomponent := Values.getElem_sizeOf_lt vs k hk
+              simp only [Value.variants.sizeOf_spec] at hsize
+              omega
+            obtain ⟨hargs, ⟨Td', hd', hτlen, hVlen, hlenF, hcomp⟩, hwV⟩ :=
+              BC.Ty.WellFormedL.variants_iff.mp hV.toL
+            obtain rfl := hd.unique hd'
+            rw [List.length_set] at hVlen
+            obtain ⟨hlen, hcompat⟩ := hfs _ rfl
+            have hnV : idx < V.length := hVlen ▸ hn
+            simp only [Value.toBC]
+            rw [BC.Ty.WellFormedL.variants_iff]
+            refine ⟨hargs, ⟨Td, hd, hτlen, by rw [List.length_set]; exact hVlen,
+              fun m υs hm => ?_, fun m υs hm k hk hk' => ?_⟩, fun υs hυs υ hυ => ?_⟩
+            · by_cases hmn : m = idx
+              · subst hmn
+                rw [BC.Variants.lookup_set_self hnV] at hm
+                cases hm
+                rw [List.length_map, hlen, BC.TypeDecl.length_fieldTypes]
+              · rw [BC.Variants.lookup_set_ne hmn] at hm
+                exact hlenF m υs (by rw [BC.Variants.lookup_set_ne hmn]; exact hm)
+            · by_cases hmn : m = idx
+              · subst hmn
+                rw [BC.Variants.lookup_set_self hnV] at hm
+                cases hm
+                have hv : k < vs.length := by simpa only [List.length_map] using hk
+                have hc : BC.Compat D vs[k].toBC _ := hcompat k hv (by rw [← hlen]; exact hv)
+                simp only [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem_map] at hc
+                simpa only [List.getElem_map] using hc.symm
+              · rw [BC.Variants.lookup_set_ne hmn] at hm
+                exact hcomp m υs (by rw [BC.Variants.lookup_set_ne hmn]; exact hm) k hk hk'
+            · rcases BC.Variants.mem_of_mem_set hυs with hm | he
+              · exact hwV υs (BC.Variants.mem_set_of_lookup_none hnone hm) υ hυ
+              · cases he
+                obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hυ
+                obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hv
+                exact hfields k hk
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 /-- The closed form of `Value.BCWellFormed.toBC`. -/
@@ -5566,6 +5850,20 @@ theorem Value.Frozen.toBCDeep {Γ : LftCtx} {v : Value}
                 have hlt := Values.getElem_sizeOf_lt vs i hi
                 simp only [Value.adt.sizeOf_spec] at hsize
                 omega) (Values.Frozen.get hfrozen.1 i hi) rfl
+      | variants T idx τs vs V =>
+          have hV := hfrozen.2
+          simp only [BCValueAllFrozenDeep] at hV
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          intro υs hυs υ hυ
+          rcases BC.Variants.mem_of_mem_set hυs with hm | he
+          · exact hV υs hm υ hυ
+          · cases he
+            obtain ⟨inner, hinnerMem, rfl⟩ := List.mem_map.mp hυ
+            obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hinnerMem
+            exact ih (sizeOf vs[i]) (by
+              have hlt := Values.getElem_sizeOf_lt vs i hi
+              simp only [Value.variants.sizeOf_spec] at hsize
+              omega) (Values.Frozen.get hfrozen.1 i hi) rfl
       | bot inner τ => simp only [Value.toBC, BCValueAllFrozenDeep]
 
 /-- A lifetime map that never produces `∅` never produces `∅` on lifetime variables. -/
@@ -5636,6 +5934,12 @@ theorem isMoveable_mapOpt_of_nonEmpty {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       simp only [BC.Ty.mapOptLifetimes, BC.Ty.isMoveable_cons, List.forall_mem_map]
         at h ⊢
       exact fun υ hυ => ihυ υ hυ (h υ hυ)
+  | variants T τs V _ ihV =>
+      intro h
+      rw [BC.Ty.mapOptLifetimes_variants, BC.Ty.isMoveable_variants] at h
+      rw [BC.Ty.mapOptLifetimes_variants, BC.Ty.isMoveable_variants]
+      exact BC.Variants.forall_mem_map_optMap.mpr fun υs hυs υ hυ =>
+        ihV υs hυs υ hυ (BC.Variants.forall_mem_map_optMap.mp h υs hυs υ hυ)
   | bot => intro _; simp only [BC.Ty.mapOptLifetimes, BC.Ty.isMoveable_bot]
   | fnPtr => intro _; simp only [BC.Ty.mapOptLifetimes, BC.Ty.isMoveable_fnPtr]
   | symbolic => intro _; simp only [BC.Ty.mapOptLifetimes, BC.Ty.isMoveable_symbolic]
@@ -5678,7 +5982,7 @@ theorem copyable_mapOpt_of_nonEmpty {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       cases h with
       | var hv hc => exact .var hv hc
       | lit hv | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv | ifThenElse hv _ _
-      | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+      | fnPtr hv | adt hv _ _ _ _ | cons hv _ | variants hv _ => cases hv
   | tuple τs ih =>
       intro h
       simp only [BC.Ty.mapOptLifetimes] at h ⊢
@@ -5692,7 +5996,7 @@ theorem copyable_mapOpt_of_nonEmpty {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
           simp only [← hτs, List.getElem_map] at this
           exact ih _ (List.getElem_mem hi') this
       | lit hv | var hv _ | shrBorrow hv | shrLoan hv _ | symbolic hv | ifThenElse hv _ _
-      | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+      | fnPtr hv | adt hv _ _ _ _ | cons hv _ | variants hv _ => cases hv
   | shrBorrow α σ _ =>
       intro h
       simp only [BC.Ty.mapOptLifetimes] at h ⊢
@@ -5703,7 +6007,7 @@ theorem copyable_mapOpt_of_nonEmpty {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
           rw [hβ']
           exact .shrBorrow (α := β') rfl
       | lit hv | var hv _ | tuple hv _ | shrLoan hv _ | symbolic hv | ifThenElse hv _ _
-      | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+      | fnPtr hv | adt hv _ _ _ _ | cons hv _ | variants hv _ => cases hv
   | shrLoan α σ ih =>
       intro h
       simp only [BC.Ty.mapOptLifetimes] at h ⊢
@@ -5719,7 +6023,7 @@ theorem copyable_mapOpt_of_nonEmpty {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
           rw [ha, ← BC.LftVar.monadLift_eq_ofOpt]
           exact .shrLoan rfl (ih hc)
       | lit hv | var hv _ | shrBorrow hv | tuple hv _ | symbolic hv | ifThenElse hv _ _
-      | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+      | fnPtr hv | adt hv _ _ _ _ | cons hv _ | variants hv _ => cases hv
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro h
       simp only [BC.Ty.mapOptLifetimes] at h ⊢
@@ -5730,7 +6034,7 @@ theorem copyable_mapOpt_of_nonEmpty {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
           rw [← he₁] at h₁
           exact .ifThenElse rfl (ih₀ h₀) (ih₁ h₁)
       | lit hv | var hv _ | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv
-      | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+      | fnPtr hv | adt hv _ _ _ _ | cons hv _ | variants hv _ => cases hv
   | symbolic =>
       intro _
       simp only [BC.Ty.mapOptLifetimes]
@@ -5773,7 +6077,7 @@ theorem copyable_mapOpt_of_nonEmpty {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
             simp only [List.getElem_map]
             exact ih _ (List.getElem_mem hj') hc
       | lit hv | var hv _ | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv
-      | ifThenElse hv _ _ | fnPtr hv | cons hv _ => cases hv
+      | ifThenElse hv _ _ | fnPtr hv | cons hv _ | variants hv _ => cases hv
   | cons T n τs υs _ ihυ =>
       intro h
       simp only [BC.Ty.mapOptLifetimes] at h ⊢
@@ -5787,43 +6091,59 @@ theorem copyable_mapOpt_of_nonEmpty {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
           simp only [← hυs, List.getElem_map] at this
           exact ihυ _ (List.getElem_mem hk') this
       | lit hv | var hv _ | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv
-      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ => cases hv
+      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | variants hv _ => cases hv
+  | variants T τs V _ ihV =>
+      intro h
+      rw [BC.Ty.mapOptLifetimes_variants] at h
+      rw [BC.Ty.mapOptLifetimes_variants]
+      cases h with
+      | variants hv hc =>
+          injection hv with _ _ hV
+          refine .variants rfl (fun m υs hm k hk => ?_)
+          obtain ⟨υs₀, h₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hm
+          have hk' : k < υs₀.length := by simpa using hk
+          have h₁ := hc m (υs₀.map (BC.Ty.mapOptLifetimes g₁))
+            (by rw [← hV, BC.Variants.lookup_map_optMap, h₀]; rfl) k (by simpa using hk')
+          simp only [List.getElem_map] at h₁ ⊢
+          exact ihV υs₀ (BC.Variants.lookup_mem h₀) _ (List.getElem_mem hk') h₁
+      | lit hv | var hv _ | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv
+      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
   | mutBorrow =>
       intro h
       simp only [BC.Ty.mapOptLifetimes] at h
       cases h with
       | lit hv | var hv _ | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv
-      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | cons hv _ | variants hv _ => cases hv
   | mutLoan =>
       intro h
       simp only [BC.Ty.mapOptLifetimes] at h
       cases h with
       | lit hv | var hv _ | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv
-      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | cons hv _ | variants hv _ => cases hv
   | resLoan =>
       intro h
       simp only [BC.Ty.mapOptLifetimes] at h
       cases h with
       | lit hv | var hv _ | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv
-      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | cons hv _ | variants hv _ => cases hv
   | resBorrow =>
       intro h
       simp only [BC.Ty.mapOptLifetimes] at h
       cases h with
       | lit hv | var hv _ | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv
-      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | cons hv _ | variants hv _ => cases hv
   | box =>
       intro h
       simp only [BC.Ty.mapOptLifetimes] at h
       cases h with
       | lit hv | var hv _ | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv
-      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | cons hv _ | variants hv _ => cases hv
   | bot =>
       intro h
       simp only [BC.Ty.mapOptLifetimes] at h
       cases h with
       | lit hv | var hv _ | shrBorrow hv | tuple hv _ | shrLoan hv _ | symbolic hv
-      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | cons hv _ => cases hv
+      | ifThenElse hv _ _ | fnPtr hv | adt hv _ _ _ _ | cons hv _ | variants hv _ => cases hv
 
 /-- A moveable type whose lifetimes are all live has moveable lifetime images: a moveable
     loan carries `∅`, which is not live. -/
@@ -5883,6 +6203,13 @@ theorem isMoveable_mapOpt_of_allLive {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : B
       simp only [BC.Ty.mapOptLifetimes, BC.Ty.isMoveable_cons, List.forall_mem_map]
         at h ⊢
       exact fun υ hυ => ihυ υ hυ (hυs υ hυ) (h υ hυ) g
+  | variants T τs V _ ihV =>
+      intro h g
+      have hV := BC.Ty.LiveLifetimes_variants.mp hl
+      rw [BC.Ty.isMoveable_variants] at h
+      rw [BC.Ty.mapOptLifetimes_variants, BC.Ty.isMoveable_variants]
+      exact BC.Variants.forall_mem_map_optMap.mpr fun υs hυs υ hυ =>
+        ihV υs hυs υ hυ (hV υs hυs υ hυ) (h υs hυs υ hυ) g
   | bot τ _ => intro _ g; simp only [BC.Ty.mapOptLifetimes, BC.Ty.isMoveable_bot]
   | symbolic s l =>
       intro _ g; simp only [BC.Ty.mapOptLifetimes, BC.Ty.isMoveable_symbolic]

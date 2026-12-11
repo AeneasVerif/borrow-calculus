@@ -130,9 +130,9 @@ theorem Value.AnchMB_m207B.write_arlNew_m625A {G : Finset Lifetime} {root out ol
         obtain ⟨v₀, rfl, hwv, -⟩ := Write.cons_inv_fakeMutLoan_m154D hwc
         rcases hwv.read_cases hrM with ⟨hdisj, hr₁⟩ | ⟨S, rfl, hnS⟩ |
           ⟨S, hZS, hSne, m, hm, hwm⟩
-        · have hR₀ : v₀.StructAlong R := Value.StructAlong.of_visibleAlong_m151D
-            ((hwv.visibleAlong_iff R fun e S he => hdisj.left ⟨e :: S, he.symm⟩).mp
-              hR.visibleAlong_m151D) hR.edges_m151D
+        · have hR₀ : v₀.StructAlong R :=
+            (hwv.structAlong_iff_m637 R fun e S he => hdisj.left ⟨e :: S, he.symm⟩).mp
+              hR
           exact h Q₀ a τ_p₁ τ_c₁ β τ_f γ v₀ R ℓ α₀ α τ_p_0 τ_p w hv₀ hr₀ hR₀ hr₁
         · cases S with
           | nil =>
@@ -152,11 +152,11 @@ theorem Value.AnchMB_m207B.write_arlNew_m625A {G : Finset Lifetime} {root out ol
           | nil => exact absurd rfl hSne
           | cons e' S =>
               obtain ⟨w₀, rfl, -, -⟩ := Write.cons_inv_mutBorrow hwm
-              have hR₀ : v₀.StructAlong R := Value.StructAlong.of_visibleAlong_m151D
-                ((hwv.visibleAlong_iff R fun e'' S'' he => by
+              have hR₀ : v₀.StructAlong R :=
+                (hwv.structAlong_iff_m637 R fun e'' S'' he => by
                   have := congrArg List.length he
                   rw [hZS] at this
-                  simp at this).mp hR.visibleAlong_m151D) hR.edges_m151D
+                  simp at this).mp hR
               exact h Q₀ a τ_p₁ τ_c₁ β τ_f γ v₀ R ℓ α₀ α τ_p_0 τ_p w₀ hv₀ hr₀ hR₀ hm
 
 /-- **A leaf write of an activated reserved loan keeps the peeled part `mb`** given the borrows of

@@ -84,6 +84,7 @@ noncomputable def Value.pendingCount
   -- The lifetime parameters of an ADT designate no loan or borrow, so only the
   -- fields can hold a pending obligation (mirrors `Value.noLifetimeFor`).
   | .adt _ _ _ _ _ vs _ _ _ => Values.pendingCount Γ vs
+  | .variants _ _ _ vs _ => Values.pendingCount Γ vs
   | .bot none _ => 0
   | .bot (some v) _ => v.pendingCount Γ
   | .ifThenElse _ _ v _ _ => v.pendingCount Γ
@@ -201,6 +202,15 @@ private theorem Values.noLifetimeFor_noHardPending_of
         apply ih vs[i].depth
         · have hlt := Values.getElem_sizeOf_lt vs i hi
           simp only [Value.depth, Value.adt.sizeOf_spec] at hdepth ⊢
+          omega
+        · rfl
+    | variants T n? τs vs V =>
+        simp only [Value.pendingCount, Value.noLifetimeFor]
+        apply Values.pendingCount_eq_zero_iff
+        intro i hi
+        apply ih vs[i].depth
+        · have hlt := Values.getElem_sizeOf_lt vs i hi
+          simp only [Value.depth, Value.variants.sizeOf_spec] at hdepth ⊢
           omega
         · rfl
     | mutLoan vis ℓ α₀ α τ_f τs =>
@@ -401,6 +411,17 @@ private theorem Value.noLifetimeFor_noHardPending
         apply ih vs[i].depth
         · have hlt := Values.getElem_sizeOf_lt vs i hi
           simp only [Value.depth, Value.adt.sizeOf_spec] at hdepth ⊢
+          omega
+        · exact hcomponent
+        · rfl
+    | variants T n? τs vs V =>
+        simp only [Value.noLifetimeFor] at hnone
+        apply Values.noLifetimeFor_noHardPending_of
+          (hnone := hnone)
+        intro i hi hcomponent
+        apply ih vs[i].depth
+        · have hlt := Values.getElem_sizeOf_lt vs i hi
+          simp only [Value.depth, Value.variants.sizeOf_spec] at hdepth ⊢
           omega
         · exact hcomponent
         · rfl
@@ -691,6 +712,34 @@ private theorem Value.pendingCount_pos_ready_read
         exact ⟨.field i :: Q, r,
           .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr,
           hp, hf⟩
+    | variants T n? τs vs V =>
+        have exists_pos : ∀ xs : List Value,
+            0 < Values.pendingCount Γ xs →
+            ∃ i, ∃ hi : i < xs.length,
+              0 < xs[i].pendingCount Γ := by
+          intro xs hxs
+          induction xs with
+          | nil => simp [Values.pendingCount] at hxs
+          | cons head tail ihList =>
+              simp only [Values.pendingCount] at hxs
+              by_cases hhead : 0 < head.pendingCount Γ
+              · exact ⟨0, by simp, by simpa using hhead⟩
+              · have hheadZero :=
+                  Nat.eq_zero_of_not_pos hhead
+                obtain ⟨i, hi, hpositive⟩ :=
+                  ihList (by simpa [hheadZero] using hxs)
+                exact ⟨i + 1, by simpa using Nat.succ_lt_succ hi,
+                  by simpa only [List.getElem_cons_succ] using hpositive⟩
+        obtain ⟨i, hi, hcomponent⟩ :=
+          exists_pos vs (by simpa only [Value.pendingCount] using hpos)
+        obtain ⟨Q, r, hr, hp, hf⟩ :=
+          ih vs[i].depth (by
+            have hlt := Values.getElem_sizeOf_lt vs i hi
+            simp only [Value.depth, Value.variants.sizeOf_spec] at hdepth ⊢
+            omega) hcomponent rfl
+        exact ⟨.field i :: Q, r,
+          .fieldVariants rfl (List.getElem?_eq_getElem hi) rfl hr,
+          hp, hf⟩
     | mutLoan vis ℓ α₀ α τ_f τs =>
         by_cases! hα₀ : (¬ BC.LftLive Γ α₀)
         · exact ⟨[], _, .base rfl rfl,
@@ -950,6 +999,10 @@ private noncomputable def Value.pendingCountAt
           match vs[i]? with
           | none => none
           | some v => v.pendingCountAt Γ P
+      | .variants _ _ _ vs _, .field i =>
+          match vs[i]? with
+          | none => none
+          | some v => v.pendingCountAt Γ P
       | _, _ => none
 
 private theorem Read.pendingCountAt
@@ -988,7 +1041,7 @@ private theorem Read.pendingCountAt
       subst hP
       simp only [Value.pendingCountAt, hlookup]
       exact ih
-  | fieldAdt hv hlookup hP hinner ih =>
+  | fieldAdt hv hlookup hP hinner ih | fieldVariants hv hlookup hP hinner ih =>
       subst hv
       subst hP
       simp only [Value.pendingCountAt, hlookup]
@@ -1071,6 +1124,15 @@ private theorem Write.pendingCount_balance
         (Γ := Γ) (new := replacement) hlookup
       omega
   | @fieldAdt _ _ _ old replacement T n? cns αs τs vs _ _ _ i projs Pi
+      hv hlookup hP hout hinner ih =>
+      subst hv
+      subst hP
+      subst hout
+      simp only [Value.pendingCount, Value.pendingCountAt, hlookup]
+      have hlist := Values.pendingCount_set_balance
+        (Γ := Γ) (new := replacement) hlookup
+      omega
+  | @fieldVariants _ _ _ old replacement T n? τs vs V i projs Pi
       hv hlookup hP hout hinner ih =>
       subst hv
       subst hP
@@ -1224,6 +1286,10 @@ private noncomputable def Value.hardCountAt
           match vs[i]? with
           | none => none
           | some v => v.hardCountAt Γ P
+      | .variants _ _ _ vs _, .field i =>
+          match vs[i]? with
+          | none => none
+          | some v => v.hardCountAt Γ P
       | _, _ => none
 
 private theorem Read.hardCountAt
@@ -1262,7 +1328,7 @@ private theorem Read.hardCountAt
       subst hP
       simp only [Value.hardCountAt, hlookup]
       exact ih
-  | fieldAdt hv hlookup hP hinner ih =>
+  | fieldAdt hv hlookup hP hinner ih | fieldVariants hv hlookup hP hinner ih =>
       subst hv
       subst hP
       simp only [Value.hardCountAt, hlookup]
@@ -1349,6 +1415,15 @@ private theorem Write.hardCount_balance
         (Γ := Γ) (new := replacement) hlookup
       omega
   | @fieldAdt _ _ _ old replacement T n? cns αs τs vs _ _ _ i projs Pi
+      hv hlookup hP hout hinner ih =>
+      subst hv
+      subst hP
+      subst hout
+      simp [Value.hardCountAt, hlookup]
+      have hlist := Values.hardCount_set_balance
+        (Γ := Γ) (new := replacement) hlookup
+      omega
+  | @fieldVariants _ _ _ old replacement T n? τs vs V i projs Pi
       hv hlookup hP hout hinner ih =>
       subst hv
       subst hP

@@ -452,6 +452,68 @@ theorem Subtype.pinnedMutBorrowTargets {Δ : TyVarCtx}
           have hi' : i < vs'.length := by omega
           exact ⟨vs'[i], by simp only [Value.childAt, List.getElem?_eq_getElem hi'], ih i hi⟩
       | var | deref | loan | ifThenElse | cycle | bot => simp [Value.childAt] at hc
+  case variants =>
+    intro Α Λ source target T T_d n τs τs' vs vs' V V' σ hsource htarget hT₀ hlenτ₀ harity₀ hτs₀
+      hVV₀ hV'₀ hnone hincl₀ hlenμ₀ hμ₀ hσ₀ hlnew₀ hcnew₀ hlen hcomponents ih
+    subst source
+    subst target
+    apply Value.PinnedMutBorrowTargets.ofChildren
+    · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
+    · intro e c hc
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hc
+          subst c
+          have hi' : i < vs'.length := by omega
+          exact ⟨vs'[i], by simp only [Value.childAt, List.getElem?_eq_getElem hi'], ih i hi⟩
+      | var | deref | loan | ifThenElse | cycle | bot => simp [Value.childAt] at hc
+  case consVariants =>
+    intro Α Λ source target T T_d n τs vs vs' V hsource htarget hT hn hV hnone hlen hcomponents ih
+    subst source
+    subst target
+    apply Value.PinnedMutBorrowTargets.ofChildren
+    · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
+    · intro e c hc
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hc
+          subst c
+          have hi' : i < vs'.length := by omega
+          exact ⟨vs'[i], by simp only [Value.childAt, List.getElem?_eq_getElem hi'], ih i hi⟩
+      | var | deref | loan | ifThenElse | cycle | bot => simp [Value.childAt] at hc
+  case variantsCons =>
+    intro Α Λ source target T T_d n τs vs vs' V hsource htarget hT hn hV hlen hcomponents ih
+    subst source
+    subst target
+    apply Value.PinnedMutBorrowTargets.ofChildren
+    · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
+    · intro e c hc
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hc
+          subst c
+          have hi' : i < vs'.length := by omega
+          exact ⟨vs'[i], by simp only [Value.childAt, List.getElem?_eq_getElem hi'], ih i hi⟩
+      | var | deref | loan | ifThenElse | cycle | bot => simp [Value.childAt] at hc
+  case variantsAdt =>
+    intro Α Λ source target T T_d n τs τs' αs' σ vs vs' V hsource htarget hlenτ' hcompat' hlen
+      hcomponents hT hα hn hex hσ htyped ih
+    subst source
+    subst target
+    apply Value.PinnedMutBorrowTargets.ofChildren
+    · intros; simp only [ne_eq, reduceCtorEq, not_false_eq_true]
+    · intro e c hc
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hc
+          subst c
+          have hi' : i < vs'.length := by omega
+          exact ⟨vs'[i], by simp only [Value.childAt, List.getElem?_eq_getElem hi'], ih i hi⟩
+      | var | deref | loan | ifThenElse | cycle | bot => simp [Value.childAt] at hc
   case adt =>
     intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs' ηs ζ ζ' φ φ'
       hsource htarget hshape hshape' hlenτ hcompτ hargs hη hφ hζ hex hlen hcomponents hfields ih

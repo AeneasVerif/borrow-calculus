@@ -79,9 +79,11 @@ theorem Env.varPayload_notClass_m42 {Γ : BC.LftCtx} {Ω₀ t : Env} {π : Path}
 
 /-! ### Off `Env.ForgetRouteM40`: below a `var`, or a forget-free named path (L2′/L3′ mechanized) -/
 
-/-- Every child step but a `var` payload is a `Value.ForgetStepM40`. -/
+/-- Every child step but a `var` payload is a `Value.ForgetStepM40` (a set of variants being
+    guarded, `n < |V|`, as a well-formed one is). -/
 theorem Value.forgetStepM40_of_childAt {v c : Value} {e : PathElem} (h : v.childAt e = some c)
-    (he : e ≠ .var) : v.ForgetStepM40 e c := by
+    (he : e ≠ .var) (hvl : ∀ T n τs vs V, v = .variants T n τs vs V → n < V.length) :
+    v.ForgetStepM40 e c := by
   by_cases hf : v.forgetChildAt e = some c
   · exact .inl (.inl hf)
   · cases v with
@@ -105,6 +107,12 @@ theorem Value.forgetStepM40_of_childAt {v c : Value} {e : PathElem} (h : v.child
             cases ζ with
             | none => simp_all [Value.childAt, Value.forgetChildAt]
             | some z => exact .inr ⟨T, n, cons, αs, τs, vs, ηs, z, φ, i, rfl, rfl, h⟩
+        | var | loan | deref | bot | cycle | ifThenElse => simp [Value.childAt] at h
+    | variants T n τs vs V =>
+        cases e with
+        | field i =>
+            exact absurd (by simpa [Value.forgetChildAt, Value.childAt, hvl T n τs vs V rfl] using h)
+              hf
         | var | loan | deref | bot | cycle | ifThenElse => simp [Value.childAt] at h
     | var x w =>
         cases e with
@@ -148,15 +156,20 @@ theorem Value.forgetStepM40_of_childAt {v c : Value} {e : PathElem} (h : v.child
         | var | deref | loan | cycle | bot | field | ifThenElse =>
             simp_all [Value.childAt, Value.forgetChildAt]
 
-/-- A path with no `var` step is a `Value.ForgetAlongM40` path. -/
+/-- A path with no `var` step is a `Value.ForgetAlongM40` path (the sets of variants read in the
+    value being guarded). -/
 theorem Value.forgetAlongM40_of_read : ∀ {P : PathElems} {v r : Value}, Read v P r →
-    PathElem.var ∉ P → v.ForgetAlongM40 P
-  | [], _, _, _, _ => trivial
-  | e :: P, v, r, hr, hP => by
+    PathElem.var ∉ P →
+    (∀ Q T n τs vs V, Read v Q (.variants T n τs vs V) → n < V.length) → v.ForgetAlongM40 P
+  | [], _, _, _, _, _ => trivial
+  | e :: P, v, r, hr, hP, hg => by
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [List.mem_cons, not_or] at hP
-      exact ⟨c, Value.forgetStepM40_of_childAt hc (Ne.symm hP.1),
-        Value.forgetAlongM40_of_read hcr hP.2⟩
+      refine ⟨c, Value.forgetStepM40_of_childAt hc (Ne.symm hP.1) fun T n τs vs V hv => ?_,
+        Value.forgetAlongM40_of_read hcr hP.2 fun Q T n τs vs V hQ => ?_⟩
+      · subst hv
+        exact hg [] T n τs vs V (.base rfl rfl)
+      · exact hg (e :: Q) T n τs vs V (Read.cons_iff.mpr ⟨c, hc, hQ⟩)
 
 /-- A read path that is not forget-free crosses a forgettability source. -/
 theorem Value.forgetSource_of_not_forgetFree : ∀ {P : PathElems} {v r : Value}, Read v P r →
@@ -178,23 +191,35 @@ theorem Value.forgetSource_of_not_forgetFree : ∀ {P : PathElems} {v r : Value}
 
 /-- **The positions off `Env.ForgetRouteM40`** (m42): a read position not reached by forgettability
     lies below a `var` payload, or in a named binding along a forget-free path. -/
-theorem Env.offForgetRoute_shape_m42 {x : Env} {π : Path} {r : Value} (hr : EnvRead x π r)
-    (hnf : ¬ x.ForgetRouteM40 π) :
+theorem Env.offForgetRoute_shape_m42 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {allowDead : Bool} {x : Env} (hwf : Env.WellFormed D Δ Γ x allowDead) {π : Path} {r : Value}
+    (hr : EnvRead x π r) (hnf : ¬ x.ForgetRouteM40 π) :
     PathElem.var ∈ π.projs ∨ ∃ (y : String) (root : Value),
       x.bindings[π.pos]? = some (.named y, root) ∧ root.ForgetFreeAlong π.projs := by
   by_cases hv : PathElem.var ∈ π.projs
   · exact .inl hv
   obtain ⟨b, root, hb, hrd⟩ := EnvRead.iff_bindings.mp hr
+  have hg : ∀ Q T n τs vs V, Read root Q (.variants T n τs vs V) → n < V.length := by
+    intro Q T n τs vs V hQ
+    obtain ⟨_, hw⟩ := hwf.readValue_hctx (π := ⟨π.pos, Q⟩)
+      (.base (by simp [Env.lookup, hb]) hQ)
+    obtain ⟨-, ⟨T_d, hd, hn, hVwf, -⟩, -⟩ := hw
+    obtain ⟨-, ⟨T_d', hd', -, hlenV, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+    obtain rfl := hd.unique hd'
+    rw [List.length_set] at hlenV
+    omega
   cases b with
-  | anon => exact absurd ⟨_, root, hb, .inl ⟨rfl, Value.forgetAlongM40_of_read hrd hv⟩⟩ hnf
+  | anon => exact absurd ⟨_, root, hb, .inl ⟨rfl, Value.forgetAlongM40_of_read hrd hv hg⟩⟩ hnf
   | named y =>
       refine .inr ⟨y, root, hb, ?_⟩
       by_contra hff
       obtain ⟨P₁, e, P₂, z, c, hP, hz, hc, hcr⟩ := Value.forgetSource_of_not_forgetFree hrd hff
       refine hnf ⟨_, root, hb, .inr ⟨P₁, e, P₂, z, c, hP, hz, hc, ?_⟩⟩
-      refine Value.forgetAlongM40_of_read hcr fun hm => hv ?_
-      rw [hP]
-      simp [hm]
+      refine Value.forgetAlongM40_of_read hcr (fun hm => hv ?_) fun Q T n τs vs V hQ => ?_
+      · rw [hP]
+        simp [hm]
+      · exact hg (P₁ ++ e :: Q) T n τs vs V
+          (hz.append (Read.cons_iff.mpr ⟨c, Value.childAt_of_forgetSourceAt hc, hQ⟩))
 
 /-- **Off `Env.FormedAtM21`, a member of a moving rest's class is at a forget-free named path**
     (m42, L2′/L3′): at a state of the phase with a witness, a mutable borrow read at a position
@@ -212,7 +237,7 @@ theorem Env.classMember_forgetFree_m42 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ �
       Env.OuterGateClass (Env.G2Gate Γ Ω₀) x π α₀ α) :
     ∃ (y : String) (root : Value),
       x.bindings[π.pos]? = some (.named y, root) ∧ root.ForgetFreeAlong π.projs := by
-  rcases Env.offForgetRoute_shape_m42 hr hnf with hv | h
+  rcases Env.offForgetRoute_shape_m42 hri.wellFormed hr hnf with hv | h
   · exfalso
     obtain ⟨b, root, hb, hrd⟩ := EnvRead.iff_bindings.mp hr
     obtain ⟨Q, R, name, w, hQ, hR, -⟩ := hrd.var_ancestor hv

@@ -7,6 +7,34 @@ public import BorrowCheck.LLBCA.Proofs.Reorganization
 
 namespace BorrowCheck.LLBCA
 
+/-- EqModComp-Variants with unchanged type arguments and other variants. -/
+theorem EqModComp.variants_same {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T : String} {n : Nat}
+    {ts : List BC.Ty} {vs ws : List Value} {V : List (Option (List BC.Ty))}
+    {x : Option (List BC.Ty)}
+    (hwf : (BC.Ty.variants T ts (V.set n x)).WellFormed D Δ)
+    (hnone : BC.Variants.lookup V n = none)
+    (hr : EqModCompList D vs ws) :
+    EqModComp D (.variants T n ts vs V) (.variants T n ts ws V) := by
+  obtain ⟨-, ⟨T_d, hd, harity, hVlen, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hwf.toL
+  rw [List.length_set] at hVlen
+  refine .variants rfl rfl hd rfl harity.symm (fun _ _ => .refl) rfl hVlen.symm hnone
+    (fun _ h => h) (fun m μs μs' h => ?_) (fun m μs μs' h l hl hl' => ?_) rfl
+    (fun m μs' h => ?_) (fun m μs' h l hl hl' => ?_) hr
+  · obtain ⟨h₁, h₂⟩ := h
+    rw [h₁] at h₂
+    cases h₂
+    rfl
+  · obtain ⟨h₁, h₂⟩ := h
+    rw [h₁] at h₂
+    cases h₂
+    exact .refl
+  · obtain ⟨h₁, h₂⟩ := h
+    rw [h₁] at h₂
+    cases h₂
+  · obtain ⟨h₁, h₂⟩ := h
+    rw [h₁] at h₂
+    cases h₂
+
 mutual
 
 
@@ -108,6 +136,9 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
         exact ⟨Td, hd, (hα γs θ (hβ.symm.trans he)).1⟩
       · intro xs θ ys θ' hx hy
         exact Option.some.inj (hx.symm.trans hy)
+  | variants T n ts vs V =>
+      obtain ⟨hnone, ⟨T_d, -, -, hV, -⟩, hvs⟩ := hw
+      exact EqModComp.variants_same hV hnone (EqModCompList.refl_weak hvs)
 termination_by sizeOf v
 
 theorem EqModCompList.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Value}
@@ -221,6 +252,11 @@ theorem Write.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx}
         exact ⟨Td, hd, (hα γs θ (hβ.symm.trans he)).1⟩
       · intro xs θ ys θ' hx hy
         exact Option.some.inj (hx.symm.trans hy)
+  | fieldVariants hv hg hP hout h ih =>
+      subst hv; subst hP; subst hout
+      obtain ⟨hnone, ⟨T_d, -, -, hV, -⟩, hvs⟩ := hw
+      exact EqModComp.variants_same hV hnone (EqModCompList.set_weak hvs hg
+        (ih (hvs.get hg) (hr.after_child (by simp [Value.childAt, hg])) hnew))
 
 theorem EnvEqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
     (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) : EnvEqModComp D Ω Ω := by

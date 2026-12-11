@@ -392,6 +392,14 @@ theorem BC.Ty.LoanAtFP.botForg_m581B (hD : D.WellFormed) {T : String} {αs : Lis
           subst h0
           exact BC.Ty.LoanAtFP.forgettable_m362B hD (.ite1 h') hw hfg
       | _ => simp only [reduceCtorEq] at *
+  | variants hl hg h' _ =>
+      intro hm hw Γ Α A hsub
+      subst hm
+      cases hsub with
+      | bot h0 _ hfg _ _ =>
+          subst h0
+          exact BC.Ty.LoanAtFP.forgettable_m362B hD (.variants hl hg h') hw hfg
+      | _ => simp only [reduceCtorEq] at *
 
 /-- **The old header is forgettable below any (LS1) node judgement** (round m581B): the judged
     node `N` (Subtype-Bot, through loans, or Dead-Right with `N` forgettable) holds the nested fold

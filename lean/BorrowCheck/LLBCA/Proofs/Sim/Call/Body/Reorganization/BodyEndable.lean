@@ -135,6 +135,16 @@ theorem endable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
       refine .cons rfl (fun k hk => ?_)
       simpa only [List.getElem_map] using
         ih k (by simpa using hk) (hυs _ (List.getElem_mem (by simpa using hk)))
+  | variants hv _ ih =>
+      intro ha
+      subst hv
+      obtain ⟨-, -, hυs⟩ := BC.Ty.WellFormedLayout.variants_iff.mp ha
+      rw [BC.Ty.subst_variants]
+      refine .variants rfl (fun n υs h k hk => ?_)
+      obtain ⟨υs₀, h₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp h
+      simpa only [List.getElem_map] using
+        ih n υs₀ h₀ k (by simpa using hk)
+          (hυs υs₀ (BC.Variants.lookup_mem h₀) _ (List.getElem_mem (by simpa using hk)))
   | adtPending hv hd hpend hforg =>
       intro ha
       subst hv

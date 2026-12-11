@@ -795,8 +795,12 @@ theorem Env.EndKit_m196C.cascadeStep_m216A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
         subst hc₁
         exact hrc₁
       unfold HasType at ht ⊢
+      have hvw₀ : w₀.VariantsWf D Δ.toBC :=
+        (((((hcore.core.wellFormedAndLive.toWellFormed.variantsWf.root
+          (show Ω.lookup i = some root by simp [Env.lookup, hget])).read hrK).child (e := .field k)
+          (by simp [Value.childAt, hk'])).read hr₀).child (e := .deref) rfl)
       exact BC.Subtype.trans (Write.subtype_back_le hW hrS
-        (Value.lowerHeader_subtype_back_m224B hT₁ hlen₁ hcomp b) ∅) ht
+        (Value.lowerHeader_subtype_back_m224B hT₁ hlen₁ hcomp b) hvw₀ ∅) ht
     have hget'' : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk'
     have hss := Env.endKS_inContent_m216A (e₀ := .field k) (c' := f') hk.simKitKS
       hk.fksViewHidUnprot hV (by simp [Env.lookup, hget]) hrK hwK

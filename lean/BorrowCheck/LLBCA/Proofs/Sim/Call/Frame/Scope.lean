@@ -468,6 +468,8 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       by_cases hη' : ηs = []
       · rw [hnil hη']
       · exact (scope_write (hwrite hη')).trans (scope_rename _ _)
+  | matchVariants hs hp hb hr heval =>
+      exact (scope_block heval hout).trans (scope_rawRefine hr)
   | loopOutOfFuel hs hn ho => simp [ho] at hout
   | loopContinue hs hn hg ht hv hb heval =>
       exact (scope_stmt heval hout).trans
@@ -476,8 +478,8 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       obtain ⟨r', he⟩ := state_of_lift (hl.trans (congrArg some hout))
       exact (scope_block hb he).trans (scope_subtype ht)
   | callOutOfFuel hs hn ho => simp [ho] at hout
-  | callBodyReturn hs hn hd hal htl hwargs hm hi hσ hsl hst hzero hops hinputs hf hg ht he
-      hb hle hp hoSub hwout hover hmove hdrop hpop hpDest hcDest hfDest hoverDest hwDest hfinal ho =>
+  | callBodyReturn hs hn hd hal htl hwargs hm hi hσ hsl hst hzero hops hinputs hf hg ht he hb hle hp
+      hoSub hwout hover hmove hdrop hpop hpDest hcDest hfDest hoverDest hwDest hfinal ho =>
       rw [ho] at hout
       cases hout
       have hbefore := (scope_op hmove).trans

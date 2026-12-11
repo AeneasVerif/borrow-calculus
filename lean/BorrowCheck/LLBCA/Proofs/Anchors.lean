@@ -49,6 +49,9 @@ theorem Value.hidden_eq_folds : ∀ v : Value, v.hidden = v.folds.flatMap (·.1)
   | .adt _ _ _ _ _ vs _ _ _ => by
       simp only [Value.hidden, Value.folds, List.flatMap_cons]
       rw [Values.hidden_eq_folds vs]
+  | .variants _ _ _ vs _ => by
+      simp only [Value.hidden, Value.folds, List.flatMap_cons, List.nil_append]
+      exact Values.hidden_eq_folds vs
 
 theorem Values.hidden_eq_folds :
     ∀ vs : List Value, Values.hidden vs = (Values.folds vs).flatMap (·.1)
@@ -271,6 +274,9 @@ theorem Value.noLifetimeFor.mono_live {Γ Γ' : BC.LftCtx} (hl : ∀ x, x ∈ Γ
   | .adt _ _ _ _ _ vs _ _ _, h => by
       simp only [Value.noLifetimeFor] at h ⊢
       exact Values.noLifetimeFor.mono_live hl (vs := vs) h
+  | .variants _ _ _ vs _, h => by
+      simp only [Value.noLifetimeFor] at h ⊢
+      exact fun w hw => Value.noLifetimeFor.mono_live hl (h w hw)
   | .mutLoan .., h => by
       simp only [Value.noLifetimeFor] at h ⊢
       exact ⟨hl _ h.1, hl _ h.2⟩
@@ -416,6 +422,9 @@ theorem BC.Ty.EndLifetimes.congr_live {D : BC.DeclCtx} {Γ Γ₂ : BC.LftCtx}
   | cons h₀ h₁ hlenτ hτ hlenυ _ ih => exact .cons h₀ h₁ hlenτ hτ hlenυ fun k hk => ih k hk hl
   | symbolic h₀ h₁ => exact .symbolic h₀ h₁
   | ifThenElse h₀ h₁ _ _ ih₀ ih₁ => exact .ifThenElse h₀ h₁ (ih₀ hl) (ih₁ hl)
+  | variants h₀ h₁ hlenτ hτ hlenV hnone hlens _ ih =>
+      exact .variants h₀ h₁ hlenτ hτ hlenV hnone hlens fun n υs υs' h k hk hk' =>
+        ih n υs υs' h k hk hk' hl
 
 open Classical in
 /-- The lifetime-ending judgement only reads the live lifetimes of its context. -/
@@ -488,6 +497,7 @@ theorem Value.EndLifetimes.congr_live {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx}
   | fnPtr hv hv' hlen hτs h₁ h₂ =>
       exact .fnPtr hv hv' hlen (fun j hj => hendDead _ ▸ hτs j hj) (B h₁) (B h₂)
   | ifThenElse hv hv' _ h₁ h₂ ih => exact .ifThenElse hv hv' ih (B h₁) (B h₂)
+  | variants hv hv' hlen _ h₁ ih => exact .variants hv hv' hlen ih (B h₁)
 
 /-- The lift of the lifetime-ending judgement, read in `Γ ∪ {hidden(Ω), ∅}`. -/
 theorem Env.EndLifetimes.iff_extend {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} :
@@ -700,6 +710,7 @@ theorem Value.AnchorsDead.mono {Γ Γ' : BC.LftCtx}
   | .bot _ _, _ => trivial
   | .fnPtr .., _ => trivial
   | .ifThenElse _ _ v _ _, h => Value.AnchorsDead.mono hd (v := v) h
+  | .variants _ _ _ vs _, h => Values.AnchorsDead.mono hd (vs := vs) h
 
 theorem Values.AnchorsDead.mono {Γ Γ' : BC.LftCtx}
     (hd : ∀ ζ, BC.LftDead Γ ζ → BC.LftDead Γ' ζ) :

@@ -35,6 +35,13 @@ theorem Value.childAt_eraseCyclicSets_tuD (v : Value) (e : PathElem) :
             List.getElem?_map]
       | var | deref | loan | cycle | bot | ifThenElse =>
           simp [Value.eraseCyclicSets, Value.childAt]
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          simp [Value.eraseCyclicSets, Value.childAt, Values.eraseCyclicSets_eq_map,
+            List.getElem?_map]
+      | var | deref | loan | cycle | bot | ifThenElse =>
+          simp [Value.eraseCyclicSets, Value.childAt]
   | bot o τ | deadMutBorrow _ _ _ _ τ o | deadShrBorrow _ _ τ o =>
       cases o with
       | none | some =>
@@ -59,7 +66,7 @@ theorem Value.eq_mutLoan_of_eraseCyclicSets_tuD {v : Value} {vis : Bool} {ℓ : 
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | adt | fnPtr | ifThenElse => simp [Value.eraseCyclicSets] at h
+  | cyclicResLoan | box | adt | variants | fnPtr | ifThenElse => simp [Value.eraseCyclicSets] at h
 
 /-- (F6″) The erasure of the cyclic sets keeps live reservations both ways. -/
 theorem Value.isLiveRes_eraseCyclicSets_tuD (v : Value) :
@@ -73,7 +80,8 @@ theorem Value.isLiveRes_eraseCyclicSets_tuD (v : Value) :
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan
-  | cyclicResLoan | box | adt | fnPtr | ifThenElse => simp [Value.eraseCyclicSets, Value.IsLiveRes]
+  | cyclicResLoan | box | adt | variants | fnPtr | ifThenElse =>
+      simp [Value.eraseCyclicSets, Value.IsLiveRes]
 
 /-- (Fix T) Holding a live reservation is kept by the erasure. -/
 theorem Value.holdsLiveRes_eraseCyclicSets_tuD : ∀ v : Value,
@@ -95,7 +103,7 @@ theorem Value.holdsLiveRes_eraseCyclicSets_tuD : ∀ v : Value,
   | .cyclicMutLoan .. | .cyclicMutBorrow .. | .pinnedMutBorrow .. | .virtualMutLoan ..
   | .shrBorrow .. | .deadShrBorrow .. | .resBorrow .. | .activatedResBorrow ..
   | .cyclicResBorrow .. | .activatedResLoan .. | .cyclicResLoan .. | .box .. | .adt ..
-  | .fnPtr .. => by simp [Value.eraseCyclicSets, Value.HoldsLiveRes]
+  | .variants .. | .fnPtr .. => by simp [Value.eraseCyclicSets, Value.HoldsLiveRes]
 
 /-- (F6″) A live reservation of the erasure is the erasure of one. -/
 theorem Value.eq_liveRes_of_eraseCyclicSets_tuD {v w : Value} {ℓ : LoanId} {α₀ β₀ : Lifetime}
@@ -111,7 +119,7 @@ theorem Value.eq_liveRes_of_eraseCyclicSets_tuD {v w : Value} {ℓ : LoanId} {α
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan
-  | cyclicResLoan | box | adt | fnPtr | ifThenElse => simp [Value.eraseCyclicSets] at h
+  | cyclicResLoan | box | adt | variants | fnPtr | ifThenElse => simp [Value.eraseCyclicSets] at h
 
 /-- (F6″) A lifetime substitution keeps live reservations both ways. -/
 theorem Value.isLiveRes_substLifetimes_tuD (σ : Lifetime → Lifetime) (v : Value) :
@@ -125,7 +133,8 @@ theorem Value.isLiveRes_substLifetimes_tuD (σ : Lifetime → Lifetime) (v : Val
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan
-  | cyclicResLoan | box | adt | fnPtr | ifThenElse => simp [Value.substLifetimes, Value.IsLiveRes]
+  | cyclicResLoan | box | adt | variants | fnPtr | ifThenElse =>
+      simp [Value.substLifetimes, Value.IsLiveRes]
 
 /-- (Fix T) Holding a live reservation is kept by a lifetime substitution. -/
 theorem Value.holdsLiveRes_substLifetimes_tuD (σ : Lifetime → Lifetime) : ∀ v : Value,
@@ -147,7 +156,7 @@ theorem Value.holdsLiveRes_substLifetimes_tuD (σ : Lifetime → Lifetime) : ∀
   | .cyclicMutLoan .. | .cyclicMutBorrow .. | .pinnedMutBorrow .. | .virtualMutLoan ..
   | .shrBorrow .. | .deadShrBorrow .. | .resBorrow .. | .activatedResBorrow ..
   | .cyclicResBorrow .. | .activatedResLoan .. | .cyclicResLoan .. | .box .. | .adt ..
-  | .fnPtr .. => by simp [Value.substLifetimes, Value.HoldsLiveRes]
+  | .variants .. | .fnPtr .. => by simp [Value.substLifetimes, Value.HoldsLiveRes]
 
 /-- (F6″) A live reservation of a substitution is the substitution of one. -/
 theorem Value.eq_liveRes_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v w : Value}
@@ -164,7 +173,7 @@ theorem Value.eq_liveRes_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v w
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan
-  | cyclicResLoan | box | adt | fnPtr | ifThenElse => simp [Value.substLifetimes] at h
+  | cyclicResLoan | box | adt | variants | fnPtr | ifThenElse => simp [Value.substLifetimes] at h
 
 /-- (F6″) Type-level `∅` loan layers and reserved types of a substitution. -/
 theorem BC.Ty.eq_mutLoanNone_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {τ x : BC.Ty}
@@ -175,7 +184,7 @@ theorem BC.Ty.eq_mutLoanNone_of_substLifetimes_tuD (σ : Lifetime → Lifetime) 
       | none => exact ⟨τ₀, rfl⟩
       | some a => simp [BC.Ty.substLifetimes] at h
   | lit | var | mutBorrow | shrBorrow | shrLoan | resBorrow | resLoan | box | tuple | adt
-  | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Ty.substLifetimes] at h
+  | cons | variants | bot | fnPtr | symbolic | ifThenElse => simp [BC.Ty.substLifetimes] at h
 
 theorem BC.Ty.eq_shrLoanNone_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {τ x : BC.Ty}
     (h : τ.substLifetimes σ = .shrLoan none x) : ∃ τ₀, τ = .shrLoan none τ₀ := by
@@ -185,7 +194,7 @@ theorem BC.Ty.eq_shrLoanNone_of_substLifetimes_tuD (σ : Lifetime → Lifetime) 
       | none => exact ⟨τ₀, rfl⟩
       | some a => simp [BC.Ty.substLifetimes] at h
   | lit | var | mutBorrow | shrBorrow | mutLoan | resBorrow | resLoan | box | tuple | adt
-  | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Ty.substLifetimes] at h
+  | cons | variants | bot | fnPtr | symbolic | ifThenElse => simp [BC.Ty.substLifetimes] at h
 
 theorem BC.Ty.eq_resLoan_of_substLifetimes_tuD (σ : Lifetime → Lifetime)
     {τ : BC.Ty} {α' β' : Option BC.LftVar} {τp' τc' τf' : BC.Ty}
@@ -194,7 +203,7 @@ theorem BC.Ty.eq_resLoan_of_substLifetimes_tuD (σ : Lifetime → Lifetime)
   cases τ with
   | resLoan => exact ⟨_, _, _, _, _, rfl⟩
   | lit | var | mutBorrow | shrBorrow | mutLoan | resBorrow | shrLoan | box | tuple | adt
-  | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Ty.substLifetimes] at h
+  | cons | variants | bot | fnPtr | symbolic | ifThenElse => simp [BC.Ty.substLifetimes] at h
 
 theorem BC.Ty.eq_resBorrow_of_substLifetimes_tuD (σ : Lifetime → Lifetime)
     {τ : BC.Ty} {α' β' : Option BC.LftVar} {τc' τf' : BC.Ty}
@@ -203,7 +212,7 @@ theorem BC.Ty.eq_resBorrow_of_substLifetimes_tuD (σ : Lifetime → Lifetime)
   cases τ with
   | resBorrow => exact ⟨_, _, _, _, rfl⟩
   | lit | var | mutBorrow | shrBorrow | mutLoan | resLoan | shrLoan | box | tuple | adt
-  | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Ty.substLifetimes] at h
+  | cons | variants | bot | fnPtr | symbolic | ifThenElse => simp [BC.Ty.substLifetimes] at h
 
 /-- **The erasure of the cyclic sets is a node-wise map over the identity of types.** -/
 theorem Value.nodeMap_eraseCyclicSets_tuD : Value.NodeMapTuD D Value.eraseCyclicSets id where
@@ -256,6 +265,13 @@ theorem Value.nodeMap_eraseCyclicSets_tuD : Value.NodeMapTuD D Value.eraseCyclic
   tResLoanB _ _ _ _ _ _ h := ⟨_, _, _, _, _, h⟩
   tResBorrow α _ β τ_f := ⟨α, β, τ_f, rfl⟩
   tResBorrowB _ _ _ _ _ h := ⟨_, _, _, _, h⟩
+  varF _ _ τs _ V := ⟨τs, V, by simp [Value.eraseCyclicSets, Values.eraseCyclicSets_eq_map]⟩
+  varB _ _ _ _ _ _ h := by
+    obtain ⟨u, rfl, -⟩ := Value.eq_variants_of_eraseCyclicSets h
+    exact ⟨_, u, _, rfl⟩
+  tVar _ τs _ := ⟨τs, by simp⟩
+  tVarB _ _ _ _ h := ⟨_, _, h⟩
+  tAdtFields _ _ _ αsT _ := ⟨αsT, by simp, by simp⟩
 
 /-- **The erasure of the cyclic sets keeps the anchors, the loans and the borrow heads.** -/
 theorem Value.nodeHeads_eraseCyclicSets_tuD : Value.NodeHeadsTuD Value.eraseCyclicSets id id where
@@ -317,6 +333,11 @@ theorem Value.childAt_substLifetimes_tuD (σ : Lifetime → Lifetime) (v : Value
       | field i => simp [Value.substLifetimes, Value.childAt, List.getElem?_map]
       | var | deref | loan | cycle | bot | ifThenElse =>
           simp [Value.substLifetimes, Value.childAt]
+  | variants T n τs vs V =>
+      cases e with
+      | field i => simp [Value.substLifetimes, Value.childAt, List.getElem?_map]
+      | var | deref | loan | cycle | bot | ifThenElse =>
+          simp [Value.substLifetimes, Value.childAt]
   | bot o τ | deadMutBorrow _ _ _ _ τ o | deadShrBorrow _ _ τ o =>
       cases o with
       | none | some =>
@@ -350,7 +371,7 @@ theorem Value.foldedSpineAlong_single_substLifetimes_tuD (σ : Lifetime → Life
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
-  | adt | fnPtr | ifThenElse =>
+  | adt | variants | fnPtr | ifThenElse =>
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse =>
           simp [Value.substLifetimes, Value.FoldedSpineAlong, List.getElem?_map]
@@ -369,7 +390,7 @@ theorem Value.eq_ite_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v : Val
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | adt | fnPtr => simp [Value.substLifetimes] at h
+  | cyclicResLoan | box | adt | variants | fnPtr => simp [Value.substLifetimes] at h
 
 /-- A substituted box is the substitution of one. -/
 theorem Value.eq_box_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v : Value} {w : Value}
@@ -380,7 +401,7 @@ theorem Value.eq_box_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v : Val
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | adt | fnPtr | ifThenElse => simp [Value.substLifetimes] at h
+  | cyclicResLoan | adt | variants | fnPtr | ifThenElse => simp [Value.substLifetimes] at h
 
 /-- A substituted mutBorrow is the substitution of one. -/
 theorem Value.eq_mutBorrow_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v : Value}
@@ -394,7 +415,7 @@ theorem Value.eq_mutBorrow_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v
   | lit | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | adt | fnPtr | ifThenElse => simp [Value.substLifetimes] at h
+  | cyclicResLoan | box | adt | variants | fnPtr | ifThenElse => simp [Value.substLifetimes] at h
 
 /-- A substituted tuple is the substitution of one. -/
 theorem Value.eq_tuple_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v : Value} {ws : List Value}
@@ -405,7 +426,7 @@ theorem Value.eq_tuple_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v : V
   | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | adt | fnPtr | ifThenElse => simp [Value.substLifetimes] at h
+  | cyclicResLoan | box | adt | variants | fnPtr | ifThenElse => simp [Value.substLifetimes] at h
 
 /-- A substituted ADT value is the substitution of one. -/
 theorem Value.eq_adt_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v : Value} {T : String}
@@ -423,7 +444,7 @@ theorem Value.eq_adt_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v : Val
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | fnPtr | ifThenElse => simp [Value.substLifetimes] at h
+  | cyclicResLoan | box | variants | fnPtr | ifThenElse => simp [Value.substLifetimes] at h
 
 /-- A substituted activated reserved borrow is the substitution of one. -/
 theorem Value.eq_arb_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v : Value}
@@ -436,8 +457,8 @@ theorem Value.eq_arb_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v : Val
   | bot o τ => cases o with | none | some => simp [Value.substLifetimes] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-  | resBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr
-  | ifThenElse => simp [Value.substLifetimes] at h
+  | resBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt
+  | variants | fnPtr | ifThenElse => simp [Value.substLifetimes] at h
 
 /-- A substituted activated reserved loan is the substitution of one. -/
 theorem Value.eq_arl_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v : Value}
@@ -451,7 +472,7 @@ theorem Value.eq_arl_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v : Val
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | cyclicResLoan | box | adt
-  | fnPtr | ifThenElse => simp [Value.substLifetimes] at h
+  | variants | fnPtr | ifThenElse => simp [Value.substLifetimes] at h
 
 /-- A substituted mutable loan is the substitution of one. -/
 theorem Value.eq_mutLoan_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v : Value}
@@ -468,7 +489,7 @@ theorem Value.eq_mutLoan_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v :
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | adt | fnPtr | ifThenElse => simp [Value.substLifetimes] at h
+  | cyclicResLoan | box | adt | variants | fnPtr | ifThenElse => simp [Value.substLifetimes] at h
 
 /-- A substituted virtual mutable loan is the substitution of one. -/
 theorem Value.eq_vml_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v : Value}
@@ -485,7 +506,7 @@ theorem Value.eq_vml_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v : Val
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box
-  | adt | fnPtr | ifThenElse => simp [Value.substLifetimes] at h
+  | adt | variants | fnPtr | ifThenElse => simp [Value.substLifetimes] at h
 
 /-- A substituted conditional type is the substitution of one. -/
 theorem BC.Ty.eq_ite_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {τ : BC.Ty}
@@ -497,7 +518,7 @@ theorem BC.Ty.eq_ite_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {τ : BC
       obtain ⟨rfl, -⟩ := h
       exact ⟨_, _, rfl⟩
   | lit | var | mutBorrow | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | box
-  | tuple | adt | cons | bot | fnPtr | symbolic => simp [BC.Ty.substLifetimes] at h
+  | tuple | adt | cons | variants | bot | fnPtr | symbolic => simp [BC.Ty.substLifetimes] at h
 
 /-- A substituted box type is the substitution of one. -/
 theorem BC.Ty.eq_box_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {τ : BC.Ty}
@@ -506,7 +527,7 @@ theorem BC.Ty.eq_box_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {τ : BC
   | box =>
       exact ⟨_, rfl⟩
   | lit | var | mutBorrow | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | tuple
-  | adt | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Ty.substLifetimes] at h
+  | adt | cons | variants | bot | fnPtr | symbolic | ifThenElse => simp [BC.Ty.substLifetimes] at h
 
 /-- A substituted borrow type is the substitution of one. -/
 theorem BC.Ty.eq_mutBorrow_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {τ : BC.Ty}
@@ -516,7 +537,7 @@ theorem BC.Ty.eq_mutBorrow_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {�
   | mutBorrow =>
       exact ⟨_, _, _, rfl⟩
   | lit | var | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | box | tuple | adt
-  | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Ty.substLifetimes] at h
+  | cons | variants | bot | fnPtr | symbolic | ifThenElse => simp [BC.Ty.substLifetimes] at h
 
 /-- A substituted tuple type is the substitution of one. -/
 theorem BC.Ty.eq_tuple_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {τ : BC.Ty}
@@ -525,7 +546,7 @@ theorem BC.Ty.eq_tuple_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {τ : 
   | tuple =>
       exact ⟨_, rfl⟩
   | lit | var | mutBorrow | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | box | adt
-  | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Ty.substLifetimes] at h
+  | cons | variants | bot | fnPtr | symbolic | ifThenElse => simp [BC.Ty.substLifetimes] at h
 
 /-- A substituted constructed type is the substitution of one. -/
 theorem BC.Ty.eq_cons_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {τ : BC.Ty}
@@ -537,7 +558,19 @@ theorem BC.Ty.eq_cons_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {τ : B
       obtain ⟨rfl, rfl, -⟩ := h
       exact ⟨_, _, rfl⟩
   | lit | var | mutBorrow | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | box
-  | tuple | adt | bot | fnPtr | symbolic | ifThenElse => simp [BC.Ty.substLifetimes] at h
+  | tuple | adt | variants | bot | fnPtr | symbolic | ifThenElse => simp [BC.Ty.substLifetimes] at h
+
+/-- A substituted set of variants is the substitution of one. -/
+theorem BC.Ty.eq_variants_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {τ : BC.Ty}
+    {T : String} {τs' : List BC.Ty} {W' : List (Option (List BC.Ty))}
+    (h : τ.substLifetimes σ = .variants T τs' W') : ∃ τs W, τ = .variants T τs W := by
+  cases τ with
+  | variants =>
+      rw [BC.Ty.substLifetimes_variants, BC.Ty.variants.injEq] at h
+      obtain ⟨rfl, -, -⟩ := h
+      exact ⟨_, _, rfl⟩
+  | lit | var | mutBorrow | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | box
+  | tuple | adt | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Ty.substLifetimes] at h
 
 /-- A substituted bottom type is the substitution of one. -/
 theorem BC.Ty.eq_bot_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {τ : BC.Ty}
@@ -546,7 +579,8 @@ theorem BC.Ty.eq_bot_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {τ : BC
   | bot =>
       exact ⟨_, rfl⟩
   | lit | var | mutBorrow | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | box
-  | tuple | adt | cons | fnPtr | symbolic | ifThenElse => simp [BC.Ty.substLifetimes] at h
+  | tuple | adt | cons | variants | fnPtr | symbolic | ifThenElse =>
+      simp [BC.Ty.substLifetimes] at h
 
 /-- Renamed optional lifetime variables that are optional free lifetimes were such. -/
 theorem List.eq_map_ofOpt_of_rename_tuD (σ : Lifetime → Lifetime) :
@@ -581,7 +615,8 @@ theorem BC.Ty.eq_adt_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {τ : BC
       obtain ⟨l₀, rfl⟩ := List.eq_map_ofOpt_of_rename_tuD σ _ _ hα
       exact ⟨l₀, _, rfl⟩
   | lit | var | mutBorrow | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | box
-  | tuple | cons | bot | fnPtr | symbolic | ifThenElse => simp [BC.Ty.substLifetimes] at h
+  | tuple | cons | variants | bot | fnPtr | symbolic | ifThenElse =>
+      simp [BC.Ty.substLifetimes] at h
 
 /-- A renamed optional free lifetime is the free lifetime of the renamed one. -/
 theorem List.map_ofOpt_rename_tuD (σ : Lifetime → Lifetime) (αs : List (Option Lifetime)) :
@@ -601,6 +636,35 @@ theorem List.ite_map_some_substLifetimes_tuD (σ : Lifetime → Lifetime) (c : B
   cases c with
   | true => rfl
   | false => simp
+
+/-- The substitution of a set-of-variants value. -/
+theorem Value.substLifetimes_variants_tuD (σ : Lifetime → Lifetime) (T : String)
+    (n : Nat) (τs : List BC.Ty) (vs : List Value) (V : List (Option (List BC.Ty))) :
+    Value.substLifetimes σ (.variants T n τs vs V) =
+      .variants T n (τs.map (BC.Ty.substLifetimes σ)) (vs.map (Value.substLifetimes σ))
+        (V.map (Option.map (List.map (BC.Ty.substLifetimes σ)))) := by
+  simp only [Value.substLifetimes, Value.variants.injEq, true_and]
+  congr 1
+  funext υs?
+  cases υs? with
+  | none => rfl
+  | some => rfl
+
+/-- A substituted set-of-variants value is the substitution of one. -/
+theorem Value.eq_variants_of_substLifetimes_tuD (σ : Lifetime → Lifetime) {v : Value}
+    {T : String} {n : Nat} {τs' : List BC.Ty} {vs' : List Value}
+    {V' : List (Option (List BC.Ty))} (h : v.substLifetimes σ = .variants T n τs' vs' V') :
+    ∃ τs vs V, v = .variants T n τs vs V := by
+  cases v with
+  | variants =>
+      rw [Value.substLifetimes_variants_tuD, Value.variants.injEq] at h
+      obtain ⟨rfl, rfl, -⟩ := h
+      exact ⟨_, _, _, rfl⟩
+  | bot o τ => cases o with | none | some => simp [Value.substLifetimes] at h
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
+  | cyclicResLoan | box | adt | fnPtr | ifThenElse => simp [Value.substLifetimes] at h
 
 /-- **A lifetime substitution is a node-wise map over the substitution of types.** -/
 theorem Value.nodeMap_substLifetimes_tuD (σ : Lifetime → Lifetime) :
@@ -652,6 +716,15 @@ theorem Value.nodeMap_substLifetimes_tuD (σ : Lifetime → Lifetime) :
   tResBorrow α _ β τ_f := ⟨α.map (BC.LftVar.rename σ), β.map (BC.LftVar.rename σ),
     τ_f.substLifetimes σ, by simp [BC.Ty.substLifetimes]⟩
   tResBorrowB _ _ _ _ _ h := BC.Ty.eq_resBorrow_of_substLifetimes_tuD σ h
+  varF T n τs vs V := ⟨τs.map (BC.Ty.substLifetimes σ),
+    V.map (Option.map (List.map (BC.Ty.substLifetimes σ))),
+    Value.substLifetimes_variants_tuD σ T n τs vs V⟩
+  varB _ _ _ _ _ _ h := Value.eq_variants_of_substLifetimes_tuD σ h
+  tVar T τs W := ⟨τs.map (BC.Ty.substLifetimes σ), BC.Ty.substLifetimes_variants σ T τs W⟩
+  tVarB _ _ _ _ h := BC.Ty.eq_variants_of_substLifetimes_tuD σ h
+  tAdtFields _ _ _ αsT _ := ⟨αsT.map (Option.map σ),
+    by simp only [BC.Ty.substLifetimes, List.map_ofOpt_rename_tuD],
+    BC.TypeDecl.fieldTypes_substLifetimes rfl⟩
 
 /-- **A lifetime substitution keeps the anchors, and renames the loans and the borrow heads.** -/
 theorem Value.nodeHeads_substLifetimes_tuD (σ : Lifetime → Lifetime) :

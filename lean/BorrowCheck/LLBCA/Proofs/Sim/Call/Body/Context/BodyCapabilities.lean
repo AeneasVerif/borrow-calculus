@@ -2,10 +2,65 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Operations.BodyPathWellFormed
 public import BorrowCheck.LLBCA.Proofs.RenSubst
+import all BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Call
+
+open private bcCopy_wf_shape bcCopy_closed bcVariants_lookup_back bcVariants_pointwise_forall
+  from BorrowCheck.LLBCA.Proofs.Sim.Operand.Operand
+
+/-- Pointwise choice over the present fields of a set of variants: a witness for every
+    field of `V` related to the matching field of `V'` assembles into a set of variants
+    with the same constructors as `V`. -/
+private theorem variants_choose {V V' : List (Option (List BC.Ty))}
+    {R : BC.Ty → BC.Ty → BC.Ty → Prop}
+    (h : ∀ n υs υs', BC.Variants.lookup V n = some υs ∧ BC.Variants.lookup V' n = some υs' →
+      ∀ k (hk : k < υs.length) (hk' : k < υs'.length), ∃ a, R υs[k] υs'[k] a) :
+    ∃ W : List (Option (List BC.Ty)), W.length = V.length ∧
+      (∀ n, BC.Variants.lookup W n = none ↔ BC.Variants.lookup V n = none) ∧
+      (∀ n υs ws, BC.Variants.lookup V n = some υs ∧ BC.Variants.lookup W n = some ws →
+        ws.length = υs.length) ∧
+      (∀ n υs υs' ws, BC.Variants.lookup V n = some υs ∧ BC.Variants.lookup V' n = some υs' ∧
+        BC.Variants.lookup W n = some ws →
+        ∀ k (hk : k < υs.length) (hk' : k < υs'.length) (hk'' : k < ws.length),
+          R υs[k] υs'[k] ws[k]) := by
+  classical
+  let pick : Nat → List BC.Ty → Nat → BC.Ty := fun n υs k =>
+    if hx : ∃ a υs', BC.Variants.lookup V' n = some υs' ∧
+        ∃ (hk : k < υs.length) (hk' : k < υs'.length), R υs[k] υs'[k] a then hx.choose
+    else .tuple []
+  let W := V.mapIdx fun n x => x.map fun υs => (List.range υs.length).map (pick n υs)
+  have hlook : ∀ n, BC.Variants.lookup W n =
+      (BC.Variants.lookup V n).map fun υs => (List.range υs.length).map (pick n υs) := by
+    intro n
+    simp only [BC.Variants.lookup, W, List.getElem?_mapIdx]
+    cases V[n]? with
+    | none => rfl
+    | some x =>
+        cases x with
+        | none => rfl
+        | some υs => rfl
+  refine ⟨W, by simp [W], fun n => ?_, fun n υs ws hn => ?_, fun n υs υs' ws hn k hk hk' hk'' => ?_⟩
+  · rw [hlook]
+    simp
+  · obtain ⟨h₁, h₂⟩ := hn
+    rw [hlook, h₁] at h₂
+    cases h₂
+    simp
+  · obtain ⟨h₁, h₂, h₃⟩ := hn
+    rw [hlook, h₁] at h₃
+    cases h₃
+    have hx : ∃ a υs'', BC.Variants.lookup V' n = some υs'' ∧
+        ∃ (hk : k < υs.length) (hk' : k < υs''.length), R υs[k] υs''[k] a := by
+      obtain ⟨a, ha⟩ := h n υs υs' ⟨h₁, h₂⟩ k hk hk'
+      exact ⟨a, υs', h₂, hk, hk', ha⟩
+    simp only [List.getElem_map, List.getElem_range, pick, dif_pos hx]
+    obtain ⟨υs'', h₂', hk₁, hk₂, hR⟩ := hx.choose_spec
+    rw [h₂] at h₂'
+    cases h₂'
+    exact hR
 
 theorem moveable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.RenSubst}
     (hvars : ∀ a, BC.TyVarMove Δ a → (σ.applyTy a).Moveable D Δ') :
@@ -77,6 +132,13 @@ theorem moveable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.RenSubst
               exact .resLoan (α := none) (β := none) rfl rfl rfl ih
           | some b => cases hβ
       | some a => cases hα
+  | variants hv _ ih =>
+      subst hv
+      rw [BC.Ty.subst_variants]
+      refine .variants rfl fun n υs hn k hk => ?_
+      obtain ⟨υs₀, h₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hn
+      have hk' : k < υs₀.length := by simpa using hk
+      simpa only [List.getElem_map] using ih n υs₀ h₀ k hk'
 
 theorem callee_moveable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {f_d : BC.FunDecl} {σ : BC.RenSubst} {τs : List BC.Ty} {v : BC.Ty}
@@ -138,6 +200,13 @@ theorem copyable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.RenSubst
       simp only [BC.Ty.subst]
       refine .cons rfl fun k hk => ?_
       simpa only [List.getElem_map] using ih k (by simpa only [List.length_map] using hk)
+  | variants hv _ ih =>
+      subst hv
+      rw [BC.Ty.subst_variants]
+      refine .variants rfl fun n υs hn k hk => ?_
+      obtain ⟨υs₀, h₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hn
+      have hk' : k < υs₀.length := by simpa using hk
+      simpa only [List.getElem_map] using ih n υs₀ h₀ k hk'
 
 /-- A copy-selected type variable of a callee is instantiated by a type argument
 whose copy clause is set. -/
@@ -235,6 +304,12 @@ private theorem copy_wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
           exact .consAdtOld rfl rfl hd (by simp) rfl (fun j _ => .refl) hn rfl hlw
             (fun k hk => (hws k (by omega) hk).symm) hlenτ.symm
         exact (hfold υs (by omega) hcompat).trans (hfold υs' (by omega) hcompat').symm
+  | @variants a b T τs V V' hv ho hlen hnone hlens hcs =>
+      intro hw
+      have hc : BC.Copy D Δ a b := .variants hv ho hlen hnone hlens hcs
+      obtain ⟨hwl, hsh⟩ := bcCopy_wf_shape hc hw.2 hw.1
+      have hcl := bcCopy_closed hc hw.1
+      exact ⟨⟨hcl, hwl⟩, BC.Compat.ofShapeRec hw.2 hwl hw.1 hcl hsh.symm⟩
 
 theorem copy_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {v v' : BC.Ty} (h : BC.Copy D Δ v v') :
@@ -245,51 +320,68 @@ theorem copy_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     mode: `Copy-SharedLoan` strips a shared loan, which `Subtype-SharedLoan-Right` adds
     back; every other rule keeps the type or proceeds componentwise. -/
 theorem copy_subtypeM {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {v v' : BC.Ty}
-    (h : BC.Copy D Δ v v') :
+    (h : BC.Copy D Δ v v') : v.WellFormedL D Δ →
     ∀ (Δ' : BC.TyVarCtx) (Γ : BC.LftCtx) (Α : BC.LftSet) (m : BC.SubtypeMode),
       BC.SubtypeM D Δ' Γ Α m v' v := by
   induction h with
   | lit hv ho =>
       subst hv; subst ho
-      intro Δ' Γ Α m
+      intro hw Δ' Γ Α m
       exact .refl
   | var hv ho hc =>
       subst hv; subst ho
-      intro Δ' Γ Α m
+      intro hw Δ' Γ Α m
       exact .refl
   | shrBorrow hv ho =>
       subst hv; subst ho
-      intro Δ' Γ Α m
+      intro hw Δ' Γ Α m
       exact .refl
   | tuple hv ho hlen hs ih =>
       subst hv; subst ho
-      intro Δ' Γ Α m
-      exact .tuple rfl rfl hlen.symm fun i hi => ih i (by omega) Δ' Γ Α m
+      intro hw Δ' Γ Α m
+      exact .tuple rfl rfl hlen.symm fun i hi => ih i (by omega)
+        (BC.Ty.WellFormedL.tuple_iff.mp hw _ (List.getElem_mem (by omega))) Δ' Γ Α m
   | shrLoan hv hs ih =>
       subst hv
-      intro Δ' Γ Α m
-      exact .shrLoanRightOld rfl rfl (ih Δ' Γ _ m)
+      intro hw Δ' Γ Α m
+      exact .shrLoanRightOld rfl rfl (ih (BC.Ty.WellFormedL.shrLoan_iff.mp hw) Δ' Γ _ m)
   | symbolic hv ho =>
       subst hv; subst ho
-      intro Δ' Γ Α m
+      intro hw Δ' Γ Α m
       exact .refl
   | ifThenElse hv ho h₀ h₁ ih₀ ih₁ =>
       subst hv; subst ho
-      intro Δ' Γ Α m
-      exact .ifThenElse rfl rfl (ih₀ Δ' Γ Α m) (ih₁ Δ' Γ Α m)
+      intro hw Δ' Γ Α m
+      obtain ⟨-, hw₀, hw₁⟩ := BC.Ty.WellFormedL.ifThenElse_iff.mp hw
+      exact .ifThenElse rfl rfl (ih₀ hw₀ Δ' Γ Α m) (ih₁ hw₁ Δ' Γ Α m)
   | fnPtr hv ho =>
       subst hv; subst ho
-      intro Δ' Γ Α m
+      intro hw Δ' Γ Α m
       exact .refl
   | adt hv ho hd hC hlen hargs =>
       subst hv; subst ho
-      intro Δ' Γ Α m
+      intro hw Δ' Γ Α m
       exact .refl
   | cons hv ho hlen hs ih =>
       subst hv; subst ho
-      intro Δ' Γ Α m
+      intro hw Δ' Γ Α m
+      obtain ⟨-, -, hυs⟩ := BC.Ty.WellFormedL.cons_iff.mp hw
       exact .cons rfl rfl rfl (fun j _ => .refl) hlen.symm
-        fun k hk => ih k (by omega) Δ' Γ Α m
+        fun k hk => ih k (by omega) (hυs _ (List.getElem_mem (by omega))) Δ' Γ Α m
+  | @variants a b T τs V V' hv ho hlen hnone hlens hcs ih =>
+      subst hv; subst ho
+      intro hw Δ' Γ Α m
+      obtain ⟨-, ⟨T_d, hd, hlenτ, hV, -, -⟩, hυs⟩ := BC.Ty.WellFormedL.variants_iff.mp hw
+      refine .variants rfl rfl hd rfl hlenτ.symm (fun j _ => .refl) hlen.symm hV.symm
+        (fun n hn' hn => hn' ((hnone n).mp hn))
+        (fun n υs' υs h => (hlens n υs υs' ⟨h.2, h.1⟩).symm)
+        (fun n υs' υs h k hk' hk => ih n υs υs' ⟨h.2, h.1⟩ k hk hk'
+          (hυs υs (BC.Variants.lookup_mem h.2) _ (List.getElem_mem hk)) Δ' Γ Α m) rfl
+        (fun n υs h => ?_) (fun n υs h => ?_)
+      · rw [(hnone n).mpr h.1] at h
+        cases h.2
+      · rw [(hnone n).mpr h.1] at h
+        cases h.2
 
 /-- Every copyable type has a copy. -/
 theorem Copyable.exists_copy {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ : BC.Ty}
@@ -334,6 +426,13 @@ theorem Copyable.exists_copy {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {τ : BC.Ty}
       let υs' : List BC.Ty := List.ofFn fun i : Fin υs.length => (ih i.val i.isLt).choose
       exact ⟨.cons T n τs υs', .cons rfl rfl (by simp [υs']) fun i hi => by
         simpa [υs'] using (ih i hi).choose_spec⟩
+  | @variants v T τs V hv hs ih =>
+      subst hv
+      obtain ⟨W, hWlen, hWnone, hWlens, hW⟩ := variants_choose (V' := V)
+        (R := fun υ _ a => BC.Copy D Δ υ a) (fun n υs υs' h k hk hk' => ih n υs h.1 k hk)
+      exact ⟨.variants T τs W, .variants rfl rfl hWlen.symm (fun n => (hWnone n).symm)
+        (fun n υs ws h => (hWlens n υs ws h).symm)
+        (fun n υs ws h k hk hk' => hW n υs υs ws ⟨h.1, h.1, h.2⟩ k hk hk hk')⟩
 
 /-- `CopyApprox D Δ Γ τ_a τ_i`: the value `τ_a` is `τ_i` in which some components were
     replaced by a copy of themselves. This proof-only relation relates the result of an
@@ -363,35 +462,63 @@ inductive CopyApprox (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) :
       τ_a = .ifThenElse s τ₀_a τ₁_a → τ_i = .ifThenElse s τ₀_i τ₁_i →
       CopyApprox D Δ Γ τ₀_a τ₀_i → CopyApprox D Δ Γ τ₁_a τ₁_i →
       CopyApprox D Δ Γ τ_a τ_i
+  | variants {τ_a τ_i : BC.Ty} {T : String} {τs : List BC.Ty}
+      {V_a V_i : List (Option (List BC.Ty))} :
+      τ_a = .variants T τs V_a → τ_i = .variants T τs V_i →
+      V_a.length = V_i.length →
+      (∀ n, BC.Variants.lookup V_a n = none ↔ BC.Variants.lookup V_i n = none) →
+      (∀ n υs_a υs_i, BC.Variants.lookup V_a n = some υs_a ∧
+        BC.Variants.lookup V_i n = some υs_i → υs_a.length = υs_i.length) →
+      (∀ n υs_a υs_i, BC.Variants.lookup V_a n = some υs_a ∧
+        BC.Variants.lookup V_i n = some υs_i →
+        ∀ k (hk : k < υs_a.length) (hk' : k < υs_i.length), CopyApprox D Δ Γ υs_a[k] υs_i[k]) →
+      CopyApprox D Δ Γ τ_a τ_i
 
 theorem CopyApprox.subtypeM {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {τ_a τ_i : BC.Ty} (h : CopyApprox D Δ Γ τ_a τ_i) :
+    {τ_a τ_i : BC.Ty} (h : CopyApprox D Δ Γ τ_a τ_i) : τ_i.WellFormedL D Δ →
     ∀ (Δ' : BC.TyVarCtx) (Γ' : BC.LftCtx) (Α : BC.LftSet) (m : BC.SubtypeMode),
       BC.SubtypeM D Δ' Γ' Α m τ_a τ_i := by
   induction h with
   | refl he =>
       subst he
-      intro Δ' Γ' Α m
+      intro hw Δ' Γ' Α m
       exact .refl
   | copy hc hv =>
-      intro Δ' Γ' Α m
-      exact copy_subtypeM hc Δ' Γ' Α m
+      intro hw Δ' Γ' Α m
+      exact copy_subtypeM hc hw Δ' Γ' Α m
   | tuple ha hi hlen hs ih =>
       subst ha; subst hi
-      intro Δ' Γ' Α m
-      exact .tuple rfl rfl hlen fun k hk => ih k hk Δ' Γ' Α m
+      intro hw Δ' Γ' Α m
+      exact .tuple rfl rfl hlen fun k hk => ih k hk
+        (BC.Ty.WellFormedL.tuple_iff.mp hw _ (List.getElem_mem (by omega))) Δ' Γ' Α m
   | box ha hi hs ih =>
       subst ha; subst hi
-      intro Δ' Γ' Α m
-      exact .box rfl rfl (ih Δ' Γ' Α m)
+      intro hw Δ' Γ' Α m
+      exact .box rfl rfl (ih (BC.Ty.WellFormedL.box_iff.mp hw) Δ' Γ' Α m)
   | cons ha hi hlen hs ih =>
       subst ha; subst hi
-      intro Δ' Γ' Α m
-      exact .cons rfl rfl rfl (fun j _ => .refl) hlen fun k hk => ih k hk Δ' Γ' Α m
+      intro hw Δ' Γ' Α m
+      obtain ⟨-, -, hυs⟩ := BC.Ty.WellFormedL.cons_iff.mp hw
+      exact .cons rfl rfl rfl (fun j _ => .refl) hlen fun k hk => ih k hk
+        (hυs _ (List.getElem_mem (by omega))) Δ' Γ' Α m
   | ifThenElse ha hi h₀ h₁ ih₀ ih₁ =>
       subst ha; subst hi
-      intro Δ' Γ' Α m
-      exact .ifThenElse rfl rfl (ih₀ Δ' Γ' Α m) (ih₁ Δ' Γ' Α m)
+      intro hw Δ' Γ' Α m
+      obtain ⟨-, hw₀, hw₁⟩ := BC.Ty.WellFormedL.ifThenElse_iff.mp hw
+      exact .ifThenElse rfl rfl (ih₀ hw₀ Δ' Γ' Α m) (ih₁ hw₁ Δ' Γ' Α m)
+  | @variants τ_a τ_i T τs V_a V_i ha hi hlen hnone hlens hs ih =>
+      subst ha; subst hi
+      intro hw Δ' Γ' Α m
+      obtain ⟨-, ⟨T_d, hd, hlenτ, hV, -, -⟩, hυs⟩ := BC.Ty.WellFormedL.variants_iff.mp hw
+      refine .variants rfl rfl hd rfl hlenτ.symm (fun j _ => .refl) hlen hV.symm
+        (fun n hn hn' => hn ((hnone n).mpr hn')) hlens
+        (fun n υs_a υs_i h k hk hk' => ih n υs_a υs_i h k hk hk'
+          (hυs υs_i (BC.Variants.lookup_mem h.2) _ (List.getElem_mem hk')) Δ' Γ' Α m) rfl
+        (fun n υs h => ?_) (fun n υs h => ?_)
+      · rw [(hnone n).mp h.1] at h
+        cases h.2
+      · rw [(hnone n).mp h.1] at h
+        cases h.2
 
 /-- Validity transfers from an approximation to the approximated value: the copied
     components are valid by construction. -/
@@ -427,6 +554,13 @@ theorem CopyApprox.allValid {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
       intro hw
       have hw' := BC.Ty.ValidLifetimes_ifThenElse.mp hw
       exact BC.Ty.ValidLifetimes_ifThenElse.mpr ⟨ih₀ hw'.1, ih₁ hw'.2⟩
+  | variants ha hi hlen hnone hlens hs ih =>
+      subst ha; subst hi
+      intro hw
+      rw [BC.Ty.ValidLifetimes_variants] at hw ⊢
+      exact bcVariants_pointwise_forall (P := fun υ => υ.ValidLifetimes Γ)
+        (R := fun a b => a.ValidLifetimes Γ → b.ValidLifetimes Γ)
+        hnone hlens ih (fun _ _ h ha => h ha) hw
 
 /-- A literal type is only approximated by itself (its copy is itself). -/
 theorem CopyApprox.eq_lit {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -440,8 +574,8 @@ theorem CopyApprox.eq_lit {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
           cases hv
           exact ho
       | var hv | shrBorrow hv | tuple hv | shrLoan hv | symbolic hv | ifThenElse hv
-      | fnPtr hv | adt hv | cons hv => cases hv
-  | tuple ha hi | box ha hi | cons ha hi | ifThenElse ha hi => cases hi
+      | fnPtr hv | adt hv | cons hv | variants hv => cases hv
+  | tuple ha hi | box ha hi | cons ha hi | ifThenElse ha hi | variants ha hi => cases hi
 
 /-- A function-pointer type is only approximated by itself (its copy is itself). -/
 theorem CopyApprox.eq_fnPtr {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -456,8 +590,8 @@ theorem CopyApprox.eq_fnPtr {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
           cases hv
           exact ho
       | lit hv | var hv | shrBorrow hv | tuple hv | shrLoan hv | symbolic hv
-      | ifThenElse hv | adt hv | cons hv => cases hv
-  | tuple ha hi | box ha hi | cons ha hi | ifThenElse ha hi => cases hi
+      | ifThenElse hv | adt hv | cons hv | variants hv => cases hv
+  | tuple ha hi | box ha hi | cons ha hi | ifThenElse ha hi | variants ha hi => cases hi
 
 /-- The copy judgement under a substitution whose copy-selected type variables are
     instantiated by copyable types valid in `Γ`: the instantiated copy exists and
@@ -542,6 +676,42 @@ theorem copy_subst_approx {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {Γ : BC.LftCt
         simpa [υs_a] using (ih i hi').choose_spec.1
       · have hk' : k < υs.length := by simpa [υs_a] using hk
         simpa [υs_a] using (ih k hk').choose_spec.2
+  | @variants _ _ T τs V V' hv ho hlen hnone hlens hc ih =>
+      subst hv; subst ho
+      obtain ⟨W, hWlen, hWnone, hWlens, hW⟩ := variants_choose
+        (R := fun υ υ' a => BC.Copy D Δ' (υ.subst σ) a ∧ CopyApprox D Δ' Γ a (υ'.subst σ)) ih
+      have hback : ∀ n υs, BC.Variants.lookup V n = some υs →
+          ∃ υs', BC.Variants.lookup V' n = some υs' :=
+        fun n υs h => bcVariants_lookup_back (fun m => (hnone m).symm) h
+      rw [BC.Ty.subst_variants, BC.Ty.subst_variants]
+      refine ⟨.variants T (τs.map (BC.Ty.subst σ)) W,
+        .variants rfl rfl (by simp [hWlen]) (fun n => ?_) (fun n x ws h => ?_)
+          (fun n x ws h k hk hk' => ?_),
+        .variants rfl rfl (by simp [hWlen, hlen]) (fun n => ?_) (fun n ws y h => ?_)
+          (fun n ws y h k hk hk' => ?_)⟩
+      · rw [BC.Variants.lookup_map_optMap_eq_none]
+        exact (hWnone n).symm
+      · obtain ⟨υs, h₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp h.1
+        rw [List.length_map]
+        exact (hWlens n υs ws ⟨h₀, h.2⟩).symm
+      · obtain ⟨υs, h₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp h.1
+        obtain ⟨υs', h₁⟩ := hback n υs h₀
+        have hk₀ : k < υs.length := by simpa using hk
+        have hl := hlens n υs υs' ⟨h₀, h₁⟩
+        simpa only [List.getElem_map] using
+          (hW n υs υs' ws ⟨h₀, h₁, h.2⟩ k hk₀ (by omega) hk').1
+      · rw [BC.Variants.lookup_map_optMap_eq_none]
+        exact (hWnone n).trans (hnone n)
+      · obtain ⟨υs', h₁, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp h.2
+        obtain ⟨υs, h₀⟩ := bcVariants_lookup_back hnone h₁
+        rw [List.length_map, hWlens n υs ws ⟨h₀, h.1⟩]
+        exact hlens n υs υs' ⟨h₀, h₁⟩
+      · obtain ⟨υs', h₁, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp h.2
+        obtain ⟨υs, h₀⟩ := bcVariants_lookup_back hnone h₁
+        have hk₁ : k < υs'.length := by simpa using hk'
+        have hl := hlens n υs υs' ⟨h₀, h₁⟩
+        simpa only [List.getElem_map] using
+          (hW n υs υs' ws ⟨h₀, h₁, h.1⟩ k (by omega) hk₁ hk).2
 
 /-- An approximation of a well-formed value is well formed and compatible with it. -/
 theorem CopyApprox.wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
@@ -599,6 +769,47 @@ theorem CopyApprox.wellFormed_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : B
           exact .consAdtOld rfl rfl hd (by simp) rfl (fun j _ => .refl) hn rfl hlw
             (fun k hk => (hws k (by omega) hk).symm) hlenτ.symm
         exact (hfold υs_i (by omega) hcompat).trans (hfold υs_a (by omega) hcompat').symm
+  | @variants τ_a τ_i T τs V_a V_i ha hi hlen hnone hlens hs ih =>
+      subst ha; subst hi
+      intro hw
+      obtain ⟨hcl, hwl⟩ := hw
+      obtain ⟨hτs, ⟨T_d, hd, hlenτ, hV, hfl, hcompat⟩, hυs⟩ :=
+        BC.Ty.WellFormedL.variants_iff.mp hwl
+      have hcls := BC.Variants.LC_iff.mp hcl.2
+      have hres : ∀ n υs_a υs_i, BC.Variants.lookup V_a n = some υs_a ∧
+          BC.Variants.lookup V_i n = some υs_i →
+          ∀ k (hk : k < υs_a.length) (hk' : k < υs_i.length),
+            υs_a[k].WellFormedV D Δ ∧ BC.Compat D υs_i[k] υs_a[k] :=
+        fun n υs_a υs_i h k hk hk' => ih n υs_a υs_i h k hk hk'
+          ⟨hcls υs_i (BC.Variants.lookup_mem h.2) _ (List.getElem_mem hk'),
+            hυs υs_i (BC.Variants.lookup_mem h.2) _ (List.getElem_mem hk')⟩
+      have hback : ∀ n υs, BC.Variants.lookup V_a n = some υs →
+          ∃ υs', BC.Variants.lookup V_i n = some υs' :=
+        fun n υs h => bcVariants_lookup_back (fun m => (hnone m).symm) h
+      have hfield : ∀ υs, some υs ∈ V_a → ∀ υ ∈ υs, υ.WellFormedV D Δ := by
+        intro υs hm υ hυ
+        obtain ⟨n, hn⟩ := BC.Variants.exists_lookup_of_mem hm
+        obtain ⟨υs_i, hn'⟩ := hback n υs hn
+        obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+        have hl := hlens n υs υs_i ⟨hn, hn'⟩
+        exact (hres n υs υs_i ⟨hn, hn'⟩ k hk (by omega)).1
+      have hwl' : (BC.Ty.variants T τs V_a).WellFormedL D Δ := by
+        refine BC.Ty.WellFormedL.variants_iff.mpr ⟨hτs, ⟨T_d, hd, hlenτ, by omega,
+          fun n υs hn => ?_, fun n υs hn k hk hk' => ?_⟩,
+          fun υs hm υ hυ => (hfield υs hm υ hυ).toL⟩
+        · obtain ⟨υs_i, hn'⟩ := hback n υs hn
+          rw [hfl n υs_i hn', hlens n υs υs_i ⟨hn, hn'⟩]
+        · obtain ⟨υs_i, hn'⟩ := hback n υs hn
+          have hl := hlens n υs υs_i ⟨hn, hn'⟩
+          have hfl' := hfl n υs_i hn'
+          exact (hcompat n υs_i hn' k (by omega) hk').trans
+            (hres n υs υs_i ⟨hn, hn'⟩ k hk (by omega)).2
+      refine ⟨⟨⟨hcl.1, BC.Variants.LC_iff.mpr fun υs hm υ hυ => (hfield υs hm υ hυ).closed⟩,
+        hwl'⟩, ?_⟩
+      refine (BC.Compat.variants_of_fields hwl hlen (fun n υs hn => ?_)).symm
+      obtain ⟨υs_i, hn'⟩ := hback n υs hn
+      exact ⟨υs_i, hn', hlens n υs υs_i ⟨hn, hn'⟩,
+        fun k hk hk' => (hres n υs υs_i ⟨hn, hn'⟩ k hk hk').2.symm⟩
   | ifThenElse ha hi h₀ h₁ ih₀ ih₁ =>
       subst ha; subst hi
       intro hw

@@ -139,7 +139,7 @@ theorem Value.sees_landNode_m62D {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
           exact ⟨Γw, _, .nil, hΓ.lftDead (BC.LftDead.leDead (hvis rfl) hle)⟩
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
-  | activatedResBorrow | cyclicResBorrow | activatedResLoan | box | adt | bot | fnPtr
+  | activatedResBorrow | cyclicResBorrow | activatedResLoan | box | adt | variants | bot | fnPtr
   | ifThenElse => exact hn.elim
 
 /-! ## The type path of a value path along the folded spine -/
@@ -168,6 +168,11 @@ inductive SpineTo_m62D : Value → PathElems → List HStep_m61D → Value → P
       vs[k]? = some w → SpineTo_m62D w R π u →
       SpineTo_m62D (.adt T n c h τs vs ηs none φ) (.field k :: R)
         (.field n (if c then [] else ηs.map some) k :: π) u
+  | variants {T : String} {n : Nat} {τs : List BC.Ty} {vs : List Value}
+      {V : List (Option (List BC.Ty))} {k : Nat} {w u : Value} {R : PathElems}
+      {π : List HStep_m61D} :
+      vs[k]? = some w → SpineTo_m62D w R π u →
+      SpineTo_m62D (.variants T n τs vs V) (.field k :: R) (.field n [] k :: π) u
   | fakeMutLoan {a : Option Lifetime} {w u : Value} {R : PathElems} {π : List HStep_m61D} :
       SpineTo_m62D w R π u → SpineTo_m62D (.fakeMutLoan a w) (.loan :: R) π u
   | shrLoan {vis : Bool} {ℓ : LoanId} {a : Option Lifetime} {w u : Value} {R : PathElems}
@@ -274,6 +279,26 @@ theorem SpineTo_m62D.seesOrHid {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
                   (reflects_subtype_m61D hD π Γ Α _ _ hsub hwbc Γw (some a) hΓ hs)
               · exact .inr (.adt rfl hT hfk
                   (hidAt_subtype_m61D hD π Γ Α _ _ hsub hwbc Γw hΓ hh))
+  | @variants T n τs vs V k w u R π hget _ ih =>
+      intro Α ad Γw hwf hah hΓ
+      simp only [Value.AnchorsHidden] at hah
+      obtain ⟨hk, hw⟩ := List.getElem?_eq_some_iff.mp hget
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨-, ⟨T_d, hd, hnc, hVwf, -⟩, hvs⟩ := hwf
+      have hnV : n < V.length := by
+        obtain ⟨-, ⟨T_d', hd', -, hlenV, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+        obtain rfl := hd.unique hd'
+        rw [List.length_set] at hlenV
+        omega
+      have hwfw : w.WellFormed D Δ Γ Α ad := hw ▸ Values.WellFormed.get hvs k hk
+      have hahw : w.AnchorsHidden := hw ▸ Values.AnchorsHidden.get hah k hk
+      have hl : BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) n =
+          some (vs.map Value.toBC) := by
+        simp [BC.Variants.lookup, hnV]
+      have hk' : (vs.map Value.toBC)[k]? = some w.toBC := by simp [hget]
+      simp only [Value.toBC]
+      exact seesOr_map_m61D (fun hw => .variants hl hk' hw) (.variants hl hk')
+        (ih hn hwfw hahw hΓ)
   | @fakeMutLoan α w u R π _ ih =>
       intro Α ad Γw hwf hah hΓ
       simp only [Value.toBC]
@@ -369,6 +394,15 @@ theorem SpineTo_m62D.of_spine {R : PathElems} {v u : Value} (hr : Read v R u)
           obtain ⟨π, hπ⟩ := ih hrc
             (by obtain ⟨w, hw', hs⟩ := hsp; rw [hc] at hw'; cases hw'; exact hs) harl' hahc
           exact ⟨_, .adt hc hπ⟩
+      next T n τs vs V i P heq =>
+          obtain ⟨rfl, rfl⟩ := List.cons.inj heq
+          simp only [Value.childAt] at hc
+          simp only [Value.AnchorsHidden] at hah
+          obtain ⟨hi, hw⟩ := List.getElem?_eq_some_iff.mp hc
+          have hahc : c.AnchorsHidden := hw ▸ Values.AnchorsHidden.get hah i hi
+          obtain ⟨π, hπ⟩ := ih hrc
+            (by obtain ⟨w, hw', hs⟩ := hsp; rw [hc] at hw'; cases hw'; exact hs) harl' hahc
+          exact ⟨_, .variants hc hπ⟩
       next α w P heq =>
           obtain ⟨rfl, rfl⟩ := List.cons.inj heq
           simp only [Value.childAt, Option.some.injEq] at hc

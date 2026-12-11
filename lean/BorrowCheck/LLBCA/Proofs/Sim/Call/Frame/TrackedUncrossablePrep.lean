@@ -50,7 +50,7 @@ theorem Value.boxBorrowAlong_cons_iff {v : Value} {e : PathElem} {Y : PathElems}
           exact ⟨fun ⟨c, hc, hY⟩ => ⟨⟨c, hc, trivial⟩, c, hc, hY⟩, fun ⟨_, c, hc, hY⟩ => ⟨c, hc, hY⟩⟩
       | deref | loan | bot | var | cycle | ifThenElse => simp [Value.BoxBorrowAlong, Value.childAt]
   | resLoan res => cases res with | false | true => cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp [Value.BoxBorrowAlong, Value.childAt]
-  | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse => cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp [Value.BoxBorrowAlong, Value.childAt]
+  | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse | variants => cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp [Value.BoxBorrowAlong, Value.childAt]
 
 /-- A cyclic representation keeps the single folded-spine and box/borrow steps (it keeps the
     head of every node, a reserved loan's flag, and the existence of each child). -/
@@ -74,7 +74,7 @@ theorem CyclicRepr.single_back {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
           obtain ⟨y, hy, -⟩ := Option.Rel.some_right_tu hc
           exact ⟨y, hy⟩
     | deref | loan | bot | var | cycle | ifThenElse => simp [Value.FoldedSpineAlong, Value.BoxBorrowAlong]
-  case h_15 =>
+  case h_15 | h_26 | h_27 =>
     cases e with
     | field i =>
         simp only [Value.childAt] at hc
@@ -99,7 +99,7 @@ theorem CyclicRepr.single_back {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
     | some _ =>
         cases o' with
         | none | some _ => cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp [Value.FoldedSpineAlong, Value.BoxBorrowAlong]
-  case h_26 => exact h.elim
+  case h_28 => exact h.elim
   case h_1 | h_2 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 | h_16 | h_18
     | h_19 | h_20 | h_21 | h_22 | h_23 | h_24 | h_25 =>
     cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp [Value.FoldedSpineAlong, Value.BoxBorrowAlong]
@@ -226,7 +226,7 @@ theorem Env.TrackedUncrossable.envWrite_cyclicRepr {Δ : TyVarCtx} {Γ : LftCtx}
     | base _ ho => exact ho
     | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
     | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
+    | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants | ifThenElse => simp_all
   subst hout
   obtain ⟨⟨b, root₀⟩, hget, hroot⟩ := Option.map_eq_some_iff.mp hl
   change root₀ = v at hroot
@@ -277,7 +277,7 @@ theorem Env.TrackedUncrossable.shrBorrow_retype {L Φ : Nat → Finset Lifetime}
           | base _ ho => exact ho
           | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow
           | virtualMutLoan | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan
-          | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
+          | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants | ifThenElse => simp_all
         rw [hΩ, hout]
   subst hΩ'
   refine hP3.envWrite_same (π := ⟨i, Pi⟩) (.base hl hr) (.base hl hwv rfl) ?_ ?_ ?_

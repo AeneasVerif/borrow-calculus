@@ -73,7 +73,7 @@ def Value.eraseTag : Value → Nat
   | .shrLoan .. => 11 | .shrBorrow .. => 12 | .deadShrBorrow .. => 13 | .resBorrow .. => 14
   | .activatedResBorrow .. => 15 | .cyclicResBorrow .. => 16 | .resLoan .. => 17
   | .activatedResLoan .. => 18 | .cyclicResLoan .. => 19 | .box .. => 20 | .adt .. => 21
-  | .bot .. => 22 | .fnPtr .. => 23 | .ifThenElse .. => 24
+  | .bot .. => 22 | .fnPtr .. => 23 | .ifThenElse .. => 24 | .variants .. => 25
 
 theorem Value.eraseTag_eraseTypes (x : Value) : x.eraseTypes.eraseTag = x.eraseTag := by
   cases x with
@@ -285,6 +285,13 @@ theorem Value.childAt_of_eraseTypes {v w : Value} (h : v.eraseTypes = w.eraseTyp
                       simp only [Value.eraseTypes, Value.adt.injEq] at h
                       obtain rfl := h.2.2.2.2.2.1
                       exact ⟨c', hc, .inl rfl⟩
+          | _ => simp [Value.eraseTag] at ht
+      | variants T n τs ws V =>
+          simp only [Value.childAt] at hc
+          cases v with
+          | variants T₀ n₀ τs₀ vs V₀ =>
+              simp only [Value.eraseTypes, Value.variants.injEq] at h
+              exact Values.getElem?_of_eraseTypes h.2.2.2.1 hc
           | _ => simp [Value.eraseTag] at ht
       | _ => simp [Value.childAt] at hc
   | ifThenElse =>

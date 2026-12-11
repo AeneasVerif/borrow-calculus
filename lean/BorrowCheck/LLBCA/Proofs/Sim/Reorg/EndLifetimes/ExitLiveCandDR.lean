@@ -239,7 +239,7 @@ theorem Env.ExitWrapDRStepG.of_wdrCand_m157A {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     ⟨i, x, root, out, Q, u, c, c', τ_s, P, n, d, hget, hQ, hrK, hwK, hs, hc, hwfK, hP, hrc, hdw,
       hwP, hleaf, hdwf, hdal, hre, hhf, hmb, fun _ => .inl hkT, rfl⟩
   obtain ⟨-, hwf', -, -, -, -, -, -⟩ :=
-    hstep.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
+    hstep.reorg hwf hinv.hiddenWf hinv.borrowDepAcyclic hinv.closedCycles
   have hget₁ : (Ω.update i out).bindings[i]? = some (.named x, out) := by
     rw [Env.bindings_update Ω i out hget]
     exact List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1

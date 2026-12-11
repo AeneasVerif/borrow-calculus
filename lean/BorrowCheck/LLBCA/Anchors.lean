@@ -49,6 +49,8 @@ def Value.folds : Value → List (List Lifetime × Option Lifetime)
   | .cyclicResLoan _ _ _ _ _ _ _ v => v.folds
   | .box v => v.folds
   | .adt _ _ _ _ _ vs ηs ζ _ => (ηs, ζ) :: Values.folds vs
+  -- a set of variants is an unfolded ADT value: no hidden list and no fold anchor
+  | .variants _ _ _ vs _ => ([], none) :: Values.folds vs
   | .bot none _ => []
   | .bot (some v) _ => v.folds
   | .fnPtr .. => []

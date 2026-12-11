@@ -70,7 +70,7 @@ theorem Write.shell_m447A {x n v : Value} {e : PathElem} {T : PathElems}
   | pinnedMutBorrow hv _ ho _ | virtualMutLoan hv _ ho _ | fakeMutLoan hv _ ho _ | bot hv _ ho _
   | deadMutBorrow hv _ ho _ | deadShrBorrow hv _ ho _ | shrLoan hv _ ho _
   | activatedResBorrow hv _ ho _ | activatedResLoan hv _ ho _ | cyclicResLoan hv _ ho _
-  | ifThenElse hv _ ho _ | fieldTuple hv _ _ ho _ | fieldAdt hv _ _ ho _ =>
+  | ifThenElse hv _ ho _ | fieldTuple hv _ _ ho _ | fieldAdt hv _ _ ho _ | fieldVariants hv _ _ ho _ =>
       subst hv ho
       exact ⟨fun _ => Iff.rfl, fun h => nomatch h⟩
 
@@ -185,7 +185,7 @@ theorem Value.pinBlocks_of_source_m447A {y c : Value} {e : PathElem}
       | true => simp [Value.forgetSourceAt] at h
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-  | activatedResLoan | box | adt | fnPtr | ifThenElse => simp [Value.forgetSourceAt] at h
+  | activatedResLoan | box | adt | variants | fnPtr | ifThenElse => simp [Value.forgetSourceAt] at h
 
 /-- **No source lies above a pinnable subject.** -/
 theorem Env.SrcAbove_m391A.not_pinSubj_m447A {s : Env} {π : Path} (h : Env.SrcAbove_m391A s π)
@@ -207,7 +207,8 @@ theorem Env.LCov_m391A.pin_m447A {s : Env} {π : Path} (h : Env.LCov_m391A D Δ 
     write keep their shells), with a cover the write keeps. -/
 theorem Env.PinInv_m447A.write {s₁ s₂ : Env} {π_w : Path} {old new : Value}
     (hJ : Env.PinInv_m447A D Δ Ξ R EC g H s₁) (hr : EnvRead s₁ π_w old)
-    (hw : EnvWrite s₁ π_w new s₂) (hlow : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
+    (hw : EnvWrite s₁ π_w new s₂) (hvw : Env.VariantsWf D Δ s₁)
+    (hlow : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
     (hin : ∀ S : PathElems, R π_w.pos → Env.PinSubj_m447A g H s₂ (π_w ++ S) →
       Env.ForgCov_m388A D Δ Ξ s₂ (π_w ++ S) ∨ EC (π_w ++ S)) :
     Env.PinInv_m447A D Δ Ξ R EC g H s₂ := by
@@ -228,7 +229,7 @@ theorem Env.PinInv_m447A.write {s₁ s₂ : Env} {π_w : Path} {old new : Value}
           exact ⟨_, hy', fun _ h => h⟩
         · exact ⟨y', hy', fun K hb => (hwy.shell_m447A.1 K).mpr hb⟩
     rcases hJ π hR hs₁ with h | h
-    · exact .inl (h.carry_m391A hr hw hlow (Path.not_strict_of_not_prefix_m391A hpre))
+    · exact .inl (h.carry_m391A hr hw hvw hlow (Path.not_strict_of_not_prefix_m391A hpre))
     · exact .inr h
 
 /-- **No subject in the written value**: every mutable borrow read in it lies strictly below a
@@ -305,7 +306,8 @@ theorem EnvWrite.read_back_at_m447A {s₁ s₂ : Env} {π_w : Path} {old new v :
     it** (a cover node at the written position is lowered, one strictly below it is unchanged). -/
 theorem Env.ForgCov_m388A.reset_m447A {s₁ s₂ : Env} {π_w : Path} {old new : Value}
     {S : PathElems} (hch : ∀ e, new.childAt e = old.childAt e) (hr : EnvRead s₁ π_w old)
-    (hw : EnvWrite s₁ π_w new s₂) (hlow : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
+    (hw : EnvWrite s₁ π_w new s₂) (hvw : Env.VariantsWf D Δ s₁)
+    (hlow : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
     (h : Env.ForgCov_m388A D Δ Ξ s₁ (π_w ++ S)) : Env.ForgCov_m388A D Δ Ξ s₂ (π_w ++ S) := by
   obtain ⟨Q, R', c, Α, inside, hπ, hc, hf⟩ := h
   by_cases hQ : π_w.IsPrefix ⟨(π_w ++ S).pos, Q⟩
@@ -320,14 +322,15 @@ theorem Env.ForgCov_m388A.reset_m447A {s₁ s₂ : Env} {π_w : Path} {old new :
   · obtain ⟨c', hc', h | ⟨-, -, hlv⟩⟩ := hw.read_fwd_m391A hr hc hQ
     · subst h
       exact ⟨Q, R', c', Α, inside, hπ, hc', hf⟩
-    · exact ⟨Q, R', c', Α, inside, hπ, hc', BC.Forgettable.of_subtype (hlv D Δ Ξ hlow Α) hf⟩
+    · exact ⟨Q, R', c', Α, inside, hπ, hc', BC.Forgettable.of_subtype (hlv D Δ Ξ hlow (hvw _ _ hc) Α) hf⟩
 
 /-- **A view reset**: the written node has the old one's children and pin-blocking, and a written
     mutable borrow was one with the same identifier, lifetimes and types. A subject at or below
     the position was one before, with a cover the reset keeps. -/
 theorem Env.PinInv_m447A.hin_reset {s₁ s₂ : Env} {π_w : Path} {old new : Value}
     (hJ : Env.PinInv_m447A D Δ Ξ R EC g H s₁) (hr : EnvRead s₁ π_w old)
-    (hw : EnvWrite s₁ π_w new s₂) (hlow : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
+    (hw : EnvWrite s₁ π_w new s₂) (hvw : Env.VariantsWf D Δ s₁)
+    (hlow : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
     (hch : ∀ e, new.childAt e = old.childAt e) (hpb : ∀ K, new.PinBlocks K ↔ old.PinBlocks K)
     (hmb : ∀ {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {w : Value},
       new = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
@@ -357,7 +360,7 @@ theorem Env.PinInv_m447A.hin_reset {s₁ s₂ : Env} {π_w : Path} {old new : Va
           exact ⟨_, hy', fun _ h => h⟩
         · exact ⟨y', hy', fun K hb => (hwy.shell_m447A.1 K).mpr hb⟩
   rcases hJ (π_w ++ S) hR hs₁ with h | h
-  · exact .inl (h.reset_m447A hch hr hw hlow)
+  · exact .inl (h.reset_m447A hch hr hw hvw hlow)
   · exact .inr h
 
 /-- **A landing**: the written position has a landing cover after the write; every subject at or
@@ -497,7 +500,7 @@ theorem Value.pinBlocks_erase_m447A (v : Value) (K : Lifetime → Prop) :
   | lit | mutLoan | shrBorrow | resBorrow | fnPtr => exact Iff.rfl
   | var | tuple | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | activatedResBorrow
-  | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | ifThenElse =>
+  | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | variants | ifThenElse =>
       simp only [Value.eraseCyclicSets]
       exact Iff.rfl
 
@@ -526,7 +529,7 @@ theorem Value.mutBorrow_of_erase_m447A {x : Value} {ℓ : LoanId} {α₀ : Lifet
       | some _ => simp [Value.eraseCyclicSets] at h
   | lit | var | tuple | mutLoan | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
-  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | variants | fnPtr | ifThenElse =>
       simp [Value.eraseCyclicSets] at h
 
 section Inv2
@@ -578,19 +581,19 @@ theorem DirectReorgEnd.pinInv_m447A (hEC : ∀ (π : Path) (S : PathElems), EC �
       cases v? with
       | none =>
           have hd : BC.LftDead Ξ α := hv.2.1
-          refine hJ.write hr hw (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
+          refine hJ.write hr hw hwf.variantsWf (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
             (Value.noSubj_of_block_m447A (fun _ _ _ _ _ _ h => nomatch h) (.inl fun _ => trivial)))
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
       | some _ =>
           have hd : BC.LftDead Ξ α := hv.2.1
-          refine hJ.write hr hw (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
+          refine hJ.write hr hw hwf.variantsWf (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
             (Value.noSubj_of_block_m447A (fun _ _ _ _ _ _ h => nomatch h) (.inl fun _ => trivial)))
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
   | pinnedMutBorrowReset hr _ hw =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hr
-      refine hJ.write hr hw (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
+      refine hJ.write hr hw hwf.variantsWf (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
         (Value.noSubj_of_block_m447A (fun _ _ _ _ _ _ h => nomatch h) (.inl fun _ => trivial)))
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl)
@@ -600,18 +603,18 @@ theorem DirectReorgEnd.pinInv_m447A (hEC : ∀ (π : Path) (S : PathElems), EC �
       cases v? with
       | none =>
           have hd : BC.LftDead Ξ α := hv.1
-          refine hJ.write hr hw (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
+          refine hJ.write hr hw hwf.variantsWf (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
             (Value.noSubj_of_block_m447A (fun _ _ _ _ _ _ h => nomatch h) (.inl fun _ => trivial)))
           simp only [Value.toBC]
           exact .shrBorrow rfl rfl (.deadLe hd) (.reflOld rfl)
       | some _ =>
           have hd : BC.LftDead Ξ α := hv.1
-          refine hJ.write hr hw (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
+          refine hJ.write hr hw hwf.variantsWf (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
             (Value.noSubj_of_block_m447A (fun _ _ _ _ _ _ h => nomatch h) (.inl fun _ => trivial)))
           simp only [Value.toBC]
           exact .shrBorrow rfl rfl (.deadLe hd) (.reflOld rfl)
   | shrBorrowKeep hr hd _ hw =>
-      refine hJ.write hr hw (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
+      refine hJ.write hr hw hwf.variantsWf (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
         (Value.noSubj_of_block_m447A (fun _ _ _ _ _ _ h => nomatch h) (noChild_m447A fun e => by
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)))
@@ -619,12 +622,12 @@ theorem DirectReorgEnd.pinInv_m447A (hEC : ∀ (π : Path) (S : PathElems), EC �
       exact .shrBorrow rfl rfl (.deadLe hd) (.reflOld rfl)
   | shrBorrowKill hr hd hw =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hr
-      refine hJ.write hr hw (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
+      refine hJ.write hr hw hwf.variantsWf (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
         (Value.noSubj_of_block_m447A (fun _ _ _ _ _ _ h => nomatch h) (.inl fun _ => trivial)))
       simp only [Value.toBC]
       exact .shrBorrow rfl rfl (.deadLe (hd.leDead hv.1)) (.reflOld rfl)
   | shrLoan hr _ hw =>
-      exact hJ.write hr hw Value.shrLoanLow_m391A (hJ.hin_reset hr hw Value.shrLoanLow_m391A
+      exact hJ.write hr hw hwf.variantsWf Value.shrLoanLow_m391A (hJ.hin_reset hr hw hwf.variantsWf Value.shrLoanLow_m391A
         (resetChild_m447A fun e => by
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
@@ -634,7 +637,7 @@ theorem DirectReorgEnd.pinInv_m447A (hEC : ∀ (π : Path) (S : PathElems), EC �
           (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c).toBC := fun _ => by
         simp only [Value.toBC]
         exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
-      exact hJ.write hr hw hlow (hJ.hin_reset hr hw hlow
+      exact hJ.write hr hw hwf.variantsWf hlow (hJ.hin_reset hr hw hwf.variantsWf hlow
         (resetChild_m447A fun e => by
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
@@ -646,31 +649,31 @@ theorem DirectReorgEnd.pinInv_m447A (hEC : ∀ (π : Path) (S : PathElems), EC �
           (Value.fakeMutLoan α v).toBC := fun _ => by
         simp only [Value.toBC]
         exact .mutLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
-      exact hJ.write hr hw hlow (hJ.hin_reset hr hw hlow
+      exact hJ.write hr hw hwf.variantsWf hlow (hJ.hin_reset hr hw hwf.variantsWf hlow
         (resetChild_m447A fun e => by
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
         (fun _ => Iff.rfl) fun h => nomatch h)
   | cyclicMutBorrowKeep hr hw =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hr
-      refine hJ.write hr hw (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
+      refine hJ.write hr hw hwf.variantsWf (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
         (Value.noSubj_of_block_m447A (fun _ _ _ _ _ _ h => nomatch h) (.inl fun _ => trivial)))
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl)
   | cyclicMutLoan hr _ hw =>
-      exact hJ.write hr hw Value.cyclicMutLoanLow_m391A (Env.PinInv_m447A.hin_noSubj
+      exact hJ.write hr hw hwf.variantsWf Value.cyclicMutLoanLow_m391A (Env.PinInv_m447A.hin_noSubj
         hw.read_written (Value.noSubj_of_block_m447A (fun _ _ _ _ _ _ h => nomatch h)
           (noChild_m447A fun e => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse => rfl)))
   | resBorrowKeep hr hd _ hw =>
-      exact hJ.write hr hw (Value.resBorrowKeepLow_m391A hd) (Env.PinInv_m447A.hin_noSubj
+      exact hJ.write hr hw hwf.variantsWf (Value.resBorrowKeepLow_m391A hd) (Env.PinInv_m447A.hin_noSubj
         hw.read_written (Value.noSubj_of_block_m447A (fun _ _ _ _ _ _ h => nomatch h)
           (noChild_m447A fun e => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse => rfl)))
   | cyclicResBorrowKeep hr hd _ hw =>
-      refine hJ.write hr hw (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
+      refine hJ.write hr hw hwf.variantsWf (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
         (Value.noSubj_of_block_m447A (fun _ _ _ _ _ _ h => nomatch h) (noChild_m447A fun e => by
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)))
@@ -684,13 +687,13 @@ theorem DirectReorgEnd.pinInv_m447A (hEC : ∀ (π : Path) (S : PathElems), EC �
         simp only [Value.toBC]
         exact .resBorrow rfl rfl (BC.LftEq.endLifetime _ α).2 (BC.LftEq.endLifetime _ β).1
           (.reflOld rfl) (.reflOld rfl)
-      exact hJ.write hr hw hlow (hJ.hin_reset hr hw hlow
+      exact hJ.write hr hw hwf.variantsWf hlow (hJ.hin_reset hr hw hwf.variantsWf hlow
         (resetChild_m447A fun e => by
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
         (fun _ => Iff.rfl) fun h => nomatch h)
   | resLoanKeep hr hd _ hw =>
-      exact hJ.write hr hw (Value.resLoanKeepLow_m391A hd) (hJ.hin_reset hr hw
+      exact hJ.write hr hw hwf.variantsWf (Value.resLoanKeepLow_m391A hd) (hJ.hin_reset hr hw hwf.variantsWf
         (Value.resLoanKeepLow_m391A hd)
         (resetChild_m447A fun e => by
           cases e with
@@ -704,7 +707,7 @@ theorem DirectReorgEnd.pinInv_m447A (hEC : ∀ (π : Path) (S : PathElems), EC �
         simp only [Value.toBC]
         exact .resLoan rfl rfl (BC.LftEq.endLifetime _ α).1 (BC.LftEq.endLifetime _ β).2
           (.reflOld rfl) (.reflOld rfl) (.reflOld rfl)
-      exact hJ.write hr hw hlow (hJ.hin_reset hr hw hlow
+      exact hJ.write hr hw hwf.variantsWf hlow (hJ.hin_reset hr hw hwf.variantsWf hlow
         (resetChild_m447A fun e => by
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
@@ -718,15 +721,16 @@ theorem DirectReorgEnd.pinInv_m447A (hEC : ∀ (π : Path) (S : PathElems), EC �
           (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c).toBC := fun _ => by
         simp only [Value.toBC]
         exact .mutBorrow rfl rfl (.deadLe (hα₀.leDead hv.1)) (.reflOld rfl) (.reflOld rfl)
-      have hJ₁ := hJ.write hb hw₀ hlow₀ (Env.PinInv_m447A.hin_noSubj hw₀.read_written
+      have hvw₁ := hw₀.variantsWf hwf.variantsWf (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))
+      have hJ₁ := hJ.write hb hw₀ hwf.variantsWf hlow₀ (Env.PinInv_m447A.hin_noSubj hw₀.read_written
         (Value.noSubj_of_block_m447A (fun _ _ _ _ _ _ h => nomatch h) (.inl fun _ => trivial)))
       have hl₁ := (hw₀.read_disjoint hdisj).mpr hl
       have hlow₁ : ∀ Α', BC.Subtype D Δ.toBC Ξ Α'
           (if vis_l then Value.fakeMutLoan α'_l v_f else v_f).toBC
           (Value.mutLoan vis_l ℓ α₀ α_l τ_f τs).toBC :=
         Value.giveBackLe_mutLoan_m44 hseq.toBC_latest (hsplit.imp (·.2) (·.2))
-      exact hJ₁.write hl₁ hw₁ hlow₁ (Env.PinInv_m447A.hin_land hEC fun hR =>
-        ((hDF _ _ hl hα₀ hR).carry hb hw₀ hlow₀ hdisj.not_strict_m391A).carry hl₁ hw₁ hlow₁
+      exact hJ₁.write hl₁ hw₁ hvw₁ hlow₁ (Env.PinInv_m447A.hin_land hEC fun hR =>
+        ((hDF _ _ hl hα₀ hR).carry hb hw₀ hwf.variantsWf hlow₀ hdisj.not_strict_m391A).carry hl₁ hw₁ hvw₁ hlow₁
           (Path.not_strict_self_m391A _))
   | @pinnedMutBorrowKill _ _ _ vis_l ℓ α₀ α_l β α'_l τ_p_0 τ_p τ_c τ_f τs v_c v_f _ _ _ _ hb hl
       hdisj hα₀ hsplit hw₀ _ _ hseq hw₁ =>
@@ -736,15 +740,16 @@ theorem DirectReorgEnd.pinInv_m447A (hEC : ∀ (π : Path) (S : PathElems), EC �
           (Value.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v_c).toBC := fun _ => by
         simp only [Value.toBC]
         exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl)
-      have hJ₁ := hJ.write hb hw₀ hlow₀ (Env.PinInv_m447A.hin_noSubj hw₀.read_written
+      have hvw₁ := hw₀.variantsWf hwf.variantsWf (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))
+      have hJ₁ := hJ.write hb hw₀ hwf.variantsWf hlow₀ (Env.PinInv_m447A.hin_noSubj hw₀.read_written
         (Value.noSubj_of_block_m447A (fun _ _ _ _ _ _ h => nomatch h) (.inl fun _ => trivial)))
       have hl₁ := (hw₀.read_disjoint hdisj).mpr hl
       have hlow₁ : ∀ Α', BC.Subtype D Δ.toBC Ξ Α'
           (if vis_l then Value.fakeMutLoan α'_l v_f else v_f).toBC
           (Value.mutLoan vis_l ℓ α₀ α_l τ_f τs).toBC :=
         Value.giveBackLe_mutLoan_m44 hseq.toBC_latest (hsplit.imp (·.2) (·.2))
-      exact hJ₁.write hl₁ hw₁ hlow₁ (Env.PinInv_m447A.hin_land hEC fun hR =>
-        ((hDF _ _ hl hα₀ hR).carry hb hw₀ hlow₀ hdisj.not_strict_m391A).carry hl₁ hw₁ hlow₁
+      exact hJ₁.write hl₁ hw₁ hvw₁ hlow₁ (Env.PinInv_m447A.hin_land hEC fun hR =>
+        ((hDF _ _ hl hα₀ hR).carry hb hw₀ hwf.variantsWf hlow₀ hdisj.not_strict_m391A).carry hl₁ hw₁ hvw₁ hlow₁
           (Path.not_strict_self_m391A _))
   | @cyclicMutBorrow _ _ _ vis_l ℓ Α_c α_l β τ_p_0 τ_p τ_c_0 τ_c τ_f τs v_c v_f _ _ _ _ hb hl
       hdisj hw₀ _ _ hseq hw₁ =>
@@ -754,53 +759,56 @@ theorem DirectReorgEnd.pinInv_m447A (hEC : ∀ (π : Path) (S : PathElems), EC �
           (Value.cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c v_c).toBC := fun _ => by
         simp only [Value.toBC]
         exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl)
-      have hJ₁ := hJ.write hb hw₀ hlow₀ (Env.PinInv_m447A.hin_noSubj hw₀.read_written
+      have hvw₁ := hw₀.variantsWf hwf.variantsWf (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))
+      have hJ₁ := hJ.write hb hw₀ hwf.variantsWf hlow₀ (Env.PinInv_m447A.hin_noSubj hw₀.read_written
         (Value.noSubj_of_block_m447A (fun _ _ _ _ _ _ h => nomatch h) (.inl fun _ => trivial)))
       have hl₁ := (hw₀.read_disjoint hdisj).mpr hl
       have hlow₁ : ∀ Α', BC.Subtype D Δ.toBC Ξ Α'
           (if vis_l then Value.fakeMutLoan α_l v_f else v_f).toBC
           (Value.cyclicMutLoan vis_l ℓ Α_c α_l τ_f τs).toBC :=
         fun _ => .reflOld (Value.cyclicGiveBackEq_m391A hseq.toBC_latest)
-      exact hJ₁.write hl₁ hw₁ hlow₁ (Env.PinInv_m447A.hin_land hEC fun hR =>
-        ((hDF _ _ hl ⟨_, _, _, _, _, _, _, hb, hdisj⟩ hR).carry hb hw₀ hlow₀
-          hdisj.not_strict_m391A).carry hl₁ hw₁ hlow₁ (Path.not_strict_self_m391A _))
+      exact hJ₁.write hl₁ hw₁ hvw₁ hlow₁ (Env.PinInv_m447A.hin_land hEC fun hR =>
+        ((hDF _ _ hl ⟨_, _, _, _, _, _, _, hb, hdisj⟩ hR).carry hb hw₀ hwf.variantsWf hlow₀
+          hdisj.not_strict_m391A).carry hl₁ hw₁ hvw₁ hlow₁ (Path.not_strict_self_m391A _))
   | virtualMutLoan hl hα₀ hsplit _ _ hseq hw =>
-      exact hJ.write hl hw
+      exact hJ.write hl hw hwf.variantsWf
         (Value.giveBackLe_virtualMutLoan_m44 hseq.toBC_latest (hsplit.imp (·.2) (·.2)))
-        (Env.PinInv_m447A.hin_land hEC fun hR => (hDF _ _ hl hα₀ hR).carry hl hw
+        (Env.PinInv_m447A.hin_land hEC fun hR => (hDF _ _ hl hα₀ hR).carry hl hw hwf.variantsWf
           (Value.giveBackLe_virtualMutLoan_m44 hseq.toBC_latest (hsplit.imp (·.2) (·.2)))
           (Path.not_strict_self_m391A _))
   | cyclicResBorrowMutReturn hl _ hβ₀ _ _ _ _ hseq hβ hv hw =>
       subst hβ hv
-      exact hJ.write hl hw (Value.mutReturnLow_m391A hseq.toBC_latest)
-        (Env.PinInv_m447A.hin_land hEC fun hR => (hDF _ _ hl hβ₀ hR).carry hl hw
+      exact hJ.write hl hw hwf.variantsWf (Value.mutReturnLow_m391A hseq.toBC_latest)
+        (Env.PinInv_m447A.hin_land hEC fun hR => (hDF _ _ hl hβ₀ hR).carry hl hw hwf.variantsWf
           (Value.mutReturnLow_m391A hseq.toBC_latest) (Path.not_strict_self_m391A _))
   | resBorrowActivate hl hb hα₀ hdisj _ _ hseq hvb hv'b hβ' hvis' hvl hv'l hv''l hw₀ hw₁ =>
       subst hvb hv'b hβ' hvis' hvl hv'l hv''l
-      have hJ₁ := hJ.write hl hw₀ (fun _ => .reflOld Value.resActLoanEq_m391A)
+      have hvw₁ := hw₀.variantsWf hwf.variantsWf Value.resBorrowActivate_loan_variantsWf
+      have hJ₁ := hJ.write hl hw₀ hwf.variantsWf (fun _ => .reflOld Value.resActLoanEq_m391A)
         (Env.PinInv_m447A.hin_noSubj hw₀.read_written
           (Value.wrapLeaf_noSubj_m447A (fun _ _ _ _ _ _ h => nomatch h) fun e => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse => rfl))
       have hb₁ := (hw₀.read_disjoint hdisj).mpr hb
-      exact hJ₁.write hb₁ hw₁ (fun _ => .reflOld (Value.resActBorrowEq_m391A hseq.toBC_latest))
+      exact hJ₁.write hb₁ hw₁ hvw₁ (fun _ => .reflOld (Value.resActBorrowEq_m391A hseq.toBC_latest))
         (Env.PinInv_m447A.hin_land hEC fun hR =>
-          ((hDF _ _ hb hα₀ hR).carry hl hw₀ (fun _ => .reflOld Value.resActLoanEq_m391A)
-            hdisj.not_strict_m391A).carry hb₁ hw₁
+          ((hDF _ _ hb hα₀ hR).carry hl hw₀ hwf.variantsWf (fun _ => .reflOld Value.resActLoanEq_m391A)
+            hdisj.not_strict_m391A).carry hb₁ hw₁ hvw₁
             (fun _ => .reflOld (Value.resActBorrowEq_m391A hseq.toBC_latest))
             (Path.not_strict_self_m391A _))
   | cyclicResBorrow hl hb hdisj _ _ hseq hw₀ hw₁ =>
-      have hJ₁ := hJ.write hl hw₀ (fun _ => .reflOld Value.cycResLoanEq_m391A)
+      have hvw₁ := hw₀.variantsWf hwf.variantsWf Value.VariantsWf.mutLoan
+      have hJ₁ := hJ.write hl hw₀ hwf.variantsWf (fun _ => .reflOld Value.cycResLoanEq_m391A)
         (Env.PinInv_m447A.hin_noSubj hw₀.read_written
           (Value.noSubj_of_block_m447A (fun _ _ _ _ _ _ h => nomatch h) (noChild_m447A fun e => by
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse => rfl)))
       have hb₁ := (hw₀.read_disjoint hdisj).mpr hb
-      exact hJ₁.write hb₁ hw₁ (fun _ => .reflOld (by simp [Value.toBC, hseq.toBC_latest]))
+      exact hJ₁.write hb₁ hw₁ hvw₁ (fun _ => .reflOld (by simp [Value.toBC, hseq.toBC_latest]))
         (Env.PinInv_m447A.hin_land hEC fun hR =>
-          ((hDF _ _ hb ⟨_, _, _, _, _, _, hl, hdisj⟩ hR).carry hl hw₀
+          ((hDF _ _ hb ⟨_, _, _, _, _, _, hl, hdisj⟩ hR).carry hl hw₀ hwf.variantsWf
             (fun _ => .reflOld Value.cycResLoanEq_m391A) hdisj.not_strict_m391A).carry hb₁
-            hw₁ (fun _ => .reflOld (by simp [Value.toBC, hseq.toBC_latest]))
+            hw₁ hvw₁ (fun _ => .reflOld (by simp [Value.toBC, hseq.toBC_latest]))
             (Path.not_strict_self_m391A _))
   | @mutBorrowCyclic _ π_l vis_l ℓ Α_c α₀ α_l _ _ _ _ τ_f τs v_c _ hb hl hα₀ hsplit hwi hw =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hb
@@ -811,14 +819,14 @@ theorem DirectReorgEnd.pinInv_m447A (hEC : ∀ (π : Path) (S : PathElems), EC �
         exact hcl
       have hlowl := Value.mutLoanCyclicLow_m391A (D := D) (Δ := Δ) (Ξ := Ξ) (α₀ := α₀)
         (Α_c := Α_c) (vis := vis_l) (ℓ := ℓ) (τ_f := τ_f) (τs := τs) (hsplit.imp (·.2) (·.2))
-      have hle := hwi.subtype_back_le hrl hlowl
-      refine hJ.write hb hw (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
+      have hle := hwi.subtype_back_le hrl hlowl ((hwf.variantsWf _ _ hb).child (e := .deref) rfl)
+      refine hJ.write hb hw hwf.variantsWf (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
         (Value.noSubj_of_block_m447A (fun _ _ _ _ _ _ h => nomatch h) (.inl fun _ => trivial)))
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe (hα₀.leDead hv.1)) (.reflOld rfl) (hle _)
   | pinnedMutBorrowCyclic hb _ _ _ _ hw =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞs hb
-      refine hJ.write hb hw (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
+      refine hJ.write hb hw hwf.variantsWf (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
         (Value.noSubj_of_block_m447A (fun _ _ _ _ _ _ h => nomatch h) (.inl fun _ => trivial)))
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl)
@@ -833,8 +841,9 @@ theorem DirectReorgEnd.pinInv_m447A (hEC : ∀ (π : Path) (S : PathElems), EC �
         fun _ => .reflOld Value.resCycBorrowEq_m391A
       have hlow := Value.resCycLoanLow_m391A (res_l := res_l) (vis := vis) (ℓ := ℓ) (Α_c := Α_c)
         (α₀ := α₀) (β₀ := β₀) (α_l := α_l) (β_l := β_l) (τ_p_l := τ_p_l) (τ_f_l := τ_f_l)
-        (τ_s_l := τ_s_l) (hwi.subtype_back_le hrb hlowl)
-      exact hJ.write hl hw hlow (Env.PinInv_m447A.hin_noSubj hw.read_written
+        (τ_s_l := τ_s_l)
+        (hwi.subtype_back_le hrb hlowl ((hwf.variantsWf _ _ hl).child (e := .loan) rfl))
+      exact hJ.write hl hw hwf.variantsWf hlow (Env.PinInv_m447A.hin_noSubj hw.read_written
         (Value.wrapBlock_noSubj_m447A (fun _ _ _ _ _ _ h => nomatch h) fun _ => trivial))
 
 /-! ### The batch, the run -/
@@ -843,14 +852,14 @@ theorem DirectReorgEnd.pinInv_m447A (hEC : ∀ (π : Path) (S : PathElems), EC �
     writes a dead shared borrow, a pinning blocker, over a shared borrow). -/
 theorem Env.PinInv_m447A.shrEnvEnd {Ω Ω' : Env}
     (hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) → BC.LftLe Ξ α (some α₀))
-    (hs : ShrEnvEnd Ξ Ω Ω') (h : Env.PinInv_m447A D Δ Ξ R EC g H Ω) :
+    (hs : ShrEnvEnd Ξ Ω Ω') (h : Env.PinInv_m447A D Δ Ξ R EC g H Ω) (hvw : Env.VariantsWf D Δ Ω) :
     Env.PinInv_m447A D Δ Ξ R EC g H Ω' := by
   induction hs with
   | refl => exact h
   | @tail b c hprefix hlast ih =>
       cases hlast with
       | kill hr hd hw =>
-          refine ih.write hr hw (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
+          refine ih.write hr hw (ShrEnvEnd.variantsWf hprefix hvw) (fun _ => ?_) (Env.PinInv_m447A.hin_noSubj hw.read_written
             (Value.noSubj_of_block_m447A (fun _ _ _ _ _ _ h => nomatch h) (.inl fun _ => trivial)))
           simp only [Value.toBC]
           exact .shrBorrow rfl rfl
@@ -907,11 +916,11 @@ theorem ReorgEnd.pinRun_m447A {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω_
     (hbatch : ShrEnvEnd (Env.hctx (Γ.kill Alpha) Ω) Ω Ω_b)
     (hs : ReorgEnd.Checked D Δ (Env.hctx (Γ.kill Alpha) Ω) Ω_b s)
     (h0 : Env.PinInv_m447A D Δ (Env.hctx (Γ.kill Alpha) Ω) (ReorgEnd.RelPos_m391A D Δ Γ Alpha Ω)
-      (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) g H Ω) :
+      (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) g H Ω) (hvw : Env.VariantsWf D Δ Ω) :
     Env.PinInv_m447A D Δ (Env.hctx (Γ.kill Alpha) Ω) (ReorgEnd.RelPos_m391A D Δ Γ Alpha Ω)
       (ReorgEnd.EntryCovered_m380A D Δ Γ Alpha Ω) g H s :=
   ReorgEnd.Checked.pinInv_m447A (fun _ S h => h.append_m388A S) hs (hDF.lcov_m447A hbatch)
-    (h0.shrEnvEnd hsb hbatch)
+    (h0.shrEnvEnd hsb hbatch hvw)
 
 /-! ### The B8 hypothesis -/
 
@@ -973,7 +982,8 @@ theorem ReorgEnd.PinIfHard_m447A.run {Γ : BC.LftCtx} {Alpha : Finset Lifetime} 
     intro ρ ℓ α₀ τ₀ α τ hr
     obtain ⟨Α, hv⟩ := hwfΩ.toWellFormed.readValue_hctx hr
     exact hle.lftLe hv.1
-  exact ⟨g, hg, ReorgEnd.pinRun_m447A (hDF hinv hgroup) hsb hbatch hs h0⟩
+  exact ⟨g, hg, ReorgEnd.pinRun_m447A (hDF hinv hgroup) hsb hbatch hs h0
+    hwfΩ.toWellFormed.variantsWf⟩
 
 end BorrowCheck.LLBCA
 

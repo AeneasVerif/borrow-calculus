@@ -1964,7 +1964,7 @@ theorem fold_pass_leafLS_m461A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftC
     intro T_d' hT' hk''
     cases hT'.unique hT
     simpa only [BC.LftCtx.killOpt] using hre
-  · obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hQ.split_fwv hPe
+  · obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hQ.split_fwv hPe hst
     obtain ⟨N, hrN, hNM⟩ := hrM.split
     have hu : N.toBC = u₁ := BC.Ty.LoanAtFP.det_fwv (hs₁.read_toBC hrN) hst
     subst hu
@@ -2011,7 +2011,7 @@ theorem Env.leafUnfold_m468A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
   obtain ⟨f₀', hwP⟩ := read_write_exists hrN (.adt T n true none τs vs [] none false)
   obtain ⟨out, hwK⟩ := read_write_exists hrK
     (.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ (vs₀.set k₀ f₀') ηs₀ none φ₀)
-  have hre := Env.nunfoldRecheck_m468A hk₀ hwfK₀ (.emptyDead rfl) hR hnm hT hex hrN hwP
+  have hre := Env.nunfoldRecheck_m468A hwf.declsWf hk₀ hwfK₀ (.emptyDead rfl) hR hnm hT hex hrN hwP
   obtain ⟨hwff, -⟩ := hwfK₀.foldedField hk₀
   have hwfN := Value.WellFormed.read_at_spine hrN hwff
     (Value.LoanSpineAlong.foldedSpine R hR.loanSpine)
@@ -2073,7 +2073,7 @@ theorem Env.leafUnfoldV_m476A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
   obtain ⟨f₀', hwP⟩ := read_write_exists hrN (.adt T n true none τs vs [] none false)
   obtain ⟨out, hwK⟩ := read_write_exists hrK
     (.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ (vs₀.set k₀ f₀') ηs₀ none φ₀)
-  have hre := Env.nunfoldRecheckV_m476A hk₀ hwfK₀ hR hT hex hrN hwfV hwP
+  have hre := Env.nunfoldRecheckV_m476A hD hk₀ hwfK₀ hR hT hex hrN hwfV hwP
   obtain ⟨hwff, -⟩ := hwfK₀.foldedField hk₀
   have hwfN := Value.WellFormed.read_at_spine hrN hwff
     (Value.LoanSpineAlong.foldedSpine R hR.loanSpine)
@@ -2156,8 +2156,8 @@ theorem Env.leafUnfoldR_m529B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
     intro T_d₀ hT₀ hk'
     have hnode := Value.unfold_toBC_sub_ff_m482I hT hex hwfN hloc
       (Value.alphaAtV_m476A (Env.hctx Γ Ω) ∅ vs₀[k₀] R)
-    have hcong := hR.toBC_subV_m476A (D := D) (Δ := Δ.toBC) (Γ := Env.hctx Γ Ω) (Α := ∅) hrN hwP
-      hnode
+    have hcong := hR.toBC_subV_m476A (D := D) (Δ := Δ.toBC) (Γ := Env.hctx Γ Ω) (Α := ∅)
+      (hwff.toBC.toWF hwff.toBC_closed) hrN hwP hnode
     exact .trans hcong (hff.fieldTy_m503A hget hrK hT₀ hk₀ hk')
   have hleaf : Env.LeafStepAtDepthF D Δ Γ i Ω (Ω.update i out) := by
     refine ⟨x, root, out, Q₀, T₀, n₀, αs₀, θ₀, τs₀, vs₀, ηs₀, none, φ₀, k₀, hk₀, R, _, _, f₀', hget,
@@ -2460,7 +2460,7 @@ theorem fold_pass_chainLS_m476A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         ⟨P₁, P₂, u₁, t, Β, hPe, hst, hj, hDt, -, -, -, hr⟩
       rotate_left
       · -- a node judgement strictly above (or at) `K` on `R`
-        obtain ⟨R₁, R₂, rfl, hs₁, -⟩ := hR.split_fwv hPe
+        obtain ⟨R₁, R₂, rfl, hs₁, -⟩ := hR.split_fwv hPe hst
         obtain ⟨N, hrN, -⟩ := hK₁.split
         have hu : N.toBC = u₁ := BC.Ty.LoanAtFP.det_fwv (hs₁.read_toBC hrN) hst
         subst hu
@@ -2535,13 +2535,18 @@ theorem fold_pass_chainLS_m476A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         exact hstop (.inr (.inr (.inr ⟨P, R, .field k₁ :: S, R', k, T, n, αs, θ, τs, vs,
           ηs, φ, T_d, hkv, hk, T₁, n₁, αs₁, θ₁, τs₁, vs₁, ηs₁, φ₁, hP, by simp, hK, hpQ₀, hT, hR, hK₁, hnot,
           .inl ⟨R, [], R', _, t', Α'', by simp, hR, hK₁, hjK, hsh, hrbK, hno', hstr, hnd⟩⟩)))
-      rcases himg with ⟨αs', τs', rfl⟩ | ⟨τs', υs, rfl⟩
-      swap
+      rcases himg with ⟨αs', τs', rfl⟩ | ⟨τs', υs, rfl⟩ | ⟨τs', V', rfl⟩
+      rotate_left
       · -- (S3) the structure unfolding
         exact hstop (.inr (.inr (.inr ⟨P, R, .field k₁ :: S, R', k, T, n, αs, θ, τs, vs,
           ηs, φ, T_d, hkv, hk, T₁, n₁, αs₁, θ₁, τs₁, vs₁, ηs₁, φ₁, hP, by simp, hK, hpQ₀, hT, hR, hK₁, hnot,
-          .inr (.inr ⟨τs', υs, Α'', hsub, hTg',
+          .inr (.inr ⟨_, Α'', .inl ⟨τs', υs, rfl⟩, hsub, hTg',
             fun T_d₃ hT₃ => BC.SubtypeTF.adt_cons_struct_m476A hT₃ hsub, hrb'⟩)⟩)))
+      · /- (S3) the structure unfolding, a set-of-variants image (round m639A) -/
+        exact hstop (.inr (.inr (.inr ⟨P, R, .field k₁ :: S, R', k, T, n, αs, θ, τs, vs,
+          ηs, φ, T_d, hkv, hk, T₁, n₁, αs₁, θ₁, τs₁, vs₁, ηs₁, φ₁, hP, by simp, hK, hpQ₀, hT, hR, hK₁, hnot,
+          .inr (.inr ⟨_, Α'', .inr ⟨τs', V', rfl⟩, hsub, hTg',
+            fun T_d₃ hT₃ => BC.SubtypeTF.adt_variants_struct_m639 hT₃ hsub, hrb'⟩)⟩)))
       -- an ADT image `K'`
       obtain ⟨hwfKi, -, -, -⟩ := Env.foldFieldNode_factsS_m461A hwf hhw hget hQ₀s hK hkv hR hK₁
       obtain ⟨T_d₁, hT₁, -, -, -, -, -, -, hlen, -, -, -, hτwf⟩ := id hwfKi
@@ -3634,13 +3639,16 @@ theorem fold_pass_chainAtLR_m527B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       have hTl' : t'.lifetimes ⊆ τ.lifetimes := hTg'.lifetimes_subset.trans hTl
       obtain ⟨hwfKi, -, -, -⟩ := Env.foldFieldNode_factsLS_m525B hwf hhw hget hQ₀s hK hkv hR hK₁
       obtain ⟨T_d₁, hT₁, -, -, -, -, -, -, hlen, -, -, -, hτwf⟩ := id hwfKi
-      rcases himg with ⟨αs', τs', rfl⟩ | ⟨τs', υs, rfl⟩
-      swap
+      rcases himg with ⟨αs', τs', rfl⟩ | ⟨τs', υs, rfl⟩ | ⟨τs', V', rfl⟩
+      rotate_left
       · -- (LRT) the structure unfolding
         /- round m586B: a one-constructor existential-free structure, a NUNFOLD candidate -/
         exact hleft (Env.UnfoldCand_m533B.of_structW hwf hhw hkv hcur hget hQ₀s hK hR hK₁ hT₁
           fun hns => hns ⟨(BC.SubtypeTF.adt_cons_struct_m476A hT₁ hsub).1,
             (BC.SubtypeTF.adt_cons_struct_m476A hT₁ hsub).2⟩)
+      · /- round m639A: a structure below a set of variants, also a NUNFOLD candidate -/
+        exact hleft (Env.UnfoldCand_m533B.of_structW hwf hhw hkv hcur hget hQ₀s hK hR hK₁ hT₁
+          fun hns => hns (BC.SubtypeTF.adt_variants_struct_m639 hT₁ hsub))
       -- an ADT image `K'`
       have halK₀ : (Value.adt T n false (some (αs, θ)) τs vs ηs none φ).AllValidLifetimes Γh :=
         hwf.allLive_read_hctx (.base (π := ⟨π_b.pos, P⟩) hl hK)
@@ -3879,7 +3887,7 @@ theorem Value.caseF_noActSpine_m583 {root f u c : Value} {P Q₀ R₀ Q S : Path
         | activatedResLoan => simp [Value.LoanSpineAlong] at hu
         | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
           | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-          | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+          | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
           | ifThenElse => simp [Value.actStored] at hs
   · /- `K₀` in `u`'s content: `S` enters a folded ADT's field -/
     cases c' with
@@ -4087,7 +4095,7 @@ theorem fold_pass_drGAbove_m587 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       by_cases hvis : root.LoanSpineAlong false Qs
       · /- `s` visible: W-ACC makes it good -/
         exfalso
-        have hvQ := Value.LoanSpineAlong.visible_m471B _ hvis
+        have hvQ := Value.LoanSpineAlong.visible_m471B _ hvis (hwf.bindingsWf _ hmem).variantsGuarded_m638
         rcases hbad with ⟨τ, hsτ, y, hy, hbady⟩ | ⟨T, n, αs, θ, τs, vs, ηs, φ, rfl, y, hy, hbady⟩
         · have he : e = .loan := by
             cases s with
@@ -4101,7 +4109,7 @@ theorem fold_pass_drGAbove_m587 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
                 | deref | bot | var | cycle | field | ifThenElse => simp [Value.pinChildAt] at hcs
             | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
               | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-              | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+              | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
               | ifThenElse => simp [Value.actStored] at hsτ
           subst he
           obtain ⟨r', u', hvr', hKr', hs', -, hlr'⟩ := fold_pass_waccAct_m481A hh hinv hval hacc₀
@@ -4516,7 +4524,8 @@ theorem fold_pass_staleA_m583 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         hwf.toWellFormed.view_le_init (.base hl hrr)
       have hα₀ : Env.FoldHidden γs Ω α₀ := hAh α₀ hA
       obtain ⟨r', u', hvr', hKr', hs', -, hlr'⟩ := fold_pass_waccAct_m481A hh hinv hval hacc₀ hget
-        hcurB hrr hnU hπ hrK hs (Value.LoanSpineAlong.visible_m471B _ hvis)
+        hcurB hrr hnU hπ hrK hs (Value.LoanSpineAlong.visible_m471B _ hvis
+          (hwf.bindingsWf _ hmem).variantsGuarded_m638)
       obtain ⟨y, hy, hbady⟩ := hbad
       obtain ⟨hyΓ, hyγ⟩ := hh.mem_kill_live.mp
         (hlr' y (Read.toBC_lifetimes_subset hKr' hvr' (Value.actStored_lifetimes_m473A hs' hy)))
@@ -4605,7 +4614,7 @@ theorem fold_pass_staleA_m583 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           · exact .inr (.inl ⟨⟨Q, S, u, c, τ_s, hπ, hrK, hs, hc, hls, hbad, .inl ⟨Q', S₁, u', c',
               τ_s', S₁', t, Β, hQ, hrK', hs', hc', hτok', hsl, hL⟩⟩, hLG⟩)
       · /- judged at a node above `u`: WRAP-V / the (R) wrap, else L3J -/
-        obtain ⟨R₁, R₂, rfl, hs₁, hs₂⟩ := hsl.split_fwv hP
+        obtain ⟨R₁, R₂, rfl, hs₁, hs₂⟩ := hsl.split_fwv hP hst
         obtain ⟨N, hrN, hrNu⟩ := hrX.split
         have hu₁ : N.toBC = u₁ := BC.Ty.LoanAtFP.det_fwv (hs₁.read_toBC hrN) hst
         subst hu₁
@@ -6293,8 +6302,11 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
       obtain ⟨m, hm, hmr⟩ := hrr₀.split
       cases Read.det hm hrkv
       exact hmr
+    have hD : D.WellFormed := hwf.declsWf
+    have hgk : vs[k].VariantsGuarded_m637 :=
+      ((hwf.bindingsWf _ (List.mem_of_getElem? hget)).read_at hrkv).variantsGuarded_m638
     obtain ⟨P', hsP'⟩ := Value.LoanSpineAlong.slPath_m521B P hsP
-      fun P₁ S₁ y hPS hS hy => hstrict P₁ S₁ y hPS hS hy
+      (fun P₁ S₁ y hPS hS hy => hstrict P₁ S₁ y hPS hS hy) hgk
     have hcB : BC.Compat D c.toBC (.bot τ_b) :=
       BC.Compat.symm (BC.Compat.bot rfl (BC.Compat.symm (show BC.Compat D c.toBC τ_b from hcomp)))
     have hrep := hsP'.write_toBC hrc hwP
@@ -6353,8 +6365,11 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
       simp only [Value.childAt, List.getElem?_eq_getElem hkv, Option.some.injEq] at hc'
       subst hc'
       exact hcr
+    have hD : D.WellFormed := hwf.declsWf
+    have hgk : vs[k].VariantsGuarded_m637 :=
+      ((hwf.bindingsWf _ (List.mem_of_getElem? hget)).read_at hrkv).variantsGuarded_m638
     obtain ⟨W', hsW'⟩ := Value.LoanSpineAlong.slPath_m521B W (Value.StructAlong.loanSpine W hsW)
-      fun P' S y hPS hS hy => Value.StructAlong.hardInit_strict P' (hPS ▸ hsW) hS hy
+      (fun P' S y hPS hS hy => Value.StructAlong.hardInit_strict P' (hPS ▸ hsW) hS hy) hgk
     have hcB : BC.Compat D c.toBC (.bot τ_b) :=
       BC.Compat.symm (BC.Compat.bot rfl (BC.Compat.symm (show BC.Compat D c.toBC τ_b from hcomp)))
     have hrep := hsW'.write_toBC hW hwP
@@ -6733,7 +6748,7 @@ theorem fold_pass_residual {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γ
         hK.append (.fieldAdt rfl (List.getElem?_eq_getElem hkv) rfl (.base rfl rfl))
       exact ⟨_, hstep.withFF_m503A fun hff => absurd ⟨hff, Env.altLoanLeafDR_m509B hwf hhw hff hcurB0
         hget hQs hK hkv hsQ hrM (fun hb => hpaQ.bot_not_mem (List.mem_append_right _ hb))
-        (hpaQ.noVml.drop hrkv) hT hk' hdr⟩ hALT, .inr ⟨hrl, .inl hlt⟩⟩
+        (hpaQ.noVml.drop hrkv) hT hk' hdr (hτQ T_d hT hk').2⟩ hALT, .inr ⟨hrl, .inl hlt⟩⟩
   /- #15 one-sided / misaligned loan nodes with `M`'s full form (round 17, Part 3): as `hstrL`,
      without asking the field typing to decompose along the path. The re-check is the full NORM
      crossing (`Value.normReadyAlong_of_fullForm`, `BC.SubtypeTF.normPath`), which needs `M`'s

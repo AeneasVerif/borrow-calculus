@@ -89,15 +89,15 @@ theorem Value.NoViewMB.activatedResLoan {α β : Option Lifetime} {τ_p τ_c τ_
 
 /-- A dead borrow's write from a mutable borrow at a dead view lowers its BC view. -/
 private theorem Env.OuterViewKillStepsAt.toDead_moving {X : List Lifetime} {π : Path}
-    (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω) {old : Value} {β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} (hr : EnvRead Ω π old)
+    (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω) (hvw : Env.VariantsWf D Δ Ω) {old : Value}
+    {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} (hr : EnvRead Ω π old)
     (hw : EnvWrite Ω π (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω')
     (hold : old.toBC = .mutBorrow β τ_p τ_c) (hd : BC.LftDead Ξ β) :
     Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω' :=
   hO.write_giveBack hr hw
     (fun _ => by
       simp only [Value.toBC, hold]
-      exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl))
+      exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)) hvw
     Value.NoViewMB.deadMutBorrow.landedForms
 
 /-- The give-back leaf: `FML(α', v_f)` (or the bare `v_f` at a hidden loan) below a loan whose BC
@@ -136,8 +136,8 @@ private theorem cyclicResLoan_toBC_moving {vis : Bool} {ℓ : LoanId} {Α_c : BC
 
 /-- **O1 across VirtualMutableLoan** (the given-back content written as `FML(α', v_f)`). -/
 theorem Env.OuterViewKillStepsAt.virtualMutLoan {X : List Lifetime}
-    (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω) {π_l : Path} {α₀ α : Lifetime}
-    {α' : Option Lifetime} {v v_f : Value} {τ_f : BC.Ty} {τs : List BC.Ty}
+    (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω) (hvw : Env.VariantsWf D Δ Ω) {π_l : Path}
+    {α₀ α : Lifetime} {α' : Option Lifetime} {v v_f : Value} {τ_f : BC.Ty} {τs : List BC.Ty}
     {Α_l : BC.LftSet} {Λ : Finset LoanId}
     (hr : EnvRead Ω π_l (.virtualMutLoan α₀ α v τ_f τs))
     (hα' : (BC.LftLive Ξ α ∧ α' = some α) ∨ (BC.LftDead Ξ (some α) ∧ α' = none))
@@ -148,7 +148,7 @@ theorem Env.OuterViewKillStepsAt.virtualMutLoan {X : List Lifetime}
   have h := giveBack_le_moving (D := D) (Δ := Δ) (Ξ := Ξ) (vis := true) (α' := α') (α := α)
     (old := .virtualMutLoan α₀ α v τ_f τs) (subtypedValSequence.toBC_latest hseq)
     (by simp [Value.toBC]) (hα'.imp (fun h => h.2) (fun h => h.2))
-  exact hO.write_giveBack hr hw (fun Α => by simpa only [if_true] using h Α) hland
+  exact hO.write_giveBack hr hw (fun Α => by simpa only [if_true] using h Α) hvw hland
 
 /-- **O1 across PinnedMutableBorrow-Kill** (`mutBorrowKill` on a pinned borrow: its stored view
     `τ_c` kept by the dead borrow). -/
@@ -166,11 +166,14 @@ theorem Env.OuterViewKillStepsAt.pinnedMutBorrowKill {X : List Lifetime}
     (hland : Env.LandedForms D Δ Γ Ξ X Ω₁ Ω' π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f)) :
     Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω' := by
   obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hrb
-  have hO₁ := hO.toDead_moving hrb hw₁ (by simp only [Value.toBC]) hv.2.2.2.2.2.2
+  have hO₁ := hO.toDead_moving hwf.variantsWf hrb hw₁ (by simp only [Value.toBC])
+    hv.2.2.2.2.2.2
   have hrl₁ := (hw₁.read_disjoint hdisj).mpr hrl
   exact hO₁.write_giveBack hrl₁ hw₂
     (giveBack_le_moving (subtypedValSequence.toBC_latest hseq)
-      mutLoan_toBC_moving (hα'.imp (fun h => h.2) (fun h => h.2))) hland
+      mutLoan_toBC_moving (hα'.imp (fun h => h.2) (fun h => h.2)))
+    (hw₁.variantsWf hwf.variantsWf (.of_leaf (fun _ _ _ _ _ => nofun)
+    (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))) hland
 
 /-- **O1 across CyclicMutableBorrow** (`mutBorrowKill` on a broken cyclic pair; the cyclic loan's
     BC view is a mutable loan type at its current lifetime, given back unchanged). -/
@@ -187,10 +190,12 @@ theorem Env.OuterViewKillStepsAt.cyclicMutBorrow {X : List Lifetime}
     (hland : Env.LandedForms D Δ Γ Ξ X Ω₁ Ω' π_l (if vis_l then .fakeMutLoan α_l v_f else v_f)) :
     Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω' := by
   obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hrb
-  have hO₁ := hO.toDead_moving hrb hw₁ (by simp only [Value.toBC]) hv.2.1
+  have hO₁ := hO.toDead_moving hwf.variantsWf hrb hw₁ (by simp only [Value.toBC]) hv.2.1
   have hrl₁ := (hw₁.read_disjoint hdisj).mpr hrl
   have hto := subtypedValSequence.toBC_latest hseq
-  refine hO₁.write_giveBack hrl₁ hw₂ (fun _ => ?_) hland
+  refine hO₁.write_giveBack hrl₁ hw₂ (fun _ => ?_)
+    (hw₁.variantsWf hwf.variantsWf (.of_leaf (fun _ _ _ _ _ => nofun)
+    (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))) hland
   cases vis_l with
   | true =>
       simp only [if_true, Value.toBC, hto]
@@ -241,10 +246,11 @@ theorem Env.OuterViewKillStepsAt.mutBorrowCyclic {X : List Lifetime}
         simp only [Value.toBC]
         exact .reflOld rfl
   have hcont := Write.subtype_back_le hwc hcr hleaf
+    ((hwf.variantsWf _ _ hrb).child (e := .deref) rfl)
   exact hO.write_giveBack hrb hw
     (fun Α => by
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl (.deadLe hαd) (.reflOld rfl) (hcont _)) hland
+      exact .mutBorrow rfl rfl (.deadLe hαd) (.reflOld rfl) (hcont _)) hwf.variantsWf hland
 
 /-- **O1 across PinnedMutableBorrow-Cyclic** (the stored view `τ_c` kept; the BC view lowers to
     the empty view). -/
@@ -262,13 +268,14 @@ theorem Env.OuterViewKillStepsAt.pinnedMutBorrowCyclic {X : List Lifetime}
   exact hO.write_giveBack hrb hw
     (fun _ => by
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl)) hland
+      exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl))
+    hwf.variantsWf hland
 
 /-- **O1 across CyclicReservedBorrow**: the cyclic reserved loan becomes a mutable loan with the
     same BC view, and the cyclic reserved borrow a mutable borrow whose content's BC view is its
     latest promise (`subtypedValSequence.toBC_latest`): both writes keep the BC view. -/
 theorem Env.OuterViewKillStepsAt.cyclicResBorrow {X : List Lifetime}
-    (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω) {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
+    (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω) (hvw : Env.VariantsWf D Δ Ω) {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
     {Α_c : BC.LftSet} {β₀ β : Lifetime} {β_b : Option Lifetime} {τ_f τ_b_0 τ_b τ_p : BC.Ty}
     {τs τs' : List BC.Ty} {v_c v_p : Value} {Ω₁ : Env} {Α_b : BC.LftSet} {Λ : Finset LoanId}
     (hrl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c))
@@ -280,7 +287,7 @@ theorem Env.OuterViewKillStepsAt.cyclicResBorrow {X : List Lifetime}
     (hland : Env.LandedForms D Δ Γ Ξ X Ω₁ Ω' π_b (.mutBorrow ℓ β₀ β_b τ_b_0 τ_b v_p)) :
     Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω' := by
   have hO₁ : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω₁ := by
-    refine hO.write_giveBack hrl hw₁ (fun _ => ?_) Value.NoViewMB.mutLoan.landedForms
+    refine hO.write_giveBack hrl hw₁ (fun _ => ?_) hvw Value.NoViewMB.mutLoan.landedForms
     cases vis with
     | true =>
         simp only [Value.toBC]
@@ -293,12 +300,12 @@ theorem Env.OuterViewKillStepsAt.cyclicResBorrow {X : List Lifetime}
   exact hO₁.write_giveBack hrb₁ hw₂
     (fun _ => by
       simp only [Value.toBC, hto]
-      exact .reflOld rfl) hland
+      exact .reflOld rfl) (hw₁.variantsWf hvw Value.VariantsWf.mutLoan) hland
 
 /-- **O1 across CyclicReservedBorrow-MutReturn**: the cyclic reserved loan is given back the
     value written as `FML(end(β_l), v_f)` (or `v_f` at a hidden loan); `end(β_l)` is `β_l` or `∅`. -/
 theorem Env.OuterViewKillStepsAt.cyclicResBorrowMutReturn {X : List Lifetime}
-    (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω) {π_l : Path} {vis : Bool} {ℓ : LoanId}
+    (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω) (hvw : Env.VariantsWf D Δ Ω) {π_l : Path} {vis : Bool} {ℓ : LoanId}
     {Α_c : BC.LftSet} {β₀ β_l : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     {v_c v_p v_f : Value} {Α_l : BC.LftSet} {Λ : Finset LoanId}
     (hrl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f τs v_c))
@@ -314,7 +321,7 @@ theorem Env.OuterViewKillStepsAt.cyclicResBorrowMutReturn {X : List Lifetime}
     · exact .inl (if_neg hd)
   exact hO.write_giveBack hrl hw
     (giveBack_le_moving (subtypedValSequence.toBC_latest hseq)
-      cyclicResLoan_toBC_moving hend) hland
+      cyclicResLoan_toBC_moving hend) hvw hland
 
 /-- **O1 across ReservedBorrow-Activate**: the reserved loan is rewritten with the same BC view
     (an activated reserved loan shows its header; a non-reserved loan its mutable loan type at
@@ -322,7 +329,7 @@ theorem Env.OuterViewKillStepsAt.cyclicResBorrowMutReturn {X : List Lifetime}
     reserved borrow with the same header, or a mutable borrow whose content's BC view is its latest
     promise. The new borrow and its content are `hland`. -/
 theorem Env.OuterViewKillStepsAt.resBorrowActivate {X : List Lifetime}
-    (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω) {π_l π_b : Path} {res_l res_b vis : Bool}
+    (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω) (hvw : Env.VariantsWf D Δ Ω) {π_l π_b : Path} {res_l res_b vis : Bool}
     {ℓ : LoanId} {α₀ α_b β₀ : Lifetime} {α_l β_b β_l : Option Lifetime}
     {τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b : BC.Ty} {τ_s_l τ_s_b : List BC.Ty}
     {v_c v_p : Value} {Ω₁ : Env} {Α_b : BC.LftSet} {Λ : Finset LoanId}
@@ -388,10 +395,11 @@ theorem Env.OuterViewKillStepsAt.resBorrowActivate {X : List Lifetime}
             | none => simp [Value.toBC]
             | some b => simp [Value.toBC]
   have hO₁ : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω₁ :=
-    hO.write_giveBack hrl hw₁ (fun _ => .reflOld heqL) hno.landedForms
+    hO.write_giveBack hrl hw₁ (fun _ => .reflOld heqL) hvw hno.landedForms
   have hrb₁ := (hw₁.read_disjoint hdisj).mpr hrb
   have hto := subtypedValSequence.toBC_latest hseq
-  refine hO₁.write_giveBack hrb₁ hw₂ (fun _ => .reflOld ?_) hland
+  refine hO₁.write_giveBack hrb₁ hw₂ (fun _ => .reflOld ?_)
+    (hw₁.variantsWf hvw Value.resBorrowActivate_loan_variantsWf) hland
   cases res_b with
   | true => simp [Value.toBC]
   | false => simp [Value.toBC, hto]
@@ -400,7 +408,7 @@ theorem Env.OuterViewKillStepsAt.resBorrowActivate {X : List Lifetime}
     activated or cyclic reserved borrow with the same BC view (`Write.toBC_congr`), and the loan a
     cyclic reserved loan with the same BC view. The borrows below the new loan are `hland` (K4e). -/
 theorem Env.OuterViewKillStepsAt.resBorrowCyclic {X : List Lifetime}
-    (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω) {π_l : Path} {Pi_b : PathElems}
+    (hO : Env.OuterViewKillStepsAt D Δ Γ Ξ X Ω) (hvw : Env.VariantsWf D Δ Ω) {π_l : Path} {Pi_b : PathElems}
     {res_l res_b vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {α₀ α_b β₀ : Lifetime}
     {α_l β_b β_l : Option Lifetime} {τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b : BC.Ty}
     {τ_s_l τ_s_b : List BC.Ty} {v_c v'_c : Value}
@@ -429,7 +437,7 @@ theorem Env.OuterViewKillStepsAt.resBorrowCyclic {X : List Lifetime}
     cases res_b with
     | true => simp [Value.toBC]
     | false => simp [Value.toBC]
-  refine hO.write_giveBack hrl hw (fun _ => .reflOld ?_) hland
+  refine hO.write_giveBack hrl hw (fun _ => .reflOld ?_) hvw hland
   subst hnv
   cases res_l with
   | true => simp [Value.toBC, hc]
@@ -446,15 +454,15 @@ theorem Env.OuterViewKillStepsAt.resBorrowCyclic {X : List Lifetime}
 /-- A dead borrow written over a mutable borrow at a dead view: class kill-forms are kept (the
     dead borrow holds no mutable borrow). -/
 theorem Env.ClassKillFormsH.toDead {C : Env → Path → Lifetime → Option Lifetime → Prop} {π : Path}
-    (hO : Env.ClassKillFormsH D Δ Ξ H C Ω) {old : Value} {β : Option Lifetime}
-    {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} (hr : EnvRead Ω π old)
+    (hO : Env.ClassKillFormsH D Δ Ξ H C Ω) (hvw : Env.VariantsWf D Δ Ω) {old : Value}
+    {β : Option Lifetime} {τ_p_0 τ_p τ_c_0 τ_c : BC.Ty} (hr : EnvRead Ω π old)
     (hw : EnvWrite Ω π (.deadMutBorrow none τ_p_0 τ_p τ_c_0 τ_c none) Ω')
     (hold : old.toBC = .mutBorrow β τ_p τ_c) (hd : BC.LftDead Ξ β)
     (hC : Env.ClassBackM231 C Ω Ω') : Env.ClassKillFormsH D Δ Ξ H C Ω' :=
   hO.write_giveBack hr hw
     (fun _ => by
       simp only [Value.toBC, hold]
-      exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)) hC
+      exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)) hvw hC
     (fun S _ _ _ _ _ _ hrS => by
       exfalso
       cases S with
@@ -483,11 +491,14 @@ theorem Env.ClassKillFormsH.mutBorrowKill {C : Env → Path → Lifetime → Opt
       (¬ Ω'.VisiblePath (π_l ++ S) ∨ H β₀) → C Ω' (π_l ++ S) β₀ β → HasType D Δ (Ξ.killOpt β) ∅ w σ) :
     Env.ClassKillFormsH D Δ Ξ H C Ω' := by
   obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hrb
-  have hO₁ := hO.toDead hrb hw₁ (by simp only [Value.toBC]) (hα₀.leDead hv.1) hC₁
+  have hO₁ := hO.toDead hwf.variantsWf hrb hw₁ (by simp only [Value.toBC]) (hα₀.leDead hv.1)
+    hC₁
   have hrl₁ := (hw₁.read_disjoint hdisj).mpr hrl
   exact hO₁.write_giveBack hrl₁ hw₂
     (giveBack_le_moving (subtypedValSequence.toBC_latest hseq)
-      mutLoan_toBC_moving (hα'.imp (fun h => h.2) (fun h => h.2))) hC₂ hland
+      mutLoan_toBC_moving (hα'.imp (fun h => h.2) (fun h => h.2)))
+    (hw₁.variantsWf hwf.variantsWf (.of_leaf (fun _ _ _ _ _ => nofun)
+    (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))) hC₂ hland
 
 /-- **Class kill-forms across PinnedMutableBorrow-Kill**, given the landed members. -/
 theorem Env.ClassKillFormsH.pinnedMutBorrowKill
@@ -508,11 +519,13 @@ theorem Env.ClassKillFormsH.pinnedMutBorrowKill
       (¬ Ω'.VisiblePath (π_l ++ S) ∨ H β₀) → C Ω' (π_l ++ S) β₀ β' → HasType D Δ (Ξ.killOpt β') ∅ w σ) :
     Env.ClassKillFormsH D Δ Ξ H C Ω' := by
   obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hrb
-  have hO₁ := hO.toDead hrb hw₁ (by simp only [Value.toBC]) hv.2.2.2.2.2.2 hC₁
+  have hO₁ := hO.toDead hwf.variantsWf hrb hw₁ (by simp only [Value.toBC]) hv.2.2.2.2.2.2 hC₁
   have hrl₁ := (hw₁.read_disjoint hdisj).mpr hrl
   exact hO₁.write_giveBack hrl₁ hw₂
     (giveBack_le_moving (subtypedValSequence.toBC_latest hseq)
-      mutLoan_toBC_moving (hα'.imp (fun h => h.2) (fun h => h.2))) hC₂ hland
+      mutLoan_toBC_moving (hα'.imp (fun h => h.2) (fun h => h.2)))
+    (hw₁.variantsWf hwf.variantsWf (.of_leaf (fun _ _ _ _ _ => nofun)
+    (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))) hC₂ hland
 
 /-! ### Class twins of the other moving steps (round 56, Route K) -/
 
@@ -560,8 +573,8 @@ theorem Value.NoMB.activatedResLoan {α β : Option Lifetime} {τ_p τ_c τ_f : 
 
 /-- **Class kill-forms across VirtualMutableLoan**, given the landed members. -/
 theorem Env.ClassKillFormsH.virtualMutLoan {C : Env → Path → Lifetime → Option Lifetime → Prop}
-    (hO : Env.ClassKillFormsH D Δ Ξ H C Ω) {π_l : Path} {α₀ α : Lifetime}
-    {α' : Option Lifetime} {v v_f : Value} {τ_f : BC.Ty} {τs : List BC.Ty}
+    (hO : Env.ClassKillFormsH D Δ Ξ H C Ω) (hvw : Env.VariantsWf D Δ Ω) {π_l : Path}
+    {α₀ α : Lifetime} {α' : Option Lifetime} {v v_f : Value} {τ_f : BC.Ty} {τs : List BC.Ty}
     {Α_l : BC.LftSet} {Λ : Finset LoanId}
     (hr : EnvRead Ω π_l (.virtualMutLoan α₀ α v τ_f τs))
     (hα' : (BC.LftLive Ξ α ∧ α' = some α) ∨ (BC.LftDead Ξ (some α) ∧ α' = none))
@@ -574,7 +587,7 @@ theorem Env.ClassKillFormsH.virtualMutLoan {C : Env → Path → Lifetime → Op
   have h := giveBack_le_moving (D := D) (Δ := Δ) (Ξ := Ξ) (vis := true) (α' := α') (α := α)
     (old := .virtualMutLoan α₀ α v τ_f τs) (subtypedValSequence.toBC_latest hseq)
     (by simp [Value.toBC]) (hα'.imp (fun h => h.2) (fun h => h.2))
-  exact hO.write_giveBack hr hw (fun Α => by simpa only [if_true] using h Α) hC hland
+  exact hO.write_giveBack hr hw (fun Α => by simpa only [if_true] using h Α) hvw hC hland
 
 /-- **Class kill-forms across CyclicMutableBorrow**, given the landed members. -/
 theorem Env.ClassKillFormsH.cyclicMutBorrow {C : Env → Path → Lifetime → Option Lifetime → Prop}
@@ -593,10 +606,12 @@ theorem Env.ClassKillFormsH.cyclicMutBorrow {C : Env → Path → Lifetime → O
       (¬ Ω'.VisiblePath (π_l ++ S) ∨ H β₀) → C Ω' (π_l ++ S) β₀ β' → HasType D Δ (Ξ.killOpt β') ∅ w σ) :
     Env.ClassKillFormsH D Δ Ξ H C Ω' := by
   obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hrb
-  have hO₁ := hO.toDead hrb hw₁ (by simp only [Value.toBC]) hv.2.1 hC₁
+  have hO₁ := hO.toDead hwf.variantsWf hrb hw₁ (by simp only [Value.toBC]) hv.2.1 hC₁
   have hrl₁ := (hw₁.read_disjoint hdisj).mpr hrl
   have hto := subtypedValSequence.toBC_latest hseq
-  refine hO₁.write_giveBack hrl₁ hw₂ (fun _ => ?_) hC₂ hland
+  refine hO₁.write_giveBack hrl₁ hw₂ (fun _ => ?_)
+    (hw₁.variantsWf hwf.variantsWf (.of_leaf (fun _ _ _ _ _ => nofun)
+    (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))) hC₂ hland
   cases vis_l with
   | true =>
       simp only [if_true, Value.toBC, hto]
@@ -648,10 +663,11 @@ theorem Env.ClassKillFormsH.mutBorrowCyclic {C : Env → Path → Lifetime → O
         simp only [Value.toBC]
         exact .reflOld rfl
   have hcont := Write.subtype_back_le hwc hcr hleaf
+    ((hwf.variantsWf _ _ hrb).child (e := .deref) rfl)
   exact hO.write_giveBack hrb hw
     (fun Α => by
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl (.deadLe hαd) (.reflOld rfl) (hcont _)) hC hland
+      exact .mutBorrow rfl rfl (.deadLe hαd) (.reflOld rfl) (hcont _)) hwf.variantsWf hC hland
 
 /-- **Class kill-forms across PinnedMutableBorrow-Cyclic**, given the members of the new cyclic
     borrow. -/
@@ -673,12 +689,13 @@ theorem Env.ClassKillFormsH.pinnedMutBorrowCyclic
   exact hO.write_giveBack hrb hw
     (fun _ => by
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl)) hC hland
+      exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl))
+    hwf.variantsWf hC hland
 
 /-- **Class kill-forms across CyclicReservedBorrow**, given the new mutable borrow and its
     content (the first write, a mutable loan, holds no mutable borrow). -/
 theorem Env.ClassKillFormsH.cyclicResBorrow {C : Env → Path → Lifetime → Option Lifetime → Prop}
-    (hO : Env.ClassKillFormsH D Δ Ξ H C Ω) {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
+    (hO : Env.ClassKillFormsH D Δ Ξ H C Ω) (hvw : Env.VariantsWf D Δ Ω) {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
     {Α_c : BC.LftSet} {β₀ β : Lifetime} {β_b : Option Lifetime} {τ_f τ_b_0 τ_b τ_p : BC.Ty}
     {τs τs' : List BC.Ty} {v_c v_p : Value} {Ω₁ : Env} {Α_b : BC.LftSet} {Λ : Finset LoanId}
     (hrl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β τ_f τs v_c))
@@ -693,7 +710,7 @@ theorem Env.ClassKillFormsH.cyclicResBorrow {C : Env → Path → Lifetime → O
       (¬ Ω'.VisiblePath (π_b ++ S) ∨ H β₀') → C Ω' (π_b ++ S) β₀' β' → HasType D Δ (Ξ.killOpt β') ∅ w σ) :
     Env.ClassKillFormsH D Δ Ξ H C Ω' := by
   have hO₁ : Env.ClassKillFormsH D Δ Ξ H C Ω₁ := by
-    refine hO.write_giveBack hrl hw₁ (fun _ => ?_) hC₁
+    refine hO.write_giveBack hrl hw₁ (fun _ => ?_) hvw hC₁
       (fun S _ _ _ _ _ _ hrS => absurd hrS (Value.NoMB.mutLoan S _ _ _ _ _ _))
     cases vis with
     | true =>
@@ -707,13 +724,13 @@ theorem Env.ClassKillFormsH.cyclicResBorrow {C : Env → Path → Lifetime → O
   exact hO₁.write_giveBack hrb₁ hw₂
     (fun _ => by
       simp only [Value.toBC, hto]
-      exact .reflOld rfl) hC₂ hland
+      exact .reflOld rfl) (hw₁.variantsWf hvw Value.VariantsWf.mutLoan) hC₂ hland
 
 /-- **Class kill-forms across CyclicReservedBorrow-MutReturn**, given the landed members. -/
 theorem Env.ClassKillFormsH.cyclicResBorrowMutReturn
     {C : Env → Path → Lifetime → Option Lifetime → Prop}
-    (hO : Env.ClassKillFormsH D Δ Ξ H C Ω) {π_l : Path} {vis : Bool} {ℓ : LoanId}
-    {Α_c : BC.LftSet} {β₀ β_l : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
+    (hO : Env.ClassKillFormsH D Δ Ξ H C Ω) (hvw : Env.VariantsWf D Δ Ω) {π_l : Path} {vis : Bool}
+    {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β_l : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     {v_c v_p v_f : Value} {Α_l : BC.LftSet} {Λ : Finset LoanId}
     (hrl : EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c β₀ β_l τ_f τs v_c))
     (hseq : subtypedValSequence D Δ Ξ Α_l Λ v_p (τ_f :: τs) v_f)
@@ -731,7 +748,7 @@ theorem Env.ClassKillFormsH.cyclicResBorrowMutReturn
     · exact .inl (if_neg hd)
   exact hO.write_giveBack hrl hw
     (giveBack_le_moving (subtypedValSequence.toBC_latest hseq)
-      cyclicResLoan_toBC_moving hend) hC hland
+      cyclicResLoan_toBC_moving hend) hvw hC hland
 
 /-- The loan written by ReservedBorrow-Activate holds no mutable borrow. -/
 theorem Value.resBorrowActivate_loan_noMB {res_l vis : Bool} {ℓ : LoanId} {β₀ : Lifetime}
@@ -782,7 +799,8 @@ theorem Value.resBorrowActivate_loan_toBC {res_l vis : Bool} {ℓ : LoanId} {α�
     rewritten loan `nl` holds no mutable borrow and keeps the BC view,
     `Value.resBorrowActivate_loan_noMB`, `_toBC`). -/
 theorem Env.ClassKillFormsH.resBorrowActivate {C : Env → Path → Lifetime → Option Lifetime → Prop}
-    (hO : Env.ClassKillFormsH D Δ Ξ H C Ω) {π_l π_b : Path} {res_l res_b vis : Bool}
+    (hO : Env.ClassKillFormsH D Δ Ξ H C Ω) (hvw : Env.VariantsWf D Δ Ω) {π_l π_b : Path}
+    {res_l res_b vis : Bool}
     {ℓ : LoanId} {α₀ α_b β₀ : Lifetime} {α_l β_b β_l : Option Lifetime}
     {τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b : BC.Ty} {τ_s_l τ_s_b : List BC.Ty}
     {v_c v_p : Value} {Ω₁ : Env} {Α_b : BC.LftSet} {Λ : Finset LoanId} {nl : Value}
@@ -790,7 +808,7 @@ theorem Env.ClassKillFormsH.resBorrowActivate {C : Env → Path → Lifetime →
     (hrb : EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b_0 τ_f_b))
     (hdisj : Path.Disjoint π_l π_b)
     (hseq : subtypedValSequence D Δ Ξ Α_b Λ v_c (τ_p_b :: τ_s_b) v_p)
-    (hno : nl.NoMB)
+    (hno : nl.NoMB) (hnlw : nl.VariantsWf D Δ.toBC)
     (heqL : nl.toBC = (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).toBC)
     (hw₁ : EnvWrite Ω π_l nl Ω₁)
     (hw₂ : EnvWrite Ω₁ π_b
@@ -807,11 +825,11 @@ theorem Env.ClassKillFormsH.resBorrowActivate {C : Env → Path → Lifetime →
       (¬ Ω'.VisiblePath (π_b ++ S) ∨ H β₀') → C Ω' (π_b ++ S) β₀' β' → HasType D Δ (Ξ.killOpt β') ∅ w σ) :
     Env.ClassKillFormsH D Δ Ξ H C Ω' := by
   have hO₁ : Env.ClassKillFormsH D Δ Ξ H C Ω₁ :=
-    hO.write_giveBack hrl hw₁ (fun _ => .reflOld heqL) hC₁
+    hO.write_giveBack hrl hw₁ (fun _ => .reflOld heqL) hvw hC₁
       (fun S _ _ _ _ _ _ hrS => absurd hrS (hno S _ _ _ _ _ _))
   have hrb₁ := (hw₁.read_disjoint hdisj).mpr hrb
   have hto := subtypedValSequence.toBC_latest hseq
-  refine hO₁.write_giveBack hrb₁ hw₂ (fun _ => .reflOld ?_) hC₂ hland
+  refine hO₁.write_giveBack hrb₁ hw₂ (fun _ => .reflOld ?_) (hw₁.variantsWf hvw hnlw) hC₂ hland
   cases res_b with
   | true => simp [Value.toBC]
   | false => simp [Value.toBC, hto]
@@ -858,8 +876,8 @@ theorem Value.resBorrowCyclic_loan_toBC {Pi_b : PathElems}
 /-- **Class kill-forms across ReservedBorrow-Cyclic**, given the members of the new loan `nv`
     (K4e; its BC view is the reserved loan's, `Value.resBorrowCyclic_loan_toBC`). -/
 theorem Env.ClassKillFormsH.resBorrowCyclic {C : Env → Path → Lifetime → Option Lifetime → Prop}
-    (hO : Env.ClassKillFormsH D Δ Ξ H C Ω) {π_l : Path} {res_l vis : Bool} {ℓ : LoanId}
-    {α₀ β₀ : Lifetime} {α_l β_l : Option Lifetime} {τ_p_l τ_f_l : BC.Ty}
+    (hO : Env.ClassKillFormsH D Δ Ξ H C Ω) (hvw : Env.VariantsWf D Δ Ω) {π_l : Path}
+    {res_l vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α_l β_l : Option Lifetime} {τ_p_l τ_f_l : BC.Ty}
     {τ_s_l : List BC.Ty} {v_c : Value}
     (hrl : EnvRead Ω π_l (.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l))
     {nv : Value}
@@ -868,7 +886,7 @@ theorem Env.ClassKillFormsH.resBorrowCyclic {C : Env → Path → Lifetime → O
     (hland : ∀ (S : PathElems) ℓ' β₀' β' σ_0 σ w, Read nv S (.mutBorrow ℓ' β₀' β' σ_0 σ w) →
       (¬ Ω'.VisiblePath (π_l ++ S) ∨ H β₀') → C Ω' (π_l ++ S) β₀' β' → HasType D Δ (Ξ.killOpt β') ∅ w σ) :
     Env.ClassKillFormsH D Δ Ξ H C Ω' :=
-  hO.write_giveBack hrl hw (fun _ => .reflOld hnv) hC hland
+  hO.write_giveBack hrl hw (fun _ => .reflOld hnv) hvw hC hland
 
 end BorrowCheck.LLBCA
 

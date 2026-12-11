@@ -106,7 +106,7 @@ theorem CycRes_m211B.of_covRes {D : BC.DeclCtx} {L : Finset Lifetime} {w : Value
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt
-  | bot | fnPtr | ifThenElse =>
+  | bot | fnPtr | ifThenElse | variants =>
       simp [CycRes_m211B]
 
 theorem RunRes_m211B.of_covRes {D : BC.DeclCtx} {L : Finset Lifetime} {w : Value}
@@ -147,7 +147,7 @@ theorem Write.runRes_cons_m211B {D : BC.DeclCtx} {L : Finset Lifetime} {old new 
   | pinnedMutBorrow _ _ hout _ | fakeMutLoan _ _ hout _ | bot _ _ hout _ | shrLoan _ _ hout _
   | deadMutBorrow _ _ hout _ | deadShrBorrow _ _ hout _
   | activatedResBorrow _ _ hout _ | activatedResLoan _ _ hout _ | fieldTuple _ _ _ hout _
-  | fieldAdt _ _ _ hout _ | ifThenElse _ _ hout _ =>
+  | fieldAdt _ _ _ hout _ | fieldVariants _ _ _ hout _ | ifThenElse _ _ hout _ =>
       subst hout
       simp [RunRes_m211B, DyingLoanRes_m207B, CycRes_m211B]
 

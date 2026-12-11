@@ -150,6 +150,12 @@ theorem walkTo_dead_m67D {D : BC.DeclCtx} {Γ Γe : BC.LftCtx} {τ τe : BC.Ty}
         simp only [BC.Ty.lifetimes]
         exact BC.Tys.mem_foldl_lifetimes (List.mem_of_getElem? hk) hm
       · exact .inr ⟨ℓ, hle, .inr (by simp [hstepEx_m67D, hm])⟩
+  | variants hn hk _ ih =>
+      rcases ih hd with h | ⟨ℓ, hle, hm | hm⟩
+      · exact .inl h
+      · exact .inr ⟨ℓ, hle, .inl (BC.Ty.mem_lifetimes_variants.mpr
+          ⟨_, BC.Variants.lookup_mem hn, _, List.mem_of_getElem? hk, hm⟩)⟩
+      · exact .inr ⟨ℓ, hle, .inr (by simp [hstepEx_m67D, hm])⟩
   | @adt Γ₀ Γe₀ T T_d αvs αs τs n γs k τ₀ τe₀ π₀ hαv _ hk _ ih =>
       rcases ih hd with h | ⟨ℓ, hle, hm | hm⟩
       · exact .inl h
@@ -334,6 +340,12 @@ theorem SpineTo_m62D.exFold_m67D {v u : Value} {R : PathElems} {π : List HStep_
       exact ⟨.field i :: Q, e, S, T, n, hd, τs, vs, ηs, φ, by simp [hR],
         Read.cons_iff.mpr ⟨w, by simp [Value.childAt, hget], hr⟩, hm,
         by simpa [Value.folds] using Values.mem_folds_of_get_m67D hget hf⟩
+  | @variants T₀ n₀ τs₀ ws V k w u R π hget _ ih =>
+      obtain ⟨Q, e, S, T, n, hd, τs, vs, ηs, φ, hR, hr, hm, hf⟩ :=
+        ih (by simpa [hstepEx_m67D] using hℓ)
+      exact ⟨.field k :: Q, e, S, T, n, hd, τs, vs, ηs, φ, by simp [hR],
+        Read.cons_iff.mpr ⟨w, by simp [Value.childAt, hget], hr⟩, hm,
+        by simpa [Value.folds] using Or.inr (Values.mem_folds_of_get_m67D hget hf)⟩
   | @adt T n c hd τs vs ηs φ k w u R π hget _ ih =>
       simp only [pathEx_m67D_cons, hstepEx_m67D, List.mem_append] at hℓ
       rcases hℓ with hh | ht

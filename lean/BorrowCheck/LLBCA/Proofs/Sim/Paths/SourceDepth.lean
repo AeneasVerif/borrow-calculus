@@ -14,7 +14,7 @@ theorem Ty.sourceDepth_zero_iff (v : Ty) :
   cases v with
   | symbolic | ifThenElse =>
       simp only [Ty.sourceDepth, Ty.ConstructorHead, Ty.ObservationHead, reduceCtorEq]
-  | lit | var | tuple | box | adt | cons | bot | fnPtr =>
+  | lit | var | tuple | box | adt | cons | variants | bot | fnPtr =>
       simp only [Ty.sourceDepth, Ty.ConstructorHead, Ty.ObservationHead, reduceCtorEq]
   | mutBorrow a p c | shrBorrow a c =>
       cases a with
@@ -84,7 +84,7 @@ theorem Ty.sourceDepth_succ
       cases b with
       | none => simp only [Ty.sourceDepth, reduceCtorEq] at hd
       | some => simp [Ty.sourceDepth] at hd
-  | lit | var | tuple | box | adt | cons | bot | fnPtr => simp [Ty.sourceDepth] at hd
+  | lit | var | tuple | box | adt | cons | variants | bot | fnPtr => simp [Ty.sourceDepth] at hd
 termination_by sizeOf v
 
 /-- Coherent reserved current view of a well-formed source (the shared core of a

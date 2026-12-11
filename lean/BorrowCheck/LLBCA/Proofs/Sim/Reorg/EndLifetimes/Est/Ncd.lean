@@ -89,6 +89,7 @@ theorem BC.Ty.BoundStep.lifetimes_subset {D : BC.DeclCtx}
           exact foldl_lifetimes_mem (List.mem_of_getElem? hk) _
       | box | mutBorrowCur | mutLoan | shrLoan | resLoanCur | ite0 | ite1 =>
           intro x hx; simp only [BC.Ty.lifetimes, Finset.mem_union] at hx ⊢; tauto
+      | variants hυs hυ => exact fun x hx => BC.Ty.mem_lifetimes_variants.mpr ⟨_, hυs, _, hυ, hx⟩
   | adtField _ hf => exact BC.TypeDecl.fieldTypes_lifetimes_subset hf
   | resLoanFut | resLoanML | resBorrowMB =>
       intro x hx; simp only [BC.Ty.lifetimes, Finset.mem_union] at hx ⊢; tauto
@@ -101,12 +102,13 @@ theorem BC.Ty.BoundStep.lifetimes_subset {D : BC.DeclCtx}
 theorem Env.ncdPos_content {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hX : ∀ x ∈ Ω.hidden, x ∉ Γ.live)
     {c : Value} {σ : BC.Ty} {Α : BC.LftSet}
-    (hs : BC.SubtypeTF D Δ (Env.hctx Γ Ω) Α c.toBC σ) (hσ : ∀ z ∈ σ.lifetimes, z ∉ Ω.hidden)
+    (hs : BC.SubtypeTF D Δ (Env.hctx Γ Ω) Α c.toBC σ) (hwfc : c.toBC.WellFormed D Δ)
+    (hσ : ∀ z ∈ σ.lifetimes, z ∉ Ω.hidden)
     {R : PathElems} {ℓ : LoanId} {α₀ lam : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hr : Read c R (.mutLoan true ℓ α₀ lam τ_f τs)) (hvis : c.VisibleAlong R)
     (hlam : lam ∈ Ω.hidden) :
     ∃ R₁ y, Read c R₁ y ∧ Value.DescendCover D Δ (Env.hctx Γ Ω) y := by
-  rcases SubtypeTF.descendRead hs hr hvis with ⟨Α', σ', hs', hb⟩ | hcov
+  rcases SubtypeTF.descendRead hs hwfc hr hvis with ⟨Α', σ', hs', hb⟩ | hcov
   · have hlive : ¬ BC.LftDead (Env.hctx Γ Ω) (some lam) := Env.hctx_not_dead_of_hidden hlam
     have hs'' : BC.SubtypeTF D Δ (Env.hctx Γ Ω) Α'
         (.mutLoan ((some lam).bind fun x => pure (BC.LftVar.free x))

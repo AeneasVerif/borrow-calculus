@@ -62,6 +62,11 @@ inductive Value.SpineFixed : Value → Value → Prop
       cs.length = ds.length →
       (∀ i (h₁ : i < cs.length) (h₂ : i < ds.length), Value.SpineFixed cs[i] ds[i]) →
       Value.SpineFixed (.adt T n c h τs cs ηs ζ φ) (.adt T n c h τs ds ηs ζ φ)
+  | variants {T : String} {n : Nat} {τs : List BC.Ty} {V : List (Option (List BC.Ty))}
+      {cs ds : List Value} :
+      cs.length = ds.length →
+      (∀ i (h₁ : i < cs.length) (h₂ : i < ds.length), Value.SpineFixed cs[i] ds[i]) →
+      Value.SpineFixed (.variants T n τs cs V) (.variants T n τs ds V)
   | fakeMutLoan {α : Option Lifetime} {c d : Value} : Value.SpineFixed c d →
       Value.SpineFixed (.fakeMutLoan α c) (.fakeMutLoan α d)
   | shrLoan {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {c d : Value} : Value.SpineFixed c d →
@@ -89,6 +94,7 @@ theorem Value.foldedSpineAlong_head {v : Value} {e : PathElem} {P : PathElems}
   | .mutBorrow .., .deref, _ => trivial
   | .tuple _, .field _, ⟨w, hw, _⟩ => exact ⟨w, hw, trivial⟩
   | .adt .., .field _, ⟨w, hw, _⟩ => exact ⟨w, hw, trivial⟩
+  | .variants .., .field _, ⟨w, hw, _⟩ => exact ⟨w, hw, trivial⟩
   | .fakeMutLoan .., .loan, _ => trivial
   | .shrLoan .., .loan, _ => trivial
   | .resLoan true .., .loan, _ => trivial
@@ -182,7 +188,7 @@ theorem Value.SpineFixed.spine_iff {v v' : Value} (h : Value.SpineFixed v v') (P
               · have hi' : ¬ i < ds.length := hlen ▸ hi
                 rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
           | var | deref | loan | cycle | bot | ifThenElse => exact Iff.rfl
-  | @adt _ _ _ _ _ _ _ _ cs ds hlen _ ih =>
+  | @adt _ _ _ _ _ _ _ _ cs ds hlen _ ih | @variants _ _ _ _ cs ds hlen _ ih =>
       cases P with
       | nil => exact ⟨fun _ => trivial, fun _ => trivial⟩
       | cons e P =>
@@ -208,6 +214,7 @@ theorem Value.SpineFixed.refl : ∀ v : Value, Value.SpineFixed v v
   | .mutBorrow _ _ _ _ _ c => .mutBorrow (Value.SpineFixed.refl c)
   | .tuple cs => .tuple rfl (fun i _ _ => Value.SpineFixed.refl cs[i])
   | .adt _ _ _ _ _ cs _ _ _ => .adt rfl (fun i _ _ => Value.SpineFixed.refl cs[i])
+  | .variants _ _ _ cs _ => .variants rfl (fun i _ _ => Value.SpineFixed.refl cs[i])
   | .fakeMutLoan _ c => .fakeMutLoan (Value.SpineFixed.refl c)
   | .shrLoan _ _ _ c => .shrLoan (Value.SpineFixed.refl c)
   | .resLoan _ _ _ _ _ c _ _ _ _ _ => .resLoan (Value.SpineFixed.refl c)
@@ -281,6 +288,10 @@ theorem Write.spineFixed {v x out : Value} {W : PathElems} (hw : Write v W x out
   | ifThenElse hv hp ho _ ih =>
       subst hv hp ho
       exact .ifThenElse (ih fun n hr => hleaf n (.ifThenElse rfl rfl hr))
+  | fieldVariants hv hi hp ho _ ih =>
+      subst hv hp ho
+      exact .variants (List.length_set ..).symm
+        (Value.SpineFixed.set_rel hi (ih fun n hr => hleaf n (.fieldVariants rfl hi rfl hr)))
   | var hv hp ho | cyclicMutBorrow hv hp ho | pinnedMutBorrow hv hp ho | virtualMutLoan hv hp ho
   | bot hv hp ho | cyclicResLoan hv hp ho =>
       subst hv hp ho

@@ -23,6 +23,7 @@ def Value.zeroLoans : Value → List LoanId
   | .ifThenElse _ _ v _ _ => v.zeroLoans
   | .tuple vs => Values.zeroLoans vs
   | .adt _ _ _ _ _ vs _ _ _ => Values.zeroLoans vs
+  | .variants _ _ _ vs _ => Values.zeroLoans vs
   | .virtualMutLoan _ _ v _ _ => v.zeroLoans
   | .fakeMutLoan _ v => v.zeroLoans
   | .shrLoan _ _ _ v => v.zeroLoans
@@ -126,7 +127,7 @@ theorem Subtype.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply Values.zeroLoans_congr
     · assumption
     · assumption
-  case adt =>
+  case adt | variants | consVariants | variantsCons | variantsAdt =>
     intros
     subst_vars
     apply Values.zeroLoans_congr
@@ -174,6 +175,7 @@ private theorem Value.root_loan_mem_zeroLoans {v : Value} {ℓ : LoanId}
   | shrBorrow id α₀ τ₀ α τ
   | deadShrBorrow α τ v
   | adt T n cons αs τs vs
+  | variants T n τs vs V
   | bot v τ | fnPtr f τs τ_fn => cases h
 
 /-- A zero-distance path to a mutable/cyclic loan contributes its identifier
@@ -218,7 +220,8 @@ theorem Read.mem_zeroLoans {v w : Value} {P : PathElems} {ℓ : LoanId}
       subst_vars
       simp [PathElem.derefCount] at hz
   | fieldTuple hv hget hP hr ih
-  | fieldAdt hv hget hP hr ih =>
+  | fieldAdt hv hget hP hr ih
+  | fieldVariants hv hget hP hr ih =>
       intro hz hid
       subst_vars
       simp only [Value.zeroLoans, Values.zeroLoans_flatMap, List.mem_flatMap]
@@ -340,6 +343,15 @@ theorem Value.zeroLoans_read {v : Value} {ℓ : LoanId} (h : ℓ ∈ v.zeroLoans
             (by simp only [Value.adt.sizeOf_spec] at hsize; omega) v_i le_rfl hmem
           exact ⟨.field i :: P, w, .fieldAdt rfl hget rfl hr, hid,
             by simpa [PathElem.derefCount] using hz⟩
+      | variants T index τs vs V =>
+          simp only [Value.zeroLoans, Values.zeroLoans_flatMap, List.mem_flatMap] at hmem
+          obtain ⟨v_i, hvi, hmem⟩ := hmem
+          obtain ⟨i, hget⟩ := List.getElem?_of_mem hvi
+          have hsmaller := List.sizeOf_lt_of_mem hvi
+          obtain ⟨P, w, hr, hid, hz⟩ := ih (sizeOf v_i)
+            (by simp only [Value.variants.sizeOf_spec] at hsize; omega) v_i le_rfl hmem
+          exact ⟨.field i :: P, w, .fieldVariants rfl hget rfl hr, hid,
+            by simpa [PathElem.derefCount] using hz⟩
       | lit l
       | box v
       | mutBorrow id α₀ α τ_p v
@@ -395,7 +407,7 @@ def Value.ownerZeroKeys : Value → List (LoanId × List LoanId)
   | .bot (some v) _ | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v
   | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) =>
       v.ownerZeroKeys
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.ownerZeroKeys vs
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => Values.ownerZeroKeys vs
   | _ => []
 
 def Values.ownerZeroKeys : List Value → List (LoanId × List LoanId)
@@ -471,7 +483,7 @@ theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | mutBorrowDeadRight | shrBorrowDeadRight
   | activatedResLoan | activatedResBorrow | activatedResLoanLeft | activatedResBorrowLeft =>
     intros; subst_vars; assumption
-  case tuple | adt =>
+  case tuple | adt | variants | consVariants | variantsCons | variantsAdt =>
     intros; subst_vars
     apply Values.ownerZeroKeys_congr
     · assumption
@@ -497,9 +509,9 @@ private theorem Value.ownerZeroKeys_root {v c : Value} {ℓ : LoanId}
       obtain ⟨rfl, rfl⟩ := h
       exact List.mem_cons_self
   | lit | var | tuple | mutLoan | deadMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan
-  | shrBorrow | deadShrBorrow | box | adt | bot | cyclicMutLoan | resBorrow | activatedResLoan
-  | activatedResBorrow | cyclicResBorrow | fnPtr =>
-      simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] at h
+  | shrBorrow | deadShrBorrow | box | adt | variants | bot | cyclicMutLoan | resBorrow
+      | activatedResLoan
+  | activatedResBorrow | cyclicResBorrow | fnPtr => simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] at h
 
 theorem Read.ownerZeroKeys_mem {v w c : Value} {P : PathElems} {ℓ : LoanId}
     (hr : Read v P w) (hc : w.toBorrowCurrent = some (ℓ, c)) :
@@ -512,11 +524,11 @@ theorem Read.ownerZeroKeys_mem {v w c : Value} {P : PathElems} {ℓ : LoanId}
       exact List.mem_cons_of_mem _ (ih hc)
   | var hv hp hi ih | derefBox hv hp hi ih
   | virtualMutLoan hv hp hi ih | fakeMutLoan hv hp hi ih
-  | shrLoan hv hp hi ih | bot hv hp hi ih | deadMutBorrow hv hp hi ih | deadShrBorrow hv hp hi ih | activatedResLoan hv hp hi ih 
+  | shrLoan hv hp hi ih | bot hv hp hi ih | deadMutBorrow hv hp hi ih | deadShrBorrow hv hp hi ih | activatedResLoan hv hp hi ih
   | activatedResBorrow hv hp hi ih | ifThenElse hv hp hi ih =>
       subst hv
       exact ih hc
-  | fieldTuple hv hg hp hi ih | fieldAdt hv hg hp hi ih =>
+  | fieldTuple hv hg hp hi ih | fieldAdt hv hg hp hi ih | fieldVariants hv hg hp hi ih =>
       subst hv
       simp only [Value.ownerZeroKeys, Values.ownerZeroKeys_flatMap, List.mem_flatMap]
       exact ⟨_, List.mem_of_getElem? hg, ih hc⟩
@@ -614,6 +626,13 @@ theorem Value.ownerZeroKeys_read {v : Value} {ℓ : LoanId} {zs : List LoanId}
           have hsz := List.sizeOf_lt_of_mem hc
           obtain ⟨P, w, d, hr, hd, hz⟩ := ih (sizeOf c) (by simp at hn; omega) hm rfl
           exact ⟨.field i :: P, w, d, .fieldAdt rfl hg rfl hr, hd, hz⟩
+      | variants T n ts vs V =>
+          simp only [Value.ownerZeroKeys, Values.ownerZeroKeys_flatMap, List.mem_flatMap] at h
+          obtain ⟨c, hc, hm⟩ := h
+          obtain ⟨i, hg⟩ := List.getElem?_of_mem hc
+          have hsz := List.sizeOf_lt_of_mem hc
+          obtain ⟨P, w, d, hr, hd, hz⟩ := ih (sizeOf c) (by simp at hn; omega) hm rfl
+          exact ⟨.field i :: P, w, d, .fieldVariants rfl hg rfl hr, hd, hz⟩
       | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow | shrBorrow | fnPtr => cases h
 
 private theorem RetargetedBindings.binding_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -711,6 +730,7 @@ theorem RetargetedBindings.borrow_zeroLoans_origin
       | shrBorrow id α₀ τ₀ α τ
       | deadShrBorrow α τ v
       | adt T n cons αs τs vs
+      | variants T n τs vs V
       | bot v τ | fnPtr f τs τ_fn => cases hid
 
 /-- A well-formed environment obtained by ordinary binding retargeting preserves

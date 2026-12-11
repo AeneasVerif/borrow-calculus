@@ -149,6 +149,18 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       (∀ k (hk : k < vs.length), ToLLBC D Δ vs[k] ws[k]) →
       w = .adt T n τs' ws →
       ToLLBC D Δ v w
+  /-- ToLLBC-Variants: a set of variants is an ADT value of its actual
+      constructor in LLBC. -/
+  | variants : ∀ {v : Value} {w : LLBC.Value} {T : String} {n : Nat}
+      {τs τs' : List BC.Ty} {vs : List Value} {ws : List LLBC.Value}
+      {V : List (Option (List BC.Ty))},
+      v = .variants T n τs vs V →
+      (htypes : τs.length = τs'.length) →
+      (hvalues : vs.length = ws.length) →
+      (∀ j (hj : j < τs.length), BC.Compat D (τs[j].subst Δ.layoutSubst) τs'[j]) →
+      (∀ k (hk : k < vs.length), ToLLBC D Δ vs[k] ws[k]) →
+      w = .adt T n τs' ws →
+      ToLLBC D Δ v w
   | botNone : ∀ {v : Value} {w : LLBC.Value} {τ τ' : BC.Ty},
       v = .bot none τ →
       BC.Compat D (τ.subst Δ.layoutSubst) τ' →
@@ -229,6 +241,7 @@ attribute [docRule "ActivatedReservedLoan"] ToLLBC.activatedResLoan
 attribute [docRule "CyclicReservedLoan"] ToLLBC.cyclicResLoan
 attribute [docRule "Box"] ToLLBC.box
 attribute [docRule "Adt"] ToLLBC.adt
+attribute [docRule "Variants"] ToLLBC.variants
 attribute [docRule "Bottom-None"] ToLLBC.botNone
 attribute [docRule "Bottom-Some"] ToLLBC.botSome
 attribute [docRule "IfThenElse"] ToLLBC.ifThenElse

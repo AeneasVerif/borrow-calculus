@@ -190,6 +190,14 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .field f :: Pi →
       Read υ_f Pi v' →
       Read v projs v'
+  /-- Read-FieldVariants -/
+  | fieldVariants : ∀ {v v' υ_f : Value} {T : String} {n : Nat} {τs : List BC.Ty}
+      {υs : List Value} {V : List (Option (List BC.Ty))} {f : Nat} {projs Pi : PathElems},
+      v = .variants T n τs υs V →
+      υs[f]? = some υ_f →
+      projs = .field f :: Pi →
+      Read υ_f Pi v' →
+      Read v projs v'
   | ifThenElse : ∀ {source v v' : Value} {s : SymbolicId} {b : Bool} {τ_i_0 τ : BC.Ty}
       {projs Pi : PathElems},
       source = .ifThenElse s b v τ_i_0 τ →
@@ -347,6 +355,16 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       υs[f]? = some υ_f →
       projs = .field f :: Pi →
       out = .adt T n cons αs? τs (υs.set f υ') ηs ζ φ →
+      Write υ_f Pi v_n υ' →
+      Write v projs v_n out
+  /-- Write-FieldVariants -/
+  | fieldVariants : ∀ {v v_n out υ_f υ' : Value} {T : String} {n : Nat}
+      {τs : List BC.Ty} {υs : List Value} {V : List (Option (List BC.Ty))} {f : Nat}
+      {projs Pi : PathElems},
+      v = .variants T n τs υs V →
+      υs[f]? = some υ_f →
+      projs = .field f :: Pi →
+      out = .variants T n τs (υs.set f υ') V →
       Write υ_f Pi v_n υ' →
       Write v projs v_n out
   | ifThenElse : ∀ {source v_n target v v' : Value} {s : SymbolicId} {b : Bool}
@@ -532,6 +550,15 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       P = Proj.consField T n f :: Q →
       PlaceEval Γ Ω (π ++ [PathElem.field f]) υ_f Q k v' π' →
       PlaceEval Γ Ω π v P k v' π'
+  /-- PlaceProj-Field-Variants -/
+  | fieldVariants : ∀ {π π' : Path} {v υ_f v' : Value} {T : String} {n : Nat}
+      {τs : List BC.Ty} {υs : List Value} {V : List (Option (List BC.Ty))}
+      {f : Nat} {P Q : Projs} {k : Capa},
+      v = .variants T n τs υs V →
+      υs[f]? = some υ_f →
+      P = Proj.consField T n f :: Q →
+      PlaceEval Γ Ω (π ++ [PathElem.field f]) υ_f Q k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
 
 /-- Place evaluation `Γ, Ω ⊢ p ⇒[k] (v', π)` (Place-Base): look up the place's variable and
     evaluate its projections from the empty prefix path, in `Γ^Ω`. -/
@@ -672,6 +699,15 @@ inductive OuterSharedLoans (Γ : BC.LftCtx) (Ω : Env) :
       P = Proj.consField T n f :: Q →
       OuterSharedLoans Γ Ω Α (π ++ [PathElem.field f]) υ_f Q Α' π' →
       OuterSharedLoans Γ Ω Α π v P Α' π'
+  /-- OuterLoans-Field-Variants -/
+  | fieldVariants : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v υ_f : Value} {T : String}
+      {n : Nat} {τs : List BC.Ty} {υs : List Value} {V : List (Option (List BC.Ty))}
+      {f : Nat} {P Q : Projs},
+      v = .variants T n τs υs V →
+      υs[f]? = some υ_f →
+      P = Proj.consField T n f :: Q →
+      OuterSharedLoans Γ Ω Α (π ++ [PathElem.field f]) υ_f Q Α' π' →
+      OuterSharedLoans Γ Ω Α π v P Α' π'
 
 /-! ### Path prefixes and disjointness
 
@@ -733,6 +769,7 @@ attribute [docRule "ActivatedReservedLoan"] Read.activatedResLoan
 attribute [docRule "CyclicReservedLoan"] Read.cyclicResLoan
 attribute [docRule "FieldTuple"] Read.fieldTuple
 attribute [docRule "FieldAdt"] Read.fieldAdt
+attribute [docRule "FieldVariants"] Read.fieldVariants
 attribute [docRule "IfThenElse"] Read.ifThenElse
 attribute [docRule "Base"] EnvWrite.base
 attribute [docRule "Empty"] Write.base
@@ -753,6 +790,7 @@ attribute [docRule "ActivatedReservedLoan"] Write.activatedResLoan
 attribute [docRule "CyclicReservedLoan"] Write.cyclicResLoan
 attribute [docRule "FieldTuple"] Write.fieldTuple
 attribute [docRule "FieldAdt"] Write.fieldAdt
+attribute [docRule "FieldVariants"] Write.fieldVariants
 attribute [docRule "IfThenElse"] Write.ifThenElse
 attribute [docRule "Base"] OuterSharedLoans.base
 attribute [docRule "IfThenElse"] OuterSharedLoans.ifThenElse
@@ -772,6 +810,7 @@ attribute [docRule "Enter-ReservedLoan"] OuterSharedLoans.enterResLoan
 attribute [docRule "Enter-ActivatedReservedLoan"] OuterSharedLoans.enterActivatedResLoan
 attribute [docRule "Field-Tuple"] OuterSharedLoans.fieldTuple
 attribute [docRule "Field-Adt"] OuterSharedLoans.fieldAdt
+attribute [docRule "Field-Variants"] OuterSharedLoans.fieldVariants
 attribute [docRule "Base"] Place.base
 attribute [docRule "Base"] PlaceEval.base
 attribute [docRule "IfThenElse"] PlaceEval.ifThenElse
@@ -793,6 +832,7 @@ attribute [docRule "Enter-ReservedLoan"] PlaceEval.enterReservedLoan
 attribute [docRule "Enter-ActivatedReservedLoan"] PlaceEval.enterActivatedResLoan
 attribute [docRule "Field-Tuple"] PlaceEval.fieldTuple
 attribute [docRule "Field-Adt"] PlaceEval.fieldAdt
+attribute [docRule "Field-Variants"] PlaceEval.fieldVariants
 
 end BorrowCheck.LLBCA
 

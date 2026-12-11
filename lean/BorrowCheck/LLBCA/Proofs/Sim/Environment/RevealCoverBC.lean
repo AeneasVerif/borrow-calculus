@@ -123,6 +123,8 @@ inductive HeadCover (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (U : Finset Life
       HeadCover D Δ Γ U (.fnPtr n C τs τ)
   | ifThenElse {s : SymbolicId} {τ₀ τ₁ : Ty} : Cover D Δ Γ U τ₀ → Cover D Δ Γ U τ₁ →
       HeadCover D Δ Γ U (.ifThenElse s τ₀ τ₁)
+  | variants {T : String} {τs : List Ty} {V : List (Option (List Ty))} :
+      (∀ υs, some υs ∈ V → ∀ υ ∈ υs, Cover D Δ Γ U υ) → HeadCover D Δ Γ U (.variants T τs V)
 
 /-- Proof-only: `HeadCover` closed downwards along regular subtyping. -/
 inductive Cover (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (U : Finset Lifetime) : Ty → Prop
@@ -147,6 +149,7 @@ def HeadCover.Unpacked (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (U : Finset L
   | .adt T αs τs => ∀ T_d, D.HasTypeDecl T T_d → ∀ n (γs : List (Option Lifetime)),
       (∀ u ∈ U, some u ∉ γs) → ∀ τ ∈ T_d.fieldTypesExists n (αs.map LftVar.toFree?) τs γs, Cover D Δ Γ U τ
   | .ifThenElse _ τ₀ τ₁ => Cover D Δ Γ U τ₀ ∧ Cover D Δ Γ U τ₁
+  | .variants _ _ V => ∀ υs, some υs ∈ V → ∀ υ ∈ υs, Cover D Δ Γ U υ
   | _ => True
 
 theorem mem_foldl_lifetimes_iff {l : List Ty} {acc : Finset Lifetime} {x : Lifetime} :
@@ -241,6 +244,9 @@ theorem HeadCover.unpacked_of_clean {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | ifThenElse s τ₀ τ₁ =>
       simp only [Ty.lifetimes, Finset.mem_union, not_or] at h'
       exact ⟨.head (.of_clean fun u hu => (h' hu).1), .head (.of_clean fun u hu => (h' hu).2)⟩
+  | variants T τs V =>
+      exact fun υs hV υ hυ => .head (.of_clean fun u hu hm =>
+        h' hu (Ty.mem_lifetimes_variants.mpr ⟨υs, hV, υ, hυ, hm⟩))
   | lit _ | var _ | shrBorrow _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ => trivial
 
 /-- Reading the head: a covered head is forgettable or gives the premises of its rule. -/
@@ -262,6 +268,7 @@ theorem HeadCover.unpack {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {U : Finset
   | adt h => exact .inr h
   | fnPtr => exact .inr trivial
   | ifThenElse h₀ h₁ => exact .inr ⟨h₀, h₁⟩
+  | variants h => exact .inr h
 
 /-- The premises of the structural rule give the covered head back. -/
 theorem HeadCover.repack {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {U : Finset Lifetime} :
@@ -276,6 +283,7 @@ theorem HeadCover.repack {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {U : Finset
   | .cons _ _ _ _, h => .cons h
   | .adt _ _ _, h => .adt h
   | .ifThenElse _ _ _, h => .ifThenElse h.1 h.2
+  | .variants _ _ _, h => .variants h
   | .shrBorrow _ _, _ => .shrBorrow
   | .fnPtr _ _ _ _, _ => .fnPtr
   | .lit _, _ => .of_clean (by simp [Ty.lifetimes])
@@ -316,11 +324,12 @@ theorem headCover_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) (U : F
       ?resBorrowActivate ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight
       ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget
       ?mutLoanRight ?shrLoanRight ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
-      ?symbolicSubtype ?ifThenElse ?sharedShrLoanLeft ?sharedBot
+      ?symbolicSubtype ?ifThenElse ?variants ?consVariants ?variantsCons ?variantsAdt
+      ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight ?sharedMutLoanRight
       ?sharedResLoan ?sharedResLoanActivate ?covariant ?contravariant ?invariant ?fSubtype
       ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow
-      ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse Γ Α m σ τ h
+      ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse ?fVariants Γ Α m σ τ h
   case refl =>
     intro Γ Α m v₀ τ he _ _ _ hU
     subst he
@@ -530,6 +539,56 @@ theorem headCover_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) (U : F
     subst he₀ he₁ hm
     obtain ⟨-, hw₀, hw₁⟩ := Ty.WellFormed.ifThenElse_iff.mp hw
     exact .ifThenElse (.sub h₀ hw₀ hU.1) (.sub h₁ hw₁ hU.2)
+  case variants =>
+    intros
+    rename_i he₀ he₁ _ _ _ _ _ _ hincl hlens hsubs _ _ _ _ hm _ hw hU
+    subst he₀ he₁ hm
+    obtain ⟨-, hwυ⟩ := Ty.WellFormed.variants_inv hw
+    refine .variants fun υs hV υ hυ => ?_
+    obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hV
+    obtain ⟨υs', hn'⟩ := Option.ne_none_iff_exists'.mp (hincl n (by rw [hn]; simp))
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+    have hk' : k < υs'.length := hlens n υs υs' ⟨hn, hn'⟩ ▸ hk
+    exact .sub (hsubs n υs υs' ⟨hn, hn'⟩ k hk hk') (hwυ n υs hn k hk)
+      (hU υs' (Variants.lookup_mem hn') _ (List.getElem_mem hk'))
+  case consVariants =>
+    intros
+    rename_i he₀ he₁ _ _ hlk _ hm _ _ hU
+    subst he₀ he₁ hm
+    exact .cons fun υ hυ => hU _ (Variants.lookup_mem hlk) υ hυ
+  case variantsCons =>
+    intros
+    rename_i he₀ he₁ _ _ _ _ hlk hnone hlenυ hsubs _ hm _ hw hU
+    subst he₀ he₁ hm
+    obtain ⟨-, hwυ⟩ := Ty.WellFormed.variants_inv hw
+    refine .variants fun υs₀ hV υ hυ => ?_
+    obtain ⟨n₀, hn₀⟩ := Variants.exists_lookup_of_mem hV
+    obtain rfl : n₀ = _ := by
+      by_contra hne
+      rw [hnone n₀ hne] at hn₀
+      cases hn₀
+    rw [hlk] at hn₀
+    cases hn₀
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+    exact .sub (hsubs k hk) (hwυ _ _ hlk k hk) (hU _ (List.getElem_mem (by omega)))
+  case variantsAdt =>
+    intros
+    rename_i T T_d αs' τs τs' V σ he₀ he₁ hd _ _ _ _ _ hex hσ hlen hsubs _ hm _ hw hU
+    subst he₀ he₁ hm hσ
+    simp only [HeadCover.Unpacked, List.map_map, Function.comp_def, LftVar.toFree?_ofOpt,
+      List.map_id'] at hU
+    obtain ⟨-, hwυ⟩ := Ty.WellFormed.variants_inv hw
+    refine .variants fun υs hV υ hυ => ?_
+    obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hV
+    have hU' := hU T_d hd n [] (by simp)
+    rw [TypeDecl.fieldTypes_of_ctorExists_nil (hex n υs hn)] at hU'
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+    have hk' : k < (T_d.ctor n).fields.length := hlen n υs hn ▸ hk
+    have hkf : k < (T_d.fieldTypes n αs' τs').length := by
+      simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+    refine .sub (hsubs n υs hn k hk hk') (hwυ n υs hn k hk) ?_
+    rw [← TypeDecl.getElem_fieldTypes hkf hk']
+    exact hU' _ (List.getElem_mem _)
   case sharedShrLoanLeft =>
     intro _ _ m _ _ _ _ _ hsh _ _ _ _ hm
     exact absurd (hsh.symm.trans hm) (by decide)
@@ -553,7 +612,7 @@ theorem headCover_block {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed) (U : F
     exact absurd (hsh.symm.trans hm) (by decide)
   case covariant | contravariant | invariant | fSubtype | fVar | fBox | fTuple | fLit
       | fMutBorrow | fShrBorrow | fMutLoan | fShrLoan | fResBorrow | fResLoan | fAdt | fCons
-      | fStruct | fBot | fFnPtr | fSymbolic | fIfThenElse => intros; trivial
+      | fStruct | fBot | fFnPtr | fSymbolic | fIfThenElse | fVariants => intros; trivial
 
 /-- `headCover_block` for a covered head at the target. -/
 theorem HeadCover.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}

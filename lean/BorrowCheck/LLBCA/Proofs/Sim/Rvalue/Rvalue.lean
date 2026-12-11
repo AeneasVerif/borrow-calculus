@@ -412,7 +412,7 @@ theorem toBC_lit_inv {v : Value} {τ_lit : BC.Literal.Ty}
       | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
       intros
       simp only [reduceCtorEq] at *
-  case var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+  case var | tuple | mutLoanVisible | mutBorrow | adt | variants | cons | deadMutBorrow
       | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan
       | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot
       | litVisible | ifThenElseTrue | ifThenElseFalse =>

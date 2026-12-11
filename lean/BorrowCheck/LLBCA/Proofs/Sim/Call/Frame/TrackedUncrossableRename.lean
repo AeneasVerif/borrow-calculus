@@ -58,7 +58,7 @@ theorem Value.BoxBorrowAlong.of_substLifetimes (σ : Lifetime → Lifetime) :
     | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
     | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
     | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | adt
-    | fnPtr | ifThenElse =>
+    | fnPtr | ifThenElse | variants =>
         simp [Value.substLifetimes, Value.BoxBorrowAlong] at h
 
 /-- Box/borrow/conditional paths (F2) pull back across a lifetime substitution. -/
@@ -121,7 +121,7 @@ theorem Value.BoxBorrowIteAlong.of_substLifetimes (σ : Lifetime → Lifetime) :
         | false => simp [Value.substLifetimes, Value.BoxBorrowIteAlong] at h
     | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
     | virtualMutLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | cyclicResLoan
-    | adt | fnPtr =>
+    | adt | fnPtr | variants =>
         simp [Value.substLifetimes, Value.BoxBorrowIteAlong] at h
 
 /-- `BC.Ty.StructAtI` back along a lifetime substitution (F2). -/
@@ -228,7 +228,7 @@ theorem Value.FoldedSpineAlong.of_substLifetimes (σ : Lifetime → Lifetime) :
               (by simpa [Value.substLifetimes, Value.FoldedSpineAlong] using h)
         | deref | loan | bot | var | cycle | field _ =>
             simp [Value.substLifetimes, Value.FoldedSpineAlong] at h
-    | tuple vs | adt _ _ _ _ _ vs =>
+    | tuple vs | adt _ _ _ _ _ vs | variants _ _ _ vs _ =>
         cases e with
         | field i =>
             simp only [Value.substLifetimes, Value.FoldedSpineAlong, List.getElem?_map] at h

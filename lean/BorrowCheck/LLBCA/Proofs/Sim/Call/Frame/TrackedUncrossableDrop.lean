@@ -51,6 +51,16 @@ theorem Value.dropDeadHidden_step_tu {σ : Value} (hnd : σ.DdhKept) {e : PathEl
           simp [Value.dropDeadHidden, Value.BoxBorrowIteAlong] at h
       | deref | loan | bot | var | cycle | ifThenElse =>
           simp [Value.dropDeadHidden, Value.childAt] at hc
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          simp only [Value.dropDeadHidden, Value.childAt, Values.dropDeadHidden_eq_map,
+            List.getElem?_map, Option.map_eq_some_iff] at hc
+          obtain ⟨d, hd, rfl⟩ := hc
+          refine ⟨d, by simp [Value.childAt, hd], rfl, fun _ => ⟨d, hd, trivial⟩, fun h => ?_⟩
+          simp [Value.dropDeadHidden, Value.BoxBorrowIteAlong] at h
+      | deref | loan | bot | var | cycle | ifThenElse =>
+          simp [Value.dropDeadHidden, Value.childAt] at hc
   | shrLoan vis ℓ α c =>
       cases vis with
       | true =>
@@ -181,7 +191,7 @@ theorem Value.dropDeadHidden_eq_mutBorrow_tu {σ : Value} (hnd : σ.DdhKept) {�
   | lit | var | tuple | mutLoan | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt
-  | fnPtr | ifThenElse => simp [Value.dropDeadHidden] at h
+  | variants | fnPtr | ifThenElse => simp [Value.dropDeadHidden] at h
 
 /-- The cleanup of a kept node is a folded value only if the node is one with the same header,
     whose fields it cleans. -/
@@ -209,7 +219,7 @@ theorem Value.dropDeadHidden_eq_adt_tu {σ : Value} (hnd : σ.DdhKept) {T : Stri
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box
-  | fnPtr | ifThenElse => simp [Value.dropDeadHidden] at he
+  | variants | fnPtr | ifThenElse => simp [Value.dropDeadHidden] at he
 
 /-- **Box/borrow/conditional paths of the cleanup lift** to the value, with the same BC path. -/
 theorem Value.boxBorrowIteAlong_of_dropDeadHidden :

@@ -68,10 +68,21 @@ theorem BC.CDC_m521B.gpath_m544 {Δ : BC.TyVarCtx} {ok : Option Lifetime → Pro
   | cons _ hτ _ _ _ _ _ _ ih =>
       obtain ⟨P', h⟩ := ih
       exact ⟨.field _ :: P', .cons hτ h⟩
+  | consVariants _ _ _ hlk _ _ _ hτ _ ih =>
+      obtain ⟨P', h⟩ := ih
+      exact ⟨.field _ :: P', .variants hlk hτ h⟩
   | consAdt _ hT _ _ _ _ _ hex hf _ _ _ hτ _ ih =>
       obtain ⟨P', h⟩ := ih
       rw [← hf, ← BC.TypeDecl.fieldTypes_of_ctorExists_nil hex _ _ []] at hτ
       exact ⟨_, .adt (γs := []) hT (by rw [hex]; rfl) (by simp) hτ h⟩
+  | variants _ _ _ _ hst _ _ ih =>
+      obtain ⟨P', h⟩ := ih
+      rcases hst with ⟨τs', V', υs', rfl, hl, hk⟩ | ⟨T_d, αs', τs', rfl, hT, hex, hF⟩ |
+        ⟨τs', υs', rfl, hk⟩
+      · exact ⟨.field _ :: P', .variants hl hk h⟩
+      · rw [← BC.TypeDecl.fieldTypes_of_ctorExists_nil hex _ _ []] at hF
+        exact ⟨_, .adt (γs := []) hT (by rw [hex]; rfl) (by simp) hF h⟩
+      · exact ⟨.field _ :: P', .cons hk h⟩
   | ite0 _ _ ih =>
       obtain ⟨P', h⟩ := ih
       exact ⟨P', .ite0 h⟩
@@ -168,6 +179,11 @@ theorem BC.CDC_m521B.good_m544 {Δ : BC.TyVarCtx} {Γ₀ : BC.LftCtx} {Ω : Env}
       refine ih (hu.sub fun x hx => ?_) hg
       simp only [BC.Ty.lifetimes]
       exact mem_foldl_union_lifetimes.mpr (.inr ⟨_, List.mem_of_getElem? hτ, hx⟩)
+  | consVariants _ _ _ hlk _ _ _ hτ _ ih =>
+      intro hu hg
+      refine ih (hu.sub fun x hx => ?_) hg
+      exact BC.Ty.mem_lifetimes_variants.mpr
+        ⟨_, BC.Variants.lookup_mem hlk, _, List.mem_of_getElem? hτ, hx⟩
   | consAdt _ _ _ _ _ _ _ hex hf _ _ _ hτ _ ih =>
       intro hu hg
       refine ih (hu.sub fun x hx => ?_) hg
@@ -175,6 +191,9 @@ theorem BC.CDC_m521B.good_m544 {Δ : BC.TyVarCtx} {Γ₀ : BC.LftCtx} {Ω : Env}
       rcases ABS.mem_fieldTypes_lifetimes hτ hx with h | h
       · exact h
       · simp at h
+  | variants _ _ _ _ hst _ _ ih =>
+      intro hu hg
+      exact ih (hu.sub fun x hx => hst.lifetimes_subset hx) hg
   | ite0 _ _ ih =>
       intro hu hg
       refine ih (hu.sub fun x hx => ?_) hg
@@ -391,6 +410,17 @@ theorem Value.SLPathFP.not_liveRes_m544 {v : Value} {R : PathElems} {R' : BC.Pat
           simp only [Value.childAt, hget, Option.some.injEq] at hc
           subst hc
           exact ih hR hcr
+  | variants _ hget _ ih =>
+      intro R₁ R₂ u hR hr
+      cases R₁ with
+      | nil => cases hR
+      | cons e R₁ =>
+          simp only [List.cons_append, List.cons.injEq] at hR
+          obtain ⟨rfl, hR⟩ := hR
+          obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
+          simp only [Value.childAt, hget, Option.some.injEq] at hc
+          subst hc
+          exact ih hR hcr
   | fakeMutLoan _ ih =>
       intro R₁ R₂ u hR hr
       cases R₁ with
@@ -569,6 +599,20 @@ theorem Value.SLPathFP.noHLR_m544 {v : Value} {R : PathElems} {R' : BC.PathElems
           subst hc
           exact ih (fun u hu => hend u (Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hget], hu⟩))
             P₁ P₂ u hR hcr
+  | variants _ hget _ ih =>
+      intro P₁ P₂ u hR hr
+      cases P₁ with
+      | nil =>
+          cases Read.det hr (.base rfl rfl)
+          simp [Value.HoldsLiveRes]
+      | cons e P₁ =>
+          simp only [List.cons_append, List.cons.injEq] at hR
+          obtain ⟨rfl, hR⟩ := hR
+          obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
+          simp only [Value.childAt, hget, Option.some.injEq] at hc
+          subst hc
+          exact ih (fun u hu => hend u (Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hget], hu⟩))
+            P₁ P₂ u hR hcr
   | fakeMutLoan _ ih =>
       intro P₁ P₂ u hR hr
       have ih' := ih (fun u hu => hend u (Read.cons_iff.mpr ⟨_, rfl, hu⟩))
@@ -644,6 +688,15 @@ theorem Value.SLPathFP.noHLR_m544 {v : Value} {R : PathElems} {R' : BC.PathElems
           simp only [Value.childAt, Option.some.injEq] at hc
           subst hc
           exact ih' P₁ P₂ u hR hcr
+
+/-- Proof-only (round m639A): the target node of a variant's field in a structural target is the
+    field type `Value.VFieldTy` of the landing walk's `vField` step. -/
+theorem BC.Ty.VariantsFieldStep_m638.vFieldTy_m639 {T : String} {n k : Nat} {τ τ₀ : BC.Ty}
+    (h : BC.Ty.VariantsFieldStep_m638 D T n k τ τ₀) : Value.VFieldTy D T n k τ τ₀ := by
+  rcases h with ⟨τs', V', υs', rfl, hl, hk⟩ | ⟨T_d, αs', τs', rfl, hT, -, hF⟩ | ⟨τs', υs', rfl, hk⟩
+  · exact .variants hl hk
+  · exact .adt hT hF
+  · exact .cons hk
 
 /-- **The congruent descent certificate's target is the landing walk's image** (round m544B): along a
     path through loans of `v` (BC image `P`) holding no live reservation, the target `t` that a
@@ -768,12 +821,48 @@ theorem Value.SLPathFP.cdcImg_m544 {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {v : Valu
               rw [List.getElem?_map, hget] at hσ₀
               have hw₀ := Option.some.inj hσ₀
               exact (ih hnl' _ (Nat.lt_succ_self _) hw₀ hc').child fun _ h => .cons hget hτ h
+          | consVariants _ _ _ hlk _ _ hσ₀ hτ hc' =>
+              rw [List.getElem?_map, hget] at hσ₀
+              have hw₀ := Option.some.inj hσ₀
+              exact (ih hnl' _ (Nat.lt_succ_self _) hw₀ hc').child fun _ h =>
+                .variants rfl hlk hget hτ h
           | consAdt _ hT _ _ _ _ _ hex hf _ _ hσ₀ hτ hc' =>
               rw [List.getElem?_map, hget] at hσ₀
               have hw₀ := Option.some.inj hσ₀
               rw [← hf, ← BC.TypeDecl.fieldTypes_of_ctorExists_nil hex _ _ []] at hτ
               exact (ih hnl' _ (Nat.lt_succ_self _) hw₀ hc').child fun _ h =>
                 .adt hT hget (by simpa using hτ) h
+  | @variants T n₀ τs vs V i w Pw P' hnV hget hw ih =>
+      intro hnl n
+      have hnl' : ∀ P₁ P₂ u, Pw = P₁ ++ P₂ → Read w P₁ u → ¬ u.HoldsLiveRes :=
+        fun P₁ P₂ u hP hr => hnl (.field i :: P₁) P₂ u (by simp [hP])
+          (Read.cons_iff.mpr ⟨w, by simp [Value.childAt, hget], hr⟩)
+      have hL : (Value.variants T n₀ τs vs V).LoanSpineAlong false (.field i :: Pw) :=
+        (Value.SLPathFP.variants hnV hget hw).loanSpine
+      have hnv : ¬ (Value.variants T n₀ τs vs V).HoldsLiveRes := by
+        simp [Value.HoldsLiveRes]
+      induction n with
+      | zero => exact fun hn => absurd hn (Nat.not_lt_zero _)
+      | succ n ihn =>
+          intro Α Α' σ τ N t hn hσ hc
+          have hσ' : σ = .variants T τs (V.set n₀ (some (vs.map Value.toBC))) := by
+            rw [← hσ]
+            simp [Value.toBC]
+          subst hσ'
+          cases hc with
+          | mlr hc' => exact (ihn (by simp only [BC.Ty.size] at hn; omega) hσ hc').mutLoan
+          | slr hc' => exact (ihn (by simp only [BC.Ty.size] at hn; omega) hσ hc').shrLoan
+          | resLoanR _ _ _ _ _ hc' =>
+              exact (ihn (by simp only [BC.Ty.size] at hn ⊢; omega) hσ hc').resLoan hL hnv
+          | resBorrowR hc' _ =>
+              exact (ihn (by simp only [BC.Ty.size] at hn ⊢; omega) hσ hc').resBorrow
+          | variants _ _ hl hk hst _ hc' =>
+              rw [BC.Variants.lookup_set_self hnV, Option.some.injEq] at hl
+              subst hl
+              rw [List.getElem?_map, hget] at hk
+              have hw₀ := Option.some.inj hk
+              exact (ih hnl' _ (Nat.lt_succ_self _) hw₀ hc').child fun _ h =>
+                .vField rfl hget (BC.Ty.VariantsFieldStep_m638.vFieldTy_m639 hst) h
   | @fakeMutLoan α w Pw P' hw ih =>
       intro hnl n
       have hnl' : ∀ P₁ P₂ u, Pw = P₁ ++ P₂ → Read w P₁ u → ¬ u.HoldsLiveRes :=
@@ -890,85 +979,6 @@ theorem Value.SLPathFP.cdcImg_m544 {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {v : Valu
               exact (ihn (by simp only [BC.Ty.size] at hn ⊢; omega) hσ hc').resBorrow
           | ite1 _ hc' =>
               exact (ih hnl' _ (Nat.lt_succ_self _) rfl hc').child fun _ h => .ite (by simpa using h)
-
-/-- **A visible path crossing no live reservation is a path through loans** (round m544B): a visible
-    step enters a tuple component, a mutable borrow's current, a fake mutable loan's or a shared loan's
-    content, a box, a constructed field, a conditional's live branch, or a live reservation's current;
-    the last is excluded. -/
-theorem Value.VisibleAlong.slPath_m544 : ∀ (R : PathElems) {v : Value}, v.VisibleAlong R →
-    (∀ R₁ R₂ u, R = R₁ ++ .loan :: R₂ → Read v R₁ u → ¬ u.IsLiveRes) → ∃ R', v.SLPathFP R R'
-  | [], _, _, _ => ⟨[], .nil⟩
-  | e :: R, v, hv, hn => by
-      obtain ⟨c, hc, hcR⟩ := Value.visibleAlong_cons.mp hv
-      have hcc := Value.childAt_of_visibleChildAt hc
-      obtain ⟨R', hR'⟩ := Value.VisibleAlong.slPath_m544 R hcR fun R₁ R₂ u hR hr =>
-        hn (e :: R₁) R₂ u (by simp [hR]) (Read.cons_iff.mpr ⟨c, hcc, hr⟩)
-      cases v with
-      | tuple vs =>
-          cases e with
-          | field i =>
-              simp only [Value.visibleChildAt] at hc
-              exact ⟨_, .tuple hc hR'⟩
-          | _ => simp [Value.visibleChildAt] at hc
-      | mutBorrow ℓ α₀ α τ_p_0 τ_p w =>
-          cases e with
-          | deref =>
-              simp only [Value.visibleChildAt, Option.some.injEq] at hc
-              subst hc
-              exact ⟨_, .mutBorrow hR'⟩
-          | _ => simp [Value.visibleChildAt] at hc
-      | fakeMutLoan α w =>
-          cases e with
-          | loan =>
-              simp only [Value.visibleChildAt, Option.some.injEq] at hc
-              subst hc
-              exact ⟨_, .fakeMutLoan hR'⟩
-          | _ => simp [Value.visibleChildAt] at hc
-      | shrLoan vis ℓ α w =>
-          cases e with
-          | loan =>
-              simp only [Value.visibleChildAt, Option.some.injEq] at hc
-              subst hc
-              cases vis with
-              | true => exact ⟨_, .shrLoanVis hR'⟩
-              | false => exact ⟨_, .shrLoanHid hR'⟩
-          | _ => simp [Value.visibleChildAt] at hc
-      | resLoan res ℓ α₀ α τ_p w vis β₀ β τ_f τs =>
-          cases res with
-          | true =>
-              cases e with
-              | loan => exact absurd trivial (hn [] R _ rfl (.base rfl rfl))
-              | _ => simp [Value.visibleChildAt] at hc
-          | false => simp [Value.visibleChildAt] at hc
-      | box w =>
-          cases e with
-          | deref =>
-              simp only [Value.visibleChildAt, Option.some.injEq] at hc
-              subst hc
-              exact ⟨_, .box hR'⟩
-          | _ => simp [Value.visibleChildAt] at hc
-      | adt T n cn hdr τs vs ηs ζ φ =>
-          cases cn with
-          | true =>
-              cases e with
-              | field i =>
-                  simp only [Value.visibleChildAt] at hc
-                  exact ⟨_, .adt hc hR'⟩
-              | _ => simp [Value.visibleChildAt] at hc
-          | false => simp [Value.visibleChildAt] at hc
-      | ifThenElse s b w τ_i_0 τ =>
-          cases e with
-          | ifThenElse =>
-              simp only [Value.visibleChildAt, Option.some.injEq] at hc
-              subst hc
-              cases b with
-              | true => exact ⟨_, .iteT hR'⟩
-              | false => exact ⟨_, .iteF hR'⟩
-          | _ => simp [Value.visibleChildAt] at hc
-      | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
-      | virtualMutLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow
-      | activatedResLoan | cyclicResBorrow | cyclicResLoan | bot | fnPtr =>
-          simp [Value.visibleChildAt] at hc
 
 end BorrowCheck.LLBCA
 

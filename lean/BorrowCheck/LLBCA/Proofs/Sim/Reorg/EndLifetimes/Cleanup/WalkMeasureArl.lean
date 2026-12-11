@@ -50,7 +50,7 @@ def Value.rlFreeCount : Value → Nat
   | .shrLoan _ _ _ v | .activatedResBorrow _ _ _ _ v
   | .cyclicResLoan _ _ _ _ _ _ _ v | .box v | .bot (some v) _
   | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) => v.rlFreeCount
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.rlFreeCount vs
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => Values.rlFreeCount vs
   | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan .. | .shrBorrow ..
   | .deadShrBorrow _ _ _ none | .resBorrow .. | .cyclicResBorrow .. | .bot none _
   | .fnPtr .. => 0
@@ -82,7 +82,7 @@ theorem Value.holdBit_le (v : Value) : v.holdBit ≤ v.rlFreeCount := by
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
-  | adt | bot | fnPtr => simp [Value.holdBit]
+  | adt | variants | bot | fnPtr => simp [Value.holdBit]
 
 /-- The bit of a holder. -/
 theorem Value.holdBit_of_holds_aux : ∀ v : Value, v.HoldsLiveResW → v.holdBit = 1 := by
@@ -102,7 +102,7 @@ theorem Value.holdBit_of_holds_aux : ∀ v : Value, v.HoldsLiveResW → v.holdBi
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
-  | adt | bot | fnPtr => exact h.elim
+  | adt | variants | bot | fnPtr => exact h.elim
 
 theorem Value.holdBit_of_holds {v : Value} (h : v.HoldsLiveResW) : v.holdBit = 1 :=
   Value.holdBit_of_holds_aux v h
@@ -117,7 +117,7 @@ theorem Value.HoldsLiveResW.of_isLiveRes {v : Value} (h : v.IsLiveRes) : v.Holds
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
-  | adt | bot | fnPtr | ifThenElse => exact h.elim
+  | adt | variants | bot | fnPtr | ifThenElse => exact h.elim
 
 theorem Values.rlFreeCount_set :
     ∀ {vs : List Value} {i : Nat} {x y : Value}, vs[i]? = some y →
@@ -353,6 +353,18 @@ theorem Write.rlFreeCount_add {v nv v' : Value} {P : PathElems} (hw : Write v P 
       simp only [Value.rlFreeCount]
       omega
   | @fieldAdt v₀ v_n out₀ υ_f υ' T n cons αs? τs υs ηs ζ φ f projs Pi hv hf hP hout _ ih =>
+      intro hok old hr
+      subst hv hP hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      have hok' := Write.rfOk_child hc hok
+      simp only [Value.childAt] at hc
+      rw [hf] at hc
+      cases hc
+      have := ih hok' hrc
+      have hs := Values.rlFreeCount_set (x := υ') hf
+      simp only [Value.rlFreeCount]
+      omega
+  | @fieldVariants v₀ v_n out₀ υ_f υ' T n τs υs V f projs Pi hv hf hP hout _ ih =>
       intro hok old hr
       subst hv hP hout
       obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr

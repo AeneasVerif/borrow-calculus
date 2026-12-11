@@ -193,9 +193,9 @@ theorem Value.AnchStored_m151D.write_noCfgG_m339A {G : Finset Lifetime} {root ou
           obtain ⟨v₀, rfl, hwv, -⟩ := Write.cons_inv_fakeMutLoan_m154D hwc
           rcases hwv.read_cases hrM with ⟨hdisj, hr₁⟩ | ⟨S, rfl, hnS⟩ |
             ⟨S, hZS, hSne, m, hm, hwm⟩
-          · have hR₀ : v₀.StructAlong R := Value.StructAlong.of_visibleAlong_m151D
-              ((hwv.visibleAlong_iff R fun e S he => hdisj.left ⟨e :: S, he.symm⟩).mp
-                hR.visibleAlong_m151D) hR.edges_m151D
+          · have hR₀ : v₀.StructAlong R :=
+              (hwv.structAlong_iff_m637 R fun e S he => hdisj.left ⟨e :: S, he.symm⟩).mp
+                hR
             exact h.mb Q₀ a τ_p₁ τ_c₁ β τ_f γ v₀ R ℓ α₀ α τ_p_0 τ_p w hv₀ hr₀ hR₀ hr₁
           · cases S with
             | nil =>
@@ -215,11 +215,11 @@ theorem Value.AnchStored_m151D.write_noCfgG_m339A {G : Finset Lifetime} {root ou
             | nil => exact absurd rfl hSne
             | cons e' S =>
                 obtain ⟨w₀, rfl, -, -⟩ := Write.cons_inv_mutBorrow hwm
-                have hR₀ : v₀.StructAlong R := Value.StructAlong.of_visibleAlong_m151D
-                  ((hwv.visibleAlong_iff R fun e'' S'' he => by
+                have hR₀ : v₀.StructAlong R :=
+                  (hwv.structAlong_iff_m637 R fun e'' S'' he => by
                     have := congrArg List.length he
                     rw [hZS] at this
-                    simp at this).mp hR.visibleAlong_m151D) hR.edges_m151D
+                    simp at this).mp hR
                 exact h.mb Q₀ a τ_p₁ τ_c₁ β τ_f γ v₀ R ℓ α₀ α τ_p_0 τ_p w₀ hv₀ hr₀ hR₀ hm
 
 /-- **A leaf write keeps the peeled per-root form** (round m339A: `write_leaf_m158I` with (C1′) of
@@ -332,7 +332,8 @@ theorem Value.resKept_dresKept_m339A {ℓ : LoanId} {α₀ β₀ : Lifetime} {α
     `Env.ActNormStep.reorg`, with the leaf Subtype-ReservedLoan). -/
 theorem Env.ActDemoteStep_m334I.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat}
     {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hcc : Ω.ClosedCycles)
     (h : Env.ActDemoteStep_m334I D Δ Γ i Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
@@ -391,8 +392,10 @@ theorem Env.ActDemoteStep_m334I.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs' halOut hwfOut hmbOut hsbOut
     (Value.ACKept.of_anchors (hwAll.anchors_of_anchors hrAll ⟨id, id⟩))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive hvv),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs', Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩
@@ -408,7 +411,8 @@ theorem Env.RetargetFacts.actDemoteStep_m339A {D : BC.DeclCtx} {Δ : TyVarCtx}
       Ω'.anchors = Ω.anchors := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
+  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ :=
+    h.reorg hwf hinv.hiddenWf hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨x, root, out, Q, u, c, c', τ_s, P, ℓ, α₀, α, τ_p, v_c, vis, β₀, β, τ_f, τs, hget, -,
     hrK, hwK, hs, hc, -, hP, hrc, hwP, -, -, -, -, hout, rfl⟩ := h
   obtain ⟨hrAll, hwAll, -, -, hwe⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrc hwP

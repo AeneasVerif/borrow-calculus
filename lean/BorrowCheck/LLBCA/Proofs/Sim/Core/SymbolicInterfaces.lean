@@ -185,6 +185,11 @@ def instantiateValueWithSymbolicIds (ν : SymbolicId → SymbolicId) (σ : BC.Re
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (instantiateValueWithSymbolicIds ν σ τ₀) (instantiateValueWithSymbolicIds ν σ τ₁)
+  | .variants T τs V =>
+      .variants T (τs.map (BC.Ty.subst σ))
+        (V.map fun υs? => match _ : υs? with
+          | none => none
+          | some υs => some (υs.map (instantiateValueWithSymbolicIds ν σ)))
 
 def instantiateEnvWithSymbolicIds (ν : SymbolicId → SymbolicId) (σ : BC.RenSubst)
     (Ω : BC.Env) : BC.Env :=

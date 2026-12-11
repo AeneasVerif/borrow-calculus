@@ -26,7 +26,8 @@ theorem BCValueDeadBorrow.toKSDead {Δ : TyVarCtx} {Ξ : BC.LftCtx} :
   | .resLoan _ _ _ _ f, h => fun hd => BCValueDeadBorrow.toKSDead (τ := f) (h.2 hd)
   | .resBorrow _ _ _ _, h => h
   | .lit _, _ | .symbolic _ _, _ | .var _, _ | .tuple _, _ | .shrBorrow _ _, _ | .box _, _
-  | .adt _ _ _, _ | .cons _ _ _ _, _ | .bot _, _ | .fnPtr _ _ _ _, _ | .ifThenElse _ _ _, _ =>
+  | .adt _ _ _, _ | .cons _ _ _ _, _ | .bot _, _ | .fnPtr _ _ _ _, _ | .ifThenElse _ _ _, _
+  | .variants _ _ _, _ =>
       by simp only [BC.Ty.KSDead]
 
 /-- **The kill-step of a mutable borrow from an endable source of its BC view**, or a live

@@ -99,6 +99,26 @@ theorem Ty.LoanReplaceFP.subtype_tgt_m368I {Γ : LftCtx} :
       intro hσ hw Α
       obtain ⟨-, -, h1⟩ := Ty.WellFormed.ifThenElse_iff.mp hσ
       exact .ifThenElse rfl rfl .refl (ih h1 hw Α)
+  | @variants T τs V n υs k υ υ' u w P hl hg _ ih =>
+      intro hσ hw Α
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hg
+      have hwk := (Ty.WellFormed.variants_inv hσ).2 _ _ hl k hk
+      have h1 := ih hwk hw Α
+      have hV : V.set n (some υs) = V := by
+        have h' : V[n]? = some (some υs) := by
+          simp only [Variants.lookup, Option.join_eq_some_iff] at hl
+          exact hl
+        obtain ⟨hn, e⟩ := List.getElem?_eq_some_iff.mp h'
+        rw [← e, List.set_getElem_self hn]
+      have h2 := SubtypeM.variants_set_fields (Γ := Γ) (Α := Α) (n := n) (υs := υs)
+        (υs' := υs.set k υ') hσ (by simp) (fun j hj _ => by
+          by_cases hkj : k = j
+          · subst hkj
+            simpa using h1
+          · rw [List.getElem_set_ne hkj]
+            exact .refl)
+      rw [hV] at h2
+      exact h2
 
 /-- The replaced node is read at the path in the source. -/
 theorem Ty.LoanReplaceFP.loanAt_src_m368I : ∀ {σ : Ty} {P : PathElems} {u w σ' : Ty},
@@ -114,6 +134,7 @@ theorem Ty.LoanReplaceFP.loanAt_src_m368I : ∀ {σ : Ty} {P : PathElems} {u w �
   | shrLoan _ ih => exact .shrLoan ih
   | ite0 _ ih => exact .ite0 ih
   | ite1 _ ih => exact .ite1 ih
+  | variants hl hg _ ih => exact .variants hl hg ih
 
 /-! ## 2. Index-free nodes -/
 

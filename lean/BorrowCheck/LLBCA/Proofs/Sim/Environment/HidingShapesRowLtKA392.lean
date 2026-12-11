@@ -46,7 +46,7 @@ theorem Value.not_isWrapA_m392B {N : Value}
       cases o with
       | some w => exact h.2 w A rfl
       | none => exact hw.elim
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | resLoan | cyclicResLoan | activatedResLoan | box | adt
   | fnPtr | ifThenElse => exact hw.elim

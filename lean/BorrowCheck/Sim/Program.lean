@@ -70,6 +70,7 @@ theorem placeEval_lit_nil {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
   | enterActivatedResLoan hv _ => cases hv
   | fieldTuple hv _ _ _ => cases hv
   | fieldAdt hv _ _ _ => cases hv
+  | fieldVariants hv _ _ _ => cases hv
 
 open LLBCA in
 /-- `x ↦ v` surrounded by anonymous bindings resolves `x` to the position of `v`. -/
@@ -249,6 +250,7 @@ theorem program_eval {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
   | switchBranch hs => cases hs
   | switchFallback hs => cases hs
   | «match» hs => cases hs
+  | matchVariants hs => cases hs
   | loopOutOfFuel hs => cases hs
   | loopContinue hs => cases hs
   | loopExit hs => cases hs

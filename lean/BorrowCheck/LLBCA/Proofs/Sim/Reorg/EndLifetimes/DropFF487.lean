@@ -84,6 +84,9 @@ theorem Value.FFAR.dropDeadHidden_m487A : ∀ (v : Value), v.FFAR D Δ Γ →
       unfold HasType at hty ⊢
       rw [he, Value.toBC_dropDeadHidden]
       exact hty
+  | .variants _ _ _ vs _, h => by
+      simp only [Value.dropDeadHidden, Value.FFAR] at h ⊢
+      exact Values.FFAR.dropDeadHidden_m487A vs h
   | .bot none _, _ => by simp only [Value.dropDeadHidden, Value.FFAR]
   | .bot (some w) _, h => by
       simp only [Value.dropDeadHidden, Value.FFAR] at h ⊢

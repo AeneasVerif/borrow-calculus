@@ -200,6 +200,13 @@ private theorem mapOptLifetimes_noLayout_absorb (g₁ g₂ : Option Lifetime →
       rw [List.map_congr_left ihs]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [BC.Ty.mapOptLifetimesNoLayout, BC.Ty.mapOptLifetimes, ih₀, ih₁]
+  | variants T τs V _ ihV =>
+      rw [BC.Ty.mapOptLifetimesNoLayout_variants, BC.Ty.mapOptLifetimes_variants,
+        BC.Ty.mapOptLifetimes_variants, BC.Variants.map_optMap_map]
+      congr 1
+      apply BC.Variants.map_optMap_congr
+      intro υs hυs
+      exact List.map_congr_left (ihV υs hυs)
 
 /-- `replace_dead(Γ, γ, ·)` absorbs EndValue-FnPtr's `{β ↦ ∅ | Γ ⊢ dead(β)}`: both map the
     dead lifetimes of `Γ`, and `replace_dead` also maps `∅`, to `γ`. -/
@@ -264,6 +271,11 @@ private theorem BC.Ty.fullLifetimes_substSymbolicIds (σ : SymbolicId → Symbol
   | symbolic s l => simp only [BC.Ty.substSymbolicIds, BC.Ty.fullLifetimes]
   | ifThenElse s a b iha ihb =>
       simp only [BC.Ty.substSymbolicIds, BC.Ty.fullLifetimes, iha, ihb]
+  | variants T τs V _ ihV =>
+      rw [BC.Ty.substSymbolicIds_variants, BC.Ty.fullLifetimes_variants,
+        BC.Ty.fullLifetimes_variants, BC.Variants.unionMap_map_optMap]
+      congr 1
+      exact BC.Variants.unionMap_congr (fun υs hυs => hlist υs (ihV υs hυs))
 
 private theorem BC.Ty.substSymbolicIds_eq_fnPtr {ν : SymbolicId → SymbolicId} {X : BC.Ty}
     {n : Nat} {C : List BC.LftVarConstraint} {τs : List BC.Ty} {τ : BC.Ty}
@@ -272,7 +284,7 @@ private theorem BC.Ty.substSymbolicIds_eq_fnPtr {ν : SymbolicId → SymbolicId}
   cases X with
   | fnPtr n' C' τs' τ' => exact ⟨n', C', τs', τ', rfl⟩
   | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan
-  | box | adt | cons | bot | symbolic | ifThenElse =>
+  | box | adt | cons | bot | symbolic | ifThenElse | variants =>
       simp [BC.Ty.substSymbolicIds] at h
 
 /-- The LLBCα values whose BC view is a function-pointer type: function pointers
@@ -306,7 +318,8 @@ private theorem Value.toBC_eq_fnPtr :
   | .activatedResLoan .., _, _, _, _, h | .cyclicResLoan true .., _, _, _, _, h | .box _, _, _, _, _, h
   | .adt _ _ true .., _, _, _, _, h | .adt _ _ false (some (_, _)) .., _, _, _, _, h
   | .adt _ _ false none .., _, _, _, _, h | .bot .., _, _, _, _, h
-  | .ifThenElse _ true .., _, _, _, _, h | .ifThenElse _ false .., _, _, _, _, h => by
+  | .ifThenElse _ true .., _, _, _, _, h | .ifThenElse _ false .., _, _, _, _, h
+  | .variants .., _, _, _, _, h => by
       simp [Value.toBC] at h
 
 /-- A copy is never a loan. -/
@@ -324,7 +337,8 @@ private theorem Copy.not_loan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow _ hv' => subst hv'; simp
   | tuple _ hv' => subst hv'; simp
   | adt _ hv' _ _ _ => subst hv'; simp
-  | shrLoan _ _ ih | virtualMutLoanSkip _ _ ih | fakeMutLoanSkip _ _ ih
+  | adtVariants _ hv' => subst hv'; simp
+  | shrLoan _ _ ih | variantsSkip _ _ ih | virtualMutLoanSkip _ _ ih | fakeMutLoanSkip _ _ ih
   | activatedResBorrowSkip _ _ ih | activatedResLoanSkip _ _ ih | botSkip _ _ ih
   | deadMutBorrowSkip _ _ ih | deadShrBorrowSkip _ _ ih
   | ifThenElseSkip _ _ ih => exact ih
@@ -381,7 +395,8 @@ theorem callPtr_operand_fnPtr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC.LftC
           | lit hv | var hv | tuple hv | adt hv | mutBorrow hv | deadMutBorrow hv
           | cyclicMutBorrow hv | pinnedMutBorrow hv | shrBorrow hv | deadShrBorrow hv | resBorrow hv
           | activatedResBorrow hv | cyclicResBorrow hv | activatedResLoan hv | box hv | bot hv
-          | fakeMutLoan hv | cyclicMutLoan hv | shrLoan hv | ifThenElse hv | fnPtr hv => cases hv
+          | fakeMutLoan hv | cyclicMutLoan hv | shrLoan hv | ifThenElse hv | fnPtr hv
+          | variants hv => cases hv
       | copy _ _ hc _ => exact hcopy hc
       | lit _ hv _ | literalValue _ hv _ | tuple _ hv | cons _ hv => cases hv
     · subst he
@@ -854,7 +869,15 @@ private theorem allValid_noLifetimeFor :
   refine BC.Ty.induct_open (motive := fun τ => ∀ {Γ : BC.LftCtx},
       τ.ValidLifetimes Γ → τ.ClosedIn [] → τ.NoLifetimeFor Γ) ?lit ?var ?mutBorrow
     ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr
-    ?symbolic ?ifThenElse
+    ?symbolic ?ifThenElse ?variants
+  case variants =>
+    intro T τs V _ ihV Γ hv hc
+    simp only [BC.Ty.ClosedIn] at hc
+    exact .variants rfl fun n υs hn k hk =>
+      ihV υs (BC.Variants.lookup_mem hn) _ (List.getElem_mem hk)
+        (BC.Ty.ValidLifetimes_variants.mp hv υs (BC.Variants.lookup_mem hn) _
+          (List.getElem_mem hk))
+        (BC.Variants.LC_iff.mp hc.2 υs (BC.Variants.lookup_mem hn) _ (List.getElem_mem hk))
   case lit => intro _ _ _ _; exact .lit rfl
   case var => intro _ _ _ _; exact .var rfl
   case bot => intro _ _ _ _ _; exact .bot rfl
@@ -1084,7 +1107,8 @@ theorem callPtr_return {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx}
   have hout : (Ω_e.withCurFrame bs).outFrames = Ω_e.outFrames :=
     congrArg (fun E : Env => Env.mk (E.elems.drop 1)) (Env.afterCurFrame_withCurFrame Ω_e bs)
   have hrw : Reorg D Δ Γ Ω_e Γ (Ω_e.withCurFrame bs) :=
-    Reorg.single (.subtype rfl hs hiw.core.wellFormedAndLive.allLive)
+    Reorg.single (.subtype rfl hs hiw.core.wellFormedAndLive.allLive
+      (Env.VariantsValid.of_hidden hiw.core.wellFormedAndLive.allLive hiw.hiddenWf.2.2.1))
   refine ⟨Ω_e.withCurFrame bs, hre.trans hrw, hiw,
     ⟨η, fun s hs => hη s (Finset.mem_union_right _ hs), ?_⟩, ?_,
     envSubtype_preserves_var_frozen hs hve, fun L hL hΦ hP3 => ?_,
@@ -1232,12 +1256,20 @@ private theorem Value.HardCovered.of_nodes {D : BC.DeclCtx} {Δ : TyVarCtx} {C :
                       cases hT'
                       exact he (List.cons_prefix_cons.mp hp).1.symm
 
-/-- A typed container blocking a child `toBC` does not convert is a content container: an
-    unfolded ADT value converts its fields. -/
-private theorem Value.IsTypedContainer.isContentContainer_of_blocked {y c : Value} {e : PathElem}
-    (h : y.IsTypedContainer) (hc : y.childAt e = some c) (hv : y.visibleChildAt e = none) :
+/-- A well-formed typed container blocking a child `toBC` does not convert is a content
+    container: an unfolded ADT value converts its fields, and well-formedness excludes a set of
+    variants whose actual constructor has no entry. -/
+private theorem Value.IsTypedContainer.isContentContainer_of_blocked {D : BC.DeclCtx}
+    {Δ : TyVarCtx} {Γ : BC.LftCtx} {y c : Value} {e : PathElem}
+    (h : y.IsTypedContainer) (hc : y.childAt e = some c) (hv : y.visibleChildAt e = none)
+    (hwfy : ∃ Α, y.WellFormed D Δ Γ Α true) :
     y.IsContentContainer := by
   cases y with
+  | variants T n τs vs V =>
+      obtain ⟨Α, hw⟩ := hwfy
+      have hn : n < V.length := hw.variants_lt_length_ksb
+      simp only [Value.IsTypedContainer] at h
+      omega
   | adt T n cons =>
       cases cons with
       | false => trivial
@@ -1282,7 +1314,7 @@ private theorem Value.Frozen.hardHeadLive_of {Γ₀ Γh : BC.LftCtx} {u : Value}
   | resBorrow => exact ⟨hl _ h.1, hl _ h.2.2.1⟩
   | cyclicResLoan => exact hl _ h.1
   | cyclicResBorrow => exact hl _ h.1
-  | lit | var | tuple | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | activatedResLoan | activatedResBorrow | box | adt | bot | fnPtr | ifThenElse => trivial
 
@@ -1588,7 +1620,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
           cases he_c with
           | callOutOfFuel hs hn ho => exact absurd hn (by omega)
           | callBodyStop hs hn hdecl hlenα hlenτ hwargs hm hminputs hσ hσlft hσty hstartC
-              hchainC htypesC hfreshC hΓ₁ hentry hΩe hbody hstop =>
+              hchainC htypesC hfreshC hΓ₁ hentry hΩe hbody hstop hVV =>
               injection hs with hp' hf' hα' hτ' hops'
               subst hp' hf' hα' hτ' hops'
               rename_i f_d n'' σ₀ Γ₁ mC Ω_c Ω_e ρc θ ΩsC υsC
@@ -1622,7 +1654,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                   hσlftP hρ
                   (fun j a τ h₁ h₂ => hσtyP j a _ h₁ (hρget j τ h₂))
                   (fun k hk op_k h => hchainC k hk op_k h) htypesC hwargsP
-                  (hcons f_d hdecl σ hσlft) hfreshP hΓ₁ hentry hΩe hbody hstop
+                  (hcons f_d hdecl σ hσlft) hfreshP hΓ₁ hentry hΩe hbody hstop hVV
               refine ⟨out, hrule, ?_, ?_, ?_⟩
               · cases out with
                 | outOfFuel => trivial
@@ -1638,7 +1670,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                 | state r Γ' Ω' => simp [Outcome.isAbort, Outcome.isOutOfFuel] at hstop
           | callBodyReturn hs hn hdecl hlenα hlenτ hwargs hm hminputs hσ hσlft hσty hstartC
               hchainC htypesC hfreshC hΓ₁ hentry hΩe hbody hle hplace hwiden hwriteO hover hmove
-              hforgetF hpop hdest hcompatD hforgetD hoverD hwriteD hΩ'' ho =>
+              hforgetF hpop hdest hcompatD hforgetD hoverD hwriteD hΩ'' ho hVV hVout =>
               injection hs with hp' hf' hα' hτ' hops'
               subst hp' hf' hα' hτ' hops'
               rename_i f_d n'' σ₀ Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out v_dest π_destR Ω'₅ Ωr mC Ω_c
@@ -1844,7 +1876,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                               rw [List.append_assoc, List.singleton_append] at hvis
                               obtain ⟨_, hc⟩ := Value.VisibleAlong.visibleChildAt_of_read hvis hrd
                               simp [Value.visibleChildAt] at hc
-                      | lit | var | tuple | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+                      | lit | var | tuple | variants | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
                       | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
                       | deadShrBorrow | activatedResLoan | activatedResBorrow | box | adt | bot
                       | fnPtr | ifThenElse => trivial
@@ -1966,7 +1998,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                               hlΓ _ hh'.2 (hne _ (by simp [Value.hardInitLfts]))⟩
                         | cyclicResLoan => exact hlΓ _ hh' (hne _ (by simp [Value.hardInitLfts]))
                         | cyclicResBorrow => exact hlΓ _ hh' (hne _ (by simp [Value.hardInitLfts]))
-                        | lit | var | tuple | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+                        | lit | var | tuple | variants | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
                         | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
                         | deadShrBorrow | activatedResLoan | activatedResBorrow | box | adt | bot
                         | fnPtr | ifThenElse => trivial
@@ -2011,7 +2043,8 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                       · exact absurd (Value.Frozen.hardHeadLive_of ((hvarsR _ hmemΩ hy).read hdR)
                           fun a ha => (Env.hctx_live_mem_iff _ _ a).2
                             (.inl (Γ.frozenLive (hf ha)))) hh
-                      · exact .inr (hres rfl hQv hy (Value.IsTypedContainer.isContentContainer_of_blocked htc hyd hyv)
+                      · exact .inr (hres rfl hQv hy (Value.IsTypedContainer.isContentContainer_of_blocked htc hyd hyv
+                            (hu'W.read hy))
                           hyd hdR hfree hh hh' hnf hfc)
                       · cases e with
                         | loan => simp [Value.forgetSourceAt] at hfe
@@ -2075,6 +2108,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                         exact hγΓ (Γ.frozenLive (hf
                           (((hvarsR _ hmemΩ hy).read hdR).hardInit_m391A hγh)))
                       · have hct := Value.IsTypedContainer.isContentContainer_of_blocked htc hyd hyv
+                          (hu'W.read hy)
                         obtain ⟨-, hC⟩ : (∀ ℓ α₀ α τ_p_0 τ_p w,
                               Read d R (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
                               α₀ ∈ ({γ} : Finset Lifetime) →
@@ -2367,7 +2401,7 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
                   (fun k hk op_k h => hchainC k hk op_k h) htypesC hwargsP
                   (hcons f_d hdecl σ hσlft) hfreshP hΓ₁ hentry hΩe hbody hle hplace hwiden
                   hwriteO hover hmove hforgetF hpop hdest hcompatD hforgetD hoverD hwriteD hΩ''
-                  hpost rfl
+                  hpost rfl hVV hVout
               have hmemOut : BC.Outcome.state .unit Γ (Ω_fin.toBCWithSymbolicIds η) ∈ Out := by
                 rw [hOut, himgfin]
                 exact Set.mem_singleton _
@@ -2444,11 +2478,13 @@ theorem callPtr_frozen_induction_step {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : 
               rw [← hframes₁]
               exact hframeR.trans (hframefin.toOn _)
           | abort hs | nop hs | «return» hs | «break» hs | «continue» hs | assign hs | free hs
-          | switchBranch hs | switchFallback hs | «match» hs | loopOutOfFuel hs | loopContinue hs
+          | switchBranch hs | switchFallback hs | «match» hs | matchVariants hs | loopOutOfFuel hs
+          | loopContinue hs
           | loopExit hs | callPtrOutOfFuel hs | callPtrBodyReturn hs | callPtrBodyStop hs
           | switchSymbolic hs | assignAbort hs => cases hs
   | assign he | abort he | nop he | «return» he | «break» he | «continue» he | free he
-  | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he | call he =>
+  | switch he | switchSymbolic he | matchCons he | matchAdt he | matchVariants he | loop he
+  | call he =>
       cases he
 
 /-- Proof-only (design v17.8 R8.2, G-9): **outer validity** at one point. Every binding outside

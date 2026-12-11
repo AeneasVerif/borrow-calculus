@@ -273,6 +273,20 @@ theorem Ty.substDecl_mapOpt {T_d T₁ : TypeDecl} (g : Option Lifetime → Optio
       simp only [Ty.fullLifetimes] at hb
       obtain ⟨hb₀, hb₁⟩ := hsub hb
       simp only [Ty.substDecl, Ty.mapOptLifetimes, ih₀ hn.1 hb₀ hα hτ, ih₁ hn.2 hb₁ hα hτ]
+  | variants U ts V iht ihV =>
+      intro hn S hb αs αs₁ τs τs₁ hα hτ
+      simp only [Ty.noEmptyLifetime] at hn
+      rw [Ty.substDecl_variants, Ty.mapOptLifetimes_variants, Ty.substDecl_variants, List.map_map,
+        Variants.map_optMap_map]
+      congr 1
+      · exact List.map_congr_left (fun t ht => by
+          simpa only [Function.comp_apply] using iht t ht (hn.1 t ht)
+            (fun x hx => hb (Ty.mem_fullLifetimes_variants.mpr
+              (Or.inl (Tys.mem_foldl_fullLifetimes ht hx)))) hα hτ)
+      · exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left (fun t ht => by
+          simpa only [Function.comp_apply] using ihV υs hυs t ht (hn.2 υs hυs t ht)
+            (fun x hx => hb (Ty.mem_fullLifetimes_variants.mpr
+              (Or.inr ⟨υs, hυs, t, ht, hx⟩))) hα hτ)
 
 end BorrowCheck.BC
 

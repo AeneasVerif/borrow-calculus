@@ -215,6 +215,31 @@ theorem Write.toBC_spinePathR {S₃ : BC.Ty → BC.Ty → BC.Ty → Prop}
                           (hRs.child (by simp [Value.childAt, hv])) hrc hin)
                   | _ => simp_all
               | _ => exact hP.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨w, hv, hPv⟩ := hP
+              cases hw with
+              | fieldVariants hvs hget hp ho hin =>
+                  cases hvs; cases hp; subst ho
+                  rw [hv] at hget; cases hget
+                  obtain ⟨c, hcc, hrc⟩ := Read.cons_iff.mp hr
+                  simp only [Value.childAt, hv, Option.some.injEq] at hcc; subst hcc
+                  have ih := Write.toBC_spinePathR P hPv (hok.child (by simp [Value.childAt, hv]))
+                    (hS.child (by simp [Value.childAt, hv]))
+                    (hRs.child (by simp [Value.childAt, hv])) hrc hin
+                  simp only [Value.toBC, List.map_set]
+                  /- round m639A: the present variant `n` is in the BC view when `n < V.length`;
+                     otherwise the view drops it and the write is invisible -/
+                  by_cases hn : n < V.length
+                  · have h := BC.Ty.SpinePath.variants (T := T) (τs := τs) (k := i)
+                      (BC.Variants.lookup_set_self (x := some (vs.map Value.toBC)) hn)
+                      (by simp [hv]) ih
+                    rwa [List.set_set] at h
+                  · rw [List.set_eq_of_length_le (by omega), List.set_eq_of_length_le (by omega)]
+                    exact .keep
+              | _ => simp_all
+          | _ => exact hP.elim
       | activatedResBorrow α τ_p β τ_f w =>
           cases e with
           | loan =>

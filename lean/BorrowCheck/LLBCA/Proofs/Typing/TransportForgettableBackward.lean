@@ -22,6 +22,7 @@ def Value.FoldsOk (D : BC.DeclCtx) (Δ : TyVarCtx) : LftCtx → BC.LftSet → Bo
   | _, _, _, .lit _ _ => True
   | _, _, _, .var _ _ => True
   | Γ, Α, inside, .tuple vs => Values.FoldsOk D Δ Γ Α inside vs
+  | Γ, Α, inside, .variants _ _ _ vs _ => Values.FoldsOk D Δ Γ Α inside vs
   | _, _, _, .mutLoan .. => True
   | Γ, Α, _, .mutBorrow _ _ β _ _ v => v.FoldsOk D Δ Γ (BC.LftSet.filterLe Γ β Α) true
   | _, _, _, .deadMutBorrow .. => True
@@ -86,6 +87,7 @@ theorem Value.FoldsOk.change_alpha_inside {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | _, _, _, .lit _ _, _ => trivial
   | _, _, _, .var _ _, _ => trivial
   | _, _, _, .tuple vs, h => Values.FoldsOk.change_alpha_inside (vs := vs) h
+  | _, _, _, .variants _ _ _ vs _, h => Values.FoldsOk.change_alpha_inside (vs := vs) h
   | _, _, _, .mutLoan .., _ => trivial
   | _, _, _, .mutBorrow _ _ _ _ _ v, h => Value.FoldsOk.change_alpha_inside (v := v) h
   | _, _, _, .deadMutBorrow .., _ => trivial
@@ -153,6 +155,7 @@ theorem Value.FoldsOk.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | _, _, _, _, .lit _ _, _, _, _ => trivial
   | _, _, _, _, .var _ _, _, _, _ => trivial
   | _, _, _, _, .tuple vs, h, hΑ, hl => Values.FoldsOk.change_alpha (vs := vs) h hΑ hl
+  | _, _, _, _, .variants _ _ _ vs _, h, hΑ, hl => Values.FoldsOk.change_alpha (vs := vs) h hΑ hl
   | _, _, _, _, .mutLoan .., _, _, _ => trivial
   | _, _, _, _, .mutBorrow _ _ _ _ _ v, h, _, _ => Value.FoldsOk.change_alpha_inside (v := v) h
   | _, _, _, _, .deadMutBorrow .., _, _, _ => trivial
@@ -224,6 +227,7 @@ theorem Forgettable.foldsOk {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α :
       subst hv; exact ih
   | resLoan hv _ _ _ ih => subst hv; exact fun _ => ih
   | tuple hv _ ih => subst hv; exact Values.FoldsOk.of_get ih
+  | variants hv _ _ ih => subst hv; exact Values.FoldsOk.of_get ih
   | adt hv _ _ _ _ _ _ hΓh hf ih =>
       subst hv hΓh
       exact ⟨Or.inr hf, Values.FoldsOk.of_get ih⟩
@@ -238,6 +242,7 @@ theorem Value.FoldsOk.of_anchorsDead {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | _, _, _, .lit _ _, _, _ => trivial
   | _, _, _, .var _ _, _, _ => trivial
   | _, _, _, .tuple vs, h, hl => Values.FoldsOk.of_anchorsDead (vs := vs) h hl
+  | _, _, _, .variants _ _ _ vs _, h, hl => Values.FoldsOk.of_anchorsDead (vs := vs) h hl
   | _, _, _, .mutLoan .., _, _ => trivial
   | _, _, _, .mutBorrow _ _ _ _ _ v, h, hl => Value.FoldsOk.of_anchorsDead (v := v) h hl
   | _, _, _, .deadMutBorrow .., _, _ => trivial
@@ -629,6 +634,34 @@ theorem transportForgettableBackwardFolds {D : BC.DeclCtx} {Δ : TyVarCtx}
               · -- the fields are forgettable in their own field context
                 exact .adt rfl hd hshape hlenτ.symm hm hlenvs
                   (fun _ => ⟨lfts, θ₀, rfl, (hlenα lfts θ₀ rfl).1.symm, hforget⟩) rfl hfields
+      | variants T idx τs vs V =>
+          obtain ⟨hnone, ⟨T_d, hd, hn, hV, -⟩, hvs⟩ := hwf
+          obtain ⟨-, ⟨T_d', hd', hτlen, hVlen, hlenF, -⟩, -⟩ :=
+            BC.Ty.WellFormedL.variants_iff.mp hV.toL
+          obtain rfl := hd.unique hd'
+          rw [List.length_set] at hVlen
+          have hne : ∀ m υs, BC.Variants.lookup V m = some υs → m ≠ idx := by
+            rintro m υs hm rfl
+            rw [hnone] at hm
+            cases hm
+          have hnV : idx < V.length := hVlen ▸ hn
+          simp only [Value.toBC, BC.ForgetHead] at hH
+          have hset := BC.Variants.lookup_set_self (x := some (vs.map Value.toBC)) hnV
+          refine .variants rfl (fun k hk => ?_) ?_
+          · apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hvs k hk)
+              (Values.AllValidLifetimes.get hval.1 k hk) rfl ?_
+              (fun η hη => hHL η (Values.mem_hidden_of_getElem hk hη))
+              (Values.FoldsOk.get hanc k hk) rfl
+            · have hlt := Values.getElem_sizeOf_lt vs k hk
+              simp only [Value.variants.sizeOf_spec] at hsize
+              omega
+            · exact hH _ (BC.Variants.lookup_mem hset) _
+                (List.mem_map_of_mem (List.getElem_mem hk))
+          · refine .variants rfl hd hτlen hVlen.symm (fun m υs hm => (hlenF m υs
+                (by rw [BC.Variants.lookup_set_ne (hne m υs hm)]; exact hm)).symm)
+              (fun m υs hm k hk => hH υs ?_ _ (List.getElem_mem hk))
+            have hmn : m ≠ idx := hne m υs hm
+            exact BC.Variants.lookup_mem (by rw [BC.Variants.lookup_set_ne hmn]; exact hm)
       | bot inner τ => exact .bot rfl
 
 /-- `transportForgettableBackwardFolds` for a value whose fold anchors are dead. -/

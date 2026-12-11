@@ -112,6 +112,10 @@ theorem Value.StructAtD.endExt_m404B {lt : Bool} {v : Value} {τ : BC.Ty} {P : P
       exact .tuple hw hτ (ih (fun N hN => hY N (Read.cons_iff.mpr ⟨_, hw, hN⟩)) hbot)
   | cons hw hυ _ ih =>
       exact .cons hw hυ (ih (fun N hN => hY N (Read.cons_iff.mpr ⟨_, hw, hN⟩)) hbot)
+  | variants hltV hnV hw hυ _ ih =>
+      exact .variants hltV hnV hw hυ (ih (fun N hN => hY N (Read.cons_iff.mpr ⟨_, hw, hN⟩)) hbot)
+  | vField hltV hw hυ _ ih =>
+      exact .vField hltV hw hυ (ih (fun N hN => hY N (Read.cons_iff.mpr ⟨_, hw, hN⟩)) hbot)
   | adt hT hw hτ _ ih =>
       exact .adt hT hw hτ (ih (fun N hN => hY N (Read.cons_iff.mpr ⟨_, hw, hN⟩)) hbot)
 
@@ -129,7 +133,10 @@ theorem Value.StructAtD.toResBorrow_m404B {v : Value} {P : PathElems} {X : BC.Ty
       subst ht
       exact ⟨_, .nil, fun _ h => .resBorrow h⟩
   | tyIte | botBelow | tyMutLoan | tyShrLoan | tyMutLoanE | tyShrLoanE | tyResLoan
-  | resLoanCur | ite | box | resBorrow | tuple | cons | adt => cases ht
+  | resLoanCur | ite | box | resBorrow | tuple | cons | adt | variants => cases ht
+  | vField _ _ hυ _ _ =>
+      subst ht
+      cases hυ
   | vIte _ ih =>
       obtain ⟨X', h', hp⟩ := ih ht
       exact ⟨X', .vIte h', hp⟩
@@ -154,7 +161,10 @@ theorem Value.StructAtD.toResLoan_m404B {v : Value} {P : PathElems} {X : BC.Ty}
       subst ht
       exact ⟨_, .nil, fun _ h => .resLoan h⟩
   | tyIte | botBelow | tyShrLoan | tyShrLoanE | tyResLoan | resLoanCur | ite | box | mutBorrow
-  | resBorrow | tuple | cons | adt => cases ht
+  | resBorrow | tuple | cons | adt | variants => cases ht
+  | vField _ _ hυ _ _ =>
+      subst ht
+      cases hυ
   | tyMutLoan hlt h' _ =>
       cases ht
       exact ⟨_, .tyResLoan hlt hn h', fun _ h => h⟩
@@ -183,7 +193,7 @@ theorem Value.StructAtD.toResLoan_m404B {v : Value} {P : PathElems} {X : BC.Ty}
             | false => exact hP.elim
         | activatedResLoan | activatedResBorrow => exact absurd hP.1 Bool.false_ne_true
         | virtualMutLoan | cyclicResLoan => exact hP.elim
-        | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
+        | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
         | cyclicMutBorrow | pinnedMutBorrow | shrBorrow | deadShrBorrow
         | resBorrow | cyclicResBorrow | box | adt | bot | fnPtr | ifThenElse =>
             simp [Value.childAt] at hc
@@ -726,7 +736,7 @@ theorem tuple {vs : List Value} {i : Nat} {c : Value} {P : PathElems} (hc : vs[i
       | _ => simp_all [Value.toBC]
 
 /-- A field of a constructed ADT value. -/
-theorem cons {T : String} {nc : Nat} {hdr : Option AdtHeader} {τs : List BC.Ty}
+theorem cons (hD : D.WellFormed) {T : String} {nc : Nat} {hdr : Option AdtHeader} {τs : List BC.Ty}
     {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {i : Nat} {c : Value}
     {P : PathElems} (hc : vs[i]? = some c)
     (ihc : ∀ A t, c.toBC.WellFormed D Δ → BC.SubtypeTF D Δ Γ A c.toBC t →
@@ -741,7 +751,7 @@ theorem cons {T : String} {nc : Nat} {hdr : Option AdtHeader} {τs : List BC.Ty}
       have ih : ∀ A' t', sizeOf t' < sizeOf t →
           BC.SubtypeTF D Δ Γ A' (Value.adt T nc true hdr τs vs ηs ζ φ).toBC t' →
           WDRes_m404B D Δ Γ (.adt T nc true hdr τs vs ηs ζ φ) (.field i :: P) A' t' :=
-        fun A' t' h' hs => cons hc ihc hPs n A' t' (by omega) hwf hs
+        fun A' t' h' hs => cons hD hc ihc hPs n A' t' (by omega) hwf hs
       have hi : i < vs.length := (List.getElem?_eq_some_iff.mp hc).1
       have hci : vs[i] = c := (List.getElem?_eq_some_iff.mp hc).2
       have hwf' := BC.Ty.WellFormed.cons_iff.mp (by simpa only [Value.toBC] using hwf)
@@ -794,6 +804,195 @@ theorem cons {T : String} {nc : Nat} {hdr : Option AdtHeader} {τs : List BC.Ty}
           simp only [Value.setChildTuD, Value.toBC]
           exact .consAdt hlen' rfl rfl hT hlα hlenτ hcomp hwfτ hn' hex hft (by simpa using hlenυ)
             (fun j hj => (listSet_m329A (fun j hj => ⟨hlenυ ▸ hj, hall j hj⟩) hi' hc' j hj).2)
+      | @consVariants _ _ _ _ T' n' τs₀ τs' υs₀ υs' V' h0 h1 hcore hlk hlenυ hall =>
+          simp only [Value.toBC, BC.Ty.cons.injEq] at h0
+          obtain ⟨rfl, rfl, rfl, rfl⟩ := h0
+          subst h1
+          simp only [Value.toBC] at hcore
+          have hi' : i < υs'.length := by simpa [← hlenυ] using hi
+          have hsub := hall i (by simpa using hi)
+          rw [List.getElem_map, hci] at hsub
+          refine (ihc A _ hw hsub).child hcc (fun c' hc' => ?_)
+            (.inl fun _ _ hX => .variants rfl hlk hc (List.getElem?_eq_getElem hi') hX)
+          simp only [Value.setChildTuD, Value.toBC]
+          have hlen' : ((vs.set i c').map Value.toBC).length = υs'.length := by simpa using hlenυ
+          have hf := listSet_m329A (fun j hj => ⟨hlenυ ▸ hj, hall j hj⟩) hi' hc'
+          exact .consVariants rfl rfl
+            (hcore.cons_variants_fields hD (by simpa only [Value.toBC] using hwf) hlk hlen'
+              fun k hk _ => (hf k hk).2.toSubtype)
+            hlk hlen' fun k hk => (hf k hk).2
+      | mutLoanRight h0 h1 hm => exact WDRes_m404B.mutLoanRight hPs ih h0 h1 hm
+      | shrLoanRight h0 h1 hm => exact WDRes_m404B.shrLoanRight hPs ih h0 h1 hm
+      | resLoanRight h1 hd hc1 hc2 hm hw1 hw2 =>
+          exact WDRes_m404B.resLoanRight hPs ih h1 hd hc1 hc2 hm hw1 hw2
+      | resBorrowRight h1 hm hw => exact WDRes_m404B.resBorrowRight hPs ih h1 hm hw
+      | mutLoanRightForget h0 h1 hk hf => exact WDRes_m404B.rightForget hPs ih hs h0 h1 hk hf
+      | bot h0 h1 hf hcb hwb => exact WDRes_m404B.bot hs h0 h1 hf hcb hwb
+      | mutBorrowDeadRight h1 hd hf hpc hcm =>
+          exact WDRes_m404B.mutBorrowDeadRight hs h1 hd hf hpc hcm
+      | shrBorrowDeadRight h1 hd hf hcm => exact WDRes_m404B.shrBorrowDeadRight hs h1 hd hf hcm
+      | _ => simp_all [Value.toBC]
+
+/-- A field of the present variant of a set of variants (merge m638; as
+    `ArlDesc_m329A.variants`, the image entering the field by `Value.StructAtD.vField`). -/
+theorem variants (hD : D.WellFormed) {T : String} {nv : Nat} {τs : List BC.Ty}
+    {vs : List Value} {V : List (Option (List BC.Ty))} {i : Nat} {c : Value} {P : PathElems}
+    (hc : vs[i]? = some c) (hnV : nv < V.length)
+    (ihc : ∀ A t, c.toBC.WellFormed D Δ → BC.SubtypeTF D Δ Γ A c.toBC t →
+      WDRes_m404B D Δ Γ c P A t)
+    (hPs : (Value.variants T nv τs vs V).LoanSpineAlong false (.field i :: P)) :
+    ∀ (n : Nat) (A : BC.LftSet) (t : BC.Ty), sizeOf t < n →
+      (Value.variants T nv τs vs V).toBC.WellFormed D Δ →
+      BC.SubtypeTF D Δ Γ A (Value.variants T nv τs vs V).toBC t →
+      WDRes_m404B D Δ Γ (.variants T nv τs vs V) (.field i :: P) A t
+  | 0, _, _, hn, _, _ => absurd hn (Nat.not_lt_zero _)
+  | n + 1, A, t, hn, hwf, h => by
+      have ih : ∀ A' t', sizeOf t' < sizeOf t →
+          BC.SubtypeTF D Δ Γ A' (Value.variants T nv τs vs V).toBC t' →
+          WDRes_m404B D Δ Γ (.variants T nv τs vs V) (.field i :: P) A' t' :=
+        fun A' t' h' hs => variants hD hc hnV ihc hPs n A' t' (by omega) hwf hs
+      have hi : i < vs.length := (List.getElem?_eq_some_iff.mp hc).1
+      have hci : vs[i] = c := (List.getElem?_eq_some_iff.mp hc).2
+      have hwf' : (BC.Ty.variants T τs (V.set nv (some (vs.map Value.toBC)))).WellFormed D Δ := by
+        simpa only [Value.toBC] using hwf
+      have hW0 : BC.Variants.lookup (V.set nv (some (vs.map Value.toBC))) nv =
+          some (vs.map Value.toBC) := BC.Variants.lookup_set_self hnV
+      have hW1 : ∀ c' : Value, BC.Variants.lookup (V.set nv (some ((vs.set i c').map Value.toBC)))
+          nv = some ((vs.set i c').map Value.toBC) := fun _ => BC.Variants.lookup_set_self hnV
+      have hw : c.toBC.WellFormed D Δ := by
+        have := (BC.Ty.WellFormed.variants_inv hwf').2 nv _ hW0 i (by simpa using hi)
+        simpa [hci] using this
+      have hcc : (Value.variants T nv τs vs V).childAt (.field i) = some c := hc
+      have hs := h
+      cases h with
+      | refl he =>
+          subst he
+          have hci' : (vs.map Value.toBC)[i]? = some c.toBC := by simp [hc]
+          refine (ihc A _ hw (.refl rfl)).child hcc (fun c' hc' => ?_)
+            (.inl fun _ _ hX => by
+              simp only [Value.toBC]
+              exact .vField rfl hc (.variants hW0 hci') hX)
+          simp only [Value.setChildTuD, Value.toBC]
+          exact ArlDesc_m329A.tfVariantsSet_m637A hD hnV hwf' .refl (fun _ hm => hm)
+            (fun m μs μs'' ⟨h1, h2⟩ => by rw [h1] at h2; cases h2; rfl)
+            (fun m μs μs'' ⟨h1, h2⟩ k _ _ => by rw [h1] at h2; cases h2; exact .refl rfl)
+            hW0 (by simp)
+            (listSet_m329A (τs' := vs.map Value.toBC) (fun j hj => ⟨hj, .refl rfl⟩)
+              (by simpa using hi) (by simpa [hci] using hc'))
+      | @variants _ _ _ _ T' τs₀ τs' V₀ V' h0 h1 hcore hnone hlen hall =>
+          simp only [Value.toBC, BC.Ty.variants.injEq] at h0
+          obtain ⟨rfl, rfl, rfl⟩ := h0
+          subst h1
+          simp only [Value.toBC] at hcore
+          obtain ⟨μs', hμ'⟩ := Option.ne_none_iff_exists'.mp
+            (hnone nv (by rw [hW0]; exact Option.some_ne_none _))
+          have hlenμ := hlen nv _ _ ⟨hW0, hμ'⟩
+          have hi' : i < μs'.length := by simpa [← hlenμ] using hi
+          have hsub := hall nv _ _ ⟨hW0, hμ'⟩ i (by simpa using hi) hi'
+          rw [List.getElem_map, hci] at hsub
+          refine (ihc A _ hw hsub).child hcc (fun c' hc' => ?_)
+            (.inl fun _ _ hX => .vField rfl hc (.variants hμ' (List.getElem?_eq_getElem hi')) hX)
+          simp only [Value.setChildTuD, Value.toBC]
+          exact ArlDesc_m329A.tfVariantsSet_m637A hD hnV hwf' hcore hnone hlen hall hμ'
+            (by simpa using hlenμ)
+            (listSet_m329A (fun j hj => ⟨hlenμ ▸ hj, hall nv _ _ ⟨hW0, hμ'⟩ j hj _⟩) hi' hc')
+      | @variantsAdt _ _ _ _ T' T_d αs' τs₀ τs' V₀ h0 h1 hcore hd hex hlen hall =>
+          simp only [Value.toBC, BC.Ty.variants.injEq] at h0
+          obtain ⟨rfl, rfl, rfl⟩ := h0
+          subst h1
+          simp only [Value.toBC] at hcore
+          have hlenμ := hlen nv _ hW0
+          have hi' : i < (T_d.fieldTypes nv αs' τs').length := by simpa [← hlenμ] using hi
+          have hsub := hall nv _ hW0 i (by simpa using hi) hi'
+          rw [List.getElem_map, hci] at hsub
+          refine (ihc A _ hw hsub).child hcc (fun c' hc' => ?_)
+            (.inl fun _ _ hX => .vField rfl hc (.adt hd (List.getElem?_eq_getElem hi')) hX)
+          simp only [Value.setChildTuD, Value.toBC]
+          have hf := listSet_m329A (fun j hj => ⟨hlenμ ▸ hj, hall nv _ hW0 j hj _⟩) hi' hc'
+          have hex' : ∀ m υs, BC.Variants.lookup (V.set nv (some ((vs.set i c').map Value.toBC))) m
+              = some υs → T_d.ctorExists m = [] := fun m υs h1 => by
+            rcases lookupSet_m637A (us₀ := vs.map Value.toBC) hnV h1 with ⟨rfl, -⟩ | ⟨-, h1'⟩
+            · exact hex _ _ hW0
+            · exact hex m υs h1'
+          have hlen' : ∀ m υs, BC.Variants.lookup (V.set nv (some ((vs.set i c').map Value.toBC)))
+              m = some υs → υs.length = (T_d.fieldTypes m αs' τs').length := fun m υs h1 => by
+            rcases lookupSet_m637A (us₀ := vs.map Value.toBC) hnV h1 with ⟨rfl, rfl⟩ | ⟨-, h1'⟩
+            · simpa using hlenμ
+            · exact hlen m υs h1'
+          have hall' : ∀ m υs, BC.Variants.lookup
+              (V.set nv (some ((vs.set i c').map Value.toBC))) m = some υs →
+              ∀ k (hk : k < υs.length) (hk' : k < (T_d.fieldTypes m αs' τs').length),
+                BC.SubtypeTF D Δ Γ A υs[k] (T_d.fieldTypes m αs' τs')[k] :=
+            fun m υs h1 k hk hk' => by
+              rcases lookupSet_m637A (us₀ := vs.map Value.toBC) hnV h1 with ⟨rfl, rfl⟩ | ⟨-, h1'⟩
+              · exact (hf k hk).2
+              · exact hall m υs h1' k hk hk'
+          exact .variantsAdt rfl rfl (coreVariantsAdt_m637A hD hcore hwf' (by simp) hd hex' hlen'
+            fun m υs hm k hk hk' => (hall' m υs hm k hk hk').toSubtype) hd hex' hlen' hall'
+      | @variantsStruct _ _ _ _ T' T_d τs₀ τs' υs' V₀ h0 h1 hcore hd hone hex0 hlen hall =>
+          simp only [Value.toBC, BC.Ty.variants.injEq] at h0
+          obtain ⟨rfl, rfl, rfl⟩ := h0
+          subst h1
+          simp only [Value.toBC] at hcore
+          obtain ⟨-, ⟨T_d₀, hd₀, -, hVlen₀, -, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hwf'.toL
+          obtain rfl := hd.unique hd₀
+          have hV1 : V.length = 1 := by
+            simp only [List.length_set] at hVlen₀
+            omega
+          have hnv0 : nv = 0 := by omega
+          subst hnv0
+          have hlenμ := hlen _ hW0
+          have hi' : i < υs'.length := by simpa [← hlenμ] using hi
+          have hsub := hall _ hW0 i (by simpa using hi) hi'
+          rw [List.getElem_map, hci] at hsub
+          refine (ihc A _ hw hsub).child hcc (fun c' hc' => ?_)
+            (.inl fun _ _ hX => .vField rfl hc (.cons (List.getElem?_eq_getElem hi')) hX)
+          simp only [Value.setChildTuD, Value.toBC]
+          have hf := listSet_m329A (fun j hj => ⟨hlenμ ▸ hj, hall _ hW0 j hj _⟩) hi' hc'
+          have hlen₁ : ((vs.set i c').map Value.toBC).length = υs'.length := by simpa using hlenμ
+          have hnone' : ∀ m, m ≠ 0 →
+              BC.Variants.lookup (V.set 0 (some ((vs.set i c').map Value.toBC))) m = none :=
+            fun m hm => by
+              have hle : (V.set 0 (some ((vs.set i c').map Value.toBC))).length ≤ m := by
+                simp only [List.length_set]
+                omega
+              unfold BC.Variants.lookup
+              rw [List.getElem?_eq_none hle]
+              rfl
+          exact .variantsStruct rfl rfl
+            (coreVariantsCons_m637A hD hcore hwf' (by simp) (hW1 c') hnone' hlen₁
+              fun k hk => (hf k hk).2.toSubtype)
+            hd hone hex0 (fun ws hws => by rw [hW1 c'] at hws; cases hws; exact hlen₁)
+            (fun ws hws k hk _ => by rw [hW1 c'] at hws; cases hws; exact (hf k hk).2)
+      | @variantsCons _ _ _ _ T' n' τs₀ τs' υs' V₀ h0 h1 hcore hnone hlen hall =>
+          simp only [Value.toBC, BC.Ty.variants.injEq] at h0
+          obtain ⟨rfl, rfl, rfl⟩ := h0
+          subst h1
+          simp only [Value.toBC] at hcore
+          have hn' : nv = n' := by
+            by_contra hne
+            rw [hnone nv hne] at hW0
+            cases hW0
+          subst hn'
+          have hlenμ := hlen _ hW0
+          have hi' : i < υs'.length := by simpa [← hlenμ] using hi
+          have hsub := hall _ hW0 i (by simpa using hi) hi'
+          rw [List.getElem_map, hci] at hsub
+          refine (ihc A _ hw hsub).child hcc (fun c' hc' => ?_)
+            (.inl fun _ _ hX => .vField rfl hc (.cons (List.getElem?_eq_getElem hi')) hX)
+          simp only [Value.setChildTuD, Value.toBC]
+          have hf := listSet_m329A (fun j hj => ⟨hlenμ ▸ hj, hall _ hW0 j hj _⟩) hi' hc'
+          have hlen₁ : ((vs.set i c').map Value.toBC).length = υs'.length := by simpa using hlenμ
+          have hnone' : ∀ m, m ≠ nv →
+              BC.Variants.lookup (V.set nv (some ((vs.set i c').map Value.toBC))) m = none :=
+            fun m hm => (BC.Variants.lookup_set_ne hm).trans
+              ((BC.Variants.lookup_set_ne (x := some (vs.map Value.toBC)) hm).symm.trans
+                (hnone m hm))
+          exact .variantsCons rfl rfl
+            (coreVariantsCons_m637A hD hcore hwf' (by simp) (hW1 c') hnone' hlen₁
+              fun k hk => (hf k hk).2.toSubtype)
+            hnone' (fun ws hws => by rw [hW1 c'] at hws; cases hws; exact hlen₁)
+            (fun ws hws k hk _ => by rw [hW1 c'] at hws; cases hws; exact (hf k hk).2)
       | mutLoanRight h0 h1 hm => exact WDRes_m404B.mutLoanRight hPs ih h0 h1 hm
       | shrLoanRight h0 h1 hm => exact WDRes_m404B.shrLoanRight hPs ih h0 h1 hm
       | resLoanRight h1 hd hc1 hc2 hm hw1 hw2 =>
@@ -892,6 +1091,11 @@ end WDRes_m404B
 
 /-! ### The descent -/
 
+/-- Merge m638: the guard of a child. -/
+theorem Value.VariantsGuarded_m637.child_m638 {v c : Value} {e : PathElem}
+    (hg : v.VariantsGuarded_m637) (hc : v.childAt e = some c) : c.VariantsGuarded_m637 :=
+  hg.read_m638 (P := [e]) (Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩)
+
 /-- **B-ST: the descent of a typing along a loan-spine path, with its `StructAtD` image**
     (round m404B): the node at the end of the path is reached, or the descent stops strictly
     above it at a forgetting rule or at Subtype-MutableLoan-RightForget at a live lifetime; in
@@ -899,28 +1103,28 @@ end WDRes_m404B
     `WDImg_m404B`) unless a node holding a live reservation was crossed by a non-congruence
     rule. -/
 theorem wdesc_m404B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (hD : D.WellFormed) :
-    ∀ (P : PathElems) (v : Value), v.LoanSpineAlong false P →
+    ∀ (P : PathElems) (v : Value), v.LoanSpineAlong false P → v.VariantsGuarded_m637 →
       ∀ (A : BC.LftSet) (t : BC.Ty), v.toBC.WellFormed D Δ → BC.SubtypeTF D Δ Γ A v.toBC t →
         WDRes_m404B D Δ Γ v P A t
-  | [], v, _, A, t, _, h => WDRes_m404B.reach h
-  | e :: P, v, hP, A, t, hwf, h => by
+  | [], v, _, _, A, t, _, h => WDRes_m404B.reach h
+  | e :: P, v, hP, hg, A, t, hwf, h => by
       cases v with
       | box w =>
           cases e with
           | deref =>
-              exact WDRes_m404B.box (fun A t hw hs => wdesc_m404B hD P _ hP A t hw hs) hP _ A t
+              exact WDRes_m404B.box (fun A t hw hs => wdesc_m404B hD P _ hP (hg.child_m638 (e := .deref) rfl) A t hw hs) hP _ A t
                 (Nat.lt_succ_self _) hwf h
           | _ => exact hP.elim
       | mutBorrow ℓ' a₀ a τp0 τp w =>
           cases e with
           | deref =>
-              exact WDRes_m404B.mutBorrow (fun A t hw hs => wdesc_m404B hD P _ hP A t hw hs) hP
+              exact WDRes_m404B.mutBorrow (fun A t hw hs => wdesc_m404B hD P _ hP (hg.child_m638 (e := .deref) rfl) A t hw hs) hP
                 _ A t (Nat.lt_succ_self _) hwf h
           | _ => exact hP.elim
       | fakeMutLoan a w =>
           cases e with
           | loan =>
-              exact WDRes_m404B.fakeMutLoan (fun A t hw hs => wdesc_m404B hD P _ hP A t hw hs) hP
+              exact WDRes_m404B.fakeMutLoan (fun A t hw hs => wdesc_m404B hD P _ hP (hg.child_m638 (e := .loan) rfl) A t hw hs) hP
                 _ A t (Nat.lt_succ_self _) hwf h
           | _ => exact hP.elim
       | shrLoan vis' ℓ' a w =>
@@ -929,11 +1133,11 @@ theorem wdesc_m404B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (hD : D
               cases vis' with
               | true =>
                   exact WDRes_m404B.shrLoanVis
-                    (fun A t hw hs => wdesc_m404B hD P _ hP A t hw hs) hP _ A t
+                    (fun A t hw hs => wdesc_m404B hD P _ hP (hg.child_m638 (e := .loan) rfl) A t hw hs) hP _ A t
                     (Nat.lt_succ_self _) hwf h
               | false =>
                   exact WDRes_m404B.shrLoanHid
-                    (fun A t hw hs => wdesc_m404B hD P _ hP A t hw hs) A t hwf h
+                    (fun A t hw hs => wdesc_m404B hD P _ hP (hg.child_m638 (e := .loan) rfl) A t hw hs) A t hwf h
           | _ => exact hP.elim
       | resLoan res ℓ' a₀ a τp w vis' b₀ b τf τs =>
           cases res with
@@ -941,7 +1145,7 @@ theorem wdesc_m404B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (hD : D
               cases e with
               | loan =>
                   exact WDRes_m404B.resLoanIn hD
-                    (fun A t hw hs => wdesc_m404B hD P _ hP A t hw hs) hP _ A t
+                    (fun A t hw hs => wdesc_m404B hD P _ hP (hg.child_m638 (e := .loan) rfl) A t hw hs) hP _ A t
                     (Nat.lt_succ_self _) hwf h
               | _ => exact hP.elim
           | false =>
@@ -950,14 +1154,15 @@ theorem wdesc_m404B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (hD : D
       | ifThenElse s b' w τi τ =>
           cases e with
           | ifThenElse =>
-              exact WDRes_m404B.ite (fun A t hw hs => wdesc_m404B hD P _ hP A t hw hs) hP _ A t
+              exact WDRes_m404B.ite (fun A t hw hs => wdesc_m404B hD P _ hP (hg.child_m638 (e := .ifThenElse) rfl) A t hw hs) hP _ A t
                 (Nat.lt_succ_self _) hwf h
           | _ => exact hP.elim
       | tuple vs =>
           cases e with
           | field i =>
               obtain ⟨w, hw, hP'⟩ := id hP
-              exact WDRes_m404B.tuple hw (fun A t hw' hs => wdesc_m404B hD P _ hP' A t hw' hs) hP
+              exact WDRes_m404B.tuple hw
+                (fun A t hw' hs => wdesc_m404B hD P _ hP' (hg.child_m638 (e := .field i) hw) A t hw' hs) hP
                 _ A t (Nat.lt_succ_self _) hwf h
           | _ => exact hP.elim
       | adt T n cn hdr τs vs ηs ζ φ =>
@@ -966,13 +1171,21 @@ theorem wdesc_m404B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (hD : D
               cases e with
               | field i =>
                   obtain ⟨w, hw, hP'⟩ := id hP
-                  exact WDRes_m404B.cons hw
-                    (fun A t hw' hs => wdesc_m404B hD P _ hP' A t hw' hs) hP _ A t
+                  exact WDRes_m404B.cons hD hw
+                    (fun A t hw' hs => wdesc_m404B hD P _ hP' (hg.child_m638 (e := .field i) hw) A t hw' hs) hP _ A t
                     (Nat.lt_succ_self _) hwf h
               | _ => exact hP.elim
           | false =>
               cases e with
               | _ => exact hP.elim
+      | variants T nv τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨w, hw, hP'⟩ := id hP
+              exact WDRes_m404B.variants hD hw (hg [] T nv τs vs V (.base rfl rfl))
+                (fun A t hw' hs => wdesc_m404B hD P _ hP' (hg.child_m638 (e := .field i) hw) A t hw' hs) hP _ A t
+                (Nat.lt_succ_self _) hwf h
+          | _ => exact hP.elim
       | activatedResBorrow | activatedResLoan =>
           cases e with
           | loan => exact absurd hP.1 Bool.false_ne_true

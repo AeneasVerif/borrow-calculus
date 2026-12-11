@@ -148,7 +148,8 @@ theorem Value.StructAtD.resBorrow_of_mutBorrow {α β : Option BC.LftVar} {τ_f 
   induction h with
   | nil => intro hτ; subst hτ; exact .inr ⟨rfl, .nil⟩
   | tyIte | botBelow | tyMutLoan | tyShrLoan | tyMutLoanE | tyShrLoanE | tyResLoan | resLoanCur
-  | ite | box | resBorrow | tuple | cons | adt => intro hτ; cases hτ
+  | ite | box | resBorrow | tuple | cons | adt | variants => intro hτ; cases hτ
+  | vField _ _ hty => intro hτ; subst hτ; cases hty
   | vLoan hc hsp hres _ ih =>
       intro hτ
       rcases ih hτ with h' | ⟨hu, h'⟩

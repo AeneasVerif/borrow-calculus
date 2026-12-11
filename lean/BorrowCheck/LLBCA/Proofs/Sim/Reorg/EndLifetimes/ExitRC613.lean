@@ -283,8 +283,9 @@ variable {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {x : String} {roo
 /-- **An RC write is a `Reorg-Subtype`** keeping the structural invariants and the BC view (round
     m613B; the binding's subtyping lifted from the container's by
     `Subtype.congr_of_toBC_eq_at_m109C`, as `Env.ExitHideNormStep_m599B.reorg`). -/
-theorem reorg (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
-    (hcc : Ω.ClosedCycles) (h : Env.ExitRCWrite_m613B D Δ Γ Ω i x root out Q e K K' c c') :
+theorem reorg (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
+    (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
+    (h : Env.ExitRCWrite_m613B D Δ Γ Ω i x root out Q e K K' c c') :
     Reorg D Δ Γ Ω Γ (Ω.update i out) ∧ Env.WellFormedAndLive D Δ Γ (Ω.update i out) ∧
       (Ω.update i out).BorrowDepAcyclic ∧ (Ω.update i out).ClosedCycles ∧
       (Ω.update i out).toBC = Ω.toBC ∧
@@ -314,8 +315,10 @@ theorem reorg (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyc
   have hb := RetargetedBindings.updateNamed hwf h.get rfl hs halOut hwfOut hmbOut hsbOut
     (hwAll.acKept hrAll hW.bot_not_mem h.ack)
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw h.get hb.hidden_eq
+    (h.writeK.toBC_congr h.readK h.toBC)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive hvv),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs, Env.toBC_update_of_toBC hl (h.writeK.toBC_congr h.readK h.toBC),
     hb, hb.hidden_eq, hb.anchors_eq⟩
@@ -390,7 +393,7 @@ theorem facts (hinv : Env.SimInvariantPending D Δ Γ Ω) (hpre : Env.EndPinPrem
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hhw : Env.HiddenWf Γ Ω := hinv.hiddenWf
-  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
+  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hhw hinv.borrowDepAcyclic hinv.closedCycles
   have hl := h.lookup
   have hto' : out.toBC = root.toBC := h.writeK.toBC_congr h.readK h.toBC
   have hres : root.ResKept out := Write.resKept_of_kept h.writeAll h.readAll h.res

@@ -281,6 +281,8 @@ theorem Value.virtualMutLoan_not_cross_ws {α₀ α : Lifetime} {v : Value} {τ_
   | mutBorrow => cases hx
   | tuple => cases hx
   | cons => cases hx
+  | variants  => cases hx
+  | vField => cases hx
   | adt => cases hx
 
 /-- **P3D across the insertion of a VML whose initial lifetime is tracked out at every depth, or

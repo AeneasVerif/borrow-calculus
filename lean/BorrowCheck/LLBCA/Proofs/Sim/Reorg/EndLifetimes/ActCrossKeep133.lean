@@ -38,7 +38,8 @@ inductive LftCtx.KillDescCkr (Γ₀ : LftCtx) : LftCtx → Prop
 /-- Proof-only (round m15): **a covariant position of a type** — the structural steps
     (`Ty.StructAt`), and the steps of the right rules and of Subtype-Cons-Adt (the inner type of a
     loan, the mutable loan / borrow behind a reserved type, an instantiated field type of an
-    existential-free constructor of a folded ADT). The flag is `true` iff every step is
+    existential-free constructor of a folded ADT; round m638B: a field of a present variant of a
+    set of variants). The flag is `true` iff every step is
     structural. Round m26: the mutable-borrow steps carry a side condition `Pm` on their region
     (`Ty.GAtCkr` is `Pm = True`; the keep's own path records that its target borrows are not dead,
     `Ty.GAtLiveCkr`). -/
@@ -65,6 +66,12 @@ inductive Ty.GAtQCkr (D : DeclCtx) (Pm : Option LftVar → Prop) : Bool → Ty �
       {τs : List Ty} {k : Nat} {φ n : Ty} :
       D.HasTypeDecl T T_d → (T_d.fieldTypes m (αs.map LftVar.toFree?) τs)[k]? = some φ →
       Ty.GAtQCkr D Pm f φ n → Ty.GAtQCkr D Pm false (.adt T αs τs) n
+  /-- Round m638B: a field of a present variant of a set of variants (Subtype-Cons-Variants and
+      Subtype-Variants compare the fields of the variants covariantly). -/
+  | variants {f : Bool} {T : String} {τs : List Ty} {V : List (Option (List Ty))} {m : Nat}
+      {υs : List Ty} {k : Nat} {υ n : Ty} :
+      Variants.lookup V m = some υs → υs[k]? = some υ → Ty.GAtQCkr D Pm f υ n →
+        Ty.GAtQCkr D Pm false (.variants T τs V) n
 
 /-- Proof-only (round m15): **a leaf failure `Lb` at a covariant position of the target `t`**, in
     a kill descendant of `Γ₀`. -/

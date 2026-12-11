@@ -47,6 +47,28 @@ theorem Ty.LayoutEquivalent.allValidLifetimes
     {D : DeclCtx} {v w : Ty} (h : LayoutEquivalent D v w) (Γ : LftCtx) : v.ValidLifetimes Γ ↔ w.ValidLifetimes Γ :=
   LLBCA.BC.Ty.LayoutEquivalent.allValid_iff h Γ
 
+theorem Ty.Endable_variants {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T : String}
+    {τs : List Ty} {V : List (Option (List Ty))} :
+    Ty.Endable D Δ Γ (.variants T τs V) ↔
+      ∀ n υs, Variants.lookup V n = some υs → ∀ k (hk : k < υs.length), υs[k].Endable D Δ Γ := by
+  constructor
+  · intro h
+    cases h with
+    | variants heq h => cases heq; exact h
+    | _ => cases ‹_ = _›
+  · exact fun h => .variants rfl h
+
+/-- The fields of the present variants of a well-formed set of variants are well formed. -/
+theorem Ty.WellFormedV.variants_field {D : DeclCtx} {Δ : TyVarCtx} {T : String}
+    {τs : List Ty} {V : List (Option (List Ty))} (h : (Ty.variants T τs V).WellFormedV D Δ)
+    {n : Nat} {υs : List Ty} (hn : Variants.lookup V n = some υs) (k : Nat)
+    (hk : k < υs.length) : υs[k].WellFormedV D Δ := by
+  have hc := h.closed
+  simp only [Ty.Closed, Ty.ClosedIn, Variants.LC_iff] at hc
+  exact ⟨hc.2 υs (Variants.lookup_mem hn) _ (List.getElem_mem hk),
+    (Ty.WellFormedL.variants_iff.mp h.toL).2.2 υs (Variants.lookup_mem hn) _
+      (List.getElem_mem hk)⟩
+
 /-- Endability transfers along a layout equivalence between well-formed types. -/
 theorem Ty.LayoutEquivalent.endableRec {D : DeclCtx} {v w : Ty}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w) :
@@ -182,6 +204,18 @@ theorem Ty.LayoutEquivalent.endableRec {D : DeclCtx} {v w : Ty}
       subst hv; subst hw
       intro Δ Γ hv hw he
       exact Ty.Endable_fnPtr.mpr trivial
+  | @variants v w T τs τs' V V' hv hw hlenτ hτ hV hnone hlenυ hs ih =>
+      subst hv; subst hw
+      intro Δ Γ hv hw he
+      have he' := Ty.Endable_variants.mp he
+      refine Ty.Endable_variants.mpr fun m υs' hm' k hk => ?_
+      obtain ⟨υs, hm⟩ : ∃ υs, Variants.lookup V m = some υs := by
+        cases h : Variants.lookup V m with
+        | none => exact absurd ((hnone m).mp h) (by simp [hm'])
+        | some υs => exact ⟨υs, rfl⟩
+      have hl := hlenυ m υs υs' hm hm'
+      exact ih m υs υs' hm hm' k (by omega) hk (hv.variants_field hm k (by omega))
+        (hw.variants_field hm' k hk) (he' m υs hm k (by omega))
 
 theorem Ty.LayoutEquivalent.endable {D : DeclCtx} {v w : Ty}
     (hD : D.WellFormed) (h : LayoutEquivalent D v w) {Δ : TyVarCtx} {Γ : LftCtx}
@@ -276,6 +310,21 @@ theorem Ty.LayoutEquivalent.substSymbolicIds
           simpa only [List.getElem_map, Ty.substSymbolicIds_openBody] using
             ihs βs hβ i (by simpa using hi))
         (fun βs hβ => by simpa only [Ty.substSymbolicIds_openBody] using ih βs hβ)
+  | variants hv hw hlenτ hτ hV hnone hlenυ hs ih =>
+      subst hv; subst hw
+      rw [Ty.substSymbolicIds_variants, Ty.substSymbolicIds_variants]
+      refine .variants rfl rfl hlenτ hτ (by simpa using hV) (fun n => by
+        rw [Variants.lookup_map_optMap_eq_none, Variants.lookup_map_optMap_eq_none]
+        exact hnone n) ?_ ?_
+      · intro n ws ws' hm hm'
+        obtain ⟨υs, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hm
+        obtain ⟨υs', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hm'
+        simpa using hlenυ n υs υs' h₀ h₀'
+      · intro n ws ws' hm hm' k hk hk'
+        obtain ⟨υs, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hm
+        obtain ⟨υs', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hm'
+        simpa only [List.getElem_map] using
+          ih n υs υs' h₀ h₀' k (by simpa using hk) (by simpa using hk')
 
 theorem Env.LayoutEquivalent.substSymbols
     {D : DeclCtx} {Ω Ω' : Env} (h : LayoutEquivalent D Ω Ω') (ρ : SymbolicId → SymbolicId) :
@@ -316,7 +365,7 @@ theorem Ty.LayoutEquivalent.eq_of_lit_right
   | refl he => exact he
   | tuple hv hw | mutBorrow hv hw | shrBorrow hv hw | mutLoan hv hw
   | shrLoan hv hw | resBorrow hv hw | resLoan hv hw | box hv hw
-  | adt hv hw | cons hv hw | bot hv hw | ifThenElse hv hw | fnPtr hv hw => cases hw
+  | adt hv hw | cons hv hw | bot hv hw | ifThenElse hv hw | fnPtr hv hw | variants hv hw => cases hw
 
 theorem Ty.LayoutEquivalent.eq_of_symbolic_right
     {D : DeclCtx} {v : Ty} {s : SymbolicId} {l : Literal.Ty}
@@ -325,7 +374,7 @@ theorem Ty.LayoutEquivalent.eq_of_symbolic_right
   | refl he => exact he
   | tuple hv hw | mutBorrow hv hw | shrBorrow hv hw | mutLoan hv hw
   | shrLoan hv hw | resBorrow hv hw | resLoan hv hw | box hv hw
-  | adt hv hw | cons hv hw | bot hv hw | ifThenElse hv hw | fnPtr hv hw => cases hw
+  | adt hv hw | cons hv hw | bot hv hw | ifThenElse hv hw | fnPtr hv hw | variants hv hw => cases hw
 
 theorem Ty.LayoutEquivalent.shrBorrow_right
     {D : DeclCtx} {v w : Ty} {α : Option LftVar}
@@ -338,7 +387,7 @@ theorem Ty.LayoutEquivalent.shrBorrow_right
       exact ⟨_, hv, hh⟩
   | tuple hv hw | mutBorrow hv hw | mutLoan hv hw | shrLoan hv hw
   | resBorrow hv hw | resLoan hv hw | box hv hw | adt hv hw | cons hv hw
-  | bot hv hw | ifThenElse hv hw | fnPtr hv hw => cases hw
+  | bot hv hw | ifThenElse hv hw | fnPtr hv hw | variants hv hw => cases hw
 
 theorem Ty.LayoutEquivalent.shrLoan_right
     {D : DeclCtx} {v w : Ty} {α : Option LftVar}
@@ -351,7 +400,7 @@ theorem Ty.LayoutEquivalent.shrLoan_right
       exact ⟨_, hv, hh⟩
   | tuple hv hw | mutBorrow hv hw | shrBorrow hv hw | mutLoan hv hw
   | resBorrow hv hw | resLoan hv hw | box hv hw | adt hv hw | cons hv hw
-  | bot hv hw | ifThenElse hv hw | fnPtr hv hw => cases hw
+  | bot hv hw | ifThenElse hv hw | fnPtr hv hw | variants hv hw => cases hw
 
 theorem Ty.LayoutEquivalent.box_right
     {D : DeclCtx} {v w : Ty} (h : LayoutEquivalent D v (.box w)) :
@@ -363,7 +412,7 @@ theorem Ty.LayoutEquivalent.box_right
       exact ⟨_, hv, hh⟩
   | tuple hv hw | mutBorrow hv hw | shrBorrow hv hw | mutLoan hv hw
   | shrLoan hv hw | resBorrow hv hw | resLoan hv hw | adt hv hw | cons hv hw
-  | bot hv hw | ifThenElse hv hw | fnPtr hv hw => cases hw
+  | bot hv hw | ifThenElse hv hw | fnPtr hv hw | variants hv hw => cases hw
 
 end BorrowCheck.BC
 

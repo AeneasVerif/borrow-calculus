@@ -100,7 +100,8 @@ theorem InitialViews.currentViewSpine
       exact ⟨w, rfl, h⟩
   | cons e Pi ih =>
       cases v with
-      | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+      | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
+      | cyclicResBorrow =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
       | box v =>
@@ -157,7 +158,8 @@ theorem InitialViews.currentViewSpine
       | cyclicMutLoan vis ℓ Α_c α τ_f τs | cyclicMutBorrow ℓ Α_c α τ_p_0 τ_p τ_c_0 τ_c v
       | pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c v
       | virtualMutLoan α₀ α v τ_f τs | shrBorrow ℓ α₀ τ₀ α τ
-      | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ | fnPtr f τs τ_fn =>
+      | deadShrBorrow α τ v | bot v τ | ifThenElse s b v τ | fnPtr f τs τ_fn
+      | variants T n τs vs V =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
 

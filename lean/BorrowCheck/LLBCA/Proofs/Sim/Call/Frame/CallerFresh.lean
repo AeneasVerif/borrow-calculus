@@ -98,6 +98,23 @@ theorem Copy.avoidsView {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {a : L
           exact ih i hi' (hv.child (e := .field i)
             (by simp only [Value.childAt]; exact List.getElem?_eq_getElem hi'))
       | _ => simp [Value.childAt] at hc
+  | adtVariants hv₀ hv' hlen _ _ _ _ _ _ _ _ _ _ _ ih =>
+      subst hv₀ hv'
+      refine Value.AvoidsView.of_children (by simp) fun e c hc => ?_
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+          have hi' : i < _ := hlen ▸ hi
+          exact ih i hi' (hv.child (e := .field i)
+            (by simp only [Value.childAt]; exact List.getElem?_eq_getElem hi'))
+      | _ => simp [Value.childAt] at hc
+  | variantsSkip hv₀ _ ih =>
+      subst hv₀
+      refine ih (Value.AvoidsView.of_children (by simp) fun e c hc => ?_)
+      cases e with
+      | field i => exact hv.child (e := .field i) (by simpa [Value.childAt] using hc)
+      | _ => simp [Value.childAt] at hc
   | shrLoan hv₀ _ ih | virtualMutLoanSkip hv₀ _ ih | fakeMutLoanSkip hv₀ _ ih
   | activatedResBorrowSkip hv₀ _ ih | activatedResLoanSkip hv₀ _ ih =>
       subst hv₀

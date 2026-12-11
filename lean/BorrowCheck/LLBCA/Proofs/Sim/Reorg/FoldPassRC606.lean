@@ -192,7 +192,12 @@ theorem rc_cascade {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {γs : List
       exact h.2
   have hnp₁ : ¬ Ω₁.ProtAfterHide Γ γs α₀ := fun h =>
     hnp ((Env.protAfterHide_congr hhid₁ hanc₁ α₀).mp h)
-  rcases opaque_cases hpF hnF with ⟨τ₂, hs₂, rfl, hc₂⟩ |
+  have hwfG : Env.WellFormedAndLive D Δ (hideBase Γ γs) Ω₁ := by
+    simpa only [Env.consAnonList_nil] using hinv₁.core.wellFormedAndLive
+  rcases opaque_cases hpF hnF (fun T n τs vs V he => by
+      subst he
+      exact ((hwfG.bindingsWf _ (List.mem_of_getElem? hget')).read_at hrF₂
+        hwfG.declsWf).variants_lt_length_ksb) with ⟨τ₂, hs₂, rfl, hc₂⟩ |
     ⟨T, n, hdr, τs, vs, ηs, ζ, φ, k, rfl, rfl, hkd⟩
   · /- an activated node -/
     have hcont₂ : Cont D out (Q ++ e :: P₁) .loan d τ₂ := .inl ⟨_, hrF₂, hs₂, rfl, hc₂⟩

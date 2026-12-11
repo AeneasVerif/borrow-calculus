@@ -62,7 +62,8 @@ theorem Write.reservedShell_ancestor {s : ReservedShell} {source current new : V
   | cyclicMutBorrow hs hp ht | pinnedMutBorrow hs hp ht
   | virtualMutLoan hs hp ht | fakeMutLoan hs hp ht | shrLoan hs hp ht | bot hs hp ht
   | deadMutBorrow hs hp ht | deadShrBorrow hs hp ht
-  | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | ifThenElse hs hp ht =>
+  | fieldTuple hs hg hp ht | fieldAdt hs hg hp ht | fieldVariants hs hg hp ht
+  | ifThenElse hs hp ht =>
       cases s with
       | loan | cyclicLoan | activatedLoan | activatedBorrow => cases ht
 
@@ -90,7 +91,7 @@ theorem Write.reservedShell_target {s : ReservedShell} {current target new : Val
   | var hs | derefBox hs | derefMutBorrow hs | pinnedMutBorrow hs
   | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | shrLoan hs | bot hs
   | deadMutBorrow hs | deadShrBorrow hs
-  | fieldTuple hs | fieldAdt hs | ifThenElse hs =>
+  | fieldTuple hs | fieldAdt hs | fieldVariants hs | ifThenElse hs =>
       cases s with
       | loan | cyclicLoan | activatedLoan | activatedBorrow => cases hs
 
@@ -188,7 +189,8 @@ private theorem ReservedShell.sharedView {D Δ Γ source target Α}
   | shrLoanLeft he | adt he | cons he
   | resBorrow he | cyclicResBorrow he
   | symbolicElim he | symbolicSubtype he | ifThenElseTrue he
-  | ifThenElseFalse he | fnPtr he =>
+  | ifThenElseFalse he | fnPtr he | variants he | consVariants he | variantsAdt he
+  | variantsCons he =>
       cases s with
       | loan | cyclicLoan | activatedLoan | activatedBorrow => cases he
 termination_by Γ' τ _ _ => sizeOf τ
@@ -237,7 +239,7 @@ theorem Value.SharedTransform.reservedShell {D Δ Γ source target Α}
     | derefShrBorrow hv | enterSharedLoan hv
     | enterVirtualMutLoan hv | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv
     | enterDeadMutBorrow hv | enterDeadShrBorrow hv
-    | fieldTuple hv | fieldAdt hv | ifThenElse hv =>
+    | fieldTuple hv | fieldAdt hv | fieldVariants hv | ifThenElse hv =>
         cases s with
         | loan | cyclicLoan | activatedLoan | activatedBorrow => cases hv
 

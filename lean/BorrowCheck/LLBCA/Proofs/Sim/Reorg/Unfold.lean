@@ -125,7 +125,7 @@ theorem folded_of_mutable_image {D : BC.DeclCtx} {Δ : TyVarCtx}
     | deadShrBorrow | resLoanReserved | resLoanVisible | resBorrowReserved
     | resBorrowMutable | activatedResLoan | activatedResBorrow | cyclicResLoanVisible
     | cyclicResBorrow | box | cons | bot | litUntagged | litHidden | litVisible | ifThenElseTrue
-    | ifThenElseFalse =>
+    | ifThenElseFalse | variants =>
       intros
       simp only [reduceCtorEq] at *
 
@@ -1913,6 +1913,7 @@ theorem PlaceEval.immut_of_mut {Γ : BC.LftCtx} {Ω : Env} {π π' : Path} {v v'
   | enterActivatedResLoan hv _ ih => exact .enterActivatedResLoan hv (ih hk)
   | fieldTuple hv hget hP _ ih => exact .fieldTuple hv hget hP (ih hk)
   | fieldAdt hv hget hP _ ih => exact .fieldAdt hv hget hP (ih hk)
+  | fieldVariants hv hget hP _ ih => exact .fieldVariants hv hget hP (ih hk)
 
 /-- An LLBCα place reached with `mut` is reached with `immut`. -/
 theorem Place.immut_of_mut {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {v : Value} {π : Path}

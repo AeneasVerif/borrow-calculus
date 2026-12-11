@@ -219,6 +219,45 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         saturated_component_subset (Λ := Λ) (T := (Value.tuple (ws.take i)).loanSet)
           (tuple_source_cover hi)
     · exact hf
+  case variants =>
+    intro Α Λ v w T T_d n ts ts' vs ws V V' σ hv hw hT₀ hlenτ₀ harity₀ hτs₀ hVV₀ hV'₀ hnone
+      hincl₀ hlenμ₀ hμ₀ hσ₀ hlnew₀ hcnew₀ hlen hs ih
+    subst v; subst w
+    apply Subtype.variants rfl rfl hT₀ hlenτ₀ harity₀ hτs₀ hVV₀ hV'₀ hnone hincl₀ hlenμ₀ hμ₀ hσ₀
+      hlnew₀ hcnew₀ hlen
+    intro i hi
+    apply (ih i hi).narrowLoans
+    simpa only [Value.loanSet, Value.loans] using
+      saturated_component_subset (Λ := Λ) (T := (Value.tuple (ws.take i)).loanSet)
+        (tuple_source_cover hi)
+  case consVariants =>
+    intro Α Λ v w T T_d n ts vs ws V hv hw hd hn hV hnone hlen hs ih
+    subst v; subst w
+    apply Subtype.consVariants rfl rfl hd hn hV hnone hlen
+    intro i hi
+    apply (ih i hi).narrowLoans
+    simpa only [Value.loanSet, Value.loans] using
+      saturated_component_subset (Λ := Λ) (T := (Value.tuple (ws.take i)).loanSet)
+        (tuple_source_cover hi)
+  case variantsCons =>
+    intro Α Λ v w T T_d n ts vs ws V hv hw hd hn hV hlen hs ih
+    subst v; subst w
+    apply Subtype.variantsCons rfl rfl hd hn hV hlen
+    intro i hi
+    apply (ih i hi).narrowLoans
+    simpa only [Value.loanSet, Value.loans] using
+      saturated_component_subset (Λ := Λ) (T := (Value.tuple (ws.take i)).loanSet)
+        (tuple_source_cover hi)
+  case variantsAdt =>
+    intro Α Λ v w T T_d n ts ts' αs' σ vs ws V hv hw hlenτ hcompat hlen hs hd hα hn hex hσ htyped
+      ih
+    subst v; subst w
+    refine Subtype.variantsAdt rfl rfl hlenτ hcompat hlen ?_ hd hα hn hex hσ htyped
+    · intro i hi
+      apply (ih i hi).narrowLoans
+      simpa only [Value.loanSet, Value.loans] using
+        saturated_component_subset (Λ := Λ) (T := (Value.tuple (ws.take i)).loanSet)
+          (tuple_source_cover hi)
   case bot =>
     intro Α Λ v w vc vc' τ hv hw hs hf hc ih
     subst v; subst w

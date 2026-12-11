@@ -135,6 +135,14 @@ theorem Ty.openLft_closeLft (βs : List Lifetime) (τ : Ty) :
       intro A h
       simp only [Ty.ClosedIn] at h
       simp only [Ty.close, Ty.open, ih₀ A h.1, ih₁ A h.2]
+  | variants T τs V ihτ ihV =>
+      intro A h
+      simp only [Ty.ClosedIn] at h
+      rw [Ty.close_variants, Ty.open_variants, hlist τs ihτ A h.1, Variants.map_optMap_map]
+      congr 1
+      exact Variants.map_optMap_id fun υs hυs => by
+        rw [← List.map_map]
+        exact hlist υs (ihV υs hυs) A (Variants.closedIn_iff_tys.mp h.2 υs hυs)
 
 /-- `Ty.openLft_closeLft` at the outermost binder. -/
 theorem Ty.openBody_closeBody (βs : List Lifetime) {τ : Ty} (h : τ.Closed) :
@@ -273,6 +281,14 @@ theorem Ty.closedIn_closeLft (βs : List Lifetime) (τ : Ty) :
       simp only [Ty.ClosedIn] at h
       simp only [Ty.close, Ty.ClosedIn]
       exact ⟨ih₀ A h.1, ih₁ A h.2⟩
+  | variants T τs V ihτ ihV =>
+      intro A h
+      simp only [Ty.ClosedIn] at h
+      rw [Ty.close_variants]
+      simp only [Ty.ClosedIn]
+      refine ⟨hlist τs ihτ A h.1, Variants.closedIn_iff_tys.mpr fun υs hυs => ?_⟩
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs
+      exact hlist υs₀ (ihV υs₀ h₀) A (Variants.closedIn_iff_tys.mp h.2 υs₀ h₀)
 
 /-! ### Erasing the layout annotations -/
 
@@ -320,6 +336,14 @@ theorem Ty.closedIn_eraseLayout (τ : Ty) :
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro A h; simp only [Ty.eraseLayout, Ty.ClosedIn] at h ⊢
       exact ⟨ih₀ A h.1, ih₁ A h.2⟩
+  | variants T τs V _ ihV =>
+      intro A h
+      simp only [Ty.ClosedIn] at h
+      rw [Ty.eraseLayout_variants]
+      simp only [Ty.ClosedIn, Tys.ClosedIn]
+      refine ⟨trivial, Variants.closedIn_iff_tys.mpr fun υs hυs => ?_⟩
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs
+      exact hlist υs₀ (ihV υs₀ h₀) A (Variants.closedIn_iff_tys.mp h.2 υs₀ h₀)
 
 /-- A closed-at-`β⃗` lifetime does not mention `β⃗`. -/
 theorem LftVar.not_mem_freeLifetimes_closeLft {k : Nat} {βs : List Lifetime} {β : Lifetime}
@@ -397,6 +421,13 @@ theorem Ty.not_mem_lifetimes_closeLft {βs : List Lifetime} {β : Lifetime}
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro k; simp only [Ty.close, Ty.lifetimes, Finset.mem_union, not_or]
       exact ⟨ih₀ k, ih₁ k⟩
+  | variants T τs V _ ihV =>
+      intro k hm
+      rw [Ty.close_variants, Ty.mem_lifetimes_variants] at hm
+      obtain ⟨υs, hυs, υ, hυ, hm⟩ := hm
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs
+      obtain ⟨υ₀, hυ₀, rfl⟩ := List.mem_map.mp hυ
+      exact ihV υs₀ h₀ υ₀ hυ₀ k hm
 
 /-- A closed-at-`β⃗` value does not mention `β⃗`. -/
 theorem Ty.not_mem_fullLifetimes_closeLft {βs : List Lifetime} {β : Lifetime}
@@ -447,6 +478,14 @@ theorem Ty.not_mem_fullLifetimes_closeLft {βs : List Lifetime} {β : Lifetime}
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro k; simp only [Ty.close, Ty.fullLifetimes, Finset.mem_union, not_or]
       exact ⟨ih₀ k, ih₁ k⟩
+  | variants T τs V ihτ ihV =>
+      intro k hm
+      rw [Ty.close_variants, Ty.mem_fullLifetimes_variants] at hm
+      rcases hm with hm | ⟨υs, hυs, υ, hυ, hm⟩
+      · exact hlist τs ihτ k hm
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs
+        obtain ⟨υ₀, hυ₀, rfl⟩ := List.mem_map.mp hυ
+        exact ihV υs₀ h₀ υ₀ hυ₀ k hm
 
 /-- `∀ α? ∈ τ, P(α?)`, for a predicate holding of the empty lifetime and of the
     bound lifetimes, only constrains the free lifetimes of `τ`. -/
@@ -533,6 +572,13 @@ theorem Ty.allLifetimes_iff_lifetimes {P : Option LftVar → Prop} (hnone : P no
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.allLifetimes, Ty.lifetimes, Finset.mem_union, or_imp, forall_and,
         ih₀, ih₁]
+  | variants T τs V _ ihV =>
+      simp only [Ty.allLifetimes, Ty.mem_lifetimes_variants]
+      constructor
+      · rintro h α ⟨υs, hυs, υ, hυ, hα⟩
+        exact (ihV υs hυs υ hυ).mp (h υs hυs υ hυ) α hα
+      · intro h υs hυs υ hυ
+        exact (ihV υs hυs υ hυ).mpr fun α hα => h α ⟨υs, hυs, υ, hυ, hα⟩
 
 /-- `Γ ⊢ valid(τ)` holds exactly when every free lifetime of `τ` is live. -/
 theorem Ty.allValidLifetimes_iff_lifetimes {Γ : LftCtx} {τ : Ty} :
@@ -732,6 +778,17 @@ theorem Ty.mem_lifetimes_openLft (βs : List Lifetime) (τ : Ty) :
       · rintro (h | h)
         · exact (h1.2 h).imp_left Or.inl
         · exact (h2.2 h).imp_left Or.inr
+  | variants T τs V _ ihV =>
+      intro k α
+      rw [Ty.open_variants, Ty.mem_lifetimes_variants, Ty.mem_lifetimes_variants]
+      constructor
+      · rintro ⟨υs, hυs, υ, hυ, hα⟩
+        exact ⟨_, Variants.some_mem_map_optMap.mpr ⟨υs, hυs, rfl⟩, _, List.mem_map_of_mem hυ,
+          (ihV υs hυs υ hυ k α).1 hα⟩
+      · rintro ⟨υs', hυs', υ', hυ', hα⟩
+        obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+        obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+        exact ((ihV υs h₀ υ hυ k α).2 hα).imp_left fun h => ⟨υs, h₀, υ, hυ, h⟩
 
 /-- Erasing the layout annotations commutes with shifting. -/
 theorem Ty.eraseLayout_shiftLft (τ : Ty) :
@@ -764,6 +821,11 @@ theorem Ty.eraseLayout_shiftLft (τ : Ty) :
       intro c; simp only [Ty.shiftLft, Ty.eraseLayout, hlist τs ihs (c + 1), ih (c + 1)]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro c; simp only [Ty.shiftLft, Ty.eraseLayout, ih₀ c, ih₁ c]
+  | variants T τs V _ ihV =>
+      intro c
+      rw [Ty.shiftLft_variants, Ty.eraseLayout_variants, Ty.eraseLayout_variants,
+        Ty.shiftLft_variants, List.map_nil,
+        Variants.map_optMap_comm fun υs hυs => hlist υs (ihV υs hυs) c]
 
 /-- `Γ ⊢ valid(τ)` is monotone in the live lifetimes. -/
 theorem Ty.ValidLifetimes.mono {Γ Γ' : LftCtx}
@@ -919,6 +981,14 @@ theorem Ty.NoLifetimeFor.lifetimes_live {Γ : LftCtx} {τ : Ty} (h : τ.NoLifeti
         obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτ'
         exact hback (ihs k hk α ((Ty.mem_lifetimes_openLft βs τs[k] 0 α).1 hα))
       · exact hback (ih α ((Ty.mem_lifetimes_openLft βs τ 0 α).1 hα))
+  | variants he _ ih =>
+      subst he
+      intro a ha
+      rw [Ty.mem_lifetimes_variants] at ha
+      obtain ⟨υs, hυs, υ, hυ, ha⟩ := ha
+      obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+      exact ih n υs hn k hk a ha
 
 /-- `no_lifetime_for(Γ, τ)` implies `Γ ⊢ valid(τ)`. -/
 theorem Ty.NoLifetimeFor.allValid {Γ : LftCtx} {τ : Ty} (h : τ.NoLifetimeFor Γ) :
@@ -965,6 +1035,11 @@ theorem Ty.mapOptLifetimes_const_mapOptLifetimesNoLayout (g : Option Lifetime �
       rw [List.map_congr_left ihs]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.mapOptLifetimes, Ty.mapOptLifetimesNoLayout, ih₀, ih₁]
+  | variants T τs V _ ihV =>
+      rw [Ty.mapOptLifetimesNoLayout_variants, Ty.mapOptLifetimes_variants,
+        Ty.mapOptLifetimes_variants, Variants.map_optMap_map]
+      congr 1
+      exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left (ihV υs hυs)
 
 /-- `Ty.WellFormedL.mapOptLifetimes_iff` for the map outside the layout
     annotations: both have the same erasure of their free lifetimes. -/

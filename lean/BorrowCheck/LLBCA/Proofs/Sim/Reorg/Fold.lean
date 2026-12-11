@@ -303,7 +303,7 @@ theorem cons_of_mutable_image {D : BC.DeclCtx} {Δ : TyVarCtx}
     | deadShrBorrow | resLoanReserved | resLoanVisible | resBorrowReserved
     | resBorrowMutable | activatedResLoan | activatedResBorrow | cyclicResLoanVisible
     | cyclicResBorrow | box | adt | bot | litUntagged | litHidden | litVisible | ifThenElseTrue
-    | ifThenElseFalse =>
+    | ifThenElseFalse | variants =>
       intros
       simp only [reduceCtorEq] at *
 

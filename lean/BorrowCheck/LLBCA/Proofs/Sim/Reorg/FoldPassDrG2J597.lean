@@ -77,7 +77,7 @@ theorem Value.setComp_pinBlocks_m597A {X : Value} {σ τ' : BC.Ty} (hs : X.actSt
       simp [Value.setComp_m571A, Value.PinBlocks, Value.ownHidden, Value.foldInfo] at h
   | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
     | ifThenElse => simp [Value.actStored] at hs
 
 /-- A re-headed fold blocks a pin iff the old one does (same hidden lifetimes). -/

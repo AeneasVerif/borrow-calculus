@@ -117,6 +117,11 @@ theorem Value.alphaAt_normIdxOK_fieldDeref_foldPass {Θ₀ : BC.LftCtx} {a : Lif
             split
             · exact Value.alphaAt_normIdxOK_fieldDeref_foldPass R hR' h
             · exact h
+        | variants T n τs vs V =>
+            simp only [Value.alphaAt]
+            split
+            · exact Value.alphaAt_normIdxOK_fieldDeref_foldPass R hR' h
+            · exact h
         | _ => simpa only [Value.alphaAt] using h
 
 /-- `LftVar.ofOpt` is injective. -/

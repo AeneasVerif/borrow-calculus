@@ -226,6 +226,30 @@ theorem Value.g19Descent {Δ : TyVarCtx} {Ξ : BC.LftCtx} {S : PathElems} {v m :
       obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hget
       exact Value.g19Descent_see (e := .field _) hget (fun hs => ⟨_, .tuple hget hs⟩)
         (ih (Values.WellFormed.get hw _ hi) (ha.child (e := .field _) hget (by simp)))
+  | @fieldVariants _ _ υ_f T n τs υs V f _ _ he hget hp _ ih =>
+      intro Α ad hw ha
+      subst he hp
+      obtain ⟨hi, hυ⟩ := List.getElem?_eq_some_iff.mp hget
+      /- The guard `n < V.length` (`Value.WellFormed.variants_lt_length_ksb`). -/
+      have hnV : n < V.length := by
+        obtain ⟨-, ⟨T_d, hd, hn, hVwf, -⟩, -⟩ := hw
+        obtain ⟨-, ⟨T_d', hd', -, hlenV, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+        obtain rfl := hd.unique hd'
+        rw [List.length_set] at hlenV
+        omega
+      have hwc : υ_f.WellFormed D Δ Ξ Α ad := hυ ▸ Values.WellFormed.get hw.2.2 f hi
+      /- The field is a typed child at its own BC view, a field of the actual variant. -/
+      have hmemV : some (υs.map Value.toBC) ∈ V.set n (some (υs.map Value.toBC)) :=
+        List.mem_iff_getElem.mpr ⟨n, by simpa using hnV, by simp⟩
+      have hmemυ : υ_f.toBC ∈ υs.map Value.toBC := List.mem_map_of_mem (List.mem_of_getElem? hget)
+      have htc : Value.TypedChild D Δ Ξ Α (.variants T n τs υs V) υ_f υ_f.toBC :=
+        ⟨.refl, fun ht => by
+          simp only [Value.toBC]
+          exact .variants rfl hmemV hmemυ ht, fun hn => by
+          simp only [Value.toBC]
+          exact .variants rfl hmemV hmemυ hn⟩
+      exact Value.g19Descent_typed (e := .field f) hget htc hwc.toBCWF_g19 (BC.Ctx.Le.refl _)
+        (ih hwc (ha.child (e := .field f) hget (by simp)))
   | ifThenElse he hp _ ih =>
       intro Α ad hw ha
       subst he hp

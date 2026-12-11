@@ -33,7 +33,7 @@ variable {Δ : TyVarCtx} {Ξ : BC.LftCtx}
     source** at the same path, whose content's BC view the write lowers. -/
 theorem EnvWrite.readBackMB_m226B {Ω Ω' : Env} {π : Path} {old new : Value}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
-    (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC) (hvw : Env.VariantsWf D Δ Ω)
     {q : Path} {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p₀ p : BC.Ty} {w : Value}
     (hx : EnvRead Ω' q (.mutBorrow ℓ a₀ a p₀ p w)) (hq : ¬ ∃ S : PathElems, q = π ++ S) :
     ∃ w₀, EnvRead Ω q (.mutBorrow ℓ a₀ a p₀ p w₀) ∧
@@ -57,7 +57,7 @@ theorem EnvWrite.readBackMB_m226B {Ω Ω' : Env} {π : Path} {old new : Value}
           simp only [Value.childAt, Option.some.injEq] at hce
           subst hce
           exact hcs
-        exact ⟨w₀, hy, hw₀.subtype_back_le hread₀ hsub⟩
+        exact ⟨w₀, hy, hw₀.subtype_back_le hread₀ hsub ((hvw _ _ hy).child (e := .deref) rfl)⟩
 
 /-- **Kill-forms at `K` across a kill write followed by a give-back write** (the shape of
     MutableBorrow-Kill): the first write puts a childless leaf with no mutable borrow, the second
@@ -72,6 +72,7 @@ theorem Env.KillFormsAtH_m226B.write2_giveBack {s Ω₁ t : Env}
     (hnmb₁ : ∀ ℓ α₀ α τ_p_0 τ_p w, n₁ ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
     (hr₂ : EnvRead Ω₁ π₂ o₂) (hw₂ : EnvWrite Ω₁ π₂ n₂ t)
     (hsub₂ : ∀ Α, BC.Subtype D Δ.toBC Ξ Α n₂.toBC o₂.toBC)
+    (hvw : Env.VariantsWf D Δ s) (hvn₁ : n₁.VariantsWf D Δ.toBC)
     (hin : ∀ (S : PathElems) ℓ α₀ α τ_p_0 τ_p w, Read n₂ S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       ¬ t.VisiblePath (π₂ ++ S) → C (π₂ ++ S) α₀ α →
       ¬ t.InsideFoldedHidingChain (π₂ ++ S) α₀ → HasType D Δ (K α₀ α) ∅ w τ_p) :
@@ -82,7 +83,7 @@ theorem Env.KillFormsAtH_m226B.write2_giveBack {s Ω₁ t : Env}
     obtain ⟨v₁, hv₁, hrx⟩ := EnvRead.split (π₀ := π₂.projs) (pos := π₂.pos) hx
     obtain rfl := EnvRead.det hv₁ hw₂.read_written
     exact hin S ℓ a₀ a p₀ p w hrx hnv hc hfc
-  · obtain ⟨w₁, hx₁, hle₁⟩ := hw₂.readBackMB_m226B hr₂ hsub₂ hx hb₂
+  · obtain ⟨w₁, hx₁, hle₁⟩ := hw₂.readBackMB_m226B hr₂ hsub₂ (hw₁.variantsWf hvw hvn₁) hx hb₂
     have hb₁ : ¬ ∃ S : PathElems, q = π₁ ++ S := by
       rintro ⟨S, rfl⟩
       obtain ⟨v₁, hv₁, hrx⟩ := EnvRead.split (π₀ := π₁.projs) (pos := π₁.pos) hx₁
@@ -93,7 +94,7 @@ theorem Env.KillFormsAtH_m226B.write2_giveBack {s Ω₁ t : Env}
           obtain ⟨c, hce, -⟩ := Read.cons_iff.mp hrx
           rw [hn₁ e] at hce
           cases hce
-    obtain ⟨w₀, hx₀, hle₀⟩ := hw₁.readBackMB_m226B hr₁ hsub₁ hx₁ hb₁
+    obtain ⟨w₀, hx₀, hle₀⟩ := hw₁.readBackMB_m226B hr₁ hsub₁ hvw hx₁ hb₁
     have hρ₁ : ∀ (e : PathElem) (S : PathElems), q ≠ π₁ ++ (e :: S) :=
       fun e S h => hb₁ ⟨e :: S, h⟩
     have hρ₂ : ∀ (e : PathElem) (S : PathElems), q ≠ π₂ ++ (e :: S) :=
@@ -119,6 +120,7 @@ theorem Env.KillFormsAtH_m226B.write2_giveBackNoMB_m229B {s Ω₁ t : Env}
     (hno₁ : n₁.NoMB)
     (hr₂ : EnvRead Ω₁ π₂ o₂) (hw₂ : EnvWrite Ω₁ π₂ n₂ t)
     (hsub₂ : ∀ Α, BC.Subtype D Δ.toBC Ξ Α n₂.toBC o₂.toBC)
+    (hvw : Env.VariantsWf D Δ s) (hvn₁ : n₁.VariantsWf D Δ.toBC)
     (hin : ∀ (S : PathElems) ℓ α₀ α τ_p_0 τ_p w, Read n₂ S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       ¬ t.VisiblePath (π₂ ++ S) → C (π₂ ++ S) α₀ α →
       ¬ t.InsideFoldedHidingChain (π₂ ++ S) α₀ → HasType D Δ (K α₀ α) ∅ w τ_p) :
@@ -129,13 +131,13 @@ theorem Env.KillFormsAtH_m226B.write2_giveBackNoMB_m229B {s Ω₁ t : Env}
     obtain ⟨v₁, hv₁, hrx⟩ := EnvRead.split (π₀ := π₂.projs) (pos := π₂.pos) hx
     obtain rfl := EnvRead.det hv₁ hw₂.read_written
     exact hin S ℓ a₀ a p₀ p w hrx hnv hc hfc
-  · obtain ⟨w₁, hx₁, hle₁⟩ := hw₂.readBackMB_m226B hr₂ hsub₂ hx hb₂
+  · obtain ⟨w₁, hx₁, hle₁⟩ := hw₂.readBackMB_m226B hr₂ hsub₂ (hw₁.variantsWf hvw hvn₁) hx hb₂
     have hb₁ : ¬ ∃ S : PathElems, q = π₁ ++ S := by
       rintro ⟨S, rfl⟩
       obtain ⟨v₁, hv₁, hrx⟩ := EnvRead.split (π₀ := π₁.projs) (pos := π₁.pos) hx₁
       obtain rfl := EnvRead.det hv₁ hw₁.read_written
       exact hno₁ S _ _ _ _ _ _ hrx
-    obtain ⟨w₀, hx₀, hle₀⟩ := hw₁.readBackMB_m226B hr₁ hsub₁ hx₁ hb₁
+    obtain ⟨w₀, hx₀, hle₀⟩ := hw₁.readBackMB_m226B hr₁ hsub₁ hvw hx₁ hb₁
     have hρ₁ : ∀ (e : PathElem) (S : PathElems), q ≠ π₁ ++ (e :: S) :=
       fun e S h => hb₁ ⟨e :: S, h⟩
     have hρ₂ : ∀ (e : PathElem) (S : PathElems), q ≠ π₂ ++ (e :: S) :=
@@ -154,7 +156,7 @@ theorem Env.KillFormsAtH_m226B.write2_giveBackNoMB_m229B {s Ω₁ t : Env}
     borrow is a mutable borrow of the source, with a content the write lowers (m229B). -/
 theorem Write.readBackMB_m229B {v v' old new : Value} {P : PathElems}
     (hr : Read v P old) (hw : Write v P new v') (hno : new.NoMB)
-    (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC) (hvw : v.VariantsWf D Δ.toBC)
     {S : PathElems} {ℓ : LoanId} {a₀ : Lifetime} {a : Option Lifetime} {p₀ p : BC.Ty} {w' : Value}
     (hx : Read v' S (.mutBorrow ℓ a₀ a p₀ p w')) :
     ∃ w, Read v S (.mutBorrow ℓ a₀ a p₀ p w) ∧ ∀ Α, BC.Subtype D Δ.toBC Ξ Α w'.toBC w.toBC := by
@@ -167,7 +169,7 @@ theorem Write.readBackMB_m229B {v v' old new : Value} {P : PathElems}
       refine ⟨w, hrd, ?_⟩
       rcases hrel' with rfl | ⟨T', hw', hr'⟩
       · exact fun _ => .reflOld rfl
-      · exact hw'.subtype_back_le hr' hsub
+      · exact hw'.subtype_back_le hr' hsub ((hvw.read hrd).child (e := .deref) rfl)
   · push Not at hS
     obtain ⟨T, rfl⟩ := hS
     obtain ⟨m, hm, hmT⟩ := Read.split hx
@@ -188,6 +190,7 @@ theorem Env.KillFormsAtH_m226B.write_move_m229B {s t : Env}
     (hr : EnvRead s π old) (he : old.childAt e_s = some c)
     (hnf : ∀ T n hdr τs vs ηs ζ φ, old ≠ .adt T n false hdr τs vs ηs ζ φ)
     (hw : EnvWrite s π nv t) (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α nv.toBC old.toBC)
+    (hvw : Env.VariantsWf D Δ s)
     (hQ : Read nv Q c')
     (hmem : ∀ (S_t : PathElems) ℓ α₀ α τ_p_0 τ_p w,
       Read nv S_t (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
@@ -216,7 +219,7 @@ theorem Env.KillFormsAtH_m226B.write_move_m229B {s t : Env}
     obtain ⟨v₁, hv₁, hrx⟩ := EnvRead.split (π₀ := π.projs) (pos := π.pos) hx
     obtain rfl := EnvRead.det hv₁ hw.read_written
     obtain ⟨S, rfl, hrS⟩ := hmem S_t ℓ a₀ a p₀ p w hrx
-    obtain ⟨w₀, hrS₀, hle⟩ := Write.readBackMB_m229B hrp hwi hlf hsubl hrS
+    obtain ⟨w₀, hrS₀, hle⟩ := Write.readBackMB_m229B hrp hwi hlf hsubl ((hvw _ _ hr).child he) hrS
     have hx₀ : EnvRead s (π ++ (e_s :: S)) (.mutBorrow ℓ a₀ a p₀ p w₀) :=
       EnvRead.append hr (Read.cons_iff.mpr ⟨c, he, hrS₀⟩)
     have hfold : ∀ β, s.InsideFoldedHiding (π ++ (e_s :: S)) β →
@@ -245,7 +248,7 @@ theorem Env.KillFormsAtH_m226B.write_move_m229B {s t : Env}
       (hO _ ℓ a₀ a p₀ p w₀ hx₀ (hvis S ℓ a₀ a p₀ p w₀ hx₀ hc) (hC S a₀ a hc) hfc₀)
   · have hρ : ∀ (e : PathElem) (S : PathElems), q ≠ π ++ (e :: S) :=
       fun e S h => hbelow ⟨e :: S, h⟩
-    obtain ⟨w₀, hx₀, hle₀⟩ := hw.readBackMB_m226B hr hsub hx hbelow
+    obtain ⟨w₀, hx₀, hle₀⟩ := hw.readBackMB_m226B hr hsub hvw hx hbelow
     have hnv₀ : ¬ s.VisiblePath q := fun h => hnv ((hw.visiblePath_iff q hρ).mpr h)
     have hfc₀ : ¬ s.InsideFoldedHidingChain q a₀ :=
       fun h => hfc ((hw.ifhc_iff_m226B hch q hρ a₀).mpr h)
@@ -419,7 +422,8 @@ theorem ReorgEnd.ksaMoving_of_rest_m226B
     obtain ⟨hpre, hst, hpost⟩ := hR
     obtain ⟨hs, ht, hch, hlen⟩ := hfacts hpre hst hpost
     obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hrb
-    refine hO.write2_giveBack hK hch hrb hw₁ (fun _ => ?_)
+    refine hO.write2_giveBack (hvw := hwf.variantsWf)
+      (hvn₁ := (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))) hK hch hrb hw₁ (fun _ => ?_)
       (fun e => by cases e with | _ => rfl) (fun _ _ _ _ _ _ h => by cases h)
       ((hw₁.read_disjoint hdisj).mpr hrl) hw₂
       (Value.giveBackLe_mutLoan_m226B hseq.toBC_latest (hα'.imp (·.2) (·.2))) ?_
@@ -433,7 +437,7 @@ theorem ReorgEnd.ksaMoving_of_rest_m226B
     intro s t π_l α₀ α α' v v_f τ_f τs Α_l hwf hΞ hR hO hr hα₀ hα' hseq hw hhid
     obtain ⟨hpre, hst, hpost⟩ := hR
     obtain ⟨hs, ht, hch, hlen⟩ := hfacts hpre hst hpost
-    refine hO.write_giveBack hK hch hr hw
+    refine hO.write_giveBack (hvw := hwf.variantsWf) hK hch hr hw
       (Value.giveBackLe_virtualMutLoan_m44 hseq.toBC_latest (hα'.imp (·.2) (·.2))) ?_
     intro S ℓ' β₀ β σ_0 σ w hrS _ hc _
     exact hland ht hw.read_written hrS hc.2.2.2.2
@@ -448,8 +452,8 @@ theorem ReorgEnd.ksaMoving_of_rest_m226B
     have hri : Read v_c π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs) := hrb.child_read rfl hrl
     have hsubl := hml (vis_l := vis_l) (ℓ := ℓ) (Α_c := Α_c) (α₀ := α₀) (τ_f := τ_f) (τs := τs)
       (hα'.imp (·.2) (·.2))
-    have hle := hwc.subtype_back_le hri hsubl
-    refine hO.write_move_m229B hK hch hrb (e_s := .deref) rfl (fun _ _ _ _ _ _ _ _ h => by cases h)
+    have hle := hwc.subtype_back_le hri hsubl ((hwf.variantsWf _ _ hrb).child (e := .deref) rfl)
+    refine hO.write_move_m229B (hvw := hwf.variantsWf) hK hch hrb (e_s := .deref) rfl (fun _ _ _ _ _ _ _ _ h => by cases h)
       hw (fun _ => ?_) (Q := [.cycle]) (Read.cons_iff.mpr ⟨v'_c, rfl, .base rfl rfl⟩) hcyc
       hri hwc hcml (fun e => by cases e with | _ => rfl) (fun _ _ _ _ _ _ _ _ h => by cases h)
       hsubl (fun _ _ _ _ _ _ _ hx hc => hvisS hpre hx hc) (fun _ _ _ h => h)
@@ -461,7 +465,8 @@ theorem ReorgEnd.ksaMoving_of_rest_m226B
     obtain ⟨hpre, hst, hpost⟩ := hR
     obtain ⟨hs, ht, hch, hlen⟩ := hfacts hpre hst hpost
     obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hrb
-    refine hO.write2_giveBack hK hch hrb hw₁ (fun _ => ?_)
+    refine hO.write2_giveBack (hvw := hwf.variantsWf)
+      (hvn₁ := (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))) hK hch hrb hw₁ (fun _ => ?_)
       (fun e => by cases e with | _ => rfl) (fun _ _ _ _ _ _ h => by cases h)
       ((hw₁.read_disjoint hdisj).mpr hrl) hw₂
       (Value.giveBackLe_mutLoan_m226B hseq.toBC_latest (hα'.imp (·.2) (·.2))) ?_
@@ -478,7 +483,7 @@ theorem ReorgEnd.ksaMoving_of_rest_m226B
     obtain ⟨-, -, hch, -⟩ := hfacts hpre hst hpost
     obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hrb
     have hri : Read v_c π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs) := hrb.child_read rfl hrl
-    refine hO.write_move_m229B hK hch hrb (e_s := .deref) rfl (fun _ _ _ _ _ _ _ _ h => by cases h)
+    refine hO.write_move_m229B (hvw := hwf.variantsWf) hK hch hrb (e_s := .deref) rfl (fun _ _ _ _ _ _ _ _ h => by cases h)
       hw (fun _ => ?_) (Q := [.cycle]) (Read.cons_iff.mpr ⟨v'_c, rfl, .base rfl rfl⟩) hcyc
       hri hwc hcml (fun e => by cases e with | _ => rfl) (fun _ _ _ _ _ _ _ _ h => by cases h)
       (hml (Α_c := Α_c) (hα'.imp (·.2) (·.2))) (fun _ _ _ _ _ _ _ hx hc => hvisS hpre hx hc)
@@ -495,7 +500,8 @@ theorem ReorgEnd.ksaMoving_of_rest_m226B
     have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
       Call.Env.hidden_two_writes_m218I hrb hw₁ ((hw₁.read_disjoint hdisj).mpr hrl) hw₂ (by
         cases vis_l with | false | true => simp [Value.hidden, hseq.hidden_eq])
-    refine hO.write2_giveBack hK hch hrb hw₁ (fun _ => ?_)
+    refine hO.write2_giveBack (hvw := hwf.variantsWf)
+      (hvn₁ := (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))) hK hch hrb hw₁ (fun _ => ?_)
       (fun e => by cases e with | _ => rfl) (fun _ _ _ _ _ _ h => by cases h)
       ((hw₁.read_disjoint hdisj).mpr hrl) hw₂
       (Value.giveBack_cyclicMutLoan_le hseq.toBC_latest) ?_
@@ -507,27 +513,28 @@ theorem ReorgEnd.ksaMoving_of_rest_m226B
           hw₁ hseq hw₂ hhid (hslice hs ht hlen hrS hc) hrS)
   · -- ReservedBorrow-Activate (m229B: the twin `Env.GBSliceM44.resBorrowActivate_m218I`)
     intro s Ω₁ t π_l π_b res_l res_b vis ℓ α₀ α_b β₀ α_l β_b β_l τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b
-      τ_s_l τ_s_b v_c v_p Α_b nl hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno heq hnlH hnlh hw₁ hw₂
+      τ_s_l τ_s_b v_c v_p Α_b nl hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno hnlw heq hnlH hnlh hw₁ hw₂
     obtain ⟨hpre, hst, hpost⟩ := hR
     obtain ⟨hs, ht, hch, hlen⟩ := hfacts hpre hst hpost
     have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
       Call.Env.hidden_two_writes_m218I hrl hw₁ ((hw₁.read_disjoint hdisj).mpr hrb) hw₂ (by
         cases res_b with
         | false | true => simp [Value.hidden, hseq.hidden_eq, hnlh])
-    refine hO.write2_giveBackNoMB_m229B hK hch hrl hw₁ (fun _ => .reflOld heq) hno
+    refine hO.write2_giveBackNoMB_m229B (hvw := hwf.variantsWf)
+      (hvn₁ := hnlw) hK hch hrl hw₁ (fun _ => .reflOld heq) hno
       ((hw₁.read_disjoint hdisj).mpr hrb) hw₂
       (fun _ => .reflOld (Value.resActivate_borrow hseq.toBC_latest)) ?_
     intro S ℓ' β₀' β' σ_0 σ w hrS _ hc _
     exact hland ht hw₂.read_written hrS hc.2.2.2.2
       (Call.Env.GBSliceM44.resBorrowActivate_m218I Env.giveBackForms_m44 hΞ hrl hrb hα₀ hdisj
-        hseq heq hnlH hw₁ hw₂ hhid (hslice hs ht hlen hrS hc) hrS)
+        hseq heq hnlw hnlH hw₁ hw₂ hhid (hslice hs ht hlen hrS hc) hrS)
   · -- ReservedBorrow-Cyclic (m229B: the members move from `loan` to below the new wrappers)
-    intro s t π_l nv _ _ hR hO hex hw
+    intro s t π_l nv hwf _ hR hO hex hw
     obtain ⟨res_l, vis, ℓ, α₀, β₀, α_l, β_l, τ_p_l, τ_f_l, τ_s_l, v_c, hrl, -, hbc,
       Q, Pi_b, old, nb, v'_c, hro, hleaf, hnf, hwc, hno, hnbc, hQ, hm⟩ := hex
     obtain ⟨hpre, hst, hpost⟩ := hR
     obtain ⟨-, -, hch, -⟩ := hfacts hpre hst hpost
-    exact hO.write_move_m229B hK hch hrl (e_s := .loan) rfl (fun _ _ _ _ _ _ _ _ h => by cases h)
+    exact hO.write_move_m229B (hvw := hwf.variantsWf) hK hch hrl (e_s := .loan) rfl (fun _ _ _ _ _ _ _ _ h => by cases h)
       hw (fun _ => .reflOld hbc) hQ hm hro hwc hno hleaf hnf (fun _ => .reflOld hnbc)
       (fun _ _ _ _ _ _ _ hx hc => hvisS hpre hx hc) (fun _ _ _ h => h)
   · -- CyclicReservedBorrow (m229B: the twin `Env.GBSliceM44.cyclicResBorrow_m218I`)
@@ -538,7 +545,8 @@ theorem ReorgEnd.ksaMoving_of_rest_m226B
     have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
       Call.Env.hidden_two_writes_m218I hrl hw₁ ((hw₁.read_disjoint hdisj).mpr hrb) hw₂ (by
         simp [Value.hidden, hseq.hidden_eq])
-    refine hO.write2_giveBack hK hch hrl hw₁ (fun _ => ?_)
+    refine hO.write2_giveBack (hvw := hwf.variantsWf)
+      (hvn₁ := Value.VariantsWf.mutLoan) hK hch hrl hw₁ (fun _ => ?_)
       (fun e => by cases e with | _ => rfl) (fun _ _ _ _ _ _ h => by cases h)
       ((hw₁.read_disjoint hdisj).mpr hrb) hw₂
       (fun _ => .reflOld (Value.cyclicResBorrow_mutBorrow hseq.toBC_latest)) ?_
@@ -554,7 +562,7 @@ theorem ReorgEnd.ksaMoving_of_rest_m226B
     intro s t π_l vis ℓ Α_c β₀ β_l τ_f τs v_c v_p v_f Α_l hwf hΞ hR hO hrl hβ₀ hseq hw hhid
     obtain ⟨hpre, hst, hpost⟩ := hR
     obtain ⟨hs, ht, hch, hlen⟩ := hfacts hpre hst hpost
-    refine hO.write_giveBack hK hch hrl hw
+    refine hO.write_giveBack (hvw := hwf.variantsWf) hK hch hrl hw
       (Value.giveBackLe_mutReturn_m44 hseq.toBC_latest (BC.LftLe.endLft_left _)) ?_
     intro S ℓ' β₀' β σ_0 σ w hrS _ hc _
     exact hland ht hw.read_written hrS hc.2.2.2.2

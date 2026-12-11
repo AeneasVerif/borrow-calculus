@@ -15,7 +15,7 @@ theorem EnvWrite.refine_cyclicBase_read
     {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
-    (hcf : BC.SourceConstructorRefines D Γ old new)
+    (hcf : BC.SourceConstructorRefines D (Env.hctx Γ Ω) old new)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω')
     (hq : EnvRead Ω q v) :
     ∃ w, EnvRead Ω' q w ∧ CyclicRepr D Δ Γ v w ∧
@@ -51,8 +51,7 @@ theorem EnvWrite.refine_cyclicBase_read
               simp only [List.append_nil] at hpath
               rw [hpath] at hread
               cases hread.det hrroot
-              exact (cyclicResBorrow_refine_local hwf.declsWf (hroot.read_at hrroot)
-                (hcf.mono_live fun _ ha => (Env.hctx_live_mem_iff Γ Ω _).mpr (.inl ha))).2.1
+              exact (cyclicResBorrow_refine_local hwf.declsWf (hroot.read_at hrroot) hcf).2.1
             · obtain ⟨S, hpath, hS, oldValue, hold, hwrite⟩ := habove
               cases hread.det hold
               have hleafRead : Read v S (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix) := by
@@ -60,8 +59,7 @@ theorem EnvWrite.refine_cyclicBase_read
                 obtain ⟨mid, hm, hs⟩ := hrroot.split
                 cases hread.det hm
                 exact hs
-              exact hwrite.refine_cyclicBase_image hwf.declsWf hleafRead (hroot.read_at hread)
-                (hcf.mono_live fun _ ha => (Env.hctx_live_mem_iff Γ Ω _).mpr (.inl ha))
+              exact hwrite.refine_cyclicBase_image hwf.declsWf hleafRead (hroot.read_at hread) hcf
           · refine ⟨v, .base ?_ hread, .refl v, fun Ξ Α => .refl⟩
             rw [Env.lookup_update_ne heq]
             exact hlook'
@@ -147,7 +145,7 @@ theorem EnvWrite.refine_cyclicBase_envRepr
     {future₀ future old new : BC.Ty} {suffix : List BC.Ty}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
-    (hcf : BC.SourceConstructorRefines D Γ old new)
+    (hcf : BC.SourceConstructorRefines D (Env.hctx Γ Ω) old new)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω') :
     Env.CyclicRepr D Δ Γ Ω Ω' := by
   exact hw.rebase_cyclicBase_envRepr hr
@@ -261,16 +259,14 @@ theorem EnvWrite.refine_cyclicBase_pairs
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Ω.ClosedCycles)
     (hr : EnvRead Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future old suffix))
-    (hcf : BC.SourceConstructorRefines D Γ old new)
+    (hcf : BC.SourceConstructorRefines D (Env.hctx Γ Ω) old new)
     (howner : ∀ {π_l vis β_l f ts current Α_c},
       EnvRead Ω π_l (.cyclicResLoan vis ℓ Α_c b₀ β_l f ts current) →
       HasType D Δ (Env.hctx Γ Ω) ∅ current new)
     (hw : EnvWrite Ω π (.cyclicResBorrow ℓ Α_c b₀ β future₀ future new suffix) Ω') :
     ∀ binding ∈ Ω'.bindings, CyclicPairs D Δ (Env.hctx Γ Ω) binding.2 := by
-  have hcfH : BC.SourceConstructorRefines D (Env.hctx Γ Ω) old new :=
-    hcf.mono_live fun _ ha => (Env.hctx_live_mem_iff Γ Ω _).mpr (.inl ha)
   exact hw.rebase_cyclicBase_pairs hwf hclosed hr
-    (hcfH.subtypeRec hwf.declsWf
+    (hcf.subtypeRec hwf.declsWf
       (Env.wellFormed_read_at hwf.bindingsWf hr hwf.declsWf).2.2.2.2.2.2.1)
     howner
 

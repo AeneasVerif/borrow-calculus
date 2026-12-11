@@ -63,6 +63,20 @@ inductive Ty.SpinePath (S : Ty → Ty → Ty → Prop) (R : Option Lifetime → 
       Ty.SpinePath S R E u u' (.ifThenElse s σ τ₁) (.ifThenElse s σ' τ₁)
   | iteRight {s : SymbolicId} {τ₀ σ σ' : Ty} : Ty.SpinePath S R E u u' σ σ' →
       Ty.SpinePath S R E u u' (.ifThenElse s τ₀ σ) (.ifThenElse s τ₀ σ')
+  /-- Round m639A: the field `k` of the present variant `n` of a set of variants. -/
+  | variants {T : String} {τs : List Ty} {W : List (Option (List Ty))} {n : Nat}
+      {υs : List Ty} {k : Nat} {σ σ' : Ty} :
+      Variants.lookup W n = some υs → υs[k]? = some σ → Ty.SpinePath S R E u u' σ σ' →
+      Ty.SpinePath S R E u u' (.variants T τs W) (.variants T τs (W.set n (some (υs.set k σ'))))
+
+/-- Proof-only (round m639A): setting a present variant to its own entry changes nothing. -/
+theorem Variants.set_lookup_self_m639 {V : List (Option (List Ty))} {n : Nat} {υs : List Ty}
+    (h : Variants.lookup V n = some υs) : V.set n (some υs) = V := by
+  have h' : V[n]? = some (some υs) := by
+    simp only [Variants.lookup, Option.join_eq_some_iff] at h
+    exact h
+  obtain ⟨hn, e⟩ := List.getElem?_eq_some_iff.mp h'
+  rw [← e, List.set_getElem_self]
 
 theorem SpineIdxOK.filterLe {Θ₀ Θ : LftCtx} {Bad : Option Lifetime → Prop} {Α : LftSet}
     (hBad : BadUp Θ₀ Bad) (hΘ : CtxBelow Θ₀ Θ) (h : SpineIdxOK Bad Α) (μ : Option Lifetime) :
@@ -118,6 +132,7 @@ theorem Ty.SpinePath.replaceIn {σ σ' : Ty} (h : Ty.SpinePath S R E u u' σ σ'
   | resLoan _ _ _ ih => exact .resLoan ih
   | iteLeft _ ih => exact .iteLeft ih
   | iteRight _ ih => exact .iteRight ih
+  | variants hl hget _ ih => exact .variants hl hget ih
 
 /-- The leaf's lifetimes occur in the value, unless the path changes nothing. -/
 theorem Ty.SpinePath.lifetimes_sub {σ σ' : Ty} (h : Ty.SpinePath S R E u u' σ σ') :
@@ -176,6 +191,13 @@ theorem Ty.SpinePath.lifetimes_sub {σ σ' : Ty} (h : Ty.SpinePath S R E u u' σ
       · exact .inl rfl
       · simp only [Ty.lifetimes]
         exact .inr (ih.trans Finset.subset_union_right)
+  | @variants T τs W n υs k σ₀ σ₀' hl hget _ ih =>
+      rcases ih with rfl | ih
+      · refine .inl ?_
+        obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
+        rw [← e₀, List.set_getElem_self, Variants.set_lookup_self_m639 hl]
+      · exact .inr (ih.trans fun x hx => Ty.mem_lifetimes_variants.mpr
+          ⟨_, Variants.lookup_mem hl, _, List.mem_of_getElem? hget, hx⟩)
 
 /-- **The `Refl` case**, from the leaf's own `Refl` case. -/
 theorem Ty.SpinePath.refl_case {D : DeclCtx} {Δ : TyVarCtx} {Θ₀ Θ : LftCtx}
@@ -262,6 +284,26 @@ theorem Ty.SpinePath.compat {D : DeclCtx} {Δ : TyVarCtx} (hcu : Compat D u u') 
       have h₁ := ih hw1
       exact .ifThenElse rfl (.symm (.ifThenElse rfl (.reflOld rfl) (.trans (.symm h₁) (.symm hc01))))
         (.symm (.ifThenElse rfl hc01 (.symm h₁)))
+  | @variants T τs W n υs k σ₀ σ₀' hl hget _ ih =>
+      obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
+      have h₁ := ih (by rw [← e₀]; exact (Ty.WellFormed.variants_inv hwf).2 _ _ hl _ hk)
+      have hnV := Variants.lt_length_of_lookup hl
+      refine Compat.symm (Compat.variants_of_fields hwf.toL (by simp) fun m ws hm => ?_)
+      by_cases hmn : m = n
+      · subst hmn
+        rw [Variants.lookup_set_self hnV, Option.some.injEq] at hm
+        subst hm
+        refine ⟨υs, hl, by simp, fun j hj _ => ?_⟩
+        have hj' : j < υs.length := by simpa using hj
+        by_cases hjk : j = k
+        · subst hjk
+          simp only [List.getElem_set_self]
+          rw [e₀]
+          exact h₁.symm
+        · simp only [List.getElem_set_ne (Ne.symm hjk)]
+          exact .reflOld rfl
+      · rw [Variants.lookup_set_ne hmn] at hm
+        exact ⟨ws, hm, rfl, fun _ _ _ => .reflOld rfl⟩
 
 end Path
 
@@ -789,6 +831,30 @@ theorem Ty.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
                 exact List.mem_foldl_union_lifetimes (List.getElem_mem _) _)) h₁
             · simp only [List.getElem_set_ne (Ne.symm hjk)]
               exact hall j hj'
+        | @consVariants _ _ _ _ _ _ _ τs' _ υs' V' h0 h1 hcore hlk hlenυ hall =>
+            /- round m639A: Subtype-Cons-Variants (as Subtype-Cons) -/
+            simp only [Ty.cons.injEq] at h0
+            obtain ⟨rfl, rfl, rfl, rfl⟩ := h0
+            subst h1
+            have hfld : ∀ j (hj : j < (υs.set k σ₀').length) (hj' : j < υs'.length),
+                SubtypeTF D Δ Θ Α (υs.set k σ₀')[j] υs'[j] := by
+              intro j hj hj'
+              have hj₀ : j < υs.length := by simpa using hj
+              by_cases hjk : j = k
+              · subst hjk
+                simp only [List.getElem_set_self]
+                have h₁ := hall j hj₀
+                rw [e₀] at h₁
+                exact ihA _ Θ Α _ (Nat.lt_succ_self _) hΘ hΑ (hτ.sub fun x hx =>
+                  Ty.mem_lifetimes_variants.mpr ⟨_, Variants.lookup_mem hlk, _,
+                    List.getElem_mem hj', hx⟩) h₁
+              · simp only [List.getElem_set_ne (Ne.symm hjk)]
+                exact hall j hj₀
+            have hlen' : (υs.set k σ₀').length = υs'.length := by simpa using hlenυ
+            exact .consVariants rfl rfl
+              (Subtype.cons_variants_fields hD hcore hwf hlk hlen'
+                fun j hj hj' => (hfld j hj hj').toSubtype)
+              hlk hlen' fun j hj => hfld j hj (hlen' ▸ hj)
         | consAdt hlτ h0 h1 hT' hlα hlenτ hcomp' hwτ hn' hex hτf hlenυ hall =>
             simp only [Ty.cons.injEq] at h0
             obtain ⟨rfl, rfl, rfl, rfl⟩ := h0
@@ -805,6 +871,67 @@ theorem Ty.SpinePath.crossing (hD : D.WellFormed) (hBad : BadUp Θ₀ Bad)
                 (spineFieldTypesSafe D Bad _ _ _ _ _ _ j _ hT' hτ hτf (List.getElem?_eq_getElem _)) h₁
             · simp only [List.getElem_set_ne (Ne.symm hjk)]
               exact hall j hj'
+        | mutLoanRight h0 h1 hsub =>
+            subst h0 h1
+            exact SubtypeTF.spine_mutLoanRight hrec hΘ hΑ hτ hsub
+        | mutLoanRightForget h0 h1 hsub hf =>
+            subst h0 h1
+            exact SubtypeTF.spine_mutLoanRightForget hrec hB hΘ hΑ hτ hsub hf
+        | shrLoanRight h0 h1 hsub =>
+            subst h0 h1
+            exact SubtypeTF.spine_shrLoanRight hBad hrec hΘ hΑ hτ hsub
+        | resLoanRight h1 hd hc₁ hc₂ hsub hw₁ hw₂ =>
+            subst h1
+            exact SubtypeTF.spine_resLoanRight hrec hΘ hΑ hτ hd hc₁ hc₂ hsub hw₁ hw₂
+        | resBorrowRight h1 hsub hw =>
+            subst h1
+            exact SubtypeTF.spine_resBorrowRight hrec hΘ hΑ hτ hsub hw
+        | bot h0 h1 hf hc hw =>
+            subst h0 h1
+            exact SubtypeTF.spine_bot hB hcomp hΘ hΑ hf hc hw
+        | mutBorrowDeadRight h1 hd hf hpc hc =>
+            exact SubtypeTF.spine_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+        | shrBorrowDeadRight h1 hd hf hc =>
+            exact SubtypeTF.spine_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
+        | _ => simp only [reduceCtorEq] at *
+  | @variants T τs W n υs k σ₀ σ₀' hl hget hp₀ ih =>
+      /- round m639A: a field of a present variant of a set of variants -/
+      intro hwf
+      obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
+      have hw₀ : σ₀.WellFormed D Δ := by
+        rw [← e₀]
+        exact (Ty.WellFormed.variants_inv hwf).2 _ _ hl _ hk
+      obtain ⟨ihA, ihB⟩ := ih hw₀
+      have hcomp := (Ty.SpinePath.variants hl hget hp₀).compat hcu hwf
+      have hB : SpineRecB D Δ Θ₀ Bad (.variants T τs W)
+          (.variants T τs (W.set n (some (υs.set k σ₀')))) := by
+        intro Θ Α inside hΘ hΑ hf
+        have hh := hf.forgetHead hD hwf
+        simp only [ForgetHead] at hh
+        exact Forgettable.variants_setField_m639 hD hwf hl hf
+          (ihB Θ Α inside hΘ hΑ (hh υs (Variants.lookup_mem hl) σ₀ (List.mem_of_getElem? hget)))
+      refine ⟨fun m => ?_, hB⟩
+      induction m with
+      | zero => intro _ _ _ hlt; omega
+      | succ m ihm =>
+        intro Θ Α τ hlt hΘ hΑ hτ h
+        have hrec : SpineRecA D Δ Θ₀ Bad (.variants T τs W)
+            (.variants T τs (W.set n (some (υs.set k σ₀')))) (sizeOf τ) :=
+          fun Θ' Α' τ' hlt' => ihm Θ' Α' τ' (by omega)
+        have hstep : ((∃ T' τs' V', τ = .variants T' τs' V') ∨
+            (∃ T' αs' τs', τ = .adt T' αs' τs') ∨ ∃ T' n' τs' υs', τ = .cons T' n' τs' υs') →
+            SubtypeTF D Δ Θ Α (.variants T τs (W.set n (some (υs.set k σ₀')))) τ := by
+          intro hstr
+          obtain ⟨τ₀, hc, -, hvs, hreb⟩ := SubtypeTF.variants_fieldStep_m638 hD hwf h hstr hl hget
+          exact hreb _ (ihA _ Θ Α _ (Nat.lt_succ_self _) hΘ hΑ (hτ.sub (Ty.VariantsFieldStep_m638.lifetimes_subset hvs)) hc)
+        cases h with
+        | refl he =>
+            subst he
+            exact hstep (.inl ⟨_, _, _, rfl⟩)
+        | variants _ h1 => exact hstep (.inl ⟨_, _, _, h1⟩)
+        | variantsAdt _ h1 => exact hstep (.inr (.inl ⟨_, _, _, h1⟩))
+        | variantsCons _ h1 => exact hstep (.inr (.inr ⟨_, _, _, _, h1⟩))
+        | variantsStruct _ h1 => exact hstep (.inr (.inr ⟨_, _, _, _, h1⟩))
         | mutLoanRight h0 h1 hsub =>
             subst h0 h1
             exact SubtypeTF.spine_mutLoanRight hrec hΘ hΑ hτ hsub

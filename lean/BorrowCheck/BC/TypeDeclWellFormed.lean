@@ -80,6 +80,11 @@ def Ty.allTypeVars : Ty → Finset String
   | .fnPtr _ _ τs τ => τs.foldl (fun acc τ => acc ∪ τ.allTypeVars) ∅ ∪ τ.allTypeVars
   | .symbolic _ _ => ∅
   | .ifThenElse _ τ₀ τ₁ => τ₀.allTypeVars ∪ τ₁.allTypeVars
+  | .variants _ τs V =>
+      τs.foldl (fun acc τ => acc ∪ τ.allTypeVars) ∅ ∪
+        V.foldl (fun acc υs? => acc ∪ match _ : υs? with
+          | none => ∅
+          | some υs => υs.foldl (fun acc υ => acc ∪ υ.allTypeVars) ∅) ∅
 
 /-- No empty lifetime occurs anywhere in a type. -/
 def Ty.noEmptyLifetime : Ty → Prop
@@ -108,6 +113,9 @@ def Ty.noEmptyLifetime : Ty → Prop
         (∀ τ' ∈ τs, τ'.noEmptyLifetime) ∧ τ.noEmptyLifetime
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => τ₀.noEmptyLifetime ∧ τ₁.noEmptyLifetime
+  | .variants _ τs V =>
+      (∀ τ ∈ τs, τ.noEmptyLifetime) ∧
+        (∀ υs, some υs ∈ V → ∀ υ ∈ υs, υ.noEmptyLifetime)
 
 /-- *Consistency*: every free lifetime and type variable referred to by the
     constructor fields is bound (`Ty.lifetimes` only collects free
@@ -374,7 +382,7 @@ def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl)
 
 /-- `type_vars(τ)`: the type variables that occur in a type, *ignoring layout
     annotations*: the type of a `⊥` and the type arguments of a constructor
-    application. Unlike `Ty.allTypeVars`, which collects every occurrence.
+    application or of a set of variants. Unlike `Ty.allTypeVars`, which collects every occurrence.
     See `doc/BC/15-adt.typ` (§ Well-formed callability conditions). -/
 @[typst "ptyvars" [true] false]
 def Ty.typeVars : Ty → Finset String
@@ -394,6 +402,10 @@ def Ty.typeVars : Ty → Finset String
   | .fnPtr _ _ τs τ => τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ∪ τ.typeVars
   | .symbolic _ _ => ∅
   | .ifThenElse _ τ₀ τ₁ => τ₀.typeVars ∪ τ₁.typeVars
+  | .variants _ _ V =>
+      V.foldl (fun acc υs? => acc ∪ match _ : υs? with
+        | none => ∅
+        | some υs => υs.foldl (fun acc υ => acc ∪ υ.typeVars) ∅) ∅
 
 /-- `fn_vars(𝒟, τ) = A`: `A` is the set of the type variables that occur in `τ`
     at a position that `τ` compares in the `fnptr` mode: inside a
@@ -520,6 +532,21 @@ inductive Ty.FnVars (D : DeclCtx) : Ty → Set String → Prop where
       v = .fnPtr n C τs τ →
       A = ((Ty.fnPtr n C τs τ).typeVars : Set String) →
       FnVars D v A
+  /-- FnVars-Variants: `fn_vars(𝒟, T⟨τs⟩.V) = ⋃_(n, υs | V(n) = some υs) ⋃_k fn_vars(𝒟, υ_k)`.
+      The sets of the inner union of the constructor `n` are given by the
+      partial function `As`, defined on the constructors of the set (as for
+      `FnVars-Cons`, with a length premise); the bound `hk'` is Lean-only: it
+      follows from the length premise. -/
+  | variants : ∀ {v : Ty} {A : Set String} {T : String} {τs : List Ty}
+      {V : List (Option (List Ty))}
+      {As : (n : Nat) → (υs : List Ty) → Variants.lookup V n = some υs → List (Set String)},
+      v = .variants T τs V →
+      (∀ n υs (h : Variants.lookup V n = some υs), (As n υs h).length = υs.length) →
+      (∀ n υs (h : Variants.lookup V n = some υs) k (hk : k < υs.length)
+        (hk' : k < (As n υs h).length), FnVars D υs[k] (As n υs h)[k]) →
+      A = ⋃ n, ⋃ υs, ⋃ (h : Variants.lookup V n = some υs),
+        ⋃ k : Fin (As n υs h).length, (As n υs h)[k] →
+      FnVars D v A
 
 /-- *Well-formed callability conditions*: every type variable of a declared field
     compared in the `fnptr` mode is marked `Call`:
@@ -569,6 +596,11 @@ def Ty.restrictedLfts : Ty → Finset Lifetime
         τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
   | .cons _ _ _ υs => υs.foldl (fun acc υ => acc ∪ υ.restrictedLfts) ∅
   | .fnPtr n C τs τ => (Ty.fnPtr n C τs τ).lifetimes
+  /- As for a constructor application. -/
+  | .variants _ _ V =>
+      V.foldl (fun acc υs? => acc ∪ match _ : υs? with
+        | none => ∅
+        | some υs => υs.foldl (fun acc υ => acc ∪ υ.restrictedLfts) ∅) ∅
 
 /-- *Well-formed existential lifetimes*: no existential lifetime of a constructor
     occurs at a restricted position in its fields:
@@ -629,6 +661,7 @@ attribute [docRule "IfThenElse"] Ty.FnVars.ifThenElse
 attribute [docRule "Adt"] Ty.FnVars.adt
 attribute [docRule "Cons"] Ty.FnVars.cons
 attribute [docRule "FnPtr"] Ty.FnVars.fnPtr
+attribute [docRule "Variants"] Ty.FnVars.variants
 
 end BorrowCheck.BC
 

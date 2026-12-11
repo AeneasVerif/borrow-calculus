@@ -82,7 +82,7 @@ theorem InitialViews.visibleViewSpine
       | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
       | virtualMutLoan | shrBorrow | deadShrBorrow | bot | resBorrow
       | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow
-      | ifThenElse | fnPtr =>
+      | ifThenElse | fnPtr | variants =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
 
@@ -166,7 +166,7 @@ theorem CyclicRepr.visibleViewSpine
       | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
       | virtualMutLoan | shrBorrow | deadShrBorrow | bot | resBorrow
       | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow
-      | ifThenElse | fnPtr =>
+      | ifThenElse | fnPtr | variants =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => cases hs
 
@@ -269,6 +269,9 @@ theorem CyclicRepr.visible_spine_image
   | cyclicMutBorrow hv hp hr ih | virtualMutLoan hv hp hr ih | bot hv hp hr ih
   | deadShrBorrow hv hp hr ih | deadMutBorrow hv hp hr ih
   | activatedResLoan hv hp hr ih | activatedResBorrow hv hp hr ih | cyclicResLoan hv hp hr ih =>
+      subst_vars
+      cases hs
+  | fieldVariants hv hget hp hr ih =>
       subst_vars
       cases hs
 
@@ -385,6 +388,9 @@ theorem CyclicRepr.write_visible_image
   | deadShrBorrow hv hp hout hw ih | deadMutBorrow hv hp hout hw ih
   | activatedResLoan hv hp hout hw ih | activatedResBorrow hv hp hout hw ih
   | cyclicResLoan hv hp hout hw ih => subst_vars; cases hs
+  | fieldVariants hv hget hp hout hw ih =>
+      subst_vars
+      cases hs
 
 theorem InitialPreparation.visible_shared_spine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

@@ -21,7 +21,7 @@ theorem Value.loanId_of_resLoanFlag {u : Value} {r : LoanId} {b : Bool}
 theorem Value.mem_resFalseLoans_of_child {v c : Value} {e : PathElem} {r : LoanId}
     (hc : v.childAt e = some c) (hr : r ∈ c.resFalseLoans) : r ∈ v.resFalseLoans := by
   cases v with
-  | tuple vs | adt _ _ _ _ _ vs =>
+  | tuple vs | adt _ _ _ _ _ vs | variants _ _ _ vs =>
       cases e <;> simp only [Value.childAt, reduceCtorEq] at hc
       simp only [Value.resFalseLoans]
       exact Values.mem_resFalseLoans.mpr ⟨c, List.mem_of_getElem? hc, hr⟩
@@ -53,7 +53,7 @@ theorem Value.mem_resFalseLoans_of_child {v c : Value} {e : PathElem} {r : LoanI
 theorem Value.resFalseLoans_cases {v : Value} {r : LoanId} (hr : r ∈ v.resFalseLoans) :
     v.resLoanFlag = some (r, false) ∨ ∃ e c, v.childAt e = some c ∧ r ∈ c.resFalseLoans := by
   cases v with
-  | tuple vs | adt _ _ _ _ _ vs =>
+  | tuple vs | adt _ _ _ _ _ vs | variants _ _ _ vs =>
       simp only [Value.resFalseLoans] at hr
       obtain ⟨c, hc, hrc⟩ := Values.mem_resFalseLoans.mp hr
       obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hc
@@ -137,7 +137,7 @@ theorem Value.resKept_strictView : ∀ (v : Value), v.ResKept v.strictView := by
           r ∈ c.resFalseLoans → r ∈ c.strictView.resFalseLoans :=
         fun hc h => ih _ (hsize ▸ Value.sizeOf_childAt hc) _ rfl r h
       cases v with
-      | tuple vs | adt _ _ _ _ _ vs =>
+      | tuple vs | adt _ _ _ _ _ vs | variants _ _ _ vs =>
           simp only [Value.resFalseLoans, Value.strictView] at hr ⊢
           obtain ⟨c, hc, hrc⟩ := Values.mem_resFalseLoans.mp hr
           obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hc
@@ -190,7 +190,7 @@ mutual
 /-- The strict view keeps the dead fold anchors. -/
 theorem Value.anchorsDead_strictView {Γa : BC.LftCtx} :
     ∀ (v : Value), v.AnchorsDead Γa → v.strictView.AnchorsDead Γa
-  | .tuple vs, h => by
+  | .tuple vs, h | .variants _ _ _ vs _, h => by
       simp only [Value.strictView, Value.AnchorsDead] at h ⊢
       exact Values.anchorsDead_strictView vs h
   | .adt _ _ _ _ _ vs _ _ _, h => by
@@ -223,7 +223,7 @@ mutual
 /-- The strict view keeps the contained fold anchors. -/
 theorem Value.anchorsContained_strictView {Γa : BC.LftCtx} :
     ∀ (v : Value), v.AnchorsContained Γa → v.strictView.AnchorsContained Γa
-  | .tuple vs, h | .adt _ _ _ _ _ vs _ _ _, h => by
+  | .tuple vs, h | .adt _ _ _ _ _ vs _ _ _, h | .variants _ _ _ vs _, h => by
       simp only [Value.strictView, Value.AnchorsContained] at h ⊢
       exact Values.anchorsContained_strictView vs h
   | .shrLoan vis _ α c, h => by
@@ -296,6 +296,11 @@ theorem Write.resFalseLoans_perm {w w' nt : Value} {P : PathElems} (h : Write w 
       subst hv hout
       obtain ⟨r, hr, hp⟩ := ih
       exact ⟨r, .fieldAdt rfl hl hP hr, by
+        simpa only [Value.resFalseLoans] using Values.resFalseLoans_set_perm hp hl⟩
+  | fieldVariants hv hl hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .fieldVariants rfl hl hP hr, by
         simpa only [Value.resFalseLoans] using Values.resFalseLoans_set_perm hp hl⟩
   | var hv hP hout _ ih =>
       subst hv hout

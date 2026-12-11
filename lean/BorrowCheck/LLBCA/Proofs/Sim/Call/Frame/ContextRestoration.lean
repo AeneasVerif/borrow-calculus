@@ -187,6 +187,15 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
         (fun hr => hvars (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr))
         (fun hr => hhid (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr))
         (hvs.get i hi)
+  | variants T n τs vs V =>
+      obtain ⟨hnone, hdecl, hvs⟩ := h
+      refine ⟨hnone, hdecl, ?_⟩
+      apply values_wf_of_get
+      intro i hi
+      exact value_wf_restore hD hΓ hΓ'
+        (fun hr => hvars (.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl hr))
+        (fun hr => hhid (.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl hr))
+        (hvs.get i hi)
   | bot v τ =>
       cases v with
       | none => exact h
@@ -207,6 +216,9 @@ decreasing_by
         omega
       | have hs := List.sizeOf_lt_of_mem (List.getElem_mem hi)
         simp only [Value.adt.sizeOf_spec]
+        omega
+      | have hs := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+        simp only [Value.variants.sizeOf_spec]
         omega
 
 /-- All cross-frame linkage transports with semantic context order; only

@@ -150,7 +150,7 @@ theorem Value.Endable.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {o
       | virtualMutLoan _ hP | fakeMutLoan _ hP | bot _ hP | shrLoan _ hP
       | deadMutBorrow _ hP | deadShrBorrow _ hP
       | activatedResBorrow _ hP | resLoan _ hP | activatedResLoan _ hP
-      | cyclicResLoan _ hP | fieldTuple _ _ hP | fieldAdt _ _ hP
+      | cyclicResLoan _ hP | fieldTuple _ _ hP | fieldAdt _ _ hP | fieldVariants _ _ hP
       | ifThenElse _ hP => cases hP
   | var hv hP hout hw ih =>
       intro hback hnew hread hann hend
@@ -250,6 +250,15 @@ theorem Value.Endable.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {o
           · exact ih hback hnew (hread.after_child (e := .field i) hi)
               (hann.child (e := .field i) hi) (hend _ (List.mem_of_getElem? hi))
       · next hc => rwa [if_neg hc] at hend
+  | @fieldVariants _ _ _ _ _ _ _ _ _ _ i _ _ hv hi hP hout hw ih =>
+      intro hback hnew hread hann hend
+      subst hv hP hout
+      simp only [Value.Endable] at hend ⊢
+      refine ⟨fun w hw' => ?_, hend.2⟩
+      rcases List.mem_or_eq_of_mem_set hw' with h | rfl
+      · exact hend.1 w h
+      · exact ih hback hnew (hread.after_child (e := .field i) hi)
+          (hann.child (e := .field i) hi) (hend.1 _ (List.mem_of_getElem? hi))
   | ifThenElse hv hP hout hw ih =>
       intro hback hnew hread hann hend
       subst hv hP hout
@@ -586,7 +595,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
         | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv
-        | fnPtr hv => cases hv
+        | fnPtr hv | variants hv => cases hv
       · intro he
         simp only [Value.Endable, endLftOpt_coe] at he ⊢
         have he' := he
@@ -657,7 +666,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | cyclicMutLoan hv | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv
         | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv | activatedResLoan hv
-        | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv | fnPtr hv => cases hv
+        | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv | fnPtr hv
+            | variants hv => cases hv
       · intro he
         simp only [Value.Endable, endLftOpt_coe] at he ⊢
         rw [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.monadLift_eq_ofOpt] at he ⊢
@@ -711,7 +721,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resBorrow hv | activatedResLoan hv
         | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv
-        | fnPtr hv => cases hv
+        | fnPtr hv | variants hv => cases hv
       · intro he
         have hmb : (BC.Ty.mutBorrow α p current.toBC).WellFormedL D Δ.toBC :=
           BC.Ty.WellFormedL.mutBorrow_iff.mpr
@@ -765,7 +775,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | activatedResLoan hv
         | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv
-        | fnPtr hv => cases hv
+        | fnPtr hv | variants hv => cases hv
       · intro he
         simp only [Value.Endable] at he ⊢
         exact ⟨he.1, fun _ => he.2 hd⟩
@@ -808,7 +818,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | cyclicMutLoan hv | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv
         | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv | activatedResLoan hv
-        | activatedResBorrow hv | cyclicResLoan hv | box hv | adt hv | bot hv | fnPtr hv => cases hv
+        | activatedResBorrow hv | cyclicResLoan hv | box hv | adt hv | bot hv | fnPtr hv
+            | variants hv => cases hv
       · intro he
         simp only [Value.Endable, BC.LftVar.monadLift_eq_ofOpt] at he ⊢
         obtain ⟨hdβ, hc⟩ := BC.Ty.Endable_mutBorrow.mp he

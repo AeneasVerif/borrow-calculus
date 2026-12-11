@@ -278,6 +278,20 @@ theorem subst_eq_substDecl_of_support {σ : BC.RenSubst} {T_d : BC.TypeDecl}
         (fun β hb => hshiftL β (hl.1.1 β hb))
       simp only [BC.Ty.subst, BC.RenSubst.coe_shift, BC.Ty.substDecl, hv, hτ]
       rw [← hC]
+  | variants T us V ihu ihV =>
+      intro hl ht
+      rw [BC.Ty.subst_variants, BC.Ty.substDecl_variants]
+      have hu : us.map (BC.Ty.subst σ) = us.map (BC.Ty.substDecl T_d αs τs) :=
+        List.map_congr_left fun u hu => ihu u hu
+          (support_list (fun β hb => hl β (BC.Ty.mem_fullLifetimes_variants.mpr (Or.inl hb))) hu)
+          (support_list (fun a ha => ht a (BC.Ty.mem_allTypeVars_variants.mpr (Or.inl ha))) hu)
+      have hV : V.map (Option.map (List.map (BC.Ty.subst σ))) =
+          V.map (Option.map (List.map (BC.Ty.substDecl T_d αs τs))) :=
+        BC.Variants.map_optMap_congr fun υs hυs => List.map_congr_left fun υ hυ =>
+          ihV υs hυs υ hυ
+            (fun β hb => hl β (BC.Ty.mem_fullLifetimes_variants.mpr (Or.inr ⟨υs, hυs, υ, hυ, hb⟩)))
+            (fun a ha => ht a (BC.Ty.mem_allTypeVars_variants.mpr (Or.inr ⟨υs, hυs, υ, hυ, ha⟩)))
+      rw [hu, hV]
 
 /-- Substituting commutes with erasing the layout annotations, up to erasure. -/
 theorem eraseLayout_subst_eraseLayout (τ : BC.Ty) :
@@ -315,6 +329,13 @@ theorem eraseLayout_subst_eraseLayout (τ : BC.Ty) :
         ih σ.shift]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro σ; simp only [BC.Ty.eraseLayout, BC.Ty.subst, ih₀ σ, ih₁ σ]
+  | variants T us V _ ihV =>
+      intro σ
+      simp only [BC.Ty.eraseLayout_variants, BC.Ty.subst_variants, BC.Variants.map_optMap_map]
+      congr 1
+      apply BC.Variants.map_optMap_congr
+      intro υs hυs
+      exact List.map_congr_left fun υ hυ => ihV υs hυs υ hυ σ
 
 /-- Declaration substitution commutes with erasing the layout annotations, up to
     erasure. -/
@@ -371,6 +392,15 @@ theorem typeVars_eraseLayout_subset (τ : BC.Ty) :
       intro a ha
       simp only [BC.Ty.eraseLayout, BC.Ty.allTypeVars, Finset.mem_union] at ha ⊢
       exact ha.imp (ih₀ a) (ih₁ a)
+  | variants T us V _ ihV =>
+      intro a ha
+      rw [BC.Ty.eraseLayout_variants, BC.Ty.mem_allTypeVars_variants] at ha
+      rw [BC.Ty.mem_allTypeVars_variants]
+      rcases ha with ha | ⟨υs', hυs', υ', hυ', ha⟩
+      · simp at ha
+      · obtain ⟨υs, hυs, rfl⟩ := BC.Variants.some_mem_map_optMap.mp hυs'
+        obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+        exact Or.inr ⟨υs, hυs, υ, hυ, ihV υs hυs υ hυ a ha⟩
 
 /-- The two call substitutions coincide on scoped signature types. This does
     not require injective actual lifetime arguments, nor does it assert that
@@ -481,6 +511,18 @@ theorem eraseAllLfts_subst_eq_substDecl {σ : BC.RenSubst} {T_d : BC.TypeDecl}
       congr 1
       exact List.map_congr_left fun v hv => ihv v hv
         (support_list (fun a ha => hshiftT a (ht.1 a ha)) hv)
+  | variants T us V ihu ihV =>
+      intro ht
+      rw [BC.Ty.subst_variants, BC.Ty.substDecl_variants, BC.Ty.eraseAllLfts_variants,
+        BC.Ty.eraseAllLfts_variants, BC.Variants.map_optMap_map, BC.Variants.map_optMap_map]
+      simp only [List.map_map]
+      congr 1
+      · exact List.map_congr_left fun u hu => ihu u hu (αs := αs)
+          (support_list (fun a ha => ht a (BC.Ty.mem_allTypeVars_variants.mpr (Or.inl ha))) hu)
+      · apply BC.Variants.map_optMap_congr
+        intro υs hυs
+        exact List.map_congr_left fun υ hυ => ihV υs hυs υ hυ (αs := αs)
+          (fun a ha => ht a (BC.Ty.mem_allTypeVars_variants.mpr (Or.inr ⟨υs, hυs, υ, hυ, ha⟩)))
 
 /-- The two call substitutions of a signature type differ at most in the lifetimes of
     its layout annotations: `FunDecl.WellFormed` only binds the lifetimes outside them,

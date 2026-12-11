@@ -1309,7 +1309,7 @@ theorem Env.CallerKillSteps.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γs 
     obtain ⟨hrel', -, hwfv⟩ := hR
     have hvQ₀ := hrel'.visibleAlongUpToFolded_back hvQ
     obtain ⟨r, hr₀, hrr⟩ := hrel'.read_back hr
-    obtain ⟨q, αs₀, cs, ζ₀, φ₀, rfl, hq, hl, -⟩ := hrr.invert_back
+    obtain ⟨q, αs₀, cs, ζ₀, φ₀, rfl, hq, hl, -⟩ | ⟨-, -, -, ⟨⟩, -⟩ := hrr.invert_back
     have hq0 : q = false := by
       rcases hq with ⟨hq, -⟩ | ⟨hq, -⟩
       · exact hq.symm
@@ -1755,6 +1755,13 @@ theorem Write.initLfts_mono {source target old new : Value} {P : PathElems}
       cases cons with
       | false => simp only [Value.initLfts, subset_rfl]
       | true => simpa only [Value.initLfts] using Values.initLfts_set_mono hget hb
+  | fieldVariants hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) h
+      simp only [Value.initLfts]
+      split_ifs
+      · exact Values.initLfts_set_mono hget hb
+      · exact subset_rfl
 
 /-- **The frozen hidden lifetimes across a step transporting the outer frames exactly and keeping
     the anchor pairs.** -/
@@ -1862,9 +1869,9 @@ theorem EvalStmt.free_folds {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx
               simp only [Value.folds, List.nil_append] at hp
               exact hp.mem_iff
   | abort hs | nop hs | «return» hs | «break» hs | «continue» hs | assign hs | assignAbort hs
-  | switchBranch hs | switchFallback hs | «match» hs | loopOutOfFuel hs | loopContinue hs
-  | loopExit hs | callOutOfFuel hs | callBodyReturn hs | callBodyStop hs | callPtrOutOfFuel hs
-  | callPtrBodyReturn hs | callPtrBodyStop hs | switchSymbolic hs => cases hs
+  | switchBranch hs | switchFallback hs | «match» hs | matchVariants hs | loopOutOfFuel hs
+  | loopContinue hs | loopExit hs | callOutOfFuel hs | callBodyReturn hs | callBodyStop hs
+  | callPtrOutOfFuel hs | callPtrBodyReturn hs | callPtrBodyStop hs | switchSymbolic hs => cases hs
 
 /-- `Eval-Free` adds no hidden lifetime: the freed content moves to an anonymous binding. -/
 theorem EvalStmt.free_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
@@ -1889,9 +1896,9 @@ theorem EvalStmt.free_hidden {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCt
               · exact Env.mem_hidden_of_lookup hl a h
               · simp [Value.hidden] at h
   | abort hs | nop hs | «return» hs | «break» hs | «continue» hs | assign hs | assignAbort hs
-  | switchBranch hs | switchFallback hs | «match» hs | loopOutOfFuel hs | loopContinue hs
-  | loopExit hs | callOutOfFuel hs | callBodyReturn hs | callBodyStop hs | callPtrOutOfFuel hs
-  | callPtrBodyReturn hs | callPtrBodyStop hs | switchSymbolic hs => cases hs
+  | switchBranch hs | switchFallback hs | «match» hs | matchVariants hs | loopOutOfFuel hs
+  | loopContinue hs | loopExit hs | callOutOfFuel hs | callBodyReturn hs | callBodyStop hs
+  | callPtrOutOfFuel hs | callPtrBodyReturn hs | callPtrBodyStop hs | switchSymbolic hs => cases hs
 
 /-- A read of the outer frames is a read of the environment, past its current frame. -/
 theorem EnvRead.of_outFrames {Ω : Env} {π : Path} {v : Value} (h : EnvRead Ω.outFrames π v) :

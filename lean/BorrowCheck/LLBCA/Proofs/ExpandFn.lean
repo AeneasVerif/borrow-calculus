@@ -73,6 +73,9 @@ def Value.expandFn (s : SymbolicId) (b : Bool) : Value → Value
       .adt T n cons (if cons then αs else αs.map fun (αs, θ₀) => (αs, θ₀.expandFn s b))
         (if cons then τs else τs.map (BC.Ty.expandFn s b))
         (vs.map (expandFn s b)) ηs ζ φ
+  | .variants T n τs vs V =>
+      .variants T n τs (vs.map (expandFn s b))
+        (V.map (Option.map (List.map (BC.Ty.expandFn s b))))
   | .bot none τ => .bot none τ
   | .bot (some v) τ => .bot (some (expandFn s b v)) τ
   | .fnPtr f τs τ_fn τ_fn_0 =>

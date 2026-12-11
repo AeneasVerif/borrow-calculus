@@ -175,6 +175,26 @@ theorem Write.initial_wellFormed
           rw [heq] at hold
           simpa only [List.getElem_set_self] using hrel.hasType_exact hold
         · simpa [List.getElem_set, Ne.symm hki] using htyped hfalse k hk₀ hk'
+  | @fieldVariants source new target inner inner' T n τs vs V i Pi Q
+      hv hget hPi hout hw ih =>
+      subst_vars
+      obtain ⟨hi, heq⟩ := List.getElem?_eq_some_iff.mp hget
+      have hr := hread.after_child (by simpa [Value.childAt] using hget)
+      have hrel := InitialViews.of_write hr hsub hw
+      obtain ⟨hnone, ⟨T_d, hT, hn, hbc, hfields⟩, hvals⟩ := hsrc
+      have hchild := Values.WellFormed.get hvals i hi
+      rw [heq] at hchild
+      refine ⟨hnone, ⟨T_d, hT, hn, hbc, fun τf hf => ?_⟩,
+        Values.WellFormed.set hvals hi (ih hr hchild rfl)⟩
+      obtain ⟨hlen, hcomp⟩ := hfields τf hf
+      refine ⟨by simpa using hlen, fun k hk hk' => ?_⟩
+      have hk₀ : k < vs.length := by simpa using hk
+      by_cases hki : k = i
+      · subst k
+        have hold := hcomp i hi hk'
+        rw [heq] at hold
+        simpa only [List.getElem_set_self] using hrel.compatType_exact hold
+      · simpa [List.getElem_set, Ne.symm hki] using hcomp k hk₀ hk'
 
 /-- Construct a checked initial step at an arbitrary physical path. The
     replacement's actual shared link is supplied against the source, while all

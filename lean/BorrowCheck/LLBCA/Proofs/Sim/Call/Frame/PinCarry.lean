@@ -223,7 +223,7 @@ theorem Env.RevealPayload.pin {G : BC.LftCtx} {F : Finset Lifetime} {Ω : Env} {
       (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p w).toBC := fun _ => by
     simp only [Value.toBC]
     exact BC.SubtypeM.reflOld rfl
-  have hpre := Write.forgettable_pre hr hsub
+  have hpre := Write.forgettable_pre_or hr hsub (.inr (by simp only [Value.toBC]))
   have hvis₀ := Write.visibleAlong_back_swap hw hr hvc Q₀ hvis
   obtain ⟨y, hy, hyy⟩ := Write.read_back_swap hw hr hchild hy'
   have hct₀ : y.IsContentContainer := by
@@ -276,7 +276,8 @@ theorem Env.KillCarry.pin {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx} {Ω 
   have hto : (Value.pinnedMutBorrow ℓ α₀ none τ_p_0 τ_p w.toBC w).toBC =
       (Value.mutBorrow ℓ α₀ none τ_p_0 τ_p w).toBC := by simp only [Value.toBC]
   have hold : Env.KillCarryOld D Δ L Φ Ξ Ω Ξ Ω' := by
-    refine ⟨Env.KillStepsCarry.one_write hr hw (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
+    refine ⟨Env.KillStepsCarry.one_write (hvw := .inr hto) hr hw
+        (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
         (hctx Ξ).symm fun k F _ hk π' hp hq => ?_, ?_, ?_, ?_,
       Env.AnchCarryP_m155I.of_envWrite_m167B hr hw (fun _ root out _ hrd hwr =>
         Value.AnchRootStep_m167B.of_write hrd hwr
@@ -297,7 +298,7 @@ theorem Env.KillCarry.pin {L Φ : Nat → Finset Lifetime} {Ξ : BC.LftCtx} {Ω 
     · refine .ofReal (Env.KillStepsCarryV.of_pairs_m290B fun k _ _ hk => ?_)
       rw [hctx]
       exact Env.CallerKillStepsV.iterate_write k hr hw
-        (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
+        (fun _ => by rw [hto]; exact BC.Subtype.refl' _) (.inr hto)
         (fun π' hp hq _ => by
           obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k hp hq
           exact Env.CallerKillStepsVBelow.of_pin hk hr' hw'

@@ -94,6 +94,22 @@ inductive Value.WalkReach (D : BC.DeclCtx) : Value → BC.Ty → PathElems → B
       Value.WalkReach D w τ P u →
       Value.WalkReach D (.adt T n c h τs' vs ηs ζ φ)
         (.adt T (αsT.map BC.LftVar.ofOpt) τsT) (.field k :: P) u
+  /-- (Merge with sets of variants) a constructed ADT value at a set of variants: the field
+      types of its actual constructor `n` in the set. -/
+  | variants {T : String} {n : Nat} {c : Bool} {h : Option AdtHeader} {τs' : List BC.Ty}
+      {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+      {τs : List BC.Ty} {V : List (Option (List BC.Ty))} {υs : List BC.Ty} {k : Nat}
+      {w : Value} {υ u : BC.Ty} {P : PathElems} :
+      BC.Variants.lookup V n = some υs → vs[k]? = some w → υs[k]? = some υ →
+      Value.WalkReach D w υ P u →
+      Value.WalkReach D (.adt T n c h τs' vs ηs ζ φ) (.variants T τs V) (.field k :: P) u
+  /-- (Merge with sets of variants) a field of a set-of-variants value, at the type of the field
+      of its variant in a structural type. -/
+  | vField {T : String} {n : Nat} {τs₀ : List BC.Ty} {vs : List Value}
+      {V₀ : List (Option (List BC.Ty))} {τ : BC.Ty} {k : Nat} {w : Value} {υ u : BC.Ty}
+      {P : PathElems} :
+      vs[k]? = some w → Value.VFieldTy D T n k τ υ → Value.WalkReach D w υ P u →
+      Value.WalkReach D (.variants T n τs₀ vs V₀) τ (.field k :: P) u
 
 /-- A mutable borrow has no loan child. -/
 private theorem mutBorrow_childAt_loan {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
@@ -307,6 +323,34 @@ theorem Value.StructAtD.split_mutBorrow {ℓ : LoanId} {α₀ : Lifetime} {α : 
           rcases ih hu hS hrc with ⟨R₁, R₂, B, hR, hw''⟩ | ⟨T, β', P', C, hre, hT, hc⟩
           · exact .inl ⟨_ :: R₁, R₂, B, by rw [hR]; rfl, .adt hd hvk hτk hw''⟩
           · exact .inr ⟨T, β', P', C, .adt hd hvk hτk hre, hT, hc⟩
+  | variants hlt hn hvk hυk _ ih =>
+      intro R hS hr
+      cases R with
+      | nil => cases Read.det hr (.base rfl rfl)
+      | cons e R =>
+          simp only [List.cons_append, List.cons.injEq] at hS
+          obtain ⟨rfl, hS⟩ := hS
+          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+          simp only [Value.childAt] at hc
+          rw [hvk] at hc
+          cases hc
+          rcases ih hu hS hrc with ⟨R₁, R₂, B, hR, hw''⟩ | ⟨T, β', P', C, hre, hT, hc⟩
+          · exact .inl ⟨_ :: R₁, R₂, B, by rw [hR]; rfl, .variants hlt hn hvk hυk hw''⟩
+          · exact .inr ⟨T, β', P', C, .variants hn hvk hυk hre, hT, hc⟩
+  | vField hlt hvk hυk _ ih =>
+      intro R hS hr
+      cases R with
+      | nil => cases Read.det hr (.base rfl rfl)
+      | cons e R =>
+          simp only [List.cons_append, List.cons.injEq] at hS
+          obtain ⟨rfl, hS⟩ := hS
+          obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+          simp only [Value.childAt] at hc
+          rw [hvk] at hc
+          cases hc
+          rcases ih hu hS hrc with ⟨R₁, R₂, B, hR, hw''⟩ | ⟨T, β', P', C, hre, hT, hc⟩
+          · exact .inl ⟨_ :: R₁, R₂, B, by rw [hR]; rfl, .vField hlt hvk hυk hw''⟩
+          · exact .inr ⟨T, β', P', C, .vField hvk hυk hre, hT, hc⟩
 
 /-- Proof-only residue (A-K11 E2–E4, `reports/bc3-design-k11.md` §K′1 route of `endEntryCover`):
     at an End's entry (`sim_inv` with no held value, the End's `Endable` in `kill(Γ, Α)`), an
@@ -455,6 +499,37 @@ theorem Value.WalkReach.forgettable {Δ : BC.TyVarCtx} (hD : D.WellFormed) {v : 
         (γs := if c then [] else ηs.map some) hD hd hw k hk
       rw [hτe] at hwk
       exact ih hwk (hh T_d hd n _ _ (hτe ▸ List.getElem_mem hk))
+  | variants hn _ hυk _ ih =>
+      intro Θ A i hw hf
+      have hh := hf.forgetHead hD hw
+      simp only [BC.ForgetHead] at hh
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυk
+      exact ih ((BC.Ty.WellFormed.variants_inv hw).2 _ _ hn _ hk)
+        (hh _ (BC.Variants.lookup_mem hn) _ (List.getElem_mem hk))
+  | @vField T n τs₀ vs V₀ τ k w υ u P _ hty _ ih =>
+      intro Θ A i hw hf
+      have hh := hf.forgetHead hD hw
+      cases hty with
+      | variants hn hυk =>
+          simp only [BC.ForgetHead] at hh
+          obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυk
+          exact ih ((BC.Ty.WellFormed.variants_inv hw).2 _ _ hn _ hk)
+            (hh _ (BC.Variants.lookup_mem hn) _ (List.getElem_mem hk))
+      | cons hυk =>
+          simp only [BC.ForgetHead] at hh
+          have hm := List.mem_of_getElem? hυk
+          exact ih ((BC.Ty.WellFormed.cons_iff.mp hw).2.2 _ hm) (hh _ hm)
+      | @adt T_d αsT τsT _ hd hτk =>
+          simp only [BC.ForgetHead, List.map_map, Function.comp_def, BC.LftVar.toFree?_ofOpt,
+            List.map_id'] at hh
+          have hτk' : (T_d.fieldTypesExists n αsT τsT [])[k]? = some υ := by
+            rw [show ([] : List (Option Lifetime)) = List.replicate 0 none from rfl,
+              BC.TypeDecl.fieldTypesExists_replicate_none]
+            exact hτk
+          obtain ⟨hk, hτe⟩ := List.getElem?_eq_some_iff.mp hτk'
+          have hwk := BC.TypeDecl.fieldTypesExists_wellFormed (n := n) (γs := []) hD hd hw k hk
+          rw [hτe] at hwk
+          exact ih hwk (hh T_d hd n _ _ (hτe ▸ List.getElem_mem hk))
 
 /-- **`C ≤ P` at a passing borrow type of a forgettable anchor type** (A-K11 E3: Forgettable-
     MutableBorrow asks `C ≤ P` in `kill β` unconditionally; Forgettable-ReservedBorrow likewise). -/

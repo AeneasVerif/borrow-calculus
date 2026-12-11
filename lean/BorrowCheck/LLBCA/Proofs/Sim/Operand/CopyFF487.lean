@@ -50,6 +50,11 @@ theorem Copy.ffar_m487A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v v' 
           List.getElem_map]
       rw [heq]
       exact ht.mono (by simpa only [BC.LftCtx.killOpt] using hle)
+  | adtVariants _ hv' hlen _ _ _ _ _ _ _ _ _ _ _ ih =>
+      subst hv'
+      simp only [Value.FFAR]
+      exact Values.FFAR.of_get fun k hk => ih k (by omega)
+  | variantsSkip _ _ ih => exact ih
   | shrLoan _ _ ih => exact ih
   | virtualMutLoanSkip _ _ ih => exact ih
   | fakeMutLoanSkip _ _ ih => exact ih

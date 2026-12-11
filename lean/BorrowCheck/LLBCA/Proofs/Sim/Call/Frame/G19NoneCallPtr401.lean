@@ -70,7 +70,9 @@ theorem g19NoneView_m401 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx}
   · have hnh : ¬ y.InsideFoldedHidingIn α₀ (Env.chain Ωr α₀) (e :: R) := fun hi =>
       hifc (Env.insideFoldedHidingChain_iff_value.mpr
         ⟨_, u', hgetR, (Value.InsideFoldedHidingIn.append_iff hy hQv).mpr hi⟩)
-    rcases hcont hQv hy (Value.IsTypedContainer.isContentContainer_of_blocked_m395A htc hyd hyv)
+    have hl : Ωr.lookup pos = some u' := by simp [Env.lookup, hgetR]
+    rcases hcont hQv hy (Value.IsTypedContainer.isContentContainer_of_blocked_m395A htc hyd hyv
+          (hwf.readValue_hctx (EnvRead.base (π := ⟨pos, Q₀⟩) hl hy)))
         hyd hnce ℓ α₀ τ_p_0 τ_p w hdR hnh hh with hk | hesc
     · exact HasType.mono hle hk
     · refine absurd hesc fun hesc => Env.outerFormsF_noEscape_m401 (Θ := Γ) (fun a ha => ?_)

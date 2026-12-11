@@ -146,8 +146,10 @@ theorem Env.foldFieldRewrite_reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     (Value.ACKept.of_anchors (hwK.anchors_of_anchors hrK
       (Value.anchors_setField hk (hwP.anchors_of_anchors hrN (hanc hAD)))))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive hvv),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs, Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩

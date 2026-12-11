@@ -137,7 +137,7 @@ theorem Env.CallerKillStepsV.foldWrapHid_m311I {Pr : Lifetime → Lifetime → P
     Call.Env.CallerKillStepsV D Δ Pr Θ (Env.outFrames^[d] Ω') := by
   refine Call.Env.CallerKillStepsV.iterate_write d hr hw
     (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _)
-    (fun π' hp hq _ => ?_) hcl
+    (.inr (by rw [Value.toBC_fold_content h vs])) (fun π' hp hq _ => ?_) hcl
   obtain ⟨hr', hw'⟩ := Call.EnvWrite.iterate_outFrames_at hr hw d hp hq
   obtain ⟨p', Q'⟩ := π'
   change Q' = Q at hq
@@ -219,10 +219,7 @@ theorem Value.containerCrossG_m314 {Tr : Lifetime → Option Lifetime → LftCtx
   have hwKP : Write K (ek :: P) nv K' := by
     have h := Write.append (Read.cons_iff.mpr ⟨cK, hKc, .base rfl rfl⟩) hwP hwK
     simpa using h
-  have hbc : ∀ (G : LftCtx) (Α : BC.LftSet), BC.Subtype D Δ.toBC G Α K'.toBC K.toBC :=
-    fun G Α => by
-      rw [Write.toBC_container hct hwK]
-      exact BC.Subtype.refl' _
+  have hbc : K'.toBC = K.toBC := Write.toBC_container hct hwK
   have hnmb : ∀ ℓ α₀ α τ_p_0 τ_p w, K ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w := by
     rintro ℓ α₀ α τ_p_0 τ_p w rfl
     simp [Value.IsContentContainer] at hct
@@ -260,9 +257,9 @@ theorem Value.containerCrossG_m314 {Tr : Lifetime → Option Lifetime → LftCtx
         obtain ⟨v₁, v₁', hv₁, hw₁', hw₂⟩ := Write.split hw₁
         obtain rfl := Read.det hv₁ huR
         obtain rfl := Write.det hw₁' hwKP
-        have hsub := Write.subtype_back_le hw₂ huR (hbc G)
         unfold HasType at ht ⊢
-        exact (hsub ∅).trans ht
+        rw [Write.toBC_congr hw₂ huR hbc]
+        exact ht
 
 /-- The outer offsets past the current frame: a position of the frames at depth `d` outside their
     current frame is outside the current frame of `Ω`. -/
@@ -303,7 +300,7 @@ theorem Env.vCarryG_container_m314 {Θc : LftCtx} {Ω : Env} {p : Nat} {Q P : Pa
   intro Pr hPr Θ hΘ d hcl
   refine Call.Env.CallerKillStepsV.iterate_write (π := ⟨p, []⟩) d (.base hl (.base rfl rfl))
     (.base hl (.base rfl rfl) rfl) (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
-    (fun π' hp _ _ => ?_) hcl
+    (.inr hto) (fun π' hp _ _ => ?_) hcl
   obtain ⟨hl', hw'⟩ := Call.EnvWrite.deadWrap_iterate_m51A hl hrn hwr rfl d hp
   by_cases hlt : π'.pos < (Env.outFrames^[d] Ω).curFrame.bindings.length
   · exact Call.Env.CallerKillStepsVBelow.of_lt_curFrame
@@ -411,7 +408,7 @@ theorem Env.vCarryX_containerK_m314 {Γ : LftCtx} {Ω : Env} {p : Nat} {Q P : Pa
   intro S H _ d hX x
   refine Call.Env.CallerKillStepsV.iterate_write (π := ⟨p, []⟩) d (.base hl (.base rfl rfl))
     (.base hl (.base rfl rfl) rfl) (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
-    (fun π' hp _ _ => ?_) (hX x)
+    (.inr hto) (fun π' hp _ _ => ?_) (hX x)
   obtain ⟨hl', hw'⟩ := Call.EnvWrite.deadWrap_iterate_m51A hl hrn hwr rfl d hp
   by_cases hlt : π'.pos < (Env.outFrames^[d] Ω).curFrame.bindings.length
   · exact Call.Env.CallerKillStepsVBelow.of_lt_curFrame
@@ -444,7 +441,7 @@ theorem Env.vCarryG_pin_m314 {Θc : LftCtx} {Ω Ω' : Env} {π : Path} {ℓ : Lo
   intro _ _ _ _ d hcl
   exact Call.Env.CallerKillStepsV.iterate_write d hr hw
     (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
-    (fun π' hp hq _ => by
+    (.inr hto) (fun π' hp hq _ => by
       obtain ⟨hr', hw'⟩ := Call.EnvWrite.iterate_outFrames_at hr hw d hp hq
       exact Call.Env.CallerKillStepsVBelow.of_pin hcl hr' hw'
         (Call.Env.not_visiblePath_of_binding (Call.Env.not_visibleAlong_iterate d hnv hp hq))) hcl

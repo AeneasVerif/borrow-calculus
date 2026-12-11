@@ -179,6 +179,48 @@ theorem RetargetedBindings.simInvariantPreWrap_of_permissive {D : BC.DeclCtx} (h
     by simpa [Env.consAnonList] using hbindings.varFrozen hvf,
     Env.AnchorsAcyclicW.ofReal (haa.of_anchors_eq hbindings.anchors_eq)⟩
 
+/-- The lifetimes of the other variants of a set of variants are lifetimes of its BC view (a
+    local copy of `Value.lifetimes_variants_set_none_subset_toBC`, `Environment/VariantsValid.lean`,
+    which this module does not import). -/
+private theorem Value.lifetimes_variants_set_none_subset_toBC_wp {T : String} {n : Nat}
+    {τs : List BC.Ty} {vs : List Value} {V : List (Option (List BC.Ty))} :
+    (BC.Ty.variants T τs (V.set n none)).lifetimes ⊆
+      (Value.variants T n τs vs V).toBC.lifetimes := by
+  intro x hx
+  obtain ⟨υs, hυs, υ, hυ, hx⟩ := BC.Ty.mem_lifetimes_variants.mp hx
+  obtain ⟨m, hm, he⟩ := List.getElem_of_mem hυs
+  have hmn : m ≠ n := by
+    rintro rfl
+    simp at he
+  rw [List.getElem_set_ne (Ne.symm hmn)] at he
+  simp only [Value.toBC]
+  refine BC.Ty.mem_lifetimes_variants.mpr ⟨υs, List.mem_iff_getElem.mpr ⟨m, by simpa using hm, ?_⟩,
+    υ, hυ, hx⟩
+  rw [List.getElem_set_ne (Ne.symm hmn)]
+  exact he
+
+/-- `Env.VariantsValid` from `Env.AllValidLifetimes` and the third conjunct of `hidden_wf` (a local
+    copy of `Env.VariantsValid.of_hidden`, `Environment/VariantsValid.lean`). -/
+private theorem Env.VariantsValid.of_hidden_wp {Γ : BC.LftCtx} {Ω : Env}
+    (hal : Env.AllValidLifetimes Γ Ω)
+    (h3 : ∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings →
+      Ω.hidden.toFinset ∩ v.toBC.lifetimes = ∅) : Env.VariantsValid Γ Ω := by
+  intro x v hv P T n τs vs V hvis hr
+  have hV : (BC.Ty.variants T τs V).ValidLifetimes (Env.hctx Γ Ω) := ((hal _ hv).read hr).2
+  rw [BC.Ty.allValidLifetimes_iff_lifetimes] at hV ⊢
+  intro a ha
+  have hlive := hV a (BC.Ty.mem_lifetimes_variants.mpr
+    (by
+      obtain ⟨υs, hυs, υ, hυ, hx⟩ := BC.Ty.mem_lifetimes_variants.mp ha
+      exact ⟨υs, (List.mem_or_eq_of_mem_set hυs).resolve_right (by simp), υ, hυ, hx⟩))
+  have hbc := Read.toBC_lifetimes_subset hr hvis
+    (Value.lifetimes_variants_set_none_subset_toBC_wp ha)
+  rcases Finset.mem_union.mp hlive with h | h
+  · exact h
+  · have hmem : a ∈ Ω.hidden.toFinset ∩ v.toBC.lifetimes := Finset.mem_inter.mpr ⟨h, hbc⟩
+    rw [h3 x v hv] at hmem
+    simp at hmem
+
 /-- **The start of the wrap walk** (R10.4, Round 68 task 1). The lifetime-ending phase exits at the
     *permissive* mode, but the wrap starts after the closing drop of the hidden shared loans at
     `∅`, and that drop lands at the *strict* mode (`Env.dropDeadHidden_retargets`,
@@ -206,7 +248,9 @@ theorem Env.dropDeadHidden_simPreWrap {D : BC.DeclCtx} (hD : D.WellFormed) {Δ :
   have hh := Env.hidden_dropDeadHidden Ω
   exact ⟨Reorg.single (DirectReorg.subtype rfl
       (hbindings.envSubtype (Env.frames_dropDeadHidden Ω).symm)
-      (Env.AllValidLifetimes.dropDeadHidden hwf.allLive)),
+      (Env.AllValidLifetimes.dropDeadHidden hwf.allLive)
+      (Env.VariantsValid.of_hidden_wp (Env.AllValidLifetimes.dropDeadHidden hwf.allLive)
+        hhidden.dropDeadHidden.2.2.1)),
     RetargetedBindings.simInvariantPreWrap_of_permissive hD hwf hdrop hclosed hacyc
       (fun a => by rw [hh]) hhidden.dropDeadHidden hfrozen.dropDeadHidden
       hanch.dropDeadHidden_m151D

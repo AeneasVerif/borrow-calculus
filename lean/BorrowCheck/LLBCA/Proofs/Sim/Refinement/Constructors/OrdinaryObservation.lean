@@ -11,7 +11,7 @@ namespace BorrowCheck.BC
 private theorem Ty.ObservationHead.accessHead_eq {v : Ty} (h : v.ObservationHead) :
     accessHead v = v := by
   cases v with
-  | box | tuple | mutBorrow | shrBorrow | adt | cons => rfl
+  | box | tuple | mutBorrow | shrBorrow | adt | cons | variants => rfl
   | lit | symbolic | ifThenElse | var | mutLoan | shrLoan | resLoan | resBorrow | bot | fnPtr =>
       cases h
 
@@ -19,6 +19,7 @@ private theorem Ty.ObservationHead.constructorHead {v : Ty} (h : v.ObservationHe
     v.ConstructorHead := by
   cases v with
   | box | tuple | mutBorrow | shrBorrow | adt | cons => exact h
+  | variants => trivial
   | lit | symbolic | ifThenElse | var | mutLoan | shrLoan | resLoan | resBorrow | bot | fnPtr =>
       cases h
 
@@ -58,13 +59,15 @@ theorem SubtypeTF.normalize_observation
   | mutBorrow hs ht ha hp hc | shrBorrow hs ht ha hc | box hs ht hc
   | tuple hs ht hn hc | adt hs ht hd hnα ha hnτ hc
   | cons hs ht hnτ hc hn hf | consAdt _ hs ht | adtStruct _ hs ht
-  | adtStructAdt _ hs ht | fnPtr hs ht =>
+  | adtStructAdt _ hs ht | fnPtr hs ht | variantsAdt hs ht | variantsStruct hs ht
+  | variantsCons hs ht | variants hs ht | consVariants hs ht | adtVariants hs ht =>
       subst hs
       simp only [accessHead]
       exact ⟨.refl, original, .refl⟩
   | mutLoan hs ht ha hc | shrLoan hs ht ha hc | resLoan hs ht ha hb hp hc hf
   | resBorrow hs ht ha hb hp hf | resLoanRight ht hd hp hf hi | resBorrowRight ht hi
-  | bot hs ht hf hc | mutLoanRightForget hs ht hi hf | mutLoanRight hs ht hi | shrLoanRight hs ht hi =>
+  | bot hs ht hf hc | mutLoanRightForget hs ht hi hf | mutLoanRight hs ht hi
+  | shrLoanRight hs ht hi =>
       subst ht
       cases ho
   | mutBorrowDeadRight ht hd _ _ _ =>

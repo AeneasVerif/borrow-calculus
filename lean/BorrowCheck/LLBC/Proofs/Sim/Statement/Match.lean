@@ -102,6 +102,21 @@ theorem Place.match_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   obtain ⟨τs_l, ws, rfl, htypes, hvalues⟩ := hv
   exact ⟨π_l, τs_l, ws, hp_l⟩
 
+/-- A set of variants matched in LLBCα is an ordinary ADT value of its actual
+    constructor in LLBC (`ToLLBC-Variants`). -/
+theorem Place.matchVariants_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path}
+    {T : String} {c : Nat} {τs : List BC.Ty} {vs : List Value}
+    {V : List (Option (List BC.Ty))}
+    (hp : Place Γ Ω p .immut (.variants T c τs vs V) π)
+    (hEnv : EnvToLLBC D Δ Ω Ω_l) :
+    ∃ (π_l : LLBC.Path) (τs_l : List BC.Ty) (ws : List LLBC.Value),
+      LLBC.Place Ω_l p .immut (.adt T c τs_l ws) π_l := by
+  obtain ⟨π_l, w, hπ, hp_l, hv⟩ := hp.toLLBC hEnv
+  rw [ToLLBC.cases_iff] at hv
+  obtain ⟨τs_l, ws, rfl, -⟩ := hv
+  exact ⟨π_l, τs_l, ws, hp_l⟩
+
 /-- A conditional match case: the branch simulation is supplied separately,
     not asserted as a general recursive statement theorem. -/
 theorem matchCons_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

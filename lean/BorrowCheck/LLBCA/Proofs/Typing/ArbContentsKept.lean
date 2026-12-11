@@ -65,6 +65,15 @@ private theorem visibleAlongUpToFolded_split {v u : Value} {Q P : PathElems}
               cases hd'
               exact hv'
           | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨d', hd', hv'⟩ := hv
+              simp only [Value.childAt] at hd
+              rw [hd] at hd'
+              cases hd'
+              exact hv'
+          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
       | mutBorrow | box =>
           cases e with
           | deref =>

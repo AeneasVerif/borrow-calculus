@@ -157,6 +157,14 @@ theorem Value.rename_id : ∀ v : Value, v.rename id = v
   | .bot (some v) _ => by simp only [Value.rename, Value.rename_id v]
   | .fnPtr .. => by simp only [Value.rename, renameBC_id, renameBCs_id]
   | .ifThenElse _ _ v _ _ => by simp only [Value.rename, renameBC_id, Value.rename_id v]
+  | .variants _ _ _ vs V => by
+      simp only [Value.rename, Values.rename_id vs, Value.variants.injEq, true_and]
+      conv => rhs; rw [← List.map_id V]
+      apply List.map_congr_left
+      intro o _
+      cases o with
+      | none => rfl
+      | some υs => simp only [renameBCs_id, id]
 
 theorem Values.rename_id : ∀ vs : List Value, vs.map (Value.rename id) = vs
   | [] => rfl
@@ -282,6 +290,8 @@ theorem Value.UnfoldedPath.substLifetimes (σ : Lifetime → Lifetime) {v : Valu
           exact hcons rfl rfl
       | tuple vs =>
           simp [Value.substLifetimes] at hv
+      | variants =>
+          simp [Value.substLifetimes] at hv
       | _ => simp [Value.childAt] at hc
 
 theorem Env.mutablePath_substLifetimes (σ : Lifetime → Lifetime) {Ω : Env} {π : Path}
@@ -364,7 +374,8 @@ theorem Value.substLifetimes_eq_liveRes_ri {σ : Lifetime → Lifetime} {v : Val
       | some => simp only [Value.substLifetimes, reduceCtorEq] at h
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResLoan
-  | activatedResBorrow | cyclicResLoan | cyclicResBorrow | box | adt | ifThenElse | fnPtr =>
+  | activatedResBorrow | cyclicResLoan | cyclicResBorrow | box | adt | ifThenElse | fnPtr
+  | variants =>
       simp only [Value.substLifetimes, reduceCtorEq] at h
 
 /-- A soft node of a renamed value is the renaming of a soft node (K11″ D5). -/
@@ -656,7 +667,7 @@ theorem Value.SubjA_m402A.substBack_m402A (σ : Lifetime → Lifetime) {root : V
     | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | box | adt | fnPtr | ifThenElse => simp [Value.substLifetimes] at hn
+    | cyclicResLoan | box | adt | fnPtr | ifThenElse | variants => simp [Value.substLifetimes] at hn
 
 /-- **`outer_nf_syn` across a lifetime substitution** (round m354A; the syntactic twin of
     `Env.LoansLandedOuter.substLifetimes_m98I`) whose non-frozen image lifetimes come from

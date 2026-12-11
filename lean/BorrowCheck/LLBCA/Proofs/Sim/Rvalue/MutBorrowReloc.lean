@@ -368,6 +368,11 @@ theorem PlaceEval.mutBorrowReloc_out
         ih (hrel.append (.field _))
       exact ⟨ρ', hrel',
         PlaceEval.fieldAdt hv hlookup hP hpe'⟩
+  | fieldVariants hv hlookup hP hinner ih =>
+      obtain ⟨ρ', hrel', hpe'⟩ :=
+        ih (hrel.append (.field _))
+      exact ⟨ρ', hrel',
+        PlaceEval.fieldVariants hv hlookup hP hpe'⟩
 
 theorem mutBorrowReloc_out_mutBorrow
     {Ω Ω' : Env} {v_c w current : Value}
@@ -949,7 +954,7 @@ theorem mutBorrowReloc_out_resLoan {Ω Ω' : Env} {v_c w : Value}
         | activatedResBorrow hs | cyclicResLoan hs | shrLoan hs | bot hs | deadMutBorrow hs
         | deadShrBorrow hs
         | fieldTuple hs
-        | fieldAdt hs | ifThenElse hs => cases hs
+        | fieldAdt hs | fieldVariants hs | ifThenElse hs => cases hs
       · have hd : Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ := ⟨fun h => hp h.2, fun h => hq h.2⟩
         exact ⟨⟨i + 1, S⟩, c, .inl rfl,
           consAnon_envRead_succ.mpr ((hwrite.read_disjoint hd).mpr hread)⟩
@@ -985,7 +990,7 @@ theorem mutBorrowReloc_in_resLoan {Ω Ω' : Env} {v_c w : Value}
           | var hv | derefBox hv | cyclicMutBorrow hv | pinnedMutBorrow hv
           | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | resLoan hv | cyclicResLoan hv
           | activatedResLoan hv | activatedResBorrow hv | bot hv | deadMutBorrow hv
-          | deadShrBorrow hv | fieldTuple hv | fieldAdt hv
+          | deadShrBorrow hv | fieldTuple hv | fieldAdt hv | fieldVariants hv
           | ifThenElse hv => cases hv
       | succ j =>
           have hr := consAnon_envRead_succ.mp hread
@@ -1009,7 +1014,7 @@ theorem mutBorrowReloc_in_resLoan {Ω Ω' : Env} {v_c w : Value}
                   | virtualMutLoan hv hp ht | fakeMutLoan hv hp ht | activatedResLoan hv hp ht
                   | activatedResBorrow hv hp ht | cyclicResLoan hv hp ht | shrLoan hv hp ht
                   | bot hv hp ht | deadMutBorrow hv hp ht | deadShrBorrow hv hp ht
-                  | fieldTuple hv hg hp ht | fieldAdt hv hg hp ht
+                  | fieldTuple hv hg hp ht | fieldAdt hv hg hp ht | fieldVariants hv hg hp ht
                   | ifThenElse hv hp ht => cases ht
           · refine ⟨⟨j, projs⟩, c, .inl rfl, ?_⟩
             cases hr with

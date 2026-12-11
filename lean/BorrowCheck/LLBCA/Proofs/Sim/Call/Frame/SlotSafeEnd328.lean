@@ -502,7 +502,8 @@ theorem Value.inert_cyclicResLoan_m328B {vis : Bool} {ℓ : LoanId} {Α_c : BC.L
     (fun _ h => by cases h), (fun _ _ _ _ _ _ _ _ _ h => by cases h),
     (fun _ _ _ _ _ h => by cases h), (fun _ _ _ _ _ _ h => by cases h),
     Value.not_loanAt_tuD (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h),
-    fun h => h⟩
+    fun h => h,
+    fun _ _ _ _ _ h => by cases h⟩
 
 /-- **Across the ending of the hard shared borrows**: leaf writes. -/
 theorem Env.DyingOuterSafe_m328B.shrEnvEnd_m328B {G Γ : BC.LftCtx} {Ω Ω' : Env}

@@ -159,6 +159,19 @@ theorem SnapErasure.replay_m117C {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
       obtain ⟨-, hw₀, hw₁⟩ := Ty.WellFormed.ifThenElse_iff.mp hw
       obtain ⟨hU₀, hU₁⟩ := hU.inv_ifThenElse
       exact .ifThenElse rfl rfl (ih₀ B Α' hI hU₀ hw₀) (ih₁ B Α' hI hU₁ hw₁)
+  | @variants F T τs V V' hV hnone hlen _ ih =>
+      intro B Α' hI hU hw
+      obtain ⟨-, ⟨T_d, hd, hτ, hctors, -, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw.toL
+      have hUs : ∀ υs, some υs ∈ V → ∀ υ ∈ υs, Ty.Unc_m87D D Γ B υ :=
+        fun _ hV' _ hυ B' β hr => hU B' β (.variants hV' hυ hr)
+      exact .variants rfl rfl hd rfl hτ.symm (fun _ _ => .refl) hV (hV.symm.trans hctors.symm)
+        (fun n hn h' => hn ((hnone n).mpr h')) (fun n υs υs' h => hlen n υs υs' h.1 h.2)
+        (fun n υs υs' h k hk hk' =>
+          ih n υs υs' h.1 h.2 k hk hk' B Α' hI
+            (hUs υs (Variants.lookup_mem h.1) _ (List.getElem_mem hk))
+            (hw.variants_inv.2 n υs h.1 k hk))
+        rfl (fun n υs' h => absurd ((hnone n).mp h.1) (by simp [h.2]))
+        (fun n υs' h => absurd ((hnone n).mp h.1) (by simp [h.2]))
 
 /-- **`BC.CoreReplayWF_m91D` holds** (round m117C, PROVED; it was a hypothesis of the realization
     pass since round m91D): a subtyping at `Α` with a well-formed source that has no covered

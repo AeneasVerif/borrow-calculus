@@ -76,7 +76,7 @@ theorem Value.FoldPath.notFolded_m487A :
       | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
       | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-      | cyclicResLoan | bot | fnPtr | ifThenElse => simp [Value.FoldPath] at h
+      | cyclicResLoan | bot | fnPtr | ifThenElse | variants => simp [Value.FoldPath] at h
 
 /-- **R10.3 across a write along a fold path.** -/
 theorem Value.FFAR.write_foldPath_m487A {Γ : BC.LftCtx} {v v' nv : Value} {P : PathElems}

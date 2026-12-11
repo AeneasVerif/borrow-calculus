@@ -78,6 +78,7 @@ private theorem SharedSubtypeVT.cut_crb_view {D : BC.DeclCtx} {Δ : TyVarCtx}
   | activatedResBorrow hv | activatedResBorrowSkip hv | resLoan hv | cyclicResLoan hv
   | activatedResLoan hv | activatedResLoanSkip hv | shrLoan hv | box hv | botBot hv
   | botEnter hv | adt hv | cons hv | shrLoanLeft hv | fnPtr hv
+  | variants hv | consVariants hv | variantsAdt hv | variantsCons hv
   | deadMutBorrowEnter hv | deadShrBorrowEnter hv =>
       intro he hΓ
       cases hv
@@ -122,6 +123,7 @@ theorem Value.SharedTransform.cut_cyclicResBorrow {D : BC.DeclCtx} {Δ : TyVarCt
   | derefPinnedMutBorrow hv
   | enterSharedLoan hv | enterVirtualMutLoan hv
   | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
+      | fieldVariants hv
   | enterDeadMutBorrow hv | enterDeadShrBorrow hv
   | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv => cases hv
 
@@ -198,6 +200,7 @@ private theorem SharedSubtypeVT.return_crl_view {D : BC.DeclCtx} {Δ : TyVarCtx}
   | activatedResBorrow hv | activatedResBorrowSkip hv | resLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResLoanSkip hv | shrLoan hv | box hv | botBot hv
   | botEnter hv | adt hv | cons hv | shrLoanLeft hv | fnPtr hv
+  | variants hv | consVariants hv | variantsAdt hv | variantsCons hv
   | deadMutBorrowEnter hv | deadShrBorrowEnter hv =>
       intro he hΓ
       cases hv
@@ -244,6 +247,7 @@ theorem Value.SharedTransform.return_cyclicResLoan {D : BC.DeclCtx} {Δ : TyVarC
   | derefPinnedMutBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv
     | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv
+        | fieldVariants hv
     | enterDeadMutBorrow hv | enterDeadShrBorrow hv
     | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
     | cyclicResBorrow hv => cases hv

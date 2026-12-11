@@ -36,7 +36,7 @@ namespace BorrowCheck.BC
 /-- Proof-only (m489A): **the enclosing-shared-loan index along a `Ty.LoanAtFP` path** of a BC
     type (the twin of `Value.alphaAt` on BC views): filtered by the view at a mutable borrow,
     the region inserted at a shared loan, unchanged through boxes, tuples, constructors, mutable
-    loans and if-then-else branches. -/
+    loans, if-then-else branches and the fields of a present variant of a set of variants. -/
 noncomputable def Ty.alphaFP_m489A (Γ : LftCtx) : LftSet → Ty → PathElems → LftSet
   | Α, _, [] => Α
   | Α, .box τ, .deref :: P => Ty.alphaFP_m489A Γ Α τ P
@@ -55,6 +55,13 @@ noncomputable def Ty.alphaFP_m489A (Γ : LftCtx) : LftSet → Ty → PathElems �
   | Α, .ifThenElse _ τ₀ τ₁, .field i :: P =>
       if i = 0 then Ty.alphaFP_m489A Γ Α τ₀ P
       else if i = 1 then Ty.alphaFP_m489A Γ Α τ₁ P else Α
+  | Α, .variants _ _ V, .field n :: .field k :: P =>
+      match Variants.lookup V n with
+      | some υs =>
+          match υs[k]? with
+          | some υ => Ty.alphaFP_m489A Γ Α υ P
+          | none => Α
+      | none => Α
   | Α, _, _ => Α
 
 theorem Ty.alphaFP_nil_m489A {Γ : LftCtx} {Α : LftSet} {σ : Ty} :
@@ -94,6 +101,9 @@ theorem Ty.LoanAtFP.alphaFP_mono_m489A {Γ : LftCtx} {σ u : Ty} {P : PathElems}
   | ite1 _ ih =>
       intro Α₁ Α₂ hA
       simpa only [Ty.alphaFP_m489A, one_ne_zero, if_false, if_true] using ih hA
+  | variants hl hk _ ih =>
+      intro Α₁ Α₂ hA
+      simpa only [Ty.alphaFP_m489A, hl, hk] using ih hA
 
 /-! ### The target-side shared-loan escape -/
 
@@ -146,6 +156,19 @@ theorem Ty.TgtShrOnU_m489A.lift {D : DeclCtx} {Γ : LftCtx} {σ σ₀ τ τ₀ :
     (h : Ty.TgtShrOnU_m489A D Γ σ₀ τ₀ Q) : Ty.TgtShrOnU_m489A D Γ σ τ (e :: Q) := by
   obtain ⟨P₁, P₂, ρ, τ', rfl, ht, hd, hn⟩ := h
   exact ⟨e :: P₁, P₂, ρ, τ', rfl, hT ht, hd,
+    fun ⟨α, σ₁, P₂', hP, hl, hle⟩ => hn ⟨α, σ₁, P₂', hP, hinv hl, hle⟩⟩
+
+/-- Through the two source steps into a field of a present variant of a set of variants
+    (round m639A; `hT`: their target tracking; `hinv`: their source inversion). -/
+theorem Ty.TgtShrOnU_m489A.liftV {D : DeclCtx} {Γ : LftCtx} {σ σ₀ τ τ₀ : Ty} {n k : Nat}
+    {Q : PathElems}
+    (hT : ∀ {Q t}, Ty.TgtAlong_m457I D τ₀ Q t →
+      Ty.TgtAlong_m457I D τ (.field n :: .field k :: Q) t)
+    (hinv : ∀ {Q x}, Ty.LoanAtFP σ (.field n :: .field k :: Q) x → Ty.LoanAtFP σ₀ Q x)
+    (h : Ty.TgtShrOnU_m489A D Γ σ₀ τ₀ Q) :
+    Ty.TgtShrOnU_m489A D Γ σ τ (.field n :: .field k :: Q) := by
+  obtain ⟨P₁, P₂, ρ, τ', rfl, ht, hd, hn⟩ := h
+  exact ⟨.field n :: .field k :: P₁, P₂, ρ, τ', rfl, hT ht, hd,
     fun ⟨α, σ₁, P₂', hP, hl, hle⟩ => hn ⟨α, σ₁, P₂', hP, hinv hl, hle⟩⟩
 
 /-- Through a target peel (the source unchanged). -/
@@ -238,6 +261,34 @@ theorem down {Α Α₀ : LftSet} {σ σ₀ τ τ₀ u : Ty} {e : PathElem} {P : 
     obtain ⟨σ₀', hr₀, hb⟩ := hrep hrep'
     exact hb (hr w σ₀' hr₀ hw)
 
+/-- Through the two source steps into a field of a present variant of a set of variants (round
+    m639A; `SubtypeTF.FieldDescTr_m457I.downV_m639` with the index component). -/
+theorem downV {Α Α₀ : LftSet} {σ σ₀ τ τ₀ u : Ty} {n k : Nat} {P : PathElems}
+    (h : SubtypeTF.FieldDescUp_m489A D Δ Γ Α₀ σ₀ τ₀ P u) (hτ : SubtypeTF.DescTgt_m186B D Δ τ τ₀)
+    (hT : ∀ {Q t}, Ty.TgtAlong_m457I D τ₀ Q t →
+      Ty.TgtAlong_m457I D τ (.field n :: .field k :: Q) t)
+    (hs : τ₀.lifetimes ⊆ τ.lifetimes) (hB : LftSet.ArlBound Γ Α τ Α₀)
+    (hinv : ∀ {Q x}, Ty.LoanAtFP σ (.field n :: .field k :: Q) x → Ty.LoanAtFP σ₀ Q x)
+    (hstep : ∀ {Q x}, Ty.LoanAtFP σ₀ Q x → Ty.LoanAtFP σ (.field n :: .field k :: Q) x)
+    (hidx : ∀ {Q x Α''}, Ty.LoanAtFP σ₀ Q x → Ty.IdxUp_m489A D Γ Α₀ Α'' σ₀ τ₀ Q →
+      Ty.IdxUp_m489A D Γ Α Α'' σ τ (.field n :: .field k :: Q))
+    (hσ₀ : Ty.LoanAtFP σ₀ P u)
+    (hrep : ∀ {Q x w σ'}, Ty.LoanReplaceFP σ (.field n :: .field k :: Q) x w σ' →
+      ∃ σ₀', Ty.LoanReplaceFP σ₀ Q x w σ₀' ∧
+        (SubtypeTF D Δ Γ Α₀ σ₀' τ₀ → SubtypeTF D Δ Γ Α σ' τ)) :
+    SubtypeTF.FieldDescUp_m489A D Δ Γ Α σ τ (.field n :: .field k :: P) u := by
+  rcases h with ⟨t, Β, hs', ht, hT', hB', hS, hI, hr⟩ |
+    ⟨P₁, P₂, u₁, t, Β, hP, hst, hj, ht, hT', hB', hS, hI, hr⟩
+  · refine .inl ⟨t, Β, hs', hτ.trans ht, hT hT', hB'.lift_m457I hB hs,
+      Ty.SrcSLB_m457I.consV hinv hS hB hs, hidx hσ₀ hI, fun w σ' hrep' hw => ?_⟩
+    obtain ⟨σ₀', hr₀, hb⟩ := hrep hrep'
+    exact hb (hr w σ₀' hr₀ hw)
+  · refine .inr ⟨.field n :: .field k :: P₁, P₂, u₁, t, Β, by rw [hP]; rfl, hstep hst, hj,
+      hτ.trans ht, hT hT', hB'.lift_m457I hB hs, Ty.SrcSLB_m457I.consV hinv hS hB hs,
+      hidx hst hI, fun w σ' hrep' hw => ?_⟩
+    obtain ⟨σ₀', hr₀, hb⟩ := hrep hrep'
+    exact hb (hr w σ₀' hr₀ hw)
+
 end SubtypeTF.FieldDescUp_m489A
 
 /-- The index component through a step whose source index is the child's (`heq`). -/
@@ -250,6 +301,20 @@ theorem Ty.IdxUp_m489A.of_eq {D : DeclCtx} {Γ : LftCtx} {Α Α₀ Α'' : LftSet
   rcases h with h | h
   · exact .inl (by rw [heq]; exact h)
   · exact .inr (h.lift hT hinv)
+
+/-- The index component through the two source steps into a field of a present variant of a set
+    of variants whose source index is the child's (`heq`; round m639A). -/
+theorem Ty.IdxUp_m489A.of_eqV {D : DeclCtx} {Γ : LftCtx} {Α Α₀ Α'' : LftSet} {σ σ₀ τ τ₀ : Ty}
+    {n k : Nat} {Q : PathElems}
+    (heq : Ty.alphaFP_m489A Γ Α σ (.field n :: .field k :: Q) = Ty.alphaFP_m489A Γ Α₀ σ₀ Q)
+    (hT : ∀ {Q t}, Ty.TgtAlong_m457I D τ₀ Q t →
+      Ty.TgtAlong_m457I D τ (.field n :: .field k :: Q) t)
+    (hinv : ∀ {Q x}, Ty.LoanAtFP σ (.field n :: .field k :: Q) x → Ty.LoanAtFP σ₀ Q x)
+    (h : Ty.IdxUp_m489A D Γ Α₀ Α'' σ₀ τ₀ Q) :
+    Ty.IdxUp_m489A D Γ Α Α'' σ τ (.field n :: .field k :: Q) := by
+  rcases h with h | h
+  · exact .inl (by rw [heq]; exact h)
+  · exact .inr (h.liftV hT hinv)
 
 /-- The index component through a source shared-loan peel (Subsumed / Dead-Left): the source
     index gains the loan's region, the descent's does not. -/
@@ -349,6 +414,23 @@ theorem LoanCongrFP.idxUp_m489A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α 
       | ite1 hx' =>
           exact (ih hx').of_eq (by simp only [Ty.alphaFP_m489A, one_ne_zero, if_false, if_true]) .ite1
             fun h => by cases h with | ite1 h => exact h
+  | variants _ _ hl hl' hσ hτ _ _ ih =>
+      intro x hx
+      cases hx with
+      | variants hl₀ hk₀ hx' =>
+          rw [hl] at hl₀
+          cases hl₀
+          rw [hσ] at hk₀
+          cases hk₀
+          exact (ih hx').of_eqV (by simp only [Ty.alphaFP_m489A, hl, hσ])
+            (fun h => .srcVariants (.inl ⟨_, _, _, rfl, hl', hτ⟩) h) fun h => by
+              cases h with
+              | variants hl₁ hk₁ h' =>
+                  rw [hl] at hl₁
+                  cases hl₁
+                  rw [hσ] at hk₁
+                  cases hk₁
+                  exact h'
 
 /-- The index component through a target peel keeping the descent's index. -/
 theorem Ty.IdxUp_m489A.peelT {D : DeclCtx} {Γ : LftCtx} {Α Α'' : LftSet} {σ τ τ' : Ty}
@@ -369,8 +451,8 @@ theorem Ty.IdxUp_m489A.nil {D : DeclCtx} {Γ : LftCtx} {Α : LftSet} {σ τ : Ty
     view, a source shared-loan peel (Subsumed / Dead-Left) only enlarges the source side — except
     at a TARGET shared loan (a shared-loan congruence or Subtype-SharedLoan-Right, which insert the
     target's region), where the escape `Ty.TgtShrOn_m482I` holds. -/
-theorem SubtypeTF.fieldDescUp_m489A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
-    ∀ (n m : Nat) {Α : LftSet} {σ τ : Ty} {P : PathElems} {u : Ty},
+theorem SubtypeTF.fieldDescUp_m489A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    (hD : D.WellFormed) : ∀ (n m : Nat) {Α : LftSet} {σ τ : Ty} {P : PathElems} {u : Ty},
       σ.size < n → τ.size < m → Ty.LoanAtFP σ P u → σ.WellFormed D Δ →
       SubtypeTF D Δ Γ Α σ τ → SubtypeTF.FieldDescUp_m489A D Δ Γ Α σ τ P u := by
   intro n
@@ -397,10 +479,56 @@ theorem SubtypeTF.fieldDescUp_m489A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
       cases hr
       exact hw
   | cons e P =>
+  /- round m639A: a set of variants of the source, entered at a field of a present variant (as
+     `SubtypeTF.fieldDescTr_m457I`) -/
+  have vcase : ∀ {T τs V}, σ = .variants T τs V →
+      ((∃ T' τs' V', τ = .variants T' τs' V') ∨ (∃ T' αs' τs', τ = .adt T' αs' τs') ∨
+        ∃ T' n' τs' υs', τ = .cons T' n' τs' υs') →
+      SubtypeTF.FieldDescUp_m489A D Δ Γ Α σ τ (e :: P) u := by
+    intro T τs V hσv hstr
+    subst hσv
+    cases hσ with
+    | @variants _ _ _ nv υs k σ₀ _ P' hl hk hσ' =>
+        obtain ⟨τ₀, hc, hτ, hvs, hreb⟩ := SubtypeTF.variants_fieldStep_m638 hD hwf h hstr hl hk
+        obtain ⟨hkl, e₀⟩ := List.getElem?_eq_some_iff.mp hk
+        have hlt : σ₀.size < (Ty.variants T τs V).size := by
+          have h₁ := Tys.size_lt_of_mem (List.mem_of_getElem? hk)
+          have h₂ := Variants.size_lt_of_mem (Variants.lookup_mem hl)
+          simp only [Ty.size]
+          omega
+        have hw₀ : σ₀.WellFormed D Δ := by
+          rw [← e₀]
+          exact (Ty.WellFormed.variants_inv hwf).2 _ _ hl _ hkl
+        have hinv : ∀ {Q x}, Ty.LoanAtFP (.variants T τs V) (.field nv :: .field k :: Q) x →
+            Ty.LoanAtFP σ₀ Q x := fun h' => by
+          cases h' with
+          | variants hl₀ hk₀ h'' =>
+              rw [hl] at hl₀
+              cases hl₀
+              rw [hk] at hk₀
+              cases hk₀
+              exact h''
+        exact (child hlt hσ' hw₀ hc).downV hτ (fun h' => .srcVariants hvs h')
+          (Ty.VariantsFieldStep_m638.lifetimes_subset hvs) .refl hinv
+          (fun h' => .variants hl hk h')
+          (fun _ hI => hI.of_eqV (by simp only [Ty.alphaFP_m489A, hl, hk])
+            (fun h' => .srcVariants hvs h') hinv) hσ'
+          (fun hr => by
+            cases hr with
+            | variants hl₀ hk₀ hr' =>
+                rw [hl] at hl₀
+                cases hl₀
+                rw [hk] at hk₀
+                cases hk₀
+                exact ⟨_, hr', hreb _⟩)
   cases h with
+  | variants h0 h1 => exact vcase h0 (.inl ⟨_, _, _, h1⟩)
+  | variantsAdt h0 h1 => exact vcase h0 (.inr (.inl ⟨_, _, _, h1⟩))
+  | variantsCons h0 h1 => exact vcase h0 (.inr (.inr ⟨_, _, _, _, h1⟩))
+  | variantsStruct h0 h1 => exact vcase h0 (.inr (.inr ⟨_, _, _, _, h1⟩))
   | refl he =>
       subst he
-      obtain ⟨Α', hcg⟩ := LoanCongrFP.refl_fwv (Γ := Γ) (Α := Α) hσ hwf
+      obtain ⟨Α', hcg⟩ := LoanCongrFP.refl_fwv hD (Γ := Γ) (Α := Α) hσ hwf
       obtain ⟨hT, hB⟩ := hcg.track_m457I
       exact .inl ⟨u, Α', hcg.leaf,
         ⟨fun _ hw' => hσ.wellFormed hw', fun _ hv => hσ.allValid hv⟩, hT, hB, hcg.srcSL_m457I,
@@ -724,6 +852,59 @@ theorem SubtypeTF.fieldDescUp_m489A {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
                 exact hc'
               · simp only [List.getElem_set_ne (Ne.symm hjk)]
                 exact hall j hj'
+  | @consVariants _ _ _ _ T n' τs τs' υs υs' V' h0 h1 hcore hlk hlenυ hall =>
+      /- merge m638: a constructor below a set of variants (Subtype-Cons-Variants), as
+         `SubtypeTF.fieldDescTr_m457I` -/
+      subst h0 h1
+      cases hσ with
+      | @cons _ _ _ _ k σ₀ _ _ hget hσ' =>
+          obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
+          have hk' : k < υs'.length := hlenυ ▸ hk
+          have hck := hall k hk
+          rw [e₀] at hck
+          have hlt : σ₀.size < (Ty.cons T n' τs υs).size := by
+            have := Tys.size_lt_of_mem (List.mem_of_getElem? hget)
+            simp only [Ty.size]
+            omega
+          have hτ : SubtypeTF.DescTgt_m186B D Δ (.variants T τs' V') υs'[k] :=
+            ⟨fun _ hw => (Ty.WellFormed.variants_inv hw).2 n' υs' hlk k hk',
+              fun _ hv => Ty.ValidLifetimes_variants.mp hv υs' (Variants.lookup_mem hlk) _
+                (List.getElem_mem hk')⟩
+          refine (child hlt hσ' ((Ty.WellFormed.cons_iff.mp hwf).2.2 _
+            (List.mem_of_getElem? hget)) hck).down hτ
+            (fun h => .variants hlk (List.getElem?_eq_getElem _) h)
+            (fun x hx => Ty.mem_lifetimes_variants.mpr
+              ⟨_, Variants.lookup_mem hlk, _, List.getElem_mem hk', hx⟩) .refl
+            (fun _ _ he _ => by cases he)
+            (fun h => by
+              cases h with
+              | cons hg h' =>
+                  rw [hget] at hg
+                  cases hg
+                  exact h')
+            (fun h => .cons hget h)
+            (fun hi _ hI => hI.of_eq (by simp only [Ty.alphaFP_m489A, hget])
+              (fun h => .variants hlk (List.getElem?_eq_getElem _) h) hi) hσ' fun hr => ?_
+          cases hr with
+          | @cons _ _ _ _ _ _ σ₀' _ _ _ hg hr' =>
+              rw [hget] at hg
+              cases hg
+              refine ⟨_, hr', fun hc' => ?_⟩
+              have hfld : ∀ j (hj : j < (υs.set k σ₀').length) (hj' : j < υs'.length),
+                  SubtypeTF D Δ Γ Α (υs.set k σ₀')[j] υs'[j] := by
+                intro j hj hj'
+                have hj₀ : j < υs.length := by simpa using hj
+                by_cases hjk : j = k
+                · subst hjk
+                  simp only [List.getElem_set_self]
+                  exact hc'
+                · simp only [List.getElem_set_ne (Ne.symm hjk)]
+                  exact hall j hj₀
+              have hlen' : (υs.set k σ₀').length = υs'.length := by simpa using hlenυ
+              exact .consVariants rfl rfl
+                (Subtype.cons_variants_fields hD hcore hwf hlk hlen'
+                  fun j hj hj' => (hfld j hj hj').toSubtype)
+                hlk hlen' fun j hj => hfld j hj (hlen' ▸ hj)
   | mutBorrowDeadRight h1 hd hf _ hc =>
       exact .inr ⟨[], e :: P, σ, τ, Α, rfl, .nil, .inr (.inr ⟨.inl ⟨_, _, _, h1, hd⟩, hf, h1 ▸ hc⟩),
         .refl, .nil, .refl, .nil, .nil, fun w σ' hr hw => by
@@ -797,6 +978,13 @@ theorem Value.SLPathFP.alphaFP_le_m489A {Γ : BC.LftCtx} {c : Value} {R : PathEl
       intro Α Α' hv hA
       simp only [Value.toBC, BC.Ty.alphaFP_m489A, Value.alphaAt, List.getElem?_map, hget,
         Option.map_some]
+      exact ih (fun R₁ R₂ ℓ α₀ α τ_p_0 τ_p w hR hr =>
+        hv (.field i :: R₁) R₂ ℓ α₀ α τ_p_0 τ_p w (by rw [hR]; rfl)
+          (Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hget], hr⟩)) hA
+  | @variants T n τs vs V i v P P' hn hget _ ih =>
+      intro Α Α' hv hA
+      simp only [Value.toBC, BC.Ty.alphaFP_m489A, Value.alphaAt, BC.Variants.lookup_set_self hn,
+        List.getElem?_map, hget, Option.map_some]
       exact ih (fun R₁ R₂ ℓ α₀ α τ_p_0 τ_p w hR hr =>
         hv (.field i :: R₁) R₂ ℓ α₀ α τ_p_0 τ_p w (by rw [hR]; rfl)
           (Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hget], hr⟩)) hA
@@ -881,7 +1069,7 @@ theorem Value.descUp_m489A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCtx} {�
     (hsR : c.SLPathFP R R') (hru : Read c R u) :
     BC.SubtypeTF.FieldDescUp_m489A D Δ.toBC Γh Α c.toBC τ R' u.toBC := by
   have hfwf : c.toBC.WellFormed D Δ.toBC := (hwf.weak hD).toBCWF
-  exact BC.SubtypeTF.fieldDescUp_m489A _ _ (Nat.lt_succ_self _) (Nat.lt_succ_self _)
+  exact BC.SubtypeTF.fieldDescUp_m489A hD _ _ (Nat.lt_succ_self _) (Nat.lt_succ_self _)
     (hsR.read_toBC hru) hfwf (BC.Subtype.toTransFree hD hfwf hty)
 
 /-- **INDEX-UP** (m482I's `Value.IndexUpStmt_m482I`, proved in round m489A). -/
@@ -890,7 +1078,7 @@ theorem Value.indexUp_m489A : Value.IndexUpStmt_m482I := by
   rcases Value.descUp_m489A hD hwf hty hsR hru with
     ⟨t, Α', hs, -, hT, -, -, hI, hr⟩ | ⟨P₁, P₂, u₁, t, Α', hP, hst, hj, -, hT, -, -, hI, hr⟩
   · exact .inl ⟨t, Α', hs, hT, (hsR.idxUp_m489A hD hwf hI).imp_right (·.toTgtShrOn), hr⟩
-  · obtain ⟨R₁, R₂, rfl, hs₁, -⟩ := hsR.split_fwv hP
+  · obtain ⟨R₁, R₂, rfl, hs₁, -⟩ := hsR.split_fwv hP hst
     obtain ⟨N, hN, -⟩ := Read.split hru
     have hst' := hs₁.read_toBC hN
     cases BC.Ty.LoanAtFP.det_fwv hst hst'
@@ -917,7 +1105,7 @@ theorem Value.actDescUp_m489A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCtx}
         exact hwfu.2.2.2
     | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-      | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+      | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
       | ifThenElse => simp [Value.actStored] at hs
   exact Value.descUp_m489A hD hwfc hty hsR hrn
 

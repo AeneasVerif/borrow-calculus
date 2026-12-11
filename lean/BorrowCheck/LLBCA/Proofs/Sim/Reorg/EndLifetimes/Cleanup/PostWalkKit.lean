@@ -307,7 +307,7 @@ theorem Write.hidShrId_cons_m374A {y₀ n y : Value} {Z : PathElems} (hw : Write
       simp only [Value.hidShrId_m374A_shrLoan]
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
   | fakeMutLoan | bot | activatedResBorrow | deadMutBorrow | deadShrBorrow | resLoan
-  | activatedResLoan | cyclicResLoan | ifThenElse | fieldTuple | fieldAdt =>
+  | activatedResLoan | cyclicResLoan | ifThenElse | fieldTuple | fieldAdt | fieldVariants =>
       subst_vars
       rfl
 
@@ -677,7 +677,7 @@ def Value.walkNodes : Value → Nat
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResBorrow _ _ _ _ v
   | .activatedResLoan _ _ _ _ _ v
   | .cyclicResLoan _ _ _ _ _ _ _ v | .box v => v.walkNodes + 1
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.walkNodes vs + 1
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => Values.walkNodes vs + 1
   | .lit _ _ | .mutLoan .. | .deadMutBorrow .. | .cyclicMutLoan .. | .shrBorrow ..
   | .deadShrBorrow .. | .resBorrow .. | .cyclicResBorrow .. | .fnPtr .. => 1
 
@@ -1741,7 +1741,7 @@ theorem Value.LoanSpineAlong.walkNodes_pos_m322B {act : Bool} {c : Value} {e : P
   cases c with
   | bot o τ => simp [Value.LoanSpineAlong] at h
   | virtualMutLoan a b w τ l => simp [Value.LoanSpineAlong] at h
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
   | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt
   | fnPtr | ifThenElse => simp [Value.walkNodes]
@@ -2385,7 +2385,7 @@ theorem Value.LoanSpineAlong.walkNodes_pos_m404B {act : Bool} {N : Value} {e : P
   | virtualMutLoan a₀ a w τ_f τs =>
       cases e with
       | _ => exact h.elim
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
   | cyclicResBorrow | resLoan | activatedResBorrow | activatedResLoan | cyclicResLoan | box | adt
   | fnPtr | ifThenElse => simp [Value.walkNodes]
@@ -2940,7 +2940,7 @@ theorem Value.NoMbAlong_m540.idx {Γ : BC.LftCtx} {Α : BC.LftSet} :
       | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
       | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
       | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | bot
-      | fnPtr | ifThenElse => simp [Value.StructAlong] at hs
+      | fnPtr | ifThenElse | variants => simp [Value.StructAlong] at hs
 
 /-- **A RightForget node of a fold field's own typing, with the landing image of the field type,
     is a realizable site** (round m544B; `Env.SiteOnTrigger_m140D.noRfAbove_m404B`'s construction):
@@ -3154,7 +3154,7 @@ theorem Env.top1At_m603B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
           exact Finset.mem_union_left _ (Finset.mem_union_left _
             (BC.LftVar.mem_freeLifetimes_coe_m544 hy))) hh).elim
   · /- a stop strictly above the trigger -/
-    obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := Value.SLPathFP.split_fwv hsR hPe
+    obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := Value.SLPathFP.split_fwv hsR hPe hlt
     obtain ⟨N, hrN, hNM⟩ := hrM.split
     cases BC.Ty.LoanAtFP.det_fwv hlt (hs₁.read_toBC hrN)
     have hNs := hrest hrN
@@ -3337,63 +3337,6 @@ theorem Env.trigTop1X_of_vis_m549B {Γ : BC.LftCtx} {Ω : Env} (hhw : Env.Hidden
     · obtain ⟨η, hη, he⟩ := List.mem_map.mp h
       cases he
       exact Env.shielded_of_spineFold_m536C hhw hb hnb hrK hη hch
-
-/-- **TOP-1 at an IFR trigger: the exact remaining clause** (round m544B): at a trigger at an IFR
-    position, either TOP-1 applies (`Env.TrigTop1_m544`, the innermost fold's anchor being `none` by
-    `Value.AnchorsHidden`, its header `some` by well-formedness, the in-field visible path a path
-    through loans when it enters no live reservation, `Value.VisibleAlong.slPath_m544`) — and then
-    only `Env.Top1RFRes_m544` is left (`Env.top1_m544`) — or one of the other clauses of
-    `Env.CandTRes_m544` holds. -/
-theorem Env.candTRes_m544 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hc : Env.SimInvariantCore D Δ Γ Ω) {i : Nat} {x : String} {root : Value}
-    (hb : Ω.bindings[i]? = some (.named x, root)) {W : PathElems} {ℓ : LoanId} {α₀ a : Lifetime}
-    {τ_p_0 τ_p : BC.Ty} {w : Value}
-    (hr : EnvRead Ω ⟨i, W⟩ (.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w))
-    (hα : α₀ ∈ Ω.hidden.toFinset \ Env.prot Γ Ω)
-    (hin : Ω.InsideFoldedRevealable_m140D ⟨i, W⟩ α₀)
-    (hgv : Env.TrigGVis_m471B D Δ (Env.hctx Γ Ω) root W)
-    (hno : ∀ Q' Z, W = Q' ++ Z → ¬ Value.RealizableSiteRA_m135D D Δ (Env.hctx Γ Ω) root Q')
-    (hnFL : ¬ Env.TrigForgL_m544 D Δ (Env.hctx Γ Ω) root W)
-    (hnt : ¬ HasType D Δ (Env.hctx Γ Ω) ∅ w τ_p) :
-    Env.CandTRes_m544 D Ω α₀ (Env.hctx Γ Ω) root W := by
-  have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
-  have hwfL : Env.WellFormedAndLive D Δ Γ Ω := hcons ▸ hc.core.wellFormedAndLive
-  have hhw : Env.HiddenWf Γ Ω := hc.hiddenWf
-  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hb
-  obtain ⟨x', root', Q, T, n, hd, τs, vs, ηs, ζ, φ, k, hk, S, hW, hb', hQ, -, hrK, hS, -, -⟩ :=
-    hin.normal
-  simp only at hW hb'
-  rw [hb] at hb'
-  obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
-  subst hW
-  have hnb : PathElem.bot ∉ Q := hQ.var_bot_not_mem.2
-  have hζ : ζ = none := (Value.AnchorsHidden.readNB_m540 (hhw.2.2.2 _ _ hmem) hnb hrK).1
-  subst hζ
-  have hwfK := Value.WellFormed.read_at_spine hrK (hwfL.bindingsWf _ hmem) hQ
-  obtain ⟨T_d, hTd, hcs, -, -, -, -, -, hlen, -⟩ := hwfK
-  obtain ⟨⟨αs, θ₀⟩, rfl⟩ : ∃ h, hd = some h := by
-    cases hd with
-    | none => exact absurd (hcs.mpr rfl) (by simp)
-    | some h => exact ⟨h, rfl⟩
-  simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen
-  have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
-  by_cases hres : ∃ (S₁ S₂ : PathElems) (u : Value), S = S₁ ++ .loan :: S₂ ∧ Read vs[k] S₁ u ∧
-      u.IsLiveRes
-  · exact .inr ⟨Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, S, rfl, hQ, hrK, .inr (.inr hres)⟩
-  obtain ⟨S', hsS⟩ := Value.VisibleAlong.slPath_m544 S hS fun S₁ S₂ u hSe hr hu =>
-    hres ⟨S₁, S₂, u, hSe, hr, hu⟩
-  by_cases hgood : BC.LftSet.Good_m536C Ω α₀ (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
-  swap
-  · exact .inr ⟨Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, S, rfl, hQ, hrK, .inl hgood⟩
-  by_cases hhuc : BC.Ty.HUC_m544 Ω α₀ (T_d.fieldTypesExists n αs τs (ηs.map some))[k]
-  swap
-  · exact .inr ⟨Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, S, rfl, hQ, hrK,
-      .inr (.inl ⟨hgood, ⟨S', hsS⟩, T_d, _, hTd, List.getElem?_eq_getElem hk', hhuc⟩)⟩
-  rcases Env.top1_m544 hc hb hr hα hgv hno ⟨Q, T, n, αs, θ₀, τs, vs, ηs, φ, k, hk, T_d, _, S, S',
-      rfl, hQ, hrK, hTd, List.getElem?_eq_getElem hk', hgood, hhuc, hsS⟩ with h | h | h
-  · exact absurd h hnFL
-  · exact absurd h hnt
-  · exact .inl h
 
 /-- **No cover-keeping RAISE-DR step: neither RAISE-DR test holds** (round m479B, P0 of
     `reports/bc3-wI-m478.md`): the dispatcher's RAISE-DR branch tests the existence of ANY RAISE-DR

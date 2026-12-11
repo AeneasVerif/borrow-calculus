@@ -3,6 +3,7 @@ module
 public import BorrowCheck.BC.Env
 public import BorrowCheck.BC.Termination
 public import BorrowCheck.BC.Proofs.LftVar
+public import BorrowCheck.BC.Proofs.VariantsBasic
 
 /-!
 # Bound lifetimes: local closure, opening and shifting
@@ -67,6 +68,25 @@ theorem Tys.LC_iff {A : List Nat} {τs : List Ty} :
   | nil => simp [Tys.ClosedIn]
   | cons τ τs ih => simp [Tys.ClosedIn, ih]
 
+theorem OptTys.LC_iff {A : List Nat} {υs? : Option (List Ty)} :
+    OptTys.ClosedIn A υs? ↔ ∀ υs, υs? = some υs → ∀ υ ∈ υs, Ty.ClosedIn A υ := by
+  cases υs? with
+  | none => simp [OptTys.ClosedIn]
+  | some υs => simp [OptTys.ClosedIn, Tys.LC_iff]
+
+theorem Variants.LC_iff {A : List Nat} {V : List (Option (List Ty))} :
+    Variants.ClosedIn A V ↔ ∀ υs, some υs ∈ V → ∀ υ ∈ υs, Ty.ClosedIn A υ := by
+  induction V with
+  | nil => simp [Variants.ClosedIn]
+  | cons υs? V ih =>
+      simp only [Variants.ClosedIn, ih, OptTys.LC_iff, List.mem_cons]
+      constructor
+      · rintro ⟨h₀, h⟩ υs (he | hmem)
+        · exact h₀ υs he.symm
+        · exact h υs hmem
+      · intro h
+        exact ⟨fun υs he => h υs (Or.inl he.symm), fun υs hmem => h υs (Or.inr hmem)⟩
+
 /-- A closed lifetime is the optional free lifetime it denotes. -/
 theorem LftVar.ofOpt_toFree?_of_closed {a : Option LftVar} (h : LftVar.Closed a) :
     LftVar.ofOpt (LftVar.toFree? a) = a := by
@@ -115,6 +135,12 @@ theorem Ty.closedIn_of_openLft {n : Nat} {βs : List (Option Lifetime)}
       τ.ClosedIn (A ++ [n]))
     (motive_2 := fun τs => ∀ (A : List Nat),
       Tys.ClosedIn A (τs.map (Ty.open βs A.length)) → Tys.ClosedIn (A ++ [n]) τs)
+    (motive_3 := fun V => ∀ (A : List Nat),
+      Variants.ClosedIn A (V.map (Option.map (List.map (Ty.open βs A.length)))) →
+        Variants.ClosedIn (A ++ [n]) V)
+    (motive_4 := fun υs? => ∀ (A : List Nat),
+      OptTys.ClosedIn A (υs?.map (List.map (Ty.open βs A.length))) →
+        OptTys.ClosedIn (A ++ [n]) υs?)
     (t := τ)
   case lit | var | symbolic => intros; simp only [Ty.ClosedIn]
   case tuple =>
@@ -165,10 +191,22 @@ theorem Ty.closedIn_of_openLft {n : Nat} {βs : List (Option Lifetime)}
     intro s τ₀ τ₁ ih₀ ih₁ A h
     simp only [Ty.open, Ty.ClosedIn] at h ⊢
     exact ⟨ih₀ A h.1, ih₁ A h.2⟩
+  case variants =>
+    intro T τs V ih ihV A h
+    simp only [Ty.open_variants, Ty.ClosedIn] at h ⊢
+    exact ⟨ih A h.1, ihV A h.2⟩
   case nil => intros; trivial
   case cons =>
     intro τ τs ih ihs A h
     exact ⟨ih A h.1, ihs A h.2⟩
+  case nil => intros; trivial
+  case cons =>
+    intro υs? V ih ihs A h
+    exact ⟨ih A h.1, ihs A h.2⟩
+  case none => intros; trivial
+  case some =>
+    intro υs ih A h
+    exact ih A h
 
 /-! ### Induction through function-pointer binders -/
 
@@ -199,7 +237,9 @@ theorem Ty.induct_open {motive : Ty → Prop}
       motive (.fnPtr n C τs τ))
     (symbolic : ∀ s l, motive (.symbolic s l))
     (ifThenElse : ∀ s τ₀ τ₁,
-      motive τ₀ → motive τ₁ → motive (.ifThenElse s τ₀ τ₁)) :
+      motive τ₀ → motive τ₁ → motive (.ifThenElse s τ₀ τ₁))
+    (variants : ∀ T τs V, (∀ τ ∈ τs, motive τ) →
+      (∀ υs, some υs ∈ V → ∀ υ ∈ υs, motive υ) → motive (.variants T τs V)) :
     ∀ τ, motive τ := by
   intro τ
   induction hsz : τ.size using Nat.strong_induction_on generalizing τ with
@@ -248,6 +288,13 @@ theorem Ty.induct_open {motive : Ty → Prop}
     | ifThenElse s τ₀ τ₁ =>
         exact ifThenElse s τ₀ τ₁ (IH τ₀ (by simp only [Ty.size]; omega))
           (IH τ₁ (by simp only [Ty.size]; omega))
+    | variants T τs V =>
+        exact variants T τs V
+          (fun τ' h => IH τ' (by
+            have := Tys.size_lt_of_mem h; simp only [Ty.size]; omega))
+          (fun υs hυs υ h => IH υ (by
+            have := Variants.size_lt_of_mem hυs
+            have := Tys.size_lt_of_mem h; simp only [Ty.size]; omega))
 
 /-! ### Fresh lifetimes -/
 
@@ -303,14 +350,19 @@ theorem Ty.induct {motive : Ty → Prop}
     (fnPtr : ∀ n C τs τ, (∀ τ' ∈ τs, motive τ') → motive τ → motive (.fnPtr n C τs τ))
     (symbolic : ∀ s l, motive (.symbolic s l))
     (ifThenElse : ∀ s τ₀ τ₁,
-      motive τ₀ → motive τ₁ → motive (.ifThenElse s τ₀ τ₁)) :
+      motive τ₀ → motive τ₁ → motive (.ifThenElse s τ₀ τ₁))
+    (variants : ∀ T τs V, (∀ τ ∈ τs, motive τ) →
+      (∀ υs, some υs ∈ V → ∀ υ ∈ υs, motive υ) → motive (.variants T τs V)) :
     ∀ τ, motive τ :=
   Ty.rec
     (motive_2 := fun τs => ∀ τ ∈ τs, motive τ)
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ υ ∈ υs, motive υ)
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ υ ∈ υs, motive υ)
     lit var mutBorrow mutLoan shrBorrow shrLoan resBorrow resLoan box tuple
     (fun T αs τs ih => adt T αs τs ih)
     (fun T n τs υs ihτ ihυ => cons T n τs υs ihτ ihυ)
     bot (fun n C τs τ ihs ih => fnPtr n C τs τ ihs ih) symbolic ifThenElse
+    (fun T τs V ihτ ihV => variants T τs V ihτ ihV)
     (by intro τ hmem; simp at hmem)
     (by
       intro head tail ihHead ihTail τ hmem
@@ -321,6 +373,19 @@ theorem Ty.induct {motive : Ty → Prop}
           exact ihHead
       | inr htail =>
           exact ihTail τ htail)
+    (by intro υs hmem; simp at hmem)
+    (by
+      intro head tail ihHead ihTail υs hmem
+      simp only [List.mem_cons] at hmem
+      cases hmem with
+      | inl heq => exact ihHead υs heq.symm
+      | inr htail => exact ihTail υs htail)
+    (by intro υs h; simp at h)
+    (by
+      intro val ih υs h
+      simp only [Option.some.injEq] at h
+      subst h
+      exact ih)
 
 end BorrowCheck.BC
 

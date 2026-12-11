@@ -465,6 +465,13 @@ theorem Value.endHardShrBorrows_namedView (Ξ : BC.LftCtx) :
       have ih := Values.endHardShrBorrows_namedView Ξ vs fun a ha =>
         h a (by simpa [Value.initLfts] using ha)
       simp [Value.endHardShrBorrows, Value.toBC, Value.initLfts, ih.1, ih.2]
+  | .variants T n τs vs V => fun h => by
+      by_cases hn : n < V.length
+      · have ih := Values.endHardShrBorrows_namedView Ξ vs fun a ha =>
+          h a (by simpa [Value.initLfts, hn] using ha)
+        simp [Value.endHardShrBorrows, Value.toBC, Value.initLfts, ih.1, ih.2]
+      · simp [Value.endHardShrBorrows, Value.toBC, Value.initLfts, hn,
+          List.set_eq_of_length_le (Nat.le_of_not_lt hn)]
   | .adt T n cons αs τs vs ηs ζ φ => fun h => by
       cases cons with
       | false =>

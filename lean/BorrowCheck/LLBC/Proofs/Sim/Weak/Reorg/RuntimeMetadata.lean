@@ -37,7 +37,7 @@ theorem loan_id (v : Value) : v.loanId = (loan v).map (fun p => p.2.1) := by
   | shrLoan vis ℓ α v | shrBorrow ℓ α₀ τ₀ α τ | deadShrBorrow α τ ov
   | adt T n cons αs ts vs | bot ov τ | resBorrow | activatedResBorrow
   | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-  | ifThenElse | fnPtr => rfl
+  | ifThenElse | fnPtr | variants => rfl
 
 theorem borrow_id (v : Value) : v.mutBorrowId = (borrow v).map (fun p => p.2.1) := by
   cases v with
@@ -48,7 +48,7 @@ theorem borrow_id (v : Value) : v.mutBorrowId = (borrow v).map (fun p => p.2.1) 
   | shrLoan vis ℓ α v | shrBorrow ℓ α₀ τ₀ α τ | deadShrBorrow α τ ov
   | adt T n cons αs ts vs | bot ov τ | resBorrow | activatedResBorrow
   | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-  | ifThenElse | fnPtr => rfl
+  | ifThenElse | fnPtr | variants => rfl
 
 theorem mutLoan {v : Value} {ℓ : LoanId} {s : BC.Shape} {A : BC.LftSet}
     (h : loan v = some (0, ℓ, s, A)) :
@@ -208,7 +208,7 @@ theorem of_reservedDescriptor {v : Value} {d : ReservedDescriptor}
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | deadShrBorrow | activatedResBorrow | activatedResLoan | box | adt | bot
-  | ifThenElse | fnPtr => cases h
+  | ifThenElse | fnPtr | variants => cases h
 
 theorem reserved_transport {v : Value} {d e : ReservedDescriptor}
     (hv : v.reservedDescriptor = some d)
@@ -481,7 +481,8 @@ theorem Write.weak_heads_ancestor
   | ifThenElse hvEq hpath hout =>
       subst hvEq; subst hout
       exact ⟨rfl, rfl⟩
-  | fieldTuple hvEq hg hpath hout | fieldAdt hvEq hg hpath hout =>
+  | fieldTuple hvEq hg hpath hout | fieldAdt hvEq hg hpath hout
+  | fieldVariants hvEq hg hpath hout =>
       subst hvEq; subst hout
       exact ⟨rfl, rfl⟩
 

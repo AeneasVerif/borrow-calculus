@@ -235,6 +235,15 @@ theorem Value.LoanSpineAlong.child {act : Bool} {v c : Value} {e : PathElem} {P 
           subst hc
           exact ⟨h.2, fun _ _ _ _ _ _ _ _ _ => by simp⟩
       | _ => exact h.elim
+  | variants =>
+      cases e with
+      | field i =>
+          obtain ⟨w, hw, hP⟩ := h
+          simp only [Value.childAt] at hc
+          rw [hc] at hw
+          cases hw
+          exact ⟨hP, fun _ _ _ _ _ _ _ _ _ => by simp⟩
+      | _ => exact h.elim
   | _ =>
       cases e with
       | _ => exact h.elim
@@ -414,7 +423,7 @@ theorem Value.foldedFieldsLocal_iff_ffRoot {u : Value} :
       · intro h T' n' αs θ₀ τs' vs' ηs' ζ' φ' T_d he hT k hk hk'
         cases he
         exact h αs θ₀ T_d rfl rfl hT k hk hk'
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
   | box | bot | fnPtr | ifThenElse =>

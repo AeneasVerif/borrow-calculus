@@ -437,6 +437,36 @@ theorem Value.StructAtD.iteIns_m18 {lt : Bool} {x : Value} {τ u : BC.Ty} {P : P
           cases hc₀
           exact .cons (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ
             (ih hP hr' hw')
+  | @variants T₀ n cn hd τs' vs ηs ζ φ τs Vv υs k w υ u P hltV hnV hwk hυ h' ih =>
+      intro T Y m x' sI cI τI τI' hP hr hw
+      cases T with
+      | nil => exact Value.StructAtD.iteIns_nil_m18 (.variants hltV hnV hwk hυ h') hP hr hw
+      | cons e T =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, hP⟩ := hP
+          obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw
+          obtain ⟨c₀, hc₀, hr'⟩ := Read.cons_iff.mp hr
+          simp only [Value.childAt] at hc hc₀
+          rw [hwk] at hc hc₀
+          cases hc
+          cases hc₀
+          exact .variants hltV hnV (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ
+            (ih hP hr' hw')
+  | @vField T₀ n τsF vs VF τF k w υ u P hltV hwk hυ h' ih =>
+      intro T Y m x' sI cI τI τI' hP hr hw
+      cases T with
+      | nil => exact Value.StructAtD.iteIns_nil_m18 (.vField hltV hwk hυ h') hP hr hw
+      | cons e T =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, hP⟩ := hP
+          obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw
+          obtain ⟨c₀, hc₀, hr'⟩ := Read.cons_iff.mp hr
+          simp only [Value.childAt] at hc hc₀
+          rw [hwk] at hc hc₀
+          cases hc
+          cases hc₀
+          exact .vField hltV (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ
+            (ih hP hr' hw')
   | @adt T₀ n cn hd τs' vs ηs ζ φ T_d αsT τsT k w τ u P hT hwk hτ h' ih =>
       intro T Y m x' sI cI τI τI' hP hr hw
       cases T with

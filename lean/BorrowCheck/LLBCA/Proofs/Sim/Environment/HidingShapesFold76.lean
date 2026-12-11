@@ -89,6 +89,17 @@ theorem Write.openNodes_eq_m76D {w w' nv : Value} {P : PathElems} (hw : Write w 
       have hs := Values.openNodes_set_m72D (x := υ') hf
       simp only [Value.openNodes_m72D]
       omega
+  | @fieldVariants v₀ v_n out₀ υ_f υ' T n τs υs V f projs Pi hv hf hP hout _ ih =>
+      intro old hr heq
+      subst hv hP hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt] at hc
+      rw [hf] at hc
+      cases hc
+      have := ih hrc heq
+      have hs := Values.openNodes_set_m72D (x := υ') hf
+      simp only [Value.openNodes_m72D]
+      omega
 
 /-- **A restricted rewrite whose new node has the old node's three counts is a neutral step**
     (proved; round m493B: with the step's R10.3 data under R10.3, `hF`). -/

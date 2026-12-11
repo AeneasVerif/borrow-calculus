@@ -103,7 +103,7 @@ theorem Write.sameHead_m391A {x n v : Value} {e : PathElem} {T : PathElems}
   | resLoan hv _ ho _ =>
       subst hv ho
       exact ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e' => Value.resLoan_src_m391A e'⟩
-  | fieldTuple hv _ _ ho _ | fieldAdt hv _ _ ho _ =>
+  | fieldTuple hv _ _ ho _ | fieldAdt hv _ _ ho _ | fieldVariants hv _ _ ho _ =>
       subst hv ho
       refine ⟨fun _ => Iff.rfl, rfl, rfl, rfl, rfl, fun e' => ?_⟩
       cases e' with
@@ -135,7 +135,7 @@ theorem Write.read_fwd_m391A {u u' old new x : Value} {P X : PathElems}
     (hw : Write u P new u') (hro : Read u P old) (hrx : Read u X x) (hn : ¬ P <+: X) :
     ∃ v, Read u' X v ∧ (v = x ∨ (X <+: P ∧ Value.SameHead_m391A x v ∧
       ∀ (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx),
-        (∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC) →
+        (∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC) → x.VariantsWf D Δ.toBC →
         ∀ Α, BC.Subtype D Δ.toBC Ξ Α v.toBC x.toBC)) := by
   have hns : ¬ ∃ e T, X = P ++ e :: T := fun ⟨e, T, h⟩ => hn ⟨e :: T, h.symm⟩
   obtain ⟨x', hx', h | ⟨T, hT, hwT⟩⟩ := Write.read_fwd_m380A hw hrx hns
@@ -151,7 +151,7 @@ theorem Write.read_fwd_m391A {u u' old new x : Value} {P X : PathElems}
           obtain rfl := Read.det hm hrx
           exact hmT
         exact ⟨x', hx', .inr ⟨⟨e :: T, hT.symm⟩, hwT.sameHead_m391A,
-          fun _ _ _ hlow => hwT.subtype_back_le hxo hlow⟩⟩
+          fun _ _ _ hlow hxv => hwT.subtype_back_le hxo hlow hxv⟩⟩
 
 /-- The root of a position after a write there. -/
 theorem EnvWrite.lookup_self_m391A {s₁ s₂ : Env} {π_w : Path} {u u' : Value}
@@ -195,7 +195,7 @@ theorem EnvWrite.read_fwd_m391A {s₁ s₂ : Env} {π_w π : Path} {old new x : 
     (hn : ¬ π_w.IsPrefix π) :
     ∃ v, EnvRead s₂ π v ∧ (v = x ∨ (π.IsPrefix π_w ∧ Value.SameHead_m391A x v ∧
       ∀ (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx),
-        (∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC) →
+        (∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC) → x.VariantsWf D Δ.toBC →
         ∀ Α, BC.Subtype D Δ.toBC Ξ Α v.toBC x.toBC)) := by
   by_cases hp : π_w.pos = π.pos
   · cases hw with
@@ -221,7 +221,7 @@ theorem EnvWrite.read_fwd_m391A {s₁ s₂ : Env} {π_w π : Path} {old new x : 
                 exact hmT
               exact ⟨x', (EnvRead.root_iff_m380A hl').mpr hx',
                 .inr ⟨⟨hp.symm, ⟨e :: T, hT.symm⟩⟩, hwT.sameHead_m391A,
-                  fun _ _ _ hlow => hwT.subtype_back_le hxo hlow⟩⟩
+                  fun _ _ _ hlow hxv => hwT.subtype_back_le hxo hlow hxv⟩⟩
   · exact ⟨x, (hw.read_disjoint (Path.disjoint_of_pos_ne hp)).mpr hrd, .inl rfl⟩
 
 /-! ### Paths -/

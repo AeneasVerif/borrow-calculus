@@ -91,6 +91,7 @@ theorem Ty.ReachShr_m87D.covSub_m91D {D : DeclCtx} {Γ : LftCtx} {B : LftSet} {�
   | adt _ _ _ ih => exact ih
   | iteL _ ih => exact ih
   | iteR _ ih => exact ih
+  | variants _ _ _ ih => exact ih
 
 namespace Ty.Unc_m87D
 
@@ -155,6 +156,15 @@ theorem cons_m91D {T : String} {n : Nat} {τs υs : List Ty}
   intro B' β hr
   cases hr with
   | cons hm hr => exact h _ hm B' β hr
+
+/-- Merge m639: a set of variants has no covered reader when none of its variants' fields has
+    one. -/
+theorem variants_m91D {T : String} {τs : List Ty} {V : List (Option (List Ty))}
+    (h : ∀ υs, some υs ∈ V → ∀ υ ∈ υs, Ty.Unc_m87D D Γ B υ) :
+    Ty.Unc_m87D D Γ B (.variants T τs V) := by
+  intro B' β hr
+  cases hr with
+  | variants hV hm hr => exact h _ hV _ hm B' β hr
 
 theorem ifThenElse_m91D {s : SymbolicId} {τ₀ τ₁ : Ty} (h₀ : Ty.Unc_m87D D Γ B τ₀)
     (h₁ : Ty.Unc_m87D D Γ B τ₁) : Ty.Unc_m87D D Γ B (.ifThenElse s τ₀ τ₁) := by
@@ -243,6 +253,12 @@ structure Value.UncHyp_m91D (D : BC.DeclCtx) (Γ : BC.LftCtx) (A : BC.LftSet) (v
     (vs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
     v.LoanSpineAlong false P → Read v P (.adt T n false hd τs vs ηs ζ φ) →
     BC.Ty.Unc_m87D D Γ (Value.alphaAt Γ A v P) (Value.adt T n false hd τs vs ηs ζ φ).toBC
+  /-- Merge m639 (corner (c4)): the field types of the variants of a set of variants on a loan
+      spine have no covered index reader (the other variants are stored types). -/
+  c4 : ∀ (P : PathElems) (T : String) (n : Nat) (τs : List BC.Ty) (vs : List Value)
+    (V : List (Option (List BC.Ty))),
+    v.LoanSpineAlong false P → Read v P (.variants T n τs vs V) →
+    ∀ υs, some υs ∈ V → ∀ υ ∈ υs, BC.Ty.Unc_m87D D Γ (Value.alphaAt Γ A v P) υ
 
 /-- The hypotheses move to a child on a loan spine. -/
 theorem Value.UncHyp_m91D.child {Γ : BC.LftCtx} {A A' : BC.LftSet} {v c : Value} {e : PathElem}
@@ -259,6 +275,9 @@ theorem Value.UncHyp_m91D.child {Γ : BC.LftCtx} {A A' : BC.LftSet} {v c : Value
   c3 P T n hd τs vs ηs ζ φ hsp hrd := by
     rw [← ha P]
     exact h.c3 (e :: P) T n hd τs vs ηs ζ φ (hs P hsp) (Read.cons_iff.mpr ⟨c, hc, hrd⟩)
+  c4 P T n τs vs V hsp hrd := by
+    rw [← ha P]
+    exact h.c4 (e :: P) T n τs vs V (hs P hsp) (Read.cons_iff.mpr ⟨c, hc, hrd⟩)
 
 /-- The stored types of the node itself. -/
 theorem Value.UncHyp_m91D.self_c2 {Γ : BC.LftCtx} {A : BC.LftSet} {v : Value}
@@ -461,6 +480,19 @@ theorem Value.unc_m91D {Δ : TyVarCtx} {Γ : BC.LftCtx} :
           exact ih vs[i] (.field i) hget A ad (Values.WellFormed.get hvs i hi)
             (hU.child (e := .field i) hget (fun P hP => ⟨vs[i], hget, hP⟩)
               (fun P => by simp only [Value.alphaAt, hget])) B hB
+  | variants T k τs vs V =>
+      obtain ⟨-, -, hvs⟩ := hwf
+      simp only [Value.toBC]
+      refine BC.Ty.Unc_m87D.variants_m91D fun υs hυs τ hτ => ?_
+      rcases List.mem_or_eq_of_mem_set hυs with hυs | hυs
+      · exact (hU.c4 [] T k τs vs V trivial (.base rfl rfl) υs hυs τ hτ).mono_m91D hB
+      · obtain rfl := Option.some.inj hυs
+        obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hτ
+        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+        have hget : vs[i]? = some vs[i] := List.getElem?_eq_getElem hi
+        exact ih vs[i] (.field i) hget A ad (Values.WellFormed.get hvs i hi)
+          (hU.child (e := .field i) hget (fun P hP => ⟨vs[i], hget, hP⟩)
+            (fun P => by simp only [Value.alphaAt, hget])) B hB
   | bot o τ =>
       simp only [Value.toBC]
       exact BC.Ty.Unc_m87D.bot_m91D
@@ -525,86 +557,6 @@ def Env.FoldTyUnc_m91D (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop :=
       BC.Ty.Unc_m87D D (Env.hctx Γ Ω)
         (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ws[j] P)
         (Value.adt T n false hd τs vs ηs ζ φ).toBC
-
-/-- **The value side of H1b** (proved, from the two corners): `Env.FieldsUnc_m87D` from
-    `Env.StoredUnc_m91D` (c2) and `Env.FoldTyUnc_m91D` (c3). The absence of a covered visible
-    shared loan on the loan spines is `¬ Env.CoveredShrIn_m81D`; the field is well formed at the
-    node's value index (`Value.WellFormed.read_at_spine`); then `Value.unc_m91D`. -/
-theorem Env.fieldsUnc_m91D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hs : Env.RealState_m68D D Δ Γ Ω) (h2 : Env.StoredUnc_m91D D Γ Ω)
-    (h3 : Env.FoldTyUnc_m91D D Γ Ω) : Env.FieldsUnc_m87D D Γ Ω := by
-  intro i x root Q T₂ αs₂ θ₂ τs₂ ws φ₂ hget hsp hrd hcov j hj
-  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
-  have hnwf := Value.WellFormed.read_at_spine hrd (hs.1.bindingsWf _ hmem) hsp
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hvs, -⟩ := hnwf
-  have hU : Value.UncHyp_m91D D (Env.hctx Γ Ω)
-      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) ws[j] :=
-    { vis := fun P ℓ α w hP hr => by
-        by_cases hd : BC.LftDead (Env.hctx Γ Ω) α
-        · exact Or.inl hd
-        · exact Or.inr fun hc => hcov ⟨j, hj, P, ℓ, α, w, hP, hr, hc⟩
-      c2 := fun P N B τ hP hr hst => h2 i x root Q T₂ αs₂ θ₂ τs₂ ws φ₂ hget hsp hrd hcov j hj
-        P N B τ hP hr hst
-      c3 := fun P T n hd τs vs ηs ζ φ hP hr => h3 i x root Q T₂ αs₂ θ₂ τs₂ ws φ₂ hget hsp hrd
-        hcov j hj P T n hd τs vs ηs ζ φ hP hr }
-  exact Value.unc_m91D _ ws[j] rfl _ _ (Values.WellFormed.get hvs j hj) hU _
-    BC.LftSet.CovSub_m91D.refl
-
-/-- **H1b — the plain form of the residual obligation, from the corners** (proved, from the two
-    BC replay hypotheses of round m87D and the corners (c2), (c3)). -/
-theorem Env.noCoveredTyped_m91D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hs : Env.RealState_m68D D Δ Γ Ω) (hF : BC.ForgetReplay_m87D D Δ.toBC)
-    (hS : BC.CoreReplay_m87D D Δ.toBC) (h2 : Env.StoredUnc_m91D D Γ Ω)
-    (h3 : Env.FoldTyUnc_m91D D Γ Ω) : Env.NoCoveredTyped_m81D D Δ Γ Ω :=
-  Env.noCoveredTyped_m87D hs hF hS (Env.fieldsUnc_m91D hs h2 h3)
-
-/-- **The residual obligation `Env.HideNt_m81D` from the corners** (proved). -/
-theorem Env.hideNt_m91D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hs : Env.RealState_m68D D Δ Γ Ω) (hF : BC.ForgetReplay_m87D D Δ.toBC)
-    (hS : BC.CoreReplay_m87D D Δ.toBC) (h2 : Env.StoredUnc_m91D D Γ Ω)
-    (h3 : Env.FoldTyUnc_m91D D Γ Ω) : Env.HideNt_m81D D Δ Γ Ω :=
-  Env.hideNt_m87D hs hF hS (Env.fieldsUnc_m91D hs h2 h3)
-
-
-/-- **H1b at well-formed sources** (proved): the plain form of the residual obligation from the
-    ADT instances of the forgettability replay (`BC.ForgetReplayAdt_m91D`; every other head is
-    proved, `BC.forgetReplayWF_of_adt_m91D`), the core replay at well-formed sources
-    (`BC.CoreReplayWF_m91D`) and the two corners (c2), (c3). The proof of
-    `Env.noCoveredTyped_m87D`, with `BC.SubtypeTF.replayAllWF_m91D`. -/
-theorem Env.noCoveredTypedWF_m91D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hs : Env.RealState_m68D D Δ Γ Ω) (hA : BC.ForgetReplayAdt_m91D D Δ.toBC)
-    (hS : BC.CoreReplayWF_m91D D Δ.toBC) (h2 : Env.StoredUnc_m91D D Γ Ω)
-    (h3 : Env.FoldTyUnc_m91D D Γ Ω) : Env.NoCoveredTyped_m81D D Δ Γ Ω := by
-  intro i x root Q T₂ αs₂ θ₂ τs₂ ws φ₂ T_d₂ Α' hget hsp hrd hT₂ _ hcov j hj hj'
-  have hD : D.WellFormed := hs.1.declsWf
-  have hF := BC.forgetReplayWF_of_adt_m91D hD hA
-  have hU := Env.fieldsUnc_m91D hs h2 h3 i x root Q T₂ αs₂ θ₂ τs₂ ws φ₂ hget hsp hrd hcov j hj
-  have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
-  have hnwf := Value.WellFormed.read_at_spine hrd (hs.1.bindingsWf _ hmem) hsp
-  obtain ⟨T_d, hT, -, -, -, -, -, -, hlen, -, hty, hvs, -⟩ := hnwf
-  cases hT.unique hT₂
-  simp only [Bool.false_eq_true, if_false, Option.map_some, Option.getD_some] at hlen hty
-  have he : T_d₂.fieldTypesExists 0 αs₂ τs₂ (([] : List Lifetime).map some) =
-      T_d₂.fieldTypes 0 αs₂ τs₂ := by
-    rw [List.map_nil, show ([] : List (Option Lifetime)) = List.replicate 0 none from rfl,
-      BC.TypeDecl.fieldTypesExists_replicate_none]
-  have hj'' : j < (T_d₂.fieldTypesExists 0 αs₂ τs₂ (([] : List Lifetime).map some)).length := by
-    rw [he]
-    exact hj'
-  have hwj : (ws[j]'hj).toBC.WellFormed D Δ.toBC :=
-    ((Values.WellFormed.get hvs j hj).weak hD).toBCWF
-  have h1 : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
-      (ws[j]'hj).toBC (T_d₂.fieldTypesExists 0 αs₂ τs₂ (([] : List Lifetime).map some))[j] :=
-    hty trivial j hj hj''
-  simp only [he] at h1
-  exact ((BC.Subtype.toTransFree hD hwj h1).replayAllWF_m91D hD hF hS hU hwj Α').toSubtype
-
-/-- **The residual obligation `Env.HideNt_m81D` at well-formed sources** (proved). -/
-theorem Env.hideNtWF_m91D {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (hs : Env.RealState_m68D D Δ Γ Ω) (hA : BC.ForgetReplayAdt_m91D D Δ.toBC)
-    (hS : BC.CoreReplayWF_m91D D Δ.toBC) (h2 : Env.StoredUnc_m91D D Γ Ω)
-    (h3 : Env.FoldTyUnc_m91D D Γ Ω) : Env.HideNt_m81D D Δ Γ Ω :=
-  Env.hideNt_of_noCoveredTyped_m81D hs (Env.noCoveredTypedWF_m91D hs hA hS h2 h3)
 
 end BorrowCheck.LLBCA
 

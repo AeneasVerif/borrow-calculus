@@ -183,6 +183,13 @@ theorem Value.alphaAt_noHidden_m497B {Γ : BC.LftCtx} {Ω : Env}
               simp only [Value.alphaAt, hc]
               exact Value.alphaAt_noHidden_m497B hnl Q c Α hs' hΑ (hdown c (by simp [Value.childAt, hc]))
           | var | loan | cycle | bot | deref | ifThenElse => exact (show False from hs).elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨c, hc, hs'⟩ := hs
+              simp only [Value.alphaAt, hc]
+              exact Value.alphaAt_noHidden_m497B hnl Q c Α hs' hΑ (hdown c (by simp [Value.childAt, hc]))
+          | var | loan | cycle | bot | deref | ifThenElse => exact (show False from hs).elim
       | fakeMutLoan a d =>
           cases e with
           | loan =>

@@ -177,7 +177,7 @@ theorem DyingNodeOK.of_covLive {D : BC.DeclCtx} {L : Finset Lifetime} {H : List 
       | false => simpa only [Value.toBC] using h
   | lit | var | tuple | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan
   | shrLoan | shrBorrow | deadShrBorrow | activatedResBorrow | activatedResLoan | box | adt
-  | bot | fnPtr | ifThenElse =>
+  | variants | bot | fnPtr | ifThenElse =>
       simp [DyingNodeOK]
 
 /-- `CovLive` descends to the BC view of a visible child: `toBC` converts the child at a visible
@@ -260,6 +260,16 @@ theorem CovLive.visibleChildAt {D : BC.DeclCtx} {L : Finset Lifetime} {w c : Val
           cases e with
           | field | deref | loan | cycle | var | bot | ifThenElse =>
               simp [Value.visibleChildAt] at hc'
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          by_cases hn : n < V.length
+          · simp only [Value.visibleChildAt, hn, ↓reduceIte] at hc'
+            simp only [Value.toBC, BC.Ty.substSymbolicIds_variants, BC.Ty.covViewChild]
+            exact ⟨_, List.mem_map_of_mem (List.mem_set hn _),
+              _, List.mem_map_of_mem (List.mem_map_of_mem (List.mem_of_getElem? hc')), hc⟩
+          · simp [Value.visibleChildAt, hn] at hc'
+      | deref | loan | cycle | var | bot | ifThenElse => simp [Value.visibleChildAt] at hc'
   | ifThenElse s b =>
       cases e with
       | ifThenElse =>
@@ -314,7 +324,7 @@ theorem Write.dyingNodeOK_cons {D : BC.DeclCtx} {L : Finset Lifetime} {H : List 
   | pinnedMutBorrow _ _ hout _ | fakeMutLoan _ _ hout _ | bot _ _ hout _ | shrLoan _ _ hout _
   | deadMutBorrow _ _ hout _ | deadShrBorrow _ _ hout _
   | activatedResBorrow _ _ hout _ | activatedResLoan _ _ hout _ | fieldTuple _ _ _ hout _
-  | fieldAdt _ _ _ hout _ | ifThenElse _ _ hout _ =>
+  | fieldAdt _ _ _ hout _ | fieldVariants _ _ _ hout _ | ifThenElse _ _ hout _ =>
       subst hout
       simp [DyingNodeOK]
 
@@ -843,7 +853,7 @@ theorem Value.dropDeadHidden_eq_mutBorrow_node {u : Value} {ℓ : LoanId} {α₀
   | lit | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | resLoan
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow | box
-  | adt | fnPtr | ifThenElse =>
+  | adt | variants | fnPtr | ifThenElse =>
       simp [Value.dropDeadHidden] at h
 
 /-- **At the exit of the phase**: a mutable borrow at a visible path of a named binding of the
@@ -895,8 +905,8 @@ theorem Env.NodesOK.exit_mutBorrow {D : BC.DeclCtx} {K : BC.LftCtx} {L : Finset 
     | activatedResLoan _ hv' | cyclicResLoan _ hv' | box _ hv' _ | botNone _ hv'
     | botSome _ hv' | tuple _ hv' | deadMutBorrowNone _ hv' | deadMutBorrowSome _ hv'
     | cyclicMutBorrow _ hv'
-    | pinnedMutBorrow _ hv' | virtualMutLoan _ hv' | adt _ hv' | cons _ hv' | fnPtr _ hv'
-    | ifThenElse _ hv' =>
+    | pinnedMutBorrow _ hv' | virtualMutLoan _ hv' | adt _ hv' | cons _ hv' | variants _ hv'
+    | fnPtr _ hv' | ifThenElse _ hv' =>
         cases hv'
   have hlenC : pos < Ω_f.curFrame.bindings.length := by
     rw [Env.curFrame_bindings_length_of_frames hend.1, ← Env.curFrame_bindings_length_of_frames
@@ -997,7 +1007,7 @@ theorem Env.NodesOK.entry {D : BC.DeclCtx} {K : BC.LftCtx} {Ω : Env} (hR1' : En
   | mutLoan | virtualMutLoan | resBorrow | resLoan | cyclicResLoan => exact hd
   | lit | var | tuple | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan
   | shrLoan | shrBorrow | deadShrBorrow | activatedResBorrow | activatedResLoan | box | adt
-  | bot | fnPtr | ifThenElse =>
+  | variants | bot | fnPtr | ifThenElse =>
       simp [DyingNodeOK]
 
 /-- **V9, every case**: after the lifetime-ending phase entered with the node invariant
@@ -1036,7 +1046,7 @@ theorem DyingLoanOK.of_dyingNodeOK {D : BC.DeclCtx} {L : Finset Lifetime} {H : L
   | mutLoan | virtualMutLoan | resBorrow | resLoan | cyclicResLoan => exact h
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResBorrow
-  | activatedResLoan | cyclicResBorrow | box | adt | bot | fnPtr | ifThenElse =>
+  | activatedResLoan | cyclicResBorrow | box | adt | variants | bot | fnPtr | ifThenElse =>
       simp [DyingLoanOK]
 
 /-- The loan facts hold at a node whose own initial lifetimes are live. -/
@@ -1056,7 +1066,7 @@ theorem DyingLoanOK.of_ownInitLfts {D : BC.DeclCtx} {L : Finset Lifetime} {H : L
       exact fun hn => absurd (h β₀ (by simp [Value.ownInitLfts])) hn
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResBorrow
-  | activatedResLoan | cyclicResBorrow | box | adt | bot | fnPtr | ifThenElse =>
+  | activatedResLoan | cyclicResBorrow | box | adt | variants | bot | fnPtr | ifThenElse =>
       simp [DyingLoanOK]
 
 /-! ### The reservation lifetimes of the give-backs (round m207B, plan 7c′ step F)
@@ -1141,6 +1151,16 @@ theorem Value.covRes_visibleChildAt_m204I {D : BC.DeclCtx} (ν : SymbolicId → 
               exact ⟨_, List.mem_map_of_mem (List.mem_of_getElem? h), hc⟩
           | _ => simp [Value.visibleChildAt] at h
       | false => simp [Value.visibleChildAt] at h
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          by_cases hn : n < V.length
+          · simp only [Value.visibleChildAt, hn, ↓reduceIte] at h
+            simp only [Value.toBC, BC.Ty.substSymbolicIds_variants, BC.Ty.covResChild_m204I]
+            exact ⟨_, List.mem_map_of_mem (List.mem_set hn _),
+              _, List.mem_map_of_mem (List.mem_map_of_mem (List.mem_of_getElem? h)), hc⟩
+          · simp [Value.visibleChildAt, hn] at h
+      | _ => simp [Value.visibleChildAt] at h
   | ifThenElse s b =>
       cases e with
       | ifThenElse =>
@@ -1269,7 +1289,7 @@ theorem DyingLoanRes_m207B.of_covRes {D : BC.DeclCtx} {L : Finset Lifetime} {w :
       | false => simpa only [Value.toBC] using h
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResBorrow
-  | activatedResLoan | cyclicResBorrow | box | adt | bot | fnPtr | ifThenElse =>
+  | activatedResLoan | cyclicResBorrow | box | adt | variants | bot | fnPtr | ifThenElse =>
       simp [DyingLoanRes_m207B]
 
 /-- `CovResLive_m207B` of the BC view of a value gives the node facts at each of its visible
@@ -1297,7 +1317,7 @@ theorem DyingLoanRes_m207B.of_ownInitLfts {D : BC.DeclCtx} {L : Finset Lifetime}
       exact fun hn => absurd (h β₀ (by simp [Value.ownInitLfts])) hn
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResBorrow
-  | activatedResLoan | cyclicResBorrow | box | adt | bot | fnPtr | ifThenElse =>
+  | activatedResLoan | cyclicResBorrow | box | adt | variants | bot | fnPtr | ifThenElse =>
       simp [DyingLoanRes_m207B]
 
 /-- **The per-root anchor form of the current frame under a non-endable root** (plan 7c′ step E,

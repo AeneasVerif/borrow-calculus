@@ -171,7 +171,7 @@ theorem Env.SubjectCoveredBM12.toCovered {D : BC.DeclCtx} {Δ : TyVarCtx} {Θ : 
 theorem Env.SubjectCoveredBM12.write_lower_m12 {D : BC.DeclCtx} {Δ : TyVarCtx} {Θ : BC.LftCtx}
     {s t : Env} {π p : Path} {old new : Value} (h : Env.SubjectCoveredBM12 D Δ Θ s π)
     (hr : EnvRead s p old) (hw : EnvWrite s p new t) (hsh : old.SameShape new)
-    (hsub : ∀ Α, BC.Subtype D Δ.toBC Θ Α new.toBC old.toBC)
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC Θ Α new.toBC old.toBC) (hvw : Env.VariantsWf D Δ s)
     (hsee : ∀ P m, Value.BcSeeAt old P m → ∃ m', Value.BcSeeAt new P m')
     (hwft : ∀ (q : Path) (c' : Value), EnvRead t q c' → c'.toBC.WellFormed D Δ.toBC) :
     Env.SubjectCoveredBM12 D Δ Θ t π := by
@@ -217,7 +217,7 @@ theorem Env.SubjectCoveredBM12.write_lower_m12 {D : BC.DeclCtx} {Δ : TyVarCtx} 
         have h' := (EnvWrite.read_append (π' := []) (r := v₁') hw₀).mpr (.base rfl rfl)
         simpa using h'
       obtain ⟨m', hm'⟩ := Value.BcSeeAt.write_m12 hsee hsc hw₁ hyo
-      have hlt := Write.subtype_back_le (D := D) (Γ := Θ) hw₁ hyo hsub Α
+      have hlt := Write.subtype_back_le (D := D) (Γ := Θ) hw₁ hyo hsub (hvw _ _ hrc) Α
       exact ⟨P₁, P₂, v₁', Α, inside, m', hπ, hrt, .subtype hlt hf, hwft _ _ hrt, hm'⟩
 
 end BorrowCheck.LLBCA

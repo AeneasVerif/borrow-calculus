@@ -731,6 +731,38 @@ theorem satVisW {Δ : TyVarCtx} {Γ : BC.LftCtx} (N M : Nat)
             refine ⟨hsat, fun hn => ?_⟩
             simp [Value.visibleChildAt, hj] at hn
         | var | deref | loan | cycle | bot | ifThenElse => simp [Value.pinChildAt] at hp
+  | variants T n τs vs V =>
+      have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+        simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+      have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
+      have hn : n < V.length :=
+        (hwf.bindingsWf _ hmem).variantsGuarded_m638 P T n τs vs V hr
+      obtain ⟨ws, out, hw, hlen, hgood, h0, hmc, hk⟩ := fieldsLoopW (D := D) (x := x)
+        (fun ws => Value.variants T n τs ws V) vs
+        (fun _ _ => rfl) (fun _ _ _ => rfl)
+        (fun j w' => ∃ w, vs[j]? = some w ∧ w'.toBC = w.toBC ∧ Sat D w') hinv hget hr hpa hWP hΛ
+        (fun j hj root' ws Λ' h0 hr' hlen' hwj hpa' hΛ' => by
+          obtain ⟨w', out, hw', hto, hsat, h0', hmc', hk'⟩ :=
+            hvisRec (.field j) vs[j] Λ' h0 hpa' hr' hΛ' (by simpa [Value.visibleChildAt, hn] using hwj)
+              (by simp [Value.childAt, hj]) (by simp [Value.visibleChildAt, hn, hj])
+          exact ⟨w', out, hw', ⟨vs[j], List.getElem?_eq_getElem hj, hto, hsat⟩, h0', hmc', hk'⟩)
+      refine ⟨.variants T n τs ws V, out, hw, ?_, ?_, h0, hmc, hk⟩
+      · have hmap : ws.map Value.toBC = vs.map Value.toBC := by
+          apply List.ext_getElem (by simp [hlen])
+          intro j h1 h2
+          simp only [List.getElem_map]
+          obtain ⟨w, hw', hto, -⟩ := hgood j (by simpa using h1)
+          rw [hto, (List.getElem?_eq_some_iff.mp hw').2.symm]
+        simp only [Value.toBC, hmap]
+      · refine .of fun e d hp => ?_
+        cases e with
+        | field j =>
+            simp only [Value.pinChildAt] at hp
+            obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.mp hp
+            obtain ⟨w, -, -, hsat⟩ := hgood j hj
+            refine ⟨hsat, fun hnv => ?_⟩
+            simp [Value.visibleChildAt, hn, hj] at hnv
+        | var | deref | loan | cycle | bot | ifThenElse => simp [Value.pinChildAt] at hp
   | adt T n cons hdr τs vs ηs ζ φ =>
       cases cons with
       | true =>
@@ -871,6 +903,7 @@ theorem upToFoldedChildAt_pin {v c : Value} {e : PathElem} (hc : v.upToFoldedChi
     v.pinChildAt e = some c := by
   unfold Value.upToFoldedChildAt at hc
   split at hc
+  next => exact hc
   next => exact hc
   next => exact hc
   next => exact hc

@@ -230,7 +230,7 @@ theorem Env.exitCascadeStep_outerForms_m118A {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     · obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, hd, τs, vs, φ, T_d,
         -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hAU
       exact absurd (Env.outFrames_update_of_lt Ω i out hcur) hout
-    · exact (hLw.killCarry_m110A hh ha L L).outer
+    · exact (hLw.killCarry_m110A hh ha hinv.core.wellFormedAndLive.toWellFormed.variantsWf L L).outer
     · exact (hN.killCarry_m105A hinv L L).outer
     · exact hA.outerForms_m118A hinv L
     · exact (hAL.killCarry_m110A hh ha hout L L).outer
@@ -282,7 +282,7 @@ theorem Env.exitCascadeStep_killCarry_m100A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     · obtain ⟨x, root, out, Q, u, c, c', τ_s, S, T, n, hd, τs, vs, φ, T_d,
         -, -, -, -, -, -, -, -, -, -, -, -, -, -, hcur, -, rfl⟩ := hAU
       exact absurd (Env.outFrames_update_of_lt Ω i out hcur) hout
-    · exact hLw.killCarry_m110A hh ha L Φ
+    · exact hLw.killCarry_m110A hh ha hinv.core.wellFormedAndLive.toWellFormed.variantsWf L Φ
     · exact hN.killCarry_m105A hinv L Φ
     · exact hA.killCarry_m105A hinv L Φ
     · exact hAL.killCarry_m110A hh ha hout L Φ

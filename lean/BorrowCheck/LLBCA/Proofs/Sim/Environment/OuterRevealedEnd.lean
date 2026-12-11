@@ -32,13 +32,23 @@ private theorem toBC_set_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.Lf
   · simp only [List.getElem_map, List.getElem_set_ne (Ne.symm hji)]
     exact .reflOld rfl
 
+/-- Local well-formedness gives it. -/
+theorem Value.VariantsWf.of_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {a : Bool} {v : Value} (hD : D.WellFormed)
+    (h : v.WellFormed D Δ Γ Α a) : v.VariantsWf D Δ.toBC := by
+  intro Q T n τs vs V hr _
+  obtain ⟨Α', hw⟩ := h.read hr hD
+  obtain ⟨-, ⟨T_d, -, -, hwf, -⟩, -⟩ := hw
+  exact ⟨_, hwf⟩
+
 /-- **Subtyping congruence along a write.** Replacing the node at `P` by one whose BC view is
     below the old one, at every shared loan index, gives a value whose BC view is below the old
     one, at every index. -/
 theorem Write.toBC_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {source target old new : Value} {P : PathElems}
     (hwrite : Write source P new target) (hread : Read source P old)
-    (hsub : ∀ Α, BC.SubtypeM D Δ Γ Α .regular new.toBC old.toBC) :
+    (hsub : ∀ Α, BC.SubtypeM D Δ Γ Α .regular new.toBC old.toBC)
+    (hvw : source.VariantsWf D Δ) :
     ∀ Α, BC.SubtypeM D Δ Γ Α .regular target.toBC source.toBC := by
   induction hwrite generalizing old with
   | base hP hout =>
@@ -61,19 +71,19 @@ theorem Write.toBC_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
       exact .reflOld rfl
   | derefBox hv hP hout hinner ih =>
       subst_vars
-      have hb := ih (hread.after_child rfl) hsub
+      have hb := ih (hread.after_child rfl) hsub (hvw.child (e := .deref) rfl)
       intro Α
       simp only [Value.toBC]
       exact .box rfl rfl (hb Α)
   | derefMutBorrow hv hP hout hinner ih =>
       subst_vars
-      have hb := ih (hread.after_child rfl) hsub
+      have hb := ih (hread.after_child rfl) hsub (hvw.child (e := .deref) rfl)
       intro Α
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.reflOld rfl) (.reflOld rfl) (hb _)
   | @ifThenElse source new target v v' s b τ_i_0 τ P Q hv hP hout hinner ih =>
       subst_vars
-      have hb := ih (hread.after_child rfl) hsub
+      have hb := ih (hread.after_child rfl) hsub (hvw.child (e := .ifThenElse) rfl)
       intro Α
       cases b with
       | false =>
@@ -84,13 +94,13 @@ theorem Write.toBC_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
           exact .ifThenElse rfl rfl (hb Α) (.reflOld rfl)
   | fakeMutLoan hv hP hout hinner ih =>
       subst_vars
-      have hb := ih (hread.after_child rfl) hsub
+      have hb := ih (hread.after_child rfl) hsub (hvw.child (e := .loan) rfl)
       intro Α
       simp only [Value.toBC]
       exact .mutLoan rfl rfl (.reflOld rfl) (hb Α)
   | @shrLoan source new target inner inner' vis ℓ α P Q hv hP hout hinner ih =>
       subst_vars
-      have hb := ih (hread.after_child rfl) hsub
+      have hb := ih (hread.after_child rfl) hsub (hvw.child (e := .loan) rfl)
       intro Α
       cases vis with
       | false => simpa only [Value.toBC] using hb Α
@@ -99,7 +109,7 @@ theorem Write.toBC_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
           exact .shrLoanOld rfl rfl (.reflOld rfl) (hb _)
   | @resLoan source new target inner inner' res vis ℓ α₀ β₀ α β p f ts P Q hv hP hout hinner ih =>
       subst_vars
-      have hb := ih (hread.after_child rfl) hsub
+      have hb := ih (hread.after_child rfl) hsub (hvw.child (e := .loan) rfl)
       intro Α
       cases res with
       | false =>
@@ -117,14 +127,14 @@ theorem Write.toBC_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
       | true => simp only [Value.toBC]; exact .reflOld rfl
   | fieldTuple hv hget hP hout hinner ih =>
       subst_vars
-      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) hsub
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) hsub (hvw.child (e := .field _) (by simpa [Value.childAt] using hget))
       intro Α
       simp only [Value.toBC]
       exact .tuple rfl rfl (by simp) (toBC_set_subtype hget (hb Α))
   | @fieldAdt source new target inner inner' T n cons αs τs vs _ _ _ i P Q
       hv hget hP hout hinner ih =>
       subst_vars
-      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) hsub
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) hsub (hvw.child (e := .field _) (by simpa [Value.childAt] using hget))
       intro Α
       cases cons with
       | false =>
@@ -137,15 +147,28 @@ theorem Write.toBC_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
           simp only [Value.toBC]
           exact .cons rfl rfl rfl (fun _ _ => .reflOld rfl) (by simp)
             (toBC_set_subtype hget (hb Α))
+  | @fieldVariants source new target inner inner' T n τs vs V i P Q hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) hsub (hvw.child (e := .field _) (by simpa [Value.childAt] using hget))
+      intro Α
+      by_cases hn : n < V.length
+      · obtain ⟨x, hwfV⟩ := hvw [] T n τs vs V (.base rfl rfl) hn
+        simp only [Value.toBC]
+        exact BC.SubtypeM.variants_set_fields_of_set hwfV (by simp) fun j hj _ =>
+          toBC_set_subtype hget (hb Α) j hj
+      · have hle : V.length ≤ n := by omega
+        simp only [Value.toBC, List.set_eq_of_length_le hle]
+        exact .reflOld rfl
 
 /-- **Forgettability through a write below** (Forgettable-Subtype after `Write.toBC_subtype`). -/
 theorem BC.Forgettable.write {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {source target old new : Value} {P : PathElems}
     (hf : BC.Forgettable D Δ Γ Α inside source.toBC)
     (hwrite : Write source P new target) (hread : Read source P old)
-    (hsub : ∀ Α, BC.SubtypeM D Δ Γ Α .regular new.toBC old.toBC) :
+    (hsub : ∀ Α, BC.SubtypeM D Δ Γ Α .regular new.toBC old.toBC)
+    (hvw : source.VariantsWf D Δ) :
     BC.Forgettable D Δ Γ Α inside target.toBC :=
-  .subtype (Write.toBC_subtype hwrite hread hsub Α) hf
+  .subtype (Write.toBC_subtype hwrite hread hsub hvw Α) hf
 
 /-- **The give-back into a mutable loan keeps forgettability**: a forgettable value with a
     visible mutable loan at `P` stays forgettable when the loan is replaced by a value whose BC
@@ -156,11 +179,12 @@ theorem BC.Forgettable.giveBack {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.Lft
     {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Ty} {τs : List BC.Ty}
     (hf : BC.Forgettable D Δ Γ Α inside source.toBC)
     (hread : Read source P (.mutLoan true ℓ α₀ α τ_f τs)) (hwrite : Write source P new target)
-    (hsub : ∀ Α, BC.SubtypeM D Δ Γ Α .regular new.toBC (latestFuture τ_f τs)) :
+    (hsub : ∀ Α, BC.SubtypeM D Δ Γ Α .regular new.toBC (latestFuture τ_f τs))
+    (hvw : source.VariantsWf D Δ) :
     BC.Forgettable D Δ Γ Α inside target.toBC :=
-  BC.Forgettable.write hf hwrite hread fun Α => by
+  BC.Forgettable.write hf hwrite hread (fun Α => by
     simp only [Value.toBC]
-    exact .mutLoanRightOld (α := some α) rfl (by simp [BC.LftVar.ofOpt]) (hsub Α)
+    exact .mutLoanRightOld (α := some α) rfl (by simp [BC.LftVar.ofOpt]) (hsub Α)) hvw
 
 /-! ## `outer_revealed_covered` across one write of the lifetime-ending phase -/
 
@@ -235,7 +259,7 @@ theorem Write.mutBorrowId_cons {y nv x : Value} {e : PathElem} {S : PathElems}
   | base hP _ => cases hP
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
     | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all [Value.mutBorrowId]
+    | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants | ifThenElse => simp_all [Value.mutBorrowId]
 
 /-- Forward through a write, a node at a path not extending the written one, or (`hswap`) at any
     path when the written node keeps the children and the identifier of the replaced one, has an
@@ -284,7 +308,7 @@ theorem Write.escKind_cons {y nv x : Value} {e : PathElem} {S : PathElems}
   | base hP _ => cases hP
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
     | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all [Value.escKind]
+    | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants | ifThenElse => simp_all [Value.escKind]
 
 /-- Back through a write of `nv` over `n`, the escape status of a node at a path not extending the
     written one, or (`hswap`) at any path when `nv` keeps the children and the identifier of
@@ -303,7 +327,7 @@ theorem Value.EscapedAt.back_write {v v' n nv u u' : Value} {P Z : PathElems}
     written node's BC view is below the replaced one (`BC.Forgettable.write`). -/
 theorem Write.forgettable_pre {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {root n nv : Value} {P : PathElems} (hr : Read root P n)
-    (hsub : ∀ Α, BC.SubtypeM D Δ Γ Α .regular nv.toBC n.toBC) :
+    (hsub : ∀ Α, BC.SubtypeM D Δ Γ Α .regular nv.toBC n.toBC) (hvw : root.VariantsWf D Δ) :
     ∀ (R T : PathElems) (x x' : Value) (Α : BC.LftSet) (inside : Bool), P = R ++ T →
       Read root R x → Write x T nv x' →
       BC.Forgettable D Δ Γ Α inside x.toBC → BC.Forgettable D Δ Γ Α inside x'.toBC := by
@@ -311,7 +335,7 @@ theorem Write.forgettable_pre {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
   subst hT
   obtain ⟨m, hm, hmT⟩ := hr.split
   obtain rfl : m = x := Read.det hm hx
-  exact BC.Forgettable.write hf hwx hmT hsub
+  exact BC.Forgettable.write hf hwx hmT hsub (hvw.read hx)
 
 /-- Forward through a write, a node at a path that does not strictly extend the written one has
     an image at the same path, whose BC view keeps `Q` when the writes at and below an
@@ -362,7 +386,7 @@ theorem Write.cover_fwd {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
 theorem Env.OuterRevealedCoveredAt.write_cover {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {X : List Lifetime} {Θ : BC.LftCtx} {Ω : Env} {i : Nat} {root root' n nv : Value} {P : PathElems}
     (h : Env.OuterRevealedCoveredAt D Δ Γ X Θ Ω) (hl : Ω.lookup i = some root)
-    (hr : Read root P n) (hw : Write root P nv root') (hP : ¬ root.VisibleAlong P)
+    (hr : Read root P n) (hw : Write root P nv root') (hvw : root.VariantsWf D Δ.toBC) (hP : ¬ root.VisibleAlong P)
     (hsub : ∀ Α, BC.SubtypeM D Δ.toBC Θ Α .regular nv.toBC n.toBC)
     (hnew : ∀ S u', Read nv S u' → nv.ForgetFreeAlong S →
       (∀ ℓ α₀ α τ_p_0 τ_p w, u' ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
@@ -386,7 +410,7 @@ theorem Env.OuterRevealedCoveredAt.write_cover {D : BC.DeclCtx} {Δ : TyVarCtx} 
   subst w₀
   have hr'' : r' = root' := hr'
   subst r'
-  have hpre := Write.forgettable_pre hr hsub
+  have hpre := Write.forgettable_pre hr hsub hvw
   have hnotext : ¬ P <+: Q₀ := by
     rintro ⟨S, rfl⟩
     refine hP ((Write.visibleAlong_iff hw P (fun e' S' he' => ?_)).mp hvis.of_append)
@@ -526,7 +550,7 @@ theorem Value.EscapedAt.back_relabel {v v' n nv u c : Value} {P S₁ : PathElems
 theorem Env.OuterRevealedCoveredAt.write_relabel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {X : List Lifetime} {Θ : BC.LftCtx} {Ω : Env} {i : Nat} {root root' n nv : Value} {P : PathElems}
     (h : Env.OuterRevealedCoveredAt D Δ Γ X Θ Ω) (hl : Ω.lookup i = some root)
-    (hr : Read root P n) (hw : Write root P nv root') (hP : ¬ root.VisibleAlong P)
+    (hr : Read root P n) (hw : Write root P nv root') (hvw : root.VariantsWf D Δ.toBC) (hP : ¬ root.VisibleAlong P)
     (hsub : ∀ Α, BC.SubtypeM D Δ.toBC Θ Α .regular nv.toBC n.toBC)
     {e₀ e₁ : PathElem} {c₀ : Value} (hn0 : n.childAt e₀ = some c₀)
     (hnv : ∀ e d, nv.childAt e = some d → e = e₁ ∧ d = c₀)
@@ -550,7 +574,7 @@ theorem Env.OuterRevealedCoveredAt.write_relabel {D : BC.DeclCtx} {Δ : TyVarCtx
   subst w₀
   have hr'' : r' = root' := hr'
   subst r'
-  have hpre := Write.forgettable_pre hr hsub
+  have hpre := Write.forgettable_pre hr hsub hvw
   have hnotext : ¬ P <+: Q₀ := by
     rintro ⟨S, rfl⟩
     refine hP ((Write.visibleAlong_iff hw P (fun e' S' he' => ?_)).mp hvis.of_append)
@@ -710,7 +734,7 @@ theorem Env.OuterRevealedCoveredAt.write_relabel {D : BC.DeclCtx} {Δ : TyVarCtx
 theorem Env.OuterRevealedCoveredAt.swap_hard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {X : List Lifetime} {Θ : BC.LftCtx} {Ω : Env} {i : Nat} {root root' n nv : Value} {P : PathElems}
     (h : Env.OuterRevealedCoveredAt D Δ Γ X Θ Ω) (hl : Ω.lookup i = some root)
-    (hr : Read root P n) (hw : Write root P nv root')
+    (hr : Read root P n) (hw : Write root P nv root') (hvw : root.VariantsWf D Δ.toBC)
     (hid : nv.mutBorrowId = n.mutBorrowId)
     (hkind : nv.escKind = none ∨ nv.escKind = n.escKind ∨ ¬ nv.EscapedAt root' P)
     (hP : ¬ root.VisibleAlong P ∨ (¬ nv.IsContentContainer ∧ ∀ e, nv.childAt e = none))
@@ -804,7 +828,7 @@ theorem Env.OuterRevealedCoveredAt.swap_hard {D : BC.DeclCtx} {Δ : TyVarCtx} {�
     hcu hfree₀ hfacts.2 hfacts.1
   obtain ⟨w', hw', hf'⟩ := Write.read_fwd_swap_of
     (Q := BC.Forgettable D Δ.toBC Θ Α inside) hw hr hchild
-    (fun T x x' hT hx hwx => Write.forgettable_pre hr hsub _ T x x' Α inside hT hx hwx)
+    (fun T x x' hT hx hwx => Write.forgettable_pre hr hsub hvw _ T x x' Α inside hT hx hwx)
     (hy.append (Read.cons_iff.mpr ⟨c, hyc₀, hw₁⟩)) hf
   obtain ⟨y₃, hy₃, hrest'⟩ := hw'.split
   obtain rfl : y₃ = y' := Read.det hy₃ hy'

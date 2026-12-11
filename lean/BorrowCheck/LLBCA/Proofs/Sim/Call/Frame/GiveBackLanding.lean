@@ -84,6 +84,12 @@ theorem Value.StructAtD.extend_bot_tuD {v : Value} {τ u : BC.Ty} {S : PathElems
   | cons hwk hυ _ ih =>
       intro A hu T
       exact .cons hwk hυ (ih hu T)
+  | variants hltV hnV hwk hυ _ ih =>
+      intro A hu T
+      exact .variants hltV hnV hwk hυ (ih hu T)
+  | vField hltV hwk hυ _ ih =>
+      intro A hu T
+      exact .vField hltV hwk hυ (ih hu T)
   | adt hT hwk hτ _ ih =>
       intro A hu T
       exact .adt hT hwk hτ (ih hu T)
@@ -144,7 +150,8 @@ theorem Value.StructAtD.reroute_tuD {n : Value} {τ A : BC.Ty}
         | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan
         | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
         | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
-        | activatedResLoan | cyclicResLoan | box | adt | fnPtr => simp [Value.childAt] at hx
+        | activatedResLoan | cyclicResLoan | box | adt | variants | fnPtr =>
+            simp [Value.childAt] at hx
 
 /-- **A landing walk to `⊥` through the node written at its end continues below the new node**
     (G-SLOT, `reports/bc3-atk-held.md`): the walk along `P` to `⊥`, the node at `P` replaced by
@@ -295,6 +302,22 @@ theorem Value.StructAtD.write_end_tuD {v : Value} {τ u : BC.Ty} {P : PathElems}
       cases hc
       obtain ⟨B, h''⟩ := ih hu hw'
       exact ⟨B, .cons (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ h''⟩
+  | variants hltV hnV hwk hυ _ ih =>
+      intro A v' hu hw
+      obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw
+      simp only [Value.childAt] at hc
+      rw [hwk] at hc
+      cases hc
+      obtain ⟨B, h''⟩ := ih hu hw'
+      exact ⟨B, .variants hltV hnV (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ h''⟩
+  | vField hltV hwk hυ _ ih =>
+      intro A v' hu hw
+      obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw
+      simp only [Value.childAt] at hc
+      rw [hwk] at hc
+      cases hc
+      obtain ⟨B, h''⟩ := ih hu hw'
+      exact ⟨B, .vField hltV (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ h''⟩
   | adt hT hwk hτ _ ih =>
       intro A v' hu hw
       obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw

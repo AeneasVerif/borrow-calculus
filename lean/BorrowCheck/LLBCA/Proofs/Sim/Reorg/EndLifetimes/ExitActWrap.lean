@@ -171,7 +171,8 @@ theorem Value.FoldedSpineAlong.bot_not_mem' : ∀ {v : Value} {P : PathElems},
   | .ifThenElse _ _ _ _ _, .ifThenElse :: _, h => by
       simp only [List.mem_cons, reduceCtorEq, false_or]
       exact Value.FoldedSpineAlong.bot_not_mem' (v := _) h
-  | .tuple _, .field _ :: _, h | .adt _ _ _ _ _ _ _ _ _, .field _ :: _, h => by
+  | .tuple _, .field _ :: _, h | .adt _ _ _ _ _ _ _ _ _, .field _ :: _, h
+  | .variants _ _ _ _ _, .field _ :: _, h => by
       obtain ⟨w, -, hw⟩ := h
       simp only [List.mem_cons, reduceCtorEq, false_or]
       exact Value.FoldedSpineAlong.bot_not_mem' hw
@@ -190,6 +191,10 @@ theorem Value.VisibleAlong.bot_not_mem' : ∀ {v : Value} {P : PathElems},
       obtain ⟨w, -, hw⟩ := h
       simp only [List.mem_cons, reduceCtorEq, false_or]
       exact Value.VisibleAlong.bot_not_mem' hw
+  | .variants _ _ _ _ _, .field _ :: _, h => by
+      obtain ⟨-, w, -, hw⟩ := h
+      simp only [List.mem_cons, reduceCtorEq, false_or]
+      exact Value.VisibleAlong.bot_not_mem' hw
 
 /-- A path visible up to folded values never enters a `⊥`. -/
 theorem Value.VisibleAlongUpToFolded.bot_not_mem : ∀ {v : Value} {P : PathElems},
@@ -201,7 +206,8 @@ theorem Value.VisibleAlongUpToFolded.bot_not_mem : ∀ {v : Value} {P : PathElem
   | .ifThenElse _ _ _ _ _, .ifThenElse :: _, h => by
       simp only [List.mem_cons, reduceCtorEq, false_or]
       exact Value.VisibleAlongUpToFolded.bot_not_mem (v := _) h
-  | .tuple _, .field _ :: _, h | .adt _ _ _ _ _ _ _ _ _, .field _ :: _, h => by
+  | .tuple _, .field _ :: _, h | .adt _ _ _ _ _ _ _ _ _, .field _ :: _, h
+  | .variants _ _ _ _ _, .field _ :: _, h => by
       obtain ⟨w, -, hw⟩ := h
       simp only [List.mem_cons, reduceCtorEq, false_or]
       exact Value.VisibleAlongUpToFolded.bot_not_mem hw
@@ -315,7 +321,8 @@ theorem Env.ActWrapStep.readWrite {root out u c c' n : Value} {Q P : PathElems}
     view (as `Env.ActNormStep.reorg`, with the leaf of `Env.WrapStepAtDepthF.reorg`). -/
 theorem Env.ActWrapStep.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat}
     {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hcc : Ω.ClosedCycles)
     (h : Env.ActWrapStep D Δ Γ i Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
@@ -373,8 +380,10 @@ theorem Env.ActWrapStep.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs' halOut hwfOut hmbOut hsbOut
     (Value.ACKept.of_anchors (hwAll.anchors_of_anchors hrAll ⟨fun _ => trivial, id⟩))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive hvv),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs', Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩
@@ -416,13 +425,13 @@ theorem Env.ActWrapStep.wrapped {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     recorded in the well-formedness of the new `⊥` node
     (`Value.WellFormed.botSome_mutBorrow_killForm`). -/
 theorem Env.ActWrapStep.killForm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat}
-    {Ω Ω' : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
-    (hcc : Ω.ClosedCycles) (h : Env.ActWrapStep D Δ Γ i Ω Ω') :
+    {Ω Ω' : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
+    (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles) (h : Env.ActWrapStep D Δ Γ i Ω Ω') :
     ∃ (x : String) (out : Value) (Q P : PathElems) (n : Value) (τ_b : BC.Ty),
       Ω'.bindings[i]? = some (.named x, out) ∧ Read out (Q ++ .loan :: P) (.bot (some n) τ_b) ∧
       ∀ (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime) (τ_p_0 τ_p : BC.Ty) (w : Value),
         n = .mutBorrow ℓ α₀ α τ_p_0 τ_p w → HasType D Δ ((Env.hctx Γ Ω').killOpt α) ∅ w τ_p := by
-  obtain ⟨-, -, -, -, -, hb, -, -⟩ := h.reorg hwf hacyc hcc
+  obtain ⟨-, -, -, -, -, hb, -, -⟩ := h.reorg hwf hhw hacyc hcc
   have hΓ := hb.hctx_eq
   obtain ⟨x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, -, hrK, hwK, hs, hc, -, -, hrc,
     hwP, -, hforg, -, -, -, rfl⟩ := h
@@ -475,7 +484,7 @@ theorem Env.ActWrapStep.simInvariantCore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg
     (by simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive)
-    hinv.borrowDepAcyclic hinv.closedCycles
+    hinv.hiddenWf hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, -, hrK, hwK, hs, hc, -, -, hrc,
     hwP, -, -, -, -, -, rfl⟩ := h
   obtain ⟨-, -, hru, hwu, -⟩ := Env.ActWrapStep.readWrite hrK hwK hs hc hrc hwP

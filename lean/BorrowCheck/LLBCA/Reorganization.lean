@@ -99,6 +99,14 @@ inductive Ty.NoLifetimeFor : LftCtx → Ty → Prop where
       NoLifetimeFor Γ τ₀ →
       NoLifetimeFor Γ τ₁ →
       NoLifetimeFor Γ v
+  /-- NoLifetimeFor-Variants: the type arguments of a set of variants record
+      layout only. -/
+  | variants : ∀ {Γ : LftCtx} {v : Ty} {T : String} {τs : List Ty}
+      {V : List (Option (List Ty))},
+      v = .variants T τs V →
+      (∀ n υs, Variants.lookup V n = some υs →
+        ∀ k (hk : k < υs.length), NoLifetimeFor Γ υs[k]) →
+      NoLifetimeFor Γ v
   | fnPtr : ∀ {Γ : LftCtx} {v : Ty} {n : Nat} {C : List LftVarConstraint}
       {τs : List Ty} {τ : Ty} {βs : List Lifetime},
       v = .fnPtr n C τs τ →
@@ -134,6 +142,7 @@ attribute [docRule "Cons"] Ty.NoLifetimeFor.cons
 attribute [docRule "Bottom"] Ty.NoLifetimeFor.bot
 attribute [docRule "Symbolic"] Ty.NoLifetimeFor.symbolic
 attribute [docRule "IfThenElse"] Ty.NoLifetimeFor.ifThenElse
+attribute [docRule "Variants"] Ty.NoLifetimeFor.variants
 attribute [docRule "FnPtr"] Ty.NoLifetimeFor.fnPtr
 
 end BorrowCheck.BC
@@ -184,6 +193,9 @@ def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
   -- reorganization rules cannot eliminate them: they are ignored here and
   -- eliminated by the lifetime-ending judgement instead.
   | .adt _ _ _ _ _ vs _ _ _ => ∀ v ∈ vs, v.noLifetimeFor Γ
+  -- As for the BC types stored in the other values, the field types of the
+  -- other variants are cleaned by the lifetime-ending judgement.
+  | .variants _ _ _ vs _ => ∀ v ∈ vs, v.noLifetimeFor Γ
   | .bot none _ => True
   | .bot (some v) _ => v.noLifetimeFor Γ
   -- As for ADTs, the lifetimes of the instantiation of a function pointer are
@@ -239,6 +251,7 @@ def Value.VisibleAlongUpToFolded : Value → PathElems → Prop
   | .resLoan true _ _ _ _ v _ _ _ _ _, .loan :: Pi => v.VisibleAlongUpToFolded Pi
   | .box v, .deref :: Pi => v.VisibleAlongUpToFolded Pi
   | .adt _ _ _ _ _ vs _ _ _, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.VisibleAlongUpToFolded Pi
+  | .variants _ _ _ vs _, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.VisibleAlongUpToFolded Pi
   | .ifThenElse _ _ v _ _, .ifThenElse :: Pi => v.VisibleAlongUpToFolded Pi
   | _, _ :: _ => False
 
@@ -251,6 +264,7 @@ def Value.FoldPath : Value → PathElems → Prop
   | .box v, .deref :: Pi => v.FoldPath Pi
   | .tuple vs, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.FoldPath Pi
   | .adt _ _ true _ _ vs _ _ _, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.FoldPath Pi
+  /- No step into a set of variants, as BC's `FoldPath`. -/
   | _, _ :: _ => False
 
 /-- `π` is *visible up to folded values* in `Ω` (`doc/Proofs/llbca.typ`, § Self-referential
@@ -270,6 +284,7 @@ def Value.RevealableAlong : Value → PathElems → Prop
   | .resLoan true _ _ _ _ v _ _ _ _ _, .loan :: Pi => v.RevealableAlong Pi
   | .box v, .deref :: Pi => v.RevealableAlong Pi
   | .adt _ _ _ _ _ vs _ _ _, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.RevealableAlong Pi
+  | .variants _ _ _ vs _, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.RevealableAlong Pi
   | .ifThenElse _ _ v _ _, .ifThenElse :: Pi => v.RevealableAlong Pi
   | .activatedResBorrow _ _ _ _ v, .loan :: Pi => v.RevealableAlong Pi
   | _, _ :: _ => False
@@ -561,6 +576,16 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), EndLifetimes D Γ υs[k] υs'[k]) →
       EndLifetimes D Γ v v'
+  /-- EndValue-Variants: the fields of the actual constructor are ended, and the
+      set `T⟨τs⟩.V` of the other variants is ended with BC's `End-Variants`. -/
+  | variants : ∀ {v v' : Value} {T : String} {n : Nat} {τs ρs : List BC.Ty}
+      {υs υs' : List Value} {V V' : List (Option (List BC.Ty))},
+      v = .variants T n τs υs V →
+      v' = .variants T n ρs υs' V' →
+      (hlenυ : υs.length = υs'.length) →
+      (∀ k (hk : k < υs.length), EndLifetimes D Γ υs[k] υs'[k]) →
+      BC.Ty.EndLifetimes D Γ (.variants T τs V) (.variants T ρs V') →
+      EndLifetimes D Γ v v'
   /-- EndValue-FnPtr: the dead lifetimes of the type arguments are replaced by
       `∅` (the type arguments only change through their lifetimes), and the
       visible type and the pinned initial visible type are ended. -/
@@ -681,6 +706,11 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
       .adt T n cons (αs?.map (fun (αs, θ₀) => (αs.map (fun α => α.map σ), θ₀.substLifetimes σ)))
         (τs.map (BC.Ty.substLifetimes σ))
         (vs.map (Value.substLifetimes σ)) (ηs.map σ) (ζ.map σ) φ
+  | .variants T n τs vs V =>
+      .variants T n (τs.map (BC.Ty.substLifetimes σ)) (vs.map (Value.substLifetimes σ))
+        (V.map fun υs? => match _ : υs? with
+          | none => none
+          | some υs => some (υs.map (BC.Ty.substLifetimes σ)))
   | .bot none τ =>
       .bot none (τ.substLifetimes σ)
   | .bot (some v) τ =>
@@ -781,6 +811,10 @@ def Value.rename (ρ : Lifetime → Lifetime) : Value → Value
       .adt T n cons (αs?.map (fun (αs, θ₀) => (αs.map (fun α => α.map ρ), renameBC ρ θ₀)))
         (τs.map (renameBC ρ))
         (vs.map (Value.rename ρ)) (ηs.map ρ) (ζ.map ρ) φ
+  | .variants T n τs vs V =>
+      .variants T n τs (vs.map (Value.rename ρ)) (V.map fun υs? => match _ : υs? with
+        | none => none
+        | some υs => some (υs.map (renameBC ρ)))
   | .bot none τ => .bot none τ
   | .bot (some v) τ => .bot (some (v.rename ρ)) τ
   | .fnPtr f τs τ_fn τ_fn_0 =>
@@ -933,6 +967,7 @@ def Value.EndableDying (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.L
   | .bot (some v) _ => v.EndableDying D Δ Γ Α
   | .fnPtr .. => True
   | .adt _ _ _ _ _ υs _ _ _ => Values.EndableDying D Δ Γ Α υs
+  | .variants _ _ _ υs _ => Values.EndableDying D Δ Γ Α υs
   | .ifThenElse _ _ v _ _ => v.EndableDying D Δ Γ Α
 
 /-- Pointwise `endable_dying` of a list of values. -/
@@ -1344,6 +1379,7 @@ inductive Reorg (D : BC.DeclCtx) (Δ : TyVarCtx) :
   | subtype : ∀ {Γ : LftCtx} {Ω Ω' : Env},
       EnvSubtype D Δ Γ Ω Ω' →
       Env.AllValidLifetimes Γ Ω' →
+      Env.VariantsValid Γ Ω' →
       Reorg D Δ Γ Ω Γ Ω'
   /-- Reorg-EnlargeCyclicSets -/
   | enlargeCyclicSets : ∀ {Γ : LftCtx} {Ω Ω' : Env},
@@ -1507,6 +1543,7 @@ attribute [docRule "PinnedMutBorrow"] Value.EndLifetimes.pinnedMutBorrow
 attribute [docRule "VirtualMutLoan"] Value.EndLifetimes.virtualMutLoan
 attribute [docRule "Adt"] Value.EndLifetimes.adt
 attribute [docRule "Cons"] Value.EndLifetimes.cons
+attribute [docRule "Variants"] Value.EndLifetimes.variants
 attribute [docRule "FnPtr"] Value.EndLifetimes.fnPtr
 attribute [docRule "IfThenElse"] Value.EndLifetimes.ifThenElse
 

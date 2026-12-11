@@ -40,6 +40,9 @@ theorem Value.AnchorsDead.of_children {Γ : BC.LftCtx} {v : Value}
   | adt T n q αs τs vs ηs ζ φ =>
       exact ⟨hζ T n q αs τs vs ηs ζ φ rfl, Values.AnchorsDead.of_get fun k hk =>
         hc (.field k) _ (by simp) (by simp [Value.childAt, hk])⟩
+  | variants T n τs vs V =>
+      exact Values.AnchorsDead.of_get fun k hk =>
+        hc (.field k) _ (by simp) (by simp [Value.childAt, hk])
   | lit | mutLoan | deadMutBorrow | cyclicMutLoan | shrBorrow | deadShrBorrow | resBorrow
   | cyclicResBorrow | bot | fnPtr => trivial
 
@@ -99,6 +102,9 @@ theorem Value.AnchorsContained.of_children {K : BC.LftCtx} {v : Value}
   | adt T n q αs τs vs ηs ζ φ =>
       exact Values.AnchorsContained.of_get fun k hk =>
         hc (.field k) _ (by simp [Value.childAt, hk])
+  | variants T n τs vs V =>
+      exact Values.AnchorsContained.of_get fun k hk =>
+        hc (.field k) _ (by simp [Value.childAt, hk])
   | bot v τ =>
       cases v with
       | none => trivial
@@ -151,6 +157,10 @@ theorem CyclicRepr.anchorsDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γa : BC.Lft
       cases q with
       | false => exact (hζ rfl).1 ▸ hdr.1
       | true => exact hcons P T n αs τs vs ηs ζ φ hr ▸ .emptyDead rfl
+  | variants T₀ n₀ τs₀ vs₀ V₀ =>
+      simp only [CyclicRepr] at hrel
+      obtain ⟨-, -, -, -, -, -, -, rfl, -⟩ := hrel
+      exact .emptyDead rfl
   | _ => simp [CyclicRepr] at hrel
 
 /-- A cyclic representation keeps the contained fold anchors when every constructor application
@@ -249,6 +259,14 @@ theorem Value.anchorList_childAt {v c : Value} {e : PathElem} (h : v.childAt e =
           rw [Values.folds_eq_flatMap, List.flatMap_assoc]
           exact List.mem_flatMap.mpr ⟨c, List.mem_of_getElem? h, hp⟩
       | _ => simp [Value.childAt] at h
+  | variants T n τs vs V =>
+      cases e with
+      | field k =>
+          simp only [Value.anchorList, Value.folds, List.flatMap_cons, List.mem_append]
+          refine .inr ?_
+          rw [Values.folds_eq_flatMap, List.flatMap_assoc]
+          exact List.mem_flatMap.mpr ⟨c, List.mem_of_getElem? h, hp⟩
+      | _ => simp [Value.childAt] at h
   | var _ u | box u | mutBorrow _ _ _ _ _ u | pinnedMutBorrow _ _ _ _ _ _ u
   | cyclicMutBorrow _ _ _ _ _ _ _ u | virtualMutLoan _ _ u _ _ | fakeMutLoan _ u
   | resLoan _ _ _ _ _ u _ _ _ _ _ | activatedResLoan _ _ _ _ _ u | activatedResBorrow _ _ _ _ u
@@ -308,6 +326,15 @@ theorem Value.mem_anchorList_cases {v : Value} {ζ η : Lifetime} (hp : (ζ, η)
         simp only at hζ hη
         subst hζ
         exact .inl ⟨T, n, q, αs, τs, vs, ηs, φ, rfl, hη⟩
+      · rw [Values.folds_eq_flatMap, List.flatMap_assoc, List.mem_flatMap] at hp
+        obtain ⟨c, hc, hp⟩ := hp
+        obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp hc
+        exact .inr ⟨.field k, c, by simp [Value.childAt, hk], hp⟩
+  | variants T n τs vs V =>
+      simp only [Value.anchorList, Value.folds, List.flatMap_cons, List.mem_append] at hp
+      rcases hp with hp | hp
+      · obtain ⟨hζ, -⟩ := mem_foldAnchors.mp hp
+        cases hζ
       · rw [Values.folds_eq_flatMap, List.flatMap_assoc, List.mem_flatMap] at hp
         obtain ⟨c, hc, hp⟩ := hp
         obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp hc

@@ -217,6 +217,83 @@ theorem Env.GoalB_m82A.decL_m104D {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       · exact Env.RowAt_m73D.decL_m89A hlt hs h
       · exact Env.RowAtR_m82A.decL_m89A hlt h
 
+/-- Round m639A: **Subtype-Adt-Variants at a nested fold: a step of the pass, from the residual
+    obligation** (the analogue of `Env.foldStructStepJ_m97D` for a set of variants as target). At
+    a descent state whose node is a nested folded structure related to a set of variants by the
+    trans-free rule `adtVariants` (the rule's premises given): by `Env.HideNtAt_m113C`, either the
+    node's fields are typed at the target-side index and the node is unfolded in place at the
+    target's type arguments (`Env.descUnfoldFirstJ_m97D`; the constructed node is below the target
+    by Subtype-Cons-Variants, `BC.Subtype.cons_variants_of_shape_m638B`), or a step lowering the
+    order exists. The type arguments are compatible by the shapes of the core derivation. -/
+theorem Env.foldStructVariantsStepJ_m639 {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} (hs : Env.RealState_m68D D Δ Γ Ω) (hnt : Env.HideNtAt_m113C D Δ Γ Ω)
+    (F : Env.FoldSite_m73D D Ω i) {P : PathElems}
+    {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {Rrest : PathElems}
+    {π : List HStep_m61D} {Αn : BC.LftSet} {Γw : BC.LftCtx}
+    {T₂ : String} {αs₂ : List (Option Lifetime)} {θ₂ : BC.Ty}
+    {τs₂ τs' υs' : List BC.Ty} {V' : List (Option (List BC.Ty))} {ws : List Value} {φ₂ : Bool}
+    (hst : Env.DescStateC_m89A b c D Δ Γ Ω i F P a u R R'
+      (.adt T₂ 0 false (some (αs₂, θ₂)) τs₂ ws [] none φ₂) Rrest π (.variants T₂ τs' V') Αn Γw)
+    {T_d₂ : BC.TypeDecl} (hT₂ : D.HasTypeDecl T₂ T_d₂) (hex : T_d₂.ctorExists 0 = [])
+    (hcore : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) Αn (.adt T₂ (αs₂.map BC.LftVar.ofOpt) τs₂)
+      (.variants T₂ τs' V'))
+    (hlk : BC.Variants.lookup V' 0 = some υs')
+    (hlenυ : (T_d₂.fieldTypes 0 αs₂ τs₂).length = υs'.length)
+    (hfl : ∀ k (hk : k < (T_d₂.fieldTypes 0 αs₂ τs₂).length),
+      BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn (T_d₂.fieldTypes 0 αs₂ τs₂)[k]
+        (υs'[k]'(hlenυ ▸ hk))) :
+    Env.RealDecL_m89A D Δ Γ Env.lt6_m97D Ω := by
+  have hD : D.WellFormed := hs.1.declsWf
+  obtain ⟨hpath, hread, -, -, -, -, htw, -⟩ := id hst
+  obtain ⟨-, hτs, -, -, hlen, hτwf, hcw⟩ := hst.foldNode_m87D hs hT₂
+  have he : T_d₂.fieldTypesExists 0 αs₂ τs₂ (([] : List Lifetime).map some) =
+      T_d₂.fieldTypes 0 αs₂ τs₂ := by
+    rw [List.map_nil, show ([] : List (Option Lifetime)) = List.replicate 0 none from rfl,
+      BC.TypeDecl.fieldTypesExists_replicate_none]
+  rw [he] at hlen hcw
+  have hwτ' := (BC.Ty.WellFormed.variants_inv htw).1
+  have hwT' : ∀ j (hj : j < τs'.length), BC.Ty.WellFormed D Δ.toBC τs'[j] :=
+    fun j hj => hwτ' _ (List.getElem_mem hj)
+  have hsh : τs₂.map BC.Ty.shape = τs'.map BC.Ty.shape := by
+    have h := hcore.toShape
+    simp only [BC.Ty.shape, BC.Shape.adt.injEq] at h
+    exact h.2
+  obtain ⟨hlenτ, hc⟩ := BC.Tys.compat_of_shape hτwf hwτ' hsh
+  rcases hnt b c i F P a u R R' T₂ αs₂ θ₂ τs₂ ws φ₂ Rrest π _ Αn Γw T_d₂ hst hT₂ hex
+    with hNt | hstep
+  · obtain ⟨hnwf, -⟩ := Env.nestedNodeL_wf_m104D hs F.hget F.hQ F.hrK F.hk hpath.loanSpine hread
+    have hvs : Values.WellFormed D Δ (Env.hctx Γ Ω)
+        (Value.alphaAt (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ F.root F.Q₀) F.fld R) ws
+        false := by
+      obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hvs, -⟩ := hnwf
+      exact hvs
+    have hlenw : (ws.map Value.toBC).length = υs'.length := by
+      rw [List.length_map, hlen, hlenυ]
+    have hfs : ∀ k (hk : k < (ws.map Value.toBC).length),
+        BC.Subtype D Δ.toBC (Env.hctx Γ Ω) Αn (ws.map Value.toBC)[k] (υs'[k]'(hlenw ▸ hk)) := by
+      intro k hk
+      have hkw : k < ws.length := by simpa using hk
+      have h1 := BC.SubtypeM.trans (hNt k hkw (hlen ▸ hkw)) (hfl k (hlen ▸ hkw)).toSubtype
+      simpa only [List.getElem_map] using h1
+    have hfsTF : ∀ k (hk : k < (ws.map Value.toBC).length),
+        BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn (ws.map Value.toBC)[k]
+          (υs'[k]'(hlenw ▸ hk)) := by
+      intro k hk
+      have hkw : k < ws.length := by simpa using hk
+      have hwk : (ws[k]'hkw).toBC.WellFormed D Δ.toBC :=
+        ((Values.WellFormed.get hvs k hkw).weak hD).toBCWF
+      exact BC.Subtype.toTransFree hD (by simpa only [List.getElem_map] using hwk) (hfs k hk)
+    exact Env.descUnfoldFirstJ_m97D hs F hst (fun T_d hT => by cases hT.unique hT₂; exact hex)
+      hlenτ hc hwτ'
+      (fun T_d hT j hj hj' => by
+        cases hT.unique hT₂
+        exact Env.unfoldLayout_m87D hD hT₂ hτs hlenτ hτwf hwT' hc hlen hcw j hj hj')
+      (.consVariants rfl rfl
+        (BC.Subtype.cons_variants_of_shape_m638B htw rfl (fun _ _ => BC.Compat.refl) hlk hlenw
+          (fun k hk _ => hfs k hk))
+        hlk hlenw hfsTF)
+  · exact hstep
+
 /-- Round m392B: `Env.foldDispatch_m87D` at any order `lt` of the guarded interface `Env.RowLtK_m392B κ` (the subject's path out of activated content only under `κ`). -/
 theorem Env.foldDispatchK_m392B {κ : Prop} {lt : Env → Env → Prop} {b c : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
     (hs : Env.RealState_m68D D Δ Γ Ω) (hnt : Env.HideNtAt_m113C D Δ Γ Ω)
@@ -427,6 +504,18 @@ theorem Env.foldDispatchK_m392B {κ : Prop} {lt : Env → Env → Prop} {b c : B
         simp only [BC.TypeDecl.length_fieldTypes]
       exact (Env.foldStructAdtStepJ_m97D hs hnt F hst hd hex (by omega) hτ' hα' hlenτ hc hw'
         hlenf hfl hlen (Env.unfoldLayout_m87D hD hd hτs hlenτ hτwf hw' hc hlen hcw)).mono_m392B hlt.of6
+  | @adtVariants _ _ _ _ T T_d αs τs τs' υs' V' hv₀ hv₁ hcore hd _ hex hlk hlenυ hfl =>
+      simp only [BC.Ty.adt.injEq] at hv₀
+      obtain ⟨rfl, hαv, rfl⟩ := hv₀
+      have hαs : αs₂ = αs :=
+        List.map_injective_iff.mpr (fun x y hxy => BC.LftVar.ofOpt_inj.mp hxy) hαv
+      subst hαs hv₁
+      obtain ⟨-, -, hn₂, hη₂, -⟩ := hst.foldNode_m87D hs hd
+      obtain rfl : n₂ = 0 := by omega
+      rw [hex] at hη₂
+      obtain rfl : ηs₂ = [] := List.eq_nil_of_length_eq_zero (by simpa using hη₂)
+      exact (Env.foldStructVariantsStepJ_m639 hs hnt F hst hd hex hcore hlk hlenυ hfl).mono_m392B
+        hlt.of6
   | _ => contradiction
 
 /-- **The dispatch at a nested folded ADT** (proved, round m87D; plan of round m81D; round m97D:

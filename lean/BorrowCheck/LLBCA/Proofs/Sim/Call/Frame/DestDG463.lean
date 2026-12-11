@@ -63,7 +63,8 @@ theorem EnvRead.nil_lookup_m463B {Ω : Env} {pos : Nat} {r : Value} (h : EnvRead
 /-- **A lowering write keeping cover nodes and their visible children keeps a visible cover.** -/
 theorem Env.VisLive_m463B.write {Ω Ω' : Env} {π : Path} {old new : Value}
     (h : Env.VisLive_m463B D Δ Ξ T pos Q Ω) (hr : EnvRead Ω π old)
-    (hw : EnvWrite Ω π new Ω') (hlk : Value.LowKeep_m380A D Δ Ξ Ξ old new) :
+    (hw : EnvWrite Ω π new Ω') (hlk : Value.LowKeep_m380A D Δ Ξ Ξ old new)
+    (hvw : Env.VariantsWf D Δ Ω) :
     Env.VisLive_m463B D Δ Ξ T pos Q Ω' := by
   obtain ⟨hpath, ⟨r, hrr, hvis⟩, c, hc, hsub⟩ := h
   have hl := hrr.nil_lookup_m463B
@@ -82,7 +83,7 @@ theorem Env.VisLive_m463B.write {Ω Ω' : Env} {π : Path} {old new : Value}
           (fun Q₁ e Q₂ hQ => by
             obtain ⟨n, hn, hcn⟩ := hpath Q₁ e Q₂ hQ
             exact ⟨n, (EnvRead.root_iff_m380A hl).mp hn, hcn⟩)
-          ((EnvRead.root_iff_m380A hl).mp hc)
+          ((EnvRead.root_iff_m380A hl).mp hc) (hvw.root hl)
         refine ⟨fun Q₁ e Q₂ hQ => ?_, ⟨v', .base hl' (.base rfl rfl), ?_⟩, c',
           (EnvRead.root_iff_m380A hl').mpr hc', BC.Subtype.trans (hsub' ∅) hsub⟩
         · obtain ⟨n, hn, hcn⟩ := hp' Q₁ e Q₂ hQ
@@ -131,12 +132,14 @@ theorem Env.VisLive_m463B.step {Γs : BC.LftCtx} {Alpha : Finset Lifetime} {s t 
     (h : Env.VisLive_m463B D Δ Ξ T pos Q s) (hstep : DirectReorgEnd D Δ Ξ s t) :
     Env.VisLive_m463B D Δ Ξ T pos Q t := by
   rcases DirectReorgEnd.writes_m380A (Γ := Γs) hK hwf hΞs hstep with
-    heq | ⟨π, o, n, hr, hw, hlk⟩ | ⟨π₁, o₁, n₁, s₁, π₂, o₂, n₂, hr₁, hw₁, hlk₁, hr₂, hw₂, hlk₂⟩
+    heq | ⟨π, o, n, hr, hw, hlk⟩ |
+      ⟨π₁, o₁, n₁, s₁, π₂, o₂, n₂, hr₁, hw₁, hvn₁, hlk₁, hr₂, hw₂, hlk₂⟩
   · exact h.of_cyclicSetsEq heq
   · rw [hK] at hlk
-    exact h.write hr hw hlk
+    exact h.write hr hw hlk hwf.variantsWf
   · rw [hK] at hlk₁ hlk₂
-    exact (h.write hr₁ hw₁ hlk₁).write hr₂ hw₂ hlk₂
+    exact (h.write hr₁ hw₁ hlk₁ hwf.variantsWf).write hr₂ hw₂ hlk₂
+      (hw₁.variantsWf hwf.variantsWf hvn₁)
 
 /-- **A visible cover along a checked trace** of the phase context `Ξ = kill(Γs, Α)`. -/
 theorem Env.VisLive_m463B.checked {Γs : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
@@ -155,14 +158,15 @@ theorem Env.VisLive_m463B.checked {Γs : BC.LftCtx} {Alpha : Finset Lifetime} {�
     borrow over a shared borrow (no cover node), lowering its view. -/
 theorem Env.VisLive_m463B.shrEnvEnd {Ω Ω' : Env}
     (hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) → BC.LftLe Ξ α (some α₀))
-    (hs : ShrEnvEnd Ξ Ω Ω') (h : Env.VisLive_m463B D Δ Ξ T pos Q Ω) :
+    (hs : ShrEnvEnd Ξ Ω Ω') (h : Env.VisLive_m463B D Δ Ξ T pos Q Ω)
+    (hvw : Env.VariantsWf D Δ Ω) :
     Env.VisLive_m463B D Δ Ξ T pos Q Ω' := by
   induction hs with
   | refl => exact h
   | @tail b c hprefix hlast ih =>
       cases hlast with
       | kill hr hd hw =>
-          refine ih.write hr hw ⟨fun _ => ?_, fun h => h.elim⟩
+          refine ih.write hr hw ⟨fun _ => ?_, fun h => h.elim⟩ (ShrEnvEnd.variantsWf hprefix hvw)
           simp only [Value.toBC]
           exact .shrBorrow rfl rfl
             (.deadLe (hd.leDead (hsb _ _ _ _ _ _ (ShrEnvEnd.shrBorrow_read_back hprefix hr))))
@@ -309,7 +313,7 @@ theorem ReorgEnd.destCovG_m466B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset
     hEC
   have hV : Env.VisLive_m463B D Δ (Env.hctx (Γ.kill Alpha) Ω) T π.pos Q Ω :=
     ⟨hcov.1, ⟨r₀, .base hl₀ (.base rfl rfl), hv₀⟩, c₀, .base hl₀ hrc₀, hsub₀⟩
-  have hVf := (hV.shrEnvEnd hsb hbatch).checked hKΞ hchecked
+  have hVf := (hV.shrEnvEnd hsb hbatch hwfΩ.toWellFormed.variantsWf).checked hKΞ hchecked
   obtain ⟨r', c', hrr', hvr', hrc', hsub'⟩ := hVf.endLifetimes hD hmetadata hΞf hnone
     (fun p hp => (hif.wellFormed.bindingsWf p hp).weak hD) hT hTw
   have hlr : Ω'.lookup π.pos = some r := by simp [Env.lookup, hgetr]

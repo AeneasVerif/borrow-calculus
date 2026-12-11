@@ -77,6 +77,11 @@ inductive Ty.NormPath (S : Ty → Prop) (R : Option Lifetime → Prop) (a : Life
       Ty.NormPath S R a τp τc (.ifThenElse s σ τ₁) (.ifThenElse s σ' τ₁)
   | iteRight {s : SymbolicId} {τ₀ σ σ' : Ty} : Ty.NormPath S R a τp τc σ σ' →
       Ty.NormPath S R a τp τc (.ifThenElse s τ₀ σ) (.ifThenElse s τ₀ σ')
+  /-- (Round m639A) a field of a present variant of a set of variants. -/
+  | variants {T : String} {τs : List Ty} {V : List (Option (List Ty))} {n : Nat}
+      {υs : List Ty} {k : Nat} {σ σ' : Ty} :
+      Variants.lookup V n = some υs → υs[k]? = some σ → Ty.NormPath S R a τp τc σ σ' →
+      Ty.NormPath S R a τp τc (.variants T τs V) (.variants T τs (V.set n (some (υs.set k σ'))))
 
 /-! ### The context and the conditions -/
 
@@ -238,6 +243,7 @@ theorem Ty.NormPath.replaceIn {σ σ' : Ty} (h : Ty.NormPath S R a τp τc σ σ
   | shrLoan _ _ ih => exact .shrLoan ih
   | iteLeft _ ih => exact .iteLeft ih
   | iteRight _ ih => exact .iteRight ih
+  | variants hl hget _ ih => exact .variants hl hget ih
 
 /-- `a` occurs in the value, unless the path changes nothing. -/
 theorem Ty.NormPath.mem_a {σ σ' : Ty} (h : Ty.NormPath S R a τp τc σ σ') :
@@ -291,6 +297,17 @@ theorem Ty.NormPath.mem_a {σ σ' : Ty} (h : Ty.NormPath S R a τp τc σ σ') :
       · exact .inl rfl
       · simp only [Ty.lifetimes]
         exact .inr (Finset.mem_union_right _ ih)
+  | @variants T τs V n υs k σ₀ σ₀' hl hget _ ih =>
+      rcases ih with rfl | ih
+      · refine .inl ?_
+        obtain ⟨_, e₀⟩ := List.getElem?_eq_some_iff.mp hget
+        have hV : V[n]? = some (some υs) := by
+          unfold Variants.lookup at hl
+          exact Option.join_eq_some_iff.mp hl
+        obtain ⟨_, eV⟩ := List.getElem?_eq_some_iff.mp hV
+        rw [← e₀, List.set_getElem_self, ← eV, List.set_getElem_self]
+      · exact .inr (Ty.mem_lifetimes_variants.mpr
+          ⟨υs, Variants.lookup_mem hl, σ₀, List.mem_of_getElem? hget, ih⟩)
 
 /-- At a dead `a`, the NORMed value is a subtype of the old one (any index). -/
 theorem Ty.NormPath.le_of_dead {D : DeclCtx} {Δ : TyVarCtx} {Θ : LftCtx} {σ σ' : Ty}
@@ -380,6 +397,24 @@ theorem Ty.NormPath.compat {D : DeclCtx} {Δ : TyVarCtx} {σ σ' : Ty}
       have h₁ := ih hw1
       exact .ifThenElse rfl (.symm (.ifThenElse rfl (.reflOld rfl) (.trans (.symm h₁) (.symm hc01))))
         (.symm (.ifThenElse rfl hc01 (.symm h₁)))
+  | @variants T τs V n υs k σ₀ σ₀' hl hget _ ih =>
+      obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
+      have h₁ := ih (by rw [← e₀]; exact (Ty.WellFormed.variants_inv hwf).2 _ _ hl _ hk)
+      have hnV : n < V.length := Variants.lt_length_of_lookup hl
+      refine .symm (Compat.variants_of_fields hwf.toL (by simp) fun m ws hm => ?_)
+      by_cases hmn : m = n
+      · subst hmn
+        rw [Variants.lookup_set_self hnV, Option.some.injEq] at hm
+        subst hm
+        refine ⟨υs, hl, by simp, fun j hj _ => ?_⟩
+        by_cases hjk : j = k
+        · subst hjk
+          simp only [List.getElem_set_self, e₀]
+          exact .symm h₁
+        · simp only [List.getElem_set_ne (Ne.symm hjk)]
+          exact .reflOld rfl
+      · rw [Variants.lookup_set_ne hmn] at hm
+        exact ⟨ws, hm, rfl, fun _ _ _ => .reflOld rfl⟩
 
 end Path
 
@@ -823,6 +858,31 @@ theorem Ty.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ ∅
                 exact List.mem_foldl_union_lifetimes (List.getElem_mem _) _)) h₁
             · simp only [List.getElem_set_ne (Ne.symm hjk)]
               exact hall j hj'
+        | @consVariants _ _ _ _ _ _ _ τs' _ υs' V' h0 h1 hcore hlk hlenυ hall =>
+            /- round m639A: Subtype-Cons-Variants, the normed field re-checked against its variant's
+               field (as Subtype-Cons) -/
+            simp only [Ty.cons.injEq] at h0
+            obtain ⟨rfl, rfl, rfl, rfl⟩ := h0
+            subst h1
+            have hfld : ∀ j (hj : j < (υs.set k σ₀').length) (hj' : j < υs'.length),
+                SubtypeTF D Δ Θ Α (υs.set k σ₀')[j] υs'[j] := by
+              intro j hj hj'
+              have hj₀ : j < υs.length := by simpa using hj
+              by_cases hjk : j = k
+              · subst hjk
+                simp only [List.getElem_set_self]
+                have h₁ := hall j hj₀
+                rw [e₀] at h₁
+                exact ihA _ Θ Α _ (Nat.lt_succ_self _) hΘ hΑ (hτ.sub fun x hx =>
+                  Ty.mem_lifetimes_variants.mpr ⟨_, Variants.lookup_mem hlk, _,
+                    List.getElem_mem hj', hx⟩) h₁
+              · simp only [List.getElem_set_ne (Ne.symm hjk)]
+                exact hall j hj₀
+            have hlen' : (υs.set k σ₀').length = υs'.length := by simpa using hlenυ
+            exact .consVariants rfl rfl
+              (Subtype.cons_variants_fields hD hcore hwf hlk hlen'
+                fun j hj hj' => (hfld j hj hj').toSubtype)
+              hlk hlen' fun j hj => hfld j hj (hlen' ▸ hj)
         | consAdt hlτ h0 h1 hT' hlα hlenτ hcomp' hwτ hn' hex hτf hlenυ hall =>
             simp only [Ty.cons.injEq] at h0
             obtain ⟨rfl, rfl, rfl, rfl⟩ := h0
@@ -1071,6 +1131,72 @@ theorem Ty.NormPath.crossing (hD : D.WellFormed) (hfull : Subtype D Δ Θ₀ ∅
             subst h1
             exact .ifThenElse rfl rfl hs0 (ihA _ Θ Α _ (Nat.lt_succ_self _) hΘ hΑ
               (hτ.sub (by simp only [Ty.lifetimes]; exact Finset.subset_union_right)) hs1)
+        | mutLoanRight h0 h1 hsub =>
+            subst h0 h1
+            exact SubtypeTF.norm_mutLoanRight hrec hΘ hΑ hτ hsub
+        | mutLoanRightForget h0 h1 hsub hf =>
+            subst h0 h1
+            exact SubtypeTF.norm_mutLoanRightForget hrec hB hΘ hΑ hτ hsub hf
+        | shrLoanRight h0 h1 hsub =>
+            subst h0 h1
+            exact SubtypeTF.norm_shrLoanRight hrec hΘ hΑ hτ hsub
+        | resLoanRight h1 hd hc₁ hc₂ hsub hw₁ hw₂ =>
+            subst h1
+            exact SubtypeTF.norm_resLoanRight hrec hΘ hΑ hτ hd hc₁ hc₂ hsub hw₁ hw₂
+        | resBorrowRight h1 hsub hw =>
+            subst h1
+            exact SubtypeTF.norm_resBorrowRight hrec hΘ hΑ hτ hsub hw
+        | bot h0 h1 hf hc hw =>
+            subst h0 h1
+            exact SubtypeTF.norm_bot hB hcomp hΘ hΑ hf hc hw
+        | mutBorrowDeadRight h1 hd hf hpc hc =>
+            exact SubtypeTF.norm_mutBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hpc hc
+        | shrBorrowDeadRight h1 hd hf hc =>
+            exact SubtypeTF.norm_shrBorrowDeadRight hB hcomp hΘ hΑ h1 hd hf hc
+        | _ => simp only [reduceCtorEq] at *
+  | @variants T τs V n υs k σ₀ σ₀' hl hget hp₀ ih =>
+      intro hwf
+      have hw₀ : σ₀.WellFormed D Δ := by
+        obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
+        rw [← e₀]
+        exact (Ty.WellFormed.variants_inv hwf).2 _ _ hl _ hk
+      obtain ⟨ihA, ihB⟩ := ih hw₀
+      have hcomp := (Ty.NormPath.variants (T := T) (τs := τs) hl hget hp₀).compat hwf
+      have hB : NormRecB D Δ Θ₀ a (.variants T τs V)
+          (.variants T τs (V.set n (some (υs.set k σ₀')))) := by
+        intro Θ Α inside hΘ hΑ hf
+        have hh := hf.forgetHead hD hwf
+        simp only [ForgetHead] at hh
+        exact Forgettable.variants_setField_m639 hD hwf hl hf
+          (ihB Θ Α inside hΘ hΑ (hh υs (Variants.lookup_mem hl) σ₀ (List.mem_of_getElem? hget)))
+      refine ⟨fun m => ?_, hB⟩
+      induction m with
+      | zero => intro _ _ _ hlt; omega
+      | succ m ihm =>
+        intro Θ Α τ hlt hΘ hΑ hτ h
+        have hrec : NormRecA D Δ Θ₀ a (.variants T τs V)
+            (.variants T τs (V.set n (some (υs.set k σ₀')))) (sizeOf τ) :=
+          fun Θ' Α' τ' hlt' => ihm Θ' Α' τ' (by omega)
+        /- round m639A: at a structural target (Subtype-Variants, -Variants-Adt, -Variants-Cons,
+           -Variants-Struct), the field step descends to the target's field and rebuilds -/
+        have hstep : ((∃ T' τs' V', τ = .variants T' τs' V') ∨ (∃ T' αs' τs', τ = .adt T' αs' τs') ∨
+            ∃ T' n' τs' υs', τ = .cons T' n' τs' υs') →
+            SubtypeTF D Δ Θ Α (.variants T τs (V.set n (some (υs.set k σ₀')))) τ := by
+          intro hstr
+          obtain ⟨τ₀, hs₀, -, hst, hreb⟩ := SubtypeTF.variants_fieldStep_m638 hD hwf h hstr hl hget
+          exact hreb _ (ihA _ Θ Α τ₀ (Nat.lt_succ_self _) hΘ hΑ (hτ.sub hst.lifetimes_subset) hs₀)
+        cases h with
+        | refl he =>
+            subst he
+            exact Ty.NormPath.refl_case (.variants hl hget hp₀) hwf hτp hΘ hτ
+        | variants _ h1 =>
+            exact hstep (.inl ⟨_, _, _, h1⟩)
+        | variantsAdt _ h1 =>
+            exact hstep (.inr (.inl ⟨_, _, _, h1⟩))
+        | variantsCons _ h1 =>
+            exact hstep (.inr (.inr ⟨_, _, _, _, h1⟩))
+        | variantsStruct _ h1 =>
+            exact hstep (.inr (.inr ⟨_, _, _, _, h1⟩))
         | mutLoanRight h0 h1 hsub =>
             subst h0 h1
             exact SubtypeTF.norm_mutLoanRight hrec hΘ hΑ hτ hsub

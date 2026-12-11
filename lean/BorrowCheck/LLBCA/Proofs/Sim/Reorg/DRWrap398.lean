@@ -66,6 +66,10 @@ theorem Value.SLPathFP.peelHid_m398A {N : Value} {R : PathElems} {P : BC.PathEle
   | adt hg h' _ =>
       intro M hr _
       exact ⟨[], _, _, rfl, .nil, .base rfl rfl, rfl, .adt hg h', hr, fun _ _ _ h => by cases h⟩
+  | variants hn hg h' _ =>
+      intro M hr _
+      exact ⟨[], _, _, rfl, .nil, .base rfl rfl, rfl, .variants hn hg h', hr,
+        fun _ _ _ h => by cases h⟩
   | fakeMutLoan h' _ =>
       intro M hr _
       exact ⟨[], _, _, rfl, .nil, .base rfl rfl, rfl, .fakeMutLoan h', hr,
@@ -152,6 +156,10 @@ theorem Value.SLPathFP.drNode_mb_m398A {D : BC.DeclCtx} {G : BC.LftCtx} {f C : V
       · simp [Value.toBC, BC.Ty.shape] at hX
       · simp [Value.toBC, BC.Ty.shape] at hX
   | adt _ _ =>
+      rcases hts _ rfl with ⟨a, b, hX⟩ | ⟨a, hX⟩
+      · simp [Value.toBC, BC.Ty.shape] at hX
+      · simp [Value.toBC, BC.Ty.shape] at hX
+  | variants _ _ _ =>
       rcases hts _ rfl with ⟨a, b, hX⟩ | ⟨a, hX⟩
       · simp [Value.toBC, BC.Ty.shape] at hX
       · simp [Value.toBC, BC.Ty.shape] at hX

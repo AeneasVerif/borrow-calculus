@@ -46,6 +46,10 @@ theorem CyclicRepr.spineNames_back_m315B {G : LftCtx} {r s : Value}
                 obtain ⟨αs, θ⟩ := p
                 simpa [Value.SpineNames_m312A] using hn
           · simp [Value.SpineNames_m312A] at hn
+      | variants =>
+          simp only [CyclicRepr] at h
+          obtain ⟨-, -, -, -, rfl, -⟩ := h
+          simp [Value.SpineNames_m312A] at hn
       | _ => simp [CyclicRepr] at h
   | resLoan res ℓ α₀ α τ_p c vis β₀ β τ_f ts =>
       cases r with

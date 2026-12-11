@@ -491,6 +491,11 @@ inductive Ty.ReplaceIn : Ty → Ty → Ty → Ty → Prop
   | iteRight {s : SymbolicId} {τ₀ τ₁ τ'₁ u w : Ty} :
       Ty.ReplaceIn τ₁ u w τ'₁ →
       Ty.ReplaceIn (.ifThenElse s τ₀ τ₁) u w (.ifThenElse s τ₀ τ'₁)
+  /-- (Merge with sets of variants) a field of a present variant of a set of variants. -/
+  | variants {T : String} {τs : List Ty} {W : List (Option (List Ty))} {n : Nat}
+      {υs : List Ty} {k : Nat} {υ υ' u w : Ty} :
+      Variants.lookup W n = some υs → υs[k]? = some υ → Ty.ReplaceIn υ u w υ' →
+      Ty.ReplaceIn (.variants T τs W) u w (.variants T τs (W.set n (some (υs.set k υ'))))
 
 /-- A structural replacement is a replacement along congruence positions. -/
 theorem Ty.ReplaceAt.replaceIn {σ u w σ' : Ty} {P : PathElems}
@@ -508,6 +513,73 @@ private theorem LftVar.closed_lifetime {α : Option LftVar} (h : LftVar.ClosedIn
   · exact ⟨none, rfl⟩
   · exact ⟨some x, rfl⟩
   · simp [LftVar.ClosedIn] at h
+
+/-- Subtyping the fields of one present variant of a well-formed set of variants
+    (`Subtype-Variants` with the same type arguments and the same present variants). -/
+private theorem SubtypeM.variants_set_fields_rb {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : LftSet} {md : SubtypeMode} {T : String} {n : Nat} {τs υs υs' : List Ty}
+    {V : List (Option (List Ty))} (hwf : (Ty.variants T τs V).WellFormed D Δ)
+    (hn : n < V.length) (hlen : υs.length = υs'.length)
+    (hpt : ∀ k (hk : k < υs.length) (hk' : k < υs'.length), SubtypeM D Δ Γ Α md υs[k] υs'[k]) :
+    SubtypeM D Δ Γ Α md (.variants T τs (V.set n (some υs)))
+      (.variants T τs (V.set n (some υs'))) := by
+  obtain ⟨-, ⟨T_d, hd, hτlen, hlenV, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hwf.toL
+  have h₁ : Variants.lookup (V.set n (some υs)) n = some υs := by
+    simp [Variants.lookup, hn]
+  have h₂ : Variants.lookup (V.set n (some υs')) n = some υs' := by
+    simp [Variants.lookup, hn]
+  have hne : ∀ {m : Nat} {x : Option (List Ty)}, m ≠ n →
+      Variants.lookup (V.set n x) m = Variants.lookup V m := fun hmn => by
+    simp only [Variants.lookup, List.getElem?_set_ne (Ne.symm hmn)]
+  refine .variants rfl rfl hd rfl hτlen.symm (fun _ _ => .refl)
+    (by simp only [List.length_set]) (by simp only [List.length_set, hlenV])
+    ?_ ?_ ?_ rfl ?_ ?_
+  · intro m hm
+    by_cases hmn : m = n
+    · subst hmn
+      rw [h₂]
+      exact Option.some_ne_none _
+    · rwa [hne hmn] at hm ⊢
+  · intro m μs μs' ⟨hμ, hμ'⟩
+    by_cases hmn : m = n
+    · subst hmn
+      rw [h₁] at hμ
+      rw [h₂] at hμ'
+      cases hμ
+      cases hμ'
+      exact hlen
+    · rw [hne hmn] at hμ hμ'
+      rw [hμ] at hμ'
+      cases hμ'
+      rfl
+  · intro m μs μs' ⟨hμ, hμ'⟩ k hk hk'
+    by_cases hmn : m = n
+    · subst hmn
+      rw [h₁] at hμ
+      rw [h₂] at hμ'
+      cases hμ
+      cases hμ'
+      exact hpt k hk hk'
+    · rw [hne hmn] at hμ hμ'
+      rw [hμ] at hμ'
+      cases hμ'
+      exact .refl
+  · intro m μs' ⟨hμ, hμ'⟩
+    by_cases hmn : m = n
+    · subst hmn
+      rw [h₁] at hμ
+      cases hμ
+    · rw [hne hmn] at hμ hμ'
+      rw [hμ] at hμ'
+      cases hμ'
+  · intro m μs' ⟨hμ, hμ'⟩
+    by_cases hmn : m = n
+    · subst hmn
+      rw [h₁] at hμ
+      cases hμ
+    · rw [hne hmn] at hμ hμ'
+      rw [hμ] at hμ'
+      cases hμ'
 
 /-- **Replacing a node by a subtype of it** along congruence positions (`Value.ReplaceIn`) gives
     a subtype of the original (the congruences at every index, siblings Refl). -/
@@ -577,6 +649,66 @@ theorem SubtypeTF.replaceIn_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
         exact ih hwf₀ hleaf
       · simp only [List.getElem_set_ne (Ne.symm hjk)]
         exact .refl rfl
+  | @variants T τs W n υs k υ υ' u w hn hget hrep ih =>
+      intro hwf hleaf Α
+      have hnW := Variants.lt_length_of_lookup hn
+      obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
+      have hwf₀ : υ.WellFormed D Δ := e₀ ▸ (Ty.WellFormed.variants_inv hwf).2 n υs hn k hk
+      have hW : W.set n (some υs) = W := by
+        have hWn : W[n] = some υs := by
+          simpa [Variants.lookup, List.getElem?_eq_getElem hnW] using hn
+        rw [← hWn, List.set_getElem_self]
+      have hpt : ∀ j (hj : j < (υs.set k υ').length) (hj' : j < υs.length),
+          SubtypeTF D Δ Γ Α (υs.set k υ')[j] υs[j] := by
+        intro j hj hj'
+        by_cases hjk : j = k
+        · subst hjk
+          simp only [List.getElem_set_self, e₀]
+          exact ih hwf₀ hleaf
+        · simp only [List.getElem_set_ne (Ne.symm hjk)]
+          exact .refl rfl
+      have h₁ : Variants.lookup (W.set n (some (υs.set k υ'))) n = some (υs.set k υ') := by
+        simp [Variants.lookup, hnW]
+      have hne : ∀ {m : Nat} {x : Option (List Ty)}, m ≠ n →
+          Variants.lookup (W.set n x) m = Variants.lookup W m := fun hmn => by
+        simp only [Variants.lookup, List.getElem?_set_ne (Ne.symm hmn)]
+      have hcore : Subtype D Δ Γ Α (.variants T τs (W.set n (some (υs.set k υ'))))
+          (.variants T τs W) := by
+        have h := SubtypeM.variants_set_fields_rb (Γ := Γ) (Α := Α) (md := .regular) (n := n)
+          (υs := υs.set k υ') (υs' := υs) hwf hnW (by simp)
+          (fun j hj hj' => (hpt j hj hj').toSubtype)
+        rwa [hW] at h
+      refine .variants rfl rfl hcore ?_ ?_ ?_
+      · intro m hm
+        by_cases hmn : m = n
+        · subst hmn
+          rw [hn]
+          exact Option.some_ne_none _
+        · rwa [hne hmn] at hm
+      · intro m μs μs' ⟨hμ, hμ'⟩
+        by_cases hmn : m = n
+        · subst hmn
+          rw [h₁] at hμ
+          rw [hn] at hμ'
+          cases hμ
+          cases hμ'
+          simp
+        · rw [hne hmn] at hμ
+          rw [hμ] at hμ'
+          cases hμ'
+          rfl
+      · intro m μs μs' ⟨hμ, hμ'⟩ j hj hj'
+        by_cases hmn : m = n
+        · subst hmn
+          rw [h₁] at hμ
+          rw [hn] at hμ'
+          cases hμ
+          cases hμ'
+          exact hpt j hj hj'
+        · rw [hne hmn] at hμ
+          rw [hμ] at hμ'
+          cases hμ'
+          exact .refl rfl
 
 /-- **`BC.Subtype.replace_botAt`** (exact-position form, v17.2 §R2.3): replacing the source's node at
     a structural path where the target has `⊥ A` by `⊥ τ_b`, with `Compat A (⊥ τ_b)`, keeps the

@@ -295,6 +295,9 @@ theorem SubtypeTF.structPathL_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | consAdt _ _ e1 =>
       subst e1
       cases hτ
+  | consVariants _ e1 | adtVariants _ e1 =>
+      subst e1
+      cases hτ
   | _ =>
       subst_vars
       cases hσ

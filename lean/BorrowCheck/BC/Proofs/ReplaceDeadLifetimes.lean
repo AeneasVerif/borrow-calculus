@@ -131,6 +131,12 @@ theorem mem_lifetimes_mapOpt_of_fix {g : Option BC.Lifetime → Option BC.Lifeti
       rcases h with h | h
       · exact Or.inl (ih₀ h)
       · exact Or.inr (ih₁ h)
+  | variants T τs V _ ihV =>
+      rw [BC.Ty.mem_lifetimes_variants] at h
+      rw [BC.Ty.mapOptLifetimes_variants, BC.Ty.mem_lifetimes_variants]
+      obtain ⟨υs, hm, υ, hυ, hx⟩ := h
+      exact ⟨υs.map (BC.Ty.mapOptLifetimes g), Variants.some_mem_map_optMap.mpr ⟨υs, hm, rfl⟩,
+        _, List.mem_map_of_mem hυ, ihV υs hm υ hυ hx⟩
 
 /-- A lifetime fixed by a lifetime map still occurs after the map. -/
 theorem mem_fullLifetimes_mapOpt_of_fix {g : Option BC.Lifetime → Option BC.Lifetime}
@@ -238,6 +244,14 @@ theorem mem_fullLifetimes_mapOpt_of_fix {g : Option BC.Lifetime → Option BC.Li
       rcases h with h | h
       · exact Or.inl (ih₀ h)
       · exact Or.inr (ih₁ h)
+  | variants T τs V ihτ ihV =>
+      rw [BC.Ty.mem_fullLifetimes_variants] at h
+      rw [BC.Ty.mapOptLifetimes_variants, BC.Ty.mem_fullLifetimes_variants]
+      rcases h with h | ⟨υs, hm, υ, hυ, hx⟩
+      · exact Or.inl (hlist τs ihτ h)
+      · exact Or.inr ⟨υs.map (BC.Ty.mapOptLifetimes g),
+          Variants.some_mem_map_optMap.mpr ⟨υs, hm, rfl⟩, _, List.mem_map_of_mem hυ,
+          ihV υs hm υ hυ hx⟩
 
 /-- A lifetime occurring after a lifetime map is the image of `∅` or of a lifetime of
     the type. -/
@@ -383,6 +397,14 @@ theorem lifetimes_mapOpt_preimage {g : Option BC.Lifetime → Option BC.Lifetime
         rcases h with h | h
         · exact hmono (fun y hy => by simp [BC.Ty.lifetimes, hy]) (ih₀ h)
         · exact hmono (fun y hy => by simp [BC.Ty.lifetimes, hy]) (ih₁ h)
+    | variants T τs V _ ihV =>
+        intro h
+        rw [BC.Ty.mapOptLifetimes_variants, BC.Ty.mem_lifetimes_variants] at h
+        obtain ⟨υs', hm', υ', hυ', hx⟩ := h
+        obtain ⟨υs, hm, rfl⟩ := Variants.some_mem_map_optMap.mp hm'
+        obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+        exact hmono (fun y hy => BC.Ty.mem_lifetimes_variants.mpr ⟨υs, hm, υ, hυ, hy⟩)
+          (ihV υs hm υ hυ hx)
   exact key τ h
 
 /-- The lifetimes of `replace_dead(E, γ, τ)` are `γ` and the lifetimes of `τ` which are

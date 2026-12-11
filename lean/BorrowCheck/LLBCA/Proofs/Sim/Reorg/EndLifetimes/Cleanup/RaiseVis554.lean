@@ -46,8 +46,11 @@ def BC.SubtypeTF.NodeAdtCore_m554B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.
     BC.SubtypeTF D Δ (Γ.killOpt ρ) Α₁ σ τ' ∧ BC.Forgettable D Δ Γ Α₁ true σ) ∨
   t₁ = σ ∨
   BC.SubtypeTF D Δ Γ Α₁ σ t₁ ∧ ((∃ (T : String) (αs' : List (Option BC.LftVar)) (τs' : List BC.Ty),
-    t₁ = .adt T αs' τs') ∨ ∃ (T : String) (n : Nat) (τs' υs : List BC.Ty), t₁ = .cons T n τs' υs)
+    t₁ = .adt T αs' τs') ∨ (∃ (T : String) (n : Nat) (τs' υs : List BC.Ty), t₁ = .cons T n τs' υs) ∨
+    ∃ (T : String) (τs' : List BC.Ty) (V : List (Option (List BC.Ty))), t₁ = .variants T τs' V)
 
+/- Merge m638: the six Subtype rules on sets of variants make the case split heavier. -/
+set_option maxHeartbeats 400000 in
 /-- **The node judgement at a folded-ADT source** (round m554B; `BC.SubtypeTF.nodeSL_m554B` at a source
     `T<αs, τs>`): a trans-free `T<αs, τs> ≤ t`, its target-side loan layers peeled, ends at a core rule
     (`BC.SubtypeTF.NodeAdtCore_m554B`); every judgement below the peeled target rebuilds `≤ t`. Induction
@@ -80,10 +83,13 @@ theorem BC.SubtypeTF.nodeAdt_m554B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (Ω : Env
           exact here (.inr (.inr (.inr ⟨h₀, .inl ⟨_, _, _, rfl⟩⟩)))
       | adtStruct _ _ h1 =>
           subst h1
-          exact here (.inr (.inr (.inr ⟨h₀, .inr ⟨_, _, _, _, rfl⟩⟩)))
+          exact here (.inr (.inr (.inr ⟨h₀, .inr (.inl ⟨_, _, _, _, rfl⟩)⟩)))
       | adtStructAdt _ _ h1 =>
           subst h1
           exact here (.inr (.inr (.inr ⟨h₀, .inl ⟨_, _, _, rfl⟩⟩)))
+      | adtVariants _ h1 =>
+          subst h1
+          exact here (.inr (.inr (.inr ⟨h₀, .inr (.inr ⟨_, _, _, rfl⟩)⟩)))
       | bot h0 h1 hf hcb hwb =>
           subst h0 h1
           exact here (.inl ⟨hf, .inl ⟨_, rfl, hcb, hwb⟩⟩)
@@ -140,6 +146,11 @@ theorem BC.SubtypeTF.nodeAdt_m554B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (Ω : Env
             .resBorrow htp, fun hg hu => hgood hg (hu.sub fun x hx => ?_), hcore⟩
           simp only [BC.Ty.lifetimes, Finset.mem_union] at hx ⊢
           tauto
+      | variants h0 => cases h0
+      | consVariants h0 => cases h0
+      | variantsAdt h0 => cases h0
+      | variantsStruct h0 => cases h0
+      | variantsCons h0 => cases h0
       | _ => subst_vars; contradiction
 
 /-- **Subtype-Refl is impossible at a source naming a hidden unshielded lifetime** (round m554B): the

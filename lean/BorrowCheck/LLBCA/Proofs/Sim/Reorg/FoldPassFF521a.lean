@@ -45,7 +45,7 @@ theorem Ty.NoLoanHead_m521B.notLayer {x : Ty} (h : x.NoLoanHead_m521B) : x.NotLa
   cases x with
   | mutLoan | shrLoan | resLoan | resBorrow => exact h.elim
   | lit | symbolic | var | box | tuple | adt | cons | mutBorrow | shrBorrow | bot | ifThenElse
-  | fnPtr => trivial
+  | fnPtr | variants => trivial
 
 /-- Proof-only (round m521B): `σ` is a stack of mutable / shared loans over `x`, which is not a
     loan. -/
@@ -124,6 +124,7 @@ theorem of_loanAt {σ u : Ty} {P : PathElems} (h : Ty.LoanAtFP σ P u) (hu : ∃
   | box => exact ⟨_, .base trivial⟩
   | tuple => exact ⟨_, .base trivial⟩
   | cons => exact ⟨_, .base trivial⟩
+  | variants => exact ⟨_, .base trivial⟩
   | mutBorrow => exact ⟨_, .base trivial⟩
   | ite0 => exact ⟨_, .base trivial⟩
   | ite1 => exact ⟨_, .base trivial⟩
@@ -142,6 +143,7 @@ theorem of_replace {σ u w σ' : Ty} {P : PathElems} (h : Ty.LoanReplaceFP σ P 
   | box => exact ⟨_, .base trivial⟩
   | tuple => exact ⟨_, .base trivial⟩
   | cons => exact ⟨_, .base trivial⟩
+  | variants => exact ⟨_, .base trivial⟩
   | mutBorrow => exact ⟨_, .base trivial⟩
   | ite0 => exact ⟨_, .base trivial⟩
   | ite1 => exact ⟨_, .base trivial⟩
@@ -273,6 +275,9 @@ theorem SubtypeTF.vprof_m521B (hD : D.WellFormed) :
   | adt h0 h1 => exact hbase (by rw [h0]; trivial) (by rw [h1]; trivial)
   | cons h0 h1 => exact hbase (by rw [h0]; trivial) (by rw [h1]; trivial)
   | consAdt _ h0 h1 => exact hbase (by rw [h0]; trivial) (by rw [h1]; trivial)
+  | variants h0 h1 | consVariants h0 h1 | variantsAdt h0 h1 | adtVariants h0 h1
+  | variantsStruct h0 h1 | variantsCons h0 h1 =>
+      exact hbase (by rw [h0]; trivial) (by rw [h1]; trivial)
   | adtStruct _ h0 h1 => exact hbase (by rw [h0]; trivial) (by rw [h1]; trivial)
   | adtStructAdt _ h0 h1 => exact hbase (by rw [h0]; trivial) (by rw [h1]; trivial)
   | fnPtr h0 h1 => exact hbase (by rw [h0]; trivial) (by rw [h1]; trivial)
@@ -419,12 +424,95 @@ theorem SubtypeTF.vprof'_m521B (hD : D.WellFormed) {Γ : LftCtx} {Β : LftSet} {
     VProf_m521B D Δ x Γ τ :=
   SubtypeTF.vprof_m521B hD _ _ (Nat.lt_succ_self _) (Nat.lt_succ_self _) hs hw h
 
+/-- Round m638B: **the shape facts of a core Subtype-Cons-Variants** — below a set of variants, a
+    well-formed constructor application has as many type arguments as the target, pointwise
+    compatible, and the target is well formed. -/
+theorem Subtype.cons_variants_shape_m638B (hD : D.WellFormed) {Γ : LftCtx} {Α : LftSet}
+    {T : String} {n : Nat} {τs τs' υs : List Ty} {V' : List (Option (List Ty))}
+    (h : Subtype D Δ Γ Α (.cons T n τs υs) (.variants T τs' V'))
+    (hw : (Ty.cons T n τs υs).WellFormed D Δ) :
+    (Ty.variants T τs' V').WellFormed D Δ ∧ ∃ hlenτ : τs.length = τs'.length,
+      ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j] := by
+  have hw' := h.wf_fwd hD hw
+  obtain ⟨hτs', -⟩ := Ty.WellFormed.variants_inv hw'
+  obtain ⟨hτs, -, -⟩ := Ty.WellFormed.cons_iff.mp hw
+  have hshape := (h.toCompat hD hw).toShape
+  simp only [Ty.shape, Shape.adt.injEq, true_and] at hshape
+  have hlenτ : τs.length = τs'.length := by simpa using congrArg List.length hshape
+  refine ⟨hw', hlenτ, fun j hj => ?_⟩
+  refine Compat.ofShape (hτs _ (List.getElem_mem hj)) (hτs' _ (List.getElem_mem (hlenτ ▸ hj))) ?_
+  have := congrArg (fun l => l[j]?) hshape
+  simpa [List.getElem?_map, List.getElem?_eq_getElem hj,
+    List.getElem?_eq_getElem (hlenτ ▸ hj)] using this
+
+/-- Round m638B: **Subtype-Cons-Variants from the shape facts** (`BC.Subtype.cons_variants_fields`
+    with the target's well-formedness and the type arguments' compatibility in place of a core
+    derivation of another source): a constructor application whose fields are below those of the
+    constructor's variant is below the set of variants (Subtype-Cons-Variants into the singleton
+    set, then Subtype-Variants). -/
+theorem Subtype.cons_variants_of_shape_m638B {Γ : LftCtx} {Α : LftSet} {T : String} {n : Nat}
+    {τs τs' υs υs₁ : List Ty} {V' : List (Option (List Ty))}
+    (hw' : (Ty.variants T τs' V').WellFormed D Δ) (hlenτ : τs.length = τs'.length)
+    (hcomp : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
+    (hlk : Variants.lookup V' n = some υs₁) (hlen : υs.length = υs₁.length)
+    (hf : ∀ k (hk : k < υs.length) (hk' : k < υs₁.length), Subtype D Δ Γ Α υs[k] υs₁[k]) :
+    Subtype D Δ Γ Α (.cons T n τs υs) (.variants T τs' V') := by
+  obtain ⟨-, ⟨T_d, hd, hτlen, hVlen, hflen, hfcompat⟩, -⟩ :=
+    Ty.WellFormedL.variants_iff.mp hw'.toL
+  have hn : n < V'.length := by
+    by_contra hge
+    simp [Variants.lookup, List.getElem?_eq_none (Nat.le_of_not_lt hge)] at hlk
+  let W : List (Option (List Ty)) := (V'.map fun _ => none).set n (some υs)
+  have hWlen : W.length = V'.length := by simp [W]
+  have hWn : Variants.lookup W n = some υs := Variants.lookup_set_self (by simpa using hn)
+  have hWne : ∀ m, m ≠ n → Variants.lookup W m = none := by
+    intro m hm
+    rw [Variants.lookup_set_ne hm]
+    simp only [Variants.lookup, List.getElem?_map]
+    cases V'[m]? with
+    | none => rfl
+    | some _ => rfl
+  have h₁ : Subtype D Δ Γ Α (.cons T n τs υs) (.variants T τs W) :=
+    .consVariants rfl rfl hd (hWlen.trans hVlen.symm) hWn hWne
+  have h₂ : Subtype D Δ Γ Α (.variants T τs W) (.variants T τs' V') := by
+    refine .variants rfl rfl hd hlenτ hτlen.symm hcomp hWlen hVlen.symm
+      (fun m hm => ?_) (fun m μs μs' hm => ?_) (fun m μs μs' hm k hk hk' => ?_) rfl
+      (fun m μs' hm => ?_) (fun m μs' hm k hk hk' => ?_)
+    · by_cases hmn : m = n
+      · subst hmn
+        rw [hlk]
+        simp
+      · exact absurd (hWne m hmn) hm
+    · obtain ⟨hW, hV⟩ := hm
+      by_cases hmn : m = n
+      · subst hmn
+        rw [hWn] at hW
+        rw [hlk] at hV
+        cases hW
+        cases hV
+        exact hlen
+      · rw [hWne m hmn] at hW
+        cases hW
+    · obtain ⟨hW, hV⟩ := hm
+      by_cases hmn : m = n
+      · subst hmn
+        rw [hWn] at hW
+        rw [hlk] at hV
+        cases hW
+        cases hV
+        exact hf k hk hk'
+      · rw [hWne m hmn] at hW
+        cases hW
+    · exact (hflen m μs' hm.2).symm
+    · exact hfcompat m μs' hm.2 k hk hk'
+  exact .trans h₁ h₂
+
 /-! ## The `∅` side's congruent descent as a certificate, and the carry (Lemma G) -/
 
 /-- Proof-only (round m521B): **a congruent descent certificate** — `σ ≤ τ` at `(Γ, Α)` descends
     along the loan path `P` of `σ` to its node `N`, against the target node `t` reached at the
     index `Α'`, by congruences (Subtype-Box, -MutableBorrow, -Tuple, -Cons, -Cons-Adt,
-    -IfThenElse, -MutableLoan, -SharedLoan; siblings related), source peels (-SharedLoan-Subsumed,
+    -Cons-Variants (round m638B), -IfThenElse, -MutableLoan, -SharedLoan; siblings related), source peels (-SharedLoan-Subsumed,
     -MutableLoan-Dead-Left, -SharedLoan-Dead-Left) and target peels (-MutableLoan-Right,
     -SharedLoan-Right, -ReservedLoan-Right, -ReservedBorrow-Right). The outcome (A) of
     `BC.SubtypeTF.coreDesc_m509B`, made explicit (`reports/bc3-wI-m517.md`, I-1). -/
@@ -478,6 +566,31 @@ inductive CDC_m521B (D : DeclCtx) (Δ : TyVarCtx) :
       (∀ j (hj : j < υs.length), SubtypeTF D Δ Γ Α υs[j] τf[j]) →
       υs[k]? = some σ → τf[k]? = some τ → CDC_m521B D Δ Γ Α σ τ P N t Α' →
       CDC_m521B D Δ Γ Α (.cons T n τs υs) (.adt T (αs'.map LftVar.ofOpt) τs') (.field k :: P) N t Α'
+  /-- Round m638B: a constructor application below a set of variants containing its constructor
+      (Subtype-Cons-Variants): the target well formed and the type arguments compatible (to
+      rebuild the core derivation after a field is replaced,
+      `BC.Subtype.cons_variants_of_shape_m638B`), the fields related, the step's own field
+      continuing. -/
+  | consVariants {Γ : LftCtx} {Α Α' : LftSet} {T : String} {n : Nat} {τs τs' υs υs' : List Ty}
+      {V' : List (Option (List Ty))} {k : Nat} {σ τ N t : Ty} {P : PathElems} :
+      (Ty.variants T τs' V').WellFormed D Δ → (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      Variants.lookup V' n = some υs' → (hlen : υs.length = υs'.length) →
+      (∀ j (hj : j < υs.length), SubtypeTF D Δ Γ Α υs[j] υs'[j]) →
+      υs[k]? = some σ → υs'[k]? = some τ → CDC_m521B D Δ Γ Α σ τ P N t Α' →
+      CDC_m521B D Δ Γ Α (.cons T n τs υs) (.variants T τs' V') (.field k :: P) N t Α'
+  /-- Round m638A: a field of a present variant of a source set of variants
+      (Subtype-Variants / -Variants-Adt / -Variants-Cons / -Variants-Struct), the target's node
+      `τ₀` (`Ty.VariantsFieldStep_m638`) and the rebuild of the set of variants recorded. -/
+  | variants {Γ : LftCtx} {Α Α' : LftSet} {T : String} {τs : List Ty}
+      {V : List (Option (List Ty))} {n : Nat} {υs : List Ty} {k : Nat} {σ τ τ₀ N t : Ty}
+      {P : PathElems} :
+      (Ty.variants T τs V).WellFormed D Δ → SubtypeTF D Δ Γ Α (.variants T τs V) τ →
+      Variants.lookup V n = some υs → υs[k]? = some σ → Ty.VariantsFieldStep_m638 D T n k τ τ₀ →
+      (∀ σ', SubtypeTF D Δ Γ Α σ' τ₀ →
+        SubtypeTF D Δ Γ Α (.variants T τs (V.set n (some (υs.set k σ')))) τ) →
+      CDC_m521B D Δ Γ Α σ τ₀ P N t Α' →
+      CDC_m521B D Δ Γ Α (.variants T τs V) τ (.field n :: .field k :: P) N t Α'
   | ite0 {Γ : LftCtx} {Α Α' : LftSet} {s : SymbolicId} {σ₀ σ₁ τ₀ τ₁ N t : Ty} {P : PathElems} :
       SubtypeTF D Δ Γ Α σ₁ τ₁ → CDC_m521B D Δ Γ Α σ₀ τ₀ P N t Α' →
       CDC_m521B D Δ Γ Α (.ifThenElse s σ₀ σ₁) (.ifThenElse s τ₀ τ₁) (.field 0 :: P) N t Α'
@@ -509,6 +622,8 @@ theorem CDC_m521B.ofLoanCongr {Γ : LftCtx} {Α Α' : LftSet} {σ τ u t : Ty} {
   | mutBorrow hge hp hwp _ ih => exact .mutBorrow hge hp hwp ih
   | tuple hσ hτ hlen hall _ ih => exact .tuple hσ hτ hlen hall ih
   | cons hσ hτ hlenτ hcomp hlen hall hwf _ ih => exact .cons hσ hτ hlenτ hcomp hlen hall hwf ih
+  | variants hwf hfull hl hl' hk hk' hreb _ ih =>
+      exact .variants hwf hfull hl hk (.inl ⟨_, _, _, rfl, hl', hk'⟩) hreb ih
   | mutLoan hle _ ih => exact .mutLoan hle ih
   | shrLoan hle _ ih => exact .shrLoan hle ih
   | ite0 h₁ _ ih => exact .ite0 h₁ ih
@@ -647,6 +762,28 @@ theorem SubtypeTF.consAdt_inv_m521B {T T' : String} {n : Nat} {τs υs τs' : Li
       simp only [LftVar.map_ofOpt_inj] at f1
       subst e0 e1 e2 e3 f1 f2 hf
       exact ⟨_, hT, hlenυ, hall⟩
+  | _ => subst_vars; contradiction
+
+/-- Round m638B: inversion of a trans-free derivation of a constructor application below a set of
+    variants (only Subtype-Cons-Variants applies): the variant of the constructor is present, and
+    the fields are related. -/
+theorem SubtypeTF.consVariants_inv_m521B {T T' : String} {n : Nat} {τs υs τs' : List Ty}
+    {V' : List (Option (List Ty))}
+    (h : SubtypeTF D Δ Γ Β (.cons T n τs υs) (.variants T' τs' V')) :
+    ∃ υs', Variants.lookup V' n = some υs' ∧ ∃ hlen : υs.length = υs'.length,
+      ∀ j (hj : j < υs.length), SubtypeTF D Δ Γ Β υs[j] υs'[j] := by
+  generalize hs : Ty.cons T n τs υs = s at h
+  generalize ht : Ty.variants T' τs' V' = t at h
+  cases h with
+  | refl he =>
+      subst hs ht
+      cases he
+  | consVariants h0 h1 _ hlk hlenυ hall =>
+      subst h0 h1
+      injection hs with e0 e1 e2 e3
+      injection ht with f0 f1 f2
+      subst e0 e1 e2 e3 f0 f1 f2
+      exact ⟨_, hlk, hlenυ, hall⟩
   | _ => subst_vars; contradiction
 
 theorem SubtypeTF.ite_inv_m521B {s s' : SymbolicId} {σ₀ σ₁ τ₀ τ₁ : Ty}
@@ -827,6 +964,75 @@ theorem CDC_m521B.carry (hD : D.WellFormed) {Γ : LftCtx} {Α Α' : LftSet} {σ 
             exact hci
           · simp only [List.getElem_set_ne (Ne.symm hjk)]
             exact ((hall j (by simpa using hj)).mono hΓ).retarget_alpha hr
+  | @consVariants Α Α' T n τs τs' υs υs' V' k σ τ N t P hwv hlenτ hcomp hlk hlen hall hσk hτk _
+      ih =>
+      intro u σ' Γ' Α₁ hrep hw hu hΓ hr hvh hnode
+      cases hrep with
+      | @cons _ _ _ _ _ σ₀ σ₀' _ _ _ hg hrep₀ =>
+          rw [hσk] at hg
+          cases hg
+          obtain ⟨Β, hsub⟩ := hvh.sub trivial trivial
+          have hk : k < υs.length := (List.getElem?_eq_some_iff.mp hσk).1
+          have hw₀ : σ₀'.WellFormed D Δ := (Ty.WellFormed.cons_iff.mp hw).2.2 _
+            (List.mem_iff_getElem.mpr ⟨k, by simpa using hk, by simp⟩)
+          have hτk' : υs'[k]'(hlen ▸ hk) = τ := (List.getElem?_eq_some_iff.mp hτk).2
+          obtain ⟨υs₁, hlk₁, _, hall'⟩ := hsub.consVariants_inv_m521B
+          rw [hlk] at hlk₁
+          cases hlk₁
+          have hc' := hall' k (by simpa using hk)
+          simp only [List.getElem_set_self] at hc'
+          rw [hτk'] at hc'
+          have hci := ih hrep₀ hw₀ hu hΓ hr
+            (.of_sub hD hc' hw₀ (Ty.SrcSeg_m521B.of_replace hrep₀ hu)) hnode
+          have hfld : ∀ j (hj : j < (υs.set k σ₀').length) (hj' : j < υs'.length),
+              SubtypeTF D Δ Γ' Α₁ (υs.set k σ₀')[j] υs'[j] := by
+            intro j hj hj'
+            by_cases hjk : j = k
+            · subst hjk
+              simp only [List.getElem_set_self]
+              rw [hτk']
+              exact hci
+            · simp only [List.getElem_set_ne (Ne.symm hjk)]
+              exact ((hall j (by simpa using hj)).mono hΓ).retarget_alpha hr
+          have hlen' : (υs.set k σ₀').length = υs'.length := by simpa using hlen
+          exact .consVariants rfl rfl
+            (Subtype.cons_variants_of_shape_m638B hwv hlenτ hcomp hlk hlen'
+              fun j hj hj' => (hfld j hj hj').toSubtype)
+            hlk hlen' fun j hj => hfld j hj (hlen' ▸ hj)
+  | @variants Α Α' T τs V n υs k σ τ τ₀ N t P hwf₀ hfull hl hk hstep _ _ ih =>
+      intro u σ' Γ' Α₁ hrep hw hu hΓ hr hvh hnode
+      cases hrep with
+      | variants hl₀ hk₀ hrep₀ =>
+          rw [hl] at hl₀
+          cases hl₀
+          rw [hk] at hk₀
+          cases hk₀
+          rename_i σ₀'
+          have hkl : k < υs.length := (List.getElem?_eq_some_iff.mp hk).1
+          have hnV : n < V.length := Variants.lt_length_of_lookup hl
+          have hl₁ : Variants.lookup (V.set n (some (υs.set k σ₀'))) n = some (υs.set k σ₀') :=
+            Variants.lookup_set_self hnV
+          have hk₁ : (υs.set k σ₀')[k]? = some σ₀' :=
+            List.getElem?_set_self hkl
+          have hnl : τ.NotLayer_m521B := by
+            rcases BC.Ty.VariantsFieldStep_m638.str hstep with ⟨_, _, _, rfl⟩ | ⟨_, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩
+            · trivial
+            · trivial
+            · trivial
+          obtain ⟨Β, hsub⟩ := hvh.sub trivial hnl
+          obtain ⟨τ₀', hc', -, hstep', -⟩ :=
+            SubtypeTF.variants_fieldStep_m638 hD hw hsub (BC.Ty.VariantsFieldStep_m638.str hstep) hl₁ hk₁
+          obtain rfl := BC.Ty.VariantsFieldStep_m638.det hstep' hstep
+          have hw₀ : σ₀'.WellFormed D Δ := by
+            have hkl' : k < (υs.set k σ₀').length := by simpa using hkl
+            have := (Ty.WellFormed.variants_inv hw).2 _ _ hl₁ k hkl'
+            simpa using this
+          have hci := ih hrep₀ hw₀ hu hΓ hr
+            (.of_sub hD hc' hw₀ (Ty.SrcSeg_m521B.of_replace hrep₀ hu)) hnode
+          obtain ⟨τ₀'', -, -, hstep'', hreb'⟩ := SubtypeTF.variants_fieldStep_m638 hD hwf₀
+            ((hfull.mono hΓ).retarget_alpha hr) (BC.Ty.VariantsFieldStep_m638.str hstep) hl hk
+          obtain rfl := BC.Ty.VariantsFieldStep_m638.det hstep'' hstep
+          exact hreb' σ₀' hci
   | ite0 hother _ ih =>
       intro u σ' Γ' Α₁ hrep hw hu hΓ hr hvh hnode
       cases hrep with

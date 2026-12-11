@@ -56,6 +56,14 @@ theorem Value.eraseTypes_visibleChildAt_isSome (v : Value) (e : PathElem) :
       Values.eraseTypes_eq_map]
   | resLoan res => cases res with | false | true => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.visibleChildAt]
   | tuple => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.visibleChildAt, Values.eraseTypes_eq_map]
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          by_cases hn : n < V.length
+          · simp [Value.eraseTypes, Value.visibleChildAt, Values.eraseTypes_eq_map, hn]
+          · simp [Value.eraseTypes, Value.visibleChildAt, Values.eraseTypes_eq_map, hn]
+      | deref | loan | cycle | bot | var | ifThenElse =>
+          simp [Value.eraseTypes, Value.visibleChildAt, Values.eraseTypes_eq_map]
   | bot o => cases o with | none | some => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.visibleChildAt]
   | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
       cases o with
@@ -77,7 +85,10 @@ theorem Value.eraseTypes_forgetSourceAt_none (v : Value) (e : PathElem) :
           cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.forgetSourceAt]
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
     | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
-    | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp [Value.eraseTypes, Value.forgetSourceAt]
+    | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse | variants =>
+      cases e with
+      | deref | loan | cycle | bot | var | field | ifThenElse =>
+          simp [Value.eraseTypes, Value.forgetSourceAt]
 
 theorem Value.eraseTypes_hardInitLfts (v : Value) : v.eraseTypes.hardInitLfts = v.hardInitLfts := by
   cases v with
@@ -89,7 +100,8 @@ theorem Value.eraseTypes_hardInitLfts (v : Value) : v.eraseTypes.hardInitLfts = 
           simp [Value.eraseTypes, Value.hardInitLfts]
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
     | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
-    | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse => simp [Value.eraseTypes, Value.hardInitLfts]
+    | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse
+    | variants => simp [Value.eraseTypes, Value.hardInitLfts]
 
 /-- Values with the same erasure have related children. -/
 theorem Value.eraseTypes_childAt {v v' : Value} (h : v.eraseTypes = v'.eraseTypes)
@@ -215,7 +227,8 @@ theorem Value.strictView_hardInitLfts {v : Value} (hv : ¬ v.Stripped) :
           simp [Value.strictView, Value.hardInitLfts]
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
     | virtualMutLoan | fakeMutLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-    | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse => simp [Value.strictView, Value.hardInitLfts]
+    | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse | variants =>
+      simp [Value.strictView, Value.hardInitLfts]
 
 theorem Value.strictView_isContentContainer {v : Value} (hv : ¬ v.Stripped) :
     v.strictView.IsContentContainer ↔ v.IsContentContainer := by
@@ -230,7 +243,8 @@ theorem Value.strictView_isContentContainer {v : Value} (hv : ¬ v.Stripped) :
           simp [Value.strictView, Value.IsContentContainer]
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
     | virtualMutLoan | fakeMutLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-    | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse => simp [Value.strictView, Value.IsContentContainer]
+    | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse | variants =>
+      simp [Value.strictView, Value.IsContentContainer]
 
 theorem Value.strictView_forgetSourceAt {v : Value} (hv : ¬ v.Stripped) {e : PathElem}
     (h : v.strictView.forgetSourceAt e = none) : v.forgetSourceAt e = none := by
@@ -245,7 +259,10 @@ theorem Value.strictView_forgetSourceAt {v : Value} (hv : ¬ v.Stripped) {e : Pa
           cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp_all [Value.strictView, Value.forgetSourceAt]
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
     | virtualMutLoan | fakeMutLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-    | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp_all [Value.strictView, Value.forgetSourceAt]
+    | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse | variants =>
+      cases e with
+      | deref | loan | cycle | bot | var | field | ifThenElse =>
+          simp_all [Value.strictView, Value.forgetSourceAt]
 
 theorem Value.strictView_visibleChildAt {v d' : Value} (hv : ¬ v.Stripped) {e : PathElem}
     (h : v.strictView.visibleChildAt e = some d') : ∃ d, v.visibleChildAt e = some d := by
@@ -273,6 +290,17 @@ theorem Value.strictView_visibleChildAt {v d' : Value} (hv : ¬ v.Stripped) {e :
           simp_all [Value.strictView, Value.visibleChildAt, Values.strictView_eq_map]
           obtain ⟨a, ha, -⟩ := h
           exact ⟨a, ha⟩
+      | deref | loan | cycle | bot | var | ifThenElse =>
+          simp_all [Value.strictView, Value.visibleChildAt, Values.strictView_eq_map]
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          by_cases hn : n < V.length
+          · simp only [Value.strictView, Value.visibleChildAt, Values.strictView_eq_map, hn,
+              if_true, List.getElem?_map, Option.map_eq_some_iff] at h
+            obtain ⟨a, ha, -⟩ := h
+            exact ⟨a, by simp [Value.visibleChildAt, hn, ha]⟩
+          · simp [Value.strictView, Value.visibleChildAt, Values.strictView_eq_map, hn] at h
       | deref | loan | cycle | bot | var | ifThenElse =>
           simp_all [Value.strictView, Value.visibleChildAt, Values.strictView_eq_map]
   | bot o => cases o with | none | some => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp_all [Value.strictView, Value.visibleChildAt]

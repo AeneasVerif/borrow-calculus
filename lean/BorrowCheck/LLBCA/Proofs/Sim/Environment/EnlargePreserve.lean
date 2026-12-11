@@ -58,7 +58,7 @@ theorem Value.eq_fnPtr_of_eraseCyclicSets {v : Value} {f : String}
       | some w => simp [Value.eraseCyclicSets] at h
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-  | resLoan | activatedResLoan | cyclicResLoan | box | ifThenElse | adt =>
+  | resLoan | activatedResLoan | cyclicResLoan | box | ifThenElse | adt | variants =>
       simp [Value.eraseCyclicSets] at h
   | deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c ov =>
       cases ov with
@@ -205,6 +205,8 @@ theorem Value.anchorsHidden_eraseCyclicSets :
   | .ifThenElse _ _ v _ _ => by
       simp only [Value.eraseCyclicSets, Value.AnchorsHidden, Value.anchorsHidden_eraseCyclicSets v]
   | .adt _ _ _ _ _ vs _ _ _ => by
+      simp only [Value.eraseCyclicSets, Value.AnchorsHidden, Values.anchorsHidden_eraseCyclicSets vs]
+  | .variants _ _ _ vs _ => by
       simp only [Value.eraseCyclicSets, Value.AnchorsHidden, Values.anchorsHidden_eraseCyclicSets vs]
   | .bot (some v) _ => by simp only [Value.eraseCyclicSets, Value.AnchorsHidden]
   | .cyclicMutLoan .. | .cyclicResBorrow .. | .bot none _ | .lit .. | .mutLoan .. | .shrBorrow ..
@@ -367,6 +369,12 @@ private theorem Forgettable.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : TyVarC
       obtain ⟨hlen, hget⟩ := Values.eraseCyclicSets_eq_getElem hus
       exact .adt rfl hd hcons hlenτ hn (by omega) hfold hΓh
         (fun k hk => ih k (by omega) _ (hget k hk (by omega)))
+  | variants hv _ hbc ih =>
+      intro v' he
+      subst hv
+      obtain ⟨us, rfl, hus⟩ := Value.eq_variants_of_eraseCyclicSets he
+      obtain ⟨hlen, hget⟩ := Values.eraseCyclicSets_eq_getElem hus
+      exact .variants rfl (fun k hk => ih k (by omega) _ (hget k hk (by omega))) hbc
 
 /-- `Γ, Α ⊢_inside v ≤ ⊥` only depends on `v` up to the stored cyclic sets. -/
 theorem Forgettable.of_eraseCyclicSets {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -622,6 +630,34 @@ private theorem SharedSubtypeVT.of_eraseCyclicSets_aux {D : BC.DeclCtx} {Δ : Ty
         (fun k hk => by
           have := ih k (by omega) _ (hget k hk (by omega))
           simpa using this)
+  | variants hv hτ hd hlenτ hcompat hV' hlk hlen _ hσ hlenm hcm ih =>
+      intro v' he
+      subst hv
+      obtain ⟨us, rfl, hus⟩ := Value.eq_variants_of_eraseCyclicSets he
+      obtain ⟨hlen', hget⟩ := Values.eraseCyclicSets_eq_getElem hus
+      exact .variants rfl hτ hd hlenτ hcompat hV' hlk (by omega)
+        (fun k hk => ih k (by omega) _ (hget k hk (by omega))) hσ hlenm hcm
+  | consVariants hv hτ hd hlenτ hcompat hV' hlk hlen _ hσ hlenm hcm ih =>
+      intro v' he
+      subst hv
+      obtain ⟨us, rfl, hus⟩ := Value.eq_adt_of_eraseCyclicSets he
+      obtain ⟨hlen', hget⟩ := Values.eraseCyclicSets_eq_getElem hus
+      exact .consVariants rfl hτ hd hlenτ hcompat hV' hlk (by omega)
+        (fun k hk => ih k (by omega) _ (hget k hk (by omega))) hσ hlenm hcm
+  | variantsAdt hv hτ hd hlenα hlenτ hcompat hn hex hσ hlen _ ih =>
+      intro v' he
+      subst hv
+      obtain ⟨us, rfl, hus⟩ := Value.eq_variants_of_eraseCyclicSets he
+      obtain ⟨hlen', hget⟩ := Values.eraseCyclicSets_eq_getElem hus
+      exact .variantsAdt rfl hτ hd hlenα hlenτ hcompat hn hex hσ (by omega)
+        (fun k hk => ih k (by omega) _ (hget k hk (by omega)))
+  | variantsCons hv hτ hlenτ hcompat hlen _ ih =>
+      intro v' he
+      subst hv
+      obtain ⟨us, rfl, hus⟩ := Value.eq_variants_of_eraseCyclicSets he
+      obtain ⟨hlen', hget⟩ := Values.eraseCyclicSets_eq_getElem hus
+      exact .variantsCons rfl hτ hlenτ hcompat (by omega)
+        (fun k hk => ih k (by omega) _ (hget k hk (by omega)))
 
 /-- Shared subtyping of an LLBCα value only depends on it up to the stored cyclic
     sets. -/
@@ -904,6 +940,27 @@ private theorem Value.WellFormed.enlarge_aux {D : BC.DeclCtx} {Δ : TyVarCtx} {�
             (hh.child (e := .field i) (by simp [Value.childAt, List.getElem?_eq_getElem hi'])
               (by simp [Value.childAt, List.getElem?_eq_getElem hi]) (fun P => ?_))
           simp only [Value.alphaAt, List.getElem?_eq_getElem hi']
+    | variants T k τs vs V =>
+        simp only [Value.eraseCyclicSets] at he
+        obtain ⟨us, rfl, hus⟩ := Value.eq_variants_of_eraseCyclicSets he
+        obtain ⟨hlen, hget⟩ := Values.eraseCyclicSets_eq_getElem hus
+        obtain ⟨hVk, ⟨T_d, hd, hk, hbc, hfields⟩, hwfs⟩ := hwf
+        refine ⟨hVk, ⟨T_d, hd, hk, hbc, fun τf hτf => ?_⟩, ?_⟩
+        case refine_1 =>
+          obtain ⟨hl, hcompat⟩ := hfields τf hτf
+          refine ⟨by omega, fun i hi hi' => ?_⟩
+          exact (hcompat i (by omega) hi').of_eraseCyclicSets (hget i hi (by omega))
+        case refine_2 =>
+          refine Values.WellFormed.of_getElem (fun i hi => ?_)
+          have hi' : i < vs.length := by omega
+          have hcs : sizeOf vs[i] < n := by
+            have := List.sizeOf_lt_of_mem (List.getElem_mem hi')
+            simp only [Value.variants.sizeOf_spec] at hsize
+            omega
+          refine ih hcs (Values.WellFormed.get hwfs i hi') (hget i hi hi')
+            (hh.child (e := .field i) (by simp [Value.childAt, List.getElem?_eq_getElem hi'])
+              (by simp [Value.childAt, List.getElem?_eq_getElem hi]) (fun P => ?_))
+          simp only [Value.alphaAt, List.getElem?_eq_getElem hi']
     | bot oc τ =>
         cases oc with
         | none =>
@@ -1069,13 +1126,15 @@ theorem Value.alphaAt_coversExtend {Γ : LftCtx} {X : List Lifetime}
   case case19 hv => intro Α' h; simpa only [Value.alphaAt, hv] using h
   case case20 hv ih => intro Α' h; simpa only [Value.alphaAt, hv] using ih Α' h
   case case21 hv => intro Α' h; simpa only [Value.alphaAt, hv] using h
-  case case22 =>
-    rename_i P Α v h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁ h₁₂ h₁₃ h₁₄ h₁₅ h₁₆ h₁₇ h₁₈ h₁₉
+  case case22 hv ih => intro Α' h; simpa only [Value.alphaAt, hv] using ih Α' h
+  case case23 hv => intro Α' h; simpa only [Value.alphaAt, hv] using h
+  case case24 =>
+    rename_i P Α v h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁ h₁₂ h₁₃ h₁₄ h₁₅ h₁₆ h₁₇ h₁₈ h₁₉ h₂₀
     intro Α' h
-    rw [Value.alphaAt.eq_20 Γ Α v P h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁ h₁₂ h₁₃ h₁₄ h₁₅ h₁₆ h₁₇
-        h₁₈ h₁₉,
-      Value.alphaAt.eq_20 _ Α' v P h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁ h₁₂ h₁₃ h₁₄ h₁₅ h₁₆ h₁₇
-        h₁₈ h₁₉]
+    rw [Value.alphaAt.eq_21 Γ Α v P h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁ h₁₂ h₁₃ h₁₄ h₁₅ h₁₆ h₁₇
+        h₁₈ h₁₉ h₂₀,
+      Value.alphaAt.eq_21 _ Α' v P h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁ h₁₂ h₁₃ h₁₄ h₁₅ h₁₆ h₁₇
+        h₁₈ h₁₉ h₂₀]
     exact h
 
 theorem Env.alphaAt_coversExtend {Γ : LftCtx} {X : List Lifetime}
@@ -1406,6 +1465,9 @@ theorem Value.eraseCyclicSets_eraseHidden :
   | .adt _ _ _ _ _ vs _ _ _ => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets,
         Values.eraseCyclicSets_eraseHidden vs]
+  | .variants _ _ _ vs _ => by
+      simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets,
+        Values.eraseCyclicSets_eraseHidden vs]
   | .bot (some v) _ | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v) => by
       simp only [Value.eraseHiddenLoanLifetimes, Value.eraseCyclicSets,
         Value.eraseCyclicSets_eraseHidden v]
@@ -1512,6 +1574,8 @@ theorem Value.initLfts_eraseCyclicSets :
       cases cons with
       | false | true =>
         simp only [Value.eraseCyclicSets, Value.initLfts, Values.initLfts_eraseCyclicSets vs]
+  | .variants _ _ _ vs _ => by
+      simp only [Value.eraseCyclicSets, Value.initLfts, Values.initLfts_eraseCyclicSets vs]
 
 theorem Values.initLfts_eraseCyclicSets :
     ∀ vs : List Value, Values.initLfts (Values.eraseCyclicSets vs) = Values.initLfts vs
@@ -2018,7 +2082,7 @@ theorem Value.revealableChildAt_eraseCyclicSets (v : Value) (e : PathElem) :
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
     | resBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt
-    | fnPtr | ifThenElse =>
+    | fnPtr | ifThenElse | variants =>
       simp only [Value.revealableChildAt]
       exact Value.upToFoldedChildAt_eraseCyclicSets _ e
 
@@ -2130,7 +2194,7 @@ theorem Value.hardInitLfts_eraseCyclicSets (v : Value) :
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
+    | cyclicResLoan | box | adt | fnPtr | ifThenElse | variants =>
       simp [Value.eraseCyclicSets, Value.hardInitLfts]
 
 theorem Value.isContentContainer_eraseCyclicSets (v : Value) :
@@ -2142,7 +2206,7 @@ theorem Value.isContentContainer_eraseCyclicSets (v : Value) :
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | box | fnPtr | ifThenElse =>
+    | cyclicResLoan | box | fnPtr | ifThenElse | variants =>
       simp [Value.eraseCyclicSets, Value.IsContentContainer]
 
 theorem Value.forgetSourceAt_eraseCyclicSets_none (v : Value) (e : PathElem) :
@@ -2169,7 +2233,7 @@ theorem Value.forgetSourceAt_eraseCyclicSets_none (v : Value) (e : PathElem) :
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
-    | adt | fnPtr | ifThenElse =>
+    | adt | fnPtr | ifThenElse | variants =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
           simp [Value.eraseCyclicSets, Value.forgetSourceAt]
@@ -2275,7 +2339,7 @@ theorem Value.pinBlocks_eraseCyclicSets {H : Lifetime → Prop} (v : Value) :
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan
-    | box | adt | fnPtr | ifThenElse =>
+    | box | adt | fnPtr | ifThenElse | variants =>
       simp [Value.eraseCyclicSets, Value.PinBlocks, Value.ownHidden, Value.foldInfo]
 
 /-- Pinnable paths transport back along `Env.CyclicSetsEq`. -/
@@ -2307,7 +2371,7 @@ theorem Env.HiddenPinned2.of_cyclicSetsEq {Γ : BC.LftCtx} {Ω Ω' : Env}
   | lit | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
+    | cyclicResLoan | box | adt | fnPtr | ifThenElse | variants =>
         simp only [Value.eraseCyclicSets, Value.eraseCyclicSets_deadMutBorrow,
           Value.eraseCyclicSets_deadShrBorrow, reduceCtorEq] at he
   | mutBorrow =>

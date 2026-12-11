@@ -33,7 +33,8 @@ def Value.WalkHeadEqTuD (n x : Value) : Prop :=
   (¬ n.IsLiveRes → ¬ x.IsLiveRes) ∧
   (∀ ℓ α₀ α τp w vis β₀ β τf τs, n = .resLoan true ℓ α₀ α τp w vis β₀ β τf τs →
     ∃ ℓ' α₀' α' τp' vis' β₀' β' τf' τs', x = .resLoan true ℓ' α₀' α' τp' w vis' β₀' β' τf' τs') ∧
-  (x.HoldsLiveRes → n.HoldsLiveRes)
+  (x.HoldsLiveRes → n.HoldsLiveRes) ∧
+  (∀ T k τs vs V, n = .variants T k τs vs V → ∃ τs' V', x = .variants T k τs' vs V')
 
 /-- Proof-only: `x` keeps what a typing anchor reads at `n`: a folded value's header lifetime
     arguments, type arguments and hidden list; an activated reserved borrow's or loan's future
@@ -75,25 +76,29 @@ theorem Value.StructAtD.mutBorrowTy_tuD {lt : Bool} {v : Value} {β β' : Option
   | resBorrow => cases hτ
   | tuple => cases hτ
   | cons => cases hτ
+  | variants => cases hτ
+  | vField _ _ hty _ =>
+      subst hτ
+      cases hty
   | adt => cases hτ
 
 /-- **The structural walk passes a same-shape node.** -/
 theorem Value.StructAtD.of_headEq_tuD {lt : Bool} {n x : Value} {τ u : BC.Ty}
     {P : PathElems} (h : Value.StructAtD D lt n τ P u) (hH : Value.WalkHeadEqTuD n x) :
     Value.StructAtD D lt x τ P u := by
-  obtain ⟨hc, hs, hite, hbox, hmb, htup, hadt, hlr, hrl, hhl⟩ := hH
+  obtain ⟨hc, hs, hite, hbox, hmb, htup, hadt, hlr, hrl, hhl, hvar⟩ := hH
   induction h with
   | nil => exact .nil
   | tyIte hlt _ _ ih₀ ih₁ =>
-      exact .tyIte hlt (ih₀ hc hs hite hbox hmb htup hadt hlr hrl hhl)
-        (ih₁ hc hs hite hbox hmb htup hadt hlr hrl hhl)
+      exact .tyIte hlt (ih₀ hc hs hite hbox hmb htup hadt hlr hrl hhl hvar)
+        (ih₁ hc hs hite hbox hmb htup hadt hlr hrl hhl hvar)
   | botBelow hlt => exact .botBelow hlt
-  | tyMutLoan hlt _ ih => exact .tyMutLoan hlt (ih hc hs hite hbox hmb htup hadt hlr hrl hhl)
-  | tyShrLoan hlt _ ih => exact .tyShrLoan hlt (ih hc hs hite hbox hmb htup hadt hlr hrl hhl)
-  | tyMutLoanE _ ih => exact .tyMutLoanE (ih hc hs hite hbox hmb htup hadt hlr hrl hhl)
-  | tyShrLoanE _ ih => exact .tyShrLoanE (ih hc hs hite hbox hmb htup hadt hlr hrl hhl)
+  | tyMutLoan hlt _ ih => exact .tyMutLoan hlt (ih hc hs hite hbox hmb htup hadt hlr hrl hhl hvar)
+  | tyShrLoan hlt _ ih => exact .tyShrLoan hlt (ih hc hs hite hbox hmb htup hadt hlr hrl hhl hvar)
+  | tyMutLoanE _ ih => exact .tyMutLoanE (ih hc hs hite hbox hmb htup hadt hlr hrl hhl hvar)
+  | tyShrLoanE _ ih => exact .tyShrLoanE (ih hc hs hite hbox hmb htup hadt hlr hrl hhl hvar)
   | tyResLoan hlt hres _ ih =>
-      exact .tyResLoan hlt (fun h => hres (hhl h)) (ih hc hs hite hbox hmb htup hadt hlr hrl hhl)
+      exact .tyResLoan hlt (fun h => hres (hhl h)) (ih hc hs hite hbox hmb htup hadt hlr hrl hhl hvar)
   | resLoanCur hlt h' =>
       obtain ⟨ℓ', α₀', α', τp', vis', β₀', β', τf', τs', rfl⟩ := hrl _ _ _ _ _ _ _ _ _ _ rfl
       exact .resLoanCur hlt h'
@@ -120,6 +125,12 @@ theorem Value.StructAtD.of_headEq_tuD {lt : Bool} {n x : Value} {τ u : BC.Ty}
   | cons hw hυ h' =>
       obtain ⟨h₁, τs₁, ζ₁, φ₁, rfl⟩ := hadt _ _ _ _ _ _ _ _ _ rfl
       exact .cons hw hυ h'
+  | variants hltV hnV hw hυ h' =>
+      obtain ⟨h₁, τs₁, ζ₁, φ₁, rfl⟩ := hadt _ _ _ _ _ _ _ _ _ rfl
+      exact .variants hltV hnV hw hυ h'
+  | vField hltV hw hυ h' =>
+      obtain ⟨τs₁, V₁, rfl⟩ := hvar _ _ _ _ _ rfl
+      exact .vField hltV hw hυ h'
   | adt hT hw hτ h' =>
       obtain ⟨h₁, τs₁, ζ₁, φ₁, rfl⟩ := hadt _ _ _ _ _ _ _ _ _ rfl
       exact .adt hT hw hτ h'
@@ -200,7 +211,7 @@ theorem Value.StructAtD.write_same_tuD {lt : Bool} {v : Value} {τ : BC.Ty} {P :
       | cons e₀ W₀ =>
           exact .tyResLoan hlt
             ((Write.headKept_tuD (lt := lt) hw fun hx m hm =>
-              Read.det hr hm ▸ hH.2.2.2.2.2.2.2.2.2 hx) hlt hres) (ih hw hr)
+              Read.det hr hm ▸ hH.2.2.2.2.2.2.2.2.2.1 hx) hlt hres) (ih hw hr)
   | @resLoanCur ℓ α₀ α τp w vis β₀ β τf τs α' τ_p τ_c β' τ_f u P hlt h' ih =>
       cases W with
       | nil =>
@@ -396,6 +407,58 @@ theorem Value.StructAtD.write_same_tuD {lt : Bool} {v : Value} {τ : BC.Ty} {P :
                 | cons e₁ W₁ => exact ih hw' hr'
               · exact .cons (by rw [List.getElem?_set_ne hji]; exact hwk) hυ h'
           | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+  | @variants T k cn hd τs' vs ηs ζ φ τs Vv υs i w υ u P hltV hnV hwk hυ h' ih =>
+      cases W with
+      | nil =>
+          obtain rfl := Write.nil_eq_tuD hw
+          obtain rfl := Read.det hr (.base rfl rfl)
+          exact (Value.StructAtD.variants hltV hnV hwk hυ h').of_headEq_tuD hH
+      | cons e₀ W₀ =>
+          obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw
+          cases e₀ with
+          | field j =>
+              simp only [Value.childAt] at hc
+              by_cases hji : j = i
+              · subst hji
+                rw [hwk] at hc
+                cases hc
+                have hr' := Read.after_child hr
+                  (show (Value.adt T k cn hd τs' vs ηs ζ φ).childAt (.field j) = some w from hwk)
+                refine .variants hltV hnV (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ ?_
+                cases W₀ with
+                | nil =>
+                    obtain rfl := Write.nil_eq_tuD hw'
+                    obtain rfl := Read.det hr' (.base rfl rfl)
+                    exact h'.of_headEq_tuD hH
+                | cons e₁ W₁ => exact ih hw' hr'
+              · exact .variants hltV hnV (by rw [List.getElem?_set_ne hji]; exact hwk) hυ h'
+          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+  | @vField T k τsF vs VF τF i w υ u P hltV hwk hυ h' ih =>
+      cases W with
+      | nil =>
+          obtain rfl := Write.nil_eq_tuD hw
+          obtain rfl := Read.det hr (.base rfl rfl)
+          exact (Value.StructAtD.vField hltV hwk hυ h').of_headEq_tuD hH
+      | cons e₀ W₀ =>
+          obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw
+          cases e₀ with
+          | field j =>
+              simp only [Value.childAt] at hc
+              by_cases hji : j = i
+              · subst hji
+                rw [hwk] at hc
+                cases hc
+                have hr' := Read.after_child hr
+                  (show (Value.variants T k τsF vs VF).childAt (.field j) = some w from hwk)
+                refine .vField hltV (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ ?_
+                cases W₀ with
+                | nil =>
+                    obtain rfl := Write.nil_eq_tuD hw'
+                    obtain rfl := Read.det hr' (.base rfl rfl)
+                    exact h'.of_headEq_tuD hH
+                | cons e₁ W₁ => exact ih hw' hr'
+              · exact .vField hltV (by rw [List.getElem?_set_ne hji]; exact hwk) hυ h'
+          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
   | @adt T k cn hd τs' vs ηs ζ φ T_d αsT τsT i w τ u P hT hwk hτ h' ih =>
       cases W with
       | nil =>
@@ -513,11 +576,11 @@ theorem Value.TypeAnchor.write_same_tuD {root root' x n v : Value} {W Q : PathEl
         | nil => exact absurd rfl hZ
         | cons e₁ Z => exact (Write.foldedSpineAlong_single hwZ .loan).mpr hcs
     · rcases hc₂ with ⟨-, rfl, rfl⟩ | rfl | ⟨Z, hWZ, -, hwZ⟩
-      · exact fun h => hres (hH.2.2.2.2.2.2.2.2.2 h)
+      · exact fun h => hres (hH.2.2.2.2.2.2.2.2.2.1 h)
       · exact hres
       · refine fun h => hres (Write.holdsLiveRes_back hwZ (fun hx m hm => ?_) h)
         obtain rfl := Read.det (hWZ ▸ hr) (hrc.append hm)
-        exact hH.2.2.2.2.2.2.2.2.2 hx
+        exact hH.2.2.2.2.2.2.2.2.2.1 hx
 
 /-- **Deep below ⊥ is kept by a same-shape rewrite.** -/
 theorem Value.BelowBotD.write_same_tuD {root root' x n : Value} {W S : PathElems}
@@ -731,6 +794,12 @@ theorem Value.StructAtD.nil_of_noSpine_tuD {x : Value}
   | cons hw =>
       subst hv
       exact absurd ⟨_, hw, trivial⟩ (hxS (.field _) [])
+  | variants hltV hnV hw =>
+      subst hv
+      exact absurd ⟨_, hw, trivial⟩ (hxS (.field _) [])
+  | vField hltV hw =>
+      subst hv
+      exact absurd ⟨_, hw, trivial⟩ (hxS (.field _) [])
   | adt _ hw =>
       subst hv
       exact absurd ⟨_, hw, trivial⟩ (hxS (.field _) [])
@@ -777,11 +846,14 @@ theorem Value.WalkHeadEqTuD.of_not_tuD {n x : Value} (hc : ∀ e, x.childAt e = 
     (h₁ : ∀ s b w a t, n ≠ .ifThenElse s b w a t) (h₂ : ∀ w, n ≠ .box w)
     (h₃ : ∀ ℓ α₀ α τ0 τ w, n ≠ .mutBorrow ℓ α₀ α τ0 τ w) (h₄ : ∀ ws, n ≠ .tuple ws)
     (h₅ : ∀ T k c h τs vs ηs ζ φ, n ≠ .adt T k c h τs vs ηs ζ φ) (h₆ : ¬ n.IsLiveRes)
-    (h₇ : ¬ x.IsLiveRes) (h₈ : x.HoldsLiveRes → n.HoldsLiveRes) : Value.WalkHeadEqTuD n x :=
+    (h₇ : ¬ x.IsLiveRes) (h₈ : x.HoldsLiveRes → n.HoldsLiveRes)
+    (h₉ : ∀ T k τs vs V, n ≠ .variants T k τs vs V := by intro _ _ _ _ _ h; cases h) :
+    Value.WalkHeadEqTuD n x :=
   ⟨hc, hs, fun _ _ _ _ _ he => absurd he (h₁ _ _ _ _ _), fun _ he => absurd he (h₂ _),
     fun _ _ _ _ _ _ he => absurd he (h₃ _ _ _ _ _ _), fun _ he => absurd he (h₄ _),
     fun _ _ _ _ _ _ _ _ _ he => absurd he (h₅ _ _ _ _ _ _ _ _ _), fun _ => h₇,
-    fun _ _ _ _ _ _ _ _ _ _ he => absurd (he ▸ trivial) h₆, h₈⟩
+    fun _ _ _ _ _ _ _ _ _ _ he => absurd (he ▸ trivial) h₆, h₈,
+    fun _ _ _ _ _ he => absurd he (h₉ _ _ _ _ _)⟩
 
 /-- **P3D across a same-shape rewrite at an environment path** (both ways same-shape): the
     environment form of `Env.P3D.update_same_tuD`. -/
@@ -816,7 +888,7 @@ def Value.InertTuD (y : Value) : Prop :=
   (∀ T k c h τs vs ηs ζ φ, y ≠ .adt T k c h τs vs ηs ζ φ) ∧
   (∀ α τ_p β τ_f c, y ≠ .activatedResBorrow α τ_p β τ_f c) ∧
   (∀ α τ_p τ_c β τ_f c, y ≠ .activatedResLoan α τ_p τ_c β τ_f c) ∧ (∀ α, ¬ y.LoanAt [] α) ∧
-  ¬ y.IsLiveRes
+  ¬ y.IsLiveRes ∧ ∀ T k τs vs V, y ≠ .variants T k τs vs V
 
 /-- Shared loans are inert. -/
 theorem Value.inert_shrLoan_tuD {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value} :
@@ -825,7 +897,7 @@ theorem Value.inert_shrLoan_tuD {vis : Bool} {ℓ : LoanId} {α : Option Lifetim
     (fun _ h => by cases h), (fun _ _ _ _ _ _ _ _ _ h => by cases h),
     (fun _ _ _ _ _ h => by cases h), (fun _ _ _ _ _ _ h => by cases h),
     Value.not_loanAt_tuD (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h),
-    fun h => h⟩
+    fun h => h, fun _ _ _ _ _ h => by cases h⟩
 
 /-- Fake mutable loans are inert. -/
 theorem Value.inert_fakeMutLoan_tuD {α : Option Lifetime} {v : Value} :
@@ -834,7 +906,7 @@ theorem Value.inert_fakeMutLoan_tuD {α : Option Lifetime} {v : Value} :
     (fun _ h => by cases h), (fun _ _ _ _ _ _ _ _ _ h => by cases h),
     (fun _ _ _ _ _ h => by cases h), (fun _ _ _ _ _ _ h => by cases h),
     Value.not_loanAt_tuD (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h),
-    fun h => h⟩
+    fun h => h, fun _ _ _ _ _ h => by cases h⟩
 
 /-- Reserved loans that are not live reservations are inert. -/
 theorem Value.inert_resLoan_tuD {vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
@@ -844,7 +916,7 @@ theorem Value.inert_resLoan_tuD {vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifet
     (fun _ h => by cases h), (fun _ _ _ _ _ _ _ _ _ h => by cases h),
     (fun _ _ _ _ _ h => by cases h), (fun _ _ _ _ _ _ h => by cases h),
     Value.not_loanAt_tuD (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h),
-    fun h => h⟩
+    fun h => h, fun _ _ _ _ _ h => by cases h⟩
 
 /-- Cyclic reserved loans are inert. -/
 theorem Value.inert_cyclicResLoan_tuD {vis : Bool} {ℓ : LoanId} {Α_c : BC.LftSet} {β₀ β : Lifetime}
@@ -854,7 +926,7 @@ theorem Value.inert_cyclicResLoan_tuD {vis : Bool} {ℓ : LoanId} {Α_c : BC.Lft
     (fun _ h => by cases h), (fun _ _ _ _ _ _ _ _ _ h => by cases h),
     (fun _ _ _ _ _ h => by cases h), (fun _ _ _ _ _ _ h => by cases h),
     Value.not_loanAt_tuD (fun _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ h => by cases h),
-    fun h => h⟩
+    fun h => h, fun _ _ _ _ _ h => by cases h⟩
 
 /-- **P3D across a same-shape rewrite of an inert node.** -/
 theorem Env.P3D.envWrite_inert_tuD {L Φ : Nat → Finset Lifetime} {Ω Ω' : Env} {π : Path}
@@ -865,13 +937,14 @@ theorem Env.P3D.envWrite_inert_tuD {L Φ : Nat → Finset Lifetime} {Ω Ω' : En
     (hhold : x.HoldsLiveRes ↔ n.HoldsLiveRes := by exact Iff.rfl)
     (hS : ∀ α₀, x.SoftNode α₀ → n.SoftNode α₀ := by intro _ h; simp [Value.SoftNode] at h) :
     Env.P3D D L Φ Ω' := by
-  obtain ⟨n₁, n₂, n₃, n₄, n₅, n₆, n₇, -, n₉⟩ := hn
-  obtain ⟨x₁, x₂, x₃, x₄, x₅, x₆, x₇, x₈, x₉⟩ := hx
+  obtain ⟨n₁, n₂, n₃, n₄, n₅, n₆, n₇, -, n₉, n₁₀⟩ := hn
+  obtain ⟨x₁, x₂, x₃, x₄, x₅, x₆, x₇, x₈, x₉, x₁₀⟩ := hx
   exact h.envWrite_same_tuD hr hw
-    (Value.WalkHeadEqTuD.of_not_tuD hc (fun e he => (hs e).mp he) n₁ n₂ n₃ n₄ n₅ n₉ x₉ hhold.mp)
+    (Value.WalkHeadEqTuD.of_not_tuD hc (fun e he => (hs e).mp he) n₁ n₂ n₃ n₄ n₅ n₉ x₉ hhold.mp
+      n₁₀)
     (Value.AnchorHeadEqTuD.of_not_tuD (fun T k αs θ₀ => n₅ T k false (some (αs, θ₀))) n₆ n₇)
     (Value.WalkHeadEqTuD.of_not_tuD (fun e => (hc e).symm) (fun e he => (hs e).mpr he)
-      x₁ x₂ x₃ x₄ x₅ x₉ n₉ hhold.mpr)
+      x₁ x₂ x₃ x₄ x₅ x₉ n₉ hhold.mpr x₁₀)
     (Value.AnchorHeadEqTuD.of_not_tuD (fun T k αs θ₀ => x₅ T k false (some (αs, θ₀))) x₆ x₇)
     (fun _ _ _ _ _ _ _ he => absurd he (x₃ _ _ _ _ _ _))
     (fun α hl => absurd hl (Value.not_hardLoanAt_tuD x₈ x₉ α)) hC hS
@@ -909,7 +982,7 @@ theorem Value.walkHeadEq_mutBorrow_tuD {ℓ ℓ' : LoanId} {α₀ α₀' : Lifet
     (fun _ _ _ _ _ he => by cases he), (fun _ he => by cases he),
     (fun _ _ _ _ _ _ he => by cases he; exact ⟨_, _, _, _, _, rfl⟩), (fun _ he => by cases he),
     (fun _ _ _ _ _ _ _ _ _ he => by cases he), (fun _ h => h),
-    (fun _ _ _ _ _ _ _ _ _ _ he => by cases he), fun h => h⟩
+    (fun _ _ _ _ _ _ _ _ _ _ he => by cases he), fun h => h, fun _ _ _ _ _ he => by cases he⟩
 
 /-- Mutable borrows are no anchor nodes. -/
 theorem Value.anchorHeadEq_mutBorrow_tuD {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
@@ -974,7 +1047,8 @@ theorem Value.headEq_resLoan_tuD {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : 
     fun h => by
       cases res with
       | true => trivial
-      | false => exact h⟩,
+      | false => exact h,
+    fun _ _ _ _ _ he => by cases he⟩,
     Value.AnchorHeadEqTuD.of_not_tuD (fun _ _ _ _ _ _ _ _ _ he => by cases he)
       (fun _ _ _ _ _ he => by cases he) (fun _ _ _ _ _ _ he => by cases he), ?_, ?_⟩
   · cases res with

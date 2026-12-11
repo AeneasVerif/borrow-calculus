@@ -57,6 +57,9 @@ theorem Ty.LoanAtFP.gpath_m348A {D : DeclCtx} {ok : Option Lifetime → Prop} :
   | ite1 _ ih =>
       obtain ⟨P', h'⟩ := ih
       exact ⟨_, .ite1 h'⟩
+  | variants hl hk _ ih =>
+      obtain ⟨P', h'⟩ := ih
+      exact ⟨_, .variants hl hk h'⟩
 
 /-- **The replacing node is read at the path of the replacement** (round m348A). -/
 theorem Ty.LoanReplaceFP.loanAt_m348A : ∀ {σ : Ty} {P : PathElems} {u w σ' : Ty},
@@ -74,6 +77,9 @@ theorem Ty.LoanReplaceFP.loanAt_m348A : ∀ {σ : Ty} {P : PathElems} {u w σ' :
   | shrLoan _ ih => exact .shrLoan ih
   | ite0 _ ih => exact .ite0 ih
   | ite1 _ ih => exact .ite1 ih
+  | variants hl hg _ ih =>
+      exact .variants (Variants.lookup_set_self (Variants.lt_length_of_lookup hl))
+        (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hg).1) ih
 
 /-- Compatibility of two mutable-borrow types with closed regions, component-wise. -/
 theorem Compat.mutBorrowV_m348A {D : DeclCtx} {α β : Option LftVar} {τ₁ τ'₁ τ₂ τ'₂ : Ty}
@@ -186,6 +192,68 @@ theorem Ty.LoanReplaceFP.wf_m348A {D : DeclCtx} {Δ : TyVarCtx} :
       have hX : Compat D (.ifThenElse s τ₀ τ₁') τ₁ := .ifThenElse rfl h01 h2.symm
       exact ⟨Ty.WellFormed.ifThenElse_iff.mpr ⟨h01.trans h2, hw0, h1⟩,
         .ifThenElse rfl (h01.trans hX.symm) hX.symm⟩
+  | @variants T τs V n υs k υ υ' u w P hl hg _ ih =>
+      intro hσ hw hc
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hg
+      obtain ⟨hargs, hwfs⟩ := Ty.WellFormed.variants_inv hσ
+      obtain ⟨h1, h2⟩ := ih (hwfs n υs hl k hk) hw hc
+      obtain ⟨-, ⟨T_d, hd, hlenτ, hlenV, hlens, hcomp⟩, -⟩ :=
+        Ty.WellFormedL.variants_iff.mp hσ.toL
+      have hτs : ∀ j (hj : j < τs.length), Ty.WellFormed D Δ τs[j] :=
+        fun j hj => hargs _ (List.getElem_mem hj)
+      have hnV : n < V.length := Variants.lt_length_of_lookup hl
+      have hlen' : (υs.set k υ').length = υs.length := List.length_set ..
+      have hlk : ∀ m μs, Variants.lookup (V.set n (some (υs.set k υ'))) m = some μs →
+          Variants.lookup V m = some μs ∨ (m = n ∧ μs = υs.set k υ') := by
+        intro m μs hm
+        by_cases hmn : m = n
+        · subst hmn
+          rw [Variants.lookup_set_self hnV] at hm
+          exact .inr ⟨rfl, (Option.some.inj hm).symm⟩
+        · rw [Variants.lookup_set_ne hmn] at hm
+          exact .inl hm
+      have hlens' : ∀ m μs, Variants.lookup (V.set n (some (υs.set k υ'))) m = some μs →
+          (T_d.ctor m).fields.length = μs.length := by
+        intro m μs hm
+        rcases hlk m μs hm with hm | ⟨rfl, rfl⟩
+        · exact hlens m μs hm
+        · rw [hlen']
+          exact hlens _ _ hl
+      have hcomp' : ∀ m μs, Variants.lookup (V.set n (some (υs.set k υ'))) m = some μs →
+          ∀ j (hj : j < μs.length) (hj' : j < (T_d.ctor m).fields.length),
+            Compat D (Ty.subst (T_d.substParams T_d.emptyLftArgs τs) (T_d.ctor m).fields[j])
+              μs[j] := by
+        intro m μs hm j hj hj'
+        rcases hlk m μs hm with hm | ⟨rfl, rfl⟩
+        · exact hcomp m μs hm j hj hj'
+        · by_cases hkj : k = j
+          · subst hkj
+            simpa using (hcomp _ _ hl k hk hj').trans h2
+          · rw [List.getElem_set_ne hkj]
+            exact hcomp _ _ hl j (by simpa using hj) hj'
+      have hwfs' : ∀ m μs, Variants.lookup (V.set n (some (υs.set k υ'))) m = some μs →
+          ∀ j (hj : j < μs.length), Ty.WellFormed D Δ μs[j] := by
+        intro m μs hm j hj
+        rcases hlk m μs hm with hm | ⟨rfl, rfl⟩
+        · exact hwfs m μs hm j hj
+        · by_cases hkj : k = j
+          · subst hkj
+            simpa using h1
+          · rw [List.getElem_set_ne hkj]
+            exact hwfs _ _ hl j (by simpa using hj)
+      have hlenα : T_d.emptyLftArgs.length = T_d.lifetimes.length := by
+        simp [TypeDecl.emptyLftArgs]
+      refine ⟨.variants rfl hτs hd hlenτ (by rw [List.length_set]; exact hlenV) rfl hlens'
+        hcomp' hwfs', ?_⟩
+      apply Compat.trans (τ'' := .adt T (T_d.emptyLftArgs.map LftVar.ofOpt) τs)
+      · exact .variantsAdt rfl rfl hd hlenα rfl hlenτ.symm (fun _ _ => .refl) hlenV.symm rfl
+          (fun m μs hm => (hlens m μs hm).symm)
+          (fun m μs hm j hj hj' => (hcomp m μs hm j hj hj').symm)
+      · apply Compat.symm
+        exact .variantsAdt rfl rfl hd hlenα rfl hlenτ.symm (fun _ _ => .refl)
+          (by rw [List.length_set]; exact hlenV.symm) rfl
+          (fun m μs hm => (hlens' m μs hm).symm)
+          (fun m μs hm j hj hj' => (hcomp' m μs hm j hj hj').symm)
 
 end BorrowCheck.BC
 

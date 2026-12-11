@@ -116,6 +116,21 @@ def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
               CompatType D vs[k] τf[k]) ∧
       Values.WeakWellFormed D Δ vs ∧
       ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ
+  /- A set of variants: the actual constructor is not among the other variants,
+     the set of the other variants completed with the actual constructor at its
+     declared field types is a well-formed BC type (which gives the arity and
+     layout of the other variants), and the fields have the declared layout. -/
+  | .variants T n τs vs V =>
+      BC.Variants.lookup V n = none ∧
+      (∃ T_d, D.HasTypeDecl T T_d ∧
+        n < T_d.constructors.length ∧
+        BC.Ty.WellFormed D Δ.toBC
+          (.variants T τs (V.set n (some (T_d.fieldTypes n T_d.emptyLftArgs τs)))) ∧
+        ∀ τf, T_d.fieldTypes n T_d.emptyLftArgs τs = τf →
+          vs.length = τf.length ∧
+          ∀ k (hk : k < vs.length) (hk' : k < τf.length),
+            CompatType D vs[k] τf[k]) ∧
+      Values.WeakWellFormed D Δ vs
   | .bot none τ => BC.Ty.WellFormed D Δ.toBC τ
   | .bot (some v) τ =>
       CompatType D v τ ∧ v.WeakWellFormed D Δ ∧

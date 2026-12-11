@@ -355,7 +355,8 @@ theorem Value.EndLifetimes.resBorrow_left_m418B {Ξ : BC.LftCtx} {v : Value} {re
   | virtualMutLoan hs ht | fakeMutLoan hs ht | shrLoan hs ht | shrBorrow hs ht
   | deadShrBorrowNone hs ht | deadShrBorrowSome hs ht | resLoan hs ht
   | activatedResLoan hs ht | activatedResBorrow hs ht | cyclicResLoan hs ht | cyclicResBorrow hs ht
-  | box hs ht | adt hs ht | cons hs ht | botNone hs ht | botSome hs ht | fnPtr hs ht => cases ht
+  | box hs ht | adt hs ht | cons hs ht | variants hs ht | botNone hs ht | botSome hs ht
+  | fnPtr hs ht => cases ht
 
 /-- **The metadata End keeps the form.** -/
 theorem Value.RbEqOn.endLifetimes_m418B {Γ : BC.LftCtx} {H : List Lifetime} {v v' : Value}
@@ -399,7 +400,7 @@ theorem Value.dropDeadHidden_eq_resBorrow_m418B {u : Value} {res : Bool} {ℓ : 
   | deadMutBorrow _ _ _ _ _ o => cases o <;> simp [Value.dropDeadHidden] at he
   | deadShrBorrow _ _ _ o => cases o <;> simp [Value.dropDeadHidden] at he
   | bot o _ => cases o <;> simp [Value.dropDeadHidden] at he
-  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrBorrow | activatedResBorrow | cyclicResBorrow
   | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
       simp [Value.dropDeadHidden] at he

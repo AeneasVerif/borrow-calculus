@@ -134,7 +134,7 @@ structure Env.CoverMovingRestM14 (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCt
     BC.LftDead Ξ (some α₀) → Path.Disjoint π_l π_b →
     subtypedValSequence D Δ Ξ (BC.LftSet.filterLe Ξ (some β₀) Α_b) s.loanSet
       v_c (τ_p_b :: τ_s_b) v_p →
-    nl.NoMB → nl.toBC = (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).toBC →
+    nl.NoMB → nl.VariantsWf D Δ.toBC → nl.toBC = (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).toBC →
     EnvWrite s π_l nl Ω₁ →
     EnvWrite Ω₁ π_b
       (if res_b then
@@ -213,10 +213,10 @@ theorem Env.CoverMovingM13.of_rest_m14 {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC
     · exact hu.carry2_m14 h7 h9
     · exact hrest.cyclicMutBorrow h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 π hc hu
   resBorrowActivate := by
-    intro s Ω₁ t π_l π_b res_l res_b vis ℓ α₀ α_b β₀ α_l β_b β_l τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b τ_s_l τ_s_b v_c v_p Α_b nl h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 π hc
+    intro s Ω₁ t π_l π_b res_l res_b vis ℓ α₀ α_b β₀ α_l β_b β_l τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b τ_s_l τ_s_b v_c v_p Α_b nl h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 π hc
     by_cases hu : Env.CoverUntouchedM14 D Δ Ξ s π [π_l, π_b]
-    · exact hu.carry2_m14 h11 h12
-    · exact hrest.resBorrowActivate h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 π hc hu
+    · exact hu.carry2_m14 h12 h13
+    · exact hrest.resBorrowActivate h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 π hc hu
   resBorrowCyclic := by
     intro s t π_l nv h0 h1 h2 h3 h4 h5 π hc
     by_cases hu : Env.CoverUntouchedM14 D Δ Ξ s π [π_l]

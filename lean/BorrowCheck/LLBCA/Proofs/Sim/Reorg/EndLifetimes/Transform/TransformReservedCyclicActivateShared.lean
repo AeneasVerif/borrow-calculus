@@ -141,7 +141,8 @@ private theorem cyclicActivation_sharedBorrow_origin
       | var hv | derefBox hv | derefMutBorrow hv
       | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
-      | bot hv | deadShrBorrow hv | deadMutBorrow hv | fieldTuple hv | fieldAdt hv => cases hv
+      | bot hv | deadShrBorrow hv | deadMutBorrow hv | fieldTuple hv | fieldAdt hv
+      | fieldVariants hv => cases hv
     · exact (hw.shrBorrow_not_ancestor hn).elim
   · exact (hw.shrBorrow_not_ancestor hn).elim
 

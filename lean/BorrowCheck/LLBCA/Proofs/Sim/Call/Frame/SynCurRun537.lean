@@ -902,7 +902,7 @@ theorem Env.endRunPlainR_m537 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Alpha : Finset L
 theorem Value.foldedSpineAlong_single_iff_m537 (v : Value) (e : PathElem) :
     v.FoldedSpineAlong [e] ↔ v.pinSpineHead = true ∧ (v.childAt e).isSome := by
   cases v with
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
   | adt | bot | fnPtr | ifThenElse =>
@@ -940,7 +940,7 @@ theorem Value.pinBlocks_of_offHead_m537 {v c : Value} {e : PathElem} (hc : v.chi
   | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
-  | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow
+  | tuple | variants | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow
   | activatedResLoan => simp [Value.pinSpineHead] at hh
 
 /-- **A read path off the folded spine with no `var` step crosses a node blocking pinning for every

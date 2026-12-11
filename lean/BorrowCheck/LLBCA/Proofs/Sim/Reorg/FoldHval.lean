@@ -81,17 +81,18 @@ theorem Env.LowerStepAtDepthF.foldHval {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ :
 theorem Env.WrapStepAtDepthF.foldHval {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     {Ω Ω' : Env} (hwf : Env.WellFormedAndLive D Δ Γ₀ Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hcc : Ω.ClosedCycles) (hwr : Env.WrapStepAtDepthF D Δ Γ₀ Ω Ω')
-    (hlive : Env.WrapStepPathLive D Γ₀ Ω Ω')
+    (hlive : Env.WrapStepPathLive D Γ₀ Ω Ω') (hvv : Env.VariantsValid Γ₀ Ω)
     (h : Env.FoldHval Γ γs π τ' σ Ω) : Env.FoldHval Γ γs π τ' σ Ω' :=
-  h.of_toBC_eq (hwr.reorg hwf hacyc hcc hlive).2.2.2.2.1
+  h.of_toBC_eq (hwr.reorg hwf hacyc hcc hlive hvv).2.2.2.2.1
 
 /-- An **outer WRAP** at depth (`Env.OuterWrapStepAtDepthF`) keeps `hval`. -/
 theorem Env.OuterWrapStepAtDepthF.foldHval {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     {Tr : Lifetime → Prop} {Ω Ω' : Env} (hwf : Env.WellFormedAndLive D Δ Γ₀ Ω)
     (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
     (hwr : Env.OuterWrapStepAtDepthF D Δ Γ₀ Tr Ω Ω') (hlive : Env.WrapStepPathLive D Γ₀ Ω Ω')
+    (hvv : Env.VariantsValid Γ₀ Ω)
     (h : Env.FoldHval Γ γs π τ' σ Ω) : Env.FoldHval Γ γs π τ' σ Ω' :=
-  hwr.toWrapStepAtDepthF.foldHval hwf hacyc hcc hlive h
+  hwr.toWrapStepAtDepthF.foldHval hwf hacyc hcc hlive hvv h
 
 /-! ### Reading `hval` at a visible header -/
 
@@ -165,6 +166,15 @@ theorem Value.toBC_allValid_visibleChildAt {Ξ : BC.LftCtx} {v c : Value} {e : P
               exact hv _ (List.mem_map.mpr ⟨c, List.mem_of_getElem? h, rfl⟩)
           | _ => simp [Value.visibleChildAt] at h
       | false => simp [Value.visibleChildAt] at h
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          by_cases hn : n < V.length
+          · simp only [Value.visibleChildAt, hn, if_true] at h
+            simp only [Value.toBC, BC.Ty.ValidLifetimes_variants] at hv
+            exact hv _ (List.mem_set hn _) _ (List.mem_map.mpr ⟨c, List.mem_of_getElem? h, rfl⟩)
+          · simp [Value.visibleChildAt, hn] at h
+      | _ => simp [Value.visibleChildAt] at h
   | ifThenElse s b =>
       cases e with
       | ifThenElse =>

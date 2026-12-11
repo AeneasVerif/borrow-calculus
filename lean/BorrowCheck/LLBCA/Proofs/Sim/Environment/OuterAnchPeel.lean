@@ -101,6 +101,10 @@ theorem Write.peelW_eq_m155I {root out old nt : Value} {W : PathElems}
       subst_vars
       have hb := ih (hr.after_child (by simpa [Value.childAt] using hget)) h
       simp only [Value.peelW_m155I, Values.peelW_set_m155I _ _ _ _ hget hb]
+  | fieldVariants hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hr.after_child (by simpa [Value.childAt] using hget)) h
+      simp only [Value.peelW_m155I, Values.peelW_set_m155I _ _ _ _ hget hb]
 
 /-- The hidden wrapper of a shared reborrow is the identity on the peeled root, at any
     position. -/
@@ -181,6 +185,14 @@ theorem Value.visibleChildAt_peelW_m155I {v c : Value} {e : PathElem}
                 Values.peelW_getElem?_m155I, h]
           | var | deref | loan | cycle | bot | ifThenElse => simp [Value.visibleChildAt] at h
       | false => simp [Value.visibleChildAt] at h
+  | variants T n ts vs V =>
+      cases e with
+      | field i =>
+          have h' : n < V.length ∧ vs[i]? = some c := by simpa [Value.visibleChildAt] using h
+          right
+          simp [Value.peelW_m155I, Value.visibleChildAt, Value.childAt,
+            Values.peelW_getElem?_m155I, h'.1, h'.2]
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.visibleChildAt] at h
   | ifThenElse s b w τ₀ τ =>
       cases e with
       | ifThenElse =>
@@ -275,7 +287,7 @@ theorem Read.peelW_struct_m155I : ∀ {R : PathElems} {v x : Value}, Read v R x 
       | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
       | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
       | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | bot
-      | fnPtr | ifThenElse =>
+      | fnPtr | ifThenElse | variants =>
           simp [Value.StructAlong] at hs
 
 /-- (C1′) on the peeled child gives (C1′) on the child (a wrapper is acceptable as such). -/
@@ -289,7 +301,7 @@ theorem Value.anchChildOk_of_peelW_m155I {S : Lifetime → Prop} :
   | .pinnedMutBorrow .., _ | .fakeMutLoan .., _ | .shrLoan .., _ | .shrBorrow .., _
   | .resBorrow .., _ | .activatedResBorrow .., _ | .cyclicResBorrow .., _
   | .activatedResLoan .., _ | .box .., _ | .adt .., _ | .fnPtr .., _ | .ifThenElse .., _
-  | .bot .., _ | .deadMutBorrow .., _ | .deadShrBorrow .., _ => trivial
+  | .bot .., _ | .deadMutBorrow .., _ | .deadShrBorrow .., _ | .variants .., _ => trivial
 
 /-- **The peeled form gives the unpeeled stored form** (hence `Env.OuterAnchViews_m147D`,
     `Env.OuterAnchChild_m148I` and OSV exactly as they are read today). -/
@@ -534,6 +546,23 @@ theorem Write.peelW_m158I {root out nt : Value} {W : PathElems} (hw : Write root
             subst hc
             exact Value.visibleAlong_cons.mpr
               ⟨_, by simpa [Value.visibleChildAt] using hget, hv' hcv⟩
+  | @fieldVariants v v_n out υ_f υ' T n τs υs V f projs Pi hv hget hP hout hinner ih =>
+      subst hv hP hout
+      obtain ⟨W', hw', hr', hv'⟩ := ih
+      refine ⟨.field f :: W', ?_, fun old hr => ?_, fun h => ?_⟩
+      · simp only [Value.peelW_m155I, Values.peelW_set'_m158I]
+        exact .fieldVariants rfl (by rw [Values.peelW_getElem?_m155I, hget]; rfl) rfl rfl hw'
+      · simp only [Value.peelW_m155I]
+        exact Read.cons_iff.mpr ⟨_, by
+            simp [Value.childAt, Values.peelW_getElem?_m155I, hget],
+          hr' old (hr.after_child (by simpa [Value.childAt] using hget))⟩
+      · obtain ⟨c, hc, hcv⟩ := Value.visibleAlong_cons.mp h
+        have hc' : n < V.length ∧ υ_f.peelW_m155I = c := by
+          simpa [Value.peelW_m155I, Value.visibleChildAt, Values.peelW_getElem?_m155I,
+            hget] using hc
+        obtain ⟨hn, rfl⟩ := hc'
+        exact Value.visibleAlong_cons.mpr
+          ⟨_, by simp [Value.visibleChildAt, hn, hget], hv' hcv⟩
 
 /-! ### Leaf writes (round m158I) -/
 
@@ -570,9 +599,9 @@ theorem Value.AnchStored_m151D.write_noCfgG_m158I {G : Finset Lifetime} {root ou
           obtain ⟨v₀, rfl, hwv, -⟩ := Write.cons_inv_fakeMutLoan_m154D hwc
           rcases hwv.read_cases hrM with ⟨hdisj, hr₁⟩ | ⟨S, rfl, hnS⟩ |
             ⟨S, hZS, hSne, m, hm, hwm⟩
-          · have hR₀ : v₀.StructAlong R := Value.StructAlong.of_visibleAlong_m151D
-              ((hwv.visibleAlong_iff R fun e S he => hdisj.left ⟨e :: S, he.symm⟩).mp
-                hR.visibleAlong_m151D) hR.edges_m151D
+          · have hR₀ : v₀.StructAlong R :=
+              (hwv.structAlong_iff_m637 R fun e S he => hdisj.left ⟨e :: S, he.symm⟩).mp
+                hR
             exact h.mb Q₀ a τ_p₁ τ_c₁ β τ_f γ v₀ R ℓ α₀ α τ_p_0 τ_p w hv₀ hr₀ hR₀ hr₁
           · cases S with
             | nil =>
@@ -592,11 +621,11 @@ theorem Value.AnchStored_m151D.write_noCfgG_m158I {G : Finset Lifetime} {root ou
             | nil => exact absurd rfl hSne
             | cons e' S =>
                 obtain ⟨w₀, rfl, -, -⟩ := Write.cons_inv_mutBorrow hwm
-                have hR₀ : v₀.StructAlong R := Value.StructAlong.of_visibleAlong_m151D
-                  ((hwv.visibleAlong_iff R fun e'' S'' he => by
+                have hR₀ : v₀.StructAlong R :=
+                  (hwv.structAlong_iff_m637 R fun e'' S'' he => by
                     have := congrArg List.length he
                     rw [hZS] at this
-                    simp at this).mp hR.visibleAlong_m151D) hR.edges_m151D
+                    simp at this).mp hR
                 exact h.mb Q₀ a τ_p₁ τ_c₁ β τ_f γ v₀ R ℓ α₀ α τ_p_0 τ_p w₀ hv₀ hr₀ hR₀ hm
 
 /-- The peel of a node with no visible child keeps that property. -/
@@ -628,6 +657,13 @@ theorem Value.leaf_peelW_vis_m160A {nt : Value} (hv : ∀ e, nt.visibleChildAt e
               simp [Value.peelW_m155I, Value.visibleChildAt, Values.peelW_getElem?_m155I, this]
           | var | deref | loan | cycle | bot | ifThenElse =>
               simp [Value.peelW_m155I, Value.visibleChildAt]
+  | variants T n ts vs V =>
+      cases e with
+      | field i =>
+          have := hv (.field i)
+          simpa [Value.peelW_m155I, Value.visibleChildAt, Values.peelW_getElem?_m155I] using this
+      | var | deref | loan | cycle | bot | ifThenElse =>
+          simp [Value.peelW_m155I, Value.visibleChildAt]
   | resLoan rsv ℓ α₀ α p w vis β₀ β f ts =>
       cases rsv with
       | true => exact absurd (hv .loan) (by simp [Value.visibleChildAt])
@@ -716,7 +752,7 @@ theorem Value.head_peelW_m160A {nt : Value}
             fun _ _ _ he => by simp [Value.peelW_m155I] at he,
             fun _ _ _ _ _ _ _ he => by simp [Value.peelW_m155I] at he, fun _ _ => trivial⟩
   | lit | var | tuple | cyclicMutBorrow | pinnedMutBorrow | shrBorrow | resBorrow
-  | activatedResBorrow | cyclicResBorrow | box | adt | fnPtr =>
+  | activatedResBorrow | cyclicResBorrow | box | adt | fnPtr | variants =>
       exact ⟨fun _ _ _ _ _ _ _ he => by simp [Value.peelW_m155I] at he,
         fun _ _ _ he => by simp [Value.peelW_m155I] at he,
         fun _ _ _ _ _ _ _ he => by simp [Value.peelW_m155I] at he, fun _ _ => trivial⟩
@@ -839,7 +875,7 @@ theorem Value.unwrap_m160A : ∀ x : Value, ∃ Z x₀, Read x Z x₀ ∧ x.Visi
   | .cyclicMutLoan .. | .cyclicMutBorrow .. | .pinnedMutBorrow .. | .virtualMutLoan ..
   | .fakeMutLoan .. | .shrBorrow .. | .deadShrBorrow .. | .resBorrow .. | .activatedResBorrow ..
   | .cyclicResBorrow .. | .resLoan .. | .activatedResLoan .. | .cyclicResLoan .. | .box ..
-  | .adt .. | .bot .. | .fnPtr .. =>
+  | .adt .. | .bot .. | .fnPtr .. | .variants .. =>
       ⟨[], _, .base rfl rfl, Value.visibleAlong_nil _, List.not_mem_nil, rfl,
         (fun _ _ _ _ he => by cases he), fun _ _ _ _ _ he => by cases he⟩
 
@@ -873,6 +909,15 @@ theorem Value.visibleChildAt_peelW_back_m160A {x c' : Value} {e : PathElem}
           | var | deref | loan | cycle | bot | ifThenElse =>
               simp [Value.peelW_m155I, Value.visibleChildAt] at h
       | false => simp [Value.peelW_m155I, Value.visibleChildAt] at h
+  | variants T n ts vs V =>
+      cases e with
+      | field i =>
+          have h' : n < V.length ∧ ∃ c, vs[i]? = some c ∧ c.peelW_m155I = c' := by
+            simpa [Value.peelW_m155I, Value.visibleChildAt, Values.peelW_getElem?_m155I] using h
+          obtain ⟨hn, c, hc, rfl⟩ := h'
+          exact ⟨c, by simp [Value.visibleChildAt, hn, hc], by simp [Value.childAt, hc], rfl⟩
+      | var | deref | loan | cycle | bot | ifThenElse =>
+          simp [Value.peelW_m155I, Value.visibleChildAt] at h
   | mutBorrow ℓ α₀ α p₀ p w =>
       cases e with
       | deref =>
@@ -1007,7 +1052,7 @@ theorem Value.peelW_inv_m160A {x : Value}
             fun _ _ _ _ _ _ he => by simp [Value.peelW_m155I] at he⟩
   | lit | var | tuple | mutLoan | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
-  | cyclicResLoan | box | adt | fnPtr =>
+  | cyclicResLoan | box | adt | fnPtr | variants =>
       exact ⟨fun _ _ _ _ _ _ he => by simp [Value.peelW_m155I] at he,
         fun _ _ he => by simp [Value.peelW_m155I] at he,
         fun _ _ _ _ _ _ he => by simp [Value.peelW_m155I] at he⟩
@@ -1033,7 +1078,7 @@ theorem Value.anchChildLft_peelW_m160A {x : Value}
       | some w => rfl
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-  | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr => rfl
+  | resLoan | activatedResLoan | cyclicResLoan | box | adt | fnPtr | variants => rfl
 
 /-- **A configuration path through wrappers is pinnable** for every set of lifetimes, in a root
     whose constructor applications carry no hidden lifetime (twin of `Value.anchPinnable_m151D`:

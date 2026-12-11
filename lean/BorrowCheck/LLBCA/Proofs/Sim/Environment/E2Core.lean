@@ -115,6 +115,7 @@ theorem Forgettable.mutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | deadShrBorrow htarget => simp at htarget
   | box htarget hinner => simp at htarget
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
+  | variants htarget hfields hbc => simp at htarget
   | bot htarget => simp at htarget
   | fnPtr htarget => simp at htarget
 
@@ -195,7 +196,7 @@ theorem Forgettable.anonStep {D : BC.DeclCtx} {Δ : TyVarCtx} {K : BC.LftCtx} {�
       rcases Value.forgetBlocked_cases' hc hfc with ⟨name, rfl⟩ |
           ⟨T, n, cons, αs, τs, υs, ηs, z, φ, rfl⟩ |
           ⟨ℓ, α₀, β_c, τ_p_0, τ_p, τ_c, rfl, rfl⟩ |
-          ⟨ℓ, Α_c, β, τ_p_0, τ_p, τ_c_0, τ_c, rfl, rfl⟩
+          ⟨ℓ, Α_c, β, τ_p_0, τ_p, τ_c_0, τ_c, rfl, rfl⟩ | ⟨T, n, τs, vs, V, rfl, hle⟩
       · cases e with
         | var => exact absurd rfl hnv
         | _ => simp [Value.childAt] at hc
@@ -211,6 +212,7 @@ theorem Forgettable.anonStep {D : BC.DeclCtx} {Δ : TyVarCtx} {K : BC.LftCtx} {�
         | _ => simp [Value.childAt] at hc
       · exact ⟨∅, true, hf.pinnedMutBorrow_content⟩
       · exact ⟨∅, true, hf.cyclicMutBorrow_content⟩
+      · exact absurd hwf.variants_lt_length_ksb (by omega)
 
 /-- Descent of forgettability along any path avoiding type-variable payloads. -/
 theorem Forgettable.anonDescend {D : BC.DeclCtx} {Δ : TyVarCtx} {K : BC.LftCtx}
@@ -540,6 +542,24 @@ theorem endable_of_visible {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx} {u 
                   exact endable_of_visible _ _ this hvis' hr'
               | _ => simp_all
           | false => simp [Value.VisibleAlong] at hvis
+      | @fieldVariants _ _ υ_f T n τs υs V f _ _ hv hi hp hr' =>
+          subst hv
+          simp only [List.cons.injEq] at hp
+          obtain ⟨rfl, rfl⟩ := hp
+          simp only [Value.VisibleAlong] at hvis
+          obtain ⟨hnV, v', hv', hvis'⟩ := hvis
+          rw [hi] at hv'
+          cases hv'
+          simp only [Value.toBC] at he
+          cases he with
+          | variants hv hc =>
+              simp only [BC.Ty.variants.injEq] at hv
+              obtain ⟨-, -, rfl⟩ := hv
+              obtain ⟨hlt, heq⟩ := List.getElem?_eq_some_iff.mp hi
+              have := hc n _ (BC.Variants.lookup_set_self hnV) f (by simpa using hlt)
+              simp only [List.getElem_map, heq] at this
+              exact endable_of_visible _ _ this hvis' hr'
+          | _ => simp_all
       | @ifThenElse _ _ _ s b _ _ _ _ hv hp hr' =>
           subst hv
           simp only [List.cons.injEq] at hp
@@ -958,6 +978,16 @@ theorem Value.AnchorsHidden.visibleChildAt {v c : Value} {e : PathElem} (h : v.A
               exact Values.AnchorsHidden.get h.2 i hi
           | _ => simp [Value.visibleChildAt] at hc
       | false => cases e with | _ => simp [Value.visibleChildAt] at hc
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          simp only [Value.visibleChildAt] at hc
+          split at hc
+          next =>
+            obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+            exact Values.AnchorsHidden.get h i hi
+          next => cases hc
+      | _ => simp [Value.visibleChildAt] at hc
   | resLoan res =>
       cases res with
       | true =>
@@ -1046,6 +1076,9 @@ theorem Value.AnchorsHidden.childAt_e2 {v c : Value} {e : PathElem} (h : v.Ancho
   next υs f =>
     obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
     exact Values.AnchorsHidden.get h.2 f hi
+  next υs f =>
+    obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+    exact Values.AnchorsHidden.get h f hi
   next => cases hc; exact h
   next => cases hc
 
@@ -1078,6 +1111,7 @@ theorem Value.AnchorsHidden.anchorsDead_e2 {Γ : LftCtx} :
   | .adt _ _ _ _ _ vs _ _ _, h => by
       obtain ⟨rfl, h⟩ := h
       exact ⟨(.emptyDead rfl), Values.AnchorsHidden.anchorsDead_e2 (vs := vs) h⟩
+  | .variants _ _ _ vs _, h => Values.AnchorsHidden.anchorsDead_e2 (vs := vs) h
   | .bot _ _, _ => trivial
   | .fnPtr .., _ => trivial
   | .ifThenElse _ _ v _ _, h => Value.AnchorsHidden.anchorsDead_e2 (v := v) h
@@ -1677,6 +1711,17 @@ theorem Value.toBC_forgettable_visibleChild_e2 {D : BC.DeclCtx} {Δ : TyVarCtx} 
               exact ⟨_, _, hh _ (List.mem_map_of_mem (List.getElem_mem hi))⟩
           | _ => simp [Value.visibleChildAt] at hc
       | false => cases e with | _ => simp [Value.visibleChildAt] at hc
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          by_cases hn : n < V.length
+          · simp only [Value.visibleChildAt, hn, ↓reduceIte] at hc
+            obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+            simp only [Value.toBC, BC.ForgetHead] at hh
+            exact ⟨_, _, hh _ (List.mem_iff_getElem.mpr ⟨n, by simpa using hn, by simp⟩) _
+              (List.mem_map_of_mem (List.getElem_mem hi))⟩
+          · simp [Value.visibleChildAt, hn] at hc
+      | _ => simp [Value.visibleChildAt] at hc
   | mutBorrow ℓ α₀ α τ_p_0 τ_p d =>
       cases e with
       | deref =>
@@ -1940,7 +1985,7 @@ theorem structAlong_visible_e2 : ∀ {n : Value} {P : PathElems}, n.StructAlong 
       | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
       | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
       | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | bot
-      | fnPtr | ifThenElse =>
+      | fnPtr | ifThenElse | variants =>
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse =>
               exact (show False from h).elim
@@ -1989,8 +2034,9 @@ theorem pathNode_cases {n c' : Value} {e : PathElem} (hc : n.childAt e = some c'
       (∃ s b τ_i_0 τ, n = .ifThenElse s b c' τ_i_0 τ ∧ e = .ifThenElse) ∨
       (∃ a τ_p τ_c β τ_f, n = .activatedResLoan a τ_p τ_c β τ_f c' ∧ e = .loan) ∨
       (∃ α τ_p β τ_f, n = .activatedResBorrow α τ_p β τ_f c' ∧ e = .loan) ∨
-      ∃ T m hdr τs vs ηs ζ φ k,
-        n = .adt T m false hdr τs vs ηs ζ φ ∧ e = .field k ∧ vs[k]? = some c' := by
+      (∃ T m hdr τs vs ηs ζ φ k,
+        n = .adt T m false hdr τs vs ηs ζ φ ∧ e = .field k ∧ vs[k]? = some c') ∨
+      ∃ T m τs vs W k, n = .variants T m τs vs W ∧ e = .field k ∧ vs[k]? = some c' := by
   cases n with
   | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
       exact nomatch hc.symm.trans (Value.childAt_of_isLeaf rfl e)
@@ -2098,8 +2144,14 @@ theorem pathNode_cases {n c' : Value} {e : PathElem} (hc : n.childAt e = some c'
           cases cons with
           | true => exact absurd ⟨c', hc, trivial⟩ hns
           | false =>
-              exact .inr (.inr (.inr (.inr (.inr (.inr
-                ⟨T, m, hdr, τs, vs, ηs, ζ, φ, k, rfl, rfl, hc⟩)))))
+              exact .inr (.inr (.inr (.inr (.inr (.inr (.inl
+                ⟨T, m, hdr, τs, vs, ηs, ζ, φ, k, rfl, rfl, hc⟩))))))
+      | _ => simp [Value.childAt] at hc
+  | variants T m τs vs W =>
+      cases e with
+      | field k =>
+          simp only [Value.childAt] at hc
+          exact .inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨T, m, τs, vs, W, k, rfl, rfl, hc⟩))))))
       | _ => simp [Value.childAt] at hc
 
 /-! ### Peeling the `…-Right` rules along a structural path (R-IMG-HDR, round 27) -/
@@ -2146,12 +2198,13 @@ theorem cons_of_structHead_adt {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
   | literalValue h0 | symbolicElim h0 | symbolicSubtype h0 | symbolicLeft h0 | ifThenElse h0
   | shrBorrow h0 | mutLoan h0 | shrLoan h0 | resLoan h0 | resBorrow h0 | resLoanLeft h0
   | resBorrowLeft h0 | shrLoanSubsumed h0 | mutLoanDeadLeft h0 | shrLoanDeadLeft h0
-  | adtStruct _ h0 | fnPtr h0 =>
+  | adtStruct _ h0 | fnPtr h0 | variantsAdt h0 | adtVariants h0 =>
       subst h0
       exact absurd hσ id
   | mutBorrow _ h1 | box _ h1 | tuple _ h1 | cons _ h1 | bot _ h1 | mutLoanRightForget _ h1
   | mutLoanRight _ h1 | shrLoanRight _ h1 | resLoanRight h1 | resBorrowRight h1
-  | mutBorrowDeadRight h1 | shrBorrowDeadRight h1 =>
+  | mutBorrowDeadRight h1 | shrBorrowDeadRight h1 | variants _ h1 | consVariants _ h1
+  | variantsStruct _ h1 | variantsCons _ h1 =>
       cases h1
 
 /-! ### A generic peel (round 29): target types closed under the peel's steps -/
@@ -2180,6 +2233,8 @@ structure PeelGood (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ₁ : LftCtx) (G R : B
       ∀ (T_d : BC.TypeDecl) (n k : Nat) (τf : BC.Ty) (αs' : List (Option Lifetime)),
         αs = αs'.map BC.LftVar.ofOpt → D.HasTypeDecl T T_d → T_d.ctorExists n = [] →
         (T_d.fieldTypes n αs' τs)[k]? = some τf → G τf
+  /- the field types of the variants of a set of variants stay in `G` -/
+  variants : ∀ T τs W υs υ, G (.variants T τs W) → some υs ∈ W → υ ∈ υs → G υ
 
 /-- `G` is closed under structural paths. -/
 theorem PeelGood.structAt {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx}
@@ -2201,7 +2256,7 @@ theorem headInvG {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx} {G R : BC.
     ∀ (U : BC.Ty) {Α : BC.LftSet}, BC.SubtypeTF D Δ Γ₁ Α σ U → G U →
       (∃ Α₀ i₀, BC.Forgettable D Δ Γ₁ Α₀ i₀ σ) ∨
         ∃ Α' V, BC.SubtypeTF D Δ Γ₁ Α' σ V ∧ G V ∧
-          (V.StructHead ∨ ∃ T αs τs, V = .adt T αs τs)
+          (V.StructHead ∨ (∃ T αs τs, V = .adt T αs τs) ∨ ∃ T τs W, V = .variants T τs W)
   | U, Α, h, hg => by
     have hh := h
     cases h with
@@ -2222,7 +2277,10 @@ theorem headInvG {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx} {G R : BC.
         exact .inr ⟨Α, _, hh, hg, .inl trivial⟩
     | consAdt _ h0 h1 =>
         subst h0 h1
-        exact .inr ⟨Α, _, hh, hg, .inr ⟨_, _, _, rfl⟩⟩
+        exact .inr ⟨Α, _, hh, hg, .inr (.inl ⟨_, _, _, rfl⟩)⟩
+    | consVariants h0 h1 =>
+        subst h0 h1
+        exact .inr ⟨Α, _, hh, hg, .inr (.inr ⟨_, _, _, rfl⟩)⟩
     | bot h0 h1 hf _ _ =>
         subst h0 h1
         exact .inl ⟨_, _, hf⟩
@@ -2248,7 +2306,8 @@ theorem headInvG {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx} {G R : BC.
     | resLoan h0 _ _ _ _ _ _ _ | resBorrow h0 _ _ _ _ _ _ | resLoanLeft h0 _ _ _ _ _ _ _
     | resBorrowLeft h0 _ _ | shrLoanSubsumed h0 _ _ _ _ | mutLoanDeadLeft h0 _ _ _
     | shrLoanDeadLeft h0 _ _ _ | adt h0 _ _ _ _ _ _ _ _ _ | adtStruct _ h0 _ _ _ _ _ _ _ _ _ _ _ _
-    | adtStructAdt _ h0 _ _ _ _ _ _ _ _ _ _ _ | fnPtr h0 _ _ =>
+    | adtStructAdt _ h0 _ _ _ _ _ _ _ _ _ _ _ | fnPtr h0 _ _ | variants h0 | variantsAdt h0
+    | adtVariants h0 | variantsStruct h0 | variantsCons h0 =>
         subst h0
         exact absurd hσ id
 termination_by U => BC.SubtypeInvNodes.loanDepth U
@@ -2286,7 +2345,8 @@ theorem headFlagG_of_not_structHead {τ : BC.Ty} (h : ¬ τ.StructHead) : headFl
   | cons _ _ _ _ => exact absurd trivial h
   | mutBorrow _ _ _ => exact absurd trivial h
   | lit _ | var _ | mutLoan _ _ | shrBorrow _ _ | shrLoan _ _ | resBorrow _ _ _ _
-  | resLoan _ _ _ _ _ | adt _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _ => rfl
+  | resLoan _ _ _ _ _ | adt _ _ _ | bot _ | fnPtr _ _ _ _ | symbolic _ _ | ifThenElse _ _ _
+  | variants _ _ _ => rfl
 
 theorem headFlagG_le (τ : BC.Ty) : headFlagG τ ≤ 1 := by
   by_cases h : τ.StructHead
@@ -2350,12 +2410,57 @@ theorem structPath_peelG {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx}
         | refl h0 | adt h0 | adtStructAdt _ h0 | literalValue h0 | symbolicElim h0
         | symbolicSubtype h0 | symbolicLeft h0 | ifThenElse h0 | shrBorrow h0 | mutLoan h0
         | shrLoan h0 | resLoan h0 | resBorrow h0 | resLoanLeft h0 | resBorrowLeft h0
-        | shrLoanSubsumed h0 | mutLoanDeadLeft h0 | shrLoanDeadLeft h0 | adtStruct _ h0 | fnPtr h0 =>
+        | shrLoanSubsumed h0 | mutLoanDeadLeft h0 | shrLoanDeadLeft h0 | adtStruct _ h0 | fnPtr h0
+        | variants h0 | variantsAdt h0 | adtVariants h0 | variantsStruct h0 | variantsCons h0 =>
             cases h0
         | mutBorrow _ h1 | box _ h1 | tuple _ h1 | cons _ h1 | bot _ h1
         | mutLoanRightForget _ h1 | mutLoanRight _ h1 | shrLoanRight _ h1 | resLoanRight h1
-        | resBorrowRight h1 | mutBorrowDeadRight h1 | shrBorrowDeadRight h1 =>
+        | resBorrowRight h1 | mutBorrowDeadRight h1 | shrBorrowDeadRight h1 | consVariants _ h1 =>
             cases h1
+    /- the step at a structurally headed `σ₁` tied to a set of variants `V ∈ G` along `e :: Q₂`:
+       `σ₁` is a constructor type of one of its variants (Subtype-Cons-Variants), whose field is
+       followed into the field type of that variant -/
+    have hvar : ∀ (σ₁ : BC.Ty) (e : BC.PathElem) (Q₂ : BC.PathElems) (Α' : BC.LftSet)
+        (T : String) (τs : List BC.Ty) (W : List (Option (List BC.Ty))),
+        BC.Ty.StructAt σ₁ (e :: Q₂) u → σ₁.WellFormed D Δ →
+        BC.SubtypeTF D Δ Γ₁ Α' σ₁ (.variants T τs W) → G (.variants T τs W) →
+        2 * Q₂.length + 1 < 2 * Q.length + headFlagG U →
+        ((∃ Α' V, BC.SubtypeTF D Δ Γ₁ Α' u V ∧ G V) ∨
+          (∃ Q₁ Q₃ σ₂, e :: Q₂ = Q₁ ++ Q₃ ∧ BC.Ty.StructAt σ₁ Q₁ σ₂ ∧
+            ∃ Α₀ i₀, BC.Forgettable D Δ Γ₁ Α₀ i₀ σ₂) ∨
+          ∃ Q₁ e' Q₃ σ₂ Α'' V, e :: Q₂ = Q₁ ++ e' :: Q₃ ∧ BC.Ty.StructAt σ₁ Q₁ σ₂ ∧
+            BC.SubtypeTF D Δ Γ₁ Α'' σ₂ V ∧ R V) := by
+      intro σ₁ e Q₂ Α' T τs W hσ₁ hw₁ hV hgV hlt
+      have hhd := structHead_of_structAt_cons hσ₁
+      cases hV with
+      | consVariants h0 h1 _ hl hlenυ hfields =>
+          subst h0
+          cases h1
+          cases hσ₁ with
+          | @cons _ _ _ _ k υ _ _ hget hυ =>
+              obtain ⟨hk, hυk⟩ := List.getElem?_eq_some_iff.mp hget
+              have hsubk := hfields k hk
+              rw [hυk] at hsubk
+              have hwυ : υ.WellFormed D Δ := (BC.Ty.StructAt.cons hget .nil).wellFormed hw₁
+              rcases structPath_peelG hG Q₂ hυ hwυ hsubk
+                  (hG.variants _ _ _ _ _ hgV (BC.Variants.lookup_mem hl)
+                    (List.getElem_mem _)) with
+                h | ⟨Q₁, Q₃, σ₂, hQ, hσ₂, hf⟩ | ⟨Q₁, e', Q₃, σ₂, Α'', V, hQ, hσ₂, hV', hR⟩
+              · exact .inl h
+              · exact .inr (.inl ⟨.field k :: Q₁, Q₃, σ₂, by simp [hQ], .cons hget hσ₂, hf⟩)
+              · exact .inr (.inr ⟨.field k :: Q₁, e', Q₃, σ₂, Α'', V, by simp [hQ],
+                  .cons hget hσ₂, hV', hR⟩)
+      | refl h0 | literalValue h0 | symbolicElim h0 | symbolicSubtype h0 | ifThenElse h0
+      | symbolicLeft h0 | shrBorrow h0 | mutLoan h0 | shrLoan h0 | resLoan h0 | resBorrow h0
+      | resLoanLeft h0 | resBorrowLeft h0 | shrLoanSubsumed h0 | mutLoanDeadLeft h0
+      | shrLoanDeadLeft h0 | adt h0 | adtStruct _ h0 | adtStructAdt _ h0 | fnPtr h0 | variants h0
+      | variantsAdt h0 | adtVariants h0 | variantsStruct h0 | variantsCons h0 =>
+          subst h0
+          exact absurd hhd id
+      | mutBorrow _ h1 | box _ h1 | tuple _ h1 | cons _ h1 | consAdt _ _ h1 | bot _ h1
+      | mutLoanRightForget _ h1 | mutLoanRight _ h1 | shrLoanRight _ h1 | resLoanRight h1
+      | resBorrowRight h1 | mutBorrowDeadRight h1 | shrBorrowDeadRight h1 =>
+          cases h1
     by_cases hU : U.StructHead
     · rcases BC.SubtypeTF.structPath_inv hst hwσ hTF with
         ⟨τu, hstτ, hsub, -⟩ | ⟨Q₁, e, Q₂, τ₁, hQ, hst₁, hn₁⟩ | hdr
@@ -2393,7 +2498,7 @@ theorem structPath_peelG {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx}
         have hw₁ := hσ₁.wellFormed hwσ
         have hflag := headFlagG_of_structHead hU
         rcases headInvG hG (structHead_of_structAt_cons hσ₁') τ₁ hTF₁ (hG.structAt hst₁ hg) with
-          hk | ⟨Α', V, hV, hgV, hVh | ⟨T, αs, τs, rfl⟩⟩
+          hk | ⟨Α', V, hV, hgV, hVh | ⟨T, αs, τs, rfl⟩ | ⟨T, τs, W, rfl⟩⟩
         · exact .inr (.inl ⟨Q₁, e :: Q₂, σ₁, hQ, hσ₁, hk⟩)
         · have hflagV := headFlagG_of_structHead hVh
           rcases structPath_peelG hG (e :: Q₂) hσ₁' hw₁ hV hgV with
@@ -2410,6 +2515,13 @@ theorem structPath_peelG {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx}
               structAt_append_e2 hσ₁ hσ₂, hf⟩)
           · exact .inr (.inr ⟨Q₁ ++ Q₃, e', Q₄, σ₂, Α'', V',
               by rw [hQ, hQ', List.append_assoc], structAt_append_e2 hσ₁ hσ₂, hV', hR⟩)
+        · rcases hvar σ₁ e Q₂ Α' T τs W hσ₁' hw₁ hV hgV (by omega) with
+            h | ⟨Q₃, Q₄, σ₂, hQ', hσ₂, hf⟩ | ⟨Q₃, e', Q₄, σ₂, Α'', V', hQ', hσ₂, hV', hR⟩
+          · exact .inl h
+          · exact .inr (.inl ⟨Q₁ ++ Q₃, Q₄, σ₂, by rw [hQ, hQ', List.append_assoc],
+              structAt_append_e2 hσ₁ hσ₂, hf⟩)
+          · exact .inr (.inr ⟨Q₁ ++ Q₃, e', Q₄, σ₂, Α'', V',
+              by rw [hQ, hQ', List.append_assoc], structAt_append_e2 hσ₁ hσ₂, hV', hR⟩)
     · by_cases hQn : Q = []
       · subst hQn
         cases hst
@@ -2419,7 +2531,7 @@ theorem structPath_peelG {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx}
         rw [hQe] at hst'
         have hflag : headFlagG U = 1 := headFlagG_of_not_structHead hU
         rcases headInvG hG (structHead_of_structAt_cons hst') U hTF hg with
-          hk | ⟨Α', V, hV, hgV, hVh | ⟨T, αs, τs, rfl⟩⟩
+          hk | ⟨Α', V, hV, hgV, hVh | ⟨T, αs, τs, rfl⟩ | ⟨T, τs, W, rfl⟩⟩
         · exact .inr (.inl ⟨[], Q, σ, rfl, .nil, hk⟩)
         · have hflagV := headFlagG_of_structHead hVh
           exact structPath_peelG hG Q hst hwσ hV hgV
@@ -2431,8 +2543,17 @@ theorem structPath_peelG {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx}
           · exact .inl h
           · exact .inr (.inl ⟨Q₃, Q₄, σ₂, hQe.trans hQ', hσ₂, hf⟩)
           · exact .inr (.inr ⟨Q₃, e', Q₄, σ₂, Α'', V', hQe.trans hQ', hσ₂, hV', hR⟩)
+        · rcases hvar σ e Q' Α' T τs W hst' hwσ hV hgV (by
+              rw [hQe, hflag]
+              simp only [List.length_cons]
+              omega) with
+            h | ⟨Q₃, Q₄, σ₂, hQ', hσ₂, hf⟩ | ⟨Q₃, e', Q₄, σ₂, Α'', V', hQ', hσ₂, hV', hR⟩
+          · exact .inl h
+          · exact .inr (.inl ⟨Q₃, Q₄, σ₂, hQe.trans hQ', hσ₂, hf⟩)
+          · exact .inr (.inr ⟨Q₃, e', Q₄, σ₂, Α'', V', hQe.trans hQ', hσ₂, hV', hR⟩)
 termination_by Q _ _ U => 2 * Q.length + headFlagG U
 decreasing_by
+  · exact Nat.lt_of_le_of_lt (Nat.add_le_add_left (headFlagG_le _) _) hlt
   · exact Nat.lt_of_le_of_lt (Nat.add_le_add_left (headFlagG_le _) _) hlt
   · rw [hflag, hflagV]
     simp only [List.length_cons]
@@ -2453,7 +2574,7 @@ theorem mirror_nodeG {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx} {G R :
     (hV : BC.SubtypeTF D Δ Γ₁ Α (.mutBorrow none P₀ C₀) V) (hg : G V) :
     BC.Subtype D Δ Γ₁ ∅ C₀ P₀ := by
   rcases headInvG hG (σ := .mutBorrow none P₀ C₀) trivial V hV hg with
-    ⟨Α₀, i₀, hf⟩ | ⟨Α', V', hV', hgV', hV'h | ⟨T, αs, τs, rfl⟩⟩
+    ⟨Α₀, i₀, hf⟩ | ⟨Α', V', hV', hgV', hV'h | ⟨T, αs, τs, rfl⟩ | ⟨T, τs, W, rfl⟩⟩
   · have h := BC.Forgettable.forgetAt_kill hD .nil rfl hw hf
     simpa [BC.LftVar.toFree?, BC.LftCtx.killOpt] using h
   · rcases DeadFormsImage.mirror_node hD hw (τ := V') (Q := []) .nil
@@ -2462,6 +2583,11 @@ theorem mirror_nodeG {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx} {G R :
     · obtain ⟨rfl, rfl⟩ := List.append_eq_nil_iff.mp hQ.symm
       cases hst₁
       exact absurd hV'h hn₁
+  · exact absurd hV' (by
+      intro h
+      cases h with
+      | refl h0 => cases h0
+      | _ => simp_all)
   · exact absurd hV' (by
       intro h
       cases h with
@@ -2642,6 +2768,40 @@ theorem FieldGood.cons (hD : D.WellFormed) {T' : String} {m : Nat} {ts υs : Lis
           (fun x hx => hsub ?_)
         simp only [BC.Ty.lifetimes]
         exact (BC.Tactics.mem_foldl_union _ _ _ _).mpr (.inr ⟨g', hg', hx⟩)
+    | var a => exact absurd rfl (hv a)
+    | _ => simp [BC.Ty.substDecl] at heq
+
+/-- The field types of the variants of a `FieldGood` set of variants are `FieldGood`. -/
+theorem FieldGood.variants (hD : D.WellFormed) {T' : String} {ts : List BC.Ty}
+    {W : List (Option (List BC.Ty))} {υs : List BC.Ty} {υ : BC.Ty}
+    (h : FieldGood D Δ Γ' Ω (.variants T' ts W)) (hW : some υs ∈ W) (hmem : υ ∈ υs) :
+    FieldGood D Δ Γ' Ω υ := by
+  rcases h.view hD with ⟨he, hw, hf⟩ | ⟨T, T_d, n, αs, τs, g, K, i, Α, hF, hfh, hgw, hne, hsub, hv, heq⟩
+  · obtain ⟨m, hm⟩ := BC.Variants.exists_lookup_of_mem hW
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hmem
+    refine .endable ?_ ((BC.Ty.WellFormed.variants_inv hw).2 m υs hm k hk)
+      (fun z hz hl => hf z hz (BC.Ty.mem_lifetimes_variants.mpr ⟨υs, hW, _, hmem, hl⟩))
+    cases he with
+    | variants h0 hυs =>
+        cases h0
+        exact hυs m υs hm k hk
+    | _ => cases ‹_ = _›
+  · cases g with
+    | variants U gs Wg =>
+        rw [BC.Ty.substDecl_variants, BC.Ty.variants.injEq] at heq
+        obtain ⟨-, -, rfl⟩ := heq
+        obtain ⟨υs₀, hυs₀, rfl⟩ := BC.Variants.some_mem_map_optMap.mp hW
+        obtain ⟨g', hg', rfl⟩ := List.mem_map.mp hmem
+        obtain ⟨m, hm⟩ := BC.Variants.exists_lookup_of_mem hυs₀
+        obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hg'
+        simp only [BC.ForgetHead] at hfh
+        have hgw' := (BC.Ty.WellFormed.variants_inv hgw).2 m υs₀ hm k hk
+        rw [BC.Ty.eraseLayout_variants] at hne
+        simp only [BC.Ty.noEmptyLifetime] at hne
+        refine .decl hF ((hfh _ hυs₀ _ hg').forgetHead hD hgw') hgw'
+          (hne.2 _ (BC.Variants.some_mem_map_optMap.mpr ⟨υs₀, hυs₀, rfl⟩) _
+            (List.mem_map_of_mem hg'))
+          (fun x hx => hsub (BC.Ty.mem_lifetimes_variants.mpr ⟨υs₀, hυs₀, _, hg', hx⟩))
     | var a => exact absurd rfl (hv a)
     | _ => simp [BC.Ty.substDecl] at heq
 
@@ -2901,6 +3061,11 @@ theorem eraseLayout_eraseLayout_m1w4 (τ : BC.Ty) : τ.eraseLayout.eraseLayout =
   | cons T n vs ws _ ihw => simp only [BC.Ty.eraseLayout, hl ws ihw]
   | fnPtr n C vs τ ihv ih => simp only [BC.Ty.eraseLayout, hl vs ihv, ih]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [BC.Ty.eraseLayout, ih₀, ih₁]
+  | variants T vs V _ ihV =>
+      rw [BC.Ty.eraseLayout_variants, BC.Ty.eraseLayout_variants, BC.Variants.map_optMap_map]
+      congr 1
+      exact BC.Variants.map_optMap_congr fun υs hυs =>
+        List.map_congr_left fun υ hυ => ihV υs hυs υ hυ
 
 /-- **A declared ADT node of a field type** (round 30): an instantiated field type of an
     existential-free constructor of the instantiation of a declared ADT node `U<L₂, τs₂>` of a
@@ -3038,7 +3203,7 @@ theorem FieldGood.adt (hD : D.WellFormed) {T₀ : String} {αs₀ : List (Option
           (hcons.1 _ hctor f hfmem).1
     | lit h0 | var h0 | tuple h0 _ | mutBorrow h0 _ _ | shrBorrow h0 | mutLoan h0 _
     | shrLoan h0 _ | resBorrow h0 _ _ | resLoan h0 _ _ _ | box h0 _ | bot h0 | fnPtr h0
-    | cons h0 _ | symbolic h0 | ifThenElse h0 _ _ =>
+    | cons h0 _ | symbolic h0 | ifThenElse h0 _ _ | variants h0 _ =>
         cases h0
   · cases g with
     | adt U L₂ τs₂ =>
@@ -3062,6 +3227,7 @@ theorem FieldGood.peelGood (hD : D.WellFormed) :
   resLoan := fun _ _ _ _ _ h => h.resLoan hD
   resBorrow := fun _ _ _ _ h => h.resBorrow hD
   adt := fun _ _ _ h => (h.adt hD).imp_right .inr
+  variants := fun _ _ _ _ _ h hW hm => h.variants hD hW hm
 
 /-- `FieldGood` in any tie context `Γ₁` (round 30, for `node_tie`, whose ties are in the state's
     context): the residue is the ADT types forgettable only in `Γ'^Ω` (pending in `Γ'`). -/
@@ -3077,6 +3243,7 @@ theorem FieldGood.peelGoodIn (hD : D.WellFormed) (Γ₁ : LftCtx) :
   resLoan := fun _ _ _ _ _ h => h.resLoan hD
   resBorrow := fun _ _ _ _ h => h.resBorrow hD
   adt := fun _ _ _ h => .inr (h.adt hD)
+  variants := fun _ _ _ _ _ h hW hm => h.variants hD hW hm
 
 /-- The instantiation of a declared node of a field type that is no type variable (round 33: the
     residue `ChainResidue.foldDecl`, a fold tied to such a node). -/
@@ -3227,16 +3394,22 @@ def NodeInvG (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ₁ : LftCtx) (G : BC.Ty →
   (∀ T αs τs, σ = .adt T αs τs →
     G σ ∨ BC.SubtypeInvNodes.Killed D Δ Γ₁ U σ ∨
       ∃ V Α', BC.SubtypeTF D Δ Γ₁ Α' σ V ∧ G V ∧
-        ((∃ αs' τs', V = .adt T αs' τs') ∨ ∃ n τs' υs, V = .cons T n τs' υs))
+        ((∃ αs' τs', V = .adt T αs' τs') ∨ (∃ n τs' υs, V = .cons T n τs' υs) ∨
+          ∃ τs' W, V = .variants T τs' W)) ∧
+  (∀ T τs W, σ = .variants T τs W →
+    G σ ∨ BC.SubtypeInvNodes.Killed D Δ Γ₁ U σ ∨
+      ∃ V Α', BC.SubtypeTF D Δ Γ₁ Α' σ V ∧ G V ∧
+        ((∃ τs' W', V = .variants T τs' W') ∨ (∃ αs' τs', V = .adt T αs' τs') ∨
+          ∃ n τs' υs, V = .cons T n τs' υs))
 
 /-- A `NodeInvG` keeps its ties under a change of target, the kills being re-read at the new
     target. -/
 theorem NodeInvG.lift {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx} {G : BC.Ty → Prop}
     {σ U U' : BC.Ty} (h : NodeInvG D Δ Γ₁ G σ U) (hU : BC.SubtypeInvNodes.BotOrLoan U') :
     NodeInvG D Δ Γ₁ G σ U' := by
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
   refine ⟨fun γ σc hσ => ?_, fun γ σc hσ => ?_, fun s σ₀ σ₁ hσ => ?_, fun a p σc b f hσ => ?_,
-    fun a p b f hσ => ?_, fun T αs τs hσ => ?_⟩
+    fun a p b f hσ => ?_, fun T αs τs hσ => ?_, fun T τs W hσ => ?_⟩
   · rcases h1 γ σc hσ with h | ⟨hk, -⟩
     · exact .inl h
     · exact .inr ⟨hk, .inl hU⟩
@@ -3256,12 +3429,17 @@ theorem NodeInvG.lift {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx} {G : 
     · exact .inl h
     · exact .inr (.inl ⟨hk, .inl hU⟩)
     · exact .inr (.inr h)
+  · rcases h7 T τs W hσ with h | ⟨hk, -⟩ | h
+    · exact .inl h
+    · exact .inr (.inl ⟨hk, .inl hU⟩)
+    · exact .inr (.inr h)
 
 /-- A killed `σ` inverts as `NodeInvG` at every head. -/
 theorem NodeInvG.killed {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx} {G : BC.Ty → Prop}
     {σ U : BC.Ty} (hk : BC.SubtypeInvNodes.Killed D Δ Γ₁ U σ) : NodeInvG D Δ Γ₁ G σ U :=
   ⟨fun _ _ _ => .inr hk, fun _ _ _ => .inr hk, fun _ _ _ _ => .inr hk,
-    fun _ _ _ _ _ _ => .inr hk, fun _ _ _ _ _ => .inr hk, fun _ _ _ _ => .inr (.inl hk)⟩
+    fun _ _ _ _ _ _ => .inr hk, fun _ _ _ _ _ => .inr hk, fun _ _ _ _ => .inr (.inl hk),
+    fun _ _ _ _ => .inr (.inl hk)⟩
 
 /-- **The node inversion, generic** (`BC.SubtypeInvNodes.nodeInv` for a `PeelGood` target closed
     also under the branches of a conditional and the content of a reserved loan; round 33, for
@@ -3278,7 +3456,8 @@ theorem nodeInvG {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx} {G R : BC.
     | refl h0 =>
         subst h0
         refine ⟨fun γ σc hσ => ?_, fun γ σc hσ => ?_, fun s σ₀ σ₁ hσ => ?_,
-          fun a p σc b f hσ => ?_, fun a p b f hσ => ?_, fun T αs τs hσ => ?_⟩
+          fun a p σc b f hσ => ?_, fun a p b f hσ => ?_, fun T αs τs hσ => ?_,
+          fun T τs W hσ => ?_⟩
         · subst hσ
           exact .inl ⟨∅, σc, .refl rfl, hG.mutLoan _ _ hg⟩
         · subst hσ
@@ -3293,73 +3472,98 @@ theorem nodeInvG {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx} {G R : BC.
           exact .inl ⟨∅, _, .refl rfl, hG.resBorrow _ _ _ _ hg⟩
         · subst hσ
           exact .inl hg
+        · subst hσ
+          exact .inl hg
     | mutLoan h0 h1 _ hsub =>
         subst h0 h1
-        refine ⟨fun γ' σc' hσ => ?_, nofun, nofun, nofun, nofun, nofun⟩
+        refine ⟨fun γ' σc' hσ => ?_, nofun, nofun, nofun, nofun, nofun, nofun⟩
         obtain ⟨rfl, rfl⟩ := BC.Ty.mutLoan.inj hσ
         exact .inl ⟨_, _, hsub, hG.mutLoan _ _ hg⟩
     | mutLoanDeadLeft h0 h1 _ hsub =>
         subst h0 h1
-        refine ⟨fun γ' σc' hσ => ?_, nofun, nofun, nofun, nofun, nofun⟩
+        refine ⟨fun γ' σc' hσ => ?_, nofun, nofun, nofun, nofun, nofun, nofun⟩
         obtain ⟨rfl, rfl⟩ := BC.Ty.mutLoan.inj hσ
         exact .inl ⟨_, _, hsub, hg⟩
     | shrLoan h0 h1 _ hsub =>
         subst h0 h1
-        refine ⟨nofun, fun γ' σc' hσ => ?_, nofun, nofun, nofun, nofun⟩
+        refine ⟨nofun, fun γ' σc' hσ => ?_, nofun, nofun, nofun, nofun, nofun⟩
         obtain ⟨rfl, rfl⟩ := BC.Ty.shrLoan.inj hσ
         exact .inl ⟨_, _, hsub, hG.shrLoan _ _ hg⟩
     | shrLoanSubsumed h0 h1 _ _ hsub =>
         subst h0 h1
-        refine ⟨nofun, fun γ' σc' hσ => ?_, nofun, nofun, nofun, nofun⟩
+        refine ⟨nofun, fun γ' σc' hσ => ?_, nofun, nofun, nofun, nofun, nofun⟩
         obtain ⟨rfl, rfl⟩ := BC.Ty.shrLoan.inj hσ
         exact .inl ⟨_, _, hsub, hg⟩
     | shrLoanDeadLeft h0 h1 _ hsub =>
         subst h0 h1
-        refine ⟨nofun, fun γ' σc' hσ => ?_, nofun, nofun, nofun, nofun⟩
+        refine ⟨nofun, fun γ' σc' hσ => ?_, nofun, nofun, nofun, nofun, nofun⟩
         obtain ⟨rfl, rfl⟩ := BC.Ty.shrLoan.inj hσ
         exact .inl ⟨_, _, hsub, hg⟩
     | ifThenElse h0 h1 hsub₀ hsub₁ =>
         subst h0 h1
-        refine ⟨nofun, nofun, fun s' σ₀' σ₁' hσ => ?_, nofun, nofun, nofun⟩
+        refine ⟨nofun, nofun, fun s' σ₀' σ₁' hσ => ?_, nofun, nofun, nofun, nofun⟩
         obtain ⟨rfl, rfl, rfl⟩ := BC.Ty.ifThenElse.inj hσ
         obtain ⟨hg₀, hg₁⟩ := hite _ _ _ hg
         exact .inl ⟨⟨_, _, hsub₀, hg₀⟩, ⟨_, _, hsub₁, hg₁⟩⟩
     | resLoan h0 h1 _ hββ _ hsubc hsubf _ =>
         subst h0 h1
-        refine ⟨nofun, nofun, nofun, fun a' p' σc' b' f' hσ => ?_, nofun, nofun⟩
+        refine ⟨nofun, nofun, nofun, fun a' p' σc' b' f' hσ => ?_, nofun, nofun, nofun⟩
         obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := BC.Ty.resLoan.inj hσ
         exact .inl ⟨.inl ⟨_, _, hsubc, hrlc _ _ _ _ _ hg⟩,
           ⟨_, _, .mutLoan rfl rfl hββ hsubf, hG.resLoan _ _ _ _ _ hg⟩⟩
     | resLoanLeft h0 _ _ hsubc _ hfg hsubf _ =>
         subst h0
-        refine ⟨nofun, nofun, nofun, fun a' p' σc' b' f' hσ => ?_, nofun, nofun⟩
+        refine ⟨nofun, nofun, nofun, fun a' p' σc' b' f' hσ => ?_, nofun, nofun, nofun⟩
         obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := BC.Ty.resLoan.inj hσ
         exact .inl ⟨.inr ⟨_, _, hsubc, hfg⟩, ⟨_, _, hsubf, hg⟩⟩
     | resBorrow h0 h1 _ hββ hsubp hsubf hwf =>
         subst h0 h1
-        refine ⟨nofun, nofun, nofun, nofun, fun a' p' b' f' hσ => ?_, nofun⟩
+        refine ⟨nofun, nofun, nofun, nofun, fun a' p' b' f' hσ => ?_, nofun, nofun⟩
         obtain ⟨rfl, rfl, rfl, rfl⟩ := BC.Ty.resBorrow.inj hσ
         exact .inl ⟨_, _, .mutBorrow rfl rfl hββ hsubf hsubp hwf, hG.resBorrow _ _ _ _ hg⟩
     | resBorrowLeft h0 _ hsub =>
         subst h0
-        refine ⟨nofun, nofun, nofun, nofun, fun a' p' b' f' hσ => ?_, nofun⟩
+        refine ⟨nofun, nofun, nofun, nofun, fun a' p' b' f' hσ => ?_, nofun, nofun⟩
         obtain ⟨rfl, rfl, rfl, rfl⟩ := BC.Ty.resBorrow.inj hσ
         exact .inl ⟨_, _, hsub, hg⟩
     | adt h0 h1 =>
         subst h0 h1
-        refine ⟨nofun, nofun, nofun, nofun, nofun, fun T' αs' τs' hσ => ?_⟩
+        refine ⟨nofun, nofun, nofun, nofun, nofun, fun T' αs' τs' hσ => ?_, nofun⟩
         obtain ⟨rfl, rfl, rfl⟩ := BC.Ty.adt.inj hσ
         exact .inr (.inr ⟨_, _, hh, hg, .inl ⟨_, _, rfl⟩⟩)
     | adtStructAdt _ h0 h1 =>
         subst h0 h1
-        refine ⟨nofun, nofun, nofun, nofun, nofun, fun T' αs' τs' hσ => ?_⟩
+        refine ⟨nofun, nofun, nofun, nofun, nofun, fun T' αs' τs' hσ => ?_, nofun⟩
         obtain ⟨rfl, rfl, rfl⟩ := BC.Ty.adt.inj hσ
         exact .inr (.inr ⟨_, _, hh, hg, .inl ⟨_, _, rfl⟩⟩)
     | adtStruct _ h0 h1 =>
         subst h0 h1
-        refine ⟨nofun, nofun, nofun, nofun, nofun, fun T' αs' τs' hσ => ?_⟩
+        refine ⟨nofun, nofun, nofun, nofun, nofun, fun T' αs' τs' hσ => ?_, nofun⟩
         obtain ⟨rfl, rfl, rfl⟩ := BC.Ty.adt.inj hσ
-        exact .inr (.inr ⟨_, _, hh, hg, .inr ⟨_, _, _, rfl⟩⟩)
+        exact .inr (.inr ⟨_, _, hh, hg, .inr (.inl ⟨_, _, _, rfl⟩)⟩)
+    | adtVariants h0 h1 =>
+        subst h0 h1
+        refine ⟨nofun, nofun, nofun, nofun, nofun, fun T' αs' τs' hσ => ?_, nofun⟩
+        obtain ⟨rfl, rfl, rfl⟩ := BC.Ty.adt.inj hσ
+        exact .inr (.inr ⟨_, _, hh, hg, .inr (.inr ⟨_, _, rfl⟩)⟩)
+    | variants h0 h1 =>
+        subst h0 h1
+        refine ⟨nofun, nofun, nofun, nofun, nofun, nofun, fun T' τs' W' hσ => ?_⟩
+        obtain ⟨rfl, rfl, rfl⟩ := BC.Ty.variants.inj hσ
+        exact .inr (.inr ⟨_, _, hh, hg, .inl ⟨_, _, rfl⟩⟩)
+    | variantsAdt h0 h1 =>
+        subst h0 h1
+        refine ⟨nofun, nofun, nofun, nofun, nofun, nofun, fun T' τs' W' hσ => ?_⟩
+        obtain ⟨rfl, rfl, rfl⟩ := BC.Ty.variants.inj hσ
+        exact .inr (.inr ⟨_, _, hh, hg, .inr (.inl ⟨_, _, rfl⟩)⟩)
+    | variantsStruct h0 h1 | variantsCons h0 h1 =>
+        subst h0 h1
+        refine ⟨nofun, nofun, nofun, nofun, nofun, nofun, fun T' τs' W' hσ => ?_⟩
+        obtain ⟨rfl, rfl, rfl⟩ := BC.Ty.variants.inj hσ
+        exact .inr (.inr ⟨_, _, hh, hg, .inr (.inr ⟨_, _, _, rfl⟩)⟩)
+    | consVariants h0 =>
+        subst h0
+        exact ⟨nofun, nofun, nofun, nofun, nofun, nofun, nofun⟩
     | bot h0 h1 hf _ _ =>
         subst h0 h1
         exact NodeInvG.killed ⟨⟨_, _, hf⟩, .inl (.inl ⟨_, rfl⟩)⟩
@@ -3391,7 +3595,7 @@ theorem nodeInvG {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx} {G R : BC.
     | mutBorrow h0 _ _ _ _ _ | shrBorrow h0 _ _ _ | box h0 _ _ | tuple h0 _ _ _
     | cons h0 _ _ _ _ _ _ | consAdt _ h0 _ _ _ _ _ _ _ _ _ _ _ | fnPtr h0 _ _ =>
         subst h0
-        exact ⟨nofun, nofun, nofun, nofun, nofun, nofun⟩
+        exact ⟨nofun, nofun, nofun, nofun, nofun, nofun, nofun⟩
 termination_by U => BC.SubtypeInvNodes.loanDepth U
 decreasing_by
   · subst_vars
@@ -3416,6 +3620,69 @@ theorem tie_stepG {D : BC.DeclCtx} {Δ : TyVarCtx} {K : LftCtx} {G : BC.Ty → P
   exact ⟨Α₁ ∪ Α', V,
     BC.Subtype.trans (BC.Subtype.mono_alpha hx Finset.subset_union_left)
       (BC.Subtype.mono_alpha hsub.toSubtype Finset.subset_union_right), hV⟩
+
+/-- A set of variants tied to a set of variants: the fields of each of its variants are tied to
+    those of the same variant of the target (Subtype-Refl, the proof-only Subtype-Variants). -/
+theorem variants_tie_variants {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx} {Α : BC.LftSet}
+    {T : String} {τs τs' : List BC.Ty} {W W' : List (Option (List BC.Ty))} {m k : Nat}
+    {υs : List BC.Ty} (h : BC.SubtypeTF D Δ Γ₁ Α (.variants T τs W) (.variants T τs' W'))
+    (hl : BC.Variants.lookup W m = some υs) (hk : k < υs.length) :
+    ∃ (υs' : List BC.Ty) (hk' : k < υs'.length), BC.Variants.lookup W' m = some υs' ∧
+      BC.SubtypeTF D Δ Γ₁ Α υs[k] υs'[k] := by
+  cases h with
+  | refl h0 =>
+      cases h0
+      exact ⟨υs, hk, hl, .refl rfl⟩
+  | variants h0 h1 _ hdom hlen hfields =>
+      cases h0
+      cases h1
+      obtain ⟨υs', hl'⟩ := Option.ne_none_iff_exists'.mp (hdom m (by simp [hl]))
+      exact ⟨υs', hlen m υs υs' ⟨hl, hl'⟩ ▸ hk, hl', hfields m υs υs' ⟨hl, hl'⟩ k hk _⟩
+  | _ => exfalso; simp_all
+
+/-- A set of variants tied to an ADT type: the fields of each of its variants are tied to the
+    instantiated field types of the same (existential-free) constructor (the proof-only
+    Subtype-Variants-Adt). -/
+theorem variants_tie_adt {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx} {Α : BC.LftSet}
+    {T : String} {τs τs' : List BC.Ty} {W : List (Option (List BC.Ty))}
+    {αs : List (Option BC.LftVar)} {m k : Nat} {υs : List BC.Ty}
+    (h : BC.SubtypeTF D Δ Γ₁ Α (.variants T τs W) (.adt T αs τs'))
+    (hl : BC.Variants.lookup W m = some υs) (hk : k < υs.length) :
+    ∃ (αs' : List (Option Lifetime)) (T_d : BC.TypeDecl)
+      (hk' : k < (T_d.fieldTypes m αs' τs').length),
+      αs = αs'.map BC.LftVar.ofOpt ∧ D.HasTypeDecl T T_d ∧ T_d.ctorExists m = [] ∧
+      BC.SubtypeTF D Δ Γ₁ Α υs[k] (T_d.fieldTypes m αs' τs')[k] := by
+  cases h with
+  | variantsAdt h0 h1 _ hd hex hlen hfields =>
+      cases h0
+      cases h1
+      exact ⟨_, _, hlen m υs hl ▸ hk, rfl, hd, hex m υs hl, hfields m υs hl k hk _⟩
+  | _ => exfalso; simp_all
+
+/-- A set of variants tied to a constructor type: the fields of its actual constructor `m` are
+    tied to those of the constructor type (the proof-only Subtype-Variants-Struct, whose
+    declaration has the single constructor `0 = m`, and Subtype-Variants-Cons). -/
+theorem variants_tie_cons {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ₁ : LftCtx} {Α : BC.LftSet}
+    {T : String} {τs τs' υs' : List BC.Ty} {W : List (Option (List BC.Ty))} {n m k : Nat}
+    {υs : List BC.Ty} (h : BC.SubtypeTF D Δ Γ₁ Α (.variants T τs W) (.cons T n τs' υs'))
+    (hl : BC.Variants.lookup W m = some υs) (hk : k < υs.length)
+    (hm0 : ∀ T_d, D.HasTypeDecl T T_d → T_d.constructors.length = 1 → m = 0) :
+    ∃ hk' : k < υs'.length, BC.SubtypeTF D Δ Γ₁ Α υs[k] υs'[k] := by
+  cases h with
+  | variantsStruct h0 h1 _ hd hone _ hlen hfields =>
+      cases h0
+      cases h1
+      obtain rfl := hm0 _ hd hone
+      exact ⟨hlen υs hl ▸ hk, hfields υs hl k hk _⟩
+  | variantsCons h0 h1 _ hnone hlen hfields =>
+      cases h0
+      cases h1
+      obtain rfl : m = n := by
+        by_contra hmn
+        rw [hnone m hmn] at hl
+        cases hl
+      exact ⟨hlen υs hl ▸ hk, hfields υs hl k hk _⟩
+  | _ => exfalso; simp_all
 
 /-- `ForgetAt` composes after a structural path. -/
 theorem forgetAt_of_structAt {u m x : BC.Ty} {R : BC.PathElems} (h : BC.Ty.StructAt u R m)
@@ -3500,6 +3767,64 @@ theorem fold_adtStruct_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : 
       exact ⟨_ ∪ Α₃, υs[k],
         BC.Subtype.trans (BC.Subtype.mono_alpha htie Finset.subset_union_left)
           (BC.Subtype.mono_alpha (hfields k hkτ).toSubtype Finset.subset_union_right), hυ⟩
+  | _ => exfalso; simp_all
+
+/-- **A fold tied to a set of variants** (the composition of Subtype-Adt-Struct with
+    Subtype-Cons-Variants): as `fold_adtStruct_tie`, the declaration has one constructor without
+    existentials, whose field `k` is tied (the WF clause) to its own instantiated field type, which
+    the tie relates to the field `k` of the variant `0` of the set. -/
+theorem fold_adtVariants_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {ad : Bool}
+    (hwf : Env.WellFormed D Δ Γ Ω ad) {b : Binder} {root : Value} (hm : (b, root) ∈ Ω.bindings)
+    {Pn : PathElems} {T' : String} {m : Nat} {hdr : Option AdtHeader} {τs : List BC.Ty}
+    {vs : List Value} {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
+    (hrn : Read root Pn (.adt T' m false hdr τs vs ηs ζ φ)) (hζ : ζ = none) {k : Nat}
+    {c' : Value} (hk : vs[k]? = some c') {αs' : List (Option BC.LftVar)}
+    (hσ : (Value.adt T' m false hdr τs vs ηs ζ φ).toBC = .adt T' αs' τs) {Α₃ : BC.LftSet}
+    {τs' : List BC.Ty} {W : List (Option (List BC.Ty))}
+    (hsub : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α₃ (.adt T' αs' τs) (.variants T' τs' W)) :
+    ∃ Α' U υs', HasType D Δ (Env.hctx Γ Ω) Α' c' U ∧ some υs' ∈ W ∧ U ∈ υs' := by
+  have hD := hwf.declsWf
+  subst hζ
+  have hwn := (hwf.bindingsWf _ hm).read_at hrn hD
+  obtain ⟨T_d, hd, hcons, -, -, -, -, hηs, hlenf, -, hhas, -, -⟩ := hwn
+  obtain ⟨⟨αs, θ₀⟩, rfl⟩ : ∃ h, hdr = some h := by
+    cases hdr with
+    | none => exact absurd (hcons.mpr rfl) (by simp)
+    | some h => exact ⟨h, rfl⟩
+  simp only [Bool.false_eq_true, ↓reduceIte, Option.map_some, Option.getD_some] at hlenf hhas
+  simp only [Value.toBC, adt_args_coe, BC.Ty.adt.injEq, true_and, and_true] at hσ
+  obtain ⟨hkv, hvk⟩ := List.getElem?_eq_some_iff.mp hk
+  have hkτ : k < (T_d.fieldTypesExists m αs τs (ηs.map some)).length := hlenf ▸ hkv
+  have htie := hhas trivial k hkv hkτ
+  simp only [BC.LftCtx.killOpt, hvk] at htie
+  cases hsub with
+  | adtVariants h0 h1 _ hd₀ hc1 hc0 hl hlenυ hfields =>
+      simp only [BC.Ty.adt.injEq] at h0
+      simp only [BC.Ty.variants.injEq] at h1
+      obtain ⟨rfl, hα₀, rfl⟩ := h0
+      obtain ⟨-, rfl, rfl⟩ := h1
+      obtain rfl := hd.unique hd₀
+      rw [← hσ] at hα₀
+      have hα : αs = _ := List.map_injective_iff.mpr
+        (fun a b h => BC.LftVar.ofOpt_inj.mp h) hα₀
+      subst hα
+      have hm0 : m = 0 := by
+        by_contra hm0
+        have hkτ' := hkτ
+        simp [BC.TypeDecl.fieldTypesExists_eq_substDecl, BC.TypeDecl.ctor,
+          List.getElem?_eq_none (show T_d.constructors.length ≤ m by omega)] at hkτ'
+      subst hm0
+      have hη : ηs = [] := by
+        have h := (hηs rfl).1
+        rw [hc0] at h
+        exact List.eq_nil_of_length_eq_zero h
+      subst hη
+      simp only [List.map_nil, BC.TypeDecl.fieldTypes_of_ctorExists_nil hc0] at hkτ htie
+      have hkυ : k < _ := hlenυ ▸ hkτ
+      exact ⟨_ ∪ Α₃, _, _,
+        BC.Subtype.trans (BC.Subtype.mono_alpha htie Finset.subset_union_left)
+          (BC.Subtype.mono_alpha (hfields k hkτ).toSubtype Finset.subset_union_right),
+        BC.Variants.lookup_mem hl, List.getElem_mem hkυ⟩
   | _ => exfalso; simp_all
 
 /-- **The field relation of a fold tied by Subtype-Adt or -AdtStructAdt** (round 34, split from
@@ -3665,9 +3990,12 @@ theorem invisibleChild_cases_e2 {y c : Value} {e : PathElem} (hc : y.childAt e =
     (∃ τ_c, PinnedStored y c τ_c) ∨
       (∃ a τ_p τ_c β τ_f, y = .activatedResLoan a τ_p τ_c β τ_f c) ∨
       (∃ α τ_p β τ_f, y = .activatedResBorrow α τ_p β τ_f c) ∨
-      ∃ (T : String) (m : Nat) (hdr : Option AdtHeader) (τs : List BC.Ty) (vs : List Value)
+      (∃ (T : String) (m : Nat) (hdr : Option AdtHeader) (τs : List BC.Ty) (vs : List Value)
         (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat),
-        y = .adt T m false hdr τs vs ηs ζ φ ∧ e = .field k := by
+        y = .adt T m false hdr τs vs ηs ζ φ ∧ e = .field k) ∨
+      ∃ (T : String) (m : Nat) (τs : List BC.Ty) (vs : List Value)
+        (W : List (Option (List BC.Ty))) (k : Nat),
+        y = .variants T m τs vs W ∧ e = .field k ∧ W.length ≤ m := by
   cases y with
   | pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c v =>
       cases e with
@@ -3701,7 +4029,7 @@ theorem invisibleChild_cases_e2 {y c : Value} {e : PathElem} (hc : y.childAt e =
       cases cons with
       | false =>
           cases e with
-          | field k => exact .inr (.inr (.inr ⟨T, m, hdr, τs, vs, ηs, ζ, φ, k, rfl, rfl⟩))
+          | field k => exact .inr (.inr (.inr (.inl ⟨T, m, hdr, τs, vs, ηs, ζ, φ, k, rfl, rfl⟩)))
           | _ => simp [Value.childAt] at hc
       | true =>
           cases e with
@@ -3728,6 +4056,15 @@ theorem invisibleChild_cases_e2 {y c : Value} {e : PathElem} (hc : y.childAt e =
   | tuple vs =>
       cases e with
       | field i => simp [Value.childAt, Value.visibleChildAt] at hc hv; simp_all
+      | _ => simp [Value.childAt] at hc
+  | variants T m τs vs W =>
+      cases e with
+      | field k =>
+          by_cases hmW : m < W.length
+          · simp only [Value.childAt] at hc
+            simp only [Value.visibleChildAt, if_pos hmW, hc] at hv
+            cases hv
+          · exact .inr (.inr (.inr (.inr ⟨T, m, τs, vs, W, k, rfl, rfl, by omega⟩)))
       | _ => simp [Value.childAt] at hc
   | mutBorrow ℓ α₀ α τ_p_0 τ_p v =>
       cases e with
@@ -3826,7 +4163,7 @@ theorem bcForgettable_descend_e2 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftC
             have hh := hf.forgetHead hD hwyBC
             rcases invisibleChild_cases_e2 hc hv hfs hev with ⟨τ_c, hps⟩ |
                 ⟨a, τ_p₁, τ_c₁, β, τ_f, rfl⟩ | ⟨α, τ_p₁, β, τ_f, rfl⟩ |
-                ⟨T, m, hdr, τs, vs, ηs, ζ, φ, k, rfl, rfl⟩
+                ⟨T, m, hdr, τs, vs, ηs, ζ, φ, k, rfl, rfl⟩ | ⟨T, m, τs, vs, W, k, rfl, rfl, hmW⟩
             · obtain ⟨β, τ'_p, hyb⟩ := pinnedStored_toBC hps
               rw [hyb] at hh
               simp only [BC.ForgetHead] at hh
@@ -3848,6 +4185,9 @@ theorem bcForgettable_descend_e2 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftC
               simp only [Value.toBC, adt_args_coe, BC.ForgetHead, List.map_map, Function.comp_def,
                 BC.LftVar.toFree?_ofOpt, List.map_id'] at hh
               exact hrec hnb (hsub ht (hh T_d hd m (ηs.map some) τf (List.mem_of_getElem? hτf)))
+            · /- a set of variants is well formed only with its actual constructor in the list of
+                 variants, whose fields are BC-visible -/
+              exact absurd hwy.variants_lt_length_ksb (by omega)
 
 /-- **One path node of a composed mirror** (R-IMG-PATH, round 25). In the setting of `form_chain`,
     let the subject's path in the content `c` (tied to `T`) be `Pa ++ e :: Pb`, `Pa` structural,
@@ -4032,7 +4372,7 @@ theorem node_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {
   rcases pathNode_cases hc' hns hps hfs hev with ⟨γ, rfl, rfl⟩ | ⟨vis, ℓ', α, rfl, rfl⟩ |
       ⟨ℓ', α₀', α, τ_p₁, vis, β₀, β, τ_f, τs, rfl, rfl⟩ | ⟨s, bb, τ_i_0, τ, rfl, rfl⟩ |
       ⟨a, τ_p₁, τ_c₁, β, τ_f, rfl, rfl⟩ | ⟨α, τ'_p, β, τ_f, rfl, rfl⟩ |
-      ⟨T', m, hdr, τs, vs, ηs, ζ, φ, k, rfl, rfl, hk⟩
+      ⟨T', m, hdr, τs, vs, ηs, ζ, φ, k, rfl, rfl, hk⟩ | ⟨T', m, τs, vs, W, k, rfl, rfl, hk⟩
   · -- a fake mutable loan: its content's tie, or the kill-step
     simp only [Value.toBC] at hinv hwnBC
     rcases hinv.1 _ _ rfl with ht | ⟨hk, hbl⟩
@@ -4138,7 +4478,7 @@ theorem node_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {
           ∃ Α' U, HasType D Δ (Env.hctx Γ Ω) Α' c' U ∧ FieldGood D Δ Γ' Ω U :=
       fun V ⟨Α', hV⟩ hDV hne =>
         .inr (.inl (.foldDecl rfl hs hn hk ⟨Α', BC.Subtype.mono hleK hV⟩ hDV hne))
-    rcases hinv.2.2.2.2.2 _ _ _ hσ with hGσ | ⟨hkf, hbl⟩ | ⟨V, Α₃, hσV, hGV, hV⟩
+    rcases hinv.2.2.2.2.2.1 _ _ _ hσ with hGσ | ⟨hkf, hbl⟩ | ⟨V, Α₃, hσV, hGV, hV⟩
     · rcases hGσ.view hD with ⟨hen, -, hl⟩ |
           ⟨T₀, T_d₀, m', αs₀, τs₀, g, K₀, i₀, Α₀', -, -, -, -, -, hv, heqV⟩
       · rcases Env.form_fold_core hwf hhw hle hm hrn hζ hen hl
@@ -4160,7 +4500,7 @@ theorem node_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {
                 (by simpa [BC.TypeDecl.fieldTypes_of_ctorExists_nil hex] using hτf)⟩)
           · exact hexs _ ⟨∅, .reflOld rfl⟩ hDV fun T_d' hd' => (hd.unique hd') ▸ hex
     · exact (hkill hkf hbl (.inl ⟨nofun, nofun⟩)).imp_right .inl
-    · rcases hV with ⟨αs'', τs', rfl⟩ | ⟨n', τs', υs, rfl⟩
+    · rcases hV with ⟨αs'', τs', rfl⟩ | ⟨n', τs', υs, rfl⟩ | ⟨τs', W, rfl⟩
       · rcases hGV.view hD with ⟨hVe, hVw, hVh⟩ |
             ⟨T₀, T_d₀, m', αs₀, τs₀, g, K₀, i₀, Α₀', -, -, -, -, -, hv, heqV⟩
         · rw [hσ] at hσV
@@ -4193,6 +4533,54 @@ theorem node_tie {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : Env} {
       · rw [hσ] at hσV
         obtain ⟨Α', U, hU, hmem⟩ := fold_adtStruct_tie hwf hm hrn hζ hk hσ hσV
         exact .inr (.inr ⟨Α', U, hU, FieldGood.cons hD hGV hmem⟩)
+      · rw [hσ] at hσV
+        obtain ⟨Α', U, υs', hU, hW, hmem⟩ := fold_adtVariants_tie hwf hm hrn hζ hk hσ hσV
+        exact .inr (.inr ⟨Α', U, hU, FieldGood.variants hD hGV hW hmem⟩)
+  · /- a set of variants: the field of its actual constructor `m` (at the position `m` of the list
+       of variants of its BC view, `m < |W|` by well-formedness) is tied to a field type of a
+       `FieldGood` type, or the BC view is forgettable (the kill-step, or a forgettable ADT type
+       carried to the subject, `bcForgettable_descend_e2`) -/
+    have hmW : m < W.length := hwn.variants_lt_length_ksb
+    have hσv : (Value.variants T' m τs vs W).toBC =
+        .variants T' τs (W.set m (some (vs.map Value.toBC))) := by
+      simp only [Value.toBC]
+    have hlk : BC.Variants.lookup (W.set m (some (vs.map Value.toBC))) m =
+        some (vs.map Value.toBC) := BC.Variants.lookup_set_self hmW
+    obtain ⟨hkv, rfl⟩ := List.getElem?_eq_some_iff.mp hk
+    have hkm : k < (vs.map Value.toBC).length := by simpa using hkv
+    have hmemk : vs[k].toBC ∈ vs.map Value.toBC := List.mem_map_of_mem (List.getElem_mem hkv)
+    rcases hinv.2.2.2.2.2.2 _ _ _ hσv with hGσ | ⟨hkf, hbl⟩ | ⟨V, Α₃, hσV, hGV, hV⟩
+    · rw [hσv] at hGσ
+      exact .inr (.inr ⟨∅, _, hrefl, FieldGood.variants hD hGσ (BC.Variants.lookup_mem hlk) hmemk⟩)
+    · exact (hkill hkf hbl (.inl ⟨nofun, nofun⟩)).imp_right .inl
+    · have hσV' := hσV
+      rw [hσv] at hσV'
+      rcases hV with ⟨τs', W', rfl⟩ | ⟨αs', τs', rfl⟩ | ⟨n', τs', υs', rfl⟩
+      · obtain ⟨υs', hk', hl', hf⟩ := variants_tie_variants hσV' hlk hkm
+        have h := hf.toSubtype
+        simp only [List.getElem_map] at h
+        exact .inr (.inr ⟨Α₃, υs'[k], h,
+          FieldGood.variants hD hGV (BC.Variants.lookup_mem hl') (List.getElem_mem hk')⟩)
+      · rcases FieldGood.adt hD hGV with hFV | hfg
+        · obtain ⟨ib, hbi⟩ := List.mem_iff_getElem?.mp hm
+          exact .inl (bcForgettable_descend_e2 hwf hhw hle hbi (.field k :: Pb) hrn
+            (.subtype (BC.Subtype.mono hleK hσV.toSubtype)
+              (hFV.mono_alpha (Finset.empty_subset _))) hancn
+            (fun e' he' => (List.mem_cons.mp he').elim (fun h => h ▸ hev) (hnvb e'))
+            (Read.cons_iff.mpr ⟨_, hc', hr'⟩))
+        · obtain ⟨αs₁, T_d, hk', rfl, hd, hex, hf⟩ := variants_tie_adt hσV' hlk hkm
+          have h := hf.toSubtype
+          simp only [List.getElem_map] at h
+          exact .inr (.inr ⟨Α₃, _, h, hfg T_d m k _ αs₁ rfl hd hex (List.getElem?_eq_getElem hk')⟩)
+      · have hm0 : ∀ T_d, D.HasTypeDecl T' T_d → T_d.constructors.length = 1 → m = 0 :=
+          fun T_d hd hone => by
+            obtain ⟨-, ⟨T_d', hd', hmc, -⟩, -⟩ := hwn
+            obtain rfl := hd.unique hd'
+            omega
+        obtain ⟨hk', hf⟩ := variants_tie_cons hσV' hlk hkm hm0
+        have h := hf.toSubtype
+        simp only [List.getElem_map] at h
+        exact .inr (.inr ⟨Α₃, υs'[k], h, FieldGood.cons hD hGV (List.getElem_mem hk')⟩)
 
 /-- **The composed mirror** (R-IMG-NEST, R-IMG-PATH). In a state `Ω` well formed in `Γ` with
     `hidden_wf`, and a weakening `Γ'` of `Γ`, let a content `c` with hidden anchors, read at `Pc` in
@@ -4554,7 +4942,7 @@ theorem form_nestedG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : En
                 ⟨γ, rfl, rfl⟩ | ⟨vis, ℓ', α, rfl, rfl⟩ |
                 ⟨ℓ', α₀', α, τ_p₁, vis, β₀, β', τ_f, τs, rfl, rfl⟩ | ⟨s, bb, τ_i_0, τ, rfl, rfl⟩ |
                 ⟨a, τ_p₁, τ_c₁, β', τ_f, rfl, -⟩ | ⟨α, τ'_p, β', τ_f, rfl, -⟩ |
-                ⟨T, m, hdr, τs, vs, ηs, ζ, φ, k, rfl, -, -⟩
+                ⟨T, m, hdr, τs, vs, ηs, ζ, φ, k, rfl, -, -⟩ | ⟨T, m, τs, vs, W, k, rfl, rfl, hk⟩
               · exact hns (Value.visibleAlong_nil c')
               · exact hns (Value.visibleAlong_nil c')
               · exact hns (Value.visibleAlong_nil c')
@@ -4562,6 +4950,12 @@ theorem form_nestedG {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω : En
               · exact harl ⟨a, τ_p₁, τ_c₁, β', τ_f, rfl⟩
               · exact harb ⟨α, τ'_p, β', τ_f, rfl⟩
               · exact hfold ⟨T, m, hdr, τs, vs, ηs, ζ, φ, rfl⟩
+              · /- a well-formed set of variants has its actual constructor in its list of
+                   variants: its fields are entered visibly -/
+                have hmW := ((hwf.bindingsWf _ hm).read_at hn hD).variants_lt_length_ksb
+                refine hns ?_
+                simp only [Value.VisibleAlong]
+                exact ⟨hmW, c', hk, trivial⟩
 
 end BorrowCheck.LLBCA.PinnedFormSteps
 

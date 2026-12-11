@@ -37,8 +37,8 @@ theorem Value.pinChildAt_of_head_m605B {v c : Value} {e : PathElem}
               revert hc
               simp [Value.pinChildAt, Value.childAt]
       | false => simp [Value.pinSpineHead] at hh
-  | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow
-  | activatedResLoan =>
+  | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | variants | ifThenElse
+  | activatedResBorrow | activatedResLoan =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
           revert hc
@@ -50,8 +50,8 @@ theorem Value.pinChildAt_of_head_m605B {v c : Value} {e : PathElem}
 /-- Proof-only (round m605B; round m590A's `Value.revealHead_m590A`): the heads a revealable path goes
     through. -/
 def Value.revealHead_m605B : Value → Bool
-  | .tuple .. | .mutBorrow .. | .fakeMutLoan .. | .shrLoan .. | .box .. | .adt .. | .ifThenElse ..
-  | .activatedResBorrow .. => true
+  | .tuple .. | .mutBorrow .. | .fakeMutLoan .. | .shrLoan .. | .box .. | .adt .. | .variants ..
+  | .ifThenElse .. | .activatedResBorrow .. => true
   | .resLoan res .. => res
   | _ => false
 
@@ -67,7 +67,8 @@ theorem Value.revealHead_of_revealableChildAt_m605B {v c : Value} {e : PathElem}
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse =>
               simp [Value.revealableChildAt, Value.upToFoldedChildAt] at h
-  | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow => rfl
+  | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | variants | ifThenElse
+  | activatedResBorrow => rfl
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | cyclicResLoan | bot
   | fnPtr | activatedResLoan =>
@@ -88,7 +89,8 @@ theorem Value.revealableChildAt_of_head_m605B {v c : Value} {e : PathElem}
               revert hc
               simp [Value.revealableChildAt, Value.upToFoldedChildAt, Value.childAt]
       | false => simp [Value.revealHead_m605B] at hh
-  | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow =>
+  | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | variants | ifThenElse
+  | activatedResBorrow =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
           revert hc
@@ -102,6 +104,7 @@ def Value.visHead_m605B : Value → Bool
   | .tuple .. | .mutBorrow .. | .fakeMutLoan .. | .shrLoan .. | .box .. | .ifThenElse .. => true
   | .resLoan res .. => res
   | .adt _ _ cons .. => cons
+  | .variants _ n _ _ V => decide (n < V.length)
   | _ => false
 
 /-- A visible step is a child step of a node with a visible head. -/
@@ -130,6 +133,14 @@ theorem Value.visHead_of_visibleChildAt_m605B {v c : Value} {e : PathElem}
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse =>
               simp [Value.visibleChildAt] at h
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          by_cases hn : n < V.length
+          · revert h
+            simp [Value.visibleChildAt, Value.childAt, Value.visHead_m605B, hn]
+          · simp [Value.visibleChildAt, hn] at h
+      | deref | loan | bot | var | cycle | ifThenElse => simp [Value.visibleChildAt] at h
   | tuple | mutBorrow | fakeMutLoan | shrLoan | box | ifThenElse =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
@@ -162,6 +173,12 @@ theorem Value.visibleChildAt_of_head_m605B {v c : Value} {e : PathElem}
               revert hc
               simp [Value.visibleChildAt, Value.childAt]
       | false => simp [Value.visHead_m605B] at hh
+  | variants T n τs vs V =>
+      have hn : n < V.length := by simpa [Value.visHead_m605B] using hh
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse =>
+          revert hc
+          simp [Value.visibleChildAt, Value.childAt, hn]
   | tuple | mutBorrow | fakeMutLoan | shrLoan | box | ifThenElse =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
@@ -182,6 +199,14 @@ theorem Value.revealableChildAt_of_visibleChildAt_m605B {v c : Value} {e : PathE
   cases h1
   exact hc'
 
+/-- Merge m638: a snapshot erasure of a set of variants keeps the number of variants. -/
+theorem _root_.BorrowCheck.BC.SnapErasure.variants_length_m638 {Γ : BC.LftCtx} {F : BC.LftSet}
+    {T : String} {τs τs' : List BC.Ty} {V V' : List (Option (List BC.Ty))}
+    (h : BC.SnapErasure D Γ F (.variants T τs V) (.variants T τs' V')) : V.length = V'.length := by
+  cases h with
+  | variants hlen => exact hlen
+  | refl => rfl
+
 namespace Value.VGE_m123D
 
 variable {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -194,7 +219,7 @@ theorem pinSpineHead_back_m605B {A : BC.LftSet} {x x' : Value}
   | refl | hide | shrLoan | box | fakeMutLoan | tuple | mutBorrow | mutLoan | cyclicMutLoan
   | virtualMutLoan | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | resBorrow
   | cyclicResBorrow | activatedResBorrow | resLoan | cyclicResLoan | activatedResLoan | ifThenElse
-  | cons | unfold => exact hs
+  | cons | unfold | variants => exact hs
 
 theorem revealHead_back_m605B {A : BC.LftSet} {x x' : Value}
     (h : Value.VGE_m123D D Δ Γ A x x') (hs : x'.revealHead_m605B = true) :
@@ -203,7 +228,7 @@ theorem revealHead_back_m605B {A : BC.LftSet} {x x' : Value}
   | refl | hide | shrLoan | box | fakeMutLoan | tuple | mutBorrow | mutLoan | cyclicMutLoan
   | virtualMutLoan | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | resBorrow
   | cyclicResBorrow | activatedResBorrow | resLoan | cyclicResLoan | activatedResLoan | ifThenElse
-  | cons | unfold => exact hs
+  | cons | unfold | variants => exact hs
 
 /-- **A visible head goes back across a VGE, except at an in-place unfold** (whose source is a fold
     hiding nothing). -/
@@ -217,6 +242,12 @@ theorem visHead_back_m605B {A : BC.LftSet} {x x' : Value}
   | virtualMutLoan | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | resBorrow
   | cyclicResBorrow | activatedResBorrow | resLoan | cyclicResLoan | activatedResLoan | ifThenElse
   | cons => exact .inl hs
+  | variants _ _ hte =>
+      obtain ⟨X, hX⟩ := hte
+      have hlenV := BC.SnapErasure.variants_length_m638 hX
+      left
+      simp only [Value.visHead_m605B, decide_eq_true_eq] at hs ⊢
+      omega
 
 /-! ## Paths across a VGE, backwards -/
 
@@ -261,7 +292,7 @@ theorem pinBlocks_fwd_m605B {A : BC.LftSet} {x x' : Value} {H : Lifetime → Pro
   | refl | hide | shrLoan | box | fakeMutLoan | tuple | mutBorrow | mutLoan | cyclicMutLoan
   | virtualMutLoan | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | resBorrow
   | cyclicResBorrow | activatedResBorrow | cyclicResLoan | activatedResLoan | ifThenElse | cons
-  | unfold => exact hb
+  | unfold | variants => exact hb
 
 /-- **A pinnable path of the target is one of the source**: a blocker of the source on the path is
     one of the target at the same position (`pinBlocks_fwd_m605B`, `read_fwd`). -/
@@ -281,7 +312,7 @@ theorem inv_fold_m605B {A : BC.LftSet} {x : Value} {T : String} {n : Nat}
   generalize ht : Value.adt T n false hd τs υs ηs ζ φ = t at h ⊢
   cases h with
   | refl => rfl
-  | cons | unfold => cases ht
+  | cons | unfold | variants => cases ht
   | hide | shrLoan | box | fakeMutLoan | tuple | mutBorrow | mutLoan | cyclicMutLoan
   | virtualMutLoan | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | resBorrow
   | cyclicResBorrow | activatedResBorrow | resLoan | cyclicResLoan | activatedResLoan
@@ -302,7 +333,7 @@ theorem inv_arl_m605B {A : BC.LftSet} {x : Value} {a : Option Lifetime} {τ_p τ
   | hide | shrLoan | box | fakeMutLoan | tuple | mutBorrow | mutLoan | cyclicMutLoan
   | virtualMutLoan | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | resBorrow
   | cyclicResBorrow | activatedResBorrow | resLoan | cyclicResLoan | ifThenElse | cons
-  | unfold => cases ht
+  | unfold | variants => cases ht
 
 /-- **An IFR position of the target is one of the source**: the revealable path goes back, and the fold
     read there is the source's (`inv_fold_m605B`), with the same field and its visible path. -/
@@ -380,6 +411,10 @@ theorem ffCount_le_m605B {A : BC.LftSet} {v v' : Value} (h : Value.VGE_m123D D �
       | none => exact le_refl _
       | some w => exact le_refl _
   | @tuple A vs vs' hlen _ ih =>
+      simp only [Value.ffCount_m605B]
+      exact Values.sum_le_m123D (Values.ffCount_m605B D Δ Γ) (Value.ffCount_m605B D Δ Γ)
+        (fun _ _ => by simp [Values.ffCount_m605B]) vs vs' hlen fun i hi _ => ih i hi
+  | @variants A T n τs vs vs' V V' hlen _ _ _ _ ih =>
       simp only [Value.ffCount_m605B]
       exact Values.sum_le_m123D (Values.ffCount_m605B D Δ Γ) (Value.ffCount_m605B D Δ Γ)
         (fun _ _ => by simp [Values.ffCount_m605B]) vs vs' hlen fun i hi _ => ih i hi

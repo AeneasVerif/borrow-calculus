@@ -82,6 +82,13 @@ private theorem Read.symbolicIds_subset {v w : Value} {P : PathElems}
       exact Finset.mem_union_right _
         ((mem_foldl_union Value.symbolicIds _ ∅ s).mpr
           (Or.inr ⟨_, List.mem_of_getElem? hget, ih hs⟩))
+  | fieldVariants hv hget hp hi ih =>
+      subst hv
+      simp only [Value.symbolicIds]
+      intro s hs
+      exact Finset.mem_union_right _
+        ((mem_foldl_union Value.symbolicIds _ ∅ s).mpr
+          (Or.inr ⟨_, List.mem_of_getElem? hget, ih hs⟩))
 
 private theorem EnvRead.symbolicIds_subset {Ω : Env} {π : Path} {v : Value}
     (h : EnvRead Ω π v) : v.symbolicIds ⊆ Ω.symbolicIds := by
@@ -590,7 +597,7 @@ private theorem Write.leaf_mutBorrow_back {v out old new : Value} {P Q : PathEle
     | deadMutBorrow hs hp ho | deadShrBorrow hs hp ho
     | resLoan hs hp ho | activatedResLoan hs hp ho | activatedResBorrow hs hp ho
     | cyclicResLoan hs hp ho | fieldTuple hs hg hp ho | fieldAdt hs hg hp ho
-    | ifThenElse hs hp ho => cases ho
+    | fieldVariants hs hg hp ho | ifThenElse hs hp ho => cases ho
 
 private theorem Write.leaf_pinnedMutBorrow_back {v out old new : Value} {P Q : PathElems}
     {ℓ : LoanId} {α₀ : Lifetime} {β_c : Option Lifetime} {p₀ p τ_c : BC.Ty} {c : Value}
@@ -615,6 +622,7 @@ private theorem Write.leaf_pinnedMutBorrow_back {v out old new : Value} {P Q : P
     | fakeMutLoan hs hp ho | shrLoan hs hp ho | bot hs hp ho | deadMutBorrow hs hp ho | deadShrBorrow hs hp ho
     | resLoan hs hp ho | activatedResLoan hs hp ho | activatedResBorrow hs hp ho
     | cyclicResLoan hs hp ho | fieldTuple hs hg hp ho | fieldAdt hs hg hp ho
+        | fieldVariants hs hg hp ho
     | ifThenElse hs hp ho => cases ho
 
 private theorem Write.leaf_resLoan_back {v out old new : Value} {P Q : PathElems}
@@ -640,7 +648,8 @@ private theorem Write.leaf_resLoan_back {v out old new : Value} {P Q : PathElems
     | cyclicMutBorrow hs hp ho
     | virtualMutLoan hs hp ho | fakeMutLoan hs hp ho | shrLoan hs hp ho | bot hs hp ho | deadMutBorrow hs hp ho | deadShrBorrow hs hp ho
     | activatedResLoan hs hp ho | activatedResBorrow hs hp ho | cyclicResLoan hs hp ho
-    | fieldTuple hs hg hp ho | fieldAdt hs hg hp ho | ifThenElse hs hp ho => cases ho
+    | fieldTuple hs hg hp ho | fieldAdt hs hg hp ho | fieldVariants hs hg hp ho
+        | ifThenElse hs hp ho => cases ho
 
 private theorem update_read_family {Ω : Env} {i : Nat} {v out : Value}
     {α : Type} {F : α → Value}
@@ -934,6 +943,14 @@ private theorem lifetimes_foldl_set {vs : List Value} {i : Nat} {old new : Value
     rw [List.foldl_map, List.foldl_map]
   rw [key, key, hmap]
 
+/-- Folding over a list with one entry replaced by another the fold step cannot tell apart. -/
+private theorem foldl_set_congr {α β : Type} (f : β → α → β) {a b : α}
+    (hab : ∀ x, f x a = f x b) :
+    ∀ (l : List α) (n : Nat) (init : β), (l.set n a).foldl f init = (l.set n b).foldl f init
+  | [], _, _ => rfl
+  | _ :: _, 0, _ => by simp [hab]
+  | c :: l, n + 1, init => by simpa using foldl_set_congr f hab l n (f init c)
+
 /-- Replacing a subvalue by one whose BC view has the same lifetimes keeps the lifetimes of
     the BC view (the lifetime counterpart of `Write.toBC_congr`). -/
 private theorem Write.toBC_lifetimes_congr {source target old new : Value} {P : PathElems}
@@ -1007,6 +1024,12 @@ private theorem Write.toBC_lifetimes_congr {source target old new : Value} {P : 
       | true =>
           simp only [Value.toBC, BC.Ty.lifetimes]
           exact lifetimes_foldl_set hget hb
+  | fieldVariants hv hget hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
+      have hset := lifetimes_foldl_set hget hb
+      simp only [Value.toBC, BC.Ty.lifetimes]
+      exact foldl_set_congr _ (fun x => by simp only [hset]) _ _ _
 
 /-- Turning a literal into a symbolic literal keeps `hidden_wf`: the hidden list and the fold
     anchors are unchanged, and so are the lifetimes of the BC views. -/
@@ -1240,7 +1263,8 @@ private theorem MutRead.write_toBCWithSymbolicIds {v old new out : Value}
               | var hv | derefMutBorrow hv | pinnedMutBorrow hv
               | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
               | bot hv | deadMutBorrow hv | deadShrBorrow hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
-              | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
+              | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | fieldVariants hv
+                  | ifThenElse hv => cases hv
   | derefMutBorrow hv hp hi ih =>
       subst hv; subst hp
       cases Pi with
@@ -1268,7 +1292,8 @@ private theorem MutRead.write_toBCWithSymbolicIds {v old new out : Value}
               | var hv | derefBox hv | pinnedMutBorrow hv
               | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
               | bot hv | deadMutBorrow hv | deadShrBorrow hv | resLoan hv | activatedResLoan hv | activatedResBorrow hv
-              | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
+              | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | fieldVariants hv
+                  | ifThenElse hv => cases hv
   | fakeMutLoan hv hp hi ih =>
       subst hv; subst hp
       cases Pi with
@@ -1297,7 +1322,7 @@ private theorem MutRead.write_toBCWithSymbolicIds {v old new out : Value}
               | cyclicMutBorrow hv | virtualMutLoan hv | shrLoan hv | bot hv | resLoan hv
               | deadMutBorrow hv | deadShrBorrow hv
               | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
-              | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
+              | fieldTuple hv | fieldAdt hv | fieldVariants hv | ifThenElse hv => cases hv
   | resLoan hv hp hi ih =>
       subst hv; subst hp
       cases Pi with
@@ -1326,7 +1351,7 @@ private theorem MutRead.write_toBCWithSymbolicIds {v old new out : Value}
               | var hv | derefBox hv | derefMutBorrow hv | pinnedMutBorrow hv
               | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
               | bot hv | deadMutBorrow hv | deadShrBorrow hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
-              | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
+              | fieldTuple hv | fieldAdt hv | fieldVariants hv | ifThenElse hv => cases hv
   | virtualBottom hv hp hi ih =>
       subst hp
       exact (BC.PathElems.bot_not_mem_toLLBCA Pi (he ▸ List.mem_cons_self)).elim
@@ -1367,7 +1392,7 @@ private theorem MutRead.write_toBCWithSymbolicIds {v old new out : Value}
               | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
               | deadMutBorrow hv | deadShrBorrow hv
               | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
-              | fieldAdt hv | ifThenElse hv => cases hv
+              | fieldAdt hv | fieldVariants hv | ifThenElse hv => cases hv
   | fieldAdt hv hg hp hi ih =>
       subst hv; subst hp
       have hcons := hu.adt_cons
@@ -1406,7 +1431,7 @@ private theorem MutRead.write_toBCWithSymbolicIds {v old new out : Value}
               | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
               | deadMutBorrow hv | deadShrBorrow hv
               | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
-              | fieldTuple hv | ifThenElse hv => cases hv
+              | fieldTuple hv | fieldVariants hv | ifThenElse hv => cases hv
 
 private theorem envWrite_toBCWithSymbolicIds {Ω Ω' : Env} {Ω_r' : BC.Env}
     {Γ : LftCtx} {p : BC.Place} {σ : SymbolicId → SymbolicId}
@@ -1521,7 +1546,8 @@ private theorem literal_of_mutable_image {D : BC.DeclCtx} {Δ : TyVarCtx}
     | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow
     | deadShrBorrow | resLoanReserved | resLoanVisible | resBorrowReserved
     | resBorrowMutable | activatedResLoan | activatedResBorrow | cyclicResLoanVisible
-    | cyclicResBorrow | box | adt | cons | bot | litVisible | ifThenElseTrue | ifThenElseFalse =>
+    | cyclicResBorrow | box | adt | variants | cons | bot | litVisible | ifThenElseTrue
+    | ifThenElseFalse =>
       intros
       simp only [reduceCtorEq] at *
 

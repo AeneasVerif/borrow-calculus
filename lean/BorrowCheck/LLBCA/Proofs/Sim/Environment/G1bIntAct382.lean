@@ -825,6 +825,24 @@ theorem BC.Forgettable.replaceMonoAt_m389B (hD : D.WellFormed) {Δ : BC.TyVarCtx
       refine ⟨Α', hfu, fun w σ' hr hw => ?_⟩
       cases hr with
       | @ite1 _ _ _ τ₁' _ _ _ hr' => exact .ifThenElse rfl hh.1 (hcb w τ₁' hr' hw)
+  | @variants T τs V n υs k υ u P hl hget _ ih =>
+      intro hd Α ins hwf hF
+      have hh := hF.forgetHead hD hwf
+      simp only [BC.ForgetHead] at hh
+      have hkl := List.getElem?_eq_some_iff.mp hget
+      have hwk := (BC.Ty.WellFormed.variants_inv hwf).2 _ _ hl _ hkl.1
+      rw [hkl.2] at hwk
+      obtain ⟨Α', hfu, hcb⟩ := ih
+        (fun h' => hd (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h'))) hwk
+        (hh _ (BC.Variants.lookup_mem hl) _ (List.mem_of_getElem? hget))
+      refine ⟨Α', hfu, fun w σ' hr hw => ?_⟩
+      cases hr with
+      | variants hl₀ hk₀ hr' =>
+          rw [hl] at hl₀
+          cases hl₀
+          rw [hget] at hk₀
+          cases hk₀
+          exact BC.Forgettable.variants_setField_m639 hD hwf hl hF (hcb w _ hr' hw)
 
 /-- Round m389B: **a reserved-loan type keeps its forgettability at one index and flag when its
     future does** (round m382B's `Forgettable.resLoanF_m382B` at a single index). -/

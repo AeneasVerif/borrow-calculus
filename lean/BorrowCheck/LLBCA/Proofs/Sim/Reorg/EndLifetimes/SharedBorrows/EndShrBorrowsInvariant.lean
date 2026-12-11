@@ -187,6 +187,26 @@ theorem Value.Frozen.endHardShrBorrows_eq
                     ihTail hfrozen.2 (by simp at hsize ⊢; omega)⟩
             exact listKey vs hfrozen.1
               (by simp at hsize ⊢; omega)
+        | variants T k τs vs V =>
+            simp only [Value.endHardShrBorrows,
+              Values.endHardShrBorrows_eq_map]
+            congr 1
+            have listKey : ∀ vs : List Value,
+                Values.Frozen Γ vs →
+                sizeOf (Value.tuple vs) < n + 1 →
+                vs.map (Value.endHardShrBorrows Ξ) = vs := by
+              intro vs
+              induction vs with
+              | nil =>
+                  intro hfrozen hsize
+                  rfl
+              | cons v vs ihTail =>
+                  intro hfrozen hsize
+                  simp only [List.map_cons, List.cons.injEq]
+                  exact ⟨ih (by simp at hsize; omega) hfrozen.1,
+                    ihTail hfrozen.2 (by simp at hsize ⊢; omega)⟩
+            exact listKey vs hfrozen.1
+              (by simp at hsize ⊢; omega)
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hfrozen
 
 private theorem Values.AllValidLifetimes.of_get {Γ : BC.LftCtx}
@@ -328,6 +348,16 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
         | some hdr =>
             obtain ⟨lfts, θ₀⟩ := hdr
             exact ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2.1, hfields⟩
+    | variants T k τs vs V =>
+        rw [Value.endHardShrBorrows, Values.endHardShrBorrows_eq_map]
+        exact ⟨Values.AllValidLifetimes.of_get (fun i hi => by
+          have hiSource : i < vs.length := by simpa using hi
+          simpa only [List.getElem_map] using
+            ih (sizeOf vs[i]) (by
+              have hlt := Values.getElem_sizeOf_lt vs i hiSource
+              simp at hsize
+              omega)
+              (Values.AllValidLifetimes.get hvalid.1 i hiSource) rfl), hvalid.2⟩
 
 
 /-- The BC step back of `Value.endHardShrBorrows`, which needs no hidden-lifetime premise:
@@ -446,6 +476,16 @@ theorem Value.endHardShrBorrows_subtypeBack {Δ : TyVarCtx}
                   have hlt := Values.getElem_sizeOf_lt vs k hkSource
                   simp at hsize
                   omega) (Values.WellFormed.get hwf.adt_values k hkSource) rfl)
+    | variants T n τs vs V =>
+        obtain ⟨-, ⟨T_dF, -, -, hbcF, -⟩, hvs⟩ := hwf
+        simp only [Value.endHardShrBorrows, Values.endHardShrBorrows_eq_map, Value.toBC]
+        exact BC.SubtypeM.variants_set_fields_of_set hbcF (by simp) (fun j hj _ => by
+          have hjSource : j < vs.length := by simpa using hj
+          simpa only [List.getElem_map, List.map_map, Function.comp_apply] using
+            ih (sizeOf vs[j]) (by
+              have hlt := Values.getElem_sizeOf_lt vs j hjSource
+              simp at hsize
+              omega) (Values.WellFormed.get hvs j hjSource) rfl)
 
 /-- Ending the hard shared borrows transports LLBCα forgettability directly, in every field
     context `Γe` above the context `Γ` the value is well formed in (`EndFieldCtx Γ Γ Γe`): shared
@@ -552,6 +592,14 @@ theorem Forgettable.endHardShrBorrows {Δ : TyVarCtx} {Γ Ξ Γe : BC.LftCtx}
         ih k hk' hctx'
           (fun η hη => hHL η (List.mem_append_right _ (Values.mem_hidden_of_getElem hk' hη)))
           fun hr => hback (.fieldAdt rfl (List.getElem?_eq_getElem hk') rfl hr)
+  | @variants Γe Α inside v T n τs vs V hv _ hbc ih =>
+      subst hv
+      simp only [Value.endHardShrBorrows, Values.endHardShrBorrows_eq_map]
+      refine .variants rfl (fun k hk => ?_) hbc
+      have hk' : k < vs.length := by simpa using hk
+      simpa only [List.getElem_map] using
+        ih k hk' hctx (fun η hη => hHL η (Values.mem_hidden_of_getElem hk' hη))
+          fun hr => hback (.fieldVariants rfl (List.getElem?_eq_getElem hk') rfl hr)
   | ifThenElse he _ ht ih =>
       subst he; simp only [Value.endHardShrBorrows]
       exact .ifThenElse rfl (ih hctx hHL fun hr => hback (.ifThenElse rfl rfl hr)) ht
@@ -1012,6 +1060,55 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                 have hkSource : k < vs.length := by simpa using hk
                 simpa only [List.getElem_map] using
                   (hresults k hkSource).subtypeBack)
+    | variants T k τs vs V =>
+        have hresults : ∀ i (hi : i < vs.length),
+            Value.EndHardShrResult D Δ Γ Α Ξ vs[i] allowDead := by
+          intro i hi
+          exact ih (sizeOf vs[i]) (by
+            have hlt := Values.getElem_sizeOf_lt vs i hi
+            simp at hsize
+            omega) (Values.WellFormed.get hwf.2.2 i hi)
+              (Values.AllValidLifetimes.get hval.1 i hi)
+              (fun η hη => hHL η (Values.mem_hidden_of_getElem hi hη)) rfl
+        have hfieldsWf :
+            Values.WellFormed D Δ Γ Α
+              (vs.map (Value.endHardShrBorrows Ξ)) allowDead :=
+          Values.WellFormed.of_get (fun i hi => by
+            have hiSource : i < vs.length := by simpa using hi
+            simpa only [List.getElem_map] using
+              (hresults i hiSource).wellFormed)
+        have htargetWf :
+            (Value.variants T k τs (vs.map (Value.endHardShrBorrows Ξ)) V).WellFormed
+              D Δ Γ Α allowDead := by
+          obtain ⟨hnone, ⟨T_d, hd, hn, hbc, hctor⟩, -⟩ := hwf
+          refine ⟨hnone, ⟨T_d, hd, hn, hbc, fun τf hτf => ?_⟩, hfieldsWf⟩
+          obtain ⟨hlenvs, hcompat⟩ := hctor τf hτf
+          refine ⟨by simpa using hlenvs, fun j hj hj' => ?_⟩
+          have hjSource : j < vs.length := by simpa using hj
+          simp only [List.getElem_map]
+          exact (hresults j hjSource).shared.compatType hD (hcompat j hjSource hj')
+        refine {
+          wellFormed := by
+            simpa only [Value.endHardShrBorrows,
+              Values.endHardShrBorrows_eq_map] using htargetWf
+          subtypeBack := ?_
+          shared := by
+            simpa only [Value.endHardShrBorrows,
+              Values.endHardShrBorrows_eq_map] using
+              Value.SharedTransform.variantsAll
+                (vs := vs)
+                (vs' := vs.map (Value.endHardShrBorrows Ξ))
+                hD (by simp)
+                (fun i hi => by
+                  simpa only [List.getElem_map] using
+                    (hresults i hi).shared)
+                hwf.to_allowDead htargetWf.to_allowDead
+        }
+        simp only [Value.endHardShrBorrows, Values.endHardShrBorrows_eq_map, Value.toBC]
+        obtain ⟨T_dF, -, -, hbcF, -⟩ := hwf.2.1
+        exact BC.SubtypeM.variants_set_fields_of_set hbcF (by simp) (fun j hj _ => by
+          simpa only [List.getElem_map, List.map_map, Function.comp_apply] using
+            (hresults j (by simpa using hj)).subtypeBack)
 
 end BorrowCheck.LLBCA
 

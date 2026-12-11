@@ -160,6 +160,12 @@ theorem Ty.HasDeadBorrow.substLifetimes {D : DeclCtx} {Γ : LftCtx} {τ : Ty}
     subst heq
     simp only [Ty.substLifetimes]
     exact .ifThenElseRight rfl ih
+  | @variants v T τs V n υs k heq hn hk _ ih =>
+    subst heq
+    rw [Ty.substLifetimes_variants]
+    exact .variants (υs := υs.map (Ty.substLifetimes ρ)) rfl
+      (by rw [Variants.lookup_map_optMap, hn]; rfl) (by simpa using hk)
+      (by simpa only [List.getElem_map] using ih)
 
 theorem Ty.HasDeadBorrow.substLifetimes_iff {D : DeclCtx} {Γ : LftCtx}
     {τ : Ty} :
@@ -298,6 +304,25 @@ theorem Ty.EndLifetimes.substLifetimes {D : DeclCtx} {Γ : LftCtx} {τ τ' : Ty}
         Ty.closeBody_substLifetimes ρ.injective]
     · rw [← Ty.substLifetimes_openBody, ← LftCtx.addLives_substLifetimes]
       exact ih
+  | variants h₀ h₁ hlenτ hc hV hnone hlenυ _ ih =>
+    subst h₀ h₁
+    rw [Ty.substLifetimes_variants, Ty.substLifetimes_variants]
+    refine .variants rfl rfl (by simpa using hlenτ)
+      (fun j hj => by
+        simpa only [List.getElem_map] using (hc j (by simpa using hj)).substLifetimes ρ)
+      (by simpa using hV)
+      (fun n => by
+        rw [Variants.lookup_map_optMap_eq_none, Variants.lookup_map_optMap_eq_none]
+        exact hnone n) ?_ ?_
+    · rintro n υs υs' ⟨hn, hn'⟩
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn
+      obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn'
+      simpa using hlenυ n υs₀ υs₀' ⟨h₀, h₀'⟩
+    · rintro n υs υs' ⟨hn, hn'⟩ k hk hk'
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn
+      obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn'
+      simpa only [List.getElem_map] using
+        ih n υs₀ υs₀' ⟨h₀, h₀'⟩ k (by simpa using hk) (by simpa using hk')
 
 /-! ### Strong lifetime ending and strong endability -/
 
@@ -425,8 +450,8 @@ theorem Ty.StrongEndLifetimes.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} {Γ :
     subst h₀ h₁
     simp only [Ty.substLifetimes]
     exact .ifThenElse rfl rfl ih₀ ih₁
-  | @fnPtrLive Γ Γ' τ τ' τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs h₀ h₁ hclean hfr hΓ' hlen hlen' _
-      hτs' _ hτ'₀ hC hC' ihs ih =>
+  | @fnPtrLive Γ Γ' τ τ' τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs h₀ h₁ hclean hfr hΓ' hlen hlen' _ hτs' _
+      hτ'₀ hC hC' ihs ih =>
     subst h₀ h₁ hΓ' hτ'₀ hC'
     have hclean' := hnd hclean
     rw [Ty.substLifetimes_fnPtr] at hclean'
@@ -446,6 +471,25 @@ theorem Ty.StrongEndLifetimes.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} {Γ :
         Ty.closeBody_substLifetimes ρ.injective]
     · rw [← Ty.substLifetimes_openBody, ← LftCtx.addLives_substLifetimes]
       exact ih
+  | variants h₀ h₁ hlenτ hc hV hnone hlenυ _ ih =>
+    subst h₀ h₁
+    rw [Ty.substLifetimes_variants, Ty.substLifetimes_variants]
+    refine .variants rfl rfl (by simpa using hlenτ)
+      (fun j hj => by
+        simpa only [List.getElem_map] using (hc j (by simpa using hj)).substLifetimes ρ)
+      (by simpa using hV)
+      (fun n => by
+        rw [Variants.lookup_map_optMap_eq_none, Variants.lookup_map_optMap_eq_none]
+        exact hnone n) ?_ ?_
+    · rintro n υs υs' ⟨hn, hn'⟩
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn
+      obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn'
+      simpa using hlenυ n υs₀ υs₀' ⟨h₀, h₀'⟩
+    · rintro n υs υs' ⟨hn, hn'⟩ k hk hk'
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn
+      obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn'
+      simpa only [List.getElem_map] using
+        ih n υs₀ υs₀' ⟨h₀, h₀'⟩ k (by simpa using hk) (by simpa using hk')
 
 /-- Strong endability is invariant under renaming along a permutation. -/
 theorem Ty.StrongEndable.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -572,6 +616,12 @@ theorem Ty.StrongEndable.substLifetimes {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     subst h₀
     simp only [Ty.substLifetimes]
     exact .ifThenElse rfl ih₀ ih₁
+  | variants h₀ _ ih =>
+    subst h₀
+    rw [Ty.substLifetimes_variants]
+    refine .variants rfl fun n υs hn k hk => ?_
+    obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn
+    simpa only [List.getElem_map] using ih n υs₀ h₀ k (by simpa using hk)
 
 end perm
 

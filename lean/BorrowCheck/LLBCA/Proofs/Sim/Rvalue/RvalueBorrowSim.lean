@@ -677,7 +677,8 @@ theorem Value.SubjA_m402A.eraseBack_m402A {v r : Value} {P : PathElems} {a : Lif
     | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
     | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | box | adt | fnPtr | ifThenElse => simp [Value.eraseCyclicSets] at hnn
+    | cyclicResLoan | box | adt | fnPtr | ifThenElse | variants =>
+        simp [Value.eraseCyclicSets] at hnn
 
 /-- **A subject of `outer_nf_syn` of `x'` (a shared loan node inserted) is one of `x`** at the
     unshifted path (round m402A; a reserved borrow has nothing below it). -/
@@ -1491,6 +1492,7 @@ theorem PlaceEval.changeCtx_deref {Γ Γ' : BC.LftCtx} {Ω : Env} {β : Lifetime
   | enterDeadShrBorrow hv _ ih => exact .enterDeadShrBorrow hv (ih hk)
   | fieldTuple hv hg hP _ ih => exact .fieldTuple hv hg hP (ih hk)
   | fieldAdt hv hg hP _ ih => exact .fieldAdt hv hg hP (ih hk)
+  | fieldVariants hv hg hP _ ih => exact .fieldVariants hv hg hP (ih hk)
 
 /-- Wrapping a value in place in a hidden shared loan keeps `hidden_wf`: the hidden lists, the
     fold anchors and the BC views are unchanged. -/
@@ -2512,7 +2514,7 @@ private theorem allLive_lftsSat_ne_none {Γ : LftCtx} {τ : BC.Ty}
   revert Γ
   refine BC.Ty.induct_open (motive := fun τ => ∀ {Γ : LftCtx}, τ.LiveLifetimes Γ →
       τ.LftsSat (· ≠ none)) ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse τ
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants τ
   case lit => intros; trivial
   case var => intros; trivial
   case bot => intros; trivial
@@ -2566,6 +2568,12 @@ private theorem allLive_lftsSat_ne_none {Γ : LftCtx} {τ : BC.Ty}
     obtain ⟨-, hτs, hτ⟩ := BC.Ty.LiveLifetimes_fnPtr.mp h
     simp only [BC.Ty.LftsSat]
     exact ⟨fun _ _ => nofun, hl ihτs hτs, ihτ hτ⟩
+  case variants =>
+    intro T τs V _ ihV Γ h
+    have hV := BC.Ty.LiveLifetimes_variants.mp h
+    simp only [BC.Ty.LftsSat]
+    rw [BC.Variants.lftsSat_iff]
+    exact fun υs hυs υ hυ => ihV υs hυs υ hυ (hV υs hυs υ hυ)
 
 /-- **An extension by constraints with live longer endpoints kills nothing**: a
     lifetime of `Γ` or one of the opened `β⃗` stays live in `Γ ∪ {β⃗, C}` when the
@@ -2966,7 +2974,8 @@ private theorem Value.WellFormed.of_rvFnPtr_extend {Δ : TyVarCtx} {Γ Γ' : Lft
         rw [← hn', ← hC']
         exact ⟨_, _, rfl⟩
     | tuple he₀ | mutBorrow he₀ | shrBorrow he₀ | mutLoan he₀ | shrLoan he₀ | resBorrow he₀
-    | resLoan he₀ | box he₀ | adt he₀ | cons he₀ | bot he₀ | ifThenElse he₀ => cases he₀
+    | resLoan he₀ | box he₀ | adt he₀ | cons he₀ | bot he₀ | ifThenElse he₀ | variants he₀ =>
+        cases he₀
   obtain ⟨τs₁', τ₁', hshape₁'⟩ := hshape₁ n C τs' τ' hshape
   have hsig₁ : f_d.sig βs₁ (BC.LftVar.openFreeList (βs₁.map some) κs) τs =
       D.fnSig f βs₁ (BC.LftVar.openFreeList (βs₁.map some) κs) τs :=

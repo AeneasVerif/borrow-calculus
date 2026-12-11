@@ -111,7 +111,7 @@ theorem Value.dropDeadHidden_pinBlocks_m451A {v : Value}
       | true => simp [Value.dropDeadHidden, Value.PinBlocks, Value.ownHidden, Value.foldInfo]
   | adt => simp [Value.dropDeadHidden, Value.PinBlocks, Value.ownHidden, Value.foldInfo]
   | lit | fnPtr | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | var | tuple | mutLoan | mutBorrow | pinnedMutBorrow | cyclicMutLoan
+  | cyclicResBorrow | var | tuple | variants | mutLoan | mutBorrow | pinnedMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | box | ifThenElse =>
       simp [Value.dropDeadHidden, Value.PinBlocks, Value.ownHidden, Value.foldInfo]
 

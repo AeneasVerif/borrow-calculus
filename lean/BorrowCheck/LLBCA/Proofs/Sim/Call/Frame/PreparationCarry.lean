@@ -39,11 +39,11 @@ theorem InitialViews.skel_peelW_m173B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
       obtain ⟨hh, -⟩ := h
       cases hh
       simp only [Value.peelW_m155I, Value.skel_m166A]
-  case h_11 =>
+  case h_11 | h_20 =>
       obtain ⟨hh, hc⟩ := h
       cases hh
       simp only [Value.peelW_m155I, Value.skel_m166A, InitialViewsList.skel_peelW_m173B hc]
-  case h_20 =>
+  case h_21 =>
       cases h
       rfl
 termination_by sizeOf v

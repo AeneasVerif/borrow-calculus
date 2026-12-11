@@ -317,6 +317,9 @@ theorem Write.pmb_read_source {v new out : Value} {P : PathElems} (hwrite : Writ
   | fieldAdt hv hl hP _ _ ih =>
       obtain ⟨old, hr⟩ := ih
       exact ⟨old, .fieldAdt hv hl hP hr⟩
+  | fieldVariants hv hl hP _ _ ih =>
+      obtain ⟨old, hr⟩ := ih
+      exact ⟨old, .fieldVariants hv hl hP hr⟩
 
 /-- An environment write overwrites a value. -/
 theorem EnvWrite.pmb_envRead_source {Ω Ω' : Env} {π : Path} {nt : Value}
@@ -349,6 +352,7 @@ theorem Value.AnchorsHidden.of_anchorsDead_valid {K : BC.LftCtx} :
   | .lit _ _, _, _ => trivial
   | .var _ v, hv, h => Value.AnchorsHidden.of_anchorsDead_valid (v := v) hv h
   | .tuple vs, hv, h => Values.AnchorsHidden.of_anchorsDead_valid (vs := vs) hv h
+  | .variants _ _ _ vs _, hv, h => Values.AnchorsHidden.of_anchorsDead_valid (vs := vs) hv.1 h
   | .mutLoan .., _, _ => trivial
   | .mutBorrow _ _ _ _ _ v, hv, h => Value.AnchorsHidden.of_anchorsDead_valid (v := v) hv.2.2.2.2 h
   | .pinnedMutBorrow _ _ _ _ _ _ v, hv, h =>

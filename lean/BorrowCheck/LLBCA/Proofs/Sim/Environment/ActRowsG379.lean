@@ -93,6 +93,17 @@ theorem Write.openNodesP_le_m379B {w w' nv : Value} {P : PathElems} (hw : Write 
       have hs := Values.openNodesP_set_m79C (x := υ') hf
       simp only [Value.openNodesP_m79C]
       omega
+  | @fieldVariants v₀ v_n out₀ υ_f υ' T n τs υs V f projs Pi hv hf hP hout _ ih =>
+      intro old hr he
+      subst hv hP hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt] at hc
+      rw [hf] at hc
+      cases hc
+      have := ih hrc he
+      have hs := Values.openNodesP_set_m79C (x := υ') hf
+      simp only [Value.openNodesP_m79C]
+      omega
 
 /-- **A write of a node with a count not above the old one does not raise round m72D's count**,
     at any path. -/
@@ -134,6 +145,17 @@ theorem Write.openNodes_le_m379B {w w' nv : Value} {P : PathElems} (hw : Write w
       simp only [Value.openNodes_m72D]
       omega
   | @fieldAdt v₀ v_n out₀ υ_f υ' T n cons αs? τs υs ηs ζ φ f projs Pi hv hf hP hout _ ih =>
+      intro old hr heq
+      subst hv hP hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt] at hc
+      rw [hf] at hc
+      cases hc
+      have := ih hrc heq
+      have hs := Values.openNodes_set_m72D (x := υ') hf
+      simp only [Value.openNodes_m72D]
+      omega
+  | @fieldVariants v₀ v_n out₀ υ_f υ' T n τs υs V f projs Pi hv hf hP hout _ ih =>
       intro old hr heq
       subst hv hP hout
       obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr

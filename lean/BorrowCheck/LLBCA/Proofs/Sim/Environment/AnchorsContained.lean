@@ -40,6 +40,12 @@ theorem Write.anchorsDead_of_bot {Γ : BC.LftCtx} {w w' nt : Value} {P : PathEle
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
       exact ⟨hζ, Values.AnchorsDead.set ha
         (ih (by simpa using hP) (hget ▸ Values.AnchorsDead.get ha _ hi))⟩
+  | fieldVariants hv hl hP' hout _ ih =>
+      subst hv hP' hout
+      intro ha
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
+      exact Values.AnchorsDead.set ha
+        (ih (by simpa using hP) (hget ▸ Values.AnchorsDead.get ha _ hi))
 
 /-- An environment write keeps every binding's fold anchors dead when it writes below a bottom
     or writes a value whose fold anchors are dead. -/
@@ -71,6 +77,8 @@ theorem Value.anchorsDead_eraseCyclicSets {Γ : BC.LftCtx} :
   | .var _ v => by
       simp only [Value.eraseCyclicSets, Value.AnchorsDead, Value.anchorsDead_eraseCyclicSets v]
   | .tuple vs => by
+      simp only [Value.eraseCyclicSets, Value.AnchorsDead, Values.anchorsDead_eraseCyclicSets vs]
+  | .variants _ _ _ vs _ => by
       simp only [Value.eraseCyclicSets, Value.AnchorsDead, Values.anchorsDead_eraseCyclicSets vs]
   | .mutBorrow _ _ _ _ _ v => by
       simp only [Value.eraseCyclicSets, Value.AnchorsDead, Value.anchorsDead_eraseCyclicSets v]
@@ -120,6 +128,9 @@ theorem Value.anchorsContained_eraseCyclicSets {Γ : BC.LftCtx} :
       simp only [Value.eraseCyclicSets, Value.AnchorsContained,
         Value.anchorsContained_eraseCyclicSets v]
   | .tuple vs => by
+      simp only [Value.eraseCyclicSets, Value.AnchorsContained,
+        Values.anchorsContained_eraseCyclicSets vs]
+  | .variants _ _ _ vs _ => by
       simp only [Value.eraseCyclicSets, Value.AnchorsContained,
         Values.anchorsContained_eraseCyclicSets vs]
   | .mutBorrow _ _ _ _ _ v => by
@@ -229,6 +240,7 @@ theorem Value.AnchorsContained.killSet {K : BC.LftCtx} (A : Finset Lifetime) :
   | .lit _ _, _ => trivial
   | .var _ v, h => Value.AnchorsContained.killSet A (v := v) h
   | .tuple vs, h => Values.AnchorsContained.killSet A (vs := vs) h
+  | .variants _ _ _ vs _, h => Values.AnchorsContained.killSet A (vs := vs) h
   | .mutLoan .., _ => trivial
   | .mutBorrow _ _ _ _ _ v, h =>
       ⟨h.1.mono fun _ hζ => BC.LftDead.kill_killSet A hζ, Value.AnchorsContained.killSet A (v := v) h.2⟩
@@ -281,6 +293,7 @@ theorem Value.AnchorsContained.mono_kill {K K' : BC.LftCtx}
   | .lit _ _, _ => trivial
   | .var _ v, h => Value.AnchorsContained.mono_kill hd (v := v) h
   | .tuple vs, h => Values.AnchorsContained.mono_kill hd (vs := vs) h
+  | .variants _ _ _ vs _, h => Values.AnchorsContained.mono_kill hd (vs := vs) h
   | .mutLoan .., _ => trivial
   | .mutBorrow _ α₀ _ _ _ v, h =>
       ⟨h.1.mono (hd (some α₀)), Value.AnchorsContained.mono_kill hd (v := v) h.2⟩
@@ -344,6 +357,7 @@ theorem Value.AnchorsDead.mono_valid {K Γ Γ' : BC.LftCtx}
   | .lit _ _, _, _ => trivial
   | .var _ v, hv, h => Value.AnchorsDead.mono_valid hd (v := v) hv h
   | .tuple vs, hv, h => Values.AnchorsDead.mono_valid hd (vs := vs) hv h
+  | .variants _ _ _ vs _, hv, h => Values.AnchorsDead.mono_valid hd (vs := vs) hv.1 h
   | .mutLoan .., _, _ => trivial
   | .mutBorrow _ _ _ _ _ v, hv, h => Value.AnchorsDead.mono_valid hd (v := v) hv.2.2.2.2 h
   | .pinnedMutBorrow _ _ _ _ _ _ v, hv, h =>
@@ -394,6 +408,7 @@ theorem Value.AnchorsContained.mono_valid {K K' : BC.LftCtx}
   | .lit _ _, _, _ => trivial
   | .var _ v, hv, h => Value.AnchorsContained.mono_valid hd (v := v) hv h
   | .tuple vs, hv, h => Values.AnchorsContained.mono_valid hd (vs := vs) hv h
+  | .variants _ _ _ vs _, hv, h => Values.AnchorsContained.mono_valid hd (vs := vs) hv.1 h
   | .mutLoan .., _, _ => trivial
   | .mutBorrow _ α₀ _ _ _ v, hv, h =>
       ⟨h.1.mono_valid (hd (some α₀)) hv.2.2.2.2,
@@ -546,6 +561,30 @@ theorem Subtype.anchors {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : 
     cases cons' with
     | true => exact BC.LftDead.emptyDead rfl
     | false => exact h.1
+  case variants =>
+    intros
+    rename_i hv hv' _ _ _ _ _ _ _ _ _ _ _ _ _ hlen _ ih h
+    subst hv hv'
+    exact Values.AnchorsDead.of_get fun k hk =>
+      (ih k (by omega)) (Values.AnchorsDead.get h k (by omega))
+  case consVariants =>
+    intros
+    rename_i hv hv' _ _ _ _ hlen _ ih h
+    subst hv hv'
+    exact Values.AnchorsDead.of_get fun k hk =>
+      (ih k (by omega)) (Values.AnchorsDead.get h.2 k (by omega))
+  case variantsCons =>
+    intros
+    rename_i hv hv' _ _ _ hlen _ ih h
+    subst hv hv'
+    exact ⟨BC.LftDead.emptyDead rfl, Values.AnchorsDead.of_get fun k hk =>
+      (ih k (by omega)) (Values.AnchorsDead.get h k (by omega))⟩
+  case variantsAdt =>
+    intros
+    rename_i hv hv' _ _ hlen _ _ _ _ _ _ _ ih h
+    subst hv hv'
+    exact ⟨BC.LftDead.emptyDead rfl, Values.AnchorsDead.of_get fun k hk =>
+      (ih k (by omega)) (Values.AnchorsDead.get h k (by omega))⟩
 
 /-- A subtyped-value sequence sets no fold anchor. -/
 theorem subtypedValSequence.anchors {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -570,7 +609,7 @@ theorem Read.anchorsContained {Γ : BC.LftCtx} {w r : Value} {P : PathElems} (h 
   | resLoan hv hp _ ih | cyclicResLoan hv hp _ ih | virtualMutLoan hv hp _ ih =>
       subst hv hp
       exact fun h => ih h.2
-  | fieldTuple hv hl hp _ ih | fieldAdt hv hl hp _ ih =>
+  | fieldTuple hv hl hp _ ih | fieldAdt hv hl hp _ ih | fieldVariants hv hl hp _ ih =>
       subst hv hp
       intro ha
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
@@ -620,6 +659,13 @@ theorem Write.anchorsContained {Γ : BC.LftCtx} {w w' nt old : Value} {P : PathE
       exact Values.AnchorsContained.set ha
         (ih hr' hnc hnd (hget ▸ Values.AnchorsContained.get ha _ hi))
   | @fieldAdt v v_n out υ_f υ' T n cons αs? τs υs ηs ζ φ f projs Pi hv hl hp hout hw ih =>
+      subst hv hp hout
+      intro ha
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
+      have hr' := hr.after_child (child := υ_f) (by simp [Value.childAt, hl])
+      exact Values.AnchorsContained.set ha
+        (ih hr' hnc hnd (hget ▸ Values.AnchorsContained.get ha _ hi))
+  | @fieldVariants v v_n out υ_f υ' T n τs υs V f projs Pi hv hl hp hout hw ih =>
       subst hv hp hout
       intro ha
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
@@ -862,6 +908,12 @@ theorem Value.EndLifetimes.anchors {D : BC.DeclCtx} {Ξ : BC.LftCtx} {v v' : Val
       subst hv hv'
       exact ⟨ih.1, fun hc => ⟨ih.1 hc.1, ih.2 hc.2⟩⟩
   | tuple hv hv' hlen _ ih =>
+      subst hv hv'
+      exact ⟨fun ha => Values.AnchorsDead.of_get fun k hk =>
+          (ih k (by omega)).1 (Values.AnchorsDead.get ha k (by omega)),
+        fun ha => Values.AnchorsContained.of_get fun k hk =>
+          (ih k (by omega)).2 (Values.AnchorsContained.get ha k (by omega))⟩
+  | variants hv hv' hlen _ _ ih =>
       subst hv hv'
       exact ⟨fun ha => Values.AnchorsDead.of_get fun k hk =>
           (ih k (by omega)).1 (Values.AnchorsDead.get ha k (by omega)),

@@ -580,7 +580,8 @@ theorem Env.SimInvariant.subtypeNamedFit {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
       · exact hR π_b ℓ α₀ α τ_p_0 τ_p w hr hnv hc hx hrv
       · exact absurd (Finset.mem_union_right _ hh) hf
   refine ⟨Reorg.single (DirectReorg.subtype rfl
-      (hbindings.envSubtype (Env.frames_update Ω i out).symm) hval),
+      (hbindings.envSubtype (Env.frames_update Ω i out).symm) hval
+      (Env.VariantsValid.of_hidden hval hhw''.2.2.1)),
     ⟨⟨hcore, hcc, hacyc, hhw3, hhp.pending, hpl, horc,
       Env.AnchorsContained.update hinv.anchorsContained hl (fun a => by rw [hheq])
         (fun p hp => by rw [hsub.anchorList_eq]; exact hp)
@@ -1115,6 +1116,15 @@ theorem Value.WellFormed.read_pinAlong {Δ : TyVarCtx} {Γ : BC.LftCtx} {w old :
       rw [hget] at hwf_f
       simp only [Value.alphaAt, hlookup]
       exact ih hwf_f (hchild hpa (by simpa [Value.pinChildAt] using hlookup))
+  | fieldVariants hv hlookup hP _ ih =>
+      intro Α ad hwf hpa
+      subst hv hP
+      obtain ⟨hf, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      obtain ⟨-, -, hwfυs⟩ := hwf
+      have hwf_f := Values.WellFormed.get hwfυs _ hf
+      rw [hget] at hwf_f
+      simp only [Value.alphaAt, hlookup]
+      exact ih hwf_f (hchild hpa (by simpa [Value.pinChildAt] using hlookup))
   | ifThenElse hv hP _ ih =>
       intro Α ad hwf hpa
       subst hv hP
@@ -1265,6 +1275,14 @@ theorem PlaceEval.write_end {Γ : BC.LftCtx} {Ω Ω' : Env} {π π' : Path} {v o
       obtain ⟨Q, c', hπ, hw, hp'⟩ := ih (hclosed.child (e := .field _) trivial hg) hk
       refine ⟨.field _ :: Q, _, by simpa only [fit_append_path_assoc, List.singleton_append] using hπ, .fieldAdt rfl hg rfl rfl hw,
         .fieldAdt rfl ?_ hP hp'⟩
+      have hlt := (List.getElem?_eq_some_iff.mp hg).1
+      simp [List.getElem?_set_self hlt]
+  | fieldVariants hv hg hP hi ih =>
+      subst hv
+      obtain ⟨Q, c', hπ, hw, hp'⟩ := ih (hclosed.child (e := .field _) trivial hg) hk
+      refine ⟨.field _ :: Q, _,
+        by simpa only [fit_append_path_assoc, List.singleton_append] using hπ,
+        .fieldVariants rfl hg rfl rfl hw, .fieldVariants rfl ?_ hP hp'⟩
       have hlt := (List.getElem?_eq_some_iff.mp hg).1
       simp [List.getElem?_set_self hlt]
 

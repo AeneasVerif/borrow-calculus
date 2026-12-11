@@ -38,6 +38,7 @@ def Value.adtCount : Value → Nat
   | .resLoan _ _ _ _ _ v _ _ _ _ _ => v.adtCount
   | .tuple vs => Values.adtCount vs
   | .adt _ _ _ _ _ vs _ _ _ => 1 + Values.adtCount vs
+  | .variants _ _ _ vs _ => 1 + Values.adtCount vs
 
 /-- `Value.adtCount` of a list of values. -/
 def Values.adtCount : List Value → Nat
@@ -67,6 +68,7 @@ def Value.FFAR (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → Prop
         ∀ k (hk : k < vs.length) (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length),
           HasType D Δ (Γ.killOpt ζ) ∅ vs[k] (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
       Values.FFAR D Δ Γ vs
+  | .variants _ _ _ vs _ => Values.FFAR D Δ Γ vs
 
 /-- `Value.FFAR` of every value of a list. -/
 def Values.FFAR (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : List Value → Prop

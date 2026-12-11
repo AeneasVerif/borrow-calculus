@@ -586,7 +586,8 @@ partial def pTy (fl : Follow) : Ty → PM String
       pure s!"{binder}fn({commaSep ins}){out}{wh}"
     pure (if bare then s else s!"({s})")
   | .resBorrow .. | .resLoan .. | .cons ..
-  | .symbolic .. | .ifThenElse .. => throw "this value is not a type of the concrete syntax"
+  | .symbolic .. | .ifThenElse .. | .variants .. =>
+    throw "this value is not a type of the concrete syntax"
 
 def pLit : Literal.Val → String
   | .bool b => if b then "true" else "false"

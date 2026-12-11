@@ -97,7 +97,8 @@ theorem EnvWrite.insertSlrW_back_m561A {Δ : TyVarCtx} {Γh : BC.LftCtx} {E E' :
           | base hp _ => cases hp
           | var | derefBox | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan
           | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan
-          | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
+          | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants
+          | ifThenElse => simp_all
 
 /-- Strictly below the settled loan of the SLR-W leaf no path is visible up to folded values. -/
 theorem Value.slrW_notVisUpToFolded_m561A {ℓ : LoanId} {a₀ b₀ : Lifetime} {b : Option Lifetime}
@@ -460,8 +461,10 @@ theorem Env.ExitWrapVStepSlrWA_m561A.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx}
           exact ⟨hQ.var_bot_not_mem.2, (Value.LoanSpineAlong.foldedSpine P hP).var_bot_not_mem.2⟩
         exact Read.anchorsDead_of_binding hhw hmem hrAll hbot)).2 hc⟩))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive hvv),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs', Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩

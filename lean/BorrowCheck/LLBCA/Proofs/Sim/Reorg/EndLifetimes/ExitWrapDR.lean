@@ -146,7 +146,7 @@ theorem Env.ExitKitRest.deadWrapWrite {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     (`Subtype.write_spine`), the activated node by `Subtype.actSet` with the new re-check, the root
     by `Subtype.congr_of_toBC_eq`; the dead borrow's only borrows and anchors are `M`'s. -/
 theorem Env.ExitWrapDRStepAct.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    {Ω Ω' : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω)
     (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles) (h : Env.ExitWrapDRStepAct D Δ Γ Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
@@ -198,8 +198,10 @@ theorem Env.ExitWrapDRStepAct.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs' halOut hwfOut hmbOut hsbOut
     (Value.ACKept.of_anchors (hwAll.anchors_of_anchors hrAll hdw.anchors))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive hvv),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs', Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩
@@ -216,7 +218,7 @@ theorem Env.ExitWrapDRStep.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       Ω'.hidden = Ω.hidden ∧ Ω'.anchors = Ω.anchors := by
   rcases h with h | ⟨i, x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, f', m, d,
       hget, hQ, hrK, hwK, hwfK, hP, hrM, hdw, hwP, hleaf, hxwf, hxal, hre, -, -, -, rfl⟩
-  · exact h.reorg hwf hacyc hcc
+  · exact h.reorg hwf hhw hacyc hcc
   · exact Env.foldFieldRewrite_reorg hwf hhw hacyc hcc hk hget hQ hrK hwK hwfK hP hrM hwP hleaf
       hxwf hxal hdw.borrows (fun _ => hdw.anchors) hre
 
@@ -544,7 +546,7 @@ theorem Write.read_crossed_m51A {root out d w w' : Value} {R₁ P₂ : PathElems
   | base hp _ => cases hp
   | var | derefBox | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan
   | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan
-  | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
+  | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants | ifThenElse => simp_all
 
 /-- **The crossing fact of a gated WRAP-DR** (round m137A): the good-header gate types every
     crossed borrow whose BC content changes in each killed context of `Γ^Ω` where its old content

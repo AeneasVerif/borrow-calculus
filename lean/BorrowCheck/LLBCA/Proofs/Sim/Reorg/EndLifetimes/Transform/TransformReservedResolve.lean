@@ -726,7 +726,7 @@ private theorem Value.reservedDescriptor_owned {v : Value} {d : ReservedDescript
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-  | activatedResBorrow | activatedResLoan | box | adt | bot | fnPtr => cases hd
+  | activatedResBorrow | activatedResLoan | box | adt | variants | bot | fnPtr => cases hd
 
 theorem Value.reservedDescriptor_owner {v : Value} {d : ReservedDescriptor}
     (hd : v.reservedDescriptor = some d) :
@@ -1085,7 +1085,7 @@ private theorem Write.borrowId_nonempty {source target new : Value} {P : PathEle
   | virtualMutLoan hs hp ht hi | fakeMutLoan hs hp ht hi | shrLoan hs hp ht hi
   | resLoan hs hp ht hi | activatedResLoan hs hp ht hi | activatedResBorrow hs hp ht hi
   | cyclicResLoan hs hp ht hi | bot hs hp ht hi | deadShrBorrow hs hp ht hi | deadMutBorrow hs hp ht hi
-  | fieldTuple hs hg hp ht hi | fieldAdt hs hg hp ht hi =>
+  | fieldTuple hs hg hp ht hi | fieldAdt hs hg hp ht hi | fieldVariants hs hg hp ht hi =>
       subst source; subst target
       rfl
 
@@ -1377,7 +1377,7 @@ private theorem Write.loanId_nonempty {source target new : Value} {P : PathElems
   | virtualMutLoan hs hp ht hi | fakeMutLoan hs hp ht hi | shrLoan hs hp ht hi
   | resLoan hs hp ht hi | activatedResLoan hs hp ht hi | activatedResBorrow hs hp ht hi
   | cyclicResLoan hs hp ht hi | bot hs hp ht hi | deadShrBorrow hs hp ht hi | deadMutBorrow hs hp ht hi
-  | fieldTuple hs hg hp ht hi | fieldAdt hs hg hp ht hi =>
+  | fieldTuple hs hg hp ht hi | fieldAdt hs hg hp ht hi | fieldVariants hs hg hp ht hi =>
       subst source; subst target
       rfl
 

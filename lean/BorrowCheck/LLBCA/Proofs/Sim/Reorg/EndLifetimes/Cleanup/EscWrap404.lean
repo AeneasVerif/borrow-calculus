@@ -37,6 +37,7 @@ def Value.FSpine_m404B : Value → PathElems → Prop
   | .tuple vs, .field i :: P => ∃ v, vs[i]? = some v ∧ v.FSpine_m404B P
   | .box v, .deref :: P => v.FSpine_m404B P
   | .adt _ _ true _ _ vs _ _ _, .field i :: P => ∃ v, vs[i]? = some v ∧ v.FSpine_m404B P
+  | .variants _ _ _ vs _, .field i :: P => ∃ v, vs[i]? = some v ∧ v.FSpine_m404B P
   | .fakeMutLoan _ v, .loan :: P => v.FSpine_m404B P
   | .shrLoan _ _ _ v, .loan :: P => v.FSpine_m404B P
   | .ifThenElse _ _ v _ _, .ifThenElse :: P => v.FSpine_m404B P
@@ -62,6 +63,10 @@ theorem Value.FSpine_m404B.cons_child {v : Value} {e : PathElem} {P : PathElems}
           | field i => exact h
           | _ => exact h.elim
       | false => cases e with
+      | _ => exact h.elim
+  | variants T n τs vs V =>
+      cases e with
+      | field i => exact h
       | _ => exact h.elim
   | fakeMutLoan a w =>
       cases e with
@@ -89,20 +94,21 @@ variable {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     read at the end is forgettable at some index and flag, and any replacement forgettable at that
     same index and flag keeps the whole forgettable. -/
 theorem BC.Forgettable.fspine_m404B (hD : D.WellFormed) :
-    ∀ (R : PathElems) (x Y : Value), x.FSpine_m404B R → Read x R Y →
+    ∀ (R : PathElems) (x Y : Value), x.FSpine_m404B R → Read x R Y → x.VariantsGuarded_m637 →
       x.toBC.WellFormed D Δ → ∀ (Α : BC.LftSet) (ins : Bool),
       BC.Forgettable D Δ Γ Α ins x.toBC →
       ∃ (Α' : BC.LftSet) (ins' : Bool), BC.Forgettable D Δ Γ Α' ins' Y.toBC ∧
         Y.toBC.WellFormed D Δ ∧
         ∀ (Y' x' : Value), BC.Forgettable D Δ Γ Α' ins' Y'.toBC → Write x R Y' x' →
           BC.Forgettable D Δ Γ Α ins x'.toBC
-  | [], x, Y, _, hr, hw, Α, ins, hf => by
+  | [], x, Y, _, hr, _, hw, Α, ins, hf => by
       cases Read.det hr (.base rfl rfl)
       refine ⟨Α, ins, hf, hw, fun Y' x' hf' hwr => ?_⟩
       rw [Write.det hwr (.base rfl rfl)]
       exact hf'
-  | e :: R, x, Y, hs, hr, hw, Α, ins, hf => by
+  | e :: R, x, Y, hs, hr, hg, hw, Α, ins, hf => by
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
+      have hgc : c.VariantsGuarded_m637 := hg.read_m638 (Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩)
       have hh := hf.forgetHead hD hw
       cases x with
       | tuple vs =>
@@ -115,7 +121,7 @@ theorem BC.Forgettable.fspine_m404B (hD : D.WellFormed) :
               have hmem : c.toBC ∈ vs.map Value.toBC :=
                 List.mem_map_of_mem (List.mem_of_getElem? hc)
               simp only [Value.toBC, BC.ForgetHead] at hh hw
-              obtain ⟨Α', ins', hfY, hwY, hreb⟩ := BC.Forgettable.fspine_m404B hD R c Y hs' hcr
+              obtain ⟨Α', ins', hfY, hwY, hreb⟩ := BC.Forgettable.fspine_m404B hD R c Y hs' hcr hgc
                 (BC.Ty.WellFormed.tuple_iff.mp hw _ hmem) Α ins (hh _ hmem)
               refine ⟨Α', ins', hfY, hwY, fun Y' x' hf' hwr => ?_⟩
               obtain ⟨c₀, c'', hc₀, hw', rfl⟩ := Write.cons_tuD hwr
@@ -138,7 +144,7 @@ theorem BC.Forgettable.fspine_m404B (hD : D.WellFormed) :
               simp only [Value.childAt, Option.some.injEq] at hc
               subst hc
               simp only [Value.toBC, BC.ForgetHead] at hh hw
-              obtain ⟨Α', ins', hfY, hwY, hreb⟩ := BC.Forgettable.fspine_m404B hD R _ Y hs hcr
+              obtain ⟨Α', ins', hfY, hwY, hreb⟩ := BC.Forgettable.fspine_m404B hD R _ Y hs hcr hgc
                 (BC.Ty.WellFormed.box_iff.mp hw) Α true hh
               refine ⟨Α', ins', hfY, hwY, fun Y' x' hf' hwr => ?_⟩
               obtain ⟨c₀, c'', hc₀, hw', rfl⟩ := Write.cons_tuD hwr
@@ -160,8 +166,8 @@ theorem BC.Forgettable.fspine_m404B (hD : D.WellFormed) :
                     List.mem_map_of_mem (List.mem_of_getElem? hc)
                   simp only [Value.toBC, BC.ForgetHead] at hh hw
                   obtain ⟨hwτ, ⟨T_d, hT, hlenτ, hn, hlenf, -⟩, hwυ⟩ := BC.Ty.WellFormed.cons_iff.mp hw
-                  obtain ⟨Α', ins', hfY, hwY, hreb⟩ := BC.Forgettable.fspine_m404B hD R c Y hs' hcr
-                    (hwυ _ hmem) Α ins (hh _ hmem)
+                  obtain ⟨Α', ins', hfY, hwY, hreb⟩ := BC.Forgettable.fspine_m404B hD R c Y hs'
+                    hcr hgc (hwυ _ hmem) Α ins (hh _ hmem)
                   refine ⟨Α', ins', hfY, hwY, fun Y' x' hf' hwr => ?_⟩
                   obtain ⟨c₀, c'', hc₀, hw', rfl⟩ := Write.cons_tuD hwr
                   simp only [Value.childAt] at hc₀
@@ -180,6 +186,60 @@ theorem BC.Forgettable.fspine_m404B (hD : D.WellFormed) :
               | _ => exact hs.elim
           | false => cases e with
           | _ => exact hs.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨c', hc', hs'⟩ := hs
+              simp only [Value.childAt] at hc
+              rw [hc] at hc'
+              cases hc'
+              /- the guard: the actual constructor's fields are seen at position `n` -/
+              have hnV : n < V.length := hg [] T n τs vs V (.base rfl rfl)
+              have hlk : BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) n =
+                  some (vs.map Value.toBC) := BC.Variants.lookup_set_self hnV
+              have hmemV : some (vs.map Value.toBC) ∈ V.set n (some (vs.map Value.toBC)) :=
+                BC.Variants.lookup_mem hlk
+              have hi : i < vs.length := (List.getElem?_eq_some_iff.mp hc).1
+              have hci : vs[i] = c := (List.getElem?_eq_some_iff.mp hc).2
+              have hmem : c.toBC ∈ vs.map Value.toBC :=
+                List.mem_map_of_mem (List.mem_of_getElem? hc)
+              simp only [Value.toBC, BC.ForgetHead] at hh hw
+              have hwc : c.toBC.WellFormed D Δ := by
+                have h := (BC.Ty.WellFormed.variants_inv hw).2 n _ hlk i (by simpa using hi)
+                simpa only [List.getElem_map, hci] using h
+              obtain ⟨Α', ins', hfY, hwY, hreb⟩ := BC.Forgettable.fspine_m404B hD R c Y hs'
+                hcr hgc hwc Α ins (hh _ hmemV _ hmem)
+              refine ⟨Α', ins', hfY, hwY, fun Y' x' hf' hwr => ?_⟩
+              obtain ⟨c₀, c'', hc₀, hw', rfl⟩ := Write.cons_tuD hwr
+              simp only [Value.childAt] at hc₀
+              rw [hc] at hc₀
+              cases hc₀
+              obtain ⟨-, ⟨T_d, hT, hlenτ, hV, hlenF, -⟩, -⟩ :=
+                BC.Ty.WellFormedL.variants_iff.mp hw.toL
+              simp only [Value.setChildTuD, Value.toBC]
+              refine .variants rfl hT hlenτ (by simpa using hV.symm) (fun m υs hm => ?_)
+                (fun m υs hm k hk => ?_)
+              · by_cases hmn : m = n
+                · subst hmn
+                  rw [BC.Variants.lookup_set_self hnV, Option.some.injEq] at hm
+                  subst hm
+                  simpa using (hlenF m _ hlk).symm
+                · rw [BC.Variants.lookup_set_ne hmn] at hm
+                  exact (hlenF m υs (by rw [BC.Variants.lookup_set_ne hmn]; exact hm)).symm
+              · by_cases hmn : m = n
+                · subst hmn
+                  rw [BC.Variants.lookup_set_self hnV, Option.some.injEq] at hm
+                  subst hm
+                  by_cases hki : k = i
+                  · subst hki
+                    simp only [List.getElem_map, List.getElem_set_self]
+                    exact hreb Y' c'' hf' hw'
+                  · simp only [List.getElem_map, List.getElem_set_ne (Ne.symm hki)]
+                    exact hh _ hmemV _ (List.mem_map_of_mem (List.getElem_mem _))
+                · rw [BC.Variants.lookup_set_ne hmn] at hm
+                  exact hh υs (BC.Variants.lookup_mem
+                    (by rw [BC.Variants.lookup_set_ne hmn]; exact hm)) _ (List.getElem_mem hk)
+          | _ => exact hs.elim
       | fakeMutLoan a w =>
           cases e with
           | loan =>
@@ -187,7 +247,7 @@ theorem BC.Forgettable.fspine_m404B (hD : D.WellFormed) :
               subst hc
               simp only [Value.toBC, BC.ForgetHead] at hh hw
               obtain ⟨hside, hfw, -⟩ := hh
-              obtain ⟨Α', ins', hfY, hwY, hreb⟩ := BC.Forgettable.fspine_m404B hD R _ Y hs hcr
+              obtain ⟨Α', ins', hfY, hwY, hreb⟩ := BC.Forgettable.fspine_m404B hD R _ Y hs hcr hgc
                 (BC.Ty.WellFormed.mutLoan_iff.mp hw).1 Α ins hfw
               refine ⟨Α', ins', hfY, hwY, fun Y' x' hf' hwr => ?_⟩
               obtain ⟨c₀, c'', hc₀, hw', rfl⟩ := Write.cons_tuD hwr
@@ -205,7 +265,7 @@ theorem BC.Forgettable.fspine_m404B (hD : D.WellFormed) :
               | true =>
                   simp only [Value.toBC, BC.ForgetHead] at hh hw
                   obtain ⟨hside, hfw, -⟩ := hh
-                  obtain ⟨Α', ins', hfY, hwY, hreb⟩ := BC.Forgettable.fspine_m404B hD R _ Y hs hcr
+                  obtain ⟨Α', ins', hfY, hwY, hreb⟩ := BC.Forgettable.fspine_m404B hD R _ Y hs hcr hgc
                     (BC.Ty.WellFormed.shrLoan_iff.mp hw).1 _ ins hfw
                   refine ⟨Α', ins', hfY, hwY, fun Y' x' hf' hwr => ?_⟩
                   obtain ⟨c₀, c'', hc₀, hw', rfl⟩ := Write.cons_tuD hwr
@@ -219,7 +279,7 @@ theorem BC.Forgettable.fspine_m404B (hD : D.WellFormed) :
               | false =>
                   simp only [Value.toBC] at hf hw
                   obtain ⟨Α', ins', hfY, hwY, hreb⟩ :=
-                    BC.Forgettable.fspine_m404B hD R _ Y hs hcr hw Α ins hf
+                    BC.Forgettable.fspine_m404B hD R _ Y hs hcr hgc hw Α ins hf
                   refine ⟨Α', ins', hfY, hwY, fun Y' x' hf' hwr => ?_⟩
                   obtain ⟨c₀, c'', hc₀, hw', rfl⟩ := Write.cons_tuD hwr
                   simp only [Value.childAt, Option.some.injEq] at hc₀
@@ -235,7 +295,7 @@ theorem BC.Forgettable.fspine_m404B (hD : D.WellFormed) :
               cases b with
               | true =>
                   simp only [Value.toBC, ↓reduceIte, BC.ForgetHead] at hh hw
-                  obtain ⟨Α', ins', hfY, hwY, hreb⟩ := BC.Forgettable.fspine_m404B hD R _ Y hs hcr
+                  obtain ⟨Α', ins', hfY, hwY, hreb⟩ := BC.Forgettable.fspine_m404B hD R _ Y hs hcr hgc
                     (BC.Ty.WellFormed.ifThenElse_iff.mp hw).2.1 Α ins hh.1
                   refine ⟨Α', ins', hfY, hwY, fun Y' x' hf' hwr => ?_⟩
                   obtain ⟨c₀, c'', hc₀, hw', rfl⟩ := Write.cons_tuD hwr
@@ -245,7 +305,7 @@ theorem BC.Forgettable.fspine_m404B (hD : D.WellFormed) :
                   exact .ifThenElse rfl (hreb Y' c'' hf' hw') hh.2
               | false =>
                   simp only [Value.toBC, Bool.false_eq_true, ↓reduceIte, BC.ForgetHead] at hh hw
-                  obtain ⟨Α', ins', hfY, hwY, hreb⟩ := BC.Forgettable.fspine_m404B hD R _ Y hs hcr
+                  obtain ⟨Α', ins', hfY, hwY, hreb⟩ := BC.Forgettable.fspine_m404B hD R _ Y hs hcr hgc
                     (BC.Ty.WellFormed.ifThenElse_iff.mp hw).2.2 Α ins hh.2
                   refine ⟨Α', ins', hfY, hwY, fun Y' x' hf' hwr => ?_⟩
                   obtain ⟨c₀, c'', hc₀, hw', rfl⟩ := Write.cons_tuD hwr
@@ -364,6 +424,42 @@ theorem BC.Compat.fspine_m404B :
               | _ => exact hs.elim
           | false => cases e with
           | _ => exact hs.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨c', hc', hs'⟩ := hs
+              simp only [Value.childAt] at hcx
+              rw [hcx] at hc'
+              cases hc'
+              simp only [Value.toBC] at hw
+              simp only [Value.setChildTuD, Value.toBC]
+              by_cases hnV : n < V.length
+              · have hlk : BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) n =
+                    some (vs.map Value.toBC) := BC.Variants.lookup_set_self hnV
+                have hi : i < vs.length := (List.getElem?_eq_some_iff.mp hcx).1
+                have hci : vs[i] = c := (List.getElem?_eq_some_iff.mp hcx).2
+                have hwc : c.toBC.WellFormed D Δ := by
+                  have h := (BC.Ty.WellFormed.variants_inv hw).2 n _ hlk i (by simpa using hi)
+                  simpa only [List.getElem_map, hci] using h
+                have ih := BC.Compat.fspine_m404B R c Y hs' hcr hwc Y' c'' hw' hc
+                refine BC.Compat.variants_of_fields hw.toL (by simp) fun m υs hm => ?_
+                by_cases hmn : m = n
+                · subst hmn
+                  rw [BC.Variants.lookup_set_self hnV, Option.some.injEq] at hm
+                  subst hm
+                  refine ⟨_, hlk, by simp, fun k hk hk' => ?_⟩
+                  by_cases hki : k = i
+                  · subst hki
+                    simp only [List.getElem_map, List.getElem_set_self, hci]
+                    exact ih
+                  · simp only [List.getElem_map, List.getElem_set_ne (Ne.symm hki)]
+                    exact .refl
+                · rw [BC.Variants.lookup_set_ne hmn] at hm
+                  exact ⟨υs, by rw [BC.Variants.lookup_set_ne hmn]; exact hm, rfl,
+                    fun _ _ _ => .refl⟩
+              · rw [List.set_eq_of_length_le (by omega), List.set_eq_of_length_le (by omega)]
+                exact .refl
+          | _ => exact hs.elim
       | fakeMutLoan a w =>
           cases e with
           | loan =>
@@ -479,15 +575,16 @@ theorem Env.FoldDeadRightAt.of_forgStopN_m549B {D : BC.DeclCtx} {Δ : TyVarCtx} 
     exact ⟨hQ.var_bot_not_mem.2, h₂⟩
   have hancN : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).AnchorsDead Γh := Read.anchorsDead_of_binding hhw hmem hrAll hbot
   /- the node's view and its forgettability along `R₁` -/
-  have hNkwf : N.toBC.WellFormed D Δ.toBC := by
-    have hKspineN : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).FoldedSpineAlong
-        (.field k :: P₁) :=
-      ⟨vs[k], List.getElem?_eq_getElem hk, Value.LoanSpineAlong.foldedSpine _
-        (Value.LoanSpineAlong.prefix_m322B hL)⟩
-    exact ((Value.WellFormed.read_at_spine
-      (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], hrN⟩) hwfK hKspineN).weak hD).toBCWF
+  have hKspineN : (Value.adt T n false (some (αs, θ₀)) τs vs ηs none φ).FoldedSpineAlong
+      (.field k :: P₁) :=
+    ⟨vs[k], List.getElem?_eq_getElem hk, Value.LoanSpineAlong.foldedSpine _
+      (Value.LoanSpineAlong.prefix_m322B hL)⟩
+  have hNw := Value.WellFormed.read_at_spine
+    (Read.cons_iff.mpr ⟨vs[k], by simp [Value.childAt, hk], hrN⟩) hwfK hKspineN
+  have hNkwf : N.toBC.WellFormed D Δ.toBC := (hNw.weak hD).toBCWF
   obtain ⟨Α', ins', hfY, hwY, hrebF⟩ :=
-    BC.Forgettable.fspine_m404B hD R₁ N (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w) hfs hrY hNkwf A₁ false hfN
+    BC.Forgettable.fspine_m404B hD R₁ N (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w) hfs hrY
+      hNw.variantsGuarded_m638 hNkwf A₁ false hfN
   have hYto : (Value.mutBorrow ℓ α₀ α τ_p_0 τ_p w).toBC = .mutBorrow α τ_p w.toBC := by
     simp only [Value.toBC]
   rw [hYto] at hfY hwY
@@ -635,6 +732,12 @@ theorem Value.LoanSpineAlong.firstMB_m404B :
           | false =>
               cases e with
               | _ => exact hP.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨c, hc, hPc⟩ := hP
+              exact lift hc (fun h => ⟨c, hc, h⟩) (Value.LoanSpineAlong.firstMB_m404B P c hPc)
+          | _ => exact hP.elim
       | fakeMutLoan a w =>
           cases e with
           | loan => exact lift rfl (fun h => h) (Value.LoanSpineAlong.firstMB_m404B P w hP)
@@ -798,6 +901,15 @@ theorem Value.LoanSpineAlong.child_m404B {act : Bool} {v c : Value} {e : PathEle
       | false =>
           cases e with
           | _ => exact h.elim
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          obtain ⟨w, hw, hP⟩ := h
+          simp only [Value.childAt] at hc
+          rw [hc] at hw
+          cases hw
+          exact hP
+      | _ => exact h.elim
   | fakeMutLoan a w =>
       cases e with
       | loan =>

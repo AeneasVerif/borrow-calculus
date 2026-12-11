@@ -58,6 +58,7 @@ def Ty.dropEndB (D : DeclCtx) (Γ : LftCtx) (α : Lifetime) : Ty → Bool
   | .fnPtr .. => false
   | .symbolic .. => true
   | .ifThenElse s τ₀ τ₁ => Ty.endStableB D Γ (.ifThenElse s τ₀ τ₁)
+  | .variants .. => false
 
 /-- `Ty.dropEndB` on every element of a list. -/
 def Ty.dropEndListB (D : DeclCtx) (Γ : LftCtx) (α : Lifetime) : List Ty → Bool
@@ -262,6 +263,7 @@ theorem Ty.dropEndB_sound {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : Life
   | .fnPtr .., h => absurd h (by simp [Ty.dropEndB])
   | .symbolic .., _ => DropEnd.of_endStable rfl rfl rfl
   | .ifThenElse s τ₀ τ₁, h => DropEnd.of_endStable h rfl rfl
+  | .variants .., h => absurd h (by simp [Ty.dropEndB])
 decreasing_by
   all_goals remove_invImage_assumptions
   all_goals simp_wf

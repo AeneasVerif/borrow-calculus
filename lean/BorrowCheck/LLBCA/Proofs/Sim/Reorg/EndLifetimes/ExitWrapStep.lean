@@ -231,7 +231,7 @@ theorem Value.childAt_bot_eq {v c : Value} (h : v.childAt .bot = some c) :
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | adt | fnPtr | ifThenElse => simp [Value.childAt] at h
+  | cyclicResLoan | box | adt | fnPtr | ifThenElse | variants => simp [Value.childAt] at h
 
 /-- A node holding a mutable borrow off a `⊥` has no `⊥` child (it is neither a `⊥` nor a dead
     borrow holding a value). -/
@@ -414,7 +414,8 @@ theorem Env.ExitWrapStep.facts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hA : Env.ActWrapStep D Δ Γ i Ω (Ω.update i out) :=
       ⟨x, root, out, Q, u, c, c', τ_s, P, n, τ_b, hget, hQ, hrK, hwK, hs, hc, hwfK, hP, hrc, hwP,
         hnwf, hforg, hcomp, hτb, hre, rfl⟩
-    obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := hA.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
+    obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ :=
+      hA.reorg hwf hinv.hiddenWf hinv.borrowDepAcyclic hinv.closedCycles
     obtain ⟨hrAll, hwAll, hru, hwu, hwe⟩ := Env.ActWrapStep.readWrite hrK hwK hs hc hrc hwP
     have hl : Ω.lookup i = some root := by simp [Env.lookup, hget]
     obtain ⟨hctK, hctK'⟩ := Value.actStored_contentContainer hs c'

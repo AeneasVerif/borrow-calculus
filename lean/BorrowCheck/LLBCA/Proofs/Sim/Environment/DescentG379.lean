@@ -88,6 +88,12 @@ inductive SpineStepA_m379B : Value → PathElems → List HStep_m61D → Value �
       {π : List HStep_m61D} :
       vs[k]? = some w → SpineToA_m363I w R π u →
       SpineStepA_m379B (.adt T n true h τs vs ηs none φ) (.field k :: R) (.field n [] k :: π) u
+  /-- Merge m639A: a field of a set of variants (`SpineStep_m73D.variants`). -/
+  | variants {T : String} {n : Nat} {τs : List BC.Ty} {vs : List Value}
+      {V : List (Option (List BC.Ty))} {k : Nat} {w u : Value} {R : PathElems}
+      {π : List HStep_m61D} :
+      vs[k]? = some w → SpineToA_m363I w R π u →
+      SpineStepA_m379B (.variants T n τs vs V) (.field k :: R) (.field n [] k :: π) u
   | fakeMutLoan {a : Option Lifetime} {w u : Value} {R : PathElems} {π : List HStep_m61D} :
       SpineToA_m363I w R π u → SpineStepA_m379B (.fakeMutLoan a w) (.loan :: R) π u
   | shrLoanVis {ℓ : LoanId} {a : Option Lifetime} {w u : Value} {R : PathElems}
@@ -118,6 +124,7 @@ theorem SpineToA_m363I.classify_m379B {N u : Value} {Rrest : PathElems} {π : Li
       cases c with
       | true => exact .inl (.cons hget h)
       | false => exact .inr (.inr (.inl ⟨T, n, hd, τs, vs, ηs, φ, rfl⟩))
+  | variants hget h => exact .inl (.variants hget h)
   | fakeMutLoan h => exact .inl (.fakeMutLoan h)
   | @shrLoan vis ℓ a w u R π h =>
       cases vis with
@@ -146,6 +153,7 @@ theorem SpineToA_m363I.read_m379B {v u : Value} {R : PathElems} {π : List HStep
   | mutBorrow _ ih => exact Read.cons_iff.mpr ⟨_, rfl, ih⟩
   | tuple hget _ ih => exact Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hget], ih⟩
   | adt hget _ ih => exact Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hget], ih⟩
+  | variants hget _ ih => exact Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hget], ih⟩
   | fakeMutLoan _ ih => exact Read.cons_iff.mpr ⟨_, rfl, ih⟩
   | shrLoan _ ih => exact Read.cons_iff.mpr ⟨_, rfl, ih⟩
   | resLoan _ ih => exact Read.cons_iff.mpr ⟨_, rfl, ih⟩
@@ -621,7 +629,7 @@ theorem Env.descDeadRightG_m379B {b : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.
   | ite hsp' =>
       exact hopen.drOther _ _ _ _ _ _ _ _ hst ⟨_, _, _, _, _, rfl⟩ hnr hf hc
         (.inl ⟨β, τ_p, τ_c, rfl, hd⟩)
-  | box _ | tuple _ _ | cons _ _ =>
+  | box _ | tuple _ _ | cons _ _ | variants _ _ =>
       have hsh := hc.toShape
       simp [Value.toBC, BC.Ty.shape] at hsh
 
@@ -684,7 +692,7 @@ theorem Env.descShrDeadRightG_m379B {b : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : 
   | ite hsp' =>
       exact hopen.drOther _ _ _ _ _ _ _ _ hst ⟨_, _, _, _, _, rfl⟩ hnr hf hc
         (.inr ⟨β, τ, rfl, hd⟩)
-  | box _ | mutBorrow _ | tuple _ _ | cons _ _ =>
+  | box _ | mutBorrow _ | tuple _ _ | cons _ _ | variants _ _ =>
       have hsh := hc.toShape
       simp [Value.toBC, BC.Ty.shape] at hsh
 
@@ -1213,6 +1221,157 @@ theorem Env.descConsAdtG_m379B {b : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.Lf
           (fun _ _ h => .adt hT hget (by simpa using hfe) h))
   | _ => simp [Value.toBC, ite_eq_iff] at hN
 
+/-- **Subtype-Variants, -Variants-Adt, -Variants-Struct, -Variants-Cons at a site** (merge m639A;
+    `Env.descVariants_m639` with the site abstracted): a set of variants below a structural
+    target; the subject's path enters the field `k` of the actual variant `n`, whose target node
+    is the target's field `τ₀` (`BC.SubtypeTF.variants_fieldStep_m638`). -/
+theorem Env.descVariantsG_m639 {b : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} {S : Env.DSite_m379B D Δ Ω i}
+    {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
+    {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
+    (hst : Env.DescStateG_m379B b false D Δ Γ Ω i S P a u R R' N Rrest π t Αn Γw)
+    (hs : Env.RealState_m68D D Δ Γ Ω) (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIHG_m379B b false G D Δ Γ Ω i S P a u Rrest' t')
+    (hstep : SpineStepA_m379B N Rrest π u) (hnr : ¬ N.HoldsLiveRes) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
+      ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
+        BC.LftLe (Env.hctx Γ Ω) (some a) b)
+    {T : String} {τs : List BC.Ty} {V : List (Option (List BC.Ty))}
+    (hN : N.toBC = .variants T τs V)
+    (hstr : (∃ T' τs' V', t = .variants T' τs' V') ∨ (∃ T' αs' τs', t = .adt T' αs' τs') ∨
+      ∃ T' n' τs' υs', t = .cons T' n' τs' υs') : G := by
+  obtain ⟨hpath, hread, -, -, hsub, -, htw, htv, hle, hse, hns, -⟩ := id hst
+  have hD : D.WellFormed := hs.1.declsWf
+  have hNwf : N.toBC.WellFormed D Δ.toBC :=
+    (hpath.read_toBC hread).wellFormed (S.hfwf)
+  cases hstep with
+  | nil =>
+      exact (descEndNe_m73D hle hns (hend (fun h => hnr h.holds)) hN (fun b X h => by cases h)).elim
+  | @variants T₁ n₁ τs₁ vs₁ V₁ k w _ R₁ π₁ hget hsp' =>
+      simp only [Value.toBC, BC.Ty.variants.injEq] at hN
+      obtain ⟨rfl, rfl, rfl⟩ := hN
+      have hg' : (vs₁.map Value.toBC)[k]? = some w.toBC := by simp [hget]
+      have hse₀ : Sees_m61D D Γw (.variants T₁ τs₁ (V₁.set n₁ (some (vs₁.map Value.toBC))))
+          (.field n₁ [] k :: π₁) (some a) := by
+        simpa only [Value.toBC] using hse
+      obtain ⟨Γe, τe, hw, hd⟩ := hse₀
+      cases hw with
+      | variants hl hk hw' =>
+          have hnV : n₁ < V₁.length := by
+            simpa using BC.Variants.lt_length_of_lookup hl
+          have hl₀ : BC.Variants.lookup (V₁.set n₁ (some (vs₁.map Value.toBC))) n₁ =
+              some (vs₁.map Value.toBC) := BC.Variants.lookup_set_self hnV
+          rw [hl₀] at hl
+          cases hl
+          rw [hg'] at hk
+          cases hk
+          have hsubN : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn
+              (.variants T₁ τs₁ (V₁.set n₁ (some (vs₁.map Value.toBC)))) t := by
+            simpa only [Value.toBC] using hsub
+          have hwfN : (BC.Ty.variants T₁ τs₁ (V₁.set n₁ (some (vs₁.map Value.toBC)))).WellFormed
+              D Δ.toBC := by
+            simpa only [Value.toBC] using hNwf
+          obtain ⟨τ₀, hsub₀, hdt, hfs, hreb₀⟩ :=
+            BC.SubtypeTF.variants_fieldStep_m638 hD hwfN hsubN hstr hl₀ hg'
+          exact ihR R₁ (by simp) τ₀ (R ++ [.field k]) (R' ++ [.field n₁, .field k]) w π₁ Αn Γw
+            (hst.child (sN := .variants T₁ τs₁ (V₁.set n₁ (some (vs₁.map Value.toBC))))
+              (by simp [Value.childAt, hget]) (.variants hnV hget .nil) rfl hsp'
+              (by simp only [Value.toBC]) hsub₀
+              (fun w' s' hr hw => by
+                cases hr with
+                | variants hl' hk' hr' =>
+                    rw [hl₀] at hl'
+                    cases hl'
+                    rw [hg'] at hk'
+                    cases hk'
+                    rw [hr'.nil_inv_m73D]
+                    exact hreb₀ w' hw)
+              (hdt.1 hD htw) (hdt.2 _ htv) hle ⟨Γe, τe, hw', hd⟩
+              (fun ⟨Γe', τe', hw₁, hd₁⟩ => hns ⟨Γe', τe', walk_variantsFieldStep_m639 hfs hw₁, hd₁⟩)
+              (fun _ _ h => .vField rfl hget (BC.Ty.VariantsFieldStep_m638.vFieldTy_m639 hfs) h))
+  | _ => simp [Value.toBC, ite_eq_iff] at hN
+
+/-- **Subtype-Cons-Variants at a site** (merge m639A; `Env.descConsVariants_m639` with the site
+    abstracted): a constructed ADT below a set of variants containing its constructor `n`,
+    field-wise against the fields of the variant `n`. -/
+theorem Env.descConsVariantsG_m639 {b : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {i : Nat} {S : Env.DSite_m379B D Δ Ω i}
+    {P : PathElems} {a : Lifetime} {u : Value} {R : PathElems} {R' : BC.PathElems} {N : Value}
+    {Rrest : PathElems} {π : List HStep_m61D} {t : BC.Ty} {Αn : BC.LftSet} {Γw : BC.LftCtx}
+    (hst : Env.DescStateG_m379B b false D Δ Γ Ω i S P a u R R' N Rrest π t Αn Γw)
+    (hs : Env.RealState_m68D D Δ Γ Ω) (ihR : ∀ Rrest', Rrest'.length < Rrest.length → ∀ t', Env.DescIHG_m379B b false G D Δ Γ Ω i S P a u Rrest' t')
+    (hstep : SpineStepA_m379B N Rrest π u) (hnr : ¬ N.HoldsLiveRes) (hend : ¬ u.IsLiveRes → BC.LftDead (Env.hctx Γ Ω) (some a) ∨
+      ∃ (b : Option Lifetime) (X : BC.Ty), u.toBC = .mutLoan (BC.LftVar.ofOpt b) X ∧
+        BC.LftLe (Env.hctx Γ Ω) (some a) b)
+    {T : String} {n : Nat} {τs τs' υs υs' : List BC.Ty} {V' : List (Option (List BC.Ty))}
+    (hN : N.toBC = .cons T n τs υs) (ht : t = .variants T τs' V')
+    (hcore : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) Αn N.toBC t)
+    (hlk : BC.Variants.lookup V' n = some υs') (hlenυ : υs.length = υs'.length)
+    (hall : ∀ k (hk : k < υs.length), BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn υs[k] υs'[k]) :
+    G := by
+  subst ht
+  obtain ⟨hpath, hread, -, -, -, -, htw, htv, hle, hse, hns, -⟩ := id hst
+  have hD : D.WellFormed := hs.1.declsWf
+  have hNwf : N.toBC.WellFormed D Δ.toBC :=
+    (hpath.read_toBC hread).wellFormed (S.hfwf)
+  rw [hN] at hcore hNwf
+  cases hstep with
+  | nil =>
+      exact (descEndNe_m73D hle hns (hend (fun h => hnr h.holds)) hN (fun b X h => by cases h)).elim
+  | @cons T₁ n₁ h₁ τs₁ vs₁ ηs₁ φ₁ k w _ R₁ π₁ hget hsp' =>
+      simp only [Value.toBC, BC.Ty.cons.injEq] at hN
+      obtain ⟨rfl, rfl, rfl, rfl⟩ := hN
+      obtain ⟨hk, hwk⟩ := List.getElem?_eq_some_iff.mp hget
+      have hkm : k < (vs₁.map Value.toBC).length := by simpa using hk
+      have hk' : k < υs'.length := hlenυ ▸ hkm
+      have hg' : (vs₁.map Value.toBC)[k]? = some w.toBC := by simp [hget]
+      have hsubk : BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn w.toBC υs'[k] := by
+        have h := hall k hkm
+        simp only [List.getElem_map, hwk] at h
+        exact h
+      have hse' : Sees_m61D D Γw w.toBC π₁ (some a) := by
+        have hse₀ : Sees_m61D D Γw (.cons T₁ n₁ τs₁ (vs₁.map Value.toBC)) (.field n₁ [] k :: π₁)
+            (some a) := by
+          simpa only [Value.toBC] using hse
+        obtain ⟨Γe, τe, hw, hd⟩ := hse₀
+        cases hw with
+        | cons hk₁ hk₂ =>
+            rw [hg'] at hk₁
+            cases hk₁
+            exact ⟨Γe, τe, hk₂, hd⟩
+      exact ihR R₁ (by simp) υs'[k] (R ++ [.field k]) (R' ++ [.field k]) w π₁ Αn Γw
+        (hst.child (sN := .cons T₁ n₁ τs₁ (vs₁.map Value.toBC)) (by simp [Value.childAt, hget])
+          (.adt hget .nil) rfl hsp' (by simp only [Value.toBC]) hsubk
+          (fun w' s' hr hw => by
+            cases hr with
+            | @cons _ _ _ _ _ σ₁ σ₁' _ _ _ hg hr' =>
+                rw [hg'] at hg
+                cases hg
+                rw [hr'.nil_inv_m73D]
+                have hfld : ∀ j (hj : j < ((vs₁.map Value.toBC).set k w').length)
+                    (hj' : j < υs'.length),
+                    BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Αn ((vs₁.map Value.toBC).set k w')[j]
+                      υs'[j] := by
+                  intro j hj hj'
+                  have hj₀ : j < (vs₁.map Value.toBC).length := by simpa using hj
+                  by_cases hjk : j = k
+                  · subst hjk
+                    simp only [List.getElem_set_self]
+                    exact hw
+                  · simp only [List.getElem_set_ne (Ne.symm hjk)]
+                    exact hall j hj₀
+                have hlen' : ((vs₁.map Value.toBC).set k w').length = υs'.length := by
+                  simpa using hlenυ
+                exact .consVariants rfl rfl
+                  (BC.Subtype.cons_variants_fields hD hcore hNwf hlk hlen'
+                    fun j hj hj' => (hfld j hj hj').toSubtype)
+                  hlk hlen' fun j hj => hfld j hj (hlen' ▸ hj))
+          ((BC.Ty.WellFormed.variants_inv htw).2 n₁ υs' hlk k hk')
+          (BC.Ty.ValidLifetimes_variants.mp htv υs' (BC.Variants.lookup_mem hlk) _
+            (List.getElem_mem hk')) hle hse'
+          (fun ⟨Γe, τe, hw, hd⟩ =>
+            hns ⟨Γe, τe, .variants hlk (List.getElem?_eq_getElem hk') hw, hd⟩)
+          (fun _ _ h => .variants rfl hlk hget (List.getElem?_eq_getElem hk') h))
+  | _ => simp [Value.toBC, ite_eq_iff] at hN
+
 /-- **One step of the descent** (round m73D): at an analysed node, the rule relating its view to
     the target gives a row, a contradiction, a peel (`ihT`), a child state (`ihR`), or an open
     case. -/
@@ -1294,6 +1453,19 @@ theorem Env.descNodeG_m379B {b : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCt
   | adt h0 =>
       exact (Env.descNoHeadG_m379B hst hstep hnr hend h0 (by simp [BC.Ty.DescHead_m73D])
         (fun b X h => by cases h)).elim
+  | adtVariants h0 =>
+      exact (Env.descNoHeadG_m379B hst hstep hnr hend h0 (by simp [BC.Ty.DescHead_m73D])
+        (fun b X h => by cases h)).elim
+  | variants h0 h1 =>
+      exact Env.descVariantsG_m639 hst hs ihR hstep hnr hend h0 (.inl ⟨_, _, _, h1⟩)
+  | variantsAdt h0 h1 =>
+      exact Env.descVariantsG_m639 hst hs ihR hstep hnr hend h0 (.inr (.inl ⟨_, _, _, h1⟩))
+  | variantsStruct h0 h1 =>
+      exact Env.descVariantsG_m639 hst hs ihR hstep hnr hend h0 (.inr (.inr ⟨_, _, _, _, h1⟩))
+  | variantsCons h0 h1 =>
+      exact Env.descVariantsG_m639 hst hs ihR hstep hnr hend h0 (.inr (.inr ⟨_, _, _, _, h1⟩))
+  | consVariants h0 h1 hcore hlk hlenυ hall =>
+      exact Env.descConsVariantsG_m639 hst hs ihR hstep hnr hend h0 h1 hcore hlk hlenυ hall
   | cons h0 h1 hlenτ hcomp hlenυ hall hwf =>
       exact Env.descConsG_m379B hst ihR hstep hnr hend h0 h1 hlenτ hcomp hlenυ hall hwf
   | consAdt hlen h0 h1 hT hαlen hlenτ hcomp hwf hn hex hf hlenυ hall =>
@@ -1479,6 +1651,10 @@ theorem Env.drModeG_m379B {b : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact (shape_contra_m74D ht' h.2.2.2.2.1 (by simp [Value.toBC, BC.Ty.shape])
         (by simp [Value.toBC, BC.Ty.shape])).elim
   | tuple _ _ _ =>
+      intro R R' Α' hP h
+      exact (shape_contra_m74D ht' h.2.2.2.2.1 (by simp [Value.toBC, BC.Ty.shape])
+        (by simp [Value.toBC, BC.Ty.shape])).elim
+  | variants _ _ _ =>
       intro R R' Α' hP h
       exact (shape_contra_m74D ht' h.2.2.2.2.1 (by simp [Value.toBC, BC.Ty.shape])
         (by simp [Value.toBC, BC.Ty.shape])).elim

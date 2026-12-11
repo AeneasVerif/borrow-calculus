@@ -37,6 +37,9 @@ def Value.forgetChildAt : Value → PathElem → Option Value
   | .activatedResBorrow _ _ _ _ v, .loan => some v
   | .cyclicResLoan _ _ _ _ _ _ _ v, .loan => some v
   | .adt _ _ _ _ _ vs _ none _, .field i => vs[i]?
+  /- The fields of the actual constructor of a set of variants, which its BC view shows at the
+     position `n` of the list of variants. -/
+  | .variants _ n _ vs V, .field i => if n < V.length then vs[i]? else none
   | .bot (some v) _, .bot => some v
   | .deadMutBorrow _ _ _ _ _ (some v), .bot => some v
   | .deadShrBorrow _ _ _ (some v), .bot => some v
@@ -98,6 +101,13 @@ theorem Value.childAt_of_forgetChildAt {v c : Value} {e : PathElem}
           | field i => simpa [Value.forgetChildAt, Value.childAt] using h
           | _ => simp [Value.forgetChildAt] at h
       | some => simp [Value.forgetChildAt] at h
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          by_cases hn : n < V.length
+          · simpa [Value.forgetChildAt, Value.childAt, hn] using h
+          · simp [Value.forgetChildAt, hn] at h
+      | _ => simp [Value.forgetChildAt] at h
   | bot u τ =>
       cases u with
       | some =>
@@ -142,6 +152,19 @@ theorem Forgettable.forgetChild {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
               cases hv
               exact ⟨_, _, hall k hk⟩
           | _ => simp_all
+      | _ => simp [Value.forgetChildAt] at hc
+  | variants T n τs vs V =>
+      cases e with
+      | field k =>
+          by_cases hn : n < V.length
+          · simp only [Value.forgetChildAt, hn, ↓reduceIte] at hc
+            obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+            cases hf with
+            | variants hv hall _ =>
+                cases hv
+                exact ⟨_, _, hall k hk⟩
+            | _ => simp_all
+          · simp [Value.forgetChildAt, hn] at hc
       | _ => simp [Value.forgetChildAt] at hc
   | box d =>
       cases e with

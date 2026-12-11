@@ -99,6 +99,9 @@ theorem Write.anchors_of_foldPath {Γ Γk : BC.LftCtx} {v new out old : Value} {
           have := hc'.get i hi.1
           rwa [hi.2] at this
         exact Values.AnchorsContained.set hc' (h.2 hvi)
+  | fieldVariants hv _ hP _ _ _ =>
+      subst hv hP
+      exact absurd hfp (by simp [Value.FoldPath])
   | @fieldAdt v new out υ_f υ' T n cons αs? τs υs ηs ζ φ f projs Pi hv hget hP hout hinner ih =>
       subst hv hP hout
       cases cons with

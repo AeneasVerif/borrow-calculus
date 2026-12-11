@@ -33,7 +33,7 @@ private theorem Write.reserved_types {D Δ Γ old new source target P}
   | virtualMutLoan hv hp ht hi | fakeMutLoan hv hp ht hi | shrLoan hv hp ht hi
   | activatedResLoan hv hp ht hi | activatedResBorrow hv hp ht hi | bot hv hp ht hi
   | deadMutBorrow hv hp ht hi | deadShrBorrow hv hp ht hi
-  | fieldTuple hv hg hp ht hi | fieldAdt hv hg hp ht hi =>
+  | fieldTuple hv hg hp ht hi | fieldAdt hv hg hp ht hi | fieldVariants hv hg hp ht hi =>
       subst source
       subst target
       exact .none

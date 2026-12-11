@@ -290,6 +290,15 @@ theorem Value.alphaAt_normIdxOK_visible {Θ₀ Ξ : BC.LftCtx} {a : Lifetime}
                     Value.alphaAt_normIdxOK_visible hlive Q hcQ hcl h
               | false => simp [Value.visibleChildAt] at hc
           | _ => simp [Value.visibleChildAt] at hc
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              by_cases hn : n < V.length
+              · simp only [Value.visibleChildAt, hn, if_true] at hc
+                simpa only [Value.alphaAt, hc] using
+                  Value.alphaAt_normIdxOK_visible hlive Q hcQ hcl h
+              · simp [Value.visibleChildAt, hn] at hc
+          | _ => simp [Value.visibleChildAt] at hc
       | ifThenElse s b u ϕ ψ =>
           cases e with
           | ifThenElse =>

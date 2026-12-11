@@ -66,6 +66,39 @@ inductive Ty.LftDrop (P : Lifetime → Prop) : Ty → Ty → Prop where
   | symbolic {s : SymbolicId} {l : Literal.Ty} : LftDrop P (.symbolic s l) (.symbolic s l)
   | ifThenElse {s : SymbolicId} {τ₀ τ₀' τ₁ τ₁' : Ty} (h₀ : LftDrop P τ₀ τ₀')
       (h₁ : LftDrop P τ₁ τ₁') : LftDrop P (.ifThenElse s τ₀ τ₁) (.ifThenElse s τ₀' τ₁')
+  | variants {T : String} {τs τs' : List Ty} {V V' : List (Option (List Ty))}
+      (hlen : V.length = V'.length)
+      (hnone : ∀ n, Variants.lookup V n = none ↔ Variants.lookup V' n = none)
+      (hlenυ : ∀ n υs υs', Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+        υs.length = υs'.length)
+      (h : ∀ n υs υs', Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+        ∀ k (hk : k < υs.length) (hk' : k < υs'.length), LftDrop P υs[k] υs'[k]) :
+      LftDrop P (.variants T τs V) (.variants T τs' V')
+
+/-- `Ty.LftDrop` between two sets of variants whose field types are mapped by the same
+    function. -/
+theorem Ty.LftDrop.variants_map {Q : Lifetime → Prop} {T : String} {τs τs' : List Ty}
+    {V V' : List (Option (List Ty))} (f : Ty → Ty)
+    (hlen : V.length = V'.length)
+    (hnone : ∀ n, Variants.lookup V n = none ↔ Variants.lookup V' n = none)
+    (hlenυ : ∀ n υs υs', Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+      υs.length = υs'.length)
+    (h : ∀ n υs υs', Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+      ∀ k (hk : k < υs.length) (hk' : k < υs'.length), Ty.LftDrop Q (f υs[k]) (f υs'[k])) :
+    Ty.LftDrop Q (.variants T τs (V.map (Option.map (List.map f))))
+      (.variants T τs' (V'.map (Option.map (List.map f)))) := by
+  refine .variants (by simpa using hlen) (fun n => by
+      rw [Variants.lookup_map_optMap_eq_none, Variants.lookup_map_optMap_eq_none]
+      exact hnone n) ?_ ?_
+  · intro n ws ws' hw hw'
+    obtain ⟨υs, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hw
+    obtain ⟨υs', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hw'
+    simpa using hlenυ n υs υs' h₀ h₀'
+  · intro n ws ws' hw hw' k hk hk'
+    obtain ⟨υs, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hw
+    obtain ⟨υs', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hw'
+    simp only [List.getElem_map]
+    exact h n υs υs' h₀ h₀' k (by simpa using hk) (by simpa using hk')
 
 /-! ### Positions -/
 
@@ -162,6 +195,7 @@ theorem Ty.LftDrop.mono {P Q : Lifetime → Prop} (hPQ : ∀ a, P a → Q a) {τ
   | fnPtr hlen _ _ ih ihτ => exact .fnPtr hlen ih ihτ
   | symbolic => exact .symbolic
   | ifThenElse _ _ ih₀ ih₁ => exact .ifThenElse ih₀ ih₁
+  | variants hlen hnone hlenυ _ ih => exact .variants hlen hnone hlenυ ih
 
 theorem Ty.LftDrop.openLft {P : Lifetime → Prop} {βs : List Lifetime} {τ τ' : Ty}
     (h : Ty.LftDrop P τ τ') :
@@ -208,6 +242,11 @@ theorem Ty.LftDrop.openLft {P : Lifetime → Prop} {βs : List Lifetime} {τ τ'
         exact ih i (by simpa using hi) (by simpa using hi') (k + 1)) (ihτ (k + 1))
   | symbolic => intro k; simp only [Ty.open]; exact .symbolic
   | ifThenElse _ _ ih₀ ih₁ => intro k; simp only [Ty.open]; exact .ifThenElse (ih₀ k) (ih₁ k)
+  | variants hlen hnone hlenυ _ ih =>
+      intro k
+      rw [Ty.open_variants, Ty.open_variants]
+      exact Ty.LftDrop.variants_map _ hlen hnone hlenυ
+        (fun n υs υs' h h' j hj hj' => ih n υs υs' h h' j hj hj' k)
 
 theorem Ty.LftDrop.shiftLft {P : Lifetime → Prop} {τ τ' : Ty}
     (h : Ty.LftDrop P τ τ') : ∀ c, Ty.LftDrop P (τ.shiftLft c) (τ'.shiftLft c) := by
@@ -252,6 +291,11 @@ theorem Ty.LftDrop.shiftLft {P : Lifetime → Prop} {τ τ' : Ty}
         exact ih i (by simpa using hi) (by simpa using hi') (c + 1)) (ihτ (c + 1))
   | symbolic => intro c; simp only [Ty.shiftLft]; exact .symbolic
   | ifThenElse _ _ ih₀ ih₁ => intro c; simp only [Ty.shiftLft]; exact .ifThenElse (ih₀ c) (ih₁ c)
+  | variants hlen hnone hlenυ _ ih =>
+      intro c
+      rw [Ty.shiftLft_variants, Ty.shiftLft_variants]
+      exact Ty.LftDrop.variants_map _ hlen hnone hlenυ
+        (fun n υs υs' h h' j hj hj' => ih n υs υs' h h' j hj hj' c)
 
 theorem Ty.LftDrop.closeLft {P : Lifetime → Prop} {βs : List Lifetime} {τ τ' : Ty}
     (h : Ty.LftDrop P τ τ') : ∀ k, Ty.LftDrop P (τ.close βs k) (τ'.close βs k) := by
@@ -297,6 +341,11 @@ theorem Ty.LftDrop.closeLft {P : Lifetime → Prop} {βs : List Lifetime} {τ τ
         exact ih i (by simpa using hi) (by simpa using hi') (k + 1)) (ihτ (k + 1))
   | symbolic => intro k; simp only [Ty.close]; exact .symbolic
   | ifThenElse _ _ ih₀ ih₁ => intro k; simp only [Ty.close]; exact .ifThenElse (ih₀ k) (ih₁ k)
+  | variants hlen hnone hlenυ _ ih =>
+      intro k
+      rw [Ty.close_variants, Ty.close_variants]
+      exact Ty.LftDrop.variants_map _ hlen hnone hlenυ
+        (fun n υs υs' h h' j hj hj' => ih n υs υs' h h' j hj hj' k)
 
 /-! ### Instantiation and signatures -/
 
@@ -426,6 +475,25 @@ theorem Ty.lftDrop_substDecl {P : Lifetime → Prop} {T_d : TypeDecl} :
       intro αs αs' τs τs' hlenα hα hlen hτ
       simp only [Ty.substDecl]
       exact .ifThenElse (ih₀ hlenα hα hlen hτ) (ih₁ hlenα hα hlen hτ)
+  | variants U υs V _ ihV =>
+      intro αs αs' τs τs' hlenα hα hlen hτ
+      rw [Ty.substDecl_variants, Ty.substDecl_variants]
+      refine .variants (by simp) (fun n => by
+          rw [Variants.lookup_map_optMap_eq_none, Variants.lookup_map_optMap_eq_none]) ?_ ?_
+      · intro n ws ws' h h'
+        obtain ⟨w₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        obtain ⟨w₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h'
+        rw [h₀] at h₀'
+        cases h₀'
+        simp
+      · intro n ws ws' h h' k hk hk'
+        obtain ⟨w₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        obtain ⟨w₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h'
+        rw [h₀] at h₀'
+        cases h₀'
+        simp only [List.getElem_map]
+        exact ihV w₀ (Variants.lookup_mem h₀) _ (List.getElem_mem (by simpa using hk))
+            hlenα hα hlen hτ
 
 /-- A pointwise drop of optional free lifetimes. -/
 def LftOptDrop (P : Lifetime → Prop) (a b : Option Lifetime) : Prop :=
@@ -521,6 +589,23 @@ theorem Ty.lftDrop_mapOptNoLayout {P : Lifetime → Prop} {g g' : Option Lifetim
         exact ihs _ (List.getElem_mem (by simpa using hi))) ih
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.mapOptLifetimesNoLayout]; exact .ifThenElse ih₀ ih₁
+  | variants T τs V _ ihV =>
+      rw [Ty.mapOptLifetimesNoLayout_variants, Ty.mapOptLifetimesNoLayout_variants]
+      refine .variants (by simp) (fun n => by
+          rw [Variants.lookup_map_optMap_eq_none, Variants.lookup_map_optMap_eq_none]) ?_ ?_
+      · intro n ws ws' h h'
+        obtain ⟨w₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        obtain ⟨w₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h'
+        rw [h₀] at h₀'
+        cases h₀'
+        simp
+      · intro n ws ws' h h' k hk hk'
+        obtain ⟨w₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        obtain ⟨w₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h'
+        rw [h₀] at h₀'
+        cases h₀'
+        simp only [List.getElem_map]
+        exact ihV w₀ (Variants.lookup_mem h₀) _ (List.getElem_mem (by simpa using hk))
 
 /-- A lifetime map that only keeps or drops lifetimes introduces no lifetime. -/
 theorem Ty.not_mem_lifetimes_mapOptNoLayout {g : Option Lifetime → Option Lifetime}
@@ -622,6 +707,13 @@ theorem Ty.not_mem_lifetimes_mapOptNoLayout {g : Option Lifetime → Option Life
       simp only [Ty.mapOptLifetimesNoLayout, Ty.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨ih₀ h.1, ih₁ h.2⟩
+  | variants T τs V _ ihV =>
+      intro hm
+      rw [Ty.mapOptLifetimesNoLayout_variants, Ty.mem_lifetimes_variants] at hm
+      obtain ⟨υs', hυs', υ', hυ', hm⟩ := hm
+      obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+      exact ihV υs h₀ υ hυ (fun h' => h (Ty.mem_lifetimes_variants.mpr ⟨υs, h₀, υ, hυ, h'⟩)) hm
 
 end BorrowCheck.BC
 

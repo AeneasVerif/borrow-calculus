@@ -32,7 +32,7 @@ theorem BC.Ty.ValidLifetimes.noLifetimeFor_of_closed :
     ∀ (τ : BC.Ty) {Γ : BC.LftCtx}, τ.ValidLifetimes Γ → τ.ClosedIn [] →
       τ.NoLifetimeFor Γ := by
   refine BC.Ty.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow
-    ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intro _ _ _ _; exact .lit rfl
   case var => intro _ _ _ _; exact .var rfl
   case bot => intro _ _ _ _ _; exact .bot rfl
@@ -125,5 +125,13 @@ theorem BC.Ty.ValidLifetimes.noLifetimeFor_of_closed :
         (hτs _ (List.mem_map_of_mem (List.getElem_mem hk)))
         (BC.Ty.closed_openBody hlen (hc.2.1 _ (List.getElem_mem hk)))
     · exact (ihop 0 (βs.map some)).2 hτ (BC.Ty.closed_openBody hlen hc.2.2)
+  case variants =>
+    intro T τs V _ ihV Γ h hc
+    have hV := BC.Ty.ValidLifetimes_variants.mp h
+    simp only [BC.Ty.ClosedIn, BC.Variants.LC_iff] at hc
+    refine .variants rfl fun n υs hn k hk => ?_
+    have hm := BC.Variants.lookup_mem hn
+    exact ihV υs hm _ (List.getElem_mem hk) (hV υs hm _ (List.getElem_mem hk))
+      (hc.2 υs hm _ (List.getElem_mem hk))
 
 end BorrowCheck.LLBCA

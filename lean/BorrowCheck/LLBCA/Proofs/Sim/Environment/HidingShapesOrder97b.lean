@@ -55,7 +55,8 @@ theorem Write.arl_back_m97D {old x n : Value} {W : PathElems} (hw : Write old W 
   | pinnedMutBorrow _ _ ho _ | deadMutBorrow _ _ ho _ | deadShrBorrow _ _ ho _
   | virtualMutLoan _ _ ho _ | fakeMutLoan _ _ ho _ | bot _ _ ho _ | shrLoan _ _ ho _
   | activatedResBorrow _ _ ho _ | resLoan _ _ ho _
-  | cyclicResLoan _ _ ho _ | fieldTuple _ _ _ ho _ | fieldAdt _ _ _ ho _ | ifThenElse _ _ ho _ =>
+  | cyclicResLoan _ _ ho _ | fieldTuple _ _ _ ho _ | fieldAdt _ _ _ ho _ | fieldVariants _ _ _ ho _
+  | ifThenElse _ _ ho _ =>
       rw [ho] at hn
       cases hn
 
@@ -76,7 +77,8 @@ theorem Write.arb_back_m97D {old x n : Value} {W : PathElems} (hw : Write old W 
   | pinnedMutBorrow _ _ ho _ | deadMutBorrow _ _ ho _ | deadShrBorrow _ _ ho _
   | virtualMutLoan _ _ ho _ | fakeMutLoan _ _ ho _ | bot _ _ ho _ | shrLoan _ _ ho _
   | activatedResLoan _ _ ho _ | resLoan _ _ ho _
-  | cyclicResLoan _ _ ho _ | fieldTuple _ _ _ ho _ | fieldAdt _ _ _ ho _ | ifThenElse _ _ ho _ =>
+  | cyclicResLoan _ _ ho _ | fieldTuple _ _ _ ho _ | fieldAdt _ _ _ ho _ | fieldVariants _ _ _ ho _
+  | ifThenElse _ _ ho _ =>
       rw [ho] at hn
       cases hn
 

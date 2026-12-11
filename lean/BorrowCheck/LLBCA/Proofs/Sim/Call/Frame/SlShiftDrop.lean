@@ -32,6 +32,10 @@ theorem Value.setChildTuD_setChildTuD_tuD {v c a b : Value} {e : PathElem}
       cases e with
       | field i => simp [Value.setChildTuD, List.set_set]
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+  | variants T n τs vs V =>
+      cases e with
+      | field i => simp [Value.setChildTuD, List.set_set]
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
   | bot o τ =>
       cases o with
       | none =>
@@ -142,6 +146,10 @@ theorem Value.dropDeadHidden_chain_tuD :
   | .box w => Value.SlRemoveTuD.lift_rtg_tuD (e := .deref) (Value.dropDeadHidden_chain_tuD w) rfl
   | .adt T n cn hd τs vs ηs ζ φ => by
       have h := Values.dropDeadHidden_chain_tuD vs (fun l => .adt T n cn hd τs l ηs ζ φ)
+        (fun l i c h => by simpa [Value.childAt] using h) (fun _ _ _ => rfl) []
+      simpa [Value.dropDeadHidden] using h
+  | .variants T n τs vs V => by
+      have h := Values.dropDeadHidden_chain_tuD vs (fun l => .variants T n τs l V)
         (fun l i c h => by simpa [Value.childAt] using h) (fun _ _ _ => rfl) []
       simpa [Value.dropDeadHidden] using h
   | .bot none _ => .refl

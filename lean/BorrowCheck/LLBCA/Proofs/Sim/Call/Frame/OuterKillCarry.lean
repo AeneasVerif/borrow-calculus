@@ -164,6 +164,7 @@ theorem Env.KillStepsCarry.of_subtype {L Φ : Nat → Finset Lifetime} {Ξ G : B
   have hr : EnvRead Ω ⟨i, []⟩ root := .base hl (Read.base rfl rfl)
   have hw : EnvWrite Ω ⟨i, []⟩ out (Ω.update i out) := .base hl (Write.base rfl rfl) rfl
   refine Env.KillStepsCarry.one_write hr hw (fun _ => by rw [hto]; exact BC.Subtype.refl' _) hK ?_
+    (.inr hto)
   intro k F hF hk π' hp hq
   obtain ⟨-, hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k hp hq
   obtain ⟨p, P⟩ := π'
@@ -177,7 +178,7 @@ theorem Env.KillStepsCarry.of_subtype {L Φ : Nat → Finset Lifetime} {Ξ G : B
     | base _ h => exact h
     | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
     | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
+    | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants | ifThenElse => simp_all
   subst hv'
   rw [hE]
   have hgetk : (Env.outFrames^[k] Ω).bindings[p]? = some (.named x, root) := by
@@ -257,7 +258,7 @@ theorem Env.KillStepsCarryV.of_subtype {L Φ : Nat → Finset Lifetime} {Ξ G : 
   refine Env.KillStepsCarryV.of_tracked_m290B fun k Pr hPr hk => ?_
   have hk' := hk.mono (fun _ _ => id) (Env.hctx_thaw_le_run Ξ Ω)
   refine (Env.CallerKillStepsV.iterate_write k hr hw
-    (fun _ => by rw [hto]; exact BC.Subtype.refl' _) (fun π' hp hq hw' => ?_) hk').mono
+    (fun _ => by rw [hto]; exact BC.Subtype.refl' _) (.inr hto) (fun π' hp hq hw' => ?_) hk').mono
     (fun _ _ => id) (Env.hctx_run_le_thaw hK)
   obtain ⟨p, P⟩ := π'
   change P = [] at hq
@@ -270,7 +271,7 @@ theorem Env.KillStepsCarryV.of_subtype {L Φ : Nat → Finset Lifetime} {Ξ G : 
     | base _ h => exact h
     | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
     | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
+    | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants | ifThenElse => simp_all
   subst hv'
   rw [hE]
   have hgetk : (Env.outFrames^[k] Ω).bindings[p]? = some (.named x, root) := by

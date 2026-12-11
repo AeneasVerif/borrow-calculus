@@ -39,6 +39,28 @@ inductive Ty.VisChild : Ty → Ty → Prop
       υs[k]? = some υ → Ty.VisChild υ (.cons T n τs υs)
   | ite0 {s : SymbolicId} {τ₀ τ₁ : Ty} : Ty.VisChild τ₀ (.ifThenElse s τ₀ τ₁)
   | ite1 {s : SymbolicId} {τ₀ τ₁ : Ty} : Ty.VisChild τ₁ (.ifThenElse s τ₀ τ₁)
+  /-- A field of a present variant of a set of variants (the actual constructor of an LLBCα
+      set of variants is shown at its position). -/
+  | variants {T : String} {τs : List Ty} {V : List (Option (List Ty))} {υs : List Ty} {υ : Ty} :
+      some υs ∈ V → υ ∈ υs → Ty.VisChild υ (.variants T τs V)
+
+/-- A BC-visible child of a well-formed type is well formed. -/
+theorem Ty.VisChild.wellFormed {D : DeclCtx} {Δ : TyVarCtx} {q p : Ty} (h : Ty.VisChild q p)
+    (hw : p.WellFormed D Δ) : q.WellFormed D Δ := by
+  cases h with
+  | tuple hi => exact Ty.WellFormed.tuple_iff.mp hw _ (List.mem_of_getElem? hi)
+  | box => exact Ty.WellFormed.box_iff.mp hw
+  | mutBorrowCur => exact (Ty.WellFormed.mutBorrow_iff.mp hw).2.2.1
+  | mutLoan => exact (Ty.WellFormed.mutLoan_iff.mp hw).1
+  | shrLoan => exact (Ty.WellFormed.shrLoan_iff.mp hw).1
+  | resLoanCur => exact (Ty.WellFormed.resLoan_iff.mp hw).2.2.2.1
+  | cons hk => exact (Ty.WellFormed.cons_iff.mp hw).2.2 _ (List.mem_of_getElem? hk)
+  | ite0 => exact (Ty.WellFormed.ifThenElse_iff.mp hw).2.1
+  | ite1 => exact (Ty.WellFormed.ifThenElse_iff.mp hw).2.2
+  | variants hυs hυ =>
+      obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+      exact (Ty.WellFormed.variants_inv hw).2 n _ hn k hk
 
 /-- `σ'` is an immediate component of the bound `σ`. -/
 inductive Ty.BoundStep (D : DeclCtx) : Ty → Ty → Prop
@@ -72,15 +94,15 @@ private theorem DescendResult.wrap {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
 private theorem value_sizeOf_pos' (v : Ty) : 0 < sizeOf v := by
   cases v with
   | lit | var | mutBorrow | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | box | tuple
-    | adt | cons | bot | fnPtr | symbolic | ifThenElse =>
+    | adt | cons | bot | fnPtr | symbolic | ifThenElse | variants =>
         simp
         omega
 
 /-- **One step of the descent.** -/
 theorem SubtypeTF.descend {D : DeclCtx} {Δ : TyVarCtx} {q : Ty} :
-    ∀ (σ : Ty) {Γ : LftCtx} {Α : LftSet} {p : Ty}, Ty.VisChild q p →
+    ∀ (σ : Ty) {Γ : LftCtx} {Α : LftSet} {p : Ty}, Ty.VisChild q p → p.WellFormed D Δ →
       SubtypeTF D Δ Γ Α p σ → DescendResult D Δ Γ p q σ
-  | σ, Γ, Α, p, hq, h => by
+  | σ, Γ, Α, p, hq, hwf, h => by
       cases h with
       | refl he =>
           subst he
@@ -95,19 +117,19 @@ theorem SubtypeTF.descend {D : DeclCtx} {Δ : TyVarCtx} {q : Ty} :
           exact .inr (.inl ⟨_, _, hf⟩)
       | @mutLoanRight _ _ _ _ κ _ τ' h0 h1 hs =>
           subst h0 h1
-          exact (SubtypeTF.descend τ' hq hs).wrap (.vis .mutLoan)
+          exact (SubtypeTF.descend τ' hq hwf hs).wrap (.vis .mutLoan)
       | @shrLoanRight _ _ _ _ κ _ τ' h0 h1 hs =>
           subst h0 h1
-          exact (SubtypeTF.descend τ' hq hs).wrap (.vis .shrLoan)
+          exact (SubtypeTF.descend τ' hq hwf hs).wrap (.vis .shrLoan)
       | @resLoanRight _ _ _ _ a b τ_p' τ_c' τ_f' h1 _ _ _ hs _ _ =>
           subst h1
-          exact (SubtypeTF.descend _ hq hs).wrap .resLoanML
+          exact (SubtypeTF.descend _ hq hwf hs).wrap .resLoanML
       | @resBorrowRight _ _ _ _ a b τ_p' τ_f' h1 hs _ =>
           subst h1
           have hlt : sizeOf (Ty.mutBorrow (b : Option LftVar) τ_f' τ_p') <
               sizeOf (Ty.resBorrow (a : Option LftVar) τ_p' (b : Option LftVar) τ_f') := by
             cases a with | none | some => simp; omega
-          exact (SubtypeTF.descend _ hq hs).wrap .resBorrowMB
+          exact (SubtypeTF.descend _ hq hwf hs).wrap .resBorrowMB
       | mutLoanDeadLeft h0 h1 _ hs =>
           subst h0 h1
           cases hq
@@ -171,9 +193,66 @@ theorem SubtypeTF.descend {D : DeclCtx} {Δ : TyVarCtx} {q : Ty} :
               refine .inl ⟨_, _, hs _ hlt, .single (.adtField (n := n) (k := k) hT ?_)⟩
               rw [hf]
               exact List.getElem?_eq_some_iff.mpr ⟨hlen ▸ hlt, rfl⟩
+      | @variants _ _ _ _ T τs τs' V V' h0 h1 _ hsome hlen hfields =>
+          subst h0 h1
+          cases hq with
+          | variants hυs hq' =>
+              obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+              obtain ⟨υs', hn'⟩ := Option.ne_none_iff_exists'.mp (hsome n (by simp [hn]))
+              obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hq'
+              have hk' : k < υs'.length := hlen n _ υs' ⟨hn, hn'⟩ ▸ hk
+              exact .inl ⟨_, _, hfields n _ υs' ⟨hn, hn'⟩ k hk hk',
+                .single (.vis (.variants (Variants.lookup_mem hn') (List.getElem_mem hk')))⟩
+      | @variantsAdt _ _ _ _ T T_d αs' τs τs' V h0 h1 _ hd _ hlen hfields =>
+          subst h0 h1
+          cases hq with
+          | variants hυs hq' =>
+              obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+              obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hq'
+              have hk' : k < (T_d.fieldTypes n αs' τs').length := hlen n _ hn ▸ hk
+              exact .inl ⟨_, _, hfields n _ hn k hk hk',
+                .single (.adtField (n := n) (k := k) hd (List.getElem?_eq_getElem hk'))⟩
+      | @variantsStruct _ _ _ _ T T_d τs τs' υs' V h0 h1 _ hd hone _ hlen hfields =>
+          subst h0 h1
+          cases hq with
+          | variants hυs hq' =>
+              obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+              have hn0 : n = 0 := by
+                obtain ⟨-, ⟨T_d', hd', -, hlenV, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hwf.toL
+                obtain rfl := hd.unique hd'
+                have := Variants.lt_length_of_lookup hn
+                omega
+              subst hn0
+              obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hq'
+              have hk' : k < υs'.length := hlen _ hn ▸ hk
+              exact .inl ⟨_, _, hfields _ hn k hk hk',
+                .single (.vis (.cons (List.getElem?_eq_getElem hk')))⟩
+      | @variantsCons _ _ _ _ T n₀ τs τs' υs' V h0 h1 _ hnone hlen hfields =>
+          subst h0 h1
+          cases hq with
+          | variants hυs hq' =>
+              obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+              have hn0 : n = n₀ := by
+                by_contra hne
+                rw [hnone n hne] at hn
+                cases hn
+              subst hn0
+              obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hq'
+              have hk' : k < υs'.length := hlen _ hn ▸ hk
+              exact .inl ⟨_, _, hfields _ hn k hk hk',
+                .single (.vis (.cons (List.getElem?_eq_getElem hk')))⟩
+      | @consVariants _ _ _ _ T n τs τs' υs υs' V' h0 h1 _ hlk hlenυ hfields =>
+          subst h0 h1
+          cases hq with
+          | @cons _ _ _ _ k _ hk =>
+              obtain ⟨hlt, rfl⟩ := List.getElem?_eq_some_iff.mp hk
+              have hk' : k < υs'.length := hlenυ ▸ hlt
+              exact .inl ⟨_, _, hfields k hlt,
+                .single (.vis (.variants (Variants.lookup_mem hlk) (List.getElem_mem hk')))⟩
       | _ =>
           cases hq with
-          | tuple | box | mutBorrowCur | mutLoan | shrLoan | resLoanCur | cons | ite0 | ite1 =>
+          | tuple | box | mutBorrowCur | mutLoan | shrLoan | resLoanCur | cons | ite0 | ite1
+          | variants =>
             simp_all
 termination_by σ => sizeOf σ
 decreasing_by
@@ -310,6 +389,17 @@ theorem Value.visChild_toBC {x c : Value} {e : PathElem} (h : x.visibleChildAt e
       simp only [Value.visibleChildAt, Option.some.injEq] at h
       subst h
       exact .inl (by simp only [Value.toBC]; exact .box)
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          by_cases hn : n < V.length
+          · simp only [Value.visibleChildAt, hn, ↓reduceIte] at h
+            exact .inl (by
+              simp only [Value.toBC]
+              exact .variants (List.mem_of_getElem? (List.getElem?_set_self hn))
+                (List.mem_map_of_mem (List.mem_of_getElem? h)))
+          · simp [Value.visibleChildAt, hn] at h
+      | _ => simp [Value.visibleChildAt] at h
   | adt T n cons =>
       cases cons with
       | false =>
@@ -348,14 +438,14 @@ def Value.DescendCover (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (y :
     of the bound of the root, unless a cover is met on the way. -/
 theorem SubtypeTF.descendRead {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} :
     ∀ {R : PathElems} {x t : Value} {Α : BC.LftSet} {σ : BC.Ty},
-      SubtypeTF D Δ Γ Α x.toBC σ → Read x R t → x.VisibleAlong R →
+      SubtypeTF D Δ Γ Α x.toBC σ → x.toBC.WellFormed D Δ → Read x R t → x.VisibleAlong R →
       (∃ (Α' : BC.LftSet) (σ' : BC.Ty), SubtypeTF D Δ Γ Α' t.toBC σ' ∧
           Relation.ReflTransGen (BC.Ty.BoundStep D) σ' σ) ∨
         ∃ R₁ y, Read x R₁ y ∧ Value.DescendCover D Δ Γ y
-  | [], x, t, Α, σ, hs, hr, _ => by
+  | [], x, t, Α, σ, hs, _, hr, _ => by
       obtain rfl := Read.det hr (.base rfl rfl)
       exact .inl ⟨Α, σ, hs, .refl⟩
-  | e :: R, x, t, Α, σ, hs, hr, hv => by
+  | e :: R, x, t, Α, σ, hs, hwf, hr, hv => by
       obtain ⟨c, hc, hvR⟩ := Value.visibleAlong_cons.mp hv
       obtain ⟨c', hc', hcR⟩ := Read.cons_iff.mp hr
       have hcc : x.childAt e = some c := Value.childAt_of_visibleChildAt hc
@@ -364,13 +454,17 @@ theorem SubtypeTF.descendRead {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCt
       have hstep : (∃ (Α' : BC.LftSet) (σ' : BC.Ty), SubtypeTF D Δ Γ Α' c.toBC σ' ∧
             Relation.ReflTransGen (BC.Ty.BoundStep D) σ' σ) ∨ Value.DescendCover D Δ Γ x := by
         rcases Value.visChild_toBC hc with hq | heq
-        · rcases SubtypeTF.descend σ hq hs with h | h | ⟨Α', w, τ_p, hsw, hf⟩
+        · rcases SubtypeTF.descend σ hq hwf hs with h | h | ⟨Α', w, τ_p, hsw, hf⟩
           · exact .inl h
           · exact .inr (.inl h)
           · exact .inr (.inr ⟨e, c, Α', w, τ_p, hc, hsw, hf⟩)
         · exact .inl ⟨Α, σ, heq ▸ hs, .refl⟩
+      have hwfc : c.toBC.WellFormed D Δ := by
+        rcases Value.visChild_toBC hc with hq | heq
+        · exact hq.wellFormed hwf
+        · exact heq ▸ hwf
       rcases hstep with ⟨Α', σ', hs', hb⟩ | hcov
-      · rcases SubtypeTF.descendRead hs' hcR hvR with ⟨Α'', σ'', h1, h2⟩ | ⟨R₁, y, hy, hcy⟩
+      · rcases SubtypeTF.descendRead hs' hwfc hcR hvR with ⟨Α'', σ'', h1, h2⟩ | ⟨R₁, y, hy, hcy⟩
         · exact .inl ⟨Α'', σ'', h1, h2.trans hb⟩
         · exact .inr ⟨e :: R₁, y, Read.cons_iff.mpr ⟨c, hcc, hy⟩, hcy⟩
       · exact .inr ⟨[], x, .base rfl rfl, hcov⟩

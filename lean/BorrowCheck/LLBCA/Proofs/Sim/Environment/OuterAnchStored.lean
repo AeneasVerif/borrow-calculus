@@ -96,7 +96,7 @@ theorem Value.anchChildOk_mono_m151D {S S' : Lifetime → Prop} (hS : ∀ a, S a
   | .pinnedMutBorrow .., _ | .fakeMutLoan .., _ | .shrLoan .., _ | .shrBorrow .., _
   | .resBorrow .., _ | .activatedResBorrow .., _ | .cyclicResBorrow .., _
   | .activatedResLoan .., _ | .box .., _ | .adt .., _ | .fnPtr .., _ | .ifThenElse .., _
-  | .bot .., _ | .deadMutBorrow .., _ | .deadShrBorrow .., _ => trivial
+  | .bot .., _ | .deadMutBorrow .., _ | .deadShrBorrow .., _ | .variants .., _ => trivial
 
 /-! ### The stored form -/
 
@@ -299,6 +299,7 @@ noncomputable def Value.peelW_m155I : Value → Value
   | .activatedResBorrow α p β f v => .activatedResBorrow α p β f v.peelW_m155I
   | .box v => .box v.peelW_m155I
   | .adt T n cons αs ts vs ηs ζ φ => .adt T n cons αs ts (Values.peelW_m155I vs) ηs ζ φ
+  | .variants T n ts vs V => .variants T n ts (Values.peelW_m155I vs) V
   | .bot (some v) τ => .bot (some v.peelW_m155I) τ
   | .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v) =>
       .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c (some v.peelW_m155I)

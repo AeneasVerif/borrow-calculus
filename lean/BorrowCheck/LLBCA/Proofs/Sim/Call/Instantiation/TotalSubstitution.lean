@@ -299,6 +299,13 @@ theorem typeVars_mem_names {D : BC.DeclCtx} {δ : BC.TyVarCtx} {τ : BC.Ty}
           ⟨by simp, fun x hx => iht x hx (hwargs x hx)⟩ a ha
       · exact (forall_foldl_union _ _ _ _).mpr
           ⟨by simp, fun x hx => ihv x hx (hwfields x hx)⟩ a ha
+  | variants T ts V iht ihV =>
+      obtain ⟨hwargs, -, hwfields⟩ := BC.Ty.WellFormedL.variants_iff.mp hw
+      intro a ha
+      rcases BC.Ty.mem_allTypeVars_variants.mp ha with ha | ⟨υs, hυs, υ, hυ, ha⟩
+      · exact (forall_foldl_union _ _ _ _).mpr
+          ⟨by simp, fun x hx => iht x hx (hwargs x hx)⟩ a ha
+      · exact ihV υs hυs υ hυ (hwfields υs hυs υ hυ) a ha
   | fnPtr n C ts t _ _ ihopen =>
       obtain ⟨βs, -, -, hts, ht⟩ := BC.Ty.WellFormedL.fnPtr_iff.mp hw
       obtain ⟨ihs, ih⟩ := ihopen 0 (βs.map some)
@@ -481,6 +488,15 @@ theorem _root_.BorrowCheck.BC.Ty.subst_openLft {σ : BC.RenSubst}
     (motive_2 := fun τs => ∀ k,
       (τs.map (BC.Ty.open βs k)).map (BC.Ty.subst σ) =
         (τs.map (BC.Ty.subst σ)).map (BC.Ty.open (βs.map (·.map σ.lft)) k))
+    (motive_3 := fun V => ∀ k,
+      (V.map (Option.map (List.map (BC.Ty.open βs k)))).map
+          (Option.map (List.map (BC.Ty.subst σ))) =
+        (V.map (Option.map (List.map (BC.Ty.subst σ)))).map
+          (Option.map (List.map (BC.Ty.open (βs.map (·.map σ.lft)) k))))
+    (motive_4 := fun υs? => ∀ k,
+      (υs?.map (List.map (BC.Ty.open βs k))).map (List.map (BC.Ty.subst σ)) =
+        (υs?.map (List.map (BC.Ty.subst σ))).map
+          (List.map (BC.Ty.open (βs.map (·.map σ.lft)) k)))
     (t := τ)
   case lit | symbolic => intros; simp only [BC.Ty.open, BC.Ty.subst]
   case var =>
@@ -528,10 +544,21 @@ theorem _root_.BorrowCheck.BC.Ty.subst_openLft {σ : BC.RenSubst}
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ k
     simp only [BC.Ty.open, BC.Ty.subst, ih₀ k, ih₁ k]
+  case variants =>
+    intro T τs V ih ihV k
+    simp only [BC.Ty.open_variants, BC.Ty.subst_variants, ih k, ihV k]
   case nil => intros; rfl
   case cons =>
     intro τ τs ih ihs k
     simp only [List.map_cons, ih k, ihs k]
+  case nil => intros; rfl
+  case cons =>
+    intro υs? V ih ihs k
+    simp only [List.map_cons, ih k, ihs k]
+  case none => intros; rfl
+  case some =>
+    intro υs ih k
+    simp only [Option.map_some, ih k]
 
 end BorrowCheck.LLBCA.Call
 
@@ -599,6 +626,16 @@ theorem Ty.subst_eq_substLifetimes_ty (τ : Ty) :
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro σ
       simp only [Ty.subst, Ty.substLifetimes, ih₀ σ, ih₁ σ]
+  | variants T τs V ihτ ihV =>
+      intro σ
+      rw [Ty.subst_variants, Ty.substLifetimes_variants, Ty.subst_variants,
+        Variants.map_optMap_map]
+      simp only [List.map_map, Ty.variants.injEq, true_and]
+      constructor
+      · exact List.map_congr_left (fun τ hτ => ihτ τ hτ σ)
+      · apply Variants.map_optMap_congr
+        intro υs hυs
+        exact List.map_congr_left (fun υ hυ => ihV υs hυs υ hυ σ)
 
 end BorrowCheck.BC
 
@@ -746,6 +783,37 @@ private theorem compat_subst_closed {D : BC.DeclCtx} {σ : BC.RenSubst}
       · intro k hk
         simp only [List.getElem_map]
         exact ih k (by simpa using hk) (hfieldsSource.get k (by simpa using hk))
+  | @variantsAdt _ _ T U_d as' ts ts' V σ' hv₀ hv₁ hd hlenα hlenτ harity _ hV hf hlenυ _ ihargs
+      ih =>
+      subst hv₀; subst hv₁; subst hf
+      intro ha
+      rw [BC.Ty.subst_variants]
+      simp only [BC.Ty.subst, hfun, map_ofOpt_rename']
+      obtain ⟨U_d', hd', -, hargsSource, hVSource⟩ := ha
+      obtain rfl := hd.unique hd'
+      have hlenτ' : U_d.typeVars.length ≤ ts'.length := by omega
+      refine .variantsAdt rfl rfl hd (by simpa using hlenα) (by simpa using hlenτ)
+        (by simpa using harity) ?_ (by simpa using hV)
+        rfl ?_ ?_
+      · intro j hj
+        simp only [List.getElem_map]
+        exact ihargs j (by simpa using hj) (hargsSource.get j (by simpa using hj))
+      · intro n υs h
+        obtain ⟨υs₀, h₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp h
+        simpa using hlenυ n υs₀ h₀
+      · intro n υs h k hk hk'
+        obtain ⟨υs₀, h₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp h
+        simp only [List.getElem_map]
+        have hfield : (BC.Ty.subst (U_d.substParams as' ts') (U_d.ctor n).fields[k]).subst σ =
+            BC.Ty.subst (U_d.substParams (as'.map (Option.map σ.lft)) (ts'.map (BC.Ty.subst σ)))
+              (U_d.ctor n).fields[k] := by
+          have hft := congrArg (fun l => l[k]?)
+            (fieldTypes_subst (σ := σ) (n := n) (αs := as') hD hd hlenτ')
+          simpa [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem?_map, hk'] using hft
+        rw [← hfield]
+        exact ih n υs₀ h₀ k (by simpa using hk) hk'
+          ((BC.Variants.ArityOk_iff.mp hVSource υs₀ (BC.Variants.lookup_mem h₀)).get k
+            (by simpa using hk))
   | @fnPtr _ _ n n' C C' τs₀ τs₀' τ₀ τ₀' γs γs' hv₀ hv₁ hγ hγ' hlen hC hC' _ _ ihs ih =>
       subst hv₀; subst hv₁; intro ha
       simp only [BC.Ty.subst, hfun, BC.RenSubst.coe_shift, hsh]
@@ -878,6 +946,42 @@ private theorem value_subst_wellFormedLayout_closed {D : BC.DeclCtx} {δ δ' : B
           (hfields _ (List.getElem_mem hk₁)).toL).arityOk hc
       · obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
         exact ihf u hu
+  | @variants _ T τs V T_d he _ hd hτ hV hlenF hfields hus iha ihV =>
+      subst he
+      rw [BC.Ty.subst_variants]
+      have hempty : T_d.emptyLftArgs.map (Option.map σ.lft) = T_d.emptyLftArgs := by
+        simp [BC.TypeDecl.emptyLftArgs]
+      refine .variants rfl (fun t ht => ?_) hd (by simpa using hτ) (by simpa using hV)
+        ?_ ?_ ?_
+      · obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
+        exact iha u hu
+      · intro n υs hn
+        obtain ⟨υs₀, h₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hn
+        simpa using hlenF n υs₀ h₀
+      · intro n υs hn k hk hk'
+        obtain ⟨υs₀, h₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hn
+        simp only [List.getElem_map]
+        have hfield : (BC.Ty.subst (T_d.substParams T_d.emptyLftArgs τs)
+              (T_d.ctor n).fields[k]).subst σ =
+            BC.Ty.subst (T_d.substParams T_d.emptyLftArgs (τs.map (BC.Ty.subst σ)))
+              (T_d.ctor n).fields[k] := by
+          have hft := congrArg (fun l => l[k]?)
+            (fieldTypes_subst (σ := σ) (n := n) (αs := T_d.emptyLftArgs) (τs := τs) hD hd
+              (Nat.le_of_eq hτ))
+          rw [hempty] at hft
+          simpa [BC.TypeDecl.fieldTypes, BC.Constructor.types, List.getElem?_map, hk'] using hft
+        rw [← hfield]
+        have hk₁ : k < υs₀.length := by simpa using hk
+        have hc := hfields n υs₀ h₀ k hk₁ hk'
+        have hlay := hus υs₀ (BC.Variants.lookup_mem h₀) _ (List.getElem_mem hk₁)
+        have hfc : (BC.Ty.subst (T_d.substParams T_d.emptyLftArgs τs)
+            (T_d.ctor n).fields[k]).Closed := (hc.closed_iff hD).mpr (hlay.closed _)
+        exact compat_subst_of_closed hD hσc ((BC.Compat.wellFormedL_iff hD hc hfc).mpr
+          hlay.toL).arityOk hc
+      · intro υs hυs υ hυ'
+        obtain ⟨υs₀, h₀, rfl⟩ := BC.Variants.some_mem_map_optMap.mp hυs
+        obtain ⟨υ₀, hυ₀, rfl⟩ := List.mem_map.mp hυ'
+        exact ihV υs₀ h₀ υ₀ hυ₀
   | box he _ ih => subst he; rw [BC.Ty.subst]; exact .box rfl ih
   | @mutBorrow _ α τ_p τ_c he hc hp _ ihp ihc =>
       subst he
@@ -1016,7 +1120,17 @@ theorem subst_allValid_of_support :
     exact ((forall_foldl_union (fun b => b ∈ xs.foldl (fun acc τ => acc ∪ τ.allTypeVars) ∅)
       BC.Ty.allTypeVars xs ∅).mp (fun b hb => hb)).2 x hx a ha
   refine BC.Ty.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
+  case variants =>
+    intro T τs V _ ihV Γ σ hc hl ht
+    simp only [BC.Ty.Closed, BC.Ty.ClosedIn] at hc
+    rw [BC.Ty.subst_variants, BC.Ty.ValidLifetimes_variants]
+    intro υs hυs υ hυ
+    obtain ⟨υs₀, h₀, rfl⟩ := BC.Variants.some_mem_map_optMap.mp hυs
+    obtain ⟨υ₀, hυ₀, rfl⟩ := List.mem_map.mp hυ
+    exact ihV υs₀ h₀ υ₀ hυ₀ (BC.Variants.LC_iff.mp hc.2 υs₀ h₀ υ₀ hυ₀)
+      (fun α hα => hl α (BC.Ty.mem_lifetimes_variants.mpr ⟨υs₀, h₀, υ₀, hυ₀, hα⟩))
+      (fun a ha => ht a (BC.Ty.mem_allTypeVars_variants.mpr (Or.inr ⟨υs₀, h₀, υ₀, hυ₀, ha⟩)))
   case lit => intro l Γ σ _ _ _; simp only [BC.Ty.subst]; exact .lit rfl
   case symbolic => intro s l Γ σ _ _ _; simp only [BC.Ty.subst]; exact .symbolic rfl
   case bot => intro τ _ Γ σ _ _ _; simp only [BC.Ty.subst]; exact .bot rfl

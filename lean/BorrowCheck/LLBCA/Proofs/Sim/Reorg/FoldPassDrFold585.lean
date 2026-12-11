@@ -527,7 +527,7 @@ theorem Value.comp_wf_of_toBC_m587 {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {X : Valu
       exact (BC.Ty.WellFormed.resLoan_iff.mp hw).2.2.2.2.1
   | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
     | ifThenElse => simp [Value.actStored] at hs
 
 /-! ### The generalised chain, run (post-step form) -/

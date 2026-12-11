@@ -106,6 +106,11 @@ inductive HidAt_m61D (D : DeclCtx) : LftCtx → Ty → List HStep_m61D → Prop
       {k : Nat} {υ : Ty} {π : List HStep_m61D} :
       υs[k]? = some υ → HidAt_m61D D Γ υ π →
       HidAt_m61D D Γ (.cons T n τs υs) (.field n γs k :: π)
+  /-- Field `k` of the variant `n` of a set of variants. -/
+  | variants {Γ : LftCtx} {T : String} {τs : List Ty} {V : List (Option (List Ty))} {n : Nat}
+      {γs : List (Option Lifetime)} {k : Nat} {υs : List Ty} {υ : Ty} {π : List HStep_m61D} :
+      Variants.lookup V n = some υs → υs[k]? = some υ → HidAt_m61D D Γ υ π →
+      HidAt_m61D D Γ (.variants T τs V) (.field n γs k :: π)
   | adt {Γ : LftCtx} {T : String} {T_d : TypeDecl} {αvs : List (Option LftVar)}
       {αs : List (Option Lifetime)} {τs : List Ty} {n : Nat} {γs : List (Option Lifetime)}
       {k : Nat} {τ : Ty} {π : List HStep_m61D} :
@@ -143,6 +148,7 @@ theorem HidAt_m61D.mono {D : DeclCtx} {Γ Γ' : LftCtx} {τ : Ty} {π : List HSt
   | resBorrow _ ih => exact .resBorrow (ih hΓ)
   | tuple hk _ ih => exact .tuple hk (ih hΓ)
   | cons hk _ ih => exact .cons hk (ih hΓ)
+  | variants hn hk _ ih => exact .variants hn hk (ih hΓ)
   | adt he hT hk _ ih => exact .adt he hT hk (ih hΓ)
   | ite _ ih => exact .ite (ih hΓ)
   | mutLoanL he _ ih => exact .mutLoanL he (ih (hΓ.kill _))
@@ -175,6 +181,7 @@ theorem HidAt_m61D.of_replaceDead {D : DeclCtx} {Γ Γw : LftCtx} {γ : Lifetime
   | resBorrow => simp [Ty.replaceDead, Ty.mapOptLifetimes] at hrd
   | tuple => simp [Ty.replaceDead, Ty.mapOptLifetimes] at hrd
   | cons => simp [Ty.replaceDead, Ty.mapOptLifetimes] at hrd
+  | variants => simp [Ty.replaceDead, Ty.mapOptLifetimes] at hrd
   | adt => simp [Ty.replaceDead, Ty.mapOptLifetimes] at hrd
   | ite => simp [Ty.replaceDead, Ty.mapOptLifetimes] at hrd
   | mutLoanL => simp [Ty.replaceDead, Ty.mapOptLifetimes] at hrd
@@ -289,11 +296,11 @@ theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed) (L
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
-    ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants ?consVariants ?variantsCons ?variantsAdt
     ?covariant ?contravariant ?invariant
     ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-    ?fSymbolic ?fIfThenElse h
+    ?fSymbolic ?fIfThenElse ?fVariants h
   case refl =>
       intros
       rename_i he _ _ _ _ hh _
@@ -623,6 +630,65 @@ theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed) (L
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
+  case variants =>
+      intros
+      rename_i T T_d τs τs' V V' σ hv₀ hv₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσ hlen'
+        _ ih _ hw _ hlen hh hwT
+      subst hv₀ hv₁
+      cases hh with
+      | variants hn hk hrest =>
+          obtain ⟨μs', hn'⟩ := Option.ne_none_iff_exists'.mp
+            (hnone _ (by rw [hn]; exact Option.some_ne_none _))
+          obtain ⟨hi, hυ⟩ := List.getElem?_eq_some_iff.mp hk
+          subst hυ
+          have hl := hlenυ _ _ _ ⟨hn, hn'⟩
+          exact .variants hn' (List.getElem?_eq_getElem (hl ▸ hi))
+            (ih _ _ _ ⟨hn, hn'⟩ _ hi (hl ▸ hi) hw (Nat.le_of_succ_le hlen) hrest
+              ((Ty.WellFormed.variants_inv hwT).2 _ _ hn _ hi))
+      | resGone hd => exact .resGone hd
+  case variantsCons =>
+      intros
+      rename_i T T_d n τs τs' υs υs' V hv₀ hv₁ hd hV hlenτ hargs hn hnone hlenυ _ ih
+        _ hw _ hlen hh hwT
+      subst hv₀ hv₁
+      cases hh with
+      | @variants _ _ _ _ m _ _ _ _ _ hm hk hrest =>
+          have hmn : m = n := by
+            by_contra hne
+            rw [hnone m hne] at hm
+            cases hm
+          subst hmn
+          rw [hn] at hm
+          cases hm
+          obtain ⟨hi, hυ⟩ := List.getElem?_eq_some_iff.mp hk
+          subst hυ
+          exact .cons (List.getElem?_eq_getElem (hlenυ ▸ hi))
+            (ih _ hi hw (Nat.le_of_succ_le hlen) hrest
+              ((Ty.WellFormed.variants_inv hwT).2 _ _ hn _ hi))
+      | resGone hd => exact .resGone hd
+  case variantsAdt =>
+      intros
+      rename_i T T_d αs' τs τs' V σ hv₀ hv₁ hd hα hlenτ harity hargs hV hex hσ hlenf _ ih
+        _ hw _ hlen hh hwT
+      subst hv₀ hv₁ hσ
+      cases hh with
+      | @variants _ _ _ _ m _ k μs _ _ hm hk hrest =>
+          obtain ⟨hi, hυ⟩ := List.getElem?_eq_some_iff.mp hk
+          subst hυ
+          have hl := hlenf m μs hm
+          refine .adt rfl hd ?_ (ih m μs hm k hi (hl ▸ hi) hw (Nat.le_of_succ_le hlen) hrest
+            ((Ty.WellFormed.variants_inv hwT).2 _ _ hm _ hi))
+          rw [TypeDecl.fieldTypes_of_ctorExists_nil (hex m μs hm),
+            List.getElem?_eq_getElem (by rw [TypeDecl.length_fieldTypes]; omega),
+            TypeDecl.getElem_fieldTypes _ (hl ▸ hi)]
+      | resGone hd => exact .resGone hd
+  case consVariants =>
+      intros
+      rename_i T T_d n τs υs V hv₀ hv₁ hd hV hn hnone _ _ _ _ hh _
+      subst hv₀ hv₁
+      cases hh with
+      | cons hk hrest => exact .variants hn hk hrest
+      | resGone hd => exact .resGone hd
   case fSubtype => intros; trivial
   case fVar => intros; trivial
   case fBox => intros; trivial
@@ -641,6 +707,7 @@ theorem stable_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed) (L
   case fFnPtr => intros; trivial
   case fSymbolic => intros; trivial
   case fIfThenElse => intros; trivial
+  case fVariants => intros; trivial
 
 /-- **(C2), proved.** A regular-mode (hence also `fnptr`-mode, `SubtypeM.fnptr_toRegular`) BC
     subtype step keeps every hiding shape: if the walk of `τ` along `π` reaches a hiding shape at a
@@ -690,6 +757,11 @@ inductive WalkTo_m61D (D : DeclCtx) : LftCtx → Ty → List HStep_m61D → LftC
       {k : Nat} {υ τe : Ty} {π : List HStep_m61D} :
       υs[k]? = some υ → WalkTo_m61D D Γ υ π Γe τe →
       WalkTo_m61D D Γ (.cons T n τs υs) (.field n γs k :: π) Γe τe
+  /-- Field `k` of the variant `n` of a set of variants. -/
+  | variants {Γ Γe : LftCtx} {T : String} {τs : List Ty} {V : List (Option (List Ty))} {n : Nat}
+      {γs : List (Option Lifetime)} {k : Nat} {υs : List Ty} {υ τe : Ty} {π : List HStep_m61D} :
+      Variants.lookup V n = some υs → υs[k]? = some υ → WalkTo_m61D D Γ υ π Γe τe →
+      WalkTo_m61D D Γ (.variants T τs V) (.field n γs k :: π) Γe τe
   | adt {Γ Γe : LftCtx} {T : String} {T_d : TypeDecl} {αvs : List (Option LftVar)}
       {αs : List (Option Lifetime)} {τs : List Ty} {n : Nat} {γs : List (Option Lifetime)}
       {k : Nat} {τ τe : Ty} {π : List HStep_m61D} :
@@ -740,6 +812,9 @@ theorem WalkTo_m61D.mono {D : DeclCtx} {Γ Γ' Γe : LftCtx} {τ τe : Ty} {π :
   | cons hk _ ih =>
       obtain ⟨Γe', hw, hle'⟩ := ih hΓ
       exact ⟨Γe', .cons hk hw, hle'⟩
+  | variants hn hk _ ih =>
+      obtain ⟨Γe', hw, hle'⟩ := ih hΓ
+      exact ⟨Γe', .variants hn hk hw, hle'⟩
   | adt he hT hk _ ih =>
       obtain ⟨Γe', hw, hle'⟩ := ih hΓ
       exact ⟨Γe', .adt he hT hk hw, hle'⟩
@@ -777,6 +852,7 @@ theorem WalkTo_m61D.of_replaceDead {D : DeclCtx} {Γ Γw Γe : LftCtx} {γ : Lif
   | resBorrow => simp [Ty.replaceDead, Ty.mapOptLifetimes] at hrd
   | tuple => simp [Ty.replaceDead, Ty.mapOptLifetimes] at hrd
   | cons => simp [Ty.replaceDead, Ty.mapOptLifetimes] at hrd
+  | variants => simp [Ty.replaceDead, Ty.mapOptLifetimes] at hrd
   | adt => simp [Ty.replaceDead, Ty.mapOptLifetimes] at hrd
   | ite => simp [Ty.replaceDead, Ty.mapOptLifetimes] at hrd
   | mutLoanL => simp [Ty.replaceDead, Ty.mapOptLifetimes] at hrd
@@ -833,11 +909,11 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
-    ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants ?consVariants ?variantsCons ?variantsAdt
     ?covariant ?contravariant ?invariant
     ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-    ?fSymbolic ?fIfThenElse h
+    ?fSymbolic ?fIfThenElse ?fVariants h
   case refl =>
       intros
       rename_i he _ _ _ _ _ hs _
@@ -1183,6 +1259,74 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
+  case variants =>
+      intros
+      rename_i T T_d τs τs' V V' σ hv₀ hv₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσ hlen'
+        _ ih Γw _ hw _ hlen hs hwT
+      subst hv₀ hv₁
+      obtain ⟨Γe, τe, hwk, hd⟩ := hs
+      cases hwk with
+      | nil => exact .inl ⟨Γw, _, .nil, hd⟩
+      | variants hn hk hrest =>
+          obtain ⟨μs', hn'⟩ := Option.ne_none_iff_exists'.mp
+            (hnone _ (by rw [hn]; exact Option.some_ne_none _))
+          obtain ⟨hi, hυ⟩ := List.getElem?_eq_some_iff.mp hk
+          subst hυ
+          have hl := hlenυ _ _ _ ⟨hn, hn'⟩
+          exact seesOr_map_m61D (fun hx => .variants hn' (List.getElem?_eq_getElem (hl ▸ hi)) hx)
+            (fun hx => .variants hn' (List.getElem?_eq_getElem (hl ▸ hi)) hx)
+            (ih _ _ _ ⟨hn, hn'⟩ _ hi (hl ▸ hi) hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hrest, hd⟩
+              ((Ty.WellFormed.variants_inv hwT).2 _ _ hn _ hi))
+  case variantsCons =>
+      intros
+      rename_i T T_d n τs τs' υs υs' V hv₀ hv₁ hd hV hlenτ hargs hn hnone hlenυ _ ih
+        Γw _ hw _ hlen hs hwT
+      subst hv₀ hv₁
+      obtain ⟨Γe, τe, hwk, hd⟩ := hs
+      cases hwk with
+      | nil => exact .inl ⟨Γw, _, .nil, hd⟩
+      | @variants _ _ _ _ _ m _ _ _ _ _ _ hm hk hrest =>
+          have hmn : m = n := by
+            by_contra hne
+            rw [hnone m hne] at hm
+            cases hm
+          subst hmn
+          rw [hn] at hm
+          cases hm
+          obtain ⟨hi, hυ⟩ := List.getElem?_eq_some_iff.mp hk
+          subst hυ
+          exact seesOr_map_m61D (fun hx => .cons (List.getElem?_eq_getElem (hlenυ ▸ hi)) hx)
+            (fun hx => .cons (List.getElem?_eq_getElem (hlenυ ▸ hi)) hx)
+            (ih _ hi hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hrest, hd⟩
+              ((Ty.WellFormed.variants_inv hwT).2 _ _ hn _ hi))
+  case variantsAdt =>
+      intros
+      rename_i T T_d αs' τs τs' V σ hv₀ hv₁ hd hα hlenτ harity hargs hV hex hσ hlenf _ ih
+        Γw _ hw _ hlen hs hwT
+      subst hv₀ hv₁ hσ
+      obtain ⟨Γe, τe, hwk, hd'⟩ := hs
+      cases hwk with
+      | nil => exact .inl ⟨Γw, _, .nil, hd'⟩
+      | @variants _ _ _ _ _ m γs k μs _ _ _ hm hk hrest =>
+          obtain ⟨hi, hυ⟩ := List.getElem?_eq_some_iff.mp hk
+          subst hυ
+          have hl := hlenf m μs hm
+          have hkey : (T_d.fieldTypesExists m αs' τs' γs)[k]? =
+              some (Ty.subst (T_d.substParams αs' τs') (T_d.ctor m).fields[k]) := by
+            rw [TypeDecl.fieldTypes_of_ctorExists_nil (hex m μs hm),
+              List.getElem?_eq_getElem (by rw [TypeDecl.length_fieldTypes]; omega),
+              TypeDecl.getElem_fieldTypes _ (hl ▸ hi)]
+          exact seesOr_map_m61D (fun hx => .adt rfl hd hkey hx) (fun hx => .adt rfl hd hkey hx)
+            (ih m μs hm k hi (hl ▸ hi) hw (Nat.le_of_succ_le hlen) ⟨Γe, τe, hrest, hd'⟩
+              ((Ty.WellFormed.variants_inv hwT).2 _ _ hm _ hi))
+  case consVariants =>
+      intros
+      rename_i T T_d n τs υs V hv₀ hv₁ hd hV hn hnone Γw _ _ _ _ hs _
+      subst hv₀ hv₁
+      obtain ⟨Γe, τe, hwk, hd'⟩ := hs
+      cases hwk with
+      | nil => exact .inl ⟨Γw, _, .nil, hd'⟩
+      | cons hk hrest => exact .inl ⟨Γe, τe, .variants hn hk hrest, hd'⟩
   case fSubtype => intros; trivial
   case fVar => intros; trivial
   case fBox => intros; trivial
@@ -1201,6 +1345,7 @@ theorem reflects_step_m61D {D : DeclCtx} {Δ : BC.TyVarCtx} (hD : D.WellFormed)
   case fFnPtr => intros; trivial
   case fSymbolic => intros; trivial
   case fIfThenElse => intros; trivial
+  case fVariants => intros; trivial
 
 /-- **(C1), subtyping part, proved.** If `τ ≤ τ'` (regular mode) and the loan lifetime `γ` is
     reflected along `π` in `τ` (`Sees_m61D`), then it is reflected along `π` in `τ'` or the walk of

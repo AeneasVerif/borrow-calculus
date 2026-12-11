@@ -48,6 +48,7 @@ private theorem nonempty_write_var {source new w : Value}
   | shrLoan hs hp ht hw => cases ht
   | fieldTuple hs hg hp ht hw => cases ht
   | fieldAdt hs hg hp ht hw => cases ht
+  | fieldVariants hs hg hp ht hw => cases ht
 
 /-- A write preserves original opaque provenance if it preserves frozenness
 when performed inside an opaque payload and introduces no unfrozen payload.
@@ -90,7 +91,8 @@ theorem write_var_frozen_at {Γ : BC.LftCtx} {Ω Ω' : Env}
       | derefBox hs | derefMutBorrow hs | pinnedMutBorrow hs
       | cyclicMutBorrow hs | virtualMutLoan hs | fakeMutLoan hs | shrLoan hs
       | resLoan hs | cyclicResLoan hs | activatedResLoan hs | activatedResBorrow hs
-      | bot hs | deadShrBorrow hs | deadMutBorrow hs | fieldTuple hs | fieldAdt hs => cases hs
+      | bot hs | deadShrBorrow hs | deadMutBorrow hs | fieldTuple hs | fieldAdt hs
+          | fieldVariants hs => cases hs
     exact Value.Frozen.write hrootFrozen hinner hwrite (hf hvar)
 
 /-- Whole-value Frozen transport implies the path-conditional write premise. -/

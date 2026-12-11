@@ -48,7 +48,7 @@ variable {D : BC.DeclCtx}
     activated content. All three are the index question (investigator round m101C):
     * `hideNt` — round m81D's `Env.HideNt_m81D` (also used inside reserved content: its spine
       crosses live reservations). Verdict: TRUE-argued; reduced (round m91D,
-      `Env.hideNtWF_m91D`) to `BC.ForgetReplayAdt_m91D` (UNKNOWN at enums),
+      `Env.hideNtWF_m91D`, since removed) to `BC.ForgetReplayAdt_m91D` (UNKNOWN at enums),
       `BC.CoreReplayWF_m91D` (TRUE-argued), `Env.StoredUnc_m91D` (corner c2, UNKNOWN),
       `Env.FoldTyUnc_m91D` (corner c3, UNKNOWN);
     * `botIdx` — the index fact of the `⊥` row at kind `b` (`Env.BotIndexB_m102D`; `b = true`

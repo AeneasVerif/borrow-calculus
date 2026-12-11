@@ -9,6 +9,7 @@ public import BorrowCheck.BC.Proofs.Equivariance
 public import BorrowCheck.BC.Proofs.OpenClose
 public import BorrowCheck.BC.Proofs.LifetimeMaps
 public import BorrowCheck.BC.Proofs.CompatClosed
+public import BorrowCheck.BC.Proofs.VariantsPointwise
 
 @[expose] public section
 
@@ -66,6 +67,7 @@ def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
   | .cyclicResBorrow _ _ _ _ _ _ _ _ => True
   | .box v => v.MutLoansLive Γ
   | .adt _ _ _ _ _ vs _ _ _ => Values.MutLoansLive Γ vs
+  | .variants _ _ _ vs _ => Values.MutLoansLive Γ vs
   | .bot none _ => True
   | .bot (some v) _ => v.MutLoansLive Γ
   | .fnPtr .. => True
@@ -306,6 +308,19 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
                   BC.Ty.ValidLifetimes.monoLive hlive h.2.2.1,
                   liveOpt_mono hlive h.2.2.2.1,
                   hvals vs h.2.2.2.2 (by simp at hsize ⊢; omega)⟩
+        | variants T m τs vs V =>
+            have hvals : ∀ vs : List Value,
+                Values.AllValidLifetimes Γ vs → sizeOf vs < n →
+                Values.AllValidLifetimes Γ' vs := by
+              intro vs
+              induction vs with
+              | nil => intro _ _; trivial
+              | cons w ws ihTail =>
+                  intro hall hsizeList
+                  exact ⟨ih w (by simp at hsizeList; omega) hall.1,
+                    ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
+            exact ⟨hvals vs h.1 (by simp at hsize ⊢; omega),
+              BC.Ty.ValidLifetimes.monoLive hlive h.2⟩
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) h
 
 /-- **`frozen_lifetimes` is monotone in the frozen set.** -/
@@ -463,7 +478,7 @@ theorem BCValueAllFrozenDeep.substLifetimes_perm (ρ : Equiv.Perm Lifetime) :
   refine BC.Ty.induct_open (motive := fun τ => ∀ {Γ : BC.LftCtx}, BCValueAllFrozenDeep Γ τ →
       BCValueAllFrozenDeep (Γ.substLifetimes ρ) (τ.substLifetimes ρ)) ?lit ?var ?mutBorrow ?mutLoan
     ?shrBorrow ?shrLoan ?resBorrow ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic
-    ?ifThenElse
+    ?ifThenElse ?variants
   case lit => intros; simp only [BC.Ty.substLifetimes, BCValueAllFrozenDeep]
   case var => intros; simp only [BC.Ty.substLifetimes, BCValueAllFrozenDeep]
   case bot => intros; simp only [BC.Ty.substLifetimes, BCValueAllFrozenDeep]
@@ -512,6 +527,11 @@ theorem BCValueAllFrozenDeep.substLifetimes_perm (ρ : Equiv.Perm Lifetime) :
     intro s τ₀ τ₁ ih₀ ih₁ Γ h
     simp only [BC.Ty.substLifetimes, BCValueAllFrozenDeep] at h ⊢
     exact ⟨ih₀ h.1, ih₁ h.2⟩
+  case variants =>
+    intro T τs V _ ihV Γ h
+    rw [BC.Ty.substLifetimes_variants]
+    simp only [BCValueAllFrozenDeep] at h ⊢
+    exact BC.Variants.forall_map_optMap_of (fun υs hυs υ hυ hf => ihV υs hυs υ hυ hf) h
   case fnPtr =>
     intro n C τs τ _ _ ihop Γ h
     simp only [BCValueAllFrozenDeep] at h
@@ -548,7 +568,7 @@ theorem BCValueAllFrozenDeep.eraseLayout_iff :
     ∀ (τ : BC.Ty) {Γ : BC.LftCtx},
       BCValueAllFrozenDeep Γ τ.eraseLayout ↔ BCValueAllFrozenDeep Γ τ := by
   refine BC.Ty.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intros; simp only [BC.Ty.eraseLayout]
   case var => intros; simp only [BC.Ty.eraseLayout]
   case symbolic => intros; simp only [BC.Ty.eraseLayout]
@@ -589,6 +609,12 @@ theorem BCValueAllFrozenDeep.eraseLayout_iff :
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ Γ
     simp only [BC.Ty.eraseLayout, BCValueAllFrozenDeep, ih₀, ih₁]
+  case variants =>
+    intro T τs V _ ihV Γ
+    rw [BC.Ty.eraseLayout_variants]
+    simp only [BCValueAllFrozenDeep]
+    rw [BC.Variants.forall_mem_map_optMap]
+    exact forall₂_congr fun υs hυs => forall₂_congr fun υ hυ => ihV υs hυs υ hυ
   case fnPtr =>
     intro n C τs τ _ _ ihop Γ
     have hlft : (BC.Ty.fnPtr n C (τs.map BC.Ty.eraseLayout) τ.eraseLayout).lifetimes =
@@ -659,7 +685,7 @@ theorem BCValueAllFrozenDeep.mono_core :
   refine BC.Ty.induct_open (motive := fun τ => ∀ {Γ Γ' : BC.LftCtx}, Γ.frozen ⊆ Γ'.frozen →
       BCValueAllFrozenDeep Γ τ → BCValueAllFrozenDeep Γ' τ) ?lit ?var ?mutBorrow ?mutLoan
     ?shrBorrow ?shrLoan ?resBorrow ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic
-    ?ifThenElse
+    ?ifThenElse ?variants
   case lit => intros; simp only [BCValueAllFrozenDeep]
   case var => intros; simp only [BCValueAllFrozenDeep]
   case bot => intros; simp only [BCValueAllFrozenDeep]
@@ -668,6 +694,10 @@ theorem BCValueAllFrozenDeep.mono_core :
     intro s τ₀ τ₁ ih₀ ih₁ Γ Γ' hΓΓ' h
     simp only [BCValueAllFrozenDeep] at h ⊢
     exact ⟨ih₀ hΓΓ' h.1, ih₁ hΓΓ' h.2⟩
+  case variants =>
+    intro T τs V _ ihV Γ Γ' hΓΓ' h
+    simp only [BCValueAllFrozenDeep] at h ⊢
+    exact fun υs hυs υ hυ => ihV υs hυs υ hυ hΓΓ' (h υs hυs υ hυ)
   case tuple =>
     intro τs ihs Γ Γ' hΓΓ' h
     simp only [BCValueAllFrozenDeep] at h ⊢
@@ -763,7 +793,7 @@ theorem BCValueAllFrozenDeep.mapOpt {Γ : BC.LftCtx}
       BCValueAllFrozenDeep Γ τ → BCValueAllFrozenDeep Γ (τ.mapOptLifetimes g) from
     fun τ => H τ Γ g hg0 hg
   refine BC.Ty.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intros; simp only [BC.Ty.mapOptLifetimes, BCValueAllFrozenDeep]
   case var => intros; simp only [BC.Ty.mapOptLifetimes, BCValueAllFrozenDeep]
   case bot => intros; simp only [BC.Ty.mapOptLifetimes, BCValueAllFrozenDeep]
@@ -822,6 +852,12 @@ theorem BCValueAllFrozenDeep.mapOpt {Γ : BC.LftCtx}
     intro s τ₀ τ₁ ih₀ ih₁ Γ g hg0 hg h
     simp only [BC.Ty.mapOptLifetimes, BCValueAllFrozenDeep] at h ⊢
     exact ⟨ih₀ Γ g hg0 hg h.1, ih₁ Γ g hg0 hg h.2⟩
+  case variants =>
+    intro T τs V _ ihV Γ g hg0 hg h
+    rw [BC.Ty.mapOptLifetimes_variants]
+    simp only [BCValueAllFrozenDeep] at h ⊢
+    exact BC.Variants.forall_map_optMap_of
+      (fun υs hυs υ hυ hf => ihV υs hυs υ hυ Γ g hg0 hg hf) h
   case fnPtr =>
     intro n C τs τ _ _ ihop Γ g hg0 hg h
     obtain ⟨βs, hfr⟩ := BC.Fresh.exists (Γ.lifetimes ∪ (BC.Ty.fnPtr n C τs τ).fullLifetimes ∪
@@ -927,7 +963,7 @@ theorem BC.LftFrozenOpt.toFree_closed {Γ : BC.LftCtx} {α : Option BC.LftVar}
 theorem BCValueAllFrozenDeep.closed_eraseLayout :
     ∀ (τ : BC.Ty) {Γ : BC.LftCtx}, BCValueAllFrozenDeep Γ τ → τ.eraseLayout.ClosedIn [] := by
   refine BC.Ty.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intros; simp only [BC.Ty.eraseLayout, BC.Ty.ClosedIn]
   case var => intros; simp only [BC.Ty.eraseLayout, BC.Ty.ClosedIn]
   case symbolic => intros; simp only [BC.Ty.eraseLayout, BC.Ty.ClosedIn]
@@ -989,6 +1025,12 @@ theorem BCValueAllFrozenDeep.closed_eraseLayout :
     simp only [BCValueAllFrozenDeep] at h
     simp only [BC.Ty.eraseLayout, BC.Ty.ClosedIn]
     exact ⟨ih₀ h.1, ih₁ h.2⟩
+  case variants =>
+    intro T τs V _ ihV Γ h
+    simp only [BCValueAllFrozenDeep] at h
+    rw [BC.Ty.eraseLayout_variants]
+    simp only [BC.Ty.ClosedIn, BC.Variants.LC_iff]
+    exact ⟨trivial, BC.Variants.forall_map_optMap_of (fun υs hυs υ hυ hf => ihV υs hυs υ hυ hf) h⟩
   case fnPtr =>
     intro n C τs τ _ _ ihop Γ h
     simp only [BCValueAllFrozenDeep] at h

@@ -156,7 +156,7 @@ theorem Write.foldedField_iff {old nv r : Value} {e₀ : PathElem} {S₀ : PathE
           exact ⟨_, υ, rfl, by rw [List.getElem?_set_ne (Ne.symm hk)]; exact hυ, hvυ⟩
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
     | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | fieldTuple | ifThenElse => simp_all
+    | cyclicResLoan | fieldTuple | fieldVariants | ifThenElse => simp_all
 
 /-- A write keeps the visibility, in its binding, of every path that does not strictly extend
     the written one. -/
@@ -528,7 +528,7 @@ theorem Value.revealableChildAt_of_ne {v : Value} {e : PathElem}
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | bot
-    | fnPtr | ifThenElse => rfl
+    | fnPtr | ifThenElse | variants => rfl
 
 theorem Value.revealableAlong_nil (v : Value) : v.RevealableAlong [] := by
   simp [Value.RevealableAlong]
@@ -549,7 +549,7 @@ theorem Value.revealableAlong_cons {v : Value} {e : PathElem} {P : PathElems} :
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | bot | fnPtr
-    | ifThenElse =>
+    | ifThenElse | variants =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
         simp [Value.RevealableAlong, Value.revealableChildAt, Value.upToFoldedChildAt]
@@ -564,7 +564,7 @@ theorem Value.childAt_of_revealableChildAt {v c : Value} {e : PathElem}
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt | bot
-    | fnPtr | ifThenElse => exact Value.childAt_of_upToFoldedChildAt h
+    | fnPtr | ifThenElse | variants => exact Value.childAt_of_upToFoldedChildAt h
 
 /-- A path visible up to folded values is revealable. -/
 theorem Value.VisibleAlongUpToFolded.revealable {v : Value} {P : PathElems}
@@ -579,7 +579,7 @@ theorem Value.VisibleAlongUpToFolded.revealable {v : Value} {P : PathElems}
       | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
         | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
         | deadShrBorrow | resBorrow | cyclicResBorrow | resLoan | activatedResLoan
-        | cyclicResLoan | box | adt | bot | fnPtr | ifThenElse => exact hc
+        | cyclicResLoan | box | adt | bot | fnPtr | ifThenElse | variants => exact hc
 
 /-- A visible path is revealable. -/
 theorem Value.VisibleAlong.revealable {v : Value} {P : PathElems} (h : v.VisibleAlong P) :
@@ -635,6 +635,23 @@ theorem Write.revealableAlong_iff {v nv out : Value} {P : PathElems} (h : Write 
                   Value.upToFoldedChildAt, List.getElem?_set_ne hj]
           | deref | loan | bot | var | cycle | ifThenElse => simp [Value.RevealableAlong]
   | @fieldAdt v₀ nv₀ out₀ υ_f υ' T n cons αs τs υs ηs ζ φ f P₀ Pi hv hg hP hout hw ih =>
+      subst hv hP hout
+      have hlt : f < υs.length := (List.getElem?_eq_some_iff.mp hg).1
+      cases Q with
+      | nil => simp [Value.revealableAlong_nil]
+      | cons e Q =>
+          cases e with
+          | field j =>
+              by_cases hj : f = j
+              · subst hj
+                simp only [Value.revealableAlong_cons, Value.revealableChildAt,
+                  Value.upToFoldedChildAt, List.getElem?_set_self hlt, hg, Option.some.injEq,
+                  exists_eq_left']
+                exact ih Q (fun e S hQ' => hQ e S (by simp [hQ']))
+              · simp [Value.revealableAlong_cons, Value.revealableChildAt,
+                  Value.upToFoldedChildAt, List.getElem?_set_ne hj]
+          | deref | loan | bot | var | cycle | ifThenElse => simp [Value.RevealableAlong]
+  | @fieldVariants v₀ nv₀ out₀ υ_f υ' T n τs υs V f P₀ Pi hv hg hP hout hw ih =>
       subst hv hP hout
       have hlt : f < υs.length := (List.getElem?_eq_some_iff.mp hg).1
       cases Q with
@@ -1039,7 +1056,7 @@ theorem Value.revealableChildAt_of_visibleChildAt {v c : Value} {e : PathElem}
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | adt
-    | bot | fnPtr | ifThenElse =>
+    | bot | fnPtr | ifThenElse | variants =>
       exact Value.upToFoldedChildAt_of_visibleChildAt h
 
 private theorem Write.revealable_unwrap {r out nv v_a : Value} {P S' : PathElems} {e₀ : PathElem}

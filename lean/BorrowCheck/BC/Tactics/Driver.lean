@@ -109,7 +109,8 @@ deriving instance ToExpr for PathElem
     that the kernel checks again. -/
 unsafe def evalClosedImpl (α : Type) (ty e : Expr) : MetaM α := evalExpr α ty e
 
-@[implemented_by evalClosedImpl]
+-- Meta code only: the results are checked again by the kernel.
+@[implemented_by evalClosedImpl] -- nit-ok: forbidden-construct
 opaque evalClosed (α : Type) (ty e : Expr) : MetaM α
 
 /-- Replace the free variables `ext : X.Externals` (the unknown parts of the
@@ -380,7 +381,8 @@ unsafe def evalFinsetImpl (α : Type) (αe : Expr) (s : Expr) : MetaM (List α) 
     (mkApp2 (mkConst ``Finset.val [0]) αe s)
   return Quot.unquot m
 
-@[implemented_by evalFinsetImpl]
+-- Meta code only: the results are checked again by the kernel.
+@[implemented_by evalFinsetImpl] -- nit-ok: forbidden-construct
 opaque evalFinset (α : Type) (αe : Expr) (s : Expr) : MetaM (List α)
 
 /-- Replace the lifetime context of a `WPBlock` goal by `LftCtx.ofLists` (its

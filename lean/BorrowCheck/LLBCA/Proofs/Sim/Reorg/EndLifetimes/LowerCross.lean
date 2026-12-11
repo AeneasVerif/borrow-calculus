@@ -198,6 +198,12 @@ theorem SubtypeTF.lower_leaf (hT : D.HasTypeDecl T T_d) (hok : LowerOK Θ₀ T_d
       obtain ⟨rfl, -, -⟩ := h0
       obtain rfl := hT.unique hT'
       exact absurd ⟨hc1, hc2⟩ hns
+  | adtVariants h0 _ _ hT' hc1 hc2 =>
+      /- round m639A: Subtype-Adt-Variants needs a structure, as Subtype-Adt-Struct -/
+      simp only [Ty.adt.injEq] at h0
+      obtain ⟨rfl, -, -⟩ := h0
+      obtain rfl := hT.unique hT'
+      exact absurd ⟨hc1, hc2⟩ hns
   | mutLoanRight h0 h1 hsub =>
       subst h0 h1
       exact SubtypeTF.spine_mutLoanRight hrec hΘ hΑ hτ hsub
@@ -393,6 +399,30 @@ theorem Write.toBC_spinePath {S : BC.Ty → Prop} {R : Option Lifetime → Prop}
                           hin)
                   | _ => simp_all
               | _ => exact hP.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨w, hv, hPv⟩ := hP
+              cases hw with
+              | fieldVariants hvs hget hp ho hin =>
+                  cases hvs; cases hp; subst ho
+                  rw [hv] at hget; cases hget
+                  obtain ⟨c, hcc, hrc⟩ := Read.cons_iff.mp hr
+                  simp only [Value.childAt, hv, Option.some.injEq] at hcc; subst hcc
+                  have ih := Write.toBC_spinePath (E := E) P hPv
+                    (hok.child (by simp [Value.childAt, hv])) hrc hin
+                  simp only [Value.toBC, List.map_set]
+                  /- round m639A: the present variant `n` is in the BC view when `n < V.length`;
+                     otherwise the view drops it and the write is invisible -/
+                  by_cases hn : n < V.length
+                  · have h := BC.Ty.SpinePath.variants (T := T) (τs := τs) (k := i)
+                      (BC.Variants.lookup_set_self (x := some (vs.map Value.toBC)) hn)
+                      (by simp [hv]) ih
+                    rwa [List.set_set] at h
+                  · rw [List.set_eq_of_length_le (by omega), List.set_eq_of_length_le (by omega)]
+                    exact .keep
+              | _ => simp_all
+          | _ => exact hP.elim
       | activatedResBorrow α τ_p β τ_f w =>
           cases e with
           | loan =>

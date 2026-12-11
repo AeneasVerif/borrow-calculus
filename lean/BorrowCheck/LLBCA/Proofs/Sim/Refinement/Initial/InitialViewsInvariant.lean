@@ -14,10 +14,10 @@ theorem InitialViews.loan_eq
     (hleaf : ∀ e, w.childAt e = none) : v = w := by
   unfold InitialViews at h
   split at h
-  case h_20 => exact h
+  case h_21 => exact h
   case h_13 | h_16 => have he := hleaf .loan; cases he
   case h_14 | h_15 | h_17 | h_18 | h_19 => cases hl
-  case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 =>
+  case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_20 =>
       cases hl
 
 theorem InitialViews.cyclicBorrow_back

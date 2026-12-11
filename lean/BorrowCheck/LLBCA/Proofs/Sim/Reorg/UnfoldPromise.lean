@@ -73,6 +73,10 @@ theorem Value.StructAtD.adtNode_m25 {x : Value} {τ u : BC.Ty} {P : PathElems}
   | cons hwk hυ h' _ =>
       cases hx
       exact ⟨_, .cons hwk hυ h', fun A hA => ⟨A, hA⟩⟩
+  | variants hltV hnV hwk hυ h' _ =>
+      cases hx
+      exact ⟨_, .variants hltV hnV hwk hυ h', fun A hA => ⟨A, hA⟩⟩
+  | vField => cases hx
   | @adt T₀ n₀ c₀ h₀ τs₀ vs ηs ζ₀ φ₀ T_d αsT τsT k w τk u P hT hwk hτk hst _ =>
       cases hx
       obtain ⟨τk', hτk', he⟩ := BC.TypeDecl.fieldTypesExists_lftErase_m20 T_d n (αs' := αsT)
@@ -272,6 +276,42 @@ theorem Value.StructAtD.adtIns_m25 {x : Value} {τ u : BC.Ty} {P : PathElems}
           cases hc₀
           obtain ⟨u', hu', hb⟩ := ih hP hr' hw'
           exact ⟨u', .cons (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ hu',
+            hb⟩
+  | @variants T₀ n₀ cn hd₀ τs₀ vs ηs ζ₀ φ₀ τsC Vv υsC k w υ u P hltV hnV hwk hυ h' ih =>
+      intro W Y x' hP hr hw
+      cases W with
+      | nil =>
+          cases Read.det hr (.base rfl rfl)
+          rw [Write.nil_eq_tuD hw]
+          exact Value.StructAtD.adtNode_m25 (c₁ := c₁) (hd₁ := hd₁) (τs₁ := τs₁) (ηs₁ := ηs₁)
+            (ζ₁ := ζ₁) (φ₁ := φ₁) (.variants hltV hnV hwk hυ h') rfl
+      | cons e W =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, hP⟩ := hP
+          obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw
+          obtain ⟨c₀, hc₀, hr'⟩ := Read.cons_iff.mp hr
+          simp only [Value.childAt] at hc hc₀
+          rw [hwk] at hc hc₀
+          cases hc
+          cases hc₀
+          obtain ⟨u', hu', hb⟩ := ih hP hr' hw'
+          exact ⟨u', .variants hltV hnV (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ hu',
+            hb⟩
+  | @vField T₀ n₀ τsF vs VF τF k w υ u P hltV hwk hυ h' ih =>
+      intro W Y x' hP hr hw
+      cases W with
+      | nil => cases Read.det hr (.base rfl rfl)
+      | cons e W =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, hP⟩ := hP
+          obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw
+          obtain ⟨c₀, hc₀, hr'⟩ := Read.cons_iff.mp hr
+          simp only [Value.childAt] at hc hc₀
+          rw [hwk] at hc hc₀
+          cases hc
+          cases hc₀
+          obtain ⟨u', hu', hb⟩ := ih hP hr' hw'
+          exact ⟨u', .vField hltV (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ hu',
             hb⟩
   | @adt T₀ n₀ cn hd₀ τs₀ vs ηs ζ₀ φ₀ T_d αsT τsT k w τ u P hT hwk hτ h' ih =>
       intro W Y x' hP hr hw

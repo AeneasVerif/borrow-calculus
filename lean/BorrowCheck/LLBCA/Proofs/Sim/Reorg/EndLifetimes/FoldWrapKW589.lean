@@ -86,7 +86,7 @@ theorem Env.foldWrapKCandW_m588A {Γ : BC.LftCtx} {Ω : Env}
     · exact ⟨hfB, fun N' _ hf' hc' =>
         BC.SubtypeTF.drLeaf_m410I (hcomp.wf_fwd hD hwN) hdead hcomp N' hf' hc'⟩
   have hkv' : vs₀[k]? = some vs₀[k] := List.getElem?_eq_getElem hkv
-  rcases Value.LoanSpineAlong.splitRes_m515I R₂ N hls₂ with ⟨P₂, hsp⟩ |
+  rcases Value.LoanSpineAlong.splitRes_m515I R₂ N hls₂ hnwfN.variantsGuarded_m638 with ⟨P₂, hsp⟩ |
     ⟨Rr, Rrest, Pr, ℓ', a₀, a, σ_p, v_c, vis, b₀, b, σ_f, σs, rfl, hsr, hru, -⟩
   · /- no reservation on the segment: WRAP-K, WRAP-BOX, or the struct -/
     rcases hsp.firstDeref_m476A with hnd | ⟨Rb, Rr', Pb, Pr', d, hRb, -, hnd, hsb, hrb, hdk⟩

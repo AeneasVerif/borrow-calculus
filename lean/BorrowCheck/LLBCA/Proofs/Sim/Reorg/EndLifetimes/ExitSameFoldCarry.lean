@@ -75,7 +75,7 @@ theorem Value.lowerHeader_le_m110A {Θ G : BC.LftCtx} {T₁ : String} {n₁ : Na
     (`BC.Forgettable.write`), so `Call.Env.KillCarry.of_sameFold_m110A` applies. -/
 theorem _root_.BorrowCheck.LLBCA.Env.LowerStepAtDepthF.killCarry_m110A {Γ : BC.LftCtx} {i : Nat}
     {Ω Ω' : Env} (h : Env.LowerStepAtDepthF D Δ Γ i Ω Ω') (hh : Ω'.hidden = Ω.hidden)
-    (hanc : Ω'.anchors = Ω.anchors) (L Φ : Nat → Finset Lifetime) :
+    (hanc : Ω'.anchors = Ω.anchors) (hvw : Env.VariantsWf D Δ Ω) (L Φ : Nat → Finset Lifetime) :
     Env.KillCarry D Δ L Φ Γ Ω Γ Ω' := by
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
     vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, -, hrc, hwP, hT₁, hcomp, -, -, -, -,
@@ -109,6 +109,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.LowerStepAtDepthF.killCarry_m110A {Γ : BC.
     simp only [Value.childAt, Option.some.injEq] at hd
     subst hd
     have hsub := Write.subtype_back_le hw₁ hdn (hlow G hG)
+      (((((hvw.root hl).read hrK).child hKc).read hr₁).child (e := .deref) rfl)
     unfold HasType at ht ⊢
     exact (hsub ∅).trans ht
   · intro P₁ P₂ y y' Α inside hP hy hwy hf
@@ -116,6 +117,7 @@ theorem _root_.BorrowCheck.LLBCA.Env.LowerStepAtDepthF.killCarry_m110A {Γ : BC.
     obtain ⟨m, hm, hmP⟩ := Read.split hrc
     obtain rfl := Read.det hm hy
     exact BC.Forgettable.write hf hwy hmP (hlow _ (BC.Ctx.Le.refl _))
+      ((((hvw.root hl).read hrK).child hKc).read hm)
 
 /-- **The P-DEMOTE of the End exit's cascade carries the caller kill-steps**, for every tracked
     family, in an outer frame (round m110A; formerly part (B) of

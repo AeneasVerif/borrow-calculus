@@ -537,13 +537,13 @@ theorem Env.TrackedCrossPromise.envWrite_inert_m55A {L Φ : Nat → Finset Lifet
     (hhold : x.HoldsLiveRes ↔ n.HoldsLiveRes := by exact Iff.rfl)
     (hS : ∀ a, x.SoftNode a → n.SoftNode a := by intro _ h; simp [Value.SoftNode] at h) :
     Env.TrackedCrossPromise D L Φ Ω' := by
-  obtain ⟨n₁, n₂, n₃, n₄, n₅, n₆, n₇, -, n₉⟩ := hn
-  obtain ⟨x₁, x₂, x₃, x₄, x₅, x₆, x₇, x₈, x₉⟩ := hx
+  obtain ⟨n₁, n₂, n₃, n₄, n₅, n₆, n₇, -, n₉, n₁₀⟩ := hn
+  obtain ⟨x₁, x₂, x₃, x₄, x₅, x₆, x₇, x₈, x₉, x₁₀⟩ := hx
   exact h.envWrite_same_m55A hr hw
-    (Value.WalkHeadEqTuD.of_not_tuD hc (fun e he => (hs e).mp he) n₁ n₂ n₃ n₄ n₅ n₉ x₉ hhold.mp)
+    (Value.WalkHeadEqTuD.of_not_tuD hc (fun e he => (hs e).mp he) n₁ n₂ n₃ n₄ n₅ n₉ x₉ hhold.mp n₁₀)
     (Value.AnchorHeadEqTuD.of_not_tuD (fun T k αs θ₀ => n₅ T k false (some (αs, θ₀))) n₆ n₇)
     (Value.WalkHeadEqTuD.of_not_tuD (fun e => (hc e).symm) (fun e he => (hs e).mpr he)
-      x₁ x₂ x₃ x₄ x₅ x₉ n₉ hhold.mpr)
+      x₁ x₂ x₃ x₄ x₅ x₉ n₉ hhold.mpr x₁₀)
     (Value.AnchorHeadEqTuD.of_not_tuD (fun T k αs θ₀ => x₅ T k false (some (αs, θ₀))) x₆ x₇)
     (fun _ _ _ _ _ _ he => absurd he (x₃ _ _ _ _ _ _))
     (fun a hl => absurd hl (Value.not_hardLoanAt_tuD x₈ x₉ a)) hC hS

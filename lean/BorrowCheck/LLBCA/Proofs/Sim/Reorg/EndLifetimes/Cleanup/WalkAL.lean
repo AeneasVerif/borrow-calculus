@@ -201,7 +201,8 @@ theorem EnvWrite.insertNd_back_m163B {E E' : Env} {π : Path} {c nd : Value} {R 
           | base hp _ => cases hp
           | var | derefBox | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan
           | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan
-          | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
+          | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants
+      | ifThenElse => simp_all
 
 variable {T : String} {n : Nat} {h : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
   {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool} {k : Nat}
@@ -370,7 +371,7 @@ theorem Env.KillStepsCarryQ.fieldInsert_m163B {L Φ : Nat → Finset Lifetime} {
     (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω))
     (hL : ∀ k' a α, a ∈ L k' → a ∉ Φ k' → Env.outOffset (k' + 1) Ω ≤ p → Sel a α) :
     Env.KillStepsCarryQ D Δ L Φ Ξ Ω Ξ Ω' Pd Pd :=
-  Env.KillStepsCarryQ.one_write hr hw
+  Env.KillStepsCarryQ.one_write (hvw := .inr (by rw [Value.toBC_fold_content h vs])) hr hw
     (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _) hK (fun _ _ h => h)
     fun k' F hF hk' π' hp hq => by
       obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k' hp hq
@@ -463,7 +464,7 @@ theorem Env.KillStepsCarryV.fieldInsert_m163B {L Φ : Nat → Finset Lifetime} {
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write k' hr hw
     (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _)
-    (fun π' hp hq _ => ?_) hk'
+    (.inr (by rw [Value.toBC_fold_content h vs])) (fun π' hp hq _ => ?_) hk'
   obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k' hp hq
   obtain ⟨p', Q'⟩ := π'
   change Q' = Q at hq
@@ -501,11 +502,9 @@ theorem Env.OuterFormsCarry.fieldInsert_m163B {L : Nat → Finset Lifetime} {Ξ 
   have hctx : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω :=
     Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])
   obtain ⟨hrW, hwW⟩ := EnvWrite.fieldAt_insert_m163B hk hr hw hrc hwP
-  have hbc : ∀ (G : BC.LftCtx) (Α : BC.LftSet), BC.Subtype D Δ.toBC G Α
-      (Value.adt T n false h τs (vs.set k f') ηs ζ φ).toBC
-      (Value.adt T n false h τs vs ηs ζ φ).toBC := fun G Α => by
+  have hbc : (Value.adt T n false h τs (vs.set k f') ηs ζ φ).toBC =
+      (Value.adt T n false h τs vs ηs ζ φ).toBC := by
     rw [Value.toBC_fold_content h vs]
-    exact BC.Subtype.refl' _
   have hch : ∀ β, Env.chain Ω β = Env.chain Ω' β :=
     Env.chain_congr_perm (fun x => by rw [hh]) (fun q => by rw [ha])
   have hchain : ∀ {q q' : Path} {α₀ : Lifetime},
@@ -560,9 +559,9 @@ theorem Env.OuterFormsCarry.fieldInsert_m163B {L : Nat → Finset Lifetime} {Ξ 
         obtain ⟨v₁, v₁', hv₁, hw₁, hw₂⟩ := Write.split hwr
         obtain rfl := Read.det hv₁ huR
         obtain rfl := Write.det hw₁ (.fieldAdt rfl (List.getElem?_eq_getElem hk) rfl rfl hwP)
-        have hsub := Write.subtype_back_le hw₂ huR (hbc (Env.hctx Ξ.thaw Ω))
         unfold HasType at ht ⊢
-        exact (hsub ∅).trans ht
+        rw [Write.toBC_congr hw₂ huR hbc]
+        exact ht
 
 end Call
 

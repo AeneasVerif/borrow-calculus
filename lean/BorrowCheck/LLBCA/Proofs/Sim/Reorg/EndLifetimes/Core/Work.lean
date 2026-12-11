@@ -97,6 +97,15 @@ private theorem literal_toBC_size_le (lv : Literal) : sizeOf lv.toBC ≤ sizeOf 
           | bool b => simp [Literal.toBC, BC.Literal.Val.ty]
           | int τ_int n => simp [Literal.toBC, BC.Literal.Val.ty]; omega
 
+private theorem sizeOf_set_le {α : Type} [SizeOf α] :
+    ∀ (l : List α) (n : Nat) (x : α), sizeOf (l.set n x) ≤ sizeOf l + sizeOf x
+  | [], _, _ => by simp
+  | a :: l, 0, x => by simp only [List.set_cons_zero, List.cons.sizeOf_spec]; omega
+  | a :: l, n + 1, x => by
+      have := sizeOf_set_le l n x
+      simp only [List.set_cons_succ, List.cons.sizeOf_spec]
+      omega
+
 private theorem ToBC.sizeOf_le_transportWork
     {v : Value} {τ : BC.Ty} (h : v.toBC = τ) :
     sizeOf τ ≤ v.transportWork := by
@@ -334,6 +343,26 @@ private theorem ToBC.sizeOf_le_transportWork
               simp only [Value.transportWork, BC.Ty.tuple.sizeOf_spec] at hfields
               simp only [Value.toBC, Value.transportWork, BC.Ty.cons.sizeOf_spec]
               omega
+      | variants T index τs vs V =>
+          have htypes := bcList_size_le_work τs
+          have hfields : sizeOf (BC.Ty.tuple (vs.map Value.toBC)) ≤
+              (Value.tuple vs).transportWork := by
+            apply tuple_size_le_transportWork (by simp)
+            intro i hi
+            rw [List.getElem_map]
+            exact ih (sizeOf vs[i]) (by
+              have hlt := Values.getElem_sizeOf_lt vs i hi
+              simp only [Value.variants.sizeOf_spec] at hsize
+              omega) rfl
+          have hset := sizeOf_set_le V index (some (vs.map Value.toBC))
+          have hV₁ : 1 ≤ sizeOf V := by
+            cases V with
+            | nil => simp
+            | cons => simp only [List.cons.sizeOf_spec]; omega
+          simp only [Value.transportWork, BC.Ty.tuple.sizeOf_spec] at hfields
+          simp only [Option.some.sizeOf_spec] at hset
+          simp only [Value.toBC, Value.transportWork, BC.Ty.variants.sizeOf_spec]
+          omega
       | bot inner τ =>
           cases inner with
           | none => simp [Value.toBC, Value.transportWork, BC.Ty.bot.sizeOf_spec]
@@ -374,6 +403,10 @@ private noncomputable def Value.transportWorkAt
           | none => none
           | some v => v.transportWorkAt P
       | .adt _ _ _ _ _ vs _ _ _, .field i =>
+          match vs[i]? with
+          | none => none
+          | some v => v.transportWorkAt P
+      | .variants _ _ _ vs _, .field i =>
           match vs[i]? with
           | none => none
           | some v => v.transportWorkAt P
@@ -436,7 +469,7 @@ private theorem Read.transportWorkAt
       subst hP
       simp only [Value.transportWorkAt, hlookup]
       exact ih
-  | fieldAdt hv hlookup hP hinner ih =>
+  | fieldAdt hv hlookup hP hinner ih | fieldVariants hv hlookup hP hinner ih =>
       subst hv
       subst hP
       simp only [Value.transportWorkAt, hlookup]
@@ -553,6 +586,17 @@ private theorem Write.transportWork_balance
         List.length_set
       omega
   | @fieldAdt _ _ _ old replacement T n? cns αs τs vs _ _ _ i projs Pi
+      hv hlookup hP hout hinner ih =>
+      subst hv
+      subst hP
+      subst hout
+      simp only [Value.transportWork, Value.transportWorkAt, hlookup]
+      have hlist := Values.transportWork_set_balance
+        (new := replacement) hlookup
+      have hlenSet : (vs.set i replacement).length = vs.length :=
+        List.length_set
+      omega
+  | @fieldVariants _ _ _ old replacement T n τs vs V i projs Pi
       hv hlookup hP hout hinner ih =>
       subst hv
       subst hP

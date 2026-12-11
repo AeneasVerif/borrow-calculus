@@ -74,6 +74,7 @@ noncomputable def Value.dissolveAt (ℓ₀ : LoanId) (v_f : Value) : Value → V
   | .box v => .box (Value.dissolveAt ℓ₀ v_f v)
   | .adt T n? cons αs τs vs ηs ζ φ =>
       .adt T n? cons αs τs (Values.dissolveAt ℓ₀ v_f vs) ηs ζ φ
+  | .variants T n τs vs V => .variants T n τs (Values.dissolveAt ℓ₀ v_f vs) V
   | .bot none τ => .bot none τ
   | .bot (some v) τ => .bot (some (Value.dissolveAt ℓ₀ v_f v)) τ
   | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b (Value.dissolveAt ℓ₀ v_f v) τ_i_0 τ
@@ -144,6 +145,7 @@ theorem Value.AllValidLifetimes.dissolveAt {Γ : LftCtx} {ℓ₀ : LoanId} {v_f 
   | .adt _ _ _ none _ _ _ _ _, h => ⟨h.1, Values.AllValidLifetimes.dissolveAt hf h.2⟩
   | .adt _ _ _ (some _) _ _ _ _ _, h =>
       ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, Values.AllValidLifetimes.dissolveAt hf h.2.2.2.2⟩
+  | .variants .., h => ⟨Values.AllValidLifetimes.dissolveAt hf h.1, h.2⟩
   | .bot none _, h => h
   | .bot (some inner) _, h => Value.AllValidLifetimes.dissolveAt hf (v := inner) h
   | .ifThenElse .., h => ⟨Value.AllValidLifetimes.dissolveAt hf h.1, h.2⟩
@@ -343,6 +345,16 @@ theorem Value.dissolveAt_id {ℓ₀ : LoanId} {v_f v : Value}
                   fun hread =>
                     hborrow (.fieldAdt rfl
                       (List.getElem?_eq_getElem hi) rfl hread)⟩)
+        | variants T n τs vs V =>
+            simp only [Value.dissolveAt, Value.variants.injEq, true_and, and_true]
+            exact listKey vs (by simp at hsize ⊢; omega)
+              (fun i hi =>
+                ⟨fun hread =>
+                    hloan (.fieldVariants rfl
+                      (List.getElem?_eq_getElem hi) rfl hread),
+                  fun hread =>
+                    hborrow (.fieldVariants rfl
+                      (List.getElem?_eq_getElem hi) rfl hread)⟩)
         | bot inner τ =>
             cases inner with
             | none => rfl
@@ -494,6 +506,17 @@ theorem Value.DissolveOcc.fieldAdt {Γ : LftCtx} {ℓ₀ : LoanId} {τ_f : BC.Ty
     Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α vs[i] := by
   intro Q A vis α τ'_f τ's hread
   have hstep := h (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hread)
+  simpa only [Value.alphaAt, List.getElem?_eq_getElem hi] using hstep
+
+/-- Descent into a field of a set of variants. -/
+theorem Value.DissolveOcc.fieldVariants {Γ : LftCtx} {ℓ₀ : LoanId} {τ_f : BC.Ty}
+    {τs : List BC.Ty} {Α_l Α : BC.LftSet} {T : String} {n : Nat} {σs : List BC.Ty}
+    {vs : List Value} {V : List (Option (List BC.Ty))} {i : Nat}
+    (h : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α (.variants T n σs vs V))
+    (hi : i < vs.length) :
+    Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α vs[i] := by
+  intro Q A vis α τ'_f τ's hread
+  have hstep := h (.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl hread)
   simpa only [Value.alphaAt, List.getElem?_eq_getElem hi] using hstep
 
 /-- The dissolved loan does not occur in `v` at all, so `Value.dissolveAt` is
@@ -755,6 +778,14 @@ private theorem Value.Frozen.dissolveAt {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                       hunique (.fieldAdt rfl
                         (List.getElem?_eq_getElem hi) rfl hread)⟩)
                 hfrozen.1, hfrozen.2⟩
+        | variants T n? τ's vs V =>
+            exact ⟨listKey vs (by simp at hsize ⊢; omega)
+                (fun i hi =>
+                  ⟨Values.WellFormed.get hwf.2.2 i hi,
+                    fun hread =>
+                      hunique (.fieldVariants rfl
+                        (List.getElem?_eq_getElem hi) rfl hread)⟩)
+                hfrozen.1, hfrozen.2⟩
         | bot inner τ =>
             cases inner with
             | none => exact hfrozen
@@ -961,6 +992,17 @@ private theorem Value.dissolveAt_toBC_subtype_any {Γ : LftCtx}
                 ih (sizeOf vs[k]) (by omega) rfl
                   (Values.WellFormed.get hwf.adt_values k hkSource)
                   (fun hr => hunique (.fieldAdt rfl (List.getElem?_eq_getElem hkSource) rfl hr)) Α)
+  | variants T n? τ's vs V =>
+      simp only [Value.dissolveAt, Values.dissolveAt_eq_map, Value.toBC]
+      obtain ⟨T_dF, -, -, hbcF, -⟩ := hwf.2.1
+      refine BC.SubtypeM.variants_set_fields_of_set hbcF (by simp) (fun k hk _ => ?_)
+      have hkSource : k < vs.length := by simpa using hk
+      have hlt := Values.getElem_sizeOf_lt vs k hkSource
+      simp only [Value.variants.sizeOf_spec] at hsize
+      simpa only [List.getElem_map] using
+        ih (sizeOf vs[k]) (by omega) rfl
+          (Values.WellFormed.get hwf.2.2 k hkSource)
+          (fun hr => hunique (.fieldVariants rfl (List.getElem?_eq_getElem hkSource) rfl hr)) Α
   | ifThenElse s b inner τ_i_0 τ =>
       have hi := ih (sizeOf inner) (by simp at hsize; omega) rfl hwf.1
         (fun hr => hunique (.ifThenElse rfl rfl hr))
@@ -1335,6 +1377,25 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
         rfl (hfields k hkSource) (Values.AllValidLifetimes.get hvs k hkSource) hΓh
         (hidden_live_of_read hhid
           (.fieldAdt rfl (List.getElem?_eq_getElem hkSource) rfl (.base rfl rfl)))
+      simpa only [List.getElem_map] using hstep
+  | @variants _ _ _ _ T n σs vs V hv hfields hbc =>
+      subst hv
+      simp only [Value.dissolveAt, Values.dissolveAt_eq_map]
+      refine .variants rfl (fun k hk => ?_) hbc
+      have hkSource : k < vs.length := by simpa using hk
+      have hstep := ihf (sizeOf vs[k])
+        (by
+          have hlt := Values.getElem_sizeOf_lt vs k hkSource
+          simp only [Value.variants.sizeOf_spec] at hsize
+          omega)
+        (Values.WellFormed.get hwf.2.2 k hkSource)
+        (hunique.fieldVariants hkSource)
+        (hside.step (fun _ _ hread =>
+          .fieldVariants rfl (List.getElem?_eq_getElem hkSource) rfl hread)
+          fun _ _ => by simp only [Value.alphaAt, List.getElem?_eq_getElem hkSource])
+        rfl (hfields k hkSource) (Values.AllValidLifetimes.get hval.1 k hkSource) hΓf
+        (hidden_live_of_read hhid
+          (.fieldVariants rfl (List.getElem?_eq_getElem hkSource) rfl (.base rfl rfl)))
       simpa only [List.getElem_map] using hstep
   | @bot _ _ _ _ inner τ hv =>
       subst hv
@@ -1865,6 +1926,48 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                   have hkSource : k < vs.length := by simpa using hk
                   simpa only [List.getElem_map] using
                     (hresults k hkSource).2)
+      | variants T n? τ's vs V =>
+          have hresults : ∀ i (hi : i < vs.length),
+              (Value.dissolveAt ℓ₀ v_f vs[i]).WellFormed D Δ Γ Α mode ∧
+                BC.Subtype D Δ.toBC Γ Α
+                  (Value.dissolveAt ℓ₀ v_f vs[i]).toBC vs[i].toBC := by
+            intro i hi
+            exact ihw (sizeOf vs[i]) (by
+                have hlt := Values.getElem_sizeOf_lt vs i hi
+                simp at hsize
+                omega)
+              (Values.WellFormed.get hwf.2.2 i hi)
+              (hunique.fieldVariants hi)
+              rfl (Values.AllValidLifetimes.get hval.1 i hi)
+              (hidden_live_of_read hhid
+                (.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+          have hfieldsWf :
+              Values.WellFormed D Δ Γ Α
+                (vs.map (Value.dissolveAt ℓ₀ v_f)) mode :=
+            Values.wellFormed_of_get (fun i hi => by
+              have hiSource : i < vs.length := by simpa using hi
+              simpa only [List.getElem_map] using
+                (hresults i hiSource).1)
+          obtain ⟨hVn, ⟨T_d, hd, hnnlt, hbc, hctor⟩, hvsWf⟩ := hwf
+          refine ⟨?_, ?_⟩
+          · simp only [Value.dissolveAt, Values.dissolveAt_eq_map, Value.WellFormed]
+            refine ⟨hVn, ⟨T_d, hd, hnnlt, hbc, fun τf hτf => ?_⟩, hfieldsWf⟩
+            obtain ⟨hlenvs, hcompat⟩ := hctor τf hτf
+            refine ⟨by simpa using hlenvs, fun k hk hk' => ?_⟩
+            have hkSource : k < vs.length := by simpa using hk
+            have hset :
+                (vs.map (Value.dissolveAt ℓ₀ v_f))[k]'hk =
+                  Value.dissolveAt ℓ₀ v_f vs[k] := by
+              simp only [List.getElem_map]
+            rw [hset]
+            exact CompatType.ofSubtypeBack hD
+              (Values.WellFormed.get hvsWf k hkSource)
+              (hresults k hkSource).1 (hresults k hkSource).2
+              (hcompat k hkSource hk')
+          · simp only [Value.dissolveAt, Values.dissolveAt_eq_map, Value.toBC]
+            refine BC.SubtypeM.variants_set_fields_of_set hbc (by simp) (fun k hk _ => ?_)
+            have hkSource : k < vs.length := by simpa using hk
+            simpa only [List.getElem_map] using (hresults k hkSource).2
     · intro Γf Α_w Α' inside mode hmode hwf hunique hside hf hval hΓf
       have ihw : ∀ m, m < n → ∀ {w : Value} {Α₀ : BC.LftSet},
           w.WellFormed D Δ Γ Α₀ mode →
@@ -2204,6 +2307,57 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       have hstep := ih k hkSource hΓΓ'
         ⟨_, Values.WellFormed.get hwf.adt_values k hkSource,
           hunique.fieldAdt hkSource⟩
+      simpa only [Values.dissolveAt_eq_map, List.getElem_map] using hstep
+  | variants hv hτ hd hlenτ hcompat hV' hlk hlen hcomponents hσ hlenm hcm ih =>
+      rename_i vs V V' μs σ
+      rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
+      subst hv
+      refine .variants rfl hτ hd hlenτ hcompat hV' hlk (by simpa [Values.dissolveAt_eq_map]
+                                                             using hlen)
+        (fun k hk => ?_) hσ hlenm hcm
+      have hkSource : k < vs.length := by
+        simpa [Values.dissolveAt_eq_map] using hk
+      have hstep := ih k hkSource hΓΓ'
+        ⟨_, Values.WellFormed.get hwf.2.2 k hkSource,
+          hunique.fieldVariants hkSource⟩
+      simpa only [Values.dissolveAt_eq_map, List.getElem_map] using hstep
+  | consVariants hv hτ hd hlenτ hcompat hV' hlk hlen hcomponents hσ hlenm hcm ih =>
+      rename_i vs _ _ _ _
+      rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
+      subst hv
+      refine .consVariants rfl hτ hd hlenτ hcompat hV' hlk (by simpa [Values.dissolveAt_eq_map]
+                                                                 using hlen)
+        (fun k hk => ?_) hσ hlenm hcm
+      have hkSource : k < vs.length := by
+        simpa [Values.dissolveAt_eq_map] using hk
+      have hstep := ih k hkSource hΓΓ'
+        ⟨_, Values.WellFormed.get hwf.adt_values k hkSource,
+          hunique.fieldAdt hkSource⟩
+      simpa only [Values.dissolveAt_eq_map, List.getElem_map] using hstep
+  | variantsAdt hv hτ hd hα hlenτ hcompat hn hex hσ hlen hcomponents ih =>
+      rename_i vs
+      rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
+      subst hv
+      refine .variantsAdt rfl hτ hd hα hlenτ hcompat hn hex hσ (by simpa [Values.dissolveAt_eq_map]
+                                                                 using hlen)
+        (fun k hk => ?_)
+      have hkSource : k < vs.length := by
+        simpa [Values.dissolveAt_eq_map] using hk
+      have hstep := ih k hkSource hΓΓ'
+        ⟨_, Values.WellFormed.get hwf.2.2 k hkSource,
+          hunique.fieldVariants hkSource⟩
+      simpa only [Values.dissolveAt_eq_map, List.getElem_map] using hstep
+  | variantsCons hv hτ hlenτ hcompat hlen hcomponents ih =>
+      rename_i vs μs
+      rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
+      subst hv
+      refine .variantsCons rfl hτ hlenτ hcompat (by simpa [Values.dissolveAt_eq_map] using hlen)
+        (fun k hk => ?_)
+      have hkSource : k < vs.length := by
+        simpa [Values.dissolveAt_eq_map] using hk
+      have hstep := ih k hkSource hΓΓ'
+        ⟨_, Values.WellFormed.get hwf.2.2 k hkSource,
+          hunique.fieldVariants hkSource⟩
       simpa only [Values.dissolveAt_eq_map, List.getElem_map] using hstep
   | bot hτ hcompat =>
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩

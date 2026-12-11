@@ -115,7 +115,7 @@ private theorem Write.cyclicResLoan_target
   | derefBox hv | derefMutBorrow hv | pinnedMutBorrow hv
   | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
   | bot hv | deadMutBorrow hv | deadShrBorrow hv
-  | fieldTuple hv | fieldAdt hv | ifThenElse hv => cases hv
+  | fieldTuple hv | fieldAdt hv | fieldVariants hv | ifThenElse hv => cases hv
 
 private theorem Env.cyclicResLoan_push
     {Ω Ω' : Env} {π π_l : Path} {old new : Value}
@@ -175,7 +175,8 @@ private theorem Write.cyclicResBorrow_not_ancestor
   | cyclicMutBorrow hv hp ht | virtualMutLoan hv hp ht
   | fakeMutLoan hv hp ht | shrLoan hv hp ht | bot hv hp ht
   | deadMutBorrow hv hp ht | deadShrBorrow hv hp ht
-  | fieldTuple hv hg hp ht | fieldAdt hv hg hp ht | ifThenElse hv hp ht => cases ht
+  | fieldTuple hv hg hp ht | fieldAdt hv hg hp ht | fieldVariants hv hg hp ht
+      | ifThenElse hv hp ht => cases ht
 
 /-- A write that only rewrites a header field preserves `Env.ClosedCycles`. -/
 private theorem Env.closedCycles_header_write

@@ -106,6 +106,10 @@ theorem Ty.openLft_shiftLft (bs : List (Option Lifetime)) (τ : Ty) :
     (motive_1 := fun τ => ∀ k, (τ.shiftLft k).open bs k = τ.shiftLft k)
     (motive_2 := fun τs => ∀ k,
       (τs.map (Ty.shiftLft k)).map (Ty.open bs k) = τs.map (Ty.shiftLft k))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ k,
+      (υs.map (Ty.shiftLft k)).map (Ty.open bs k) = υs.map (Ty.shiftLft k))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ k,
+      (υs.map (Ty.shiftLft k)).map (Ty.open bs k) = υs.map (Ty.shiftLft k))
     (t := τ)
   case lit | var | symbolic => intros; simp only [Ty.shiftLft, Ty.open]
   case tuple =>
@@ -144,10 +148,26 @@ theorem Ty.openLft_shiftLft (bs : List (Option Lifetime)) (τ : Ty) :
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ k
     simp only [Ty.shiftLft, Ty.open, ih₀ k, ih₁ k]
+  case variants =>
+    intro T τs V ih ihV k
+    rw [Ty.shiftLft_variants, Ty.open_variants, ih k, Variants.map_optMap_map]
+    congr 1
+    apply Variants.map_optMap_congr
+    intro υs hυs
+    rw [← List.map_map]
+    exact ihV υs hυs k
   case nil => intros; rfl
   case cons =>
     intro τ τs ih ihs k
     simp only [List.map_cons, ih k, ihs k]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- Shifting the arguments commutes with the extension (the extra lifetimes
     are free). -/
@@ -266,6 +286,20 @@ theorem Ty.substDecl_openLft_extend {T_d : TypeDecl} {βs : List Lifetime}
           (ρs.map (Ty.shiftLft k)))).map (Ty.open (βs.map some) k) =
         (τs.map (Ty.open (βs.map some) k)).map (Ty.substDecl (T_d.extendLfts βs)
           (T_d.extendArgs (αs.map (·.map (LftVar.shift k))) βs) (ρs.map (Ty.shiftLft k))))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ (k : Nat) (αs : List (Option LftVar))
+                            (ρs : List Ty),
+      (∀ β ∈ βs, ∀ τ ∈ υs, β ∉ τ.fullLifetimes) →
+      (υs.map (Ty.substDecl T_d (αs.map (·.map (LftVar.shift k)))
+          (ρs.map (Ty.shiftLft k)))).map (Ty.open (βs.map some) k) =
+        (υs.map (Ty.open (βs.map some) k)).map (Ty.substDecl (T_d.extendLfts βs)
+          (T_d.extendArgs (αs.map (·.map (LftVar.shift k))) βs) (ρs.map (Ty.shiftLft k))))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ (k : Nat) (αs : List (Option LftVar))
+                              (ρs : List Ty),
+      (∀ β ∈ βs, ∀ τ ∈ υs, β ∉ τ.fullLifetimes) →
+      (υs.map (Ty.substDecl T_d (αs.map (·.map (LftVar.shift k)))
+          (ρs.map (Ty.shiftLft k)))).map (Ty.open (βs.map some) k) =
+        (υs.map (Ty.open (βs.map some) k)).map (Ty.substDecl (T_d.extendLfts βs)
+          (T_d.extendArgs (αs.map (·.map (LftVar.shift k))) βs) (ρs.map (Ty.shiftLft k))))
     (t := τ)
   case lit | symbolic => intros; simp only [Ty.substDecl, Ty.open]
   case var =>
@@ -360,12 +394,27 @@ theorem Ty.substDecl_openLft_extend {T_d : TypeDecl} {βs : List Lifetime}
     simp only [Ty.substDecl, Ty.open]
     rw [ih₀ k αs ρs (fresh_of h (by intro x hx; simp [hx])),
       ih₁ k αs ρs (fresh_of h (by intro x hx; simp [hx]))]
+  case variants =>
+    intro T τs V ih ihV k αs ρs h
+    rw [Ty.substDecl_variants, Ty.open_variants, Ty.open_variants, Ty.substDecl_variants,
+      ih k αs ρs (fun β hβ τ hτ hm => h β hβ
+        (Ty.mem_fullLifetimes_variants.mpr (Or.inl (Tys.mem_foldl_fullLifetimes hτ hm)))),
+      Variants.map_optMap_comm fun υs hυs => ihV υs hυs k αs ρs (fun β hβ υ hυ hm => h β hβ
+        (Ty.mem_fullLifetimes_variants.mpr (Or.inr ⟨υs, hυs, υ, hυ, hm⟩)))]
   case nil => intros; rfl
   case cons =>
     intro τ τs ih ihs k αs ρs h
     simp only [List.map_cons]
     rw [ih k αs ρs (fun β hβ => h β hβ τ List.mem_cons_self),
       ihs k αs ρs (fun β hβ υ hυ => h β hβ υ (List.mem_cons_of_mem _ hυ))]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- With arguments that never instantiate a binder with a bound lifetime,
     shifting the arguments does not change the instantiation of a lifetime. -/
@@ -670,6 +719,15 @@ theorem Ty.substDecl_eq_self {T_d : TypeDecl} {αs : List (Option LftVar)}
       simp only [Ty.fullLifetimes, Finset.mem_union] at h
       simp only [Ty.substDecl, ih₀ (fun x hx => h x (Or.inl hx)),
         ih₁ (fun x hx => h x (Or.inr hx))]
+  | variants T τs V ihτ ihV =>
+      intro h
+      rw [Ty.substDecl_variants,
+        (List.map_congr_left (fun τ hτ => ihτ τ hτ (fun x hx => h x
+          (Ty.mem_fullLifetimes_variants.mpr (Or.inl (hl hτ hx)))))).trans (List.map_id' _),
+        Variants.map_optMap_id fun υs hυs => (List.map_congr_left (fun υ hυ => ihV υs hυs υ hυ
+          (fun x hx => h x (Ty.mem_fullLifetimes_variants.mpr (Or.inr ⟨υs, hυs, υ, hυ,
+              hx⟩))))).trans
+          (List.map_id' _)]
 
 end BorrowCheck.BC
 

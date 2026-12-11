@@ -77,7 +77,8 @@ theorem SubtypeTF.mutBorrow_tie_or_onlyDR {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       subst_vars
       exact (ht : False).elim
   | symbolicLeft | resLoanLeft | resBorrowLeft | shrLoanSubsumed | box | tuple | mutLoanDeadLeft
-    | shrLoanDeadLeft | cons | adtStruct =>
+    | shrLoanDeadLeft | cons | adtStruct | variants | consVariants | variantsAdt | adtVariants
+    | variantsStruct | variantsCons =>
       simp only [reduceCtorEq] at *
 
 /-- **The future type's node at a crossed mutable borrow** (round m14, the activated reserved
@@ -144,69 +145,206 @@ theorem lift {s s' t t' : Ty} {e : PathElem} {Q : PathElems}
 
 end SubtypeTF.MbSrcOut
 
+/-- Proof-only (round m638B): **an immediate component of a type** (every argument, field, entry
+    of a present variant, instantiated field type of a folded ADT at any constructor, borrow and
+    loan parts, branches; not the components of a function pointer, which are under its
+    binders). -/
+inductive Ty.ChildV_m638B (D : DeclCtx) : Ty → Ty → Prop
+  | box {τ : Ty} : Ty.ChildV_m638B D (.box τ) τ
+  | tuple {τs : List Ty} {τ : Ty} : τ ∈ τs → Ty.ChildV_m638B D (.tuple τs) τ
+  | consArg {T : String} {n : Nat} {τs υs : List Ty} {τ : Ty} :
+      τ ∈ τs → Ty.ChildV_m638B D (.cons T n τs υs) τ
+  | cons {T : String} {n : Nat} {τs υs : List Ty} {υ : Ty} :
+      υ ∈ υs → Ty.ChildV_m638B D (.cons T n τs υs) υ
+  | adtArg {T : String} {αs : List (Option LftVar)} {τs : List Ty} {τ : Ty} :
+      τ ∈ τs → Ty.ChildV_m638B D (.adt T αs τs) τ
+  | adt {T : String} {T_d : TypeDecl} {αs : List (Option LftVar)} {τs : List Ty} {m k : Nat}
+      {φ : Ty} :
+      D.HasTypeDecl T T_d → (T_d.fieldTypes m (αs.map LftVar.toFree?) τs)[k]? = some φ →
+      Ty.ChildV_m638B D (.adt T αs τs) φ
+  | variantsArg {T : String} {τs : List Ty} {V : List (Option (List Ty))} {τ : Ty} :
+      τ ∈ τs → Ty.ChildV_m638B D (.variants T τs V) τ
+  | variants {T : String} {τs : List Ty} {V : List (Option (List Ty))} {m : Nat} {υs : List Ty}
+      {υ : Ty} :
+      Variants.lookup V m = some υs → υ ∈ υs → Ty.ChildV_m638B D (.variants T τs V) υ
+  | mutBorrowP {β : Option LftVar} {p c : Ty} : Ty.ChildV_m638B D (.mutBorrow β p c) p
+  | mutBorrowC {β : Option LftVar} {p c : Ty} : Ty.ChildV_m638B D (.mutBorrow β p c) c
+  | shrBorrow {β : Option LftVar} {τ : Ty} : Ty.ChildV_m638B D (.shrBorrow β τ) τ
+  | mutLoan {β : Option LftVar} {τ : Ty} : Ty.ChildV_m638B D (.mutLoan β τ) τ
+  | shrLoan {β : Option LftVar} {τ : Ty} : Ty.ChildV_m638B D (.shrLoan β τ) τ
+  | resBorrowP {α β : Option LftVar} {τ_p τ_f : Ty} :
+      Ty.ChildV_m638B D (.resBorrow α τ_p β τ_f) τ_p
+  | resBorrowF {α β : Option LftVar} {τ_p τ_f : Ty} :
+      Ty.ChildV_m638B D (.resBorrow α τ_p β τ_f) τ_f
+  | resLoanP {α β : Option LftVar} {τ_p τ_c τ_f : Ty} :
+      Ty.ChildV_m638B D (.resLoan α τ_p τ_c β τ_f) τ_p
+  | resLoanC {α β : Option LftVar} {τ_p τ_c τ_f : Ty} :
+      Ty.ChildV_m638B D (.resLoan α τ_p τ_c β τ_f) τ_c
+  | resLoanF {α β : Option LftVar} {τ_p τ_c τ_f : Ty} :
+      Ty.ChildV_m638B D (.resLoan α τ_p τ_c β τ_f) τ_f
+  | bot {τ : Ty} : Ty.ChildV_m638B D (.bot τ) τ
+  | ite0 {s : SymbolicId} {τ₀ τ₁ : Ty} : Ty.ChildV_m638B D (.ifThenElse s τ₀ τ₁) τ₀
+  | ite1 {s : SymbolicId} {τ₀ τ₁ : Ty} : Ty.ChildV_m638B D (.ifThenElse s τ₀ τ₁) τ₁
+
+/-- Proof-only (round m638B): the reflexive-transitive closure of `Ty.ChildV_m638B`. -/
+inductive Ty.ReachV_m638B (D : DeclCtx) : Ty → Ty → Prop
+  | refl {τ : Ty} : Ty.ReachV_m638B D τ τ
+  | step {τ x u : Ty} : Ty.ChildV_m638B D τ x → Ty.ReachV_m638B D x u → Ty.ReachV_m638B D τ u
+
+/-- Proof-only (round m638B): **every set of variants reachable in `τ` is inhabited**: it has the
+    entry of some constructor, and (as WellFormed-Variants) one position per constructor of its
+    declaration. The BC view of a well-formed LLBCα set of variants `v` has the entry of its actual
+    constructor `n` (`n < |V|`, `Value.WellFormed`); the premise excludes the sets of variants that
+    Subtype-Variants may empty, below which the trans-free cases `SubtypeTF.variantsStruct` /
+    `SubtypeTF.variantsCons` relate an unconstrained constructor application. -/
+def Ty.VariantsInhabited_m638B (D : DeclCtx) (τ : Ty) : Prop :=
+  ∀ (T : String) (τs : List Ty) (V : List (Option (List Ty))),
+    Ty.ReachV_m638B D τ (.variants T τs V) →
+      (∃ (n : Nat) (υs : List Ty), Variants.lookup V n = some υs) ∧
+      ∀ T_d : TypeDecl, D.HasTypeDecl T T_d → V.length = T_d.constructors.length
+
+namespace Ty.VariantsInhabited_m638B
+
+variable {D : DeclCtx}
+
+/-- The predicate descends to a component. -/
+theorem child {τ x : Ty} (h : Ty.VariantsInhabited_m638B D τ) (hc : Ty.ChildV_m638B D τ x) :
+    Ty.VariantsInhabited_m638B D x :=
+  fun T τs V hr => h T τs V (.step hc hr)
+
+/-- The predicate at a set of variants itself. -/
+theorem here {T : String} {τs : List Ty} {V : List (Option (List Ty))}
+    (h : Ty.VariantsInhabited_m638B D (.variants T τs V)) :
+    (∃ (n : Nat) (υs : List Ty), Variants.lookup V n = some υs) ∧
+      ∀ T_d : TypeDecl, D.HasTypeDecl T T_d → V.length = T_d.constructors.length :=
+  h T τs V .refl
+
+/-- A literal type has no set of variants. -/
+theorem lit (l : Literal.Ty) : Ty.VariantsInhabited_m638B D (.lit l) := by
+  intro T τs V hr
+  cases hr with
+  | step hc _ => cases hc
+
+/-- The mutable loan of a reserved loan's future type. -/
+theorem resLoanFut {α β : Option LftVar} {τ_p τ_c τ_f : Ty}
+    (h : Ty.VariantsInhabited_m638B D (.resLoan α τ_p τ_c β τ_f)) :
+    Ty.VariantsInhabited_m638B D (.mutLoan β τ_f) := by
+  intro T τs V hr
+  cases hr with
+  | step hc hr' =>
+      cases hc
+      exact h T τs V (.step .resLoanF hr')
+
+/-- The mutable borrow a reserved borrow stands for. -/
+theorem resBorrowRev {α β : Option LftVar} {τ_p τ_f : Ty}
+    (h : Ty.VariantsInhabited_m638B D (.resBorrow α τ_p β τ_f)) :
+    Ty.VariantsInhabited_m638B D (.mutBorrow β τ_f τ_p) := by
+  intro T τs V hr
+  cases hr with
+  | step hc hr' =>
+      cases hc with
+      | mutBorrowP => exact h T τs V (.step .resBorrowF hr')
+      | mutBorrowC => exact h T τs V (.step .resBorrowP hr')
+
+/-- **The entry of the target's constructor in an inhabited source set of variants** below a
+    constructor application `n` (`SubtypeTF.variantsCons`: no other entry). -/
+theorem entry_cons {T : String} {τs : List Ty} {V : List (Option (List Ty))} {n : Nat}
+    (h : Ty.VariantsInhabited_m638B D (.variants T τs V))
+    (hnone : ∀ i, i ≠ n → Variants.lookup V i = none) :
+    ∃ ws, Variants.lookup V n = some ws := by
+  obtain ⟨⟨m, υs, hm⟩, -⟩ := h.here
+  by_cases hmn : m = n
+  · subst hmn
+    exact ⟨υs, hm⟩
+  · rw [hnone m hmn] at hm
+    cases hm
+
+/-- **The entry of the structure's constructor `0` in an inhabited source set of variants** of a
+    one-constructor declaration (`SubtypeTF.variantsStruct`). -/
+theorem entry_struct {T : String} {τs : List Ty} {V : List (Option (List Ty))} {T_d : TypeDecl}
+    (h : Ty.VariantsInhabited_m638B D (.variants T τs V)) (hd : D.HasTypeDecl T T_d)
+    (hone : T_d.constructors.length = 1) : ∃ ws, Variants.lookup V 0 = some ws := by
+  obtain ⟨⟨m, υs, hm⟩, hlen⟩ := h.here
+  have hlt := Variants.lt_length_of_lookup hm
+  rw [hlen T_d hd, hone] at hlt
+  obtain rfl : m = 0 := by omega
+  exact ⟨υs, hm⟩
+
+end Ty.VariantsInhabited_m638B
+
 /-- **A mutable-borrow type of the target at a structural path is bounded by the source's
     lifetimes** (G-out′ last row, round m14; replaces round m13's `SubtypeTF.mbTarget_cases`,
     continued through the source's non-structural nodes): the left rules (Subtype-MutableLoan-Dead-Left,
     Subtype-SharedLoan-Dead-Left, Subtype-SharedLoan-Subsumed, the reserved left rules, the
     symbolic focus) continue with a part of the source, and Subtype-Adt-Struct with an
-    instantiated field type, which mentions only the ADT's lifetimes. -/
+    instantiated field type, which mentions only the ADT's lifetimes. Round m638B: the source's
+    sets of variants are inhabited (`Ty.VariantsInhabited_m638B`), so `SubtypeTF.variantsStruct` /
+    `SubtypeTF.variantsCons` relate the target's fields to the fields of the source's entry. -/
 theorem SubtypeTF.mbTarget_src {D : DeclCtx} {Δ : TyVarCtx} {b : Lifetime} {Γ : LftCtx}
     {Α : LftSet} {s t : Ty} (h : SubtypeTF D Δ Γ Α s t) :
-    ∀ {Q : PathElems} {n p c : Ty}, Ty.StructAt t Q n →
+    Ty.VariantsInhabited_m638B D s → ∀ {Q : PathElems} {n p c : Ty}, Ty.StructAt t Q n →
       n = .mutBorrow (some (LftVar.free b)) p c → SubtypeTF.MbSrcOut Γ s t Q b := by
   have hfold : ∀ {l : List Ty} {x : Ty}, x ∈ l →
       x.lifetimes ⊆ l.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ := fun hx _ ha =>
     (Tactics.mem_foldl_union _ _ _ _).mpr (.inr ⟨_, hx, ha⟩)
   induction h using SubtypeTF.rec (motive_2 := fun _ _ _ _ _ => True) with
   | refl he =>
-      intro Q n p c hQ hn
+      intro _ Q n p c hQ hn
       subst he hn
       refine .inl ⟨some b, .inr ⟨b, rfl, hQ.lifetimes_subset ?_⟩, .refl⟩
       simp [Ty.lifetimes, LftVar.freeLifetimes, LftVar.toFree?]
   | literalValue | symbolicElim | symbolicSubtype | ifThenElse | shrBorrow | mutLoan | shrLoan
     | resLoan | resBorrow | resLoanRight | resBorrowRight | bot | shrBorrowDeadRight
-    | mutLoanRightForget | mutLoanRight | shrLoanRight | adt | consAdt | adtStructAdt | fnPtr =>
-      intro Q n p c hQ hn
+    | mutLoanRightForget | mutLoanRight | shrLoanRight | adt | consAdt | adtStructAdt | fnPtr
+    | variants | consVariants | variantsAdt | adtVariants =>
+      intro _ Q n p c hQ hn
       subst hn
       have hh := hQ.structHead trivial
       subst_vars
       simp [Ty.StructHead, Literal.Val.toType] at hh
   | symbolicLeft hs _ ih =>
-      intro Q n p c hQ hn
+      intro _ Q n p c hQ hn
       subst hs
-      exact (ih hQ hn).mono (by simp [Ty.lifetimes])
-  | mutLoanDeadLeft hs ho _ _ ih | shrLoanDeadLeft hs ho _ _ ih =>
-      intro Q n p c hQ hn
+      exact (ih (Ty.VariantsInhabited_m638B.lit _) hQ hn).mono (by simp [Ty.lifetimes])
+  | mutLoanDeadLeft hs ho _ _ ih =>
+      intro hsv Q n p c hQ hn
       subst hs ho
-      refine (ih hQ hn).mono fun a ha => ?_
+      refine (ih (hsv.child .mutLoan) hQ hn).mono fun a ha => ?_
+      simp only [Ty.lifetimes, Finset.mem_union]
+      exact .inr ha
+  | shrLoanDeadLeft hs ho _ _ ih =>
+      intro hsv Q n p c hQ hn
+      subst hs ho
+      refine (ih (hsv.child .shrLoan) hQ hn).mono fun a ha => ?_
       simp only [Ty.lifetimes, Finset.mem_union]
       exact .inr ha
   | shrLoanSubsumed hs ho _ _ _ ih =>
-      intro Q n p c hQ hn
+      intro hsv Q n p c hQ hn
       subst hs ho
-      refine (ih hQ hn).mono fun a ha => ?_
+      refine (ih (hsv.child .shrLoan) hQ hn).mono fun a ha => ?_
       simp only [Ty.lifetimes, Finset.mem_union]
       exact .inr ha
   | resLoanLeft hs _ _ _ _ _ _ _ ih =>
-      intro Q n p c hQ hn
+      intro hsv Q n p c hQ hn
       subst hs
-      refine (ih hQ hn).mono fun a ha => ?_
+      refine (ih hsv.resLoanFut hQ hn).mono fun a ha => ?_
       simp only [Ty.lifetimes, Finset.mem_union, LftVar.monadLift_eq_ofOpt] at ha ⊢
       tauto
   | resBorrowLeft hs _ _ ih =>
-      intro Q n p c hQ hn
+      intro hsv Q n p c hQ hn
       subst hs
-      refine (ih hQ hn).mono fun a ha => ?_
+      refine (ih hsv.resBorrowRev hQ hn).mono fun a ha => ?_
       simp only [Ty.lifetimes, Finset.mem_union, LftVar.monadLift_eq_ofOpt] at ha ⊢
       tauto
   | box hs ho _ ih =>
-      intro Q n p c hQ hn
+      intro hsv Q n p c hQ hn
       subst hs ho
       cases hQ with
       | nil => exact absurd hn (by simp)
-      | box hQ' => exact (ih hQ' hn).lift (by simp [Ty.lifetimes]) fun h => .box h
+      | box hQ' =>
+          exact (ih (hsv.child .box) hQ' hn).lift (by simp [Ty.lifetimes]) fun h => .box h
   | @tuple Γ Α v₀ v₁ τs τs' hs ho hlen _ ih =>
-      intro Q n p c hQ hn
+      intro hsv Q n p c hQ hn
       subst hs ho
       cases hQ with
       | nil => exact absurd hn (by simp)
@@ -215,10 +353,11 @@ theorem SubtypeTF.mbTarget_src {D : DeclCtx} {Δ : TyVarCtx} {b : Lifetime} {Γ 
           have hi : i < τs.length := hlen ▸ hi'
           have e : τs'[i] = τ' := (List.getElem?_eq_some_iff.mp hget).2
           rw [← e] at hQ'
-          exact (ih i hi hQ' hn).lift (fun a ha => by simp only [Ty.lifetimes]; exact hfold (List.getElem_mem hi) ha) fun h =>
-            .tuple (List.getElem?_eq_getElem hi') h
+          exact (ih i hi (hsv.child (.tuple (List.getElem_mem hi))) hQ' hn).lift
+            (fun a ha => by simp only [Ty.lifetimes]; exact hfold (List.getElem_mem hi) ha)
+            fun h => .tuple (List.getElem?_eq_getElem hi') h
   | @cons Γ Α v₀ v₁ T n' τs τs' υs υs' hs ho _ _ hlen _ _ ih =>
-      intro Q n p c hQ hn
+      intro hsv Q n p c hQ hn
       subst hs ho
       cases hQ with
       | nil => exact absurd hn (by simp)
@@ -227,10 +366,11 @@ theorem SubtypeTF.mbTarget_src {D : DeclCtx} {Δ : TyVarCtx} {b : Lifetime} {Γ 
           have hk : k < υs.length := hlen ▸ hk'
           have e : υs'[k] = υ' := (List.getElem?_eq_some_iff.mp hget).2
           rw [← e] at hQ'
-          exact (ih k hk hQ' hn).lift (fun a ha => by simp only [Ty.lifetimes]; exact hfold (List.getElem_mem hk) ha) fun h =>
-            .cons (List.getElem?_eq_getElem hk') h
-  | @adtStruct Γ Α v₀ v₁ T T_d αs τs τs' υs τf _ hs ho _ _ _ _ _ _ hτf hlen _ _ _ ih =>
-      intro Q n p c hQ hn
+          exact (ih k hk (hsv.child (.cons (List.getElem_mem hk))) hQ' hn).lift
+            (fun a ha => by simp only [Ty.lifetimes]; exact hfold (List.getElem_mem hk) ha)
+            fun h => .cons (List.getElem?_eq_getElem hk') h
+  | @adtStruct Γ Α v₀ v₁ T T_d αs τs τs' υs τf _ hs ho hd _ _ _ _ _ hτf hlen _ _ _ ih =>
+      intro hsv Q n p c hQ hn
       subst hs ho
       cases hQ with
       | nil => exact absurd hn (by simp)
@@ -239,7 +379,12 @@ theorem SubtypeTF.mbTarget_src {D : DeclCtx} {Δ : TyVarCtx} {b : Lifetime} {Γ 
           have hk : k < τf.length := hlen ▸ hk'
           have e : υs[k] = υ' := (List.getElem?_eq_some_iff.mp hget).2
           rw [← e] at hQ'
-          refine ((ih k hk hQ' hn).lift (s' := Ty.adt T (αs.map LftVar.ofOpt) τs)
+          have hcv : Ty.VariantsInhabited_m638B D τf[k] := by
+            refine hsv.child (.adt (m := 0) (k := k) hd ?_)
+            simp only [List.map_map, Function.comp_def, LftVar.toFree?_ofOpt, List.map_id']
+            rw [hτf]
+            exact List.getElem?_eq_getElem hk
+          refine ((ih k hk hcv hQ' hn).lift (s' := Ty.adt T (αs.map LftVar.ofOpt) τs)
             (t' := Ty.cons T 0 τs' υs) (e := .field k) ?_ fun h =>
               .cons (List.getElem?_eq_getElem hk') h)
           intro a ha
@@ -257,8 +402,38 @@ theorem SubtypeTF.mbTarget_src {D : DeclCtx} {Δ : TyVarCtx} {b : Lifetime} {Γ 
             refine ⟨LftVar.ofOpt (some a), List.mem_map_of_mem ho, ?_⟩
             simp [LftVar.ofOpt, LftVar.toFree?]
           · exact .inr (hfold hv hav)
+  | @variantsStruct Γ Α v₀ v₁ T T_d τs τs' υs' V hs ho _ hd hone _ hlen _ ih =>
+      intro hsv Q n p c hQ hn
+      subst hs ho
+      cases hQ with
+      | nil => exact absurd hn (by simp)
+      | @cons _ _ _ _ k υ' _ _ hget hQ' =>
+          obtain ⟨ws, hws⟩ := hsv.entry_struct hd hone
+          have hk' : k < υs'.length := (List.getElem?_eq_some_iff.mp hget).1
+          have hk : k < ws.length := (hlen ws hws) ▸ hk'
+          have e : υs'[k] = υ' := (List.getElem?_eq_some_iff.mp hget).2
+          rw [← e] at hQ'
+          exact (ih ws hws k hk hk' (hsv.child (.variants hws (List.getElem_mem hk))) hQ'
+            hn).lift (fun a ha => Ty.mem_lifetimes_variants.mpr
+              ⟨ws, Variants.lookup_mem hws, ws[k], List.getElem_mem hk, ha⟩) fun h =>
+                .cons (List.getElem?_eq_getElem hk') h
+  | @variantsCons Γ Α v₀ v₁ T n' τs τs' υs' V hs ho _ hnone hlen _ ih =>
+      intro hsv Q n p c hQ hn
+      subst hs ho
+      cases hQ with
+      | nil => exact absurd hn (by simp)
+      | @cons _ _ _ _ k υ' _ _ hget hQ' =>
+          obtain ⟨ws, hws⟩ := hsv.entry_cons hnone
+          have hk' : k < υs'.length := (List.getElem?_eq_some_iff.mp hget).1
+          have hk : k < ws.length := (hlen ws hws) ▸ hk'
+          have e : υs'[k] = υ' := (List.getElem?_eq_some_iff.mp hget).2
+          rw [← e] at hQ'
+          exact (ih ws hws k hk hk' (hsv.child (.variants hws (List.getElem_mem hk))) hQ'
+            hn).lift (fun a ha => Ty.mem_lifetimes_variants.mpr
+              ⟨ws, Variants.lookup_mem hws, ws[k], List.getElem_mem hk, ha⟩) fun h =>
+                .cons (List.getElem?_eq_getElem hk') h
   | @mutBorrow Γ Α v₀ v₁ α β τ_p τ'_p τ_c τ'_c hs ho hge _ _ _ _ ihc =>
-      intro Q n p c hQ hn
+      intro hsv Q n p c hQ hn
       subst hs ho
       cases hQ with
       | nil =>
@@ -277,9 +452,9 @@ theorem SubtypeTF.mbTarget_src {D : DeclCtx} {Δ : TyVarCtx} {b : Lifetime} {Γ 
           have hsub : τ_c.lifetimes ⊆ (Ty.mutBorrow (↑α) τ_p τ_c).lifetimes := fun a ha => by
             simp only [Ty.lifetimes, Finset.mem_union]
             exact .inr ha
-          exact (ihc hQ' hn).lift hsub fun h => .mutBorrow h
+          exact (ihc (hsv.child .mutBorrowC) hQ' hn).lift hsub fun h => .mutBorrow h
   | @mutBorrowDeadRight Γ Α v₀ v₁ α τ_p τ_c ho hd _ _ _ =>
-      intro Q n p c hQ hn
+      intro _ Q n p c hQ hn
       subst ho
       cases hQ with
       | nil =>
@@ -416,16 +591,18 @@ def Env.ArlTieOpen (Γ' : BC.LftCtx) (σ : BC.Ty) (P : BC.PathElems) : Prop :=
     `BC.SubtypeTF.mbTarget_src` gives `b ≤ α` for the empty region (`BC.LftLe.not_le_none`: `b`
     is live) or a lifetime `a` of `A_f` (hidden by `Env.hidden_le_hidden_ck`, through
     `BC.LftLe.of_kill_arlCases` in the killed context), or `b` dead in `Γ'`
-    (`Env.hidden_notDead_recheck`). -/
+    (`Env.hidden_notDead_recheck`). Round m638B: `A_f`'s sets of variants are inhabited
+    (`BC.Ty.VariantsInhabited_m638B`, the premise of `BC.SubtypeTF.mbTarget_src`). -/
 theorem Env.arlTie_open {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hhw : Env.HiddenWf Γ Ω) {β : Option Lifetime} (hβ : ∀ b₀, β = some b₀ → b₀ ∉ Ω.hidden)
     {Γ' : BC.LftCtx} (hΓ' : Γ' = Env.hctx Γ Ω ∨ Γ' = (Env.hctx Γ Ω).killOpt β)
     {A_f σ : BC.Ty} {Α : BC.LftSet} (hA : BC.SubtypeTF D Δ.toBC Γ' Α A_f σ)
+    (hAv : BC.Ty.VariantsInhabited_m638B D A_f)
     (hAf : ∀ a ∈ A_f.lifetimes, a ∉ Ω.hidden) {P : BC.PathElems} {b : Lifetime} {p c : BC.Ty}
     (hst : BC.Ty.StructAt σ P (.mutBorrow (some (BC.LftVar.free b)) p c)) (hb : b ∈ Ω.hidden) :
     Env.ArlTieOpen Γ' σ P := by
   have hl : b ∈ (Env.hctx Γ Ω).live := (Env.hctx_live_mem_iff Γ Ω b).mpr (.inr hb)
-  rcases BC.SubtypeTF.mbTarget_src hA hst rfl with ⟨α, hα, hle⟩ | hd | hdr
+  rcases BC.SubtypeTF.mbTarget_src hA hAv hst rfl with ⟨α, hα, hle⟩ | hd | hdr
   · exfalso
     have hle' : BC.LftLe (Env.hctx Γ Ω) (some b) α := by
       rcases hΓ' with rfl | rfl
@@ -447,7 +624,8 @@ theorem Env.arlTie_open {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
     `kill(Γ^Ω, β)`) at the index `Α`: `τ_f` has a non-structural node at a prefix of `P₀`, a
     mutable borrow crossed down to the hidden region is related only by
     Subtype-MutableBorrow-Dead-Right, or `τ_f`'s image `&b' mut (A_f | C_f)` at `P₀` has the tie
-    `A_f ≤ σ` with one of `Env.ArlTieOpen`. -/
+    `A_f ≤ σ` with one of `Env.ArlTieOpen`, or (round m638B) `A_f` has a set of variants that is
+    not inhabited (`BC.Ty.VariantsInhabited_m638B`). -/
 def Env.ArlPromiseOpen (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (β : Option Lifetime) (Α : BC.LftSet) (σv τ_f : BC.Ty) (P₀ : BC.PathElems) (σ : BC.Ty)
     (P : BC.PathElems) : Prop :=
@@ -457,7 +635,7 @@ def Env.ArlPromiseOpen (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : E
       BC.SubtypeTF.DeadRightAlong D Δ.toBC Γ' Α σv τ_f (P₀ ++ .deref :: P) ∨
       ∃ (b' : Option BC.LftVar) (A_f C_f : BC.Ty),
         BC.Ty.StructAt τ_f P₀ (.mutBorrow b' A_f C_f) ∧ BC.SubtypeTF D Δ.toBC Γ' ∅ A_f σ ∧
-        Env.ArlTieOpen Γ' σ P)
+        (Env.ArlTieOpen Γ' σ P ∨ ¬ BC.Ty.VariantsInhabited_m638B D A_f))
 
 /-- **The hidden-region row from the re-check** (round m14): `BC.SubtypeTF.crossTie_cases`, then
     `Env.arlTie_open` on the tie. -/
@@ -475,7 +653,11 @@ theorem Env.arlPromise_open {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
   rcases BC.SubtypeTF.crossTie_cases hwf hsub hc P with h | h | ⟨b', A_f, C_f, hτ, hA⟩
   · exact .inl h
   · exact .inr (.inl h)
-  · refine .inr (.inr ⟨b', A_f, C_f, hτ, hA, Env.arlTie_open hhw hβ hΓ' hA (fun a ha => ?_) hst hb⟩)
+  · by_cases hAv : BC.Ty.VariantsInhabited_m638B D A_f
+    swap
+    · exact .inr (.inr ⟨b', A_f, C_f, hτ, hA, .inr hAv⟩)
+    refine .inr (.inr ⟨b', A_f, C_f, hτ, hA,
+      .inl (Env.arlTie_open hhw hβ hΓ' hA hAv (fun a ha => ?_) hst hb)⟩)
     apply hτf a
     apply hτ.lifetimes_subset
     simp only [BC.Ty.lifetimes]

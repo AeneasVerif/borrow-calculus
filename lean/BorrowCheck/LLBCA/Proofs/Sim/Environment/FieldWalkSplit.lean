@@ -55,6 +55,12 @@ theorem Ty.subst_comp_fws (τ : Ty) :
     (motive_1 := fun τ => ∀ (ρ σ : Subst), (τ.subst ρ).subst σ = τ.subst (ρ.comp_fws σ))
     (motive_2 := fun τs => ∀ (ρ σ : Subst),
       (τs.map (Ty.subst ρ)).map (Ty.subst σ) = τs.map (Ty.subst (ρ.comp_fws σ)))
+    (motive_3 := fun V => ∀ (ρ σ : Subst),
+      (V.map (Option.map (List.map (Ty.subst ρ)))).map (Option.map (List.map (Ty.subst σ))) =
+        V.map (Option.map (List.map (Ty.subst (ρ.comp_fws σ)))))
+    (motive_4 := fun o => ∀ (ρ σ : Subst),
+      (o.map (List.map (Ty.subst ρ))).map (List.map (Ty.subst σ)) =
+        o.map (List.map (Ty.subst (ρ.comp_fws σ))))
     (t := τ)
   case lit | symbolic => intros; simp only [Ty.subst]
   case var => intro a ρ σ; simp only [Ty.subst, Subst.comp_fws]
@@ -89,10 +95,21 @@ theorem Ty.subst_comp_fws (τ : Ty) :
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ ρ σ
     simp only [Ty.subst, ih₀ ρ σ, ih₁ ρ σ]
+  case variants =>
+    intro T τs V ih ihV ρ σ
+    simp only [Ty.subst_variants, ih ρ σ, ihV ρ σ]
   case nil => intros; rfl
   case cons =>
     intro τ τs ih ihs ρ σ
     simp only [List.map_cons, ih ρ σ, ihs ρ σ]
+  case nil => intros; rfl
+  case cons =>
+    intro o V iho ihV ρ σ
+    simp only [List.map_cons, iho ρ σ, ihV ρ σ]
+  case none => intros; rfl
+  case some =>
+    intro val ih ρ σ
+    simp only [Option.map_some, ih ρ σ]
 
 private theorem Tys.mem_foldl_typeVars_fws {a : String} {τs : List Ty} {τ : Ty}
     (hτ : τ ∈ τs) (ha : a ∈ τ.allTypeVars) {acc : Finset String} :
@@ -130,6 +147,14 @@ theorem Ty.subst_congr_fws (τ : Ty) :
       (∀ τ ∈ τs, ∀ α ∈ τ.fullLifetimes, σ.lftVars α = σ'.lftVars α) →
       (∀ τ ∈ τs, ∀ a ∈ τ.allTypeVars, σ.tyVars a = σ'.tyVars a) →
       τs.map (Ty.subst σ) = τs.map (Ty.subst σ'))
+    (motive_3 := fun V => ∀ (σ σ' : Subst),
+      (∀ υs, some υs ∈ V → ∀ υ ∈ υs, ∀ α ∈ υ.fullLifetimes, σ.lftVars α = σ'.lftVars α) →
+      (∀ υs, some υs ∈ V → ∀ υ ∈ υs, ∀ a ∈ υ.allTypeVars, σ.tyVars a = σ'.tyVars a) →
+      V.map (Option.map (List.map (Ty.subst σ))) = V.map (Option.map (List.map (Ty.subst σ'))))
+    (motive_4 := fun o => ∀ (σ σ' : Subst),
+      (∀ υs, o = some υs → ∀ υ ∈ υs, ∀ α ∈ υ.fullLifetimes, σ.lftVars α = σ'.lftVars α) →
+      (∀ υs, o = some υs → ∀ υ ∈ υs, ∀ a ∈ υ.allTypeVars, σ.tyVars a = σ'.tyVars a) →
+      o.map (List.map (Ty.subst σ)) = o.map (List.map (Ty.subst σ')))
     (t := τ)
   case lit | symbolic => intros; simp only [Ty.subst]
   case var =>
@@ -223,6 +248,17 @@ theorem Ty.subst_congr_fws (τ : Ty) :
     simp only [Ty.fullLifetimes, Ty.allTypeVars, Finset.mem_union] at hl ht
     simp only [Ty.subst, ih₀ σ σ' (fun γ h => hl γ (Or.inl h)) (fun a h => ht a (Or.inl h)),
       ih₁ σ σ' (fun γ h => hl γ (Or.inr h)) (fun a h => ht a (Or.inr h))]
+  case variants =>
+    intro T τs V ih ihV σ σ' hl ht
+    simp only [Ty.subst_variants,
+      ih σ σ' (fun τ hτ γ h => hl γ (Ty.mem_fullLifetimes_variants.mpr
+          (Or.inl (Tys.mem_foldl_fullLifetimes hτ h))))
+        (fun τ hτ a h => ht a (Ty.mem_allTypeVars_variants.mpr
+          (Or.inl (Tys.mem_foldl_typeVars_fws hτ h)))),
+      ihV σ σ' (fun υs hυs υ hυ γ h => hl γ (Ty.mem_fullLifetimes_variants.mpr
+          (Or.inr ⟨υs, hυs, υ, hυ, h⟩)))
+        (fun υs hυs υ hυ a h => ht a (Ty.mem_allTypeVars_variants.mpr
+          (Or.inr ⟨υs, hυs, υ, hυ, h⟩)))]
   case nil => intros; rfl
   case cons =>
     intro τ τs ih ihs σ σ' hl ht
@@ -230,6 +266,19 @@ theorem Ty.subst_congr_fws (τ : Ty) :
       ih σ σ' (hl τ List.mem_cons_self) (ht τ List.mem_cons_self),
       ihs σ σ' (fun v hv => hl v (List.mem_cons_of_mem _ hv))
         (fun v hv => ht v (List.mem_cons_of_mem _ hv))]
+  case nil => intros; rfl
+  case cons =>
+    intro o V iho ihV σ σ' hl ht
+    simp only [List.map_cons,
+      iho σ σ' (fun υs hυs => hl υs (hυs ▸ List.mem_cons_self))
+        (fun υs hυs => ht υs (hυs ▸ List.mem_cons_self)),
+      ihV σ σ' (fun υs hυs => hl υs (List.mem_cons_of_mem _ hυs))
+        (fun υs hυs => ht υs (List.mem_cons_of_mem _ hυs))]
+  case none => intros; rfl
+  case some =>
+    intro val ih σ σ' hl ht
+    simp only [Option.map_some,
+      ih σ σ' (hl val rfl) (ht val rfl)]
 
 end BorrowCheck.BC
 
@@ -403,7 +452,8 @@ private theorem instTransfer_step_fws (hD : D.WellFormed) (M : Nat)
       subst he
       obtain ⟨_, _, _, -, -, hh⟩ := hw.peel
       simp only [BC.Ty.subst] at hh
-      cases hh
+      cases hh with
+      | vField _ _ hty _ => cases hty
   | var hi he hn hle =>
       intro hp hargs
       subst he hn
@@ -441,7 +491,8 @@ private theorem instTransfer_step_fws (hD : D.WellFormed) (M : Nat)
       subst he
       obtain ⟨_, _, _, -, -, hh⟩ := hw.peel
       simp only [BC.Ty.subst] at hh
-      cases hh
+      cases hh with
+      | vField _ _ hty _ => cases hty
   | mutLoan he _ _ ih =>
       intro hp hargs w S A hS hw hok
       subst he
@@ -500,8 +551,8 @@ private theorem instTransfer_step_fws (hD : D.WellFormed) (M : Nat)
       have hok' := hok.drop hc.read
       refine Value.BotOrSiteAt.chain hc ?_
       simp only [BC.Ty.subst, LftVar.map_subst_ofOpt_fws] at hh ⊢
-      obtain ⟨n, cb, hd', τs₀, vs, ηs, ζ, φ, U', αsT, k, c, τ, P, rfl, hαs, rfl, hU', hvk, hτk,
-        hP⟩ := hh.inv_adt
+      obtain ⟨n, γs, U', αsT, k, c, τ, P, hαs, rfl, hU', hτk, hP, hck, hF⟩ :=
+        hh.inv_adt
       cases hU.unique hU'
       have hαe := BC.LftVar.map_ofOpt_inj.mp hαs
       subst hαe
@@ -510,9 +561,9 @@ private theorem instTransfer_step_fws (hD : D.WellFormed) (M : Nat)
       have hcon := hD.consistent hU
       have hP' := hout P.length (by omega) (p := .covariant) (V := U_d) (F := H)
         (σ := U_d.substParamsExists n (αs.map (·.bind σ.lftVars)) (τs.map (BC.Ty.subst σ))
-          (if cb then [] else ηs.map some))
+          γs)
         (σ' := U_d.substParamsExists n (αs.map (·.bind σ'.lftVars)) (τs.map (BC.Ty.subst σ'))
-          (if cb then [] else ηs.map some))
+          γs)
         (by decide) (wfVariance_field_fws hD hU hn hH) (fun i hi hvar => by
           have hiτ : i < τs.length := hlenτ ▸ hi
           rw [substParamsExists_tyVars_fws hcon _ _ _ _ hi,
@@ -524,8 +575,8 @@ private theorem instTransfer_step_fws (hD : D.WellFormed) (M : Nat)
           exact (ih i hiτ (Variance.compose_ne_contra_fws hp (hvv ▸ hvar)) hargs).mono
             (by omega))
       refine (hP' c P A le_rfl hP
-        (hok'.drop (read_child_fws (by simpa [Value.childAt] using hvk)))).descend
-        (by simpa [Value.childAt] using hvk) fun _ _ hs => .adt hU hvk ?_ hs
+        (hok'.drop (read_child_fws hck))).descend
+        hck fun _ _ hs => hF _ _ _ _ (.adt hU ?_) hs
       simp only [BC.TypeDecl.fieldTypesExists, List.getElem?_map, hH, Option.map_some]
   | cons he _ ih =>
       intro hp hargs w S A hS hw hok
@@ -534,20 +585,21 @@ private theorem instTransfer_step_fws (hD : D.WellFormed) (M : Nat)
       have hok' := hok.drop hc.read
       refine Value.BotOrSiteAt.chain hc ?_
       simp only [BC.Ty.subst] at hh ⊢
-      obtain ⟨cb, hd, τs₀, vs, ηs, ζ, φ, k, c, υ, P, rfl, rfl, hvk, hυk, hP⟩ := hh.inv_cons
+      obtain ⟨γs, k, c, υ, P, rfl, hυk, hP, hck, hF⟩ := hh.inv_cons
       rw [List.getElem?_map] at hυk
       obtain ⟨υ₀, hυ₀, rfl⟩ := Option.map_eq_some_iff.mp hυk
       obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυ₀
       simp only [List.length_append, List.length_cons] at hS
       exact (ih k hk hp hargs c P A (by omega) hP
-        (hok'.drop (read_child_fws (by simpa [Value.childAt] using hvk)))).descend
-        (by simpa [Value.childAt] using hvk) fun _ _ hs => .cons hvk (by simp [List.getElem?_map, List.getElem?_eq_getElem hk]) hs
+        (hok'.drop (read_child_fws hck))).descend
+        hck fun _ _ hs => hF _ _ _ _ (.cons (by simp [List.getElem?_map, List.getElem?_eq_getElem hk])) hs
   | fnPtr he _ _ _ _ _ _ _ =>
       intro _ _ w S A _ hw _
       subst he
       obtain ⟨_, _, _, -, -, hh⟩ := hw.peel
       simp only [BC.Ty.subst] at hh
-      cases hh
+      cases hh with
+      | vField _ _ hty _ => cases hty
   | bot he =>
       intro _ _ w S A _ _ _
       subst he
@@ -582,125 +634,272 @@ private theorem fieldTypesExists_subst_nil_fws (hD : D.WellFormed) {T : String}
     instance is still a borrow type). -/
 theorem Value.botTransfer_subst_fws (hD : D.WellFormed)
     {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {C P : BC.Ty}
-    (h : BC.SubtypeTF D Δ Γ Α C P) (θ : BC.Subst) :
+    (h : BC.SubtypeTF D Δ Γ Α C P) (hwf : C.WellFormed D Δ) (θ : BC.Subst) :
     Value.BotTransfer D (C.subst θ) (P.subst θ) := by
+  revert hwf
   induction h using BC.SubtypeTF.rec
-    (motive_2 := fun _ v τ τ' _ => v ≠ .contravariant →
+    (motive_2 := fun _ v τ τ' _ => v ≠ .contravariant → τ.WellFormed D Δ →
       Value.BotTransfer D (τ.subst θ) (τ'.subst θ)) with
   | refl he =>
-      intro w S A hw _
+      intro hwf w S A hw _
       subst he
       exact .of_walk hw
   | literalValue hs _ | symbolicElim hs _ | symbolicSubtype hs _ _ _ | symbolicLeft hs _ _
   | shrBorrow hs _ _ _ | fnPtr hs _ _ =>
-      intro w S A hw _
+      intro hwf w S A hw _
       subst hs
       obtain ⟨_, _, _, -, -, hh⟩ := hw.peel
       simp only [BC.Ty.subst] at hh
-      cases hh
+      cases hh with
+      | vField _ _ hty _ => cases hty
+  | @variants Γ Α v₀ v₁ T τs τs' V V' hs ho _ hsome hlen _ ih =>
+      intro hwf w S A hw hok
+      subst hs ho
+      obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
+      have hok' := hok.drop hc.read
+      refine Value.BotOrSiteAt.chain hc ?_
+      rw [BC.Ty.subst_variants] at hh ⊢
+      obtain ⟨n, γs, υs₁, k, c, υ, P, rfl, hn₁, hυk, hP, hck, hF⟩ :=
+        hh.inv_variants
+      obtain ⟨υs, hn, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hn₁
+      obtain ⟨υs', hn'⟩ := Option.ne_none_iff_exists'.mp (hsome n (by simp [hn]))
+      have hlenυ := hlen n υs υs' ⟨hn, hn'⟩
+      rw [List.getElem?_map] at hυk
+      obtain ⟨υ₀, hυ₀, rfl⟩ := Option.map_eq_some_iff.mp hυk
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυ₀
+      have hk' : k < υs'.length := hlenυ ▸ hk
+      exact (ih n υs υs' ⟨hn, hn'⟩ k hk hk' ((BC.Ty.WellFormed.variants_inv hwf).2 n υs hn k hk)
+        c P A hP (hok'.drop (read_child_fws hck))).descend
+        hck fun _ _ hs =>
+          hF _ _ _ _ (.variants (BC.Variants.lookup_map_optMap_eq_some.mpr ⟨υs', hn', rfl⟩)
+            (by simp [List.getElem?_map, List.getElem?_eq_getElem hk'])) hs
+  | @variantsAdt Γ Α v₀ v₁ T T_d αs' τs τs' V hs ho hsub hd hex hlen _ ih =>
+      intro hwf w S A hw hok
+      subst hs ho
+      have hwt := BC.Subtype.wf_fwd hsub hD hwf
+      obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
+      have hok' := hok.drop hc.read
+      refine Value.BotOrSiteAt.chain hc ?_
+      rw [BC.Ty.subst_variants] at hh
+      simp only [BC.Ty.subst, LftVar.map_subst_ofOpt_fws]
+      obtain ⟨n, γs, υs₁, k, c, υ, P, rfl, hn₁, hυk, hP, hck, hF⟩ :=
+        hh.inv_variants
+      obtain ⟨υs, hn, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hn₁
+      rw [List.getElem?_map] at hυk
+      obtain ⟨υ₀, hυ₀, rfl⟩ := Option.map_eq_some_iff.mp hυk
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυ₀
+      have hk' : k < (T_d.fieldTypes n αs' τs').length := hlen n υs hn ▸ hk
+      obtain ⟨⟨T_dw, hdw, -, hlenw⟩, -, -⟩ := BC.Ty.WellFormed.adt_iff.mp hwt
+      cases hd.unique hdw
+      exact (ih n υs hn k hk hk' ((BC.Ty.WellFormed.variants_inv hwf).2 n υs hn k hk) c P A hP
+        (hok'.drop (read_child_fws hck))).descend
+        hck fun _ _ hs =>
+          hF _ _ _ _
+            (.adt hd (fieldTypesExists_subst_nil_fws hD hd (hex n υs hn) αs' hlenw.symm θ _ hk'))
+            hs
+  | @variantsStruct Γ Α v₀ v₁ T T_d τs τs' υs' V hs ho _ hd hone _ hlen _ ih =>
+      intro hwf w S A hw hok
+      subst hs ho
+      obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
+      have hok' := hok.drop hc.read
+      refine Value.BotOrSiteAt.chain hc ?_
+      rw [BC.Ty.subst_variants] at hh
+      simp only [BC.Ty.subst]
+      obtain ⟨n, γs, υs₁, k, c, υ, P, rfl, hn₁, hυk, hP, hck, hF⟩ :=
+        hh.inv_variants
+      obtain ⟨υs, hn, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hn₁
+      have hn0 : n = 0 := by
+        have := variants_lt_ctors_m637 hwf hd hn
+        omega
+      subst hn0
+      rw [List.getElem?_map] at hυk
+      obtain ⟨υ₀, hυ₀, rfl⟩ := Option.map_eq_some_iff.mp hυk
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυ₀
+      have hk' : k < υs'.length := hlen υs hn ▸ hk
+      exact (ih υs hn k hk hk' ((BC.Ty.WellFormed.variants_inv hwf).2 0 υs hn k hk) c P A hP
+        (hok'.drop (read_child_fws hck))).descend
+        hck fun _ _ hs =>
+          hF _ _ _ _ (.cons (by simp [List.getElem?_map, List.getElem?_eq_getElem hk'])) hs
+  | @variantsCons Γ Α v₀ v₁ T n₀ τs τs' υs' V hs ho _ hnone hlen _ ih =>
+      intro hwf w S A hw hok
+      subst hs ho
+      obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
+      have hok' := hok.drop hc.read
+      refine Value.BotOrSiteAt.chain hc ?_
+      rw [BC.Ty.subst_variants] at hh
+      simp only [BC.Ty.subst]
+      obtain ⟨n, γs, υs₁, k, c, υ, P, rfl, hn₁, hυk, hP, hck, hF⟩ :=
+        hh.inv_variants
+      obtain ⟨υs, hn, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hn₁
+      have hn0 : n = n₀ := by
+        by_contra hne
+        rw [hnone n hne] at hn
+        cases hn
+      subst hn0
+      rw [List.getElem?_map] at hυk
+      obtain ⟨υ₀, hυ₀, rfl⟩ := Option.map_eq_some_iff.mp hυk
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυ₀
+      have hk' : k < υs'.length := hlen υs hn ▸ hk
+      exact (ih υs hn k hk hk' ((BC.Ty.WellFormed.variants_inv hwf).2 n υs hn k hk) c P A hP
+        (hok'.drop (read_child_fws hck))).descend
+        hck fun _ _ hs =>
+          hF _ _ _ _ (.cons (by simp [List.getElem?_map, List.getElem?_eq_getElem hk'])) hs
+  | @consVariants Γ Α v₀ v₁ T n τs τs' υs υs' V' hs ho _ hn' hlenυ _ ih =>
+      intro hwf w S A hw hok
+      subst hs ho
+      obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
+      have hok' := hok.drop hc.read
+      refine Value.BotOrSiteAt.chain hc ?_
+      simp only [BC.Ty.subst] at hh
+      rw [BC.Ty.subst_variants]
+      obtain ⟨γs, k, c, υ, P, rfl, hυk, hP, hck, hF⟩ := hh.inv_cons
+      rw [List.getElem?_map] at hυk
+      obtain ⟨υ₀, hυ₀, rfl⟩ := Option.map_eq_some_iff.mp hυk
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυ₀
+      have hk' : k < υs'.length := hlenυ ▸ hk
+      exact (ih k hk ((BC.Ty.WellFormed.cons_iff.mp hwf).2.2 _ (List.getElem_mem hk)) c P A hP
+        (hok'.drop (read_child_fws hck))).descend
+        hck fun _ _ hs =>
+          hF _ _ _ _ (.variants (BC.Variants.lookup_map_optMap_eq_some.mpr ⟨υs', hn', rfl⟩)
+            (by simp [List.getElem?_map, List.getElem?_eq_getElem hk'])) hs
+  | @adtVariants Γ Α v₀ v₁ T T_d αs τs τs' υs' V' hs ho _ hd hone hex hn' hlen _ ih =>
+      intro hwf w S A hw hok
+      subst hs ho
+      obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
+      have hok' := hok.drop hc.read
+      refine Value.BotOrSiteAt.chain hc ?_
+      simp only [BC.Ty.subst, LftVar.map_subst_ofOpt_fws] at hh
+      rw [BC.Ty.subst_variants]
+      obtain ⟨n, γs, T_d', αsT, k, c, τ, P, hαs, rfl, hd'', hτk, hP, hck, hF⟩ :=
+        hh.inv_adt
+      cases hd.unique hd''
+      have hαe := BC.LftVar.map_ofOpt_inj.mp hαs
+      subst hαe
+      have hn : n = 0 := by have := (fieldTypesExists_getElem?_fws hτk).1; omega
+      subst hn
+      have hk : k < (T_d.fieldTypes 0 αs τs).length := by
+        have := (List.getElem?_eq_some_iff.mp hτk).1
+        simpa [BC.TypeDecl.length_fieldTypesExists, BC.TypeDecl.fieldTypes] using this
+      obtain ⟨⟨T_dw, hdw, -, hlenw⟩, -, -⟩ := BC.Ty.WellFormed.adt_iff.mp hwf
+      cases hd.unique hdw
+      rw [fieldTypesExists_subst_nil_fws hD hd hex αs hlenw.symm θ _ hk] at hτk
+      cases hτk
+      have hk' : k < υs'.length := hlen ▸ hk
+      exact (ih k hk (BC.TypeDecl.fieldTypes_wellFormed (n := 0) hD hd hwf k hk) c P A hP
+        (hok'.drop (read_child_fws hck))).descend
+        hck fun _ _ hs =>
+          hF _ _ _ _ (.variants (BC.Variants.lookup_map_optMap_eq_some.mpr ⟨υs', hn', rfl⟩)
+            (by simp [List.getElem?_map, List.getElem?_eq_getElem hk'])) hs
   | @ifThenElse Γ Α v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ s hs ho _ _ ih₀ ih₁ =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
       refine Value.BotOrSiteAt.chain hc ?_
       simp only [BC.Ty.subst] at hh ⊢
+      obtain ⟨-, hwf₀, hwf₁⟩ := BC.Ty.WellFormed.ifThenElse_iff.mp hwf
       rcases hh.inv_ite with ⟨A₀, A₁, h₀, h₁⟩ | ⟨b, c, τi, τ', P, rfl, rfl, hP⟩
-      · exact .tyIte (S₁ := []) .nil (.base rfl rfl) (ih₀ v' S' A₀ h₀ hok')
-          (ih₁ v' S' A₁ h₁ hok')
+      · exact .tyIte (S₁ := []) .nil (.base rfl rfl) (ih₀ hwf₀ v' S' A₀ h₀ hok')
+          (ih₁ hwf₁ v' S' A₁ h₁ hok')
       · have hokc := hok'.drop (read_child_fws (c := c) (e := .ifThenElse) rfl)
         have key : Value.BotOrSiteAt D c (if b then τ'₀.subst θ else τ'₁.subst θ) P := by
           cases b with
-          | true => exact ih₀ c P A hP hokc
-          | false => exact ih₁ c P A hP hokc
+          | true => exact ih₀ hwf₀ c P A hP hokc
+          | false => exact ih₁ hwf₁ c P A hP hokc
         exact key.descend rfl fun _ _ hs => .ite hs
   | mutBorrow hs ho _ _ _ _ _ ihc =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
       refine Value.BotOrSiteAt.chain hc ?_
       simp only [BC.Ty.subst] at hh ⊢
       obtain ⟨_, _, _, _, _, c, P, rfl, rfl, hP⟩ := hh.inv_mutBorrow
-      exact (ihc c P A hP (hok'.drop (read_child_fws rfl))).descend rfl
+      exact (ihc (BC.Ty.WellFormed.mutBorrow_iff.mp hwf).2.2.1 c P A hP (hok'.drop (read_child_fws rfl))).descend rfl
         fun _ _ hs => .mutBorrow hs
   | mutLoan hs ho _ _ ih =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       simp only [BC.Ty.subst] at hh ⊢
-      exact Value.BotOrSiteAt.chain hc ((ih v' S' A hh.inv_mutLoan (hok.drop hc.read)).mutLoan _)
+      exact Value.BotOrSiteAt.chain hc ((ih (BC.Ty.WellFormed.mutLoan_iff.mp hwf).1 v' S' A hh.inv_mutLoan (hok.drop hc.read)).mutLoan _)
   | shrLoan hs ho _ _ ih =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       simp only [BC.Ty.subst] at hh ⊢
-      exact Value.BotOrSiteAt.chain hc ((ih v' S' A hh.inv_shrLoan (hok.drop hc.read)).shrLoan _)
+      exact Value.BotOrSiteAt.chain hc ((ih (BC.Ty.WellFormed.shrLoan_iff.mp hwf).1 v' S' A hh.inv_shrLoan (hok.drop hc.read)).shrLoan _)
   | resLoan hs ho _ _ _ _ _ _ _ _ ihf =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
       refine Value.BotOrSiteAt.chain hc ?_
       simp only [BC.Ty.subst] at hh ⊢
       rcases hh.inv_resLoan with ⟨hnh, hP⟩ | hl
-      · exact (ihf v' S' A hP hok').tyResLoan hnh
+      · exact (ihf (BC.Ty.WellFormed.resLoan_iff.mp hwf).2.2.2.2.1 v' S' A hP hok').tyResLoan hnh
       · exact absurd hl (hok'.notLive (S₀ := []) rfl (.base rfl rfl))
   | resBorrow hs ho _ _ _ _ _ ihp _ =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
       refine Value.BotOrSiteAt.chain hc ?_
       simp only [BC.Ty.subst] at hh ⊢
       obtain ⟨_, _, _, _, _, c, P, rfl, rfl, hP⟩ := hh.inv_resBorrow
-      exact (ihp c P A hP (hok'.drop (read_child_fws rfl))).descend rfl
+      exact (ihp (BC.Ty.WellFormed.resBorrow_iff.mp hwf).2.1 c P A hP (hok'.drop (read_child_fws rfl))).descend rfl
         fun _ _ hs => .resBorrow rfl hs
-  | resLoanLeft hs _ _ _ _ _ _ _ ih =>
-      intro w S A hw hok
+  | @resLoanLeft Γ Α v₀ v₁ α β τ_p τ_c τ_f e hs _ _ _ _ _ _ _ ih =>
+      intro hwf w S A hw hok
       subst hs
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
+      have hwm : (BC.Ty.mutLoan (↑β) τ_f).WellFormed D Δ :=
+        BC.Ty.WellFormed.mutLoan_iff.mpr ⟨(BC.Ty.WellFormed.resLoan_iff.mp hwf).2.2.2.2.1,
+          by simp⟩
       simp only [BC.Ty.subst] at hh
       rcases hh.inv_resLoan with ⟨-, hP⟩ | hl
-      · exact ih w _ A (by simp only [BC.Ty.subst]; exact hc.wrap (.tyMutLoan rfl hP)) hok
+      · exact ih hwm w _ A (by simp only [BC.Ty.subst]; exact hc.wrap (.tyMutLoan rfl hP)) hok
       · exact absurd hl (hok.notLive (S' := S') rfl hc.read)
-  | resBorrowLeft hs _ _ ih =>
-      intro w S A hw hok
+  | @resBorrowLeft Γ Α v₀ v₁ α β τ_p τ_f hs _ _ ih =>
+      intro hwf w S A hw hok
       subst hs
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
+      obtain ⟨hcp, hwp, hwf', -, hβ⟩ := BC.Ty.WellFormed.resBorrow_iff.mp hwf
+      have hwm : (BC.Ty.mutBorrow (↑β) τ_f τ_p).WellFormed D Δ :=
+        BC.Ty.WellFormed.mutBorrow_iff.mpr ⟨hcp.symm, hwf', hwp, hβ⟩
       simp only [BC.Ty.subst] at hh
       obtain ⟨_, _, _, _, _, c, P, rfl, rfl, hP⟩ := hh.inv_resBorrow
-      exact ih w _ A (by simp only [BC.Ty.subst]; exact hc.wrap (.mutBorrow hP)) hok
+      exact ih hwm w _ A (by simp only [BC.Ty.subst]; exact hc.wrap (.mutBorrow hP)) hok
   | resLoanRight ho _ _ _ _ _ _ ih =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst ho
-      have h' := ih w S A hw hok
+      have h' := ih hwf w S A hw hok
       simp only [BC.Ty.subst] at h' ⊢
       exact h'.resLoan hok
   | resBorrowRight ho _ _ ih =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst ho
-      have h' := ih w S A hw hok
+      have h' := ih hwf w S A hw hok
       simp only [BC.Ty.subst] at h' ⊢
       exact h'.resBorrow
   | shrLoanSubsumed hs ho _ _ _ ih =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       simp only [BC.Ty.subst] at hh
-      exact ih w _ A (hc.wrap hh.inv_shrLoan) hok
+      exact ih (BC.Ty.WellFormed.shrLoan_iff.mp hwf).1 w _ A (hc.wrap hh.inv_shrLoan) hok
   | box hs ho _ ih =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
       refine Value.BotOrSiteAt.chain hc ?_
       simp only [BC.Ty.subst] at hh ⊢
       obtain ⟨c, P, rfl, rfl, hP⟩ := hh.inv_box
-      exact (ih c P A hP (hok'.drop (read_child_fws rfl))).descend rfl
-        fun _ _ hs => .box hs
+      exact (ih (BC.Ty.WellFormed.box_iff.mp hwf) c P A hP (hok'.drop (read_child_fws rfl))).descend
+        rfl fun _ _ hs => .box hs
   | tuple hs ho hlen _ ih =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
@@ -711,63 +910,63 @@ theorem Value.botTransfer_subst_fws (hD : D.WellFormed)
       obtain ⟨τ₀, hτ₀, rfl⟩ := Option.map_eq_some_iff.mp hτi
       obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hτ₀
       have hi' : i < _ := hlen ▸ hi
-      exact (ih i hi c P A hP
+      exact (ih i hi (BC.Ty.WellFormed.tuple_iff.mp hwf _ (List.getElem_mem hi)) c P A hP
         (hok'.drop (read_child_fws (by simpa [Value.childAt] using hwi)))).descend
         (by simpa [Value.childAt] using hwi) fun _ _ hs => .tuple hwi (by simp [List.getElem?_map, List.getElem?_eq_getElem hi']) hs
   | bot _ ho _ _ _ =>
-      intro w S A _ _
+      intro hwf w S A _ _
       subst ho
       simp only [BC.Ty.subst]
       exact .of_bot _
   | mutBorrowDeadRight ho _ _ _ _ =>
-      intro w S A _ _
+      intro hwf w S A _ _
       subst ho
       simp only [BC.Ty.subst]
       exact .of_site (.inl ⟨_, _, _, rfl⟩)
   | shrBorrowDeadRight ho _ _ _ =>
-      intro w S A _ _
+      intro hwf w S A _ _
       subst ho
       simp only [BC.Ty.subst]
       exact .of_site (.inr (.inl ⟨_, _, rfl⟩))
   | mutLoanDeadLeft hs ho _ _ ih =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       simp only [BC.Ty.subst] at hh
-      exact ih w _ A (hc.wrap hh.inv_mutLoan) hok
+      exact ih (BC.Ty.WellFormed.mutLoan_iff.mp hwf).1 w _ A (hc.wrap hh.inv_mutLoan) hok
   | shrLoanDeadLeft hs ho _ _ ih =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       simp only [BC.Ty.subst] at hh
-      exact ih w _ A (hc.wrap hh.inv_shrLoan) hok
+      exact ih (BC.Ty.WellFormed.shrLoan_iff.mp hwf).1 w _ A (hc.wrap hh.inv_shrLoan) hok
   | mutLoanRightForget hs ho _ _ ih =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst hs ho
-      have h' := ih w S A hw hok
+      have h' := ih hwf w S A hw hok
       simp only [BC.Ty.subst]
       exact h'.mutLoan _
   | mutLoanRight hs ho _ ih =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst hs ho
-      have h' := ih w S A hw hok
+      have h' := ih hwf w S A hw hok
       simp only [BC.Ty.subst]
       exact h'.mutLoan _
   | shrLoanRight hs ho _ ih =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst hs ho
-      have h' := ih w S A hw hok
+      have h' := ih hwf w S A hw hok
       simp only [BC.Ty.subst]
       exact h'.shrLoan _
   | @adt Γ Α v₀ v₁ T T_d αs αs' τs τs' hs ho hd _ _ hlenτ _ _ _ _ ihτ =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
       refine Value.BotOrSiteAt.chain hc ?_
       simp only [BC.Ty.subst, LftVar.map_subst_ofOpt_fws] at hh ⊢
-      obtain ⟨n, cb, hd', τs₀, vs, ηs, ζ, φ, T_d', αsT, k, c, τ, P, rfl, hαs, rfl, hd'', hvk,
-        hτk, hP⟩ := hh.inv_adt
+      obtain ⟨n, γs, T_d', αsT, k, c, τ, P, hαs, rfl, hd'', hτk, hP, hck, hF⟩ :=
+        hh.inv_adt
       cases hd.unique hd''
       have hαe := BC.LftVar.map_ofOpt_inj.mp hαs
       subst hαe
@@ -775,9 +974,9 @@ theorem Value.botTransfer_subst_fws (hD : D.WellFormed)
       have hcon := hD.consistent hd
       have hP' := Value.instTransfer_fws hD P.length (p := .covariant) (V := T_d) (F := H)
         (σ := T_d.substParamsExists n (αs.map (·.bind θ.lftVars)) (τs.map (BC.Ty.subst θ))
-          (if cb then [] else ηs.map some))
+          γs)
         (σ' := T_d.substParamsExists n (αs'.map (·.bind θ.lftVars)) (τs'.map (BC.Ty.subst θ))
-          (if cb then [] else ηs.map some))
+          γs)
         (by decide) (wfVariance_field_fws hD hd hn hH) (fun i hi hvar => by
           rw [substParamsExists_tyVars_fws hcon _ _ _ _ hi,
             substParamsExists_tyVars_fws hcon _ _ _ _ hi, List.getElem?_map, List.getElem?_map]
@@ -787,54 +986,55 @@ theorem Value.botTransfer_subst_fws (hD : D.WellFormed)
               Option.map_some, Option.getD_some, Option.getD_some]
             have hvv : T_d.tyVarVariance i = T_d.typeVars[i].variance := by
               simp [BC.TypeDecl.tyVarVariance, List.getElem?_eq_getElem hi]
-            exact fun w S A _ hw hok => ihτ i hiτ (hvv ▸ hvar) w S A hw hok
+            exact fun w S A _ hw hok => ihτ i hiτ (hvv ▸ hvar)
+              ((BC.Ty.WellFormed.adt_iff.mp hwf).2.1 _ (List.getElem_mem hiτ)) w S A hw hok
           · have hiτ' : ¬ i < τs'.length := hlenτ ▸ hiτ
             rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
             exact fun w S A _ hw _ => .of_walk hw)
       refine (hP' c P A le_rfl hP
-        (hok'.drop (read_child_fws (by simpa [Value.childAt] using hvk)))).descend
-        (by simpa [Value.childAt] using hvk) fun _ _ hs => .adt hd hvk ?_ hs
+        (hok'.drop (read_child_fws hck))).descend
+        hck fun _ _ hs => hF _ _ _ _ (.adt hd ?_) hs
       simp only [BC.TypeDecl.fieldTypesExists, List.getElem?_map, hH, Option.map_some]
   | cons hs ho _ _ hlenυ _ _ ih =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
       refine Value.BotOrSiteAt.chain hc ?_
       simp only [BC.Ty.subst] at hh ⊢
-      obtain ⟨cb, hd, τs₀, vs, ηs, ζ, φ, k, c, υ, P, rfl, rfl, hvk, hυk, hP⟩ := hh.inv_cons
+      obtain ⟨γs, k, c, υ, P, rfl, hυk, hP, hck, hF⟩ := hh.inv_cons
       rw [List.getElem?_map] at hυk
       obtain ⟨υ₀, hυ₀, rfl⟩ := Option.map_eq_some_iff.mp hυk
       obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυ₀
       have hk' : k < _ := hlenυ ▸ hk
-      exact (ih k hk c P A hP
-        (hok'.drop (read_child_fws (by simpa [Value.childAt] using hvk)))).descend
-        (by simpa [Value.childAt] using hvk) fun _ _ hs => .cons hvk (by simp [List.getElem?_map, List.getElem?_eq_getElem hk']) hs
+      exact (ih k hk ((BC.Ty.WellFormed.cons_iff.mp hwf).2.2 _ (List.getElem_mem hk)) c P A hP
+        (hok'.drop (read_child_fws hck))).descend
+        hck fun _ _ hs => hF _ _ _ _ (.cons (by simp [List.getElem?_map, List.getElem?_eq_getElem hk'])) hs
   | @consAdt Γ Α v₀ v₁ T T_d n αs' τs τs' υs τf hlen' hs ho hd _ _ _ _ _ hex hτf hlenυ _ ih =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst hs ho hτf
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
       refine Value.BotOrSiteAt.chain hc ?_
       simp only [BC.Ty.subst, LftVar.map_subst_ofOpt_fws] at hh ⊢
-      obtain ⟨cb, hd', τs₀, vs, ηs, ζ, φ, k, c, υ, P, rfl, rfl, hvk, hυk, hP⟩ := hh.inv_cons
+      obtain ⟨γs, k, c, υ, P, rfl, hυk, hP, hck, hF⟩ := hh.inv_cons
       rw [List.getElem?_map] at hυk
       obtain ⟨υ₀, hυ₀, rfl⟩ := Option.map_eq_some_iff.mp hυk
       obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυ₀
       have hk' : k < _ := hlenυ ▸ hk
-      exact (ih k hk c P A hP
-        (hok'.drop (read_child_fws (by simpa [Value.childAt] using hvk)))).descend
-        (by simpa [Value.childAt] using hvk) fun _ _ hs => .adt hd hvk (fieldTypesExists_subst_nil_fws hD hd hex αs' hlen' θ _ hk') hs
+      exact (ih k hk ((BC.Ty.WellFormed.cons_iff.mp hwf).2.2 _ (List.getElem_mem hk)) c P A hP
+        (hok'.drop (read_child_fws hck))).descend
+        hck fun _ _ hs => hF _ _ _ _ (.adt hd (fieldTypesExists_subst_nil_fws hD hd hex αs' hlen' θ _ hk')) hs
   | @adtStruct Γ Α v₀ v₁ T T_d αs τs τs' υs τf hlen' hs ho hd _ hone hex hlenτ _ hτf hlen _ _ _
       ih =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst hs ho hτf
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
       refine Value.BotOrSiteAt.chain hc ?_
       simp only [BC.Ty.subst, LftVar.map_subst_ofOpt_fws] at hh ⊢
-      obtain ⟨n, cb, hd', τs₀, vs, ηs, ζ, φ, T_d', αsT, k, c, τ, P, rfl, hαs, rfl, hd'', hvk,
-        hτk, hP⟩ := hh.inv_adt
+      obtain ⟨n, γs, T_d', αsT, k, c, τ, P, hαs, rfl, hd'', hτk, hP, hck, hF⟩ :=
+        hh.inv_adt
       cases hd.unique hd''
       have hαe := BC.LftVar.map_ofOpt_inj.mp hαs
       subst hαe
@@ -846,18 +1046,18 @@ theorem Value.botTransfer_subst_fws (hD : D.WellFormed)
       rw [fieldTypesExists_subst_nil_fws hD hd hex αs (hlenτ.trans hlen') θ _ hk] at hτk
       cases hτk
       have hk' : k < υs.length := hlen ▸ hk
-      exact (ih k hk c P A hP
-        (hok'.drop (read_child_fws (by simpa [Value.childAt] using hvk)))).descend
-        (by simpa [Value.childAt] using hvk) fun _ _ hs => .cons hvk (by simp [List.getElem?_map, List.getElem?_eq_getElem hk']) hs
+      exact (ih k hk (BC.TypeDecl.fieldTypes_wellFormed (n := 0) hD hd hwf k hk) c P A hP
+        (hok'.drop (read_child_fws hck))).descend
+        hck fun _ _ hs => hF _ _ _ _ (.cons (by simp [List.getElem?_map, List.getElem?_eq_getElem hk'])) hs
   | @adtStructAdt Γ Α v₀ v₁ T T_d αs αs' τs τs' hlen' hs ho hd hone hex _ _ hlenτ _ _ _ _ ih =>
-      intro w S A hw hok
+      intro hwf w S A hw hok
       subst hs ho
       obtain ⟨S₀, v', S', rfl, hc, hh⟩ := hw.peel
       have hok' := hok.drop hc.read
       refine Value.BotOrSiteAt.chain hc ?_
       simp only [BC.Ty.subst, LftVar.map_subst_ofOpt_fws] at hh ⊢
-      obtain ⟨n, cb, hd', τs₀, vs, ηs, ζ, φ, T_d', αsT, k, c, τ, P, rfl, hαs, rfl, hd'', hvk,
-        hτk, hP⟩ := hh.inv_adt
+      obtain ⟨n, γs, T_d', αsT, k, c, τ, P, hαs, rfl, hd'', hτk, hP, hck, hF⟩ :=
+        hh.inv_adt
       cases hd.unique hd''
       have hαe := BC.LftVar.map_ofOpt_inj.mp hαs
       subst hαe
@@ -870,12 +1070,12 @@ theorem Value.botTransfer_subst_fws (hD : D.WellFormed)
         simpa [BC.TypeDecl.fieldTypes] using hk
       rw [fieldTypesExists_subst_nil_fws hD hd hex αs (hlenτ.trans hlen') θ _ hk] at hτk
       cases hτk
-      exact (ih k hk c P A hP
-        (hok'.drop (read_child_fws (by simpa [Value.childAt] using hvk)))).descend
-        (by simpa [Value.childAt] using hvk) fun _ _ hs => .adt hd hvk (fieldTypesExists_subst_nil_fws hD hd hex αs' hlen' θ _ hk') hs
-  | covariant _ ih => exact ih
+      exact (ih k hk (BC.TypeDecl.fieldTypes_wellFormed (n := 0) hD hd hwf k hk) c P A hP
+        (hok'.drop (read_child_fws hck))).descend
+        hck fun _ _ hs => hF _ _ _ _ (.adt hd (fieldTypesExists_subst_nil_fws hD hd hex αs' hlen' θ _ hk')) hs
+  | covariant _ ih => exact ih ‹_›
   | contravariant _ _ => exact absurd rfl ‹BC.Variance.contravariant ≠ _›
-  | invariant _ _ ih _ => exact ih
+  | invariant _ _ ih _ => exact ih ‹_›
 
 /-! ### The walk split -/
 
@@ -1117,6 +1317,18 @@ theorem adt {T : String} {αs : List (Option BC.LftVar)} {τs : List BC.Ty}
       exact .inr ⟨βs, Gs, rfl, h₁, h₂⟩
   | _ => simp [BC.Ty.subst] at h
 
+theorem variants {T : String} {τs : List BC.Ty} {V : List (Option (List BC.Ty))}
+    (h : F.subst θ = .variants T τs V) :
+    (∃ a, F = .var a) ∨ ∃ Gs W, F = .variants T Gs W ∧
+      W.map (Option.map (List.map (BC.Ty.subst θ))) = V := by
+  cases F with
+  | var a => exact .inl ⟨a, rfl⟩
+  | variants T' Gs W =>
+      rw [BC.Ty.subst_variants, BC.Ty.variants.injEq] at h
+      obtain ⟨rfl, -, h⟩ := h
+      exact .inr ⟨Gs, W, rfl, h⟩
+  | _ => simp [BC.Ty.subst] at h
+
 end SubstInv_fws
 
 /-- Proof-only: the walk from `v` at `x` along `R` to `T'` enters a forget-selected argument
@@ -1183,13 +1395,15 @@ theorem Value.walkSplit_fws (hD : D.WellFormed)
           exact .inr (rootSplit_var_fws hlen hroot hh hx .nil)
         · simp only [BC.ForgetHead] at hh
           obtain ⟨-, -, hwc, -⟩ := BC.Ty.WellFormed.mutBorrow_iff.mp hwf
-          exact .inl (Value.botTransfer_subst_fws hD (BC.Subtype.toTransFree hD hwc hh.1) θ)
+          exact .inl (Value.botTransfer_subst_fws hD (BC.Subtype.toTransFree hD hwc hh.1)
+            hwc θ)
       · rcases SubstInv_fws.resBorrow hx with ⟨a, rfl⟩ | ⟨α'', p, β', f, rfl, rfl, rfl⟩
         · simp only [BC.ForgetHead] at hh
           exact .inr (rootSplit_var_fws hlen hroot hh hx .nil)
         · simp only [BC.ForgetHead] at hh
           obtain ⟨-, hwp, -, -, -⟩ := BC.Ty.WellFormed.resBorrow_iff.mp hwf
-          exact .inl (Value.botTransfer_subst_fws hD (BC.Subtype.toTransFree hD hwp hh.1) θ)
+          exact .inl (Value.botTransfer_subst_fws hD (BC.Subtype.toTransFree hD hwp hh.1)
+            hwp θ)
   | tyIte b h ih =>
       intro hT F θ Α i hroot hx hwf hf
       have hh := hf.forgetHead hD hwf
@@ -1360,6 +1574,91 @@ theorem Value.walkSplit_fws (hD : D.WellFormed)
         exact (ih hT (θ := Subst.extend_fws θ es _) hroot hx' hwF' hfF').imp_right fun hr =>
           hr.lift (pre := [.field k]) (fun _ _ hw' => .adt hd hvk hτk hw')
             (fun _ _ hr' => Read.cons_iff.mpr ⟨_, by simpa [Value.childAt] using hvk, hr'⟩)
+  | variants hn hvk hυk h ih =>
+      intro hT F θ Α i hroot hx hwf hf
+      have hh := hf.forgetHead hD hwf
+      rcases SubstInv_fws.variants hx with ⟨a, rfl⟩ | ⟨Gs, W, rfl, rfl⟩
+      · simp only [BC.ForgetHead] at hh
+        exact .inr (rootSplit_var_fws hlen hroot hh hx (.variants hn hvk hυk h))
+      · simp only [BC.ForgetHead] at hh
+        obtain ⟨υs₀, hn₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hn
+        rw [List.getElem?_map] at hυk
+        obtain ⟨F', hF', rfl⟩ := Option.map_eq_some_iff.mp hυk
+        obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hF'
+        exact (ih hT hroot rfl ((BC.Ty.WellFormed.variants_inv hwf).2 _ _ hn₀ _ hk)
+          (hh _ (BC.Variants.lookup_mem hn₀) _ (List.getElem_mem hk))).imp_right fun hr =>
+            hr.lift (pre := [.field _])
+              (fun _ _ hw' => .variants hn hvk
+                (by simp [List.getElem?_map, List.getElem?_eq_getElem hk]) hw')
+              (fun _ _ hr' => Read.cons_iff.mpr ⟨_, by simpa [Value.childAt] using hvk, hr'⟩)
+  | @vField U n τs₀ vs V₀ τ k w υ u P hvk hty h ih =>
+      intro hT F θ Α i hroot hx hwf hf
+      have hh := hf.forgetHead hD hwf
+      have hW : Value.WalkReach D (.variants U n τs₀ vs V₀) τ (.field k :: P) u :=
+        .vField hvk hty h
+      have hck : (Value.variants U n τs₀ vs V₀).childAt (.field k) = some w := by
+        simpa [Value.childAt] using hvk
+      cases hty with
+      | variants hn hυk =>
+          rcases SubstInv_fws.variants hx with ⟨a, rfl⟩ | ⟨Gs, W, rfl, rfl⟩
+          · simp only [BC.ForgetHead] at hh
+            exact .inr (rootSplit_var_fws hlen hroot hh hx hW)
+          · simp only [BC.ForgetHead] at hh
+            obtain ⟨υs₀, hn₀, rfl⟩ := BC.Variants.lookup_map_optMap_eq_some.mp hn
+            rw [List.getElem?_map] at hυk
+            obtain ⟨F', hF', rfl⟩ := Option.map_eq_some_iff.mp hυk
+            obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hF'
+            exact (ih hT hroot rfl ((BC.Ty.WellFormed.variants_inv hwf).2 _ _ hn₀ _ hk)
+              (hh _ (BC.Variants.lookup_mem hn₀) _ (List.getElem_mem hk))).imp_right fun hr =>
+                hr.lift (pre := [.field _])
+                  (fun _ _ hw' => .vField hvk (.variants hn
+                    (by simp [List.getElem?_map, List.getElem?_eq_getElem hk])) hw')
+                  (fun _ _ hr' => Read.cons_iff.mpr ⟨_, hck, hr'⟩)
+      | cons hυk =>
+          rcases SubstInv_fws.cons hx with ⟨a, rfl⟩ | ⟨Gs, Fs, rfl, rfl⟩
+          · simp only [BC.ForgetHead] at hh
+            exact .inr (rootSplit_var_fws hlen hroot hh hx hW)
+          · simp only [BC.ForgetHead] at hh
+            rw [List.getElem?_map] at hυk
+            obtain ⟨F', hF', rfl⟩ := Option.map_eq_some_iff.mp hυk
+            have hm := List.mem_of_getElem? hF'
+            exact (ih hT hroot rfl ((BC.Ty.WellFormed.cons_iff.mp hwf).2.2 _ hm)
+              (hh _ hm)).imp_right fun hr => hr.lift (pre := [.field _])
+                (fun _ _ hw' => .vField hvk (.cons (by simp [List.getElem?_map, hF'])) hw')
+                (fun _ _ hr' => Read.cons_iff.mpr ⟨_, hck, hr'⟩)
+      | @adt U_d αsT τsT _ hd hτk =>
+          have hτk₀ : (U_d.fieldTypesExists n αsT τsT [])[k]? = some υ := by
+            rw [show ([] : List (Option Lifetime)) = List.replicate 0 none from rfl,
+              BC.TypeDecl.fieldTypesExists_replicate_none]
+            exact hτk
+          rcases SubstInv_fws.adt hx with ⟨a, rfl⟩ | ⟨βs, Gs, rfl, hβ, rfl⟩
+          · simp only [BC.ForgetHead] at hh
+            exact .inr (rootSplit_var_fws hlen hroot hh hx hW)
+          · simp only [BC.ForgetHead] at hh
+            obtain ⟨⟨U', hU', -, hlenG⟩, hargs, -⟩ := BC.Ty.WellFormed.adt_iff.mp hwf
+            cases hd.unique hU'
+            obtain ⟨hn, H, hH, rfl⟩ := fieldTypesExists_getElem?_fws hτk₀
+            obtain ⟨es, hfr⟩ := BC.Fresh.exists (BC.Ty.adt U βs Gs).fullLifetimes
+              ([] : List (Option Lifetime)).length
+            have hF' : (U_d.fieldTypesExists n (βs.map BC.LftVar.toFree?) Gs (es.map some))[k]? =
+                some (H.subst (U_d.substParamsExists n (βs.map BC.LftVar.toFree?) Gs
+                  (es.map some))) := by
+              simp only [BC.TypeDecl.fieldTypesExists, List.getElem?_map, hH, Option.map_some]
+            obtain ⟨hk', hF'e⟩ := List.getElem?_eq_some_iff.mp hF'
+            have hwF' := BC.TypeDecl.fieldTypesExists_wellFormed_of_args hD hd hlenG hargs k hk'
+            rw [hF'e] at hwF'
+            have hfF' := hh U_d hd n (es.map some) _ (List.mem_of_getElem? hF')
+            have hx' := adtField_subst_fws hD hd hβ hlenG hfr
+              (fun x hx α hα => by
+                simp only [BC.Ty.fullLifetimes, Finset.mem_union, List.mem_toFinset,
+                  List.mem_flatMap]
+                exact .inl ⟨x, hx, by simpa [BC.LftVar.freeLifetimes] using hα⟩)
+              (fun G hG α hα => by
+                simp only [BC.Ty.fullLifetimes, Finset.mem_union]
+                exact .inr (BC.Tys.mem_foldl_fullLifetimes hG hα)) hH
+            exact (ih hT (θ := Subst.extend_fws θ es _) hroot hx' hwF' hfF').imp_right fun hr =>
+              hr.lift (pre := [.field k]) (fun _ _ hw' => .vField hvk (.adt hd hτk) hw')
+                (fun _ _ hr' => Read.cons_iff.mpr ⟨_, hck, hr'⟩)
 
 /-- **`Value.FieldWalkSplit`** (r57 hand-off, steps 1–3; m4: unconditional, the Dead-Right
     steps are dead-borrow sites of `Value.BotTransfer`): the
@@ -1472,6 +1771,16 @@ theorem cons {T : String} {n : Nat} {τs υs : List BC.Ty}
       exact hall
   | _ => contradiction
 
+theorem variants {T : String} {τs : List BC.Ty} {V : List (Option (List BC.Ty))}
+    (h : BC.Ty.Endable D Δ Γ (.variants T τs V)) :
+    ∀ n υs, BC.Variants.lookup V n = some υs → ∀ k (hk : k < υs.length),
+      BC.Ty.Endable D Δ Γ υs[k] := by
+  cases h with
+  | variants he hall =>
+      cases he
+      exact hall
+  | _ => contradiction
+
 theorem adt {T : String} {αs : List (Option Lifetime)} {τs : List BC.Ty}
     (h : BC.Ty.Endable D Δ Γ (.adt T (αs.map BC.LftVar.ofOpt) τs)) :
     BC.Forgettable D Δ Γ ∅ false (.adt T (αs.map BC.LftVar.ofOpt) τs) ∨
@@ -1574,6 +1883,48 @@ private theorem endableWalk_step_fws (hD : D.WellFormed)
       obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυk
       exact ih (by omega) ((BC.Ty.WellFormed.cons_iff.mp hwf).2.2 _ (List.getElem_mem hk))
         (EndableInv_fws.cons hE _ hk) hT
+  | variants hn _ hυk _ ih =>
+      intro hN hwf hE hT
+      simp only [List.length_cons] at hN
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυk
+      exact ih (by omega) ((BC.Ty.WellFormed.variants_inv hwf).2 _ _ hn _ hk)
+        (EndableInv_fws.variants hE _ _ hn _ hk) hT
+  | @vField U n τs₀ vs V₀ τ k w υ u P' hvk hty h ih =>
+      intro hN hwf hE hT
+      simp only [List.length_cons] at hN
+      have hfull : Value.WalkReach D (.variants U n τs₀ vs V₀) τ (.field k :: P') u :=
+        .vField hvk hty h
+      cases hty with
+      | variants hn hυk =>
+          obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυk
+          exact ih (by omega) ((BC.Ty.WellFormed.variants_inv hwf).2 _ _ hn _ hk)
+            (EndableInv_fws.variants hE _ _ hn _ hk) hT
+      | cons hυk =>
+          obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hυk
+          exact ih (by omega) ((BC.Ty.WellFormed.cons_iff.mp hwf).2.2 _ (List.getElem_mem hk))
+            (EndableInv_fws.cons hE _ hk) hT
+      | @adt U_d αsT τsT _ hd hτk =>
+          obtain ⟨⟨U', hU', -, hlenτ⟩, hargs, -⟩ := BC.Ty.WellFormed.adt_iff.mp hwf
+          cases hd.unique hU'
+          rcases EndableInv_fws.adt hE with hforg | hfa
+          · exact hfull.cle_of_forgettable hD hwf hforg hT
+          · have hτk₀ : (U_d.fieldTypesExists n αsT τsT [])[k]? = some υ := by
+              rw [show ([] : List (Option Lifetime)) = List.replicate 0 none from rfl,
+                BC.TypeDecl.fieldTypesExists_replicate_none]
+              exact hτk
+            obtain ⟨hn, H, hH, rfl⟩ := fieldTypesExists_getElem?_fws hτk₀
+            obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hH
+            have hcon := hD.consistent hd
+            rcases Value.walkSplit_fws hD hlenτ.symm h hT
+                (fun j hj => substParamsExists_tyVars_fws hcon n _ _ _ hj) rfl
+                ((hD.wellFormedCtors hd).types (BC.TypeDecl.ctor_mem hn) k hk)
+                ((hD.typeDecl hd).2.2.2.2.2.1.types hn (List.getElem_mem hk)) with
+              hbt | ⟨j, σ', R₀, R₁, v₀, hj, hvf, rfl, -, -, hR₁⟩
+            · exact hbt
+            · obtain ⟨hjl, rfl⟩ := List.getElem?_eq_some_iff.mp hj
+              simp only [List.length_append] at hN
+              exact hout (by omega) hR₁ (hargs _ (List.getElem_mem hjl)) (hfa U_d hd j hjl hvf)
+                hT
   | @adt U n cb hdr' τs' vs ηs ζ φ U_d αsT τsT k w τ u P' hd hvk hτk h _ =>
       intro hN hwf hE hT
       simp only [List.length_cons] at hN

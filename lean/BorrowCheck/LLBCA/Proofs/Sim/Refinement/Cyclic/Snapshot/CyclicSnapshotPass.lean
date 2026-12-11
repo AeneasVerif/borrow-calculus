@@ -221,6 +221,12 @@ theorem Value.cyclicSnapshot_spineVis (bases : SnapTable) (A : BC.LftSet) (v : V
   | shrBorrow | deadShrBorrow | bot | resBorrow | activatedResLoan | activatedResBorrow
   | cyclicResLoan | cyclicResBorrow | fnPtr =>
       simp only [Value.cyclicSnapshot, CyclicRepr.SpineVis]
+  | variants T n τs vs V =>
+      /- The fields' initial lifetimes, unguarded: those of the tuple of the fields. -/
+      have he := (Value.tuple vs).cyclicSnapshot_initLfts bases A
+      simp only [Value.cyclicSnapshot, Value.initLfts] at he
+      simpa only [Value.cyclicSnapshot, Bool.false_eq_true, ↓reduceIte, CyclicRepr.SpineVis]
+        using he
 termination_by sizeOf v
 decreasing_by
   all_goals simp_wf

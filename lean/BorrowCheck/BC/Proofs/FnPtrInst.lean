@@ -189,6 +189,12 @@ theorem Ty.not_mem_lifetimes_mapOpt {g : Option Lifetime → Option Lifetime}
       simp only [Ty.mapOptLifetimes, Ty.lifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨ih₀ h.1, ih₁ h.2⟩
+  | variants T τs V _ ihV =>
+      rw [Ty.mapOptLifetimes_variants, Ty.mem_lifetimes_variants]
+      rintro ⟨_, hυs', _, hυ', hx⟩
+      obtain ⟨υs, hυs, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+      exact ihV υs hυs υ hυ (fun h' => h (Ty.mem_lifetimes_variants.mpr ⟨υs, hυs, υ, hυ, h'⟩)) hx
 
 /-- A lifetime `x` reached by a lifetime map only from `x` itself does not occur
     after the map when it does not occur before (layout annotations included).
@@ -299,6 +305,14 @@ theorem Ty.not_mem_fullLifetimes_mapOpt {g : Option Lifetime → Option Lifetime
       simp only [Ty.mapOptLifetimes, Ty.fullLifetimes, Finset.mem_union,
         not_or] at h ⊢
       exact ⟨ih₀ h.1, ih₁ h.2⟩
+  | variants T τs V ihτ ihV =>
+      rw [Ty.mem_fullLifetimes_variants] at h
+      rw [Ty.mapOptLifetimes_variants, Ty.mem_fullLifetimes_variants]
+      rintro (hx | ⟨_, hυs', _, hυ', hx⟩)
+      · exact hlist τs ihτ (fun h' => h (Or.inl h')) hx
+      · obtain ⟨υs, hυs, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+        obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+        exact ihV υs hυs υ hυ (fun h' => h (Or.inr ⟨υs, hυs, υ, hυ, h'⟩)) hx
 
 /-- A lifetime `x` reached by no argument of a lifetime map does not occur after the map
     (layout annotations included). -/
@@ -387,6 +401,13 @@ theorem Ty.not_mem_fullLifetimes_mapOpt_of_ne {g : Option Lifetime → Option Li
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.mapOptLifetimes, Ty.fullLifetimes, Finset.mem_union, not_or]
       exact ⟨ih₀, ih₁⟩
+  | variants T τs V ihτ ihV =>
+      rw [Ty.mapOptLifetimes_variants, Ty.mem_fullLifetimes_variants]
+      rintro (hx | ⟨_, hυs', _, hυ', hx⟩)
+      · exact hlist τs ihτ hx
+      · obtain ⟨υs, hυs, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+        obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+        exact ihV υs hυs υ hυ hx
 
 /-- `replace_dead(Γ, γ, ·)` only reaches a lifetime other than `γ` from itself. -/
 theorem LftCtx.substDead_eq_some {Γ : LftCtx} {γ x : Lifetime} {o : Option Lifetime}

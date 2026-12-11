@@ -96,7 +96,7 @@ theorem Env.r4bCandR_m589A {Γ : BC.LftCtx} {Ω : Env} (hwf : Env.WellFormedAndL
           exact BC.Forgettable.resBorrow_anyIndex_m382B hD hwC hf Α false)
         hfN hJ hreb
       exact .inl ⟨R₁ ++ R₂, U, τ_s, _, _, c', by simp, hs, hcand⟩
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
   | virtualMutLoan | cyclicResBorrow | resLoan | cyclicResLoan | box | adt | bot | fnPtr
   | ifThenElse => simp [Value.actStored] at hX

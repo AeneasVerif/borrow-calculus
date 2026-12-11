@@ -109,6 +109,8 @@ def Value.StructMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value 
   | .shrLoan _ _ α v => α = none ∧ v.StructMoveable D Δ Γ
   -- An LLBCα ADT is moveable when all its field values are.
   | .adt _ _ _ _ _ vs _ _ _ => ∀ v ∈ vs, v.StructMoveable D Δ Γ
+  -- A set of variants is moveable when the fields of its actual constructor are.
+  | .variants _ _ _ vs _ => ∀ v ∈ vs, v.StructMoveable D Δ Γ
   | .bot none _ => True
   | .bot (some v) _ => v.StructMoveable D Δ Γ
 
@@ -333,6 +335,17 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
               (fun η hη => hHL η (List.mem_append_right _ (Values.mem_hidden_of_getElem hi hη)))
               (Values.WellFormed.get hwf.adt_values i hi)
               (Values.AllValidLifetimes.get (adt_fieldsLive hal) i hi) (hfields i hi)
+        | variants hv hfields _ =>
+            subst hv
+            simp only [Value.StructMoveable]
+            intro w hw
+            obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+            have hmem := List.sizeOf_lt_of_mem hw
+            simp only [Value.variants.sizeOf_spec] at hsize
+            exact ih (by omega) hΓc
+              (fun η hη => hHL η (Values.mem_hidden_of_getElem hi hη))
+              (Values.WellFormed.get hwf.2.2 i hi)
+              (Values.AllValidLifetimes.get hal.1 i hi) (hfields i hi)
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) (fun _ hx => hx) hHL hwf hal h
 
 /-- The declared field types and the field typing recorded by `Value.WellFormed` for a
@@ -374,6 +387,7 @@ private theorem bcIsMoveable_mono {Δ Δ' : BC.TyVarCtx}
   | fnPtr hv => exact .fnPtr hv
   | tuple hv _ ih => exact .tuple hv ih
   | adt hv hd hmove hlen _ ih => exact .adt hv hd hmove hlen ih
+  | variants hv _ ih => exact .variants hv ih
   | cons hv _ ih => exact .cons hv ih
   | mutLoan hv hα _ ih => exact .mutLoan hv hα ih
   | shrLoan hv hα _ ih => exact .shrLoan hv hα ih
@@ -472,7 +486,9 @@ private theorem bcMoveable_ifThenElse_inv {Δ : BC.TyVarCtx} {Γ : LftCtx}
         | mutBorrow hv | shrBorrow hv | mutLoan hv | shrLoan hv | box hv | tuple hv
         | resLoan hv | resBorrow hv | resLoanLeft hv | resBorrowLeft hv
         | mutLoanDeadLeft hv | shrLoanDeadLeft hv | shrLoanSubsumed hv
-        | adt hv | cons hv | consAdt _ hv | adtStruct _ hv | adtStructAdt _ hv => cases hv
+        | adt hv | cons hv | consAdt _ hv | adtStruct _ hv | adtStructAdt _ hv
+        | variants hv | consVariants hv | variantsAdt hv | adtVariants hv | variantsStruct hv
+        | variantsCons hv => cases hv
   exact key (sizeOf target + 1) (Nat.lt_succ_self _) h hm
 
 /-- **Subtyping reflects moveability in LLBC^α.**
@@ -908,6 +924,41 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                   (Values.AllValidLifetimes.get hal.2.2.2.2 k hk) rfl hforg
                   (fun η hη => hHL η (List.mem_append_right _ (Values.mem_hidden_of_getElem hk hη)))
                   (Values.AnchorsHidden.get hanc.2 k hk).anchorsDead)
+        case variants =>
+            intros
+            rename_i T n τs vs V hv hτ
+            subst hv; subst hτ
+            have hμWF := hμwf.toWF hμc
+            obtain ⟨T_d, hd, hn, hV, -⟩ := hwf.2.1
+            obtain ⟨-, ⟨T_d', hd', -, hlenV, -⟩, -⟩ :=
+              BC.Ty.WellFormedL.variants_iff.mp hV.toL
+            obtain rfl := hd.unique hd'
+            rw [List.length_set] at hlenV
+            have hlk : BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) n =
+                some (vs.map Value.toBC) := BC.Variants.lookup_set_self (by
+                  omega)
+            simp only [Value.StructMoveable]
+            intro w hw
+            obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
+            have hmemsz := List.sizeOf_lt_of_mem hw
+            simp only [Value.variants.sizeOf_spec] at hsv
+            have hkmap : k < (vs.map Value.toBC).length := by
+              rw [List.length_map]; exact hk
+            rcases BC.Subtype.isMoveable_inv_variants hD hμWF hstf hmv n _ hlk k hkmap with
+              ⟨ρ, hsubρ, hmvρ⟩ | hforg
+            · rw [List.getElem_map] at hsubρ
+              exact ihv (by omega) (Values.WellFormed.get hwf.2.2 k hk)
+                (Values.AllValidLifetimes.get hal.1 k hk) (Values.AnchorsHidden.get hanc k hk)
+                  (fun η hη => hHL η (Values.mem_hidden_of_getElem hk hη))
+                rfl hsubρ hmvρ
+            · rw [List.getElem_map] at hforg
+              exact Forgettable.structMoveable hD (Values.WellFormed.get hwf.2.2 k hk)
+                (Values.AllValidLifetimes.get hal.1 k hk)
+                (fun η hη => hHL η (Values.mem_hidden_of_getElem hk hη))
+                (Forgettable.of_toBC hD (Values.WellFormed.get hwf.2.2 k hk)
+                  (Values.AllValidLifetimes.get hal.1 k hk) rfl hforg
+                  (fun η hη => hHL η (Values.mem_hidden_of_getElem hk hη))
+                  (Values.AnchorsHidden.get hanc k hk).anchorsDead)
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hal hanc hHL hto hsub hmv
 
 /-- A BC-moveable type has a structurally moveable LLBC^α value behind it.
@@ -960,6 +1011,7 @@ def Value.cyclicMutLoanCount : Value → Nat
   | .deadShrBorrow _ _ _ (some v) => v.cyclicMutLoanCount
   | .box v => v.cyclicMutLoanCount
   | .adt _ _ _ _ _ vs _ _ _ => Values.cyclicMutLoanCount vs
+  | .variants _ _ _ vs _ => Values.cyclicMutLoanCount vs
   | .bot none _ => 0
   | .bot (some v) _ => v.cyclicMutLoanCount
 
@@ -999,6 +1051,10 @@ private def Value.cyclicMutLoanCountAt : Value → PathElems → Option Nat
           match vs[i]? with
           | none => none
           | some v => v.cyclicMutLoanCountAt P
+      | .variants _ _ _ vs _, .field i =>
+          match vs[i]? with
+          | none => none
+          | some v => v.cyclicMutLoanCountAt P
       | _, _ => none
 
 private theorem Read.cyclicMutLoanCountAt {v old : Value} {P : PathElems}
@@ -1035,6 +1091,11 @@ private theorem Read.cyclicMutLoanCountAt {v old : Value} {P : PathElems}
       simp only [Value.cyclicMutLoanCountAt, hlookup]
       exact ih
   | fieldAdt hv hlookup hP hinner ih =>
+      subst hv
+      subst hP
+      simp only [Value.cyclicMutLoanCountAt, hlookup]
+      exact ih
+  | fieldVariants hv hlookup hP hinner ih =>
       subst hv
       subst hP
       simp only [Value.cyclicMutLoanCountAt, hlookup]
@@ -1103,6 +1164,14 @@ private theorem Write.cyclicMutLoanCount_balance {v new out : Value} {P : PathEl
       have hlist := Values.cyclicMutLoanCount_set_balance (new := replacement) hlookup
       omega
   | @fieldAdt _ _ _ old replacement T n? cns αs τs vs _ _ _ i projs Pi
+      hv hlookup hP hout hinner ih =>
+      subst hv
+      subst hP
+      subst hout
+      simp only [Value.cyclicMutLoanCount, Value.cyclicMutLoanCountAt, hlookup]
+      have hlist := Values.cyclicMutLoanCount_set_balance (new := replacement) hlookup
+      omega
+  | @fieldVariants _ _ _ old replacement T n? τs vs V i projs Pi
       hv hlookup hP hout hinner ih =>
       subst hv
       subst hP
@@ -1180,7 +1249,7 @@ private theorem Read.nil_of_cyclicMutLoan {vis : Bool} {ℓ : LoanId}
   | ifThenElse hv => cases hv
   | base hp he => exact hp
   | var | derefBox | derefMutBorrow | pinnedMutBorrow | cyclicMutBorrow
-      | virtualMutLoan | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | fieldTuple | fieldAdt => simp_all
+      | virtualMutLoan | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | fieldTuple | fieldAdt | fieldVariants => simp_all
 
 private theorem Read.nil_of_botNone {τ : BC.Ty} {Q : PathElems} {r : Value}
     (h : Read (.bot none τ) Q r) : Q = [] := by
@@ -1189,7 +1258,7 @@ private theorem Read.nil_of_botNone {τ : BC.Ty} {Q : PathElems} {r : Value}
   | ifThenElse hv => cases hv
   | base hp he => exact hp
   | var | derefBox | derefMutBorrow | pinnedMutBorrow | cyclicMutBorrow
-      | virtualMutLoan | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | fieldTuple | fieldAdt => simp_all
+      | virtualMutLoan | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | fieldTuple | fieldAdt | fieldVariants => simp_all
 
 private theorem path_trichotomy (p q : Path) :
     p.IsPrefix q ∨ q.IsPrefix p ∨ Path.Disjoint p q := by
@@ -1289,7 +1358,7 @@ private theorem Read.nil_of_shrBorrow {ℓ : LoanId}
   | base hQ hv => exact hQ
   | var hv | derefBox hv | derefMutBorrow hv | pinnedMutBorrow hv
   | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | bot hv | deadMutBorrow hv | deadShrBorrow hv | shrLoan hv 
-  | fieldTuple hv | fieldAdt hv => cases hv
+  | fieldTuple hv | fieldAdt hv | fieldVariants hv => cases hv
 
 private theorem envRead_before_write_bot {Ω Ω' : Env} {π_l π_b : Path}
     {τ : BC.Ty} {r : Value}
@@ -1340,7 +1409,8 @@ private theorem Write.shrLoan_origin_bot {v w : Value} {P : PathElems}
   | bot hv hP hout hinner => cases hout
   | deadMutBorrow hv hP hout hinner => cases hout
   | deadShrBorrow hv hP hout hinner => cases hout
-  | fieldTuple hv hg hP hout hinner | fieldAdt hv hg hP hout hinner => cases hout
+  | fieldTuple hv hg hP hout hinner | fieldAdt hv hg hP hout hinner
+  | fieldVariants hv hg hP hout hinner => cases hout
 
 private theorem emptySharedLoansUnclaimed_writeBot {Ω Ω' : Env} {π : Path}
     {τ : BC.Ty}
@@ -1423,6 +1493,13 @@ private theorem Write.structMoveable {Δ : TyVarCtx} {Γ : LftCtx} :
       · exact hsm x hmem
       · exact ih hnv (hsm _ (List.mem_of_getElem? hlookup))
   | fieldAdt hv hlookup _ hout _ ih =>
+      intro hnv hsm; subst hv; subst hout
+      simp only [Value.StructMoveable] at hsm ⊢
+      intro x hx
+      rcases List.mem_or_eq_of_mem_set hx with hmem | rfl
+      · exact hsm x hmem
+      · exact ih hnv (hsm _ (List.mem_of_getElem? hlookup))
+  | fieldVariants hv hlookup _ hout _ ih =>
       intro hnv hsm; subst hv; subst hout
       simp only [Value.StructMoveable] at hsm ⊢
       intro x hx
@@ -1598,6 +1675,11 @@ theorem placeEval_mut_outside {Γ : LftCtx} {Ω : Env}
       subst hv
       exact ih hk (hr.append (.fieldAdt rfl hlookup rfl (.base rfl rfl)))
         (hout.append hr (by simp) (by intros; simp))
+  | fieldVariants hv hlookup _ _ ih =>
+      intro hk hr hout
+      subst hv
+      exact ih hk (hr.append (.fieldVariants rfl hlookup rfl (.base rfl rfl)))
+        (hout.append hr (by simp) (by intros; simp))
 
 /-! ### From the structural predicate to the judgement -/
 
@@ -1673,6 +1755,16 @@ private theorem Value.StructMoveable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
             exact ihm _ (by omega) ⟨pos, projs ++ [PathElem.field i]⟩
               (hout.append hread (by simp) (by intros; simp))
               (hread.append (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl
+                (.base rfl rfl))) (hsm _ hw)
+        | .variants T n? τs vs V =>
+            simp only [Value.StructMoveable] at hsm
+            simp only [Value.variants.sizeOf_spec] at hsz
+            refine .variants rfl (fun w hw => ?_)
+            obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
+            have hmem := List.sizeOf_lt_of_mem hw
+            exact ihm _ (by omega) ⟨pos, projs ++ [PathElem.field i]⟩
+              (hout.append hread (by simp) (by intros; simp))
+              (hread.append (Read.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl
                 (.base rfl rfl))) (hsm _ hw)
         | .mutLoan _ _ _ _ _ _ =>
             simp only [Value.StructMoveable] at hsm
@@ -1860,6 +1952,14 @@ private theorem placeEval_mut_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
       exact ih hk (hr.append (.fieldAdt rfl hlookup rfl (.base rfl rfl)))
         (hout.append hr (by simp) (by intros; simp))
         (hget ▸ Values.WellFormed.get hwf.adt_values _ hi)
+  | fieldVariants hv hlookup _ _ ih =>
+      intro hk hr hout hwf
+      subst hv
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      exact ih hk (hr.append (.fieldVariants rfl hlookup rfl (.base rfl rfl)))
+        (hout.append hr (by simp) (by intros; simp))
+        (hget ▸ Values.WellFormed.get hwf.2.2 _ hi)
 
 /-- The path reached by a mutable place lies outside the cycle contents. -/
 theorem place_outsideCycleContent {Γ : LftCtx} {Ω : Env} {p : BC.Place} {v : Value}

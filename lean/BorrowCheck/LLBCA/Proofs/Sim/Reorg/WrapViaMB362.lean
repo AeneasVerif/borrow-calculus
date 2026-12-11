@@ -125,6 +125,40 @@ theorem Forgettable.replace_m361I {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} (h
       simp only [ForgetHead] at hh
       exact .ifThenElse rfl hh.1 (ih hw (Ty.WellFormed.ifThenElse_iff.mp hwf).2.2
         (fun R₁ R₂ a p c hR h => hnm (.field 1 :: R₁) R₂ a p c (by simp [hR]) (.ite1 h)) hh.2)
+  | @variants T τs V n υs k υ υ' u w P hl hget _ ih =>
+      intro hwf hnm Α ins hF
+      have hh := hF.forgetHead hD hwf
+      simp only [ForgetHead] at hh
+      obtain ⟨-, ⟨T_d, hT, hτlen, hVlen, hlenF, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hwf.toL
+      have hnV : n < V.length := Variants.lt_length_of_lookup hl
+      have hυwf := (Ty.WellFormed.variants_inv hwf).2 n υs hl
+      refine .variants rfl hT hτlen (by rw [List.length_set]; exact hVlen.symm)
+        (fun m υs₁ hm => ?_) (fun m υs₁ hm j hj => ?_)
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [Variants.lookup_set_self hnV] at hm
+          cases hm
+          rw [List.length_set]
+          exact (hlenF m υs hl).symm
+        · rw [Variants.lookup_set_ne hmn] at hm
+          exact (hlenF m υs₁ hm).symm
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [Variants.lookup_set_self hnV] at hm
+          cases hm
+          have hj' : j < υs.length := by simpa using hj
+          by_cases hjk : j = k
+          · subst hjk
+            simp only [List.getElem_set_self]
+            have hmem : υ ∈ υs := List.mem_of_getElem? hget
+            obtain ⟨hkl, hυe⟩ := List.getElem?_eq_some_iff.mp hget
+            exact ih hw (hυe ▸ hυwf j hkl) (fun R₁ R₂ a p c hR h =>
+              hnm (.field m :: .field j :: R₁) R₂ a p c (by simp [hR]) (.variants hl hget h))
+              (hh _ (Variants.lookup_mem hl) _ hmem)
+          · simp only [List.getElem_set_ne (Ne.symm hjk)]
+            exact hh _ (Variants.lookup_mem hl) _ (List.getElem_mem hj')
+        · rw [Variants.lookup_set_ne hmn] at hm
+          exact hh _ (Variants.lookup_mem hm) _ (List.getElem_mem hj)
 
 /-- A replacement along `P ++ R` splits at the node read at `P` (round m362B: a copy of
     `Ty.LoanReplaceFP.split_m69D`, whose module `Environment/HidingShapesExist.lean` lies downstream
@@ -188,6 +222,16 @@ theorem Ty.LoanReplaceFP.split_m362B {σ σ₁ : Ty} {P : PathElems} (h₁ : Ty.
       | ite1 h' =>
           obtain ⟨σ₁', hr, hr'⟩ := ih h'
           exact ⟨σ₁', hr, .ite1 hr'⟩
+  | variants hl hget _ ih =>
+      intro R u w σ' h
+      cases h with
+      | variants hl' hg h' =>
+          rw [hl] at hl'
+          cases hl'
+          rw [hget] at hg
+          cases hg
+          obtain ⟨σ₁', hr, hr'⟩ := ih h'
+          exact ⟨σ₁', hr, .variants hl hget hr'⟩
 
 /-- **Forgettability descends along a loan path** (as `Forgettable.descend`, with the two
     branches of a conditional type), for some index and some `inside` flag (round m362B: a copy
@@ -241,6 +285,13 @@ theorem Ty.LoanAtFP.forgettable_m362B {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Well
       have hh := hf.forgetHead hD hw
       simp only [ForgetHead] at hh
       exact ih (Ty.WellFormed.ifThenElse_iff.mp hw).2.2 hh.2
+  | variants hl hget _ ih =>
+      intro Γ Α inside hw hf
+      have hh := hf.forgetHead hD hw
+      simp only [ForgetHead] at hh
+      obtain ⟨hkl, rfl⟩ := List.getElem?_eq_some_iff.mp hget
+      exact ih ((Ty.WellFormed.variants_inv hw).2 _ _ hl _ hkl)
+        (hh _ (Variants.lookup_mem hl) _ (List.getElem_mem hkl))
 
 /-- Proof-only (round m362B): **the Subtype-Bot outcomes of the field descent**
     (`SubtypeTF.FieldDescRes_fwv` with a `⊥` target): `u` reached and typed `u ≤ ⊥A` at the
@@ -387,6 +438,17 @@ theorem Value.SLPathFP.drop_m362B {v : Value} {R₁ : PathElems} {P₁ : BC.Path
       | iteF h' =>
           obtain ⟨P₂, rfl, h₂⟩ := ih h' hcr
           exact ⟨P₂, rfl, h₂⟩
+  | variants _ hget _ ih =>
+      intro R₂ P N h hr
+      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt, hget, Option.some.injEq] at hc
+      subst hc
+      cases h with
+      | variants _ hg h' =>
+          rw [hget] at hg
+          cases hg
+          obtain ⟨P₂, rfl, h₂⟩ := ih h' hcr
+          exact ⟨P₂, rfl, h₂⟩
 
 /-- `SLPathFP` paths compose (investigator m361I, ported in round m362B). -/
 theorem Value.SLPathFP.append_m361I {v : Value} {R₁ : PathElems} {P₁ : BC.PathElems}
@@ -439,6 +501,11 @@ theorem Value.SLPathFP.append_m361I {v : Value} {R₁ : PathElems} {P₁ : BC.Pa
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, Option.some.injEq] at hc; subst hc
       exact .iteF (ih hcr h₂)
+  | variants hn hget _ ih =>
+      intro u R₂ P₂ hr h₂
+      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt, hget, Option.some.injEq] at hc; subst hc
+      exact .variants hn hget (ih hcr h₂)
 
 /-- One step of the "no mutable borrow crossed" clause: through a head that is not a mutable
     borrow type, whose step `e` reads the child `σ`. -/
@@ -577,6 +644,28 @@ theorem Value.SLPathFP.firstMB_m362B {N : Value} {R : PathElems} {P : BC.PathEle
       simp only [Value.toBC, Bool.false_eq_true, if_false]
       exact noMbCons_m362B (fun _ _ _ he => by cases he)
         (fun hl => by cases hl with | ite1 hl => exact hl) hnm
+  | variants hn hget _ ih =>
+      intro ℓ α₀ α τ_p_0 τ_p w hr
+      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt, hget, Option.some.injEq] at hc
+      subst hc
+      obtain ⟨Rm, R₃, Pm, ℓc, αc₀, αc, τc_0, τc, wc, rfl, hs, hrC, hnm⟩ := ih hcr
+      refine ⟨.field _ :: Rm, R₃, .field _ :: .field _ :: Pm, ℓc, αc₀, αc, τc_0, τc, wc, rfl,
+        .variants hn hget hs, Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hget], hrC⟩, ?_⟩
+      simp only [Value.toBC]
+      intro R₁' R₂' a p c hP hl
+      rcases R₁' with _ | ⟨e₁, _ | ⟨e₂, R₁''⟩⟩
+      · simp at hP
+      · simp at hP
+      · simp only [List.cons_append, List.cons.injEq] at hP
+        obtain ⟨rfl, rfl, hP⟩ := hP
+        cases hl with
+        | variants hl' hg hl'' =>
+            rw [BC.Variants.lookup_set_self hn] at hl'
+            cases hl'
+            rw [List.getElem?_map, hget] at hg
+            cases hg
+            exact hnm R₁'' R₂' a p c hP hl''
 
 /-- **The node of a Subtype-Bot outcome, in the value** (round m362B): for a field `f` read along
     the `SLPathFP` path `R` (BC image `R'`) down to `u`, a Subtype-Bot outcome of the descent of
@@ -594,7 +683,7 @@ theorem Value.SLPathFP.descBot_node_m362B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {�
         BC.SubtypeTF D Δ Γ Α σ' τ := by
   rcases h with ⟨A, Α', hj, hreb⟩ | ⟨P₁, P₂, u₁, A, Α', hP, hst, hj, hreb⟩
   · exact ⟨R, [], R', [], u, A, Α', by simp, hs, hru, .nil, .base rfl rfl, hj, hreb⟩
-  · obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hs.split_fwv hP
+  · obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hs.split_fwv hP hst
     obtain ⟨N, hrN, hrNu⟩ := hru.split
     have hNu : N.toBC = u₁ := BC.Ty.LoanAtFP.det_fwv (hs₁.read_toBC hrN) hst
     subst hNu

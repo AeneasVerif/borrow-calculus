@@ -135,6 +135,10 @@ inductive Ty.ReachShr_m87D (D : DeclCtx) (Γ : LftCtx) :
       Ty.ReachShr_m87D D Γ B τ₀ B' β → Ty.ReachShr_m87D D Γ B (.ifThenElse s τ₀ τ₁) B' β
   | iteR {B B' : LftSet} {β : Option LftVar} {s : SymbolicId} {τ₀ τ₁ : Ty} :
       Ty.ReachShr_m87D D Γ B τ₁ B' β → Ty.ReachShr_m87D D Γ B (.ifThenElse s τ₀ τ₁) B' β
+  | variants {B B' : LftSet} {β : Option LftVar} {T : String} {τs : List Ty}
+      {V : List (Option (List Ty))} {υs : List Ty} {υ : Ty} :
+      some υs ∈ V → υ ∈ υs → Ty.ReachShr_m87D D Γ B υ B' β →
+      Ty.ReachShr_m87D D Γ B (.variants T τs V) B' β
 
 /-- Proof-only (round m87D): **no reader of the index on the source type is covered**: every
     reachable shared loan (`BC.Ty.ReachShr_m87D`) is dead or not covered by the set accumulated
@@ -198,6 +202,11 @@ theorem inv_tuple {τs : List Ty} (h : Ty.Unc_m87D D Γ B (.tuple τs)) :
 theorem inv_cons {T : String} {n : Nat} {τs υs : List Ty}
     (h : Ty.Unc_m87D D Γ B (.cons T n τs υs)) : ∀ υ ∈ υs, Ty.Unc_m87D D Γ B υ :=
   fun _ hυ B' β hr => h B' β (.cons hυ hr)
+
+theorem inv_variants {T : String} {τs : List Ty} {V : List (Option (List Ty))}
+    (h : Ty.Unc_m87D D Γ B (.variants T τs V)) :
+    ∀ υs, some υs ∈ V → ∀ υ ∈ υs, Ty.Unc_m87D D Γ B υ :=
+  fun _ hυs _ hυ B' β hr => h B' β (.variants hυs hυ hr)
 
 theorem inv_ifThenElse {s : SymbolicId} {τ₀ τ₁ : Ty}
     (h : Ty.Unc_m87D D Γ B (.ifThenElse s τ₀ τ₁)) :
@@ -289,6 +298,10 @@ theorem _root_.BorrowCheck.BC.Ty.ReachShr_m87D.back {Γ Γ' : LftCtx} (hk : Γ.K
       intro B₁ hc
       obtain ⟨B₂, hr, hc'⟩ := ih hc
       exact ⟨B₂, .tuple hm hr, hc'⟩
+  | variants hυs hm _ ih =>
+      intro B₁ hc
+      obtain ⟨B₂, hr, hc'⟩ := ih hc
+      exact ⟨B₂, .variants hυs hm hr, hc'⟩
   | cons hm _ ih =>
       intro B₁ hc
       obtain ⟨B₂, hr, hc'⟩ := ih hc
@@ -365,7 +378,8 @@ theorem SubtypeTF.replay_m87D {D : DeclCtx} {Δ : TyVarCtx} (hF : ForgetReplay_m
     ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h
+    ?adtStructAdt ?fnPtr ?variants ?consVariants ?variantsAdt ?adtVariants ?variantsStruct
+    ?variantsCons ?covariant ?contravariant ?invariant h
   case refl => intro _ _ _ _ he₀ _ _ _ _; exact .refl he₀
   case literalValue =>
       intro _ _ _ _ _ h₀ h₁ _ _ _ _
@@ -498,6 +512,40 @@ theorem SubtypeTF.replay_m87D {D : DeclCtx} {Δ : TyVarCtx} (hF : ForgetReplay_m
   case fnPtr =>
       intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ h _ _ _ _
       exact .fnPtr he₀ he₁ h
+  case variants =>
+      intro Γ _ _ _ _ _ _ _ _ he₀ he₁ hsub hincl hlen _ ih B Α' hI hU
+      have hUs := (he₀ ▸ hU).inv_variants
+      exact .variants he₀ he₁ (hS Γ B _ Α' _ _ hsub hI hU) hincl hlen
+        (fun n υs υs' h k hk hk' => ih n υs υs' h k hk hk' B Α' hI
+          (hUs υs (Variants.lookup_mem h.1) _ (List.getElem_mem hk)))
+  case consVariants =>
+      intro Γ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hsub hlk hlenυ _ ih B Α' hI hU
+      have hUs := (he₀ ▸ hU).inv_cons
+      exact .consVariants he₀ he₁ (hS Γ B _ Α' _ _ hsub hI hU) hlk hlenυ
+        (fun k hk => ih k hk B Α' hI (hUs _ (List.getElem_mem hk)))
+  case variantsAdt =>
+      intro Γ _ _ _ _ _ _ _ _ _ he₀ he₁ hsub hd hex hlen _ ih B Α' hI hU
+      have hUs := (he₀ ▸ hU).inv_variants
+      exact .variantsAdt he₀ he₁ (hS Γ B _ Α' _ _ hsub hI hU) hd hex hlen
+        (fun n υs h k hk hk' => ih n υs h k hk hk' B Α' hI
+          (hUs υs (Variants.lookup_mem h) _ (List.getElem_mem hk)))
+  case adtVariants =>
+      intro Γ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hsub hd hone hex hlk hlen _ ih B Α' hI hU
+      have hUf := (he₀ ▸ hU).inv_adtFields hd
+      exact .adtVariants he₀ he₁ (hS Γ B _ Α' _ _ hsub hI hU) hd hone hex hlk hlen
+        (fun k hk => ih k hk B Α' hI (hUf k hk))
+  case variantsStruct =>
+      intro Γ _ _ _ _ _ _ _ _ _ he₀ he₁ hsub hd hone hex hlen _ ih B Α' hI hU
+      have hUs := (he₀ ▸ hU).inv_variants
+      exact .variantsStruct he₀ he₁ (hS Γ B _ Α' _ _ hsub hI hU) hd hone hex hlen
+        (fun ws h k hk hk' => ih ws h k hk hk' B Α' hI
+          (hUs ws (Variants.lookup_mem h) _ (List.getElem_mem hk)))
+  case variantsCons =>
+      intro Γ _ _ _ _ _ _ _ _ _ he₀ he₁ hsub hnone hlen _ ih B Α' hI hU
+      have hUs := (he₀ ▸ hU).inv_variants
+      exact .variantsCons he₀ he₁ (hS Γ B _ Α' _ _ hsub hI hU) hnone hlen
+        (fun ws h k hk hk' => ih ws h k hk hk' B Α' hI
+          (hUs ws (Variants.lookup_mem h) _ (List.getElem_mem hk)))
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial

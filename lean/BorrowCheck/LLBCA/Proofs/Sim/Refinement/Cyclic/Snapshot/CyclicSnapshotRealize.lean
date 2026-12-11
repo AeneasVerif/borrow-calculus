@@ -68,6 +68,7 @@ def Value.Exposed : Value → Prop
   | .bot (some v) _ => v.Exposed
   | .ifThenElse _ _ v _ _ => v.Exposed
   | .fnPtr .. => True
+  | .variants _ _ _ vs _ => Values.Exposed vs
 
 /-- Pointwise `Value.Exposed`. -/
 def Values.Exposed : List Value → Prop
@@ -179,6 +180,16 @@ inductive Value.Realized (D : BC.DeclCtx) (Γ : LftCtx) : Value → Value → Pr
   | activatedResBorrow : ∀ {v w u : Value} {α β : Option Lifetime} {p p' f : BC.Ty},
       v = .activatedResBorrow α p β f u → w = .activatedResBorrow α p' β f u →
       AnnotStep D Γ p p' → Value.Realized D Γ v w
+  /-- The fields of the actual constructor of a set of variants are realized, its
+      other variants are erased. -/
+  | variants : ∀ {v w : Value} {T : String} {n : Nat} {τs : List BC.Ty}
+      {vs ws : List Value} {V V' : List (Option (List BC.Ty))},
+      v = .variants T n τs vs V → w = .variants T n τs ws V' →
+      (hlen : vs.length = ws.length) →
+      (∀ i (hi : i < vs.length), Value.Realized D Γ vs[i] (ws[i]'(hlen ▸ hi))) →
+      BC.Variants.lookup V n = none →
+      AnnotStep D Γ (.variants T τs V) (.variants T τs V') →
+      Value.Realized D Γ v w
 
 /-! ### Existence of a realization -/
 
@@ -277,6 +288,9 @@ theorem Value.Realized.hidden_eq {D : BC.DeclCtx} {Γ : BC.LftCtx} {v w : Value}
   | activatedResBorrow hv hw =>
       subst hv hw
       simp only [Value.hidden]
+  | variants hv hw hlen _ _ _ ih =>
+      subst hv hw
+      simpa only [Value.hidden] using Values.hidden_congr hlen ih
 
 /-- **Existence of a realization.** Every erasure of the image of a well-formed,
     exposed value in permissive mode, at an index covered by the value's local index,
@@ -674,6 +688,81 @@ theorem Value.exists_realize {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         have h := (hds k hk).2.1
         exact (realize_compat hD h hek ((Values.WellFormed.get hcs k hk₀).weak hD).toBCWF
           (hds k hk).2.2.toBC (hds k hk).2.2.toBC_closed).trans (hcompat k hk₀ hk')
+  | variants T n τs cs V =>
+      have hwS := (hs.weak hD).toBCWF
+      obtain ⟨hnoneV, ⟨T_d, hT, hn, hbcV, hfields⟩, hcs⟩ := hs
+      simp only [Value.toBC] at he hwS
+      have hEwf := he.wellFormed hD hwS
+      obtain ⟨E, rfl, hElen, hEnone, hElens, hEpt⟩ := he.inv_variants
+      have hnV : n < V.length := by
+        obtain ⟨-, ⟨T_d', hT', -, hlenV, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hbcV.toL
+        obtain rfl := hT.unique hT'
+        rw [List.length_set] at hlenV
+        omega
+      have hnE : n < E.length := by simpa [← hElen] using hnV
+      have hlkS : BC.Variants.lookup (V.set n (some (cs.map Value.toBC))) n =
+          some (cs.map Value.toBC) := BC.Variants.lookup_set_self (by simpa using hnV)
+      obtain ⟨es, hlkE⟩ : ∃ es, BC.Variants.lookup E n = some es := by
+        cases h : BC.Variants.lookup E n with
+        | none =>
+            rw [← hEnone n, hlkS] at h
+            cases h
+        | some es => exact ⟨es, rfl⟩
+      have hlen' : cs.length = es.length := by
+        simpa using hElens n _ es hlkS hlkE
+      have hes : ∀ i (hi : i < cs.length),
+          BC.SnapErasure D Γ F cs[i].toBC (es[i]'(hlen' ▸ hi)) := by
+        intro i hi
+        have h := hEpt n _ es hlkS hlkE i (by simpa using hi) (by omega)
+        rw [List.getElem_map] at h
+        exact h
+      have hall : ∀ i, i < cs.length → ∃ d, ∀ hi : i < cs.length,
+          Value.Realized D Γ cs[i] d ∧
+          BC.Subtype D Δ.toBC Γ ∅ d.toBC (es[i]'(hlen' ▸ hi)) ∧
+          d.WellFormed D Δ Γ Α true := by
+        intro i hi
+        have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+        obtain ⟨d, hd⟩ := cs[i].exists_realize hD (Values.WellFormed.get hcs i hi)
+          (Values.Exposed.get hx i hi) hFA (hes i hi)
+          (fun η hη => hHL η (by simpa only [Value.hidden] using Values.mem_hidden_of_getElem hi hη))
+        exact ⟨d, fun _ => hd⟩
+      obtain ⟨ds, hdlen, hds'⟩ := List.exists_of_forall_lt hall
+      have hds := fun i (hi : i < ds.length) => hds' i hi (by omega)
+      have hVn : V.set n none = V := by
+        have h0 : V[n] = none := by
+          rw [← BC.Variants.lookup_of_lt hnV]
+          exact hnoneV
+        conv_lhs => rw [← h0]
+        simp
+      have hEn : E.set n (some es) = E := by
+        have h0 : E[n] = some es := by
+          rw [← BC.Variants.lookup_of_lt hnE]
+          exact hlkE
+        conv_lhs => rw [← h0]
+        simp
+      have hann : BC.SnapErasure D Γ F (.variants T τs V) (.variants T τs (E.set n none)) := by
+        have h1 := he.variants_set n none
+        rwa [List.set_set, hVn] at h1
+      refine ⟨.variants T n τs ds (E.set n none),
+        .variants rfl rfl hdlen.symm (fun i hi => (hds i (by omega)).1) hnoneV ⟨F, hann⟩, ?_, ?_⟩
+      · simp only [Value.toBC]
+        rw [List.set_set]
+        have h₂ := BC.SubtypeM.variants_set_fields (Γ := Γ) (Α := ∅) (md := .regular) (n := n)
+          (υs := ds.map Value.toBC) (υs' := es) hEwf (by simp [hdlen, hlen'])
+          (fun i hi _ => by
+            have hi' : i < ds.length := by simpa using hi
+            simpa only [List.getElem_map] using (hds i hi').2.1)
+        rwa [hEn] at h₂
+      · refine ⟨BC.Variants.lookup_set_none_self E n,
+          ⟨T_d, hT, hn, by rw [List.set_set]; exact hEwf.variants_set_decl hD hT hn,
+            fun τf hτf => ?_⟩, Values.WellFormed.of_forall_get fun i hi =>
+            (hds i hi).2.2⟩
+        obtain ⟨hl, hcompat⟩ := hfields τf hτf
+        refine ⟨by omega, fun k hk hk' => ?_⟩
+        have hk₀ : k < cs.length := by omega
+        exact (realize_compat hD (hds k hk).2.1 (hes k hk₀)
+          ((Values.WellFormed.get hcs k hk₀).weak hD).toBCWF
+          (hds k hk).2.2.toBC (hds k hk).2.2.toBC_closed).trans (hcompat k hk₀ hk')
 termination_by sizeOf s
 decreasing_by
   all_goals
@@ -818,6 +907,31 @@ theorem Value.Realized.toBC_le {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
           | some hdr =>
               obtain ⟨αs, θ₀⟩ := hdr
               exact .reflOld (by simp only [Value.toBC])
+  | @variants v w T n τs vs ws V V' hv hw hlen _ _ hann ih =>
+      subst hv hw
+      intro hwS Γ' G
+      obtain ⟨F, hF⟩ := hann
+      simp only [Value.toBC] at hwS ⊢
+      by_cases hn : n < V.length
+      · have hlk : BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) n =
+            some (vs.map Value.toBC) := BC.Variants.lookup_set_self (by simpa using hn)
+        have h₂ : BC.Subtype D Δ Γ' G (.variants T τs (V.set n (some (ws.map Value.toBC))))
+            (.variants T τs (V.set n (some (vs.map Value.toBC)))) := by
+          have h := BC.SubtypeM.variants_set_fields (Γ := Γ') (Α := G) (md := .regular) (n := n)
+            (υs := ws.map Value.toBC) (υs' := vs.map Value.toBC) hwS (by simp [hlen])
+            (fun i hi _ => by
+              have hi' : i < vs.length := by simpa [hlen] using hi
+              have hwi := (BC.Ty.WellFormed.variants_inv hwS).2 n _ hlk i (by simpa using hi')
+              rw [List.getElem_map] at hwi
+              simpa only [List.getElem_map] using ih i hi' hwi Γ' G)
+          simpa only [List.set_set] using h
+        exact BC.Subtype.trans
+          ((hF.variants_set n (some (ws.map Value.toBC))).le hD (h₂.wf_bwd hD hwS) Γ' G) h₂
+      · obtain ⟨W, hW, hlenW, -, -, -⟩ := hF.inv_variants
+        obtain ⟨-, -, rfl⟩ := BC.Ty.variants.inj hW
+        rw [List.set_eq_of_length_le (by omega)] at hwS ⊢
+        rw [List.set_eq_of_length_le (by omega)]
+        exact hF.le hD hwS Γ' G
   | @ifThenElse v w c c' s b τ_i_0 τ τ' hv hw _ hτ ih =>
       subst hv hw
       intro hwS Γ' G
@@ -929,7 +1043,7 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
   induction h with
   | refl he =>
       subst he
-      exact fun _ _  => .refl
+      exact fun _ _ => .refl
   | @tuple v w vs ws hv hw hlen _ ih =>
       subst hv hw
       intro hwS Γ'
@@ -999,6 +1113,31 @@ theorem Value.Realized.toBC_shared {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
           | some hdr =>
               obtain ⟨αs, θ₀⟩ := hdr
               exact .reflOld (by simp only [Value.toBC])
+  | @variants v w T n τs vs ws V V' hv hw hlen _ _ hann ih =>
+      subst hv hw
+      intro hwS Γ'
+      obtain ⟨F, hF⟩ := hann
+      simp only [Value.toBC] at hwS ⊢
+      by_cases hn : n < V.length
+      · have hlk : BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) n =
+            some (vs.map Value.toBC) := BC.Variants.lookup_set_self (by simpa using hn)
+        have h₂ : BC.SharedSubtype D Δ Γ' (.variants T τs (V.set n (some (ws.map Value.toBC))))
+            (.variants T τs (V.set n (some (vs.map Value.toBC)))) := by
+          have h := BC.SubtypeM.variants_set_fields (Γ := Γ') (Α := ∅) (md := .shared) (n := n)
+            (υs := ws.map Value.toBC) (υs' := vs.map Value.toBC) hwS (by simp [hlen])
+            (fun i hi _ => by
+              have hi' : i < vs.length := by simpa [hlen] using hi
+              have hwi := (BC.Ty.WellFormed.variants_inv hwS).2 n _ hlk i (by simpa using hi')
+              rw [List.getElem_map] at hwi
+              simpa only [List.getElem_map] using ih i hi' hwi Γ')
+          simpa only [List.set_set] using h
+        exact BC.SubtypeM.trans
+          ((hF.variants_set n (some (ws.map Value.toBC))).shared hD (h₂.wf_bwd hD hwS) Γ') h₂
+      · obtain ⟨W, hW, hlenW, -, -, -⟩ := hF.inv_variants
+        obtain ⟨-, -, rfl⟩ := BC.Ty.variants.inj hW
+        rw [List.set_eq_of_length_le (by omega)] at hwS ⊢
+        rw [List.set_eq_of_length_le (by omega)]
+        exact hF.shared hD hwS Γ'
   | @ifThenElse v w c c' s b τ_i_0 τ τ' hv hw _ hτ ih =>
       subst hv hw
       intro hwS Γ'
@@ -1115,7 +1254,8 @@ theorem Value.Realized.inv_cyclicMutLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis : B
   | cyclicMutLoan hv hw hs =>
       cases hv
       exact ⟨_, hw, hs⟩
-  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv | ifThenElse hv
+  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv | variants hv
+      | ifThenElse hv
   | mutLoan hv | virtualMutLoan hv | resLoan hv | cyclicResLoan hv | resBorrow hv
   | cyclicResBorrow hv | activatedResLoan hv | activatedResBorrow hv =>
       cases hv
@@ -1129,7 +1269,8 @@ theorem Value.Realized.inv_resBorrow {D : BC.DeclCtx} {Γ : LftCtx} {res : Bool}
   | resBorrow hv hw hs =>
       cases hv
       exact ⟨_, hw, hs⟩
-  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv | ifThenElse hv
+  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv | variants hv
+      | ifThenElse hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv | resLoan hv | cyclicResLoan hv
   | cyclicResBorrow hv | activatedResLoan hv | activatedResBorrow hv =>
       cases hv
@@ -1144,7 +1285,8 @@ theorem Value.Realized.inv_cyclicResBorrow {D : BC.DeclCtx} {Γ : LftCtx} {ℓ :
   | cyclicResBorrow hv hw hs =>
       cases hv
       exact ⟨_, hw, hs⟩
-  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv | ifThenElse hv
+  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv | variants hv
+      | ifThenElse hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv | resLoan hv | cyclicResLoan hv
   | resBorrow hv | activatedResLoan hv | activatedResBorrow hv =>
       cases hv
@@ -1174,6 +1316,11 @@ theorem Value.Realized.childAt {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       | field i => exact hlist hlen hall i
       | var | deref | loan | cycle | bot | ifThenElse => exact .none
   | adt hv hw hlen hall =>
+      subst hv hw
+      cases e with
+      | field i => exact hlist hlen hall i
+      | var | deref | loan | cycle | bot | ifThenElse => exact .none
+  | variants hv hw hlen hall _ _ =>
       subst hv hw
       cases e with
       | field i => exact hlist hlen hall i
@@ -1272,6 +1419,11 @@ theorem Value.Realized.exposed {D : BC.DeclCtx} {Γ : LftCtx} {s d : Value}
       simp only [Value.Exposed] at hx ⊢
       exact ⟨hx.1, Values.Exposed.of_get fun i hi =>
         ih i (by omega) (Values.Exposed.get hx.2 i (by omega))⟩
+  | variants hv hw hlen _ _ _ ih =>
+      subst hv hw
+      simp only [Value.Exposed] at hx ⊢
+      exact Values.Exposed.of_get fun i hi =>
+        ih i (by omega) (Values.Exposed.get hx i (by omega))
   | box hv hw _ ih | fakeMutLoan hv hw _ ih | mutBorrow hv hw _ ih | shrLoan hv hw _ _ ih
   | ifThenElse hv hw _ _ ih | resLoan hv hw _ _ ih =>
       subst hv hw
@@ -1336,11 +1488,25 @@ theorem CyclicRepr.realized {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | adt hv hw hlen _ ih =>
       subst hv hw
       intro hws
-      obtain ⟨q, αs₀, cs, ζ₀, φ₀, rfl, hq, hcs, hann⟩ := hrel.invert_back
+      rcases hrel.invert_back with ⟨q, αs₀, cs, ζ₀, φ₀, rfl, hq, hcs, hann⟩ |
+        ⟨cs, V, rfl, rfl, rfl, hcs, rfl, rfl, rfl⟩
+      · have hlen' := hcs.forall₂.length_eq
+        exact ⟨rfl, rfl, rfl, hq, CyclicReprList.of_getElem (hlen'.trans hlen) fun i hi =>
+          ih i (by omega) (hcs.forall₂.get hi (by omega))
+            (Values.WeakWellFormed.mem hws.2.1 (List.getElem_mem _)), rfl, hann⟩
+      · have hlen' := hcs.forall₂.length_eq
+        exact ⟨rfl, rfl, rfl, rfl, rfl, CyclicReprList.of_getElem (hlen'.trans hlen) fun i hi =>
+          ih i (by omega) (hcs.forall₂.get hi (by omega))
+            (Values.WeakWellFormed.mem hws.2.1 (List.getElem_mem _)), rfl, rfl, rfl⟩
+  | variants hv hw hlen _ _ hann ih =>
+      subst hv hw
+      intro hws
+      obtain ⟨cs, V₀, rfl, ⟨F, hF⟩, hcs⟩ := hrel.invert_back
+      obtain ⟨G, hG⟩ := hann
       have hlen' := hcs.forall₂.length_eq
-      exact ⟨rfl, rfl, rfl, hq, CyclicReprList.of_getElem (hlen'.trans hlen) fun i hi =>
+      exact ⟨rfl, rfl, rfl, ⟨F ∪ G, hF.trans hG⟩, CyclicReprList.of_getElem (hlen'.trans hlen) fun i hi =>
         ih i (by omega) (hcs.forall₂.get hi (by omega))
-          (Values.WeakWellFormed.mem hws.2.1 (List.getElem_mem _)), rfl, hann⟩
+          (Values.WeakWellFormed.mem hws.2.2 (List.getElem_mem _))⟩
   | box hv hw _ ih =>
       subst hv hw
       intro hws
@@ -1616,6 +1782,9 @@ theorem Value.Exposed.of_childAt {v : Value}
   | adt T n cons αs τs vs =>
       exact ⟨.inl (hroot rfl), Values.Exposed.of_get fun i hi =>
         hchild (.field i) vs[i] (by simp only [Value.childAt, List.getElem?_eq_getElem hi])⟩
+  | variants T n τs vs V =>
+      exact Values.Exposed.of_get fun i hi =>
+        hchild (.field i) vs[i] (by simp only [Value.childAt, List.getElem?_eq_getElem hi])
 
 /-! ### Chains of realizations -/
 
@@ -1661,7 +1830,8 @@ theorem Value.Realized.inv_cyclicMutBorrow {D : BC.DeclCtx} {Γ : LftCtx} {ℓ :
     y = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c := by
   cases h with
   | refl he => exact he
-  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv | ifThenElse hv
+  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv | variants hv
+      | ifThenElse hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv | resLoan hv | cyclicResLoan hv
   | resBorrow hv | cyclicResBorrow hv | activatedResLoan hv | activatedResBorrow hv => cases hv
 
@@ -1674,7 +1844,8 @@ theorem Value.Realized.inv_cyclicResLoan {D : BC.DeclCtx} {Γ : LftCtx} {vis : B
   | cyclicResLoan hv hw hs =>
       cases hv
       exact ⟨_, hw, hs⟩
-  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv | ifThenElse hv
+  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv | variants hv
+      | ifThenElse hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv | resLoan hv | resBorrow hv
   | cyclicResBorrow hv | activatedResLoan hv | activatedResBorrow hv => cases hv
 
@@ -1757,7 +1928,8 @@ theorem Value.Realized.inv_var {D : BC.DeclCtx} {Γ : BC.LftCtx} {x : String} {c
     (h : Value.Realized D Γ (.var x c) y) : y = .var x c := by
   cases h with
   | refl he => exact he
-  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv | ifThenElse hv
+  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv | variants hv
+      | ifThenElse hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv | resLoan hv | cyclicResLoan hv
   | resBorrow hv | cyclicResBorrow hv | activatedResLoan hv | activatedResBorrow hv => cases hv
 
@@ -1778,7 +1950,8 @@ theorem Value.Realized.inv_activatedResLoan {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | activatedResLoan hv hw hs =>
       cases hv
       exact ⟨_, hw, hs⟩
-  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv | ifThenElse hv
+  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv | variants hv
+      | ifThenElse hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv | resLoan hv | cyclicResLoan hv
   | resBorrow hv | cyclicResBorrow hv | activatedResBorrow hv => cases hv
 
@@ -1805,7 +1978,7 @@ theorem Value.Realized.inv_deadMutBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx}
     y = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v? := by
   cases h with
   | refl he => exact he
-  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv
+  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv | variants hv
   | ifThenElse hv | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
   | resLoan hv | cyclicResLoan hv | resBorrow hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv => cases hv
@@ -1826,7 +1999,7 @@ theorem Value.Realized.inv_deadShrBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx}
     y = .deadShrBorrow α τ₀ τ v? := by
   cases h with
   | refl he => exact he
-  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv
+  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv | variants hv
   | ifThenElse hv | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
   | resLoan hv | cyclicResLoan hv | resBorrow hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv => cases hv
@@ -1847,7 +2020,7 @@ theorem Value.Realized.inv_bot {D : BC.DeclCtx} {Γ : BC.LftCtx}
     y = .bot o τ := by
   cases h with
   | refl he => exact he
-  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv
+  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv | variants hv
   | ifThenElse hv | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
   | resLoan hv | cyclicResLoan hv | resBorrow hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv => cases hv
@@ -1871,7 +2044,7 @@ theorem Value.Realized.inv_shrLoan {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | shrLoan hv hw hvis _ =>
       cases hv
       exact ⟨_, _, hw, hvis⟩
-  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | adt hv | ifThenElse hv
+  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | adt hv | variants hv | ifThenElse hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv | resLoan hv
   | cyclicResLoan hv | resBorrow hv | cyclicResBorrow hv | activatedResLoan hv
   | activatedResBorrow hv => cases hv
@@ -1899,7 +2072,7 @@ theorem Value.Realized.inv_fakeMutLoan {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | fakeMutLoan hv hw _ =>
       cases hv
       exact ⟨_, hw⟩
-  | tuple hv | box hv | mutBorrow hv | shrLoan hv | adt hv | ifThenElse hv
+  | tuple hv | box hv | mutBorrow hv | shrLoan hv | adt hv | variants hv | ifThenElse hv
   | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv | resLoan hv
   | cyclicResLoan hv | resBorrow hv | cyclicResBorrow hv | activatedResLoan hv
   | activatedResBorrow hv => cases hv
@@ -1924,7 +2097,7 @@ theorem Value.Realized.inv_virtualMutLoan {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | virtualMutLoan hv hw _ =>
       cases hv
       exact ⟨_, _, hw⟩
-  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv
+  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv | variants hv
   | ifThenElse hv | mutLoan hv | cyclicMutLoan hv | resLoan hv
   | cyclicResLoan hv | resBorrow hv | cyclicResBorrow hv | activatedResLoan hv
   | activatedResBorrow hv => cases hv
@@ -1949,7 +2122,7 @@ theorem Value.Realized.inv_activatedResBorrow {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | activatedResBorrow hv hw _ =>
       cases hv
       exact ⟨_, _, hw⟩
-  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv
+  | tuple hv | box hv | fakeMutLoan hv | mutBorrow hv | shrLoan hv | adt hv | variants hv
   | ifThenElse hv | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
   | resLoan hv | cyclicResLoan hv | resBorrow hv | cyclicResBorrow hv
   | activatedResLoan hv => cases hv

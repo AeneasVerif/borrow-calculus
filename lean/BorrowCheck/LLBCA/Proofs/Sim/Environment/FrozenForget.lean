@@ -224,6 +224,11 @@ private theorem allFrozen_shiftLft {Γ : BC.LftCtx} (τ : BC.Ty) :
       refine ⟨h.1, ?_, ih (c + 1) h.2.2⟩
       rintro _ ⟨τ', hτ', rfl⟩
       exact ihs τ' hτ' (c + 1) (h.2.1 τ' hτ')
+  | variants T τs V _ ihV =>
+      intro c h
+      rw [BC.Ty.shiftLft_variants]
+      simp only [BC.Ty.AllFrozen] at h ⊢
+      exact BC.Variants.forall_map_optMap_of (fun υs hυs υ hυ hf => ihV υs hυs υ hυ c hf) h
 
 private theorem frozen_substLftVar {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
     {αs : List (Option BC.LftVar)} {α : Option BC.LftVar}
@@ -395,6 +400,20 @@ private theorem allFrozen_substDecl {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
       · exact allFrozen_substDecl hnone.2.2 (fun a ha => hlft' a (by
           simp only [BC.Ty.lifetimes, Finset.mem_union]
           exact .inr ha)) hty'
+  | variants U σs V =>
+      simp only [BC.Ty.noEmptyLifetime] at hnone
+      rw [BC.Ty.substDecl_variants]
+      simp only [BC.Ty.AllFrozen]
+      intro υs' hυs' υ' hυ'
+      obtain ⟨υs, hυs, rfl⟩ := BC.Variants.some_mem_map_optMap.mp hυs'
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+      have hsize := List.sizeOf_lt_of_mem hυ
+      have hsizeV : sizeOf υs < sizeOf V := by
+        have := List.sizeOf_lt_of_mem hυs
+        simp only [Option.some.sizeOf_spec] at this
+        omega
+      exact allFrozen_substDecl (hnone.2 υs hυs υ hυ)
+        (fun a ha => hlft a (BC.Ty.mem_lifetimes_variants.mpr ⟨υs, hυs, υ, hυ, ha⟩)) hty
 termination_by sizeOf ρ
 decreasing_by
   all_goals

@@ -71,7 +71,7 @@ theorem Value.FoldedSpineAlong.hardInitLfts_m298B {v y : Value} {P' S : PathElem
           simp [Value.FoldedSpineAlong] at hyS
   | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | activatedResBorrow
-    | activatedResLoan | box | adt | bot | fnPtr | ifThenElse =>
+    | activatedResLoan | box | adt | variants | bot | fnPtr | ifThenElse =>
       simp [Value.hardInitLfts] at ha
 
 /-- A folded spine crosses no forgettability source. -/
@@ -111,7 +111,7 @@ theorem Value.FoldedSpineAlong.forgetFree_m298B :
             | var | deref | cycle | bot | field | ifThenElse => rfl
         | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
           | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
-          | cyclicResBorrow | activatedResLoan | box | adt | fnPtr | ifThenElse =>
+          | cyclicResBorrow | activatedResLoan | box | adt | variants | fnPtr | ifThenElse =>
             cases e with
             | var | deref | loan | cycle | bot | field | ifThenElse => rfl
       · rw [hc] at hc'

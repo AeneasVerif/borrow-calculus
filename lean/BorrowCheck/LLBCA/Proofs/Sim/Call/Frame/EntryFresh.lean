@@ -89,7 +89,7 @@ theorem Value.AvoidsHard.of_noHardPendingIn {Ξ : BC.LftCtx} {a : Lifetime} {v :
         exact ha hc
     | lit | var | tuple | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | activatedResLoan | activatedResBorrow | box | adt | bot | fnPtr | ifThenElse =>
+    | activatedResLoan | activatedResBorrow | box | adt | variants | bot | fnPtr | ifThenElse =>
         simp [Value.hardInitLfts] at hm
   · subst he
     exact ha hc.1
@@ -161,6 +161,27 @@ theorem Copy.avoidsHard {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {a : L
           have hi' : i < _ := hlen ▸ hi
           exact ih i hi' (hv.child (e := .field i)
             (by simp only [Value.childAt]; exact List.getElem?_eq_getElem hi'))
+      | _ => simp [Value.childAt] at hc
+  | adtVariants hv₀ hv' hlen _ _ _ _ _ _ _ _ _ _ _ ih =>
+      subst hv₀ hv'
+      refine Value.AvoidsHard.of_children ⟨by simp [Value.hardInitLfts], by simp⟩
+        fun e c hc => ?_
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+          have hi' : i < _ := hlen ▸ hi
+          exact ih i hi' (hv.child (e := .field i)
+            (by simp only [Value.childAt]; exact List.getElem?_eq_getElem hi'))
+      | _ => simp [Value.childAt] at hc
+  | variantsSkip hv₀ _ ih =>
+      subst hv₀
+      refine ih (Value.AvoidsHard.of_children ⟨by simp [Value.hardInitLfts], by simp⟩
+        fun e c hc => hv.child (e := e) ?_)
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc ⊢
+          exact hc
       | _ => simp [Value.childAt] at hc
   | shrLoan hv₀ _ ih | virtualMutLoanSkip hv₀ _ ih | fakeMutLoanSkip hv₀ _ ih
   | activatedResBorrowSkip hv₀ _ ih | activatedResLoanSkip hv₀ _ ih =>

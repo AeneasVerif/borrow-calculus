@@ -230,6 +230,26 @@ theorem Copy.phiFoldExists {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' 
             exact ih i (by omega) (h.child (e := .field i)
               (by simp only [Value.childAt]; exact List.getElem?_eq_getElem (by omega)))
         | _ => simp [Value.childAt] at hc
+  | adtVariants hv hout hlen _ _ _ _ _ _ _ _ _ _ _ ih =>
+      subst hv hout
+      refine Value.PhiFoldExistsV.of_node (fun _ _ _ _ _ _ _ _ he => by cases he) ?_
+      intro e c hc
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+          exact ih i (by omega) (h.child (e := .field i)
+            (by simp only [Value.childAt]; exact List.getElem?_eq_getElem (by omega)))
+      | _ => simp [Value.childAt] at hc
+  | variantsSkip hv _ ih =>
+      subst hv
+      refine ih (Value.PhiFoldExistsV.of_node (fun _ _ _ _ _ _ _ _ he => by cases he) ?_)
+      intro e c hc
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          exact h.child (e := .field i) (by simp only [Value.childAt]; exact hc)
+      | _ => simp [Value.childAt] at hc
   | shrLoan hv _ ih | virtualMutLoanSkip hv _ ih | fakeMutLoanSkip hv _ ih
   | activatedResBorrowSkip hv _ ih | activatedResLoanSkip hv _ ih =>
       subst hv

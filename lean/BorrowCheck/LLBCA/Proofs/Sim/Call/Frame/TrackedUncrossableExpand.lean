@@ -42,7 +42,7 @@ theorem Ty.expandFn_peel (s : SymbolicId) (b : Bool) :
         exact h he.1.symm
   | .lit _ | .var _ | .tuple _ | .mutBorrow _ _ _ | .shrBorrow _ _ | .mutLoan _ _
   | .shrLoan _ _ | .resBorrow _ _ _ _ | .resLoan _ _ _ _ _ | .box _ | .adt _ _ _
-  | .cons _ _ _ _ | .bot _ | .fnPtr _ _ _ _ | .symbolic _ _ =>
+  | .cons _ _ _ _ | .variants _ _ _ | .bot _ | .fnPtr _ _ _ _ | .symbolic _ _ =>
       ⟨_, fun _ _ h => h, rfl, fun _ _ he => by cases he⟩
 
 theorem Ty.expandFn_ite_ne {s s' : SymbolicId} {b : Bool} (hne : s ≠ s') (τ₀ τ₁ : Ty) :
@@ -67,7 +67,7 @@ theorem Ty.StructAtI.of_expandFn {s : SymbolicId} {b : Bool} {σ : Ty} {P : Path
           rw [Ty.expandFn_ite_ne (by rintro rfl; exact hn τ₀ τ₁ rfl)] at hτ
           cases hτ
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan
-      | box | adt | cons | fnPtr | symbolic => simp [Ty.expandFn] at hτ
+      | box | adt | cons | variants | fnPtr | symbolic => simp [Ty.expandFn] at hτ
   | box _ ih =>
       intro τ hτ
       obtain ⟨τ', hS, hE, hn⟩ := Ty.expandFn_peel s b τ
@@ -81,7 +81,7 @@ theorem Ty.StructAtI.of_expandFn {s : SymbolicId} {b : Bool} {σ : Ty} {P : Path
           rw [Ty.expandFn_ite_ne (by rintro rfl; exact hn τ₀ τ₁ rfl)] at hτ
           cases hτ
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan
-      | bot | adt | cons | fnPtr | symbolic => simp [Ty.expandFn] at hτ
+      | bot | adt | cons | variants | fnPtr | symbolic => simp [Ty.expandFn] at hτ
   | tuple hget _ ih =>
       intro τ hτ
       obtain ⟨τ', hS, hE, hn⟩ := Ty.expandFn_peel s b τ
@@ -98,7 +98,7 @@ theorem Ty.StructAtI.of_expandFn {s : SymbolicId} {b : Bool} {σ : Ty} {P : Path
           rw [Ty.expandFn_ite_ne (by rintro rfl; exact hn τ₀ τ₁ rfl)] at hτ
           cases hτ
       | lit | var | box | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan
-      | bot | adt | cons | fnPtr | symbolic => simp [Ty.expandFn] at hτ
+      | bot | adt | cons | variants | fnPtr | symbolic => simp [Ty.expandFn] at hτ
   | cons hget _ ih =>
       intro τ hτ
       obtain ⟨τ', hS, hE, hn⟩ := Ty.expandFn_peel s b τ
@@ -115,7 +115,7 @@ theorem Ty.StructAtI.of_expandFn {s : SymbolicId} {b : Bool} {σ : Ty} {P : Path
           rw [Ty.expandFn_ite_ne (by rintro rfl; exact hn τ₀ τ₁ rfl)] at hτ
           cases hτ
       | lit | var | box | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan
-      | bot | adt | tuple | fnPtr | symbolic => simp [Ty.expandFn] at hτ
+      | bot | adt | tuple | variants | fnPtr | symbolic => simp [Ty.expandFn] at hτ
   | mutBorrow _ ih =>
       intro τ hτ
       obtain ⟨τ', hS, hE, hn⟩ := Ty.expandFn_peel s b τ
@@ -129,7 +129,7 @@ theorem Ty.StructAtI.of_expandFn {s : SymbolicId} {b : Bool} {σ : Ty} {P : Path
           rw [Ty.expandFn_ite_ne (by rintro rfl; exact hn τ₀ τ₁ rfl)] at hτ
           cases hτ
       | lit | var | box | tuple | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan
-      | bot | adt | cons | fnPtr | symbolic => simp [Ty.expandFn] at hτ
+      | bot | adt | cons | variants | fnPtr | symbolic => simp [Ty.expandFn] at hτ
   | ite₀ _ ih =>
       intro τ hτ
       obtain ⟨τ', hS, hE, hn⟩ := Ty.expandFn_peel s b τ
@@ -141,7 +141,8 @@ theorem Ty.StructAtI.of_expandFn {s : SymbolicId} {b : Bool} {σ : Ty} {P : Path
           obtain ⟨A', hA⟩ := ih hm τ₀ hτ.2.1
           exact ⟨A', hS _ _ (.ite₀ hA)⟩
       | lit | var | box | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow
-      | resLoan | bot | adt | cons | fnPtr | symbolic => simp [Ty.expandFn] at hτ
+      | resLoan | bot | adt | cons | variants | fnPtr | symbolic =>
+          simp [Ty.expandFn] at hτ
   | ite₁ _ ih =>
       intro τ hτ
       obtain ⟨τ', hS, hE, hn⟩ := Ty.expandFn_peel s b τ
@@ -153,7 +154,8 @@ theorem Ty.StructAtI.of_expandFn {s : SymbolicId} {b : Bool} {σ : Ty} {P : Path
           obtain ⟨A', hA⟩ := ih hm τ₁ hτ.2.2
           exact ⟨A', hS _ _ (.ite₁ hA)⟩
       | lit | var | box | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow
-      | resLoan | bot | adt | cons | fnPtr | symbolic => simp [Ty.expandFn] at hτ
+      | resLoan | bot | adt | cons | variants | fnPtr | symbolic =>
+          simp [Ty.expandFn] at hτ
 
 /-! ### Inversions of `StructAtI` at a `⊥` -/
 
@@ -208,6 +210,7 @@ theorem Ty.StructAtI.of_substDecl_expandFn (s : SymbolicId) (b : Bool) (T_d : Ty
     (motive_2 := fun fs => ∀ f ∈ fs, ∀ (P : PathElems) (A : Ty),
       Ty.StructAtI (f.substDecl T_d L (τs.map (Ty.expandFn s b))) P (.bot A) →
       ∃ A', Ty.StructAtI (f.substDecl T_d L τs) P (.bot A'))
+    (motive_3 := fun _ => True) (motive_4 := fun _ => True)
     (t := f)
   case var =>
     intro a P A h
@@ -298,12 +301,20 @@ theorem Ty.StructAtI.of_substDecl_expandFn (s : SymbolicId) (b : Bool) (T_d : Ty
     intro s' τ P A h
     simp only [Ty.substDecl] at h
     cases h
+  case variants =>
+    intro U υs V _ _ P A h
+    rw [Ty.substDecl_variants] at h
+    cases h
   case nil => exact fun f hf => absurd hf List.not_mem_nil
   case cons =>
     intro v vs ih ihs f hf
     rcases List.mem_cons.mp hf with rfl | hf
     · exact ih
     · exact ihs f hf
+  case nil => trivial
+  case cons => exact fun _ _ _ _ => trivial
+  case none => trivial
+  case some => exact fun _ _ => trivial
 
 /-- **(T) The field types of a folded value whose type arguments were expanded** reach a `⊥` only
     where those of the unexpanded arguments do. -/
@@ -511,7 +522,7 @@ theorem Value.foldedSpineAlong_single_of_expandFn {s : SymbolicId} {c : Bool} {v
       cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp_all [Value.FoldedSpineAlong]
   | bot o τ | deadMutBorrow _ _ _ _ τ o | deadShrBorrow _ _ τ o =>
       cases o with | none | some _ => cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp_all [Value.expandFn, Value.FoldedSpineAlong]
-  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | fnPtr => cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp_all [Value.expandFn, Value.FoldedSpineAlong]
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | variants | fnPtr => cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp_all [Value.expandFn, Value.FoldedSpineAlong]
 
 /-- A single box/borrow/conditional step of the expansion of a node that is not a conditional on
     `s` is one of the node. -/
@@ -531,7 +542,7 @@ theorem Value.boxBorrowIteAlong_single_of_expandFn {s : SymbolicId} {c : Bool} {
   | resLoan res =>
       cases res with
       | false | true => cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp_all [Value.expandFn, Value.BoxBorrowIteAlong]
-  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | fnPtr => cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp_all [Value.expandFn, Value.BoxBorrowIteAlong]
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | variants | fnPtr => cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp_all [Value.expandFn, Value.BoxBorrowIteAlong]
 
 /-- **Folded spines pull back across the expansion**, along `Value.backProjs` (folded spines
     pass conditionals). -/

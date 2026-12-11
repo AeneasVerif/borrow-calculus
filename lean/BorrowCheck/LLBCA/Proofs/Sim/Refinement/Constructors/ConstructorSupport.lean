@@ -128,6 +128,17 @@ theorem ConstructorRefines.initial_supportRec
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact ⟨h.1, h.2.1, hf Γ h.2.2.1, h.2.2.2⟩
   case h_11 =>
+      obtain ⟨rfl, rfl, σs, hσ, hlen, h⟩ := h
+      have hmem := Variants.lookup_mem hσ
+      obtain ⟨hl, hf⟩ := list_initial_support hlen (fun i hi hi' =>
+        (h i hi hi').initial_supportRec hD
+          (((Ty.WellFormed.variants_inv hw.toWF).2 _ σs hσ i hi').toV))
+      refine ⟨fun Γ hv => Ty.ValidLifetimes_cons.mpr
+          (hl Γ ((Ty.ValidLifetimes_variants.mp hv) σs hmem)), ?_⟩
+      intro Γ hfr
+      simp only [BCValueAllFrozenDeep] at hfr ⊢
+      exact hf Γ (hfr σs hmem)
+  case h_12 =>
       cases h
       exact ⟨fun Γ h => h, fun Γ h => h⟩
 termination_by sizeOf new

@@ -310,6 +310,10 @@ theorem Env.CurrentViews.placeEval
       obtain ⟨c, hget', hc⟩ := hcs.lookup hget
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .fieldAdt rfl hget' rfl he, ho⟩
+  | fieldVariants hv hget hp hr ih =>
+      subst_vars
+      obtain ⟨out', he, ho⟩ := ih (LLBCA.CurrentViews.refl _)
+      exact ⟨out', .fieldVariants rfl hget rfl he, ho⟩
 
 end BorrowCheck.LLBCA
 

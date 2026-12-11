@@ -24,12 +24,13 @@ namespace BorrowCheck.BC
 theorem Ty.sizeOf_pos' (v : Ty) : 0 < sizeOf v := by
   cases v with
   | lit | var | mutBorrow | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | box | tuple | adt
-    | cons | bot | fnPtr | symbolic | ifThenElse =>
+    | cons | bot | fnPtr | symbolic | ifThenElse | variants =>
     simp only [Ty.lit.sizeOf_spec, Ty.var.sizeOf_spec, Ty.tuple.sizeOf_spec,
       Ty.mutBorrow.sizeOf_spec, Ty.mutLoan.sizeOf_spec, Ty.shrBorrow.sizeOf_spec,
       Ty.shrLoan.sizeOf_spec, Ty.resBorrow.sizeOf_spec, Ty.resLoan.sizeOf_spec,
       Ty.box.sizeOf_spec, Ty.adt.sizeOf_spec, Ty.cons.sizeOf_spec, Ty.bot.sizeOf_spec,
-      Ty.fnPtr.sizeOf_spec, Ty.symbolic.sizeOf_spec, Ty.ifThenElse.sizeOf_spec]; omega
+      Ty.fnPtr.sizeOf_spec, Ty.symbolic.sizeOf_spec, Ty.ifThenElse.sizeOf_spec,
+      Ty.variants.sizeOf_spec]; omega
 
 /-- **The path-image target condition** (see the module docstring). -/
 def ImgOK (D : DeclCtx) (Bad : Option Lifetime → Prop) (u u' : Ty) (L : Ty → Prop) :
@@ -63,7 +64,15 @@ def ImgOK (D : DeclCtx) (Bad : Option Lifetime → Prop) (u u' : Ty) (L : Ty →
         σ = .resLoan α τ_p σ₀ β τ_f → σ' = .resLoan α₁ τ_p₁ σ₀' β₁ τ_f₁ →
         τ = .resLoan α₂ τ_p₂ τ_c β₂ τ_f₂ → ImgOK D Bad u u' L σ₀ σ₀' τ_c) ∧
       (∀ s σ₀ σ₁ s₁ σ₀' σ₁' s₂ τ₀ τ₁, σ = .ifThenElse s σ₀ σ₁ → σ' = .ifThenElse s₁ σ₀' σ₁' →
-        τ = .ifThenElse s₂ τ₀ τ₁ → ImgOK D Bad u u' L σ₀ σ₀' τ₀ ∧ ImgOK D Bad u u' L σ₁ σ₁' τ₁)
+        τ = .ifThenElse s₂ τ₀ τ₁ → ImgOK D Bad u u' L σ₀ σ₀' τ₀ ∧ ImgOK D Bad u u' L σ₁ σ₁' τ₁) ∧
+      (∀ T n τs υs T₁ n₁ τs₁ υs' T₂ τs₂ W ws, σ = .cons T n τs υs → σ' = .cons T₁ n₁ τs₁ υs' →
+        τ = .variants T₂ τs₂ W → Variants.lookup W n = some ws →
+        ∀ j (h₁ : j < υs.length) (h₂ : j < υs'.length) (h₃ : j < ws.length),
+          ImgOK D Bad u u' L υs[j] υs'[j] ws[j]) ∧
+      (∀ T τs V T₁ τs₁ V' n υs υs' k τ₀, σ = .variants T τs V → σ' = .variants T₁ τs₁ V' →
+        Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+        ∀ (h₁ : k < υs.length) (h₂ : k < υs'.length), Ty.VariantsFieldStep_m638 D T n k τ τ₀ →
+          ImgOK D Bad u u' L υs[k] υs'[k] τ₀)
 termination_by σ _ τ => (sizeOf σ, sizeOf τ)
 decreasing_by
   · subst_vars
@@ -109,6 +118,18 @@ decreasing_by
     exact Prod.Lex.left _ _ (by simp only [Ty.ifThenElse.sizeOf_spec]; omega)
   · subst_vars
     exact Prod.Lex.left _ _ (by simp only [Ty.ifThenElse.sizeOf_spec]; omega)
+  · subst_vars
+    exact Prod.Lex.left _ _ (by
+      have := List.sizeOf_lt_of_mem (List.getElem_mem h₁)
+      simp only [Ty.cons.sizeOf_spec]
+      omega)
+  · subst_vars
+    exact Prod.Lex.left _ _ (by
+      have h₃ := List.sizeOf_lt_of_mem (List.getElem_mem h₁)
+      have h₄ := List.sizeOf_lt_of_mem (Variants.lookup_mem (V := V) (υs := υs) (by assumption))
+      simp only [Option.some.sizeOf_spec] at h₄
+      simp only [Ty.variants.sizeOf_spec]
+      omega)
 
 section ImgOK
 
@@ -144,7 +165,15 @@ theorem ImgOK.unfold {σ σ' τ : Ty} (h : ImgOK D Bad u u' L σ σ' τ) (hne : 
         σ = .resLoan α τ_p σ₀ β τ_f → σ' = .resLoan α₁ τ_p₁ σ₀' β₁ τ_f₁ →
         τ = .resLoan α₂ τ_p₂ τ_c β₂ τ_f₂ → ImgOK D Bad u u' L σ₀ σ₀' τ_c) ∧
       (∀ s σ₀ σ₁ s₁ σ₀' σ₁' s₂ τ₀ τ₁, σ = .ifThenElse s σ₀ σ₁ → σ' = .ifThenElse s₁ σ₀' σ₁' →
-        τ = .ifThenElse s₂ τ₀ τ₁ → ImgOK D Bad u u' L σ₀ σ₀' τ₀ ∧ ImgOK D Bad u u' L σ₁ σ₁' τ₁) := by
+        τ = .ifThenElse s₂ τ₀ τ₁ → ImgOK D Bad u u' L σ₀ σ₀' τ₀ ∧ ImgOK D Bad u u' L σ₁ σ₁' τ₁) ∧
+      (∀ T n τs υs T₁ n₁ τs₁ υs' T₂ τs₂ W ws, σ = .cons T n τs υs → σ' = .cons T₁ n₁ τs₁ υs' →
+        τ = .variants T₂ τs₂ W → Variants.lookup W n = some ws →
+        ∀ j (h₁ : j < υs.length) (h₂ : j < υs'.length) (h₃ : j < ws.length),
+          ImgOK D Bad u u' L υs[j] υs'[j] ws[j]) ∧
+      (∀ T τs V T₁ τs₁ V' n υs υs' k τ₀, σ = .variants T τs V → σ' = .variants T₁ τs₁ V' →
+        Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+        ∀ (h₁ : k < υs.length) (h₂ : k < υs'.length), Ty.VariantsFieldStep_m638 D T n k τ τ₀ →
+          ImgOK D Bad u u' L υs[k] υs'[k] τ₀) := by
   rw [ImgOK] at h
   exact h hne
 
@@ -214,11 +243,42 @@ theorem ImgOK.spineTgt : SpineTgt D Bad (ImgOK D Bad u u' L) where
     (h.unfold (fun he => hc (by cases he; rfl))).2.2.2.2.2.2.2.2.2.2.2.2.1
       _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl rfl rfl
   iteLeft hc h :=
-    ((h.unfold (fun he => hc (by cases he; rfl))).2.2.2.2.2.2.2.2.2.2.2.2.2
+    ((h.unfold (fun he => hc (by cases he; rfl))).2.2.2.2.2.2.2.2.2.2.2.2.2.1
       _ _ _ _ _ _ _ _ _ rfl rfl rfl).1
   iteRight hc h :=
-    ((h.unfold (fun he => hc (by cases he; rfl))).2.2.2.2.2.2.2.2.2.2.2.2.2
+    ((h.unfold (fun he => hc (by cases he; rfl))).2.2.2.2.2.2.2.2.2.2.2.2.2.1
       _ _ _ _ _ _ _ _ _ rfl rfl rfl).2
+  consVariants := by
+    intro Tn n τs υs τs₂ W υs₂ k σ₀ σ₀' τ' hget hl hget' hc h
+    obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
+    obtain ⟨hk', e₀'⟩ := List.getElem?_eq_some_iff.mp hget'
+    have hne : Ty.cons Tn n τs υs ≠ .cons Tn n τs (υs.set k σ₀') := fun he => hc (by
+      have h' := congrArg (·[k]?) (Ty.cons.inj he).2.2.2
+      simp only [List.getElem?_set_self hk, hget, Option.some.injEq] at h'
+      exact h')
+    have h₁ := (h.unfold hne).2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ _ _ _ _ _ _ _ _ _ _ _ rfl rfl rfl hl
+      k hk (by simpa using hk) hk'
+    simp only [List.getElem_set_self] at h₁
+    rw [e₀, e₀'] at h₁
+    exact h₁
+  variants := by
+    intro Tn τs W n υs k σ₀ σ₀' τ τ₀ hl hget hc h hvs
+    obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
+    have hnW : n < W.length := Variants.lt_length_of_lookup hl
+    have hl' : Variants.lookup (W.set n (some (υs.set k σ₀'))) n = some (υs.set k σ₀') :=
+      Variants.lookup_set_self hnW
+    have hne : Ty.variants Tn τs W ≠ .variants Tn τs (W.set n (some (υs.set k σ₀'))) :=
+      fun he => hc (by
+        have hW := (Ty.variants.inj he).2.2
+        rw [← hW, hl, Option.some.injEq] at hl'
+        have h' := congrArg (·[k]?) hl'
+        simp only [List.getElem?_set_self hk, hget, Option.some.injEq] at h'
+        exact h')
+    have h₁ := (h.unfold hne).2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 _ _ _ _ _ _ n υs (υs.set k σ₀') k τ₀
+      rfl rfl hl hl' hk (by simpa using hk) hvs
+    simp only [List.getElem_set_self] at h₁
+    rw [e₀] at h₁
+    exact h₁
 
 end ImgOK
 
@@ -283,6 +343,12 @@ theorem Ty.SpinePath.wf_leaf {S : Ty → Ty → Ty → Prop} {R : Option Lifetim
   | @iteRight s τ₀ σ₀ σ₀' _ ih =>
       exact fun hne hw => ih (fun he => hne (by rw [he]))
         (Ty.WellFormed.ifThenElse_iff.mp hw).2.2
+  | @variants Tn τs W n υs k σ₀ σ₀' hl hget _ ih =>
+      intro hne hw
+      obtain ⟨hk, e₀⟩ := List.getElem?_eq_some_iff.mp hget
+      refine ih (fun he => hne ?_) (by rw [← e₀]; exact (Ty.WellFormed.variants_inv hw).2 _ _ hl _ hk)
+      subst he
+      rw [← e₀, List.set_getElem_self, Variants.set_lookup_self_m639 hl]
 
 /-- **The NORM crossing with the path-image target condition** (R0′ item 2): as
     `BC.SubtypeTF.normPath`, but the target need only satisfy `BC.NormImgOK` (the region at

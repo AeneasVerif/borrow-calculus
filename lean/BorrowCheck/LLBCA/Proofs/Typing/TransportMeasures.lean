@@ -64,6 +64,8 @@ noncomputable def Value.transportWork : Value → Nat
   | .adt T n _ αs ts vs _ _ _ =>
       3 + sizeOf T + sizeOf n + 3 * sizeOf (αs.map Prod.fst) + bcListWork ts +
         Values.transportWork vs + vs.length
+  | .variants T n ts vs V =>
+      3 + sizeOf T + sizeOf n + bcListWork ts + 3 * sizeOf V + Values.transportWork vs + vs.length
   | .bot none τ => 1 + sizeOf τ
   | .bot (some v) τ => 1 + v.transportWork + sizeOf τ
   | .fnPtr _ τs τ_fn _ => 1 + bcListWork τs + bcValueWork τ_fn
@@ -101,6 +103,7 @@ def Value.NoHardPending (Alpha : Finset Lifetime) : Value → Prop
   | .cyclicResBorrow _ _ β₀ _ _ _ _ _ => β₀ ∉ Alpha
   | .box v => v.NoHardPending Alpha
   | .adt _ _ _ _ _ vs _ _ _ => Values.NoHardPending Alpha vs
+  | .variants _ _ _ vs _ => Values.NoHardPending Alpha vs
   | .bot none _ => True
   | .bot (some v) _ => v.NoHardPending Alpha
   | .fnPtr .. => True
@@ -142,6 +145,7 @@ noncomputable def Value.hardCount (Alpha : Finset Lifetime) : Value → Nat
   | .cyclicResBorrow _ _ β₀ _ _ _ _ _ => if β₀ ∈ Alpha then 1 else 0
   | .box v => v.hardCount Alpha
   | .adt _ _ _ _ _ vs _ _ _ => Values.hardCount Alpha vs
+  | .variants _ _ _ vs _ => Values.hardCount Alpha vs
   | .bot none _ => 0
   | .bot (some v) _ => v.hardCount Alpha
   | .fnPtr .. => 0
@@ -235,6 +239,17 @@ private theorem Values.noHardPending_iff {Alpha : Finset Lifetime} {vs : List Va
           exact ih (sizeOf vs[i]) (by
             have hs := Values.getElem_sizeOf_lt vs i hi
             simp only [Value.adt.sizeOf_spec] at hsize
+            omega) rfl
+      | variants T tag ts vs V =>
+          rw [Value.hardCount, Value.NoHardPending, Values.hardCount_eq_zero_iff,
+            Values.noHardPending_iff]
+          apply forall_congr'
+          intro i
+          apply forall_congr'
+          intro hi
+          exact ih (sizeOf vs[i]) (by
+            have hs := Values.getElem_sizeOf_lt vs i hi
+            simp only [Value.variants.sizeOf_spec] at hsize
             omega) rfl
 
 @[simp] theorem Values.transportWork_append_one (vs : List Value) (v : Value) :

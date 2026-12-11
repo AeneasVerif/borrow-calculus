@@ -46,6 +46,9 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Ty} (h : v.toBC = τ) {P : Prop}
       v = .adt T index true αs? τs vs ηs ζ φ → (hlen : vs.length = fields.length) →
       (∀ i (hi : i < vs.length), vs[i].toBC = fields[i]) →
       τ = .cons T index τs fields → P)
+    (variants : ∀ {T index τs vs V},
+      v = .variants T index τs vs V →
+      τ = .variants T τs (V.set index (some (vs.map Value.toBC))) → P)
     (deadMutBorrow : ∀ {α τ_p_0 τ_p τ_c_0 τ_c v?},
       v = .deadMutBorrow α τ_p_0 τ_p τ_c_0 τ_c v? → τ = .mutBorrow α τ_p τ_c → P)
     (virtualMutLoan : ∀ {α₀ α inner τ_f τs},
@@ -194,6 +197,8 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Ty} (h : v.toBC = τ) {P : Prop}
           apply cons (fields := vs.map Value.toBC) rfl (by simp)
             (fun i hi => (List.getElem_map Value.toBC).symm)
           simpa only [Value.toBC] using h.symm
+  | variants T index τs vs V =>
+      exact variants rfl (by simpa only [Value.toBC] using h.symm)
   | bot inner τ_inner =>
       exact bot rfl (by simpa only [Value.toBC] using h.symm)
   | fnPtr f τs τ_fn τ_fn_0 =>
@@ -321,6 +326,20 @@ private theorem sizeOf_ofOpts_le (αs : List (Option Lifetime)) :
       simp only [List.bind_eq_flatMap, List.flatMap_cons, List.pure_def,
         List.singleton_append, List.cons.sizeOf_spec] at ih ⊢
       omega
+
+private theorem sizeOf_set_le {α : Type} [SizeOf α] (l : List α) (n : Nat) (x : α) :
+    sizeOf (l.set n x) ≤ sizeOf l + sizeOf x := by
+  induction l generalizing n with
+  | nil => simp
+  | cons a l ih =>
+      cases n with
+      | zero =>
+          simp only [List.set_cons_zero, List.cons.sizeOf_spec]
+          omega
+      | succ n =>
+          have := ih n
+          simp only [List.set_cons_succ, List.cons.sizeOf_spec]
+          omega
 
 mutual
 /-- Structural size bound for total conversion. -/
@@ -502,6 +521,12 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
           have h := Values.toBC_sizeOf_le vs
           simp only [Value.toBC, Value.adt.sizeOf_spec, BC.Ty.cons.sizeOf_spec]
           omega
+  | variants T n τs vs V =>
+      have h := Values.toBC_sizeOf_le vs
+      have hs := sizeOf_set_le V n (some (vs.map Value.toBC))
+      simp only [Option.some.sizeOf_spec] at hs
+      simp only [Value.toBC, Value.variants.sizeOf_spec, BC.Ty.variants.sizeOf_spec]
+      omega
   | bot inner τ =>
       simp only [Value.toBC, Value.bot.sizeOf_spec, BC.Ty.bot.sizeOf_spec]
       omega

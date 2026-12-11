@@ -77,7 +77,7 @@ theorem Env.RealStepClass_m75D.fksViewHid_m119D {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨-, -, -, -, -, -, hhid, hanc'⟩ := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hanc
       exact h.fksViewHid_m119D hI hhid hanc' hmb
   | toBCRewrite h hanc _ hmb =>
-      obtain ⟨-, -, -, -, -, -, hhid, hanc'⟩ := h.reorg hs.1 hs.2.2.1 hs.2.2.2.1 hanc
+      obtain ⟨-, -, -, -, -, -, hhid, hanc'⟩ := h.reorg hs.1 hs.2.1 hs.2.2.1 hs.2.2.2.1 hanc
       exact h.fksViewHid_m375B hI hhid hanc' hmb
 
 /-- **Every step of the restricted classes keeps the variable payloads** (round m119D, the

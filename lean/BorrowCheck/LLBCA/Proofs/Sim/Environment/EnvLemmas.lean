@@ -110,6 +110,9 @@ theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : Path → Path)
   | fieldAdt hv hg hP hi ih =>
       apply PlaceEval.fieldAdt hv hg hP
       simpa only [happend] using ih
+  | fieldVariants hv hg hP hi ih =>
+      apply PlaceEval.fieldVariants hv hg hP
+      simpa only [happend] using ih
 
 /-- Place evaluation only consults its lifetime context for the `γ ≤ α₀` side conditions of a
     `deref γ` capability, so it moves to any context that keeps those inclusions. -/
@@ -160,6 +163,7 @@ theorem PlaceEval.changeCtx {Γ Γ' : BC.LftCtx} {Ω : Env} {k : Capa}
   | enterDeadMutBorrow hv _ ih => exact .enterDeadMutBorrow hv (ih hle)
   | enterDeadShrBorrow hv _ ih => exact .enterDeadShrBorrow hv (ih hle)
   | fieldTuple hv hg hP _ ih => exact .fieldTuple hv hg hP (ih hle)
+  | fieldVariants hv hg hP _ ih => exact .fieldVariants hv hg hP (ih hle)
   | fieldAdt hv hg hP _ ih => exact .fieldAdt hv hg hP (ih hle)
 
 /-- `PlaceEval.changeCtx` for a capability other than `deref γ`. -/
@@ -271,6 +275,10 @@ theorem PlaceEval.mapEnvRel {Γ : BC.LftCtx} {Ω Ω' : Env} (R : Path → Path �
       intro π₀ hπ
       obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.field _) hπ)
       exact ⟨q, hq, .fieldAdt hv hg hP hp⟩
+  | fieldVariants hv hg hP hi ih =>
+      intro π₀ hπ
+      obtain ⟨q, hq, hp⟩ := ih (happend (PathElem.field _) hπ)
+      exact ⟨q, hq, .fieldVariants hv hg hP hp⟩
 
 /-- The shared content read below a visible shared loan. -/
 theorem EnvRead.shrLoan_content {Ω : Env} {π : Path} {vis : Bool} {ℓ : LoanId}
@@ -688,6 +696,14 @@ theorem PlaceEval.deref_covered {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       have hr := hQ.read_endpoint hsl
       refine ih hk ⟨_, hQ.then
         (.fieldAdt rfl hlookup rfl (.base rfl rfl))⟩ ?_
+      rw [Env.alphaAt_append hr]
+      simpa only [Value.alphaAt, hlookup] using hcov
+  | fieldVariants hv hlookup hP _ ih =>
+      subst hv hP
+      obtain ⟨Q, hQ⟩ := hpre
+      have hr := hQ.read_endpoint hsl
+      refine ih hk ⟨_, hQ.then
+        (.fieldVariants rfl hlookup rfl (.base rfl rfl))⟩ ?_
       rw [Env.alphaAt_append hr]
       simpa only [Value.alphaAt, hlookup] using hcov
 

@@ -67,7 +67,7 @@ theorem Write.adt_header_cons {x nv x' : Value} {e : PathElem} {S : PathElems}
   | deadMutBorrow _ _ ho _ | deadShrBorrow _ _ ho _
   | shrLoan _ _ ho _ | activatedResBorrow _ _ ho _ | resLoan _ _ ho _
   | activatedResLoan _ _ ho _ | cyclicResLoan _ _ ho _ | fieldTuple _ _ _ ho _
-  | ifThenElse _ _ ho _ =>
+  | fieldVariants _ _ _ ho _ | ifThenElse _ _ ho _ =>
       rw [ho] at hx'
       cases hx'
 

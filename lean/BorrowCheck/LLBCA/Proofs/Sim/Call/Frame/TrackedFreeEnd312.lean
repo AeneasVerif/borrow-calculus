@@ -626,7 +626,8 @@ theorem Value.EndLifetimes.spineNames_back_m312A {Γ : BC.LftCtx} {v v' : Value}
   | resBorrow _ hv' | activatedResBorrow _ hv' | cyclicResBorrow _ hv' | activatedResLoan _ hv'
   | cyclicResLoan _ hv' | box _ hv' | botNone _ hv' | botSome _ hv' | tuple _ hv'
   | mutBorrow _ hv' | deadMutBorrowNone _ hv' | deadMutBorrowSome _ hv' | cyclicMutBorrow _ hv'
-  | pinnedMutBorrow _ hv' | virtualMutLoan _ hv' | cons _ hv' | fnPtr _ hv' | ifThenElse _ hv' =>
+  | pinnedMutBorrow _ hv' | virtualMutLoan _ hv' | cons _ hv' | fnPtr _ hv' | ifThenElse _ hv'
+  | variants _ hv' =>
       subst hv'
       simp [Value.SpineNames_m312A] at hn
 

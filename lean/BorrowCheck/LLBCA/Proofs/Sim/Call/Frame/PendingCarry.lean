@@ -79,6 +79,7 @@ theorem Env.KillStepsOutsideP.write_lower {Γ : BC.LftCtx} {F : Finset Lifetime}
     {old new : Value} (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hs : old.SameShape new)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Γ.extend X []) Α new.toBC old.toBC)
+    (hvw : Env.VariantsWf D Δ Ω)
     (hat : ∀ ℓ α₀ α τ_p_0 τ_p w, new = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
       ¬ Ω'.VisiblePath π → Ω.OutsideCurFrame π → α₀ ∈ F → α₀ ∉ Γ.frozen →
       (α = none ∨ ¬ Ω'.InsideFoldedHiding π α₀) →
@@ -151,7 +152,7 @@ theorem Env.KillStepsOutsideP.write_lower {Γ : BC.LftCtx} {F : Finset Lifetime}
             subst hce
             exact hcs
           have hle : ∀ Α, BC.Subtype D Δ.toBC (Γ.extend X []) Α w.toBC w₀.toBC :=
-            hw₀.subtype_back_le (D := D) hread₀ hsub
+            hw₀.subtype_back_le (D := D) hread₀ hsub ((hvw _ _ hy).child (e := .deref) rfl)
           obtain ⟨hn₀, hs₀⟩ := h π_b ℓ a₀ a p₀ p w₀ hy hnv₀ hout₀ hF hfr hfold₀
           exact ⟨fun ha => ((hn₀ (hnh ha)).imp (hty hle) (hPd _)), fun ha => hty
             (fun Α => (hle Α).mono (BC.Ctx.Le.kill_self _ _)) (hs₀ ha)⟩

@@ -257,7 +257,7 @@ theorem Env.PassResLeftN_m570B.nonStruct_m574B {Γ : BC.LftCtx} {γs : List Life
   subst hηl
   /- the innermost opaque node above `K` -/
   have hnsQ : ¬ root.LoanSpineAlong false Q₀ := fun hl =>
-    hnvQ (Value.LoanSpineAlong.visible_m471B _ hl)
+    hnvQ (Value.LoanSpineAlong.visible_m471B _ hl (hwf.bindingsWf _ hmem).variantsGuarded_m638)
   obtain ⟨Q, e, R', X, c, hQe, hrX, hcX, hsR', hX⟩ := Value.PinAlong.innermostOpaque_m570B hpaQ₀ hnsQ
   have hpaQ : root.PinAlong Q := Value.PinAlong.prefix_of_append Q (hQe ▸ hpaQ₀)
   have hQs : root.FoldedSpineAlong Q := Value.PinAlong.foldedSpine Q hpaQ

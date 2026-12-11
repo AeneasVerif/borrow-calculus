@@ -145,7 +145,9 @@ theorem runtime_subtype_framed_pullback
   have hout : (E.withCurFrame bs).outFrames = E.outFrames :=
     congrArg (fun E : Env => Env.mk (E.elems.drop 1)) (Env.afterCurFrame_withCurFrame E bs)
   refine ⟨E.withCurFrame bs, η,
-    .single (.subtype rfl hs' hi'.core.wellFormedAndLive.allLive), hi', η.injective,
+    .single (.subtype rfl hs' hi'.core.wellFormedAndLive.allLive
+      (Env.VariantsValid.of_hidden hi'.core.wellFormedAndLive.allLive hi'.hiddenWf.2.2.1)),
+    hi', η.injective,
     hagree, (congrArg (BC.Env.substSymbolicIds η) hb).trans (env_substSymbolicIds_perm_symm ..),
     envSubtype_preserves_var_frozen hs' hv, ?_,
     fun _ _ _ hP3 => ⟨Env.KillCarry.of_outFrames_eq hout (fun a ha => by

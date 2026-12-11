@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 public import BorrowCheck.LLBCA.Proofs.Frozen
 public import BorrowCheck.LLBCA.Proofs.NoLifetimeValid
 public import BorrowCheck.BC.Proofs.Basic
+public import BorrowCheck.LLBCA.Proofs.Typing.VariantsTransport
 
 @[expose] public section
 
@@ -90,6 +91,8 @@ theorem Value.WeakWellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : 
           exact (hcomp k hk hk₀).trans
             (BC.TypeDecl.fieldTypesExists_compat_fieldTypes hD hd hτ.symm
               (fun v hv => (hargs v hv).toLayout) k hk' hk₀).symm
+  | variants =>
+      exact ⟨h.1, h.2.1, Values.WeakWellFormed.bcWellFormed hD h.2.2⟩
   | bot inner τ =>
       cases inner with
       | none => exact (show BC.Ty.WellFormed D Δ.toBC τ from h)
@@ -283,6 +286,12 @@ theorem Value.EndLifetimes.refl_of_valid {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
                   (hw.2.2 _ (List.getElem_mem hi)))
                 (bc_end_self hD hl.2.2.1 (hw.1.choose_spec.2.2.1 αs θ₀ rfl).2.2.1) rfl
                 (fun i hi => hs.get hi hi) (BC.LftCtx.endLft_eq_self hl.2.2.2.1).symm
+  | variants T n ts vs V =>
+      have hs := Values.EndLifetimes.refl_of_valid hD hw.2.2 hl.1
+      obtain ⟨hnone, ⟨T_d, -, -, hV, -⟩, -⟩ := hw
+      have hend : (BC.Ty.variants T ts V).EndLifetimes D Ξ (.variants T ts V) := by
+        exact bc_end_self hD hl.2 (hV.variants_phantom hnone)
+      exact .variants rfl rfl rfl (fun i hi => hs.get hi hi) hend
   | bot inner τ =>
       cases inner with
       | none => exact .botNone rfl rfl (.refl)

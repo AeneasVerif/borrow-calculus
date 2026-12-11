@@ -34,7 +34,7 @@ def LftVar.boundPart : Option LftVar → Option LftVar
 /-- Proof-only: **the landing shape of a BC type**: the nodes the landing walk enters (boxes,
     tuples, constructor fields, a mutable borrow's content, type-level loans, a reserved loan's
     current and future types, a reserved borrow's current type, an ADT's type arguments,
-    conditionals and `⊥`s), lifetimes and annotations erased. -/
+    conditionals, sets of variants and `⊥`s), lifetimes and annotations erased. -/
 def Ty.landShape : Ty → Ty
   | .box τ => .box τ.landShape
   | .tuple τs => .tuple (τs.map Ty.landShape)
@@ -47,7 +47,22 @@ def Ty.landShape : Ty → Ty
   | .adt T βs τs => .adt T (βs.map LftVar.boundPart) (τs.map Ty.landShape)
   | .bot _ => .bot (.var "")
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s τ₀.landShape τ₁.landShape
-  | _ => .var ""
+  | .variants T _ V => .variants T [] (V.map fun υs? => match _ : υs? with
+      | none => none
+      | some υs => some (υs.map Ty.landShape))
+  | .lit _ | .var _ | .shrBorrow _ _ | .fnPtr _ _ _ _ | .symbolic _ _ => .var ""
+
+/-- The landing shape of a set of variants, with the map over the variants written with
+    `Option.map`. -/
+theorem Ty.landShape_variants (T : String) (τs : List Ty) (V : List (Option (List Ty))) :
+    Ty.landShape (.variants T τs V) =
+      .variants T [] (V.map (Option.map (List.map Ty.landShape))) := by
+  simp only [Ty.landShape, Ty.variants.injEq, true_and]
+  congr 1
+  funext υs?
+  cases υs? with
+  | none => rfl
+  | some => rfl
 
 /-- Mapping the landing shape over two pointwise-equal-shape lists. -/
 theorem List.map_landShape_eq {τs τs' : List Ty} (hlen : τs.length = τs'.length)
@@ -131,6 +146,24 @@ theorem Ty.EndLifetimes.landShape_eq {D : DeclCtx} {Γ : LftCtx} {τ τ' : Ty}
       subst h₁ h₂
       simp only [Ty.landShape]
       rw [ih₀, ih₁]
+  | @variants _ _ _ _ _ _ V V' h₁ h₂ _ _ hVlen hnone hlen _ ih =>
+      subst h₁ h₂
+      rw [Ty.landShape_variants, Ty.landShape_variants]
+      congr 1
+      refine Variants.ext_lookup (by simp [hVlen]) fun n => ?_
+      rw [Variants.lookup_map_optMap, Variants.lookup_map_optMap]
+      cases hV : Variants.lookup V n with
+      | none => rw [(hnone n).mp hV]
+      | some υs =>
+          cases hV' : Variants.lookup V' n with
+          | none =>
+              have h := (hnone n).mpr hV'
+              rw [hV] at h
+              cases h
+          | some υs' =>
+              simp only [Option.map_some]
+              rw [List.map_landShape_eq (hlen n υs υs' ⟨hV, hV'⟩)
+                fun k h₁ h₂ => ih n υs υs' ⟨hV, hV'⟩ k h₁ h₂]
 
 /-- Instantiating a lifetime keeps whether it is bound, when no argument is bound. -/
 theorem TypeDecl.boundPart_substLftVar (T_d : TypeDecl) {l : List (Option LftVar)}
@@ -164,6 +197,20 @@ theorem Ty.landShape_substDecl (T_d : TypeDecl) (τ : Ty) :
         ((T_d.tyArg τs₂ a).getD (.var a)).landShape) →
       (τ.substDecl T_d l₁ τs₁).landShape = (τ.substDecl T_d l₂ τs₂).landShape)
     (motive_2 := fun vs => ∀ (l₁ l₂ : List (Option LftVar)) (τs₁ τs₂ : List Ty),
+      (∀ x ∈ l₁, LftVar.boundPart x = none) → (∀ x ∈ l₂, LftVar.boundPart x = none) →
+      (∀ a, ((T_d.tyArg τs₁ a).getD (.var a)).landShape =
+        ((T_d.tyArg τs₂ a).getD (.var a)).landShape) →
+      (vs.map (Ty.substDecl T_d l₁ τs₁)).map Ty.landShape =
+        (vs.map (Ty.substDecl T_d l₂ τs₂)).map Ty.landShape)
+    (motive_3 := fun V => ∀ vs, some vs ∈ V → ∀ (l₁ l₂ : List (Option LftVar))
+      (τs₁ τs₂ : List Ty),
+      (∀ x ∈ l₁, LftVar.boundPart x = none) → (∀ x ∈ l₂, LftVar.boundPart x = none) →
+      (∀ a, ((T_d.tyArg τs₁ a).getD (.var a)).landShape =
+        ((T_d.tyArg τs₂ a).getD (.var a)).landShape) →
+      (vs.map (Ty.substDecl T_d l₁ τs₁)).map Ty.landShape =
+        (vs.map (Ty.substDecl T_d l₂ τs₂)).map Ty.landShape)
+    (motive_4 := fun vs? => ∀ vs, vs? = some vs → ∀ (l₁ l₂ : List (Option LftVar))
+      (τs₁ τs₂ : List Ty),
       (∀ x ∈ l₁, LftVar.boundPart x = none) → (∀ x ∈ l₂, LftVar.boundPart x = none) →
       (∀ a, ((T_d.tyArg τs₁ a).getD (.var a)).landShape =
         ((T_d.tyArg τs₂ a).getD (.var a)).landShape) →
@@ -218,6 +265,14 @@ theorem Ty.landShape_substDecl (T_d : TypeDecl) (τ : Ty) :
     intro s τ₀ τ₁ ih₀ ih₁ l₁ l₂ τs₁ τs₂ h₁ h₂ h
     simp only [Ty.substDecl, Ty.landShape]
     rw [ih₀ l₁ l₂ τs₁ τs₂ h₁ h₂ h, ih₁ l₁ l₂ τs₁ τs₂ h₁ h₂ h]
+  case variants =>
+    intro U vs V _ ihV l₁ l₂ τs₁ τs₂ h₁ h₂ h
+    rw [Ty.substDecl_variants, Ty.substDecl_variants, Ty.landShape_variants,
+      Ty.landShape_variants, Variants.map_optMap_map, Variants.map_optMap_map]
+    congr 1
+    apply Variants.map_optMap_congr
+    intro ws hws
+    simpa only [List.map_map] using ihV ws hws l₁ l₂ τs₁ τs₂ h₁ h₂ h
   case lit | symbolic | shrBorrow | bot | fnPtr =>
     intros
     simp only [Ty.substDecl, Ty.landShape]
@@ -226,6 +281,14 @@ theorem Ty.landShape_substDecl (T_d : TypeDecl) (τ : Ty) :
     intro v vs ih ihs l₁ l₂ τs₁ τs₂ h₁ h₂ h
     simp only [List.map_cons]
     rw [ih l₁ l₂ τs₁ τs₂ h₁ h₂ h, ihs l₁ l₂ τs₁ τs₂ h₁ h₂ h]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- **A constructor's field types have the landing shapes of their type arguments' shapes**:
     any lifetime arguments, type arguments of equal shapes. -/
@@ -274,7 +337,7 @@ theorem Ty.eq_bot_of_landShape {τ : Ty} (h : τ.landShape = .bot (.var "")) :
   cases τ with
   | bot A => exact ⟨A, rfl⟩
   | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | box
-  | adt | cons | fnPtr | symbolic | ifThenElse => simp [Ty.landShape] at h
+  | adt | cons | fnPtr | symbolic | ifThenElse | variants => simp [Ty.landShape] at h
 
 theorem Ty.eq_ite_of_landShape {τ a b : Ty} {s : SymbolicId}
     (h : τ.landShape = .ifThenElse s a b) :
@@ -285,7 +348,7 @@ theorem Ty.eq_ite_of_landShape {τ a b : Ty} {s : SymbolicId}
       obtain ⟨rfl, rfl, rfl⟩ := h
       exact ⟨a', b', rfl, rfl, rfl⟩
   | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | box
-  | adt | cons | fnPtr | symbolic | bot => simp [Ty.landShape] at h
+  | adt | cons | fnPtr | symbolic | bot | variants => simp [Ty.landShape] at h
 
 theorem Ty.eq_mutLoan_of_landShape {τ x : Ty} (h : τ.landShape = .mutLoan none x) :
     ∃ α τ₀, τ = .mutLoan α τ₀ ∧ τ₀.landShape = x := by
@@ -294,7 +357,7 @@ theorem Ty.eq_mutLoan_of_landShape {τ x : Ty} (h : τ.landShape = .mutLoan none
       simp only [Ty.landShape, Ty.mutLoan.injEq, true_and] at h
       exact ⟨α, τ₀, rfl, h⟩
   | lit | var | tuple | mutBorrow | shrBorrow | ifThenElse | shrLoan | resBorrow | resLoan | box
-  | adt | cons | fnPtr | symbolic | bot => simp [Ty.landShape] at h
+  | adt | cons | fnPtr | symbolic | bot | variants => simp [Ty.landShape] at h
 
 theorem Ty.eq_shrLoan_of_landShape {τ x : Ty} (h : τ.landShape = .shrLoan none x) :
     ∃ α τ₀, τ = .shrLoan α τ₀ ∧ τ₀.landShape = x := by
@@ -303,7 +366,7 @@ theorem Ty.eq_shrLoan_of_landShape {τ x : Ty} (h : τ.landShape = .shrLoan none
       simp only [Ty.landShape, Ty.shrLoan.injEq, true_and] at h
       exact ⟨α, τ₀, rfl, h⟩
   | lit | var | tuple | mutBorrow | shrBorrow | ifThenElse | mutLoan | resBorrow | resLoan | box
-  | adt | cons | fnPtr | symbolic | bot => simp [Ty.landShape] at h
+  | adt | cons | fnPtr | symbolic | bot | variants => simp [Ty.landShape] at h
 
 theorem Ty.eq_box_of_landShape {τ x : Ty} (h : τ.landShape = .box x) :
     ∃ τ₀, τ = .box τ₀ ∧ τ₀.landShape = x := by
@@ -312,7 +375,7 @@ theorem Ty.eq_box_of_landShape {τ x : Ty} (h : τ.landShape = .box x) :
       simp only [Ty.landShape, Ty.box.injEq] at h
       exact ⟨τ₀, rfl, h⟩
   | lit | var | tuple | mutBorrow | shrBorrow | ifThenElse | mutLoan | resBorrow | resLoan
-  | shrLoan | adt | cons | fnPtr | symbolic | bot => simp [Ty.landShape] at h
+  | shrLoan | adt | cons | fnPtr | symbolic | bot | variants => simp [Ty.landShape] at h
 
 theorem Ty.eq_mutBorrow_of_landShape {τ x : Ty}
     (h : τ.landShape = .mutBorrow none (.var "") x) :
@@ -322,7 +385,7 @@ theorem Ty.eq_mutBorrow_of_landShape {τ x : Ty}
       simp only [Ty.landShape, Ty.mutBorrow.injEq, true_and] at h
       exact ⟨β, p, c, rfl, h⟩
   | lit | var | tuple | box | shrBorrow | ifThenElse | mutLoan | resBorrow | resLoan
-  | shrLoan | adt | cons | fnPtr | symbolic | bot => simp [Ty.landShape] at h
+  | shrLoan | adt | cons | fnPtr | symbolic | bot | variants => simp [Ty.landShape] at h
 
 theorem Ty.eq_resLoan_of_landShape {τ c f : Ty}
     (h : τ.landShape = .resLoan none (.var "") c none f) :
@@ -332,7 +395,7 @@ theorem Ty.eq_resLoan_of_landShape {τ c f : Ty}
       simp only [Ty.landShape, Ty.resLoan.injEq, true_and] at h
       exact ⟨α, p, c', β, f', rfl, h.1, h.2⟩
   | lit | var | tuple | box | shrBorrow | ifThenElse | mutLoan | resBorrow | mutBorrow
-  | shrLoan | adt | cons | fnPtr | symbolic | bot => simp [Ty.landShape] at h
+  | shrLoan | adt | cons | fnPtr | symbolic | bot | variants => simp [Ty.landShape] at h
 
 theorem Ty.eq_resBorrow_of_landShape {τ c : Ty}
     (h : τ.landShape = .resBorrow none c none (.var "")) :
@@ -342,7 +405,7 @@ theorem Ty.eq_resBorrow_of_landShape {τ c : Ty}
       simp only [Ty.landShape, Ty.resBorrow.injEq, true_and, and_true] at h
       exact ⟨α, c', β, f, rfl, h⟩
   | lit | var | tuple | box | shrBorrow | ifThenElse | mutLoan | resLoan | mutBorrow
-  | shrLoan | adt | cons | fnPtr | symbolic | bot => simp [Ty.landShape] at h
+  | shrLoan | adt | cons | fnPtr | symbolic | bot | variants => simp [Ty.landShape] at h
 
 theorem Ty.eq_tuple_of_landShape {τ : Ty} {xs : List Ty}
     (h : τ.landShape = .tuple xs) : ∃ τs, τ = .tuple τs ∧ τs.map Ty.landShape = xs := by
@@ -351,7 +414,7 @@ theorem Ty.eq_tuple_of_landShape {τ : Ty} {xs : List Ty}
       simp only [Ty.landShape, Ty.tuple.injEq] at h
       exact ⟨τs, rfl, h⟩
   | lit | var | resBorrow | box | shrBorrow | ifThenElse | mutLoan | resLoan | mutBorrow
-  | shrLoan | adt | cons | fnPtr | symbolic | bot => simp [Ty.landShape] at h
+  | shrLoan | adt | cons | fnPtr | symbolic | bot | variants => simp [Ty.landShape] at h
 
 theorem Ty.eq_cons_of_landShape {τ : Ty} {T : String} {n : Nat} {xs : List Ty}
     (h : τ.landShape = .cons T n [] xs) :
@@ -362,7 +425,7 @@ theorem Ty.eq_cons_of_landShape {τ : Ty} {T : String} {n : Nat} {xs : List Ty}
       obtain ⟨rfl, rfl, h⟩ := h
       exact ⟨τs, υs, rfl, h⟩
   | lit | var | resBorrow | box | shrBorrow | ifThenElse | mutLoan | resLoan | mutBorrow
-  | shrLoan | adt | tuple | fnPtr | symbolic | bot => simp [Ty.landShape] at h
+  | shrLoan | adt | tuple | fnPtr | symbolic | bot | variants => simp [Ty.landShape] at h
 
 theorem Ty.eq_adt_of_landShape {τ : Ty} {T : String} {bs : List (Option LftVar)}
     {xs : List Ty} (h : τ.landShape = .adt T bs xs) :
@@ -373,7 +436,18 @@ theorem Ty.eq_adt_of_landShape {τ : Ty} {T : String} {bs : List (Option LftVar)
       obtain ⟨rfl, h₁, h₂⟩ := h
       exact ⟨βs, τs, rfl, h₁, h₂⟩
   | lit | var | resBorrow | box | shrBorrow | ifThenElse | mutLoan | resLoan | mutBorrow
-  | shrLoan | cons | tuple | fnPtr | symbolic | bot => simp [Ty.landShape] at h
+  | shrLoan | cons | tuple | fnPtr | symbolic | bot | variants => simp [Ty.landShape] at h
+
+theorem Ty.eq_variants_of_landShape {τ : Ty} {T : String} {W : List (Option (List Ty))}
+    (h : τ.landShape = .variants T [] W) :
+    ∃ τs V, τ = .variants T τs V ∧ V.map (Option.map (List.map Ty.landShape)) = W := by
+  cases τ with
+  | variants T' τs V =>
+      rw [Ty.landShape_variants, Ty.variants.injEq] at h
+      obtain ⟨rfl, -, h⟩ := h
+      exact ⟨τs, V, rfl, h⟩
+  | lit | var | resBorrow | box | shrBorrow | ifThenElse | mutLoan | resLoan | mutBorrow
+  | shrLoan | cons | tuple | fnPtr | symbolic | bot | adt => simp [Ty.landShape] at h
 
 /-- Lifetime arguments erasing as optional free ones are optional free ones. -/
 theorem List.eq_map_ofOpt_of_boundPart :
@@ -504,6 +578,17 @@ theorem Value.EndLifetimes.spine1_fwd_ls {v v' : Value} (h : Value.EndLifetimes 
           obtain ⟨y, hy, -⟩ := Option.Rel.some_left_ls hc
           exact ⟨y, hy, trivial⟩
       | deref | loan | bot | var | cycle | ifThenElse => simp [Value.FoldedSpineAlong] at hs
+  | variants h1 h2 h3 h4 _ =>
+      subst h1 h2
+      cases e with
+      | field j =>
+          have hc := List.rel_getElem?_tu h3 (fun i hi _ => h4 i hi) j
+          simp only [Value.FoldedSpineAlong] at hs ⊢
+          obtain ⟨x, hx, -⟩ := hs
+          rw [hx] at hc
+          obtain ⟨y, hy, -⟩ := Option.Rel.some_left_ls hc
+          exact ⟨y, hy, trivial⟩
+      | deref | loan | bot | var | cycle | ifThenElse => simp [Value.FoldedSpineAlong] at hs
   | @resLoan _ _ _ _ res _ _ _ _ _ _ _ _ _ _ _ _ h1 h2 =>
       subst h1 h2
       revert hs
@@ -579,6 +664,17 @@ theorem Value.EndLifetimes.adt_left_ls {T : String} {n : Nat} {c : Bool} {hd : O
   | cons h₁ h₂ _ _ h₃ h₄ =>
       cases h₁
       exact ⟨_, _, _, _, h₂, List.rel_getElem?_tu h₃ fun i hi _ => h₄ i hi⟩
+  | _ => contradiction
+
+theorem Value.EndLifetimes.variants_left_ls {T : String} {n : Nat} {τs : List BC.Ty}
+    {vs : List Value} {V : List (Option (List BC.Ty))} {v' : Value}
+    (h : Value.EndLifetimes D Γ (.variants T n τs vs V) v') :
+    ∃ τs' vs' V', v' = .variants T n τs' vs' V' ∧
+      ∀ i : Nat, Option.Rel (Value.EndLifetimes D Γ) vs[i]? vs'[i]? := by
+  cases h with
+  | variants h₁ h₂ h₃ h₄ =>
+      cases h₁
+      exact ⟨_, _, _, h₂, List.rel_getElem?_tu h₃ fun i hi _ => h₄ i hi⟩
   | _ => contradiction
 
 /-- A folded value's End: its header's type arguments are ended, its fields related. -/
@@ -779,6 +875,51 @@ theorem Value.StructAtD.endShape {v : Value} {τ u : BC.Ty} {P : PathElems}
       obtain ⟨υ', hυ', hυsh⟩ := BC.List.getElem?_of_map_eq hυs hυ
       obtain ⟨u', hu', hsu⟩ := ih hww hυsh
       exact ⟨u', .cons hw' hυ' hu', hsu⟩
+  | @variants T n c hd τs' vs ηs ζ φ τs Vv υs k w υ u P hltV hnV hw hυ _ ih =>
+      intro v' τ' hE hs
+      obtain ⟨hd', τs'', vs', ζ', rfl, hvs⟩ := hE.adt_left_ls
+      rw [BC.Ty.landShape_variants] at hs
+      obtain ⟨τs₁, V', rfl, hV⟩ := BC.Ty.eq_variants_of_landShape hs
+      obtain ⟨υs', hnV', hυs⟩ := BC.Variants.lookup_of_map_optMap_eq hV hnV
+      have hc := hvs k
+      rw [hw] at hc
+      obtain ⟨w', hw', hww⟩ := Option.Rel.some_left_ls hc
+      obtain ⟨υ', hυ', hυsh⟩ := BC.List.getElem?_of_map_eq hυs hυ
+      obtain ⟨u', hu', hsu⟩ := ih hww hυsh
+      exact ⟨u', .variants hltV hnV' hw' hυ' hu', hsu⟩
+  | @vField T n τsF vs VF τF k w υ u P hltV hw hυ _ ih =>
+      intro v' τ' hE hs
+      obtain ⟨τsF', vs', VF', rfl, hvs⟩ := hE.variants_left_ls
+      have hc := hvs k
+      rw [hw] at hc
+      obtain ⟨w', hw', hww⟩ := Option.Rel.some_left_ls hc
+      cases hυ with
+      | variants hn hυk =>
+          rw [BC.Ty.landShape_variants] at hs
+          obtain ⟨τs₁, W', rfl, hW⟩ := BC.Ty.eq_variants_of_landShape hs
+          obtain ⟨υs', hn', hυs⟩ := BC.Variants.lookup_of_map_optMap_eq hW hn
+          obtain ⟨υ', hυ', hυsh⟩ := BC.List.getElem?_of_map_eq hυs hυk
+          obtain ⟨u', hu', hsu⟩ := ih hww hυsh
+          exact ⟨u', .vField hltV hw' (.variants hn' hυ') hu', hsu⟩
+      | cons hυk =>
+          simp only [BC.Ty.landShape] at hs
+          obtain ⟨τs₁, υs', rfl, hυs⟩ := BC.Ty.eq_cons_of_landShape hs
+          obtain ⟨υ', hυ', hυsh⟩ := BC.List.getElem?_of_map_eq hυs hυk
+          obtain ⟨u', hu', hsu⟩ := ih hww hυsh
+          exact ⟨u', .vField hltV hw' (.cons hυ') hu', hsu⟩
+      | @adt T_d αsT τsT _ hT hτk =>
+          simp only [BC.Ty.landShape] at hs
+          obtain ⟨βs, τsT', rfl, hβ, hτs⟩ := BC.Ty.eq_adt_of_landShape hs
+          obtain ⟨αsT', rfl⟩ := BC.List.eq_map_ofOpt_of_boundPart hβ
+          have hft : ∀ (αs : List (Option Lifetime)) (τs : List BC.Ty),
+              T_d.fieldTypes n αs τs = T_d.fieldTypesExists n αs τs [] := fun αs τs =>
+            (BC.TypeDecl.fieldTypesExists_replicate_none T_d n αs τs 0).symm
+          rw [hft] at hτk
+          obtain ⟨υ', hυ', hυsh⟩ := BC.List.getElem?_of_map_eq
+            (BC.TypeDecl.fieldTypes_landShape T_d n αsT αsT' [] hτs) hτk
+          rw [← hft] at hυ'
+          obtain ⟨u', hu', hsu⟩ := ih hww hυsh
+          exact ⟨u', .vField hltV hw' (.adt hT hυ') hu', hsu⟩
   | @adt T n c hd τs' vs ηs ζ φ T_d αsT τsT k w τ u P hT hw hτ _ ih =>
       intro v' τ' hE hs
       obtain ⟨hd', τs'', vs', ζ', rfl, hvs⟩ := hE.adt_left_ls

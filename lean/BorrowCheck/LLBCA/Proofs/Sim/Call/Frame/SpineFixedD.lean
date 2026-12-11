@@ -33,6 +33,7 @@ theorem Value.SpineFixed.symm_tuD {v v' : Value} (h : Value.SpineFixed v v') :
   | mutBorrow _ ih => exact .mutBorrow ih
   | tuple hlen _ ih => exact .tuple hlen.symm fun i h₁ h₂ => ih i h₂ h₁
   | adt hlen _ ih => exact .adt hlen.symm fun i h₁ h₂ => ih i h₂ h₁
+  | variants hlen _ ih => exact .variants hlen.symm fun i h₁ h₂ => ih i h₂ h₁
   | fakeMutLoan _ ih => exact .fakeMutLoan ih
   | shrLoan _ ih => exact .shrLoan ih
   | resLoan _ ih => exact .resLoan ih
@@ -68,6 +69,13 @@ theorem Value.SpineFixed.child_tuD {n n' c : Value} {e : PathElem}
           exact ⟨ds[i], List.getElem?_eq_getElem (hlen ▸ hi), hrel i hi (hlen ▸ hi)⟩
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
   | @adt _ _ _ _ _ _ _ _ cs ds hlen hrel =>
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc ⊢
+          obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+          exact ⟨ds[i], List.getElem?_eq_getElem (hlen ▸ hi), hrel i hi (hlen ▸ hi)⟩
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+  | @variants _ _ _ _ cs ds hlen hrel =>
       cases e with
       | field i =>
           simp only [Value.childAt] at hc ⊢
@@ -145,9 +153,9 @@ theorem Value.SpineFixed.childAt_ite_none_tuD {n n' : Value} (h : Value.SpineFix
       | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan
       | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
       | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
-      | activatedResLoan | cyclicResLoan | box | adt | fnPtr => rfl
+      | activatedResLoan | cyclicResLoan | box | adt | variants | fnPtr => rfl
   | ifThenElse => simp [Value.childAt] at hn
-  | box | mutBorrow | tuple | adt | fakeMutLoan | shrLoan | resLoan | activatedResLoan
+  | box | mutBorrow | tuple | adt | variants | fakeMutLoan | shrLoan | resLoan | activatedResLoan
   | activatedResBorrow => rfl
 
 /-- A mutable-loan head is kept. -/
@@ -155,7 +163,7 @@ theorem Value.SpineFixed.loanHead_tuD {n n' : Value} {α₀ : Lifetime} (h : Val
     (hl : n.LoanHeadSF α₀) : n'.LoanHeadSF α₀ := by
   cases h with
   | inert _ _ hiff => exact (hiff α₀).mp hl
-  | box | mutBorrow | tuple | adt | fakeMutLoan | shrLoan | resLoan | activatedResLoan
+  | box | mutBorrow | tuple | adt | variants | fakeMutLoan | shrLoan | resLoan | activatedResLoan
   | activatedResBorrow | ifThenElse =>
       rcases hl with ⟨_, _, _, _, _, he⟩ | ⟨_, _, _, _, he⟩
       · cases he
@@ -170,7 +178,7 @@ theorem Value.SpineFixed.softHead_tuD {n n' : Value} {a : Lifetime} (h : Value.S
       cases res with
       | true => simp [Value.SoftHeadSF] at hl
       | false => simpa [Value.SoftHeadSF] using hl
-  | box | mutBorrow | tuple | adt | fakeMutLoan | shrLoan | activatedResLoan
+  | box | mutBorrow | tuple | adt | variants | fakeMutLoan | shrLoan | activatedResLoan
   | activatedResBorrow | ifThenElse => simp [Value.SoftHeadSF] at hl
 
 /-- A prefix of a folded spine is a folded spine. -/
@@ -202,6 +210,8 @@ theorem Value.StructAtD.spine_of_cross_tuD {x : Value} {τ u : BC.Ty} {P : PathE
   | mutBorrow _ ih => exact ih
   | tuple hwi _ _ ih => exact ⟨_, hwi, ih⟩
   | cons hwk _ _ ih => exact ⟨_, hwk, ih⟩
+  | variants hltV hnV hwk _ _ ih => exact ⟨_, hwk, ih⟩
+  | vField hltV hwk _ _ ih => exact ⟨_, hwk, ih⟩
   | adt _ hwk _ _ ih => exact ⟨_, hwk, ih⟩
 
 /-- Being a live reservation is kept by a spine-fixed pair (a live reservation is left by a folded
@@ -217,7 +227,7 @@ theorem Value.SpineFixed.liveRes_iff_tuD {n n' : Value} (h : Value.SpineFixed n 
       cases res with
       | true => exact Iff.rfl
       | false => exact Iff.rfl
-  | box | mutBorrow | tuple | adt | fakeMutLoan | shrLoan | activatedResLoan
+  | box | mutBorrow | tuple | adt | variants | fakeMutLoan | shrLoan | activatedResLoan
   | activatedResBorrow | ifThenElse => exact Iff.rfl
 
 /-- (Fix T) Holding a live reservation is kept by a spine-fixed pair: the holders are left by a
@@ -243,7 +253,8 @@ theorem Value.SpineFixed.holdsLiveRes_iff_tuD {n n' : Value} (h : Value.SpineFix
   | fakeMutLoan _ ih => exact ih
   | shrLoan _ ih => exact ih
   | ifThenElse _ ih => exact ih
-  | box | mutBorrow | tuple | adt | activatedResLoan | activatedResBorrow => exact Iff.rfl
+  | box | mutBorrow | tuple | adt | variants | activatedResLoan | activatedResBorrow =>
+      exact Iff.rfl
 
 /-- **A walk along a folded spine is a walk of the related node.** -/
 theorem Value.StructAtD.spineFixed_tuD {lt : Bool} {n : Value} {τ u : BC.Ty} {P : PathElems}
@@ -322,6 +333,28 @@ theorem Value.StructAtD.spineFixed_tuD {lt : Bool} {n : Value} {τ u : BC.Ty} {P
       | @adt _ _ _ _ _ _ _ _ _ ds hlen hrel =>
           obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hwk
           exact .cons (List.getElem?_eq_getElem (hlen ▸ hi)) hυ
+            (ih (hrel k hi (hlen ▸ hi)) hsP)
+  | @variants T n c hd τs' vs ηs ζ φ τs Vv υs k w υ u P hltV hnV hwk hυ _ ih =>
+      intro n' h hs
+      obtain ⟨w', hw', hsP⟩ := hs
+      rw [hwk] at hw'
+      cases hw'
+      cases h with
+      | inert hn => exact absurd ⟨w, hwk, trivial⟩ (hn (.field k))
+      | @adt _ _ _ _ _ _ _ _ _ ds hlen hrel =>
+          obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hwk
+          exact .variants hltV hnV (List.getElem?_eq_getElem (hlen ▸ hi)) hυ
+            (ih (hrel k hi (hlen ▸ hi)) hsP)
+  | @vField T n τsF vs VF τF k w υ u P hltV hwk hυ _ ih =>
+      intro n' h hs
+      obtain ⟨w', hw', hsP⟩ := hs
+      rw [hwk] at hw'
+      cases hw'
+      cases h with
+      | inert hn => exact absurd ⟨w, hwk, trivial⟩ (hn (.field k))
+      | @variants _ _ _ _ _ ds hlen hrel =>
+          obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hwk
+          exact .vField hltV (List.getElem?_eq_getElem (hlen ▸ hi)) hυ
             (ih (hrel k hi (hlen ▸ hi)) hsP)
   | @adt T n c hd τs' vs ηs ζ φ T_d αsT τsT k w τ u P hT hwk hτ _ ih =>
       intro n' h hs

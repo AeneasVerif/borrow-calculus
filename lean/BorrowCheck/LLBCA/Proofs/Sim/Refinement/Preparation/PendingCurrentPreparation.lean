@@ -15,18 +15,19 @@ namespace BorrowCheck.LLBCA
 
 theorem PlaceEval.sharedPreparationChild_adt
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {v child : Value}
-    {Q : Projs} {e : PathElem} {T : String} {n : Nat} {cons : Bool}
-    {αs : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
-    (hp : PlaceEval Γ Ω pre v Q .immut (.adt T n cons αs τs vs ηs ζ φ) π)
+    {Q : Projs} {e : PathElem} {T : String} {n : Nat} {out : Value}
+    (hp : PlaceEval Γ Ω pre v Q .immut out π) (hleaf : out.ConsLeaf T n)
     (he : v.sharedPreparationChild = some (e, child)) :
-    PlaceEval Γ Ω (pre ++ [e]) child Q .immut (.adt T n cons αs τs vs ηs ζ φ) π := by
+    PlaceEval Γ Ω (pre ++ [e]) child Q .immut out π := by
   cases hp with
   | ifThenElse hv hp =>
       subst hv
       simp only [Value.sharedPreparationChild, Value.preparationChild, reduceCtorEq] at he
   | base hQ hv =>
       subst hv
-      simp only [Value.sharedPreparationChild, Value.preparationChild, reduceCtorEq] at he
+      rcases hleaf with ⟨cons, αs, τs, vs, ηs, ζ, φ, rfl⟩ | ⟨τs, vs, V, rfl⟩
+      · simp only [Value.sharedPreparationChild, Value.preparationChild, reduceCtorEq] at he
+      · simp only [Value.sharedPreparationChild, Value.preparationChild, reduceCtorEq] at he
   | enterSharedLoan hv hk hp | enterFakeMutLoan hv hp | enterVirtualMutLoan hv hk hp
   | enterDeadMutBorrow hv hp | enterDeadShrBorrow hv hp | enterVirtualBottom hv hp
   | enterActivatedResLoan hv hp | enterActivatedResBorrow hv hp =>
@@ -38,7 +39,7 @@ theorem PlaceEval.sharedPreparationChild_adt
   | derefBox hv hQ hp | derefMutBorrow hv hQ hk hp | derefPinnedMutBorrow hv hQ hk hp
   | derefMutBorrowDerefCapa hv hQ hk hle hp | derefShrBorrow hv hl hk hp
   | cyclicMutLoan hv hb hp | fieldTuple hv hi hQ hp | fieldAdt hv hi hQ hp
-  | enterReservedLoan hv hk hp | cyclicResBorrow hv hQ hk hl hp =>
+  | fieldVariants hv hi hQ hp | enterReservedLoan hv hk hp | cyclicResBorrow hv hQ hk hl hp =>
       subst hv
       simp only [Value.sharedPreparationChild, Value.preparationChild, reduceCtorEq] at he
 

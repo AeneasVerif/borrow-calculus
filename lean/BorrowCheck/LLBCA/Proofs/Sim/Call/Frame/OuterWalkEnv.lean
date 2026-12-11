@@ -31,7 +31,7 @@ theorem Value.IsContentContainer.visibleChildAt_none {y : Value} (h : y.IsConten
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | bot | fnPtr | ifThenElse => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp_all [Value.IsContentContainer, Value.visibleChildAt]
+  | cyclicResLoan | box | variants | bot | fnPtr | ifThenElse => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp_all [Value.IsContentContainer, Value.visibleChildAt]
 
 /-- The BC view of a folded value does not read its fields. -/
 theorem Value.toBC_fold_content {T : String} {n : Nat} (a : Option AdtHeader)
@@ -56,7 +56,7 @@ theorem Write.toBC_container {K c' K' : Value} {e : PathElem} (hct : K.IsContent
       · simp [Value.IsContentContainer] at hct
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
   | fakeMutLoan | bot | shrLoan | activatedResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | fieldTuple | ifThenElse | deadMutBorrow | deadShrBorrow =>
+  | cyclicResLoan | fieldTuple | fieldVariants | ifThenElse | deadMutBorrow | deadShrBorrow =>
       subst_vars; simp_all [Value.toBC, Value.IsContentContainer]
 
 /-- **A write in the content of a typed container keeps the BC view of every node at or above

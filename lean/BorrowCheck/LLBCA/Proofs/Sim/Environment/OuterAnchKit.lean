@@ -128,36 +128,201 @@ theorem Value.StructAlong.edges_m151D : ∀ {v : Value} {P : PathElems}, v.Struc
             | var | deref | loan | cycle | bot | field _ | ifThenElse =>
                 exact (show False from h).elim
 
-/-- (copy of `Value.StructAlong.of_visibleAlong_m146D`, which sits downstream) -/
-theorem Value.StructAlong.of_visibleAlong_m151D : ∀ {v : Value} {P : PathElems},
-    v.VisibleAlong P → (∀ e ∈ P, e = .deref ∨ ∃ i, e = .field i) → v.StructAlong P
-  | _, [], _, _ => trivial
-  | v, e :: P, hv, he => by
-      obtain ⟨c, hc, hcv⟩ := Value.visibleAlong_cons.mp hv
-      have ih : c.StructAlong P := Value.StructAlong.of_visibleAlong_m151D hcv
-        fun e' h' => he e' (List.mem_cons_of_mem e h')
-      rcases he e List.mem_cons_self with rfl | ⟨i, rfl⟩
-      · cases v with
-        | mutBorrow _ _ _ _ _ w =>
-            simp only [Value.visibleChildAt, Option.some.injEq] at hc
-            subst hc
-            exact ih
-        | box w =>
-            simp only [Value.visibleChildAt, Option.some.injEq] at hc
-            subst hc
-            exact ih
-        | _ => simp [Value.visibleChildAt] at hc
-      · cases v with
-        | tuple vs =>
+/-- A set of variants (proof-only, round m637A). -/
+def Value.IsVariantsNode : Value → Prop
+  | .variants .. => True
+  | _ => False
+
+/-- No set of variants strictly above the end of `P` (proof-only, round m637A). The fields of a
+    set of variants are visible, but BC's structural walk (`BC.Ty.StructAt`) does not enter a set
+    of variants, so a visible structural path is a structural path only when it crosses none. -/
+def Value.NoVariantsAlong (v : Value) (P : PathElems) : Prop :=
+  ∀ Q e S c, P = Q ++ e :: S → Read v Q c → ¬ c.IsVariantsNode
+
+theorem Value.NoVariantsAlong.root {v : Value} {e : PathElem} {P : PathElems}
+    (h : v.NoVariantsAlong (e :: P)) : ¬ v.IsVariantsNode :=
+  h [] e P v rfl (.base rfl rfl)
+
+theorem Value.NoVariantsAlong.child {v c : Value} {e : PathElem} {P : PathElems}
+    (h : v.NoVariantsAlong (e :: P)) (hc : v.childAt e = some c) : c.NoVariantsAlong P :=
+  fun Q e' S d hP hr => h (e :: Q) e' S d (by rw [hP]; rfl) (Read.cons_iff.mpr ⟨c, hc, hr⟩)
+
+/-- One step of a structural path: a visible `deref`/`field` child of a node that is not a set of
+    variants. -/
+theorem Value.StructAlong.cons_of_visible_m637 {v c : Value} {e : PathElem} {P : PathElems}
+    (hc : v.visibleChildAt e = some c) (he : e = .deref ∨ ∃ i, e = .field i)
+    (hv : ¬ v.IsVariantsNode) (h : c.StructAlong P) : v.StructAlong (e :: P) := by
+  rcases he with rfl | ⟨i, rfl⟩
+  · cases v with
+    | mutBorrow _ _ _ _ _ w =>
+        simp only [Value.visibleChildAt, Option.some.injEq] at hc
+        subst hc
+        exact h
+    | box w =>
+        simp only [Value.visibleChildAt, Option.some.injEq] at hc
+        subst hc
+        exact h
+    | _ => simp [Value.visibleChildAt] at hc
+  · cases v with
+    | tuple vs =>
+        simp only [Value.visibleChildAt] at hc
+        exact ⟨c, hc, h⟩
+    | adt _ _ b _ _ vs _ _ _ =>
+        cases b with
+        | true =>
             simp only [Value.visibleChildAt] at hc
-            exact ⟨c, hc, ih⟩
-        | adt _ _ b _ _ vs _ _ _ =>
-            cases b with
-            | true =>
-                simp only [Value.visibleChildAt] at hc
-                exact ⟨c, hc, ih⟩
-            | false => simp [Value.visibleChildAt] at hc
-        | _ => simp [Value.visibleChildAt] at hc
+            exact ⟨c, hc, h⟩
+        | false => simp [Value.visibleChildAt] at hc
+    | variants => exact absurd trivial hv
+    | _ => simp [Value.visibleChildAt] at hc
+
+/-- The head of a structural path. -/
+theorem Value.StructAlong.head_m637 {v : Value} {e : PathElem} {P : PathElems}
+    (h : v.StructAlong (e :: P)) :
+    ∃ c, v.visibleChildAt e = some c ∧ c.StructAlong P ∧ (e = .deref ∨ ∃ i, e = .field i) ∧
+      ¬ v.IsVariantsNode := by
+  cases v with
+  | tuple vs =>
+      cases e with
+      | field i =>
+          obtain ⟨c, hc, hs⟩ := h
+          exact ⟨c, hc, hs, .inr ⟨i, rfl⟩, fun h => h⟩
+      | var | deref | loan | cycle | bot | ifThenElse => exact (show False from h).elim
+  | box c =>
+      cases e with
+      | deref => exact ⟨c, rfl, h, .inl rfl, fun h => h⟩
+      | var | field _ | loan | cycle | bot | ifThenElse => exact (show False from h).elim
+  | mutBorrow _ _ _ _ _ c =>
+      cases e with
+      | deref => exact ⟨c, rfl, h, .inl rfl, fun h => h⟩
+      | var | field _ | loan | cycle | bot | ifThenElse => exact (show False from h).elim
+  | adt _ _ b _ _ vs _ _ _ =>
+      cases b with
+      | false =>
+          cases e with
+          | var | deref | loan | cycle | bot | field _ | ifThenElse =>
+              exact (show False from h).elim
+      | true =>
+          cases e with
+          | field i =>
+              obtain ⟨c, hc, hs⟩ := h
+              exact ⟨c, hc, hs, .inr ⟨i, rfl⟩, fun h => h⟩
+          | var | deref | loan | cycle | bot | ifThenElse => exact (show False from h).elim
+  | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
+    | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
+    | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | bot
+    | fnPtr | ifThenElse | variants =>
+      cases e with
+      | var | deref | loan | cycle | bot | field _ | ifThenElse => exact (show False from h).elim
+
+/-- A structural path crosses no set of variants. -/
+theorem Value.StructAlong.noVariantsAlong_m637 : ∀ {v : Value} {P : PathElems},
+    v.StructAlong P → v.NoVariantsAlong P
+  | _, [], _ => fun Q e S _ hP => absurd hP (by simp)
+  | v, e :: P, h => by
+      obtain ⟨c, hc, hcs, -, hnv⟩ := h.head_m637
+      have hn := Value.StructAlong.noVariantsAlong_m637 hcs
+      intro Q e' S d hP hr
+      cases Q with
+      | nil =>
+          obtain rfl := Read.det hr (.base rfl rfl)
+          exact hnv
+      | cons e₀ Q =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, hP⟩ := hP
+          obtain ⟨c', hc', hr'⟩ := Read.cons_iff.mp hr
+          rw [Value.childAt_of_visibleChildAt hc] at hc'
+          cases hc'
+          exact hn Q e' S d hP hr'
+
+/-- A visible structural path crossing no set of variants is a structural path. -/
+theorem Value.StructAlong.of_visibleAlong_m151D : ∀ {v : Value} {P : PathElems},
+    v.VisibleAlong P → (∀ e ∈ P, e = .deref ∨ ∃ i, e = .field i) → v.NoVariantsAlong P →
+      v.StructAlong P
+  | _, [], _, _, _ => trivial
+  | v, e :: P, hv, he, hn => by
+      obtain ⟨c, hc, hcv⟩ := Value.visibleAlong_cons.mp hv
+      exact Value.StructAlong.cons_of_visible_m637 hc (he e List.mem_cons_self) hn.root
+        (Value.StructAlong.of_visibleAlong_m151D hcv
+          (fun e' h' => he e' (List.mem_cons_of_mem e h'))
+          (hn.child (Value.childAt_of_visibleChildAt hc)))
+
+/-- **Transport of structural paths** along a relation that maps visible children to related
+    visible children and reflects sets of variants. -/
+theorem Value.StructAlong.of_sim_m637 (R : Value → Value → Prop)
+    (hvis : ∀ x y e c, R x y → x.visibleChildAt e = some c →
+      ∃ d, y.visibleChildAt e = some d ∧ R c d)
+    (hk : ∀ x y, R x y → y.IsVariantsNode → x.IsVariantsNode) :
+    ∀ {P : PathElems} {x y : Value}, R x y → x.StructAlong P → y.StructAlong P
+  | [], _, _, _, _ => trivial
+  | _ :: _, x, y, hR, h => by
+      obtain ⟨c, hc, hcs, he, hnv⟩ := h.head_m637
+      obtain ⟨d, hd, hR'⟩ := hvis x y _ c hR hc
+      exact Value.StructAlong.cons_of_visible_m637 hd he (fun hy => hnv (hk x y hR hy))
+        (Value.StructAlong.of_sim_m637 R hvis hk hR' hcs)
+
+/-- A structural path splits at a read. -/
+theorem Value.StructAlong.split_m637 {y : Value} {P : PathElems} :
+    ∀ {v : Value} {U : PathElems}, Read v U y → v.StructAlong (U ++ P) →
+      v.StructAlong U ∧ y.StructAlong P
+  | v, [], hr, hs => by
+      obtain rfl := Read.det hr (.base rfl rfl)
+      exact ⟨trivial, hs⟩
+  | v, e :: U, hr, hs => by
+      obtain ⟨c, hc, hcs, he, hnv⟩ := Value.StructAlong.head_m637 hs
+      obtain ⟨c', hc', hr'⟩ := Read.cons_iff.mp hr
+      rw [Value.childAt_of_visibleChildAt hc] at hc'
+      cases hc'
+      obtain ⟨hU, hP⟩ := Value.StructAlong.split_m637 hr' hcs
+      exact ⟨Value.StructAlong.cons_of_visible_m637 hc he hnv hU, hP⟩
+
+/-- A write at a nonempty path keeps whether the root is a set of variants. -/
+theorem Write.isVariantsNode_cons_m637 {old nv r : Value} {e : PathElem} {S : PathElems}
+    (h : Write old (e :: S) nv r) : r.IsVariantsNode ↔ old.IsVariantsNode := by
+  cases h with
+  | base hP _ => cases hP
+  | _ => simp_all [Value.IsVariantsNode]
+
+/-- **A write keeps the structural paths that do not strictly extend the written position.** -/
+theorem Write.structAlong_iff_m637 {v nv out : Value} {W : PathElems} (h : Write v W nv out)
+    (P : PathElems) (hP : ∀ e S, P ≠ W ++ e :: S) : out.StructAlong P ↔ v.StructAlong P := by
+  have hext : ∀ Q e S S', P = Q ++ e :: S → Q ≠ W ++ S' := by
+    intro Q e S S' hPQ hQ
+    subst hQ
+    cases S' with
+    | nil => exact hP e S (by simp [hPQ])
+    | cons x S' => exact hP x (S' ++ e :: S) (by simp [hPQ])
+  have hnv : out.NoVariantsAlong P ↔ v.NoVariantsAlong P := by
+    constructor
+    · intro hn Q e S c hPQ hr hc
+      by_cases hWQ : W <+: Q
+      · obtain ⟨S', rfl⟩ := hWQ
+        exact hext _ e S S' hPQ rfl
+      · by_cases hQW : Q <+: W
+        · obtain ⟨S'', rfl⟩ := hQW
+          cases S'' with
+          | nil => exact hWQ ⟨[], by simp⟩
+          | cons x S'' =>
+              obtain ⟨v₁, v₁', hr₁, hw₁, hw₀⟩ := h.split
+              obtain rfl := Read.det hr₁ hr
+              exact hn Q e S v₁' hPQ hw₀.readback ((hw₁.isVariantsNode_cons_m637).mpr hc)
+        · exact hn Q e S c hPQ ((h.read_disjoint_value ⟨hWQ, hQW⟩).mpr hr) hc
+    · intro hn Q e S c hPQ hr hc
+      rcases h.read_cases hr with ⟨-, hr'⟩ | ⟨S', rfl, -⟩ | ⟨S'', rfl, hne, old, hro, hwo⟩
+      · exact hn Q e S c hPQ hr' hc
+      · exact hext _ e S S' hPQ rfl
+      · cases S'' with
+        | nil => exact hne rfl
+        | cons x S'' => exact hn Q e S old hPQ hro ((hwo.isVariantsNode_cons_m637).mp hc)
+  constructor
+  · intro ho
+    exact Value.StructAlong.of_visibleAlong_m151D
+      ((h.visibleAlong_iff P hP).mp ho.visibleAlong_m151D) ho.edges_m151D
+      (hnv.mp ho.noVariantsAlong_m637)
+  · intro hv
+    exact Value.StructAlong.of_visibleAlong_m151D
+      ((h.visibleAlong_iff P hP).mpr hv.visibleAlong_m151D) hv.edges_m151D
+      (hnv.mpr hv.noVariantsAlong_m637)
 
 /-- **A configuration path is pinnable** for every set of lifetimes, in a root whose constructor
     applications carry no hidden lifetime. -/

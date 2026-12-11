@@ -514,7 +514,8 @@ theorem Write.ownInitLfts_cons {y nv x : Value} {e : PathElem} {S : PathElems}
   | base hP _ => cases hP
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
     | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all [Value.ownInitLfts]
+    | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants | ifThenElse =>
+      simp_all [Value.ownInitLfts]
 
 /-- **Reorg-PinDeadMutableBorrow is simulated, with pins pending**: at a pin path of a named
     binding, pinning a dead mutable borrow whose kill-step holds in `Γ ∪ {hidden(Ω), ∅}` is an

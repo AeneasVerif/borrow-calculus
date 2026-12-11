@@ -101,7 +101,8 @@ theorem Value.FoldedSpineAlong.var_not_mem : ∀ {v : Value} {P : PathElems},
   | .ifThenElse _ _ _ _ _, .ifThenElse :: _, h => by
       simp only [List.mem_cons, reduceCtorEq, false_or]
       exact Value.FoldedSpineAlong.var_not_mem (v := _) h
-  | .tuple _, .field _ :: _, h | .adt _ _ _ _ _ _ _ _ _, .field _ :: _, h => by
+  | .tuple _, .field _ :: _, h | .adt _ _ _ _ _ _ _ _ _, .field _ :: _, h
+  | .variants _ _ _ _ _, .field _ :: _, h => by
       obtain ⟨w, -, hw⟩ := h
       simp only [List.mem_cons, reduceCtorEq, false_or]
       exact Value.FoldedSpineAlong.var_not_mem hw
@@ -210,7 +211,7 @@ theorem Value.varPayloads_dropDeadHidden :
   | .deadMutBorrow _ _ _ _ _ (some c) | .deadShrBorrow _ _ _ (some c) => by
       simp only [Value.dropDeadHidden, Call.varPayloads]
       exact Value.varPayloads_dropDeadHidden c
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => by
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => by
       simp only [Value.dropDeadHidden, Call.varPayloads]
       exact Values.varPayloads_dropDeadHidden vs
 
@@ -451,6 +452,7 @@ def Value.revealChildAt_m140D : Value → PathElem → Option Value
   | .resLoan true _ _ _ _ v _ _ _ _ _, .loan => some v
   | .box v, .deref => some v
   | .adt _ _ _ _ _ vs _ _ _, .field i => vs[i]?
+  | .variants _ _ _ vs _, .field i => vs[i]?
   | .ifThenElse _ _ v _ _, .ifThenElse => some v
   | .activatedResBorrow _ _ _ _ v, .loan => some v
   | _, _ => none
@@ -465,7 +467,8 @@ theorem Value.revealableAlong_cons_m140D {v : Value} {e : PathElem} {P : PathEle
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.RevealableAlong, Value.revealChildAt_m140D]
       | false => simp [Value.RevealableAlong, Value.revealChildAt_m140D]
-  | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow =>
+  | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow
+  | variants =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse => simp [Value.RevealableAlong, Value.revealChildAt_m140D]
   | _ => simp [Value.RevealableAlong, Value.revealChildAt_m140D]
@@ -473,7 +476,8 @@ theorem Value.revealableAlong_cons_m140D {v : Value} {e : PathElem} {P : PathEle
 /-- A revealable step is a visible step, a field of a folded value, or the content of an
     activated reserved borrow. -/
 theorem Value.revealChildAt_cases_m140D {v c : Value} {e : PathElem}
-    (h : v.revealChildAt_m140D e = some c) :
+    (h : v.revealChildAt_m140D e = some c)
+    (hg : ∀ T n τs vs V, v = .variants T n τs vs V → n < V.length) :
     v.visibleChildAt e = some c ∨
       (∃ (T : String) (n : Nat) (hd : Option AdtHeader) (τs : List BC.Ty) (vs : List Value)
         (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat),
@@ -495,15 +499,29 @@ theorem Value.revealChildAt_cases_m140D {v c : Value} {e : PathElem}
   | tuple | mutBorrow | fakeMutLoan | shrLoan | box | ifThenElse | activatedResBorrow =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.revealChildAt_m140D, Value.visibleChildAt]
+  | variants T n τs vs V =>
+      have hn := hg T n τs vs V rfl
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse =>
+          simp_all [Value.revealChildAt_m140D, Value.visibleChildAt]
   | _ => simp_all [Value.revealChildAt_m140D]
 
 theorem Value.childAt_of_revealChildAt_m140D {v c : Value} {e : PathElem}
     (h : v.revealChildAt_m140D e = some c) : v.childAt e = some c := by
-  rcases Value.revealChildAt_cases_m140D h with h | ⟨T, n, hd, τs, vs, ηs, ζ, φ, k, rfl, rfl, hk⟩ |
-    ⟨α, τ_p, β, τ_f, rfl, rfl⟩
-  · exact Value.childAt_of_visibleChildAt h
-  · simpa [Value.childAt] using hk
-  · simp [Value.childAt]
+  cases v with
+  | resLoan res =>
+      cases res with
+      | true =>
+          cases e with
+          | deref | loan | bot | var | cycle | field | ifThenElse =>
+              simp_all [Value.revealChildAt_m140D, Value.childAt]
+      | false => simp_all [Value.revealChildAt_m140D]
+  | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow
+  | variants =>
+      cases e with
+      | deref | loan | bot | var | cycle | field | ifThenElse =>
+          simp_all [Value.revealChildAt_m140D, Value.childAt]
+  | _ => simp_all [Value.revealChildAt_m140D]
 
 theorem Value.revealChildAt_of_upToFolded_m140D {v c : Value} {e : PathElem}
     (h : v.upToFoldedChildAt e = some c) : v.revealChildAt_m140D e = some c := by
@@ -514,7 +532,8 @@ theorem Value.revealChildAt_of_upToFolded_m140D {v c : Value} {e : PathElem}
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.revealChildAt_m140D, Value.upToFoldedChildAt]
       | false => simp_all [Value.upToFoldedChildAt]
-  | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow =>
+  | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow
+  | variants =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.revealChildAt_m140D, Value.upToFoldedChildAt]
   | _ => simp_all [Value.upToFoldedChildAt]
@@ -544,7 +563,8 @@ theorem Value.RevealableAlong.foldedSpine_m140D :
               cases e with
               | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.revealChildAt_m140D, Value.FoldedSpineAlong]
           | false => simp_all [Value.revealChildAt_m140D]
-      | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow =>
+      | tuple | mutBorrow | fakeMutLoan | shrLoan | box | adt | ifThenElse | activatedResBorrow
+      | variants =>
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.revealChildAt_m140D, Value.FoldedSpineAlong]
       | _ => simp_all [Value.revealChildAt_m140D]
@@ -568,7 +588,7 @@ theorem Value.RevealableAlong.append_m140D :
     (the last invisible step is a field of a folded value); or directly in the content of an
     activated reserved borrow (the last invisible step enters an activated reserved borrow). -/
 theorem Value.RevealableAlong.classify_m140D :
-    ∀ (P : PathElems) {v : Value}, v.RevealableAlong P →
+    ∀ (P : PathElems) {v : Value}, v.RevealableAlong P → v.VariantsGuarded_m637 →
       v.VisibleAlong P ∨
       (∃ (Q : PathElems) (k : Nat) (S : PathElems) (T : String) (n : Nat)
         (hd : Option AdtHeader) (τs : List BC.Ty) (vs : List Value) (ηs : List Lifetime)
@@ -579,14 +599,17 @@ theorem Value.RevealableAlong.classify_m140D :
         (τ_f : BC.Ty) (v_b : Value),
         P = P₁ ++ .loan :: P₂ ∧ v.RevealableAlong P₁ ∧
         Read v P₁ (.activatedResBorrow α τ_p β τ_f v_b) ∧ v_b.VisibleAlong P₂)
-  | [], _, _ => .inl (by simp [Value.VisibleAlong])
-  | e :: P, v, h => by
+  | [], _, _, _ => .inl (by simp [Value.VisibleAlong])
+  | e :: P, v, h, hg => by
       obtain ⟨c, hc, hP⟩ := Value.revealableAlong_cons_m140D.mp h
       have hch := Value.childAt_of_revealChildAt_m140D hc
-      rcases Value.RevealableAlong.classify_m140D P hP with hvis |
+      have hgc : c.VariantsGuarded_m637 := fun Q T n τs vs V hq =>
+        hg (e :: Q) T n τs vs V (Read.cons_iff.mpr ⟨c, hch, hq⟩)
+      rcases Value.RevealableAlong.classify_m140D P hP hgc with hvis |
         ⟨Q, k, S, T, n, hd, τs, vs, ηs, ζ, φ, c', rfl, hQ, hrQ, hk, hS⟩ |
         ⟨P₁, P₂, α, τ_p, β, τ_f, v_b, rfl, hP₁, hr₁, hP₂⟩
-      · rcases Value.revealChildAt_cases_m140D hc with hv |
+      · rcases Value.revealChildAt_cases_m140D hc (fun T n τs vs V he => hg [] T n τs vs V
+            (by subst he; exact .base rfl rfl)) with hv |
           ⟨T, n, hd, τs, vs, ηs, ζ, φ, k, rfl, rfl, hk⟩ | ⟨α, τ_p, β, τ_f, rfl, rfl⟩
         · exact .inl (Value.visibleAlong_cons.mpr ⟨c, hv, hvis⟩)
         · exact .inr (.inl ⟨[], k, P, T, n, hd, τs, vs, ηs, ζ, φ, c, rfl,
@@ -658,11 +681,13 @@ def Env.ArbDirectPath_m140D (Ω : Env) (π : Path) : Prop :=
     `α₀` is IFR or directly in the content of an activated reserved borrow. -/
 theorem Env.RevealablePath.classify_m140D {Ω : Env} {π : Path} {α₀ : Lifetime}
     (hr : Ω.RevealablePath π) (hnv : ¬ Ω.VisiblePath π)
-    (hch : ¬ Ω.InsideFoldedHidingChain π α₀) :
+    (hch : ¬ Ω.InsideFoldedHidingChain π α₀)
+    (hg : ∀ x root, (BC.Binder.named x, root) ∈ Ω.bindings → root.VariantsGuarded_m637) :
     Ω.InsideFoldedRevealable_m140D π α₀ ∨ Ω.ArbDirectPath_m140D π := by
   obtain ⟨x, root, hb, hrev⟩ := hr
   have hl : Ω.lookup π.pos = some root := by simp [Env.lookup, hb]
-  rcases Value.RevealableAlong.classify_m140D π.projs hrev with hvis |
+  rcases Value.RevealableAlong.classify_m140D π.projs hrev
+      (hg x root (List.mem_of_getElem? hb)) with hvis |
     ⟨Q, k, S, T, n, hd, τs, vs, ηs, ζ, φ, c, hπ, hQ, hrQ, hk, hS⟩ |
     ⟨P₁, P₂, α, τ_p, β, τ_f, v_b, hπ, hP₁, hr₁, hP₂⟩
   · exact absurd ⟨x, root, hb, hvis⟩ hnv
@@ -735,10 +760,11 @@ def Env.FksV2RRest_m140D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω :
 theorem Env.fksV2RRest_shape_m140D {Ω : Env} {π : Path} {α₀ : Lifetime}
     (hr : Ω.RevealablePath π) (hnv : ¬ Ω.VisiblePath π)
     (hch : ¬ Ω.InsideFoldedHidingChain π α₀)
-    (hnw : ¬ (π.pos < Ω.curFrame.bindings.length ∧ Ω.InsideFoldedRevealable_m140D π α₀)) :
+    (hnw : ¬ (π.pos < Ω.curFrame.bindings.length ∧ Ω.InsideFoldedRevealable_m140D π α₀))
+    (hg : ∀ x root, (BC.Binder.named x, root) ∈ Ω.bindings → root.VariantsGuarded_m637) :
     Ω.ArbDirectPath_m140D π ∨
       (Ω.OutsideCurFrame π ∧ Ω.InsideFoldedRevealable_m140D π α₀) := by
-  rcases Env.RevealablePath.classify_m140D hr hnv hch with h | h
+  rcases Env.RevealablePath.classify_m140D hr hnv hch hg with h | h
   · refine .inr ⟨?_, h⟩
     unfold Env.OutsideCurFrame
     by_contra hlt

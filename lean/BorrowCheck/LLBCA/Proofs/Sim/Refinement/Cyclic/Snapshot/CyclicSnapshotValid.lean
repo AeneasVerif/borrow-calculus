@@ -102,6 +102,12 @@ theorem Value.Realized.allValid {D : BC.DeclCtx} {Γ Γ' : BC.LftCtx}
       subst hv hw
       obtain ⟨F, he⟩ := hp
       exact ⟨hs.1, hs.2.1, hs.2.2.1, he.allValidLifetimes Γ' hs.2.2.2.1, hs.2.2.2.2⟩
+  | variants hv hw hlen _ _ hann ih =>
+      subst hv hw
+      obtain ⟨F, he⟩ := hann
+      exact ⟨Values.AllValidLifetimes.of_forall_getElem fun i hi =>
+        ih i (by omega) (Values.AllValidLifetimes.get hs.1 i (by omega)),
+        he.allValidLifetimes Γ' hs.2⟩
 
 /-- Realization commutes with the erasure of the cyclic sets. -/
 theorem Value.Realized.eraseCyclicSets {D : BC.DeclCtx} {Γ : BC.LftCtx} {s d : Value}
@@ -135,6 +141,11 @@ theorem Value.Realized.eraseCyclicSets {D : BC.DeclCtx} {Γ : BC.LftCtx} {s d : 
   | adt hv hw hl _ ih =>
       subst hv hw
       refine .adt rfl rfl (by rw [hlen, hlen, hl]) fun i hi => ?_
+      rw [hget, hget]
+      exact ih i (by rw [hlen] at hi; exact hi)
+  | variants hv hw hl _ hnV hann ih =>
+      subst hv hw
+      refine .variants rfl rfl (by rw [hlen, hlen, hl]) (fun i hi => ?_) hnV hann
       rw [hget, hget]
       exact ih i (by rw [hlen] at hi; exact hi)
   | box hv hw _ ih =>
@@ -228,6 +239,37 @@ theorem Value.Realized.toBC_allValid {D : BC.DeclCtx}
           cases αs with
           | none => simpa only [Value.toBC] using hs
           | some αs => obtain ⟨αs, θ₀⟩ := αs; simpa only [Value.toBC] using hs
+  | @variants v w T n τs vs ws V V' hv hw hlen _ hnV hann ih =>
+      subst hv hw
+      obtain ⟨F, he⟩ := hann
+      obtain ⟨W, hW, hlenW, -, -, -⟩ := he.inv_variants
+      obtain ⟨-, -, rfl⟩ := BC.Ty.variants.inj hW
+      simp only [Value.toBC, BC.Ty.ValidLifetimes_variants] at hs ⊢
+      have hV : BC.Ty.ValidLifetimes Γ' (.variants T τs V) := by
+        rw [BC.Ty.ValidLifetimes_variants]
+        intro υs hυs
+        obtain ⟨m, hm⟩ := BC.Variants.exists_lookup_of_mem hυs
+        have hmn : m ≠ n := by
+          rintro rfl
+          rw [hnV] at hm
+          cases hm
+        exact hs υs (BC.Variants.lookup_mem (by rw [BC.Variants.lookup_set_ne hmn]; exact hm))
+      have hV' := BC.Ty.ValidLifetimes_variants.mp (he.allValidLifetimes Γ' hV)
+      intro υs hυs υ hυ
+      obtain ⟨m, hm⟩ := BC.Variants.exists_lookup_of_mem hυs
+      by_cases hmn : m = n
+      · subst hmn
+        have hlt : m < V'.length := by simpa using BC.Variants.lt_length_of_lookup hm
+        rw [BC.Variants.lookup_set_self (by simpa using hlt)] at hm
+        cases hm
+        obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hυ
+        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hx
+        have hi' : i < vs.length := by omega
+        have hvs := hs (vs.map Value.toBC) (BC.Variants.lookup_mem
+          (BC.Variants.lookup_set_self (by simpa [hlenW] using hlt)))
+        exact ih i hi' (hvs _ (List.mem_map_of_mem (List.getElem_mem hi')))
+      · rw [BC.Variants.lookup_set_ne hmn] at hm
+        exact hV' υs (BC.Variants.lookup_mem hm) υ hυ
   | box hv hw _ ih =>
       subst hv hw
       simp only [Value.toBC, BC.Ty.ValidLifetimes_box] at hs ⊢
@@ -385,6 +427,11 @@ theorem Value.Realized.allValid_eraseHidden {D : BC.DeclCtx}
       | some αs =>
           simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
           exact ⟨hs.1, hs.2.1, hs.2.2.1, hs.2.2.2.1, hlist hlen ih hs.2.2.2.2⟩
+  | variants hv hw hlen _ _ hann ih =>
+      subst hv hw
+      obtain ⟨F, he⟩ := hann
+      simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
+      exact ⟨hlist hlen ih hs.1, he.allValidLifetimes Γ' hs.2⟩
   | box hv hw _ ih =>
       subst hv hw
       simp only [Value.eraseHiddenLoanLifetimes, Value.AllValidLifetimes] at hs ⊢
@@ -850,6 +897,19 @@ theorem Value.cyclicSnapshot_image_allValid_eh
         (vs[i].cyclicSnapshot_image_allValid_eh _
           (Values.AllValidLifetimes.get_eh_ecs hfields i hi₀)
           (hb.subread (.fieldAdt rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl))))
+  | variants T n τs vs V =>
+      simp only [↓reduceIte, Value.toBC, BC.Ty.ValidLifetimes_cons,
+          ← BC.Tys.allValidLifetimes_iff]
+      rw [BC.Tys.allValidLifetimes_iff]
+      intro x hx
+      obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hx
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hd
+      have hi₀ : i < vs.length := by simpa only [Values.cyclicSnapshot_length] using hi
+      have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi₀)
+      rw [Values.cyclicSnapshot_get bases true A vs i hi₀]
+      exact vs[i].cyclicSnapshot_image_allValid_eh _
+        (Values.AllValidLifetimes.get_eh_ecs hal.1 i hi₀)
+        (hb.subread (.fieldVariants rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl)))
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -1011,6 +1071,18 @@ theorem Value.cyclicSnapshot_allValid
       · cases αs with
         | none => exact ⟨hal.1, hout'⟩
         | some αs => exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hout'⟩
+  | variants T n τs cs V =>
+      have hout : Values.AllValidLifetimes Γ (Values.cyclicSnapshot bases hidden A cs) := by
+        apply Values.snapshot_allValid
+        intro i hi
+        have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+        exact cs[i].cyclicSnapshot_allValid hidden _
+          (Values.AllValidLifetimes.get hal.1 i hi)
+          (hb.subread (Read.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+      dsimp only
+      split
+      · exact ⟨by simp [BC.LftValid], hout⟩
+      · exact ⟨hout, hal.2⟩
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -1167,6 +1239,19 @@ theorem Value.cyclicSnapshot_allValid_ecs
       · cases αs with
         | none => exact ⟨hal.1, hout'⟩
         | some αs => exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hout'⟩
+  | variants T n τs cs V =>
+      have hout : Values.AllValidLifetimes Γ
+          (Values.eraseCyclicSets (Values.cyclicSnapshot bases hidden A cs)) := by
+        apply Values.snapshot_allValid_ecs
+        intro i hi
+        have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+        exact cs[i].cyclicSnapshot_allValid_ecs hidden _
+          (Values.AllValidLifetimes.get_ecs hal.1 i hi)
+          (hb.subread (Read.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+      dsimp only
+      split
+      · exact ⟨by simp [BC.LftValid], hout⟩
+      · exact ⟨hout, hal.2⟩
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -1329,6 +1414,19 @@ theorem Value.cyclicSnapshot_allValid_eh_ecs
       · cases αs with
         | none => exact ⟨hal.1, hout'⟩
         | some αs => exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, hout'⟩
+  | variants T n τs cs V =>
+      have hout : Values.AllValidLifetimes Γ (Values.eraseCyclicSets
+          (Values.eraseHiddenLoanLifetimes (Values.cyclicSnapshot bases hidden A cs))) := by
+        apply Values.snapshot_allValid_eh_ecs
+        intro i hi
+        have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+        exact cs[i].cyclicSnapshot_allValid_eh_ecs hidden _
+          (Values.AllValidLifetimes.get_eh_ecs hal.1 i hi)
+          (hb.subread (Read.fieldVariants rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+      dsimp only
+      split
+      · exact ⟨by simp [BC.LftValid], hout⟩
+      · exact ⟨hout, hal.2⟩
 termination_by sizeOf v
 decreasing_by
   all_goals

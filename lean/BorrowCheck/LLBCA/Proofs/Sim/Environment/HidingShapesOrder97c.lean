@@ -39,8 +39,8 @@ variable {D : BC.DeclCtx}
     (not proved; each field is an explicit hypothesis of the pass, `Env.callRealize_m97D`):
     * `hideNt` — round m81D's residual obligation `Env.HideNt_m81D` (at a folded structure on a
       current-frame folded spine, its fields are typed at every index, or a step of the pass
-      exists). Verdict: TRUE-argued; reduced (round m91D, `Env.hideNtWF_m91D`) to four named
-      hypotheses: `BC.ForgetReplayAdt_m91D` (UNKNOWN at enums), `BC.CoreReplayWF_m91D`
+      exists). Verdict: TRUE-argued; reduced (round m91D, `Env.hideNtWF_m91D`, since removed)
+      to four named hypotheses:`BC.ForgetReplayAdt_m91D` (UNKNOWN at enums), `BC.CoreReplayWF_m91D`
       (TRUE-argued), `Env.StoredUnc_m91D` (corner c2, UNKNOWN), `Env.FoldTyUnc_m91D` (corner
       c3, UNKNOWN);
     * `res` — a live reservation on the path of a promise-descent state (no `⊥` closure) gives a

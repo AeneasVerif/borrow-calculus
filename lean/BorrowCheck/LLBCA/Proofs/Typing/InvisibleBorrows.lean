@@ -198,382 +198,17 @@ theorem HidingEvidence.foldedField_subst {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   simpa only [BC.TypeDecl.fieldTypesExists, BC.Constructor.types, List.getElem_map] using h hk'
 
 
-open InvisibleBorrows in
-/-- **Invisible positions under LLBCα subtyping.** -/
-theorem Subtype.invisibleKept {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
-    (h : Subtype D Δ Γ Α Λ v v') : v.InvisibleKept D Δ Γ v' := by
-  induction h with
-  | refl he =>
-      subst he
-      exact kept_refl _
-  | transRule _ _ ih₁ ih₂ => exact kept_trans ih₁ ih₂
-  | literalValue hv hv' =>
-      subst hv hv'
-      exact InvisibleBorrows.kept_leaf fun e => by
-        cases e with
-        | var | deref | loan | cycle | bot | field | ifThenElse => rfl
-  | mutBorrow hv hv' _ _ _ ih =>
-      subst hv hv'
-      exact kept_visible_child (E := .deref) (fun e d h => by
-          cases e with
-          | deref =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h) rfl
-        fun s hs => (ih s hs).imp_left (invis_of_child (e := .deref) rfl)
-  | deadMutBorrow hv hv' =>
-      subst hv hv'
-      cases ‹Option Value› with
-      | none =>
-          exact InvisibleBorrows.kept_leaf fun e => by
-            cases e with
-            | var | deref | loan | cycle | bot | field | ifThenElse => rfl
-      | some w =>
-          exact kept_hidden_child (E := .bot) (fun e d h => by
-              cases e with
-              | bot =>
-                  simp only [Value.childAt, Option.some.injEq] at h
-                  exact ⟨rfl, h.symm⟩
-              | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h) rfl
-            fun s hs => .inl (invis_of_hidden_child (e := .bot) rfl rfl hs)
-  | cyclicMutBorrow hv hv' =>
-      subst hv hv'
-      exact kept_hidden_child (E := .cycle) (fun e d h => by
-          cases e with
-          | cycle =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | loan | bot | field | ifThenElse => simp [Value.childAt] at h) rfl
-        fun s hs => .inl (invis_of_hidden_child (e := .cycle) rfl rfl hs)
-  | pinnedMutBorrow hv hv' =>
-      subst hv hv'
-      exact kept_hidden_child (E := .deref) (fun e d h => by
-          cases e with
-          | deref =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h) rfl
-        fun s hs => .inl (invis_of_hidden_child (e := .deref) rfl rfl hs)
-  | shrBorrow hv hv' =>
-      subst hv hv'
-      exact InvisibleBorrows.kept_leaf fun e => by
-        cases e with
-        | var | deref | loan | cycle | bot | field | ifThenElse => rfl
-  | deadShrBorrow hv hv' =>
-      subst hv hv'
-      cases ‹Option Value› with
-      | none =>
-          exact InvisibleBorrows.kept_leaf fun e => by
-            cases e with
-            | var | deref | loan | cycle | bot | field | ifThenElse => rfl
-      | some w =>
-          exact kept_hidden_child (E := .bot) (fun e d h => by
-              cases e with
-              | bot =>
-                  simp only [Value.childAt, Option.some.injEq] at h
-                  exact ⟨rfl, h.symm⟩
-              | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h) rfl
-            fun s hs => .inl (invis_of_hidden_child (e := .bot) rfl rfl hs)
-  | mutLoan hv hv' =>
-      subst hv hv'
-      exact InvisibleBorrows.kept_leaf fun e => by
-        cases e with
-        | var | deref | loan | cycle | bot | field | ifThenElse => rfl
-  | cyclicMutLoan hv hv' =>
-      subst hv hv'
-      exact InvisibleBorrows.kept_leaf fun e => by
-        cases e with
-        | var | deref | loan | cycle | bot | field | ifThenElse => rfl
-  | virtualMutLoan hv hv' _ _ _ _ _ hf =>
-      subst hv hv'
-      exact kept_hidden_child (E := .loan) (fun e d h => by
-          cases e with
-          | loan =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h) rfl
-        (of_evidence (.forgettable hf))
-  | fakeMutLoan hv hv' _ _ ih =>
-      subst hv hv'
-      exact kept_visible_child (E := .loan) (fun e d h => by
-          cases e with
-          | loan =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h) rfl
-        fun s hs => (ih s hs).imp_left (invis_of_child (e := .loan) rfl)
-  | @virtualMutLoanDeadLeft _ _ _ _ _ _ _ τ_f τ_s vl hv _ hlen h0 hlast _ _ ih =>
-      subst hv
-      have hchain : ∀ i (hi : i < vl.length), (vl[0]'(by omega)).InvisibleKept D Δ Γ vl[i] := by
-        intro i
-        induction i with
-        | zero => intro _; exact kept_refl _
-        | succ i ihi =>
-            intro hi
-            exact kept_trans (ihi (by omega)) (ih i (by simp only [List.length_cons] at hlen ⊢; omega))
-      have hk := hchain ((τ_f :: τ_s).length) (by omega)
-      rw [hlast] at hk
-      simp only [h0] at hk
-      exact kept_of_child (e := .loan) rfl hk
-  | fakeMutLoanDeadLeft hv _ _ ih =>
-      subst hv
-      exact kept_of_child (e := .loan) rfl ih
-  | shrLoan hv hv' _ _ _ ih =>
-      subst hv hv'
-      exact kept_visible_child (E := .loan) (fun e d h => by
-          cases e with
-          | loan =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h) rfl
-        fun s hs => (ih s hs).imp_left (invis_of_child (e := .loan) rfl)
-  | resBorrow hv hv' =>
-      subst hv hv'
-      exact InvisibleBorrows.kept_leaf fun e => by
-        cases e with
-        | var | deref | loan | cycle | bot | field | ifThenElse => rfl
-  | cyclicResBorrow hv hv' =>
-      subst hv hv'
-      exact InvisibleBorrows.kept_leaf fun e => by
-        cases e with
-        | var | deref | loan | cycle | bot | field | ifThenElse => rfl
-  | activatedResBorrow hv hv' _ _ htyped =>
-      subst hv hv'
-      exact kept_hidden_child (E := .loan) (fun e d h => by
-          cases e with
-          | loan =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h) rfl
-        (of_evidence (.activatedBorrow htyped))
-  | activatedResBorrowLeft hv _ _ _ ih =>
-      subst hv
-      exact kept_of_child (e := .loan) rfl ih
-  | activatedResBorrowRight hv' htyped =>
-      subst hv'
-      exact kept_hidden_child (E := .loan) (fun e d h => by
-          cases e with
-          | loan =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h) rfl
-        (of_evidence (.activatedBorrow htyped))
-  | @resLoan _ _ _ _ _ _ res res' vis vis' ℓ α₀ β₀ α α' β β' τ_p τ'_p τ_f τs τs' hv hv'
-      _ _ _ _ _ _ _ hf _ _ ih =>
-      subst hv hv'
-      cases res' with
-      | true =>
-          exact kept_visible_child (E := .loan) (fun e d h => by
-          cases e with
-          | loan =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h) rfl
-            fun s hs => (ih s hs).imp_left (invis_of_child (e := .loan) rfl)
-      | false =>
-          exact kept_hidden_child (E := .loan) (fun e d h => by
-          cases e with
-          | loan =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h) rfl
-            (of_evidence (.forgettable (hf rfl)))
-  | cyclicResLoan hv hv' =>
-      subst hv hv'
-      exact kept_hidden_child (E := .loan) (fun e d h => by
-          cases e with
-          | loan =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h) rfl
-        fun s hs => .inl (invis_of_hidden_child (e := .loan) rfl rfl hs)
-  | activatedResLoan hv hv' _ _ _ htyped =>
-      subst hv hv'
-      exact kept_hidden_child (E := .loan) (fun e d h => by
-          cases e with
-          | loan =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h) rfl
-        (of_evidence (.activatedLoan htyped))
-  | activatedResLoanLeft hv _ _ _ _ ih =>
-      subst hv
-      exact kept_of_child (e := .loan) rfl ih
-  | activatedResLoanRight hv' _ _ _ htyped =>
-      subst hv'
-      exact kept_hidden_child (E := .loan) (fun e d h => by
-          cases e with
-          | loan =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h) rfl
-        (of_evidence (.activatedLoan htyped))
-  | box hv hv' _ ih =>
-      subst hv hv'
-      exact kept_visible_child (E := .deref) (fun e d h => by
-          cases e with
-          | deref =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at h) rfl
-        fun s hs => (ih s hs).imp_left (invis_of_child (e := .deref) rfl)
-  | fnPtr hv hv' =>
-      subst hv hv'
-      exact InvisibleBorrows.kept_leaf fun e => by
-        cases e with
-        | var | deref | loan | cycle | bot | field | ifThenElse => rfl
-  | bot hv hv' _ hf =>
-      subst hv hv'
-      exact kept_hidden_child (E := .bot) (fun e d h => by
-          cases e with
-          | bot =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h) rfl
-        (of_evidence (.forgettable hf))
-  | botBotEmpty hv hv' =>
-      subst hv hv'
-      exact InvisibleBorrows.kept_leaf fun e => by
-        cases e with
-        | var | deref | loan | cycle | bot | field | ifThenElse => rfl
-  | botBotValue hv hv' _ _ hf =>
-      subst hv hv'
-      exact kept_hidden_child (E := .bot) (fun e d h => by
-          cases e with
-          | bot =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h) rfl
-        (of_evidence (.forgettable hf))
-  | deadMutBorrowValue hv hv' _ _ _ _ hf =>
-      subst hv hv'
-      exact kept_hidden_child (E := .bot) (fun e d h => by
-          cases e with
-          | bot =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h) rfl
-        (of_evidence (.forgettable hf))
-  | deadShrBorrowValue hv hv' _ _ _ hf =>
-      subst hv hv'
-      exact kept_hidden_child (E := .bot) (fun e d h => by
-          cases e with
-          | bot =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h) rfl
-        (of_evidence (.forgettable hf))
-  | mutBorrowDeadRight hv' _ _ hf =>
-      subst hv'
-      exact kept_hidden_child (E := .bot) (fun e d h => by
-          cases e with
-          | bot =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h) rfl
-        (of_evidence (.forgettable hf))
-  | shrBorrowDeadRight hv' _ _ hf =>
-      subst hv'
-      exact kept_hidden_child (E := .bot) (fun e d h => by
-          cases e with
-          | bot =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | loan | cycle | field | ifThenElse => simp [Value.childAt] at h) rfl
-        (of_evidence (.forgettable hf))
-  | shrLoanDeadLeft hv _ _ ih =>
-      subst hv
-      exact kept_of_child (e := .loan) rfl ih
-  | virtualMutLoanRight hv hv' _ _ hf =>
-      subst hv hv'
-      exact kept_hidden_child (E := .loan) (fun e d h => by
-          cases e with
-          | loan =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h) rfl
-        (of_evidence (.forgettable hf))
-  | fakeMutLoanRight hv hv' _ ih =>
-      subst hv hv'
-      exact kept_visible_child (E := .loan) (fun e d h => by
-          cases e with
-          | loan =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h) rfl ih
-  | shrLoanRight hv hv' _ _ _ _ ih =>
-      subst hv hv'
-      exact kept_visible_child (E := .loan) (fun e d h => by
-          cases e with
-          | loan =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at h) rfl ih
-  | tuple hv hv' hlen _ ih =>
-      subst hv hv'
-      intro s hs
-      obtain ⟨e, d, hd, hcase⟩ := invis_cases hs
-      cases e with
-      | field i =>
-          simp only [Value.childAt] at hd
-          obtain ⟨hlt, rfl⟩ := List.getElem?_eq_some_iff.mp hd
-          have hi : i < _ := hlen ▸ hlt
-          rcases hcase with ⟨-, hinv⟩ | ⟨hn, -⟩
-          · exact (ih i hi s hinv).imp_left
-              (invis_of_child (e := .field i) (by simp only [Value.childAt, List.getElem?_eq_getElem hi]))
-          · simp only [Value.visibleChildAt, List.getElem?_eq_getElem hlt] at hn
-            cases hn
-      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
-  | @adt _ _ _ _ _ _ cons cons' _ _ _ _ _ _ _ _ _ _ _ hv hv' _ _ _ _ _ _ _ _ _ hlen _ hfold ih =>
-      subst hv hv'
-      intro s hs
-      obtain ⟨e, d, hd, hcase⟩ := invis_cases hs
-      cases e with
-      | field i =>
-          simp only [Value.childAt] at hd
-          obtain ⟨hlt, rfl⟩ := List.getElem?_eq_some_iff.mp hd
-          have hi : i < _ := hlen ▸ hlt
-          rcases hcase with ⟨-, hinv⟩ | ⟨hn, hhas⟩
-          · exact (ih i hi s hinv).imp_left
-              (invis_of_child (e := .field i) (by simp only [Value.childAt, List.getElem?_eq_getElem hi]))
-          · cases cons' with
-            | true =>
-                simp only [Value.visibleChildAt, List.getElem?_eq_getElem hlt] at hn
-                cases hn
-            | false =>
-                obtain ⟨T_d, αs', -, -, -, hdecl, -, -, -, htyped⟩ := hfold rfl
-                exact .inr ⟨_, HidingEvidence.foldedField_subst hdecl (htyped _ rfl i hlt), hhas⟩
-      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
-  | symbolicElim hv hv' =>
-      subst hv hv'
-      exact InvisibleBorrows.kept_leaf fun e => by
-        cases e with
-        | var | deref | loan | cycle | bot | field | ifThenElse => rfl
-  | symbolicSubtype hv hv' =>
-      subst hv hv'
-      exact InvisibleBorrows.kept_leaf fun e => by
-        cases e with
-        | var | deref | loan | cycle | bot | field | ifThenElse => rfl
-  | ifThenElse hs ht _ _ ih =>
-      subst hs ht
-      exact kept_visible_child (E := .ifThenElse) (fun e d h => by
-          cases e with
-          | ifThenElse =>
-              simp only [Value.childAt, Option.some.injEq] at h
-              exact ⟨rfl, h.symm⟩
-          | var | deref | loan | cycle | bot | field => simp [Value.childAt] at h) rfl
-        fun s hs => (ih s hs).imp_left (invis_of_child (e := .ifThenElse) rfl)
-
-
 /-! ### Constructor applications without hidden lifetimes -/
 
 /-- Every constructor application (unfolded ADT value) of `v` has no hidden lifetime and no
-    fold anchor, as local well-formedness requires. -/
+    fold anchor, and the actual constructor of every set of variants of `v` has an entry, as
+    local well-formedness requires. -/
 def Value.UnfoldedClean (v : Value) : Prop :=
-  ∀ (P : PathElems) (Tau : String) (n : Nat) (αs : Option AdtHeader)
+  (∀ (P : PathElems) (Tau : String) (n : Nat) (αs : Option AdtHeader)
     (τs : List BC.Ty) (υs : List Value) (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool),
-    Read v P (.adt Tau n true αs τs υs ηs ζ φ) → ηs = [] ∧ ζ = none
+    Read v P (.adt Tau n true αs τs υs ηs ζ φ) → ηs = [] ∧ ζ = none) ∧
+  ∀ (P : PathElems) (T : String) (n : Nat) (τs : List BC.Ty) (υs : List Value)
+    (V : List (Option (List BC.Ty))), Read v P (.variants T n τs υs V) → n < V.length
 
 namespace UnfoldedClean
 
@@ -585,45 +220,69 @@ def Root (v : Value) : Prop :=
 
 theorem child {v c : Value} {e : PathElem} (h : v.UnfoldedClean) (hc : v.childAt e = some c) :
     c.UnfoldedClean :=
-  fun P _ _ _ _ _ _ _ _ hr => h (e :: P) _ _ _ _ _ _ _ _ (Read.cons_iff.mpr ⟨c, hc, hr⟩)
+  ⟨fun P _ _ _ _ _ _ _ _ hr => h.1 (e :: P) _ _ _ _ _ _ _ _ (Read.cons_iff.mpr ⟨c, hc, hr⟩),
+    fun P _ _ _ _ _ hr => h.2 (e :: P) _ _ _ _ _ (Read.cons_iff.mpr ⟨c, hc, hr⟩)⟩
 
 theorem read {v r : Value} {P : PathElems} (h : v.UnfoldedClean) (hr : Read v P r) :
     r.UnfoldedClean :=
-  fun Q _ _ _ _ _ _ _ _ hq => h (P ++ Q) _ _ _ _ _ _ _ _ (hr.append hq)
+  ⟨fun Q _ _ _ _ _ _ _ _ hq => h.1 (P ++ Q) _ _ _ _ _ _ _ _ (hr.append hq),
+    fun Q _ _ _ _ _ hq => h.2 (P ++ Q) _ _ _ _ _ (hr.append hq)⟩
 
 theorem root {v : Value} (h : v.UnfoldedClean) : Root v :=
-  fun _ _ _ _ _ _ _ _ hv => h [] _ _ _ _ _ _ _ _ (.base rfl hv.symm)
+  fun _ _ _ _ _ _ _ _ hv => h.1 [] _ _ _ _ _ _ _ _ (.base rfl hv.symm)
+
+/-- The root of a clean value: the actual constructor of a set of variants has an entry. -/
+theorem variants_lt {v : Value} (h : v.UnfoldedClean) {T : String} {n : Nat}
+    {τs : List BC.Ty} {υs : List Value} {V : List (Option (List BC.Ty))}
+    (hv : v = .variants T n τs υs V) : n < V.length :=
+  h.2 [] _ _ _ _ _ (.base rfl hv.symm)
 
 theorem of_children {v : Value} (hroot : Root v)
-    (hch : ∀ e c, v.childAt e = some c → c.UnfoldedClean) : v.UnfoldedClean := by
-  intro P Tau n αs τs υs ηs ζ φ hr
-  cases P with
-  | nil => exact hroot _ _ _ _ _ _ _ _ (Read.det hr (.base rfl rfl)).symm
-  | cons e P =>
-      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
-      exact hch e c hc P _ _ _ _ _ _ _ _ hrc
+    (hch : ∀ e c, v.childAt e = some c → c.UnfoldedClean)
+    (hvroot : ∀ T n τs υs V, v = .variants T n τs υs V → n < V.length := by
+      intro _ _ _ _ _ h; cases h) : v.UnfoldedClean := by
+  refine ⟨fun P Tau n αs τs υs ηs ζ φ hr => ?_, fun P T n τs υs V hr => ?_⟩
+  · cases P with
+    | nil => exact hroot _ _ _ _ _ _ _ _ (Read.det hr (.base rfl rfl)).symm
+    | cons e P =>
+        obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+        exact (hch e c hc).1 P _ _ _ _ _ _ _ _ hrc
+  · cases P with
+    | nil => exact hvroot _ _ _ _ _ (Read.det hr (.base rfl rfl)).symm
+    | cons e P =>
+        obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+        exact (hch e c hc).2 P _ _ _ _ _ hrc
 
 theorem single {v c : Value} {E : PathElem} (hroot : Root v)
-    (hch : ∀ e d, v.childAt e = some d → e = E ∧ d = c) (hc : c.UnfoldedClean) :
-    v.UnfoldedClean :=
-  of_children hroot fun e d hd => by
+    (hch : ∀ e d, v.childAt e = some d → e = E ∧ d = c) (hc : c.UnfoldedClean)
+    (hvroot : ∀ T n τs υs V, v = .variants T n τs υs V → n < V.length := by
+      intro _ _ _ _ _ h; cases h) : v.UnfoldedClean :=
+  of_children hroot (fun e d hd => by
     obtain ⟨-, rfl⟩ := hch e d hd
-    exact hc
+    exact hc) hvroot
 
-theorem leaf {v : Value} (hroot : Root v) (h : ∀ e, v.childAt e = none) : v.UnfoldedClean :=
-  of_children hroot fun e d hd => by
+theorem leaf {v : Value} (hroot : Root v) (h : ∀ e, v.childAt e = none)
+    (hvroot : ∀ T n τs υs V, v = .variants T n τs υs V → n < V.length := by
+      intro _ _ _ _ _ h; cases h) : v.UnfoldedClean :=
+  of_children hroot (fun e d hd => by
     rw [h e] at hd
-    cases hd
+    cases hd) hvroot
 
 /-- Local well-formedness gives it. -/
 theorem of_wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {ad : Bool} {v : Value} (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γ Α ad) :
     v.UnfoldedClean := by
-  intro P Tau n αs τs υs ηs ζ φ hr
-  obtain ⟨Α', hw⟩ := hwf.read hr hD
-  obtain ⟨T_d, -, -, -, -, -, hcons, -⟩ := hw
-  obtain ⟨h₁, h₂, -⟩ := hcons rfl
-  exact ⟨h₁, h₂⟩
+  refine ⟨fun P Tau n αs τs υs ηs ζ φ hr => ?_, fun P T n τs υs V hr => ?_⟩
+  · obtain ⟨Α', hw⟩ := hwf.read hr hD
+    obtain ⟨T_d, -, -, -, -, -, hcons, -⟩ := hw
+    obtain ⟨h₁, h₂, -⟩ := hcons rfl
+    exact ⟨h₁, h₂⟩
+  · obtain ⟨Α', hw⟩ := hwf.read hr hD
+    obtain ⟨-, ⟨T_d, hd, hn, hVwf, -⟩, -⟩ := hw
+    obtain ⟨-, ⟨T_d', hd', -, hlenV, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+    obtain rfl := hd.unique hd'
+    rw [List.length_set] at hlenV
+    omega
 
 end UnfoldedClean
 
@@ -944,6 +603,57 @@ theorem Subtype.unfoldedClean {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
             exact ih i hi (child (e := .field i) hc
               (by simp [Value.childAt, List.getElem?_eq_getElem hi]))
         | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
+  | variants hv hv' _ _ _ _ hVV _ _ _ _ _ _ _ _ hlen _ ih =>
+      subst hv hv'
+      intro hc
+      refine of_children (fun _ _ _ _ _ _ _ _ h => by cases h) (fun e d hd => ?_)
+        (fun _ _ _ _ _ h => by cases h; rw [← hVV]; exact variants_lt hc rfl)
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hd
+          obtain ⟨hi', rfl⟩ := List.getElem?_eq_some_iff.mp hd
+          have hi : i < _ := hlen ▸ hi'
+          exact ih i hi (child (e := .field i) hc
+            (by simp [Value.childAt, List.getElem?_eq_getElem hi]))
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
+  | consVariants hv hv' _ hn hVlen _ hlen _ ih =>
+      subst hv hv'
+      intro hc
+      refine of_children (fun _ _ _ _ _ _ _ _ h => by cases h) (fun e d hd => ?_)
+        (fun _ _ _ _ _ h => by cases h; omega)
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hd
+          obtain ⟨hi', rfl⟩ := List.getElem?_eq_some_iff.mp hd
+          have hi : i < _ := hlen ▸ hi'
+          exact ih i hi (child (e := .field i) hc
+            (by simp [Value.childAt, List.getElem?_eq_getElem hi]))
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
+  | variantsCons hv hv' _ _ _ hlen _ ih =>
+      subst hv hv'
+      intro hc
+      refine of_children (fun _ _ _ _ _ _ _ _ h => by cases h; exact ⟨rfl, rfl⟩)
+        (fun e d hd => ?_)
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hd
+          obtain ⟨hi', rfl⟩ := List.getElem?_eq_some_iff.mp hd
+          have hi : i < _ := hlen ▸ hi'
+          exact ih i hi (child (e := .field i) hc
+            (by simp [Value.childAt, List.getElem?_eq_getElem hi]))
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
+  | variantsAdt hv hv' _ _ hlen _ _ _ _ _ _ _ ih =>
+      subst hv hv'
+      intro hc
+      refine of_children (fun _ _ _ _ _ _ _ _ h => by cases h) (fun e d hd => ?_)
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hd
+          obtain ⟨hi', rfl⟩ := List.getElem?_eq_some_iff.mp hd
+          have hi : i < _ := hlen ▸ hi'
+          exact ih i hi (child (e := .field i) hc
+            (by simp [Value.childAt, List.getElem?_eq_getElem hi]))
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
   | symbolicElim hv hv' =>
       subst hv hv'
       exact fun _ => leaf (fun _ _ _ _ _ _ _ _ h => by cases h) fun e => by
@@ -1113,6 +823,19 @@ theorem Forgettable.visibleChild_ofClean {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
               | _ => simp_all
           | _ => simp [Value.visibleChildAt] at hc
       | false => simp [Value.visibleChildAt] at hc
+  | variants T n τs vs V =>
+      cases e with
+      | field k =>
+          by_cases hn : n < V.length
+          · simp only [Value.visibleChildAt, hn, ↓reduceIte] at hc
+            obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+            cases hf with
+            | variants hv hall _ =>
+                cases hv
+                exact ⟨_, _, hall k hk⟩
+            | _ => simp_all
+          · simp [Value.visibleChildAt, hn] at hc
+      | _ => simp [Value.visibleChildAt] at hc
   | ifThenElse sym b d τ_i_0 τ =>
       cases e with
       | ifThenElse =>
@@ -1579,6 +1302,80 @@ theorem adt_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {T : String} 
               · exact ⟨h₁, h₃⟩
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
 
+/-- Fieldwise, at visible fields of the source and of the target. -/
+theorem fields_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v v' : Value}
+    {vs vs' : List Value}
+    (hc : ∀ k, v.childAt (.field k) = vs[k]?) (hc' : ∀ k, v'.childAt (.field k) = vs'[k]?)
+    (hvis' : ∀ k, v'.visibleChildAt (.field k) = vs'[k]?)
+    (hup : ∀ k, v.upToFoldedChildAt (.field k) = vs[k]?)
+    (hother : ∀ e, (∀ k, e ≠ .field k) → v'.childAt e = none)
+    (hnf : NotFolded v) (hnf' : NotFolded v') (hlen : vs.length = vs'.length)
+    (ih : ∀ k (hk : k < vs.length) (hk' : k < vs'.length), vs[k].InvisibleKeptAt D Δ Γ vs'[k]) :
+    v.InvisibleKeptAt D Δ Γ v' := by
+  intro P' s w' hr hw hn
+  cases P' with
+  | nil => exact absurd (Value.visibleAlong_nil _) hn
+  | cons e R =>
+      obtain ⟨d, hd, hrd⟩ := Read.cons_iff.mp hr
+      by_cases he : ∃ k, e = .field k
+      · obtain ⟨k, rfl⟩ := he
+        rw [hc'] at hd
+        obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.mp hd
+        have hk : k < vs.length := hlen ▸ hk'
+        exact visible_lift (E := .field k) (E' := .field k)
+          (by rw [hc, List.getElem?_eq_getElem hk]) (by rw [hc', List.getElem?_eq_getElem hk'])
+          (by rw [hvis', List.getElem?_eq_getElem hk']) hnf hnf'
+          (.inl (by rw [hup, List.getElem?_eq_getElem hk])) (ih k hk hk') R s w' hrd hw hn
+      · rw [hother e (fun k h => he ⟨k, h⟩)] at hd
+        cases hd
+
+/-- A set of variants folded into its ADT (`Subtype-Variants-Adt`): the fields of the target are
+    hidden, and carry the typing against the declared fields. -/
+theorem variants_folded_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {T : String}
+    {n : Nat} {τs τs' : List BC.Ty} {vs vs' : List Value} {V : List (Option (List BC.Ty))}
+    {hdr : Option AdtHeader} (hlen : vs.length = vs'.length)
+    (hev : ∀ k (hk : k < vs'.length), HidingEvidence D Δ Γ vs'[k])
+    (hcl : (Value.variants T n τs vs V).UnfoldedClean)
+    (hsc : ∀ k (hk : k < vs.length) (hk' : k < vs'.length),
+      vs[k].UnfoldedClean → vs'[k].UnfoldedClean)
+    (ih : ∀ k (hk : k < vs.length) (hk' : k < vs'.length),
+      vs[k].UnfoldedClean → vs[k].InvisibleKeptAt D Δ Γ vs'[k]) :
+    (Value.variants T n τs vs V).InvisibleKeptAt D Δ Γ (.adt T n false hdr τs' vs' [] none false) := by
+  have hclk : ∀ k (hk : k < vs.length), vs[k].UnfoldedClean := fun k hk =>
+    UnfoldedClean.child (e := .field k) hcl (by simp [Value.childAt, List.getElem?_eq_getElem hk])
+  have hnf : NotFolded (Value.variants T n τs vs V) := fun _ _ _ _ _ _ _ _ h => by cases h
+  intro P' s w' hr hw hn
+  cases P' with
+  | nil => exact absurd (Value.visibleAlong_nil _) hn
+  | cons e R =>
+      obtain ⟨d, hd, hrd⟩ := Read.cons_iff.mp hr
+      cases e with
+      | field k =>
+          simp only [Value.childAt] at hd
+          obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.mp hd
+          have hk : k < vs.length := hlen ▸ hk'
+          have hc : (Value.variants T n τs vs V).childAt (.field k) = some vs[k] := by
+            simp [Value.childAt, List.getElem?_eq_getElem hk]
+          have hc' : (Value.adt T n false hdr τs' vs' [] none false).childAt (.field k) =
+              some vs'[k] := by
+            simp [Value.childAt, List.getElem?_eq_getElem hk']
+          by_cases hvis : vs'[k].VisibleAlong R
+          · exact ⟨false, .inr ⟨vs'[k], R, w', hev k hk', hsc k hk hk' (hclk k hk), hvis, hrd, hw,
+              fun h => absurd h Bool.false_ne_true⟩⟩
+          · obtain ⟨nh, h | h⟩ := ih k hk hk' (hclk k hk) R s w' hrd hw hvis
+            · refine ⟨nh, .inl (kept_lift hc hc' (fun _ hf => absurd hf (not_foldedHiding hnf))
+                (fun h₁ h₂ => ?_) h)⟩
+              rcases (notHiding_cons hc').mp h₂ with
+                ⟨_, _, _, _, _, _, _, _, _, _, _, _, hv⟩ | ⟨-, h₃⟩
+              · exact absurd hv hvis
+              · exact ⟨h₁, by simp [Value.upToFoldedChildAt, List.getElem?_eq_getElem hk], h₃⟩
+            · refine ⟨nh, .inr (evidence_lift (fun h₁ h₂ => ?_) h)⟩
+              rcases (notHiding_cons hc').mp h₂ with
+                ⟨_, _, _, _, _, _, _, _, _, _, _, _, hv⟩ | ⟨-, h₃⟩
+              · exact absurd hv hvis
+              · exact ⟨h₁, h₃⟩
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hd
+
 end InvisibleBorrowsAt
 
 
@@ -1954,6 +1751,56 @@ theorem Subtype.invisibleKeptAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
         (fun k hk _ => (hsubs k hk).unfoldedClean) fun k hk _ => ih k hk
       obtain ⟨T_d, αs', -, -, -, hdecl, -, -, -, htyped⟩ := hfold hc
       exact HidingEvidence.foldedField_subst hdecl (htyped _ rfl k hk)
+  | variants hv hv' _ _ _ _ hVV _ _ _ _ _ _ _ _ hlen _ ih =>
+      subst hv hv'
+      intro hcl
+      have hn' : _ < _ := hVV ▸ variants_lt hcl rfl
+      exact fields_case (fun _ => rfl) (fun _ => rfl)
+        (fun k => by simp [Value.visibleChildAt, hn']) (fun _ => rfl)
+        (fun e he => by
+          cases e with
+          | field k => exact absurd rfl (he k)
+          | var | deref | loan | cycle | bot | ifThenElse => rfl)
+        (fun _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ h => by cases h) hlen
+        fun k hk _ => ih k hk (child (e := .field k) hcl
+          (by simp [Value.childAt, List.getElem?_eq_getElem hk]))
+  | consVariants hv hv' _ hn hVlen _ hlen _ ih =>
+      subst hv hv'
+      intro hcl
+      have hn' : _ < _ := hVlen ▸ hn
+      exact fields_case (fun _ => rfl) (fun _ => rfl)
+        (fun k => by simp [Value.visibleChildAt, hn']) (fun _ => rfl)
+        (fun e he => by
+          cases e with
+          | field k => exact absurd rfl (he k)
+          | var | deref | loan | cycle | bot | ifThenElse => rfl)
+        (fun _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ h => by cases h) hlen
+        fun k hk _ => ih k hk (child (e := .field k) hcl
+          (by simp [Value.childAt, List.getElem?_eq_getElem hk]))
+  | variantsCons hv hv' _ _ _ hlen _ ih =>
+      subst hv hv'
+      intro hcl
+      exact fields_case (fun _ => rfl) (fun _ => rfl)
+        (fun _ => rfl) (fun _ => rfl)
+        (fun e he => by
+          cases e with
+          | field k => exact absurd rfl (he k)
+          | var | deref | loan | cycle | bot | ifThenElse => rfl)
+        (fun _ _ _ _ _ _ _ _ h => by cases h) (fun _ _ _ _ _ _ _ _ h => by cases h) hlen
+        fun k hk _ => ih k hk (child (e := .field k) hcl
+          (by simp [Value.childAt, List.getElem?_eq_getElem hk]))
+  | @variantsAdt Α₀ _ _ _ T T_d n τs τs' αs' σ vs vs' V hv hv' _ _ hlen hsubs hd _ _ hex hσ
+      hfields ih =>
+      subst hv hv' hσ
+      refine fun hcl => variants_folded_case hlen (fun k hk => ?_) hcl
+        (fun k hk _ => (hsubs k hk).unfoldedClean) fun k hk _ => ih k hk
+      refine .foldedField (Α := Α₀) (ζ := none) (n := n) (αs := αs') (τs := τs') (ηs := []) (k := k)
+        hd rfl fun hk₂ => ?_
+      have hk' : k < (T_d.ctor n).fields.length := by
+        simpa [BC.TypeDecl.length_fieldTypesExists, BC.Constructor.types] using hk₂
+      have h := hfields k (hlen ▸ hk) hk'
+      simpa [BC.LftCtx.killOpt, BC.TypeDecl.fieldTypes_of_ctorExists_nil hex,
+        BC.TypeDecl.fieldTypes, BC.Constructor.types] using h
   | symbolicElim hv hv' =>
       subst hv hv'
       exact fun _ => dispatch_leaf fun e => by
@@ -2361,6 +2208,38 @@ theorem Subtype.mutBorrowInitOrigin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
           | var | deref | loan | cycle | bot | ifThenElse => rfl)
         hlen fun k hk _ => ih k hk
   | adt hv hv' _ _ _ _ _ _ _ _ _ hlen _ _ ih =>
+      subst hv hv'
+      exact fields (fun _ _ _ _ _ _ h => by cases h) (fun _ => rfl) (fun _ => rfl)
+        (fun e he => by
+          cases e with
+          | field k => exact absurd rfl (he k)
+          | var | deref | loan | cycle | bot | ifThenElse => rfl)
+        hlen fun k hk _ => ih k hk
+  | variants hv hv' _ _ _ _ _ _ _ _ _ _ _ _ _ hlen _ ih =>
+      subst hv hv'
+      exact fields (fun _ _ _ _ _ _ h => by cases h) (fun _ => rfl) (fun _ => rfl)
+        (fun e he => by
+          cases e with
+          | field k => exact absurd rfl (he k)
+          | var | deref | loan | cycle | bot | ifThenElse => rfl)
+        hlen fun k hk _ => ih k hk
+  | consVariants hv hv' _ _ _ _ hlen _ ih =>
+      subst hv hv'
+      exact fields (fun _ _ _ _ _ _ h => by cases h) (fun _ => rfl) (fun _ => rfl)
+        (fun e he => by
+          cases e with
+          | field k => exact absurd rfl (he k)
+          | var | deref | loan | cycle | bot | ifThenElse => rfl)
+        hlen fun k hk _ => ih k hk
+  | variantsCons hv hv' _ _ _ hlen _ ih =>
+      subst hv hv'
+      exact fields (fun _ _ _ _ _ _ h => by cases h) (fun _ => rfl) (fun _ => rfl)
+        (fun e he => by
+          cases e with
+          | field k => exact absurd rfl (he k)
+          | var | deref | loan | cycle | bot | ifThenElse => rfl)
+        hlen fun k hk _ => ih k hk
+  | variantsAdt hv hv' _ _ hlen _ _ _ _ _ _ _ ih =>
       subst hv hv'
       exact fields (fun _ _ _ _ _ _ h => by cases h) (fun _ => rfl) (fun _ => rfl)
         (fun e he => by

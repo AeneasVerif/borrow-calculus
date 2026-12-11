@@ -93,6 +93,9 @@ theorem Write.not_notStruct_of_cons {old new out : Value} {e : PathElem} {S : Pa
   | cyclicResLoan hv _ _ _ | ifThenElse hv _ _ _ =>
       subst hv
       simp [Value.NotStruct] at ho
+  | fieldVariants hv _ _ _ _ =>
+      subst hv
+      simp [Value.NotStruct] at ho
 
 /-- **One fold write keeps the other nodes, read back.** -/
 theorem Write.foldPath_read_back {v v' u u' x : Value} {P R : PathElems}
@@ -366,7 +369,7 @@ theorem Value.notStruct_of_head {x : Value} (h : x.mutableSpineHead = false) : x
   | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | bot | fnPtr | ifThenElse => trivial
+    | cyclicResLoan | bot | fnPtr | ifThenElse | variants => trivial
 
 /-- A strict ancestor of the forgotten borrow, rewritten by the forget, has its spine head set. -/
 theorem forget_ancestor_head {root : Value}

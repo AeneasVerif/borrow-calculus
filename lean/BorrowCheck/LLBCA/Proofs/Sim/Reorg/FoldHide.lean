@@ -140,6 +140,14 @@ theorem Value.visibleChildAt_of_sibling {v c c' : Value} {e e' : PathElem}
           | field i => simpa [Value.visibleChildAt, Value.childAt] using h
           | _ => simp [Value.childAt] at h
       | false => simp [Value.visibleChildAt] at h'
+  | variants T n τs vs V =>
+      by_cases hn : n < V.length
+      · cases e with
+        | field i => simpa [Value.visibleChildAt, Value.childAt, hn] using h
+        | _ => simp [Value.childAt] at h
+      · cases e' with
+        | field j => simp [Value.visibleChildAt, hn] at h'
+        | _ => simp [Value.visibleChildAt] at h'
   | mutBorrow | box =>
       cases e' with
       | deref =>

@@ -78,6 +78,17 @@ theorem Ty.LoanReplaceFP.allLifetimes_m375B {Pr : Option LftVar → Prop} :
       intro hσ hw
       simp only [Ty.allLifetimes] at hσ ⊢
       exact ⟨hσ.1, ih hσ.2 hw⟩
+  | @variants T τs V n υs k υ υ' u w P hl hg _ ih =>
+      intro hσ hw
+      simp only [Ty.allLifetimes] at hσ ⊢
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hg
+      intro ws hws x hx
+      rcases List.mem_or_eq_of_mem_set hws with hws | hws
+      · exact hσ ws hws x hx
+      · obtain rfl := Option.some.inj hws
+        rcases List.mem_or_eq_of_mem_set hx with hx | rfl
+        · exact hσ υs (Variants.lookup_mem hl) x hx
+        · exact ih (hσ υs (Variants.lookup_mem hl) _ (List.getElem_mem hk)) hw
 
 end BorrowCheck.BC
 

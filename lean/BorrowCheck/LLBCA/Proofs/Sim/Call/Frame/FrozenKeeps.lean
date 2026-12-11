@@ -269,9 +269,13 @@ private theorem EvalStmt.keepsFrozen_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ih r Γ' Ω' he
   case «match» =>
       intros
-      rename_i hΓ _ _ _ _ ih r Γ' Ω' he
+      rename_i hΓ _ _ _ _ _ ih r Γ' Ω' he
       subst hΓ
       exact (KeepsFrozen.extend_nil _ _).trans (ih r Γ' Ω' he)
+  case matchVariants =>
+      intros
+      rename_i ih r Γ' Ω' he
+      exact ih r Γ' Ω' he
   case loopOutOfFuel =>
       intros
       rename_i ho r Γ' Ω' he
@@ -279,11 +283,11 @@ private theorem EvalStmt.keepsFrozen_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases he
   case loopContinue =>
       intros
-      rename_i hle _ _ _ _ ihb ihs r Γ' Ω' he
+      rename_i hle _ _ _ _ _ ihb ihs r Γ' Ω' he
       exact ((KeepsFrozen.of_le hle).trans (ihb _ _ _ rfl)).trans (ihs r Γ' Ω' he)
   case loopExit =>
       intros
-      rename_i hle _ _ _ hlift ih r Γ' Ω' he
+      rename_i hle _ _ _ hlift _ ih r Γ' Ω' he
       subst he
       obtain ⟨r₀, Ω₀, ho⟩ := Outcome.lift_state hlift
       exact (KeepsFrozen.of_le hle).trans (ih r₀ Γ' Ω₀ ho)
@@ -294,13 +298,13 @@ private theorem EvalStmt.keepsFrozen_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases he
   case callBodyReturn =>
       intros
-      rename_i ho _ r Γ' Ω' he
+      rename_i ho _ _ _ r Γ' Ω' he
       rw [ho] at he
       cases he
       exact KeepsFrozen.refl _
   case callBodyStop =>
       intros
-      rename_i hstop _ r Γ' Ω' he
+      rename_i hstop _ _ r Γ' Ω' he
       rw [he] at hstop
       simp [Outcome.isAbort, Outcome.isOutOfFuel] at hstop
   case callPtrOutOfFuel =>
@@ -310,13 +314,13 @@ private theorem EvalStmt.keepsFrozen_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases he
   case callPtrBodyReturn =>
       intros
-      rename_i ho _ r Γ' Ω' he
+      rename_i ho _ _ _ r Γ' Ω' he
       rw [ho] at he
       cases he
       exact KeepsFrozen.refl _
   case callPtrBodyStop =>
       intros
-      rename_i hstop _ r Γ' Ω' he
+      rename_i hstop _ _ r Γ' Ω' he
       rw [he] at hstop
       simp [Outcome.isAbort, Outcome.isOutOfFuel] at hstop
   case empty =>

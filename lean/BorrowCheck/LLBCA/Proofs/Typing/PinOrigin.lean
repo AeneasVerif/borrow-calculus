@@ -542,6 +542,90 @@ theorem Subtype.pinOriginW {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           exact (ih k (by omega) (VmlLive.child hvl (E := .field k)
             (by simp [Value.childAt]))).1
       | _ => simp [Value.childAt] at h
+  | variants hv hv' _ _ _ _ _ _ _ _ _ _ _ _ _ hlen _ ih =>
+      subst hv hv'
+      intro hvl
+      refine ⟨VmlLive.of_children (fun _ _ _ _ _ h => by cases h) (fun e d h => ?_),
+        fields (fun _ _ _ _ _ _ h => by cases h) (fun _ => rfl) (fun _ => rfl)
+          (fun e he => by
+            cases e with
+            | field k => exact absurd rfl (he k)
+            | var | deref | loan | cycle | bot | ifThenElse => rfl)
+          hlen (fun k hk _ => (ih k hk (VmlLive.child hvl (E := .field k)
+            (by simp [Value.childAt, hk]))).2)
+          (fun _ => by
+            simp [Value.PinBlocksW, Value.PinBlocks, Value.ownHidden, Value.foldInfo,
+              Value.resLoanId]) rfl⟩
+      cases e with
+      | field k =>
+          simp only [Value.childAt] at h
+          obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.mp h
+          exact (ih k (by omega) (VmlLive.child hvl (E := .field k)
+            (by simp [Value.childAt]))).1
+      | _ => simp [Value.childAt] at h
+  | consVariants hv hv' _ _ _ _ hlen _ ih =>
+      subst hv hv'
+      intro hvl
+      refine ⟨VmlLive.of_children (fun _ _ _ _ _ h => by cases h) (fun e d h => ?_),
+        fields (fun _ _ _ _ _ _ h => by cases h) (fun _ => rfl) (fun _ => rfl)
+          (fun e he => by
+            cases e with
+            | field k => exact absurd rfl (he k)
+            | var | deref | loan | cycle | bot | ifThenElse => rfl)
+          hlen (fun k hk _ => (ih k hk (VmlLive.child hvl (E := .field k)
+            (by simp [Value.childAt, hk]))).2)
+          (fun _ => by
+            simp [Value.PinBlocksW, Value.PinBlocks, Value.ownHidden, Value.foldInfo,
+              Value.resLoanId]) rfl⟩
+      cases e with
+      | field k =>
+          simp only [Value.childAt] at h
+          obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.mp h
+          exact (ih k (by omega) (VmlLive.child hvl (E := .field k)
+            (by simp [Value.childAt]))).1
+      | _ => simp [Value.childAt] at h
+  | variantsCons hv hv' _ _ _ hlen _ ih =>
+      subst hv hv'
+      intro hvl
+      refine ⟨VmlLive.of_children (fun _ _ _ _ _ h => by cases h) (fun e d h => ?_),
+        fields (fun _ _ _ _ _ _ h => by cases h) (fun _ => rfl) (fun _ => rfl)
+          (fun e he => by
+            cases e with
+            | field k => exact absurd rfl (he k)
+            | var | deref | loan | cycle | bot | ifThenElse => rfl)
+          hlen (fun k hk _ => (ih k hk (VmlLive.child hvl (E := .field k)
+            (by simp [Value.childAt, hk]))).2)
+          (fun _ => by
+            simp [Value.PinBlocksW, Value.PinBlocks, Value.ownHidden, Value.foldInfo,
+              Value.resLoanId]) rfl⟩
+      cases e with
+      | field k =>
+          simp only [Value.childAt] at h
+          obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.mp h
+          exact (ih k (by omega) (VmlLive.child hvl (E := .field k)
+            (by simp [Value.childAt]))).1
+      | _ => simp [Value.childAt] at h
+  | variantsAdt hv hv' _ _ hlen _ _ _ _ _ _ _ ih =>
+      subst hv hv'
+      intro hvl
+      refine ⟨VmlLive.of_children (fun _ _ _ _ _ h => by cases h) (fun e d h => ?_),
+        fields (fun _ _ _ _ _ _ h => by cases h) (fun _ => rfl) (fun _ => rfl)
+          (fun e he => by
+            cases e with
+            | field k => exact absurd rfl (he k)
+            | var | deref | loan | cycle | bot | ifThenElse => rfl)
+          hlen (fun k hk _ => (ih k hk (VmlLive.child hvl (E := .field k)
+            (by simp [Value.childAt, hk]))).2)
+          (fun _ => by
+            simp [Value.PinBlocksW, Value.PinBlocks, Value.ownHidden, Value.foldInfo,
+              Value.resLoanId]) rfl⟩
+      cases e with
+      | field k =>
+          simp only [Value.childAt] at h
+          obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.mp h
+          exact (ih k (by omega) (VmlLive.child hvl (E := .field k)
+            (by simp [Value.childAt]))).1
+      | _ => simp [Value.childAt] at h
 
 end BorrowCheck.LLBCA
 

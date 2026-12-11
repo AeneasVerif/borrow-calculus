@@ -98,7 +98,7 @@ private theorem Ty.Endable.endSrcChildren {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
   | mutBorrow e _ h => subst e; exact .of_endable h
   | lit e | var e | shrBorrow e | mutLoan e _ | shrLoan e _ | resBorrow e _ _ | resLoan e _ _ _
   | bot e | fnPtr e | adtPending e _ _ _ | adt e _ _ _ | cons e _ | symbolic e
-  | ifThenElse e _ _ => subst e; trivial
+  | ifThenElse e _ _ | variants e _ => subst e; trivial
 
 private theorem Forgettable.endSrcChildren {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {inside : Bool} {τ : Ty} (hD : D.WellFormed) (hw : τ.WellFormed D Δ)
@@ -113,7 +113,7 @@ private theorem Forgettable.endSrcChildren {D : DeclCtx} {Δ : TyVarCtx} {Γ : L
       simp only [ForgetHead] at hh
       exact .of_forgettable hh.2
   | lit | var | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan | bot | fnPtr | adt | cons
-  | symbolic | ifThenElse => trivial
+  | symbolic | ifThenElse | variants => trivial
 
 private theorem Ty.Endable.mutLoan_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {α : Option LftVar} {τ : Ty} (h : (Ty.mutLoan α τ).Endable D Δ Γ) :
@@ -145,7 +145,8 @@ theorem SubtypeTF.endSrcChildren {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
     ?shrLoanSubsumed ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
-    ?adtStructAdt ?fnPtr ?covariant ?contravariant ?invariant h
+    ?adtStructAdt ?fnPtr ?variants ?consVariants ?variantsAdt ?adtVariants ?variantsStruct
+    ?variantsCons ?covariant ?contravariant ?invariant h
   case refl =>
     intro Γ Α a T e hw hT
     subst e
@@ -255,7 +256,7 @@ theorem SubtypeTF.endSrcChildren {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
   case literalValue | symbolicElim | symbolicSubtype | ifThenElse | symbolicLeft | shrBorrow
     | mutLoan | shrLoan | resLoan | resBorrow | resLoanLeft | resBorrowLeft | shrLoanSubsumed
     | mutLoanDeadLeft | shrLoanDeadLeft | adt | cons | consAdt | adtStruct | adtStructAdt
-    | fnPtr =>
+    | fnPtr | variants | consVariants | variantsAdt | adtVariants | variantsStruct | variantsCons =>
     intros
     subst_vars
     trivial

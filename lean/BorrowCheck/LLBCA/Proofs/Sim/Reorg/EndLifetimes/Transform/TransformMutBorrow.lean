@@ -116,7 +116,8 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
   | folded hv => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
-  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv => cases hv
+  | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv | ifThenElseFalse hv
+  | variants hv | consVariants hv | variantsAdt hv | variantsCons hv => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 
 theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
@@ -219,6 +220,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     | enterDeadShrBorrow hv hinner => cases hv
     | fieldTuple hv hlookup hP hinner => cases hv
     | fieldAdt hv hlookup hP hinner => cases hv
+    | fieldVariants hv => cases hv
   · constructor
     intro Q vis k β₀ β τ_f τs hread
     rcases hread.mutBorrow_root_or_inner with
@@ -460,6 +462,7 @@ private theorem Value.EndTransform.pinnedMutBorrow_sharedView {Δ : TyVarCtx}
   | deadShrBorrow hv hτ hle hshared => cases hv
   | adt hv hτ hshared => cases hv
   | cons hv hτ hshared hlen hfields => cases hv
+  | variants hv | consVariants hv | variantsAdt hv | variantsCons hv => cases hv
   | mutLoan hv hle hmem hshared => cases hv
   | virtualMutLoan hv hle hmem hshared => cases hv
   | fakeMutLoan hv hτ hle hinner => cases hv
@@ -568,6 +571,7 @@ theorem Value.EndTransform.pinnedMutBorrow {Δ : TyVarCtx}
     | enterDeadShrBorrow hv hinner => cases hv
     | fieldTuple hv hlookup hP hinner => cases hv
     | fieldAdt hv hlookup hP hinner => cases hv
+    | fieldVariants hv => cases hv
   · constructor
     intro Q vis k β₀ β τ_f τs hread
     rcases hread.pinnedMutBorrow_root_or_inner with

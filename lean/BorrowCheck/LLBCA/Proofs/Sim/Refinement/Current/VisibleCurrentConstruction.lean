@@ -81,6 +81,10 @@ theorem CyclicRepr.of_write
       exact ⟨rfl, rfl, rfl, .inl ⟨rfl, rfl⟩,
         CyclicReprList.set hget (ih (hr.after_child (by simpa [Value.childAt] using hget)) h),
         rfl, fun _ => ⟨rfl, rfl⟩⟩
+  | fieldVariants hv hget hp hout hw ih =>
+      subst_vars
+      exact ⟨rfl, rfl, rfl, ⟨∅, .refl⟩,
+        CyclicReprList.set hget (ih (hr.after_child (by simpa [Value.childAt] using hget)) h)⟩
 
 theorem VisibleViewSpine.write_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ξ : BC.LftCtx}
@@ -167,6 +171,7 @@ theorem VisibleViewSpine.write_wellFormed
   | deadShrBorrow hv hp hout hw ih | deadMutBorrow hv hp hout hw ih
   | activatedResLoan hv hp hout hw ih | activatedResBorrow hv hp hout hw ih
   | cyclicResLoan hv hp hout hw ih => subst_vars; cases hs
+  | fieldVariants hv hget hp hout hw ih => subst_vars; cases hs
 
 theorem WriteRead.nonempty_not_cycle
     {v w : Value} {Pi : PathElems} (h : WriteRead v Pi w) (hn : Pi ≠ []) :
@@ -178,7 +183,9 @@ theorem WriteRead.nonempty_not_cycle
   | fakeMutLoan hv hp hr | resLoan hv hp hr | activatedResLoan hv hp hr
   | activatedResBorrow hv hp hr | virtualBottom hv hp hr
   | deadShrBorrow hv hp hr | deadMutBorrow hv hp hr
-  | fieldTuple hv hi hp hr | fieldAdt hv hi hp hr => subst hv; trivial
+  | fieldTuple hv hi hp hr | fieldAdt hv hi hp hr | fieldVariants hv hi hp hr =>
+      subst hv
+      trivial
 
 theorem WriteRead.shared_disjoint_cycle
     {v r : Value} {Pi Q : PathElems} {ℓ : LoanId}
@@ -384,22 +391,42 @@ theorem EnvWrite.visible_currentRefine
           (by simp only [Call.varPayloads])] at hm
         exact hvf.read hroot w hm
 
-theorem EnvWrite.visible_current_constructor_refines
+/-- `Ty.PlaceProj.write_constructor_refinement` for any match target. -/
+theorem _root_.BorrowCheck.BC.Ty.PlaceProj.write_target_refinement
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {source target τ_p τ_n : BC.Ty} {P : BC.Projs} {Pi : BC.PathElems} {k : BC.Capa}
+    {T : String} {T_d : BC.TypeDecl} {c : Nat}
+    (ha : BC.Ty.PlaceProj Γ source P k τ_p Pi) (htgt : BC.Ty.MatchTarget T T_d c τ_p τ_n)
+    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hw : BC.Ty.Write source Pi τ_n target)
+    (hl : source.ValidLifetimes Γ) (hwf : source.WellFormed D Δ) :
+    BC.SharedSubtype D Δ Γ target source ∧ target.ValidLifetimes Γ := by
+  have hleaf := ha.wellFormedWF hwf
+  rcases htgt with ⟨αs, τs, rfl, rfl, hex⟩ | ⟨τs, W, υs, rfl, hlk, rfl⟩
+  · obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Ty.WellFormedL.adt_iff.mp hleaf.toL).1
+    obtain rfl := hT.unique hd
+    exact ha.write_constructor_refinement hT hc (by simpa using hlenα.symm) hlenτ hex hw hl hwf
+  · refine ha.write_shared_refinement (BC.SubtypeM.cons_to_variants_lookup hleaf hlk)
+      (fun h => ?_) hw hl hwf
+    rw [BC.Ty.ValidLifetimes_cons]
+    exact BC.Ty.ValidLifetimes_variants.mp h υs (BC.Variants.lookup_mem hlk)
+
+/-- `EnvWrite.visible_current_constructor_refines` for any match target. -/
+theorem EnvWrite.visible_current_target_refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
     {τ₀ τ τ' : BC.Ty} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
-    {αs : List (Option Lifetime)} {τs : List BC.Ty}
+    {τ_p τ_n : BC.Ty}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfind : Ω.findVarPos x = some π.pos)
     (hborrow : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
     (hspine : ∀ root, Ω.lookup π.pos = some root →
       VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
     (hprepared : BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) τ₀ τ')
-    (hacc : BC.Ty.PlaceProj Γ τ Q .immut (.adt T αs τs) Pi)
+    (hacc : BC.Ty.PlaceProj Γ τ Q .immut τ_p Pi) (htgt : BC.Ty.MatchTarget T T_d c τ_p τ_n)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hex : T_d.ctorExists c = [])
-    (hwr : BC.Ty.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
+    (hwr : BC.Ty.Write τ Pi τ_n τ')
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
     Refine D Δ Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -424,13 +451,8 @@ theorem EnvWrite.visible_current_constructor_refines
     refine hal.2.2.2.mono_on fun a ha hlive => ?_
     refine ((Env.hctx_live_mem_iff Γ Ω a).1 hlive).resolve_right (hnh a (hsub ?_))
     simp [Value.toBC, BC.Ty.lifetimes, ha]
-  rw [coeLft_eq_map] at hacc
-  have hleaf := hacc.wellFormed hborrowWf.2.2.2.toL
-  obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Ty.WellFormedL.adt_iff.mp hleaf).1
-  obtain rfl := hT.unique hd
   obtain ⟨hcurrent, hlive⟩ :=
-    hacc.write_constructor_refinement hT hc
-      (by simpa only [List.length_map] using hlenα.symm) hlenτ hex hwr hτ hborrowWf.2.2.2
+    hacc.write_target_refinement htgt hT hc hwr hτ hborrowWf.2.2.2
   have hwτ' : BC.Ty.WellFormed D Δ.toBC τ' := hprepared.wf_fwd hD hborrowWf.2.2.1
   have hcurrentH : BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) τ' τ :=
     BC.SharedSubtype.hctx_hidden hD
@@ -440,6 +462,28 @@ theorem EnvWrite.visible_current_constructor_refines
   have href := hwrite.visible_currentRefine hwf hhw hinv.closedCycles hfind hborrow hspine
     hprepared hcurrentH hlive (by simpa only [Env.consAnonList_nil] using hinv.varFrozen)
   exact ⟨href, href.preserves hinv⟩
+
+theorem EnvWrite.visible_current_constructor_refines
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {π : Path} {x : String} {ℓ : LoanId} {α₀ : Lifetime}
+    {τ₀ τ τ' : BC.Ty} {α : Option Lifetime}
+    {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
+    {αs : List (Option Lifetime)} {τs : List BC.Ty}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hfind : Ω.findVarPos x = some π.pos)
+    (hborrow : EnvRead Ω π (.shrBorrow ℓ α₀ τ₀ α τ))
+    (hspine : ∀ root, Ω.lookup π.pos = some root →
+      VisibleViewSpine Γ root π.projs (.shrBorrow ℓ α₀ τ₀ α τ))
+    (hprepared : BC.SharedSubtype D Δ.toBC (Env.hctx Γ Ω) τ₀ τ')
+    (hacc : BC.Ty.PlaceProj Γ τ Q .immut (.adt T αs τs) Pi)
+    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hex : T_d.ctorExists c = [])
+    (hwr : BC.Ty.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
+    (hwrite : EnvWrite Ω π (.shrBorrow ℓ α₀ τ₀ α τ') Ω') :
+    Refine D Δ Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' := by
+  rw [coeLft_eq_map] at hacc
+  exact hwrite.visible_current_target_refines hinv hfind hborrow hspine hprepared hacc
+    (Or.inl ⟨αs, τs, rfl, rfl, hex⟩) hT hc hwr
 
 /-- Install the original selected current write after supported preparation.
     The cyclic operation supplies checked refinement without extending the

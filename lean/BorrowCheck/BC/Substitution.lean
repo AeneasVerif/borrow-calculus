@@ -154,6 +154,10 @@ def Ty.subst : Subst → Ty → Ty
         (τs.map (Ty.subst σ.shift)) (τ.subst σ.shift)
   | _, .symbolic s τ => .symbolic s τ
   | σ, .ifThenElse s τ₀ τ₁ => .ifThenElse s (τ₀.subst σ) (τ₁.subst σ)
+  | σ, .variants T τs V =>
+      .variants T (τs.map (Ty.subst σ)) (V.map fun υs? => match _ : υs? with
+        | none => none
+        | some υs => some (υs.map (Ty.subst σ)))
 
 /-- `σ(op)`: apply `σ` inside an operand. Places carry neither lifetimes nor
     types, so they are left untouched. -/
@@ -335,6 +339,10 @@ def Ty.mapOptLifetimes (g : Option Lifetime → Option Lifetime) : Ty → Ty
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (τ₀.mapOptLifetimes g) (τ₁.mapOptLifetimes g)
+  | .variants T τs V =>
+      .variants T (τs.map (Ty.mapOptLifetimes g)) (V.map fun υs? => match _ : υs? with
+        | none => none
+        | some υs => some (υs.map (Ty.mapOptLifetimes g)))
 
 open Classical in
 /-- `replace_dead(Γ, γ, α?)` on optional lifetimes: replaces by `γ` the empty
@@ -359,7 +367,8 @@ noncomputable def Ty.replaceDead (Γ : LftCtx) (γ : Lifetime) (τ : Ty) : Ty :=
 /-- Like `Ty.mapOptLifetimes` (in particular, the bound lifetimes are left
     unchanged), but leaves the layout annotations untouched:
     the type carried by a bottom and the type arguments of a constructor
-    application (the parts ignored by `Ty.ValidLifetimes`). -/
+    application or of a set of variants (the parts ignored by
+    `Ty.ValidLifetimes`). -/
 def Ty.mapOptLifetimesNoLayout (g : Option Lifetime → Option Lifetime) : Ty → Ty
   | .lit l => .lit l
   | .var a => .var a
@@ -385,6 +394,9 @@ def Ty.mapOptLifetimesNoLayout (g : Option Lifetime → Option Lifetime) : Ty �
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (τ₀.mapOptLifetimesNoLayout g) (τ₁.mapOptLifetimesNoLayout g)
+  | .variants T τs V => .variants T τs (V.map fun υs? => match _ : υs? with
+        | none => none
+        | some υs => some (υs.map (Ty.mapOptLifetimesNoLayout g)))
 
 /-! ### Renaming lifetimes (`doc/BC/12-reorganization.typ`) -/
 
@@ -437,6 +449,10 @@ def Ty.substLifetimes (σ : Lifetime → Lifetime) : Ty → Ty
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (τ₀.substLifetimes σ) (τ₁.substLifetimes σ)
+  | .variants T τs V =>
+      .variants T (τs.map (Ty.substLifetimes σ)) (V.map fun υs? => match _ : υs? with
+        | none => none
+        | some υs => some (υs.map (Ty.substLifetimes σ)))
 
 @[typst "lsubst" [true, true] false]
 def Env.substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) : Env :=

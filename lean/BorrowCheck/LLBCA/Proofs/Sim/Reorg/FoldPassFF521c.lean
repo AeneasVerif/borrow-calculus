@@ -50,7 +50,7 @@ theorem Env.altFieldDescW_m521B {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ 
         refine ⟨ρ₀, rfl, ?_⟩
         by_contra hn
         exact hρ (.dead rfl hn)
-  obtain ⟨R₁, R₂, rfl, hs₁, -⟩ := Value.SLPathFP.split_fwv hsW hPe
+  obtain ⟨R₁, R₂, rfl, hs₁, -⟩ := Value.SLPathFP.split_fwv hsW hPe hst
   rw [List.append_assoc] at hrM hbR hvR
   obtain ⟨N, hrN, hR₂⟩ := hrM.split
   cases BC.Ty.LoanAtFP.det_fwv hst (hs₁.read_toBC hrN)
@@ -131,17 +131,21 @@ theorem Env.ffIdxFree_m521B {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ Ω)
       hcp)
 
 /-- A loan spine crossing no node with a hard initial lifetime strictly above its end is a path
-    through structural heads and fake / shared loans (`Value.SLPathFP`). -/
+    through structural heads and fake / shared loans (`Value.SLPathFP`), in a value whose sets of
+    variants are guarded (merge m639: the step into a set of variants needs its actual constructor
+    to have an entry). -/
 theorem Value.LoanSpineAlong.slPath_m521B : ∀ (P : PathElems) {v : Value},
     v.LoanSpineAlong false P → (∀ P' S y, P = P' ++ S → S ≠ [] → Read v P' y → y.hardInitLfts = ∅) →
-    ∃ P', v.SLPathFP P P'
-  | [], _, _, _ => ⟨[], .nil⟩
-  | e :: P, v, h, hh => by
+    v.VariantsGuarded_m637 → ∃ P', v.SLPathFP P P'
+  | [], _, _, _, _ => ⟨[], .nil⟩
+  | e :: P, v, h, hh, hg => by
       have hh' : ∀ {c : Value}, v.childAt e = some c →
           ∀ P' S y, P = P' ++ S → S ≠ [] → Read c P' y → y.hardInitLfts = ∅ :=
         fun hc P' S y hPS hS hy => hh (e :: P') S y (by rw [hPS]; rfl) hS
           (Read.cons_iff.mpr ⟨_, hc, hy⟩)
       have hroot : v.hardInitLfts = ∅ := hh [] (e :: P) v rfl (List.cons_ne_nil _ _) (.base rfl rfl)
+      have hg' : ∀ {c : Value}, v.childAt e = some c → c.VariantsGuarded_m637 :=
+        fun hc => hg.child_m638 hc
       cases v with
       | tuple vs =>
           cases e with
@@ -149,6 +153,7 @@ theorem Value.LoanSpineAlong.slPath_m521B : ∀ (P : PathElems) {v : Value},
               obtain ⟨c, hc, hP⟩ := h
               obtain ⟨P', hs⟩ := Value.LoanSpineAlong.slPath_m521B P hP
                 (hh' (by simp [Value.childAt, hc]))
+                (hg' (by simp [Value.childAt, hc]))
               exact ⟨_, .tuple hc hs⟩
           | _ => exact h.elim
       | box c =>
@@ -156,6 +161,7 @@ theorem Value.LoanSpineAlong.slPath_m521B : ∀ (P : PathElems) {v : Value},
           | deref =>
               obtain ⟨P', hs⟩ := Value.LoanSpineAlong.slPath_m521B P h
                 (hh' (by simp [Value.childAt]))
+                (hg' (by simp [Value.childAt]))
               exact ⟨_, .box hs⟩
           | _ => exact h.elim
       | mutBorrow ℓ α₀ α τ_p_0 τ_p c =>
@@ -163,6 +169,7 @@ theorem Value.LoanSpineAlong.slPath_m521B : ∀ (P : PathElems) {v : Value},
           | deref =>
               obtain ⟨P', hs⟩ := Value.LoanSpineAlong.slPath_m521B P h
                 (hh' (by simp [Value.childAt]))
+                (hg' (by simp [Value.childAt]))
               exact ⟨_, .mutBorrow hs⟩
           | _ => exact h.elim
       | adt T n cons hdr τs vs ηs ζ φ =>
@@ -173,6 +180,7 @@ theorem Value.LoanSpineAlong.slPath_m521B : ∀ (P : PathElems) {v : Value},
                   obtain ⟨c, hc, hP⟩ := h
                   obtain ⟨P', hs⟩ := Value.LoanSpineAlong.slPath_m521B P hP
                     (hh' (by simp [Value.childAt, hc]))
+                    (hg' (by simp [Value.childAt, hc]))
                   exact ⟨_, .adt hc hs⟩
               | _ => exact h.elim
           | false =>
@@ -183,6 +191,7 @@ theorem Value.LoanSpineAlong.slPath_m521B : ∀ (P : PathElems) {v : Value},
           | loan =>
               obtain ⟨P', hs⟩ := Value.LoanSpineAlong.slPath_m521B P h
                 (hh' (by simp [Value.childAt]))
+                (hg' (by simp [Value.childAt]))
               exact ⟨_, .fakeMutLoan hs⟩
           | _ => exact h.elim
       | shrLoan b ℓ α c =>
@@ -190,6 +199,7 @@ theorem Value.LoanSpineAlong.slPath_m521B : ∀ (P : PathElems) {v : Value},
           | loan =>
               obtain ⟨P', hs⟩ := Value.LoanSpineAlong.slPath_m521B P h
                 (hh' (by simp [Value.childAt]))
+                (hg' (by simp [Value.childAt]))
               cases b with
               | true => exact ⟨_, .shrLoanVis hs⟩
               | false => exact ⟨_, .shrLoanHid hs⟩
@@ -199,11 +209,21 @@ theorem Value.LoanSpineAlong.slPath_m521B : ∀ (P : PathElems) {v : Value},
           cases res with
           | true => simp at hroot
           | false => simp at hroot
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨c, hc, hP⟩ := h
+              obtain ⟨P', hs⟩ := Value.LoanSpineAlong.slPath_m521B P hP
+                (hh' (by simp [Value.childAt, hc]))
+                (hg' (by simp [Value.childAt, hc]))
+              exact ⟨_, .variants (hg [] T n τs vs V (.base rfl rfl)) hc hs⟩
+          | _ => exact h.elim
       | ifThenElse s b c τ_i_0 τ =>
           cases e with
           | ifThenElse =>
               obtain ⟨P', hs⟩ := Value.LoanSpineAlong.slPath_m521B P h
                 (hh' (by simp [Value.childAt]))
+                (hg' (by simp [Value.childAt]))
               cases b with
               | true => exact ⟨_, .iteT hs⟩
               | false => exact ⟨_, .iteF hs⟩

@@ -13,6 +13,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Endable
 public import BorrowCheck.LLBCA.Proofs.Typing.ReservedEndTransport
 public import BorrowCheck.BC.Proofs.Basic
 public import BorrowCheck.LLBCA.Proofs.BCFieldTypesExists
+public import BorrowCheck.LLBCA.Proofs.Typing.VariantsTransport
 
 @[expose] public section
 
@@ -56,6 +57,7 @@ private theorem Forgettable.var_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
   | fnPtr htarget => simp at htarget
+  | variants htarget => simp at htarget
 
 private theorem Forgettable.tuple_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {vs : List Value}
@@ -85,6 +87,7 @@ private theorem Forgettable.tuple_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
   | fnPtr htarget => simp at htarget
+  | variants htarget => simp at htarget
 
 theorem Forgettable.deadMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {β : Option Lifetime}
@@ -117,6 +120,7 @@ theorem Forgettable.deadMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
   | fnPtr htarget => simp at htarget
+  | variants htarget => simp at htarget
 
 theorem Forgettable.cyclicMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {β : Option Lifetime}
@@ -151,6 +155,7 @@ theorem Forgettable.cyclicMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
   | fnPtr htarget => simp at htarget
+  | variants htarget => simp at htarget
 
 theorem Forgettable.pinnedMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {ℓ : LoanId} {α₀ : Lifetime} {β : Option Lifetime}
@@ -182,6 +187,7 @@ theorem Forgettable.pinnedMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
   | fnPtr htarget => simp at htarget
+  | variants htarget => simp at htarget
 
 private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {β₀ β : Lifetime} {v : Value}
@@ -217,6 +223,7 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
   | fnPtr htarget => simp at htarget
+  | variants htarget => simp at htarget
 
 theorem Forgettable.fakeMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {β : Option Lifetime} {v : Value}
@@ -247,6 +254,7 @@ theorem Forgettable.fakeMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
   | fnPtr htarget => simp at htarget
+  | variants htarget => simp at htarget
 
 theorem Forgettable.shrLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {vis : Bool} {ℓ : LoanId}
@@ -281,6 +289,7 @@ theorem Forgettable.shrLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
   | fnPtr htarget => simp at htarget
+  | variants htarget => simp at htarget
 
 private theorem Forgettable.box_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {v : Value}
@@ -310,6 +319,7 @@ private theorem Forgettable.box_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
   | fnPtr htarget => simp at htarget
+  | variants htarget => simp at htarget
 
 private theorem Forgettable.adtValue_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {T : String} {n : Nat}
@@ -360,6 +370,7 @@ private theorem Forgettable.adtValue_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | box htarget hinner => simp at htarget
   | bot htarget => simp at htarget
   | fnPtr htarget => simp at htarget
+  | variants htarget => simp at htarget
 
 private theorem Forgettable.ifThenElse_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {s : SymbolicId} {b : Bool} {v : Value} {τ_i_0 τ : BC.Ty}
@@ -373,7 +384,7 @@ private theorem Forgettable.ifThenElse_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | cyclicMutLoan hv | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
   | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
-  | box hv | adt hv | bot hv | fnPtr hv => cases hv
+  | box hv | adt hv | bot hv | fnPtr hv | variants hv => cases hv
 
 /-- Side condition of `Value.EndWritePreserves.forgettable`: the write position
     carries the well-formedness index `Α`, while the forgettability obligation
@@ -776,6 +787,25 @@ theorem Value.Frozen.write
       have hcomponent := Values.Frozen.get hvs index hi
       rw [hget] at hcomponent
       exact hcomponent
+  | @fieldVariants _ _ _ _ _ _ _ _ vs _ index _ _
+      hsourceEq hlookup hP htarget hinner ih =>
+      subst hsourceEq
+      subst hP
+      subst htarget
+      obtain ⟨child, hchild, hreadInner⟩ :=
+        Read.cons_iff.mp hread
+      simp only [Value.childAt] at hchild
+      rw [hlookup] at hchild
+      injection hchild
+      subst child
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      simp only [Value.Frozen] at hsource ⊢
+      obtain ⟨hvs, hfolded⟩ := hsource
+      refine ⟨Values.Frozen.set hvs hi ?_, hfolded⟩
+      refine ih ?_ hreadInner hnew
+      have hcomponent := Values.Frozen.get hvs index hi
+      rw [hget] at hcomponent
+      exact hcomponent
 
 /-- Writing a value whose BC image is *below* the one it replaces lowers the BC
     image of the whole value, at every index.
@@ -974,6 +1004,28 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
           · exact .reflOld (by
               simp [List.getElem_map,
                 List.getElem_set_ne (fun h => hki h.symm)])
+  | @fieldVariants source new target component out T n? τs vs V index P Q
+      hsource hlookup hP htarget hinner ih =>
+      intro hread hsw
+      subst source
+      subst P
+      subst target
+      obtain ⟨child, hchild, hreadInner⟩ := Read.cons_iff.mp hread
+      simp only [Value.childAt] at hchild
+      have hcomponent := Option.some.inj (hlookup.symm.trans hchild)
+      subst child
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      simp only [Value.AnnotationsWf] at hsw
+      simp only [Value.toBC]
+      obtain ⟨T_dF, -, -, -, hbcF⟩ := hsw.1
+      refine BC.SubtypeM.variants_set_fields_of_set hbcF (by simp) (fun k hk _ => ?_)
+      by_cases hki : k = index
+      · subst k
+        simpa [List.getElem_map, List.getElem_set, hi, hget] using
+          ih hback hreadInner (hsw.2 _ (List.mem_of_getElem? hlookup))
+      · exact .reflOld (by
+          simp [List.getElem_map,
+            List.getElem_set_ne (fun h => hki h.symm)])
 
 theorem Value.AnnotationsWf.child {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     {v c : Value} {e : PathElem} (h : v.AnnotationsWf D δ) (hc : v.childAt e = some c) :
@@ -1092,7 +1144,7 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCt
       | virtualMutLoan _ hP | fakeMutLoan _ hP | bot _ hP | shrLoan _ hP
       | deadMutBorrow _ hP | deadShrBorrow _ hP
       | activatedResBorrow _ hP | resLoan _ hP | activatedResLoan _ hP
-      | cyclicResLoan _ hP | fieldTuple _ _ hP | fieldAdt _ _ hP
+      | cyclicResLoan _ hP | fieldTuple _ _ hP | fieldAdt _ _ hP | fieldVariants _ _ hP
       | ifThenElse _ hP => cases hP
   | var hv hP hout hw ih =>
       intro hback hnew hnewKill hread hann hcov
@@ -1289,6 +1341,22 @@ theorem Value.HardCovered.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCt
       have hlt := (List.getElem?_eq_some_iff.mp hi).1
       exact Value.HardCovered.step
         (Value.write_subtype_back hread (.fieldAdt rfl hi rfl rfl hw) hback hann) id
+        (e := .field i) hi
+        (by simp only [Value.childAt, List.getElem?_set_self hlt])
+        (fun e' c'' h he => by
+          cases e' with
+          | field j =>
+              have hji : i ≠ j := fun hij => he (by rw [hij])
+              simpa only [Value.childAt, List.getElem?_set_ne hji] using h
+          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at h)
+        (fun hc => ih hback hnew hnewKill (hread.after_child (e := .field i) hi)
+          (hann.child (e := .field i) hi) hc) (fun h => by cases h) hcov
+  | @fieldVariants _ _ _ _ _ _ _ _ _ _ i _ _ hv hi hP hout hw ih =>
+      intro hback hnew hnewKill hread hann hcov
+      subst hv hP hout
+      have hlt := (List.getElem?_eq_some_iff.mp hi).1
+      exact Value.HardCovered.step
+        (Value.write_subtype_back hread (.fieldVariants rfl hi rfl rfl hw) hback hann) id
         (e := .field i) hi
         (by simp only [Value.childAt, List.getElem?_set_self hlt])
         (fun e' c'' h he => by
@@ -1502,6 +1570,28 @@ theorem Value.write_subtype_forward {D : BC.DeclCtx} {Δ : TyVarCtx}
           · exact .reflOld (by
               simp [List.getElem_map,
                 List.getElem_set_ne (fun h => hki h.symm)])
+  | @fieldVariants source new target component out T n? τs vs V index P Q
+      hsource hlookup hP htarget hinner ih =>
+      intro hread hsw
+      subst source
+      subst P
+      subst target
+      obtain ⟨child, hchild, hreadInner⟩ := Read.cons_iff.mp hread
+      simp only [Value.childAt] at hchild
+      have hcomponent := Option.some.inj (hlookup.symm.trans hchild)
+      subst child
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      simp only [Value.AnnotationsWf] at hsw
+      simp only [Value.toBC]
+      obtain ⟨T_dF, -, -, -, hbcF⟩ := hsw.1
+      refine BC.SubtypeM.variants_set_fields_of_set hbcF (by simp) (fun k hk _ => ?_)
+      by_cases hki : k = index
+      · subst k
+        simpa [List.getElem_map, List.getElem_set, hi, hget] using
+          ih hfwd hreadInner (hsw.2 _ (List.mem_of_getElem? hlookup))
+      · exact .reflOld (by
+          simp [List.getElem_map,
+            List.getElem_set_ne (fun h => hki h.symm)])
 
 /-- The transport form of `Value.endWrite_preserves`: the replacement's
     well-formedness and forgettability are supplied *relative to the replaced
@@ -2321,6 +2411,87 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
           · exact .reflOld (by
               simp [List.getElem_map,
                 List.getElem_set_ne (fun h => hki h.symm)])
+  | @fieldVariants source new target component out T nn τs vs V index
+      P Q hsource hlookup hP htarget hinner ih =>
+      intro hsourceWf hsourceEndable hread hnewWf hnewForget
+        hnewEndable hnewFrozen hnewSubtype hsv hnv hhid
+      subst source
+      subst P
+      subst target
+      have hnewFrozen := fun hmem => hnewFrozen (List.mem_cons_of_mem _ hmem)
+      obtain ⟨child, hchild, hreadInner⟩ :=
+        Read.cons_iff.mp hread
+      simp only [Value.childAt] at hchild
+      have hcomponent :=
+        Option.some.inj (hlookup.symm.trans hchild)
+      subst child
+      obtain ⟨hi, hget⟩ :=
+        List.getElem?_eq_some_iff.mp hlookup
+      obtain ⟨hVn, ⟨T_d, hd, hnnlt, hbc, hctor⟩, hvals⟩ := hsourceWf
+      simp only [Value.Endable] at hsourceEndable
+      have hwf_i := Values.WellFormed.get hvals index hi
+      have hend_i := fun hvisible =>
+        (hsourceEndable hvisible).1 _ (List.getElem_mem hi)
+      rw [hget] at hwf_i hend_i
+      have halpha :
+          Value.alphaAt (Γ.kill Alpha) Α (Value.variants T nn τs vs V)
+              (PathElem.field index :: Q) =
+            Value.alphaAt (Γ.kill Alpha) Α component Q := by
+        simp only [Value.alphaAt, hlookup]
+      rw [halpha] at hnewWf hnewForget
+      have hpres := ih hwf_i hend_i
+        hreadInner hnewWf hnewForget hnewEndable hnewFrozen hnewSubtype
+        (hget ▸ Values.AllValidLifetimes.get hsv.1 index hi) hnv
+        (fun η h => hhid η (by
+          simp only [Value.hidden]
+          exact Values.mem_hidden_of_getElem hi (hget ▸ h)))
+      have hsetIndex : (vs.set index out)[index]'(by simpa using hi) = out := by
+        simp
+      refine ⟨⟨hVn, ⟨T_d, hd, hnnlt, hbc, fun τf hτf => ?_⟩,
+          Values.WellFormed.set hvals hi hpres.wellFormed⟩,
+        fun hvisible => ?_, ?_, ?_⟩
+      · obtain ⟨hlenvs, hcompat⟩ := hctor τf hτf
+        refine ⟨by simpa using hlenvs, fun k hk hk' => ?_⟩
+        by_cases hki : k = index
+        · subst k
+          have hcompat_v := hcompat index hi hk'
+          rw [hget] at hcompat_v
+          rw [hsetIndex]
+          exact (hpres.subtype.toCompatRec hD hpres.wellFormed.toBC
+            hpres.wellFormed.toBC_closed).trans hcompat_v
+        · simpa [List.getElem_set_ne (fun h => hki h.symm)] using
+            hcompat k (by simpa using hk) hk'
+      · simp only [Value.Endable]
+        refine ⟨fun v hv => ?_, (hsourceEndable hvisible).2⟩
+        rcases List.mem_or_eq_of_mem_set hv with hv | rfl
+        · exact (hsourceEndable hvisible).1 v hv
+        · exact hpres.endable hvisible
+      · simp only [Value.toBC]
+        refine BC.SubtypeM.variants_set_fields_of_set hbc (by simp) (fun k hk _ => ?_)
+        by_cases hki : k = index
+        · subst k
+          simpa [List.getElem_map, List.getElem_set, hi, hget] using hpres.subtype
+        · exact .reflOld (by
+            simp [List.getElem_map, List.getElem_set_ne (fun h => hki h.symm)])
+      · intro Γe hΓe Α' inside hside hf
+        cases hf with
+        | variants hv hfields hbcF =>
+            cases hv
+            refine .variants rfl (fun k hk => ?_) hbcF
+            by_cases hki : k = index
+            · subst k
+              have hcur := hpres.forgettable hΓe
+                (hside.descend (fun h => hget ▸ Values.Frozen.get h.1 index hi))
+                (hget ▸ hfields index hi)
+              simpa [List.getElem_set, hi] using hcur
+            · have hks : k < vs.length := by simpa using hk
+              simpa [List.getElem_set_ne (fun h => hki h.symm)] using hfields k hks
+        | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
+        | cyclicResLoan hv | cyclicResBorrow hv | ifThenElse hv | lit hv | var hv | tuple hv
+        | mutBorrow hv | deadMutBorrow hv | mutLoan hv | cyclicMutLoan hv | cyclicMutBorrow hv
+        | pinnedMutBorrow hv
+        | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | shrBorrow hv | deadShrBorrow hv
+        | box hv | adt hv | bot hv | fnPtr hv => cases hv
 
 /-- Preserve the existing unconditional-Frozen interface. The underlying
     descent only uses that obligation after entering a variable payload. -/
@@ -2778,7 +2949,8 @@ theorem EnvRead.frozen_of_var_path {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : 
       | lit | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
       | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
       | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
-      | box | adt | bot | ifThenElse | fnPtr => simp only [Value.childAt, reduceCtorEq] at hchild
+      | box | adt | variants | bot | ifThenElse | fnPtr => simp only [Value.childAt, reduceCtorEq]
+                                                             at hchild
 
 theorem EnvWrite.endWrite_preserves_transport {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {allowDead : Bool}
@@ -4420,7 +4592,7 @@ private theorem Value.loanKindIdx_eq_three {v : Value}
   | lit => simp [Value.loanKindIdx] at h
   | var => simp [Value.loanKindIdx] at h
   | tuple => simp [Value.loanKindIdx] at h
-  | adt => simp [Value.loanKindIdx] at h
+  | adt | variants => simp [Value.loanKindIdx] at h
   | mutLoan => simp [Value.loanKindIdx] at h
   | mutBorrow => simp [Value.loanKindIdx] at h
   | deadMutBorrow => simp [Value.loanKindIdx] at h
@@ -4915,6 +5087,32 @@ theorem Value.alphaAt_write {Α : BC.LftSet} {w new out : Value} {P R : PathElem
                   List.getElem?_set_ne (Ne.symm hji)
                 simp only [Value.alphaAt, hne]
   | @fieldAdt _ _ _ vi vi' T n? cons αs τs vs _ _ _ i _ _
+      hv hlookup hP hout _ ih =>
+      subst hv
+      subst hP
+      subst hout
+      cases R with
+      | nil => rfl
+      | cons f R' =>
+          cases f with
+          | var => rfl
+          | deref => rfl
+          | loan => rfl
+          | bot => rfl
+          | cycle => rfl
+          | ifThenElse => rfl
+          | field j =>
+              by_cases hji : j = i
+              · subst hji
+                obtain ⟨hi, _⟩ := List.getElem?_eq_some_iff.mp hlookup
+                have hset : (vs.set j vi')[j]? = some vi' := by
+                  simp [hi]
+                simp only [Value.alphaAt, hlookup, hset]
+                exact ih (fun h => hnp (List.cons_prefix_cons.mpr ⟨rfl, h⟩))
+              · have hne : (vs.set i vi')[j]? = vs[j]? :=
+                  List.getElem?_set_ne (Ne.symm hji)
+                simp only [Value.alphaAt, hne]
+  | @fieldVariants _ _ _ vi vi' T n? τs vs V i _ _
       hv hlookup hP hout _ ih =>
       subst hv
       subst hP

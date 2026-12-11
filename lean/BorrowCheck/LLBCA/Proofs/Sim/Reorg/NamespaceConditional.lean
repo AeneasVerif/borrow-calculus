@@ -486,8 +486,9 @@ theorem PlaceEval.ifThenElse_result {Γ : BC.LftCtx} {Ω : Env}
   | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefPinnedMutBorrow hv
   | derefShrBorrow hv | enterSharedLoan hv
   | enterVirtualMutLoan hv | enterFakeMutLoan hv | cyclicMutLoan hv
-  | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterActivatedResBorrow hv | cyclicResBorrow hv 
-  | enterReservedLoan hv | enterActivatedResLoan hv | fieldTuple hv | fieldAdt hv => cases hv
+  | enterVirtualBottom hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterActivatedResBorrow hv | cyclicResBorrow hv
+  | enterReservedLoan hv | enterActivatedResLoan hv | fieldTuple hv | fieldAdt hv
+      | fieldVariants hv => cases hv
 
 end BorrowCheck.LLBCA
 

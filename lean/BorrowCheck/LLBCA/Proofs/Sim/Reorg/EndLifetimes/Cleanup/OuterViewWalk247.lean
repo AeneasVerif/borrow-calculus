@@ -172,7 +172,8 @@ theorem Env.OuterCurKillStepsU_m234I.anchorWrite_m247A {Γ : BC.LftCtx} {Ω : En
   have hwE : EnvWrite Ω ⟨i, Q⟩ (.adt T n false h τs vs' ηs ζ φ) (Ω.update i out) :=
     .base hl hwK rfl
   have hV := hU.toV_m247A.write_le_below hrE hwE
-    (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _) (by
+    (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _)
+    (.inr (by rw [Value.toBC_fold_content h vs])) (by
       by_cases hlt : i < Ω.curFrame.bindings.length
       · exact Env.CallerKillStepsVBelow.of_lt_curFrame
           (by rw [EnvWrite.curFrame_length_eq hwE]; exact hlt)

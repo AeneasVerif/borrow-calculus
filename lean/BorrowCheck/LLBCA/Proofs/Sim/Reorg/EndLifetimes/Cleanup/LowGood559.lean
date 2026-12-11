@@ -86,6 +86,10 @@ theorem BC.Ty.HUC_m544.gpath_m559B {G : BC.LftCtx} {Ω : Env} {α₀ : Lifetime}
       refine ih (hu.sub fun x hx => ?_)
       simp only [BC.Ty.lifetimes]
       exact mem_foldl_union_lifetimes.mpr (.inr ⟨_, List.mem_of_getElem? hget, hx⟩)
+  | variants hl hk _ ih =>
+      intro hu
+      exact ih (hu.sub fun x hx => BC.Ty.mem_lifetimes_variants.mpr
+        ⟨_, BC.Variants.lookup_mem hl, _, List.mem_of_getElem? hk, hx⟩)
   | mutBorrow _ ih =>
       intro hu
       refine ih (hu.sub fun x hx => ?_)
@@ -186,10 +190,19 @@ theorem BC.CDC_m521B.goodS_m559B {Δ : BC.TyVarCtx} {Γ₀ : BC.LftCtx} {Ω : En
       exact ih (hs.along (.mutBorrow .nil)) (BC.LftSet.filterLe_good_m536C hnl hhw _ hg)
   | tuple _ hτ _ _ _ ih => exact fun hs hg => ih (hs.along (.tuple hτ .nil)) hg
   | cons _ hτ _ _ _ _ _ _ ih => exact fun hs hg => ih (hs.along (.cons hτ .nil)) hg
+  | consVariants _ _ _ hlk _ _ _ hτ _ ih => exact fun hs hg => ih (hs.along (.variants hlk hτ .nil)) hg
   | consAdt _ hT _ _ _ _ _ hex hf _ _ _ hτ _ ih =>
       intro hs hg
       rw [← hf, ← BC.TypeDecl.fieldTypes_of_ctorExists_nil hex _ _ []] at hτ
       exact ih (hs.along (.adt (γs := []) hT (by rw [hex]; rfl) (by simp) hτ .nil)) hg
+  | variants _ _ _ _ hst _ _ ih =>
+      intro hs hg
+      rcases hst with ⟨τs', V', υs', rfl, hl, hk⟩ | ⟨T_d, αs', τs', rfl, hT, hex, hF⟩ |
+        ⟨τs', υs', rfl, hk⟩
+      · exact ih (hs.along (.variants hl hk .nil)) hg
+      · rw [← BC.TypeDecl.fieldTypes_of_ctorExists_nil hex _ _ []] at hF
+        exact ih (hs.along (.adt (γs := []) hT (by rw [hex]; rfl) (by simp) hF .nil)) hg
+      · exact ih (hs.along (.cons hk .nil)) hg
   | ite0 _ _ ih => exact fun hs hg => ih (hs.along (.ite0 .nil)) hg
   | ite1 _ _ ih => exact fun hs hg => ih (hs.along (.ite1 .nil)) hg
   | mutLoan _ _ ih => exact fun hs hg => ih (hs.along (.mutLoan .nil)) hg
@@ -277,7 +290,8 @@ theorem BC.SubtypeTF.nodeMBS_m559B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} (Ω : Env
       | _ => subst_vars; contradiction
 
 /-- **The folded-spine step classification** (round m559B): a single folded-spine step is a visible step, a field of
-    a folded ADT value, or the content of an activated reserved loan or borrow. -/
+    a folded ADT value, the content of an activated reserved loan or borrow, or a field of a set of
+    variants (merge with sets of variants: not visible when the actual variant is out of range). -/
 theorem Value.foldedStep_cases_m559B {v c : Value} {e : PathElem} (h : v.FoldedSpineAlong [e])
     (hc : v.childAt e = some c) :
     v.visibleChildAt e = some c ∨
@@ -287,7 +301,9 @@ theorem Value.foldedStep_cases_m559B {v c : Value} {e : PathElem} (h : v.FoldedS
       (∃ (α : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty),
         v = .activatedResLoan α τ_p τ_c β τ_f c ∧ e = .loan) ∨
       (∃ (α : Option Lifetime) (τ_p : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty),
-        v = .activatedResBorrow α τ_p β τ_f c ∧ e = .loan) := by
+        v = .activatedResBorrow α τ_p β τ_f c ∧ e = .loan) ∨
+      (∃ (T : String) (n : Nat) (τs : List BC.Ty) (vs : List Value) (V : List (Option (List BC.Ty)))
+        (k : Nat), v = .variants T n τs vs V ∧ e = .field k ∧ vs[k]? = some c) := by
   cases v with
   | adt T n cn hd τs vs ηs ζ φ =>
       cases e with
@@ -310,7 +326,7 @@ theorem Value.foldedStep_cases_m559B {v c : Value} {e : PathElem} (h : v.FoldedS
       | loan =>
           simp only [Value.childAt, Option.some.injEq] at hc
           subst hc
-          exact .inr (.inr (.inr ⟨α, τ_p, β, τ_f, rfl, rfl⟩))
+          exact .inr (.inr (.inr (.inl ⟨α, τ_p, β, τ_f, rfl, rfl⟩)))
       | deref | field | bot | var | cycle | ifThenElse => simp [Value.FoldedSpineAlong] at h
   | resLoan res =>
       cases res with
@@ -324,6 +340,12 @@ theorem Value.foldedStep_cases_m559B {v c : Value} {e : PathElem} (h : v.FoldedS
   | tuple vs =>
       cases e with
       | field i => exact .inl (by simpa [Value.childAt, Value.visibleChildAt] using hc)
+      | deref | loan | bot | var | cycle | ifThenElse => simp [Value.FoldedSpineAlong] at h
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          exact .inr (.inr (.inr (.inr ⟨T, n, τs, vs, V, i, rfl, rfl, by
+            simpa [Value.childAt] using hc⟩)))
       | deref | loan | bot | var | cycle | ifThenElse => simp [Value.FoldedSpineAlong] at h
   | box u =>
       cases e with
@@ -353,7 +375,8 @@ theorem Value.foldedStep_cases_m559B {v c : Value} {e : PathElem} (h : v.FoldedS
 
 /-- **The last invisible step of a folded spine** (round m559B): a folded-spine path is visible, or it ends,
     after its last invisible step, by a visible path in the field of a folded ADT value or in the content of an
-    activated reserved loan or borrow (read at a folded-spine prefix). -/
+    activated reserved loan or borrow, or in the field of a set of variants (read at a folded-spine
+    prefix). -/
 theorem Value.FoldedSpineAlong.lastInv_m559B :
     ∀ (Q : PathElems) {v : Value}, v.FoldedSpineAlong Q →
       v.VisibleAlong Q ∨
@@ -367,7 +390,11 @@ theorem Value.FoldedSpineAlong.lastInv_m559B :
         ((∃ (α : Option Lifetime) (τ_p τ_c : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty),
             u = .activatedResLoan α τ_p τ_c β τ_f c) ∨
           ∃ (α : Option Lifetime) (τ_p : BC.Ty) (β : Option Lifetime) (τ_f : BC.Ty),
-            u = .activatedResBorrow α τ_p β τ_f c))
+            u = .activatedResBorrow α τ_p β τ_f c)) ∨
+      (∃ (Q₁ : PathElems) (k : Nat) (R : PathElems) (T : String) (n : Nat) (τs : List BC.Ty)
+        (vs : List Value) (V : List (Option (List BC.Ty))) (c : Value),
+        Q = Q₁ ++ .field k :: R ∧ v.FoldedSpineAlong Q₁ ∧
+        Read v Q₁ (.variants T n τs vs V) ∧ vs[k]? = some c ∧ c.VisibleAlong R)
   | [], v, _ => .inl (Value.visibleAlong_nil v)
   | e :: P, v, h => by
       obtain ⟨h₁, c, hc, hP⟩ := Value.foldedSpineAlong_cons_iff.mp h
@@ -376,36 +403,59 @@ theorem Value.FoldedSpineAlong.lastInv_m559B :
       have hfc : ∀ {Q₁ : PathElems}, c.FoldedSpineAlong Q₁ → v.FoldedSpineAlong (e :: Q₁) :=
         fun hf => Value.foldedSpineAlong_cons_iff.mpr ⟨h₁, c, hc, hf⟩
       rcases Value.foldedStep_cases_m559B h₁ hc with hvis | ⟨T, n, hd, τs, vs, ηs, ζ, φ, k, rfl, rfl, hk⟩ |
-        ⟨α, τ_p, τ_c, β, τ_f, rfl, rfl⟩ | ⟨α, τ_p, β, τ_f, rfl, rfl⟩
-      · rcases Value.FoldedSpineAlong.lastInv_m559B P hP with hv |
-          ⟨Q₁, k, R, T, n, hd, τs, vs, ηs, ζ, φ, c', rfl, hf, hr, hk, hvR⟩ |
-          ⟨Q₁, R, u, c', rfl, hf, hr, hcu, hvR, hu⟩
-        · exact .inl (Value.visibleAlong_cons.mpr ⟨c, hvis, hv⟩)
-        · exact .inr (.inl ⟨e :: Q₁, k, R, T, n, hd, τs, vs, ηs, ζ, φ, c', rfl, hfc hf, hrc hr, hk, hvR⟩)
-        · exact .inr (.inr ⟨e :: Q₁, R, u, c', rfl, hfc hf, hrc hr, hcu, hvR, hu⟩)
+        ⟨α, τ_p, τ_c, β, τ_f, rfl, rfl⟩ | ⟨α, τ_p, β, τ_f, rfl, rfl⟩ | ⟨T, n, τs, vs, V, k, rfl, rfl, hk⟩
       · rcases Value.FoldedSpineAlong.lastInv_m559B P hP with hv |
           ⟨Q₁, k', R, T', n', hd', τs', vs', ηs', ζ', φ', c', rfl, hf, hr, hk', hvR⟩ |
-          ⟨Q₁, R, u, c', rfl, hf, hr, hcu, hvR, hu⟩
+          ⟨Q₁, R, u, c', rfl, hf, hr, hcu, hvR, hu⟩ |
+          ⟨Q₁, k', R, T', n', τs', vs', V', c', rfl, hf, hr, hk', hvR⟩
+        · exact .inl (Value.visibleAlong_cons.mpr ⟨c, hvis, hv⟩)
+        · exact .inr (.inl ⟨e :: Q₁, k', R, T', n', hd', τs', vs', ηs', ζ', φ', c', rfl, hfc hf,
+            hrc hr, hk', hvR⟩)
+        · exact .inr (.inr (.inl ⟨e :: Q₁, R, u, c', rfl, hfc hf, hrc hr, hcu, hvR, hu⟩))
+        · exact .inr (.inr (.inr ⟨e :: Q₁, k', R, T', n', τs', vs', V', c', rfl, hfc hf, hrc hr, hk',
+            hvR⟩))
+      · rcases Value.FoldedSpineAlong.lastInv_m559B P hP with hv |
+          ⟨Q₁, k', R, T', n', hd', τs', vs', ηs', ζ', φ', c', rfl, hf, hr, hk', hvR⟩ |
+          ⟨Q₁, R, u, c', rfl, hf, hr, hcu, hvR, hu⟩ |
+          ⟨Q₁, k', R, T', n', τs', vs', V', c', rfl, hf, hr, hk', hvR⟩
         · exact .inr (.inl ⟨[], k, P, T, n, hd, τs, vs, ηs, ζ, φ, c, rfl, trivial, .base rfl rfl, hk, hv⟩)
         · exact .inr (.inl ⟨.field k :: Q₁, k', R, T', n', hd', τs', vs', ηs', ζ', φ', c', rfl, hfc hf,
             hrc hr, hk', hvR⟩)
-        · exact .inr (.inr ⟨.field k :: Q₁, R, u, c', rfl, hfc hf, hrc hr, hcu, hvR, hu⟩)
+        · exact .inr (.inr (.inl ⟨.field k :: Q₁, R, u, c', rfl, hfc hf, hrc hr, hcu, hvR, hu⟩))
+        · exact .inr (.inr (.inr ⟨.field k :: Q₁, k', R, T', n', τs', vs', V', c', rfl, hfc hf, hrc hr, hk',
+            hvR⟩))
       · rcases Value.FoldedSpineAlong.lastInv_m559B P hP with hv |
           ⟨Q₁, k', R, T', n', hd', τs', vs', ηs', ζ', φ', c', rfl, hf, hr, hk', hvR⟩ |
-          ⟨Q₁, R, u, c', rfl, hf, hr, hcu, hvR, hu⟩
-        · exact .inr (.inr ⟨[], P, _, c, rfl, trivial, .base rfl rfl, rfl, hv,
-            .inl ⟨α, τ_p, τ_c, β, τ_f, rfl⟩⟩)
+          ⟨Q₁, R, u, c', rfl, hf, hr, hcu, hvR, hu⟩ |
+          ⟨Q₁, k', R, T', n', τs', vs', V', c', rfl, hf, hr, hk', hvR⟩
+        · exact .inr (.inr (.inl ⟨[], P, _, c, rfl, trivial, .base rfl rfl, rfl, hv,
+            .inl ⟨α, τ_p, τ_c, β, τ_f, rfl⟩⟩))
         · exact .inr (.inl ⟨.loan :: Q₁, k', R, T', n', hd', τs', vs', ηs', ζ', φ', c', rfl, hfc hf,
             hrc hr, hk', hvR⟩)
-        · exact .inr (.inr ⟨.loan :: Q₁, R, u, c', rfl, hfc hf, hrc hr, hcu, hvR, hu⟩)
+        · exact .inr (.inr (.inl ⟨.loan :: Q₁, R, u, c', rfl, hfc hf, hrc hr, hcu, hvR, hu⟩))
+        · exact .inr (.inr (.inr ⟨.loan :: Q₁, k', R, T', n', τs', vs', V', c', rfl, hfc hf, hrc hr, hk',
+            hvR⟩))
       · rcases Value.FoldedSpineAlong.lastInv_m559B P hP with hv |
           ⟨Q₁, k', R, T', n', hd', τs', vs', ηs', ζ', φ', c', rfl, hf, hr, hk', hvR⟩ |
-          ⟨Q₁, R, u, c', rfl, hf, hr, hcu, hvR, hu⟩
-        · exact .inr (.inr ⟨[], P, _, c, rfl, trivial, .base rfl rfl, rfl, hv,
-            .inr ⟨α, τ_p, β, τ_f, rfl⟩⟩)
+          ⟨Q₁, R, u, c', rfl, hf, hr, hcu, hvR, hu⟩ |
+          ⟨Q₁, k', R, T', n', τs', vs', V', c', rfl, hf, hr, hk', hvR⟩
+        · exact .inr (.inr (.inl ⟨[], P, _, c, rfl, trivial, .base rfl rfl, rfl, hv,
+            .inr ⟨α, τ_p, β, τ_f, rfl⟩⟩))
         · exact .inr (.inl ⟨.loan :: Q₁, k', R, T', n', hd', τs', vs', ηs', ζ', φ', c', rfl, hfc hf,
             hrc hr, hk', hvR⟩)
-        · exact .inr (.inr ⟨.loan :: Q₁, R, u, c', rfl, hfc hf, hrc hr, hcu, hvR, hu⟩)
+        · exact .inr (.inr (.inl ⟨.loan :: Q₁, R, u, c', rfl, hfc hf, hrc hr, hcu, hvR, hu⟩))
+        · exact .inr (.inr (.inr ⟨.loan :: Q₁, k', R, T', n', τs', vs', V', c', rfl, hfc hf, hrc hr, hk',
+            hvR⟩))
+      · rcases Value.FoldedSpineAlong.lastInv_m559B P hP with hv |
+          ⟨Q₁, k', R, T', n', hd', τs', vs', ηs', ζ', φ', c', rfl, hf, hr, hk', hvR⟩ |
+          ⟨Q₁, R, u, c', rfl, hf, hr, hcu, hvR, hu⟩ |
+          ⟨Q₁, k', R, T', n', τs', vs', V', c', rfl, hf, hr, hk', hvR⟩
+        · exact .inr (.inr (.inr ⟨[], k, P, T, n, τs, vs, V, c, rfl, trivial, .base rfl rfl, hk, hv⟩))
+        · exact .inr (.inl ⟨.field k :: Q₁, k', R, T', n', hd', τs', vs', ηs', ζ', φ', c', rfl, hfc hf,
+            hrc hr, hk', hvR⟩)
+        · exact .inr (.inr (.inl ⟨.field k :: Q₁, R, u, c', rfl, hfc hf, hrc hr, hcu, hvR, hu⟩))
+        · exact .inr (.inr (.inr ⟨.field k :: Q₁, k', R, T', n', τs', vs', V', c', rfl, hfc hf, hrc hr, hk',
+            hvR⟩))
 
 end BorrowCheck.LLBCA
 

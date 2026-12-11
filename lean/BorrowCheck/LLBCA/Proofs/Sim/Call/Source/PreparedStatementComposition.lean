@@ -301,6 +301,25 @@ structure CheckingBodyMap (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (f_d : BC.FunDecl)
         BC.Env.LayoutEquivalent D (Es k) (Φ (Ωs k)) ∧
         (∀ p ∈ (Es k).bindings, p.2.WellFormedV D Δ) ∧
         (∀ p ∈ (Ωs k).bindings, p.2.WellFormedV D f_d.tyVarCtx)
+  variants : ∀ Ξ Ω Ω_a p π T τs T_d (V : List (Option (List BC.Ty))),
+      ∀ (branches : BC.PartialMap Nat BC.Block) (Ωs : Nat → BC.Env),
+    BC.Env.PlaceProj Ξ Ω p .immut (.variants T τs V) π →
+    D.HasTypeDecl T T_d →
+    (∀ k ∈ branches, k < T_d.constructors.length) →
+    (∀ k b υs, branches[k]? = some b → BC.Variants.lookup V k = some υs →
+      BC.Env.Write Ω π (.cons T k τs υs) (Ωs k)) →
+    (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
+    (∀ p ∈ Ω.bindings, p.2.WellFormedV D f_d.tyVarCtx) →
+    (∀ p ∈ Ω_a.bindings, p.2.WellFormedV D Δ) →
+    BC.Env.LayoutEquivalent D Ω_a (Φ Ω) →
+    ∃ τs_a, ∃ V_a : List (Option (List BC.Ty)), ∃ Es : Nat → BC.Env,
+      BC.Env.PlaceProj (κ Ξ) Ω_a p .immut (.variants T τs_a V_a) π ∧
+      (∀ k, BC.Variants.lookup V k = none ↔ BC.Variants.lookup V_a k = none) ∧
+      ∀ k b υs_a, branches[k]? = some b → BC.Variants.lookup V_a k = some υs_a →
+        BC.Env.Write Ω_a π (.cons T k τs_a υs_a) (Es k) ∧
+        BC.Env.LayoutEquivalent D (Es k) (Φ (Ωs k)) ∧
+        (∀ p ∈ (Es k).bindings, p.2.WellFormedV D Δ) ∧
+        (∀ p ∈ (Ωs k).bindings, p.2.WellFormedV D f_d.tyVarCtx)
   symbolic : ∀ Ξ Ω Ω_a p π symbol,
     BC.Env.PlaceProj Ξ Ω p .immut (.symbolic symbol .bool) π →
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
@@ -519,6 +538,61 @@ theorem CheckingBodyMap.statement
         · intro k hk
           exact (hCs k (BC.PartialMap.mem_map.mp hk)).1
         · intro k hk o ho
+          exact (hCs k (BC.PartialMap.mem_map.mp hk)).2 o ho
+    | @matchVariants Ξ Ω s Out p π T τs T_d branches V Ωs outs
+        hs ha hd hbounds hcover hwrites hbranches hsubsets =>
+        subst s
+        let Ωs' : Nat → BC.Env := fun k => if h : k ∈ branches then Ωs k h else Ω
+        have hΩs' : ∀ k (hk : k ∈ branches), Ωs' k = Ωs k hk := fun k hk => dif_pos hk
+        obtain ⟨τs_a, V_a, Es, ha_a, hnone, hEs⟩ := M.variants Ξ Ω Ω_a p π T τs T_d V
+          branches Ωs' ha hd hbounds (fun k b υs hget hυ => by
+            obtain ⟨hk, -⟩ := BC.PartialMap.getElem?_eq_some_iff.1 hget
+            rw [hΩs' k hk]
+            exact hwrites k hk υs hυ) hsig hw hwa hr
+        have hsrc : ∀ k υs_a, BC.Variants.lookup V_a k = some υs_a →
+            ∃ υs, BC.Variants.lookup V k = some υs := by
+          intro k υs_a h
+          cases h' : BC.Variants.lookup V k with
+          | none =>
+              rw [(hnone k).mp h'] at h
+              cases h
+          | some υs => exact ⟨υs, rfl⟩
+        have hbranches' : ∀ k (hk : k ∈ branches), ∃ C,
+            (∀ υs_a, BC.Variants.lookup V_a k = some υs_a →
+              BC.EvalBlock D Δ (κ Ξ) (Es k) (B branches[k]) C) ∧
+            ∀ o ∈ C, MappedSourceOutcome D Δ f_d κ Φ Out o := by
+          intro k hk
+          cases hυa : BC.Variants.lookup V_a k with
+          | none =>
+              refine ⟨∅, fun υs_a h => ?_, fun o ho => absurd ho (Set.notMem_empty o)⟩
+              cases h
+          | some υs_a =>
+              obtain ⟨υs, hυ⟩ := hsrc k υs_a hυa
+              have hget : branches[k]? = some branches[k] :=
+                BC.PartialMap.getElem?_eq_some_iff.2 ⟨hk, rfl⟩
+              obtain ⟨-, hr_k, hwa_k, hw_k⟩ := hEs k _ υs_a hget hυa
+              rw [hΩs' k hk] at hr_k hw_k
+              obtain ⟨C, he, hC⟩ := M.block hD (hbranches k hk υs hυ)
+                (constructorBranchSymbolicIds_get
+                  (by simpa only [statementSymbolicIds] using hsym) hget)
+                hsig hw_k (Es k) hwa_k hr_k
+              exact ⟨C, fun _ _ => he, fun o ho => (hC o ho).mono (hsubsets k hk υs hυ)⟩
+        choose Cs hCs using hbranches'
+        refine ⟨{o | MappedSourceOutcome D Δ f_d κ Φ Out o}, ?_, fun o ho => ho⟩
+        rw [M.match_eq]
+        refine .matchVariants (Ωs := fun k _ => Es k)
+          (Outs := fun k hk => Cs k (BC.PartialMap.mem_map.mp hk)) rfl ha_a hd ?_ ?_ ?_ ?_ ?_
+        · intro k hk
+          exact hbounds k (BC.PartialMap.mem_map.mp hk)
+        · intro n υs_a hn
+          obtain ⟨υs, hυ⟩ := hsrc n υs_a hn
+          exact BC.PartialMap.mem_map.mpr (hcover n υs hυ)
+        · intro k hk υs_a hυa
+          exact (hEs k _ υs_a (BC.PartialMap.getElem?_eq_some_iff.2
+            ⟨BC.PartialMap.mem_map.mp hk, rfl⟩) hυa).1
+        · intro k hk υs_a hυa
+          exact (hCs k (BC.PartialMap.mem_map.mp hk)).1 υs_a hυa
+        · intro k hk υs_a hυa o ho
           exact (hCs k (BC.PartialMap.mem_map.mp hk)).2 o ho
     | @loop Ξ Ω s Out b Ξ_f Ω_f Out_b hs hctx hsub hvalid hbody hloop hOut =>
         subst s; subst Out

@@ -555,6 +555,14 @@ theorem _root_.BorrowCheck.BC.Ty.LoanAtFP.drop_m326A : ∀ {σ : BC.Ty} {P₁ P�
   | ite1 _ ih =>
       cases h with
       | ite1 h' => exact ih h'
+  | variants hl hk _ ih =>
+      cases h with
+      | variants hl' hk' h' =>
+          rw [hl] at hl'
+          cases hl'
+          rw [hk] at hk'
+          cases hk'
+          exact ih h'
 
 /-- **The node of a path through loans leading to a non-shared-borrow shape has no shared-borrow
     shape** (loans and conditionals keep their content's shape, `BC.Ty.shape`; well-formedness
@@ -587,6 +595,7 @@ theorem _root_.BorrowCheck.BC.Ty.LoanAtFP.shape_ne_shrBorrow_m326A {D : BC.DeclC
       simp only [BC.Ty.shape]
       rw [hc.toShape]
       exact ih hw₁ hx s
+  | variants _ _ _ => exact fun _ _ s => by simp [BC.Ty.shape]
 
 /-- **The shared Dead-Right outcome of the field descent is vacuous on the subject's path**
     (round m326A; item (DRx) "a shared `C`" of slice `restCur`): the descent's node judgement

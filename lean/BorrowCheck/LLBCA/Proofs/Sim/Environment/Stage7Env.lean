@@ -144,7 +144,7 @@ theorem Write.head_cons {old new r : Value} {e : PathElem} {S : PathElems}
     simp_all [Value.pinBlocks_resLoan]
   | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
     | fakeMutLoan | bot | shrLoan | activatedResBorrow | activatedResLoan | cyclicResLoan
-    | fieldTuple | fieldAdt | ifThenElse | deadMutBorrow | deadShrBorrow =>
+    | fieldTuple | fieldAdt | fieldVariants | ifThenElse | deadMutBorrow | deadShrBorrow =>
     (try (rename_i h; cases h))
     subst_vars
     simp_all [Value.PinBlocks, Value.ownHidden, Value.foldInfo]
@@ -287,6 +287,12 @@ theorem Read.folds_subset {w r : Value} {P : PathElems} (h : Read w P r) :
       simp only [Value.folds]
       exact Values.mem_folds_of_getElem hi (hget ▸ ih f hf)
   | fieldAdt hv hl _ _ ih =>
+      subst hv
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
+      intro f hf
+      simp only [Value.folds]
+      exact List.mem_cons_of_mem _ (Values.mem_folds_of_getElem hi (hget ▸ ih f hf))
+  | fieldVariants hv hl _ _ ih =>
       subst hv
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
       intro f hf
@@ -631,7 +637,7 @@ theorem Value.PinBlocks.of_imp {H H' : Lifetime → Prop} (hH : ∀ η, H η →
     | deadShrBorrow => trivial
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | fakeMutLoan
     | shrLoan | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-    | activatedResLoan | box | adt | fnPtr | ifThenElse =>
+    | activatedResLoan | box | adt | variants | fnPtr | ifThenElse =>
       obtain ⟨η, h1, h2⟩ := h
       exact ⟨η, h1, hH η h2⟩
 

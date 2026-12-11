@@ -211,6 +211,13 @@ theorem BC.Ty.Endable.unhctx_m462I {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
       exact .ifThenElse rfl
         (ih₀ (fun y hy hm => hf y hy (by simp [BC.Ty.lifetimes, hm])) hw'.2.1)
         (ih₁ (fun y hy hm => hf y hy (by simp [BC.Ty.lifetimes, hm])) hw'.2.2)
+  | variants hv _ ih =>
+      intro hf hw
+      subst hv
+      refine .variants rfl fun n υs hn k hk => ih n υs hn k hk (fun y hy hm => hf y hy ?_)
+        ((BC.Ty.WellFormed.variants_inv hw).2 n υs hn k hk)
+      exact BC.Ty.mem_lifetimes_variants.mpr
+        ⟨υs, BC.Variants.lookup_mem hn, υs[k], List.getElem_mem hk, hm⟩
 
 /-- **(m462I) `BC.EndableUnhctx_m459I` holds** wherever the hidden list is duplicate-free and no
     hidden lifetime is live in `Γk` — e.g. from `Env.HiddenWfEnd Γ Α Ω` (or `Env.HiddenWf`) at

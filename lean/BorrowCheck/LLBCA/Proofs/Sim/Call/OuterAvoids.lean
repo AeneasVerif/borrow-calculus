@@ -53,6 +53,7 @@ def Value.botStrip : Value → Value
   | .bot _ τ => .bot none τ
   | .fnPtr f τs τ_fn τ_fn_0 => .fnPtr f τs τ_fn τ_fn_0
   | .ifThenElse s b v τ_i_0 τ => .ifThenElse s b v.botStrip τ_i_0 τ
+  | .variants T n τs vs V => .variants T n τs (Values.botStrip vs) V
 
 /-- `Value.botStrip` of every member of a list. -/
 def Values.botStrip : List Value → List Value
@@ -115,6 +116,7 @@ def Value.AvoidsNB (γ : Lifetime) : Value → Prop
   | .fnPtr _ τs τ_fn τ_fn_0 =>
       (∀ τ ∈ τs, γ ∉ τ.lifetimes) ∧ γ ∉ τ_fn.lifetimes ∧ γ ∉ τ_fn_0.lifetimes
   | .ifThenElse _ _ v τ_i_0 τ => v.AvoidsNB γ ∧ γ ∉ τ_i_0.lifetimes ∧ γ ∉ τ.lifetimes
+  | .variants T _ τs vs V => Values.AvoidsNB γ vs ∧ γ ∉ (BC.Ty.variants T τs V).lifetimes
 
 /-- `Value.AvoidsNB` of every member of a list. -/
 def Values.AvoidsNB (γ : Lifetime) : List Value → Prop
@@ -322,6 +324,11 @@ theorem Value.EndLifetimes.exists_botStrip {D : BC.DeclCtx} {Δ : TyVarCtx} {v :
       | some c =>
           obtain ⟨c', hc⟩ := Value.EndLifetimes.exists hD Ξ' c hw.2.1
           exact ⟨_, .botSome rfl rfl hc (.reflOld rfl), by simp only [Value.botStrip]⟩
+  | variants T n τs vs V =>
+      obtain ⟨hnone, ⟨T_d, -, -, hV, -⟩, hvs⟩ := hw
+      obtain ⟨vs', hs, hb⟩ := Values.EndLifetimes.exists_botStrip hD hmap hvs hl.1 hav.1
+      exact ⟨_, .variants rfl rfl hs.length_eq (fun i hi => hs.get hi (hs.length_eq ▸ hi))
+        (bE hl.2 hav.2 (hV.variants_phantom hnone)), by simp only [Value.botStrip, hb]⟩
 termination_by sizeOf v
 
 theorem Values.EndLifetimes.exists_botStrip {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Value}
@@ -428,6 +435,7 @@ theorem Value.AllValidLifetimes.avoidsNB {v : Value} (hγ : ¬ BC.LftLive Ξ γ)
           exact ⟨fun α hα => nO hγ (hl.1 α hα), nBs hγ hl.2.1, nB hγ hl.2.2.1,
             nO hγ hl.2.2.2.1, Values.AllValidLifetimes.avoidsNB hγ hl.2.2.2.2⟩
   | bot => trivial
+  | variants => exact ⟨Values.AllValidLifetimes.avoidsNB hγ hl.1, nB hγ hl.2⟩
 termination_by sizeOf v
 
 theorem Values.AllValidLifetimes.avoidsNB {vs : List Value} (hγ : ¬ BC.LftLive Ξ γ)
@@ -594,6 +602,18 @@ theorem Value.AvoidsNB.rename (hρ : ∀ a, ρ a = γ → a = γ) {v : Value} (h
       | some c =>
           simp only [Value.rename]
           trivial
+  | variants T n τs vs V =>
+      simp only [Value.rename]
+      refine ⟨Values.AvoidsNB.rename hρ h.1, fun hm => ?_⟩
+      obtain ⟨υs', hυs', υ', hυ', hx⟩ := BC.Ty.mem_lifetimes_variants.mp hm
+      obtain ⟨υs?, hυs?, he⟩ := List.mem_map.mp hυs'
+      cases υs? with
+      | none => simp at he
+      | some υs =>
+          simp only [Option.some.injEq] at he
+          subst he
+          obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+          exact rB hρ (fun hγ => h.2 (BC.Ty.mem_lifetimes_variants.mpr ⟨υs, hυs?, υ, hυ, hγ⟩)) hx
 termination_by sizeOf v
 
 theorem Values.AvoidsNB.rename (hρ : ∀ a, ρ a = γ → a = γ) {vs : List Value}

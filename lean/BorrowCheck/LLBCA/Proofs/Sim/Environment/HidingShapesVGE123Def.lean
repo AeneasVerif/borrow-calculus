@@ -172,6 +172,19 @@ inductive Value.VGE_m123D (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
         (Value.adt T n false (some h) τs vs [] ζ φ).toBC →
       Value.VGE_m123D D Δ Γ A (.adt T n false (some h) τs vs [] ζ φ)
         (.adt T n true none τs vs' [] none false)
+  /-- Subtype-Variants (round m637A): the fields of the actual constructor rewritten, the other
+      variants (stored views) moved to an erased view, below them at the index. The declaration
+      premises of the rule (arity of the type arguments and of the other variants, the actual
+      constructor out of the other variants) are carried. -/
+  | variants {A : BC.LftSet} {T : String} {n : Nat} {τs : List BC.Ty} {vs vs' : List Value}
+      {V V' : List (Option (List BC.Ty))} (hlen : vs.length = vs'.length) :
+      (∀ k (hk : k < vs.length), Value.VGE_m123D D Δ Γ A vs[k] vs'[k]) →
+      TyErase_m123D D Γ (.variants T τs V) (.variants T τs V') →
+      (∀ m μs μs', BC.Variants.lookup V m = some μs → BC.Variants.lookup V' m = some μs' →
+        ∀ l (hl : l < μs.length) (hl' : l < μs'.length), BC.Subtype D Δ.toBC Γ A μs[l] μs'[l]) →
+      (BC.Variants.lookup V n = none ∧ ∃ T_d, D.HasTypeDecl T T_d ∧
+        τs.length = T_d.typeVars.length ∧ V.length = T_d.constructors.length) →
+      Value.VGE_m123D D Δ Γ A (.variants T n τs vs V) (.variants T n τs vs' V')
 
 end BorrowCheck.LLBCA
 

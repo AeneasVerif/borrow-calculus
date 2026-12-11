@@ -81,6 +81,12 @@ theorem alphaAt_below {Γ : BC.LftCtx} {g : Lifetime} (hg : g ∈ Γ.live) :
       exact ih hA fun S₁ S₂ ℓ α₀ α τ₀ τ w hS hr =>
         hX (.field i :: S₁) S₂ ℓ α₀ α τ₀ τ w (by rw [hS]; rfl)
           (Read.cons_iff.mpr ⟨v, by simp [Value.childAt, hget], hr⟩)
+  | @variants T n τs vs V i v P P' _ hget _ ih =>
+      intro Α hA hX
+      simp only [Value.alphaAt, hget]
+      exact ih hA fun S₁ S₂ ℓ α₀ α τ₀ τ w hS hr =>
+        hX (.field i :: S₁) S₂ ℓ α₀ α τ₀ τ w (by rw [hS]; rfl)
+          (Read.cons_iff.mpr ⟨v, by simp [Value.childAt, hget], hr⟩)
   | fakeMutLoan _ ih =>
       intro Α hA hX
       simp only [Value.alphaAt]
@@ -233,6 +239,17 @@ theorem tgtAlong_gpath_m621B {ok : Option Lifetime → Prop} {τ t : BC.Ty} {P :
   | cons hget _ ih =>
       obtain ⟨P', hp⟩ := ih
       exact ⟨_, .cons hget hp⟩
+  | variants hl hk _ ih =>
+      obtain ⟨P', hp⟩ := ih
+      exact ⟨_, .variants hl hk hp⟩
+  | srcVariants hst _ ih =>
+      obtain ⟨P', hp⟩ := ih
+      rcases hst with ⟨τs', V', υs', rfl, hl, hk⟩ | ⟨T_d, αs', τs', rfl, hT, hex, hF⟩ |
+        ⟨τs', υs', rfl, hk⟩
+      · exact ⟨_, .variants hl hk hp⟩
+      · rw [← BC.TypeDecl.fieldTypes_of_ctorExists_nil hex _ _ []] at hF
+        exact ⟨_, .adt (γs := []) hT (by rw [hex]; rfl) (by simp) hF hp⟩
+      · exact ⟨_, .cons hk hp⟩
   | mutBorrow _ ih =>
       obtain ⟨P', hp⟩ := ih
       exact ⟨_, .mutBorrow hp⟩
@@ -458,7 +475,8 @@ theorem Env.ExitHideNormStep_m599B.readWrite {root out K K' old new : Value} {Q 
     view (round m599B; the binding's Subtype lifted from the container's node subtyping by
     `Subtype.congr_of_toBC_eq_at_m109C`, as FF-NORM's `Env.ExitFFNormStep_m590A.reorg`). -/
 theorem Env.ExitHideNormStep_m599B.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hcc : Ω.ClosedCycles)
     (h : Env.ExitHideNormStep_m599B D Δ Γ Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
@@ -495,8 +513,10 @@ theorem Env.ExitHideNormStep_m599B.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs halOut hwfOut hmbOut hsbOut
     (hwAll.acKept hrAll hW.bot_not_mem hacM)
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive hvv),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs, Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩
@@ -573,7 +593,8 @@ theorem EnvWrite.hideNorm_mb_back_m599B {Δ : TyVarCtx} {Γh : BC.LftCtx} {E E' 
           | base hp _ => cases hp
           | var | derefBox | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan
           | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan
-          | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
+          | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants | ifThenElse =>
+              simp_all
 
 /-- **A fold hiding a chain above a position strictly below the normed `M` is kept** (round m599B;
     the twin of `EnvWrite.ffNorm_hidingChain_fwd_m590A`): above `M`'s position by the write's
@@ -1004,7 +1025,7 @@ theorem Env.ExitHideNormStep_m599B.facts {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hhw : Env.HiddenWf Γ Ω := hinv.hiddenWf
   have hD : D.WellFormed := hwf.declsWf
-  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
+  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hhw hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨i, x, root, out, Q, e, P, K, K', ℓ, α₀, a, τ_p_0, τ_p, w, w', A, hget, hi, hpa, hrK, hct,
     hrM, hwM, hwK, hv, hwfw, -, -, hto₀, hct', hfull, hcf, -, -, -, rfl⟩ := h
   obtain ⟨hrAll, hwAll⟩ := Env.ExitHideNormStep_m599B.readWrite hrK hrM hwM hwK
@@ -1235,7 +1256,8 @@ theorem Env.exitHideNormOut_act_m599B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
     Env.exitHideNorm_act_m599B hcore hget hcur hpa hcf hπ hrK hs hc hsS hrM hnf hfull hnarl
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hcore.core.wellFormedAndLive
-  obtain ⟨-, -, -, -, -, -, hh, ha⟩ := hstep.reorg hwf hcore.borrowDepAcyclic hcore.closedCycles
+  obtain ⟨-, -, -, -, -, -, hh, ha⟩ :=
+    hstep.reorg hwf hcore.hiddenWf hcore.borrowDepAcyclic hcore.closedCycles
   have hK : Env.hctx Γ (Ω.update π.pos out) = Env.hctx Γ Ω :=
     Env.hctx_congr (fun z => by rw [hh]) fun q => by rw [ha]
   have hget' : (Ω.update π.pos out).bindings[π.pos]? = some (.named x, out) := by
@@ -1394,7 +1416,8 @@ theorem Env.exitHideNormOut_fold_m599B {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : En
     Env.exitHideNorm_fold_m599B hcore hget hcur hpa hcf hπ hrK hf hsS hT hF hrM hnf hfull
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hcore.core.wellFormedAndLive
-  obtain ⟨-, -, -, -, -, -, hh, ha⟩ := hstep.reorg hwf hcore.borrowDepAcyclic hcore.closedCycles
+  obtain ⟨-, -, -, -, -, -, hh, ha⟩ :=
+    hstep.reorg hwf hcore.hiddenWf hcore.borrowDepAcyclic hcore.closedCycles
   have hK : Env.hctx Γ (Ω.update π.pos out) = Env.hctx Γ Ω :=
     Env.hctx_congr (fun z => by rw [hh]) fun q => by rw [ha]
   have hget' : (Ω.update π.pos out).bindings[π.pos]? = some (.named x, out) := by

@@ -985,6 +985,12 @@ theorem Value.noLifetimeFor_child_m402A {Γ : BC.LftCtx} {v c : Value} {e : Path
       | field k =>
           unfold Value.noLifetimeFor at h
           exact h c (List.mem_of_getElem? hc)
+  | variants _ _ _ vs _ =>
+      cases e with
+      | var | deref | loan | cycle | bot | ifThenElse => cases hc
+      | field k =>
+          unfold Value.noLifetimeFor at h
+          exact h c (List.mem_of_getElem? hc)
   | lit | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow | fnPtr =>
       cases e with | var | deref | loan | cycle | bot | field | ifThenElse => cases hc
   | var =>

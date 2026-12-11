@@ -71,7 +71,7 @@ theorem Value.HeaderAt.fwd_mutBorrowW3 (hW : Write root Pi nt root') (hr : Read 
     borrow of the source with the same promise and current lifetime, whose content the write
     lowers (`Write.subtype_back_le`). -/
 theorem Value.HeaderAt.back_mutBorrowW3 (hW : Write root Pi nt root') (hr : Read root Pi old)
-    (hsub : ∀ Α, BC.Subtype D Δ.toBC K Α nt.toBC old.toBC)
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC K Α nt.toBC old.toBC) (hvw : root.VariantsWf D Δ.toBC)
     {S : PathElems} (hS : ∀ T, S ≠ Pi ++ T) {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p_0 τ_p : BC.Ty} {w' : Value} (hm : Read root' S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w'))
     {β : Option Lifetime} {P C' : BC.Ty} (h : root'.HeaderAt D S β P C') :
@@ -88,7 +88,7 @@ theorem Value.HeaderAt.back_mutBorrowW3 (hW : Write root Pi nt root') (hr : Read
         | cons e T =>
             obtain ⟨w, rfl, hwT, rfl⟩ := Write.cons_inv_mutBorrow hw
             have hle := Write.subtype_back_le (D := D) (Γ := K) hwT
-              (hrT.after_child rfl) hsub
+              (hrT.after_child rfl) hsub ((hvw.read hrd₀).child (e := .deref) rfl)
             simp only [Value.toBC] at he
             injection he with h1 h2 h3
             subst h3
@@ -267,6 +267,7 @@ theorem Env.CallerKillStepsP.write_lowerH {Hd : Env → Path → LftCtx → Prop
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hs : (∃ (e : PathElem) (S : PathElems) (x : Value), Read new (e :: S) x) → old.SameShape new)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC Θ Α new.toBC old.toBC)
+    (hvw : Env.VariantsWf D Δ Ω)
     (hHd : ∀ ρ Θ' ℓ α₀ α τ_p_0 τ_p w, (∀ S : PathElems, ρ ≠ π ++ S) →
       EnvRead Ω' ρ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Hd Ω' ρ Θ' → Hd Ω ρ Θ')
     (hHdB : ∀ e S Θ' x, Read new (e :: S) x → Hd Ω' (π ++ (e :: S)) Θ' →
@@ -348,6 +349,7 @@ theorem Env.CallerKillStepsP.write_lowerH {Hd : Env → Path → LftCtx → Prop
             exact hcs
           have hle : ∀ Α, BC.Subtype D Δ.toBC Θ Α w.toBC w₀.toBC :=
             hw₀.subtype_back_le (D := D) hread₀ hsub
+              ((hvw _ _ hy).child (e := .deref) rfl)
           obtain ⟨hn₀, hs₀⟩ := h π_b ℓ a₀ a p₀ p w₀ hy hnv₀ hout₀ hF hfr hfold₀
           exact ⟨fun ha hp => hty hle (hn₀ (hnh ha) (hp.map (hHd' _) id)), fun ha hd => hty
             (fun Α => (hle Α).mono (BC.Ctx.Le.kill_self _ _)) (hs₀ ha (hHd' _ hd))⟩
@@ -360,6 +362,7 @@ theorem Env.CallerKillStepsVP.write_lowerH {Hd : Env → Path → LftCtx → Pro
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hs : (∃ (e : PathElem) (S : PathElems) (x : Value), Read new (e :: S) x) → old.SameShape new)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC Θ Α new.toBC old.toBC)
+    (hvw : Env.VariantsWf D Δ Ω)
     (hHd : ∀ ρ Θ' ℓ α₀ α τ_p_0 τ_p w, (∀ S : PathElems, ρ ≠ π ++ S) →
       EnvRead Ω' ρ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Hd Ω' ρ Θ' → Hd Ω ρ Θ')
     (hHdB : ∀ e S Θ' x, Read new (e :: S) x → Hd Ω' (π ++ (e :: S)) Θ' →
@@ -422,6 +425,7 @@ theorem Env.CallerKillStepsVP.write_lowerH {Hd : Env → Path → LftCtx → Pro
             exact hcs
           have hle : ∀ Α, BC.Subtype D Δ.toBC Θ Α w.toBC w₀.toBC :=
             hw₀.subtype_back_le (D := D) hread₀ hsub
+              ((hvw _ _ hy).child (e := .deref) rfl)
           have h₀ := h π_b ℓ a₀ a p₀ p w₀ hy hnv₀ hout₀ hP hd₀
           unfold HasType at h₀ ⊢
           exact ((hle ∅).mono (BC.Ctx.Le.kill_self _ _)).trans h₀
@@ -434,6 +438,7 @@ theorem Env.CallerKillStepsP.write_belowH {Hd : Env → Path → LftCtx → Prop
     (h : Env.CallerKillStepsP D Δ Hd lf Γ F Θ Ω) {π : Path} {old new : Value}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC Θ Α new.toBC old.toBC)
+    (hvw : Env.VariantsWf D Δ Ω)
     (hHd : ∀ ρ Θ' ℓ α₀ α τ_p_0 τ_p w, (∀ S : PathElems, ρ ≠ π ++ S) →
       EnvRead Ω' ρ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Hd Ω' ρ Θ' → Hd Ω ρ Θ')
     (hbel : ∀ (S : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
@@ -495,6 +500,7 @@ theorem Env.CallerKillStepsP.write_belowH {Hd : Env → Path → LftCtx → Prop
           exact hcs
         have hle : ∀ Α, BC.Subtype D Δ.toBC Θ Α w.toBC w₀.toBC :=
           hw₀.subtype_back_le (D := D) hread₀ hsub
+              ((hvw _ _ hy).child (e := .deref) rfl)
         obtain ⟨hn₀, hs₀⟩ := h π_b ℓ a₀ a p₀ p w₀ hy hnv₀ hout₀ hF hfr hfold₀
         exact ⟨fun ha hp => hty hle (hn₀ (hnh ha) (hp.map (hHd' _) id)), fun ha hd => hty
           (fun Α => (hle Α).mono (BC.Ctx.Le.kill_self _ _)) (hs₀ ha (hHd' _ hd))⟩
@@ -505,6 +511,7 @@ theorem Env.CallerKillStepsVP.write_belowH {Hd : Env → Path → LftCtx → Pro
     (h : Env.CallerKillStepsVP D Δ Hd P Θ Ω) {π : Path} {old new : Value}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC Θ Α new.toBC old.toBC)
+    (hvw : Env.VariantsWf D Δ Ω)
     (hHd : ∀ ρ Θ' ℓ α₀ α τ_p_0 τ_p w, (∀ S : PathElems, ρ ≠ π ++ S) →
       EnvRead Ω' ρ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) → Hd Ω' ρ Θ' → Hd Ω ρ Θ')
     (hbel : Env.CallerKillStepsVBelow D Δ P Θ Ω' π) :
@@ -547,6 +554,7 @@ theorem Env.CallerKillStepsVP.write_belowH {Hd : Env → Path → LftCtx → Pro
           exact hcs
         have hle : ∀ Α, BC.Subtype D Δ.toBC Θ Α w.toBC w₀.toBC :=
           hw₀.subtype_back_le (D := D) hread₀ hsub
+              ((hvw _ _ hy).child (e := .deref) rfl)
         have h₀ := h π_b ℓ a₀ a p₀ p w₀ hy hnv₀ hout₀ hP hd₀
         unfold HasType at h₀ ⊢
         exact ((hle ∅).mono (BC.Ctx.Le.kill_self _ _)).trans h₀
@@ -593,7 +601,7 @@ theorem Env.KillStepsCarryN.leafWrite {L Φ : Nat → Finset Lifetime} {Ξ : Lft
     (hc : ∀ e, new.childAt e = none)
     (hnm : ∀ ℓ α₀ α τ_p_0 τ_p w, new ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new.toBC old.toBC)
-    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') :
+    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hvw : Env.VariantsWf D Δ Ω) :
     Env.KillStepsCarryN D Δ L Φ Ξ Ω Ξ Ω' := by
   have noRead : ∀ e {S : PathElems} {x : Value}, ¬ Read new (e :: S) x := fun e _ _ hx => by
     obtain ⟨c, hce, -⟩ := Read.cons_iff.mp hx
@@ -608,6 +616,7 @@ theorem Env.KillStepsCarryN.leafWrite {L Φ : Nat → Finset Lifetime} {Ξ : Lft
     exact hN.mono_ctx hle fun _ ha hfr => ⟨ha, hfr⟩
   · refine Env.CallerKillStepsN.mono_ctx hle (fun _ ha hfr => ⟨ha, hfr⟩)
       (Env.CallerKillStepsP.write_lowerH hN hr' hw' (fun ⟨e, _, _, hx⟩ => absurd hx (noRead e)) hsub
+        (Env.VariantsWf.iterate_outFrames hvw k)
       (fun ρ _ _ _ _ _ _ _ hρ hm hd => Env.BCHeaderless.back_mutBorrowW3 hr' hw' hρ hm hd)
       (fun e _ _ _ hx => absurd hx (noRead e))
       (fun _ _ _ _ _ _ he => absurd he (hnm _ _ _ _ _ _)))
@@ -618,7 +627,7 @@ theorem Env.KillStepsCarryVN.leafWrite {L Φ : Nat → Finset Lifetime} {Ξ : Lf
     (hc : ∀ e, new.childAt e = none)
     (hnm : ∀ ℓ α₀ α τ_p_0 τ_p w, new ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new.toBC old.toBC)
-    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') :
+    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hvw : Env.VariantsWf D Δ Ω) :
     Env.KillStepsCarryVN D Δ L Φ Ξ Ω Ξ Ω' := by
   have noRead : ∀ e {S : PathElems} {x : Value}, ¬ Read new (e :: S) x := fun e _ _ hx => by
     obtain ⟨c, hce, -⟩ := Read.cons_iff.mp hx
@@ -632,6 +641,7 @@ theorem Env.KillStepsCarryVN.leafWrite {L Φ : Nat → Finset Lifetime} {Ξ : Lf
   · rw [heq]
     exact hN.mono (fun _ _ h => h) hle
   · refine Env.CallerKillStepsVN.mono (Env.CallerKillStepsVP.write_lowerH hN hr' hw' (fun ⟨e, _, _, hx⟩ => absurd hx (noRead e)) hsub
+    (Env.VariantsWf.iterate_outFrames hvw k)
       (fun ρ _ _ _ _ _ _ _ hρ hm hd => Env.BCHeaderless.back_mutBorrowW3 hr' hw' hρ hm hd)
       (fun e _ _ _ hx => absurd hx (noRead e))
       (fun _ _ _ _ _ _ he => absurd he (hnm _ _ _ _ _ _))) (fun _ _ h => h) hle
@@ -671,7 +681,7 @@ theorem Env.CallerKillStepsN.ofRunW3 {Ξ : LftCtx} {F : Finset Lifetime} {Ω Ω'
 theorem Env.KillStepsCarryN.one_writeH {L Φ : Nat → Finset Lifetime} {Ξ : LftCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value} (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new.toBC old.toBC)
-    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hin : Env.KillCarryBelowR D Δ L Φ Ξ Ω Ω' π) :
+    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hin : Env.KillCarryBelowR D Δ L Φ Ξ Ω Ω' π) (hvw : Env.VariantsWf D Δ Ω) :
     Env.KillStepsCarryN D Δ L Φ Ξ Ω Ξ Ω' := by
   intro k F hF hk
   have hN := hk.toRunW3
@@ -680,7 +690,7 @@ theorem Env.KillStepsCarryN.one_writeH {L Φ : Nat → Finset Lifetime} {Ξ : Lf
   · rw [heq]
     exact hN
   · exact Env.CallerKillStepsP.write_belowH hN hr' hw'
-      (fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω))
+      (fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω)) (Env.VariantsWf.iterate_outFrames hvw k)
       (fun _ _ _ _ _ _ _ _ hρ hm hd => Env.BCHeaderless.back_mutBorrowW3 hr' hw' hρ hm hd)
       (hin k F hF hk π' hp hq)
 
@@ -693,7 +703,8 @@ theorem Env.KillStepsCarryN.two_writesH {L Φ : Nat → Finset Lifetime} {Ξ : L
     (hsub₀ : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new₀.toBC old₀.toBC)
     (hno₀ : new₀.NoMutBorrow) (hr₁ : EnvRead Ω₁ π₁ old₁) (hw₁ : EnvWrite Ω₁ π₁ new₁ Ω')
     (hsub₁ : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new₁.toBC old₁.toBC)
-    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hin : Env.KillCarryBelowR D Δ L Φ Ξ Ω Ω' π₁) :
+    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hin : Env.KillCarryBelowR D Δ L Φ Ξ Ω Ω' π₁) (hvw : Env.VariantsWf D Δ Ω)
+    (hvn₀ : new₀.VariantsWf D Δ.toBC) :
     Env.KillStepsCarryN D Δ L Φ Ξ Ω Ξ Ω' := by
   intro k F hF hk
   have hN := hk.toRunW3
@@ -704,6 +715,7 @@ theorem Env.KillStepsCarryN.two_writesH {L Φ : Nat → Finset Lifetime} {Ξ : L
       exact hN
     · exact Env.CallerKillStepsP.write_belowH hN hr' hw'
         (fun Α => (hsub₀ Α).mono (Env.hctx_thaw_le_run Ξ Ω))
+          (Env.VariantsWf.iterate_outFrames hvw k)
         (fun _ _ _ _ _ _ _ _ hρ hm hd => Env.BCHeaderless.back_mutBorrowW3 hr' hw' hρ hm hd)
         (Env.CallerKillStepsBelow.of_noMutBorrow hw' hno₀)
   refine Env.CallerKillStepsN.ofRunW3 hK ?_
@@ -712,6 +724,7 @@ theorem Env.KillStepsCarryN.two_writesH {L Φ : Nat → Finset Lifetime} {Ξ : L
     exact h₁
   · exact Env.CallerKillStepsP.write_belowH h₁ hr' hw'
       (fun Α => (hsub₁ Α).mono (Env.hctx_thaw_le_run Ξ Ω))
+        (Env.VariantsWf.iterate_outFrames (hw₀.variantsWf hvw hvn₀) k)
       (fun _ _ _ _ _ _ _ _ hρ hm hd => Env.BCHeaderless.back_mutBorrowW3 hr' hw' hρ hm hd)
       (hin k F hF hk π' (by rw [← EnvWrite.outOffset_eq hw₀ k]; exact hp) hq)
 
@@ -732,7 +745,7 @@ theorem Env.KillStepsCarryN.sameShapeH {L Φ : Nat → Finset Lifetime} {Ξ : Lf
       (α = none ∨ ¬ (Env.outFrames^[k] Ω').InsideFoldedHiding π' α₀) →
       ((α = none ∨ (Env.outFrames^[k] Ω').InsideFoldedNotHiding π' α₀) →
         HasType D Δ ((Env.hctx Ξ Ω).thaw.extend Ω.hidden []) ∅ w τ_p) ∧
-      (α ≠ none → HasType D Δ (((Env.hctx Ξ Ω).thaw.extend Ω.hidden []).killOpt (some α₀)) ∅ w τ_p)) :
+      (α ≠ none → HasType D Δ (((Env.hctx Ξ Ω).thaw.extend Ω.hidden []).killOpt (some α₀)) ∅ w τ_p)) (hvw : Env.VariantsWf D Δ Ω) :
     Env.KillStepsCarryN D Δ L Φ Ξ Ω Ξ Ω' := by
   intro k F hF hk
   have hN := hk.toRunW3
@@ -741,7 +754,7 @@ theorem Env.KillStepsCarryN.sameShapeH {L Φ : Nat → Finset Lifetime} {Ξ : Lf
   · rw [heq]
     exact hN
   · exact Env.CallerKillStepsP.write_lowerH hN hr' hw' (fun _ => hs)
-      (fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω))
+      (fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω)) (Env.VariantsWf.iterate_outFrames hvw k)
       (fun _ _ _ _ _ _ _ _ hρ hm hd => Env.BCHeaderless.back_mutBorrowW3 hr' hw' hρ hm hd)
       (fun _ _ _ _ _ hd => Env.BCHeaderless.below_sameShapeW3 hr' hw' hs hd)
       fun ℓ α₀ α τ_p_0 τ_p w he hnv hout hF' hfr hfold =>
@@ -752,7 +765,7 @@ theorem Env.KillStepsCarryN.sameShapeH {L Φ : Nat → Finset Lifetime} {Ξ : Lf
 theorem Env.KillStepsCarryVN.one_writeH {L Φ : Nat → Finset Lifetime} {Ξ : LftCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value} (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new.toBC old.toBC)
-    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hin : Env.KillCarryBelowV D Δ Φ Ξ Ω Ω' π) :
+    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hin : Env.KillCarryBelowV D Δ Φ Ξ Ω Ω' π) (hvw : Env.VariantsWf D Δ Ω) :
     Env.KillStepsCarryVN D Δ L Φ Ξ Ω Ξ Ω' := by
   intro k Z F _ _ hk
   have hN := hk.mono (fun _ _ h => h)
@@ -762,7 +775,7 @@ theorem Env.KillStepsCarryVN.one_writeH {L Φ : Nat → Finset Lifetime} {Ξ : L
   · rw [heq]
     exact hN
   · exact Env.CallerKillStepsVP.write_belowH hN hr' hw'
-      (fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω))
+      (fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω)) (Env.VariantsWf.iterate_outFrames hvw k)
       (fun _ _ _ _ _ _ _ _ hρ hm hd => Env.BCHeaderless.back_mutBorrowW3 hr' hw' hρ hm hd)
       ((hin k π' hp hq).mono (fun _ _ h => h.2.2) (BC.Ctx.Le.refl _))
 
@@ -773,7 +786,8 @@ theorem Env.KillStepsCarryVN.two_writesH {L Φ : Nat → Finset Lifetime} {Ξ : 
     (hsub₀ : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new₀.toBC old₀.toBC)
     (hno₀ : new₀.NoMutBorrow) (hr₁ : EnvRead Ω₁ π₁ old₁) (hw₁ : EnvWrite Ω₁ π₁ new₁ Ω')
     (hsub₁ : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new₁.toBC old₁.toBC)
-    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hin : Env.KillCarryBelowV D Δ Φ Ξ Ω Ω' π₁) :
+    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hin : Env.KillCarryBelowV D Δ Φ Ξ Ω Ω' π₁) (hvw : Env.VariantsWf D Δ Ω)
+    (hvn₀ : new₀.VariantsWf D Δ.toBC) :
     Env.KillStepsCarryVN D Δ L Φ Ξ Ω Ξ Ω' := by
   intro k Z F _ _ hk
   have hN := hk.mono (fun _ _ h => h)
@@ -785,6 +799,7 @@ theorem Env.KillStepsCarryVN.two_writesH {L Φ : Nat → Finset Lifetime} {Ξ : 
       exact hN
     · exact Env.CallerKillStepsVP.write_belowH hN hr' hw'
         (fun Α => (hsub₀ Α).mono (Env.hctx_thaw_le_run Ξ Ω))
+          (Env.VariantsWf.iterate_outFrames hvw k)
         (fun _ _ _ _ _ _ _ _ hρ hm hd => Env.BCHeaderless.back_mutBorrowW3 hr' hw' hρ hm hd)
         (Env.CallerKillStepsVBelow.of_noMutBorrow hw' hno₀)
   refine Env.CallerKillStepsVN.mono ?_ (fun _ _ h => h) (Env.hctx_run_le_thaw hK)
@@ -793,6 +808,7 @@ theorem Env.KillStepsCarryVN.two_writesH {L Φ : Nat → Finset Lifetime} {Ξ : 
     exact h₁
   · exact Env.CallerKillStepsVP.write_belowH h₁ hr' hw'
       (fun Α => (hsub₁ Α).mono (Env.hctx_thaw_le_run Ξ Ω))
+        (Env.VariantsWf.iterate_outFrames (hw₀.variantsWf hvw hvn₀) k)
       (fun _ _ _ _ _ _ _ _ hρ hm hd => Env.BCHeaderless.back_mutBorrowW3 hr' hw' hρ hm hd)
       ((hin k π' (by rw [← EnvWrite.outOffset_eq hw₀ k]; exact hp) hq).mono
         (fun _ _ h => h.2.2) (BC.Ctx.Le.refl _))
@@ -804,7 +820,7 @@ theorem Env.KillStepsCarryVN.sameShapeH {L Φ : Nat → Finset Lifetime} {Ξ : L
     (hs : old.SameShape new)
     (hno : ∀ ℓ α₀ a τ_p_0 τ_p w, new ≠ .mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α new.toBC old.toBC)
-    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') :
+    (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω') (hvw : Env.VariantsWf D Δ Ω) :
     Env.KillStepsCarryVN D Δ L Φ Ξ Ω Ξ Ω' := by
   intro k Z F _ _ hk
   have hle : BC.Ctx.Le (Env.hctx Ξ.thaw Ω) (Env.hctx Ξ.thaw Ω') :=
@@ -814,7 +830,8 @@ theorem Env.KillStepsCarryVN.sameShapeH {L Φ : Nat → Finset Lifetime} {Ξ : L
   · rw [heq]
     exact hN.mono (fun _ _ h => h) hle
   · exact Env.CallerKillStepsVN.mono (Env.CallerKillStepsVP.write_lowerH hN hr' hw' (fun _ => hs)
-      hsub (fun _ _ _ _ _ _ _ _ hρ hm hd => Env.BCHeaderless.back_mutBorrowW3 hr' hw' hρ hm hd)
+      hsub
+        (Env.VariantsWf.iterate_outFrames hvw k) (fun _ _ _ _ _ _ _ _ hρ hm hd => Env.BCHeaderless.back_mutBorrowW3 hr' hw' hρ hm hd)
       (fun _ _ _ _ _ hd => Env.BCHeaderless.below_sameShapeW3 hr' hw' hs hd)
       (fun _ _ _ _ _ _ he => absurd he (hno _ _ _ _ _ _))) (fun _ _ h => h) hle
 
@@ -839,7 +856,7 @@ theorem Env.KillStepsCarryN.cyclicConvertClosedH {L Φ : Nat → Finset Lifetime
     (hln : ∀ e, ln.childAt e = none)
     (hloadt : ∀ T n cons h τs υs ηs ζ φ, lo ≠ .adt T n cons h τs υs ηs ζ φ)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α ln.toBC lo.toBC)
-    (hcv : ∀ e S, ¬ o.VisibleAlong (e :: S)) (hcu : ∀ e S, ¬ o.VisibleAlongUpToFolded (e :: S)) :
+    (hcv : ∀ e S, ¬ o.VisibleAlong (e :: S)) (hcu : ∀ e S, ¬ o.VisibleAlongUpToFolded (e :: S)) (hvw : Env.VariantsWf D Δ Ω) :
     Env.KillStepsCarryN D Δ L Φ Ξ Ω Ξ Ω' := by
   intro k F hF hk
   have hN := hk.toRunW3
@@ -848,12 +865,13 @@ theorem Env.KillStepsCarryN.cyclicConvertClosedH {L Φ : Nat → Finset Lifetime
   · rw [heq]
     exact hN
   refine Env.CallerKillStepsP.write_belowH hN hr' hw'
-    (fun Α => (hsubW Α).mono (Env.hctx_thaw_le_run Ξ Ω))
+    (fun Α => (hsubW Α).mono (Env.hctx_thaw_le_run Ξ Ω)) (Env.VariantsWf.iterate_outFrames hvw k)
     (fun _ _ _ _ _ _ _ _ hρ hm hd => Env.BCHeaderless.back_mutBorrowW3 hr' hw' hρ hm hd) ?_
   intro S ℓ α₀ α τ_p_0 τ_p w hx _ hout hF' hfr hfold
   obtain ⟨S₁, w₀, hx₀, hout₀, hle, hIFH, hIFNH⟩ :=
     EnvWrite.cyclicConvert_back hr' hw' (hnv k π' hp hq) ho hoadt hrl hwl hlo hln hloadt
-      (fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω)) hx
+      (fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω))
+        (Env.VariantsWf.iterate_outFrames hvw k) hx
   have hnone : (Env.outFrames^[k] Ω).BCHeaderless D (π' ++ (PathElem.deref :: S₁)) :=
     fun β P C hh => Env.BCHeaderAt.not_below_closed hr' hcv hcu
       (fun _ _ _ _ _ _ _ _ => hoadt _ _ _ _ _ _ _ _ _) .deref S₁ hh
@@ -884,7 +902,7 @@ theorem Env.KillStepsCarryVN.cyclicConvertClosedH {L Φ : Nat → Finset Lifetim
     (hln : ∀ e, ln.childAt e = none)
     (hloadt : ∀ T n cons h τs υs ηs ζ φ, lo ≠ .adt T n cons h τs υs ηs ζ φ)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ.thaw Ω) Α ln.toBC lo.toBC)
-    (hcv : ∀ e S, ¬ o.VisibleAlong (e :: S)) (hcu : ∀ e S, ¬ o.VisibleAlongUpToFolded (e :: S)) :
+    (hcv : ∀ e S, ¬ o.VisibleAlong (e :: S)) (hcu : ∀ e S, ¬ o.VisibleAlongUpToFolded (e :: S)) (hvw : Env.VariantsWf D Δ Ω) :
     Env.KillStepsCarryVN D Δ L Φ Ξ Ω Ξ Ω' := by
   intro k Z F _ _ hk
   have hN := hk.mono (fun _ _ h => h)
@@ -894,12 +912,13 @@ theorem Env.KillStepsCarryVN.cyclicConvertClosedH {L Φ : Nat → Finset Lifetim
   · rw [heq]
     exact hN
   refine Env.CallerKillStepsVP.write_belowH hN hr' hw'
-    (fun Α => (hsubW Α).mono (Env.hctx_thaw_le_run Ξ Ω))
+    (fun Α => (hsubW Α).mono (Env.hctx_thaw_le_run Ξ Ω)) (Env.VariantsWf.iterate_outFrames hvw k)
     (fun _ _ _ _ _ _ _ _ hρ hm hd => Env.BCHeaderless.back_mutBorrowW3 hr' hw' hρ hm hd) ?_
   intro S ℓ α₀ a τ_p_0 τ_p w hx _ hout hP
   obtain ⟨S₁, w₀, hx₀, hout₀, hle, -, -⟩ :=
     EnvWrite.cyclicConvert_back hr' hw' (hnv k π' hp hq) ho hoadt hrl hwl hlo hln hloadt
-      (fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω)) hx
+      (fun Α => (hsub Α).mono (Env.hctx_thaw_le_run Ξ Ω))
+        (Env.VariantsWf.iterate_outFrames hvw k) hx
   have hnone : (Env.outFrames^[k] Ω).BCHeaderless D (π' ++ (PathElem.deref :: S₁)) :=
     fun β P C hh => Env.BCHeaderAt.not_below_closed hr' hcv hcu
       (fun _ _ _ _ _ _ _ _ => hoadt _ _ _ _ _ _ _ _ _) .deref S₁ hh

@@ -87,10 +87,10 @@ theorem EvalOp.literal_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [ToLLBC.cases_iff] at hv
       subst w
       exact ⟨Ω'_l, he, hEnv', WeakOperands.tail_lit (EnvWrite.weak_move hs hp hc hw)⟩
-  | copy hop hp hc hΩ =>
+  | copy hop hp hc hΩ hvv =>
       subst hop; subst hΩ
       obtain ⟨w, he, hv, hEnv'⟩ :=
-        EvalOp.copy_toLLBC hs hEnv (EvalOp.copy rfl hp hc rfl)
+        EvalOp.copy_toLLBC hs hEnv (EvalOp.copy rfl hp hc rfl hvv)
       rw [ToLLBC.cases_iff] at hv
       subst w
       exact ⟨Ω_l, he, hEnv', hs⟩

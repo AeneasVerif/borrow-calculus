@@ -180,7 +180,7 @@ private theorem Value.exitLive_pinBlocks_iff (H : Lifetime → Prop) (v : Value)
       cases res with
       | false => simp [Value.PinBlocks]
       | true => simp [Value.PinBlocks]
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | fakeMutLoan
+  | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | fakeMutLoan
   | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
   | activatedResLoan | box | adt | fnPtr | ifThenElse => simp [Value.PinBlocks]
 
@@ -529,7 +529,8 @@ theorem Value.PinAlong.lastHidden : ∀ (P : PathElems) {v : Value}, v.PinAlong 
 /-- A node a pin path enters through a non-visible child is a folded ADT value (entered at a
     field) or an activated reserved borrow or loan (entered at its content). -/
 theorem Value.pinChildAt_hidden {u c : Value} {e : PathElem} (hp : u.pinChildAt e = some c)
-    (hv : u.visibleChildAt e = none) :
+    (hv : u.visibleChildAt e = none)
+    (hg : ∀ T n τs vs V, u = .variants T n τs vs V → n < V.length) :
     (∃ (T : String) (n : Nat) (h : Option AdtHeader) (τs : List BC.Ty) (vs : List Value)
         (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat),
         u = .adt T n false h τs vs ηs ζ φ ∧ e = .field k ∧ vs[k]? = some c) ∨
@@ -546,6 +547,7 @@ theorem Value.pinChildAt_hidden {u c : Value} {e : PathElem} (hp : u.pinChildAt 
       cases cons with
       | true => simp [Value.visibleChildAt, hp] at hv
       | false => exact .inl ⟨T, n, h, τs, vs, ηs, ζ, φ, i, rfl, rfl, hp⟩
+  next T n τs vs V i => simp [Value.visibleChildAt, hg T n τs vs V rfl, hp] at hv
   next => simp [Value.visibleChildAt, hp] at hv
   next => exact .inr ⟨trivial, rfl, by simpa [Value.childAt] using hp⟩
   next => exact .inr ⟨trivial, rfl, by simpa [Value.childAt] using hp⟩
@@ -2205,6 +2207,17 @@ theorem Value.VisibleAlong.slPath_or_resLoan_m246C : ∀ (P : PathElems) {c : Va
               · exact .inr ⟨.field i :: R₁, R₂, _, u, rfl, .tuple hc' hs,
                   Read.cons_iff.mpr ⟨c', by simp [Value.childAt, hc'], hr⟩, hu⟩
           | var | deref | loan | cycle | bot | ifThenElse => simp [Value.visibleChildAt] at hc'
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              by_cases hn : n < V.length
+              · simp only [Value.visibleChildAt, hn, if_true] at hc'
+                rcases ih with ⟨P', hP'⟩ | ⟨R₁, R₂, R₁', u, rfl, hs, hr, hu⟩
+                · exact .inl ⟨_, .variants hn hc' hP'⟩
+                · exact .inr ⟨.field i :: R₁, R₂, _, u, rfl, .variants hn hc' hs,
+                    Read.cons_iff.mpr ⟨c', by simp [Value.childAt, hc'], hr⟩, hu⟩
+              · simp [Value.visibleChildAt, hn] at hc'
+          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.visibleChildAt] at hc'
       | mutBorrow ℓ α₀ α t0 t1 v =>
           cases e with
           | deref =>
@@ -3534,7 +3547,7 @@ theorem Value.pinChildAt_reveal_or_arl_m432A {v c : Value} {e : PathElem}
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | cyclicResLoan | box | adt | bot
-    | fnPtr | ifThenElse =>
+    | fnPtr | ifThenElse | variants =>
       left
       cases e with
       | var | deref | loan | cycle | bot | field | ifThenElse =>
@@ -4374,7 +4387,7 @@ theorem Env.ExitWrapVStepFld_m350B.of_fieldDesc {D : BC.DeclCtx} {Δ : TyVarCtx}
         refine ⟨ρ₀, rfl, ?_⟩
         by_contra hn
         exact hρ (.dead rfl hn)
-  obtain ⟨R₁, R₂, rfl, hs₁, -⟩ := Value.SLPathFP.split_fwv hsR hPe
+  obtain ⟨R₁, R₂, rfl, hs₁, -⟩ := Value.SLPathFP.split_fwv hsR hPe hst
   obtain ⟨N, hrN, hR₂⟩ := hrM.split
   cases BC.Ty.LoanAtFP.det_fwv hst (hs₁.read_toBC hrN)
   /- the frame clause: (CF) in the current frame; in an outer frame `ρ` frozen and not hidden, no
@@ -4939,7 +4952,7 @@ theorem Env.exitLiveWalk_chainLeafLAtX_m565B {D : BC.DeclCtx} {Δ : TyVarCtx} {�
           (hen.root_m621B hget (Nat.lt_of_not_le hv.cur) rfl) hpa hv.read hαd hready)
     exact .inl (Env.exitLiveWalk_normReadyAt_m420A hcas₀ hfr₀ hkeep₀ hv hpa hready hrev')
   · -- a node judgement at a node of `M`'s path
-    obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hQ.split_fwv hP
+    obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hQ.split_fwv hP hst
     obtain ⟨N, hrN, hNM⟩ := hrM.split
     have hu : N.toBC = u₁ := BC.Ty.LoanAtFP.det_fwv (hs₁.read_toBC hrN) hst
     subst hu
@@ -5384,6 +5397,7 @@ theorem Value.SLPathFP.revealable_m461A {v : Value} {R : PathElems} {R' : BC.Pat
   | mutBorrow _ ih => exact ih
   | tuple hget _ ih => exact ⟨_, hget, ih⟩
   | adt hget _ ih => exact ⟨_, hget, ih⟩
+  | variants _ hget _ ih => exact ⟨_, hget, ih⟩
   | fakeMutLoan _ ih => exact ih
   | shrLoanVis _ ih => exact ih
   | shrLoanHid _ ih => exact ih
@@ -5424,143 +5438,68 @@ theorem Value.NoMBOn_m468A.tail {c d : Value} {e : PathElem} {R : PathElems}
   fun R₁ R₂ ℓ α₀ α τ_p_0 τ_p w hR hr => h (e :: R₁) R₂ ℓ α₀ α τ_p_0 τ_p w (by rw [hR]; rfl)
     (Read.cons_iff.mpr ⟨d, hd, hr⟩)
 
-/-- **The BC view of a write along an MB-free loan-spine path is below the old view** (round
-    m468A): the congruences of boxes, tuples, constructed ADT fields, fake mutable loans,
-    if-then-else nodes keep the index; a visible shared loan inserts its lifetime (as
-    `Value.alphaAt`); a hidden one is transparent to both. So a node relation at the LLBCα index
-    of the written position lifts to the root. -/
-theorem Value.SLPathFP.toBC_sub_m468A {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {c : Value} {R : PathElems} {R' : BC.PathElems} (h : c.SLPathFP R R') :
-    ∀ {old new c' : Value} {Α : BC.LftSet}, c.NoMBOn_m468A R → Read c R old →
-      Write c R new c' → BC.Subtype D Δ Γ (Value.alphaAt Γ Α c R) new.toBC old.toBC →
-      BC.Subtype D Δ Γ Α c'.toBC c.toBC := by
+/-- **On an MB-free loan-spine path the view-filtered BC index is the LLBCα index** (round m476A):
+    `Value.alphaAtV_m476A` and `Value.alphaAt` differ only at a mutable borrow. -/
+theorem Value.SLPathFP.alphaAtV_eq_m476A {Γ : BC.LftCtx} {c : Value} {R : PathElems}
+    {R' : BC.PathElems} (h : c.SLPathFP R R') :
+    ∀ {Α : BC.LftSet}, c.NoMBOn_m468A R →
+      Value.alphaAtV_m476A Γ Α c R = Value.alphaAt Γ Α c R := by
   induction h with
   | nil =>
-      intro old new out Α _ hr hw hs
-      cases Read.det hr (.base rfl rfl)
-      cases hw with
-      | base _ ho =>
-          subst ho
-          simpa only [Value.alphaAt] using hs
-      | _ => simp_all
+      intro Α _
+      simp only [Value.alphaAtV_m476A, Value.alphaAt]
   | box _ ih =>
-      intro old new out Α hnm hr hw hs
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
-      simp only [Value.childAt, Option.some.injEq] at hc
-      subst hc
-      cases hw with
-      | derefBox hv hp ho hin =>
-          cases hv; cases hp; subst ho
-          simp only [Value.toBC]
-          exact .box rfl rfl (ih (hnm.tail rfl) hcr hin (by simpa only [Value.alphaAt] using hs))
-      | _ => simp_all
+      intro Α hnm
+      simp only [Value.alphaAtV_m476A, Value.alphaAt]
+      exact ih (hnm.tail rfl)
   | mutBorrow _ _ =>
-      intro old new out Α hnm hr _ _
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
+      intro Α hnm
       exact absurd (.base rfl rfl) (hnm [] _ _ _ _ _ _ _ rfl)
-  | @tuple vs i v P P' hget _ ih =>
-      intro old new out Α hnm hr hw hs
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
-      simp only [Value.childAt, hget, Option.some.injEq] at hc
-      subst hc
-      cases hw with
-      | fieldTuple hvs hg hp ho hin =>
-          cases hvs; cases hp; subst ho
-          rw [hget] at hg; cases hg
-          simp only [Value.toBC, List.map_set]
-          have hi := (List.getElem?_eq_some_iff.mp hget).1
-          refine .tuple rfl rfl (by simp) fun j hj => ?_
-          by_cases hji : j = i
-          · subst hji
-            simp only [List.getElem_set_self, List.getElem_map]
-            have hvj : vs[j] = v := (List.getElem?_eq_some_iff.mp hget).2
-            rw [hvj]
-            exact ih (hnm.tail (by simp [Value.childAt, hget])) hcr hin
-              (by simpa only [Value.alphaAt, hget] using hs)
-          · rw [List.getElem_set_ne (Ne.symm hji)]
-            exact .refl
-      | _ => simp_all
-  | @adt T n hdr τs vs ηs ζ φ i v P P' hget _ ih =>
-      intro old new out Α hnm hr hw hs
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
-      simp only [Value.childAt, hget, Option.some.injEq] at hc
-      subst hc
-      cases hw with
-      | fieldAdt hvs hg hp ho hin =>
-          cases hvs; cases hp; subst ho
-          rw [hget] at hg; cases hg
-          simp only [Value.toBC, List.map_set]
-          refine .cons rfl rfl rfl (fun j _ => BC.Compat.reflOld rfl) (by simp) fun j hj => ?_
-          by_cases hji : j = i
-          · subst hji
-            simp only [List.getElem_set_self, List.getElem_map]
-            have hvj : vs[j] = v := (List.getElem?_eq_some_iff.mp hget).2
-            rw [hvj]
-            exact ih (hnm.tail (by simp [Value.childAt, hget])) hcr hin
-              (by simpa only [Value.alphaAt, hget] using hs)
-          · rw [List.getElem_set_ne (Ne.symm hji)]
-            exact .refl
-      | _ => simp_all
+  | tuple hget _ ih =>
+      intro Α hnm
+      simp only [Value.alphaAtV_m476A, Value.alphaAt, hget]
+      exact ih (hnm.tail (by simp [Value.childAt, hget]))
+  | adt hget _ ih =>
+      intro Α hnm
+      simp only [Value.alphaAtV_m476A, Value.alphaAt, hget]
+      exact ih (hnm.tail (by simp [Value.childAt, hget]))
+  | variants _ hget _ ih =>
+      intro Α hnm
+      simp only [Value.alphaAtV_m476A, Value.alphaAt, hget]
+      exact ih (hnm.tail (by simp [Value.childAt, hget]))
   | fakeMutLoan _ ih =>
-      intro old new out Α hnm hr hw hs
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
-      simp only [Value.childAt, Option.some.injEq] at hc
-      subst hc
-      cases hw with
-      | fakeMutLoan hv hp ho hin =>
-          cases hv; cases hp; subst ho
-          simp only [Value.toBC]
-          exact .mutLoan rfl rfl .refl (ih (hnm.tail rfl) hcr hin
-            (by simpa only [Value.alphaAt] using hs))
-      | _ => simp_all
+      intro Α hnm
+      simp only [Value.alphaAtV_m476A, Value.alphaAt]
+      exact ih (hnm.tail rfl)
   | shrLoanVis _ ih =>
-      intro old new out Α hnm hr hw hs
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
-      simp only [Value.childAt, Option.some.injEq] at hc
-      subst hc
-      cases hw with
-      | shrLoan hv hp ho hin =>
-          cases hv; cases hp; subst ho
-          simp only [Value.toBC]
-          exact BC.SubtypeM.shrLoanOld rfl rfl .refl (ih (hnm.tail rfl) hcr hin
-            (by simpa only [Value.alphaAt, if_true] using hs))
-      | _ => simp_all
+      intro Α hnm
+      simp only [Value.alphaAtV_m476A, Value.alphaAt]
+      exact ih (hnm.tail rfl)
   | shrLoanHid _ ih =>
-      intro old new out Α hnm hr hw hs
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
-      simp only [Value.childAt, Option.some.injEq] at hc
-      subst hc
-      cases hw with
-      | shrLoan hv hp ho hin =>
-          cases hv; cases hp; subst ho
-          simp only [Value.toBC]
-          exact ih (hnm.tail rfl) hcr hin
-            (by simpa only [Value.alphaAt, Bool.false_eq_true, if_false] using hs)
-      | _ => simp_all
+      intro Α hnm
+      simp only [Value.alphaAtV_m476A, Value.alphaAt]
+      exact ih (hnm.tail rfl)
   | iteT _ ih =>
-      intro old new out Α hnm hr hw hs
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
-      simp only [Value.childAt, Option.some.injEq] at hc
-      subst hc
-      cases hw with
-      | ifThenElse hv hp ho hin =>
-          cases hv; cases hp; subst ho
-          simp only [Value.toBC, if_true]
-          exact .ifThenElse rfl rfl (ih (hnm.tail rfl) hcr hin
-            (by simpa only [Value.alphaAt] using hs)) .refl
-      | _ => simp_all
+      intro Α hnm
+      simp only [Value.alphaAtV_m476A, Value.alphaAt]
+      exact ih (hnm.tail rfl)
   | iteF _ ih =>
-      intro old new out Α hnm hr hw hs
-      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
-      simp only [Value.childAt, Option.some.injEq] at hc
-      subst hc
-      cases hw with
-      | ifThenElse hv hp ho hin =>
-          cases hv; cases hp; subst ho
-          simp only [Value.toBC, Bool.false_eq_true, if_false]
-          exact .ifThenElse rfl rfl .refl (ih (hnm.tail rfl) hcr hin
-            (by simpa only [Value.alphaAt] using hs))
-      | _ => simp_all
+      intro Α hnm
+      simp only [Value.alphaAtV_m476A, Value.alphaAt]
+      exact ih (hnm.tail rfl)
+/-- **The BC view of a write along an MB-free loan-spine path is below the old view** (round
+    m468A): the congruences keep the index, a visible shared loan inserts its lifetime (as
+    `Value.alphaAt`), a hidden one is transparent to both. Round m639A: `Value.SLPathFP.toBC_subV_m476A`
+    (whose index is `Value.alphaAt` on an MB-free path, `Value.SLPathFP.alphaAtV_eq_m476A`), which
+    takes the well-formedness of the old view (Subtype-Variants reads its declaration). -/
+theorem Value.SLPathFP.toBC_sub_m468A {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {c : Value} {R : PathElems} {R' : BC.PathElems} (h : c.SLPathFP R R') :
+    ∀ {old new c' : Value} {Α : BC.LftSet}, c.toBC.WellFormed D Δ → c.NoMBOn_m468A R →
+      Read c R old → Write c R new c' →
+      BC.Subtype D Δ Γ (Value.alphaAt Γ Α c R) new.toBC old.toBC →
+      BC.Subtype D Δ Γ Α c'.toBC c.toBC := by
+  intro old new c' Α hwf hnm hr hw hs
+  exact h.toBC_subV_m476A hwf hr hw (by rw [h.alphaAtV_eq_m476A hnm]; exact hs)
 
 /-- **The unfolded node's BC view is below the folded one's** at the node's own index (round
     m468A): Subtype-Cons-Adt, the fields typed by the fold's well-formedness (an existential-free
@@ -5596,7 +5535,7 @@ theorem Value.unfold_toBC_sub_m468A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 theorem Env.nunfoldRecheck_m468A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCtx}
     {Α₀ : BC.LftSet} {ad : Bool} {T₀ : String} {n₀ : Nat} {αs₀ : List (Option Lifetime)}
     {θ₀ : BC.Ty} {τs₀ : List BC.Ty} {vs₀ : List Value} {ηs₀ : List Lifetime}
-    {ζ₀ : Option Lifetime} {φ₀ : Bool} {k₀ : Nat} (hk₀ : k₀ < vs₀.length)
+    {ζ₀ : Option Lifetime} {φ₀ : Bool} {k₀ : Nat} (hD : D.WellFormed) (hk₀ : k₀ < vs₀.length)
     (hwfK₀ : (Value.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ vs₀ ηs₀ ζ₀ φ₀).WellFormed D Δ Γh Α₀ ad)
     (hζ₀ : BC.LftDead Γh ζ₀) {R : PathElems} {R' : BC.PathElems} (hR : vs₀[k₀].SLPathFP R R')
     (hnm : vs₀[k₀].NoMBOn_m468A R) {T : String} {n : Nat} {αs : List (Option Lifetime)}
@@ -5612,7 +5551,8 @@ theorem Env.nunfoldRecheck_m468A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftC
   have hwfN := Value.WellFormed.read_at_spine hrN hwff
     (Value.LoanSpineAlong.foldedSpine R hR.loanSpine)
   have hnode := Value.unfold_toBC_sub_m468A hT hex hwfN
-  have hcong := hR.toBC_sub_m468A (D := D) (Δ := Δ.toBC) (Γ := Γh) (Α := Α₀) hnm hrN hwP hnode
+  have hcong := hR.toBC_sub_m468A (D := D) (Δ := Δ.toBC) (Γ := Γh) (Α := Α₀)
+    (hwff.weak hD).toBCWF hnm hrN hwP hnode
   obtain ⟨-, hty⟩ := hfield T_d₀ hT₀ hk'
   have hty' : BC.Subtype D Δ.toBC Γh Α₀ vs₀[k₀].toBC
       (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] := by
@@ -5647,7 +5587,7 @@ theorem Env.nestedUnfoldLS_m468A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   obtain ⟨f₀', hwP⟩ := read_write_exists hrN (.adt T n true none τs vs [] none false)
   obtain ⟨out, hwK⟩ := read_write_exists hrK
     (.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ (vs₀.set k₀ f₀') ηs₀ ζ₀ φ₀)
-  have hre := Env.nunfoldRecheck_m468A hk₀ hwfK₀ hζ₀ hR hnm hT hex hrN hwP
+  have hre := Env.nunfoldRecheck_m468A hwf.declsWf hk₀ hwfK₀ hζ₀ hR hnm hT hex hrN hwP
   refine ⟨f₀', out, hwP, hwK,
     Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk₀) rfl rfl hwP) hwK,
     x, root, out, Q₀, T₀, n₀, αs₀, θ₀, τs₀, vs₀, ηs₀, ζ₀, φ₀, k₀, hk₀, R, T, n, (αs, θ), τs, vs,
@@ -5980,6 +5920,17 @@ theorem Value.SLPathFP.write_keep_m468A {F : Value} {pre : PathElems} {pre' : BC
           cases hi
           exact .adt (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1) (ih hw')
       | _ => simp_all
+  | variants hn hget _ ih =>
+      intro w F' hw
+      cases hw with
+      | fieldVariants hv hi hP hout hw' =>
+          cases hv
+          cases hP
+          subst hout
+          rw [hget] at hi
+          cases hi
+          exact .variants hn (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1) (ih hw')
+      | _ => simp_all
   | fakeMutLoan _ ih =>
       intro w F' hw
       cases hw with
@@ -6051,52 +6002,6 @@ current of a mutable borrow filtered by its VIEW lifetime, as BC's congruence do
 `K` whose declaration is not a one-constructor existential-free struct, or with a box on the node's
 segment, is WRAP-K / WRAP-BOX (`Env.wrapKCand_m476A`, `ChainWrapK476.lean`). -/
 
-/-- **On an MB-free loan-spine path the view-filtered BC index is the LLBCα index** (round m476A):
-    `Value.alphaAtV_m476A` and `Value.alphaAt` differ only at a mutable borrow. -/
-theorem Value.SLPathFP.alphaAtV_eq_m476A {Γ : BC.LftCtx} {c : Value} {R : PathElems}
-    {R' : BC.PathElems} (h : c.SLPathFP R R') :
-    ∀ {Α : BC.LftSet}, c.NoMBOn_m468A R →
-      Value.alphaAtV_m476A Γ Α c R = Value.alphaAt Γ Α c R := by
-  induction h with
-  | nil =>
-      intro Α _
-      simp only [Value.alphaAtV_m476A, Value.alphaAt]
-  | box _ ih =>
-      intro Α hnm
-      simp only [Value.alphaAtV_m476A, Value.alphaAt]
-      exact ih (hnm.tail rfl)
-  | mutBorrow _ _ =>
-      intro Α hnm
-      exact absurd (.base rfl rfl) (hnm [] _ _ _ _ _ _ _ rfl)
-  | tuple hget _ ih =>
-      intro Α hnm
-      simp only [Value.alphaAtV_m476A, Value.alphaAt, hget]
-      exact ih (hnm.tail (by simp [Value.childAt, hget]))
-  | adt hget _ ih =>
-      intro Α hnm
-      simp only [Value.alphaAtV_m476A, Value.alphaAt, hget]
-      exact ih (hnm.tail (by simp [Value.childAt, hget]))
-  | fakeMutLoan _ ih =>
-      intro Α hnm
-      simp only [Value.alphaAtV_m476A, Value.alphaAt]
-      exact ih (hnm.tail rfl)
-  | shrLoanVis _ ih =>
-      intro Α hnm
-      simp only [Value.alphaAtV_m476A, Value.alphaAt]
-      exact ih (hnm.tail rfl)
-  | shrLoanHid _ ih =>
-      intro Α hnm
-      simp only [Value.alphaAtV_m476A, Value.alphaAt]
-      exact ih (hnm.tail rfl)
-  | iteT _ ih =>
-      intro Α hnm
-      simp only [Value.alphaAtV_m476A, Value.alphaAt]
-      exact ih (hnm.tail rfl)
-  | iteF _ ih =>
-      intro Α hnm
-      simp only [Value.alphaAtV_m476A, Value.alphaAt]
-      exact ih (hnm.tail rfl)
-
 /-- **NUNFOLD's parent re-check at the view-filtered index** (round m476A; `Env.nunfoldRecheck_m468A`
     with the MB-free segment replaced by `K`'s well-formedness at the segment's BC index
     `Value.alphaAtV_m476A`): BC-transitivity of the congruence along `R`
@@ -6105,7 +6010,7 @@ theorem Value.SLPathFP.alphaAtV_eq_m476A {Γ : BC.LftCtx} {c : Value} {R : PathE
 theorem Env.nunfoldRecheckV_m476A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.LftCtx}
     {Α₀ : BC.LftSet} {ad : Bool} {T₀ : String} {n₀ : Nat} {αs₀ : List (Option Lifetime)}
     {θ₀ : BC.Ty} {τs₀ : List BC.Ty} {vs₀ : List Value} {ηs₀ : List Lifetime} {φ₀ : Bool}
-    {k₀ : Nat} (hk₀ : k₀ < vs₀.length)
+    {k₀ : Nat} (hD : D.WellFormed) (hk₀ : k₀ < vs₀.length)
     (hwfK₀ : (Value.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ vs₀ ηs₀ none φ₀).WellFormed D Δ Γh Α₀ ad)
     {R : PathElems} {R' : BC.PathElems} (hR : vs₀[k₀].SLPathFP R R') {T : String} {n : Nat}
     {αs : List (Option Lifetime)} {θ : BC.Ty} {τs : List BC.Ty} {vs : List Value} {φ : Bool}
@@ -6118,9 +6023,10 @@ theorem Env.nunfoldRecheckV_m476A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.Lft
       ∀ (hk' : k₀ < (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some)).length),
         BC.Subtype D Δ.toBC Γh Α₀ f₀'.toBC (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] := by
   intro T_d₀ hT₀ hk'
-  obtain ⟨-, hfield⟩ := hwfK₀.foldedField hk₀
+  obtain ⟨hwfk, hfield⟩ := hwfK₀.foldedField hk₀
   have hnode := Value.unfold_toBC_sub_m468A hT hex hwfV
-  have hcong := hR.toBC_subV_m476A (D := D) (Δ := Δ.toBC) (Γ := Γh) (Α := Α₀) hrN hwP hnode
+  have hcong := hR.toBC_subV_m476A (D := D) (Δ := Δ.toBC) (Γ := Γh) (Α := Α₀)
+    (hwfk.weak hD).toBCWF hrN hwP hnode
   obtain ⟨-, hty⟩ := hfield T_d₀ hT₀ hk'
   have hty' : BC.Subtype D Δ.toBC Γh Α₀ vs₀[k₀].toBC
       (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] := by
@@ -6155,7 +6061,7 @@ theorem Env.nestedUnfoldLSV_m476A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   obtain ⟨f₀', hwP⟩ := read_write_exists hrN (.adt T n true none τs vs [] none false)
   obtain ⟨out, hwK⟩ := read_write_exists hrK
     (.adt T₀ n₀ false (some (αs₀, θ₀)) τs₀ (vs₀.set k₀ f₀') ηs₀ none φ₀)
-  have hre := Env.nunfoldRecheckV_m476A hk₀ hwfK₀ hR hT hex hrN hwfV hwP
+  have hre := Env.nunfoldRecheckV_m476A hwf.declsWf hk₀ hwfK₀ hR hT hex hrN hwfV hwP
   refine ⟨f₀', out, hwP, hwK,
     Write.append hrK (.fieldAdt rfl (List.getElem?_eq_getElem hk₀) rfl rfl hwP) hwK,
     x, root, out, Q₀, T₀, n₀, αs₀, θ₀, τs₀, vs₀, ηs₀, none, φ₀, k₀, hk₀, R, T, n, (αs, θ), τs, vs,
@@ -6175,7 +6081,8 @@ theorem Env.nestedUnfoldLSV_m476A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     * (S1): `K`'s declaration is a one-constructor existential-free struct and the node's segment
       to `K` crosses no box (otherwise WRAP-K / WRAP-BOX, `Env.wrapKCand_m476A`);
     * (S3) records that `K`'s declaration is a one-constructor existential-free struct
-      (`BC.SubtypeTF.adt_cons_struct_m476A`), as (S2) does. So in every disjunct `K` is such a struct
+      (`BC.SubtypeTF.adt_cons_struct_m476A`), as (S2) does; round m639A: its image is a constructed
+      `T::0` or a set of variants of `T` (`BC.SubtypeTF.adt_variants_struct_m639`). So in every disjunct `K` is such a struct
       and, with NUNFOLD's conjunct, ill-formed at the view-filtered index. -/
 def Env.ChainLeftLS_m476A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (G : Option Lifetime → Prop) (Ω : Env) (root : Value) (π : Path) : Prop :=
@@ -6222,14 +6129,14 @@ def Env.ChainLeftLS_m476A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
             (.adt T (αs'.map BC.LftVar.ofOpt) τs') ∧
           (BC.Ty.adt T (αs₂.map BC.LftVar.ofOpt) τs₂).ValidLifetimes (Env.hctx Γ Ω) ∧
           ∀ l ∈ (BC.Ty.adt T (αs₂.map BC.LftVar.ofOpt) τs₂).lifetimes, G (some l)) ∨
-      (∃ (τs' υs : List BC.Ty) (Α' : BC.LftSet),
-        BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' (.adt T (αs.map BC.LftVar.ofOpt) τs)
-          (.cons T 0 τs' υs) ∧
-        BC.Ty.TgtAlong_m457I D (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] R'
-          (.cons T 0 τs' υs) ∧
+      (∃ (t' : BC.Ty) (Α' : BC.LftSet),
+        ((∃ τs' υs : List BC.Ty, t' = .cons T 0 τs' υs) ∨
+          ∃ (τs' : List BC.Ty) (V' : List (Option (List BC.Ty))), t' = .variants T τs' V') ∧
+        BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' (.adt T (αs.map BC.LftVar.ofOpt) τs) t' ∧
+        BC.Ty.TgtAlong_m457I D (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] R' t' ∧
         (∀ T_d, D.HasTypeDecl T T_d → T_d.constructors.length = 1 ∧ T_d.ctorExists 0 = []) ∧
         ∀ w' σ', BC.Ty.LoanReplaceFP vs₀[k₀].toBC R' (.adt T (αs.map BC.LftVar.ofOpt) τs) w' σ' →
-          BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w' (.cons T 0 τs' υs) →
+          BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α' w' t' →
           BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) σ'
             (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀]))
 
@@ -6512,7 +6419,7 @@ theorem Env.exitLiveWalk_chainAtLSX_m565B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
         ⟨P₁, P₂, u₁, t, Β, hP, hst, hj, hDt, -, -, -, hr⟩
       rotate_left
       · -- a node judgement strictly above (or at) `K` on `R`
-        obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hR.split_fwv hP
+        obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hR.split_fwv hP hst
         obtain ⟨N, hrN, hNK⟩ := hK.split
         have hu : N.toBC = u₁ := BC.Ty.LoanAtFP.det_fwv (hs₁.read_toBC hrN) hst
         subst hu
@@ -6588,13 +6495,18 @@ theorem Env.exitLiveWalk_chainAtLSX_m565B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
           τs₀, vs₀, ηs₀, φ₀, T_d₀, hk₀, hk₀', T, n, αs, θ, τs, vs, ηs, φ, hπ, by simp, hrK₀, hpQ₀,
           hT₀, hR, hK, hnot, .inl ⟨R, [], R', _, t', Α'', by simp, hR, hK, hjK, hsh, hrbK, hno',
             hstr, hnd⟩⟩
-      rcases himg with ⟨αs', τs', rfl⟩ | ⟨τs', υs, rfl⟩
-      swap
+      rcases himg with ⟨αs', τs', rfl⟩ | ⟨τs', υs, rfl⟩ | ⟨τs', V', rfl⟩
+      rotate_left
       · -- (S3) the structure unfolding
         exact hleft _ trivial fun _ => ⟨Q₀, R, .field k :: S, R', k₀, T₀, n₀, αs₀, θ₀,
           τs₀, vs₀, ηs₀, φ₀, T_d₀, hk₀, hk₀', T, n, αs, θ, τs, vs, ηs, φ, hπ, by simp, hrK₀, hpQ₀,
-          hT₀, hR, hK, hnot, .inr (.inr ⟨τs', υs, Α'', hsub, hTg',
+          hT₀, hR, hK, hnot, .inr (.inr ⟨_, Α'', .inl ⟨τs', υs, rfl⟩, hsub, hTg',
             fun T_d₃ hT₃ => BC.SubtypeTF.adt_cons_struct_m476A hT₃ hsub, hrb'⟩)⟩
+      · /- (S3) the structure unfolding, a set-of-variants image (round m639A) -/
+        exact hleft _ trivial fun _ => ⟨Q₀, R, .field k :: S, R', k₀, T₀, n₀, αs₀, θ₀,
+          τs₀, vs₀, ηs₀, φ₀, T_d₀, hk₀, hk₀', T, n, αs, θ, τs, vs, ηs, φ, hπ, by simp, hrK₀, hpQ₀,
+          hT₀, hR, hK, hnot, .inr (.inr ⟨_, Α'', .inr ⟨τs', V', rfl⟩, hsub, hTg',
+            fun T_d₃ hT₃ => BC.SubtypeTF.adt_variants_struct_m639 hT₃ hsub, hrb'⟩)⟩
       -- an ADT image `K'`
       obtain ⟨hwfKi, -, -, -⟩ := Env.foldFieldNode_factsS_m461A hwfL hhw hv.get hQ₀s hrK₀ hk₀ hR hK
       obtain ⟨T_d, hT, -, -, -, -, -, -, -, -, -, -, hτwf⟩ := id hwfKi
@@ -7146,7 +7058,7 @@ theorem Env.FoldDescDRN_m398A.of_desc {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
           (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) :
     Env.FoldDescDRN_m398A D Δ Γ Ω root Q T n (some (αs, θ₀)) τs ηs k c P'
       (fun C => ∀ (ℓ : LoanId) (α : Option Lifetime) (v : Value), C ≠ .shrLoan false ℓ α v) := by
-  obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := Value.SLPathFP.split_fwv hsQ hP
+  obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := Value.SLPathFP.split_fwv hsQ hP hst
   obtain ⟨N, hrN, hR₂⟩ := hrM.split
   obtain ⟨R₀, R₃, C, rfl, hs₀, hr₀, hto, -, -, hC⟩ :=
     Value.SLPathFP.peelHid_m398A (hrest hrN) hR₂ (fun _ _ _ h => by cases h)
@@ -8665,7 +8577,7 @@ def Value.ResDescOutS_m527B (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx)
     keeping DESC-TRACK's `BC.Ty.SrcSLB_m457I`, read on the value by `Value.SLPathFP.slb_m457I`). -/
 theorem Value.SLPathFP.descLayerS_m527B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
     {v u : Value} {P : PathElems} {P' : BC.PathElems}
-    {Α : BC.LftSet} {τ : BC.Ty} (hs : v.SLPathFP P P') (hru : Read v P u)
+    {Α : BC.LftSet} {τ : BC.Ty} (hD : D.WellFormed) (hs : v.SLPathFP P P') (hru : Read v P u)
     (hwf : v.toBC.WellFormed D Δ) (h : BC.SubtypeTF D Δ Γ Α v.toBC τ) :
     (∃ (t : BC.Ty) (Α' : BC.LftSet), BC.SubtypeTF D Δ Γ Α' u.toBC t ∧
       BC.SubtypeTF.DescTgt_m186B D Δ τ t ∧ t.lifetimes ⊆ τ.lifetimes ∧
@@ -8678,12 +8590,12 @@ theorem Value.SLPathFP.descLayerS_m527B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ 
       BC.LftSet.ArlBound Γ Α τ Α' ∧
       ∀ N' v', Write v P₁ N' v' → BC.SubtypeTF D Δ Γ Α' N'.toBC t →
         BC.SubtypeTF D Δ Γ Α v'.toBC τ) := by
-  rcases BC.SubtypeTF.fieldDescTr_m457I _ _ (Nat.lt_succ_self _) (Nat.lt_succ_self _)
+  rcases BC.SubtypeTF.fieldDescTr_m457I hD _ _ (Nat.lt_succ_self _) (Nat.lt_succ_self _)
       (hs.read_toBC hru) hwf h with ⟨t, Α', hst, htg, hT, hB, hSL, hr⟩ |
     ⟨P₁', P₂', u₁, t, Α', hP, hst, hj, htg, hT, hB, -, hr⟩
   · exact .inl ⟨t, Α', hst, htg, hT.lifetimes_subset, hB, hs.slb_m457I hSL,
       fun N' v' hw hN' => hr N'.toBC v'.toBC (hs.write_toBC hru hw) hN'⟩
-  · obtain ⟨R₁, R₂, rfl, hs₁, -⟩ := hs.split_fwv hP
+  · obtain ⟨R₁, R₂, rfl, hs₁, -⟩ := hs.split_fwv hP hst
     obtain ⟨N, hrN, -⟩ := hru.split
     have hNu : N.toBC = u₁ := BC.Ty.LoanAtFP.det_fwv (hs₁.read_toBC hrN) hst
     subst hNu
@@ -8693,22 +8605,23 @@ theorem Value.SLPathFP.descLayerS_m527B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ 
 /-- **RES-DESC with the shared-loan bounds** (round m527B; `Value.resDesc_m515I` whose reached
     outcome also carries `Value.SLBAlong_m527B`: on the `SLPathFP` layer from DESC-TRACK, in a
     crossed reservation's current from the recursion, lifted by `Value.SLBAlong_m527B.throughRes`). -/
-theorem Value.resDescS_m527B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} :
+theorem Value.resDescS_m527B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    (hD : D.WellFormed) :
     ∀ (n : Nat) (P : PathElems), P.length < n → ∀ (v M : Value) (Α : BC.LftSet) (τ : BC.Ty),
-      v.LoanSpineAlong false P → Read v P M → v.toBC.WellFormed D Δ →
+      v.LoanSpineAlong false P → v.VariantsGuarded_m637 → Read v P M → v.toBC.WellFormed D Δ →
       BC.SubtypeTF D Δ Γ Α v.toBC τ → Value.ResDescOutS_m527B D Δ Γ Α v τ P := by
   intro n
   induction n with
   | zero => intro P hP; exact absurd hP (Nat.not_lt_zero _)
   | succ n ih =>
-  intro P hPn v M Α τ hls hrM hwf h
-  rcases Value.LoanSpineAlong.splitRes_m515I P v hls with ⟨P', hs⟩ |
+  intro P hPn v M Α τ hls hg hrM hwf h
+  rcases Value.LoanSpineAlong.splitRes_m515I P v hls hg with ⟨P', hs⟩ |
     ⟨R₁, R₂, R₁', ℓ, a₀, a, σ_p, w, vis, b₀, b, σ_f, σs, rfl, hs₁, hru, hlw⟩
-  · rcases hs.descLayerS_m527B hrM hwf h with ⟨t, Α', hst, htg, hT, hB, hSL, hr⟩ |
+  · rcases hs.descLayerS_m527B hD hrM hwf h with ⟨t, Α', hst, htg, hT, hB, hSL, hr⟩ |
       ⟨P₁, P₂, N, t, Α', hP, hrN, hj, htg, hT, hB, hr⟩
     · exact .inl ⟨M, t, Α', hrM, hst, htg, hT, hB, hSL, hr⟩
     · exact .inr (.inl ⟨P₁, P₂, N, t, Α', hP, hrN, hj, htg, hT, hB, hr⟩)
-  · rcases hs₁.descLayerS_m527B hru hwf h with ⟨t, Α', hst, htg, hT, hB, hSL₁, hr⟩ |
+  · rcases hs₁.descLayerS_m527B hD hru hwf h with ⟨t, Α', hst, htg, hT, hB, hSL₁, hr⟩ |
       ⟨P₁, P₂, N, t, Α', hP, hrN, hj, htg, hT, hB, hr⟩
     · rw [Value.toBC_resLoanTrue_m515I] at hst
       have hwu : (BC.Ty.resLoan (BC.LftVar.ofOpt a) σ_p w.toBC (BC.LftVar.ofOpt b)
@@ -8743,7 +8656,9 @@ theorem Value.resDescS_m527B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx
         have hlt : R₂.length < n := by
           simp only [List.length_append, List.length_cons] at hPn
           omega
-        rcases ih R₂ hlt w M _ c' hlw hrw hwc hc with
+        have hgw : w.VariantsGuarded_m637 := fun Q T n τs vs V hr =>
+          hg (R₁ ++ .loan :: Q) T n τs vs V (Read.throughRes_m515I hru hr)
+        rcases ih R₂ hlt w M _ c' hlw hgw hrw hwc hc with
           ⟨N, t₂, Α₂, hrN, hs₂, htg₂, hT₂, hB₂, hSL₂, hr₂⟩ |
           ⟨P₁, P₂, N, t₂, Α₂, rfl, hrN, hj₂, htg₂, hT₂, hB₂, hr₂⟩ |
           ⟨P₁, P₂, ℓ', a₀', a', σ_p', w₂, vis', b₀', b', σ_f', σs', t₂, Α₂, rfl, hrN, hx₂, htg₂,
@@ -8781,7 +8696,8 @@ theorem Value.resDescS_of_wf_m527B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC.Lf
   have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
   have hwfk := Values.WellFormed.get hvs k hk
   have hfwf : vs[k].toBC.WellFormed D Δ.toBC := (hwfk.weak hD).toBCWF
-  exact ⟨T_d, hT, hk', Value.resDescS_m527B _ R (Nat.lt_succ_self _) vs[k] M Α _ hls hrM hfwf
+  exact ⟨T_d, hT, hk', Value.resDescS_m527B hD _ R (Nat.lt_succ_self _) vs[k] M Α _ hls
+    hwfk.variantsGuarded_m638 hrM hfwf
     ((hty trivial k hk hk').toTransFree hD hfwf)⟩
 
 /-- **INDEX-GOOD along a loan spine** (round m527B; `Value.alphaAt_good_slPath_m457I` through live
@@ -8855,6 +8771,12 @@ theorem Value.alphaAt_good_loanSpine_m527B {Θ : BC.LftCtx} {G : Option Lifetime
               obtain ⟨d, hd, hls'⟩ := id hls
               exact step (by simp [Value.childAt, hd]) hls' hA (by simp only [Value.alphaAt, hd])
           | _ => exact hls.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨d, hd, hls'⟩ := id hls
+              exact step (by simp [Value.childAt, hd]) hls' hA (by simp only [Value.alphaAt, hd])
+          | _ => exact hls.elim
       | adt T n cn hdr τs vs ηs ζ φ =>
           cases cn with
           | true =>
@@ -8914,6 +8836,12 @@ theorem Value.LoanSpineAlong.revealable_m527B : ∀ (P : PathElems) {v : Value},
           | ifThenElse => exact Value.LoanSpineAlong.revealable_m527B P (v := d) hP
           | _ => exact hP.elim
       | tuple vs =>
+          cases e with
+          | field i =>
+              obtain ⟨d, hd, hP'⟩ := hP
+              exact ⟨d, hd, Value.LoanSpineAlong.revealable_m527B P hP'⟩
+          | _ => exact hP.elim
+      | variants T n τs vs V =>
           cases e with
           | field i =>
               obtain ⟨d, hd, hP'⟩ := hP
@@ -9023,7 +8951,8 @@ def Env.ChainLeftLR_m527B (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
         Read vs₀[k₀] R (.adt T n false (some (αs, θ)) τs vs ηs none φ) ∧ D.HasTypeDecl T T_d ∧
         T_d.constructors.length = 1 ∧ T_d.ctorExists 0 = [] ∧
         BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α'' (.adt T (αs.map BC.LftVar.ofOpt) τs) t ∧
-        ((∃ (τs' υs : List BC.Ty), t = .cons T 0 τs' υs) ∨
+        (((∃ (τs' υs : List BC.Ty), t = .cons T 0 τs' υs) ∨
+          ∃ (τs' : List BC.Ty) (V' : List (Option (List BC.Ty))), t = .variants T τs' V') ∨
           ∃ (αs' : List (Option Lifetime)) (τs' : List BC.Ty),
             t = .adt T (αs'.map BC.LftVar.ofOpt) τs' ∧
             ¬ ∃ (αs₂ : List (Option Lifetime)) (τs₂ : List BC.Ty),
@@ -9073,7 +9002,8 @@ def Env.ChainLeftLRN_m561A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
         Read vs₀[k₀] R (.adt T n false (some (αs, θ)) τs vs ηs none φ) ∧ D.HasTypeDecl T T_d ∧
         T_d.constructors.length = 1 ∧ T_d.ctorExists 0 = [] ∧
         BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α'' (.adt T (αs.map BC.LftVar.ofOpt) τs) t ∧
-        ((∃ (τs' υs : List BC.Ty), t = .cons T 0 τs' υs) ∨
+        (((∃ (τs' υs : List BC.Ty), t = .cons T 0 τs' υs) ∨
+          ∃ (τs' : List BC.Ty) (V' : List (Option (List BC.Ty))), t = .variants T τs' V') ∨
           ∃ (αs' : List (Option Lifetime)) (τs' : List BC.Ty),
             t = .adt T (αs'.map BC.LftVar.ofOpt) τs' ∧
             ¬ ∃ (αs₂ : List (Option Lifetime)) (τs₂ : List BC.Ty),
@@ -9119,7 +9049,8 @@ def Env.ChainLeftLRK_m589A (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
         Read vs₀[k₀] R (.adt T n false (some (αs, θ)) τs vs ηs none φ) ∧ D.HasTypeDecl T T_d ∧
         T_d.constructors.length = 1 ∧ T_d.ctorExists 0 = [] ∧
         BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) Α'' (.adt T (αs.map BC.LftVar.ofOpt) τs) t ∧
-        ((∃ (τs' υs : List BC.Ty), t = .cons T 0 τs' υs) ∨
+        (((∃ (τs' υs : List BC.Ty), t = .cons T 0 τs' υs) ∨
+          ∃ (τs' : List BC.Ty) (V' : List (Option (List BC.Ty))), t = .variants T τs' V') ∨
           ∃ (αs' : List (Option Lifetime)) (τs' : List BC.Ty),
             t = .adt T (αs'.map BC.LftVar.ofOpt) τs' ∧
             ¬ ∃ (αs₂ : List (Option Lifetime)) (τs₂ : List BC.Ty),
@@ -9538,15 +9469,22 @@ theorem Env.exitLiveWalk_chainAtLR_m527B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
           BC.SubtypeTF D Δ.toBC Γh Α'' N'.toBC t' → BC.SubtypeTF D Δ.toBC Γh Α₀ f''.toBC τ :=
         fun N' f'' hw hN' => hr N' f'' hw (hrb' _ _ .nil hN')
       have hTl' : t'.lifetimes ⊆ τ.lifetimes := hTg'.lifetimes_subset.trans hTl
-      rcases himg with ⟨αs', τs', rfl⟩ | ⟨τs', υs, rfl⟩
-      swap
+      rcases himg with ⟨αs', τs', rfl⟩ | ⟨τs', υs, rfl⟩ | ⟨τs', V', rfl⟩
+      rotate_left
       · -- (LRT) the structure unfolding
         obtain ⟨T_d, hT, -⟩ := (Env.foldFieldNode_factsLS_m525B hwfL hhw hv.get hQ₀s hrK₀ hk₀ hR
           hK).1
         exact hleft ⟨Q₀, R, .field k :: S, k₀, T₀, n₀, αs₀, θ₀, τs₀, vs₀, ηs₀, φ₀, T_d₀, hk₀,
           hk₀', hπ, hrK₀, hpQ₀, hT₀, hR, .inr ⟨by simp, T, n, αs, θ, τs, vs, ηs, φ, T_d,
             _, Α'', hK, hT, (BC.SubtypeTF.adt_cons_struct_m476A hT hsub).1,
-            (BC.SubtypeTF.adt_cons_struct_m476A hT hsub).2, hsub, .inl ⟨τs', υs, rfl⟩⟩⟩
+            (BC.SubtypeTF.adt_cons_struct_m476A hT hsub).2, hsub, .inl (.inl ⟨τs', υs, rfl⟩)⟩⟩
+      · /- (LRT) the structure unfolding, a set-of-variants image (round m639A) -/
+        obtain ⟨T_d, hT, -⟩ := (Env.foldFieldNode_factsLS_m525B hwfL hhw hv.get hQ₀s hrK₀ hk₀ hR
+          hK).1
+        exact hleft ⟨Q₀, R, .field k :: S, k₀, T₀, n₀, αs₀, θ₀, τs₀, vs₀, ηs₀, φ₀, T_d₀, hk₀,
+          hk₀', hπ, hrK₀, hpQ₀, hT₀, hR, .inr ⟨by simp, T, n, αs, θ, τs, vs, ηs, φ, T_d,
+            _, Α'', hK, hT, (BC.SubtypeTF.adt_variants_struct_m639 hT hsub).1,
+            (BC.SubtypeTF.adt_variants_struct_m639 hT hsub).2, hsub, .inl (.inr ⟨τs', V', rfl⟩)⟩⟩
       -- an ADT image `K'`
       obtain ⟨hwfKi, -, -, -⟩ := Env.foldFieldNode_factsLS_m525B hwfL hhw hv.get hQ₀s hrK₀ hk₀ hR hK
       obtain ⟨T_d, hT, -, -, -, -, -, -, -, -, -, -, hτwf⟩ := id hwfKi
@@ -12885,7 +12823,8 @@ theorem BC.SubtypeTF.structAt_descend_node_lr {D : BC.DeclCtx} {Δ : BC.TyVarCtx
             subst_vars
             exact (hτ : False).elim
         | symbolicLeft | mutBorrow | resLoanLeft | resBorrowLeft | shrLoanSubsumed | tuple
-          | mutLoanDeadLeft | shrLoanDeadLeft | cons | adtStruct =>
+          | mutLoanDeadLeft | shrLoanDeadLeft | cons | adtStruct | variants | consVariants | variantsAdt | adtVariants
+          | variantsStruct | variantsCons =>
             simp only [reduceCtorEq] at *
       · exact .inr (.inl ⟨[], .deref :: P, τ, _, Α, rfl, List.cons_ne_nil _ _, .nil, hτ, .nil, h⟩)
   | @tuple σs i σ₀ s P hget _ ih =>
@@ -12923,7 +12862,8 @@ theorem BC.SubtypeTF.structAt_descend_node_lr {D : BC.DeclCtx} {Δ : BC.TyVarCtx
             subst_vars
             exact (hτ : False).elim
         | symbolicLeft | mutBorrow | resLoanLeft | resBorrowLeft | shrLoanSubsumed | box
-          | mutLoanDeadLeft | shrLoanDeadLeft | cons | adtStruct =>
+          | mutLoanDeadLeft | shrLoanDeadLeft | cons | adtStruct | variants | consVariants | variantsAdt | adtVariants
+          | variantsStruct | variantsCons =>
             simp only [reduceCtorEq] at *
       · exact .inr (.inl ⟨[], .field i :: P, τ, _, Α, rfl, List.cons_ne_nil _ _, .nil, hτ, .nil, h⟩)
   | @cons T n τs υs k υ s P hget _ ih =>
@@ -12957,11 +12897,12 @@ theorem BC.SubtypeTF.structAt_descend_node_lr {D : BC.DeclCtx} {Δ : BC.TyVarCtx
         | literalValue | symbolicElim | symbolicSubtype | ifThenElse | shrBorrow | mutLoan
           | shrLoan | resLoan | resBorrow | resLoanRight | resBorrowRight | bot
           | mutLoanRightForget | mutLoanRight | shrLoanRight | adt | consAdt | adtStructAdt
-          | fnPtr | shrBorrowDeadRight =>
+          | fnPtr | shrBorrowDeadRight | consVariants =>
             subst_vars
             exact (hτ : False).elim
         | symbolicLeft | mutBorrow | resLoanLeft | resBorrowLeft | shrLoanSubsumed | box | tuple
-          | mutLoanDeadLeft | shrLoanDeadLeft | adtStruct =>
+          | mutLoanDeadLeft | shrLoanDeadLeft | adtStruct | variants | variantsAdt | adtVariants
+          | variantsStruct | variantsCons =>
             simp only [reduceCtorEq] at *
       · exact .inr (.inl ⟨[], .field k :: P, τ, _, Α, rfl, List.cons_ne_nil _ _, .nil, hτ, .nil, h⟩)
   | @mutBorrow α τ_p τ_c s P _ ih =>
@@ -12997,7 +12938,8 @@ theorem BC.SubtypeTF.structAt_descend_node_lr {D : BC.DeclCtx} {Δ : BC.TyVarCtx
             subst_vars
             exact (hτ : False).elim
         | symbolicLeft | resLoanLeft | resBorrowLeft | shrLoanSubsumed | box | tuple
-          | mutLoanDeadLeft | shrLoanDeadLeft | cons | adtStruct =>
+          | mutLoanDeadLeft | shrLoanDeadLeft | cons | adtStruct | variants | consVariants | variantsAdt | adtVariants
+          | variantsStruct | variantsCons =>
             simp only [reduceCtorEq] at *
       · exact .inr (.inl ⟨[], .deref :: P, τ, _, Α, rfl, List.cons_ne_nil _ _, .nil, hτ, .nil, h⟩)
 
@@ -13027,7 +12969,8 @@ theorem BC.SubtypeTF.structHead_resLoan_inv_lr {D : BC.DeclCtx} {Δ : BC.TyVarCt
       subst_vars
       exact (hs : False).elim
   | mutBorrow | resBorrowRight | box | tuple | bot | mutLoanRightForget | mutLoanRight
-    | shrLoanRight | cons | consAdt | mutBorrowDeadRight | shrBorrowDeadRight =>
+    | shrLoanRight | cons | consAdt | mutBorrowDeadRight | shrBorrowDeadRight | variants
+    | consVariants | variantsAdt | adtVariants | variantsStruct | variantsCons =>
       simp only [reduceCtorEq] at *
 
 /-- **Residue ARL-NORM-CROSS** of the ActNORM of `M` through `u` (`Env.exitLiveWalk_arlNormFull`):
@@ -15184,6 +15127,9 @@ theorem _root_.BorrowCheck.BC.Ty.ArlPathAt.lifetimes_subset_el {D : BC.DeclCtx} 
       refine ih.trans fun x hx => ?_
       simp only [BC.Ty.lifetimes]
       exact (BC.Tactics.mem_foldl_union _ _ _ _).mpr (.inr ⟨υ, List.mem_of_getElem? hget, hx⟩)
+  | @variants T τs V m k υs υ u P hl hk _ ih =>
+      exact ih.trans fun x hx => BC.Ty.mem_lifetimes_variants.mpr
+        ⟨υs, BC.Variants.lookup_mem hl, υ, List.mem_of_getElem? hk, hx⟩
   | mutBorrow _ ih =>
       refine ih.trans fun x hx => ?_
       simp only [BC.Ty.lifetimes, Finset.mem_union]
@@ -16856,112 +16802,6 @@ theorem Env.ArlAdtFork_m52A.lift {D : BC.DeclCtx} {τ X : BC.Ty} {P : BC.PathEle
   exact ⟨pre ++ P₁, P₂, k, T, αs, αs', τs, T_d, T_d', n, n', F, F', by simp, hp hpa, hαs, hd, hd',
     hex, hex', hF, hF', hne⟩
 
-/-- **Two transparent descents to the same path reach the same mutable-borrow image, up to an
-    ADT fork** (round m52A): a mutable-borrow target and a mutable-borrow or reserved-borrow
-    target (`Env.ArlMBImg`'s two forms) of `BC.Ty.ArlPathAt D X P` have the same region and
-    contents, unless the descent passes an ADT type into the field types of two different
-    constructors (`Env.ArlAdtFork_m52A`). The transparent layers (mutable / shared / reserved
-    loan types) cannot stop at a borrow image, and a reserved-borrow image is passed into the
-    mutable borrow type it reverses. -/
-theorem Env.arlPath_mbDet_m52A {D : BC.DeclCtx} {X : BC.Ty} {P : BC.PathElems} {t₁ : BC.Ty}
-    (h₁ : BC.Ty.ArlPathAt D X P t₁) :
-    ∀ {β₁ : Option BC.LftVar} {p₁ c₁ : BC.Ty} {t₂ : BC.Ty} {β₂ : Option BC.LftVar} {p₂ c₂ : BC.Ty},
-      t₁ = .mutBorrow β₁ p₁ c₁ → BC.Ty.ArlPathAt D X P t₂ →
-      (t₂ = .mutBorrow β₂ p₂ c₂ ∨ ∃ α₂, t₂ = .resBorrow α₂ c₂ β₂ p₂) →
-      (β₁ = β₂ ∧ p₁ = p₂ ∧ c₁ = c₂) ∨ Env.ArlAdtFork_m52A D X P := by
-  induction h₁ with
-  | nil =>
-      intro β₁ p₁ c₁ t₂ β₂ p₂ c₂ ht₁ h₂ ht₂
-      subst ht₁
-      cases h₂ with
-      | nil =>
-          rcases ht₂ with h | ⟨α₂, h⟩
-          · simp only [BC.Ty.mutBorrow.injEq] at h
-            exact .inl h
-          · cases h
-  | box _ ih =>
-      intro β₁ p₁ c₁ t₂ β₂ p₂ c₂ ht₁ h₂ ht₂
-      cases h₂ with
-      | box h₂' =>
-          exact (ih ht₁ h₂' ht₂).imp id fun hf => hf.lift [.deref] fun hq => .box hq
-  | @tuple τs i τ u P hget _ ih =>
-      intro β₁ p₁ c₁ t₂ β₂ p₂ c₂ ht₁ h₂ ht₂
-      cases h₂ with
-      | tuple hget' h₂' =>
-          rw [hget] at hget'
-          cases hget'
-          exact (ih ht₁ h₂' ht₂).imp id fun hf => hf.lift [.field i] fun hq => .tuple hget hq
-  | @cons T n τs υs k υ u P hget _ ih =>
-      intro β₁ p₁ c₁ t₂ β₂ p₂ c₂ ht₁ h₂ ht₂
-      cases h₂ with
-      | cons hget' h₂' =>
-          rw [hget] at hget'
-          cases hget'
-          exact (ih ht₁ h₂' ht₂).imp id fun hf => hf.lift [.field k] fun hq => .cons hget hq
-  | mutBorrow _ ih =>
-      intro β₁ p₁ c₁ t₂ β₂ p₂ c₂ ht₁ h₂ ht₂
-      cases h₂ with
-      | mutBorrow h₂' =>
-          exact (ih ht₁ h₂' ht₂).imp id fun hf => hf.lift [.deref] fun hq => .mutBorrow hq
-  | mutLoan _ ih =>
-      intro β₁ p₁ c₁ t₂ β₂ p₂ c₂ ht₁ h₂ ht₂
-      cases h₂ with
-      | nil =>
-          rcases ht₂ with h | ⟨α₂, h⟩
-          · cases h
-          · cases h
-      | mutLoan h₂' =>
-          exact (ih ht₁ h₂' ht₂).imp id fun hf => hf.lift [] fun hq => .mutLoan hq
-  | shrLoan _ ih =>
-      intro β₁ p₁ c₁ t₂ β₂ p₂ c₂ ht₁ h₂ ht₂
-      cases h₂ with
-      | nil =>
-          rcases ht₂ with h | ⟨α₂, h⟩
-          · cases h
-          · cases h
-      | shrLoan h₂' =>
-          exact (ih ht₁ h₂' ht₂).imp id fun hf => hf.lift [] fun hq => .shrLoan hq
-  | resLoan _ ih =>
-      intro β₁ p₁ c₁ t₂ β₂ p₂ c₂ ht₁ h₂ ht₂
-      cases h₂ with
-      | nil =>
-          rcases ht₂ with h | ⟨α₂, h⟩
-          · cases h
-          · cases h
-      | resLoan h₂' =>
-          exact (ih ht₁ h₂' ht₂).imp id fun hf => hf.lift [] fun hq => .resLoan hq
-  | resBorrow h₁' ih =>
-      intro β₁ p₁ c₁ t₂ β₂ p₂ c₂ ht₁ h₂ ht₂
-      cases h₂ with
-      | nil =>
-          rcases ht₂ with h | ⟨α₂, h⟩
-          · cases h
-          · simp only [BC.Ty.resBorrow.injEq] at h
-            obtain ⟨-, rfl, rfl, rfl⟩ := h
-            subst ht₁
-            cases h₁' with
-            | nil => exact .inl ⟨rfl, rfl, rfl⟩
-      | resBorrow h₂' =>
-          exact (ih ht₁ h₂' ht₂).imp id fun hf => hf.lift [] fun hq => .resBorrow hq
-  | @consAdt T T_d n k αs τs F u P hd hex hF h₁' ih =>
-      intro β₁ p₁ c₁ t₂ β₂ p₂ c₂ ht₁ h₂ ht₂
-      generalize hX : BC.Ty.adt T (αs.map BC.LftVar.ofOpt) τs = X at h₂
-      generalize hP : (BC.PathElem.field k :: P) = P' at h₂
-      cases h₂ with
-      | @consAdt T' T_d' n' k' αs' τs' F' u' P'' hd' hex' hF' h₂' =>
-          simp only [BC.Ty.adt.injEq] at hX
-          obtain ⟨rfl, hαs, rfl⟩ := hX
-          rw [← hαs]
-          simp only [List.cons.injEq, BC.PathElem.field.injEq] at hP
-          obtain ⟨rfl, rfl⟩ := hP
-          by_cases hFF : F = F'
-          · subst hFF
-            exact (ih ht₁ h₂' ht₂).imp id fun hf => hf.lift [.field k] fun hq =>
-              .consAdt hd hex hF hq
-          · exact .inr ⟨[], P, k, T, αs, αs', τs, T_d, T_d', n, n', F, F', rfl, .nil, hαs.symm,
-              hd, hd', hex, hex', hF, hF', hFF⟩
-      | _ => simp_all
-
 /-- Proof-only (round m53A): **the R-NF tie is taken at the image the re-check's descent
     reaches**: every found outcome of the descent of `u`'s re-check along `M`'s path `R` (the data
     of `BC.SubtypeTF.ArlFoundTop` at `M`'s type: a transparent path of `⌊β mut τ_f⌋` to an
@@ -18132,7 +17972,7 @@ theorem Value.actSet_visibleChildAt_m433A {u : Value} {τ : BC.Ty} (h : u.actSto
   | activatedResLoan => simp [Value.actSet, Value.visibleChildAt]
   | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
     | ifThenElse => simp [Value.actStored] at h
 
 /-- Proof-only (round m433A, gap V): **the WRAP-V candidate at any node of the violator's path
@@ -20787,7 +20627,7 @@ theorem Env.exitLiveWalk_actLeafAtX_m565B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
     ⟨c', hwM, hre⟩ | ⟨P₁, P₂, u₁, t, Α', hP, hst, hj, hDt, hTt, hrb⟩ | ⟨t, Α', hsh, hj, hrb⟩ | hnf
   · exact .inr (.inl ⟨τ_s, c', hs, hlsp, hwM, hre⟩)
   · -- a node judgement at a node of `M`'s path
-    obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hsP.split_fwv hP
+    obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hsP.split_fwv hP hst
     obtain ⟨N, hrN, hNM⟩ := hrM.split
     have hu : N.toBC = u₁ := BC.Ty.LoanAtFP.det_fwv (hs₁.read_toBC hrN) hst
     subst hu
@@ -21176,7 +21016,7 @@ theorem Env.actS1Cand_m556A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     obtain ⟨N₁, hN₁, hN₁M⟩ := hrM.split
     cases Read.det hN₁ hrN
     exact hN₁M
-  rcases Value.LoanSpineAlong.splitRes_m515I R₂ N hlsN with ⟨P₂, hsp⟩ |
+  rcases Value.LoanSpineAlong.splitRes_m515I R₂ N hlsN hnwfN.variantsGuarded_m638 with ⟨P₂, hsp⟩ |
     ⟨Rr, Rrest, Pr, ℓ', a₀, a, σ_p, v_c, vis, b₀, b, σ_f, σs, rfl, hsr, hru, -⟩
   · exact absurd ⟨R₂, [], P₂, ℓ, α₀, α, τ_p_0, τ_p, w, by simp, hsp, hrNM⟩ hno
   · rcases hsr.firstDeref_m476A with hnd | ⟨Rb, Rr', Pb, Pr', d, rfl, -, hnd, hsb, hrb, hdk⟩
@@ -21440,7 +21280,8 @@ theorem Env.actResDesc_m556A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
   set Γh := Env.hctx Γ Ω with hΓh
   set Α₀ := Value.alphaAt Γh ∅ root Q with hΑ₀
   have hty : BC.Subtype D Δ.toBC Γh Α₀ c.toBC τ_s := Value.actStored_hasType_m556A hs hc hwfu
-  have hout := Value.resDesc_m515I _ P' (Nat.lt_succ_self _) c _ Α₀ τ_s hls hrM hcwf
+  have hout := Value.resDesc_m515I hD _ P' (Nat.lt_succ_self _) c _ Α₀ τ_s hls
+    hwfc.variantsGuarded_m638 hrM hcwf
     (hty.toTransFree hD hcwf)
   /- a node judgement at a loan-spine prefix: an (R) candidate or WRAP-V -/
   have hnode : ∀ (R₁ R₂ : PathElems) (N : Value) (t : BC.Ty) (Α' : BC.LftSet), P' = R₁ ++ R₂ →
@@ -21775,7 +21616,8 @@ theorem Env.actNestedUnfoldLSV_m477A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   have hty := Value.actStored_hasType_m477A hs hc hwfu
   have hnode := Value.unfold_toBC_sub_m468A hT hex hwfV
   have hcong := hR.toBC_subV_m476A (D := D) (Δ := Δ.toBC) (Γ := Env.hctx Γ Ω)
-    (Α := Value.alphaAt (Env.hctx Γ Ω) ∅ root Q) hrN hwP hnode
+    (Α := Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
+    ((Value.actStored_wellFormed hs hc hwfu).weak hwf.declsWf).toBCWF hrN hwP hnode
   have hre : BC.Subtype D Δ.toBC (Env.hctx Γ Ω) (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q)
       c'.toBC τ_s := .trans hcong (by simpa only [HasType] using hty)
   obtain ⟨-, hw₁, -, -, -⟩ := Env.ActNormStep.readWrite hrK hwK hs hc hrN hwP
@@ -22273,7 +22115,7 @@ theorem Value.alphaAt_actWrite_m571A {Γ : BC.LftCtx} {root out u c c' X' : Valu
       exact Value.alphaAt_write_self hwP
   | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
     | ifThenElse => simp [Value.actStored] at hs
 
 /-- **One DR-NEST step** (round m571A): in the named binding of the walk's violator, the activated
@@ -22380,7 +22222,7 @@ theorem Env.drStep_m571A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         exact ⟨π.pos, .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl hstep))))))))⟩
     | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-      | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+      | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
       | ifThenElse => simp [Value.actStored] at hsX
   obtain ⟨-, -, -, -, -, hhid₁, hanc₁, -, -⟩ := hcs.facts hv.core hv.pre
   have hpos₁ : Env.CascadePos Ω (Ω.update π.pos out) := hcs.pos hhid₁ hanc₁
@@ -22512,7 +22354,7 @@ theorem Value.comp_valid_m571A {Γ : BC.LftCtx} {X : Value} {σ : BC.Ty} (hs : X
   | activatedResLoan => exact h.2.2.2.2.2
   | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
     | ifThenElse => simp [Value.actStored] at hs
 
 /-- **DR-RUN along a chain** (round m571A; DR-RUN of `reports/bc3-wI-m567.md` at any depth, by induction
@@ -22614,7 +22456,7 @@ theorem Env.drChain_outcome_m571A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
         | activatedResLoan => exact ⟨_, rfl⟩
         | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
           | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-          | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+          | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
           | ifThenElse => exact absurd hY (by simp [Value.IsActivatedReserved])
       obtain ⟨cY, hcY⟩ := hcY
       have huYwf := huY.wellFormed (Value.comp_facts_m571A hsY hcY hwfY).1
@@ -22701,7 +22543,7 @@ theorem Env.exitLiveWalk_drRun_m571A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
         | deref | bot | var | cycle | field | ifThenElse => simp [Value.childAt] at hcX
     | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-      | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+      | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
       | ifThenElse => exact absurd hact (by simp [Value.IsActivatedReserved])
   subst he
   obtain ⟨P₀, uM, Α'', r, PM, CM, hch, hut, htwf, htv, htl, hcont⟩ := hdat hact T' a rfl hv.read
@@ -22980,7 +22822,7 @@ theorem Env.drStepFX_m607A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         hwAll.readback (hidx out hwAll) hk
   | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
-    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | box | adt | bot | fnPtr
+    | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan | tuple | variants | box | adt | bot | fnPtr
     | ifThenElse => simp [Value.actStored] at hsX
 
 /-- **A FOLD level in a FOLD-FIELD container** (round m607A): NRAISE (exit cascade kind 6,
@@ -23679,7 +23521,7 @@ theorem Env.exitLiveWalk_actChainAt_m477A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
                 ⟨Q, S, e :: T', u, c, τ_s, hπ, hrK, hpQ, hs, hc,
                   .inr (.inr ⟨List.cons_ne_nil e T', _, X, hQ', hrX,
                     .inl ⟨t, Β, h.1, hTt, h.2.1, h.2.2.1, h.2.2.2⟩⟩)⟩
-          · obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hQ'.split_fwv hP
+          · obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hQ'.split_fwv hP hst
             obtain ⟨N, hrN, hNX⟩ := hrX.split
             have hu : N.toBC = u₁ := BC.Ty.LoanAtFP.det_fwv (hs₁.read_toBC hrN) hst
             subst hu
@@ -23984,7 +23826,7 @@ theorem Env.exitLiveWalk_actChainAt_m477A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
         exact .inl (Env.exitLiveWalk_candRAt_m433A hcas₀ hfr₀ hkeep₀ hv
           (P' := (R ++ []) ++ .field k :: (S₀ ++ T)) (by rw [hπ]; simp) hrK hpQ hc hfsK
           (.inl ⟨R ++ [], .field k :: (S₀ ++ T), τ_s, C, C.toBC, c', by simp, hs, hcand⟩))
-      · obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hR.split_fwv hP
+      · obtain ⟨R₁, R₂, rfl, hs₁, hrest⟩ := hR.split_fwv hP hst
         obtain ⟨N, hrN, hNK⟩ := hK.split
         have hu : N.toBC = u₁ := BC.Ty.LoanAtFP.det_fwv (hs₁.read_toBC hrN) hst
         subst hu
@@ -25800,7 +25642,9 @@ theorem Env.exitLiveWalkNorm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} (
        (branch (c)). -/
     obtain ⟨Q, e, P', u, c, hπ, hrQ, hpQ, hpc, hvn, hvc⟩ :=
       Value.PinAlong.lastHidden π.projs hpa hnv
-    rcases Value.pinChildAt_hidden hpc hvn with
+    rcases Value.pinChildAt_hidden hpc hvn (fun T n τs vs V he =>
+        (hinv.core.wellFormedAndLive.bindingsWf _ (List.mem_of_getElem? hget)).variantsGuarded_m638
+          Q T n τs vs V (he ▸ hrQ)) with
       ⟨T, n, hdr, τs, vs, ηs, ζ, φ, k, rfl, rfl, hk⟩ | ⟨hu, rfl, hc⟩
     · exact Env.exitLiveWalk_folded hv hπ hrQ hpQ hk hvc
         fun hcur hsh => Env.exitLiveWalk_actChainGS_m489A hv hcur hsh
@@ -25974,7 +25818,7 @@ theorem Env.ExitFFNUnfold_m590A.liveFacts_m590A {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
       simpa only [Env.consAnonList_nil] using hinv₁.core.wellFormedAndLive
     obtain ⟨-, -, -, -, -, -, hhN, haN⟩ :=
-      hNU.reorg hwf₁ hinv₁.borrowDepAcyclic hinv₁.closedCycles
+      hNU.reorg hwf₁ hinv₁.hiddenWf hinv₁.borrowDepAcyclic hinv₁.closedCycles
     obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, h₁, τs₁, vs₁, φ₁,
       T_d₁, f', hget, hQ, hrK, hwK, -, hP, hrc, hwP, -, -, -, -, -, -, rfl⟩ := hNU
     have hl : Ω₁.lookup i = some root := by simp [Env.lookup, hget]

@@ -803,7 +803,8 @@ theorem EnvWrite.insertActLeaf_back_m458B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh 
             | base hp _ => cases hp
             | var | derefBox | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan
             | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan
-            | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
+            | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants
+            | ifThenElse => simp_all
 
   · rcases EnvWrite.read_cases hw hx with ⟨hd, hrE⟩ | ⟨S, rfl, hS⟩ |
       ⟨S, hπ, hne, old, hold, hwo⟩
@@ -837,7 +838,8 @@ theorem EnvWrite.insertActLeaf_back_m458B {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh 
             | base hp _ => cases hp
             | var | derefBox | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan
             | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan
-            | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
+            | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants
+            | ifThenElse => simp_all
 
 end BorrowCheck.LLBCA
 

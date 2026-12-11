@@ -245,6 +245,25 @@ theorem adt_elim {k : Nat} {T : String} {αs : List (Option Lifetime)} {τs : Li
     h (.field _ :: P) a p c β f (by simp only [List.length_cons]; omega)
       (.adt hd hlen hok hF hp) ha
 
+/-- Round m638B: the fields of the present variants of a set of variants. -/
+theorem variants_intro {k : Nat} {T : String} {τs : List Ty} {V : List (Option (List Ty))}
+    (hc : ∀ (m : Nat) (υs : List Ty), Variants.lookup V m = some υs → ∀ (i : Nat) (υ : Ty),
+      υs[i]? = some υ → ∀ k', k' < k → Ty.ResGoodN_m504B D Δ Γ k' υ) :
+    Ty.ResGoodN_m504B D Δ Γ k (.variants T τs V) := by
+  intro P a p c β f hl hp ha
+  cases hp with
+  | variants hlk hget hp' =>
+      simp only [List.length_cons] at hl
+      exact hc _ _ hlk _ _ hget _ (by omega) _ a p c β f le_rfl hp' ha
+
+theorem variants_elim {k : Nat} {T : String} {τs : List Ty} {V : List (Option (List Ty))}
+    (h : Ty.ResGoodN_m504B D Δ Γ k (.variants T τs V)) :
+    ∀ (m : Nat) (υs : List Ty), Variants.lookup V m = some υs → ∀ (i : Nat) (υ : Ty),
+      υs[i]? = some υ → ∀ k', k' < k → Ty.ResGoodN_m504B D Δ Γ k' υ :=
+  fun _ _ hlk _ _ hget _ hk' P a p c β f hl hp ha =>
+    h (.field _ :: P) a p c β f (by simp only [List.length_cons]; omega)
+      (.variants hlk hget hp) ha
+
 end Ty.ResGoodN_m504B
 
 /-! ### Forgettability gives the reserved-loan dead clauses -/
@@ -316,11 +335,12 @@ theorem Ty.ResGoodN_m504B.down {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
       ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget
       ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim
-      ?symbolicSubtype ?ifThenElse ?sharedShrLoanLeft ?sharedBot
+      ?symbolicSubtype ?ifThenElse ?variants ?consVariants ?variantsCons ?variantsAdt
+      ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight ?sharedMutLoanRight
       ?sharedResLoan ?sharedResLoanActivate ?covariant ?contravariant ?invariant ?fSubtype
       ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow
-      ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse
+      ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic ?fIfThenElse ?fVariants
     case refl =>
       intro Γ Α m v₀ τ he _ _ hG
       subst he
@@ -572,6 +592,46 @@ theorem Ty.ResGoodN_m504B.down {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     case fResLoan => intros; trivial
     case fAdt => intros; trivial
     case fCons => intros; trivial
+    case fVariants => intros; trivial
+    case variants =>
+      intro Γ Α m v₀ v₁ T T_d τs τs' V V' σ he₀ he₁ _ _ _ _ _ _ hnone hlenυ hυ _ _ _ _ hm hw hG
+      subst he₀ he₁ hm
+      refine Ty.ResGoodN_m504B.variants_intro fun n υs hn i υ hget k' hk' => ?_
+      obtain ⟨υs', hn'⟩ := Option.ne_none_iff_exists'.mp (hnone n (by simp [hn]))
+      obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hget
+      have hl := hlenυ n υs υs' ⟨hn, hn'⟩
+      exact ihk k' hk' (hυ n υs υs' ⟨hn, hn'⟩ i hi (hl ▸ hi))
+        ((Ty.WellFormed.variants_inv hw).2 n υs hn i hi)
+        (Ty.ResGoodN_m504B.variants_elim hG n υs' hn' i _
+          (List.getElem?_eq_getElem (hl ▸ hi)) k' hk')
+    case variantsCons =>
+      intro Γ Α m v₀ v₁ T T_d n τs τs' υs υs' V he₀ he₁ _ _ _ _ hn hnone hlenυ hυ _ hm hw hG
+      subst he₀ he₁ hm
+      refine Ty.ResGoodN_m504B.variants_intro fun n' υs₀ hn' i υ hget k' hk' => ?_
+      obtain ⟨-, rfl⟩ := Variants.eq_of_lookup_singleton hn hnone hn'
+      obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hget
+      exact ihk k' hk' (hυ i hi) ((Ty.WellFormed.variants_inv hw).2 n _ hn i hi)
+        (Ty.ResGoodN_m504B.cons_elim hG i _ (List.getElem?_eq_getElem (by omega)) k' hk')
+    case variantsAdt =>
+      intro Γ Α m v₀ v₁ T T_d αs' τs τs' V σ he₀ he₁ hd _ _ _ _ _ hex hσ hlen hυ _ hm hw hG
+      subst he₀ he₁ hm hσ
+      have hG' := Ty.ResGoodN_m504B.adt_elim hG
+      refine Ty.ResGoodN_m504B.variants_intro fun n υs hn i υ hget k' hk' => ?_
+      obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hget
+      have hi' : i < (T_d.ctor n).fields.length := hlen n υs hn ▸ hi
+      have hif : i < (T_d.fieldTypes n αs' τs').length := by
+        simpa [TypeDecl.fieldTypes, Constructor.types] using hi'
+      have hF : (T_d.fieldTypesExists n αs' τs' [])[i]? =
+          some (Ty.subst (T_d.substParams αs' τs') (T_d.ctor n).fields[i]) := by
+        rw [TypeDecl.fieldTypes_of_ctorExists_nil (hex n υs hn), List.getElem?_eq_getElem hif,
+          TypeDecl.getElem_fieldTypes hif hi']
+      exact ihk k' hk' (hυ n υs hn i hi hi') ((Ty.WellFormed.variants_inv hw).2 n υs hn i hi)
+        (hG' T_d n [] i _ hd (by simp [hex n υs hn]) (by simp) hF k' hk')
+    case consVariants =>
+      intro Γ Α m v₀ v₁ T T_d n τs υs V he₀ he₁ _ _ hn _ hm _ hG
+      subst he₀ he₁ hm
+      exact Ty.ResGoodN_m504B.cons_intro fun i υ hget k' hk' =>
+        Ty.ResGoodN_m504B.variants_elim hG n υs hn i υ hget k' hk'
     case fStruct => intros; trivial
     case fBot => intros; trivial
     case fFnPtr => intros; trivial
@@ -703,6 +763,28 @@ theorem Ty.declDescentX_m504B {D : DeclCtx} (hD : D.WellFormed) {Θ : LftCtx} :
           simp only [Ty.lifetimes]
           exact Tys.mem_foldl_lifetimes hgm hx)) hLv hLl
       exact ⟨a, hfa, ⟨_, .cons hgget hP₁⟩, P₂, by simp only [List.length_cons]; omega, hp₂⟩
+  | @variants T τs₀ V m i υs υ u' P' hlk hget hp' ih =>
+      intro hl hu Δ_d Γ_d ins Α U Lv τs s ht hsw hsf hne hbnd hLv hLl
+      by_cases hv : ∃ a, s = .var a
+      · obtain ⟨a, rfl⟩ := hv
+        exact declDescent_var_m256A hsf ht (.variants hlk hget hp')
+      obtain ⟨gs, gV, rfl, hgV⟩ := substDecl_eq_variants_m256A (fun a h => hv ⟨a, h⟩) ht
+      subst hgV
+      obtain ⟨gυs, hgl, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hlk
+      obtain ⟨g, hgget, hg⟩ := getElem?_map_substDecl_m256A hget
+      have hgm := List.mem_of_getElem? hgget
+      have hmV := Variants.lookup_mem hgl
+      simp only [ForgetHead] at hsf
+      have hgw : g.WellFormed D Δ_d := by
+        obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hgget
+        exact (Ty.WellFormed.variants_inv hsw).2 _ _ hgl _ hk
+      simp only [Ty.noEmptyLifetime] at hne
+      simp only [List.length_cons] at hl
+      obtain ⟨a, hfa, ⟨P₁, hP₁⟩, P₂, hl₂, hp₂⟩ := ih (by omega) hu hg hgw
+        ((hsf gυs hmV g hgm).forgetHead hD hgw) (hne.2 gυs hmV g hgm)
+        (fun x hx => hbnd x (Ty.mem_lifetimes_variants.mpr ⟨gυs, hmV, g, hgm, hx⟩)) hLv hLl
+      exact ⟨a, hfa, ⟨_, .variants hgl hgget hP₁⟩, P₂, by simp only [List.length_cons]; omega,
+        hp₂⟩
   | @mutBorrow ρ τ_p τ_c u' P' hp' ih =>
       intro hl hu Δ_d Γ_d ins Α U Lv τs s ht hsw hsf hne hbnd hLv hLl
       by_cases hv : ∃ a, s = .var a
@@ -965,6 +1047,12 @@ theorem Ty.Endable.resGoodN_m504B {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForm
       have hmem := List.mem_of_getElem? hget
       exact ih (by omega) (Ty.Endable_cons.mp hend _ hmem)
         ((Ty.WellFormed.cons_iff.mp hw).2.2 _ hmem) hu hb
+  | variants hlk hget _ ih =>
+      intro hl hend hw b p c β ft hu hb
+      simp only [List.length_cons] at hl
+      obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hget
+      exact ih (by omega) (hend.variants_field_m638B hlk _ hi)
+        ((Ty.WellFormed.variants_inv hw).2 _ _ hlk _ hi) hu hb
   | @mutBorrow ρ τ_p τ_c u' P' _ ih =>
       intro hl hend hw b p c β ft hu hb
       simp only [List.length_cons] at hl
@@ -1133,6 +1221,11 @@ theorem Value.resGood_pinChild_m504B {D : BC.DeclCtx} {Δ : TyVarCtx} (hD : D.We
             have hF := hg.along (.adt hd (by simpa using hηl) hok
               (List.getElem?_eq_getElem hik') .nil)
             exact BC.Ty.ResGood_m504B.down hD hty hcw hF
+  next T n τs vs V i =>
+    have hn : n < V.length := hwf.variants_lt_length_ksb
+    simp only [Value.toBC] at hg
+    exact hg.along (.variants (BC.Variants.lookup_set_self hn)
+      (by rw [List.getElem?_map, hpc]; rfl) .nil)
   next s b w τi0 τ =>
     cases hpc
     cases b with

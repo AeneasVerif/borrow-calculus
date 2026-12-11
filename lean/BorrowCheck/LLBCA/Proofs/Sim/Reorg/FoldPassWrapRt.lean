@@ -53,7 +53,7 @@ theorem Env.KillStepsCarry.outerWrapAt_kept_m165C {L Φ : Nat → Finset Lifetim
       Write w P₂ (.bot (some c) τ_b) w' → α₀ ∈ L d → α₀ ∉ Φ d →
       ∀ G : BC.LftCtx, HasType D Δ G ∅ w τ_p → HasType D Δ G ∅ w' τ_p) :
     Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ Ω' :=
-  Env.KillStepsCarry.one_write hr hw
+  Env.KillStepsCarry.one_write (hvw := .inr (by rw [Value.toBC_fold_content h vs])) hr hw
     (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _) hK
     fun k' F hF hk' π' hp hq => by
       obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k' hp hq
@@ -92,7 +92,7 @@ theorem Env.KillStepsCarryV.outerWrapAt_kept_m165C {L Φ : Nat → Finset Lifeti
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write k' hr hw
     (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _)
-    (fun π' hp hq _ => ?_) hk'
+    (.inr (by rw [Value.toBC_fold_content h vs])) (fun π' hp hq _ => ?_) hk'
   obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k' hp hq
   obtain ⟨p', Q'⟩ := π'
   change Q' = Q at hq
@@ -223,7 +223,7 @@ theorem Env.KillStepsCarry.outerWrapAt_owed_m187I {L Φ : Nat → Finset Lifetim
     (hK : Env.hctx Ξ Ω = Env.hctx Ξ Ω')
     (hkept : Env.CrossOwedKeptCarry_m187I D Δ L Φ Ξ Ω p Q vs[k] P c τ_b) :
     Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ Ω' :=
-  Env.KillStepsCarry.one_write hr hw
+  Env.KillStepsCarry.one_write (hvw := .inr (by rw [Value.toBC_fold_content h vs])) hr hw
     (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _) hK
     fun k' F hF hk' π' hp hq => by
       obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k' hp hq
@@ -274,7 +274,7 @@ theorem Env.KillStepsCarryV.outerWrapAt_owed_m187I {L Φ : Nat → Finset Lifeti
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write k' hr hw
     (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _)
-    (fun π' hp hq _ => ?_) hk'
+    (.inr (by rw [Value.toBC_fold_content h vs])) (fun π' hp hq _ => ?_) hk'
   obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k' hp hq
   obtain ⟨p', Q'⟩ := π'
   change Q' = Q at hq

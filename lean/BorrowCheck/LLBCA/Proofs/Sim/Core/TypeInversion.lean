@@ -56,7 +56,7 @@ theorem Value.ReservedImage.outer_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
       exact Or.inr (Or.inr (Or.inr ⟨β, f, _, by simpa only [Value.toBC] using h.1.symm⟩))
   | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-  | deadShrBorrow | adt | bot | ifThenElse | fnPtr => simp [Value.ReservedImage] at h
+  | deadShrBorrow | adt | bot | ifThenElse | fnPtr | variants => simp [Value.ReservedImage] at h
 
 /-- Plain observations cannot come from a reserved runtime origin once the
     actual source WF and liveness are available. This includes empty ML. -/
@@ -153,7 +153,7 @@ theorem toBC_box_inv {v : Value} {τ : BC.Ty}
     v.HiddenCyclicMutLoan (.box τ) ∨
     v.HiddenShrLoan (.box τ) ∨ v.ReservedImage (.box τ) := by
   apply Value.toBC_cases h
-  case litVisible | ifThenElseTrue | ifThenElseFalse =>
+  case litVisible | ifThenElseTrue | ifThenElseFalse | variants =>
     intros
     rename_i he
     cases he
@@ -200,7 +200,7 @@ theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
     v.HiddenCyclicMutLoan (.cons T n τs μs) ∨
     v.HiddenShrLoan (.cons T n τs μs) ∨ v.ReservedImage (.cons T n τs μs) := by
   apply Value.toBC_cases h
-  case litVisible | ifThenElseTrue | ifThenElseFalse =>
+  case litVisible | ifThenElseTrue | ifThenElseFalse | variants =>
     intros
     rename_i he
     cases he
@@ -243,7 +243,7 @@ theorem toBC_tuple_inv {v : Value} {τs : List BC.Ty}
     v.HiddenCyclicMutLoan (.tuple τs) ∨
     v.HiddenShrLoan (.tuple τs) ∨ v.ReservedImage (.tuple τs) := by
   apply Value.toBC_cases h
-  case litVisible | ifThenElseTrue | ifThenElseFalse =>
+  case litVisible | ifThenElseTrue | ifThenElseFalse | variants =>
     intros
     rename_i he
     cases he
@@ -287,7 +287,7 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     v.HiddenCyclicMutLoan (.mutBorrow α τ_p τ_c) ∨
     v.HiddenShrLoan (.mutBorrow α τ_p τ_c) ∨ v.ReservedImage (.mutBorrow α τ_p τ_c) := by
   apply Value.toBC_cases h
-  case litVisible | ifThenElseTrue | ifThenElseFalse =>
+  case litVisible | ifThenElseTrue | ifThenElseFalse | variants =>
     intros
     rename_i he
     cases he
@@ -357,7 +357,7 @@ theorem toBC_mutLoan_inv {v : Value} {α : Option BC.LftVar}
     v.HiddenCyclicMutLoan (.mutLoan α τ) ∨
     v.HiddenShrLoan (.mutLoan α τ) ∨ v.ReservedImage (.mutLoan α τ) := by
   apply Value.toBC_cases h
-  case litVisible | ifThenElseTrue | ifThenElseFalse =>
+  case litVisible | ifThenElseTrue | ifThenElseFalse | variants =>
     intros
     rename_i he
     cases he
@@ -411,7 +411,7 @@ theorem toBC_shrLoan_inv {v : Value} {α : Option Lifetime}
     v.HiddenCyclicMutLoan (.shrLoan α τ) ∨
     v.HiddenShrLoan (.shrLoan α τ) ∨ v.ReservedImage (.shrLoan α τ) := by
   apply Value.toBC_cases h
-  case litVisible | ifThenElseTrue | ifThenElseFalse =>
+  case litVisible | ifThenElseTrue | ifThenElseFalse | variants =>
     intros
     rename_i he
     cases he
@@ -456,7 +456,7 @@ theorem toBC_shrLoan_inv_lftVar {v : Value} {α : Option BC.LftVar}
     v.HiddenCyclicMutLoan (.shrLoan α τ) ∨
     v.HiddenShrLoan (.shrLoan α τ) ∨ v.ReservedImage (.shrLoan α τ) := by
   apply Value.toBC_cases h
-  case litVisible | ifThenElseTrue | ifThenElseFalse =>
+  case litVisible | ifThenElseTrue | ifThenElseFalse | variants =>
     intros
     rename_i he
     cases he
@@ -498,7 +498,7 @@ theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
     v.HiddenCyclicMutLoan (.shrBorrow α τ_b) ∨
     v.HiddenShrLoan (.shrBorrow α τ_b) ∨ v.ReservedImage (.shrBorrow α τ_b) := by
   apply Value.toBC_cases h
-  case litVisible | ifThenElseTrue | ifThenElseFalse =>
+  case litVisible | ifThenElseTrue | ifThenElseFalse | variants =>
     intros
     rename_i he
     cases he

@@ -36,7 +36,7 @@ theorem Env.KillFormsAt.write_giveBack {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC
     {K : Lifetime → Lifetime → BC.LftCtx} {G G' : Path → Lifetime → Lifetime → Prop}
     {Ω Ω' : Env} (hO : Env.KillFormsAt D Δ K G Ω) {π : Path} {old new : Value}
     (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
-    (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC) (hvw : Env.VariantsWf D Δ Ω)
     (hK : ∀ α₀ a, BC.Ctx.Le Ξ (K α₀ a))
     (hG : ∀ π_b α₀ a, (¬ ∃ S : PathElems, π_b = π ++ S) → G' π_b α₀ a → G π_b α₀ a)
     (hin : ∀ (S : PathElems) ℓ α₀ a τ_p_0 τ_p w,
@@ -70,7 +70,7 @@ theorem Env.KillFormsAt.write_giveBack {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC
             subst hce
             exact hcs
           have hle : ∀ Α, BC.Subtype D Δ.toBC Ξ Α w.toBC w₀.toBC :=
-            hw₀.subtype_back_le hread₀ hsub
+            hw₀.subtype_back_le hread₀ hsub ((hvw _ _ hy).child (e := .deref) rfl)
           have h₀ := hO π_b ℓ a₀ a p₀ p w₀ hy hg₀
           unfold HasType at h₀ ⊢
           exact ((hle ∅).mono (hK a₀ a)).trans h₀

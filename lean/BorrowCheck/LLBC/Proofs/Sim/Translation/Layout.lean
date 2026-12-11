@@ -126,6 +126,12 @@ private theorem subst_noVar_of_lft_id (τ : BC.Ty) :
       intro σ hσ h
       simp only [BC.Ty.hasNoVariable] at h
       simpa only [BC.Ty.subst] using congrArg BC.Ty.bot (ih σ hσ h)
+  | variants T τs V iht ihV =>
+      intro σ hσ h
+      simp only [BC.Ty.hasNoVariable] at h
+      rw [BC.Ty.subst_variants, map_subst_eq_self (fun τ hm => iht τ hm σ hσ (h.1 τ hm)),
+        BC.Variants.map_optMap_id (fun υs hυs =>
+          map_subst_eq_self (fun υ hυ => ihV υs hυs υ hυ σ hσ (h.2 υs hυs υ hυ)))]
 
 private theorem subst_layout_noVar (Δ : TyVarCtx) (τ : BC.Ty) :
     τ.hasNoVariable → τ.subst Δ.layoutSubst = τ :=
@@ -252,6 +258,7 @@ private theorem shape_subst (τ : BC.Ty) :
     (motive_2 := fun τs => ∀ σ : BC.Subst,
       (τs.map (BC.Ty.subst σ)).map BC.Ty.shape =
         (τs.map BC.Ty.shape).map (shapeSubstTy (fun a => (σ.tyVars a).shape)))
+    (motive_3 := fun _ => True) (motive_4 := fun _ => True)
     (t := τ)
   case lit => intro l σ; simp only [BC.Ty.subst, BC.Ty.shape, shapeSubstTy]
   case symbolic => intro s l σ; simp only [BC.Ty.subst, BC.Ty.shape, shapeSubstTy]
@@ -278,10 +285,17 @@ private theorem shape_subst (τ : BC.Ty) :
       funext a
       simp only [BC.Subst.shift, BC.Ty.shape_shiftLft]
     simp only [BC.Ty.subst, BC.Ty.shape, shapeSubstTy, ihs σ.shift, ih σ.shift, hF]
+  case variants =>
+    intro T τs V ih _ σ
+    simp only [BC.Ty.subst_variants, BC.Ty.shape, shapeSubstTy, ih]
   case nil => intro σ; rfl
   case cons =>
     intro τ τs ih ihs σ
     simp only [List.map_cons, ih σ, ihs σ]
+  case nil => trivial
+  case cons => intros; trivial
+  case none => trivial
+  case some => intros; trivial
 
 /-- The shape of a signature instantiated at substituted type arguments is the
     substituted shape of the signature. -/
@@ -661,6 +675,43 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
         ?_, hhead.trans hfold'.symm⟩
       simp only [BC.DeclCtx.HasTypeDecl] at hd
       simp [LLBC.Value.HasLayout, LLBC.Value.layout, hd]
+  | variants T tag ts vs V =>
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨ts', ws, rfl, hAnn, he⟩ := he
+      have hwBC := hw.toBC
+      have hcl := hw.toBC_closed
+      obtain ⟨-, ⟨Td₀, -, -, hbc, -⟩, -⟩ := hw
+      obtain ⟨-, ⟨Td, hd, ht, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hbc.toL
+      have hwargs := (BC.Ty.WellFormed.variants_inv hbc).1
+      have hheader : BC.Ty.WellFormedL D Δ.toBC
+          (.adt T (List.replicate Td.lifetimes.length none) ts) :=
+        BC.Ty.WellFormedL.adt_iff.mpr
+          ⟨⟨Td, hd, by simp, ht⟩, (fun x hx => (hwargs x hx).toL)⟩
+      have hfoldCl : (BC.Ty.adt T (List.replicate Td.lifetimes.length none) ts).Closed :=
+        ⟨fun α hα => by rw [List.eq_of_mem_replicate hα]; trivial,
+          values_closedIn_of_forall fun τ hτ => (hwargs τ hτ).closed⟩
+      have hfold : BC.Compat D (Value.variants T tag ts vs V).toBC
+          (.adt T (List.replicate Td.lifetimes.length none) ts) := by
+        apply BC.Compat.ofShapeRec hwBC hheader hcl hfoldCl
+        simp [Value.toBC, BC.Ty.shape]
+      have hfold' := Call.compat_layout (Δ := Δ) hD hwBC.arityOk hfold
+      have hhead : BC.Compat D (.adt T (List.replicate Td.lifetimes.length LLBC.erasedLifetime) ts')
+          ((BC.Ty.adt T (List.replicate Td.lifetimes.length none) ts).subst Δ.layoutSubst) := by
+        simp only [BC.Ty.subst, List.map_replicate, layout_rename]
+        refine .adt (αs := List.replicate Td.lifetimes.length LLBC.erasedLifetime)
+          (αs' := List.replicate Td.lifetimes.length none) (T := T) (τs := ts')
+          (τs' := ts.map (BC.Ty.subst Δ.layoutSubst)) ?_ ?_ ?_ ?_ ?_
+        · simp only [List.map_replicate, BC.LftVar.monadLift_eq_ofOpt]
+        · simp only [List.map_replicate, BC.LftVar.ofOpt_none]
+        · simp only [List.length_replicate]
+        · simpa only [List.length_map] using hAnn.length_eq.symm
+        · intro j hj
+          have hj' : j < ts.length := by simpa only [hAnn.length_eq] using hj
+          simpa only [List.get_eq_getElem, List.getElem_map] using (hAnn.get hj' hj).symm
+      refine ⟨.adt T (List.replicate Td.lifetimes.length LLBC.erasedLifetime) ts',
+        ?_, hhead.trans hfold'.symm⟩
+      simp only [BC.DeclCtx.HasTypeDecl] at hd
+      simp [LLBC.Value.HasLayout, LLBC.Value.layout, hd]
   | bot ov τ =>
       cases ov with
       | none =>
@@ -707,6 +758,25 @@ theorem CompatType.toLLBC_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (he : ToLLBC D Δ v w) : w.Compatible D (τ.subst Δ.layoutSubst) := by
   obtain ⟨τ_l, hl, hc⟩ := hw.layout_toLLBC hD hΔ he
   exact ⟨τ_l, hl, hc.trans (weak_compat_layout hD hw ht)⟩
+
+/-- A weakly well-formed set of variants views as its actual constructor. -/
+theorem Value.WeakWellFormed.variants_cons {D : BC.DeclCtx} {Δ : TyVarCtx} {T : String}
+    {n : Nat} {τs : List BC.Ty} {vs : List Value} {V : List (Option (List BC.Ty))}
+    (hw : (Value.variants T n τs vs V).WeakWellFormed D Δ) :
+    (Value.adt T n true none τs vs [] none false).WeakWellFormed D Δ ∧
+      BC.Compat D (Value.variants T n τs vs V).toBC
+        (Value.adt T n true none τs vs [] none false).toBC := by
+  have hsrc := hw
+  obtain ⟨-, ⟨Td, hd, hn, hVwf, hf⟩, hvs⟩ := hw
+  obtain ⟨-, ⟨Td', hd', hτlen, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+  obtain rfl := hd.unique hd'
+  have hn' : (Value.adt T n true none τs vs [] none false).WeakWellFormed D Δ := by
+    refine ⟨⟨Td, hd, by simp, by simp, hτlen.symm, hn, by simp, ?_⟩, hvs,
+      fun t ht => hVwf.variants_inv.1 t ht⟩
+    exact hf
+  refine ⟨hn', BC.Compat.ofShapeRec hsrc.toBC hn'.toBC hsrc.toBC_closed hn'.toBC_closed ?_⟩
+  rw [Value.variants_toBC_shape]
+  simp only [Value.toBC, BC.Ty.shape]
 
 end BorrowCheck.LLBCA
 

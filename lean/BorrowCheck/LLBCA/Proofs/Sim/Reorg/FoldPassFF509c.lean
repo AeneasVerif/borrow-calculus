@@ -284,7 +284,7 @@ theorem Env.altFieldDesc_m509B {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ �
         refine ⟨ρ₀, rfl, ?_⟩
         by_contra hn
         exact hρ (.dead rfl hn)
-  obtain ⟨R₁, R₂, rfl, hs₁, -⟩ := Value.SLPathFP.split_fwv hsR hPe
+  obtain ⟨R₁, R₂, rfl, hs₁, -⟩ := Value.SLPathFP.split_fwv hsR hPe hst
   obtain ⟨N, hrN, hR₂⟩ := hrM.split
   cases BC.Ty.LoanAtFP.det_fwv hst (hs₁.read_toBC hrN)
   have hvml : (Value.virtualMutLoan ρ₀ ρ₀ N N.toBC []).toBC =
@@ -308,12 +308,13 @@ theorem Env.altFieldDesc_m509B {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ �
 /-- A node of the transparent descent (`BC.SubtypeTF.arlPeel`'s head or ADT) is not a layer. -/
 theorem _root_.BorrowCheck.BC.Ty.NotLayer_m509B.of_arl {t : BC.Ty}
     (h : t.ArlHead ∨ t.ArlStopNode) : t.NotLayer_m509B := by
-  rcases h with h | ⟨T, αs, τs, rfl⟩
+  rcases h with h | ⟨T, αs, τs, rfl⟩ | ⟨T, τs, V, rfl⟩
   · cases t with
     | lit | symbolic | var | box | tuple | adt | cons | mutBorrow | shrBorrow | bot | ifThenElse
-    | fnPtr => trivial
+    | fnPtr | variants => trivial
     | mutLoan | shrLoan | resLoan | resBorrow =>
         simp only [BC.Ty.ArlHead, BC.Ty.StructHead] at h
+  · trivial
   · trivial
 
 /-- **The node at a strict BC prefix of a loan path whose image is a mutable borrow type is a
@@ -386,6 +387,29 @@ theorem Value.SLPathFP.mutAt_m509B {v : Value} {R : PathElems} {R' : BC.PathElem
           cases hg
           obtain ⟨R₁, R₂, ℓ, α₀, a', τp0, τp, w', rfl, hs, hr, he⟩ := ih hP hP₂ hl
           exact ⟨_ :: R₁, R₂, ℓ, α₀, a', τp0, τp, w', rfl, .adt hvi hs,
+            Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hvi], hr⟩, he⟩
+  | variants hn hvi _ ih =>
+      intro P₁ P₂ hP hP₂ α p c hl
+      rcases P₁ with _ | ⟨e, P₁⟩
+      · have he := hl.nil_inv
+        simp only [Value.toBC] at he
+        cases he
+      simp only [List.cons_append, List.cons.injEq] at hP
+      obtain ⟨rfl, hP⟩ := hP
+      rcases P₁ with _ | ⟨e', P₁⟩
+      · simp only [Value.toBC] at hl
+        cases hl
+      simp only [List.cons_append, List.cons.injEq] at hP
+      obtain ⟨rfl, hP⟩ := hP
+      simp only [Value.toBC] at hl
+      cases hl with
+      | variants hl₁ hg hl =>
+          rw [BC.Variants.lookup_set_self hn] at hl₁
+          cases hl₁
+          rw [List.getElem?_map, hvi] at hg
+          cases hg
+          obtain ⟨R₁, R₂, ℓ, α₀, a', τp0, τp, w', rfl, hs, hr, he⟩ := ih hP hP₂ hl
+          exact ⟨_ :: R₁, R₂, ℓ, α₀, a', τp0, τp, w', rfl, .variants hn hvi hs,
             Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hvi], hr⟩, he⟩
   | fakeMutLoan _ ih =>
       intro P₁ P₂ hP hP₂ α p c hl
@@ -480,6 +504,7 @@ theorem Env.altLoanMirror_m509B {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ 
     {β : Option Lifetime} {τ'_p τ'_c : BC.Ty}
     (hτQ : BC.Ty.LoanAtFP (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q'
       (.mutBorrow β τ'_p τ'_c))
+    (hal : BC.Ty.AlignedFP_m639 vs[k].toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q')
     (hβ : BC.LftDead (Env.hctx Γ Ω) β) {Α₁ : BC.LftSet}
     (hfB : BC.Forgettable D Δ.toBC (Env.hctx Γ Ω) Α₁ false
       (.mutBorrow (some a : Option Lifetime) τ_p w.toBC))
@@ -508,7 +533,7 @@ theorem Env.altLoanMirror_m509B {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ 
   · -- `M` reached: its target core is the mirrored node
     have hcβ : BC.Ty.mutBorrow β τ'_p τ'_c = c :=
       (BC.Ty.Strip_m509B.base (t := BC.Ty.mutBorrow β τ'_p τ'_c) trivial).det
-        (hc.loanAt (fun _ h => h) hτQ)
+        (hc.loanAt (fun _ h => h) hal hτQ)
     subst hcβ
     rcases BC.SubtypeTF.arlPeel _ (Nat.lt_succ_self _)
         (show (BC.Ty.mutBorrow (some a : Option Lifetime) τ_p w.toBC).StructHead from trivial) hs with
@@ -529,10 +554,16 @@ theorem Env.altLoanMirror_m509B {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ 
           (fun w' σ' hrep hw' => hr w' σ' hrep (hr₃ w' hw')) hβ hfB' hcomp
       · cases (hp.strip_m509B rfl trivial).det hst
   · -- a judgement strictly above `M`
-    obtain ⟨y₁, hy₁, hy₂⟩ := BC.Ty.LoanAtFP.split_m509B (hPe ▸ hτQ)
-    have hsy := hc₁.loanAt (fun _ h => h) hy₁
-    obtain ⟨u₂, hu₂, hu₂'⟩ := BC.Ty.LoanAtFP.split_m509B (hPe ▸ hσQ)
-    cases BC.Ty.LoanAtFP.det_fwv hu₂ hlt₁
+    have halP := hal
+    rw [hPe] at halP
+    have hτP := hτQ
+    rw [hPe] at hτP
+    have hσP := hσQ
+    rw [hPe] at hσP
+    obtain ⟨y₁, hy₁⟩ := BC.Ty.LoanAtFP.alignedPrefix_m639 hlt₁ halP hτP
+    have hy₂ := BC.Ty.LoanAtFP.split_m509B hy₁ hτP
+    have hsy := hc₁.loanAt (fun _ h => h) halP.prefix_ hy₁
+    have hu₂' := BC.Ty.LoanAtFP.split_m509B hlt₁ hσP
     rcases hj with ⟨A, rfl, -⟩ | ⟨ρ, τ'', rfl, hρ, hkill, hfg⟩ |
       ⟨⟨α', p', c', rfl, hd'⟩ | ⟨α', t', rfl, -⟩, hfg, hcp⟩
     · have hcA := (BC.Ty.Strip_m509B.base (t := BC.Ty.bot A) trivial).det hst₁
@@ -551,29 +582,29 @@ theorem Env.altLoanMirror_m509B {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ 
           rw [← he₁] at hr₁ hfg hcp
           exact Env.altDescLeaf_m509B hwf hhw hcur hget hQ₀ hrK hk hs₁ hrN₁ hT hk' ht₁ hr₁ hd' hfg
             hcp
-      | box | tuple | cons => simp [BC.Ty.shape] at hsh
+      | box | tuple | cons | variants => simp [BC.Ty.shape] at hsh
       | mutLoan | shrLoan => exact absurd ⟨trivial, trivial⟩ hnl
       | ite0 =>
           cases hy₂ with
-          | tuple | cons | ite0 =>
+          | tuple | cons | ite0 | variants =>
               cases hc₁e.trans (hsy.det (.base trivial))
       | ite1 =>
           cases hy₂ with
-          | tuple | cons | ite1 =>
+          | tuple | cons | ite1 | variants =>
               cases hc₁e.trans (hsy.det (.base trivial))
     · have hsh := hcp.toShape
       have hc₁e := (BC.Ty.Strip_m509B.base (t := BC.Ty.shrBorrow α' t') trivial).det hst₁
       cases hu₂' with
       | nil => exact absurd rfl hP₂
-      | box | tuple | cons | mutBorrow => simp [BC.Ty.shape] at hsh
+      | box | tuple | cons | mutBorrow | variants => simp [BC.Ty.shape] at hsh
       | mutLoan | shrLoan => exact absurd ⟨trivial, trivial⟩ hnl
       | ite0 =>
           cases hy₂ with
-          | tuple | cons | ite0 =>
+          | tuple | cons | ite0 | variants =>
               cases hc₁e.trans (hsy.det (.base trivial))
       | ite1 =>
           cases hy₂ with
-          | tuple | cons | ite1 =>
+          | tuple | cons | ite1 | variants =>
               cases hc₁e.trans (hsy.det (.base trivial))
 
 /-- **`Env.altLoanMirror_m509B` from the pass's loan-leaf candidate** (`BC.SubtypeTF.LoanLeafDR_fnl`
@@ -592,22 +623,28 @@ theorem Env.altLoanLeafDR_m509B {Ω : Env} (hwf : Env.WellFormedAndLive D Δ Γ 
     {T_d : BC.TypeDecl} (hT : D.HasTypeDecl T T_d)
     (hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length) {Α : BC.LftSet}
     (hdr : BC.SubtypeTF.LoanLeafDR_fnl D Δ.toBC (Env.hctx Γ Ω) Α vs[k].toBC
-      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q' a τ_p w.toBC) :
+      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q' a τ_p w.toBC)
+    (hcg : ¬ BC.LoanOneSidedFP D Δ.toBC ((Env.hctx Γ Ω).killOpt none)
+      (Value.alphaAt (Env.hctx Γ Ω) ∅ root Q₀) vs[k].toBC
+      (T_d.fieldTypesExists n αs τs (ηs.map some))[k] Q') :
     Env.PassAltFF_m503A D Δ Γ Ω := by
   obtain ⟨Α', β, τ'_p, τ'_c, hτQ, hodr, hleaf, -⟩ := hdr
   have hD : D.WellFormed := hwf.declsWf
   have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
   have hwfK := Value.WellFormed.read_at_spine hrK (hwf.bindingsWf _ hmem) hQ₀
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hvs, -⟩ := hwfK
-  have hfwf : vs[k].toBC.WellFormed D Δ.toBC := ((Values.WellFormed.get hvs k hk).weak hD).toBCWF
+  obtain ⟨hwff, hfield⟩ := hwfK.foldedField hk
+  obtain ⟨-, hold⟩ := hfield T_d hT hk'
+  have hfwf : vs[k].toBC.WellFormed D Δ.toBC := (hwff.weak hD).toBCWF
   have hσQ := hsQ.read_toBC hrM
   have hCto : (Value.mutBorrow ℓ α₀ (some a) τ_p_0 τ_p w).toBC =
       .mutBorrow (some a : Option Lifetime) τ_p w.toBC := by
     rw [Value.toBC]
   rw [hCto] at hσQ
   obtain ⟨hfB, hcomp⟩ := BC.SubtypeTF.DeadRightAlongF.node (hσQ.wellFormed hfwf) hleaf hodr
-  exact Env.altLoanMirror_m509B hwf hhw hff hcur hget hQ₀ hrK hk hsQ hrM hbQ hvQ hT hk' hτQ hodr.1
-    hfB hcomp
+  /- round m639A: no one-sided residue along `Q'`, so the field type mirrors the path aligned -/
+  have hal := BC.SubtypeTF.aligned_m639 hD hσQ hfwf (hold.toTransFree hD hfwf) hτQ hcg
+  exact Env.altLoanMirror_m509B hwf hhw hff hcur hget hQ₀ hrK hk hsQ hrM hbQ hvQ hT hk' hτQ hal
+    hodr.1 hfB hcomp
 
 end BorrowCheck.LLBCA
 

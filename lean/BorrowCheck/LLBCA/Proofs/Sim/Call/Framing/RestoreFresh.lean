@@ -196,7 +196,7 @@ theorem Value.VisibleAlong.forgetFreeAlong : ∀ {P : PathElems} {v : Value},
                 cases e with
                 | deref | loan | cycle | bot | var | field | ifThenElse =>
                     simp_all [Value.visibleChildAt, Value.forgetSourceAt]
-        | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan
+        | lit | var | tuple | variants | mutLoan | mutBorrow | cyclicMutLoan
         | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan
         | shrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
         | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse => cases e with | deref | loan | cycle | bot | var | field | ifThenElse => simp_all [Value.visibleChildAt, Value.forgetSourceAt]

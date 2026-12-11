@@ -94,7 +94,7 @@ private theorem Value.borrow_loanSet {v v_c : Value} {ℓ : LoanId}
   | shrBorrow id α₀ τ₀ α τ
   | deadShrBorrow α τ v
   | adt T n cons αs τs vs
-  | bot v τ | ifThenElse | fnPtr => cases h
+  | bot v τ | ifThenElse | fnPtr | variants => cases h
 
 private theorem Value.borrowId_loanSet {v : Value} {ℓ : LoanId}
     (h : v.mutBorrowId = some ℓ) : ℓ ∈ v.loanSet := by
@@ -103,7 +103,8 @@ private theorem Value.borrowId_loanSet {v : Value} {ℓ : LoanId}
       cases h
       simp [Value.loanSet, Value.loans]
   | lit | var | tuple | box | deadMutBorrow | mutLoan | cyclicMutLoan | virtualMutLoan
-  | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot | resLoan | activatedResLoan
+  | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | variants | bot | resLoan
+      | activatedResLoan
   | activatedResBorrow | cyclicResLoan | ifThenElse | fnPtr => cases h
 
 private theorem Read.loanSet_mono {v w : Value} {P : PathElems} (h : Read v P w) :
@@ -222,7 +223,7 @@ theorem Env.BorrowDepAcyclic.borrow_mutable {D : BC.DeclCtx} {Δ : TyVarCtx}
         | shrBorrow id α₀ τ₀ α τ
         | deadShrBorrow α τ v
         | adt T n cons αs τs vs
-        | bot v τ | ifThenElse | fnPtr => cases hid
+        | bot v τ | ifThenElse | fnPtr | variants => cases hid
       have hp := congrArg Path.pos (hu.borrowUnique hroot hread' rfl hid')
       simp at hp
     · exact hbound
@@ -318,7 +319,8 @@ theorem Env.BorrowDepAcyclic.borrow_reserved {D : BC.DeclCtx} {Δ : TyVarCtx}
           have he := hloan.det hread'
           cases he
       | lit | var | tuple | box | deadMutBorrow | mutLoan | cyclicMutLoan | virtualMutLoan
-      | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot | resBorrow | activatedResLoan
+      | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | variants | bot | resBorrow
+          | activatedResLoan
       | activatedResBorrow | cyclicResBorrow | ifThenElse | fnPtr => cases hid
     · exact hbound
   have hfinal : (Env.consAnon (.resBorrow true ℓ α α p [] β (some β) f f) Ω').BorrowBound S := by

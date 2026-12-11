@@ -303,7 +303,8 @@ theorem Value.VisBack_m183A.write {v v' old nv : Value} {R P₁ Pr : PathElems}
         | var hv | derefBox hv | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv
         | deadMutBorrow hv | deadShrBorrow hv
         | fakeMutLoan hv | bot hv | shrLoan hv | activatedResBorrow hv | resLoan hv
-        | activatedResLoan hv | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | ifThenElse hv =>
+        | activatedResLoan hv | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | fieldVariants hv
+        | ifThenElse hv =>
             simp_all
 
 /-- **The visible borrows of a raised folded value with a rewritten field.** -/
@@ -762,7 +763,7 @@ theorem Env.KillStepsCarryQ.anchor_m183A {L Φ : Nat → Finset Lifetime} {Ξ Θ
     (hΘ : BC.Ctx.Le Θ (Env.hctx Ξ.thaw Ω))
     (hL : ∀ k' a α, a ∈ L k' → a ∉ Φ k' → Env.outOffset (k' + 1) Ω ≤ p → Sel a α) :
     Env.KillStepsCarryQ D Δ L Φ Ξ Ω Ξ Ω' Pd Pd :=
-  Env.KillStepsCarryQ.one_write hr hw
+  Env.KillStepsCarryQ.one_write (hvw := .inr (by rw [Value.toBC_fold_content h vs])) hr hw
     (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _) hK (fun _ _ h => h)
     fun k' F hF hk' π' hp hq => by
       obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k' hp hq
@@ -941,7 +942,7 @@ theorem Env.PendingLandedInv_m41w3.anchor_m183A {Ω₀ Ω Ω' : Env} {p : Nat} {
               | base hp _ => cases hp
               | var | derefBox | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
               | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow
-              | resLoan | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt
+              | resLoan | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants
               | ifThenElse => simp_all
       rcases hinv k q ℓ α₀ a τ_p_0 τ_p w₀ hPd hout₀ hx₀ with hn | ⟨P, S, α₁, hqe, hslot⟩
       · exact .inl fun hi => hn ((EnvWrite.insideFoldedNotHiding_iff hw' q hne).mp hi)
@@ -1138,7 +1139,7 @@ theorem Env.walkStepQ_curRoot_m391A {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : E
   have hw : EnvWrite Ω ⟨i, []⟩ out (Ω.update i out) := .base hl (.base rfl rfl) rfl
   have hoff : ∀ k, Call.Env.outOffset k (Ω.update i out) = Call.Env.outOffset k Ω :=
     Call.EnvWrite.outOffset_eq hw
-  refine ⟨Call.Env.KillStepsCarryQ.one_write hr hw
+  refine ⟨Call.Env.KillStepsCarryQ.one_write (hvw := .inr hto) hr hw
     (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
     (Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])).symm (fun _ _ h => h) ?_, ?_⟩
   · intro k F _ _ π' hp _

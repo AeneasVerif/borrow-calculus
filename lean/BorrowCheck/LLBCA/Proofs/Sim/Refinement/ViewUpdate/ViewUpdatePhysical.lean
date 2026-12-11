@@ -92,6 +92,9 @@ theorem Value.FoldsOk.strictView {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | _, _, _, .box v, h => by
       simp only [Value.strictView, Value.FoldsOk] at h ⊢
       exact Value.FoldsOk.strictView (v := v) h
+  | _, _, _, .variants _ _ _ vs _, h => by
+      simp only [Value.strictView, Value.FoldsOk] at h ⊢
+      exact Values.FoldsOk.strictView h
   | _, _, _, .adt _ _ _ _ _ vs _ _ _, h => by
       simp only [Value.strictView, Value.FoldsOk] at h ⊢
       refine ⟨h.1.imp_right fun hf k hk => ?_, Values.FoldsOk.strictView h.2⟩
@@ -405,6 +408,124 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hk := Values.acKept_of_get hlenOut (fun j hj hj' =>
       (hgood j hj hj (by omega) hj').2.2.2.2.2.2.2.2.1) hd.2
     exact ⟨⟨hd.1, hk.1⟩, hk.2⟩
+
+/-- A physically reached set of variants becomes its actual constructor
+    application `.adt T c true none τs vs [] none false` (`Subtype-Variants-Cons`, dropping the
+    other variants), with the same field values: the BC image `T.C_c⟨τs⟩ tobc(vs)` is the branch
+    entry of `Eval-Match-Variants`. -/
+theorem Value.retargetVariantsConsAt {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ : LftCtx} {Ω : Env} {Α : BC.LftSet} {π : Path}
+    {T : String} {c : Nat} {τs : List BC.Ty} {vs : List Value}
+    {V : List (Option (List BC.Ty))}
+    (hΩ : Env.WellFormedAndLive D Δ Γ₀ Ω) (hcl : BC.Ctx.Le (Env.hctx Γ₀ Ω) Γ)
+    (hr : EnvRead Ω π (.variants T c τs vs V))
+    (hwf : Value.WellFormed D Δ Γ Α (.variants T c τs vs V))
+    (hal : Value.AllValidLifetimes Γ (.variants T c τs vs V)) :
+    Subtype D Δ Γ Α Ω.loanSet (.variants T c τs vs V) (.adt T c true none τs vs [] none false) ∧
+      (Value.adt T c true none τs vs [] none false).toBC = .cons T c τs (vs.map Value.toBC) ∧
+      Value.AllValidLifetimes Γ (.adt T c true none τs vs [] none false) ∧
+      Value.WellFormed D Δ Γ Α (.adt T c true none τs vs [] none false) ∧
+      (Value.adt T c true none τs vs [] none false).MutLoanLinked D Δ Γ ∧
+      (Value.adt T c true none τs vs [] none false).MutBorrowLinked D Δ Γ Ω ∧
+      (Value.adt T c true none τs vs [] none false).SharedBorrowLinked D Δ Γ Ω := by
+  obtain ⟨-, ⟨T_d, hd, hn, hVwf, hf⟩, hvsWf⟩ := hwf
+  obtain ⟨-, ⟨T_d', hd', hτlen, hlenV, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+  obtain rfl := hd.unique hd'
+  rw [List.length_set] at hlenV
+  have hwf_out : Value.WellFormed D Δ Γ Α (.adt T c true none τs vs [] none false) := by
+    obtain ⟨hlenf, hcompat⟩ := hf _ rfl
+    have hft : T_d.fieldTypesExists c (List.replicate T_d.lifetimes.length none) τs
+        (List.replicate (T_d.ctorExists c).length none) = T_d.fieldTypes c T_d.emptyLftArgs τs :=
+      BC.TypeDecl.fieldTypesExists_replicate_none T_d c _ τs _
+    refine ⟨T_d, hd, by simp, by simp, hτlen.symm, hn, fun _ => ⟨rfl, rfl, rfl⟩, by simp, ?_, ?_,
+      by simp, hvsWf, fun t ht => hVwf.variants_inv.1 t ht⟩
+    · simp only [↓reduceIte, hft]
+      exact hlenf
+    · simp only [↓reduceIte, hft]
+      exact hcompat
+  have hD := hΩ.declsWf
+  refine ⟨.variantsCons rfl rfl hd hn hlenV.symm rfl (fun _ _ => .refl rfl),
+    by simp only [Value.toBC], ⟨by simp [BC.LftValid], hal.1⟩, hwf_out, hwf_out.mutLoanLinked,
+    ?_, ?_⟩
+  · intro Q ℓ α₀ α τ_p_0 τ_p v_c hread
+    cases hread with
+    | fieldAdt hv hlookup hQ hread =>
+        injection hv
+        subst_vars
+        exact hΩ.mutBorrowLinked_of_envRead_le hcl hr (Read.fieldVariants rfl hlookup rfl hread)
+    | _ => simp only [reduceCtorEq] at *
+  · intro Q ℓ α₀ τ₀ α τ hread
+    cases hread with
+    | fieldAdt hv hlookup hQ hread =>
+        injection hv
+        subst_vars
+        exact hΩ.sharedBorrowLinked_of_envRead_le hcl hr (Read.fieldVariants rfl hlookup rfl hread)
+    | _ => simp only [reduceCtorEq] at *
+
+/-- `Value.retargetVariantsConsAt` as a `Value.Retargets`. -/
+theorem Value.retargetVariantsCons {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ₀ Γ : LftCtx} {Ω : Env} {Α : BC.LftSet} {π : Path}
+    {T : String} {c : Nat} {τs : List BC.Ty} {vs : List Value}
+    {V : List (Option (List BC.Ty))}
+    (hΩ : Env.WellFormedAndLive D Δ Γ₀ Ω) (hcl : BC.Ctx.Le (Env.hctx Γ₀ Ω) Γ)
+    (hr : EnvRead Ω π (.variants T c τs vs V))
+    (hwf : Value.WellFormed D Δ Γ Α (.variants T c τs vs V))
+    (hal : Value.AllValidLifetimes Γ (.variants T c τs vs V)) :
+    Value.Retargets D Δ Γ Α Ω Ω.loanSet (.variants T c τs vs V)
+      (.cons T c τs (vs.map Value.toBC)) :=
+  ⟨_, Value.retargetVariantsConsAt hΩ hcl hr hwf hal⟩
+
+/-- Exposing a set of variants as its actual constructor keeps its fields, hence the
+    `Value.FoldsOk` of the folded values below it: the constructor application hides no lifetime
+    and has no fold anchor. -/
+theorem Value.FoldsKept.variants_cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {T : String} {c : Nat} {τs : List BC.Ty} {vs : List Value}
+    {V : List (Option (List BC.Ty))} :
+    (Value.variants T c τs vs V).FoldsKept D Δ Γ Α (.adt T c true none τs vs [] none false) := by
+  intro Γe Αe inside _ _ _ h
+  change Values.FoldsOk D Δ Γe Αe inside vs at h
+  change (BC.LftDead Γe none ∨ ∀ k (hk : k < vs.length),
+      Forgettable D Δ (Γe.extend [] []) Αe inside vs[k]) ∧
+    Values.FoldsOk D Δ (Γe.extend [] []) Αe inside vs
+  rw [BC.LftCtx.extend_nil_of_live (X := []) (fun _ hx => nomatch hx)]
+  exact ⟨Or.inl (.emptyDead rfl), h⟩
+
+/-- Exposing a set of variants as its actual constructor keeps its unreserved loans. -/
+theorem Value.ResKept.variants_cons {T : String} {c : Nat} {τs : List BC.Ty}
+    {vs : List Value} {V : List (Option (List BC.Ty))} :
+    (Value.variants T c τs vs V).ResKept (.adt T c true none τs vs [] none false) := by
+  intro r hr
+  simp only [Value.resFalseLoans] at hr ⊢
+  exact hr
+
+/-- Exposing a set of variants as its actual constructor keeps its fold anchors: the constructor
+    application has none of its own. -/
+theorem Value.ACKept.variants_cons {T : String} {c : Nat} {τs : List BC.Ty}
+    {vs : List Value} {V : List (Option (List BC.Ty))} :
+    (Value.variants T c τs vs V).ACKept (.adt T c true none τs vs [] none false) :=
+  fun hd => ⟨⟨.emptyDead rfl, hd⟩, id⟩
+
+open InvisibleBorrowsAt in
+/-- Exposing a set of variants as its actual constructor keeps the fields of its folded values:
+    they are read at the same paths, and neither node is a folded value. -/
+theorem Value.FoldFieldsKept.variants_cons {T : String} {c : Nat} {τs : List BC.Ty}
+    {vs : List Value} {V : List (Option (List BC.Ty))} :
+    (Value.variants T c τs vs V).FoldFieldsKept (.adt T c true none τs vs [] none false) := by
+  intro Q' Tau m βs σs υs ηs ξ ψ hr hη
+  cases Q' with
+  | nil => cases Read.det hr (.base rfl rfl)
+  | cons e R =>
+      obtain ⟨d, hd, hrd⟩ := Read.cons_iff.mp hr
+      cases e with
+      | field i =>
+          have hc : (Value.variants T c τs vs V).childAt (.field i) = some d := by
+            simpa only [Value.childAt] using hd
+          refine ⟨.field i :: R, βs, σs, υs, ξ, ψ, Read.cons_iff.mpr ⟨d, hc, hrd⟩, .inl rfl,
+            fun b hb => ?_⟩
+          rcases (hiding_cons hc).mp hb with ⟨_, _, _, _, _, _, _, _, he, -⟩ | hb
+          · cases he
+          · exact (hiding_cons hd).mpr (.inr hb)
+      | _ => simp [Value.childAt] at hd
 
 end BorrowCheck.LLBCA
 

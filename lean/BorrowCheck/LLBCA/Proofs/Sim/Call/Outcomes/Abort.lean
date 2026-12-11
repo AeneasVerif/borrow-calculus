@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.VariantsValid
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.InputTyping
 public import BorrowCheck.LLBCA.Proofs.Reorganization
 
@@ -40,6 +41,7 @@ theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1))))
     (htypes : ∀ k < ops.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ ∅ (υs k) (τ.substFunDecl f_d αs τs))
+    (hvvυ : ∀ k, (υs k).VariantsValid Γ) (hvvΩ : Env.VariantsValid Γ (Ωs ops.length))
     (hbody : f_d.body = .abort :: b) :
     EvalStmt D Δ Γ Ω (n + 1) (.call p f αs τs ops) .abort := by
   obtain ⟨σ, hσlft, hσty, hfresh⟩ :=
@@ -50,6 +52,8 @@ theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (Ω_e := Ω_c.pushCallFrame (Ωs ops.length))
     rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops rfl hσlft hσty hstart hsteps
     ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
+    (Env.VariantsValid.pushCallFrame_envCall (fun k => (hvvυ k).mono_live fun _ h => h)
+      fun x v hv => (hvvΩ x v hv).mono_live fun _ h => h)
   · intro k hk x τ hget
     exact input_hasType_subst hD hwf hσlft hσty hlenτ hwargs hget (htypes k hk x τ hget)
   · refine .seqExit (b_tail := BC.Block.subst σ b) ?_
@@ -73,6 +77,7 @@ theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (htypes : ∀ k < ops.length, ∀ lv x τ, ops[k]? = some (.lit lv) →
       f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ ∅ (.lit none ⟨false, lv⟩) (τ.substFunDecl f_d αs τs))
+    (hvvΩ : Env.VariantsValid Γ Ω)
     (hbody : f_d.body = .abort :: b) :
     EvalStmt D Δ Γ Ω (n + 1) (.call p f αs τs ops) .abort := by
   obtain ⟨σ, hσlft, hσty, hfresh⟩ :=
@@ -86,6 +91,12 @@ theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (σ := σ) (Γ₁ := Γ.freeze) (Ω_c := Ω_c) (Ω_e := Ω_c.pushCallFrame Ω)
     rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops rfl hσlft hσty rfl ?_
     ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
+    (Env.VariantsValid.pushCallFrame_envCall (fun k => by
+        simp only [υs]
+        split
+        · exact Value.VariantsValid.lit
+        · exact Value.VariantsValid.lit)
+      fun x v hv => (hvvΩ x v hv).mono_live fun _ h => h)
   · intro k hk op hget
     obtain ⟨lv, rfl⟩ := hliterals op (List.mem_of_getElem? hget)
     exact .lit rfl (by simp [υs, hget]) rfl
@@ -112,10 +123,11 @@ theorem abort_no_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
     (hwargs : ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ)
-    (hinputs : f_d.inputs = []) (hbody : f_d.body = .abort :: b) :
+    (hinputs : f_d.inputs = []) (hvvΩ : Env.VariantsValid Γ Ω)
+    (hbody : f_d.body = .abort :: b) :
     EvalStmt D Δ Γ Ω (n + 1) (.call p f αs τs []) .abort := by
   exact abort_literal_arguments n hD hdecl hwf hlenα hlenτ hwargs (by simp [hinputs])
-    (by simp) (by simp) hbody
+    (by simp) (by simp) hvvΩ hbody
 
 /-- One typed operand needs no held-prefix erasure. The fresh substitution
     is chosen against its actual post-operand caller environment. -/
@@ -130,7 +142,8 @@ theorem abort_one_argument {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hinputs : 1 = f_d.inputs.length) (hbody : f_d.body = .abort :: b)
     (heval : EvalOp D Δ Γ Ω op v Ω_m)
     (htypes : ∀ x τ, f_d.inputs[0]? = some (x, τ) →
-      HasType D Δ Γ ∅ v (τ.substFunDecl f_d αs τs)) :
+      HasType D Δ Γ ∅ v (τ.substFunDecl f_d αs τs))
+    (hvv : v.VariantsValid Γ) (hvvΩ : Env.VariantsValid Γ Ω_m) :
     EvalStmt D Δ Γ Ω (n + 1) (.call p f αs τs [op]) .abort := by
   obtain ⟨σ, hσlft, hσty, hfresh⟩ :=
     exists_freshSubst f_d Γ αs τs Ω_m hwf.1 hwf.2.1 hlenα hlenτ
@@ -140,6 +153,8 @@ theorem abort_one_argument {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (Ω_c := Ω_c) (Ω_e := Ω_c.pushCallFrame Ω_m)
     rfl rfl hdecl hlenα hlenτ hwargs rfl hinputs rfl hσlft hσty rfl ?_
     ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
+    (Env.VariantsValid.pushCallFrame_envCall (fun _ => hvv.mono_live fun _ h => h)
+      fun x w hw => (hvvΩ x w hw).mono_live fun _ h => h)
   · intro k hk op_k hget
     have hk0 : k = 0 := by omega
     subst k

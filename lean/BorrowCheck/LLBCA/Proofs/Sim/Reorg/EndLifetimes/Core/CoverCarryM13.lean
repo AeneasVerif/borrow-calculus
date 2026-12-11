@@ -34,13 +34,14 @@ def Env.CoveredRunBM13 (D : BC.DeclCtx) (Δ : TyVarCtx) (Θ : BC.LftCtx)
 /-- **A class's structural covers across an in-place write** (m13). -/
 theorem Env.CoveredRunBM13.write_m13 {D : BC.DeclCtx} {Δ : TyVarCtx} {Θ : BC.LftCtx}
     {Cls : Env → Path → Prop} {s t : Env} {p : Path} {old new : Value}
-    (h : Env.CoveredRunBM13 D Δ Θ Cls s) (hC : ∀ π, Cls t π → Cls s π)
+    (h : Env.CoveredRunBM13 D Δ Θ Cls s) (hvw : Env.VariantsWf D Δ s)
+    (hC : ∀ π, Cls t π → Cls s π)
     (hr : EnvRead s p old) (hw : EnvWrite s p new t) (hsh : old.SameShape new)
     (hsub : ∀ Α, BC.Subtype D Δ.toBC Θ Α new.toBC old.toBC)
     (hsee : ∀ P m, Value.BcSeeAt old P m → ∃ m', Value.BcSeeAt new P m')
     (hwft : ∀ (q : Path) (c' : Value), EnvRead t q c' → c'.toBC.WellFormed D Δ.toBC) :
     Env.CoveredRunBM13 D Δ Θ Cls t :=
-  fun π hc => (h π (hC π hc)).write_lower_m12 hr hw hsh hsub hsee hwft
+  fun π hc => (h π (hC π hc)).write_lower_m12 hr hw hsh hsub hvw hsee hwft
 
 /-- **Writes keeping the BC view carry structural covers without well-formedness** (m14): as
     `Env.SubjectCoveredBM12.write_lower_m12` for a written node with the old node's BC view, whose
@@ -266,7 +267,7 @@ structure Env.CoverMovingM13 (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.LftCtx)
     BC.LftDead Ξ (some α₀) → Path.Disjoint π_l π_b →
     subtypedValSequence D Δ Ξ (BC.LftSet.filterLe Ξ (some β₀) Α_b) s.loanSet
       v_c (τ_p_b :: τ_s_b) v_p →
-    nl.NoMB → nl.toBC = (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).toBC →
+    nl.NoMB → nl.VariantsWf D Δ.toBC → nl.toBC = (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).toBC →
     EnvWrite s π_l nl Ω₁ →
     EnvWrite Ω₁ π_b
       (if res_b then
@@ -322,7 +323,7 @@ theorem Env.CoveredRunBM13.step_m13 {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       cases v? with
       | none =>
           obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hr
-          refine hcov.write_m13 hC hr hw (Value.SameShape.of_leaf
+          refine hcov.write_m13 hwf.variantsWf hC hr hw (Value.SameShape.of_leaf
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
@@ -332,7 +333,7 @@ theorem Env.CoveredRunBM13.step_m13 {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
           exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl)
       | some w =>
           obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hr
-          refine hcov.write_m13 hC hr hw (Value.SameShape.of_leaf
+          refine hcov.write_m13 hwf.variantsWf hC hr hw (Value.SameShape.of_leaf
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
@@ -344,7 +345,7 @@ theorem Env.CoveredRunBM13.step_m13 {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       cases v? with
       | none =>
           obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hr
-          refine hcov.write_m13 hC hr hw (Value.SameShape.of_leaf
+          refine hcov.write_m13 hwf.variantsWf hC hr hw (Value.SameShape.of_leaf
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
@@ -354,7 +355,7 @@ theorem Env.CoveredRunBM13.step_m13 {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
           exact .shrBorrow rfl rfl (.deadLe hv.1) (.reflOld rfl)
       | some w =>
           obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hr
-          refine hcov.write_m13 hC hr hw (Value.SameShape.of_leaf
+          refine hcov.write_m13 hwf.variantsWf hC hr hw (Value.SameShape.of_leaf
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
@@ -363,7 +364,7 @@ theorem Env.CoveredRunBM13.step_m13 {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
           simp only [Value.toBC]
           exact .shrBorrow rfl rfl (.deadLe hv.1) (.reflOld rfl)
   | shrBorrowKeep hr hd _ hw =>
-      refine hcov.write_m13 hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
+      refine hcov.write_m13 hwf.variantsWf hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
@@ -372,7 +373,7 @@ theorem Env.CoveredRunBM13.step_m13 {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       exact .shrBorrow rfl rfl (.deadLe hd) (.reflOld rfl)
   | shrBorrowKill hr hd hw =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hr
-      refine hcov.write_m13 hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
+      refine hcov.write_m13 hwf.variantsWf hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
@@ -380,7 +381,7 @@ theorem Env.CoveredRunBM13.step_m13 {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       simp only [Value.toBC]
       exact .shrBorrow rfl rfl (.deadLe (hd.leDead hv.1)) (.reflOld rfl)
   | @shrLoan ρ vis ℓ α v hr _ hw =>
-      refine hcov.write_m13 hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
+      refine hcov.write_m13 hwf.variantsWf hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
@@ -394,7 +395,7 @@ theorem Env.CoveredRunBM13.step_m13 {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
           simp only [Value.toBC]
           exact .shrLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
   | mutBorrowKeep hr hd _ hw =>
-      refine hcov.write_m13 hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
+      refine hcov.write_m13 hwf.variantsWf hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
@@ -405,7 +406,7 @@ theorem Env.CoveredRunBM13.step_m13 {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
         | nil => exact ⟨_, .nil⟩
         | mutBorrow hs => exact ⟨_, .mutBorrow hs⟩
   | fakeMutLoan hr _ hw =>
-      refine hcov.write_m13 hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
+      refine hcov.write_m13 hwf.variantsWf hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
@@ -417,7 +418,7 @@ theorem Env.CoveredRunBM13.step_m13 {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       exact .mutLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
   | cyclicMutBorrowKeep hr hw =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hr
-      refine hcov.write_m13 hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
+      refine hcov.write_m13 hwf.variantsWf hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
@@ -426,7 +427,7 @@ theorem Env.CoveredRunBM13.step_m13 {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl)
   | pinnedMutBorrowReset hr _ hw =>
       obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hr
-      refine hcov.write_m13 hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
+      refine hcov.write_m13 hwf.variantsWf hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
@@ -434,7 +435,7 @@ theorem Env.CoveredRunBM13.step_m13 {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl)
   | @cyclicMutLoan ρ vis ℓ Αc α τf τs hr _ hw =>
-      refine hcov.write_m13 hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
+      refine hcov.write_m13 hwf.variantsWf hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
@@ -445,7 +446,7 @@ theorem Env.CoveredRunBM13.step_m13 {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
           simp only [Value.toBC]
           exact .mutLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
   | @resBorrowKeep ρ res ℓ α₀ α β₀ β τp τf0 τf τs hr hd _ hw =>
-      refine hcov.write_m13 hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
+      refine hcov.write_m13 hwf.variantsWf hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
@@ -459,7 +460,7 @@ theorem Env.CoveredRunBM13.step_m13 {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
           exact .resBorrow (α := some α) (α' := some α) rfl rfl (.reflOld rfl) (.deadLe hd)
             (.reflOld rfl) (.reflOld rfl)
   | cyclicResBorrowKeep hr hd _ hw =>
-      refine hcov.write_m13 hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
+      refine hcov.write_m13 hwf.variantsWf hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
@@ -468,7 +469,7 @@ theorem Env.CoveredRunBM13.step_m13 {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
   | activatedResBorrow hr hα hβ hw =>
       subst hα hβ
-      refine hcov.write_m13 hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
+      refine hcov.write_m13 hwf.variantsWf hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
@@ -477,7 +478,7 @@ theorem Env.CoveredRunBM13.step_m13 {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       exact .resBorrow rfl rfl (BC.LftEq.endLifetime _ _).2 (BC.LftEq.endLifetime _ _).1
         (.reflOld rfl) (.reflOld rfl)
   | @resLoanKeep ρ res vis ℓ α₀ β₀ α β τp τf τs vc hr hd _ hw =>
-      refine hcov.write_m13 hC hr hw (Value.SameShape.of_leaf
+      refine hcov.write_m13 hwf.variantsWf hC hr hw (Value.SameShape.of_leaf
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => cases res with | _ => rfl)
         (fun e => by cases e with | _ => cases res with | _ => rfl)
@@ -491,7 +492,7 @@ theorem Env.CoveredRunBM13.step_m13 {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
           exact .resLoan rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl) (.reflOld rfl) (.reflOld rfl)
   | activatedResLoan hr hα hβ hw =>
       subst hα hβ
-      refine hcov.write_m13 hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
+      refine hcov.write_m13 hwf.variantsWf hC hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
@@ -514,7 +515,8 @@ theorem Env.CoveredRunBM13.step_m13 {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       exact hmove.cyclicMutBorrow hwf hΞ hcov hC hrb hrl hdisj hw₁ hseq hw₂
   | resBorrowActivate hrl hrb hα₀ hdisj _ _ hseq hvb hvb' hβ hvis hvl hvl' hvl'' hw₁ hw₂ =>
       subst hvb hvb' hβ hvis hvl hvl' hvl''
-      refine hmove.resBorrowActivate hwf hΞ hcov hC hrl hrb hα₀ hdisj hseq ?_ ?_ hw₁ hw₂
+      refine hmove.resBorrowActivate hwf hΞ hcov hC hrl hrb hα₀ hdisj hseq ?_
+        Value.resBorrowActivate_loan_variantsWf ?_ hw₁ hw₂
       · exact Value.resBorrowActivate_loan_noMB
       · exact Value.resBorrowActivate_loan_toBC
   | resBorrowCyclic hrl hrc hα₀ hvb hvb' hwc hβ hvis hvl hvl' hvl'' hw =>

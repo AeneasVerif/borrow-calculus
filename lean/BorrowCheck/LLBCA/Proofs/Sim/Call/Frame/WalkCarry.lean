@@ -34,7 +34,8 @@ theorem _root_.BorrowCheck.LLBCA.Value.IsContentContainer.initLfts_eq {K : Value
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | bot | fnPtr | ifThenElse => simp_all [Value.IsContentContainer, Value.initLfts]
+  | cyclicResLoan | box | variants | bot | fnPtr | ifThenElse =>
+      simp_all [Value.IsContentContainer, Value.initLfts]
 
 /-- **The `RevealCarry` payload across a walk**, in one environment. -/
 theorem Env.RevealPayload.walk {D : BC.DeclCtx} {Δ : TyVarCtx} {G : BC.LftCtx}
@@ -142,11 +143,11 @@ theorem Env.KillCarry.walk_of_below {D : BC.DeclCtx} {Δ : TyVarCtx} {L Φ : Nat
   have hctK' : K'.IsContentContainer := (hwK.isContentContainer_cons).mpr hctK
   have hold : Env.KillCarryOld D Δ L Φ Ξ Ω Ξ Ω' := by
     refine ⟨Env.KillStepsCarry.one_write hr hw (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
-        hK hin, (Env.RevealCarry.walk hD hwf hah hr hctK hKc hwK hw t hP37b hFz hW).mono
+        hK hin (.inr hto), (Env.RevealCarry.walk hD hwf hah hr hctK hKc hwK hw t hP37b hFz hW).mono
         fun _ => Finset.sdiff_subset,
       Env.FrzCarry.walk hr hctK' hw ha,
       .ofReal (Env.KillStepsCarryV.one_write hr hw (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
-        hK hinV), hanch⟩
+        hK hinV (.inr hto)), hanch⟩
   exact Env.KillCarry.ofOld hold ho
 
 end BorrowCheck.LLBCA.Call

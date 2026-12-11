@@ -44,11 +44,22 @@ def Ty.LCv (A : List Nat) : Ty → Prop
         Tys.LCv (n :: A) τs ∧ Ty.LCv (n :: A) τ
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => Ty.LCv A τ₀ ∧ Ty.LCv A τ₁
+  | .variants _ _ V => Variants.LCv A V
 
 /-- `Ty.LCv`, pointwise. Proof-only. -/
 def Tys.LCv (A : List Nat) : List Ty → Prop
   | [] => True
   | τ :: τs => Ty.LCv A τ ∧ Tys.LCv A τs
+
+/-- `Ty.LCv` on the field types of a set of variants. Proof-only. -/
+def Variants.LCv (A : List Nat) : List (Option (List Ty)) → Prop
+  | [] => True
+  | υs? :: V => OptTys.LCv A υs? ∧ Variants.LCv A V
+
+/-- `Ty.LCv` on optional field types. Proof-only. -/
+def OptTys.LCv (A : List Nat) : Option (List Ty) → Prop
+  | none => True
+  | some υs => Tys.LCv A υs
 end
 
 theorem Tys.LCv_iff {τs : List Ty} :
@@ -57,11 +68,32 @@ theorem Tys.LCv_iff {τs : List Ty} :
   | nil => simp [Tys.LCv]
   | cons τ τs ih => simp [Tys.LCv, ih]
 
+theorem OptTys.LCv_iff {A : List Nat} {υs? : Option (List Ty)} :
+    OptTys.LCv A υs? ↔ ∀ υs, υs? = some υs → ∀ υ ∈ υs, Ty.LCv A υ := by
+  cases υs? with
+  | none => simp [OptTys.LCv]
+  | some υs => simp [OptTys.LCv, Tys.LCv_iff]
+
+theorem Variants.LCv_iff {A : List Nat} {V : List (Option (List Ty))} :
+    Variants.LCv A V ↔ ∀ υs, some υs ∈ V → ∀ υ ∈ υs, Ty.LCv A υ := by
+  induction V with
+  | nil => simp [Variants.LCv]
+  | cons υs? V ih =>
+      simp only [Variants.LCv, ih, OptTys.LCv_iff, List.mem_cons]
+      constructor
+      · rintro ⟨h₀, h⟩ υs (he | hmem)
+        · exact h₀ υs he.symm
+        · exact h υs hmem
+      · intro h
+        exact ⟨fun υs he => h υs (Or.inl he.symm), fun υs hmem => h υs (Or.inr hmem)⟩
+
 /-- Local closedness implies local closedness outside the layout annotations. -/
 theorem Ty.ClosedIn.toLCvIn (τ : Ty) : ∀ (A : List Nat), τ.ClosedIn A → τ.LCv A := by
   apply Ty.rec
     (motive_1 := fun τ => ∀ (A : List Nat), τ.ClosedIn A → τ.LCv A)
     (motive_2 := fun τs => ∀ (A : List Nat), Tys.ClosedIn A τs → Tys.LCv A τs)
+    (motive_3 := fun V => ∀ (A : List Nat), Variants.ClosedIn A V → Variants.LCv A V)
+    (motive_4 := fun υs? => ∀ (A : List Nat), OptTys.ClosedIn A υs? → OptTys.LCv A υs?)
     (t := τ)
   case lit | var | symbolic | bot => intros; simp only [Ty.LCv]
   case tuple =>
@@ -105,10 +137,22 @@ theorem Ty.ClosedIn.toLCvIn (τ : Ty) : ∀ (A : List Nat), τ.ClosedIn A → τ
     intro s τ₀ τ₁ ih₀ ih₁ A h
     simp only [Ty.ClosedIn, Ty.LCv] at h ⊢
     exact ⟨ih₀ A h.1, ih₁ A h.2⟩
+  case variants =>
+    intro T τs V _ ihV A h
+    simp only [Ty.ClosedIn, Ty.LCv] at h ⊢
+    exact ihV A h.2
   case nil => intros; trivial
   case cons =>
     intro τ τs ih ihs A h
     exact ⟨ih A h.1, ihs A h.2⟩
+  case nil => intros; trivial
+  case cons =>
+    intro υs? V h₀ h A hc
+    exact ⟨h₀ A hc.1, h A hc.2⟩
+  case none => intros; trivial
+  case some =>
+    intro υs ih A hc
+    exact ih A hc
 
 private theorem LftVar.closedIn_append' {α : Option LftVar} {A : List Nat}
     (B : List Nat) (h : LftVar.ClosedIn A α) : LftVar.ClosedIn (A ++ B) α := by
@@ -127,6 +171,8 @@ theorem Ty.LCv.append (B : List Nat) (τ : Ty) :
   apply Ty.rec
     (motive_1 := fun τ => ∀ (A : List Nat), τ.LCv A → τ.LCv (A ++ B))
     (motive_2 := fun τs => ∀ (A : List Nat), Tys.LCv A τs → Tys.LCv (A ++ B) τs)
+    (motive_3 := fun V => ∀ (A : List Nat), Variants.LCv A V → Variants.LCv (A ++ B) V)
+    (motive_4 := fun υs? => ∀ (A : List Nat), OptTys.LCv A υs? → OptTys.LCv (A ++ B) υs?)
     (t := τ)
   case lit | var | symbolic | bot => intros; simp only [Ty.LCv]
   case tuple =>
@@ -173,10 +219,22 @@ theorem Ty.LCv.append (B : List Nat) (τ : Ty) :
     intro s τ₀ τ₁ ih₀ ih₁ A h
     simp only [Ty.LCv] at h ⊢
     exact ⟨ih₀ A h.1, ih₁ A h.2⟩
+  case variants =>
+    intro T τs V _ ihV A h
+    simp only [Ty.LCv] at h ⊢
+    exact ihV A h
   case nil => intros; trivial
   case cons =>
     intro τ τs ih ihs A h
     exact ⟨ih A h.1, ihs A h.2⟩
+  case nil => intros; trivial
+  case cons =>
+    intro υs? V h₀ h A hc
+    exact ⟨h₀ A hc.1, h A hc.2⟩
+  case none => intros; trivial
+  case some =>
+    intro υs ih A hc
+    exact ih A hc
 
 /-- Local closedness implies local closedness outside the layout annotations. -/
 theorem Ty.ClosedIn.toLCv' (τ : Ty) : ∀ (A : List Nat), τ.Closed → τ.LCv A := fun A h =>
@@ -191,6 +249,10 @@ theorem Ty.LCv_openLft {n : Nat} {βs : List (Option Lifetime)}
       (τ.open βs A.length).LCv A)
     (motive_2 := fun τs => ∀ (A : List Nat), Tys.LCv (A ++ [n]) τs →
       Tys.LCv A (τs.map (Ty.open βs A.length)))
+    (motive_3 := fun V => ∀ (A : List Nat), Variants.LCv (A ++ [n]) V →
+      Variants.LCv A (V.map (Option.map (List.map (Ty.open βs A.length)))))
+    (motive_4 := fun υs? => ∀ (A : List Nat), OptTys.LCv (A ++ [n]) υs? →
+      OptTys.LCv A (υs?.map (List.map (Ty.open βs A.length))))
     (t := τ)
   case lit | var | symbolic | bot => intros; simp only [Ty.open, Ty.LCv]
   case tuple =>
@@ -242,10 +304,22 @@ theorem Ty.LCv_openLft {n : Nat} {βs : List (Option Lifetime)}
     intro s τ₀ τ₁ ih₀ ih₁ A h
     simp only [Ty.open, Ty.LCv] at h ⊢
     exact ⟨ih₀ A h.1, ih₁ A h.2⟩
+  case variants =>
+    intro T τs V _ ihV A h
+    simp only [Ty.open_variants, Ty.LCv] at h ⊢
+    exact ihV A h
   case nil => intros; trivial
   case cons =>
     intro τ τs ih ihs A h
     exact ⟨ih A h.1, ihs A h.2⟩
+  case nil => intros; trivial
+  case cons =>
+    intro υs? V h₀ h A hc
+    exact ⟨h₀ A hc.1, h A hc.2⟩
+  case none => intros; trivial
+  case some =>
+    intro υs ih A hc
+    exact ih A hc
 
 /-- Opening the body of a function pointer closes it outside the layout
     annotations. -/
@@ -262,6 +336,11 @@ theorem Ty.LCv_of_openLft {n : Nat} {βs : List (Option Lifetime)}
       τ.LCv (A ++ [n]))
     (motive_2 := fun τs => ∀ (A : List Nat),
       Tys.LCv A (τs.map (Ty.open βs A.length)) → Tys.LCv (A ++ [n]) τs)
+    (motive_3 := fun V => ∀ (A : List Nat),
+      Variants.LCv A (V.map (Option.map (List.map (Ty.open βs A.length)))) →
+        Variants.LCv (A ++ [n]) V)
+    (motive_4 := fun υs? => ∀ (A : List Nat),
+      OptTys.LCv A (υs?.map (List.map (Ty.open βs A.length))) → OptTys.LCv (A ++ [n]) υs?)
     (t := τ)
   case lit | var | symbolic | bot => intros; simp only [Ty.LCv]
   case tuple =>
@@ -310,10 +389,22 @@ theorem Ty.LCv_of_openLft {n : Nat} {βs : List (Option Lifetime)}
     intro s τ₀ τ₁ ih₀ ih₁ A h
     simp only [Ty.open, Ty.LCv] at h ⊢
     exact ⟨ih₀ A h.1, ih₁ A h.2⟩
+  case variants =>
+    intro T τs V _ ihV A h
+    simp only [Ty.open_variants, Ty.LCv] at h ⊢
+    exact ihV A h
   case nil => intros; trivial
   case cons =>
     intro τ τs ih ihs A h
     exact ⟨ih A h.1, ihs A h.2⟩
+  case nil => intros; trivial
+  case cons =>
+    intro υs? V h₀ h A hc
+    exact ⟨h₀ A hc.1, h A hc.2⟩
+  case none => intros; trivial
+  case some =>
+    intro υs ih A hc
+    exact ih A hc
 
 theorem Tys.allValid_iff {Γ : LftCtx} {τs : List Ty} :
     Tys.ValidLifetimes Γ τs ↔ ∀ τ ∈ τs, τ.ValidLifetimes Γ :=

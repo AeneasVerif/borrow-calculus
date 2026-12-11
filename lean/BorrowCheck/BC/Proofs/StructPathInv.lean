@@ -337,7 +337,7 @@ theorem Ty.alphaS_empty {Γ : LftCtx} : ∀ (σ : Ty) (Q : PathElems),
   | .cons .., .loan :: _ => by simp only [Ty.alphaS]
   | .lit _, _ | .symbolic .., _ | .shrBorrow .., _ | .mutLoan .., _ | .shrLoan .., _
   | .resLoan .., _ | .resBorrow .., _ | .bot _, _ | .adt .., _ | .ifThenElse .., _
-  | .fnPtr .., _ | .var _, _ => by simp only [Ty.alphaS]
+  | .fnPtr .., _ | .var _, _ | .variants .., _ => by simp only [Ty.alphaS]
 
 /-- NORM's leaf at a dead region (R9.2 (i) item 2): if `&α mut (τ_p | τ_c) ≤ &β mut (τ'_p | τ'_c)`
     at the empty index and `β` is dead, then `&∅ mut (τ_p | τ_c) ≤ &β mut (τ'_p | τ'_c)`, unless

@@ -293,6 +293,16 @@ theorem Value.ReadMode.read {Δ : TyVarCtx} {K Γw : BC.LftCtx} {Ω : Env}
           rw [hget] at h
           exact .of_forgettable (BC.Ctx.Le.extend_anchor_le hle' hpairs) h
       | _ => simp only [reduceCtorEq] at *
+  | fieldVariants hv hlookup hP _ ih =>
+      subst hP
+      have hstep := Read.fieldVariants hv hlookup rfl (Read.base rfl rfl)
+      subst hv
+      refine ih (henv.append hstep) (hwf.read_at hstep) (hm.step hD hstep nofun ?_)
+      intro Αf inside Γf hle' hf
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      have h := hf.variants_get _ hi
+      rw [hget] at h
+      exact .of_forgettable hle' h
 
 /-- **Every value read in `Ω` has a mode**, when the bindings have dead fold anchors in `K`
     (`anchors_dead`, `Env.HiddenWfEnd`). -/
@@ -727,6 +737,36 @@ theorem Value.EndableEvidence.readOf {Δ : TyVarCtx}
         exact .endable rfl (Value.Endable.of_wellFormed_frozen
           (fun γ hmem => (Finset.mem_filter.mp (hfr' hmem)).1)
           (hwf'.read_at hstep) (hfz'.read hstep) hgroup)
+  | @fieldVariants _ _ component T n τs values V index _ Q hvalue hlookup hP hinner ih =>
+      subst hvalue
+      have henv' := henv.append (Read.fieldVariants rfl hlookup rfl (Read.base rfl rfl))
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      have hwfComponent := Values.WellFormed.get hwf.2.2 index hi
+      have hvalidComponent := Values.AllValidLifetimes.get hvalid.1 index hi
+      rw [hget] at hwfComponent hvalidComponent
+      refine ih henv' hwfComponent hvalidComponent ?_
+      cases hevidence with
+      | endable heq hend =>
+          have hendV : (Value.variants T n τs values V).Endable D Δ (Γ.kill Alpha) :=
+            heq.symm ▸ hend
+          simp only [Value.Endable] at hendV
+          exact .endable rfl (by rw [← hget]; exact hendV.1 _ (List.getElem_mem hi))
+      | forgettable heq hle' hforget =>
+          subst heq
+          have h := hforget.variants_get index hi
+          rw [hget] at h
+          exact .forgettable rfl hle' h
+      | source heq hsource =>
+          have hsourceV : BCValueEndableSource D Δ Γ Γv Alpha
+              (Value.variants T n τs values V).toBC := heq.symm ▸ hsource
+          have hn : n < V.length := hwf.variants_lt_length_ksb
+          have hs := BCValueEndableSource_childSources hwfK.declsWf
+            (by simpa only [Value.toBC] using hwf.toBC) (by simpa only [Value.toBC,
+                BC.Ty.Closed] using (hwf.weak hwfK.declsWf).toBC_closed) hsourceV
+          simp only [Value.toBC, BCValueChildSources] at hs
+          have hc := hs n _ (BC.Variants.lookup_set_self (by simpa using hn)) index
+            (by simpa using hi)
+          exact .source rfl (by simpa only [List.getElem_map, hget] using hc)
 
 theorem extend_nil_frozen_subset (Γ : BC.LftCtx) (X : List Lifetime) :
     (Γ.extend X []).frozen ⊆ Γ.frozen :=
@@ -928,7 +968,7 @@ theorem Env.ReorgInvariant.hardCovered_evidenceH {Δ : TyVarCtx}
         | virtualMutLoan _ hP | fakeMutLoan _ hP | bot _ hP | deadMutBorrow _ hP
         | deadShrBorrow _ hP | shrLoan _ hP
         | activatedResBorrow _ hP | resLoan _ hP | activatedResLoan _ hP
-        | cyclicResLoan _ hP | fieldTuple _ _ hP | fieldAdt _ _ hP
+        | cyclicResLoan _ hP | fieldTuple _ _ hP | fieldAdt _ _ hP | fieldVariants _ _ hP
         | ifThenElse _ hP => cases hP
       subst heq
       cases hcov with

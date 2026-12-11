@@ -44,6 +44,12 @@ theorem Read.hidden_subset {w r : Value} {P : PathElems} (h : Read w P r) :
       intro η hη
       simp only [Value.hidden]
       exact Values.mem_hidden_of_getElem hi (hget ▸ ih η hη)
+  | fieldVariants hv hl _ _ ih =>
+      subst hv
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
+      intro η hη
+      simp only [Value.hidden]
+      exact Values.mem_hidden_of_getElem hi (hget ▸ ih η hη)
   | fieldAdt hv hl _ _ ih =>
       subst hv
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
@@ -67,6 +73,17 @@ theorem Write.hidden_subset {w w' nt : Value} {P : PathElems} (h : Write w P nt 
       subst hout
       exact fun _ h => Or.inr h
   | fieldTuple hv hl _ hout _ ih =>
+      subst hv hout
+      intro η hη
+      simp only [Value.hidden] at hη ⊢
+      rcases Values.mem_hidden_set hη with h | h
+      · exact Or.inl h
+      · rcases ih η h with h | h
+        · exact Or.inl (by
+            obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
+            exact Values.mem_hidden_of_getElem hi (hget ▸ h))
+        · exact Or.inr h
+  | fieldVariants hv hl _ hout _ ih =>
       subst hv hout
       intro η hη
       simp only [Value.hidden] at hη ⊢
@@ -131,6 +148,16 @@ theorem Write.hidden_superset {w w' nt : Value} {P : PathElems} (h : Write w P n
       subst hv hout
       obtain ⟨r, hr, hsup⟩ := ih
       refine ⟨r, .fieldTuple rfl hl hP hr, fun η hη => ?_⟩
+      simp only [Value.hidden] at hη ⊢
+      rcases Values.mem_hidden_set_rev hl hη with h | h
+      · exact Or.inl h
+      · rcases hsup η h with h | h
+        · exact Or.inl (Values.mem_hidden_set_self hl h)
+        · exact Or.inr h
+  | fieldVariants hv hl hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hsup⟩ := ih
+      refine ⟨r, .fieldVariants rfl hl hP hr, fun η hη => ?_⟩
       simp only [Value.hidden] at hη ⊢
       rcases Values.mem_hidden_set_rev hl hη with h | h
       · exact Or.inl h
@@ -238,6 +265,10 @@ theorem Write.hidden_eq_of_nil {w w' nt : Value} {P : PathElems} (h : Write w P 
       subst hv hout
       simp only [Value.hidden]
       exact Values.hidden_set_eq hl (ih hnt fun r hr => hold r (.fieldTuple rfl hl hP hr))
+  | fieldVariants hv hl hP hout _ ih =>
+      subst hv hout
+      simp only [Value.hidden]
+      exact Values.hidden_set_eq hl (ih hnt fun r hr => hold r (.fieldVariants rfl hl hP hr))
   | fieldAdt hv hl hP hout _ ih =>
       subst hv hout
       simp only [Value.hidden]
@@ -318,6 +349,10 @@ theorem Write.hidden_eq {w w' nt : Value} {P : PathElems} (h : Write w P nt w')
       subst hv hout
       simp only [Value.hidden]
       exact Values.hidden_set_eq hl (ih fun r hr => hold r (.fieldTuple rfl hl hP hr))
+  | fieldVariants hv hl hP hout _ ih =>
+      subst hv hout
+      simp only [Value.hidden]
+      exact Values.hidden_set_eq hl (ih fun r hr => hold r (.fieldVariants rfl hl hP hr))
   | fieldAdt hv hl hP hout _ ih =>
       subst hv hout
       simp only [Value.hidden]
@@ -626,6 +661,9 @@ theorem Value.EndLifetimes.hidden_eq {D : BC.DeclCtx} {Γ : LftCtx} {v v' : Valu
   | tuple hv hv' hlen _ ih =>
       subst hv hv'
       exact Values.hidden_eq_of_get hlen fun i hi _ => ih i hi
+  | variants hv hv' hlen _ _ ih =>
+      subst hv hv'
+      exact Values.hidden_eq_of_get hlen fun i hi _ => ih i hi
   | mutBorrow => subst_vars; simp only [Value.hidden]; assumption
   | deadMutBorrowNone => subst_vars; rfl
   | cyclicMutBorrow => subst_vars; simp only [Value.hidden]; assumption
@@ -675,6 +713,11 @@ theorem Value.EndLifetimes.anchorsHidden {D : BC.DeclCtx} {Γ : LftCtx} {v v' : 
       intro ha
       exact Values.AnchorsHidden.of_get fun k hk =>
         ih k (by omega) (Values.AnchorsHidden.get ha k (by omega))
+  | variants hv hv' hlen _ _ ih =>
+      subst hv hv'
+      intro ha
+      exact Values.AnchorsHidden.of_get fun k hk =>
+        ih k (by omega) (Values.AnchorsHidden.get ha k (by omega))
   | mutBorrow => subst_vars; simp only [Value.AnchorsHidden]; assumption
   | deadMutBorrowNone => subst_vars; intro; trivial
   | cyclicMutBorrow => subst_vars; simp only [Value.AnchorsHidden]; assumption
@@ -717,6 +760,11 @@ theorem Value.EndLifetimes.anchorsHidden_of_dead {D : BC.DeclCtx} {Γ : LftCtx} 
   | botNone => subst_vars; intro; trivial
   | botSome | deadMutBorrowSome | deadShrBorrowSome => subst_vars; intro; trivial
   | tuple hv hv' hlen _ ih =>
+      subst hv hv'
+      intro ha
+      exact Values.AnchorsHidden.of_get fun k hk =>
+        ih k (by omega) (Values.AnchorsDead.get ha k (by omega))
+  | variants hv hv' hlen _ _ ih =>
       subst hv hv'
       intro ha
       exact Values.AnchorsHidden.of_get fun k hk =>
@@ -770,6 +818,11 @@ theorem Write.anchorsHidden {w w' nt : Value} {P : PathElems} (h : Write w P nt 
   | activatedResLoan hv _ hout _ ih => subst hv hout; exact ih hnt
   | cyclicResLoan hv _ hout _ ih => subst hv hout; exact ih hnt
   | fieldTuple hv hl _ hout _ ih =>
+      subst hv hout
+      intro ha
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
+      exact Values.AnchorsHidden.set ha (ih hnt (hget ▸ Values.AnchorsHidden.get ha _ hi))
+  | fieldVariants hv hl _ hout _ ih =>
       subst hv hout
       intro ha
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
@@ -831,6 +884,12 @@ theorem Write.anchorsHidden_of_read {w w' nt : Value} {P : PathElems} (h : Write
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
       exact Values.AnchorsHidden.set ha (ih (fun r hr => hold r (.fieldTuple rfl hl hP hr))
         (hget ▸ Values.AnchorsHidden.get ha _ hi))
+  | fieldVariants hv hl hP hout _ ih =>
+      subst hv hout
+      intro ha
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
+      exact Values.AnchorsHidden.set ha (ih (fun r hr => hold r (.fieldVariants rfl hl hP hr))
+        (hget ▸ Values.AnchorsHidden.get ha _ hi))
   | fieldAdt hv hl hP hout _ ih =>
       subst hv hout
       rintro ⟨hζ, ha⟩
@@ -856,6 +915,12 @@ theorem Read.anchorsHidden {w r : Value} {P : PathElems} (h : Read w P r)
       subst hp
       exact absurd List.mem_cons_self hP
   | fieldTuple hv hl hp _ ih =>
+      subst hv hp
+      intro ha
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
+      exact ih (fun h => hP (List.mem_cons_of_mem _ h))
+        (hget ▸ Values.AnchorsHidden.get ha _ hi)
+  | fieldVariants hv hl hp _ ih =>
       subst hv hp
       intro ha
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
@@ -908,6 +973,11 @@ theorem Write.anchorsDead {Γ : LftCtx} {w w' nt : Value} {P : PathElems} (h : W
       intro ha
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
       exact Values.AnchorsDead.set ha (ih hnt (hget ▸ Values.AnchorsDead.get ha _ hi))
+  | fieldVariants hv hl _ hout _ ih =>
+      subst hv hout
+      intro ha
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
+      exact Values.AnchorsDead.set ha (ih hnt (hget ▸ Values.AnchorsDead.get ha _ hi))
   | fieldAdt hv hl _ hout _ ih =>
       subst hv hout
       rintro ⟨hζ, ha⟩
@@ -930,6 +1000,12 @@ theorem Read.anchorsDead {Γ : LftCtx} {w r : Value} {P : PathElems} (h : Read w
       subst hp
       exact absurd List.mem_cons_self hP
   | fieldTuple hv hl hp _ ih =>
+      subst hv hp
+      intro ha
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
+      exact ih (fun h => hP (List.mem_cons_of_mem _ h))
+        (hget ▸ Values.AnchorsDead.get ha _ hi)
+  | fieldVariants hv hl hp _ ih =>
       subst hv hp
       intro ha
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hl
@@ -972,6 +1048,11 @@ theorem Write.hidden_perm {w w' nt : Value} {P : PathElems} (h : Write w P nt w'
       subst hv hout
       obtain ⟨r, hr, hp⟩ := ih
       exact ⟨r, .fieldTuple rfl hl hP hr, by
+        simpa only [Value.hidden] using Values.hidden_set_perm hp hl⟩
+  | fieldVariants hv hl hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .fieldVariants rfl hl hP hr, by
         simpa only [Value.hidden] using Values.hidden_set_perm hp hl⟩
   | fieldAdt hv hl hP hout _ ih =>
       subst hv hout
@@ -1114,6 +1195,11 @@ theorem Write.folds_perm {w w' nt : Value} {P : PathElems} (h : Write w P nt w')
       obtain ⟨r, hr, hp⟩ := ih
       exact ⟨r, .fieldTuple rfl hl hP hr, by
         simpa only [Value.folds] using Values.folds_set_perm hp hl⟩
+  | fieldVariants hv hl hP hout _ ih =>
+      subst hv hout
+      obtain ⟨r, hr, hp⟩ := ih
+      exact ⟨r, .fieldVariants rfl hl hP hr, by
+        simpa only [Value.folds, List.cons_append] using (Values.folds_set_perm hp hl).cons _⟩
   | fieldAdt hv hl hP hout _ ih =>
       subst hv hout
       obtain ⟨r, hr, hp⟩ := ih
@@ -1317,6 +1403,11 @@ theorem Value.AllValidLifetimes.foldAnchor_live {Γ : BC.LftCtx} :
   | .lit _ _, _, f, hf => by simp [Value.folds] at hf
   | .var _ v, h, f, hf => Value.AllValidLifetimes.foldAnchor_live v h f hf
   | .tuple vs, h, f, hf => Values.AllValidLifetimes.foldAnchor_live vs h f hf
+  | .variants _ _ _ vs _, h, f, hf => by
+      simp only [Value.folds, List.mem_cons] at hf
+      rcases hf with rfl | hf
+      · exact BC.LftValid_none
+      · exact Values.AllValidLifetimes.foldAnchor_live vs h.1 f hf
   | .mutLoan .., _, f, hf => by simp [Value.folds] at hf
   | .mutBorrow _ _ _ _ _ v, h, f, hf => Value.AllValidLifetimes.foldAnchor_live v h.2.2.2.2 f hf
   | .deadMutBorrow _ _ _ _ _ none, _, f, hf => by simp [Value.folds] at hf
@@ -1467,6 +1558,9 @@ theorem BC.Ty.AllFrozen.mono
       simp only [BC.Ty.AllFrozen] at h ⊢
       intro τ hmem
       exact ihs τ hmem (h τ hmem)
+  | variants T τs V _ ihV =>
+      simp only [BC.Ty.AllFrozen] at h ⊢
+      exact fun υs hυs υ hmem => ihV υs hυs υ hmem (h υs hυs υ hmem)
   | mutBorrow α τ_p τ_c ihp ihc =>
       simp only [BC.Ty.AllFrozen] at h ⊢
       exact ⟨hopt α h.1,
@@ -1550,6 +1644,33 @@ private theorem lifetimes_foldl_set_subset {vs : List Value} {i : Nat} {old new 
     exact Finset.mem_union_left _ (mem_foldl_union_lifetimes.mpr
       (Or.inr ⟨vs[j].toBC, List.mem_map.mpr ⟨vs[j], List.getElem_mem hj', rfl⟩, hxτ⟩))
 
+/-- Rewriting the fields of the actual constructor of a set of variants adds to the lifetimes of
+    its BC view at most the lifetimes `S` that the new fields add. Positional: the other entries
+    of the list of variants are kept by `List.set`. -/
+private theorem variants_set_lifetimes_subset {T : String} {τs : List BC.Ty}
+    {V : List (Option (List BC.Ty))} {n : Nat} {vs vs' : List Value} {S : Finset Lifetime}
+    (h : ∀ x, ∀ w ∈ vs', x ∈ w.toBC.lifetimes → (∃ w₀ ∈ vs, x ∈ w₀.toBC.lifetimes) ∨ x ∈ S) :
+    (BC.Ty.variants T τs (V.set n (some (vs'.map Value.toBC)))).lifetimes ⊆
+      (BC.Ty.variants T τs (V.set n (some (vs.map Value.toBC)))).lifetimes ∪ S := by
+  intro x hx
+  obtain ⟨υs, hυs, υ, hυ, hxυ⟩ := BC.Ty.mem_lifetimes_variants.mp hx
+  obtain ⟨m, hm, he⟩ := List.getElem_of_mem hυs
+  by_cases hmn : m = n
+  · subst hmn
+    rw [List.getElem_set_self] at he
+    cases he
+    obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ
+    rcases h x w hw hxυ with ⟨w₀, hw₀, hx₀⟩ | hS
+    · refine Finset.mem_union_left _ (BC.Ty.mem_lifetimes_variants.mpr
+        ⟨vs.map Value.toBC, ?_, w₀.toBC, List.mem_map_of_mem hw₀, hx₀⟩)
+      exact List.mem_iff_getElem.mpr ⟨m, by simpa using hm,
+        List.getElem_set_self ..⟩
+    · exact Finset.mem_union_right _ hS
+  · refine Finset.mem_union_left _ (BC.Ty.mem_lifetimes_variants.mpr ⟨υs, ?_, υ, hυ, hxυ⟩)
+    refine List.mem_iff_getElem.mpr ⟨m, by simpa using hm, ?_⟩
+    rw [List.getElem_set_ne (Ne.symm hmn)] at he ⊢
+    exact he
+
 /-- Writing a subvalue adds to the lifetimes of the BC view at most those of the BC view of
     the written value. -/
 theorem Write.toBC_lifetimes_subset {source target new : Value} {P : PathElems}
@@ -1621,6 +1742,16 @@ theorem Write.toBC_lifetimes_subset {source target new : Value} {P : PathElems}
       subst_vars
       simp only [Value.toBC, BC.Ty.lifetimes]
       exact lifetimes_foldl_set_subset hget ih
+  | fieldVariants hv hget hP hout hinner ih =>
+      subst_vars
+      obtain ⟨hi, hold⟩ := List.getElem?_eq_some_iff.mp hget
+      simp only [Value.toBC]
+      refine variants_set_lifetimes_subset fun x w hw hx => ?_
+      rcases List.mem_or_eq_of_mem_set hw with hw | rfl
+      · exact .inl ⟨w, hw, hx⟩
+      · rcases Finset.mem_union.mp (ih hx) with h | h
+        · exact .inl ⟨_, hold ▸ List.getElem_mem hi, h⟩
+        · exact .inr h
   | @fieldAdt source new target inner inner' T n cons αs τs vs _ _ _ i P Q
       hv hget hP hout hinner ih =>
       subst_vars
@@ -1757,6 +1888,27 @@ theorem Write.toBC_lifetimes_visible {source target new old : Value} {P : PathEl
       subst_vars
       simp only [Value.toBC, BC.Ty.lifetimes]
       exact lifetimes_foldl_set_visible hget (ih (hread.after_child hget))
+  | @fieldVariants source new target υ_f υ' T n τs vs V f P Q hv hget hP hout hinner ih =>
+      subst_vars
+      obtain ⟨hi, hold⟩ := List.getElem?_eq_some_iff.mp hget
+      rcases ih (hread.after_child hget) with h | h
+      · refine .inl ?_
+        simp only [Value.toBC]
+        have hsub := variants_set_lifetimes_subset (T := T) (τs := τs) (V := V) (n := n)
+          (vs := vs) (vs' := vs.set f υ') (S := ∅) fun x w hw hx => by
+            rcases List.mem_or_eq_of_mem_set hw with hw | rfl
+            · exact .inl ⟨w, hw, hx⟩
+            · exact .inl ⟨_, hold ▸ List.getElem_mem hi, h hx⟩
+        simpa using hsub
+      · by_cases hn : n < V.length
+        · refine .inr fun x hx => ?_
+          simp only [Value.toBC]
+          exact BC.Ty.mem_lifetimes_variants.mpr ⟨vs.map Value.toBC,
+            List.mem_iff_getElem.mpr ⟨n, by rw [List.length_set]; exact hn,
+              List.getElem_set_self ..⟩,
+            υ_f.toBC, List.mem_map_of_mem (hold ▸ List.getElem_mem hi), h hx⟩
+        · refine .inl (Finset.subset_of_eq ?_)
+          simp only [Value.toBC, List.set_eq_of_length_le (Nat.le_of_not_lt hn)]
   | @fieldAdt source new target inner inner' T n cons αs τs vs _ _ _ i P Q
       hv hget hP hout hinner ih =>
       subst_vars

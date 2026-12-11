@@ -206,6 +206,10 @@ theorem setChildTuD_twice {v c a b : Value} {e : PathElem}
       cases e with
       | field i => simp [Value.setChildTuD, List.set_set]
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+  | variants T n τs vs V =>
+      cases e with
+      | field i => simp [Value.setChildTuD, List.set_set]
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
   | bot o τ =>
       cases o with
       | none =>
@@ -406,9 +410,11 @@ theorem anchorRewrite_carry0 {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs halOut hwfOut hmbOut hsbOut
     (hwK.acKept hrK hQ.bot_not_mem hanc)
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hinv.hiddenWf hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   have hr : Reorg D Δ Γ Ω Γ (Ω.update i out) :=
     Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive)
+      hwf'.allLive hvv)
   have hh : (Ω.update i out).hidden = Ω.hidden := hb.hidden_eq
   have ha : (Ω.update i out).anchors = Ω.anchors := hb.anchors_eq
   have hK : Env.hctx Γ (Ω.update i out) = Env.hctx Γ Ω := hb.hctx_eq
@@ -984,6 +990,38 @@ theorem satVis {Δ : TyVarCtx} {Γ : BC.LftCtx} (N M : Nat)
             refine ⟨hsat, fun hn => ?_⟩
             simp [Value.visibleChildAt, hj] at hn
         | var | deref | loan | cycle | bot | ifThenElse => simp [Value.pinChildAt] at hp
+  | variants T n τs vs V =>
+      have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+        simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+      have hmem : (BC.Binder.named x, root) ∈ Ω.bindings := List.mem_of_getElem? hget
+      have hn : n < V.length :=
+        (hwf.bindingsWf _ hmem).variantsGuarded_m638 P T n τs vs V hr
+      obtain ⟨ws, out, hw, hlen, hgood, h0, hmc⟩ := fieldsLoop (D := D) (x := x)
+        (fun ws => Value.variants T n τs ws V) vs
+        (fun _ _ => rfl) (fun _ _ _ => rfl)
+        (fun j w' => ∃ w, vs[j]? = some w ∧ w'.toBC = w.toBC ∧ Sat D w') hinv hget hr hpa
+        (fun j hj root' ws h0 hr' hlen' hwj hpa' => by
+          obtain ⟨w', out, hw', hto, hsat, h0', hmc'⟩ :=
+            hvisRec (.field j) vs[j] h0 hpa' hr' (by simpa [Value.visibleChildAt, hn] using hwj)
+              (by simp [Value.childAt, hj]) (by simp [Value.visibleChildAt, hn, hj])
+          exact ⟨w', out, hw', ⟨vs[j], List.getElem?_eq_getElem hj, hto, hsat⟩, h0', hmc'⟩)
+      refine ⟨.variants T n τs ws V, out, hw, ?_, ?_, h0, hmc⟩
+      · have hmap : ws.map Value.toBC = vs.map Value.toBC := by
+          apply List.ext_getElem (by simp [hlen])
+          intro j h1 h2
+          simp only [List.getElem_map]
+          obtain ⟨w, hw', hto, -⟩ := hgood j (by simpa using h1)
+          rw [hto, (List.getElem?_eq_some_iff.mp hw').2.symm]
+        simp only [Value.toBC, hmap]
+      · refine .of fun e d hp => ?_
+        cases e with
+        | field j =>
+            simp only [Value.pinChildAt] at hp
+            obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.mp hp
+            obtain ⟨w, -, -, hsat⟩ := hgood j hj
+            refine ⟨hsat, fun hnv => ?_⟩
+            simp [Value.visibleChildAt, hn, hj] at hnv
+        | var | deref | loan | cycle | bot | ifThenElse => simp [Value.pinChildAt] at hp
   | adt T n cons hdr τs vs ηs ζ φ =>
       cases cons with
       | true =>
@@ -1320,7 +1358,7 @@ theorem nonPin_cases {u d : Value} {e : PathElem} (hc : u.childAt e = some d)
           cases e with
           | loan => simp [Value.pinChildAt] at hn
           | var | deref | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
-  | tuple | adt =>
+  | tuple | variants | adt =>
       cases e with
       | field i =>
           simp only [Value.pinChildAt] at hn
@@ -1813,7 +1851,12 @@ theorem cont_of_opaque {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} (hinv : Env.S
     (hget : Ω.bindings[i]? = some (.named x, root)) (hrX : Read root Q X)
     (hpa : root.PinAlong Q) (hpc : X.pinChildAt e = some c) (hnv : X.visibleChildAt e = none) :
     ∃ κ, RC608.Cont D root Q e c κ ∧ Comp D X e κ := by
-  rcases RC608.opaque_cases hpc hnv with ⟨τ, hs, rfl, hc⟩ |
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  rcases RC608.opaque_cases hpc hnv (fun T n τs vs V he => by
+      subst he
+      exact ((hwf.bindingsWf _ (List.mem_of_getElem? hget)).read_at hrX
+        hwf.declsWf).variants_lt_length_ksb) with ⟨τ, hs, rfl, hc⟩ |
     ⟨T, n, hdr, τs, vs, ηs, ζ, φ, k, rfl, rfl, hkd⟩
   · exact ⟨τ, .inl ⟨X, hrX, hs, rfl, hc⟩, .inl ⟨hs, rfl⟩⟩
   · have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -2091,6 +2134,7 @@ theorem failSet_rcw {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {i : Nat} {x : S
 def fieldsLen : Value → Nat
   | .tuple vs => vs.length
   | .adt _ _ _ _ _ vs _ _ _ => vs.length
+  | .variants _ _ _ vs _ => vs.length
   | _ => 0
 
 theorem field_lt {v c : Value} {i : Nat} (h : v.childAt (.field i) = some c) : i < fieldsLen v := by
@@ -2099,6 +2143,9 @@ theorem field_lt {v c : Value} {i : Nat} (h : v.childAt (.field i) = some c) : i
       simp only [Value.childAt] at h
       exact (List.getElem?_eq_some_iff.mp h).1
   | adt T n cons hdr τs vs ηs ζ φ =>
+      simp only [Value.childAt] at h
+      exact (List.getElem?_eq_some_iff.mp h).1
+  | variants T n τs vs V =>
       simp only [Value.childAt] at h
       exact (List.getElem?_eq_some_iff.mp h).1
   | _ => simp [Value.childAt] at h

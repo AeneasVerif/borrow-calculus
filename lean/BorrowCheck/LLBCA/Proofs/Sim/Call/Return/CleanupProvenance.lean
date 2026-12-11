@@ -111,6 +111,7 @@ private theorem batch_var_inv {Γ : BC.LftCtx} {v w : Value} {name : String}
       | some v => simp [Value.endHardShrBorrows] at he
   | box v => simp [Value.endHardShrBorrows] at he
   | adt T n cons αs τs vs => simp [Value.endHardShrBorrows] at he
+  | variants T n τs vs V => simp [Value.endHardShrBorrows] at he
   | bot inner τ =>
       cases inner with
       | none => simp [Value.endHardShrBorrows] at he

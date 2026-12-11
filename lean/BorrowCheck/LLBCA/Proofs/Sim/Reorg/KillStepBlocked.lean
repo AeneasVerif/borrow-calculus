@@ -24,6 +24,9 @@ def Value.IsTypedContainer : Value → Prop
   | .pinnedMutBorrow .. | .cyclicMutBorrow .. | .activatedResLoan ..
   | .activatedResBorrow .. => True
   | .adt _ _ cons _ _ _ _ ζ _ => cons = false ∨ ζ.isSome
+  /- A set of variants whose actual constructor has no entry: its BC view shows no field (never
+     the case in a well-formed value). -/
+  | .variants _ n _ _ V => V.length ≤ n
   | _ => False
 
 /-- A read either follows forgettability steps, or enters a child that forgettability skips. -/
@@ -113,6 +116,18 @@ theorem Value.forgetBlocked_cases {y c : Value} {e : PathElem} (hc : y.childAt e
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse =>
               simp_all [Value.childAt, Value.forgetChildAt]
+  | variants T n τs vs V =>
+      right
+      cases e with
+      | field k =>
+          by_cases hn : n < V.length
+          · simp only [Value.childAt] at hc
+            have hk := (List.getElem?_eq_some_iff.mp hc).1
+            simp [Value.forgetChildAt, hn] at hf
+            omega
+          · simp only [Value.IsTypedContainer]
+            omega
+      | deref | loan | bot | var | cycle | ifThenElse => simp [Value.childAt] at hc
   | _ =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
@@ -206,6 +221,19 @@ theorem Value.visibleBlocked_cases {y c : Value} {e : PathElem} (hc : y.childAt 
           simp [Value.childAt] at hc
           subst hc
           exact .inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨_, _, _, rfl⟩))))))
+  | variants T n τs vs V =>
+      right
+      left
+      cases e with
+      | field k =>
+          by_cases hn : n < V.length
+          · simp only [Value.childAt] at hc
+            have hk := (List.getElem?_eq_some_iff.mp hc).1
+            simp [Value.visibleChildAt, hn] at hv
+            omega
+          · simp only [Value.IsTypedContainer]
+            omega
+      | deref | loan | bot | var | cycle | ifThenElse => simp [Value.childAt] at hc
   | _ =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
@@ -218,7 +246,8 @@ theorem Value.forgetBlocked_cases' {y c : Value} {e : PathElem} (hc : y.childAt 
       (∃ T n cons αs τs υs ηs z φ, y = .adt T n cons αs τs υs ηs (some z) φ) ∨
       (∃ ℓ α₀ β_c τ_p_0 τ_p τ_c, y = .pinnedMutBorrow ℓ α₀ β_c τ_p_0 τ_p τ_c c ∧ e = .deref) ∨
       (∃ ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c,
-        y = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c ∧ e = .cycle) := by
+        y = .cyclicMutBorrow ℓ Α_c β τ_p_0 τ_p τ_c_0 τ_c c ∧ e = .cycle) ∨
+      (∃ T n τs vs V, y = .variants T n τs vs V ∧ V.length ≤ n) := by
   cases y with
   | var name v =>
       cases e with
@@ -246,7 +275,7 @@ theorem Value.forgetBlocked_cases' {y c : Value} {e : PathElem} (hc : y.childAt 
       | cycle => ?_
       simp [Value.childAt] at hc
       subst hc
-      exact .inr (.inr (.inr ⟨ℓ, Α_c, β, τ_p_0, τ_p, τ_c_0, τ_c, rfl, rfl⟩))
+      exact .inr (.inr (.inr (.inl ⟨ℓ, Α_c, β, τ_p_0, τ_p, τ_c_0, τ_c, rfl, rfl⟩)))
   | bot o τ =>
       cases o with
       | none | some =>
@@ -259,6 +288,16 @@ theorem Value.forgetBlocked_cases' {y c : Value} {e : PathElem} (hc : y.childAt 
           cases e with
           | deref | loan | bot | var | cycle | field | ifThenElse =>
               simp_all [Value.childAt, Value.forgetChildAt]
+  | variants T n τs vs V =>
+      cases e with
+      | field k =>
+          by_cases hn : n < V.length
+          · simp only [Value.childAt] at hc
+            have hk := (List.getElem?_eq_some_iff.mp hc).1
+            simp [Value.forgetChildAt, hn] at hf
+            omega
+          · exact .inr (.inr (.inr (.inr ⟨T, n, τs, vs, V, rfl, by omega⟩)))
+      | deref | loan | bot | var | cycle | ifThenElse => simp [Value.childAt] at hc
   | _ =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
@@ -300,6 +339,17 @@ theorem Forgettable.forgetAlong_read {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.Wel
       exact Forgettable.forgetAlong_read hD hfd (hwf.read_at hr1)
         (fun η hη => hlive η (hr1.hidden_subset η hη)) hdQ hrd
 
+/-- The actual constructor of a well-formed set of variants has an entry. -/
+theorem Value.WellFormed.variants_lt_length_ksb {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {a : Bool} {T : String} {n : Nat} {τs : List BC.Ty} {vs : List Value}
+    {V : List (Option (List BC.Ty))}
+    (hw : (Value.variants T n τs vs V).WellFormed D Δ Γ Α a) : n < V.length := by
+  obtain ⟨-, ⟨T_d, hd, hn, hVwf, -⟩, -⟩ := hw
+  obtain ⟨-, ⟨T_d', hd', -, hlenV, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+  obtain rfl := hd.unique hd'
+  rw [List.length_set] at hlenV
+  omega
+
 /-- **Where the forgettability of a value comes from** (proof-only;
     `reports/bc3-hcs-design-v17.md` R14.2): LLBCα forgettability, or a BC view below a forgettable
     type (the stored view of a pinned or cyclic mutable borrow, the declared type of a field). -/
@@ -336,11 +386,12 @@ theorem Value.ForgetSource.child {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.WellFor
         rcases Value.forgetBlocked_cases' hyd hfc with ⟨name, rfl⟩ |
             ⟨T, n, cons, αs, τs, υs, ηs, z, φ, rfl⟩ |
             ⟨ℓ', α₀', β_c, τ_p_0', τ_p', τ_c, rfl, rfl⟩ |
-            ⟨ℓ', Α_c, β, τ_p_0', τ_p', τ_c_0, τ_c, rfl, rfl⟩
+            ⟨ℓ', Α_c, β, τ_p_0', τ_p', τ_c_0, τ_c, rfl, rfl⟩ | ⟨T, n, τs, vs, V, rfl, hle⟩
         · exact absurd rfl (hnv name)
         · exact absurd rfl (hna T n cons αs τs υs ηs z φ)
         · exact .inl ⟨∅, true, hf.pinnedMutBorrow_content⟩
         · exact .inl ⟨∅, true, hf.cyclicMutBorrow_content⟩
+        · exact absurd hwf.variants_lt_length_ksb (by omega)
   · have hbc := BC.Forgettable.of_subtypeRecCS hty hfτ
     cases hfs : y.forgetSourceAt e
     case some d' =>
@@ -515,6 +566,15 @@ theorem Value.ForgetSource.child {Δ : TyVarCtx} {K : BC.LftCtx} (hD : D.WellFor
         | none =>
             cases e with
             | _ => simp [Value.childAt] at hyd
+    | variants T n τs vs V =>
+        cases e with
+        | field k =>
+            simp only [Value.childAt] at hyd
+            have hn := hwf.variants_lt_length_ksb
+            simp only [Value.toBC, BC.ForgetHead] at hh
+            exact .of_bc (hh _ (List.mem_of_getElem? (List.getElem?_set_self hn)) _
+              (List.mem_map_of_mem (List.mem_of_getElem? hyd)))
+        | _ => simp [Value.childAt] at hyd
     | ifThenElse s b v τ_i_0 τ =>
         cases e with
         | ifThenElse =>

@@ -27,10 +27,10 @@ theorem Value.headEq_of_inert_m23 {n x : Value} (hc : ∀ e, x.childAt e = n.chi
     (hs : ∀ e, n.FoldedSpineAlong [e] ↔ x.FoldedSpineAlong [e]) (hn : n.InertTuD)
     (hx : x.InertTuD) (hhold : x.HoldsLiveRes ↔ n.HoldsLiveRes) :
     Value.WalkHeadEqTuD n x ∧ Value.AnchorHeadEqTuD n x := by
-  obtain ⟨n₁, n₂, n₃, n₄, n₅, n₆, n₇, -, n₉⟩ := hn
-  obtain ⟨-, -, -, -, -, -, -, -, x₉⟩ := hx
+  obtain ⟨n₁, n₂, n₃, n₄, n₅, n₆, n₇, -, n₉, n₁₀⟩ := hn
+  obtain ⟨-, -, -, -, -, -, -, -, x₉, -⟩ := hx
   exact ⟨Value.WalkHeadEqTuD.of_not_tuD hc (fun e he => (hs e).mp he) n₁ n₂ n₃ n₄ n₅ n₉ x₉
-      hhold.mp,
+      hhold.mp n₁₀,
     Value.AnchorHeadEqTuD.of_not_tuD (fun T k αs θ₀ => n₅ T k false (some (αs, θ₀))) n₆ n₇⟩
 
 /-- **P3-X across `ReorgEnd-EnlargeCyclicSets`** (twin of

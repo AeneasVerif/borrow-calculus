@@ -50,7 +50,7 @@ theorem Env.orcSlot_forgettable_m9 {D : BC.DeclCtx} {Δ : TyVarCtx} {K Ξ : BC.L
   have hmemb := Env.mem_bindings_of_mem_outFrames hmem
   have hwu : u.toBC.WellFormed D Δ.toBC := (((hwfb _ hmemb).read_at hr hD).weak hD).toBCWF
   obtain ⟨Q₀, e, R, y, c, hQ, hvis, hry, hcont, hc, hrc, hnovar⟩ :=
-    Value.loanCover_read hr hff hnv fun P e R name w hQ hrv => by
+    Value.loanCover_read hr hff hnv (fun P e R name w hQ hrv => by
       have hr' := hr
       rw [hQ] at hr'
       obtain ⟨u', hu', hur⟩ := Read.split hr'
@@ -62,7 +62,8 @@ theorem Env.orcSlot_forgettable_m9 {D : BC.DeclCtx} {Δ : TyVarCtx} {K Ξ : BC.L
           simp only [Value.childAt, Option.some.injEq] at hc
           subst hc
           exact haΓ₀ (hfz _ (hw.read hcr))
-      | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc
+      | deref | loan | cycle | bot | field | ifThenElse => simp [Value.childAt] at hc)
+      (fun P T n σs vs V hrv => ((hwfb _ hmemb).read_at hrv hD).variants_lt_length_ksb)
   rw [hQ] at hff
   obtain ⟨R₁, R₂, w, rfl, hrw, Α, inside, hfw⟩ := horc x root Q₀ e R y c u hmem hvis hry hcont hc
     hrc hff hmb ⟨a, ha, fun h => haΞ (Env.frozen_subset_hctx K s h), hah⟩

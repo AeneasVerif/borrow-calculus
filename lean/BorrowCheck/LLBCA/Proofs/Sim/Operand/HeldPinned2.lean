@@ -41,7 +41,7 @@ theorem Value.not_pinBlocks_of_visibleChildAt {v c : Value} {e : PathElem}
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan
-    | box | bot | fnPtr | ifThenElse =>
+    | box | bot | fnPtr | ifThenElse | variants =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
         simp_all [Value.visibleChildAt, Value.PinBlocks, Value.ownHidden, Value.foldInfo]

@@ -55,12 +55,17 @@ theorem Value.VisibleAlong.deref_inv {v : Value} {Q : PathElems}
   next =>
     rename_i heq
     simp at heq
+  next =>
+    rename_i heq
+    simp at heq
   next => exact h.elim
 
 theorem Value.VisibleAlong.field_inv {v : Value} {i : Nat} {Q : PathElems}
     (h : v.VisibleAlong (.field i :: Q)) :
     (∃ vs w, v = .tuple vs ∧ vs[i]? = some w ∧ w.VisibleAlong Q) ∨
       (∃ T n αs τs vs ηs ζ φ w, v = .adt T n true αs τs vs ηs ζ φ ∧ vs[i]? = some w ∧
+        w.VisibleAlong Q) ∨
+      (∃ T n τs vs V w, v = .variants T n τs vs V ∧ n < V.length ∧ vs[i]? = some w ∧
         w.VisibleAlong Q) := by
   unfold Value.VisibleAlong at h
   split at h
@@ -93,7 +98,13 @@ theorem Value.VisibleAlong.field_inv {v : Value} {i : Nat} {Q : PathElems}
     injection he with hj
     subst hQ hj
     obtain ⟨w, hw, hv⟩ := h
-    exact .inr ⟨T, n, αs, τs, vs, ηs, ζ, φ, w, rfl, hw, hv⟩
+    exact .inr (.inl ⟨T, n, αs, τs, vs, ηs, ζ, φ, w, rfl, hw, hv⟩)
+  next T n τs vs V j Pi heq =>
+    injection heq with he hQ
+    injection he with hj
+    subst hQ hj
+    obtain ⟨hn, w, hw, hv⟩ := h
+    exact .inr (.inr ⟨T, n, τs, vs, V, w, rfl, hn, hw, hv⟩)
   next =>
     rename_i heq
     simp at heq
@@ -107,54 +118,158 @@ theorem Read.tail_of_head {v c t : Value} {e : PathElem} {Q : PathElems}
   rw [Read.det h1 hc] at h2
   exact h2
 
-theorem Value.VisibleAlong.structAt_toBC_deref {v t : Value} {R : BC.PathElems}
-    (hvis : v.VisibleAlong (.deref :: R.toLLBCA)) (hr : Read v (.deref :: R.toLLBCA) t)
-    (ih : ∀ {w t : Value}, w.VisibleAlong R.toLLBCA → Read w R.toLLBCA t →
-      BC.Ty.StructAt w.toBC R t.toBC) :
-    BC.Ty.StructAt v.toBC (.deref :: R) t.toBC := by
-  rcases Value.VisibleAlong.deref_inv hvis with ⟨ℓ, α₀, α, τ_p_0, τ_p, w, rfl, hw⟩ | ⟨w, rfl, hw⟩
-  · simp only [Value.toBC]
-    exact .mutBorrow (ih hw (Read.tail_of_head (.derefMutBorrow rfl rfl (.base rfl rfl)) hr))
-  · simp only [Value.toBC]
-    exact .box (ih hw (Read.tail_of_head (.derefBox rfl rfl (.base rfl rfl)) hr))
+/-- A structural path has no loan step. -/
+theorem _root_.BorrowCheck.BC.Ty.StructAt.loan_not_mem {τ u : BC.Ty} {R : BC.PathElems} (h : BC.Ty.StructAt τ R u) :
+    BC.PathElem.loan ∉ R := by
+  induction h with
+  | nil => simp
+  | box _ ih => simpa using ih
+  | mutBorrow _ ih => simpa using ih
+  | tuple _ _ ih => simpa using ih
+  | cons _ _ ih => simpa using ih
 
-theorem Value.VisibleAlong.structAt_toBC_field {v t : Value} {i : Nat} {R : BC.PathElems}
-    (hvis : v.VisibleAlong (.field i :: R.toLLBCA)) (hr : Read v (.field i :: R.toLLBCA) t)
-    (ih : ∀ {w t : Value}, w.VisibleAlong R.toLLBCA → Read w R.toLLBCA t →
-      BC.Ty.StructAt w.toBC R t.toBC) :
-    BC.Ty.StructAt v.toBC (.field i :: R) t.toBC := by
-  rcases Value.VisibleAlong.field_inv hvis with
-    ⟨vs, w, rfl, hget, hw⟩ | ⟨T, n, αs, τs, vs, ηs, ζ, φ, w, rfl, hget, hw⟩
-  · simp only [Value.toBC]
-    exact .tuple (by simp [hget])
-      (ih hw (Read.tail_of_head (.fieldTuple rfl hget rfl (.base rfl rfl)) hr))
-  · simp only [Value.toBC]
-    exact .cons (by simp [hget])
-      (ih hw (Read.tail_of_head (.fieldAdt rfl hget rfl (.base rfl rfl)) hr))
+/-- Proof-only: the first set of variants crossed by a visible path `R` of `v`, at `Q`
+    (`R = Q ++ field k :: R'`): the BC view of `v` reads the BC view of that set of variants at `Q`
+    through structural heads, and the path continues in the field `k` of its actual
+    constructor. -/
+def Value.VariantsCrossing (v t : Value) (R : BC.PathElems) : Prop :=
+  ∃ (Q : BC.PathElems) (k : Nat) (R' : BC.PathElems) (T : String) (n : Nat) (τs : List BC.Ty)
+    (vs : List Value) (V : List (Option (List BC.Ty))) (x : Value),
+    R = Q ++ .field k :: R' ∧ Read v Q.toLLBCA (.variants T n τs vs V) ∧
+    BC.Ty.StructAt v.toBC Q (Value.variants T n τs vs V).toBC ∧ n < V.length ∧
+    vs[k]? = some x ∧ x.VisibleAlong R'.toLLBCA ∧ Read x R'.toLLBCA t
 
-/-- Along a position visible from `v` that a type reads through structural heads, the BC view of
-    `v` reads the BC view of the target through structural heads. -/
-theorem Value.VisibleAlong.structAt_toBC {τ u : BC.Ty} {R : BC.PathElems}
-    (hst : BC.Ty.StructAt τ R u) :
-    ∀ {v t : Value}, v.VisibleAlong R.toLLBCA → Read v R.toLLBCA t →
-      BC.Ty.StructAt v.toBC R t.toBC := by
-  induction hst with
+/-- A crossing of the child at `e` is a crossing of the parent. -/
+theorem Value.VariantsCrossing.lift {v c t : Value} {e : BC.PathElem} {R : BC.PathElems}
+    (hc : v.childAt e.toLLBCA = some c)
+    (hstep : ∀ {Q m}, BC.Ty.StructAt c.toBC Q m → BC.Ty.StructAt v.toBC (e :: Q) m)
+    (h : Value.VariantsCrossing c t R) : Value.VariantsCrossing v t (e :: R) := by
+  obtain ⟨Q, k, R', T, n, τs, vs, V, x, rfl, hr, hst, hn, hx, hvx, hrx⟩ := h
+  exact ⟨e :: Q, k, R', T, n, τs, vs, V, x, rfl, Read.cons_iff.mpr ⟨c, hc, hr⟩, hstep hst, hn,
+    hx, hvx, hrx⟩
+
+/-- **Along a visible path without loan steps**, the BC view of `v` reads the BC view of the
+    target through structural heads, unless the path crosses a set of variants (whose fields are
+    visible, Q4, but which has no structural BC head: `Value.VariantsCrossing`). -/
+theorem Value.VisibleAlong.structAt_toBC_or_variants :
+    ∀ {R : BC.PathElems}, BC.PathElem.loan ∉ R → ∀ {v t : Value}, v.VisibleAlong R.toLLBCA →
+      Read v R.toLLBCA t → BC.Ty.StructAt v.toBC R t.toBC ∨ Value.VariantsCrossing v t R := by
+  intro R
+  induction R with
   | nil =>
-      intro v t _ hr
+      intro _ v t _ hr
       rw [Read.det hr (.base rfl rfl)]
-      exact .nil
-  | box _ ih =>
-      intro v t hvis hr
-      exact Value.VisibleAlong.structAt_toBC_deref hvis hr ih
-  | mutBorrow _ ih =>
-      intro v t hvis hr
-      exact Value.VisibleAlong.structAt_toBC_deref hvis hr ih
-  | tuple _ _ ih =>
-      intro v t hvis hr
-      exact Value.VisibleAlong.structAt_toBC_field hvis hr ih
-  | cons _ _ ih =>
-      intro v t hvis hr
-      exact Value.VisibleAlong.structAt_toBC_field hvis hr ih
+      exact .inl .nil
+  | cons e R ih =>
+      intro hR v t hvis hr
+      have hR' : BC.PathElem.loan ∉ R := fun h => hR (List.mem_cons_of_mem _ h)
+      cases e with
+      | loan => exact absurd (List.mem_cons_self) hR
+      | deref =>
+          rcases Value.VisibleAlong.deref_inv hvis with
+            ⟨ℓ, α₀, α, τ_p_0, τ_p, w, rfl, hw⟩ | ⟨w, rfl, hw⟩
+          · rcases ih hR' hw (Read.tail_of_head (.derefMutBorrow rfl rfl (.base rfl rfl)) hr)
+              with h | h
+            · simp only [Value.toBC]
+              exact .inl (.mutBorrow h)
+            · exact .inr (h.lift rfl fun hst => by simp only [Value.toBC]; exact .mutBorrow hst)
+          · rcases ih hR' hw (Read.tail_of_head (.derefBox rfl rfl (.base rfl rfl)) hr) with h | h
+            · simp only [Value.toBC]
+              exact .inl (.box h)
+            · exact .inr (h.lift rfl fun hst => by simp only [Value.toBC]; exact .box hst)
+      | field i =>
+          rcases Value.VisibleAlong.field_inv hvis with
+            ⟨vs, w, rfl, hget, hw⟩ | ⟨T, n, αs, τs, vs, ηs, ζ, φ, w, rfl, hget, hw⟩ |
+              ⟨T, n, τs, vs, V, w, rfl, hn, hget, hw⟩
+          · rcases ih hR' hw (Read.tail_of_head (.fieldTuple rfl hget rfl (.base rfl rfl)) hr)
+              with h | h
+            · simp only [Value.toBC]
+              exact .inl (.tuple (by simp [hget]) h)
+            · exact .inr (h.lift hget fun hst => by
+                simp only [Value.toBC]
+                exact .tuple (by simp [hget]) hst)
+          · rcases ih hR' hw (Read.tail_of_head (.fieldAdt rfl hget rfl (.base rfl rfl)) hr)
+              with h | h
+            · simp only [Value.toBC]
+              exact .inl (.cons (by simp [hget]) h)
+            · exact .inr (h.lift hget fun hst => by
+                simp only [Value.toBC]
+                exact .cons (by simp [hget]) hst)
+          · have hrw : Read w (BC.PathElems.toLLBCA R) t :=
+              Read.tail_of_head
+                (Read.cons_iff.mpr ⟨w, by simp [BC.PathElem.toLLBCA, Value.childAt, hget],
+                  .base rfl rfl⟩) hr
+            exact .inr ⟨[], i, R, T, n, τs, vs, V, w, rfl, .base rfl rfl, .nil, hn, hget, hw, hrw⟩
+
+/-- A present variant of a well-formed set of variants is a constructor of the declaration. -/
+private theorem variants_lt_ctors {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {T : String}
+    {τs : List BC.Ty} {V : List (Option (List BC.Ty))} {T_d : BC.TypeDecl} {n : Nat}
+    {υs : List BC.Ty} (hwf : (BC.Ty.variants T τs V).WellFormed D Δ) (hd : D.HasTypeDecl T T_d)
+    (hn : BC.Variants.lookup V n = some υs) : n < T_d.constructors.length := by
+  cases hwf with
+  | variants hv _ hd' _ hlen _ _ _ _ =>
+      injection hv with hT _ hV
+      subst hT hV
+      cases hd.unique hd'
+      rw [hlen]
+      exact BC.Variants.lt_length_of_lookup hn
+  | _ => simp only [reduceCtorEq] at *
+
+/-- The field `k` of the actual constructor of a visible set of variants is a field of a
+    present variant of its BC view. -/
+theorem Value.variants_toBC_lookup {n : Nat} {vs : List Value}
+    {V : List (Option (List BC.Ty))} (hn : n < V.length) :
+    BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) n = some (vs.map Value.toBC) := by
+  simp [BC.Variants.lookup, List.getElem?_set_self hn]
+
+/-- **The kill-step form below a forgettable node, through sets of variants.** A mutable borrow
+    read along a visible path without loan steps of a value whose BC view is forgettable has its
+    kill-step form (`BC.Forgettable.structAt_kill`, and at a set of variants the forgettability
+    of the fields of its actual constructor, Forgettable-Variants). -/
+theorem Value.VisibleAlong.forgettable_kill {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
+    (hD : D.WellFormed) {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
+    {w : Value} :
+    ∀ (N : Nat) {R : BC.PathElems}, R.length ≤ N → BC.PathElem.loan ∉ R →
+      ∀ {v : Value} {Α : BC.LftSet} {inside : Bool}, v.toBC.WellFormed D Δ →
+      BC.Forgettable D Δ Γ Α inside v.toBC → v.VisibleAlong R.toLLBCA →
+      Read v R.toLLBCA (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      BC.Subtype D Δ (Γ.killOpt α) ∅ w.toBC τ_p := by
+  intro N
+  induction N with
+  | zero =>
+      intro R hN hR v Α inside hwf hf hvis hr
+      cases R with
+      | cons => simp at hN
+      | nil =>
+          cases Read.det hr (.base rfl rfl)
+          simp only [Value.toBC] at hwf hf
+          have h := (BC.Forgettable.mutBorrow_inv hD hwf hf).1
+          simpa only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] using h
+  | succ N ih =>
+      intro R hN hR v Α inside hwf hf hvis hr
+      rcases Value.VisibleAlong.structAt_toBC_or_variants hR hvis hr with
+        hst | ⟨Q, k, R', T, n, τs, vs, V, x, rfl, -, hstQ, hn, hx, hvx, hrx⟩
+      · simp only [Value.toBC] at hst
+        have h := BC.Forgettable.structAt_kill hD hst rfl hwf hf
+        simpa only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] using h
+      · have hwu := hstQ.wellFormed hwf
+        obtain ⟨Α', inside', hfu⟩ := BC.Forgettable.descend hD hstQ.forgetAt hwf hf
+        simp only [Value.toBC] at hwu hfu
+        have hh := hfu.forgetHead hD hwu
+        simp only [BC.ForgetHead] at hh
+        have hlk := Value.variants_toBC_lookup (vs := vs) hn
+        have hk : k < (vs.map Value.toBC).length := by
+          simpa using (List.getElem?_eq_some_iff.mp hx).1
+        have hxk : (vs.map Value.toBC)[k] = x.toBC := by
+          simp [(List.getElem?_eq_some_iff.mp hx).2]
+        have hwx : x.toBC.WellFormed D Δ := by
+          have := (BC.Ty.WellFormed.variants_inv hwu).2 _ _ hlk k hk
+          rwa [hxk] at this
+        have hfx : BC.Forgettable D Δ Γ Α' inside' x.toBC := by
+          have := hh _ (BC.Variants.lookup_mem hlk) _ (List.getElem_mem hk)
+          rwa [hxk] at this
+        simp only [List.length_append, List.length_cons] at hN
+        exact ih (R := R') (by omega) (fun h => hR (by simp [h])) hwx hfx hvx hrx
 
 /-! ### Header typing -/
 
@@ -225,6 +340,109 @@ theorem SubtypeTF.mutBorrow_inv' {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCt
       exact .inr ⟨hdead, hf, hPC⟩
   | _ => simp only [reduceCtorEq] at *
 
+/-- **Header walk, through sets of variants** (the folded case of `Env.headerTypingB'`). A
+    mutable borrow read along a visible path `R` of `v`, where a trans-free supertype `τ` of the
+    BC view of `v` reads the header `&β mut (P | C)` at `R` through structural heads, has the
+    header view below its view, `P ≤ τ_p` and `w ≤ C` at some index, or its kill-step form. A
+    set of variants of `v` crossed by `R` is below a constructor of `τ`
+    (Subtype-Variants-Cons, or the structure form): its actual constructor's field continues
+    the walk. -/
+theorem Value.VisibleAlong.headerWalk {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx}
+    (hD : D.WellFormed) {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
+    {w : Value} {β : Option Lifetime} {P C : BC.Ty} :
+    ∀ (N : Nat) {R : BC.PathElems}, R.length ≤ N → ∀ {v : Value} {τ : BC.Ty} {Α : BC.LftSet},
+      v.toBC.WellFormed D Δ → BC.SubtypeTF D Δ Γ Α v.toBC τ →
+      BC.Ty.StructAt τ R (.mutBorrow β P C) → v.VisibleAlong R.toLLBCA →
+      Read v R.toLLBCA (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
+      (∃ Α' : BC.LftSet, BC.LftGe Γ α β ∧ BC.Subtype D Δ Γ (BC.LftSet.filterLe Γ α Α') w.toBC C ∧
+        BC.Subtype D Δ Γ ∅ P τ_p) ∨
+      BC.Subtype D Δ (Γ.killOpt α) ∅ w.toBC τ_p := by
+  intro N
+  induction N using Nat.strong_induction_on with
+  | _ N ih =>
+  intro R hN v τ Α hwfσ hTF hstτ hvisR hreadR
+  have hR := hstτ.loan_not_mem
+  rcases Value.VisibleAlong.structAt_toBC_or_variants hR hvisR hreadR with
+    hσR | ⟨Q, k, R', T, n, τs, vs, V, x, rfl, -, hstQ, hn, hx, hvx, hrx⟩
+  · simp only [Value.toBC] at hσR
+    rcases BC.SubtypeTF.structPath_inv hσR hwfσ hTF with
+      ⟨τu, hst, hsub, -⟩ | ⟨Q₁, e, Q₂, τ₁, hQ, hst, hnh⟩ | hdr
+    · cases hst.det hstτ
+      rcases SubtypeTF.mutBorrow_inv' hsub with h | ⟨-, hf, -⟩
+      · exact .inl ⟨_, h⟩
+      · exact .inr (BC.Forgettable.mutBorrow_inv hD (hσR.wellFormed hwfσ) hf).1
+    · subst hQ
+      exact absurd (hstτ.prefix_structHead hst) hnh
+    · have h := (BC.SubtypeTF.DeadRightAlong.toF hwfσ hTF hdr).form hD hwfσ (R := [])
+        (by simpa only [List.append_nil] using hσR)
+      simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] at h
+      exact .inr h
+  · have hwu := hstQ.wellFormed hwfσ
+    have hlk := Value.variants_toBC_lookup (vs := vs) hn
+    have hk : k < (vs.map Value.toBC).length := by
+      simpa using (List.getElem?_eq_some_iff.mp hx).1
+    have hxk : (vs.map Value.toBC)[k] = x.toBC := by
+      simp [(List.getElem?_eq_some_iff.mp hx).2]
+    have hwx : x.toBC.WellFormed D Δ := by
+      have := (BC.Ty.WellFormed.variants_inv (by simpa only [Value.toBC] using hwu)).2 _ _ hlk k hk
+      rwa [hxk] at this
+    simp only [List.length_append, List.length_cons] at hN
+    have hR'loan : BC.PathElem.loan ∉ R' := fun h => hR (by simp [h])
+    rcases BC.SubtypeTF.structPath_inv hstQ hwfσ hTF with
+      ⟨τu, hst, hsub, -⟩ | ⟨Q₁, e, Q₂, τ₁, hQ, hst, hnh⟩ | hdr
+    · obtain ⟨N', hN₁, hN₂⟩ := BC.SubtypeTF.DeadRightAlongF.structAt_split hstτ
+      cases hN₁.det hst
+      simp only [Value.toBC] at hsub
+      cases hN₂ with
+      | tuple _ _ =>
+          cases hsub with
+          | _ => simp only [reduceCtorEq] at *
+      | @cons T' m τs' υs' _ υ' _ _ hget hst' =>
+          have key : ∃ Α'', BC.SubtypeTF D Δ Γ Α'' x.toBC υ' := by
+            cases hsub with
+            | variantsCons h0 h1 _ hnone _ hfields =>
+                simp only [BC.Ty.variants.injEq] at h0
+                obtain ⟨rfl, rfl, rfl⟩ := h0
+                simp only [BC.Ty.cons.injEq] at h1
+                obtain ⟨-, rfl, rfl, rfl⟩ := h1
+                have hnm : n = m := by
+                  by_contra hne
+                  rw [hnone n hne] at hlk
+                  cases hlk
+                subst hnm
+                have hk' := (List.getElem?_eq_some_iff.mp hget).1
+                have := hfields _ hlk k hk hk'
+                rw [hxk, (List.getElem?_eq_some_iff.mp hget).2] at this
+                exact ⟨_, this⟩
+            | variantsStruct h0 h1 _ hd hone _ _ hfields =>
+                simp only [BC.Ty.variants.injEq] at h0
+                obtain ⟨rfl, rfl, rfl⟩ := h0
+                simp only [BC.Ty.cons.injEq] at h1
+                obtain ⟨-, rfl, rfl, rfl⟩ := h1
+                have hn0 : n = 0 := by
+                  have := variants_lt_ctors (by simpa only [Value.toBC] using hwu) hd hlk
+                  omega
+                subst hn0
+                have hk' := (List.getElem?_eq_some_iff.mp hget).1
+                have := hfields _ hlk k hk hk'
+                rw [hxk, (List.getElem?_eq_some_iff.mp hget).2] at this
+                exact ⟨_, this⟩
+            | _ => simp only [reduceCtorEq] at *
+          obtain ⟨Α'', hTFx⟩ := key
+          exact ih R'.length (by omega) le_rfl hwx hTFx hst' hvx hrx
+    · subst hQ
+      simp only [List.append_assoc, List.cons_append] at hstτ
+      exact absurd (hstτ.prefix_structHead hst) hnh
+    · obtain ⟨Α', inside, hfu⟩ := (BC.SubtypeTF.DeadRightAlong.toF hwfσ hTF hdr).forgettable hD
+        hwfσ (R := []) (by simpa only [List.append_nil] using hstQ)
+      simp only [Value.toBC] at hwu hfu
+      have hh := hfu.forgetHead hD hwu
+      simp only [BC.ForgetHead] at hh
+      have hfx : BC.Forgettable D Δ Γ Α' inside x.toBC := by
+        have := hh _ (BC.Variants.lookup_mem hlk) _ (List.getElem_mem hk)
+        rwa [hxk] at this
+      exact .inr (Value.VisibleAlong.forgettable_kill hD R'.length le_rfl hR'loan hwx hfx hvx hrx)
+
 /-- **Header typing, live or dead, with the Dead-Right outcome** (R27.11 §1.1; R27.12 §1 / r276 F1;
     round m4: the former Dead-Right-free `Env.headerTypingB` and its residues #2/#3 are deleted). A
     mutable borrow `MB(ℓ, α₀, α, τ_p_0, τ_p, w)` at a position with BC header `&β mut (P | C)` has,
@@ -278,20 +496,7 @@ theorem Env.headerTypingB' {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : 
       have hwfσ : v.toBC.WellFormed D Δ.toBC := hwfv.toBC.toWF hσc
       have hτc : τf.Closed := (htype.closed_iff hD).mp hσc
       have hTF := BC.Subtype.toTransFreeRec hD hwfσ hσc hτc htype
-      have hσR := Value.VisibleAlong.structAt_toBC hstτ hvisR hreadR
-      simp only [Value.toBC] at hσR
-      rcases BC.SubtypeTF.structPath_inv hσR hwfσ hTF with
-        ⟨τu, hst, hsub, -⟩ | ⟨Q₁, e, Q₂, τ₁, hQ, hst, hn⟩ | hdr
-      · cases hst.det hstτ
-        rcases SubtypeTF.mutBorrow_inv' hsub with h | ⟨-, hf, -⟩
-        · exact .inl ⟨_, h⟩
-        · exact .inr (BC.Forgettable.mutBorrow_inv hD (hσR.wellFormed hwfσ) hf).1
-      · subst hQ
-        exact absurd (hstτ.prefix_structHead hst) hn
-      · have h := (BC.SubtypeTF.DeadRightAlong.toF hwfσ hTF hdr).form hD hwfσ (R := [])
-          (by simpa only [List.append_nil] using hσR)
-        simp only [BC.LftVar.monadLift_eq_ofOpt, BC.LftVar.toFree?_ofOpt] at h
-        exact .inr h
+      exact Value.VisibleAlong.headerWalk hD R.length le_rfl hwfσ hTF hstτ hvisR hreadR
 
 /-- **The derived form of a header-ful borrow** (R27.11 §1.1, R27.12 §1). Let
     `MB(ℓ, α₀, α, τ_p_0, τ_p, w)` sit under the BC header `&β mut (P | C)`. In every context `Ξ`

@@ -135,6 +135,32 @@ theorem Subtype.write_spine_at_m109C (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : B
                         (fun j hj => subtype_set_fields hv hΛt hsub j hj) (fun h => by cases h)
                   | _ => simp_all
               | _ => exact hP.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨v, hv, hPv⟩ := hP
+              cases hw with
+              | fieldVariants hvs hget hp ho hin =>
+                  cases hvs; cases hp; subst ho
+                  rw [hv] at hget; cases hget
+                  obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+                  simp only [Value.childAt, hv, Option.some.injEq] at hc; subst hc
+                  have hrv : Read (.variants T n τs vs V) [.field i] v :=
+                    Read.cons_iff.mpr ⟨v, by simp [Value.childAt, hv], .base rfl rfl⟩
+                  have hi : i < vs.length := (List.getElem?_eq_some_iff.mp hv).1
+                  obtain ⟨hVn, ⟨T_d, hT, -, hVwf, -⟩, hvsw⟩ := hwf
+                  have hwfv : v.WellFormed D Δ Γ Α ad := by
+                    have h := Values.WellFormed.get hvsw i hi
+                    rwa [(List.getElem?_eq_some_iff.mp hv).2] at h
+                  have hsub := Subtype.write_spine_at_m109C hD P (Α := Α) (Λ := Λ) hPv hbc hwfv
+                    hrc hin ((Read.loanSet_subset hrv).trans hΛ)
+                    (by simpa [Value.alphaAt, hv] using hleaf)
+                  have hΛt : (Value.tuple vs).loanSet ⊆ Λ := by
+                    simpa [Value.loanSet, Value.loans] using hΛ
+                  exact Subtype.variants_same hT hVwf.toL hVn (by simp)
+                    (subtype_set_fields hv hΛt hsub)
+              | _ => simp_all
+          | _ => exact hP.elim
       | fakeMutLoan α v =>
           cases e with
           | loan =>
@@ -447,6 +473,30 @@ theorem Subtype.congr_of_toBC_eq_at_m109C (hD : D.WellFormed) {Δ : TyVarCtx} {�
                           exact hty trivial j hj₀ hj'
               | _ => simp_all
           | _ => simp [Value.FoldedSpineAlong] at hP
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨v, hv, hPv⟩ := hP
+              cases hw with
+              | fieldVariants hvs hget hp ho hin =>
+                  cases hvs; cases hp; subst ho
+                  rw [hv] at hget; cases hget
+                  obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+                  simp only [Value.childAt, hv, Option.some.injEq] at hc; subst hc
+                  have hrv : Read (.variants T n τs vs V) [.field i] v :=
+                    Read.cons_iff.mpr ⟨v, by simp [Value.childAt, hv], .base rfl rfl⟩
+                  have hwfc := hwf.read_at hrv
+                  simp only [Value.alphaAt, hv] at hwfc
+                  have ih := Subtype.congr_of_toBC_eq_at_m109C hD P hPv hrc hin hto hwfc
+                    ((Read.loanSet_subset hrv).trans hΛ)
+                    (by simpa [Value.alphaAt, hv] using hleaf)
+                  have hΛt : (Value.tuple vs).loanSet ⊆ Λ := by
+                    simpa [Value.loanSet, Value.loans] using hΛ
+                  obtain ⟨hVn, ⟨T_d, hT, -, hVwf, -⟩, -⟩ := hwf
+                  exact Subtype.variants_same hT hVwf.toL hVn (by simp)
+                    (subtype_set_fields hv hΛt ih)
+              | _ => simp_all
+          | _ => simp [Value.FoldedSpineAlong] at hP
       | fakeMutLoan a v =>
           cases e with
           | loan =>
@@ -683,8 +733,10 @@ theorem Env.foldFieldRewrite_reorg_at_m109C {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω
     (Value.ACKept.of_anchors (hwK.anchors_of_anchors hrK
       (Value.anchors_setField hk (hwP.anchors_of_anchors hrN (hanc hAD)))))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive hvv),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs, Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩

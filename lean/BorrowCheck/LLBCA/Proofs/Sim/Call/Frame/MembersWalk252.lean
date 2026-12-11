@@ -108,11 +108,11 @@ theorem Value.TypeAnchor.write_raise_m252B {root root' v : Value} {W Q : PathEle
         | nil => exact absurd rfl hZ
         | cons e₁ Z => exact (Write.foldedSpineAlong_single hwZ .loan).mpr hcs
     · rcases hc₂ with ⟨-, rfl, rfl⟩ | rfl | ⟨Z, hWZ, -, hwZ⟩
-      · exact fun h => hres (hH.2.2.2.2.2.2.2.2.2 h)
+      · exact fun h => hres (hH.2.2.2.2.2.2.2.2.2.1 h)
       · exact hres
       · refine fun h => hres (Write.holdsLiveRes_back hwZ (fun hx m hm => ?_) h)
         obtain rfl := Read.det (hWZ ▸ hr) (hrc.append hm)
-        exact hH.2.2.2.2.2.2.2.2.2 hx
+        exact hH.2.2.2.2.2.2.2.2.2.1 hx
 
 /-- `Value.BelowBotD.write_raise_m224B` for a raised fold of any `ζ`. -/
 theorem Value.BelowBotD.write_raise_m252B {root root' : Value} {W S : PathElems}

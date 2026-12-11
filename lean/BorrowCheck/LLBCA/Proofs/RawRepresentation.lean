@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.CyclicRefinement
 public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 public import BorrowCheck.BC.Proofs.CompatClosed
+public import BorrowCheck.LLBCA.Proofs.Typing.VariantsTransport
 
 @[expose] public section
 
@@ -446,6 +447,113 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hw : (Value.adt T n cons αs? ts vs ηs ζ φ).WeakWellFormed D Δ :=
         ⟨⟨Td, hd, hshape, hα, ht, hn, hcons, hf⟩, hvs, hargsWf⟩
       exact ⟨hw', (repr_adt_fold hd hw).trans (hheader.trans (repr_adt_fold hd hw').symm)⟩
+  | @variants v w T Td₀ n ts ts' vs ws V V' σ hv hw' hd₀ hlenτ₀ harity₀ hτs₀ hVV hV'len hnone' hincl
+      hlenμ hμ hσ hlnew hcnew hr =>
+      subst v; subst w
+      obtain ⟨hnew, hcomp⟩ := hr.weak_compat hD hw.2.2
+      have hsrc := hw.toBC
+      have hsrcC := hw.toBC_closed
+      obtain ⟨-, ⟨Td, hd, hn, hV, hf⟩, -⟩ := hw
+      subst hσ
+      obtain rfl : Td = Td₀ := hd.unique hd₀
+      have hV' : (BC.Ty.variants T ts'
+          (V'.set n (some (Td.fieldTypes n Td.emptyLftArgs ts')))).WellFormed D Δ.toBC :=
+        BC.Ty.WellFormed.variants_retarget_set hD hV hd₀ hn hlenτ₀ hτs₀ hVV hlenμ hμ hlnew hcnew
+      have hshapes : ts.map BC.Ty.shape = ts'.map BC.Ty.shape := by
+        refine List.ext_getElem (by simp [hlenτ₀]) fun i hi hi' => ?_
+        simp only [List.getElem_map]
+        exact (hτs₀ i (by simpa using hi)).toShape
+      obtain ⟨hargs, ⟨Td₁, hd₁, hlenτ, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hV.toL
+      obtain ⟨hargs', ⟨Td₂, hd₂, hlenτ', -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hV'.toL
+      obtain rfl := hd.unique hd₁
+      obtain rfl := hd.unique hd₂
+      have hheaderSrc : BC.Ty.WellFormedL D Δ.toBC
+          (.adt T (Td.emptyLftArgs.map BC.LftVar.ofOpt) ts) :=
+        BC.Ty.WellFormedL.adt_iff.mpr
+          ⟨⟨Td, hd, by simp [BC.TypeDecl.emptyLftArgs], hlenτ⟩, hargs⟩
+      have hheaderWf : BC.Ty.WellFormedL D Δ.toBC
+          (.adt T (Td.emptyLftArgs.map BC.LftVar.ofOpt) ts') :=
+        BC.Ty.WellFormedL.adt_iff.mpr
+          ⟨⟨Td, hd, by simp [BC.TypeDecl.emptyLftArgs], hlenτ'⟩, hargs'⟩
+      have hcl : ∀ t ∈ ts, t.Closed := by
+        have hc := hV.closed
+        simp only [BC.Ty.Closed, BC.Ty.ClosedIn] at hc
+        exact BC.Tys.LC_iff.mp hc.1
+      have hcl' : ∀ t ∈ ts', t.Closed := by
+        have hc := hV'.closed
+        simp only [BC.Ty.Closed, BC.Ty.ClosedIn] at hc
+        exact BC.Tys.LC_iff.mp hc.1
+      have hw'' : (Value.variants T n ts' ws V').WeakWellFormed D Δ := by
+        refine ⟨hnone', ⟨Td, hd, hn, hV', ?_⟩, hnew⟩
+        intro fields he
+        subst fields
+        obtain ⟨hlenf, hf⟩ := hf _ rfl
+        have hlenf' : (Td.fieldTypes n Td.emptyLftArgs ts).length =
+            (Td.fieldTypes n Td.emptyLftArgs ts').length := by
+          simp [BC.TypeDecl.fieldTypes]
+        have hlenv := hr.forall₂.length_eq
+        refine ⟨by omega, ?_⟩
+        intro i hi hif
+        have hiv : i < vs.length := by omega
+        have hif' : i < (Td.fieldTypes n Td.emptyLftArgs ts).length := by omega
+        have hfield := BC.TypeDecl.fieldTypes_compatRec hD hd hheaderSrc hheaderWf hshapes
+          hcl hcl' i hif' hif
+        have hchild := hcomp.get (by simpa using hiv) (by simpa using hi)
+        simp only [List.get_eq_getElem, List.getElem_map] at hchild
+        exact hchild.symm.trans ((hf i hiv hif').trans hfield)
+      refine ⟨hw'', BC.Compat.ofShapeRec hsrc hw''.toBC hsrcC hw''.toBC_closed ?_⟩
+      simp only [Value.toBC, BC.Ty.shape, hshapes]
+  | @variantsCons v w T n ts ts' vs ws V hv hw' hlen hargsC hr =>
+      subst v; subst w
+      obtain ⟨hnew, hcomp⟩ := hr.weak_compat hD hw.2.2
+      have hsrc := hw.toBC
+      have hsrcC := hw.toBC_closed
+      obtain ⟨-, ⟨Td, hd, hn, hV, hf⟩, -⟩ := hw
+      obtain ⟨hargs, ⟨Td₁, hd₁, hlenτ, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hV.toL
+      obtain rfl := hd.unique hd₁
+      have hcl : ∀ t ∈ ts, t.Closed := by
+        have hc := hV.closed
+        simp only [BC.Ty.Closed, BC.Ty.ClosedIn] at hc
+        exact BC.Tys.LC_iff.mp hc.1
+      have hargsWf' : ∀ t ∈ ts', BC.Ty.WellFormed D Δ.toBC t := by
+        intro t hmem
+        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
+        exact (hargsC i (by omega)).wf_fwd hD (hV.variants_inv.1 _ (List.getElem_mem _))
+      have hshapes : ts.map BC.Ty.shape = ts'.map BC.Ty.shape := by
+        refine List.ext_getElem (by simp [hlen]) fun i hi hi' => ?_
+        simp only [List.getElem_map]
+        exact (hargsC i (by simpa using hi)).toShape
+      have hheaderSrc : BC.Ty.WellFormedL D Δ.toBC
+          (.adt T (Td.emptyLftArgs.map BC.LftVar.ofOpt) ts) :=
+        BC.Ty.WellFormedL.adt_iff.mpr
+          ⟨⟨Td, hd, by simp [BC.TypeDecl.emptyLftArgs], hlenτ⟩, hargs⟩
+      have hheaderWf : BC.Ty.WellFormedL D Δ.toBC
+          (.adt T (Td.emptyLftArgs.map BC.LftVar.ofOpt) ts') :=
+        BC.Ty.WellFormedL.adt_iff.mpr
+          ⟨⟨Td, hd, by simp [BC.TypeDecl.emptyLftArgs], by omega⟩,
+            fun t h => (hargsWf' t h).toL⟩
+      have hw'' : (Value.adt T n true none ts' ws [] none false).WeakWellFormed D Δ := by
+        refine ⟨⟨Td, hd, by simp, (fun _ _ h => nomatch h), by omega, hn,
+          fun _ => ⟨rfl, rfl, rfl⟩, ?_⟩, hnew, hargsWf'⟩
+        simp only [Option.map_none, Option.getD_none]
+        intro fields he
+        subst fields
+        obtain ⟨hlenf, hf⟩ := hf _ rfl
+        have hlenf' : (Td.fieldTypes n Td.emptyLftArgs ts).length =
+            (Td.fieldTypes n (List.replicate Td.lifetimes.length none) ts').length := by
+          simp [BC.TypeDecl.fieldTypes]
+        have hlenv := hr.forall₂.length_eq
+        refine ⟨by omega, ?_⟩
+        intro i hi hif
+        have hiv : i < vs.length := by omega
+        have hif' : i < (Td.fieldTypes n Td.emptyLftArgs ts).length := by omega
+        have hfield := BC.TypeDecl.fieldTypes_compatRec hD hd hheaderSrc hheaderWf hshapes
+          hcl (fun t h => (hargsWf' t h).closed) i hif' hif
+        have hchild := hcomp.get (by simpa using hiv) (by simpa using hi)
+        simp only [List.get_eq_getElem, List.getElem_map] at hchild
+        exact hchild.symm.trans ((hf i hiv hif').trans hfield)
+      refine ⟨hw'', BC.Compat.ofShapeRec hsrc hw''.toBC hsrcC hw''.toBC_closed ?_⟩
+      simp only [Value.toBC, BC.Ty.shape, hshapes]
   | @fnPtr v w f τs τ_fn τ'_fn τ_fn_0 hv hfn hw' =>
       subst v; subst w
       obtain ⟨hτs, hτ, f_d, hf, ⟨n, κs, hc⟩, hlτ, hc₀, hw₀⟩ := hw

@@ -63,6 +63,7 @@ def Value.toBC : Value → BC.Ty
       .cons Τ n τs (vs.map Value.toBC)
   | .adt Τ _ false (some (αs, _)) τs _ _ _ _ => .adt Τ αs τs
   | .adt Τ _ false none τs _ _ _ _ => .adt Τ [] τs
+  | .variants Τ n τs υs V => .variants Τ τs (V.set n (some (υs.map Value.toBC)))
   | .bot _ τ => .bot τ
   | .fnPtr f τs τ_fn τ_fn_0 => τ_fn
   | .ifThenElse s b v τ_i_0 τ =>
@@ -75,7 +76,8 @@ set_option linter.unusedVariables false in
     initial views, loans their initial lifetime and base future type, and
     wrappers that are invisible to BC are transparent. Literals keep their
     actual value, the inactive branch of a conditional value uses its
-    pinned initial view, and a function pointer uses its visible type. A folded value
+    pinned initial view, a set of variants is seen as its actual constructor
+    (as an ADT value), and a function pointer uses its visible type. A folded value
     with hidden lifetimes or a fold anchor stays folded. (The
     declaration context `D` is no longer used; it is kept for the existing
     callers.)
@@ -114,6 +116,8 @@ def Value.sharedCore (D : BC.DeclCtx) : Value → BC.Ty
   | .adt T n false (some (αs, θ₀)) τs υs (η :: ηs) ζ φ => θ₀
   | .adt T n false (some (αs, θ₀)) τs υs [] (some ζ) φ => θ₀
   | .adt T n cons αs τs υs ηs ζ φ => .cons T n τs (υs.map (Value.sharedCore D))
+  | .variants T n τs υs V =>
+      .cons T n τs (υs.map (Value.sharedCore D))
   | .bot none τ => .bot τ
   | .bot (some v) τ => v.sharedCore D
   | .fnPtr _ _ τ_fn τ_fn_0 => τ_fn_0
@@ -143,6 +147,9 @@ def Value.initLfts : Value → Finset Lifetime
   | .shrLoan _ _ _ v => v.initLfts
   | .box v => v.initLfts
   | .adt _ _ true _ _ vs _ _ _ => Values.initLfts vs
+  /- As `toBC`, the fields of the actual constructor `n` of a set of variants are seen only at
+     the position `n` of the list of variants (`Value.VisibleAlong`). -/
+  | .variants _ n _ vs V => if n < V.length then Values.initLfts vs else ∅
   | .ifThenElse _ _ v _ _ => v.initLfts
   | .lit .. | .var .. | .deadMutBorrow .. | .cyclicMutLoan .. | .cyclicMutBorrow ..
   | .pinnedMutBorrow .. | .deadShrBorrow .. | .activatedResBorrow ..
@@ -165,6 +172,10 @@ def Value.VisibleAlong : Value → PathElems → Prop
   | .resLoan true _ _ _ _ v _ _ _ _ _, .loan :: Pi => v.VisibleAlong Pi
   | .box v, .deref :: Pi => v.VisibleAlong Pi
   | .adt _ _ true _ _ vs _ _ _, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.VisibleAlong Pi
+  /- The fields of a set of variants are converted by `toBC` (at the position `n` of the actual
+     constructor in the list of variants, which a well-formed set of variants has). -/
+  | .variants _ n _ vs V, .field i :: Pi =>
+      n < V.length ∧ ∃ v, vs[i]? = some v ∧ v.VisibleAlong Pi
   | .ifThenElse _ _ v _ _, .ifThenElse :: Pi => v.VisibleAlong Pi
   | _, _ :: _ => False
 

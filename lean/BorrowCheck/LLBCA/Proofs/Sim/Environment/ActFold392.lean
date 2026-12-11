@@ -120,7 +120,8 @@ theorem Write.arl_fwd_m392B {old x n : Value} {W : PathElems} (hw : Write old W 
   | pinnedMutBorrow hv _ _ _ | deadMutBorrow hv _ _ _ | deadShrBorrow hv _ _ _
   | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _ | bot hv _ _ _ | shrLoan hv _ _ _
   | activatedResBorrow hv _ _ _ | resLoan hv _ _ _
-  | cyclicResLoan hv _ _ _ | fieldTuple hv _ _ _ _ | fieldAdt hv _ _ _ _ | ifThenElse hv _ _ _ =>
+  | cyclicResLoan hv _ _ _ | fieldTuple hv _ _ _ _ | fieldAdt hv _ _ _ _ | fieldVariants hv _ _ _ _
+  | ifThenElse hv _ _ _ =>
       rw [ho] at hv
       cases hv
 
@@ -140,7 +141,8 @@ theorem Write.arb_fwd_m392B {old x n : Value} {W : PathElems} (hw : Write old W 
   | pinnedMutBorrow hv _ _ _ | deadMutBorrow hv _ _ _ | deadShrBorrow hv _ _ _
   | virtualMutLoan hv _ _ _ | fakeMutLoan hv _ _ _ | bot hv _ _ _ | shrLoan hv _ _ _
   | activatedResLoan hv _ _ _ | resLoan hv _ _ _
-  | cyclicResLoan hv _ _ _ | fieldTuple hv _ _ _ _ | fieldAdt hv _ _ _ _ | ifThenElse hv _ _ _ =>
+  | cyclicResLoan hv _ _ _ | fieldTuple hv _ _ _ _ | fieldAdt hv _ _ _ _ | fieldVariants hv _ _ _ _
+  | ifThenElse hv _ _ _ =>
       rw [ho] at hv
       cases hv
 
@@ -467,6 +469,11 @@ theorem Env.actFoldDispatch_m392B {b : Bool} {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
       cases hd.unique hT₂
       exact (hns₂ ⟨hone, hex⟩).elim
   | adtStructAdt _ hv₀ _ hd hone hex =>
+      simp only [BC.Ty.adt.injEq] at hv₀
+      obtain ⟨rfl, -, -⟩ := hv₀
+      cases hd.unique hT₂
+      exact (hns₂ ⟨hone, hex⟩).elim
+  | adtVariants hv₀ _ _ hd hone hex =>
       simp only [BC.Ty.adt.injEq] at hv₀
       obtain ⟨rfl, -, -⟩ := hv₀
       cases hd.unique hT₂

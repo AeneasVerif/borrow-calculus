@@ -93,7 +93,8 @@ theorem SubtypeTF.killStep_mutBorrow {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
       | adt | adtStruct | adtStructAdt | box | cons | consAdt | fnPtr | ifThenElse
         | literalValue | mutLoan | mutLoanDeadLeft | resBorrow | resBorrowLeft | resLoan
         | resLoanLeft | shrBorrow | shrLoan | shrLoanDeadLeft | shrLoanSubsumed | symbolicElim
-        | symbolicLeft | symbolicSubtype | tuple =>
+        | symbolicLeft | symbolicSubtype | tuple | variants | consVariants | variantsAdt
+        | adtVariants | variantsStruct | variantsCons =>
           simp_all
       | resBorrowRight | resLoanRight =>
           subst_vars
@@ -115,7 +116,7 @@ def Ty.KSDead (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Ty → Prop
 private theorem value_sizeOf_pos (v : Ty) : 0 < sizeOf v := by
   cases v with
   | lit | var | mutBorrow | mutLoan | shrBorrow | shrLoan | resBorrow | resLoan | box | tuple
-    | adt | cons | bot | fnPtr | symbolic | ifThenElse =>
+    | adt | cons | bot | fnPtr | symbolic | ifThenElse | variants =>
         simp
         omega
 

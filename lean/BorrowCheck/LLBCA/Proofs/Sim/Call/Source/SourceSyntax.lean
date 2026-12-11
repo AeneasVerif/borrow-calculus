@@ -32,6 +32,18 @@ private theorem instantiate_source_value_namespace_tyVars
       vs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅ = ∅ →
       vs.map (instantiateValueWithSymbolicIds ν₀ σ) =
         (vs.map (BC.Ty.subst σ)).map (BC.Ty.substSymbolicIds ν))
+    (motive_3 := fun V => ∀ vs, some vs ∈ V → ∀ σ : BC.RenSubst, (∀ a ∈ Δ.names,
+      (σ.applyTy a).substSymbolicIds ν₀ = (σ.applyTy a).substSymbolicIds ν) →
+      (∀ v ∈ vs, ∀ a ∈ v.allTypeVars, a ∈ Δ.names) →
+      vs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅ = ∅ →
+      vs.map (instantiateValueWithSymbolicIds ν₀ σ) =
+        (vs.map (BC.Ty.subst σ)).map (BC.Ty.substSymbolicIds ν))
+    (motive_4 := fun vs? => ∀ vs, vs? = some vs → ∀ σ : BC.RenSubst, (∀ a ∈ Δ.names,
+      (σ.applyTy a).substSymbolicIds ν₀ = (σ.applyTy a).substSymbolicIds ν) →
+      (∀ v ∈ vs, ∀ a ∈ v.allTypeVars, a ∈ Δ.names) →
+      vs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅ = ∅ →
+      vs.map (instantiateValueWithSymbolicIds ν₀ σ) =
+        (vs.map (BC.Ty.subst σ)).map (BC.Ty.substSymbolicIds ν))
     (t := v)
   case lit =>
       intro l σ himages hw hs
@@ -162,6 +174,29 @@ private theorem instantiate_source_value_namespace_tyVars
       have : s ∈ (BC.Ty.ifThenElse s a b).symbolicIds := by simp [BC.Ty.symbolicIds]
       rw [hs] at this
       exact (Finset.notMem_empty s this).elim
+  case variants =>
+      intro T τs V _ ihV σ himages hw hs
+      have hinst : instantiateValueWithSymbolicIds ν₀ σ (.variants T τs V) =
+          .variants T (τs.map (BC.Ty.subst σ))
+            (V.map (Option.map (List.map (instantiateValueWithSymbolicIds ν₀ σ)))) := by
+        simp only [instantiateValueWithSymbolicIds, BC.Ty.variants.injEq, true_and]
+        congr 1
+        funext υs?
+        cases υs? <;> rfl
+      rw [hinst, BC.Ty.subst_variants, BC.Ty.substSymbolicIds_variants,
+        BC.Variants.map_optMap_map]
+      congr 1
+      apply BC.Variants.map_optMap_congr
+      intro υs hυs
+      rw [ihV υs hυs σ himages ?_ ?_, List.map_map]
+      · intro w hw' a ha
+        exact hw a (BC.Ty.mem_allTypeVars_variants.mpr (.inr ⟨υs, hυs, w, hw', ha⟩))
+      · apply Finset.subset_empty.mp
+        intro s hm
+        obtain hm | ⟨w, hw', hs'⟩ := (mem_foldl_union BC.Ty.symbolicIds υs ∅ s).mp hm
+        · exact (Finset.notMem_empty s hm).elim
+        · rw [← hs]
+          exact BC.Ty.mem_symbolicIds_variants.mpr ⟨υs, hυs, w, hw', hs'⟩
   case nil =>
       intro σ himages hw hs
       rfl
@@ -181,6 +216,10 @@ private theorem instantiate_source_value_namespace_tyVars
             · exact ⟨v', List.mem_cons_of_mem v hv', hs'⟩))
       simp only [List.map_cons, ih σ himages (hw v List.mem_cons_self) hsv,
         ihs σ himages (fun v' hv' => hw v' (List.mem_cons_of_mem v hv')) hsvs]
+  case nil => exact BC.Variants.forall_nil
+  case cons => intro υs? V h₀ h; exact BC.Variants.forall_cons h₀ h
+  case none => exact BC.OptTys.forall_none
+  case some => intro υs h; exact BC.OptTys.forall_some h
 
 /-- Only declared semantic type images matter to the namespace of source CALL
     arguments. Layout annotations are unchanged on both sides. -/
@@ -207,7 +246,8 @@ theorem source_call_arguments_wellFormed
       obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτm
       exact hw j hj
   | assign he | abort he | nop he | «return» he | «break» he | «continue» he
-  | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | loop he
+  | free he | switch he | switchSymbolic he | matchCons he | matchAdt he | matchVariants he
+  | loop he
   | callPtr he =>
       cases he
 

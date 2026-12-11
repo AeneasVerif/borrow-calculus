@@ -134,12 +134,72 @@ def Env.LowerStepAtDepthF (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (i :
           f'.toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k]) ∧
     Ω' = Ω.update i out
 
+/-- The lifetimes of the other variants of a set of variants are lifetimes of its BC view (a
+    local copy of `Value.lifetimes_variants_set_none_subset_toBC`, `Environment/VariantsValid.lean`,
+    which this module does not import). -/
+private theorem Value.lifetimes_variants_set_none_subset_toBC_el {T : String} {n : Nat}
+    {τs : List BC.Ty} {vs : List Value} {V : List (Option (List BC.Ty))} :
+    (BC.Ty.variants T τs (V.set n none)).lifetimes ⊆
+      (Value.variants T n τs vs V).toBC.lifetimes := by
+  intro x hx
+  obtain ⟨υs, hυs, υ, hυ, hx⟩ := BC.Ty.mem_lifetimes_variants.mp hx
+  obtain ⟨m, hm, he⟩ := List.getElem_of_mem hυs
+  have hmn : m ≠ n := by
+    rintro rfl
+    simp at he
+  rw [List.getElem_set_ne (Ne.symm hmn)] at he
+  simp only [Value.toBC]
+  refine BC.Ty.mem_lifetimes_variants.mpr ⟨υs, List.mem_iff_getElem.mpr ⟨m, by simpa using hm, ?_⟩,
+    υ, hυ, hx⟩
+  rw [List.getElem_set_ne (Ne.symm hmn)]
+  exact he
+
+/-- `Env.VariantsValid` from `Env.AllValidLifetimes` and the third conjunct of `hidden_wf` (a local
+    copy of `Env.VariantsValid.of_hidden`, `Environment/VariantsValid.lean`). -/
+private theorem Env.VariantsValid.of_hidden_el {Γ : BC.LftCtx} {Ω : Env}
+    (hal : Env.AllValidLifetimes Γ Ω)
+    (h3 : ∀ x v, (BC.Binder.named x, v) ∈ Ω.bindings →
+      Ω.hidden.toFinset ∩ v.toBC.lifetimes = ∅) : Env.VariantsValid Γ Ω := by
+  intro x v hv P T n τs vs V hvis hr
+  have hV : (BC.Ty.variants T τs V).ValidLifetimes (Env.hctx Γ Ω) := ((hal _ hv).read hr).2
+  rw [BC.Ty.allValidLifetimes_iff_lifetimes] at hV ⊢
+  intro a ha
+  have hlive := hV a (BC.Ty.mem_lifetimes_variants.mpr
+    (by
+      obtain ⟨υs, hυs, υ, hυ, hx⟩ := BC.Ty.mem_lifetimes_variants.mp ha
+      exact ⟨υs, (List.mem_or_eq_of_mem_set hυs).resolve_right (by simp), υ, hυ, hx⟩))
+  have hbc := Read.toBC_lifetimes_subset hr hvis
+    (Value.lifetimes_variants_set_none_subset_toBC_el ha)
+  rcases Finset.mem_union.mp hlive with h | h
+  · exact h
+  · have hmem : a ∈ Ω.hidden.toFinset ∩ v.toBC.lifetimes := Finset.mem_inter.mpr ⟨h, hbc⟩
+    rw [h3 x v hv] at hmem
+    simp at hmem
+
+/-- **`Env.VariantsValid` after replacing a named binding by a value with the same BC view**,
+    from `hidden_wf` of the source (round m637A; discharges the `VariantsValid` premise of
+    `DirectReorg.subtype` in the End exit's single-binding steps). -/
+theorem Env.VariantsValid.update_of_hiddenWf_m637 {Γ : BC.LftCtx} {Ω : Env} {i : Nat}
+    {x : String} {root out : Value} (hal : Env.AllValidLifetimes Γ (Ω.update i out))
+    (hhw : Env.HiddenWf Γ Ω) (hget : Ω.bindings[i]? = some (.named x, root))
+    (hh : (Ω.update i out).hidden = Ω.hidden) (hto : out.toBC = root.toBC) :
+    Env.VariantsValid Γ (Ω.update i out) := by
+  refine Env.VariantsValid.of_hidden_el hal fun y v hv => ?_
+  rw [hh]
+  rw [Env.bindings_update Ω i out hget] at hv
+  rcases List.mem_or_eq_of_mem_set hv with hv | hv
+  · exact hhw.2.2.1 y v hv
+  · simp only [Prod.mk.injEq] at hv
+    obtain ⟨-, rfl⟩ := hv
+    rw [hto]
+    exact hhw.2.2.1 x root (List.mem_of_getElem? hget)
+
 /-- **One LOWER at depth below a folded value is a `Reorg-Subtype`** keeping the structural
     invariants and the BC view. -/
 theorem Env.LowerStepAtDepthF.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat}
     {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
-    (h : Env.LowerStepAtDepthF D Δ Γ i Ω Ω') :
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hcc : Ω.ClosedCycles) (h : Env.LowerStepAtDepthF D Δ Γ i Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
       RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
@@ -233,8 +293,10 @@ theorem Env.LowerStepAtDepthF.reorg {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (Value.ACKept.of_anchors (hwK.anchors_of_anchors hrK
       (Value.anchors_setField hk (hwP.anchors_of_anchors hrc ⟨id, id⟩))))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive hvv),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs, Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩
@@ -311,7 +373,7 @@ theorem Env.RetargetFacts.lowerStepAtDepthF {D : BC.DeclCtx} {Δ : TyVarCtx}
       Ω'.anchors = Ω.anchors := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
+  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.hiddenWf hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨x, root, out, Q, T, n, αs, θ₀, τs, vs, ηs, ζ, φ, k, hk, P, T₁, n₁, αs₁, αs'₁, θ₁, τs₁,
     vs₁, ηs₁, φ₁, T_d₁, hlen₁, f', hget, -, hrK, hwK, -, hP, hrc, hwP, -, -, -, hP37, -, -,
     rfl⟩ := h

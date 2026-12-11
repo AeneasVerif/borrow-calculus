@@ -297,6 +297,12 @@ theorem SpineTo_m62D.det_m76D {v u u' : Value} {R : PathElems} {π π' : List HS
           rw [hget] at hget'
           cases hget'
           rw [ih h'']
+  | variants hget _ ih =>
+      cases h' with
+      | variants hget' h'' =>
+          rw [hget] at hget'
+          cases hget'
+          rw [ih h'']
   | fakeMutLoan _ ih =>
       cases h' with
       | fakeMutLoan h'' => exact ih h''
@@ -409,6 +415,24 @@ theorem SpineTo_m62D.seesOrDropIn_m76D {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ h => by cases h)⟩
         simp only [Value.toBC]
         exact ⟨Γe, τe, .tuple hk hwk, hd⟩
+      · exact .inr (Value.FoldDropIn_m76D.cons (by simp [Value.childAt, hget]) hdrop)
+  | @variants T n τs vs V k w u R π hget _ ih =>
+      intro Α ad Γw hwf hah hΓ
+      have hnV : n < V.length := Value.WellFormed.variants_lt_length_ksb hwf
+      simp only [Value.WellFormed] at hwf
+      simp only [Value.AnchorsHidden] at hah
+      obtain ⟨-, -, hvs⟩ := hwf
+      obtain ⟨hk, hw⟩ := List.getElem?_eq_some_iff.mp hget
+      have hwfw : w.WellFormed D Δ Γ Α ad := hw ▸ Values.WellFormed.get hvs k hk
+      have hahw : w.AnchorsHidden := hw ▸ Values.AnchorsHidden.get hah k hk
+      have hl : BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) n =
+          some (vs.map Value.toBC) := BC.Variants.lookup_set_self hnV
+      have hk' : (vs.map Value.toBC)[k]? = some w.toBC := by simp [hget]
+      rcases ih hn hwfw hahw hΓ with ⟨⟨Γe, τe, hwk, hd⟩, hnb⟩ | hdrop
+      · refine .inl ⟨?_, hnb.cons (by simp [Value.childAt, hget]) (BC.Ctx.Le.refl _)
+          (fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ h => by cases h)⟩
+        simp only [Value.toBC]
+        exact ⟨Γe, τe, .variants hl hk' hwk, hd⟩
       · exact .inr (Value.FoldDropIn_m76D.cons (by simp [Value.childAt, hget]) hdrop)
   | @adt T n c hd τs vs ηs φ k w u R π hget hsp ih =>
       intro Α ad Γw hwf hah hΓ

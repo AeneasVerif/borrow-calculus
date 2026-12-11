@@ -149,7 +149,7 @@ theorem Value.hidShrId_dropDeadHidden_m374A {x : Value}
       | none => simp [Value.dropDeadHidden, Value.hidShrId_m374A]
       | some _ => simp [Value.dropDeadHidden, Value.hidShrId_m374A]
   | lit | fnPtr | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | var | tuple | mutLoan | mutBorrow | pinnedMutBorrow | cyclicMutLoan
+  | cyclicResBorrow | var | tuple | variants | mutLoan | mutBorrow | pinnedMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | box | adt | ifThenElse =>
       simp [Value.dropDeadHidden, Value.hidShrId_m374A]
 
@@ -381,7 +381,7 @@ theorem Value.hidShrId_of_deref_m374A {v c : Value} (h : v.childAt .deref = some
   cases v with
   | shrLoan => simp [Value.childAt] at h
   | lit | fnPtr | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | var | tuple | mutLoan | mutBorrow | pinnedMutBorrow | deadMutBorrow
+  | cyclicResBorrow | var | tuple | variants | mutLoan | mutBorrow | pinnedMutBorrow | deadMutBorrow
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow
   | box | adt | bot | ifThenElse =>
       rfl
@@ -392,7 +392,7 @@ theorem Value.hidShrId_of_mutBorrowId_m374A {n : Value} {ℓ : LoanId}
   cases n with
   | shrLoan => simp [Value.mutBorrowId] at h
   | lit | fnPtr | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan
-  | cyclicResBorrow | var | tuple | mutLoan | mutBorrow | pinnedMutBorrow | deadMutBorrow
+  | cyclicResBorrow | var | tuple | variants | mutLoan | mutBorrow | pinnedMutBorrow | deadMutBorrow
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow
   | box | adt | bot | ifThenElse =>
       rfl
@@ -447,7 +447,7 @@ theorem Value.hidShrId_eraseCyclicSets_m374A (v : Value) :
   | .cyclicMutLoan .. | .cyclicMutBorrow .. | .virtualMutLoan .. | .fakeMutLoan ..
   | .shrBorrow .. | .resBorrow .. | .activatedResBorrow .. | .cyclicResBorrow ..
   | .resLoan .. | .activatedResLoan .. | .cyclicResLoan .. | .box .. | .ifThenElse ..
-  | .adt .. | .deadMutBorrow _ _ _ _ _ none | .deadMutBorrow _ _ _ _ _ (some _)
+  | .adt .. | .variants .. | .deadMutBorrow _ _ _ _ _ none | .deadMutBorrow _ _ _ _ _ (some _)
   | .deadShrBorrow _ _ _ none | .deadShrBorrow _ _ _ (some _) | .bot none _
   | .bot (some _) _ | .fnPtr .. => rfl
 
@@ -616,7 +616,7 @@ theorem Value.EndLifetimes.hidShrId_m374A {D : BC.DeclCtx} {Γ : BC.LftCtx} {r r
       simp only [Value.hidShrId_m374A_shrLoan]
   | lit | var | mutLoan | cyclicMutLoan | fakeMutLoan | shrBorrow | deadShrBorrowNone
   | deadShrBorrowSome | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
-  | activatedResLoan | cyclicResLoan | box | botNone | botSome | tuple | mutBorrow
+  | activatedResLoan | cyclicResLoan | box | botNone | botSome | tuple | variants | mutBorrow
   | deadMutBorrowNone | deadMutBorrowSome | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
   | adt | cons | fnPtr | ifThenElse =>
       subst_vars

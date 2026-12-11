@@ -145,7 +145,7 @@ private theorem Path.ne_append_cons_m226B (π : Path) (e : PathElem) (S : PathEl
 theorem Env.KillFormsAtH_m226B.write_lower (hO : Env.KillFormsAtH_m226B D Δ K C Ω)
     (hK : ∀ α₀ α, BC.Ctx.Le Ξ (K α₀ α)) (hch : ∀ α₀, Env.chain Ω' α₀ = Env.chain Ω α₀)
     {old new : Value} (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω') (hs : old.SameShape new)
-    (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC) (hvw : Env.VariantsWf D Δ Ω)
     (hat : ∀ ℓ α₀ α τ_p_0 τ_p w, new = .mutBorrow ℓ α₀ α τ_p_0 τ_p w →
       ¬ Ω'.VisiblePath π → C π α₀ α → ¬ Ω'.InsideFoldedHidingChain π α₀ →
       HasType D Δ (K α₀ α) ∅ w τ_p) :
@@ -199,7 +199,7 @@ theorem Env.KillFormsAtH_m226B.write_lower (hO : Env.KillFormsAtH_m226B D Δ K C
             subst hce
             exact hcs
           have hle : ∀ Α, BC.Subtype D Δ.toBC Ξ Α w.toBC w₀.toBC :=
-            hw₀.subtype_back_le hread₀ hsub
+            hw₀.subtype_back_le hread₀ hsub ((hvw _ _ hy).child (e := .deref) rfl)
           exact hty (fun Α => (hle Α).mono (hK _ _)) (hO π_b ℓ a₀ a p₀ p w₀ hy hnv₀ hc hfc₀)
 
 /-- **Kill-forms across a give-back write** (twin of `Env.ClassKillFormsH.write_giveBack`): above
@@ -208,7 +208,7 @@ theorem Env.KillFormsAtH_m226B.write_lower (hO : Env.KillFormsAtH_m226B D Δ K C
 theorem Env.KillFormsAtH_m226B.write_giveBack (hO : Env.KillFormsAtH_m226B D Δ K C Ω)
     (hK : ∀ α₀ α, BC.Ctx.Le Ξ (K α₀ α)) (hch : ∀ α₀, Env.chain Ω' α₀ = Env.chain Ω α₀)
     {old new : Value} (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω')
-    (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC) (hvw : Env.VariantsWf D Δ Ω)
     (hin : ∀ (S : PathElems) ℓ α₀ α τ_p_0 τ_p w, Read new S (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       ¬ Ω'.VisiblePath (π ++ S) → C (π ++ S) α₀ α →
       ¬ Ω'.InsideFoldedHidingChain (π ++ S) α₀ → HasType D Δ (K α₀ α) ∅ w τ_p) :
@@ -249,23 +249,24 @@ theorem Env.KillFormsAtH_m226B.write_giveBack (hO : Env.KillFormsAtH_m226B D Δ 
             subst hce
             exact hcs
           have hle : ∀ Α, BC.Subtype D Δ.toBC Ξ Α w.toBC w₀.toBC :=
-            hw₀.subtype_back_le hread₀ hsub
+            hw₀.subtype_back_le hread₀ hsub ((hvw _ _ hy).child (e := .deref) rfl)
           exact hty (fun Α => (hle Α).mono (hK _ _)) (hO π_b ℓ a₀ a p₀ p w₀ hy hnv₀ hc hfc₀)
 
 /-- **Kill-forms across a leaf lowering write** (no mutable borrow written). -/
 theorem Env.KillFormsAtH_m226B.write_leaf (hO : Env.KillFormsAtH_m226B D Δ K C Ω)
     (hK : ∀ α₀ α, BC.Ctx.Le Ξ (K α₀ α)) (hch : ∀ α₀, Env.chain Ω' α₀ = Env.chain Ω α₀)
     {old new : Value} (hr : EnvRead Ω π old) (hw : EnvWrite Ω π new Ω') (hs : old.SameShape new)
-    (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC)
+    (hsub : ∀ Α, BC.Subtype D Δ.toBC Ξ Α new.toBC old.toBC) (hvw : Env.VariantsWf D Δ Ω)
     (hnmb : ∀ ℓ α₀ α τ_p_0 τ_p w, new ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) :
     Env.KillFormsAtH_m226B D Δ K C Ω' :=
-  hO.write_lower hK hch hr hw hs hsub
+  hO.write_lower hK hch hr hw hs hsub hvw
     fun ℓ α₀ α τ_p_0 τ_p w he => absurd he (hnmb ℓ α₀ α τ_p_0 τ_p w)
 
 /-- **MutableBorrow-Keep** (twin of `Env.ClassKillFormsH.mutBorrowKeep`): the written borrow keeps
     its content at view `∅`; a member of the class at `∅` is one at the old view `α` whose context
     is at most the one at `∅` (`hkeep`). -/
 theorem Env.KillFormsAtH_m226B.mutBorrowKeep (hO : Env.KillFormsAtH_m226B D Δ K C Ω)
+    (hvw : Env.VariantsWf D Δ Ω)
     (hK : ∀ α₀ α, BC.Ctx.Le Ξ (K α₀ α)) (hch : ∀ α₀, Env.chain Ω' α₀ = Env.chain Ω α₀)
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty} {v_c : Value}
     (hr : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p_0 τ_p v_c)) (hd : BC.LftDead Ξ α)
@@ -279,7 +280,7 @@ theorem Env.KillFormsAtH_m226B.mutBorrowKeep (hO : Env.KillFormsAtH_m226B D Δ K
       (fun _ _ _ _ _ _ _ _ => nofun))
     (fun _ => by
       simp only [Value.toBC]
-      exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)) ?_
+      exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)) hvw ?_
   intro ℓ' a₀ a p₀ p w he hnv hc hfc
   simp only [Value.mutBorrow.injEq] at he
   obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := he
@@ -419,7 +420,7 @@ structure Env.KillFormsAtMoving_m226B (D : BC.DeclCtx) (Δ : TyVarCtx) (Ξ : BC.
     BC.LftDead Ξ (some α₀) → Path.Disjoint π_l π_b →
     subtypedValSequence D Δ Ξ (BC.LftSet.filterLe Ξ (some β₀) Α_b) s.loanSet
       v_c (τ_p_b :: τ_s_b) v_p →
-    nl.NoMB → nl.toBC = (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).toBC →
+    nl.NoMB → nl.VariantsWf D Δ.toBC → nl.toBC = (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).toBC →
     (res_l = true ∨ nl.HardWithin
       (Value.resLoan res_l ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l).hardInitLfts) →
     nl.hidden = [] →
@@ -488,7 +489,7 @@ theorem Env.KillFormsAtH_m226B.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-            (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
+            (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf
             (fun _ _ _ _ _ _ => nofun)
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl)
@@ -498,7 +499,7 @@ theorem Env.KillFormsAtH_m226B.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-            (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
+            (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf
             (fun _ _ _ _ _ _ => nofun)
           simp only [Value.toBC]
           exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl)
@@ -510,7 +511,7 @@ theorem Env.KillFormsAtH_m226B.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-            (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
+            (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf
             (fun _ _ _ _ _ _ => nofun)
           simp only [Value.toBC]
           exact .shrBorrow rfl rfl (.deadLe hv.1) (.reflOld rfl)
@@ -520,7 +521,7 @@ theorem Env.KillFormsAtH_m226B.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
             (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl)
-            (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
+            (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf
             (fun _ _ _ _ _ _ => nofun)
           simp only [Value.toBC]
           exact .shrBorrow rfl rfl (.deadLe hv.1) (.reflOld rfl)
@@ -528,7 +529,7 @@ theorem Env.KillFormsAtH_m226B.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       refine hO.write_leaf hK hch hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf
         (fun _ _ _ _ _ _ => nofun)
       simp only [Value.toBC]
       exact .shrBorrow rfl rfl (.deadLe hd) (.reflOld rfl)
@@ -537,7 +538,7 @@ theorem Env.KillFormsAtH_m226B.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       refine hO.write_leaf hK hch hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf
         (fun _ _ _ _ _ _ => nofun)
       simp only [Value.toBC]
       exact .shrBorrow rfl rfl (.deadLe (hd.leDead hv.1)) (.reflOld rfl)
@@ -545,7 +546,7 @@ theorem Env.KillFormsAtH_m226B.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       refine hO.write_leaf hK hch hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf
         (fun _ _ _ _ _ _ => nofun)
       cases vis with
       | false => exact .reflOld (by simp only [Value.toBC])
@@ -553,12 +554,12 @@ theorem Env.KillFormsAtH_m226B.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
           simp only [Value.toBC]
           exact .shrLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
   | mutBorrowKeep hr hd _ hw =>
-      exact hO.mutBorrowKeep hK hch hr hd hw (hkeep _ _ _ _ _ _ _ hr hd)
+      exact hO.mutBorrowKeep hwf.variantsWf hK hch hr hd hw (hkeep _ _ _ _ _ _ _ hr hd)
   | fakeMutLoan hr _ hw =>
       refine hO.write_leaf hK hch hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf
         (fun _ _ _ _ _ _ => nofun)
       simp only [Value.toBC]
       exact .mutLoan rfl rfl (.deadLe (.emptyDead rfl)) (.reflOld rfl)
@@ -567,7 +568,7 @@ theorem Env.KillFormsAtH_m226B.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       refine hO.write_leaf hK hch hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf
         (fun _ _ _ _ _ _ => nofun)
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl)
@@ -576,7 +577,7 @@ theorem Env.KillFormsAtH_m226B.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       refine hO.write_leaf hK hch hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf
         (fun _ _ _ _ _ _ => nofun)
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl)
@@ -584,7 +585,7 @@ theorem Env.KillFormsAtH_m226B.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       refine hO.write_leaf hK hch hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf
         (fun _ _ _ _ _ _ => nofun)
       cases vis with
       | false => exact .reflOld (by simp only [Value.toBC])
@@ -595,7 +596,7 @@ theorem Env.KillFormsAtH_m226B.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       refine hO.write_leaf hK hch hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf
         (fun _ _ _ _ _ _ => nofun)
       cases res with
       | false =>
@@ -609,7 +610,7 @@ theorem Env.KillFormsAtH_m226B.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       refine hO.write_leaf hK hch hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf
         (fun _ _ _ _ _ _ => nofun)
       simp only [Value.toBC]
       exact .mutBorrow rfl rfl (.deadLe hd) (.reflOld rfl) (.reflOld rfl)
@@ -618,7 +619,7 @@ theorem Env.KillFormsAtH_m226B.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       refine hO.write_leaf hK hch hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf
         (fun _ _ _ _ _ _ => nofun)
       simp only [Value.toBC]
       exact .resBorrow rfl rfl (BC.LftEq.endLifetime _ _).2 (BC.LftEq.endLifetime _ _).1
@@ -628,7 +629,7 @@ theorem Env.KillFormsAtH_m226B.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => cases res with | _ => rfl)
         (fun e => by cases e with | _ => cases res with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf
         (fun _ _ _ _ _ _ => nofun)
       cases res with
       | false =>
@@ -641,7 +642,7 @@ theorem Env.KillFormsAtH_m226B.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       refine hO.write_leaf hK hch hr hw (Value.SameShape.of_leaf (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
         (fun e => by cases e with | _ => rfl)
-        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
+        (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_) hwf.variantsWf
         (fun _ _ _ _ _ _ => nofun)
       simp only [Value.toBC]
       exact .resLoan rfl rfl (BC.LftEq.endLifetime _ _).1 (BC.LftEq.endLifetime _ _).2
@@ -661,7 +662,8 @@ theorem Env.KillFormsAtH_m226B.step {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.Lf
       exact hmove.cyclicMutBorrow hwf hΞ hRs hO hrb hrl hdisj hw₁ hseq hw₂
   | resBorrowActivate hrl hrb hα₀ hdisj _ _ hseq hvb hvb' hβ hvis hvl hvl' hvl'' hw₁ hw₂ =>
       subst hvb hvb' hβ hvis hvl hvl' hvl''
-      refine hmove.resBorrowActivate hwf hΞ hRs hO hrl hrb hα₀ hdisj hseq ?_ ?_
+      refine hmove.resBorrowActivate hwf hΞ hRs hO hrl hrb hα₀ hdisj hseq ?_
+        Value.resBorrowActivate_loan_variantsWf ?_
         (Value.resActivate_loan_extra_m218I rfl).1 (Value.resActivate_loan_hidden_m223A rfl)
         hw₁ hw₂
       · exact Value.resBorrowActivate_loan_noMB
@@ -711,7 +713,7 @@ theorem Env.KillFormsAtH_m226B.trace {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.L
 theorem Env.KillFormsAtH_m226B.shrEnvEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx}
     {K : Lifetime → Option Lifetime → BC.LftCtx} {C : Path → Lifetime → Option Lifetime → Prop}
     {Ω Ω' : Env} (hsteps : ShrEnvEnd Ξ Ω Ω') (hO : Env.KillFormsAtH_m226B D Δ K C Ω)
-    (hK : ∀ α₀ α, BC.Ctx.Le Ξ (K α₀ α))
+    (hvw : Env.VariantsWf D Δ Ω) (hK : ∀ α₀ α, BC.Ctx.Le Ξ (K α₀ α))
     (hsb : ∀ ρ ℓ α₀ τ₀ α τ, EnvRead Ω ρ (.shrBorrow ℓ α₀ τ₀ α τ) → BC.LftLe Ξ α (some α₀)) :
     Env.KillFormsAtH_m226B D Δ K C Ω' := by
   induction hsteps with
@@ -728,7 +730,7 @@ theorem Env.KillFormsAtH_m226B.shrEnvEnd {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : 
             (fun e => by cases e with | _ => rfl)
             (fun e => by cases e with | _ => rfl) (fun e => by cases e with | _ => rfl)
             (fun _ _ _ _ _ _ _ _ => nofun) (fun _ _ _ _ _ _ _ _ => nofun)) (fun _ => ?_)
-            (fun _ _ _ _ _ _ => nofun)
+            (ShrEnvEnd.variantsWf hprefix hvw) (fun _ _ _ _ _ _ => nofun)
           simp only [Value.toBC]
           exact .shrBorrow rfl rfl (.deadLe (hd.leDead hle)) (.reflOld rfl)
 
@@ -798,7 +800,8 @@ theorem ReorgEnd.outerProtKillForms_exit_m226B {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact hle.lftLe hv.1
   have hK : ∀ (α₀ : Lifetime) (α : Option Lifetime), BC.Ctx.Le Ξ (Ξ.killOpt (some α₀)) :=
     fun α₀ _ => BC.Ctx.Le.kill_self Ξ (some α₀)
-  have hb := (ReorgEnd.ksClassAL_entry_m226B (Alpha := Alpha) hinv).shrEnvEnd hbatch hK hsb
+  have hb := (ReorgEnd.ksClassAL_entry_m226B (Alpha := Alpha) hinv).shrEnvEnd hbatch
+    hwf.toWellFormed.variantsWf hK hsb
   have hrun := Env.KillFormsAtH_m226B.trace hK
     (fun _ _ _ _ _ _ _ _ _ hc => absurd rfl hc.2.2.2.2) hmove hsteps
     (fun hx hxy hyu => ⟨hx, hxy, hyu⟩) hb

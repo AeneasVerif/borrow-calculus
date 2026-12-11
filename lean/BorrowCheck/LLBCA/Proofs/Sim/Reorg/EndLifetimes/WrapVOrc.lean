@@ -391,6 +391,68 @@ theorem Value.walkTree_writeAt_spineS_wvo {F : Value → Prop} {c nv : Value} {a
                       | _ => simp [Value.childAt] at h) t
               | _ => simp_all
           | _ => exact hP.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨u, hu, hPu⟩ := hP
+              cases hw with
+              | fieldVariants hv hget hp ho hin =>
+                  cases hv; cases hp; subst ho
+                  rw [hu] at hget
+                  cases hget
+                  obtain ⟨d, hd, hdr⟩ := Read.cons_iff.mp hr
+                  simp only [Value.childAt, hu, Option.some.injEq] at hd
+                  subst hd
+                  obtain ⟨⟨t, ht⟩⟩ := Value.walkTree_writeAt_spineS_wvo hleaf P hPu hdr hin
+                  have hi : i < vs.length := (List.getElem?_eq_some_iff.mp hu).1
+                  rename_i vi
+                  refine ⟨⟨.node (Value.walkShape_variants hi _) (fun e c c' _ hc hc' => by
+                    cases e with
+                    | field j =>
+                        have hc2 : vs[j]? = some c := hc
+                        exact if hj : j = i then
+                          have h1 : u = c := Option.some.inj (hu.symm.trans (hj ▸ hc2))
+                          have hc3 : (vs.set i vi)[j]? = some c' := hc'
+                          have h2 : vi = c' := Option.some.inj
+                            ((List.getElem?_set_self hi).symm.trans (hj ▸ hc3))
+                          h1 ▸ h2 ▸ t
+                        else
+                          have hc3 : (vs.set i vi)[j]? = some c' := hc'
+                          have h3 : c = c' := Option.some.inj (hc2.symm.trans
+                            ((List.getElem?_set_ne (Ne.symm hj)).symm.trans hc3))
+                          h3 ▸ .same c
+                    | _ => exact absurd hc (by simp [Value.childAt])), fun P' x hcr hx => ?_⟩⟩
+                  cases hcr with
+                  | node =>
+                      cases Read.det hx (.base rfl rfl)
+                      exact .inl (by simp [Value.hardInitLfts])
+                  | @child _ _ _ _ e₁ c₁ c₁' _ hc₁ hc₁' P₁ hcr₁ =>
+                      obtain ⟨d, hd, hdx⟩ := Read.cons_iff.mp hx
+                      have hdc : c₁ = d := Option.some.inj (hc₁.symm.trans hd)
+                      subst hdc
+                      cases e₁ with
+                      | field j =>
+                          have hc2 : vs[j]? = some c₁ := hc₁
+                          dsimp only at hcr₁
+                          by_cases hj : j = i
+                          · subst hj
+                            have e1 : u = c₁ := Option.some.inj (hu.symm.trans hc2)
+                            have hc3 : (vs.set j vi)[j]? = some c₁' := hc₁'
+                            have e2 : vi = c₁' := Option.some.inj
+                              ((List.getElem?_set_self hi).symm.trans hc3)
+                            subst e1 e2
+                            rw [dif_pos rfl] at hcr₁
+                            exact (ht P₁ x hcr₁ hdx).imp_right
+                              fun ⟨S, hS⟩ => ⟨S, by simp only [List.cons_append, hS]⟩
+                          · rw [dif_neg hj] at hcr₁
+                            have hc3 : (vs.set i vi)[j]? = some c₁' := hc₁'
+                            have e3 : c₁ = c₁' := Option.some.inj (hc2.symm.trans
+                              ((List.getElem?_set_ne (Ne.symm hj)).symm.trans hc3))
+                            subst e3
+                            exact (Value.WalkTreeF.not_crossed_same_wvo hcr₁).elim
+                      | _ => exact absurd hc₁ (by simp [Value.childAt])
+              | _ => simp_all
+          | _ => exact hP.elim
       | _ =>
           cases e with
           | _ => exact hP.elim

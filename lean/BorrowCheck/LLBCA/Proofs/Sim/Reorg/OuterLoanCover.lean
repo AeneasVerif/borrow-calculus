@@ -34,13 +34,15 @@ leaf `Env.giveBack_landedKillForm_read` and its E1 form `Env.k4_landedKillForm_r
 namespace BorrowCheck.LLBCA
 
 /-- Proof-only: the nodes that stop a `Value.BcSeeAt` read without being a forgettability source or
-    a `var` payload: the content containers, the reserved loans `RL(true)` and `ifThenElse`. -/
+    a `var` payload: the content containers, the reserved loans `RL(true)`, `ifThenElse` and the
+    sets of variants. -/
 def Value.BcBlocks : Value → Prop
   | .pinnedMutBorrow .. | .cyclicMutBorrow .. | .activatedResLoan .. | .activatedResBorrow .. =>
       True
   | .adt _ _ false _ _ _ _ _ _ => True
   | .resLoan true .. => True
   | .ifThenElse .. => True
+  | .variants .. => True
   | _ => False
 
 /-- A step from a node that is neither a forgettability source nor a `var` payload is a
@@ -129,8 +131,8 @@ theorem Value.bcStep_or_blocks {c c' : Value} {e : PathElem} (hc : c.childAt e =
       cases e with
       | loan => simp [Value.forgetSourceAt] at hf
       | var | field | deref | cycle | bot | ifThenElse => simp [Value.childAt] at hc
-  | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow | ifThenElse =>
-      exact .inr trivial
+  | pinnedMutBorrow | cyclicMutBorrow | activatedResLoan | activatedResBorrow | ifThenElse
+  | variants => exact .inr trivial
 
 /-- A content container is a BC blocker. -/
 theorem Value.IsContentContainer.bcBlocks {y : Value} (h : y.IsContentContainer) : y.BcBlocks := by
@@ -142,13 +144,15 @@ theorem Value.IsContentContainer.bcBlocks {y : Value} (h : y.IsContentContainer)
       | true => exact absurd h id
   | lit | var | tuple | mutLoan | cyclicMutLoan | mutBorrow | deadMutBorrow | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resLoan | resBorrow | cyclicResLoan
-  | cyclicResBorrow | box | bot | fnPtr | ifThenElse => exact absurd h id
+  | cyclicResBorrow | box | bot | fnPtr | ifThenElse | variants => exact absurd h id
 
 /-- The first invisible step of a read, from a node that is neither a forgettability source nor a
-    `var` payload, is a step into a content container. -/
+    `var` payload, nor a set of variants without an entry for its actual constructor, is a step
+    into a content container. -/
 theorem Value.isContentContainer_of_invisible {x c : Value} {e : PathElem}
     (hc : x.childAt e = some c) (hv : x.visibleChildAt e = none) (hf : x.forgetSourceAt e = none)
-    (hnv : ∀ name w, x ≠ .var name w) : x.IsContentContainer := by
+    (hnv : ∀ name w, x ≠ .var name w)
+    (hvg : ∀ T n τs vs V, x = .variants T n τs vs V → n < V.length) : x.IsContentContainer := by
   cases x with
   | deadMutBorrow _ _ _ _ _ o | deadShrBorrow _ _ _ o =>
       cases o with
@@ -175,6 +179,13 @@ theorem Value.isContentContainer_of_invisible {x c : Value} {e : PathElem}
           cases e with
           | field => simp [Value.childAt, Value.visibleChildAt] at hc hv; simp [hv] at hc
           | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+  | variants T n τs vs V =>
+      cases e with
+      | field =>
+          have hn := hvg T n τs vs V rfl
+          simp [Value.childAt, Value.visibleChildAt, hn] at hc hv
+          simp [hv] at hc
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
   | box | mutBorrow =>
       cases e with
       | deref => simp [Value.visibleChildAt] at hv
@@ -243,6 +254,13 @@ theorem Value.AnchorsDead.child_forgetFree {Γ : BC.LftCtx} {x c : Value} {e : P
           simp only [Value.childAt] at hc
           obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
           exact Values.AnchorsDead.get h.2 i hi
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+  | variants =>
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+          exact Values.AnchorsDead.get h i hi
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
   | bot o =>
       cases o with
@@ -416,6 +434,22 @@ theorem Value.forgetStep_fold (hD : D.WellFormed) {T : String} {n : Nat}
   exact ⟨A ∪ Αx, i, .subtype (BC.Subtype.mono_alpha hty Finset.subset_union_right)
     (hfτ.mono_alpha Finset.subset_union_left)⟩
 
+/-- Through a set of variants: Forgettable-Variants' head forgets every field type of every
+    variant, among which the fields of the actual constructor (an entry of the list of variants by
+    well-formedness). -/
+theorem Value.forgetStep_variants (hD : D.WellFormed) {T : String} {n : Nat} {τs : List BC.Ty}
+    {vs : List Value} {V : List (Option (List BC.Ty))} {k : Nat} {c : Value}
+    (hw : (Value.variants T n τs vs V).WellFormed D Δ Θ Αx ad) (hk : vs[k]? = some c)
+    (hf : BC.Forgettable D Δ.toBC Θ A i (Value.variants T n τs vs V).toBC) :
+    ∃ A' i', BC.Forgettable D Δ.toBC Θ A' i' c.toBC := by
+  have hbw := (hw.weak hD).toBCWF
+  have hh := hf.forgetHead hD hbw
+  have hlk : BC.Variants.lookup (V.set n (some (vs.map Value.toBC))) n =
+      some (vs.map Value.toBC) := BC.Variants.lookup_set_self hw.variants_lt_length_ksb
+  simp only [Value.toBC, BC.ForgetHead] at hh
+  exact ⟨A, i, hh _ (BC.Variants.lookup_mem hlk) _
+    (List.mem_map_of_mem (List.mem_of_getElem? hk))⟩
+
 /-- **One forgettability step through any node that is neither a forgettability source nor a
     `var` payload** (`reports/bc3-inv-blocker.md` §5): the transparent nodes by
     `BC.Forgettable.descend`, the blockers by the seven one-node steps; a fold needs its dead
@@ -480,6 +514,10 @@ theorem Value.forgettable_childStep (hD : D.WellFormed) {x c : Value} {e : PathE
           | field k => exact Value.forgetStep_fold hD hw had.1 hc hf
           | var | loan | cycle | deref | bot | ifThenElse => simp [Value.childAt] at hc
       | true => exact absurd hb id
+  | variants =>
+      cases e with
+      | field k => exact Value.forgetStep_variants hD hw hc hf
+      | var | loan | cycle | deref | bot | ifThenElse => simp [Value.childAt] at hc
   | lit | var | tuple | mutLoan | cyclicMutLoan | mutBorrow | deadMutBorrow | virtualMutLoan
   | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResLoan
   | cyclicResBorrow | box | bot | fnPtr => exact absurd hb id
@@ -506,12 +544,14 @@ theorem Value.forgettable_descendRead (hD : D.WellFormed) {m : Value} :
 
 end ForgetSteps
 
-/-- **E1, value level**: a forget-free, non-visible read crossing no `var` payload leaves the
-    visible region at a content container `y`, from whose child it is a forget-free, `var`-free
-    read. -/
+/-- **E1, value level**: a forget-free, non-visible read crossing no `var` payload, below a root
+    whose sets of variants have an entry for their actual constructor (as well-formedness gives,
+    `Value.WellFormed.variants_lt_length_ksb`), leaves the visible region at a content container
+    `y`, from whose child it is a forget-free, `var`-free read. -/
 theorem Value.loanCover_read {root m : Value} {Q : PathElems} (hr : Read root Q m)
     (hff : root.ForgetFreeAlong Q) (hnv : ¬ root.VisibleAlong Q)
-    (hnovar : ∀ P e R name w, Q = P ++ e :: R → ¬ Read root P (.var name w)) :
+    (hnovar : ∀ P e R name w, Q = P ++ e :: R → ¬ Read root P (.var name w))
+    (hvg : ∀ P T n τs vs V, Read root P (.variants T n τs vs V) → n < V.length) :
     ∃ (Q₀ : PathElems) (e : PathElem) (R : PathElems) (y c : Value), Q = Q₀ ++ e :: R ∧
       root.VisibleAlong Q₀ ∧ Read root Q₀ y ∧ y.IsContentContainer ∧ y.childAt e = some c ∧
       Read c R m ∧ (∀ P e' R' name w, R = P ++ e' :: R' → ¬ Read c P (.var name w)) := by
@@ -522,14 +562,16 @@ theorem Value.loanCover_read {root m : Value} {Q : PathElems} (hr : Read root Q 
   have hyv : ∀ name w, y ≠ .var name w := fun name w h =>
     hnovar Q₀ e R name w rfl (h ▸ hy)
   refine ⟨Q₀, e, R, y, c, rfl, hQ, hy,
-    Value.isContentContainer_of_invisible hc hcv hffy.1 hyv, hc, hrc,
+    Value.isContentContainer_of_invisible hc hcv hffy.1 hyv
+      (fun T n τs vs V h => hvg Q₀ T n τs vs V (h ▸ hy)), hc, hrc,
     fun P e' R' name w hR hrv => ?_⟩
   exact hnovar (Q₀ ++ e :: P) e' R' name w (by rw [hR]; simp)
     (Read.append hy (Read.cons_iff.mpr ⟨c, hc, hrv⟩))
 
 /-- Proof-only (round 52): **E1, restated** (`reports/bc3-inv-blocker.md` §5): a non-visible outer
     mutable loan on a forget-free path, whose initial lifetime is not frozen, lies below a visible
-    content container `y`, read from `y`'s child along a `var`-free path. The `Read`-based
+    content container `y`, read from `y`'s child along a `var`-free path, provided the sets of
+    variants below the root have an entry for their actual constructor. The `Read`-based
     replacement of `Env.OuterNonFrozenLoanUnderCover` (whose `Value.BcSeeAt` conclusion is FALSE at
     crate NHL2), proved by `Env.outerNonFrozenLoan_underCover`. -/
 def Env.OuterNonFrozenLoanUnderCoverR : Prop :=
@@ -537,6 +579,7 @@ def Env.OuterNonFrozenLoanUnderCoverR : Prop :=
     ∀ {x : String} {root : Value} {Q : PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
       {τ_f : BC.Ty} {τs : List BC.Ty},
     (BC.Binder.named x, root) ∈ s.outFrames.bindings →
+    (∀ P T n σs vs V, Read root P (.variants T n σs vs V) → n < V.length) →
     Read root Q (.mutLoan vis ℓ α₀ α τ_f τs) → root.ForgetFreeAlong Q →
     α₀ ∉ Γ.frozen → ¬ root.VisibleAlong Q →
     ∃ (Q₀ : PathElems) (e : PathElem) (R : PathElems) (y c : Value), Q = Q₀ ++ e :: R ∧
@@ -547,8 +590,8 @@ def Env.OuterNonFrozenLoanUnderCoverR : Prop :=
 /-- **E1 (round 52)**: `Env.OuterNonFrozenLoanUnderCoverR` holds; a `var` payload on the path
     would freeze the loan's initial lifetime. -/
 theorem Env.outerNonFrozenLoan_underCover : Env.OuterNonFrozenLoanUnderCoverR := by
-  intro Γ s hvf x root Q vis ℓ α₀ α τ_f τs hmem hr hff hα₀ hnv
-  refine Value.loanCover_read hr hff hnv fun P e R name w hQ hrv => ?_
+  intro Γ s hvf x root Q vis ℓ α₀ α τ_f τs hmem hvg hr hff hα₀ hnv
+  refine Value.loanCover_read hr hff hnv (fun P e R name w hQ hrv => ?_) hvg
   subst hQ
   obtain ⟨u, hu, hur⟩ := Read.split hr
   obtain rfl := Read.det hrv hu
@@ -671,7 +714,10 @@ theorem Env.k4_landedKillForm_read {D : BC.DeclCtx} {Δ : TyVarCtx} {K Ξ : BC.L
     intro p hp
     simpa only [Env.hctx_idem] using hwfs.bindingsWf p hp
   obtain ⟨Q₀, e, R, y, c, hQ, hvis, hry, hcont, hc, hrc, hnovar⟩ :=
-    Env.outerNonFrozenLoan_underCover hvf hmem hr hff hα₀f hnv
+    Env.outerNonFrozenLoan_underCover hvf hmem
+      (fun P T n σs vs V hrv =>
+        ((hwfb _ (Env.mem_bindings_of_mem_outFrames hmem)).read_at hrv hD).variants_lt_length_ksb)
+      hr hff hα₀f hnv
   have hwl : (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC.WellFormed D Δ.toBC :=
     (((hwfb _ (Env.mem_bindings_of_mem_outFrames hmem)).read_at hr hD).weak hD).toBCWF
   have hwτ : (latestFuture τ_f τs).WellFormed D Δ.toBC := by

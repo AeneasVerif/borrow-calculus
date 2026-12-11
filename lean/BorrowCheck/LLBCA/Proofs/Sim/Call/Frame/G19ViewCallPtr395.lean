@@ -48,12 +48,21 @@ end BorrowCheck.LLBCA
 
 namespace BorrowCheck.LLBCA.Call
 
-/-- A typed container blocking a child `toBC` does not convert is a content container (copy of the
-    private `Value.IsTypedContainer.isContentContainer_of_blocked` of `CallPtr.lean`). -/
-theorem Value.IsTypedContainer.isContentContainer_of_blocked_m395A {y c : Value}
+/-- A well-formed typed container blocking a child `toBC` does not convert is a content container
+    (copy of the private `Value.IsTypedContainer.isContentContainer_of_blocked` of `CallPtr.lean`).
+    Well-formedness excludes a set of variants whose actual constructor has no entry, which blocks
+    its fields without being a content container. -/
+theorem Value.IsTypedContainer.isContentContainer_of_blocked_m395A {D : BC.DeclCtx}
+    {Δ : TyVarCtx} {Γ : BC.LftCtx} {y c : Value}
     {e : PathElem} (h : y.IsTypedContainer) (hc : y.childAt e = some c)
-    (hv : y.visibleChildAt e = none) : y.IsContentContainer := by
+    (hv : y.visibleChildAt e = none) (hwfy : ∃ Α, y.WellFormed D Δ Γ Α true) :
+    y.IsContentContainer := by
   cases y with
+  | variants T n τs vs V =>
+      obtain ⟨Α, hw⟩ := hwfy
+      have hn : n < V.length := hw.variants_lt_length_ksb
+      simp only [Value.IsTypedContainer] at h
+      omega
   | adt T n cons =>
       cases cons with
       | false => trivial
@@ -139,7 +148,8 @@ theorem g19SomeView_m395A {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.LftCtx
     have hfr := (hvar hy).read hdR
     exact hhw.not_live α₀ hh (Finset.mem_insert_of_mem (hfz hfr.1))
   · exact HasType.mono (hle.kill (some a))
-      (hcont hQv hy (Value.IsTypedContainer.isContentContainer_of_blocked_m395A htc hyd hyv) hyd
+      (hcont hQv hy (Value.IsTypedContainer.isContentContainer_of_blocked_m395A htc hyd hyv
+          (hwf.readValue_hctx (EnvRead.base (π := ⟨pos, Q₀⟩) hl hy))) hyd
         hnce ℓ α₀ a τ_p_0 τ_p w hdR hcls)
   · cases e with
     | loan => simp [Value.forgetSourceAt] at hfe

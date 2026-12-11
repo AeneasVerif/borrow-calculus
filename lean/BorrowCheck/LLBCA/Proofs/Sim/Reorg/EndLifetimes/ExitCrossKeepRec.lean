@@ -90,6 +90,7 @@ theorem Ty.GAtQCkr.forget {D : DeclCtx} {Pm : Option LftVar → Prop} {f : Bool}
   | resLoan _ ih => exact .resLoan ih
   | resBorrow _ ih => exact .resBorrow ih
   | adt hT hk _ ih => exact .adt hT hk ih
+  | variants hl hk _ ih => exact .variants hl hk ih
 
 /-- A structural covariant position is a structural path. -/
 theorem Ty.GAtQCkr.structAt {D : DeclCtx} {Pm : Option LftVar → Prop} {f : Bool} {t n : Ty}
@@ -109,7 +110,7 @@ theorem Ty.GAtQCkr.structAt {D : DeclCtx} {Pm : Option LftVar → Prop} {f : Boo
   | mutBorrow _ _ ih =>
       obtain ⟨P, hP⟩ := ih hf
       exact ⟨.deref :: P, .mutBorrow hP⟩
-  | mutLoan | shrLoan | resLoan | resBorrow | adt => cases hf
+  | mutLoan | shrLoan | resLoan | resBorrow | adt | variants => cases hf
 
 /-- `TgtFailQOf` without a side condition (round m15). -/
 abbrev TgtFailOf (D : DeclCtx) (Γ₀ : LftCtx) (Lb : LftCtx → LftSet → Ty → Prop) (t : Ty) :
@@ -412,7 +413,8 @@ theorem ks_step {n : Nat} (hS : ∀ m < n, K.KS m) (hFn : K.KF n) : K.KS n := by
       exact ks_refl hS hFn _ _ _ P u s' hk hn hw hrep hu
   | literalValue | symbolicElim | symbolicSubtype | ifThenElse | symbolicLeft | shrBorrow
     | mutLoan | shrLoan | resLoan | resBorrow | resLoanLeft | resBorrowLeft | shrLoanSubsumed
-    | mutLoanDeadLeft | shrLoanDeadLeft | adt | adtStruct | adtStructAdt | fnPtr =>
+    | mutLoanDeadLeft | shrLoanDeadLeft | adt | adtStruct | adtStructAdt | fnPtr | variants
+    | variantsAdt | adtVariants | variantsStruct | variantsCons =>
       intro P u s' hk hn hw hrep hu
       have hsh := src_structHead (K := K) hrep hu
       subst_vars
@@ -510,6 +512,35 @@ theorem ks_step {n : Nat} (hS : ∀ m < n, K.KS m) (hFn : K.KF n) : K.KS n := by
             · simp only [List.getElem_set_ne (Ne.symm hjk)]
               exact hall j hj'
           · exact .inr (.inl (h.lift fun hg => ⟨_, .cons (List.getElem?_eq_getElem hk'') hg⟩))
+          · exact .inr (.inr (h.lift fun hs => .cons hget hs))
+  | @consVariants Γ Α v₀ v₁ T m τs τs' υs υs' V' hs ho hcore hlk hlenυ hall ih =>
+      intro P u s' hk hn hw hrep hu
+      subst hs ho
+      cases hrep with
+      | nil => simp [KeepCkr.Mn] at hu
+      | @cons _ _ _ _ k υ υ'' _ _ P' hget hr =>
+          obtain ⟨hk', hυk⟩ := List.getElem?_eq_some_iff.mp hget
+          have hυ := List.mem_of_getElem? hget
+          have ih' := ih k hk'
+          rw [hυk] at ih'
+          rcases ih' P' u υ'' hk (by simp only [List.length_cons] at hn; omega)
+              ((Ty.WellFormed.cons_iff.mp hw).2.2 _ hυ) hr hu with h | h | h
+          · have hf : ∀ j (hj : j < (υs.set k υ'').length),
+                SubtypeTF D Δ Γ Α (υs.set k υ'')[j] (υs'[j]'(by simpa [← hlenυ] using hj)) := by
+              intro j hj
+              have hj' : j < υs.length := by simpa using hj
+              by_cases hjk : j = k
+              · subst hjk
+                simp only [List.getElem_set_self]
+                exact h
+              · simp only [List.getElem_set_ne (Ne.symm hjk)]
+                exact hall j hj'
+            refine .inl (.consVariants rfl rfl ?_ hlk (by simpa using hlenυ) hf)
+            exact Subtype.cons_variants_fields K.hD hcore hw hlk (by simpa using hlenυ)
+              fun j hj _ => (hf j hj).toSubtype
+          · have hk'' : k < υs'.length := hlenυ ▸ hk'
+            exact .inr (.inl (h.lift fun hg =>
+              ⟨_, .variants hlk (List.getElem?_eq_getElem hk'') hg⟩))
           · exact .inr (.inr (h.lift fun hs => .cons hget hs))
   | @consAdt Γ Α v₀ v₁ T T_d m αs' τs τs' υs τf hlen' hs ho hdecl hαlen hlenτ hcomp hwf hm hex
       hτf hlenυ hall ih =>
@@ -686,7 +717,7 @@ theorem LftCtx.KillDescCkr.trans {Γ₁ Γ₂ Γ₃ : LftCtx} (h₁ : LftCtx.Kil
 /-- The heads through which a covariant position passes. -/
 def Ty.GHeadCkr : Ty → Prop
   | .box _ | .tuple _ | .cons .. | .mutBorrow .. | .mutLoan .. | .shrLoan .. | .resLoan ..
-  | .resBorrow .. | .adt .. => True
+  | .resBorrow .. | .adt .. | .variants .. => True
   | _ => False
 
 theorem Ty.GAtQCkr.gHead {D : DeclCtx} {Pm : Option LftVar → Prop} {f : Bool} {t n : Ty}
@@ -694,7 +725,8 @@ theorem Ty.GAtQCkr.gHead {D : DeclCtx} {Pm : Option LftVar → Prop} {f : Bool} 
     (hn : n.GHeadCkr) : t.GHeadCkr := by
   cases h with
   | nil => exact hn
-  | box | tuple | cons | mutBorrow | mutLoan | shrLoan | resLoan | resBorrow | adt => trivial
+  | box | tuple | cons | mutBorrow | mutLoan | shrLoan | resLoan | resBorrow | adt | variants =>
+      trivial
 
 /-- The lifetimes at a covariant position are the type's. -/
 theorem Ty.GAtQCkr.lifetimes_subset {D : DeclCtx} {Pm : Option LftVar → Prop} {f : Bool}
@@ -751,12 +783,20 @@ theorem Ty.GAtQCkr.lifetimes_subset {D : DeclCtx} {Pm : Option LftVar → Prop} 
             simp at he
             exact he.symm
       · exact .inr (hfold hv hav)
+  | @variants _ T τs V m υs k υ n hl hk _ ih =>
+      intro a ha
+      exact Ty.mem_lifetimes_variants.mpr
+        ⟨υs, Variants.lookup_mem hl, υ, List.mem_of_getElem? hk, ih ha⟩
 
 /-- Proof-only (round m16): **the outcome of `SubtypeTF.mbTarget_gsrc`**: a mutable-borrow type
     `n = &b mut` at a covariant position of the target is bounded, in a kill descendant, by the
     empty region or a lifetime of the source; or `b` is dead in a kill descendant; or a mutable
     borrow of the target above `n` is dead in a kill descendant (Dead-Right there); or the
-    position passes a folded ADT's field (the source relates to it otherwise than structurally). -/
+    position passes a folded ADT's field (the source relates to it otherwise than structurally);
+    or (round m638B) it passes a field of a present variant of a set of variants of the target
+    (Subtype-Variants may add variants the source lacks); or (round m639A) it passes a field of a
+    constructor application of the target related to a set of variants of the source with no
+    entry for that constructor (Subtype-Variants-Cons / -Variants-Struct relate it vacuously). -/
 def SubtypeTF.MbGOut (D : DeclCtx) (Pm : Option LftVar → Prop) (Γ : LftCtx) (s t n : Ty)
     (b : Lifetime) : Prop :=
   (∃ (Γ' : LftCtx) (α : Option Lifetime), LftCtx.KillDescCkr Γ Γ' ∧
@@ -768,7 +808,13 @@ def SubtypeTF.MbGOut (D : DeclCtx) (Pm : Option LftVar → Prop) (Γ : LftCtx) (
     (∃ (f₁ f₂ : Bool) (T : String) (T_d : TypeDecl) (m : Nat) (αs : List (Option LftVar))
       (τs : List Ty) (k : Nat) (φ : Ty),
       Ty.GAtQCkr D Pm f₁ t (.adt T αs τs) ∧ D.HasTypeDecl T T_d ∧
-      (T_d.fieldTypes m (αs.map LftVar.toFree?) τs)[k]? = some φ ∧ Ty.GAtQCkr D Pm f₂ φ n)
+      (T_d.fieldTypes m (αs.map LftVar.toFree?) τs)[k]? = some φ ∧ Ty.GAtQCkr D Pm f₂ φ n) ∨
+    (∃ (f₁ f₂ : Bool) (T : String) (τs : List Ty) (V : List (Option (List Ty))) (m : Nat)
+      (υs : List Ty) (k : Nat) (φ : Ty),
+      Ty.GAtQCkr D Pm f₁ t (.variants T τs V) ∧ Variants.lookup V m = some υs ∧
+      υs[k]? = some φ ∧ Ty.GAtQCkr D Pm f₂ φ n) ∨
+    (∃ (f₁ f₂ : Bool) (T : String) (m : Nat) (τs υs : List Ty) (k : Nat) (φ : Ty),
+      Ty.GAtQCkr D Pm f₁ t (.cons T m τs υs) ∧ υs[k]? = some φ ∧ Ty.GAtQCkr D Pm f₂ φ n)
 
 /-- Proof-only (round m16): `SubtypeTF.MbGOut` without its first case (the bound by the
     source). -/
@@ -781,7 +827,13 @@ def SubtypeTF.MbGRest (D : DeclCtx) (Pm : Option LftVar → Prop) (Γ : LftCtx) 
     (∃ (f₁ f₂ : Bool) (T : String) (T_d : TypeDecl) (m : Nat) (αs : List (Option LftVar))
       (τs : List Ty) (k : Nat) (φ : Ty),
       Ty.GAtQCkr D Pm f₁ t (.adt T αs τs) ∧ D.HasTypeDecl T T_d ∧
-      (T_d.fieldTypes m (αs.map LftVar.toFree?) τs)[k]? = some φ ∧ Ty.GAtQCkr D Pm f₂ φ n)
+      (T_d.fieldTypes m (αs.map LftVar.toFree?) τs)[k]? = some φ ∧ Ty.GAtQCkr D Pm f₂ φ n) ∨
+    (∃ (f₁ f₂ : Bool) (T : String) (τs : List Ty) (V : List (Option (List Ty))) (m : Nat)
+      (υs : List Ty) (k : Nat) (φ : Ty),
+      Ty.GAtQCkr D Pm f₁ t (.variants T τs V) ∧ Variants.lookup V m = some υs ∧
+      υs[k]? = some φ ∧ Ty.GAtQCkr D Pm f₂ φ n) ∨
+    (∃ (f₁ f₂ : Bool) (T : String) (m : Nat) (τs υs : List Ty) (k : Nat) (φ : Ty),
+      Ty.GAtQCkr D Pm f₁ t (.cons T m τs υs) ∧ υs[k]? = some φ ∧ Ty.GAtQCkr D Pm f₂ φ n)
 
 namespace SubtypeTF.MbGOut
 
@@ -789,14 +841,16 @@ variable {D : DeclCtx} {Pm : Option LftVar → Prop} {b : Lifetime}
 
 theorem mono {Γ : LftCtx} {s s' t n : Ty} (h : SubtypeTF.MbGOut D Pm Γ s' t n b)
     (hs : s'.lifetimes ⊆ s.lifetimes) : SubtypeTF.MbGOut D Pm Γ s t n b := by
-  rcases h with ⟨Γ', α, hk, hα, hle⟩ | hd | hdr | hadt
+  rcases h with ⟨Γ', α, hk, hα, hle⟩ | hd | hdr | hadt | hvar | hcons
   · refine .inl ⟨Γ', α, hk, ?_, hle⟩
     rcases hα with rfl | ⟨a, rfl, ha⟩
     · exact .inl rfl
     · exact .inr ⟨a, rfl, hs ha⟩
   · exact .inr (.inl hd)
   · exact .inr (.inr (.inl hdr))
-  · exact .inr (.inr (.inr hadt))
+  · exact .inr (.inr (.inr (.inl hadt)))
+  · exact .inr (.inr (.inr (.inr (.inl hvar))))
+  · exact .inr (.inr (.inr (.inr (.inr hcons))))
 
 /-- Through a covariant step of the target (the source's lifetimes included). -/
 theorem lift {Γ : LftCtx} {s s' t t' n : Ty} (h : SubtypeTF.MbGOut D Pm Γ s t n b)
@@ -804,24 +858,30 @@ theorem lift {Γ : LftCtx} {s s' t t' n : Ty} (h : SubtypeTF.MbGOut D Pm Γ s t 
     (hg : ∀ {f : Bool} {x : Ty}, Ty.GAtQCkr D Pm f t x → ∃ f', Ty.GAtQCkr D Pm f' t' x) :
     SubtypeTF.MbGOut D Pm Γ s' t' n b := by
   rcases h.mono hs with hl | hd | ⟨Γ', f₁, f₂, β, p, c, hk, hg₁, hpm, hg₂, hd⟩ |
-      ⟨f₁, f₂, T, T_d, m, αs, τs, k, φ, hg₁, hT, hφ, hg₂⟩
+      ⟨f₁, f₂, T, T_d, m, αs, τs, k, φ, hg₁, hT, hφ, hg₂⟩ |
+      ⟨f₁, f₂, T, τs, V, m, υs, k, φ, hg₁, hl, hφ, hg₂⟩ |
+      ⟨f₁, f₂, T, m, τs, υs, k, φ, hg₁, hφ, hg₂⟩
   · exact .inl hl
   · exact .inr (.inl hd)
   · obtain ⟨f', hg'⟩ := hg hg₁
     exact .inr (.inr (.inl ⟨Γ', f', f₂, β, p, c, hk, hg', hpm, hg₂, hd⟩))
   · obtain ⟨f', hg'⟩ := hg hg₁
-    exact .inr (.inr (.inr ⟨f', f₂, T, T_d, m, αs, τs, k, φ, hg', hT, hφ, hg₂⟩))
+    exact .inr (.inr (.inr (.inl ⟨f', f₂, T, T_d, m, αs, τs, k, φ, hg', hT, hφ, hg₂⟩)))
+  · obtain ⟨f', hg'⟩ := hg hg₁
+    exact .inr (.inr (.inr (.inr (.inl ⟨f', f₂, T, τs, V, m, υs, k, φ, hg', hl, hφ, hg₂⟩))))
+  · obtain ⟨f', hg'⟩ := hg hg₁
+    exact .inr (.inr (.inr (.inr (.inr ⟨f', f₂, T, m, τs, υs, k, φ, hg', hφ, hg₂⟩))))
 
 /-- From a killed context. -/
 theorem of_kill {Γ : LftCtx} {c : Option Lifetime} {s t n : Ty}
     (h : SubtypeTF.MbGOut D Pm (Γ.killOpt c) s t n b) : SubtypeTF.MbGOut D Pm Γ s t n b := by
   have hk₀ : LftCtx.KillDescCkr Γ (Γ.killOpt c) := .kill c .refl
   rcases h with ⟨Γ', α, hk, hα, hle⟩ | ⟨Γ', hk, hd⟩ |
-      ⟨Γ', f₁, f₂, β, p, c', hk, hg₁, hpm, hg₂, hd⟩ | hadt
+      ⟨Γ', f₁, f₂, β, p, c', hk, hg₁, hpm, hg₂, hd⟩ | hrest
   · exact .inl ⟨Γ', α, hk₀.trans hk, hα, hle⟩
   · exact .inr (.inl ⟨Γ', hk₀.trans hk, hd⟩)
   · exact .inr (.inr (.inl ⟨Γ', f₁, f₂, β, p, c', hk₀.trans hk, hg₁, hpm, hg₂, hd⟩))
-  · exact .inr (.inr (.inr hadt))
+  · exact .inr (.inr (.inr hrest))
 
 end SubtypeTF.MbGOut
 
@@ -830,7 +890,10 @@ end SubtypeTF.MbGOut
     bounded by the source (`SubtypeTF.MbGOut`): the congruences of loans and reserved types
     descend like the structural ones, the right rules keep the source (Subtype-MutableLoan-
     RightForget in a killed context), the left rules continue with a part of the source;
-    Dead-Right at a target mutable borrow and an ADT field step are outcomes. -/
+    Dead-Right at a target mutable borrow and an ADT field step are outcomes. Round m638B: a step into a field of a set of variants of the target is an outcome;
+    round m639A: so is a step into a field of a constructor application of the target related
+    to a source set of variants with no entry for it (Subtype-Variants-Cons / -Struct; no
+    inhabitation premise). -/
 theorem SubtypeTF.mbTarget_gsrc {D : DeclCtx} {Δ : TyVarCtx} {Pm : Option LftVar → Prop}
     {b : Lifetime} {Γ : LftCtx}
     {Α : LftSet} {s t : Ty} (h : SubtypeTF D Δ Γ Α s t) :
@@ -854,11 +917,24 @@ theorem SubtypeTF.mbTarget_gsrc {D : DeclCtx} {Δ : TyVarCtx} {Pm : Option LftVa
       have hh := hg.gHead hMB
       subst_vars
       simp [Ty.GHeadCkr, Literal.Val.toType] at hh
+  | variants hs ho | consVariants hs ho | adtVariants hs ho =>
+      intro f n p c hg hn
+      subst hs ho
+      cases hg with
+      | nil => exact absurd hn (by simp)
+      | variants hl hk hg' =>
+          exact .inr (.inr (.inr (.inr (.inl ⟨true, _, _, _, _, _, _, _, _, .nil, hl, hk, hg'⟩))))
   | symbolicLeft hs _ ih =>
       intro f n p c hg hn
       subst hs
       exact (ih hg hn).mono (by simp [Ty.lifetimes])
-  | mutLoanDeadLeft hs ho _ _ ih | shrLoanDeadLeft hs ho _ _ ih =>
+  | mutLoanDeadLeft hs ho _ _ ih =>
+      intro f n p c hg hn
+      subst hs ho
+      refine (ih hg hn).mono fun a ha => ?_
+      simp only [Ty.lifetimes, Finset.mem_union]
+      exact .inr ha
+  | shrLoanDeadLeft hs ho _ _ ih =>
       intro f n p c hg hn
       subst hs ho
       refine (ih hg hn).mono fun a ha => ?_
@@ -899,7 +975,8 @@ theorem SubtypeTF.mbTarget_gsrc {D : DeclCtx} {Δ : TyVarCtx} {Pm : Option LftVa
           · refine .inr ⟨a, rfl, ?_⟩
             simp [Ty.lifetimes, LftVar.freeLifetimes, LftVar.toFree?]
       | mutBorrow hpm hg' =>
-          refine (ihc hg' hn).lift (fun a ha => ?_) fun hx => ⟨_, .mutBorrow hpm hx⟩
+          refine (ihc hg' hn).lift (fun a ha => ?_)
+            fun hx => ⟨_, .mutBorrow hpm hx⟩
           simp only [Ty.lifetimes, Finset.mem_union]
           exact .inr ha
   | @mutLoan Γ Α v₀ v₁ α β τ τ' hs ho _ _ ih =>
@@ -929,7 +1006,8 @@ theorem SubtypeTF.mbTarget_gsrc {D : DeclCtx} {Δ : TyVarCtx} {Pm : Option LftVa
           cases hg' with
           | nil => exact absurd hn (by simp)
           | mutLoan hg'' =>
-              refine (ihf hg'' hn).lift (fun a ha => ?_) fun hx => ⟨_, .resLoan (.mutLoan hx)⟩
+              refine (ihf hg'' hn).lift (fun a ha => ?_)
+                fun hx => ⟨_, .resLoan (.mutLoan hx)⟩
               simp only [Ty.lifetimes, Finset.mem_union]
               exact .inr ha
   | @resBorrow Γ Α v₀ v₁ α α' β β' τ_p τ'_p τ_f τ'_f hs ho _ hge _ _ _ ihp _ =>
@@ -961,7 +1039,8 @@ theorem SubtypeTF.mbTarget_gsrc {D : DeclCtx} {Δ : TyVarCtx} {Pm : Option LftVa
       subst hs ho
       cases hg with
       | nil => exact absurd hn (by simp)
-      | box hg' => exact (ih hg' hn).lift (by simp [Ty.lifetimes]) fun hx => ⟨_, .box hx⟩
+      | box hg' =>
+          exact (ih hg' hn).lift (by simp [Ty.lifetimes]) fun hx => ⟨_, .box hx⟩
   | @tuple Γ Α v₀ v₁ τs τs' hs ho hlen _ ih =>
       intro f n p c hg hn
       subst hs ho
@@ -986,7 +1065,7 @@ theorem SubtypeTF.mbTarget_gsrc {D : DeclCtx} {Δ : TyVarCtx} {Pm : Option LftVa
           exact (ih k hk hg' hn).lift
             (fun a ha => by simp only [Ty.lifetimes]; exact hfold (List.getElem_mem hk) ha)
             fun hx => ⟨_, .cons (List.getElem?_eq_getElem hk') hx⟩
-  | @adtStruct Γ Α v₀ v₁ T T_d αs τs τs' υs τf _ hs ho _ _ _ _ _ _ hτf hlen _ _ _ ih =>
+  | @adtStruct Γ Α v₀ v₁ T T_d αs τs τs' υs τf _ hs ho hd _ _ _ _ _ hτf hlen _ _ _ ih =>
       intro f n p c hg hn
       subst hs ho
       cases hg with
@@ -1011,12 +1090,47 @@ theorem SubtypeTF.mbTarget_gsrc {D : DeclCtx} {Δ : TyVarCtx} {Pm : Option LftVa
             refine ⟨LftVar.ofOpt (some a), List.mem_map_of_mem ho, ?_⟩
             simp [LftVar.ofOpt, LftVar.toFree?]
           · exact .inr (hfold hv hav)
-  | adt hs ho | consAdt _ hs ho | adtStructAdt _ hs ho =>
+  | adt hs ho | consAdt _ hs ho | adtStructAdt _ hs ho | variantsAdt hs ho =>
       intro f n p c hg hn
       subst hs ho
       cases hg with
       | nil => exact absurd hn (by simp)
-      | adt hT hφ hg' => exact .inr (.inr (.inr ⟨true, _, _, _, _, _, _, _, _, .nil, hT, hφ, hg'⟩))
+      | adt hT hφ hg' =>
+          exact .inr (.inr (.inr (.inl ⟨true, _, _, _, _, _, _, _, _, .nil, hT, hφ, hg'⟩)))
+  | @variantsStruct Γ Α v₀ v₁ T T_d τs τs' υs' V hs ho _ hd hone _ hlen _ ih =>
+      intro f n p c hg hn
+      subst hs ho
+      cases hg with
+      | nil => exact absurd hn (by simp)
+      | @cons _ _ _ _ _ k υ' _ hget hg' =>
+          by_cases hex : ∃ ws, Variants.lookup V 0 = some ws
+          · obtain ⟨ws, hws⟩ := hex
+            obtain ⟨hk', e⟩ := List.getElem?_eq_some_iff.mp hget
+            have hk : k < ws.length := (hlen ws hws) ▸ hk'
+            rw [← e] at hg'
+            exact (ih ws hws k hk hk' hg' hn).lift
+              (fun a ha => Ty.mem_lifetimes_variants.mpr
+                ⟨ws, Variants.lookup_mem hws, ws[k], List.getElem_mem hk, ha⟩)
+              fun hx => ⟨_, .cons (List.getElem?_eq_getElem hk') hx⟩
+          · /- round m639A: no entry for the constructor, the target's field is unrelated -/
+            exact .inr (.inr (.inr (.inr (.inr ⟨true, f, _, _, _, _, k, υ', .nil, hget, hg'⟩))))
+  | @variantsCons Γ Α v₀ v₁ T m τs τs' υs' V hs ho _ hnone hlen _ ih =>
+      intro f n p c hg hn
+      subst hs ho
+      cases hg with
+      | nil => exact absurd hn (by simp)
+      | @cons _ _ _ _ _ k υ' _ hget hg' =>
+          by_cases hex : ∃ ws, Variants.lookup V m = some ws
+          · obtain ⟨ws, hws⟩ := hex
+            obtain ⟨hk', e⟩ := List.getElem?_eq_some_iff.mp hget
+            have hk : k < ws.length := (hlen ws hws) ▸ hk'
+            rw [← e] at hg'
+            exact (ih ws hws k hk hk' hg' hn).lift
+              (fun a ha => Ty.mem_lifetimes_variants.mpr
+                ⟨ws, Variants.lookup_mem hws, ws[k], List.getElem_mem hk, ha⟩)
+              fun hx => ⟨_, .cons (List.getElem?_eq_getElem hk') hx⟩
+          · /- round m639A: no entry for the constructor, the target's field is unrelated -/
+            exact .inr (.inr (.inr (.inr (.inr ⟨true, f, _, _, _, _, k, υ', .nil, hget, hg'⟩))))
   | @mutBorrowDeadRight Γ Α v₀ v₁ α τ_p τ_c ho hd _ _ _ =>
       intro f n p c hg hn
       subst ho
@@ -1036,7 +1150,8 @@ theorem SubtypeTF.mbTarget_gsrc {D : DeclCtx} {Δ : TyVarCtx} {Pm : Option LftVa
       subst hv₀ hv₁
       cases hg with
       | nil => exact absurd hn (by simp)
-      | mutLoan hg' => exact (ih hg' hn).of_kill.lift (fun _ h => h) fun hx => ⟨_, .mutLoan hx⟩
+      | mutLoan hg' =>
+          exact (ih hg' hn).of_kill.lift (fun _ h => h) fun hx => ⟨_, .mutLoan hx⟩
   | @mutLoanRight Γ Α v₀ v₁ α τ τ' hv₀ hv₁ _ ih =>
       intro f n p c hg hn
       subst hv₀ hv₁
@@ -1268,8 +1383,7 @@ theorem Env.srcFail_tie_rest {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     (hsplit : ∀ Γ' Α' n, Lb Γ' Α' n → Env.CrossLbW Γ Ω α Γ' Α' n ∨ Q Γ' Α' n)
     (htie : ∀ (Q₁ Q₂ : BC.PathElems) (a₁ : Option BC.LftVar) (p₁ c₁ : BC.Ty),
       P = Q₁ ++ .deref :: Q₂ → BC.Ty.StructAt σ₀ Q₁ (.mutBorrow a₁ p₁ c₁) →
-      ∃ A : BC.Ty, BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) ∅ A p₁ ∧
-        ∀ a ∈ A.lifetimes, a ∉ Ω.hidden)
+      ∃ A : BC.Ty, BC.SubtypeTF D Δ.toBC (Env.hctx Γ Ω) ∅ A p₁ ∧ ∀ a ∈ A.lifetimes, a ∉ Ω.hidden)
     (h : BC.SrcFailQOf D (Env.LivePm Γ Ω) (Env.hctx Γ Ω) Lb σ₀ P) :
     Env.CrossSrcRest D Γ Ω α Q σ₀ P := by
   obtain ⟨Q₁, Q₂, a₁, p₁, c₁, hP, hst, hf⟩ := h

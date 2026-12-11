@@ -103,6 +103,17 @@ theorem subtype {A : BC.LftSet} {v v' : Value} (h : Value.VGE_m123D D Δ Γ A v 
       exact fun Λ => .adt rfl rfl (by simp) (by simp) rfl (fun _ _ => BC.Compat.reflOld rfl)
         (fun _ _ _ _ _ h => by cases h) (fun h => absurd rfl h) (by simp) (by simp)
         (fun _ => hT) hlen (fun k hk => ih k hk _) (fun h => by cases h)
+  | variants hlen _ hE hpt hside ih =>
+      obtain ⟨X, hE⟩ := hE
+      obtain ⟨V₂, hV₂, hVV, hnone, hlens, -⟩ := BC.SnapErasure.inv_variants hE
+      obtain ⟨-, -, rfl⟩ := BC.Ty.variants.inj hV₂
+      obtain ⟨hn, T_d, hd, hτ, hVl⟩ := hside
+      exact fun Λ => .variants rfl rfl hd rfl hτ (fun _ _ => BC.Compat.reflOld rfl) hVV
+        (hVV.symm.trans hVl) ((hnone _).mp hn) (fun m hm h => hm ((hnone m).mpr h))
+        (fun m μs μs' h => hlens m μs μs' h.1 h.2) (fun m μs μs' h => hpt m μs μs' h.1 h.2) rfl
+        (fun m μs' h => absurd ((hnone m).mp h.1) (by rw [h.2]; exact Option.some_ne_none _))
+        (fun m μs' h => absurd ((hnone m).mp h.1) (by rw [h.2]; exact Option.some_ne_none _))
+        hlen (fun k hk => ih k hk _)
 
 end Value.VGE_m123D
 
@@ -171,7 +182,7 @@ theorem resFalseLoans_eq {A : BC.LftSet} {v v' : Value} (h : Value.VGE_m123D D �
   | ifThenElse _ _ _ ih =>
       simp only [Value.resFalseLoans, ih]
   | resLoan _ _ _ _ _ _ _ ih => simp only [Value.resFalseLoans, ih]
-  | tuple hlen _ ih | cons hlen _ ih | unfold hlen _ _ _ ih =>
+  | tuple hlen _ ih | cons hlen _ ih | unfold hlen _ _ _ ih | variants hlen _ _ _ _ ih =>
       simp only [Value.resFalseLoans]
       exact Values.fold_eq_m123D Values.resFalseLoans Value.resFalseLoans (· ++ ·)
         (fun _ _ => by simp [Values.resFalseLoans]) _ _ hlen fun i hi _ => ih i hi
@@ -201,7 +212,7 @@ theorem anchors {A : BC.LftSet} {v v' : Value} (h : Value.VGE_m123D D Δ Γ A v 
       intro Γa
       simp only [Value.AnchorsDead, Value.AnchorsContained]
       exact ⟨(ih Γa).1, fun hc => ⟨(ih _).1 hc.1, (ih Γa).2 hc.2⟩⟩
-  | tuple hlen _ ih =>
+  | tuple hlen _ ih | variants hlen _ _ _ _ ih =>
       intro Γa
       simp only [Value.AnchorsDead, Value.AnchorsContained]
       exact ⟨Values.all_imp_m123D _ _ _ _ (fun _ _ => by simp [Values.AnchorsDead])
@@ -251,7 +262,7 @@ theorem ffar_m490B {A : BC.LftSet} {v v' : Value} (h : Value.VGE_m123D D Δ Γ A
   | resLoan _ _ _ _ _ _ _ ih =>
       simp only [Value.FFAR] at hv ⊢
       exact ih hv
-  | tuple hlen _ ih =>
+  | tuple hlen _ ih | variants hlen _ _ _ _ ih =>
       simp only [Value.FFAR] at hv ⊢
       exact Values.FFAR.of_get fun k hk => ih k (by omega) (hv.get k (by omega))
   | cons hlen _ ih =>

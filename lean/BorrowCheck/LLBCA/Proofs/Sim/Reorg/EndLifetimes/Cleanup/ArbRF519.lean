@@ -99,6 +99,63 @@ theorem Ty.LoanReplaceFP.subtype_src_m519A {Γ : LftCtx} :
       intro hσ hw Α
       obtain ⟨-, -, h1⟩ := Ty.WellFormed.ifThenElse_iff.mp hσ
       exact .ifThenElse rfl rfl .refl (ih h1 hw Α)
+  | @variants T τs V n υs k υ υ' u w P hl hg _ ih =>
+      intro hσ hw Α
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hg
+      have h1 := ih ((Ty.WellFormed.variants_inv hσ).2 n υs hl k hk) hw Α
+      obtain ⟨-, ⟨T_d, hd, hτlen, hVlen, -, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hσ.toL
+      have hnV : n < V.length := Variants.lt_length_of_lookup hl
+      /- The variant `n` of the written set is `υs` with its field `k` replaced; the other
+         variants are unchanged. -/
+      have hlk : ∀ m μs, Variants.lookup (V.set n (some (υs.set k υ'))) m = some μs →
+          (m = n ∧ μs = υs.set k υ') ∨ (m ≠ n ∧ Variants.lookup V m = some μs) := by
+        intro m μs hm
+        by_cases hmn : m = n
+        · subst hmn
+          rw [Variants.lookup_set_self hnV] at hm
+          cases hm
+          exact .inl ⟨rfl, rfl⟩
+        · rw [Variants.lookup_set_ne hmn] at hm
+          exact .inr ⟨hmn, hm⟩
+      refine .variants rfl rfl hd rfl hτlen.symm (fun _ _ => .refl) (by simp) hVlen.symm
+        (fun m hm => ?_) (fun m μs μs' ⟨hm, hm'⟩ => ?_) (fun m μs μs' ⟨hm, hm'⟩ j hj hj' => ?_)
+        rfl (fun m μs' ⟨hm, hm'⟩ => ?_) (fun m μs' ⟨hm, hm'⟩ => ?_)
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [hl]
+          exact Option.some_ne_none _
+        · rw [Variants.lookup_set_ne hmn] at hm
+          exact hm
+      · rcases hlk m μs hm with ⟨rfl, rfl⟩ | ⟨-, hm₀⟩
+        · rw [hl] at hm'
+          cases hm'
+          simp
+        · rw [hm₀] at hm'
+          cases hm'
+          rfl
+      · rcases hlk m μs hm with ⟨rfl, rfl⟩ | ⟨-, hm₀⟩
+        · rw [hl] at hm'
+          cases hm'
+          by_cases hjk : k = j
+          · subst hjk
+            simpa using h1
+          · simp only [List.getElem_set_ne hjk]
+            exact .refl
+        · rw [hm₀] at hm'
+          cases hm'
+          exact .refl
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [Variants.lookup_set_self hnV] at hm
+          cases hm
+        · rw [Variants.lookup_set_ne hmn, hm'] at hm
+          cases hm
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [Variants.lookup_set_self hnV] at hm
+          cases hm
+        · rw [Variants.lookup_set_ne hmn, hm'] at hm
+          cases hm
 
 /-- **Replacing a node off any mutable borrow keeps forgettability INSIDE when the replacement is
     forgettable inside wherever the replaced node is** (round m519A; `Forgettable.replaceG_m458B`
@@ -188,6 +245,37 @@ theorem Forgettable.replaceGI_m519A (hD : D.WellFormed) {Γ : LftCtx} {u w : Ty}
       simp only [ForgetHead] at hh
       exact .ifThenElse rfl hh.1 (ih hw (Ty.WellFormed.ifThenElse_iff.mp hwf).2.2
         (fun R₁ R₂ a p c hR h => hnm (.field 1 :: R₁) R₂ a p c (by simp [hR]) (.ite1 h)) hins hh.2)
+  | @variants T τs V n υs k υ υ' u w P hl hget _ ih =>
+      intro hwf hnm Α ins hins hF
+      have hh := hF.forgetHead hD hwf
+      simp only [ForgetHead] at hh
+      obtain ⟨-, ⟨T_d, hd, hτlen, hVlen, hflen, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hwf.toL
+      have hnV : n < V.length := Variants.lt_length_of_lookup hl
+      obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hget
+      have hmemV := Variants.lookup_mem hl
+      refine .variants rfl hd hτlen (by simp [hVlen]) (fun m μs hm => ?_) (fun m μs hm j hj => ?_)
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [Variants.lookup_set_self hnV] at hm
+          cases hm
+          simpa using (hflen m υs hl).symm
+        · rw [Variants.lookup_set_ne hmn] at hm
+          exact (hflen m μs hm).symm
+      · by_cases hmn : m = n
+        · subst hmn
+          rw [Variants.lookup_set_self hnV] at hm
+          cases hm
+          have hj' : j < υs.length := by simpa using hj
+          by_cases hjk : j = k
+          · subst hjk
+            simp only [List.getElem_set_self]
+            exact ih hw ((Ty.WellFormed.variants_inv hwf).2 m υs hl j hk)
+              (fun R₁ R₂ a p c hR h => hnm (.field m :: .field j :: R₁) R₂ a p c (by simp [hR])
+                (.variants hl hget h)) hins (hh υs hmemV _ (List.getElem_mem hk))
+          · simp only [List.getElem_set_ne (Ne.symm hjk)]
+            exact hh υs hmemV _ (List.getElem_mem hj')
+        · rw [Variants.lookup_set_ne hmn] at hm
+          exact hh μs (Variants.lookup_mem hm) _ (List.getElem_mem hj)
 
 /-- **The written stop re-checks against a RightForget head** (round m519A): replacing the node `u`
     (read along a loan path off any mutable borrow) of a stop `σ` typed by Subtype-MutableLoan-RightForget

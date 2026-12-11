@@ -86,6 +86,13 @@ theorem alphaAt_normIdxOK {Θ₀ : BC.LftCtx} {a : Lifetime} {v : Value} {P : Pa
       refine ih (fun P₁ P₂ α σ₂ hP hr => hs (.field i :: P₁) P₂ α σ₂ (by simp [hP]) ?_) hA
       simp only [Value.toBC]
       exact .cons (by rw [List.getElem?_map, hget]; rfl) hr
+  | @variants T n τs vs V i v P P' hn hget _ ih =>
+      intro hs Α hA
+      simp only [Value.alphaAt, hget]
+      refine ih (fun P₁ P₂ α σ₂ hP hr => hs (.field n :: .field i :: P₁) P₂ α σ₂ (by simp [hP]) ?_)
+        hA
+      simp only [Value.toBC]
+      exact .variants (BC.Variants.lookup_set_self hn) (by rw [List.getElem?_map, hget]; rfl) hr
   | fakeMutLoan _ ih =>
       intro hs Α hA
       simp only [Value.alphaAt]
@@ -364,7 +371,7 @@ theorem fold_pass_relax_level {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
   have hwfσ : vs₀[k₀].toBC.WellFormed D Δ.toBC := (hwff.weak hD).toBCWF
   have htf := hty.toTransFree hD hwfσ
   rw [hkill] at htf
-  rcases BC.SubtypeTF.loanPath_inv_FP (hR.read_toBC hK) hwfσ htf hst' with ⟨Α', hcg⟩ | h
+  rcases BC.SubtypeTF.loanPath_inv_FP hD (hR.read_toBC hK) hwfσ htf hst' with ⟨Α', hcg⟩ | h
   · obtain ⟨out, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := fold_pass_relax_level_of hinv hcur hget hrr
       hpa hpin hP hK₀ hk₀ hR hK hT₀ hk₀' hcg (.inl hns) hτok hΑ
     exact ⟨out, h1, h2, h3, h4, h5, h6, h7, h8, h9 hns⟩

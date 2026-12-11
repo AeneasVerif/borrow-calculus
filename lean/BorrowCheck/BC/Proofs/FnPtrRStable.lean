@@ -474,13 +474,14 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
       ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants ?consVariants
+          ?variantsCons ?variantsAdt
       ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
       ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
       ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?ffnPtr
-      ?fsymbolic ?fifThenElse
+      ?fsymbolic ?fifThenElse ?fvariants
   case refl =>
     intros
     rename_i h₀ _ _ _ _ _ _
@@ -729,6 +730,106 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
     rw [Ty.WellFormed.ifThenElse_iff] at hw hw'
     simp only [Ty.mapOptLifetimes]
     exact .ifThenElse rfl rfl (ih₀ hm γ hγ Α' hw.2.1 hw'.2.1) (ih₁ hm γ hγ Α' hw.2.2 hw'.2.2)
+  case variants =>
+    intro Γ Α m v₀ v₁ T T_d τs τs' V V' σ h₀ h₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσd
+      hlen' _ ih hm γ hγ Α' hw hw'
+    subst h₀ h₁ hσd hm
+    obtain ⟨hwτ, hwυ⟩ := hw.variants_inv
+    obtain ⟨hwτ', hwυ'⟩ := hw'.variants_inv
+    have hwg := Ty.WellFormed.iff_closed_L.mp (hw'.mapOptR hD (Γ.replaceDead γ))
+    rw [Ty.mapOptLifetimes_variants] at hwg
+    obtain ⟨-, ⟨T_d', hd', -, -, -, hcg⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hwg.2
+    obtain rfl := hd.unique hd'
+    rw [Ty.mapOptLifetimes_variants, Ty.mapOptLifetimes_variants]
+    refine .variants rfl rfl hd (by simpa using hlenτ) (by simpa using harity)
+      (fun j hj => ?_) (by simpa using hV) (by simpa using hV')
+      (fun n hn => ?_)
+      (fun n υs υs' h => ?_) (fun n υs υs' h k hk hk' => ?_) rfl (fun n υs' h => ?_)
+      (fun n υs' h k hk hk' => hcg n υs' h.2 k hk hk')
+    · rw [List.length_map] at hj
+      simpa only [List.getElem_map] using
+        Compat.mapOptLifetimes hD _ (hargs j hj) (hwτ _ (List.getElem_mem hj))
+          (hwτ' _ (List.getElem_mem (hlenτ ▸ hj)))
+    · rw [Ne, Variants.lookup_map_optMap_eq_none] at hn ⊢
+      exact hnone n hn
+    · obtain ⟨hl, hl'⟩ := h
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl
+      obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+      simpa using hlenυ n υs₀ υs₀' ⟨h₀, h₀'⟩
+    · obtain ⟨hl, hl'⟩ := h
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl
+      obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+      rw [List.length_map] at hk hk'
+      simpa only [List.getElem_map] using
+        ih n υs₀ υs₀' ⟨h₀, h₀'⟩ k hk hk' rfl γ hγ Α' (hwυ n υs₀ h₀ k hk) (hwυ' n υs₀' h₀' k hk')
+    · obtain ⟨hl, hl'⟩ := h
+      obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+      simpa using hlen' n υs₀' ⟨Variants.lookup_map_optMap_eq_none.mp hl, h₀'⟩
+  case consVariants =>
+    intro Γ Α m v₀ v₁ T T_d n τs υs V h₀ h₁ hd hV hn hnone _ γ _ _ _ _
+    subst h₀ h₁
+    rw [Ty.mapOptLifetimes_variants]
+    simp only [Ty.mapOptLifetimes]
+    refine .consVariants rfl rfl hd (by simpa using hV) ?_ (fun n' hn' => ?_)
+    · rw [Variants.lookup_map_optMap, hn]
+      rfl
+    · rw [Variants.lookup_map_optMap, hnone n' hn']
+      rfl
+  case variantsCons =>
+    intro Γ Α m v₀ v₁ T T_d n τs τs' υs υs' V h₀ h₁ hd hV hlenτ hargs hn hnone hlenυ _ ih
+      hm γ hγ Α' hw hw'
+    subst h₀ h₁
+    obtain ⟨hwτ, hwυ⟩ := hw.variants_inv
+    obtain ⟨hwτ', -, hwυ'⟩ := Ty.WellFormed.cons_iff.mp hw'
+    rw [Ty.mapOptLifetimes_variants]
+    simp only [Ty.mapOptLifetimes]
+    refine .variantsCons (υs := υs.map (Ty.mapOptLifetimes (Γ.replaceDead γ))) rfl rfl hd
+      (by simpa using hV) (by simpa using hlenτ) (fun j hj => ?_) ?_ (fun n' hn' => ?_)
+      (by simpa using hlenυ) (fun k hk => ?_)
+    · rw [List.length_map] at hj
+      simpa only [List.getElem_map] using
+        Compat.mapOptLifetimes hD _ (hargs j hj) (hwτ _ (List.getElem_mem hj))
+          (hwτ' _ (List.getElem_mem (hlenτ ▸ hj)))
+    · rw [Variants.lookup_map_optMap, hn]
+      rfl
+    · rw [Variants.lookup_map_optMap, hnone n' hn']
+      rfl
+    · rw [List.length_map] at hk
+      simpa only [List.getElem_map] using ih k hk hm γ hγ Α' (hwυ n υs hn k hk)
+        (hwυ' _ (List.getElem_mem (hlenυ ▸ hk)))
+  case variantsAdt =>
+    intro Γ Α m v₀ v₁ T T_d αs' τs τs' V σ h₀ h₁ hd hα hlenτ harity hargs hV hex hσd hlen _ ih
+      hm γ hγ Α' hw hw'
+    subst h₀ h₁ hσd hm
+    obtain ⟨hwτ, hwυ⟩ := hw.variants_inv
+    have hwτ' := (Ty.WellFormed.adt_iff.mp hw').2.1
+    rw [Ty.mapOptLifetimes_variants, Ty.mapOptLifetimes_adt_ofOpt]
+    refine .variantsAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
+      (by simpa using harity) (fun j hj => ?_) (by simpa using hV) (fun n υs h => ?_)
+      rfl (fun n υs h => ?_)
+      (fun n υs h k hk hk' => ?_)
+    · rw [List.length_map] at hj
+      simpa only [List.getElem_map] using
+        Compat.mapOptLifetimes hD _ (hargs j hj) (hwτ _ (List.getElem_mem hj))
+          (hwτ' _ (List.getElem_mem (hlenτ ▸ hj)))
+    · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+      exact hex n υs₀ h₀
+    · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+      simpa using hlen n υs₀ h₀
+    · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+      rw [List.length_map] at hk
+      have hkf : k < (T_d.fieldTypes n αs' τs').length := by
+        simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+      have hkg : k < (T_d.fieldTypes n (αs'.map (Γ.replaceDead γ))
+          (τs'.map (Ty.mapOptLifetimes (Γ.replaceDead γ)))).length := by
+        simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+      have hwf := TypeDecl.fieldTypes_wellFormed hD hd hw' k hkf
+      rw [TypeDecl.getElem_fieldTypes hkf hk'] at hwf
+      have hih := ih n υs₀ h₀ k hk hk' rfl γ hγ Α' (hwυ n υs₀ h₀ k hk) hwf
+      have h2 := (TypeDecl.fieldTypes_mapOpt_subtype hD hd (hex n υs₀ h₀) hw' (Γ.replaceDead γ) hkf hkg .fnptr
+        (Γ.freshBelow γ) Α').1
+      rw [TypeDecl.getElem_fieldTypes hkf hk', TypeDecl.getElem_fieldTypes hkg hk'] at h2
+      exact SubtypeM.trans (by simpa only [List.getElem_map] using hih) h2
   case sharedShrLoanLeft =>
     intros
     rename_i hms _ _ _ _ hm _ _ _ _ _
@@ -783,6 +884,7 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
   case ffnPtr => intros; trivial
   case fsymbolic => intros; trivial
   case fifThenElse => intros; trivial
+  case fvariants => intros; trivial
 
 /-- **R-stability** of a comparison in the `fnptr` mode (`subtypeBlock_fnptr_replaceDead`). -/
 theorem SubtypeM.fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)

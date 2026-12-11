@@ -68,6 +68,7 @@ def Ty.endStableB (D : DeclCtx) (Γ : LftCtx) : Ty → Bool
   | .fnPtr .. => false
   | .symbolic .. => true
   | .ifThenElse _ τ₀ τ₁ => Ty.endStableB D Γ τ₀ && Ty.endStableB D Γ τ₁
+  | .variants .. => false
 
 /-- `Ty.endStableB` on every element of a list. -/
 def Ty.endStableListB (D : DeclCtx) (Γ : LftCtx) : List Ty → Bool
@@ -229,6 +230,7 @@ theorem Ty.endStableB_sound {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
     have ih₁ := Ty.endStableB_sound (Δ := Δ) τ₁ h.2
     exact ⟨.ifThenElse rfl rfl ih₀.1 ih₁.1, .ifThenElse rfl ih₀.2.1 ih₁.2.1,
       .ifThenElse rfl ih₀.2.2 ih₁.2.2⟩
+  | .variants .., h => absurd h (by simp [Ty.endStableB])
 decreasing_by
   all_goals remove_invImage_assumptions
   all_goals simp_wf

@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.HiddenCtx
+public import BorrowCheck.LLBCA.Proofs.Typing.VariantsTransport
 public import BorrowCheck.LLBCA.Proofs.RetargetLinks
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedPlace
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.MutBorrowReloc
@@ -762,7 +763,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
       | derefBox hv | derefMutBorrow hv | shrLoan hv | fakeMutLoan hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv
       | virtualBottom hv | deadMutBorrow hv | deadShrBorrow hv
-      | fieldTuple hv | fieldAdt hv => cases hv
+      | fieldTuple hv | fieldAdt hv | fieldVariants hv => cases hv
   | @resLoan _ _ _ current current' res vis k a₀ b₀ b a p f ts P Q
       hroot hPi hout hwriteInner ih =>
       subst hroot
@@ -1088,6 +1089,71 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
           · exact .refl (by
               simp [List.getElem_set_ne (fun h => hji h.symm)])
       | _ => simp_all
+  | @fieldVariants _ _ _ component target T n τs vs V index _ _ hroot hlookup hPi hout
+      hwriteInner ih =>
+      subst hroot
+      subst hout
+      cases hread with
+      | @fieldVariants _ readComponent _ _ _ _ readValues _ readIndex _ readPi hroot' hlookup' hPi'
+          hreadInner =>
+          injection hroot'
+          subst_vars
+          injection hPi' with hiEq hrest
+          injection hiEq with hiEq'
+          subst hiEq'
+          subst hrest
+          have hcomponent :=
+            Option.some.inj (hlookup.symm.trans hlookup')
+          subst readComponent
+          obtain ⟨hi, hget⟩ :=
+            List.getElem?_eq_some_iff.mp hlookup
+          have hvalidComponent : component.loanSet ⊆ Λ := by
+            intro j hj
+            exact hvalid (by
+              simpa [Value.loanSet, Value.loans] using
+                Values.loans_of_getElem?_eq_some hlookup
+                  (by simpa [Value.loanSet] using hj))
+          have hcomponentSub :=
+            ih (Α := Α) hreadInner hsub hvalidComponent hfresh
+              hfreshValue (by simpa using hnoBot)
+              (by simpa using hnoVar)
+              (hpath.tail (by simpa [Value.childAt] using hlookup))
+              (hsupport.tail (by simpa [Value.childAt] using hlookup))
+              (by
+                have hcomp := Values.WellFormed.get hwfRoot.2.2 index hi
+                rwa [hget] at hcomp)
+              rfl
+          obtain ⟨T_dF, hdF, -, hbcF, -⟩ := hwfRoot.2.1
+          refine Subtype.variants_same hdF hbcF.toL hwfRoot.1 (by simp) (fun j hj => ?_)
+          by_cases hji : j = index
+          · subst j
+            have hother :
+                (Value.tuple
+                  (readValues.take index ++
+                    readValues.drop (index + 1))).loanSet ⊆
+                  Λ := by
+              exact Finset.Subset.trans
+                (Value.tuple_loanSet_subset_of_mem
+                  (fun x hx => by
+                    rcases List.mem_append.mp hx with hx | hx
+                    · exact List.mem_of_mem_take_self hx
+                    · exact List.mem_of_mem_drop_self hx))
+                hvalid
+            have hprefix :
+                (Value.tuple
+                  ((readValues.set index target).take index)).loanSet ⊆
+                  Λ := by
+              rw [List.take_set_eq_take]
+              exact Finset.Subset.trans
+                (Value.tuple_loanSet_subset_of_mem
+                  (fun x hx => List.mem_of_mem_take_self hx))
+                hvalid
+            rw [Finset.union_eq_left.mpr hother,
+              Finset.union_eq_left.mpr hprefix]
+            simpa [List.getElem_set, hi, hget] using hcomponentSub
+          · exact .refl (by
+              simp [List.getElem_set_ne (fun h => hji h.symm)])
+      | _ => simp_all
 
 private theorem Write.source_mutBorrow_of_target
     {source new : Value} {Pi : PathElems}
@@ -1153,7 +1219,7 @@ private theorem write_freshSharedLoan_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
       | derefBox hv | derefMutBorrow hv | shrLoan hv | fakeMutLoan hv
       | resLoan hv | activatedResLoan hv | activatedResBorrow hv
       | virtualBottom hv | deadMutBorrow hv | deadShrBorrow hv
-      | fieldTuple hv | fieldAdt hv => cases hv
+      | fieldTuple hv | fieldAdt hv | fieldVariants hv => cases hv
   | resLoan hroot hPi hout hwriteInner ih =>
       subst hroot
       subst hout
@@ -1331,6 +1397,31 @@ private theorem write_freshSharedLoan_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
             hwfOut
           refine ⟨T_d, hd, hshape, hα, hτ, hn, hcons, hnc, hlen, hcompat, hhas,
             Values.WellFormed.set hwfRoot.adt_values hi ?_, hargs⟩
+          rw [hget] at hcompRoot
+          rw [List.getElem_set_self (by simpa using hi)] at hcompOut
+          exact ih hreadInner hcompRoot hcompOut
+            (by simpa using hnoBot) (by simpa using hnoVar) rfl
+      | _ => simp_all
+  | fieldVariants hroot hlookup hPi hout hwriteInner ih =>
+      subst hroot
+      subst hout
+      cases hread with
+      | @fieldVariants _ readComponent _ _ _ _ readValues _ readIndex _ readPi
+          hroot' hlookup' hPi' hreadInner =>
+          injection hroot'
+          subst_vars
+          injection hPi' with hiEq hrest
+          injection hiEq with hiEq'
+          subst hiEq'
+          subst hrest
+          obtain rfl :=
+            Option.some.inj (hlookup.symm.trans hlookup')
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+          refine ⟨hwfOut.1, hwfOut.2.1, Values.WellFormed.set hwfRoot.2.2 hi ?_⟩
+          have hcompRoot :=
+            Values.WellFormed.get hwfRoot.2.2 _ hi
+          have hcompOut :=
+            Values.WellFormed.get hwfOut.2.2 _ (by simpa using hi)
           rw [hget] at hcompRoot
           rw [List.getElem_set_self (by simpa using hi)] at hcompOut
           exact ih hreadInner hcompRoot hcompOut

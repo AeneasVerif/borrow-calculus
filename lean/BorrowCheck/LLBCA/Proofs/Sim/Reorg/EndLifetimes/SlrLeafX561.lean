@@ -32,7 +32,7 @@ theorem Value.VGE_m123D.rlTrueCount_eq_m561A {Δ : TyVarCtx} {Γ : BC.LftCtx} {A
       cases res with
       | true => simp only [Value.rlTrueCount, ih]
       | false => simp only [Value.rlTrueCount, ih]
-  | tuple hlen _ ih | cons hlen _ ih | unfold hlen _ _ _ ih =>
+  | tuple hlen _ ih | cons hlen _ ih | unfold hlen _ _ _ ih | variants hlen _ _ _ _ ih =>
       simp only [Value.rlTrueCount]
       exact Values.fold_eq_m123D Values.rlTrueCount Value.rlTrueCount (· + ·)
         (fun _ _ => by simp [Values.rlTrueCount]) _ _ hlen fun i hi _ => ih i hi

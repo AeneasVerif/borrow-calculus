@@ -105,6 +105,7 @@ private theorem read_bot_none {τ : BC.Ty} {P : PathElems} {v : Value}
   | cyclicResLoan hv => cases hv
   | fieldTuple hv => cases hv
   | fieldAdt hv => cases hv
+  | fieldVariants hv => cases hv
   | ifThenElse hv => cases hv
 
 /-- Every non-bottom physical read after inserting local/output bottoms has

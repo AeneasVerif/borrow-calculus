@@ -161,7 +161,7 @@ private theorem Value.returnBorrow_sharedView {Δ : TyVarCtx}
       (hshape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv =>
+  | ifThenElseFalse hv | consVariants hv | variantsAdt hv | variantsCons hv =>
       cases hb with | mutBorrow | pinned => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
@@ -259,7 +259,7 @@ private theorem Value.returnBorrow_sharedView {Δ : TyVarCtx}
       cases hb with | mutBorrow | pinned => cases hsource
   | shrLoanLeft hsource hinner =>
       cases hb with | mutBorrow | pinned => cases hsource
-  | adt =>
+  | adt | variants =>
       cases hb with | mutBorrow | pinned => simp only [reduceCtorEq] at *
   | cons =>
       cases hb with | mutBorrow | pinned => simp only [reduceCtorEq] at *
@@ -353,6 +353,8 @@ theorem Value.SharedTransform.returnBorrow {Δ : TyVarCtx}
     | fieldTuple hsource hlookup hP hinner =>
         cases hb with | mutBorrow | pinned => cases hsource
     | fieldAdt hsource hlookup hP hinner =>
+        cases hb with | mutBorrow | pinned => cases hsource
+    | fieldVariants hsource hlookup hP hinner =>
         cases hb with | mutBorrow | pinned => cases hsource
 }
 
@@ -473,7 +475,7 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
           (hshape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv => cases hv
+  | ifThenElseFalse hv | consVariants hv | variantsAdt hv | variantsCons hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Ty.resLoan.sizeOf_spec, BC.Ty.mutLoan.sizeOf_spec] at hsmall
@@ -550,7 +552,7 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
   | deadMutBorrowEnter hsource hinner => cases hsource
   | deadShrBorrowEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
-  | adt =>
+  | adt | variants =>
       simp only [reduceCtorEq] at *
   | cons =>
       simp only [reduceCtorEq] at *
@@ -645,6 +647,7 @@ theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
     | enterDeadShrBorrow hsource hinner => cases hsource
     | fieldTuple hsource hlookup hP hinner => cases hsource
     | fieldAdt hsource hlookup hP hinner => cases hsource
+    | fieldVariants hsource hlookup hP hinner => cases hsource
 }
 
 private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
@@ -683,7 +686,7 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
       (hshape.trans hsourceShape)
   cases hview with
   | symbolicElim hv | symbolicSubtype hv | ifThenElseTrue hv
-  | ifThenElseFalse hv => cases hv
+  | ifThenElseFalse hv | consVariants hv | variantsAdt hv | variantsCons hv => cases hv
   | resLoanDeadRight ht hd hp hf hi =>
       have hsmall := resLoanRight_rank_ofOpt ht
       simp only [ht, BC.Ty.resLoan.sizeOf_spec, BC.Ty.mutLoan.sizeOf_spec] at hsmall
@@ -741,7 +744,7 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
   | deadMutBorrowEnter hsource hinner => cases hsource
   | deadShrBorrowEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
-  | adt =>
+  | adt | variants =>
       simp only [reduceCtorEq] at *
   | cons =>
       simp only [reduceCtorEq] at *
@@ -803,6 +806,7 @@ theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
     | enterDeadShrBorrow hsource hinner => cases hsource
     | fieldTuple hsource hlookup hP hinner => cases hsource
     | fieldAdt hsource hlookup hP hinner => cases hsource
+    | fieldVariants hsource hlookup hP hinner => cases hsource
 }
 
 end BorrowCheck.LLBCA

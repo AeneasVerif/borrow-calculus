@@ -146,6 +146,12 @@ theorem Value.FoldedSpineAlong.prefix :
               obtain ⟨w, hw, hP⟩ := h
               exact ⟨w, hw, Value.FoldedSpineAlong.prefix P₁ hP⟩
           | _ => exact h.elim
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨w, hw, hP⟩ := h
+              exact ⟨w, hw, Value.FoldedSpineAlong.prefix P₁ hP⟩
+          | _ => exact h.elim
       | fakeMutLoan _ w =>
           cases e with
           | loan => exact Value.FoldedSpineAlong.prefix P₁ (v := w) h

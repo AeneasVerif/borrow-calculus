@@ -120,6 +120,25 @@ theorem match_case {p : BC.Place} {T : String} {c : Nat} {cons : Bool}
   rw [Call.substCtorBranches_eq_map]
   exact BC.PartialMap.getElem?_map_of_getElem? hb
 
+theorem matchVariants_case {p : BC.Place} {T : String} {c : Nat}
+    {τs : List BC.Ty} {vs : List Value} {V : List (Option (List BC.Ty))}
+    {π : Path} {Ω' : Env} {b : BC.Block} {branches : BC.PartialMap Nat BC.Block}
+    (he : s = .match p branches)
+    (hp : Place Γ Ω p .immut (.variants T c τs vs V) π)
+    (hb : branches[c]? = some b) (hr : RawRefine D Δ Γ Ω Ω')
+    (ih : BlockSimulation D Δ Γ Ω' n b o) :
+    StatementSimulation D Δ Γ Ω n s o := by
+  subst s
+  intro hs Ω_l hEnv
+  obtain ⟨π_l, τs_l, ws, hp_l⟩ := hp.matchVariants_toLLBC hEnv
+  obtain ⟨Ω'_l, hr_l, hEnv', hs'⟩ := hr.execution_transfer hs hEnv
+  obtain ⟨o_l, hbody, ho, hout⟩ := ih hs' Ω'_l hEnv'
+  refine ⟨o_l, ?_, ho, hout⟩
+  simp only [BC.Statement.subst]
+  refine .match rfl (.refl rfl) hp_l ?_ (hbody.preReorg hr_l)
+  rw [Call.substCtorBranches_eq_map]
+  exact BC.PartialMap.getElem?_map_of_getElem? hb
+
 theorem loopContinue_case {b : BC.Block} {n' : Nat} {Γ₁ Γ' : BC.LftCtx}
     {Ω₁ Ω' : Env} (he : s = .loop b) (hn : n = n' + 1)
     (hle : Γ.Le Γ₁) (hsub : EnvSubtype D Δ Γ Ω Ω₁)

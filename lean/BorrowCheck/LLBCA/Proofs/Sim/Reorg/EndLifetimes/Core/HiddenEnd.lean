@@ -49,6 +49,26 @@ theorem Subtype.hidden_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α 
     subst hv hv'
     simp only [Value.hidden]
     rw [Values.hidden_eq_of_get hlen fun k hk _ => ih k hk]
+  case variants =>
+    intro _ _ _ _ _ _ _ _ _ vs vs' _ _ _ hv hv' _ _ _ _ _ _ _ _ _ _ _ _ _ hlen _ ih
+    subst hv hv'
+    simp only [Value.hidden]
+    exact Values.hidden_eq_of_get hlen fun k hk _ => ih k hk
+  case consVariants =>
+    intro _ _ _ _ _ _ _ _ vs vs' _ hv hv' _ _ _ _ hlen _ ih
+    subst hv hv'
+    simp only [Value.hidden, List.nil_append]
+    exact Values.hidden_eq_of_get hlen fun k hk _ => ih k hk
+  case variantsCons =>
+    intro _ _ _ _ _ _ _ _ vs vs' _ hv hv' _ _ _ hlen _ ih
+    subst hv hv'
+    simp only [Value.hidden, List.nil_append]
+    exact Values.hidden_eq_of_get hlen fun k hk _ => ih k hk
+  case variantsAdt =>
+    intro _ _ _ _ _ _ _ _ _ _ _ vs vs' _ hv hv' _ _ hlen _ _ _ _ _ _ _ ih
+    subst hv hv'
+    simp only [Value.hidden, List.nil_append]
+    exact Values.hidden_eq_of_get hlen fun k hk _ => ih k hk
   case deadMutBorrow | deadShrBorrow =>
     intros
     subst_vars
@@ -111,6 +131,30 @@ theorem Subtype.anchorList_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} 
         rw [hc] at h
         exact absurd h (by decide)
     · simp [hc]
+  case variants =>
+    intro _ _ _ _ _ _ _ _ _ vs vs' _ _ _ hv hv' _ _ _ _ _ _ _ _ _ _ _ _ _ hlen _ ih
+    subst hv hv'
+    have hfields := Values.anchorList_eq_of_get hlen fun k hk _ => ih k hk
+    simp only [Values.anchorList] at hfields
+    simp only [Value.anchorList, Value.folds, List.flatMap_cons, hfields]
+  case consVariants =>
+    intro _ _ _ _ _ _ _ _ vs vs' _ hv hv' _ _ _ _ hlen _ ih
+    subst hv hv'
+    have hfields := Values.anchorList_eq_of_get hlen fun k hk _ => ih k hk
+    simp only [Values.anchorList] at hfields
+    simp only [Value.anchorList, Value.folds, List.flatMap_cons, hfields]
+  case variantsCons =>
+    intro _ _ _ _ _ _ _ _ vs vs' _ hv hv' _ _ _ hlen _ ih
+    subst hv hv'
+    have hfields := Values.anchorList_eq_of_get hlen fun k hk _ => ih k hk
+    simp only [Values.anchorList] at hfields
+    simp only [Value.anchorList, Value.folds, List.flatMap_cons, hfields]
+  case variantsAdt =>
+    intro _ _ _ _ _ _ _ _ _ _ _ vs vs' _ hv hv' _ _ hlen _ _ _ _ _ _ _ ih
+    subst hv hv'
+    have hfields := Values.anchorList_eq_of_get hlen fun k hk _ => ih k hk
+    simp only [Values.anchorList] at hfields
+    simp only [Value.anchorList, Value.folds, List.flatMap_cons, hfields]
   case deadMutBorrow | deadShrBorrow =>
     intros
     subst_vars
@@ -394,7 +438,7 @@ theorem Value.MovedContainer.anchorsDead {Ξ : BC.LftCtx} {c : Value} (hc : c.Mo
   | cyclicResLoan => exact hcont.1
   | lit | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | virtualMutLoan | fakeMutLoan
   | shrLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
-  | activatedResLoan | box | adt | bot | fnPtr | ifThenElse => exact hc.elim
+  | activatedResLoan | box | adt | variants | bot | fnPtr | ifThenElse => exact hc.elim
 
 /-- `lifetimes` of a BC mutable borrow whose lifetime is dropped and whose current view loses
     lifetimes. -/

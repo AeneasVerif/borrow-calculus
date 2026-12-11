@@ -94,6 +94,29 @@ theorem BC.CDC_m521B.rebuild_m549B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Α Α' :
             exact ih hr hw
           · simp only [List.getElem_set_ne hji]
             exact hall j hj'
+  | @consVariants Α Α' T n τs τs' υs υs' V' k σ τ N t P hwv hlenτ hcomp hlk hlen hall hσ hτ _ ih =>
+      intro w σ' hrep hw
+      cases hrep with
+      | @cons _ _ _ _ _ σ₀ σ₀' _ _ _ hσ₀ hr =>
+          rw [hσ] at hσ₀
+          cases hσ₀
+          have hi : k < υs.length := (List.getElem?_eq_some_iff.mp hσ).1
+          have hlen' : (υs.set k σ₀').length = υs'.length := by simp [hlen]
+          have hf : ∀ j (hj : j < (υs.set k σ₀').length),
+              BC.SubtypeTF D Δ Γ Α (υs.set k σ₀')[j] (υs'[j]'(hlen' ▸ hj)) := by
+            intro j hj
+            have hj' : j < υs.length := by simpa using hj
+            by_cases hji : k = j
+            · subst hji
+              have hτi : υs'[k]'(hlen ▸ hi) = τ := (List.getElem?_eq_some_iff.mp hτ).2
+              simp only [List.getElem_set_self, hτi]
+              exact ih hr hw
+            · simp only [List.getElem_set_ne hji]
+              exact hall j hj'
+          exact .consVariants rfl rfl
+            (BC.Subtype.cons_variants_of_shape_m638B hwv hlenτ hcomp hlk hlen'
+              fun j hj _ => (hf j hj).toSubtype)
+            hlk hlen' hf
   | @consAdt Α Α' T T_d n αs' τs τs' υs τf k σ τ N t P hl hT hαl hlenτ hcomp hwfτ hn hex hf
       hlenυ hall hσ hτ _ ih =>
       intro w σ' hrep hw
@@ -112,6 +135,15 @@ theorem BC.CDC_m521B.rebuild_m549B {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {Α Α' :
             exact ih hr hw
           · simp only [List.getElem_set_ne hji]
             exact hall j hj'
+  | variants _ _ hl hk _ hreb _ ih =>
+      intro w σ' hrep hw
+      cases hrep with
+      | variants hl₀ hk₀ hr =>
+          rw [hl] at hl₀
+          cases hl₀
+          rw [hk] at hk₀
+          cases hk₀
+          exact hreb _ (ih hr hw)
   | ite0 h₁ _ ih =>
       intro w σ' hrep hw
       cases hrep with
@@ -262,6 +294,22 @@ theorem BC.CDC_m521B.crossMB_m549B {Δ : BC.TyVarCtx} {ok : Option Lifetime → 
                 hge, hp, hc⟩
               simp only [BC.Ty.lifetimes]
               exact mem_foldl_union_lifetimes.mpr (.inr ⟨_, List.mem_of_getElem? hτ, hx⟩)
+  | consVariants _ _ _ hlk _ _ hσ hτ _ ih =>
+      intro P₁ P₂ a τ_p σZ hP hL
+      cases P₁ with
+      | nil => cases hL
+      | cons e P₁ =>
+          simp only [List.cons_append, List.cons.injEq] at hP
+          obtain ⟨rfl, hP⟩ := hP
+          cases hL with
+          | cons hσ' hL =>
+              rw [hσ] at hσ'
+              cases hσ'
+              obtain ⟨ΑZ, β, τ'_p, τc, PG, hg, hgd, hge, hp, hc⟩ := ih hP hL
+              refine ⟨ΑZ, β, τ'_p, τc, _, .variants hlk hτ hg,
+                fun hu hgo => hgd (hu.sub fun x hx => ?_) hgo, hge, hp, hc⟩
+              exact BC.Ty.mem_lifetimes_variants.mpr
+                ⟨_, BC.Variants.lookup_mem hlk, _, List.mem_of_getElem? hτ, hx⟩
   | consAdt _ hT _ _ _ _ _ hex hf _ _ hσ hτ _ ih =>
       intro P₁ P₂ a τ_p σZ hP hL
       cases P₁ with
@@ -281,6 +329,34 @@ theorem BC.CDC_m521B.crossMB_m549B {Δ : BC.TyVarCtx} {ok : Option Lifetime → 
               rcases ABS.mem_fieldTypes_lifetimes hτ' hx with h | h
               · exact h
               · simp at h
+  | @variants _ _ _ _ _ _ _ _ _ τ _ _ _ _ _ _ hl hk hst _ _ ih =>
+      intro P₁ P₂ a τ_p σZ hP hL
+      cases P₁ with
+      | nil => cases hL
+      | cons e P₁ =>
+          cases P₁ with
+          | nil => cases hL
+          | cons e' P₁ =>
+              simp only [List.cons_append, List.cons.injEq] at hP
+              obtain ⟨rfl, rfl, hP⟩ := hP
+              cases hL with
+              | variants hl' hk' hL =>
+                  rw [hl] at hl'
+                  cases hl'
+                  rw [hk] at hk'
+                  cases hk'
+                  obtain ⟨ΑZ, β, τ'_p, τc, PG, hg, hgd, hge, hp, hc⟩ := ih hP hL
+                  have hgu : ∃ PG', BC.Ty.GPath_m256A D ok τ PG'
+                      (.mutBorrow (β : Option BC.LftVar) τ'_p τc) := by
+                    rcases hst with ⟨τs', V', υs', rfl, hl₁, hk₁⟩ | ⟨T_d, αs', τs', rfl, hT, hex, hF⟩ |
+                      ⟨τs', υs', rfl, hk₁⟩
+                    · exact ⟨_, .variants hl₁ hk₁ hg⟩
+                    · rw [← BC.TypeDecl.fieldTypes_of_ctorExists_nil hex _ _ []] at hF
+                      exact ⟨_, .adt (γs := []) hT (by rw [hex]; rfl) (by simp) hF hg⟩
+                    · exact ⟨_, .cons hk₁ hg⟩
+                  obtain ⟨PG', hg'⟩ := hgu
+                  exact ⟨ΑZ, β, τ'_p, τc, PG', hg',
+                    fun hu hgo => hgd (hu.sub fun x hx => hst.lifetimes_subset hx) hgo, hge, hp, hc⟩
   | ite0 _ _ ih =>
       intro P₁ P₂ a τ_p σZ hP hL
       cases P₁ with
@@ -511,6 +587,20 @@ theorem Value.SLPathFP.splitV_m549B {c : Value} {R : PathElems} {R' : BC.PathEle
       refine ⟨.field 1 :: R₁', R₂', rfl, .iteF hs, fun N hN => ?_⟩
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hN
       simp only [Value.childAt, Option.some.injEq] at hc
+      subst hc
+      exact hrest N hcr
+  | @variants T n τs vs V i v P P' hnV hget h' ih =>
+      intro R₁ R₂ hR
+      rcases R₁ with _ | ⟨x, R₁⟩
+      · rw [List.nil_append] at hR
+        subst hR
+        exact Value.SLPathFP.splitV_nil_m549B (.variants hnV hget h')
+      simp only [List.cons_append, List.cons.injEq] at hR
+      obtain ⟨rfl, hR⟩ := hR
+      obtain ⟨R₁', R₂', rfl, hs, hrest⟩ := ih hR
+      refine ⟨.field n :: .field i :: R₁', R₂', rfl, .variants hnV hget hs, fun N hN => ?_⟩
+      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hN
+      simp only [Value.childAt, hget, Option.some.injEq] at hc
       subst hc
       exact hrest N hcr
 

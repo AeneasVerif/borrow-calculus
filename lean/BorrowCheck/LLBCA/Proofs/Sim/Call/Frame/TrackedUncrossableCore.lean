@@ -137,7 +137,7 @@ theorem Value.boxBorrowIteAlong_cons_iff {v : Value} {e : PathElem} {Y : PathEle
           cases e with
           | deref | loan | bot | var | cycle | field _ | ifThenElse =>
               simp [Value.BoxBorrowIteAlong, Value.childAt]
-  | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse => cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp [Value.BoxBorrowIteAlong, Value.childAt]
+  | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | variants | fnPtr | ifThenElse => cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp [Value.BoxBorrowIteAlong, Value.childAt]
 
 /-- A single box/borrow/conditional step is a box/borrow step, enters a conditional, or (round 26,
     M3a) enters a loan node that folded spines pass. -/
@@ -156,7 +156,7 @@ theorem Value.boxBorrowIteAlong_single {v : Value} {e : PathElem} :
           cases e with
           | deref | loan | bot | var | cycle | field _ | ifThenElse =>
               simp [Value.BoxBorrowIteAlong, Value.BoxBorrowAlong, Value.childAt, Value.FoldedSpineAlong]
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | fnPtr | ifThenElse => cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp [Value.BoxBorrowIteAlong, Value.BoxBorrowAlong, Value.childAt, Value.FoldedSpineAlong]
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt | variants | fnPtr | ifThenElse => cases e with | deref | loan | bot | var | cycle | field _ | ifThenElse => simp [Value.BoxBorrowIteAlong, Value.BoxBorrowAlong, Value.childAt, Value.FoldedSpineAlong]
 
 /-- **Box/borrow/conditional paths of a same-children rewrite** follow from its box/borrow paths:
     the rewrite keeps the children, and only a conditional has a conditional child. -/
@@ -322,7 +322,7 @@ theorem Value.BoxBorrowAlong.write_back {v x v' : Value} {W : PathElems}
       cases Y with
       | nil => exact ⟨trivial, fun e T h => by simp at h⟩
       | cons e Y => simp [Value.BoxBorrowAlong] at hY
-  | fieldAdt hv _ hp ho _ _ =>
+  | fieldAdt hv _ hp ho _ _ | fieldVariants hv _ hp ho _ _ =>
       subst hp ho
       intro Y hY
       cases Y with
@@ -419,7 +419,7 @@ theorem Value.BoxBorrowIteAlong.write_back {v x v' : Value} {W : PathElems}
                     fun e T h => h₂ e T (by simpa using h)⟩
               | false => simp [Value.BoxBorrowIteAlong] at hY
           | deref | bot | var | cycle | field _ | ifThenElse => simp [Value.BoxBorrowIteAlong] at hY
-  | fieldAdt hv _ hp ho _ _ =>
+  | fieldAdt hv _ hp ho _ _ | fieldVariants hv _ hp ho _ _ =>
       subst hp ho
       intro Y hY
       cases Y with
@@ -571,7 +571,8 @@ theorem Value.FoldedSpineAlong.write_back {v x v' : Value} {W : PathElems}
                   simp only [List.cons_append, List.cons.injEq, PathElem.field.injEq] at h
                   exact hj h.1⟩
           | deref | loan | bot | var | cycle | ifThenElse => simp [Value.FoldedSpineAlong] at hY
-  | @fieldAdt _ _ _ v_i v_i' _ _ _ _ _ vs _ _ _ i _ _ hv hi hp ho _ ih =>
+  | @fieldAdt _ _ _ v_i v_i' _ _ _ _ _ vs _ _ _ i _ _ hv hi hp ho _ ih
+  | @fieldVariants _ _ _ v_i v_i' _ _ _ vs _ i _ _ hv hi hp ho _ ih =>
       subst hv hp ho
       intro Y hY
       cases Y with
@@ -618,7 +619,8 @@ theorem Write.mutBorrow_back {old x n : Value} {W : PathElems} (hw : Write old W
   | deadMutBorrow _ _ ho _ | deadShrBorrow _ _ ho _
   | virtualMutLoan _ _ ho _ | fakeMutLoan _ _ ho _ | bot _ _ ho _ | shrLoan _ _ ho _
   | activatedResBorrow _ _ ho _ | resLoan _ _ ho _ | activatedResLoan _ _ ho _
-  | cyclicResLoan _ _ ho _ | fieldTuple _ _ _ ho _ | fieldAdt _ _ _ ho _ | ifThenElse _ _ ho _ =>
+  | cyclicResLoan _ _ ho _ | fieldTuple _ _ _ ho _ | fieldAdt _ _ _ ho _ | fieldVariants _ _ _ ho _
+  | ifThenElse _ _ ho _ =>
       rw [ho] at hn
       cases hn
 
@@ -642,7 +644,7 @@ theorem Write.adt_back {old x n : Value} {W : PathElems} (hw : Write old W x n) 
   | deadMutBorrow _ _ ho _ | deadShrBorrow _ _ ho _
   | pinnedMutBorrow _ _ ho _ | virtualMutLoan _ _ ho _ | fakeMutLoan _ _ ho _ | bot _ _ ho _
   | shrLoan _ _ ho _ | activatedResBorrow _ _ ho _ | resLoan _ _ ho _ | activatedResLoan _ _ ho _
-  | cyclicResLoan _ _ ho _ | fieldTuple _ _ _ ho _ | ifThenElse _ _ ho _ =>
+  | cyclicResLoan _ _ ho _ | fieldTuple _ _ _ ho _ | fieldVariants _ _ _ ho _ | ifThenElse _ _ ho _ =>
       rw [ho] at hn
       cases hn
 
@@ -905,7 +907,7 @@ theorem Value.BoxBorrowAlong.write_back_same {v u x v' : Value} {W : PathElems}
   | virtualMutLoan hv hp ho _ _ | fakeMutLoan hv hp ho _ _ | bot hv hp ho _ _
   | shrLoan hv hp ho _ _ | activatedResBorrow hv hp ho _ _ | resLoan hv hp ho _ _
   | activatedResLoan hv hp ho _ _ | cyclicResLoan hv hp ho _ _ | ifThenElse hv hp ho _ _
-  | fieldAdt hv _ hp ho _ _ =>
+  | fieldAdt hv _ hp ho _ _ | fieldVariants hv _ hp ho _ _ =>
       subst hp ho
       intro Y hY
       cases Y with
@@ -973,7 +975,7 @@ theorem Value.BoxBorrowIteAlong.write_back_same {v u x v' : Value} {W : PathElem
   | var hv hp ho _ _ | pinnedMutBorrow hv hp ho _ _ | cyclicMutBorrow hv hp ho _ _
   | deadMutBorrow hv hp ho _ _ | deadShrBorrow hv hp ho _ _
   | virtualMutLoan hv hp ho _ _ | bot hv hp ho _ _ | cyclicResLoan hv hp ho _ _
-  | fieldAdt hv _ hp ho _ _ =>
+  | fieldAdt hv _ hp ho _ _ | fieldVariants hv _ hp ho _ _ =>
       subst hp ho
       intro Y hY
       cases Y with
@@ -1173,7 +1175,8 @@ theorem Value.FoldedSpineAlong.write_back_same {v u x v' : Value} {W : PathElems
               · rw [List.getElem?_set_ne (Ne.symm hj)] at hw'
                 exact ⟨w, hw', hY'⟩
           | deref | loan | bot | var | cycle | ifThenElse => simp [Value.FoldedSpineAlong] at hY
-  | @fieldAdt _ _ _ v_i v_i' _ _ _ _ _ vs _ _ _ i _ _ hv hi hp ho _ ih =>
+  | @fieldAdt _ _ _ v_i v_i' _ _ _ _ _ vs _ _ _ i _ _ hv hi hp ho _ ih
+  | @fieldVariants _ _ _ v_i v_i' _ _ _ vs _ i _ _ hv hi hp ho _ ih =>
       subst hv hp ho
       obtain ⟨c, hc, hr'⟩ := Read.cons_iff.mp hr
       simp only [Value.childAt, hi, Option.some.injEq] at hc

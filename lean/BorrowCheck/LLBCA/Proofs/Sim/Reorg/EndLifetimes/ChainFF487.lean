@@ -38,7 +38,7 @@ theorem Value.fieldDescTr_of_ff_m482I {D : BC.DeclCtx} {Δ : TyVarCtx} {Γh : BC
   have hty := hff T n αs θ₀ τs vs ηs none φ T_d rfl hT k hk hk'
   have hty' : BC.Subtype D Δ.toBC Γh ∅ vs[k].toBC (T_d.fieldTypesExists n αs τs (ηs.map some))[k] := by
     simpa only [HasType, BC.LftCtx.killOpt] using hty
-  exact ⟨T_d, hT, hk', BC.SubtypeTF.fieldDescTr_m457I _ _ (Nat.lt_succ_self _) (Nat.lt_succ_self _)
+  exact ⟨T_d, hT, hk', BC.SubtypeTF.fieldDescTr_m457I hD _ _ (Nat.lt_succ_self _) (Nat.lt_succ_self _)
     (hsR.read_toBC hru) hfwf (hty'.toTransFree hD hfwf)⟩
 
 /-- **Under R10.3 every leftover of the loan-spine chain walk admits NUNFOLD** (exit cascade kind 10):

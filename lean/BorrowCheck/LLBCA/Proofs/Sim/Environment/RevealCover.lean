@@ -52,7 +52,7 @@ theorem Value.foldHidden_subset {v : Value} {a : Lifetime} (h : a ∈ v.foldHidd
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | box | adt | bot | fnPtr | ifThenElse =>
+    | cyclicResLoan | box | adt | bot | fnPtr | ifThenElse | variants =>
     simp_all [Value.foldHidden, Value.hidden]
 
 /-- Proof-only: no fold on the path `P` from `v` (the last node excepted) has a member of `U`
@@ -71,6 +71,17 @@ theorem Value.foldsAvoidAlong_of_not_hidden {a : Lifetime} :
       · rw [Finset.mem_singleton.mp hu] at hm
         exact Value.foldHidden_subset hm
       · exact h (Read.hidden_subset (Read.cons_iff.mpr ⟨c, hc, .base rfl rfl⟩) a hc')
+
+/-- The actual constructor of a well-formed set of variants has an entry. -/
+private theorem variants_lt_length_rc {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {a : Bool} {T : String} {n : Nat} {τs : List BC.Ty} {vs : List Value}
+    {V : List (Option (List BC.Ty))}
+    (hw : (Value.variants T n τs vs V).WellFormed D Δ Γ Α a) : n < V.length := by
+  obtain ⟨-, ⟨T_d, hd, hn, hVwf, -⟩, -⟩ := hw
+  obtain ⟨-, ⟨T_d', hd', -, hlenV, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+  obtain rfl := hd.unique hd'
+  rw [List.length_set] at hlenV
+  omega
 
 /-- The child of a value whose BC view has a covered head, through a position that is not a
     forgettability source: its BC view has a covered head, unless the value is an opaque
@@ -127,6 +138,17 @@ theorem Value.headCover_child {D : BC.DeclCtx} {Δ : TyVarCtx} {Ξ : BC.LftCtx}
           subst hc
           simp only [Value.toBC, HeadCover.Unpacked] at hU
           exact .inl (Cover.headCover hD hfree hU)
+  | variants T n τs vs V =>
+      cases e with
+      | deref | loan | bot | var | cycle | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | field =>
+          simp only [Value.childAt] at hc
+          have hn : n < V.length := variants_lt_length_rc hwf
+          simp only [Value.toBC, HeadCover.Unpacked] at hU
+          exact .inl (Cover.headCover hD hfree (hU _
+            (List.mem_of_getElem? (List.getElem?_set_self hn)) _
+            (List.mem_map_of_mem (List.mem_of_getElem? hc))))
   | cyclicMutBorrow =>
       cases e with
       | deref | loan | bot | var | field | ifThenElse =>
@@ -335,6 +357,14 @@ theorem Value.AnchorsHidden.child {x x' : Value} {e : PathElem} (h : x.AnchorsHi
           simp only [Value.childAt, Option.some.injEq] at hc
           subst hc
           simpa only [Value.AnchorsHidden] using h
+  | variants =>
+      cases e with
+      | deref | loan | bot | var | cycle | ifThenElse =>
+          simp only [Value.childAt, reduceCtorEq] at hc
+      | field =>
+          simp only [Value.childAt] at hc
+          simp only [Value.AnchorsHidden] at h
+          exact Values.AnchorsHidden.of_getElem? h hc
   | cyclicMutBorrow =>
       cases e with
       | deref | loan | bot | var | field | ifThenElse =>

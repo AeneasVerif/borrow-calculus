@@ -678,6 +678,11 @@ theorem Value.drInv_m301B {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} :
                   · exact Value.DrInvOut_m301B.stop h (.inl hd)
               | _ => simp [Value.LoanSpineAlong] at hls
           | false => cases e with | _ => simp [Value.LoanSpineAlong] at hls
+      | variants T n τs vs V =>
+          /- Merge m637: no lockstep head at a set of variants; the alignment stops there. -/
+          cases e with
+          | field i => exact Value.DrInvOut_m301B.stop h (.inl (by simp [Value.DrHead_m301B]))
+          | _ => simp [Value.LoanSpineAlong] at hls
       | fakeMutLoan α w =>
           cases e with
           | loan =>

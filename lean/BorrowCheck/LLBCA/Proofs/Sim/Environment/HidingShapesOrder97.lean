@@ -46,7 +46,7 @@ def Value.visShr_m81D : Value → Nat
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ _ v | .box v
   | .bot (some v) _ | .deadMutBorrow _ _ _ _ _ (some v) | .deadShrBorrow _ _ _ (some v)
   | .virtualMutLoan _ _ v _ _ | .activatedResLoan _ _ _ _ _ v => v.visShr_m81D
-  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ => Values.visShr_m81D vs
+  | .tuple vs | .adt _ _ _ _ _ vs _ _ _ | .variants _ _ _ vs _ => Values.visShr_m81D vs
   | .lit _ _ | .mutLoan .. | .deadMutBorrow _ _ _ _ _ none | .cyclicMutLoan .. | .shrBorrow ..
   | .deadShrBorrow _ _ _ none | .resBorrow .. | .cyclicResBorrow .. | .bot none _
   | .fnPtr .. => 0
@@ -62,7 +62,7 @@ mutual
     in-place unfold of a structure lowers it by one. -/
 def Value.foldedCnt_m81D : Value → Nat
   | .adt _ _ cons _ _ vs _ _ _ => Values.foldedCnt_m81D vs + (if cons then 0 else 1)
-  | .tuple vs => Values.foldedCnt_m81D vs
+  | .tuple vs | .variants _ _ _ vs _ => Values.foldedCnt_m81D vs
   | .shrLoan _ _ _ v
   | .resLoan _ _ _ _ _ v _ _ _ _ _ | .mutBorrow _ _ _ _ _ v | .ifThenElse _ _ v _ _ | .var _ v
   | .pinnedMutBorrow _ _ _ _ _ _ v | .cyclicMutBorrow _ _ _ _ _ _ _ v | .fakeMutLoan _ v
@@ -156,6 +156,17 @@ theorem Write.visShr_add_m81D {w w' nv : Value} {P : PathElems} (hw : Write w P 
       have hs := Values.visShr_set_m81D (x := υ') hf
       simp only [Value.visShr_m81D]
       omega
+  | @fieldVariants v₀ v_n out₀ υ_f υ' T n τs υs V f projs Pi hv hf hP hout _ ih =>
+      intro old hr
+      subst hv hP hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt] at hc
+      rw [hf] at hc
+      cases hc
+      have := ih hrc
+      have hs := Values.visShr_set_m81D (x := υ') hf
+      simp only [Value.visShr_m81D]
+      omega
 
 /-- **A write replaces the number of folded nodes of the old node by the new one's.** -/
 theorem Write.foldedCnt_add_m81D {w w' nv : Value} {P : PathElems} (hw : Write w P nv w') :
@@ -193,6 +204,17 @@ theorem Write.foldedCnt_add_m81D {w w' nv : Value} {P : PathElems} (hw : Write w
       simp only [Value.foldedCnt_m81D]
       omega
   | @fieldAdt v₀ v_n out₀ υ_f υ' T n cons αs? τs υs ηs ζ φ f projs Pi hv hf hP hout _ ih =>
+      intro old hr
+      subst hv hP hout
+      obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt] at hc
+      rw [hf] at hc
+      cases hc
+      have := ih hrc
+      have hs := Values.foldedCnt_set_m81D (x := υ') hf
+      simp only [Value.foldedCnt_m81D]
+      omega
+  | @fieldVariants v₀ v_n out₀ υ_f υ' T n τs υs V f projs Pi hv hf hP hout _ ih =>
       intro old hr
       subst hv hP hout
       obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr

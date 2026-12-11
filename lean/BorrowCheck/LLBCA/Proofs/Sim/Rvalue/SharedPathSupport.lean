@@ -84,7 +84,7 @@ theorem Value.ReservedImage.not_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp [Value.ReservedImage, Value.toBC] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-  | deadShrBorrow | box | adt | bot | ifThenElse | fnPtr => simp [Value.ReservedImage] at h
+  | deadShrBorrow | box | adt | variants | bot | ifThenElse | fnPtr => simp [Value.ReservedImage] at h
 
 theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {v : Value} {α : Option Lifetime} {f : BC.Ty}
@@ -118,7 +118,7 @@ theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
       simp [Value.ReservedImage, Value.toBC] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-  | deadShrBorrow | box | adt | bot | ifThenElse | fnPtr => simp [Value.ReservedImage] at h
+  | deadShrBorrow | box | adt | variants | bot | ifThenElse | fnPtr => simp [Value.ReservedImage] at h
 
 /-- An accessible exact RL image comes from a visible pending RL, not an
 activated annotation or an opaque retained future. -/
@@ -192,7 +192,7 @@ theorem Value.toBC_liveResLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
       | true => simp [Value.toBC] at he
   | var | tuple | box | mutBorrow | deadMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
   | fakeMutLoan | shrBorrow | deadShrBorrow | bot | activatedResBorrow
-  | cyclicResBorrow => simp [Value.toBC] at he
+  | cyclicResBorrow | variants => simp [Value.toBC] at he
 
 /-- Restricted-capability evaluation stays within a locally cycle-closed
 source. Unlike absence of the `cycle` symbol, this excludes whole CRB jumps. -/
@@ -280,6 +280,11 @@ theorem PlaceEval.noShrDeref_writeRead
       obtain ⟨Q, hq, hr⟩ := ih (hc.child (e := .field _) trivial
         (by simpa only [Value.childAt] using hg)) hk
       exact ⟨.field _ :: Q, by simpa [List.append_assoc] using hq, .fieldAdt rfl hg rfl hr⟩
+  | fieldVariants hv hg hP hi ih =>
+      subst hv
+      obtain ⟨Q, hq, hr⟩ := ih (hc.child (e := .field _) trivial
+        (by simpa only [Value.childAt] using hg)) hk
+      exact ⟨.field _ :: Q, by simpa [List.append_assoc] using hq, .fieldVariants rfl hg rfl hr⟩
 
 end BorrowCheck.LLBCA
 

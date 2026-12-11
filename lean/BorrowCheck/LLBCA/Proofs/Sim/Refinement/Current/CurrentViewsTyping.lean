@@ -198,6 +198,35 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨ws, ηs', ζ', φ', rfl, -, hann⟩ := hrel.adt
       obtain ⟨rfl, rfl, rfl⟩ := hann rfl
       exact .folded rfl hne hs
+  | variants hv hσ hT hlenτ hc hV hlk hlen hs hσ' hlenm hcm ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .variants rfl hσ hT hlenτ hc hV hlk hlen hs hσ' hlenm hcm
+  | @consVariants _ _ _ _ _ _ cons _ _ _ _ _ _ _ _ hv hσ hT hlenτ hc hV hlk hlen hs hσ' hlenm
+      hcm ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨ws, ηs', ζ', φ', rfl, hr, hann⟩ := hrel.adt
+      have hlen' := hr.forall₂.length_eq
+      obtain ⟨rfl, rfl⟩ : ηs' = [] ∧ ζ' = none := by
+        cases cons with
+        | false => exact ⟨(hann rfl).1, (hann rfl).2.1⟩
+        | true =>
+            obtain ⟨_, _, _, _, _, _, hcw, _⟩ := hw
+            exact ⟨(hcw rfl).1, (hcw rfl).2.1⟩
+      refine .consVariants rfl hσ hT hlenτ hc hV hlk (hlen'.symm.trans hlen) ?_ hσ' hlenm hcm
+      intro i hi
+      have hri := hr.forall₂.get (by omega) hi
+      exact ih i (by omega) hri
+        (Values.WellFormed.get hsrc.adt_values i (by omega))
+        (Values.WellFormed.get hw.adt_values i hi)
+  | variantsAdt hv hσ hT hlenα hlenτ hc hm hex hf hlen hs ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .variantsAdt rfl hσ hT hlenα hlenτ hc hm hex hf hlen hs
+  | variantsCons hv hσ hlenτ hc hlen hs ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .variantsCons rfl hσ hlenτ hc hlen hs
   | bot hσ hc => exact .bot hσ (hrel.compatType hD hsrc hw hc)
   | mutBorrowDeadRight hσ hd hc =>
       exact .mutBorrowDeadRight hσ hd (hrel.compatType hD hsrc hw hc)

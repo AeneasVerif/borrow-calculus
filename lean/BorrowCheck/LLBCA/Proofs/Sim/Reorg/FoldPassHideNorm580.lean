@@ -89,6 +89,12 @@ theorem alphaAt_below {Γ : BC.LftCtx} {g : Lifetime} (hg : g ∈ Γ.live) :
       exact ih hA fun S₁ S₂ ℓ α₀ α τ₀ τ w hS hr =>
         hX (.field i :: S₁) S₂ ℓ α₀ α τ₀ τ w (by rw [hS]; rfl)
           (Read.cons_iff.mpr ⟨v, by simp [Value.childAt, hget], hr⟩)
+  | @variants T n τs vs V i v P P' _ hget _ ih =>
+      intro Α hA hX
+      simp only [Value.alphaAt, hget]
+      exact ih hA fun S₁ S₂ ℓ α₀ α τ₀ τ w hS hr =>
+        hX (.field i :: S₁) S₂ ℓ α₀ α τ₀ τ w (by rw [hS]; rfl)
+          (Read.cons_iff.mpr ⟨v, by simp [Value.childAt, hget], hr⟩)
   | fakeMutLoan _ ih =>
       intro Α hA hX
       simp only [Value.alphaAt]
@@ -123,7 +129,7 @@ theorem alphaAt_below {Γ : BC.LftCtx} {g : Lifetime} (hg : g ∈ Γ.live) :
     reservations: a crossed `RL(true)` filters by its original lifetime, `Value.alphaAt_append`). -/
 theorem alphaAt_belowLS {Γ : BC.LftCtx} {g : Lifetime} (hg : g ∈ Γ.live) :
     ∀ (n : Nat) (S : PathElems), S.length < n → ∀ {c : Value} {Α : BC.LftSet},
-      c.LoanSpineAlong false S → (∃ μ ∈ Α, BC.LftLe Γ (some g) μ) →
+      c.LoanSpineAlong false S → c.VariantsGuarded_m637 → (∃ μ ∈ Α, BC.LftLe Γ (some g) μ) →
       (∀ (S₁ S₂ : PathElems) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
         (τ₀ τ : BC.Ty) (w : Value), S = S₁ ++ .deref :: S₂ →
         Read c S₁ (.mutBorrow ℓ α₀ α τ₀ τ w) → BC.LftLe Γ (some g) (some α₀)) →
@@ -136,8 +142,8 @@ theorem alphaAt_belowLS {Γ : BC.LftCtx} {g : Lifetime} (hg : g ∈ Γ.live) :
   induction n with
   | zero => intro S hS; exact absurd hS (Nat.not_lt_zero _)
   | succ n ih =>
-  intro S hSn c Α hls hA hX hY
-  rcases Value.LoanSpineAlong.splitRes_m515I S c hls with ⟨S', hs⟩ | ⟨R₁, R₂, R₁', ℓ, a₀, a, σ_p,
+  intro S hSn c Α hls hgc hA hX hY
+  rcases Value.LoanSpineAlong.splitRes_m515I S c hls hgc with ⟨S', hs⟩ | ⟨R₁, R₂, R₁', ℓ, a₀, a, σ_p,
       w, vis, b₀, b, σ_f, σs, rfl, hs₁, hru, hlw⟩
   · exact alphaAt_below hg hs hA hX
   · obtain ⟨μ₁, hμ₁, hgμ₁⟩ := alphaAt_below hg hs₁ hA fun S₁ S₂ ℓ' α₀' α' τ₀ τ w' hS hr =>
@@ -149,6 +155,9 @@ theorem alphaAt_belowLS {Γ : BC.LftCtx} {g : Lifetime} (hg : g ∈ Γ.live) :
     rw [Value.alphaAt_append hru]
     simp only [Value.alphaAt]
     exact ih R₂ hlt hlw
+      (hgc.read_m638 (Read.append hru (Read.cons_iff.mpr ⟨w,
+        (rfl : (Value.resLoan true ℓ a₀ a σ_p w vis b₀ b σ_f σs).childAt .loan = some w),
+        .base rfl rfl⟩)))
       ⟨some g, BC.LftSet.mem_filterLe.mpr ⟨hg, hga₀, μ₁, hμ₁, hgμ₁⟩, .refl⟩
       (fun S₁ S₂ ℓ' α₀' α' τ₀ τ w' hS hr =>
         hX (R₁ ++ .loan :: S₁) S₂ ℓ' α₀' α' τ₀ τ w' (by rw [hS]; simp)
@@ -309,7 +318,8 @@ theorem hideNormDataR {Δ : TyVarCtx} {Γh : BC.LftCtx} (hD : D.WellFormed) {Hd 
     | none => exact absurd hxl id
     | some g =>
         obtain ⟨hμ, hcr⟩ := hRT g hxl hxa b hb hxb
-        obtain ⟨μ', hμ', hgμ'⟩ := alphaAt_belowLS hxl _ S (Nat.lt_succ_self _) hls hμ
+        obtain ⟨μ', hμ', hgμ'⟩ := alphaAt_belowLS hxl _ S (Nat.lt_succ_self _) hls
+          hwfc.variantsGuarded_m638 hμ
           (fun S₁ S₂ ℓ' α₀' α' τ₀ τ' w₁ hS hr => by
             have hls₁ : c.LoanSpineAlong false S₁ :=
               Value.LoanSpineAlong.prefix_m518B (S := .deref :: S₂) (by rw [← hS]; exact hls)
@@ -485,9 +495,11 @@ theorem fold_pass_hideNorm_m584A {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs' halOut hwfOut hmbOut hsbOut
     (hwAll.acKept hrAll ((Value.PinAlong.foldedSpine _ hpa').bot_not_mem) hacM)
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   have hreorg : Reorg D Δ Γ₀ Ω Γ₀ (Ω.update π_b.pos out) :=
     Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive)
+      hwf'.allLive hvv)
   have htoE : (Ω.update π_b.pos out).toBC = Ω.toBC :=
     Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto)
   have hhid : (Ω.update π_b.pos out).hidden = Ω.hidden := hb.hidden_eq
@@ -691,9 +703,11 @@ theorem fold_pass_hideNormF_m584A {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs' halOut hwfOut hmbOut hsbOut
     (hwAll.acKept hrAll hsp.bot_not_mem hacM)
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   have hreorg : Reorg D Δ Γ₀ Ω Γ₀ (Ω.update π_b.pos out) :=
     Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive)
+      hwf'.allLive hvv)
   have hto' : out.toBC = root.toBC := hwK.toBC_congr hrK hto
   have htoE : (Ω.update π_b.pos out).toBC = Ω.toBC := Env.toBC_update_of_toBC hl hto'
   have hhid : (Ω.update π_b.pos out).hidden = Ω.hidden := hb.hidden_eq
@@ -936,7 +950,8 @@ theorem Value.resDescF_of_wf_m584A {Δ : TyVarCtx} {Γh : BC.LftCtx} {Α : BC.Lf
   have hk' : k < (T_d.fieldTypesExists n αs τs (ηs.map some)).length := hlen ▸ hk
   have hwfk := Values.WellFormed.get hvs k hk
   have hfwf : vs[k].toBC.WellFormed D Δ.toBC := (hwfk.weak hD).toBCWF
-  exact ⟨T_d, hT, hk', Value.resDescF_m584A _ R (Nat.lt_succ_self _) vs[k] M Α _ hls hrM hfwf
+  exact ⟨T_d, hT, hk', Value.resDescF_m584A hD _ R (Nat.lt_succ_self _) vs[k] M Α _ hls
+    hwfk.variantsGuarded_m638 hrM hfwf
     ((hty trivial k hk hk').toTransFree hD hfwf)⟩
 
 /-- **The pass's fold-level leaf through live reservations WITHOUT the index premise** (round m584A;

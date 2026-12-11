@@ -238,6 +238,23 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
             HasType D Δ (Γ.killOpt ζ) Α vs[k] τf[k]) ∧
         Values.WellFormed D Δ Γ Α vs allowDead ∧
         ∀ τ ∈ τs, BC.Ty.WellFormed D Δ.toBC τ
+  /- A set of variants: the actual constructor is not among the other variants,
+     the set of the other variants completed with the actual constructor at its
+     declared field types is a well-formed BC type (which gives the arity and
+     layout of the other variants: their types are only constrained by their
+     layout, see `Subtype-Variants`), and the fields have the declared layout, as
+     for a constructor application. -/
+  | .variants T n τs vs V =>
+      BC.Variants.lookup V n = none ∧
+      (∃ T_d, D.HasTypeDecl T T_d ∧
+        n < T_d.constructors.length ∧
+        BC.Ty.WellFormed D Δ.toBC
+          (.variants T τs (V.set n (some (T_d.fieldTypes n T_d.emptyLftArgs τs)))) ∧
+        ∀ τf, T_d.fieldTypes n T_d.emptyLftArgs τs = τf →
+          vs.length = τf.length ∧
+          ∀ k (hk : k < vs.length) (hk' : k < τf.length),
+            CompatType D vs[k] τf[k]) ∧
+      Values.WellFormed D Δ Γ Α vs allowDead
   | .bot none τ => BC.Ty.WellFormed D Δ.toBC τ
   | .bot (some v) τ =>
       Forgettable D Δ Γ Α false v ∧
@@ -366,6 +383,7 @@ def Value.AnchorsHidden : Value → Prop
   | .cyclicResLoan _ _ _ _ _ _ _ v => v.AnchorsHidden
   | .box v => v.AnchorsHidden
   | .adt _ _ _ _ _ vs _ ζ _ => ζ = none ∧ Values.AnchorsHidden vs
+  | .variants _ _ _ vs _ => Values.AnchorsHidden vs
   | .bot _ _ => True
   | .fnPtr .. => True
   | .ifThenElse _ _ v _ _ => v.AnchorsHidden
@@ -425,6 +443,7 @@ def Value.AnchorsDead (Γ : LftCtx) : Value → Prop
   | .cyclicResLoan _ _ _ _ _ _ _ v => v.AnchorsDead Γ
   | .box v => v.AnchorsDead Γ
   | .adt _ _ _ _ _ vs _ ζ _ => BC.LftDead Γ ζ ∧ Values.AnchorsDead Γ vs
+  | .variants _ _ _ vs _ => Values.AnchorsDead Γ vs
   | .bot _ _ => True
   | .fnPtr .. => True
   | .ifThenElse _ _ v _ _ => v.AnchorsDead Γ
@@ -466,6 +485,7 @@ def Value.AnchorsContained (Γ : LftCtx) : Value → Prop
   | .cyclicResLoan _ _ _ _ _ _ _ v_c => v_c.AnchorsDead Γ ∧ v_c.AnchorsContained Γ
   | .box v => v.AnchorsContained Γ
   | .adt _ _ _ _ _ vs _ _ _ => Values.AnchorsContained Γ vs
+  | .variants _ _ _ vs _ => Values.AnchorsContained Γ vs
   | .bot none _ => True
   | .bot (some v) _ => v.AnchorsContained Γ
   | .fnPtr .. => True

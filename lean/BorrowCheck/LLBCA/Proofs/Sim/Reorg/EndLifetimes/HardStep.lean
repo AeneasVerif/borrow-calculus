@@ -53,7 +53,7 @@ private theorem BC.Ty.EndLifetimes.shrBorrow_none_left
   | shrLoanLive hsource htarget hnot hinner => cases hsource
   | box hsource htarget hinner => cases hsource
   | bot hsource htarget => cases hsource
-  | adt =>
+  | adt | variants =>
       simp only [reduceCtorEq] at *
   | cons =>
       simp only [reduceCtorEq] at *
@@ -91,7 +91,7 @@ theorem BC.Ty.EndLifetimes.mutLoan_none_left
   | shrLoanLive hsource htarget hnot hinner => cases hsource
   | box hsource htarget hinner => cases hsource
   | bot hsource htarget => cases hsource
-  | adt =>
+  | adt | variants =>
       simp only [reduceCtorEq] at *
   | cons =>
       simp only [reduceCtorEq] at *
@@ -129,7 +129,7 @@ theorem BC.Ty.EndLifetimes.mutBorrow_none_left
   | shrLoanLive hsource htarget hnot hinner => cases hsource
   | box hsource htarget hinner => cases hsource
   | bot hsource htarget => cases hsource
-  | adt =>
+  | adt | variants =>
       simp only [reduceCtorEq] at *
   | cons =>
       simp only [reduceCtorEq] at *
@@ -492,6 +492,27 @@ theorem Read.outerSharedLoans_alphaAt {Δ : TyVarCtx} {Γ : BC.LftCtx}
         simp only [Value.alphaAt, hlookup]
         exact hwalk
       · exact Or.inr (Or.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
+  | fieldVariants hv hlookup hP _ ih =>
+      intro Α π hbase hwf
+      subst hv
+      subst hP
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      subst hget
+      have hchild :=
+        hbase.append (Read.fieldVariants rfl hlookup rfl (Read.base rfl rfl))
+      rcases ih hchild (Values.WellFormed.get hwf.2.2 _ hi) with
+        ⟨P_src, hwalk⟩ | hrestart | hfroz
+      · rw [← path_append_cons]
+        refine Or.inl ⟨_, OuterSharedLoans.fieldVariants (Q := P_src) rfl hlookup rfl ?_⟩
+        simp only [Value.alphaAt, hlookup]
+        exact hwalk
+      · obtain ⟨π_src, v_src, P_src, hsrc, hwalk⟩ := hrestart
+        refine Or.inr (Or.inl ⟨π_src, v_src, P_src, hsrc, ?_⟩)
+        rw [← path_append_cons]
+        simp only [Value.alphaAt, hlookup]
+        exact hwalk
+      · exact Or.inr (Or.inr ⟨List.mem_cons_of_mem _ hfroz.1, hfroz.2⟩)
 
 /-- `Env.alphaAt` is realized by an `OuterSharedLoans` walk: the index the
     well-formedness descent reaches at `π` is the one the walk that never
@@ -596,6 +617,7 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | box htarget _ => simp at htarget
   | adt htarget _ _ _ _ _ _ _ => simp at htarget
   | bot htarget => simp at htarget
+  | variants htarget _ _ => simp at htarget
 
 /-- The fields of a forgettable ADT value are forgettable in its field context. -/
 private theorem Forgettable.adt_fields {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
@@ -630,6 +652,7 @@ private theorem Forgettable.adt_fields {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC
   | deadShrBorrow htarget => cases htarget
   | box htarget _ => cases htarget
   | bot htarget => cases htarget
+  | variants htarget _ _ => cases htarget
 
 /-- A path through a bottom splits at its last bottom. -/
 private theorem PathElems.split_last_bot :
@@ -655,7 +678,8 @@ private theorem Value.childAt_bot_some {y d : Value} (h : y.childAt .bot = some 
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
     | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | box | adt | fnPtr | ifThenElse => simp only [Value.childAt, reduceCtorEq] at h
+    | cyclicResLoan | box | adt | fnPtr | ifThenElse | variants =>
+      simp only [Value.childAt, reduceCtorEq] at h
   | bot o τ =>
     cases o with
     | none => simp [Value.childAt] at h
@@ -732,7 +756,8 @@ private theorem Forgettable.mutLoanLatest_of_read {Δ : TyVarCtx} {K : BC.LftCtx
           hbotR'
       rcases Value.forgetBlocked_cases' hyd hyf with ⟨name, rfl⟩ |
           ⟨T, n', cons, αs, τs', υs, ηs, z, φ, rfl⟩ |
-          ⟨ℓ', α₀', β_c, τ_p_0', τ_p', τ_c, rfl, rfl⟩ | ⟨ℓ', Α_c, β, τ_p_0', τ_p', τ_c_0, τ_c, rfl, rfl⟩
+          ⟨ℓ', α₀', β_c, τ_p_0', τ_p', τ_c, rfl, rfl⟩ | ⟨ℓ', Α_c, β, τ_p_0', τ_p', τ_c_0, τ_c, rfl, rfl⟩ |
+          ⟨T, n', τs', vs, V, rfl, hle⟩
       · obtain ⟨-, -, -, -, hfrz, -⟩ := hwfy
         have hfl := Value.Frozen.read hfrz hdR
         simp only [Value.Frozen] at hfl
@@ -749,6 +774,7 @@ private theorem Forgettable.mutLoanLatest_of_read {Δ : TyVarCtx} {K : BC.LftCtx
       · -- Forgettable-PinnedMutableBorrow forgets the retained value itself
         exact hrec hfy.pinnedMutBorrow_content
       · exact hrec hfy.cyclicMutBorrow_content
+      · exact absurd hwfy.variants_lt_length_ksb (by omega)
 termination_by R => R.length
 decreasing_by all_goals (subst_vars; simp only [List.length_append, List.length_cons]; omega)
 
@@ -807,6 +833,7 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | box htarget _ => simp at htarget
   | adt htarget _ _ _ _ _ _ _ => simp at htarget
   | bot htarget => simp at htarget
+  | variants htarget _ _ => simp at htarget
 
 /-- A write keeps the validity of an environment whose hidden lifetimes it keeps (as a set). -/
 private theorem EnvWrite.allValid_hidden {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path}
@@ -1734,7 +1761,7 @@ private theorem Env.ReorgInvariant.end_mutBorrow_dead_checked_from_restored {Δ 
           | shrLoanLive hsource _ _ _ => cases hsource
           | box hsource _ _ => cases hsource
           | bot hsource _ => cases hsource
-          | adt => simp only [reduceCtorEq] at *
+          | adt | variants => simp only [reduceCtorEq] at *
           | cons => simp_all)
     obtain ⟨hwf₁Ξ, hnosb₁Ξ⟩ :=
       Env.cyclicPairCreated_wellFormed

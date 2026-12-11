@@ -318,7 +318,7 @@ theorem Env.readFold_normWrite {πf : Path} {T' : String} {n' : Nat} {hdr : Opti
         · exact ⟨v, by rw [List.getElem?_set_ne (Ne.symm hjj)]; exact hj', hvR⟩
     | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
     | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
-    | cyclicResLoan | fieldTuple | ifThenElse => simp_all
+    | cyclicResLoan | fieldTuple | fieldVariants | ifThenElse => simp_all
   · exact ⟨vs', (EnvWrite.read_disjoint hw ⟨h1, h2⟩).mpr hf, fun j v R hj hvR => ⟨v, hj, hvR⟩⟩
 
 /-- **A NORM below a folded value keeps every BC header** (item 4). -/

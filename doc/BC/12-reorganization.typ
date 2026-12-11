@@ -197,6 +197,22 @@ in $tau$ with $emptyset$.
         quad #jend($cal(D)$, $Gamma$, $tau_1$, $tau'_1$)$,
       $#jend($cal(D)$, $Gamma$, $#tite($s$, $tau_0$, $tau_1$)$,
         $#tite($s$, $tau'_0$, $tau'_1$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [End-Variants],
+      $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")$,
+      $forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
+      $V.#kw("length") = V'.#kw("length")
+        quad forall n. thin #vlookup($V$, $n$) = #pnone arrow.l.r.double #vlookup($V'$, $n$) = #pnone$,
+      $forall n, #ov($upsilon_k$), #ov($upsilon'_k$). quad
+        #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) and #vlookup($V'$, $n$) = #psome($#ov($upsilon'_k$)$)
+        arrow.r.double #ov($upsilon_k$).#kw("length") = #ov($upsilon'_k$).#kw("length")$,
+      $forall n, #ov($upsilon_k$), #ov($upsilon'_k$). quad
+        #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) and #vlookup($V'$, $n$) = #psome($#ov($upsilon'_k$)$)
+        arrow.r.double forall k. thin #jend($cal(D)$, $Gamma$, $upsilon_k$, $upsilon'_k$)$,
+      $#jend($cal(D)$, $Gamma$, $#tvariants($Tau$, $#ov($tau_j$)$, $#vlookup($V$, $n$)$)$,
+        $#tvariants($Tau$, $#ov($tau'_j$)$, $#vlookup($V'$, $n$)$)$)$,
     ) $),),
   caption: [BC types: lifetime-ending rules],
 )
@@ -282,6 +298,10 @@ Note that we only explore current types: we do not recurse into promised types
     [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau_0$)$
       #linebreak()
       $quad and #pendable($cal(D)$, $Delta$, $Gamma$, $tau_1$)$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $n$)$)$)$],
+    [$::=$], [$forall n, #ov($upsilon_k$). thin #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) arrow.r.double$
+      #linebreak()
+      $quad forall k, #pendable($cal(D)$, $Delta$, $Gamma$, $upsilon_k$)$],
 )
 
 The ADT case requires that if any of its lifetime parameters is dead, then

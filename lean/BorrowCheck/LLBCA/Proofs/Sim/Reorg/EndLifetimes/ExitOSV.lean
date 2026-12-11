@@ -132,6 +132,46 @@ theorem Write.visibleAlong_back_sameVis_m146D {root out old nt : Value} {W : Pat
       ⟨hvW₀, Value.visibleAlong_cons.mpr ⟨d, hd, hdv⟩⟩
   · exact (hw.visibleAlong_iff S fun e Z h' => hS ⟨e, Z, h'⟩).mp h
 
+/-- `Write.visibleAlong_back_sameVis_m146D` for structural paths, when the rewritten node is a set
+    of variants if the old one is (round m637A). -/
+theorem Write.structAlong_back_sameVis_m637 {root out old nt : Value} {W : PathElems}
+    (hr : Read root W old) (hw : Write root W nt out)
+    (hvc : ∀ e, nt.visibleChildAt e = old.visibleChildAt e)
+    (hk : ∀ e P, nt.StructAlong (e :: P) → ¬ old.IsVariantsNode) {S : PathElems}
+    (h : out.StructAlong S) : root.StructAlong S := by
+  refine Value.StructAlong.of_visibleAlong_m151D
+    (Write.visibleAlong_back_sameVis_m146D hr hw hvc h.visibleAlong_m151D) h.edges_m151D ?_
+  have hn := h.noVariantsAlong_m637
+  intro Q e S' c hSQ hrc hc
+  by_cases hWQ : W <+: Q
+  · obtain ⟨T, rfl⟩ := hWQ
+    obtain ⟨m, hm, hmT⟩ := hrc.split
+    obtain rfl := Read.det hm hr
+    cases T with
+    | nil =>
+        obtain rfl := Read.det hmT (.base rfl rfl)
+        have hS : out.StructAlong (W ++ e :: S') := by subst hSQ; simpa using h
+        exact hk e S' (Value.StructAlong.split_m637 hw.readback hS).2 hc
+    | cons x T =>
+        have hvis : nt.VisibleAlong (x :: T ++ e :: S') :=
+          ((Read.visibleAlong_append hw.readback (x :: T ++ e :: S')).mp
+            (by rw [← List.append_assoc, ← hSQ]; exact h.visibleAlong_m151D)).2
+        obtain ⟨d, hd, -⟩ := Value.visibleAlong_cons.mp hvis
+        obtain ⟨d', hd', hrd⟩ := Read.cons_iff.mp hmT
+        rw [Value.childAt_of_visibleChildAt ((hvc x).symm.trans hd)] at hd'
+        cases hd'
+        exact hn (W ++ x :: T) e S' c hSQ
+          (hw.readback.append (Read.cons_iff.mpr ⟨d, Value.childAt_of_visibleChildAt hd, hrd⟩)) hc
+  · by_cases hQW : Q <+: W
+    · obtain ⟨T, rfl⟩ := hQW
+      cases T with
+      | nil => exact hWQ ⟨[], by simp⟩
+      | cons x T =>
+          obtain ⟨v₁, v₁', hr₁, hw₁, hw₀⟩ := hw.split
+          obtain rfl := Read.det hr₁ hrc
+          exact hn Q e S' v₁' hSQ hw₀.readback ((hw₁.isVariantsNode_cons_m637).mpr hc)
+    · exact hn Q e S' c hSQ ((hw.read_disjoint_value ⟨hWQ, hQW⟩).mpr hrc) hc
+
 /-! ### OSV configurations of one binding -/
 
 /-- Proof-only: **an OSV configuration of a root** (the value part of the premises of
@@ -217,9 +257,7 @@ theorem Value.osvCfg_nonext_m146D {root out old nt : Value} {W Q R : PathElems}
     rcases hv₀ with rfl | ⟨T₂, hW, hwv⟩
     · exact hR
     · have hRn : ∀ U, R ≠ T₂ ++ U := fun U hU => hT U (by rw [hU, hW]; simp)
-      exact Value.StructAlong.of_visibleAlong_m146D
-        ((Write.visibleAlong_nonext hwv hRn).mp (Value.StructAlong.visibleAlong_m146D hR))
-        (Value.StructAlong.edges_m146D hR)
+      exact (hwv.structAlong_iff_m637 R fun e S h => hRn _ h).mp hR
   -- pinnability
   have hpin₀ : root.PinnableAlong H (Q ++ .loan :: .loan :: R) := by
     intro P₁ e P₂ y hP hy hb
@@ -375,10 +413,7 @@ theorem Value.osvCfg_mbView_m146D {root out : Value} {W Q R : PathElems} {H : Li
   have hR₀ : v₀.StructAlong R := by
     rcases hv₀ with rfl | ⟨Z, hwv, hrv⟩
     · exact hR
-    · exact Value.StructAlong.of_visibleAlong_m146D
-        (Write.visibleAlong_back_sameVis_m146D hrv hwv hvc
-          (Value.StructAlong.visibleAlong_m146D hR))
-        (Value.StructAlong.edges_m146D hR)
+    · exact Write.structAlong_back_sameVis_m637 hrv hwv hvc (fun _ _ _ h => h) hR
   -- pinnability
   have hpin₀ : root.PinnableAlong H (Q ++ .loan :: .loan :: R) := by
     intro P₁ e P₂ y hP hy hbk
@@ -465,10 +500,7 @@ theorem Value.osvCfg_shrHide_m356B {root out : Value} {W Q R : PathElems} {H : L
   have hR₀ : v₀.StructAlong R := by
     rcases hv₀ with rfl | ⟨Z, hwv, hrv⟩
     · exact hR
-    · exact Value.StructAlong.of_visibleAlong_m146D
-        (Write.visibleAlong_back_sameVis_m146D hrv hwv hvc
-          (Value.StructAlong.visibleAlong_m146D hR))
-        (Value.StructAlong.edges_m146D hR)
+    · exact Write.structAlong_back_sameVis_m637 hrv hwv hvc (fun _ _ _ h => h) hR
   -- pinnability
   have hpin₀ : root.PinnableAlong H (Q ++ .loan :: .loan :: R) := by
     intro P₁ e P₂ y hP hy hbk
@@ -560,10 +592,7 @@ theorem Value.osvCfg_arlFuture_m424A {root out : Value} {W Q R : PathElems} {H :
   have hR₀ : v₀.StructAlong R := by
     rcases hv₀ with rfl | ⟨Z, hwv, hrv⟩
     · exact hR
-    · exact Value.StructAlong.of_visibleAlong_m146D
-        (Write.visibleAlong_back_sameVis_m146D hrv hwv hvc
-          (Value.StructAlong.visibleAlong_m146D hR))
-        (Value.StructAlong.edges_m146D hR)
+    · exact Write.structAlong_back_sameVis_m637 hrv hwv hvc (fun _ _ _ h => h) hR
   -- pinnability
   have hpin₀ : root.PinnableAlong H (Q ++ .loan :: .loan :: R) := by
     intro P₁ e P₂ y hP hy hbk

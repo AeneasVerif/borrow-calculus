@@ -31,6 +31,9 @@ theorem adtCount_strictView : ∀ (v : Value), v.strictView.adtCount = v.adtCoun
   | .adt _ _ _ _ _ vs _ _ _ => by
       simp only [Value.strictView, Value.adtCount]
       rw [adtCount_strictViews vs]
+  | .variants _ _ _ vs _ => by
+      simp only [Value.strictView, Value.adtCount]
+      rw [adtCount_strictViews vs]
   | .mutBorrow _ _ _ _ _ v => by
       simp only [Value.strictView, Value.adtCount]
       exact adtCount_strictView v
@@ -273,9 +276,11 @@ theorem fold_pass_rcStepA_m608 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftC
     (Value.ACKept.of_anchors (hwAll.anchors_of_anchors hrAll
       ⟨fun h => (hac h).1, fun h => (hac (hADany _)).2 h⟩))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   have hreorg : Reorg D Δ Γ₀ Ω Γ₀ (Ω.update i out) :=
     Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive)
+      hwf'.allLive hvv)
   have hto'' : out.toBC = root.toBC := hwK.toBC_congr hrK hto
   have htoE : (Ω.update i out).toBC = Ω.toBC := Env.toBC_update_of_toBC hl hto''
   have hhid : (Ω.update i out).hidden = Ω.hidden := hb.hidden_eq
@@ -426,9 +431,11 @@ theorem fold_pass_rcStepF_m608 {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftC
     (Value.ACKept.of_anchors (hwAll.anchors_of_anchors hrAll
       ⟨fun h => (hac h).1, fun h => (hac (hADany _)).2 h⟩))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   have hreorg : Reorg D Δ Γ₀ Ω Γ₀ (Ω.update i out) :=
     Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive)
+      hwf'.allLive hvv)
   have hto'' : out.toBC = root.toBC := hwK.toBC_congr hrK hto
   have htoE : (Ω.update i out).toBC = Ω.toBC := Env.toBC_update_of_toBC hl hto''
   have hhid : (Ω.update i out).hidden = Ω.hidden := hb.hidden_eq
@@ -517,6 +524,13 @@ theorem adtCount_child_lt {v c : Value} {e : PathElem} (hc : v.childAt e = some 
           exact ⟨by simp only [Value.adtCount]; omega,
             fun _ _ _ _ _ _ _ _ _ _ => by simp only [Value.adtCount]; omega⟩
       | _ => simp [Value.childAt] at hc
+  | variants _ _ _ vs _ =>
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          have := Values.adtCount_le_of_mem hc
+          exact ⟨by simp only [Value.adtCount]; omega, fun _ _ _ _ _ _ _ _ _ h => by cases h⟩
+      | _ => simp [Value.childAt] at hc
   | var | box | mutBorrow | pinnedMutBorrow | cyclicMutBorrow | virtualMutLoan | fakeMutLoan
   | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan | shrLoan | ifThenElse =>
       obtain ⟨rfl, -⟩ := childAt_sole rfl hc
@@ -561,6 +575,21 @@ theorem sizeOf_toBC_visibleChild {v d : Value} {e : PathElem} (h : v.visibleChil
               omega
           | _ => simp [Value.visibleChildAt] at h
       | false => simp [Value.visibleChildAt] at h
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          simp only [Value.visibleChildAt] at h
+          split at h
+          · rename_i hn
+            have hm : d.toBC ∈ vs.map Value.toBC :=
+              List.mem_map.mpr ⟨d, List.mem_of_getElem? h, rfl⟩
+            have h1 := List.sizeOf_lt_of_mem hm
+            have h2 := List.sizeOf_lt_of_mem (List.mem_set hn (some (vs.map Value.toBC)))
+            simp only [Option.some.sizeOf_spec] at h2
+            simp only [Value.toBC, BC.Ty.variants.sizeOf_spec]
+            omega
+          · cases h
+      | _ => simp [Value.visibleChildAt] at h
   | mutBorrow =>
       cases e with
       | deref =>
@@ -669,7 +698,8 @@ theorem frontier {u : Value} : ∀ {P : PathElems} {v : Value}, Read v P u → v
 
 /-- A pin child that is not BC-visible: an activated node's content or a folded field. -/
 theorem opaque_cases {F d : Value} {e : PathElem} (hp : F.pinChildAt e = some d)
-    (hn : F.visibleChildAt e = none) :
+    (hn : F.visibleChildAt e = none)
+    (hg : ∀ T n τs vs V, F = .variants T n τs vs V → n < V.length) :
     (∃ τ, F.actStored = some τ ∧ e = .loan ∧ F.childAt .loan = some d) ∨
     ∃ (T : String) (n : Nat) (hdr : Option AdtHeader) (τs : List BC.Ty) (vs : List Value)
       (ηs : List Lifetime) (ζ : Option Lifetime) (φ : Bool) (k : Nat),
@@ -716,6 +746,13 @@ theorem opaque_cases {F d : Value} {e : PathElem} (hp : F.pinChildAt e = some d)
   | ifThenElse =>
       cases e with
       | ifThenElse => simp [Value.visibleChildAt] at hn
+      | _ => simp [Value.pinChildAt] at hp
+  | variants T n τs vs V =>
+      have hn' := hg T n τs vs V rfl
+      cases e with
+      | field k =>
+          simp only [Value.pinChildAt] at hp
+          simp [Value.visibleChildAt, hp, hn'] at hn
       | _ => simp [Value.pinChildAt] at hp
   | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | cyclicResLoan

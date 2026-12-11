@@ -170,6 +170,21 @@ theorem Value.Frozen.substLifetimes_perm (ρ : Equiv.Perm Lifetime) {Γ Γ' : BC
       · intro τ hτ'
         obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hτ'
         exact BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ (hτ t ht)
+  | .variants T n τs vs V, h => by
+      have he : Value.substLifetimes ρ (.variants T n τs vs V) =
+          .variants T n (τs.map (BC.Ty.substLifetimes ρ)) (vs.map (Value.substLifetimes ρ))
+            (V.map (Option.map (List.map (BC.Ty.substLifetimes ρ)))) := by
+        simp only [Value.substLifetimes, Value.variants.injEq, true_and]
+        congr 1
+        funext υs?
+        cases υs? with
+        | none => rfl
+        | some => rfl
+      rw [he]
+      simp only [Value.Frozen] at h ⊢
+      refine ⟨Values.Frozen.substLifetimes_perm ρ hρ vs h.1, ?_⟩
+      have h₂ := BCValueAllFrozenDeep.substLifetimes_perm_to ρ hρ h.2
+      rwa [BC.Ty.substLifetimes_variants] at h₂
   | .bot none _, _ => by simp only [Value.substLifetimes, Value.Frozen]
   | .bot (some v) _, h => by
       simp only [Value.substLifetimes, Value.Frozen] at h ⊢
@@ -224,7 +239,7 @@ theorem Env.varsFrozen_substLifetimes_perm (ρ : Equiv.Perm Lifetime) {Γ₀ : B
   | lit | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | adt | fnPtr | ifThenElse =>
+  | cyclicResLoan | box | adt | fnPtr | ifThenElse | variants =>
       simp [Value.substLifetimes] at hw₀
   | bot o τ =>
       cases o with

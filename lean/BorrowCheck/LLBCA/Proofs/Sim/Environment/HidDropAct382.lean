@@ -47,7 +47,7 @@ theorem Value.IsActNode_m379B.view_m382B {M : Value} (hM : M.IsActNode_m379B) {X
   | activatedResBorrow α τp β τf w =>
       simp only [Value.toBC] at h0
       exact h2 _ _ _ _ h0.symm
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
   | virtualMutLoan | cyclicResBorrow | resLoan | cyclicResLoan | box | adt | bot | fnPtr
   | ifThenElse => exact hM.elim
@@ -58,7 +58,7 @@ theorem Value.IsActNode_m379B.not_holds_m382B {M : Value} (hM : M.IsActNode_m379
     ¬ M.HoldsLiveRes := by
   cases M with
   | activatedResLoan | activatedResBorrow => simp [Value.HoldsLiveRes]
-  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
   | virtualMutLoan | cyclicResBorrow | resLoan | cyclicResLoan | box | adt | bot | fnPtr
   | ifThenElse => exact hM.elim
@@ -286,6 +286,12 @@ theorem Env.leftRerouteL_m389B (hD : D.WellFormed) {b : Bool} {G : Prop} {Δ : T
   | adtStruct _ h0 => cases h0
   | adtStructAdt _ h0 => cases h0
   | fnPtr h0 => cases h0
+  | variants h0 => cases h0
+  | consVariants h0 => cases h0
+  | variantsAdt h0 => cases h0
+  | adtVariants h0 => cases h0
+  | variantsStruct h0 => cases h0
+  | variantsCons h0 => cases h0
 
 /-- **A focused activation at a nested ARB, rerouted** (round m389B): the ARB twin of
     `Env.leftRerouteL_m389B` (the activation's continuation `&β mut (τ_f | τ_p) ≤ t`; the
@@ -385,6 +391,12 @@ theorem Env.leftRerouteB_m389B {b : Bool} {G : Prop} {Δ : TyVarCtx} {Γ : BC.Lf
   | adtStruct _ h0 => cases h0
   | adtStructAdt _ h0 => cases h0
   | fnPtr h0 => cases h0
+  | variants h0 => cases h0
+  | consVariants h0 => cases h0
+  | variantsAdt h0 => cases h0
+  | adtVariants h0 => cases h0
+  | variantsStruct h0 => cases h0
+  | variantsCons h0 => cases h0
 
 /-- **The nested activated node of the descent, dispatched** (proved): at a state of the descent
     whose node `M` is an activated node, the rule relating `M`'s view to the target is a `⊥` row
@@ -447,7 +459,7 @@ theorem Env.actNodeG_m382B (hD : D.WellFormed) {b : Bool} {G : Prop} {Δ : TyVar
           exact hO R R' _ Rrest π t Αn Γw ihR ihT hst (.inl ⟨α₀, τp₀, τc₀, β₀, τf₀, w, rfl,
             .inl ⟨α', β', τ'_p, τ'_c, τ'_f, h1, hα, hβ, hp, hc, hf, hwp⟩⟩)
       | activatedResBorrow => simp [Value.toBC] at h0
-      | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
+      | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
       | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
       | resBorrow | virtualMutLoan | cyclicResBorrow | resLoan | cyclicResLoan | box | adt | bot
       | fnPtr | ifThenElse => exact hM.elim
@@ -463,7 +475,7 @@ theorem Env.actNodeG_m382B (hD : D.WellFormed) {b : Bool} {G : Prop} {Δ : TyVar
           exact hO R R' _ Rrest π t Αn Γw ihR ihT hst (.inr ⟨α₀, τp₀, β₀, τf₀, w, rfl,
             .inl ⟨α', β', τ'_p, τ'_f, h1, hα, hβ, hp, hf, hwf⟩⟩)
       | activatedResLoan => simp [Value.toBC] at h0
-      | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
+      | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
       | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
       | resBorrow | virtualMutLoan | cyclicResBorrow | resLoan | cyclicResLoan | box | adt | bot
       | fnPtr | ifThenElse => exact hM.elim
@@ -483,7 +495,7 @@ theorem Env.actNodeG_m382B (hD : D.WellFormed) {b : Bool} {G : Prop} {Δ : TyVar
             fun hroot => hO R R' _ Rrest π t Αn Γw ihR ihT hst (.inl ⟨α₀, τp₀, τc₀, β₀, τf₀, w, rfl,
               .inr ⟨e, hpc, hcf, hce, hce', hF, hml', hwp, hroot⟩⟩)
       | activatedResBorrow => simp [Value.toBC] at h0
-      | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
+      | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
       | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
       | resBorrow | virtualMutLoan | cyclicResBorrow | resLoan | cyclicResLoan | box | adt | bot
       | fnPtr | ifThenElse => exact hM.elim
@@ -503,7 +515,7 @@ theorem Env.actNodeG_m382B (hD : D.WellFormed) {b : Bool} {G : Prop} {Δ : TyVar
             fun hroot => hO R R' _ Rrest π t Αn Γw ihR ihT hst (.inr ⟨α₀, τp₀, β₀, τf₀, w, rfl,
               .inr ⟨hd, hmb', hroot⟩⟩)
       | activatedResLoan => simp [Value.toBC] at h0
-      | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
+      | lit | var | tuple | variants | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
       | cyclicMutBorrow | pinnedMutBorrow | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
       | resBorrow | virtualMutLoan | cyclicResBorrow | resLoan | cyclicResLoan | box | adt | bot
       | fnPtr | ifThenElse => exact hM.elim
@@ -543,6 +555,18 @@ theorem Env.actNodeG_m382B (hD : D.WellFormed) {b : Bool} {G : Prop} {Δ : TyVar
   | adtStructAdt _ h0 =>
       exact hne1 h0 (fun _ _ _ _ _ h => by cases h) (fun _ _ _ _ h => by cases h)
   | fnPtr h0 => exact hne1 h0 (fun _ _ _ _ _ h => by cases h) (fun _ _ _ _ h => by cases h)
+  | variants h0 =>
+      exact hne1 h0 (fun _ _ _ _ _ h => by cases h) (fun _ _ _ _ h => by cases h)
+  | consVariants h0 =>
+      exact hne1 h0 (fun _ _ _ _ _ h => by cases h) (fun _ _ _ _ h => by cases h)
+  | variantsAdt h0 =>
+      exact hne1 h0 (fun _ _ _ _ _ h => by cases h) (fun _ _ _ _ h => by cases h)
+  | adtVariants h0 =>
+      exact hne1 h0 (fun _ _ _ _ _ h => by cases h) (fun _ _ _ _ h => by cases h)
+  | variantsStruct h0 =>
+      exact hne1 h0 (fun _ _ _ _ _ h => by cases h) (fun _ _ _ _ h => by cases h)
+  | variantsCons h0 =>
+      exact hne1 h0 (fun _ _ _ _ _ h => by cases h) (fun _ _ _ _ h => by cases h)
 
 /-! ## The cover of an activated drop, with the open shapes narrowed -/
 

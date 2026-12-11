@@ -128,6 +128,30 @@ theorem observe_value (δ σ ρ : BC.Subst) (τ : BC.Ty)
       · apply List.map_congr_left
         intro τ hτ
         exact observe_value δ σ ρ τ (support_of_mem (fun a ha => (ht a).2 ha) hτ)
+  | variants T ts V =>
+      simp only [BC.Ty.eraseLifetimes, BC.Ty.subst_variants, BC.Ty.mapOptLifetimes_variants,
+        List.map_map]
+      congr 1
+      · apply List.map_congr_left
+        intro τ hτ
+        exact observe_value δ σ ρ τ
+          (support_of_mem (fun a ha => ht a (BC.Ty.mem_allTypeVars_variants.mpr (.inl ha))) hτ)
+      · apply List.map_congr_left
+        intro υs? hυs?
+        cases υs? with
+        | none => rfl
+        | some υs =>
+            simp only [Function.comp_apply, Option.map_some, List.map_map, Option.some.injEq]
+            apply List.map_congr_left
+            intro τ hτ
+            have hlt : sizeOf τ < sizeOf (BC.Ty.variants T ts V) := by
+              have h₁ := List.sizeOf_lt_of_mem hτ
+              have h₂ := List.sizeOf_lt_of_mem hυs?
+              simp only [Option.some.sizeOf_spec] at h₂
+              simp only [BC.Ty.variants.sizeOf_spec]
+              omega
+            exact observe_value δ σ ρ τ (fun a ha =>
+              ht a (BC.Ty.mem_allTypeVars_variants.mpr (.inr ⟨υs, hυs?, τ, hτ, ha⟩)))
 termination_by sizeOf τ
 
 theorem observe_operand (δ σ ρ : BC.Subst) (op : BC.Operand)

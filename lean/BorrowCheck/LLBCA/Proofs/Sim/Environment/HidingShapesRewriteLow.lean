@@ -45,6 +45,7 @@ theorem Value.FoldedSpineAlong.pinBlocks_fold_m112D {H : Lifetime → Prop} {w :
   | mutBorrow => exact hb
   | tuple => exact hb
   | adt => exact hb
+  | variants => exact hb
   | fakeMutLoan => exact hb
   | shrLoan => exact hb
   | activatedResLoan => exact hb

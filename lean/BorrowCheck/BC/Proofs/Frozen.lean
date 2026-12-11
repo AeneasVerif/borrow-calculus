@@ -58,6 +58,7 @@ def Ty.AllFrozen (Γ : LftCtx) : Ty → Prop
         (∀ τ' ∈ τs, τ'.AllFrozen Γ) ∧ τ.AllFrozen Γ
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => τ₀.AllFrozen Γ ∧ τ₁.AllFrozen Γ
+  | .variants _ _ V => ∀ υs, some υs ∈ V → ∀ υ ∈ υs, υ.AllFrozen Γ
 
 end BorrowCheck.BC
 

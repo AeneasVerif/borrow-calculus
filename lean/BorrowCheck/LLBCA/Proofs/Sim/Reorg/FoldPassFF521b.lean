@@ -184,6 +184,27 @@ theorem Forgettable.replaceSeg_m521B (hD : D.WellFormed) {Γ : LftCtx} :
       exact .ifThenElse rfl hh.1
         (ih hfu hu (Ty.WellFormed.ifThenElse_iff.mp hw).2.2 hw₀' hh.2 hs₀ hf₀)
 
+  | @variants T τs V n υs k υ υ' u' w' P hl hget hr ih =>
+      intro hfu hu Α Β b x' hw hw' hF hs hfx
+      cases hs.eq_of_noLoan trivial
+      have hh := hF.forgetHead hD hw
+      have hh' := hfx.forgetHead hD hw'
+      simp only [ForgetHead] at hh hh'
+      have hnV : n < V.length := Variants.lt_length_of_lookup hl
+      obtain ⟨hkυ, hυeq⟩ := List.getElem?_eq_some_iff.mp hget
+      have hl' : Variants.lookup (V.set n (some (υs.set k υ'))) n = some (υs.set k υ') :=
+        Variants.lookup_set_self hnV
+      have hk' : k < (υs.set k υ').length := by simpa using hkυ
+      have hw₀' : υ'.WellFormed D Δ := by
+        have h₀ := (Ty.WellFormed.variants_inv hw').2 n _ hl' k hk'
+        simpa using h₀
+      obtain ⟨x₀, hs₀⟩ := Ty.SrcSeg_m521B.of_replace hr ⟨w', .base hu⟩
+      obtain ⟨Β₀, hf₀⟩ := hs₀.forg_down_any hD hw₀'
+        (hh' _ (Variants.lookup_mem hl') _ (List.mem_iff_getElem.mpr ⟨k, hk', by simp⟩))
+      have hrec := ih hfu hu (hυeq ▸ (Ty.WellFormed.variants_inv hw).2 n υs hl k hkυ) hw₀'
+        (hh υs (Variants.lookup_mem hl) υ (List.mem_of_getElem? hget)) hs₀ hf₀
+      exact Forgettable.variants_setField_m639 hD hw hl hF hrec
+
 /-- The replaced node of a replacement is read at the same path in the result. -/
 theorem Ty.LoanReplaceFP.loanAt_new_m521B {σ u w σ' : Ty} {P : PathElems}
     (h : Ty.LoanReplaceFP σ P u w σ') : Ty.LoanAtFP σ' P w := by
@@ -199,64 +220,79 @@ theorem Ty.LoanReplaceFP.loanAt_new_m521B {σ u w σ' : Ty} {P : PathElems}
   | shrLoan _ ih => exact .shrLoan ih
   | ite0 _ ih => exact .ite0 ih
   | ite1 _ ih => exact .ite1 ih
+  | variants hl hget _ ih =>
+      exact .variants (Variants.lookup_set_self (Variants.lt_length_of_lookup hl))
+        (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1) ih
 
 /-- A replacement splits at a prefix of its path. -/
 theorem Ty.LoanReplaceFP.split_m521B : ∀ {σ : Ty} {P₁ P₂ : PathElems} {N u σ' u₁ : Ty},
     Ty.LoanReplaceFP σ (P₁ ++ P₂) N u σ' → Ty.LoanAtFP σ P₁ u₁ →
     ∃ u₁', Ty.LoanReplaceFP σ P₁ u₁ u₁' σ' ∧ Ty.LoanReplaceFP u₁ P₂ N u u₁' := by
-  intro σ P₁
-  induction P₁ generalizing σ with
-  | nil =>
-      intro P₂ N u σ' u₁ h h₁
-      cases h₁.nil_inv
-      exact ⟨σ', .nil, h⟩
-  | cons e P₁ ih =>
-      intro P₂ N u σ' u₁ h h₁
-      cases h₁ with
-      | box h₁ =>
-          cases h with
-          | box h =>
-              obtain ⟨u₁', h₁', h₂'⟩ := ih h h₁
-              exact ⟨u₁', .box h₁', h₂'⟩
-      | tuple hg h₁ =>
-          cases h with
-          | tuple hg' h =>
-              rw [hg] at hg'
-              cases hg'
-              obtain ⟨u₁', h₁', h₂'⟩ := ih h h₁
-              exact ⟨u₁', .tuple hg h₁', h₂'⟩
-      | cons hg h₁ =>
-          cases h with
-          | cons hg' h =>
-              rw [hg] at hg'
-              cases hg'
-              obtain ⟨u₁', h₁', h₂'⟩ := ih h h₁
-              exact ⟨u₁', .cons hg h₁', h₂'⟩
-      | mutBorrow h₁ =>
-          cases h with
-          | mutBorrow h =>
-              obtain ⟨u₁', h₁', h₂'⟩ := ih h h₁
-              exact ⟨u₁', .mutBorrow h₁', h₂'⟩
-      | mutLoan h₁ =>
-          cases h with
-          | mutLoan h =>
-              obtain ⟨u₁', h₁', h₂'⟩ := ih h h₁
-              exact ⟨u₁', .mutLoan h₁', h₂'⟩
-      | shrLoan h₁ =>
-          cases h with
-          | shrLoan h =>
-              obtain ⟨u₁', h₁', h₂'⟩ := ih h h₁
-              exact ⟨u₁', .shrLoan h₁', h₂'⟩
-      | ite0 h₁ =>
-          cases h with
-          | ite0 h =>
-              obtain ⟨u₁', h₁', h₂'⟩ := ih h h₁
-              exact ⟨u₁', .ite0 h₁', h₂'⟩
-      | ite1 h₁ =>
-          cases h with
-          | ite1 h =>
-              obtain ⟨u₁', h₁', h₂'⟩ := ih h h₁
-              exact ⟨u₁', .ite1 h₁', h₂'⟩
+  intro σ P₁ P₂ N u σ' u₁ h h₁
+  induction h₁ generalizing σ' with
+  | nil => exact ⟨σ', .nil, h⟩
+  | box _ ih =>
+      simp only [List.cons_append] at h
+      cases h with
+      | box h =>
+          obtain ⟨u₁', h₁', h₂'⟩ := ih h
+          exact ⟨u₁', .box h₁', h₂'⟩
+  | tuple hg _ ih =>
+      simp only [List.cons_append] at h
+      cases h with
+      | tuple hg' h =>
+          rw [hg] at hg'
+          cases hg'
+          obtain ⟨u₁', h₁', h₂'⟩ := ih h
+          exact ⟨u₁', .tuple hg h₁', h₂'⟩
+  | cons hg _ ih =>
+      simp only [List.cons_append] at h
+      cases h with
+      | cons hg' h =>
+          rw [hg] at hg'
+          cases hg'
+          obtain ⟨u₁', h₁', h₂'⟩ := ih h
+          exact ⟨u₁', .cons hg h₁', h₂'⟩
+  | mutBorrow _ ih =>
+      simp only [List.cons_append] at h
+      cases h with
+      | mutBorrow h =>
+          obtain ⟨u₁', h₁', h₂'⟩ := ih h
+          exact ⟨u₁', .mutBorrow h₁', h₂'⟩
+  | mutLoan _ ih =>
+      simp only [List.cons_append] at h
+      cases h with
+      | mutLoan h =>
+          obtain ⟨u₁', h₁', h₂'⟩ := ih h
+          exact ⟨u₁', .mutLoan h₁', h₂'⟩
+  | shrLoan _ ih =>
+      simp only [List.cons_append] at h
+      cases h with
+      | shrLoan h =>
+          obtain ⟨u₁', h₁', h₂'⟩ := ih h
+          exact ⟨u₁', .shrLoan h₁', h₂'⟩
+  | ite0 _ ih =>
+      simp only [List.cons_append] at h
+      cases h with
+      | ite0 h =>
+          obtain ⟨u₁', h₁', h₂'⟩ := ih h
+          exact ⟨u₁', .ite0 h₁', h₂'⟩
+  | ite1 _ ih =>
+      simp only [List.cons_append] at h
+      cases h with
+      | ite1 h =>
+          obtain ⟨u₁', h₁', h₂'⟩ := ih h
+          exact ⟨u₁', .ite1 h₁', h₂'⟩
+  | variants hl hg _ ih =>
+      simp only [List.cons_append] at h
+      cases h with
+      | variants hl' hg' h =>
+          rw [hl] at hl'
+          cases hl'
+          rw [hg] at hg'
+          cases hg'
+          obtain ⟨u₁', h₁', h₂'⟩ := ih h
+          exact ⟨u₁', .variants hl hg h₁', h₂'⟩
 
 /-- An if-then-else source below a borrow type: only by a Dead-Right rule. -/
 theorem SubtypeTF.ite_borrow_inv_m521B {Γ : LftCtx} {Β : LftSet} {s : SymbolicId} {a b t : Ty}
@@ -367,8 +403,7 @@ theorem SubtypeTF.ffCarry_m521B (hD : D.WellFormed) {Γ : LftCtx} {Αv : LftSet}
         · trivial
       have hsh := hcp₁.toShape
       subst hPe
-      obtain ⟨u₂, hu₂, hu₂'⟩ := Ty.LoanAtFP.split_m509B hσP
-      cases Ty.LoanAtFP.det_fwv hu₂ hlt₁
+      have hu₂' := Ty.LoanAtFP.split_m509B hlt₁ hσP
       cases hu₂' with
       | nil => exact absurd rfl hP₂
       | mutBorrow =>
@@ -386,6 +421,10 @@ theorem SubtypeTF.ffCarry_m521B (hD : D.WellFormed) {Γ : LftCtx} {Αv : LftSet}
           · simp [Ty.shape] at hsh
           · simp [Ty.shape] at hsh
       | cons =>
+          rcases hdt with ⟨α, τ_p, τ_c, rfl, -⟩ | ⟨α, τ', rfl, -⟩
+          · simp [Ty.shape] at hsh
+          · simp [Ty.shape] at hsh
+      | variants =>
           rcases hdt with ⟨α, τ_p, τ_c, rfl, -⟩ | ⟨α, τ', rfl, -⟩
           · simp [Ty.shape] at hsh
           · simp [Ty.shape] at hsh

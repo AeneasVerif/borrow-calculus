@@ -166,6 +166,18 @@ theorem copy_symbolicIds_subset {Δ : BC.TyVarCtx} {v w : BC.Ty}
       have hiv : i < vs.length := by omega
       exact (ih i hiv).trans ((fold_symbolicIds_subset BC.Ty.symbolicIds vs _).mp
         Finset.Subset.rfl _ (List.getElem_mem hiv))
+  | variants hv hw hlen hnone hlens hs ih =>
+      subst hv; subst hw
+      intro s hs'
+      rw [BC.Ty.mem_symbolicIds_variants] at hs' ⊢
+      obtain ⟨υs', hυs', υ', hυ', hm⟩ := hs'
+      obtain ⟨n, hn'⟩ := BC.Variants.exists_lookup_of_mem hυs'
+      obtain ⟨υs, hn⟩ : ∃ υs, BC.Variants.lookup _ n = some υs :=
+        Option.ne_none_iff_exists'.mp (fun h => by simp [(hnone n).mp h] at hn')
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ'
+      have hl := hlens n υs υs' ⟨hn, hn'⟩
+      exact ⟨υs, BC.Variants.lookup_mem hn, υs[k], List.getElem_mem (by omega),
+        ih n υs υs' ⟨hn, hn'⟩ k (by omega) hk hm⟩
 
 private theorem env_chain_symbolicIds {n : Nat} {Ωs : List BC.Env} {S : Finset SymbolicId}
     (hlen : Ωs.length = n + 1) (hzero : Ωs[0].symbolicIds ⊆ S)

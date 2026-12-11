@@ -204,7 +204,8 @@ theorem EnvWrite.insertDW_back {E E' : Env} {π : Path} {n d : Value} (hdw : d.D
           | base hp _ => cases hp
           | var | derefBox | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan
           | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan
-          | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
+          | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants
+          | ifThenElse => simp_all
 
 
 namespace Call
@@ -398,7 +399,7 @@ theorem Env.KillStepsCarry.of_deadWrap_m51A {L Φ : Nat → Finset Lifetime} {Ξ
     (hcross : Value.DWCrossK_m133A D Δ (fun α₀ _ => Tr α₀) (Env.hctx Ξ.thaw Ω) root R d)
     (hL : ∀ k' a, a ∈ L k' → Env.outOffset (k' + 1) Ω ≤ p → Tr a) :
     Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ Ω' :=
-  Env.KillStepsCarry.one_write (π := ⟨p, []⟩) (.base hl (.base rfl rfl))
+  Env.KillStepsCarry.one_write (hvw := .inr hto) (π := ⟨p, []⟩) (.base hl (.base rfl rfl))
     (.base hl (.base rfl rfl) hE) (fun _ => by rw [hto]; exact BC.Subtype.refl' _) hK
     fun k' F hF hk' π' hp _ => by
       obtain ⟨hl', hw'⟩ := EnvWrite.deadWrap_iterate_m51A hl hrn hwr hE k' hp
@@ -430,7 +431,7 @@ theorem Env.KillStepsCarryV.of_deadWrap_m51A {L Φ : Nat → Finset Lifetime} {�
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write (π := ⟨p, []⟩) k' (.base hl (.base rfl rfl))
     (.base hl (.base rfl rfl) hE) (fun _ => by rw [hto]; exact BC.Subtype.refl' _)
-    (fun π' hp _ _ => ?_) hk'
+    (.inr hto) (fun π' hp _ _ => ?_) hk'
   obtain ⟨hl', hw'⟩ := EnvWrite.deadWrap_iterate_m51A hl hrn hwr hE k' hp
   by_cases hlt : π'.pos < (Env.outFrames^[k'] Ω).curFrame.bindings.length
   · exact Env.CallerKillStepsVBelow.of_lt_curFrame

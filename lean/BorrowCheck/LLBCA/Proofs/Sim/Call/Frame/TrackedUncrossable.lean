@@ -52,7 +52,7 @@ theorem Env.KillStepsCarry.outerWrapAt_unc {L Φ : Nat → Finset Lifetime} {Ξ 
       P = P₁ ++ .deref :: P₂ → Read vs[k] P₁ (.mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       α₀ ∈ L d → α₀ ∉ Φ d → False) :
     Env.KillStepsCarry D Δ L Φ Ξ Ω Ξ Ω' :=
-  Env.KillStepsCarry.one_write hr hw
+  Env.KillStepsCarry.one_write (hvw := .inr (by rw [Value.toBC_fold_content h vs])) hr hw
     (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _) hK
     fun k' F hF hk' π' hp hq => by
       obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k' hp hq
@@ -90,7 +90,7 @@ theorem Env.KillStepsCarryV.outerWrapAt_unc {L Φ : Nat → Finset Lifetime} {Ξ
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write k' hr hw
     (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _)
-    (fun π' hp hq _ => ?_) hk'
+    (.inr (by rw [Value.toBC_fold_content h vs])) (fun π' hp hq _ => ?_) hk'
   obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k' hp hq
   obtain ⟨p', Q'⟩ := π'
   change Q' = Q at hq

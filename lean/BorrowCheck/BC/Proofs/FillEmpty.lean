@@ -36,7 +36,7 @@ theorem Ty.noEmptyLifetime_fillEmpty (η : Lifetime) :
   have hne := LftVar.mapFree_fill_ne_none η
   unfold Ty.fillEmpty
   refine Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intro _; simp only [Ty.mapOptLifetimes, Ty.noEmptyLifetime]
   case var => intro _; simp only [Ty.mapOptLifetimes, Ty.noEmptyLifetime]
   case symbolic => intro _ _; simp only [Ty.mapOptLifetimes, Ty.noEmptyLifetime]
@@ -104,6 +104,18 @@ theorem Ty.noEmptyLifetime_fillEmpty (η : Lifetime) :
     intro _ _ _ ih₀ ih₁
     simp only [Ty.mapOptLifetimes, Ty.noEmptyLifetime]
     exact ⟨ih₀, ih₁⟩
+  case variants =>
+    intro _ τs V ihτ ihV
+    rw [Ty.mapOptLifetimes_variants]
+    simp only [Ty.noEmptyLifetime]
+    refine ⟨?_, ?_⟩
+    · intro w hw
+      obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hw
+      exact ihτ τ hτ
+    · intro υs' hυs' υ' hυ'
+      obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+      exact ihV υs h₀ υ hυ
 
 /-- A map fixing every lifetime fixes a nonempty optional lifetime of a type. -/
 theorem LftVar.mapFree_eq_self_of_ne_none {g : Option Lifetime → Option Lifetime}
@@ -123,7 +135,7 @@ theorem Ty.mapOptLifetimes_eq_self {g : Option Lifetime → Option Lifetime}
     conv_rhs => rw [← List.map_id τs]
     exact List.map_congr_left fun τ hτ => ih τ hτ (h τ hτ)
   refine Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intro _ _; simp only [Ty.mapOptLifetimes]
   case var => intro _ _; simp only [Ty.mapOptLifetimes]
   case symbolic => intro _ _ _; simp only [Ty.mapOptLifetimes]
@@ -189,6 +201,11 @@ theorem Ty.mapOptLifetimes_eq_self {g : Option Lifetime → Option Lifetime}
     intro _ _ _ ih₀ ih₁ h
     simp only [Ty.noEmptyLifetime] at h
     simp only [Ty.mapOptLifetimes, ih₀ h.1, ih₁ h.2]
+  case variants =>
+    intro _ τs V ihτ ihV h
+    simp only [Ty.noEmptyLifetime] at h
+    rw [Ty.mapOptLifetimes_variants, hlist τs ihτ h.1,
+      Variants.map_optMap_id fun υs hυs => hlist υs (ihV υs hυs) (h.2 υs hυs)]
 
 /-- Filling a type without empty lifetime outside its layout annotations only changes its
     layout annotations. -/
@@ -231,7 +248,7 @@ theorem Ty.substDecl_fillEmpty {T_d : TypeDecl} {η : Lifetime}
     simp only [List.map_map]
     exact List.map_congr_left fun v hv => ih v hv αs τs
   refine Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intro _ _ _; simp only [Ty.mapOptLifetimes]
   case var => intro _ _ _; simp only [Ty.mapOptLifetimes]
   case symbolic => intro _ _ _ _; simp only [Ty.mapOptLifetimes]
@@ -276,6 +293,14 @@ theorem Ty.substDecl_fillEmpty {T_d : TypeDecl} {η : Lifetime}
   case ifThenElse =>
     intro _ _ _ ih₀ ih₁ αs τs
     simp only [Ty.mapOptLifetimes, Ty.substDecl, ih₀, ih₁]
+  case variants =>
+    intro _ ws V ihw ihV αs τs
+    rw [Ty.mapOptLifetimes_variants, Ty.substDecl_variants, Ty.substDecl_variants, hlist ws ihw,
+      Variants.map_optMap_map]
+    congr 1
+    exact Variants.map_optMap_congr fun υs hυs => by
+      rw [← List.map_map]
+      exact hlist υs (ihV υs hυs) αs τs
 
 /-- Lifetime maps do not change the type variables. -/
 theorem Ty.typeVars_mapOptLifetimes (g : Option Lifetime → Option Lifetime) :
@@ -294,7 +319,7 @@ theorem Ty.typeVars_mapOptLifetimes (g : Option Lifetime → Option Lifetime) :
       · exact .inl hx
       · exact .inr ⟨_, ⟨v, hv, rfl⟩, by rwa [ih v hv]⟩
   refine Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intro _; simp only [Ty.mapOptLifetimes]
   case var => intro _; simp only [Ty.mapOptLifetimes]
   case symbolic => intro _ _; simp only [Ty.mapOptLifetimes]
@@ -318,6 +343,11 @@ theorem Ty.typeVars_mapOptLifetimes (g : Option Lifetime → Option Lifetime) :
     intro _ _ vs _ ihv ih; simp only [Ty.mapOptLifetimes, Ty.typeVars, hlist vs ihv, ih]
   case ifThenElse =>
     intro _ _ _ ih₀ ih₁; simp only [Ty.mapOptLifetimes, Ty.typeVars, ih₀, ih₁]
+  case variants =>
+    intro _ _ V _ ihV
+    rw [Ty.mapOptLifetimes_variants, Ty.typeVars_variants, Ty.typeVars_variants,
+      Variants.unionMap_map_optMap]
+    exact Variants.unionMap_congr fun υs hυs => hlist υs (ihV υs hυs)
 
 /-- Filling preserves well-formedness. -/
 theorem Ty.WellFormed.fillEmpty {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -352,7 +382,7 @@ theorem Ty.InFnVars.of_mapOptLifetimes {D : DeclCtx} {g : Option Lifetime → Op
   have hfree : ∀ {α : Option LftVar} {β : Option Lifetime}, LftVar.mapFree g α = LftVar.ofOpt β →
       α = LftVar.ofOpt (LftVar.toFree? α) := fun h => (LftVar.ofOpt_toFree?_of_mapFree h).symm
   refine Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit =>
     intro _ a h
     simp only [Ty.mapOptLifetimes] at h
@@ -546,6 +576,18 @@ theorem Ty.InFnVars.of_mapOptLifetimes {D : DeclCtx} {g : Option Lifetime → Op
         subst e₁ e₂ e₃ e₄
         rw [ht] at hmem
         exact .fnPtr rfl hmem
+    | _ => contradiction
+  case variants =>
+    intro _ τs V _ ihV a h
+    rw [Ty.mapOptLifetimes_variants] at h
+    cases h with
+    | variants heq hn hk h' =>
+        injection heq with e₁ e₂ e₃
+        subst e₁ e₂ e₃
+        obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn
+        rw [List.getElem_map] at h'
+        exact .variants rfl h₀ (by simpa using hk)
+          (ihV υs₀ (Variants.lookup_mem h₀) _ (List.getElem_mem _) h')
     | _ => contradiction
 
 end BorrowCheck.BC

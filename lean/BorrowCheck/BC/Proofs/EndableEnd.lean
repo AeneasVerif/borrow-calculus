@@ -200,6 +200,24 @@ theorem Ty.Endable.endLifetimes (hD : D.WellFormed) {Γ : LftCtx} {τ τ' : Ty}
           subst hv₀ hv₁
           exact .ifThenElse rfl (ih₀ he₀ hw₀) (ih₁ he₁ hw₁)
       | _ => simp_all
+  | @variants Γ τ τ' T τs τs' V V' hτ hτ' _ _ _ hnone hlenυ _ ih =>
+      intro he hw
+      subst hτ hτ'
+      obtain ⟨-, hwυ⟩ := Ty.WellFormed.variants_inv hw
+      have he' : ∀ n υs, Variants.lookup V n = some υs →
+          ∀ k (hk : k < υs.length), υs[k].Endable D Δ Γ := by
+        cases he with
+        | variants e h =>
+            injection e with _ _ hV
+            subst hV
+            exact h
+        | _ => cases ‹_ = _›
+      refine .variants rfl fun n υs' hn' k hk => ?_
+      obtain ⟨υs, hn⟩ := Option.ne_none_iff_exists'.mp fun e => by
+        rw [(hnone n).mp e] at hn'
+        cases hn'
+      have hk₀ : k < υs.length := (hlenυ n υs υs' ⟨hn, hn'⟩) ▸ hk
+      exact ih n υs υs' ⟨hn, hn'⟩ k hk₀ hk (he' n υs hn k hk₀) (hwυ n υs hn k hk₀)
 
 /-- **`endable` of an environment survives lifetime ending** (BC Reorg-EndLifetimes: its premise
     `endable(kill(Γ, Α), Ω)` holds of `End(kill(Γ, Α), Ω)`). -/

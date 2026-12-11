@@ -200,7 +200,8 @@ theorem ReorgEnd.rMoving_m302A {k : Nat} {S H : Finset Lifetime}
     obtain ⟨hpre, hst, hpost⟩ := hR
     obtain ⟨hs, ht, hch, hlen⟩ := hfacts hpre hst hpost
     obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hrb
-    refine hO.write2_giveBack hK hch hrb hw₁ (fun _ => ?_)
+    refine hO.write2_giveBack (hvw := hwf.variantsWf)
+      (hvn₁ := (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))) hK hch hrb hw₁ (fun _ => ?_)
       (fun e => by cases e with | _ => rfl) (fun _ _ _ _ _ _ h => by cases h)
       ((hw₁.read_disjoint hdisj).mpr hrl) hw₂
       (Value.giveBackLe_mutLoan_m226B hseq.toBC_latest (hα'.imp (·.2) (·.2))) ?_
@@ -214,7 +215,7 @@ theorem ReorgEnd.rMoving_m302A {k : Nat} {S H : Finset Lifetime}
     intro s t π_l α₀ α α' v v_f τ_f τs Α_l hwf hΞ hR hO hr hα₀ hα' hseq hw hhid
     obtain ⟨hpre, hst, hpost⟩ := hR
     obtain ⟨hs, ht, hch, hlen⟩ := hfacts hpre hst hpost
-    refine hO.write_giveBack hK hch hr hw
+    refine hO.write_giveBack (hvw := hwf.variantsWf) hK hch hr hw
       (Value.giveBackLe_virtualMutLoan_m44 hseq.toBC_latest (hα'.imp (·.2) (·.2))) ?_
     intro S ℓ' β₀ β σ_0 σ w hrS _ hc _
     exact hland ht hw.read_written hrS hc.2.2
@@ -229,8 +230,8 @@ theorem ReorgEnd.rMoving_m302A {k : Nat} {S H : Finset Lifetime}
     have hri : Read v_c π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs) := hrb.child_read rfl hrl
     have hsubl := hml (vis_l := vis_l) (ℓ := ℓ) (Α_c := Α_c) (α₀ := α₀) (τ_f := τ_f) (τs := τs)
       (hα'.imp (·.2) (·.2))
-    have hle := hwc.subtype_back_le hri hsubl
-    refine hO.write_move_m229B hK hch hrb (e_s := .deref) rfl (fun _ _ _ _ _ _ _ _ h => by cases h)
+    have hle := hwc.subtype_back_le hri hsubl ((hwf.variantsWf _ _ hrb).child (e := .deref) rfl)
+    refine hO.write_move_m229B (hvw := hwf.variantsWf) hK hch hrb (e_s := .deref) rfl (fun _ _ _ _ _ _ _ _ h => by cases h)
       hw (fun _ => ?_) (Q := [.cycle]) (Read.cons_iff.mpr ⟨v'_c, rfl, .base rfl rfl⟩) hcyc
       hri hwc hcml (fun e => by cases e with | _ => rfl) (fun _ _ _ _ _ _ _ _ h => by cases h)
       hsubl (fun S' _ _ _ _ _ _ _ hc => hvisD hpre hrb (by simp [Value.initLfts]) hα₀
@@ -243,7 +244,8 @@ theorem ReorgEnd.rMoving_m302A {k : Nat} {S H : Finset Lifetime}
     obtain ⟨hpre, hst, hpost⟩ := hR
     obtain ⟨hs, ht, hch, hlen⟩ := hfacts hpre hst hpost
     obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hrb
-    refine hO.write2_giveBack hK hch hrb hw₁ (fun _ => ?_)
+    refine hO.write2_giveBack (hvw := hwf.variantsWf)
+      (hvn₁ := (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))) hK hch hrb hw₁ (fun _ => ?_)
       (fun e => by cases e with | _ => rfl) (fun _ _ _ _ _ _ h => by cases h)
       ((hw₁.read_disjoint hdisj).mpr hrl) hw₂
       (Value.giveBackLe_mutLoan_m226B hseq.toBC_latest (hα'.imp (·.2) (·.2))) ?_
@@ -260,7 +262,7 @@ theorem ReorgEnd.rMoving_m302A {k : Nat} {S H : Finset Lifetime}
     obtain ⟨-, -, hch, -⟩ := hfacts hpre hst hpost
     obtain ⟨Α, hv⟩ := hwf.readValue_ext hΞ hrb
     have hri : Read v_c π_l (.mutLoan vis_l ℓ α₀ α_l τ_f τs) := hrb.child_read rfl hrl
-    refine hO.write_move_m229B hK hch hrb (e_s := .deref) rfl (fun _ _ _ _ _ _ _ _ h => by cases h)
+    refine hO.write_move_m229B (hvw := hwf.variantsWf) hK hch hrb (e_s := .deref) rfl (fun _ _ _ _ _ _ _ _ h => by cases h)
       hw (fun _ => ?_) (Q := [.cycle]) (Read.cons_iff.mpr ⟨v'_c, rfl, .base rfl rfl⟩) hcyc
       hri hwc hcml (fun e => by cases e with | _ => rfl) (fun _ _ _ _ _ _ _ _ h => by cases h)
       (hml (Α_c := Α_c) (hα'.imp (·.2) (·.2)))
@@ -278,7 +280,8 @@ theorem ReorgEnd.rMoving_m302A {k : Nat} {S H : Finset Lifetime}
     have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
       Call.Env.hidden_two_writes_m218I hrb hw₁ ((hw₁.read_disjoint hdisj).mpr hrl) hw₂ (by
         cases vis_l with | false | true => simp [Value.hidden, hseq.hidden_eq])
-    refine hO.write2_giveBack hK hch hrb hw₁ (fun _ => ?_)
+    refine hO.write2_giveBack (hvw := hwf.variantsWf)
+      (hvn₁ := (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))) hK hch hrb hw₁ (fun _ => ?_)
       (fun e => by cases e with | _ => rfl) (fun _ _ _ _ _ _ h => by cases h)
       ((hw₁.read_disjoint hdisj).mpr hrl) hw₂
       (Value.giveBack_cyclicMutLoan_le hseq.toBC_latest) ?_
@@ -290,27 +293,28 @@ theorem ReorgEnd.rMoving_m302A {k : Nat} {S H : Finset Lifetime}
           hw₁ hseq hw₂ hhid (hslice (hpre.trans hst) hs ht hlen hrS hc) hrS)
   · -- ReservedBorrow-Activate (m229B: the twin `Env.GBSliceM44.resBorrowActivate_m218I`)
     intro s Ω₁ t π_l π_b res_l res_b vis ℓ α₀ α_b β₀ α_l β_b β_l τ_p_l τ_f_l τ_p_b τ_f_b_0 τ_f_b
-      τ_s_l τ_s_b v_c v_p Α_b nl hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno heq hnlH hnlh hw₁ hw₂
+      τ_s_l τ_s_b v_c v_p Α_b nl hwf hΞ hR hO hrl hrb hα₀ hdisj hseq hno hnlw heq hnlH hnlh hw₁ hw₂
     obtain ⟨hpre, hst, hpost⟩ := hR
     obtain ⟨hs, ht, hch, hlen⟩ := hfacts hpre hst hpost
     have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
       Call.Env.hidden_two_writes_m218I hrl hw₁ ((hw₁.read_disjoint hdisj).mpr hrb) hw₂ (by
         cases res_b with
         | false | true => simp [Value.hidden, hseq.hidden_eq, hnlh])
-    refine hO.write2_giveBackNoMB_m229B hK hch hrl hw₁ (fun _ => .reflOld heq) hno
+    refine hO.write2_giveBackNoMB_m229B (hvw := hwf.variantsWf)
+      (hvn₁ := hnlw) hK hch hrl hw₁ (fun _ => .reflOld heq) hno
       ((hw₁.read_disjoint hdisj).mpr hrb) hw₂
       (fun _ => .reflOld (Value.resActivate_borrow hseq.toBC_latest)) ?_
     intro S ℓ' β₀' β' σ_0 σ w hrS _ hc _
     exact hland ht hw₂.read_written hrS hc.2.2
       (Call.Env.GBSliceH_m302A.resBorrowActivate_m218I Call.Env.giveBackFormsH_m302A hΞ hrl hrb hα₀ hdisj
-        hseq heq hnlH hw₁ hw₂ hhid (hslice (hpre.trans hst) hs ht hlen hrS hc) hrS)
+        hseq heq hnlw hnlH hw₁ hw₂ hhid (hslice (hpre.trans hst) hs ht hlen hrS hc) hrS)
   · -- ReservedBorrow-Cyclic (m229B: the members move from `loan` to below the new wrappers)
-    intro s t π_l nv _ _ hR hO hex hw
+    intro s t π_l nv hwf _ hR hO hex hw
     obtain ⟨res_l, vis, ℓ, α₀, β₀, α_l, β_l, τ_p_l, τ_f_l, τ_s_l, v_c, hrl, hd₀, hbc,
       Q, Pi_b, old, nb, v'_c, hro, hleaf, hnf, hwc, hno, hnbc, hQ, hm⟩ := hex
     obtain ⟨hpre, hst, hpost⟩ := hR
     obtain ⟨-, -, hch, -⟩ := hfacts hpre hst hpost
-    exact hO.write_move_m229B hK hch hrl (e_s := .loan) rfl (fun _ _ _ _ _ _ _ _ h => by cases h)
+    exact hO.write_move_m229B (hvw := hwf.variantsWf) hK hch hrl (e_s := .loan) rfl (fun _ _ _ _ _ _ _ _ h => by cases h)
       hw (fun _ => .reflOld hbc) hQ hm hro hwc hno hleaf hnf (fun _ => .reflOld hnbc)
       (fun S' _ _ _ _ _ _ _ hc => hvisD hpre hrl (by simp [Value.initLfts]) hd₀
         (le_trans (Env.curFrame_le_outOffset_m342 k Ω) hc.1) (.loan :: S'))
@@ -323,7 +327,8 @@ theorem ReorgEnd.rMoving_m302A {k : Nat} {S H : Finset Lifetime}
     have hhid : ∀ a, a ∈ s.hidden → a ∈ t.hidden :=
       Call.Env.hidden_two_writes_m218I hrl hw₁ ((hw₁.read_disjoint hdisj).mpr hrb) hw₂ (by
         simp [Value.hidden, hseq.hidden_eq])
-    refine hO.write2_giveBack hK hch hrl hw₁ (fun _ => ?_)
+    refine hO.write2_giveBack (hvw := hwf.variantsWf)
+      (hvn₁ := Value.VariantsWf.mutLoan) hK hch hrl hw₁ (fun _ => ?_)
       (fun e => by cases e with | _ => rfl) (fun _ _ _ _ _ _ h => by cases h)
       ((hw₁.read_disjoint hdisj).mpr hrb) hw₂
       (fun _ => .reflOld (Value.cyclicResBorrow_mutBorrow hseq.toBC_latest)) ?_
@@ -339,7 +344,7 @@ theorem ReorgEnd.rMoving_m302A {k : Nat} {S H : Finset Lifetime}
     intro s t π_l vis ℓ Α_c β₀ β_l τ_f τs v_c v_p v_f Α_l hwf hΞ hR hO hrl hβ₀ hseq hw hhid
     obtain ⟨hpre, hst, hpost⟩ := hR
     obtain ⟨hs, ht, hch, hlen⟩ := hfacts hpre hst hpost
-    refine hO.write_giveBack hK hch hrl hw
+    refine hO.write_giveBack (hvw := hwf.variantsWf) hK hch hrl hw
       (Value.giveBackLe_mutReturn_m44 hseq.toBC_latest (BC.LftLe.endLft_left _)) ?_
     intro S ℓ' β₀' β σ_0 σ w hrS _ hc _
     exact hland ht hw.read_written hrS hc.2.2
@@ -384,7 +389,7 @@ theorem ReorgEnd.rFormsG_runExit_m302A {k : Nat} {S H : Finset Lifetime} {Θ : B
     obtain ⟨hout, hS, hα⟩ := hc
     obtain ⟨a, rfl⟩ := Option.ne_none_iff_exists'.mp hα
     exact HasType.mono (hΘ.kill _) (h π ℓ α₀ a τ_p_0 τ_p w hr hnv hout hS hfc)
-  have hb := hentry.shrEnvEnd hbatch hK hsb
+  have hb := hentry.shrEnvEnd hbatch hwf.toWellFormed.variantsWf hK hsb
   have hrun := Env.KillFormsAtH_m226B.trace hK
     (fun _ _ _ _ _ _ _ _ _ hc => absurd rfl hc.2.2)
     (ReorgEnd.rMoving_m302A (H := H) hinv hbatch hinvf hSh) hsteps

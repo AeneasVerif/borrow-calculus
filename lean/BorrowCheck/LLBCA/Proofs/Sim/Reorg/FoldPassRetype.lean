@@ -52,6 +52,7 @@ theorem whole {Α Α' : LftSet} {σ τ u t : Ty} {P : PathElems}
   | nil h => exact h
   | box _ ih => exact .box rfl rfl ih
   | mutBorrow hge hp hwf _ ih => exact .mutBorrow rfl rfl hge hp ih hwf
+  | variants _ hfull _ _ _ _ _ _ _ => exact hfull
   | @tuple Α Α' τs τs' i σ₀ τ₀ u t P hget hget' hlen hall _ ih =>
       refine .tuple rfl rfl hlen fun j hj => ?_
       by_cases hji : j = i
@@ -90,33 +91,37 @@ theorem append {Α Α₁ Α' : LftSet} {σ τ σ₁ τ₁ u t : Ty} {P₁ P₂ :
   | shrLoan hle _ ih => exact .shrLoan hle (ih h₂)
   | ite0 h₁ _ ih => exact .ite0 h₁ (ih h₂)
   | ite1 h₀ _ ih => exact .ite1 h₀ (ih h₂)
+  | variants hwf hsub hl hl' hk hk' hreb _ ih => exact .variants hwf hsub hl hl' hk hk' hreb (ih h₂)
 
-/-- **Replacing the source's node at the end of a decomposition** by any subtype of the target's
-    node at the reached index keeps the decomposition. -/
+/-- **Replacing the source's node at the end of a decomposition** by any well-formed subtype of
+    the target's node at the reached index, compatible with the replaced node, keeps the
+    decomposition (merge m639: well-formedness and compatibility are needed to rebuild a set of
+    variants, `LoanCongrFP.variants`). -/
 theorem replacePrefix {Α Α₁ : LftSet} {σ τ σ₁ τ₁ : Ty} {P : PathElems}
     (h : LoanCongrFP D Δ Γ Α σ τ P σ₁ τ₁ Α₁) :
     ∀ {σ₁' σ' : Ty}, Ty.LoanReplaceFP σ P σ₁ σ₁' σ' → SubtypeTF D Δ Γ Α₁ σ₁' τ₁ →
+      σ₁'.WellFormed D Δ → Compat D σ₁ σ₁' →
       LoanCongrFP D Δ Γ Α σ' τ P σ₁' τ₁ Α₁ := by
   induction h with
   | nil _ =>
-      intro σ₁' σ' hr hw
+      intro σ₁' σ' hr hw _ _
       obtain ⟨-, rfl⟩ := hr.nil_inv
       exact .nil hw
   | box _ ih =>
-      intro σ₁' σ' hr hw
+      intro σ₁' σ' hr hw hwn hcn
       cases hr with
-      | box hr' => exact .box (ih hr' hw)
+      | box hr' => exact .box (ih hr' hw hwn hcn)
   | mutBorrow hge hp hwf _ ih =>
-      intro σ₁' σ' hr hw
+      intro σ₁' σ' hr hw hwn hcn
       cases hr with
-      | mutBorrow hr' => exact .mutBorrow hge hp hwf (ih hr' hw)
+      | mutBorrow hr' => exact .mutBorrow hge hp hwf (ih hr' hw hwn hcn)
   | @tuple Α Α₁ τs τs' i σ₀ τ₀ u t P hget hget' hlen hall _ ih =>
-      intro σ₁' σ' hr hw
+      intro σ₁' σ' hr hw hwn hcn
       cases hr with
       | @tuple _ _ σ₂ σ₂' _ _ _ hg hr' =>
           rw [hget] at hg
           cases hg
-          have hrec := ih hr' hw
+          have hrec := ih hr' hw hwn hcn
           refine .tuple (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)
             hget' (by simpa using hlen) (fun j hj => ?_) hrec
           have hj' : j < τs.length := by simpa using hj
@@ -128,12 +133,12 @@ theorem replacePrefix {Α Α₁ : LftSet} {σ τ σ₁ τ₁ : Ty} {P : PathElem
           · simp only [List.getElem_set_ne (Ne.symm hji)]
             exact hall j hj'
   | @cons Α Α₁ T n τs τs' υs υs' k σ₀ τ₀ u t P hget hget' hlenτ hcomp hlen hall hwf _ ih =>
-      intro σ₁' σ' hr hw
+      intro σ₁' σ' hr hw hwn hcn
       cases hr with
       | @cons _ _ _ _ _ σ₂ σ₂' _ _ _ hg hr' =>
           rw [hget] at hg
           cases hg
-          have hrec := ih hr' hw
+          have hrec := ih hr' hw hwn hcn
           refine .cons (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)
             hget' hlenτ hcomp (by simpa using hlen) (fun j hj => ?_) hwf hrec
           have hj' : j < υs.length := by simpa using hj
@@ -145,21 +150,36 @@ theorem replacePrefix {Α Α₁ : LftSet} {σ τ σ₁ τ₁ : Ty} {P : PathElem
           · simp only [List.getElem_set_ne (Ne.symm hjk)]
             exact hall j hj'
   | mutLoan hle _ ih =>
-      intro σ₁' σ' hr hw
+      intro σ₁' σ' hr hw hwn hcn
       cases hr with
-      | mutLoan hr' => exact .mutLoan hle (ih hr' hw)
+      | mutLoan hr' => exact .mutLoan hle (ih hr' hw hwn hcn)
   | shrLoan hle _ ih =>
-      intro σ₁' σ' hr hw
+      intro σ₁' σ' hr hw hwn hcn
       cases hr with
-      | shrLoan hr' => exact .shrLoan hle (ih hr' hw)
+      | shrLoan hr' => exact .shrLoan hle (ih hr' hw hwn hcn)
   | ite0 h₁ _ ih =>
-      intro σ₁' σ' hr hw
+      intro σ₁' σ' hr hw hwn hcn
       cases hr with
-      | ite0 hr' => exact .ite0 h₁ (ih hr' hw)
+      | ite0 hr' => exact .ite0 h₁ (ih hr' hw hwn hcn)
   | ite1 h₀ _ ih =>
-      intro σ₁' σ' hr hw
+      intro σ₁' σ' hr hw hwn hcn
       cases hr with
-      | ite1 hr' => exact .ite1 h₀ (ih hr' hw)
+      | ite1 hr' => exact .ite1 h₀ (ih hr' hw hwn hcn)
+  | variants hwf _ hl hl' hk hk' hreb _ ih =>
+      intro σ₁' σ' hr hw hwn hcn
+      have hwf' := (Ty.LoanReplaceFP.wf_m348A hr hwf hwn hcn).1
+      cases hr with
+      | variants hl₀ hk₀ hr' =>
+          rw [hl] at hl₀
+          cases hl₀
+          rw [hk] at hk₀
+          cases hk₀
+          have hkl := (List.getElem?_eq_some_iff.mp hk).1
+          have hrec := ih hr' hw hwn hcn
+          refine .variants hwf' (hreb _ hrec.whole)
+            (Variants.lookup_set_self (Variants.lt_length_of_lookup hl)) hl'
+            (List.getElem?_set_self hkl) hk' (fun σ'' hs => ?_) hrec
+          simpa only [List.set_set] using hreb σ'' hs
 
 end LoanCongrFP
 
@@ -201,6 +221,12 @@ theorem Value.SLPathFP.append {F : Value} {pre : PathElems} {pre' : BC.PathElems
       simp only [Value.childAt, hget, Option.some.injEq] at hc
       subst hc
       exact .adt hget (ih hcr hs)
+  | variants hn hget _ ih =>
+      intro g S S' hr hs
+      obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
+      simp only [Value.childAt, hget, Option.some.injEq] at hc
+      subst hc
+      exact .variants hn hget (ih hcr hs)
   | fakeMutLoan _ ih =>
       intro g S S' hr hs
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
@@ -276,6 +302,18 @@ theorem Value.SLPathFP.write_keep {F : Value} {pre : PathElems} {pre' : BC.PathE
           rw [hget] at hi
           cases hi
           exact .adt (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1) (ih hw')
+      | _ => simp_all
+  | variants hn hget _ ih =>
+      intro w F' hw
+      cases hw with
+      | fieldVariants hv hi hP hout hw' =>
+          cases hv
+          cases hP
+          subst hout
+          rw [hget] at hi
+          cases hi
+          exact .variants hn (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hget).1)
+            (ih hw')
       | _ => simp_all
   | fakeMutLoan _ ih =>
       intro w F' hw
@@ -624,6 +662,27 @@ theorem fold_pass_raise_along {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
             (BC.Ty.ValidLifetimes_cons.mp hτg _ (List.mem_of_getElem? hg'))
             (by rw [Value.alphaAt_append hrg]; simpa only [Value.alphaAt, hget] using hA)
           simpa using hR
+  | @variants T n τs vs V i v S₁ S₁' hn hget _ ih =>
+      intro Ω root F vs₀ pre rest pre' τg Αg hinv hdvp hcur hget' hrr hpa hpin hP hK₀ hF hpreP
+        hrg hpre hsuf hτg hA
+      simp only [Value.toBC] at hpre hsuf
+      cases hsuf with
+      | variants hwfv hsub hl hl' hk hk' hreb hc =>
+          have hl0 := hl
+          rw [BC.Variants.lookup_set_self hn] at hl
+          cases hl
+          have hk0 := hk
+          rw [List.getElem?_map, hget] at hk
+          cases hk
+          have hR := ih (pre := pre ++ [.field i]) (pre' := pre' ++ [.field n, .field i])
+            (rest := rest) hinv hdvp hcur hget' hrr hpa hpin (by simp [hP]) hK₀ hF
+            (hpreP.append hrg (.variants hn hget .nil))
+            (hrg.append (Read.cons_iff.mpr ⟨v, by simp [Value.childAt, hget], .base rfl rfl⟩))
+            (hpre.append (.variants hwfv hsub hl0 hl' hk0 hk' hreb (.nil hc.whole))) hc
+            (BC.Ty.ValidLifetimes_variants.mp hτg _ (BC.Variants.lookup_mem hl')
+              _ (List.mem_of_getElem? hk'))
+            (by rw [Value.alphaAt_append hrg]; simpa only [Value.alphaAt, hget] using hA)
+          simpa using hR
   | @fakeMutLoan α v S₁ S₁' _ ih =>
       intro Ω root F vs₀ pre rest pre' τg Αg hinv hdvp hcur hget hrr hpa hpin hP hK₀ hF hpreP hrg
         hpre hsuf hτg hA
@@ -701,7 +760,23 @@ theorem fold_pass_raise_along {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCt
           simp only [Value.toBC] at hrep
           have hsub : BC.SubtypeTF D Δ.toBC Γh Αg (.shrLoan β' v.toBC) (.shrLoan β' τ') :=
             .shrLoan rfl rfl (BC.LftLe.reflOld rfl) hc.whole
-          have hpre₁ := hpre.replacePrefix hrep hsub
+          have hwfΩ : Env.WellFormedAndLive D Δ Γ₀ Ω := by
+            have hcons : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
+            exact hcons ▸ hinv.core.wellFormedAndLive
+          have hrd : Read root (P ++ .field k₀ :: pre) (.shrLoan true ℓ α v) :=
+            hK₀.append (Read.cons_iff.mpr ⟨_, by simp [Value.childAt, hk₀], hrg⟩)
+          have hD : D.WellFormed := hwfΩ.declsWf
+          have hgw := (hwfΩ.bindingsWf _ (List.mem_of_getElem? hget)).read_at hrd
+          have hvw : v.toBC.WellFormed D Δ.toBC := by
+            have h1 := hgw.toBC.toWF hgw.toBC_closed
+            simp only [Value.toBC] at h1
+            exact (BC.Ty.WellFormed.shrLoan_iff.mp h1).1
+          have hβc : BC.LftVar.ClosedIn [] (do let a ← β'; pure (BC.LftVar.free a)) := by
+            cases β' with
+            | none => simp [BC.LftVar.ClosedIn]
+            | some b => simp [BC.LftVar.ClosedIn]
+          have hpre₁ := hpre.replacePrefix hrep hsub (BC.Ty.WellFormed.shrLoan_iff.mpr ⟨hvw, hβc⟩)
+            (.shrLoan rfl (BC.Compat.symm (.shrLoan rfl .refl)))
           have hβ : BC.LftValid Γh β' := by
             have h := (BC.Ty.ValidLifetimes_shrLoan.mp hτg).1
             rw [BC.LftVar.monadLift_eq_ofOpt] at h
@@ -813,7 +888,7 @@ theorem fold_pass_retype_level {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftC
       (T_d₀.fieldTypesExists n₀ αs₀ τs₀ (ηs₀.map some))[k₀] R'
       (Value.adt T n false (some (αs, θ)) τs vs ηs none φ).toBC
       (Value.adt T n false (some (αs', θ)) τs' vs ηs none φ).toBC Α' := by
-    rcases BC.SubtypeTF.loanPath_inv_FP (hR.read_toBC hK) hwfσ htf hst' with h | h
+    rcases BC.SubtypeTF.loanPath_inv_FP hD (hR.read_toBC hK) hwfσ htf hst' with h | h
     · exact h
     · exact absurd h hnos
   -- the field type is valid

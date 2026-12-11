@@ -529,6 +529,23 @@ theorem Value.endable_visibleChildAt {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : B
                   exact h1
               | _ => simp_all
       | _ => simp [Value.visibleChildAt] at h
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          simp only [Value.visibleChildAt] at h
+          split at h
+          · rename_i hn
+            simp only [Value.toBC] at he
+            cases he with
+            | variants hv hall =>
+                cases hv
+                obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp h
+                have := hall n (vs.map Value.toBC) (BC.Variants.lookup_set_self hn) i
+                  (by simpa using hi)
+                simpa using this
+            | _ => simp_all
+          · cases h
+      | _ => simp [Value.visibleChildAt] at h
   | _ =>
       cases e with
       | _ => simp [Value.visibleChildAt] at h
@@ -664,7 +681,7 @@ theorem Env.ActWrapStep.of_arlBot_outcome {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       HasType D Δ ((Env.hctx Γ Ω').killOpt (some α₀)) ∅ w τ_p := by
   obtain ⟨out, hwAll, hstep, hkill, hle⟩ :=
     Env.ActWrapStep.of_arlBot hwf hhw hget hQ hrK hR hrM hτR hβ hbp hnc
-  obtain ⟨hr, hwf', hacyc', hcc', hto, hb, hh, ha⟩ := hstep.reorg hwf hacyc hcc
+  obtain ⟨hr, hwf', hacyc', hcc', hto, hb, hh, ha⟩ := hstep.reorg hwf hhw hacyc hcc
   have hΓ := hb.hctx_eq
   have hget' : (Ω.update i out).bindings[i]? = some (.named x, out) := by
     rw [Env.bindings_update Ω i out hget]

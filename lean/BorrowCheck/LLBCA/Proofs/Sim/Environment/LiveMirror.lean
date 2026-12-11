@@ -89,10 +89,11 @@ theorem mirror_node_live {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : LftCtx} {Α :
       have := BC.Forgettable.structAt_kill hD .nil rfl hw hf
       rw [BC.LftVar.toFree?_ofOpt] at this
       exact .inl this
-  | adt | adtStruct | adtStructAdt | box | cons | consAdt | fnPtr | ifThenElse | literalValue
-    | mutLoan | mutLoanDeadLeft | resBorrow | resBorrowLeft | resLoan | resLoanLeft | shrBorrow
-    | shrLoan | shrLoanDeadLeft | shrLoanSubsumed | symbolicElim | symbolicLeft
-    | symbolicSubtype | tuple =>
+  | adt | adtStruct | adtStructAdt | adtVariants | box | cons | consAdt | consVariants | fnPtr
+    | ifThenElse | literalValue | mutLoan | mutLoanDeadLeft | resBorrow | resBorrowLeft | resLoan
+    | resLoanLeft | shrBorrow | shrLoan | shrLoanDeadLeft | shrLoanSubsumed | symbolicElim
+    | symbolicLeft | symbolicSubtype | tuple | variants | variantsAdt | variantsCons
+    | variantsStruct =>
       exfalso
       simp_all
   | mutLoanRight | mutLoanRightForget | resBorrowRight | resLoanRight | shrLoanRight =>

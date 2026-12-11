@@ -35,8 +35,8 @@ namespace BorrowCheck.BC
 /-! ### The walk skeleton of a type -/
 
 /-- Proof-only: **the walk skeleton of a type**: the ⊥-skeleton (`Ty.skelTuD`) with the type
-    arguments of a constructor application forgotten too (the landing walk reads only the field
-    types of a constructor application). -/
+    arguments of a constructor application and of a set of variants forgotten too (the landing walk
+    reads only the field types of a constructor application or of a variant). -/
 def Ty.walkSkel_m227A : Ty → Ty
   | .lit l => .lit l
   | .var a => .var a
@@ -55,6 +55,22 @@ def Ty.walkSkel_m227A : Ty → Ty
   | .fnPtr n _ _ _ => .fnPtr n [] [] (.tuple [])
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s τ₀.walkSkel_m227A τ₁.walkSkel_m227A
+  | .variants T _ V =>
+      .variants T [] (V.map fun υs? => match _ : υs? with
+        | none => none
+        | some υs => some (υs.map Ty.walkSkel_m227A))
+
+/-- The walk skeleton of a set of variants forgets its type arguments and keeps the walk skeletons
+    of its variants' field types. -/
+theorem Ty.walkSkel_variants_m637A (T : String) (τs : List Ty) (V : List (Option (List Ty))) :
+    Ty.walkSkel_m227A (.variants T τs V) =
+      .variants T [] (V.map (Option.map (List.map Ty.walkSkel_m227A))) := by
+  simp only [Ty.walkSkel_m227A, Ty.variants.injEq, true_and]
+  congr 1
+  funext υs?
+  cases υs? with
+  | none => rfl
+  | some υs => rfl
 
 /-- Two lists of the same length with pointwise equal images have equal maps. -/
 theorem List.map_eq_of_getElem_m227A {α β : Type} {f : α → β} {xs ys : List α}
@@ -124,6 +140,25 @@ theorem Ty.LayoutEquivalent.walkSkel_m227A {D : DeclCtx} {τ τ' : Ty}
       subst hv
       subst hw
       simp only [Ty.walkSkel_m227A, iha, ihb]
+  | @variants _ _ T τs τs' V V' hv hw _ _ hV hnone hlenυ _ ih =>
+      subst hv
+      subst hw
+      rw [Ty.walkSkel_variants_m637A, Ty.walkSkel_variants_m637A]
+      congr 1
+      refine Variants.ext_lookup (by simp only [List.length_map, hV]) fun n => ?_
+      rw [Variants.lookup_map_optMap, Variants.lookup_map_optMap]
+      cases h₀ : Variants.lookup V n with
+      | none => simp only [(hnone n).mp h₀, Option.map_none]
+      | some υs =>
+          cases h₁ : Variants.lookup V' n with
+          | none =>
+              rw [(hnone n).mpr h₁] at h₀
+              simp at h₀
+          | some υs' =>
+              simp only [Option.map_some, Option.some.injEq]
+              have hl := hlenυ n υs υs' h₀ h₁
+              exact List.map_eq_of_getElem_m227A hl fun k hk =>
+                ih n υs υs' h₀ h₁ k hk (by rw [← hl]; exact hk)
 
 /-- **Instantiations at arguments with erased lifetime arguments and type-argument walk skeletons
     equal have equal walk skeletons** (the twin of `Ty.skel_substDecl_tuD`). -/
@@ -181,6 +216,15 @@ theorem Ty.walkSkel_substDecl_m227A {T_d : TypeDecl} :
   | ifThenElse s a b iha ihb =>
       intro L L' τs τs' hL hτ
       simp only [Ty.substDecl, Ty.walkSkel_m227A, iha hL hτ, ihb hL hτ]
+  | variants U υs V _ ihV =>
+      intro L L' τs τs' hL hτ
+      rw [Ty.substDecl_variants, Ty.substDecl_variants, Ty.walkSkel_variants_m637A,
+        Ty.walkSkel_variants_m637A]
+      congr 1
+      refine Variants.map_optMap_comm fun ws hws => ?_
+      rw [List.map_map, List.map_map]
+      exact List.map_congr_left fun t ht => by
+        simpa only [Function.comp_apply] using ihV ws hws t ht hL hτ
 
 /-- **The field types of a declaration, at type arguments with equal walk skeletons, have equal
     walk skeletons**, whatever the lifetime arguments (the twin of `TypeDecl.fieldTypes_skel_tuD`). -/
@@ -368,6 +412,54 @@ theorem Value.StructAtD.walkSkel_m227A {lt : Bool} {v : Value} {τ u : BC.Ty} {P
           obtain ⟨A', h'⟩ := ih hu t hst
           exact ⟨A', .cons hw ht h'⟩
       | _ => simp [BC.Ty.walkSkel_m227A] at hs
+  | variants hltV hnV hw hυ _ ih =>
+      intro τ' hs
+      cases τ' with
+      | variants T' ts W' =>
+          rw [BC.Ty.walkSkel_variants_m637A, BC.Ty.walkSkel_variants_m637A,
+            BC.Ty.variants.injEq] at hs
+          obtain ⟨rfl, -, hV⟩ := hs
+          obtain ⟨us, hnV', hus⟩ := BC.Variants.lookup_of_map_optMap_eq hV hnV
+          obtain ⟨t, ht, hst⟩ := BC.List.getElem?_map_eq_m227A hus hυ
+          obtain ⟨A', h'⟩ := ih hu t hst
+          exact ⟨A', .variants hltV hnV' hw ht h'⟩
+      | _ => simp [BC.Ty.walkSkel_m227A] at hs
+  | vField hltV hw hυ _ ih =>
+      intro τ' hs
+      cases hυ with
+      | variants hnV hυk =>
+          cases τ' with
+          | variants T' ts W' =>
+              rw [BC.Ty.walkSkel_variants_m637A, BC.Ty.walkSkel_variants_m637A,
+                BC.Ty.variants.injEq] at hs
+              obtain ⟨rfl, -, hV⟩ := hs
+              obtain ⟨us, hnV', hus⟩ := BC.Variants.lookup_of_map_optMap_eq hV hnV
+              obtain ⟨t, ht, hst⟩ := BC.List.getElem?_map_eq_m227A hus hυk
+              obtain ⟨A', h'⟩ := ih hu t hst
+              exact ⟨A', .vField hltV hw (.variants hnV' ht) h'⟩
+          | _ => simp [BC.Ty.walkSkel_m227A] at hs
+      | cons hυk =>
+          cases τ' with
+          | cons T' n' ts us =>
+              simp only [BC.Ty.walkSkel_m227A, BC.Ty.cons.injEq] at hs
+              obtain ⟨rfl, rfl, -, hus⟩ := hs
+              obtain ⟨t, ht, hst⟩ := BC.List.getElem?_map_eq_m227A hus hυk
+              obtain ⟨A', h'⟩ := ih hu t hst
+              exact ⟨A', .vField hltV hw (.cons ht) h'⟩
+          | _ => simp [BC.Ty.walkSkel_m227A] at hs
+      | @adt T_d αsT τsT _ hT hτk =>
+          cases τ' with
+          | adt T' βs ts =>
+              simp only [BC.Ty.walkSkel_m227A, BC.Ty.adt.injEq] at hs
+              obtain ⟨rfl, hβ, hts⟩ := hs
+              obtain ⟨αs', rfl⟩ := BC.List.eq_map_ofOpt_of_erase_tuD hβ
+              rw [Value.fieldTypes_getElem?_nil_m637S] at hτk
+              obtain ⟨t, ht, hst⟩ := BC.List.getElem?_map_eq_m227A
+                (T_d.fieldTypes_walkSkel_m227A _ (αs := αsT) (αs' := αs') [] hts.symm).symm hτk
+              rw [← Value.fieldTypes_getElem?_nil_m637S] at ht
+              obtain ⟨A', h'⟩ := ih hu t hst
+              exact ⟨A', .vField hltV hw (.adt hT ht) h'⟩
+          | _ => simp [BC.Ty.walkSkel_m227A] at hs
   | @adt T n c h τs' vs ηs ζ φ T_d αsT τsT k w τ₀ u P hT hw hτ _ ih =>
       intro τ' hs
       cases τ' with
@@ -396,7 +488,7 @@ theorem Value.isLiveRes_eraseTypes_m227A (v : Value) : v.eraseTypes.IsLiveRes �
       cases o with | none | some => simp [Value.eraseTypes, Value.IsLiveRes]
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
-  | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse =>
+  | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse | variants =>
       simp [Value.eraseTypes, Value.IsLiveRes]
 
 /-- The erasure keeps the nodes holding a live reservation. -/
@@ -410,7 +502,8 @@ theorem Value.holdsLiveRes_eraseTypes_m227A :
   | .deadShrBorrow _ _ _ none | .deadShrBorrow _ _ _ (some _) | .lit .. | .var .. | .tuple ..
   | .mutLoan .. | .mutBorrow .. | .cyclicMutLoan .. | .cyclicMutBorrow .. | .pinnedMutBorrow ..
   | .virtualMutLoan .. | .shrBorrow .. | .resBorrow .. | .activatedResBorrow ..
-  | .cyclicResBorrow .. | .activatedResLoan .. | .cyclicResLoan .. | .box .. | .fnPtr .. => by
+  | .cyclicResBorrow .. | .activatedResLoan .. | .cyclicResLoan .. | .box .. | .fnPtr ..
+  | .variants .. => by
       simp [Value.eraseTypes, Value.HoldsLiveRes]
 
 /-- Values related by the erasure have the same erasure. -/
@@ -494,6 +587,25 @@ theorem Value.StructAtD.eraseTypes_m227A {v : Value} {τ u : BC.Ty} {P : PathEle
           obtain ⟨_, vs', rfl, -, hvs⟩ := Value.eraseTypes_eq_adt_m227A he
           obtain rfl := hvs rfl
           exact .cons hw hυ (ih rfl)
+  | @variants T n c hd τs' vs ηs ζ φ τs Vv υs k x υ u P hltV hnV hw hυ _ ih =>
+      intro w he
+      cases c with
+      | true =>
+          simp only [Value.eraseTypes] at he
+          obtain ⟨_, vs', rfl, hvs, -⟩ := Value.eraseTypes_eq_adt_m227A he
+          obtain ⟨c', hc', hcc⟩ := Values.getElem?_of_eraseTypes (hvs rfl) hw
+          exact .variants hltV hnV hc' hυ (ih hcc.eraseTypes_eq_m227A)
+      | false =>
+          simp only [Value.eraseTypes] at he
+          obtain ⟨_, vs', rfl, -, hvs⟩ := Value.eraseTypes_eq_adt_m227A he
+          obtain rfl := hvs rfl
+          exact .variants hltV hnV hw hυ (ih rfl)
+  | vField hltV hw hυ _ ih =>
+      intro w he
+      simp only [Value.eraseTypes] at he
+      obtain ⟨_, vs', _, rfl, hvs⟩ := Value.eraseTypes_eq_variants_m637A he
+      obtain ⟨c', hc', hcc⟩ := Values.getElem?_of_eraseTypes hvs hw
+      exact .vField hltV hc' hυ (ih hcc.eraseTypes_eq_m227A)
   | @adt T n c hd τs' vs ηs ζ φ T_d αsT τsT k x τ u P hT hw hτ _ ih =>
       intro w he
       cases c with
@@ -529,7 +641,8 @@ theorem Value.eraseTypes_eq_mutLoan_m227A {v : Value} {vis : Bool} {ℓ : LoanId
       exact ⟨τ_f', τs', rfl⟩
   | lit | var | tuple | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
-  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse =>
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse
+  | variants =>
       simp [Value.eraseTypes] at h
   | deadMutBorrow α p₀ p c₀ c o => cases o with | none | some => simp [Value.eraseTypes] at h
   | deadShrBorrow α τ₀ τ o => cases o with | none | some => simp [Value.eraseTypes] at h
@@ -547,7 +660,7 @@ theorem Value.eraseTypes_eq_cyclicResLoan_m227A {v c : Value} {vis : Bool} {ℓ 
       exact ⟨τ_f', τs', c', rfl⟩
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
   | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | resBorrow | activatedResBorrow
-  | cyclicResBorrow | resLoan | activatedResLoan | box | fnPtr | ifThenElse =>
+  | cyclicResBorrow | resLoan | activatedResLoan | box | fnPtr | ifThenElse | variants =>
       simp [Value.eraseTypes] at h
   | deadMutBorrow α p₀ p c₀ c o => cases o with | none | some => simp [Value.eraseTypes] at h
   | deadShrBorrow α τ₀ τ o => cases o with | none | some => simp [Value.eraseTypes] at h
@@ -600,6 +713,15 @@ theorem Value.FoldedSpineAlong.eraseRel_m227A :
                   obtain ⟨_, ws', rfl, -, hws⟩ := Value.eraseTypes_eq_adt_m227A he.symm
                   obtain rfl := hws rfl
                   exact ⟨c, hc, hcP⟩
+          | deref | loan | bot | var | cycle | ifThenElse => simp [Value.FoldedSpineAlong] at h
+      | variants T n τs ws V =>
+          cases e with
+          | field i =>
+              simp only [Value.eraseTypes] at he
+              obtain ⟨_, ws', _, rfl, hws⟩ := Value.eraseTypes_eq_variants_m637A he.symm
+              obtain ⟨c, hc, hcP⟩ := h
+              obtain ⟨c', hc', hcc⟩ := Values.getElem?_of_eraseTypes hws hc
+              exact ⟨c', hc', Value.FoldedSpineAlong.eraseRel_m227A P hcc.symm hcP⟩
           | deref | loan | bot | var | cycle | ifThenElse => simp [Value.FoldedSpineAlong] at h
       | fakeMutLoan α c =>
           cases e with
@@ -883,7 +1005,8 @@ theorem Value.SubjA_m402A.eraseRel_m402A {x y : Value} (hxy : x.EraseRel y) {P :
         exact .inr ⟨res', ℓ', α', τ_p', τs', β₀', β', τ_f_0', τ_f', hu, hne⟩
     | lit | var | tuple | mutLoan | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
     | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | mutBorrow | activatedResBorrow
-    | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse =>
+    | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box | fnPtr | ifThenElse
+    | variants =>
         simp [Value.eraseTypes] at he
     | adt T n c αs τs₀ vs ηs ζ φ => cases c with | true | false => simp [Value.eraseTypes] at he
     | deadMutBorrow α p₀ p c₀ c o => cases o with | none | some => simp [Value.eraseTypes] at he

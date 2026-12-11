@@ -154,6 +154,7 @@ theorem BC.Ty.Endable.of_ctxLe {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Γ' : BC.
   | cons hv _ ih => exact .cons hv ih
   | symbolic hv => exact .symbolic hv
   | ifThenElse hv _ _ ih₀ ih₁ => exact .ifThenElse hv ih₀ ih₁
+  | variants hv _ ih => exact .variants hv ih
 
 /-- `Γ₀ = kill(Γ, γ⃗) ∪ {γ⃗, ∅}`: `Γ` without the reflexive constraints on `γ⃗`. -/
 noncomputable def hideBase (Γ : BC.LftCtx) (γs : List Lifetime) : BC.LftCtx :=

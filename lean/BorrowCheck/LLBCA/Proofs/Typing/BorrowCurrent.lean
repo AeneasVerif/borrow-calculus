@@ -42,7 +42,7 @@ theorem Ty.borrowCurrent_allValid {Γ : LftCtx} {source current : Ty}
       rw [Ty.ValidLifetimes_resLoan] at h
       exact Ty.borrowCurrent_allValid h.2.2.2.2 he
   | .lit .. | .var .. | .tuple .. | .box .. | .shrBorrow .. | .adt .. | .cons .. | .bot ..
-  | .fnPtr .. => cases he
+  | .fnPtr .. | .variants .. => cases he
 termination_by sizeOf source
 
 /-- The current annotation of a well-formed borrow head is well formed. -/
@@ -64,7 +64,7 @@ theorem Ty.borrowCurrent_wellFormed {D : DeclCtx} {Δ : TyVarCtx} {source curren
   | .resLoan α p c β f =>
       exact Ty.borrowCurrent_wellFormed (Ty.WellFormed.resLoan_iff.mp h).2.2.2.2.1 he
   | .lit .. | .var .. | .tuple .. | .box .. | .shrBorrow .. | .adt .. | .cons .. | .bot ..
-  | .fnPtr .. => cases he
+  | .fnPtr .. | .variants .. => cases he
 termination_by sizeOf source
 
 theorem Ty.borrowCurrent_frozen {Γ : LftCtx} {source current : Ty}
@@ -86,7 +86,7 @@ theorem Ty.borrowCurrent_frozen {Γ : LftCtx} {source current : Ty}
   | resLoan α p c β f =>
       simp only [LLBCA.BCValueAllFrozenDeep] at h
       exact Ty.borrowCurrent_frozen h.2.2.2.2 he
-  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr => cases he
+  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr | variants => cases he
 termination_by sizeOf source
 
 /-- Invert a live borrow subtype when the source's loan-spine projection exists. -/
@@ -146,7 +146,8 @@ theorem SubtypeTF.borrowCurrent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | resLoanRight ho | resBorrowRight ho | box hs ho | tuple hs ho | bot hs ho
   | mutLoanRightForget hs ho | mutLoanRight hs ho | shrLoanRight hs ho
   | adt hs ho | cons hs ho | consAdt _ hs ho | adtStruct _ hs ho | adtStructAdt _ hs ho
-  | fnPtr hs ho =>
+  | fnPtr hs ho | variants hs ho | consVariants hs ho | variantsAdt hs ho | adtVariants hs ho
+  | variantsStruct hs ho | variantsCons hs ho =>
       cases ht.trans ho
   | mutBorrowDeadRight ho hd =>
       have hx := ht.trans ho
@@ -241,7 +242,8 @@ theorem SubtypeTF.borrowCurrent_idx {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | resLoanRight ho | resBorrowRight ho | box hs ho | tuple hs ho | bot hs ho
   | mutLoanRightForget hs ho | mutLoanRight hs ho | shrLoanRight hs ho
   | adt hs ho | cons hs ho | consAdt _ hs ho | adtStruct _ hs ho | adtStructAdt _ hs ho
-  | fnPtr hs ho =>
+  | fnPtr hs ho | variants hs ho | consVariants hs ho | variantsAdt hs ho | adtVariants hs ho
+  | variantsStruct hs ho | variantsCons hs ho =>
       cases ht.trans ho
   | mutBorrowDeadRight ho hd =>
       have hx := ht.trans ho
@@ -356,7 +358,8 @@ private theorem CurrentObservation.backward
       subst hs; subst ht
       exact ih
   | shrBorrow hs ht hl hi ih | box hs ht hi ih | tuple hs ht hn hi ih
-  | adt hs ht | cons hs ht | consAdt hs ht | adtStruct hs ht =>
+  | adt hs ht | cons hs ht | consAdt hs ht | adtStruct hs ht
+  | variants hs ht | consVariants hs ht | variantsCons hs ht | variantsAdt hs ht =>
       subst ht
       intro ho
       exact ho.elim
@@ -428,7 +431,7 @@ private theorem CurrentObservation.project
   | mutLoan α c => exact CurrentObservation.project (source := c) h.2
   | shrLoan α c => exact CurrentObservation.project (source := c) h
   | resLoan α p c β f => exact CurrentObservation.project (source := f) h.2
-  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr => exact h.elim
+  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr | variants => exact h.elim
 termination_by sizeOf source
 
 theorem SharedSubtype.borrowCurrent
@@ -508,7 +511,7 @@ private theorem CurrentObservation.ready
   | mutLoan α c => exact ⟨h.1, CurrentObservation.ready h.2⟩
   | shrLoan α c => exact CurrentObservation.ready (source := c) h
   | resLoan α p c β f => exact ⟨h.1, CurrentObservation.ready h.2⟩
-  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr => exact h.elim
+  | lit | var | tuple | box | shrBorrow | adt | cons | bot | fnPtr | variants => exact h.elim
 termination_by sizeOf source
 
 theorem SharedSubtype.borrowReady

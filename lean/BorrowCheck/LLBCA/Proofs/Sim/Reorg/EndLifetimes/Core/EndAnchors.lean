@@ -59,6 +59,11 @@ theorem Value.EndLifetimes.folds_eq {D : BC.DeclCtx} {Ξ : BC.LftCtx} {v v' : Va
       simp only [Value.folds, List.map_cons]
       rw [Values.folds_map_of_get hlenυ fun k hk _ => ih k hk]
       simp only [BC.LftCtx.endLft, ite_self]
+  | variants hv hv' hlenυ _ _ ih =>
+      subst hv hv'
+      simp only [Value.folds, List.map_cons]
+      rw [Values.folds_map_of_get hlenυ fun k hk _ => ih k hk]
+      simp only [BC.LftCtx.endLft, ite_self]
 
 /-- The lift of the lifetime-ending judgement ends the fold anchors of the environment in
     `Γ^Ω`. -/

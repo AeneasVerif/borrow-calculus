@@ -162,6 +162,22 @@ theorem Ty.substDecl_openLft_prepend {T_d : TypeDecl} {βs γs : List Lifetime}
           (ρs.map (Ty.shiftLft k)))).map (Ty.open (γs.map some) k) =
         (τs.map (Ty.open (βs.map some) k)).map (Ty.substDecl (T_d.prependLfts βs)
           (γs.map (fun γ => some (LftVar.free γ)) ++ αs.map (·.map (LftVar.shift k))) (ρs.map (Ty.shiftLft k))))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ (k : Nat) (αs : List (Option LftVar))
+                            (ρs : List Ty),
+      (∀ β ∈ βs, ∀ τ ∈ υs, β ∉ τ.fullLifetimes) →
+      (υs.map (Ty.substDecl T_d (αs.map (·.map (LftVar.shift k)))
+          (ρs.map (Ty.shiftLft k)))).map (Ty.open (γs.map some) k) =
+        (υs.map (Ty.open (βs.map some) k)).map (Ty.substDecl (T_d.prependLfts βs)
+          (γs.map (fun γ => some (LftVar.free γ)) ++ αs.map (·.map (LftVar.shift k))) (ρs.map
+              (Ty.shiftLft k))))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ (k : Nat) (αs : List (Option LftVar))
+                              (ρs : List Ty),
+      (∀ β ∈ βs, ∀ τ ∈ υs, β ∉ τ.fullLifetimes) →
+      (υs.map (Ty.substDecl T_d (αs.map (·.map (LftVar.shift k)))
+          (ρs.map (Ty.shiftLft k)))).map (Ty.open (γs.map some) k) =
+        (υs.map (Ty.open (βs.map some) k)).map (Ty.substDecl (T_d.prependLfts βs)
+          (γs.map (fun γ => some (LftVar.free γ)) ++ αs.map (·.map (LftVar.shift k))) (ρs.map
+              (Ty.shiftLft k))))
     (t := τ)
   case lit | symbolic => intros; simp only [Ty.substDecl, Ty.open]
   case var =>
@@ -256,12 +272,27 @@ theorem Ty.substDecl_openLft_prepend {T_d : TypeDecl} {βs γs : List Lifetime}
     simp only [Ty.substDecl, Ty.open]
     rw [ih₀ k αs ρs (fresh_of h (by intro x hx; simp [hx])),
       ih₁ k αs ρs (fresh_of h (by intro x hx; simp [hx]))]
+  case variants =>
+    intro T τs V ih ihV k αs ρs h
+    rw [Ty.substDecl_variants, Ty.open_variants, Ty.open_variants, Ty.substDecl_variants,
+      ih k αs ρs (fun β hβ τ hτ hm => h β hβ
+        (Ty.mem_fullLifetimes_variants.mpr (Or.inl (Tys.mem_foldl_fullLifetimes hτ hm)))),
+      Variants.map_optMap_comm fun υs hυs => ihV υs hυs k αs ρs (fun β hβ υ hυ hm => h β hβ
+        (Ty.mem_fullLifetimes_variants.mpr (Or.inr ⟨υs, hυs, υ, hυ, hm⟩)))]
   case nil => intros; rfl
   case cons =>
     intro τ τs ih ihs k αs ρs h
     simp only [List.map_cons]
     rw [ih k αs ρs (fun β hβ => h β hβ τ List.mem_cons_self),
       ihs k αs ρs (fun β hβ υ hυ => h β hβ υ (List.mem_cons_of_mem _ hυ))]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 
 /-- The image of a constraint under a map of lifetimes. -/

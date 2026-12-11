@@ -876,7 +876,7 @@ theorem Value.foldedSpine1_dropDeadHidden_m374A {x : Value}
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse =>
               simp [Value.dropDeadHidden, Value.FoldedSpineAlong] at h ⊢
-  | tuple vs | adt _ _ _ _ _ vs =>
+  | tuple vs | adt _ _ _ _ _ vs | variants _ _ _ vs =>
       cases e with
       | field i =>
           simp only [Value.dropDeadHidden, Value.FoldedSpineAlong, Values.dropDeadHidden_eq_map,

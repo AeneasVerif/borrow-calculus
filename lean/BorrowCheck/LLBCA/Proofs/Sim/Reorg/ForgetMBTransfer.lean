@@ -44,7 +44,7 @@ theorem Value.ReservedImage.not_mutBorrow_live {D : BC.DeclCtx} {Δ : TyVarCtx} 
       simp [Value.ReservedImage, Value.toBC] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
-  | deadShrBorrow | box | adt | bot | ifThenElse | fnPtr =>
+  | deadShrBorrow | box | adt | variants | bot | ifThenElse | fnPtr =>
       simp [Value.ReservedImage] at h
 
 /-- The value at a mutable place whose BC image is a mutable borrow at a live view is an LLBCα

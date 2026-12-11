@@ -61,6 +61,17 @@ private theorem Values.endHardShrBorrows_eq_map
       | field i =>
           simp [Value.endHardShrBorrows, Value.childAt,
             Values.endHardShrBorrows_eq_map, List.getElem?_map]
+  | variants T n? τs vs V =>
+      cases e with
+      | var => rfl
+      | deref => rfl
+      | loan => rfl
+      | bot => rfl
+      | cycle => rfl
+      | ifThenElse => rfl
+      | field i =>
+          simp [Value.endHardShrBorrows, Value.childAt,
+            Values.endHardShrBorrows_eq_map, List.getElem?_map]
   | mutLoan => rfl
   | mutBorrow =>
       cases e with
@@ -227,6 +238,14 @@ private theorem Read.endHardShrBorrows
   | fieldAdt hsource hlookup hQ hinner ih =>
       subst hsource
       apply Read.fieldAdt rfl
+      · rw [Values.endHardShrBorrows_eq_map,
+          List.getElem?_map, hlookup]
+        rfl
+      · exact hQ
+      · exact ih
+  | fieldVariants hsource hlookup hQ hinner ih =>
+      subst hsource
+      apply Read.fieldVariants rfl
       · rw [Values.endHardShrBorrows_eq_map,
           List.getElem?_map, hlookup]
         rfl

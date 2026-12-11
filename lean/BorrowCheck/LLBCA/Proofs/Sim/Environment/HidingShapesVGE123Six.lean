@@ -123,6 +123,11 @@ theorem sixLe {A : BC.LftSet} {v v' : Value} (h : Value.VGE_m123D D Δ Γ A v v'
       exact ⟨by simp [Value.openMbCount, e1], by simp [Value.rlTrueCount, e2],
         by simp [Value.openNodesP_m79C, e3], by simp [Value.openNodes_m72D, e4],
         by simp [Value.foldedCnt_m81D]; omega, by simp [Value.visShr_m81D]; omega⟩
+  | variants hlen _ _ _ _ ih =>
+      obtain ⟨e1, e2, e3, e4, e5, e6⟩ := Values.sixLe_m123D hlen fun i hi _ => ih i hi
+      exact ⟨by simp [Value.openMbCount, e1], by simp [Value.rlTrueCount, e2],
+        by simp [Value.openNodesP_m79C, e3], by simp [Value.openNodes_m72D, e4],
+        by simp [Value.foldedCnt_m81D]; omega, by simp [Value.visShr_m81D]; omega⟩
   | cons hlen _ ih =>
       obtain ⟨e1, e2, e3, e4, e5, e6⟩ := Values.sixLe_m123D hlen fun i hi _ => ih i hi
       exact ⟨by simp [Value.openMbCount, e1], by simp [Value.rlTrueCount, e2],

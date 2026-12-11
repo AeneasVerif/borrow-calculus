@@ -110,7 +110,7 @@ theorem Value.SpineFixed.step_m21 {v v' : Value} {e : PathElem} (h : Value.Spine
           · exact List.spineFixed_back_m21 hlen hrel hc'
           · exact List.spineFixed_fwd_m21 hlen hrel hc
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.FoldedSpineAlong] at hs
-  | adt hlen hrel =>
+  | adt hlen hrel | variants hlen hrel =>
       cases e with
       | field i =>
           refine ⟨?_, fun c' hc' => ?_, fun c hc => ?_⟩
@@ -210,7 +210,8 @@ theorem Value.SpineFixed.holdsLiveRes_m21 {n n' : Value} (h : Value.SpineFixed n
       cases res with
       | true => exact Iff.rfl
       | false => exact Iff.rfl
-  | box | mutBorrow | tuple | adt | activatedResLoan | activatedResBorrow => exact Iff.rfl
+  | box | mutBorrow | tuple | adt | variants | activatedResLoan | activatedResBorrow =>
+      exact Iff.rfl
 
 /-- Being a live reservation is kept (round m21). -/
 theorem Value.SpineFixed.isLiveRes_m21 {n n' : Value} (h : Value.SpineFixed n n') :
@@ -222,7 +223,7 @@ theorem Value.SpineFixed.isLiveRes_m21 {n n' : Value} (h : Value.SpineFixed n n'
       cases res with
       | true => exact Iff.rfl
       | false => exact Iff.rfl
-  | box | mutBorrow | tuple | adt | fakeMutLoan | shrLoan | activatedResLoan
+  | box | mutBorrow | tuple | adt | variants | fakeMutLoan | shrLoan | activatedResLoan
   | activatedResBorrow | ifThenElse => exact Iff.rfl
 
 /-- No conditional child is kept (round m21). -/
@@ -231,7 +232,7 @@ theorem Value.SpineFixed.childAt_ite_m21 {n n' : Value} (h : Value.SpineFixed n 
   cases h with
   | inert _ hx _ _ => exact hx.childAt_ite_m21
   | ifThenElse => simp [Value.childAt] at hn
-  | box | mutBorrow | tuple | adt | fakeMutLoan | shrLoan | resLoan | activatedResLoan
+  | box | mutBorrow | tuple | adt | variants | fakeMutLoan | shrLoan | resLoan | activatedResLoan
   | activatedResBorrow => rfl
 
 /-- A landing subject node of the new value is one of the old value (round m21). -/
@@ -273,7 +274,7 @@ theorem Value.SpineFixed.subject_back_m21 {n n' : Value} {a : Lifetime}
       · cases Read.det hr (.base rfl rfl)
         exact .inr (.inl ⟨_, _, _, _, _, _, _, _, _, .base rfl rfl⟩)
       · cases Read.det hr (.base rfl rfl)
-  | box | mutBorrow | tuple | adt | fakeMutLoan | shrLoan | activatedResLoan
+  | box | mutBorrow | tuple | adt | variants | fakeMutLoan | shrLoan | activatedResLoan
   | activatedResBorrow | ifThenElse =>
       rcases hmn with ((⟨_, _, _, _, _, hr⟩ | ⟨_, _, _, _, hr⟩) |
           ⟨_, _, _, _, _, _, _, _, _, _, hr, -⟩) |
@@ -382,6 +383,28 @@ theorem Value.StructAtD.spineFixed_m21 {lt : Bool} {x : Value} {τ u : BC.Ty} {S
           rw [hd] at hd'
           cases hd'
           exact .cons hd hυ (ih hdd hsd)
+  | variants hltV hnV hwk hυ _ ih =>
+      intro x' hsf hs
+      cases hsf with
+      | inert _ hx _ _ => exact absurd (Value.foldedSpineAlong_cons_iff.mp hs).1 (hx _)
+      | adt hlen hrel =>
+          obtain ⟨d, hd, hdd⟩ := List.spineFixed_fwd_m21 hlen hrel hwk
+          obtain ⟨-, d', hd', hsd⟩ := Value.foldedSpineAlong_cons_iff.mp hs
+          simp only [Value.childAt] at hd'
+          rw [hd] at hd'
+          cases hd'
+          exact .variants hltV hnV hd hυ (ih hdd hsd)
+  | vField hltV hwk hυ _ ih =>
+      intro x' hsf hs
+      cases hsf with
+      | inert _ hx _ _ => exact absurd (Value.foldedSpineAlong_cons_iff.mp hs).1 (hx _)
+      | variants hlen hrel =>
+          obtain ⟨d, hd, hdd⟩ := List.spineFixed_fwd_m21 hlen hrel hwk
+          obtain ⟨-, d', hd', hsd⟩ := Value.foldedSpineAlong_cons_iff.mp hs
+          simp only [Value.childAt] at hd'
+          rw [hd] at hd'
+          cases hd'
+          exact .vField hltV hd hυ (ih hdd hsd)
   | adt hT hwk hτk _ ih =>
       intro x' hsf hs
       cases hsf with

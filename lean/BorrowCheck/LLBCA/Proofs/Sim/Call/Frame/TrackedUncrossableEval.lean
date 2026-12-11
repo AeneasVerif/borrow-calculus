@@ -62,7 +62,7 @@ theorem Value.boxBorrowAlong_eraseCyclicSets :
     | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
     | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
     | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | adt
-    | fnPtr | ifThenElse =>
+    | variants | fnPtr | ifThenElse =>
         simp [Value.eraseCyclicSets, Value.BoxBorrowAlong]
 
 /-- Box/borrow/conditional paths (F2) are those of the erased value. -/
@@ -127,7 +127,7 @@ theorem Value.boxBorrowIteAlong_eraseCyclicSets :
         | false => simp [Value.eraseCyclicSets, Value.BoxBorrowIteAlong]
     | lit | var | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow | pinnedMutBorrow
     | virtualMutLoan | shrBorrow | deadShrBorrow | resBorrow | cyclicResBorrow | cyclicResLoan
-    | adt | fnPtr =>
+    | adt | variants | fnPtr =>
         simp [Value.eraseCyclicSets, Value.BoxBorrowIteAlong]
 
 /-- Folded spines are those of the erased value. -/
@@ -168,7 +168,7 @@ theorem Value.foldedSpineAlong_eraseCyclicSets :
               Value.foldedSpineAlong_eraseCyclicSets P w
         | deref | loan | bot | var | cycle | field _ =>
             simp [Value.eraseCyclicSets, Value.FoldedSpineAlong]
-    | tuple vs | adt _ _ _ _ _ vs =>
+    | tuple vs | adt _ _ _ _ _ vs | variants _ _ _ vs =>
         cases e with
         | field i =>
             simp only [Value.eraseCyclicSets, Value.FoldedSpineAlong,
@@ -282,7 +282,7 @@ theorem Write.foldedSpineAlong_insert_back {n k : Value} {e₀ : PathElem}
       have hv' : v' = k := by
         cases hw with
         | base _ ho => exact ho
-        | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
+        | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants | ifThenElse => simp_all
       have hn : n = v := Read.det hr (.base rfl rfl)
       subst hv' hn
       cases Y with
@@ -356,7 +356,7 @@ theorem Write.boxBorrowIteAlong_single {v x v' : Value} {e₁ : PathElem} {P : P
       | deref | loan | bot | var | cycle | ifThenElse => simp [Value.BoxBorrowIteAlong]
   | base | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
   | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | activatedResLoan | cyclicResLoan
-  | fieldAdt | ifThenElse =>
+  | fieldAdt | fieldVariants | ifThenElse =>
       subst_vars
       cases e with
       | deref | loan | bot | var | cycle | field _ | ifThenElse =>
@@ -377,7 +377,7 @@ theorem Write.boxBorrowIteAlong_insert_back {n k : Value} {e₀ : PathElem}
         | base _ ho => exact ho
         | var | derefBox | derefMutBorrow | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
         | fakeMutLoan | bot | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
-        | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
+        | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants | ifThenElse => simp_all
       have hn : n = v := Read.det hr (.base rfl rfl)
       subst hv' hn
       cases Y with

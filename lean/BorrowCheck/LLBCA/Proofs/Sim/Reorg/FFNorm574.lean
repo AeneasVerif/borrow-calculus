@@ -422,9 +422,11 @@ theorem Env.FFNormStep_m564.facts_m574B {Δ : TyVarCtx} {Γ₀ : BC.LftCtx} {i :
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs halOut hwfOut hmbOut hsbOut
     (hwK.acKept hrK hQ.bot_not_mem hacK)
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   have hreorg : Reorg D Δ Γ₀ Ω Γ₀ (Ω.update i out) :=
     Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive)
+      hwf'.allLive hvv)
   have hhid : (Ω.update i out).hidden = Ω.hidden := hb.hidden_eq
   have hancE : (Ω.update i out).anchors = Ω.anchors := hb.anchors_eq
   have hto' : out.toBC = root.toBC := hwK.toBC_congr hrK hto

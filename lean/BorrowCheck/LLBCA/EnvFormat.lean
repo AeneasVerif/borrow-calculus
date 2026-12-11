@@ -296,6 +296,8 @@ def Value.fmt : Value → String
     s!"Box {if v.isAtom then inner else s!"({inner})"}"
   | .adt T n cons αs? τs vs ηs ζ φ =>
     s!"Adt {T} {n} {cons} {αs?} {τs} ({String.intercalate ", " (vs.map Value.fmt)}) {ηs} {ζ} {φ}"
+  | .variants T n τs vs V =>
+    s!"Variants {T} {n} {τs} ({String.intercalate ", " (vs.map Value.fmt)}) {V}"
   | .bot v τ =>
     let inner := match v with | none => "∅" | some w => w.fmt
     s!"⊥({inner}, {τ})"

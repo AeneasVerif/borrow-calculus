@@ -100,18 +100,19 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
       ∀ (k : Nat) (F : Finset Lifetime) (π' : Path), π'.projs = π.projs →
         EnvRead (Env.outFrames^[k] Ω₀) π' n →
         EnvWrite (Env.outFrames^[k] Ω₀) π' nv (Env.outFrames^[k] Ω₂) →
+        Env.VariantsWf D Δ (Env.outFrames^[k] Ω₀) →
         Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω₀) →
         Env.RevealPayload D Δ (Env.hctx Ξ.thaw Ω) F (Env.outFrames^[k] Ω₂) :=
-    fun horc₀ hsub hn hob k F π' hq hr' hw' h => Env.RevealPayload.envWrite hr' hw'
-      fun root _ hl hrd hwr => h.write_orc hl hrd hwr hsub
+    fun horc₀ hsub hn hob k F π' hq hr' hw' hv' h => Env.RevealPayload.envWrite hr' hw'
+      fun root _ hl hrd hwr => h.write_orc hl hv' hrd hwr hsub
         (fun _ _ hm => Env.mem_outFrames_of_iterate k hm) horc₀ hth hn
         fun x hm => by rw [hq]; exact hob x root hm (by rw [← hq]; exact hrd)
   have leafR : ∀ {π : Path} {n nv : Value}, EnvRead Ω π n → EnvWrite Ω π nv Ω' →
       (∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ Ω) Α nv.toBC n.toBC) →
       nv.HardIn n.hardInitLfts → (∀ ℓ α₀ α τ_p_0 τ_p w, n ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       Env.RevealCarry D Δ L Ξ Ω Ξ Ω' :=
-    fun hr hw hsub hin hmb => Env.RevealCarry.of_write hr hw hleW
-      fun _ _ _ _ _ _ hr' hw' h => h.envWrite_hardIn hr' hw' (fun Α => (hsub Α).mono hth) hin hmb
+    fun hr hw hsub hin hmb => Env.RevealCarry.of_writeV hr hw hleW hwf.variantsWf
+      fun _ _ _ _ _ _ hr' hw' hv' h => h.envWrite_hardIn hv' hr' hw' (fun Α => (hsub Α).mono hth) hin hmb
   have swapR : ∀ {π : Path} {n nv : Value}, EnvRead Ω π n → EnvWrite Ω π nv Ω' →
       (∀ e, nv.childAt e = n.childAt e) →
       (∀ e c, nv.visibleChildAt e = some c → n.visibleChildAt e = some c) →
@@ -122,9 +123,9 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
         ∀ ℓ α₀ α τ_p_0 τ_p w, n ≠ .mutBorrow ℓ α₀ α τ_p_0 τ_p w) →
       (∀ Α, BC.Subtype D Δ.toBC (Env.hctx Ξ Ω) Α nv.toBC n.toBC) →
       Env.RevealCarry D Δ L Ξ Ω Ξ Ω' :=
-    fun hr hw hc hv hct hfs hh hm hsub => Env.RevealCarry.of_write hr hw hleW
-      fun _ _ _ _ _ _ hr' hw' h => Env.RevealPayload.envWrite hr' hw' fun _ _ hl hrd hwr =>
-        Env.RevealPayload.swap h hl hrd hwr hc hv hct hfs
+    fun hr hw hc hv hct hfs hh hm hsub => Env.RevealCarry.of_writeV hr hw hleW hwf.variantsWf
+      fun _ _ _ _ _ _ hr' hw' hv' h => Env.RevealPayload.envWrite hr' hw' fun _ _ hl hrd hwr =>
+        Env.RevealPayload.swap h hl hv' hrd hwr hc hv hct hfs
           (fun _ ha _ => hh ha) hm fun Α => (hsub Α).mono hth
   cases hstep with
   | deadMutBorrow hr hw =>
@@ -203,7 +204,7 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
       P_src hb hl hdisj hα₀ hsplit hw₀ _ _ hseq hw₁ =>
       obtain ⟨Α, hv⟩ := readV hb
       have h₁ := horc.envWrite hF hC hb hw₀ fun root root' hlk hrd hwr _ hvisF =>
-        horc.write_cover hlk hrd hwr
+        horc.write_cover hlk hrd hwr (hwf.variantsWf.root hlk)
           (fun hvis => hfnd ((hvisF hvis).1 (Finset.mem_union_right _ (by simp [Value.initLfts])))
             hα₀)
           (fun Α => by
@@ -220,12 +221,12 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
       have hs₁ := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
         ((hw₀.read_disjoint hdisj).mpr hl) hw₁ fun _ _ =>
           Value.giveBack_mutLoan_le hseq.toBC_latest (hsplit.imp (·.2) (·.2))
-      exact Env.RevealCarry.two_writes_step hb hw₀ (fun _ _ _ _ hr' hw' h => h.envWrite_leaf hr' hw' hs₀
+      exact Env.RevealCarry.two_writes_step hb hw₀ (fun _ _ _ _ hr' hw' hv' h => h.envWrite_leaf hv' hr' hw' hs₀
           (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl) (by simp [Value.IsContentContainer])
           (by simp [Value.hardInitLfts])) ((hw₀.read_disjoint hdisj).mpr hl) hw₁
           (giveR h₁ hs₁ (fun _ _ _ _ _ _ h => by cases h)
             (dyingOb hF₁ (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hα₀))
-          hleW
+          hleW hwf.variantsWf (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))
   | @pinnedMutBorrowKill π_b π_l π_src vis_l ℓ α₀ α_l β α'_l τ_p_0 τ_p τ_c τ_f τs v_c v_f v_src
       Ω₁ Α_l P_src hb hl hdisj hd hsplit hw₀ _ _ hseq hw₁ =>
       obtain ⟨Α, hv⟩ := readV hb
@@ -233,7 +234,7 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
         by_cases hvis : root.VisibleAlong π_b.projs
         · exact horc.write_visibleLeaf hlk hrd hwr hvis
             ⟨by simp [Value.IsContentContainer], fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl⟩
-        · exact horc.write_cover hlk hrd hwr hvis (fun Α => by
+        · exact horc.write_cover hlk hrd hwr (hwf.variantsWf.root hlk) hvis (fun Α => by
               simp only [Value.toBC]
               exact .mutBorrow rfl rfl (.deadLe hv.2.2.2.2.2.2) (.reflOld rfl) (.reflOld rfl))
             (hnew_of_empty (.of_leaf (by simp [Value.hardInitLfts]) rfl
@@ -251,12 +252,12 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
       have hs₁ := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
         ((hw₀.read_disjoint hdisj).mpr hl) hw₁ fun _ _ =>
           Value.giveBack_mutLoan_le hseq.toBC_latest (hsplit.imp (·.2) (·.2))
-      exact Env.RevealCarry.two_writes_step hb hw₀ (fun _ _ _ _ hr' hw' h => h.envWrite_leaf hr' hw' hs₀
+      exact Env.RevealCarry.two_writes_step hb hw₀ (fun _ _ _ _ hr' hw' hv' h => h.envWrite_leaf hv' hr' hw' hs₀
           (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl) (by simp [Value.IsContentContainer])
           (by simp [Value.hardInitLfts])) ((hw₀.read_disjoint hdisj).mpr hl) hw₁
           (giveR h₁ hs₁ (fun _ _ _ _ _ _ h => by cases h)
             (dyingOb hF₁ (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hd))
-          hleW
+          hleW hwf.variantsWf (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))
   | @cyclicMutBorrow π_b π_l π_src vis_l ℓ Α_c α_l β τ_p_0 τ_p τ_c_0 τ_c τ_f τs v_c v_f v_src Ω₁
       Α_l P_src hb hl hdisj hw₀ _ _ hseq hw₁ =>
       obtain ⟨Α, hv⟩ := readV hb
@@ -264,7 +265,7 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
         by_cases hvis : root.VisibleAlong π_b.projs
         · exact horc.write_visibleLeaf hlk hrd hwr hvis
             ⟨by simp [Value.IsContentContainer], fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl⟩
-        · exact horc.write_cover hlk hrd hwr hvis (fun Α => by
+        · exact horc.write_cover hlk hrd hwr (hwf.variantsWf.root hlk) hvis (fun Α => by
             simp only [Value.toBC]
             exact .mutBorrow rfl rfl (.deadLe hv.2.1) (.reflOld rfl) (.reflOld rfl))
             (hnew_of_empty (.of_leaf (by simp [Value.hardInitLfts]) rfl
@@ -318,32 +319,34 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
       have hs₁ := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
         ((hw₀.read_disjoint hdisj).mpr hl) hw₁ fun _ _ =>
           Value.giveBack_cyclicMutLoan_le hseq.toBC_latest
-      exact Env.RevealCarry.two_writes_step hb hw₀ (fun _ _ _ _ hr' hw' h => h.envWrite_leaf hr' hw' hs₀
+      exact Env.RevealCarry.two_writes_step hb hw₀ (fun _ _ _ _ hr' hw' hv' h => h.envWrite_leaf hv' hr' hw' hs₀
           (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl) (by simp [Value.IsContentContainer])
           (by simp [Value.hardInitLfts])) ((hw₀.read_disjoint hdisj).mpr hl) hw₁
-          (giveR h₁ hs₁ (fun _ _ _ _ _ _ h => by cases h) hobC) hleW
+          (giveR h₁ hs₁ (fun _ _ _ _ _ _ h => by cases h) hobC) hleW hwf.variantsWf
+          (.of_leaf (fun _ _ _ _ _ => nofun) (fun e => by cases e with | var | deref | loan | cycle | bot | field | ifThenElse => rfl))
   | virtualMutLoan hl hd hsplit _ _ hseq hw =>
       have hs := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
           hl hw fun _ _ =>
         Value.giveBack_virtualMutLoan_le hseq.toBC_latest (hsplit.imp (·.2) (·.2))
-      exact Env.RevealCarry.of_write hl hw hleW fun k F π' _ _ hq hr' hw' h =>
+      exact Env.RevealCarry.of_writeV hl hw hleW hwf.variantsWf fun k F π' _ _ hq hr' hw' hv' h =>
           giveR horc hs (fun _ _ _ _ _ _ h => by cases h)
             (dyingOb hF (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hd) k F π' hq hr'
-            hw' h
+            hw' hv' h
   | @mutBorrowCyclic π_b π_l vis_l ℓ Α_c α₀ α_l α α'_l τ_p_0 τ_p τ_f τs v_c v'_c hb hl hα₀ hsplit
       hwi hw =>
       obtain ⟨Α, hv⟩ := readV hb
       have hle := hwi.subtype_back_le (D := D) (Δ := Δ) (Γ := Env.hctx Ξ.thaw Ω)
         (hb.child_read rfl hl) (Value.cyclicMutLoan_le_mutLoan (hsplit.imp (·.2) (·.2)))
+        ((hwf.variantsWf _ _ hb).child (e := .deref) rfl)
       have hs := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
           hb hw fun _ _ _ => by
         simp only [Value.toBC]
         exact .mutBorrow rfl rfl (.deadLe (hdead (hα₀.leDead hv.1))) (.reflOld rfl) (hle _)
       have hcv := hb.child_read rfl hl
-      refine Env.RevealCarry.of_write hb hw hleW fun k F π' _ _ hq hr' hw' h =>
+      refine Env.RevealCarry.of_writeV hb hw hleW hwf.variantsWf fun k F π' _ _ hq hr' hw' hv' h =>
           Env.RevealPayload.envWrite hr' hw' fun root root' hlk hrd hwr => ?_
       rw [hq] at hrd hwr
-      refine h.cyclicConvert hlk hrd hwr (.inl fun x r hm hr'' hvis => ?_)
+      refine h.cyclicConvert hlk hv' hrd hwr (.inl fun x r hm hr'' hvis => ?_)
         (hrd.append (Read.cons_iff.mpr ⟨v_c, rfl, hcv⟩)) hwi
         (hth.lftLe (lftLe_of_live_or_dead hsplit)) (.derefMutBorrow rfl rfl rfl (.base rfl rfl))
         rfl rfl (fun e d hd' => by
@@ -371,10 +374,10 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
         simp only [Value.toBC]
         exact .mutBorrow rfl rfl (.deadLe (hdead hv.2.2.2.2.2.2)) (.reflOld rfl) (.reflOld rfl)
       have hcv := hb.child_read rfl hl
-      refine Env.RevealCarry.of_write hb hw hleW fun k F π' _ _ hq hr' hw' h =>
+      refine Env.RevealCarry.of_writeV hb hw hleW hwf.variantsWf fun k F π' _ _ hq hr' hw' hv' h =>
           Env.RevealPayload.envWrite hr' hw' fun root root' hlk hrd hwr => ?_
       rw [hq] at hrd hwr
-      exact h.cyclicConvert hlk hrd hwr
+      exact h.cyclicConvert hlk hv' hrd hwr
         (.inr ⟨by simp [Value.IsContentContainer], by simp [Value.IsContentContainer]⟩)
         (hrd.append (Read.cons_iff.mpr ⟨v_c, rfl, hcv⟩)) hwi
         (hth.lftLe (lftLe_of_live_or_dead hsplit)) (.pinnedMutBorrow rfl rfl rfl (.base rfl rfl))
@@ -444,7 +447,7 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
       have h₁ := horc.envWrite hF hC hl hw₀ fun root root' hlk hrd hwr _ hvisF => by
         have hP : ¬ root.VisibleAlong π_l.projs := fun hvis => hfnd
           ((hvisF hvis).1 (Finset.mem_union_right _ (by simp [Value.initLfts]))) hd
-        refine horc.write_cover hlk hrd hwr hP (fun Α => ?_) ?_
+        refine horc.write_cover hlk hrd hwr (hwf.variantsWf.root hlk) hP (fun Α => ?_) ?_
         · cases res_l with
           | false | true =>
               cases vis with
@@ -500,22 +503,22 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
       have hs₁ := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
         ((hw₀.read_disjoint hdisj).mpr hb) hw₁ fun _ _ _ =>
           .reflOld (Value.resActivate_borrow hseq.toBC_latest)
-      exact Env.RevealCarry.two_writes_step hl hw₀ (fun _ _ _ _ hr' hw' h =>
-          h.envWrite_hardAll hr' hw' (fun _ => .reflOld heq₀) Value.resActivate_loan_hardAll
+      exact Env.RevealCarry.two_writes_step hl hw₀ (fun _ _ _ _ hr' hw' hv' h =>
+          h.envWrite_hardAll hv' hr' hw' (fun _ => .reflOld heq₀) Value.resActivate_loan_hardAll
             (fun _ _ _ _ _ _ h => by cases h)
             (hinvis (by simp [Value.initLfts]) hd hr'))
           ((hw₀.read_disjoint hdisj).mpr hb) hw₁
           (giveR h₁ hs₁ (fun _ _ _ _ _ _ h => by cases h)
             (dyingOb hF₁ (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hd))
-          hleW
+          hleW hwf.variantsWf Value.resBorrowActivate_loan_variantsWf
   | @resBorrowCyclic π_l Pi_b res_l res_b vis vis' ℓ Α_c α₀ α_b β₀ β'_l α_l β_b β_l τ_p_l τ_f_l
       τ_p_b τ_f_b_0 τ_f_b τ_s_l τ_s_b v_c v'_c v_b v'_b v_l v'_l v''_l
       hl hrb hdc hvb hv'b hwi hβ' hvis' hvl hv'l hv''l hw =>
       subst hvb hv'b hβ' hvis' hvl hv'l hv''l
       have hle := hwi.subtype_back_le (D := D) (Δ := Δ) (Γ := Env.hctx Ξ.thaw Ω) hrb
-        (fun _ => .reflOld Value.resCyclic_borrow)
-      exact Env.RevealCarry.of_write hl hw hleW fun _ _ _ _ _ _ hr' hw' h =>
-          h.envWrite_within hr' hw' (Value.resCyclic_loan_le hle)
+        (fun _ => .reflOld Value.resCyclic_borrow) ((hwf.variantsWf _ _ hl).child (e := .loan) rfl)
+      exact Env.RevealCarry.of_writeV hl hw hleW hwf.variantsWf fun _ _ _ _ _ _ hr' hw' hv' h =>
+          h.envWrite_within hv' hr' hw' (Value.resCyclic_loan_le hle)
             (fun _ _ _ _ _ => hinvis (by simp [Value.initLfts]) hdc hr')
             fun S u hS hf _ ⟨a, ha, haF⟩ => ⟨(fun _ _ _ _ _ _ h => by cases h), a,
               (Value.resCyclic_loan_hardInFree (α₀ := α₀) (v_c := v_c) S u hS hf) ha, haF⟩
@@ -525,7 +528,7 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
         by_cases hvis : root.VisibleAlong π_l.projs
         · exact horc.write_visibleLeaf hlk hrd hwr hvis
             ⟨by simp [Value.IsContentContainer], fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl⟩
-        · exact horc.write_cover hlk hrd hwr hvis
+        · exact horc.write_cover hlk hrd hwr (hwf.variantsWf.root hlk) hvis
             (fun Α => by
               cases vis with
               | false | true =>
@@ -561,22 +564,23 @@ theorem Env.RevealCarry.reorgEndStep {D : BC.DeclCtx} {Δ : TyVarCtx} {L : Nat �
       have hs₁ := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
         ((hw₀.read_disjoint hdisj).mpr hb) hw₁ fun _ _ _ =>
           .reflOld (Value.cyclicResBorrow_mutBorrow hseq.toBC_latest)
-      exact Env.RevealCarry.two_writes_step hl hw₀ (fun _ _ _ _ hr' hw' h =>
-          h.envWrite_hardIn hr' hw' (fun _ => .reflOld Value.cyclicResLoan_mutLoan)
+      exact Env.RevealCarry.two_writes_step hl hw₀ (fun _ _ _ _ hr' hw' hv' h =>
+          h.envWrite_hardIn hv' hr' hw' (fun _ => .reflOld Value.cyclicResLoan_mutLoan)
             (.of_leaf (fun a ha => by simpa [Value.hardInitLfts] using ha)
               (by simp [Value.IsContentContainer]) (fun e => by cases e with | deref | loan | cycle | bot | var | field | ifThenElse => rfl))
             (fun _ _ _ _ _ _ h => by cases h))
           ((hw₀.read_disjoint hdisj).mpr hb) hw₁
-          (giveR h₁ hs₁ (fun _ _ _ _ _ _ h => by cases h) hobB) hleW
+          (giveR h₁ hs₁ (fun _ _ _ _ _ _ h => by cases h) hobB) hleW hwf.variantsWf
+          Value.VariantsWf.mutLoan
   | cyclicResBorrowMutReturn hl _ hd _ _ _ _ hseq hβ hv hw =>
       subst hβ hv
       have hs := EnvWrite.subtype_at (D := D) (Δ := Δ.toBC) (G := Env.hctx Ξ.thaw Ω)
           hl hw fun _ _ =>
         Value.mutReturn_le hseq.toBC_latest (BC.LftLe.endLft_le _ hth).1
-      exact Env.RevealCarry.of_write hl hw hleW fun k F π' _ _ hq hr' hw' h =>
+      exact Env.RevealCarry.of_writeV hl hw hleW hwf.variantsWf fun k F π' _ _ hq hr' hw' hv' h =>
           giveR horc hs (fun _ _ _ _ _ _ h => by cases h)
             (dyingOb hF (by simp [Value.initLfts]) (by simp [Value.hardInitLfts]) hd) k F π' hq hr'
-            hw' h
+            hw' hv' h
   | cyclicResBorrowKeep hr hd _ hw =>
       exact leafR hr hw (fun _ => by
           simp only [Value.toBC]

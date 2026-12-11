@@ -35,6 +35,12 @@ theorem Value.upToFoldedChildAt_spine_m40w3 {v c : Value} {e : PathElem}
           simp only [Value.upToFoldedChildAt] at h
           exact ⟨by simpa [Value.childAt] using h, ⟨c, h, trivial⟩, rfl⟩
       | deref | loan | bot | var | cycle | ifThenElse => simp [Value.upToFoldedChildAt] at h
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          simp only [Value.upToFoldedChildAt] at h
+          exact ⟨by simpa [Value.childAt] using h, ⟨c, h, trivial⟩, rfl⟩
+      | deref | loan | bot | var | cycle | ifThenElse => simp [Value.upToFoldedChildAt] at h
   | resLoan res =>
       cases res with
       | true =>
@@ -97,6 +103,12 @@ theorem Value.visibleChildAt_upToFolded_m40w3 {v c : Value} {e : PathElem}
   | tuple =>
       cases e with
       | field => simpa [Value.visibleChildAt, Value.upToFoldedChildAt] using h
+      | deref | bot | var | cycle | loan | ifThenElse => simp [Value.visibleChildAt] at h
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          have h' : n < V.length ∧ vs[i]? = some c := by simpa [Value.visibleChildAt] using h
+          simpa [Value.upToFoldedChildAt] using h'.2
       | deref | bot | var | cycle | loan | ifThenElse => simp [Value.visibleChildAt] at h
   | mutBorrow | box =>
       cases e with

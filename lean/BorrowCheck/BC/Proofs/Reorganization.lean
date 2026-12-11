@@ -171,6 +171,23 @@ theorem Ty.EndLifetimes.refl_of_noLifetime (hD : D.WellFormed) {Δ : TyVarCtx} {
           hβ β hβ' (hτsl _ (List.getElem_mem hk) β h')).symm
       · rw [endConstraints_eq_self hC.openFree, LftOptConstraint.closeBody_openFree hnd
           (fun β hβ' h' => hβ β hβ' (hCl β h')) hC.closed]
+  | @variants _ _ T τs V hv hυs =>
+      subst hv
+      have hwV := (Ty.WellFormedLayout.variants_iff.mp hwf.toLayout).2.2
+      refine .variants rfl rfl rfl (fun _ _ => .refl) rfl (fun _ => Iff.rfl) ?_ ?_
+      · rintro n υs υs' ⟨h₁, h₂⟩
+        rw [h₁] at h₂
+        cases h₂
+        rfl
+      · rintro n υs υs' ⟨h₁, h₂⟩ k hk hk'
+        rw [h₁] at h₂
+        cases h₂
+        exact ih' _ (by
+            have := Tys.size_getElem_lt hk
+            have := Variants.size_lt_of_mem (Variants.lookup_mem h₁)
+            simp only [Ty.size]
+            omega)
+          (hυs n υs h₁ k hk) (hwV υs (Variants.lookup_mem h₁) _ (List.getElem_mem hk)).toWF
 
 /-- Ending lifetimes makes every lifetime outside the layout annotations valid,
     and keeps the value closed outside its layout annotations: the lifetimes it
@@ -284,8 +301,8 @@ private theorem Ty.EndLifetimes.noLifetimeFor_closed
       intro out hmem
       obtain ⟨k, hk', rfl⟩ := List.getElem_of_mem hmem
       exact (ihυ k (by omega)).2
-  | @fnPtr Γ Γ' τ τ' τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs hτ hτ' hfr hΓ' hlen hlen' _ hcl _ hcl₀
-      _ hC' ihs ih =>
+  | @fnPtr Γ Γ' τ τ' τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs hτ hτ' hfr hΓ' hlen hlen' _ hcl _ hcl₀ _ hC'
+      ihs ih =>
       subst hτ hτ' hΓ' hcl₀ hC'
       have hβlen : βs.length = n := hfr.1
       have hks : ∀ k (hk : k < τs.length),
@@ -336,6 +353,28 @@ private theorem Ty.EndLifetimes.noLifetimeFor_closed
           have := Ty.closedIn_closeLft βs _ [] h₀.2
           simp only [List.nil_append, List.length_nil, hβlen] at this
           exact this
+  | @variants _ _ _ T τs τs' V V' hτ hτ' _ _ _ hnone hlenυ _ ih =>
+      subst hτ hτ'
+      have hex : ∀ n υs', Variants.lookup V' n = some υs' →
+          ∃ υs, Variants.lookup V n = some υs := by
+        intro n υs' hn'
+        cases h : Variants.lookup V n with
+        | none =>
+            rw [(hnone n).mp h] at hn'
+            cases hn'
+        | some υs => exact ⟨υs, rfl⟩
+      refine ⟨.variants rfl fun n υs' hn' k hk => ?_, ?_⟩
+      · obtain ⟨υs, hn⟩ := hex n υs' hn'
+        exact (ih n υs υs' ⟨hn, hn'⟩ k (by have := hlenυ n υs υs' ⟨hn, hn'⟩; omega) hk).1
+      · rw [Ty.eraseLayout_variants]
+        simp only [Ty.ClosedIn, Tys.ClosedIn]
+        refine ⟨trivial, Variants.LC_iff.mpr fun ws hws w hw => ?_⟩
+        obtain ⟨υs', hυs', rfl⟩ := Variants.some_mem_map_optMap.mp hws
+        obtain ⟨w₀, hw₀, rfl⟩ := List.mem_map.mp hw
+        obtain ⟨n, hn'⟩ := Variants.exists_lookup_of_mem hυs'
+        obtain ⟨υs, hn⟩ := hex n υs' hn'
+        obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw₀
+        exact (ih n υs υs' ⟨hn, hn'⟩ k (by have := hlenυ n υs υs' ⟨hn, hn'⟩; omega) hk).2
 
 /-- Ending makes every inspected lifetime valid. -/
 theorem Ty.EndLifetimes.noLifetimeFor_right {Γ : LftCtx} {τ τ' : Ty}
@@ -424,6 +463,13 @@ theorem Ty.EndLifetimes.shape {Γ : LftCtx}
         rw [hcl k (by simpa using hk'), Ty.shape_closeBody, ihs k (by simpa using hk'),
           Ty.shape_openBody]
       · rw [Ty.shape_closeBody, ih, Ty.shape_openBody]
+  | variants hτ hτ' hlenτ hcompat _ _ _ _ _ =>
+      subst_vars
+      simp only [Ty.shape, Shape.adt.injEq, true_and]
+      apply List.ext_getElem
+      · simpa using hlenτ.symm
+      · intro j hj hj'
+        simpa only [List.getElem_map] using (hcompat j (by simpa using hj')).toShape.symm
 
 /-- **Ending is deterministic up to compatibility.**
 
@@ -667,6 +713,111 @@ theorem consEnd_wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx}
   exact ⟨⟨fun hw => (Compat.wellFormedL_iff hD (fwd hw)).mp hw,
     fun hw => (Compat.wellFormedL_iff hD (bwd hw)).mpr hw⟩, fwd⟩
 
+/-- The set-of-variants WF step of ending: both sides are compatible with the
+    folded ADT at the ended layout arguments. -/
+theorem variantsEnd_wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx}
+    {T : String} {τs τs' : List Ty} {V V' : List (Option (List Ty))}
+    (hlenτ : τs.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
+    (hV : V.length = V'.length)
+    (hnone : ∀ n, Variants.lookup V n = none ↔ Variants.lookup V' n = none)
+    (hlenυ : ∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+      υs.length = υs'.length)
+    (ih : ∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+      ∀ k (hk : k < υs.length) (hk' : k < υs'.length),
+        (υs[k].WellFormedL D Δ ↔ υs'[k].WellFormedL D Δ) ∧
+          (υs[k].WellFormedL D Δ → Compat D υs[k] υs'[k]))
+    (hc : (Ty.variants T τs V).Closed) :
+    ((Ty.variants T τs V).WellFormedL D Δ ↔ (Ty.variants T τs' V').WellFormedL D Δ) ∧
+      ((Ty.variants T τs V).WellFormedL D Δ →
+        Compat D (.variants T τs V) (.variants T τs' V')) := by
+  have hc' := hc
+  simp only [Ty.Closed, Ty.ClosedIn, Tys.LC_iff] at hc'
+  have hτc' : ∀ v ∈ τs', v.Closed := by
+    intro v hv
+    obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hv
+    exact (Compat.closed_iff hD (hτ j (by omega))).mp (hc'.1 _ (List.getElem_mem (by omega)))
+  have hsome : ∀ n υs, Variants.lookup V n = some υs →
+      ∃ υs', Variants.lookup V' n = some υs' := by
+    intro n υs hn
+    cases hn' : Variants.lookup V' n with
+    | none =>
+        rw [(hnone n).mpr hn'] at hn
+        cases hn
+    | some υs' => exact ⟨υs', rfl⟩
+  have hsome' : ∀ n υs', Variants.lookup V' n = some υs' →
+      ∃ υs, Variants.lookup V n = some υs := by
+    intro n υs' hn'
+    cases hn : Variants.lookup V n with
+    | none =>
+        rw [(hnone n).mp hn] at hn'
+        cases hn'
+    | some υs => exact ⟨υs, rfl⟩
+  have hFF : ∀ {T_d : TypeDecl}, D.HasTypeDecl T T_d → T_d.typeVars.length = τs.length →
+      (∀ v ∈ τs, v.WellFormedL D Δ) → ∀ n k (hk' : k < (T_d.ctor n).fields.length),
+      Compat D (Ty.subst (T_d.substParams T_d.emptyLftArgs τs) (T_d.ctor n).fields[k])
+        (Ty.subst (T_d.substParams T_d.emptyLftArgs τs') (T_d.ctor n).fields[k]) := by
+    intro T_d hd harity hw n k hk'
+    have hw' : ∀ v ∈ τs', v.WellFormedL D Δ := by
+      intro v hv
+      obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hv
+      exact (Compat.wellFormedL_iff hD (hτ j (by omega))
+        (hc'.1 _ (List.getElem_mem (by omega)))).mp (hw _ (List.getElem_mem (by omega)))
+    have hkf : k < (T_d.fieldTypes n T_d.emptyLftArgs τs).length := by
+      simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+    have hkf' : k < (T_d.fieldTypes n T_d.emptyLftArgs τs').length := by
+      simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+    have h := TypeDecl.fieldTypes_compat_of_args hD hd harity hlenτ
+      (fun v hv => (hw v hv).toLayout (hc'.1 v hv))
+      (fun v hv => (hw' v hv).toLayout (hτc' v hv)) hτ k hkf hkf'
+    rwa [TypeDecl.getElem_fieldTypes hkf hk', TypeDecl.getElem_fieldTypes hkf' hk'] at h
+  have fwd : (Ty.variants T τs V).WellFormedL D Δ →
+      Compat D (.variants T τs V) (.variants T τs' V') := by
+    intro hw
+    obtain ⟨hargs, ⟨T_d, hd, harity, hVc, hlenF, hcomp⟩, hυwf⟩ :=
+      Ty.WellFormedL.variants_iff.mp hw
+    apply Compat.trans (τ'' := .adt T (T_d.emptyLftArgs.map LftVar.ofOpt) τs')
+    · exact .variantsAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) hlenτ (by omega) hτ
+        hVc.symm rfl (fun n υs hn => (hlenF n υs hn).symm)
+        (fun n υs hn k hk hk' =>
+          (hcomp n υs hn k hk hk').symm.trans (hFF hd harity hargs n k hk'))
+    · apply Compat.symm
+      refine .variantsAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) rfl (by omega)
+        (fun _ _ => .refl) (by omega) rfl ?_ ?_
+      · intro n υs' hn'
+        obtain ⟨υs, hn⟩ := hsome' n υs' hn'
+        rw [← hlenυ n υs υs' ⟨hn, hn'⟩]
+        exact (hlenF n υs hn).symm
+      · intro n υs' hn' k hk hk'
+        obtain ⟨υs, hn⟩ := hsome' n υs' hn'
+        have hk₀ : k < υs.length := by have := hlenυ n υs υs' ⟨hn, hn'⟩; omega
+        have hwk := hυwf υs (Variants.lookup_mem hn) _ (List.getElem_mem hk₀)
+        exact ((ih n υs υs' ⟨hn, hn'⟩ k hk₀ hk).2 hwk).symm.trans
+          ((hcomp n υs hn k hk₀ hk').symm.trans (hFF hd harity hargs n k hk'))
+  have bwd : (Ty.variants T τs' V').WellFormedL D Δ →
+      Compat D (.variants T τs V) (.variants T τs' V') := by
+    intro hw
+    obtain ⟨-, ⟨T_d, hd, harity, hVc, hlenF, hcomp⟩, hυwf⟩ :=
+      Ty.WellFormedL.variants_iff.mp hw
+    apply Compat.trans (τ'' := .adt T (T_d.emptyLftArgs.map LftVar.ofOpt) τs')
+    · refine .variantsAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) hlenτ harity.symm hτ
+        (by omega) rfl ?_ ?_
+      · intro n υs hn
+        obtain ⟨υs', hn'⟩ := hsome n υs hn
+        rw [hlenυ n υs υs' ⟨hn, hn'⟩]
+        exact (hlenF n υs' hn').symm
+      · intro n υs hn k hk hk'
+        obtain ⟨υs', hn'⟩ := hsome n υs hn
+        have hk₁ : k < υs'.length := by have := hlenυ n υs υs' ⟨hn, hn'⟩; omega
+        have hwk' := hυwf υs' (Variants.lookup_mem hn') _ (List.getElem_mem hk₁)
+        have hih := ih n υs υs' ⟨hn, hn'⟩ k hk hk₁
+        exact (hih.2 (hih.1.mpr hwk')).trans (hcomp n υs' hn' k hk₁ hk').symm
+    · exact Compat.symm (.variantsAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) rfl
+        harity.symm (fun _ _ => .refl) hVc.symm rfl (fun n υs hn => (hlenF n υs hn).symm)
+        (fun n υs hn k hk hk' => (hcomp n υs hn k hk hk').symm))
+  exact ⟨⟨fun hw => (Compat.wellFormedL_iff hD (fwd hw) hc).mp hw,
+    fun hw => (Compat.wellFormedL_iff hD (bwd hw) hc).mpr hw⟩, fwd⟩
+
 private theorem resLoanEnd_wellFormedL_compat {D : DeclCtx} {Δ : TyVarCtx}
     {α α' β β' : Option Lifetime} {p p' c c' f f' : Ty}
     (ihp : (p.WellFormedL D Δ ↔ p'.WellFormedL D Δ) ∧ (p.WellFormedL D Δ → Compat D p p'))
@@ -834,6 +985,23 @@ theorem Ty.EndLifetimes.closed {D : DeclCtx} (hD : D.WellFormed) {Γ : LftCtx}
       subst hτ hτ'
       simp only [Ty.Closed, Ty.ClosedIn] at ih₀ ih₁ ⊢
       exact fun hc => ⟨ih₀ hc.1, ih₁ hc.2⟩
+  | @variants _ _ _ T τs τs' V V' hτ hτ' hlenτ hcompat _ hnone hlenυ _ ih =>
+      subst hτ hτ'
+      simp only [Ty.Closed, Ty.ClosedIn, Variants.closedIn_iff_tys, Tys.LC_iff,
+        List.forall_mem_iff_forall_getElem]
+      rintro ⟨hτs, hυs⟩
+      refine ⟨fun j hj => (Compat.closed_iff hD (hcompat j (by omega))).mp (hτs j (by omega)),
+        fun υs' hυs' => ?_⟩
+      obtain ⟨n, hn'⟩ := Variants.exists_lookup_of_mem hυs'
+      cases hn : Variants.lookup V n with
+      | none =>
+          rw [(hnone n).mp hn] at hn'
+          cases hn'
+      | some υs =>
+          have hl := hlenυ n υs υs' ⟨hn, hn'⟩
+          intro k hk
+          exact ih n υs υs' ⟨hn, hn'⟩ k (by omega) hk
+            (hυs υs (Variants.lookup_mem hn) k (by omega))
 
 /-- **Lifetime ending preserves well-formedness and compatibility.**
 Constructor annotations are compared by compatibility; only fields are ended.
@@ -992,8 +1160,8 @@ theorem Ty.EndLifetimes.wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx}
       subst he; subst he'
       exact ⟨by simpa only [Ty.WellFormedL.bot_iff] using Compat.wellFormedL_iff hD hcompat,
         fun _ => (Compat.bot rfl (Compat.symm (Compat.bot rfl hcompat))).symm⟩
-  | @fnPtr Γ Γ' τf τf' τ₀ _ τ''₀ n C _ τs τs' τs'' βs hτ hτ' hfr hΓ' hlen hlen' hends hcl hend₀
-      hcl₀ hC hC' ihs ih =>
+  | @fnPtr Γ Γ' τf τf' τ₀ _ τ''₀ n C _ τs τs' τs'' βs hτ hτ' hfr hΓ' hlen hlen' hends hcl hend₀ hcl₀
+      hC hC' ihs ih =>
       intro hc
       have hc' : τf'.Closed := (Ty.EndLifetimes.fnPtrOld hτ hτ' hfr hΓ' hlen hlen' hends hcl
         hend₀ hcl₀ hC hC').closed hD hc
@@ -1056,6 +1224,15 @@ theorem Ty.EndLifetimes.wellFormedL_compat (hD : D.WellFormed) {Δ : TyVarCtx}
         exact (ihs k hk (hcs k hk)).2 (h'.1 k hk)
       · rw [hopen₀]
         exact (ih hc₀).2 h'.2
+  | @variants _ _ _ T τs τs' V V' he he' hlenτ hτ hV hnone hlenυ _ ih =>
+      intro hc
+      subst he; subst he'
+      have hc' := hc
+      simp only [Ty.Closed, Ty.ClosedIn] at hc'
+      exact variantsEnd_wellFormedL_compat hD hlenτ hτ hV hnone hlenυ
+        (fun n υs υs' h k hk hk' => ih n υs υs' h k hk hk'
+          (Tys.LC_iff.mp (Variants.closedIn_iff_tys.mp hc'.2 υs (Variants.lookup_mem h.1)) _
+            (List.getElem_mem hk))) hc
 
 /-- Well-formedness is preserved by lifetime ending. -/
 theorem Ty.EndLifetimes.wellFormedL_iff (hD : D.WellFormed) {Δ : TyVarCtx}

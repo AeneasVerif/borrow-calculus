@@ -161,6 +161,30 @@ theorem Subtype.congr_of_toBC_eq_at_m475B (hD : D.WellFormed) {Δ : TyVarCtx} {�
                           exact hty trivial j hj₀ hj'
               | _ => simp_all
           | _ => simp [Value.FoldedSpineAlong] at hP
+      | variants T n τs vs V =>
+          cases e with
+          | field i =>
+              obtain ⟨v, hv, hPv⟩ := hP
+              cases hw with
+              | fieldVariants hvs hget hp ho hin =>
+                  cases hvs; cases hp; subst ho
+                  rw [hv] at hget; cases hget
+                  obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
+                  simp only [Value.childAt, hv, Option.some.injEq] at hc; subst hc
+                  have hrv : Read (.variants T n τs vs V) [.field i] v :=
+                    Read.cons_iff.mpr ⟨v, by simp [Value.childAt, hv], .base rfl rfl⟩
+                  have hwfc := hwf.read_at hrv
+                  simp only [Value.alphaAt, hv] at hwfc
+                  have ih := Subtype.congr_of_toBC_eq_at_m475B hD P hPv hrc hin hto hwfc
+                    ((Read.loanSet_subset hrv).trans hΛ)
+                    (by simpa [Value.alphaAt, hv] using hleaf)
+                  have hΛt : (Value.tuple vs).loanSet ⊆ Λ := by
+                    simpa [Value.loanSet, Value.loans] using hΛ
+                  obtain ⟨hVn, ⟨T_d, hT, -, hVwf, -⟩, -⟩ := hwf
+                  exact Subtype.variants_same hT hVwf.toL hVn (by simp)
+                    (subtype_set_fields hv hΛt ih)
+              | _ => simp_all
+          | _ => simp [Value.FoldedSpineAlong] at hP
       | fakeMutLoan a v =>
           cases e with
           | loan =>
@@ -400,7 +424,8 @@ theorem Value.sharedBorrowLinked_shrLoan_m475B {Δ : TyVarCtx} {Γ : BC.LftCtx} 
     `Env.ActDemoteStep_m334I.reorg`, with the leaf Subtype-SharedLoan-Right at the actual loan
     set). -/
 theorem Env.ActMatStep_m475B.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat} {Ω Ω' : Env}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic) (hcc : Ω.ClosedCycles)
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hhw : Env.HiddenWf Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hcc : Ω.ClosedCycles)
     (h : Env.ActMatStep_m475B D Δ Γ i Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' ∧ Env.WellFormedAndLive D Δ Γ Ω' ∧ Ω'.BorrowDepAcyclic ∧
       Ω'.ClosedCycles ∧ Ω'.toBC = Ω.toBC ∧
@@ -450,8 +475,10 @@ theorem Env.ActMatStep_m475B.reorg {Δ : TyVarCtx} {Γ : BC.LftCtx} {i : Nat} {�
       ⟨fun h => by simpa only [Value.AnchorsDead] using h,
         fun h => by simpa only [Value.AnchorsContained] using h⟩))
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hhw hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   exact ⟨Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive),
+      hwf'.allLive hvv),
     hwf', hb.borrowDepAcyclic hD hwf.toWellFormed hwf'.toWellFormed hacyc,
     hcc.update_subtype hl hs', Env.toBC_update_of_toBC hl (hwK.toBC_congr hrK hto),
     hb, hb.hidden_eq, hb.anchors_eq⟩
@@ -469,7 +496,8 @@ theorem Env.RetargetFacts.actMatStep_m475B {Δ : TyVarCtx} {Γ : BC.LftCtx} {i :
       Ω'.anchors = Ω.anchors := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ := h.reorg hwf hinv.borrowDepAcyclic hinv.closedCycles
+  obtain ⟨hr, -, -, -, hto, hb, hh, ha⟩ :=
+    h.reorg hwf hinv.hiddenWf hinv.borrowDepAcyclic hinv.closedCycles
   obtain ⟨x, root, out, Q, u, c, τ_s, ℓ, ρ, hget, hi, -, hrK, hwK, hs, hc, -, -, hrAll, hwAll, -,
     rfl⟩ := h.pos_m475B
   obtain ⟨hctK, -⟩ := Value.actStored_contentContainer hs (Value.shrLoan true ℓ ρ c)

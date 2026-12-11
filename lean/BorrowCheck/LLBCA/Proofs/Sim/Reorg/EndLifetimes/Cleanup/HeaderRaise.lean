@@ -127,6 +127,14 @@ theorem Value.StructAtD.hdrStep {lt : Bool} {x : Value} {τ u : BC.Ty} {Y : Path
       injection he with e₁ e₂ e₃ e₄ e₅ e₆ e₇ e₈ e₉
       subst e₁ e₂ e₃ e₄ e₆ e₇ e₈ e₉
       exact .cons hwk hυ h'
+  | variants hltV hnV hwk hυ h' _ =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, he, rfl⟩ := hx
+      injection he with e₁ e₂ e₃ e₄ e₅ e₆ e₇ e₈ e₉
+      subst e₁ e₂ e₃ e₄ e₆ e₇ e₈ e₉
+      exact .variants hltV hnV hwk hυ h'
+  | vField _ _ _ _ _ =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, he, -⟩ := hx
+      cases he
   | adt hT hwk hτ h' _ =>
       obtain ⟨_, _, _, _, _, _, _, _, _, he, rfl⟩ := hx
       injection he with e₁ e₂ e₃ e₄ e₅ e₆ e₇ e₈ e₉
@@ -318,6 +326,48 @@ theorem Value.StructAtD.write_equiv_cons {lt : Bool} {v : Value} {τ u : BC.Ty}
               | cons e₁ W₁ => exact ih hw' hrc
             exact .cons (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ hrest
           · exact .cons (by rw [List.getElem?_set_ne hjk]; exact hwk) hυ h'
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+  | @variants T n cn hd τs' vs ηs ζ φ τs Vv υs k w υ u P hltV hnV hwk hυ h' ih =>
+      intro e₀ W₀ v' hw hr
+      obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw
+      have hrc := Read.after_child hr hc
+      cases e₀ with
+      | field j =>
+          simp only [Value.childAt] at hc
+          by_cases hjk : j = k
+          · subst hjk
+            rw [hwk] at hc
+            cases hc
+            have hrest : Value.StructAtD D lt c' υ P u := by
+              cases W₀ with
+              | nil =>
+                  obtain rfl := Write.nil_eq_tuD hw'
+                  obtain rfl := Read.det hrc (.base rfl rfl)
+                  exact heq _ _ _ h'
+              | cons e₁ W₁ => exact ih hw' hrc
+            exact .variants hltV hnV (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ hrest
+          · exact .variants hltV hnV (by rw [List.getElem?_set_ne hjk]; exact hwk) hυ h'
+      | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+  | @vField T n τsF vs VF τF k w υ u P hltV hwk hυ h' ih =>
+      intro e₀ W₀ v' hw hr
+      obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw
+      have hrc := Read.after_child hr hc
+      cases e₀ with
+      | field j =>
+          simp only [Value.childAt] at hc
+          by_cases hjk : j = k
+          · subst hjk
+            rw [hwk] at hc
+            cases hc
+            have hrest : Value.StructAtD D lt c' υ P u := by
+              cases W₀ with
+              | nil =>
+                  obtain rfl := Write.nil_eq_tuD hw'
+                  obtain rfl := Read.det hrc (.base rfl rfl)
+                  exact heq _ _ _ h'
+              | cons e₁ W₁ => exact ih hw' hrc
+            exact .vField hltV (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ hrest
+          · exact .vField hltV (by rw [List.getElem?_set_ne hjk]; exact hwk) hυ h'
       | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
   | @adt T n cn hd τs' vs ηs ζ φ T_d αsT τsT k w τ u P hT hwk hτ h' ih =>
       intro e₀ W₀ v' hw hr

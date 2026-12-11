@@ -86,7 +86,7 @@ theorem Write.isCycleEntry_of_cons {old new r : Value} {e : PathElem} {S : PathE
   | activatedResLoan hv _ hout | cyclicResLoan hv _ hout | ifThenElse hv _ hout =>
       subst hv hout
       rfl
-  | fieldTuple hv _ _ hout | fieldAdt hv _ _ hout =>
+  | fieldTuple hv _ _ hout | fieldAdt hv _ _ hout | fieldVariants hv _ _ hout =>
       subst hv hout
       rfl
 
@@ -252,7 +252,7 @@ theorem Value.isCycleEntry_eraseCyclicSets (v : Value) :
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
   | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
   | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-  | cyclicResLoan | box | adt | fnPtr | ifThenElse => rfl
+  | cyclicResLoan | box | adt | variants | fnPtr | ifThenElse => rfl
 
 /-- `Env.OuterCycleFree` only looks at visible outer paths and at the constructors read there,
     which the stored cyclic sets do not affect. -/

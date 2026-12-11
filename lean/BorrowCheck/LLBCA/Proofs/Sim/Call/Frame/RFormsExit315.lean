@@ -240,8 +240,12 @@ theorem Env.RFormsGE_m315B.cascadeStep_m315B {Γ : BC.LftCtx} {k : Nat} {S H : F
         subst hc₁
         exact hrc₁
       unfold HasType at ht ⊢
+      have hvw₀ : w₀.VariantsWf D Δ.toBC :=
+        (((((hcore.core.wellFormedAndLive.toWellFormed.variantsWf.root
+          (show Ω.lookup i = some root by simp [Env.lookup, hget])).read hrK).child (e := .field k)
+          (by simp [Value.childAt, hk'])).read hr₀).child (e := .deref) rfl)
       exact BC.Subtype.trans (Write.subtype_back_le hW hrS
-        (Value.lowerHeader_subtype_back_m224B hT₁ hlen₁ hcomp b) ∅) ht
+        (Value.lowerHeader_subtype_back_m224B hT₁ hlen₁ hcomp b) hvw₀ ∅) ht
     have hget'' : vs[k]? = some vs[k] := List.getElem?_eq_getElem hk'
     exact h.inContent_m315B (e₀ := .field k) (c' := f') hU hSh (by simp [Env.lookup, hget]) hrK
       hwK (by simp [Value.IsContentContainer]) (by simp [Value.childAt, hk'])

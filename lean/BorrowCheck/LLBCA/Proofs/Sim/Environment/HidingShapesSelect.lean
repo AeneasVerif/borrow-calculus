@@ -325,6 +325,22 @@ theorem SpineTo_m62D.seesOrDrop_m70D {Δ : TyVarCtx} {Γ : BC.LftCtx}
                     rfl, .base rfl rfl, hvk ▸ hsp, hT, hΓ, BC.Ctx.Le.refl _, hvk ▸ hsub,
                     hvk ▸ hs, hst, hhid⟩
       · exact .inr (Value.FoldDrop_m70D.cons hc hdrop)
+  | @variants T n τs vs V k w u R π hget _ ih =>
+      intro Α ad Γw hwf hah hΓ
+      have hnV : n < V.length := hwf.variants_lt_length_ksb
+      simp only [Value.AnchorsHidden] at hah
+      obtain ⟨hk, hw⟩ := List.getElem?_eq_some_iff.mp hget
+      simp only [Value.WellFormed] at hwf
+      obtain ⟨-, -, hvs⟩ := hwf
+      have hwfw : w.WellFormed D Δ Γ Α ad := hw ▸ Values.WellFormed.get hvs k hk
+      have hahw : w.AnchorsHidden := hw ▸ Values.AnchorsHidden.get hah k hk
+      have hc : (Value.variants T n τs vs V).childAt (.field k) = some w := by
+        simp [Value.childAt, hget]
+      rcases ih hn hwfw hahw hΓ with ⟨Γe, τe, hwk, hd⟩ | hdrop
+      · simp only [Value.toBC]
+        have hk' : (vs.map Value.toBC)[k]? = some w.toBC := by simp [hget]
+        exact .inl ⟨Γe, τe, .variants (BC.Variants.lookup_set_self hnV) hk' hwk, hd⟩
+      · exact .inr (Value.FoldDrop_m70D.cons hc hdrop)
   | @fakeMutLoan α w u R π _ ih =>
       intro Α ad Γw hwf hah hΓ
       simp only [Value.WellFormed] at hwf

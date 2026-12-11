@@ -107,6 +107,9 @@ theorem PlaceEval.congrEnv_m306B {Γ : BC.LftCtx} {Ω Ω' : Env} {π π' : Path}
   | fieldAdt hv hg hP hi ih =>
       subst hv
       exact .fieldAdt rfl hg hP (ih (hclosed.child (e := .field _) trivial hg) hk)
+  | fieldVariants hv hg hP hi ih =>
+      subst hv
+      exact .fieldVariants rfl hg hP (ih (hclosed.child (e := .field _) trivial hg) hk)
 
 /-- A lookup inside the current frame depends on the current frame's bindings only. -/
 theorem Env.lookup_congrCur_m306B {Ω Ω' : Env} {i : Nat}

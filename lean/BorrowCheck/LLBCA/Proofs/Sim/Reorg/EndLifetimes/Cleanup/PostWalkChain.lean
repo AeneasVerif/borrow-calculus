@@ -65,7 +65,8 @@ theorem Write.adt_prefix {v v' nv : Value} {a S : PathElems} {e : PathElem}
   | var hv | derefBox hv | derefMutBorrow hv | cyclicMutBorrow hv | pinnedMutBorrow hv
   | deadMutBorrow hv | deadShrBorrow hv
   | virtualMutLoan hv | fakeMutLoan hv | bot hv | shrLoan hv | activatedResBorrow hv | resLoan hv
-  | activatedResLoan hv | cyclicResLoan hv | fieldTuple hv | ifThenElse hv => cases hv
+  | activatedResLoan hv | cyclicResLoan hv | fieldTuple hv | fieldVariants hv | ifThenElse hv =>
+      cases hv
 
 /-! ### The facts of a raise -/
 
@@ -906,7 +907,8 @@ theorem Value.MbCorr.write {v v' old nv : Value} {R P₁ Pr : PathElems} (hw : W
         | var hv | derefBox hv | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv
         | deadMutBorrow hv | deadShrBorrow hv
         | fakeMutLoan hv | bot hv | shrLoan hv | activatedResBorrow hv | resLoan hv
-        | activatedResLoan hv | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | ifThenElse hv =>
+        | activatedResLoan hv | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | fieldVariants hv
+        | ifThenElse hv =>
             simp_all
 
 /-- **The mutable borrows of a raised folded value with a rewritten field.** -/
@@ -1061,7 +1063,8 @@ theorem Env.contentAbove_toBC {Ω : Env} {p : Nat} {Q : PathElems} {K K' : Value
       | var hv | derefBox hv | cyclicMutBorrow hv | pinnedMutBorrow hv | virtualMutLoan hv
       | deadMutBorrow hv | deadShrBorrow hv
       | fakeMutLoan hv | bot hv | shrLoan hv | activatedResBorrow hv | resLoan hv
-      | activatedResLoan hv | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | ifThenElse hv =>
+      | activatedResLoan hv | cyclicResLoan hv | fieldTuple hv | fieldAdt hv | fieldVariants hv
+        | ifThenElse hv =>
           simp_all
 
 /-- **The pre-wrap `frozen_kill_steps` across the rewrite of a folded value in correspondence**
@@ -2355,9 +2358,11 @@ theorem Env.anchorRewrite_carryCurF_m605B {Γ : BC.LftCtx} {Ω : Env}
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs halOut hwfOut hmbOut hsbOut
     (hwK.acKept hrK hQ.bot_not_mem hanc)
   have hwf' := hb.wellFormedAndLive_of_hidden_eq hD (hwf.mono_allowDead)
+  have hvv := Env.VariantsValid.update_of_hiddenWf_m637 hwf'.allLive hinv.hiddenWf hget hb.hidden_eq
+    (hwK.toBC_congr hrK hto)
   have hr : Reorg D Δ Γ Ω Γ (Ω.update i out) :=
     Reorg.single (DirectReorg.subtype rfl (hb.envSubtype (Env.frames_update _ _ _).symm)
-      hwf'.allLive)
+      hwf'.allLive hvv)
   have hh : (Ω.update i out).hidden = Ω.hidden := hb.hidden_eq
   have ha : (Ω.update i out).anchors = Ω.anchors := hb.anchors_eq
   have hK : Env.hctx Γ (Ω.update i out) = Env.hctx Γ Ω := hb.hctx_eq

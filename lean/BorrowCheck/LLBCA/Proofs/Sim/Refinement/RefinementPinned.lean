@@ -235,9 +235,9 @@ theorem InitialViews.pinnedMutBorrow_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
       cases heq
       cases he
       exact ⟨_, rfl, hc⟩
-  case h_20 => exact ⟨c', h, InitialViews.refl c'⟩
+  case h_21 => exact ⟨c', h, InitialViews.refl c'⟩
   case h_1 | h_2 | h_3 | h_4 | h_5 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 | h_14
-    | h_15 | h_16 | h_17 | h_18 | h_19 => simp_all
+    | h_15 | h_16 | h_17 | h_18 | h_19 | h_20 => simp_all
 
 theorem InitialViews.mutBorrow_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {r c' : Value} {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime} {τ_p_0 τ_p : BC.Ty}
@@ -251,9 +251,9 @@ theorem InitialViews.mutBorrow_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
       cases heq
       cases he
       exact ⟨_, rfl, hc⟩
-  case h_20 => exact ⟨c', h, InitialViews.refl c'⟩
+  case h_21 => exact ⟨c', h, InitialViews.refl c'⟩
   case h_1 | h_2 | h_3 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 | h_14
-    | h_15 | h_16 | h_17 | h_18 | h_19 => simp_all
+    | h_15 | h_16 | h_17 | h_18 | h_19 | h_20 => simp_all
 
 theorem InitialViews.mutLoan_fwd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {s : Value} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Ty}
@@ -275,9 +275,9 @@ theorem InitialViews.adt_fwd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases heq
       cases he
       exact ⟨_, rfl, hc⟩
-  case h_20 => exact ⟨cs, h.symm, InitialViewsList.refl cs⟩
+  case h_21 => exact ⟨cs, h.symm, InitialViewsList.refl cs⟩
   case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_12 | h_13 | h_14
-    | h_15 | h_16 | h_17 | h_18 | h_19 => simp_all
+    | h_15 | h_16 | h_17 | h_18 | h_19 | h_20 => simp_all
 
 /-- The visible children of related values are related. -/
 theorem InitialViews.visibleChildAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -286,7 +286,7 @@ theorem InitialViews.visibleChildAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     ∃ d, w.visibleChildAt e = some d ∧ InitialViews D Δ Γ c d := by
   unfold InitialViews at h
   split at h
-  case h_20 =>
+  case h_21 =>
       cases h
       exact ⟨c, hc, InitialViews.refl c⟩
   case h_2 =>
@@ -367,6 +367,20 @@ theorem InitialViews.visibleChildAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
               subst hc
               exact ⟨_, rfl, hr⟩
           | _ => simp [Value.visibleChildAt] at hc
+  case h_20 =>
+      obtain ⟨he, hr⟩ := h
+      cases he
+      cases e with
+      | field k =>
+          simp only [Value.visibleChildAt] at hc ⊢
+          split at hc
+          · rename_i hnV
+            rw [if_pos hnV]
+            have hr' := hr.getElem? k
+            rw [hc] at hr'
+            exact Option.Rel.exists_of_some hr'
+          · cases hc
+      | _ => simp [Value.visibleChildAt] at hc
   case h_1 | h_5 | h_6 | h_7 | h_10 | h_12 | h_14 | h_15 | h_16 | h_18 | h_19 =>
       simp [Value.visibleChildAt] at hc
 
@@ -376,7 +390,7 @@ theorem InitialViews.visibleChildAt_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     ∃ c, v.visibleChildAt e = some c ∧ InitialViews D Δ Γ c d := by
   unfold InitialViews at h
   split at h
-  case h_20 =>
+  case h_21 =>
       cases h
       exact ⟨d, hd, InitialViews.refl d⟩
   case h_2 =>
@@ -457,6 +471,20 @@ theorem InitialViews.visibleChildAt_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
               subst hd
               exact ⟨_, rfl, hr⟩
           | _ => simp [Value.visibleChildAt] at hd
+  case h_20 =>
+      obtain ⟨he, hr⟩ := h
+      cases he
+      cases e with
+      | field k =>
+          simp only [Value.visibleChildAt] at hd ⊢
+          split at hd
+          · rename_i hnV
+            rw [if_pos hnV]
+            have hr' := hr.getElem? k
+            rw [hd] at hr'
+            exact Option.Rel.some_right_tu hr'
+          · cases hd
+      | _ => simp [Value.visibleChildAt] at hd
   case h_1 | h_5 | h_6 | h_7 | h_10 | h_12 | h_14 | h_15 | h_16 | h_18 | h_19 =>
       simp [Value.visibleChildAt] at hd
 
@@ -504,6 +532,10 @@ theorem InitialViews.upToFoldedChildAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       | ifThenElse => exact .some h.2
       | var | deref | loan | cycle | bot | field => exact .none
   case h_20 =>
+      cases e with
+      | field i => exact h.2.getElem? i
+      | var | deref | loan | cycle | bot | ifThenElse => exact .none
+  case h_21 =>
       cases h
       cases v.upToFoldedChildAt e with
       | none => exact .none
@@ -557,9 +589,9 @@ theorem InitialViews.adt_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases heq
       cases he
       exact ⟨_, rfl, hc⟩
-  case h_20 => exact ⟨ds, h, InitialViewsList.refl ds⟩
+  case h_21 => exact ⟨ds, h, InitialViewsList.refl ds⟩
   case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_12 | h_13 | h_14
-    | h_15 | h_16 | h_17 | h_18 | h_19 => simp_all
+    | h_15 | h_16 | h_17 | h_18 | h_19 | h_20 => simp_all
 
 /-! ### Current views -/
 
@@ -673,6 +705,9 @@ theorem CurrentViewSpine.of_write {Γ : BC.LftCtx} {v v' new w : Value} {Pi : Pa
   | deadMutBorrow hv hPi hout hw ih | deadShrBorrow hv hPi hout hw ih
   | resLoan hv hPi hout hw ih | activatedResLoan hv hPi hout hw ih
   | cyclicResLoan hv hPi hout hw ih | ifThenElse hv hPi hout hw ih =>
+      subst_vars
+      cases hspine
+  | fieldVariants hv hget hPi hout hw ih =>
       subst_vars
       cases hspine
 
@@ -845,6 +880,19 @@ theorem Forgettable.visibleChild {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
                   exact ⟨_, _, h⟩
               | _ => simp_all
           | _ => simp [Value.visibleChildAt] at hc
+  | variants T n τs vs V =>
+      cases e with
+      | field k =>
+          simp only [Value.visibleChildAt] at hc
+          split at hc
+          · obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.mp hc
+            cases hf with
+            | variants hv hfields _ =>
+                cases hv
+                exact ⟨_, _, hfields k hk⟩
+            | _ => simp_all
+          · cases hc
+      | _ => simp [Value.visibleChildAt] at hc
   | _ => simp [Value.visibleChildAt] at hc
 
 /-- A mutable borrow on a current-view spine of a forgettable well-formed value has its
@@ -1127,6 +1175,26 @@ theorem CyclicRepr.visibleChildAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
               simp only [Value.visibleChildAt] at hc ⊢
               exact hl.lookup hc
           | _ => simp [Value.visibleChildAt] at hc
+  | variants T n τs cs V =>
+      rcases h.invert with ⟨ds, V', rfl, ⟨F, hF⟩, hl⟩ | ⟨ds, rfl, hl⟩
+      · cases e with
+        | field k =>
+            simp only [Value.visibleChildAt] at hc ⊢
+            split at hc
+            · rename_i hnV
+              obtain ⟨W, hW, hlenW, -⟩ := hF.inv_variants
+              obtain ⟨-, -, rfl⟩ := BC.Ty.variants.inj hW
+              rw [if_pos (by omega)]
+              exact hl.lookup hc
+            · cases hc
+        | _ => simp [Value.visibleChildAt] at hc
+      · cases e with
+        | field k =>
+            simp only [Value.visibleChildAt] at hc ⊢
+            split at hc
+            · exact hl.lookup hc
+            · cases hc
+        | _ => simp [Value.visibleChildAt] at hc
   | _ => simp [Value.visibleChildAt] at hc
 
 theorem CyclicRepr.visibleAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -1139,10 +1207,33 @@ theorem CyclicRepr.visibleAlong {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       obtain ⟨d, hd, hcd⟩ := h.visibleChildAt hc
       exact Value.visibleAlong_cons.mpr ⟨d, hd, ih hcd hcP⟩
 
-/-- Backwards, a visible child of the target is a visible child of the source, unless the
-    source is a folded value without existential lifetimes that the target exposes. -/
+/-- The actual constructor of a well-formed set of variants has an entry in the set. -/
+theorem Value.WellFormed.variants_lt_length {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {a : Bool} {T : String} {n : Nat} {τs : List BC.Ty} {vs : List Value}
+    {V : List (Option (List BC.Ty))}
+    (hw : (Value.variants T n τs vs V).WellFormed D Δ Γ Α a) : n < V.length := by
+  obtain ⟨-, ⟨T_d, hd, hn, hVwf, -⟩, -⟩ := hw
+  obtain ⟨-, ⟨T_d', hd', -, hlenV, -⟩, -⟩ := BC.Ty.WellFormedL.variants_iff.mp hVwf.toL
+  obtain rfl := hd.unique hd'
+  rw [List.length_set] at hlenV
+  omega
+
+/-- Every set of variants read in a well-formed value has an entry for its actual
+    constructor. -/
+theorem Value.WellFormed.variants_reads_lt_length {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {a : Bool} {v : Value} (hD : D.WellFormed)
+    (hw : v.WellFormed D Δ Γ Α a) :
+    ∀ P T n τs vs V, Read v P (.variants T n τs vs V) → n < V.length := by
+  intro P T n τs vs V hr
+  exact (hw.read_at hr hD).variants_lt_length
+
+/-- Backwards, a visible child of the target comes from a visible child of the source, or from a
+    field of a folded source value. A set of variants of the source whose actual constructor has
+    no entry (`hV` excludes it) shows no field, while the constructor application it may become
+    does. -/
 theorem CyclicRepr.visibleChildAt_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w d : Value} {e : PathElem} (h : CyclicRepr D Δ Γ v w)
+    (hV : ∀ T n τs vs V, v = .variants T n τs vs V → n < V.length)
     (hd : w.visibleChildAt e = some d) :
     (∃ c, v.visibleChildAt e = some c ∧ CyclicRepr D Δ Γ c d) ∨
       ∃ (T : String) (n : Nat) (αs : Option AdtHeader) (τs : List BC.Ty)
@@ -1210,8 +1301,35 @@ theorem CyclicRepr.visibleChildAt_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
               subst hd
               exact .inl ⟨_, rfl, hr⟩
           | _ => simp [Value.visibleChildAt] at hd
+  | variants T n τs ds V' =>
+      obtain ⟨cs, V, rfl, ⟨F, hF⟩, hl⟩ := h.invert_back
+      cases e with
+      | field k =>
+          simp only [Value.visibleChildAt] at hd
+          split at hd
+          · rename_i hnV
+            obtain ⟨W, hW, hlenW, -⟩ := hF.inv_variants
+            obtain ⟨-, -, rfl⟩ := BC.Ty.variants.inj hW
+            obtain ⟨c, hc, hcd⟩ := hl.lookup_back hd
+            refine .inl ⟨c, ?_, hcd⟩
+            simp only [Value.visibleChildAt]
+            rw [if_pos (by omega)]
+            exact hc
+          · cases hd
+      | _ => simp [Value.visibleChildAt] at hd
   | adt T n q' αs τs ds ηs ζ' φ' =>
-      obtain ⟨q, αs₀, cs, ζ, φ, rfl, hq, hl, -⟩ := h.invert_back
+      rcases h.invert_back with ⟨q, αs₀, cs, ζ, φ, rfl, hq, hl, -⟩ |
+        ⟨cs, V, rfl, rfl, rfl, hl, -⟩
+      case inr =>
+        cases e with
+        | field k =>
+            simp only [Value.visibleChildAt] at hd
+            obtain ⟨c, hc, hcd⟩ := hl.lookup_back hd
+            refine .inl ⟨c, ?_, hcd⟩
+            simp only [Value.visibleChildAt]
+            rw [if_pos (hV _ _ _ _ _ rfl)]
+            exact hc
+        | _ => simp [Value.visibleChildAt] at hd
       cases q' with
       | false => simp [Value.visibleChildAt] at hd
       | true =>
@@ -1243,7 +1361,8 @@ theorem CyclicRepr.visibleAlong_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : 
       intro v w h hwf hw
       obtain ⟨d, hd, hdS⟩ := Value.visibleAlong_cons.mp hw
       obtain ⟨Α, a, hwv⟩ := hwf
-      rcases h.visibleChildAt_back hd with ⟨c, hc, hcd⟩ |
+      rcases h.visibleChildAt_back
+          (fun _ _ _ _ _ he => (he ▸ hwv).variants_lt_length) hd with ⟨c, hc, hcd⟩ |
         ⟨T, n, αs, τs, cs, ηs, ζ, φ, k, c, T_d, rfl, rfl, hc, hcd, hT, hex⟩
       · have hch := Value.childAt_of_visibleChildAt hc
         have hrc : Read v [e] c := Read.cons_iff.mpr ⟨c, hch, .base rfl rfl⟩
@@ -1310,7 +1429,8 @@ theorem Env.selfrefInvariants_cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ
   · intro Q k S T n αs τs υs ηs ζ φ υ α₀ hr hvQ hη hυ hvυ
     have hvQ₀ := hrel.visibleAlongUpToFolded_back hvQ
     obtain ⟨r, hr₀, hrr⟩ := hrel.read_back hr
-    obtain ⟨q, αs₀, cs, ζ₀, φ₀, rfl, hq, hl, -⟩ := hrr.invert_back
+    obtain ⟨q, αs₀, cs, ζ₀, φ₀, rfl, hq, hl, -⟩ | ⟨-, -, -, hq', -⟩ := hrr.invert_back
+    case inr => cases hq'
     have hq0 : q = false := by
       rcases hq with ⟨hq, -⟩ | ⟨hq, -⟩
       · exact hq.symm

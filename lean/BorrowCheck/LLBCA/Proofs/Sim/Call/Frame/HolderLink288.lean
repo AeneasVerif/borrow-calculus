@@ -376,6 +376,44 @@ theorem Value.StructAtD.write_link_m288I {lt : Bool} {v : Value} {τ : BC.Ty} {P
                     (HX.shift hxH hcc))
               · exact .cons (by rw [List.getElem?_set_ne hjk]; exact hwk) hυ h'
           | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+  | @variants T n cn hd τs' vs ηs ζ φ τs Vv υs k w υ u P hltV hnV hwk hυ h' ih =>
+      cases W with
+      | nil => exact absurd rfl (hW (.field k) P)
+      | cons e W =>
+          obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw
+          have hcc := hc
+          cases e with
+          | field j =>
+              simp only [Value.childAt] at hc
+              by_cases hjk : j = k
+              · subst hjk
+                rw [hwk] at hc
+                cases hc
+                exact .variants hltV hnV (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ
+                  (ih hw' (fun e Y h => hW e Y (by rw [h]; rfl))
+                    (fun h n hr => hx (by rw [h]) n (Read.cons_iff.mpr ⟨_, hcc, hr⟩))
+                    (HX.shift hxH hcc))
+              · exact .variants hltV hnV (by rw [List.getElem?_set_ne hjk]; exact hwk) hυ h'
+          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
+  | @vField T n τsF vs VF τF k w υ u P hltV hwk hυ h' ih =>
+      cases W with
+      | nil => exact absurd rfl (hW (.field k) P)
+      | cons e W =>
+          obtain ⟨c, c', hc, hw', rfl⟩ := Write.cons_tuD hw
+          have hcc := hc
+          cases e with
+          | field j =>
+              simp only [Value.childAt] at hc
+              by_cases hjk : j = k
+              · subst hjk
+                rw [hwk] at hc
+                cases hc
+                exact .vField hltV (List.getElem?_set_self (List.getElem?_eq_some_iff.mp hwk).1) hυ
+                  (ih hw' (fun e Y h => hW e Y (by rw [h]; rfl))
+                    (fun h n hr => hx (by rw [h]) n (Read.cons_iff.mpr ⟨_, hcc, hr⟩))
+                    (HX.shift hxH hcc))
+              · exact .vField hltV (by rw [List.getElem?_set_ne hjk]; exact hwk) hυ h'
+          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.childAt] at hc
   | @adt T n cn hd τs' vs ηs ζ φ T_d αsT τsT k w τ u P hT hwk hτ h' ih =>
       cases W with
       | nil => exact absurd rfl (hW (.field k) P)

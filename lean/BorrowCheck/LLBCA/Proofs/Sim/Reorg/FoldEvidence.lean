@@ -115,6 +115,9 @@ theorem Env.SimInvariant.wellFormed_killSet {D : BC.DeclCtx} {Δ : TyVarCtx}
     | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
         simp only [BC.Ty.AllFrozen] at hτ ⊢
         exact ⟨ih₀ hτ.1, ih₁ hτ.2⟩
+    | variants T τs V _ ihV =>
+        simp only [BC.Ty.AllFrozen] at hτ ⊢
+        exact fun υs hυs υ hυ => ihV υs hυs υ hυ (hτ υs hυs υ hυ)
   have hfrozenCtx :
       BC.Ctx.Le Γ.frozenOnly (Γ.kill Alpha).frozenOnly := by
     constructor

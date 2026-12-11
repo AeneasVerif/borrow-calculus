@@ -133,6 +133,19 @@ theorem Write.childAt_isSome_m437A {y nt y' : Value} {e : PathElem} {Z : PathEle
               · simp [Value.pinChildAt, Value.visibleChildAt, hi]
               · simp [Value.pinChildAt, Value.visibleChildAt, hij]
 
+  | @fieldVariants v v_n out υ_f υ' T n τs υs V f projs Pi hv hget hp hout hinner =>
+      subst hv hout
+      have hi : f < υs.length := (List.getElem?_eq_some_iff.mp hget).1
+      cases e' with
+      | var | deref | loan | cycle | bot | ifThenElse =>
+          simp [Value.pinChildAt, Value.visibleChildAt]
+      | field j =>
+          rcases eq_or_ne f j with rfl | hij
+          · by_cases hn : n < V.length
+            · simp [Value.pinChildAt, Value.visibleChildAt, hi, hn]
+            · simp [Value.pinChildAt, Value.visibleChildAt, hi, hn]
+          · simp [Value.pinChildAt, Value.visibleChildAt, hij]
+
 /-- A write through a child the node does not convert keeps the node's BC view. -/
 theorem Write.toBC_invisibleChild_m437A {y nt y' : Value} {e : PathElem} {Z : PathElems}
     (hw : Write y (e :: Z) nt y') (hv : y.visibleChildAt e = none) : y'.toBC = y.toBC := by
@@ -182,6 +195,16 @@ theorem Write.toBC_invisibleChild_m437A {y nt y' : Value} {e : PathElem} {Z : Pa
               obtain ⟨αs, θ₀⟩ := hdr
               simp only [Value.toBC]
       | true => simp [Value.visibleChildAt, hget] at hv
+
+  | @fieldVariants v v_n out υ_f υ' T n τs υs V f projs Pi hv' hget hp hout hinner =>
+      subst hv' hout
+      injection hp with he
+      subst he
+      simp only [Value.visibleChildAt, hget] at hv
+      split at hv
+      · cases hv
+      · rename_i hn
+        simp only [Value.toBC, List.set_eq_of_length_le (Nat.le_of_not_lt hn)]
 
 /-- **A write at a position the root does not see keeps the root's BC view** (V2): the first node
     of the path whose next child is not converted absorbs it. -/
@@ -402,6 +425,12 @@ theorem Value.LoanSpineAlong.cons_m454A {act : Bool} {v c : Value} {e : PathElem
               exact ⟨c, hc, h'⟩
           | _ => exact h.elim
       | false => simp [Value.LoanSpineAlong] at h
+  | variants T n τs vs V =>
+      cases e with
+      | field i =>
+          simp only [Value.childAt] at hc
+          exact ⟨c, hc, h'⟩
+      | _ => exact h.elim
   | fakeMutLoan _ w =>
       cases e with
       | loan =>

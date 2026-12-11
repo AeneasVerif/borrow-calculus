@@ -110,7 +110,7 @@ theorem Env.KillStepsCarryV.anchor_m191A {L Φ : Nat → Finset Lifetime} {Ξ Θ
   rw [hW]
   refine Env.CallerKillStepsV.iterate_write k' hr hw
     (fun _ => by rw [Value.toBC_fold_content h vs]; exact BC.Subtype.refl' _)
-    (fun π' hp hq _ => ?_) hk'
+    (.inr (by rw [Value.toBC_fold_content h vs])) (fun π' hp hq _ => ?_) hk'
   obtain ⟨hr', hw'⟩ := EnvWrite.iterate_outFrames_at hr hw k' hp hq
   obtain ⟨p', Q'⟩ := π'
   change Q' = Q at hq
@@ -145,11 +145,8 @@ theorem Env.OuterFormsCarry.anchor_m191A {L : Nat → Finset Lifetime} {Ξ Θ : 
     Env.OuterFormsCarry D Δ L Ξ Ω Ξ Ω' := by
   have hctx : Env.hctx Ξ.thaw Ω' = Env.hctx Ξ.thaw Ω :=
     Env.hctx_congr (fun a => by rw [hh]) (fun q => by rw [ha])
-  have hbc : ∀ (G : BC.LftCtx) (Α : BC.LftSet), BC.Subtype D Δ.toBC G Α
-      (Value.adt T n false h τs vs' ηs ζ φ).toBC (Value.adt T n false h τs vs ηs ζ φ).toBC :=
-    fun G Α => by
-      rw [Value.toBC_fold_content h vs]
-      exact BC.Subtype.refl' _
+  have hbc : (Value.adt T n false h τs vs' ηs ζ φ).toBC = (Value.adt T n false h τs vs ηs ζ φ).toBC := by
+    rw [Value.toBC_fold_content h vs]
   have hch : ∀ β, Env.chain Ω β = Env.chain Ω' β :=
     Env.chain_congr_perm (fun x => by rw [hh]) (fun q => by rw [ha])
   have hchain : ∀ {q q' : Path} {α₀ : Lifetime},
@@ -200,13 +197,14 @@ theorem Env.OuterFormsCarry.anchor_m191A {L : Nat → Finset Lifetime} {Ξ Θ : 
             obtain ⟨u, hu, huR⟩ := Read.cons_iff.mp hmR
             simp only [Value.childAt, Option.some.injEq] at hu
             subst hu
-            have hsub := Write.subtype_back_le hwr huR (hbc (Env.hctx Ξ.thaw Ω))
             unfold HasType at ht ⊢
-            exact (hsub ∅).trans ht
+            rw [Write.toBC_congr hwr huR hbc]
+            exact ht
         | base hp _ => cases hp
         | var | derefBox | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | bot
         | deadMutBorrow | deadShrBorrow | shrLoan | activatedResBorrow | resLoan | activatedResLoan
-        | cyclicResLoan | fieldTuple | fieldAdt | ifThenElse => simp_all
+        | cyclicResLoan | fieldTuple | fieldAdt | fieldVariants
+      | ifThenElse => simp_all
 
 end Call
 

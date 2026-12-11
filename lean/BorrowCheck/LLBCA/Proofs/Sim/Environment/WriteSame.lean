@@ -36,6 +36,8 @@ private theorem read_write_same {v w : Value} {P : PathElems}
       exact .fieldTuple hv hg hp (by simpa only [set_same hg] using hv) ih
   | fieldAdt hv hg hp hr ih =>
       exact .fieldAdt hv hg hp (by simpa only [set_same hg] using hv) ih
+  | fieldVariants hv hg hp hr ih =>
+      exact .fieldVariants hv hg hp (by simpa only [set_same hg] using hv) ih
 
 private theorem update_same {Ω : Env} {i : Nat} {v : Value}
     (h : Ω.lookup i = some v) : Ω.update i v = Ω := by

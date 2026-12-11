@@ -91,7 +91,7 @@ theorem Value.EndLifetimes.forgetSourceAt_none_back {D : BC.DeclCtx} {Ξ : BC.Lf
   | lit | var | mutLoan | cyclicMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrowNone
     | resBorrow | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box
     | botNone | tuple | mutBorrow | deadMutBorrowNone | cyclicMutBorrow | pinnedMutBorrow
-    | virtualMutLoan | adt | cons | fnPtr | ifThenElse =>
+    | virtualMutLoan | adt | cons | fnPtr | ifThenElse | variants =>
       subst_vars; cases e with | deref | loan | bot | var | cycle | field | ifThenElse => simp_all [Value.forgetSourceAt]
 
 theorem Value.EndLifetimes.hardInitLfts_eq {D : BC.DeclCtx} {Ξ : BC.LftCtx}
@@ -101,7 +101,7 @@ theorem Value.EndLifetimes.hardInitLfts_eq {D : BC.DeclCtx} {Ξ : BC.LftCtx}
     | deadShrBorrowSome | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
     | activatedResLoan | cyclicResLoan | box | botNone | botSome | tuple | mutBorrow
     | deadMutBorrowNone | deadMutBorrowSome | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
-    | adt | cons | fnPtr | ifThenElse =>
+    | adt | cons | fnPtr | ifThenElse | variants =>
     subst_vars
     simp [Value.hardInitLfts]
 
@@ -113,7 +113,7 @@ theorem Value.EndLifetimes.isContentContainer_back {D : BC.DeclCtx} {Ξ : BC.Lft
     | deadShrBorrowSome | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan
     | activatedResLoan | cyclicResLoan | box | botNone | botSome | tuple | mutBorrow
     | deadMutBorrowNone | deadMutBorrowSome | cyclicMutBorrow | pinnedMutBorrow | virtualMutLoan
-    | adt | cons | fnPtr | ifThenElse =>
+    | adt | cons | fnPtr | ifThenElse | variants =>
     subst_vars
     simp_all [Value.IsContentContainer]
 
@@ -190,7 +190,7 @@ theorem Value.dropDeadHidden_forgetSourceAt_back {v : Value}
   | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | resBorrow
     | activatedResBorrow | cyclicResBorrow | activatedResLoan | cyclicResLoan | box | adt
-    | fnPtr | ifThenElse =>
+    | fnPtr | ifThenElse | variants =>
       cases e with
       | deref | loan | bot | var | cycle | field | ifThenElse =>
         simp_all [Value.dropDeadHidden, Value.forgetSourceAt]
@@ -210,7 +210,7 @@ theorem Value.dropDeadHidden_hardInitLfts {v : Value} (hv : ∀ ℓ w, v ≠ .sh
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | resBorrow
     | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box
-    | adt | fnPtr | ifThenElse =>
+    | adt | fnPtr | ifThenElse | variants =>
       simp [Value.dropDeadHidden, Value.hardInitLfts]
 
 theorem Value.dropDeadHidden_isContentContainer_back {v : Value}
@@ -232,7 +232,7 @@ theorem Value.dropDeadHidden_isContentContainer_back {v : Value}
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
     | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | resBorrow
     | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan | box
-    | fnPtr | ifThenElse =>
+    | fnPtr | ifThenElse | variants =>
       simp_all [Value.dropDeadHidden, Value.IsContentContainer]
 
 /-- Back along a drop correspondence, a path crossing no forgettability source in the target
