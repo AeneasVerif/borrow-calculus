@@ -537,15 +537,53 @@ to every type in the environment.
   caption: [Reorganization rules],
 )
 
-Reorg-Fold folds the constructor application at a place, hiding the lifetimes
-$#ov($gamma_l$)$, which must occur nowhere else.
-Reorg-Unfold reveals the existential lifetimes of a structure as fresh lifetimes.
-Reorg-Forget-MutableBorrow forgets a live mutable borrow; its kill-step may fold constructor
-applications of its current reached without crossing a borrow or a loan, and its current is
-forgettable assuming that the hidden lifetimes outlive the borrow.
-The two rules that hide lifetimes (Reorg-Fold and Reorg-Forget-MutableBorrow) require the
-input environment to be endable when they hide some lifetime: a hidden lifetime may later be
-revealed and ended in another frame, which could not check the dead borrows of this one.
+Reorg-Fold folds a constructor application with existential lifetimes
+$#ov($gamma_l$)$, which must not be used anywhere else.
+Reorg-Unfold unfolds a structure type, revealing its existential lifetimes as fresh lifetimesx.
+We use Reorg-Forget-MutableBorrow to forget a mutable borrow: this is the most powerful
+operation, as it allows folding existential lifetimes below the mutable borrow
+_while assuming they outlive the borrow's lifetime_.
+
+#info[
+The two rules that consume lifetimes (Reorg-Fold and Reorg-Forget-MutableBorrow) require the
+input environment to be endable: we need this in the simulation proofs of the function calls.
+
+Counter-example:
+
+```rust
+struct S {
+  exists 'a,
+  b : Box<mut_loan 'a u32>,
+}
+
+fn g(s : S) {
+  // Unfold s, revealing 'a as a fresh 'a2:
+  // s -> S { b : Box<mut_loan 'a2 u32> }
+  // End 'a2:
+  // s -> S { b : Box<u32> }
+  *s.b = 1; // or drop the box
+}
+
+fn f() {
+  let b = Box::new(0);
+  let p0 = &mut *b; // fresh lifetime 'a
+  // b  -> Box<mut_loan 'a u32>
+  // p0 -> &'a mut u32
+  let p1 = &mut *p0; // fresh lifetime 'c
+  // p0 -> &'a mut (u32 | mut_loan 'c u32)
+  // p1 -> &'c mut u32
+  // Shorten the lifetime of p0 to ∅:
+  // p0 -> &∅ mut (u32 | mut_loan 'c u32)
+  // p0 no longer mentions 'a: we lost the link between 'a and its reborrow.
+  // p0 is not endable as we don't have mut_loan 'c u32 <= u32.
+  let s = S { b : move b };
+  // Without the endability premise, we can fold s back, hiding 'a.
+  // s -> S
+  g(move s);
+  let x = *p1; // p1 is still live for BC
+}
+```
+]
 
 #info[
 We use symbolic values (and the rules Reorg-FreshSymbolic and
