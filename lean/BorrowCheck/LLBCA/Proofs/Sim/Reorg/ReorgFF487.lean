@@ -14,8 +14,9 @@ simulation performs keep R10.3 (`Env.FoldedFieldsAtEmpty`):
 * **Fold** (G0): the new fold's fields are typed at `∅` by `FoldValue`'s own premise, moved to the
   new environment's context; the place is an unfolded path (BC has no field projection of a fold),
   so no folded ancestor is rewritten (`Env.FoldedFieldsAtEmpty.foldWrite_m487A`);
-* **Forget-MutableBorrow** (G0): the kill-step folds along fold paths (no folded ancestor), each a
-  `FoldValue`, then the borrow is put below a `⊥` (`Env.FoldedFieldsAtEmpty.forgetMB_m487A`);
+* **Forget-MutableBorrow** (G0): the kill-step folds along no-borrow-loan paths (no folded
+  ancestor), each a `FoldValue`, then the borrow is put below a `⊥`
+  (`Env.FoldedFieldsAtEmpty.forgetMB_m487A`);
 * **SubstLifetimes / CollapseLifetimes** (G1): `Value.FFAR.substLifetimes` in the tight substituted
   context, which `Env.hctx_substLifetimes_le` weakens to the new environment's
   (`Env.FoldedFieldsAtEmpty.substLifetimes_m487A`);
@@ -32,18 +33,19 @@ namespace BorrowCheck.LLBCA
 section
 variable {D : BC.DeclCtx} {Δ : TyVarCtx}
 
-/-- A fold path crosses no folded value (`Value.FoldPath`: boxes, tuples, constructed ADTs). -/
-theorem Value.FoldPath.notFolded_m487A :
+/-- A no-borrow-loan path crosses no folded value (`Value.NoBorrowLoanPath`: boxes, tuples,
+    constructed ADTs). -/
+theorem Value.NoBorrowLoanPath.notFolded_m487A :
     ∀ (Q : PathElems) {v x : Value} {e : PathElem} {T : PathElems},
-      v.FoldPath (Q ++ e :: T) → Read v Q x → x.NotFoldedHd
+      v.NoBorrowLoanPath (Q ++ e :: T) → Read v Q x → x.NotFoldedHd
   | [], v, x, e, T, h, hr => by
       cases Read.det hr (.base rfl rfl)
       rintro T₀ n αs θ₀ τs vs ηs ζ φ rfl
-      simp [Value.FoldPath] at h
+      simp [Value.NoBorrowLoanPath] at h
   | e' :: Q, v, x, e, T, h, hr => by
       obtain ⟨c, hc, hcr⟩ := Read.cons_iff.mp hr
       rw [List.cons_append] at h
-      refine Value.FoldPath.notFolded_m487A Q (v := c) (e := e) (T := T) ?_ hcr
+      refine Value.NoBorrowLoanPath.notFolded_m487A Q (v := c) (e := e) (T := T) ?_ hcr
       cases v with
       | box w =>
           cases e' with
@@ -51,7 +53,7 @@ theorem Value.FoldPath.notFolded_m487A :
               simp only [Value.childAt, Option.some.injEq] at hc
               subst hc
               exact h
-          | var | loan | cycle | bot | field | ifThenElse => simp [Value.FoldPath] at h
+          | var | loan | cycle | bot | field | ifThenElse => simp [Value.NoBorrowLoanPath] at h
       | tuple vs =>
           cases e' with
           | field i =>
@@ -60,7 +62,7 @@ theorem Value.FoldPath.notFolded_m487A :
               rw [hc] at hw
               cases hw
               exact hP
-          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.FoldPath] at h
+          | var | deref | loan | cycle | bot | ifThenElse => simp [Value.NoBorrowLoanPath] at h
       | adt T₁ n₁ cons hd τs vs ηs ζ φ =>
           cases cons with
           | true =>
@@ -71,29 +73,29 @@ theorem Value.FoldPath.notFolded_m487A :
                   rw [hc] at hw
                   cases hw
                   exact hP
-              | var | deref | loan | cycle | bot | ifThenElse => simp [Value.FoldPath] at h
-          | false => simp [Value.FoldPath] at h
+              | var | deref | loan | cycle | bot | ifThenElse => simp [Value.NoBorrowLoanPath] at h
+          | false => simp [Value.NoBorrowLoanPath] at h
       | lit | var | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
       | pinnedMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
       | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
-      | cyclicResLoan | bot | fnPtr | ifThenElse | variants => simp [Value.FoldPath] at h
+      | cyclicResLoan | bot | fnPtr | ifThenElse | variants => simp [Value.NoBorrowLoanPath] at h
 
-/-- **R10.3 across a write along a fold path.** -/
-theorem Value.FFAR.write_foldPath_m487A {Γ : BC.LftCtx} {v v' nv : Value} {P : PathElems}
-    (h : v.FFAR D Δ Γ) (hP : v.FoldPath P) (hw : Write v P nv v') (hnv : nv.FFAR D Δ Γ) :
+/-- **R10.3 across a write along a no-borrow-loan path.** -/
+theorem Value.FFAR.write_noBorrowLoanPath_m487A {Γ : BC.LftCtx} {v v' nv : Value} {P : PathElems}
+    (h : v.FFAR D Δ Γ) (hP : v.NoBorrowLoanPath P) (hw : Write v P nv v') (hnv : nv.FFAR D Δ Γ) :
     v'.FFAR D Δ Γ :=
   h.write_noFold_m487A hw hnv fun Q _ _ _ hQ hx =>
-    Value.FoldPath.notFolded_m487A Q (hQ ▸ hP) hx
+    Value.NoBorrowLoanPath.notFolded_m487A Q (hQ ▸ hP) hx
 
 /-- **The kill-step folds of Forget-MutableBorrow keep R10.3** (G0): each step folds, along a
-    fold path, a constructor application by `FoldValue` (its fields typed at `∅` in the fold's
-    context, weakened to `Γ'`). -/
+    no-borrow-loan path, a constructor application by `FoldValue` (its fields typed at `∅` in the
+    fold's context, weakened to `Γ'`). -/
 theorem Value.FFAR.foldChain_m487A {Γf Γ' : BC.LftCtx} {β : Option Lifetime} {n : Nat}
     {Pis : List PathElems} {γss : List (List Lifetime)} {vs us us' : List Value}
     (hlenPi : Pis.length = γss.length) (hlenγ : γss.length = n) (hlenv : vs.length = n + 1)
     (hlenu : us.length = n) (hlenu' : us'.length = n)
     (hstep : ∀ k (hk : k < n),
-      vs[k].FoldPath Pis[k] ∧ Read vs[k] Pis[k] us[k] ∧
+      vs[k].NoBorrowLoanPath Pis[k] ∧ Read vs[k] Pis[k] us[k] ∧
         FoldValue D Δ Γf β γss[k] us[k] us'[k] ∧ Write vs[k] Pis[k] us'[k] vs[k + 1])
     (hle : BC.Ctx.Le Γf Γ') (h0 : (vs[0]'(by omega)).FFAR D Δ Γ') :
     ∀ k (hk : k < n + 1), (vs[k]'(by omega)).FFAR D Δ Γ' := by
@@ -105,7 +107,7 @@ theorem Value.FFAR.foldChain_m487A {Γf Γ' : BC.LftCtx} {β : Option Lifetime} 
       have hk' : k < n := by omega
       obtain ⟨hP, hr, hf, hw⟩ := hstep k hk'
       have hv := ih (by omega)
-      exact hv.write_foldPath_m487A hP hw (hf.ffar hle (hv.read hr))
+      exact hv.write_noBorrowLoanPath_m487A hP hw (hf.ffar hle (hv.read hr))
 
 /-- **Fold keeps R10.3** (G0, Reorg-Fold at an unfolded place): the folded value `v'` replaces
     the constructor application `v`; `FoldValue`'s field premise (at `∅`, in the fold's context
@@ -133,7 +135,7 @@ theorem Env.FoldedFieldsAtEmpty.forgetMB_m487A {Γ Γ' Γf : BC.LftCtx} {Ω : En
     (hlenPi : Pis.length = γss.length) (hlenγ : γss.length = n) (hlenv : vs.length = n + 1)
     (hlenu : us.length = n) (hlenu' : us'.length = n) (hv0 : vs[0] = v₀)
     (hstep : ∀ k (hk : k < n),
-      vs[k].FoldPath Pis[k] ∧ Read vs[k] Pis[k] us[k] ∧
+      vs[k].NoBorrowLoanPath Pis[k] ∧ Read vs[k] Pis[k] us[k] ∧
         FoldValue D Δ Γf β γss[k] us[k] us'[k] ∧ Write vs[k] Pis[k] us'[k] vs[k + 1])
     (hw : Write root P (.bot (some (.mutBorrow ℓ β₀ β τ_p_0 τ_p vs[n])) τ_b) out)
     (hle : BC.Ctx.Le (Env.hctx Γ Ω) (Env.hctx Γ' (Ω.update i out)))

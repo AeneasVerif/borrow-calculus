@@ -621,9 +621,9 @@ theorem killSet_emptyset_eq (Γ : BC.LftCtx) : Γ.kill ∅ = Γ := by
   · simp [BC.LftCtx.kill]
   · simp [BC.LftCtx.kill]
 
-/-- Subtyping lifts along a borrow-free path (`fold_path`). -/
-theorem bcFoldPath_subtype_write {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
-    {τ : BC.Ty} {P : BC.PathElems} (hp : BC.FoldPath τ P) :
+/-- Subtyping lifts along a borrow-free path (`no_borrow_loan_path`). -/
+theorem bcNoBorrowLoanPath_subtype_write {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {τ : BC.Ty} {P : BC.PathElems} (hp : BC.NoBorrowLoanPath τ P) :
     ∀ {υ υ' out : BC.Ty}, BC.Ty.Read τ P υ → BC.Ty.Write τ P υ' out →
       (∀ Α, BC.Subtype D Δ Γ Α υ υ') → ∀ Α, BC.Subtype D Δ Γ Α τ out := by
   induction hp with
@@ -782,7 +782,7 @@ theorem bcForget_nil_envSubtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.Lft
     (h0 : τs[0] = τ_c)
     (hH : (∅ : Finset BC.Lifetime) = γss.flatten.toFinset)
     (hsteps : ∀ k (hk : k < n),
-        BC.FoldPath τs[k] Pis[k] ∧
+        BC.NoBorrowLoanPath τs[k] Pis[k] ∧
         BC.Ty.Read τs[k] Pis[k] υs[k] ∧
         BC.Fold D Δ (Γ.killOpt (some β)) γss[k] υs[k] υs'[k] ∧
         BC.Ty.Write τs[k] Pis[k] υs'[k] τs[k + 1])
@@ -820,7 +820,7 @@ theorem bcForget_nil_envSubtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.Lft
         have hfold' := hfold
         rw [hnil k (by omega)] at hfold'
         exact .trans (ih (by omega) Α)
-          (bcFoldPath_subtype_write hpath hread hwr
+          (bcNoBorrowLoanPath_subtype_write hpath hread hwr
             (bcFold_nil_subtype hfold' (bcRead_arityOk hread (harity k (by omega)))) Α)
   have hstep : BC.SubtypeM D Δ (Γ.killOpt (some β)) ∅ .regular τ_c τ_p := by
     have h := hchain n le_rfl ∅

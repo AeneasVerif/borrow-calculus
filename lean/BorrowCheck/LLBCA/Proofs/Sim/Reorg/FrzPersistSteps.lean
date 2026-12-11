@@ -37,7 +37,7 @@ theorem ForgetSteps.of_rule {Δ : TyVarCtx} {Γ : BC.LftCtx} {β : Lifetime} {v�
     (hlenPi : Pis.length = γss.length) (hlenγ : γss.length = n) (hlenv : vs.length = n + 1)
     (hlenu : us.length = n) (hlenu' : us'.length = n) (h0 : vs[0] = v₀)
     (hsteps : ∀ k (hk : k < n),
-      vs[k].FoldPath Pis[k] ∧
+      vs[k].NoBorrowLoanPath Pis[k] ∧
       Read vs[k] Pis[k] us[k] ∧
       FoldValue D Δ Γ (some β) γss[k] us[k] us'[k] ∧
       Write vs[k] Pis[k] us'[k] vs[k + 1])

@@ -439,34 +439,34 @@ inductive Fold (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (γs : List Lifetime)
       (∀ k (hk : k < υs.length), Subtype D Δ Γ ∅ υs[k] τf[k]) →
       Fold D Δ Γ γs v₀ v₁
 
-/-- `fold_path(τ, Π)`: `Π` goes through boxes and fields only (no borrow, no loan).
+/-- `no_borrow_loan_path(τ, Π)`: `Π` goes through boxes and fields only (no borrow, no loan).
 
-    The reference defines `fold_path` by equations (`false` otherwise); it is
+    The reference defines `no_borrow_loan_path` by equations (`false` otherwise); it is
     mechanized as an inductive judgement with one constructor per equation whose
     right-hand side is not `false`. -/
-@[rules "Borrow-free paths", "FoldPath", typst "pfoldpath" [true, true] false]
-inductive FoldPath : Ty → PathElems → Prop where
+@[rules "Borrow-free paths", "NoBorrowLoanPath", typst "pnoborrowloanpath" [true, true] false]
+inductive NoBorrowLoanPath : Ty → PathElems → Prop where
   | empty : ∀ {τ : Ty} {projs : PathElems},
       projs = [] →
-      FoldPath τ projs
+      NoBorrowLoanPath τ projs
   | box : ∀ {v τ : Ty} {projs Pi : PathElems},
       v = .box τ →
       projs = .deref :: Pi →
-      FoldPath τ Pi →
-      FoldPath v projs
+      NoBorrowLoanPath τ Pi →
+      NoBorrowLoanPath v projs
   | fieldTuple : ∀ {v τ_i : Ty} {τs : List Ty} {i : Nat} {projs Pi : PathElems},
       v = .tuple τs →
       τs[i]? = some τ_i →
       projs = .field i :: Pi →
-      FoldPath τ_i Pi →
-      FoldPath v projs
+      NoBorrowLoanPath τ_i Pi →
+      NoBorrowLoanPath v projs
   | fieldCons : ∀ {v υ_f : Ty} {T : String} {n : Nat} {τs υs : List Ty} {f : Nat}
       {projs Pi : PathElems},
       v = .cons T n τs υs →
       υs[f]? = some υ_f →
       projs = .field f :: Pi →
-      FoldPath υ_f Pi →
-      FoldPath v projs
+      NoBorrowLoanPath υ_f Pi →
+      NoBorrowLoanPath v projs
 
 /-- The reorganization judgement `𝒟, Δ ⊢ Γ, Ω ⇛ Γ', Ω'`
     (`doc/BC/12-reorganization.typ`). -/
@@ -567,7 +567,7 @@ inductive Reorg (D : DeclCtx) (Δ : TyVarCtx) :
       τs[0] = τ_c →
       H = γss.flatten.toFinset →
       (∀ k (hk : k < n),
-        FoldPath τs[k] Pis[k] ∧
+        NoBorrowLoanPath τs[k] Pis[k] ∧
         Ty.Read τs[k] Pis[k] υs[k] ∧
         Fold D Δ (Γ.killOpt (some β)) γss[k] υs[k] υs'[k] ∧
         Ty.Write τs[k] Pis[k] υs'[k] τs[k + 1]) →
@@ -668,10 +668,10 @@ attribute [docRule "Unfold"] Reorg.unfold
 attribute [docRule "Forget-MutableBorrow"] Reorg.forgetMutBorrow
 attribute [docRule "FreshSymbolic"] Reorg.freshSymbolic
 attribute [docRule "Cons"] Fold.cons
-attribute [docRule "Empty"] FoldPath.empty
-attribute [docRule "Box"] FoldPath.box
-attribute [docRule "FieldTuple"] FoldPath.fieldTuple
-attribute [docRule "FieldCons"] FoldPath.fieldCons
+attribute [docRule "Empty"] NoBorrowLoanPath.empty
+attribute [docRule "Box"] NoBorrowLoanPath.box
+attribute [docRule "FieldTuple"] NoBorrowLoanPath.fieldTuple
+attribute [docRule "FieldCons"] NoBorrowLoanPath.fieldCons
 attribute [docRule "AddIfThenElse-True"] Reorg.addIfThenElseTrue
 attribute [docRule "AddIfThenElse-False"] Reorg.addIfThenElseFalse
 

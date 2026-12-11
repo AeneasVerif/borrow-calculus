@@ -43,10 +43,10 @@ theorem Value.PmbAnchorsHidden.adt_fields {K : BC.LftCtx} {T T' : String} {n n' 
         | var | deref | loan | cycle | bot | field _ | ifThenElse => rfl
       exact h (e :: Q) ℓ α₀ β τ_p_0 τ_p τ_c u (Read.cons_iff.mpr ⟨c, he.trans hc, hrc⟩) hα
 
-/-- A fold path goes from a node to its child. -/
-theorem Value.FoldPath.child {w c : Value} {e : PathElem} {P : PathElems}
-    (h : w.FoldPath (e :: P)) (hc : w.childAt e = some c) : c.FoldPath P := by
-  unfold Value.FoldPath at h
+/-- A no-borrow-loan path goes from a node to its child. -/
+theorem Value.NoBorrowLoanPath.child {w c : Value} {e : PathElem} {P : PathElems}
+    (h : w.NoBorrowLoanPath (e :: P)) (hc : w.childAt e = some c) : c.NoBorrowLoanPath P := by
+  unfold Value.NoBorrowLoanPath at h
   split at h
   next => simp_all
   next v Pi => simp_all [Value.childAt]
@@ -60,16 +60,16 @@ theorem Value.FoldPath.child {w c : Value} {e : PathElem} {P : PathElems}
       simp_all
   next => exact h.elim
 
-/-- **A fold path crosses no pinned mutable borrow.** -/
-theorem Value.FoldPath.not_pinned_above : ∀ {w : Value} {R S : PathElems} {ℓ : LoanId}
+/-- **A no-borrow-loan path crosses no pinned mutable borrow.** -/
+theorem Value.NoBorrowLoanPath.not_pinned_above : ∀ {w : Value} {R S : PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {β : Option Lifetime} {τ_p_0 τ_p τ_c : BC.Ty} {u : Value},
-    w.FoldPath (R ++ .deref :: S) → ¬ Read w R (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u)
+    w.NoBorrowLoanPath (R ++ .deref :: S) → ¬ Read w R (.pinnedMutBorrow ℓ α₀ β τ_p_0 τ_p τ_c u)
   | w, [], S, ℓ, α₀, β, τ_p_0, τ_p, τ_c, u, h, hr => by
       obtain rfl := Read.det hr (Read.base rfl rfl)
-      simp [Value.FoldPath] at h
+      simp [Value.NoBorrowLoanPath] at h
   | w, e :: R, S, ℓ, α₀, β, τ_p_0, τ_p, τ_c, u, h, hr => by
       obtain ⟨c, hc, hrc⟩ := Read.cons_iff.mp hr
-      exact Value.FoldPath.not_pinned_above (Value.FoldPath.child h hc) hrc
+      exact Value.NoBorrowLoanPath.not_pinned_above (Value.NoBorrowLoanPath.child h hc) hrc
 
 open Classical in
 /-- **Reorg-Fold keeps `Env.PmbAnchorsHidden`**: the fold has no anchor and the fields of the

@@ -108,8 +108,8 @@ theorem fold_substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
         simpa only [List.getElem_map] using BC.Subtype.trans h₁ h₂.1
 
 /-- A borrow-free path under a symbol renaming. -/
-theorem foldPath_substSymbols {τ : BC.Ty} {P : BC.PathElems} (h : BC.FoldPath τ P)
-    (ρ : SymbolicId → SymbolicId) : BC.FoldPath (τ.substSymbolicIds ρ) P := by
+theorem noBorrowLoanPath_substSymbols {τ : BC.Ty} {P : BC.PathElems} (h : BC.NoBorrowLoanPath τ P)
+    (ρ : SymbolicId → SymbolicId) : BC.NoBorrowLoanPath (τ.substSymbolicIds ρ) P := by
   induction h with
   | empty he => exact .empty he
   | box hv hp _ ih =>
@@ -170,7 +170,7 @@ inductive BCForgetStep (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx) (Ω 
       τs[0] = τ_c →
       H = γss.flatten.toFinset →
       (∀ k (hk : k < n),
-        BC.FoldPath τs[k] Pis[k] ∧
+        BC.NoBorrowLoanPath τs[k] Pis[k] ∧
         BC.Ty.Read τs[k] Pis[k] υs[k] ∧
         BC.Fold D Δ (Γ.killOpt (some β)) γss[k] υs[k] υs'[k] ∧
         BC.Ty.Write τs[k] Pis[k] υs'[k] τs[k + 1]) →
@@ -242,7 +242,7 @@ theorem BCForgetStep.renameSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ Γ' :
     obtain ⟨hfp, hrd, hfold, hwr⟩ := hsteps k hk
     have hwυ := read_wellFormed hrd (hchain k (by omega))
     simp only [List.getElem_map]
-    exact ⟨foldPath_substSymbols hfp ρ, hrd.substSymbolicIds ρ,
+    exact ⟨noBorrowLoanPath_substSymbols hfp ρ, hrd.substSymbolicIds ρ,
       fold_substSymbols hD hfold hwυ ρ, hwr.substSymbolicIds ρ⟩
   · simpa only [List.getElem_map, value_lifetimes_substSymbols] using hHlif
   · simpa only [List.getElem_map] using
@@ -553,8 +553,8 @@ theorem fold_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ' : BC.LftCtx}
         exact hs
 
 /-- A borrow-free path under a substitution. -/
-theorem foldPath_subst {τ : BC.Ty} {P : BC.PathElems} (h : BC.FoldPath τ P)
-    (σ : BC.RenSubst) : BC.FoldPath (τ.subst σ) P := by
+theorem noBorrowLoanPath_subst {τ : BC.Ty} {P : BC.PathElems} (h : BC.NoBorrowLoanPath τ P)
+    (σ : BC.RenSubst) : BC.NoBorrowLoanPath (τ.subst σ) P := by
   induction h with
   | empty he => exact .empty he
   | box hv hp _ ih =>
@@ -844,7 +844,7 @@ theorem callee_forgetStep
     (hlenυ : υs.length = n) (hlenυ' : υs'.length = n) (hτ0 : κs[0] = τ_c)
     (hH : H = γss.flatten.toFinset)
     (hsteps : ∀ k (hk : k < n),
-      BC.FoldPath κs[k] Pis[k] ∧
+      BC.NoBorrowLoanPath κs[k] Pis[k] ∧
       BC.Ty.Read κs[k] Pis[k] υs[k] ∧
       BC.Fold D f_d.tyVarCtx (Ξ.killOpt (some β)) γss[k] υs[k] υs'[k] ∧
       BC.Ty.Write κs[k] Pis[k] υs'[k] κs[k + 1])
@@ -1002,8 +1002,8 @@ theorem callee_forgetStep
       (callee_type_variable_wellFormed hσty hw) htypes hcl hndk
       (fold_substSymbols hD hfold hwυ θ) (hwυ.substSymbolicIds θ)
     simp only [List.getElem_map]
-    exact ⟨foldPath_subst (foldPath_substSymbols hfp θ) σ, read_subst (hrd.substSymbolicIds θ),
-      hfσ, write_subst (hwr.substSymbolicIds θ)⟩
+    exact ⟨noBorrowLoanPath_subst (noBorrowLoanPath_substSymbols hfp θ) σ,
+      read_subst (hrd.substSymbolicIds θ), hfσ, write_subst (hwr.substSymbolicIds θ)⟩
   · rw [hflat]
     exact hnd.map_on fun x hx y _ he => hsep x y (hnotsig x hx) he
   · intro x hx

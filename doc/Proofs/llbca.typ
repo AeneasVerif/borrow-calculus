@@ -5338,7 +5338,7 @@ $zeta^?$ becomes the fold anchor.
         $#avmb($ell$, $beta_0$, $beta$, $tau_(p,0)$, $tau_p$, $v_0$)$, $pi$)$,
       $#ov($Pi_k$).#kw("length") = #ov($#ov($gamma$)_k$).#kw("length") = n
         quad H = {#ov($gamma$)_0 #pconcat dots #pconcat #ov($gamma$)_(n-1)}$,
-      $forall k < n. quad #pfoldpath($v_k$, $Pi_k$)
+      $forall k < n. quad #pnoborrowloanpath($v_k$, $Pi_k$)
         quad #jreadty($v_k$, $Pi_k$, $u_k$)
         quad #jfoldv($cal(D)$, $Delta$, $Gamma$, $beta$, $#ov($gamma$)_k$, $u_k$, $u'_k$)
         quad #jwritety($v_k$, $Pi_k$, $u'_k$, $v_(k+1)$)$,
@@ -5387,7 +5387,7 @@ Reorg-Fold and Reorg-Forget-MutableBorrow remove the hidden lifetimes from $Gamm
 Reorg-Unfold reveals them under the names that BC chooses, renaming them in all of $Omega$.
 Reorg-Forget-MutableBorrow folds only constructors with existential lifetimes, so that a folded
 value with a fold anchor has hidden lifetimes, and only at borrow-free paths, as BC:
-$#pfoldpath($v$, $Pi$)$ holds when $Pi$ goes through boxes, tuple fields and fields of
+$#pnoborrowloanpath($v$, $Pi$)$ holds when $Pi$ goes through boxes, tuple fields and fields of
 constructor applications ($#kw("cons") = #lltrue$) only.
 Reorg-RenameHidden renames, in all of $Omega$, lifetimes that BC does not see (in particular
 the hidden ones), away from the names BC is about to choose.

@@ -255,16 +255,16 @@ def Value.VisibleAlongUpToFolded : Value → PathElems → Prop
   | .ifThenElse _ _ v _ _, .ifThenElse :: Pi => v.VisibleAlongUpToFolded Pi
   | _, _ :: _ => False
 
-/-- `fold_path(v, Π)`: `Π` goes through boxes, tuple fields and fields of constructor
+/-- `no_borrow_loan_path(v, Π)`: `Π` goes through boxes, tuple fields and fields of constructor
     applications only, as BC's borrow-free paths (`doc/Proofs/llbca.typ`, § Self-referential
     values, Reorg-Forget-MutableBorrow). -/
-@[typst "pfoldpath" [true, true] false]
-def Value.FoldPath : Value → PathElems → Prop
+@[typst "pnoborrowloanpath" [true, true] false]
+def Value.NoBorrowLoanPath : Value → PathElems → Prop
   | _, [] => True
-  | .box v, .deref :: Pi => v.FoldPath Pi
-  | .tuple vs, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.FoldPath Pi
-  | .adt _ _ true _ _ vs _ _ _, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.FoldPath Pi
-  /- No step into a set of variants, as BC's `FoldPath`. -/
+  | .box v, .deref :: Pi => v.NoBorrowLoanPath Pi
+  | .tuple vs, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.NoBorrowLoanPath Pi
+  | .adt _ _ true _ _ vs _ _ _, .field i :: Pi => ∃ v, vs[i]? = some v ∧ v.NoBorrowLoanPath Pi
+  /- No step into a set of variants, as BC's `NoBorrowLoanPath`. -/
   | _, _ :: _ => False
 
 /-- `π` is *visible up to folded values* in `Ω` (`doc/Proofs/llbca.typ`, § Self-referential
@@ -1474,7 +1474,7 @@ inductive Reorg (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (hlenu' : us'.length = n) →
       vs[0] = v₀ →
       (∀ k (hk : k < n),
-        vs[k].FoldPath Pis[k] ∧
+        vs[k].NoBorrowLoanPath Pis[k] ∧
         Read vs[k] Pis[k] us[k] ∧
         FoldValue D Δ Γ (some β) γss[k] us[k] us'[k] ∧
         Write vs[k] Pis[k] us'[k] vs[k + 1]) →

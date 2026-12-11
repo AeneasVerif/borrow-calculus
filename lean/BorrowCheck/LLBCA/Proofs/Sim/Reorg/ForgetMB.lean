@@ -61,13 +61,14 @@ theorem Env.AnchorsAcyclic.addSource {Ω Ω' : Env} {β : Lifetime} (h : Env.Anc
 
 At Reorg-Forget-MutableBorrow the borrow `MB(ℓ, β₀, β, …, v₀)` becomes the bottom
 `⊥(MB(ℓ, β₀, β, …, vs[n]))`, where `vs[n]` is `v₀` with constructor values folded at the anchor `β`
-along fold paths (boxes, tuples, constructor values: no borrow, no bottom). The new anchors are `β`,
-dead in `kill(Γ, β₀)` (`β ≤ β₀`); the folds keep the fields, so `anchors_contained` is unchanged. -/
+along no-borrow-loan paths (boxes, tuples, constructor values: no borrow, no bottom). The new
+anchors are `β`, dead in `kill(Γ, β₀)` (`β ≤ β₀`); the folds keep the fields, so
+`anchors_contained` is unchanged. -/
 
-/-- A write along a fold path keeps `anchors_dead` and `anchors_contained` when the written node
-    does. -/
-theorem Write.anchors_of_foldPath {Γ Γk : BC.LftCtx} {v new out old : Value} {P : PathElems}
-    (hw : Write v P new out) (hfp : v.FoldPath P) (hr : Read v P old)
+/-- A write along a no-borrow-loan path keeps `anchors_dead` and `anchors_contained` when the
+    written node does. -/
+theorem Write.anchors_of_noBorrowLoanPath {Γ Γk : BC.LftCtx} {v new out old : Value} {P : PathElems}
+    (hw : Write v P new out) (hfp : v.NoBorrowLoanPath P) (hr : Read v P old)
     (hdn : old.AnchorsDead Γk → new.AnchorsDead Γk)
     (hcn : old.AnchorsContained Γ → new.AnchorsContained Γ) :
     (v.AnchorsDead Γk → out.AnchorsDead Γk) ∧
@@ -101,11 +102,11 @@ theorem Write.anchors_of_foldPath {Γ Γk : BC.LftCtx} {v new out old : Value} {
         exact Values.AnchorsContained.set hc' (h.2 hvi)
   | fieldVariants hv _ hP _ _ _ =>
       subst hv hP
-      exact absurd hfp (by simp [Value.FoldPath])
+      exact absurd hfp (by simp [Value.NoBorrowLoanPath])
   | @fieldAdt v new out υ_f υ' T n cons αs? τs υs ηs ζ φ f projs Pi hv hget hP hout hinner ih =>
       subst hv hP hout
       cases cons with
-      | false => exact absurd hfp (by simp [Value.FoldPath])
+      | false => exact absurd hfp (by simp [Value.NoBorrowLoanPath])
       | true =>
           obtain ⟨u, hu, hfu⟩ := hfp
           rw [hget] at hu
@@ -129,7 +130,7 @@ theorem Write.anchors_of_foldPath {Γ Γk : BC.LftCtx} {v new out old : Value} {
   | activatedResBorrow hv hP | resLoan hv hP | activatedResLoan hv hP | cyclicResLoan hv hP
   | ifThenElse hv hP =>
       subst hv hP
-      exact absurd hfp (by simp [Value.FoldPath])
+      exact absurd hfp (by simp [Value.NoBorrowLoanPath])
 
 /-- A fold at the anchor `ζ` replaces a constructor value by a folded value with the same fields. -/
 theorem FoldValue.anchors {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ Γk : BC.LftCtx}
@@ -151,7 +152,7 @@ theorem Value.AnchorsContained.forgetMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hlenPi : Pis.length = n) (hlenγ : γss.length = n) (hlenv : vs.length = n + 1)
     (hlenu : us.length = n) (hlenu' : us'.length = n)
     (hsteps : ∀ k (hk : k < n),
-      vs[k].FoldPath Pis[k] ∧
+      vs[k].NoBorrowLoanPath Pis[k] ∧
       Read vs[k] Pis[k] us[k] ∧
       FoldValue D Δ Γ₀ (some β) γss[k] us[k] us'[k] ∧
       Write vs[k] Pis[k] us'[k] vs[k + 1])
@@ -168,7 +169,7 @@ theorem Value.AnchorsContained.forgetMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
         obtain ⟨hd, hc⟩ := ih (by omega)
         obtain ⟨hfp, hr, hfv, hw⟩ := hsteps k (by omega)
         have hnode := hfv.anchors (Γ := Γ) hβ
-        have h := hw.anchors_of_foldPath hfp hr hnode.1 hnode.2
+        have h := hw.anchors_of_noBorrowLoanPath hfp hr hnode.1 hnode.2
         exact ⟨h.1 hd, h.2 hc⟩
   exact key n le_rfl
 

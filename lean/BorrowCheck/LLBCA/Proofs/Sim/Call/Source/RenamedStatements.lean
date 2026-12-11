@@ -112,9 +112,9 @@ theorem Fold.layoutEquivalent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- A borrow-free path and the value read along it, transported along a layout
     equivalence. -/
-private theorem FoldPath.layoutEquivalent {D : DeclCtx} {τ : Ty} {P : PathElems}
-    (hp : FoldPath τ P) : ∀ {v u : Ty}, Ty.Read τ P u → Ty.LayoutEquivalent D v τ →
-      FoldPath v P ∧ ∃ u', Ty.Read v P u' ∧ Ty.LayoutEquivalent D u' u := by
+private theorem NoBorrowLoanPath.layoutEquivalent {D : DeclCtx} {τ : Ty} {P : PathElems}
+    (hp : NoBorrowLoanPath τ P) : ∀ {v u : Ty}, Ty.Read τ P u → Ty.LayoutEquivalent D v τ →
+      NoBorrowLoanPath v P ∧ ∃ u', Ty.Read v P u' ∧ Ty.LayoutEquivalent D u' u := by
   induction hp with
   | empty he =>
       subst he
@@ -161,7 +161,7 @@ theorem forget_chain_layoutEquivalent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
     (hlenPi : Pis.length = n) (hlenγ : γss.length = n) (hlenτ : τs.length = n + 1)
     (hlenυ : υs.length = n) (hlenυ' : υs'.length = n)
     (hsteps : ∀ k (hk : k < n),
-      FoldPath τs[k] Pis[k] ∧
+      NoBorrowLoanPath τs[k] Pis[k] ∧
       Ty.Read τs[k] Pis[k] υs[k] ∧
       Fold D Δ Γ γss[k] υs[k] υs'[k] ∧
       Ty.Write τs[k] Pis[k] υs'[k] τs[k + 1])
@@ -173,7 +173,7 @@ theorem forget_chain_layoutEquivalent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       (∀ k (hk : k ≤ m), Ty.LayoutEquivalent D τs_a[k] (τs[k]'(by omega)) ∧
         τs_a[k].WellFormedV D Δ ∧ (τs[k]'(by omega)).WellFormedV D Δ) ∧
       ∀ k (hk : k < m),
-        FoldPath τs_a[k] (Pis[k]'(by omega)) ∧
+        NoBorrowLoanPath τs_a[k] (Pis[k]'(by omega)) ∧
         Ty.Read τs_a[k] (Pis[k]'(by omega)) υs_a[k] ∧
         Fold D Δ Γ (γss[k]'(by omega)) υs_a[k] (υs'[k]'(by omega)) ∧
         Ty.Write τs_a[k] (Pis[k]'(by omega)) (υs'[k]'(by omega)) τs_a[k + 1] := by
@@ -191,7 +191,7 @@ theorem forget_chain_layoutEquivalent {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       have hmn : m < n := by omega
       obtain ⟨hfp, hrd, hfold, hwr⟩ := hsteps m hmn
       obtain ⟨hrelm, hwam, hwm⟩ := hrel m le_rfl
-      obtain ⟨hfp', u, hrd', hu⟩ := FoldPath.layoutEquivalent hfp hrd hrelm
+      obtain ⟨hfp', u, hrd', hu⟩ := NoBorrowLoanPath.layoutEquivalent hfp hrd hrelm
       have hwu := LLBCA.Call.read_wellFormed hrd' hwam
       have hwυ := LLBCA.Call.read_wellFormed hrd hwm
       have hfold' := Fold.layoutEquivalent hD hfold hu hwu hwυ

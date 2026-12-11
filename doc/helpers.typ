@@ -347,8 +347,8 @@
 #let pnoshared(o, pi) = $#box[#raw("no_shared")$(#o, #pi)$]$
 /// Fold judgement: 𝒟, Δ, Γ ⊢ τ ↝^fold_γ⃗ τ'
 #let jfold(dctx, delta, g, gs, a, b) = $#dctx, #delta, #g tack.r #a arrow.r.squiggly^#kw("fold")_#gs #b$
-/// Borrow-free path: fold_path(τ, Π)
-#let pfoldpath(t, pi) = $#box[#raw("fold_path")$(#t, #pi)$]$
+/// Borrow-free path: no_borrow_loan_path(τ, Π)
+#let pnoborrowloanpath(t, pi) = $#box[#raw("no_borrow_loan_path")$(#t, #pi)$]$
 
 /// Boolean disjunction of two `inside` flags.
 #let borelse(a, b) = $#a or #b$

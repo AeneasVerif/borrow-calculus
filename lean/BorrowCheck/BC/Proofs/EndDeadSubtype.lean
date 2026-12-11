@@ -320,8 +320,8 @@ section paths
 variable {Γ : LftCtx}
 
 /-- A borrow-free path of a type is one of its `endDead` image. -/
-theorem FoldPath.endDead {τ : Ty} {P : PathElems} (h : FoldPath τ P) :
-    FoldPath (τ.endDeadLifetimes Γ) P := by
+theorem NoBorrowLoanPath.endDead {τ : Ty} {P : PathElems} (h : NoBorrowLoanPath τ P) :
+    NoBorrowLoanPath (τ.endDeadLifetimes Γ) P := by
   induction h with
   | empty hp => exact .empty hp
   | box hv hp _ ih =>

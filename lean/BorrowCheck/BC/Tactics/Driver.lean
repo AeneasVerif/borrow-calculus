@@ -1810,7 +1810,7 @@ syntax bcForgetFold := &"fold " bc_place (&" with" (ppSpace BorrowCheck.BC.Synta
 syntax (name := bcForgetMut) "bc_forget_mut " bc_place (" {" bcForgetFold,* "}")? : tactic
 
 /-- The projections of `q` below `*p`, as path elements. -/
-def foldPath (p q : Place) : TacticM (List PathElem) := do
+def noBorrowLoanPath (p q : Place) : TacticM (List PathElem) := do
   let pre := p.projs ++ [Proj.deref]
   unless q.var == p.var && pre.isPrefixOf q.projs do
     throwError "bc_forget_mut: the fold place is not below the forgotten borrow"
@@ -1834,7 +1834,7 @@ def foldPath (p q : Place) : TacticM (List PathElem) := do
   let mut Pis := #[]
   let mut γss := #[]
   for f in folds do
-    Pis := Pis.push (← foldPath pv (← evalPlace ⟨f[1]⟩))
+    Pis := Pis.push (← noBorrowLoanPath pv (← evalPlace ⟨f[1]⟩))
     γss := γss.push ((if f[2].getNumArgs == 0 then #[] else f[2][1].getArgs.map lftName).toList.map
       (⟨·⟩ : String → Lifetime))
   -- the unknown lists, of known lengths: computed by unification
@@ -1870,7 +1870,7 @@ def foldPath (p q : Place) : TacticM (List PathElem) := do
     let h0 ← h0.replaceTargetDefEq ty.headBeta
     let [hfp, hrd, hfd, hwr] ← runOn h0 (← `(tactic| refine ⟨?_, ?_, ?_, ?_⟩))
       | throwError "bc_forget_mut: unexpected goals for a fold"
-    premise "bc_forget_mut" "the fold path" (solveTop hfp)
+    premise "bc_forget_mut" "the no-borrow-loan path" (solveTop hfp)
     premise "bc_forget_mut" "the read" (solveTop hrd)
     let hint := if folds[k]![3].getNumArgs == 0 then none else some folds[k]![3][1]
     let fdTy ← whnfR (← instantiateMVars (← hfd.getType))

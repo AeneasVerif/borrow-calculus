@@ -361,16 +361,16 @@ $#ov($gamma_l$)$.
   caption: [Folding a constructor application],
 )
 
-*Borrow-free paths:* $#pfoldpath($tau$, $Pi$)$ states that $Pi$ goes doesn't go
-through borrows or loans (only box dereferences and fields projections):
+*Borrow/loan-free paths:* $#pnoborrowloanpath($tau$, $Pi$)$ states that $Pi$ doesn't go
+through borrows or loans (only box dereferences and field projections):
 $
-  #pfoldpath($tau$, $#pempty$) &::= #kw("true") \
-  #pfoldpath($#tbox($tau$)$, $* :: Pi$) &::= #pfoldpath($tau$, $Pi$) \
-  #pfoldpath($(#ov($tau_i$))$, $.i :: Pi$) &::= #pfoldpath($tau_i$, $Pi$) \
-  #pfoldpath($#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_f$)$)$, $.f :: Pi$)
-    &::= #pfoldpath($upsilon_f$, $Pi$)
+  #pnoborrowloanpath($tau$, $#pempty$) &::= #kw("true") \
+  #pnoborrowloanpath($#tbox($tau$)$, $* :: Pi$) &::= #pnoborrowloanpath($tau$, $Pi$) \
+  #pnoborrowloanpath($(#ov($tau_i$))$, $.i :: Pi$) &::= #pnoborrowloanpath($tau_i$, $Pi$) \
+  #pnoborrowloanpath($#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_f$)$)$, $.f :: Pi$)
+    &::= #pnoborrowloanpath($upsilon_f$, $Pi$)
 $
-and $#pfoldpath($tau$, $Pi$) ::= #kw("false")$ otherwise.
+and $#pnoborrowloanpath($tau$, $Pi$) ::= #kw("false")$ otherwise.
 
 The reorganization rules are:
 
@@ -480,7 +480,7 @@ to every type in the environment.
       $#ov($Pi_k$).#kw("length") = #ov($#ov($gamma$)_k$).#kw("length") = n
         quad tau_0 = tau_c
         quad H = {#ov($gamma$)_0 #pconcat dots #pconcat #ov($gamma$)_(n-1)}$,
-      $forall k < n. quad #pfoldpath($tau_k$, $Pi_k$)
+      $forall k < n. quad #pnoborrowloanpath($tau_k$, $Pi_k$)
         quad #jreadty($tau_k$, $Pi_k$, $upsilon_k$)
         quad #jfold($cal(D)$, $Delta$, $#lkill($Gamma$, $beta$)$, $#ov($gamma$)_k$,
           $upsilon_k$, $upsilon'_k$)

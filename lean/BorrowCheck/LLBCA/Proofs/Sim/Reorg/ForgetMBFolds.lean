@@ -232,9 +232,9 @@ theorem bcWrite_cons {T : String} {n : Nat} {τs υs : List BC.Ty} {υ_f u τ' :
     `ι(Π)`, and a related write-back is matched by an LLBCα write (or by no write, when the
     LLBCα value is kept). -/
 theorem ForgetRel.focus (hLC : ForgetLeafClosed Leaf) {τ : BC.Ty} {P : BC.PathElems}
-    (hp : BC.FoldPath τ P) :
+    (hp : BC.NoBorrowLoanPath τ P) :
     ∀ {v : Value} {u : BC.Ty}, ForgetRel D Δ Γk Leaf v τ → BC.Ty.Read τ P u →
-      ∃ w, v.FoldPath (BC.PathElems.toLLBCA P) ∧ Read v (BC.PathElems.toLLBCA P) w ∧
+      ∃ w, v.NoBorrowLoanPath (BC.PathElems.toLLBCA P) ∧ Read v (BC.PathElems.toLLBCA P) w ∧
         ForgetRel D Δ Γk Leaf w u ∧
         (∀ w' u' τ', ForgetRel D Δ Γk Leaf w' u' → BC.Ty.Write τ P u' τ' →
           ∃ v', Write v (BC.PathElems.toLLBCA P) w' v' ∧ ForgetRel D Δ Γk Leaf v' τ') ∧
@@ -249,7 +249,8 @@ theorem ForgetRel.focus (hLC : ForgetLeafClosed Leaf) {τ : BC.Ty} {P : BC.PathE
         | empty _ hu => exact hu
         | _ => simp_all
       subst hu
-      refine ⟨v, by simp [BC.PathElems.toLLBCA, Value.FoldPath], .base (by simp [BC.PathElems.toLLBCA]) rfl, hv,
+      refine ⟨v, by simp [BC.PathElems.toLLBCA, Value.NoBorrowLoanPath],
+        .base (by simp [BC.PathElems.toLLBCA]) rfl, hv,
         fun w' u' τ' hw' hw => ?_, fun u' τ' hw' hw => ?_⟩
       · have hτ' : τ' = u' := by
           cases hw with
@@ -268,7 +269,8 @@ theorem ForgetRel.focus (hLC : ForgetLeafClosed Leaf) {τ : BC.Ty} {P : BC.PathE
       intro v u hv hr
       obtain ⟨v₀, rfl, hv₀⟩ := hv.inv_box hLC rfl
       obtain ⟨w, hfp, hrd, hw, hwb, hkeep⟩ := ih hv₀ (bcRead_box hr)
-      refine ⟨w, by simpa [BC.PathElems.toLLBCA, BC.PathElem.toLLBCA, Value.FoldPath] using hfp,
+      refine ⟨w,
+        by simpa [BC.PathElems.toLLBCA, BC.PathElem.toLLBCA, Value.NoBorrowLoanPath] using hfp,
         .derefBox rfl (by simp [BC.PathElems.toLLBCA, BC.PathElem.toLLBCA]) hrd, hw,
         fun w' u' τ' hw' hwr => ?_, fun u' τ' hw' hwr => ?_⟩
       · obtain ⟨out, rfl, hwr₀⟩ := bcWrite_box hwr
@@ -288,7 +290,7 @@ theorem ForgetRel.focus (hLC : ForgetLeafClosed Leaf) {τ : BC.Ty} {P : BC.PathE
       obtain ⟨w, hfp, hrd, hw, hwb, hkeep⟩ := ih (hτi ▸ hch i hiw hi) (bcRead_tuple hget hr)
       refine ⟨w, ?_, .fieldTuple rfl hwi (by simp [BC.PathElems.toLLBCA, BC.PathElem.toLLBCA]) hrd,
         hw, fun w' u' τ' hw' hwr => ?_, fun u' τ' hw' hwr => ?_⟩
-      · simp only [BC.PathElems.toLLBCA, List.map_cons, BC.PathElem.toLLBCA, Value.FoldPath]
+      · simp only [BC.PathElems.toLLBCA, List.map_cons, BC.PathElem.toLLBCA, Value.NoBorrowLoanPath]
         exact ⟨ws[i], hwi, hfp⟩
       · obtain ⟨out, rfl, hwr₀⟩ := bcWrite_tuple hget hwr
         obtain ⟨v', hW, hv'⟩ := hwb w' u' out hw' hwr₀
@@ -319,7 +321,7 @@ theorem ForgetRel.focus (hLC : ForgetLeafClosed Leaf) {τ : BC.Ty} {P : BC.PathE
       obtain ⟨w, hfp, hrd, hw, hwb, hkeep⟩ := ih (hτi ▸ hch f hiw hi) (bcRead_cons hget hr)
       refine ⟨w, ?_, .fieldAdt rfl hwi (by simp [BC.PathElems.toLLBCA, BC.PathElem.toLLBCA]) hrd,
         hw, fun w' u' τ' hw' hwr => ?_, fun u' τ' hw' hwr => ?_⟩
-      · simp only [BC.PathElems.toLLBCA, List.map_cons, BC.PathElem.toLLBCA, Value.FoldPath]
+      · simp only [BC.PathElems.toLLBCA, List.map_cons, BC.PathElem.toLLBCA, Value.NoBorrowLoanPath]
         exact ⟨ws[f], hwi, hfp⟩
       · obtain ⟨out, rfl, hwr₀⟩ := bcWrite_cons hget hwr
         obtain ⟨v', hW, hv'⟩ := hwb w' u' out hw' hwr₀
@@ -383,7 +385,7 @@ def ForgetSteps (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (β : Lifetime
     vs[0]? = some v₀ ∧ vs[n]? = some vN ∧
     (∀ (k : Nat) (P : PathElems) (γs : List Lifetime) (v u u' v' : Value), Pis[k]? = some P → γss[k]? = some γs → vs[k]? = some v →
       us[k]? = some u → us'[k]? = some u' → vs[k + 1]? = some v' →
-      v.FoldPath P ∧ Read v P u ∧ FoldValue D Δ Γ (some β) γs u u' ∧ Write v P u' v') ∧
+      v.NoBorrowLoanPath P ∧ Read v P u ∧ FoldValue D Δ Γ (some β) γs u u' ∧ Write v P u' v') ∧
     (∀ (k : Nat) (γs : List Lifetime), γss[k]? = some γs → γs ≠ [])
 
 theorem ForgetSteps.nil {Γ : BC.LftCtx} {β : Lifetime} (v₀ : Value) : ForgetSteps D Δ Γ β v₀ v₀ 0 [] [] [v₀] [] [] := by
@@ -397,7 +399,7 @@ theorem ForgetSteps.snoc {Γ : BC.LftCtx} {β : Lifetime} {v₀ vN vN' u u' : Va
     {Pis : List PathElems} {γss : List (List Lifetime)} {vs us us' : List Value}
     {P : PathElems} {γs : List Lifetime}
     (h : ForgetSteps D Δ Γ β v₀ vN n Pis γss vs us us')
-    (hfp : vN.FoldPath P) (hr : Read vN P u) (hf : FoldValue D Δ Γ (some β) γs u u')
+    (hfp : vN.NoBorrowLoanPath P) (hr : Read vN P u) (hf : FoldValue D Δ Γ (some β) γs u u')
     (hw : Write vN P u' vN') (hne : γs ≠ []) :
     ForgetSteps D Δ Γ β v₀ vN' (n + 1) (Pis ++ [P]) (γss ++ [γs]) (vs ++ [vN']) (us ++ [u])
       (us' ++ [u']) := by
@@ -455,7 +457,7 @@ theorem forget_fold_sequence (hLC : ForgetLeafClosed Leaf)
     (hlenPi : Pis.length = γss.length) (hlenγ : γss.length = n) (hlenτ : τs.length = n + 1)
     (hlenυ : υs.length = n) (hlenυ' : υs'.length = n)
     (hsteps : ∀ k (hk : k < n),
-      BC.FoldPath τs[k] Pis[k] ∧
+      BC.NoBorrowLoanPath τs[k] Pis[k] ∧
       BC.Ty.Read τs[k] Pis[k] υs[k] ∧
       BC.Fold D Δ.toBC Γk γss[k] υs[k] υs'[k] ∧
       BC.Ty.Write τs[k] Pis[k] υs'[k] τs[k + 1])
@@ -562,8 +564,8 @@ theorem forgetLeaf_folded {Γw : BC.LftCtx} {Ω : Env} :
 /-! ### BC's kill-step folds, moved to the LLBCα namespace of symbols -/
 
 /-- A borrow-free path under a symbol renaming. -/
-theorem bcFoldPath_substSymbols {τ : BC.Ty} {P : BC.PathElems} (h : BC.FoldPath τ P)
-    (ρ : SymbolicId → SymbolicId) : BC.FoldPath (τ.substSymbolicIds ρ) P := by
+theorem bcNoBorrowLoanPath_substSymbols {τ : BC.Ty} {P : BC.PathElems} (h : BC.NoBorrowLoanPath τ P)
+    (ρ : SymbolicId → SymbolicId) : BC.NoBorrowLoanPath (τ.substSymbolicIds ρ) P := by
   induction h with
   | empty he => exact .empty he
   | box hv hp _ ih =>
@@ -640,14 +642,14 @@ theorem bcForgetSteps_substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γk : BC
     (hlenPi : Pis.length = γss.length) (hlenγ : γss.length = n) (hlenτ : τs.length = n + 1)
     (hlenυ : υs.length = n) (hlenυ' : υs'.length = n)
     (hsteps : ∀ k (hk : k < n),
-      BC.FoldPath τs[k] Pis[k] ∧
+      BC.NoBorrowLoanPath τs[k] Pis[k] ∧
       BC.Ty.Read τs[k] Pis[k] υs[k] ∧
       BC.Fold D Δ Γk γss[k] υs[k] υs'[k] ∧
       BC.Ty.Write τs[k] Pis[k] υs'[k] τs[k + 1])
     (hw0 : (τs[0]'(by omega)).WellFormedV D Δ) (ρ : SymbolicId → SymbolicId) :
     (∀ k (hk : k ≤ n), (τs[k]'(by omega)).WellFormedV D Δ) ∧
     ∀ k (hk : k < n),
-      BC.FoldPath ((τs.map (BC.Ty.substSymbolicIds ρ))[k]'(by simp; omega)) Pis[k] ∧
+      BC.NoBorrowLoanPath ((τs.map (BC.Ty.substSymbolicIds ρ))[k]'(by simp; omega)) Pis[k] ∧
       BC.Ty.Read ((τs.map (BC.Ty.substSymbolicIds ρ))[k]'(by simp; omega)) Pis[k]
         ((υs.map (BC.Ty.substSymbolicIds ρ))[k]'(by simp; omega)) ∧
       BC.Fold D Δ Γk γss[k] ((υs.map (BC.Ty.substSymbolicIds ρ))[k]'(by simp; omega))
@@ -669,8 +671,8 @@ theorem bcForgetSteps_substSymbols {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γk : BC
   obtain ⟨hfp, hrd, hfold, hwr⟩ := hsteps k hk
   have hwυ := Call.read_wellFormed hrd (hchain k (by omega))
   simp only [List.getElem_map]
-  exact ⟨bcFoldPath_substSymbols hfp ρ, hrd.substSymbolicIds ρ, bcFold_substSymbols hD hfold hwυ ρ,
-    hwr.substSymbolicIds ρ⟩
+  exact ⟨bcNoBorrowLoanPath_substSymbols hfp ρ, hrd.substSymbolicIds ρ,
+    bcFold_substSymbols hD hfold hwυ ρ, hwr.substSymbolicIds ρ⟩
 
 end
 

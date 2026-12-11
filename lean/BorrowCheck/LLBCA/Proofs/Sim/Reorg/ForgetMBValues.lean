@@ -14,8 +14,8 @@ namespace BorrowCheck.LLBCA
 /-! # Reorg-Forget-MutableBorrow: the values of the fold sequence
 
 The fold sequence of LLBCα Reorg-Forget-MutableBorrow keeps a value well formed, valid and
-forgettable (inside a borrow): each fold reads a constructor application along a fold path and
-writes back the folded value, whose fields are typed in `kill(Γ, β)` by Fold-Value. -/
+forgettable (inside a borrow): each fold reads a constructor application along a no-borrow-loan
+path and writes back the folded value, whose fields are typed in `kill(Γ, β)` by Fold-Value. -/
 
 /-- The fold sequence in the indexed form of the rule. -/
 theorem ForgetSteps.indexed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {β : Lifetime}
@@ -25,7 +25,7 @@ theorem ForgetSteps.indexed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
       (hlenu : us.length = n) (hlenu' : us'.length = n),
       vs[0] = v₀ ∧ vs[n] = vN ∧
       (∀ k (hk : k < n),
-        vs[k].FoldPath Pis[k] ∧
+        vs[k].NoBorrowLoanPath Pis[k] ∧
         Read vs[k] Pis[k] us[k] ∧
         FoldValue D Δ Γ (some β) γss[k] us[k] us'[k] ∧
         Write vs[k] Pis[k] us'[k] vs[k + 1]) ∧
@@ -41,75 +41,75 @@ theorem ForgetSteps.indexed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {�
       (List.getElem?_eq_getElem _)
   · exact hne k _ (List.getElem?_eq_getElem _)
 
-/-- A fold path is a mutable path. -/
-theorem Value.FoldPath.mutRead : ∀ {v : Value} {P : PathElems} {u : Value}, v.FoldPath P →
-    Read v P u → MutRead v P u
+/-- A no-borrow-loan path is a mutable path. -/
+theorem Value.NoBorrowLoanPath.mutRead : ∀ {v : Value} {P : PathElems} {u : Value},
+    v.NoBorrowLoanPath P → Read v P u → MutRead v P u
   | _, [], _, _, h => .base rfl (Read.det h (.base rfl rfl))
   | .box w, .deref :: _, _, hf, h => by
       obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp h
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
-      exact .derefBox rfl rfl (Value.FoldPath.mutRead (v := w) hf hr)
+      exact .derefBox rfl rfl (Value.NoBorrowLoanPath.mutRead (v := w) hf hr)
   | .tuple _, .field _ :: _, _, hf, h => by
       obtain ⟨w, hw, hfw⟩ := hf
       obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp h
       simp only [Value.childAt] at hc
       rw [hw] at hc
       cases hc
-      exact .fieldTuple rfl hw rfl (Value.FoldPath.mutRead hfw hr)
+      exact .fieldTuple rfl hw rfl (Value.NoBorrowLoanPath.mutRead hfw hr)
   | .adt _ _ true _ _ _ _ _ _, .field _ :: _, _, hf, h => by
       obtain ⟨w, hw, hfw⟩ := hf
       obtain ⟨c, hc, hr⟩ := Read.cons_iff.mp h
       simp only [Value.childAt] at hc
       rw [hw] at hc
       cases hc
-      exact .fieldAdt rfl hw rfl (Value.FoldPath.mutRead hfw hr)
+      exact .fieldAdt rfl hw rfl (Value.NoBorrowLoanPath.mutRead hfw hr)
 
-/-- A fold path selects no field of a folded value. -/
-theorem Value.FoldPath.unfoldedPath : ∀ {v : Value} {P : PathElems}, v.FoldPath P →
+/-- A no-borrow-loan path selects no field of a folded value. -/
+theorem Value.NoBorrowLoanPath.unfoldedPath : ∀ {v : Value} {P : PathElems}, v.NoBorrowLoanPath P →
     v.UnfoldedPath P
   | _, [], _ => .nil rfl
   | .box w, .deref :: _, hf =>
-      .step rfl rfl (fun hv _ => by cases hv) (Value.FoldPath.unfoldedPath (v := w) hf)
+      .step rfl rfl (fun hv _ => by cases hv) (Value.NoBorrowLoanPath.unfoldedPath (v := w) hf)
   | .tuple _, .field _ :: _, hf => by
       obtain ⟨w, hw, hfw⟩ := hf
       exact .step rfl (by simpa [Value.childAt] using hw) (fun hv _ => by cases hv)
-        (Value.FoldPath.unfoldedPath hfw)
+        (Value.NoBorrowLoanPath.unfoldedPath hfw)
   | .adt _ _ true _ _ _ _ _ _, .field _ :: _, hf => by
       obtain ⟨w, hw, hfw⟩ := hf
       exact .step rfl (by simpa [Value.childAt] using hw)
         (fun hv _ => by
           injection hv with _ _ hc
           exact hc.symm)
-        (Value.FoldPath.unfoldedPath hfw)
+        (Value.NoBorrowLoanPath.unfoldedPath hfw)
 
-/-- A fold path crosses no bottom. -/
-theorem Value.FoldPath.bot_not_mem : ∀ {v : Value} {P : PathElems}, v.FoldPath P →
+/-- A no-borrow-loan path crosses no bottom. -/
+theorem Value.NoBorrowLoanPath.bot_not_mem : ∀ {v : Value} {P : PathElems}, v.NoBorrowLoanPath P →
     PathElem.bot ∉ P
   | _, [], _ => by simp
   | .box _, .deref :: _, h => by
       simp only [List.mem_cons, reduceCtorEq, false_or]
-      exact Value.FoldPath.bot_not_mem (v := _) h
+      exact Value.NoBorrowLoanPath.bot_not_mem (v := _) h
   | .tuple _, .field _ :: _, h => by
       obtain ⟨w, -, hw⟩ := h
       simp only [List.mem_cons, reduceCtorEq, false_or]
-      exact Value.FoldPath.bot_not_mem hw
+      exact Value.NoBorrowLoanPath.bot_not_mem hw
   | .adt _ _ true _ _ _ _ _ _, .field _ :: _, h => by
       obtain ⟨w, -, hw⟩ := h
       simp only [List.mem_cons, reduceCtorEq, false_or]
-      exact Value.FoldPath.bot_not_mem hw
+      exact Value.NoBorrowLoanPath.bot_not_mem hw
 
-/-- A fold path is visible. -/
-theorem Value.FoldPath.visibleAlong : ∀ {v : Value} {P : PathElems}, v.FoldPath P →
+/-- A no-borrow-loan path is visible. -/
+theorem Value.NoBorrowLoanPath.visibleAlong : ∀ {v : Value} {P : PathElems}, v.NoBorrowLoanPath P →
     v.VisibleAlong P
   | _, [], _ => trivial
-  | .box w, .deref :: _, hf => Value.FoldPath.visibleAlong (v := w) hf
+  | .box w, .deref :: _, hf => Value.NoBorrowLoanPath.visibleAlong (v := w) hf
   | .tuple _, .field _ :: _, hf => by
       obtain ⟨w, hw, hfw⟩ := hf
-      exact ⟨w, hw, Value.FoldPath.visibleAlong hfw⟩
+      exact ⟨w, hw, Value.NoBorrowLoanPath.visibleAlong hfw⟩
   | .adt _ _ true _ _ _ _ _ _, .field _ :: _, hf => by
       obtain ⟨w, hw, hfw⟩ := hf
-      exact ⟨w, hw, Value.FoldPath.visibleAlong hfw⟩
+      exact ⟨w, hw, Value.NoBorrowLoanPath.visibleAlong hfw⟩
 
 /-- `Value.WellFormed.foldNode` at a fold anchor `ζ`: the fields are typed in `kill(Γ, ζ)`. -/
 theorem Value.WellFormed.foldNodeAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -273,10 +273,11 @@ theorem Forgettable.inv_tuple {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact hcomponents
   | _ => contradiction
 
-/-- Forgettability inside a borrow moves along a write at a fold path of a well-formed value. -/
-theorem Forgettable.foldPath_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC.LftCtx}
+/-- Forgettability inside a borrow moves along a write at a no-borrow-loan path of a well-formed
+    value. -/
+theorem Forgettable.noBorrowLoanPath_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC.LftCtx}
     {Α Αw : BC.LftSet} {ad : Bool} {v : Value} {P : PathElems} {u' v' : Value}
-    (hf : v.FoldPath P) (hwf : v.WellFormed D Δ Γw Αw ad) (h : Forgettable D Δ Γ Α true v)
+    (hf : v.NoBorrowLoanPath P) (hwf : v.WellFormed D Δ Γw Αw ad) (h : Forgettable D Δ Γ Α true v)
     (hw : Write v P u' v') (hu' : Forgettable D Δ Γ Α true u') :
     Forgettable D Δ Γ Α true v' := by
   induction hw generalizing Αw with
@@ -304,7 +305,7 @@ theorem Forgettable.foldPath_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC
   | @fieldAdt _ _ _ w _ T n cons a τs ws ηs ζ φ i _ _ hv hg hp hout hw' ih =>
       subst hv hp hout
       cases cons
-      · simp [Value.FoldPath] at hf
+      · simp [Value.NoBorrowLoanPath] at hf
       have hi := (List.getElem?_eq_some_iff.mp hg).1
       have hwi : ws[i] = w := (List.getElem?_eq_some_iff.mp hg).2
       obtain ⟨T_d, hT, -, -, -, -, hct, -, -, -, -, hvs, -⟩ := hwf
@@ -327,7 +328,7 @@ theorem Forgettable.foldPath_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC
       · exact hfields j (by simpa using hj)
   | _ =>
       subst_vars
-      simp [Value.FoldPath] at hf
+      simp [Value.NoBorrowLoanPath] at hf
 
 /-- **A fold at the anchor `β` keeps forgettability inside a borrow**, when its existential
     lifetimes are live. -/
@@ -350,11 +351,11 @@ theorem FoldValue.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₀ : BC.Lf
   · exact (hfields k hk).mono (BC.Ctx.Le.extend_anchor_of_live (BC.Ctx.Le.refl Γ) hγ)
       fun η _ hη => (BC.LftCtx.mem_extend_live_iff_of_longer hC).mpr (.inl hη)
 
-/-- Forgettability inside a borrow moves to a value read at a fold path of a well-formed
+/-- Forgettability inside a borrow moves to a value read at a no-borrow-loan path of a well-formed
     value. -/
-theorem Forgettable.foldPath_read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC.LftCtx}
+theorem Forgettable.noBorrowLoanPath_read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC.LftCtx}
     {Α Αw : BC.LftSet} {ad : Bool} {v : Value} {P : PathElems} {u : Value}
-    (hf : v.FoldPath P) (hwf : v.WellFormed D Δ Γw Αw ad) (h : Forgettable D Δ Γ Α true v)
+    (hf : v.NoBorrowLoanPath P) (hwf : v.WellFormed D Δ Γw Αw ad) (h : Forgettable D Δ Γ Α true v)
     (hr : MutRead v P u) : Forgettable D Δ Γ Α true u := by
   induction hr generalizing Αw with
   | base _ hv =>
@@ -374,7 +375,7 @@ theorem Forgettable.foldPath_read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC.
   | @fieldAdt _ _ _ T n cons a τs ws i _ _ ηs ζ φ hv hg hp _ ih =>
       subst hv hp
       cases cons
-      · simp [Value.FoldPath] at hf
+      · simp [Value.NoBorrowLoanPath] at hf
       have hi := (List.getElem?_eq_some_iff.mp hg).1
       have hwi := (List.getElem?_eq_some_iff.mp hg).2
       obtain ⟨T_d, hT, -, -, -, -, hct, -, -, -, -, hvs, -⟩ := hwf
@@ -390,7 +391,7 @@ theorem Forgettable.foldPath_read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC.
       exact ih hfw (hwi ▸ Values.WellFormed.getElem hvs _ hi) (hwi ▸ hfields _ hi)
   | _ =>
       subst_vars
-      simp [Value.FoldPath] at hf
+      simp [Value.NoBorrowLoanPath] at hf
 
 /-- **The fold sequence keeps well-formedness** in a context `Γw` into which the field typings of
     Fold-Value move (`hlift`, for types avoiding `X`), and the BC view keeps avoiding `X`: the
@@ -438,9 +439,10 @@ theorem ForgetSteps.wellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γw : BC.Lft
         hfv.wellFormedAt hD (hne k (by omega)) huW huX hX hγk hu'v hlift
       have hγkf : ∀ a ∈ γss[k], a ∈ Γf.live := fun a ha =>
         hγf a (List.mem_flatten.mpr ⟨γss[k]'(by omega), List.getElem_mem _, ha⟩)
-      have huF : Forgettable D Δ Γf ∅ true us[k] := ihF.foldPath_read hfp ihW hmr
+      have huF : Forgettable D Δ Γf ∅ true us[k] := ihF.noBorrowLoanPath_read hfp ihW hmr
       refine ⟨ihW.write_pres hwr hmr hnewW hshape hfp.bot_not_mem hfp.unfoldedPath hD,
-        fun a ha => ?_, Forgettable.foldPath_write hfp ihW ihF hwr (hfv.forgettable hγkf huF)⟩
+        fun a ha => ?_,
+        Forgettable.noBorrowLoanPath_write hfp ihW ihF hwr (hfv.forgettable hγkf huF)⟩
       rcases Finset.mem_union.mp (hwr.toBC_lifetimes_subset ha) with ha | ha
       · exact ihX a ha
       · exact hX a (BC.Ty.lifetimes_allLive hu'v a ha)
@@ -579,10 +581,10 @@ theorem Value.UnfoldedPath.not_folded {T : String} {n : Nat} {a : Option AdtHead
       exact Value.UnfoldedPath.not_folded (Value.UnfoldedPath.tail (by simpa using hu) hc) hcQ
 
 /-- **One fold write keeps the folded values, read forward.** -/
-theorem Write.foldPath_read_fwd_folded {v v' u u' : Value} {P R : PathElems}
+theorem Write.noBorrowLoanPath_read_fwd_folded {v v' u u' : Value} {P R : PathElems}
     {T : String} {n : Nat} {a : Option AdtHeader} {τs : List BC.Ty} {vs : List Value}
     {ηs : List Lifetime} {ζ : Option Lifetime} {φ : Bool}
-    (hfp : v.FoldPath P) (hr : Read v P u) (hw : Write v P u' v')
+    (hfp : v.NoBorrowLoanPath P) (hr : Read v P u) (hw : Write v P u' v')
     (hc : ∀ e, u.childAt e = u'.childAt e)
     (hu : ∃ T' n' τs' vs', u = .adt T' n' true none τs' vs' [] none false)
     (hR : Read v R (.adt T n false a τs vs ηs ζ φ)) :
@@ -605,10 +607,10 @@ theorem Write.foldPath_read_fwd_folded {v v' u u' : Value} {P R : PathElems}
       cases S with
       | nil => exact absurd (by simp) hpre
       | cons e S =>
-          have h := Value.FoldPath.read_append R hfp hR
+          have h := Value.NoBorrowLoanPath.read_append R hfp hR
           cases e with
-          | field => simp [Value.FoldPath] at h
-          | _ => simp [Value.FoldPath] at h
+          | field => simp [Value.NoBorrowLoanPath] at h
+          | _ => simp [Value.NoBorrowLoanPath] at h
     · exact (Write.read_disjoint_value hw ⟨hpre, hpre'⟩).mpr hR
 
 /-- **The fold sequence keeps the folded values** of the borrow's current value, at the same
@@ -635,7 +637,8 @@ theorem ForgetSteps.read_folded {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       obtain ⟨hfp, hr, hfv, hw⟩ := hst m (by omega)
       cases hfv with
       | value hv₀ hv₁ =>
-          refine hw.foldPath_read_fwd_folded hfp hr (fun e => ?_) ⟨_, _, _, _, hv₀⟩ (ih (by omega))
+          refine hw.noBorrowLoanPath_read_fwd_folded hfp hr (fun e => ?_) ⟨_, _, _, _, hv₀⟩
+            (ih (by omega))
           rw [hv₀, hv₁]
           cases e with
           | var | deref | loan | cycle | bot | field | ifThenElse => rfl

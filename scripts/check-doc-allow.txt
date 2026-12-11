@@ -81,7 +81,7 @@ Overwritable-Variants
 
 # --- Equational definitions mechanized as inductive judgements --------------
 # The reference defines moveable (10-operand), no_lifetime_for (llbca),
-# has_dead_borrow / strong_endable (17-strong-reorg), endable and fold_path
+# has_dead_borrow / strong_endable (17-strong-reorg), endable and no_borrow_loan_path
 # (12-reorganization), no_shared (14-statements), well_formed (13-well-formed) and
 # fn_vars (15-adt) by equations, one clause per type former. Lean mechanizes each as
 # an inductive judgement with one constructor per clause (one per disjunct / branch),
@@ -177,10 +177,10 @@ NoLifetimeFor-ReservedBorrow
 NoLifetimeFor-ReservedLoan
 NoLifetimeFor-SharedBorrow
 NoLifetimeFor-SharedLoan
-FoldPath-Box
-FoldPath-Empty
-FoldPath-FieldCons
-FoldPath-FieldTuple
+NoBorrowLoanPath-Box
+NoBorrowLoanPath-Empty
+NoBorrowLoanPath-FieldCons
+NoBorrowLoanPath-FieldTuple
 NoShared-Base
 NoShared-Box
 NoShared-Empty

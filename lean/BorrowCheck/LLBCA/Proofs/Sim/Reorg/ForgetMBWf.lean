@@ -8,21 +8,21 @@ namespace BorrowCheck.LLBCA
 
 /-! # Reorg-Forget-MutableBorrow: reads across the forget
 
-The folds of `ForgetSteps` only rewrite constructor nodes along fold paths, keeping their
+The folds of `ForgetSteps` only rewrite constructor nodes along no-borrow-loan paths, keeping their
 children, so every other node of the borrow's current value is read at the same path before and
 after them. -/
 
-/-- A node that is not a constructor node (box, tuple or ADT value): a fold path never stops
-    strictly above it, and a fold never writes it. -/
+/-- A node that is not a constructor node (box, tuple or ADT value): a no-borrow-loan path never
+    stops strictly above it, and a fold never writes it. -/
 def Value.NotStruct : Value → Prop
   | .box _ => False
   | .tuple _ => False
   | .adt .. => False
   | _ => True
 
-/-- A fold path read down a prefix continues as a fold path. -/
-theorem Value.FoldPath.read_append : ∀ (R : PathElems) {S : PathElems} {v old : Value},
-    v.FoldPath (R ++ S) → Read v R old → old.FoldPath S
+/-- A no-borrow-loan path read down a prefix continues as a no-borrow-loan path. -/
+theorem Value.NoBorrowLoanPath.read_append : ∀ (R : PathElems) {S : PathElems} {v old : Value},
+    v.NoBorrowLoanPath (R ++ S) → Read v R old → old.NoBorrowLoanPath S
   | [], _, _, _, h, hr => by
       cases Read.det hr (.base rfl rfl)
       exact h
@@ -34,8 +34,8 @@ theorem Value.FoldPath.read_append : ∀ (R : PathElems) {S : PathElems} {v old 
           | deref =>
               simp only [Value.childAt, Option.some.injEq] at hc
               subst hc
-              exact Value.FoldPath.read_append R h hcR
-          | _ => simp [Value.FoldPath] at h
+              exact Value.NoBorrowLoanPath.read_append R h hcR
+          | _ => simp [Value.NoBorrowLoanPath] at h
       | tuple vs =>
           cases e with
           | field i =>
@@ -43,8 +43,8 @@ theorem Value.FoldPath.read_append : ∀ (R : PathElems) {S : PathElems} {v old 
               simp only [Value.childAt] at hc
               rw [hc] at hw
               cases hw
-              exact Value.FoldPath.read_append R hwP hcR
-          | _ => simp [Value.FoldPath] at h
+              exact Value.NoBorrowLoanPath.read_append R hwP hcR
+          | _ => simp [Value.NoBorrowLoanPath] at h
       | adt T n cons a τs vs ηs ζ φ =>
           cases cons with
           | true =>
@@ -54,23 +54,23 @@ theorem Value.FoldPath.read_append : ∀ (R : PathElems) {S : PathElems} {v old 
                   simp only [Value.childAt] at hc
                   rw [hc] at hw
                   cases hw
-                  exact Value.FoldPath.read_append R hwP hcR
-              | _ => simp [Value.FoldPath] at h
+                  exact Value.NoBorrowLoanPath.read_append R hwP hcR
+              | _ => simp [Value.NoBorrowLoanPath] at h
           | false =>
               cases e with
-              | _ => simp [Value.FoldPath] at h
+              | _ => simp [Value.NoBorrowLoanPath] at h
       | _ => cases e with
-          | _ => simp [Value.FoldPath] at h
+          | _ => simp [Value.NoBorrowLoanPath] at h
 
-/-- A node strictly above the end of a fold path is a constructor node. -/
-theorem Value.FoldPath.not_notStruct {v : Value} {e : PathElem} {S : PathElems}
-    (h : v.FoldPath (e :: S)) : ¬ v.NotStruct := by
+/-- A node strictly above the end of a no-borrow-loan path is a constructor node. -/
+theorem Value.NoBorrowLoanPath.not_notStruct {v : Value} {e : PathElem} {S : PathElems}
+    (h : v.NoBorrowLoanPath (e :: S)) : ¬ v.NotStruct := by
   cases v with
   | box => simp [Value.NotStruct]
   | tuple => simp [Value.NotStruct]
   | adt => simp [Value.NotStruct]
   | _ => cases e with
-      | _ => simp [Value.FoldPath] at h
+      | _ => simp [Value.NoBorrowLoanPath] at h
 
 /-- Writing strictly below a constructor node gives a constructor node. -/
 theorem Write.not_notStruct_of_cons {old new out : Value} {e : PathElem} {S : PathElems}
@@ -98,8 +98,8 @@ theorem Write.not_notStruct_of_cons {old new out : Value} {e : PathElem} {S : Pa
       simp [Value.NotStruct] at ho
 
 /-- **One fold write keeps the other nodes, read back.** -/
-theorem Write.foldPath_read_back {v v' u u' x : Value} {P R : PathElems}
-    (hfp : v.FoldPath P) (hr : Read v P u) (hw : Write v P u' v')
+theorem Write.noBorrowLoanPath_read_back {v v' u u' x : Value} {P R : PathElems}
+    (hfp : v.NoBorrowLoanPath P) (hr : Read v P u) (hw : Write v P u' v')
     (hc : ∀ e, u.childAt e = u'.childAt e) (hu' : ¬ u'.NotStruct)
     (hx : x.NotStruct) (hR : Read v' R x) : Read v R x := by
   rcases Write.read_cases hw hR with ⟨-, h⟩ | ⟨S, rfl, hS⟩ | ⟨S, rfl, hne, old, hold, hwo⟩
@@ -116,11 +116,11 @@ theorem Write.foldPath_read_back {v v' u u' x : Value} {P R : PathElems}
     | nil => exact absurd rfl hne
     | cons e S =>
         exact absurd hx (hwo.not_notStruct_of_cons
-          (Value.FoldPath.not_notStruct (Value.FoldPath.read_append R hfp hold)))
+          (Value.NoBorrowLoanPath.not_notStruct (Value.NoBorrowLoanPath.read_append R hfp hold)))
 
 /-- **One fold write keeps the other nodes, read forward.** -/
-theorem Write.foldPath_read_fwd {v v' u u' x : Value} {P R : PathElems}
-    (hfp : v.FoldPath P) (hr : Read v P u) (hw : Write v P u' v')
+theorem Write.noBorrowLoanPath_read_fwd {v v' u u' x : Value} {P R : PathElems}
+    (hfp : v.NoBorrowLoanPath P) (hr : Read v P u) (hw : Write v P u' v')
     (hc : ∀ e, u.childAt e = u'.childAt e) (hu : ¬ u.NotStruct)
     (hx : x.NotStruct) (hR : Read v R x) : Read v' R x := by
   by_cases hpre : P <+: R
@@ -140,7 +140,8 @@ theorem Write.foldPath_read_fwd {v v' u u' x : Value} {P R : PathElems}
       cases S with
       | nil => exact absurd (by simp) hpre
       | cons e S =>
-          exact absurd hx (Value.FoldPath.not_notStruct (Value.FoldPath.read_append R hfp hR))
+          exact absurd hx
+            (Value.NoBorrowLoanPath.not_notStruct (Value.NoBorrowLoanPath.read_append R hfp hR))
     · exact (Write.read_disjoint_value hw ⟨hpre, hpre'⟩).mpr hR
 
 /-- **The fold sequence keeps every non-constructor node** of the borrow's current value, at
@@ -180,8 +181,8 @@ theorem ForgetSteps.read_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {
           have hu' : ¬ us'[k].NotStruct := by
             rw [hv₁]
             simp [Value.NotStruct]
-          exact ⟨fun hR => ihk.mp (hw.foldPath_read_back hfp hr hc hu' hx hR),
-            fun hR => hw.foldPath_read_fwd hfp hr hc hu hx (ihk.mpr hR)⟩
+          exact ⟨fun hR => ihk.mp (hw.noBorrowLoanPath_read_back hfp hr hc hu' hx hR),
+            fun hR => hw.noBorrowLoanPath_read_fwd hfp hr hc hu hx (ihk.mpr hR)⟩
 
 theorem Path.append_nil_elems (π : Path) : π ++ ([] : PathElems) = π := by
   obtain ⟨p, P⟩ := π

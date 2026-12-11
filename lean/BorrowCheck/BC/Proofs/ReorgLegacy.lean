@@ -117,7 +117,7 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       τs[0] = τ_c →
       H = γss.flatten.toFinset →
       (∀ k (hk : k < n),
-        FoldPath τs[k] Pis[k] ∧
+        NoBorrowLoanPath τs[k] Pis[k] ∧
         Ty.Read τs[k] Pis[k] υs[k] ∧
         Fold D Δ (Γ.killOpt (some β)) γss[k] υs[k] υs'[k] ∧
         Ty.Write τs[k] Pis[k] υs'[k] τs[k + 1]) →

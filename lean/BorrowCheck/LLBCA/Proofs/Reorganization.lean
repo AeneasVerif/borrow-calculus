@@ -568,7 +568,7 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       (hlenu' : us'.length = n) →
       vs[0] = v₀ →
       (∀ k (hk : k < n),
-        vs[k].FoldPath Pis[k] ∧
+        vs[k].NoBorrowLoanPath Pis[k] ∧
         Read vs[k] Pis[k] us[k] ∧
         FoldValue D Δ Γ (some β) γss[k] us[k] us'[k] ∧
         Write vs[k] Pis[k] us'[k] vs[k + 1]) →

@@ -2267,24 +2267,24 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
-      name: [FoldPath-Empty],
+      name: [NoBorrowLoanPath-Empty],
       $$,
-      $#pfoldpath($tau$, $#nil$)$,
+      $#pnoborrowloanpath($tau$, $#nil$)$,
     ) $,
     $ #nrule(
-      name: [FoldPath-Box],
-      $#pfoldpath($tau$, $Pi$)$,
-      $#pfoldpath($#tbox($tau$)$, $#pderef :: Pi$)$,
+      name: [NoBorrowLoanPath-Box],
+      $#pnoborrowloanpath($tau$, $Pi$)$,
+      $#pnoborrowloanpath($#tbox($tau$)$, $#pderef :: Pi$)$,
     ) $,
     $ #nrule(
-      name: [FoldPath-FieldTuple],
-      $tau s_(i) = tau_(i) quad #pfoldpath($tau_(i)$, $Pi$)$,
-      $#pfoldpath($#ttuple($tau s$)$, $#pfield($i$) :: Pi$)$,
+      name: [NoBorrowLoanPath-FieldTuple],
+      $tau s_(i) = tau_(i) quad #pnoborrowloanpath($tau_(i)$, $Pi$)$,
+      $#pnoborrowloanpath($#ttuple($tau s$)$, $#pfield($i$) :: Pi$)$,
     ) $,
     $ #nrule(
-      name: [FoldPath-FieldCons],
-      $upsilon s_(f) = upsilon_(f) quad #pfoldpath($upsilon_(f)$, $Pi$)$,
-      $#pfoldpath($#tcons($T$, $n$, $tau s$, $upsilon s$)$, $#pfield($f$) :: Pi$)$,
+      name: [NoBorrowLoanPath-FieldCons],
+      $upsilon s_(f) = upsilon_(f) quad #pnoborrowloanpath($upsilon_(f)$, $Pi$)$,
+      $#pnoborrowloanpath($#tcons($T$, $n$, $tau s$, $upsilon s$)$, $#pfield($f$) :: Pi$)$,
     ) $,
   )
 ],
@@ -2360,7 +2360,7 @@
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
       name: [Reorg-Forget-MutableBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $#tmutb($beta$, $tau_(p)$, $tau_(c)$)$, $π$) quad "Pis".#kw("length") = gamma "ss".#kw("length") quad gamma "ss".#kw("length") = n quad tau s.#kw("length") = n + 1$, $upsilon s.#kw("length") = n quad upsilon s'.#kw("length") = n quad tau s_(0) = tau_(c)$, $& forall k < n, #pfoldpath($tau s_(k)$, $"Pis"_(k)$) \
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $#tmutb($beta$, $tau_(p)$, $tau_(c)$)$, $π$) quad "Pis".#kw("length") = gamma "ss".#kw("length") quad gamma "ss".#kw("length") = n quad tau s.#kw("length") = n + 1$, $upsilon s.#kw("length") = n quad upsilon s'.#kw("length") = n quad tau s_(0) = tau_(c)$, $& forall k < n, #pnoborrowloanpath($tau s_(k)$, $"Pis"_(k)$) \
   & quad and #jreadty($tau s_(k)$, $"Pis"_(k)$, $upsilon s_(k)$) \
   & quad and #jfold($D$, $Delta$, $#lkill($Gamma$, $beta$)$, $gamma "ss"_(k)$, $upsilon s_(k)$, $upsilon s'_(k)$) \
   & quad and #jwritety($tau s_(k)$, $"Pis"_(k)$, $upsilon s'_(k)$, $tau s_((k + 1))$)$, $#kw("nodup")\(#kw("flatten")\(gamma "ss"\)\) quad {#kw("flatten")\(gamma "ss"\)} subset.eq Gamma."live" quad {#kw("flatten")\(gamma "ss"\)} inter Gamma."frozen" = emptyset quad beta in.not {#kw("flatten")\(gamma "ss"\)}$, $forall c in Gamma."constraints", c."shorter" != c."longer" arrow.r.double c."shorter" in.not {#kw("flatten")\(gamma "ss"\)} and c."longer" in.not {#kw("flatten")\(gamma "ss"\)}$, ${#kw("flatten")\(gamma "ss"\)} inter (#fsetunion($#plfts($tau s_(n)$)$, $#plfts($tau_(p)$)$)) = emptyset quad {#kw("flatten")\(gamma "ss"\)} != emptyset arrow.r.double #pendable($D$, $Delta$, $Gamma$, $Omega$)$, $#jsubtype($D$, $Delta$, $#lkill($Gamma$, $beta$)$, $emptyset$, $tau s_(n)$, $tau_(p)$) quad #jforgetbc($D$, $Delta$, $#lextendc($Gamma$, ${#lconstr($beta$, $gamma$) | gamma in {#kw("flatten")\(gamma "ss"\)}}$)$, $emptyset$, $#lltrue$, $tau_(c)$)$, $#jwrite($Omega$, $π$, $#tbot($#tmutb($beta$, $tau_(p)$, $tau_(c)$)$)$, $Omega'$) quad #jallvalid($#lkillset($Gamma$, ${#kw("flatten")\(gamma "ss"\)}$)$, $Omega'$)$),
@@ -6950,7 +6950,7 @@
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
       name: [Reorg-Forget-MutableBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $#avmb($ell$, $beta_(0)$, $beta$, $tau_(p,0)$, $tau_(p)$, $v_(0)$)$, $π$) quad "Pis".#kw("length") = gamma "ss".#kw("length") quad gamma "ss".#kw("length") = n$, $"vs".#kw("length") = n + 1 quad "us".#kw("length") = n quad "us"'.#kw("length") = n quad "vs"_(0) = v_(0)$, $& forall k < n, #pfoldpath($"vs"_(k)$, $"Pis"_(k)$) \
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $#avmb($ell$, $beta_(0)$, $beta$, $tau_(p,0)$, $tau_(p)$, $v_(0)$)$, $π$) quad "Pis".#kw("length") = gamma "ss".#kw("length") quad gamma "ss".#kw("length") = n$, $"vs".#kw("length") = n + 1 quad "us".#kw("length") = n quad "us"'.#kw("length") = n quad "vs"_(0) = v_(0)$, $& forall k < n, #pnoborrowloanpath($"vs"_(k)$, $"Pis"_(k)$) \
   & quad and #jreadty($"vs"_(k)$, $"Pis"_(k)$, $"us"_(k)$) \
   & quad and #jfoldv($D$, $Delta$, $Gamma$, $beta$, $gamma "ss"_(k)$, $"us"_(k)$, $"us"'_(k)$) \
   & quad and #jwritety($"vs"_(k)$, $"Pis"_(k)$, $"us"'_(k)$, $"vs"_((k + 1))$)$, $forall k < n, gamma "ss"_(k) != #nil quad #kw("nodup")\(#kw("flatten")\(gamma "ss"\)\) quad {#kw("flatten")\(gamma "ss"\)} subset.eq Gamma."live"$, ${#kw("flatten")\(gamma "ss"\)} inter Gamma."frozen" = emptyset quad beta in.not {#kw("flatten")\(gamma "ss"\)}$, $forall c in Gamma."constraints", c."shorter" != c."longer" arrow.r.double c."shorter" in.not {#kw("flatten")\(gamma "ss"\)} and c."longer" in.not {#kw("flatten")\(gamma "ss"\)}$, $#jenvwrite($Omega$, $π$, $#avbot($#psome($(#avmb($ell$, $beta_(0)$, $beta$, $tau_(p,0)$, $tau_(p)$, $"vs"_(n)$))$)$, $#tmutb($beta$, $tau_(p)$, $#tobc($v_(0)$)$)$)$, $Omega'$)$),

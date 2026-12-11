@@ -54,7 +54,7 @@ theorem wpBlock_forgetMutBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω 
     (hlenτ : τs.length = n + 1) (hlenυ : υs.length = n) (hlenυ' : υs'.length = n)
     (h₀ : τs[0] = τ_c)
     (hsteps : ∀ k (hk : k < n),
-      FoldPath τs[k] Pis[k] ∧
+      NoBorrowLoanPath τs[k] Pis[k] ∧
       Ty.Read τs[k] Pis[k] υs[k] ∧
       Fold D Δ (Γ.killOpt (some β)) γss[k] υs[k] υs'[k] ∧
       Ty.Write τs[k] Pis[k] υs'[k] τs[k + 1])

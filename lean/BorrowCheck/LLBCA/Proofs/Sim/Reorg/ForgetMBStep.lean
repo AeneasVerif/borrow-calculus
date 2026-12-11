@@ -221,7 +221,7 @@ theorem forget_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
     (hlenPi : Pis.length = γss.length) (hlenγ : γss.length = n) (hlenτ : τs.length = n + 1)
     (hlenυ : υs.length = n) (hlenυ' : υs'.length = n) (h0 : τs[0] = τ_c)
     (hsteps : ∀ k (hk : k < n),
-      BC.FoldPath τs[k] Pis[k] ∧
+      BC.NoBorrowLoanPath τs[k] Pis[k] ∧
       BC.Ty.Read τs[k] Pis[k] υs[k] ∧
       BC.Fold D Δ.toBC (Γ.killOpt (some β)) γss[k] υs[k] υs'[k] ∧
       BC.Ty.Write τs[k] Pis[k] υs'[k] τs[k + 1])
@@ -411,9 +411,9 @@ theorem ForgetSteps.hidden_anchors {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
           ((ihA.append_right _).trans (by simp))
 
 /-- **The fold sequence of Reorg-Forget-MutableBorrow keeps the value-level form**: each fold
-    keeps the fields of the folded value, and its fold path crosses no pinned mutable borrow
-    (`Value.FoldPath.not_pinned_above`), so the anchored fold it writes is below no pinned
-    content. -/
+    keeps the fields of the folded value, and its no-borrow-loan path crosses no pinned mutable
+    borrow (`Value.NoBorrowLoanPath.not_pinned_above`), so the anchored fold it writes is below no
+    pinned content. -/
 theorem Value.PmbAnchorsHidden.forgetSteps {D : BC.DeclCtx} {K : BC.LftCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {β : Lifetime} {v₀ vN : Value} {n : Nat} {Pis : List PathElems}
     {γss : List (List Lifetime)} {vs us us' : List Value}
@@ -443,7 +443,7 @@ theorem Value.PmbAnchorsHidden.forgetSteps {D : BC.DeclCtx} {K : BC.LftCtx} {Δ 
           subst hv₀ hv₁
           refine Value.PmbAnchorsHidden.write hwr hrd hw' (hw'.read hrd).adt_fields ?_
           rintro ⟨R, S, ℓ, α₀, β', τ_p_0, τ_p, τ_c, u₀, rfl, hR⟩
-          exact absurd hR (Value.FoldPath.not_pinned_above hfp)
+          exact absurd hR (Value.NoBorrowLoanPath.not_pinned_above hfp)
 
 open Classical in
 /-- **Reorg-Forget-MutableBorrow keeps `Env.PmbAnchorsHidden`**: the written value is a bottom
@@ -609,21 +609,21 @@ private theorem forget_deadForm {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ' : BC
   have h := ForgetMB.forms hD hF₀ hwfK hlive hancK hr₀
   rwa [BC.LftCtx.kill_eq_of_dead (.emptyDead rfl)] at h
 
-/-- A fold path enters no variable value. -/
-theorem Value.FoldPath.var_not_mem : ∀ {v : Value} {P : PathElems}, v.FoldPath P →
+/-- A no-borrow-loan path enters no variable value. -/
+theorem Value.NoBorrowLoanPath.var_not_mem : ∀ {v : Value} {P : PathElems}, v.NoBorrowLoanPath P →
     PathElem.var ∉ P
   | _, [], _ => by simp
   | .box _, .deref :: _, h => by
       simp only [List.mem_cons, reduceCtorEq, false_or]
-      exact Value.FoldPath.var_not_mem (v := _) h
+      exact Value.NoBorrowLoanPath.var_not_mem (v := _) h
   | .tuple _, .field _ :: _, h => by
       obtain ⟨w, -, hw⟩ := h
       simp only [List.mem_cons, reduceCtorEq, false_or]
-      exact Value.FoldPath.var_not_mem hw
+      exact Value.NoBorrowLoanPath.var_not_mem hw
   | .adt _ _ true _ _ _ _ _ _, .field _ :: _, h => by
       obtain ⟨w, -, hw⟩ := h
       simp only [List.mem_cons, reduceCtorEq, false_or]
-      exact Value.FoldPath.var_not_mem hw
+      exact Value.NoBorrowLoanPath.var_not_mem hw
 
 /-- **The fold sequence keeps the variable payloads**: a fold keeps the fields of the node. -/
 theorem ForgetSteps.varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {β : Lifetime}
@@ -647,31 +647,31 @@ theorem ForgetSteps.varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           rw [hv₀, hv₁]
           simp [Call.varPayloads]
 
-/-- A fold path crosses no cyclic owner. -/
-theorem Value.FoldPath.cycleFreePath : ∀ {v : Value} {P : PathElems}, v.FoldPath P →
+/-- A no-borrow-loan path crosses no cyclic owner. -/
+theorem Value.NoBorrowLoanPath.cycleFreePath : ∀ {v : Value} {P : PathElems}, v.NoBorrowLoanPath P →
     v.CycleFreePath P
   | _, [], _ => trivial
   | .box w, .deref :: _, h => ⟨trivial, fun c hc => by
       simp only [Value.childAt, Option.some.injEq] at hc
       subst hc
-      exact Value.FoldPath.cycleFreePath (v := w) h⟩
+      exact Value.NoBorrowLoanPath.cycleFreePath (v := w) h⟩
   | .tuple _, .field _ :: _, h => by
       obtain ⟨w, hw, hf⟩ := h
       refine ⟨trivial, fun c hc => ?_⟩
       simp only [Value.childAt] at hc
       rw [hw] at hc
       cases hc
-      exact Value.FoldPath.cycleFreePath hf
+      exact Value.NoBorrowLoanPath.cycleFreePath hf
   | .adt _ _ true _ _ _ _ _ _, .field _ :: _, h => by
       obtain ⟨w, hw, hf⟩ := h
       refine ⟨trivial, fun c hc => ?_⟩
       simp only [Value.childAt] at hc
       rw [hw] at hc
       cases hc
-      exact Value.FoldPath.cycleFreePath hf
+      exact Value.NoBorrowLoanPath.cycleFreePath hf
 
 /-- **The fold sequence keeps the local cycles closed**: a fold keeps the fields of the node, and
-    a fold path crosses no cyclic owner. -/
+    a no-borrow-loan path crosses no cyclic owner. -/
 theorem ForgetSteps.closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {β : Lifetime}
     {v₀ vN : Value} {n : Nat} {Pis : List PathElems} {γss : List (List Lifetime)}
     {vs us us' : List Value} (h : ForgetSteps D Δ Γ β v₀ vN n Pis γss vs us us')
@@ -1763,7 +1763,7 @@ theorem reorganization_forget_hide_core_write {D : BC.DeclCtx} {Δ : TyVarCtx} {
     (hlenPi : Pis.length = γss.length) (hlenγ : γss.length = n) (hlenτ : τs.length = n + 1)
     (hlenυ : υs.length = n) (hlenυ' : υs'.length = n) (h0 : τs[0] = τ_c)
     (hsteps : ∀ k (hk : k < n),
-      BC.FoldPath τs[k] Pis[k] ∧
+      BC.NoBorrowLoanPath τs[k] Pis[k] ∧
       BC.Ty.Read τs[k] Pis[k] υs[k] ∧
       BC.Fold D Δ.toBC (Γ.killOpt (some β)) γss[k] υs[k] υs'[k] ∧
       BC.Ty.Write τs[k] Pis[k] υs'[k] τs[k + 1])
@@ -2734,7 +2734,7 @@ theorem reorganization_forget_hide_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
     (hlenPi : Pis.length = γss.length) (hlenγ : γss.length = n) (hlenτ : τs.length = n + 1)
     (hlenυ : υs.length = n) (hlenυ' : υs'.length = n) (h0 : τs[0] = τ_c)
     (hsteps : ∀ k (hk : k < n),
-      BC.FoldPath τs[k] Pis[k] ∧
+      BC.NoBorrowLoanPath τs[k] Pis[k] ∧
       BC.Ty.Read τs[k] Pis[k] υs[k] ∧
       BC.Fold D Δ.toBC (Γ.killOpt (some β)) γss[k] υs[k] υs'[k] ∧
       BC.Ty.Write τs[k] Pis[k] υs'[k] τs[k + 1])
