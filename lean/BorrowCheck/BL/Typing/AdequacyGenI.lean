@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.BL.Typing.AdequacyProgI
+public import BorrowCheck.BL.Typing.AdequacyEntryI
 
 @[expose] public noncomputable section
 
@@ -523,18 +523,18 @@ theorem entryT_start [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI
 
 end Start
 
-/-- BC is sound on the fragment from the general entry of the top. -/
-theorem bc_sound_frag_entryT_at {GF : BundledGFunctors} {D : DeclCtx} [AdtsDecls D] [InvGpreS GF]
+/-- BC is sound from the general entry of the top. -/
+theorem bc_sound_entryT_at {GF : BundledGFunctors} {D : DeclCtx} [AdtsDecls D] [InvGpreS GF]
     [GhostMapG GF (List Nat) (PL.Logic.CellKind × PL.Logic.Cell) PL.Logic.CellMapF] [GhostVarG GF PL.Env]
     [GhostMapG GF Nat BC.Ty PL.Logic.BlockMapF] [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI NMap]
     [GhostMapG GF Nat (Finset Slot × List Slot) NMap] [GhostMapG GF Nat (ℚ × CI) NMap] [GhostMapG GF Nat (BorrowCheck.BL.Islands2.Seat.Cert CI) NMap] [GhostMapG GF Nat (Slot × CI × Finset (BorrowCheck.BL.Islands2.End CI)) NMap] [GhostMapG GF Nat (Islands2.Lodger.Ct CI) NMap] [GhostMapG GF Nat (Nat × List Slot) NMap]
-    (hF : D.FragChecks) {f : String} {τs : List Ty} {vs : List PL.Value} {S_e : PL.State} {b : Block}
+    (hB : D.BorrowChecks) {f : String} {τs : List Ty} {vs : List PL.Value} {S_e : PL.State} {b : Block}
     (hinit : ProgramInitT D f τs vs S_e b) :
     PL.Safe D (PL.Cfg.init b, S_e) ∧
       ∀ res S', PL.Steps D (PL.Cfg.init b, S_e) (⟨.fin (.res res), []⟩, S') →
         res = .return ∧ ∃ f_d v, D.HasFunDecl f f_d ∧ PL.EvalOp D S' (.move outPlace) v ∧
           OutVal D (f_d.output.subst (f_d.substParams (f_d.lifetimes.map some) τs)) v := by
-  obtain ⟨hD, hB'⟩ := hF.named
+  obtain ⟨hD, hB'⟩ := hB.named
   have T := sideT_closed hD
   have _ : PLDecls D := ⟨hD⟩
   obtain ⟨bo, hbo⟩ := hinit.out_lookup hD
@@ -544,7 +544,7 @@ theorem bc_sound_frag_entryT_at {GF : BundledGFunctors} {D : DeclCtx} [AdtsDecls
   imod PL.Logic.heap_init_empty (GF := GF) (D := D) with ⟨%inst, HS, Hcur⟩
   imod (entryT_start hD T.typeSound T.moveSound hinit) $$ [HS Hcur] with ⟨%Rg, HS, Hwp⟩
   · iframe
-  ihave HC := contractsR_soundF Rg hD T hB'
+  ihave HC := contractsR_closed Rg hD T hB'
   ispecialize Hwp $$ HC
   imodintro
   iexists inferInstance, _
@@ -557,19 +557,19 @@ theorem bc_sound_frag_entryT_at {GF : BundledGFunctors} {D : DeclCtx} [AdtsDecls
   exact ⟨hres, f_d, v, hf, .move rfl (.base rfl (hE ▸ hbo) hrc.read (.base rfl rfl rfl)), hov⟩
 
 omit [Adts] in
-/-- THE GENERAL ENTRY: BC is sound on the fragment, at `bcGF`, started at any function with closed BC type
+/-- THE GENERAL ENTRY: BC is sound, at `bcGF`, started at any function with closed BC type
     arguments, literal or tuple inputs, any output type. -/
-theorem bc_sound_frag_entryT_closed (D : DeclCtx) :
+theorem bc_sound_entryT_closed (D : DeclCtx) :
     letI : Adts := Adts.ofDeclsNom D
     haveI : AdtsDecls D := AdtsDecls.ofDeclsNom D
-    D.FragChecks →
+    D.BorrowChecks →
     ∀ {f : String} {τs : List Ty} {vs : List PL.Value} {S_e : PL.State} {b : Block}, ProgramInitT D f τs vs S_e b →
     PL.Safe D (PL.Cfg.init b, S_e) ∧
       ∀ res S', PL.Steps D (PL.Cfg.init b, S_e) (⟨.fin (.res res), []⟩, S') →
         res = .return ∧ ∃ f_d v, D.HasFunDecl f f_d ∧ PL.EvalOp D S' (.move outPlace) v ∧
           OutVal D (f_d.output.subst (f_d.substParams (f_d.lifetimes.map some) τs)) v :=
-  fun hF _ _ _ _ _ hinit =>
-    @bc_sound_frag_entryT_at (Adts.ofDeclsNom D) bcGF D (AdtsDecls.ofDeclsNom D) _ _ _ _ _ _ _ _ _ _ _ _ hF _ _ _ _ _ hinit
+  fun hB _ _ _ _ _ hinit =>
+    @bc_sound_entryT_at (Adts.ofDeclsNom D) bcGF D (AdtsDecls.ofDeclsNom D) _ _ _ _ _ _ _ _ _ _ _ _ hB _ _ _ _ _ hinit
 
 theorem substParams_tyVars_nil {f_d : FunDecl} (h : f_d.typeVars = []) (αs : List (Option Lifetime)) :
     (f_d.substParams αs []).tyVars = Ty.var := by
@@ -577,17 +577,17 @@ theorem substParams_tyVars_nil {f_d : FunDecl} (h : f_d.typeVars = []) (αs : Li
   simp [FunDecl.substParams, Subst.ofParams, h]
 
 omit [Adts] in
-/-- THE CONTRACT for every signature: every function of a fragment-checked program meets `fnSpecI` (any
+/-- THE CONTRACT for every signature: every function of a program that borrow-checks meets `fnSpecI` (any
     substitution, interpretation and frame; inputs owned at the declared types; output `retOutB`). -/
-theorem bc_contracts_frag (D : DeclCtx) :
+theorem bc_contracts (D : DeclCtx) :
     letI : Adts := Adts.ofDeclsNom D
     haveI : AdtsDecls D := AdtsDecls.ofDeclsNom D
-    D.FragChecks →
+    D.BorrowChecks →
     ∀ [PLHeapGS bcGF] [WpGS bcGF] [PLDecls D] (Rg : Registry bcGF D) (hD : D.WellFormed), ⊢ ContractsR Rg hD :=
-  fun hF _ _ _ Rg hD =>
+  fun hB₀ _ _ _ Rg hD =>
     letI : Adts := Adts.ofDeclsNom D
     haveI : AdtsDecls D := AdtsDecls.ofDeclsNom D
-    let ⟨_, hB⟩ := hF.named
-    contractsR_soundF Rg hD (sideT_closed hD) hB
+    let ⟨_, hB⟩ := hB₀.named
+    contractsR_closed Rg hD (sideT_closed hD) hB
 
 end BorrowCheck.BL.AdequacyI

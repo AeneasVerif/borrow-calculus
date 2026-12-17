@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.BL.Typing.FragOfBCI
+public import BorrowCheck.BL.Typing.ResultI
 public import BorrowCheck.PL.EvalProgram
 public import BorrowCheck.PL.Proofs.Fuel
 public import BorrowCheck.PL.Proofs.Determinism

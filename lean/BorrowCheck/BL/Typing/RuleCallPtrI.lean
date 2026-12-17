@@ -533,7 +533,7 @@ theorem repack_sub {X Y Z : Type} {P : X → Prop} {A : X → Y → Z → Prop} 
   · ipureintro; exact h
   · iexact H
 
-/-- **Eval-CallPtr at a non-generic item**, in the form the fragment's induction calls (the meanings of the
+/-- **Eval-CallPtr at a non-generic item**, in the form the induction calls (the meanings of the
     premises, a `PlaceOracle`): BC's premises and the well-formedness of the pointer type (from the environment's). -/
 theorem stmtI_callPtr_node [IslandsFin GF (LCode PLoc BCLeaf Shape) interpI] (hD : D.WellFormed) (O : PlaceOracle GF D) (hX : ClExists GF CI interpI)
     (hB : ClBound GF CI interpI) (ts : TypeSound D) (ms : MoveSound D)
@@ -683,7 +683,7 @@ theorem stmtI_callPtr_node [IslandsFin GF (LCode PLoc BCLeaf Shape) interpI] (hD
   · iintro HQ
     iexact HQ
 
-/-- **Rv-FnPtr**, in the form the fragment's induction calls: BC's premises. The witness is the item at the shapes of
+/-- **Rv-FnPtr**, in the form the induction calls: BC's premises. The witness is the item at the shapes of
     the arguments read through `ι`, served (at the clock's worlds) by the signature at the readings of the arguments,
     in the clock's context joined with the readings' contexts. -/
 theorem rvI_fnPtr_node [IslandsFin GF (LCode PLoc BCLeaf Shape) interpI] (hD : D.WellFormed) (hX : ClExists GF CI interpI) (ts : TypeSound D)

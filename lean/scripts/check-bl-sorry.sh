@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fails if a constant of any module under BorrowCheck/BL (the corpus included) uses sorryAx, or if an axiom is declared.
+# Fails if a constant of any module under BorrowCheck/BL uses sorryAx, or if an axiom is declared.
 # `grep sorry` does not see a `sorry` produced by elaboration.
 set -e
 cd "$(dirname "$0")/.."

@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.." || exit 1
 B=BorrowCheck/BL
 # L4 by pattern: every Sem file named *I (located-code files are named *Loc*; RealI is adequacy glue).
 L4="$(ls $B/Sem/*I.lean | grep -v '/RealI.lean$' | tr '\n' ' ')"
-L6=$(ls $B/Typing/Rule*I.lean $B/Typing/CopyZI.lean $B/Typing/FieldsI*.lean $B/Typing/Frag*I.lean $B/Typing/PlaceOracleI.lean 2>/dev/null | grep -vE '/Frag(Prog|Prog2|Teeth|Example)I\.lean$')
+L6=$(ls $B/Typing/Rule*I.lean $B/Typing/CopyZI.lean $B/Typing/FieldsI*.lean $B/Typing/Sound*I.lean $B/Typing/TrimI.lean $B/Typing/PlaceOracleI.lean 2>/dev/null)
 FORBID='\bWorld\b|\.dead\b|\.kill\b|\bSlot\b|\bholds\b|\bClosed\b|\bU w\b|Islands2\.|\bReg\b|\bupdI\b|ModelI2|RegI'
 FORBID6="$FORBID|\\bView\\b|w₀"
 fail=0

@@ -278,7 +278,7 @@ theorem matchCons_formed (hD : D.WellFormed) {Γ : LftCtx} {Ω Ω' : Env} {p : P
     Env.Formed D Ω' :=
   envWrite_formed hΩ ((placeProj_formed hΩ hp).matchCons hD hT) hp.toRead (by simp [Ty.shape]) hw
 
-/-- The condition `τ_c.shape = τ_f.shape` of the fragment's `enterResLoan`, at a formed reserved loan. -/
+/-- The condition `τ_c.shape = τ_f.shape` of the case `enterResLoan` of `placeProj_sound`, at a formed reserved loan. -/
 theorem enterResLoan_shape_of_formed {α β : Option LftVar} {τ_p τ_c τ_f : Ty}
     (h : (Ty.resLoan α τ_p τ_c β τ_f).Formed D) : τ_c.shape = τ_f.shape :=
   ((Ty.Formed.resLoan_iff ..).1 h).2.2.2

@@ -11,12 +11,12 @@ LAYERS = [
        'Typing/Invariants', 'Typing/InvFormed', 'Typing/InvShape', 'Typing/ConLayPL', 'Typing/InvWf', 'Typing/FnLeafI']),
   (3, ['Logic/Model*', 'Logic/RegI*', 'Logic/IslandsModel']),
   (2, ['Logic/Islands*']),
-  (7, ['Typing/Adequacy*I', 'Typing/FragOfBCI', 'Sem/RealI']),
+  (7, ['Typing/Adequacy*I', 'Typing/ResultI', 'Sem/RealI']),
   (4, ['Sem/*I', 'Sem/*Loc*', 'Sem/IslandsReal']),
   (5, ['Typing/ClockI', 'Typing/ClockReadI', 'Typing/View', 'Typing/ViewAtom', 'Typing/ClockPtrI', 'Typing/ClockCsqI', 'Typing/ClockCopyI', 'Typing/Sim', 'Typing/BCLevel', 'Typing/CallStep', 'Typing/CallStepPtr', 'Typing/SoundType', 'Typing/SoundTypeHf']),
-  (8, ['Typing/FragTac/*', 'Typing/FragProg*I', 'Typing/FragTeethI', 'Typing/FragExampleI', 'Corpus/*']),
-  (6, ['Typing/FieldsI*', 'Typing/Rule*I', 'Typing/CopyZI', 'Typing/FragI', 'Typing/FragNamesI', 'Typing/FragPlaceI',
-       'Typing/FragSoundI', 'Typing/PlaceOracleI']),
+  (8, ['Typing/ExampleI']),
+  (6, ['Typing/FieldsI*', 'Typing/Rule*I', 'Typing/CopyZI', 'Typing/TrimI', 'Typing/SoundPlaceI',
+       'Typing/SoundI', 'Typing/PlaceOracleI']),
 ]
 def layer(m):
     for n, pats in LAYERS:

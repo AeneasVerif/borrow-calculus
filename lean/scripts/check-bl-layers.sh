@@ -14,7 +14,7 @@ chk Sem     'BorrowCheck\.(LR|BL\.Typing)'
 # Every file under BL is in the import closure of the roots below or is one of the KEPT checks / examples over Spec.
 ROOTS="Typing/InvWf Typing/SoundTypeHf Typing/HeapPLSub Typing/CopyZI Logic/Timed Sem/IslandsReal $(cd BorrowCheck/BL && ls \
   Logic/Islands*.lean Logic/Model*.lean Sem/*I.lean Sem/*Loc*.lean Typing/ClockI.lean Typing/View*.lean Typing/Adequacy*I.lean Typing/FieldsI*.lean \
-  Typing/Rule*I.lean Typing/Frag*I.lean Typing/FragTac/*.lean Corpus/*/*.lean 2>/dev/null | sed 's/\.lean$//' | sort -u | tr '\n' ' ')"
+  Typing/Rule*I.lean Typing/Sound*I.lean Typing/TrimI.lean Typing/ResultI.lean Typing/ExampleI.lean 2>/dev/null | sed 's/\.lean$//' | sort -u | tr '\n' ' ')"
 # every file of Spec/ is L0, in the closure of the result or a check / example over Spec (no list to maintain)
 KEPT="$(cd BorrowCheck/BL && ls Spec/*.lean | sed 's/\.lean$//' | tr '\n' ' ')"
 todo="$ROOTS $KEPT"; seen=" "

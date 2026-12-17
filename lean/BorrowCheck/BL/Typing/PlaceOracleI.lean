@@ -8,7 +8,8 @@ set_option linter.unusedSectionVars false
 set_option linter.concreteInstances false
 
 /-! L6: a PLACE ORACLE — the place-projection instances a rule lemma may use, each with BC's judgement and its
-    meaning. The full place record gives one (`PlaceOracle.ofLaws`); a fragment of the place rules gives another. -/
+    meaning. The full place record gives one (`PlaceOracle.ofLaws`); BC's derivations, at `noDerefShr` off shared
+    loans, give another (`PlaceOracle.ofBC`, `Typing/SoundPlaceI.lean`). -/
 
 namespace BorrowCheck.BL.RulesI
 

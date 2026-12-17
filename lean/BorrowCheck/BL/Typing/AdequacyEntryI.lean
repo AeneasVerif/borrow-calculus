@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.BL.Typing.AdequacyFragI
+public import BorrowCheck.BL.Typing.AdequacyBCI
 
 @[expose] public noncomputable section
 
@@ -8,7 +8,7 @@ set_option linter.unusedSectionVars false
 set_option linter.concreteInstances false
 
 /-! L7: a general entry — a function without lifetime or type parameters whose inputs have literal types (possibly
-    none), its first frame allocated as PL's `ProgramInit` does — and BC's soundness on the fragment from it. -/
+    none), its first frame allocated as PL's `ProgramInit` does — and BC's soundness from it. -/
 
 namespace BorrowCheck.BL.AdequacyI
 
@@ -340,25 +340,25 @@ theorem entry_start [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI 
 
 end Entry
 
-/-- BC is sound on the fragment from a general entry: no lifetime or type parameter, literal inputs. -/
-theorem bc_sound_frag_entry_at {GF : BundledGFunctors} {D : DeclCtx} [AdtsDecls D] [InvGpreS GF]
+/-- BC is sound from a general entry: no lifetime or type parameter, literal inputs. -/
+theorem bc_sound_entry_at {GF : BundledGFunctors} {D : DeclCtx} [AdtsDecls D] [InvGpreS GF]
     [GhostMapG GF (List Nat) (PL.Logic.CellKind × PL.Logic.Cell) PL.Logic.CellMapF] [GhostVarG GF PL.Env]
     [GhostMapG GF Nat BC.Ty PL.Logic.BlockMapF] [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI NMap]
     [GhostMapG GF Nat (Finset Slot × List Slot) NMap] [GhostMapG GF Nat (ℚ × CI) NMap] [GhostMapG GF Nat (BorrowCheck.BL.Islands2.Seat.Cert CI) NMap] [GhostMapG GF Nat (Slot × CI × Finset (BorrowCheck.BL.Islands2.End CI)) NMap] [GhostMapG GF Nat (Islands2.Lodger.Ct CI) NMap] [GhostMapG GF Nat (Nat × List Slot) NMap]
-    (hD : D.WellFormed) (hF : D.FragChecks) {f : String} {vs : List BC.Literal.Val}
+    (hD : D.WellFormed) (hB : D.BorrowChecks) {f : String} {vs : List BC.Literal.Val}
     {S_e : PL.State} {b : Block} (hinit : ProgramInitG D f vs S_e b) :
     PL.Safe D (PL.Cfg.init b, S_e) ∧
       ∀ res S', PL.Steps D (PL.Cfg.init b, S_e) (⟨.fin (.res res), []⟩, S') → res = .return := by
   have T := sideT_closed hD
   have _ : PLDecls D := ⟨hD⟩
-  obtain ⟨hD', hB'⟩ := hF.named
+  obtain ⟨hD', hB'⟩ := hB.named
   refine PL.Logic.wpB_safe (GF := GF) 0 ?_
   intro _ _
   iintro
   imod PL.Logic.heap_init_empty (GF := GF) (D := D) with ⟨%inst, HS, Hcur⟩
   imod (entry_start hD hinit) $$ [HS Hcur] with ⟨%Rg, HS, Hwp⟩
   · iframe
-  ihave HC := contractsR_soundF Rg hD T hB'
+  ihave HC := contractsR_closed Rg hD T hB'
   ispecialize Hwp $$ HC
   imodintro
   iexists inferInstance, _
@@ -368,28 +368,17 @@ theorem bc_sound_frag_entry_at {GF : BundledGFunctors} {D : DeclCtx} [AdtsDecls 
   exact hres
 
 omit [Adts] in
-theorem bc_sound_frag_entry {GF : BundledGFunctors} {D : DeclCtx} [InvGpreS GF]
+theorem bc_sound_entry {GF : BundledGFunctors} {D : DeclCtx} [InvGpreS GF]
     [GhostMapG GF (List Nat) (PL.Logic.CellKind × PL.Logic.Cell) PL.Logic.CellMapF] [GhostVarG GF PL.Env]
     [GhostMapG GF Nat BC.Ty PL.Logic.BlockMapF] [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI NMap]
     [GhostMapG GF Nat (Finset Slot × List Slot) NMap] [GhostMapG GF Nat (ℚ × CI) NMap] [GhostMapG GF Nat (BorrowCheck.BL.Islands2.Seat.Cert CI) NMap] [GhostMapG GF Nat (Slot × CI × Finset (BorrowCheck.BL.Islands2.End CI)) NMap] [GhostMapG GF Nat (Islands2.Lodger.Ct CI) NMap] [GhostMapG GF Nat (Nat × List Slot) NMap] :
     letI : Adts := Adts.ofDeclsNom D
     haveI : AdtsDecls D := AdtsDecls.ofDeclsNom D
-    ∀ (hD : D.WellFormed), D.FragChecks →
+    ∀ (hD : D.WellFormed), D.BorrowChecks →
     ∀ {f : String} {vs : List BC.Literal.Val} {S_e : PL.State} {b : Block}, ProgramInitG D f vs S_e b →
     PL.Safe D (PL.Cfg.init b, S_e) ∧
       ∀ res S', PL.Steps D (PL.Cfg.init b, S_e) (⟨.fin (.res res), []⟩, S') → res = .return :=
-  fun hD hF _ _ _ _ hinit =>
-    @bc_sound_frag_entry_at (Adts.ofDeclsNom D) GF D (AdtsDecls.ofDeclsNom D) _ _ _ _ _ _ _ _ _ _ _ _ hD hF _ _ _ _ hinit
-
-omit [Adts] in
-/-- BC is sound on the fragment from a general entry, at `bcGF`, for every declaration context. -/
-theorem bc_sound_frag_entry_closed (D : DeclCtx) :
-    letI : Adts := Adts.ofDeclsNom D
-    haveI : AdtsDecls D := AdtsDecls.ofDeclsNom D
-    ∀ (hD : D.WellFormed), D.FragChecks →
-    ∀ {f : String} {vs : List BC.Literal.Val} {S_e : PL.State} {b : Block}, ProgramInitG D f vs S_e b →
-    PL.Safe D (PL.Cfg.init b, S_e) ∧
-      ∀ res S', PL.Steps D (PL.Cfg.init b, S_e) (⟨.fin (.res res), []⟩, S') → res = .return :=
-  bc_sound_frag_entry (GF := bcGF) (D := D)
+  fun hD hB _ _ _ _ hinit =>
+    @bc_sound_entry_at (Adts.ofDeclsNom D) GF D (AdtsDecls.ofDeclsNom D) _ _ _ _ _ _ _ _ _ _ _ _ hD hB _ _ _ _ hinit
 
 end BorrowCheck.BL.AdequacyI
