@@ -21,7 +21,7 @@ public import BorrowCheck.BC.Proofs.KillLifetimes
 public import BorrowCheck.BC.Proofs.Equivariance
 public import BorrowCheck.BC.Proofs.Moveable
 public import BorrowCheck.BC.Proofs.Basic
-public import BorrowCheck.LLBCA.Reorganization
+public import BorrowCheck.BC.Proofs.RelocatedDefs
 
 @[expose] public section
 

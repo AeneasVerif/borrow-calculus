@@ -74,7 +74,7 @@ theorem lftCtx_le_of_lftLeB {Γ Γ' : LftCtx} (hlive : Γ.live = Γ'.live)
     | refl heq =>
       subst heq
       exact LftLe.refl
-    | assum hc => exact (lftLe_iff_lftLeB _ _ _).mpr (hcs _ hc)
+    | assum hc => exact (lftLe_iff_lftLeB _ _ _).mpr (hcs ⟨_, _⟩ hc)
     | trans _ _ ih₁ ih₂ => exact LftLe.trans ih₁ ih₂
     | deadLe hd =>
       apply LftLe.deadLe

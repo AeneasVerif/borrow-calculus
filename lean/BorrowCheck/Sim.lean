@@ -1,7 +1,7 @@
 module
 
-public import BorrowCheck.Sim.Wrapper
-public import BorrowCheck.Sim.Program
+public import BorrowCheck.BL.Typing.FragOfBCI
+public import BorrowCheck.PL.EvalProgram
 public import BorrowCheck.PL.Proofs.Fuel
 public import BorrowCheck.PL.Proofs.Determinism
 
@@ -18,14 +18,10 @@ has an outcome at every fuel, and either runs out of fuel at every fuel, or
 reaches, from some fuel on, a unique outcome, which is an abort or a `u32`
 value.
 
-The proof relates the program to the call `x := f(v)` from a one-binding
-environment (`Sim/WrapperDefs.lean`), for which the statement simulation
-BC → LLBCα gives an LLBCα evaluation at every fuel (`Sim/Wrapper.lean`). The
-LLBCα run of the callee body is simulated by LLBC and PL runs of the body of `f`
-itself, and erasing the outer binding turns them into a program evaluation
-(`Sim/Program.lean`). Fuel monotonicity
-(`PL/Proofs/Fuel.lean`) and determinism (`PL/Proofs/Determinism.lean`) make
-its outcome unique from some fuel on. -/
+The evaluation at every fuel is `BL.AdequacyI.program_eval`
+(`BL/Typing/FragOfBCI.lean`): the Borrow Logic's semantic typing of BC and its
+adequacy. Fuel monotonicity (`PL/Proofs/Fuel.lean`) and determinism
+(`PL/Proofs/Determinism.lean`) make the outcome unique from some fuel on. -/
 
 /-- **Borrow-checked programs do not go wrong**: they always have an outcome,
     and either loop, or explicitly abort, or evaluate to a value. -/
@@ -40,7 +36,7 @@ theorem program_does_not_go_wrong {D : BC.DeclCtx} {f : String} {f_d : BC.FunDec
       ∃ n o_p, (o_p = .abort ∨ ∃ v', o_p = .value v') ∧
         ∀ n' ≥ n, ∀ o'_p, PL.EvalProgram D n' f v o'_p → o'_p = o_p) := by
   refine ⟨fun n => ?_, ?_⟩
-  · exact program_eval hD hbchk hf hlft hty hin hout v n
+  · exact BL.AdequacyI.program_eval hD hbchk hf hlft hty hin hout v n
   · by_cases hloop : ∀ n o_p, PL.EvalProgram D n f v o_p → o_p = .outOfFuel
     · exact Or.inl hloop
     · right
@@ -58,5 +54,3 @@ theorem program_does_not_go_wrong {D : BC.DeclCtx} {f : String} {f_d : BC.FunDec
 #print axioms program_does_not_go_wrong
 
 end BorrowCheck.Sim
-
-end

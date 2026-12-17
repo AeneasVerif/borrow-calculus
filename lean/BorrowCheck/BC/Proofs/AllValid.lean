@@ -3,7 +3,7 @@ module
 public import BorrowCheck.BC.Reorganization
 public import BorrowCheck.BC.Proofs.LftVar
 public import BorrowCheck.BC.Proofs.Binders
-public import BorrowCheck.LLBCA.Reorganization
+public import BorrowCheck.BC.Proofs.RelocatedDefs
 
 /-!
 # Inversion of `valid`, `live` and `no_lifetime_for`

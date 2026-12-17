@@ -1,9 +1,6 @@
 import BorrowCheck.BC.Defs
 import BorrowCheck.BC.Proofs.Lifetime
 import BorrowCheck.BC.Proofs.Basic
-import BorrowCheck.LLBC.Defs
-import BorrowCheck.LLBCA.Defs
-import BorrowCheck.LLBCA.Proofs.Subtyping
 import BorrowCheck.PL.Defs
 
 /-!
@@ -15,8 +12,6 @@ definitions to emit under it.
 
 The order within each section follows the hand-written Typst reference:
 * the Borrow Calculus section follows `doc/BC/*.typ`;
-* the LLBC section follows `doc/Proofs/llbc.typ`;
-* the LLBC^α section follows `doc/Proofs/llbca.typ`;
 * the PL section follows `doc/PL.typ`.
 -/
 
@@ -32,10 +27,6 @@ open BorrowCheck Lean
    Lft-Dead-Le, and start the second figure. -/
 attribute [rules_ext LftLe "Lft" 4] BC.LftDead
 attribute [docFigure "Direct deadness cases and lifetime comparison"] BC.LftDead.dead
-
-/- `LLBCA.accumulatedLoanSet Λ vs i`: the loan set of step `i` of
-   `subtyped_val_sequence` (Subtype-VirtualMutableLoan-Dead-Left, inlined). -/
-attribute [typst "paccloans" [true, true, true] false] LLBCA.accumulatedLoanSet
 
 /-- The ordered, sectioned table of contents for the generated typst document. -/
 def documentSections : List (String × List Lean.Name) :=
@@ -56,29 +47,6 @@ def documentSections : List (String × List Lean.Name) :=
         ``BC.Reorg,
         ``BC.Ty.WellFormed,
         ``BC.WfVariance, ``BC.Ty.FnVars ])
-  , ("Low-Level Borrow Calculus (LLBC)",
-      [ ``LLBCA.ToLLBC, ``LLBCA.EnvToLLBC, ``LLBCA.OutcomeToLLBC,
-        ``LLBC.Read, ``LLBC.Write, ``LLBC.PlaceEval,
-        ``LLBC.Overwritable, ``LLBC.Subtype, ``LLBC.Copy, ``LLBC.Moveable,
-        ``LLBC.EvalOp, ``LLBC.EvalRv, ``LLBC.Reorg,
-        ``LLBC.CallInit, ``LLBC.EvalStmt, ``LLBC.EvalBlock ])
-  , ("LLBC#super[$alpha$]",
-      [ ``LLBCA.Read, ``LLBCA.Write,
-        ``LLBCA.PlaceEval,
-        ``LLBCA.OuterSharedLoans,
-        ``LLBCA.Literal.toBC,
-        ``LLBCA.Value.toBC,
-        ``LLBCA.Value.sharedCore,
-        ``LLBCA.SharedSubtypeVT,
-        ``LLBCA.Subtype,
-        ``LLBCA.Forgettable, ``LLBCA.Overwritable, ``LLBCA.Copy,
-        ``LLBCA.Moveable,
-        ``LLBCA.EqModComp, ``LLBCA.RawRefine,
-        ``LLBCA.EvalOp, ``LLBCA.EvalRv, ``LLBCA.EvalStmt, ``LLBCA.EvalBlock,
-        ``BC.Ty.NoLifetimeFor,
-        ``LLBCA.Value.EndLifetimes,
-        ``LLBCA.DirectEnlargeCyclicSets,
-        ``LLBCA.Reorg, ``LLBCA.DirectReorgEnd ])
   , ("Pointer Language (PL)",
       [ ``PL.Value.Compatible, ``PL.Read, ``PL.Write,
         ``PL.StateRead, ``PL.StateWrite, ``PL.PlaceEval, ``PL.IsPointerOf,

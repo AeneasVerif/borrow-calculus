@@ -2,7 +2,7 @@ module
 
 public import BorrowCheck.BC.Lifetime
 public import BorrowCheck.BC.Env
-public import BorrowCheck.LLBCA.Frozen
+public import BorrowCheck.BC.Proofs.RelocatedDefs
 
 @[expose] public section
 

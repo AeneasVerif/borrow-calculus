@@ -974,7 +974,6 @@ theorem Forgettable.callPtr_inst {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ
     (hζlive : ∀ ζ ∈ ζs, ζ ∈ ((Γ.freshBelow γ).freshBelow γ₂).live)
     (hsat₀ : ((Γ.freshBelow γ).freshBelow γ₂).SatisfiesList (LftVarConstraint.openFree
       (ζs.map some) (LftVarConstraint.mapFree ((Γ.freshBelow γ).replaceDead γ₂) C₀)))
-    (hCv : ∀ x ∈ LftVarConstraint.lifetimes C₀, x ∈ (Γ.freshBelow γ).live)
     {τ : Ty} {γ'' : Lifetime} (hγ'' : γ'' ∉ (Γ.freshBelow γ).lifetimes)
     (hγ''τ : γ'' ∉ τ.fullLifetimes) {βs' : List Lifetime}
     (hβ' : Fresh n βs' ((Γ.freshBelow γ).lifetimes ∪ {γ''} ∪ LftVarConstraint.lifetimes C₀ ∪
@@ -1113,22 +1112,20 @@ theorem Forgettable.callPtr_inst {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ
     refine ⟨(hΓ₁live x).mpr (Or.inl hx), ?_⟩
     rintro ⟨α, hαK, hle⟩
     obtain ⟨hαl, c, hc, hcs, hcd⟩ := LftCtx.mem_extendKilled.mp hαK
-    have hcn : c.longer = none := by
+    have hcn : RD₂ (Option.map σζ c.longer) = some γ₂ := by
       rcases hcw : c.longer with _ | w
-      · rfl
-      · exfalso
-        rw [hcw] at hcd
-        have hwl : w ∈ Γ₁.live := (hΓ₁live w).mpr
-          (((LftVarConstraint.openFree_endpoints hc).2 w hcw).elim Or.inr
-            (fun h => Or.inl (hCv w h)))
-        cases hcd with
-        | emptyDead hdeq => cases hdeq
-        | dead hdeq h =>
-            cases hdeq
-            exact h hwl
+      · exact hκnone
+      · rw [hcw] at hcd
+        have hwl : w ∉ Γ₁.live := by
+          cases hcd with
+          | emptyDead hdeq => cases hdeq
+          | dead hdeq h => cases hdeq; exact h
+        have hwβ : w ∉ βs' := fun h => hwl ((hΓ₁live w).mpr (Or.inr h))
+        rw [Option.map_some, hσζfix w hwβ]
+        exact LftCtx.substDead_of_dead (.dead rfl fun h => hwl ((hΓ₁live w).mpr (Or.inl h)))
     have h₁ := hm₁.lftLe hle
     have h₂ := hsatκ c hc
-    rw [hcs, hcn, hκlive α hαl, hκnone] at h₂
+    rw [hcn, hcs, hκlive α hαl] at h₂
     have h₃ := LftLe.trans h₁ h₂
     rw [Option.map_some, hσ₁Γ₀ x hx] at h₃
     rcases LftLe.freshBelow_le_self hγ₂ h₃ rfl with h | h
@@ -1218,7 +1215,6 @@ theorem Forgettable.callPtr_inst {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ
           rw [ha]
     · intro e he
       obtain ⟨e₀, he₀, rfl⟩ := List.mem_map.mp he
-      have hends := LftVarConstraint.openFree_endpoints he₀
       show LftLe Γ₀ (Option.map σ' e₀.shorter) (Option.map σ' e₀.longer)
       by_cases hs : ∃ y, e₀.shorter = some y ∧ y ∈ Γe.live
       · obtain ⟨y, hys, hyl⟩ := hs
@@ -1234,8 +1230,10 @@ theorem Forgettable.callPtr_inst {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ
           rcases hlw : e₀.longer with _ | w
           · exact ⟨y, LftCtx.mem_extendKilled.mpr ⟨hyΓ₁, e₀, he₀, hys, by rw [hlw]; exact (.emptyDead rfl)⟩,
               .refl⟩
-          · have hwΓ₁ : w ∈ Γ₁.live := (hΓ₁live w).mpr
-              ((hends.2 w hlw).elim Or.inr (fun h => Or.inl (hCv w h)))
+          · by_cases hwΓ₁ : w ∈ Γ₁.live
+            swap
+            · exact ⟨y, LftCtx.mem_extendKilled.mpr ⟨hyΓ₁, e₀, he₀, hys, by rw [hlw]; exact .dead rfl hwΓ₁⟩,
+                .refl⟩
             have hwk : w ∉ Γe.live := fun h => hl ⟨w, hlw, h⟩
             have hwα : ∃ α ∈ K, LftLe Γ₁ (some w) (some α) := by
               by_contra hn
@@ -1248,11 +1246,12 @@ theorem Forgettable.callPtr_inst {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ
         rcases hsy : e₀.shorter with _ | y
         · exact (.emptyDead rfl)
         · have hyk : y ∉ Γe.live := fun h => hs ⟨y, hsy, h⟩
-          have hyβ : y ∈ βs' :=
-            (hends.1 y hsy).resolve_right (fun h => hyk (hnokill y (hCv y h)))
-          rw [Option.map_some]
-          simp only [hσ', if_pos hyβ, if_neg hyk]
-          exact .dead rfl hzΓ₀
+          by_cases hyβ : y ∈ βs'
+          · rw [Option.map_some]
+            simp only [hσ', if_pos hyβ, if_neg hyk]
+            exact .dead rfl hzΓ₀
+          · rw [Option.map_some, hσ'Γ₀ y hyβ]
+            exact .dead rfl fun h => hyk (hnokill y h)
   -- `γ'' ↦ γ`
   have hγ''e : γ'' ∉ Γe.lifetimes := by
     intro h

@@ -1,0 +1,337 @@
+module
+
+public import BorrowCheck.BL.Sem.NarrowPPureLoc
+public import BorrowCheck.BL.Spec.HerInvert
+
+@[expose] public noncomputable section
+
+/-! The owner's narrowing at `LeHf` (`narrowH`, `narrowH_keys`, `narrowH_show`) on the walks and stack conditions of
+    `NarrowPPureLoc`: four layer facts per layer, the frozen one `NFz` in place of the reader's. -/
+
+set_option linter.unusedSectionVars false
+set_option linter.concreteInstances false
+
+namespace BorrowCheck.BL
+
+open BorrowCheck.BC FromBC
+open Worlds (dead dead_mono)
+
+section Order
+
+variable {W A K B : Type} [Worlds W A] [Leaf K B] [LeafLe W K]
+
+def NPayH (w : W) (x U U' : Share A K B) : Prop :=
+  ∀ v, w ≤ v → ∀ π k C P, (π, k, (C, P)) ∈ x.duesP (dead v) → ∀ C' P', (π, k, (C', P')) ∈ U.duesP (dead v) →
+    v ⊩ C ≤ₕ C' → v ⊩ P' ≤ₕ P →
+      v ⊩ C ≤ₕ P ∨ ∃ C'' P'', (π, k, (C'', P'')) ∈ U'.duesP (dead v) ∧ v ⊩ C ≤ₕ C'' ∧ v ⊩ P'' ≤ₕ P
+
+def NHdH (w : W) (x U U' : Share A K B) : Prop :=
+  ∀ v, w ≤ v → v ⊩ x ≤ₕ U → (x.hd (dead v)).Match LeHf v (U'.hd (dead v))
+
+def NFz (w : W) (x U U' : Share A K B) : Prop := ∀ v, w ≤ v → LeF LeHf v x U → LeF LeHf v x U'
+
+def NFullH (w : W) (x U U' : Share A K B) : Prop := ∀ v, w ≤ v → v ⊩ x ≤ₕ U → v ⊩ x ≤ₕ U'
+
+variable {w : W}
+
+theorem NPayH.pays {v : W} {x U U' : Share A K B} (hT : NPayH w x U U') (hv : w ≤ v) (h : PayCl LeHf v x U) :
+    PayCl LeHf v x U' := fun u hu π k C P hm =>
+  (h u hu π k C P hm).elim .inl fun ⟨C', P', hm', h1, h2⟩ => hT u (hv.trans hu) π k C P hm C' P' hm' h1 h2
+
+theorem NFullH.of {x U U' : Share A K B} (hT : NPayH w x U U') (hH : NHdH w x U U') (hZ : NFz w x U U') :
+    NFullH w x U U' := fun v hv h =>
+  leHf_iff.2 ⟨fun t ht => ⟨hH t (hv.trans ht) (leHf_mono h ht), leF_iff.1 (hZ v hv (leHf_leF h)) t ht⟩,
+    hT.pays hv (leHf_iff.1 h).2⟩
+
+theorem leF_transfer {X : Rel W A K B} {σ σ' τ τ' : Share A K B}
+    (hr : ∀ v, w ≤ v → σ'.hdR (dead v) = σ.hdR (dead v) ∧ τ'.hdR (dead v) = τ.hdR (dead v))
+    (h : LeF X w σ τ) : LeF X w σ' τ' :=
+  leF_iff.2 fun v hv => by rw [(hr v hv).1, (hr v hv).2]; exact leF_iff.1 h v hv
+
+section Prefix
+
+variable {σ U U' : Share A K B}
+
+theorem NPayH.pin {y : Nat} (h : NPayH w σ U U') : NPayH w (.pin y σ) U U' :=
+  fun v hv π k C P hm => h v hv π k C P (Share.mem_duesP_pin.1 hm)
+
+theorem NPayH.lend {a : A} (h : NPayH w σ U U') : NPayH w (.life .show a σ) U U' :=
+  fun v hv π k C P hm => h v hv π k C P ((Share.mem_duesP_life (by simp)).1 hm)
+
+theorem NPayH.cont {C P₁ : Share A K B} {e : A} (hW : ∀ v, w ≤ v → v ⊩ C ≤ₕ P₁ ∧ C.FundedH v)
+    (h : NPayH w σ U U') : NPayH w (.life (.edit C P₁) e σ) U U' := by
+  intro v hv π k X Y hm X' Y' hm' h1 h2
+  cases hm with
+  | cont hm => exact h v hv π k X Y hm X' Y' hm' h1 h2
+  | here => exact .inl (hW v hv).1
+  | hereTop => exact .inl (leHf_none_iff.2 ⟨rfl, (hW v hv).2⟩)
+  | content hm => exact .inl ((hW v hv).2 v le_rfl _ _ _ _ hm)
+
+theorem NHdH.pin {y : Nat} (h : NHdH w σ U U') : NHdH w (.pin y σ) U U' := fun v hv hl => by
+  rw [Share.hd_pin]; exact h v hv (leHf_trans leHf_pin hl)
+
+theorem NHdH.cont {C P₁ : Share A K B} {e : A} (he : dead w e) (h : NHdH w σ U U') :
+    NHdH w (.life (.edit C P₁) e σ) U U' := fun v hv hl => by
+  rw [Share.hd_dead (dead_mono hv he)]
+  exact h v hv (leHf_trans (leHf_edit_dead (dead_mono hv he) (leHf_refl v σ)) hl)
+
+theorem NFz.pin {y : Nat} (h : NFz w σ U U') : NFz w (.pin y σ) U U' := fun v hv h' =>
+  leF_transfer (fun _ _ => ⟨Share.hdR_pin, rfl⟩)
+    (h v hv (leF_transfer (fun _ _ => ⟨Share.hdR_pin.symm, rfl⟩) h'))
+
+theorem NFz.lend {a : A} (h : NFz w σ U U') : NFz w (.life .show a σ) U U' := fun v hv h' =>
+  leF_show_left.2 (h v hv (leF_show_left.1 h'))
+
+theorem NFz.cont {C P₁ : Share A K B} {e : A} (he : dead w e) (h : NFz w σ U U') :
+    NFz w (.life (.edit C P₁) e σ) U U' := fun v hv h' =>
+  leF_transfer (fun _ hu => ⟨Share.hdR_dead (dead_mono (hv.trans hu) he), rfl⟩)
+    (h v hv (leF_transfer (fun _ hu => ⟨(Share.hdR_dead (dead_mono (hv.trans hu) he)).symm, rfl⟩) h'))
+
+end Prefix
+
+section Core
+
+theorem NPayH.tuple {ys Us : List (Share A K B)} {i : Nat} {u u' : Share A K B} (hi : i < ys.length)
+    (hu : Us[i]? = some u) (h : NPayH w ys[i] u u') : NPayH w (.tuple ys) (.tuple Us) (.tuple (Us.set i u')) := by
+  intro v hv π k C P hm C' P' hm' h1 h2
+  obtain ⟨hlt, -⟩ := List.getElem?_eq_some_iff.1 hu
+  cases hm with
+  | @tuple _ j σ π₀ _ _ hj hm =>
+    cases hm' with
+    | tuple hj' hm' =>
+      by_cases e : j = i
+      · subst e
+        rw [List.getElem?_eq_getElem hi, Option.some.injEq] at hj; subst hj
+        rw [hu, Option.some.injEq] at hj'; subst hj'
+        rcases h v hv π₀ k C P hm C' P' hm' h1 h2 with h | ⟨C'', P'', hm'', h1', h2'⟩
+        · exact .inl h
+        · exact .inr ⟨C'', P'', .tuple (List.getElem?_set_self hlt) hm'', h1', h2'⟩
+      · exact .inr ⟨C', P', .tuple (by rw [List.getElem?_set_ne (Ne.symm e)]; exact hj') hm', h1, h2⟩
+
+theorem NPayH.con {b : B} {n j : Nat} {ys us : List (Share A K B)} {u u' : Share A K B} (hj : j < ys.length)
+    (hu : us[j]? = some u) (h : NPayH w ys[j] u u') :
+    NPayH w (.variant b [(n, ys)]) (.variant b [(n, us)]) (.variant b [(n, us.set j u')]) := by
+  intro v hv π k C P hm C' P' hm' h1 h2
+  obtain ⟨hlt, -⟩ := List.getElem?_eq_some_iff.1 hu
+  cases hm with
+  | @variant _ _ n₀ σs j₀ σ π₀ _ _ ha hj₀ hm =>
+    cases hm' with
+    | variant ha' hj' hm' =>
+      rw [List.mem_singleton, Prod.mk.injEq] at ha ha'
+      obtain ⟨rfl, rfl⟩ := ha
+      obtain ⟨-, rfl⟩ := ha'
+      by_cases e : j₀ = j
+      · subst e
+        rw [List.getElem?_eq_getElem hj, Option.some.injEq] at hj₀; subst hj₀
+        rw [hu, Option.some.injEq] at hj'; subst hj'
+        rcases h v hv π₀ k C P hm C' P' hm' h1 h2 with h | ⟨C'', P'', hm'', h1', h2'⟩
+        · exact .inl h
+        · exact .inr ⟨C'', P'', .variant (List.mem_singleton_self _) (List.getElem?_set_self hlt) hm'', h1', h2'⟩
+      · exact .inr ⟨C', P', .variant (List.mem_singleton_self _)
+          (by rw [List.getElem?_set_ne (Ne.symm e)]; exact hj') hm', h1, h2⟩
+
+theorem NPayH.ptr {b : B} {y u u' : Share A K B} (h : NPayH w y u u') :
+    NPayH w (.ptr b y) (.ptr b u) (.ptr b u') := by
+  intro v hv π k C P hm C' P' hm' h1 h2
+  cases hm with
+  | ptr hm =>
+    cases hm' with
+    | ptr hm' =>
+      rcases h v hv _ k C P hm C' P' hm' h1 h2 with h | ⟨C'', P'', hm'', h1', h2'⟩
+      · exact .inl h
+      · exact .inr ⟨C'', P'', .ptr hm'', h1', h2'⟩
+
+theorem NPayH.loan {x u u' : Share A K B} {m : A} (h : NPayH w x u u') :
+    NPayH w x (.life .none m u) (.life .none m u') := by
+  intro v hv π k C P hm C' P' hm' h1 h2
+  cases hm' with
+  | cont hm' =>
+    rcases h v hv π k C P hm C' P' hm' h1 h2 with h | ⟨C'', P'', hm'', h1', h2'⟩
+    · exact .inl h
+    · exact .inr ⟨C'', P'', .cont hm'', h1', h2'⟩
+
+theorem NHdH.tuple {ys Us : List (Share A K B)} {i : Nat} {u u' : Share A K B} (hi : i < ys.length)
+    (hu : Us[i]? = some u) (hF : NFullH w ys[i] u u') :
+    NHdH w (.tuple ys) (.tuple Us) (.tuple (Us.set i u')) := fun v hv h => by
+  have hf := leHf_tuple_tuple h
+  obtain ⟨_, hUi⟩ := List.getElem?_eq_some_iff.1 hu
+  have := (List.forall₂_iff_get.1 hf).2 i hi (by rw [← (List.forall₂_iff_get.1 hf).1]; exact hi)
+  simp only [List.get_eq_getElem] at this
+  rw [hUi] at this
+  exact (Head.match_tuple' rfl).2 ⟨_, rfl, forall₂_set_of hf hi (hF v hv this)⟩
+
+theorem NHdH.con {b : B} {n j : Nat} {ys us : List (Share A K B)} {u u' : Share A K B} (hj : j < ys.length)
+    (hu : us[j]? = some u) (hF : NFullH w ys[j] u u') :
+    NHdH w (.variant b [(n, ys)]) (.variant b [(n, us)]) (.variant b [(n, us.set j u')]) := fun v hv h => by
+  obtain ⟨-, τs, hm, hf⟩ := con_leHf_variant_iff.1 h
+  rw [List.mem_singleton, Prod.mk.injEq] at hm
+  obtain ⟨-, rfl⟩ := hm
+  obtain ⟨_, hUj⟩ := List.getElem?_eq_some_iff.1 hu
+  have := (List.forall₂_iff_get.1 hf).2 j hj (by rw [← (List.forall₂_iff_get.1 hf).1]; exact hj)
+  simp only [List.get_eq_getElem] at this
+  rw [hUj] at this
+  exact ((leHf_iff.1 (leHf_con (t := b) (n := n) (forall₂_set_of hf hj (hF v hv this)))).1 v le_rfl).1
+
+theorem NHdH.ptr {b : B} {y u u' : Share A K B} (hp : u'.pinOf = u.pinOf) (hs : ∀ d, u'.silent d = u.silent d)
+    (hl : u'.layout = u.layout) (hF : NFullH w y u u') : NHdH w (.ptr b y) (.ptr b u) (.ptr b u') :=
+  fun v hv h => by
+  have m := ((leHf_iff.1 h).1 v le_rfl).1
+  simp only [Share.hd_ptr] at m ⊢
+  rw [Head.match_ptr] at m ⊢
+  rcases m with ⟨σ, e, hpn, m⟩ | ⟨hk, hpn, hc, hsl, hL⟩ | ⟨L, e, -⟩
+  · cases e
+    refine .inl ⟨y, rfl, by rw [hp]; exact hpn, ?_⟩
+    rcases m with m | ⟨hk, hsl, hL⟩
+    · exact .inl (hF v hv m)
+    · exact .inr ⟨hk, by rw [hs]; exact hsl, by rw [hl]; exact hL⟩
+  · exact .inr (.inl ⟨hk, by rw [hp]; exact hpn, hc, by rw [hs]; exact hsl, by rw [hl]; exact hL⟩)
+  · cases e
+
+theorem NHdH.loan {x u u' : Share A K B} {m : A} (hl : u'.layout = u.layout) (h : NHdH w x u u') :
+    NHdH w x (.life .none m u) (.life .none m u') := fun v hv hp => by
+  cases hm : dead v m
+  · have mt := ((leHf_iff.1 hp).1 v le_rfl).1
+    rw [Share.hd_alive hm] at mt ⊢
+    simp only [Access.head, Head.match_none] at mt ⊢
+    rw [hl]; exact mt
+  · rw [Share.hd_dead hm]; exact h v hv ((leHf_loan_dead hm).1 hp)
+
+theorem NFz.tuple {ys Us : List (Share A K B)} {i : Nat} {u u' : Share A K B} (hi : i < ys.length)
+    (hu : Us[i]? = some u) (h : NFz w ys[i] u u') : NFz w (.tuple ys) (.tuple Us) (.tuple (Us.set i u')) :=
+  fun v hv h' => leF_iff.2 fun t ht => by
+  have m := leF_iff.1 h' t ht
+  simp only [Share.hdR] at m ⊢
+  rcases m with ⟨hh, -⟩ | hf
+  · simp [Head.hollow] at hh
+  simp only [Head.MatchSf, Head.MatchSfQ] at hf
+  obtain ⟨_, hUi⟩ := List.getElem?_eq_some_iff.1 hu
+  have := (List.forall₂_iff_get.1 hf).2 i hi (by rw [← (List.forall₂_iff_get.1 hf).1]; exact hi)
+  simp only [List.get_eq_getElem] at this
+  rw [hUi] at this
+  exact .inr (forall₂_set_of hf hi (h t (hv.trans ht) this))
+
+theorem NFz.con {b : B} {n j : Nat} {ys us : List (Share A K B)} {u u' : Share A K B} (hj : j < ys.length)
+    (hu : us[j]? = some u) (h : NFz w ys[j] u u') :
+    NFz w (.variant b [(n, ys)]) (.variant b [(n, us)]) (.variant b [(n, us.set j u')]) :=
+  fun v hv h' => leF_iff.2 fun t ht => by
+  have m := leF_iff.1 h' t ht
+  rw [Share.hdR_variant (by simp), Share.hdR_variant (by simp)] at m
+  rw [Share.hdR_variant (by simp), Share.hdR_variant (by simp)]
+  rcases m with ⟨hh, -⟩ | m
+  · simp [Head.hollow] at hh
+  obtain ⟨-, hall⟩ := m
+  obtain ⟨a', ha', -, hf⟩ := hall _ (List.mem_singleton_self _)
+  rw [List.mem_singleton] at ha'
+  subst ha'
+  simp only at hf
+  obtain ⟨_, hUj⟩ := List.getElem?_eq_some_iff.1 hu
+  have := (List.forall₂_iff_get.1 hf).2 j hj (by rw [← (List.forall₂_iff_get.1 hf).1]; exact hj)
+  simp only [List.get_eq_getElem] at this
+  rw [hUj] at this
+  refine .inr ⟨rfl, fun a ha => ?_⟩
+  rw [List.mem_singleton] at ha; subst ha
+  exact ⟨_, List.mem_singleton_self _, rfl, forall₂_set_of hf hj (h t (hv.trans ht) this)⟩
+
+theorem NFz.ptr {b : B} {y u u' : Share A K B} (hp : u'.pinOf = u.pinOf) (hh : ∀ d, u'.hollow d = u.hollow d)
+    (hl : u'.layout = u.layout) (h : NFz w y u u') : NFz w (.ptr b y) (.ptr b u) (.ptr b u') :=
+  fun v hv h' => leF_iff.2 fun t ht => by
+  have m := leF_iff.1 h' t ht
+  simp only [Share.hdR] at m ⊢
+  rcases m with ⟨hh', hL⟩ | m
+  · left
+    simp only [Head.hollow, Head.layout] at hh' hL ⊢
+    rw [hp, hh, hl]; exact ⟨hh', hL⟩
+  · right
+    simp only [Head.MatchSf, Head.MatchSfQ] at m ⊢
+    obtain ⟨e, hpn, m⟩ := m
+    refine ⟨e, by rw [hp]; exact hpn, ?_⟩
+    rcases m with m | ⟨hk, hho, hL⟩
+    · exact .inl (h t (hv.trans ht) m)
+    · exact .inr ⟨hk, by rw [hh]; exact hho, by rw [hl]; exact hL⟩
+
+theorem NFz.loan {x u u' : Share A K B} {m : A} (hl : u'.layout = u.layout) (h : NFz w x u u') :
+    NFz w x (.life .none m u) (.life .none m u') := fun v hv h' => leF_iff.2 fun t ht => by
+  cases hm : dead t m
+  · have e : ∀ z : Share A K B, (Share.life .none m z).hdR (dead t) = .none z.layout := fun z => by
+      rw [Share.hdR_life (by simp)]; simp [hm]
+    have g := leF_iff.1 h' t ht
+    rw [e] at g ⊢
+    rw [hl]; exact g
+  · have g : LeF LeHf t x u := leF_transfer (fun s hs => ⟨rfl, (Share.hdR_dead (dead_mono hs hm)).symm⟩)
+      (leF_mono h' ht)
+    have g' := leF_iff.1 (h t (hv.trans ht) g) t le_rfl
+    rwa [Share.hdR_dead hm]
+
+theorem Head.matchSf_edit_iff {Q X Y : Rel W A K B} {v : W} {h : Head A K B} {C' P' σ' : Share A K B} {a' : A}
+    {L' : Layout B} :
+    h.MatchSfQ Q X Y v (.edit C' P' a' σ' L') ↔ (∃ C P a σ, h = .edit C P a σ L' ∧ Y v C C' ∧ P.layout = P'.layout ∧
+      Y v σ σ' ∧ (∀ u, v ≤ u → dead u a → dead u a') ∧ X v P' P ∧ (∀ u, v ≤ u → dead u a → X u C C') ∧
+      Q v σ σ') ∨
+      ∃ L, h = .absurd L ∧ L = L' := by
+  cases h <;> simp [Head.MatchSf, Head.MatchSfQ, Head.layout]; aesop
+
+end Core
+
+end Order
+
+section Decl
+
+variable [Adts] {D : DeclCtx} [AdtsDecls D] {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Ty}
+  {ι : Interp CAtom} {W : Type} [Worlds W CAtom]
+
+variable (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d) (hlen : τs.length = T_d.typeVars.length)
+include hD hd hlen
+
+theorem npayH_adt {w : W} {b : Shape} {k : Nat} {xs : List (Share CAtom BCK Shape)} :
+    NPayH w (.con b k xs) (shareIn ι (.adt T (αs.map LftVar.ofOpt) τs)) (shareIn ι (ctorTy T_d T αs τs k)) := by
+  intro v hv π k₀ C P hm C' P' hm' h1 h2
+  rw [shareIn_adt'] at hm'
+  cases hm with
+  | variant ha hj hm₀ =>
+    cases hm' with
+    | nom ha' hj' hm' =>
+      rw [List.mem_singleton, Prod.mk.injEq] at ha
+      obtain ⟨rfl, rfl⟩ := ha
+      rw [unfold_shareIn_adt hd, declAlts_eq hD hd hlen] at ha'
+      obtain ⟨-, e⟩ := instAlts_mem (T := T) ha'
+      rw [e]
+      exact .inr ⟨C', P', .variant (List.mem_singleton_self _) hj' hm', h1, h2⟩
+
+theorem con_leHf_adt {v : W} {b : Shape} {k : Nat} {xs : List (Share CAtom BCK Shape)}
+    (h : v ⊩ .con b k xs ≤ₕ shareIn ι (.adt T (αs.map LftVar.ofOpt) τs)) :
+    v ⊩ .con b k xs ≤ₕ shareIn ι (ctorTy T_d T αs τs k) := by
+  rw [shareIn_adt'] at h
+  have h' := leHf_trans h nom_leHf_unfold
+  rw [unfold_shareIn_adt hd, declAlts_eq hD hd hlen] at h'
+  obtain ⟨rfl, ys, hm, hf⟩ := con_leHf_variant_iff.1 h'
+  obtain ⟨-, e⟩ := instAlts_mem (T := T) hm
+  rw [e]; exact leHf_con hf
+
+theorem nhdH_adt {w : W} {b : Shape} {k : Nat} {xs : List (Share CAtom BCK Shape)} :
+    NHdH w (.con b k xs) (shareIn ι (.adt T (αs.map LftVar.ofOpt) τs)) (shareIn ι (ctorTy T_d T αs τs k)) :=
+  fun v _ h => ((leHf_iff.1 (con_leHf_adt hD hd hlen h)).1 v le_rfl).1
+
+theorem nfz_adt {w : W} {b : Shape} {k : Nat} {xs : List (Share CAtom BCK Shape)} :
+    NFz w (.con b k xs) (shareIn ι (.adt T (αs.map LftVar.ofOpt) τs)) (shareIn ι (ctorTy T_d T αs τs k)) :=
+  fun v _ h => leF_iff.2 fun t ht => by
+  have m := leF_iff.1 h t ht
+  rw [shareIn_adt', Share.hdR_nom, unfold_shareIn_adt hd, declAlts_eq hD hd hlen] at m
+  have hne : instAlts ι T_d αs τs ≠ [] := by
+    intro e; rw [e] at m
+    rcases m with ⟨hh, -⟩ | m
+    · simp [Share.hdR, Head.hollow] at hh
+    · simp [Share.hdR, Head.MatchSf, Head.MatchSfQ, Head.isAbsurd] at m
+  rw [Share.hdR_variant hne] at m
+  rcases m with ⟨hh, -⟩ | m
+  · simp [Head.hollow] at hh
+  obtain ⟨rfl, hall⟩ := m
+  obtain ⟨⟨n', ys⟩, ha', e, hf⟩ := hall _ (List.mem_singleton_self _)
+  simp only at e hf; subst e
+  obtain ⟨-, e⟩ := instAlts_mem (T := T) ha'
+  rw [e]
+  exact .inr ⟨rfl, fun a ha => by
+    rw [List.mem_singleton] at ha; subst ha; exact ⟨_, List.mem_singleton_self _, rfl, hf⟩⟩
+
+end Decl
+
+end BorrowCheck.BL

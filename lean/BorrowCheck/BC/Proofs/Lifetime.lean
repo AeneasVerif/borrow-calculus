@@ -3,8 +3,7 @@ module
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.Proofs.LftVar
 public import BorrowCheck.BC.Proofs.Basic
-public import BorrowCheck.LLBCA.Reorganization
-public import BorrowCheck.LLBCA.Typing
+public import BorrowCheck.BC.Proofs.RelocatedDefs
 
 @[expose] public section
 

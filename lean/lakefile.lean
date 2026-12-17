@@ -7,24 +7,20 @@ package «BorrowCheck» where
 -- Pinned to the tag matching `lean-toolchain`. A floating `master` can move to a
 -- revision built for a different toolchain on any `lake update`.
 require mathlib from git
-  "https://github.com/leanprover-community/mathlib4" @ "v4.33.1"
+  "https://github.com/leanprover-community/mathlib4" @ "v4.36.0"
+
+require iris from git
+  "https://github.com/leanprover-community/iris-lean" @ "v4.36.0" / "Iris"
 
 @[default_target]
 lean_lib «BorrowCheck» where
   globs := #[.one `BorrowCheck]
 
 /-- Convenience target: `lake build BC` builds only `BorrowCheck.BC` and its transitive
-imports (the Borrow Calculus), avoiding a rebuild of the whole `BorrowCheck` library
-(LLBC, LLBCA, ...). -/
+imports (the Borrow Calculus), avoiding a rebuild of the whole `BorrowCheck` library. -/
 @[default_target]
 lean_lib «BC» where
   roots := #[`BorrowCheck.BC]
-
-/-- Convenience target: `lake build LLBCA` builds only `BorrowCheck.LLBCA` and its transitive
-imports (LLBC^α, including its proofs), avoiding a rebuild of the whole `BorrowCheck` library. -/
-@[default_target]
-lean_lib «LLBCA» where
-  roots := #[`BorrowCheck.LLBCA]
 
 /-- The concrete syntax of BC crates (`crate X begin … end`), its printer, and their
 regression tests (`BorrowCheck/BC/Syntax/Tests`). -/
@@ -61,3 +57,7 @@ loads the small proof modules containing canonical presentation theorems. -/
 @[default_target]
 lean_exe «bcdoc» where
   root := `BorrowCheck.DocGen.Main
+
+/-- The Borrow Logic: `lake build BL` builds only `BorrowCheck.BL.*`. -/
+lean_lib «BL» where
+  globs := #[.submodules `BorrowCheck.BL]

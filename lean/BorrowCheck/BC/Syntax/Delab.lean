@@ -1049,7 +1049,7 @@ def crateTypes : MetaM (List Print.PTypeDecl) := do
 /-- Display `x` with the crate of the declaration context `D` (`X.decls`). -/
 def withCrate (D : Expr) (x : DelabM α) : DelabM α := do
   let some n := (← instantiateMVars D).getAppFn.constName? | x
-  withTheReader Core.Context (fun c => { c with options := pp.bc.crate.set c.options n.toString }) x
+  withTheReader Core.Context (fun c => c.setOptions (pp.bc.crate.set c.options n.toString)) x
 
 private def identTerm (s : String) : Term :=
   ⟨Syntax.ident .none s.toRawSubstring (.mkSimple s) []⟩

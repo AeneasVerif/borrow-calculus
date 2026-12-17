@@ -10,8 +10,7 @@ public import BorrowCheck.BC.Proofs.SubstDead
 public import BorrowCheck.BC.Proofs.Equivariance
 public import BorrowCheck.BC.Proofs.LifetimeMaps
 public import BorrowCheck.BC.Proofs.OpenClose
-public import BorrowCheck.LLBCA.ToLLBC
-public import BorrowCheck.LLBCA.Reorganization
+public import BorrowCheck.BC.Proofs.RelocatedDefs
 
 @[expose] public section
 
