@@ -312,7 +312,7 @@ theorem Ty.subst_inst_eq_substTy (ns : List Lifetime) (vs : List String) (θs : 
   rw [Ty.subst_substParams, Ty.substDecl_eq_substTy_mapOpt (T := instDecl ns vs) rfl (ns.map some)
     (Tys.shiftLft_of_closed hθ 0) T, Ty.mapOptLifetimes_congr (g := fun a => a) rfl T (fun x hx => ?_),
     Ty.mapOptLifetimes_id]
-  rw [Option.bind_some, instDecl_lftArg, if_pos (hT x hx)]
+  rw [Option.bind_some, instDecl_lftArg, ite_eq_left (hT x hx)]
 
 theorem LftVar.live_of_slot {Γ : LftCtx} {α : Option LftVar} (h : ∀ x ∈ LftVar.slot α, LftLiveOpt Γ x) :
     LftLiveOptV Γ α := by
@@ -589,7 +589,7 @@ theorem CodesOk.inst (hD : Adts.decls.WellFormed) (hc : CodesOk ι w) (Tv vs : L
     | some x => if ∃ a ∈ Tv, x ∈ (R a).1.lifetimes then combName ι Tv R (some x) else ι.lft (some x)
     | none => ι.lft none with hρ
   have hρin : ∀ a ∈ Tv, ∀ x ∈ (R a).1.lifetimes, ρ (some x) = (R a).2 (some x) := fun a ha x hx => by
-    simp only [hρ, if_pos (⟨a, ha, hx⟩ : ∃ a ∈ Tv, x ∈ (R a).1.lifetimes)]
+    simp only [hρ, ite_eq_left (⟨a, ha, hx⟩ : ∃ a ∈ Tv, x ∈ (R a).1.lifetimes)]
     exact combName_in hdis ha (Ty.lifetimes_subset_fullLifetimes _ hx)
   set θ : String → Ty := fun a => if a ∈ Tv then (R a).1 else .lit .bool with hθ
   set ns := X.toList with hns
@@ -602,9 +602,9 @@ theorem CodesOk.inst (hD : Adts.decls.WellFormed) (hc : CodesOk ι w) (Tv vs : L
     obtain ⟨a, -, rfl⟩ := List.mem_map.1 ht
     by_cases ha : a ∈ Tv
     · obtain ⟨-, hi, -, hw, -, -, -, -, hsy⟩ := hR a ha
-      simp only [θ, ha, if_true]
+      simp only [θ, ha, ite_true]
       exact ⟨hw, hsy, fun s => by rw [← hi, Ty.resolveIte_resolveIte_any]⟩
-    · simp only [θ, ha, if_false]
+    · simp only [θ, ha, ite_false]
       exact ⟨.lit rfl, by simp [Ty.symbolicIds], fun s => by simp [Ty.resolveIte]⟩
   have hcl : ∀ a ∈ Tv, (R a).1.allTypeVars = ∅ := fun a ha => by
     obtain ⟨-, -, -, hw, -⟩ := hR a ha
@@ -620,7 +620,7 @@ theorem CodesOk.inst (hD : Adts.decls.WellFormed) (hc : CodesOk ι w) (Tv vs : L
     · exact combName_out fun a ha h => (hR a ha).1 x h hx
     · rfl
   · simp only [hρ]
-    rw [if_neg]
+    rw [ite_eq_right]
     rintro ⟨a, ha, h⟩
     exact hx a ha (by rw [hσty a ha (hTvs a ha)]; exact h)
   · exact Subst.ofParams_tyVars_of (P := fun t => t.symbolicIds = ∅) (fun _ => by simp [Ty.symbolicIds])

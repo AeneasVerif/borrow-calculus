@@ -18,15 +18,15 @@ variable (sym : SymbolicId → Literal.Ty → Literal.Val)
 
 theorem Ty.resolve_resolveIte : ∀ τ : Ty, (τ.resolveIte sym).resolve sym = τ.resolve sym := by
   apply Ty.induct
-  case lit => intros; simp [Ty.resolveIte, Ty.resolve, Ty.symbolicIds]
-  case var => intros; simp [Ty.resolveIte, Ty.resolve, Ty.symbolicIds]
-  case symbolic => intros; simp [Ty.resolveIte, Ty.resolve, Ty.symbolicIds]
+  case lit => intros; simp [Ty.resolveIte, Ty.resolve]
+  case var => intros; simp [Ty.resolveIte, Ty.resolve]
+  case symbolic => intros; simp [Ty.resolveIte, Ty.resolve]
   case mutBorrow => intro _ _ _ ih₁ ih₂; simp [Ty.resolveIte, Ty.resolve, ih₁, ih₂]
   case mutLoan => intro _ _ ih; simp [Ty.resolveIte, Ty.resolve, ih]
   case shrBorrow => intro _ _ ih; simp [Ty.resolveIte, Ty.resolve, ih]
   case shrLoan => intro _ _ ih; simp [Ty.resolveIte, Ty.resolve, ih]
   case box => intro _ ih; simp [Ty.resolveIte, Ty.resolve, ih]
-  case bot => intros; simp [Ty.resolveIte, Ty.resolve, Ty.symbolicIds]
+  case bot => intros; simp [Ty.resolveIte, Ty.resolve]
   case resBorrow => intro _ _ _ _ ih₁ ih₂; simp [Ty.resolveIte, Ty.resolve, ih₁, ih₂]
   case resLoan => intro _ _ _ _ _ ih₁ ih₂ ih₃; simp [Ty.resolveIte, Ty.resolve, ih₁, ih₂, ih₃]
   case ifThenElse => intro _ _ _ ih₁ ih₂; simp only [Ty.resolveIte, Ty.resolve]; split <;> simp [ih₁, ih₂]
@@ -134,7 +134,7 @@ theorem shareR_resolveIte (sym : SymbolicId → Literal.Ty → Literal.Val) {A :
   induction h with
   | lit | var | symbolic => simp [Ty.resolveIte]
   | ifThenElse s _ _ hsh ih₀ ih₁ =>
-    simp only [Ty.resolveIte, shareR, hsh, if_true]
+    simp only [Ty.resolveIte, shareR, hsh, ite_true]
     split <;> assumption
   | bot => simp [Ty.resolveIte]
   | tuple _ ih => simp only [Ty.resolveIte, shareR, shareRs_eq, List.map_map]; congr 1; exact List.map_congr_left ih

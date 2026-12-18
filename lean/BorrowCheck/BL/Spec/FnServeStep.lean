@@ -103,16 +103,16 @@ theorem canonAtom_collapse (hm : Models ρ Γ w) (hlen : fs.length = L.length) (
   | some n => by
     simp only [Option.map_some, collapseOf]
     by_cases hn : n ∈ Γ.live
-    · rw [if_pos hn]; exact canonAtom_canon hlen hnd ⟨_, hL n hn, fun _ _ => rfl⟩
-    · rw [if_neg hn]
+    · rw [ite_eq_left hn]; exact canonAtom_canon hlen hnd ⟨_, hL n hn, fun _ _ => rfl⟩
+    · rw [ite_eq_right hn]
       have hd : Worlds.dead w (ρ (some n)) = true := hm.dead (.dead rfl hn)
       by_cases hf : n ∈ fs
-      · rw [if_pos hf, canonAtom_dead hz₀]; exact AtomEq.of_dead ha₀ hd
-      · rw [if_neg hf, canonAtom_dead hf]; exact AtomEq.of_dead ha₀ hd
+      · rw [ite_eq_left hf, canonAtom_dead hz₀]; exact AtomEq.of_dead ha₀ hd
+      · rw [ite_eq_right hf, canonAtom_dead hf]; exact AtomEq.of_dead ha₀ hd
 
 theorem collapseOf_mem (hlen : fs.length = L.length) (hL : ∀ n ∈ Γ.live, ρ (some n) ∈ L) {y : Lifetime}
     (hy : y ∈ Γ.live) : collapseOf w L fs z₀ Γ.live ρ y ∈ fs := by
-  simp only [collapseOf, if_pos hy]
+  simp only [collapseOf, ite_eq_left hy]
   exact canonName_mem hlen ⟨_, hL y hy, fun _ _ => rfl⟩
 
 theorem models_collapse (hm : Models ρ Γ w) (hlen : fs.length = L.length) (hnd : fs.Nodup) (hz₀ : z₀ ∉ fs)
@@ -130,7 +130,7 @@ theorem morph_collapse (hlen : fs.length = L.length) (hz₀ : z₀ ∉ fs) (hL :
     · exact List.mem_toFinset.1 h
   refine LftMorph.image (fun x hx hm => ?_) ⟨Γ.live ∪ fs.toFinset ∪ {z₀}, fun x hx => ⟨?_, fun a ha => ?_⟩⟩
   · have := himg _ hm
-    simp only [collapseOf, if_neg hx] at this
+    simp only [collapseOf, ite_eq_right hx] at this
     split_ifs at this with hf
     · exact hz₀ this
     · exact hf this
@@ -261,7 +261,7 @@ theorem serves_reading_merge_core [Adts] {v : W} {g : String} {shs : List Shape}
       · exact absurd ha₀ hdy
       have hx : x ∈ Γ₁.live := by_contra fun h => hdx (hm₁.dead (.dead rfl h))
       have hy : y ∈ Γ.live := by_contra fun h => hdy (hm.dead (.dead rfl h))
-      simp only [Option.map_some, σ₁, σ₂, collapseOf, if_pos hx, if_pos hy, canonName]
+      simp only [Option.map_some, σ₁, σ₂, collapseOf, ite_eq_left hx, ite_eq_left hy, canonName]
       rw [classIdx_congr hxy]
   have heq : Ty.LayoutEquivalent Adts.decls (Ty.replaceDead Γm γ (τ₁.substLifetimes σ₁))
       (Ty.replaceDead Γm γ ((Ty.fnPtr n C τs τ₀).substLifetimes σ₂)) := by

@@ -134,9 +134,9 @@ theorem islandsIdxLAModelLR :
     letI := islandsIdxTok0LR (GF := GF) (C := C)
     letI := islandsIdxTokLR R hU
     IslandsIdxLA GF C interp := by
-  letI := islandsModelLR R hU
-  letI := islandsIdxTok0LR (GF := GF) (C := C)
-  letI := islandsIdxTokLR R hU
+  let := islandsModelLR R hU
+  let := islandsIdxTok0LR (GF := GF) (C := C)
+  let := islandsIdxTokLR R hU
   exact ⟨fun A G₀ G hN hH hC hS => normSLA_model R hU A G₀ G hN hH hC hS⟩
 
 end BorrowCheck.BL.IslandsI

@@ -58,7 +58,7 @@ theorem supp_kill {w : World} (A : Finset Atom) (h : Supp w) : Supp (killT A w) 
   · exact hd hx
   · exact ha.2 (by simpa using hx)
 
-theorem supp_constrain {w : World} (a b : Atom) (hb : b ∉ w.dead) (h : Supp w) :
+theorem supp_constrain {w : World} (a b : Atom) (h : Supp w) :
     Supp (IWorld.constrain w a b) := by
   obtain ⟨S, hS⟩ := h
   refine ⟨S ∪ {a, b}, fun x hx => ?_⟩
@@ -108,7 +108,7 @@ theorem fact_intro_at {φ : World → Prop} (h : ∀ v, w ≤ v → φ v) : (emp
 
 theorem fact_pure {φ : World → Prop} :
     (fact φ : tProp GF C) w ⊢ (iprop(⌜∀ v, w ≤ v → φ v⌝ ∧ emp) : LP GF C) := fun _ =>
-  and_intro ((forall_mono fun v => (imp_mono .rfl (and_elim_l.trans (pure_mono And.right))).trans pure_imp.2).trans
+  and_intro ((forall_mono fun _ => (imp_mono .rfl (and_elim_l.trans (pure_mono And.right))).trans pure_imp.2).trans
       pure_forall.2)
     ((forall_elim w).trans ((pure_imp_elim le_rfl).trans (and_intro (and_elim_l.trans (pure_mono And.left)) and_elim_r)))
 
@@ -245,7 +245,7 @@ theorem sep_embed_fib {X : LP GF C} {S : IProp GF} :
 
 theorem satCert_leU {w : World} {q c₀ : C} :
     (liftI (Islands2.SatCert (GF := GF) w q c₀) : tProp GF C) w ⊢ (leU c₀ q : tProp GF C) w :=
-  Graded.embed_exists.1.trans <| exists_elim fun a => embed_pure_sep.trans <| pure_elim_left fun ⟨hR, hle, hDs⟩ =>
+  Graded.embed_exists.1.trans <| exists_elim fun _ => embed_pure_sep.trans <| pure_elim_left fun ⟨hR, hle, hDs⟩ =>
     (Pw.entails_iff.mp liftI_bigSepLF w).trans <| emp_sep.2.trans <|
       (sep_mono_left (now_intro_at (ν := (· = w)) rfl)).trans
         (Pw.entails_iff.mp (satF_of_at (GF := GF) (C := C) hR hle hDs) w)

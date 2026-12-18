@@ -100,7 +100,7 @@ instance : BI (Pw X PROP) where
   persistently_and_l _ := persistently_and_l
   later_mono h x := later_mono (h x)
   later_intro _ := later_intro
-  later_sForall_2 {Φ} x := (forall_at (x := x)).mp.trans <| .trans
+  later_sForall_2 x := (forall_at (x := x)).mp.trans <| .trans
     (forall_intro fun _ => imp_intro <| pure_elim_right fun ⟨q, hq, hp⟩ =>
       hp ▸ (forall_elim q).trans (pure_imp_elim hq)) later_sForall_2
   later_sExists_false {Φ} x := later_sExists_false.trans <| or_mono_right <|

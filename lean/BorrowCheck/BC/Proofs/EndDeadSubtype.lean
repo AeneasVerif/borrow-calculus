@@ -26,9 +26,9 @@ namespace BorrowCheck.BC
 theorem LftEq.endDead {Γ Ξ : LftCtx} (hdead : ∀ a, LftDead Γ a → LftDead Ξ a)
     (a : Option Lifetime) : LftEq Ξ a (if LftDead Γ a then none else a) := by
   by_cases hd : LftDead Γ a
-  · rw [if_pos hd]
+  · rw [ite_eq_left hd]
     exact ⟨.deadLe (hdead a hd), .deadLe (.emptyDead rfl)⟩
-  · rw [if_neg hd]
+  · rw [ite_eq_right hd]
     exact ⟨.reflOld rfl, .reflOld rfl⟩
 
 /-- Equal lifetimes are comparable at every variance. -/
@@ -517,9 +517,9 @@ theorem LftValid.fixOn_addLives_all {Γ : LftCtx} {g : Option Lifetime → Optio
   | none => exact LftValid.addLives (by simpa using hg none)
   | some b =>
       by_cases hb : b ∈ βs
-      · simp only [Lifetime.fixOn, hb, if_true]
+      · simp only [Lifetime.fixOn, hb, ite_true]
         exact LftValid_some.mpr (LftLive.addLives_iff.mpr (Or.inr hb))
-      · simp only [Lifetime.fixOn, hb, if_false]
+      · simp only [Lifetime.fixOn, hb, ite_false]
         exact LftValid.addLives (hg (some b))
 
 /-- **A closed type mapped by a lifetime map landing on valid lifetimes has valid lifetimes**
@@ -544,9 +544,9 @@ theorem Ty.allValid_endDeadLifetimes {τ : Ty} (hc : τ.Closed) (Γ : LftCtx) :
     (τ.endDeadLifetimes Γ).ValidLifetimes Γ := by
   refine Ty.allValid_mapOptLifetimesNoLayout_of_closed τ Γ _ (fun a => ?_) hc
   by_cases hd : LftDead Γ a
-  · simp only [if_pos hd]
+  · simp only [ite_eq_left hd]
     exact LftValid_none
-  · simp only [if_neg hd]
+  · simp only [ite_eq_right hd]
     cases a with
     | none => exact LftValid_none
     | some x => exact LftValid_some.mpr (by simpa [LftDead.some_iff] using hd)

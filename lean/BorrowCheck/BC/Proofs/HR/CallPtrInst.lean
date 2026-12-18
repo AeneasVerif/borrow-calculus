@@ -79,7 +79,7 @@ theorem LftMorph.freshBelow_drop {Ξ : LftCtx} {g : Lifetime} (hg : g ∉ Ξ.lif
       rw [hne _ (fun he => hgl (he ▸ hv.1)), hne _ (fun he => hgl (he ▸ hv.2))]
       exact .assum hk
     · obtain ⟨l, -, rfl⟩ := Finset.mem_image.mp hk
-      simp only [Lifetime.dropOne, if_true]
+      simp only [Lifetime.dropOne, ite_true]
       exact .deadLe (.emptyDead rfl)
   · have hxg : x ≠ g := fun he => hx (he ▸ Finset.mem_insert_self _ _)
     rw [hne _ hxg]
@@ -229,7 +229,7 @@ theorem LftOptConstraint.openFree_mapFree_closeBody {βs αs : List Lifetime} (h
         have hi : i < αs.length := hlen ▸ hiβ
         have hix : βs.idxOf x = i := by rw [← hxi]; exact hnd.idxOf_getElem i hiβ
         simp only [LftVar.ofOpt, Option.map_some, LftVar.close, hidx, LftVar.mapFree,
-          Option.bind_some, LftVar.open, if_true, List.getElem?_map,
+          Option.bind_some, LftVar.open, ite_true, List.getElem?_map,
           List.getElem?_eq_getElem hi, Option.map_some, LftVar.toFree?, Lifetime.instMap,
           Lifetime.fixOn, hx, Lifetime.instList, hix, Option.getD_some]
       · rw [Lifetime.instMap_of_not_mem hg (fun β hβ he => hx (by cases he; exact hβ))]
@@ -493,7 +493,7 @@ theorem FunDecl.callPtr_collapse {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
     intro y hy
     have hyγ₂ : y ≠ γ₂ := fun h => hγ₂Γ₀ (h ▸ hΓ₀lt y hy)
     have hyβ : y ∉ βs₂ := fun h => (hβ₂lt y h).1 (hΓ₀lt y hy)
-    simp only [σ, hyγ₂, if_false, Lifetime.instList_of_not_mem hyβ]
+    simp only [σ, hyγ₂, ite_false, Lifetime.instList_of_not_mem hyβ]
   have hσsd : ∀ a, Option.map σ (sd₂ a) = RD a := by
     intro a
     show Option.map σ (Γ₀.replaceDead γ₂ a) = Γ₀.replaceDead γ a
@@ -517,11 +517,11 @@ theorem FunDecl.callPtr_collapse {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
         simp only [Option.map_some, hσfix _ hv.1, hσfix _ hv.2]
         exact .assum hk
       · obtain ⟨l, hl, rfl⟩ := Finset.mem_image.mp hk
-        simp only [Option.map_some, hσfix l hl, σ, if_true]
+        simp only [Option.map_some, hσfix l hl, σ, ite_true]
         exact LftCtx.freshBelow_le_live Γ γ hl
     · have hxγ₂ : x ≠ γ₂ := fun h => hx (h ▸ Finset.mem_insert_self _ _)
       have hxΓ₀ : x ∉ Γ₀.live := fun h => hx (Finset.mem_insert_of_mem h)
-      simp only [Option.map_some, σ, hxγ₂, if_false, Lifetime.instList_of_not_mem hxβ]
+      simp only [Option.map_some, σ, hxγ₂, ite_false, Lifetime.instList_of_not_mem hxβ]
       exact .dead rfl hxΓ₀
     · refine ⟨insert γ₂ (insert γ (βs₂.toFinset ∪ αs.toFinset)), fun x hx => ?_⟩
       simp only [Finset.mem_insert, Finset.mem_union, List.mem_toFinset, not_or] at hx
@@ -532,12 +532,12 @@ theorem FunDecl.callPtr_collapse {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
       · simp at ha
       · simp only [Option.map_some, Option.some.injEq] at ha
         by_cases hyγ₂ : y = γ₂
-        · simp only [σ, hyγ₂, if_true] at ha
+        · simp only [σ, hyγ₂, ite_true] at ha
           exact absurd ha.symm hxγ
         · by_cases hyβ : y ∈ βs₂
-          · simp only [σ, hyγ₂, if_false] at ha
+          · simp only [σ, hyγ₂, ite_false] at ha
             exact absurd (ha ▸ Lifetime.instList_mem (hβs₂.1.trans hαlen.symm) hyβ) hxα
-          · simp only [σ, hyγ₂, if_false, Lifetime.instList_of_not_mem hyβ] at ha
+          · simp only [σ, hyγ₂, ite_false, Lifetime.instList_of_not_mem hyβ] at ha
             rw [ha]
     · rw [LftVarConstraint.openFree_mapFree_collapse hσsd hσβ,
         LftVarConstraint.openFree_mapFree_of_closed hRDα hclosed]
@@ -557,10 +557,10 @@ theorem FunDecl.callPtr_collapse {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
     intro l hl
     rcases LftCtx.mem_extend_live hl with hl | hl
     · rcases Finset.mem_insert.mp hl with rfl | hl
-      · simp only [σ, if_true]; exact Finset.mem_insert_self _ _
+      · simp only [σ, ite_true]; exact Finset.mem_insert_self _ _
       · rw [hσfix l hl]; exact hl
     · have hlγ₂ : l ≠ γ₂ := (hβ₂lt l hl).2.1
-      simp only [σ, hlγ₂, if_false]
+      simp only [σ, hlγ₂, ite_false]
       exact hαΓ₀ _ (Lifetime.instList_mem (hβs₂.1.trans hαlen.symm) hl)
   have hm := LftMorph.freshBelow_update hmorph hδ₂Γext
     (fun l hl => LftCtx.freshBelow_le_live Γ γ (hσlive l hl))
@@ -618,7 +618,7 @@ theorem FunDecl.callPtr_collapse {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
     rcases κ with _ | b
     · exact hout _ y hy
     · by_cases hb : b ∈ βs
-      · simp only [Lifetime.fixOn, hb, if_true, Option.map_some, Option.some.injEq] at hy
+      · simp only [Lifetime.fixOn, hb, ite_true, Option.map_some, Option.some.injEq] at hy
         rw [← hy]
         exact hζlive _ (Lifetime.instList_mem hlenβζ hb)
       · rw [Lifetime.fixOn_of_not_mem RD hb] at hy
@@ -630,7 +630,7 @@ theorem FunDecl.callPtr_collapse {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
     · obtain ⟨y, hy⟩ := hRDsome none
       exact ⟨_, by rw [Lifetime.fixOn_none, hy, Option.map_some]⟩
     · by_cases hb : b ∈ βs
-      · exact ⟨_, by simp only [Lifetime.fixOn, hb, if_true, Option.map_some]; rfl⟩
+      · exact ⟨_, by simp only [Lifetime.fixOn, hb, ite_true, Option.map_some]; rfl⟩
       · obtain ⟨y, hy⟩ := hRDsome (some b)
         exact ⟨_, by rw [Lifetime.fixOn_of_not_mem RD hb, hy, Option.map_some]⟩
   set lγ := κs.map (fun κ => (hI κ).getD γ) with hlγdef
@@ -1088,14 +1088,14 @@ theorem Forgettable.callPtr_inst {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ
   have hσ₁Γ₀ : ∀ y ∈ Γ₀.live, σ₁ y = y := fun y hy => by
     have hyβ : y ∉ βs' := fun h => hβΓ₀ y h hy
     have hyγ₂ : y ≠ γ₂ := fun h => hγ₂Γ₀ (h ▸ hy)
-    simp only [hσ₁, if_neg hyβ, if_neg hyγ₂]
+    simp only [hσ₁, ite_eq_right hyβ, ite_eq_right hyγ₂]
   have hκlive : ∀ y ∈ Γ₁.live, RD₂ (Option.map σζ (some y)) = some (σ₁ y) := by
     intro y hy
     rcases (hΓ₁live y).mp hy with hy | hy
     · rw [Option.map_some, hσζfix y (fun h => hβΓ₀ y h hy), hσ₁Γ₀ y hy]
       exact hRD₂fix y (Finset.mem_insert_of_mem hy)
     · rw [Option.map_some, hRD₂fix _ (hζlive _ (hσζmem y hy))]
-      simp only [hσ₁, if_pos hy]
+      simp only [hσ₁, ite_eq_left hy]
   have hm₁ : LftMorph (Option.map σ₁) Γ₁ Ξ₂ := by
     refine ⟨fun k hk => ?_, fun x hx => ?_, rfl, ⟨βs'.toFinset ∪ ζs.toFinset ∪ {γ₂, z},
       fun x hx => ?_⟩⟩
@@ -1111,9 +1111,9 @@ theorem Forgettable.callPtr_inst {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ
       have hxΓ₀ : x ∉ Γ₀.live := fun h => hx ((hΓ₁live x).mpr (Or.inl h))
       rw [Option.map_some]
       by_cases hxγ₂ : x = γ₂
-      · simp only [hσ₁, if_neg hxβ, if_pos hxγ₂]
+      · simp only [hσ₁, ite_eq_right hxβ, ite_eq_left hxγ₂]
         exact .dead rfl hzΞ₂l
-      · simp only [hσ₁, if_neg hxβ, if_neg hxγ₂]
+      · simp only [hσ₁, ite_eq_right hxβ, ite_eq_right hxγ₂]
         refine .dead rfl fun h => ?_
         rcases Finset.mem_insert.mp h with h | h
         · exact hxγ₂ h
@@ -1121,17 +1121,17 @@ theorem Forgettable.callPtr_inst {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ
     · simp only [Finset.mem_union, List.mem_toFinset, Finset.mem_insert, Finset.mem_singleton,
         not_or] at hx
       obtain ⟨⟨hxβ, hxζ⟩, hxγ₂, hxz⟩ := hx
-      refine ⟨by simp only [Option.map_some, hσ₁, if_neg hxβ, if_neg hxγ₂], fun a ha => ?_⟩
+      refine ⟨by simp only [Option.map_some, hσ₁, ite_eq_right hxβ, ite_eq_right hxγ₂], fun a ha => ?_⟩
       rcases a with _ | y
       · simp at ha
       · simp only [Option.map_some, Option.some.injEq] at ha
         by_cases hyβ : y ∈ βs'
-        · simp only [hσ₁, if_pos hyβ] at ha
+        · simp only [hσ₁, ite_eq_left hyβ] at ha
           exact absurd (ha ▸ hσζmem y hyβ) hxζ
         · by_cases hyγ₂ : y = γ₂
-          · simp only [hσ₁, if_neg hyβ, if_pos hyγ₂] at ha
+          · simp only [hσ₁, ite_eq_right hyβ, ite_eq_left hyγ₂] at ha
             exact absurd ha.symm hxz
-          · simp only [hσ₁, if_neg hyβ, if_neg hyγ₂] at ha
+          · simp only [hσ₁, ite_eq_right hyβ, ite_eq_right hyγ₂] at ha
             rw [ha]
   -- no lifetime of `Γ_0` is killed
   have hnokill : ∀ x ∈ Γ₀.live, x ∈ Γe.live := by
@@ -1168,44 +1168,44 @@ theorem Forgettable.callPtr_inst {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ
   have hρlive : ∀ y ∈ Ξ₂.live, ρ y ∈ Γ₀.live := by
     intro y hy
     rcases Finset.mem_insert.mp hy with rfl | hy
-    · simp only [hρ, if_true]; exact Finset.mem_insert_self _ _
+    · simp only [hρ, ite_true]; exact Finset.mem_insert_self _ _
     · have hyγ₂ : y ≠ γ₂ := fun h => hγ₂Γ₀ (h ▸ hy)
-      simp only [hρ, if_neg hyγ₂]; exact hy
+      simp only [hρ, ite_eq_right hyγ₂]; exact hy
   have hρm : LftMorph (Option.map ρ) Ξ₂ Γ₀ := by
     have hρfix : ∀ y ∈ Γ₀.live, ρ y = y := fun y hy => by
       have hyγ₂ : y ≠ γ₂ := fun h => hγ₂Γ₀ (h ▸ hy)
-      simp only [hρ, if_neg hyγ₂]
+      simp only [hρ, ite_eq_right hyγ₂]
     refine ⟨fun k hk => ?_, fun x hx => ?_, rfl, ⟨{γ₂, γ}, fun x hx => ?_⟩⟩
     · rcases Finset.mem_union.mp hk with hk | hk
       · have hv := Γ₀.liveValid k hk
         simp only [Option.map_some, hρfix _ hv.1, hρfix _ hv.2]
         exact .assum hk
       · obtain ⟨l, hl, rfl⟩ := Finset.mem_image.mp hk
-        have h1 : ρ γ₂ = γ := by simp only [hρ, if_true]
+        have h1 : ρ γ₂ = γ := by simp only [hρ, ite_true]
         rw [Option.map_some, Option.map_some, h1, hρfix l hl]
         exact LftCtx.freshBelow_le_live Γ γ hl
     · have hxγ₂ : x ≠ γ₂ := fun h => hx (h ▸ Finset.mem_insert_self _ _)
-      simp only [Option.map_some, hρ, if_neg hxγ₂]
+      simp only [Option.map_some, hρ, ite_eq_right hxγ₂]
       exact .dead rfl fun h => hx (Finset.mem_insert_of_mem h)
     · simp only [Finset.mem_insert, Finset.mem_singleton, not_or] at hx
-      refine ⟨by simp only [Option.map_some, hρ, if_neg hx.1], fun a ha => ?_⟩
+      refine ⟨by simp only [Option.map_some, hρ, ite_eq_right hx.1], fun a ha => ?_⟩
       rcases a with _ | y
       · simp at ha
       · simp only [Option.map_some, Option.some.injEq] at ha
         by_cases hyγ₂ : y = γ₂
-        · simp only [hρ, if_pos hyγ₂] at ha
+        · simp only [hρ, ite_eq_left hyγ₂] at ha
           exact absurd ha.symm hx.2
-        · simp only [hρ, if_neg hyγ₂] at ha
+        · simp only [hρ, ite_eq_right hyγ₂] at ha
           rw [ha]
   have hsatΓ₀ : ∀ e ∈ E, LftLe Γ₀ (Option.map ρ (RD₂ (Option.map σζ e.shorter)))
       (Option.map ρ (RD₂ (Option.map σζ e.longer))) := fun e he => hρm.lftLe (hsatκ e he)
   set σ' : Lifetime → Lifetime := fun y =>
     if y ∈ βs' then (if y ∈ Γe.live then ρ (σζ y) else z) else y with hσ'
-  have hσ'Γ₀ : ∀ y, y ∉ βs' → σ' y = y := fun y hy => by simp only [hσ', if_neg hy]
+  have hσ'Γ₀ : ∀ y, y ∉ βs' → σ' y = y := fun y hy => by simp only [hσ', ite_eq_right hy]
   have hσ'live : ∀ l ∈ Γe.live, σ' l ∈ Γ₀.live := by
     intro l hl
     by_cases hlβ : l ∈ βs'
-    · simp only [hσ', if_pos hlβ, if_pos hl]
+    · simp only [hσ', ite_eq_left hlβ, ite_eq_left hl]
       exact hρlive _ (hζlive _ (hσζmem l hlβ))
     · rw [hσ'Γ₀ l hlβ]
       exact (LftCtx.mem_extend_live hl).resolve_right hlβ
@@ -1213,11 +1213,11 @@ theorem Forgettable.callPtr_inst {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ
     intro y hy
     rw [hκlive y ((hΓelive y).mp hy).1, Option.map_some]
     by_cases hyβ : y ∈ βs'
-    · simp only [hσ₁, hσ', if_pos hyβ, if_pos hy]
+    · simp only [hσ₁, hσ', ite_eq_left hyβ, ite_eq_left hy]
     · have hyΓ₀ : y ∈ Γ₀.live := (LftCtx.mem_extend_live hy).resolve_right hyβ
       have hyγ₂ : y ≠ γ₂ := fun h => hγ₂Γ₀ (h ▸ hyΓ₀)
       rw [hσ₁Γ₀ y hyΓ₀, hσ'Γ₀ y hyβ]
-      simp only [hρ, if_neg hyγ₂]
+      simp only [hρ, ite_eq_right hyγ₂]
   have hmE : LftMorph (Option.map σ') Γe Γ₀ := by
     refine LftMorph.extend_inst (fun k hk => ?_) (fun x _ hxβ => ?_) rfl ?_ ?_
     · have hv := Γ₀.liveValid k hk
@@ -1235,9 +1235,9 @@ theorem Forgettable.callPtr_inst {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ
       · simp only [Option.map_some, Option.some.injEq] at ha
         by_cases hyβ : y ∈ βs'
         · by_cases hyl : y ∈ Γe.live
-          · simp only [hσ', if_pos hyβ, if_pos hyl] at ha
+          · simp only [hσ', ite_eq_left hyβ, ite_eq_left hyl] at ha
             exact absurd (ha ▸ List.mem_map_of_mem (hσζmem y hyβ)) hxζ
-          · simp only [hσ', if_pos hyβ, if_neg hyl] at ha
+          · simp only [hσ', ite_eq_left hyβ, ite_eq_right hyl] at ha
             exact absurd ha.symm hxz
         · rw [hσ'Γ₀ y hyβ] at ha
           rw [ha]
@@ -1276,7 +1276,7 @@ theorem Forgettable.callPtr_inst {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {γ
         · have hyk : y ∉ Γe.live := fun h => hs ⟨y, hsy, h⟩
           by_cases hyβ : y ∈ βs'
           · rw [Option.map_some]
-            simp only [hσ', if_pos hyβ, if_neg hyk]
+            simp only [hσ', ite_eq_left hyβ, ite_eq_right hyk]
             exact .dead rfl hzΓ₀
           · rw [Option.map_some, hσ'Γ₀ y hyβ]
             exact .dead rfl fun h => hyk (hnokill y h)
@@ -1330,9 +1330,9 @@ theorem LftMorph.freshBelow_away {Γ : LftCtx} {γ γ' : Lifetime} (hγ : γ ∉
     simp only [Option.map_some, hfix _ hv.1, hfix _ hv.2]
     exact .assum (Finset.mem_union_left _ hk)
   · by_cases hxγ : x = γ
-    · simp only [Option.map_some, hxγ, if_true]
+    · simp only [Option.map_some, hxγ, ite_true]
       exact .dead rfl hγ'
-    · simp only [Option.map_some, hxγ, if_false]
+    · simp only [Option.map_some, hxγ, ite_false]
       exact .dead rfl fun hm => (Finset.mem_insert.mp hm).elim hxγ hx
   · simp only [Finset.mem_insert, Finset.mem_singleton, not_or] at hx
     refine ⟨by simp [hx.1], fun a ha => ?_⟩
@@ -1340,9 +1340,9 @@ theorem LftMorph.freshBelow_away {Γ : LftCtx} {γ γ' : Lifetime} (hγ : γ ∉
     · simp at ha
     · simp only [Option.map_some, Option.some.injEq] at ha
       by_cases hyγ : y = γ
-      · simp only [hyγ, if_true] at ha
+      · simp only [hyγ, ite_true] at ha
         exact absurd ha.symm hx.2
-      · simp only [hyγ, if_false] at ha
+      · simp only [hyγ, ite_false] at ha
         rw [ha]
 
 /-- Subtyping between types not mentioning `γ` (dead in `Γ`) carries over to

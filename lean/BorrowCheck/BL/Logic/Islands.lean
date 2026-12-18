@@ -428,7 +428,7 @@ theorem leF_refl : emp ⊢ leF (GF := GF) c c :=
 
 theorem leF_trans : leF c c' ∗ leF c' c'' ⊢ leF (GF := GF) c c'' :=
   (sep_mono fact_elim fact_elim).trans <| now_sep.mp.trans <|
-    (fun w f => pure_elim_left fun h₁ => pure_elim_left fun ⟨hf, h₂⟩ =>
+    (fun _ _ => pure_elim_left fun h₁ => pure_elim_left fun ⟨hf, h₂⟩ =>
       and_intro (pure_intro ⟨hf, Laws.le_trans h₁ h₂⟩) .rfl : _ ⊢ now fun w => Codes.le w c c'').trans
     (fact_of_stable fun _ _ hv h => Laws.le_mono hv h)
 

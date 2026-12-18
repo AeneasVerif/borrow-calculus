@@ -169,10 +169,10 @@ theorem LftVar.subst_mapFree_erase {σ : Subst} (hσ : ∀ x, σ.lftVars x = non
   | some (.bound _) => rfl
   | some (.free l) => by
     simp only [LftVar.mapFree, LftVar.subst, hσ]
-    cases g (some l) <;> simp [LftVar.ofOpt, LftVar.subst, hσ]
+    cases g (some l) <;> simp [LftVar.ofOpt]
   | none => by
     simp only [LftVar.mapFree, LftVar.subst]
-    cases g none <;> simp [LftVar.ofOpt, LftVar.subst, hσ]
+    cases g none <;> simp [LftVar.ofOpt, hσ]
 
 /-- A substitution that erases every free lifetime does not see a lifetime map. -/
 theorem Ty.subst_mapOptLifetimes_erase (g : Option Lifetime → Option Lifetime) :

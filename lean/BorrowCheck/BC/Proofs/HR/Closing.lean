@@ -162,7 +162,7 @@ theorem LftVar.sanitize_shift (B A : List Nat) (m : Nat) (α : Option LftVar) :
         rw [List.getElem?_append_right (by omega), List.getElem?_append_right hd]
         rw [show d + 1 - B.length = (d - B.length) + 1 by omega]
         rfl
-      simp only [Option.map_some, LftVar.shift, if_pos hd, LftVar.sanitize, h₁]
+      simp only [Option.map_some, LftVar.shift, ite_eq_left hd, LftVar.sanitize, h₁]
       cases (B ++ A)[d]? with
       | none => rfl
       | some k =>
@@ -173,7 +173,7 @@ theorem LftVar.sanitize_shift (B A : List Nat) (m : Nat) (α : Option LftVar) :
     · have hlt : d < B.length := by omega
       have h₁ : (B ++ m :: A)[d]? = (B ++ A)[d]? := by
         rw [List.getElem?_append_left hlt, List.getElem?_append_left hlt]
-      simp only [Option.map_some, LftVar.shift, if_neg hd, LftVar.sanitize, h₁]
+      simp only [Option.map_some, LftVar.shift, ite_eq_right hd, LftVar.sanitize, h₁]
       cases (B ++ A)[d]? with
       | none => rfl
       | some k =>
@@ -192,7 +192,7 @@ theorem LftVar.sanitize_open (B : List Nat) {n : Nat} {βs : List (Option Lifeti
   · rfl
   · rcases Nat.lt_trichotomy d B.length with hlt | heq | hgt
     · have h₁ : (B ++ [n])[d]? = B[d]? := List.getElem?_append_left hlt
-      simp only [Option.bind_some, LftVar.open, if_neg (Nat.ne_of_lt hlt), LftVar.sanitize,
+      simp only [Option.bind_some, LftVar.open, ite_eq_right (Nat.ne_of_lt hlt), LftVar.sanitize,
         h₁]
       cases B[d]? with
       | none => rfl
@@ -206,7 +206,7 @@ theorem LftVar.sanitize_open (B : List Nat) {n : Nat} {βs : List (Option Lifeti
       simp only [Option.bind_some, LftVar.open, LftVar.sanitize, h₁]
       by_cases hi : i < n
       · have hβi : βs[i]? = some βs[i] := List.getElem?_eq_getElem (by omega)
-        simp only [hβi, if_pos hi, Option.bind_some, LftVar.open]
+        simp only [hβi, ite_eq_left hi, Option.bind_some, LftVar.open]
         rcases βs[i] with _ | β
         · rfl
         · rfl
@@ -924,8 +924,8 @@ theorem LftVar.toFree?_sanitize (A : List Nat) (α : Option LftVar) :
     | none => rfl
     | some m =>
         by_cases h : i < m
-        · simp only [if_pos h]
-        · simp only [if_neg h]; rfl
+        · simp only [ite_eq_left h]
+        · simp only [ite_eq_right h]; rfl
 
 theorem LftVar.freeLifetimes_sanitize (A : List Nat) (α : Option LftVar) :
     LftVar.freeLifetimes (LftVar.sanitize A α) = LftVar.freeLifetimes α := by

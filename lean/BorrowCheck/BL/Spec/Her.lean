@@ -140,7 +140,7 @@ theorem matchRfQ_refl {h : Head A K B} (hs : ∀ T L, h ≠ .show T L) (HY : ∀
 
 theorem matchRf_refl {h : Head A K B} (hs : ∀ T L, h ≠ .show T L) (HY : ∀ σ, σ.size < h.size → Y v σ σ)
     (HX : ∀ u σ, v ≤ u → X u σ σ) : h.MatchRf X Y v h :=
-  matchRfQ_refl hs HY HX fun _ u hu π k C P hm => .inr ⟨C, P, hm, HX u C hu, HX u P hu⟩
+  matchRfQ_refl hs HY HX fun _ u hu _ _ C P hm => .inr ⟨C, P, hm, HX u C hu, HX u P hu⟩
 
 theorem matchRfQ_trans {a b c : Head A K B}
     (TrY : ∀ x y z : Share A K B, Y v x y → Y v y z → Y v x z)
@@ -310,7 +310,7 @@ theorem matchRfQ_trans {a b c : Head A K B}
     obtain ⟨rfl, t1⟩ := m1
     exact ⟨rfl, leR_trans t1 t2⟩
   | empty _ | none _ => simp [hollow] at hc
-  | «show» _ _ => cases b <;> simp only [MatchSfQ] at m2 <;> simp [isAbsurd] at hb'
+  | «show» _ _ => (cases b <;> simp only [MatchSfQ] at m2); simp [isAbsurd] at hb'
 
 theorem matchRf_trans {a b c : Head A K B}
     (TrY : ∀ x y z : Share A K B, Y v x y → Y v y z → Y v x z)

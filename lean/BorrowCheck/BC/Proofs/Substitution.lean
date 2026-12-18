@@ -743,8 +743,8 @@ noncomputable def replaceArg (T_d : TypeDecl) (αs : List (Option Lifetime)) (Γ
 theorem le_substDead_of_freshBelow (Γ : LftCtx) (γ : Lifetime) (q : Option Lifetime) :
     LftLe (Γ.freshBelow γ) (some γ) (Γ.replaceDead γ q) := by
   by_cases hq : LftDead Γ q
-  · rw [LftCtx.replaceDead, if_pos hq]; exact .refl
-  · rw [LftCtx.replaceDead, if_neg hq]
+  · rw [LftCtx.replaceDead, ite_eq_left hq]; exact .refl
+  · rw [LftCtx.replaceDead, ite_eq_right hq]
     rcases q with _ | y
     · exact absurd (.emptyDead rfl) hq
     · have hy : y ∈ Γ.live := by by_contra hn; exact hq (.dead rfl hn)
@@ -766,7 +766,7 @@ theorem replaceArg_base {T_d : TypeDecl} {αs : List (Option Lifetime)} {Γ_d Γ
     intro x hx
     have hxβ : x ∉ βs := fun hm => hβd x hm (Finset.mem_insert_of_mem hx)
     have hxγ : x ≠ γ_d := fun he => hγd (he ▸ hx)
-    simp only [hf, replaceArg, if_neg hxβ, if_neg hxγ, if_pos hx]
+    simp only [hf, replaceArg, ite_eq_right hxβ, ite_eq_right hxγ, ite_eq_left hx]
   have hγd' : f γ_d = some γ := by
     have hxβ : γ_d ∉ βs := fun hm => hβd γ_d hm (Finset.mem_insert_self _ _)
     simp [hf, replaceArg, hxβ]
@@ -784,12 +784,12 @@ theorem replaceArg_base {T_d : TypeDecl} {αs : List (Option Lifetime)} {Γ_d Γ
         · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hxβ
           have hiγ : i < γs.length := by omega
           have : f βs[i] = some γs[i] := by
-            simp only [hf, replaceArg, if_pos hxβ, hnd.idxOf_getElem, List.getElem?_eq_getElem hiγ]
+            simp only [hf, replaceArg, ite_eq_left hxβ, hnd.idxOf_getElem, List.getElem?_eq_getElem hiγ]
           rw [this]
           exact .dead rfl (hγs _ (List.getElem_mem hiγ))
         · have hxγ : x ≠ γ_d := fun he => hx (he ▸ Finset.mem_insert_self _ _)
           have hxl : x ∉ Γ_d.live := fun hm => hx (Finset.mem_insert_of_mem hm)
-          simp only [hf, replaceArg, if_neg hxβ, if_neg hxγ, if_neg hxl]
+          simp only [hf, replaceArg, ite_eq_right hxβ, ite_eq_right hxγ, ite_eq_right hxl]
           exact (.emptyDead rfl)
   refine ⟨fun {a b} hab => ?_, hdead⟩
   induction hab with
@@ -818,7 +818,7 @@ theorem replaceArg_lftArg {T_d : TypeDecl} {αs : List (Option Lifetime)} {Γ_d 
   · have hxβ : x ∉ βs := fun hm => hx (Finset.mem_union_left _ (List.mem_toFinset.mpr hm))
     have hxγ : x ≠ γ_d := fun he => hx (Finset.mem_union_right _ (he ▸ Finset.mem_insert_self _ _))
     have hxl : x ∉ Γ_d.live := fun hm => hx (Finset.mem_union_right _ (Finset.mem_insert_of_mem hm))
-    simp only [replaceArg, if_neg hxβ, if_neg hxγ, if_neg hxl]
+    simp only [replaceArg, ite_eq_right hxβ, ite_eq_right hxγ, ite_eq_right hxl]
 
 /-- The replacement map agrees with replacing after instantiating, on `∅`. -/
 theorem replaceArg_none {T_d : TypeDecl} {αs : List (Option Lifetime)} {Γ_d Γ : LftCtx}
@@ -838,13 +838,13 @@ theorem replaceArg_some {T_d : TypeDecl} {αs : List (Option Lifetime)} {Γ_d Γ
   · have hnd : ¬ LftDead Γ_d (some x) := fun hd => by exact LftDead.not_live hd hx
     have hxβ : x ∉ βs := fun hm => hβl x hm hx
     have hxγ : x ≠ γ_d := fun he => hγl (he ▸ hx)
-    simp only [LftCtx.replaceDead, if_neg hnd, Option.bind_some, replaceArg, if_neg hxβ,
-      if_neg hxγ, if_pos hx]
+    simp only [LftCtx.replaceDead, ite_eq_right hnd, Option.bind_some, replaceArg, ite_eq_right hxβ,
+      ite_eq_right hxγ, ite_eq_left hx]
   · have hd : LftDead Γ_d (some x) := .dead rfl hx
     have hd' := hlft.2 hd
     simp only [Option.bind_some] at hd'
-    simp only [LftCtx.replaceDead, if_pos hd, Option.bind_some, if_pos hd', replaceArg,
-      if_neg hγdβ]
+    simp only [LftCtx.replaceDead, ite_eq_left hd, Option.bind_some, ite_eq_left hd', replaceArg,
+      ite_eq_right hγdβ]
     simp
 
 theorem Ty.WellFormed.mapOpt {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {v : Ty}
@@ -882,7 +882,7 @@ theorem LftCtx.freshBelow_simulation {Ξ_d Ξ : LftCtx} {f : Lifetime → Option
         have hxl : ¬ LftLive Ξ_d x := fun hl => hn (Finset.mem_insert_of_mem hl)
         have hd := hdead (.dead rfl hxl)
         rw [Option.bind_some] at hd ⊢
-        rw [if_neg hxδ]
+        rw [ite_eq_right hxδ]
         rcases hfx : f x with _ | y
         · exact (.emptyDead rfl)
         · rw [hfx] at hd
@@ -902,8 +902,8 @@ theorem LftCtx.freshBelow_simulation {Ξ_d Ξ : LftCtx} {f : Lifetime → Option
         obtain ⟨yv, hyv, hyvl⟩ := hlive v hv
         have h1 := hle (LftLe.assum hk)
         rw [Option.bind_some, Option.bind_some, hyu, hyv] at h1
-        rw [Option.bind_some, Option.bind_some, if_neg (fun (he : u = δ) => hδ (he ▸ hu)),
-          if_neg (fun (he : v = δ) => hδ (he ▸ hv)), hyu, hyv]
+        rw [Option.bind_some, Option.bind_some, ite_eq_right (fun (he : u = δ) => hδ (he ▸ hu)),
+          ite_eq_right (fun (he : v = δ) => hδ (he ▸ hv)), hyu, hyv]
         have h2 := LftMorph.lftLe_substDead (Ξ' := Ξ) (γ := δ') (subset_refl _) h1
         rwa [LftCtx.substDead_of_not_dead (fun hd => LftDead.some_iff.mp hd hyul),
           LftCtx.substDead_of_not_dead (fun hd => LftDead.some_iff.mp hd hyvl)] at h2
@@ -912,8 +912,8 @@ theorem LftCtx.freshBelow_simulation {Ξ_d Ξ : LftCtx} {f : Lifetime → Option
         obtain ⟨hu, hv⟩ := he
         rw [← hu, ← hv]
         obtain ⟨y, hy, hyl⟩ := hlive l hl
-        rw [Option.bind_some, Option.bind_some, if_neg (fun (he : l = δ) => hδ (he ▸ hl)), hy,
-          if_pos rfl]
+        rw [Option.bind_some, Option.bind_some, ite_eq_right (fun (he : l = δ) => hδ (he ▸ hl)), hy,
+          ite_eq_left rfl]
         exact .assum (Finset.mem_union_right _ (Finset.mem_image.mpr ⟨y, hyl, rfl⟩))
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
   | deadLe hd => exact .deadLe (hdead' hd)
@@ -944,7 +944,7 @@ theorem SubstOkS.replace {D : DeclCtx} (hD : D.WellFormed) {Δ Δ_d : TyVarCtx} 
   have hfav : ∀ x, x ∉ βs → LftAvoids γs.toFinset (f x) := by
     intro x hxβ z hz he
     have hz' : z ∈ γs := List.mem_toFinset.mp hz
-    simp only [hf, replaceArg, if_neg hxβ] at he
+    simp only [hf, replaceArg, ite_eq_right hxβ] at he
     split_ifs at he with h1 h2
     · cases he; exact hγγ hz'
     · rw [LftCtx.replaceDead] at he
@@ -1018,7 +1018,7 @@ theorem SubstOkS.replaceδ {D : DeclCtx} (hD : D.WellFormed) {Δ Δ_d : TyVarCtx
     · exact absurd (Finset.mem_insert_self _ _) (by rw [← ‹x = δ›] at *; exact hx)
     · have hxF : x ∉ F := fun hm => hx (Finset.mem_insert_of_mem hm)
       have := congrFun hfun x
-      rw [TypeDecl.withLfts_lftArg, if_neg hxF] at this
+      rw [TypeDecl.withLfts_lftArg, ite_eq_right hxF] at this
       exact this
   refine ⟨⟨?_, ?_⟩, ?_, hR.args, ?_⟩
   · intro a b hab
@@ -1049,10 +1049,10 @@ theorem Ty.WellFormedLayout.openBody_mapOpt {D : DeclCtx} (hD : D.WellFormed) {�
     have hxβ : some x ∉ βs.map some := by
       simp only [List.mem_map, Option.some.injEq, not_exists, not_and]
       intro β hβ he; exact hβy β hβ (he ▸ hx)
-    simp only [g', if_neg hxβ]
+    simp only [g', ite_eq_right hxβ]
   have e2 : (βs.map some).map g' = βs.map some := by
     conv_rhs => rw [← List.map_id (βs.map some)]
-    exact List.map_congr_left fun a ha => by simp only [g', if_pos ha, id]
+    exact List.map_congr_left fun a ha => by simp only [g', ite_eq_left ha, id]
   rw [e1, ← e2, ← Ty.mapOptLifetimes_openLft]
   exact hy.mapOpt hD g'
 
@@ -1165,7 +1165,7 @@ private theorem SubtypeM.substDecl_fnPtr {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD 
     refine List.ext_getElem (by simp [hlenγ]) (fun i h₁ h₂ => ?_)
     have hi : i < βs.length := by simpa using h₁
     have hiγ : i < γs.length := by omega
-    simp only [List.getElem_map, Option.bind_some, hf, replaceArg, if_pos (List.getElem_mem hi),
+    simp only [List.getElem_map, Option.bind_some, hf, replaceArg, ite_eq_left (List.getElem_mem hi),
       hnd.idxOf_getElem, List.getElem?_eq_getElem hiγ]
   have hnone : (g_d none).bind (T'.lftArg As) = g (none.bind (T_d.lftArg αs)) := by
     rw [hfun]; exact replaceArg_none hγdβ
@@ -1222,10 +1222,10 @@ private theorem SubtypeM.substDecl_fnPtr {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD 
   have hsubl : ∀ o, ∃ y, g o = some y ∧ y ∈ (Γ.freshBelow γ).live := by
     intro o
     by_cases hd : LftDead Γ o
-    · exact ⟨γ, by rw [hg, LftCtx.replaceDead, if_pos hd], Finset.mem_insert_self _ _⟩
+    · exact ⟨γ, by rw [hg, LftCtx.replaceDead, ite_eq_left hd], Finset.mem_insert_self _ _⟩
     · rcases o with _ | x
       · exact absurd (.emptyDead rfl) hd
-      · refine ⟨x, by rw [hg, LftCtx.replaceDead, if_neg hd], Finset.mem_insert_of_mem ?_⟩
+      · refine ⟨x, by rw [hg, LftCtx.replaceDead, ite_eq_right hd], Finset.mem_insert_of_mem ?_⟩
         by_contra hn
         exact hd (.dead rfl hn)
   have hclt := hcl γs C₀' hcl₁'
@@ -1253,11 +1253,11 @@ private theorem SubtypeM.substDecl_fnPtr {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD 
         have hxγ : x ≠ γ_d := fun he => hγd_live (he ▸ hx)
         obtain ⟨y, hy, hyl⟩ := hsubl (T_d.lftArg αs x)
         refine ⟨y, ?_, hΓ₂live _ (Or.inl hyl)⟩
-        simp only [hf, replaceArg, if_neg hxβ, if_neg hxγ, if_pos hx, ← hg, hy]
+        simp only [hf, replaceArg, ite_eq_right hxβ, ite_eq_right hxγ, ite_eq_left hx, ← hg, hy]
     · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hx
       have hiγ : i < γs.length := by omega
       refine ⟨γs[i], ?_, hΓ₂live _ (Or.inr (List.getElem_mem hiγ))⟩
-      simp only [hf, replaceArg, List.getElem_mem, if_true, hnd.idxOf_getElem,
+      simp only [hf, replaceArg, List.getElem_mem, ite_true, hnd.idxOf_getElem,
         List.getElem?_eq_getElem hiγ]
   have hS₃ := hΓ.replaceδ hD hγd_live hβd hnd hlenγ hγs_live hγα
     (LftVarConstraint.openFree (βs.map some) (LftVarConstraint.mapFree g_d C₀')) hδl
@@ -1275,8 +1275,8 @@ private theorem SubtypeM.substDecl_fnPtr {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD 
     · have hxδ : x ≠ δ := fun he => hx (he ▸ Finset.mem_insert_self _ _)
       have hxF : x ∉ F := fun hm => hx (Finset.mem_insert_of_mem hm)
       have := congrFun hfun x
-      rw [hT', hAs, TypeDecl.withLfts_lftArg, if_neg hxF] at this
-      simp only [hf', if_neg hxδ]
+      rw [hT', hAs, TypeDecl.withLfts_lftArg, ite_eq_right hxF] at this
+      simp only [hf', ite_eq_right hxδ]
       exact this
   have hbind : ∀ o : Option Lifetime, o ≠ some δ → o.bind (T''.lftArg As'') = o.bind f := by
     intro o ho
@@ -1284,7 +1284,7 @@ private theorem SubtypeM.substDecl_fnPtr {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD 
     rcases o with _ | x
     · rfl
     · simp only [Option.bind_some, hf']
-      exact if_neg (fun (he : x = δ) => ho (by rw [he]))
+      exact ite_eq_right (fun (he : x = δ) => ho (by rw [he]))
   have hgd : ∀ x, g_d (some x) ≠ some δ := fun x he => by
     rw [hg_d, LftCtx.replaceDead] at he
     split_ifs at he with hd
@@ -1296,7 +1296,7 @@ private theorem SubtypeM.substDecl_fnPtr {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD 
       exact hδl (LftCtx.mem_extend_replaced_live hclr₁
         (Or.inl (Finset.mem_insert_of_mem hx)))
   have hgdn : g_d none ≠ some δ := fun he => by
-    rw [hg_d, LftCtx.replaceDead, if_pos (.emptyDead rfl)] at he
+    rw [hg_d, LftCtx.replaceDead, ite_eq_left (.emptyDead rfl)] at he
     exact hδγd (Option.some.inj he).symm
   have hnone'' : (g_d none).bind (T''.lftArg As'') = g (none.bind (T_d.lftArg αs)) := by
     rw [hbind _ hgdn, ← hfun]; exact hnone
@@ -1313,11 +1313,11 @@ private theorem SubtypeM.substDecl_fnPtr {D : DeclCtx} {Δ Δ_d : TyVarCtx} (hD 
   have hιlive' : ∀ ι ∈ ιs, ∃ y, f' ι = some y ∧ y ∈ (Γ₂.freshBelow δ').live := by
     intro ι hι
     by_cases hιδ : ι = δ
-    · exact ⟨δ', by simp only [hf', if_pos hιδ], Finset.mem_insert_self _ _⟩
+    · exact ⟨δ', by simp only [hf', ite_eq_left hιδ], Finset.mem_insert_self _ _⟩
     · rcases Finset.mem_insert.mp (hιlive ι hι) with h | h
       · exact absurd h hιδ
       · obtain ⟨y, hy, hyl⟩ := hflive ι h
-        exact ⟨y, by simp only [hf', if_neg hιδ, hy], Finset.mem_insert_of_mem hyl⟩
+        exact ⟨y, by simp only [hf', ite_eq_right hιδ, hy], Finset.mem_insert_of_mem hyl⟩
   have hιmap : (ιs.map some).map (·.bind (T''.lftArg As'')) = ιs'.map some := by
     rw [hfun'', hιs', List.map_map, List.map_map]
     refine List.map_congr_left fun ι hι => ?_
@@ -1684,12 +1684,12 @@ macro_rules
             simp only [List.getElem_map]
             by_cases hcj : T_da.varIsCall j = true
             · have hM : T_da.adtMode j .regular = .fnptr := by
-                unfold TypeDecl.adtMode; rw [if_pos hcj]
+                unfold TypeDecl.adtMode; rw [ite_eq_left hcj]
               have haj := hargs j hj
               rw [hM] at haj ⊢
               exact haj.substDeclFn hD hΓ.toS (by wf_sub) (by wf_sub)
             · have hM : T_da.adtMode j .regular = .regular := by
-                unfold TypeDecl.adtMode; rw [if_neg hcj]
+                unfold TypeDecl.adtMode; rw [ite_eq_right hcj]
               rw [hM]
               exact SubtypeMode.casesOn_of_eq_regular
                 (Q := fun a => SubtypeMV D Δ_d _ a (T_da.tyVarVariance j) τsa[j] τs'a[j]) (ih j hj)
@@ -2753,12 +2753,12 @@ theorem SharedSubtype.substDeclS {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeD
         simp only [List.getElem_map]
         by_cases hcj : T_da.varIsCall j = true
         · have hM : T_da.adtMode j .shared = .fnptr := by
-            unfold TypeDecl.adtMode; rw [if_pos hcj]
+            unfold TypeDecl.adtMode; rw [ite_eq_left hcj]
           have haj := hargs j hj
           rw [hM] at haj ⊢
           exact haj.substDeclFn hD hΓ (by wf_sub) (by wf_sub)
         · have hM : T_da.adtMode j .shared = .shared := by
-            unfold TypeDecl.adtMode; rw [if_neg hcj]
+            unfold TypeDecl.adtMode; rw [ite_eq_right hcj]
           rw [hM]
           exact SubtypeMode.casesOn_of_eq_shared
             (Q := fun a => SubtypeMV D Δ_d _ a (T_da.tyVarVariance j) τsa[j] τs'a[j]) (ih j hj) hM

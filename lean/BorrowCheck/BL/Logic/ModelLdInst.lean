@@ -35,7 +35,7 @@ variable {GF : BundledGFunctors} {C : Type} [DecidableEq C] [Codes World C] [Reg
 variable {interp : C → tProp GF C} [SeatReads GF C X interp] [Islands2.StoreBindReq GF World C (ii interp)]
 
 /-- `IslandsG` over the lodger's registry. -/
-def islandsModelLR (R : IReq (ii interp)) (hU : HeadReq interp) :
+@[instance_reducible] def islandsModelLR (R : IReq (ii interp)) (hU : HeadReq interp) :
     IslandsG GF C interp where
   U := UMLR interp
   Cl := ClLR interp
@@ -79,13 +79,13 @@ def islandsModelLR (R : IReq (ii interp)) (hU : HeadReq interp) :
 
 variable (R : IReq (ii interp)) (hU : HeadReq interp)
 
-def islandsOModelLR :
+theorem islandsOModelLR :
     letI := islandsModelLR R hU
     IslandsO GF C interp :=
   letI := islandsModelLR R hU
   { own_mark := umLR_own_mark, own_unmark := umLR_own_unmark, own_inertX := umLR_own_inertX }
 
-def islandsFinModelLR :
+theorem islandsFinModelLR :
     letI := islandsModelLR R hU
     IslandsFin GF C interp :=
   letI := islandsModelLR R hU
@@ -97,14 +97,14 @@ theorem islandsSeatLiveModelLR :
   letI := islandsModelLR R hU
   ⟨seatLR_live_claim, seatLR_live_show⟩
 
-def islandsIdxTok0LR : IslandsIdxTok0 GF C :=
+@[instance_reducible] def islandsIdxTok0LR : IslandsIdxTok0 GF C :=
   { WrN := WrNLR, RdI := RdILR, FzRN := FzRN (GF := GF), FzRoot := FzRoot (GF := GF),
     fzN_persistent := fun _ _ _ _ _ => inferInstance, root_persistent := fun _ _ _ _ => inferInstance,
     rdI_nobusy := fun _ => only_liftI,
     rdI_wr := fun _ => .rfl, wr_rdI := fun _ => .rfl,
     rdI_stable := fun _ => stable_liftI, rdI_avoid := fun _ => only_liftI }
 
-def islandsIdxTokLR :
+@[instance_reducible] def islandsIdxTokLR :
     letI := islandsModelLR R hU
     letI := islandsIdxTok0LR (GF := GF) (C := C)
     IslandsIdxTok GF C interp :=
@@ -120,12 +120,22 @@ theorem islandsIdxModelLR [Islands2.Lodger.LienSameUnf World C] [Islands2.Lodger
     letI := islandsIdxTok0LR (GF := GF) (C := C)
     letI := islandsIdxTokLR R hU
     IslandsIdx GF C interp := by
-  letI := islandsModelLR R hU
-  letI := islandsIdxTok0LR (GF := GF) (C := C)
-  letI := islandsIdxTokLR R hU
+  let := islandsModelLR R hU
+  let := islandsIdxTok0LR (GF := GF) (C := C)
+  let := islandsIdxTokLR R hU
   exact
-  { fz_show := by intro n K s t d c k f he hK; cases K <;> first | exact idxLR_fz_show (K := .wr _ _) he hK | exact idxLR_fz_show (K := .rdI _) he hK | exact idxLR_fz_show (K := .tk _) he hK
-    fz_key := by intro n K s t d c k p f m he hK; cases K <;> first | exact idxLR_fz_key (K := .wr _ _) he hK | exact idxLR_fz_key (K := .rdI _) he hK | exact idxLR_fz_key (K := .tk _) he hK
+  { fz_show := by
+      intro n K s t d c k f he hK
+      cases K with
+      | wr a S => exact idxLR_fz_show (K := .wr a S) he hK
+      | rdI a => exact idxLR_fz_show (K := .rdI a) he hK
+      | tk θ => exact idxLR_fz_show (K := .tk θ) he hK
+    fz_key := by
+      intro n K s t d c k p f m he hK
+      cases K with
+      | wr a S => exact idxLR_fz_key (K := .wr a S) he hK
+      | rdI a => exact idxLR_fz_key (K := .rdI a) he hK
+      | tk θ => exact idxLR_fz_key (K := .tk θ) he hK
     fz_claimS := by
       intro n K s t d c p f he hK
       cases K with
@@ -133,8 +143,18 @@ theorem islandsIdxModelLR [Islands2.Lodger.LienSameUnf World C] [Islands2.Lodger
       | rdI a => exact idxLR_fz_claimS (K := .rdI a) he hK
       | tk θ => exact idxLR_fz_claimS (K := .tk θ) he hK
     isl_open := idxLR_isl_open
-    fz_cur := by intro n m K r q f hK hr; cases K <;> first | exact idxLR_fz_cur (K := .wr _ _) hK hr | exact idxLR_fz_cur (K := .rdI _) hK hr | exact idxLR_fz_cur (K := .tk _) hK hr
-    fin_fz := by intro n K t d c f hK; cases K <;> first | exact idxLR_fin_fz (K := .wr _ _) hK | exact idxLR_fin_fz (K := .rdI _) hK | exact idxLR_fin_fz (K := .tk _) hK
+    fz_cur := by
+      intro n m K r q f hK hr
+      cases K with
+      | wr a S => exact idxLR_fz_cur (K := .wr a S) hK hr
+      | rdI a => exact idxLR_fz_cur (K := .rdI a) hK hr
+      | tk θ => exact idxLR_fz_cur (K := .tk θ) hK hr
+    fin_fz := by
+      intro n K t d c f hK
+      cases K with
+      | wr a S => exact idxLR_fin_fz (K := .wr a S) hK
+      | rdI a => exact idxLR_fin_fz (K := .rdI a) hK
+      | tk θ => exact idxLR_fin_fz (K := .tk θ) hK
     root_cert := idxLR_root_cert
     fz_lvl := idxLR_fz_lvl
     seat_live_fz := by
@@ -157,11 +177,16 @@ theorem islandsIdxWModelLR :
     letI := islandsIdxTok0LR (GF := GF) (C := C)
     letI := islandsIdxTokLR R hU
     IslandsIdxW GF C interp := by
-  letI := islandsModelLR R hU
-  letI := islandsIdxTok0LR (GF := GF) (C := C)
-  letI := islandsIdxTokLR R hU
+  let := islandsModelLR R hU
+  let := islandsIdxTok0LR (GF := GF) (C := C)
+  let := islandsIdxTokLR R hU
   exact
-  { fz_rootK := by intro n K s c p hK; cases K <;> first | exact idxLR_fz_rootK (K := .wr _ _) hK | exact idxLR_fz_rootK (K := .rdI _) hK | exact idxLR_fz_rootK (K := .tk _) hK
+  { fz_rootK := by
+      intro n K s c p hK
+      cases K with
+      | wr a S => exact idxLR_fz_rootK (K := .wr a S) hK
+      | rdI a => exact idxLR_fz_rootK (K := .rdI a) hK
+      | tk θ => exact idxLR_fz_rootK (K := .tk θ) hK
     fz_root0 := idxLRW_fz_root0
     show_out := idxLRW_show_out
     show_in := fun hs => (and_intro (pure_intro hs) .rfl).trans (idxLRW_show_in R hU) }

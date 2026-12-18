@@ -47,14 +47,14 @@ theorem LftVar.closedIn_bind_openLft {B : List Nat} {x : Option LftVar} (h : Lft
   · trivial
   · simp only [Option.bind_some, LftVar.open]
     by_cases hd : d = k
-    · rw [if_pos hd]
+    · rw [ite_eq_left hd]
       cases hb : bs[i]? with
       | none => exact h
       | some β =>
           cases β with
           | none => trivial
           | some β => trivial
-    · rw [if_neg hd]; exact h
+    · rw [ite_eq_right hd]; exact h
 
 theorem LftVar.closedIn_map_closeLft {B : List Nat} {x : Option LftVar} (h : LftVar.ClosedIn B x)
     {k : Nat} {βs : List Lifetime} (hk : B[k]? = some βs.length) :

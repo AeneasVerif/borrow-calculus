@@ -79,14 +79,14 @@ theorem retag_lawLR {w : W} {s : Slot} {m₀ m : Mode} {c p : C} (hne : m₀ ≠
       · subst ht; rw [hi] at hj; cases hj
         rcases h.2.2 with ⟨-, -, h4⟩ | h4
         · exact absurd h4 hop
-        · exact ⟨i1, by rw [hget, if_pos rfl], h.1, h.2.1, .inr h4⟩
-      · exact ⟨j, by rw [hget, if_neg ht]; exact hj, h⟩, hA.view⟩
+        · exact ⟨i1, by rw [hget, ite_eq_left rfl], h.1, h.2.1, .inr h4⟩
+      · exact ⟨j, by rw [hget, ite_eq_right ht]; exact hj, h⟩, hA.view⟩
     have hcont : contents interp ls.st.w st1 = contents interp ls.st.w ls.st := by
       refine contents_congr (by rw [htab1, St.set_fst]) fun t => ?_
       rw [hget]
       by_cases ht : t = s
-      · rw [if_pos ht, ht, hi]; rfl
-      · rw [if_neg ht]
+      · rw [ite_eq_left ht, ht, hi]; rfl
+      · rw [ite_eq_right ht]
     imod (hX P_O ls i rfl hL hk0 hpre0 (fun hm => hko (he ▸ hPO hm)) (hPO.trans (hO ▸ Finset.subset_union_left)))
       $$ [HX HG0] with ⟨HX, HG'⟩
     · iframe
@@ -108,7 +108,7 @@ theorem lend_lawLR (R : IReq interp) {w : W} {a : Atom} {c p : C} (ha : ¬ dead 
     {Φ : Finset (End C) → Prop} {G0 : Finset (End C) → IProp GF} {G' Gc' : Slot → IProp GF}
     (hQ : ∀ f, Q f ⊢ iprop(⌜Φ f⌝ ∧ (interp c w f ∗ G0 f)))
     (hX : ∀ (P_O : Finset (End C)) (ls : LSt W C) (f : Finset (End C)),
-      ls.st.w = w → LInvV ls → ls.st.LendPre a c c p f → Φ f → Disjoint f P_O → P_O ⊆ ls.st.O →
+      ls.st.w = w → LInvV ls → ls.st.LendPre a c c f → Φ f → Disjoint f P_O → P_O ⊆ ls.st.O →
       RegX.XP (GF := GF) P_O ls.st ∗ G0 f ∗ interp c ls.st.w f ⊢
         |==> (RegX.XP P_O (ls.st.lend a c c p f) ∗ G' ⟨a, ls.st.next⟩ ∗ Gc' ⟨a, ls.st.next⟩ ∗ interp c ls.st.w f)) :
     Q ⊢ updLR interp w iprop(∃ s : Slot, ⌜s.atom = a⌝ ∧ (tok (End.key s .edit c p) (G' s) ∗ tok (End.claim s p) (Gc' s))) :=
@@ -121,7 +121,7 @@ theorem lend_lawLR (R : IReq interp) {w : W} {a : Atom} {c p : C} (ha : ¬ dead 
     have hnone : ls.st.get ⟨a, ls.st.next⟩ = none := by
       by_contra h'
       exact absurd (hI.part.ids_lt _ h') (lt_irrefl _)
-    have hpre : ls.st.LendPre a c c p f := ⟨ha, by rw [hO]; exact Finset.subset_union_right, hfits, Laws.le_refl _ _⟩
+    have hpre : ls.st.LendPre a c c f := ⟨ha, by rw [hO]; exact Finset.subset_union_right, hfits, Laws.le_refl _ _⟩
     have hog : Disjoint o {End.key ⟨a, ls.st.next⟩ .edit c p, End.claim ⟨a, ls.st.next⟩ p} := by
       rw [Finset.disjoint_right]
       intro e he heo
@@ -136,7 +136,7 @@ theorem lend_lawLR (R : IReq interp) {w : W} {a : Atom} {c p : C} (ha : ¬ dead 
     have hA' : Agree (ls.st.lend a c c p f) H V := ⟨fun t r q hq => by
       obtain ⟨i, hi, h1⟩ := hA.hole t r q hq
       have ht : t ≠ ⟨a, ls.st.next⟩ := fun e => by rw [e, hnone] at hi; cases hi
-      exact ⟨i, by rw [St.get_lend, if_neg ht]; exact hi, h1⟩, hA.view⟩
+      exact ⟨i, by rw [St.get_lend, ite_eq_right ht]; exact hi, h1⟩, hA.view⟩
     have hct := contents_lend (interp := interp) (w := ls.st.w) (p := p) hnone (c₁ := c) (c := c) (f := f)
     have hP : iprop(G' ⟨a, ls.st.next⟩ ∗ Gc' ⟨a, ls.st.next⟩) ⊢
         (iprop(tok (End.key ⟨a, ls.st.next⟩ .edit c p) (G' ⟨a, ls.st.next⟩) ∗

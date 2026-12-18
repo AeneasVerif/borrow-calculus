@@ -811,7 +811,7 @@ private theorem Ty.Read.cons_iff {v r : Ty} {e : PathElem} {P : PathElems} :
             cases hb : LftVar.isBound a with
             | true => simp [Ty.childAt, hb] at hc
             | false =>
-                simp only [Ty.childAt, hb, Bool.false_eq_true, if_false,
+                simp only [Ty.childAt, hb, Bool.false_eq_true, ite_false,
                   Option.some.injEq] at hc
                 subst hc
                 obtain ⟨a', rfl⟩ := LftVar.eq_ofOpt_of_not_isBound hb
@@ -821,7 +821,7 @@ private theorem Ty.Read.cons_iff {v r : Ty} {e : PathElem} {P : PathElems} :
             cases hb : LftVar.isBound a with
             | true => simp [Ty.childAt, hb] at hc
             | false =>
-                simp only [Ty.childAt, hb, Bool.false_eq_true, if_false,
+                simp only [Ty.childAt, hb, Bool.false_eq_true, ite_false,
                   Option.some.injEq] at hc
                 subst hc
                 obtain ⟨a', rfl⟩ := LftVar.eq_ofOpt_of_not_isBound hb
@@ -847,7 +847,7 @@ private theorem Ty.Read.cons_iff {v r : Ty} {e : PathElem} {P : PathElems} :
             cases hb : LftVar.isBound a with
             | true => simp [Ty.childAt, hb] at hc
             | false =>
-                simp only [Ty.childAt, hb, Bool.false_eq_true, if_false,
+                simp only [Ty.childAt, hb, Bool.false_eq_true, ite_false,
                   Option.some.injEq] at hc
                 subst hc
                 obtain ⟨a', rfl⟩ := LftVar.eq_ofOpt_of_not_isBound hb
@@ -857,7 +857,7 @@ private theorem Ty.Read.cons_iff {v r : Ty} {e : PathElem} {P : PathElems} :
             cases hb : LftVar.isBound a with
             | true => simp [Ty.childAt, hb] at hc
             | false =>
-                simp only [Ty.childAt, hb, Bool.false_eq_true, if_false,
+                simp only [Ty.childAt, hb, Bool.false_eq_true, ite_false,
                   Option.some.injEq] at hc
                 subst hc
                 obtain ⟨a', rfl⟩ := LftVar.eq_ofOpt_of_not_isBound hb
@@ -867,7 +867,7 @@ private theorem Ty.Read.cons_iff {v r : Ty} {e : PathElem} {P : PathElems} :
             cases hb : (LftVar.isBound a || LftVar.isBound b) with
             | true => simp [Ty.childAt, hb] at hc
             | false =>
-                simp only [Ty.childAt, hb, Bool.false_eq_true, if_false,
+                simp only [Ty.childAt, hb, Bool.false_eq_true, ite_false,
                   Option.some.injEq] at hc
                 subst hc
                 simp only [Bool.or_eq_false_iff] at hb
@@ -937,7 +937,7 @@ theorem Ty.Write.read_disjoint_value {v nt r out : Ty} {π π' : PathElems}
           cases e' with
           | deref =>
               have hd2 := PathElems.disjoint_cons hd
-              simp only [Ty.childAt, LftVar.isBound_monadLift, Bool.false_eq_true, if_false,
+              simp only [Ty.childAt, LftVar.isBound_monadLift, Bool.false_eq_true, ite_false,
                 Option.some.injEq, exists_eq_left']
               exact ih hd2
           | loan => simp [Ty.childAt]
@@ -951,7 +951,7 @@ theorem Ty.Write.read_disjoint_value {v nt r out : Ty} {π π' : PathElems}
           cases e' with
           | deref =>
               have hd2 := PathElems.disjoint_cons hd
-              simp only [Ty.childAt, LftVar.isBound_monadLift, Bool.false_eq_true, if_false,
+              simp only [Ty.childAt, LftVar.isBound_monadLift, Bool.false_eq_true, ite_false,
                 Option.some.injEq, exists_eq_left']
               exact ih hd2
           | loan => simp [Ty.childAt]
@@ -965,7 +965,7 @@ theorem Ty.Write.read_disjoint_value {v nt r out : Ty} {π π' : PathElems}
           cases e' with
           | loan =>
               have hd2 := PathElems.disjoint_cons hd
-              simp only [Ty.childAt, LftVar.isBound_monadLift, Bool.false_eq_true, if_false,
+              simp only [Ty.childAt, LftVar.isBound_monadLift, Bool.false_eq_true, ite_false,
                 Option.some.injEq, exists_eq_left']
               exact ih hd2
           | deref => simp [Ty.childAt]
@@ -979,7 +979,7 @@ theorem Ty.Write.read_disjoint_value {v nt r out : Ty} {π π' : PathElems}
           cases e' with
           | loan =>
               have hd2 := PathElems.disjoint_cons hd
-              simp only [Ty.childAt, LftVar.isBound_monadLift, Bool.false_eq_true, if_false,
+              simp only [Ty.childAt, LftVar.isBound_monadLift, Bool.false_eq_true, ite_false,
                 Option.some.injEq, exists_eq_left']
               exact ih hd2
           | deref => simp [Ty.childAt]
@@ -1042,7 +1042,7 @@ theorem Ty.Write.read_disjoint_value {v nt r out : Ty} {π π' : PathElems}
           | loan =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Ty.childAt, LftVar.isBound_monadLift, Bool.or_false,
-                Bool.false_eq_true, if_false, Option.some.injEq, exists_eq_left']
+                Bool.false_eq_true, ite_false, Option.some.injEq, exists_eq_left']
               exact ih hd2
           | deref => simp [Ty.childAt]
           | field _ => simp [Ty.childAt]

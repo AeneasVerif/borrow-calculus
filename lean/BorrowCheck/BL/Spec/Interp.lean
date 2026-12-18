@@ -162,10 +162,10 @@ theorem shareIn_variants_empty {T : String} {V : List (Option (List Ty))}
 theorem shareIn_resLoan {γ δ : Option LftVar} {τ_f : Ty} (h : τ_c.shape = τ_f.shape) :
     shareIn ι (.resLoan γ τ_p τ_c δ τ_f) = .life (.edit (shareIn ι τ_c) (shareIn ι τ_p)) (ι.lft (LftVar.toFree? γ))
       (.life .none (ι.lft (LftVar.toFree? δ)) (shareIn ι τ_f)) := by
-  simp only [shareIn, shareR, h, if_true]
+  simp only [shareIn, shareR, h, ite_true]
 theorem shareIn_resLoan_ne {γ δ : Option LftVar} {τ_f : Ty} (h : ¬ τ_c.shape = τ_f.shape) :
     shareIn ι (.resLoan γ τ_p τ_c δ τ_f) = .absurdOf (ι.layoutOf τ_c) := by
-  simp only [shareIn, shareR, h, if_false]; rfl
+  simp only [shareIn, shareR, h, ite_false]; rfl
 
 /-- The argument skeletons of a declared type read through `ι`'s symbols and codes. -/
 abbrev Interp.argSks (ι : Interp A) (τs : List Ty) : List Ty := τs.map fun τ => (τ.resolve ι.sym).skelIn ι.args.codeSk
@@ -195,7 +195,7 @@ theorem layout_symLeaf (c : Literal.Val) (l : Literal.Ty) :
   unfold symLeaf
   split
   · rename_i h
-    simp only [Share.layout_val, Leaf.lay, FromBC.layoutOf, Ty.shape, Literal.Ty.shape, Layout.ofShape]
+    simp only [Share.layout_val, Leaf.lay, Ty.shape, Literal.Ty.shape, Layout.ofShape]
     rcases h with h | h <;> subst h <;> cases c <;> rfl
   · rfl
 
@@ -206,7 +206,7 @@ theorem layout_shareR {lft : Option Lifetime → A} {shp : String → Shape} {ty
     (motive_2 := fun τs => τs.map (fun τ => (shareR lft shp ck ca ty sym τ).layout) =
       τs.map fun τ => .ofShape (shapeSubst shp τ.shape))
     (motive_3 := fun _ => True) (motive_4 := fun _ => True) (t := τ)
-  case lit => intro; simp [shareR, Ty.shape, shapeSubst, Leaf.lay, FromBC.layoutOf]
+  case lit => intro; simp [shareR, Ty.shape, shapeSubst, Leaf.lay]
   case var => intro a; simp [shareR, Ty.shape, shapeSubst, hty]
   case symbolic => intro s l; simp [shareR, layout_symLeaf, Ty.shape, shapeSubst, Layout.ofShape]
   case ifThenElse =>
@@ -221,7 +221,7 @@ theorem layout_shareR {lft : Option Lifetime → A} {shp : String → Shape} {ty
   case tuple =>
     intro τs ih
     simp only [shareR, shareRs_eq, Share.layout_tuple, List.map_map, Function.comp_def]
-    rw [ih]; simp [Ty.shape, shapeSubst, Layout.ofShape, Function.comp_def]
+    rw [ih]; simp [Ty.shape, shapeSubst, Function.comp_def]
   case mutLoan | shrLoan =>
     intro α τ ih; simp only [shareR, Share.layout_life, ih]; simp [Ty.shape]
   case box => intro τ ih; simp [shareR, ih, Ty.shape, shapeSubst, Layout.ofShape]

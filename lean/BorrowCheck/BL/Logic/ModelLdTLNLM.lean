@@ -264,7 +264,7 @@ theorem updLR_ofM {interp : C → W → LPropI GF C} {w : W} {P Q : LPropI GF C}
 theorem lvl_inM {M : Finset ℚ} {interp : C → W → LPropI GF C} {w : W} {s : Slot} {l : ℚ} {p : C} :
     (Graded.embed (LvlM (GF := GF) (W := W) s l p) : LPropI GF C) ⊢
       (letI : RegX GF W C := regXSeatM M; updLR interp w (Graded.embed iprop(⌜l ∈ M⌝))) := by
-  letI : RegX GF W C := regXSeatM M
+  let : RegX GF W C := regXSeatM M
   refine updLR_embed interp fun O => ?_
   unfold RegLR
   iintro ⟨%ls, %P_O, %H, %V, %Z, %J, %E, %h, HH, HV, HZ, HJ, HE, HG, Hc, HX⟩ #Hl

@@ -301,12 +301,12 @@ theorem FnPremAt.trans (hR : FnRelOps R) {Γ : LftCtx} {n n₁ : Nat} {βs₁ β
     if x ∈ βs₁ then Lifetime.instList βs₁ ιs₂ x else if x = δ₂ ∨ x ∈ βs₂ then z else x
     with hσ
   have hσfix : ∀ x, x ∉ βs₁ → ¬ (x = δ₂ ∨ x ∈ βs₂) → σ x = x := fun x h1 h2 => by
-    simp only [hσ, if_neg h1, if_neg h2]
+    simp only [hσ, ite_eq_right h1, ite_eq_right h2]
   have hσβ : ∀ x ∈ βs₁, σ x = Lifetime.instList βs₁ ιs₂ x := fun x hx => by
-    simp only [hσ, if_pos hx]
+    simp only [hσ, ite_eq_left hx]
   have hσ₂ : ∀ x, x = δ₂ ∨ x ∈ βs₂ → σ x = z := fun x hx => by
     have : x ∉ βs₁ := fun hm => (hβ₁Y x hm).2 hx
-    simp only [hσ, if_neg this, if_pos hx]
+    simp only [hσ, ite_eq_right this, ite_eq_left hx]
   have hσY : ∀ x ∈ Y, σ x = x := fun x hx =>
     hσfix x (fun hm => (hβ₁Y x hm).1 hx) (fun h2 => hY₂ x h2 hx)
   have hlenβ₁ : βs₁.length = ιs₂.length := by rw [hβ₁.1, hιlen₂]

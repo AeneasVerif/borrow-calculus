@@ -220,7 +220,7 @@ variable [SeatReads GF C X interp] [Islands2.StoreBindReq GF World C (ii interp)
 theorem islandsIdxUAModelLR :
     letI := islandsModelLR R hU
     IslandsIdxUA GF C interp := by
-  letI := islandsModelLR R hU
+  let := islandsModelLR R hU
   exact ⟨fun A G hG => letI := islandsFinModelLR R hU; normU_of_sameU (umLR_normUA0 A G hG)⟩
 
 end BorrowCheck.BL.IslandsI

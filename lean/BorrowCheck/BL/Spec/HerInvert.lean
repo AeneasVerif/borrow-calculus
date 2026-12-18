@@ -139,7 +139,7 @@ theorem leF_edit_link (ha' : dead w a' = false)
   · simp only [ha, ↓reduceIte] at m
     rcases m with ⟨hh, -⟩ | m
     · simp [Head.hollow] at hh
-    · simp [Share.hdR, Head.MatchSf, Head.MatchSfQ] at m
+    · simp [Share.hdR, Head.MatchSfQ] at m
 
 end Invert
 

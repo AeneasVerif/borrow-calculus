@@ -97,7 +97,7 @@ noncomputable def nestMap (c : Option Lifetime → Option Lifetime) (Ξ Ξ' : Lf
   fun a => if LftDead Ξ a then c a else Ξ'.replaceDead γ (c a)
 
 theorem nestMap_dead {γ : Lifetime} {a : Option Lifetime} (ha : LftDead Ξ a) :
-    nestMap c Ξ Ξ' γ a = c a := if_pos ha
+    nestMap c Ξ Ξ' γ a = c a := ite_eq_left ha
 
 /-- **Commutation with the nested replacement.** -/
 theorem nestMap_substDead (h : LftMorph c Ξ Ξ') {γ : Lifetime} (hγ : FreshFor c γ)
@@ -105,9 +105,9 @@ theorem nestMap_substDead (h : LftMorph c Ξ Ξ') {γ : Lifetime} (hγ : FreshFo
     nestMap c Ξ Ξ' γ (Ξ.replaceDead γ a) = Ξ'.replaceDead γ (c a) := by
   by_cases hd : LftDead Ξ a
   · have hd' := h.lftDead hd
-    rw [LftCtx.replaceDead, if_pos hd, nestMap_dead (.dead rfl hγΞ), hγ.1, LftCtx.replaceDead,
-      if_pos hd']
-  · rw [LftCtx.replaceDead, if_neg hd, nestMap, if_neg hd]
+    rw [LftCtx.replaceDead, ite_eq_left hd, nestMap_dead (.dead rfl hγΞ), hγ.1, LftCtx.replaceDead,
+      ite_eq_left hd']
+  · rw [LftCtx.replaceDead, ite_eq_right hd, nestMap, ite_eq_right hd]
 
 /-- The replacement of `Ξ'` sends orderings of `Ξ'` to orderings of a context containing
     the constraints of `Ξ'.freshBelow γ`. -/
@@ -117,8 +117,8 @@ theorem lftLe_substDead {Ξ'' : LftCtx} {γ : Lifetime}
   have hγ : ∀ q, LftLe Ξ'' (some γ) (Ξ'.replaceDead γ q) := by
     intro q
     by_cases hq : LftDead Ξ' q
-    · rw [LftCtx.replaceDead, if_pos hq]; exact .refl
-    · rw [LftCtx.replaceDead, if_neg hq]
+    · rw [LftCtx.replaceDead, ite_eq_left hq]; exact .refl
+    · rw [LftCtx.replaceDead, ite_eq_right hq]
       rcases q with _ | y
       · exact absurd (.emptyDead rfl) hq
       · have hy : y ∈ Ξ'.live := by by_contra hn; exact hq (.dead rfl hn)
@@ -131,20 +131,20 @@ theorem lftLe_substDead {Ξ'' : LftCtx} {γ : Lifetime}
         exact LftDead.not_live hd (Ξ'.liveValid _ hk).1
       have hβ : ¬ LftDead Ξ' (some β) := fun hd => by
         exact LftDead.not_live hd (Ξ'.liveValid _ hk).2
-      rw [LftCtx.replaceDead, if_neg hα, LftCtx.replaceDead, if_neg hβ]
+      rw [LftCtx.replaceDead, ite_eq_right hα, LftCtx.replaceDead, ite_eq_right hβ]
       exact .assum (hsub (Finset.mem_union_left _ hk))
   | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
   | deadLe hd =>
-      rw [LftCtx.replaceDead, if_pos hd]; exact hγ _
+      rw [LftCtx.replaceDead, ite_eq_left hd]; exact hγ _
 
 /-- `nestMap` sends the live lifetimes of `Ξ` to lifetimes live in `Ξ'.freshBelow γ`. -/
 theorem nestMap_live {γ : Lifetime} {x y : Lifetime}
     (hx : ¬ LftDead Ξ (some x)) (hy : nestMap c Ξ Ξ' γ (some x) = some y) :
     y ∈ (Ξ'.freshBelow γ).live := by
-  rw [nestMap, if_neg hx, LftCtx.replaceDead] at hy
+  rw [nestMap, ite_eq_right hx, LftCtx.replaceDead] at hy
   by_cases hd : LftDead Ξ' (c (some x))
-  · rw [if_pos hd] at hy; cases hy; exact Finset.mem_insert_self _ _
-  · rw [if_neg hd] at hy
+  · rw [ite_eq_left hd] at hy; cases hy; exact Finset.mem_insert_self _ _
+  · rw [ite_eq_right hd] at hy
     rw [hy] at hd
     exact Finset.mem_insert_of_mem (by by_contra hn; exact hd (.dead rfl hn))
 
@@ -158,13 +158,13 @@ theorem freshBelow (h : LftMorph c Ξ Ξ') {γ : Lifetime} (hγ : FreshFor c γ)
     exact LftDead.not_live hd hx
   refine ⟨fun k hk => ?_, fun x hx => ?_, ?_, ?_⟩
   · rcases Finset.mem_union.mp hk with hk | hk
-    · rw [nestMap, if_neg (hliveΞ _ (Ξ.liveValid _ hk).1), nestMap,
-        if_neg (hliveΞ _ (Ξ.liveValid _ hk).2)]
+    · rw [nestMap, ite_eq_right (hliveΞ _ (Ξ.liveValid _ hk).1), nestMap,
+        ite_eq_right (hliveΞ _ (Ξ.liveValid _ hk).2)]
       exact lftLe_substDead (Ξ' := Ξ') (subset_refl _) (h.le k hk)
     · obtain ⟨l, hl, rfl⟩ := Finset.mem_image.mp hk
       rw [hγγ]
       rcases hy : nestMap c Ξ Ξ' γ (some l) with _ | y
-      · rw [nestMap, if_neg (hliveΞ l hl)] at hy
+      · rw [nestMap, ite_eq_right (hliveΞ l hl)] at hy
         rw [LftCtx.replaceDead] at hy
         split at hy
         · cases hy
@@ -195,7 +195,7 @@ theorem freshBelow (h : LftMorph c Ξ Ξ') {γ : Lifetime} (hγ : FreshFor c γ)
     refine ⟨by rw [nestMap_dead (.dead rfl hxΞ), (hS x hxS).1], fun a ha => ?_⟩
     by_cases hd : LftDead Ξ a
     · rw [nestMap_dead hd] at ha; exact (hS x hxS).2 a ha
-    · rw [nestMap, if_neg hd, LftCtx.replaceDead] at ha
+    · rw [nestMap, ite_eq_right hd, LftCtx.replaceDead] at ha
       split at ha
       · cases ha; exact absurd rfl hxγ
       · exact (hS x hxS).2 a ha
@@ -312,7 +312,7 @@ theorem nestMap_freshFor {γ β : Lifetime} (hβ : FreshFor c β)
   refine ⟨by rw [nestMap_dead (.dead rfl hβΞ), hβ.1], fun a ha => ?_⟩
   by_cases hd : LftDead Ξ a
   · rw [nestMap_dead hd] at ha; exact hβ.2 a ha
-  · rw [nestMap, if_neg hd, LftCtx.replaceDead] at ha
+  · rw [nestMap, ite_eq_right hd, LftCtx.replaceDead] at ha
     split at ha
     · cases ha; exact absurd rfl hβγ
     · exact hβ.2 a ha
@@ -669,8 +669,8 @@ theorem LftCtx.substDead_map_of_fix {ρ : Lifetime → Lifetime} {Γ : LftCtx} (
     Option.map ρ (Γ.replaceDead γ₀ a) = Γ.replaceDead (ρ γ₀) a := by
   unfold LftCtx.replaceDead
   by_cases hd : LftDead Γ a
-  · simp only [if_pos hd, Option.map_some]
-  · rw [if_neg hd, if_neg hd]
+  · simp only [ite_eq_left hd, Option.map_some]
+  · rw [ite_eq_right hd, ite_eq_right hd]
     rcases a with _ | x
     · exact absurd (LftDead.emptyDead rfl) hd
     · have hx : x ∈ Γ.live := by

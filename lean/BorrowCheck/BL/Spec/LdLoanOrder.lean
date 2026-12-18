@@ -17,6 +17,7 @@ set_option linter.concreteInstances false
 
 variable [Adts] {W : Type*} {A : Type} [Worlds W A] [LeafLe W BCK] {ι : Interp A}
 
+omit [Adts] in
 theorem forall₂_set_refl_l {α : Type*} {R : α → α → Prop} (hR : ∀ x, R x x) :
     ∀ {l : List α} {i : Nat} {x x' : α}, l[i]? = some x → R x' x → List.Forall₂ R (l.set i x') l
   | [], _, _, _, h, _ => by simp at h
@@ -73,7 +74,7 @@ theorem shareIn_write_le {Γ : LftCtx} {τ υ υ' τ' : Ty} {P : List Proj} {k :
       · exact leHf_edit_of (h₁ w) (leHf_refl _ _) (leHf_refl _ _) (fun _ _ => id) id
       · exact leHf_refl _ _
     · simp only [shareIn_resLoan_ite, e₂, layoutOf_eq e₂]
-      split <;> first | rfl | simp [Share.pinOf]
+      split <;> rfl
   | fieldTuple hv _ hps' hi _ ih =>
     subst hv hps'
     obtain ⟨τ₁, rfl, hw'⟩ := write_tuple_inv hi hw

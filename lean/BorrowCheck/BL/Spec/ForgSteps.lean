@@ -200,21 +200,21 @@ theorem headS_edit (hC : HeadSInO O X w C C') (hP : HeadSInO O X w P' P) (hσ : 
       exact (hσ.2 v hv).1
   · rw [Share.hdR_life (by simp), Share.hdR_life (by simp)]
     cases hda : dead v a
-    · simp only [hda, Bool.false_eq_true, ↓reduceIte, Access.headR]
+    · simp only [Bool.false_eq_true, ↓reduceIte, Access.headR]
       by_cases hh : σ.hollow (dead v) = true
       · have hh' : σ'.hollow (dead v) = true := hσ.hollow hv hh
         simp only [hh, ↓reduceIte]
         cases hda' : dead v a'
-        · simp only [Bool.false_eq_true, ↓reduceIte, Access.headR, hh']
+        · simp only [Bool.false_eq_true, ↓reduceIte, hh']
           exact .inr ⟨hl, leR_mono hC.leR hv, (layout_eq_of_leR hP.leR).symm, leR_mono hσ.leR hv,
             fun u hu => ha u (_root_.le_trans hv hu)⟩
         · simp only [↓reduceIte]
           exact .inl ⟨by rw [Share.hollow_hdR]; exact hh', by rw [Share.layout_hdR, ← hl]; rfl⟩
       · simp only [hh, Bool.false_eq_true, ↓reduceIte]
         refine .inr (Head.matchS_absurd_left.2 ?_)
-        cases dead v a' <;> simp only [Bool.false_eq_true, ↓reduceIte, Access.headR] <;> (try split_ifs) <;>
+        cases dead v a' <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> (try split_ifs) <;>
           (try rw [Share.layout_hdR]) <;> simp [Head.layout, hl]
-    · simp only [hda, ha v hv hda, ↓reduceIte]; exact (hσ.2 v hv).2
+    · simp only [ha v hv hda, ↓reduceIte]; exact (hσ.2 v hv).2
 
 theorem headS_edit_dead (ha : dead w a) (hσ : HeadSO O X w σ τ) : HeadSO O X w (.life (.edit C P) a σ) τ :=
   fun v hv => ⟨by rw [Share.hd_dead (dead_mono hv ha)]; exact (hσ v hv).1,

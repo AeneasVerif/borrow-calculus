@@ -34,7 +34,7 @@ theorem fnSub_of_adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl
       (hj := by simpa using hj)).1 (by simpa using hname)
     exact e ▸ hcall
   have := hτ j hj ha'
-  simp only [TypeDecl.adtMode, hc, if_true] at this ⊢
+  simp only [TypeDecl.adtMode, hc, ite_true] at this ⊢
   exact this
 
 end BorrowCheck.BL

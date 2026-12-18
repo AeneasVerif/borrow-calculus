@@ -121,8 +121,8 @@ def LSt.Cur (ls : LSt W C) (z : Ct C) : Prop := z ∈ ls.I ∧ z.n = ls.ep ∧ L
 
 /-- The steps of the lodger's model. -/
 inductive LStep [Liens W C] : LSt W C → LSt W C → Prop
-  | lend {ls} a c p f : ls.st.LendPre a c c p f → LStep ls (ls.withSt (ls.st.lend a c c p f))
-  | lendShow {ls} a c f : ls.st.LendPre a c c c f → LStep ls (ls.withSt (ls.st.lendShow a c f))
+  | lend {ls} a c p f : ls.st.LendPre a c c f → LStep ls (ls.withSt (ls.st.lend a c c p f))
+  | lendShow {ls} a c f : ls.st.LendPre a c c f → LStep ls (ls.withSt (ls.st.lendShow a c f))
   | take {ls} s i P c₀ f : ls.st.TakePre s i P c₀ f → LStep ls (ls.withSt (ls.st.take s i P c₀ f))
   | put {ls} s i P c₀ f c' f' : ls.st.PutPreX ls.Lg s i P c₀ f c' c' f' →
       LStep ls (ls.withSt (ls.st.put s i P c' c' f'))

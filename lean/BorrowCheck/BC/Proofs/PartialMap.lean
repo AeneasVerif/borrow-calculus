@@ -81,9 +81,9 @@ theorem getElem?_map (f : V → W) (m : PartialMap K V) (k : K) :
   show (m.map f).lookup k = (m.lookup k).map f
   unfold lookup
   by_cases h : k ∈ m.dom
-  · rw [dif_pos (show k ∈ (m.map f).dom from h), dif_pos h]
+  · rw [dite_eq_left (show k ∈ (m.map f).dom from h), dite_eq_left h]
     rfl
-  · rw [dif_neg (show k ∉ (m.map f).dom from h), dif_neg h]
+  · rw [dite_eq_right (show k ∉ (m.map f).dom from h), dite_eq_right h]
     rfl
 
 theorem getElem?_map_of_getElem? {f : V → W} {m : PartialMap K V} {k : K} {v : V}
@@ -106,9 +106,9 @@ theorem getElem?_ofList (l : List (K × V)) (k : K) : (ofList l)[k]? = l.lookup 
   show (ofList l).lookup k = l.lookup k
   unfold lookup
   by_cases h : k ∈ (ofList l).dom
-  · rw [dif_pos h]
+  · rw [dite_eq_left h]
     exact Option.some_get _
-  · rw [dif_neg h]
+  · rw [dite_eq_right h]
     cases hl : l.lookup k with
     | none => rfl
     | some v =>

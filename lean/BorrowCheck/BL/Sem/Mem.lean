@@ -145,7 +145,7 @@ def cell (ℓ : Loc) (L : Layout B) : IProp GF := iprop(∃ v, pt ℓ v ∗ ⌜F
 def boxTok (b : B) (ℓ' : Loc) : IProp GF := if isBox (GF := GF) (Loc := Loc) b then blk ℓ' else iprop(emp)
 
 theorem boxTok_not (h : isBox (GF := GF) (Loc := Loc) b = false) : emp ⊢@{IProp GF} boxTok b ℓ' := by
-  unfold boxTok; rw [if_neg (by simp [h])]
+  unfold boxTok; rw [ite_eq_right (by simp [h])]
 
 def ptr (ℓ : Loc) (b : B) (ℓ' : Loc) (L : Layout B) : IProp GF :=
   iprop(∃ v, pt ℓ v ∗ ⌜IsPtr (GF := GF) v b ℓ' L⌝ ∗ laid ℓ' L)

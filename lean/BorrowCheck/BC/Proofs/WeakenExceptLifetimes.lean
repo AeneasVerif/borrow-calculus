@@ -40,7 +40,7 @@ theorem eraseLfts_ne_some {Z : Finset Lifetime} {z : Lifetime} (hz : z ∈ Z) (o
   · simp [eraseLfts]
   · by_cases hx : x ∈ Z
     · simp [eraseLfts, hx]
-    · simp only [eraseLfts, Option.bind_some, if_neg hx, ne_eq, Option.some.injEq]
+    · simp only [eraseLfts, Option.bind_some, ite_eq_right hx, ne_eq, Option.some.injEq]
       exact fun h => hx (h ▸ hz)
 
 /-- Erasing the lifetimes of `Z` removes them from every position. -/

@@ -82,7 +82,7 @@ theorem show_out_lawLR {w : W} {n : Nat} {S : List Slot} {s : Slot} {c : C} (hal
       fun h' => hbO (by rw [hO'0]; simp [h'])⟩
   have hO' : (ls.st.take s i .key c₀ f).O = o' ∪ (f ∪ {End.busy s}) := by
     show ls.st.O \ Port.toks s i .key ∪ Port.release f .key ∪ (if Port.keeps (C := C) .key then {.busy s} else ∅) = _
-    simp only [Port.toks, Port.release, Port.keeps, he, hO'0, if_true]
+    simp only [Port.toks, Port.release, Port.keeps, he, hO'0, ite_true]
     ext e
     simp only [Finset.mem_union, Finset.mem_sdiff, Finset.mem_singleton]
     constructor
@@ -112,12 +112,12 @@ theorem show_out_lawLR {w : W} {n : Nat} {S : List Slot} {s : Slot} {c : C} (hal
     rw [LawfulPartialMap.get?_insert] at hq
     split_ifs at hq with hk
     · obtain ⟨rfl, rfl⟩ := Slot.hk_inj.1 hk; cases hq
-      exact ⟨i', by rw [St.get_upd hi htab, if_pos rfl], rfl, rfl, .inl ⟨rfl, rfl, rfl⟩⟩
+      exact ⟨i', by rw [St.get_upd hi htab, ite_eq_left rfl], rfl, rfl, .inl ⟨rfl, rfl, rfl⟩⟩
     · obtain ⟨j, hj, h⟩ := hA.hole t r q hq
       by_cases ht : t = s
       · subst ht; rw [hi] at hj; cases hj
         rcases h.2.2 with ⟨-, -, h4⟩ | ⟨-, h4, -⟩ <;> rw [hst] at h4 <;> cases h4
-      · exact ⟨j, by rw [St.get_upd hi htab, if_neg ht]; exact hj, h⟩, hA.view⟩
+      · exact ⟨j, by rw [St.get_upd hi htab, ite_eq_right ht]; exact hj, h⟩, hA.view⟩
   have hc := contents_upd (interp := interp) (w := ls.st.w) hP hi0 htabN
   have hci : cont interp ls.st.w (some i) = interp c₀ ls.st.w f := by simp [cont, hst]
   have hci' : cont interp ls.st.w (some i') = emp := by simp [cont, i', Port.after]
@@ -152,8 +152,8 @@ theorem show_out_lawLR {w : W} {n : Nat} {S : List Slot} {s : Slot} {c : C} (hal
     · ipureintro
       refine ⟨rfl, ?_, Finset.disjoint_union_left.2 ⟨hdoP, hdP'.symm⟩, theorem_N hL (.gout _ _ _ _ hpre), hA', hI, hF, ?_, ?_⟩
       · show (ls.st.take s i .key c₀ f).O = _; rw [hO']; ext e; simp only [o', Finset.mem_union]; tauto
-      · rw [LawfulPartialMap.get?_insert, if_neg (by decide), LawfulPartialMap.get?_insert, if_pos rfl]
-      · rw [LawfulPartialMap.get?_insert, if_pos rfl]; show _ = some (_, ls.st.rt); rw [hr0]
+      · rw [LawfulPartialMap.get?_insert, ite_eq_right (by decide), LawfulPartialMap.get?_insert, ite_eq_left rfl]
+      · rw [LawfulPartialMap.get?_insert, ite_eq_left rfl]; show _ = some (_, ls.st.rt); rw [hr0]
     · ileft
       isplitl []
       · ipureintro; show ls.st.rt = []; exact hr0

@@ -27,7 +27,7 @@ theorem Lifetime.exists_mapOpt_list_of_nodup {ηs βs : List Lifetime} (hnd : η
     rfl, fun x hx => by simp only [hx, dite_false], ?_⟩
   apply List.ext_getElem (by simp [hlen])
   intro i h₁ h₂
-  simp only [List.getElem_map, dif_pos (List.getElem_mem _)]
+  simp only [List.getElem_map, dite_eq_left (List.getElem_mem _)]
   congr 1
   have hi : i < ηs.length := by simpa using h₁
   simp only [hnd.idxOf_getElem i hi]

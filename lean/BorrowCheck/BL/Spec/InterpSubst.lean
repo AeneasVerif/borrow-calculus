@@ -944,7 +944,7 @@ theorem Ty.resolve_expand {sym : SymbolicId → Literal.Ty → Literal.Val} {s :
   | shrBorrow hv hv' _ ih | box hv hv' _ ih | mutLoan hv hv' _ ih | shrLoan hv hv' _ ih =>
     subst hv hv'; simp only [Ty.resolve, ih]
   | resLoan hv hv' _ _ _ ih₁ ih₂ ih₃ => subst hv hv'; simp only [Ty.resolve, ih₁, ih₂, ih₃]
-  | ifThenElseTrue hv hbt _ ih => subst hv hbt; simp only [Ty.resolve, hb, if_true, ih]
+  | ifThenElseTrue hv hbt _ ih => subst hv hbt; simp only [Ty.resolve, hb, ite_true, ih]
   | ifThenElseFalse hv hbf _ ih =>
     subst hv hbf; simp only [Ty.resolve, hb, ih]; simp
   | ifThenElseOther hv _ hv' _ _ ih₀ ih₁ => subst hv hv'; simp only [Ty.resolve, ih₀, ih₁]

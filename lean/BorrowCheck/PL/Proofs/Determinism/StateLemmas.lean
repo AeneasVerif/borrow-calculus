@@ -73,10 +73,10 @@ theorem Env.mem_of_lookup {Ω : Env} {x : String} {id_block : BlockId}
           simp only [Env.lookup] at h
           by_cases hx : x = y
           · subst hx
-            simp only [if_pos trivial, Option.some.injEq] at h
+            simp only [ite_eq_left trivial, Option.some.injEq] at h
             subst h
             exact List.mem_cons_self
-          · rw [if_neg hx] at h
+          · rw [ite_eq_right hx] at h
             exact List.mem_cons_of_mem _ (ih h)
 
 /-! ## Identifiers occurring in updated lists -/

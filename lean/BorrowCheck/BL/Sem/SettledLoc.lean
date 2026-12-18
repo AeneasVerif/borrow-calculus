@@ -47,7 +47,7 @@ theorem solidN_empty : emp ⊢@{T} solidN (.empty L) := now_intro fun _ => by si
 /-- A key at `a` is below the same key at `b` once `b` dies no later than `a`. -/
 theorem leF_edit_incl {a' : CAtom} : incl a'.atom a.atom ⊢@{T}
     leF (.life (.edit C P) a (.none L), ℓ) (.life (.edit C P) a' (.none L), ℓ) :=
-  stable_incl.trans (hence_mono (now_mono fun v hinc => ⟨rfl, leHf_edit (leHf_refl _ _) (leHf_refl _ _)
+  stable_incl.trans (hence_mono (now_mono fun _ hinc => ⟨rfl, leHf_edit (leHf_refl _ _) (leHf_refl _ _)
     fun u hu hd => IslandsReal.dead_iff.2 (u.dead_down (hu.1 _ _ hinc) (IslandsReal.dead_iff.1 hd))⟩))
 
 end BorrowCheck.BL.RawI

@@ -170,7 +170,7 @@ private theorem exAtom_to_dead_list :
       · rw [LawfulPartialMap.get?_insert] at h1
         by_cases hax : a = x
         · subst hax; exact .inr List.mem_cons_self
-        · rw [if_neg hax] at h1; exact .inl h1
+        · rw [ite_eq_right hax] at h1; exact .inl h1
       · exact .inr (List.mem_cons_of_mem _ h2)
     · iapply (BigSepL.bigSepL_cons (Φ := fun _ b => IslandsExTok.DeadEx (GF := GF) b)).2
       isplitr
@@ -278,24 +278,24 @@ private theorem insert_stored_list {st : St World C} {d_top : Nat}
     set M1 := insert M_st (4 * k) (ExEntry.stored s_b a)
     have hM1 : MStOk st M1 d_top H_top O_cur U_top w_top Fs := by
       refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-      · rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hM.top
+      · rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hM.top
       · intro k' s' a' hm
         rw [LawfulPartialMap.get?_insert] at hm
         by_cases hkk : 4 * k = 4 * k'
-        · rw [if_pos hkk] at hm; cases hm; exact hS a List.mem_cons_self
-        · rw [if_neg hkk] at hm; exact hM.stored k' s' a' hm
+        · rw [ite_eq_left hkk] at hm; cases hm; exact hS a List.mem_cons_self
+        · rw [ite_eq_right hkk] at hm; exact hM.stored k' s' a' hm
       · intro fr hfr
-        rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hM.frames_in fr hfr
+        rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hM.frames_in fr hfr
       · intro k' d₀ H₀ O₀ U₀ w₀ d H U w_e O H_hv hm
-        rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm
+        rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm
         exact hM.frames_out k' d₀ H₀ O₀ U₀ w₀ d H U w_e O H_hv hm
       · intro t ht
         obtain ⟨B, hB⟩ := hM.slot_dom t ht
-        exact ⟨B, by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hB⟩
+        exact ⟨B, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hB⟩
       · intro t ht
         obtain ⟨h2, h3⟩ := hM.slot_none t ht
-        exact ⟨by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact h2,
-          by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact h3⟩
+        exact ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact h2,
+          by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact h3⟩
     imod (insert_stored_list l M1 hM1 fun b hb => hS b (List.mem_cons_of_mem _ hb)) $$ Hst with
       ⟨%M_st', %hrec, Hst, Hrest⟩
     obtain ⟨hM', hmono, hnew, hbind_eq⟩ := hrec
@@ -308,13 +308,13 @@ private theorem insert_stored_list {st : St World C} {d_top : Nat}
           rw [LawfulPartialMap.get?_insert]
           by_cases hkk : 4 * k = 4 * k'
           · rw [← hkk, hk] at hm; cases hm
-          · rw [if_neg hkk]; exact hm),
+          · rw [ite_eq_right hkk]; exact hm),
         fun b hb => by
           rcases List.mem_cons.1 hb with rfl | hb'
-          · exact ⟨k, hmono k s_b b (by rw [LawfulPartialMap.get?_insert, if_pos rfl])⟩
+          · exact ⟨k, hmono k s_b b (by rw [LawfulPartialMap.get?_insert, ite_eq_left rfl])⟩
           · exact hnew b hb',
-        fun t => ⟨by rw [(hbind_eq t).1, LawfulPartialMap.get?_insert, if_neg (by omega)],
-          by rw [(hbind_eq t).2, LawfulPartialMap.get?_insert, if_neg (by omega)]⟩⟩
+        fun t => ⟨by rw [(hbind_eq t).1, LawfulPartialMap.get?_insert, ite_eq_right (by omega)],
+          by rw [(hbind_eq t).2, LawfulPartialMap.get?_insert, ite_eq_right (by omega)]⟩⟩
     · iapply (BigSepL.bigSepL_cons (Φ := fun _ b => IslandsExTok.StoredEx (GF := GF) s_b b)).2
       iframe Hrest
       have hEx : ghost_map_elem (H := NMap) (RegExG.γ_st GF (C := C)) DFrac.discard (4 * k)
@@ -616,8 +616,8 @@ theorem freshEx_clLR {w : World} {P : tProp GF C} {d : Nat} {H_cur O_cur U_cur :
   set M_st' := insert M_st 1 (ExEntry.top (C := C) d H_cur (insert a O_cur) U_cur w_cur)
   have hM_bind : ∀ t, get? M_st' (4 * t + 2) = get? M_st (4 * t + 2) ∧
       get? M_st' (4 * t + 3) = get? M_st (4 * t + 3) := fun t =>
-    ⟨by rw [LawfulPartialMap.get?_insert, if_neg (by omega)],
-     by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]⟩
+    ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)],
+     by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]⟩
   have hAcc_eq : ∀ K e, AccEnd ls.st M_st' K e → AccEnd ls.st M_st K e := by
     intro K e h; induction h with
     | top hm hns => exact .top hm fun hs => hns ((sealedEnd_congr (fun _ => Iff.rfl) (hM_bind _)).2 hs)
@@ -651,7 +651,7 @@ theorem freshEx_clLR {w : World} {P : tProp GF C} {d : Nat} {H_cur O_cur U_cur :
           rw [LawfulPartialMap.get?_insert] at hx
           by_cases hax : a = x
           · subst hax; exact .inr (.inl (Finset.mem_insert_self _ _))
-          · rw [if_neg hax] at hx
+          · rw [ite_eq_right hax] at hx
             rcases hp.dom_ex x hx with h1 | h2 | h3 | h4
             · exact .inl h1
             · exact .inr (.inl (Finset.mem_insert_of_mem h2))
@@ -659,7 +659,7 @@ theorem freshEx_clLR {w : World} {P : tProp GF C} {d : Nat} {H_cur O_cur U_cur :
             · exact .inr (.inr (.inr h4)),
         hp.h_alive, hp.hid_sub,
         fun x hxH hst => hp.hid_spec x hxH fun k s_b hm =>
-          hst k s_b (by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hm),
+          hst k s_b (by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hm),
         hp.w_top_le, hp.prot_alive, hp.dead_factor,
         fun t it ct ft ht hHS e he => by
           have hb := hp.bind_nested t it ct ft ht hHS e he
@@ -672,11 +672,11 @@ theorem freshEx_clLR {w : World} {P : tProp GF C} {d : Nat} {H_cur O_cur U_cur :
         fun u iu hu hnd huh hns K hK hacc =>
           hp.sealedAtomClaimInv u iu hu hnd huh
             (fun hs => hns ((sealedEnd_congr (fun _ => Iff.rfl) (hM_bind _)).2 hs)) K hK (hAcc_eq K _ hacc),
-        ⟨by rw [LawfulPartialMap.get?_insert, if_pos rfl],
-         fun k s x hm => by rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm; exact hp.mst.stored k s x hm,
-         fun fr hfr => by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hp.mst.frames_in fr hfr,
+        ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_left rfl],
+         fun k s x hm => by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm; exact hp.mst.stored k s x hm,
+         fun fr hfr => by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hp.mst.frames_in fr hfr,
          fun k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm => by
-           rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm
+           rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm
            exact hp.mst.frames_out k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm,
          fun s hs => by obtain ⟨B, hB⟩ := hp.mst.slot_dom s hs; exact ⟨B, by rw [(hM_bind s.nat).1]; exact hB⟩,
          fun s hs => by rw [(hM_bind s.nat).1, (hM_bind s.nat).2]; exact hp.mst.slot_none s hs⟩,
@@ -778,7 +778,7 @@ theorem freshDeadEx_clLR {w : World} {P : tProp GF C} (Y : Finset Atom) :
           rw [LawfulPartialMap.get?_insert] at hx
           by_cases hax : a = x
           · subst hax; exact .inr (.inr (.inr (Finset.mem_insert_self _ _)))
-          · rw [if_neg hax] at hx
+          · rw [ite_eq_right hax] at hx
             rcases hp.dom_ex x hx with h1 | h2 | h3 | h4
             · exact .inl h1
             · exact .inr (.inl h2)
@@ -846,8 +846,8 @@ theorem retireEx_clLR {w : World} {P : tProp GF C} {d : Nat} {H_cur O_cur U_cur 
   set M_st' := insert M_st 1 (ExEntry.top (C := C) d H_cur (O_cur.erase a) U_cur w_cur)
   have hM_bind : ∀ t, get? M_st' (4 * t + 2) = get? M_st (4 * t + 2) ∧
       get? M_st' (4 * t + 3) = get? M_st (4 * t + 3) := fun t =>
-    ⟨by rw [LawfulPartialMap.get?_insert, if_neg (by omega)],
-     by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]⟩
+    ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)],
+     by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]⟩
   have hAcc_eq : ∀ K e, AccEnd ls.st M_st' K e → AccEnd ls.st M_st K e := by
     intro K e h; induction h with
     | top hm hns => exact .top hm fun hs => hns ((sealedEnd_congr (fun _ => Iff.rfl) (hM_bind _)).2 hs)
@@ -882,7 +882,7 @@ theorem retireEx_clLR {w : World} {P : tProp GF C} {d : Nat} {H_cur O_cur U_cur 
         rw [LawfulPartialMap.get?_insert] at hx
         by_cases hax : a = x
         · subst hax; exact .inr (.inr (.inr (Finset.mem_insert_self _ _)))
-        · rw [if_neg hax] at hx
+        · rw [ite_eq_right hax] at hx
           rcases hp.dom_ex x hx with h1 | h2 | h3 | h4
           · exact .inl h1
           · exact .inr (.inl (Finset.mem_erase.2 ⟨Ne.symm hax, h2⟩))
@@ -890,7 +890,7 @@ theorem retireEx_clLR {w : World} {P : tProp GF C} {d : Nat} {H_cur O_cur U_cur 
           · exact .inr (.inr (.inr (Finset.mem_insert_of_mem h4))),
       hp.h_alive, hp.hid_sub,
       fun x hxH hst => hp.hid_spec x hxH fun k s_b hm =>
-        hst k s_b (by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hm),
+        hst k s_b (by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hm),
       hp.w_top_le, hp.prot_alive, hp.dead_factor,
       fun t it ct ft ht hHS e he => by
         have hb := hp.bind_nested t it ct ft ht hHS e he
@@ -903,11 +903,11 @@ theorem retireEx_clLR {w : World} {P : tProp GF C} {d : Nat} {H_cur O_cur U_cur 
       fun u iu hu hnd huh hns K hK hacc =>
         hp.sealedAtomClaimInv u iu hu hnd huh
           (fun hs => hns ((sealedEnd_congr (fun _ => Iff.rfl) (hM_bind _)).2 hs)) K hK (hAcc_eq K _ hacc),
-      ⟨by rw [LawfulPartialMap.get?_insert, if_pos rfl],
-       fun k s x hm => by rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm; exact hp.mst.stored k s x hm,
-       fun fr hfr => by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hp.mst.frames_in fr hfr,
+      ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_left rfl],
+       fun k s x hm => by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm; exact hp.mst.stored k s x hm,
+       fun fr hfr => by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hp.mst.frames_in fr hfr,
        fun k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm => by
-         rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm
+         rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm
          exact hp.mst.frames_out k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm,
        fun s hs => by obtain ⟨B, hB⟩ := hp.mst.slot_dom s hs; exact ⟨B, by rw [(hM_bind s.nat).1]; exact hB⟩,
        fun s hs => by rw [(hM_bind s.nat).1, (hM_bind s.nat).2]; exact hp.mst.slot_none s hs⟩,
@@ -1026,7 +1026,7 @@ private theorem updLR_slotBind_upd {B B' A H : Finset Atom} {s : Slot} {e : End 
       simp only [SealedEnd, M_st']
       rw [LawfulPartialMap.get?_insert]
       by_cases hEq : 4 * s.nat + 2 = 4 * r.nat + 2
-      · rw [if_pos hEq]
+      · rw [ite_eq_left hEq]
         have hr_eq : s.nat = r.nat := by omega
         rw [← hr_eq, hB_get]
         constructor
@@ -1038,12 +1038,12 @@ private theorem updLR_slotBind_upd {B B' A H : Finset Atom} {s : Slot} {e : End 
           rcases hdiff b with hiff | hbA
           · exact ⟨B', b, rfl, hiff.2 hb, hdb⟩
           · exact absurd hdb (hA_nd b hbA)
-      · rw [if_neg hEq]
+      · rw [ite_eq_right hEq]
     | «show» r _ =>
       simp only [SealedEnd, M_st']
       rw [LawfulPartialMap.get?_insert]
       by_cases hEq : 4 * s.nat + 2 = 4 * r.nat + 2
-      · rw [if_pos hEq]
+      · rw [ite_eq_left hEq]
         have hr_eq : s.nat = r.nat := by omega
         rw [← hr_eq, hB_get]
         constructor
@@ -1055,10 +1055,10 @@ private theorem updLR_slotBind_upd {B B' A H : Finset Atom} {s : Slot} {e : End 
           rcases hdiff b with hiff | hbA
           · exact ⟨B', b, rfl, hiff.2 hb, hdb⟩
           · exact absurd hdb (hA_nd b hbA)
-      · rw [if_neg hEq]
+      · rw [ite_eq_right hEq]
     | claim r _ =>
       simp only [SealedEnd, M_st']
-      rw [LawfulPartialMap.get?_insert, if_neg (by omega)]
+      rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]
     | busy _ => exact Iff.rfl
   have hAcc_back : ∀ K : Finset Atom, (∀ a ∈ K, a ∈ ls.st.w.hid) →
       ∀ x, AccEnd ls.st M_st' K x → AccEnd ls.st M_st K x := by
@@ -1077,15 +1077,15 @@ private theorem updLR_slotBind_upd {B B' A H : Finset Atom} {s : Slot} {e : End 
       cases y with
       | key r _ _ _ =>
         obtain ⟨B0, b, hB0, hb, hdb⟩ := hs
-        exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, if_neg (by
+        exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by
           intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, hb, hdb⟩
       | «show» r _ =>
         obtain ⟨B0, b, hB0, hb, hdb⟩ := hs
-        exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, if_neg (by
+        exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by
           intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, hb, hdb⟩
       | claim r _ =>
         obtain ⟨B0, b, hB0, hb, hdb⟩ := hs
-        exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hB0, hb, hdb⟩
+        exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hB0, hb, hdb⟩
       | busy _ => exact hs
     induction h with
     | top hm hns =>
@@ -1112,7 +1112,7 @@ private theorem updLR_slotBind_upd {B B' A H : Finset Atom} {s : Slot} {e : End 
       refine ⟨hp.po_eq, hp.r_dom, hp.noOpen, hp.open_unsealed, hp.halves_sub, hp.dom_ex,
         hp.h_alive, hp.hid_sub,
         fun a haH hst => hp.hid_spec a haH fun k s_b hm =>
-          hst k s_b (by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hm),
+          hst k s_b (by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hm),
         hp.w_top_le, hp.prot_alive, hp.dead_factor,
         fun t it ct ft ht hHS x hx => by
           have hb := hp.bind_nested t it ct ft ht hHS x hx
@@ -1121,13 +1121,13 @@ private theorem updLR_slotBind_upd {B B' A H : Finset Atom} {s : Slot} {e : End 
           cases x with
           | key r _ _ _ =>
             obtain ⟨B0, hB0, h1, h2⟩ := hb
-            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, h1, h2⟩
+            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, h1, h2⟩
           | «show» r _ =>
             obtain ⟨B0, hB0, h1, h2⟩ := hb
-            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, h1, h2⟩
+            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, h1, h2⟩
           | claim r _ =>
             obtain ⟨B0, hB0, h1, h2⟩ := hb
-            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hB0, h1, h2⟩
+            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hB0, h1, h2⟩
           | busy _ => trivial,
         fun t j hj hnr a haH hnd hle hacc => by
           by_cases hah : a ∈ ls.st.w.hid
@@ -1142,36 +1142,36 @@ private theorem updLR_slotBind_upd {B B' A H : Finset Atom} {s : Slot} {e : End 
           have hns0 : ¬ SealedEnd ls.st M_st {u.atom} (.claim u iu.prom) :=
             fun hs => hns ((hSealed_hid {u.atom} (fun x hx => (Finset.mem_singleton.1 hx) ▸ huh) _).2 hs)
           exact hp.sealedAtomClaimInv u iu hu hnd huh hns0 K hK (hAcc_back K hKh _ hacc),
-        ⟨by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hp.mst.top,
-         fun k t a hm => by rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm; exact hp.mst.stored k t a hm,
-         fun fr hfr => by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hp.mst.frames_in fr hfr,
+        ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hp.mst.top,
+         fun k t a hm => by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm; exact hp.mst.stored k t a hm,
+         fun fr hfr => by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hp.mst.frames_in fr hfr,
          fun k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm => by
-           rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm
+           rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm
            exact hp.mst.frames_out k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm,
          fun t ht => by
            by_cases hts : t = s
-           · subst hts; exact ⟨B', by rw [LawfulPartialMap.get?_insert, if_pos rfl]⟩
+           · subst hts; exact ⟨B', by rw [LawfulPartialMap.get?_insert, ite_eq_left rfl]⟩
            · obtain ⟨B0, hB0⟩ := hp.mst.slot_dom t ht
-             exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by intro eq; exact hts (Slot.nat_inj.1 (by omega)).symm)]; exact hB0⟩,
+             exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by intro eq; exact hts (Slot.nat_inj.1 (by omega)).symm)]; exact hB0⟩,
          fun t ht => by
            have hts : t ≠ s := fun heq => by
              subst heq; obtain ⟨h2, -⟩ := hp.mst.slot_none t ht; rw [hB_get] at h2; cases h2
            obtain ⟨h2, h3⟩ := hp.mst.slot_none t ht
-           exact ⟨by rw [LawfulPartialMap.get?_insert, if_neg (by intro eq; exact hts (Slot.nat_inj.1 (by omega)).symm)]; exact h2,
-                  by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact h3⟩⟩,
+           exact ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_right (by intro eq; exact hts (Slot.nat_inj.1 (by omega)).symm)]; exact h2,
+                  by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact h3⟩⟩,
         hp.stack,
         fun fr hfr => by
           obtain ⟨f1, f2, f3, f4, f5, f6⟩ := hp.frames fr hfr
           exact ⟨f1,
             fun u p hup => by
               obtain ⟨B0, hB0, hsub⟩ := f2 u p hup
-              exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hB0, hsub⟩,
+              exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hB0, hsub⟩,
             f3,
             fun t j hj hnr hnd a haH hah hle hk => f4 t j hj hnr hnd a haH hah hle (hKAcc_back fr hfr {a} _ hk),
             fun u iu hu hnd huh hns K hK hk =>
               f5 u iu hu hnd huh (fun hs => hns (by
                 obtain ⟨B0, b, hB0, hb, hdb⟩ := hs
-                exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hB0, hb, hdb⟩))
+                exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hB0, hb, hdb⟩))
                 K hK (hKAcc_back fr hfr K _ hk),
             fun x ⟨K, hk⟩ => f6 x ⟨K, hKAcc_back fr hfr K x hk⟩⟩⟩
   · iapply (Graded.sep_intro_at
@@ -1257,13 +1257,13 @@ private theorem updLR_claimBind_upd {B B' A H : Finset Atom} {s : Slot} {p : C}
       · exact (hA_open b hbA).1 (ls.st.w.dead_down hbc hc)
       · exact (hA_open b hbA).2 (ls.st.w.hid_down hbc (hKh c (Finset.mem_toList.1 hc)))
     cases x with
-    | key r _ _ _ => simp only [SealedEnd, M_st']; rw [LawfulPartialMap.get?_insert, if_neg (by omega)]
-    | «show» r _ => simp only [SealedEnd, M_st']; rw [LawfulPartialMap.get?_insert, if_neg (by omega)]
+    | key r _ _ _ => simp only [SealedEnd, M_st']; rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]
+    | «show» r _ => simp only [SealedEnd, M_st']; rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]
     | claim r _ =>
       simp only [SealedEnd, M_st']
       rw [LawfulPartialMap.get?_insert]
       by_cases hEq : 4 * s.nat + 3 = 4 * r.nat + 3
-      · rw [if_pos hEq]
+      · rw [ite_eq_left hEq]
         have hr_eq : s.nat = r.nat := by omega
         rw [← hr_eq, hB_get]
         constructor
@@ -1275,7 +1275,7 @@ private theorem updLR_claimBind_upd {B B' A H : Finset Atom} {s : Slot} {p : C}
           rcases hdiff b with hiff | hbA
           · exact ⟨B', b, rfl, hiff.2 hb, hdb⟩
           · exact absurd hdb (hA_nd b hbA)
-      · rw [if_neg hEq]
+      · rw [ite_eq_right hEq]
     | busy _ => exact Iff.rfl
   have hAcc_back : ∀ K : Finset Atom, (∀ a ∈ K, a ∈ ls.st.w.hid) →
       ∀ x, AccEnd ls.st M_st' K x → AccEnd ls.st M_st K x := by
@@ -1300,13 +1300,13 @@ private theorem updLR_claimBind_upd {B B' A H : Finset Atom} {s : Slot} {p : C}
       cases y with
       | key r _ _ _ =>
         obtain ⟨B0, b, hB0, hb, hdb⟩ := hs
-        exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hB0, hb, hdb⟩
+        exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hB0, hb, hdb⟩
       | «show» r _ =>
         obtain ⟨B0, b, hB0, hb, hdb⟩ := hs
-        exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hB0, hb, hdb⟩
+        exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hB0, hb, hdb⟩
       | claim r _ =>
         obtain ⟨B0, b, hB0, hb, hdb⟩ := hs
-        exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, if_neg (by
+        exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by
           intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, hb, hdb⟩
       | busy _ => exact hs
     induction h with
@@ -1334,7 +1334,7 @@ private theorem updLR_claimBind_upd {B B' A H : Finset Atom} {s : Slot} {p : C}
       refine ⟨hp.po_eq, hp.r_dom, hp.noOpen, hp.open_unsealed, hp.halves_sub, hp.dom_ex,
         hp.h_alive, hp.hid_sub,
         fun a haH hst => hp.hid_spec a haH fun k s_b hm =>
-          hst k s_b (by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hm),
+          hst k s_b (by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hm),
         hp.w_top_le, hp.prot_alive, hp.dead_factor,
         fun t it ct ft ht hHS x hx => by
           have hb := hp.bind_nested t it ct ft ht hHS x hx
@@ -1343,13 +1343,13 @@ private theorem updLR_claimBind_upd {B B' A H : Finset Atom} {s : Slot} {p : C}
           cases x with
           | key r _ _ _ =>
             obtain ⟨B0, hB0, h1, h2⟩ := hb
-            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hB0, h1, h2⟩
+            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hB0, h1, h2⟩
           | «show» r _ =>
             obtain ⟨B0, hB0, h1, h2⟩ := hb
-            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hB0, h1, h2⟩
+            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hB0, h1, h2⟩
           | claim r _ =>
             obtain ⟨B0, hB0, h1, h2⟩ := hb
-            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, h1, h2⟩
+            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, h1, h2⟩
           | busy _ => trivial,
         fun t j hj hnr a haH hnd hle hacc => by
           by_cases hah : a ∈ ls.st.w.hid
@@ -1364,21 +1364,21 @@ private theorem updLR_claimBind_upd {B B' A H : Finset Atom} {s : Slot} {p : C}
           have hns0 : ¬ SealedEnd ls.st M_st {u.atom} (.claim u iu.prom) :=
             fun hs => hns ((hSealed_hid {u.atom} (fun x hx => (Finset.mem_singleton.1 hx) ▸ huh) _).2 hs)
           exact hp.sealedAtomClaimInv u iu hu hnd huh hns0 K hK (hAcc_back K hKh _ hacc),
-        ⟨by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hp.mst.top,
-         fun k t a hm => by rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm; exact hp.mst.stored k t a hm,
-         fun fr hfr => by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hp.mst.frames_in fr hfr,
+        ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hp.mst.top,
+         fun k t a hm => by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm; exact hp.mst.stored k t a hm,
+         fun fr hfr => by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hp.mst.frames_in fr hfr,
          fun k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm => by
-           rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm
+           rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm
            exact hp.mst.frames_out k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm,
          fun t ht => by
            obtain ⟨B0, hB0⟩ := hp.mst.slot_dom t ht
-           exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hB0⟩,
+           exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hB0⟩,
          fun t ht => by
            have hts : t ≠ s := fun heq => by
              subst heq; obtain ⟨-, h3⟩ := hp.mst.slot_none t ht; rw [hB_get] at h3; cases h3
            obtain ⟨h2, h3⟩ := hp.mst.slot_none t ht
-           exact ⟨by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact h2,
-                  by rw [LawfulPartialMap.get?_insert, if_neg (by intro eq; exact hts (Slot.nat_inj.1 (by omega)).symm)]; exact h3⟩⟩,
+           exact ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact h2,
+                  by rw [LawfulPartialMap.get?_insert, ite_eq_right (by intro eq; exact hts (Slot.nat_inj.1 (by omega)).symm)]; exact h3⟩⟩,
         hp.stack,
         fun fr hfr => by
           obtain ⟨f1, f2, f3, f4, f5, f6⟩ := hp.frames fr hfr
@@ -1386,14 +1386,14 @@ private theorem updLR_claimBind_upd {B B' A H : Finset Atom} {s : Slot} {p : C}
             fun u p' hup => by
               have hne : u ≠ s := hno_PO_cl _ (hp.po_eq ▸ mem_framesO.2 ⟨fr, hfr, hup⟩)
               obtain ⟨B0, hB0, hsub⟩ := f2 u p' hup
-              exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, hsub⟩,
+              exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, hsub⟩,
             f3,
             fun t j hj hnr hnd a haH hah hle hk => f4 t j hj hnr hnd a haH hah hle (hKAcc_back fr hfr {a} _ hk),
             fun u iu hu hnd huh hns K hK hk => by
               have hne : u ≠ s := hKAcc_ne_cl fr hfr K u iu.prom hk
               exact f5 u iu hu hnd huh (fun hs => hns (by
                 obtain ⟨B0, b, hB0, hb, hdb⟩ := hs
-                exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, if_neg (by intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, hb, hdb⟩))
+                exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, hb, hdb⟩))
                 K hK (hKAcc_back fr hfr K _ hk),
             fun x ⟨K, hk⟩ => f6 x ⟨K, hKAcc_back fr hfr K x hk⟩⟩⟩
   · iapply (Graded.sep_intro_at
@@ -1470,18 +1470,18 @@ private theorem updLR_slotBind_add {B A : Finset Atom} {s : Slot} {e : End C}
       by_cases hEq : 4 * s.nat + 2 = 4 * r.nat + 2
       · have hr : s.nat = r.nat := by omega
         rw [← hr, hB_get] at hB0; cases hB0
-        exact ⟨B ∪ A, b, by rw [LawfulPartialMap.get?_insert, if_pos hEq], Finset.mem_union_left _ hb, hdb⟩
-      · exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, if_neg hEq]; exact hB0, hb, hdb⟩
+        exact ⟨B ∪ A, b, by rw [LawfulPartialMap.get?_insert, ite_eq_left hEq], Finset.mem_union_left _ hb, hdb⟩
+      · exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, ite_eq_right hEq]; exact hB0, hb, hdb⟩
     | «show» r _ =>
       obtain ⟨B0, b, hB0, hb, hdb⟩ := hs
       by_cases hEq : 4 * s.nat + 2 = 4 * r.nat + 2
       · have hr : s.nat = r.nat := by omega
         rw [← hr, hB_get] at hB0; cases hB0
-        exact ⟨B ∪ A, b, by rw [LawfulPartialMap.get?_insert, if_pos hEq], Finset.mem_union_left _ hb, hdb⟩
-      · exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, if_neg hEq]; exact hB0, hb, hdb⟩
+        exact ⟨B ∪ A, b, by rw [LawfulPartialMap.get?_insert, ite_eq_left hEq], Finset.mem_union_left _ hb, hdb⟩
+      · exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, ite_eq_right hEq]; exact hB0, hb, hdb⟩
     | claim r _ =>
       obtain ⟨B0, b, hB0, hb, hdb⟩ := hs
-      exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hB0, hb, hdb⟩
+      exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hB0, hb, hdb⟩
     | busy _ => exact hs
   have hAcc_back : ∀ K x, AccEnd ls.st M_st' K x → AccEnd ls.st M_st K x := by
     intro K x h; induction h with
@@ -1511,7 +1511,7 @@ private theorem updLR_slotBind_add {B A : Finset Atom} {s : Slot} {e : End C}
       refine ⟨hp.po_eq, hp.r_dom, hp.noOpen, hp.open_unsealed, hp.halves_sub, hp.dom_ex,
         hp.h_alive, hp.hid_sub,
         fun a haH hst => hp.hid_spec a haH fun k s_b hm =>
-          hst k s_b (by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hm),
+          hst k s_b (by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hm),
         hp.w_top_le, hp.prot_alive, hp.dead_factor,
         fun t it ct ft ht hHS x hx => by
           have hb := hp.bind_nested t it ct ft ht hHS x hx
@@ -1520,41 +1520,41 @@ private theorem updLR_slotBind_add {B A : Finset Atom} {s : Slot} {e : End C}
           cases x with
           | key r _ _ _ =>
             obtain ⟨B0, hB0, h1, h2⟩ := hb
-            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, h1, h2⟩
+            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, h1, h2⟩
           | «show» r _ =>
             obtain ⟨B0, hB0, h1, h2⟩ := hb
-            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, h1, h2⟩
+            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, h1, h2⟩
           | claim r _ =>
             obtain ⟨B0, hB0, h1, h2⟩ := hb
-            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hB0, h1, h2⟩
+            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hB0, h1, h2⟩
           | busy _ => trivial,
         fun t j hj hnr a haH hnd hle hacc => hp.slotInv t j hj hnr a haH hnd hle (hAcc_back {a} _ hacc),
         fun u iu hu hnd huh hns K hK hacc =>
           hp.sealedAtomClaimInv u iu hu hnd huh (fun hs => hns (hSealed_mono {u.atom} _ hs)) K hK (hAcc_back K _ hacc),
-        ⟨by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hp.mst.top,
-         fun k t a hm => by rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm; exact hp.mst.stored k t a hm,
-         fun fr hfr => by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hp.mst.frames_in fr hfr,
+        ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hp.mst.top,
+         fun k t a hm => by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm; exact hp.mst.stored k t a hm,
+         fun fr hfr => by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hp.mst.frames_in fr hfr,
          fun k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm => by
-           rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm
+           rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm
            exact hp.mst.frames_out k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm,
          fun t ht => by
            by_cases hts : t = s
-           · subst hts; exact ⟨B ∪ A, by rw [LawfulPartialMap.get?_insert, if_pos rfl]⟩
+           · subst hts; exact ⟨B ∪ A, by rw [LawfulPartialMap.get?_insert, ite_eq_left rfl]⟩
            · obtain ⟨B0, hB0⟩ := hp.mst.slot_dom t ht
-             exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by intro eq; exact hts (Slot.nat_inj.1 (by omega)).symm)]; exact hB0⟩,
+             exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by intro eq; exact hts (Slot.nat_inj.1 (by omega)).symm)]; exact hB0⟩,
          fun t ht => by
            have hts : t ≠ s := fun heq => by
              subst heq; obtain ⟨h2, -⟩ := hp.mst.slot_none t ht; rw [hB_get] at h2; cases h2
            obtain ⟨h2, h3⟩ := hp.mst.slot_none t ht
-           exact ⟨by rw [LawfulPartialMap.get?_insert, if_neg (by intro eq; exact hts (Slot.nat_inj.1 (by omega)).symm)]; exact h2,
-                  by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact h3⟩⟩,
+           exact ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_right (by intro eq; exact hts (Slot.nat_inj.1 (by omega)).symm)]; exact h2,
+                  by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact h3⟩⟩,
         hp.stack,
         fun fr hfr => by
           obtain ⟨f1, f2, f3, f4, f5, f6⟩ := hp.frames fr hfr
           exact ⟨f1,
             fun u p hup => by
               obtain ⟨B0, hB0, hsub⟩ := f2 u p hup
-              exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hB0, hsub⟩,
+              exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hB0, hsub⟩,
             f3,
             fun t j hj hnr hnd a haH hah hle hk => f4 t j hj hnr hnd a haH hah hle (hKAcc_back fr.O fr.w_e {a} _ hk),
             fun u iu hu hnd huh hns K hK hk =>
@@ -1618,17 +1618,17 @@ private theorem updLR_claimBind_add {B A : Finset Atom} {s : Slot} {p : C} :
     cases x with
     | key r _ _ _ =>
       obtain ⟨B0, b, hB0, hb, hdb⟩ := hs
-      exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hB0, hb, hdb⟩
+      exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hB0, hb, hdb⟩
     | «show» r _ =>
       obtain ⟨B0, b, hB0, hb, hdb⟩ := hs
-      exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hB0, hb, hdb⟩
+      exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hB0, hb, hdb⟩
     | claim r _ =>
       obtain ⟨B0, b, hB0, hb, hdb⟩ := hs
       by_cases hEq : 4 * s.nat + 3 = 4 * r.nat + 3
       · have hr : s.nat = r.nat := by omega
         rw [← hr, hB_get] at hB0; cases hB0
-        exact ⟨B ∪ A, b, by rw [LawfulPartialMap.get?_insert, if_pos hEq], Finset.mem_union_left _ hb, hdb⟩
-      · exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, if_neg hEq]; exact hB0, hb, hdb⟩
+        exact ⟨B ∪ A, b, by rw [LawfulPartialMap.get?_insert, ite_eq_left hEq], Finset.mem_union_left _ hb, hdb⟩
+      · exact ⟨B0, b, by rw [LawfulPartialMap.get?_insert, ite_eq_right hEq]; exact hB0, hb, hdb⟩
     | busy _ => exact hs
   have hAcc_back : ∀ K x, AccEnd ls.st M_st' K x → AccEnd ls.st M_st K x := by
     intro K x h; induction h with
@@ -1658,7 +1658,7 @@ private theorem updLR_claimBind_add {B A : Finset Atom} {s : Slot} {p : C} :
       refine ⟨hp.po_eq, hp.r_dom, hp.noOpen, hp.open_unsealed, hp.halves_sub, hp.dom_ex,
         hp.h_alive, hp.hid_sub,
         fun a haH hst => hp.hid_spec a haH fun k s_b hm =>
-          hst k s_b (by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hm),
+          hst k s_b (by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hm),
         hp.w_top_le, hp.prot_alive, hp.dead_factor,
         fun t it ct ft ht hHS x hx => by
           have hb := hp.bind_nested t it ct ft ht hHS x hx
@@ -1667,32 +1667,32 @@ private theorem updLR_claimBind_add {B A : Finset Atom} {s : Slot} {p : C} :
           cases x with
           | key r _ _ _ =>
             obtain ⟨B0, hB0, h1, h2⟩ := hb
-            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hB0, h1, h2⟩
+            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hB0, h1, h2⟩
           | «show» r _ =>
             obtain ⟨B0, hB0, h1, h2⟩ := hb
-            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hB0, h1, h2⟩
+            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hB0, h1, h2⟩
           | claim r _ =>
             obtain ⟨B0, hB0, h1, h2⟩ := hb
-            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, h1, h2⟩
+            exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, h1, h2⟩
           | busy _ => trivial,
         fun t j hj hnr a haH hnd hle hacc => hp.slotInv t j hj hnr a haH hnd hle (hAcc_back {a} _ hacc),
         fun u iu hu hnd huh hns K hK hacc =>
           hp.sealedAtomClaimInv u iu hu hnd huh (fun hs => hns (hSealed_mono {u.atom} _ hs)) K hK (hAcc_back K _ hacc),
-        ⟨by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hp.mst.top,
-         fun k t a hm => by rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm; exact hp.mst.stored k t a hm,
-         fun fr hfr => by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hp.mst.frames_in fr hfr,
+        ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hp.mst.top,
+         fun k t a hm => by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm; exact hp.mst.stored k t a hm,
+         fun fr hfr => by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hp.mst.frames_in fr hfr,
          fun k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm => by
-           rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm
+           rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm
            exact hp.mst.frames_out k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm,
          fun t ht => by
            obtain ⟨B0, hB0⟩ := hp.mst.slot_dom t ht
-           exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hB0⟩,
+           exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hB0⟩,
          fun t ht => by
            have hts : t ≠ s := fun heq => by
              subst heq; obtain ⟨-, h3⟩ := hp.mst.slot_none t ht; rw [hB_get] at h3; cases h3
            obtain ⟨h2, h3⟩ := hp.mst.slot_none t ht
-           exact ⟨by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact h2,
-                  by rw [LawfulPartialMap.get?_insert, if_neg (by intro eq; exact hts (Slot.nat_inj.1 (by omega)).symm)]; exact h3⟩⟩,
+           exact ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact h2,
+                  by rw [LawfulPartialMap.get?_insert, ite_eq_right (by intro eq; exact hts (Slot.nat_inj.1 (by omega)).symm)]; exact h3⟩⟩,
         hp.stack,
         fun fr hfr => by
           obtain ⟨f1, f2, f3, f4, f5, f6⟩ := hp.frames fr hfr
@@ -1700,7 +1700,7 @@ private theorem updLR_claimBind_add {B A : Finset Atom} {s : Slot} {p : C} :
             fun u p' hup => by
               have hne : u ≠ s := hno_PO_cl _ (hp.po_eq ▸ mem_framesO.2 ⟨fr, hfr, hup⟩)
               obtain ⟨B0, hB0, hsub⟩ := f2 u p' hup
-              exact ⟨B0, by rw [LawfulPartialMap.get?_insert, if_neg (by intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, hsub⟩,
+              exact ⟨B0, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by intro eq; exact hne (Slot.nat_inj.1 (by omega)).symm)]; exact hB0, hsub⟩,
             f3,
             fun t j hj hnr hnd a haH hah hle hk => f4 t j hj hnr hnd a haH hah hle (hKAcc_back fr.O fr.w_e {a} _ hk),
             fun u iu hu hnd huh hns K hK hk =>
@@ -2095,8 +2095,8 @@ theorem hide_fold_clLR (Rreq : IReq (ii interp))
   set M_st' := insert M_st 1 (ExEntry.top (C := C) d H_cur (O_cur \ A) U_cur w_cur)
   have hM_bind : ∀ t, get? M_st' (4 * t + 2) = get? M_st (4 * t + 2) ∧
       get? M_st' (4 * t + 3) = get? M_st (4 * t + 3) := fun t =>
-    ⟨by rw [LawfulPartialMap.get?_insert, if_neg (by omega)],
-     by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]⟩
+    ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)],
+     by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]⟩
   have hAcc_eq : ∀ K e, AccEnd st' M_st' K e → AccEnd ls.st M_st K e := by
     intro K e h; induction h with
     | top hm hns => exact .top hm fun hs => hns ((sealedEnd_congr (fun _ => Iff.rfl) (hM_bind _)).2 hs)
@@ -2159,7 +2159,7 @@ theorem hide_fold_clLR (Rreq : IReq (ii interp))
           by_cases haS : a ∈ S_hid
           · exact (World.mem_setHid ls.st.w).2 ⟨a, haS, ls.st.w.le_refl a⟩
           · obtain ⟨s_b, hnd_b, k, hk⟩ := hDebts a (Finset.mem_sdiff.2 ⟨haHA, haS⟩)
-            exact absurd (hall k s_b (by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hk)) hnd_b,
+            exact absurd (hall k s_b (by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hk)) hnd_b,
         le_trans hp.w_top_le hwv,
         hp.prot_alive, hp.dead_factor,
         fun t it ct ft ht hHS e he => by
@@ -2181,11 +2181,11 @@ theorem hide_fold_clLR (Rreq : IReq (ii interp))
             fun hs => hns ((sealedEnd_congr (fun _ => Iff.rfl) (hM_bind _)).2 hs)
           exact ExLaws.settlesLive_mono_dead (killT_mono hwv) (fun _ h => h)
             (hClaim_add u iu hu hnd huh hns0 K hKS (hAcc_eq K _ hacc)),
-        ⟨by rw [LawfulPartialMap.get?_insert, if_pos rfl],
-         fun k s x hm => by rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm; exact hp.mst.stored k s x hm,
-         fun fr hfr => by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hp.mst.frames_in fr hfr,
+        ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_left rfl],
+         fun k s x hm => by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm; exact hp.mst.stored k s x hm,
+         fun fr hfr => by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hp.mst.frames_in fr hfr,
          fun k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm => by
-           rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm
+           rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm
            exact hp.mst.frames_out k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm,
          fun s hs => by obtain ⟨B, hB⟩ := hp.mst.slot_dom s hs; exact ⟨B, by rw [(hM_bind s.nat).1]; exact hB⟩,
          fun s hs => by rw [(hM_bind s.nat).1, (hM_bind s.nat).2]; exact hp.mst.slot_none s hs⟩,
@@ -2380,13 +2380,13 @@ theorem hide_forgetMutBorrow_clLR {w : World} {P : tProp GF C} {s_b : Slot} {C_p
     rw [hke_b] at h1; cases h1
   have hin_not_OP : End.key s_b .inert C_packed p_b ∉ O_P := fun h => hnl_in (by rw [hO, hOall]; simp [h])
   have hin_not_PO : End.key s_b .inert C_packed p_b ∉ P_O := fun h => hnl_in (by rw [hO]; simp [h])
-  have hpre_drop : st1.DropPre s_b i1 := ⟨by rw [hget1, if_pos rfl], rfl, by rw [hO1, hkc_b, hkp_b]; simp⟩
+  have hpre_drop : st1.DropPre s_b i1 := ⟨by rw [hget1, ite_eq_left rfl], rfl, by rw [hO1, hkc_b, hkp_b]; simp⟩
   set st2 := st1.drop s_b i1
   set i2 : Isl C := { i1 with keyed := false }
   set ls2 := ls1.withSt st2
   have hL2 : LInvV ls2 := theorem_N hL1 (.drop s_b i1 hpre_drop)
   have hget2 : ∀ t, st2.get t = if t = s_b then some i2 else ls.st.get t := fun t => by
-    have h := St.get_upd (st := st1) (st' := st2) (by rw [hget1, if_pos rfl]) rfl t
+    have h := St.get_upd (st := st1) (st' := st2) (by rw [hget1, ite_eq_left rfl]) rfl t
     rw [h, hget1]; by_cases ht : t = s_b <;> simp [ht, i2]
   have hO2 : st2.O = O_P ∪ P_O := by
     show st1.O.erase (.key s_b .inert i1.code i1.prom) = _
@@ -2406,14 +2406,14 @@ theorem hide_forgetMutBorrow_clLR {w : World} {P : tProp GF C} {s_b : Slot} {C_p
     by_cases ht : t = s_b
     · subst ht; rw [hi_b0] at hj; cases hj
       rcases h.2.2 with ⟨-, -, h4⟩ | ⟨-, h4, -⟩ <;> rw [hst_b] at h4 <;> cases h4
-    · exact ⟨j, by rw [hget2, if_neg ht]; exact hj, h⟩, hA.view⟩
+    · exact ⟨j, by rw [hget2, ite_eq_right ht]; exact hj, h⟩, hA.view⟩
   have htab2_fst : st2.tab.map (·.1) = ls.st.tab.map (·.1) :=
     (St.set_fst st1 s_b i2).trans (St.set_fst ls.st s_b i1)
   have hcont2 : Islands2.contents (ii interp) ls.st.w st2 = Islands2.contents (ii interp) ls.st.w ls.st := by
     refine Islands2.contents_congr htab2_fst fun t => ?_
     rw [hget2]; by_cases ht : t = s_b
-    · rw [if_pos ht, ht, hi_b0]; rfl
-    · rw [if_neg ht]
+    · rw [ite_eq_left ht, ht, hi_b0]; rfl
+    · rw [ite_eq_right ht]
   have hG2 : GateLR (GF := GF) ls ⊢ GateLR ls2 := .rfl
   imod (Islands2.Lodger.seat_retagP hL (.inl rfl) hpre_ret (hke_b ▸ hk_not_PO) (hO ▸ Finset.subset_union_right)) $$
     HX with HX
@@ -2446,25 +2446,25 @@ theorem hide_forgetMutBorrow_clLR {w : World} {P : tProp GF C} {s_b : Slot} {C_p
     (ExEntry.top (C := C) d H_cur (O_cur \ A) U_cur w_cur)) $$ Hst Htop with ⟨Hst, Htop⟩
   set M_st1 := insert M_st 1 (ExEntry.top (C := C) d H_cur (O_cur \ A) U_cur w_cur)
   have hMst1 : MStOk st2 M_st1 d H_cur (O_cur \ A) U_cur w_cur Fs :=
-    ⟨by rw [LawfulPartialMap.get?_insert, if_pos rfl],
-     fun k s a hm => by rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm; exact hp.mst.stored k s a hm,
-     fun fr hfr => by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hp.mst.frames_in fr hfr,
+    ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_left rfl],
+     fun k s a hm => by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm; exact hp.mst.stored k s a hm,
+     fun fr hfr => by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hp.mst.frames_in fr hfr,
      fun k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm => by
-       rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm
+       rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm
        exact hp.mst.frames_out k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm,
-     fun s hs => by obtain ⟨B, hB⟩ := hp.mst.slot_dom s hs; exact ⟨B, by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hB⟩,
+     fun s hs => by obtain ⟨B, hB⟩ := hp.mst.slot_dom s hs; exact ⟨B, by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hB⟩,
      fun s hs => by
        obtain ⟨h2, h3⟩ := hp.mst.slot_none s hs
-       exact ⟨by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact h2,
-              by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact h3⟩⟩
+       exact ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact h2,
+              by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact h3⟩⟩
   have hStored_A : ∀ a ∈ A.toList, StoredInv st2 s_b a := fun a ha =>
-    ⟨i2, by rw [hget2, if_pos rfl], rfl, rfl, .inr ⟨C_packed, f_b, hst_b, hEx a (Finset.mem_toList.1 ha)⟩⟩
+    ⟨i2, by rw [hget2, ite_eq_left rfl], rfl, rfl, .inr ⟨C_packed, f_b, hst_b, hEx a (Finset.mem_toList.1 ha)⟩⟩
   imod (insert_stored_list A.toList M_st1 hMst1 hStored_A) $$ Hst with ⟨%M_st', %hSt_res, Hst, #HStored⟩
   obtain ⟨hM_st', hst_mono, hst_new, hbind_eq1⟩ := hSt_res
   have hM_bind : ∀ t, get? M_st' (4 * t + 2) = get? M_st (4 * t + 2) ∧
       get? M_st' (4 * t + 3) = get? M_st (4 * t + 3) := fun t =>
-    ⟨by rw [(hbind_eq1 t).1, LawfulPartialMap.get?_insert, if_neg (by omega)],
-     by rw [(hbind_eq1 t).2, LawfulPartialMap.get?_insert, if_neg (by omega)]⟩
+    ⟨by rw [(hbind_eq1 t).1, LawfulPartialMap.get?_insert, ite_eq_right (by omega)],
+     by rw [(hbind_eq1 t).2, LawfulPartialMap.get?_insert, ite_eq_right (by omega)]⟩
   have hAcc_eq : ∀ K e, AccEnd st2 M_st' K e → AccEnd st2 M_st K e := by
     intro K e h; induction h with
     | top hm hns => exact .top hm fun hs => hns ((sealedEnd_congr (fun _ => Iff.rfl) (hM_bind _)).2 hs)
@@ -2510,7 +2510,7 @@ theorem hide_forgetMutBorrow_clLR {w : World} {P : tProp GF C} {s_b : Slot} {C_p
       fun a haHA hall => by
         rcases Finset.mem_union.1 haHA with haH | haA
         · exact hp.hid_spec a haH fun k s_b' hm =>
-            hall k s_b' (hst_mono k s_b' a (by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hm))
+            hall k s_b' (hst_mono k s_b' a (by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hm))
         · obtain ⟨k, hk⟩ := hst_new a (Finset.mem_toList.2 haA)
           exact absurd (hall k s_b hk) hal_b,
       hp.w_top_le, hp.prot_alive, hp.dead_factor,
@@ -2678,8 +2678,8 @@ theorem unhide_clLR (Rreq : IReq (ii interp)) {w : World} {P : tProp GF C}
   set M_st' := insert M_st 1 (ExEntry.top (C := C) d H_cur (O_cur ∪ A) U_cur w_cur)
   have hM_bind : ∀ t, get? M_st' (4 * t + 2) = get? M_st (4 * t + 2) ∧
       get? M_st' (4 * t + 3) = get? M_st (4 * t + 3) := fun t =>
-    ⟨by rw [LawfulPartialMap.get?_insert, if_neg (by omega)],
-     by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]⟩
+    ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)],
+     by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]⟩
   have hAcc_eq : ∀ K e, AccEnd st' M_st' K e → AccEnd ls.st M_st K e := by
     intro K e h; induction h with
     | top hm hns => exact .top hm fun hs => hns ((sealedEnd_congr (fun _ => Iff.rfl) (hM_bind _)).2 hs)
@@ -2743,7 +2743,7 @@ theorem unhide_clLR (Rreq : IReq (ii interp)) {w : World} {P : tProp GF C}
           by_cases haS : a ∈ S_hid
           · exact (World.mem_setHid ls.st.w).2 ⟨a, haS, ls.st.w.le_refl a⟩
           · obtain ⟨s_b, hnd_b, k, hk⟩ := hDebts a (Finset.mem_sdiff.2 ⟨haDiff, haS⟩)
-            exact absurd (hall k s_b (by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hk)) hnd_b,
+            exact absurd (hall k s_b (by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hk)) hnd_b,
         le_trans hp.w_top_le hwv,
         hp.prot_alive, hp.dead_factor,
         fun t it ct ft ht hHS e he => by
@@ -2766,11 +2766,11 @@ theorem unhide_clLR (Rreq : IReq (ii interp)) {w : World} {P : tProp GF C}
             fun hs => hns ((sealedEnd_congr (fun _ => Iff.rfl) (hM_bind _)).2 hs)
           exact ExLaws.settlesLive_mono_dead (killT_mono hwv) (fun _ h => h)
             (hp.sealedAtomClaimInv u iu hu hnd (hhid_sub _ huh) hns0 K hK0 (hAcc_eq K _ hacc)),
-        ⟨by rw [LawfulPartialMap.get?_insert, if_pos rfl],
-         fun k s x hm => by rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm; exact hp.mst.stored k s x hm,
-         fun fr hfr => by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hp.mst.frames_in fr hfr,
+        ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_left rfl],
+         fun k s x hm => by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm; exact hp.mst.stored k s x hm,
+         fun fr hfr => by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hp.mst.frames_in fr hfr,
          fun k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm => by
-           rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm
+           rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm
            exact hp.mst.frames_out k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm,
          fun s hs => by obtain ⟨B, hB⟩ := hp.mst.slot_dom s hs; exact ⟨B, by rw [(hM_bind s.nat).1]; exact hB⟩,
          fun s hs => by rw [(hM_bind s.nat).1, (hM_bind s.nat).2]; exact hp.mst.slot_none s hs⟩,
@@ -2992,7 +2992,7 @@ theorem open_frame_clLR
   obtain ⟨fk, hfk_none⟩ := fresh_mod4_1 M_st
   set M_st1 := insert M_st 1 (ExEntry.top (C := C) (d + 1) H_reg ∅ (U_next d) ls.st.w)
   have hfk_none1 : get? M_st1 (4 * (fk + 1) + 1) = none := by
-    rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hfk_none
+    rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hfk_none
   imod (ghost_map_update (GF := GF) (K := Nat) (V := ExEntry C) (H := NMap)
     (ExEntry.top (C := C) (d + 1) H_reg ∅ (U_next d) ls.st.w)) $$ Hst Htop with ⟨Hst, Htop⟩
   imod (ghost_map_insert (GF := GF) (K := Nat) (V := ExEntry C) (H := NMap)
@@ -3002,8 +3002,8 @@ theorem open_frame_clLR
     (ExEntry.frame d₀ H₀ O₀ U₀ w₀ (d + 1) H_reg (U_next d) ls.st.w O_J H_halves)
   have hM_bind : ∀ t, get? M_st' (4 * t + 2) = get? M_st (4 * t + 2) ∧
       get? M_st' (4 * t + 3) = get? M_st (4 * t + 3) := fun t =>
-    ⟨by rw [LawfulPartialMap.get?_insert, if_neg (by omega), LawfulPartialMap.get?_insert, if_neg (by omega)],
-     by rw [LawfulPartialMap.get?_insert, if_neg (by omega), LawfulPartialMap.get?_insert, if_neg (by omega)]⟩
+    ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega), LawfulPartialMap.get?_insert, ite_eq_right (by omega)],
+     by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega), LawfulPartialMap.get?_insert, ite_eq_right (by omega)]⟩
   have hAcc_eq : ∀ K e, AccEnd ls.st M_st' K e → AccEnd ls.st M_st K e := by
     intro K e h; induction h with
     | top hm hns => exact .top hm fun hs => hns ((sealedEnd_congr (fun _ => Iff.rfl) (hM_bind _)).2 hs)
@@ -3147,8 +3147,8 @@ theorem open_frame_clLR
             · exact .inr (.inr (.inr h4)),
           hp.h_alive, hp.hid_sub,
           fun a haH hst => hp.hid_spec a haH fun k s_b hm =>
-            hst k s_b (by rw [LawfulPartialMap.get?_insert, if_neg (by omega),
-              LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hm),
+            hst k s_b (by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega),
+              LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hm),
           le_rfl,
           fun fr' hfr' x hpx hnd => by
             rcases List.mem_cons.1 hfr' with rfl | hfr''
@@ -3169,25 +3169,25 @@ theorem open_frame_clLR
           fun u iu hu hnd huh hns K hK hacc =>
             hp.sealedAtomClaimInv u iu hu hnd huh
               (fun hs => hns ((sealedEnd_congr (fun _ => Iff.rfl) (hM_bind _)).2 hs)) K hK (hAcc_eq K _ hacc),
-          ⟨by rw [LawfulPartialMap.get?_insert, if_neg (by omega), LawfulPartialMap.get?_insert, if_pos rfl],
+          ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega), LawfulPartialMap.get?_insert, ite_eq_left rfl],
            fun k s a hm => by
-             rw [LawfulPartialMap.get?_insert, if_neg (by omega),
-               LawfulPartialMap.get?_insert, if_neg (by omega)] at hm
+             rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega),
+               LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm
              exact hp.mst.stored k s a hm,
            fun fr' hfr' => by
              rcases List.mem_cons.1 hfr' with rfl | hfr''
-             · rw [LawfulPartialMap.get?_insert, if_pos rfl]
+             · rw [LawfulPartialMap.get?_insert, ite_eq_left rfl]
              · have hne : 4 * (fk + 1) + 1 ≠ 4 * (fr'.k + 1) + 1 := fun h => by
                  have h1 := hp.mst.frames_in fr' hfr''; rw [← h, hfk_none] at h1; cases h1
-               rw [LawfulPartialMap.get?_insert, if_neg hne, LawfulPartialMap.get?_insert, if_neg (by omega)]
+               rw [LawfulPartialMap.get?_insert, ite_eq_right hne, LawfulPartialMap.get?_insert, ite_eq_right (by omega)]
                exact hp.mst.frames_in fr' hfr'',
            fun k d₀' H₀' O₀' U₀' w₀' d' H' U' w_e' O' H_hv hm => by
              rw [LawfulPartialMap.get?_insert] at hm
              by_cases hk : 4 * (fk + 1) + 1 = 4 * (k + 1) + 1
-             · rw [if_pos hk] at hm
+             · rw [ite_eq_left hk] at hm
                have hk_eq : k = fk := by omega
                cases hm; subst hk_eq; exact List.mem_cons_self
-             · rw [if_neg hk, LawfulPartialMap.get?_insert, if_neg (by omega)] at hm
+             · rw [ite_eq_right hk, LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm
                exact List.mem_cons_of_mem _ (hp.mst.frames_out k d₀' H₀' O₀' U₀' w₀' d' H' U' w_e' O' H_hv hm),
            fun s hs => by obtain ⟨B, hB⟩ := hp.mst.slot_dom s hs; exact ⟨B, by rw [(hM_bind s.nat).1]; exact hB⟩,
            fun s hs => by rw [(hM_bind s.nat).1, (hM_bind s.nat).2]; exact hp.mst.slot_none s hs⟩,
@@ -3356,8 +3356,8 @@ theorem close_frame_clLR {w w' : World} {P J_rem : tProp GF C} {fk : Nat}
   set M_st' := insert (delete M_st (4 * (fk + 1) + 1)) 1 (ExEntry.top (C := C) d₀ H₀ (O₀ ∪ O_cal) U₀ w₀)
   have hM_bind : ∀ t, get? M_st' (4 * t + 2) = get? M_st (4 * t + 2) ∧
       get? M_st' (4 * t + 3) = get? M_st (4 * t + 3) := fun t =>
-    ⟨by rw [LawfulPartialMap.get?_insert, if_neg (by omega), LawfulPartialMap.get?_delete, if_neg (by omega)],
-     by rw [LawfulPartialMap.get?_insert, if_neg (by omega), LawfulPartialMap.get?_delete, if_neg (by omega)]⟩
+    ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega), LawfulPartialMap.get?_delete, ite_eq_right (by omega)],
+     by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega), LawfulPartialMap.get?_delete, ite_eq_right (by omega)]⟩
   have hAcc_eq : ∀ K e, AccEnd ls.st M_st' K e → AccEnd ls.st M_st K e := by
     intro K e h; induction h with
     | top hm hns => exact .top hm fun hs => hns ((sealedEnd_congr (fun _ => Iff.rfl) (hM_bind _)).2 hs)
@@ -3400,8 +3400,8 @@ theorem close_frame_clLR {w w' : World} {P J_rem : tProp GF C} {fk : Nat}
           · exact .inr (.inr (.inr h4)),
         hp.h_alive, hp.hid_sub,
         fun a haH hst => hp.hid_spec a haH fun k s_b hm =>
-          hst k s_b (by rw [LawfulPartialMap.get?_insert, if_neg (by omega),
-            LawfulPartialMap.get?_delete, if_neg (by omega)]; exact hm),
+          hst k s_b (by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega),
+            LawfulPartialMap.get?_delete, ite_eq_right (by omega)]; exact hm),
         le_trans hw₀_le hp.w_top_le,
         fun fr hfr => hp.prot_alive fr (List.mem_cons_of_mem _ hfr),
         fun fr hfr => hp.dead_factor fr (List.mem_cons_of_mem _ hfr),
@@ -3416,20 +3416,20 @@ theorem close_frame_clLR {w w' : World} {P J_rem : tProp GF C} {fk : Nat}
         fun u iu hu hnd huh hns K hK hacc =>
           hp.sealedAtomClaimInv u iu hu hnd huh
             (fun hs => hns ((sealedEnd_congr (fun _ => Iff.rfl) (hM_bind _)).2 hs)) K hK (hAcc_eq K _ hacc),
-        ⟨by rw [LawfulPartialMap.get?_insert, if_pos rfl],
+        ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_left rfl],
          fun k s a hm => by
-           rw [LawfulPartialMap.get?_insert, if_neg (by omega),
-             LawfulPartialMap.get?_delete, if_neg (by omega)] at hm
+           rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega),
+             LawfulPartialMap.get?_delete, ite_eq_right (by omega)] at hm
            exact hp.mst.stored k s a hm,
          fun fr hfr => by
            have hne : 4 * (fk + 1) + 1 ≠ 4 * (fr.k + 1) + 1 := fun h => htail_ne fr hfr (by omega)
-           rw [LawfulPartialMap.get?_insert, if_neg (by omega), LawfulPartialMap.get?_delete, if_neg hne]
+           rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega), LawfulPartialMap.get?_delete, ite_eq_right hne]
            exact hp.mst.frames_in fr (List.mem_cons_of_mem _ hfr),
          fun k d₀' H₀' O₀' U₀' w₀' d' H' U' w_e' O' H_hv hm => by
-           rw [LawfulPartialMap.get?_insert, if_neg (by omega), LawfulPartialMap.get?_delete] at hm
+           rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega), LawfulPartialMap.get?_delete] at hm
            by_cases hk : 4 * (fk + 1) + 1 = 4 * (k + 1) + 1
-           · rw [if_pos hk] at hm; cases hm
-           · rw [if_neg hk] at hm
+           · rw [ite_eq_left hk] at hm; cases hm
+           · rw [ite_eq_right hk] at hm
              rcases List.mem_cons.1 (hp.mst.frames_out k d₀' H₀' O₀' U₀' w₀' d' H' U' w_e' O' H_hv hm) with heq | htail
              · have hkeq : k = fk := congrArg FrameRec.k heq
                exact absurd (by omega) hk
@@ -3735,8 +3735,8 @@ theorem tick_killX_ex_clLR (Rreq : IReq (ii interp)) (hExInterp : ExInterp inter
   set M_st' := insert M_st 1 (ExEntry.top (C := C) d_cur H_cur (O_cur \ A_new) U_cur w_cur)
   have hM_bind : ∀ t, get? M_st' (4 * t + 2) = get? M_st (4 * t + 2) ∧
       get? M_st' (4 * t + 3) = get? M_st (4 * t + 3) := fun t =>
-    ⟨by rw [LawfulPartialMap.get?_insert, if_neg (by omega)],
-     by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]⟩
+    ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)],
+     by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]⟩
   have hAcc_eq : ∀ K e, AccEnd st' M_st' K e → AccEnd stK M_st K e := by
     intro K e h; induction h with
     | top hm hns => exact .top hm fun hs => hns ((sealedEnd_congr (fun _ => Iff.rfl) (hM_bind _)).2 hs)
@@ -3802,7 +3802,7 @@ theorem tick_killX_ex_clLR (Rreq : IReq (ii interp)) (hExInterp : ExInterp inter
           by_cases haS : a ∈ S_hid'
           · exact (World.mem_setHid vK).2 ⟨a, haS, vK.le_refl a⟩
           · obtain ⟨s_b, hnd_b, k, hk⟩ := hDebts a (Finset.mem_sdiff.2 ⟨haH, haS⟩)
-            exact absurd (hall k s_b (by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hk)) hnd_b,
+            exact absurd (hall k s_b (by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hk)) hnd_b,
         le_trans hp.w_top_le hw_w',
         hpa_K, hdf_K,
         fun t it ct ft ht hHS e he => by
@@ -3824,14 +3824,14 @@ theorem tick_killX_ex_clLR (Rreq : IReq (ii interp)) (hExInterp : ExInterp inter
             fun hs => hns ((sealedEnd_congr (fun _ => Iff.rfl) (hM_bind _)).2 hs)
           exact ExLaws.settlesLive_mono_dead (killT_mono hvK_w') (fun _ h => h)
             (hClaim_add u iu hu hnd huh hns0 K hKS (hAcc_eq K _ hacc)),
-        ⟨by rw [LawfulPartialMap.get?_insert, if_pos rfl],
+        ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_left rfl],
          fun k s x hm => by
-           rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm
+           rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm
            obtain ⟨i, hi, hk, hkd, hdisj⟩ := hp.mst.stored k s x hm
            exact ⟨i, hi, hk, hkd, hdisj.imp_left (IWorld.dead_mono hw_w')⟩,
-         fun fr hfr => by rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hp.mst.frames_in fr hfr,
+         fun fr hfr => by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hp.mst.frames_in fr hfr,
          fun k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm => by
-           rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm
+           rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm
            exact hp.mst.frames_out k d₀ H₀ O₀ U₀ w₀ d' H' U' w_e' O' H_hv hm,
          fun s hs => by obtain ⟨B, hB⟩ := hp.mst.slot_dom s hs; exact ⟨B, by rw [(hM_bind s.nat).1]; exact hB⟩,
          fun s hs => by rw [(hM_bind s.nat).1, (hM_bind s.nat).2]; exact hp.mst.slot_none s hs⟩,
@@ -3950,7 +3950,7 @@ private theorem pull_regLRN_rebind {interpAt : Finset Atom → C → tProp GF C}
     have hO' : (ls.st.take s i .claim c₀ f).O = (o ∪ f) ∪ P_O := by
       show ls.st.O \ Islands2.Port.toks s i .claim ∪ Islands2.Port.release f .claim ∪
         (if Islands2.Port.keeps (C := C) .claim then {.busy s} else ∅) = _
-      simp only [Islands2.Port.toks, Islands2.Port.release, Islands2.Port.keeps, hip, hO, Bool.false_eq_true, if_false,
+      simp only [Islands2.Port.toks, Islands2.Port.release, Islands2.Port.keeps, hip, hO, Bool.false_eq_true, ite_false,
         Finset.union_empty]
       ext e
       have h1 : e ∈ o → e ≠ End.claim s p := fun h e' => hko (e' ▸ h)
@@ -3965,7 +3965,7 @@ private theorem pull_regLRN_rebind {interpAt : Finset Atom → C → tProp GF C}
       by_cases ht : t = s
       · subst ht; rw [hi] at hj; cases hj
         rcases h.2.2 with ⟨-, -, h4⟩ | ⟨-, h4, -⟩ <;> rw [hst] at h4 <;> cases h4
-      · exact ⟨j, by rw [St.get_upd hi htab, if_neg ht]; exact hj, h⟩, hA.view⟩
+      · exact ⟨j, by rw [St.get_upd hi htab, ite_eq_right ht]; exact hj, h⟩, hA.view⟩
     have hc := Islands2.contents_upd (interp := ii interp) (w := ls.st.w) hP hi0 htabN
     have hci : Islands2.cont (ii interp) ls.st.w (some i) = interp c₀ ls.st.w f := by simp [Islands2.cont, hst, ii]
     have hci' : Islands2.cont (ii interp) ls.st.w (some i') = emp := by simp [Islands2.cont, i', Islands2.Port.after]
@@ -4050,7 +4050,7 @@ private theorem done_regLRN_rebind {interpAt : Finset Atom → C → tProp GF C}
     have hO' : (ls.st.take s i .shown c₀ f).O = (o ∪ f) ∪ P_O := by
       show ls.st.O \ Islands2.Port.toks s i .shown ∪ Islands2.Port.release f .shown ∪
         (if Islands2.Port.keeps (C := C) .shown then {.busy s} else ∅) = _
-      simp only [Islands2.Port.toks, Islands2.Port.release, Islands2.Port.keeps, he, hO, Bool.false_eq_true, if_false,
+      simp only [Islands2.Port.toks, Islands2.Port.release, Islands2.Port.keeps, he, hO, Bool.false_eq_true, ite_false,
         Finset.union_empty]
       ext e
       have h1 : e ∈ o → e ≠ End.show s c₀ := fun h e' => hko (e' ▸ h)
@@ -4065,7 +4065,7 @@ private theorem done_regLRN_rebind {interpAt : Finset Atom → C → tProp GF C}
       by_cases ht : t = s
       · subst ht; rw [hi] at hj; cases hj
         rcases h.2.2 with ⟨-, -, h4⟩ | ⟨-, h4, -⟩ <;> rw [hst] at h4 <;> cases h4
-      · exact ⟨j, by rw [St.get_upd hi htab, if_neg ht]; exact hj, h⟩, hA.view⟩
+      · exact ⟨j, by rw [St.get_upd hi htab, ite_eq_right ht]; exact hj, h⟩, hA.view⟩
     have hc := Islands2.contents_upd (interp := ii interp) (w := ls.st.w) hP hi0 htabN
     have hci : Islands2.cont (ii interp) ls.st.w (some i) = interp c₀ ls.st.w f := by simp [Islands2.cont, hst, ii]
     have hci' : Islands2.cont (ii interp) ls.st.w (some i') = emp := by simp [Islands2.cont, i', Islands2.Port.after]

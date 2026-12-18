@@ -44,8 +44,8 @@ theorem gdH_shareIn_live {Δ : TyVarCtx} {Γ : LftCtx} {τ : Ty} (hw : τ.WellFo
     simp only [Ty.LiveLifetimes, Ty.allLifetimes] at hl
     rw [shareIn_adt', List.cons_append]
     obtain ⟨hdl, hle⟩ := declLfts_app (l := αs.map ι.lft) (argAtoms_length ι τs)
-    refine .nom hd hle (by simp only [BCLeaf.argSks, List.append_eq, hdl]; simp [hlα]) (fun x hx => ?_) (fun j hj _ => ?_)
-    · simp only [BCLeaf.argSks, List.append_eq, hdl] at hx
+    refine .nom hd hle (by simp only [BCLeaf.argSks, hdl]; simp [hlα]) (fun x hx => ?_) (fun j hj _ => ?_)
+    · simp only [BCLeaf.argSks, hdl] at hx
       obtain ⟨α, hα, rfl⟩ := List.mem_map.1 hx
       have h1 := hl.1 _ (List.mem_map_of_mem (f := LftVar.ofOpt) hα)
       rcases α with _ | a

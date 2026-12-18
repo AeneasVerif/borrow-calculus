@@ -54,7 +54,7 @@ theorem Ty.expandFn_mapOptLifetimes (s : SymbolicId) (b : Bool)
         cases b
         · simp only [Ty.mapOptLifetimes, Ty.expandFn, ↓reduceIte, Bool.false_eq_true, ihc]
         · simp only [Ty.mapOptLifetimes, Ty.expandFn, ↓reduceIte, iha]
-      · simp only [Ty.mapOptLifetimes, Ty.expandFn, hs, if_false, iha, ihc]
+      · simp only [Ty.mapOptLifetimes, Ty.expandFn, hs, ite_false, iha, ihc]
   | variants T τs V _ ihV =>
       rw [Ty.mapOptLifetimes_variants, Ty.expandFn_variants, Ty.expandFn_variants,
         Ty.mapOptLifetimes_variants]

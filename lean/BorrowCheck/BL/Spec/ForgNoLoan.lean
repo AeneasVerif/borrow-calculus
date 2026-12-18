@@ -241,10 +241,10 @@ theorem Cov.elim (h : Cov Γ (Β ∪ {β}) α) (hb : Cov Γ Β β) : Cov Γ Β �
     · rw [Finset.mem_singleton] at hγ; subst hγ; exact hb.of_le l
 
 theorem LoanOK.mono {x : Ty} (h : LoanOK Γ Β x) (hs : Β ⊆ Β') : LoanOK Γ Β' x := by
-  cases x <;> simp only [LoanOK] at h ⊢ <;> first | exact h | exact h.mono hs | trivial
+  cases x <;> simp only [LoanOK] at h ⊢ <;> first | exact h | exact h.mono hs
 
 theorem LoanOK.elim {x : Ty} (h : LoanOK Γ (Β ∪ {β}) x) (hb : Cov Γ Β β) : LoanOK Γ Β x := by
-  cases x <;> simp only [LoanOK] at h ⊢ <;> first | exact h | exact h.elim hb | trivial
+  cases x <;> simp only [LoanOK] at h ⊢ <;> first | exact h | exact h.elim hb
 
 theorem NLj.mono (h : NLj D n Γ Β τ) (hs : Β ⊆ Β') : NLj D n Γ Β' τ := fun k x r hk => (h k x r hk).mono hs
 
@@ -474,7 +474,7 @@ theorem nl_forget (hD : D.WellFormed) (n : Nat) : ∀ {Δ : TyVarCtx} {Γ : LftC
     intros
     intro k x r _
     cases τ_fn <;> simp [Ty.replaceDead, Ty.mapOptLifetimes] at e
-    cases r <;> trivial
+    cases r; trivial
   case s_symbolicElim => rintro _ _ _ _ _ _ _ rfl rfl - _ _ _ _ _ _ k x r _; cases r; trivial
   case s_symbolicSubtype => rintro _ _ _ _ _ _ _ _ rfl rfl - - - _ _ _ _ _ _ k x r _; cases r; trivial
   case s_ifThenElse =>

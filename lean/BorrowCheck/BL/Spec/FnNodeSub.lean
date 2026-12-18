@@ -42,7 +42,6 @@ theorem fnNode_le [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCtx} {τ τ' : Ty}
   refine fnTy_le_fnTy fun u hu k₀ as₀ hs => ?_
   obtain ⟨g, shs, -, -, rfl, -, rfl, -⟩ := servesBC_iff.1 hs
   rw [← e'] at hs
-  try rw [e']
   exact servesBC_open_sub hD' hfin hR hder' hwf' ⟨_, _, _, _, rfl⟩ hm (hv.trans hu) hs
 
 /-- **BC's `fnptr` comparison of the two instances of a pointer template**, from the premises of `Subtype-Adt`

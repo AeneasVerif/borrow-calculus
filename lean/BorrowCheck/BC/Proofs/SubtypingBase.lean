@@ -2108,8 +2108,8 @@ theorem SubtypeMode.Le.adtMode (T_d : TypeDecl) (j : Nat) {m₀ m : SubtypeMode}
     (h : m₀.Le m) : (T_d.adtMode j m₀).Le (T_d.adtMode j m) := by
   unfold TypeDecl.adtMode
   by_cases hc : T_d.varIsCall j = true
-  · rw [if_pos hc, if_pos hc]; trivial
-  · rw [if_neg hc, if_neg hc]; exact h
+  · rw [ite_eq_left hc, ite_eq_left hc]; trivial
+  · rw [ite_eq_right hc, ite_eq_right hc]; exact h
 
 theorem SubtypeMode.Le.ne_fnptr : {m₀ m : SubtypeMode} → m₀.Le m → m₀ ≠ .fnptr → m ≠ .fnptr
   | .fnptr, _, _, h => absurd rfl h

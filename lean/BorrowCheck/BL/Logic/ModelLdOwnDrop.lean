@@ -34,8 +34,8 @@ theorem unkey_agree {st st' : St W C} {s : Slot} {i i1 : Isl C} {H : NMap (Pin W
     · subst ht; rw [hi] at hj; cases hj
       rcases h.2.2 with ⟨-, -, h4⟩ | ⟨h3, h4, h5⟩
       · exact absurd h4 hop
-      · exact ⟨i1, by rw [hget, if_pos rfl], hc.trans h.1, hp.trans h.2.1, .inr ⟨h3, hs.trans h4, hw ▸ h5⟩⟩
-    · exact ⟨j, by rw [hget, if_neg ht]; exact hj, by rw [hw]; exact h⟩,
+      · exact ⟨i1, by rw [hget, ite_eq_left rfl], hc.trans h.1, hp.trans h.2.1, .inr ⟨h3, hs.trans h4, hw ▸ h5⟩⟩
+    · exact ⟨j, by rw [hget, ite_eq_right ht]; exact hj, by rw [hw]; exact h⟩,
    fun k q hq => by obtain ⟨s, j, h1, h2⟩ := hA.view k q hq; exact ⟨s, j, h1, hv ▸ h2⟩⟩
 
 theorem drop_inert_lawLR {w : W} {s : Slot} {c p : C}
@@ -75,8 +75,8 @@ theorem drop_inert_lawLR {w : W} {s : Slot} {c p : C}
       refine contents_congr (by rw [htab1, St.set_fst]) fun t => ?_
       rw [hget]
       by_cases ht : t = s
-      · rw [if_pos ht, ht, hi]; rfl
-      · rw [if_neg ht]
+      · rw [ite_eq_left ht, ht, hi]; rfl
+      · rw [ite_eq_right ht]
     imod (hX P_O ls i hL hpre (fun hm => hko (he ▸ hPO hm)) (hPO.trans (hO ▸ Finset.subset_union_left))) $$ HX with HX
     imodintro
     iexists ls.st.drop s i, H, V, ∅

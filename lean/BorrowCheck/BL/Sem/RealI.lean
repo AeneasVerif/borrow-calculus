@@ -355,7 +355,7 @@ theorem ireqI : IReq (ii (interpI (GF := GF) (Loc := Loc) (K := K) (B := B))) wh
   mono hwv := interpI_mono _ hwv _
 
 /-- Cells at a seat, decided classically (the model of the registry asks it). -/
-def cellAtDecI : ∀ (x : Loc) (c : LCode Loc K B), Decidable (Islands2.Seat.SeatCodes.cellAt x c) :=
+@[instance_reducible] def cellAtDecI : ∀ (x : Loc) (c : LCode Loc K B), Decidable (Islands2.Seat.SeatCodes.cellAt x c) :=
   fun _ _ => Classical.dec _
 
 /-- Existential atom ownership soundness for `interpI = rawI` (for `islandsExModelLR`). -/

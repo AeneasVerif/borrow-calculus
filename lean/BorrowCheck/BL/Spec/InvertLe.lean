@@ -39,6 +39,7 @@ theorem Share.Unwraps.hd_eq {σ σ' : Share A K B} (h : σ.Unwraps d σ') : σ.h
   | pin _ ih => simpa [Share.hd] using ih
   | dead ha _ ih => rw [Share.hd_dead ha]; exact ih
 
+omit [Leaf K B] in
 /-- Every share unwraps to a surface with the same head. -/
 theorem Share.unwraps_surface : ∀ σ : Share A K B, ∃ σ', σ.Unwraps d σ' ∧ σ'.Surface d
   | .pin x σ => let ⟨σ', h, hs⟩ := Share.unwraps_surface σ; ⟨σ', .pin h, hs⟩
@@ -221,6 +222,7 @@ def Share.LoanTop (d : A → Bool) (σ : Share A K B) : Prop :=
 def Share.Whnf (d : A → Bool) (σ : Share A K B) : Prop :=
   (σ.Surface d ∨ σ.silent d = true) ∧ ¬ σ.OwnerGap d
 
+omit [Leaf K B] in
 theorem Share.Unwraps.of_surface {σ σ' : Share A K B} (h : σ.Unwraps d σ') (hs : σ.Surface d) : σ' = σ := by
   cases h with
   | refl => rfl
@@ -243,7 +245,7 @@ theorem Share.void_of_absurd {σ : Share A K B} {L : Layout B} (hs : σ.Surface 
       · cases h
       · exact (hg ⟨hs, by simp_all⟩).elim
     | «show» => simp at h
-    | read => cases σ' <;> simp_all [Share.Void]
+    | read => cases σ' <;> simp_all
   | ex as τ =>
     cases τ with
     | variant b alts => cases alts <;> simp_all [Share.hd, Head.ofEx, Share.Void]

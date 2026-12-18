@@ -114,7 +114,7 @@ theorem log_deaths_at {w : World} :
 theorem deaths_of : ∀ {Ds : List Atom},
     now (fun w => ∀ m ∈ Ds, m ∈ w.dead) ⊢@{tProp GF C} [∗list] m ∈ Ds, dead m
   | [] => Affine.affine.trans (BigSepL.bigSepL_nil (Φ := fun _ (m : Atom) => (dead m : tProp GF C))).2
-  | m :: Ds => now_dup.trans <| (sep_mono (now_mono fun _ h => h m List.mem_cons_self)
+  | m :: _ => now_dup.trans <| (sep_mono (now_mono fun _ h => h m List.mem_cons_self)
       ((now_mono fun _ h m' hm' => h m' (List.mem_cons_of_mem _ hm')).trans deaths_of)).trans
         (BigSepL.bigSepL_cons (Φ := fun _ (m : Atom) => (dead m : tProp GF C))).2
 

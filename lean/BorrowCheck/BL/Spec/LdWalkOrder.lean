@@ -69,6 +69,7 @@ theorem getElem?_set_self' {α : Type*} {l : List α} {i : Nat} {x y : α} (h : 
     · rw [List.getElem?_eq_none hi] at h; cases h
   simp [hi]
 
+omit [LeafLe W K] in
 theorem WalkO.isNoneIn {σ τ σ' τ' : Share A K B} (h : WalkO b w σ τ σ' τ') : σ.isNone = false := by
   induction h with
   | here _ hn => exact hn

@@ -391,7 +391,7 @@ theorem keyInEndsIn_upd_top {st st' : St World C} {s : Slot} {i' : Isl C} {O_k :
   intro t ⟨r, ir, hstar, hr, hmem⟩
   have hrs : r ≠ s := by
     intro e; subst e
-    rw [hget, if_pos rfl] at hr
+    rw [hget, ite_eq_left rfl] at hr
     cases hr
     exact hnoEnd hmem
   have go : ∀ {x}, KeyInStar st' x r → x ≠ s ∧ KeyInStar st x r := by
@@ -402,11 +402,11 @@ theorem keyInEndsIn_upd_top {st st' : St World C} {s : Slot} {i' : Isl C} {O_k :
       obtain ⟨hys, hstar_yr⟩ := ih
       have hxs : x ≠ s := fun e => hnoOut y (e ▸ hxy)
       obtain ⟨ix, hix, iy, hiy, hfp⟩ := hxy
-      rw [hget, if_neg hxs] at hix
-      rw [hget, if_neg hys] at hiy
+      rw [hget, ite_eq_right hxs] at hix
+      rw [hget, ite_eq_right hys] at hiy
       exact ⟨hxs, .head ⟨ix, hix, iy, hiy, hfp⟩ hstar_yr⟩
   obtain ⟨hts, hstar0⟩ := go hstar
-  rw [hget, if_neg hrs] at hr
+  rw [hget, ite_eq_right hrs] at hr
   exact ⟨hts, r, ir, hstar0, hr, hmem⟩
 
 /-- Preservation of `KeyInEndsIn` under a sub-relation of `KeyIn` and matching root entries. -/
@@ -447,8 +447,8 @@ theorem keyInStar_lift_ne {st st' : St World C} {u : Slot} {i' : Isl C} {O_k : F
         have ha : a ≠ u := hnoChain a ⟨r, ir, .head hab hbr, hr, hmem⟩
         have hb : b ≠ u := hnoChain b ⟨r, ir, hbr, hr, hmem⟩
         obtain ⟨ia, hia, ib, hib, hfp⟩ := hab
-        exact .head ⟨ia, by rw [hget, if_neg ha]; exact hia, ib, by rw [hget, if_neg hb]; exact hib, hfp⟩ ih
-    exact ⟨r, ir, hstar', by rw [hget, if_neg hrs]; exact hr, hmem⟩
+        exact .head ⟨ia, by rw [hget, ite_eq_right ha]; exact hia, ib, by rw [hget, ite_eq_right hb]; exact hib, hfp⟩ ih
+    exact ⟨r, ir, hstar', by rw [hget, ite_eq_right hrs]; exact hr, hmem⟩
   intro s t hst ht
   have htu : t ≠ u := hnoChain t ht
   have hst' : KeyInStar st' s t := by
@@ -459,7 +459,7 @@ theorem keyInStar_lift_ne {st st' : St World C} {u : Slot} {i' : Isl C} {O_k : F
       have ha : a ≠ u := hnoChain a ⟨r, ir, .head hab (hbt.trans htr), hr, hmem⟩
       have hb : b ≠ u := hnoChain b ⟨r, ir, hbt.trans htr, hr, hmem⟩
       obtain ⟨ia, hia, ib, hib, hfp⟩ := hab
-      exact .head ⟨ia, by rw [hget, if_neg ha]; exact hia, ib, by rw [hget, if_neg hb]; exact hib, hfp⟩ ih
+      exact .head ⟨ia, by rw [hget, ite_eq_right ha]; exact hia, ib, by rw [hget, ite_eq_right hb]; exact hib, hfp⟩ ih
   exact ⟨htu, hst', hlift_ends ht⟩
 
 /-- Along an upward-functional `st.KeyIn` chain `s →* r` ending at a root `r` with no outgoing edges,
@@ -1381,12 +1381,12 @@ private theorem not_keyIn_of_open {st st' : St World C} {s : Slot} {i i' : Isl C
       obtain ⟨j, hj, -, -, hop'⟩ := hP.show_agree s i'.code hloc
       rw [hi] at hj; cases hj; exact hop' hop
   refine ⟨fun y ⟨is, his, iy, hiy, hmem⟩ => ?_, fun hO => hnotLoc (.inl hO)⟩
-  rw [hget, if_pos rfl] at his; cases his
+  rw [hget, ite_eq_left rfl] at his; cases his
   by_cases hy : y = s
   · subst hy
-    rw [hget, if_pos rfl] at hiy; cases hiy
+    rw [hget, ite_eq_left rfl] at hiy; cases hiy
     exact hnotLoc (.inl (hfp_sub _ hmem))
-  · rw [hget, if_neg hy] at hiy
+  · rw [hget, ite_eq_right hy] at hiy
     exact hnotLoc (.inr ⟨y, iy, hiy, hmem⟩)
 
 private theorem not_keyIn_of_out {st st' : St World C} {s : Slot} {i i' : Isl C}
@@ -1396,13 +1396,13 @@ private theorem not_keyIn_of_out {st st' : St World C} {s : Slot} {i i' : Isl C}
     (hke_fresh : i'.keyEnd s = i.keyEnd s ∨ ¬ st.Loc (i'.keyEnd s)) :
     ∀ y, ¬ st'.KeyIn s y := by
   intro y ⟨is, his, iy, hiy, hmem⟩
-  rw [hget, if_pos rfl] at his; cases his
+  rw [hget, ite_eq_left rfl] at his; cases his
   have hloc : st.InFp (i'.keyEnd s) y := by
     by_cases hy : y = s
     · subst hy
-      rw [hget, if_pos rfl] at hiy; cases hiy
+      rw [hget, ite_eq_left rfl] at hiy; cases hiy
       exact ⟨i, hi, hfp_sub _ hmem⟩
-    · rw [hget, if_neg hy] at hiy
+    · rw [hget, ite_eq_right hy] at hiy
       exact ⟨iy, hiy, hmem⟩
   rcases hke_fresh with heq | hnl
   · rw [heq] at hloc
@@ -1427,19 +1427,19 @@ private theorem not_keyIn_of_fresh {st st' : St World C} {s : Slot} {i' : Isl C}
       obtain ⟨j, hj, -⟩ := hP.show_agree s i'.code hloc
       rw [hnone] at hj; cases hj
   refine ⟨fun y ⟨is, his, iy, hiy, hmem⟩ => ?_, fun hO => hnotLoc (.inl hO)⟩
-  rw [hget, if_pos rfl] at his; cases his
+  rw [hget, ite_eq_left rfl] at his; cases his
   by_cases hy : y = s
   · subst hy
-    rw [hget, if_pos rfl] at hiy; cases hiy
+    rw [hget, ite_eq_left rfl] at hiy; cases hiy
     exact hnotLoc (.inl (hfp_sub _ hmem))
-  · rw [hget, if_neg hy] at hiy
+  · rw [hget, ite_eq_right hy] at hiy
     exact hnotLoc (.inr ⟨y, iy, hiy, hmem⟩)
 
 private theorem storedInv_upd_other {st st' : St World C} {s t : Slot} {i' : Isl C} {a : Atom}
     (hget : ∀ u, st'.get u = if u = t then some i' else st.get u) (hw : st'.w = st.w)
     (hne : s ≠ t) (hS : StoredInv st s a) : StoredInv st' s a := by
   obtain ⟨j, hj, hkj, hkd, hdisj⟩ := hS
-  exact ⟨j, by rw [hget, if_neg hne]; exact hj, hkj, hkd, hw ▸ hdisj⟩
+  exact ⟨j, by rw [hget, ite_eq_right hne]; exact hj, hkj, hkd, hw ▸ hdisj⟩
 
 private theorem storedInv_ne_of_keyed {st : St World C} {s t : Slot} {it : Isl C} {a : Atom}
     (hS : StoredInv st s a) (ht : st.get t = some it) (hkd : it.keyed = true) : s ≠ t := by
@@ -1493,7 +1493,7 @@ private theorem readySetInv_upd_ne {st st' : St World C} {s : Slot} {i' : Isl C}
     (hsub : R' ⊆ R) (hget : ∀ t, st'.get t = if t = s then some i' else st.get t) (hw : st'.w = st.w)
     (hne : ∀ p ∈ R', p.1 ≠ s) :
     ReadySetInv (GF := GF) st R ⊢ ReadySetInv (GF := GF) st' R' :=
-  readySetInv_mono hsub fun p hp => readyEntry_congr hw (by rw [hget, if_neg (hne p hp)])
+  readySetInv_mono hsub fun p hp => readyEntry_congr hw (by rw [hget, ite_eq_right (hne p hp)])
 
 private theorem readySetInv_upd_false {st st' : St World C} {s : Slot} {i' : Isl C} {R : Finset (Slot × Atom)}
     (hget : ∀ t, st'.get t = if t = s then some i' else st.get t) (hw : st'.w = st.w)
@@ -1502,12 +1502,12 @@ private theorem readySetInv_upd_false {st st' : St World C} {s : Slot} {i' : Isl
   readySetInv_mono (Finset.Subset.refl R) fun p _ => by
     by_cases hts : p.1 = s
     · unfold ReadyEntry
-      rw [hget, if_pos hts]
+      rw [hget, ite_eq_left hts]
       dsimp only
       rw [hfalse]
       simp only [Bool.false_eq_true, ↓reduceIte]
       exact Affine.affine
-    · exact readyEntry_congr hw (by rw [hget, if_neg hts])
+    · exact readyEntry_congr hw (by rw [hget, ite_eq_right hts])
 
 private theorem noChain_of_fresh {st : St World C} {u : Slot} {O_k : Finset (End C)}
     (hnone : st.get u = none) : ∀ x, KeyInEndsIn st x O_k → x ≠ u := by
@@ -1578,13 +1578,13 @@ private theorem accEnd_upd_back {st st' : St World C} {M_st M_st' : NMap (ExEntr
       have hns0 := hns_back hx_ne hns
       by_cases hvu : v = u
       · subst hvu
-        rw [hget, if_pos rfl] at hv; cases hv
+        rw [hget, ite_eq_left rfl] at hv; cases hv
         rcases (hFp_u x hfp).2 with hx0 | ⟨iu, hiu, hfp0, hvia⟩
         · exact .top hx0 hns0
         · rcases hvia with hk | ⟨hks, hd, hc⟩
           · exact .via_key hiu hfp0 hk hns0
           · exact .via_claim hiu hks hd hfp0 hc hns0
-      · rw [hget, if_neg hvu] at hv
+      · rw [hget, ite_eq_right hvu] at hv
         have hke_ne : (iv.keyEnd v).slot ≠ u := by
           unfold Isl.keyEnd; cases iv.kind <;> exact hvu
         exact .via_key hv hfp (ih hke_ne) hns0
@@ -1593,13 +1593,13 @@ private theorem accEnd_upd_back {st st' : St World C} {M_st M_st' : NMap (ExEntr
       have hns0 := hns_back hx_ne hns
       by_cases hvu : v = u
       · subst hvu
-        rw [hget, if_pos rfl] at hv; cases hv
+        rw [hget, ite_eq_left rfl] at hv; cases hv
         rcases (hFp_u x hfp).2 with hx0 | ⟨iu, hiu, hfp0, hvia⟩
         · exact .top hx0 hns0
         · rcases hvia with hk | ⟨hks0, hd0, hc⟩
           · exact .via_key hiu hfp0 hk hns0
           · exact .via_claim hiu hks0 hd0 hfp0 hc hns0
-      · rw [hget, if_neg hvu] at hv
+      · rw [hget, ite_eq_right hvu] at hv
         exact .via_claim hv hks (hw ▸ hd) hfp (ih hvu) hns0
   exact hgo hacc he_ne
 
@@ -1628,20 +1628,20 @@ private theorem kAccFrom_upd_back {O_k : Finset (End C)} {w_k : World}
     have hns0 : ¬ SealedEnd st M_st K x := fun hs => hns ((sealedEnd_congr (hw ▸ fun _ => Iff.rfl) hm).2 hs)
     by_cases hvu : v = u
     · subst hvu
-      rw [hget, if_pos rfl] at hv; cases hv
+      rw [hget, ite_eq_left rfl] at hv; cases hv
       obtain ⟨iu, hiu, hfp0, hke⟩ := (hno_enter x hfp).1 hparent
       exact .via_key hiu hfp0 (hke ▸ ih) hns0
-    · rw [hget, if_neg hvu] at hv
+    · rw [hget, ite_eq_right hvu] at hv
       exact .via_key hv hfp ih hns0
   | @via_claim_old v iv x hv hks hd hfp hparent hns ih =>
     have hm := hM_ok x (.via_claim_old hv hks hd hfp hparent hns)
     have hns0 : ¬ SealedEnd st M_st K x := fun hs => hns ((sealedEnd_congr (hw ▸ fun _ => Iff.rfl) hm).2 hs)
     by_cases hvu : v = u
     · subst hvu
-      rw [hget, if_pos rfl] at hv; cases hv
+      rw [hget, ite_eq_left rfl] at hv; cases hv
       obtain ⟨iu, hiu, hks0, hfp0, hpr⟩ := (hno_enter x hfp).2 hks hd hparent
       exact .via_claim_old hiu hks0 hd hfp0 (hpr ▸ ih) hns0
-    · rw [hget, if_neg hvu] at hv
+    · rw [hget, ite_eq_right hvu] at hv
       exact .via_claim_old hv hks hd hfp ih hns0
 
 /-- Helper: if `e ∈ O_k` is impossible and `e` is not in any `fp` of `st'`, then `KAccFrom O_k w_k st' M_st' K e` is false. -/
@@ -1704,7 +1704,7 @@ private theorem frameOk_upd_top {st st' : St World C} {u : Slot} {i' : Isl C}
     fun s i hs hnd hsh hns K hK hkacc => ?_,
     fun e ⟨K, hkacc⟩ => hsupp e ⟨K, hKAcc_back K e hkacc⟩⟩
   · obtain ⟨hs_ne, hkin0⟩ := keyInEndsIn_upd_top hget hnoOut' hnoEnd' hki
-    rw [hget, if_neg hs_ne] at hi
+    rw [hget, ite_eq_right hs_ne] at hi
     obtain ⟨hlt, hrest⟩ := hkin s i hi hnr hkin0
     refine ⟨hlt, fun hnd a haH hle => ?_⟩
     rcases hrest (hw ▸ hnd) a haH hle with
@@ -1713,23 +1713,23 @@ private theorem frameOk_upd_top {st st' : St World C} {u : Slot} {i' : Isl C}
     · exact .inr (.inl ⟨b, hb, hw ▸ hba⟩)
     · obtain ⟨ht_ne, hst', htO'⟩ := keyInStar_lift_ne hget hnoChain hst htO
       exact .inr (.inr (.inl ⟨t, it, c, f, b, hst', htO',
-        by rw [hget, if_neg ht_ne]; exact ht, hHS, hw ▸ hdb, hex⟩))
+        by rw [hget, ite_eq_right ht_ne]; exact ht, hHS, hw ▸ hdb, hex⟩))
     · exact .inr (.inr (.inr hprot))
   · by_cases hsu : s = u
-    · subst hsu; rw [hget, if_pos rfl] at hi; cases hi
+    · subst hsu; rw [hget, ite_eq_left rfl] at hi; cases hi
       exact absurd hkacc (hnoKeyAcc {a})
-    · rw [hget, if_neg hsu] at hi
+    · rw [hget, ite_eq_right hsu] at hi
       exact hR_sub s a (hkR s i hi hnr (hw ▸ hnd) a haH hah hle (hKAcc_back {a} _ hkacc)) hsu
   · have hm3 := hM_cl_acc K s i.prom hkacc
     have hns0 : ¬ SealedEnd st M_st {s.atom} (.claim s i.prom) := fun hS => by
       obtain ⟨B, b, hB, hb, hd⟩ := hS
       exact hns ⟨B, b, by rw [hm3]; exact hB, hb, hw ▸ hd⟩
     by_cases hsu : s = u
-    · subst hsu; rw [hget, if_pos rfl] at hs; cases hs
+    · subst hsu; rw [hget, ite_eq_left rfl] at hs; cases hs
       obtain ⟨iu₀, hiu₀, hpr⟩ := hClaimU K hkacc
       rw [hpr] at hns0 hkacc ⊢
       exact hkCl s iu₀ hiu₀ hnd hsh hns0 K hK (hKAcc_back K _ hkacc)
-    · rw [hget, if_neg hsu] at hs
+    · rw [hget, ite_eq_right hsu] at hs
       exact hkCl s i hs hnd hsh hns0 K hK (hKAcc_back K _ hkacc)
 
 private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C} (hP : P ≠ .key) :
@@ -1846,18 +1846,18 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
         rw [LawfulPartialMap.get?_insert] at ha
         by_cases h0 : (0 : Atom) = a
         · subst h0; exact .inr (.inr (.inr (Finset.mem_singleton_self 0)))
-        · rw [if_neg h0, get?_empty] at ha; exact absurd rfl ha
-      · refine ⟨(by rw [LawfulPartialMap.get?_insert, if_pos rfl]),
+        · rw [ite_eq_right h0, get?_empty] at ha; exact absurd rfl ha
+      · refine ⟨(by rw [LawfulPartialMap.get?_insert, ite_eq_left rfl]),
           (fun k _ _ h => by
             rw [LawfulPartialMap.get?_insert] at h
-            rw [if_neg (by omega), get?_empty] at h; cases h),
+            rw [ite_eq_right (by omega), get?_empty] at h; cases h),
           (fun _ h => by cases h),
           (fun k _ _ _ _ _ _ _ _ _ _ _ h => by
             rw [LawfulPartialMap.get?_insert] at h
-            rw [if_neg (by omega), get?_empty] at h; cases h),
+            rw [ite_eq_right (by omega), get?_empty] at h; cases h),
           (fun _ h => by simp [St.get] at h),
-          (fun s _ => ⟨by rw [LawfulPartialMap.get?_insert, if_neg (by omega), get?_empty],
-            by rw [LawfulPartialMap.get?_insert, if_neg (by omega), get?_empty]⟩)⟩
+          (fun s _ => ⟨by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega), get?_empty],
+            by rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega), get?_empty]⟩)⟩
     · isplitr
       · unfold ExHalves; iempintro
       · isplitr
@@ -2043,7 +2043,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
       by_contra h; exact absurd (hX.inv.part.ids_lt s_new h) (lt_irrefl _)
     obtain ⟨hnone2, hnone3⟩ := hp.mst.slot_none s_new hnone
     have hnone3' : get? (insert M_st (4 * s_new.nat + 2) (.slotBind ∅)) (4 * s_new.nat + 3) = none := by
-      rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hnone3
+      rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hnone3
     imod (ghost_map_insert (GF := GF) (K := Nat) (V := ExEntry C) (H := NMap)
       (4 * s_new.nat + 2) (.slotBind ∅) hnone2) $$ Hst with ⟨Hst, HKe⟩
     imod (ghost_map_insert (GF := GF) (K := Nat) (V := ExEntry C) (H := NMap)
@@ -2054,10 +2054,10 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
         get? M_st' (4 * t.nat + 2) = get? M_st (4 * t.nat + 2) ∧
         get? M_st' (4 * t.nat + 3) = get? M_st (4 * t.nat + 3) := fun t hne => by
       have hnat : t.nat ≠ s_new.nat := fun e => hne (Slot.nat_inj.1 e)
-      exact ⟨by simp only [M_st']; rw [LawfulPartialMap.get?_insert, if_neg (by omega),
-          LawfulPartialMap.get?_insert, if_neg (by omega)],
-        by simp only [M_st']; rw [LawfulPartialMap.get?_insert, if_neg (by omega),
-          LawfulPartialMap.get?_insert, if_neg (by omega)]⟩
+      exact ⟨by simp only [M_st']; rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega),
+          LawfulPartialMap.get?_insert, ite_eq_right (by omega)],
+        by simp only [M_st']; rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega),
+          LawfulPartialMap.get?_insert, ite_eq_right (by omega)]⟩
     have hget : ∀ t, (st.lend a c c p f).get t = if t = s_new then some i_new else st.get t :=
       St.get_lend st a c c p f
     have hfp : ∀ e ∈ i_new.fp, e ∈ st.O := fun e he => hpre.2.1 (by simpa [i_new, Isl.fp, Stage.fp] using he)
@@ -2095,7 +2095,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
       refine ⟨hp.po_eq,
         fun q hq => by
           have hne : q.1 ≠ s_new := fun e => hp.r_dom q hq (e ▸ hnone)
-          rw [hget, if_neg hne]; exact hp.r_dom q hq,
+          rw [hget, ite_eq_right hne]; exact hp.r_dom q hq,
         fun t j hj hop hked => by
           rw [hget] at hj; split at hj
           · cases hj; simp [i_new] at hop
@@ -2108,8 +2108,8 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
         fun a' ha' hst_d => hp.hid_spec a' ha' fun k s_b hm => by
           apply hst_d k s_b
           simp only [M_st']
-          rw [LawfulPartialMap.get?_insert, if_neg (by omega),
-            LawfulPartialMap.get?_insert, if_neg (by omega)]
+          rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega),
+            LawfulPartialMap.get?_insert, ite_eq_right (by omega)]
           exact hm,
         hp.w_top_le, hp.prot_alive, hp.dead_factor, ?_, ?_, ?_, ?_, hp.stack, ?_⟩
       · intro t it ct ft ht hHS e he
@@ -2177,31 +2177,31 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           have hns0 : ¬ SealedEnd st M_st {u.atom} (.claim u iu.prom) :=
             fun hs => hns ((sealedEnd_congr (fun _ => Iff.rfl) (hM_ne u hne)).2 hs)
           exact hp.sealedAtomClaimInv u iu hu hnd huh hns0 K hK (hacc_back K _ hne hacc)
-      · refine ⟨by simp only [M_st']; rw [LawfulPartialMap.get?_insert, if_neg (by omega),
-            LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hp.mst.top,
+      · refine ⟨by simp only [M_st']; rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega),
+            LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hp.mst.top,
           fun k t a' hm => by
             simp only [M_st'] at hm
-            rw [LawfulPartialMap.get?_insert, if_neg (by omega),
-              LawfulPartialMap.get?_insert, if_neg (by omega)] at hm
+            rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega),
+              LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm
             exact storedInv_upd_other hget rfl (storedInv_ne_of_none (hp.mst.stored k t a' hm) hnone)
               (hp.mst.stored k t a' hm),
           fun fr hfr => by
             simp only [M_st']
-            rw [LawfulPartialMap.get?_insert, if_neg (by omega),
-              LawfulPartialMap.get?_insert, if_neg (by omega)]
+            rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega),
+              LawfulPartialMap.get?_insert, ite_eq_right (by omega)]
             exact hp.mst.frames_in fr hfr,
           fun k d₀' H₀' O₀' U₀' w₀' d' H' U' w_e' O' H_hv' hm => by
             simp only [M_st'] at hm
-            rw [LawfulPartialMap.get?_insert, if_neg (by omega),
-              LawfulPartialMap.get?_insert, if_neg (by omega)] at hm
+            rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega),
+              LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm
             exact hp.mst.frames_out k d₀' H₀' O₀' U₀' w₀' d' H' U' w_e' O' H_hv' hm,
           fun t ht => by
             by_cases hts : t = s_new
             · subst hts
               refine ⟨∅, ?_⟩
               simp only [M_st']
-              rw [LawfulPartialMap.get?_insert, if_neg (by omega), LawfulPartialMap.get?_insert, if_pos rfl]
-            · rw [hget, if_neg hts] at ht
+              rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega), LawfulPartialMap.get?_insert, ite_eq_left rfl]
+            · rw [hget, ite_eq_right hts] at ht
               obtain ⟨B, hB⟩ := hp.mst.slot_dom t ht
               exact ⟨B, by rw [(hM_ne t hts).1]; exact hB⟩,
           fun t ht => by
@@ -2218,9 +2218,9 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           | top hm _ => exact hslot_ne_of_O _ (hfrO hm)
           | @via_key v iv _ hv hfp' _ _ =>
             by_cases hvu : v = s_new
-            · subst hvu; rw [hget, if_pos rfl] at hv; cases hv
+            · subst hvu; rw [hget, ite_eq_left rfl] at hv; cases hv
               exact hslot_ne_of_O _ (hfp _ hfp')
-            · rw [hget, if_neg hvu] at hv
+            · rw [hget, ite_eq_right hvu] at hv
               have hne_b : ∀ s', e ≠ .busy s' := fun s' heq => by
                 obtain ⟨c₀, f₀, hst₀, hf₀⟩ := Isl.fp_mem hfp'
                 exact Laws.fits_nobusy s' (hX.inv.bound v iv c₀ f₀ hv hst₀).2 (heq ▸ hf₀)
@@ -2240,9 +2240,9 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
               | busy s' => exact absurd rfl (hne_b s')
           | @via_claim_old v iv _ hv _ _ hfp' _ _ =>
             by_cases hvu : v = s_new
-            · subst hvu; rw [hget, if_pos rfl] at hv; cases hv
+            · subst hvu; rw [hget, ite_eq_left rfl] at hv; cases hv
               exact hslot_ne_of_O _ (hfp _ hfp')
-            · rw [hget, if_neg hvu] at hv
+            · rw [hget, ite_eq_right hvu] at hv
               have hne_b : ∀ s', e ≠ .busy s' := fun s' heq => by
                 obtain ⟨c₀, f₀, hst₀, hf₀⟩ := Isl.fp_mem hfp'
                 exact Laws.fits_nobusy s' (hX.inv.bound v iv c₀ f₀ hv hst₀).2 (heq ▸ hf₀)
@@ -2290,10 +2290,10 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
         get? M_st' (4 * t.nat + 2) = get? M_st (4 * t.nat + 2) ∧
         get? M_st' (4 * t.nat + 3) = get? M_st (4 * t.nat + 3) := fun t hne => by
       have hnat : t.nat ≠ s_new.nat := fun e => hne (Slot.nat_inj.1 e)
-      exact ⟨by simp only [M_st']; rw [LawfulPartialMap.get?_insert, if_neg (by omega)],
-        by simp only [M_st']; rw [LawfulPartialMap.get?_insert, if_neg (by omega)]⟩
+      exact ⟨by simp only [M_st']; rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)],
+        by simp only [M_st']; rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]⟩
     have hget1 : (st.lend a c c c f).get s_new = some ⟨.key .edit, c, c, .stored c f, true⟩ := by
-      rw [St.get_lend, if_pos rfl]
+      rw [St.get_lend, ite_eq_left rfl]
     have hget : ∀ t, st'.get t = if t = s_new then some i_new else st.get t := fun t => by
       have h := St.get_upd (st := st.lend a c c c f) (st' := st') hget1 rfl t
       rw [h, St.get_lend]
@@ -2337,7 +2337,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
       refine ⟨hp.po_eq,
         fun q hq => by
           have hne : q.1 ≠ s_new := fun e => hp.r_dom q hq (e ▸ hnone)
-          rw [hget, if_neg hne]; exact hp.r_dom q hq,
+          rw [hget, ite_eq_right hne]; exact hp.r_dom q hq,
         fun t j hj hop hked => by
           rw [hget] at hj; split at hj
           · cases hj; simp [i_new] at hop
@@ -2349,7 +2349,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
         hp.halves_sub, hp.dom_ex, hp.h_alive, hp.hid_sub,
         fun a' ha' hst_d => hp.hid_spec a' ha' fun k s_b hm => by
           apply hst_d k s_b
-          simp only [M_st']; rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hm,
+          simp only [M_st']; rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hm,
         hp.w_top_le, hp.prot_alive, hp.dead_factor, ?_, ?_, ?_, ?_, hp.stack, ?_⟩
       · intro t it ct ft ht hHS e he
         rw [hget] at ht; split at ht
@@ -2421,16 +2421,16 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
               · simp at h2
             | @via_key v iv _ hv hfp' _ _ =>
               by_cases hvu : v = s_new
-              · subst hvu; rw [hget, if_pos rfl] at hv; cases hv
+              · subst hvu; rw [hget, ite_eq_left rfl] at hv; cases hv
                 exact hslot_ne_of_O _ (hfp _ hfp') rfl
-              · rw [hget, if_neg hvu] at hv
+              · rw [hget, ite_eq_right hvu] at hv
                 obtain ⟨j, hj, -⟩ := hX.inv.part.claim_agree s_new i_new.prom (.inr ⟨v, iv, hv, hfp'⟩)
                 rw [hnone] at hj; cases hj
             | @via_claim v iv _ hv _ _ hfp' _ _ =>
               by_cases hvu : v = s_new
-              · subst hvu; rw [hget, if_pos rfl] at hv; cases hv
+              · subst hvu; rw [hget, ite_eq_left rfl] at hv; cases hv
                 exact hslot_ne_of_O _ (hfp _ hfp') rfl
-              · rw [hget, if_neg hvu] at hv
+              · rw [hget, ite_eq_right hvu] at hv
                 obtain ⟨j, hj, -⟩ := hX.inv.part.claim_agree s_new i_new.prom (.inr ⟨v, iv, hv, hfp'⟩)
                 rw [hnone] at hj; cases hj
           exact absurd hacc hns_c
@@ -2438,20 +2438,20 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           have hns0 : ¬ SealedEnd st M_st {u.atom} (.claim u iu.prom) :=
             fun hs => hns ((sealedEnd_congr (fun _ => Iff.rfl) (hM_ne u hne)).2 hs)
           exact hp.sealedAtomClaimInv u iu hu hnd huh hns0 K hK (hacc_back K _ hne hacc)
-      · refine ⟨by simp only [M_st']; rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hp.mst.top,
+      · refine ⟨by simp only [M_st']; rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hp.mst.top,
           fun k t a' hm => by
-            simp only [M_st'] at hm; rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm
+            simp only [M_st'] at hm; rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm
             exact storedInv_upd_other hget rfl (storedInv_ne_of_none (hp.mst.stored k t a' hm) hnone)
               (hp.mst.stored k t a' hm),
           fun fr hfr => by
-            simp only [M_st']; rw [LawfulPartialMap.get?_insert, if_neg (by omega)]; exact hp.mst.frames_in fr hfr,
+            simp only [M_st']; rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)]; exact hp.mst.frames_in fr hfr,
           fun k d₀' H₀' O₀' U₀' w₀' d' H' U' w_e' O' H_hv' hm => by
-            simp only [M_st'] at hm; rw [LawfulPartialMap.get?_insert, if_neg (by omega)] at hm
+            simp only [M_st'] at hm; rw [LawfulPartialMap.get?_insert, ite_eq_right (by omega)] at hm
             exact hp.mst.frames_out k d₀' H₀' O₀' U₀' w₀' d' H' U' w_e' O' H_hv' hm,
           fun t ht => by
             by_cases hts : t = s_new
-            · subst hts; refine ⟨∅, ?_⟩; simp only [M_st']; rw [LawfulPartialMap.get?_insert, if_pos rfl]
-            · rw [hget, if_neg hts] at ht
+            · subst hts; refine ⟨∅, ?_⟩; simp only [M_st']; rw [LawfulPartialMap.get?_insert, ite_eq_left rfl]
+            · rw [hget, ite_eq_right hts] at ht
               obtain ⟨B, hB⟩ := hp.mst.slot_dom t ht
               exact ⟨B, by rw [(hM_ne t hts).1]; exact hB⟩,
           fun t ht => by
@@ -2468,9 +2468,9 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           | top hm _ => exact hslot_ne_of_O _ (hfrO hm)
           | @via_key v iv _ hv hfp' _ _ =>
             by_cases hvu : v = s_new
-            · subst hvu; rw [hget, if_pos rfl] at hv; cases hv
+            · subst hvu; rw [hget, ite_eq_left rfl] at hv; cases hv
               exact hslot_ne_of_O _ (hfp _ hfp')
-            · rw [hget, if_neg hvu] at hv
+            · rw [hget, ite_eq_right hvu] at hv
               have hne_b : ∀ s', e ≠ .busy s' := fun s' heq => by
                 obtain ⟨c₀, f₀, hst₀, hf₀⟩ := Isl.fp_mem hfp'
                 exact Laws.fits_nobusy s' (hX.inv.bound v iv c₀ f₀ hv hst₀).2 (heq ▸ hf₀)
@@ -2490,9 +2490,9 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
               | busy s' => exact absurd rfl (hne_b s')
           | @via_claim_old v iv _ hv _ _ hfp' _ _ =>
             by_cases hvu : v = s_new
-            · subst hvu; rw [hget, if_pos rfl] at hv; cases hv
+            · subst hvu; rw [hget, ite_eq_left rfl] at hv; cases hv
               exact hslot_ne_of_O _ (hfp _ hfp')
-            · rw [hget, if_neg hvu] at hv
+            · rw [hget, ite_eq_right hvu] at hv
               have hne_b : ∀ s', e ≠ .busy s' := fun s' heq => by
                 obtain ⟨c₀, f₀, hst₀, hf₀⟩ := Isl.fp_mem hfp'
                 exact Laws.fits_nobusy s' (hX.inv.bound v iv c₀ f₀ hv hst₀).2 (heq ▸ hf₀)
@@ -2564,7 +2564,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
       refine ⟨hp.po_eq,
         fun q hq => by
           have ⟨hqR, hne⟩ := Finset.mem_filter.1 hq
-          rw [hget, if_neg hne]; exact hp.r_dom q hqR,
+          rw [hget, ite_eq_right hne]; exact hp.r_dom q hqR,
         fun t j hj hop hked a' => by
           rw [hget] at hj; split at hj
           · rename_i ht; subst ht; cases hj; intro hm; exact (Finset.mem_filter.1 hm).2 rfl
@@ -2598,7 +2598,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           fun t ht => by
             by_cases hts : t = s
             · subst hts; exact ⟨∅, hKe_eq⟩
-            · rw [hget, if_neg hts] at ht; exact hp.mst.slot_dom t ht,
+            · rw [hget, ite_eq_right hts] at ht; exact hp.mst.slot_dom t ht,
           fun t ht => by
             rw [hget] at ht; split at ht
             · cases ht
@@ -2611,7 +2611,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
               (fun _ hfp => by simp [i', Port.after, Isl.fp, Stage.fp] at hfp) h
           have hnoKeyAcc : ∀ a', ¬ KAccFrom fr.O fr.w_e (st.take s i .key c f) M_st a' (i'.keyEnd s) := fun a' =>
             not_kAccFrom_of_not_loc (fun h => hnePO (hp.po_eq ▸ mem_framesO.2 ⟨fr, hfr, h⟩))
-              (fun v iv hv hfp => hnoOut v ⟨i', by rw [hget, if_pos rfl], iv, hv, hfp⟩)
+              (fun v iv hv hfp => hnoOut v ⟨i', by rw [hget, ite_eq_left rfl], iv, hv, hfp⟩)
           exact frameOk_upd_top hget rfl hnoOut
             (fun h => hnePO (hp.po_eq ▸ mem_framesO.2 ⟨fr, hfr, h⟩))
             (noChain_of_out hX.inv.part hpre.2.1 hkO (fun h => hnePO (hp.po_eq ▸ mem_framesO.2 ⟨fr, hfr, h⟩)))
@@ -2707,17 +2707,17 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           intro _
           have hnb_v : ∀ s', iv.keyEnd v ≠ .busy s' := fun s' => by unfold Isl.keyEnd; cases iv.kind <;> nofun
           by_cases hvs : v = s
-          · subst hvs; rw [hget, if_pos rfl] at hv; cases hv
+          · subst hvs; rw [hget, ite_eq_left rfl] at hv; cases hv
             exact .via_key hpre.2.1 (hfp_sub _ hfp) (ih hnb_v) hns
-          · rw [hget, if_neg hvs] at hv
+          · rw [hget, ite_eq_right hvs] at hv
             exact .via_key hv hfp (ih hnb_v) hns
         | @via_claim v iv x hv hks hd hfp _ hns ih =>
           intro _
           have hnb_v : ∀ s', End.claim v iv.prom ≠ .busy s' := fun _ => by nofun
           by_cases hvs : v = s
-          · subst hvs; rw [hget, if_pos rfl] at hv; cases hv
+          · subst hvs; rw [hget, ite_eq_left rfl] at hv; cases hv
             exact .via_claim hpre.2.1 hks hd (hfp_sub _ hfp) (ih hnb_v) hns
-          · rw [hget, if_neg hvs] at hv
+          · rw [hget, ite_eq_right hvs] at hv
             exact .via_claim hv hks hd hfp (ih hnb_v) hns
       exact hgo hacc hnb_e
     have hKAcc_back : ∀ (O_k : Finset (End C)) (w_k : World) a' e,
@@ -2784,19 +2784,19 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
               | both => exact absurd hpre.2.2.2.1 (by rw [hkj]; nofun)
               | shown => exact absurd hpre.2.2.2.1 (by rw [hkj]; nofun)
               | view q =>
-                have hi' : st'.get t = some i' := by rw [hget, if_pos rfl]
+                have hi' : st'.get t = some i' := by rw [hget, ite_eq_left rfl]
                 rcases reading_entry hinv' hi' rfl with ⟨hsh, -⟩ | ⟨⟨x, hx⟩, -⟩ | ⟨-, hd⟩
                 · simp [i', hkj] at hsh
                 · obtain ⟨hkt, -⟩ := key_agree_of_keyEnd hinv'.part hi' (.inr ⟨x, hx⟩)
                   rw [hkd'] at hkt; cases hkt
                 · exact hd
-            exact ⟨i', by rw [hget, if_pos rfl], hkj, hkd', .inl hdead⟩
+            exact ⟨i', by rw [hget, ite_eq_left rfl], hkj, hkd', .inl hdead⟩
           · exact storedInv_upd_other hget rfl hts hS,
           hp.mst.frames_in, hp.mst.frames_out,
           fun t ht => by
             by_cases hts : t = s
             · subst hts; exact hp.mst.slot_dom t (by rw [hpre.2.1]; nofun)
-            · rw [hget, if_neg hts] at ht; exact hp.mst.slot_dom t ht,
+            · rw [hget, ite_eq_right hts] at ht; exact hp.mst.slot_dom t ht,
           fun t ht => by
             rw [hget] at ht; split at ht
             · cases ht
@@ -2847,44 +2847,44 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
                 | key => exact absurd rfl hP
                 | view q =>
                   obtain ⟨h1, h2⟩ := Seat.HS.unique hHS (.inl hpre.2.2.1)
-                  exact ⟨i', by rw [hget, if_pos rfl], .inr (by simp [i', Port.after, h1, h2])⟩
+                  exact ⟨i', by rw [hget, ite_eq_left rfl], .inr (by simp [i', Port.after, h1, h2])⟩
                 | claim =>
                   have h_in : ∃ z, st'.KeyIn z u := by
                     cases htu' with
                     | refl =>
-                      rw [hget, if_pos rfl] at hj
+                      rw [hget, ite_eq_left rfl] at hj
                       have hjeq := Option.some.inj hj
                       rw [← hjeq] at hnr
                       simp [i', Port.after, needReadyB] at hnr
                     | tail _ hzu => exact ⟨_, hzu⟩
                   obtain ⟨z, _, _, iu', hiu', hfp_u⟩ := h_in
-                  rw [hget, if_pos rfl] at hiu'; cases hiu'
+                  rw [hget, ite_eq_left rfl] at hiu'; cases hiu'
                   simp [i', Port.after, Isl.fp, Stage.fp] at hfp_u
                 | shown =>
                   have h_in : ∃ z, st'.KeyIn z u := by
                     cases htu' with
                     | refl =>
-                      rw [hget, if_pos rfl] at hj
+                      rw [hget, ite_eq_left rfl] at hj
                       have hjeq := Option.some.inj hj
                       rw [← hjeq] at hnr
                       simp [i', Port.after, needReadyB] at hnr
                     | tail _ hzu => exact ⟨_, hzu⟩
                   obtain ⟨z, _, _, iu', hiu', hfp_u⟩ := h_in
-                  rw [hget, if_pos rfl] at hiu'; cases hiu'
+                  rw [hget, ite_eq_left rfl] at hiu'; cases hiu'
                   simp [i', Port.after, Isl.fp, Stage.fp] at hfp_u
                 | both =>
                   have h_in : ∃ z, st'.KeyIn z u := by
                     cases htu' with
                     | refl =>
-                      rw [hget, if_pos rfl] at hj
+                      rw [hget, ite_eq_left rfl] at hj
                       have hjeq := Option.some.inj hj
                       rw [← hjeq] at hnr
                       simp [i', Port.after, needReadyB] at hnr
                     | tail _ hzu => exact ⟨_, hzu⟩
                   obtain ⟨z, _, _, iu', hiu', hfp_u⟩ := h_in
-                  rw [hget, if_pos rfl] at hiu'; cases hiu'
+                  rw [hget, ite_eq_left rfl] at hiu'; cases hiu'
                   simp [i', Port.after, Isl.fp, Stage.fp] at hfp_u
-              · exact ⟨iu, by rw [hget, if_neg hus]; exact hu, hHS⟩
+              · exact ⟨iu, by rw [hget, ite_eq_right hus]; exact hu, hHS⟩
             obtain ⟨iu', hiu', hHS'⟩ := hu_hs
             exact .inr (.inr (.inl ⟨u, iu', cu, fu, b, htu', ⟨r, ir, hur', hr', hmemr⟩, hiu', hHS', hdb, hex⟩))
           · exact .inr (.inr (.inr hprot))⟩
@@ -2892,13 +2892,13 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
         readySetInv_mono (Finset.Subset.refl R) fun q _ => by
           by_cases hts : q.1 = s
           · unfold ReadyEntry
-            rw [hget, if_pos hts, hts, hpre.2.1]
+            rw [hget, ite_eq_left hts, hts, hpre.2.1]
             dsimp only
             cases hnb : needReadyB i' with
             | false => simp only [Bool.false_eq_true, ↓reduceIte]; exact Affine.affine
             | true =>
               rw [hnr_imp hnb]; simp only [↓reduceIte]; exact (by rfl)
-          · exact readyEntry_congr rfl (by rw [hget, if_neg hts])
+          · exact readyEntry_congr rfl (by rw [hget, ite_eq_right hts])
       iapply hRM $$ HR
   ep_put_key {P_O L st s i c₀ c' f f' P_in} hX hked hpre hdf'P hPO hbind := by
     unfold ExState
@@ -2933,9 +2933,9 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
         | @via_key v iv x hv hfp' _ hns ih =>
           intro _
           by_cases hvs : v = s
-          · subst hvs; rw [hget, if_pos rfl] at hv; cases hv
+          · subst hvs; rw [hget, ite_eq_left rfl] at hv; cases hv
             exact .top (hfp x hfp') hns
-          · rw [hget, if_neg hvs] at hv
+          · rw [hget, ite_eq_right hvs] at hv
             have hne_v : iv.keyEnd v ≠ i'.keyEnd s := fun eq => hvs (by
               simpa [keyEnd_slot] using congrArg End.slot eq)
             exact .via_key hv hfp' (ih hne_v) hns
@@ -2943,7 +2943,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           intro _
           by_cases hvs : v = s
           · subst hvs; exact absurd hd hal_s
-          · rw [hget, if_neg hvs] at hv
+          · rw [hget, ite_eq_right hvs] at hv
             have hne_v : End.claim v iv.prom ≠ i'.keyEnd s := by unfold Isl.keyEnd; simp [i', hked]
             exact .via_claim hv hks hd hfp' (ih hne_v) hns
       exact hgo hacc hne
@@ -2993,7 +2993,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           fun t ht => by
             by_cases hts : t = s
             · subst hts; exact hp.mst.slot_dom t (by rw [hpre.1]; nofun)
-            · rw [hget, if_neg hts] at ht; exact hp.mst.slot_dom t ht,
+            · rw [hget, ite_eq_right hts] at ht; exact hp.mst.slot_dom t ht,
           fun t ht => by
             rw [hget] at ht; split at ht
             · cases ht
@@ -3003,7 +3003,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           have hfrO : fr.O ⊆ st.O := fun e he => hPO (hp.po_eq ▸ mem_framesO.2 ⟨fr, hfr, he⟩)
           have hnoKeyAcc : ∀ a', ¬ KAccFrom fr.O fr.w_e (st.put s i .key c' c' f') M_st a' (i'.keyEnd s) := fun a' =>
             not_kAccFrom_of_not_loc (fun h => hnotO (hfrO h))
-              (fun v iv hv hfp' => hnoOut v ⟨i', by rw [hget, if_pos rfl], iv, hv, hfp'⟩)
+              (fun v iv hv hfp' => hnoOut v ⟨i', by rw [hget, ite_eq_left rfl], iv, hv, hfp'⟩)
           have hnd_wk : ¬ dead fr.w_e s.atom := fun hd =>
             hal_s (IWorld.dead_mono (le_trans (hp.stack.le_top fr hfr).2.1 hp.w_top_le) hd)
           have hKAcc_back : ∀ a' e, KAccFrom fr.O fr.w_e (st.put s i .key c' c' f') M_st a' e →
@@ -3051,15 +3051,15 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
         exact .top (Finset.mem_of_mem_erase (by simpa using hm')) hns
       | @via_key v iv x hv hfp' _ hns ih =>
         by_cases hvs : v = s
-        · subst hvs; rw [hget, if_pos rfl] at hv; cases hv
+        · subst hvs; rw [hget, ite_eq_left rfl] at hv; cases hv
           exact .via_key hpre.1 (hfp_eq ▸ hfp') ih hns
-        · rw [hget, if_neg hvs] at hv
+        · rw [hget, ite_eq_right hvs] at hv
           exact .via_key hv hfp' ih hns
       | @via_claim v iv x hv hks hd hfp' _ hns ih =>
         by_cases hvs : v = s
-        · subst hvs; rw [hget, if_pos rfl] at hv; cases hv
+        · subst hvs; rw [hget, ite_eq_left rfl] at hv; cases hv
           exact .via_claim hpre.1 hks hd (hfp_eq ▸ hfp') ih hns
-        · rw [hget, if_neg hvs] at hv
+        · rw [hget, ite_eq_right hvs] at hv
           exact .via_claim hv hks hd hfp' ih hns
     have hKAcc_back : ∀ (O_k : Finset (End C)) (w_k : World) a' e,
         KAccFrom O_k w_k st' M_st a' e → KAccFrom O_k w_k st M_st a' e := fun O_k w_k a' e h =>
@@ -3113,13 +3113,13 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
               · obtain ⟨hkt, -⟩ := key_agree_of_keyEnd hX.inv.part hpre.1 (.inr ⟨x, hx⟩)
                 rw [hkd] at hkt; cases hkt
               · exact hd
-            exact ⟨i', by rw [hget, if_pos rfl], hkj, hkd, .inl hdead⟩
+            exact ⟨i', by rw [hget, ite_eq_left rfl], hkj, hkd, .inl hdead⟩
           · exact storedInv_upd_other hget rfl hts hS,
           hp.mst.frames_in, hp.mst.frames_out,
           fun t ht => by
             by_cases hts : t = s
             · subst hts; exact hp.mst.slot_dom t (by rw [hpre.1]; nofun)
-            · rw [hget, if_neg hts] at ht; exact hp.mst.slot_dom t ht,
+            · rw [hget, ite_eq_right hts] at ht; exact hp.mst.slot_dom t ht,
           fun t ht => by
             rw [hget] at ht; split at ht
             · cases ht
@@ -3167,8 +3167,8 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
               · subst hus
                 rw [hpre.1] at hu; cases hu
                 obtain ⟨h1, h2⟩ := Seat.HS.unique hHS (.inr hread)
-                exact ⟨i', by rw [hget, if_pos rfl], .inl (by simp [i', h1, h2])⟩
-              · exact ⟨iu, by rw [hget, if_neg hus]; exact hu, hHS⟩
+                exact ⟨i', by rw [hget, ite_eq_left rfl], .inl (by simp [i', h1, h2])⟩
+              · exact ⟨iu, by rw [hget, ite_eq_right hus]; exact hu, hHS⟩
             obtain ⟨iu', hiu', hHS'⟩ := hu_hs
             exact .inr (.inr (.inl ⟨u, iu', cu, fu, b, htu', ⟨r, ir, hur', hr', hmemr⟩, hiu', hHS', hdb, hex⟩))
           · exact .inr (.inr (.inr hprot))⟩
@@ -3176,13 +3176,13 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
         readySetInv_mono (Finset.Subset.refl R) fun q' _ => by
           by_cases hts : q'.1 = s
           · unfold ReadyEntry
-            rw [hget, if_pos hts, hts, hpre.1]
+            rw [hget, ite_eq_left hts, hts, hpre.1]
             dsimp only
             rw [hnr_eq]
             cases needReadyB i with
             | false => simp only [Bool.false_eq_true, ↓reduceIte]; exact (by rfl)
             | true => simp only [↓reduceIte]; exact (by rfl)
-          · exact readyEntry_congr rfl (by rw [hget, if_neg hts])
+          · exact readyEntry_congr rfl (by rw [hget, ite_eq_right hts])
       iapply hRM $$ HR
   ep_gout {P_O st s i c f} hX hi hsh hst hkO hnePO hPO := by
     unfold ExState
@@ -3258,8 +3258,8 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
                     · exact .inr ⟨u, i, hi, by simpa [Isl.fp, Stage.fp, hst, Port.release] using h4⟩
                   · simp at h2
                 · by_cases hvu : v = u
-                  · subst hvu; rw [hget, if_pos rfl] at hv; cases hv; simp [i', Port.after, Isl.fp, Stage.fp] at hfp'
-                  · rw [hget, if_neg hvu] at hv; exact .inr ⟨v, iv, hv, hfp'⟩
+                  · subst hvu; rw [hget, ite_eq_left rfl] at hv; cases hv; simp [i', Port.after, Isl.fp, Stage.fp] at hfp'
+                  · rw [hget, ite_eq_right hvu] at hv; exact .inr ⟨v, iv, hv, hfp'⟩
               obtain ⟨j, hj, -, -, hne_sh⟩ := hX.inv.part.claim_agree u i.prom hloc0
               rw [hi] at hj; cases hj; exact hne_sh hsh
             exact absurd hacc hno_cl
@@ -3272,7 +3272,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           fun t ht => by
             by_cases hts : t = s
             · subst hts; exact ⟨∅, hKe_eq⟩
-            · rw [hget, if_neg hts] at ht; exact hp.mst.slot_dom t ht,
+            · rw [hget, ite_eq_right hts] at ht; exact hp.mst.slot_dom t ht,
           fun t ht => by
             rw [hget] at ht; split at ht
             · cases ht
@@ -3285,7 +3285,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
               (fun _ hfp => by simp [i', Port.after, Isl.fp, Stage.fp] at hfp) h
           have hnoKeyAcc : ∀ a', ¬ KAccFrom fr.O fr.w_e (st.take s i .key c f) M_st a' (i'.keyEnd s) := fun a' =>
             not_kAccFrom_of_not_loc (fun h => hnePO (hp.po_eq ▸ mem_framesO.2 ⟨fr, hfr, h⟩))
-              (fun v iv hv hfp => hnoOut v ⟨i', by rw [hget, if_pos rfl], iv, hv, hfp⟩)
+              (fun v iv hv hfp => hnoOut v ⟨i', by rw [hget, ite_eq_left rfl], iv, hv, hfp⟩)
           exact frameOk_upd_top hget rfl hnoOut
             (fun h => hnePO (hp.po_eq ▸ mem_framesO.2 ⟨fr, hfr, h⟩))
             (noChain_of_out hX.inv.part hi hkO (fun h => hnePO (hp.po_eq ▸ mem_framesO.2 ⟨fr, hfr, h⟩)))
@@ -3318,17 +3318,17 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
         | @via_key v iv x hv hfp' _ hns ih =>
           intro _
           by_cases hvs : v = s
-          · subst hvs; rw [hget, if_pos rfl] at hv; cases hv
+          · subst hvs; rw [hget, ite_eq_left rfl] at hv; cases hv
             exact .top (hfp x hfp') hns
-          · rw [hget, if_neg hvs] at hv
+          · rw [hget, ite_eq_right hvs] at hv
             have hne_v : iv.keyEnd v ≠ i'.keyEnd s := fun eq => hvs (by
               simpa [keyEnd_slot] using congrArg End.slot eq)
             exact .via_key hv hfp' (ih hne_v) hns
         | @via_claim v iv x hv hks hd hfp' _ hns ih =>
           intro _
           by_cases hvs : v = s
-          · subst hvs; rw [hget, if_pos rfl] at hv; cases hv; exact absurd hsh hks
-          · rw [hget, if_neg hvs] at hv
+          · subst hvs; rw [hget, ite_eq_left rfl] at hv; cases hv; exact absurd hsh hks
+          · rw [hget, ite_eq_right hvs] at hv
             have hne_v : End.claim v iv.prom ≠ i'.keyEnd s := by unfold Isl.keyEnd; simp [i', hsh]
             exact .via_claim hv hks hd hfp' (ih hne_v) hns
       exact hgo hacc hne
@@ -3378,7 +3378,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           fun t ht => by
             by_cases hts : t = s
             · subst hts; exact hp.mst.slot_dom t (by rw [hi]; nofun)
-            · rw [hget, if_neg hts] at ht; exact hp.mst.slot_dom t ht,
+            · rw [hget, ite_eq_right hts] at ht; exact hp.mst.slot_dom t ht,
           fun t ht => by
             rw [hget] at ht; split at ht
             · cases ht
@@ -3388,7 +3388,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           have hfrO : fr.O ⊆ st.O := fun e he => hPO (hp.po_eq ▸ mem_framesO.2 ⟨fr, hfr, he⟩)
           have hnoKeyAcc : ∀ a', ¬ KAccFrom fr.O fr.w_e (st.put s i .key c' c' f') M_st a' (i'.keyEnd s) := fun a' =>
             not_kAccFrom_of_not_loc (fun h => hnotO (hfrO h))
-              (fun v iv hv hfp' => hnoOut v ⟨i', by rw [hget, if_pos rfl], iv, hv, hfp'⟩)
+              (fun v iv hv hfp' => hnoOut v ⟨i', by rw [hget, ite_eq_left rfl], iv, hv, hfp'⟩)
           have hKAcc_back : ∀ a' e, KAccFrom fr.O fr.w_e (st.put s i .key c' c' f') M_st a' e →
               KAccFrom fr.O fr.w_e st M_st a' e := fun a' e h =>
             kAccFrom_upd_back hget rfl (fun _ _ => ⟨rfl, rfl⟩)
@@ -3432,9 +3432,9 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
         | @via_key v iv x hv hfp' _ hns ih =>
           intro _
           by_cases hvs : v = s
-          · subst hvs; rw [hget, if_pos rfl] at hv; cases hv
+          · subst hvs; rw [hget, ite_eq_left rfl] at hv; cases hv
             exact .via_key hpre.1 hfp' (.top hpre.2.1 (hns_key a')) hns
-          · rw [hget, if_neg hvs] at hv
+          · rw [hget, ite_eq_right hvs] at hv
             have hne_v : iv.keyEnd v ≠ i'.keyEnd s := fun eq => hvs (by
               simpa [keyEnd_slot] using congrArg End.slot eq)
             exact .via_key hv hfp' (ih hne_v) hns
@@ -3442,9 +3442,9 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           intro _
           have hne_v : End.claim v iv.prom ≠ i'.keyEnd s := by unfold Isl.keyEnd; simp [i']
           by_cases hvs : v = s
-          · subst hvs; rw [hget, if_pos rfl] at hv; cases hv
+          · subst hvs; rw [hget, ite_eq_left rfl] at hv; cases hv
             exact .via_claim hpre.1 (by rw [hked]; nofun) hd hfp' (ih hne_v) hns
-          · rw [hget, if_neg hvs] at hv
+          · rw [hget, ite_eq_right hvs] at hv
             exact .via_claim hv hks hd hfp' (ih hne_v) hns
       exact hgo hacc hne
     set R' : Finset (Slot × Atom) := R.filter fun q => q.1 ≠ s
@@ -3457,7 +3457,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
       refine ⟨hp.po_eq,
         fun q hq => by
           have ⟨hqR, hne⟩ := Finset.mem_filter.1 hq
-          rw [hget, if_neg hne]; exact hp.r_dom q hqR,
+          rw [hget, ite_eq_right hne]; exact hp.r_dom q hqR,
         fun t j hj hop hked' a' => by
           rw [hget] at hj; split at hj
           · cases hj; simp [i'] at hked'
@@ -3494,7 +3494,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           fun t ht => by
             by_cases hts : t = s
             · subst hts; exact ⟨∅, hKe_eq⟩
-            · rw [hget, if_neg hts] at ht; exact hp.mst.slot_dom t ht,
+            · rw [hget, ite_eq_right hts] at ht; exact hp.mst.slot_dom t ht,
           fun t ht => by
             rw [hget] at ht; split at ht
             · cases ht
@@ -3504,7 +3504,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           have hfrO : fr.O ⊆ st.O := fun e he => hPO (hp.po_eq ▸ mem_framesO.2 ⟨fr, hfr, he⟩)
           have hnoKeyAcc : ∀ a', ¬ KAccFrom fr.O fr.w_e (st.retag s i .own) M_st a' (i'.keyEnd s) := fun a' =>
             not_kAccFrom_of_not_loc (fun h => hnotLoc (.inl (hfrO h)))
-              (fun v iv hv hfp' => hnoOut v ⟨i', by rw [hget, if_pos rfl], iv, hv, hfp'⟩)
+              (fun v iv hv hfp' => hnoOut v ⟨i', by rw [hget, ite_eq_left rfl], iv, hv, hfp'⟩)
           have hKAcc_back : ∀ a' e, KAccFrom fr.O fr.w_e (st.retag s i .own) M_st a' e →
               KAccFrom fr.O fr.w_e st M_st a' e := fun a' e h =>
             kAccFrom_upd_back hget rfl (fun _ _ => ⟨rfl, rfl⟩)
@@ -3556,30 +3556,30 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           · exact .top (Finset.mem_of_mem_erase h1) hns
           · rw [Finset.mem_singleton] at h2; exact absurd h2 hxe
       | @via_key v iv x hv hfp' _ hns ih =>
-        have hxe : x ≠ i'.keyEnd s := fun eq => hnoOut v ⟨i', by rw [hget, if_pos rfl], iv, hv, eq ▸ hfp'⟩
-        rw [if_neg hxe]
+        have hxe : x ≠ i'.keyEnd s := fun eq => hnoOut v ⟨i', by rw [hget, ite_eq_left rfl], iv, hv, eq ▸ hfp'⟩
+        rw [ite_eq_right hxe]
         by_cases hvs : v = s
-        · subst hvs; rw [hget, if_pos rfl] at hv; cases hv
-          rw [if_pos rfl] at ih
+        · subst hvs; rw [hget, ite_eq_left rfl] at hv; cases hv
+          rw [ite_eq_left rfl] at ih
           exact .via_key hpre.1 hfp' ih hns
-        · rw [hget, if_neg hvs] at hv
+        · rw [hget, ite_eq_right hvs] at hv
           have hne_v : iv.keyEnd v ≠ i'.keyEnd s := fun eq => hvs (by
             simpa [keyEnd_slot] using congrArg End.slot eq)
-          rw [if_neg hne_v] at ih
+          rw [ite_eq_right hne_v] at ih
           exact .via_key hv hfp' ih hns
       | @via_claim v iv x hv hks hd hfp' _ hns ih =>
-        have hxe : x ≠ i'.keyEnd s := fun eq => hnoOut v ⟨i', by rw [hget, if_pos rfl], iv, hv, eq ▸ hfp'⟩
-        rw [if_neg hxe]
+        have hxe : x ≠ i'.keyEnd s := fun eq => hnoOut v ⟨i', by rw [hget, ite_eq_left rfl], iv, hv, eq ▸ hfp'⟩
+        rw [ite_eq_right hxe]
         have hne_v : End.claim v iv.prom ≠ i'.keyEnd s := by unfold Isl.keyEnd; simp [i']
-        rw [if_neg hne_v] at ih
+        rw [ite_eq_right hne_v] at ih
         by_cases hvs : v = s
-        · subst hvs; rw [hget, if_pos rfl] at hv; cases hv
+        · subst hvs; rw [hget, ite_eq_left rfl] at hv; cases hv
           have hne_sh : i.kind ≠ .show := by
             intro hsh; rcases hm with rfl | ⟨hkown, rfl⟩
             · have := hpre.2.2; rw [hsh] at this; exact False.elim this
             · rw [hsh] at hkown; cases hkown
           exact .via_claim hpre.1 hne_sh hd hfp' ih hns
-        · rw [hget, if_neg hvs] at hv
+        · rw [hget, ite_eq_right hvs] at hv
           exact .via_claim hv hks hd hfp' ih hns
     imodintro
     iexists M_ex, H, R, M_st, d_top, H_top, O_cur, U_top, w_top, D_pers, Fs
@@ -3609,17 +3609,17 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           have h0 := hacc_back {a'} _ hacc
           rw [hget] at hj; split at hj
           · rename_i hts; subst hts; cases hj
-            rw [if_pos rfl] at h0
+            rw [ite_eq_left rfl] at h0
             exact hp.slotInv t i hpre.1 (hnr_imp hnr) a' haH hnd hle h0
           · rename_i hne
             have hne_k : j.keyEnd t ≠ i'.keyEnd s := fun eq => hne (by
               simpa [keyEnd_slot] using congrArg End.slot eq)
-            rw [if_neg hne_k] at h0
+            rw [ite_eq_right hne_k] at h0
             exact hp.slotInv t j hj hnr a' haH hnd hle h0,
         fun u iu hu hnd huh hns K hK hacc => by
           have h0 := hacc_back K _ hacc
           have hne_c : End.claim u iu.prom ≠ i'.keyEnd s := by unfold Isl.keyEnd; simp [i']
-          rw [if_neg hne_c] at h0
+          rw [ite_eq_right hne_c] at h0
           rw [hget] at hu; split at hu
           · rename_i hus; subst hus; cases hu
             exact hp.sealedAtomClaimInv u i hpre.1 hnd huh hns K hK h0
@@ -3631,7 +3631,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           fun t ht => by
             by_cases hts : t = s
             · subst hts; exact hp.mst.slot_dom t (by rw [hpre.1]; nofun)
-            · rw [hget, if_neg hts] at ht; exact hp.mst.slot_dom t ht,
+            · rw [hget, ite_eq_right hts] at ht; exact hp.mst.slot_dom t ht,
           fun t ht => by
             rw [hget] at ht; split at ht
             · cases ht
@@ -3640,7 +3640,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
         fun fr hfr => by
           have hnoKeyAcc : ∀ a', ¬ KAccFrom fr.O fr.w_e (st.retag s i m) M_st a' (i'.keyEnd s) := fun a' =>
             not_kAccFrom_of_not_loc (hnoEnd fr hfr)
-              (fun v iv hv hfp' => hnoOut v ⟨i', by rw [hget, if_pos rfl], iv, hv, hfp'⟩)
+              (fun v iv hv hfp' => hnoOut v ⟨i', by rw [hget, ite_eq_left rfl], iv, hv, hfp'⟩)
           have hne_sh : i.kind ≠ .show := by
             intro hsh; rcases hm with rfl | ⟨hkown, rfl⟩
             · have := hpre.2.2; rw [hsh] at this; exact False.elim this
@@ -3658,7 +3658,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
         readySetInv_mono (Finset.Subset.refl R) fun q _ => by
           by_cases hts : q.1 = s
           · unfold ReadyEntry
-            rw [hget, if_pos hts, hts, hpre.1]
+            rw [hget, ite_eq_left hts, hts, hpre.1]
             dsimp only
             rcases hm with rfl | ⟨hkown, rfl⟩
             · simp only [i', needReadyB, Bool.and_false, Bool.false_eq_true, ↓reduceIte]; exact Affine.affine
@@ -3672,7 +3672,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
                 iframe HZs
                 ipureintro
                 exact ⟨hw₀, hunf, fun _ => (hown hkown).1, fun h => by simp [i'] at h⟩
-          · exact readyEntry_congr rfl (by rw [hget, if_neg hts])
+          · exact readyEntry_congr rfl (by rw [hget, ite_eq_right hts])
       iapply hRM $$ HR
   ep_drop {P_O st s i} hX hpre hnePO _ := by
     unfold ExState
@@ -3691,12 +3691,12 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
       | top hm hns => exact .top (Finset.mem_of_mem_erase hm) hns
       | @via_key v iv x hv hfp' _ hns ih =>
         by_cases hvs : v = s
-        · subst hvs; rw [hget, if_pos rfl] at hv; cases hv; exact .via_key hpre.1 hfp' ih hns
-        · rw [hget, if_neg hvs] at hv; exact .via_key hv hfp' ih hns
+        · subst hvs; rw [hget, ite_eq_left rfl] at hv; cases hv; exact .via_key hpre.1 hfp' ih hns
+        · rw [hget, ite_eq_right hvs] at hv; exact .via_key hv hfp' ih hns
       | @via_claim v iv x hv hks hd hfp' _ hns ih =>
         by_cases hvs : v = s
-        · subst hvs; rw [hget, if_pos rfl] at hv; cases hv; exact .via_claim hpre.1 hks hd hfp' ih hns
-        · rw [hget, if_neg hvs] at hv; exact .via_claim hv hks hd hfp' ih hns
+        · subst hvs; rw [hget, ite_eq_left rfl] at hv; cases hv; exact .via_claim hpre.1 hks hd hfp' ih hns
+        · rw [hget, ite_eq_right hvs] at hv; exact .via_claim hv hks hd hfp' ih hns
     imodintro
     iexists M_ex, H, R, M_st, d_top, H_top, O_cur, U_top, w_top, D_pers, Fs
     iframe Hex HH Hst HHv HOw HDp
@@ -3736,7 +3736,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           fun t ht => by
             by_cases hts : t = s
             · subst hts; exact hp.mst.slot_dom t (by rw [hpre.1]; nofun)
-            · rw [hget, if_neg hts] at ht; exact hp.mst.slot_dom t ht,
+            · rw [hget, ite_eq_right hts] at ht; exact hp.mst.slot_dom t ht,
           fun t ht => by
             rw [hget] at ht; split at ht
             · cases ht
@@ -3745,7 +3745,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
         fun fr hfr => by
           have hnoKeyAcc : ∀ a', ¬ KAccFrom fr.O fr.w_e (st.drop s i) M_st a' (i'.keyEnd s) := fun a' =>
             not_kAccFrom_of_not_loc (fun h => hnePO (hp.po_eq ▸ mem_framesO.2 ⟨fr, hfr, h⟩))
-              (fun v iv hv hfp' => hnoOut v ⟨i', by rw [hget, if_pos rfl], iv, hv, hfp'⟩)
+              (fun v iv hv hfp' => hnoOut v ⟨i', by rw [hget, ite_eq_left rfl], iv, hv, hfp'⟩)
           have hKAcc_back : ∀ a' e, KAccFrom fr.O fr.w_e (st.drop s i) M_st a' e →
               KAccFrom fr.O fr.w_e st M_st a' e := fun a' e h =>
             kAccFrom_upd_back hget rfl (fun _ _ => ⟨rfl, rfl⟩)
@@ -3807,12 +3807,12 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
       | top hm hns => exact .top (Finset.mem_of_mem_erase hm) hns
       | @via_key v iv x hv hfp' _ hns ih =>
         by_cases hvs : v = s
-        · subst hvs; rw [hget, if_pos rfl] at hv; cases hv; exact .via_key hpre.1 hfp' ih hns
-        · rw [hget, if_neg hvs] at hv; exact .via_key hv hfp' ih hns
+        · subst hvs; rw [hget, ite_eq_left rfl] at hv; cases hv; exact .via_key hpre.1 hfp' ih hns
+        · rw [hget, ite_eq_right hvs] at hv; exact .via_key hv hfp' ih hns
       | @via_claim v iv x hv hks hd hfp' _ hns ih =>
         by_cases hvs : v = s
-        · subst hvs; rw [hget, if_pos rfl] at hv; cases hv; exact .via_claim hpre.1 hks hd hfp' ih hns
-        · rw [hget, if_neg hvs] at hv; exact .via_claim hv hks hd hfp' ih hns
+        · subst hvs; rw [hget, ite_eq_left rfl] at hv; cases hv; exact .via_claim hpre.1 hks hd hfp' ih hns
+        · rw [hget, ite_eq_right hvs] at hv; exact .via_claim hv hks hd hfp' ih hns
     imodintro
     iexists M_ex, H, R, M_st, d_top, H_top, O_cur, U_top, w_top, D_pers, Fs
     iframe Hex HH Hst HHv HOw HDp
@@ -3852,7 +3852,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
           fun t ht => by
             by_cases hts : t = s
             · subst hts; exact hp.mst.slot_dom t (by rw [hpre.1]; nofun)
-            · rw [hget, if_neg hts] at ht; exact hp.mst.slot_dom t ht,
+            · rw [hget, ite_eq_right hts] at ht; exact hp.mst.slot_dom t ht,
           fun t ht => by
             rw [hget] at ht; split at ht
             · cases ht
@@ -3861,7 +3861,7 @@ private theorem portBind_lookup {M_st : NMap (ExEntry C)} {s : Slot} {P : Port C
         fun fr hfr => by
           have hnoKeyAcc : ∀ a', ¬ KAccFrom fr.O fr.w_e (st.dropShow s i) M_st a' (i'.keyEnd s) := fun a' =>
             not_kAccFrom_of_not_loc (fun h => hnePO (hke ▸ hp.po_eq ▸ mem_framesO.2 ⟨fr, hfr, h⟩))
-              (fun v iv hv hfp' => hnoOut v ⟨i', by rw [hget, if_pos rfl], iv, hv, hfp'⟩)
+              (fun v iv hv hfp' => hnoOut v ⟨i', by rw [hget, ite_eq_left rfl], iv, hv, hfp'⟩)
           have hKAcc_back : ∀ a' e, KAccFrom fr.O fr.w_e (st.dropShow s i) M_st a' e →
               KAccFrom fr.O fr.w_e st M_st a' e := fun a' e h =>
             kAccFrom_upd_back hget rfl (fun _ _ => ⟨rfl, rfl⟩)
@@ -3959,10 +3959,10 @@ private theorem rebind_endList (B : Finset Atom) (mb : End C → Finset Atom) :
       refine ⟨fun k' hk' => ?_, fun x hx => ?_⟩
       · rw [hunch k' fun y hy => hk' y (List.mem_cons_of_mem _ hy)]
         have hkk' : k ≠ k' := fun eq => hk' e List.mem_cons_self (eq ▸ hke)
-        rw [LawfulPartialMap.get?_insert, if_neg hkk']
+        rw [LawfulPartialMap.get?_insert, ite_eq_right hkk']
       · rcases List.mem_cons.1 hx with rfl | hx'
         · have hget_k' : get? M_st' k = some v₁ := by
-            rw [hunch k hk_ne_l, LawfulPartialMap.get?_insert, if_pos rfl]
+            rw [hunch k hk_ne_l, LawfulPartialMap.get?_insert, ite_eq_left rfl]
           cases x with
           | key r _ _ _ => obtain ⟨rfl, rfl, rfl⟩ := hspec; exact ⟨hget0, hget_k'⟩
           | «show» r _ => obtain ⟨rfl, rfl, rfl⟩ := hspec; exact ⟨hget0, hget_k'⟩
@@ -3973,13 +3973,13 @@ private theorem rebind_endList (B : Finset Atom) (mb : End C → Finset Atom) :
           cases x with
           | key r _ _ _ =>
             have hne_k : k ≠ 4 * r.nat + 2 := fun eq => hne_x (by simp [endKey, eq])
-            dsimp only at hx_res ⊢; rw [LawfulPartialMap.get?_insert, if_neg hne_k] at hx_res; exact hx_res
+            dsimp only at hx_res ⊢; rw [LawfulPartialMap.get?_insert, ite_eq_right hne_k] at hx_res; exact hx_res
           | «show» r _ =>
             have hne_k : k ≠ 4 * r.nat + 2 := fun eq => hne_x (by simp [endKey, eq])
-            dsimp only at hx_res ⊢; rw [LawfulPartialMap.get?_insert, if_neg hne_k] at hx_res; exact hx_res
+            dsimp only at hx_res ⊢; rw [LawfulPartialMap.get?_insert, ite_eq_right hne_k] at hx_res; exact hx_res
           | claim r _ =>
             have hne_k : k ≠ 4 * r.nat + 3 := fun eq => hne_x (by simp [endKey, eq])
-            dsimp only at hx_res ⊢; rw [LawfulPartialMap.get?_insert, if_neg hne_k] at hx_res; exact hx_res
+            dsimp only at hx_res ⊢; rw [LawfulPartialMap.get?_insert, ite_eq_right hne_k] at hx_res; exact hx_res
           | busy _ => trivial
     cases e with
     | key r m c p =>
@@ -4340,15 +4340,15 @@ theorem ep_take_rebind {P_O : Finset (End C)} {st : St World C} {s : Slot} {i : 
         intro _
         have hnb_v : ∀ s', iv.keyEnd v ≠ .busy s' := fun _ => by unfold Isl.keyEnd; cases iv.kind <;> nofun
         by_cases hvs : v = s
-        · subst hvs; rw [hget, if_pos rfl] at hv; cases hv; rw [hfp_empty] at hfp; cases hfp
-        · rw [hget, if_neg hvs] at hv
+        · subst hvs; rw [hget, ite_eq_left rfl] at hv; cases hv; rw [hfp_empty] at hfp; cases hfp
+        · rw [hget, ite_eq_right hvs] at hv
           exact .via_key hv hfp (ih hnb_v) fun hs => hns (hSealed_mono K x hs)
       | @via_claim v iv x hv hks hd hfp _ hns ih =>
         intro _
         have hnb_v : ∀ s', End.claim v iv.prom ≠ .busy s' := fun _ => by nofun
         by_cases hvs : v = s
-        · subst hvs; rw [hget, if_pos rfl] at hv; cases hv; rw [hfp_empty] at hfp; cases hfp
-        · rw [hget, if_neg hvs] at hv
+        · subst hvs; rw [hget, ite_eq_left rfl] at hv; cases hv; rw [hfp_empty] at hfp; cases hfp
+        · rw [hget, ite_eq_right hvs] at hv
           exact .via_claim hv hks hd hfp (ih hnb_v) fun hs => hns (hSealed_mono K x hs)
     exact hgo hacc hnb_e
   -- Backward `KAccFrom` preservation (strictly monotone `SealedEnd` + `i'.fp = ∅`!)
@@ -4359,19 +4359,19 @@ theorem ep_take_rebind {P_O : Finset (End C)} {st : St World C} {s : Slot} {i : 
     | top hm hns => exact .top hm fun hs => hns (hSealed_mono K _ hs)
     | @via_key v iv x hv hfp _ hns ih =>
       by_cases hvs : v = s
-      · subst hvs; rw [hget, if_pos rfl] at hv; cases hv; rw [hfp_empty] at hfp; cases hfp
-      · rw [hget, if_neg hvs] at hv
+      · subst hvs; rw [hget, ite_eq_left rfl] at hv; cases hv; rw [hfp_empty] at hfp; cases hfp
+      · rw [hget, ite_eq_right hvs] at hv
         exact .via_key hv hfp ih fun hs => hns (hSealed_mono K x hs)
     | @via_claim_old v iv x hv hks hd hfp _ hns ih =>
       by_cases hvs : v = s
-      · subst hvs; rw [hget, if_pos rfl] at hv; cases hv; rw [hfp_empty] at hfp; cases hfp
-      · rw [hget, if_neg hvs] at hv
+      · subst hvs; rw [hget, ite_eq_left rfl] at hv; cases hv; rw [hfp_empty] at hfp; cases hfp
+      · rw [hget, ite_eq_right hvs] at hv
         exact .via_claim_old hv hks hd hfp ih fun hs => hns (hSealed_mono K x hs)
   have hkin_sub : ∀ x y, st'.KeyIn x y → st.KeyIn x y := by
     intro x y ⟨ix, hix, iy, hiy, hmem⟩
     have hys : y ≠ s := fun heq => by
-      subst heq; rw [hget, if_pos rfl] at hiy; cases hiy; rw [hfp_empty] at hmem; cases hmem
-    rw [hget, if_neg hys] at hiy
+      subst heq; rw [hget, ite_eq_left rfl] at hiy; cases hiy; rw [hfp_empty] at hmem; cases hmem
+    rw [hget, ite_eq_right hys] at hiy
     rw [hget] at hix; split at hix
     · rename_i hxs; subst hxs; cases hix; exact ⟨i, hpre.2.1, iy, hiy, hmem⟩
     · exact ⟨ix, hix, iy, hiy, hmem⟩
@@ -4435,7 +4435,7 @@ theorem ep_take_rebind {P_O : Finset (End C)} {st : St World C} {s : Slot} {i : 
            · subst hts
              obtain ⟨j, hj, hkj, hkd, _⟩ := hS
              rw [hpre.2.1] at hj; cases hj
-             exact ⟨i', by rw [hget, if_pos rfl], hkj, by rcases hP with rfl | rfl <;> simp [i', Port.keyedAfter, hkd], .inl hdd⟩
+             exact ⟨i', by rw [hget, ite_eq_left rfl], hkj, by rcases hP with rfl | rfl <;> simp [i', Port.keyedAfter, hkd], .inl hdd⟩
            · exact storedInv_upd_other hget rfl hts hS,
          fun fr hfr => by rw [hM_mod (4 * (fr.k + 1) + 1) (.inr (by omega))]; exact hp.mst.frames_in fr hfr,
          fun k d₀ H₀ O₀ U₀ w₀ d H U w_e O H_hv hm => by
@@ -4460,7 +4460,7 @@ theorem ep_take_rebind {P_O : Finset (End C)} {st : St World C} {s : Slot} {i : 
              have ht0 : st.get t ≠ none := by
                by_cases hts : t = s
                · subst hts; rw [hpre.2.1]; nofun
-               · rw [hget, if_neg hts] at ht; exact ht
+               · rw [hget, ite_eq_right hts] at ht; exact ht
              obtain ⟨B0, hB0⟩ := hp.mst.slot_dom t ht0
              exact ⟨B0, by rw [hM_unch _ hex]; exact hB0⟩,
          fun t ht => by
@@ -4515,8 +4515,8 @@ theorem ep_take_rebind {P_O : Finset (End C)} {st : St World C} {s : Slot} {i : 
             fun e ⟨K, hkacc⟩ => hsupp e ⟨K, hKAcc_back fr.O fr.w_e K e hkacc⟩⟩
           obtain ⟨r, ir, hstar', hr', hmemr⟩ := hki
           have hts : t ≠ s := fun heq => by
-            subst heq; rw [hget, if_pos rfl] at hj; cases hj; rw [hnr_false] at hnr; cases hnr
-          rw [hget, if_neg hts] at hj
+            subst heq; rw [hget, ite_eq_left rfl] at hj; cases hj; rw [hnr_false] at hnr; cases hnr
+          rw [hget, ite_eq_right hts] at hj
           have hkin0 := keyInEndsIn_sub hkin_sub (fun r₀ ir₀ hr₀ hm => by
             rw [hget] at hr₀; split at hr₀
             · rename_i h; subst h; cases hr₀; exact ⟨i, hpre.2.1, hm⟩
@@ -4540,9 +4540,9 @@ theorem ep_take_rebind {P_O : Finset (End C)} {st : St World C} {s : Slot} {i : 
               | refl => exact hts rfl
               | tail _ hzu =>
                 obtain ⟨_, _, iu', hiu', hfp_u⟩ := hzu
-                rw [hget, if_pos rfl] at hiu'; cases hiu'; rw [hfp_empty] at hfp_u; cases hfp_u
+                rw [hget, ite_eq_left rfl] at hiu'; cases hiu'; rw [hfp_empty] at hfp_u; cases hfp_u
             exact .inr (.inr (.inl ⟨u, iu, cu, fu, b, htu', ⟨r, ir, hur', hr', hmemr⟩,
-              by rw [hget, if_neg hus]; exact hu, hHS, hdb, hex⟩))
+              by rw [hget, ite_eq_right hus]; exact hu, hHS, hdb, hex⟩))
           · exact .inr (.inr (.inr hprot))⟩
     · iapply (readySetInv_upd_false hget rfl hnr_false) $$ HR
   · iapply (bigSepL_mono_mem fun e _ => by cases e <;> exact .rfl) $$ Hbinds'

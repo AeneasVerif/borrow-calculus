@@ -141,7 +141,7 @@ theorem shareIn_T_droppable_general [Kill W A] {Δ : TyVarCtx} {Γ : LftCtx} (ι
     (ha : Forgets Δ ι.args w) (hco : CodesOk ι w) (hm : Models ι.lft Γ w)
     (hw : (Ty.adt "T" [some (.free ⟨"a"⟩)] []).WellFormed D Δ) :
     (shareIn ι (.adt "T" [some (.free ⟨"a"⟩)] [])).Droppable w := by
-  haveI : AdtsDecls D := AdtsDecls.ofDeclsNom D
+  have : AdtsDecls D := AdtsDecls.ofDeclsNom D
   have hd : D.HasTypeDecl "T" K.Ty.T := by
     simp (config := { decide := true }) [DeclCtx.HasTypeDecl, D, K.decls]
   exact ((Sound.forg_adt_of_budget (W := W) (A := A) wellFormed (Δ := Δ) (Γ := Γ) (Α := ∅) (inside := false)

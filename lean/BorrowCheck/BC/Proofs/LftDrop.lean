@@ -126,7 +126,7 @@ theorem LftVar.Drop.openLft {P : Lifetime → Prop} {k : Nat} {βs : List Lifeti
       exact Or.inl (hP _ rfl)
     · simp only [Option.bind_some, LftVar.open] at ha
       by_cases hd : d = k
-      · rw [if_pos hd] at ha
+      · rw [ite_eq_left hd] at ha
         cases hβ : (βs.map some)[i]? with
         | none => rw [hβ] at ha; cases ha
         | some β =>
@@ -137,7 +137,7 @@ theorem LftVar.Drop.openLft {P : Lifetime → Prop} {k : Nat} {βs : List Lifeti
               LftVar.free.injEq] at ha
             subst ha
             exact Or.inr (List.mem_of_getElem? hb)
-      · rw [if_neg hd] at ha
+      · rw [ite_eq_right hd] at ha
         cases ha
 
 theorem LftVar.Drop.shift {P : Lifetime → Prop} {c : Nat} {x y : Option LftVar}

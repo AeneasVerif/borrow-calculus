@@ -22,6 +22,7 @@ open BorrowCheck.BC FromBC Sound
 
 variable {D : DeclCtx} [AdtsDecls D]
 
+set_option linter.unusedVariables false in
 theorem TypeSound.of_open (hD : D.WellFormed) (LS : ∀ Δ, SubtypeLawsOpen World CAtom D Δ) (LF : ∀ Δ, ForgettableLawsOpen World CAtom D Δ) :
     TypeSound D :=
   typeSoundHf hD

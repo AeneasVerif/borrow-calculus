@@ -10,6 +10,7 @@ public import BorrowCheck.BC.Copy
 @[expose] public section
 
 set_option linter.unusedSectionVars false
+set_option linter.concreteInstances false
 
 /-! Function pointers in BC: the code of a pointer type (its skeleton and its slots), the worlds that model a
     lifetime context, and the servers of a pointer type. -/
@@ -57,7 +58,7 @@ theorem Ty.slots_mapOptLifetimes (g : Option Lifetime → Option Lifetime) :
   | resBorrow α p β f ihp ihf => simp [Ty.mapOptLifetimes, Ty.slots, LftVar.slot_mapFree, ihp, ihf]
   | adt T αs τs ih =>
     simp only [Ty.mapOptLifetimes, Ty.slots, Tys.slots_eq, List.flatMap_map, List.map_flatMap, List.map_append,
-      Function.comp_def, LftVar.slot_mapFree]
+      LftVar.slot_mapFree]
     rw [List.flatMap_congr fun τ h => ih τ h]
   | cons T n τs υs _ ihυ =>
     simp only [Ty.mapOptLifetimes, Ty.slots, Tys.slots_eq, List.flatMap_map, List.map_flatMap]

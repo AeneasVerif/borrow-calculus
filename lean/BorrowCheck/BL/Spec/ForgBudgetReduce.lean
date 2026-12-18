@@ -63,13 +63,13 @@ theorem derivPair₁_mono {w v : W} {x y : Sh A} (hv : w ≤ v) (h : DerivPair�
 theorem inGN_derivPair₁ {n : Nat} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {τ τ' : Ty}
     (h : SubtypeM D Δ Γ Α m τ τ') (h0 : m ≠ .shared) (hw : τ.WellFormed D Δ) :
     InGN W A D (DerivPair₁ W A D) n Δ Γ Α τ τ' :=
-  fun ι w ha hm v hv hΑ => .inl ⟨Δ, Γ, Α, m, τ, τ', ι, w, h, h0, hw, ha.2.1, ha.2.2, fun a h' => (ha.1 a h').1, hm, hv,
+  fun ι w ha hm _ hv hΑ => .inl ⟨Δ, Γ, Α, m, τ, τ', ι, w, h, h0, hw, ha.2.1, ha.2.2, fun a h' => (ha.1 a h').1, hm, hv,
     hΑ, rfl, rfl⟩
 
 theorem topGN_derivPair₁ {n : Nat} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool} {α : Option LftVar}
     {τ_p τ_c : Ty} (h : Forgettable D Δ Γ Α inside (.mutBorrow α τ_p τ_c)) (hw : (Ty.mutBorrow α τ_p τ_c).WellFormed D Δ) :
     TopGN W A D (DerivPair₁ W A D) n Δ Γ τ_c :=
-  fun ι w ha hm v hv => .inr (.inr ⟨Δ, Γ, Α, inside, α, τ_p, τ_c, ι, w, h, hw, ha.2.1, ha.2.2,
+  fun ι w ha hm _ hv => .inr (.inr ⟨Δ, Γ, Α, inside, α, τ_p, τ_c, ι, w, h, hw, ha.2.1, ha.2.2,
     fun a h' => (ha.1 a h').1, hm, hv, rfl, rfl⟩)
 
 variable [AdtsDecls D] (hD : D.WellFormed)
@@ -138,7 +138,7 @@ theorem candOf₁_le {w : W} {x y : Sh A} (h : CandOf D (DerivPair₁ W A D) w x
     · intro v hv o ho
       obtain ⟨k, hk⟩ := Share.Due.exists_dueN (Share.mem_dues_of_duesG' ho)
       have H := (forgGN_all hD k Δ q2 Γ Α inside _ h1 q1 ι w₀ (argsN_of_cert hD h2 q2 q3) h3).1 v (hw.trans hv)
-      simp only [shareIn_mutBorrow, toFree?_do] at H
+      simp only [shareIn_mutBorrow] at H
       exact .base (H _ (.ptr (.content hk)))
 
 theorem derivPair₁_le {w : W} {x y : Sh A} (h : DerivPair₁ W A D w x y) : w ⊩ x ≤ y := candOf₁_le hD (.inl h)

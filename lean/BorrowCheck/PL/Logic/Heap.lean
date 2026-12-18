@@ -315,9 +315,9 @@ theorem CellMap.get_set (m : CellMap) (π π' : Path) (c : CellKind × Cell) :
   unfold CellMap.set
   by_cases h : π' = π
   · subst h
-    rw [if_pos rfl]
+    rw [ite_eq_left rfl]
     exact Iris.Std.get?_insert_eq (M := CellMapF) rfl
-  · rw [if_neg h]
+  · rw [ite_eq_right h]
     exact Iris.Std.get?_insert_ne (M := CellMapF)
       (fun hk => h (pathKey_inj hk).symm)
 
@@ -334,9 +334,9 @@ theorem CellMap.get_del (m : CellMap) (π π' : Path) :
   unfold CellMap.del
   by_cases h : π' = π
   · subst h
-    rw [if_pos rfl]
+    rw [ite_eq_left rfl]
     exact Iris.Std.get?_delete_eq (M := CellMapF) rfl
-  · rw [if_neg h]
+  · rw [ite_eq_right h]
     exact Iris.Std.get?_delete_ne (M := CellMapF) (fun hk => h (pathKey_inj hk).symm)
 
 theorem shapeOf_build {s : Shape} {vs : List Value} (h : vs.length = s.arity) :
@@ -452,32 +452,32 @@ theorem CellsOk.alloc {S : State} {m : CellMap} {id_block : BlockId} {v : Value}
     · rcases hΩ x id' hx with e | hx
       · exact hne e
       · exact hu x hx
-    · rw [CellMap.get_set, if_neg (fun e => hne (congrArg Path.id_block e))] at hc
+    · rw [CellMap.get_set, ite_eq_right (fun e => hne (congrArg Path.id_block e))] at hc
       exact hk' k' c' hc
   refine ⟨hnone, ?_, ?_, ?_, ?_, hbound, htok⟩
   · intro π π' k₁ v₁ c' h h' hcov
     rw [hget] at h h'
     by_cases hπ : π = ⟨id_block, []⟩ <;> by_cases hπ' : π' = ⟨id_block, []⟩
     · rw [hπ, hπ']
-    · rw [if_neg hπ'] at h'
+    · rw [ite_eq_right hπ'] at h'
       subst hπ
       have hb : id_block = π'.id_block := hcov.1
       exact absurd (hb ▸ hok.block_mem_dom h') hfresh
-    · rw [if_neg hπ] at h
+    · rw [ite_eq_right hπ] at h
       subst hπ'
       have hb : id_block = π.id_block := hcov.1.symm
       exact absurd (hb ▸ hok.block_mem_dom h) hfresh
-    · rw [if_neg hπ] at h
-      rw [if_neg hπ'] at h'
+    · rw [ite_eq_right hπ] at h
+      rw [ite_eq_right hπ'] at h'
       exact hok.deep π π' k₁ v₁ c' h h' hcov
   · intro π k₁ c h
     rw [hget] at h
     by_cases hπ : π = ⟨id_block, []⟩
-    · rw [if_pos hπ] at h
+    · rw [ite_eq_left hπ] at h
       cases h
       subst hπ
       exact ⟨v, ⟨v, Heap.lookup_update_self _ _ _, by rw [hk]; exact .empty⟩, rfl⟩
-    · rw [if_neg hπ] at h
+    · rw [ite_eq_right hπ] at h
       obtain ⟨u, ⟨u₀, hlook, hread⟩, hholds⟩ := hok.read π k₁ c h
       refine ⟨u, ⟨u₀, ?_, hread⟩, hholds⟩
       rw [Heap.lookup_update_ne]
@@ -487,11 +487,11 @@ theorem CellsOk.alloc {S : State} {m : CellMap} {id_block : BlockId} {v : Value}
   · intro π k₁ c h ha x
     rw [hget] at h
     by_cases hπ : π = ⟨id_block, []⟩
-    · rw [if_pos hπ] at h
+    · rw [ite_eq_left hπ] at h
       cases h
       subst hπ
       exact hnew ha x
-    · rw [if_neg hπ] at h
+    · rw [ite_eq_right hπ] at h
       exact hheap π k₁ c h ha x
   · intro x b hx
     exact Heap.mem_dom_update.mpr (hdom x b hx)
@@ -569,33 +569,33 @@ theorem CellsOk.write {D : BC.DeclCtx} {S : State} {m : CellMap} {k : CellKind} 
     rw [CellMap.get_set] at h₁ h₂
     by_cases e₁ : π₁ = π <;> by_cases e₂ : π₂ = π
     · rw [e₁, e₂]
-    · rw [if_neg e₂] at h₂
+    · rw [ite_eq_right e₂] at h₂
       exact hok.deep π₁ π₂ k v _ (e₁ ▸ hget) h₂ hcov
-    · rw [if_neg e₁] at h₁
+    · rw [ite_eq_right e₁] at h₁
       exact hok.deep π₁ π₂ k₁ v₁ _ h₁ (e₂ ▸ hget) hcov
-    · rw [if_neg e₁] at h₁
-      rw [if_neg e₂] at h₂
+    · rw [ite_eq_right e₁] at h₁
+      rw [ite_eq_right e₂] at h₂
       exact hok.deep π₁ π₂ k₁ v₁ _ h₁ h₂ hcov
   · intro π₁ k₁ c₁ h₁
     rw [CellMap.get_set] at h₁
     by_cases e : π₁ = π
-    · rw [if_pos e] at h₁
+    · rw [ite_eq_left e] at h₁
       cases h₁
       rw [e]
       refine ⟨v', htrace _ _ _ v' hget hread' fun e R he => ?_, rfl⟩
       have hl := congrArg (fun q : Path => q.projs.length) he
       change π.projs.length = (π.projs ++ Pi ++ e :: R).length at hl
       simp at hl
-    · rw [if_neg e] at h₁
+    · rw [ite_eq_right e] at h₁
       exact hold π₁ k₁ c₁ e h₁
   · intro π₁ k₁ c₁ h₁ ha x
     rw [CellMap.get_set] at h₁
     rw [henv]
     by_cases e : π₁ = π
-    · rw [if_pos e] at h₁
+    · rw [ite_eq_left e] at h₁
       cases h₁
       exact e ▸ hok.heap π _ _ hget ha x
-    · rw [if_neg e] at h₁
+    · rw [ite_eq_right e] at h₁
       exact hok.heap π₁ k₁ c₁ h₁ ha x
   · intro x b hx
     rw [henv] at hx
@@ -608,10 +608,10 @@ theorem CellsOk.write {D : BC.DeclCtx} {S : State} {m : CellMap} {k : CellKind} 
     refine ⟨(stateWrite_keeps hwrite).1 id' w hw, fun x hx => hu x (henv ▸ hx), fun k' c' hc => ?_⟩
     rw [CellMap.get_set] at hc
     by_cases e : (⟨id', []⟩ : Path) = π
-    · rw [if_pos e] at hc
+    · rw [ite_eq_left e] at hc
       cases hc
       exact hk' k _ (e ▸ hget)
-    · rw [if_neg e] at hc
+    · rw [ite_eq_right e] at hc
       exact hk' k' c' hc
 
 theorem CellsOk.of_paths {S : State} {m m' : CellMap} (hok : CellsOk S m)
@@ -637,8 +637,8 @@ theorem CellsOk.free {S : State} {m : CellMap} {id_block : BlockId} {k : CellKin
     intro π c' h
     rw [CellMap.get_del] at h
     by_cases hπ : π = ⟨id_block, []⟩
-    · rw [if_pos hπ] at h; cases h
-    · rw [if_neg hπ] at h
+    · rw [ite_eq_left hπ] at h; cases h
+    · rw [ite_eq_right hπ] at h
       refine ⟨h, fun hb => hπ ?_⟩
       exact (hok.deep ⟨id_block, []⟩ π k v _ hget h ⟨hb.symm, List.nil_prefix⟩).symm
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -661,7 +661,7 @@ theorem CellsOk.free {S : State} {m : CellMap} {id_block : BlockId} {k : CellKin
     have hne : id' ≠ id_block := by rintro rfl; rw [hnt] at h; cases h
     obtain ⟨⟨w, hw⟩, hu, hk'⟩ := hok.tok id' c h
     refine ⟨⟨w, by rw [Heap.lookup_update_ne _ _ hne]; exact hw⟩, hu, fun k' c' hc => ?_⟩
-    rw [CellMap.get_del, if_neg (fun e => hne (congrArg Path.id_block e))] at hc
+    rw [CellMap.get_del, ite_eq_right (fun e => hne (congrArg Path.id_block e))] at hc
     exact hk' k' c' hc
 
 theorem Fields.nil {m : CellMap} {k : CellKind} {π : Path} : Fields m m k π [] :=
@@ -681,7 +681,7 @@ theorem Fields.snoc_set {m m₁ : CellMap} {k : CellKind} {π : Path} {vs : List
     · have hi' : i < vs.length := by
         simp only [List.length_append, List.length_singleton] at hi
         omega
-      rw [if_neg (fun e => h (Path.field_inj e)), List.getElem_append_left hi']
+      rw [ite_eq_right (fun e => h (Path.field_inj e)), List.getElem_append_left hi']
       exact hf.new i hi'
   · intro i hi
     by_cases h : i = vs.length
@@ -691,7 +691,7 @@ theorem Fields.snoc_set {m m₁ : CellMap} {k : CellKind} {π : Path} {vs : List
       simp only [List.length_append, List.length_singleton] at hi
       omega
   · intro π' hπ'
-    rw [CellMap.get_set, if_neg (hπ' vs.length (by simp))]
+    rw [CellMap.get_set, ite_eq_right (hπ' vs.length (by simp))]
     exact hf.old π' (fun i hi => hπ' i (by simp; omega))
 
 theorem Fields.snoc_del {m₁ m' : CellMap} {k : CellKind} {π : Path} {vs : List Value}
@@ -713,19 +713,19 @@ theorem Fields.snoc_del {m₁ m' : CellMap} {k : CellKind} {π : Path} {vs : Lis
     by_cases h : i = vs.length
     · subst h
       simp
-    · rw [if_neg (fun e => h (Path.field_inj e))]
+    · rw [ite_eq_right (fun e => h (Path.field_inj e))]
       refine hf.fresh i ?_
       simp only [List.length_append, List.length_singleton] at hi
       omega
   · intro π' hπ'
-    rw [CellMap.get_del, if_neg (hπ' vs.length (by simp))]
+    rw [CellMap.get_del, ite_eq_right (hπ' vs.length (by simp))]
     exact hf.old π' (fun i hi => hπ' i (by simp; omega))
 
 theorem CellsOk.fields_fresh {S : State} {m : CellMap} {k : CellKind} {π : Path}
     {v : Value} (hok : CellsOk S m) (hget : m[pathKey π]? = some (k, .val v))
     (c : CellKind × Cell) (i : Nat) :
     (m.set π c)[pathKey (π ++ [PathElem.field i])]? = none := by
-  rw [CellMap.get_set, if_neg (Path.field_ne π i)]
+  rw [CellMap.get_set, ite_eq_right (Path.field_ne π i)]
   cases h : m[pathKey (π ++ [PathElem.field i])]? with
   | none => rfl
   | some c' =>
@@ -752,9 +752,9 @@ theorem CellsOk.split {S : State} {m m' : CellMap} {k : CellKind} {π : Path} {s
         fun i hi e => hch ⟨i, hi, e⟩
       rw [hf.old π' hn, CellMap.get_set] at h
       by_cases e : π' = π
-      · rw [if_pos e] at h
+      · rw [ite_eq_left e] at h
         exact .inr (.inl ⟨e, (Option.some.inj h).symm⟩)
-      · rw [if_neg e] at h
+      · rw [ite_eq_right e] at h
         exact .inr (.inr ⟨hn, e, h⟩)
   have htok : ∀ id' c, m'[tokKey id']? = some c → (∃ v, S.heap.lookup id' = some (.value v)) ∧
       (∀ x, EnvElem.binding x id' ∉ S.env) ∧ ∀ k' c', m'[pathKey ⟨id', []⟩]? = some (k', c') → k'.area = .tracked :=
@@ -846,17 +846,17 @@ theorem CellsOk.merge {S : State} {m m' : CellMap} {k : CellKind} {π : Path} {s
     refine ⟨hw, hu, fun k' c' hc => ?_⟩
     rw [CellMap.get_set] at hc
     by_cases e : (⟨id', []⟩ : Path) = π
-    · rw [if_pos e] at hc
+    · rw [ite_eq_left e] at hc
       cases hc
       exact hk' k _ (e ▸ hget)
-    · rw [if_neg e] at hc
+    · rw [ite_eq_right e] at hc
       exact hk' k' c' (hold _ _ hc).2
   refine ⟨?_, ?_, ?_, hok.envDom, hok.bound, htok⟩
   · intro π₁ π₂ k₁ v₁ c₂ h₁ h₂ hcov
     rw [CellMap.get_set] at h₁ h₂
     by_cases e₁ : π₁ = π <;> by_cases e₂ : π₂ = π
     · rw [e₁, e₂]
-    · rw [if_neg e₂] at h₂
+    · rw [ite_eq_right e₂] at h₂
       obtain ⟨hn₂, hm₂⟩ := hold π₂ c₂ h₂
       exfalso
       rw [e₁] at hcov
@@ -874,26 +874,26 @@ theorem CellsOk.merge {S : State} {m m' : CellMap} {k : CellKind} {π : Path} {s
           show π.projs ++ [PathElem.field j] ++ Q = π.projs ++ (PathElem.field j :: Q)
           simp
         exact hn₂ j hj (hok.deep _ π₂ _ _ c₂ (hf.new j hj) hm₂ hcov').symm
-    · rw [if_neg e₁] at h₁
+    · rw [ite_eq_right e₁] at h₁
       exact absurd (hok.deep π₁ π k₁ v₁ _ (hold π₁ _ h₁).2 hget (e₂ ▸ hcov)) e₁
-    · rw [if_neg e₁] at h₁
-      rw [if_neg e₂] at h₂
+    · rw [ite_eq_right e₁] at h₁
+      rw [ite_eq_right e₂] at h₂
       exact hok.deep π₁ π₂ k₁ v₁ c₂ (hold π₁ _ h₁).2 (hold π₂ _ h₂).2 hcov
   · intro π₁ k₁ c₁ h₁
     rw [CellMap.get_set] at h₁
     by_cases e : π₁ = π
-    · rw [if_pos e] at h₁
+    · rw [ite_eq_left e] at h₁
       cases h₁
       exact ⟨s.build us, e ▸ huC, rfl⟩
-    · rw [if_neg e] at h₁
+    · rw [ite_eq_right e] at h₁
       exact hok.read π₁ k₁ c₁ (hold π₁ _ h₁).2
   · intro π₁ k₁ c₁ h₁ ha x
     rw [CellMap.get_set] at h₁
     by_cases e : π₁ = π
-    · rw [if_pos e] at h₁
+    · rw [ite_eq_left e] at h₁
       cases h₁
       exact e ▸ hok.heap π _ _ hget ha x
-    · rw [if_neg e] at h₁
+    · rw [ite_eq_right e] at h₁
       exact hok.heap π₁ k₁ c₁ (hold π₁ _ h₁).2 ha x
 
 
@@ -1215,44 +1215,44 @@ theorem LayoutsOk.alloc {D : BC.DeclCtx} {S : State} {lay : BlockMapF BC.Ty}
       if i = id_block.id then some τ else lay[i]? := by
     intro i
     by_cases h : i = id_block.id
-    · rw [if_pos h]
+    · rw [ite_eq_left h]
       exact Iris.Std.get?_insert_eq (M := BlockMapF) h.symm
-    · rw [if_neg h]
+    · rw [ite_eq_right h]
       exact Iris.Std.get?_insert_ne (M := BlockMapF) (Ne.symm h)
   refine ⟨hnone, ?_, ?_, ?_, ?_, hok.laid.update hvl⟩
   · intro i τ' h
     rw [hget] at h
     by_cases hi : i = id_block.id
-    · rw [if_pos hi] at h
+    · rw [ite_eq_left hi] at h
       cases h
       exact hwf
-    · rw [if_neg hi] at h
+    · rw [ite_eq_right hi] at h
       exact hok.wf i τ' h
   · intro id τ' v' h hv
     rw [hget] at h
     by_cases he : id = id_block
     · subst he
-      rw [if_pos rfl] at h
+      rw [ite_eq_left rfl] at h
       cases h
       simp only [Heap.lookup_update_self, Option.some.injEq, Block.value.injEq] at hv
       subst hv
       exact ⟨τ, hlay, .refl⟩
-    · rw [if_neg (fun h' => he (BlockId.eq_of_id h'))] at h
+    · rw [ite_eq_right (fun h' => he (BlockId.eq_of_id h'))] at h
       rw [Heap.lookup_update_ne _ _ he] at hv
       exact hok.compat id τ' v' h hv
   · intro id h
     rw [hget]
     by_cases he : id = id_block
     · subst he
-      exact ⟨τ, if_pos rfl⟩
-    · rw [if_neg (fun h' => he (BlockId.eq_of_id h'))]
+      exact ⟨τ, ite_eq_left rfl⟩
+    · rw [ite_eq_right (fun h' => he (BlockId.eq_of_id h'))]
       exact hok.total id ((Heap.mem_dom_update.mp h).resolve_left he)
   · intro id τ' h
     rw [hget] at h
     refine Heap.mem_dom_update.mpr ?_
     by_cases he : id = id_block
     · exact .inl he
-    · rw [if_neg (fun h' => he (BlockId.eq_of_id h'))] at h
+    · rw [ite_eq_right (fun h' => he (BlockId.eq_of_id h'))] at h
       exact .inr (hok.dom id τ' h)
 
 theorem exists_fresh_block (S : State) : ∃ id_block : BlockId, id_block ∉ S.heap.dom := by
@@ -1543,7 +1543,7 @@ theorem pointsTo_alloc_tracked {D : BC.DeclCtx} {S : State} {id_block : BlockId}
   by_cases e : id' = id_block
   · subst e
     refine ⟨⟨v, Heap.lookup_update_self _ _ _⟩, fun x hx => hfresh (hok.envDom x _ hx), fun k' c' hc => ?_⟩
-    rw [CellMap.get_set, if_pos rfl] at hc
+    rw [CellMap.get_set, ite_eq_left rfl] at hc
     cases hc; rfl
   · have hne : tokKey id_block ≠ tokKey id' := fun h => e (tokKey_inj h).symm
     exact hok'.tok id' c ((Iris.Std.get?_insert_ne (M := CellMapF) hne).symm.trans h)

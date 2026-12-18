@@ -264,7 +264,7 @@ theorem callArgs_of_pin {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {g : S
   simp only [Finset.mem_insert, not_or] at hγ'
   have hgc' := hgc.morph (LftMorph.freshBelow_away hγ hγ'.2) fun x hx => by
     have hxγ : x ≠ γ := fun e => hγ (e ▸ hx)
-    simp only [hxγ, if_false]; exact Finset.mem_insert_of_mem hx
+    simp only [hxγ, ite_false]; exact Finset.mem_insert_of_mem hx
   rw [LftVarConstraint.substLifetimes_eq_self fun x hx => by simp [show x ≠ γ from fun e => hγC₀ (e ▸ hx)],
     Ty.substLifetimes_eq_self fun x hx => by simp [show x ≠ γ from fun e => hγτj (e ▸ hx)]] at hgc'
   obtain ⟨βs', γ'', hγ'', hfr', hforg⟩ := hgc'

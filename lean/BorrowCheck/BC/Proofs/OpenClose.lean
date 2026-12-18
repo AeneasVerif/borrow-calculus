@@ -610,7 +610,7 @@ theorem LftVar.mem_freeLifetimes_openLft {k : Nat} {βs : List Lifetime}
     · subst hd
       rcases hi : βs[i]? with _ | β
       · simp [LftVar.open, hi, LftVar.freeLifetimes, LftVar.toFree?] at h
-      · simp only [Option.bind_some, LftVar.open, if_true, List.getElem?_map, hi,
+      · simp only [Option.bind_some, LftVar.open, ite_true, List.getElem?_map, hi,
           Option.map_some, LftVar.ofOpt, LftVar.freeLifetimes, LftVar.toFree?,
           Option.toList_some, List.toFinset_cons, List.toFinset_nil, insert_empty_eq,
           Finset.mem_singleton] at h

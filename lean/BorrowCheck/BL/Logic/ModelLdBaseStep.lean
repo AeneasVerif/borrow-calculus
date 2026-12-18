@@ -74,7 +74,7 @@ theorem inFp_iff (st : St W C) (e : End C) (t : Slot) : st.InFp e t ↔ ∃ i, s
 
 omit [Codes W C] in
 /-- Located in the footprint of a slot other than `s`: unchanged by an update of `s`. -/
-theorem inFp_of_get {st st' : St W C} {s t : Slot} {e : End C} (ht : t ≠ s)
+theorem inFp_of_get {st st' : St W C} {t : Slot} {e : End C}
     (hg : st'.get t = st.get t) : st'.InFp e t ↔ st.InFp e t := by
   rw [inFp_iff, inFp_iff, hg]
 
@@ -84,8 +84,8 @@ theorem get_upd {st st' : St W C} {s : Slot} {i i' : Isl C} (hi : st.get s = som
   have : st'.get t = (st.set s i').get t := by simp only [St.get, htab]
   rw [this, get_set]
   by_cases h : t = s
-  · subst h; rw [if_pos rfl, if_pos rfl, hi]; rfl
-  · rw [if_neg h, if_neg h]
+  · subst h; rw [ite_eq_left rfl, ite_eq_left rfl, hi]; rfl
+  · rw [ite_eq_right h, ite_eq_right h]
 
 omit [Codes W C] in
 theorem inFp_upd {st st' : St W C} {s : Slot} {i i' : Isl C} (hi : st.get s = some i)
@@ -262,12 +262,12 @@ theorem St.get_lend (st : St W C) (a : Atom) (c₁ c p : C) (f : Finset (End C))
     (st.lend a c₁ c p f).get t =
       if t = ⟨a, st.next⟩ then some ⟨.key .edit, c, p, .stored c₁ f, true⟩ else st.get t := by
   by_cases h : t = ⟨a, st.next⟩
-  · subst h; simp [St.lend, St.get, List.lookup]
+  · subst h; simp [St.lend, St.get]
   · have hb : (t == ⟨a, st.next⟩) = false := beq_false_of_ne h
     simp [St.lend, St.get, List.lookup, hb, h]
 
 theorem lend_inv {st : St W C} {a : Atom} {c₁ c p : C} {f : Finset (End C)} {L : Slot → C → Prop} (hI : InvLog st L)
-    (hp : st.LendPre a c₁ c p f) : InvLog (st.lend a c₁ c p f) L := by
+    (hp : st.LendPre a c₁ c f) : InvLog (st.lend a c₁ c p f) L := by
   obtain ⟨hal, hfO, hfits, hle⟩ := hp
   have hP := hI.part
   set s : Slot := ⟨a, st.next⟩ with hs_def
@@ -277,8 +277,8 @@ theorem lend_inv {st : St W C} {a : Atom} {c₁ c p : C} {f : Finset (End C)} {L
     by_contra h
     exact absurd (hP.ids_lt s h) (lt_irrefl _)
   have hg : ∀ t, st'.get t = if t = s then some i₀ else st.get t := St.get_lend st a c₁ c p f
-  have hgs : st'.get s = some i₀ := by rw [hg, if_pos rfl]
-  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, if_neg ht]
+  have hgs : st'.get s = some i₀ := by rw [hg, ite_eq_left rfl]
+  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, ite_eq_right ht]
   have hfp : ∀ e t, st'.InFp e t ↔ (t = s ∧ e ∈ f) ∨ st.InFp e t := by
     intro e t
     by_cases ht : t = s
@@ -286,7 +286,7 @@ theorem lend_inv {st : St W C} {a : Atom} {c₁ c p : C} {f : Finset (End C)} {L
       have : ¬ st.InFp e s := fun ⟨_, h, _⟩ => by rw [hnone] at h; cases h
       simp only [this, or_false, true_and]
       rw [inFp_iff, hgs]; simp [i₀, Isl.fp, Stage.fp]
-    · rw [inFp_of_get ht (hgt t ht)]; simp [ht]
+    · rw [inFp_of_get (hgt t ht)]; simp [ht]
   have hloc : ∀ e, st'.Loc e ↔ st.Loc e ∨ e = .key s .edit c p ∨ e = .claim s p := by
     intro e
     simp only [St.Loc, hfp]
@@ -479,8 +479,8 @@ theorem take_out_inv {st : St W C} {s : Slot} {i : Isl C} {P : Port C} {c₀ : C
   set T := Port.toks s i P
   have htab : st'.tab = (st.set s i').tab := rfl
   have hg := get_upd hi htab
-  have hgs : st'.get s = some i' := by rw [hg, if_pos rfl]
-  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, if_neg ht]
+  have hgs : st'.get s = some i' := by rw [hg, ite_eq_left rfl]
+  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, ite_eq_right ht]
   have hfp' : i'.fp = ∅ := by cases P <;> first | exact absurd rfl (hv _) | simp [i', Isl.fp, Stage.fp, Port.after]
   have hnp : ¬ i'.InPlace := fun h => by
     cases P <;> first | exact absurd rfl (hv _) | simp [i', Isl.InPlace, Port.after] at h
@@ -503,7 +503,7 @@ theorem take_out_inv {st : St W C} {s : Slot} {i : Isl C} {P : Port C} {c₀ : C
     show e ∈ (st.O \ T) ∪ P.release f ∪ (if P.keeps then {.busy s} else ∅) ↔ _
     rw [hrel]
     rw [Finset.mem_union, Finset.mem_union, Finset.mem_sdiff]
-    by_cases hk : P.keeps = true <;> simp [hk] <;> tauto
+    by_cases hk : P.keeps = true <;> simp [hk, or_assoc]
   have hloc : ∀ e, st'.Loc e ↔ (st.Loc e ∧ e ∉ T) ∨ (P.keeps ∧ e = .busy s) := by
     intro e
     simp only [St.Loc, hin', hO']
@@ -532,9 +532,7 @@ theorem take_out_inv {st : St W C} {s : Slot} {i : Isl C} {P : Port C} {c₀ : C
     · obtain ⟨he, hkd, -⟩ := hP.keyEnd_eq hi hl hk
       subst he
       cases P <;> simp [T, Port.toks] at hT <;>
-        first
-        | exact ⟨rfl, hkd, by simp [i', Port.after]⟩
-        | (simp only [St.Holds] at hH; rcases hst with _; simp_all)
+        exact ⟨rfl, hkd, by simp [i', Port.after]⟩
     · cases hk
   have hrt : st'.rt = st.rt := by
     show P.pushRt s st.rt = st.rt
@@ -612,7 +610,7 @@ theorem take_out_inv {st : St W C} {s : Slot} {i : Isl C} {P : Port C} {c₀ : C
       have hno : End.busy t ∉ st.O := fun h => by
         obtain ⟨j, hj, ho⟩ := (hP.busy_out t).1.1 h
         rw [hi] at hj; cases hj; rw [hst] at ho; cases ho
-      simp only [hno, false_or, true_and, hgs, Option.some.injEq, exists_eq_left']
+      simp only [hno, false_or, hgs, Option.some.injEq, exists_eq_left']
       cases P <;> simp [i', Port.after, Stage.isOut, Port.keeps]
     · rw [(hP.busy_out t).1, hgt t ht]; simp [ht]
   case g_unkeyed =>
@@ -620,7 +618,7 @@ theorem take_out_inv {st : St W C} {s : Slot} {i : Isl C} {P : Port C} {c₀ : C
     by_cases ht : t = s
     · subst ht; rw [hgs] at hj; cases hj
       cases P
-      · simp only [St.Holds, T, Port.toks, Finset.singleton_subset_iff] at hH
+      · simp only [St.Holds, Port.toks, Finset.singleton_subset_iff] at hH
         obtain ⟨-, hk', -⟩ := hP.keyEnd_eq hi (.inl hH.2) (Isl.keyEnd_keyOf _ _)
         simp [i', Port.keyedAfter, hk'] at hk
       · exact absurd rfl (hv _)
@@ -647,7 +645,7 @@ theorem take_out_inv {st : St W C} {s : Slot} {i : Isl C} {P : Port C} {c₀ : C
     intro t j hj ho
     by_cases ht : t = s
     · subst ht; rw [hgs] at hj; cases hj
-      cases P <;> simp [i', Port.after, Stage.isOut] at ho <;> exact hwhen
+      (cases P <;> simp [i', Port.after] at ho); exact hwhen
     · rw [hgt t ht] at hj; exact hP.out_alive t j hj ho
   case g_bound =>
     intro t j c f' hj hs
@@ -716,8 +714,8 @@ theorem read_inv {st : St W C} {s : Slot} {i : Isl C} {q c₀ : C} {f : Finset (
   set st' := st.take s i (.view q) c₀ f
   have htab : st'.tab = (st.set s i').tab := rfl
   have hg := get_upd hi htab
-  have hgs : st'.get s = some i' := by rw [hg, if_pos rfl]
-  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, if_neg ht]
+  have hgs : st'.get s = some i' := by rw [hg, ite_eq_left rfl]
+  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, ite_eq_right ht]
   have hin' : ∀ e t, st'.InFp e t ↔ st.InFp e t := fun e t => by
     have hf : i'.fp = i.fp := by simp [i', Isl.fp, Stage.fp, hst]
     rw [inFp_upd hi htab, hf]; exact (inFp_cur hi e t).symm
@@ -916,8 +914,8 @@ theorem put_key_inv {st : St W C} {s : Slot} {i : Isl C} {P : Port C} {c₀ : C}
   set A := P.back (i'.keyEnd s)
   have htab : st'.tab = (st.set s i').tab := rfl
   have hg := get_upd hi htab
-  have hgs : st'.get s = some i' := by rw [hg, if_pos rfl]
-  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, if_neg ht]
+  have hgs : st'.get s = some i' := by rw [hg, ite_eq_left rfl]
+  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, ite_eq_right ht]
   have hout : i.stage.isOut := by rcases hcase with ⟨h, -⟩ | ⟨h, -⟩ <;> simp [h, Stage.isOut]
   have hgone : i.stage ≠ .gone := by rcases hcase with ⟨h, -⟩ | ⟨h, -⟩ <;> simp [h]
   have hfpi : i.fp = ∅ := by
@@ -1175,8 +1173,8 @@ theorem unread_inv {st : St W C} {s : Slot} {i : Isl C} {q c₀ : C} {f : Finset
   set st' := st.put s i (.view q) c₁ c' f'
   have htab : st'.tab = (st.set s i').tab := rfl
   have hg := get_upd hi htab
-  have hgs : st'.get s = some i' := by rw [hg, if_pos rfl]
-  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, if_neg ht]
+  have hgs : st'.get s = some i' := by rw [hg, ite_eq_left rfl]
+  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, ite_eq_right ht]
   have hrt : st'.rt = π := by show st.rt.tail = π; rw [hrt0]; rfl
   have hin' : ∀ e t, st'.InFp e t ↔ st.InFp e t := fun e t => by
     have hf : i'.fp = i.fp := by simp [i', Isl.fp, Stage.fp, hst]
@@ -1360,16 +1358,14 @@ theorem retag_inv {st : St W C} {s : Slot} {i : Isl C} {m : Mode}
       (m = .inert → InertX L (dead st.w) st.w s i.code i.prom) ∧
       (m = .own → ¬ dead st.w s.atom) := by
     rcases hk : i.kind with (_ | _ | _) | _ <;> cases m <;> simp only [hk] at hpre <;>
-      first
-      | exact hpre.elim
-      | (refine ⟨_, rfl, by simp, ?_, ?_⟩ <;> first | (intro; exact hpre) | (intro h; cases h; done))
+      (refine ⟨_, rfl, by simp, ?_, ?_⟩ <;> first | (intro; exact hpre) | (intro h; cases h))
   obtain ⟨m₀, hk0, hne, hcert, halive⟩ := hkm
   set i' : Isl C := { i with kind := .key m }
   set st' := st.retag s i m
   have htab : st'.tab = (st.set s i').tab := rfl
   have hg := get_upd hi htab
-  have hgs : st'.get s = some i' := by rw [hg, if_pos rfl]
-  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, if_neg ht]
+  have hgs : st'.get s = some i' := by rw [hg, ite_eq_left rfl]
+  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, ite_eq_right ht]
   have hin' : ∀ e t, st'.InFp e t ↔ st.InFp e t := fun e t => by
     rw [inFp_upd hi htab]; exact (inFp_cur hi e t).symm
   have hke' : i'.keyEnd s = (End.key s m i.code i.prom) := by simp [i', Isl.keyEnd]
@@ -1540,8 +1536,8 @@ theorem share_inv {st : St W C} {s : Slot} {i : Isl C} {L : Slot → C → Prop}
   set st' := st.share s i
   have htab : st'.tab = (st.set s i').tab := rfl
   have hg := get_upd hi htab
-  have hgs : st'.get s = some i' := by rw [hg, if_pos rfl]
-  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, if_neg ht]
+  have hgs : st'.get s = some i' := by rw [hg, ite_eq_left rfl]
+  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, ite_eq_right ht]
   have hin' : ∀ e t, st'.InFp e t ↔ st.InFp e t := fun e t => by
     rw [inFp_upd hi htab]; exact (inFp_cur hi e t).symm
   have hke : i.keyEnd s = .key s .edit i.code i.prom := by simp [Isl.keyEnd, hk0]
@@ -1714,8 +1710,8 @@ theorem drop_inv {st : St W C} {s : Slot} {i : Isl C} {L : Slot → C → Prop} 
   set st' := st.drop s i
   have htab : st'.tab = (st.set s i').tab := rfl
   have hg := get_upd hi htab
-  have hgs : st'.get s = some i' := by rw [hg, if_pos rfl]
-  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, if_neg ht]
+  have hgs : st'.get s = some i' := by rw [hg, ite_eq_left rfl]
+  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, ite_eq_right ht]
   have hin' : ∀ e t, st'.InFp e t ↔ st.InFp e t := fun e t => by
     rw [inFp_upd hi htab]; exact (inFp_cur hi e t).symm
   have hke : i.keyEnd s = .key s .inert i.code i.prom := by simp [Isl.keyEnd, hk0]
@@ -1864,8 +1860,8 @@ theorem dropShow_inv {st : St W C} {s : Slot} {i : Isl C}
   set st' := st.dropShow s i
   have htab : st'.tab = (st.set s i').tab := rfl
   have hg := get_upd hi htab
-  have hgs : st'.get s = some i' := by rw [hg, if_pos rfl]
-  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, if_neg ht]
+  have hgs : st'.get s = some i' := by rw [hg, ite_eq_left rfl]
+  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, ite_eq_right ht]
   have hin' : ∀ e t, st'.InFp e t ↔ st.InFp e t := fun e t => by
     rw [inFp_upd hi htab]; exact (inFp_cur hi e t).symm
   have hke : i.keyEnd s = .show s i.code := by simp [Isl.keyEnd, hk0]
@@ -2284,11 +2280,11 @@ theorem live_map_le (l : List (Slot × Isl C)) (s : Slot) (i' : Isl C) (hg : i'.
   | nil => simp
   | cons x l ih =>
     by_cases hx : x.1 = s
-    · rw [List.map_cons, if_pos hx, List.filter_cons_of_neg (by simp [hg])]
+    · rw [List.map_cons, ite_eq_left hx, List.filter_cons_of_neg (by simp [hg])]
       by_cases hc : x.2.stage = .gone
       · rw [List.filter_cons_of_neg (by simp [hc])]; exact ih
       · rw [List.filter_cons_of_pos (by simp [hc]), List.length_cons]; exact Nat.le_succ_of_le ih
-    · rw [List.map_cons, if_neg hx]
+    · rw [List.map_cons, ite_eq_right hx]
       by_cases hc : x.2.stage = .gone
       · rw [List.filter_cons_of_neg (by simp [hc]), List.filter_cons_of_neg (by simp [hc])]; exact ih
       · rw [List.filter_cons_of_pos (by simp [hc]), List.filter_cons_of_pos (by simp [hc]), List.length_cons,
@@ -2308,13 +2304,13 @@ theorem live_map_lt (l : List (Slot × Isl C)) (s : Slot) (i i' : Isl C) (hi : l
     · subst hx
       simp [List.lookup] at hi
       subst hi
-      rw [List.map_cons, if_pos rfl, List.filter_cons_of_neg (by simp [hg]), List.filter_cons_of_pos (by simp [hn]),
+      rw [List.map_cons, ite_eq_left rfl, List.filter_cons_of_neg (by simp [hg]), List.filter_cons_of_pos (by simp [hn]),
         List.length_cons]
       exact Nat.lt_succ_of_le (live_map_le l x i' hg)
     · have hb : (s == x) = false := beq_false_of_ne (Ne.symm hx)
       simp only [List.lookup, hb] at hi
       have := ih hi
-      rw [List.map_cons, if_neg hx]
+      rw [List.map_cons, ite_eq_right hx]
       by_cases hc : j.stage = .gone
       · rw [List.filter_cons_of_neg (by simp [hc]), List.filter_cons_of_neg (by simp [hc])]; exact this
       · rw [List.filter_cons_of_pos (by simp [hc]), List.filter_cons_of_pos (by simp [hc]), List.length_cons,

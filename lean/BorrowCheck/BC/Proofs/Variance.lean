@@ -418,9 +418,9 @@ theorem TypeDecl.adtMode_le (T_d : TypeDecl) (j : Nat) (m : SubtypeMode) :
     (T_d.adtMode j m).Le m := by
   unfold TypeDecl.adtMode
   by_cases hc : T_d.varIsCall j = true
-  · rw [if_pos hc]
+  · rw [ite_eq_left hc]
     trivial
-  · rw [if_neg hc]
+  · rw [ite_eq_right hc]
     exact SubtypeMode.Le.refl m
 
 /-- A Subtype-Adt argument premise, read in the mode of the comparison. -/
@@ -435,7 +435,7 @@ theorem SubtypeMV.fnptr_of_adtMode {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hc : T_d.varIsCall j = true) (h : SubtypeMV D Δ Γ (T_d.adtMode j m) p τ τ') :
     SubtypeMV D Δ Γ .fnptr p τ τ' := by
   unfold TypeDecl.adtMode at h
-  rwa [if_pos hc] at h
+  rwa [ite_eq_left hc] at h
 
 /-- Reflexivity of `SubtypeMV`, in every mode and variance. -/
 theorem SubtypeMV.refl_self {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {m : SubtypeMode}
@@ -715,9 +715,9 @@ theorem VarHyp.share {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl
   have h₀ := h j hj hm
   unfold TypeDecl.adtMode at h₀ ⊢
   by_cases hc : T_d.varIsCall j = true
-  · rw [if_pos hc] at h₀ ⊢
+  · rw [ite_eq_left hc] at h₀ ⊢
     exact h₀
-  · rw [if_neg hc] at h₀ ⊢
+  · rw [ite_eq_right hc] at h₀ ⊢
     exact h₀.mode_mono (SubtypeMode.le_share m)
 
 /-- The hypotheses at `Call`-marked type variables are in the `fnptr` mode. -/
@@ -842,8 +842,8 @@ private theorem WfVariance.substDeclM_fnPtrAt {D : DeclCtx} {Δ : TyVarCtx} {N :
       have hb : (T_d.lifetimes[l]).name ∈ T_d.boundLifetimes := by
         simp only [TypeDecl.boundLifetimes, List.mem_toFinset, List.mem_map]
         exact ⟨_, List.getElem_mem hl₀, rfl⟩
-      rw [hget, TypeDecl.lftArg_extendArgsOpt, TypeDecl.lftArg_extendArgsOpt, if_pos hb,
-        if_pos hb]
+      rw [hget, TypeDecl.lftArg_extendArgsOpt, TypeDecl.lftArg_extendArgsOpt, ite_eq_left hb,
+        ite_eq_left hb]
       refine LftComp.leExcept hle (hα l hl₀) ?_ ?_
       · intro z hz heq
         exact hγα z (List.mem_toFinset.mp hz) (TypeDecl.lftArg_some_mem heq)
@@ -858,7 +858,7 @@ private theorem WfVariance.substDeclM_fnPtrAt {D : DeclCtx} {Δ : TyVarCtx} {N :
           List.getElem_append_right (Nat.le_of_not_lt hl₀), List.getElem_map]
       have hmem := List.getElem_mem hj
       rw [hget, TypeDecl.lftArg_extendArgsOpt, TypeDecl.lftArg_extendArgsOpt]
-      simp only [if_neg (hγT _ hmem), if_pos hmem]
+      simp only [ite_eq_right (hγT _ hmem), ite_eq_left hmem]
       exact LftComp.refl_self
   have hgetD : ∀ {ρs : List Ty}, (∀ γ ∈ γs, ∀ v ∈ ρs, γ ∉ v.fullLifetimes) →
       ∀ γ ∈ γs, ∀ a, γ ∉ ((T_d.tyArg ρs a).getD (.var a)).fullLifetimes := by
@@ -1250,7 +1250,7 @@ private theorem WfVariance.substDeclM_nodes {D : DeclCtx} {Δ : TyVarCtx} :
             hfv (Ty.InFnVars.adtCall rfl hd hj' hcj (Ty.InFnVars.mem_tyvars ha'))
           have hτj : VarHyp D Δ Γ T_d (U_d.adtMode j m) τs τs' ts[j].typeVars := by
             unfold TypeDecl.adtMode
-            rw [if_pos hcj]
+            rw [ite_eq_left hcj]
             exact VarHyp.fnptrOf hok.nodup (hτ.mono hsub)
               (fun a ha' => hfv (Ty.InFnVars.adtCall rfl hd hj' hcj ha'))
           exact IH ts[j] (by have := Tys.nodes_getElem_le ts j hj'; omega) (hts j hj')
@@ -1260,7 +1260,7 @@ private theorem WfVariance.substDeclM_nodes {D : DeclCtx} {Δ : TyVarCtx} :
             hfv (Ty.InFnVars.adtNotCall rfl hd hj' hcj ha')
           have hτj : VarHyp D Δ Γ T_d (U_d.adtMode j m) τs τs' ts[j].typeVars := by
             unfold TypeDecl.adtMode
-            rw [if_neg hcj]
+            rw [ite_eq_right hcj]
             exact hτ.mono hsub
           exact IH ts[j] (by have := Tys.nodes_getElem_le ts j hj'; omega) (hts j hj')
             hfvj (U_d.adtMode j m) hs hα hτj hok (hwfArgs ts[j] (List.getElem_mem hj'))
@@ -1654,18 +1654,18 @@ theorem Ty.InFnVars.exists_FnVars {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty} {a : S
         by_cases hnn : n' = n
         · subst hnn
           obtain rfl : υs' = υs := Option.some.inj (h'.symm.trans hn)
-          have hC : Cs n' υs' h' = Bs := if_pos rfl
+          have hC : Cs n' υs' h' = Bs := ite_eq_left rfl
           refine ⟨hC ▸ hlenB, fun k' hk' => ?_⟩
           simp only [hC]
           exact hBs k' hk'
         · have hC : Cs n' υs' h' = List.ofFn (fun k' : Fin υs'.length =>
-              Classical.choose (hex n' υs' h' k' k'.2)) := if_neg hnn
+              Classical.choose (hex n' υs' h' k' k'.2)) := ite_eq_right hnn
           refine ⟨by simp [hC], fun k' hk' => ?_⟩
           simp only [hC, List.getElem_ofFn]
           exact Classical.choose_spec (hex n' υs' h' k' hk')
       refine ⟨_, .variants (As := Cs) rfl (fun n' υs' h' => (hCs n' υs' h').1)
         (fun n' υs' h' k' hk' _ => (hCs n' υs' h').2 k' hk') rfl, ?_⟩
-      have hC : Cs n υs hn = Bs := if_pos rfl
+      have hC : Cs n υs hn = Bs := ite_eq_left rfl
       simp only [Set.mem_iUnion]
       refine ⟨n, υs, hn, ⟨k, by simpa [hC, hlenB] using hk⟩, ?_⟩
       simp only [hC, Fin.getElem_fin, hBk]

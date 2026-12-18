@@ -236,7 +236,7 @@ theorem Ty.Endable.adt_fieldHeader {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         exact .inl (.inr hx)
     refine .inr (.inl ⟨?_, j, hjτ, hsubs⟩)
     by_cases hp : AdtLftPending Γ αs
-    · rw [if_pos hp] at hcase
+    · rw [ite_eq_left hp] at hcase
       have hh := hcase.forgetHead hD hwf
       simp only [ForgetHead, List.map_map, Function.comp_def, LftVar.toFree?_ofOpt,
         List.map_id'] at hh
@@ -247,7 +247,7 @@ theorem Ty.Endable.adt_fieldHeader {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       have hkill := Forgettable.forgetAt_kill hD hS.forgetAt rfl hwτ hfg
       rw [LftVar.toFree?_ofOpt, LftCtx.kill_eq_of_dead hβ] at hkill
       exact hkill
-    · rw [if_neg hp] at hcase
+    · rw [ite_eq_right hp] at hcase
       have hea := Ty.Endable.tyArg hcons.2.2.2.2.2.1 hlenτ hcase hha
       exact Ty.Endable.structAt_dead hta rfl hea hβ
   · cases m_d with

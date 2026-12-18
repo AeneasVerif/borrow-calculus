@@ -685,10 +685,10 @@ theorem LftVar.LC_map_shift {A : List Nat} {c m : Nat} {a : Option LftVar}
   · trivial
   · trivial
   · by_cases hc : c ≤ d
-    · simp only [Option.map_some, LftVar.shift, hc, if_true, LftVar.LC_bound_iff] at h ⊢
+    · simp only [Option.map_some, LftVar.shift, hc, ite_true, LftVar.LC_bound_iff] at h ⊢
       rw [List.getElem?_insertIdx_of_gt (by omega), Nat.add_sub_cancel]
       exact h
-    · simp only [Option.map_some, LftVar.shift, hc, if_false, LftVar.LC_bound_iff] at h ⊢
+    · simp only [Option.map_some, LftVar.shift, hc, ite_false, LftVar.LC_bound_iff] at h ⊢
       rw [List.getElem?_insertIdx_of_lt (by omega)]
       exact h
 
@@ -1190,7 +1190,7 @@ private theorem LftVar.isBnd_openLft_congr {k : Nat} {a a' : List (Option Lifeti
     · subst hd
       by_cases hi : i < a.length
       · have hi' : i < a'.length := hlen ▸ hi
-        simp only [Option.bind_some, LftVar.open, if_true, List.getElem?_eq_getElem hi,
+        simp only [Option.bind_some, LftVar.open, ite_true, List.getElem?_eq_getElem hi,
           List.getElem?_eq_getElem hi']
         exact iff_of_false (LftVar.isBnd_ofOpt _) (LftVar.isBnd_ofOpt _)
       · have hi' : ¬ i < a'.length := hlen ▸ hi
@@ -1207,7 +1207,7 @@ private theorem LftVar.isBnd_openLft_mono {k : Nat} {a a' : List (Option Lifetim
   · by_cases hd : d = k
     · subst hd
       by_cases hi : i < a'.length
-      · simp only [Option.bind_some, LftVar.open, if_true, List.getElem?_eq_getElem hi]
+      · simp only [Option.bind_some, LftVar.open, ite_true, List.getElem?_eq_getElem hi]
         exact fun h => absurd h (LftVar.isBnd_ofOpt _)
       · have hi' : ¬ i < a.length := by omega
         simp [LftVar.open, List.getElem?_eq_none (Nat.le_of_not_lt hi),
@@ -1247,7 +1247,7 @@ theorem LftVarConstraint.closed_openLft_openLft_mono {k j : Nat} {a a' : List (O
       by_cases hi : i < a'.length
       · exfalso
         obtain ⟨_, hb⟩ := hx
-        simp only [Option.bind_some, LftVar.open, if_true, List.getElem?_eq_getElem hi] at hb
+        simp only [Option.bind_some, LftVar.open, ite_true, List.getElem?_eq_getElem hi] at hb
         rcases ha : a'[i] with _ | γ
         · simp [ha, LftVar.ofOpt] at hb
         · simp [ha, LftVar.ofOpt, LftVar.open] at hb
@@ -1301,7 +1301,7 @@ theorem LftVarConstraint.closed_openLft_openLft_congr {k j : Nat} {a a' : List (
       · subst hd
         by_cases hi : i < a.length
         · have hi' : i < a'.length := hlen ▸ hi
-          simp only [Option.bind_some, LftVar.open, if_true, List.getElem?_eq_getElem hi,
+          simp only [Option.bind_some, LftVar.open, ite_true, List.getElem?_eq_getElem hi,
             List.getElem?_eq_getElem hi']
           constructor
           · rintro ⟨_, hb⟩
@@ -2024,7 +2024,7 @@ private theorem findIdx?_map_nodup {α β : Type} [DecidableEq β] (f : α → �
           have hne : ¬ (f x = f (xs[l]'hl')) := fun heq =>
             hnd.1 (by rw [heq]; exact List.mem_map_of_mem (List.getElem_mem hl'))
           show List.findIdx? (fun b => f b = f (xs[l]'hl')) (x :: xs) = some (l + 1)
-          simp only [List.findIdx?_cons, decide_eq_true_eq, if_neg hne,
+          simp only [List.findIdx?_cons, decide_eq_true_eq, ite_eq_right hne,
             ih hnd.2 hl']
           rfl
 

@@ -164,7 +164,7 @@ theorem clLR_tick_constrain (R : IReq (ii interp)) {w : World} {P : tProp GF C} 
   imod (Islands2.Lodger.regLR_constrainS R hb hbh) $$ HR with HR
   imodintro
   isplitl []
-  · ipureintro; exact supp_constrain a b hb hs
+  · ipureintro; exact supp_constrain a b hs
   · iexists O; iframe
 
 theorem clLR_fresh {w : World} {P : tProp GF C} (Y : Finset Atom) :

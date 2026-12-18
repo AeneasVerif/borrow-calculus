@@ -24,6 +24,7 @@ def AtHeadL (w : World) (c : LCode Loc K B) : Islands2.End (LCode Loc K B) → P
 instance : Islands2.HeadCodes World (LCode Loc K B) where
   atHead := AtHeadL
 
+omit [LocGeom Loc] [LeafLe World K] [DecidableEq Loc] [DecidableEq K] [DecidableEq B] in
 /-- An end at the reader's head is the head end of the share, at the same place. -/
 theorem headL_of_atHead {w : World} {σ : Share CAtom K B} {e : Islands2.End (IslandsReal.Code K B)}
     (h : IslandsReal.AtHead w σ e) (ℓ : Loc) :

@@ -79,7 +79,7 @@ theorem wpBlock_cons {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : E
         have := hall _ ho
         rwa [SeqPost.unit] at this
       have hcont : cont (.state .unit Γ_o Ω_o) = Classical.choose hwp := by
-        simp only [cont, hwp, dif_pos]
+        simp only [cont, hwp, dite_eq_left]
       rw [hcont]
       exact (Classical.choose_spec hwp).1
     · intro o _ hne
@@ -87,7 +87,7 @@ theorem wpBlock_cons {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : E
       have hr' : r ≠ .unit := by
         intro h
         exact hne Γ_o Ω_o (by rw [h])
-      simp only [cont, hr', dif_neg, not_false_eq_true]
+      simp only [cont, hr', dite_eq_right, not_false_eq_true]
   · intro o' ho'
     rw [Set.mem_iUnion] at ho'
     obtain ⟨o, ho'⟩ := ho'
@@ -100,11 +100,11 @@ theorem wpBlock_cons {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : E
         have := hall _ ho
         rwa [SeqPost.unit] at this
       have hcont : cont (.state .unit Γ_o Ω_o) = Classical.choose hwp := by
-        simp only [cont, hwp, dif_pos]
+        simp only [cont, hwp, dite_eq_left]
       rw [hcont] at ho'
       exact (Classical.choose_spec hwp).2 o' ho'
     · have hcont : cont (.state r Γ_o Ω_o) = {.state r Γ_o Ω_o} := by
-        simp only [cont, hu, dif_neg, not_false_eq_true]
+        simp only [cont, hu, dite_eq_right, not_false_eq_true]
       rw [hcont, Set.mem_singleton_iff] at ho'
       subst ho'
       have := hall _ ho
@@ -215,7 +215,7 @@ theorem wpStmt_free {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
 theorem partialMap_getElem?_of_mem {K V : Type} [DecidableEq K] {m : PartialMap K V} {k : K}
     (h : k ∈ m) : m[k]? = some m[k] := by
   change m.lookup k = some (m.get k h)
-  simp only [PartialMap.lookup, dif_pos (show k ∈ m.dom from h)]
+  simp only [PartialMap.lookup, dite_eq_left (show k ∈ m.dom from h)]
 
 /-- A key with a value is a key of the partial map. -/
 theorem partialMap_mem_of_getElem? {K V : Type} [DecidableEq K] {m : PartialMap K V} {k : K}
@@ -256,7 +256,7 @@ theorem wpStmt_switch {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     have hb' : Classical.choose hex = b := by
       exact Option.some.inj ((Classical.choose_spec hex).1.symm.trans hb)
     have hspec := Classical.choose_spec (Classical.choose_spec hex).2
-    simp only [out_other, hex, dif_pos]
+    simp only [out_other, hex, dite_eq_left]
     rw [← hb']
     exact hspec
   refine ⟨{o | Q o}, EvalStmt.switch (Outs := fun lv h => Classical.choose (hb lv h))
@@ -366,7 +366,7 @@ theorem wpStmt_matchAdt' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     have hb' : Classical.choose hex = b :=
       Option.some.inj ((Classical.choose_spec hex).symm.trans hb)
     have hspec := Classical.choose_spec (hbranches k _ (Classical.choose_spec hex))
-    simp only [Ωs, hex, dif_pos]
+    simp only [Ωs, hex, dite_eq_left]
     rw [← hb']
     exact hspec
   exact wpStmt_matchAdt hacc hdecl hlt hcover hnoex (fun k b hb => (hΩs k b hb).1)

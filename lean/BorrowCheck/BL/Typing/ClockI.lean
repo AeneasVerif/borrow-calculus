@@ -3895,13 +3895,13 @@ theorem AgreeI.callOf [PLDecls D] (ts : TypeSound D) (ms : MoveSound D) (hA : Ag
       fun hm => ?_, fun hc => ?_, fun hf => ?_⟩
     · obtain ⟨i, hi, hmv, e⟩ := tyVarMove_idx hm
       have e' := hidx i hi e
-      exact P.move hDA hvs (e' ▸ hmove i (hτl ▸ hi) hmv) hTw hUX
+      exact P.move hvs (e' ▸ hmove i (hτl ▸ hi) hmv) hTw hUX
     · obtain ⟨i, hi, hcv, e⟩ := tyVarCopy_idx hc
       have e' := hidx i hi e
-      exact P.copy hDA hvs (e' ▸ hcopy i (hτl ▸ hi) hcv) hTw hUX
+      exact P.copy hvs (e' ▸ hcopy i (hτl ▸ hi) hcv) hTw hUX
     · obtain ⟨i, hi, hfv, e⟩ := tyVarForget_idx hf
       have e' := hidx i hi e
-      exact P.forget hD hDA hvs (P.leExcept hΓX) hΓX hA.forgetNames
+      exact P.forget hD hDA hvs P.leExcept hΓX hA.forgetNames
         (fun a ha hfa => P.forget_union hD hDA hΓX ha hfa) (e' ▸ hforget i (hτl ▸ hi) hfv) hTw
 
 /-- The type arguments agree in every interface whose frames are frames of `F` and whose protected

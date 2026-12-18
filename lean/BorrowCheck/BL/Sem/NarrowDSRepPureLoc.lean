@@ -41,7 +41,7 @@ theorem leHf_deadContent {C R P₁ σ : Share A K B} {e : A} (he : dead w e) (hR
   have hs := leHf_iff.1 (leHf_refl w σ)
   refine leHf_iff.2 ⟨fun v hv => ?_, fun v hv π k C₁ P₂ hm => ?_⟩
   · have hd : dead v e = true := dead_mono hv he
-    simp only [Share.hd, hd, if_true]
+    simp only [Share.hd, hd, ite_true]
     rw [Share.hdR_dead hd, Share.hdR_dead hd]
     exact hs.1 v hv
   · change Share.DueP _ _ _ at hm

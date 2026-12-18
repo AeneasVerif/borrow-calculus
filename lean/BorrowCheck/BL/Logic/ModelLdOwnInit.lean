@@ -38,11 +38,11 @@ variable {GF : BundledGFunctors} [RegG GF W C] [RegX GF W C] [RegLG GF C] [Laws 
 
 omit [Laws W C] in
 theorem issI_empty : IssI (∅ : NMap (Ct C)) = ∅ := by
-  ext x; simp only [IssI, Set.mem_setOf_eq, get?_empty, reduceCtorEq, exists_false, Set.mem_empty_iff_false]
+  ext x; simp only [IssI, Set.mem_ofPred_eq, get?_empty, reduceCtorEq, exists_false, Set.mem_empty_iff_false]
 
 omit [Laws W C] in
 theorem issF_empty : IssF (∅ : NMap (Slot × C × Finset (End C))) = ∅ := by
-  ext x; simp only [IssF, Set.mem_setOf_eq, get?_empty, reduceCtorEq, exists_false, Set.mem_empty_iff_false]
+  ext x; simp only [IssF, Set.mem_ofPred_eq, get?_empty, reduceCtorEq, exists_false, Set.mem_empty_iff_false]
 
 /-- An empty registry and the judgement's token at epoch `0`. -/
 theorem regLR_init (interp : C → W → LPropI GF C) (w : W) :
@@ -60,7 +60,7 @@ theorem regLR_init (interp : C → W → LPropI GF C) (w : W) :
     (get?_empty _) $$ HE with ⟨HE, HW⟩
   imod ghost_map_insert (m := insert (∅ : NMap (Nat × List Slot)) 0 ((0 : Nat), ([] : List Slot)))
     1 ((0 : Nat), ([] : List Slot))
-    (by rw [LawfulPartialMap.get?_insert, if_neg (by decide), get?_empty]) $$ HE with ⟨HE, HR⟩
+    (by rw [LawfulPartialMap.get?_insert, ite_eq_right (by decide), get?_empty]) $$ HE with ⟨HE, HR⟩
   have hr : ghost_map_elem (RegLG.γE GF (C := C)) (DFrac.own 1) 1 ((0 : Nat), ([] : List Slot)) ⊢
       RtE (GF := GF) (C := C) (LSt.empty (C := C) w).ep [] := .rfl
   have hx : RegX.XP (GF := GF) ∅ (⟨w, ∅, [], [], 1, []⟩ : St W C) ⊢ RegX.XP ∅ (LSt.empty (C := C) w).st := .rfl
@@ -74,8 +74,8 @@ theorem regLR_init (interp : C → W → LPropI GF C) (w : W) :
   · ipureintro
     refine ⟨rfl, rfl, Finset.disjoint_empty_left _, lInvV_empty w, ⟨fun s r q h => (by rw [get?_empty] at h; cases h),
       fun k q h => (by rw [get?_empty] at h; cases h)⟩, issI_empty.symm, issF_empty.symm, ?_, ?_⟩
-    · rw [LawfulPartialMap.get?_insert, if_neg (by decide), LawfulPartialMap.get?_insert, if_pos rfl]; rfl
-    · rw [LawfulPartialMap.get?_insert, if_pos rfl]; rfl
+    · rw [LawfulPartialMap.get?_insert, ite_eq_right (by decide), LawfulPartialMap.get?_insert, ite_eq_left rfl]; rfl
+    · rw [LawfulPartialMap.get?_insert, ite_eq_left rfl]; rfl
   isplitl [HR]
   · unfold GateLR; ileft; isplitl []
     · ipureintro; rfl

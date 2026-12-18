@@ -453,7 +453,7 @@ theorem Lifetime.exists_renaming_list {ηs γs : List Lifetime} (hnd : ηs.Nodup
     fun x hx => by simp only [hx, dite_false], ?_⟩
   apply List.ext_getElem (by simp [hlen])
   intro i h₁ h₂
-  simp only [List.getElem_map, dif_pos (List.getElem_mem _)]
+  simp only [List.getElem_map, dite_eq_left (List.getElem_mem _)]
   congr 1
   exact hnd.idxOf_getElem i _
 
@@ -702,9 +702,9 @@ private theorem Lifetime.exists_mapOpt_list {ηs βs : List Lifetime} (hnd : ηs
   refine ⟨fun α => match α with
       | none => g none
       | some x => if x ∈ ηs then some (ρ' x) else g (some x),
-    rfl, fun x hx => by simp only [hx, if_false], ?_⟩
+    rfl, fun x hx => by simp only [hx, ite_false], ?_⟩
   rw [← hmap, List.map_map, List.map_map]
-  exact List.map_congr_left (fun x hx => by simp only [Function.comp_apply, hx, if_true])
+  exact List.map_congr_left (fun x hx => by simp only [Function.comp_apply, hx, ite_true])
 
 
 /-- Opening a mapped function-pointer component at arbitrary lifetimes is mapping

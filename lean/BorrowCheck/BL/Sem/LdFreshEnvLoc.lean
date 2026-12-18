@@ -10,6 +10,7 @@ public import BorrowCheck.BL.Sem.HeadCodesLoc
 /-! L4, located: an environment's meaning at locations `η`, and the access to one of its places. -/
 
 set_option linter.unusedSectionVars false
+set_option linter.concreteInstances false
 
 namespace BorrowCheck.BL.RawI
 

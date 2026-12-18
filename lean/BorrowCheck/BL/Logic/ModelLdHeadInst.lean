@@ -76,13 +76,13 @@ theorem islandsIdxHeadModelLR [HeadCodes World C] [SeatHeadCodes World C] :
     letI := islandsIdxTok0LR (GF := GF) (C := C)
     letI := islandsIdxTokLR R hU
     IslandsIdxHead GF C interp := by
-  letI := islandsModelLR R hU
-  letI := islandsIdxTok0LR (GF := GF) (C := C)
-  letI := islandsIdxTokLR R hU
+  let := islandsModelLR R hU
+  let := islandsIdxTok0LR (GF := GF) (C := C)
+  let := islandsIdxTokLR R hU
   refine ⟨fun {n K t d c f} hK => ?_⟩
-  cases K <;> first
-    | exact idxLR_fz_chase (K := .wr _ _) (fun w => HeadCodes.atHead w) succA_atHead_wf hK.1
-    | exact idxLR_fz_chase (K := .rdI _) (fun w => HeadCodes.atHead w) succA_atHead_wf hK.1
-    | exact idxLR_fz_chase (K := .tk _) (fun w => HeadCodes.atHead w) succA_atHead_wf hK.1
+  cases K with
+  | wr a S => exact idxLR_fz_chase (K := .wr a S) (fun w => HeadCodes.atHead w) succA_atHead_wf hK.1
+  | rdI a => exact idxLR_fz_chase (K := .rdI a) (fun w => HeadCodes.atHead w) succA_atHead_wf hK.1
+  | tk θ => exact idxLR_fz_chase (K := .tk θ) (fun w => HeadCodes.atHead w) succA_atHead_wf hK.1
 
 end BorrowCheck.BL.IslandsI

@@ -73,8 +73,8 @@ theorem LftCtx.AgreeOn.endLft {Γ Γ₂ : LftCtx} {S : Finset Lifetime} (h : Γ.
     {α : Option Lifetime} (hα : ∀ x, α = some x → x ∈ S) : Γ.endLft α = Γ₂.endLft α := by
   have hsymm : Γ₂.AgreeOn Γ S := fun x hx => (h x hx).symm
   by_cases hd : LftDead Γ α
-  · rw [LftCtx.endLft, if_pos hd, LftCtx.endLft, if_pos (h.lftDead hα hd)]
-  · rw [LftCtx.endLft, if_neg hd, LftCtx.endLft, if_neg (fun hd₂ => hd (hsymm.lftDead hα hd₂))]
+  · rw [LftCtx.endLft, ite_eq_left hd, LftCtx.endLft, ite_eq_left (h.lftDead hα hd)]
+  · rw [LftCtx.endLft, ite_eq_right hd, LftCtx.endLft, ite_eq_right (fun hd₂ => hd (hsymm.lftDead hα hd₂))]
 
 /-- Ending the opened constraints of a function pointer only depends on the
     liveness of their lifetimes. -/

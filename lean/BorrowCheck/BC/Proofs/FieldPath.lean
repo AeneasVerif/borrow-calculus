@@ -308,7 +308,7 @@ theorem Ty.Endable.adt_fieldHeader_np {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       C.lifetimes ⊆ τs[j].lifetimes ∧ P.lifetimes ⊆ τs[j].lifetimes := by
   obtain ⟨T_d', hd', hcase⟩ := Ty.Endable_adt.mp hend
   obtain rfl := hd.unique hd'
-  rw [if_neg hnp] at hcase
+  rw [ite_eq_right hnp] at hcase
   obtain ⟨⟨T_d'', hd'', hlenα, hlenτ⟩, -, -⟩ := Ty.WellFormed.adt_iff.mp hwf
   obtain rfl := hd.unique hd''
   simp only [List.length_map] at hlenα

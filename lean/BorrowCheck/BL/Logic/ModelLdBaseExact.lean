@@ -24,7 +24,7 @@ structure InvXR (st : St W C) : Prop where
 
 /-- The steps of the exact model: `lend` and `put` register the content's own code. -/
 inductive StepXR : St W C → St W C → Prop
-  | lend {st} a c p f : st.LendPre a c c p f → StepXR st (st.lend a c c p f)
+  | lend {st} a c p f : st.LendPre a c c f → StepXR st (st.lend a c c p f)
   | take {st} s i P c₀ f : st.TakePre s i P c₀ f → StepXR st (st.take s i P c₀ f)
   | put {st} s i P c₀ f c' f' : st.PutPre s i P c₀ f c' c' f' → StepXR st (st.put s i P c' c' f')
   | retag {st} s i m : st.RetagPre s i m → StepXR st (st.retag s i m)
@@ -38,7 +38,7 @@ inductive StepXR : St W C → St W C → Prop
 
 /-- The steps of the exact model with the guards read through the log `L` (the X-forms). -/
 inductive StepXL (L : Slot → C → Prop) : St W C → St W C → Prop
-  | lend {st} a c p f : st.LendPre a c c p f → StepXL L st (st.lend a c c p f)
+  | lend {st} a c p f : st.LendPre a c c f → StepXL L st (st.lend a c c p f)
   | take {st} s i P c₀ f : st.TakePre s i P c₀ f → StepXL L st (st.take s i P c₀ f)
   | put {st} s i P c₀ f c' f' : st.PutPreX L s i P c₀ f c' c' f' → StepXL L st (st.put s i P c' c' f')
   | retag {st} s i m : st.RetagPreX L s i m → StepXL L st (st.retag s i m)
@@ -56,11 +56,11 @@ theorem exactAll_set {st : St W C} {s : Slot} {i' : Isl C} (hE : st.ExactAll)
   intro t j c f hj hs
   rw [St.get_set] at hj
   by_cases ht : t = s
-  · rw [if_pos ht] at hj
+  · rw [ite_eq_left ht] at hj
     cases hg : st.get s with
     | none => rw [hg] at hj; cases hj
     | some k => rw [hg] at hj; cases hj; exact h c f hs
-  · rw [if_neg ht] at hj; exact hE t j c f hj hs
+  · rw [ite_eq_right ht] at hj; exact hE t j c f hj hs
 
 theorem stepXL_exactAll {L : Slot → C → Prop} {st st' : St W C} (hE : st.ExactAll) (h : StepXL L st st') :
     st'.ExactAll := by
@@ -145,7 +145,7 @@ theorem stepXR_invXR {st st' : St W C} (hI : InvXR st) (h : StepXR st st') : Inv
   ⟨stepXL_invLog hI.inv hI.exactAll (h.toL LTop), stepXR_exactAll hI.exactAll h⟩
 
 theorem InvXR.lend {st : St W C} {a : Atom} {c p : C} {f : Finset (End C)} (hI : InvXR st)
-    (hp : st.LendPre a c c p f) : InvXR (st.lend a c c p f) := stepXR_invXR hI (.lend a c p f hp)
+    (hp : st.LendPre a c c f) : InvXR (st.lend a c c p f) := stepXR_invXR hI (.lend a c p f hp)
 
 end Laws
 

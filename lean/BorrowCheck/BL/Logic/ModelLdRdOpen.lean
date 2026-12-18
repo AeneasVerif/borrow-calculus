@@ -84,7 +84,7 @@ theorem push_open {P_O : Finset (End C)} {w : W} {V : NMap C} {O₀ : Finset (En
   have hO' : (ls.st.take y j (.view c) c f).O = O₀ ∪ bset C (y :: θ.map (·.1)) := by
     show ls.st.O \ Port.toks y j (.view c) ∪ Port.release f (.view c) ∪
       (if Port.keeps (C := C) (.view c) then {.busy y} else ∅) = _
-    simp only [Port.toks, Port.release, Port.keeps, if_true, Finset.sdiff_empty, Finset.union_empty, hO,
+    simp only [Port.toks, Port.release, Port.keeps, ite_true, Finset.sdiff_empty, Finset.union_empty, hO,
       bset_cons (y := y)]
     ext x
     simp only [Finset.mem_union, Finset.mem_insert, Finset.mem_singleton]
@@ -95,22 +95,22 @@ theorem push_open {P_O : Finset (End C)} {w : W} {V : NMap C} {O₀ : Finset (En
   have hA' : Agree (ls.st.take y j (.view c) c f) (insert H (y.hk true) ⟨j, c, f, ls.st.w⟩) V :=
     agree_other hA hj hget rfl rfl _
       (fun t r ht => by
-        rw [LawfulPartialMap.get?_insert, if_neg (fun e => ht (Slot.hk_inj.1 e).1.symm)])
+        rw [LawfulPartialMap.get?_insert, ite_eq_right (fun e => ht (Slot.hk_inj.1 e).1.symm)])
       (fun r q hq => by
         rw [LawfulPartialMap.get?_insert] at hq
         by_cases hr : r = true
-        · subst hr; rw [if_pos rfl] at hq; obtain rfl := Option.some.inj hq
-          exact ⟨j', by rw [hget, if_pos rfl], rfl, rfl, .inr ⟨rfl, rfl, IWorld.le_refl _⟩⟩
-        · rw [if_neg (fun e => hr (Slot.hk_inj.1 e).2.symm), no_hole hA hj hjs r] at hq; cases hq)
+        · subst hr; rw [ite_eq_left rfl] at hq; obtain rfl := Option.some.inj hq
+          exact ⟨j', by rw [hget, ite_eq_left rfl], rfl, rfl, .inr ⟨rfl, rfl, IWorld.le_refl _⟩⟩
+        · rw [ite_eq_right (fun e => hr (Slot.hk_inj.1 e).2.symm), no_hole hA hj hjs r] at hq; cases hq)
   have hW' : WalkOK (ls.st.take y j (.view c) c f) M := fun x hx => by
     obtain ⟨i, hi, hc⟩ := hM x hx
     by_cases hxy : x.1 = y
     · have hc' : Seat.HS j x.2.2.1 x.2.2.2 := by rw [hxy, hj] at hi; cases hi; exact hc
       obtain ⟨h1, h2⟩ := hs_eq (.inl hjs) hc'
-      refine ⟨j', by rw [hget, if_pos hxy], .inr ?_⟩
+      refine ⟨j', by rw [hget, ite_eq_left hxy], .inr ?_⟩
       show Port.after c f (Port.view c) = _
       rw [h1, h2]; rfl
-    · exact ⟨i, by rw [hget, if_neg hxy]; exact hi, hc⟩
+    · exact ⟨i, by rw [hget, ite_eq_right hxy]; exact hi, hc⟩
   have hS' : RdSt ls.st.w V O₀ ls₀ (ls.withSt (ls.st.take y j (.view c) c f))
       (insert H (y.hk true) ⟨j, c, f, ls.st.w⟩) ((y, ⟨j, c, f, ls.st.w⟩) :: θ) :=
     { w := rfl
@@ -125,8 +125,8 @@ theorem push_open {P_O : Finset (End C)} {w : W} {V : NMap C} {O₀ : Finset (En
       opn := hopn
       holes := fun yp hyp => by
         rcases List.mem_cons.1 hyp with rfl | hyp
-        · rw [LawfulPartialMap.get?_insert, if_pos rfl]
-        · rw [LawfulPartialMap.get?_insert, if_neg (fun e => hy (by
+        · rw [LawfulPartialMap.get?_insert, ite_eq_left rfl]
+        · rw [LawfulPartialMap.get?_insert, ite_eq_right (fun e => hy (by
             rw [(Slot.hk_inj.1 e).1]; exact List.mem_map.2 ⟨yp, hyp, rfl⟩))]
           exact hθ yp hyp }
   have hc := contents_upd (interp := interp) (w := ls.st.w) hP hj htabN
@@ -352,8 +352,8 @@ theorem fz_open_lawLR {w : W} {n : Nat} {t : Slot} {d : Finset Atom} {c : C} {f 
       refine ⟨hS₂.w, ?_, Finset.disjoint_union_left.2 ⟨hdP, hdPB.symm⟩, hS₂.inv, hS₂.agree,
         by rw [hS₂.I]; exact hI, by rw [hS₂.F]; exact hF, ?_, ?_⟩
       · rw [hS₂.O, hO]; ext e; simp only [Finset.mem_union]; tauto
-      · rw [LawfulPartialMap.get?_insert, if_neg (by decide), hE0, hS₂.ep, hS₂.opn]
-      · rw [LawfulPartialMap.get?_insert, if_pos rfl, hS₂.ep, hS₂.rt]
+      · rw [LawfulPartialMap.get?_insert, ite_eq_right (by decide), hE0, hS₂.ep, hS₂.opn]
+      · rw [LawfulPartialMap.get?_insert, ite_eq_left rfl, hS₂.ep, hS₂.rt]
     · iright; iexists ls₂.ep; rw [hS₂.ep]; iexact HW
   iapply (exists_at (Φ := fun θ : List (Slot × Pin W C) => iprop(∃ (pin : Pin W C),
       ⌜(t, pin) ∈ θ ∧ pin.c = c ∧ pin.f = f⌝ ∧ (TicketLR (GF := GF) ls.ep θ ∗ readsL interp ls.st.w θ)))).mpr
@@ -397,15 +397,15 @@ theorem pop_open {P_O : Finset (End C)} {w : W} {V : NMap C} {O₀ : Finset (End
   have hA' : Agree (ls.st.put s i (.view pin.c) pin.c pin.c pin.f) (delete H (s.hk true)) V := ⟨fun t r q hq => by
     rw [LawfulPartialMap.get?_delete] at hq
     by_cases hk : s.hk true = t.hk r
-    · rw [if_pos hk] at hq; cases hq
-    · rw [if_neg hk] at hq
+    · rw [ite_eq_left hk] at hq; cases hq
+    · rw [ite_eq_right hk] at hq
       obtain ⟨j, hj, h⟩ := hA.hole t r q hq
       by_cases ht : t = s
       · subst ht; rw [hi] at hj; cases hj
         rcases h.2.2 with ⟨-, -, h4⟩ | ⟨rfl, -⟩
         · rw [hst] at h4; cases h4
         · exact absurd rfl hk
-      · exact ⟨j, by rw [St.get_upd hi htab, if_neg ht]; exact hj, h⟩, hA.view⟩
+      · exact ⟨j, by rw [St.get_upd hi htab, ite_eq_right ht]; exact hj, h⟩, hA.view⟩
   have hsθ : s ∉ θ.map (·.1) := (List.nodup_cons.1 hn).1
   have hS' : RdSt ls.st.w V O₀ ls₀ (ls.withSt (ls.st.put s i (.view pin.c) pin.c pin.c pin.f))
       (delete H (s.hk true)) θ :=
@@ -420,7 +420,7 @@ theorem pop_open {P_O : Finset (End C)} {w : W} {V : NMap C} {O₀ : Finset (End
       F := hF
       opn := hopn
       holes := fun yp hyp => by
-        rw [LawfulPartialMap.get?_delete, if_neg (fun e => hsθ (by
+        rw [LawfulPartialMap.get?_delete, ite_eq_right (fun e => hsθ (by
           rw [(Slot.hk_inj.1 e).1]; exact List.mem_map.2 ⟨yp, hyp, rfl⟩))]
         exact hθ yp (List.mem_cons_of_mem _ hyp) }
   have hc := contents_upd (interp := interp) (w := ls.st.w) hP hi htabN
@@ -510,8 +510,8 @@ theorem unread_lawLR {w : W} {n : Nat} {θ : List (Slot × Pin W C)} :
     · ipureintro
       refine ⟨hS'.w, by rw [hS'.O]; simp [bset], hdoP, hS'.inv, hS'.agree, by rw [hS'.I]; exact hI,
         by rw [hS'.F]; exact hF, ?_, ?_⟩
-      · rw [LawfulPartialMap.get?_insert, if_neg (by decide), hE0, hS'.ep, hS'.opn]
-      · rw [LawfulPartialMap.get?_insert, if_pos rfl, hS'.ep, hS'.rt]; rfl
+      · rw [LawfulPartialMap.get?_insert, ite_eq_right (by decide), hE0, hS'.ep, hS'.opn]
+      · rw [LawfulPartialMap.get?_insert, ite_eq_left rfl, hS'.ep, hS'.rt]; rfl
     · ileft
       rw [hS'.ep]
       isplitl []

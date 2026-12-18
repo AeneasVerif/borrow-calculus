@@ -35,7 +35,7 @@ def IssI {C : Type} (Z : NMap (Ct C)) : Set (Ct C) := {x | ∃ k, get? Z k = som
 theorem issI_insert {C : Type} {Z : NMap (Ct C)} {k : Nat} (x : Ct C) (hk : get? Z k = none) :
     IssI (insert Z k x) = insert x (IssI Z) := by
   ext y
-  simp only [IssI, Set.mem_setOf_eq, Set.mem_insert_iff]
+  simp only [IssI, Set.mem_ofPred_eq, Set.mem_insert_iff]
   constructor
   · rintro ⟨k', hk'⟩
     rw [LawfulPartialMap.get?_insert] at hk'
@@ -43,9 +43,9 @@ theorem issI_insert {C : Type} {Z : NMap (Ct C)} {k : Nat} (x : Ct C) (hk : get?
     · exact .inl (Option.some.inj hk').symm
     · exact .inr ⟨k', hk'⟩
   · rintro (rfl | ⟨k', hk'⟩)
-    · exact ⟨k, by rw [LawfulPartialMap.get?_insert, if_pos rfl]⟩
+    · exact ⟨k, by rw [LawfulPartialMap.get?_insert, ite_eq_left rfl]⟩
     · refine ⟨k', ?_⟩
-      rw [LawfulPartialMap.get?_insert, if_neg (fun e => by subst e; rw [hk] at hk'; cases hk')]
+      rw [LawfulPartialMap.get?_insert, ite_eq_right (fun e => by subst e; rw [hk] at hk'; cases hk')]
       exact hk'
 
 variable {W C : Type} [IWorld W] [Codes W C] [DecidableEq C] {GF : BundledGFunctors} [RegG GF W C] [RegX GF W C]

@@ -70,7 +70,7 @@ theorem leR_loan_right (h : ∀ v, w ≤ v → dead v a → v ⊩ σ ≤ʳ τ) (
   refine leR_iff.2 fun v hv => ?_
   cases ha : dead v a
   · rw [Share.hdR_life (by simp)]
-    simp only [ha, Bool.false_eq_true, ite_false, Access.head]
+    simp only [ha, Bool.false_eq_true, ite_false]
     exact .inl ⟨by simp [Head.hollow], by rw [Share.layout_hdR, hl]; rfl⟩
   · rw [Share.hdR_life (by simp)]
     simp only [ha, ite_true]

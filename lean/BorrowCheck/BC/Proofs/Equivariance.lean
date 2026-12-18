@@ -593,7 +593,7 @@ theorem LftValid.fixOn_addLives {Γ Γ' : LftCtx} {g : Option Lifetime → Optio
   rcases a with _ | b
   · exact (hg none LftValid_none).addLives
   · by_cases hb : b ∈ βs
-    · simp only [Lifetime.fixOn, hb, if_true, LftValid_some]
+    · simp only [Lifetime.fixOn, hb, ite_true, LftValid_some]
       exact LftLive.addLives_iff.mpr (Or.inr hb)
     · rw [Lifetime.fixOn_of_not_mem g hb]
       have ha' : LftValid Γ (some b) :=

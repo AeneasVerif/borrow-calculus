@@ -202,7 +202,7 @@ theorem endLftHf_cons {Γ : LftCtx} {T : String} {n : Nat} {τs τs' υs υs' : 
     (ih : ∀ k (hk : k < υs.length), EndLftSemHf W A Γ υs[k] υs'[k]) :
     EndLftSemHf W A Γ (.cons T n τs υs) (.cons T n τs' υs') := by
   intro ι w hr hco hm
-  have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hc
+  have hs' := shapes_ofI (ι := ι) hlenτ hc
   simp only [shareIn_cons, hs']
   exact ⟨leHf_con (forall₂_of_getElem (by simpa using hlenυ) fun i h₁ h₂ => by
       simpa using (ih i (by simpa using h₁) ι w hr hco hm).1),
@@ -217,7 +217,7 @@ theorem endLftHf_variants {Γ : LftCtx} {T : String} {τs τs' : List Ty} {V V' 
       ∀ k (hk : k < υs.length) (hk' : k < υs'.length), EndLftSemHf W A Γ υs[k] υs'[k]) :
     EndLftSemHf W A Γ (.variants T τs V) (.variants T τs' V') := by
   intro ι w hr hco hm
-  have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hc
+  have hs' := shapes_ofI (ι := ι) hlenτ hc
   simp only [shareIn_variants, hs']
   refine ⟨leHf_variant fun a ha => ?_, leHf_variant fun a ha => ?_⟩
   · obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp ha
@@ -253,11 +253,11 @@ theorem endLftHf_ifThenElse {Γ : LftCtx} {τ₀ τ₁ τ'₀ τ'₁ : Ty} {s : 
   have ih₀ := h₀ ι w hr hco hm; have ih₁ := h₁ ι w hr hco hm
   rw [shareIn_ifThenElse, shareIn_ifThenElse]
   by_cases he : τ₀.shape = τ₁.shape
-  · rw [if_pos he, if_pos (s₀.symm.trans (he.trans s₁))]
+  · rw [ite_eq_left he, ite_eq_left (s₀.symm.trans (he.trans s₁))]
     split
     · exact ih₀
     · exact ih₁
-  · rw [if_neg he, if_neg fun e => he (s₀.trans (e.trans s₁.symm)), layoutOf_eq s₀]
+  · rw [ite_eq_right he, ite_eq_right fun e => he (s₀.trans (e.trans s₁.symm)), layoutOf_eq s₀]
     exact ⟨leHf_refl _ _, leHf_refl _ _⟩
 
 theorem endLftHf_adt [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCtx} {T : String} {αs αs' : List (Option Lifetime)}

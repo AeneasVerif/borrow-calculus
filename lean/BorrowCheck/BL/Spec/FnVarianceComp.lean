@@ -147,7 +147,7 @@ theorem WfVariance.substDecl_comp' {T_d U_d : TypeDecl} {p : Variance}
     · simp only [Option.bind_some, TypeDecl.lftArg_extendOpt]
       rw [LftVariance.some_iff_old] at h
       rcases h with ha | ⟨i, hi, rfl, hle⟩
-      · rw [if_neg ha]
+      · rw [ite_eq_right ha]
         split_ifs with he
         · simp only [LftVariance]
           exact Or.inl (hT _ he)
@@ -156,7 +156,7 @@ theorem WfVariance.substDecl_comp' {T_d U_d : TypeDecl} {p : Variance}
           simp only [TypeDecl.boundLifetimes, List.mem_toFinset, List.mem_map]
           exact ⟨_, List.getElem_mem hi, rfl⟩
         have hiβ : i < βs.length := by omega
-        rw [if_pos hb, TypeDecl.lftArg_getElem hnd hi, List.getElem?_eq_getElem hiβ,
+        rw [ite_eq_left hb, TypeDecl.lftArg_getElem hnd hi, List.getElem?_eq_getElem hiβ,
           Option.getD_some]
         exact (hcl i hiβ).of_le' (Variance.compose_le_compose_right
           (by rwa [TypeDecl.lftVariance_getElem hi]) p)

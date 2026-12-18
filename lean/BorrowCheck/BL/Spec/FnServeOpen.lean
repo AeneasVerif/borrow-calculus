@@ -197,8 +197,8 @@ theorem _root_.BorrowCheck.BC.SubtypeM.addLives_fresh {D : DeclCtx} {Δ : TyVarC
     rw [LftCtx.addLives_live, Finset.mem_union, not_or]
     exact ⟨hl, hx⟩
   have hc := h.collapse (LftMorph.ofLeExcept hle (fun x hx => hN x (List.mem_toFinset.1 hx)) hz.1)
-  have e₁ : ∀ x ∈ τ.fullLifetimes, (if x ∈ N.toFinset then z else x) = x := fun x hx => if_neg fun h => hτ x (List.mem_toFinset.1 h) hx
-  have e₂ : ∀ x ∈ τ'.fullLifetimes, (if x ∈ N.toFinset then z else x) = x := fun x hx => if_neg fun h => hτ' x (List.mem_toFinset.1 h) hx
+  have e₁ : ∀ x ∈ τ.fullLifetimes, (if x ∈ N.toFinset then z else x) = x := fun x hx => ite_eq_right fun h => hτ x (List.mem_toFinset.1 h) hx
+  have e₂ : ∀ x ∈ τ'.fullLifetimes, (if x ∈ N.toFinset then z else x) = x := fun x hx => ite_eq_right fun h => hτ' x (List.mem_toFinset.1 h) hx
   rwa [Finset.image_empty, Ty.substLifetimes_eq_self e₁, Ty.substLifetimes_eq_self e₂] at hc
 
 section SubstReading
@@ -297,7 +297,7 @@ theorem servesBC_open_sub {W : Type*} [Worlds W A] (hD : Adts.decls.WellFormed) 
     obtain ⟨a, -, rfl⟩ := List.mem_map.1 ht
     by_cases ha : a ∈ Tv
     · simpa [θ, ha] using (hRp a ha).2.2.1
-    · simp only [θ, ha, if_false]; exact .lit rfl
+    · simp only [θ, ha, ite_false]; exact .lit rfl
   have hsub₁ := hsub.addLives_fresh (N := N) (fun x hx => (hNX' x hx).1) (fun x hx => (hNX' x hx).2.1)
     (fun x hx => (hNX' x hx).2.2)
   have hns : ∀ x ∈ (Γ.addLives N).live, x ∈ ns := fun x hx => by
@@ -365,7 +365,7 @@ theorem reads_of_wf (hD : Adts.decls.WellFormed) {ι : Interp A} {Δ : TyVarCtx}
     obtain ⟨a, -, rfl⟩ := List.mem_map.1 ht
     by_cases ha : a ∈ Tv
     · simpa [θ, ha] using (hRp a ha).2.2.1
-    · simp only [θ, ha, if_false]; exact .lit rfl
+    · simp only [θ, ha, ite_false]; exact .lit rfl
   have hwf : (T.subst σθ).WellFormed Adts.decls TyVarCtx.empty := by
     rw [hσθ, Ty.subst_substParams]
     refine Ty.WellFormed.substDecl hD (fun α hα => ?_) (by simp [instDecl]) hθwf

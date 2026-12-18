@@ -235,7 +235,7 @@ theorem evFin_agreeL {Zs : List (Slot × C × Finset (Islands2.End C))} :
 /-- The log of held final certificates is single-valued. -/
 theorem evFin_fun {Zs : List (Slot × C × Finset (Islands2.End C))} :
     evFin (GF := GF) Zs ⊢ upd (interp := interp) (now fun _ => ∀ t c₁ c₂, finOf Zs t c₁ → finOf Zs t c₂ → c₁ = c₂) :=
-  (evFin_agreeL (Zs ×ˢ Zs) fun p hp => List.mem_product.1 hp).trans <| IslandsG.upd_mono <| now_mono
+  (evFin_agreeL (Zs ×ˢ Zs) fun _ hp => List.mem_product.1 hp).trans <| IslandsG.upd_mono <| now_mono
     fun _ h t c₁ c₂ ⟨f₁, h₁⟩ ⟨f₂, h₂⟩ => h ((t, c₁, f₁), (t, c₂, f₂)) (List.mem_product.2 ⟨h₁, h₂⟩) rfl
 
 theorem evLog_fun {Zs : List (Slot × C × Finset (Islands2.End C))} {Ds : List Atom} :
@@ -284,7 +284,7 @@ local notation "T" => tProp GF (LCode Loc K B)
 abbrev SLog (Loc K B : Type) := List (Slot × LCode Loc K B × Finset (Islands2.End (LCode Loc K B)))
 
 /-- The certificate with its two switches: `tol` (`Reads⁺` or `Reads`) and `n?` (the root's index fixed or not). -/
-def CertAtG0 [IslandsIdxTok0 GF (LCode Loc K B)]
+def CertAtG0
     (tol : Bool) (n? : Option Nat) (u : Finset Atom) (ℓ : Loc) (r : Share CAtom K B) : T :=
   iprop(∃ (r₀ : Slot) (n : Nat) (q : LCode Loc K B) (f : Finset (Islands2.End (LCode Loc K B))) (Zs : SLog Loc K B)
       (Ds : List Atom) (d₀ : Finset Atom),
@@ -293,7 +293,7 @@ def CertAtG0 [IslandsIdxTok0 GF (LCode Loc K B)]
         coversF (GF := GF) (C := LCode Loc K B) u (insert r₀.atom d₀) ∗ evLog (GF := GF) Zs Ds))
 
 /-- `CertAt⁺`. -/
-abbrev CertAtR0 [IslandsIdxTok0 GF (LCode Loc K B)]
+abbrev CertAtR0
     (u : Finset Atom) (ℓ : Loc) (r : Share CAtom K B) : T := CertAtG0 (GF := GF) true none u ℓ r
 
 attribute [local instance] IslandsIdxTok0.root_persistent IslandsG.fin_persistent
@@ -302,18 +302,18 @@ instance evLog_persistentR {interp : LCode Loc K B → T} [IslandsG GF (LCode Lo
     {Ds : List Atom} : Persistent (evLog (GF := GF) Zs Ds) := by
   unfold evLog evFin; infer_instance
 
-theorem certAtG0_persistent {interp : LCode Loc K B → T} [IslandsG GF (LCode Loc K B) interp] [IslandsIdxTok0 GF (LCode Loc K B)]
+theorem certAtG0_persistent {interp : LCode Loc K B → T} [IslandsG GF (LCode Loc K B) interp]
     {tol : Bool} {n? : Option Nat} {u : Finset Atom} {ℓ : Loc} {r : Share CAtom K B} :
     Persistent (CertAtG0 (GF := GF) tol n? u ℓ r) := by
   unfold CertAtG0 evLog evFin coversF; infer_instance
 
-theorem certAtG0_affine [IslandsIdxTok0 GF (LCode Loc K B)]
+theorem certAtG0_affine
     {tol : Bool} {n? : Option Nat} {u : Finset Atom} {ℓ : Loc} {r : Share CAtom K B} :
     Affine (CertAtG0 (GF := GF) tol n? u ℓ r) := by
   unfold CertAtG0 evLog evFin coversF; infer_instance
 
 /-- Forgetting the index. -/
-theorem certAtG0_forget [IslandsIdxTok0 GF (LCode Loc K B)]
+theorem certAtG0_forget
     {tol : Bool} {n? : Option Nat} {u : Finset Atom} {ℓ : Loc} {r : Share CAtom K B} :
     CertAtG0 (GF := GF) tol n? u ℓ r ⊢ CertAtG0 (GF := GF) tol none u ℓ r := by
   unfold CertAtG0
@@ -324,7 +324,7 @@ theorem certAtG0_forget [IslandsIdxTok0 GF (LCode Loc K B)]
   · isplitl [Hr]; iexact Hr; isplitl [Hc]; iexact Hc; iexact Hl
 
 /-- *root* (I-15): the ROOT token is a certificate of its own code, of its index. -/
-theorem cert0_root [IslandsIdxTok0 GF (LCode Loc K B)]
+theorem cert0_root
     {tol : Bool} {n : Nat} {s : Slot} {X : Share CAtom K B} {ℓ : Loc}
     {f : Finset (Islands2.End (LCode Loc K B))} :
     liftI (IslandsIdxTok0.FzRoot (GF := GF) (C := LCode Loc K B) n s (X, ℓ) f) ⊢
@@ -341,7 +341,7 @@ theorem cert0_root [IslandsIdxTok0 GF (LCode Loc K B)]
 
 /-- *part*: a certificate passes along a path `Sub⁺ D false` (plain: `Sub D`), its deadline extended by the keys
     crossed. -/
-theorem cert0_part {interp : LCode Loc K B → T} [IslandsG GF (LCode Loc K B) interp] [IslandsIdxTok0 GF (LCode Loc K B)]
+theorem cert0_part {interp : LCode Loc K B → T} [IslandsG GF (LCode Loc K B) interp]
     {tol : Bool} {n? : Option Nat} {u d : Finset Atom} {Dl : List Atom} {ℓ ℓ' : Loc}
     {r r' : Share CAtom K B} {π : List SubStep} (hs : SubF tol (· ∈ Dl) (r, ℓ) π d (r', ℓ')) :
     aliveD (u ∪ d) ∗ ([∗list] m ∈ Dl, dead m) ∗ CertAtG0 (GF := GF) tol n? u ℓ r ⊢
@@ -368,7 +368,7 @@ theorem cert0_part {interp : LCode Loc K B → T} [IslandsG GF (LCode Loc K B) i
   · isplitl [Hr]; iexact Hr; isplitl [Hc']; iexact Hc'; iexact Hl'
 
 /-- *part₀*: along a path with no `content` and no `cont` step nothing more is asked. -/
-theorem cert0_part0 [IslandsIdxTok0 GF (LCode Loc K B)]
+theorem cert0_part0
     {tol : Bool} {n? : Option Nat} {u d : Finset Atom} {D : Atom → Prop} {ℓ ℓ' : Loc}
     {r r' : Share CAtom K B} {π : List SubStep} (hs : SubF tol D (r, ℓ) π d (r', ℓ')) (hπ : NoOpen π) :
     CertAtG0 (GF := GF) tol n? u ℓ r ⊢ CertAtG0 (GF := GF) tol n? u ℓ' r' := by
@@ -384,7 +384,7 @@ theorem cert0_part0 [IslandsIdxTok0 GF (LCode Loc K B)]
   · isplitl [Hr]; iexact Hr; isplitl [Hc]; iexact Hc; iexact Hl
 
 /-- *covers*. -/
-theorem cert0_covers [IslandsIdxTok0 GF (LCode Loc K B)]
+theorem cert0_covers
     {tol : Bool} {n? : Option Nat} {u u' : Finset Atom} {ℓ : Loc} {r : Share CAtom K B} :
     coversF u' u ∗ CertAtG0 (GF := GF) tol n? u ℓ r ⊢ CertAtG0 (GF := GF) tol n? u' ℓ r := by
   unfold CertAtG0
@@ -397,7 +397,7 @@ theorem cert0_covers [IslandsIdxTok0 GF (LCode Loc K B)]
   · isplitl [Hr]; iexact Hr; isplitl [Hc']; iexact Hc'; iexact Hl
 
 /-- `cert_res`: a `CertAt⁺` passes to every unfolding of its share, through a held log. -/
-theorem cert0_res {interp : LCode Loc K B → T} [IslandsG GF (LCode Loc K B) interp] [IslandsIdxTok0 GF (LCode Loc K B)]
+theorem cert0_res {interp : LCode Loc K B → T} [IslandsG GF (LCode Loc K B) interp]
     {n? : Option Nat} {u : Finset Atom} {ℓ : Loc} {r r' : Share CAtom K B} {Zs : SLog Loc K B}
     {Ds : List Atom} (hRes : Res (finOf Zs) (· ∈ Ds) (r, ℓ) r') :
     aliveD u ∗ evLog Zs Ds ∗ CertAtG0 (GF := GF) true n? u ℓ r ⊢ CertAtG0 (GF := GF) true n? u ℓ r' := by

@@ -13,6 +13,7 @@ open Islands2 (Codes)
 
 variable {GF : BundledGFunctors} {C : Type} [DecidableEq C] [Codes World C] {interp : C → tProp GF C}
 
+omit [Codes World C] in
 theorem out_ex {w : World} {α : Type} {A : α → IProp GF} :
     (Graded.embed iprop(∃ a, A a) : LP GF C) ⊢ (iprop(∃ a, liftI (A a)) : tProp GF C) w :=
   Graded.embed_exists.1.trans <| exists_elim fun a =>

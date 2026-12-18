@@ -217,14 +217,14 @@ theorem TypeDecl.substLftVar_openLft_extend {T_d : TypeDecl} {βs : List Lifetim
       simp only [TypeDecl.lftArg, TypeDecl.findIdx?_eq_none_of_not_bound hb, Option.bind_none]
   · simp only [TypeDecl.substLftVar, Option.bind_some, LftVar.open]
     by_cases hd : d = k
-    · simp only [hd, if_true, List.getElem?_map]
+    · simp only [hd, ite_true, List.getElem?_map]
       cases hi : βs[i]? with
       | none => rfl
       | some β =>
           have hβ := List.mem_of_getElem? hi
           simp only [Option.map_some, LftVar.ofOpt,
             TypeDecl.lftArg_extend_of_fresh (hT β hβ) hβ]
-    · simp only [hd, if_false]
+    · simp only [hd, ite_false]
 
 /-- The type-argument lookup commutes with mapping the arguments. -/
 theorem TypeDecl.tyArg_map_ext {T_d : TypeDecl} {τs : List Ty} {e : Ty → Ty}

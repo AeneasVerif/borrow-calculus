@@ -9,6 +9,8 @@ public import BorrowCheck.BL.Logic.IslandsIdxHead
 
 @[expose] public noncomputable section
 
+set_option linter.concreteInstances false
+
 /-! L4, located: the resource walk at BC's place (`ld5c`, (1) assembled). From BC's place derivation at
     `noDerefShr` and its write, at the world in hand: the owner's raw form moves to a walked code below the written
     type at every later world, and the base content is shared at BC's atom. -/

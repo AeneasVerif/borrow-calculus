@@ -65,13 +65,13 @@ theorem InvSeat2.lend {lvl : Slot → L} {st : St W C} (hI : InvSeat2 lvl st) (h
       if t = s then some ⟨.key .edit, c, p, .stored c f, true⟩ else st.get t := St.get_lend st a c c p f
   have hk : Keeps st (st.lend a c c p f) := keeps_of fun t j hj hgo => by
     have ht : t ≠ s := fun e => by subst e; rw [hnone] at hj; cases hj
-    exact ⟨j, by rw [hget, if_neg ht]; exact hj, hgo, rfl⟩
+    exact ⟨j, by rw [hget, ite_eq_right ht]; exact hj, hgo, rfl⟩
   obtain ⟨hcel, hseat, hsd⟩ := hg
   refine ⟨fun t i hi hgo => ?_, fun t i c' f' hi hs => ?_, s3_upd hI hget (fun h => by cases h), fun t q hq => ?_⟩
   rotate_left 2
   · obtain ⟨j, hj, hs⟩ := hI.s4 t q hq
     have ht : t ≠ s := fun e => by subst e; rw [hnone] at hj; cases hj
-    exact ⟨j, by rw [hget, if_neg ht]; exact hj, hs⟩
+    exact ⟨j, by rw [hget, ite_eq_right ht]; exact hj, hs⟩
   · rw [hget] at hi; split at hi
     · cases hi; exact ⟨hseat, hcel⟩
     · exact hI.s1 t i hi hgo
@@ -87,8 +87,8 @@ theorem InvSeat2.takeKey {lvl : Slot → L} {st : St W C} (hI : InvSeat2 lvl st)
   have hk : Keeps st (st.take s i .key c f) := keeps_of fun t j hj hgo => by
     by_cases ht : t = s
     · subst ht; rw [hi] at hj; cases hj
-      exact ⟨i', by rw [hget, if_pos rfl], by simp [i', Port.after], rfl⟩
-    · exact ⟨j, by rw [hget, if_neg ht]; exact hj, hgo, rfl⟩
+      exact ⟨i', by rw [hget, ite_eq_left rfl], by simp [i', Port.after], rfl⟩
+    · exact ⟨j, by rw [hget, ite_eq_right ht]; exact hj, hgo, rfl⟩
   have hgi : i.stage ≠ .gone := by rw [hst]; nofun
   refine ⟨fun t j hj hgo => ?_, fun t j c' f' hj hs => ?_, s3_upd hI hget fun _ _ => by simp [i', Port.after],
     s4_upd hI hi hget rfl rfl⟩
@@ -108,8 +108,8 @@ theorem InvSeat2.put {lvl : Slot → L} {st : St W C} (hI : InvSeat2 lvl st) {s 
   have hk : Keeps st (st.put s i .key c' c' f') := keeps_of fun t j hj hgo => by
     by_cases ht : t = s
     · subst ht; rw [hi] at hj; cases hj
-      exact ⟨i', by rw [hget, if_pos rfl], by simp [i'], rfl⟩
-    · exact ⟨j, by rw [hget, if_neg ht]; exact hj, hgo, rfl⟩
+      exact ⟨i', by rw [hget, ite_eq_left rfl], by simp [i'], rfl⟩
+    · exact ⟨j, by rw [hget, ite_eq_right ht]; exact hj, hgo, rfl⟩
   obtain ⟨hcel, hseat, hsd⟩ := hg
   refine ⟨fun t j hj hgo => ?_, fun t j c₁ f₁ hj hs => ?_, s3_upd hI hget fun _ _ => by simp [i'],
     s4_upd hI hi hget rfl rfl⟩
@@ -210,7 +210,7 @@ theorem InvSeat2.takeOut {lvl : Slot → L} {st : St W C} (hI : InvSeat2 lvl st)
       · refine .inr ⟨hex, fun e he hh => ?_⟩
         obtain ⟨h1, h2, k, hk, hkg, hks⟩ := hall e he hh
         have hne : e.slot ≠ s := hnot t j e hj (hfp ▸ he) (by rw [h1]; nofun)
-        exact ⟨h1, h2, k, by rw [hget, if_neg hne]; exact hk, hkg, hks⟩
+        exact ⟨h1, h2, k, by rw [hget, ite_eq_right hne]; exact hk, hkg, hks⟩
 
 /-- An evidence end located in the registry (outside or in a content) is the end of a live island at its seat. -/
 theorem InvSeat2.liveAt {lvl : Slot → L} {st : St W C} (hI : InvSeat2 lvl st) (hX : InvXR st) {e : End C} {x : X}
@@ -418,13 +418,13 @@ class RegXExtra (GF : BundledGFunctors) (W C : Type) [Islands.IWorld W] [Codes W
         ghost_map_auth (RegG.γF GF) (DFrac.own 1) J ∗ EP P_O (st.kill A) ∗ KillR κ)
   ep_lend : ∀ {P_O : Finset (End C)} {st : St W C} {a : Atom} {c p : C} {f : Finset (End C)}
     {κ : OpenCap} {P_in : IProp GF},
-    OpenOk κ a → ¬ Islands.IWorld.sealed st.w a → InvXR st → st.LendPre a c c p f →
+    OpenOk κ a → ¬ Islands.IWorld.sealed st.w a → InvXR st → st.LendPre a c c f →
     Disjoint f P_O → P_O ⊆ st.O → (P_in ⊢ StoreFact c f ∗ True) →
     EP P_O st ∗ OpenR κ ∗ P_in ⊢
       |==> (EP P_O (st.lend a c c p f) ∗ OpenR κ ∗ KeyExtra ⟨a, st.next⟩ ∗ ClaimExtra ⟨a, st.next⟩ ∗ P_in)
   ep_lendShow : ∀ {P_O : Finset (End C)} {st : St W C} {a : Atom} {c : C} {f : Finset (End C)}
     {P_in : IProp GF},
-    InvXR st → st.LendPre a c c c f → Disjoint f P_O → P_O ⊆ st.O → (P_in ⊢ StoreFact c f ∗ True) →
+    InvXR st → st.LendPre a c c f → Disjoint f P_O → P_O ⊆ st.O → (P_in ⊢ StoreFact c f ∗ True) →
     EP P_O st ∗ P_in ⊢
       |==> (EP P_O ((st.lend a c c c f).share ⟨a, st.next⟩ ⟨.key .edit, c, c, .stored c f, true⟩) ∗
         KeyExtra ⟨a, st.next⟩ ∗ P_in)
@@ -602,7 +602,7 @@ theorem lvlOf_insert {m : NMap (ℚ × C)} {s t : Slot} {l : ℚ} {p : C} :
   rw [LawfulPartialMap.get?_insert]
   by_cases h : s = t
   · subst h; simp
-  · rw [if_neg (fun e => h (Slot.nat_inj.1 e)), if_neg h]
+  · rw [ite_eq_right (fun e => h (Slot.nat_inj.1 e)), ite_eq_right h]
 
 theorem regXSeat_X [RegXExtra GF W C] {st : St W C} : (@RegX.X GF W C _ _ _ regXSeat st) =
     iprop(∃ m : NMap (ℚ × C), ghost_map_auth (RegG.γL GF) (DFrac.own 1) m ∗
@@ -632,7 +632,7 @@ theorem seatG0_seated {m : NMap (ℚ × C)} {lvl : Slot → ℚ} {st : St W C} {
 
 /-- The obligation of `lend` at the seats: the new island gets the level `l` with its promise. -/
 theorem seat_lend_obl [RegXExtra GF W C] (l : ℚ) {st : St W C} {a : Atom} {c p : C} {f : Finset (End C)} (hX : InvXR st)
-    (hpre : st.LendPre a c c p f) (hΦ : celled c ∧ seat c = seat p) (hU : HeadUniq c f) :
+    (hpre : st.LendPre a c c f) (hΦ : celled c ∧ seat c = seat p) (hU : HeadUniq c f) :
     (@RegX.X GF W C _ _ _ regXSeat st) ∗ SeatG0 (GF := GF) l (seat p) c f ⊢
       |==> ((@RegX.X GF W C _ _ _ regXSeat (st.lend a c c p f)) ∗ LvlM ⟨a, st.next⟩ l p) := by
   have hP : Part st := hX.inv.part
@@ -650,9 +650,9 @@ theorem seat_lend_obl [RegXExtra GF W C] (l : ℚ) {st : St W C} {a : Atom} {c p
     have hlive := hI.liveAt hX (.inl (hpre.2.1 he)) hev
     obtain ⟨j, hj, -, -⟩ := id hlive
     have hne : (⟨a, st.next⟩ : Slot) ≠ e.slot := fun h => by rw [← h, hnone] at hj; cases hj
-    exact ⟨hlive, by rw [lvlOf_insert, if_neg hne, lvlOf_of hm]⟩
+    exact ⟨hlive, by rw [lvlOf_insert, ite_eq_right hne, lvlOf_of hm]⟩
   ihave %hseat : ⌜Seated (lvlOf (insert m (Slot.nat ⟨a, st.next⟩) (l, p))) st ⟨a, st.next⟩ (seat p) c f⌝ $$ [Hm HG]
-  · iapply (seatG0_seated hU (by rw [lvlOf_insert, if_pos rfl]) hev)
+  · iapply (seatG0_seated hU (by rw [lvlOf_insert, ite_eq_left rfl]) hev)
     iframe
   imod (ghost_map_insert_persist (GF := GF) (V := ℚ × C) (H := NMap) (Slot.nat ⟨a, st.next⟩) (l, p) hmn) $$ Hm
     with ⟨Hm, #Hl⟩
@@ -663,30 +663,30 @@ theorem seat_lend_obl [RegXExtra GF W C] (l : ℚ) {st : St W C} {a : Atom} {c p
     isplitr
     · ipureintro
       refine ⟨(hI.relevel fun t ht => ?_).lend hP ⟨hΦ.1, hΦ.2, hseat⟩, fun t l₀ p₀ h => ?_, fun t ht => ?_⟩
-      · rw [lvlOf_insert, if_neg (fun e => by subst e; exact ht hnone)]
+      · rw [lvlOf_insert, ite_eq_right (fun e => by subst e; exact ht hnone)]
       · rw [LawfulPartialMap.get?_insert] at h
         rw [St.get_lend]
         by_cases ht : t = ⟨a, st.next⟩
-        · rw [if_pos (by rw [ht])] at h; cases h; rw [if_pos ht]; exact ⟨_, rfl, rfl⟩
-        · rw [if_neg ht]
-          rw [if_neg (fun e => ht (Slot.nat_inj.1 e).symm)] at h
+        · rw [ite_eq_left (by rw [ht])] at h; cases h; rw [ite_eq_left ht]; exact ⟨_, rfl, rfl⟩
+        · rw [ite_eq_right ht]
+          rw [ite_eq_right (fun e => ht (Slot.nat_inj.1 e).symm)] at h
           exact hD.1 t l₀ p₀ h
       · rw [LawfulPartialMap.get?_insert]
         rw [St.get_lend] at ht
         by_cases hts : t = ⟨a, st.next⟩
-        · rw [if_pos (by rw [hts])]; nofun
-        · rw [if_neg (fun e => hts (Slot.nat_inj.1 e).symm)]
-          rw [if_neg hts] at ht
+        · rw [ite_eq_left (by rw [hts])]; nofun
+        · rw [ite_eq_right (fun e => hts (Slot.nat_inj.1 e).symm)]
+          rw [ite_eq_right hts] at ht
           exact hD.2 t ht
     · unfold LvlAll
       iintro !> %t %l₀ %p₀ %h
       rw [LawfulPartialMap.get?_insert] at h
       by_cases hts : t = ⟨a, st.next⟩
       · subst hts
-        rw [if_pos rfl] at h
+        rw [ite_eq_left rfl] at h
         cases h
         unfold LvlM; iexact Hl
-      · rw [if_neg (fun e => hts (Slot.nat_inj.1 e).symm)] at h
+      · rw [ite_eq_right (fun e => hts (Slot.nat_inj.1 e).symm)] at h
         iapply HL
         ipureintro; exact h
   · unfold LvlM; iexact Hl

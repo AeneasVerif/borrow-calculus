@@ -469,7 +469,7 @@ def normEnvImpl (g : MVarId) : TacticM MVarId := do
       for n in [``endConstraints, ``endLft_eq_endLftB, ``killSet_eq_killSetB, ``endLftB,
           ``addLives_live, ``List.not_mem_nil, ``false_and, ``exists_false,
           ``Finset.filter_false, ``Finset.notMem_empty, ``not_false_eq_true,
-          ``Finset.filter_true, ``if_true, ``if_false, ``Option.map_some, ``Option.map_none,
+          ``Finset.filter_true, ``ite_true, ``ite_false, ``Option.map_some, ``Option.map_none,
           ``LftVar.open, ``LftVarConstraint.toFree, ``LftVar.toFree?, ``LftVar.ofOpt,
           ``Option.bind_some, ``Option.bind_none, ``List.map_cons, ``List.map_nil,
           ``List.getElem?_cons_zero, ``List.getElem?_cons_succ, ``ite_true, ``ite_false] do
@@ -1242,10 +1242,10 @@ syntax (name := bcCollapse) "bc_collapse " BorrowCheck.BC.Syntax.lftP BorrowChec
   let gs ← runOn (← getMainGoal) (← `(tactic|
     refine wpBlock_directReorg
       (DirectReorg.collapseLifetimes (σ := fun x => if x = $a then $b else x) (α := $a) (β := $b)
-        (by exact if_pos rfl)
+        (by exact ite_eq_left rfl)
         ⟨by rw [lftLe_iff_lftLeB]; bc_decide, by rw [lftLe_iff_lftLeB]; bc_decide⟩
         (by bc_decide)
-        (fun _ h => if_neg h) rfl rfl) ?_))
+        (fun _ h => ite_eq_right h) rfl rfl) ?_))
   let [g] := gs | throwError "bc_collapse: unexpected goals"
   setGoals ((← normGoal g) :: rest)
 

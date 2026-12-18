@@ -210,8 +210,8 @@ theorem Ty.ValidLifetimes.endDead {Γ Γ' Ξ : LftCtx}
     (h : τ.ValidLifetimes Γ) : (τ.endDeadLifetimes Ξ).ValidLifetimes Γ' := by
   refine Ty.ValidLifetimes.mapOptNoLayout (fun α hα => ?_) τ h
   by_cases hd : LftDead Ξ α
-  · simp only [if_pos hd, LftValid_none]
-  · simp only [if_neg hd]
+  · simp only [ite_eq_left hd, LftValid_none]
+  · simp only [ite_eq_right hd]
     cases α with
     | none => exact LftValid_none
     | some a =>

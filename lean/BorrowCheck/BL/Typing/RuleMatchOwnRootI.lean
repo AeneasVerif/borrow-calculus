@@ -8,6 +8,7 @@ public import BorrowCheck.BL.Sem.MatchOwnRootLoc
 /-! L6: the look's path hypotheses of C23 at a `LoanPathP` — every `key` step follows a `ref` step. -/
 
 set_option linter.unusedSectionVars false
+set_option linter.concreteInstances false
 
 namespace BorrowCheck.BL.RulesI
 

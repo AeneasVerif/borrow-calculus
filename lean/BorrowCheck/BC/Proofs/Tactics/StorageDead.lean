@@ -369,17 +369,17 @@ theorem Env.update3_value {i j k n : Nat} {τ_i τ_j τ_k : Ty} {P : Ty → Prop
     (hk : P τ_k) (hj : P τ_j) (hi : P τ_i) (ho : n ≠ i → n ≠ j → n ≠ k → P τ) :
     P (if n = k then τ_k else if n = j then τ_j else if n = i then τ_i else τ) := by
   by_cases hnk : n = k
-  · rw [if_pos hnk]
+  · rw [ite_eq_left hnk]
     exact hk
-  · rw [if_neg hnk]
+  · rw [ite_eq_right hnk]
     by_cases hnj : n = j
-    · rw [if_pos hnj]
+    · rw [ite_eq_left hnj]
       exact hj
-    · rw [if_neg hnj]
+    · rw [ite_eq_right hnj]
       by_cases hni : n = i
-      · rw [if_pos hni]
+      · rw [ite_eq_left hni]
         exact hi
-      · rw [if_neg hni]
+      · rw [ite_eq_right hni]
         exact ho hni hnj hnk
 
 theorem Env.update3_forall_mem {Ω : Env} {i j k : Nat} {τ_i τ_j τ_k : Ty}
@@ -405,17 +405,17 @@ theorem Env.update3_forall₂ {Ω : Env} {i j k : Nat} {τ_i τ_j τ_k τ'_i τ'
   subst hb
   refine ⟨rfl, ?_⟩
   by_cases hnk : n = k
-  · simp only [if_pos hnk]
+  · simp only [ite_eq_left hnk]
     exact hk
-  · simp only [if_neg hnk]
+  · simp only [ite_eq_right hnk]
     by_cases hnj : n = j
-    · simp only [if_pos hnj]
+    · simp only [ite_eq_left hnj]
       exact hj
-    · simp only [if_neg hnj]
+    · simp only [ite_eq_right hnj]
       by_cases hni : n = i
-      · simp only [if_pos hni]
+      · simp only [ite_eq_left hni]
         exact hi
-      · simp only [if_neg hni]
+      · simp only [ite_eq_right hni]
         exact ho n p hp hni hnj hnk
 
 /-! ### The lifetime context of the call -/

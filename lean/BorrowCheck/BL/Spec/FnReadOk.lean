@@ -10,6 +10,7 @@ public import BorrowCheck.BC.Proofs.Equivariance
 @[expose] public section
 
 set_option linter.unusedSectionVars false
+set_option linter.concreteInstances false
 
 /-! Readings of the type variables that satisfy BC's clauses for their bounds (`ReadingOk`), renamed apart and
     packed into one substitution read by one naming, with the union of their contexts. -/
@@ -219,7 +220,7 @@ theorem Ty.close_self {γs : List Lifetime} :
     · conv_rhs => rw [← List.map_id βs]
       refine List.map_congr_left fun α hα => LftVar.optClose_self fun x hx => h x (.inl ?_)
       rcases α with _ | (y | b) <;> simp_all [LftVar.freeLifetimes, LftVar.toFree?]
-      exact ⟨_, hα, by simp [LftVar.toFree?]⟩
+      exact ⟨_, hα, by simp⟩
     · conv_rhs => rw [← List.map_id vs]
       exact List.map_congr_left fun v hv => ih v hv k fun x hx =>
         h x (.inr (Tys.mem_foldl_union_iff.2 (.inr ⟨v, hv, hx⟩)))
@@ -353,7 +354,7 @@ theorem FunDecl.sig_substTy {D : DeclCtx} (hD : D.WellFormed) {f : String} {f_d 
     have := BorrowCheck.BL.allTypeVars_of_wellFormed hτwf a ha
     simpa [FunDecl.tyVarCtx, TypeDecl.boundTypeVars, FunDecl.binders] using this
   rw [FunDecl.sig_eq, FunDecl.sig_eq]
-  simp only [Ty.substTy, List.map_map, Function.comp_def, List.length_map]
+  simp only [Ty.substTy, List.map_map, Function.comp_def]
   congr 1
   · exact List.map_congr_left fun p hp => by
       rw [Ty.substTy_close hc, Ty.substTy_substDecl hθ _ _ _ hlen
@@ -571,7 +572,7 @@ theorem readings_pack {D : DeclCtx} {Δ : TyVarCtx} {S : W → Prop} :
       simp only [Function.update_of_ne hb']
       exact hout b fun h => hb (.tail _ h)
     · have hxa : x ∉ readFoot τ Γa := by simpa using hx a (.head _)
-      simp only [hxa, if_false]
+      simp only [hxa, ite_false]
       exact hel x fun b hb => by
         have := hx b (.tail _ hb)
         simpa [Function.update_of_ne (hne b hb)] using this
@@ -743,7 +744,7 @@ theorem Packed.live (hvs : ∀ a ∈ Tv, a ∈ vs) {Γ : LftCtx} (hΓ : ∀ x �
     refine ⟨hn, fun x hx => List.mem_flatMap.2 ⟨a, ha', Finset.mem_toList.2 ?_⟩⟩
     exact Ty.slots_live _ hl (some x) (Ty.slot_of_mem_lifetimes _ hx)
 
-theorem Packed.leExcept {Γ : LftCtx} (hΓ : ∀ x ∈ Γ.live, x ∈ X) :
+theorem Packed.leExcept {Γ : LftCtx} :
     Ctx.LeExcept (feet Tv θ G) Γ (LftCtx.unionOn Γ G Tv) := by
   refine ⟨fun c hc => .assum (LftCtx.mem_unionOn_constraints.2 (.inl hc)), fun x hxZ hx => .dead rfl fun h => ?_⟩
   rcases LftCtx.mem_unionOn_live.1 h with h | ⟨a, ha, h⟩
@@ -763,14 +764,14 @@ theorem Packed.models {S' : W → Prop} {Γ : LftCtx} (hΓ : ∀ x ∈ Γ.live, 
   · by_cases h : ∃ a ∈ Tv, x ∈ readFoot (θ a) (G a)
     · obtain ⟨a, ha, h⟩ := h
       exact .inr ⟨a, ha, P.agree a ha x h⟩
-    · push_neg at h
+    · push Not at h
       exact .inl (P.else_ x h)
   · rcases LftCtx.mem_unionOn_live.1 hx with hx | ⟨a, ha, hx⟩
     · rw [hΓρ x hx]; exact (hm v hv).2 x hx
     · rw [P.agree a ha x (Finset.mem_union_right _ hx)]
       exact ((P.ok a ha).2.2.2.2.1 v (hS v hv)).2 x hx
 
-theorem Packed.move (hDA : Adts.decls = D) (hΔ : ∀ a ∈ Δ.names, a ∈ vs) {U : Ty} (hm : U.Moveable D Δ)
+theorem Packed.move (hΔ : ∀ a ∈ Δ.names, a ∈ vs) {U : Ty} (hm : U.Moveable D Δ)
     (hw : U.WellFormed D Δ) (hUX : ∀ x ∈ U.fullLifetimes, x ∈ X) :
     (U.subst (readSubst X vs θ)).Moveable D .empty := by
   rw [P.substTy U hUX]
@@ -780,7 +781,7 @@ theorem Packed.move (hDA : Adts.decls = D) (hΔ : ∀ a ∈ Δ.names, a ∈ vs) 
   · exact (P.ok a hT).2.2.2.2.2.1 hma
   · rw [P.out a hT]; exact .lit rfl
 
-theorem Packed.copy (hDA : Adts.decls = D) (hΔ : ∀ a ∈ Δ.names, a ∈ vs) {U : Ty} (hc : Copyable D Δ U)
+theorem Packed.copy (hΔ : ∀ a ∈ Δ.names, a ∈ vs) {U : Ty} (hc : Copyable D Δ U)
     (hw : U.WellFormed D Δ) (hUX : ∀ x ∈ U.fullLifetimes, x ∈ X) :
     Copyable D .empty (U.subst (readSubst X vs θ)) := by
   rw [P.substTy U hUX]
@@ -823,7 +824,7 @@ theorem Packed.forget_union (hD : D.WellFormed) (hDA : Adts.decls = D) {Γ : Lft
     · subst hab; exact hxa h
     · exact P.dis a ha b hb hab x hx (Finset.mem_union_right _ h)
 
-theorem Packed.slot_subst (hvs : ∀ a ∈ Tv, a ∈ vs) {U : Ty} (hUX : ∀ x ∈ U.fullLifetimes, x ∈ X) {x : Lifetime}
+theorem Packed.slot_subst {U : Ty} (hUX : ∀ x ∈ U.fullLifetimes, x ∈ X) {x : Lifetime}
     (hx : some x ∈ (U.subst (readSubst X vs θ)).slots) : some x ∈ U.slots ∨ x ∈ feet Tv θ G := by
   have e : (U.subst (readSubst X vs θ)).slots = U.atomsIn (fun x => id (x.bind (readSubst X vs θ).lftVars))
       (fun a => ((readSubst X vs θ).tyVars a).atomsIn id (fun _ => [])) := by
@@ -976,11 +977,11 @@ theorem served_of_readings {D : DeclCtx} (hD : D.WellFormed) (hDA : Adts.decls =
       obtain ⟨t, ht, hxt⟩ := (Tys.mem_foldl_union_iff.1 hx).resolve_left (by simp)
       obtain ⟨u, hu, rfl⟩ := List.mem_map.1 ht
       obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hu
-      rcases P.slot_subst hTvs (hjX j hj) (Ty.slot_of_mem_lifetimes _ hxt) with hs | hs
+      rcases P.slot_subst (hjX j hj) (Ty.slot_of_mem_lifetimes _ hxt) with hs | hs
       · exact h₃ (Tys.mem_foldl_union_iff.2 (.inr ⟨_, List.getElem_mem hj, Ty.mem_lifetimes_of_slot _ hs⟩))
       · exact hβfeet x hxβ' hs
   obtain ⟨σs, hIs, hsub, ts₀, t₀, hσC⟩ := isSig_of_fnPtr (Γ := Γr) hD hf hα hτvl hfrR hsig' hvwe
-  have hle := P.leExcept (Γ := Γ) hΓX
+  have hle := P.leExcept (Γ := Γ)
   have hlvR : ∀ i (hi : i < αs.length), LftLiveOpt (Γr.addLives βs) (LftVar.openFree (βs.map some) αs[i]) := by
     intro i hi
     have h := hlv i hi
@@ -1017,9 +1018,9 @@ theorem served_of_readings {D : DeclCtx} (hD : D.WellFormed) (hDA : Adts.decls =
     have hj' : j < τs.length := by simpa [hτv] using hj
     simp only [hτv, List.getElem_map]
     have hvj := hvT (hwf j hj')
-    refine ⟨hvw j hj', (P.subst_sym _ (hsym j hj')).1, fun hmv => ⟨P.move rfl hΔ (hmove j hj' hmv) (hwf j hj')
+    refine ⟨hvw j hj', (P.subst_sym _ (hsym j hj')).1, fun hmv => ⟨P.move hΔ (hmove j hj' hmv) (hwf j hj')
       (hjX j hj'), P.noneSlot (hjX j hj') fun h => Ty.slots_live _ (hlive j hj') none h⟩,
-      fun hcv => P.copy rfl hΔ (hcopy j hj' hcv) (hwf j hj') (hjX j hj'), fun hfo n' C' ts t e => ?_⟩
+      fun hcv => P.copy hΔ (hcopy j hj' hcv) (hwf j hj') (hjX j hj'), fun hfo n' C' ts t e => ?_⟩
     rw [hσC] at e
     simp only [Ty.fnPtr.injEq] at e
     obtain ⟨rfl, rfl, -, -⟩ := e

@@ -1751,7 +1751,7 @@ theorem LftVar.closeLft_openLft (k : Nat) {βs : List Lifetime} (hnd : βs.Nodup
   · by_cases hd : d = k
     · subst hd
       by_cases hi : i < βs.length
-      · simp only [Option.bind_some, LftVar.open, if_true, List.getElem?_map,
+      · simp only [Option.bind_some, LftVar.open, ite_true, List.getElem?_map,
           List.getElem?_eq_getElem hi, Option.map_some, LftVar.ofOpt, LftVar.close]
         rw [List.idxOf?_eq_some_iff.mpr ⟨hi, rfl, fun j hj heq => by
           have := (hnd.getElem_inj_iff (hi := by omega) (hj := hi)).mp heq

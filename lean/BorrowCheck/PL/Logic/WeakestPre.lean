@@ -377,7 +377,7 @@ theorem wpB_cons {s : BC.Statement} {b : BC.Block} {Φ : BC.Result → IProp GF}
     simp only [finalPost]
     by_cases hr : r = .unit
     · subst hr
-      rw [if_pos rfl]
+      rw [ite_eq_left rfl]
       iapply wp_pure (c' := ⟨.block b, []⟩) (fun _ => .seqUnit)
         (fun _ _ h => by
           cases h with
@@ -385,7 +385,7 @@ theorem wpB_cons {s : BC.Statement} {b : BC.Block} {Φ : BC.Result → IProp GF}
           | seqExit h => exact absurd rfl h)
       iintro !> _
       iexact H
-    · rw [if_neg hr]
+    · rw [ite_eq_right hr]
       iapply wp_pop (o' := .res r) (fun _ => .seqExit hr)
         (fun _ _ h => by
           cases h with
@@ -420,7 +420,7 @@ theorem wp_loop {b : BC.Block} {Φ : BC.Result → IProp GF} :
     simp only [finalPost, loopPost]
     by_cases hr : r = .continue 0
     · subst hr
-      rw [if_pos rfl]
+      rw [ite_eq_left rfl]
       iapply wp_pure (c' := ⟨.stmt (.loop b), []⟩) (fun _ => .loopContinue)
         (fun _ _ h => by
           cases h with
@@ -428,7 +428,7 @@ theorem wp_loop {b : BC.Block} {Φ : BC.Result → IProp GF} :
           | loopExit hl => cases hl)
       iintro !> _
       iexact H
-    · rw [if_neg hr]
+    · rw [ite_eq_right hr]
       icases H with ⟨%res', %hl, HΦ⟩
       iapply wp_pop (o' := .res res') (fun _ => .loopExit hl)
         (fun _ _ h => by

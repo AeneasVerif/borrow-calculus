@@ -308,7 +308,7 @@ theorem Head.match_map_imp {A₁ A₂ : Type} {le₁ le₂ : Rel W A K B} {v : W
     change (h.map f₁).Match le₁ v (.tuple (τs.map (Share.map g₁))) at m
     change (h.map f₂).Match le₂ v (.tuple (τs.map (Share.map g₂)))
     rw [Head.match_tuple' hab₁] at m; rw [Head.match_tuple' hab₂]
-    cases h <;> (try simp [Head.isAbsurd] at hab) <;> simp only [Head.map, reduceCtorEq, false_and,
+    cases h <;> simp [Head.isAbsurd] at hab <;> simp only [Head.map, reduceCtorEq, false_and,
       exists_false, Head.tuple.injEq, exists_eq_left', List.forall₂_map_left_iff,
       List.forall₂_map_right_iff] at m ⊢
     exact m.imp fun a b => Hfg f₁ f₂ g₁ g₂ hf' hg' a b

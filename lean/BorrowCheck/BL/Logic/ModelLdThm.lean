@@ -99,13 +99,13 @@ theorem show_kept {ls ls' : LSt W C} (hL : LInv ls) (h : LStep ls ls') {t : Slot
   · show ∃ j', (ls.st.take s i .key c f).get t = some j' ∧ _
     rw [get_take _ _ _ hp.2.1]
     by_cases ht : t = s
-    · rw [if_pos ht]; rw [ht, hp.2.1] at hj; cases hj; exact ⟨_, rfl, hk⟩
-    · rw [if_neg ht]; exact ⟨j, hj, hk⟩
+    · rw [ite_eq_left ht]; rw [ht, hp.2.1] at hj; cases hj; exact ⟨_, rfl, hk⟩
+    · rw [ite_eq_right ht]; exact ⟨j, hj, hk⟩
   · show ∃ j', (ls.st.put s i .key c' c' f').get t = some j' ∧ _
     rw [get_put _ _ _ _ hp.1]
     by_cases ht : t = s
-    · rw [if_pos ht]; rw [ht, hp.1] at hj; cases hj; exact ⟨_, rfl, hk⟩
-    · rw [if_neg ht]; exact ⟨j, hj, hk⟩
+    · rw [ite_eq_left ht]; rw [ht, hp.1] at hj; cases hj; exact ⟨_, rfl, hk⟩
+    · rw [ite_eq_right ht]; exact ⟨j, hj, hk⟩
   · rw [hst]; exact ⟨j, hj, hk⟩
 
 /-- `InvLog` at the registry's log across every step from a table without views, the bracket included. -/
@@ -154,10 +154,10 @@ theorem views_step {ls ls' : LSt W C} (hL : LInvV ls) (h : LStep ls ls') : Views
     rcases List.mem_cons.1 hq with h | h
     · rw [(Prod.mk.inj h).1]
       have h0 : (ls.st.lend a c c c f).get ⟨a, ls.st.next⟩ = some (St.shownIsl c f) := by
-        rw [St.get_lend, if_pos rfl]; rfl
+        rw [St.get_lend, ite_eq_left rfl]; rfl
       refine ⟨{ St.shownIsl c f with kind := .show }, ?_, rfl⟩
       show ((ls.st.lend a c c c f).share ⟨a, ls.st.next⟩ (St.shownIsl c f)).get _ = _
-      rw [St.get_upd (st' := (ls.st.lend a c c c f).share ⟨a, ls.st.next⟩ (St.shownIsl c f)) h0 rfl, if_pos rfl]
+      rw [St.get_upd (st' := (ls.st.lend a c c c f).share ⟨a, ls.st.next⟩ (St.shownIsl c f)) h0 rfl, ite_eq_left rfl]
     · exact hold t q h
   | _ => exact hold
 

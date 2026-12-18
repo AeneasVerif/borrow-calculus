@@ -66,7 +66,7 @@ private theorem LftCtx.killOptV_some_of_live {Γ' : LftCtx} {α : Lifetime}
 
 private theorem LftCtx.killOptV_some_of_not_live {Γ' : LftCtx} {α : Lifetime}
     (h : ¬ LftLive Γ' α) : Γ'.killOptV (some (.free α)) = none := by
-  simp only [LftCtx.killOptV, LftVar.mapFree, LftCtx.endLft, if_pos (LftDead.dead rfl h),
+  simp only [LftCtx.killOptV, LftVar.mapFree, LftCtx.endLft, ite_eq_left (LftDead.dead rfl h),
     LftVar.ofOpt_none]
 
 /-- `killOpt` is the identity on a valid lifetime. -/
@@ -285,7 +285,7 @@ private theorem LftCtx.endLft_some_of_live {Γ' : LftCtx} {α : Lifetime}
 
 private theorem LftCtx.endLft_some_of_not_live {Γ' : LftCtx} {α : Lifetime}
     (h : ¬ LftLive Γ' α) : Γ'.endLft (some α) = none := by
-  simp only [LftCtx.endLft, if_pos (LftDead.dead rfl h)]
+  simp only [LftCtx.endLft, ite_eq_left (LftDead.dead rfl h)]
 
 private theorem LftLe.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
     {a b : Option Lifetime} (h : LftLe Γ a b) :

@@ -81,7 +81,7 @@ theorem fold_cons [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCtx} {γs : List Li
       obtain ⟨⟨T_d', hd', -, hlen⟩, -⟩ := Ty.WellFormed.adt_iff.1 hw₁
       obtain rfl := hd.unique hd'
       exact hlen.symm
-    have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hcomp
+    have hs' := shapes_ofI (ι := ι) hlenτ hcomp
     have hwfυ : ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := fun k hk =>
       (Ty.WellFormed.cons_iff.1 hw₀).2.2 _ (List.getElem_mem hk)
     have hleFields : List.Forall₂ (LeHf w) (υs.map (shareIn ι))

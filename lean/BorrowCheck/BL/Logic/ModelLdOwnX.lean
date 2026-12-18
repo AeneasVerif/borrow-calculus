@@ -121,14 +121,14 @@ theorem retag_inert_lawLRX {w : W} {s : Slot} {c p : C} {Zs : List (Slot × C ×
       · subst ht; rw [hi] at hj; cases hj
         rcases h.2.2 with ⟨-, -, h4⟩ | h4
         · exact absurd h4 hop
-        · exact ⟨i1, by rw [hget, if_pos rfl], h.1, h.2.1, .inr h4⟩
-      · exact ⟨j, by rw [hget, if_neg ht]; exact hj, h⟩, hA.view⟩
+        · exact ⟨i1, by rw [hget, ite_eq_left rfl], h.1, h.2.1, .inr h4⟩
+      · exact ⟨j, by rw [hget, ite_eq_right ht]; exact hj, h⟩, hA.view⟩
     have hcont : contents interp ls.st.w st1 = contents interp ls.st.w ls.st := by
       refine contents_congr (by rw [htab1, St.set_fst]) fun t => ?_
       rw [hget]
       by_cases ht : t = s
-      · rw [if_pos ht, ht, hi]; rfl
-      · rw [if_neg ht]
+      · rw [ite_eq_left ht, ht, hi]; rfl
+      · rw [ite_eq_right ht]
     imod (hX P_O ls i hL hpre1 (he ▸ fun h => hko (hPOo h)) (hO ▸ Finset.Subset.trans hPOo Finset.subset_union_left)) $$ HX with HX
     imodintro
     iexists st1, H, V, {End.key s .inert c p}
@@ -195,8 +195,8 @@ theorem drop_show_lawLRX {w : W} {s : Slot} {c : C} {Zs : List (Slot × C × Fin
       refine contents_congr (by rw [htab1, St.set_fst]) fun t => ?_
       rw [hget]
       by_cases ht : t = s
-      · rw [if_pos ht, ht, hi]; rfl
-      · rw [if_neg ht]
+      · rw [ite_eq_left ht, ht, hi]; rfl
+      · rw [ite_eq_right ht]
     imod (hX P_O ls i hL hpre (hkc ▸ fun h => hko (hPOo h)) (hO ▸ Finset.Subset.trans hPOo Finset.subset_union_left)) $$ HX with HX
     imodintro
     iexists ls.st.dropShow s i, H, V, ∅

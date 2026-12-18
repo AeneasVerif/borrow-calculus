@@ -659,12 +659,12 @@ theorem subtypeBlock_regular_covView {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
             · exact .inl h.symm
           by_cases hcc : T_d.varIsCall j = true
           · have hmode : T_d.adtMode j .regular = .fnptr := by
-              simp only [TypeDecl.adtMode, hcc, if_true]
+              simp only [TypeDecl.adtMode, hcc, ite_true]
             have h := hsub j hjτ
             rw [hmode] at h
             exact .inl (h.fnptr_covView hD hvar hg)
           · have hmode : T_d.adtMode j .regular = .regular := by
-              simp only [TypeDecl.adtMode, hcc, if_false, Bool.false_eq_true]
+              simp only [TypeDecl.adtMode, hcc, ite_false, Bool.false_eq_true]
             exact ih j hjτ hmode hvar g hg
         · rw [List.getElem?_eq_none (by omega), Option.getD_none] at hg
           exact hg.inv.elim
@@ -1582,9 +1582,9 @@ theorem subtypeBlock_regular_covNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
         intro j
         unfold TypeDecl.adtMode
         by_cases hc : T_d.varIsCall j = true
-        · rw [if_pos hc]
+        · rw [ite_eq_left hc]
           trivial
-        · rw [if_neg hc]
+        · rw [ite_eq_right hc]
           exact hm
       have hτR : ∀ j (hj : j < τs.length), SubtypeMV D Δ Γ (T_d.adtMode j .regular)
           (T_d.tyVarVariance j) τs[j] τs'[j] := by
@@ -1592,9 +1592,9 @@ theorem subtypeBlock_regular_covNode {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellF
         refine (hsub j hj).mode_mono ?_
         unfold TypeDecl.adtMode
         by_cases hc : T_d.varIsCall j = true
-        · rw [if_pos hc, if_pos hc]
+        · rw [ite_eq_left hc, ite_eq_left hc]
           trivial
-        · rw [if_neg hc, if_neg hc]
+        · rw [ite_eq_right hc, ite_eq_right hc]
           exact hm
       have hok : SubstWfOk D T_d Δ τs τs' :=
         ⟨hD, hlenw, hlenw.trans hlenτ, fun v hv => (hwτs v hv).toL,

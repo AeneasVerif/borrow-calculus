@@ -128,7 +128,7 @@ theorem reader {b : B} (hk : Leaf.isRef (K := K) b = true) (T : Share A K B) (a 
 end Share.Dup
 
 /-- A movable share has no gap now: nothing in it is missing or lent. -/
-theorem Share.Movable.complete [Worlds W A] [Leaf K B] {w : W} {σ : Share A K B} (h : σ.Movable w) :
+theorem Share.Movable.complete [Worlds W A] {w : W} {σ : Share A K B} (h : σ.Movable w) :
     σ.complete (Worlds.dead w) := by
   intro g
   induction g with
@@ -371,7 +371,7 @@ theorem substParams_tyVars_name {T_d : TypeDecl} (hnd : (T_d.typeVars.map TyVarB
 theorem tyVarMove_ctxMove {T_d : TypeDecl} {C : List Bool} (hC : T_d.move = some C) {a : String}
     (h : TyVarMove T_d.tyVarCtxMove a) :
     ∃ i, ∃ hi : i < T_d.typeVars.length, C[i]? = some true ∧ T_d.typeVars[i].name = a := by
-  simp only [TyVarMove, TypeDecl.tyVarCtxMove, TypeDecl.tyVarCtx, Set.mem_union, Set.mem_setOf_eq] at h
+  simp only [TyVarMove, TypeDecl.tyVarCtxMove, TypeDecl.tyVarCtx, Set.mem_union, Set.mem_ofPred_eq] at h
   rcases h with ⟨i, hi, _, e⟩ | ⟨i, hi, C', hC', hi', e⟩
   · simp at e
   · rw [hC] at hC'
@@ -381,7 +381,7 @@ theorem tyVarMove_ctxMove {T_d : TypeDecl} {C : List Bool} (hC : T_d.move = some
 theorem tyVarCopy_ctxCopy {T_d : TypeDecl} {C : List Bool} (hC : T_d.copy = some C) {a : String}
     (h : TyVarCopy T_d.tyVarCtxCopy a) :
     ∃ i, ∃ hi : i < T_d.typeVars.length, C[i]? = some true ∧ T_d.typeVars[i].name = a := by
-  simp only [TyVarCopy, TypeDecl.tyVarCtxCopy, TypeDecl.tyVarCtx, Set.mem_union, Set.mem_setOf_eq] at h
+  simp only [TyVarCopy, TypeDecl.tyVarCtxCopy, TypeDecl.tyVarCtx, Set.mem_union, Set.mem_ofPred_eq] at h
   rcases h with ⟨i, hi, _, e⟩ | ⟨i, hi, C', hC', hi', e⟩
   · simp at e
   · rw [hC] at hC'
@@ -563,7 +563,7 @@ theorem dupStep_of_dupP [AdtsDecls D] (hD : D.WellFormed)
     | ifThenElse e _ _ ih₀ ih₁ =>
       subst e
       obtain ⟨hf₀, hf₁, he⟩ := (Ty.Formed.ifThenElse_iff ..).1 hf
-      rw [shareIn_ifThenElse, if_pos he]
+      rw [shareIn_ifThenElse, ite_eq_left he]
       split
       · exact ih₀ hf₀
       · exact ih₁ hf₁
@@ -699,8 +699,8 @@ theorem CopyLaws.of_wf [AdtsDecls D] (hD : D.WellFormed) : CopyLaws W A D Δ whe
   ifThenElse := by
     rintro v v' τ₀ τ₁ τ'₀ τ'₁ s rfl rfl h₀ h₁ hf ι w hc
     obtain ⟨hf₀, hf₁, he⟩ := (Ty.Formed.ifThenElse_iff ..).1 hf
-    rw [shareIn_ifThenElse, shareIn_ifThenElse, if_pos he,
-      if_pos ((h₀.shape_eq hf₀ ι w).symm.trans (he.trans (h₁.shape_eq hf₁ ι w)))]
+    rw [shareIn_ifThenElse, shareIn_ifThenElse, ite_eq_left he,
+      ite_eq_left ((h₀.shape_eq hf₀ ι w).symm.trans (he.trans (h₁.shape_eq hf₁ ι w)))]
     split
     · exact h₀ hf₀ ι w hc
     · exact h₁ hf₁ ι w hc

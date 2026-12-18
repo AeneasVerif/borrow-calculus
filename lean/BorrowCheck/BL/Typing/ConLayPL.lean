@@ -6,6 +6,7 @@ public import BorrowCheck.BL.Spec.InterpSubst
 @[expose] public section
 
 set_option linter.unusedSectionVars false
+set_option linter.concreteInstances false
 
 /-! The layout of a constructor field read through `ι`, when `ι` gives each type variable the shape of a ground
     instance: PL's `ConLay` of the variant. -/

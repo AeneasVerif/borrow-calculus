@@ -35,7 +35,7 @@ theorem LftCtx.endLft_eq_self {Γ : LftCtx} {α : Option Lifetime}
     (h : LftValid Γ α) : Γ.endLft α = α := by
   rcases α with _ | α
   · exact LftCtx.endLft_none Γ
-  · exact if_neg (fun hd => hd.not_live (LftValid_some.mp h))
+  · exact ite_eq_right (fun hd => hd.not_live (LftValid_some.mp h))
 
 /-- A lifetime that is not dead is valid. -/
 theorem LftValid.of_not_dead {Γ : LftCtx} {α : Option Lifetime}
@@ -56,15 +56,15 @@ theorem LftCtx.endLft_valid (Γ : LftCtx) (α : Option Lifetime) :
   · simp
   · by_cases hd : LftDead Γ (some α)
     · simp [LftCtx.endLft, hd]
-    · rw [LftCtx.endLft, if_neg hd]
+    · rw [LftCtx.endLft, ite_eq_right hd]
       exact LftValid_some.mpr (Classical.byContradiction fun hn => hd (.dead rfl hn))
 
 theorem LftEq.endLifetime (Γ : LftCtx) (α : Option Lifetime) :
     LftEq Γ α (LftCtx.endLft Γ α) := by
   by_cases hd : LftDead Γ α
-  · rw [LftCtx.endLft, if_pos hd]
+  · rw [LftCtx.endLft, ite_eq_left hd]
     exact ⟨.deadLe hd, .deadLe (.emptyDead rfl)⟩
-  · rw [LftCtx.endLft, if_neg hd]
+  · rw [LftCtx.endLft, ite_eq_right hd]
     exact ⟨.refl, .refl⟩
 
 theorem LftLe.endLifetime {Γ : LftCtx} {α β : Option Lifetime}
@@ -74,7 +74,7 @@ theorem LftLe.endLifetime {Γ : LftCtx} {α β : Option Lifetime}
 
 theorem LftDead.endLifetime {Γ : LftCtx} {α : Option Lifetime}
     (h : LftDead Γ α) : LftDead Γ (LftCtx.endLft Γ α) := by
-  rw [LftCtx.endLft, if_pos h]
+  rw [LftCtx.endLft, ite_eq_left h]
   exact (.emptyDead rfl)
 
 structure EndCtx (Γ Γ' Ξ : LftCtx) : Prop where
@@ -146,7 +146,7 @@ theorem endLftArgs_eq_self_of_not_dead {Γ : LftCtx} {αs : List (Option Lifetim
     (h : ∀ α ∈ αs, ¬LftDead Γ α) : endLftArgs Γ αs = αs := by
   rw [endLftArgs]
   conv_rhs => rw [← List.map_id αs]
-  exact List.map_congr_left fun α hα => if_neg (h α hα)
+  exact List.map_congr_left fun α hα => ite_eq_right (h α hα)
 
 theorem EndCtx.kill {Γ Γ' Ξ : LftCtx}
     (hctx : EndCtx Γ Γ' Ξ) (γ : Option Lifetime) :
@@ -162,9 +162,9 @@ theorem EndCtx.kill {Γ Γ' Ξ : LftCtx}
           rcases γ with _ | γ
           · exact (hnot hlive).elim
           · by_cases hγ : LftDead Ξ (some γ)
-            · rw [show LftCtx.endLft Ξ (some γ) = none from if_pos hγ] at hle ⊢
+            · rw [show LftCtx.endLft Ξ (some γ) = none from ite_eq_left hγ] at hle ⊢
               exact LftDead.leDead (.emptyDead rfl) hle
-            · rw [show LftCtx.endLft Ξ (some γ) = some γ from if_neg hγ] at hle ⊢
+            · rw [show LftCtx.endLft Ξ (some γ) = some γ from ite_eq_right hγ] at hle ⊢
               exact .leDead (LftDead.killed Γ' (some γ)) (hle.kill_mono _)
         · exact (hctx.lftDead (.dead rfl hlive)).kill_mono _
     | emptyDead hα =>

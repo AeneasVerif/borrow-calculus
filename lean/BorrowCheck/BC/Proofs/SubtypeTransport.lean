@@ -142,9 +142,9 @@ theorem SubstHdrT.ofCore {Γ : LftCtx} {T_d : TypeDecl}
       (fun j hj => by
         unfold TypeDecl.adtMode
         by_cases hc : T_d.varIsCall j = true
-        · rw [if_pos hc]
+        · rw [ite_eq_left hc]
           exact h_shared.fn j hj hc hΓ
-        · rw [if_neg hc]
+        · rw [ite_eq_right hc]
           exact (htyV j hj).mono hΓ)
       h_shared.wf hf.wf hf.arity hf.noEmpty⟩
 

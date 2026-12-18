@@ -28,10 +28,10 @@ theorem LftCtx.endLft_substLifetimes (Γ : LftCtx) (a : Option Lifetime) :
     (Γ.substLifetimes ρ).endLft (a.map ρ) = (Γ.endLft a).map ρ := by
   by_cases h : LftDead Γ a
   · have h' : LftDead (Γ.substLifetimes ρ) (a.map ρ) := (LftDead.substLifetimes_iff ρ).mpr h
-    simp only [LftCtx.endLft, if_pos h, if_pos h', Option.map_none]
+    simp only [LftCtx.endLft, ite_eq_left h, ite_eq_left h', Option.map_none]
   · have h' : ¬ LftDead (Γ.substLifetimes ρ) (a.map ρ) :=
       fun h' => h ((LftDead.substLifetimes_iff ρ).mp h')
-    simp only [LftCtx.endLft, if_neg h, if_neg h']
+    simp only [LftCtx.endLft, ite_eq_right h, ite_eq_right h']
 
 theorem endConstraints_substLifetimes (Γ : LftCtx) (C : List LftOptConstraint) :
     endConstraints (Γ.substLifetimes ρ) (LftOptConstraint.substLifetimes ρ C) =

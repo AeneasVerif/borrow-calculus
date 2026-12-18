@@ -935,7 +935,7 @@ partial def solve (g : MVarId) (depth : Nat) : TacticM Unit := do
                 evalTactic (← `(tactic| rw [Ty.replaceDead, substDead_eq_substDeadB]))
                 let extra ← #[``Ty.mapOptLifetimes, ``LftVar.mapFree, ``substDeadB,
                     ``LftCtx.ofLists, ``List.mem_toFinset, ``List.mem_cons, ``List.not_mem_nil,
-                    ``Lifetime.mk.injEq, ``or_false, ``or_true, ``if_true, ``if_false,
+                    ``Lifetime.mk.injEq, ``or_false, ``or_true, ``ite_true, ``ite_false,
                     ``List.map_cons, ``List.map_nil].mapM fun n =>
                   `(Lean.Parser.Tactic.simpLemma| $(mkIdent n):ident)
                 let lemmas := lemmas ++ extra

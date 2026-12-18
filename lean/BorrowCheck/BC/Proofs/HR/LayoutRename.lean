@@ -320,7 +320,7 @@ private theorem image_keepArgs {F : Finset Lifetime} {Α : LftSet}
     intro β hβ
     rcases β with _ | b
     · rfl
-    · simp only [Option.bind_some, lftArg_keepArgs, if_pos (hΑ b hβ)]
+    · simp only [Option.bind_some, lftArg_keepArgs, ite_eq_left (hΑ b hβ)]
   ext β
   simp only [Finset.mem_image]
   constructor
@@ -358,7 +358,7 @@ theorem SubstOk.keep {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {F : Finset
     | @assum a b hc =>
         show LftLe Γ' ((lftDecl F).lftArg (keepArgs F) a) ((lftDecl F).lftArg (keepArgs F) b)
         rw [lftArg_keepArgs, lftArg_keepArgs,
-          if_pos (hF (Γ.liveValid ⟨a, b⟩ hc).1), if_pos (hF (Γ.liveValid ⟨a, b⟩ hc).2)]
+          ite_eq_left (hF (Γ.liveValid ⟨a, b⟩ hc).1), ite_eq_left (hF (Γ.liveValid ⟨a, b⟩ hc).2)]
         exact .assum (hcon _ hc)
     | trans _ _ ih₁ ih₂ => exact .trans ih₁ ih₂
     | deadLe hd => exact .deadLe (hdead' hd)

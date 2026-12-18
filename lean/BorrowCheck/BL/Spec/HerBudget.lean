@@ -217,7 +217,7 @@ theorem payH_trans {n : Nat} (h₁ : PayH D G n v x y) (h₂ : PayH D G n v y z)
   fun k hk u hu => PaysN.trans (fun _ _ _ a b => a.trans b) (h₁ k hk u hu) (h₂ k hk u hu)
 
 theorem payH_of_payCl {n : Nat} (h : PayCl LeHf v x y) : PayH D G n v x y :=
-  fun k _ u hu => (h.paysN hu k).mono_rel fun _ _ g => .single (.inr g)
+  fun k _ _ hu => (h.paysN hu k).mono_rel fun _ _ g => .single (.inr g)
 
 theorem frH_trans {n : Nat} (h₁ : FrH D G GF n w x y) (h₂ : FrH D G GF n w y z) : FrH D G GF n w x z :=
   stepF_trans (fun _ _ _ _ a b => a.trans b) (fun _ _ _ _ a b => upF_trans a b) (fun _ _ _ _ a b => payH_trans a b)
@@ -234,7 +234,7 @@ theorem headSInH_of (hmono : ∀ w v x y, w ≤ v → G w x y → G v x y) (g : 
   ⟨fun _ hu => uptoH_of_G le_rfl (hmono _ _ _ _ hu g), s⟩
 
 theorem candLeafH_of_headS (g : G v x y) (s : HeadSO LeHf (CandH D G) v x y) : CandLeafH G v x y :=
-  .inl ⟨g, fun u hu => ⟨(s.summ hu).2.1, fun hh => hollow_of_leR (leR_mono s.leR hu) hh⟩⟩
+  .inl ⟨g, fun _ hu => ⟨(s.summ hu).2.1, fun hh => hollow_of_leR (leR_mono s.leR hu) hh⟩⟩
 
 theorem headSO_leHf (h : w ⊩ x ≤ₕ y) : HeadSO LeHf (CandH D G) w x y :=
   headS_of_O (fun _ _ _ g v hv => ((leHf_iff.1 g).1 v hv).1) h

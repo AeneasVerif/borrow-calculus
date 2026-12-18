@@ -73,8 +73,8 @@ theorem take_outG_inv {st : St W C} {s : Slot} {i : Isl C} {P : Port C} {c₀ : 
   set T := Port.toks s i P
   have htab : st'.tab = (st.set s i').tab := rfl
   have hg := get_upd hi htab
-  have hgs : st'.get s = some i' := by rw [hg, if_pos rfl]
-  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, if_neg ht]
+  have hgs : st'.get s = some i' := by rw [hg, ite_eq_left rfl]
+  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, ite_eq_right ht]
   have hfp' : i'.fp = ∅ := by cases P <;> first | exact absurd rfl (hv _) | simp [i', Isl.fp, Stage.fp, Port.after]
   have hnp : ¬ i'.InPlace := fun h => by
     cases P <;> first | exact absurd rfl (hv _) | simp [i', Isl.InPlace, Port.after] at h
@@ -97,7 +97,7 @@ theorem take_outG_inv {st : St W C} {s : Slot} {i : Isl C} {P : Port C} {c₀ : 
     show e ∈ (st.O \ T) ∪ P.release f ∪ (if P.keeps then {.busy s} else ∅) ↔ _
     rw [hrel]
     rw [Finset.mem_union, Finset.mem_union, Finset.mem_sdiff]
-    by_cases hk : P.keeps = true <;> simp [hk] <;> tauto
+    by_cases hk : P.keeps = true <;> simp [hk, or_assoc]
   have hloc : ∀ e, st'.Loc e ↔ (st.Loc e ∧ e ∉ T) ∨ (P.keeps ∧ e = .busy s) := by
     intro e
     simp only [St.Loc, hin', hO']
@@ -126,9 +126,7 @@ theorem take_outG_inv {st : St W C} {s : Slot} {i : Isl C} {P : Port C} {c₀ : 
     · obtain ⟨he, hkd, -⟩ := hP.keyEnd_eq hi hl hk
       subst he
       cases P <;> simp [T, Port.toks] at hT <;>
-        first
-        | exact ⟨rfl, hkd, by simp [i', Port.after]⟩
-        | (simp only [St.HoldsG] at hH; rcases hst with _; simp_all)
+        exact ⟨rfl, hkd, by simp [i', Port.after]⟩
     · cases hk
   have hrt : st'.rt = st.rt := by
     show P.pushRt s st.rt = st.rt
@@ -206,7 +204,7 @@ theorem take_outG_inv {st : St W C} {s : Slot} {i : Isl C} {P : Port C} {c₀ : 
       have hno : End.busy t ∉ st.O := fun h => by
         obtain ⟨j, hj, ho⟩ := (hP.busy_out t).1.1 h
         rw [hi] at hj; cases hj; rw [hst] at ho; cases ho
-      simp only [hno, false_or, true_and, hgs, Option.some.injEq, exists_eq_left']
+      simp only [hno, false_or, hgs, Option.some.injEq, exists_eq_left']
       cases P <;> simp [i', Port.after, Stage.isOut, Port.keeps]
     · rw [(hP.busy_out t).1, hgt t ht]; simp [ht]
   case g_unkeyed =>
@@ -214,7 +212,7 @@ theorem take_outG_inv {st : St W C} {s : Slot} {i : Isl C} {P : Port C} {c₀ : 
     by_cases ht : t = s
     · subst ht; rw [hgs] at hj; cases hj
       cases P
-      · simp only [St.HoldsG, T, Port.toks, Finset.singleton_subset_iff] at hH
+      · simp only [St.HoldsG, Port.toks, Finset.singleton_subset_iff] at hH
         obtain ⟨-, hk', -⟩ := hP.keyEnd_eq hi (.inl hH) (Isl.keyEnd_keyOf _ _)
         simp [i', Port.keyedAfter, hk'] at hk
       · exact absurd rfl (hv _)
@@ -241,7 +239,7 @@ theorem take_outG_inv {st : St W C} {s : Slot} {i : Isl C} {P : Port C} {c₀ : 
     intro t j hj ho
     by_cases ht : t = s
     · subst ht; rw [hgs] at hj; cases hj
-      cases P <;> simp [i', Port.after, Stage.isOut] at ho <;> exact hwhen
+      (cases P <;> simp [i', Port.after] at ho); exact hwhen
     · rw [hgt t ht] at hj; exact hP.out_alive t j hj ho
   case g_bound =>
     intro t j c f' hj hs
@@ -318,8 +316,8 @@ theorem put_keyG_inv {st : St W C} {s : Slot} {i : Isl C} {P : Port C} {c₀ : C
   set A := P.back (i'.keyEnd s)
   have htab : st'.tab = (st.set s i').tab := rfl
   have hg := get_upd hi htab
-  have hgs : st'.get s = some i' := by rw [hg, if_pos rfl]
-  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, if_neg ht]
+  have hgs : st'.get s = some i' := by rw [hg, ite_eq_left rfl]
+  have hgt : ∀ t, t ≠ s → st'.get t = st.get t := fun t ht => by rw [hg, ite_eq_right ht]
   have hout : i.stage.isOut := by rcases hcase with ⟨h, -⟩ | ⟨h, -⟩ <;> simp [h, Stage.isOut]
   have hgone : i.stage ≠ .gone := by rcases hcase with ⟨h, -⟩ | ⟨h, -⟩ <;> simp [h]
   have hfpi : i.fp = ∅ := by

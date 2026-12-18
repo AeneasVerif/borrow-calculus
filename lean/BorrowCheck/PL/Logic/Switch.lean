@@ -37,7 +37,7 @@ theorem wp_switch {D : BC.DeclCtx} {p : BC.Place}
   isplitr
   · ipureintro
     by_cases hmem : lv ∈ branches
-    · exact ⟨_, .switchBranch hpl (dif_pos hmem)⟩
+    · exact ⟨_, .switchBranch hpl (dite_eq_left hmem)⟩
     · obtain ⟨b, hb⟩ := Option.ne_none_iff_exists'.mp ((hcover lv hLv).resolve_left hmem)
       subst hb
       exact ⟨_, .switchFallback hpl hmem⟩

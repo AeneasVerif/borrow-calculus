@@ -1,8 +1,5 @@
 import BorrowCheck.DocGen.Attr
 import Lean
--- `Set.ofPred` (the set-builder `{x | p x}`) is matched by name below; the
--- statement rules build their outcome sets with it.
-import Mathlib.Data.Set.Basic
 
 /-!
 # Rendering annotated judgements to typst
@@ -485,7 +482,7 @@ partial def ppTypst (e : Expr) : TypstM String := do
       return s!"{← ppArg args[args.size - 2]!} < {← ppArg args[args.size - 1]!}"
     if fn == ``LE.le then
       -- On finite sets and sets, `≤` is inclusion.
-      if args.size ≥ 1 && (args[0]!.isAppOf `Finset || args[0]!.isAppOf ``Set) then
+      if args.size ≥ 1 && (args[0]!.isAppOf `Finset || args[0]!.isAppOf `Set) then
         return s!"{← ppArg args[args.size - 2]!} subset.eq {← ppArg args[args.size - 1]!}"
       return s!"{← ppArg args[args.size - 2]!} <= {← ppArg args[args.size - 1]!}"
     -- List operations exposed by tuple rules.
@@ -597,7 +594,7 @@ partial def ppTypst (e : Expr) : TypstM String := do
       let expl ← explicitArgs fn args
       return s!"#fsetsingleton(${← ppArg expl[0]!}$)"
     -- Set-builder `{x | p x}`: open the predicate's binder and render the body.
-    if fn == ``Set.ofPred && args.size ≥ 2 && args[args.size - 1]!.isLambda then
+    if fn == `Set.ofPred && args.size ≥ 2 && args[args.size - 1]!.isLambda then
       return ← lambdaBoundedTelescope args[args.size - 1]! 1 fun xs body => do
         let name ← ppTypst xs[0]!
         return "{" ++ name ++ " | " ++ (← ppTypst body) ++ "}"

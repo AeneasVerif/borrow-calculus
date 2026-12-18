@@ -50,10 +50,10 @@ theorem instDecl_lftArg (ns : List Lifetime) (vs : List String) (α : Lifetime) 
     obtain ⟨hlt, hp, -⟩ := List.findIdx?_eq_some_iff_getElem.1 hi
     simp only [List.length_map] at hlt
     simp only [List.getElem_map, decide_eq_true_eq] at hp
-    rw [if_pos (hp ▸ List.getElem_mem hlt), List.getElem?_map, List.getElem?_eq_getElem hlt]
+    rw [ite_eq_left (hp ▸ List.getElem_mem hlt), List.getElem?_map, List.getElem?_eq_getElem hlt]
     simp [hp]
   · rename_i hn
-    rw [if_neg]
+    rw [ite_eq_right]
     intro hm
     obtain ⟨i, hi, e⟩ := List.getElem_of_mem hm
     have := List.findIdx?_eq_none_iff.1 hn ⟨ns[i], .covariant⟩ (List.mem_map.2 ⟨_, List.getElem_mem hi, rfl⟩)

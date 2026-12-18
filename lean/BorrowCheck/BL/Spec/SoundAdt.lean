@@ -49,7 +49,7 @@ theorem instAlts_struct {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : L
   obtain ⟨C, hC⟩ : ∃ C, T_d.constructors = [C] := List.length_eq_one_iff.1 h1
   simp [hC, TypeDecl.ctor]
 
-theorem shapes_ofI {τs τs' : List Ty} (hlen : τs.length = τs'.length) {P : Nat → Prop}
+theorem shapes_ofI {τs τs' : List Ty} (hlen : τs.length = τs'.length)
     (hc : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) : τs.map ι.shapeOf = τs'.map ι.shapeOf := by
   have hs := shapes_eq hlen fun j hj => (hc j hj).toShape
   have := congrArg (List.map (shapeSubst ι.args.shp)) hs

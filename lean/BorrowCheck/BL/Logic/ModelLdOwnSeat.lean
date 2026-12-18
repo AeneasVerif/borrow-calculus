@@ -76,11 +76,11 @@ theorem seat_dropClaim {ls : LSt W C} (hL : LInvV ls) {s : Slot} {p : C} (hp : l
 
 /-- The obligation of `lend` at the seats: the new island gets the level `l` with its promise. -/
 theorem seat_lend_oblL (l : ℚ) {ls : LSt W C} {a : Atom} {c p : C} {f : Finset (End C)} (hL : LInvV ls)
-    (hpre : ls.st.LendPre a c c p f) (hΦ : celled c ∧ seat c = seat p) (hU : HeadUniq c f) :
+    (hpre : ls.st.LendPre a c c f) (hΦ : celled c ∧ seat c = seat p) (hU : HeadUniq c f) :
     (@RegX.X GF W C _ _ _ regXSeat ls.st) ∗ SeatG0 (GF := GF) l (seat p) c f ⊢
       |==> ((@RegX.X GF W C _ _ _ regXSeat (ls.st.lend a c c p f)) ∗ LvlM ⟨a, ls.st.next⟩ l p) := by
   have hX0 : InvXR ls.nv.st := ⟨hL.inv, hL.base.exactAll⟩
-  have hpre0 : ls.nv.st.LendPre a c c p f := hpre
+  have hpre0 : ls.nv.st.LendPre a c c f := hpre
   have hnone : ls.st.get ⟨a, ls.st.next⟩ = none := by
     by_contra h; exact absurd (hX0.inv.part.ids_lt _ h) (lt_irrefl _)
   rw [regXSeat_X]
@@ -104,7 +104,7 @@ theorem seat_lend_oblL (l : ℚ) {ls : LSt W C} {a : Atom} {c p : C} {f : Finset
   refine ⟨⟨hI'.s1, hI'.s2, hI'.s3, fun t q hq => ?_⟩, hD'⟩
   obtain ⟨j, hj, hs⟩ := hI.s4 t q hq
   have ht : t ≠ ⟨a, ls.st.next⟩ := fun e => by rw [e, hnone] at hj; cases hj
-  exact ⟨j, by rw [St.get_lend, if_neg ht]; exact hj, hs⟩
+  exact ⟨j, by rw [St.get_lend, ite_eq_right ht]; exact hj, hs⟩
 
 /-- The obligation of `put` at an opened edit key at the seats. -/
 theorem seat_put_oblL (l : ℚ) {ls : LSt W C} {s : Slot} {i : Isl C} {c₀ c' p : C} {f f' : Finset (End C)} {x : X}

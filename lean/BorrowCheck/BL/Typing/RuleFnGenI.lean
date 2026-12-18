@@ -94,7 +94,7 @@ theorem instDecl_tyArg_mem (ns : List Lifetime) (vs : List String) (t : Ty) {a :
   · rename_i j hj
     obtain ⟨hlt, -, -⟩ := List.findIdx?_eq_some_iff_getElem.1 hj
     simp only [instDecl, List.length_map] at hlt
-    simp [List.getElem?_replicate, hlt]
+    simp [hlt]
   · rename_i hn
     exfalso
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ha
@@ -135,7 +135,7 @@ theorem _root_.BorrowCheck.BC.Forgettable.retarget {D : DeclCtx} (hD : D.WellFor
       Ty.subst_substParams]
     refine Ty.substDecl_eq_self (by simp [LftVar.ofOpt, Function.comp_def, LftVar.shift]) ?_ τ fun x hx => ?_
     · intro a; unfold TypeDecl.tyArg; split <;> simp
-    · rw [lftArg_map_ofOpt, instDecl_lftArg, if_pos (List.mem_append_right _ (Finset.mem_toList.2 hx))]; rfl
+    · rw [lftArg_map_ofOpt, instDecl_lftArg, ite_eq_left (List.mem_append_right _ (Finset.mem_toList.2 hx))]; rfl
   rwa [e] at hf
 
 theorem AgreeI.subst_congr {D : DeclCtx} [AdtsDecls D] {Δ : TyVarCtx} {ι : Interp CAtom} {σ σ' : Subst} {F : Iface}

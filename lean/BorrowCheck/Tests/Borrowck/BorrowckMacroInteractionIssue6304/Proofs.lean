@@ -47,9 +47,9 @@ theorem wpBlock_subtypeOne (x : String) (v v' : BorrowCheck.BC.Ty)
     WPBlock D Δ Γ Ω b Q := by
   refine wpBlock_subtypeMap _ (fun p hp => ?_) hvalid h
   by_cases hx : Prod.fst p = x
-  · rw [if_pos hx]
+  · rw [ite_eq_left hx]
     exact ⟨hx, hv p hp hx ▸ hsub⟩
-  · rw [if_neg hx]
+  · rw [ite_eq_right hx]
     exact ⟨rfl, BorrowCheck.BC.SubtypeM.refl⟩
 
 /-- Eval-Switch-Symbolic, as a weakest precondition: an `if` on a symbolic

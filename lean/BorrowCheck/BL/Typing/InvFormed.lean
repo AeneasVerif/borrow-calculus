@@ -57,31 +57,46 @@ theorem read_tuple_inv {τs : List Ty} {f : Nat} {Pi : PathElems} {τo : Ty}
 theorem tyWrite_shape : ∀ {τ τn τ' τo : Ty} {Pi : PathElems},
     Ty.Write τ Pi τn τ' → Ty.Read τ Pi τo → τn.shape = τo.shape → τ'.shape = τ.shape
   | _, _, _, _, _, .empty e, hr, hs => by
-    subst e; cases hr <;> (try injections) <;> (try subst_vars) <;> first | exact hs | simp_all
+    subst e
+    cases hr with
+    | empty _ => subst_vars; exact hs
+    | _ => simp_all
   | _, _, _, _, _, .derefBox e e₁ e' hw, hr, hs => by
     subst e e₁ e'
-    cases hr <;> (try injections) <;> (try subst_vars)
-    all_goals first | (simp only [Ty.shape]; rw [tyWrite_shape hw ‹_› hs]) | simp_all
+    cases hr with
+    | derefBox he hp hr =>
+      injections; subst_vars; simp only [Ty.shape]; rw [tyWrite_shape hw hr hs]
+    | _ => simp_all
   | _, _, _, _, _, .mutBorrow e e₁ e' hw, hr, hs => by
     subst e e₁ e'
-    cases hr <;> (try injections) <;> (try subst_vars)
-    all_goals first | (simp only [Ty.shape]; rw [tyWrite_shape hw ‹_› hs]) | simp_all
+    cases hr with
+    | mutBorrow he hp hr =>
+      injections; subst_vars; simp only [Ty.shape]; rw [tyWrite_shape hw hr hs]
+    | _ => simp_all
   | _, _, _, _, _, .shrBorrow e e₁ e' hw, hr, hs => by
     subst e e₁ e'
-    cases hr <;> (try injections) <;> (try subst_vars)
-    all_goals first | (simp only [Ty.shape]; rw [tyWrite_shape hw ‹_› hs]) | simp_all
+    cases hr with
+    | shrBorrow he hp hr =>
+      injections; subst_vars; simp only [Ty.shape]; rw [tyWrite_shape hw hr hs]
+    | _ => simp_all
   | _, _, _, _, _, .mutLoan e e₁ e' hw, hr, hs => by
     subst e e₁ e'
-    cases hr <;> (try injections) <;> (try subst_vars)
-    all_goals first | (simp only [Ty.shape]; rw [tyWrite_shape hw ‹_› hs]) | simp_all
+    cases hr with
+    | mutLoan he hp hr =>
+      injections; subst_vars; simp only [Ty.shape]; rw [tyWrite_shape hw hr hs]
+    | _ => simp_all
   | _, _, _, _, _, .shrLoan e e₁ e' hw, hr, hs => by
     subst e e₁ e'
-    cases hr <;> (try injections) <;> (try subst_vars)
-    all_goals first | (simp only [Ty.shape]; rw [tyWrite_shape hw ‹_› hs]) | simp_all
+    cases hr with
+    | shrLoan he hp hr =>
+      injections; subst_vars; simp only [Ty.shape]; rw [tyWrite_shape hw hr hs]
+    | _ => simp_all
   | _, _, _, _, _, .resLoan e e₁ e' hw, hr, hs => by
     subst e e₁ e'
-    cases hr <;> (try injections) <;> (try subst_vars)
-    all_goals first | (simp only [Ty.shape]; rw [tyWrite_shape hw ‹_› hs]) | simp_all
+    cases hr with
+    | resLoan he hp hr =>
+      injections; subst_vars; simp only [Ty.shape]; rw [tyWrite_shape hw hr hs]
+    | _ => simp_all
   | _, _, _, _, _, .fieldTuple e e₁ e' hf hw, hr, hs => by
     subst e e₁ e'
     obtain ⟨_, hr⟩ := read_tuple_inv hr
@@ -113,28 +128,46 @@ theorem tyWrite_formed : ∀ {τ τn τ' τo : Ty} {Pi : PathElems},
   | _, _, _, _, _, .empty _, _, hn, _, _ => hn
   | _, _, _, _, _, .derefBox e e₁ e' hw, h, hn, hr, hs => by
     subst e e₁ e'
-    cases hr <;> (try injections) <;> (try subst_vars)
-    all_goals first | (cases h with | box h => exact .box (tyWrite_formed hw h hn ‹_› hs)) | simp_all
+    cases hr with
+    | derefBox he hp hr =>
+      injections; subst_vars
+      cases h with | box h => exact .box (tyWrite_formed hw h hn hr hs)
+    | _ => simp_all
   | _, _, _, _, _, .mutBorrow e e₁ e' hw, h, hn, hr, hs => by
     subst e e₁ e'
-    cases hr <;> (try injections) <;> (try subst_vars)
-    all_goals first | (cases h with | mutBorrow _ hp hc => exact .mutBorrow _ hp (tyWrite_formed hw hc hn ‹_› hs)) | simp_all
+    cases hr with
+    | mutBorrow he hp hr =>
+      injections; subst_vars
+      cases h with | mutBorrow _ hp hc => exact .mutBorrow _ hp (tyWrite_formed hw hc hn hr hs)
+    | _ => simp_all
   | _, _, _, _, _, .shrBorrow e e₁ e' hw, h, hn, hr, hs => by
     subst e e₁ e'
-    cases hr <;> (try injections) <;> (try subst_vars)
-    all_goals first | (cases h with | shrBorrow _ h => exact .shrBorrow _ (tyWrite_formed hw h hn ‹_› hs)) | simp_all
+    cases hr with
+    | shrBorrow he hp hr =>
+      injections; subst_vars
+      cases h with | shrBorrow _ h => exact .shrBorrow _ (tyWrite_formed hw h hn hr hs)
+    | _ => simp_all
   | _, _, _, _, _, .mutLoan e e₁ e' hw, h, hn, hr, hs => by
     subst e e₁ e'
-    cases hr <;> (try injections) <;> (try subst_vars)
-    all_goals first | (cases h with | mutLoan _ h => exact .mutLoan _ (tyWrite_formed hw h hn ‹_› hs)) | simp_all
+    cases hr with
+    | mutLoan he hp hr =>
+      injections; subst_vars
+      cases h with | mutLoan _ h => exact .mutLoan _ (tyWrite_formed hw h hn hr hs)
+    | _ => simp_all
   | _, _, _, _, _, .shrLoan e e₁ e' hw, h, hn, hr, hs => by
     subst e e₁ e'
-    cases hr <;> (try injections) <;> (try subst_vars)
-    all_goals first | (cases h with | shrLoan _ h => exact .shrLoan _ (tyWrite_formed hw h hn ‹_› hs)) | simp_all
+    cases hr with
+    | shrLoan he hp hr =>
+      injections; subst_vars
+      cases h with | shrLoan _ h => exact .shrLoan _ (tyWrite_formed hw h hn hr hs)
+    | _ => simp_all
   | _, _, _, _, _, .resLoan e e₁ e' hw, h, hn, hr, hs => by
     subst e e₁ e'
-    cases hr <;> (try injections) <;> (try subst_vars)
-    all_goals first | (cases h with | resLoan _ _ hp hc hf e => exact .resLoan _ _ hp (tyWrite_formed hw hc hn ‹_› hs) hf ((tyWrite_shape hw ‹_› hs).trans e)) | simp_all
+    cases hr with
+    | resLoan he hp hr =>
+      injections; subst_vars
+      cases h with | resLoan _ _ hp hc hf e => exact .resLoan _ _ hp (tyWrite_formed hw hc hn hr hs) hf ((tyWrite_shape hw hr hs).trans e)
+    | _ => simp_all
   | _, _, _, _, _, .fieldTuple e e₁ e' hf hw, h, hn, hr, hs => by
     subst e e₁ e'
     obtain ⟨_, hr⟩ := read_tuple_inv hr

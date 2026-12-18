@@ -382,7 +382,7 @@ variable {σ Γ E}
 theorem LftMorph.image (hdead : ∀ x, x ∉ Γ.live → σ x ∉ Γ.live.image σ ∪ E)
     (hcof : ∃ S : Finset Lifetime, ∀ x, x ∉ S → LftMorph.FreshFor (Option.map σ) x) :
     LftMorph (Option.map σ) Γ (Γ.image σ E) where
-  le k hk := .assum (show _ ∈ Finset.image _ _ from Finset.mem_image_of_mem _ hk)
+  le _ hk := .assum (show _ ∈ Finset.image _ _ from Finset.mem_image_of_mem _ hk)
   dead x hx := .dead rfl (hdead x hx)
   none := rfl
   cofin := hcof

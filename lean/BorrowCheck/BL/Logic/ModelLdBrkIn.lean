@@ -138,7 +138,7 @@ theorem show_in_lawLR {w : W} {n : Nat} {S : List Slot} {s : Slot} {pin : Pin W 
       rcases h.2.2 with ⟨rfl, -⟩ | ⟨-, h4, -⟩
       · exact absurd rfl hk
       · rw [hop] at h4; cases h4
-    · exact ⟨j, by rw [St.get_upd hi htab, if_neg ht]; exact hj, h⟩, hA.view⟩
+    · exact ⟨j, by rw [St.get_upd hi htab, ite_eq_right ht]; exact hj, h⟩, hA.view⟩
   have hc := contents_upd (interp := interp) (w := ls.st.w) hP hi0 htabN
   have hci : cont interp ls.st.w (some i) = emp := by simp [cont, hop]
   have hci' : cont interp ls.st.w (some i') = interp c' ls.st.w f' := by simp [cont, i']
@@ -177,8 +177,8 @@ theorem show_in_lawLR {w : W} {n : Nat} {S : List Slot} {s : Slot} {pin : Pin W 
     · ipureintro
       refine ⟨rfl, ?_, Finset.disjoint_union_left.2 ⟨hdoP, hdP'.symm⟩, theorem_N hL (.gin _ _ _ _ hpre), hA', hI, hF, ?_, ?_⟩
       · rw [hO']; ext e; simp only [o', Finset.mem_union]; tauto
-      · rw [LawfulPartialMap.get?_insert, if_pos rfl]; show _ = some (_, ls.opn.erase s); rw [hS']
-      · rw [LawfulPartialMap.get?_insert, if_neg (by decide)]; exact hE1
+      · rw [LawfulPartialMap.get?_insert, ite_eq_left rfl]; show _ = some (_, ls.opn.erase s); rw [hS']
+      · rw [LawfulPartialMap.get?_insert, ite_eq_right (by decide)]; exact hE1
     · iapply hc'; iframe
   · iapply hP1
     iframe

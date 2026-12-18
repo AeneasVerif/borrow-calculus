@@ -160,7 +160,7 @@ theorem LftVar.sanitizeW_shift (B A : List Nat) (m : Nat) (α : Option LftVar) :
         rw [List.getElem?_append_right (by omega), List.getElem?_append_right hd]
         rw [show d + 1 - B.length = (d - B.length) + 1 by omega]
         rfl
-      simp only [Option.map_some, LftVar.shift, if_pos hd, LftVar.sanitizeW, h₁]
+      simp only [Option.map_some, LftVar.shift, ite_eq_left hd, LftVar.sanitizeW, h₁]
       cases (B ++ A)[d]? with
       | none => simp
       | some k =>
@@ -171,7 +171,7 @@ theorem LftVar.sanitizeW_shift (B A : List Nat) (m : Nat) (α : Option LftVar) :
     · have hlt : d < B.length := by omega
       have h₁ : (B ++ m :: A)[d]? = (B ++ A)[d]? := by
         rw [List.getElem?_append_left hlt, List.getElem?_append_left hlt]
-      simp only [Option.map_some, LftVar.shift, if_neg hd, LftVar.sanitizeW, h₁]
+      simp only [Option.map_some, LftVar.shift, ite_eq_right hd, LftVar.sanitizeW, h₁]
       cases (B ++ A)[d]? with
       | none => simp
       | some k =>
@@ -190,7 +190,7 @@ theorem LftVar.sanitizeW_open (B : List Nat) {n : Nat} {βs : List (Option Lifet
   · rfl
   · rcases Nat.lt_trichotomy d B.length with hlt | heq | hgt
     · have h₁ : (B ++ [n])[d]? = B[d]? := List.getElem?_append_left hlt
-      simp only [Option.bind_some, LftVar.open, if_neg (Nat.ne_of_lt hlt), LftVar.sanitizeW,
+      simp only [Option.bind_some, LftVar.open, ite_eq_right (Nat.ne_of_lt hlt), LftVar.sanitizeW,
         h₁]
       cases B[d]? with
       | none => simp
@@ -204,7 +204,7 @@ theorem LftVar.sanitizeW_open (B : List Nat) {n : Nat} {βs : List (Option Lifet
       simp only [Option.bind_some, LftVar.open, LftVar.sanitizeW, h₁]
       by_cases hi : i < n
       · have hβi : βs[i]? = some βs[i] := List.getElem?_eq_getElem (by omega)
-        simp only [hβi, if_pos hi, Option.bind_some, LftVar.open]
+        simp only [hβi, ite_eq_left hi, Option.bind_some, LftVar.open]
         rcases βs[i] with _ | β
         · rfl
         · rfl
@@ -920,8 +920,8 @@ theorem LftVar.mapFree_sanitizeW (g : Option Lifetime → Option Lifetime) (A : 
     | none => simp only [LftVar.sanitizeW, hA, LftVar.mapFree_ofOpt, hb]
     | some m =>
         by_cases h : i < m
-        · simp only [LftVar.sanitizeW, hA, h, if_true, hb]
-        · simp only [LftVar.sanitizeW, hA, h, if_false, LftVar.mapFree_ofOpt, hb]
+        · simp only [LftVar.sanitizeW, hA, h, ite_true, hb]
+        · simp only [LftVar.sanitizeW, hA, h, ite_false, LftVar.mapFree_ofOpt, hb]
 
 theorem LftVarConstraint.mapFree_sanitizeW (g : Option Lifetime → Option Lifetime)
     (A : List Nat) (C : List LftVarConstraint) :
@@ -1248,18 +1248,18 @@ theorem SubtypeM.fnPtr_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α
   have hδ₀ : ∀ γ₁, Γ.replaceDead γ₁ δ₀ = Γ.replaceDead γ₁ δ := by
     intro γ₁
     by_cases hd : LftDead Γ δ
-    · simp only [δ₀, if_pos hd, LftCtx.replaceDead, if_pos (LftDead.dead rfl hx₀Γ)]
-    · simp only [δ₀, if_neg hd]
+    · simp only [δ₀, ite_eq_left hd, LftCtx.replaceDead, ite_eq_left (LftDead.dead rfl hx₀Γ)]
+    · simp only [δ₀, ite_eq_right hd]
   have hδ₀av : ∀ y ∈ LftVar.freeLifetimes (LftVar.ofOpt δ₀), y ≠ γ ∧ y ∉ βs ∧ y ≠ η := by
     intro y hy
     by_cases hd : LftDead Γ δ
-    · simp only [δ₀, if_pos hd, LftVar.freeLifetimes_ofOpt, Option.toList_some,
+    · simp only [δ₀, ite_eq_left hd, LftVar.freeLifetimes_ofOpt, Option.toList_some,
         List.toFinset_cons, List.toFinset_nil, insert_empty_eq, Finset.mem_singleton] at hy
       subst hy
       refine ⟨fun h => hx₀ (Finset.mem_union_left _ (Finset.mem_union_right _ (h ▸ Finset.mem_insert_self _ _))), fun h =>
         hx₀ (Finset.mem_union_left _ (Finset.mem_union_right _ (Finset.mem_insert_of_mem (List.mem_toFinset.mpr h)))),
         fun h => hx₀ (Finset.mem_union_right _ (Finset.mem_singleton.mpr h))⟩
-    · simp only [δ₀, if_neg hd] at hy
+    · simp only [δ₀, ite_eq_right hd] at hy
       rcases δ with _ | z
       · exact absurd (LftDead.emptyDead rfl) hd
       · simp only [LftVar.freeLifetimes_ofOpt, Option.toList_some, List.toFinset_cons,

@@ -99,8 +99,8 @@ theorem same_upd {st st' : St W C} {s : Slot} {i i' : Isl C} (hi : st.get s = so
   intro t
   rw [St.get_upd hi htab t]
   by_cases ht : t = s
-  · subst ht; rw [if_pos rfl]; exact .inr ⟨i, i', hi, rfl, hp, hc, hst⟩
-  · rw [if_neg ht]; exact .inl rfl
+  · subst ht; rw [ite_eq_left rfl]; exact .inr ⟨i, i', hi, rfl, hp, hc, hst⟩
+  · rw [ite_eq_right ht]; exact .inl rfl
 
 end BorrowCheck.BL.Islands2.Seat
 

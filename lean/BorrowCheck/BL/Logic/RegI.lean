@@ -304,8 +304,8 @@ theorem contents_upd {w : W} {st st' : St W C} {s : Slot} {i i' : Isl C} (hP : P
   rw [hk]
   have hs : s ∈ st.tab.map (·.1) := mem_of_lookup hi
   have h := star_swap (Φ := fun t => cont interp w (st.get t)) (Ψ := fun t => cont interp w (st'.get t))
-    hs hP.nodup (fun t _ ht => by rw [St.get_upd hi htab, if_neg ht])
-  rw [St.get_upd hi htab, if_pos rfl, hi] at h
+    hs hP.nodup (fun t _ ht => by rw [St.get_upd hi htab, ite_eq_right ht])
+  rw [St.get_upd hi htab, ite_eq_left rfl, hi] at h
   exact h
 
 theorem contents_lend {w : W} {st : St W C} {a : Atom} {c₁ c p : C} {f : Finset (End C)}
@@ -315,10 +315,10 @@ theorem contents_lend {w : W} {st : St W C} {a : Atom} {c₁ c p : C} {f : Finse
   have hk : (st.lend a c₁ c p f).tab.map (·.1) = ⟨a, st.next⟩ :: st.tab.map (·.1) := rfl
   rw [hk]
   simp only [star]
-  rw [St.get_lend, if_pos rfl]
+  rw [St.get_lend, ite_eq_left rfl]
   refine sep_mono .rfl (.of_eq (star_congr fun t ht => ?_))
   have hne : t ≠ ⟨a, st.next⟩ := fun e => lookup_none_not_mem hnone (e ▸ ht)
-  rw [St.get_lend, if_neg hne]
+  rw [St.get_lend, ite_eq_right hne]
 
 /-! The gate across a transition. -/
 

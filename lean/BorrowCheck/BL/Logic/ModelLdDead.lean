@@ -94,11 +94,14 @@ theorem islandsIdxDeadModelLR :
     letI := islandsIdxTok0LR (GF := GF) (C := C)
     letI := islandsIdxTokLR R hU
     IslandsIdxDead GF C interp := by
-  letI := islandsModelLR R hU
-  letI := islandsIdxTok0LR (GF := GF) (C := C)
-  letI := islandsIdxTokLR R hU
-  exact ⟨by intro n K s t d c k p f he hK; cases K <;> first
-    | exact idxLR_fz_keyInert (K := .wr _ _) he hK | exact idxLR_fz_keyInert (K := .rdI _) he hK
-    | exact idxLR_fz_keyInert (K := .tk _) he hK⟩
+  let := islandsModelLR R hU
+  let := islandsIdxTok0LR (GF := GF) (C := C)
+  let := islandsIdxTokLR R hU
+  exact ⟨by
+    intro n K s t d c k p f he hK
+    cases K with
+    | wr a S => exact idxLR_fz_keyInert (K := .wr a S) he hK
+    | rdI a => exact idxLR_fz_keyInert (K := .rdI a) he hK
+    | tk θ => exact idxLR_fz_keyInert (K := .tk θ) he hK⟩
 
 end BorrowCheck.BL.IslandsI

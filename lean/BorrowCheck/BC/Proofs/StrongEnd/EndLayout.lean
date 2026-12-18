@@ -138,43 +138,43 @@ theorem Ty.EndLifetimes.layoutEquivalent_mapOpt {D : DeclCtx} (hD : D.WellFormed
       subst_vars
       intro hw hl
       have hwb := Ty.WellFormedL.mutBorrow_iff.mp hw
-      simp only [Ty.mapOptLifetimes, LftVar.bindFree_eq_ofOpt, LftVar.mapFree_ofOpt, LftCtx.endLft, if_pos hm]
+      simp only [Ty.mapOptLifetimes, LftVar.bindFree_eq_ofOpt, LftVar.mapFree_ofOpt, LftCtx.endLft, ite_eq_left hm]
       exact .mutBorrow rfl rfl (ihp hwb.2.1 (by lcv_close)) (ihc hwb.2.2 (by lcv_close))
   | mutBorrowLive he₀ he₁ hm hep _ ihp ihc =>
       subst_vars
       intro hw hl
       have hwb := Ty.WellFormedL.mutBorrow_iff.mp hw
-      simp only [Ty.mapOptLifetimes, LftVar.bindFree_eq_ofOpt, LftVar.mapFree_ofOpt, LftCtx.endLft, if_neg hm.not_dead]
+      simp only [Ty.mapOptLifetimes, LftVar.bindFree_eq_ofOpt, LftVar.mapFree_ofOpt, LftCtx.endLft, ite_eq_right hm.not_dead]
       exact .mutBorrow rfl rfl (ihp hwb.2.1 (by lcv_close)) (ihc hwb.2.2 (by lcv_close))
   | shrBorrowDead he₀ he₁ hm _ ih =>
       subst_vars
       intro hw hl
-      simp only [Ty.mapOptLifetimes, LftVar.bindFree_eq_ofOpt, LftVar.mapFree_ofOpt, LftCtx.endLft, if_pos hm]
+      simp only [Ty.mapOptLifetimes, LftVar.bindFree_eq_ofOpt, LftVar.mapFree_ofOpt, LftCtx.endLft, ite_eq_left hm]
       exact .shrBorrow rfl rfl (ih (Ty.WellFormedL.shrBorrow_iff.mp hw) (by lcv_close))
   | shrBorrowLive he₀ he₁ hm _ ih =>
       subst_vars
       intro hw hl
-      simp only [Ty.mapOptLifetimes, LftVar.bindFree_eq_ofOpt, LftVar.mapFree_ofOpt, LftCtx.endLft, if_neg hm.not_dead]
+      simp only [Ty.mapOptLifetimes, LftVar.bindFree_eq_ofOpt, LftVar.mapFree_ofOpt, LftCtx.endLft, ite_eq_right hm.not_dead]
       exact .shrBorrow rfl rfl (ih (Ty.WellFormedL.shrBorrow_iff.mp hw) (by lcv_close))
   | mutLoanDead he₀ he₁ hm _ ih =>
       subst_vars
       intro hw hl
-      simp only [Ty.mapOptLifetimes, LftVar.bindFree_eq_ofOpt, LftVar.mapFree_ofOpt, LftCtx.endLft, if_pos hm]
+      simp only [Ty.mapOptLifetimes, LftVar.bindFree_eq_ofOpt, LftVar.mapFree_ofOpt, LftCtx.endLft, ite_eq_left hm]
       exact .mutLoan rfl rfl (ih (Ty.WellFormedL.mutLoan_iff.mp hw) (by lcv_close))
   | mutLoanLive he₀ he₁ hm _ ih =>
       subst_vars
       intro hw hl
-      simp only [Ty.mapOptLifetimes, LftVar.bindFree_eq_ofOpt, LftVar.mapFree_ofOpt, LftCtx.endLft, if_neg hm.not_dead]
+      simp only [Ty.mapOptLifetimes, LftVar.bindFree_eq_ofOpt, LftVar.mapFree_ofOpt, LftCtx.endLft, ite_eq_right hm.not_dead]
       exact .mutLoan rfl rfl (ih (Ty.WellFormedL.mutLoan_iff.mp hw) (by lcv_close))
   | shrLoanDead he₀ he₁ hm _ ih =>
       subst_vars
       intro hw hl
-      simp only [Ty.mapOptLifetimes, LftVar.bindFree_eq_ofOpt, LftVar.mapFree_ofOpt, LftCtx.endLft, if_pos hm]
+      simp only [Ty.mapOptLifetimes, LftVar.bindFree_eq_ofOpt, LftVar.mapFree_ofOpt, LftCtx.endLft, ite_eq_left hm]
       exact .shrLoan rfl rfl (ih (Ty.WellFormedL.shrLoan_iff.mp hw) (by lcv_close))
   | shrLoanLive he₀ he₁ hm _ ih =>
       subst_vars
       intro hw hl
-      simp only [Ty.mapOptLifetimes, LftVar.bindFree_eq_ofOpt, LftVar.mapFree_ofOpt, LftCtx.endLft, if_neg hm.not_dead]
+      simp only [Ty.mapOptLifetimes, LftVar.bindFree_eq_ofOpt, LftVar.mapFree_ofOpt, LftCtx.endLft, ite_eq_right hm.not_dead]
       exact .shrLoan rfl rfl (ih (Ty.WellFormedL.shrLoan_iff.mp hw) (by lcv_close))
   | resBorrow he₀ he₁ hα hβ hp hf ihp ihf =>
       subst_vars
@@ -249,9 +249,9 @@ theorem Ty.EndLifetimes.layoutEquivalent_mapOpt {D : DeclCtx} (hD : D.WellFormed
       have hg : ∀ (o : Option Lifetime) (a : Lifetime), Γ.endLft o = some a → o = some a := by
         intro o a ho
         by_cases hd : LftDead Γ o
-        · rw [LftCtx.endLft, if_pos hd] at ho
+        · rw [LftCtx.endLft, ite_eq_left hd] at ho
           cases ho
-        · rwa [LftCtx.endLft, if_neg hd] at ho
+        · rwa [LftCtx.endLft, ite_eq_right hd] at ho
       -- the constraints: `β⃗` avoids the lifetimes of `C`
       have hfrC : ∀ a ∈ βs, a ∉ LftVarConstraint.lifetimes C := fun a ha h =>
         hfr₀.not_mem ha (Finset.mem_union_right _ (Ty.lifetimes_fnPtr_components.1 a h))
@@ -485,17 +485,17 @@ theorem EndCollapse.exists (Γ' Ξ : LftCtx) :
     · by_cases hΞ : x ∈ Ξ.live
       · refine Or.inl ?_
         have hne : ¬ (x ∈ Γ'.live ∧ x ∉ Ξ.live) := fun h => h.2 hΞ
-        rw [Option.map_some, if_neg hne, LftCtx.endLft_eq_self (α := some x) (LftValid_some.mpr hΞ)]
-      · refine Or.inr ⟨by rw [LftCtx.endLft, if_pos (LftDead.dead rfl hΞ)], ?_⟩
+        rw [Option.map_some, ite_eq_right hne, LftCtx.endLft_eq_self (α := some x) (LftValid_some.mpr hΞ)]
+      · refine Or.inr ⟨by rw [LftCtx.endLft, ite_eq_left (LftDead.dead rfl hΞ)], ?_⟩
         rw [Option.map_some]
         by_cases hΓ : x ∈ Γ'.live
-        · rw [if_pos ⟨hΓ, hΞ⟩]
+        · rw [ite_eq_left ⟨hΓ, hΞ⟩]
           exact .dead rfl hz
-        · rw [if_neg (fun h => hΓ h.1)]
+        · rw [ite_eq_right (fun h => hΓ h.1)]
           exact .dead rfl hΓ
   · simp only [Finset.mem_insert, not_or] at hx
     have hne : ¬ (x ∈ Γ'.live ∧ x ∉ Ξ.live) := fun h => hx.2 h.1
-    refine ⟨by simp only [Option.map_some, if_neg hne], fun a ha => ?_⟩
+    refine ⟨by simp only [Option.map_some, ite_eq_right hne], fun a ha => ?_⟩
     rcases a with _ | a
     · cases ha
     · simp only [Option.map_some, Option.some.injEq] at ha
@@ -534,7 +534,7 @@ theorem EndCollapse.replaced_eq {ρ : Lifetime → Lifetime} {Γ' Ξ : LftCtx}
     intro o
     rcases hρ o with h | ⟨h, hd⟩
     · rw [h]
-    · rw [h, LftCtx.replaceDead, if_pos (LftDead.emptyDead rfl), LftCtx.replaceDead, if_pos hd]
+    · rw [h, LftCtx.replaceDead, ite_eq_left (LftDead.emptyDead rfl), LftCtx.replaceDead, ite_eq_left hd]
   rw [Ty.substLifetimes_eq_mapOpt, Ty.mapOptLifetimes_comp, Ty.mapOptLifetimes_comp]
   exact Ty.mapOptLifetimes_congr (hpt none) τ (fun x _ => hpt (some x))
 
@@ -571,12 +571,12 @@ theorem EndCollapse.map_endLft {ρ : Lifetime → Lifetime} {Γ' Ξ : LftCtx}
     (hρ : EndCollapse ρ Γ' Ξ) (a : Option Lifetime) :
     Option.map ρ (Ξ.endLft a) = Ξ.endLft a := by
   by_cases hd : LftDead Ξ a
-  · rw [LftCtx.endLft, if_pos hd]
+  · rw [LftCtx.endLft, ite_eq_left hd]
     rfl
-  · rw [LftCtx.endLft, if_neg hd]
+  · rw [LftCtx.endLft, ite_eq_right hd]
     rcases hρ a with h | ⟨h, -⟩
-    · rw [h, LftCtx.endLft, if_neg hd]
-    · rw [LftCtx.endLft, if_neg hd] at h
+    · rw [h, LftCtx.endLft, ite_eq_right hd]
+    · rw [LftCtx.endLft, ite_eq_right hd] at h
       subst h
       rfl
 

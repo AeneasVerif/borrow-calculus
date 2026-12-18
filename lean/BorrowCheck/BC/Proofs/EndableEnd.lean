@@ -24,9 +24,9 @@ variable {D : DeclCtx} {Δ : TyVarCtx}
 theorem LftCtx.lftDead_endLft_iff {Γ : LftCtx} {α : Option Lifetime} :
     LftDead Γ (Γ.endLft α) ↔ LftDead Γ α := by
   by_cases hd : LftDead Γ α
-  · simp only [LftCtx.endLft, if_pos hd]
+  · simp only [LftCtx.endLft, ite_eq_left hd]
     exact ⟨fun _ => hd, fun _ => .emptyDead rfl⟩
-  · simp only [LftCtx.endLft, if_neg hd]
+  · simp only [LftCtx.endLft, ite_eq_right hd]
 
 /-- End keeps whether an ADT has a dead lifetime argument. -/
 theorem AdtLftPending.endLft_iff {Γ : LftCtx} {αs αs' : List (Option Lifetime)}
@@ -62,11 +62,11 @@ theorem Ty.Endable.endLifetimes (hD : D.WellFormed) {Γ : LftCtx} {τ τ' : Ty}
       obtain ⟨T_d, hd, he'⟩ := Ty.Endable_adt.mp he
       have hpend := AdtLftPending.endLft_iff hlenα hα
       by_cases hp : AdtLftPending Γ αs
-      · rw [if_pos hp] at he'
+      · rw [ite_eq_left hp] at he'
         exact .adtPending rfl hd (hpend.mpr hp)
           (Forgettable.endLifetimesCtx hD (EndCtx.refl Γ) he' hw
             (.adt rfl rfl hlenα hα hlen hτs))
-      · rw [if_neg hp] at he'
+      · rw [ite_eq_right hp] at he'
         have hτw : ∀ τ ∈ τs, τ.WellFormed D Δ := by
           cases hw with
           | adt hv _ _ _ hτs' =>
@@ -174,7 +174,7 @@ theorem Ty.Endable.endLifetimes (hD : D.WellFormed) {Γ : LftCtx} {τ τ' : Ty}
           subst hv₁ hv₂ hv₃
           refine .resLoan rfl (ihc hce hcw) (ihf hfe hfw) fun hd => ?_
           rw [hα, LftCtx.lftDead_endLft_iff] at hd
-          have hα' : α' = none := by rw [hα, LftCtx.endLft, if_pos hd]
+          have hα' : α' = none := by rw [hα, LftCtx.endLft, ite_eq_left hd]
           subst hα'
           have hmw : (Ty.mutBorrow α τ_p τ_c).WellFormed D Δ := .mutBorrow rfl hpc hpw hcw
           have hm : (Ty.mutBorrow α τ_p τ_c).EndLifetimes D Γ (.mutBorrow none τ'_p τ'_c) :=

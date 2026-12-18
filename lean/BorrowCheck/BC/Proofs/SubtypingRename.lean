@@ -102,9 +102,9 @@ theorem LftCtx.substDead_substLifetimesR (Γ : LftCtx) (γ : Lifetime) (a : Opti
     (LftCtx.substLifetimes σ Γ).replaceDead (σ γ) (a.map σ) = (Γ.replaceDead γ a).map σ := by
   unfold LftCtx.replaceDead
   by_cases h : LftDead Γ a
-  · rw [if_pos ((LftDead.substLifetimesR_iff σ).mpr h), if_pos h]
+  · rw [ite_eq_left ((LftDead.substLifetimesR_iff σ).mpr h), ite_eq_left h]
     rfl
-  · rw [if_neg (fun h' => h ((LftDead.substLifetimesR_iff σ).mp h')), if_neg h]
+  · rw [ite_eq_right (fun h' => h ((LftDead.substLifetimesR_iff σ).mp h')), ite_eq_right h]
 
 /-- **R1** (renaming), on types. -/
 theorem Ty.substLifetimes_mapOpt_substDead (Γ : LftCtx) (γ : Lifetime) (v : Ty) :

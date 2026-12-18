@@ -116,11 +116,11 @@ theorem subR_ifThenElse {Γ : LftCtx} {v₀ v₁ τ₀ τ₁ τ'₀ τ'₁ : Ty}
   have e₁ := shapeR_raw h₁ hm
   rw [shareIn_ifThenElse, shareIn_ifThenElse]
   by_cases he : τ₀.shape = τ₁.shape
-  · rw [if_pos he, if_pos (e₀.symm.trans (he.trans e₁))]
+  · rw [ite_eq_left he, ite_eq_left (e₀.symm.trans (he.trans e₁))]
     split
     · exact h₀ ι w hr hm
     · exact h₁ ι w hr hm
-  · rw [if_neg he, if_neg fun e => he (e₀.trans (e.trans e₁.symm)), layoutOf_eq e₀]
+  · rw [ite_eq_right he, ite_eq_right fun e => he (e₀.trans (e.trans e₁.symm)), layoutOf_eq e₀]
     exact leR_refl _ _
 
 theorem subR_fnPtr [AdtsDecls D] (hD : D.WellFormed) {Δ : TyVarCtx} (hfin : Δ.names.Finite) {Γ : LftCtx}
@@ -197,7 +197,7 @@ theorem subR_adtStruct [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCtx} {v₀ v�
     (h : ∀ k (hk : k < υs.length), SubR W A Γ (Ty.subst σ (T_d.ctor 0).fields[k]) υs[k]) : SubR W A Γ v₀ v₁ := by
   subst e₀ e₁ hσ
   intro ι w hr hm
-  have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hc
+  have hs' := shapes_ofI (ι := ι) hlenτ hc
   have hdown := shareIn_adt_le_inst (ι := ι) (w := w) hD hd (αs := αs) (hlenτ.trans hτd) (allZero_of_struct h1 hex0)
   rw [instAlts_struct h1] at hdown
   rw [shareIn_cons, ← hs']
@@ -221,131 +221,105 @@ theorem subtype_subR_wf (hfin : Δ.names.Finite) {Γ : LftCtx} {Α : LftSet} {m 
     (motive_3 := fun _ _ _ _ _ => True)
     ?s_refl ?s_trans ?s_literalValue ?s_mutBorrow ?s_shrBorrow ?s_resBorrow ?s_resBorrowActivate ?s_resBorrowRight ?s_mutLoan ?s_shrLoan ?s_shrLoanSubsumed ?s_resLoan ?s_resLoanActivate ?s_resLoanDeadRight ?s_box ?s_bot ?s_mutBorrowDeadRight ?s_shrBorrowDeadRight ?s_mutLoanDeadLeft ?s_mutLoanRightForget ?s_mutLoanRight ?s_shrLoanDeadLeft ?s_shrLoanRight ?s_tuple ?s_adt ?s_cons ?s_consAdt ?s_adtStruct ?s_fnPtr ?s_symbolicElim ?s_symbolicSubtype ?s_ifThenElse ?s_variants ?s_consVariants ?s_variantsCons ?s_variantsAdt ?s_sharedBot ?s_sharedMutBorrowDeadRight ?s_sharedShrBorrowDeadRight ?s_sharedMutLoanRight ?s_sharedShrLoanLeft ?s_sharedResLoan ?s_sharedResLoanActivate ?v_covariant ?v_contravariant ?v_invariant ?f_subtype ?f_var ?f_box ?f_lit ?f_bot ?f_fnPtr ?f_tuple ?f_mutBorrow ?f_shrBorrow ?f_resBorrow ?f_mutLoan ?f_shrLoan ?f_resLoan ?f_adt ?f_cons ?f_struct ?f_symbolic ?f_ifThenElse ?f_variants h hw hw'
   case s_refl =>
-    intro _ _ _ _
-    intro hwa hwb
+    intro _ _ _ _ hwa hwb
     exact fun ι w _ _ => leR_refl _ _
   case s_trans =>
-    intro _ _ _ _ _ _ p0 p1 ih0 ih1
-    intro hwa hwb
+    intro _ _ _ _ _ _ p0 p1 ih0 ih1 hwa hwb
     exact fun ι w hr hm => leR_trans (ih0 hwa (p0.wf_fwd hD hwa) ι w hr hm) (ih1 (p0.wf_fwd hD hwa) hwb ι w hr hm)
   case s_literalValue =>
-    intro _ _ _ _ _ _ p0 p1
-    intro hwa hwb
+    intro _ _ _ _ _ _ p0 p1 hwa hwb
     exact subR_literalValue p0 p1
   case s_mutBorrow =>
-    intro _ _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 ih3 ih4
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 ih3 ih4 hwa hwb
     replace ih3 := ih3 (by wf_tac) (by wf_tac)
     replace ih4 := ih4 (by wf_tac) (by wf_tac)
     subst p0 p1; intro ι w hr hm; have ep := shapeOf_of_leR (ih3 ι w hr hm); have ec := shapeOf_of_leR (ih4 ι w hr hm); simp only [shareIn_mutBorrow, toFree?_do, Interp.layoutOf, ep, ec]; exact leR_ptr (leR_edit_none (ih4 ι w hr hm) (layout_eq_of_leR (ih3 ι w hr hm)).symm fun v hv => hm.le p2 v hv) (.inl rfl)
   case s_shrBorrow =>
-    intro _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 ih3
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 ih3 hwa hwb
     replace ih3 := ih3 (by wf_tac) (by wf_tac)
     subst p0 p1; intro ι w hr hm; have e := shapeOf_of_leR (ih3 ι w hr hm); rw [shareIn_shrBorrow', shareIn_shrBorrow']; simp only [toFree?_do, Interp.layoutOf, e]; exact leR_of_le (le_reader (ih3 ι w hr hm) fun u hu => hm.le p2 u hu)
   case s_resBorrow =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 ih4 ih5
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 ih4 ih5 hwa hwb
     replace ih4 := ih4 (by wf_tac) (by wf_tac)
     replace ih5 := ih5 (by wf_tac) (by wf_tac)
     subst p0 p1; intro ι w hr hm; have ep := shapeOf_of_leR (ih4 ι w hr hm); have ef := shapeOf_of_leR (ih5 ι w hr hm); simp only [shareIn_resBorrow, toFree?_do, Interp.layoutOf, ep, ef]; exact leR_ptr (leR_loan (leR_edit_none (ih4 ι w hr hm) (layout_eq_of_leR (ih5 ι w hr hm)).symm fun v hv => hm.le p3 v hv) fun v hv => hm.le p2 v hv) (.inl rfl)
   case s_resBorrowActivate =>
-    intro _ _ _ _ _ _ _ _ _ p0 p1 p2 p3
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 hwa hwb
     subst p0 p1; intro ι w hr hm; simp only [shareIn_resBorrow, shareIn_mutBorrow, toFree?_do]; exact leR_ptr (life_dead_leR (hm.dead p3)) (.inl rfl)
   case s_resBorrowRight =>
-    intro _ _ _ _ _ _ _ _ _ p0 p1
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ _ p0 p1 hwa hwb
     subst p0 p1; intro ι w hr hm; simp only [shareIn_resBorrow, shareIn_mutBorrow, toFree?_do]; exact leR_of_le (le_ptr (le_loan_iff.2 ⟨rfl, fun _ _ _ => le_refl _ _, fun _ _ _ _ ho => Chain.of_mem (le_refl _) (Share.duesUnder_self ho)⟩))
   case s_mutLoan =>
-    intro _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 ih3
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 ih3 hwa hwb
     replace ih3 := ih3 (by wf_tac) (by wf_tac)
     subst p0 p1; intro ι w hr hm; simp only [shareIn_mutLoan, toFree?_do]; exact leR_loan (ih3 ι w hr hm) fun v hv hb => hm.le p2 v hv hb
   case s_shrLoan =>
-    intro _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 ih3
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 ih3 hwa hwb
     replace ih3 := ih3 (by wf_tac) (by wf_tac)
     subst p0 p1; intro ι w hr hm; rw [shareIn_shrLoan', shareIn_shrLoan']; exact leR_trans show_leR (leR_trans (ih3 ι w hr hm) leR_show)
   case s_shrLoanSubsumed =>
-    intro _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 ih4
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 ih4 hwa hwb
     replace ih4 := ih4 (by wf_tac) (by wf_tac)
     subst p0; intro ι w hr hm; rw [shareIn_shrLoan']; exact leR_trans show_leR (ih4 ι w hr hm)
   case s_resLoan =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 p6 ih4 ih5 ih6
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 p6 ih4 ih5 ih6 hwa hwb
     replace ih4 := ih4 (by wf_tac) (by wf_tac)
     replace ih5 := ih5 (by wf_tac) (by wf_tac)
     replace ih6 := ih6 (by wf_tac) (by wf_tac)
     exact subR_resLoan p0 p1 p2 p3 ih4 ih5 ih6
   case s_resLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 ih5
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 ih5 hwa hwb
     subst p0 p1; intro ι w hr hm; rw [shareIn_resLoan p4.toShape]; simp only [shareIn_mutLoan, toFree?_do]; exact life_dead_leR (hm.dead p3)
   case s_resLoanDeadRight =>
-    intro _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 hwa hwb
     subst p0 p1; intro ι w hr hm; rw [shareIn_resLoan p5.toShape]; simp only [shareIn_mutLoan, toFree?_do]; exact leR_of_le (le_edit_dead (hm.dead p3) (le_refl _ _))
   case s_box =>
-    intro _ _ _ _ _ _ _ p0 p1 p2 ih2
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ p0 p1 p2 ih2 hwa hwb
     replace ih2 := ih2 (by wf_tac) (by wf_tac)
     subst p0 p1; intro ι w hr hm; simp only [shareIn_box, shapeOf_of_leR (ih2 ι w hr hm)]; exact leR_ptr (ih2 ι w hr hm) (.inl (pinOf_shareIn _ _))
   case s_bot =>
-    intro _ _ _ _ _ _ p0 p1 p2 p3 ih1
-    intro hwa hwb
+    intro _ _ _ _ _ _ p0 p1 p2 p3 ih1 hwa hwb
     subst p0; intro ι w hr hm; rw [shareIn_bot]; exact leR_empty (by rw [layout_shareIn]; exact layoutOf_eq p2.toShape.symm)
   case s_mutBorrowDeadRight =>
-    intro _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 ih3
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 ih3 hwa hwb
     exact subR_mutBorrowDeadRight p0 p2 p5
   case s_shrBorrowDeadRight =>
-    intro _ _ _ _ _ _ _ p0 p1 p2 p3 p4 ih3
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ p0 p1 p2 p3 p4 ih3 hwa hwb
     exact subR_shrBorrowDeadRight p0 p2 p4
   case s_mutLoanDeadLeft =>
-    intro _ _ _ _ _ _ _ p0 p1 p2 p3 ih3
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ p0 p1 p2 p3 ih3 hwa hwb
     replace ih3 := ih3 (by wf_tac) (by wf_tac)
     subst p0; intro ι w hr hm; simp only [shareIn_mutLoan, toFree?_do]; exact leR_trans (life_dead_leR (hm.dead p2)) (ih3 ι w hr hm)
   case s_mutLoanRightForget =>
-    intro _ _ _ _ _ _ _ p0 p1 p2 p3 ih2 ih3
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ p0 p1 p2 p3 ih2 ih3 hwa hwb
     replace ih2 := ih2 (by wf_tac) (by wf_tac)
     subst p0; intro ι w hr hm; simp only [shareIn_mutLoan, toFree?_do]; exact leR_loan_right (fun u hu hu' => ih2 ι u hr (hm.killOpt hu hu')) (layout_eq_of_leR (ih2 ι _ hr (hm.killOpt Kill.le_kill Kill.dead_kill)))
   case s_mutLoanRight =>
-    intro _ _ _ _ _ _ _ p0 p1 ih1
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ p0 p1 ih1 hwa hwb
     replace ih1 := ih1 (by wf_tac) (by wf_tac)
     subst p0; intro ι w hr hm; simp only [shareIn_mutLoan, toFree?_do]; exact leR_loan_right (fun v hv _ => leR_mono (ih1 ι w hr hm) hv) (layout_eq_of_leR (ih1 ι w hr hm))
   case s_shrLoanDeadLeft =>
-    intro _ _ _ _ _ _ _ p0 p1 p2 p3 ih3
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ p0 p1 p2 p3 ih3 hwa hwb
     replace ih3 := ih3 (by wf_tac) (by wf_tac)
     subst p0; intro ι w hr hm; rw [shareIn_shrLoan']; exact leR_trans show_leR (ih3 ι w hr hm)
   case s_shrLoanRight =>
-    intro _ _ _ _ _ _ _ p0 p1 ih1
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ p0 p1 ih1 hwa hwb
     replace ih1 := ih1 (by wf_tac) (by wf_tac)
     subst p0; intro ι w hr hm; rw [shareIn_shrLoan']; exact leR_trans (ih1 ι w hr hm) leR_show
   case s_tuple =>
-    intro _ _ _ _ _ _ _ p0 p1 p2 p3 ih3
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ p0 p1 p2 p3 ih3 hwa hwb
     replace ih3 := fun k hk => ih3 k hk (by wf_tac) (by wf_tac)
     subst p0 p1; intro ι w hr hm; simp only [shareIn_tuple]; exact leR_tuple (forall₂_of_getElem (by simpa using p2) fun i h₁ h₂ => by simpa using ih3 i (by simpa using h₁) ι w hr hm)
   case s_adt =>
-    intro _ _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 p6 ih6
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 p6 ih6 hwa hwb
     subst p0 p1
     have ha' := (Ty.WellFormed.adt_iff.1 hwa).2.1; have hb' := (Ty.WellFormed.adt_iff.1 hwb).2.1
     exact subR_adt hD p2 p3 p4 p5 (fun j hj => ih6 j hj (ha' _ (List.getElem_mem _)) (hb' _ (List.getElem_mem _)))
       hfin p6 hwa hwb
   case s_cons =>
-    intro _ _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 ih5
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 ih5 hwa hwb
     replace ih5 := fun k hk => ih5 k hk (by wf_tac) (by wf_tac)
-    subst p0 p1; intro ι w hr hm; have hs' := shapes_ofI (ι := ι) (P := fun _ => True) p2 p3; simp only [shareIn_cons, hs']; exact leR_con (forall₂_of_getElem (by simpa using p4) fun i h₁ h₂ => by simpa using ih5 i (by simpa using h₁) ι w hr hm)
+    subst p0 p1; intro ι w hr hm; have hs' := shapes_ofI (ι := ι) p2 p3; simp only [shareIn_cons, hs']; exact leR_con (forall₂_of_getElem (by simpa using p4) fun i h₁ h₂ => by simpa using ih5 i (by simpa using h₁) ι w hr hm)
   case s_consAdt =>
     intro _ _ _ _ _ T T_d n αs' τs τs' υs σ p0 p1 p2 p3 p4 p5 p6 p7 hex0 p8 p9 p10 ih10 hwa hwb
     subst p0 p1 p8
@@ -354,7 +328,7 @@ theorem subtype_subR_wf (hfin : Δ.names.Finite) {Γ : LftCtx} {Α : LftSet} {m 
         simpa [TypeDecl.fieldTypes, Constructor.types, ← p9] using hk
       simpa [TypeDecl.fieldTypes, Constructor.types] using TypeDecl.fieldTypes_wellFormed hD p2 hwb k hk3)
     intro ι w hr hm
-    have hs' := shapes_ofI (ι := ι) (P := fun _ => True) p4 p6
+    have hs' := shapes_ofI (ι := ι) p4 p6
     rw [shareIn_cons, hs']
     exact leR_trans (leR_con (forall₂_fields p9 fun k hk => ih10 k hk ι w hr hm))
       (leR_of_le (con_le_shareIn_adt0 hD p2 p7 p5 hex0))
@@ -367,23 +341,19 @@ theorem subtype_subR_wf (hfin : Δ.names.Finite) {Γ : LftCtx} {Α : LftSet} {m 
       simpa [TypeDecl.fieldTypes, Constructor.types] using TypeDecl.fieldTypes_wellFormed hD p2 hwa k hk3)
       ((Ty.WellFormed.cons_iff.1 hwb).2.2 _ (List.getElem_mem hk))
   case s_fnPtr =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12 p13 p14 p15 ih14 ih15
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12 p13 p14 p15 ih14 ih15 hwa hwb
     have fn : ∀ {x : Ty} {Γ γ n C τs τo}, Ty.replaceDead Γ γ x = .fnPtr n C τs τo → ∃ n C τs τo, x = .fnPtr n C τs τo :=
       fun {x} _ _ _ _ _ _ h => by cases x <;> simp [Ty.replaceDead, Ty.mapOptLifetimes] at h ⊢
     exact subR_fnPtr hD hfin (fn p2) (fn p3) (.fnPtr p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12 p13 p14 p15) hwa
   case s_symbolicElim =>
-    intro _ _ _ _ _ _ _ p0 p1 p2
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ p0 p1 p2 hwa hwb
     subst p0 p1; intro ι w _ _; exact leR_of_le (by simpa using symLeaf_le_val (w := w) (ι.sym _ _) _)
   case s_symbolicSubtype =>
-    intro _ _ _ _ _ _ _ _ p0 p1 p2 p3 ih3
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ p0 p1 p2 p3 ih3 hwa hwb
     replace ih3 := ih3 (by wf_tac) (by wf_tac)
     exact subR_symbolicSubtype p0 p1 ih3
   case s_ifThenElse =>
-    intro _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 ih2 ih3
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 ih2 ih3 hwa hwb
     replace ih2 := ih2 (by wf_tac) (by wf_tac)
     replace ih3 := ih3 (by wf_tac) (by wf_tac)
     exact subR_ifThenElse p0 p1 ih2 ih3
@@ -395,7 +365,7 @@ theorem subtype_subR_wf (hfin : Δ.names.Finite) {Γ : LftCtx} {Α : LftSet} {m 
     have hwbV : ∀ n υs', Variants.lookup V' n = some υs' → ∀ k (hk : k < υs'.length), υs'[k].WellFormed D Δ := by
       cases hwb with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw | _ => cases ‹_›
     intro ι w hr hm
-    have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hcompτ
+    have hs' := shapes_ofI (ι := ι) hlenτ hcompτ
     rw [shareIn_variants, shareIn_variants, hs']
     refine variant_leR_variant fun a ha => ?_
     obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp ha
@@ -421,7 +391,7 @@ theorem subtype_subR_wf (hfin : Δ.names.Finite) {Γ : LftCtx} {Α : LftSet} {m 
       cases hwa with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw n υs hn | _ => cases ‹_›
     have hwbV := (Ty.WellFormed.cons_iff.1 hwb).2.2
     intro ι w hr hm
-    have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hcompτ
+    have hs' := shapes_ofI (ι := ι) hlenτ hcompτ
     rw [shareIn_variants_singleton hn hnone, shareIn_cons, shareIn_cons, hs']
     exact leR_con (forall₂_of_getElem (by simpa using hlenυ) fun i h₁ h₂ => by
       have hi : i < υs.length := by simpa using h₁
@@ -432,7 +402,7 @@ theorem subtype_subR_wf (hfin : Δ.names.Finite) {Γ : LftCtx} {Α : LftSet} {m 
     have hwaV : ∀ n υs, Variants.lookup V n = some υs → ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := by
       cases hwa with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw | _ => cases ‹_›
     intro ι w hr hm
-    have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hcompτ
+    have hs' := shapes_ofI (ι := ι) hlenτ hcompτ
     rw [shareIn_variants, hs']
     refine leR_trans ?_ (leR_of_le (instAltsOf_le_shareIn_adt0 hD hd harity hex0))
     refine variant_leR_variant fun a ha => ?_
@@ -448,50 +418,40 @@ theorem subtype_subR_wf (hfin : Δ.names.Finite) {Γ : LftCtx} {Α : LftSet} {m 
       simpa [TypeDecl.fieldTypes, Constructor.types] using TypeDecl.fieldTypes_wellFormed hD hd hwb k hk3
     exact ih a.1 υs hlu k hk hkf (hwaV a.1 υs hlu k hk) hwf ι w hr hm
   case s_sharedBot =>
-    intro _ _ _ _ _ _ p0 p1 p2
-    intro hwa hwb
+    intro _ _ _ _ _ _ p0 p1 p2 hwa hwb
     subst p1; intro ι w hr hm; rw [shareIn_bot]; exact leR_empty (by rw [layout_shareIn]; exact layoutOf_eq p2.toShape)
   case s_sharedMutBorrowDeadRight =>
-    intro _ _ _ _ _ _ _ _ p0 p1 p2 p3
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ p0 p1 p2 p3 hwa hwb
     exact subR_mutBorrowDeadRight p1 p2 p3
   case s_sharedShrBorrowDeadRight =>
-    intro _ _ _ _ _ _ _ p0 p1 p2 p3
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ p0 p1 p2 p3 hwa hwb
     exact subR_shrBorrowDeadRight p1 p2 p3
   case s_sharedMutLoanRight =>
-    intro _ _ _ _ _ _ _ p0 p1 p2 ih2
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ p0 p1 p2 ih2 hwa hwb
     replace ih2 := ih2 (by wf_tac) (by wf_tac)
     subst p1; intro ι w hr hm; simp only [shareIn_mutLoan, toFree?_do]; exact leR_loan_right (fun u hu hu' => ih2 ι u hr (hm.killOpt hu hu')) (layout_eq_of_leR (ih2 ι _ hr (hm.killOpt Kill.le_kill Kill.dead_kill)))
   case s_sharedShrLoanLeft =>
-    intro _ _ _ _ _ _ _ p0 p1 p2 ih2
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ p0 p1 p2 ih2 hwa hwb
     replace ih2 := ih2 (by wf_tac) (by wf_tac)
     subst p1; intro ι w hr hm; rw [shareIn_shrLoan']; exact leR_trans show_leR (ih2 ι w hr hm)
   case s_sharedResLoan =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 p6 p7 ih6 ih7
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 p6 p7 ih6 ih7 hwa hwb
     replace ih6 := ih6 (by wf_tac) (by wf_tac)
     replace ih7 := ih7 (by wf_tac) (by wf_tac)
     exact subR_sharedResLoan p1 p2 p3 p4 p5 ih6 ih7
   case s_sharedResLoanActivate =>
-    intro _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5
-    intro hwa hwb
+    intro _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 hwa hwb
     subst p1 p2; intro ι w hr hm; rw [shareIn_resLoan p5.toShape]; simp only [shareIn_mutLoan, toFree?_do]; exact life_dead_leR (hm.dead p3)
   case v_covariant =>
-    intro _ _ _ _ p0 ih0
-    intro hwa hwb
+    intro _ _ _ _ p0 ih0 hwa hwb
     replace ih0 := ih0 (by wf_tac) (by wf_tac)
     exact ih0
   case v_contravariant =>
-    intro _ _ _ _ p0 ih0
-    intro hwa hwb
+    intro _ _ _ _ p0 ih0 hwa hwb
     replace ih0 := ih0 (by wf_tac) (by wf_tac)
     exact ih0
   case v_invariant =>
-    intro _ _ _ _ p0 p1 ih0 ih1
-    intro hwa hwb
+    intro _ _ _ _ p0 p1 ih0 ih1 hwa hwb
     replace ih0 := ih0 (by wf_tac) (by wf_tac)
     replace ih1 := ih1 (by wf_tac) (by wf_tac)
     exact ⟨ih0, ih1⟩

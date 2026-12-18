@@ -27,7 +27,7 @@ variable {GF : BundledGFunctors} {C : Type} [DecidableEq C] [Codes World C] [Reg
 local instance regXSeatLRO : Islands2.RegX GF World C := regXSeat
 
 /-- The codes the indexed laws name, in the lodger's model: its `same`, its unfolding without read nodes, its `reqE`. -/
-def idxCodesLR : IdxCodes C := ⟨Liens.same (W := World), Liens.unfSC, Liens.reqE (W := World)⟩
+@[instance_reducible] def idxCodesLR : IdxCodes C := ⟨Liens.same (W := World), Liens.unfSC, Liens.reqE (W := World)⟩
 
 variable {interp : C → tProp GF C}
 

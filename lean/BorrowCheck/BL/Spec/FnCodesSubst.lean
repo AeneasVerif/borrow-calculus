@@ -230,7 +230,7 @@ theorem combName_in {Tv : List String} {R : String → Ty × (Option Lifetime �
     {a : String} (ha : a ∈ Tv) {x : Lifetime} (hx : x ∈ (R a).1.fullLifetimes) :
     combName ι Tv R (some x) = (R a).2 (some x) := by
   have h : ∃ a ∈ Tv, x ∈ (R a).1.fullLifetimes := ⟨a, ha, hx⟩
-  simp only [combName, dif_pos h]
+  simp only [combName, dite_eq_left h]
   obtain ⟨hb, hxb⟩ := Classical.choose_spec h
   by_cases e : Classical.choose h = a
   · rw [e]
@@ -239,7 +239,7 @@ theorem combName_in {Tv : List String} {R : String → Ty × (Option Lifetime �
 theorem combName_out {Tv : List String} {R : String → Ty × (Option Lifetime → A)} {x : Lifetime}
     (hx : ∀ a ∈ Tv, x ∉ (R a).1.fullLifetimes) : combName ι Tv R (some x) = ι.lft (some x) := by
   have h : ¬ ∃ a ∈ Tv, x ∈ (R a).1.fullLifetimes := fun ⟨a, ha, h⟩ => hx a ha h
-  simp only [combName, dif_neg h]
+  simp only [combName, dite_eq_right h]
 
 end Reading
 

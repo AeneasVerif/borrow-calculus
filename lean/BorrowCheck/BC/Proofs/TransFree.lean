@@ -3422,7 +3422,7 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               have hpv := ((hdr.transport hΓ hgp).toSubtypeV.of_le
                 (Variance.reverse_le_reverse hp)).out_cov
               apply SubtypeTF.resLoanLeft rfl
-                ((by first | exact hdr.shared.wf.compatSub₀ hpc hgp.wf hgc.wf | exact hdr.shared.wf.compatSub₁ hpc hgp.wf hgc.wf)) ((by first | exact hdr.shared.wf.compatSub₀ hcf hgc.wf hgf.wf | exact hdr.shared.wf.compatSub₁ hcf hgc.wf hgf.wf))
+                (hdr.shared.wf.compatSub₁ hpc hgp.wf hgc.wf) (hdr.shared.wf.compatSub₁ hcf hgc.wf hgf.wf)
                 (Subtype.trans hcv.of_empty_alpha (hsub.retarget_alpha
                   (AlphaRetarget.filterLe_le (hdr.lftAt hΓ hi (Variance.le_trans hp hqα)))))
                 ((hcv.toCompatRec hD (hdr.wfInst' hgc.wf)).trans hce)
@@ -3520,8 +3520,8 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               subst_free
               apply SubtypeTF.resLoanRight rfl
               · exact .leDead hd (hdr.lftAt hΓ hi (Variance.le_trans hp hqα))
-              · exact (by first | exact hdr.shared.wf.compatSub₀ hw.1 hgp.wf hgc.wf | exact hdr.shared.wf.compatSub₁ hw.1 hgp.wf hgc.wf)
-              · exact (by first | exact hdr.shared.wf.compatSub₀ (hw.1.symm.trans hw.2.1) hgc.wf hgf.wf | exact hdr.shared.wf.compatSub₁ (hw.1.symm.trans hw.2.1) hgc.wf hgf.wf)
+              · exact hdr.shared.wf.compatSub₁ hw.1 hgp.wf hgc.wf
+              · exact hdr.shared.wf.compatSub₁ (hw.1.symm.trans hw.2.1) hgc.wf hgf.wf
               · simpa only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt, TypeDecl.substLftVar_bind, LftVar.monadLift_some] using
                   (ih hΓ hml).1 hp (by simp only [Ty.substDecl, TypeDecl.substLftVar, TypeDecl.lftArg_map_ofOpt]) (by lcv_close) (by lcv_close)
               · exact hdr.shared.wf.wfInst' hgp.wf
@@ -8007,8 +8007,10 @@ decreasing_by
     first
     | exact Prod.Lex.left _ _ hk
     | cases focus
-      · simp only [Bool.false_eq_true, ↓reduceIte] at * <;>
+      · first
+        | simp only [Bool.false_eq_true, ↓reduceIte] at *
           first | apply Prod.Lex.left; omega | apply natLex_right_of_eq <;> omega
+        | simp only [Bool.false_eq_true] at *
       · simp only [Bool.true_eq_false, ↓reduceIte] at *
         first | apply Prod.Lex.left; omega | apply natLex_right_of_eq <;> omega
 

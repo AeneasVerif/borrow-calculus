@@ -289,7 +289,7 @@ theorem AdtLftForgettable.leExcept {D : DeclCtx} {Z : Finset Lifetime} {Γ Γ' :
         rcases a with _ | a
         · exact .deadLe (.emptyDead rfl)
         · by_cases haZ : a ∈ Z
-          · simp only [e, if_pos haZ]
+          · simp only [e, ite_eq_left haZ]
             exact .deadLe (.emptyDead rfl)
           · have ha : e (some a) = some a := by simp [e, haZ]
             rw [ha]
@@ -517,15 +517,15 @@ theorem LftMorph.ofLeExcept {Z : Finset Lifetime} {Γ Γ'' : LftCtx}
   refine ⟨fun k hk => ?_, fun x hx => ?_, rfl, ⟨insert z Z, fun x hx => ?_⟩⟩
   · have h1 : k.shorter ∉ Z := fun hm => hΓZ _ hm (Γ.liveValid _ hk).1
     have h2 : k.longer ∉ Z := fun hm => hΓZ _ hm (Γ.liveValid _ hk).2
-    simp only [Option.map_some, if_neg h1, if_neg h2]
+    simp only [Option.map_some, ite_eq_right h1, ite_eq_right h2]
     exact hle.1 k hk
   · by_cases hxZ : x ∈ Z
-    · simp only [Option.map_some, if_pos hxZ]
+    · simp only [Option.map_some, ite_eq_left hxZ]
       exact .dead rfl hz
-    · simp only [Option.map_some, if_neg hxZ]
+    · simp only [Option.map_some, ite_eq_right hxZ]
       exact hle.2 x hxZ hx
   · simp only [Finset.mem_insert, not_or] at hx
-    refine ⟨by simp only [Option.map_some, if_neg hx.2], fun a ha => ?_⟩
+    refine ⟨by simp only [Option.map_some, ite_eq_right hx.2], fun a ha => ?_⟩
     rcases a with _ | a
     · cases ha
     · simp only [Option.map_some, Option.some.injEq] at ha
@@ -570,8 +570,8 @@ theorem SubtypeM.fnPtr_of_leExcept {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ'' : LftC
   obtain ⟨z, hz⟩ := Infinite.exists_notMem_finset Γ''.live
   have := SubtypeM.fnPtr_collapse (Α := Α) (m := m) (LftMorph.ofLeExcept hle hΓZ hz) hγ hv₀
     hv₁ hlen hfr hC' hδ hιlen hιlive hC hsat hargs hret
-  rwa [Ty.substLifetimes_eq_self (fun x hx => if_neg fun hm => hz₀ x hm hx),
-    Ty.substLifetimes_eq_self (fun x hx => if_neg fun hm => hz₁ x hm hx)] at this
+  rwa [Ty.substLifetimes_eq_self (fun x hx => ite_eq_right fun hm => hz₀ x hm hx),
+    Ty.substLifetimes_eq_self (fun x hx => ite_eq_right fun hm => hz₁ x hm hx)] at this
 
 /-! ### Renaming `Z` away from a middle type -/
 

@@ -28,7 +28,7 @@ theorem lend_show_lawLR {w : W} {a : Atom} {c : C} (ha : ¬ dead w a) {Q : LProp
     {G0 : Finset (End C) → IProp GF} {G' : Slot → IProp GF}
     (hQ : ∀ f, Q f ⊢ iprop(⌜fits (W := W) c f⌝ ∧ (interp c w f ∗ G0 f)))
     (hX : ∀ (P_O : Finset (End C)) (ls : LSt W C) (f : Finset (End C)),
-      LInvV ls → ls.st.LendPre a c c c f → Disjoint f P_O → P_O ⊆ ls.st.O →
+      LInvV ls → ls.st.LendPre a c c f → Disjoint f P_O → P_O ⊆ ls.st.O →
       RegX.XP (GF := GF) P_O ls.st ∗ G0 f ∗ interp c ls.st.w f ⊢
         |==> (RegX.XP P_O (ls.st.lendShow a c f) ∗ G' ⟨a, ls.st.next⟩ ∗ interp c ls.st.w f)) :
     Q ⊢ updLR interp w iprop(∃ s : Slot, ⌜s.atom = a⌝ ∧ (tok (End.show s c) (G' s) ∗ View s c)) := by
@@ -48,11 +48,11 @@ theorem lend_show_lawLR {w : W} {a : Atom} {c : C} (ha : ¬ dead w a) {Q : LProp
   have hnone : st.get s = none := by
     by_contra h'
     exact absurd (hI0.part.ids_lt _ h') (lt_irrefl _)
-  have hpre : st.LendPre a c c c f :=
+  have hpre : st.LendPre a c c f :=
     ⟨ha, by rw [hO'0]; exact Finset.subset_union_right, hfits, Laws.le_refl _ _⟩
   set st₁ := st.lend a c c c f
   set i₀ : Isl C := ⟨.key .edit, c, c, .stored c f, true⟩
-  have hi₀ : st₁.get s = some i₀ := by rw [St.get_lend, if_pos rfl]
+  have hi₀ : st₁.get s = some i₀ := by rw [St.get_lend, ite_eq_left rfl]
   have hO₁ : st₁.O = st.O \ f ∪ {End.key s .edit c c, End.claim s c} := rfl
   set st₂ := st₁.share s i₀
   have hnl : ∀ e, ls.nv.st.Loc e → e ≠ .key s .edit c c ∧ e ≠ .claim s c ∧ e ≠ .show s c := fun e hl =>
@@ -75,7 +75,7 @@ theorem lend_show_lawLR {w : W} {a : Atom} {c : C} (ha : ¬ dead w a) {Q : LProp
   set i' : Isl C := { i₀ with kind := .show }
   have htab : st₂.tab = (st₁.set s i').tab := rfl
   have hget : ∀ t, t ≠ s → st₂.get t = st.get t := fun t ht => by
-    rw [St.get_upd hi₀ htab, if_neg ht, St.get_lend, if_neg ht]
+    rw [St.get_upd hi₀ htab, ite_eq_right ht, St.get_lend, ite_eq_right ht]
   obtain ⟨k, hnoneV⟩ := fresh_view V s.nat
   have hA' : Agree st₂ H (insert V (Nat.pair s.nat k) c) := ⟨fun t r q hq => by
     obtain ⟨j, hj, h⟩ := hA.hole t r q hq
@@ -92,8 +92,8 @@ theorem lend_show_lawLR {w : W} {a : Atom} {c : C} (ha : ¬ dead w a) {Q : LProp
     contents_congr (by rw [htab, St.set_fst]) fun t => by
       rw [St.get_upd hi₀ htab]
       by_cases ht : t = s
-      · rw [if_pos ht, ht, hi₀]; rfl
-      · rw [if_neg ht]
+      · rw [ite_eq_left ht, ht, hi₀]; rfl
+      · rw [ite_eq_right ht]
   have hcc : iprop(contents interp st.w st ∗ interp c st.w f) ⊢ contents interp ls.st.w (ls.withSt st₂).st := by
     show _ ⊢ contents interp st.w st₂
     rw [hcont]; exact sep_comm.1.trans hct

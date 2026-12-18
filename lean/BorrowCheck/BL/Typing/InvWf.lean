@@ -66,56 +66,62 @@ theorem tyWrite_wf (hD : D.WellFormed) : ∀ {τ τn τ' τo : Ty} {Pi : PathEle
     exact ⟨hc.wf_bwd hD h, hc.symm⟩
   | _, _, _, _, _, .derefBox e e₁ e' hw, hr, h, hc => by
     subst e e₁ e'
-    cases hr <;> (try injections) <;> (try subst_vars)
-    all_goals first
-      | (have ih := tyWrite_wf hD hw ‹_› (Ty.WellFormed.box_iff.mp h) hc
-         exact ⟨Ty.WellFormed.box_iff.mpr ih.1, .box rfl rfl ih.2⟩)
-      | simp_all
+    cases hr with
+    | derefBox he hp hr =>
+      injections; subst_vars
+      have ih := tyWrite_wf hD hw hr (Ty.WellFormed.box_iff.mp h) hc
+      exact ⟨Ty.WellFormed.box_iff.mpr ih.1, .box rfl rfl ih.2⟩
+    | _ => simp_all
   | _, _, _, _, _, .mutBorrow e e₁ e' hw, hr, h, hc => by
     subst e e₁ e'
-    cases hr <;> (try injections) <;> (try subst_vars)
-    all_goals first
-      | (obtain ⟨hpc, hp, hcw, hα⟩ := Ty.WellFormed.mutBorrow_iff.mp h
-         have ih := tyWrite_wf hD hw ‹_› hcw hc
-         exact ⟨Ty.WellFormed.mutBorrow_iff.mpr ⟨hpc.trans ih.2, hp, ih.1, hα⟩,
-           .mutBorrow rfl rfl .refl ih.2⟩)
-      | simp_all
+    cases hr with
+    | mutBorrow he hp hr =>
+      injections; subst_vars
+      obtain ⟨hpc, hp, hcw, hα⟩ := Ty.WellFormed.mutBorrow_iff.mp h
+      have ih := tyWrite_wf hD hw hr hcw hc
+      exact ⟨Ty.WellFormed.mutBorrow_iff.mpr ⟨hpc.trans ih.2, hp, ih.1, hα⟩,
+        .mutBorrow rfl rfl .refl ih.2⟩
+    | _ => simp_all
   | _, _, _, _, _, .shrBorrow e e₁ e' hw, hr, h, hc => by
     subst e e₁ e'
-    cases hr <;> (try injections) <;> (try subst_vars)
-    all_goals first
-      | (obtain ⟨hw', hα⟩ := Ty.WellFormed.shrBorrow_iff.mp h
-         have ih := tyWrite_wf hD hw ‹_› hw' hc
-         exact ⟨Ty.WellFormed.shrBorrow_iff.mpr ⟨ih.1, hα⟩, .shrBorrow rfl rfl ih.2⟩)
-      | simp_all
+    cases hr with
+    | shrBorrow he hp hr =>
+      injections; subst_vars
+      obtain ⟨hw', hα⟩ := Ty.WellFormed.shrBorrow_iff.mp h
+      have ih := tyWrite_wf hD hw hr hw' hc
+      exact ⟨Ty.WellFormed.shrBorrow_iff.mpr ⟨ih.1, hα⟩, .shrBorrow rfl rfl ih.2⟩
+    | _ => simp_all
   | _, _, _, _, _, .mutLoan e e₁ e' hw, hr, h, hc => by
     subst e e₁ e'
-    cases hr <;> (try injections) <;> (try subst_vars)
-    all_goals first
-      | (obtain ⟨hw', hα⟩ := Ty.WellFormed.mutLoan_iff.mp h
-         have ih := tyWrite_wf hD hw ‹_› hw' hc
-         exact ⟨Ty.WellFormed.mutLoan_iff.mpr ⟨ih.1, hα⟩,
-           .mutLoan rfl (.symm (.mutLoan rfl ih.2.symm))⟩)
-      | simp_all
+    cases hr with
+    | mutLoan he hp hr =>
+      injections; subst_vars
+      obtain ⟨hw', hα⟩ := Ty.WellFormed.mutLoan_iff.mp h
+      have ih := tyWrite_wf hD hw hr hw' hc
+      exact ⟨Ty.WellFormed.mutLoan_iff.mpr ⟨ih.1, hα⟩,
+        .mutLoan rfl (.symm (.mutLoan rfl ih.2.symm))⟩
+    | _ => simp_all
   | _, _, _, _, _, .shrLoan e e₁ e' hw, hr, h, hc => by
     subst e e₁ e'
-    cases hr <;> (try injections) <;> (try subst_vars)
-    all_goals first
-      | (obtain ⟨hw', hα⟩ := Ty.WellFormed.shrLoan_iff.mp h
-         have ih := tyWrite_wf hD hw ‹_› hw' hc
-         exact ⟨Ty.WellFormed.shrLoan_iff.mpr ⟨ih.1, hα⟩,
-           .shrLoan rfl (.symm (.shrLoan rfl ih.2.symm))⟩)
-      | simp_all
+    cases hr with
+    | shrLoan he hp hr =>
+      injections; subst_vars
+      obtain ⟨hw', hα⟩ := Ty.WellFormed.shrLoan_iff.mp h
+      have ih := tyWrite_wf hD hw hr hw' hc
+      exact ⟨Ty.WellFormed.shrLoan_iff.mpr ⟨ih.1, hα⟩,
+        .shrLoan rfl (.symm (.shrLoan rfl ih.2.symm))⟩
+    | _ => simp_all
   | _, _, _, _, _, .resLoan e e₁ e' hw, hr, h, hc => by
     subst e e₁ e'
-    cases hr <;> (try injections) <;> (try subst_vars)
-    all_goals first
-      | (obtain ⟨hpc, hpf, hp, hcw, hf, hα, hβ⟩ := Ty.WellFormed.resLoan_iff.mp h
-         have ih := tyWrite_wf hD hw ‹_› hcw hc
-         exact ⟨Ty.WellFormed.resLoan_iff.mpr ⟨hpc.trans ih.2, hpf, hp, ih.1, hf, hα, hβ⟩,
-           .resLoan rfl hpc (hpc.symm.trans hpf)
-             (.symm (.resLoan rfl (hpc.trans ih.2) (ih.2.symm.trans (hpc.symm.trans hpf)) ih.2.symm))⟩)
-      | simp_all
+    cases hr with
+    | resLoan he hp hr =>
+      injections; subst_vars
+      obtain ⟨hpc, hpf, hp, hcw, hf, hα, hβ⟩ := Ty.WellFormed.resLoan_iff.mp h
+      have ih := tyWrite_wf hD hw hr hcw hc
+      exact ⟨Ty.WellFormed.resLoan_iff.mpr ⟨hpc.trans ih.2, hpf, hp, ih.1, hf, hα, hβ⟩,
+        .resLoan rfl hpc (hpc.symm.trans hpf)
+          (.symm (.resLoan rfl (hpc.trans ih.2) (ih.2.symm.trans (hpc.symm.trans hpf)) ih.2.symm))⟩
+    | _ => simp_all
   | _, _, _, _, _, .fieldTuple (f := f) e e₁ e' hf hw, hr, h, hc => by
     subst e e₁ e'
     obtain ⟨_, hr⟩ := read_tuple_inv hr

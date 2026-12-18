@@ -35,7 +35,7 @@ theorem EvalRv.deterministic {D : BC.DeclCtx} {S : State} {rv : BC.Rvalue} {v v'
     {S₁ S₁' : State} (hn : ∀ op, rv ≠ .new op) (h : EvalRv D S rv v S₁)
     (h' : EvalRv D S rv v' S₁') : v' = v ∧ S₁' = S₁ := by
   cases h <;> cases h' <;> subst_vars <;> (try exact absurd rfl (hn _)) <;>
-    (try injections) <;> subst_vars <;> simp_all [evalOp_iff, place_iff, hasLayout_iff] <;>
+    injections <;> subst_vars <;> simp_all [evalOp_iff, place_iff, hasLayout_iff] <;>
     casesm* _ ∧ _ <;> subst_vars <;> simp_all
 
 /-- `Rv-New`, inverted: the block is the only choice. -/

@@ -2,7 +2,6 @@
   BorrowCheck.BC.LifetimeFormat — Formatting, notations, and tests for lifetimes
 -/
 import BorrowCheck.BC.Lifetime
-import Mathlib.Data.Set.Basic
 
 namespace BorrowCheck.BC
 

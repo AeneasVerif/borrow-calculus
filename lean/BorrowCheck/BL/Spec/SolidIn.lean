@@ -5,6 +5,7 @@ public import BorrowCheck.BL.Spec.Interp
 @[expose] public section
 
 set_option linter.unusedSectionVars false
+set_option linter.concreteInstances false
 
 /-! Solidity at the end: once every atom is dead, the share of every BC type has a head, given that the shares of
     its type arguments do. No exception: a function pointer is a complete leaf. -/

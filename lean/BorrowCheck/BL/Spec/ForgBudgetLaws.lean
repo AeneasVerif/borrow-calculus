@@ -70,7 +70,7 @@ theorem headSIn_of (hmono : ∀ w v x y, w ≤ v → G w x y → G v x y) {v : W
   ⟨fun _ hu => upto_of_G le_rfl (hmono _ _ _ _ hu g), s⟩
 
 theorem candLeaf_of_headS {v : W} {x y : Sh A} (g : G v x y) (s : HeadS (CandOf D G) v x y) : CandLeaf G v x y :=
-  .inl ⟨g, fun u hu => ⟨(s.summ hu).2.1, fun hh => hollow_of_leR (leR_mono s.leR hu) hh⟩⟩
+  .inl ⟨g, fun _ hu => ⟨(s.summ hu).2.1, fun hh => hollow_of_leR (leR_mono s.leR hu) hh⟩⟩
 
 theorem uptoRefl {v : W} : ∀ x : Sh A, Upto (CandOf D G) v x x := fun _ => .single (.inr (le_refl _ _))
 
@@ -192,7 +192,7 @@ theorem payN_of_droppable {v : W} {x : Sh A} (h : x.Droppable v) {k : Nat} :
   | step _ hm _ => simp at hm
 
 theorem forgGN_of_droppable {Γ : LftCtx} {Α : LftSet} {inside : Bool} {τ : Ty}
-    (h : ∀ (ι : Interp A) (v : W), (shareIn ι τ).Droppable v) : ForgGN W A D G n Δ Γ Α inside τ := fun ι w _ _ =>
+    (h : ∀ (ι : Interp A) (v : W), (shareIn ι τ).Droppable v) : ForgGN W A D G n Δ Γ Α inside τ := fun ι _ _ _ =>
   ⟨fun v _ => payN_of_droppable (h ι v), fun _ v _ _ => complete_of_le (h ι v) Share.complete_empty⟩
 
 theorem payN_cont {R : Sh A → Sh A → Prop} {d : A → Bool} {π : Access A BCLeaf Shape} {a : A} {σ : Sh A}
@@ -399,7 +399,7 @@ theorem subGN_symbolicElim {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty} {s : Sym
   refine subGN_of_le (fun ι w _ _ v _ => by simpa using symLeaf_le_val (w := v) (ι.sym s l.shape) l)
     (fun ι w _ _ k _ v _ _ _ _ _ ho => ?_) hin
   simp only [shareIn_symbolic, symLeaf] at ho
-  split at ho <;> cases ho <;> simp_all
+  (split at ho <;> cases ho); simp_all
 
 theorem subGN_resBorrowActivate {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ_p τ_f : Ty}
     (e₀ : v₀ = .resBorrow α τ_p β τ_f) (e₁ : v₁ = .mutBorrow β τ_f τ_p) (hd : LftDead Γ α)
@@ -446,7 +446,7 @@ theorem subGN_symbolicSubtype {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty} {s : 
   · simp only [shareIn_symbolic, hs ι w ha hm]
     exact symLeaf_mono _ (LeafLe.mono hv (hk ι w ha hm))
   · simp only [shareIn_symbolic, symLeaf] at ho
-    split at ho <;> cases ho <;> simp_all
+    (split at ho <;> cases ho); simp_all
 
 theorem subGN_bot {Γ : LftCtx} {Α : LftSet} {v₁ τ τ_b : Ty} (e : v₁ = .bot τ_b) (hf : ForgGN W A D G n Δ Γ Α false τ)
     (c : Compat D τ_b τ) (hin : InGN W A D G n Δ Γ Α τ v₁) : SubGN W A D G n Δ Γ Α τ v₁ := by
@@ -597,7 +597,7 @@ theorem subGN_cons (hmono : ∀ w v x y, w ≤ v → G w x y → G v x y) {Γ : 
     (hin : InGN W A D G n Δ Γ Α v₀ v₁) : SubGN W A D G n Δ Γ Α v₀ v₁ := by
   subst e₀ e₁
   intro ι w ha hm
-  have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hc
+  have hs' := shapes_ofI (ι := ι) hlenτ hc
   have hin' := hin ι w ha hm
   simp only [shareIn_cons, hs'] at hin' ⊢
   have hl : (υs.map (shareIn ι)).length = (υs'.map (shareIn ι)).length := by simpa using hlenυ
@@ -630,7 +630,7 @@ theorem subGN_consAdt [AdtsDecls D] (hD : D.WellFormed) (hmono : ∀ w v x y, w 
       PaysN (Upto (CandOf D G) v) (dead v) m (shareIn ι (.cons T k τs υs)) (shareIn ι (.adt T (αs'.map LftVar.ofOpt) τs')) :=
     fun m hmn v hv => paysN_consAdt hD hd hτd hk hex0 hlenυ fun i hi j hj =>
       (h i hi ι w ha hm).2.1 j (by omega) v hv
-  have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hc
+  have hs' := shapes_ofI (ι := ι) hlenτ hc
   have hup : ∀ u : W, u ⊩ _ ≤ _ := fun u => con_le_shareIn_adt0 (ι := ι) (w := u) hD hd (αs := αs') hk hτd hex0
   have hin' := hin ι w ha hm
   refine ⟨?_, hsim, fun v hv hΑ => ⟨hin' v hv hΑ, ?_⟩⟩
@@ -653,7 +653,7 @@ theorem subGN_variants (hmono : ∀ w v x y, w ≤ v → G w x y → G v x y) {�
     (hin : InGN W A D G n Δ Γ Α v₀ v₁) : SubGN W A D G n Δ Γ Α v₀ v₁ := by
   subst e₀ e₁
   intro ι w ha hm
-  have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hc
+  have hs' := shapes_ofI (ι := ι) hlenτ hc
   have hin' := hin ι w ha hm
   simp only [shareIn_variants, hs'] at hin' ⊢
   have hmatch : ∀ x ∈ shareVariants ι.lft ι.args.shp ι.args.codeSk ι.args.codeAtoms ι.args.ty ι.sym 0 V,
@@ -738,7 +738,7 @@ theorem subGN_variantsAdt [AdtsDecls D] (hD : D.WellFormed) (hmono : ∀ w v x y
         (shareIn ι (.adt T (αs'.map LftVar.ofOpt) τs')) :=
     fun m hmn v hv => paysN_variantsAdt hD hd hτd hVlen hex0 hlenυ fun k υs hlu i hi hi' j hj =>
       (h k υs hlu i hi hi' ι w ha hm).2.1 j (by omega) v hv
-  have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hc
+  have hs' := shapes_ofI (ι := ι) hlenτ hc
   have hup : ∀ u : W, u ⊩ _ ≤ _ := fun u => instAltsOf_le_shareIn_adt0 (ι := ι) (w := u) hD hd (αs := αs') hτd hex0
   have hin' := hin ι w ha hm
   refine ⟨?_, hsim, fun v hv hΑ => ⟨hin' v hv hΑ, ?_⟩⟩
@@ -778,7 +778,7 @@ theorem subGN_adtStruct [AdtsDecls D] (hD : D.WellFormed) (hmono : ∀ w v x y, 
   have hsim : ∀ m, m ≤ n → ∀ v, w ≤ v →
       PaysN (Upto (CandOf D G) v) (dead v) m (shareIn ι (.adt T (αs.map LftVar.ofOpt) τs)) (shareIn ι (.cons T 0 τs' υs)) :=
     fun m hmn v hv => paysN_adtStruct hD hd hτd' h1 hex0 hlenυ fun i hi j hj => (h i hi ι w ha hm).2.1 j (by omega) v hv
-  have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hc
+  have hs' := shapes_ofI (ι := ι) hlenτ hc
   have hdown : ∀ u : W, u ⊩ shareIn ι (.adt T (αs.map LftVar.ofOpt) τs) ≤ .con (.adt T (τs.map ι.shapeOf)) 0
       ((T_d.ctor 0).types.map fun υ => shareIn ι (υ.subst (T_d.substParams αs τs))) := fun u => by
     have := shareIn_adt_le_inst (ι := ι) (w := u) hD hd (αs := αs) hτd' hz
@@ -836,7 +836,7 @@ theorem subGN_ifThenElse {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ₀ τ₁ τ'�
   have hin' := hin ι w ha hm
   rw [shareIn_ifThenElse, shareIn_ifThenElse] at hin' ⊢
   by_cases he : τ₀.shape = τ₁.shape
-  · rw [if_pos he, if_pos (hs₀.symm.trans (he.trans hs₁))] at hin' ⊢
+  · rw [ite_eq_left he, ite_eq_left (hs₀.symm.trans (he.trans hs₁))] at hin' ⊢
     split
     · rename_i hc; simp only [hc, ↓reduceIte] at hin'
       obtain ⟨r, s, st⟩ := h₀ ι w ha hm
@@ -844,7 +844,7 @@ theorem subGN_ifThenElse {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ₀ τ₁ τ'�
     · rename_i hc; simp only [hc, ↓reduceIte] at hin'
       obtain ⟨r, s, st⟩ := h₁ ι w ha hm
       exact ⟨r, s, fun v hv hΑ => ⟨hin' v hv hΑ, (st v hv hΑ).2⟩⟩
-  · rw [if_neg he, if_neg fun e => he (hs₀.trans (e.trans hs₁.symm)), layoutOf_eq hs₀] at hin' ⊢
+  · rw [ite_eq_right he, ite_eq_right fun e => he (hs₀.trans (e.trans hs₁.symm)), layoutOf_eq hs₀] at hin' ⊢
     exact ⟨leR_refl _ _, fun _ _ _ _ => PaysN.refl uptoRefl, fun v hv hΑ => ⟨hin' v hv hΑ, headS_of_le (le_refl _ _)⟩⟩
 
 end Laws4
@@ -965,7 +965,7 @@ variable {W A : Type} [Worlds W A] {D : DeclCtx} {G : Rel W A BCLeaf Shape} {Δ 
 
 /-- The raw interpretation reads every variable as an absurd share: its arguments are at every budget. -/
 theorem argsN_raw (hfin : Δ.names.Finite) (ι : Interp A) (w : W) : ArgsN W A D G n Δ ι.raw w :=
-  ⟨fun a _ => ⟨.actual (Share.droppable_absurdOf _), fun v _ =>
+  ⟨fun _ _ => ⟨.actual (Share.droppable_absurdOf _), fun v _ =>
     ⟨complete_of_le (Share.droppable_absurdOf (w := v) _) Share.complete_empty,
       payN_of_droppable (Share.droppable_absurdOf _)⟩⟩, hfin, fun a => .inr fun h => h a .var⟩
 

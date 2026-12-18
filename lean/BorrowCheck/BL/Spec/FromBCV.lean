@@ -62,7 +62,7 @@ theorem symLeaf_le_val (c : Literal.Val) (l : Literal.Ty) : w ⊩ (symLeaf c l :
     rcases h with h | h
     · exact .inr ⟨c, rfl, h.symm⟩
     · exact .inl h
-  · exact absurd_le (by simp [Leaf.lay, FromBC.layoutOf, Ty.shape, Layout.ofShape])
+  · exact absurd_le (by simp [Leaf.lay, Ty.shape, Layout.ofShape])
 
 theorem symLeaf_mono (c : Literal.Val) {l l' : Literal.Ty} (hl : LeafLe.le w (BCLeaf.lit l) (.lit l')) :
     w ⊩ (symLeaf c l : Share A BCLeaf Shape) ≤ symLeaf c l' := by
@@ -76,8 +76,8 @@ theorem symLeaf_mono (c : Literal.Val) {l l' : Literal.Ty} (hl : LeafLe.le w (BC
       · rcases h with h | h
         · cases c <;> cases h
         · cases h; exact .inl rfl
-    unfold symLeaf; rw [if_pos h, if_pos h']; exact le_refl _ _
-  · rw [show (symLeaf c l : Share A BCLeaf Shape) = .variant (.lit l.shape) [] from if_neg h]
+    unfold symLeaf; rw [ite_eq_left h, ite_eq_left h']; exact le_refl _ _
+  · rw [show (symLeaf c l : Share A BCLeaf Shape) = .variant (.lit l.shape) [] from ite_eq_right h]
     exact absurd_le (by rw [layout_symLeaf, hs])
 
 theorem droppable_symLeaf (c : Literal.Val) (l : Literal.Ty) :
@@ -116,7 +116,7 @@ theorem layoutOf_eq {τ τ' : Ty} (h : τ.shape = τ'.shape) : ι.layoutOf τ = 
 
 theorem shareIn_ite_eq {s : SymbolicId} {τ₀ τ₁ : Ty} (he : τ₀.shape = τ₁.shape) :
     shareIn ι (.ifThenElse s τ₀ τ₁) = if ι.sym s .bool = .bool true then shareIn ι τ₀ else shareIn ι τ₁ := by
-  rw [shareIn_ifThenElse, if_pos he]
+  rw [shareIn_ifThenElse, ite_eq_left he]
 
 end Sound
 

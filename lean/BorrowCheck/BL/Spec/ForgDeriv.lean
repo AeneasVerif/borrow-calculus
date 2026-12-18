@@ -175,7 +175,7 @@ theorem instDrop_dropPair [AdtsDecls D] (hD : D.WellFormed) {w : W} {x y : Sh A}
   · refine .adt rfl hd hlα (by simp [declVars]) fun j hj => ?_
     simp only [declVars, List.getElem_map]
     exact .var rfl (by
-      simp only [TypeDecl.tyVarCtx, TypeDecl.boundTypeVars, Set.mem_setOf_eq, List.mem_toFinset, List.mem_map]
+      simp only [TypeDecl.tyVarCtx, TypeDecl.boundTypeVars, Set.mem_ofPred_eq, List.mem_toFinset, List.mem_map]
       exact ⟨_, List.getElem_mem (by simpa [declVars] using hj), rfl⟩)
   · intro a ha'
     simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at ha'

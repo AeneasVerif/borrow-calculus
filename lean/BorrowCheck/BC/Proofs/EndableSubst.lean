@@ -45,10 +45,10 @@ theorem ShiftArities.cons {c n : Nat} {A A' : List Nat}
   | d + 1 =>
       have hd := hA d
       by_cases hc : c ≤ d
-      · simp only [hc, if_true] at hd
-        simp only [Nat.add_le_add_iff_right, hc, if_true, List.getElem?_cons_succ, hd]
-      · simp only [hc, if_false] at hd
-        simp only [Nat.add_le_add_iff_right, hc, if_false, List.getElem?_cons_succ, hd]
+      · simp only [hc, ite_true] at hd
+        simp only [Nat.add_le_add_iff_right, hc, ite_true, List.getElem?_cons_succ, hd]
+      · simp only [hc, ite_false] at hd
+        simp only [Nat.add_le_add_iff_right, hc, ite_false, List.getElem?_cons_succ, hd]
 
 theorem ShiftArities.zero (m : Nat) (A : List Nat) :
     ShiftArities 0 A (m :: A) := by

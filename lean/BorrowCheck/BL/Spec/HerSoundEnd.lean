@@ -480,9 +480,9 @@ theorem endableHf_adt [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCtx} {T : Strin
   rw [shareIn_adt', List.cons_append]
   obtain ⟨hdl, hle⟩ := declLfts_app (l := αs.map ι.lft) (argAtoms_length ι τs)
   refine GdH.settlesLiveH hD (GdX.nom (kc := BCLeaf.args (ι.argSks τs)) (as := αs.map ι.lft ++ ι.argAtoms τs) hd hle
-    (by simp only [BCLeaf.argSks, List.append_eq, hdl]; simpa using hlα) (fun x hx' => ?_)
+    (by simp only [BCLeaf.argSks, hdl]; simpa using hlα) (fun x hx' => ?_)
     (fun j hj ho => ?_))
-  · simp only [BCLeaf.argSks, List.append_eq, hdl] at hx'
+  · simp only [BCLeaf.argSks, hdl] at hx'
     obtain ⟨α, hα, rfl⟩ := List.mem_map.1 hx'
     by_contra hd'
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hα

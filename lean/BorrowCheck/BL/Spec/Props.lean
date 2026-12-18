@@ -47,7 +47,7 @@ theorem Share.hdR_ne_show (d : A → Bool) : ∀ (σ : Share A K B) (T : Share A
     · rw [hdR_life hs]
       by_cases h : d a
       · simp only [h, ↓reduceIte]; exact Share.hdR_ne_show d σ T L
-      · cases π <;> simp_all <;> split_ifs <;> simp
+      · (cases π <;> simp_all); split_ifs <;> simp
   | .pin _ σ, T, L => by rw [hdR_pin]; exact Share.hdR_ne_show d σ T L
   | .fn _ _ _, _, _ => by simp [hdR]
   | .val _, _, _ | .empty _, _, _ | .tuple _, _, _ | .variant _ [], _, _ | .variant _ (_ :: _), _, _
@@ -77,7 +77,7 @@ variable {le : Rel W A K B} {v : W}
 
 @[simp] theorem matchS_absurd_right {L : Layout B} {h : Head A K B} :
     h.MatchS le v (.absurd L) ↔ h = .absurd L := by
-  cases h <;> simp [MatchS, isAbsurd, layout] <;> exact eq_comm
+  (cases h <;> simp [MatchS, isAbsurd, layout]); exact eq_comm
 
 theorem not_absurd_of_matchS {h h' : Head A K B} (m : h.MatchS le v h') (ha : h.isAbsurd = false) :
     h'.isAbsurd = false := by
@@ -139,7 +139,7 @@ theorem layout_eq_of_matchR' {h h' : Head A K B}
     cases h <;> simp only [MatchS] at m <;> simp [isAbsurd] at ha; obtain ⟨rfl, -⟩ := m; rfl
   | read _ _ =>
     cases h <;> simp only [MatchS] at m <;> simp [isAbsurd] at ha; obtain ⟨rfl, -⟩ := m; rfl
-  | empty _ | none _ | «show» _ _ => cases h <;> simp only [MatchS] at m <;> simp [isAbsurd] at ha
+  | empty _ | none _ | «show» _ _ => (cases h <;> simp only [MatchS] at m); simp [isAbsurd] at ha
 
 theorem hollow_of_matchR' {h h' : Head A K B}
     (H : ∀ σ τ, σ.size < h.size → τ.size < h'.size → le v σ τ → σ.hollow (dead v) → τ.hollow (dead v))
@@ -183,7 +183,7 @@ theorem layout_eq_of_matchR_lay {h h' : Head A K B}
     cases h <;> simp only [MatchS] at m <;> simp [isAbsurd] at ha; obtain ⟨rfl, -⟩ := m; rfl
   | read _ _ =>
     cases h <;> simp only [MatchS] at m <;> simp [isAbsurd] at ha; obtain ⟨rfl, -⟩ := m; rfl
-  | empty _ | none _ | «show» _ _ => cases h <;> simp only [MatchS] at m <;> simp [isAbsurd] at ha
+  | empty _ | none _ | «show» _ _ => (cases h <;> simp only [MatchS] at m); simp [isAbsurd] at ha
 
 theorem hollow_of_matchR_lay {h h' : Head A K B}
     (H : ∀ σ τ, sizeOf σ.layout < sizeOf h.layout → le v σ τ → σ.hollow (dead v) → τ.hollow (dead v))
@@ -392,7 +392,7 @@ theorem matchR_trans {a b c : Head A K B}
     obtain ⟨rfl, t1⟩ := m1
     exact ⟨rfl, Tr _ _ _ (by simp [size]; omega) t1 t2⟩
   | empty _ | none _ => simp [hollow] at hc
-  | «show» _ _ => cases b <;> simp only [MatchS] at m2 <;> simp [isAbsurd] at hb'
+  | «show» _ _ => (cases b <;> simp only [MatchS] at m2); simp [isAbsurd] at hb'
 
 end Head
 
@@ -1068,14 +1068,14 @@ theorem Share.hd_variant {d : A → Bool} {alts : List (Nat × List (Share A K B
 
 /-- A loan whose atom is dead is transparent on the right. -/
 theorem le_loan_dead (ha : dead w a) : w ⊩ σ ≤ .life .none a T ↔ w ⊩ σ ≤ T := by
-  simp only [le_iff, Share.duesG_life, Access.duesG_none, Set.empty_union, Share.duesUnder_loan]
+  simp only [le_iff, Share.duesUnder_loan]
   refine forall_congr' fun v => imp_congr_right fun hv => ?_
   rw [Share.hd_dead (dead_mono hv ha), Share.hdR_life (fun h => by cases h)]
   simp only [dead_mono hv ha, ↓reduceIte]
 
 /-- A loan whose atom is dead is transparent on the left. -/
 theorem loan_le_dead (ha : dead w a) : w ⊩ .life .none a T ≤ σ ↔ w ⊩ T ≤ σ := by
-  simp only [le_iff, Share.duesG_life, Access.duesG_none, Set.empty_union, Share.duesUnder_loan]
+  simp only [le_iff, Share.duesG_life, Access.duesG_none, Set.empty_union]
   refine forall_congr' fun v => imp_congr_right fun hv => ?_
   rw [Share.hd_dead (dead_mono hv ha), Share.hdR_life (fun h => by cases h)]
   simp only [dead_mono hv ha, ↓reduceIte]

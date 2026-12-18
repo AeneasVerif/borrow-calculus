@@ -30,8 +30,8 @@ theorem InvSeat2.gout {lvl : Slot → ℚ} {st : St W C} (hI : InvSeat2 lvl st) 
   have hk : Keeps st (st.take s i .key c f) := keeps_of fun t j hj hgo => by
     by_cases ht : t = s
     · subst ht; rw [hi] at hj; cases hj
-      exact ⟨i', by rw [hget, if_pos rfl], by simp [i', Port.after], rfl⟩
-    · exact ⟨j, by rw [hget, if_neg ht]; exact hj, hgo, rfl⟩
+      exact ⟨i', by rw [hget, ite_eq_left rfl], by simp [i', Port.after], rfl⟩
+    · exact ⟨j, by rw [hget, ite_eq_right ht]; exact hj, hgo, rfl⟩
   have hgi : i.stage ≠ .gone := by rw [hst]; nofun
   refine ⟨fun t j hj hgo => ?_, fun t j c' f' hj hs => ?_, s3_upd hI hget fun _ _ => by simp [i', Port.after],
     s4_upd hI hi hget rfl rfl⟩
@@ -50,8 +50,8 @@ theorem InvSeat2.gin {lvl : Slot → ℚ} {st : St W C} (hI : InvSeat2 lvl st) {
   have hk : Keeps st (st.put s i .key c' c' f') := keeps_of fun t j hj hgo => by
     by_cases ht : t = s
     · subst ht; rw [hi] at hj; cases hj
-      exact ⟨i', by rw [hget, if_pos rfl], by simp [i'], rfl⟩
-    · exact ⟨j, by rw [hget, if_neg ht]; exact hj, hgo, rfl⟩
+      exact ⟨i', by rw [hget, ite_eq_left rfl], by simp [i'], rfl⟩
+    · exact ⟨j, by rw [hget, ite_eq_right ht]; exact hj, hgo, rfl⟩
   obtain ⟨hcel, hseat, hsd⟩ := hg
   refine ⟨fun t j hj hgo => ?_, fun t j c₁ f₁ hj hs => ?_, s3_upd hI hget fun _ _ => by simp [i'],
     s4_upd hI hi hget rfl rfl⟩

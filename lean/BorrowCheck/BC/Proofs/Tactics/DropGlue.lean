@@ -201,9 +201,9 @@ theorem Ty.dropEndB_sound {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : Life
           exact absurd hlive hα
       have S' := Ty.endStableB_sound (Δ := Δ) τ S
       have he : Ty.endLoan α (.mutLoan (some (.free α)) τ) = .mutLoan none τ := by
-        rw [Ty.endLoan, if_pos hβ]
+        rw [Ty.endLoan, ite_eq_left hβ]
       have hc : Ty.cleanLoan α (.mutLoan (some (.free α)) τ) = τ := by
-        rw [Ty.cleanLoan, if_pos hβ]
+        rw [Ty.cleanLoan, ite_eq_left hβ]
       unfold DropEnd
       refine ⟨?_, .mutLoan (α := some α) rfl S'.2.1, fun Α => ?_, ?_⟩
       · rw [he]
@@ -221,10 +221,10 @@ theorem Ty.dropEndB_sound {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α : Life
       have ih := Ty.dropEndB_sound (Δ := Δ) hα τ hτ
       have he : Ty.endLoan α (.mutLoan (some (.free a)) τ) =
           .mutLoan (some (.free a)) (Ty.endLoan α τ) := by
-        rw [Ty.endLoan, if_neg hβ]
+        rw [Ty.endLoan, ite_eq_right hβ]
       have hc : Ty.cleanLoan α (.mutLoan (some (.free a)) τ) =
           .mutLoan (some (.free a)) (Ty.cleanLoan α τ) := by
-        rw [Ty.cleanLoan, if_neg hβ]
+        rw [Ty.cleanLoan, ite_eq_right hβ]
       unfold DropEnd
       refine ⟨?_, .mutLoan (α := some a) rfl ih.2.1, fun Α => ?_, ?_⟩
       · rw [he]

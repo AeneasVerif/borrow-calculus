@@ -270,7 +270,7 @@ private theorem Ty.substDecl_endLifetimesRec :
             exact Finset.mem_biUnion.mpr ⟨some x, List.mem_toFinset.mpr (List.mem_of_getElem? hi),
               by simp⟩
       · refine List.map_congr_left fun β hb => ?_
-        rw [LftCtx.endLft, if_neg]
+        rw [LftCtx.endLft, ite_eq_right]
         intro hd
         cases hd with
         | emptyDead hdeq => cases hdeq
@@ -393,10 +393,10 @@ private theorem Ty.substDecl_endLifetimesRec :
       obtain ⟨a', rfl⟩ := hfree hc.1
       simp only [Ty.substDecl, TypeDecl.substLftVar_ofOpt, TypeDecl.bind_lftArg_endLftArgs]
       by_cases hmem : LftDead Γ (a'.bind (T_d.lftArg αs))
-      · rw [LftCtx.endLft, if_pos hmem]
+      · rw [LftCtx.endLft, ite_eq_left hmem]
         exact .mutBorrowDead (by rw [← LftVar.monadLift_eq_ofOpt]) rfl hmem
           (ihp hw.2.1 hc.2.1 hW'.2.1 hok hann hlen hends) (ihc hw.2.2 hc.2.2 hW'.2.2.1 hok hann hlen hends)
-      · rw [LftCtx.endLft, if_neg hmem, ← LftVar.monadLift_eq_ofOpt]
+      · rw [LftCtx.endLft, ite_eq_right hmem, ← LftVar.monadLift_eq_ofOpt]
         exact .mutBorrowLive rfl rfl
           ((LftValid.of_not_dead hmem).liveNonempty_of_not_dead hmem)
           (ihp hw.2.1 hc.2.1 hW'.2.1 hok hann hlen hends) (ihc hw.2.2 hc.2.2 hW'.2.2.1 hok hann hlen hends)
@@ -408,10 +408,10 @@ private theorem Ty.substDecl_endLifetimesRec :
       obtain ⟨a', rfl⟩ := hfree hc.1
       simp only [Ty.substDecl, TypeDecl.substLftVar_ofOpt, TypeDecl.bind_lftArg_endLftArgs]
       by_cases hmem : LftDead Γ (a'.bind (T_d.lftArg αs))
-      · rw [LftCtx.endLft, if_pos hmem]
+      · rw [LftCtx.endLft, ite_eq_left hmem]
         exact .shrBorrowDead (by rw [← LftVar.monadLift_eq_ofOpt]) rfl hmem
           (ih hw hc.2 hW'.1 hok hann hlen hends)
-      · rw [LftCtx.endLft, if_neg hmem, ← LftVar.monadLift_eq_ofOpt]
+      · rw [LftCtx.endLft, ite_eq_right hmem, ← LftVar.monadLift_eq_ofOpt]
         exact .shrBorrowLive rfl rfl
           ((LftValid.of_not_dead hmem).liveNonempty_of_not_dead hmem)
           (ih hw hc.2 hW'.1 hok hann hlen hends)
@@ -423,10 +423,10 @@ private theorem Ty.substDecl_endLifetimesRec :
       obtain ⟨a', rfl⟩ := hfree hc.1
       simp only [Ty.substDecl, TypeDecl.substLftVar_ofOpt, TypeDecl.bind_lftArg_endLftArgs]
       by_cases hmem : LftDead Γ (a'.bind (T_d.lftArg αs))
-      · rw [LftCtx.endLft, if_pos hmem]
+      · rw [LftCtx.endLft, ite_eq_left hmem]
         exact .mutLoanDead (by rw [← LftVar.monadLift_eq_ofOpt]) rfl hmem
           (ih hw hc.2 hW'.1 hok hann hlen hends)
-      · rw [LftCtx.endLft, if_neg hmem, ← LftVar.monadLift_eq_ofOpt]
+      · rw [LftCtx.endLft, ite_eq_right hmem, ← LftVar.monadLift_eq_ofOpt]
         exact .mutLoanLive rfl rfl
           ((LftValid.of_not_dead hmem).liveNonempty_of_not_dead hmem)
           (ih hw hc.2 hW'.1 hok hann hlen hends)
@@ -438,10 +438,10 @@ private theorem Ty.substDecl_endLifetimesRec :
       obtain ⟨a', rfl⟩ := hfree hc.1
       simp only [Ty.substDecl, TypeDecl.substLftVar_ofOpt, TypeDecl.bind_lftArg_endLftArgs]
       by_cases hmem : LftDead Γ (a'.bind (T_d.lftArg αs))
-      · rw [LftCtx.endLft, if_pos hmem]
+      · rw [LftCtx.endLft, ite_eq_left hmem]
         exact .shrLoanDead (by rw [← LftVar.monadLift_eq_ofOpt]) rfl hmem
           (ih hw hc.2 hW'.1 hok hann hlen hends)
-      · rw [LftCtx.endLft, if_neg hmem, ← LftVar.monadLift_eq_ofOpt]
+      · rw [LftCtx.endLft, ite_eq_right hmem, ← LftVar.monadLift_eq_ofOpt]
         exact .shrLoanLive rfl rfl
           ((LftValid.of_not_dead hmem).liveNonempty_of_not_dead hmem)
           (ih hw hc.2 hW'.1 hok hann hlen hends)

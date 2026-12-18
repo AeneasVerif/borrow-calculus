@@ -373,7 +373,7 @@ theorem LftVar.LC_openLft {A : List Nat} {n : Nat}
   · obtain ⟨m, hA, h⟩ := (LftVar.LC_bound_iff _ ⟨d, i⟩).mp h
     · rcases Nat.lt_trichotomy d A.length with hd | rfl | hd
       · rw [List.getElem?_append_left hd] at hA
-        simp only [Option.bind_some, LftVar.open, show d ≠ A.length by omega, if_false]
+        simp only [Option.bind_some, LftVar.open, show d ≠ A.length by omega, ite_false]
         exact (LftVar.LC_bound_iff _ _).mpr ⟨m, hA, h⟩
       · rw [List.getElem?_append_right le_rfl] at hA
         simp only [Nat.sub_self, List.getElem?_cons_zero, Option.some.injEq] at hA

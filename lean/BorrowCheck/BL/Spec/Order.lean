@@ -431,21 +431,21 @@ theorem duesUnder_hereTop (h : d a = true) (hn : τ.isNone = false) :
     (C, .none C.layout) ∈ (life (.edit C P) a τ).duesUnder d g := duesUnder_nil (.hereTop h hn)
 
 theorem duesUnder_content (h : o ∈ C.duesUnder d g) : o ∈ (life (.edit C P) a τ).duesUnder d (g.push .content) :=
-  let ⟨g', h₁, h₂⟩ := h; ⟨_, Guard.push_subset h₁, .content h₂⟩
+  let ⟨_, h₁, h₂⟩ := h; ⟨_, Guard.push_subset h₁, .content h₂⟩
 
 theorem duesUnder_tuple (hi : τs[i]? = some τ) (h : o ∈ τ.duesUnder d g) :
     o ∈ (tuple τs).duesUnder d (g.push (.tup i)) :=
-  let ⟨g', h₁, h₂⟩ := h; ⟨_, Guard.push_subset h₁, .tuple hi h₂⟩
+  let ⟨_, h₁, h₂⟩ := h; ⟨_, Guard.push_subset h₁, .tuple hi h₂⟩
 
 theorem duesUnder_variant (ha : (n, τs) ∈ alts) (hj : τs[j]? = some τ) (h : o ∈ τ.duesUnder d g) :
     o ∈ (variant b alts).duesUnder d (([], n) :: g.push (.alt n j)) :=
-  let ⟨g', h₁, h₂⟩ := h; ⟨_, List.cons_subset_cons _ (Guard.push_subset h₁), .variant ha hj h₂⟩
+  let ⟨_, h₁, h₂⟩ := h; ⟨_, List.cons_subset_cons _ (Guard.push_subset h₁), .variant ha hj h₂⟩
 
 theorem duesUnder_nom {kc : K} {as : List A} {ts : List (Share A K B)} {alt : NomAlt A K B}
     {γs : Fin alt.exCount → A} (ha : alt ∈ Leaf.unfoldEx b kc as ts)
     (hj : (alt.inst γs)[j]? = some τ) (h : o ∈ τ.duesUnder d g) :
     o ∈ (nom b kc as ts).duesUnder d (([], alt.tag) :: g.push (.alt alt.tag j)) :=
-  let ⟨g', h₁, h₂⟩ := h; ⟨_, List.cons_subset_cons _ (Guard.push_subset h₁), .nom ha hj h₂⟩
+  let ⟨_, h₁, h₂⟩ := h; ⟨_, List.cons_subset_cons _ (Guard.push_subset h₁), .nom ha hj h₂⟩
 
 end Share
 
@@ -523,6 +523,7 @@ class LeafLe (W : Type*) (K : Type*) {A B : outParam (Type*)} [Worlds W A] [Leaf
   incl_dec := by intros; exact isTrue fun _ _ h => h
   atoms_dec := fun _ _ _ => Classical.dec _
 
+set_option warn.classDefReducibility false in
 attribute [instance] FnServe.serves_dec FnServe.incl_dec FnServe.atoms_dec
 
 /-- The pointer nodes' order: constant in the recursive order. A witness `decl k` is below itself (atoms equal in
@@ -723,29 +724,29 @@ variable {le : Rel W A K B} {v : W} {h : Head A K B} {σ' τ' C' P' T' : Share A
 @[simp] theorem absurd_match {h : Head A K B} : (Head.absurd L).Match le v h ↔ h.layout = L := by
   cases h <;> simp [Match]
 @[simp] theorem match_absurd : h.Match le v (.absurd L) ↔ h = .absurd L := by
-  cases h <;> simp [Match, layout, isAbsurd] <;> exact eq_comm
+  (cases h <;> simp [Match, layout, isAbsurd]); exact eq_comm
 @[simp] theorem match_val {k' : K} :
     h.Match le v (.val k') ↔ (∃ k, h = .val k ∧ LeafLe.le v k k') ∨ ∃ L, h = .absurd L ∧ L = Leaf.lay k' := by
-  cases h <;> simp [Match, layout] <;> aesop
+  (cases h <;> simp [Match, layout]); aesop
 @[simp] theorem match_empty : h.Match le v (.empty L) ↔ h.complete (dead v) ∧ h.layout = L := by
-  cases h <;> simp [Match, layout, complete, Head.Gap] <;> exact eq_comm
+  (cases h <;> simp [Match, layout, complete, Head.Gap]); exact eq_comm
 @[simp] theorem match_none : h.Match le v (.none L) ↔ h.layout = L := by
-  cases h <;> simp [Match, layout] <;> exact eq_comm
+  (cases h <;> simp [Match, layout]); exact eq_comm
 @[simp] theorem match_show :
     h.Match le v (.show T' L) ↔ (∃ L₀, h = .absurd L₀ ∧ L₀ = L) ∨ (h.layout = L ∧
       (h.silent (dead v) → T'.hollow (dead v))) := by
-  cases h <;> simp [Match, layout] <;> aesop
+  (cases h <;> simp [Match, layout]); aesop
 @[simp] theorem match_read : h.Match le v (.read T' L') ↔ (∃ T, h = .read T L' ∧ v ⊩ T ≤ʳ T') ∨
     ∃ L, h = .absurd L ∧ L = L' := by
-  cases h <;> simp [Match, layout] <;> aesop
+  (cases h <;> simp [Match, layout]); aesop
 @[simp] theorem match_edit {a' : A} :
     h.Match le v (.edit C' P' a' σ' L') ↔ (∃ C P a σ, h = .edit C P a σ L' ∧ le v C C' ∧ le v P' P ∧
       le v σ σ' ∧ ∀ u, v ≤ u → dead u a → dead u a') ∨ ∃ L, h = .absurd L ∧ L = L' := by
-  cases h <;> simp [Match, layout] <;> aesop
+  (cases h <;> simp [Match, layout]); aesop
 @[simp] theorem match_tuple :
     h.Match le v (.tuple τs) ↔ (∃ σs, h = .tuple σs ∧ List.Forall₂ (le v) σs τs) ∨
       ∃ L, h = .absurd L ∧ L = .tuple (τs.map Share.layout) := by
-  cases h <;> simp [Match, layout] <;> aesop
+  (cases h <;> simp [Match, layout]); aesop
 @[simp] theorem match_variant {alts' : List (Nat × List (Share A K B))} :
     h.Match le v (.variant b alts') ↔ (∃ alts, h = .variant b alts ∧
       ∀ a ∈ alts, ∃ a' ∈ alts', a.1 = a'.1 ∧ List.Forall₂ (le v) a.2 a'.2) ∨
@@ -758,7 +759,8 @@ variable {le : Rel W A K B} {v : W} {h : Head A K B} {σ' τ' C' P' T' : Share A
     · rintro (⟨_, ⟨rfl, rfl⟩, h⟩ | ⟨_, h, _⟩)
       · exact ⟨rfl, h⟩
       · cases h
-  | _ => simp [Match, layout] <;> aesop
+  | absurd _ => simp [Match, layout, eq_comm]
+  | _ => simp [Match]
 @[simp] theorem match_ptr :
     h.Match le v (.ptr b τ') ↔ (∃ σ, h = .ptr b σ ∧ (τ'.pinOf = Option.none ∨ σ.pinOf = τ'.pinOf) ∧
       (le v σ τ' ∨ (Leaf.isRef (K := K) b = true ∧ τ'.silent (dead v) ∧ σ.layout = τ'.layout))) ∨
@@ -766,6 +768,7 @@ variable {le : Rel W A K B} {v : W} {h : Head A K B} {σ' τ' C' P' T' : Share A
         h.layout = .ptr b τ'.layout) ∨ ∃ L, h = .absurd L ∧ L = .ptr b τ'.layout := by
   cases h <;> simp [Match, layout] <;> aesop
 
+omit [Leaf K B] in
 @[simp] theorem isAbsurd_iff : h.isAbsurd ↔ ∃ L, h = .absurd L := by cases h <;> simp [isAbsurd]
 
 theorem match_val' {k' : K} (ha : h.isAbsurd = false) :

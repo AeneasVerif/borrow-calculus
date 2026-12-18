@@ -33,7 +33,7 @@ def LogPre (ls : LSt W C) (t : Slot) (c : C) (f : Finset (End C)) : Prop :=
 
 theorem LStep.split {ls ls' : LSt W C} (h : LStep ls ls') :
     (∃ st', StepXL ls.Lg ls.st st' ∧ ls' = ls.withSt st') ∨
-    (∃ a c f, ls.st.LendPre a c c c f ∧ ls' = ls.withSt (ls.st.lendShow a c f)) ∨
+    (∃ a c f, ls.st.LendPre a c c f ∧ ls' = ls.withSt (ls.st.lendShow a c f)) ∨
     (∃ s i c f, ls.st.GOutPre s i c f ∧
       ls' = { ls with st := ls.st.take s i .key c f, ep := ls.ep + 1, opn := s :: ls.opn }) ∨
     (∃ s i c' f', ls.st.GInPre ls.Lg s i c' f' ∧
@@ -71,10 +71,10 @@ section Laws
 variable [Laws W C]
 
 theorem lendShow_steps {L : Slot → C → Prop} {st : St W C} {a : Atom} {c : C} {f : Finset (End C)}
-    (hp : st.LendPre a c c c f) :
+    (hp : st.LendPre a c c f) :
     StepXL L st (st.lend a c c c f) ∧ StepXL L (st.lend a c c c f) (st.lendShow a c f) := by
   refine ⟨.lend a c c f hp, .share _ _ ⟨?_, rfl, ?_, ?_, rfl⟩⟩
-  · rw [St.get_lend, if_pos rfl]; rfl
+  · rw [St.get_lend, ite_eq_left rfl]; rfl
   · simp [St.lend, St.shownIsl]
   · simp [St.lend, St.shownIsl]
 
@@ -319,7 +319,7 @@ theorem log_step {ls ls' : LSt W C} (hL : LInv ls) (h : LStep ls ls') : InvFinD 
       rcases hj' with hg | ⟨hd, -⟩
       · rw [hp.2.2.1] at hg; cases hg
       · exact absurd hd hp.1
-    · rw [if_neg ht]; exact ⟨j, hj, hj'⟩
+    · rw [ite_eq_right ht]; exact ⟨j, hj, hj'⟩
   · refine ⟨hF.1, fun t c₁ f₁ hm => ?_⟩
     obtain ⟨j, hj, hj'⟩ := hF.2 t c₁ f₁ hm
     show ∃ j₀, (ls.st.put s i .key c' c' f').get t = some j₀ ∧ _
@@ -329,7 +329,7 @@ theorem log_step {ls ls' : LSt W C} (hL : LInv ls) (h : LStep ls ls') : InvFinD 
       rcases hj' with hg | ⟨-, hc⟩
       · rw [hp.2.1] at hg; cases hg
       · rcases hc with h | h <;> rw [hp.2.1] at h <;> cases h
-    · rw [if_neg ht]; exact ⟨j, hj, hj'⟩
+    · rw [ite_eq_right ht]; exact ⟨j, hj, hj'⟩
   · rw [hF', hst]; exact hF
   · rw [hF', hst]
     rcases hpre with ⟨z, hz, rfl, rfl, rfl⟩ | ⟨z, j, c₁, hz, he, hj, hc⟩ | ⟨p, j, -, hj, hc⟩
@@ -371,16 +371,16 @@ theorem finSat_step {ls ls' : LSt W C} (hL : LInv ls) (h : LStep ls ls') : FinSa
     change (ls.st.take s i .key c f).get t = some i' at hi'
     rw [get_take _ _ _ hp.2.1] at hi'
     by_cases ht : t = s
-    · subst ht; rw [if_pos rfl] at hi'; cases hi'
+    · subst ht; rw [ite_eq_left rfl] at hi'; cases hi'
       exact hS t c₁ f₁ hm i hp.2.1 hk'
-    · rw [if_neg ht] at hi'; exact hS t c₁ f₁ hm i' hi' hk'
+    · rw [ite_eq_right ht] at hi'; exact hS t c₁ f₁ hm i' hi' hk'
   · intro t c₁ f₁ hm i' hi' hk'
     change (ls.st.put s i .key c' c' f').get t = some i' at hi'
     rw [get_put _ _ _ _ hp.1] at hi'
     by_cases ht : t = s
-    · subst ht; rw [if_pos rfl] at hi'; cases hi'
+    · subst ht; rw [ite_eq_left rfl] at hi'; cases hi'
       exact hS t c₁ f₁ hm i hp.1 hk'
-    · rw [if_neg ht] at hi'; exact hS t c₁ f₁ hm i' hi' hk'
+    · rw [ite_eq_right ht] at hi'; exact hS t c₁ f₁ hm i' hi' hk'
   · rw [hF', hst]; exact hS
   · rw [hF', hst]
     have hsub : ls.F ⊆ insert (t, c, f) ls.F := Set.subset_insert _ _
@@ -423,18 +423,18 @@ theorem root_step [LienLaws W C] {ls ls' : LSt W C} (hL : LInv ls) (h : LStep ls
     show ∃ j₀, (ls.st.take s i .key c f).get z.t = some j₀ ∧ _
     rw [get_take _ _ _ hp.2.1]
     by_cases ht : z.t = s
-    · rw [if_pos ht]; rw [ht, hp.2.1] at hj; cases hj
+    · rw [ite_eq_left ht]; rw [ht, hp.2.1] at hj; cases hj
       exact ⟨_, rfl, hk, by simp [Port.after], hsm⟩
-    · rw [if_neg ht]; exact ⟨j, hj, hk, hg, hsm⟩
+    · rw [ite_eq_right ht]; exact ⟨j, hj, hk, hg, hsm⟩
   · intro z hz hr ha
     obtain ⟨j, hj, hk, hg, hsm⟩ := hR z hz hr ha
     show ∃ j₀, (ls.st.put s i .key c' c' f').get z.t = some j₀ ∧ _
     rw [get_put _ _ _ _ hp.1]
     by_cases ht : z.t = s
-    · rw [if_pos ht]; rw [ht, hp.1] at hj; cases hj
+    · rw [ite_eq_left ht]; rw [ht, hp.1] at hj; cases hj
       refine ⟨_, rfl, hk, by simp, ?_⟩
       exact LienLaws.same_trans hL.log.fun (LienLaws.same_symm hp.2.2.2.2.2) hsm
-    · rw [if_neg ht]; exact ⟨j, hj, hk, hg, hsm⟩
+    · rw [ite_eq_right ht]; exact ⟨j, hj, hk, hg, hsm⟩
   · intro z' hz' hr ha
     rw [hI'] at hz'
     have hL' : ls'.Lg = ls.Lg := by simp only [LSt.Lg, hF']
@@ -502,17 +502,17 @@ theorem clProm_gout {ls : LSt W C} (hL : LInv ls) {s : Slot} {i : Isl C} {c : C}
   refine ClOK.frame (st := ls.st) (fun t j hj => ?_) (hL.clProm c₀ ?_)
   · rw [hg]
     by_cases ht : t = s
-    · rw [if_pos ht]; rw [ht, hp.2.1] at hj; cases hj; exact ⟨_, rfl, rfl, rfl⟩
-    · rw [if_neg ht]; exact ⟨j, hj, rfl, rfl⟩
+    · rw [ite_eq_left ht]; rw [ht, hp.2.1] at hj; cases hj; exact ⟨_, rfl, rfl, rfl⟩
+    · rw [ite_eq_right ht]; exact ⟨j, hj, rfl, rfl⟩
   · rcases hc with ⟨t, j, hj, hc⟩ | hc | hc
     · change (ls.st.take s i .key c f).get t = some j at hj
       rw [hg] at hj
       by_cases ht : t = s
-      · rw [if_pos ht] at hj; cases hj
+      · rw [ite_eq_left ht] at hj; cases hj
         rcases hc with rfl | ⟨f₁, hc⟩
         · exact .inl ⟨t, i, by rw [ht]; exact hp.2.1, .inl rfl⟩
         · rcases hc with h | h <;> simp [Port.after] at h
-      · rw [if_neg ht] at hj; exact .inl ⟨t, j, hj, hc⟩
+      · rw [ite_eq_right ht] at hj; exact .inl ⟨t, j, hj, hc⟩
     · exact .inr (.inl hc)
     · exact .inr (.inr hc)
 
@@ -558,9 +558,9 @@ theorem cap_gout {ls : LSt W C} (hL : LInv ls) {s : Slot} {i : Isl C} {c : C} {f
   show x ∈ s :: ls.opn ↔ ∃ j, (ls.st.take s i .key c f).get x = some j ∧ _
   rw [get_take _ _ _ hp.2.1, List.mem_cons]
   by_cases hx : x = s
-  · rw [if_pos hx]
+  · rw [ite_eq_left hx]
     exact ⟨fun _ => ⟨_, rfl, hp.2.2.2.2.1, rfl⟩, fun _ => .inl hx⟩
-  · rw [if_neg hx]; simp only [hx, false_or]; exact hiff x
+  · rw [ite_eq_right hx]; simp only [hx, false_or]; exact hiff x
 
 theorem cap_gin {ls : LSt W C} (hL : LInv ls) {s : Slot} {i : Isl C} {c' : C} {f' : Finset (End C)}
     (hp : ls.st.GInPre ls.Lg s i c' f') :
@@ -570,9 +570,9 @@ theorem cap_gin {ls : LSt W C} (hL : LInv ls) {s : Slot} {i : Isl C} {c' : C} {f
   show x ∈ ls.opn.erase s ↔ ∃ j, (ls.st.put s i .key c' c' f').get x = some j ∧ _
   rw [get_put _ _ _ _ hp.1, hnd.mem_erase_iff]
   by_cases hx : x = s
-  · rw [if_pos hx]
+  · rw [ite_eq_left hx]
     exact ⟨fun h => absurd hx h.1, fun ⟨j, hj, _, ho⟩ => by cases hj; simp at ho⟩
-  · rw [if_neg hx]; simp only [ne_eq, hx, not_false_eq_true, true_and]; exact hiff x
+  · rw [ite_eq_right hx]; simp only [ne_eq, hx, not_false_eq_true, true_and]; exact hiff x
 
 theorem cap_ghost {ls ls' : LSt W C} (hst : ls'.st = ls.st) (ho : ls'.opn = ls.opn) (h : Cap ls) : Cap ls' := by
   obtain ⟨h1, h2⟩ := h
@@ -589,19 +589,19 @@ theorem clProm_set {ls ls' : LSt W C} {s : Slot} {i i' : Isl C} (hi : ls.st.get 
     rcases hcode with ⟨t₁, j, hj, hj'⟩ | ⟨t₁, f, hm⟩ | ⟨z, hz, hr, hzc⟩
     · rw [hg] at hj
       by_cases ht : t₁ = s
-      · rw [if_pos ht] at hj; cases hj
+      · rw [ite_eq_left ht] at hj; cases hj
         refine .inl ⟨s, i, hi, ?_⟩
         rcases hj' with h' | ⟨f, h'⟩
         · exact .inl (h'.trans hc)
         · exact .inr ⟨f, hs _ _ h'⟩
-      · rw [if_neg ht] at hj; exact .inl ⟨t₁, j, hj, hj'⟩
+      · rw [ite_eq_right ht] at hj; exact .inl ⟨t₁, j, hj, hj'⟩
     · exact .inr (.inl ⟨t₁, f, by rw [← hF]; exact hm⟩)
     · exact .inr (.inr ⟨z, by rw [← hI]; exact hz, hr, hzc⟩)
   obtain ⟨j, hj, hjp, hjk⟩ := h c hK t P hcl
   rw [hg]
   by_cases ht : t = s
-  · rw [if_pos ht]; rw [ht, hi] at hj; cases hj; exact ⟨i', rfl, hp.trans hjp, hk hjk⟩
-  · rw [if_neg ht]; exact ⟨j, hj, hjp, hjk⟩
+  · rw [ite_eq_left ht]; rw [ht, hi] at hj; cases hj; exact ⟨i', rfl, hp.trans hjp, hk hjk⟩
+  · rw [ite_eq_right ht]; exact ⟨j, hj, hjp, hjk⟩
 
 theorem clProm_take {ls : LSt W C} {s : Slot} {i : Isl C} {P : Port C} {c₀ : C} {f : Finset (End C)}
     (hp : ls.st.TakePre s i P c₀ f) (h : ClProm ls) : ClProm (ls.withSt (ls.st.take s i P c₀ f)) :=
@@ -629,9 +629,9 @@ theorem cap_set {ls ls' : LSt W C} {s : Slot} {i i' : Isl C} (hi : ls.st.get s =
   refine ⟨ho ▸ hnd, fun x => ?_⟩
   rw [ho, hiff x, St.get_upd hi htab]
   by_cases hx : x = s
-  · rw [if_pos hx, hx, hi]
+  · rw [ite_eq_left hx, hx, hi]
     exact ⟨fun ⟨_, hj, h'⟩ => by cases hj; exact ⟨i', rfl, hk.2 h'⟩, fun ⟨_, hj, h'⟩ => by cases hj; exact ⟨i, rfl, hk.1 h'⟩⟩
-  · rw [if_neg hx]
+  · rw [ite_eq_right hx]
 
 theorem cap_frame {ls ls' : LSt W C} (hg : ∀ t, ls'.st.get t = ls.st.get t) (ho : ls'.opn = ls.opn) (h : Cap ls) :
     Cap ls' := by
@@ -639,18 +639,18 @@ theorem cap_frame {ls ls' : LSt W C} (hg : ∀ t, ls'.st.get t = ls.st.get t) (h
   exact ⟨ho ▸ h1, fun x => by rw [ho, hg]; exact h2 x⟩
 
 /-- (CAP) across a new island that is not opened. -/
-theorem cap_new {ls ls' : LSt W C} (hP : PartLog ls.st ls.Lg) {s : Slot} {i₀ : Isl C} (hs : ls.st.get s = none)
+theorem cap_new {ls ls' : LSt W C} {s : Slot} {i₀ : Isl C} (hs : ls.st.get s = none)
     (hg : ∀ t, ls'.st.get t = if t = s then some i₀ else ls.st.get t) (ho : ls'.opn = ls.opn)
     (h₀ : i₀.stage ≠ .opened) (h : Cap ls) : Cap ls' := by
   obtain ⟨hnd, hiff⟩ := h
   refine ⟨ho ▸ hnd, fun x => ?_⟩
   rw [ho, hg]
   by_cases hx : x = s
-  · rw [if_pos hx]
+  · rw [ite_eq_left hx]
     refine ⟨fun hm => ?_, fun ⟨_, hj, _, h'⟩ => by cases hj; exact absurd h' h₀⟩
     obtain ⟨_, hj, -⟩ := (hiff x).1 hm
     rw [hx, hs] at hj; cases hj
-  · rw [if_neg hx]; exact hiff x
+  · rw [ite_eq_right hx]; exact hiff x
 
 theorem cap_step {ls ls' : LSt W C} (hL : LInv ls) (h : LStep ls ls') : Cap ls' := by
   have hC := hL.cap
@@ -658,17 +658,17 @@ theorem cap_step {ls ls' : LSt W C} (hL : LInv ls) (h : LStep ls ls') : Cap ls' 
     by_contra hn; exact absurd (hL.inv.part.ids_lt _ hn) (lt_irrefl _)
   cases h with
   | lend a c p f hp =>
-    exact cap_new hL.inv.part (hfresh a) (St.get_lend ls.st a c c p f) rfl (by nofun) hC
+    exact cap_new (hfresh a) (St.get_lend ls.st a c c p f) rfl (by nofun) hC
   | lendShow a c f hp =>
-    refine cap_new hL.inv.part (hfresh a) (i₀ := { St.shownIsl c f with kind := .show }) (fun t => ?_) rfl
+    refine cap_new (hfresh a) (i₀ := { St.shownIsl c f with kind := .show }) (fun t => ?_) rfl
       (by simp [St.shownIsl]) hC
     have h₁ : (ls.st.lend a c c c f).get ⟨a, ls.st.next⟩ = some (St.shownIsl c f) := by
-      rw [St.get_lend, if_pos rfl]; rfl
+      rw [St.get_lend, ite_eq_left rfl]; rfl
     show (ls.st.lendShow a c f).get t = _
     rw [St.get_upd (st' := ls.st.lendShow a c f) (i' := { St.shownIsl c f with kind := .show }) h₁ rfl t, St.get_lend]
     by_cases ht : t = ⟨a, ls.st.next⟩
-    · rw [if_pos ht, if_pos ht]
-    · rw [if_neg ht, if_neg ht, if_neg ht]
+    · rw [ite_eq_left ht, ite_eq_left ht]
+    · rw [ite_eq_right ht, ite_eq_right ht, ite_eq_right ht]
   | take s i P c₀ f hp =>
     refine cap_set hp.2.1 rfl rfl ?_ hC
     have hst := hp.2.2.1
@@ -731,18 +731,18 @@ theorem clProm_set' {ls ls' : LSt W C} {s : Slot} {i i' : Isl C} (hi : ls.st.get
     obtain ⟨j, hj, hjp, hjk⟩ := hc t P hcl
     rw [hg]
     by_cases ht : t = s
-    · rw [if_pos ht]; rw [ht, hi] at hj; cases hj; exact ⟨i', rfl, hp.trans hjp, hk hjk⟩
-    · rw [if_neg ht]; exact ⟨j, hj, hjp, hjk⟩
+    · rw [ite_eq_left ht]; rw [ht, hi] at hj; cases hj; exact ⟨i', rfl, hp.trans hjp, hk hjk⟩
+    · rw [ite_eq_right ht]; exact ⟨j, hj, hjp, hjk⟩
   intro c hcode
   refine hfr c ?_
   rcases hcode with ⟨t₁, j, hj, hj'⟩ | ⟨t₁, f, hm⟩ | ⟨z, hz, hr, hzc⟩
   · rw [hg] at hj
     by_cases ht : t₁ = s
-    · rw [if_pos ht] at hj; cases hj
+    · rw [ite_eq_left ht] at hj; cases hj
       rcases hnew c hj' with h' | h'
       · exact h c h'
       · exact h'
-    · rw [if_neg ht] at hj; exact h c (.inl ⟨t₁, j, hj, hj'⟩)
+    · rw [ite_eq_right ht] at hj; exact h c (.inl ⟨t₁, j, hj, hj'⟩)
   · exact h c (.inr (.inl ⟨t₁, f, by rw [← hF]; exact hm⟩))
   · exact h c (.inr (.inr ⟨z, by rw [← hI]; exact hz, hr, hzc⟩))
 
@@ -753,19 +753,19 @@ theorem clProm_new {ls ls' : LSt W C} {s : Slot} {i₀ : Isl C} (hs : ls.st.get 
   have hfr : ∀ c, ClOK ls.st c → ClOK ls'.st c := fun c hc t P hcl => by
     obtain ⟨j, hj, hjp, hjk⟩ := hc t P hcl
     have ht : t ≠ s := fun e => by rw [e, hs] at hj; cases hj
-    exact ⟨j, by rw [hg, if_neg ht]; exact hj, hjp, hjk⟩
+    exact ⟨j, by rw [hg, ite_eq_right ht]; exact hj, hjp, hjk⟩
   intro c hcode
   refine hfr c ?_
   rcases hcode with ⟨t₁, j, hj, hj'⟩ | ⟨t₁, f, hm⟩ | ⟨z, hz, hr, hzc⟩
   · rw [hg] at hj
     by_cases ht : t₁ = s
-    · rw [if_pos ht] at hj; cases hj; exact hnew c hj'
-    · rw [if_neg ht] at hj; exact h c (.inl ⟨t₁, j, hj, hj'⟩)
+    · rw [ite_eq_left ht] at hj; cases hj; exact hnew c hj'
+    · rw [ite_eq_right ht] at hj; exact h c (.inl ⟨t₁, j, hj, hj'⟩)
   · exact h c (.inr (.inl ⟨t₁, f, by rw [← hF]; exact hm⟩))
   · exact h c (.inr (.inr ⟨z, by rw [← hI]; exact hz, hr, hzc⟩))
 
 theorem clProm_lend [LienLaws W C] {ls : LSt W C} (hL : LInv ls) {a : Atom} {c p : C} {f : Finset (End C)}
-    (hp : ls.st.LendPre a c c p f) : ClProm (ls.withSt (ls.st.lend a c c p f)) := by
+    (hp : ls.st.LendPre a c c f) : ClProm (ls.withSt (ls.st.lend a c c p f)) := by
   have hs : ls.st.get ⟨a, ls.st.next⟩ = none := by
     by_contra hn; exact absurd (hL.inv.part.ids_lt _ hn) (lt_irrefl _)
   have hc := hL.clOK_fits hp.2.2.1 fun e he => .inl (hp.2.1 he)
@@ -775,19 +775,19 @@ theorem clProm_lend [LienLaws W C] {ls : LSt W C} (hL : LInv ls) {a : Atom} {c p
   · rcases h₀ with h₀ | h₀ <;> cases h₀; exact hc
 
 theorem clProm_lendShow [LienLaws W C] {ls : LSt W C} (hL : LInv ls) {a : Atom} {c : C} {f : Finset (End C)}
-    (hp : ls.st.LendPre a c c c f) : ClProm (ls.withSt (ls.st.lendShow a c f)) := by
+    (hp : ls.st.LendPre a c c f) : ClProm (ls.withSt (ls.st.lendShow a c f)) := by
   have hs : ls.st.get ⟨a, ls.st.next⟩ = none := by
     by_contra hn; exact absurd (hL.inv.part.ids_lt _ hn) (lt_irrefl _)
   have hc := hL.clOK_fits hp.2.2.1 fun e he => .inl (hp.2.1 he)
   have h₁ : (ls.st.lend a c c c f).get ⟨a, ls.st.next⟩ = some (St.shownIsl c f) := by
-    rw [St.get_lend, if_pos rfl]; rfl
+    rw [St.get_lend, ite_eq_left rfl]; rfl
   refine clProm_new (i₀ := { St.shownIsl c f with kind := .show }) hs (fun t => ?_) rfl rfl
     (fun c₀ h₀ => ?_) hL.clProm
   · show (ls.st.lendShow a c f).get t = _
     rw [St.get_upd (st' := ls.st.lendShow a c f) (i' := { St.shownIsl c f with kind := .show }) h₁ rfl t, St.get_lend]
     by_cases ht : t = ⟨a, ls.st.next⟩
-    · rw [if_pos ht, if_pos ht]
-    · rw [if_neg ht, if_neg ht, if_neg ht]
+    · rw [ite_eq_left ht, ite_eq_left ht]
+    · rw [ite_eq_right ht, ite_eq_right ht, ite_eq_right ht]
   · rcases h₀ with rfl | ⟨f₀, h₀⟩
     · exact hc
     · rcases h₀ with h₀ | h₀ <;> simp [St.shownIsl] at h₀; rw [← h₀.1]; exact hc

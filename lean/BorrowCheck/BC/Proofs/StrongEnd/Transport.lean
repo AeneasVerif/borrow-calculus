@@ -121,40 +121,40 @@ theorem Ty.EndLifetimes.variants_set {D : DeclCtx} {Ξ : LftCtx} {T : String}
       intro m
       by_cases hm : m = n
       · subst hm
-        rw [if_pos rfl]
+        rw [ite_eq_left rfl]
         simp [Variants.lookup, hn]
-      · rw [if_neg hm]
+      · rw [ite_eq_right hm]
         simp only [Variants.lookup, List.getElem?_set_ne (Ne.symm hm)]
     have hlk' : ∀ m, Variants.lookup (V'.set n (some υs')) m =
         if m = n then some υs' else Variants.lookup V' m := by
       intro m
       by_cases hm : m = n
       · subst hm
-        rw [if_pos rfl]
+        rw [ite_eq_left rfl]
         simp [Variants.lookup, hn']
-      · rw [if_neg hm]
+      · rw [ite_eq_right hm]
         simp only [Variants.lookup, List.getElem?_set_ne (Ne.symm hm)]
     refine .variants rfl rfl hlenτ (fun j hj => hτ j hj (hlenτ ▸ hj))
       (by simp only [List.length_set, hV]) (fun m => ?_) (fun m ws ws' hm => ?_)
       (fun m ws ws' hm => ?_)
     · rw [hlk, hlk']
       by_cases hmn : m = n
-      · simp only [hmn, if_true, reduceCtorEq]
-      · simp only [hmn, if_false]
+      · simp only [hmn, ite_true, reduceCtorEq]
+      · simp only [hmn, ite_false]
         exact hnone m
     · rw [hlk, hlk'] at hm
       by_cases hmn : m = n
-      · simp only [hmn, if_true, Option.some.injEq] at hm
+      · simp only [hmn, ite_true, Option.some.injEq] at hm
         obtain ⟨rfl, rfl⟩ := hm
         exact hlen
-      · simp only [hmn, if_false] at hm
+      · simp only [hmn, ite_false] at hm
         exact hlenυ m ws ws' hm.1 hm.2
     · rw [hlk, hlk'] at hm
       by_cases hmn : m = n
-      · simp only [hmn, if_true, Option.some.injEq] at hm
+      · simp only [hmn, ite_true, Option.some.injEq] at hm
         obtain ⟨rfl, rfl⟩ := hm
         exact hends
-      · simp only [hmn, if_false] at hm
+      · simp only [hmn, ite_false] at hm
         exact hendsV m ws ws' hm.1 hm.2
   · rw [List.set_eq_of_length_le (by omega), List.set_eq_of_length_le (by omega)]
     exact h
@@ -396,7 +396,7 @@ private theorem Ty.EndLifetimes.layoutEquivalentAux {D : DeclCtx} (hD : D.WellFo
         have hwb := Ty.WellFormedL.mutBorrow_iff.mp hw
         obtain ⟨p₁, c₁, ho, hp₁, hc₁⟩ := Ty.EndLifetimes.mutBorrow_inv h₁
         subst ho
-        simp only [LftCtx.endLft, if_pos hm]
+        simp only [LftCtx.endLft, ite_eq_left hm]
         exact .mutBorrow rfl rfl
           (ihp (by simp only [Ty.nodes] at hn; omega) hwb.2.1 (by lcv_close) hp₁)
           (ihc (by simp only [Ty.nodes] at hn; omega) hwb.2.2 (by lcv_close) hc₁)
@@ -406,7 +406,7 @@ private theorem Ty.EndLifetimes.layoutEquivalentAux {D : DeclCtx} (hD : D.WellFo
         have hwb := Ty.WellFormedL.mutBorrow_iff.mp hw
         obtain ⟨p₁, c₁, ho, hp₁, hc₁⟩ := Ty.EndLifetimes.mutBorrow_inv h₁
         subst ho
-        simp only [LftCtx.endLft, if_neg hm.not_dead]
+        simp only [LftCtx.endLft, ite_eq_right hm.not_dead]
         exact .mutBorrow rfl rfl
           (ihp (by simp only [Ty.nodes] at hn; omega) hwb.2.1 (by lcv_close) hp₁)
           (ihc (by simp only [Ty.nodes] at hn; omega) hwb.2.2 (by lcv_close) hc₁)
@@ -415,7 +415,7 @@ private theorem Ty.EndLifetimes.layoutEquivalentAux {D : DeclCtx} (hD : D.WellFo
         intro hn hw hl τ₁ h₁
         obtain ⟨b, ho, hb⟩ := Ty.EndLifetimes.shrBorrow_inv h₁
         subst ho
-        simp only [LftCtx.endLft, if_pos hm]
+        simp only [LftCtx.endLft, ite_eq_left hm]
         exact .shrBorrow rfl rfl (ih (by simp only [Ty.nodes] at hn; omega)
           (Ty.WellFormedL.shrBorrow_iff.mp hw) (by lcv_close) hb)
     | shrBorrowLive he₀ he₁ hm _ ih =>
@@ -423,7 +423,7 @@ private theorem Ty.EndLifetimes.layoutEquivalentAux {D : DeclCtx} (hD : D.WellFo
         intro hn hw hl τ₁ h₁
         obtain ⟨b, ho, hb⟩ := Ty.EndLifetimes.shrBorrow_inv h₁
         subst ho
-        simp only [LftCtx.endLft, if_neg hm.not_dead]
+        simp only [LftCtx.endLft, ite_eq_right hm.not_dead]
         exact .shrBorrow rfl rfl (ih (by simp only [Ty.nodes] at hn; omega)
           (Ty.WellFormedL.shrBorrow_iff.mp hw) (by lcv_close) hb)
     | mutLoanDead he₀ he₁ hm _ ih =>
@@ -431,7 +431,7 @@ private theorem Ty.EndLifetimes.layoutEquivalentAux {D : DeclCtx} (hD : D.WellFo
         intro hn hw hl τ₁ h₁
         obtain ⟨b, ho, hb⟩ := Ty.EndLifetimes.mutLoan_inv h₁
         subst ho
-        simp only [LftCtx.endLft, if_pos hm]
+        simp only [LftCtx.endLft, ite_eq_left hm]
         exact .mutLoan rfl rfl (ih (by simp only [Ty.nodes] at hn; omega)
           (Ty.WellFormedL.mutLoan_iff.mp hw) (by lcv_close) hb)
     | mutLoanLive he₀ he₁ hm _ ih =>
@@ -439,7 +439,7 @@ private theorem Ty.EndLifetimes.layoutEquivalentAux {D : DeclCtx} (hD : D.WellFo
         intro hn hw hl τ₁ h₁
         obtain ⟨b, ho, hb⟩ := Ty.EndLifetimes.mutLoan_inv h₁
         subst ho
-        simp only [LftCtx.endLft, if_neg hm.not_dead]
+        simp only [LftCtx.endLft, ite_eq_right hm.not_dead]
         exact .mutLoan rfl rfl (ih (by simp only [Ty.nodes] at hn; omega)
           (Ty.WellFormedL.mutLoan_iff.mp hw) (by lcv_close) hb)
     | shrLoanDead he₀ he₁ hm _ ih =>
@@ -447,7 +447,7 @@ private theorem Ty.EndLifetimes.layoutEquivalentAux {D : DeclCtx} (hD : D.WellFo
         intro hn hw hl τ₁ h₁
         obtain ⟨b, ho, hb⟩ := Ty.EndLifetimes.shrLoan_inv h₁
         subst ho
-        simp only [LftCtx.endLft, if_pos hm]
+        simp only [LftCtx.endLft, ite_eq_left hm]
         exact .shrLoan rfl rfl (ih (by simp only [Ty.nodes] at hn; omega)
           (Ty.WellFormedL.shrLoan_iff.mp hw) (by lcv_close) hb)
     | shrLoanLive he₀ he₁ hm _ ih =>
@@ -455,7 +455,7 @@ private theorem Ty.EndLifetimes.layoutEquivalentAux {D : DeclCtx} (hD : D.WellFo
         intro hn hw hl τ₁ h₁
         obtain ⟨b, ho, hb⟩ := Ty.EndLifetimes.shrLoan_inv h₁
         subst ho
-        simp only [LftCtx.endLft, if_neg hm.not_dead]
+        simp only [LftCtx.endLft, ite_eq_right hm.not_dead]
         exact .shrLoan rfl rfl (ih (by simp only [Ty.nodes] at hn; omega)
           (Ty.WellFormedL.shrLoan_iff.mp hw) (by lcv_close) hb)
     | tuple he₀ he₁ hlen _ ih =>
@@ -834,7 +834,7 @@ private theorem EndCtx.extend {Γ Γt Ξ : LftCtx} (h : EndCtx Γ Γt Ξ) {ηs :
     · simp [LftCtx.endLft, LftDead.emptyDead] at heq
     · by_cases hd : LftDead Ξ (some x)
       · simp [LftCtx.endLft, hd] at heq
-      · simp only [LftCtx.endLft, if_neg hd, Option.some.injEq] at heq
+      · simp only [LftCtx.endLft, ite_eq_right hd, Option.some.injEq] at heq
         subst heq
         exact hηΞ x hη (by simpa [LftLive] using hd)
   have hagree : ∀ (a : Option Lifetime), (∀ η ∈ ηs, a ≠ some η) →
@@ -3585,15 +3585,15 @@ private theorem Ty.StrongEndLifetimes.toEnd {D : DeclCtx}
       subst he he'
       obtain ⟨hα, hβ, hp, hc, hf⟩ := Ty.LiveLifetimes_resLoan.mp hall
       exact .resLoan rfl rfl
-        (by unfold LftCtx.endLft; rw [if_neg (LftLiveOptV.of_lift hα).not_dead])
-        (by unfold LftCtx.endLft; rw [if_neg (LftLiveOptV.of_lift hβ).not_dead])
+        (by unfold LftCtx.endLft; rw [ite_eq_right (LftLiveOptV.of_lift hα).not_dead])
+        (by unfold LftCtx.endLft; rw [ite_eq_right (LftLiveOptV.of_lift hβ).not_dead])
         (ihp hp) (ihc hc) (ihf hf)
   | resBorrowLive he he' _ _ _ _ ihp ihf =>
       subst he he'
       obtain ⟨hα, hβ, hp, hf⟩ := Ty.LiveLifetimes_resBorrow.mp hall
       exact .resBorrow rfl rfl
-        (by unfold LftCtx.endLft; rw [if_neg (LftLiveOptV.of_lift hα).not_dead])
-        (by unfold LftCtx.endLft; rw [if_neg (LftLiveOptV.of_lift hβ).not_dead])
+        (by unfold LftCtx.endLft; rw [ite_eq_right (LftLiveOptV.of_lift hα).not_dead])
+        (by unfold LftCtx.endLft; rw [ite_eq_right (LftLiveOptV.of_lift hβ).not_dead])
         (ihp hp) (ihf hf)
   | resLoanActivate he hd _ _ =>
       subst he
@@ -3643,7 +3643,7 @@ private theorem Ty.StrongEndLifetimes.toEnd {D : DeclCtx}
       refine .adt rfl rfl rfl (fun i hi => ?_) hlen (fun j hj => ih j hj
         ((Ty.LiveLifetimes_adt.mp hall).2 _ (List.getElem_mem _)))
       unfold LftCtx.endLft
-      rw [if_neg (fun hdead => hnd (.adtLifetime rfl hi hdead))]
+      rw [ite_eq_right (fun hdead => hnd (.adtLifetime rfl hi hdead))]
   | @cons _ _ _ T n τs τs' υs υs' he he' hlenτ hc hlenυ _ ihυ =>
       subst he he'
       exact .cons rfl rfl hlenτ hc hlenυ (fun k hk => ihυ k hk
@@ -3746,7 +3746,7 @@ private theorem Ty.endLifetimes_strongEnd {D : DeclCtx}
       have hβ : ¬ LftDead Γ β := fun hd => hnd (hd.leDead hle)
       have hnc := hneg.mono fun h => .resLoanCurrent rfl hnd h
       have hnf := hneg.mono fun h => .resLoanFuture rfl hnd h
-      rw [ho, LftCtx.endLft, if_neg hnd, LftCtx.endLft, if_neg hβ]
+      rw [ho, LftCtx.endLft, ite_eq_right hnd, LftCtx.endLft, ite_eq_right hβ]
       cases polarity with
       | positive =>
           exact .resLoan rfl rfl (.refl) (.refl)
@@ -3771,7 +3771,7 @@ private theorem Ty.endLifetimes_strongEnd {D : DeclCtx}
       have hβ : ¬ LftDead Γ β := fun hd => hclean (.resBorrowDead rfl hd)
       have hnp : ¬ τ_p.HasDeadBorrow D Γ := fun h => hclean (.resBorrowPromised rfl h)
       have hnf : ¬ τ_f.HasDeadBorrow D Γ := fun h => hclean (.resBorrowFuture rfl h)
-      rw [ho, LftCtx.endLft, if_neg hnd, LftCtx.endLft, if_neg hβ]
+      rw [ho, LftCtx.endLft, ite_eq_right hnd, LftCtx.endLft, ite_eq_right hβ]
       cases polarity with
       | positive =>
           exact .resBorrow rfl rfl (.refl) (.refl)
@@ -4119,10 +4119,10 @@ private theorem Ty.endLifetimes_strongEnd {D : DeclCtx}
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
         by_cases hcj : T_d.varIsCall j = true
-        · rw [TypeDecl.adtMode, if_pos hcj]
+        · rw [TypeDecl.adtMode, ite_eq_left hcj]
           obtain ⟨h₁, h₂⟩ := hcall j hj₀ hcj
           exact SubtypeMV.of_both h₁ h₂
-        rw [TypeDecl.adtMode, if_neg hcj]
+        rw [TypeDecl.adtMode, ite_eq_right hcj]
         generalize T_d.tyVarVariance j = p
         cases p with
         | covariant =>
@@ -4143,10 +4143,10 @@ private theorem Ty.endLifetimes_strongEnd {D : DeclCtx}
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
         by_cases hcj : T_d.varIsCall j = true
-        · rw [TypeDecl.adtMode, if_pos hcj]
+        · rw [TypeDecl.adtMode, ite_eq_left hcj]
           obtain ⟨h₁, h₂⟩ := hcall j hj₀ hcj
           exact SubtypeMV.of_both h₂ h₁
-        rw [TypeDecl.adtMode, if_neg hcj]
+        rw [TypeDecl.adtMode, ite_eq_right hcj]
         generalize T_d.tyVarVariance j = p
         cases p with
         | covariant =>

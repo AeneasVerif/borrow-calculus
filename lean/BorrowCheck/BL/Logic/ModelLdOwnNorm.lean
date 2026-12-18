@@ -168,7 +168,7 @@ theorem pull_regLRN {w : W} {o : Finset (End C)} {n : Nat} {s : Slot} {p : C} (h
     have hO' : (ls.st.take s i .claim c₀ f).O = (o ∪ f) ∪ P_O := by
       show ls.st.O \ Port.toks s i .claim ∪ Port.release f .claim ∪
         (if Port.keeps (C := C) .claim then {.busy s} else ∅) = _
-      simp only [Port.toks, Port.release, Port.keeps, hip, hO, Bool.false_eq_true, if_false, Finset.union_empty]
+      simp only [Port.toks, Port.release, Port.keeps, hip, hO, Bool.false_eq_true, ite_false, Finset.union_empty]
       ext e
       have h1 : e ∈ o → e ≠ End.claim s p := fun h e' => hko (e' ▸ h)
       have h2 : e ∈ P_O → e ≠ End.claim s p := fun h e' => hkcP (e' ▸ h)
@@ -182,7 +182,7 @@ theorem pull_regLRN {w : W} {o : Finset (End C)} {n : Nat} {s : Slot} {p : C} (h
       by_cases ht : t = s
       · subst ht; rw [hi] at hj; cases hj
         rcases h.2.2 with ⟨-, -, h4⟩ | ⟨-, h4, -⟩ <;> rw [hst] at h4 <;> cases h4
-      · exact ⟨j, by rw [St.get_upd hi htab, if_neg ht]; exact hj, h⟩, hA.view⟩
+      · exact ⟨j, by rw [St.get_upd hi htab, ite_eq_right ht]; exact hj, h⟩, hA.view⟩
     have hc := contents_upd (interp := interp) (w := ls.st.w) hP hi0 htabN
     have hci : cont interp ls.st.w (some i) = interp c₀ ls.st.w f := by simp [cont, hst]
     have hci' : cont interp ls.st.w (some i') = emp := by simp [cont, i', Port.after]
@@ -267,7 +267,7 @@ theorem done_regLRN {w : W} {o : Finset (End C)} {n : Nat} {s : Slot} {c : C} (h
     have hO' : (ls.st.take s i .shown c₀ f).O = (o ∪ f) ∪ P_O := by
       show ls.st.O \ Port.toks s i .shown ∪ Port.release f .shown ∪
         (if Port.keeps (C := C) .shown then {.busy s} else ∅) = _
-      simp only [Port.toks, Port.release, Port.keeps, he, hO, Bool.false_eq_true, if_false, Finset.union_empty]
+      simp only [Port.toks, Port.release, Port.keeps, he, hO, Bool.false_eq_true, ite_false, Finset.union_empty]
       ext e
       have h1 : e ∈ o → e ≠ End.show s c := fun h e' => hko (e' ▸ h)
       have h2 : e ∈ P_O → e ≠ End.show s c := fun h e' => hksP (e' ▸ h)
@@ -281,7 +281,7 @@ theorem done_regLRN {w : W} {o : Finset (End C)} {n : Nat} {s : Slot} {c : C} (h
       by_cases ht : t = s
       · subst ht; rw [hi] at hj; cases hj
         rcases h.2.2 with ⟨-, -, h4⟩ | ⟨-, h4, -⟩ <;> rw [hst] at h4 <;> cases h4
-      · exact ⟨j, by rw [St.get_upd hi htab, if_neg ht]; exact hj, h⟩, hA.view⟩
+      · exact ⟨j, by rw [St.get_upd hi htab, ite_eq_right ht]; exact hj, h⟩, hA.view⟩
     have hc := contents_upd (interp := interp) (w := ls.st.w) hP hi0 htabN
     have hci : cont interp ls.st.w (some i) = interp c₀ ls.st.w f := by simp [cont, hst]
     have hci' : cont interp ls.st.w (some i') = emp := by simp [cont, i', Port.after]

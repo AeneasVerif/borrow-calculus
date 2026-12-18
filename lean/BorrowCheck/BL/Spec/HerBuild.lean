@@ -304,12 +304,12 @@ theorem leHf_edit_of (hC : w ⊩ C ≤ₕ C') (hP : w ⊩ P' ≤ₕ P) (hσ : w 
       exact ((leHf_iff.1 hσ).1 v hv).1
   · rw [Share.hdR_life (by simp), Share.hdR_life (by simp)]
     cases hda : dead v a
-    · simp only [hda, Bool.false_eq_true, ↓reduceIte, Access.headR]
+    · simp only [Bool.false_eq_true, ↓reduceIte, Access.headR]
       by_cases hh : σ.hollow (dead v) = true
       · have hh' : σ'.hollow (dead v) = true := hollow_of_leHf (leHf_mono hσ hv) hh
         simp only [hh, ↓reduceIte]
         cases hda' : dead v a'
-        · simp only [Bool.false_eq_true, ↓reduceIte, Access.headR, hh']
+        · simp only [Bool.false_eq_true, ↓reduceIte, hh']
           exact .inr ⟨hl, leHf_leF (leHf_mono hC hv), (layout_eq_of_leHf hP).symm, leHf_leF (leHf_mono hσ hv),
             fun u hu => ha u (_root_.le_trans hv hu), leHf_mono hP hv,
             fun u hu _ => leHf_mono hC (_root_.le_trans hv hu), (leHf_iff.1 (leHf_mono hσ hv)).2⟩
@@ -317,9 +317,9 @@ theorem leHf_edit_of (hC : w ⊩ C ≤ₕ C') (hP : w ⊩ P' ≤ₕ P) (hσ : w 
           exact .inl ⟨by rw [Share.hollow_hdR]; exact hh', by rw [Share.layout_hdR, ← hl]; rfl⟩
       · simp only [hh, Bool.false_eq_true, ↓reduceIte]
         refine .inr (Head.matchSf_absurd_left.2 ?_)
-        cases dead v a' <;> simp only [Bool.false_eq_true, ↓reduceIte, Access.headR] <;> (try split_ifs) <;>
+        cases dead v a' <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> (try split_ifs) <;>
           (try rw [Share.layout_hdR]) <;> simp [Head.layout, hl]
-    · simp only [hda, ha v hv hda, ↓reduceIte]; exact ((leHf_iff.1 hσ).1 v hv).2
+    · simp only [ha v hv hda, ↓reduceIte]; exact ((leHf_iff.1 hσ).1 v hv).2
 
 theorem leHf_edit (hC : w ⊩ C ≤ₕ C') (hP : w ⊩ P' ≤ₕ P) (hab : ∀ v, w ≤ v → dead v a → dead v b) :
     w ⊩ .life (.edit C P) a (.none L) ≤ₕ .life (.edit C' P') b (.none L) :=

@@ -167,7 +167,7 @@ theorem subPairF_mono {w v : W} {x y : Sh A} (hv : w ≤ v) (h : SubPairF W A D 
 theorem inGH_derivPairH {n : Nat} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {τ τ' : Ty}
     (h : SubtypeM D Δ Γ Α m τ τ') (h0 : m ≠ .shared) (hw : τ.WellFormed D Δ) :
     InGH W A D (DerivPairH W A D) n Δ Γ Α τ τ' :=
-  fun ι w ha hm v hv hΑ => .inl ⟨Δ, Γ, Α, m, τ, τ', ι, w, h, h0, hw, ha.2.1, ha.2.2, fun a h' => (ha.1 a h').1, hm, hv,
+  fun ι w ha hm _ hv hΑ => .inl ⟨Δ, Γ, Α, m, τ, τ', ι, w, h, h0, hw, ha.2.1, ha.2.2, fun a h' => (ha.1 a h').1, hm, hv,
     hΑ, rfl, rfl⟩
 
 theorem inFH_subPairF {G : Rel W A BCLeaf Shape} {n : Nat} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
@@ -178,7 +178,7 @@ theorem inFH_subPairF {G : Rel W A BCLeaf Shape} {n : Nat} {Δ : TyVarCtx} {Γ :
 theorem topGH_derivPairH {n : Nat} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool} {α : Option LftVar}
     {τ_p τ_c : Ty} (h : Forgettable D Δ Γ Α inside (.mutBorrow α τ_p τ_c))
     (hw : (Ty.mutBorrow α τ_p τ_c).WellFormed D Δ) : TopGH W A D (DerivPairH W A D) n Δ Γ τ_c :=
-  fun ι w ha hm v hv => .inr (.inr ⟨Δ, Γ, Α, inside, α, τ_p, τ_c, ι, w, h, hw, ha.2.1, ha.2.2,
+  fun ι w ha hm _ hv => .inr (.inr ⟨Δ, Γ, Α, inside, α, τ_p, τ_c, ι, w, h, hw, ha.2.1, ha.2.2,
     fun a h' => (ha.1 a h').1, hm, hv, rfl, rfl⟩)
 
 variable [AdtsDecls D] (hD : D.WellFormed)
@@ -256,7 +256,7 @@ theorem candOfH_le :
     · intro v hv π k C P hm
       obtain ⟨n, hn⟩ := Share.DueP.exists_duePN hm
       have H := (forgGH_all hD n Δ q2 Γ Α inside _ h1 q1 ι w₀ (argsH_of_certH hD h2 q2 q3) h3).1 v (hw.trans hv)
-      simp only [shareIn_mutBorrow, toFree?_do] at H
+      simp only [shareIn_mutBorrow] at H
       exact .inl (H _ (.ptr (.content (Share.DuePN.toDueN hn))))
 
 theorem derivPairH_le {w : W} {x y : Sh A} (h : DerivPairH W A D w x y) : w ⊩ x ≤ₕ y :=

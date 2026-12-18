@@ -25,7 +25,7 @@ def JoinPost (Γ_j : LftCtx) (Ω_j : Env) (Q : Outcome → Prop) : Outcome → P
 
 theorem JoinPost.unit {Γ_j Γ : LftCtx} {Ω_j Ω : Env} {Q : Outcome → Prop}
     (hΓ : Γ = Γ_j) (hΩ : Ω = Ω_j) : JoinPost Γ_j Ω_j Q (.state .unit Γ Ω) := by
-  simp only [JoinPost, if_pos]
+  simp only [JoinPost, ite_eq_left]
   exact ⟨hΓ, hΩ⟩
 
 theorem JoinPost.of_ne_unit {Γ_j Γ : LftCtx} {Ω_j Ω : Env} {Q : Outcome → Prop}
@@ -51,7 +51,7 @@ theorem wpBlock_join {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ_j : LftCtx} {Ω Ω_j :
   obtain ⟨r, Γ', Ω'⟩ := o
   by_cases hr : r = .unit
   · subst hr
-    simp only [JoinPost, if_pos] at ho
+    simp only [JoinPost, ite_eq_left] at ho
     obtain ⟨hΓ, hΩ⟩ := ho
     subst hΓ hΩ
     rw [SeqPost.unit]

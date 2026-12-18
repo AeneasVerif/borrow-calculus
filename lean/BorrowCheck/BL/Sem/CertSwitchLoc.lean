@@ -22,7 +22,7 @@ local notation "T" => tProp GF (LCode Loc K B)
 /-- While `u` lives, `ρ` is below `U` for readers. -/
 def lerD (u : Finset Atom) (ρ U : Share CAtom K B) : T := fact fun w => (∀ b ∈ u, b ∉ w.dead) → w ⊩ ρ ≤ʳ U
 
-variable [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)]
+variable [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)]
 
 open ResCore in
 /-- `r` is certified at `ℓ` until `u`: the tolerant certificate `CertAt⁺`, its root's index forgotten (it keeps

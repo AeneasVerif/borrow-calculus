@@ -157,7 +157,7 @@ theorem walkDSN_live {C P₁ κ : Share A K B} {e : A} {s : SStepG} {P : List SS
   | own hc' => cases ex; cases eP; exact walkDSN_iff.1 hC _ hc'
   | loan => cases eP; rcases hs with h | h <;> cases h
   | shr => cases eP; rcases hs with h | h <;> cases h
-  | _ => first | (cases eP; done) | (cases ex; done) | (cases ex; cases eP; done)
+  | _ => first | (cases eP; done) | cases ex
 
 theorem walkDSN_tup {ys : List (Share A K B)} {i : Nat} {y' : Share A K B} {P : List SStepG}
     (h : WalkDSN w N y' P) : WalkDSN w N (.tuple (ys.set i y')) (.tup i :: P) := by
@@ -170,7 +170,7 @@ theorem walkDSN_tup {ys : List (Share A K B)} {i : Nat} {y' : Share A K B} {P : 
     cases ex; cases eP
     simp only [List.getElem_set_self] at hc'
     exact walkDSN_iff.1 h _ hc'
-  | _ => first | (cases eP; done) | (cases ex; done) | (cases ex; cases eP; done)
+  | _ => first | (cases eP; done) | cases ex
 
 theorem walkDSN_con {b : B} {n j : Nat} {ys : List (Share A K B)} {y' : Share A K B} {P : List SStepG}
     (h : WalkDSN w N y' P) : WalkDSN w N (.variant b [(n, ys.set j y')]) (.con n j :: P) := by
@@ -183,7 +183,7 @@ theorem walkDSN_con {b : B} {n j : Nat} {ys : List (Share A K B)} {y' : Share A 
     cases ex; cases eP
     simp only [List.getElem_set_self] at hc'
     exact walkDSN_iff.1 h _ hc'
-  | _ => first | (cases eP; done) | (cases ex; done) | (cases ex; cases eP; done)
+  | _ => first | (cases eP; done) | cases ex
 
 theorem walkDSN_ptr {b : B} {y' : Share A K B} {s : SStepG} {P : List SStepG} (hs : s = .box ∨ s = .ref)
     (h : WalkDSN w N y' P) : WalkDSN w N (.ptr b y') (s :: P) := by
@@ -196,7 +196,7 @@ theorem walkDSN_ptr {b : B} {y' : Share A K B} {s : SStepG} {P : List SStepG} (h
   | ref hc' => cases ex; cases eP; exact walkDSN_iff.1 h _ hc'
   | loan => cases eP; rcases hs with h | h <;> cases h
   | shr => cases eP; rcases hs with h | h <;> cases h
-  | _ => first | (cases eP; done) | (cases ex; done) | (cases ex; cases eP; done)
+  | _ => first | (cases eP; done) | cases ex
 
 section Gen
 

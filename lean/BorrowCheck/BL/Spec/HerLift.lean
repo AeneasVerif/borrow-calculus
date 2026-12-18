@@ -27,6 +27,7 @@ def Head.SComp : Head A K B → Share A K B → Prop
   | _, _ => False
 
 omit [LeafLe W K] in
+omit [Leaf K B] in
 theorem Head.corr_scomp {h h' : Head A K B} {x y : Share A K B} (hc : h.Corr h' x y) (hne : ¬ h'.IsEdit) :
     h.SComp x ∧ h'.Comp y := by
   cases h <;> cases h' <;> simp only [Corr] at hc

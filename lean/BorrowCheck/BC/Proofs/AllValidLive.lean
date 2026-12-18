@@ -36,7 +36,7 @@ theorem LftValid.fixOn_addLives_live {Γ Γ' : LftCtx} {g : Option Lifetime → 
       simp only [Lifetime.fixOn, hn, LftLiveOpt]
       exact LftLive.addLives_iff.mpr (Or.inl h)
   · by_cases hb : b ∈ βs
-    · simp only [Lifetime.fixOn, hb, if_true, LftLiveOpt]
+    · simp only [Lifetime.fixOn, hb, ite_true, LftLiveOpt]
       exact LftLive.addLives_iff.mpr (Or.inr hb)
     · rw [Lifetime.fixOn_of_not_mem g hb]
       have ha' : LftLive Γ b := (LftLive.addLives_iff.mp (LftValid_some.mp ha)).resolve_right hb

@@ -110,7 +110,7 @@ theorem LftVar.closedIn_of_openLft {A : List Nat} {n : Nat}
     simp only [LftVar.ClosedIn]
     by_cases hd : d = A.length
     · subst hd
-      simp only [if_true] at h
+      simp only [ite_true] at h
       rcases hβi : βs[i]? with _ | β
       · rw [hβi] at h
         simp [LftVar.ClosedIn] at h
@@ -119,7 +119,7 @@ theorem LftVar.closedIn_of_openLft {A : List Nat} {n : Nat}
         simp only [List.getElem_append_right le_rfl, Nat.sub_self,
           List.getElem_cons_zero]
         omega
-    · rw [if_neg hd] at h
+    · rw [ite_eq_right hd] at h
       simp only [LftVar.ClosedIn] at h
       obtain ⟨hd', hi⟩ := h
       refine ⟨by simp; omega, ?_⟩

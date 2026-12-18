@@ -157,18 +157,18 @@ theorem Ty.Endable_adt {T : String} {αs : List (Option Lifetime)} {τs : List T
       injection heq with hT hαs hτs
       rw [LftVar.map_ofOpt_inj] at hαs
       subst hT hαs hτs
-      exact ⟨_, hd, by rw [if_pos hp]; exact hf⟩
+      exact ⟨_, hd, by rw [ite_eq_left hp]; exact hf⟩
     | adt heq hd hp h =>
       injection heq with hT hαs hτs
       rw [LftVar.map_ofOpt_inj] at hαs
       subst hT hαs hτs
-      exact ⟨_, hd, by rw [if_neg hp]; exact h⟩
+      exact ⟨_, hd, by rw [ite_eq_right hp]; exact h⟩
     | _ => cases ‹_ = _›
   · rintro ⟨T_d, hd, h⟩
     by_cases hp : AdtLftPending Γ αs
-    · rw [if_pos hp] at h
+    · rw [ite_eq_left hp] at h
       exact .adtPending rfl hd hp h
-    · rw [if_neg hp] at h
+    · rw [ite_eq_right hp] at h
       exact .adt rfl hd hp h
 
 theorem Ty.Endable_cons {T : String} {n : Nat} {τs υs : List Ty} :

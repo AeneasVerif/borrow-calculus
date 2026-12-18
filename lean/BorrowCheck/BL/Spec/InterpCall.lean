@@ -87,7 +87,7 @@ theorem callSubst_tyVars_get {αs : List (Option Lifetime)} (hnd : f_d.typeVars.
 
 theorem tyVarMove_idx {a : String} (h : TyVarMove f_d.tyVarCtx a) :
     ∃ i, ∃ hi : i < f_d.typeVars.length, f_d.varIsMove i = true ∧ a = f_d.typeVars[i] := by
-  simp only [TyVarMove, FunDecl.tyVarCtx, Set.mem_setOf_eq] at h
+  simp only [TyVarMove, FunDecl.tyVarCtx, Set.mem_ofPred_eq] at h
   rcases h with ⟨i, hi, hm, he⟩ | ⟨_, _, _, he⟩ | ⟨_, _, _, he⟩
   · exact ⟨i, hi, hm, (TyVarConstraint.mk.inj he).1⟩
   · exact absurd (TyVarConstraint.mk.inj he).2 (by decide)
@@ -95,7 +95,7 @@ theorem tyVarMove_idx {a : String} (h : TyVarMove f_d.tyVarCtx a) :
 
 theorem tyVarForget_idx {a : String} (h : TyVarForget f_d.tyVarCtx a) :
     ∃ i, ∃ hi : i < f_d.typeVars.length, f_d.varIsForget i = true ∧ a = f_d.typeVars[i] := by
-  simp only [TyVarForget, FunDecl.tyVarCtx, Set.mem_setOf_eq] at h
+  simp only [TyVarForget, FunDecl.tyVarCtx, Set.mem_ofPred_eq] at h
   rcases h with ⟨_, _, _, he⟩ | ⟨_, _, _, he⟩ | ⟨i, hi, hm, he⟩
   · exact absurd (TyVarConstraint.mk.inj he).2 (by decide)
   · exact absurd (TyVarConstraint.mk.inj he).2 (by decide)

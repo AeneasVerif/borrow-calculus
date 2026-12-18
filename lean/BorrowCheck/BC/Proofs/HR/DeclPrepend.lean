@@ -98,7 +98,7 @@ theorem TypeDecl.substLftVar_openLft_prepend {T_d : TypeDecl} {βs γs : List Li
       LftVar.bind_openLft_map_shift]
   · simp only [TypeDecl.substLftVar, Option.bind_some, LftVar.open]
     by_cases hd : d = k
-    · simp only [hd, if_true, List.getElem?_map]
+    · simp only [hd, ite_true, List.getElem?_map]
       by_cases hi : i < βs.length
       · have hiγ : i < γs.length := by omega
         rw [List.getElem?_eq_getElem hi, List.getElem?_eq_getElem hiγ]
@@ -107,7 +107,7 @@ theorem TypeDecl.substLftVar_openLft_prepend {T_d : TypeDecl} {βs γs : List Li
         simp [List.getElem?_map, List.getElem?_eq_getElem hiγ]
       · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
         simp only [Option.map_none]
-    · simp only [hd, if_false]
+    · simp only [hd, ite_false]
 
 /-- **Instantiation commutes with opening, with renaming**, constraints. -/
 theorem TypeDecl.substConstraints_openLft_prepend {T_d : TypeDecl} {βs γs : List Lifetime}

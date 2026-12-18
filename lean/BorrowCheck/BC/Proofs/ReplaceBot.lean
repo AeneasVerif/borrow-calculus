@@ -539,7 +539,8 @@ private theorem SubtypeM.variants_set_fields_rb {D : DeclCtx} {Δ : TyVarCtx} {�
     · subst hmn
       rw [h₂]
       exact Option.some_ne_none _
-    · rwa [hne hmn] at hm ⊢
+    · rw [hne hmn] at hm ⊢
+      exact hm
   · intro m μs μs' ⟨hμ, hμ'⟩
     by_cases hmn : m = n
     · subst hmn

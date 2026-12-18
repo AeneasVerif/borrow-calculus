@@ -447,7 +447,7 @@ theorem Ty.mem_fullLifetimes_mapOpt_substDead {Γ : LftCtx} {γ : Lifetime} {v :
   refine Ty.not_mem_fullLifetimes_mapOpt_of_ne (fun o ho => ?_) v hx
   rw [LftCtx.substDead_eq_some ho hn.1] at ho
   unfold LftCtx.replaceDead at ho
-  rw [if_pos (LftDead.dead rfl hn.2)] at ho
+  rw [ite_eq_left (LftDead.dead rfl hn.2)] at ho
   exact hn.1 (Option.some.inj ho).symm
 
 /-! ### The opened premise context kills nothing -/
@@ -494,10 +494,10 @@ theorem LftVarConstraint.openFree_mapFree_substDead_longer {Γ : LftCtx} {γ : L
         y ∈ (Γ.freshBelow γ).live := by
       intro o
       by_cases hd : LftDead Γ o
-      · exact ⟨γ, by rw [LftCtx.replaceDead, if_pos hd], Finset.mem_insert_self _ _⟩
+      · exact ⟨γ, by rw [LftCtx.replaceDead, ite_eq_left hd], Finset.mem_insert_self _ _⟩
       · rcases o with _ | x
         · exact absurd (.emptyDead rfl) hd
-        · refine ⟨x, by rw [LftCtx.replaceDead, if_neg hd], Finset.mem_insert_of_mem ?_⟩
+        · refine ⟨x, by rw [LftCtx.replaceDead, ite_eq_right hd], Finset.mem_insert_of_mem ?_⟩
           by_contra hn
           exact hd (.dead rfl hn)
     rcases a with _ | (x | ⟨d, i⟩)
@@ -571,13 +571,13 @@ theorem Lifetime.instList_map {βs αs : List Lifetime} (hnd : βs.Nodup)
     (hlen : βs.length = αs.length) : βs.map (Lifetime.instList βs αs) = αs := by
   apply List.ext_getElem (by simp [hlen])
   intro i h₁ h₂
-  simp only [List.getElem_map, Lifetime.instList, List.getElem_mem, if_true,
+  simp only [List.getElem_map, Lifetime.instList, List.getElem_mem, ite_true,
     hnd.idxOf_getElem, List.getElem?_eq_getElem h₂, Option.getD_some]
 
 theorem Lifetime.instList_mem {βs αs : List Lifetime} (hlen : βs.length = αs.length)
     {x : Lifetime} (hx : x ∈ βs) : Lifetime.instList βs αs x ∈ αs := by
   have hi : βs.idxOf x < αs.length := hlen ▸ List.idxOf_lt_length_of_mem hx
-  simp only [Lifetime.instList, hx, if_true, List.getElem?_eq_getElem hi, Option.getD_some]
+  simp only [Lifetime.instList, hx, ite_true, List.getElem?_eq_getElem hi, Option.getD_some]
   exact List.getElem_mem hi
 
 /-! ### Morphisms out of opened and extended contexts -/
@@ -697,7 +697,7 @@ theorem freshBelow_rechoose {σ₁ : Lifetime → Lifetime} {Ξ Ξ' : LftCtx}
     · rcases a with _ | x
       · exact absurd (.emptyDead rfl) hd
       · have hx : x ∈ Ξ.live := by by_contra hn; exact hd (.dead rfl hn)
-        rw [nestMap, if_neg hd, LftCtx.replaceDead, if_neg]
+        rw [nestMap, ite_eq_right hd, LftCtx.replaceDead, ite_eq_right]
         intro hd'
         rw [Option.map_some] at hd'
         exact LftDead.some_iff.mp hd' (hlive x hx)

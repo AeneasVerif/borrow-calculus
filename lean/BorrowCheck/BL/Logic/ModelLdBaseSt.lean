@@ -270,7 +270,7 @@ def lend (a : Atom) (c₁ c p : C) (f : Finset (End C)) : St W C :=
   ⟨st.w, st.O \ f ∪ {.key s .edit c p, .claim s p}, (s, ⟨.key .edit, c, p, .stored c₁ f, true⟩) :: st.tab, st.views,
     st.next + 1, st.rt⟩
 
-abbrev LendPre (a : Atom) (c₁ c p : C) (f : Finset (End C)) : Prop :=
+abbrev LendPre (a : Atom) (c₁ c : C) (f : Finset (End C)) : Prop :=
   ¬ dead st.w a ∧ f ⊆ st.O ∧ fits (W := W) c₁ f ∧ le st.w c₁ c
 
 /-- The token of a port is in hand (a view is persistent). -/
@@ -383,41 +383,49 @@ section Theorems
 
 variable [Laws W C] [DecidableEq C]
 
+omit [DecidableEq C] in
 theorem InertX.of_ready {L : Slot → C → Prop} {D : Atom → Prop} {w : W} {s : Slot} {c p : C}
     (h : ∀ v, IWorld.le w v → Ready v (.key s .edit c p)) : InertX L D w s c p :=
   fun v hv => (h v hv).toX
 
+omit [DecidableEq C] in
 theorem FundedOnX.of_funded {L : Slot → C → Prop} {D : Atom → Prop} {w : W} {c : C}
     (h : ∀ v, IWorld.le w v → settlesOn v (dead v ·) c) : FundedOnX L D w c :=
   fun v hv => ⟨c, Laws.unf_refl L D c, h v hv⟩
 
+omit [DecidableEq C] in
 theorem St.KillPre.toX {st : St W C} {A : Finset Atom} (h : st.KillPre A) (L : Slot → C → Prop) : st.KillPreX L A :=
   fun e he => (h e he).toX
 
+omit [DecidableEq C] in
 theorem St.RetagPre.toX {st : St W C} {s : Slot} {i : Isl C} {m : Mode} (h : st.RetagPre s i m)
     (L : Slot → C → Prop) : st.RetagPreX L s i m := by
   obtain ⟨h1, h2, h3⟩ := h
   refine ⟨h1, h2, ?_⟩
   revert h3
-  rcases hk : i.kind with (_ | _ | _) | _ <;> cases m <;> simp only [hk] <;>
+  rcases hk : i.kind with (_ | _ | _) | _ <;> cases m <;> simp only [] <;>
     first | exact fun h => h | exact fun h => InertX.of_ready h
 
+omit [DecidableEq C] in
 theorem St.RetagPreX.mono {st : St W C} {L L' : Slot → C → Prop} {s : Slot} {i : Isl C} {m : Mode}
     (h : st.RetagPreX L s i m) (hL : ∀ t c, L t c → L' t c) : st.RetagPreX L' s i m := by
   obtain ⟨h1, h2, h3⟩ := h
   refine ⟨h1, h2, ?_⟩
   revert h3
-  rcases hk : i.kind with (_ | _ | _) | _ <;> cases m <;> simp only [hk] <;>
+  rcases hk : i.kind with (_ | _ | _) | _ <;> cases m <;> simp only [] <;>
     first | exact fun h => h | exact fun h => h.mono hL (fun _ h => h) (IWorld.le_refl _)
 
+omit [DecidableEq C] in
 theorem St.DropShowPre.toX {st : St W C} {s : Slot} {i : Isl C} (h : st.DropShowPre s i) (L : Slot → C → Prop) :
     st.DropShowPreX L s i :=
   ⟨h.1, h.2.1, h.2.2.1, FundedOnX.of_funded h.2.2.2⟩
 
+omit [DecidableEq C] in
 theorem St.DropShowPreX.mono {st : St W C} {L L' : Slot → C → Prop} {s : Slot} {i : Isl C}
     (h : st.DropShowPreX L s i) (hL : ∀ t c, L t c → L' t c) : st.DropShowPreX L' s i :=
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.mono hL (fun _ h => h) (IWorld.le_refl _)⟩
 
+omit [DecidableEq C] in
 theorem St.KillPreX.mono {st : St W C} {L L' : Slot → C → Prop} {A : Finset Atom} (h : st.KillPreX L A)
     (hL : ∀ t c, L t c → L' t c) : st.KillPreX L' A :=
   fun e he => (h e he).mono hL (fun _ h => h)
@@ -431,7 +439,7 @@ theorem St.PutPre.toX {st : St W C} {s : Slot} {i : Isl C} {P : Port C} {c₀ : 
   cases P with
   | key =>
     simp only [Port.ok, Port.okX]
-    rcases hk : i.kind with (_ | _ | _) | _ <;> simp only [hk] <;>
+    rcases hk : i.kind with (_ | _ | _) | _ <;> simp only [] <;>
       first | exact fun h => h | exact fun h => ⟨h.1, InertX.of_ready h.2⟩
   | _ => exact fun h => h
 
@@ -444,7 +452,7 @@ theorem St.PutPreX.mono {st : St W C} {L L' : Slot → C → Prop} {s : Slot} {i
   cases P with
   | key =>
     simp only [Port.okX]
-    rcases hk : i.kind with (_ | _ | _) | _ <;> simp only [hk] <;>
+    rcases hk : i.kind with (_ | _ | _) | _ <;> simp only [] <;>
       first | exact fun h => h | exact fun h => ⟨h.1, h.2.mono hL (fun _ h => h) (IWorld.le_refl _)⟩
   | _ => exact fun h => h
 

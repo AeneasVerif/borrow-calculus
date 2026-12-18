@@ -194,7 +194,7 @@ theorem agree_other {st st' : St W C} {H : NMap (Pin W C)} {V : NMap C} (hA : Ag
   · subst ht; exact hnew r p hp
   · rw [hH' t r ht] at hp
     obtain ⟨k, hk, h⟩ := hA.hole t r p hp
-    refine ⟨k, by rw [hget, if_neg ht]; exact hk, ?_⟩
+    refine ⟨k, by rw [hget, ite_eq_right ht]; exact hk, ?_⟩
     rw [hw]; exact h, fun t q hq => by rw [hv]; exact hA.view t q hq⟩
 
 theorem hop_target {st : St W C} (hI : Inv st) {e : End C} {y : Slot} {d : C} (hl : st.Loc e)
