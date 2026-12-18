@@ -840,6 +840,7 @@ private theorem Ty.Read.cons_iff {v r : Ty} {e : PathElem} {P : PathElems} :
         | symbolic _ _ => simp [Ty.childAt] at hc
         | ifThenElse _ _ _ => simp [Ty.childAt] at hc
         | fnPtr _ _ => simp [Ty.childAt] at hc
+        | variants _ _ _ => simp [Ty.childAt] at hc
     | loan =>
         cases v with
         | mutLoan a _ =>
@@ -887,6 +888,7 @@ private theorem Ty.Read.cons_iff {v r : Ty} {e : PathElem} {P : PathElems} :
         | symbolic _ _ => simp [Ty.childAt] at hc
         | ifThenElse _ _ _ => simp [Ty.childAt] at hc
         | fnPtr _ _ => simp [Ty.childAt] at hc
+        | variants _ _ _ => simp [Ty.childAt] at hc
     | field i =>
         cases v with
         | tuple τs => exact Ty.Read.fieldTupleOld rfl hc rfl hr
@@ -905,6 +907,7 @@ private theorem Ty.Read.cons_iff {v r : Ty} {e : PathElem} {P : PathElems} :
         | symbolic _ _ => simp [Ty.childAt] at hc
         | ifThenElse _ _ _ => simp [Ty.childAt] at hc
         | fnPtr _ _ => simp [Ty.childAt] at hc
+        | variants _ _ _ => simp [Ty.childAt] at hc
 
 /-- Writing at a path does not affect a read at a disjoint path (value level). -/
 private theorem Ty.Write.read_disjoint_value {v nt r out : Ty} {π π' : PathElems}

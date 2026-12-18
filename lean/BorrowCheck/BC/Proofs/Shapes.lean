@@ -47,12 +47,14 @@ def Ty.shape : Ty → Shape
   | .fnPtr _ _ τs τ => .fnPtr (τs.map Ty.shape) τ.shape
   | .symbolic _ l => .lit l.shape
   | .ifThenElse _ τ₀ _ => τ₀.shape
+  | .variants T τs _ => .adt T (τs.map Ty.shape)
 
 /-- Shifting the bound lifetimes of a value does not change its shape. -/
 theorem Ty.shape_shiftLft (τ : Ty) : ∀ c, (τ.shiftLft c).shape = τ.shape := by
   apply Ty.rec
     (motive_1 := fun τ => ∀ c, (τ.shiftLft c).shape = τ.shape)
     (motive_2 := fun τs => ∀ c, (τs.map (Ty.shiftLft c)).map Ty.shape = τs.map Ty.shape)
+    (motive_3 := fun _ => True) (motive_4 := fun _ => True)
     (t := τ)
   case lit | var | symbolic => intros; simp only [Ty.shiftLft]
   case tuple =>
@@ -83,10 +85,17 @@ theorem Ty.shape_shiftLft (τ : Ty) : ∀ c, (τ.shiftLft c).shape = τ.shape :=
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ _ c
     simp only [Ty.shiftLft, Ty.shape, ih₀]
+  case variants =>
+    intro T τs V ih _ c
+    simp only [Ty.shiftLft, Ty.shape, ih]
   case nil => intro c; rfl
   case cons =>
     intro τ τs ih ihs c
     simp only [List.map_cons, ih, ihs]
+  case nil => trivial
+  case cons => intros; trivial
+  case none => trivial
+  case some => intros; trivial
 
 /-- Opening the bound lifetimes of a value does not change its shape. -/
 theorem Ty.shape_openLft (βs : List (Option Lifetime)) (τ : Ty) :
@@ -95,6 +104,7 @@ theorem Ty.shape_openLft (βs : List (Option Lifetime)) (τ : Ty) :
     (motive_1 := fun τ => ∀ k, (τ.open βs k).shape = τ.shape)
     (motive_2 := fun τs => ∀ k, (τs.map (Ty.open βs k)).map Ty.shape =
       τs.map Ty.shape)
+    (motive_3 := fun _ => True) (motive_4 := fun _ => True)
     (t := τ)
   case lit | var | symbolic => intros; simp only [Ty.open]
   case tuple =>
@@ -125,10 +135,17 @@ theorem Ty.shape_openLft (βs : List (Option Lifetime)) (τ : Ty) :
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ _ k
     simp only [Ty.open, Ty.shape, ih₀]
+  case variants =>
+    intro T τs V ih _ k
+    simp only [Ty.open, Ty.shape, ih]
   case nil => intro k; rfl
   case cons =>
     intro τ τs ih ihs k
     simp only [List.map_cons, ih, ihs]
+  case nil => trivial
+  case cons => intros; trivial
+  case none => trivial
+  case some => intros; trivial
 
 @[simp] theorem Ty.shape_openBody (βs : List (Option Lifetime)) (τ : Ty) :
     (τ.open βs).shape = τ.shape :=
@@ -193,6 +210,14 @@ theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Ty} (h : Compat D v₀ v₁) :
         simpa only [List.getElem_map] using ihs k (by simpa using hk)
   | symbolic he0 _ ih => subst he0; simpa only [Ty.shape] using ih
   | ifThenElse he0 _ _ ih₀ ih₁ => subst he0; simpa only [Ty.shape] using ih₀
+  | variantsAdt he0 he1 _ _ hlen _ _ _ _ _ _ ihArgs _ =>
+      subst he0
+      subst he1
+      simp only [Ty.shape, Shape.adt.injEq, true_and]
+      apply List.ext_getElem
+      · simpa using hlen
+      · intro j hj hj'
+        simpa only [List.getElem_map] using ihArgs j (by simpa using hj)
 
 end BorrowCheck.BC
 

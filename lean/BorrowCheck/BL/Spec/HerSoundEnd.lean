@@ -393,6 +393,19 @@ theorem endableHf_cons {Γ : LftCtx} {T : String} {n : Nat} {τs υs : List Ty}
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
   exact ih i hi ι w ha hco hal hm hx
 
+theorem endableHf_variants {Γ : LftCtx} {T : String} {τs : List Ty} {V : List (Option (List Ty))}
+    (ih : ∀ m υs, Variants.lookup V m = some υs → ∀ k (hk : k < υs.length), EndableSemHf W A Δ Γ υs[k]) :
+    EndableSemHf W A Δ Γ (.variants T τs V) := by
+  intro ι w ha hco hal hm hx
+  rw [shareIn_variants, settlesH_variant]
+  intro a ha' σ hσ
+  obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp ha'
+  change a.2 = υs.map (shareIn ι) at heq
+  rw [heq] at hσ
+  obtain ⟨υ, hυ, rfl⟩ := List.mem_map.1 hσ
+  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+  exact ih a.1 υs hlu k hk ι w ha hco hal hm hx
+
 theorem endableHf_symbolic {Γ : LftCtx} {s : SymbolicId} {l : Literal.Ty} : EndableSemHf W A Δ Γ (.symbolic s l) :=
   fun _ _ _ _ _ _ _ => by rw [shareIn_symbolic]; unfold symLeaf; split <;> simp
 
@@ -447,6 +460,11 @@ theorem endable_soundHf [Kill W A] [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCt
     subst e
     have h' := Ty.WellFormed.ifThenElse_iff.1 hw
     exact endableHf_ifThenElse (ih₀ h'.2.1) (ih₁ h'.2.2)
+  | @variants _ _ _ V e _ ih =>
+    subst e
+    have hwV : ∀ m υs, Variants.lookup V m = some υs → ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := by
+      cases hw with | variants hv _ _ _ _ _ _ _ h => cases hv; exact h | _ => cases ‹_›
+    exact endableHf_variants fun m υs hlu k hk => ih m υs hlu k hk (hwV m υs hlu k hk)
 
 end Endable
 

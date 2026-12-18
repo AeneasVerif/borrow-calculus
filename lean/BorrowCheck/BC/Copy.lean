@@ -73,6 +73,12 @@ inductive Copyable (D : DeclCtx) (Δ : TyVarCtx) : Ty → Prop where
       v = .cons T n τs υs →
       (∀ k (hk : k < υs.length), Copyable D Δ υs[k]) →
       Copyable D Δ v
+  /-- Copyable-Variants -/
+  | variants : ∀ {v : Ty} {T : String} {τs : List Ty} {V : List (Option (List Ty))},
+      v = .variants T τs V →
+      (∀ n υs, Variants.lookup V n = some υs →
+        ∀ k (hk : k < υs.length), Copyable D Δ υs[k]) →
+      Copyable D Δ v
 
 /-- `𝒟, Δ ⊢ copy(τ) = τ'`. -/
 @[rules "Copy rules", "Copy", typst "jcopy" [true, true, true, true]]
@@ -140,6 +146,19 @@ inductive Copy (D : DeclCtx) (Δ : TyVarCtx) : Ty → Ty → Prop where
       (hlen : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), Copy D Δ υs[k] υs'[k]) →
       Copy D Δ v v'
+  /-- Copy-Variants. The bound `hk'` is Lean-only: it follows from the preceding
+      length premise. -/
+  | variants : ∀ {v v' : Ty} {T : String} {τs : List Ty}
+      {V V' : List (Option (List Ty))},
+      v = .variants T τs V →
+      v' = .variants T τs V' →
+      V.length = V'.length →
+      (∀ n, Variants.lookup V n = none ↔ Variants.lookup V' n = none) →
+      (∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+        υs.length = υs'.length) →
+      (∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+        ∀ k (hk : k < υs.length) (hk' : k < υs'.length), Copy D Δ υs[k] υs'[k]) →
+      Copy D Δ v v'
 
 /-! ### DocGen annotations -/
 attribute [docRule "Literal"] Copyable.lit
@@ -152,6 +171,7 @@ attribute [docRule "IfThenElse"] Copyable.ifThenElse
 attribute [docRule "FnPtr"] Copyable.fnPtr
 attribute [docRule "Adt"] Copyable.adt
 attribute [docRule "Cons"] Copyable.cons
+attribute [docRule "Variants"] Copyable.variants
 attribute [docRule "Literal"] Copy.lit
 attribute [docRule "Var"] Copy.var
 attribute [docRule "SharedBorrow"] Copy.shrBorrow
@@ -162,6 +182,7 @@ attribute [docRule "IfThenElse"] Copy.ifThenElse
 attribute [docRule "FnPtr"] Copy.fnPtr
 attribute [docRule "Adt"] Copy.adt
 attribute [docRule "Cons"] Copy.cons
+attribute [docRule "Variants"] Copy.variants
 
 end BorrowCheck.BC
 

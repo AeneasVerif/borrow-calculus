@@ -19,6 +19,7 @@ public import BorrowCheck.BL.Typing.RuleRefBoxI
 public import BorrowCheck.BL.Typing.RuleMatchShrI
 public import BorrowCheck.BL.Typing.RuleMatchLoanI
 public import BorrowCheck.BL.Typing.RuleMatchI
+public import BorrowCheck.BL.Typing.RuleMatchVariantsI
 public import BorrowCheck.BL.Typing.RuleIteI
 public import BorrowCheck.BL.Typing.RuleCallI
 public import BorrowCheck.BL.Typing.RuleResI
@@ -289,6 +290,11 @@ theorem StmtLawsI.of_open (T : SideT D) (L : PlaceLawsI GF D) (O : StmtLawsIOpen
     by_cases hm : MatchShrOk Env.PlaceProj D Γ Ω p π (.adt Tn (αs.map LftVar.ofOpt) τs)
     · exact stmtI_matchAdtShr (.ofLaws L) clExists h₁ hp hT hcov hσ hw hsub hb hm hwk
     exact O.matchAdtShr h₁ hp hT hk hcov hσ hw hev hsub hb hc hm hwΩ
+  matchVariants := by
+    intro Δ Γ Ω s Out p π Tn τs T_d branches V Ωs Outs h₁ hp hT hk hcov hw _ hsub hb hwΩ
+    have hwk : ∀ k (hk' : k ∈ branches) υs, Variants.lookup V k = some υs → Env.WellFormed D Δ (Ωs k hk') :=
+      fun k hk' υs hlu => Inv.matchVariants_wf hD hwΩ hp hT (hk k hk') hlu (hw k hk' υs hlu)
+    exact stmtI_matchVariants (.ofLaws L) clExists (fun h => h) (fun h => h) h₁ hp hcov hw hsub hb hwk
   loop := fun a b c d e f g h _ i => stmtI_loop' T.typeSound a b c d e f g h i
   call := by
     intro Δ Γ Ω s Out p f αs τs ops f_d m τ_out τ_dest π_dest Ω' σ Ωs υs h₁ hf hα hτl hm hin hσ hαl hlive hwf hlc

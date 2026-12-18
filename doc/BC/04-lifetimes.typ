@@ -222,7 +222,7 @@ We refer the reader to the mechanization for the precise definitions. // nit-ok:
 *Lifetimes of a type:* $#plfts($tau$)$ is the set of _free_ lifetimes occuring in $tau$,
 including the lifetimes appearing in the lifetime constraints of function pointers, and
 ignoring layout annotations (bottom annotations and the type arguments of unfolded
-constructors); we define
+constructors and sets of variants); we define
 $#plfts($Gamma$) ::= Gamma.#kw("live") union Gamma.#kw("frozen")$.
 
 *Freshness:* we define what it means for $#ov($beta$)$ to be $n$ fresh lifetimes

@@ -40,12 +40,23 @@ def Ty.size : Ty → Nat
   | .fnPtr _ _ τs τ => 1 + Tys.size τs + τ.size
   | .symbolic _ _ => 1
   | .ifThenElse _ τ₀ τ₁ => 1 + τ₀.size + τ₁.size
+  | .variants _ τs V => 1 + Tys.size τs + Variants.size V
 
 /-- The size of a list of types (every cell counts for one, so that the size of
     a list is larger than the size of each of its elements). -/
 def Tys.size : List Ty → Nat
   | [] => 0
   | τ :: τs => 1 + τ.size + Tys.size τs
+
+/-- The size of a set of variants (every cell counts for one). -/
+def Variants.size : List (Option (List Ty)) → Nat
+  | [] => 0
+  | υs? :: V => 1 + OptTys.size υs? + Variants.size V
+
+/-- The size of optional field types. -/
+def OptTys.size : Option (List Ty) → Nat
+  | none => 0
+  | some υs => 1 + Tys.size υs
 end
 
 mutual
@@ -81,6 +92,10 @@ theorem Ty.size_openLft (k : Nat) (βs : List (Option Lifetime)) :
   | .ifThenElse _ τ₀ τ₁ => by
       simp only [Ty.open, Ty.size, Ty.size_openLft k βs τ₀,
         Ty.size_openLft k βs τ₁]
+  | .variants _ τs V => by
+      have hV := Variants.size_map_openLft k βs V
+      simp only [Ty.open] at hV
+      simp only [Ty.open, Ty.size, Tys.size_map_openLft k βs τs, hV]
 
 theorem Tys.size_map_openLft (k : Nat) (βs : List (Option Lifetime)) :
     ∀ τs : List Ty, Tys.size (τs.map (Ty.open βs k)) = Tys.size τs
@@ -88,6 +103,31 @@ theorem Tys.size_map_openLft (k : Nat) (βs : List (Option Lifetime)) :
   | τ :: τs => by
       simp only [List.map_cons, Tys.size, Ty.size_openLft k βs τ,
         Tys.size_map_openLft k βs τs]
+
+/-- Opening a binder preserves the size of a set of variants (stated through
+    `Ty.open` on a set of variants, so as to share its `match`). -/
+theorem Variants.size_map_openLft (k : Nat) (βs : List (Option Lifetime)) :
+    ∀ V : List (Option (List Ty)),
+      (match Ty.open βs k (.variants "" [] V) with
+        | .variants _ _ V' => Variants.size V' = Variants.size V
+        | _ => True)
+  | [] => by simp [Ty.open, Variants.size]
+  | υs? :: V => by
+      have hV := Variants.size_map_openLft k βs V
+      have hυs := OptTys.size_openLft k βs υs?
+      simp only [Ty.open, List.map_cons, List.map_nil, Variants.size] at hV hυs ⊢
+      rw [hυs, hV]
+
+/-- Opening a binder preserves the size of optional field types. -/
+theorem OptTys.size_openLft (k : Nat) (βs : List (Option Lifetime)) :
+    ∀ υs? : Option (List Ty),
+      (match Ty.open βs k (.variants "" [] [υs?]) with
+        | .variants _ _ [υs?'] => OptTys.size υs?' = OptTys.size υs?
+        | _ => True)
+  | none => by simp [Ty.open, OptTys.size]
+  | some υs => by
+      simp only [Ty.open, List.map_cons, List.map_nil, OptTys.size,
+        Tys.size_map_openLft k βs υs]
 end
 
 /-- Opening a binder preserves the size. -/
@@ -118,8 +158,22 @@ theorem Tys.size_getElem_lt {τs : List Ty} {i : Nat} (hi : i < τs.length) :
     τs[i].size < Tys.size τs :=
   Tys.size_lt_of_mem (List.getElem_mem hi)
 
+/-- The field types of a variant are smaller than the set of variants. -/
+theorem Variants.size_lt_of_mem {υs : List Ty} :
+    ∀ {V : List (Option (List Ty))}, some υs ∈ V → Tys.size υs < Variants.size V
+  | [], h => by simp at h
+  | υs? :: V, h => by
+      simp only [Variants.size]
+      rcases List.mem_cons.mp h with h | h
+      · subst h
+        simp only [OptTys.size]
+        omega
+      · have := Variants.size_lt_of_mem h
+        omega
+
 /-- `decreasing_by` tactic for the definitions by well-founded recursion on
-    `Ty.size` / `Tys.size`. -/
+    `Ty.size` / `Tys.size` (including the recursion into the field types of a
+    set of variants). -/
 macro "value_size_decreasing" : tactic =>
   `(tactic| (
     all_goals
@@ -130,7 +184,10 @@ macro "value_size_decreasing" : tactic =>
         | omega
         | (have := Tys.size_lt_of_mem (by assumption); omega)
         | (have := Tys.size_getElem_lt (by assumption); omega)
-        | (have := Tys.size_lt_of_mem (List.getElem_mem (by assumption)); omega)))
+        | (have := Tys.size_lt_of_mem (List.getElem_mem (by assumption)); omega)
+        | (have := Variants.size_lt_of_mem (by assumption)
+           have := Tys.size_lt_of_mem (by assumption)
+           omega)))
 
 end BorrowCheck.BC
 

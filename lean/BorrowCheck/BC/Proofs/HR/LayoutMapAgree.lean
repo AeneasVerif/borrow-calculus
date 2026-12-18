@@ -219,6 +219,36 @@ theorem Ty.layoutEquivalent_mapOptLifetimes_agree {D : DeclCtx} (hD : D.WellForm
       have hi₀ : i < τs.length := by simpa using hi
       simp only [List.getElem_map]
       exact hcompat k₁ k₂ _ (hw.1 _ (List.getElem_mem hi₀)) (hc.1 _ (List.getElem_mem hi₀))
+  | variants T τs V _ ihV =>
+      intro k₁ k₂ Ξ hw hc hk h0
+      have hwV := Ty.WellFormedL.variants_iff.mp hw
+      simp only [Ty.Closed, Ty.ClosedIn] at hc
+      have hcτ := Tys.LC_iff.mp hc.1
+      have hcV := Variants.LC_iff.mp hc.2
+      have hkV : ∀ υs, some υs ∈ V → ∀ υ ∈ υs, ∀ x ∈ υ.lifetimes, k₁ (some x) = k₂ (some x) :=
+        fun υs hm υ hυ x hx => hk x (Ty.mem_lifetimes_variants.mpr ⟨υs, hm, υ, hυ, hx⟩)
+      have h0V : ∀ υs, some υs ∈ V → ∀ υ ∈ υs, k₁ none = k₂ none ∨ υ.LiveLifetimes Ξ :=
+        fun υs hm υ hυ => h0.imp_right fun h => Ty.LiveLifetimes_variants.mp h υs hm υ hυ
+      rw [Ty.mapOptLifetimes_variants, Ty.mapOptLifetimes_variants]
+      refine .variants rfl rfl (by simp) (fun i hi => ?_) (by simp)
+        (fun n => by rw [Variants.lookup_map_optMap_eq_none, Variants.lookup_map_optMap_eq_none])
+        (fun n υs υs' h h' => ?_) (fun n υs υs' h h' j hj hj' => ?_)
+      · have hi₀ : i < τs.length := by simpa using hi
+        simp only [List.getElem_map]
+        exact hcompat k₁ k₂ _ (hwV.1 _ (List.getElem_mem hi₀)) (hcτ _ (List.getElem_mem hi₀))
+      · obtain ⟨υs₁, e₁, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        obtain ⟨υs₂, e₂, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h'
+        obtain rfl := Option.some.inj (e₁.symm.trans e₂)
+        simp
+      · obtain ⟨υs₁, e₁, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        obtain ⟨υs₂, e₂, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h'
+        obtain rfl := Option.some.inj (e₁.symm.trans e₂)
+        have hj₀ : j < υs₁.length := by simpa using hj
+        simp only [List.getElem_map]
+        have hm := Variants.lookup_mem e₁
+        have hjm := List.getElem_mem hj₀
+        exact ihV υs₁ hm _ hjm k₁ k₂ Ξ (hwV.2.2 υs₁ hm _ hjm) (hcV υs₁ hm _ hjm)
+          (hkV υs₁ hm _ hjm) (h0V υs₁ hm _ hjm)
   | bot τ _ =>
       intro k₁ k₂ _ hw hc _ _
       simp only [Ty.WellFormedL.bot_iff] at hw

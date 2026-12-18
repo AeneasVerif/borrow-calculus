@@ -127,6 +127,18 @@ theorem Ty.noEmptyLifetime_shiftLft :
         exact ⟨hopt (h.1 γ hγ).1, hopt (h.1 γ hγ).2⟩
       · rintro _ ⟨v, hv, rfl⟩
         exact ihs v hv (c + 1) (h.2.1 v hv)
+  | variants _ τs V ihτ ihV =>
+      intro c h
+      rw [Ty.shiftLft_variants]
+      simp only [Ty.noEmptyLifetime] at h ⊢
+      refine ⟨?_, ?_⟩
+      · intro w hw
+        obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hw
+        exact ihτ τ hτ c (h.1 τ hτ)
+      · intro υs' hυs' υ' hυ'
+        obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+        obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+        exact ihV υs h₀ υ hυ c (h.2 υs h₀ υ hυ)
 
 theorem Ty.noEmptyLifetime_substDecl {T_d : TypeDecl}
     {αs : List (Option LftVar)} {τs : List Ty}
@@ -278,6 +290,21 @@ theorem Ty.noEmptyLifetime_substDecl {T_d : TypeDecl}
   | bot τ ih =>
       simpa only [Ty.substDecl, Ty.noEmptyLifetime, Ty.fullLifetimes] using
         ih hlen hαs hτs
+  | variants _ τs₀ V ihτ ihV =>
+      intro hne hb
+      simp only [Ty.noEmptyLifetime] at hne
+      rw [Ty.substDecl_variants]
+      simp only [Ty.noEmptyLifetime]
+      refine ⟨?_, ?_⟩
+      · intro w hw
+        obtain ⟨τ, hτ, rfl⟩ := List.mem_map.mp hw
+        exact ihτ τ hτ hlen hαs hτs (hne.1 τ hτ) (fun a ha =>
+          hb a (Ty.mem_fullLifetimes_variants.mpr (.inl (Tys.mem_foldl_fullLifetimes hτ ha))))
+      · intro υs' hυs' υ' hυ'
+        obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+        obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+        exact ihV υs h₀ υ hυ hlen hαs hτs (hne.2 υs h₀ υ hυ) (fun a ha =>
+          hb a (Ty.mem_fullLifetimes_variants.mpr (.inr ⟨υs, h₀, υ, hυ, ha⟩)))
 
 /-- An instantiated field has no empty lifetime outside its layout annotations, at
     nonempty lifetime arguments and type arguments without empty lifetime. (Inside the
@@ -324,7 +351,7 @@ theorem Ty.typeVars_shiftLft_eq (c : Nat) : ∀ v : Ty, (v.shiftLft c).typeVars 
   revert c
   refine Ty.induct (motive := fun v => ∀ c, (v.shiftLft c).typeVars = v.typeVars)
     ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow
-    ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse v
+    ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants v
   case lit => intro _ _; simp only [Ty.shiftLft]
   case var => intro _ _; simp only [Ty.shiftLft]
   case tuple => intro _ ih c; simp only [Ty.shiftLft, Ty.typeVars]; exact hlist ih c
@@ -344,6 +371,19 @@ theorem Ty.typeVars_shiftLft_eq (c : Nat) : ∀ v : Ty, (v.shiftLft c).typeVars 
     simp only [Ty.shiftLft, Ty.typeVars, ih, hlist ihs (c + 1)]
   case symbolic => intro _ _ _; simp only [Ty.shiftLft]
   case ifThenElse => intro _ _ _ ih₀ ih₁ c; simp only [Ty.shiftLft, Ty.typeVars, ih₀, ih₁]
+  case variants =>
+    intro _ _ V _ ihV c
+    rw [Ty.shiftLft_variants]
+    ext x
+    simp only [Ty.mem_typeVars_variants]
+    constructor
+    · rintro ⟨υs', hυs', υ', hυ', hx⟩
+      obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+      exact ⟨υs, h₀, υ, hυ, by rwa [ihV υs h₀ υ hυ c] at hx⟩
+    · rintro ⟨υs, h₀, υ, hυ, hx⟩
+      exact ⟨_, Variants.some_mem_map_optMap.mpr ⟨υs, h₀, rfl⟩, _, List.mem_map_of_mem hυ,
+        by rwa [ihV υs h₀ υ hυ c]⟩
 
 /-- A type variable of an instantiated type comes from a type variable `b` of the type:
     either from the argument of `b`, or `b` itself when it has none. -/
@@ -377,7 +417,7 @@ theorem Ty.mem_tyvars_substDecl {T_d : TypeDecl} (g : Ty) :
       ∃ b ∈ g.typeVars, (∃ τ, T_d.tyArg τs b = some τ ∧ a ∈ τ.typeVars) ∨
         (T_d.tyArg τs b = none ∧ a = b))
     ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan
-    ?resBorrow ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse g
+    ?resBorrow ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants g
   case lit => intro _ _ _ _ ha; simp [Ty.substDecl, Ty.typeVars] at ha
   case var =>
     intro b αs τs a ha
@@ -474,6 +514,14 @@ theorem Ty.mem_tyvars_substDecl {T_d : TypeDecl} (g : Ty) :
     rcases ha with ha | ha
     · exact hunion (.inl (ih₀ αs τs ha))
     · exact hunion (.inr (ih₁ αs τs ha))
+  case variants =>
+    intro _ _ V _ ihV αs τs a ha
+    rw [Ty.substDecl_variants, Ty.mem_typeVars_variants] at ha
+    obtain ⟨υs', hυs', υ', hυ', ha⟩ := ha
+    obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+    obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+    obtain ⟨b, hb, h⟩ := ihV υs h₀ υ hυ αs τs ha
+    exact ⟨b, Ty.mem_typeVars_variants.mpr ⟨υs, h₀, υ, hυ, hb⟩, h⟩
 
 /-- No type variable is compared in the `fnptr` mode by a type variable. -/
 theorem Ty.InFnVars.not_var {b a : String} : ¬ Ty.InFnVars D (.var b) a := by
@@ -482,7 +530,7 @@ theorem Ty.InFnVars.not_var {b a : String} : ¬ Ty.InFnVars D (.var b) a := by
   | tuple hv | box hv | shrBorrow hv | mutLoan hv | shrLoan hv | mutBorrowPromised hv
   | mutBorrowCurrent hv | resBorrowPromised hv | resBorrowFuture hv | resLoanPromised hv
   | resLoanCurrent hv | resLoanFuture hv | ifThenElseLeft hv | ifThenElseRight hv
-  | adtCall hv | adtNotCall hv | cons hv | fnPtr hv => cases hv
+  | adtCall hv | adtNotCall hv | cons hv | fnPtr hv | variants hv => cases hv
 
 /-- The argument of a type variable of a declaration is at the index of the variable. -/
 theorem TypeDecl.tyArg_some_getElem {T_d : TypeDecl} {τs : List Ty} {b : String}
@@ -552,7 +600,7 @@ theorem Ty.InFnVars.substDecl_adt {U : String} {U_d : TypeDecl}
       ∀ {a : String}, Ty.InFnVars D (g.substDecl U_d (βs.map LftVar.ofOpt) υs) a →
       Ty.InFnVars D (.adt U (βs.map LftVar.ofOpt) υs) a)
     ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan
-    ?resBorrow ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse g
+    ?resBorrow ?resLoan ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants g
   case lit =>
     intro _ _ a ha
     simp only [Ty.substDecl] at ha
@@ -772,6 +820,19 @@ theorem Ty.InFnVars.substDecl_adt {U : String} {U_d : TypeDecl}
         injection hv with _ _ h₁
         subst h₁
         exact ih₁ (fun b hb => hg b (.ifThenElseRight rfl hb)) h
+    | _ => contradiction
+  case variants =>
+    intro _ _ V _ ihV hg a ha
+    rw [Ty.substDecl_variants] at ha
+    cases ha with
+    | variants hv hn hk h =>
+        injection hv with _ _ hV
+        subst hV
+        obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn
+        rw [List.getElem_map] at h
+        rw [List.length_map] at hk
+        exact ihV υs₀ (Variants.lookup_mem h₀) _ (List.getElem_mem hk)
+          (fun b hb => hg b (.variants rfl h₀ hk hb)) h
     | _ => contradiction
 
 /-- A *declared* type together with the side conditions every declared field

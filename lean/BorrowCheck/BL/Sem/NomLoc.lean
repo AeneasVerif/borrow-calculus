@@ -23,6 +23,8 @@ variable {Loc : Type} [LocGeom Loc] [DecidableEq Loc] [Adts] {GF : BundledGFunct
 
 local notation "TP" => tProp GF (LCode Loc BCK Shape)
 
+section Adt
+
 include hD hd hlen
 
 /-- Below a declared type is below the variant of its instantiated constructors. -/
@@ -60,5 +62,34 @@ theorem leF_con_adt {n : Nat} {σs : List (Share CAtom BCK Shape)} :
   refine and_intro (pure_intro hi) ?_
   rw [shareIn_cons, hc, List.map_map]
   exact leF_con_variant (List.mem_singleton.2 rfl)
+
+end Adt
+
+/-- Below a set of variants, a head-normal share is a variant of its shape or made as nobody. -/
+theorem leF_variants_whnf {V : List (Option (List Ty))} :
+    leF (σ, ℓ) (shareIn ι (.variants T τs V), ℓ) ∗ whnfN σ ⊢@{TP}
+      ⌜σ.Void ∨ ∃ alts, σ = .variant (.adt T (τs.map ι.shapeOf)) alts⌝ := by
+  rw [shareIn_variants]
+  exact leF_variant_whnf
+
+/-- One alternative below a set of variants: its tag is present in `V`, and it is below that constructor's type. -/
+theorem leF_con_variants {V : List (Option (List Ty))} {n : Nat} {σs : List (Share CAtom BCK Shape)} :
+    leF (.variant (.adt T (τs.map ι.shapeOf)) [(n, σs)], ℓ) (shareIn ι (.variants T τs V), ℓ) ⊢@{TP}
+      ∃ υs, ⌜Variants.lookup V n = some υs⌝ ∧
+        leF (.variant (.adt T (τs.map ι.shapeOf)) [(n, σs)], ℓ) (shareIn ι (.cons T n τs υs), ℓ) := by
+  rw [shareIn_variants]
+  refine (leF_variant_alt (ℓ' := ℓ) List.mem_cons_self).trans <|
+    exists_elim fun τs' => pure_elim_left fun hm => ?_
+  obtain ⟨υs, hlu, rfl⟩ := mem_shareVariants_iff.mp hm
+  have h1 : leF ((.tuple σs : Share CAtom BCK Shape), ℓ)
+      (.tuple (υs.map (shareR ι.lft ι.args.shp ι.args.codeSk ι.args.codeAtoms ι.args.ty ι.sym)), ℓ) ⊢@{TP}
+      leF (.variant (.adt T (τs.map ι.shapeOf)) [(n, σs)], ℓ) (shareIn ι (.cons T n τs υs), ℓ) := by
+    rw [shareIn_cons]
+    exact leF_con_variant (List.mem_singleton.2 rfl)
+  iintro H
+  iexists υs
+  isplit
+  · ipureintro; exact hlu
+  · iapply h1; iexact H
 
 end BorrowCheck.BL.RawI

@@ -91,6 +91,11 @@ theorem Ty.lftsSat_ne_free_iff {a : Lifetime} :
       simp only [Finset.mem_union, not_or, and_assoc]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.LftsSat, Ty.lifetimes, Finset.mem_union, not_or, ih₀, ih₁]
+  | variants T τs V _ ihV =>
+      rw [Ty.LftsSat, Variants.lftsSat_iff, Ty.mem_lifetimes_variants]
+      simp only [not_exists, not_and]
+      exact ⟨fun h υs hm υ hυ => (ihV υs hm υ hυ).mp (h υs hm υ hυ),
+        fun h υs hm υ hυ => (ihV υs hm υ hυ).mpr (h υs hm υ hυ)⟩
 
 /-- Above a lifetime at which no stored constraint starts, only itself lies, unless
     it is dead. -/

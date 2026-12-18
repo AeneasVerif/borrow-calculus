@@ -23,7 +23,7 @@ theorem Ty.ValidLifetimes.allLive_of_noEmpty :
     ∀ (τ : Ty) {Γ : LftCtx}, τ.ValidLifetimes Γ → τ.noEmptyLifetime →
       τ.LiveLifetimes Γ := by
   refine Ty.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intros; simp [Ty.LiveLifetimes_lit]
   case var => intros; simp [Ty.LiveLifetimes_var]
   case symbolic => intros; simp [Ty.LiveLifetimes_symbolic]
@@ -105,6 +105,12 @@ theorem Ty.ValidLifetimes.allLive_of_noEmpty :
     exact ⟨fun c hc => ⟨(h.1 c hc).1.live_of_ne_none (hne.1 c hc).1,
         (h.1 c hc).2.live_of_ne_none (hne.1 c hc).2⟩,
       fun τ' hτ' => ihs τ' hτ' (h.2.1 τ' hτ') (hne.2.1 τ' hτ'), ih h.2.2 hne.2.2⟩
+  case variants =>
+    intro T τs V _ ihV Γ h hne
+    rw [Ty.ValidLifetimes_variants] at h
+    simp only [Ty.noEmptyLifetime] at hne
+    rw [Ty.LiveLifetimes_variants]
+    exact fun υs hυs υ hυ => ihV υs hυs υ hυ (h υs hυs υ hυ) (hne.2 υs hυs υ hυ)
 
 end BorrowCheck.BC
 

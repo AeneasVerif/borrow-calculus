@@ -61,6 +61,18 @@ theorem Ty.Moveable.substTy {D : DeclCtx} {Δ Δ' : TyVarCtx} {T_d : TypeDecl} {
   | ifThenElse e _ _ ih₀ ih₁ =>
     intro hw; subst e; simp only [Ty.WellFormed.ifThenElse_iff] at hw; simp only [Ty.substTy]
     exact .ifThenElse rfl (ih₀ hw.2.1) (ih₁ hw.2.2)
+  | @variants _ _ _ V e _ ih =>
+    intro hw; subst e
+    have hwV : ∀ n υs, Variants.lookup V n = some υs → ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := by
+      cases hw with
+      | variants hv _ _ _ _ _ _ _ h => cases hv; exact h
+      | _ => cases ‹_›
+    rw [Ty.substTy_variants]
+    refine .variants rfl fun n υs' hn' k hk' => ?_
+    obtain ⟨υs, hn, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn'
+    have hk : k < υs.length := by simpa using hk'
+    simp only [List.getElem_map]
+    exact ih n υs hn k hk (hwV n υs hn k hk)
 
 theorem Copyable.substTy {D : DeclCtx} {Δ Δ' : TyVarCtx} {T_d : TypeDecl} {θs : List Ty}
     (hv : ∀ a ∈ Δ.names, TyVarCopy Δ a → Copyable D Δ' ((T_d.tyArg θs a).getD (.var a))) :
@@ -97,6 +109,18 @@ theorem Copyable.substTy {D : DeclCtx} {Δ Δ' : TyVarCtx} {T_d : TypeDecl} {θs
     exact .cons rfl fun k hk => by
       simp only [List.getElem_map]
       exact ih k (by simpa using hk) (hυs _ (List.getElem_mem _))
+  | @variants _ _ _ V e _ ih =>
+    intro hw; subst e
+    have hwV : ∀ n υs, Variants.lookup V n = some υs → ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := by
+      cases hw with
+      | variants hv _ _ _ _ _ _ _ h => cases hv; exact h
+      | _ => cases ‹_›
+    rw [Ty.substTy_variants]
+    refine .variants rfl fun n υs' hn' k hk' => ?_
+    obtain ⟨υs, hn, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn'
+    have hk : k < υs.length := by simpa using hk'
+    simp only [List.getElem_map]
+    exact ih n υs hn k hk (hwV n υs hn k hk)
 
 theorem instDecl_tyArg_map (ns : List Lifetime) (vs : List String) (θ : String → Ty) {a : String} (ha : a ∈ vs) :
     (instDecl ns vs).tyArg (vs.map θ) a = some (θ a) := by
@@ -139,7 +163,7 @@ theorem LftVar.optClose_self {γs : List Lifetime} {k : Nat} {α : Option LftVar
 theorem Ty.close_self {γs : List Lifetime} :
     ∀ (τ : Ty) (k : Nat), (∀ x ∈ τ.fullLifetimes, x ∉ γs) → τ.close γs k = τ := by
   refine Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intro _ _ _; simp [Ty.close]
   case var => intro _ _ _; simp [Ty.close]
   case symbolic => intro _ _ _ _; simp [Ty.close]
@@ -241,6 +265,17 @@ theorem Ty.close_self {γs : List Lifetime} :
     intro s τ₀ τ₁ ih₀ ih₁ k h
     simp only [Ty.fullLifetimes, Finset.mem_union] at h
     simp only [Ty.close, ih₀ k fun x hx => h x (.inl hx), ih₁ k fun x hx => h x (.inr hx)]
+  case variants =>
+    intro U τs V ihτ ihV k h
+    rw [Ty.close_variants]
+    congr 1
+    · conv_rhs => rw [← List.map_id τs]
+      exact List.map_congr_left fun v hv => ihτ v hv k fun x hx =>
+        h x (Ty.mem_fullLifetimes_variants.mpr (.inl (Tys.mem_foldl_union_iff.2 (.inr ⟨v, hv, hx⟩))))
+    · exact Variants.map_optMap_id fun υs hυs => by
+        conv_rhs => rw [← List.map_id υs]
+        exact List.map_congr_left fun υ hυ => ihV υs hυs υ hυ k fun x hx =>
+          h x (Ty.mem_fullLifetimes_variants.mpr (.inr ⟨υs, hυs, υ, hυ, hx⟩))
 
 theorem TypeDecl.tyArg_mem_of {T_d : TypeDecl} {τs : List Ty} {a : String} {v : Ty} (h : T_d.tyArg τs a = some v) :
     v ∈ τs := by
@@ -253,7 +288,7 @@ theorem Ty.substTy_close {T_d : TypeDecl} {θs : List Ty} {γs : List Lifetime}
     (hθ : ∀ v ∈ θs, ∀ k, v.close γs k = v) :
     ∀ (τ : Ty) (k : Nat), (τ.close γs k).substTy T_d θs = (τ.substTy T_d θs).close γs k := by
   refine Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intro _ _; simp [Ty.close, Ty.substTy]
   case symbolic => intro _ _ _; simp [Ty.close, Ty.substTy]
   case var =>
@@ -287,6 +322,16 @@ theorem Ty.substTy_close {T_d : TypeDecl} {θs : List Ty} {γs : List Lifetime}
     simp only [Ty.close, Ty.substTy, List.map_map, Function.comp_def]
     rw [List.map_congr_left (fun v hv => ihs v hv (k + 1)), ih (k + 1)]
   case ifThenElse => intro s τ₀ τ₁ ih₀ ih₁ k; simp only [Ty.close, Ty.substTy, ih₀ k, ih₁ k]
+  case variants =>
+    intro U τs V ihτ ihV k
+    rw [Ty.close_variants, Ty.substTy_variants, Ty.substTy_variants, Ty.close_variants,
+      Variants.map_optMap_map, Variants.map_optMap_map]
+    refine congrArg₂ (Ty.variants U) ?_ ?_
+    · simp only [List.map_map, Function.comp_def]
+      exact List.map_congr_left fun v hv => ihτ v hv k
+    · exact Variants.map_optMap_congr fun υs hυs => by
+        simp only [Function.comp_def]
+        exact List.map_congr_left fun υ hυ => ihV υs hυs υ hυ k
 
 /-- **The signature commutes with the instantiation of a declaration** at closed arguments whose lifetimes avoid the
     binders. -/

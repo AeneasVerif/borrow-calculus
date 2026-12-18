@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.BC.Substitution
 public import BorrowCheck.BC.Proofs.Binders
+public import BorrowCheck.BC.Proofs.VariantsBasic
 
 @[expose] public section
 
@@ -44,15 +45,27 @@ def Ty.slots : Ty → List (Option Lifetime)
   | .cons _ _ _ υs => Tys.slots υs
   | .fnPtr _ C τs τ => LftVarConstraint.slots C ++ Tys.slots τs ++ τ.slots
   | .ifThenElse _ τ₀ τ₁ => τ₀.slots ++ τ₁.slots
+  | .variants _ _ V => Variants.slots V
 
 def Tys.slots : List Ty → List (Option Lifetime)
   | [] => []
   | τ :: τs => τ.slots ++ Tys.slots τs
+
+def Variants.slots : List (Option (List Ty)) → List (Option Lifetime)
+  | [] => []
+  | none :: V => Variants.slots V
+  | some υs :: V => Tys.slots υs ++ Variants.slots V
 end
 
 @[simp] theorem Tys.slots_eq : ∀ τs : List Ty, Tys.slots τs = τs.flatMap Ty.slots
   | [] => rfl
   | τ :: τs => by simp [Tys.slots, Tys.slots_eq τs]
+
+@[simp] theorem Variants.slots_eq : ∀ V : List (Option (List Ty)),
+    Variants.slots V = V.flatMap (fun υs? => (υs?.getD []).flatMap Ty.slots)
+  | [] => rfl
+  | none :: V => by simp [Variants.slots, Variants.slots_eq V]
+  | some υs :: V => by simp [Variants.slots, Variants.slots_eq V]
 
 /-- The skeleton of a type: every free occurrence erased to `∅`. -/
 def Ty.skel (τ : Ty) : Ty := τ.mapOptLifetimes fun _ => none
@@ -78,16 +91,30 @@ def Ty.atomsIn {X : Type*} (f : Option Lifetime → X) (va : String → List X) 
   | .cons _ _ _ υs => Tys.atomsIn f va υs
   | .fnPtr _ C τs τ => (LftVarConstraint.slots C).map f ++ Tys.atomsIn f va τs ++ τ.atomsIn f va
   | .ifThenElse _ τ₀ τ₁ => τ₀.atomsIn f va ++ τ₁.atomsIn f va
+  | .variants _ _ V => Variants.atomsIn f va V
 
 def Tys.atomsIn {X : Type*} (f : Option Lifetime → X) (va : String → List X) : List Ty → List X
   | [] => []
   | τ :: τs => τ.atomsIn f va ++ Tys.atomsIn f va τs
+
+def Variants.atomsIn {X : Type*} (f : Option Lifetime → X) (va : String → List X) :
+    List (Option (List Ty)) → List X
+  | [] => []
+  | none :: V => Variants.atomsIn f va V
+  | some υs :: V => Tys.atomsIn f va υs ++ Variants.atomsIn f va V
 end
 
 @[simp] theorem Tys.atomsIn_eq {X : Type*} (f : Option Lifetime → X) (va : String → List X) :
     ∀ τs : List Ty, Tys.atomsIn f va τs = τs.flatMap (Ty.atomsIn f va)
   | [] => rfl
   | τ :: τs => by simp [Tys.atomsIn, Tys.atomsIn_eq f va τs]
+
+@[simp] theorem Variants.atomsIn_eq {X : Type*} (f : Option Lifetime → X) (va : String → List X) :
+    ∀ V : List (Option (List Ty)),
+      Variants.atomsIn f va V = V.flatMap (fun υs? => (υs?.getD []).flatMap (Ty.atomsIn f va))
+  | [] => rfl
+  | none :: V => by simp [Variants.atomsIn, Variants.atomsIn_eq f va V]
+  | some υs :: V => by simp [Variants.atomsIn, Variants.atomsIn_eq f va V]
 
 theorem Ty.atomsIn_map {X Y : Type*} (g : X → Y) (f : Option Lifetime → X) (va : String → List X) :
     ∀ τ : Ty, τ.atomsIn (g ∘ f) (fun a => (va a).map g) = (τ.atomsIn f va).map g := by
@@ -108,6 +135,15 @@ theorem Ty.atomsIn_map {X Y : Type*} (g : X → Y) (f : Option Lifetime → X) (
   case adt => intro _ _ τs ih; simp [Ty.atomsIn, List.map_flatMap, List.flatMap_congr ih]
   case cons => intro _ _ _ υs _ ih₂; simp [Ty.atomsIn, List.map_flatMap, List.flatMap_congr ih₂]
   case fnPtr => intro _ _ τs τ ihs ih; simp [Ty.atomsIn, List.map_flatMap, List.flatMap_congr ihs, ih]
+  case variants =>
+    intro _ _ V _ ihV
+    simp only [Ty.atomsIn, Variants.atomsIn_eq, List.map_flatMap]
+    refine List.flatMap_congr fun υs? hmem => ?_
+    cases υs? with
+    | none => rfl
+    | some υs =>
+        simp only [Option.getD_some]
+        exact List.flatMap_congr (ihV υs hmem)
 
 /-- `l` cut into consecutive blocks of the lengths `ns`. -/
 def List.blocks {X : Type*} : List Nat → List X → List (List X)
@@ -164,6 +200,13 @@ theorem Ty.subst_mapOptLifetimes_erase (g : Option Lifetime → Option Lifetime)
       LftVar.subst_mapFree_erase hσ, ih σ.shift hσ']
     congr 1
     exact List.map_congr_left fun τ h => ihs τ h σ.shift hσ'
+  case variants =>
+    intro _ τs V ihτ ihV σ hσ
+    rw [Ty.mapOptLifetimes_variants, Ty.subst_variants, Ty.subst_variants, Variants.map_optMap_map]
+    refine congrArg₂ (Ty.variants _) ?_ ?_
+    · rw [List.map_map]; exact List.map_congr_left fun τ h => ihτ τ h σ hσ
+    · exact Variants.map_optMap_congr fun υs hυs =>
+        List.map_congr_left fun υ hυ => ihV υs hυs υ hυ σ hσ
 
 theorem Ty.skelIn_mapOptLifetimes (g : Option Lifetime → Option Lifetime) (sk : String → Ty) (τ : Ty) :
     (τ.mapOptLifetimes g).skelIn sk = τ.skelIn sk :=
@@ -195,6 +238,16 @@ theorem Ty.atomsIn_mapOptLifetimes {X : Type*} (g : Option Lifetime → Option L
     simp [Ty.mapOptLifetimes, Ty.atomsIn, List.flatMap_map, List.flatMap_congr ihs, ih, LftVarConstraint.slots,
       LftVarConstraint.mapFree]
     simp [List.map_flatMap, ← List.map_map]
+  case variants =>
+    intro _ _ V _ ihV
+    rw [Ty.mapOptLifetimes_variants]
+    simp only [Ty.atomsIn, Variants.atomsIn_eq, List.flatMap_map]
+    refine List.flatMap_congr fun υs? hmem => ?_
+    cases υs? with
+    | none => rfl
+    | some υs =>
+        simp only [Option.map_some, Option.getD_some, List.flatMap_map]
+        exact List.flatMap_congr (ihV υs hmem)
 
 /-- A type read through a symbol interpretation: every `ifThenElse` replaced by the branch `sym` chooses; the content
     of layout annotations dropped, as in `Ty.eraseLayout`. -/
@@ -215,6 +268,16 @@ def Ty.resolve (sym : SymbolicId → Literal.Ty → Literal.Val) : Ty → Ty
   | .adt T αs τs => .adt T αs (τs.map (Ty.resolve sym))
   | .cons T n _ υs => .cons T n [] (υs.map (Ty.resolve sym))
   | .fnPtr n C τs τ => .fnPtr n C (τs.map (Ty.resolve sym)) (τ.resolve sym)
+  | .variants T _ V => .variants T [] (V.map fun υs? => match _ : υs? with
+      | none => none
+      | some υs => some (υs.map (Ty.resolve sym)))
+
+theorem Ty.resolve_variants (sym : SymbolicId → Literal.Ty → Literal.Val) (T : String)
+    (τs : List Ty) (V : List (Option (List Ty))) :
+    (Ty.variants T τs V).resolve sym =
+      .variants T [] (V.map (Option.map (List.map (Ty.resolve sym)))) := by
+  simp only [Ty.resolve, Ty.variants.injEq, true_and]
+  congr 1; funext υs?; cases υs? <;> rfl
 
 /-- A type read through a symbol interpretation, its layout annotations kept: every `ifThenElse` outside an
     annotation replaced by the branch `sym` chooses. -/
@@ -235,6 +298,16 @@ def Ty.resolveIte (sym : SymbolicId → Literal.Ty → Literal.Val) : Ty → Ty
   | .adt T αs τs => .adt T αs (τs.map (Ty.resolveIte sym))
   | .cons T n τs υs => .cons T n τs (υs.map (Ty.resolveIte sym))
   | .fnPtr n C τs τ => .fnPtr n C (τs.map (Ty.resolveIte sym)) (τ.resolveIte sym)
+  | .variants T τs V => .variants T τs (V.map fun υs? => match _ : υs? with
+      | none => none
+      | some υs => some (υs.map (Ty.resolveIte sym)))
+
+theorem Ty.resolveIte_variants (sym : SymbolicId → Literal.Ty → Literal.Val) (T : String)
+    (τs : List Ty) (V : List (Option (List Ty))) :
+    (Ty.variants T τs V).resolveIte sym =
+      .variants T τs (V.map (Option.map (List.map (Ty.resolveIte sym)))) := by
+  simp only [Ty.resolveIte, Ty.variants.injEq, true_and]
+  congr 1; funext υs?; cases υs? <;> rfl
 
 theorem Ty.resolveIte_open (sym : SymbolicId → Literal.Ty → Literal.Val) (βs : List (Option Lifetime)) :
     ∀ (τ : Ty) (k : Nat), (τ.open βs k).resolveIte sym = (τ.resolveIte sym).open βs k := by
@@ -248,6 +321,12 @@ theorem Ty.resolveIte_open (sym : SymbolicId → Literal.Ty → Literal.Val) (β
   case fnPtr =>
     intro _ _ τs τ ihs ih k; simp only [Ty.open, Ty.resolveIte, List.map_map, ih]; congr 1
     exact List.map_congr_left fun τ h => ihs τ h (k + 1)
+  case variants =>
+    intro _ _ V _ ihV k
+    rw [Ty.open_variants, Ty.resolveIte_variants, Ty.resolveIte_variants, Ty.open_variants,
+      Variants.map_optMap_map, Variants.map_optMap_map]
+    congr 1
+    exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left fun υ hυ => ihV υs hυs υ hυ k
   all_goals intros; simp_all [Ty.open, Ty.resolveIte]
 
 section Resolve
@@ -277,6 +356,12 @@ theorem Ty.resolve_shiftLft : ∀ (τ : Ty) (c : Nat), (τ.shiftLft c).resolve s
   case fnPtr =>
     intro _ _ τs τ ihs ih c; simp only [Ty.shiftLft, Ty.resolve, List.map_map, ih]; congr 1
     exact List.map_congr_left fun τ h => ihs τ h (c + 1)
+  case variants =>
+    intro _ _ V _ ihV c
+    rw [Ty.shiftLft_variants, Ty.resolve_variants, Ty.resolve_variants, Ty.shiftLft_variants,
+      List.map_nil, Variants.map_optMap_map, Variants.map_optMap_map]
+    congr 1
+    exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left fun υ hυ => ihV υs hυs υ hυ c
 
 /-- A substitution with its type images read through `sym`. -/
 def Subst.resolve (σ : Subst) : Subst := ⟨σ.lftVars, fun a => (σ.tyVars a).resolve sym⟩
@@ -310,6 +395,12 @@ theorem Ty.resolve_subst : ∀ (τ : Ty) (σ : Subst), (τ.subst σ).resolve sym
     simp only [Ty.subst, Ty.resolve, List.map_map, ih, hsh]
     congr 1
     exact List.map_congr_left fun τ h => by rw [Function.comp_apply, Function.comp_apply, ihs τ h σ.shift, hsh]
+  case variants =>
+    intro _ _ V _ ihV σ
+    rw [Ty.subst_variants, Ty.resolve_variants, Ty.resolve_variants, Ty.subst_variants,
+      List.map_nil, Variants.map_optMap_map, Variants.map_optMap_map]
+    congr 1
+    exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left fun υ hυ => ihV υs hυs υ hυ σ
 
 theorem Ty.resolve_mapOptLifetimes (g : Option Lifetime → Option Lifetime) :
     ∀ τ : Ty, (τ.mapOptLifetimes g).resolve sym = (τ.resolve sym).mapOptLifetimes g := by
@@ -334,6 +425,12 @@ theorem Ty.resolve_mapOptLifetimes (g : Option Lifetime → Option Lifetime) :
   case fnPtr =>
     intro _ _ τs τ ihs ih; simp only [Ty.mapOptLifetimes, Ty.resolve, List.map_map, ih]; congr 1
     exact List.map_congr_left ihs
+  case variants =>
+    intro _ _ V _ ihV
+    rw [Ty.mapOptLifetimes_variants, Ty.resolve_variants, Ty.resolve_variants, Ty.mapOptLifetimes_variants,
+      List.map_nil, Variants.map_optMap_map, Variants.map_optMap_map]
+    congr 1
+    exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left (ihV υs hυs)
 
 end Resolve
 
@@ -385,5 +482,12 @@ theorem Ty.resolve_congr_sym {sym sym' : SymbolicId → Literal.Ty → Literal.V
     simp only [Ty.resolve, ih fun x hx => h x (by simp [Ty.symbolicIds, hx])]; congr 1
     exact List.map_congr_left fun τ hτ => ihs τ hτ fun x hx => h x (by
       rw [Ty.symbolicIds]; exact Finset.mem_union_left _ (mem_foldl_symbolicIds _ hτ hx))
+  case variants =>
+    intro _ _ V _ ihV h
+    rw [Ty.resolve_variants, Ty.resolve_variants]
+    congr 1
+    refine Variants.map_optMap_congr fun υs hυs => List.map_congr_left fun υ hυ => ihV υs hυs υ hυ ?_
+    intro x hx
+    exact h x (Ty.mem_symbolicIds_variants.mpr ⟨υs, hυs, υ, hυ, hx⟩)
 
 end BorrowCheck.BC

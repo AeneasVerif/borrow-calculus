@@ -170,6 +170,7 @@ theorem copy_shape : ∀ {τ τ' : Ty}, Copy D Δ τ τ' → τ'.shape = τ.shap
   | _, _, .fnPtr e e' => by subst e e'; rfl
   | _, _, .adt e e' _ _ _ _ => by subst e e'; rfl
   | _, _, .cons e e' _ _ => by subst e e'; simp only [Ty.shape]
+  | _, _, .variants e e' _ _ _ _ => by subst e e'; simp only [Ty.shape]
 
 theorem copy_formed : ∀ {τ τ' : Ty}, Copy D Δ τ τ' → τ.Formed D → τ'.Formed D
   | _, _, .lit _ e', _ => by subst e'; exact .lit _
@@ -199,6 +200,22 @@ theorem copy_formed : ∀ {τ τ' : Ty}, Copy D Δ τ τ' → τ.Formed D → τ
       refine .cons hτ fun σ hσ => ?_
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hσ
       exact copy_formed (hc i (hlen ▸ hi)) (h _ (List.getElem_mem _))
+  | _, _, .variants e e' _ hnone hlen hc, h => by
+    subst e e'
+    cases h with
+    | variants hτ hV =>
+      refine .variants hτ fun υs' hυs' υ hυ => ?_
+      obtain ⟨n, hlu'⟩ := Variants.exists_lookup_of_mem hυs'
+      cases hlu : Variants.lookup _ n with
+      | none =>
+        have := (hnone n).mp hlu
+        rw [hlu'] at this
+        cases this
+      | some υs =>
+        obtain ⟨k, hk', rfl⟩ := List.getElem_of_mem hυ
+        have hkl := hlen n υs υs' ⟨hlu, hlu'⟩
+        exact copy_formed (hc n υs υs' ⟨hlu, hlu'⟩ k (by omega) hk')
+          (hV υs (Variants.lookup_mem hlu) _ (List.getElem_mem (by omega)))
 
 theorem ofParams_formed {ls : List Lifetime} {tvs : List String} {αs : List (Option Lifetime)} {τs : List Ty}
     (h : ∀ τ ∈ τs, τ.Formed D) (a : String) : ((Subst.ofParams ls tvs αs τs).tyVars a).Formed D := by
@@ -277,6 +294,15 @@ theorem matchCons_formed (hD : D.WellFormed) {Γ : LftCtx} {Ω Ω' : Env} {p : P
     (hw : Env.Write Ω π (.cons T k τs ((T_d.ctor k).types.map (Ty.subst (T_d.substParams αs τs)))) Ω') :
     Env.Formed D Ω' :=
   envWrite_formed hΩ ((placeProj_formed hΩ hp).matchCons hD hT) hp.toRead (by simp [Ty.shape]) hw
+
+theorem matchVariants_formed {Γ : LftCtx} {Ω Ω' : Env} {p : Place} {π : Path} {T : String}
+    {k : Nat} {τs : List Ty} {V : List (Option (List Ty))} {υs : List Ty} (hΩ : Env.Formed D Ω)
+    (hp : Env.PlaceProj Γ Ω p .immut (.variants T τs V) π) (hlu : Variants.lookup V k = some υs)
+    (hw : Env.Write Ω π (.cons T k τs υs) Ω') :
+    Env.Formed D Ω' := by
+  cases placeProj_formed hΩ hp with
+  | variants hτ hV =>
+    exact envWrite_formed hΩ (.cons hτ (hV υs (Variants.lookup_mem hlu))) hp.toRead (by simp [Ty.shape]) hw
 
 /-- The condition `τ_c.shape = τ_f.shape` of the case `enterResLoan` of `placeProj_sound`, at a formed reserved loan. -/
 theorem enterResLoan_shape_of_formed {α β : Option LftVar} {τ_p τ_c τ_f : Ty}

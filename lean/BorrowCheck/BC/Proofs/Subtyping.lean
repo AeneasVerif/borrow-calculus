@@ -202,11 +202,11 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
-    ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants ?consVariants ?variantsCons ?variantsAdt
     ?covariant ?contravariant ?invariant
     ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-    ?fSymbolic ?fIfThenElse rfl
+    ?fSymbolic ?fIfThenElse ?fVariants rfl
   case literalValue => intros; trivial
   case symbolicElim => intros; trivial
   case symbolicSubtype => intros; trivial
@@ -269,6 +269,10 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case fBot => intros; rename_i hv _; exact .bot hv
   case fFnPtr => intros; rename_i hv _; exact .fnPtr hv
   case fnPtr => intros; trivial
+  case variants | consVariants | variantsCons | variantsAdt => intros; trivial
+  case fVariants =>
+      intro _ _ _ _ _ _ _ _ he hd hτ hV hlen _ ih hins
+      exact .variants he hd hτ hV hlen fun n υs h k hk => ih n υs h k hk hins
 
 theorem Forgettable.change_indices {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {inside : Bool} {v : Ty}
@@ -743,11 +747,11 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
-    ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants ?consVariants ?variantsCons ?variantsAdt
     ?covariant ?contravariant ?invariant
     ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-    ?fSymbolic ?fIfThenElse h hΓΓ' hempty hpeel₀
+    ?fSymbolic ?fIfThenElse ?fVariants h hΓΓ' hempty hpeel₀
   case literalValue =>
       intros
       rename_i he₀ he₁ Γ' hΓ hdeadΑ τ hpeel
@@ -1017,6 +1021,23 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     | fShrBorrow | fMutLoan | fShrLoan | fResLoan | fResBorrow
     | fAdt | fCons | fStruct | fBot | fFnPtr =>
       intros; trivial
+  case variants =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
+      subst he₁
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
+  case consVariants =>
+      intro _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ hpeel
+      subst he₁
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
+  case variantsCons =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
+      subst he₁
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
+  case variantsAdt =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
+      subst he₁
+      exact absurd (hpeel.eq_of_not_loan (by simp) (by simp) (by simp) (by simp)) (by simp)
+  case fVariants => intros; trivial
 
 end BorrowCheck.BC
 

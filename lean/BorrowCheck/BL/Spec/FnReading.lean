@@ -21,10 +21,27 @@ variable {d : SymbolicId → Literal.Ty → Literal.Val}
 
 theorem Ty.nodes_resolveIte_le (τ : Ty) : (τ.resolveIte d).nodes ≤ τ.nodes := by
   apply Ty.rec (motive_1 := fun τ => (τ.resolveIte d).nodes ≤ τ.nodes)
-    (motive_2 := fun τs => Tys.nodes (τs.map (Ty.resolveIte d)) ≤ Tys.nodes τs) (t := τ)
+    (motive_2 := fun τs => Tys.nodes (τs.map (Ty.resolveIte d)) ≤ Tys.nodes τs)
+    (motive_3 := fun V => Variants.nodes (V.map (Option.map (List.map (Ty.resolveIte d)))) ≤ Variants.nodes V)
+    (motive_4 := fun υs? => OptTys.nodes (υs?.map (List.map (Ty.resolveIte d))) ≤ OptTys.nodes υs?) (t := τ)
+  case variants =>
+    intro _ _ _ _ ihV
+    rw [Ty.resolveIte_variants]
+    simp only [Ty.nodes]
+    omega
   all_goals first
-    | (intros; simp only [Ty.resolveIte, Ty.nodes, Tys.nodes, List.map]; omega)
+    | (intros; simp only [Ty.resolveIte, Ty.nodes, Tys.nodes, Variants.nodes, OptTys.nodes, List.map,
+        Option.map_none, Option.map_some]; omega)
     | (intros; simp only [Ty.resolveIte]; split <;> simp only [Ty.nodes] <;> omega)
+
+private theorem variants_nodes_le_of_mem {υs : List Ty} :
+    ∀ {V : List (Option (List Ty))}, some υs ∈ V → Tys.nodes υs ≤ Variants.nodes V
+  | [], h => by simp at h
+  | υs? :: V, h => by
+      simp only [Variants.nodes]
+      rcases List.mem_cons.mp h with rfl | hm
+      · simp only [OptTys.nodes]; omega
+      · have := variants_nodes_le_of_mem hm; omega
 
 theorem Ty.resolveIte_ite_ne {s : SymbolicId} {a b : Ty} :
     (Ty.ifThenElse s a b).resolveIte d ≠ .ifThenElse s a b := by
@@ -244,6 +261,70 @@ theorem Ty.layoutEquivalent_of_code {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVa
           · rw [Ty.resolve_open, Ty.resolve_open, hr₁]
           · rw [Ty.shape_openBody, Ty.shape_openBody]; exact hs.2
       · exact absurd rfl (hYi _ _ _)
+    | variants T ts V =>
+      cases Y with
+      | variants T' us W =>
+          rw [Ty.resolve_variants, Ty.resolve_variants] at hr
+          obtain ⟨rfl, -, hrV⟩ := Ty.variants.inj hr
+          simp only [Ty.shape, Shape.adt.injEq, true_and] at hs
+          rw [Ty.resolveIte_variants] at hiX hiY
+          simp only [Ty.variants.injEq, true_and] at hiX hiY
+          cases hX with
+          | @variants _ _ _ _ T_d _ hvX hwt hd _ _ hσX hlx hcx hwv =>
+            cases hvX; subst hσX
+            cases hY with
+            | @variants _ _ _ _ T_d' _ hvY hwu hd' _ _ hσY hly hcy hww =>
+              cases hvY; subst hσY
+              obtain rfl := hd.unique hd'
+              have hlt : ts.length = us.length := by simpa using congrArg List.length hs
+              have hVlen : V.length = W.length := by simpa using congrArg List.length hrV
+              have hlu : ∀ n, (Variants.lookup V n).map (List.map (Ty.resolve d)) =
+                  (Variants.lookup W n).map (List.map (Ty.resolve d)) := fun n => by
+                simpa only [Variants.lookup_map_optMap] using congrArg (fun Z => Variants.lookup Z n) hrV
+              have hnone : ∀ n, Variants.lookup V n = none ↔ Variants.lookup W n = none := fun n => by
+                have := hlu n
+                constructor
+                · intro h; rw [h, Option.map_none] at this; exact Option.map_eq_none_iff.mp this.symm
+                · intro h; rw [h, Option.map_none] at this; exact Option.map_eq_none_iff.mp this
+              have hrmap : ∀ n υs υs', Variants.lookup V n = some υs → Variants.lookup W n = some υs' →
+                  υs.map (Ty.resolve d) = υs'.map (Ty.resolve d) := fun n υs υs' hVn hWn => by
+                have := hlu n; rw [hVn, hWn, Option.map_some, Option.map_some, Option.some.injEq] at this
+                exact this
+              have hF := fun n => TypeDecl.fieldTypes_shape_congr T_d n (αs := T_d.emptyLftArgs)
+                (αs' := T_d.emptyLftArgs) hs
+              refine .variants rfl rfl hlt (fun i hi => ?_) hVlen hnone
+                (fun n υs υs' hVn hWn => by simpa using congrArg List.length (hrmap n υs υs' hVn hWn))
+                (fun n υs υs' hVn hWn k hk hk' => ?_)
+              · have hi' : i < us.length := hlt ▸ hi
+                exact Compat.ofShape (hwt i hi) (hwu i hi') (List.getElem_eq_of_map_eq hs i hi hi')
+              · have hfixX : υs.map (Ty.resolveIte d) = υs := by
+                  have := congrArg (fun Z => Variants.lookup Z n) hiX
+                  rw [Variants.lookup_map_optMap, hVn, Option.map_some, Option.some.injEq] at this
+                  exact this
+                have hfixY : υs'.map (Ty.resolveIte d) = υs' := by
+                  have := congrArg (fun Z => Variants.lookup Z n) hiY
+                  rw [Variants.lookup_map_optMap, hWn, Option.map_some, Option.some.injEq] at this
+                  exact this
+                have hkf : k < (T_d.ctor n).fields.length := (hlx n υs hVn).symm ▸ hk
+                have hkf₁ : k < (T_d.fieldTypes n T_d.emptyLftArgs ts).length := by
+                  simpa [TypeDecl.fieldTypes, Constructor.types] using hkf
+                have hkf₂ : k < (T_d.fieldTypes n T_d.emptyLftArgs us).length := by
+                  simpa [TypeDecl.fieldTypes, Constructor.types] using hkf
+                have hshF := List.getElem_eq_of_map_eq (hF n) k hkf₁ hkf₂
+                simp only [TypeDecl.fieldTypes, Constructor.types, List.getElem_map] at hshF
+                have hsh : υs[k].shape = υs'[k].shape :=
+                  (hcx n υs hVn k hk hkf).toShape.symm.trans (hshF.trans (hcy n υs' hWn k hk' hkf).toShape)
+                have hn : υs[k].nodes < N := by
+                  have h1 := Tys.nodes_getElem_le υs k hk
+                  have h2 := variants_nodes_le_of_mem (Variants.lookup_mem hVn)
+                  simp only [Ty.nodes] at hN; omega
+                exact IH _ _ hn (hwv n υs hVn k hk) (hww n υs' hWn k hk')
+                  (List.getElem_fix_of_map_eq hfixX k hk) (List.getElem_fix_of_map_eq hfixY k hk')
+                  (List.getElem_eq_of_map_eq (hrmap n υs υs' hVn hWn) k hk hk') hsh
+            | _ => cases ‹_›
+          | _ => cases ‹_›
+      | ifThenElse _ _ _ => exact absurd rfl (hYi _ _ _)
+      | _ => simp only [Ty.resolve, reduceCtorEq] at hr
 
 theorem Ty.resolveIte_mapOptLifetimes (g : Option Lifetime → Option Lifetime) :
     ∀ τ : Ty, (τ.mapOptLifetimes g).resolveIte d = (τ.resolveIte d).mapOptLifetimes g := by
@@ -261,6 +342,12 @@ theorem Ty.resolveIte_mapOptLifetimes (g : Option Lifetime → Option Lifetime) 
   case fnPtr =>
     intro _ _ τs τ ihs ih; simp only [Ty.mapOptLifetimes, Ty.resolveIte, List.map_map, ih]; congr 1
     exact List.map_congr_left ihs
+  case variants =>
+    intro _ _ V _ ihV
+    rw [Ty.mapOptLifetimes_variants, Ty.resolveIte_variants, Ty.resolveIte_variants,
+      Ty.mapOptLifetimes_variants, Variants.map_optMap_map, Variants.map_optMap_map]
+    congr 1
+    exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left (ihV υs hυs)
   all_goals intros; simp_all [Ty.mapOptLifetimes, Ty.resolveIte]
 
 /-- A resolved type has no annotation content. -/
@@ -278,6 +365,11 @@ theorem Ty.eraseAnn_resolve : ∀ τ : Ty, (τ.resolve d).eraseAnn = τ.resolve 
   case fnPtr =>
     intro _ _ τs τ ihs ih; simp only [Ty.resolve, Ty.eraseAnn, List.map_map, ih]; congr 1
     exact List.map_congr_left ihs
+  case variants =>
+    intro _ _ V _ ihV
+    rw [Ty.resolve_variants, Ty.eraseAnn_variants, List.map_nil, Variants.map_optMap_map]
+    congr 1
+    exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left (ihV υs hυs)
   all_goals intros; simp_all [Ty.resolve, Ty.eraseAnn]
 
 /-- Resolving a conditional-free type keeps its slots. -/
@@ -299,6 +391,16 @@ theorem Ty.slots_resolve_resolveIte (d' : SymbolicId → Literal.Ty → Literal.
     intro _ _ τs τ ihs ih
     simp only [Ty.resolveIte, Ty.resolve, Ty.slots, Tys.slots_eq, List.map_map, List.flatMap_map, ih]
     congr 2; exact List.flatMap_congr ihs
+  case variants =>
+    intro _ _ V _ ihV
+    rw [Ty.resolveIte_variants, Ty.resolve_variants, Variants.map_optMap_map]
+    simp only [Ty.slots, Variants.slots_eq, List.flatMap_map]
+    refine List.flatMap_congr fun υs? hmem => ?_
+    cases υs? with
+    | none => rfl
+    | some υs =>
+        simp only [Option.map_some, Option.getD_some, List.flatMap_map]
+        exact List.flatMap_congr (ihV υs hmem)
   all_goals intros; simp_all [Ty.resolveIte, Ty.resolve, Ty.slots]
 
 /-- **Lemma S** (readings): two conditional-free well-formed readings with one code, one shape and slots equal

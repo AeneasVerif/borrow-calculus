@@ -44,6 +44,19 @@ def Ty.expandFn (s : SymbolicId) (b : Bool) : Ty → Ty
         if b then expandFn s b τ₀ else expandFn s b τ₁
       else
         .ifThenElse s' (expandFn s b τ₀) (expandFn s b τ₁)
+  | .variants T τs V =>
+      .variants T τs (V.map fun υs? => match _ : υs? with
+        | none => none
+        | some υs => some (υs.map (expandFn s b)))
+
+theorem Ty.expandFn_variants (s : SymbolicId) (b : Bool) (T : String) (τs : List Ty)
+    (V : List (Option (List Ty))) :
+    Ty.expandFn s b (.variants T τs V) =
+      .variants T τs (V.map (Option.map (List.map (Ty.expandFn s b)))) := by
+  simp only [Ty.expandFn, Ty.variants.injEq, true_and]
+  congr 1
+  funext υs?
+  cases υs? <;> rfl
 
 /-- `expand(s, b, Ω)` computed structurally (`Ty.expandFn`). -/
 def Env.expandFn (s : SymbolicId) (b : Bool) (Ω : Env) : Env :=

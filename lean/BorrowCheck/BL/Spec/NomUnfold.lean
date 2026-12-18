@@ -94,6 +94,18 @@ theorem Ty.atomsIn_congr {X : Type*} {f g : Option Lifetime → X} {va vb : Stri
     rw [List.map_congr_left fun x h => hs x (.inl (.inl h)),
       List.flatMap_congr fun τ h => ihs τ h (fun x hx => hs x (.inl (.inr ⟨τ, h, hx⟩))) (fun a ha => hv a (.inl ⟨τ, h, ha⟩)),
       ih (fun x hx => hs x (.inr hx)) (fun a ha => hv a (.inr ha))]
+  case variants =>
+    intro _ _ V _ ihV hs hv
+    simp only [Ty.slots, Variants.slots_eq, List.mem_flatMap] at hs
+    simp only [Ty.atomsIn, Variants.atomsIn_eq]
+    refine List.flatMap_congr fun υs? hmem => ?_
+    cases υs? with
+    | none => rfl
+    | some υs =>
+        simp only [Option.getD_some]
+        exact List.flatMap_congr fun υ hυ => ihV υs hmem υ hυ
+          (fun x hx => hs x ⟨some υs, hmem, υ, hυ, hx⟩)
+          (fun a ha => hv a (Ty.mem_allTypeVars_variants.mpr (.inr ⟨υs, hmem, υ, hυ, ha⟩)))
 
 theorem Ty.allTypeVars_resolve (sym : SymbolicId → Literal.Ty → Literal.Val) :
     ∀ (τ : Ty) {a : String}, a ∈ (τ.resolve sym).allTypeVars → a ∈ τ.allTypeVars := by
@@ -119,6 +131,14 @@ theorem Ty.allTypeVars_resolve (sym : SymbolicId → Literal.Ty → Literal.Val)
   case fnPtr =>
     intros; simp only [Ty.resolve, Ty.allTypeVars, Finset.mem_union, mem_foldl_allTypeVars_empty, List.mem_map] at *
     aesop
+  case variants =>
+    intro _ _ V _ ihV a h
+    rw [Ty.resolve_variants, Ty.mem_allTypeVars_variants] at h
+    rcases h with h | ⟨υs', hυs', υ', hυ', ha⟩
+    · simp at h
+    · obtain ⟨υs, hυs, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+      exact Ty.mem_allTypeVars_variants.mpr (.inr ⟨υs, hυs, υ, hυ, ihV υs hυs υ hυ ha⟩)
 
 theorem Ty.subst_congr_vars : ∀ (τ : Ty) {σ σ' : Subst}, σ.lftVars = σ'.lftVars →
     (∀ a ∈ τ.allTypeVars, σ.tyVars a = σ'.tyVars a) → τ.subst σ = τ.subst σ' := by
@@ -165,6 +185,15 @@ theorem Ty.subst_congr_vars : ∀ (τ : Ty) {σ σ' : Subst}, σ.lftVars = σ'.l
       fun a ha => by simp only [Subst.shift, h a ha]
     simp only [Ty.subst, LftVar.subst, hl, ih hl' fun a ha => hv a (.inr ha)]; congr 1
     exact List.map_congr_left fun τ' hτ' => ihs τ' hτ' hl' fun a ha => hv a (.inl ⟨τ', hτ', ha⟩)
+  case variants =>
+    intro _ τs V ihτ ihV σ σ' hl h
+    rw [Ty.subst_variants, Ty.subst_variants]
+    refine congrArg₂ (Ty.variants _) ?_ ?_
+    · exact List.map_congr_left fun τ hτ => ihτ τ hτ hl fun a ha =>
+        h a (Ty.mem_allTypeVars_variants.mpr (.inl (mem_foldl_allTypeVars_empty.mpr ⟨τ, hτ, ha⟩)))
+    · exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left fun υ hυ =>
+        ihV υs hυs υ hυ hl fun a ha =>
+          h a (Ty.mem_allTypeVars_variants.mpr (.inr ⟨υs, hυs, υ, hυ, ha⟩))
 
 /-- The code of a type depends on the codes of its type variables only. -/
 theorem Ty.code_congr_vars {X : Type*} (sym : SymbolicId → Literal.Ty → Literal.Val) {ck ck' : String → Ty}
@@ -217,6 +246,11 @@ theorem shareR_congr_codes {lft : Option Lifetime → A} {shp : String → Shape
     have hc := List.flatMap_congr fun τ (hτ : τ ∈ τs) => (Ty.code_congr_vars sym lft τ
       (fun a ha => (h a ⟨τ, hτ, ha⟩).1) (fun a ha => (h a ⟨τ, hτ, ha⟩).2)).2
     rw [hs, hk, hc]
+  case variants =>
+    intro _ _ V _ ihV h
+    simp only [shareR]
+    exact congrArg _ (shareVariants_congr 0 V fun υs hυs υ hυ => ihV υs hυs υ hυ fun a ha =>
+      h a (Ty.mem_allTypeVars_variants.mpr (.inr ⟨υs, hυs, υ, hυ, ha⟩)))
 
 /-- `shareR` reads the type variables of the type only, and no symbol of a symbol-free type. -/
 theorem shareR_congr_vars {lft : Option Lifetime → A} {shp shp' : String → Shape}
@@ -297,6 +331,19 @@ theorem shareR_congr_vars {lft : Option Lifetime → A} {shp shp' : String → S
     have hc : (τs.flatMap fun τ => (τ.resolve sym).atomsIn lft ca) = τs.flatMap fun τ => (τ.resolve sym').atomsIn lft ca :=
       List.flatMap_congr fun τ hτ => by rw [hr τ hτ]
     rw [hk, hc]
+  | variants T τs V _ ihV =>
+    simp only [shareR]
+    rw [List.map_congr_left fun τ hτ => shapeSubst_shape_congr τ fun a ha =>
+      hp a (Ty.mem_allTypeVars_variants.mpr (.inl (mem_foldl_allTypeVars_empty.mpr ⟨τ, hτ, ha⟩)))]
+    refine congrArg _ (shareVariants_congr 0 V fun υs hυs υ hυ => ?_)
+    have hpυ : ∀ a ∈ υ.allTypeVars, shp a = shp' a := fun a ha =>
+      hp a (Ty.mem_allTypeVars_variants.mpr (.inr ⟨υs, hυs, υ, hυ, ha⟩))
+    have htυ : ∀ a ∈ υ.allTypeVars, ty a = ty' a := fun a ha =>
+      ht a (Ty.mem_allTypeVars_variants.mpr (.inr ⟨υs, hυs, υ, hυ, ha⟩))
+    have hsυ : υ.symbolicIds = ∅ := Finset.eq_empty_iff_forall_notMem.mpr fun x hx => by
+      have : x ∈ (Ty.variants T τs V).symbolicIds := Ty.mem_symbolicIds_variants.mpr ⟨υs, hυs, υ, hυ, hx⟩
+      simp [hs] at this
+    exact ihV υs hυs υ hυ hpυ htυ hsυ (shapeSubst_shape_congr υ hpυ)
 
 end Vars
 
@@ -345,6 +392,12 @@ theorem shareIn_subst_wf {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty} (h : τ.WellFor
     show Share.fn (FnNode.ty (BCLeaf.ty _ (ι.shapeOf _))) _ (ι.shapeOf _) =
       Share.fn (FnNode.ty (BCLeaf.ty _ ((ι.subst σ).shapeOf _))) _ ((ι.subst σ).shapeOf _)
     rw [e, e1, e2]
+  | variants hv _ _ _ _ _ _ _ _ _ ihυ =>
+    subst hv
+    exact shareIn_subst_variants fun υs hυs υ hυ => by
+      obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+      obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hυ
+      exact ihυ n υs hn k hk
 
 end Subst
 

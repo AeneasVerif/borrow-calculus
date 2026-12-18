@@ -57,6 +57,16 @@ theorem Ty.atomsIn_shiftLft : ∀ (τ : Ty) (c : Nat), (τ.shiftLft c).atomsIn f
     intro c; simp only [Ty.shiftLft, Ty.atomsIn, Tys.atomsIn_eq, List.flatMap_map, LftVarConstraint.slots_shift, ih]
     rw [List.flatMap_congr fun τ h => ihs τ h (c + 1)]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ => intro c; simp only [Ty.shiftLft, Ty.atomsIn, ih₀, ih₁]
+  | variants T τs V _ ihV =>
+    intro c
+    rw [Ty.shiftLft_variants]
+    simp only [Ty.atomsIn, Variants.atomsIn_eq, List.flatMap_map]
+    refine List.flatMap_congr fun υs? hmem => ?_
+    cases υs? with
+    | none => rfl
+    | some υs =>
+        simp only [Option.map_some, Option.getD_some, List.flatMap_map]
+        exact List.flatMap_congr fun υ hυ => ihV υs hmem υ hυ c
 
 theorem LftVar.slot_subst (σ : Subst) :
     ∀ α : Option LftVar, (LftVar.slot (LftVar.subst σ α)).map f = (LftVar.slot α).map fun x => f (x.bind σ.lftVars)
@@ -99,6 +109,16 @@ theorem Ty.atomsIn_subst : ∀ (τ : Ty) (σ : Subst),
     rw [List.flatMap_congr fun τ h => ihs τ h σ.shift]
     simp only [Subst.shift, Ty.atomsIn_shiftLft]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ => intro σ; simp only [Ty.subst, Ty.atomsIn, ih₀, ih₁]
+  | variants T τs V _ ihV =>
+    intro σ
+    rw [Ty.subst_variants]
+    simp only [Ty.atomsIn, Variants.atomsIn_eq, List.flatMap_map]
+    refine List.flatMap_congr fun υs? hmem => ?_
+    cases υs? with
+    | none => rfl
+    | some υs =>
+        simp only [Option.map_some, Option.getD_some, List.flatMap_map]
+        exact List.flatMap_congr fun υ hυ => ihV υs hmem υ hυ σ
 
 theorem LftVar.mem_freeLifetimes_of_slot {α : Option LftVar} {x : Lifetime} (h : some x ∈ LftVar.slot α) :
     x ∈ LftVar.freeLifetimes α := by
@@ -185,6 +205,15 @@ theorem Ty.mem_lifetimes_of_slot : ∀ (τ : Ty) {x : Lifetime}, some x ∈ τ.s
       · exact .inl (.inl (LftVarConstraint.mem_lifetimes_iff.2 ⟨c, hc, .inr (LftVar.mem_freeLifetimes_of_slot h)⟩))
     · exact .inl (.inr (Tys.mem_foldl_lifetimes' hτ' (ihs τ' hτ' h)))
     · exact .inr (ih h)
+  case variants =>
+    intro _ _ V _ ihV x h
+    simp only [Ty.slots, Variants.slots_eq, List.mem_flatMap] at h
+    obtain ⟨υs?, hυs?, υ, hυ, hx⟩ := h
+    cases υs? with
+    | none => simp at hυ
+    | some υs =>
+        simp only [Option.getD_some] at hυ
+        exact Ty.mem_lifetimes_variants.mpr ⟨υs, hυs?, υ, hυ, ihV υs hυs? υ hυ hx⟩
 
 /-- The atoms of a type read by `f` depend on `f` at its slots only. -/
 theorem Ty.atomsIn_congr_lft {X : Type*} {f g : Option Lifetime → X} (va : String → List X) : ∀ τ : Ty,
@@ -243,6 +272,17 @@ theorem Ty.atomsIn_congr_lft {X : Type*} {f g : Option Lifetime → X} (va : Str
     simp only [Ty.atomsIn, Tys.atomsIn_eq]
     rw [List.map_congr_left fun x h => hs x (.inl (.inl h)),
       List.flatMap_congr fun τ hτ => ihs τ hτ fun x h => hs x (.inl (.inr ⟨τ, hτ, h⟩)), ih fun x h => hs x (.inr h)]
+  case variants =>
+    intro _ _ V _ ihV hs
+    simp only [Ty.slots, Variants.slots_eq, List.mem_flatMap] at hs
+    simp only [Ty.atomsIn, Variants.atomsIn_eq]
+    refine List.flatMap_congr fun υs? hmem => ?_
+    cases υs? with
+    | none => rfl
+    | some υs =>
+        simp only [Option.getD_some]
+        exact List.flatMap_congr fun υ hυ => ihV υs hmem υ hυ fun x hx =>
+          hs x ⟨some υs, hmem, υ, hυ, hx⟩
 
 
 theorem Ty.slots_shiftLft_length : ∀ (τ : Ty) (c : Nat), (τ.shiftLft c).slots.length = τ.slots.length := by
@@ -261,6 +301,15 @@ theorem Ty.slots_shiftLft_length : ∀ (τ : Ty) (c : Nat), (τ.shiftLft c).slot
     case adt => intro _ _ τs ih; simp [Ty.atomsIn, Ty.slots, List.length_flatMap, List.map_congr_left ih]
     case cons => intro _ _ _ υs _ ih; simp [Ty.atomsIn, Ty.slots, List.length_flatMap, List.map_congr_left ih]
     case fnPtr => intro _ _ τs τ ihs ih; simp [Ty.atomsIn, Ty.slots, List.length_flatMap, List.map_congr_left ihs, ih]
+    case variants =>
+      intro _ _ V _ ihV
+      simp only [Ty.atomsIn, Ty.slots, Variants.atomsIn_eq, Variants.slots_eq, List.length_flatMap]
+      refine congrArg List.sum (List.map_congr_left fun υs? hmem => ?_)
+      cases υs? with
+      | none => rfl
+      | some υs =>
+          simp only [Option.getD_some]
+          exact congrArg List.sum (List.map_congr_left (ihV υs hmem))
   rw [← e, ← e, h]
 
 /-- The atoms of a type read through codes whose atom lists fit their skeletons fit its skeleton. -/
@@ -304,6 +353,16 @@ theorem Ty.atomsIn_length_subst {X : Type*} (f : Option Lifetime → X) (va : St
       List.flatMap_map, List.length_map, ih σ.shift h', hC]
     congr 2
     exact congrArg List.sum (List.map_congr_left fun τ hτ => ihs τ hτ σ.shift h')
+  case variants =>
+    intro _ _ V _ ihV σ h
+    rw [Ty.subst_variants]
+    simp only [Ty.atomsIn, Ty.slots, Variants.atomsIn_eq, Variants.slots_eq, List.length_flatMap, List.flatMap_map]
+    refine congrArg List.sum (List.map_congr_left fun υs? hmem => ?_)
+    cases υs? with
+    | none => rfl
+    | some υs =>
+        simp only [Option.map_some, Option.getD_some, List.map_map]
+        exact congrArg List.sum (List.map_congr_left fun υ hυ => ihV υs hmem υ hυ σ h)
 
 
 
@@ -333,6 +392,12 @@ theorem Ty.resolve_open (βs : List (Option Lifetime)) :
   case fnPtr =>
     intro _ _ τs τ ihs ih k; simp only [Ty.open, Ty.resolve, List.map_map, ih]; congr 1
     exact List.map_congr_left fun τ h => ihs τ h (k + 1)
+  case variants =>
+    intro _ _ V _ ihV k
+    rw [Ty.open_variants, Ty.resolve_variants, Ty.resolve_variants, Ty.open_variants,
+      List.map_nil, Variants.map_optMap_map, Variants.map_optMap_map]
+    congr 1
+    exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left fun υ hυ => ihV υs hυs υ hυ k
 
 theorem Ty.resolve_close (βs : List Lifetime) :
     ∀ (τ : Ty) (k : Nat), (τ.close βs k).resolve sym = (τ.resolve sym).close βs k := by
@@ -357,6 +422,12 @@ theorem Ty.resolve_close (βs : List Lifetime) :
   case fnPtr =>
     intro _ _ τs τ ihs ih k; simp only [Ty.close, Ty.resolve, List.map_map, ih]; congr 1
     exact List.map_congr_left fun τ h => ihs τ h (k + 1)
+  case variants =>
+    intro _ _ V _ ihV k
+    rw [Ty.close_variants, Ty.resolve_variants, Ty.resolve_variants, Ty.close_variants,
+      List.map_nil, Variants.map_optMap_map, Variants.map_optMap_map]
+    congr 1
+    exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left fun υ hυ => ihV υs hυs υ hυ k
 
 /-- After `resolve`, every lifetime is a free lifetime outside the annotations of the original. -/
 theorem Ty.fullLifetimes_resolve : ∀ (τ : Ty) {x : Lifetime}, x ∈ (τ.resolve sym).fullLifetimes → x ∈ τ.lifetimes := by
@@ -413,6 +484,14 @@ theorem Ty.fullLifetimes_resolve : ∀ (τ : Ty) {x : Lifetime}, x ∈ (τ.resol
       obtain ⟨τ', hτ', rfl⟩ := List.mem_map.1 hτ
       exact .inl (.inr (Tys.mem_foldl_union_iff.2 (.inr ⟨τ', hτ', ihs τ' hτ' h⟩)))
     · exact .inr (ih h)
+  case variants =>
+    intro _ _ V _ ihV x h
+    rw [Ty.resolve_variants, Ty.mem_fullLifetimes_variants] at h
+    rcases h with h | ⟨υs', hυs', υ', hυ', hx⟩
+    · simp at h
+    · obtain ⟨υs, hυs, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+      exact Ty.mem_lifetimes_variants.mpr ⟨υs, hυs, υ, hυ, ihV υs hυs υ hυ hx⟩
 
 theorem Ty.mem_lifetimes_of_slot_resolve (τ : Ty) {x : Lifetime} (h : some x ∈ (τ.resolve sym).slots) :
     x ∈ τ.lifetimes :=

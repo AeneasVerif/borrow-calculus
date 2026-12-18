@@ -243,4 +243,29 @@ theorem look_narrow_showS (hΔ : Δ.WellFormed) (hd : Δ.HasTypeDecl T₀ T_d) (
 
 end Decl
 
+section Variants
+
+open BorrowCheck.BC FromBC
+
+variable [Adts] {T₀ : String} {τs : List Ty} {V : List (Option (List Ty))} {ι : Interp CAtom}
+
+/-- Case 3 after a look whose run carries the registry's datum, for a set of variants. -/
+theorem look_narrow_showS_variants
+    {w : World} {L : Slot → (Share CAtom BCK Shape × Loc) → Prop} {D : Atom → Prop}
+    (hD : ∀ a, D a → a ∈ w.dead) (hfun : ∀ t c₁ c₂, L t c₁ → L t c₂ → c₁ = c₂)
+    {X R U U' : Share CAtom BCK Shape} {a : CAtom} {ℓ : Loc} {ss : List SStepG} {k : Nat}
+    (hS : SetAtG (shareIn ι (.variants T₀ τs V)) (shareIn ι (variantsCtorTy T₀ τs V k)) U ss U')
+    (hrun : LookDomS w L D (fun c => ∃ b xs, c.1 = .con b k xs) (X, ℓ) U ss)
+    (hsat : Res L D (X, ℓ) R) (hle : w ⊩ R ≤ₕ .life .show a U) :
+    ∃ R'', Res L D (X, ℓ) R'' ∧ w ⊩ R'' ≤ₕ .life .show a U' := by
+  obtain ⟨R'', z, h1, h2, -, ⟨b, xs, rfl⟩, h5, h6⟩ := hrun.up (Q := fun z => ∃ b xs, z = .con b k xs) hD hfun
+    (fun ce R₀ ⟨b, xs, e⟩ hR => by
+      obtain ⟨c₁, ℓ₁⟩ := ce
+      dsimp only at e; subst e
+      obtain ⟨ρs, rfl, -, -⟩ := ResF.inv_con hR
+      exact ⟨_, hR, leHf_refl _ _, rfl, ⟨b, ρs, rfl⟩, walkDSN_variant_nil⟩) hsat
+  exact ⟨R'', h1, narrowHgS_showN_variants hS h5 (fun e h => dead_of_D hD h) h6 (leHf_trans h2 hle)⟩
+
+end Variants
+
 end BorrowCheck.BL.ResCore

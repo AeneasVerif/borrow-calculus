@@ -150,5 +150,13 @@ theorem Ty.LayoutEquivalent.access {D : DeclCtx} {v w : Ty}
           exact ⟨_, .baseOld hP rfl hPi, .ifThenElse rfl rfl ha hb⟩
       | derefBox he | derefMutBorrow he | derefShrBorrow he | enterMutLoan he
       | enterShrLoan he | enterResLoan he | fieldTuple he | fieldCons he => cases he
+  | variants hv hw hlenτ hτs hV hnone hlenυ hs ih =>
+      subst hv; subst hw
+      cases ha with
+      | base hP ht hPi =>
+          subst ht
+          exact ⟨_, .baseOld hP rfl hPi, .variants rfl rfl hlenτ hτs hV hnone hlenυ hs⟩
+      | derefBox he | derefMutBorrow he | derefShrBorrow he | enterMutLoan he
+      | enterShrLoan he | enterResLoan he | fieldTuple he | fieldCons he => cases he
 
 end BorrowCheck.BC

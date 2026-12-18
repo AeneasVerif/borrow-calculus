@@ -35,6 +35,11 @@ theorem Ty.resolve_resolveIte : ∀ τ : Ty, (τ.resolveIte sym).resolve sym = �
   case cons => intro _ _ τs υs _ ih₂; simp only [Ty.resolveIte, Ty.resolve, List.map_map]; congr 1; exact List.map_congr_left ih₂
   case fnPtr =>
     intro _ _ τs τ ihs ih; simp only [Ty.resolveIte, Ty.resolve, List.map_map, ih]; congr 1; exact List.map_congr_left ihs
+  case variants =>
+    intro _ _ V _ ihV
+    rw [Ty.resolveIte_variants, Ty.resolve_variants, Ty.resolve_variants, Variants.map_optMap_map]
+    congr 1
+    exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left (ihV υs hυs)
 
 theorem Ty.Formed.shape_resolveIte {D : DeclCtx} {τ : Ty} (h : τ.Formed D) : (τ.resolveIte sym).shape = τ.shape := by
   induction h with
@@ -49,6 +54,7 @@ theorem Ty.Formed.shape_resolveIte {D : DeclCtx} {τ : Ty} (h : τ.Formed D) : (
   | resLoan _ _ _ _ _ _ _ ih₂ _ => simp [Ty.resolveIte, Ty.shape, ih₂]
   | fnPtr _ _ ihs ih =>
     simp only [Ty.resolveIte, Ty.shape, List.map_map, ih]; congr 1; exact List.map_congr_left ihs
+  | variants => simp [Ty.resolveIte, Ty.shape]
 
 end ResolveIte
 
@@ -97,6 +103,21 @@ theorem Ty.WellFormed.resolveIte (sym : SymbolicId → Literal.Ty → Literal.Va
     exact .fnPtr rfl hlen hC
       (fun k hk => by simp only [List.getElem_map, ← Ty.resolveIte_open]; exact ihs k (by simpa using hk))
       (by rw [← Ty.resolveIte_open]; exact ih)
+  | @variants v T τs V T_d σ hv hτ hd hlτ hlV hσ hlen hcp hυ _ ihυ =>
+    subst hv
+    rw [Ty.resolveIte_variants]
+    refine .variants rfl hτ hd hlτ (by simp [hlV]) hσ (fun n υs' hn' => ?_) (fun n υs' hn' k hk hk' => ?_)
+      (fun n υs' hn' k hk => ?_)
+    · obtain ⟨υs, hn, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn'
+      simpa using hlen n υs hn
+    · obtain ⟨υs, hn, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn'
+      have hk₀ : k < υs.length := by simpa using hk
+      simp only [List.getElem_map]
+      exact (hcp n υs hn k hk₀ hk').trans (cmp (hυ n υs hn k hk₀) (ihυ n υs hn k hk₀))
+    · obtain ⟨υs, hn, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn'
+      have hk₀ : k < υs.length := by simpa using hk
+      simp only [List.getElem_map]
+      exact ihυ n υs hn k hk₀
 
 end BorrowCheck.BC
 
@@ -137,6 +158,10 @@ theorem shareR_resolveIte (sym : SymbolicId → Literal.Ty → Literal.Val) {A :
     have hr := Ty.resolve_resolveIte sym (Ty.fnPtr n C τs τ)
     simp only [Ty.resolveIte] at hr
     simp only [Ty.resolveIte, shareR, e, hr]
+  | variants _ _ _ ihV =>
+    rw [Ty.resolveIte_variants]
+    simp only [shareR]
+    exact congrArg _ (shareVariants_map_optMap 0 _ ihV)
 
 theorem shareIn_resolveIte {A : Type} (ι : Interp A) {D : DeclCtx} {T : Ty} (h : T.Formed D) :
     shareIn ι (T.resolveIte ι.sym) = shareIn ι T :=

@@ -120,7 +120,27 @@ inductive Ty where
   | fnPtr : Nat → List LftVarConstraint → List Ty → Ty → Ty
   | symbolic : SymbolicId → Literal.Ty → Ty
   | ifThenElse : SymbolicId → Ty → Ty → Ty
+  /-- `T⟨τs⟩.V`: a set of variants of `T`, represented as a list indexed by the
+      constructor indices: `V[n] = some υs` when the constructor `C_n`, with
+      current field types `υs`, is in the set, and `none` otherwise. The type
+      arguments record layout only. -/
+  | variants : String → List Ty → List (Option (List Ty)) → Ty
   deriving Inhabited
+
+public meta section
+/- Termination of the recursions into the field types `υs` of a set of variants
+   `T⟨τs⟩.V` (`υs` with `some υs ∈ V`, `υ ∈ υs`), which the default
+   `decreasing_trivial` does not see through `Option`. -/
+macro_rules | `(tactic| decreasing_trivial) => `(tactic| (subst_vars; have := List.sizeOf_lt_of_mem (by assumption : (_ : Ty) ∈ (_ : List Ty)); have := List.sizeOf_lt_of_mem (by assumption : some (_ : List Ty) ∈ (_ : List (Option (List Ty)))); simp only [Option.some.sizeOf_spec] at *; omega))
+
+end
+
+/-- `V(n)`: the field types of the constructor `C_n` in the set of variants `V`,
+    or `none` if `C_n` is not in the set (in particular if `n ≥ |V|`)
+    (`doc/BC/01-grammar.typ`). -/
+@[typst "vlookup" [true, true] false]
+def Variants.lookup (V : List (Option (List Ty))) (n : Nat) : Option (List Ty) :=
+  V[n]?.join
 
 /-- The BC type corresponding to a literal value. -/
 @[typst "vtype" [true] false]
@@ -147,7 +167,8 @@ def Ty.IsLitType : Ty → Prop
 
 /-- `lifetimes(τ)`: the free lifetimes occurring in a BC type, including the ones of
     the constraints of function pointers and ignoring layout annotations (bottom
-    annotations and the type arguments of unfolded constructors)
+    annotations and the type arguments of unfolded constructors and sets of
+    variants)
     (`doc/BC/04-lifetimes.typ`, § Bound lifetimes). -/
 @[typst "plfts" [true] false]
 def Ty.lifetimes : Ty → Finset Lifetime
@@ -176,6 +197,10 @@ def Ty.lifetimes : Ty → Finset Lifetime
         τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ ∪ τ.lifetimes
   | .symbolic _ _ => ∅
   | .ifThenElse _ τ₀ τ₁ => τ₀.lifetimes ∪ τ₁.lifetimes
+  | .variants _ _ V =>
+      V.foldl (fun acc υs? => acc ∪ match _ : υs? with
+        | none => ∅
+        | some υs => υs.foldl (fun acc υ => acc ∪ υ.lifetimes) ∅) ∅
 
 /-- `lifetimes(τs)`: the free lifetimes of a list of types. -/
 @[typst "plfts" [true] false]
@@ -185,7 +210,8 @@ def Tys.lifetimes (τs : List Ty) : Finset Lifetime :=
 /-- `∀ α? ∈ τ, P(α?)`: `P` holds for every (optional) lifetime occurring in
     `τ`, with the same traversal as `Ty.lifetimes`: the lifetimes of the
     constraints of function pointers are included, layout annotations (bottom
-    annotations and the type arguments of unfolded constructors) are ignored,
+    annotations and the type arguments of unfolded constructors and sets of
+    variants) are ignored,
     and the binders of function pointers are not opened (bound lifetimes are
     passed to `P` as they are) (`doc/BC/04-lifetimes.typ`, § Liveness,
     validity, and types with all-valid lifetimes). -/
@@ -211,6 +237,7 @@ def Ty.allLifetimes (P : Option LftVar → Prop) : Ty → Prop
         (∀ τ ∈ τs, τ.allLifetimes P) ∧ τ.allLifetimes P
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => τ₀.allLifetimes P ∧ τ₁.allLifetimes P
+  | .variants _ _ V => ∀ υs, some υs ∈ V → ∀ υ ∈ υs, υ.allLifetimes P
 
 /-- `symbolic_ids(τ)`: the symbolic ids occurring in `τ`, ignoring layout
     annotations (`doc/BC/01-grammar.typ`, *Symbolic values*). -/
@@ -232,6 +259,10 @@ def Ty.symbolicIds : Ty → Finset SymbolicId
   | .fnPtr _ _ τs τ => τs.foldl (fun acc τ => acc ∪ τ.symbolicIds) ∅ ∪ τ.symbolicIds
   | .symbolic s _ => {s}
   | .ifThenElse s τ₀ τ₁ => {s} ∪ τ₀.symbolicIds ∪ τ₁.symbolicIds
+  | .variants _ _ V =>
+      V.foldl (fun acc υs? => acc ∪ match _ : υs? with
+        | none => ∅
+        | some υs => υs.foldl (fun acc υ => acc ∪ υ.symbolicIds) ∅) ∅
 
 /-- Rename the symbolic ids of a type, preserving layout annotations. -/
 @[typst "tsubst" [true, true] false]
@@ -253,6 +284,10 @@ def Ty.substSymbolicIds (σ : SymbolicId → SymbolicId) : Ty → Ty
   | .fnPtr n C τs τ => .fnPtr n C (τs.map (substSymbolicIds σ)) (substSymbolicIds σ τ)
   | .symbolic s τ => .symbolic (σ s) τ
   | .ifThenElse s τ₀ τ₁ => .ifThenElse (σ s) (substSymbolicIds σ τ₀) (substSymbolicIds σ τ₁)
+  | .variants T τs V =>
+      .variants T τs (V.map fun υs? => match _ : υs? with
+        | none => none
+        | some υs => some (υs.map (substSymbolicIds σ)))
 
 /-! ### Bound lifetimes: shifting, opening and local closure
 
@@ -285,6 +320,10 @@ def Ty.shiftLft (c : Nat) : Ty → Ty
         (τs.map (shiftLft (c + 1))) (shiftLft (c + 1) τ)
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s (shiftLft c τ₀) (shiftLft c τ₁)
+  | .variants T τs V =>
+      .variants T (τs.map (shiftLft c)) (V.map fun υs? => match _ : υs? with
+        | none => none
+        | some υs => some (υs.map (shiftLft c)))
 
 /-- `open(βs, τ)`: open a type at the binder `k` (by default `0`, the body `τ`
     of a function pointer): replace every bound lifetime `⟨k, i⟩` by the
@@ -316,6 +355,10 @@ def Ty.open (βs : List (Option Lifetime)) (k : Nat := 0) : Ty → Ty
         (τs.map (Ty.open βs (k + 1))) (Ty.open βs (k + 1) τ)
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s (Ty.open βs k τ₀) (Ty.open βs k τ₁)
+  | .variants T τs V =>
+      .variants T (τs.map (Ty.open βs k)) (V.map fun υs? => match _ : υs? with
+        | none => none
+        | some υs => some (υs.map (Ty.open βs k)))
 
 /-- `close(βs, τ)`: close a type at the binder `k` (by default `0`: the free
     lifetimes `βs` of `τ` become the lifetimes bound by a new outermost binder),
@@ -348,6 +391,10 @@ def Ty.close (βs : List Lifetime) (k : Nat := 0) : Ty → Ty
         (τs.map (Ty.close βs (k + 1))) (Ty.close βs (k + 1) τ)
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s (Ty.close βs k τ₀) (Ty.close βs k τ₁)
+  | .variants T τs V =>
+      .variants T (τs.map (Ty.close βs k)) (V.map fun υs? => match _ : υs? with
+        | none => none
+        | some υs => some (υs.map (Ty.close βs k)))
 
 /-- `open(βs, C)` seen as constraints between optional free lifetimes
     (`LftVarConstraint.toFree`): the opened constraints of a function pointer, as
@@ -398,12 +445,25 @@ def Ty.ClosedIn (A : List Nat) : Ty → Prop
         Tys.ClosedIn (n :: A) τs ∧ Ty.ClosedIn (n :: A) τ
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => Ty.ClosedIn A τ₀ ∧ Ty.ClosedIn A τ₁
+  | .variants _ τs V => Tys.ClosedIn A τs ∧ Variants.ClosedIn A V
 
 /-- `closed_in(A, τs)`, pointwise. -/
 @[typst "pclosedin" [true, true] false]
 def Tys.ClosedIn (A : List Nat) : List Ty → Prop
   | [] => True
   | τ :: τs => Ty.ClosedIn A τ ∧ Tys.ClosedIn A τs
+
+/-- `closed_in(A, V)`: `closed_in(A, υs)` for every `some υs` of a set of variants. -/
+@[typst "pclosedin" [true, true] false]
+def Variants.ClosedIn (A : List Nat) : List (Option (List Ty)) → Prop
+  | [] => True
+  | υs? :: V => OptTys.ClosedIn A υs? ∧ Variants.ClosedIn A V
+
+/-- `closed_in(A, υs?)`: `closed_in(A, υs)` if `υs? = some υs`. -/
+@[typst "pclosedin" [true, true] false]
+def OptTys.ClosedIn (A : List Nat) : Option (List Ty) → Prop
+  | none => True
+  | some υs => Tys.ClosedIn A υs
 end
 
 /-- `closed(τ) ::= closed_in([], τ)`: `τ` has no dangling bound lifetimes. -/
@@ -443,6 +503,7 @@ attribute [typst "tbot" [true] false] Ty.bot
 attribute [typst "tfnptr" [true, true, true, false]] Ty.fnPtr
 attribute [typst "tsymb" [true, true] false] Ty.symbolic
 attribute [typst "tite" [true, true, true] false] Ty.ifThenElse
+attribute [typst "tvariants" [true, true, true]] Ty.variants
 attribute [typst "tbool"] Literal.Ty.bool
 attribute [typst "tlit" [true] false] Literal.Ty.int
 attribute [typst "tu8"] IntTy.u8

@@ -581,6 +581,145 @@ theorem subGH_consAdt [AdtsDecls D] (hD : D.WellFormed)
       fun i hi => headSInH_of hmono ((h i hi ι w ha hm).2.2.2 v hv hΑ).1 ((h i hi ι w ha hm).2.2.2 v hv hΑ).2⟩
 
 include hmono hmonoF in
+theorem subGH_variants {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+    {T : String} {τs τs' : List Ty} {V V' : List (Option (List Ty))} (e₀ : v₀ = .variants T τs V)
+    (e₁ : v₁ = .variants T τs' V') (hlenτ : τs.length = τs'.length)
+    (hc : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
+    (hsub : ∀ m, Variants.lookup V m ≠ Option.none → Variants.lookup V' m ≠ Option.none)
+    (hlenυ : ∀ m υs υs', Variants.lookup V m = some υs ∧ Variants.lookup V' m = some υs' → υs.length = υs'.length)
+    (h : ∀ m υs υs', Variants.lookup V m = some υs ∧ Variants.lookup V' m = some υs' →
+      ∀ i (hi : i < υs.length) (hi' : i < υs'.length), SubGH W A D G GF n Δ Γ Α υs[i] υs'[i])
+    (hin : InGH W A D G n Δ Γ Α v₀ v₁) (hinF : InFH W A D G GF n Δ Γ Α v₀ v₁) : SubGH W A D G GF n Δ Γ Α v₀ v₁ := by
+  subst e₀ e₁
+  intro ι w ha hm
+  have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hc
+  have hin' := hin ι w ha hm
+  have hinF' := hinF ι w ha hm
+  simp only [shareIn_variants, hs'] at hin' hinF' ⊢
+  have hmatch : ∀ x ∈ shareVariants ι.lft ι.args.shp ι.args.codeSk ι.args.codeAtoms ι.args.ty ι.sym 0 V,
+      ∃ υs υs', Variants.lookup V x.1 = some υs ∧ Variants.lookup V' x.1 = some υs' ∧
+        x.2 = υs.map (shareIn ι) ∧
+        (x.1, υs'.map (shareIn ι)) ∈
+          shareVariants ι.lft ι.args.shp ι.args.codeSk ι.args.codeAtoms ι.args.ty ι.sym 0 V' := by
+    intro x hx
+    obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp hx
+    have hne : Variants.lookup V' x.1 ≠ Option.none := hsub x.1 (by rw [hlu]; exact Option.some_ne_none _)
+    obtain ⟨υs', hlu'⟩ := Option.ne_none_iff_exists'.mp hne
+    exact ⟨υs, υs', hlu, hlu', heq, mem_shareVariants_iff.mpr ⟨υs', hlu', rfl⟩⟩
+  refine ⟨variant_leR_variant fun x hx => ?_, fun m hmn v hv => paysN_variant fun x hx => ?_,
+    ⟨hinF', stepF_variant fun x hx => ?_⟩, fun v hv hΑ => ⟨hin' v hv hΑ, headS_variant fun x hx => ?_⟩⟩
+  · obtain ⟨υs, υs', hlu, hlu', heq, hx'⟩ := hmatch x hx
+    refine ⟨_, hx', rfl, ?_⟩
+    rw [heq]
+    refine forall₂_of_getElem (by simpa using hlenυ x.1 υs υs' ⟨hlu, hlu'⟩) fun i h₁ h₂ => ?_
+    have hi : i < υs.length := by simpa using h₁
+    have hi' : i < υs'.length := by simpa using h₂
+    simp only [List.getElem_map]
+    exact (h x.1 υs υs' ⟨hlu, hlu'⟩ i hi hi' ι w ha hm).1
+  · obtain ⟨υs, υs', hlu, hlu', heq, hx'⟩ := hmatch x hx
+    refine ⟨_, hx', rfl, ?_⟩
+    rw [heq]
+    refine forall₂_of_getElem (by simpa using hlenυ x.1 υs υs' ⟨hlu, hlu'⟩) fun i h₁ h₂ k hk => ?_
+    have hi : i < υs.length := by simpa using h₁
+    have hi' : i < υs'.length := by simpa using h₂
+    simp only [List.getElem_map]
+    exact (h x.1 υs υs' ⟨hlu, hlu'⟩ i hi hi' ι w ha hm).2.1 k (by omega) v hv
+  · obtain ⟨υs, υs', hlu, hlu', heq, hx'⟩ := hmatch x hx
+    refine ⟨_, hx', rfl, ?_⟩
+    rw [heq]
+    refine forall₂_of_getElem (by simpa using hlenυ x.1 υs υs' ⟨hlu, hlu'⟩) fun i h₁ h₂ => ?_
+    have hi : i < υs.length := by simpa using h₁
+    have hi' : i < υs'.length := by simpa using h₂
+    simp only [List.getElem_map]
+    exact upF_prem hmonoF (h x.1 υs υs' ⟨hlu, hlu'⟩ i hi hi' ι w ha hm).1
+      (h x.1 υs υs' ⟨hlu, hlu'⟩ i hi hi' ι w ha hm).2.2.1
+  · obtain ⟨υs, υs', hlu, hlu', heq, hx'⟩ := hmatch x hx
+    refine ⟨_, hx', rfl, ?_⟩
+    rw [heq]
+    refine forall₂_of_getElem (by simpa using hlenυ x.1 υs υs' ⟨hlu, hlu'⟩) fun i h₁ h₂ => ?_
+    have hi : i < υs.length := by simpa using h₁
+    have hi' : i < υs'.length := by simpa using h₂
+    obtain ⟨g, st⟩ := (h x.1 υs υs' ⟨hlu, hlu'⟩ i hi hi' ι w ha hm).2.2.2 v hv hΑ
+    simp only [List.getElem_map]
+    exact headSInH_of hmono g st
+
+theorem subGH_consVariants {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty} {T : String} {k : Nat} {τs υs : List Ty}
+    {V : List (Option (List Ty))} (e₀ : v₀ = .cons T k τs υs) (e₁ : v₁ = .variants T τs V)
+    (hk : Variants.lookup V k = some υs) (hnone : ∀ k', k' ≠ k → Variants.lookup V k' = Option.none)
+    (hin : InGH W A D G n Δ Γ Α v₀ v₁) (hinF : InFH W A D G GF n Δ Γ Α v₀ v₁) : SubGH W A D G GF n Δ Γ Α v₀ v₁ := by
+  subst e₀ e₁
+  exact subGH_of_leHf (fun _ _ _ _ _ _ => by rw [shareIn_variants_singleton hk hnone]; exact leHf_refl _ _) hin hinF
+
+include hmono hmonoF in
+theorem subGH_variantsCons {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty}
+    {T : String} {k : Nat} {τs τs' υs υs' : List Ty} {V : List (Option (List Ty))}
+    (e₀ : v₀ = .variants T τs V) (e₁ : v₁ = .cons T k τs' υs') (hlenτ : τs.length = τs'.length)
+    (hc : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
+    (hk : Variants.lookup V k = some υs) (hnone : ∀ k', k' ≠ k → Variants.lookup V k' = Option.none)
+    (hlenυ : υs.length = υs'.length) (h : ∀ i (hi : i < υs.length), SubGH W A D G GF n Δ Γ Α υs[i] υs'[i])
+    (hin : InGH W A D G n Δ Γ Α v₀ v₁) (hinF : InFH W A D G GF n Δ Γ Α v₀ v₁) : SubGH W A D G GF n Δ Γ Α v₀ v₁ := by
+  subst e₀ e₁
+  intro ι w ha hm
+  rw [shareIn_variants_singleton hk hnone]
+  exact subGH_cons hmono hmonoF rfl rfl hlenτ hc hlenυ h
+    (fun ι' w' ha' hm' => by have := hin ι' w' ha' hm'; rwa [shareIn_variants_singleton hk hnone] at this)
+    (fun ι' w' ha' hm' => by have := hinF ι' w' ha' hm'; rwa [shareIn_variants_singleton hk hnone] at this)
+    ι w ha hm
+
+include hmono hmonoF in
+theorem subGH_variantsAdt [AdtsDecls D] (hD : D.WellFormed)
+    {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl}
+    {αs' : List (Option Lifetime)} {τs τs' : List Ty} {V : List (Option (List Ty))} {σ : Subst}
+    (e₀ : v₀ = .variants T τs V) (e₁ : v₁ = .adt T (αs'.map LftVar.ofOpt) τs')
+    (hd : D.HasTypeDecl T T_d) (hlenτ : τs.length = τs'.length) (hτd : τs'.length = T_d.typeVars.length)
+    (hc : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) (hVlen : V.length = T_d.constructors.length)
+    (hσ : σ = T_d.substParams αs' τs')
+    (hlenυ : ∀ m υs, Variants.lookup V m = some υs → υs.length = (T_d.ctor m).fields.length)
+    (h : ∀ m υs, Variants.lookup V m = some υs → ∀ i (hi : i < υs.length) (hi' : i < (T_d.ctor m).fields.length),
+      SubGH W A D G GF n Δ Γ Α υs[i] (Ty.subst σ (T_d.ctor m).fields[i]))
+    (hin : InGH W A D G n Δ Γ Α v₀ v₁) (hinF : InFH W A D G GF n Δ Γ Α v₀ v₁) : SubGH W A D G GF n Δ Γ Α v₀ v₁ := by
+  subst e₀ e₁ hσ
+  intro ι w ha hm
+  have hsim : ∀ m, m ≤ n → ∀ v, w ≤ v → PaysN (UptoO LeHf (CandH D G) v) (dead v) m
+      (shareIn ι (.variants T τs V)) (shareIn ι (.adt T (αs'.map LftVar.ofOpt) τs')) :=
+    fun m hmn v hv => paysN_variantsAdt hD hd hτd hVlen hlenυ fun k υs hlu i hi hi' j hj =>
+      (h k υs hlu i hi hi' ι w ha hm).2.1 j (by omega) v hv
+  have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hc
+  have hup : ∀ u : W, u ⊩ _ ≤ₕ _ := fun u => inst_leHf_shareIn_adt (ι := ι) (w := u) hD hd (αs := αs') hτd
+  have hin' := hin ι w ha hm
+  have hinF' := hinF ι w ha hm
+  refine ⟨?_, hsim, ⟨hinF', ?_⟩, fun v hv hΑ => ⟨hin' v hv hΑ, ?_⟩⟩
+  · rw [shareIn_variants, hs']
+    refine leR_trans (variant_leR_variant fun x hx => ?_) (leHf_leR (hup w))
+    obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp hx
+    change x.2 = υs.map (shareIn ι) at heq
+    have hmlt : x.1 < T_d.constructors.length := hVlen ▸ Variants.lt_length_of_lookup hlu
+    refine ⟨_, mem_instAlts hmlt, rfl, ?_⟩
+    rw [heq]
+    exact forall₂_fields (hlenυ x.1 υs hlu) fun i hi =>
+      (h x.1 υs hlu i hi ((hlenυ x.1 υs hlu) ▸ hi) ι w ha hm).1
+  · rw [shareIn_variants, hs']
+    refine frH_trans (stepF_variant fun x hx => ?_) (frH_of_leHf (hup w))
+    obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp hx
+    change x.2 = υs.map (shareIn ι) at heq
+    have hmlt : x.1 < T_d.constructors.length := hVlen ▸ Variants.lt_length_of_lookup hlu
+    refine ⟨_, mem_instAlts hmlt, rfl, ?_⟩
+    rw [heq]
+    exact forall₂_fields (g := fun υ => shareIn ι (υ.subst (T_d.substParams αs' τs'))) (hlenυ x.1 υs hlu)
+      fun i hi => upF_prem hmonoF (h x.1 υs hlu i hi ((hlenυ x.1 υs hlu) ▸ hi) ι w ha hm).1
+        (h x.1 υs hlu i hi ((hlenυ x.1 υs hlu) ▸ hi) ι w ha hm).2.2.1
+  · rw [shareIn_variants, hs']
+    refine HeadSO.trans (headS_variant fun x hx => ?_) (headSO_leHf (hup v))
+    obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp hx
+    change x.2 = υs.map (shareIn ι) at heq
+    have hmlt : x.1 < T_d.constructors.length := hVlen ▸ Variants.lt_length_of_lookup hlu
+    refine ⟨_, mem_instAlts hmlt, rfl, ?_⟩
+    rw [heq]
+    exact forall₂_fields (g := fun υ => shareIn ι (υ.subst (T_d.substParams αs' τs'))) (hlenυ x.1 υs hlu)
+      fun i hi => headSInH_of hmono ((h x.1 υs hlu i hi ((hlenυ x.1 υs hlu) ▸ hi) ι w ha hm).2.2.2 v hv hΑ).1
+        ((h x.1 υs hlu i hi ((hlenυ x.1 υs hlu) ▸ hi) ι w ha hm).2.2.2 v hv hΑ).2
+
+include hmono hmonoF in
 theorem subGH_adtStruct [AdtsDecls D] (hD : D.WellFormed)
     {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)}
     {τs τs' υs : List Ty} {σ : Subst} (e₀ : v₀ = .adt T (αs.map LftVar.ofOpt) τs) (e₁ : v₁ = .cons T 0 τs' υs)
@@ -886,6 +1025,31 @@ theorem forgGH_cons {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {T : St
     rintro _ ⟨υ, hυ, rfl⟩
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hυ
     exact (h i hi ι w ha hm).2 hin v hv hΑ
+
+theorem forgGH_variants {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {T : String} {τs : List Ty}
+    {V : List (Option (List Ty))} (e : v = .variants T τs V)
+    (h : ∀ m υs, Variants.lookup V m = some υs → ∀ i (hi : i < υs.length), ForgGH W A D G n Δ Γ Α inside υs[i]) :
+    ForgGH W A D G n Δ Γ Α inside v := by
+  subst e
+  intro ι w ha hm
+  simp only [shareIn_variants]
+  refine ⟨fun v hv o ho => ?_, fun hin v hv hΑ => ?_⟩
+  · cases ho with
+    | @variant m _ _ x σ _ hx hσ hd =>
+      obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp hx
+      change x.2 = υs.map (shareIn ι) at heq
+      rw [heq] at hσ
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.1 hσ
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hυ
+      exact PayN.down ((h x.1 υs hlu i hi ι w ha hm).1 v hv) (by omega) o hd
+  · simp only [Share.complete_variant]
+    intro x hx σ hσ
+    obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp hx
+    change x.2 = υs.map (shareIn ι) at heq
+    rw [heq] at hσ
+    obtain ⟨υ, hυ, rfl⟩ := List.mem_map.1 hσ
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hυ
+    exact (h x.1 υs hlu i hi ι w ha hm).2 hin v hv hΑ
 
 theorem forgGH_ifThenElse {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v τ₀ τ₁ : Ty} {s : SymbolicId}
     (e : v = .ifThenElse s τ₀ τ₁) (h₀ : ForgGH W A D G n Δ Γ Α inside τ₀) (h₁ : ForgGH W A D G n Δ Γ Α inside τ₁) :

@@ -524,6 +524,91 @@ def SubtypeBlock.LegacyMinor.m58_symbolic {a : DeclCtx} {a_1 : TyVarCtx} (motive
 def SubtypeBlock.LegacyMinor.m59_ifThenElse {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
   ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v τ₀ τ₁ : Ty} {s : SymbolicId} (a_2 : v = Ty.ifThenElse s τ₀ τ₁) (a_3 : Forgettable a a_1 Γ Α inside τ₀) (a_4 : Forgettable a a_1 Γ Α inside τ₁), motive_3 Γ Α inside τ₀ a_3 → motive_3 Γ Α inside τ₁ a_4 → motive_3 Γ Α inside v (Forgettable.ifThenElse a_2 a_3 a_4)
 
+/-- The minor premise of the rule `variants`. -/
+def SubtypeBlock.LegacyMinor.m60_variants {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx)
+    → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty)
+      → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {τs τs' :
+      List Ty} {V V' : List (Option (List Ty))} {σ : Subst} (a_2 : v₀ = Ty.variants T τs V)
+        (a_3 : v₁ = Ty.variants T τs' V') (a_4 : DeclCtx.HasTypeDecl a T T_d)
+          (hlenτ : τs.length = τs'.length) (a_5 : τs'.length = T_d.typeVars.length) (a_6 : ∀ (j : ℕ)
+      (hj : j < τs.length), Compat a τs[j] τs'[j]) (a_7 : V.length = V'.length)
+        (a_8 : V'.length = T_d.constructors.length) (a_9 : ∀
+      (n : ℕ), Variants.lookup V n ≠ none → Variants.lookup V' n ≠ none) (a_10 : ∀ (n : ℕ)
+      (υs υs' : List Ty), Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+        υs.length = υs'.length) (a_11 : ∀ (n : ℕ) (υs υs' : List Ty),
+      Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' → ∀ (k : ℕ)
+        (hk : k < υs.length) (hk' : k < υs'.length), SubtypeM a a_1 Γ Α m υs[k] υs'[k])
+          (a_12 : σ = T_d.substParams T_d.emptyLftArgs τs') (a_13 : ∀ (n : ℕ) (υs' : List Ty),
+      Variants.lookup V n = none ∧ Variants.lookup V' n = some υs' → υs'.length =
+        (T_d.ctor n).fields.length) (a_14 : ∀ (n : ℕ) (υs' : List Ty),
+      Variants.lookup V n = none ∧ Variants.lookup V' n = some υs' → ∀ (k : ℕ) (hk : k < υs'.length)
+        (hk' : k < (T_d.ctor n).fields.length), Compat a (Ty.subst σ (T_d.ctor n).fields[k])
+          υs'[k]), (∀ (n : ℕ) (υs υs' : List Ty)
+      (h : Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs') (k : ℕ)
+        (hk : k < υs.length) (hk' : k < υs'.length), motive_1 Γ Α m υs[k] υs'[k]
+          (a_11 n υs υs' h k hk hk')) → motive_1 Γ Α m v₀ v₁
+            (SubtypeM.variants a_2 a_3 a_4 hlenτ a_5 a_6 a_7 a_8 a_9 a_10 a_11 a_12 a_13 a_14)
+
+/-- The minor premise of the rule `consVariants`. -/
+def SubtypeBlock.LegacyMinor.m61_consVariants {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 :
+    (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty)
+      → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {n : ℕ}
+      {τs υs : List Ty} {V : List (Option (List Ty))} (a_2 : v₀ = Ty.cons T n τs υs)
+        (a_3 : v₁ = Ty.variants T τs V) (a_4 : DeclCtx.HasTypeDecl a T T_d)
+          (a_5 : V.length = T_d.constructors.length) (a_6 : Variants.lookup V n = some υs) (a_7 : ∀
+      (n' : ℕ), n' ≠ n → Variants.lookup V n' = none), motive_1 Γ Α m v₀ v₁
+        (SubtypeM.consVariants a_2 a_3 a_4 a_5 a_6 a_7)
+
+/-- The minor premise of the rule `variantsCons`. -/
+def SubtypeBlock.LegacyMinor.m64_variantsCons {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 :
+    (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty)
+      → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {n : ℕ}
+      {τs τs' υs υs' : List Ty} {V : List (Option (List Ty))} (a_2 : v₀ = Ty.variants T τs V)
+        (a_3 : v₁ = Ty.cons T n τs' υs') (hT : DeclCtx.HasTypeDecl a T T_d)
+          (hV : V.length = T_d.constructors.length) (hlenτ : τs.length = τs'.length) (a_4 : ∀
+      (j : ℕ) (hj : j < τs.length), Compat a τs[j] τs'[j]) (a_5 : Variants.lookup V n = some υs)
+        (a_6 : ∀ (n' : ℕ), n' ≠ n → Variants.lookup V n' = none) (hlenυ : υs.length = υs'.length)
+          (a_7 : ∀ (k : ℕ) (hk : k < υs.length), SubtypeM a a_1 Γ Α m υs[k] υs'[k]), (∀ (k : ℕ)
+      (hk : k < υs.length), motive_1 Γ Α m υs[k] υs'[k] (a_7 k hk)) → motive_1 Γ Α m v₀ v₁
+        (SubtypeM.variantsCons a_2 a_3 hT hV hlenτ a_4 a_5 a_6 hlenυ a_7)
+
+/-- The minor premise of the rule `variantsAdt`. -/
+def SubtypeBlock.LegacyMinor.m62_variantsAdt {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 :
+    (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty)
+      → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {αs' :
+      List (Option Lifetime)} {τs τs' : List Ty} {V : List (Option (List Ty))} {σ : Subst}
+        (a_2 : v₀ = Ty.variants T τs V) (a_3 : v₁ = Ty.adt T (List.map LftVar.ofOpt αs') τs')
+          (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : αs'.length = T_d.lifetimes.length)
+            (hlenτ : τs.length = τs'.length) (a_6 : τs'.length = T_d.typeVars.length) (a_7 : ∀
+      (j : ℕ) (hj : j < τs.length), Compat a τs[j] τs'[j])
+        (a_8 : V.length = T_d.constructors.length)
+          (a_9 : σ = T_d.substParams αs' τs') (a_10 : ∀ (n : ℕ) (υs : List Ty),
+      Variants.lookup V n = some υs → υs.length = (T_d.ctor n).fields.length) (a_11 : ∀ (n : ℕ)
+      (υs : List Ty), Variants.lookup V n = some υs → ∀ (k : ℕ) (hk : k < υs.length) (hk' : k <
+      (T_d.ctor n).fields.length), SubtypeM a a_1 Γ Α m υs[k] (Ty.subst σ (T_d.ctor n).fields[k])),
+        (∀ (n : ℕ) (υs : List Ty) (h : Variants.lookup V n = some υs) (k : ℕ) (hk : k < υs.length)
+      (hk' : k < (T_d.ctor n).fields.length), motive_1 Γ Α m υs[k] (Ty.subst σ
+      (T_d.ctor n).fields[k]) (a_11 n υs h k hk hk')) → motive_1 Γ Α m v₀ v₁
+        (SubtypeM.variantsAdt a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 a_9 a_10 a_11)
+
+/-- The minor premise of the rule `variants` (`Forgettable`). -/
+def SubtypeBlock.LegacyMinor.m63_variants {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx)
+    → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) :
+      Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {T : String} {T_d : TypeDecl} {τs : List Ty}
+      {V : List (Option (List Ty))} (a_2 : v = Ty.variants T τs V)
+        (a_3 : DeclCtx.HasTypeDecl a T T_d) (a_4 : T_d.typeVars.length = τs.length)
+          (a_5 : V.length = T_d.constructors.length) (a_6 : ∀ (n : ℕ) (υs : List Ty),
+      Variants.lookup V n = some υs → υs.length = (T_d.ctor n).fields.length) (a_7 : ∀ (n : ℕ)
+      (υs : List Ty), Variants.lookup V n = some υs → ∀ (k : ℕ) (hk : k < υs.length),
+        Forgettable a a_1 Γ Α inside υs[k]), (∀ (n : ℕ) (υs : List Ty)
+      (h : Variants.lookup V n = some υs) (k : ℕ) (hk : k < υs.length), motive_3 Γ Α inside υs[k]
+        (a_7 n υs h k hk)) → motive_3 Γ Α inside v (Forgettable.variants a_2 a_3 a_4 a_5 a_6 a_7)
+
 theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_2 : (a_2 : LftCtx) → (a_3 : SubtypeMode) → (a_4 : Variance) → (a_5 a_6 : Ty) → SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop}
     (o_refl : SubtypeBlock.LegacyMinor.m0_refl motive_1)
     (o_transRule : SubtypeBlock.LegacyMinor.m1_transRule motive_1)
@@ -557,6 +642,10 @@ theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 :
     (o_symbolicElim : SubtypeBlock.LegacyMinor.m29_symbolicElim motive_1)
     (o_symbolicSubtype : SubtypeBlock.LegacyMinor.m30_symbolicSubtype motive_1)
     (o_ifThenElse : SubtypeBlock.LegacyMinor.m31_ifThenElse motive_1)
+    (o_variants : SubtypeBlock.LegacyMinor.m60_variants motive_1)
+    (o_consVariants : SubtypeBlock.LegacyMinor.m61_consVariants motive_1)
+    (o_variantsCons : SubtypeBlock.LegacyMinor.m64_variantsCons motive_1)
+    (o_variantsAdt : SubtypeBlock.LegacyMinor.m62_variantsAdt motive_1)
     (o_sharedShrLoanLeft : SubtypeBlock.LegacyMinor.m32_sharedShrLoanLeft motive_1)
     (o_sharedBot : SubtypeBlock.LegacyMinor.m33_sharedBot motive_1)
     (o_sharedMutBorrowDeadRight : SubtypeBlock.LegacyMinor.m34_sharedMutBorrowDeadRight motive_1)
@@ -585,16 +674,84 @@ theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 :
     (of_fnPtr : SubtypeBlock.LegacyMinor.m57_fnPtr motive_3)
     (of_symbolic : SubtypeBlock.LegacyMinor.m58_symbolic motive_3)
     (of_ifThenElse : SubtypeBlock.LegacyMinor.m59_ifThenElse motive_3)
+    (of_variants : SubtypeBlock.LegacyMinor.m63_variants motive_3)
     : (∀ {a_2 : LftCtx} {a_3 : LftSet} {a_4 : SubtypeMode} {a_5 a_6 : Ty} (t : SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6), motive_1 a_2 a_3 a_4 a_5 a_6 t) ∧
       (∀ {a_2 : LftCtx} {a_3 : SubtypeMode} {a_4 : Variance} {a_5 a_6 : Ty} (t : SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6), motive_2 a_2 a_3 a_4 a_5 a_6 t) ∧
       (∀ {a_2 : LftCtx} {a_3 : LftSet} {a_4 : Bool} {a_5 : Ty} (t : Forgettable a a_1 a_2 a_3 a_4 a_5), motive_3 a_2 a_3 a_4 a_5 t) := by
-  refine (fun n_refl n_transRule n_literalValue n_mutBorrow n_shrBorrow n_resBorrow n_resBorrowActivate n_resBorrowRight n_mutLoan n_shrLoan n_shrLoanSubsumed n_resLoan n_resLoanActivate n_resLoanDeadRight n_box n_bot n_mutBorrowDeadRight n_shrBorrowDeadRight n_mutLoanDeadLeft n_mutLoanRightForget n_mutLoanRight n_shrLoanDeadLeft n_shrLoanRight n_tuple n_adt n_cons n_consAdt n_adtStruct n_fnPtr n_symbolicElim n_symbolicSubtype n_ifThenElse n_sharedBot n_sharedMutBorrowDeadRight n_sharedShrBorrowDeadRight n_sharedMutLoanRight n_sharedShrLoanLeft n_sharedResLoan n_sharedResLoanActivate n_covariant n_contravariant n_invariant nf_subtype nf_var nf_box nf_lit nf_bot nf_fnPtr nf_tuple nf_mutBorrow nf_shrBorrow nf_resBorrow nf_mutLoan nf_shrLoan nf_resLoan nf_adt nf_cons nf_struct nf_symbolic nf_ifThenElse =>
+  refine (fun n_refl n_transRule n_literalValue n_mutBorrow n_shrBorrow n_resBorrow
+      n_resBorrowActivate n_resBorrowRight n_mutLoan n_shrLoan n_shrLoanSubsumed n_resLoan
+        n_resLoanActivate n_resLoanDeadRight n_box n_bot n_mutBorrowDeadRight n_shrBorrowDeadRight
+          n_mutLoanDeadLeft n_mutLoanRightForget n_mutLoanRight n_shrLoanDeadLeft n_shrLoanRight
+            n_tuple n_adt n_cons n_consAdt n_adtStruct n_fnPtr n_symbolicElim n_symbolicSubtype
+              n_ifThenElse n_variants n_consVariants n_variantsCons n_variantsAdt n_sharedBot
+                n_sharedMutBorrowDeadRight n_sharedShrBorrowDeadRight n_sharedMutLoanRight
+                  n_sharedShrLoanLeft n_sharedResLoan n_sharedResLoanActivate n_covariant
+                    n_contravariant n_invariant nf_subtype nf_var nf_box nf_lit nf_bot nf_fnPtr
+                      nf_tuple nf_mutBorrow nf_shrBorrow nf_resBorrow nf_mutLoan nf_shrLoan
+                        nf_resLoan nf_adt nf_cons nf_struct nf_symbolic nf_ifThenElse nf_variants =>
     ⟨fun t => SubtypeM.rec (motive_1 := motive_1) (motive_2 := motive_2)
-      (motive_3 := motive_3) n_refl n_transRule n_literalValue n_mutBorrow n_shrBorrow n_resBorrow n_resBorrowActivate n_resBorrowRight n_mutLoan n_shrLoan n_shrLoanSubsumed n_resLoan n_resLoanActivate n_resLoanDeadRight n_box n_bot n_mutBorrowDeadRight n_shrBorrowDeadRight n_mutLoanDeadLeft n_mutLoanRightForget n_mutLoanRight n_shrLoanDeadLeft n_shrLoanRight n_tuple n_adt n_cons n_consAdt n_adtStruct n_fnPtr n_symbolicElim n_symbolicSubtype n_ifThenElse n_sharedBot n_sharedMutBorrowDeadRight n_sharedShrBorrowDeadRight n_sharedMutLoanRight n_sharedShrLoanLeft n_sharedResLoan n_sharedResLoanActivate n_covariant n_contravariant n_invariant nf_subtype nf_var nf_box nf_lit nf_bot nf_fnPtr nf_tuple nf_mutBorrow nf_shrBorrow nf_resBorrow nf_mutLoan nf_shrLoan nf_resLoan nf_adt nf_cons nf_struct nf_symbolic nf_ifThenElse t,
+      (motive_3 := motive_3) n_refl n_transRule n_literalValue n_mutBorrow n_shrBorrow n_resBorrow
+          n_resBorrowActivate n_resBorrowRight n_mutLoan n_shrLoan n_shrLoanSubsumed n_resLoan
+            n_resLoanActivate n_resLoanDeadRight n_box n_bot n_mutBorrowDeadRight
+              n_shrBorrowDeadRight n_mutLoanDeadLeft n_mutLoanRightForget n_mutLoanRight
+                n_shrLoanDeadLeft n_shrLoanRight n_tuple n_adt n_cons n_consAdt n_adtStruct n_fnPtr
+                  n_symbolicElim n_symbolicSubtype n_ifThenElse n_variants n_consVariants
+                    n_variantsCons n_variantsAdt n_sharedBot n_sharedMutBorrowDeadRight
+                      n_sharedShrBorrowDeadRight n_sharedMutLoanRight n_sharedShrLoanLeft
+                        n_sharedResLoan n_sharedResLoanActivate n_covariant n_contravariant
+                          n_invariant nf_subtype nf_var nf_box nf_lit nf_bot nf_fnPtr nf_tuple
+                            nf_mutBorrow nf_shrBorrow nf_resBorrow nf_mutLoan nf_shrLoan nf_resLoan
+                              nf_adt nf_cons nf_struct nf_symbolic nf_ifThenElse nf_variants t,
     fun t => SubtypeMV.rec (motive_1 := motive_1) (motive_2 := motive_2)
-      (motive_3 := motive_3) n_refl n_transRule n_literalValue n_mutBorrow n_shrBorrow n_resBorrow n_resBorrowActivate n_resBorrowRight n_mutLoan n_shrLoan n_shrLoanSubsumed n_resLoan n_resLoanActivate n_resLoanDeadRight n_box n_bot n_mutBorrowDeadRight n_shrBorrowDeadRight n_mutLoanDeadLeft n_mutLoanRightForget n_mutLoanRight n_shrLoanDeadLeft n_shrLoanRight n_tuple n_adt n_cons n_consAdt n_adtStruct n_fnPtr n_symbolicElim n_symbolicSubtype n_ifThenElse n_sharedBot n_sharedMutBorrowDeadRight n_sharedShrBorrowDeadRight n_sharedMutLoanRight n_sharedShrLoanLeft n_sharedResLoan n_sharedResLoanActivate n_covariant n_contravariant n_invariant nf_subtype nf_var nf_box nf_lit nf_bot nf_fnPtr nf_tuple nf_mutBorrow nf_shrBorrow nf_resBorrow nf_mutLoan nf_shrLoan nf_resLoan nf_adt nf_cons nf_struct nf_symbolic nf_ifThenElse t,
+      (motive_3 := motive_3) n_refl n_transRule n_literalValue n_mutBorrow n_shrBorrow n_resBorrow
+          n_resBorrowActivate n_resBorrowRight n_mutLoan n_shrLoan n_shrLoanSubsumed n_resLoan
+            n_resLoanActivate n_resLoanDeadRight n_box n_bot n_mutBorrowDeadRight
+              n_shrBorrowDeadRight n_mutLoanDeadLeft n_mutLoanRightForget n_mutLoanRight
+                n_shrLoanDeadLeft n_shrLoanRight n_tuple n_adt n_cons n_consAdt n_adtStruct n_fnPtr
+                  n_symbolicElim n_symbolicSubtype n_ifThenElse n_variants n_consVariants
+                    n_variantsCons n_variantsAdt n_sharedBot n_sharedMutBorrowDeadRight
+                      n_sharedShrBorrowDeadRight n_sharedMutLoanRight n_sharedShrLoanLeft
+                        n_sharedResLoan n_sharedResLoanActivate n_covariant n_contravariant
+                          n_invariant nf_subtype nf_var nf_box nf_lit nf_bot nf_fnPtr nf_tuple
+                            nf_mutBorrow nf_shrBorrow nf_resBorrow nf_mutLoan nf_shrLoan nf_resLoan
+                              nf_adt nf_cons nf_struct nf_symbolic nf_ifThenElse nf_variants t,
     fun t => Forgettable.rec (motive_1 := motive_1) (motive_2 := motive_2)
-      (motive_3 := motive_3) n_refl n_transRule n_literalValue n_mutBorrow n_shrBorrow n_resBorrow n_resBorrowActivate n_resBorrowRight n_mutLoan n_shrLoan n_shrLoanSubsumed n_resLoan n_resLoanActivate n_resLoanDeadRight n_box n_bot n_mutBorrowDeadRight n_shrBorrowDeadRight n_mutLoanDeadLeft n_mutLoanRightForget n_mutLoanRight n_shrLoanDeadLeft n_shrLoanRight n_tuple n_adt n_cons n_consAdt n_adtStruct n_fnPtr n_symbolicElim n_symbolicSubtype n_ifThenElse n_sharedBot n_sharedMutBorrowDeadRight n_sharedShrBorrowDeadRight n_sharedMutLoanRight n_sharedShrLoanLeft n_sharedResLoan n_sharedResLoanActivate n_covariant n_contravariant n_invariant nf_subtype nf_var nf_box nf_lit nf_bot nf_fnPtr nf_tuple nf_mutBorrow nf_shrBorrow nf_resBorrow nf_mutLoan nf_shrLoan nf_resLoan nf_adt nf_cons nf_struct nf_symbolic nf_ifThenElse t⟩) ?n_refl ?n_transRule ?n_literalValue ?n_mutBorrow ?n_shrBorrow ?n_resBorrow ?n_resBorrowActivate ?n_resBorrowRight ?n_mutLoan ?n_shrLoan ?n_shrLoanSubsumed ?n_resLoan ?n_resLoanActivate ?n_resLoanDeadRight ?n_box ?n_bot ?n_mutBorrowDeadRight ?n_shrBorrowDeadRight ?n_mutLoanDeadLeft ?n_mutLoanRightForget ?n_mutLoanRight ?n_shrLoanDeadLeft ?n_shrLoanRight ?n_tuple ?n_adt ?n_cons ?n_consAdt ?n_adtStruct ?n_fnPtr ?n_symbolicElim ?n_symbolicSubtype ?n_ifThenElse ?n_sharedBot ?n_sharedMutBorrowDeadRight ?n_sharedShrBorrowDeadRight ?n_sharedMutLoanRight ?n_sharedShrLoanLeft ?n_sharedResLoan ?n_sharedResLoanActivate ?n_covariant ?n_contravariant ?n_invariant ?nf_subtype ?nf_var ?nf_box ?nf_lit ?nf_bot ?nf_fnPtr ?nf_tuple ?nf_mutBorrow ?nf_shrBorrow ?nf_resBorrow ?nf_mutLoan ?nf_shrLoan ?nf_resLoan ?nf_adt ?nf_cons ?nf_struct ?nf_symbolic ?nf_ifThenElse
+      (motive_3 := motive_3) n_refl n_transRule n_literalValue n_mutBorrow n_shrBorrow n_resBorrow
+          n_resBorrowActivate n_resBorrowRight n_mutLoan n_shrLoan n_shrLoanSubsumed n_resLoan
+            n_resLoanActivate n_resLoanDeadRight n_box n_bot n_mutBorrowDeadRight
+              n_shrBorrowDeadRight n_mutLoanDeadLeft n_mutLoanRightForget n_mutLoanRight
+                n_shrLoanDeadLeft n_shrLoanRight n_tuple n_adt n_cons n_consAdt n_adtStruct n_fnPtr
+                  n_symbolicElim n_symbolicSubtype n_ifThenElse n_variants n_consVariants
+                    n_variantsCons n_variantsAdt n_sharedBot n_sharedMutBorrowDeadRight
+                      n_sharedShrBorrowDeadRight n_sharedMutLoanRight n_sharedShrLoanLeft
+                        n_sharedResLoan n_sharedResLoanActivate n_covariant n_contravariant
+                          n_invariant nf_subtype nf_var nf_box nf_lit nf_bot nf_fnPtr nf_tuple
+                            nf_mutBorrow nf_shrBorrow nf_resBorrow nf_mutLoan nf_shrLoan nf_resLoan
+                              nf_adt nf_cons nf_struct nf_symbolic nf_ifThenElse nf_variants t⟩)
+                                ?n_refl ?n_transRule ?n_literalValue ?n_mutBorrow ?n_shrBorrow
+                                  ?n_resBorrow ?n_resBorrowActivate ?n_resBorrowRight ?n_mutLoan
+                                    ?n_shrLoan ?n_shrLoanSubsumed ?n_resLoan ?n_resLoanActivate
+                                      ?n_resLoanDeadRight ?n_box ?n_bot ?n_mutBorrowDeadRight
+                                        ?n_shrBorrowDeadRight ?n_mutLoanDeadLeft
+                                          ?n_mutLoanRightForget ?n_mutLoanRight ?n_shrLoanDeadLeft
+                                            ?n_shrLoanRight ?n_tuple ?n_adt ?n_cons ?n_consAdt
+                                              ?n_adtStruct ?n_fnPtr ?n_symbolicElim
+                                                ?n_symbolicSubtype ?n_ifThenElse ?n_variants
+                                                  ?n_consVariants ?n_variantsCons ?n_variantsAdt
+                                                    ?n_sharedBot ?n_sharedMutBorrowDeadRight
+                                                      ?n_sharedShrBorrowDeadRight
+                                                        ?n_sharedMutLoanRight ?n_sharedShrLoanLeft
+                                                          ?n_sharedResLoan ?n_sharedResLoanActivate
+                                                            ?n_covariant ?n_contravariant
+                                                              ?n_invariant ?nf_subtype ?nf_var
+                                                                ?nf_box ?nf_lit ?nf_bot ?nf_fnPtr
+                                                                  ?nf_tuple ?nf_mutBorrow
+                                                                    ?nf_shrBorrow ?nf_resBorrow
+                                                                      ?nf_mutLoan ?nf_shrLoan
+                                                                        ?nf_resLoan ?nf_adt ?nf_cons
+                                                                          ?nf_struct ?nf_symbolic
+                                                                            ?nf_ifThenElse
+                                                                              ?nf_variants
   case n_refl =>
     intro Γ Α m τ
     exact o_refl rfl
@@ -745,6 +902,14 @@ theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 :
     exact o_symbolicSubtype
   case n_ifThenElse =>
     exact o_ifThenElse
+  case n_variants =>
+    exact o_variants
+  case n_consVariants =>
+    exact o_consVariants
+  case n_variantsCons =>
+    exact o_variantsCons
+  case n_variantsAdt =>
+    exact o_variantsAdt
   case n_sharedBot =>
     intro Γ Α m v₁ τ τ_p hm he₁ hc
     exact o_sharedBot hm rfl he₁ hc
@@ -838,6 +1003,8 @@ theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 :
     exact of_symbolic
   case nf_ifThenElse =>
     exact of_ifThenElse
+  case nf_variants =>
+    exact of_variants
 
 theorem SubtypeM.recOldRaw {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_2 : (a_2 : LftCtx) → (a_3 : SubtypeMode) → (a_4 : Variance) → (a_5 a_6 : Ty) → SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6 → Prop} {motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop} :
     (refl : SubtypeBlock.LegacyMinor.m0_refl motive_1) →
@@ -872,6 +1039,10 @@ theorem SubtypeM.recOldRaw {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : Lft
     (symbolicElim : SubtypeBlock.LegacyMinor.m29_symbolicElim motive_1) →
     (symbolicSubtype : SubtypeBlock.LegacyMinor.m30_symbolicSubtype motive_1) →
     (ifThenElse : SubtypeBlock.LegacyMinor.m31_ifThenElse motive_1) →
+    (variants : SubtypeBlock.LegacyMinor.m60_variants motive_1) →
+    (consVariants : SubtypeBlock.LegacyMinor.m61_consVariants motive_1) →
+    (variantsCons : SubtypeBlock.LegacyMinor.m64_variantsCons motive_1) →
+    (variantsAdt : SubtypeBlock.LegacyMinor.m62_variantsAdt motive_1) →
     (sharedShrLoanLeft : SubtypeBlock.LegacyMinor.m32_sharedShrLoanLeft motive_1) →
     (sharedBot : SubtypeBlock.LegacyMinor.m33_sharedBot motive_1) →
     (sharedMutBorrowDeadRight : SubtypeBlock.LegacyMinor.m34_sharedMutBorrowDeadRight motive_1) →
@@ -900,9 +1071,30 @@ theorem SubtypeM.recOldRaw {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : Lft
     (fnPtr : SubtypeBlock.LegacyMinor.m57_fnPtr motive_3) →
     (symbolic : SubtypeBlock.LegacyMinor.m58_symbolic motive_3) →
     (ifThenElse : SubtypeBlock.LegacyMinor.m59_ifThenElse motive_3) →
+    (variants : SubtypeBlock.LegacyMinor.m63_variants motive_3) →
     ∀ {a_2 : LftCtx} {a_3 : LftSet} {a_4 : SubtypeMode} {a_5 a_6 : Ty} (t : SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6), motive_1 a_2 a_3 a_4 a_5 a_6 t := by
-  intro o_refl o_transRule o_literalValue o_mutBorrow o_shrBorrow o_mutLoan o_shrLoan o_resBorrow o_resBorrowActivate o_resBorrowRight o_resLoan o_resLoanActivate o_resLoanDeadRight o_shrLoanSubsumed o_box o_tuple o_bot o_mutLoanDeadLeft o_shrLoanDeadLeft o_mutLoanRightForget o_mutLoanRight o_shrLoanRight o_mutBorrowDeadRight o_shrBorrowDeadRight o_adt o_cons o_consAdt o_adtStruct o_fnPtr o_symbolicElim o_symbolicSubtype o_ifThenElse o_sharedShrLoanLeft o_sharedBot o_sharedMutBorrowDeadRight o_sharedShrBorrowDeadRight o_sharedMutLoanRight o_sharedResLoan o_sharedResLoanActivate o_covariant o_contravariant o_invariant of_subtype of_var of_box of_tuple of_lit of_mutBorrow of_shrBorrow of_mutLoan of_shrLoan of_resBorrow of_resLoan of_adt of_cons of_struct of_bot of_fnPtr of_symbolic of_ifThenElse
-  exact (SubtypeBlock.recOldAux o_refl o_transRule o_literalValue o_mutBorrow o_shrBorrow o_mutLoan o_shrLoan o_resBorrow o_resBorrowActivate o_resBorrowRight o_resLoan o_resLoanActivate o_resLoanDeadRight o_shrLoanSubsumed o_box o_tuple o_bot o_mutLoanDeadLeft o_shrLoanDeadLeft o_mutLoanRightForget o_mutLoanRight o_shrLoanRight o_mutBorrowDeadRight o_shrBorrowDeadRight o_adt o_cons o_consAdt o_adtStruct o_fnPtr o_symbolicElim o_symbolicSubtype o_ifThenElse o_sharedShrLoanLeft o_sharedBot o_sharedMutBorrowDeadRight o_sharedShrBorrowDeadRight o_sharedMutLoanRight o_sharedResLoan o_sharedResLoanActivate o_covariant o_contravariant o_invariant of_subtype of_var of_box of_tuple of_lit of_mutBorrow of_shrBorrow of_mutLoan of_shrLoan of_resBorrow of_resLoan of_adt of_cons of_struct of_bot of_fnPtr of_symbolic of_ifThenElse).1
+  intro o_refl o_transRule o_literalValue o_mutBorrow o_shrBorrow o_mutLoan o_shrLoan o_resBorrow
+    o_resBorrowActivate o_resBorrowRight o_resLoan o_resLoanActivate o_resLoanDeadRight
+    o_shrLoanSubsumed o_box o_tuple o_bot o_mutLoanDeadLeft o_shrLoanDeadLeft o_mutLoanRightForget
+    o_mutLoanRight o_shrLoanRight o_mutBorrowDeadRight o_shrBorrowDeadRight o_adt o_cons o_consAdt
+    o_adtStruct o_fnPtr o_symbolicElim o_symbolicSubtype o_ifThenElse o_variants o_consVariants
+    o_variantsCons o_variantsAdt o_sharedShrLoanLeft o_sharedBot o_sharedMutBorrowDeadRight
+    o_sharedShrBorrowDeadRight o_sharedMutLoanRight o_sharedResLoan o_sharedResLoanActivate
+    o_covariant o_contravariant o_invariant of_subtype of_var of_box of_tuple of_lit of_mutBorrow
+    of_shrBorrow of_mutLoan of_shrLoan of_resBorrow of_resLoan of_adt of_cons of_struct of_bot
+    of_fnPtr of_symbolic of_ifThenElse of_variants
+  exact (SubtypeBlock.recOldAux o_refl o_transRule o_literalValue o_mutBorrow o_shrBorrow o_mutLoan
+      o_shrLoan o_resBorrow o_resBorrowActivate o_resBorrowRight o_resLoan o_resLoanActivate
+        o_resLoanDeadRight o_shrLoanSubsumed o_box o_tuple o_bot o_mutLoanDeadLeft o_shrLoanDeadLeft
+          o_mutLoanRightForget o_mutLoanRight o_shrLoanRight o_mutBorrowDeadRight
+            o_shrBorrowDeadRight o_adt o_cons o_consAdt o_adtStruct o_fnPtr o_symbolicElim
+              o_symbolicSubtype o_ifThenElse o_variants o_consVariants o_variantsCons o_variantsAdt
+                o_sharedShrLoanLeft o_sharedBot o_sharedMutBorrowDeadRight
+                  o_sharedShrBorrowDeadRight o_sharedMutLoanRight o_sharedResLoan
+                    o_sharedResLoanActivate o_covariant o_contravariant o_invariant of_subtype
+                      of_var of_box of_tuple of_lit of_mutBorrow of_shrBorrow of_mutLoan of_shrLoan
+                        of_resBorrow of_resLoan of_adt of_cons of_struct of_bot of_fnPtr of_symbolic
+                          of_ifThenElse of_variants).1
 
 /- The recursor of the subtyping block, with the former rules (concluding on
    `SubtypeM`). -/
@@ -941,6 +1133,10 @@ theorem SubtypeMV.recOldRaw {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : Lf
     (symbolicElim : SubtypeBlock.LegacyMinor.m29_symbolicElim motive_1) →
     (symbolicSubtype : SubtypeBlock.LegacyMinor.m30_symbolicSubtype motive_1) →
     (ifThenElse : SubtypeBlock.LegacyMinor.m31_ifThenElse motive_1) →
+    (variants : SubtypeBlock.LegacyMinor.m60_variants motive_1) →
+    (consVariants : SubtypeBlock.LegacyMinor.m61_consVariants motive_1) →
+    (variantsCons : SubtypeBlock.LegacyMinor.m64_variantsCons motive_1) →
+    (variantsAdt : SubtypeBlock.LegacyMinor.m62_variantsAdt motive_1) →
     (sharedShrLoanLeft : SubtypeBlock.LegacyMinor.m32_sharedShrLoanLeft motive_1) →
     (sharedBot : SubtypeBlock.LegacyMinor.m33_sharedBot motive_1) →
     (sharedMutBorrowDeadRight : SubtypeBlock.LegacyMinor.m34_sharedMutBorrowDeadRight motive_1) →
@@ -969,9 +1165,30 @@ theorem SubtypeMV.recOldRaw {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : Lf
     (fnPtr : SubtypeBlock.LegacyMinor.m57_fnPtr motive_3) →
     (symbolic : SubtypeBlock.LegacyMinor.m58_symbolic motive_3) →
     (ifThenElse : SubtypeBlock.LegacyMinor.m59_ifThenElse motive_3) →
+    (variants : SubtypeBlock.LegacyMinor.m63_variants motive_3) →
     ∀ {a_2 : LftCtx} {a_3 : SubtypeMode} {a_4 : Variance} {a_5 a_6 : Ty} (t : SubtypeMV a a_1 a_2 a_3 a_4 a_5 a_6), motive_2 a_2 a_3 a_4 a_5 a_6 t := by
-  intro o_refl o_transRule o_literalValue o_mutBorrow o_shrBorrow o_mutLoan o_shrLoan o_resBorrow o_resBorrowActivate o_resBorrowRight o_resLoan o_resLoanActivate o_resLoanDeadRight o_shrLoanSubsumed o_box o_tuple o_bot o_mutLoanDeadLeft o_shrLoanDeadLeft o_mutLoanRightForget o_mutLoanRight o_shrLoanRight o_mutBorrowDeadRight o_shrBorrowDeadRight o_adt o_cons o_consAdt o_adtStruct o_fnPtr o_symbolicElim o_symbolicSubtype o_ifThenElse o_sharedShrLoanLeft o_sharedBot o_sharedMutBorrowDeadRight o_sharedShrBorrowDeadRight o_sharedMutLoanRight o_sharedResLoan o_sharedResLoanActivate o_covariant o_contravariant o_invariant of_subtype of_var of_box of_tuple of_lit of_mutBorrow of_shrBorrow of_mutLoan of_shrLoan of_resBorrow of_resLoan of_adt of_cons of_struct of_bot of_fnPtr of_symbolic of_ifThenElse
-  exact (SubtypeBlock.recOldAux o_refl o_transRule o_literalValue o_mutBorrow o_shrBorrow o_mutLoan o_shrLoan o_resBorrow o_resBorrowActivate o_resBorrowRight o_resLoan o_resLoanActivate o_resLoanDeadRight o_shrLoanSubsumed o_box o_tuple o_bot o_mutLoanDeadLeft o_shrLoanDeadLeft o_mutLoanRightForget o_mutLoanRight o_shrLoanRight o_mutBorrowDeadRight o_shrBorrowDeadRight o_adt o_cons o_consAdt o_adtStruct o_fnPtr o_symbolicElim o_symbolicSubtype o_ifThenElse o_sharedShrLoanLeft o_sharedBot o_sharedMutBorrowDeadRight o_sharedShrBorrowDeadRight o_sharedMutLoanRight o_sharedResLoan o_sharedResLoanActivate o_covariant o_contravariant o_invariant of_subtype of_var of_box of_tuple of_lit of_mutBorrow of_shrBorrow of_mutLoan of_shrLoan of_resBorrow of_resLoan of_adt of_cons of_struct of_bot of_fnPtr of_symbolic of_ifThenElse).2.1
+  intro o_refl o_transRule o_literalValue o_mutBorrow o_shrBorrow o_mutLoan o_shrLoan o_resBorrow
+    o_resBorrowActivate o_resBorrowRight o_resLoan o_resLoanActivate o_resLoanDeadRight
+    o_shrLoanSubsumed o_box o_tuple o_bot o_mutLoanDeadLeft o_shrLoanDeadLeft o_mutLoanRightForget
+    o_mutLoanRight o_shrLoanRight o_mutBorrowDeadRight o_shrBorrowDeadRight o_adt o_cons o_consAdt
+    o_adtStruct o_fnPtr o_symbolicElim o_symbolicSubtype o_ifThenElse o_variants o_consVariants
+    o_variantsCons o_variantsAdt o_sharedShrLoanLeft o_sharedBot o_sharedMutBorrowDeadRight
+    o_sharedShrBorrowDeadRight o_sharedMutLoanRight o_sharedResLoan o_sharedResLoanActivate
+    o_covariant o_contravariant o_invariant of_subtype of_var of_box of_tuple of_lit of_mutBorrow
+    of_shrBorrow of_mutLoan of_shrLoan of_resBorrow of_resLoan of_adt of_cons of_struct of_bot
+    of_fnPtr of_symbolic of_ifThenElse of_variants
+  exact (SubtypeBlock.recOldAux o_refl o_transRule o_literalValue o_mutBorrow o_shrBorrow o_mutLoan
+      o_shrLoan o_resBorrow o_resBorrowActivate o_resBorrowRight o_resLoan o_resLoanActivate
+        o_resLoanDeadRight o_shrLoanSubsumed o_box o_tuple o_bot o_mutLoanDeadLeft o_shrLoanDeadLeft
+          o_mutLoanRightForget o_mutLoanRight o_shrLoanRight o_mutBorrowDeadRight
+            o_shrBorrowDeadRight o_adt o_cons o_consAdt o_adtStruct o_fnPtr o_symbolicElim
+              o_symbolicSubtype o_ifThenElse o_variants o_consVariants o_variantsCons o_variantsAdt
+                o_sharedShrLoanLeft o_sharedBot o_sharedMutBorrowDeadRight
+                  o_sharedShrBorrowDeadRight o_sharedMutLoanRight o_sharedResLoan
+                    o_sharedResLoanActivate o_covariant o_contravariant o_invariant of_subtype
+                      of_var of_box of_tuple of_lit of_mutBorrow of_shrBorrow of_mutLoan of_shrLoan
+                        of_resBorrow of_resLoan of_adt of_cons of_struct of_bot of_fnPtr of_symbolic
+                          of_ifThenElse of_variants).2.1
 
 /- The recursor of the subtyping block, with the former rules (concluding on
    `SubtypeMV`). -/
@@ -1010,6 +1227,10 @@ theorem Forgettable.recOldRaw {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : 
     (symbolicElim : SubtypeBlock.LegacyMinor.m29_symbolicElim motive_1) →
     (symbolicSubtype : SubtypeBlock.LegacyMinor.m30_symbolicSubtype motive_1) →
     (ifThenElse : SubtypeBlock.LegacyMinor.m31_ifThenElse motive_1) →
+    (variants : SubtypeBlock.LegacyMinor.m60_variants motive_1) →
+    (consVariants : SubtypeBlock.LegacyMinor.m61_consVariants motive_1) →
+    (variantsCons : SubtypeBlock.LegacyMinor.m64_variantsCons motive_1) →
+    (variantsAdt : SubtypeBlock.LegacyMinor.m62_variantsAdt motive_1) →
     (sharedShrLoanLeft : SubtypeBlock.LegacyMinor.m32_sharedShrLoanLeft motive_1) →
     (sharedBot : SubtypeBlock.LegacyMinor.m33_sharedBot motive_1) →
     (sharedMutBorrowDeadRight : SubtypeBlock.LegacyMinor.m34_sharedMutBorrowDeadRight motive_1) →
@@ -1038,9 +1259,30 @@ theorem Forgettable.recOldRaw {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 : 
     (fnPtr : SubtypeBlock.LegacyMinor.m57_fnPtr motive_3) →
     (symbolic : SubtypeBlock.LegacyMinor.m58_symbolic motive_3) →
     (ifThenElse : SubtypeBlock.LegacyMinor.m59_ifThenElse motive_3) →
+    (variants : SubtypeBlock.LegacyMinor.m63_variants motive_3) →
     ∀ {a_2 : LftCtx} {a_3 : LftSet} {a_4 : Bool} {a_5 : Ty} (t : Forgettable a a_1 a_2 a_3 a_4 a_5), motive_3 a_2 a_3 a_4 a_5 t := by
-  intro o_refl o_transRule o_literalValue o_mutBorrow o_shrBorrow o_mutLoan o_shrLoan o_resBorrow o_resBorrowActivate o_resBorrowRight o_resLoan o_resLoanActivate o_resLoanDeadRight o_shrLoanSubsumed o_box o_tuple o_bot o_mutLoanDeadLeft o_shrLoanDeadLeft o_mutLoanRightForget o_mutLoanRight o_shrLoanRight o_mutBorrowDeadRight o_shrBorrowDeadRight o_adt o_cons o_consAdt o_adtStruct o_fnPtr o_symbolicElim o_symbolicSubtype o_ifThenElse o_sharedShrLoanLeft o_sharedBot o_sharedMutBorrowDeadRight o_sharedShrBorrowDeadRight o_sharedMutLoanRight o_sharedResLoan o_sharedResLoanActivate o_covariant o_contravariant o_invariant of_subtype of_var of_box of_tuple of_lit of_mutBorrow of_shrBorrow of_mutLoan of_shrLoan of_resBorrow of_resLoan of_adt of_cons of_struct of_bot of_fnPtr of_symbolic of_ifThenElse
-  exact (SubtypeBlock.recOldAux o_refl o_transRule o_literalValue o_mutBorrow o_shrBorrow o_mutLoan o_shrLoan o_resBorrow o_resBorrowActivate o_resBorrowRight o_resLoan o_resLoanActivate o_resLoanDeadRight o_shrLoanSubsumed o_box o_tuple o_bot o_mutLoanDeadLeft o_shrLoanDeadLeft o_mutLoanRightForget o_mutLoanRight o_shrLoanRight o_mutBorrowDeadRight o_shrBorrowDeadRight o_adt o_cons o_consAdt o_adtStruct o_fnPtr o_symbolicElim o_symbolicSubtype o_ifThenElse o_sharedShrLoanLeft o_sharedBot o_sharedMutBorrowDeadRight o_sharedShrBorrowDeadRight o_sharedMutLoanRight o_sharedResLoan o_sharedResLoanActivate o_covariant o_contravariant o_invariant of_subtype of_var of_box of_tuple of_lit of_mutBorrow of_shrBorrow of_mutLoan of_shrLoan of_resBorrow of_resLoan of_adt of_cons of_struct of_bot of_fnPtr of_symbolic of_ifThenElse).2.2
+  intro o_refl o_transRule o_literalValue o_mutBorrow o_shrBorrow o_mutLoan o_shrLoan o_resBorrow
+    o_resBorrowActivate o_resBorrowRight o_resLoan o_resLoanActivate o_resLoanDeadRight
+    o_shrLoanSubsumed o_box o_tuple o_bot o_mutLoanDeadLeft o_shrLoanDeadLeft o_mutLoanRightForget
+    o_mutLoanRight o_shrLoanRight o_mutBorrowDeadRight o_shrBorrowDeadRight o_adt o_cons o_consAdt
+    o_adtStruct o_fnPtr o_symbolicElim o_symbolicSubtype o_ifThenElse o_variants o_consVariants
+    o_variantsCons o_variantsAdt o_sharedShrLoanLeft o_sharedBot o_sharedMutBorrowDeadRight
+    o_sharedShrBorrowDeadRight o_sharedMutLoanRight o_sharedResLoan o_sharedResLoanActivate
+    o_covariant o_contravariant o_invariant of_subtype of_var of_box of_tuple of_lit of_mutBorrow
+    of_shrBorrow of_mutLoan of_shrLoan of_resBorrow of_resLoan of_adt of_cons of_struct of_bot
+    of_fnPtr of_symbolic of_ifThenElse of_variants
+  exact (SubtypeBlock.recOldAux o_refl o_transRule o_literalValue o_mutBorrow o_shrBorrow o_mutLoan
+      o_shrLoan o_resBorrow o_resBorrowActivate o_resBorrowRight o_resLoan o_resLoanActivate
+        o_resLoanDeadRight o_shrLoanSubsumed o_box o_tuple o_bot o_mutLoanDeadLeft o_shrLoanDeadLeft
+          o_mutLoanRightForget o_mutLoanRight o_shrLoanRight o_mutBorrowDeadRight
+            o_shrBorrowDeadRight o_adt o_cons o_consAdt o_adtStruct o_fnPtr o_symbolicElim
+              o_symbolicSubtype o_ifThenElse o_variants o_consVariants o_variantsCons o_variantsAdt
+                o_sharedShrLoanLeft o_sharedBot o_sharedMutBorrowDeadRight
+                  o_sharedShrBorrowDeadRight o_sharedMutLoanRight o_sharedResLoan
+                    o_sharedResLoanActivate o_covariant o_contravariant o_invariant of_subtype
+                      of_var of_box of_tuple of_lit of_mutBorrow of_shrBorrow of_mutLoan of_shrLoan
+                        of_resBorrow of_resLoan of_adt of_cons of_struct of_bot of_fnPtr of_symbolic
+                          of_ifThenElse of_variants).2.2
 
 /- The recursor of the subtyping block, with the former rules (concluding on
    `Forgettable`). -/
@@ -1241,6 +1483,84 @@ def SubtypeBlock.LegacyCase.SubtypeM.c38_sharedResLoanActivate {a : DeclCtx} {a_
     (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
   ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {α β : Option Lifetime} {τ_p τ_c τ_f : Ty} (a_2 : m = SubtypeMode.shared) (a_3 : v₀ = Ty.resLoan (α >>= fun a => pure (LftVar.free a)) τ_p τ_c (β >>= fun a => pure (LftVar.free a)) τ_f) (a_4 : v₁ = Ty.mutLoan (β >>= fun a => pure (LftVar.free a)) τ_f) (a_5 : LftDead Γ α) (a_6 : Compat a τ_p τ_c) (a_7 : Compat a τ_c τ_f), motive Γ Α m v₀ v₁ (SubtypeM.sharedResLoanActivate a_2 a_3 a_4 a_5 a_6 a_7)
 
+/-- The case of the rule `variants`. -/
+def SubtypeBlock.LegacyCase.SubtypeM.c60_variants {a : DeclCtx} {a_1 : TyVarCtx}
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty)
+        → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {τs τs' :
+      List Ty} {V V' : List (Option (List Ty))} {σ : Subst} (a_2 : v₀ = Ty.variants T τs V)
+        (a_3 : v₁ = Ty.variants T τs' V') (a_4 : DeclCtx.HasTypeDecl a T T_d)
+          (hlenτ : τs.length = τs'.length) (a_5 : τs'.length = T_d.typeVars.length) (a_6 : ∀ (j : ℕ)
+      (hj : j < τs.length), Compat a τs[j] τs'[j]) (a_7 : V.length = V'.length)
+        (a_8 : V'.length = T_d.constructors.length) (a_9 : ∀
+      (n : ℕ), Variants.lookup V n ≠ none → Variants.lookup V' n ≠ none) (a_10 : ∀ (n : ℕ)
+      (υs υs' : List Ty), Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+        υs.length = υs'.length) (a_11 : ∀ (n : ℕ) (υs υs' : List Ty),
+      Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' → ∀ (k : ℕ)
+        (hk : k < υs.length) (hk' : k < υs'.length), SubtypeM a a_1 Γ Α m υs[k] υs'[k])
+          (a_12 : σ = T_d.substParams T_d.emptyLftArgs τs') (a_13 : ∀ (n : ℕ) (υs' : List Ty),
+      Variants.lookup V n = none ∧ Variants.lookup V' n = some υs' → υs'.length =
+        (T_d.ctor n).fields.length) (a_14 : ∀ (n : ℕ) (υs' : List Ty),
+      Variants.lookup V n = none ∧ Variants.lookup V' n = some υs' → ∀ (k : ℕ) (hk : k < υs'.length)
+        (hk' : k < (T_d.ctor n).fields.length), Compat a (Ty.subst σ (T_d.ctor n).fields[k])
+          υs'[k]), motive Γ Α m v₀ v₁ (SubtypeM.variants a_2 a_3 a_4 hlenτ a_5 a_6 a_7 a_8 a_9
+      a_10 a_11 a_12 a_13 a_14)
+
+/-- The case of the rule `consVariants`. -/
+def SubtypeBlock.LegacyCase.SubtypeM.c61_consVariants {a : DeclCtx} {a_1 : TyVarCtx}
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty)
+        → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {n : ℕ}
+      {τs υs : List Ty} {V : List (Option (List Ty))} (a_2 : v₀ = Ty.cons T n τs υs)
+        (a_3 : v₁ = Ty.variants T τs V) (a_4 : DeclCtx.HasTypeDecl a T T_d)
+          (a_5 : V.length = T_d.constructors.length) (a_6 : Variants.lookup V n = some υs) (a_7 : ∀
+      (n' : ℕ), n' ≠ n → Variants.lookup V n' = none), motive Γ Α m v₀ v₁
+        (SubtypeM.consVariants a_2 a_3 a_4 a_5 a_6 a_7)
+
+/-- The case of the rule `variantsCons`. -/
+def SubtypeBlock.LegacyCase.SubtypeM.c64_variantsCons {a : DeclCtx} {a_1 : TyVarCtx}
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty)
+        → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {n : ℕ}
+      {τs τs' υs υs' : List Ty} {V : List (Option (List Ty))} (a_2 : v₀ = Ty.variants T τs V)
+        (a_3 : v₁ = Ty.cons T n τs' υs') (hT : DeclCtx.HasTypeDecl a T T_d)
+          (hV : V.length = T_d.constructors.length) (hlenτ : τs.length = τs'.length) (a_4 : ∀
+      (j : ℕ) (hj : j < τs.length), Compat a τs[j] τs'[j]) (a_5 : Variants.lookup V n = some υs)
+        (a_6 : ∀ (n' : ℕ), n' ≠ n → Variants.lookup V n' = none) (hlenυ : υs.length = υs'.length)
+          (a_7 : ∀ (k : ℕ) (hk : k < υs.length), SubtypeM a a_1 Γ Α m υs[k] υs'[k]),
+            motive Γ Α m v₀ v₁ (SubtypeM.variantsCons a_2 a_3 hT hV hlenτ a_4 a_5 a_6 hlenυ a_7)
+
+/-- The case of the rule `variantsAdt`. -/
+def SubtypeBlock.LegacyCase.SubtypeM.c62_variantsAdt {a : DeclCtx} {a_1 : TyVarCtx}
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty)
+        → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {αs' :
+      List (Option Lifetime)} {τs τs' : List Ty} {V : List (Option (List Ty))} {σ : Subst}
+        (a_2 : v₀ = Ty.variants T τs V) (a_3 : v₁ = Ty.adt T (List.map LftVar.ofOpt αs') τs')
+          (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : αs'.length = T_d.lifetimes.length)
+            (hlenτ : τs.length = τs'.length) (a_6 : τs'.length = T_d.typeVars.length) (a_7 : ∀
+      (j : ℕ) (hj : j < τs.length), Compat a τs[j] τs'[j])
+        (a_8 : V.length = T_d.constructors.length)
+          (a_9 : σ = T_d.substParams αs' τs') (a_10 : ∀ (n : ℕ) (υs : List Ty),
+      Variants.lookup V n = some υs → υs.length = (T_d.ctor n).fields.length) (a_11 : ∀ (n : ℕ)
+      (υs : List Ty), Variants.lookup V n = some υs → ∀ (k : ℕ) (hk : k < υs.length) (hk' : k <
+      (T_d.ctor n).fields.length), SubtypeM a a_1 Γ Α m υs[k] (Ty.subst σ (T_d.ctor n).fields[k])),
+        motive Γ Α m v₀ v₁ (SubtypeM.variantsAdt a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 a_9 a_10
+      a_11)
+
+/-- The case of the rule `variants` (`Forgettable`). -/
+def SubtypeBlock.LegacyCase.Forgettable.c63_variants {a : DeclCtx} {a_1 : TyVarCtx}
+    (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty)
+        → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {T : String} {T_d : TypeDecl} {τs : List Ty}
+      {V : List (Option (List Ty))} (a_2 : v = Ty.variants T τs V)
+        (a_3 : DeclCtx.HasTypeDecl a T T_d) (a_4 : T_d.typeVars.length = τs.length)
+          (a_5 : V.length = T_d.constructors.length) (a_6 : ∀ (n : ℕ) (υs : List Ty),
+      Variants.lookup V n = some υs → υs.length = (T_d.ctor n).fields.length) (a_7 : ∀ (n : ℕ)
+      (υs : List Ty), Variants.lookup V n = some υs → ∀ (k : ℕ) (hk : k < υs.length),
+        Forgettable a a_1 Γ Α inside υs[k]), motive Γ Α inside v
+          (Forgettable.variants a_2 a_3 a_4 a_5 a_6 a_7)
+
 theorem SubtypeM.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
     {motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop}
     (refl : SubtypeBlock.LegacyCase.SubtypeM.c0_refl motive)
@@ -1275,6 +1595,10 @@ theorem SubtypeM.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
     (symbolicElim : SubtypeBlock.LegacyCase.SubtypeM.c29_symbolicElim motive)
     (symbolicSubtype : SubtypeBlock.LegacyCase.SubtypeM.c30_symbolicSubtype motive)
     (ifThenElse : SubtypeBlock.LegacyCase.SubtypeM.c31_ifThenElse motive)
+    (variants : SubtypeBlock.LegacyCase.SubtypeM.c60_variants motive)
+    (consVariants : SubtypeBlock.LegacyCase.SubtypeM.c61_consVariants motive)
+    (variantsCons : SubtypeBlock.LegacyCase.SubtypeM.c64_variantsCons motive)
+    (variantsAdt : SubtypeBlock.LegacyCase.SubtypeM.c62_variantsAdt motive)
     (sharedShrLoanLeft : SubtypeBlock.LegacyCase.SubtypeM.c32_sharedShrLoanLeft motive)
     (sharedBot : SubtypeBlock.LegacyCase.SubtypeM.c33_sharedBot motive)
     (sharedMutBorrowDeadRight : SubtypeBlock.LegacyCase.SubtypeM.c34_sharedMutBorrowDeadRight motive)
@@ -1318,6 +1642,17 @@ theorem SubtypeM.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
     (fun {Γ} {Α} {m} {v₀} {v₁} {s} {τ_lit} a_2 a_3 a_4 => symbolicElim a_2 a_3 a_4)
     (fun {Γ} {Α} {m} {v₀} {v₁} {s} {τ_lit} {τ'_lit} a_2 a_3 a_4 a_5 _ => symbolicSubtype a_2 a_3 a_4 a_5)
     (fun {Γ} {Α} {m} {v₀} {v₁} {τ₀} {τ₁} {τ'₀} {τ'₁} {s} a_2 a_3 a_4 a_5 _ _ => ifThenElse a_2 a_3 a_4 a_5)
+    (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {τs} {τs'} {V} {V'} {σ} a_2 a_3 a_4 hlenτ a_5 a_6 a_7 a_8
+        a_9 a_10 a_11 a_12 a_13 a_14 _ => variants a_2 a_3 a_4 hlenτ a_5 a_6 a_7 a_8 a_9
+                                                a_10 a_11 a_12 a_13 a_14)
+    (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {n} {τs} {υs} {V} a_2 a_3 a_4 a_5 a_6 a_7 => consVariants
+                                                                                        a_2 a_3 a_4
+                                                                                          a_5 a_6
+                                                                                            a_7)
+    (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {n} {τs} {τs'} {υs} {υs'} {V} a_2 a_3 hT hV hlenτ a_4 a_5
+        a_6 hlenυ a_7 _ => variantsCons a_2 a_3 hT hV hlenτ a_4 a_5 a_6 hlenυ a_7)
+    (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {αs'} {τs} {τs'} {V} {σ} a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8
+        a_9 a_10 a_11 _ => variantsAdt a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 a_9 a_10 a_11)
     (fun {Γ} {Α} {m} {v₀} {v₁} {α} {τ} {τ'} a_2 a_3 a_4 a_5 _ => sharedShrLoanLeft a_2 a_3 a_4 a_5)
     (fun {Γ} {Α} {m} {v₀} {v₁} {τ} {τ_p} a_2 a_3 a_4 a_5 => sharedBot a_2 a_3 a_4 a_5)
     (fun {Γ} {Α} {m} {v₀} {v₁} {α} {τ_0} {τ_p} {τ_c} a_2 a_3 a_4 a_5 a_6 => sharedMutBorrowDeadRight a_2 a_3 a_4 a_5 a_6)
@@ -1345,7 +1680,8 @@ theorem SubtypeM.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
     (fun {Γ} {Α} {inside} {v} {τ} a_2 => trivial)
     (fun {Γ} {Α} {inside} {v} {n} {C} {τs} {τ} a_2 => trivial)
     (fun {Γ} {Α} {inside} {v} {s} {τ_lit} a_2 => trivial)
-    (fun {Γ} {Α} {inside} {v} {τ₀} {τ₁} {s} a_2 a_3 a_4 _ _ => trivial) t
+    (fun {Γ} {Α} {inside} {v} {τ₀} {τ₁} {s} a_2 a_3 a_4 _ _ => trivial)
+    (fun {Γ} {Α} {inside} {v} {T} {T_d} {τs} {V} a_2 a_3 a_4 a_5 a_6 a_7 _ => trivial) t
 
 /- Case analysis on `SubtypeM` with the former rules. -/
 derive_unfolded SubtypeM.legacyCases from SubtypeM.legacyCasesRaw unfolding [SubtypeBlock.LegacyCase]
@@ -1462,6 +1798,7 @@ theorem Forgettable.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
     (fnPtr : SubtypeBlock.LegacyCase.Forgettable.c57_fnPtr motive)
     (symbolic : SubtypeBlock.LegacyCase.Forgettable.c58_symbolic motive)
     (ifThenElse : SubtypeBlock.LegacyCase.Forgettable.c59_ifThenElse motive)
+    (variants : SubtypeBlock.LegacyCase.Forgettable.c63_variants motive)
     {a_2 : LftCtx} {a_3 : LftSet} {a_4 : Bool} {a_5 : Ty}
     (t : Forgettable a a_1 a_2 a_3 a_4 a_5) : motive a_2 a_3 a_4 a_5 t := by
   refine Forgettable.recOldRaw (motive_1 := fun _ _ _ _ _ _ => True) (motive_2 := fun _ _ _ _ _ _ => True)
@@ -1498,6 +1835,13 @@ theorem Forgettable.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
     (fun {Γ} {Α} {m} {v₀} {v₁} {s} {τ_lit} a_2 a_3 a_4 => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {s} {τ_lit} {τ'_lit} a_2 a_3 a_4 a_5 _ => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {τ₀} {τ₁} {τ'₀} {τ'₁} {s} a_2 a_3 a_4 a_5 _ _ => trivial)
+    (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {τs} {τs'} {V} {V'} {σ} a_2 a_3 a_4 hlenτ a_5 a_6 a_7 a_8
+        a_9 a_10 a_11 a_12 a_13 a_14 _ => trivial)
+    (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {n} {τs} {υs} {V} a_2 a_3 a_4 a_5 a_6 a_7 => trivial)
+    (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {n} {τs} {τs'} {υs} {υs'} {V} a_2 a_3 hT hV hlenτ a_4 a_5
+        a_6 hlenυ a_7 _ => trivial)
+    (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {αs'} {τs} {τs'} {V} {σ} a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8
+        a_9 a_10 a_11 _ => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {α} {τ} {τ'} a_2 a_3 a_4 a_5 _ => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {τ} {τ_p} a_2 a_3 a_4 a_5 => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {α} {τ_0} {τ_p} {τ_c} a_2 a_3 a_4 a_5 a_6 => trivial)
@@ -1525,7 +1869,9 @@ theorem Forgettable.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
     (fun {Γ} {Α} {inside} {v} {τ} a_2 => bot a_2)
     (fun {Γ} {Α} {inside} {v} {n} {C} {τs} {τ} a_2 => fnPtr a_2)
     (fun {Γ} {Α} {inside} {v} {s} {τ_lit} a_2 => symbolic a_2)
-    (fun {Γ} {Α} {inside} {v} {τ₀} {τ₁} {s} a_2 a_3 a_4 _ _ => ifThenElse a_2 a_3 a_4) t
+    (fun {Γ} {Α} {inside} {v} {τ₀} {τ₁} {s} a_2 a_3 a_4 _ _ => ifThenElse a_2 a_3 a_4)
+    (fun {Γ} {Α} {inside} {v} {T} {T_d} {τs} {V} a_2 a_3 a_4 a_5 a_6 a_7 _ => variants a_2 a_3 a_4
+                                                                                a_5 a_6 a_7) t
 
 /- Case analysis on `Forgettable` with the former rules. -/
 derive_unfolded Forgettable.legacyCases from Forgettable.legacyCasesRaw unfolding [SubtypeBlock.LegacyCase]

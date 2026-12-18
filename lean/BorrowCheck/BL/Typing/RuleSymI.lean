@@ -69,6 +69,9 @@ theorem shareR_sym : ∀ τ : Ty, (∀ x ∈ τ.symbolicIds, ∀ k, sym' x k = s
   | .cons _ _ _ υs, h => by
     simp only [shareR]
     rw [shareRs_sym υs (fun τ hτ y hy => h y (by rw [Ty.symbolicIds]; exact mem_foldl_union Ty.symbolicIds ∅ hτ hy))]
+  | .variants _ _ V, h => by
+    simp only [shareR]
+    rw [shareVariants_sym 0 V (fun υs hυs τ hτ y hy => h y (Ty.mem_symbolicIds_variants.mpr ⟨υs, hυs, τ, hτ, hy⟩))]
   | .box τ, h => by simp only [shareR]; rw [shareR_sym τ (fun y hy => h y (by simpa [Ty.symbolicIds] using hy))]
   | .mutLoan _ τ, h => by simp only [shareR]; rw [shareR_sym τ (fun y hy => h y (by simpa [Ty.symbolicIds] using hy))]
   | .shrLoan _ τ, h => by simp only [shareR]; rw [shareR_sym τ (fun y hy => h y (by simpa [Ty.symbolicIds] using hy))]
@@ -94,6 +97,18 @@ theorem shareRs_sym : ∀ τs : List Ty, (∀ τ ∈ τs, ∀ x ∈ τ.symbolicI
   | τ :: τs, h => by
     simp only [shareRs]
     rw [shareR_sym τ (h τ List.mem_cons_self), shareRs_sym τs (fun τ' hτ' => h τ' (List.mem_cons_of_mem _ hτ'))]
+
+theorem shareVariants_sym : ∀ (n : Nat) (V : List (Option (List Ty))),
+    (∀ υs, some υs ∈ V → ∀ τ ∈ υs, ∀ x ∈ τ.symbolicIds, ∀ k, sym' x k = sym x k) →
+    shareVariants lft shp ck ca ty sym' n V = shareVariants lft shp ck ca ty sym n V
+  | _, [], _ => rfl
+  | n, none :: V, h => by
+    simp only [shareVariants]
+    exact shareVariants_sym (n + 1) V (fun υs hυs => h υs (List.mem_cons_of_mem _ hυs))
+  | n, some υs :: V, h => by
+    simp only [shareVariants]
+    rw [shareRs_sym υs (h υs List.mem_cons_self),
+      shareVariants_sym (n + 1) V (fun υs' hυs' => h υs' (List.mem_cons_of_mem _ hυs'))]
 end
 
 variable {ι : Interp CAtom} {s : SymbolicId} {k : Literal.Ty} {c : Literal.Val}

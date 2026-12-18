@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.BL.Spec.HerSoundEnd
+public import BorrowCheck.BL.Spec.HerInvert
 
 @[expose] public section
 
@@ -208,6 +209,40 @@ theorem endLftHf_cons {Γ : LftCtx} {T : String} {n : Nat} {τs τs' υs υs' : 
     leHf_con (forall₂_of_getElem (by simpa using hlenυ.symm) fun i h₁ h₂ => by
       simpa using (ih i (by simpa using h₂) ι w hr hco hm).2)⟩
 
+theorem endLftHf_variants {Γ : LftCtx} {T : String} {τs τs' : List Ty} {V V' : List (Option (List Ty))}
+    (hlenτ : τs.length = τs'.length) (hc : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
+    (hnone : ∀ m, Variants.lookup V m = Option.none ↔ Variants.lookup V' m = Option.none)
+    (hlenυ : ∀ m υs υs', Variants.lookup V m = some υs ∧ Variants.lookup V' m = some υs' → υs.length = υs'.length)
+    (ih : ∀ m υs υs', Variants.lookup V m = some υs ∧ Variants.lookup V' m = some υs' →
+      ∀ k (hk : k < υs.length) (hk' : k < υs'.length), EndLftSemHf W A Γ υs[k] υs'[k]) :
+    EndLftSemHf W A Γ (.variants T τs V) (.variants T τs' V') := by
+  intro ι w hr hco hm
+  have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hc
+  simp only [shareIn_variants, hs']
+  refine ⟨leHf_variant fun a ha => ?_, leHf_variant fun a ha => ?_⟩
+  · obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp ha
+    change a.2 = υs.map (shareIn ι) at heq
+    have hne : Variants.lookup V' a.1 ≠ Option.none := fun h0 => by rw [(hnone a.1).mpr h0] at hlu; cases hlu
+    obtain ⟨υs', hlu'⟩ := Option.ne_none_iff_exists'.mp hne
+    refine ⟨(a.1, υs'.map (shareIn ι)), mem_shareVariants_iff.mpr ⟨υs', hlu', rfl⟩, rfl, ?_⟩
+    rw [heq]
+    refine forall₂_of_getElem (by simpa using hlenυ a.1 υs υs' ⟨hlu, hlu'⟩) fun k hk₁ hk₂ => ?_
+    have hk : k < υs.length := by simpa using hk₁
+    have hk' : k < υs'.length := by simpa using hk₂
+    simp only [List.getElem_map]
+    exact (ih a.1 υs υs' ⟨hlu, hlu'⟩ k hk hk' ι w hr hco hm).1
+  · obtain ⟨υs', hlu', heq⟩ := mem_shareVariants_iff.mp ha
+    change a.2 = υs'.map (shareIn ι) at heq
+    have hne : Variants.lookup V a.1 ≠ Option.none := fun h0 => by rw [(hnone a.1).mp h0] at hlu'; cases hlu'
+    obtain ⟨υs, hlu⟩ := Option.ne_none_iff_exists'.mp hne
+    refine ⟨(a.1, υs.map (shareIn ι)), mem_shareVariants_iff.mpr ⟨υs, hlu, rfl⟩, rfl, ?_⟩
+    rw [heq]
+    refine forall₂_of_getElem (by simpa using (hlenυ a.1 υs υs' ⟨hlu, hlu'⟩).symm) fun k hk₁ hk₂ => ?_
+    have hk' : k < υs'.length := by simpa using hk₁
+    have hk : k < υs.length := by simpa using hk₂
+    simp only [List.getElem_map]
+    exact (ih a.1 υs υs' ⟨hlu, hlu'⟩ k hk hk' ι w hr hco hm).2
+
 theorem endLftHf_symbolic {Γ : LftCtx} {s : SymbolicId} {l : Literal.Ty} :
     EndLftSemHf W A Γ (.symbolic s l) (.symbolic s l) := fun _ _ _ _ _ => ⟨leHf_refl _ _, leHf_refl _ _⟩
 
@@ -310,7 +345,7 @@ local macro "wf_ih" : tactic => `(tactic| solve_by_elim (maxDepth := 10) [List.g
 
 theorem endLft_soundHf [AdtsDecls D] (hD : D.WellFormed) {Δ : TyVarCtx} (hfin : Δ.names.Finite) {Γ : LftCtx}
     {τ τ' : Ty} (h : Ty.EndLifetimes D Γ τ τ') (hw : τ.WellFormed D Δ) : EndLftSemHf W A Γ τ τ' := by
-  refine Ty.EndLifetimes.rec (motive := fun Γ a b _ => a.WellFormed D Δ → EndLftSemHf W A Γ a b) ?l_lit ?l_var ?l_box ?l_mutBorrowDead ?l_mutBorrowLive ?l_shrBorrowDead ?l_shrBorrowLive ?l_resBorrow ?l_mutLoanDead ?l_mutLoanLive ?l_shrLoanDead ?l_shrLoanLive ?l_resLoan ?l_bot ?l_fnPtr ?l_tuple ?l_adt ?l_cons ?l_symbolic ?l_ifThenElse h hw
+  refine Ty.EndLifetimes.rec (motive := fun Γ a b _ => a.WellFormed D Δ → EndLftSemHf W A Γ a b) ?l_lit ?l_var ?l_box ?l_mutBorrowDead ?l_mutBorrowLive ?l_shrBorrowDead ?l_shrBorrowLive ?l_resBorrow ?l_mutLoanDead ?l_mutLoanLive ?l_shrLoanDead ?l_shrLoanLive ?l_resLoan ?l_bot ?l_fnPtr ?l_tuple ?l_adt ?l_cons ?l_symbolic ?l_ifThenElse ?l_variants h hw
   case l_fnPtr =>
     intro Γ Γ' v v' τ τ' τ'' n C C' C_o τs τs' τs'' βs p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 ih6 ih8 ha
     have A := Ty.WellFormed.fnPtr_at hD (p0 ▸ ha) p2.1
@@ -322,6 +357,13 @@ theorem endLft_soundHf [AdtsDecls D] (hD : D.WellFormed) {Δ : TyVarCtx} (hfin :
     have h' := (Ty.WellFormed.adt_iff.1 (p0 ▸ ha)).2.1
     subst p0 p1
     exact endLftHf_adt hD p2 p3 p4 (fun j hj => ih5 j hj (h' _ (List.getElem_mem _))) p5 ⟨Δ, hfin, ha⟩
+  case l_variants =>
+    intro Γ v v' T τs τs' V V' p0 p1 hlenτ hcompτ _ hnone hlenυ _ ih ha
+    subst p0 p1
+    have hwV : ∀ m υs, Variants.lookup V m = some υs → ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := by
+      cases ha with | variants hv _ _ _ _ _ _ _ h => cases hv; exact h | _ => cases ‹_›
+    exact endLftHf_variants hlenτ hcompτ hnone hlenυ fun m υs υs' ⟨hlu, hlu'⟩ k hk hk' =>
+      ih m υs υs' ⟨hlu, hlu'⟩ k hk hk' (hwV m υs hlu k hk)
   all_goals intros
   all_goals (try wf_split)
   case l_lit => exact endLftHf_lit

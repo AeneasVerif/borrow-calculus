@@ -128,6 +128,20 @@ theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case ifThenElse =>
       intro _ _ _ _ _ _ _ _ _ h0 h1 _ _ ih2 ih3 Α'
       exact .ifThenElse h0 h1 (ih2 Α') (ih3 Α')
+  case variants =>
+      intro _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h6 h7 h9 h10 _ h11 h12 h13 ih Α'
+      exact .variants h0 h1 h2 h3 h4 h5 h6 h7 h9 h10
+        (fun n υs υs' h k hk hk' => ih n υs υs' h k hk hk' Α') h11 h12 h13
+  case consVariants =>
+      intro _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 Α'
+      exact .consVariants h0 h1 h2 h3 h4 h5
+  case variantsCons =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h6 h7 h8 _ ih Α'
+      exact .variantsCons h0 h1 h2 h3 h4 h5 h6 h7 h8 (fun k hk => ih k hk Α')
+  case variantsAdt =>
+      intro _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h6 h7 h9 h10 _ ih Α'
+      exact .variantsAdt h0 h1 h2 h3 h4 h5 h6 h7 h9 h10
+        (fun n υs hn k hk hk' => ih n υs hn k hk hk' Α')
   case sharedShrLoanLeft =>
       intro _ _ _ _ _ _ _ h0 h1 _ ih2 Α'
       exact .sharedShrLoanLeftOld rfl h0 h1 (ih2 Α')

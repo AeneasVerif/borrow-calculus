@@ -17,8 +17,9 @@ namespace BorrowCheck.BC
 
 /-- The components of a type that are not under a function-pointer binder nor in
     a type annotation: all its immediate subterms, except for a function pointer,
-    which has none, and for the annotations of `⊥` and of a constructor, which are
-    only constrained up to layout (`well_formed_layout`). -/
+    which has none, and for the annotations of `⊥`, of a constructor and of a set
+    of variants, which are only constrained up to layout (`well_formed_layout`). The
+    components of a set of variants are the field types of its variants. -/
 def Ty.outermostChildren : Ty → List Ty
   | .lit _ => []
   | .var _ => []
@@ -36,6 +37,7 @@ def Ty.outermostChildren : Ty → List Ty
   | .fnPtr _ _ _ _ => []
   | .symbolic _ _ => []
   | .ifThenElse _ τ₀ τ₁ => [τ₀, τ₁]
+  | .variants _ _ V => V.flatMap fun υs? => υs?.getD []
 
 /-- `σ` occurs outermost in `τ`, i.e. not under a function-pointer binder: `σ` is
     `τ`, or occurs outermost in a component of `τ` (`Ty.outermostChildren`). -/

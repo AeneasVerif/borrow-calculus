@@ -75,6 +75,13 @@ An ADT is copyable only if its declaration has a copy clause (@sec-type-declarat
       $forall k. quad #pcopyable($cal(D)$, $Delta$, $upsilon_k$)$,
       $#pcopyable($cal(D)$, $Delta$, tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$))$,
     ) $),
+    grid.cell(colspan: 4,
+    $ #nrule(
+      name: [Copyable-Variants],
+      $forall n, #ov($upsilon_k$). quad #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) arrow.r.double
+        forall k. thin #pcopyable($cal(D)$, $Delta$, $upsilon_k$)$,
+      $#pcopyable($cal(D)$, $Delta$, $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $n$)$)$)$,
+    ) $),
   ),
   caption: [Copyable types],
 )
@@ -149,6 +156,20 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), $tau_"int"$, #kw("true
       $#jcopy($cal(D)$, $Delta$, tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_k$)$),
         tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon'_k$)$))$,
     ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Copy-Variants],
+      $V.#kw("length") = V'.#kw("length")
+        quad forall n. thin #vlookup($V$, $n$) = #pnone arrow.l.r.double #vlookup($V'$, $n$) = #pnone$,
+      $forall n, #ov($upsilon_k$), #ov($upsilon'_k$). quad
+        #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) and #vlookup($V'$, $n$) = #psome($#ov($upsilon'_k$)$)
+        arrow.r.double #ov($upsilon_k$).#kw("length") = #ov($upsilon'_k$).#kw("length")$,
+      $forall n, #ov($upsilon_k$), #ov($upsilon'_k$). quad
+        #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) and #vlookup($V'$, $n$) = #psome($#ov($upsilon'_k$)$)
+        arrow.r.double forall k. thin #jcopy($cal(D)$, $Delta$, $upsilon_k$, $upsilon'_k$)$,
+      $#jcopy($cal(D)$, $Delta$, $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $n$)$)$,
+        $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V'$, $n$)$)$)$,
+    ) $),
   ),
   caption: [Copy rules],
 )
@@ -190,7 +211,10 @@ $
 &#pmoveable($cal(D)$, $Delta$, $#tsymb($s$, $tau_"lit"$)$) = #kw("true") \
 &#pmoveable($cal(D)$, $Delta$, $#tite($s$, $tau_0$, $tau_1$)$) =
   #pmoveable($cal(D)$, $Delta$, $tau_0$)
-  and #pmoveable($cal(D)$, $Delta$, $tau_1$)
+  and #pmoveable($cal(D)$, $Delta$, $tau_1$) \
+&#pmoveable($cal(D)$, $Delta$, $#tvariants($Tau$, $#ov($tau$)$, $#vlookup($V$, $n$)$)$) =
+  forall n, #ov($upsilon_k$). thin #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) arrow.r.double
+  forall k. #pmoveable($cal(D)$, $Delta$, $upsilon_k$)
 $
 
 Note that an ADT with no moveability clause is never moveable, and that the

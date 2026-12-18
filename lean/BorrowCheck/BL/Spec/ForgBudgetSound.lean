@@ -268,7 +268,7 @@ theorem subGN_sound_wf {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {τ τ' : T
   refine SubtypeM.rec (motive_1 := fun Γ Α m a b _ => m ≠ .shared → a.WellFormed D Δ → b.WellFormed D Δ → SubGN W A D G n Δ Γ Α a b)
     (motive_2 := fun Γ m v a b _ => m ≠ .shared → a.WellFormed D Δ → b.WellFormed D Δ → SubVGN W A D G n Δ Γ v a b)
     (motive_3 := fun Γ Α inside a _ => a.WellFormed D Δ → ForgGN W A D G n Δ Γ Α inside a)
-    ?s_refl ?s_trans ?s_literalValue ?s_mutBorrow ?s_shrBorrow ?s_resBorrow ?s_resBorrowActivate ?s_resBorrowRight ?s_mutLoan ?s_shrLoan ?s_shrLoanSubsumed ?s_resLoan ?s_resLoanActivate ?s_resLoanDeadRight ?s_box ?s_bot ?s_mutBorrowDeadRight ?s_shrBorrowDeadRight ?s_mutLoanDeadLeft ?s_mutLoanRightForget ?s_mutLoanRight ?s_shrLoanDeadLeft ?s_shrLoanRight ?s_tuple ?s_adt ?s_cons ?s_consAdt ?s_adtStruct ?s_fnPtr ?s_symbolicElim ?s_symbolicSubtype ?s_ifThenElse ?s_sharedBot ?s_sharedMutBorrowDeadRight ?s_sharedShrBorrowDeadRight ?s_sharedMutLoanRight ?s_sharedShrLoanLeft ?s_sharedResLoan ?s_sharedResLoanActivate ?v_covariant ?v_contravariant ?v_invariant ?f_subtype ?f_var ?f_box ?f_lit ?f_bot ?f_fnPtr ?f_tuple ?f_mutBorrow ?f_shrBorrow ?f_resBorrow ?f_mutLoan ?f_shrLoan ?f_resLoan ?f_adt ?f_cons ?f_struct ?f_symbolic ?f_ifThenElse h hm hw hw'
+    ?s_refl ?s_trans ?s_literalValue ?s_mutBorrow ?s_shrBorrow ?s_resBorrow ?s_resBorrowActivate ?s_resBorrowRight ?s_mutLoan ?s_shrLoan ?s_shrLoanSubsumed ?s_resLoan ?s_resLoanActivate ?s_resLoanDeadRight ?s_box ?s_bot ?s_mutBorrowDeadRight ?s_shrBorrowDeadRight ?s_mutLoanDeadLeft ?s_mutLoanRightForget ?s_mutLoanRight ?s_shrLoanDeadLeft ?s_shrLoanRight ?s_tuple ?s_adt ?s_cons ?s_consAdt ?s_adtStruct ?s_fnPtr ?s_symbolicElim ?s_symbolicSubtype ?s_ifThenElse ?s_variants ?s_consVariants ?s_variantsCons ?s_variantsAdt ?s_sharedBot ?s_sharedMutBorrowDeadRight ?s_sharedShrBorrowDeadRight ?s_sharedMutLoanRight ?s_sharedShrLoanLeft ?s_sharedResLoan ?s_sharedResLoanActivate ?v_covariant ?v_contravariant ?v_invariant ?f_subtype ?f_var ?f_box ?f_lit ?f_bot ?f_fnPtr ?f_tuple ?f_mutBorrow ?f_shrBorrow ?f_resBorrow ?f_mutLoan ?f_shrLoan ?f_resLoan ?f_adt ?f_cons ?f_struct ?f_symbolic ?f_ifThenElse ?f_variants h hm hw hw'
   case s_refl =>
     intro _ _ _ _ hm ha hb
     exact subGN_refl (hG .refl hm ha)
@@ -381,6 +381,40 @@ theorem subGN_sound_wf {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {τ τ' : T
   case s_ifThenElse =>
     intro _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 ih2 ih3 hm ha hb
     exact subGN_ifThenElse' p0 p1 (ih2 (by mode_ns) (by wf_tac) (by wf_tac)) (ih3 (by mode_ns) (by wf_tac) (by wf_tac)) (hG (.ifThenElse p0 p1 p2 p3) hm ha)
+  case s_variants =>
+    intro _ _ _ _ _ T T_d τs τs' V V' σ p0 p1 hd hlenτ harity hcompτ hVlen hV'len hsub hlenυ hsubυ hσ
+      hlenυ' hcompυ' ih hm ha hb
+    have hG' := hG (.variants p0 p1 hd hlenτ harity hcompτ hVlen hV'len hsub hlenυ hsubυ hσ hlenυ' hcompυ') hm ha
+    subst p0 p1 hσ
+    have hwa : ∀ m υs, Variants.lookup V m = some υs → ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := by
+      cases ha with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw | _ => cases ‹_›
+    have hwb : ∀ m υs', Variants.lookup V' m = some υs' → ∀ k (hk : k < υs'.length), υs'[k].WellFormed D Δ := by
+      cases hb with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw | _ => cases ‹_›
+    exact subGN_variants hmono rfl rfl hlenτ hcompτ hsub hlenυ
+      (fun m υs υs' ⟨hlu, hlu'⟩ k hk hk' => ih m υs υs' ⟨hlu, hlu'⟩ k hk hk' (by mode_ns)
+        (hwa m υs hlu k hk) (hwb m υs' hlu' k hk')) hG'
+  case s_consVariants =>
+    intro _ _ _ _ _ T T_d k τs υs V p0 p1 hd hVlen hk hnone hm ha hb
+    exact subGN_consVariants p0 p1 hk hnone (hG (.consVariants p0 p1 hd hVlen hk hnone) hm ha)
+  case s_variantsCons =>
+    intro _ _ _ _ _ T T_d k τs τs' υs υs' V p0 p1 hd hVlen hlenτ hcompτ hk hnone hlenυ hsubυ ih hm ha hb
+    have hG' := hG (.variantsCons p0 p1 hd hVlen hlenτ hcompτ hk hnone hlenυ hsubυ) hm ha
+    subst p0 p1
+    have hwa : ∀ i (hi : i < υs.length), υs[i].WellFormed D Δ := by
+      cases ha with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw k υs hk | _ => cases ‹_›
+    exact subGN_variantsCons hmono rfl rfl hlenτ hcompτ hk hnone hlenυ
+      (fun i hi => ih i hi (by mode_ns) (hwa i hi) ((Ty.WellFormed.cons_iff.1 hb).2.2 _ (List.getElem_mem (hlenυ ▸ hi)))) hG'
+  case s_variantsAdt =>
+    intro _ _ _ _ _ T T_d αs' τs τs' V σ p0 p1 hd hα hlenτ harity hcompτ hVlen hσ hlenυ hsubυ ih hm ha hb
+    have hG' := hG (.variantsAdt p0 p1 hd hα hlenτ harity hcompτ hVlen hσ hlenυ hsubυ) hm ha
+    subst p0 p1 hσ
+    have hwa : ∀ m υs, Variants.lookup V m = some υs → ∀ i (hi : i < υs.length), υs[i].WellFormed D Δ := by
+      cases ha with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw | _ => cases ‹_›
+    refine subGN_variantsAdt hD hmono rfl rfl hd hlenτ harity hcompτ hVlen rfl hlenυ
+      (fun m υs hlu i hi hi' => ih m υs hlu i hi hi' (by mode_ns) (hwa m υs hlu i hi) ?_) hG'
+    have hk3 : i < (T_d.fieldTypes m αs' τs').length := by
+      simpa [TypeDecl.fieldTypes, Constructor.types] using hi'
+    simpa [TypeDecl.fieldTypes, Constructor.types] using TypeDecl.fieldTypes_wellFormed hD hd hb i hk3
   case s_sharedBot =>
     intro _ _ _ _ _ _ p0 p1 p2 hm ha hb
     exact absurd p0 hm
@@ -473,6 +507,12 @@ theorem subGN_sound_wf {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {τ τ' : T
   case f_ifThenElse =>
     intro _ _ _ _ _ _ _ p0 p1 p2 ih1 ih2 ha
     exact forgGN_ifThenElse p0 (ih1 (by wf_tac)) (ih2 (by wf_tac))
+  case f_variants =>
+    intro _ _ _ _ _ T_d τs V p0 _ _ _ _ _ ih ha
+    subst p0
+    have hwa : ∀ m υs, Variants.lookup V m = some υs → ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := by
+      cases ha with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw | _ => cases ‹_›
+    exact forgGN_variants rfl fun m υs hlu k hk => ih m υs hlu k hk (hwa m υs hlu k hk)
 
 
 theorem forgGN_sound {Γ : LftCtx} {Α : LftSet} {inside : Bool} {τ : Ty} (h : Forgettable D Δ Γ Α inside τ)
@@ -480,7 +520,7 @@ theorem forgGN_sound {Γ : LftCtx} {Α : LftSet} {inside : Bool} {τ : Ty} (h : 
   refine Forgettable.rec (motive_1 := fun Γ Α m a b _ => m ≠ .shared → a.WellFormed D Δ → b.WellFormed D Δ → SubGN W A D G n Δ Γ Α a b)
     (motive_2 := fun Γ m v a b _ => m ≠ .shared → a.WellFormed D Δ → b.WellFormed D Δ → SubVGN W A D G n Δ Γ v a b)
     (motive_3 := fun Γ Α inside a _ => a.WellFormed D Δ → ForgGN W A D G n Δ Γ Α inside a)
-    ?s_refl ?s_trans ?s_literalValue ?s_mutBorrow ?s_shrBorrow ?s_resBorrow ?s_resBorrowActivate ?s_resBorrowRight ?s_mutLoan ?s_shrLoan ?s_shrLoanSubsumed ?s_resLoan ?s_resLoanActivate ?s_resLoanDeadRight ?s_box ?s_bot ?s_mutBorrowDeadRight ?s_shrBorrowDeadRight ?s_mutLoanDeadLeft ?s_mutLoanRightForget ?s_mutLoanRight ?s_shrLoanDeadLeft ?s_shrLoanRight ?s_tuple ?s_adt ?s_cons ?s_consAdt ?s_adtStruct ?s_fnPtr ?s_symbolicElim ?s_symbolicSubtype ?s_ifThenElse ?s_sharedBot ?s_sharedMutBorrowDeadRight ?s_sharedShrBorrowDeadRight ?s_sharedMutLoanRight ?s_sharedShrLoanLeft ?s_sharedResLoan ?s_sharedResLoanActivate ?v_covariant ?v_contravariant ?v_invariant ?f_subtype ?f_var ?f_box ?f_lit ?f_bot ?f_fnPtr ?f_tuple ?f_mutBorrow ?f_shrBorrow ?f_resBorrow ?f_mutLoan ?f_shrLoan ?f_resLoan ?f_adt ?f_cons ?f_struct ?f_symbolic ?f_ifThenElse h hw
+    ?s_refl ?s_trans ?s_literalValue ?s_mutBorrow ?s_shrBorrow ?s_resBorrow ?s_resBorrowActivate ?s_resBorrowRight ?s_mutLoan ?s_shrLoan ?s_shrLoanSubsumed ?s_resLoan ?s_resLoanActivate ?s_resLoanDeadRight ?s_box ?s_bot ?s_mutBorrowDeadRight ?s_shrBorrowDeadRight ?s_mutLoanDeadLeft ?s_mutLoanRightForget ?s_mutLoanRight ?s_shrLoanDeadLeft ?s_shrLoanRight ?s_tuple ?s_adt ?s_cons ?s_consAdt ?s_adtStruct ?s_fnPtr ?s_symbolicElim ?s_symbolicSubtype ?s_ifThenElse ?s_variants ?s_consVariants ?s_variantsCons ?s_variantsAdt ?s_sharedBot ?s_sharedMutBorrowDeadRight ?s_sharedShrBorrowDeadRight ?s_sharedMutLoanRight ?s_sharedShrLoanLeft ?s_sharedResLoan ?s_sharedResLoanActivate ?v_covariant ?v_contravariant ?v_invariant ?f_subtype ?f_var ?f_box ?f_lit ?f_bot ?f_fnPtr ?f_tuple ?f_mutBorrow ?f_shrBorrow ?f_resBorrow ?f_mutLoan ?f_shrLoan ?f_resLoan ?f_adt ?f_cons ?f_struct ?f_symbolic ?f_ifThenElse ?f_variants h hw
   case s_refl =>
     intro _ _ _ _ hm ha hb
     exact subGN_refl (hG .refl hm ha)
@@ -593,6 +633,40 @@ theorem forgGN_sound {Γ : LftCtx} {Α : LftSet} {inside : Bool} {τ : Ty} (h : 
   case s_ifThenElse =>
     intro _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 ih2 ih3 hm ha hb
     exact subGN_ifThenElse' p0 p1 (ih2 (by mode_ns) (by wf_tac) (by wf_tac)) (ih3 (by mode_ns) (by wf_tac) (by wf_tac)) (hG (.ifThenElse p0 p1 p2 p3) hm ha)
+  case s_variants =>
+    intro _ _ _ _ _ T T_d τs τs' V V' σ p0 p1 hd hlenτ harity hcompτ hVlen hV'len hsub hlenυ hsubυ hσ
+      hlenυ' hcompυ' ih hm ha hb
+    have hG' := hG (.variants p0 p1 hd hlenτ harity hcompτ hVlen hV'len hsub hlenυ hsubυ hσ hlenυ' hcompυ') hm ha
+    subst p0 p1 hσ
+    have hwa : ∀ m υs, Variants.lookup V m = some υs → ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := by
+      cases ha with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw | _ => cases ‹_›
+    have hwb : ∀ m υs', Variants.lookup V' m = some υs' → ∀ k (hk : k < υs'.length), υs'[k].WellFormed D Δ := by
+      cases hb with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw | _ => cases ‹_›
+    exact subGN_variants hmono rfl rfl hlenτ hcompτ hsub hlenυ
+      (fun m υs υs' ⟨hlu, hlu'⟩ k hk hk' => ih m υs υs' ⟨hlu, hlu'⟩ k hk hk' (by mode_ns)
+        (hwa m υs hlu k hk) (hwb m υs' hlu' k hk')) hG'
+  case s_consVariants =>
+    intro _ _ _ _ _ T T_d k τs υs V p0 p1 hd hVlen hk hnone hm ha hb
+    exact subGN_consVariants p0 p1 hk hnone (hG (.consVariants p0 p1 hd hVlen hk hnone) hm ha)
+  case s_variantsCons =>
+    intro _ _ _ _ _ T T_d k τs τs' υs υs' V p0 p1 hd hVlen hlenτ hcompτ hk hnone hlenυ hsubυ ih hm ha hb
+    have hG' := hG (.variantsCons p0 p1 hd hVlen hlenτ hcompτ hk hnone hlenυ hsubυ) hm ha
+    subst p0 p1
+    have hwa : ∀ i (hi : i < υs.length), υs[i].WellFormed D Δ := by
+      cases ha with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw k υs hk | _ => cases ‹_›
+    exact subGN_variantsCons hmono rfl rfl hlenτ hcompτ hk hnone hlenυ
+      (fun i hi => ih i hi (by mode_ns) (hwa i hi) ((Ty.WellFormed.cons_iff.1 hb).2.2 _ (List.getElem_mem (hlenυ ▸ hi)))) hG'
+  case s_variantsAdt =>
+    intro _ _ _ _ _ T T_d αs' τs τs' V σ p0 p1 hd hα hlenτ harity hcompτ hVlen hσ hlenυ hsubυ ih hm ha hb
+    have hG' := hG (.variantsAdt p0 p1 hd hα hlenτ harity hcompτ hVlen hσ hlenυ hsubυ) hm ha
+    subst p0 p1 hσ
+    have hwa : ∀ m υs, Variants.lookup V m = some υs → ∀ i (hi : i < υs.length), υs[i].WellFormed D Δ := by
+      cases ha with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw | _ => cases ‹_›
+    refine subGN_variantsAdt hD hmono rfl rfl hd hlenτ harity hcompτ hVlen rfl hlenυ
+      (fun m υs hlu i hi hi' => ih m υs hlu i hi hi' (by mode_ns) (hwa m υs hlu i hi) ?_) hG'
+    have hk3 : i < (T_d.fieldTypes m αs' τs').length := by
+      simpa [TypeDecl.fieldTypes, Constructor.types] using hi'
+    simpa [TypeDecl.fieldTypes, Constructor.types] using TypeDecl.fieldTypes_wellFormed hD hd hb i hk3
   case s_sharedBot =>
     intro _ _ _ _ _ _ p0 p1 p2 hm ha hb
     exact absurd p0 hm
@@ -685,6 +759,12 @@ theorem forgGN_sound {Γ : LftCtx} {Α : LftSet} {inside : Bool} {τ : Ty} (h : 
   case f_ifThenElse =>
     intro _ _ _ _ _ _ _ p0 p1 p2 ih1 ih2 ha
     exact forgGN_ifThenElse p0 (ih1 (by wf_tac)) (ih2 (by wf_tac))
+  case f_variants =>
+    intro _ _ _ _ _ T_d τs V p0 _ _ _ _ _ ih ha
+    subst p0
+    have hwa : ∀ m υs, Variants.lookup V m = some υs → ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := by
+      cases ha with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw | _ => cases ‹_›
+    exact forgGN_variants rfl fun m υs hlu k hk => ih m υs hlu k hk (hwa m υs hlu k hk)
 
 
 theorem subGN_sound {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {τ τ' : Ty} (h : SubtypeM D Δ Γ Α m τ τ') (hm : m ≠ .shared)

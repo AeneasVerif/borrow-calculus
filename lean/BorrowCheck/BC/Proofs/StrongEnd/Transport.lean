@@ -43,7 +43,7 @@ private theorem Ty.EndLifetimes.symbolic_inv {D : DeclCtx} {Ξ : LftCtx}
   | lit he | var he | tuple he | box he | bot he | adt he | cons he
   | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
   | mutLoanDead he | mutLoanLive he | shrLoanDead he | shrLoanLive he
-  | resLoan he | resBorrow he | ifThenElse he | fnPtr he => cases he
+  | resLoan he | resBorrow he | ifThenElse he | fnPtr he | variants he => cases he
 
 private theorem Ty.EndLifetimes.ifThenElse_inv {D : DeclCtx} {Ξ : LftCtx}
     {s : SymbolicId} {τ₀ τ₁ out : Ty}
@@ -55,7 +55,7 @@ private theorem Ty.EndLifetimes.ifThenElse_inv {D : DeclCtx} {Ξ : LftCtx}
   | lit he | var he | tuple he | box he | bot he | adt he | cons he
   | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
   | mutLoanDead he | mutLoanLive he | shrLoanDead he | shrLoanLive he
-  | resLoan he | resBorrow he | symbolic he | fnPtr he => cases he
+  | resLoan he | resBorrow he | symbolic he | fnPtr he | variants he => cases he
 
 attribute [local simp] LftLiveOpt.not_dead
 
@@ -82,6 +82,190 @@ private theorem Ty.EndLifetimes.resBorrow_inv {D : DeclCtx} {Ξ : LftCtx}
       subst_free
       exact ⟨_, _, rfl, hp, hf⟩
   | _ => simp only [reduceCtorEq] at *
+
+theorem Ty.EndLifetimes.variants_inv {D : DeclCtx} {Ξ : LftCtx} {T : String}
+    {τs : List Ty} {V : List (Option (List Ty))} {out : Ty}
+    (h : (Ty.variants T τs V).EndLifetimes D Ξ out) :
+    ∃ τs' V', out = .variants T τs' V' ∧ τs.length = τs'.length ∧
+      (∀ j (hj : j < τs.length) (hj' : j < τs'.length), Compat D τs[j] τs'[j]) ∧
+      V.length = V'.length ∧
+      (∀ n, Variants.lookup V n = none ↔ Variants.lookup V' n = none) ∧
+      (∀ n υs υs', Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+        υs.length = υs'.length) ∧
+      (∀ n υs υs', Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+        ∀ k (hk : k < υs.length) (hk' : k < υs'.length), υs[k].EndLifetimes D Ξ υs'[k]) := by
+  cases h with
+  | variants hs ho hlenτ hτ hV hnone hlenυ hends =>
+      injection hs with hT hτs hVeq
+      subst hT hτs hVeq
+      exact ⟨_, _, ho, hlenτ, fun j hj _ => hτ j hj, hV, hnone,
+        fun n υs υs' h h' => hlenυ n υs υs' ⟨h, h'⟩,
+        fun n υs υs' h h' => hends n υs υs' ⟨h, h'⟩⟩
+  | _ => simp only [reduceCtorEq] at *
+
+/-- Ending is preserved by overwriting the same variant on both sides with fields that end
+    pointwise. -/
+theorem Ty.EndLifetimes.variants_set {D : DeclCtx} {Ξ : LftCtx} {T : String}
+    {τs τs' : List Ty} {V V' : List (Option (List Ty))} {n : Nat} {υs υs' : List Ty}
+    (h : (Ty.variants T τs V).EndLifetimes D Ξ (.variants T τs' V'))
+    (hlen : υs.length = υs'.length)
+    (hends : ∀ k (hk : k < υs.length) (hk' : k < υs'.length), υs[k].EndLifetimes D Ξ υs'[k]) :
+    (Ty.variants T τs (V.set n (some υs))).EndLifetimes D Ξ
+      (.variants T τs' (V'.set n (some υs'))) := by
+  obtain ⟨τs₁, V', heq, hlenτ, hτ, hV, hnone, hlenυ, hendsV⟩ := Ty.EndLifetimes.variants_inv h
+  cases heq
+  by_cases hn : n < V.length
+  · have hn' : n < V'.length := hV ▸ hn
+    have hlk : ∀ m, Variants.lookup (V.set n (some υs)) m =
+        if m = n then some υs else Variants.lookup V m := by
+      intro m
+      by_cases hm : m = n
+      · subst hm
+        rw [if_pos rfl]
+        simp [Variants.lookup, hn]
+      · rw [if_neg hm]
+        simp only [Variants.lookup, List.getElem?_set_ne (Ne.symm hm)]
+    have hlk' : ∀ m, Variants.lookup (V'.set n (some υs')) m =
+        if m = n then some υs' else Variants.lookup V' m := by
+      intro m
+      by_cases hm : m = n
+      · subst hm
+        rw [if_pos rfl]
+        simp [Variants.lookup, hn']
+      · rw [if_neg hm]
+        simp only [Variants.lookup, List.getElem?_set_ne (Ne.symm hm)]
+    refine .variants rfl rfl hlenτ (fun j hj => hτ j hj (hlenτ ▸ hj))
+      (by simp only [List.length_set, hV]) (fun m => ?_) (fun m ws ws' hm => ?_)
+      (fun m ws ws' hm => ?_)
+    · rw [hlk, hlk']
+      by_cases hmn : m = n
+      · simp only [hmn, if_true, reduceCtorEq]
+      · simp only [hmn, if_false]
+        exact hnone m
+    · rw [hlk, hlk'] at hm
+      by_cases hmn : m = n
+      · simp only [hmn, if_true, Option.some.injEq] at hm
+        obtain ⟨rfl, rfl⟩ := hm
+        exact hlen
+      · simp only [hmn, if_false] at hm
+        exact hlenυ m ws ws' hm.1 hm.2
+    · rw [hlk, hlk'] at hm
+      by_cases hmn : m = n
+      · simp only [hmn, if_true, Option.some.injEq] at hm
+        obtain ⟨rfl, rfl⟩ := hm
+        exact hends
+      · simp only [hmn, if_false] at hm
+        exact hendsV m ws ws' hm.1 hm.2
+  · rw [List.set_eq_of_length_le (by omega), List.set_eq_of_length_le (by omega)]
+    exact h
+
+/-- Ending is preserved by removing the same variant on both sides. -/
+theorem Ty.EndLifetimes.variants_set_none {D : DeclCtx} {Ξ : LftCtx} {T : String}
+    {τs τs' : List Ty} {V V' : List (Option (List Ty))} (n : Nat)
+    (h : (Ty.variants T τs V).EndLifetimes D Ξ (.variants T τs' V')) :
+    (Ty.variants T τs (V.set n none)).EndLifetimes D Ξ (.variants T τs' (V'.set n none)) := by
+  obtain ⟨τs₁, V₁, heq, hlenτ, hτ, hV, hnone, hlenυ, hendsV⟩ := Ty.EndLifetimes.variants_inv h
+  cases heq
+  have hlk : ∀ (W : List (Option (List Ty))) m υs,
+      Variants.lookup (W.set n none) m = some υs → m ≠ n ∧ Variants.lookup W m = some υs := by
+    intro W m υs hm
+    by_cases hmn : m = n
+    · subst hmn
+      by_cases hn : m < W.length
+      · simp [Variants.lookup, hn] at hm
+      · rw [List.set_eq_of_length_le (by omega)] at hm
+        simp only [Variants.lookup, List.getElem?_eq_none (show W.length ≤ m by omega),
+          Option.join_none, reduceCtorEq] at hm
+    · refine ⟨hmn, ?_⟩
+      simpa only [Variants.lookup, List.getElem?_set_ne (Ne.symm hmn)] using hm
+  refine .variants rfl rfl hlenτ (fun j hj => hτ j hj (hlenτ ▸ hj))
+    (by simp only [List.length_set, hV]) (fun m => ?_) (fun m ws ws' hm => ?_)
+    (fun m ws ws' hm => ?_)
+  · by_cases hmn : m = n
+    · subst hmn
+      have h₁ : Variants.lookup (V.set m none) m = none := by
+        cases hlk' : Variants.lookup (V.set m none) m with
+        | none => rfl
+        | some υs => exact absurd rfl (hlk V m υs hlk').1
+      have h₂ : Variants.lookup (V'.set m none) m = none := by
+        cases hlk' : Variants.lookup (V'.set m none) m with
+        | none => rfl
+        | some υs => exact absurd rfl (hlk V' m υs hlk').1
+      simp only [h₁, h₂]
+    · simp only [Variants.lookup, List.getElem?_set_ne (Ne.symm hmn)]
+      exact hnone m
+  · exact hlenυ m ws ws' (hlk V m ws hm.1).2 (hlk V' m ws' hm.2).2
+  · exact hendsV m ws ws' (hlk V m ws hm.1).2 (hlk V' m ws' hm.2).2
+
+/-- Overwriting a set of variants at an index with what it already holds. -/
+theorem Variants.set_of_lookup_some {V : List (Option (List Ty))} {n : Nat} {υs : List Ty}
+    (h : Variants.lookup V n = some υs) : V.set n (some υs) = V := by
+  have hn : n < V.length := by
+    by_contra hn
+    simp only [Variants.lookup, List.getElem?_eq_none (show V.length ≤ n by omega),
+      Option.join_none, reduceCtorEq] at h
+  have hV : V[n] = some υs := by
+    simpa [Variants.lookup, List.getElem?_eq_getElem hn] using h
+  rw [← hV, List.set_getElem_self]
+
+/-- Clearing an absent variant of a set of variants changes nothing. -/
+theorem Variants.set_none_of_lookup_none {V : List (Option (List Ty))} {n : Nat}
+    (h : Variants.lookup V n = none) : V.set n none = V := by
+  by_cases hn : n < V.length
+  · have hV : V[n] = none := by
+      simpa [Variants.lookup, List.getElem?_eq_getElem hn] using h
+    rw [← hV, List.set_getElem_self]
+  · exact List.set_eq_of_length_le (by omega)
+
+/-- A family of existentials over the fields of the variants of a set of variants yields a
+    set of variants of witnesses (as `SnapErasure.exists_variants`). -/
+private theorem Variants.exists_choice {P : Nat → Nat → Ty → Prop} :
+    ∀ {V : List (Option (List Ty))},
+    (∀ n υs, Variants.lookup V n = some υs → ∀ k, k < υs.length → ∃ y, P n k y) →
+    ∃ W : List (Option (List Ty)), W.length = V.length ∧
+      (∀ n, Variants.lookup V n = none ↔ Variants.lookup W n = none) ∧
+      ∀ n υs ws, Variants.lookup V n = some υs → Variants.lookup W n = some ws →
+        ws.length = υs.length ∧ ∀ k (hk : k < ws.length), P n k ws[k] := by
+  intro V
+  induction V generalizing P with
+  | nil =>
+      intro _
+      exact ⟨[], rfl, fun n => by simp [Variants.lookup], fun n υs ws h => by
+        simp [Variants.lookup] at h⟩
+  | cons o V ih =>
+      intro h
+      obtain ⟨W, hW, hnone, hP⟩ := ih (P := fun n k y => P (n + 1) k y)
+        (fun n υs hn k hk => h (n + 1) υs (by simpa [Variants.lookup] using hn) k hk)
+      cases o with
+      | none =>
+          refine ⟨none :: W, by simp [hW], fun n => ?_, fun n υs ws h₁ h₂ => ?_⟩
+          · cases n with
+            | zero => simp [Variants.lookup]
+            | succ n => simpa [Variants.lookup] using hnone n
+          · cases n with
+            | zero => simp [Variants.lookup] at h₁
+            | succ n =>
+                exact hP n υs ws (by simpa [Variants.lookup] using h₁)
+                  (by simpa [Variants.lookup] using h₂)
+      | some υs₀ =>
+          have hc : ∀ k, k < υs₀.length → ∃ y, P 0 k y :=
+            fun k hk => h 0 υs₀ (by simp [Variants.lookup]) k hk
+          refine ⟨some (List.ofFn fun k : Fin υs₀.length => Classical.choose (hc k k.2)) :: W,
+            by simp [hW], fun n => ?_, fun n υs ws h₁ h₂ => ?_⟩
+          · cases n with
+            | zero => simp [Variants.lookup]
+            | succ n => simpa [Variants.lookup] using hnone n
+          · cases n with
+            | zero =>
+                simp only [Variants.lookup, List.getElem?_cons_zero, Option.join_some,
+                  Option.some.injEq] at h₁ h₂
+                subst h₁ h₂
+                refine ⟨by simp, fun k hk => ?_⟩
+                simp only [List.getElem_ofFn]
+                exact Classical.choose_spec (hc k (by simpa using hk))
+            | succ n =>
+                exact hP n υs ws (by simpa [Variants.lookup] using h₁)
+                  (by simpa [Variants.lookup] using h₂)
 
 private theorem Ty.EndLifetimes.mutBorrow_normalize {D : DeclCtx} {Ξ : LftCtx}
     {α : Option Lifetime} {p p' c c' : Ty}
@@ -130,7 +314,7 @@ private theorem Ty.EndLifetimes.layoutEquivalentAux {D : DeclCtx} (hD : D.WellFo
       intro Ξ τ τ₀ _ hn
       cases τ with
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resBorrow | resLoan
-      | box | adt | cons | bot | fnPtr | symbolic | ifThenElse =>
+      | box | adt | cons | bot | fnPtr | symbolic | ifThenElse | variants =>
           simp only [Ty.nodes] at hn
           omega
   | succ N IH =>
@@ -311,8 +495,38 @@ private theorem Ty.EndLifetimes.layoutEquivalentAux {D : DeclCtx} (hD : D.WellFo
             have hk : k < _ := by omega
             ihυ k hk (by have := Tys.nodes_getElem_le _ k hk; simp only [Ty.nodes] at hn; omega)
               (hwc.2.2 _ (List.getElem_mem hk)) (by lcv_close) (hendsυ₁ k hk))
-    | @fnPtr Ξ' Γ'' τ τ' τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs₀ he₀ he₁ hfr₀ hΓ'' hlen hlen' hends
-        hτs' hend hτ'₀ hC hC' _ _ =>
+    | @variants Ξ' τ τ' T τs τs' V V' he₀ he₁ hlenτ hcompat hV hnone hlenυ _ ih =>
+        subst_vars
+        intro hn hw hl τ₁ h₁
+        obtain ⟨τs₁, V₁, ho, hlenτ₁, hτ₁, hV₁, hnone₁, hlenυ₁, hends₁⟩ :=
+          Ty.EndLifetimes.variants_inv h₁
+        subst ho
+        have hwV := Ty.WellFormedL.variants_iff.mp hw
+        simp only [Ty.ClosedIn] at hl
+        simp only [Ty.nodes] at hn
+        have base : ∀ n υs₀, Variants.lookup V' n = some υs₀ →
+            ∃ υs, Variants.lookup V n = some υs := fun n υs₀ h =>
+          Option.ne_none_iff_exists'.mp fun e => by simp [(hnone n).mp e] at h
+        refine .variants rfl rfl (by omega)
+          (fun j hj => (hcompat j (by omega)).symm.trans (hτ₁ j (by omega) (by omega)))
+          (by omega) (fun n => (hnone n).symm.trans (hnone₁ n))
+          (fun n υs₀ υs₁ h₀ h₁ => ?_) (fun n υs₀ υs₁ h₀ h₁ k hk hk' => ?_)
+        · obtain ⟨υs, h⟩ := base n υs₀ h₀
+          exact (hlenυ n υs υs₀ ⟨h, h₀⟩).symm.trans (hlenυ₁ n υs υs₁ h h₁)
+        · obtain ⟨υs, h⟩ := base n υs₀ h₀
+          have hl₀ := hlenυ n υs υs₀ ⟨h, h₀⟩
+          have hm := Variants.lookup_mem h
+          have hk₀ : k < υs.length := by omega
+          exact ih n υs υs₀ ⟨h, h₀⟩ k hk₀ hk
+            (by
+              have := Tys.nodes_getElem_le _ k hk₀
+              have := Variants.nodes_le_of_mem hm
+              omega)
+            (hwV.2.2 υs hm _ (List.getElem_mem hk₀))
+            (Variants.LC_iff.mp hl.2 υs hm _ (List.getElem_mem hk₀))
+            (hends₁ n υs υs₁ h h₁ k hk₀ (by omega))
+    | @fnPtr Ξ' Γ'' τ τ' τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs₀ he₀ he₁ hfr₀ hΓ'' hlen hlen' hends hτs'
+        hend hτ'₀ hC hC' _ _ =>
         intro hn hw hl τ₁ h₁
         have h₀ : τ.EndLifetimes D Ξ' τ' :=
           .fnPtrOld he₀ he₁ hfr₀ hΓ'' hlen hlen' hends hτs' hend hτ'₀ hC hC'
@@ -536,6 +750,24 @@ private theorem Ty.exists_endLifetimesAux {D : DeclCtx} (hD : D.WellFormed) {Δ 
         Tys.exists_endLifetimes Ξ υs (fun υ hυ => ihυ υ hυ Ξ (hl υ hυ) (hw'.2.2 υ hυ))
       exact ⟨.cons T n τs υs',
         .cons rfl rfl rfl (fun _ _ => .refl) hlenυ hendsυ⟩
+  | variants T τs V _ ihV =>
+      intro Ξ hl hw
+      simp only [Ty.LCv] at hl
+      have hlV := Variants.LCv_iff.mp hl
+      have hw' := (Ty.WellFormed.variants_inv hw).2
+      obtain ⟨W, hW, hnone, hP⟩ := Variants.exists_choice (V := V)
+        (P := fun n k y => ∀ υs, Variants.lookup V n = some υs → ∀ hk : k < υs.length,
+          Ty.EndLifetimes D Ξ υs[k] y)
+        (fun n υs hn k hk => by
+          have hm := Variants.lookup_mem hn
+          obtain ⟨y, hy⟩ := ihV υs hm _ (List.getElem_mem hk) Ξ
+            (hlV υs hm _ (List.getElem_mem hk)) (hw' n υs hn k hk)
+          refine ⟨y, fun υs₁ e _ => ?_⟩
+          obtain rfl := Option.some.inj (hn.symm.trans e)
+          exact hy)
+      exact ⟨.variants T τs W, .variants rfl rfl rfl (fun _ _ => .refl) hW.symm hnone
+        (fun n υs ws h => ((hP n υs ws h.1 h.2).1).symm)
+        (fun n υs ws h k hk hk' => (hP n υs ws h.1 h.2).2 k hk' υs h.1 hk)⟩
   | bot τ₀ _ =>
       intro Ξ _ hw
       exact ⟨.bot τ₀, .bot rfl rfl (.refl)⟩
@@ -783,20 +1015,243 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
       ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan ?sResBorrow
       ?sResBorrowActivate ?sResBorrowRight ?sResLoanDeadRight ?sBox ?sTuple ?sMutLoanDeadLeft
       ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
-      ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutBorrowDeadRight ?sSharedShrBorrowDeadRight ?sSharedMutLoanRight
+      ?sSymbolicSubtype ?sIfThenElse ?sVariants ?sConsVariants ?sVariantsCons ?sVariantsAdt
+          ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutBorrowDeadRight ?sSharedShrBorrowDeadRight
+            ?sSharedMutLoanRight
       ?sSharedResLoan ?sSharedResLoanActivate ?sCovariant ?sContravariant ?sInvariant ?refl
       ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow ?resBorrowActivate
       ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple
       ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt
-      ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+      ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants
+          ?consVariants ?variantsCons ?variantsAdt ?covariant
       ?contravariant ?invariant
       ?fnRefl ?fnLiteralValue ?fnMutBorrow ?fnShrBorrow ?fnMutLoan ?fnShrLoan ?fnResBorrow
       ?fnResBorrowRight ?fnResLoan ?fnBox ?fnTuple ?fnBot ?fnMutLoanRight ?fnShrLoanRight ?fnAdt
-      ?fnCons ?fnConsAdt ?fnAdtStruct ?fnFnPtr ?fnIfThenElse ?fnCovariant ?fnContravariant
+      ?fnCons ?fnConsAdt ?fnAdtStruct ?fnFnPtr ?fnIfThenElse ?fnVariants ?fnConsVariants
+          ?fnVariantsCons ?fnVariantsAdt ?fnCovariant ?fnContravariant
       ?fnInvariant
       ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan
       ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic
-      ?fIfThenElse
+      ?fIfThenElse ?fVariants
+  case sVariants | variants | fnVariants =>
+    intros; intros
+    rename_i T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσ hlen0
+      hcomp ih hw hwT hlS hlT Ξ Γ' τ'₀ τ'₁ hctx h₀ h₁
+    subst he₀ he₁ hσ
+    obtain ⟨τe₀, Ve₀, ho₀, hlenτ₀, hτ₀, hV₀, hnone₀, hlenυ₀, hends₀⟩ :=
+      Ty.EndLifetimes.variants_inv h₀
+    obtain ⟨τe₁, Ve₁, ho₁, hlenτ₁, hτ₁, hV₁, hnone₁, hlenυ₁, hends₁⟩ :=
+      Ty.EndLifetimes.variants_inv h₁
+    subst ho₀ ho₁
+    have hwV := Ty.WellFormedL.variants_iff.mp hw
+    have hwV' := Ty.WellFormedL.variants_iff.mp hwT
+    have hlS' := hlS
+    have hlT' := hlT
+    simp only [Ty.ClosedIn] at hlS' hlT'
+    have hcτ' := Tys.LC_iff.mp hlT'.1
+    have base₀ : ∀ n υe, Variants.lookup Ve₀ n = some υe →
+        ∃ υs, Variants.lookup V n = some υs := fun n υe h =>
+      Option.ne_none_iff_exists'.mp fun e => by simp [(hnone₀ n).mp e] at h
+    have base₁ : ∀ n υe, Variants.lookup Ve₁ n = some υe →
+        ∃ υs', Variants.lookup V' n = some υs' := fun n υe h =>
+      Option.ne_none_iff_exists'.mp fun e => by simp [(hnone₁ n).mp e] at h
+    have hwτe : ∀ v ∈ τe₁, v.WellFormedLayout D Δ := fun v hv => by
+      obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hv
+      have hj' : j < τs'.length := by omega
+      have hc := (Compat.closed_iff hD (hτ₁ j hj' hj)).mp (hcτ' _ (List.getElem_mem hj'))
+      exact ((Compat.wellFormedL_iff hD (hτ₁ j hj' hj) (hcτ' _ (List.getElem_mem hj'))).mp
+        (hwV'.1 _ (List.getElem_mem hj'))).toLayout hc
+    have hFF : ∀ n k (hk' : k < (T_d.ctor n).fields.length),
+        Compat D (Ty.subst (T_d.substParams T_d.emptyLftArgs τe₁) (T_d.ctor n).fields[k])
+          (Ty.subst (T_d.substParams T_d.emptyLftArgs τs') (T_d.ctor n).fields[k]) := by
+      intro n k hk'
+      have hkf : k < (T_d.fieldTypes n T_d.emptyLftArgs τe₁).length := by
+        rw [TypeDecl.length_fieldTypes]
+        exact hk'
+      have hkf' : k < (T_d.fieldTypes n T_d.emptyLftArgs τs').length := by
+        rw [TypeDecl.length_fieldTypes]
+        exact hk'
+      have h := TypeDecl.fieldTypes_compat_of_args hD hd (by omega) (by omega) hwτe
+        (fun v hv => (hwV'.1 v hv).toLayout (hcτ' v hv)) (fun j hj => (hτ₁ j (by omega) hj).symm)
+        k hkf hkf'
+      rwa [TypeDecl.getElem_fieldTypes hkf hk', TypeDecl.getElem_fieldTypes hkf' hk'] at h
+    refine .variants rfl rfl hd (by omega) (by omega)
+      (fun j hj => (hτ₀ j (by omega) hj).symm.trans
+        ((hargs j (by omega)).trans (hτ₁ j (by omega) (by omega))))
+      (by omega) (by omega)
+      (fun n h e => ?_) (fun n υe₀ υe₁ h => ?_)
+      (fun n υe₀ υe₁ h k hk hk' => ?_) rfl (fun n υe₁ h => ?_) (fun n υe₁ h k hk hk' => ?_)
+    · exact hnone n (fun e' => h ((hnone₀ n).mp e')) ((hnone₁ n).mpr e)
+    · obtain ⟨υs, e₀⟩ := base₀ n υe₀ h.1
+      obtain ⟨υs', e₁⟩ := base₁ n υe₁ h.2
+      exact (hlenυ₀ n υs υe₀ e₀ h.1).symm.trans
+        ((hlenυ n υs υs' ⟨e₀, e₁⟩).trans (hlenυ₁ n υs' υe₁ e₁ h.2))
+    · obtain ⟨υs, e₀⟩ := base₀ n υe₀ h.1
+      obtain ⟨υs', e₁⟩ := base₁ n υe₁ h.2
+      have l₀ := hlenυ₀ n υs υe₀ e₀ h.1
+      have l₁ := hlenυ₁ n υs' υe₁ e₁ h.2
+      have hk₀ : k < υs.length := by omega
+      have hk₁ : k < υs'.length := by omega
+      have hm := Variants.lookup_mem e₀
+      have hm' := Variants.lookup_mem e₁
+      exact ih n υs υs' ⟨e₀, e₁⟩ k hk₀ hk₁ (hwV.2.2 υs hm _ (List.getElem_mem hk₀))
+        (hwV'.2.2 υs' hm' _ (List.getElem_mem hk₁))
+        (Variants.LC_iff.mp hlS'.2 υs hm _ (List.getElem_mem hk₀))
+        (Variants.LC_iff.mp hlT'.2 υs' hm' _ (List.getElem_mem hk₁)) hctx
+        (hends₀ n υs υe₀ e₀ h.1 k hk₀ hk) (hends₁ n υs' υe₁ e₁ h.2 k hk₁ hk')
+    · have e₀ : Variants.lookup V n = none := (hnone₀ n).mpr h.1
+      obtain ⟨υs', e₁⟩ := base₁ n υe₁ h.2
+      rw [← hlenυ₁ n υs' υe₁ e₁ h.2]
+      exact hlen0 n υs' ⟨e₀, e₁⟩
+    · have e₀ : Variants.lookup V n = none := (hnone₀ n).mpr h.1
+      obtain ⟨υs', e₁⟩ := base₁ n υe₁ h.2
+      have l₁ := hlenυ₁ n υs' υe₁ e₁ h.2
+      have hk₁ : k < υs'.length := by omega
+      have hm' := Variants.lookup_mem e₁
+      exact (hFF n k hk').trans ((hcomp n υs' ⟨e₀, e₁⟩ k hk₁ hk').trans
+        (((hends₁ n υs' υe₁ e₁ h.2 k hk₁ hk).wellFormedL_compat hD (Δ := Δ)
+          (Variants.LC_iff.mp hlT'.2 υs' hm' _ (List.getElem_mem hk₁))).2
+          (hwV'.2.2 υs' hm' _ (List.getElem_mem hk₁))))
+  case sConsVariants | consVariants | fnConsVariants =>
+    intros; intros
+    rename_i T T_d n τs υs V he₀ he₁ hd hV hn hnone hw hwT hlS hlT Ξ Γ' τ'₀ τ'₁ hctx h₀ h₁
+    subst he₀ he₁
+    obtain ⟨τe₀, υe₀, ho₀, hlenτ₀, hlenυ₀, hendτ₀, hendυ₀⟩ := Ty.EndLifetimes.cons_inv h₀
+    obtain ⟨τe₁, Ve₁, ho₁, hlenτ₁, hτ₁, hV₁, hnone₁, hlenυ₁, hends₁⟩ :=
+      Ty.EndLifetimes.variants_inv h₁
+    subst ho₀ ho₁
+    obtain ⟨υe₁, he⟩ := Option.ne_none_iff_exists'.mp
+      (show Variants.lookup Ve₁ n ≠ none from fun e => by simp [(hnone₁ n).mpr e] at hn)
+    have hl₁ := hlenυ₁ n υs υe₁ hn he
+    have hwc := Ty.WellFormedL.cons_iff.mp hw
+    have hlS' := hlS
+    simp only [Ty.ClosedIn, Tys.LC_iff] at hlS'
+    refine SubtypeM.trans (SubtypeM.cons rfl rfl (by omega)
+      (fun j hj => (hendτ₀ j (by omega)).symm.trans (hτ₁ j (by omega) (by omega))) (by omega)
+      (fun k hk => ?_))
+      (SubtypeM.consVariants rfl rfl hd (by omega) he
+        (fun n' hn' => (hnone₁ n').mp (hnone n' hn')))
+    exact (Ty.EndLifetimes.relatedRecM hD _ (hendυ₀ k (by omega))
+      (hwc.2.2 _ (List.getElem_mem (by omega))) (hlS'.2 _ (List.getElem_mem (by omega)))
+      (hends₁ n υs υe₁ hn he k (by omega) (by omega))).1
+  case sVariantsCons | variantsCons | fnVariantsCons =>
+    intros; intros
+    rename_i T T_d n τs τs' υs υs' V he₀ he₁ hd hV hlenτ hargs hn hnone hlenυ _ ih hw hwT hlS hlT
+      Ξ Γ' τ'₀ τ'₁ hctx h₀ h₁
+    subst he₀ he₁
+    obtain ⟨τe₀, Ve₀, ho₀, hlenτ₀, hτ₀, hV₀, hnone₀, hlenυ₀, hends₀⟩ :=
+      Ty.EndLifetimes.variants_inv h₀
+    obtain ⟨τe₁, υe₁, ho₁, hlenτ₁, hlenυ₁, hendτ₁, hendυ₁⟩ := Ty.EndLifetimes.cons_inv h₁
+    subst ho₀ ho₁
+    obtain ⟨υe₀, he⟩ := Option.ne_none_iff_exists'.mp
+      (show Variants.lookup Ve₀ n ≠ none from fun e => by simp [(hnone₀ n).mpr e] at hn)
+    have hl₀ := hlenυ₀ n υs υe₀ hn he
+    have hwV := Ty.WellFormedL.variants_iff.mp hw
+    have hwc := Ty.WellFormedL.cons_iff.mp hwT
+    have hlS' := hlS
+    have hlT' := hlT
+    simp only [Ty.ClosedIn] at hlS'
+    simp only [Ty.ClosedIn, Tys.LC_iff] at hlT'
+    have hm := Variants.lookup_mem hn
+    refine .variantsCons rfl rfl hd (by omega) (by omega)
+      (fun j hj => (hτ₀ j (by omega) hj).symm.trans
+        ((hargs j (by omega)).trans (hendτ₁ j (by omega))))
+      he (fun n' hn' => (hnone₀ n').mp (hnone n' hn')) (by omega) (fun k hk => ?_)
+    exact ih k (by omega) (hwV.2.2 υs hm _ (List.getElem_mem (by omega)))
+      (hwc.2.2 _ (List.getElem_mem (by omega)))
+      (Variants.LC_iff.mp hlS'.2 υs hm _ (List.getElem_mem (by omega)))
+      (hlT'.2 _ (List.getElem_mem (by omega))) hctx
+      (hends₀ n υs υe₀ hn he k (by omega) hk) (hendυ₁ k (by omega))
+  case sVariantsAdt | variantsAdt | fnVariantsAdt =>
+    intros; intros
+    rename_i T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hσ hlen _ ih hw hwT hlS
+      hlT
+      Ξ Γ' τ'₀ τ'₁ hctx h₀ h₁
+    subst he₀ he₁ hσ
+    obtain ⟨τe₀, Ve₀, ho₀, hlenτ₀, hτ₀, hV₀, hnone₀, hlenυ₀, hends₀⟩ :=
+      Ty.EndLifetimes.variants_inv h₀
+    obtain ⟨τe₁, ho₁, hlen₁, hend₁⟩ := Ty.EndLifetimes.adt_inv h₁
+    subst ho₀ ho₁
+    have hwV := Ty.WellFormedL.variants_iff.mp hw
+    have hwa := Ty.WellFormedL.adt_iff.mp hwT
+    obtain ⟨T_da, hda, _, hlena⟩ := hwa.1
+    obtain rfl := hda.unique hd
+    have hlS' := hlS
+    have hlT' := hlT
+    simp only [Ty.ClosedIn] at hlS'
+    simp only [Ty.ClosedIn, Tys.LC_iff] at hlT'
+    have hokf : SubstWfOk D T_da Δ _ _ :=
+      ⟨hD, hlena, hlena.trans hlen₁, hwa.2,
+        (fun v hv => by
+          obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hv
+          exact ((hend₁ j (by omega)).wellFormedL_iff hD (hlT'.2 _ (List.getElem_mem
+              (by omega)))).mp
+            (hwa.2 _ (List.getElem_mem (by omega)))),
+        List.ext_getElem (by simpa using hlen₁) (fun j hj _ => by
+          simp only [List.getElem_map]
+          exact ((hend₁ j (by simpa using hj)).shape).symm),
+        hlT'.2,
+        (fun v hv => by
+          obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hv
+          exact Ty.EndLifetimes.closed hD (hend₁ j (by omega))
+            (hlT'.2 _ (List.getElem_mem (by omega))))⟩
+    have hann := AnnOk.of_ends hD hlena hlen₁
+      (fun j hj => (hwa.2 _ (List.getElem_mem hj)).toWF (hlT'.2 _ (List.getElem_mem hj))) hend₁
+    have base₀ : ∀ n υe, Variants.lookup Ve₀ n = some υe →
+        ∃ υs, Variants.lookup V n = some υs := fun n υe h =>
+      Option.ne_none_iff_exists'.mp fun e => by simp [(hnone₀ n).mp e] at h
+    refine .variantsAdt rfl rfl hd (by simpa [endLftArgs] using hα) (by omega) (by omega)
+      (fun j hj => (hτ₀ j (by omega) hj).symm.trans ((hargs j (by omega)).trans
+        (((hend₁ j (by omega)).wellFormedL_compat hD (Δ := Δ)
+          (hlT'.2 _ (List.getElem_mem (by omega)))).2 (hwa.2 _ (List.getElem_mem (by omega))))))
+      (by omega) rfl
+      (fun n υe h => ?_) (fun n υe h k hk hk' => ?_)
+    · obtain ⟨υs, e₀⟩ := base₀ n υe h
+      exact (hlenυ₀ n υs υe e₀ h).symm.trans (hlen n υs e₀)
+    · obtain ⟨υs, e₀⟩ := base₀ n υe h
+      have l₀ := hlenυ₀ n υs υe e₀ h
+      have hk₀ : k < υs.length := by omega
+      have hm := Variants.lookup_mem e₀
+      have hkf : k < (T_da.fieldTypes n αs' τs').length := by
+        rw [TypeDecl.length_fieldTypes]
+        exact hk'
+      have hkf' : k < (T_da.fieldTypes n (endLftArgs Ξ αs') τe₁).length := by
+        rw [TypeDecl.length_fieldTypes]
+        exact hk'
+      obtain ⟨_, hendf⟩ := TypeDecl.fieldTypes_endLifetimes (n := n) (αs := αs')
+        (hD.wellFormedCtors hd) hokf hann hlen₁ hend₁ rfl
+      have hE := hendf k hkf
+      have hwf := TypeDecl.fieldTypes_wellFormedL hD hd hwT k hkf (Tys.LC_iff.mpr hlT'.2)
+      have hcf := fieldTypes_LC_of hD hd hlT hwT rfl k hkf
+      rw [TypeDecl.getElem_fieldTypes hkf hk', TypeDecl.getElem_fieldTypes hkf' hk'] at hE
+      rw [TypeDecl.getElem_fieldTypes hkf hk'] at hwf hcf
+      exact ih n υs e₀ k hk₀ hk' (hwV.2.2 υs hm _ (List.getElem_mem hk₀)) hwf
+        (Variants.LC_iff.mp hlS'.2 υs hm _ (List.getElem_mem hk₀)) hcf hctx
+        (hends₀ n υs υe e₀ h k hk₀ hk) hE
+  case fVariants =>
+    intros; intros
+    rename_i V hv hd hlenτd hVd hlend _ ih hw hlS Ξ _ _ _ hctx hend heq
+    subst heq
+    subst hv
+    obtain ⟨τe, Ve, hout, hlenτ, _, hV, hnone, hlenυ, hends⟩ := Ty.EndLifetimes.variants_inv hend
+    subst hout
+    have hwV := Ty.WellFormedL.variants_iff.mp hw
+    have hlS' := hlS
+    simp only [Ty.ClosedIn] at hlS'
+    have base : ∀ n υe, Variants.lookup Ve n = some υe →
+        ∃ υs, Variants.lookup V n = some υs := fun n υe h =>
+      Option.ne_none_iff_exists'.mp fun e => by simp [(hnone n).mp e] at h
+    refine .variants rfl hd (hlenτd.trans hlenτ) (by omega) (fun n υe h => ?_)
+      (fun n υe h k hk => ?_)
+    · obtain ⟨υs, e⟩ := base n υe h
+      exact (hlenυ n υs υe e h).symm.trans (hlend n υs e)
+    · obtain ⟨υs, e⟩ := base n υe h
+      have l := hlenυ n υs υe e h
+      have hk₀ : k < υs.length := by omega
+      have hm := Variants.lookup_mem e
+      exact ih n υs e k hk₀ (hwV.2.2 υs hm _ (List.getElem_mem hk₀))
+        (Variants.LC_iff.mp hlS'.2 υs hm _ (List.getElem_mem hk₀)) hctx
+        (hends n υs υe e h k hk₀ hk) rfl
   case sLiteralValue =>
       intros; intros; rename_i he₀ he₁ hw hwT hlS hlT Ξ Γ' τ'₀ τ'₁ hctx h₀ h₁
       subst he₀; subst he₁
@@ -1643,7 +2098,8 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (hendυ₀ k (by omega)) (hendυ₁ k (by omega))
   case consAdt =>
       intros; intros
-      rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hf hlenυ hfields ihυ harity hw hwT hlS hlT Ξ _ _ _ hctx
+      rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hf hlenυ hfields ihυ harity hw hwT hlS hlT Ξ _ _ _
+        hctx
         h₀ h₁
       -- `TypeDecl.fieldTypes_endLifetimes` says that instantiating the
       -- declared field types commutes with ending; the field induction
@@ -1699,7 +2155,8 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (hendυ₀ k (by omega)) (hendf k (by omega))
   case adtStruct =>
       intros; intros
-      rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hf hlenυ hfields ihυ harity hw hwT hlS hlT Ξ _ _ _ hctx
+      rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hf hlenυ hfields ihυ harity hw hwT hlS hlT Ξ _ _
+        _ hctx
         h₀ h₁
       /- Mirror of `Subtype-Cons-Adt` with source and target swapped: the
          source ADT is unfolded at its own arguments, so its declared field
@@ -1955,7 +2412,7 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
     | lit he | var he | tuple he | box he | bot he | adt he | cons he
     | mutBorrowDead he | mutBorrowLive he | shrBorrowDead he | shrBorrowLive he
     | mutLoanDead he | mutLoanLive he | shrLoanDead he | shrLoanLive he
-    | resLoan he | resBorrow he | ifThenElse he | symbolic he => cases he
+    | resLoan he | resBorrow he | ifThenElse he | symbolic he | variants he => cases he
   case fnRefl =>
       intros; intros
       rename_i he₀ hw hwT hlS hlT Ξ _ _ _ _ h₀ h₁
@@ -2176,7 +2633,8 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (hendυ₀ k (by omega)) (hendυ₁ k (by omega))
   case fnConsAdt =>
       intros; intros
-      rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hf hlenυ hfields ihυ harity hw hwT hlS hlT Ξ _ _ _ hctx
+      rename_i he₀ he₁ hd hlenα hlenτ hcompat hn hf hlenυ hfields ihυ harity hw hwT hlS hlT Ξ _ _ _
+        hctx
         h₀ h₁
       -- `TypeDecl.fieldTypes_endLifetimes` says that instantiating the
       -- declared field types commutes with ending; the field induction
@@ -2232,7 +2690,8 @@ private theorem subtypeBlock_endTransportSanitized {D : DeclCtx} (hD : D.WellFor
           (hendυ₀ k (by omega)) (hendf k (by omega))
   case fnAdtStruct =>
       intros; intros
-      rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hf hlenυ hfields ihυ harity hw hwT hlS hlT Ξ _ _ _ hctx
+      rename_i he₀ he₁ hd hlenα hone hlenτ hcompat hf hlenυ hfields ihυ harity hw hwT hlS hlT Ξ _ _
+        _ hctx
         h₀ h₁
       /- Mirror of `Subtype-Cons-Adt` with source and target swapped: the
          source ADT is unfolded at its own arguments, so its declared field
@@ -2736,6 +3195,15 @@ private theorem Ty.StrongEndable.cons_inv {D : DeclCtx} {Δ : TyVarCtx}
   | cons he h => cases he; exact h
   | _ => cases ‹_ = _›
 
+private theorem Ty.StrongEndable.variants_inv {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {T : String} {τs : List Ty} {V : List (Option (List Ty))}
+    (h : (Ty.variants T τs V).StrongEndable D Δ Γ) :
+    ∀ n υs, Variants.lookup V n = some υs → ∀ k (hk : k < υs.length),
+      υs[k].StrongEndable D Δ Γ := by
+  cases h with
+  | variants he h => cases he; exact h
+  | _ => cases ‹_ = _›
+
 private theorem Ty.StrongEndable.mutLoan_inv {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {α : Option Lifetime} {τ : Ty}
     (h : (Ty.mutLoan α τ).StrongEndable D Δ Γ) : τ.StrongEndable D Δ Γ := by
@@ -2946,6 +3414,14 @@ private theorem Ty.StrongEndLifetimes.compat_of_wf {D : DeclCtx} (hD : D.WellFor
       exact (consEnd_wellFormedL_compat hD hlenτ hτ hlenυ
         (fun k hk => ⟨Compat.wellFormedL_iff hD (ihυ k hk (hfields _ (List.getElem_mem hk))),
           fun _ => ihυ k hk (hfields _ (List.getElem_mem hk))⟩) (hw.closed _)).2 hw.toL
+  | @variants _ _ _ T τs τs' V V' he he' hlenτ hτ hV hnone hlenυ _ ih =>
+      subst he; subst he'
+      have hfields := (Ty.WellFormed.variants_inv hw).2
+      exact (variantsEnd_wellFormedL_compat hD hlenτ hτ hV hnone hlenυ
+        (fun n υs υs' h k hk hk' =>
+          ⟨Compat.wellFormedL_iff hD (ih n υs υs' h k hk hk' (hfields n υs h.1 k hk))
+              ((hfields n υs h.1 k hk).closed _),
+            fun _ => ih n υs υs' h k hk hk' (hfields n υs h.1 k hk)⟩) (hw.closed _)).2 hw.toL
   | mutBorrowDead he he' _ hc =>
       subst he; subst he'
       exact (Compat.bot rfl hc).symm
@@ -3084,6 +3560,10 @@ private theorem Ty.LiveLifetimes.not_hasDeadBorrow {D : DeclCtx} {Γ : LftCtx}
   | ifThenElseRight he _ ih =>
       subst he
       exact ih (Ty.LiveLifetimes_ifThenElse.mp hall).2
+  | variants he hn hk _ ih =>
+      subst he
+      exact ih (Ty.LiveLifetimes_variants.mp hall _ (Variants.lookup_mem hn) _
+        (List.getElem_mem hk))
 
 /-- A function pointer without dead borrow is all live. -/
 private theorem Ty.HasDeadBorrow.fnPtr_allLive {D : DeclCtx} {Γ : LftCtx} {n : Nat}
@@ -3170,6 +3650,11 @@ private theorem Ty.StrongEndLifetimes.toEnd {D : DeclCtx}
       subst he he'
       exact .cons rfl rfl hlenτ hc hlenυ (fun k hk => ihυ k hk
         (Ty.LiveLifetimes_cons.mp hall _ (List.getElem_mem _)))
+  | @variants _ _ _ T τs τs' V V' he he' hlenτ hc hV hnone hlenυ _ ih =>
+      subst he he'
+      exact .variants rfl rfl hlenτ hc hV hnone hlenυ (fun n υs υs' h k hk hk' =>
+        ih n υs υs' h k hk hk'
+          (Ty.LiveLifetimes_variants.mp hall _ (Variants.lookup_mem h.1) _ (List.getElem_mem _)))
   | mutBorrowLive he he' hnd _ _ ihp ihc =>
       subst he he'
       have hr := Ty.LiveLifetimes_mutBorrow.mp hall
@@ -3249,8 +3734,8 @@ private theorem Ty.endLifetimes_strongEnd {D : DeclCtx}
       | negative =>
           exact .ifThenElse rfl rfl
             (ih₀ he₀ .negative hw.2.1 hendable.1 hn₀) (ih₁ he₁ .negative hw.2.2 hendable.2 hn₁)
-  | @resLoanLive Γ τ τ' τ_p τ'_p τ_c τ'_c τ_f τ'_f α β hτ hτs hlive hstrongp hstrongc hstrongf
-      ihp ihc ihf =>
+  | @resLoanLive Γ τ τ' τ_p τ'_p τ_c τ'_c τ_f τ'_f α β hτ hτs hlive hstrongp hstrongc hstrongf ihp
+      ihc ihf =>
       subst hτ; subst hτs
       obtain ⟨ep, ec, ef, ho, hp, hc, hf⟩ := hend.resLoan_inv
       have hw := EndGood.resLoan hvalueWf
@@ -3704,6 +4189,63 @@ private theorem Ty.endLifetimes_strongEnd {D : DeclCtx}
               ihυ k (by omega) (hendsυ k (by omega)) .negative
                 (hfieldsWf _ (List.getElem_mem (by omega)))
                 (hendable k (by omega)) (hn k (by omega)))
+  | @variants Γ τ τ' T τs ss V VS hτ hτs hlenτS hstrongτ hVS hnoneS hlenυS _ ihυ =>
+      subst hτ
+      subst hτs
+      obtain ⟨τe, Ve, hout, hlenτE, hτE, hVE, hnoneE, hlenυE, hendsυ⟩ :=
+        Ty.EndLifetimes.variants_inv hend
+      subst hout
+      obtain ⟨hw, hN⟩ := hvalueWf
+      have hfWf := (Ty.WellFormed.variants_inv hw).2
+      obtain ⟨-, ⟨T_d, hd, hlenTV, hlenC, -, -⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw.toL
+      simp only [Ty.nodes] at hN
+      have hendable' := hendable.variants_inv
+      have hn : ∀ n υs, Variants.lookup V n = some υs → ∀ k (hk : k < υs.length),
+          NegClean D Γ polarity υs[k] := fun n υs h k hk =>
+        hneg.mono fun hb => .variants rfl h hk hb
+      have hgood : ∀ n υs, Variants.lookup V n = some υs → ∀ k (hk : k < υs.length),
+          EndGood D Δ N υs[k] := fun n υs h k hk =>
+        ⟨hfWf n υs h k hk, by
+          have := Tys.nodes_getElem_le _ k hk
+          have := Variants.nodes_le_of_mem (Variants.lookup_mem h)
+          omega⟩
+      have baseE : ∀ n υs', Variants.lookup Ve n = some υs' →
+          ∃ υs, Variants.lookup V n = some υs := fun n υs' h =>
+        Option.ne_none_iff_exists'.mp fun e => by simp [(hnoneE n).mp e] at h
+      have baseS : ∀ n υs', Variants.lookup VS n = some υs' →
+          ∃ υs, Variants.lookup V n = some υs := fun n υs' h =>
+        Option.ne_none_iff_exists'.mp fun e => by simp [(hnoneS n).mp e] at h
+      cases polarity with
+      | positive =>
+          refine .variants rfl rfl hd (by omega) (by omega)
+            (fun j hj => (hτE j (by omega) (by omega)).symm.trans (hstrongτ j (by omega)))
+            (by omega) (by omega)
+            (fun n h e => h ((hnoneE n).mp ((hnoneS n).mpr e)))
+            (fun n υe υs' h => ?_) (fun n υe υs' h k hk hk' => ?_) rfl
+            (fun n υs' h => absurd ((hnoneS n).mp ((hnoneE n).mpr h.1)) (by simp [h.2]))
+            (fun n υs' h => absurd ((hnoneS n).mp ((hnoneE n).mpr h.1)) (by simp [h.2]))
+          · obtain ⟨υs, h₀⟩ := baseE n υe h.1
+            exact (hlenυE n υs υe h₀ h.1).symm.trans (hlenυS n υs υs' ⟨h₀, h.2⟩)
+          · obtain ⟨υs, h₀⟩ := baseE n υe h.1
+            have hl := hlenυE n υs υe h₀ h.1
+            have hk₀ : k < υs.length := by omega
+            exact ihυ n υs υs' ⟨h₀, h.2⟩ k hk₀ hk' (hendsυ n υs υe h₀ h.1 k hk₀ hk) .positive
+              (hgood n υs h₀ k hk₀) (hendable' n υs h₀ k hk₀) (hn n υs h₀ k hk₀)
+      | negative =>
+          refine .variants rfl rfl hd (by omega) (by omega)
+            (fun j hj => (hstrongτ j (by omega)).symm.trans (hτE j (by omega) (by omega)))
+            (by omega) (by omega)
+            (fun n h e => h ((hnoneS n).mp ((hnoneE n).mpr e)))
+            (fun n υs' υe h => ?_) (fun n υs' υe h k hk hk' => ?_) rfl
+            (fun n υe h => absurd ((hnoneE n).mp ((hnoneS n).mpr h.1)) (by simp [h.2]))
+            (fun n υe h => absurd ((hnoneE n).mp ((hnoneS n).mpr h.1)) (by simp [h.2]))
+          · obtain ⟨υs, h₀⟩ := baseS n υs' h.1
+            exact (hlenυS n υs υs' ⟨h₀, h.1⟩).symm.trans (hlenυE n υs υe h₀ h.2)
+          · obtain ⟨υs, h₀⟩ := baseS n υs' h.1
+            have hl := hlenυS n υs υs' ⟨h₀, h.1⟩
+            have hk₀ : k < υs.length := by omega
+            exact ihυ n υs υs' ⟨h₀, h.1⟩ k hk₀ hk (hendsυ n υs υe h₀ h.2 k hk₀ hk') .negative
+              (hgood n υs h₀ k hk₀) (hendable' n υs h₀ k hk₀) (hn n υs h₀ k hk₀)
 
 theorem Env.regularEndingBelowStrongEnding {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx}

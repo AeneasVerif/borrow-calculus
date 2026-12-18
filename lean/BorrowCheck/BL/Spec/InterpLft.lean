@@ -124,6 +124,10 @@ theorem shareIn_substLifetimes_all (τ : Ty) : shareIn ι (τ.substLifetimes f) 
   | cons _ _ τs υs _ ih =>
     simp only [Ty.substLifetimes, shareIn_cons, List.map_map, Function.comp_def, shapeOf_substLifetimes]
     rw [List.map_congr_left ih]; rfl
+  | variants _ τs V _ ihV =>
+    rw [Ty.substLifetimes_variants, shareIn_variants, shareIn_variants]
+    simp only [List.map_map, Function.comp_def, shapeOf_substLifetimes]
+    exact congrArg _ (shareVariants_map_optMap 0 V ihV)
   | adt _ αs τs ih =>
     have hk : ∀ τ : Ty, ((τ.substLifetimes f).resolve ι.sym).skelIn ι.args.codeSk =
         (τ.resolve ι.sym).skelIn ι.args.codeSk := fun τ => by
@@ -197,6 +201,10 @@ theorem shareR_lft_congr {lft ρ : Option Lifetime → A} {shp : String → Shap
     simp only [shareR, shareRs_eq]
     exact congrArg _ (List.map_congr_left fun υ hυ => ih υ hυ fun α hα => h α (by
       simp only [Ty.lifetimes]; exact mem_foldl_lifetimes hυ hα))
+  | variants T τs V _ ihV =>
+    simp only [shareR]
+    exact congrArg _ (shareVariants_congr 0 V fun υs hυs υ hυ => ihV υs hυs υ hυ fun α hα =>
+      h α (Ty.mem_lifetimes_variants.mpr ⟨υs, hυs, υ, hυ, hα⟩))
   | adt T αs τs ih =>
     simp only [shareR, shareRs_eq, h0]
     have hτ := List.map_congr_left fun τ hτ => ih τ hτ fun α hα => h α (by

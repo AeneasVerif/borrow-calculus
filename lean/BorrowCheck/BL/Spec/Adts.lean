@@ -25,11 +25,18 @@ def Ty.depthWith (rank : String → Nat) : Ty → Nat
   | .cons _ _ τs υs => max (Ty.depthsWith rank τs) (Ty.depthsWith rank υs)
   | .fnPtr _ _ τs τ => max (Ty.depthsWith rank τs) (τ.depthWith rank)
   | .ifThenElse _ τ₀ τ₁ => max (τ₀.depthWith rank) (τ₁.depthWith rank)
+  | .variants _ τs V => max (Ty.depthsWith rank τs) (Ty.variantsDepthWith rank V)
 
 /-- The maximum of the depths of a list of types. -/
 def Ty.depthsWith (rank : String → Nat) : List Ty → Nat
   | [] => 0
   | τ :: τs => max (τ.depthWith rank) (Ty.depthsWith rank τs)
+
+/-- The maximum of the depths of the field types in a set of variants. -/
+def Ty.variantsDepthWith (rank : String → Nat) : List (Option (List Ty)) → Nat
+  | [] => 0
+  | none :: V => Ty.variantsDepthWith rank V
+  | some υs :: V => max (Ty.depthsWith rank υs) (Ty.variantsDepthWith rank V)
 end
 
 end BorrowCheck.BC
@@ -73,6 +80,7 @@ theorem Ty.shape_subst_congr : ∀ (τ : Ty) (σ σ' : Subst), (∀ a, (σ.tyVar
       simpa [Subst.shift, Ty.shape_shiftLft] using h a
     simp [Ty.subst, Ty.shape, Ty.shapes_subst_congr τs _ _ h', Ty.shape_subst_congr τ _ _ h']
   | .ifThenElse _ τ₀ _, σ, σ', h => by simp [Ty.subst, Ty.shape, Ty.shape_subst_congr τ₀ σ σ' h]
+  | .variants _ τs _, σ, σ', h => by simp [Ty.subst, Ty.shape, Ty.shapes_subst_congr τs σ σ' h]
 
 theorem Ty.shapes_subst_congr : ∀ (τs : List Ty) (σ σ' : Subst), (∀ a, (σ.tyVars a).shape = (σ'.tyVars a).shape) →
     (τs.map (Ty.subst σ)).map Ty.shape = (τs.map (Ty.subst σ')).map Ty.shape
@@ -99,6 +107,14 @@ theorem Ty.subst_comp (τ : Ty) : ∀ (σ₁ σ₂ σ₃ : Subst), (∀ α, (σ�
       (∀ a, (σ₁.tyVars a).subst σ₂ = σ₃.tyVars a) → (τ.subst σ₁).subst σ₂ = τ.subst σ₃)
     (motive_2 := fun τs => ∀ (σ₁ σ₂ σ₃ : Subst), (∀ α, (σ₁.lftVars α).bind σ₂.lftVars = σ₃.lftVars α) →
       (∀ a, (σ₁.tyVars a).subst σ₂ = σ₃.tyVars a) → (τs.map (Ty.subst σ₁)).map (Ty.subst σ₂) = τs.map (Ty.subst σ₃))
+    (motive_3 := fun V => ∀ (σ₁ σ₂ σ₃ : Subst), (∀ α, (σ₁.lftVars α).bind σ₂.lftVars = σ₃.lftVars α) →
+      (∀ a, (σ₁.tyVars a).subst σ₂ = σ₃.tyVars a) →
+      (V.map (Option.map (List.map (Ty.subst σ₁)))).map (Option.map (List.map (Ty.subst σ₂))) =
+        V.map (Option.map (List.map (Ty.subst σ₃))))
+    (motive_4 := fun υs? => ∀ (σ₁ σ₂ σ₃ : Subst), (∀ α, (σ₁.lftVars α).bind σ₂.lftVars = σ₃.lftVars α) →
+      (∀ a, (σ₁.tyVars a).subst σ₂ = σ₃.tyVars a) →
+      (υs?.map (List.map (Ty.subst σ₁))).map (List.map (Ty.subst σ₂)) =
+        υs?.map (List.map (Ty.subst σ₃)))
     (t := τ)
   case lit | symbolic => intros; simp only [Ty.subst]
   case var => intro a σ₁ σ₂ σ₃ _ ht; simp only [Ty.subst, ht]
@@ -132,10 +148,21 @@ theorem Ty.subst_comp (τ : Ty) : ∀ (σ₁ σ₂ σ₃ : Subst), (∀ α, (σ�
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ σ₁ σ₂ σ₃ hl ht
     simp only [Ty.subst, ih₀ σ₁ σ₂ σ₃ hl ht, ih₁ σ₁ σ₂ σ₃ hl ht]
+  case variants =>
+    intro T τs V ihτ ihV σ₁ σ₂ σ₃ hl ht
+    rw [Ty.subst_variants, Ty.subst_variants, Ty.subst_variants, ihτ σ₁ σ₂ σ₃ hl ht, ihV σ₁ σ₂ σ₃ hl ht]
   case nil => intros; rfl
   case cons =>
     intro τ τs ih ihs σ₁ σ₂ σ₃ hl ht
     simp only [List.map_cons, ih σ₁ σ₂ σ₃ hl ht, ihs σ₁ σ₂ σ₃ hl ht]
+  case nil => intros; rfl
+  case cons =>
+    intro υs? V ih ihV σ₁ σ₂ σ₃ hl ht
+    simp only [List.map_cons, ih σ₁ σ₂ σ₃ hl ht, ihV σ₁ σ₂ σ₃ hl ht]
+  case none => intros; rfl
+  case some =>
+    intro υs ih σ₁ σ₂ σ₃ hl ht
+    simp only [Option.map_some, ih σ₁ σ₂ σ₃ hl ht]
 
 theorem LftVar.toFree?_subst (σ : Subst) (a : Option LftVar) :
     (LftVar.toFree? a).bind σ.lftVars = LftVar.toFree? (LftVar.subst σ a) := by

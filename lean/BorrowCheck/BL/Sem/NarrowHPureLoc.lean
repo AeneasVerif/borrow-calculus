@@ -320,7 +320,7 @@ theorem nfz_adt {w : W} {b : Shape} {k : Nat} {xs : List (Share CAtom BCK Shape)
     intro e; rw [e] at m
     rcases m with ⟨hh, -⟩ | m
     · simp [Share.hdR, Head.hollow] at hh
-    · simp [Share.hdR, Head.MatchSf, Head.MatchSfQ, Head.isAbsurd] at m
+    · simp [Share.hdR, Head.MatchSfQ, Head.isAbsurd] at m
   rw [Share.hdR_variant hne] at m
   rcases m with ⟨hh, -⟩ | m
   · simp [Head.hollow] at hh
@@ -333,5 +333,87 @@ theorem nfz_adt {w : W} {b : Shape} {k : Nat} {xs : List (Share CAtom BCK Shape)
     rw [List.mem_singleton] at ha; subst ha; exact ⟨_, List.mem_singleton_self _, rfl, hf⟩⟩
 
 end Decl
+
+section Variants
+
+variable [Adts] {T : String} {τs : List Ty} {V : List (Option (List Ty))}
+  {ι : Interp CAtom} {W : Type} [Worlds W CAtom]
+
+/-- Constructor type chosen from a variant set at tag `k` (totalised with `[]` off the domain). -/
+abbrev variantsCtorTy (T : String) (τs : List Ty) (V : List (Option (List Ty))) (k : Nat) : Ty :=
+  .cons T k τs ((Variants.lookup V k).getD [])
+
+theorem variants_layout {k : Nat} :
+    (shareIn ι (variantsCtorTy T τs V k)).layout = (shareIn ι (.variants T τs V)).layout := by
+  rw [shareIn_cons, shareIn_variants]; rfl
+
+theorem variants_pinOf {k : Nat} :
+    (shareIn ι (variantsCtorTy T τs V k)).pinOf = (shareIn ι (.variants T τs V)).pinOf := by
+  rw [shareIn_cons, shareIn_variants]; rfl
+
+theorem variants_silent {k : Nat} (d : CAtom → Bool) :
+    (shareIn ι (variantsCtorTy T τs V k)).silent d = (shareIn ι (.variants T τs V)).silent d := by
+  rw [shareIn_cons, shareIn_variants]; rfl
+
+theorem variants_hollow {k : Nat} (d : CAtom → Bool) :
+    (shareIn ι (variantsCtorTy T τs V k)).hollow d = (shareIn ι (.variants T τs V)).hollow d := by
+  rw [shareIn_cons, shareIn_variants]; rfl
+
+theorem variants_hd_closed (d : CAtom → Bool) :
+    (∀ L, (shareIn ι (.variants T τs V)).hd d ≠ .none L) ∧
+      ∀ T' L, (shareIn ι (.variants T τs V)).hd d ≠ .show T' L := by
+  rw [shareIn_variants]
+  generalize shareVariants ι.lft ι.args.shp ι.args.codeSk ι.args.codeAtoms ι.args.ty ι.sym 0 V = alts
+  cases alts <;> simp [Share.hd]
+
+theorem npayH_variants {w : W} {b : Shape} {k : Nat} {xs : List (Share CAtom BCK Shape)} :
+    NPayH w (.con b k xs) (shareIn ι (.variants T τs V)) (shareIn ι (variantsCtorTy T τs V k)) := by
+  intro v hv π k₀ C P hm C' P' hm' h1 h2
+  rw [shareIn_variants] at hm'
+  cases hm with
+  | variant ha hj hm₀ =>
+    cases hm' with
+    | variant ha' hj' hm' =>
+      rw [List.mem_singleton, Prod.mk.injEq] at ha
+      obtain ⟨rfl, rfl⟩ := ha
+      obtain ⟨υs, hlu, rfl⟩ := mem_shareVariants_iff.mp ha'
+      rw [variantsCtorTy, hlu, Option.getD_some, shareIn_cons]
+      exact .inr ⟨C', P', .variant (List.mem_singleton_self _) hj' hm', h1, h2⟩
+
+theorem con_leHf_variants {v : W} {b : Shape} {k : Nat} {xs : List (Share CAtom BCK Shape)}
+    (h : v ⊩ .con b k xs ≤ₕ shareIn ι (.variants T τs V)) :
+    v ⊩ .con b k xs ≤ₕ shareIn ι (variantsCtorTy T τs V k) := by
+  rw [shareIn_variants] at h
+  obtain ⟨rfl, ys, hm, hf⟩ := con_leHf_variant_iff.1 h
+  obtain ⟨υs, hlu, rfl⟩ := mem_shareVariants_iff.mp hm
+  rw [variantsCtorTy, hlu, Option.getD_some, shareIn_cons]
+  exact leHf_con hf
+
+theorem nhdH_variants {w : W} {b : Shape} {k : Nat} {xs : List (Share CAtom BCK Shape)} :
+    NHdH w (.con b k xs) (shareIn ι (.variants T τs V)) (shareIn ι (variantsCtorTy T τs V k)) :=
+  fun v _ h => ((leHf_iff.1 (con_leHf_variants h)).1 v le_rfl).1
+
+theorem nfz_variants {w : W} {b : Shape} {k : Nat} {xs : List (Share CAtom BCK Shape)} :
+    NFz w (.con b k xs) (shareIn ι (.variants T τs V)) (shareIn ι (variantsCtorTy T τs V k)) :=
+  fun v _ h => leF_iff.2 fun t ht => by
+  have m := leF_iff.1 h t ht
+  rw [shareIn_variants] at m
+  have hne : shareVariants ι.lft ι.args.shp ι.args.codeSk ι.args.codeAtoms ι.args.ty ι.sym 0 V ≠ [] := by
+    intro e; rw [e] at m
+    rcases m with ⟨hh, -⟩ | m
+    · simp [Share.hdR, Head.hollow] at hh
+    · simp [Share.hdR, Head.MatchSfQ, Head.isAbsurd] at m
+  rw [Share.hdR_variant hne] at m
+  rcases m with ⟨hh, -⟩ | m
+  · simp [Head.hollow] at hh
+  obtain ⟨rfl, hall⟩ := m
+  obtain ⟨⟨n', ys⟩, ha', e, hf⟩ := hall _ (List.mem_singleton_self _)
+  simp only at e hf; subst e
+  obtain ⟨υs, hlu, rfl⟩ := mem_shareVariants_iff.mp ha'
+  rw [variantsCtorTy, hlu, Option.getD_some, shareIn_cons]
+  exact .inr ⟨rfl, fun a ha => by
+    rw [List.mem_singleton] at ha; subst ha; exact ⟨_, List.mem_singleton_self _, rfl, hf⟩⟩
+
+end Variants
 
 end BorrowCheck.BL

@@ -16,9 +16,10 @@ namespace BorrowCheck.BC
 
 /-- `well_formed(𝒟, Δ, τ)`: every type variable mentioned by `τ` is bound by `Δ`,
     the promised and current types of every mutable borrow and the two branches
-    of every conditional are compatible, every ADT type and every ADT
-    constructor have the proper number of arguments, and every constructor
-    application has fields compatible with the
+    of every conditional are compatible, every ADT type, every ADT
+    constructor and every set of variants have the proper number of arguments,
+    and every constructor application (and every variant of a set of variants)
+    has fields compatible with the
     types declared by the type declaration. The binder of a function pointer is
     opened with arbitrary lifetimes. See `doc/BC/13-well-formed.typ`.
 
@@ -126,6 +127,24 @@ inductive Ty.WellFormed (D : DeclCtx) (Δ : TyVarCtx) : Ty → Prop where
       WellFormed D Δ τ₀ →
       WellFormed D Δ τ₁ →
       WellFormed D Δ v
+  /-- WellFormed-Variants. As for `WellFormed-Cons`, the `let σ = …` of the
+      reference is the premise `σ = T_d.substParams T_d.emptyLftArgs τs`. The
+      bound `hk'` is Lean-only: it follows from the preceding length premise. -/
+  | variants : ∀ {v : Ty} {T : String} {τs : List Ty} {V : List (Option (List Ty))}
+      {T_d : TypeDecl} {σ : Subst},
+      v = .variants T τs V →
+      (∀ j (hj : j < τs.length), WellFormed D Δ τs[j]) →
+      D.HasTypeDecl T T_d →
+      T_d.typeVars.length = τs.length →
+      T_d.constructors.length = V.length →
+      σ = T_d.substParams T_d.emptyLftArgs τs →
+      (∀ n υs, Variants.lookup V n = some υs → (T_d.ctor n).fields.length = υs.length) →
+      (∀ n υs, Variants.lookup V n = some υs →
+        ∀ k (hk : k < υs.length) (hk' : k < (T_d.ctor n).fields.length),
+          Compat D (Ty.subst σ (T_d.ctor n).fields[k]) υs[k]) →
+      (∀ n υs, Variants.lookup V n = some υs →
+        ∀ k (hk : k < υs.length), WellFormed D Δ υs[k]) →
+      WellFormed D Δ v
   /-- WellFormed-FnPtr -/
   | fnPtr : ∀ {v : Ty} {n : Nat} {C : List LftVarConstraint} {τs : List Ty}
       {τ : Ty} {βs : List Lifetime},
@@ -158,6 +177,7 @@ attribute [docRule "ReservedLoan"] Ty.WellFormed.resLoan
 attribute [docRule "Bot"] Ty.WellFormed.bot
 attribute [docRule "Symbolic"] Ty.WellFormed.symbolic
 attribute [docRule "IfThenElse"] Ty.WellFormed.ifThenElse
+attribute [docRule "Variants"] Ty.WellFormed.variants
 attribute [docRule "FnPtr"] Ty.WellFormed.fnPtr
 
 end BorrowCheck.BC

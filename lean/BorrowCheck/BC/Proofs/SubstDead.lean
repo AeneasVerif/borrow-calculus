@@ -50,13 +50,13 @@ theorem Ty.mapOptLifetimes_comp (g₁ g₂ : Option Lifetime → Option Lifetime
   | tuple τs ih =>
       simp only [Ty.mapOptLifetimes, List.map_map]
       exact congrArg _ (List.map_congr_left ih)
-  | mutBorrow α τ_p τ_c ihp ihc => simp only [Ty.mapOptLifetimes, LftVar.mapFree_mapFree, Function.comp_def, ihp,
-      ihc]
+  | mutBorrow α τ_p τ_c ihp ihc => simp only [Ty.mapOptLifetimes, LftVar.mapFree_mapFree,
+      Function.comp_def, ihp, ihc]
   | shrBorrow α τ ih | mutLoan α τ ih | shrLoan α τ ih =>
       simp only [Ty.mapOptLifetimes, LftVar.mapFree_mapFree, Function.comp_def, ih]
   | box τ ih | bot τ ih => simp only [Ty.mapOptLifetimes, ih]
-  | resLoan α p c β f ihp ihc ihf => simp only [Ty.mapOptLifetimes, LftVar.mapFree_mapFree, Function.comp_def, ihp,
-      ihc, ihf]
+  | resLoan α p c β f ihp ihc ihf => simp only [Ty.mapOptLifetimes, LftVar.mapFree_mapFree,
+      Function.comp_def, ihp, ihc, ihf]
   | resBorrow α p β f ihp ihf => simp only [Ty.mapOptLifetimes, LftVar.mapFree_mapFree, Function.comp_def, ihp, ihf]
   | adt T αs τs ih =>
       simp only [Ty.mapOptLifetimes, List.map_map, Function.comp_def, LftVar.mapFree_mapFree]
@@ -69,6 +69,13 @@ theorem Ty.mapOptLifetimes_comp (g₁ g₂ : Option Lifetime → Option Lifetime
         LftVarConstraint.mapFree_comp]
       rw [List.map_congr_left ihs]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Ty.mapOptLifetimes, ih₀, ih₁]
+  | variants T τs V ihτ ihV =>
+      simp only [Ty.mapOptLifetimes_variants]
+      rw [Variants.map_optMap_map]
+      congr 1
+      · simp only [List.map_map, Function.comp_def]
+        exact List.map_congr_left ihτ
+      · exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left (ihV υs hυs)
 
 /-- Mapping the free part of a lifetime by the option lift of a renaming is
     renaming it. -/
@@ -117,6 +124,10 @@ theorem Ty.substLifetimes_eq_mapOpt (σ : Lifetime → Lifetime) :
   | symbolic => simp only [Ty.substLifetimes, Ty.mapOptLifetimes]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.substLifetimes, Ty.mapOptLifetimes, ih₀, ih₁]
+  | variants T τs V ihτ ihV =>
+      simp only [Ty.substLifetimes_variants, Ty.mapOptLifetimes_variants]
+      rw [List.map_congr_left ihτ,
+        Variants.map_optMap_congr fun υs hυs => List.map_congr_left (ihV υs hυs)]
 
 
 /-- Inverting a lifetime map whose result is a function pointer. -/
@@ -225,6 +236,14 @@ theorem Ty.LC_mapOptLifetimes (g : Option Lifetime → Option Lifetime) :
       intro A h
       simp only [Ty.ClosedIn, Ty.mapOptLifetimes] at h ⊢
       exact ⟨ih₀ h.1, ih₁ h.2⟩
+  | variants _ τs V ihτ ihV =>
+      intro A h
+      simp only [Ty.ClosedIn, Ty.mapOptLifetimes_variants, Tys.LC_iff, Variants.LC_iff] at h ⊢
+      rw [Variants.forall_mem_map_optMap]
+      refine ⟨?_, fun υs hυs υ hυ => ihV υs hυs υ hυ (h.2 υs hυs υ hυ)⟩
+      simp only [List.mem_map]
+      rintro _ ⟨τ, hτ, rfl⟩
+      exact ihτ τ hτ (h.1 τ hτ)
 
 /-- Converse of `LftVar.LC_mapFree`: free and absent lifetimes are always
     locally closed, and bound ones are left unchanged by the map. -/
@@ -306,6 +325,13 @@ theorem Ty.LC_of_mapOptLifetimes (g : Option Lifetime → Option Lifetime) :
       intro A h
       simp only [Ty.ClosedIn, Ty.mapOptLifetimes] at h ⊢
       exact ⟨ih₀ h.1, ih₁ h.2⟩
+  | variants _ τs V ihτ ihV =>
+      intro A h
+      simp only [Ty.ClosedIn, Ty.mapOptLifetimes_variants, Tys.LC_iff, Variants.LC_iff] at h ⊢
+      rw [Variants.forall_mem_map_optMap] at h
+      refine ⟨fun τ hτ => ihτ τ hτ (h.1 _ (List.mem_map_of_mem hτ)), ?_⟩
+      intro υs hυs υ hυ
+      exact ihV υs hυs υ hυ (h.2 υs hυs υ hυ)
 
 /-- Lifetime maps neither create nor remove bound lifetimes. -/
 theorem Ty.closedIn_mapOptLifetimes_iff (g : Option Lifetime → Option Lifetime) (τ : Ty)

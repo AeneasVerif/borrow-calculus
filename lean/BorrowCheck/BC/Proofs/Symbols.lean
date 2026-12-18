@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.BC.Env
 public import BorrowCheck.BC.Proofs.ExpandFn
+public import BorrowCheck.BC.Proofs.VariantsBasic
 public import BorrowCheck.BC.EvalRvalue
 public import Mathlib.Data.Finset.Lattice.Fold
 public import Mathlib.Logic.Equiv.Basic
@@ -31,6 +32,8 @@ namespace BC
   apply Ty.rec
     (motive_1 := fun v => v.substSymbolicIds id = v)
     (motive_2 := fun vs => vs.map (Ty.substSymbolicIds id) = vs)
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → υs.map (Ty.substSymbolicIds id) = υs)
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → υs.map (Ty.substSymbolicIds id) = υs)
     (t := v)
   case lit | var | bot => intros; simp only [Ty.substSymbolicIds]
   case symbolic => intros; simp only [Ty.substSymbolicIds, id_eq]
@@ -62,10 +65,21 @@ namespace BC
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁
     simp only [Ty.substSymbolicIds, id_eq, ih₀, ih₁]
+  case variants =>
+    intro T τs V _ ihV
+    rw [Ty.substSymbolicIds_variants, Variants.map_optMap_id ihV]
   case nil => rfl
   case cons =>
     intro v vs ih iht
     simp only [List.map_cons, ih, iht]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 theorem Ty.substSymbolicIds_comp (σ ρ : SymbolicId → SymbolicId) (v : Ty) :
     (v.substSymbolicIds σ).substSymbolicIds ρ = v.substSymbolicIds (ρ ∘ σ) := by
@@ -73,6 +87,12 @@ theorem Ty.substSymbolicIds_comp (σ ρ : SymbolicId → SymbolicId) (v : Ty) :
     (motive_1 := fun v => (v.substSymbolicIds σ).substSymbolicIds ρ = v.substSymbolicIds (ρ ∘ σ))
     (motive_2 := fun vs => (vs.map (Ty.substSymbolicIds σ)).map (Ty.substSymbolicIds ρ) =
       vs.map (Ty.substSymbolicIds (ρ ∘ σ)))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V →
+      (υs.map (Ty.substSymbolicIds σ)).map (Ty.substSymbolicIds ρ) =
+        υs.map (Ty.substSymbolicIds (ρ ∘ σ)))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs →
+      (υs.map (Ty.substSymbolicIds σ)).map (Ty.substSymbolicIds ρ) =
+        υs.map (Ty.substSymbolicIds (ρ ∘ σ)))
     (t := v)
   case lit | var | bot => intros; simp only [Ty.substSymbolicIds]
   case symbolic => intros; simp only [Ty.substSymbolicIds, Function.comp_apply]
@@ -104,10 +124,26 @@ theorem Ty.substSymbolicIds_comp (σ ρ : SymbolicId → SymbolicId) (v : Ty) :
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁
     simp only [Ty.substSymbolicIds, Function.comp_apply, ih₀, ih₁]
+  case variants =>
+    intro T τs V _ ihV
+    rw [Ty.substSymbolicIds_variants, Ty.substSymbolicIds_variants, Ty.substSymbolicIds_variants,
+      Variants.map_optMap_map]
+    congr 1
+    apply Variants.map_optMap_congr
+    intro υs hυs
+    rw [← ihV υs hυs, List.map_map]
   case nil => rfl
   case cons =>
     intro v vs ih iht
     simp only [List.map_cons, ih, iht]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- Only non-layout symbol occurrences constrain the renaming. -/
 theorem Ty.substSymbolicIds_congr (v : Ty) {σ ρ : SymbolicId → SymbolicId}
@@ -120,6 +156,12 @@ theorem Ty.substSymbolicIds_congr (v : Ty) {σ ρ : SymbolicId → SymbolicId}
     (motive_2 := fun vs =>
       (∀ s ∈ vs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅, σ s = ρ s) →
       vs.map (Ty.substSymbolicIds σ) = vs.map (Ty.substSymbolicIds ρ))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V →
+      (∀ s ∈ υs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅, σ s = ρ s) →
+      υs.map (Ty.substSymbolicIds σ) = υs.map (Ty.substSymbolicIds ρ))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs →
+      (∀ s ∈ υs.foldl (fun acc v => acc ∪ v.symbolicIds) ∅, σ s = ρ s) →
+      υs.map (Ty.substSymbolicIds σ) = υs.map (Ty.substSymbolicIds ρ))
     (t := v)
   case lit | var | bot => intros; simp only [Ty.substSymbolicIds]
   case symbolic =>
@@ -165,11 +207,25 @@ theorem Ty.substSymbolicIds_congr (v : Ty) {σ ρ : SymbolicId → SymbolicId}
     have h₀ := ih₀ (fun u hu => h u (by simp [Ty.symbolicIds, hu]))
     have h₁ := ih₁ (fun u hu => h u (by simp [Ty.symbolicIds, hu]))
     simp only [Ty.substSymbolicIds, hs, h₀, h₁]
+  case variants =>
+    intro T τs V _ ihV h
+    rw [Ty.substSymbolicIds_variants, Ty.substSymbolicIds_variants,
+      Variants.map_optMap_congr fun υs hυs => ihV υs hυs fun u hu => h u
+        (Ty.mem_symbolicIds_variants.mpr ⟨υs, hυs, by
+          simpa using (mem_foldl_union Ty.symbolicIds υs ∅ u).mp hu⟩)]
   case nil => intros; rfl
   case cons =>
     intro v vs ih iht h
     simp only [foldl_union_cons, Finset.mem_union, or_imp, forall_and] at h
     simp only [List.map_cons, ih h.1, iht h.2]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 theorem Ty.symbolicIds_substSymbolicIds (σ : SymbolicId → SymbolicId) (v : Ty) :
     (v.substSymbolicIds σ).symbolicIds = v.symbolicIds.image σ := by
@@ -178,6 +234,12 @@ theorem Ty.symbolicIds_substSymbolicIds (σ : SymbolicId → SymbolicId) (v : Ty
     (motive_2 := fun (vs : List Ty) =>
       (vs.map (Ty.substSymbolicIds σ)).foldl (fun acc v => acc ∪ v.symbolicIds) ∅ =
         (vs.foldl (fun acc (v : Ty) => acc ∪ v.symbolicIds) ∅).image σ)
+    (motive_3 := fun V => ∀ υs, some υs ∈ V →
+      (υs.map (Ty.substSymbolicIds σ)).foldl (fun acc v => acc ∪ v.symbolicIds) ∅ =
+        (υs.foldl (fun acc (v : Ty) => acc ∪ v.symbolicIds) ∅).image σ)
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs →
+      (υs.map (Ty.substSymbolicIds σ)).foldl (fun acc v => acc ∪ v.symbolicIds) ∅ =
+        (υs.foldl (fun acc (v : Ty) => acc ∪ v.symbolicIds) ∅).image σ)
     (t := v)
   case lit | var | bot => intros; simp only [Ty.substSymbolicIds, Ty.symbolicIds, Finset.image_empty]
   case symbolic => intros; simp only [Ty.substSymbolicIds, Ty.symbolicIds, Finset.image_singleton]
@@ -209,10 +271,41 @@ theorem Ty.symbolicIds_substSymbolicIds (σ : SymbolicId → SymbolicId) (v : Ty
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁
     simp only [Ty.substSymbolicIds, Ty.symbolicIds, ih₀, ih₁, Finset.image_union, Finset.image_singleton]
+  case variants =>
+    intro T τs V _ ihV
+    ext u
+    rw [Ty.substSymbolicIds_variants, Ty.mem_symbolicIds_variants, Finset.mem_image]
+    constructor
+    · rintro ⟨υs', hυs', υ', hυ', hu⟩
+      obtain ⟨υs, hυs, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+      have hu' : u ∈ (υs.map (Ty.substSymbolicIds σ)).foldl
+          (fun acc v => acc ∪ v.symbolicIds) ∅ :=
+        (mem_foldl_union Ty.symbolicIds _ ∅ u).mpr (Or.inr ⟨υ', hυ', hu⟩)
+      rw [ihV υs hυs, Finset.mem_image] at hu'
+      obtain ⟨s, hs, rfl⟩ := hu'
+      obtain ⟨υ, hυ, hs⟩ := by simpa using (mem_foldl_union Ty.symbolicIds υs ∅ s).mp hs
+      exact ⟨s, Ty.mem_symbolicIds_variants.mpr ⟨υs, hυs, υ, hυ, hs⟩, rfl⟩
+    · rintro ⟨s, hs, rfl⟩
+      obtain ⟨υs, hυs, υ, hυ, hs⟩ := Ty.mem_symbolicIds_variants.mp hs
+      have hu : σ s ∈ (υs.map (Ty.substSymbolicIds σ)).foldl
+          (fun acc v => acc ∪ v.symbolicIds) ∅ := by
+        rw [ihV υs hυs, Finset.mem_image]
+        exact ⟨s, (mem_foldl_union Ty.symbolicIds υs ∅ s).mpr (Or.inr ⟨υ, hυ, hs⟩), rfl⟩
+      obtain ⟨υ', hυ', hu⟩ := by simpa using (mem_foldl_union Ty.symbolicIds _ ∅ (σ s)).mp hu
+      exact ⟨υs.map (Ty.substSymbolicIds σ),
+        Variants.some_mem_map_optMap.mpr ⟨υs, hυs, rfl⟩, _, List.mem_map_of_mem hυ', hu⟩
   case nil => simp only [List.map_nil, List.foldl_nil, Finset.image_empty]
   case cons =>
     intro v vs ih iht
     simp only [List.map_cons, foldl_union_cons, ih, iht, Finset.image_union]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 @[simp] theorem Env.substSymbolicIds_id (Ω : Env) : Ω.substSymbolicIds id = Ω := by
   cases Ω
@@ -463,6 +556,12 @@ theorem Copyable.substSymbolicIds {D : DeclCtx} {Δ : TyVarCtx} {v : Ty}
       refine .cons rfl ?_
       intro k hk
       simpa only [List.getElem_map] using ih k (by simpa only [List.length_map] using hk)
+  | variants hv hυs ih =>
+      subst hv
+      rw [Ty.substSymbolicIds_variants]
+      refine .variants rfl fun n υs h k hk => ?_
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+      simpa only [List.getElem_map] using ih n υs₀ h₀ k (by simpa only [List.length_map] using hk)
 
 theorem Copy.substSymbolicIds {D : DeclCtx} {Δ : TyVarCtx} {v w : Ty}
     (h : Copy D Δ v w) (σ : SymbolicId → SymbolicId) :
@@ -504,6 +603,22 @@ theorem Copy.substSymbolicIds {D : DeclCtx} {Δ : TyVarCtx} {v w : Ty}
       refine .cons rfl rfl (by simpa only [List.length_map] using hlen) ?_
       intro k hk
       simpa only [List.getElem_map] using ih k (by simpa only [List.length_map] using hk)
+  | variants hv hw hlen hnone hlenυ hυs ih =>
+      subst hv; subst hw
+      rw [Ty.substSymbolicIds_variants, Ty.substSymbolicIds_variants]
+      refine .variants rfl rfl (by simpa only [List.length_map] using hlen)
+        (fun n => by
+          rw [Variants.lookup_map_optMap_eq_none, Variants.lookup_map_optMap_eq_none]
+          exact hnone n) ?_ ?_
+      · rintro n υs υs' ⟨h, h'⟩
+        obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h'
+        simpa only [List.length_map] using hlenυ n υs₀ υs₀' ⟨h₀, h₀'⟩
+      · rintro n υs υs' ⟨h, h'⟩ k hk hk'
+        obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h'
+        simpa only [List.getElem_map] using ih n υs₀ υs₀' ⟨h₀, h₀'⟩ k
+          (by simpa only [List.length_map] using hk) (by simpa only [List.length_map] using hk')
 
 theorem Ty.substSymbolicIds_expand (σ : SymbolicId → SymbolicId)
     (hinj : Function.Injective σ) (s : SymbolicId) (b : Bool) (v : Ty) :
@@ -514,6 +629,12 @@ theorem Ty.substSymbolicIds_expand (σ : SymbolicId → SymbolicId)
     (motive_2 := fun vs =>
       (vs.map (Ty.expandFn s b)).map (Ty.substSymbolicIds σ) =
         (vs.map (Ty.substSymbolicIds σ)).map (Ty.expandFn (σ s) b))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V →
+      (υs.map (Ty.expandFn s b)).map (Ty.substSymbolicIds σ) =
+        (υs.map (Ty.substSymbolicIds σ)).map (Ty.expandFn (σ s) b))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs →
+      (υs.map (Ty.expandFn s b)).map (Ty.substSymbolicIds σ) =
+        (υs.map (Ty.substSymbolicIds σ)).map (Ty.expandFn (σ s) b))
     (t := v)
   case lit | var | bot | symbolic => intros; simp only [Ty.expandFn, Ty.substSymbolicIds]
   case tuple =>
@@ -550,10 +671,27 @@ theorem Ty.substSymbolicIds_expand (σ : SymbolicId → SymbolicId)
       | true => simpa only [Ty.expandFn, Ty.substSymbolicIds, ↓reduceIte] using ih₀
     · have hne : σ s ≠ σ s' := fun h => he (hinj h)
       simp only [Ty.expandFn, he, hne, ↓reduceIte, Ty.substSymbolicIds, ih₀, ih₁]
+  case variants =>
+    intro T τs V _ ihV
+    rw [Ty.expandFn_variants, Ty.substSymbolicIds_variants, Ty.substSymbolicIds_variants,
+      Ty.expandFn_variants, Variants.map_optMap_map, Variants.map_optMap_map]
+    congr 1
+    apply Variants.map_optMap_congr
+    intro υs hυs
+    rw [← List.map_map, ← List.map_map]
+    exact ihV υs hυs
   case nil => rfl
   case cons =>
     intro v vs ih iht
     simp only [List.map_cons, ih, iht]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 theorem Env.substSymbolicIds_expand (σ : SymbolicId → SymbolicId)
     (hinj : Function.Injective σ) (s : SymbolicId) (b : Bool) (Ω : Env) :

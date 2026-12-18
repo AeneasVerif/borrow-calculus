@@ -64,6 +64,10 @@ theorem _root_.BorrowCheck.BC.Ty.shape_subst (τ : Ty) : ∀ σ : Subst, (τ.sub
   | cons T _ τs _ ih _ =>
     intro σ; simp only [Ty.subst, Ty.shape, shapeSubst, shapeSubsts_eq, List.map_map, Shape.adt.injEq, true_and]
     exact List.map_congr_left fun τ hτ => ih τ hτ σ
+  | variants T τs _ ih _ =>
+    intro σ; rw [Ty.subst_variants]
+    simp only [Ty.shape, shapeSubst, shapeSubsts_eq, List.map_map, Shape.adt.injEq, true_and]
+    exact List.map_congr_left fun τ hτ => ih τ hτ σ
   | fnPtr _ _ τs τ ihs ih =>
     intro σ
     have e : (fun a => (σ.shift.tyVars a).shape) = fun a => (σ.tyVars a).shape := by
@@ -112,6 +116,10 @@ theorem shapeSubst_shape_congr {f g : String → Shape} (τ : Ty) (h : ∀ a ∈
     simp only [Ty.allTypeVars, Finset.mem_union, hl] at h
     simp only [Ty.shape, shapeSubst, shapeSubsts_eq, List.map_map, Shape.adt.injEq, true_and]
     exact List.map_congr_left fun τ hτ => ih τ hτ fun a ha => h a (.inl ⟨τ, hτ, ha⟩)
+  | variants T τs _ ih _ =>
+    simp only [Ty.shape, shapeSubst, shapeSubsts_eq, List.map_map, Shape.adt.injEq, true_and]
+    exact List.map_congr_left fun τ hτ => ih τ hτ fun a ha =>
+      h a (Ty.mem_allTypeVars_variants.mpr (.inl (hl.mpr ⟨τ, hτ, ha⟩)))
   | fnPtr _ _ τs τ ihs ih =>
     simp only [Ty.allTypeVars, Finset.mem_union, hl] at h
     simp only [Ty.shape, shapeSubst, shapeSubsts_eq, List.map_map, Shape.fnPtr.injEq]
@@ -149,6 +157,13 @@ theorem over_shareIn (ι : Interp A) (τ : Ty) : (shareIn ι τ).Over fun _ => T
     · rw [shareIn_resLoan_ne h]; exact Share.over_absurdOf _
   | bot => exact .empty _
   | cons _ _ _ υs _ ih => rw [shareIn_cons]; exact .variant (by simpa using ih)
+  | variants _ _ V _ ihV =>
+    rw [shareIn_variants]
+    refine .variant fun a ha σ hσ => ?_
+    obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp ha
+    rw [heq] at hσ
+    obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hσ
+    exact ihV υs (Variants.lookup_mem hlu) υ hυ
   | adt T αs τs ih => rw [shareIn_adt]; exact .nom (fun _ _ => trivial) (by simpa using ih)
   | fnPtr => exact .fn fun _ _ => trivial
 
@@ -253,6 +268,18 @@ theorem allTypeVars_open (βs : List (Option Lifetime)) :
   case fnPtr =>
     intro _ _ τs τ ihs ih k
     simp only [Ty.open, Ty.allTypeVars]; rw [hl τs _ ihs, ih]
+  case variants =>
+    intro _ τs V ihτ ihV k
+    ext a
+    rw [Ty.open_variants, Ty.mem_allTypeVars_variants, Ty.mem_allTypeVars_variants, hl τs k ihτ]
+    refine or_congr Iff.rfl ?_
+    simp only [Variants.some_mem_map_optMap]
+    constructor
+    · rintro ⟨_, ⟨υs, hυs, rfl⟩, υ', hυ', ha⟩
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+      exact ⟨υs, hυs, υ, hυ, by rwa [ihV υs hυs υ hυ] at ha⟩
+    · rintro ⟨υs, hυs, υ, hυ, ha⟩
+      exact ⟨_, ⟨υs, hυs, rfl⟩, _, List.mem_map_of_mem hυ, by rwa [ihV υs hυs υ hυ]⟩
 
 /-- The type variables of a well-formed type are names of its context. -/
 theorem allTypeVars_of_wellFormed {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty}
@@ -308,6 +335,15 @@ theorem allTypeVars_of_wellFormed {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty}
       · obtain ⟨τ, hτ, ha⟩ := mem_foldl_allTypeVars_empty.mp ha
         exact ihs τ hτ a (by rw [allTypeVars_open]; exact ha)
       · exact ih a (by rw [allTypeVars_open]; exact ha)
+  | variants hv _ _ _ _ _ _ _ _ ihτ ihυ =>
+      subst hv; intro a ha
+      rcases Ty.mem_allTypeVars_variants.mp ha with ha | ⟨υs, hυs, υ, hυ, ha⟩
+      · obtain ⟨τ, hτ, ha⟩ := mem_foldl_allTypeVars_empty.mp ha
+        obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
+        exact ihτ j hj a ha
+      · obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+        obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hυ
+        exact ihυ n υs hn k hk a ha
 
 /-- A substitution acts on the type variables of a type only. -/
 theorem subst_congr_allTypeVars : ∀ (τ : Ty) (σ σ' : Subst), σ.lftVars = σ'.lftVars →
@@ -372,6 +408,15 @@ theorem subst_congr_allTypeVars : ∀ (τ : Ty) (σ σ' : Subst), σ.lftVars = �
     simp only [Ty.allTypeVars, Finset.mem_union] at h
     simp only [Ty.subst, ih₀ σ σ' hl (fun a ha => h a (.inl ha)),
       ih₁ σ σ' hl (fun a ha => h a (.inr ha))]
+  case variants =>
+    intro T τs V ihτ ihV σ σ' hl h
+    rw [Ty.subst_variants, Ty.subst_variants]
+    refine congrArg₂ (Ty.variants T) ?_ ?_
+    · exact List.map_congr_left fun τ hτ => ihτ τ hτ σ σ' hl fun a ha =>
+        h a (Ty.mem_allTypeVars_variants.mpr (.inl (mem_foldl_allTypeVars_empty.mpr ⟨τ, hτ, ha⟩)))
+    · exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left fun υ hυ =>
+        ihV υs hυs υ hυ σ σ' hl fun a ha =>
+          h a (Ty.mem_allTypeVars_variants.mpr (.inr ⟨υs, hυs, υ, hυ, ha⟩))
 
 /-! ### Declared constructors under a substitution -/
 
@@ -433,6 +478,13 @@ theorem shareIn_subst_cons {σ : Subst} {T : String} {n : Nat} {τs υs : List T
   simp only [Ty.subst, shareIn_cons, List.map_map, Function.comp_def, ← Interp.shapeOf_subst]
   rw [List.map_congr_left ih]
 
+theorem shareIn_subst_variants {σ : Subst} {T : String} {τs : List Ty} {V : List (Option (List Ty))}
+    (ih : ∀ υs, some υs ∈ V → ∀ υ ∈ υs, shareIn ι (υ.subst σ) = shareIn (ι.subst σ) υ) :
+    shareIn ι ((Ty.variants T τs V).subst σ) = shareIn (ι.subst σ) (.variants T τs V) := by
+  rw [Ty.subst_variants, shareIn_variants, shareIn_variants]
+  simp only [List.map_map, Function.comp_def, ← Interp.shapeOf_subst]
+  exact congrArg _ (shareVariants_map_optMap 0 V ih)
+
 /-! ### Renaming lifetimes -/
 
 /-- `ι` read after a renaming of the lifetimes. -/
@@ -456,6 +508,10 @@ theorem _root_.BorrowCheck.BC.Ty.shape_substLifetimes (f : Lifetime → Lifetime
     exact List.map_congr_left fun τ hτ => ih τ hτ
   | adt _ _ τs ih | cons _ _ τs _ ih _ =>
     simp only [Ty.substLifetimes, Ty.shape, List.map_map, Shape.adt.injEq, true_and]
+    exact List.map_congr_left fun τ hτ => ih τ hτ
+  | variants _ τs _ ih _ =>
+    rw [Ty.substLifetimes_variants]
+    simp only [Ty.shape, List.map_map, Shape.adt.injEq, true_and]
     exact List.map_congr_left fun τ hτ => ih τ hτ
   | fnPtr _ _ τs τ ihs ih =>
     simp only [Ty.substLifetimes, Ty.shape, List.map_map, Shape.fnPtr.injEq, ih, and_true]
@@ -665,6 +721,12 @@ theorem wellFormed_restrict {D : DeclCtx} {Δ Δ' : TyVarCtx} {τ : Ty}
       · rw [allTypeVars_open] at ha
         simp only [Ty.allTypeVars, Finset.mem_union]
         exact Or.inr ha
+  | variants hv _ hd hlenτ hlenV hσ hlenυ hcompat _ ihτ ihυ =>
+      subst hv; intro h
+      refine .variants rfl (fun j hj => ihτ j hj fun a ha => h a ?_) hd hlenτ hlenV hσ hlenυ hcompat
+        fun n υs hn k hk => ihυ n υs hn k hk fun a ha => h a ?_
+      · exact Ty.mem_allTypeVars_variants.mpr (.inl (mem_foldl_allTypeVars_empty.mpr ⟨_, List.getElem_mem hj, ha⟩))
+      · exact Ty.mem_allTypeVars_variants.mpr (.inr ⟨υs, Variants.lookup_mem hn, _, List.getElem_mem hk, ha⟩)
 
 theorem lftVar_subst_of_id {σ : Subst} (hσ : ∀ α, σ.lftVars α = some α) (x : Option LftVar) :
     LftVar.subst σ x = x := by
@@ -759,6 +821,15 @@ theorem subst_eq_substTy {T_d : TypeDecl} {τs : List Ty} :
       hl vs σ.shift ihs hσ' fun a ha => h' a (by simp [Ty.allTypeVars, ha]),
       ih σ.shift hσ' fun a ha => h' a (by simp [Ty.allTypeVars, ha])]
     simp
+  case variants =>
+    intro _ τs V ihτ ihV σ hσ h
+    rw [Ty.subst_variants, Ty.substTy_variants]
+    refine congrArg₂ (Ty.variants _) ?_ ?_
+    · exact hl τs σ ihτ hσ fun a ha => h a (Ty.mem_allTypeVars_variants.mpr (.inl ha))
+    · exact Variants.map_optMap_congr fun υs hυs =>
+        hl υs σ (ihV υs hυs) hσ fun a ha => by
+          obtain ⟨υ, hυ, ha⟩ := mem_foldl_allTypeVars_empty.mp ha
+          exact h a (Ty.mem_allTypeVars_variants.mpr (.inr ⟨υs, hυs, υ, hυ, ha⟩))
 
 def tyVarsDecl (L : List String) : TypeDecl where
   name := ""
@@ -833,6 +904,10 @@ theorem subst_lft_eq (τ : Ty) (l : Lifetime → Option Lifetime) :
     simp only [Ty.subst, Ty.mapOptLifetimes, hs, ih, hv, LftVarConstraint.mapFree]
     rw [List.map_congr_left ihs]
   | ifThenElse _ _ _ ih₀ ih₁ => simp only [Ty.subst, Ty.mapOptLifetimes, ih₀, ih₁]
+  | variants _ _ _ ihτ ihV =>
+    rw [Ty.subst_variants, Ty.mapOptLifetimes_variants]
+    exact congrArg₂ (Ty.variants _) (List.map_congr_left ihτ)
+      (Variants.map_optMap_congr fun υs hυs => List.map_congr_left (ihV υs hυs))
 
 /-- An instance at ground type arguments of a well-formed type is well formed in the empty context. -/
 theorem _root_.BorrowCheck.BC.Ty.WellFormed.subst_ground {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {σ : Subst} {τ : Ty}
@@ -890,6 +965,19 @@ theorem Ty.resolve_expand {sym : SymbolicId → Literal.Ty → Literal.Val} {s :
         simp only [Ty.lifetimes, Finset.mem_union]; exact .inl (.inr (mem_foldl_lifetimes (List.getElem_mem hi) hm)))
     · rw [h₀, Ty.resolve_close, ih, Ty.resolve_open]
       exact hc _ fun β hβ hm => hfree β hβ (by simp only [Ty.lifetimes, Finset.mem_union]; exact .inr hm)
+  | @variants _ _ _ _ V V' hv hv' hlenV hnone hlenυ _ ih =>
+    subst hv hv'
+    rw [Ty.resolve_variants, Ty.resolve_variants]
+    refine congrArg _ (Variants.ext_lookup (by simp [hlenV]) fun n => ?_)
+    rw [Variants.lookup_map_optMap, Variants.lookup_map_optMap]
+    cases hVn : Variants.lookup V n with
+    | none => rw [(hnone n).mp hVn]
+    | some υs =>
+        have hne : Variants.lookup V' n ≠ none := fun h => by rw [(hnone n).mpr h] at hVn; cases hVn
+        obtain ⟨υs', hVn'⟩ := Option.ne_none_iff_exists'.mp hne
+        rw [hVn', Option.map_some, Option.map_some]
+        exact congrArg some (list_map_eq_of_getElem (hlenυ n υs υs' ⟨hVn, hVn'⟩) fun k hk =>
+          ih n υs υs' ⟨hVn, hVn'⟩ k hk (hlenυ n υs υs' ⟨hVn, hVn'⟩ ▸ hk))
 
 theorem shareIn_expand_shape {s : SymbolicId} {b : Bool} {τ τ' : Ty} (he : Ty.Expand s b τ τ') (h : τ.Formed D)
     (hb : ι.sym s .bool = .bool b) : shareIn ι τ' = shareIn ι τ ∧ τ'.shape = τ.shape := by
@@ -1012,6 +1100,19 @@ theorem shareIn_expand_shape {s : SymbolicId} {b : Bool} {τ τ' : Ty} (he : Ty.
       obtain ⟨e₃, e₄⟩ := ih₁ h₁
       rw [shareIn_ifThenElse, shareIn_ifThenElse, e₁, e₃, e₂, e₄, layoutOf_eq e₂]
       exact ⟨rfl, by simp [Ty.shape, e₂]⟩
+  | variants hv hv' hlenV hnone hlenυ _ ih =>
+    subst hv hv'
+    cases h with
+    | variants _ hV =>
+      rw [shareIn_variants, shareIn_variants]
+      refine ⟨congrArg _ (shareVariants_eq_of_pointwise 0 _ _ hlenV.symm (fun n => (hnone n).symm) ?_),
+        by simp only [Ty.shape]⟩
+      intro n υs' υs ⟨hn', hn⟩
+      refine List.ext_getElem (by simp [(hlenυ n υs υs' ⟨hn, hn'⟩).symm]) fun k hk₁ hk₂ => ?_
+      simp only [List.getElem_map]
+      have hk : k < υs.length := by simpa using hk₂
+      have hk' : k < υs'.length := by simpa using hk₁
+      exact (ih n υs υs' ⟨hn, hn'⟩ k hk hk' (hV υs (Variants.lookup_mem hn) _ (List.getElem_mem hk))).1
 
 /-- Expanding a symbol that `ι` reads as `b` leaves the share of a formed type. -/
 theorem shareIn_expand {s : SymbolicId} {b : Bool} {τ τ' : Ty} (he : Ty.Expand s b τ τ') (h : τ.Formed D)

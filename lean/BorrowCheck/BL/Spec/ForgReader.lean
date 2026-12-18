@@ -219,7 +219,7 @@ theorem subtype_subR_wf (hfin : Δ.names.Finite) {Γ : LftCtx} {Α : LftSet} {m 
   refine SubtypeM.rec (motive_1 := fun Γ _ _ a b _ => a.WellFormed D Δ → b.WellFormed D Δ → SubR W A Γ a b)
     (motive_2 := fun Γ _ v a b _ => a.WellFormed D Δ → b.WellFormed D Δ → SubVR W A Γ v a b)
     (motive_3 := fun _ _ _ _ _ => True)
-    ?s_refl ?s_trans ?s_literalValue ?s_mutBorrow ?s_shrBorrow ?s_resBorrow ?s_resBorrowActivate ?s_resBorrowRight ?s_mutLoan ?s_shrLoan ?s_shrLoanSubsumed ?s_resLoan ?s_resLoanActivate ?s_resLoanDeadRight ?s_box ?s_bot ?s_mutBorrowDeadRight ?s_shrBorrowDeadRight ?s_mutLoanDeadLeft ?s_mutLoanRightForget ?s_mutLoanRight ?s_shrLoanDeadLeft ?s_shrLoanRight ?s_tuple ?s_adt ?s_cons ?s_consAdt ?s_adtStruct ?s_fnPtr ?s_symbolicElim ?s_symbolicSubtype ?s_ifThenElse ?s_sharedBot ?s_sharedMutBorrowDeadRight ?s_sharedShrBorrowDeadRight ?s_sharedMutLoanRight ?s_sharedShrLoanLeft ?s_sharedResLoan ?s_sharedResLoanActivate ?v_covariant ?v_contravariant ?v_invariant ?f_subtype ?f_var ?f_box ?f_lit ?f_bot ?f_fnPtr ?f_tuple ?f_mutBorrow ?f_shrBorrow ?f_resBorrow ?f_mutLoan ?f_shrLoan ?f_resLoan ?f_adt ?f_cons ?f_struct ?f_symbolic ?f_ifThenElse h hw hw'
+    ?s_refl ?s_trans ?s_literalValue ?s_mutBorrow ?s_shrBorrow ?s_resBorrow ?s_resBorrowActivate ?s_resBorrowRight ?s_mutLoan ?s_shrLoan ?s_shrLoanSubsumed ?s_resLoan ?s_resLoanActivate ?s_resLoanDeadRight ?s_box ?s_bot ?s_mutBorrowDeadRight ?s_shrBorrowDeadRight ?s_mutLoanDeadLeft ?s_mutLoanRightForget ?s_mutLoanRight ?s_shrLoanDeadLeft ?s_shrLoanRight ?s_tuple ?s_adt ?s_cons ?s_consAdt ?s_adtStruct ?s_fnPtr ?s_symbolicElim ?s_symbolicSubtype ?s_ifThenElse ?s_variants ?s_consVariants ?s_variantsCons ?s_variantsAdt ?s_sharedBot ?s_sharedMutBorrowDeadRight ?s_sharedShrBorrowDeadRight ?s_sharedMutLoanRight ?s_sharedShrLoanLeft ?s_sharedResLoan ?s_sharedResLoanActivate ?v_covariant ?v_contravariant ?v_invariant ?f_subtype ?f_var ?f_box ?f_lit ?f_bot ?f_fnPtr ?f_tuple ?f_mutBorrow ?f_shrBorrow ?f_resBorrow ?f_mutLoan ?f_shrLoan ?f_resLoan ?f_adt ?f_cons ?f_struct ?f_symbolic ?f_ifThenElse ?f_variants h hw hw'
   case s_refl =>
     intro _ _ _ _
     intro hwa hwb
@@ -385,6 +385,66 @@ theorem subtype_subR_wf (hfin : Δ.names.Finite) {Γ : LftCtx} {Α : LftSet} {m 
     replace ih2 := ih2 (by wf_tac) (by wf_tac)
     replace ih3 := ih3 (by wf_tac) (by wf_tac)
     exact subR_ifThenElse p0 p1 ih2 ih3
+  case s_variants =>
+    intro _ _ _ _ _ T T_d τs τs' V V' σ p0 p1 hd hlenτ _ hcompτ _ _ hsub hlenυ _ hσ _ _ ih hwa hwb
+    subst p0 p1 hσ
+    have hwaV : ∀ n υs, Variants.lookup V n = some υs → ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := by
+      cases hwa with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw | _ => cases ‹_›
+    have hwbV : ∀ n υs', Variants.lookup V' n = some υs' → ∀ k (hk : k < υs'.length), υs'[k].WellFormed D Δ := by
+      cases hwb with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw | _ => cases ‹_›
+    intro ι w hr hm
+    have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hcompτ
+    rw [shareIn_variants, shareIn_variants, hs']
+    refine variant_leR_variant fun a ha => ?_
+    obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp ha
+    have hne : Variants.lookup V' a.1 ≠ Option.none := hsub a.1 (by rw [hlu]; exact Option.some_ne_none _)
+    obtain ⟨υs', hlu'⟩ := Option.ne_none_iff_exists'.mp hne
+    refine ⟨(a.1, υs'.map (shareIn ι)), mem_shareVariants_iff.mpr ⟨υs', hlu', rfl⟩, rfl, ?_⟩
+    rw [heq]
+    refine forall₂_of_getElem (by simpa using hlenυ a.1 υs υs' ⟨hlu, hlu'⟩) fun k hk₁ hk₂ => ?_
+    have hk : k < υs.length := by simpa using hk₁
+    have hk' : k < υs'.length := by simpa using hk₂
+    simp only [List.getElem_map]
+    exact ih a.1 υs υs' ⟨hlu, hlu'⟩ k hk hk' (hwaV a.1 υs hlu k hk) (hwbV a.1 υs' hlu' k hk') ι w hr hm
+  case s_consVariants =>
+    intro _ _ _ _ _ T T_d n τs υs V p0 p1 _ _ hn hnone _ _
+    subst p0 p1
+    intro ι w _ _
+    rw [shareIn_variants_singleton hn hnone]
+    exact leR_refl _ _
+  case s_variantsCons =>
+    intro _ _ _ _ _ T T_d n τs τs' υs υs' V p0 p1 _ _ hlenτ hcompτ hn hnone hlenυ _ ih hwa hwb
+    subst p0 p1
+    have hwaV : ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := by
+      cases hwa with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw n υs hn | _ => cases ‹_›
+    have hwbV := (Ty.WellFormed.cons_iff.1 hwb).2.2
+    intro ι w hr hm
+    have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hcompτ
+    rw [shareIn_variants_singleton hn hnone, shareIn_cons, shareIn_cons, hs']
+    exact leR_con (forall₂_of_getElem (by simpa using hlenυ) fun i h₁ h₂ => by
+      have hi : i < υs.length := by simpa using h₁
+      simpa using ih i hi (hwaV i hi) (hwbV _ (List.getElem_mem (hlenυ ▸ hi))) ι w hr hm)
+  case s_variantsAdt =>
+    intro _ _ _ _ _ T T_d αs' τs τs' V σ p0 p1 hd _ hlenτ harity hcompτ hVlen hσ hlenυ _ ih hwa hwb
+    subst p0 p1 hσ
+    have hwaV : ∀ n υs, Variants.lookup V n = some υs → ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := by
+      cases hwa with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw | _ => cases ‹_›
+    intro ι w hr hm
+    have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hcompτ
+    rw [shareIn_variants, hs']
+    refine leR_trans ?_ (leR_of_le (inst_le_shareIn_adt hD hd harity))
+    refine variant_leR_variant fun a ha => ?_
+    obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp ha
+    have hnlt : a.1 < T_d.constructors.length := hVlen ▸ Variants.lt_length_of_lookup hlu
+    refine ⟨_, mem_instAlts hnlt, rfl, ?_⟩
+    rw [heq]
+    refine forall₂_fields (hlenυ a.1 υs hlu) fun k hk => ?_
+    have hkf : k < (T_d.ctor a.1).fields.length := (hlenυ a.1 υs hlu) ▸ hk
+    have hk3 : k < (T_d.fieldTypes a.1 αs' τs').length := by
+      simpa [TypeDecl.fieldTypes, Constructor.types] using hkf
+    have hwf : (Ty.subst (T_d.substParams αs' τs') (T_d.ctor a.1).fields[k]).WellFormed D Δ := by
+      simpa [TypeDecl.fieldTypes, Constructor.types] using TypeDecl.fieldTypes_wellFormed hD hd hwb k hk3
+    exact ih a.1 υs hlu k hk hkf (hwaV a.1 υs hlu k hk) hwf ι w hr hm
   case s_sharedBot =>
     intro _ _ _ _ _ _ p0 p1 p2
     intro hwa hwb
@@ -451,6 +511,7 @@ theorem subtype_subR_wf (hfin : Δ.names.Finite) {Γ : LftCtx} {Α : LftSet} {m 
   case f_struct => intros; trivial
   case f_symbolic => intros; trivial
   case f_ifThenElse => intros; trivial
+  case f_variants => intros; trivial
 
 theorem subtype_subR (hfin : Δ.names.Finite) {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {τ τ' : Ty}
     (h : SubtypeM D Δ Γ Α m τ τ') (hw : τ.WellFormed D Δ) : SubR W A Γ τ τ' :=

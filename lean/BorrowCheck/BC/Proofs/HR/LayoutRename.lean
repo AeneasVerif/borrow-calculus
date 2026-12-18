@@ -162,6 +162,29 @@ theorem Ty.layoutEquivalent_mapOptLifetimes {D : DeclCtx} (hD : D.WellFormed)
         (fun i hi => hlist υs ihυ k hk0 hw.2.2 hc.2 (fix_foldl hk) i hi (by simpa using hi))
       simp only [List.getElem_map]
       exact hcompat k _ (hw.1 _ (List.getElem_mem hi)) (hc.1 _ (List.getElem_mem hi))
+  | variants T τs V _ ihV =>
+      intro k hk0 hw hc hk
+      rw [Ty.mapOptLifetimes_variants]
+      have hwV := Ty.WellFormedL.variants_iff.mp hw
+      simp only [Ty.Closed, Ty.ClosedIn] at hc
+      have hcτ := Tys.LC_iff.mp hc.1
+      have hcV := Variants.LC_iff.mp hc.2
+      have hkV : ∀ υs, some υs ∈ V → ∀ υ ∈ υs, ∀ x ∈ υ.lifetimes, k (some x) = some x :=
+        fun υs hm υ hυ x hx => hk x (Ty.mem_lifetimes_variants.mpr ⟨υs, hm, υ, hυ, hx⟩)
+      refine .variants rfl rfl (by simp) (fun i hi => ?_) (by simp)
+        (fun n => Variants.lookup_map_optMap_eq_none.symm) (fun n υs υs' h h' => ?_)
+        (fun n υs υs' h h' j hj hj' => ?_)
+      · simp only [List.getElem_map]
+        exact hcompat k _ (hwV.1 _ (List.getElem_mem hi)) (hcτ _ (List.getElem_mem hi))
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h'
+        obtain rfl := Option.some.inj (h.symm.trans h₀)
+        simp
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h'
+        obtain rfl := Option.some.inj (h.symm.trans h₀)
+        simp only [List.getElem_map]
+        have hm := Variants.lookup_mem h
+        exact ihV υs hm _ (List.getElem_mem hj) k hk0 (hwV.2.2 υs hm _ (List.getElem_mem hj))
+          (hcV υs hm _ (List.getElem_mem hj)) (hkV υs hm _ (List.getElem_mem hj))
   | bot τ _ =>
       intro k hk0 hw hc _
       simp only [Ty.WellFormedL.bot_iff] at hw

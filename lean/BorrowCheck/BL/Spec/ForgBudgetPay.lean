@@ -350,6 +350,27 @@ theorem paysN_consAdt {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) {
   refine ⟨_, hm, rfl, ?_⟩
   exact forall₂_fields (g := fun υ => shareIn ι (υ.subst (T_d.substParams αs' τs'))) hlenυ fun i hi m hm => h i hi m hm
 
+/-- **Bounded fold** (`Subtype-VariantsAdt`), positional. -/
+theorem paysN_variantsAdt {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) {n : Nat}
+    {αs' : List (Option Lifetime)} {τs τs' : List Ty} {V : List (Option (List Ty))}
+    (hτd : τs'.length = T_d.typeVars.length) (hVlen : V.length = T_d.constructors.length)
+    (hlenυ : ∀ m υs, Variants.lookup V m = some υs → υs.length = (T_d.ctor m).fields.length)
+    (h : ∀ m υs, Variants.lookup V m = some υs → ∀ i (hi : i < υs.length) (hi' : i < (T_d.ctor m).fields.length),
+      ∀ k, k < n → PaysN R d k (shareIn ι υs[i])
+        (shareIn ι (Ty.subst (T_d.substParams αs' τs') (T_d.ctor m).fields[i]))) :
+    PaysN R d n (shareIn ι (.variants T τs V)) (shareIn ι (.adt T (αs'.map LftVar.ofOpt) τs')) := by
+  rw [shareIn_variants, shareIn_adt']
+  refine paysN_variant_nom fun a ha => ?_
+  obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp ha
+  change a.2 = υs.map (shareIn ι) at heq
+  have hmlt : a.1 < T_d.constructors.length := hVlen ▸ Variants.lt_length_of_lookup hlu
+  have hm := mem_instAlts (ι := ι) (αs := αs') (τs := τs') hmlt
+  rw [← unfold_shareIn_adt_inst hD hd hτd] at hm
+  refine ⟨_, hm, rfl, ?_⟩
+  rw [heq]
+  exact forall₂_fields (g := fun υ => shareIn ι (υ.subst (T_d.substParams αs' τs')))
+    (hlenυ a.1 υs hlu) fun i hi k hk => h a.1 υs hlu i hi ((hlenυ a.1 υs hlu) ▸ hi) k hk
+
 /-- **Bounded unfold** (`Subtype-AdtStruct`), positional. -/
 theorem paysN_adtStruct {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) {n : Nat}
     {αs : List (Option Lifetime)} {τs τs' υs : List Ty} (hτd : τs.length = T_d.typeVars.length)

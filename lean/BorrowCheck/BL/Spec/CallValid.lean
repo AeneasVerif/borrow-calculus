@@ -86,6 +86,14 @@ theorem validLifetimes_subst_of {Γ : LftCtx} (τ : Ty) :
       simp only [Ty.subst, Ty.allValidLifetimes_iff, Ty.allLifetimes] at h ⊢
       obtain ⟨h₀, h₁⟩ := h
       exact ⟨ih₀ σ h₀ hσ, ih₁ σ h₁ hσ⟩
+  | variants T τs V _ ihV =>
+      intro σ h hσ
+      rw [Ty.subst_variants]
+      simp only [Ty.allValidLifetimes_iff, Ty.allLifetimes] at h ⊢
+      intro υs' hυs' υ' hυ'
+      obtain ⟨υs, hυs, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+      exact ihV υs hυs υ hυ σ (h υs hυs υ hυ) hσ
 
 theorem validLifetimes_subst_call {Γ : LftCtx} {f_d : FunDecl} {αs : List Lifetime} {τs : List Ty} {τ : Ty}
     (hα : αs.length = f_d.lifetimes.length) (hαl : ∀ i (hi : i < αs.length), LftLive Γ αs[i])

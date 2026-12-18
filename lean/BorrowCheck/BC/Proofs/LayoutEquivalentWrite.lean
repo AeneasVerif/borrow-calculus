@@ -188,6 +188,14 @@ theorem Ty.LayoutEquivalent.write {D : DeclCtx} {v w : Ty}
           exact ⟨_, .emptyOld hP rfl, hn⟩
       | derefBox he | mutBorrow he | shrBorrow he | mutLoan he
       | shrLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
+  | variants hv hw _ _ _ _ _ _ _ =>
+      subst hv; subst hw
+      cases hwrite with
+      | empty hP ho =>
+          subst ho
+          exact ⟨_, .emptyOld hP rfl, hn⟩
+      | derefBox he | mutBorrow he | shrBorrow he | mutLoan he
+      | shrLoan he | resLoan he | fieldTuple he | fieldCons he => cases he
 
 theorem Env.LayoutEquivalent.update {D : DeclCtx} {Ω Ω' : Env}
     (h : LayoutEquivalent D Ω Ω') (i : Nat) {v w : Ty}

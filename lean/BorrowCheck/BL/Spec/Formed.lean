@@ -38,6 +38,9 @@ inductive Ty.Formed (D : DeclCtx) : Ty → Prop
       τ_c.shape = τ_f.shape → Ty.Formed D (.resLoan α τ_p τ_c β τ_f)
   | fnPtr {n : Nat} {C : List LftVarConstraint} {τs : List Ty} {τ : Ty} :
       (∀ τ' ∈ τs, Ty.Formed D τ') → Ty.Formed D τ → Ty.Formed D (.fnPtr n C τs τ)
+  | variants {T : String} {τs : List Ty} {V : List (Option (List Ty))} :
+      (∀ τ ∈ τs, Ty.Formed D τ) → (∀ υs, some υs ∈ V → ∀ υ ∈ υs, Ty.Formed D υ) →
+      Ty.Formed D (.variants T τs V)
 
 /-- Every type of the environment is formed. -/
 def Env.Formed (D : DeclCtx) (Ω : Env) : Prop := ∀ x τ, (x, τ) ∈ Ω.bindings → τ.Formed D
@@ -84,6 +87,24 @@ namespace Ty.Formed
 @[simp] theorem fnPtr_iff (n : Nat) (C : List LftVarConstraint) (τs : List Ty) (τ : Ty) :
     (Ty.fnPtr n C τs τ).Formed D ↔ (∀ τ' ∈ τs, τ'.Formed D) ∧ τ.Formed D :=
   ⟨fun h => by cases h; exact ⟨‹_›, ‹_›⟩, fun h => .fnPtr h.1 h.2⟩
+@[simp] theorem variants_iff (T : String) (τs : List Ty) (V : List (Option (List Ty))) :
+    (Ty.variants T τs V).Formed D ↔
+      (∀ τ ∈ τs, τ.Formed D) ∧ ∀ υs, some υs ∈ V → ∀ υ ∈ υs, υ.Formed D :=
+  ⟨fun h => by cases h; exact ⟨‹_›, ‹_›⟩, fun h => .variants h.1 h.2⟩
+
+theorem forall_variants_map_iff {P Q : Ty → Prop} {f : Ty → Ty} {V : List (Option (List Ty))}
+    (ih : ∀ υs, some υs ∈ V → ∀ υ ∈ υs, P (f υ) ↔ Q υ) :
+    (∀ υs, some υs ∈ V.map (Option.map (List.map f)) → ∀ υ ∈ υs, P υ) ↔
+      ∀ υs, some υs ∈ V → ∀ υ ∈ υs, Q υ := by
+  rw [Variants.forall_mem_map_optMap]
+  exact ⟨fun h υs hυs υ hυ => (ih υs hυs υ hυ).mp (h υs hυs υ hυ),
+    fun h υs hυs υ hυ => (ih υs hυs υ hυ).mpr (h υs hυs υ hυ)⟩
+
+theorem forall_variants_map_of {P Q : Ty → Prop} {f : Ty → Ty} {V : List (Option (List Ty))}
+    (ih : ∀ υs, some υs ∈ V → ∀ υ ∈ υs, Q υ → P (f υ))
+    (h : ∀ υs, some υs ∈ V → ∀ υ ∈ υs, Q υ) :
+    ∀ υs, some υs ∈ V.map (Option.map (List.map f)) → ∀ υ ∈ υs, P υ :=
+  Variants.forall_mem_map_optMap.mpr fun υs hυs υ hυ => ih υs hυs υ hυ (h υs hυs υ hυ)
 
 theorem forall_map_iff {P Q : Ty → Prop} {f : Ty → Ty} {τs : List Ty} (ih : ∀ τ ∈ τs, P (f τ) ↔ Q τ) :
     (∀ x ∈ τs.map f, P x) ↔ ∀ τ ∈ τs, Q τ := by
@@ -125,6 +146,10 @@ theorem shiftLft (τ : Ty) : ∀ c, τ.Formed D → (τ.shiftLft c).Formed D := 
   | fnPtr n C τs τ ihs ih =>
     intro c h; simp only [Ty.shiftLft, fnPtr_iff] at h ⊢
     exact ⟨forall_map_of (fun τ hτ => ihs τ hτ _) h.1, ih _ h.2⟩
+  | variants T τs V ihτ ihV =>
+    intro c h; rw [Ty.shiftLft_variants, variants_iff]; rw [variants_iff] at h
+    exact ⟨forall_map_of (fun τ hτ => ihτ τ hτ c) h.1,
+      forall_variants_map_of (fun υs hυs υ hυ => ihV υs hυs υ hυ c) h.2⟩
 
 end Ty.Formed
 
@@ -146,6 +171,10 @@ theorem Ty.Formed.open_iff (βs : List (Option Lifetime)) (k : Nat) (τ : Ty) :
     exact and_congr (forall_map_iff (fun τ hτ => ihτ τ hτ k)) (forall_map_iff (fun τ hτ => ihυ τ hτ k))
   | fnPtr n C τs τ ihs ih =>
     simp only [Ty.open, fnPtr_iff]; exact and_congr (forall_map_iff (fun τ hτ => ihs τ hτ _)) (ih _)
+  | variants T τs V ihτ ihV =>
+    rw [Ty.open_variants, variants_iff, variants_iff]
+    exact and_congr (forall_map_iff (fun τ hτ => ihτ τ hτ k))
+      (forall_variants_map_iff (fun υs hυs υ hυ => ihV υs hυs υ hυ k))
 
 open Ty.Formed in
 theorem Ty.Formed.close_iff (βs : List Lifetime) (k : Nat) (τ : Ty) :
@@ -165,6 +194,10 @@ theorem Ty.Formed.close_iff (βs : List Lifetime) (k : Nat) (τ : Ty) :
     exact and_congr (forall_map_iff (fun τ hτ => ihτ τ hτ k)) (forall_map_iff (fun τ hτ => ihυ τ hτ k))
   | fnPtr n C τs τ ihs ih =>
     simp only [Ty.close, fnPtr_iff]; exact and_congr (forall_map_iff (fun τ hτ => ihs τ hτ _)) (ih _)
+  | variants T τs V ihτ ihV =>
+    rw [Ty.close_variants, variants_iff, variants_iff]
+    exact and_congr (forall_map_iff (fun τ hτ => ihτ τ hτ k))
+      (forall_variants_map_iff (fun υs hυs υ hυ => ihV υs hυs υ hυ k))
 
 open Ty.Formed in
 theorem Ty.Formed.mapOptLifetimes_iff (g : Option Lifetime → Option Lifetime) (τ : Ty) :
@@ -183,6 +216,9 @@ theorem Ty.Formed.mapOptLifetimes_iff (g : Option Lifetime → Option Lifetime) 
     simp only [Ty.mapOptLifetimes, cons_iff]; exact and_congr (forall_map_iff ihτ) (forall_map_iff ihυ)
   | fnPtr n C τs τ ihs ih =>
     simp only [Ty.mapOptLifetimes, fnPtr_iff]; exact and_congr (forall_map_iff ihs) ih
+  | variants T τs V ihτ ihV =>
+    rw [Ty.mapOptLifetimes_variants, variants_iff, variants_iff]
+    exact and_congr (forall_map_iff ihτ) (forall_variants_map_iff ihV)
 
 private theorem Ty.shape_substLifetimes' (f : Lifetime → Lifetime) (τ : Ty) :
     (τ.substLifetimes f).shape = τ.shape := by
@@ -199,6 +235,10 @@ private theorem Ty.shape_substLifetimes' (f : Lifetime → Lifetime) (τ : Ty) :
     exact List.map_congr_left fun τ hτ => ih τ hτ
   | adt _ _ τs ih | cons _ _ τs _ ih _ =>
     simp only [Ty.substLifetimes, Ty.shape, List.map_map, Shape.adt.injEq, true_and]
+    exact List.map_congr_left fun τ hτ => ih τ hτ
+  | variants _ τs _ ih _ =>
+    rw [Ty.substLifetimes_variants]
+    simp only [Ty.shape, List.map_map, Shape.adt.injEq, true_and]
     exact List.map_congr_left fun τ hτ => ih τ hτ
   | fnPtr _ _ τs τ ihs ih =>
     simp only [Ty.substLifetimes, Ty.shape, List.map_map, Shape.fnPtr.injEq, ih, and_true]
@@ -221,6 +261,9 @@ theorem Ty.Formed.substLifetimes_iff (σ : Lifetime → Lifetime) (τ : Ty) :
     simp only [Ty.substLifetimes, cons_iff]; exact and_congr (forall_map_iff ihτ) (forall_map_iff ihυ)
   | fnPtr n C τs τ ihs ih =>
     simp only [Ty.substLifetimes, fnPtr_iff]; exact and_congr (forall_map_iff ihs) ih
+  | variants T τs V ihτ ihV =>
+    rw [Ty.substLifetimes_variants, variants_iff, variants_iff]
+    exact and_congr (forall_map_iff ihτ) (forall_variants_map_iff ihV)
 
 mutual
 private def Shape.substF (f : String → Shape) : Shape → Shape
@@ -262,6 +305,10 @@ private theorem Ty.shape_subst' (τ : Ty) : ∀ σ : Subst,
   | cons T _ τs _ ih _ =>
     intro σ; simp only [Ty.subst, Ty.shape, Shape.substF, Shape.substFs_eq, List.map_map, Shape.adt.injEq, true_and]
     exact List.map_congr_left fun τ hτ => ih τ hτ σ
+  | variants T τs _ ih _ =>
+    intro σ; rw [Ty.subst_variants]
+    simp only [Ty.shape, Shape.substF, Shape.substFs_eq, List.map_map, Shape.adt.injEq, true_and]
+    exact List.map_congr_left fun τ hτ => ih τ hτ σ
   | fnPtr _ _ τs τ ihs ih =>
     intro σ
     have e : (fun a => (σ.shift.tyVars a).shape) = fun a => (σ.tyVars a).shape := by
@@ -298,6 +345,10 @@ theorem Ty.Formed.subst {σ : Subst} {τ : Ty} (h : τ.Formed D) (hσ : ∀ a, (
     have hσ' : ∀ a, (σ.shift.tyVars a).Formed D := fun a => Ty.Formed.shiftLft _ 0 (hσ a)
     simp only [Ty.subst, fnPtr_iff] at h ⊢
     exact ⟨forall_map_of (fun τ hτ hf => ihs τ hτ hf hσ') h.1, ih h.2 hσ'⟩
+  | variants T τs V ihτ ihV =>
+    rw [Ty.subst_variants, variants_iff]; rw [variants_iff] at h
+    exact ⟨forall_map_of (fun τ hτ hf => ihτ τ hτ hf hσ) h.1,
+      forall_variants_map_of (fun υs hυs υ hυ hf => ihV υs hυs υ hυ hf hσ) h.2⟩
 
 theorem TypeDecl.substParams_formed {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Ty}
     (h : ∀ τ ∈ τs, τ.Formed D) : ∀ a, ((T_d.substParams αs τs).tyVars a).Formed D := by
@@ -329,6 +380,14 @@ theorem Ty.WellFormed.formed {Δ : TyVarCtx} {τ : Ty} (h : τ.WellFormed D Δ) 
     subst hv
     exact (Ty.Formed.fnPtr_iff ..).mpr
       ⟨fun w hw => (Ty.Formed.open_iff _ 0 _).mp (ihs w hw), (Ty.Formed.open_iff _ 0 _).mp ih⟩
+  | variants hv _ _ _ _ _ _ _ _ ihτ ihυ =>
+    subst hv
+    refine (Ty.Formed.variants_iff ..).mpr ⟨fun w hw => ?_, fun υs hυs υ hυ => ?_⟩
+    · obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw
+      exact ihτ j hj
+    · obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+      obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hυ
+      exact ihυ n υs hn k hk
 
 theorem DeclCtx.WellFormed.ctor_formed (hD : D.WellFormed) {T : String} {T_d : TypeDecl} (hT : D.HasTypeDecl T T_d)
     (n : Nat) : ∀ υ ∈ (T_d.ctor n).types, υ.Formed D :=
@@ -376,6 +435,21 @@ theorem Compat.formed_iff (hD : D.WellFormed) {τ τ' : Ty} (h : Compat D τ τ'
   | ifThenElse he₀ h₀ h₁ ih₀ ih₁ =>
     subst he₀; rw [Ty.Formed.ifThenElse_iff, ← ih₀]
     exact ⟨fun h => h.1, fun h => ⟨h, ih₁.mpr (ih₀.mp h), h₀.toShape.trans h₁.toShape.symm⟩⟩
+  | variantsAdt he₀ he₁ hT hα hlenτ _ _ _ hσ hlenυ _ ihτ ihυ =>
+    subst he₀ he₁ hσ
+    simp only [Ty.Formed.variants_iff, Ty.Formed.adt_iff, List.length_map]
+    have hτ := forall_getElem_iff hlenτ ihτ
+    constructor
+    · rintro ⟨h1, _⟩
+      exact ⟨fun T_d' hT' => (hT.unique hT') ▸ ⟨by omega, by omega⟩, hτ.mp h1⟩
+    · rintro ⟨_, h2⟩
+      refine ⟨hτ.mpr h2, fun υs hυs υ hυ => ?_⟩
+      obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+      obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hυ
+      have hk' := hlenυ n υs hn ▸ hk
+      exact (ihυ n υs hn k hk hk').mpr
+        (Ty.Formed.subst (hD.ctor_formed hT n _ (List.mem_map_of_mem (List.getElem_mem hk')))
+          (TypeDecl.substParams_formed h2))
 
 /-- The constructor a match writes is formed when the ADT matched is. -/
 theorem Ty.Formed.matchCons (hD : D.WellFormed) {T : String} {T_d : TypeDecl} (hT : D.HasTypeDecl T T_d) {k : Nat}

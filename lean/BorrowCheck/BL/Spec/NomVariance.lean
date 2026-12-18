@@ -240,7 +240,7 @@ theorem pinOf_shareR {lft : Option Lifetime → A} {shp : String → Shape} {ty 
     · rfl
     · exact Share.pinOf_absurdOf _
   | .lit _ | .tuple _ | .box _ | .mutLoan _ _ | .shrLoan _ _ | .mutBorrow _ _ _ | .shrBorrow _ _
-  | .resBorrow _ _ _ _ | .bot _ | .cons _ _ _ _ | .adt _ _ _ | .fnPtr _ _ _ _ => by
+  | .resBorrow _ _ _ _ | .bot _ | .cons _ _ _ _ | .variants _ _ _ | .adt _ _ _ | .fnPtr _ _ _ _ => by
     simp [shareR, Share.pinOf]
 
 section Variance

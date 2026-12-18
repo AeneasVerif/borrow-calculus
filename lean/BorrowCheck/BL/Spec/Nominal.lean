@@ -325,6 +325,8 @@ def shareR (lft : Option Lifetime → A) (shp : String → Shape) (ck : String �
         (.life (.read (shareR lft shp ck ca ty sym τ)) (lft (LftVar.toFree? α)) (.none (.ofShape (shapeSubst shp τ.shape))))
   | .bot τ => .empty (.ofShape (shapeSubst shp τ.shape))
   | .cons T n τs υs => .con (.adt T (τs.map fun τ => shapeSubst shp τ.shape)) n (shareRs lft shp ck ca ty sym υs)
+  | .variants T τs V =>
+      .variant (.adt T (τs.map fun τ => shapeSubst shp τ.shape)) (shareVariants lft shp ck ca ty sym 0 V)
   | .adt T αs τs => .nom (.adt T (τs.map fun τ => shapeSubst shp τ.shape)) (.args (τs.map fun τ => (τ.resolve sym).skelIn ck))
       (lft none :: (αs.map fun α => lft (LftVar.toFree? α)) ++ τs.flatMap fun τ => (τ.resolve sym).atomsIn lft ca)
       (shareRs lft shp ck ca ty sym τs)
@@ -335,6 +337,13 @@ def shareRs (lft : Option Lifetime → A) (shp : String → Shape) (ck : String 
     (ty : String → Share A BCLeaf Shape) (sym : SymbolicId → Literal.Ty → Literal.Val) : List Ty → List (Share A BCLeaf Shape)
   | [] => []
   | τ :: τs => shareR lft shp ck ca ty sym τ :: shareRs lft shp ck ca ty sym τs
+
+def shareVariants (lft : Option Lifetime → A) (shp : String → Shape) (ck : String → Ty) (ca : String → List A)
+    (ty : String → Share A BCLeaf Shape) (sym : SymbolicId → Literal.Ty → Literal.Val) (n : Nat) :
+    List (Option (List Ty)) → List (Nat × List (Share A BCLeaf Shape))
+  | [] => []
+  | none :: V => shareVariants lft shp ck ca ty sym (n + 1) V
+  | some υs :: V => (n, shareRs lft shp ck ca ty sym υs) :: shareVariants lft shp ck ca ty sym (n + 1) V
 end
 
 @[simp] theorem shareRs_eq {lft : Option Lifetime → A} {shp : String → Shape} {ty : String → Share A BCLeaf Shape}
@@ -342,6 +351,172 @@ end
     ∀ τs : List Ty, shareRs lft shp ck ca ty sym τs = τs.map (shareR lft shp ck ca ty sym)
   | [] => rfl
   | τ :: τs => by simp [shareRs, shareRs_eq τs]
+
+theorem mem_shareVariants_iff_aux {lft : Option Lifetime → A} {shp : String → Shape} {ck : String → Ty}
+    {ca : String → List A} {ty : String → Share A BCLeaf Shape}
+    {sym : SymbolicId → Literal.Ty → Literal.Val} {n : Nat} {σs : List (Share A BCLeaf Shape)} :
+    ∀ (k : Nat) (V : List (Option (List Ty))),
+      (n, σs) ∈ shareVariants lft shp ck ca ty sym k V ↔
+        k ≤ n ∧ ∃ υs, Variants.lookup V (n - k) = some υs ∧ σs = υs.map (shareR lft shp ck ca ty sym)
+  | k, [] => by simp [shareVariants, Variants.lookup]
+  | k, none :: V => by
+      rw [shareVariants, mem_shareVariants_iff_aux (k + 1) V]
+      constructor
+      · rintro ⟨hk, υs, hlu, hσ⟩
+        refine ⟨by omega, υs, ?_, hσ⟩
+        have hpos : n - k = (n - (k + 1)) + 1 := by omega
+        simpa [Variants.lookup, hpos] using hlu
+      · rintro ⟨hk, υs, hlu, hσ⟩
+        by_cases hkn : k = n
+        · subst hkn; simp [Variants.lookup] at hlu
+        · refine ⟨by omega, υs, ?_, hσ⟩
+          have hpos : n - k = (n - (k + 1)) + 1 := by omega
+          simpa [Variants.lookup, hpos] using hlu
+  | k, some υs₀ :: V => by
+      rw [shareVariants, List.mem_cons, mem_shareVariants_iff_aux (k + 1) V, Prod.mk.injEq, shareRs_eq]
+      constructor
+      · rintro (⟨rfl, rfl⟩ | ⟨hk, υs, hlu, hσ⟩)
+        · exact ⟨Nat.le_refl _, υs₀, by simp [Variants.lookup], rfl⟩
+        · refine ⟨by omega, υs, ?_, hσ⟩
+          have hpos : n - k = (n - (k + 1)) + 1 := by omega
+          simpa [Variants.lookup, hpos] using hlu
+      · rintro ⟨hk, υs, hlu, hσ⟩
+        by_cases hkn : k = n
+        · subst hkn
+          simp only [Nat.sub_self, Variants.lookup, List.getElem?_cons_zero, Option.join_some,
+            Option.some.injEq] at hlu
+          exact Or.inl ⟨rfl, hlu ▸ hσ⟩
+        · refine Or.inr ⟨by omega, υs, ?_, hσ⟩
+          have hpos : n - k = (n - (k + 1)) + 1 := by omega
+          simpa [Variants.lookup, hpos] using hlu
+
+theorem mem_shareVariants_iff {lft : Option Lifetime → A} {shp : String → Shape} {ck : String → Ty}
+    {ca : String → List A} {ty : String → Share A BCLeaf Shape}
+    {sym : SymbolicId → Literal.Ty → Literal.Val} {V : List (Option (List Ty))}
+    {n : Nat} {σs : List (Share A BCLeaf Shape)} :
+    (n, σs) ∈ shareVariants lft shp ck ca ty sym 0 V ↔
+      ∃ υs, Variants.lookup V n = some υs ∧ σs = υs.map (shareR lft shp ck ca ty sym) := by
+  simpa using mem_shareVariants_iff_aux (lft := lft) (shp := shp) (ck := ck) (ca := ca) (ty := ty)
+    (sym := sym) (n := n) (σs := σs) 0 V
+
+theorem shareVariants_pairwise_lt {lft : Option Lifetime → A} {shp : String → Shape} {ck : String → Ty}
+    {ca : String → List A} {ty : String → Share A BCLeaf Shape}
+    {sym : SymbolicId → Literal.Ty → Literal.Val} :
+    ∀ (k : Nat) (V : List (Option (List Ty))),
+      ((shareVariants lft shp ck ca ty sym k V).map Prod.fst).Pairwise (· < ·)
+  | _, [] => List.Pairwise.nil
+  | k, none :: V => shareVariants_pairwise_lt (k + 1) V
+  | k, some υs :: V => by
+      simp only [shareVariants, List.map_cons, List.pairwise_cons]
+      refine ⟨fun m hm => ?_, shareVariants_pairwise_lt (k + 1) V⟩
+      obtain ⟨⟨m', σs⟩, hmem, rfl⟩ := List.mem_map.mp hm
+      have hge := ((mem_shareVariants_iff_aux (k + 1) V).mp hmem).1
+      omega
+
+theorem shareVariants_tags_nodup {lft : Option Lifetime → A} {shp : String → Shape} {ck : String → Ty}
+    {ca : String → List A} {ty : String → Share A BCLeaf Shape}
+    {sym : SymbolicId → Literal.Ty → Literal.Val} (k : Nat) (V : List (Option (List Ty))) :
+    ((shareVariants lft shp ck ca ty sym k V).map Prod.fst).Nodup :=
+  (shareVariants_pairwise_lt k V).imp fun h => Nat.ne_of_lt h
+
+theorem shareVariants_empty {lft : Option Lifetime → A} {shp : String → Shape} {ck : String → Ty}
+    {ca : String → List A} {ty : String → Share A BCLeaf Shape}
+    {sym : SymbolicId → Literal.Ty → Literal.Val} :
+    ∀ (k : Nat) {V : List (Option (List Ty))}, (∀ n, Variants.lookup V n = none) →
+      shareVariants lft shp ck ca ty sym k V = []
+  | _, [], _ => rfl
+  | k, none :: V, h => shareVariants_empty (k + 1) fun n => by simpa [Variants.lookup] using h (n + 1)
+  | _, some υs :: _, h => by have := h 0; simp [Variants.lookup] at this
+
+theorem shareVariants_singleton_aux {lft : Option Lifetime → A} {shp : String → Shape} {ck : String → Ty}
+    {ca : String → List A} {ty : String → Share A BCLeaf Shape}
+    {sym : SymbolicId → Literal.Ty → Literal.Val} :
+    ∀ (k : Nat) {V : List (Option (List Ty))} {n : Nat} {υs : List Ty},
+      Variants.lookup V n = some υs → (∀ n', n' ≠ n → Variants.lookup V n' = none) →
+      shareVariants lft shp ck ca ty sym k V = [(k + n, υs.map (shareR lft shp ck ca ty sym))]
+  | _, [], _, _, h, _ => by simp [Variants.lookup] at h
+  | k, none :: V, 0, _, h, _ => by simp [Variants.lookup] at h
+  | k, none :: V, n + 1, υs, h, hnone => by
+      simp only [shareVariants]
+      have ih := shareVariants_singleton_aux (lft := lft) (shp := shp) (ck := ck) (ca := ca) (ty := ty)
+        (sym := sym) (k + 1) (V := V) (n := n) (υs := υs)
+        (by simpa [Variants.lookup] using h)
+        (fun n' hne => by simpa [Variants.lookup] using hnone (n' + 1) (by omega))
+      simpa [Nat.add_assoc, Nat.add_comm 1 n] using ih
+  | k, some υs₀ :: V, 0, υs, h, hnone => by
+      simp only [Variants.lookup, List.getElem?_cons_zero, Option.join_some, Option.some.injEq] at h
+      subst h
+      simp only [shareVariants, shareRs_eq, Nat.add_zero]
+      rw [shareVariants_empty (k + 1) fun n' => by
+        simpa [Variants.lookup] using hnone (n' + 1) (by omega)]
+  | _, some _ :: _, n + 1, _, _, hnone => by
+      have := hnone 0 (by omega)
+      simp [Variants.lookup] at this
+
+theorem shareVariants_singleton {lft : Option Lifetime → A} {shp : String → Shape} {ck : String → Ty}
+    {ca : String → List A} {ty : String → Share A BCLeaf Shape}
+    {sym : SymbolicId → Literal.Ty → Literal.Val} {V : List (Option (List Ty))} {n : Nat} {υs : List Ty}
+    (h : Variants.lookup V n = some υs) (hnone : ∀ n', n' ≠ n → Variants.lookup V n' = none) :
+    shareVariants lft shp ck ca ty sym 0 V = [(n, υs.map (shareR lft shp ck ca ty sym))] := by
+  simpa using shareVariants_singleton_aux (lft := lft) (shp := shp) (ck := ck) (ca := ca) (ty := ty)
+    (sym := sym) 0 h hnone
+
+theorem shareVariants_map_optMap {lft₁ lft₂ : Option Lifetime → A} {shp₁ shp₂ : String → Shape}
+    {ck₁ ck₂ : String → Ty} {ca₁ ca₂ : String → List A}
+    {ty₁ ty₂ : String → Share A BCLeaf Shape} {sym₁ sym₂ : SymbolicId → Literal.Ty → Literal.Val}
+    {f : Ty → Ty} :
+    ∀ (k : Nat) (V : List (Option (List Ty))),
+      (∀ υs, some υs ∈ V → ∀ υ ∈ υs, shareR lft₁ shp₁ ck₁ ca₁ ty₁ sym₁ (f υ) = shareR lft₂ shp₂ ck₂ ca₂ ty₂ sym₂ υ) →
+      shareVariants lft₁ shp₁ ck₁ ca₁ ty₁ sym₁ k (V.map (Option.map (List.map f))) =
+        shareVariants lft₂ shp₂ ck₂ ca₂ ty₂ sym₂ k V
+  | _, [], _ => rfl
+  | k, none :: V, h => shareVariants_map_optMap (k + 1) V fun υs hυs => h υs (List.mem_cons_of_mem _ hυs)
+  | k, some υs :: V, h => by
+      simp only [List.map_cons, Option.map_some, shareVariants, shareRs_eq, List.map_map,
+        List.cons.injEq, Prod.mk.injEq, true_and]
+      refine ⟨List.map_congr_left fun υ hυ => h υs List.mem_cons_self υ hυ,
+        shareVariants_map_optMap (k + 1) V fun υs' hυs' => h υs' (List.mem_cons_of_mem _ hυs')⟩
+
+theorem shareVariants_congr {lft₁ lft₂ : Option Lifetime → A} {shp₁ shp₂ : String → Shape}
+    {ck₁ ck₂ : String → Ty} {ca₁ ca₂ : String → List A}
+    {ty₁ ty₂ : String → Share A BCLeaf Shape} {sym₁ sym₂ : SymbolicId → Literal.Ty → Literal.Val} :
+    ∀ (k : Nat) (V : List (Option (List Ty))),
+      (∀ υs, some υs ∈ V → ∀ υ ∈ υs, shareR lft₁ shp₁ ck₁ ca₁ ty₁ sym₁ υ = shareR lft₂ shp₂ ck₂ ca₂ ty₂ sym₂ υ) →
+      shareVariants lft₁ shp₁ ck₁ ca₁ ty₁ sym₁ k V = shareVariants lft₂ shp₂ ck₂ ca₂ ty₂ sym₂ k V
+  | _, [], _ => rfl
+  | k, none :: V, h => shareVariants_congr (k + 1) V fun υs hυs => h υs (List.mem_cons_of_mem _ hυs)
+  | k, some υs :: V, h => by
+      simp only [shareVariants, shareRs_eq, List.cons.injEq, Prod.mk.injEq, true_and]
+      refine ⟨List.map_congr_left fun υ hυ => h υs List.mem_cons_self υ hυ,
+        shareVariants_congr (k + 1) V fun υs' hυs' => h υs' (List.mem_cons_of_mem _ hυs')⟩
+
+theorem shareVariants_eq_of_pointwise {lft₁ lft₂ : Option Lifetime → A} {shp₁ shp₂ : String → Shape}
+    {ck₁ ck₂ : String → Ty} {ca₁ ca₂ : String → List A}
+    {ty₁ ty₂ : String → Share A BCLeaf Shape} {sym₁ sym₂ : SymbolicId → Literal.Ty → Literal.Val} :
+    ∀ (k : Nat) (V V' : List (Option (List Ty))),
+      V.length = V'.length →
+      (∀ n, Variants.lookup V n = none ↔ Variants.lookup V' n = none) →
+      (∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+        υs.map (shareR lft₁ shp₁ ck₁ ca₁ ty₁ sym₁) = υs'.map (shareR lft₂ shp₂ ck₂ ca₂ ty₂ sym₂)) →
+      shareVariants lft₁ shp₁ ck₁ ca₁ ty₁ sym₁ k V = shareVariants lft₂ shp₂ ck₂ ca₂ ty₂ sym₂ k V'
+  | _, [], [], _, _, _ => rfl
+  | _, [], _ :: _, hlen, _, _ | _, _ :: _, [], hlen, _, _ => by simp at hlen
+  | k, none :: V, none :: V', hlen, hnone, hsome =>
+      shareVariants_eq_of_pointwise (k + 1) V V' (by simpa using hlen)
+        (fun n => by simpa [Variants.lookup] using hnone (n + 1))
+        (fun n υs υs' h => hsome (n + 1) υs υs' (by simpa [Variants.lookup] using h))
+  | _, none :: _, some _ :: _, _, hnone, _ => by
+      have := (hnone 0).mp (by simp [Variants.lookup])
+      simp [Variants.lookup] at this
+  | _, some _ :: _, none :: _, _, hnone, _ => by
+      have := (hnone 0).mpr (by simp [Variants.lookup])
+      simp [Variants.lookup] at this
+  | k, some υs :: V, some υs' :: V', hlen, hnone, hsome => by
+      simp only [shareVariants, shareRs_eq, List.cons.injEq, Prod.mk.injEq, true_and]
+      refine ⟨hsome 0 υs υs' ⟨by simp [Variants.lookup], by simp [Variants.lookup]⟩,
+        shareVariants_eq_of_pointwise (k + 1) V V' (by simpa using hlen)
+          (fun n => by simpa [Variants.lookup] using hnone (n + 1))
+          (fun n υs₁ υs₂ h => hsome (n + 1) υs₁ υs₂ (by simpa [Variants.lookup] using h))⟩
 
 theorem symLeaf_map {A' : Type} (h : A → A') (c : Literal.Val) (l : Literal.Ty) :
     (symLeaf c l : Share A BCLeaf Shape).map h = symLeaf c l := by
@@ -379,6 +554,9 @@ theorem shareR_map {A' : Type} {g : A → A'} {lft : Option Lifetime → A} {lft
   | .cons T n τs υs => by
     simp only [shareR, Share.con, Share.map_variant, List.map_cons, List.map_nil]
     rw [shareRs_map hl hc ht υs]
+  | .variants T τs V => by
+    simp only [shareR, Share.map_variant]
+    rw [shareVariants_map hl hc ht 0 V]
   | .adt T αs τs => by
     have hl' : lft' = g ∘ lft := funext hl
     have hc' : ca' = fun a => (ca a).map g := funext hc
@@ -398,6 +576,20 @@ theorem shareRs_map {A' : Type} {g : A → A'} {lft : Option Lifetime → A} {lf
   | τ :: τs => by
     simp only [shareRs, List.map_cons]
     rw [shareR_map hl hc ht τ, shareRs_map hl hc ht τs]
+
+theorem shareVariants_map {A' : Type} {g : A → A'} {lft : Option Lifetime → A} {lft' : Option Lifetime → A'}
+    {shp : String → Shape} {ck : String → Ty} {ca : String → List A} {ca' : String → List A'}
+    {ty : String → Share A BCLeaf Shape} {ty' : String → Share A' BCLeaf Shape}
+    {sym : SymbolicId → Literal.Ty → Literal.Val}
+    (hl : ∀ a, lft' a = g (lft a)) (hc : ∀ a, ca' a = (ca a).map g) (ht : ∀ a, ty' a = (ty a).map g) :
+    ∀ (n : Nat) (V : List (Option (List Ty))),
+      shareVariants lft' shp ck ca' ty' sym n V =
+        (shareVariants lft shp ck ca ty sym n V).map fun a => (a.1, a.2.map (Share.map g))
+  | _, [] => rfl
+  | n, none :: V => shareVariants_map hl hc ht (n + 1) V
+  | n, some υs :: V => by
+      simp only [shareVariants, List.map_cons]
+      rw [shareRs_map hl hc ht υs, shareVariants_map hl hc ht (n + 1) V]
 end
 
 end Raw

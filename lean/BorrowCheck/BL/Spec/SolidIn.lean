@@ -38,7 +38,7 @@ theorem shareR_solid {lft : Option Lifetime → A} {shp : String → Shape} {ty 
     · simp only [Share.silent]; simpa using shareR_solid hty τ_f
     · exact Share.silent_absurdOf _
   | .lit _ | .tuple _ | .box _ | .mutBorrow _ _ _ | .resBorrow _ _ _ _ | .shrBorrow _ _ | .bot _ | .cons _ _ _ _
-  | .adt _ _ _ | .fnPtr _ _ _ _ => rfl
+  | .variants _ _ _ | .adt _ _ _ | .fnPtr _ _ _ _ => rfl
 
 /-- The share of every BC type is solid once every atom is dead, given that the shares of the type arguments are. -/
 theorem shareIn_solid (ι : Interp A) (hty : ∀ a, (ι.args.ty a).silent (fun _ => true) = false) (τ : Ty) :

@@ -35,6 +35,23 @@ theorem leR_con {n : Nat} (h : List.Forall₂ (fun σ τ => w ⊩ σ ≤ʳ τ) �
     simp only [Share.hdR, Head.MatchS, List.mem_singleton, forall_eq, exists_eq_left, true_and]
     exact forall₂_imp_mem h fun _ _ _ _ g => leR_mono g hv)
 
+theorem variant_leR_variant {alts alts' : List (Nat × List (Share A K B))}
+    (h : ∀ a ∈ alts, ∃ a' ∈ alts', a.1 = a'.1 ∧ List.Forall₂ (fun σ τ => w ⊩ σ ≤ʳ τ) a.2 a'.2) :
+    w ⊩ .variant t alts ≤ʳ .variant t alts' := by
+  refine leR_iff.2 fun v hv => .inr ?_
+  cases alts with
+  | nil => simp only [Share.hdR, Head.MatchS]; rw [Share.layout_hdR]; rfl
+  | cons x xs =>
+    cases alts' with
+    | nil =>
+      obtain ⟨a', ha', -⟩ := h x List.mem_cons_self
+      simp at ha'
+    | cons y ys =>
+      simp only [Share.hdR, Head.MatchS, true_and]
+      intro a ha
+      obtain ⟨a', ha', heq, hf⟩ := h a ha
+      exact ⟨a', ha', heq, forall₂_imp_mem hf fun _ _ _ _ g => leR_mono g hv⟩
+
 theorem leR_empty (hl : σ.layout = L) : w ⊩ σ ≤ʳ .empty L :=
   leR_iff.2 fun v _ => .inl ⟨by simp [Share.hdR, Head.hollow], by rw [Share.layout_hdR, hl]; rfl⟩
 

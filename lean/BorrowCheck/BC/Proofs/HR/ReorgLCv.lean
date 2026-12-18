@@ -9,6 +9,7 @@ public import BorrowCheck.BC.Proofs.HR.LCv
 public import BorrowCheck.BC.Proofs.EndContext
 public import BorrowCheck.BC.Reorganization
 public import BorrowCheck.BC.Proofs.ExpandFn
+public import BorrowCheck.BC.Proofs.VariantsPointwise
 
 @[expose] public section
 
@@ -32,6 +33,11 @@ private theorem lcv_of_get {A : List Nat} {τs τs' : List Ty}
   refine Tys.LCv_iff.mpr fun τ hτ => ?_
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
   exact h i (by omega)
+
+private theorem lcvV_map {A : List Nat} {f : Ty → Ty} {V : List (Option (List Ty))}
+    (hf : ∀ υs, some υs ∈ V → ∀ υ ∈ υs, υ.LCv A → (f υ).LCv A) (h : Variants.LCv A V) :
+    Variants.LCv A (V.map (Option.map (List.map f))) :=
+  Variants.LCv_iff.mpr (Variants.forall_map_optMap_of hf (Variants.LCv_iff.mp h))
 
 /-- Opening keeps a lifetime closed under the same binders. -/
 theorem LftVar.closedIn_bind_openLft {B : List Nat} {x : Option LftVar} (h : LftVar.ClosedIn B x)
@@ -134,6 +140,11 @@ theorem Ty.LCv_openLft_any (τ : Ty) :
       intro B k bs h
       simp only [Ty.open, Ty.LCv] at h ⊢
       exact ⟨iha B k bs h.1, ihb B k bs h.2⟩
+  | variants T τs V _ ihV =>
+      intro B k bs h
+      rw [Ty.open_variants]
+      simp only [Ty.LCv] at h ⊢
+      exact lcvV_map (fun υs hυs υ hυ => ihV υs hυs υ hυ B k bs) h
 
 theorem Ty.LCv_closeLft_any (βs : List Lifetime) (τ : Ty) :
     ∀ (B : List Nat) (k : Nat), B[k]? = some βs.length → τ.LCv B →
@@ -206,6 +217,11 @@ theorem Ty.LCv_closeLft_any (βs : List Lifetime) (τ : Ty) :
       intro B k hk h
       simp only [Ty.close, Ty.LCv] at h ⊢
       exact ⟨iha B k hk h.1, ihb B k hk h.2⟩
+  | variants T τs V _ ihV =>
+      intro B k hk h
+      rw [Ty.close_variants]
+      simp only [Ty.LCv] at h ⊢
+      exact lcvV_map (fun υs hυs υ hυ => ihV υs hυs υ hυ B k hk) h
 
 /-- Ending lifetimes keeps a value locally closed outside its layout
     annotations. -/
@@ -258,8 +274,12 @@ theorem Ty.EndLifetimes.LCv {D : DeclCtx} {Γ : LftCtx} :
       subst_vars
       exact lcv_of_get hlenυ fun k hk => ihυ k hk (lcv_get hlc hk)
   | bot hτ hτ' _ => subst_vars; trivial
-  | @fnPtr Γ₀ Γ' τ τ' τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs he₀ he₁ hfr hΓ' hlen hlen' _ hcl _
-      hcl₀ _ hC ihs ih =>
+  | variants he he' _ _ _ hnone hlenυ _ ih =>
+      subst_vars
+      exact Variants.LCv_iff.mpr (Variants.forall_of_pointwise hnone hlenυ
+        (fun n υs υs' hn k hk hk' h => ih n υs υs' hn k hk hk' h) (Variants.LCv_iff.mp hlc))
+  | @fnPtr Γ₀ Γ' τ τ' τ₀ τ'₀ τ''₀ n C C' τs τs' τs'' βs he₀ he₁ hfr hΓ' hlen hlen' _ hcl _ hcl₀ _ hC
+      ihs ih =>
       subst he₀; subst he₁; subst hC
       simp only [Ty.LCv] at hlc ⊢
       have hk : (n :: A)[0]? = some βs.length := by simp [hfr.1]
@@ -285,6 +305,10 @@ theorem Ty.LCv_substLifetimes' (σ : Lifetime → Lifetime) (τ : Ty) :
     (motive_1 := fun τ => ∀ (A : List Nat), τ.LCv A → (τ.substLifetimes σ).LCv A)
     (motive_2 := fun τs => ∀ (A : List Nat), Tys.LCv A τs →
       Tys.LCv A (τs.map (Ty.substLifetimes σ)))
+    (motive_3 := fun V => ∀ (A : List Nat), Variants.LCv A V →
+      Variants.LCv A (V.map (Option.map (List.map (Ty.substLifetimes σ)))))
+    (motive_4 := fun υs? => ∀ (A : List Nat), OptTys.LCv A υs? →
+      OptTys.LCv A (υs?.map (List.map (Ty.substLifetimes σ))))
     (t := τ)
   case lit | var | symbolic | bot => intros; simp only [Ty.substLifetimes, Ty.LCv]
   case tuple => intro τs ih A h; simp only [Ty.substLifetimes, Ty.LCv] at h ⊢; exact ih A h
@@ -321,8 +345,17 @@ theorem Ty.LCv_substLifetimes' (σ : Lifetime → Lifetime) (τ : Ty) :
     obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
     exact ⟨LftVar.LC_map_rename (h.1 c₀ hc₀).1, LftVar.LC_map_rename (h.1 c₀ hc₀).2⟩
   case ifThenElse => intro s τ₀ τ₁ ih₀ ih₁ A h; simp only [Ty.substLifetimes, Ty.LCv] at h ⊢; exact ⟨ih₀ A h.1, ih₁ A h.2⟩
+  case variants =>
+    intro T τs V _ ihV A h
+    rw [Ty.substLifetimes_variants]
+    simp only [Ty.LCv] at h ⊢
+    exact ihV A h
   case nil => intros; trivial
   case cons => intro τ τs ih ihs A h; exact ⟨ih A h.1, ihs A h.2⟩
+  case nil => intros; trivial
+  case cons => intro υs? V h₀ h A hc; exact ⟨h₀ A hc.1, h A hc.2⟩
+  case none => intros; trivial
+  case some => intro υs ih A hc; exact ih A hc
 
 theorem Ty.LCv_substLifetimes (σ : Lifetime → Lifetime) {τ : Ty} {A : List Nat}
     (h : τ.LCv A) : (τ.substLifetimes σ).LCv A :=
@@ -336,6 +369,10 @@ theorem Ty.LCv_expand' (gs : SymbolicId) (gb : Bool) (v : Ty) :
     (motive_1 := fun v => ∀ (A : List Nat), v.LCv A → (v.expandFn gs gb).LCv A)
     (motive_2 := fun vs => ∀ (A : List Nat), Tys.LCv A vs →
       Tys.LCv A (vs.map (Ty.expandFn gs gb)))
+    (motive_3 := fun V => ∀ (A : List Nat), Variants.LCv A V →
+      Variants.LCv A (V.map (Option.map (List.map (Ty.expandFn gs gb)))))
+    (motive_4 := fun υs? => ∀ (A : List Nat), OptTys.LCv A υs? →
+      OptTys.LCv A (υs?.map (List.map (Ty.expandFn gs gb))))
     (t := v)
   case lit | var | symbolic | bot =>
     intros
@@ -406,6 +443,11 @@ theorem Ty.LCv_expand' (gs : SymbolicId) (gb : Bool) (v : Ty) :
       | true => simpa only [Ty.expandFn, ↓reduceIte] using iha _ h.1
     · simp only [Ty.expandFn, hs, ↓reduceIte, Ty.LCv]
       exact ⟨iha _ h.1, ihb _ h.2⟩
+  case variants =>
+    intro T τs V _ ihV A h
+    rw [Ty.expandFn_variants]
+    simp only [Ty.LCv] at h ⊢
+    exact ihV A h
   case nil =>
     intro A h
     exact h
@@ -414,6 +456,10 @@ theorem Ty.LCv_expand' (gs : SymbolicId) (gb : Bool) (v : Ty) :
     rw [Tys.LCv] at h
     rw [List.map_cons, Tys.LCv]
     exact ⟨ih _ h.1, iht _ h.2⟩
+  case nil => intros; trivial
+  case cons => intro υs? V h₀ h A hc; exact ⟨h₀ A hc.1, h A hc.2⟩
+  case none => intros; trivial
+  case some => intro υs ih A hc; exact ih A hc
 
 theorem Ty.LCv.expandFn (gs : SymbolicId) (gb : Bool) {A : List Nat} {v : Ty}
     (hv : v.LCv A) : (v.expandFn gs gb).LCv A :=

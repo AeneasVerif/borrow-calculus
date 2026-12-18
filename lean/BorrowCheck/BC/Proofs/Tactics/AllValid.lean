@@ -52,6 +52,7 @@ def Ty.allValidB (Γ : LftCtx) : Ty → Bool
   | .fnPtr .. => false
   | .symbolic .. => true
   | .ifThenElse _ τ₀ τ₁ => Ty.allValidB Γ τ₀ && Ty.allValidB Γ τ₁
+  | .variants .. => false
 
 /-- `Ty.allValidB` on every element of a list. -/
 def Ty.allValidListB (Γ : LftCtx) : List Ty → Bool
@@ -158,6 +159,7 @@ theorem Ty.allValidB_sound {Γ : LftCtx} :
   | .ifThenElse _ τ₀ τ₁, h => by
     simp only [Ty.allValidB, Bool.and_eq_true] at h
     exact .ifThenElse rfl (Ty.allValidB_sound τ₀ h.1) (Ty.allValidB_sound τ₁ h.2)
+  | .variants .., h => absurd h (by simp [Ty.allValidB])
 decreasing_by
   all_goals remove_invImage_assumptions
   all_goals simp_wf

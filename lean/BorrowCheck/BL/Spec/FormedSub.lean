@@ -62,6 +62,10 @@ theorem ite_iff {s} {τ₀ τ₁ : Ty} : (Ty.ifThenElse s τ₀ τ₁).Formed D 
     τ₀.Formed D ∧ τ₁.Formed D ∧ τ₀.shape = τ₁.shape :=
   ⟨fun h => by cases h; exact ⟨by assumption, by assumption, by assumption⟩,
     fun h => .ifThenElse _ h.1 h.2.1 h.2.2⟩
+theorem variants_iff {T} {τs : List Ty} {V : List (Option (List Ty))} :
+    (Ty.variants T τs V).Formed D ↔
+      (∀ τ ∈ τs, τ.Formed D) ∧ ∀ υs, some υs ∈ V → ∀ υ ∈ υs, υ.Formed D :=
+  ⟨fun h => by cases h; constructor <;> assumption, fun h => .variants h.1 h.2⟩
 
 theorem fieldTypes_formed (hD : D.WellFormed) {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d)
     {n : Nat} {αs : List (Option Lifetime)} {τs : List Ty} (h : ∀ τ ∈ τs, τ.Formed D) :
@@ -101,12 +105,13 @@ theorem subtypeM_formedAux (hD : D.WellFormed) :
       ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
       ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?variants ?consVariants ?variantsCons ?variantsAdt
       ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
       ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse
+      ?fSymbolic ?fIfThenElse ?fVariants
   case literalValue =>
       intros; subst_vars
       rename_i lit
@@ -138,6 +143,102 @@ theorem subtypeM_formedAux (hD : D.WellFormed) :
       intros; rename_i hv _ _ ih₀ ih₁
       subst hv
       exact ⟨ih₀, ih₁⟩
+  case variants =>
+      intros
+      rename_i he0 he1 hd hlenτ _ hcompatτ _ _ hsub hlenυ _ hσ hlenυ' hcompatυ' ih
+      subst he0; subst he1; subst hσ
+      have hargsIff := forall_congr_idx (P := Ty.Formed D) (Q := Ty.Formed D) hlenτ
+        fun j hj => Compat.formed_iff hD (hcompatτ j hj)
+      refine ⟨?_, fun _ => ?_, fun _ _ => trivial⟩
+      · simp only [variants_iff]
+        constructor
+        · rintro ⟨ha, hV⟩
+          have ha' := hargsIff.mp ha
+          refine ⟨ha', fun υs' hυs' υ hυ => ?_⟩
+          obtain ⟨n, hn'⟩ := Variants.exists_lookup_of_mem hυs'
+          obtain ⟨k, hk', rfl⟩ := List.mem_iff_getElem.mp hυ
+          cases hVn : Variants.lookup _ n with
+          | none =>
+              have hkf := hlenυ' n υs' ⟨hVn, hn'⟩ ▸ hk'
+              exact (Compat.formed_iff hD (hcompatυ' n υs' ⟨hVn, hn'⟩ k hk' hkf)).mp
+                (Ty.Formed.subst (hD.ctor_formed hd n _ (List.mem_map_of_mem (List.getElem_mem hkf)))
+                  (TypeDecl.substParams_formed ha'))
+          | some υs =>
+              have hk := (hlenυ n υs υs' ⟨hVn, hn'⟩).symm ▸ hk'
+              exact (ih n υs υs' ⟨hVn, hn'⟩ k hk hk').1.mp
+                (hV υs (Variants.lookup_mem hVn) _ (List.getElem_mem hk))
+        · rintro ⟨ha', hV'⟩
+          refine ⟨hargsIff.mpr ha', fun υs hυs υ hυ => ?_⟩
+          obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+          have hne : Variants.lookup _ n ≠ none := hsub n (by rw [hn]; exact Option.some_ne_none _)
+          obtain ⟨υs', hn'⟩ := Option.ne_none_iff_exists'.mp hne
+          obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hυ
+          have hk' := hlenυ n υs υs' ⟨hn, hn'⟩ ▸ hk
+          exact (ih n υs υs' ⟨hn, hn'⟩ k hk hk').1.mpr
+            (hV' υs' (Variants.lookup_mem hn') _ (List.getElem_mem hk'))
+      · simp only [Ty.shape]
+        rw [map_shape_idx hlenτ fun j hj => (hcompatτ j hj).toShape]
+  case consVariants =>
+      intros
+      rename_i n _ _ _ he0 he1 _ _ hn hnone
+      subst he0; subst he1
+      refine ⟨?_, fun _ => by simp only [Ty.shape], fun _ _ => trivial⟩
+      simp only [cons_iff, variants_iff]
+      refine and_congr Iff.rfl ⟨fun h υs' hυs' => ?_, fun h => h _ (Variants.lookup_mem hn)⟩
+      obtain ⟨m, hm⟩ := Variants.exists_lookup_of_mem hυs'
+      by_cases hmn : m = n
+      · subst hmn
+        rw [hn] at hm
+        cases hm
+        exact h
+      · rw [hnone m hmn] at hm
+        cases hm
+  case variantsCons =>
+      intros
+      rename_i n _ _ _ _ _ he0 he1 _ _ hlenτ hcompatτ hn hnone hlenυ _ ih
+      subst he0; subst he1
+      have hargsIff := forall_congr_idx (P := Ty.Formed D) (Q := Ty.Formed D) hlenτ
+        fun j hj => Compat.formed_iff hD (hcompatτ j hj)
+      have hυsIff := forall_congr_idx (P := Ty.Formed D) (Q := Ty.Formed D) hlenυ
+        fun k hk => (ih k hk).1
+      refine ⟨?_, fun _ => ?_, fun _ _ => trivial⟩
+      · simp only [variants_iff, cons_iff]
+        refine and_congr hargsIff ⟨fun h => hυsIff.mp (h _ (Variants.lookup_mem hn)), fun h υs₀ hυs₀ => ?_⟩
+        obtain ⟨m, hm⟩ := Variants.exists_lookup_of_mem hυs₀
+        by_cases hmn : m = n
+        · subst hmn
+          rw [hn] at hm
+          cases hm
+          exact hυsIff.mpr h
+        · rw [hnone m hmn] at hm
+          cases hm
+      · simp only [Ty.shape]
+        rw [map_shape_idx hlenτ fun j hj => (hcompatτ j hj).toShape]
+  case variantsAdt =>
+      intros
+      rename_i he0 he1 hd hα hlenτ hlenT hcompatτ _ hσ hlenυ _ ih
+      subst he0; subst he1; subst hσ
+      have hargsIff := forall_congr_idx (P := Ty.Formed D) (Q := Ty.Formed D) hlenτ
+        fun j hj => Compat.formed_iff hD (hcompatτ j hj)
+      refine ⟨?_, fun _ => ?_, fun _ _ => trivial⟩
+      · simp only [variants_iff, adt_iff]
+        constructor
+        · rintro ⟨ha, -⟩
+          refine ⟨fun T_d' hd' => ?_, hargsIff.mp ha⟩
+          have heq := hd.unique hd'
+          subst heq
+          exact ⟨by simp [hα], by omega⟩
+        · rintro ⟨-, ha⟩
+          refine ⟨hargsIff.mpr ha, fun υs hυs υ hυ => ?_⟩
+          obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+          obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hυ
+          have hk' := hlenυ n υs hn ▸ hk
+          exact (ih n υs hn k hk hk').1.mpr
+            (Ty.Formed.subst (hD.ctor_formed hd n _ (List.mem_map_of_mem (List.getElem_mem hk')))
+              (TypeDecl.substParams_formed ha))
+      · simp only [Ty.shape]
+        rw [map_shape_idx hlenτ fun j hj => (hcompatτ j hj).toShape]
+  case fVariants => intros; subst_vars; trivial
   case refl =>
       intro _ _ _ _ _ he₀; subst he₀; exact ⟨Iff.rfl, fun _ => rfl, fun _ hM => hM⟩
   case resLoan =>
@@ -527,6 +628,19 @@ theorem Ty.EndLifetimes.formed (hD : D.WellFormed) {Γ : LftCtx} {τ τ' : Ty} (
     subst h0 h1
     have hf' := ite_iff.mp hf
     exact ite_iff.mpr ⟨ih₀ hf'.1, ih₁ hf'.2.1, by rw [e₀.shape, e₁.shape]; exact hf'.2.2⟩
+  | variants h0 h1 hlenτ hargs _ hnone hlenυ _ ih =>
+    subst h0 h1
+    have hf' := variants_iff.mp hf
+    refine variants_iff.mpr ⟨fun υ hυ => ?_, fun υs' hυs' υ hυ => ?_⟩
+    · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hυ
+      exact (Compat.formed_iff hD (hargs k (by omega))).mp (hf'.1 _ (List.getElem_mem _))
+    · obtain ⟨n, hn'⟩ := Variants.exists_lookup_of_mem hυs'
+      have hne : Variants.lookup _ n ≠ none := fun h => by
+        rw [(hnone n).mp h] at hn'; cases hn'
+      obtain ⟨υs, hn⟩ := Option.ne_none_iff_exists'.mp hne
+      obtain ⟨k, hk', rfl⟩ := List.mem_iff_getElem.mp hυ
+      have hk := (hlenυ n υs υs' ⟨hn, hn'⟩).symm ▸ hk'
+      exact ih n υs υs' ⟨hn, hn'⟩ k hk hk' (hf'.2 υs (Variants.lookup_mem hn) _ (List.getElem_mem hk))
 
 theorem Ty.Expand.formed {s : SymbolicId} {b : Bool} {τ τ' : Ty} (h : Ty.Expand s b τ τ') (hf : τ.Formed D) :
     τ'.Formed D ∧ τ'.shape = τ.shape := by
@@ -618,6 +732,17 @@ theorem Ty.Expand.formed {s : SymbolicId} {b : Bool} {τ τ' : Ty} (h : Ty.Expan
     obtain ⟨a, e₀⟩ := ih₀ hf'.1
     obtain ⟨c, e₁⟩ := ih₁ hf'.2.1
     exact ⟨ite_iff.mpr ⟨a, c, by rw [e₀, e₁]; exact hf'.2.2⟩, by simp only [Ty.shape, e₀]⟩
+  | variants h0 h1 _ hnone hlenυ _ ih =>
+    subst h0 h1
+    have hf' := variants_iff.mp hf
+    refine ⟨variants_iff.mpr ⟨hf'.1, fun υs' hυs' υ hυ => ?_⟩, by simp only [Ty.shape]⟩
+    obtain ⟨n, hn'⟩ := Variants.exists_lookup_of_mem hυs'
+    have hne : Variants.lookup _ n ≠ none := fun h => by
+      rw [(hnone n).mp h] at hn'; cases hn'
+    obtain ⟨υs, hn⟩ := Option.ne_none_iff_exists'.mp hne
+    obtain ⟨k, hk', rfl⟩ := List.mem_iff_getElem.mp hυ
+    have hk := (hlenυ n υs υs' ⟨hn, hn'⟩).symm ▸ hk'
+    exact (ih n υs υs' ⟨hn, hn'⟩ k hk hk' (hf'.2 υs (Variants.lookup_mem hn) _ (List.getElem_mem hk))).1
 
 theorem Env.Expand.formed {s : SymbolicId} {b : Bool} {Ω Ω' : Env} (h : Env.Expand s b Ω Ω')
     (hf : Env.Formed D Ω) : Env.Formed D Ω' := by

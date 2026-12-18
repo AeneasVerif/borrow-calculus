@@ -28,6 +28,11 @@ theorem Ty.resolveIte_resolveIte_any : ∀ τ : Ty, (τ.resolveIte s).resolveIte
   case cons => intro _ _ τs υs _ ih₂; simp only [Ty.resolveIte, List.map_map]; congr 1; exact List.map_congr_left ih₂
   case fnPtr =>
     intro _ _ τs τ ihs ih; simp only [Ty.resolveIte, List.map_map, ih]; congr 1; exact List.map_congr_left ihs
+  case variants =>
+    intro _ _ V _ ihV
+    rw [Ty.resolveIte_variants, Ty.resolveIte_variants, Variants.map_optMap_map]
+    congr 1
+    exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left (ihV υs hυs)
   all_goals intros; simp_all [Ty.resolveIte]
 
 theorem Ty.resolve_resolveIte_any : ∀ τ : Ty, (τ.resolveIte s).resolve s' = τ.resolve s := by
@@ -40,6 +45,11 @@ theorem Ty.resolve_resolveIte_any : ∀ τ : Ty, (τ.resolveIte s).resolve s' = 
   case fnPtr =>
     intro _ _ τs τ ihs ih; simp only [Ty.resolveIte, Ty.resolve, List.map_map, ih]; congr 1
     exact List.map_congr_left ihs
+  case variants =>
+    intro _ _ V _ ihV
+    rw [Ty.resolveIte_variants, Ty.resolve_variants, Ty.resolve_variants, Variants.map_optMap_map]
+    congr 1
+    exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left (ihV υs hυs)
   all_goals intros; simp_all [Ty.resolveIte, Ty.resolve]
 
 theorem Ty.slots_resolveIte_eq_resolve (τ : Ty) : (τ.resolveIte s).slots = (τ.resolve s).slots := by

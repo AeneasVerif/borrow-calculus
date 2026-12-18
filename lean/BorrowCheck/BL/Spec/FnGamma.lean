@@ -267,6 +267,14 @@ theorem _root_.BorrowCheck.BC.Ty.Moveable.mapOpt_slots {D : DeclCtx} {Δ : TyVar
       intro hn h
       simp only [Ty.mapOptLifetimes, Ty.isMoveable_ifThenElse] at h ⊢
       exact ⟨ih₀ (fun k => hn (by simp [Ty.slots, k])) h.1, ih₁ (fun k => hn (by simp [Ty.slots, k])) h.2⟩
+  | variants T τs V _ ihV =>
+      intro hn h
+      rw [Ty.isMoveable_variants] at h
+      rw [Ty.mapOptLifetimes_variants, Ty.isMoveable_variants, Variants.forall_mem_map_optMap]
+      intro υs hυs υ hυ
+      refine ihV υs hυs υ hυ (fun k => hn ?_) (h υs hυs υ hυ)
+      simp only [Ty.slots, Variants.slots_eq, List.mem_flatMap]
+      exact ⟨some υs, hυs, υ, hυ, k⟩
 
 theorem none_not_mem_slots_mapOpt {g : Option Lifetime → Option Lifetime} (hg : ∀ x, g (some x) ≠ none)
     {τ : Ty} (hn : none ∉ τ.slots) : none ∉ (τ.mapOptLifetimes g).slots := by

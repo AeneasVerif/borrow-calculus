@@ -53,6 +53,12 @@ theorem Ty.substSymbolicIds_shiftLft (ρ : SymbolicId → SymbolicId) (τ : Ty) 
     (motive_1 := fun τ => ∀ c, (τ.shiftLft c).substSymbolicIds ρ = (τ.substSymbolicIds ρ).shiftLft c)
     (motive_2 := fun vs => ∀ c, (vs.map (Ty.shiftLft c)).map (Ty.substSymbolicIds ρ) =
       (vs.map (Ty.substSymbolicIds ρ)).map (Ty.shiftLft c))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ c, (υs.map (Ty.shiftLft c)).map
+                            (Ty.substSymbolicIds ρ) =
+      (υs.map (Ty.substSymbolicIds ρ)).map (Ty.shiftLft c))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ c, (υs.map (Ty.shiftLft c)).map
+                              (Ty.substSymbolicIds ρ) =
+      (υs.map (Ty.substSymbolicIds ρ)).map (Ty.shiftLft c))
     (t := τ)
   case lit | var | symbolic => intros; simp only [Ty.shiftLft, Ty.substSymbolicIds]
   case tuple =>
@@ -88,10 +94,22 @@ theorem Ty.substSymbolicIds_shiftLft (ρ : SymbolicId → SymbolicId) (τ : Ty) 
   case ifThenElse =>
     intro s v w ihv ihw c
     simp only [Ty.shiftLft, Ty.substSymbolicIds, ihv, ihw]
+  case variants =>
+    intro T τs V _ ihV c
+    rw [Ty.shiftLft_variants, Ty.substSymbolicIds_variants, Ty.substSymbolicIds_variants,
+      Ty.shiftLft_variants, Variants.map_optMap_comm fun υs h => ihV υs h c]
   case nil => intro c; rfl
   case cons =>
     intro v vs ih ihs c
     simp only [List.map_cons, ih, ihs]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- Namespace substitution keeps a value locally closed. -/
 theorem Ty.closedIn_substSymbolicIds (ρ : SymbolicId → SymbolicId) (τ : Ty) :
@@ -100,6 +118,10 @@ theorem Ty.closedIn_substSymbolicIds (ρ : SymbolicId → SymbolicId) (τ : Ty) 
     (motive_1 := fun τ => ∀ A, τ.ClosedIn A → (τ.substSymbolicIds ρ).ClosedIn A)
     (motive_2 := fun vs => ∀ A, Tys.ClosedIn A vs →
       Tys.ClosedIn A (vs.map (Ty.substSymbolicIds ρ)))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ A, Tys.ClosedIn A υs →
+      Tys.ClosedIn A (υs.map (Ty.substSymbolicIds ρ)))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ A, Tys.ClosedIn A υs →
+      Tys.ClosedIn A (υs.map (Ty.substSymbolicIds ρ)))
     (t := τ)
   case lit => intro _ A _; simp only [Ty.substSymbolicIds, Ty.ClosedIn]
   case var => intro _ A _; simp only [Ty.substSymbolicIds, Ty.ClosedIn]
@@ -156,11 +178,28 @@ theorem Ty.closedIn_substSymbolicIds (ρ : SymbolicId → SymbolicId) (τ : Ty) 
     intro s v w ihv ihw A h
     simp only [Ty.substSymbolicIds, Ty.ClosedIn] at h ⊢
     exact ⟨ihv A h.1, ihw A h.2⟩
+  case variants =>
+    intro T τs V _ ihV A h
+    rw [Ty.substSymbolicIds_variants]
+    simp only [Ty.ClosedIn] at h ⊢
+    refine ⟨h.1, ?_⟩
+    rw [Variants.closedIn_iff_tys] at h ⊢
+    intro υs' hυs'
+    obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+    exact ihV υs h₀ A (h.2 υs h₀)
   case nil => intro _ h; exact h
   case cons =>
     intro v vs ih ihs A h
     simp only [List.map_cons, Tys.ClosedIn] at h ⊢
     exact ⟨ih A h.1, ihs A h.2⟩
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 private theorem SubstWfOk.shiftLft {D : DeclCtx} {T_d : TypeDecl} {Δ : TyVarCtx}
     {τs : List Ty} {ρ : SymbolicId → SymbolicId}
@@ -236,6 +275,13 @@ theorem Ty.substSymbolicIds_mapOptLifetimes (σ : SymbolicId → SymbolicId)
       exact ⟨List.map_congr_left fun v hv => ihs v hv, trivial⟩
   | symbolic s l => simp only [Ty.mapOptLifetimes, Ty.substSymbolicIds]
   | ifThenElse s a b iha ihb => simp only [Ty.mapOptLifetimes, Ty.substSymbolicIds, iha, ihb]
+  | variants T τs V _ ihV =>
+      rw [Ty.mapOptLifetimes_variants, Ty.substSymbolicIds_variants, Ty.substSymbolicIds_variants,
+        Ty.mapOptLifetimes_variants]
+      congr 1
+      refine Variants.map_optMap_comm fun υs h => ?_
+      simp only [List.map_map]
+      exact List.map_congr_left fun υ hυ => ihV υs h υ hυ
 
 /-- Namespace substitution commutes with declaration instantiation up to
     compatible layout annotations, not as literal equality. -/
@@ -261,7 +307,7 @@ theorem Ty.substDecl_substSymbolicIds_layoutEquivalent
       LayoutEquivalent D ((τ.substDecl T_d (αs.map LftVar.ofOpt) τs).substSymbolicIds ρ)
         (τ.substDecl T_d (αs.map LftVar.ofOpt) (τs.map (Ty.substSymbolicIds ρ))))
     ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan ?box ?tuple ?adt
-    ?cons ?bot ?fnPtr ?symbolic ?ifThenElse τ
+    ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants τ
   case lit =>
     intro l T_d αs τs hok hw hc hs
     simp only [Ty.substDecl, Ty.substSymbolicIds]
@@ -427,6 +473,34 @@ theorem Ty.substDecl_substSymbolicIds_layoutEquivalent
   case ifThenElse =>
     intro s v w ihv ihw T_d αs τs hok hw hc hs
     simp [Ty.symbolicIds] at hs
+  case variants =>
+    intro T vs V _ ihV T_d αs τs hok hw hc hs
+    obtain ⟨hwv, -, hwV⟩ := Ty.WellFormedL.variants_iff.mp hw
+    have hc' : Tys.ClosedIn [] vs ∧ Variants.ClosedIn [] V := hc
+    rw [Ty.substDecl_variants, Ty.substSymbolicIds_variants, Ty.substDecl_variants,
+      Variants.map_optMap_map]
+    refine .variants rfl rfl (by simp) (fun i hi => ?_) (by simp) (fun n => ?_)
+      (fun n υs υs' h h' => ?_) (fun n υs υs' h h' k hk hk' => ?_)
+    · simp only [List.length_map] at hi
+      simp only [List.getElem_map]
+      exact hok.compat (hwv _ (List.getElem_mem hi)) (Tys.LC_iff.mp hc'.1 _ (List.getElem_mem hi))
+    · simp only [Variants.lookup_map_optMap_eq_none]
+    · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+      obtain ⟨υs₁, h₁, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h'
+      obtain rfl := Option.some.inj (h₀.symm.trans h₁)
+      simp
+    · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+      obtain ⟨υs₁, h₁, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h'
+      obtain rfl := Option.some.inj (h₀.symm.trans h₁)
+      simp only [List.length_map] at hk
+      simp only [List.getElem_map, Function.comp_apply]
+      have hm := List.getElem_mem hk
+      refine ihV υs₀ (Variants.lookup_mem h₀) _ hm _ _ _ hok
+        (hwV υs₀ (Variants.lookup_mem h₀) _ hm)
+        (Variants.LC_iff.mp hc'.2 υs₀ (Variants.lookup_mem h₀) _ hm) ?_
+      refine Finset.eq_empty_of_forall_notMem fun x hx => ?_
+      exact (Finset.eq_empty_iff_forall_notMem.mp hs) x
+        (Ty.mem_symbolicIds_variants.mpr ⟨υs₀, Variants.lookup_mem h₀, _, hm, hx⟩)
 
 theorem TypeDecl.fieldTypes_substSymbolicIds_layoutEquivalent
     {D : DeclCtx} {T : String} {T_d : TypeDecl} {Δ : TyVarCtx}
@@ -458,6 +532,10 @@ theorem Ty.LCv_substSymbolicIds' (σ : SymbolicId → SymbolicId) (τ : Ty) :
     (motive_1 := fun τ => ∀ (A : List Nat), τ.LCv A → (τ.substSymbolicIds σ).LCv A)
     (motive_2 := fun τs => ∀ (A : List Nat), Tys.LCv A τs →
       Tys.LCv A (τs.map (Ty.substSymbolicIds σ)))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ (A : List Nat), Tys.LCv A υs →
+      Tys.LCv A (υs.map (Ty.substSymbolicIds σ)))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ (A : List Nat), Tys.LCv A υs →
+      Tys.LCv A (υs.map (Ty.substSymbolicIds σ)))
     (t := τ)
   case lit | var | symbolic | bot => intros; simp only [Ty.substSymbolicIds, Ty.LCv]
   case tuple =>
@@ -501,8 +579,24 @@ theorem Ty.LCv_substSymbolicIds' (σ : SymbolicId → SymbolicId) (τ : Ty) :
     intro s τ₀ τ₁ ih₀ ih₁ A h
     simp only [Ty.substSymbolicIds, Ty.LCv] at h ⊢
     exact ⟨ih₀ A h.1, ih₁ A h.2⟩
+  case variants =>
+    intro T τs V _ ihV A h
+    rw [Ty.substSymbolicIds_variants]
+    simp only [Ty.LCv, Variants.LCv_iff] at h ⊢
+    intro υs' hυs' υ' hυ'
+    obtain ⟨υs, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+    obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+    exact Tys.LCv_iff.mp (ihV υs h₀ A (Tys.LCv_iff.mpr (h υs h₀))) _ (List.mem_map_of_mem hυ)
   case nil => intros; trivial
   case cons => intro τ τs ih ihs A h; exact ⟨ih A h.1, ihs A h.2⟩
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 theorem Ty.LCv.substSymbolicIds (σ : SymbolicId → SymbolicId) {τ : Ty}
     (h : τ.LCv A) : (τ.substSymbolicIds σ).LCv A :=
@@ -594,6 +688,12 @@ theorem Ty.substSymbolicIds_sanitize (ρ : SymbolicId → SymbolicId) (τ : Ty) 
     (motive_1 := fun τ => ∀ A, (τ.sanitize A).substSymbolicIds ρ = (τ.substSymbolicIds ρ).sanitize A)
     (motive_2 := fun vs => ∀ A, (vs.map (Ty.sanitize A)).map (Ty.substSymbolicIds ρ) =
       (vs.map (Ty.substSymbolicIds ρ)).map (Ty.sanitize A))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ A, (υs.map (Ty.sanitize A)).map
+                            (Ty.substSymbolicIds ρ) =
+      (υs.map (Ty.substSymbolicIds ρ)).map (Ty.sanitize A))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ A, (υs.map (Ty.sanitize A)).map
+                              (Ty.substSymbolicIds ρ) =
+      (υs.map (Ty.substSymbolicIds ρ)).map (Ty.sanitize A))
     (t := τ)
   case lit | var | symbolic => intros; simp only [Ty.sanitize, Ty.substSymbolicIds]
   case tuple =>
@@ -629,10 +729,22 @@ theorem Ty.substSymbolicIds_sanitize (ρ : SymbolicId → SymbolicId) (τ : Ty) 
   case ifThenElse =>
     intro s v w ihv ihw A
     simp only [Ty.sanitize, Ty.substSymbolicIds, ihv, ihw]
+  case variants =>
+    intro T τs V _ ihV A
+    rw [Ty.sanitize_variants, Ty.substSymbolicIds_variants, Ty.substSymbolicIds_variants,
+      Ty.sanitize_variants, Variants.map_optMap_comm fun υs h => ihV υs h A]
   case nil => intro A; rfl
   case cons =>
     intro v vs ih ihs A
     simp only [List.map_cons, ih, ihs]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- Proven together: the two judgements are mutually defined. The induction is
     on derivations between locally closed values (`subtypeBlock_closedRec`):
@@ -667,20 +779,306 @@ private theorem subtypeBlock_substSymbolicIds {Δ : TyVarCtx} :
       ?sRefl ?sLiteralValue ?sMutBorrow ?sShrBorrow ?sMutLoan ?sShrLoan ?sResBorrow
       ?sResBorrowActivate ?sResBorrowRight ?sResLoanDeadRight ?sBox ?sTuple ?sMutLoanDeadLeft
       ?sMutLoanRight ?sShrLoanRight ?sAdt ?sCons ?sConsAdt ?sAdtStruct ?sFnPtr ?sSymbolicElim
-      ?sSymbolicSubtype ?sIfThenElse ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutBorrowDeadRight ?sSharedShrBorrowDeadRight ?sSharedMutLoanRight
+      ?sSymbolicSubtype ?sIfThenElse ?sVariants ?sConsVariants ?sVariantsCons ?sVariantsAdt
+      ?sSharedShrLoanLeft ?sSharedBot ?sSharedMutBorrowDeadRight ?sSharedShrBorrowDeadRight
+          ?sSharedMutLoanRight
       ?sSharedResLoan ?sSharedResLoanActivate ?sCovariant ?sContravariant ?sInvariant ?refl
       ?literalValue ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?resBorrow ?resBorrowActivate
       ?resBorrowRight ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple
       ?bot ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt
-      ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?covariant
+      ?cons ?consAdt ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants
+      ?consVariants ?variantsCons ?variantsAdt ?covariant
       ?contravariant ?invariant
       ?fnRefl ?fnLiteralValue ?fnMutBorrow ?fnShrBorrow ?fnMutLoan ?fnShrLoan ?fnResBorrow
       ?fnResBorrowRight ?fnResLoan ?fnBox ?fnTuple ?fnBot ?fnMutLoanRight ?fnShrLoanRight ?fnAdt
-      ?fnCons ?fnConsAdt ?fnAdtStruct ?fnFnPtr ?fnIfThenElse ?fnCovariant ?fnContravariant
+      ?fnCons ?fnConsAdt ?fnAdtStruct ?fnFnPtr ?fnIfThenElse ?fnVariants ?fnConsVariants
+      ?fnVariantsCons ?fnVariantsAdt ?fnCovariant ?fnContravariant
       ?fnInvariant
       ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow ?fMutLoan
       ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr ?fSymbolic
-      ?fIfThenElse
+      ?fIfThenElse ?fVariants
+  case sVariants =>
+    intro Γ Α v w T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσ
+      hlen'
+      hcomp ih hw hw' hc hc'
+    subst he₀ he₁ hσ
+    rw [Ty.substSymbolicIds_variants, Ty.substSymbolicIds_variants]
+    refine .variants rfl rfl hd hlenτ harity hargs (by simpa using hV) (by simpa using hV')
+      (fun n hn => ?_) (fun n υs υs' h => ?_)
+          (fun n υs υs' h k hk hk' => ?_) rfl
+      (fun n υs' h => ?_) (fun n υs' h k hk hk' => ?_)
+    · rw [Ne, Variants.lookup_map_optMap_eq_none] at hn ⊢
+      exact hnone n hn
+    · obtain ⟨hl, hl'⟩ := h
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl
+      obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+      simpa using hlenυ n υs₀ υs₀' ⟨h₀, h₀'⟩
+    · obtain ⟨hl, hl'⟩ := h
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl
+      obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+      rw [List.length_map] at hk hk'
+      simp only [List.getElem_map]
+      exact ih n υs₀ υs₀' ⟨h₀, h₀'⟩ k hk hk' (Ty.WellFormedL.variants_field hw h₀ hk)
+        (Ty.WellFormedL.variants_field hw' h₀' hk') (Ty.Closed.variants_field hc h₀ hk)
+        (Ty.Closed.variants_field hc' h₀' hk')
+    · obtain ⟨hl, hl'⟩ := h
+      obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+      simpa using hlen' n υs₀' ⟨Variants.lookup_map_optMap_eq_none.mp hl, h₀'⟩
+    · obtain ⟨hl, hl'⟩ := h
+      obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+      rw [List.length_map] at hk
+      simp only [List.getElem_map]
+      exact (hcomp n υs₀' ⟨Variants.lookup_map_optMap_eq_none.mp hl, h₀'⟩ k hk hk').trans
+        (hρ (Ty.WellFormedL.variants_field hw' h₀' hk)
+          (Ty.ClosedIn.toLCvIn _ [] (Ty.Closed.variants_field hc' h₀' hk)))
+  case sConsVariants =>
+    intro Γ Α v w T T_d n τs υs V he₀ he₁ hd hV hn hnone _ _ _ _
+    subst he₀ he₁
+    rw [Ty.substSymbolicIds_variants]
+    simp only [Ty.substSymbolicIds]
+    refine .consVariants rfl rfl hd (by simpa using hV) ?_ (fun n' hn' => ?_)
+    · rw [Variants.lookup_map_optMap, hn]
+      rfl
+    · rw [Variants.lookup_map_optMap, hnone n' hn']
+      rfl
+  case sVariantsCons =>
+    intro Γ Α v w T T_d n τs τs' υs υs' V he₀ he₁ hd hV hlenτ hargs hn hnone hlenυ _ ih hw hw' hc
+      hc'
+    subst he₀ he₁
+    rw [Ty.substSymbolicIds_variants]
+    simp only [Ty.substSymbolicIds]
+    refine .variantsCons rfl rfl hd (by simpa using hV) hlenτ hargs
+      ((Variants.lookup_map_optMap _ V n).trans (congrArg (Option.map (List.map _)) hn))
+      (fun n' hn' => ?_) (by simpa using hlenυ) (fun k hk => ?_)
+    · rw [Variants.lookup_map_optMap, hnone n' hn']
+      rfl
+    · simp only [List.length_map] at hk
+      simpa only [List.getElem_map] using
+        ih k hk (Ty.WellFormedL.variants_field hw hn hk)
+          ((Ty.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
+          (Ty.Closed.variants_field hc hn hk) (by lcv_close)
+  case sVariantsAdt =>
+    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hσ hlen _ ih hw hw'
+      hc hc'
+    subst he₀ he₁ hσ
+    have hargs' := (Ty.WellFormedL.adt_iff.mp hw').2
+    rw [Ty.substSymbolicIds_variants]
+    simp only [Ty.substSymbolicIds]
+    refine .variantsAdt rfl rfl hd hα (by simpa using hlenτ) (by simpa using harity)
+      (fun j hj => ?_) (by simpa using hV)
+      rfl (fun n υs h => ?_) (fun n υs h k hk hk' => ?_)
+    · simp only [List.getElem_map]
+      exact (hargs j hj).trans (hρ (hargs' _ (List.getElem_mem (by omega))) (by lcv_close))
+    · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+      simpa using hlen n υs₀ h₀
+    · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+      rw [List.length_map] at hk
+      have hn := Ty.WellFormedL.variants_lt_ctors hw hd h₀
+      have hkf : k < (T_d.fieldTypes n αs' τs').length := by
+        simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+      have hkg : k < (T_d.fieldTypes n αs' (τs'.map (Ty.substSymbolicIds ρ))).length := by
+        simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+      have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd (hw'.toLayout hc') k hkf
+      have hren := ih n υs₀ h₀ k hk hk' (Ty.WellFormedL.variants_field hw h₀ hk)
+        (TypeDecl.getElem_fieldTypes hkf hk' ▸ hfield.toL) (Ty.Closed.variants_field hc h₀ hk)
+        (TypeDecl.getElem_fieldTypes hkf hk' ▸ hfield.closed)
+      rw [← TypeDecl.getElem_fieldTypes hkf hk'] at hren
+      have hbridge := (namespace_field_subtypes hD hρ hd hc' hw' hn k hkf Γ ∅ .shared).1
+      simp only [List.getElem_map]
+      rw [← TypeDecl.getElem_fieldTypes hkg hk']
+      exact SubtypeM.trans hren hbridge
+  case variants =>
+    intro Γ Α v w T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσ
+      hlen'
+      hcomp ih hw hw' hc hc'
+    subst he₀ he₁ hσ
+    rw [Ty.substSymbolicIds_variants, Ty.substSymbolicIds_variants]
+    refine .variants rfl rfl hd hlenτ harity hargs (by simpa using hV) (by simpa using hV')
+      (fun n hn => ?_) (fun n υs υs' h => ?_)
+          (fun n υs υs' h k hk hk' => ?_) rfl
+      (fun n υs' h => ?_) (fun n υs' h k hk hk' => ?_)
+    · rw [Ne, Variants.lookup_map_optMap_eq_none] at hn ⊢
+      exact hnone n hn
+    · obtain ⟨hl, hl'⟩ := h
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl
+      obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+      simpa using hlenυ n υs₀ υs₀' ⟨h₀, h₀'⟩
+    · obtain ⟨hl, hl'⟩ := h
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl
+      obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+      rw [List.length_map] at hk hk'
+      simp only [List.getElem_map]
+      exact ih n υs₀ υs₀' ⟨h₀, h₀'⟩ k hk hk' (Ty.WellFormedL.variants_field hw h₀ hk)
+        (Ty.WellFormedL.variants_field hw' h₀' hk') (Ty.Closed.variants_field hc h₀ hk)
+        (Ty.Closed.variants_field hc' h₀' hk')
+    · obtain ⟨hl, hl'⟩ := h
+      obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+      simpa using hlen' n υs₀' ⟨Variants.lookup_map_optMap_eq_none.mp hl, h₀'⟩
+    · obtain ⟨hl, hl'⟩ := h
+      obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+      rw [List.length_map] at hk
+      simp only [List.getElem_map]
+      exact (hcomp n υs₀' ⟨Variants.lookup_map_optMap_eq_none.mp hl, h₀'⟩ k hk hk').trans
+        (hρ (Ty.WellFormedL.variants_field hw' h₀' hk)
+          (Ty.ClosedIn.toLCvIn _ [] (Ty.Closed.variants_field hc' h₀' hk)))
+  case consVariants =>
+    intro Γ Α v w T T_d n τs υs V he₀ he₁ hd hV hn hnone _ _ _ _
+    subst he₀ he₁
+    rw [Ty.substSymbolicIds_variants]
+    simp only [Ty.substSymbolicIds]
+    refine .consVariants rfl rfl hd (by simpa using hV) ?_ (fun n' hn' => ?_)
+    · rw [Variants.lookup_map_optMap, hn]
+      rfl
+    · rw [Variants.lookup_map_optMap, hnone n' hn']
+      rfl
+  case variantsCons =>
+    intro Γ Α v w T T_d n τs τs' υs υs' V he₀ he₁ hd hV hlenτ hargs hn hnone hlenυ _ ih hw hw' hc
+      hc'
+    subst he₀ he₁
+    rw [Ty.substSymbolicIds_variants]
+    simp only [Ty.substSymbolicIds]
+    refine .variantsCons rfl rfl hd (by simpa using hV) hlenτ hargs
+      ((Variants.lookup_map_optMap _ V n).trans (congrArg (Option.map (List.map _)) hn))
+      (fun n' hn' => ?_) (by simpa using hlenυ) (fun k hk => ?_)
+    · rw [Variants.lookup_map_optMap, hnone n' hn']
+      rfl
+    · simp only [List.length_map] at hk
+      simpa only [List.getElem_map] using
+        ih k hk (Ty.WellFormedL.variants_field hw hn hk)
+          ((Ty.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
+          (Ty.Closed.variants_field hc hn hk) (by lcv_close)
+  case variantsAdt =>
+    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hσ hlen _ ih hw hw'
+      hc hc'
+    subst he₀ he₁ hσ
+    have hargs' := (Ty.WellFormedL.adt_iff.mp hw').2
+    rw [Ty.substSymbolicIds_variants]
+    simp only [Ty.substSymbolicIds]
+    refine .variantsAdt rfl rfl hd hα (by simpa using hlenτ) (by simpa using harity)
+      (fun j hj => ?_) (by simpa using hV)
+      rfl (fun n υs h => ?_) (fun n υs h k hk hk' => ?_)
+    · simp only [List.getElem_map]
+      exact (hargs j hj).trans (hρ (hargs' _ (List.getElem_mem (by omega))) (by lcv_close))
+    · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+      simpa using hlen n υs₀ h₀
+    · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+      rw [List.length_map] at hk
+      have hn := Ty.WellFormedL.variants_lt_ctors hw hd h₀
+      have hkf : k < (T_d.fieldTypes n αs' τs').length := by
+        simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+      have hkg : k < (T_d.fieldTypes n αs' (τs'.map (Ty.substSymbolicIds ρ))).length := by
+        simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+      have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd (hw'.toLayout hc') k hkf
+      have hren := ih n υs₀ h₀ k hk hk' (Ty.WellFormedL.variants_field hw h₀ hk)
+        (TypeDecl.getElem_fieldTypes hkf hk' ▸ hfield.toL) (Ty.Closed.variants_field hc h₀ hk)
+        (TypeDecl.getElem_fieldTypes hkf hk' ▸ hfield.closed)
+      rw [← TypeDecl.getElem_fieldTypes hkf hk'] at hren
+      have hbridge := (namespace_field_subtypes hD hρ hd hc' hw' hn k hkf Γ Α .regular).1
+      simp only [List.getElem_map]
+      rw [← TypeDecl.getElem_fieldTypes hkg hk']
+      exact SubtypeM.trans hren hbridge
+  case fnVariants =>
+    intro Γ Α v w T T_d τs τs' V V' σ he₀ he₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσ
+      hlen'
+      hcomp ih hw hw' hc hc'
+    subst he₀ he₁ hσ
+    rw [Ty.substSymbolicIds_variants, Ty.substSymbolicIds_variants]
+    refine .variants rfl rfl hd hlenτ harity hargs (by simpa using hV) (by simpa using hV')
+      (fun n hn => ?_) (fun n υs υs' h => ?_)
+          (fun n υs υs' h k hk hk' => ?_) rfl
+      (fun n υs' h => ?_) (fun n υs' h k hk hk' => ?_)
+    · rw [Ne, Variants.lookup_map_optMap_eq_none] at hn ⊢
+      exact hnone n hn
+    · obtain ⟨hl, hl'⟩ := h
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl
+      obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+      simpa using hlenυ n υs₀ υs₀' ⟨h₀, h₀'⟩
+    · obtain ⟨hl, hl'⟩ := h
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl
+      obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+      rw [List.length_map] at hk hk'
+      simp only [List.getElem_map]
+      exact ih n υs₀ υs₀' ⟨h₀, h₀'⟩ k hk hk' (Ty.WellFormedL.variants_field hw h₀ hk)
+        (Ty.WellFormedL.variants_field hw' h₀' hk') (Ty.Closed.variants_field hc h₀ hk)
+        (Ty.Closed.variants_field hc' h₀' hk')
+    · obtain ⟨hl, hl'⟩ := h
+      obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+      simpa using hlen' n υs₀' ⟨Variants.lookup_map_optMap_eq_none.mp hl, h₀'⟩
+    · obtain ⟨hl, hl'⟩ := h
+      obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+      rw [List.length_map] at hk
+      simp only [List.getElem_map]
+      exact (hcomp n υs₀' ⟨Variants.lookup_map_optMap_eq_none.mp hl, h₀'⟩ k hk hk').trans
+        (hρ (Ty.WellFormedL.variants_field hw' h₀' hk)
+          (Ty.ClosedIn.toLCvIn _ [] (Ty.Closed.variants_field hc' h₀' hk)))
+  case fnConsVariants =>
+    intro Γ Α v w T T_d n τs υs V he₀ he₁ hd hV hn hnone _ _ _ _
+    subst he₀ he₁
+    rw [Ty.substSymbolicIds_variants]
+    simp only [Ty.substSymbolicIds]
+    refine .consVariants rfl rfl hd (by simpa using hV) ?_ (fun n' hn' => ?_)
+    · rw [Variants.lookup_map_optMap, hn]
+      rfl
+    · rw [Variants.lookup_map_optMap, hnone n' hn']
+      rfl
+  case fnVariantsCons =>
+    intro Γ Α v w T T_d n τs τs' υs υs' V he₀ he₁ hd hV hlenτ hargs hn hnone hlenυ _ ih hw hw' hc
+      hc'
+    subst he₀ he₁
+    rw [Ty.substSymbolicIds_variants]
+    simp only [Ty.substSymbolicIds]
+    refine .variantsCons rfl rfl hd (by simpa using hV) hlenτ hargs
+      ((Variants.lookup_map_optMap _ V n).trans (congrArg (Option.map (List.map _)) hn))
+      (fun n' hn' => ?_) (by simpa using hlenυ) (fun k hk => ?_)
+    · rw [Variants.lookup_map_optMap, hnone n' hn']
+      rfl
+    · simp only [List.length_map] at hk
+      simpa only [List.getElem_map] using
+        ih k hk (Ty.WellFormedL.variants_field hw hn hk)
+          ((Ty.WellFormedL.cons_iff.mp hw').2.2 _ (List.getElem_mem (by omega)))
+          (Ty.Closed.variants_field hc hn hk) (by lcv_close)
+  case fnVariantsAdt =>
+    intro Γ Α v w T T_d αs' τs τs' V σ he₀ he₁ hd hα hlenτ harity hargs hV hσ hlen _ ih hw hw'
+      hc hc'
+    subst he₀ he₁ hσ
+    have hargs' := (Ty.WellFormedL.adt_iff.mp hw').2
+    rw [Ty.substSymbolicIds_variants]
+    simp only [Ty.substSymbolicIds]
+    refine .variantsAdt rfl rfl hd hα (by simpa using hlenτ) (by simpa using harity)
+      (fun j hj => ?_) (by simpa using hV)
+      rfl (fun n υs h => ?_) (fun n υs h k hk hk' => ?_)
+    · simp only [List.getElem_map]
+      exact (hargs j hj).trans (hρ (hargs' _ (List.getElem_mem (by omega))) (by lcv_close))
+    · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+      simpa using hlen n υs₀ h₀
+    · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+      rw [List.length_map] at hk
+      have hn := Ty.WellFormedL.variants_lt_ctors hw hd h₀
+      have hkf : k < (T_d.fieldTypes n αs' τs').length := by
+        simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+      have hkg : k < (T_d.fieldTypes n αs' (τs'.map (Ty.substSymbolicIds ρ))).length := by
+        simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+      have hfield := TypeDecl.fieldTypes_wellFormedLayout hD hd (hw'.toLayout hc') k hkf
+      have hren := ih n υs₀ h₀ k hk hk' (Ty.WellFormedL.variants_field hw h₀ hk)
+        (TypeDecl.getElem_fieldTypes hkf hk' ▸ hfield.toL) (Ty.Closed.variants_field hc h₀ hk)
+        (TypeDecl.getElem_fieldTypes hkf hk' ▸ hfield.closed)
+      rw [← TypeDecl.getElem_fieldTypes hkf hk'] at hren
+      have hbridge := (namespace_field_subtypes hD hρ hd hc' hw' hn k hkf Γ Α .fnptr).1
+      simp only [List.getElem_map]
+      rw [← TypeDecl.getElem_fieldTypes hkg hk']
+      exact SubtypeM.trans hren hbridge
+  case fVariants =>
+    intro Γ Α inside v T T_d τs V he hd hτ hV hlen _ ih hw hc
+    subst he
+    rw [Ty.substSymbolicIds_variants]
+    refine .variants rfl hd hτ (by simpa using hV) (fun n υs h => ?_) (fun n υs h k hk => ?_)
+    · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+      simpa using hlen n υs₀ h₀
+    · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+      rw [List.length_map] at hk
+      simp only [List.getElem_map]
+      exact ih n υs₀ h₀ k hk (Ty.WellFormedL.variants_field hw h₀ hk)
+        (Ty.Closed.variants_field hc h₀ hk)
   case sRefl =>
     intro Γ _ v w he hw hw' hc hc'
     subst he

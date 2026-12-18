@@ -11,6 +11,7 @@ public import BorrowCheck.BL.Typing.RuleShrFreshLI
 public import BorrowCheck.BL.Typing.RuleShrLoanEnterLI
 public import BorrowCheck.BL.Typing.RuleMatchOwnRefRI
 public import BorrowCheck.BL.Typing.RuleMatchRefVI
+public import BorrowCheck.BL.Typing.RuleMatchVariantsI
 
 @[expose] public noncomputable section
 
@@ -229,6 +230,39 @@ theorem evalStmt_sound (hD : D.WellFormed) (T : SideT D) {Δ : TyVarCtx} :
       · obtain ⟨π₁, a, τ_l, α, τ_r, P₁, P₂, Pi₁, Pi₂, ss, ns, h1, h2, h3, h4, h5, h6⟩ := matchRefOkP_of_loanRef c
         exact stmtI_matchRefV (.ofBC hD clExists) clExists e hp hT hn rfl hwr hsubk hsem
           ⟨π₁, a, τ_l, α, τ_r, P₁, P₂, Pi₁, Pi₂, ss, ns, h1, h2, h3, h4, h5, h6⟩ hwk
+  | Γ0, Ω0, _, _, @EvalStmt.matchVariants _ _ _ _ _ _ p π Tn τs T_d branches V Ωs Outs
+      e hp hT hk hcov hwr hb hsub, hw, hs => by
+    rw [e, Statement.symbolicIds] at hs
+    have ih : ∀ k (hk' : k ∈ branches), ∃ O : Set Outcome,
+        (∀ υs, Variants.lookup V k = some υs →
+          O ⊆ Outs k hk' ∧ EvalBlock D Δ Γ0 (Ωs k hk') branches[k] O ∧
+          Inv.OutInv (fun _ Ω => Env.WellFormed D Δ Ω) O ∧ SemBI GF D hD Δ Γ0 (Ωs k hk') branches[k] O) ∧
+        (Variants.lookup V k = none → O = ∅) := by
+      intro k hk'
+      cases hlu : Variants.lookup V k with
+      | none => exact ⟨∅, fun _ h => by simp at h, fun _ => rfl⟩
+      | some υs =>
+        have hwk := (Inv.preserves_wf hD).matchVariants hp hT (hk k hk') hlu (hwr k hk' υs hlu) hw
+        obtain ⟨O, hO, hev, hinv, hsem⟩ := evalBlock_sound hD T (hb k hk' υs hlu) hwk (symIds_ctor hs hk')
+        exact ⟨O, fun _ _ => ⟨hO, hev, hinv, hsem⟩, fun h => by simp at h⟩
+    choose O hO using ih
+    have hsubk : ∀ k hk' υs, Variants.lookup V k = some υs → O k hk' ⊆ ⋃ k, ⋃ hk', O k hk' :=
+      fun k hk' _ _ => Set.subset_iUnion₂ (s := fun k hk' => O k hk') k hk'
+    refine ⟨⋃ k, ⋃ hk', O k hk', ?_, ?_, ?_, ?_⟩
+    · refine Set.iUnion₂_subset fun k hk' => ?_
+      cases hlu : Variants.lookup V k with
+      | none => rw [(hO k hk').2 hlu]; exact Set.empty_subset _
+      | some υs => exact ((hO k hk').1 υs hlu).1.trans (hsub k hk' υs hlu)
+    · exact .matchVariants e hp hT hk hcov hwr (fun k hk' υs hlu => ((hO k hk').1 υs hlu).2.1) hsubk
+    · intro r Γ' Ω' hm
+      rw [Set.mem_iUnion₂] at hm
+      obtain ⟨k, hk', hm⟩ := hm
+      cases hlu : Variants.lookup V k with
+      | none => rw [(hO k hk').2 hlu] at hm; exact hm.elim
+      | some υs => exact ((hO k hk').1 υs hlu).2.2.1 r Γ' Ω' hm
+    · exact stmtI_matchVariants (.ofBC hD clExists) clExists (fun h => h) (fun h => h) e hp hcov hwr hsubk
+        (fun k hk' υs hlu => ((hO k hk').1 υs hlu).2.2.2)
+        (fun k hk' υs hlu => (Inv.preserves_wf hD).matchVariants hp hT (hk k hk') hlu (hwr k hk' υs hlu) hw)
   | _, _, _, _, .loop e hle hsub hv hb hout e', hw, hs => by
     subst e'
     rw [e, Statement.symbolicIds] at hs

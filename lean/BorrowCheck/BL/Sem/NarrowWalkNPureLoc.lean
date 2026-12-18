@@ -313,4 +313,23 @@ theorem narrowHgS_showN (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d) (hlen : �
 
 end Decl
 
+section Variants
+
+variable [Adts] {T : String} {τs : List Ty} {V : List (Option (List Ty))}
+  {ι : Interp CAtom} {W : Type} [Worlds W CAtom]
+
+/-- `narrowHgS_show` under `WalkDSN`, for a set of variants. -/
+theorem narrowHgS_showN_variants {w : W} {T₀ T₀' x : Share CAtom BCK Shape} {a : CAtom} {ss : List SStepG}
+    {b : Shape} {k : Nat} {xs : List (Share CAtom BCK Shape)} {N : CAtom → Prop}
+    (hS : SetAtG (shareIn ι (.variants T τs V)) (shareIn ι (variantsCtorTy T τs V k)) T₀ ss T₀')
+    (hK : STKg w N x T₀ ss (.con b k xs)) (hN : ∀ e, N e → dead w e) (hDS : WalkDSN w N x ss)
+    (h : w ⊩ x ≤ₕ .life .show a T₀) : w ⊩ x ≤ₕ .life .show a T₀' := by
+  obtain ⟨hF, hP, hdd⟩ := leHf_show_iff.1 h
+  obtain ⟨r, p, hh⟩ := narrowHgS_genN hN variants_layout variants_pinOf variants_silent variants_hollow
+    variants_hd_closed (by rw [shareIn_variants]; rfl) hK
+    ⟨nfz_variants, npayH_variants, nhdH_variants⟩ hS hF hDS
+  exact leHf_show_iff.2 ⟨r w le_rfl hF, p.pays le_rfl hP, fun v hv ha => NFullH.of p hh r v hv (hdd v hv ha)⟩
+
+end Variants
+
 end BorrowCheck.BL

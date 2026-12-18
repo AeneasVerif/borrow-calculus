@@ -142,6 +142,19 @@ theorem shareIn_ifThenElse {s : SymbolicId} :
 @[simp] theorem shareIn_cons {T : String} {n : Nat} {υs : List Ty} :
     shareIn ι (.cons T n τs υs) = .con (.adt T (τs.map ι.shapeOf)) n (υs.map (shareIn ι)) := by
   simp only [shareIn, shareR, shareRs_eq]; rfl
+@[simp] theorem shareIn_variants {T : String} {V : List (Option (List Ty))} :
+    shareIn ι (.variants T τs V) =
+      .variant (.adt T (τs.map ι.shapeOf))
+        (shareVariants ι.lft ι.args.shp ι.args.codeSk ι.args.codeAtoms ι.args.ty ι.sym 0 V) := rfl
+theorem shareIn_variants_singleton {T : String} {V : List (Option (List Ty))} {n : Nat} {υs : List Ty}
+    (h : Variants.lookup V n = some υs) (hnone : ∀ n', n' ≠ n → Variants.lookup V n' = none) :
+    shareIn ι (.variants T τs V) = shareIn ι (.cons T n τs υs) := by
+  rw [shareIn_variants, shareIn_cons, Share.con, shareVariants_singleton h hnone]
+  rfl
+theorem shareIn_variants_empty {T : String} {V : List (Option (List Ty))}
+    (hnone : ∀ n, Variants.lookup V n = none) :
+    shareIn ι (.variants T τs V) = .variant (.adt T (τs.map ι.shapeOf)) [] := by
+  rw [shareIn_variants, shareVariants_empty 0 hnone]
 @[simp] theorem shareIn_resBorrow {γ δ : Option LftVar} {τ_f : Ty} :
     shareIn ι (.resBorrow γ τ_p δ τ_f) = .ptr (.mutBorrow (ι.shapeOf τ_f) (ι.shapeOf τ_p))
       (.life .none (ι.lft (LftVar.toFree? γ)) (.life (.edit (shareIn ι τ_p) (shareIn ι τ_f))
@@ -191,7 +204,8 @@ theorem layout_shareR {lft : Option Lifetime → A} {shp : String → Shape} {ty
     (shareR lft shp ck ca ty sym τ).layout = .ofShape (shapeSubst shp τ.shape) := by
   apply Ty.rec (motive_1 := fun τ => (shareR lft shp ck ca ty sym τ).layout = .ofShape (shapeSubst shp τ.shape))
     (motive_2 := fun τs => τs.map (fun τ => (shareR lft shp ck ca ty sym τ).layout) =
-      τs.map fun τ => .ofShape (shapeSubst shp τ.shape)) (t := τ)
+      τs.map fun τ => .ofShape (shapeSubst shp τ.shape))
+    (motive_3 := fun _ => True) (motive_4 := fun _ => True) (t := τ)
   case lit => intro; simp [shareR, Ty.shape, shapeSubst, Leaf.lay, FromBC.layoutOf]
   case var => intro a; simp [shareR, Ty.shape, shapeSubst, hty]
   case symbolic => intro s l; simp [shareR, layout_symLeaf, Ty.shape, shapeSubst, Layout.ofShape]
@@ -222,10 +236,15 @@ theorem layout_shareR {lft : Option Lifetime → A} {shp : String → Shape} {ty
     · simp [Ty.shape]
   case bot => intro τ _; simp [shareR, Ty.shape]
   case cons => intro T n τs υs _ _; simp [shareR, Ty.shape, shapeSubst, Layout.ofShape]
+  case variants => intro T τs V _ _; simp [shareR, Ty.shape, shapeSubst, Layout.ofShape, Function.comp_def]
   case adt => intro T αs τs _; simp [shareR, Ty.shape, shapeSubst, Layout.ofShape, Share.layout, Function.comp_def]
   case fnPtr => intro n C τs τ _ _; simp [shareR, Share.layout, Ty.shape, shapeSubst, Layout.ofShape]
   case nil => rfl
   case cons => intro τ τs ih ihs; simp [ih, ihs]
+  case nil => trivial
+  case cons => intros; trivial
+  case none => trivial
+  case some => intros; trivial
 
 theorem layout_shareIn (ι : Interp A) (τ : Ty) : (shareIn ι τ).layout = ι.layoutOf τ :=
   layout_shareR ι.args.ty_layout τ

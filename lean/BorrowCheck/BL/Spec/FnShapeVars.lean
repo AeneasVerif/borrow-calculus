@@ -86,6 +86,12 @@ theorem Ty.allTypeVars_of_mentions {a : String} : ∀ τ : Ty, τ.shape.Mentions
     exact .inl (.inr (ih₂ h))
   case ifThenElse =>
     intro _ _ _ ih₁ _ h; simp only [Ty.shape] at h; simp only [Ty.allTypeVars, Finset.mem_union]; exact .inl (ih₁ h)
+  case variants =>
+    intro _ τs _ ih _ h; simp only [Ty.shape] at h
+    cases h with
+    | adt hm hs =>
+      obtain ⟨τ, hτ, rfl⟩ := List.mem_map.1 hm
+      exact Ty.mem_allTypeVars_variants.mpr (.inl (mem_foldl_allTypeVars_empty.mpr ⟨τ, hτ, ih τ hτ hs⟩))
   all_goals intros; simp_all [Ty.shape]; contradiction
 
 /-- A type without type variables has a closed shape. -/
@@ -177,6 +183,15 @@ theorem Ty.WellFormed.allTypeVars_mem {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty} (h
     · obtain ⟨τ, hτ, ha⟩ := mem_foldl_allTypeVars_empty.1 ha
       exact ihs τ hτ a (by rw [allTypeVars_open]; exact ha)
     · exact ih a (by rw [allTypeVars_open]; exact ha)
+  | variants hv _ _ _ _ _ _ _ _ ihτ ihυ =>
+    subst hv; intro a ha
+    rcases Ty.mem_allTypeVars_variants.mp ha with ha | ⟨υs, hυs, υ, hυ, ha⟩
+    · obtain ⟨τ, hτ, ha⟩ := mem_foldl_allTypeVars_empty.1 ha
+      obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
+      exact ihτ j hj a ha
+    · obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+      obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hυ
+      exact ihυ n υs hn k hk a ha
 
 theorem Ty.WellFormed.allTypeVars_empty {D : DeclCtx} {τ : Ty} (h : τ.WellFormed D TyVarCtx.empty) :
     τ.allTypeVars = ∅ := by
@@ -225,6 +240,39 @@ theorem Ty.WellFormed.mentions {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       simp only [TypeDecl.boundTypeVars, List.mem_toFinset, List.mem_map] at hcb
       obtain ⟨⟨c', vc⟩, hcv, rfl⟩ := hcb
       obtain ⟨j, hj, hjc⟩ := List.getElem_of_mem hcv
+      simp only [TypeDecl.substParams, Subst.ofParams] at hca
+      split at hca
+      · rename_i j' hj'
+        obtain ⟨hlt, -, -⟩ := List.findIdx?_eq_some_iff_getElem.1 hj'
+        have hlt' : j' < τs.length := by simpa [htv] using hlt
+        rw [List.getElem?_eq_getElem hlt', Option.getD_some] at hca
+        exact .adt (List.mem_map_of_mem (List.getElem_mem hlt')) hca
+      · rename_i hnone
+        exfalso
+        have := List.findIdx?_eq_none_iff.1 hnone c' (List.mem_map.2 ⟨_, hcv, rfl⟩)
+        simp at this
+  | @variants v T τs V T_d σ hv _ hd htv hV hσ hlen hcmp _ ih₁ ih₂ =>
+    subst hv; intro a ha; simp only [Ty.shape]
+    rcases Ty.mem_allTypeVars_variants.mp ha with ha | ⟨υs, hυs, υ, hυ, ha⟩
+    · obtain ⟨τ, hτ, ha⟩ := mem_foldl_allTypeVars_empty.1 ha
+      obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
+      exact .adt (List.mem_map_of_mem (List.getElem_mem hj)) (ih₁ j hj a ha)
+    · obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+      have hm := ih₂ n υs hn k hk a ha
+      have hnlt : n < T_d.constructors.length := hV ▸ Variants.lt_length_of_lookup hn
+      have hk' : k < (T_d.ctor n).fields.length := (hlen n υs hn) ▸ hk
+      rw [← (hcmp n υs hn k hk hk').toShape, hσ, Ty.shape_subst] at hm
+      obtain ⟨c, hc, hca⟩ := Shape.mentions_of_shapeSubst hm
+      have hF : ((T_d.ctor n).fields[k].type) ∈ (T_d.ctor n).types := by
+        simp only [Constructor.types]; exact List.mem_map_of_mem (List.getElem_mem hk')
+      have hmem : T_d.ctor n ∈ T_d.constructors := by
+        rw [← (show T_d.constructors[n] = T_d.ctor n by simp [TypeDecl.ctor, List.getElem?_eq_getElem hnlt])]
+        exact List.getElem_mem hnlt
+      obtain ⟨hcons, -⟩ := hD.typeDecl hd
+      have hcb : c ∈ T_d.boundTypeVars := (hcons.1 _ hmem _ hF).2 (Ty.allTypeVars_of_mentions _ hc)
+      simp only [TypeDecl.boundTypeVars, List.mem_toFinset, List.mem_map] at hcb
+      obtain ⟨⟨c', vc⟩, hcv, rfl⟩ := hcb
       simp only [TypeDecl.substParams, Subst.ofParams] at hca
       split at hca
       · rename_i j' hj'

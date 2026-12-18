@@ -482,6 +482,11 @@ theorem Ty.resolve_eraseLayout (s : SymbolicId → Literal.Ty → Literal.Val) :
   case fnPtr =>
     intro _ _ τs τ ihs ih; simp only [Ty.eraseLayout, Ty.resolve, List.map_map, ih]; congr 1
     exact List.map_congr_left fun τ h => ihs τ h
+  case variants =>
+    intro _ _ V _ ihV
+    rw [Ty.eraseLayout_variants, Ty.resolve_variants, Ty.resolve_variants, Variants.map_optMap_map]
+    congr 1
+    exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left (ihV υs hυs)
   all_goals intros; simp_all [Ty.eraseLayout, Ty.resolve]
 
 /-- Filling the empty lifetimes inside annotations does not change the resolution. -/

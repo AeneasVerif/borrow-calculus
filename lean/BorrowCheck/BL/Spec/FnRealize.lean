@@ -76,6 +76,18 @@ theorem Ty.symbolicIds_subst_empty : ∀ τ : Ty, ∀ σ : Subst, τ.symbolicIds
     refine (Tys.foldl_symbolicIds_eq_empty _ ∅).2 ⟨rfl, fun τ' hτ' => ?_⟩
     obtain ⟨τ₀, h₀, rfl⟩ := List.mem_map.1 hτ'
     exact ihs τ₀ h₀ σ.shift (hs' τ₀ h₀) hσ'
+  case variants =>
+    intro T τs V _ ihV σ hs hσ
+    rw [Ty.subst_variants]
+    refine Finset.eq_empty_iff_forall_notMem.mpr fun x hx => ?_
+    obtain ⟨υs', hυs', υ', hυ', hx⟩ := Ty.mem_symbolicIds_variants.mp hx
+    obtain ⟨υs, hυs, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+    obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+    have hsυ : υ.symbolicIds = ∅ := Finset.eq_empty_iff_forall_notMem.mpr fun y hy => by
+      have : y ∈ (Ty.variants T τs V).symbolicIds := Ty.mem_symbolicIds_variants.mpr ⟨υs, hυs, υ, hυ, hy⟩
+      simp [hs] at this
+    rw [ihV υs hυs υ hυ σ hsυ hσ] at hx
+    exact Finset.notMem_empty x hx
 
 theorem LftVar.slot_live {Γ : LftCtx} {α : Option LftVar}
     (h : (match α with | some (.bound _) => True | α => LftLiveOpt Γ (LftVar.toFree? α)))
@@ -158,6 +170,16 @@ theorem Ty.slots_live {Γ : LftCtx} : ∀ τ : Ty, τ.LiveLifetimes Γ → ∀ x
     rcases hx with hx | hx
     · exact ih₀ h.1 x hx
     · exact ih₁ h.2 x hx
+  case variants =>
+    intro _ _ V _ ihV h x hx
+    simp only [Ty.LiveLifetimes, Ty.allLifetimes] at h
+    simp only [Ty.slots, Variants.slots_eq, List.mem_flatMap] at hx
+    obtain ⟨υs?, hυs?, υ, hυ, hx⟩ := hx
+    cases υs? with
+    | none => simp at hυ
+    | some υs =>
+        simp only [Option.getD_some] at hυ
+        exact ihV υs hυs? υ hυ (h υs hυs? υ hυ) x hx
 
 /-- A property of every atom of a type's code: of each slot's atom and of each variable's atoms. -/
 theorem Ty.atomsIn_forall {X : Type*} {P : X → Prop} {f : Option Lifetime → X} {va : String → List X} (τ : Ty)
@@ -248,6 +270,11 @@ theorem Ty.slot_of_mem_lifetimes : ∀ (τ : Ty) {x : Lifetime}, x ∈ τ.lifeti
       · simp at h
       · exact .inl (.inr ⟨τ', hτ', ihs τ' hτ' h⟩)
     · exact .inr (ih h)
+  case variants =>
+    intro _ _ V _ ihV x h
+    obtain ⟨υs, hυs, υ, hυ, hx⟩ := Ty.mem_lifetimes_variants.mp h
+    simp only [Ty.slots, Variants.slots_eq, List.mem_flatMap]
+    exact ⟨some υs, hυs, υ, hυ, ihV υs hυs υ hυ hx⟩
 
 theorem Ty.allLifetimes_resolveIte {P : Option LftVar → Prop} (s : SymbolicId → Literal.Ty → Literal.Val) :
     ∀ τ : Ty, τ.allLifetimes P → (τ.resolveIte s).allLifetimes P := by
@@ -265,6 +292,14 @@ theorem Ty.allLifetimes_resolveIte {P : Option LftVar → Prop} (s : SymbolicId 
     intro _ _ τs τ ihs ih h
     simp only [Ty.resolveIte, Ty.allLifetimes, List.mem_map] at h ⊢
     exact ⟨h.1, by rintro _ ⟨τ', hτ', rfl⟩; exact ihs τ' hτ' (h.2.1 τ' hτ'), ih h.2.2⟩
+  case variants =>
+    intro _ _ V _ ihV h
+    rw [Ty.resolveIte_variants]
+    simp only [Ty.allLifetimes] at h ⊢
+    intro υs' hυs' υ' hυ'
+    obtain ⟨υs, hυs, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+    obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+    exact ihV υs hυs υ hυ (h υs hυs υ hυ)
   all_goals intros; simp_all [Ty.resolveIte, Ty.allLifetimes]
 
 theorem Ty.LiveLifetimes.resolveIte {Γ : LftCtx} {τ : Ty} (s : SymbolicId → Literal.Ty → Literal.Val)
@@ -344,6 +379,12 @@ private theorem Ty.allLifetimes_of_slots {Γ : LftCtx} :
     simp only [Ty.slots, List.mem_append] at h
     simp only [Ty.allLifetimes]
     exact ⟨ih₀ fun x hx => h x (.inl hx), ih₁ fun x hx => h x (.inr hx)⟩
+  case variants =>
+    intro _ _ V _ ihV h
+    simp only [Ty.slots, Variants.slots_eq, List.mem_flatMap] at h
+    simp only [Ty.allLifetimes]
+    intro υs hυs υ hυ
+    exact ihV υs hυs υ hυ fun x hx => h x ⟨some υs, hυs, υ, hυ, hx⟩
 
 /-- A type whose slots are live has its lifetimes live. -/
 theorem Ty.liveLifetimes_of_slots {Γ : LftCtx} (τ : Ty) (h : ∀ x ∈ τ.slots, LftLiveOpt Γ x) : τ.LiveLifetimes Γ :=
@@ -439,6 +480,20 @@ theorem Ty.mem_allTypeVars_open (ws : List (Option Lifetime)) {a : String} :
     · rintro (⟨τ', hτ', h⟩ | h)
       · exact .inl ⟨_, ⟨τ', hτ', rfl⟩, (ihs τ' hτ' _).2 h⟩
       · exact .inr h
+  case variants =>
+    intro _ τs V ihτ ihV k
+    rw [Ty.open_variants, Ty.mem_allTypeVars_variants, Ty.mem_allTypeVars_variants]
+    refine or_congr ?_ ?_
+    · simp only [mem_foldl_allTypeVars_empty, List.mem_map]
+      exact ⟨fun ⟨_, ⟨τ, hτ, rfl⟩, h⟩ => ⟨τ, hτ, (ihτ τ hτ k).1 h⟩,
+        fun ⟨τ, hτ, h⟩ => ⟨_, ⟨τ, hτ, rfl⟩, (ihτ τ hτ k).2 h⟩⟩
+    · simp only [Variants.some_mem_map_optMap]
+      constructor
+      · rintro ⟨_, ⟨υs, hυs, rfl⟩, υ', hυ', h⟩
+        obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+        exact ⟨υs, hυs, υ, hυ, (ihV υs hυs υ hυ k).1 h⟩
+      · rintro ⟨υs, hυs, υ, hυ, h⟩
+        exact ⟨_, ⟨υs, hυs, rfl⟩, _, List.mem_map_of_mem hυ, (ihV υs hυs υ hυ k).2 h⟩
   all_goals intros; simp_all [Ty.open, Ty.allTypeVars]
 
 section Realize

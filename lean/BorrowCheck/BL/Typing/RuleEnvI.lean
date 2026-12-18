@@ -54,6 +54,7 @@ theorem boxSolid_of_args {ι : Interp CAtom} (hty : ∀ a, (ι.args.ty a).silent
   | .ifThenElse _ _ _ => .ifThenElse
   | .bot _ => .bot
   | .adt _ _ _ => .adt
+  | .variants _ _ _ => .variants
   | .fnPtr _ _ _ _ => .fnPtr
   | .resBorrow _ _ _ _ => .resBorrow
 

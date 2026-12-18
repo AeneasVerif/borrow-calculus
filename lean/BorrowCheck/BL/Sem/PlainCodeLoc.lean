@@ -24,8 +24,11 @@ def Ty.PlainField (T_d : TypeDecl) : Ty → Prop
   | .shrLoan _ τ => τ.PlainField T_d
   | .shrBorrow (some (.free β)) _ => ∃ i, T_d.lftIdx β = some i
   | .cons _ _ _ υs => ∀ υ ∈ υs, υ.PlainField T_d
+  | .variants _ _ V => ∀ υs, some υs ∈ V → ∀ υ ∈ υs, υ.PlainField T_d
   | .adt _ αs τs => (∀ α ∈ αs, ∃ γ i, α = some (.free γ) ∧ T_d.lftIdx γ = some i) ∧ ∀ τ ∈ τs, τ.PlainField T_d
   | _ => False
+termination_by τ => τ.size
+decreasing_by all_goals value_size_decreasing
 
 /-- Every field of every declaration of `D` is plain at plain arguments while its lifetime parameters live. -/
 def DeclCtx.PlainDecls (D : DeclCtx) : Prop :=
@@ -38,11 +41,16 @@ def Ty.adtNames : Ty → List String
   | .box τ => τ.adtNames
   | .shrLoan _ τ => τ.adtNames
   | .cons _ _ _ υs => Ty.adtNamesL υs
+  | .variants _ _ V => Ty.adtNamesV V
   | .adt T _ τs => T :: Ty.adtNamesL τs
   | _ => []
 def Ty.adtNamesL : List Ty → List String
   | [] => []
   | τ :: τs => τ.adtNames ++ Ty.adtNamesL τs
+def Ty.adtNamesV : List (Option (List Ty)) → List String
+  | [] => []
+  | none :: V => Ty.adtNamesV V
+  | some υs :: V => Ty.adtNamesL υs ++ Ty.adtNamesV V
 end
 
 /-- The declarations named in `S` have plain fields, which unfold only declared types named in `S`. -/
@@ -62,6 +70,9 @@ inductive Ty.PlainTy (D : DeclCtx) (Γ : LftCtx) : Ty → Prop
   | shrBorrow {α : Lifetime} (τ : Ty) : LftLive Γ α → Ty.PlainTy D Γ (.shrBorrow (some (.free α)) τ)
   | cons {T : String} {n : Nat} {τs υs : List Ty} : (∀ υ ∈ υs, Ty.PlainTy D Γ υ) →
       Ty.PlainTy D Γ (.cons T n τs υs)
+  | variants {T : String} {τs : List Ty} {V : List (Option (List Ty))} :
+      (∀ υs, some υs ∈ V → ∀ υ ∈ υs, Ty.PlainTy D Γ υ) →
+      Ty.PlainTy D Γ (.variants T τs V)
   | ifThenElse {s : SymbolicId} {τ₀ τ₁ : Ty} : Ty.PlainTy D Γ τ₀ → Ty.PlainTy D Γ τ₁ → τ₀.shape = τ₁.shape →
       Ty.PlainTy D Γ (.ifThenElse s τ₀ τ₁)
   | adt {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Ty} :

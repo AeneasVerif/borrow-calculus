@@ -162,6 +162,20 @@ def Ty.substDecl (T_d : TypeDecl) :
   | _, _, .symbolic s τ => .symbolic s τ
   | αs, τs, .ifThenElse s τ₀ τ₁ =>
       .ifThenElse s (τ₀.substDecl T_d αs τs) (τ₁.substDecl T_d αs τs)
+  | αs, τs, .variants U υs V =>
+      .variants U (υs.map (Ty.substDecl T_d αs τs)) (V.map fun ws? => match _ : ws? with
+        | none => none
+        | some ws => some (ws.map (Ty.substDecl T_d αs τs)))
+
+theorem Ty.substDecl_variants (T_d : TypeDecl) (αs : List (Option LftVar)) (τs : List Ty)
+    (U : String) (υs : List Ty) (V : List (Option (List Ty))) :
+    Ty.substDecl T_d αs τs (.variants U υs V) =
+      .variants U (υs.map (Ty.substDecl T_d αs τs))
+        (V.map (Option.map (List.map (Ty.substDecl T_d αs τs)))) := by
+  simp only [Ty.substDecl, Ty.variants.injEq, true_and]
+  congr 1
+  funext ws?
+  cases ws? <;> rfl
 
 /-- The empty declaration: no parameters, no constructors, no clauses, no
     constraints. Used to package the binders of a function declaration
@@ -430,6 +444,13 @@ inductive Ty.InFnVars (D : DeclCtx) : Ty → String → Prop where
       {τs : List Ty} {τ : Ty},
       v = .fnPtr n C τs τ →
       a ∈ (Ty.fnPtr n C τs τ).typeVars →
+      InFnVars D v a
+  | variants : ∀ {v : Ty} {a : String} {T : String} {τs : List Ty}
+      {V : List (Option (List Ty))} {n : Nat} {υs : List Ty} {k : Nat},
+      v = .variants T τs V →
+      Variants.lookup V n = some υs →
+      (hk : k < υs.length) →
+      InFnVars D υs[k] a →
       InFnVars D v a
 
 /-- `fn_vars(𝒟, τ)`: the type variables of `τ` compared in the `fnptr` mode

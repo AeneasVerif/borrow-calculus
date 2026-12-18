@@ -210,6 +210,7 @@ theorem Ty.replaceDead_freshBelow_live {Γ : LftCtx} {γ : Lifetime} (hγ : γ �
     | tuple τs ih => simp only [Ty.allLifetimes]; exact fun τ hτ => ih τ hτ
     | adt T αs τs ih => simp only [Ty.allLifetimes]; exact ⟨fun _ _ => trivial, fun τ hτ => ih τ hτ⟩
     | cons T n τs υs _ ihυ => simp only [Ty.allLifetimes]; exact fun υ hυ => ihυ υ hυ
+    | variants T τs V _ ihV => simp only [Ty.allLifetimes]; exact fun υs hυs υ hυ => ihV υs hυs υ hυ
     | fnPtr n C τs τ ihs ih => simp only [Ty.allLifetimes]; exact ⟨fun _ _ => ⟨trivial, trivial⟩, fun τ hτ => ihs τ hτ, ih⟩
     | _ => simp_all [Ty.allLifetimes]
   unfold Ty.LiveLifetimes Ty.replaceDead

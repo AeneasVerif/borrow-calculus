@@ -189,6 +189,31 @@ theorem matchCons_wf (hD : D.WellFormed) {Γ : LftCtx} {Ω Ω' : Env} {p : Place
   simp [Constructor.types]
   exact .refl
 
+theorem matchVariants_wf (hD : D.WellFormed) {Γ : LftCtx} {Ω Ω' : Env} {p : Place} {π : Path} {T : String}
+    {T_d : TypeDecl} {k : Nat} {τs : List Ty} {V : List (Option (List Ty))} {υs : List Ty}
+    (hΩ : Env.WellFormed D Δ Ω)
+    (hp : Env.PlaceProj Γ Ω p .immut (.variants T τs V) π) (hT : D.HasTypeDecl T T_d)
+    (hk : k < T_d.constructors.length) (hlu : Variants.lookup V k = some υs)
+    (hw : Env.Write Ω π (.cons T k τs υs) Ω') :
+    Env.WellFormed D Δ Ω' := by
+  have hwf := placeProj_wf hΩ hp
+  cases hwf with
+  | variants hv _ hT' hτ hV hσ hfl hfc _ =>
+    injection hv with hTe hτe hVe
+    subst hTe hτe hVe hσ
+    cases hT.unique hT'
+    have hc1 : Compat D (.cons T k τs υs) (.adt T (T_d.emptyLftArgs.map LftVar.ofOpt) τs) :=
+      .consAdt rfl rfl hT (by simp [TypeDecl.emptyLftArgs]) rfl hτ.symm (fun _ _ => .refl) hk rfl
+        (hfl k υs hlu).symm (fun j hj => (hfc k υs hlu j hj (by rw [hfl k υs hlu]; exact hj)).symm)
+    have hc2 : Compat D (.variants T τs V) (.adt T (T_d.emptyLftArgs.map LftVar.ofOpt) τs) :=
+      .variantsAdt rfl rfl hT (by simp [TypeDecl.emptyLftArgs]) rfl hτ.symm (fun _ _ => .refl) hV.symm rfl
+        (fun n υs' hn => (hfl n υs' hn).symm)
+        (fun n υs' hn j hj hj' => (hfc n υs' hn j hj hj').symm)
+    exact write_wf hD hΩ hp (hc1.trans hc2.symm) hw
+  | lit hv | var hv | tuple hv | adt hv | cons hv | box hv | mutBorrow hv | shrBorrow hv
+  | mutLoan hv | shrLoan hv | resBorrow hv | resLoan hv | bot hv | symbolic hv | ifThenElse hv
+  | fnPtr hv => cases hv
+
 theorem envSubtype_wfAux (hD : D.WellFormed) {Γ : LftCtx} :
     ∀ (l l' : List (String × Ty)), Env.Subtype D Δ Γ ⟨l⟩ ⟨l'⟩ →
       (∀ p ∈ l, p.2.WellFormed D Δ) → ∀ p ∈ l', p.2.WellFormed D Δ
@@ -270,6 +295,47 @@ theorem copy_compat_wf {τ τ' : Ty} (h : Copy D Δ τ τ') :
       Ty.WellFormed.cons_iff.mpr ⟨hwτ, ⟨T_d, hT, hl, hn, hlf.trans hlen, hcf'⟩, fun x hx => ?_⟩⟩
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hx
     exact (hs k (by omega)).2
+  | @variants v v' T τs V V' h1 h2 hlen hnone hlenυ _ ih =>
+    subst h1 h2
+    intro hw
+    cases hw with
+    | @variants _ _ _ _ T_d _ hv hwτ hT hl hVlen hσ hfl hcf hwυ =>
+      injection hv with hTe hτe hVe
+      subst hTe hτe hVe hσ
+      have hlookup : ∀ n υs', Variants.lookup V' n = some υs' →
+          ∃ υs, Variants.lookup V n = some υs ∧ υs.length = υs'.length := by
+        intro n υs' hlu'
+        cases hlu : Variants.lookup V n with
+        | none =>
+          have := (hnone n).mp hlu
+          rw [hlu'] at this
+          cases this
+        | some υs => exact ⟨υs, rfl, hlenυ n υs υs' ⟨hlu, hlu'⟩⟩
+      have hfl' : ∀ n υs', Variants.lookup V' n = some υs' → (T_d.ctor n).fields.length = υs'.length := by
+        intro n υs' hlu'
+        obtain ⟨υs, hlu, heq⟩ := hlookup n υs' hlu'
+        exact (hfl n υs hlu).trans heq
+      have hcf' : ∀ n υs', Variants.lookup V' n = some υs' →
+          ∀ k (hk : k < υs'.length) (hk' : k < (T_d.ctor n).fields.length),
+            Compat D (Ty.subst (T_d.substParams T_d.emptyLftArgs τs) (T_d.ctor n).fields[k]) υs'[k] := by
+        intro n υs' hlu' k hk hk'
+        obtain ⟨υs, hlu, heq⟩ := hlookup n υs' hlu'
+        exact (hcf n υs hlu k (by omega) hk').trans (ih n υs υs' ⟨hlu, hlu'⟩ k (by omega) hk (hwυ n υs hlu k (by omega))).1
+      have hc1 : Compat D (.variants T τs V) (.adt T (T_d.emptyLftArgs.map LftVar.ofOpt) τs) :=
+        .variantsAdt rfl rfl hT (by simp [TypeDecl.emptyLftArgs]) rfl hl.symm (fun _ _ => .refl) hVlen.symm rfl
+          (fun n υs hlu => (hfl n υs hlu).symm)
+          (fun n υs hlu k hk hk' => (hcf n υs hlu k hk hk').symm)
+      have hc2 : Compat D (.variants T τs V') (.adt T (T_d.emptyLftArgs.map LftVar.ofOpt) τs) :=
+        .variantsAdt rfl rfl hT (by simp [TypeDecl.emptyLftArgs]) rfl hl.symm (fun _ _ => .refl) (hVlen.trans hlen).symm rfl
+          (fun n υs' hlu' => (hfl' n υs' hlu').symm)
+          (fun n υs' hlu' k hk hk' => (hcf' n υs' hlu' k hk hk').symm)
+      refine ⟨hc1.trans hc2.symm, .variants rfl hwτ hT hl (hVlen.trans hlen) rfl hfl' hcf' ?_⟩
+      intro n υs' hlu' k hk
+      obtain ⟨υs, hlu, heq⟩ := hlookup n υs' hlu'
+      exact (ih n υs υs' ⟨hlu, hlu'⟩ k (by omega) hk (hwυ n υs hlu k (by omega))).2
+    | lit hv | var hv | tuple hv | adt hv | cons hv | box hv | mutBorrow hv | shrBorrow hv
+    | mutLoan hv | shrLoan hv | resBorrow hv | resLoan hv | bot hv | symbolic hv | ifThenElse hv
+    | fnPtr hv => cases hv
 
 /-- The type of an operand of a well-formed environment is well formed. -/
 theorem evalOp_ty_wf (hD : D.WellFormed) {Γ : LftCtx} {Ω Ω' : Env} {op : Operand} {τ : Ty}
@@ -372,6 +438,7 @@ theorem preserves_wf (hD : D.WellFormed) : Preserves D Δ (fun _ Ω => Env.WellF
   assign hrv hp hc hw hΩ := write_wf hD (evalRv_wf hD hrv hΩ) hp hc hw
   write _ hp hc hw hΩ := write_wf hD hΩ hp hc hw
   matchAdt hp hT hk hw hΩ := matchCons_wf hD hΩ hp hT hk hw
+  matchVariants hp hT hk hlu hw hΩ := matchVariants_wf hD hΩ hp hT hk hlu hw
   loop _ hs _ hΩ := envSubtype_wf hD hs hΩ
   expand he hΩ := expand_wf hD he hΩ
 

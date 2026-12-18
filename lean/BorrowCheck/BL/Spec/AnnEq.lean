@@ -30,6 +30,15 @@ def Ty.eraseAnn : Ty → Ty
   | .cons T n τs υs => .cons T n (τs.map Ty.skel) (υs.map Ty.eraseAnn)
   | .fnPtr n C τs τ => .fnPtr n C (τs.map Ty.eraseAnn) τ.eraseAnn
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s τ₀.eraseAnn τ₁.eraseAnn
+  | .variants T τs V => .variants T (τs.map Ty.skel) (V.map fun υs? => match _ : υs? with
+      | none => none
+      | some υs => some (υs.map Ty.eraseAnn))
+
+theorem Ty.eraseAnn_variants (T : String) (τs : List Ty) (V : List (Option (List Ty))) :
+    (Ty.variants T τs V).eraseAnn =
+      .variants T (τs.map Ty.skel) (V.map (Option.map (List.map Ty.eraseAnn))) := by
+  simp only [Ty.eraseAnn, Ty.variants.injEq, true_and]
+  congr 1; funext υs?; cases υs? <;> rfl
 
 /-- Equal up to the free lifetimes inside layout annotations. -/
 def Ty.AnnEq (τ τ' : Ty) : Prop := τ.eraseAnn = τ'.eraseAnn

@@ -187,6 +187,17 @@ theorem good_step [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCtx} {ι : Interp C
       obtain ⟨υ, hυ, rfl⟩ := List.mem_map.1 hσ
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hυ
       exact .top (hcs i hi) (hval _ hυ) (hfυ _ hυ)
+    | @variants _ _ _ V e hcs _ =>
+      subst e; rw [shareIn_variants]
+      simp only [Ty.ValidLifetimes, Ty.allLifetimes] at hval
+      have hfV := (Ty.Formed.variants_iff ..).1 hf |>.2
+      refine .variant fun al ha σ hσ => ?_
+      obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp ha
+      rw [heq] at hσ
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.1 hσ
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hυ
+      exact .top (hcs al.1 υs hlu i hi) (hval υs (Variants.lookup_mem hlu) _ hυ)
+        (hfV υs (Variants.lookup_mem hlu) _ hυ)
   | @field U U_d C p υ ss sks a₀ xs σs hU hC hc hw hwf hsc hcl hQl hl hargs ih =>
     cases hc with
     | lit e => subst e; exact .stop fun _ h => by simp only [shareR] at h; cases h
@@ -290,6 +301,7 @@ theorem good_step [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCtx} {ι : Interp C
         | cons e _ _ _ _ _ _ h => simp only [Ty.cons.injEq] at e; obtain ⟨-, -, -, rfl⟩ := e; exact h _ (List.getElem_mem hi)
         | _ => simp_all
       exact .field hU hC (hcs i hi) hwi hwfi (hsc _ hτ) hcl hQl hl hargs
+    | variants e _ => subst e; cases hw <;> simp_all
 
 theorem copyable_of_copy (h : Copy D Δ τ τ') : Copyable D Δ τ' := by
   induction h with
@@ -303,6 +315,16 @@ theorem copyable_of_copy (h : Copy D Δ τ τ') : Copyable D Δ τ' := by
   | fnPtr _ e' => exact .fnPtr e'
   | adt _ e' hT hC hlen hcs => exact .adt e' hT hC hlen hcs
   | cons _ e' hlen _ ih => exact .cons e' fun k hk => ih k (hlen ▸ hk)
+  | variants _ e' _ hnone hlen _ ih =>
+    refine .variants e' fun n υs' hlu' k hk' => ?_
+    cases hlu : Variants.lookup _ n with
+    | none =>
+      have := (hnone n).mp hlu
+      rw [hlu'] at this
+      cases this
+    | some υs =>
+      have hkl := hlen n υs υs' ⟨hlu, hlu'⟩
+      exact ih n υs υs' ⟨hlu, hlu'⟩ k (by omega) hk'
 
 theorem allLifetimes_of_copy {P : Option LftVar → Prop} (h : Copy D Δ τ τ') : τ.allLifetimes P → τ'.allLifetimes P := by
   induction h with
@@ -325,6 +347,20 @@ theorem allLifetimes_of_copy {P : Option LftVar → Prop} (h : Copy D Δ τ τ')
     intro hτ τ hm
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
     exact ih i (hlen ▸ hi) (hτ _ (List.getElem_mem _))
+  | @variants _ _ _ _ V V' e e' _ hnone hlen _ ih =>
+    subst e e'; simp only [Ty.allLifetimes]
+    intro hτ υs' hυs' υ hυ
+    obtain ⟨n, hlu'⟩ := Variants.exists_lookup_of_mem hυs'
+    cases hlu : Variants.lookup V n with
+    | none =>
+      have := (hnone n).mp hlu
+      rw [hlu'] at this
+      cases this
+    | some υs =>
+      obtain ⟨k, hk', rfl⟩ := List.getElem_of_mem hυ
+      have hkl := hlen n υs υs' ⟨hlu, hlu'⟩
+      exact ih n υs υs' ⟨hlu, hlu'⟩ k (by omega) hk'
+        (hτ υs (Variants.lookup_mem hlu) _ (List.getElem_mem (by omega)))
 
 /-- Every reference leaf on a copy route of BC's copy is a live lifetime of `Γ` or a leaf of a copyable type
     argument. -/

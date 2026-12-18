@@ -54,6 +54,15 @@ theorem Ty.slots_map_eq_atomsIn (f : Option Lifetime → X) : ∀ τ : Ty, τ.sl
   case adt => intro _ _ τs ih; simp [Ty.slots, Ty.atomsIn, List.map_flatMap, List.flatMap_congr ih]
   case cons => intro _ _ _ υs _ ih₂; simp [Ty.slots, Ty.atomsIn, List.map_flatMap, List.flatMap_congr ih₂]
   case fnPtr => intro _ _ τs τ ihs ih; simp [Ty.slots, Ty.atomsIn, List.map_flatMap, List.flatMap_congr ihs, ih]
+  case variants =>
+    intro _ _ V _ ihV
+    simp only [Ty.slots, Ty.atomsIn, Variants.slots_eq, Variants.atomsIn_eq, List.map_flatMap]
+    refine List.flatMap_congr fun υs? hmem => ?_
+    cases υs? with
+    | none => rfl
+    | some υs =>
+        simp only [Option.getD_some]
+        exact List.flatMap_congr (ihV υs hmem)
 
 end AtomsCongr
 
@@ -94,6 +103,10 @@ theorem Ty.skel_eq_subst : ∀ τ : Ty, τ.skel = τ.subst ⟨fun _ => none, Ty.
     simp only [Ty.mapOptLifetimes, Ty.subst, hsh, ih, LftVarConstraint.mapFree, hα]
     rw [List.map_congr_left ihs]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp only [Ty.mapOptLifetimes, Ty.subst, ih₀, ih₁]
+  | variants T τs V ihτ ihV =>
+    rw [Ty.mapOptLifetimes_variants, Ty.subst_variants]
+    exact congrArg₂ (Ty.variants T) (List.map_congr_left ihτ)
+      (Variants.map_optMap_congr fun υs hυs => List.map_congr_left (ihV υs hυs))
 
 theorem instDecl_substParams_lft (ns : List Lifetime) (vs : List String) (θs : List Ty) (α : Lifetime) :
     ((instDecl ns vs).substParams (ns.map some) θs).lftVars α = if α ∈ ns then some α else none := by
@@ -189,6 +202,16 @@ theorem shareR_congr_vars_sym {lft : Option Lifetime → A} {shp shp' : String �
     rw [List.map_congr_left fun τ hτ => shapeSubst_shape_congr τ fun a ha => hp a ⟨τ, hτ, ha⟩,
       List.map_congr_left fun τ hτ => ih τ hτ (fun a ha => hp a ⟨τ, hτ, ha⟩)
         (fun a ha => ht a ⟨τ, hτ, ha⟩) (shapeSubst_shape_congr τ fun a ha => hp a ⟨τ, hτ, ha⟩)]
+  | variants T τs V _ ihV =>
+    simp only [shareR]
+    rw [List.map_congr_left fun τ hτ => shapeSubst_shape_congr τ fun a ha =>
+      hp a (Ty.mem_allTypeVars_variants.mpr (.inl (mem_foldl_allTypeVars_empty.mpr ⟨τ, hτ, ha⟩)))]
+    refine congrArg _ (shareVariants_congr 0 V fun υs hυs υ hυ => ?_)
+    have hpυ : ∀ a ∈ υ.allTypeVars, shp a = shp' a := fun a ha =>
+      hp a (Ty.mem_allTypeVars_variants.mpr (.inr ⟨υs, hυs, υ, hυ, ha⟩))
+    have htυ : ∀ a ∈ υ.allTypeVars, ty a = ty' a := fun a ha =>
+      ht a (Ty.mem_allTypeVars_variants.mpr (.inr ⟨υs, hυs, υ, hυ, ha⟩))
+    exact ihV υs hυs υ hυ hpυ htυ (shapeSubst_shape_congr υ hpυ)
 
 end SameSym
 

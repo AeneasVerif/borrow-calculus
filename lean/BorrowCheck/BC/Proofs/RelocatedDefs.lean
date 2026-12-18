@@ -99,6 +99,14 @@ inductive Ty.NoLifetimeFor : LftCtx → Ty → Prop where
       NoLifetimeFor Γ τ₀ →
       NoLifetimeFor Γ τ₁ →
       NoLifetimeFor Γ v
+  /-- NoLifetimeFor-Variants: the type arguments of a set of variants record
+      layout only. -/
+  | variants : ∀ {Γ : LftCtx} {v : Ty} {T : String} {τs : List Ty}
+      {V : List (Option (List Ty))},
+      v = .variants T τs V →
+      (∀ n υs, Variants.lookup V n = some υs →
+        ∀ k (hk : k < υs.length), NoLifetimeFor Γ υs[k]) →
+      NoLifetimeFor Γ v
   | fnPtr : ∀ {Γ : LftCtx} {v : Ty} {n : Nat} {C : List LftVarConstraint}
       {τs : List Ty} {τ : Ty} {βs : List Lifetime},
       v = .fnPtr n C τs τ →
@@ -158,6 +166,7 @@ attribute [docRule "Cons"] Ty.NoLifetimeFor.cons
 attribute [docRule "Bottom"] Ty.NoLifetimeFor.bot
 attribute [docRule "Symbolic"] Ty.NoLifetimeFor.symbolic
 attribute [docRule "IfThenElse"] Ty.NoLifetimeFor.ifThenElse
+attribute [docRule "Variants"] Ty.NoLifetimeFor.variants
 attribute [docRule "FnPtr"] Ty.NoLifetimeFor.fnPtr
 
 end BorrowCheck.BC

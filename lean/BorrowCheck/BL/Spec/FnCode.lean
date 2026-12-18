@@ -67,6 +67,15 @@ theorem Ty.slots_mapOptLifetimes (g : Option Lifetime → Option Lifetime) :
       LftVarConstraint.slots_mapFree, ih]
     rw [List.flatMap_congr fun τ h => ihs τ h]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ => simp [Ty.mapOptLifetimes, Ty.slots, ih₀, ih₁]
+  | variants T τs V _ ihV =>
+    rw [Ty.mapOptLifetimes_variants]
+    simp only [Ty.slots, Variants.slots_eq, List.flatMap_map, List.map_flatMap]
+    refine List.flatMap_congr fun υs? hmem => ?_
+    cases υs? with
+    | none => rfl
+    | some υs =>
+        simp only [Option.map_some, Option.getD_some, List.flatMap_map]
+        exact List.flatMap_congr fun υ hυ => ihV υs hmem υ hυ
 
 end BorrowCheck.BC
 

@@ -108,6 +108,16 @@ theorem gdH_shareIn_live {Δ : TyVarCtx} {Γ : LftCtx} {τ : Ty} (hw : τ.WellFo
       · exact ih₁ hl.2
     · exact .base (by simp)
   | fnPtr h => intro _; subst h; exact .base fun _ ho => (Share.mem_dues_fn.1 ho).elim
+  | @variants _ _ _ V _ _ h _ _ _ _ _ _ _ _ _ ih =>
+    intro hl; subst h
+    simp only [Ty.LiveLifetimes, Ty.allLifetimes] at hl
+    rw [shareIn_variants]
+    refine .variant fun a ha σ hσ => ?_
+    obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp ha
+    rw [heq] at hσ
+    obtain ⟨υ, hυ, rfl⟩ := List.mem_map.1 hσ
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+    exact ih a.1 υs hlu k hk (hl υs (Variants.lookup_mem hlu) _ hυ)
 
 theorem settlesH_shareIn_live [AdtsDecls D] (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx} {τ : Ty}
     (hw : τ.WellFormed D Δ) (hP : ∀ α ∈ Γ.live, dead w (ι.lft (some α)) = false)

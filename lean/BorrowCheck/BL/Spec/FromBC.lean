@@ -135,6 +135,7 @@ def shareWith (f : String → List (Option LftVar) → List Ty → Share (Option
       .ptr (.shrBorrow τ.shape) (.life (.read (shareWith f τ)) (LftVar.toFree? α) (.none (layoutOf τ)))
   | .bot τ => .empty (layoutOf τ)
   | .cons T n τs υs => .con (.adt T (τs.map Ty.shape)) n (shareWiths f υs)
+  | .variants T τs V => .variant (.adt T (τs.map Ty.shape)) (shareWithVariants f 0 V)
   | .adt T αs τs => f T αs τs
   | τ => .none (layoutOf τ)
 
@@ -142,6 +143,12 @@ def shareWiths (f : String → List (Option LftVar) → List Ty → Share (Optio
     List Ty → List (Share (Option Lifetime) BCLeaf Shape)
   | [] => []
   | τ :: τs => shareWith f τ :: shareWiths f τs
+
+def shareWithVariants (f : String → List (Option LftVar) → List Ty → Share (Option Lifetime) BCLeaf Shape)
+    (n : Nat) : List (Option (List Ty)) → List (Nat × List (Share (Option Lifetime) BCLeaf Shape))
+  | [] => []
+  | none :: V => shareWithVariants f (n + 1) V
+  | some υs :: V => (n, shareWiths f υs) :: shareWithVariants f (n + 1) V
 end
 
 /-- The share of a folded type, its fields given by `g`: the variant of all its constructors. -/

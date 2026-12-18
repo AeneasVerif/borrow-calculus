@@ -60,6 +60,7 @@ inductive BoxSolid (ι : Interp CAtom) : Ty → Prop
   | ifThenElse {s : SymbolicId} {τ₀ τ₁ : Ty} : BoxSolid ι (.ifThenElse s τ₀ τ₁)
   | bot {τ : Ty} : BoxSolid ι (.bot τ)
   | adt {T : String} {αs : List (Option LftVar)} {τs : List Ty} : BoxSolid ι (.adt T αs τs)
+  | variants {T : String} {τs : List Ty} {V : List (Option (List Ty))} : BoxSolid ι (.variants T τs V)
   | fnPtr {n : Nat} {C : List LftVarConstraint} {τs : List Ty} {τ : Ty} : BoxSolid ι (.fnPtr n C τs τ)
   | resBorrow {α β : Option LftVar} {τ_p τ_f : Ty} : BoxSolid ι (.resBorrow α τ_p β τ_f)
 
@@ -523,6 +524,18 @@ structure StmtLawsI : Prop where
     (∀ k (hk : k ∈ branches), EvalBlock D Δ Γ (Ωs k hk) branches[k] (Outs k hk)) →
     (∀ k (hk : k ∈ branches), Outs k hk ⊆ Out) →
     (∀ k (hk : k ∈ branches), SemBI GF D hD Δ Γ (Ωs k hk) branches[k] (Outs k hk)) → Env.WellFormed D Δ Ω → SemSI GF D hD Δ Γ Ω s Out
+  matchVariants : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome} {p : Place}
+    {π : Path} {T : String} {τs : List Ty} {T_d : TypeDecl} {branches : PartialMap Nat Block}
+    {V : List (Option (List Ty))} {Ωs : (k : Nat) → k ∈ branches → Env}
+    {Outs : (k : Nat) → k ∈ branches → Set Outcome},
+    s = .match p branches → Env.PlaceProj Γ Ω p .immut (.variants T τs V) π →
+    D.HasTypeDecl T T_d → (∀ k ∈ branches, k < T_d.constructors.length) →
+    (∀ n υs, Variants.lookup V n = some υs → n ∈ branches) →
+    (∀ k (hk : k ∈ branches) υs, Variants.lookup V k = some υs → Env.Write Ω π (.cons T k τs υs) (Ωs k hk)) →
+    (∀ k (hk : k ∈ branches) υs, Variants.lookup V k = some υs → EvalBlock D Δ Γ (Ωs k hk) branches[k] (Outs k hk)) →
+    (∀ k (hk : k ∈ branches) υs, Variants.lookup V k = some υs → Outs k hk ⊆ Out) →
+    (∀ k (hk : k ∈ branches) υs, Variants.lookup V k = some υs → SemBI GF D hD Δ Γ (Ωs k hk) branches[k] (Outs k hk)) →
+    Env.WellFormed D Δ Ω → SemSI GF D hD Δ Γ Ω s Out
   loop : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : Statement} {Out' : Set Outcome} {b : Block}
     {Γ_f : LftCtx} {Ω_f : Env} {Out : Set Outcome},
     s = .loop b → Γ.Le Γ_f → Env.Subtype D Δ Γ Ω Ω_f → Env.ValidLifetimes Γ_f Ω_f →
@@ -755,6 +768,38 @@ theorem evalStmt_soundI {hD : D.WellFormed} (L : LawsI GF D hD) {Δ : TyVarCtx} 
       obtain ⟨k, hk, hm⟩ := hm
       exact hinv k hk r Γ' Ω' hm
     · exact L.stmt.matchAdt e hp hT hk hn rfl hwr hev hsubk hsem hw
+  | Γ, _, _, _, .matchVariants (V := V) (branches := branches) (Ωs := Ωs) (Outs := Outs)
+      e hp hT hk hcov hwr hb hsub, hw => by
+    have ih : ∀ k (hk' : k ∈ branches), ∃ O : Set Outcome,
+        (∀ υs, Variants.lookup V k = some υs →
+          O ⊆ Outs k hk' ∧ EvalBlock D Δ Γ (Ωs k hk') branches[k] O ∧
+          Inv.OutInv (fun _ Ω => Env.WellFormed D Δ Ω) O ∧ SemBI GF D hD Δ Γ (Ωs k hk') branches[k] O) ∧
+        (Variants.lookup V k = none → O = ∅) := by
+      intro k hk'
+      cases hlu : Variants.lookup V k with
+      | none => exact ⟨∅, fun _ h => by simp at h, fun _ => rfl⟩
+      | some υs =>
+        have hwk := (Inv.preserves_wf hD).matchVariants hp hT (hk k hk') hlu (hwr k hk' υs hlu) hw
+        obtain ⟨O, hO, hev, hinv, hsem⟩ := evalBlock_soundI L (hb k hk' υs hlu) hwk
+        exact ⟨O, fun _ _ => ⟨hO, hev, hinv, hsem⟩, fun h => by simp at h⟩
+    choose O hO using ih
+    have hsubk : ∀ k hk' υs, Variants.lookup V k = some υs → O k hk' ⊆ ⋃ k, ⋃ hk', O k hk' :=
+      fun k hk' _ _ => Set.subset_iUnion₂ (s := fun k hk' => O k hk') k hk'
+    refine ⟨⋃ k, ⋃ hk', O k hk', ?_, ?_, ?_, ?_⟩
+    · refine Set.iUnion₂_subset fun k hk' => ?_
+      cases hlu : Variants.lookup V k with
+      | none => rw [(hO k hk').2 hlu]; exact Set.empty_subset _
+      | some υs => exact ((hO k hk').1 υs hlu).1.trans (hsub k hk' υs hlu)
+    · exact .matchVariants e hp hT hk hcov hwr (fun k hk' υs hlu => ((hO k hk').1 υs hlu).2.1) hsubk
+    · intro r Γ' Ω' hm
+      rw [Set.mem_iUnion₂] at hm
+      obtain ⟨k, hk', hm⟩ := hm
+      cases hlu : Variants.lookup V k with
+      | none => rw [(hO k hk').2 hlu] at hm; exact hm.elim
+      | some υs => exact ((hO k hk').1 υs hlu).2.2.1 r Γ' Ω' hm
+    · exact L.stmt.matchVariants e hp hT hk hcov hwr
+        (fun k hk' υs hlu => ((hO k hk').1 υs hlu).2.1) hsubk
+        (fun k hk' υs hlu => ((hO k hk').1 υs hlu).2.2.2) hw
   | _, _, _, _, .loop e hle hsub hv hb hout e', hw => by
     subst e'
     obtain ⟨O, hO, hev, hinv, hsem⟩ := evalBlock_soundI L hb ((Inv.preserves_wf hD).loop hle hsub hv hw)

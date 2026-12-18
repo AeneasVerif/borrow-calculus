@@ -194,6 +194,37 @@ theorem Ty.EndLifetimes.layoutEquivalent_mapOpt {D : DeclCtx} (hD : D.WellFormed
       intro hw hl
       simp only [Ty.mapOptLifetimes]
       exact .box rfl rfl (ih (Ty.WellFormedL.box_iff.mp hw) (by lcv_close))
+  | @variants Γ τ τ' T τs τs' V V' he₀ he₁ hlenτ hcompat hV hnone hlenυ _ ih =>
+      subst_vars
+      intro hw hl
+      have hwV := Ty.WellFormedL.variants_iff.mp hw
+      rw [Ty.mapOptLifetimes_variants]
+      simp only [Ty.ClosedIn] at hl
+      have hcτ := Tys.LC_iff.mp hl.1
+      have hcV := Variants.LC_iff.mp hl.2
+      refine .variants rfl rfl (by simp only [List.length_map]; omega) (fun j hj => ?_)
+        (by simp only [List.length_map]; omega) (fun n => ?_) (fun n υs' υs₂ h h₂ => ?_)
+        (fun n υs' υs₂ h h₂ k hk hk₂ => ?_)
+      · have hj' : j < τs.length := by omega
+        simp only [List.getElem_map]
+        have hwj := hwV.1 _ (List.getElem_mem hj')
+        have hlj := hcτ _ (List.getElem_mem hj')
+        exact (hcompat j hj').symm.trans (Compat.ofShapeRec hwj
+          ((Ty.WellFormedL.mapOptLifetimes_iff hD _ _ hlj).mpr hwj) hlj
+          ((Ty.closedIn_mapOptLifetimes_iff _ _).mpr hlj)
+          (by rw [Ty.shape_mapOptLifetimes]))
+      · rw [Variants.lookup_map_optMap_eq_none]
+        exact (hnone n).symm
+      · obtain ⟨υs, e, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₂
+        rw [List.length_map]
+        exact (hlenυ n υs υs' ⟨e, h⟩).symm
+      · obtain ⟨υs, e, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₂
+        have hl' := hlenυ n υs υs' ⟨e, h⟩
+        have hk' : k < υs.length := by omega
+        simp only [List.getElem_map]
+        have hm := Variants.lookup_mem e
+        exact ih n υs υs' ⟨e, h⟩ k hk' hk (hwV.2.2 υs hm _ (List.getElem_mem hk'))
+          (hcV υs hm _ (List.getElem_mem hk'))
   | @bot Γ τ τ' τ₀ τ'₀ he₀ he₁ hc =>
       subst_vars
       intro hw hl

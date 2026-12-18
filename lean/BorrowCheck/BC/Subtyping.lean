@@ -460,6 +460,78 @@ inductive SubtypeM (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeM D Δ Γ Α m τ₀ τ'₀ →
       SubtypeM D Δ Γ Α m τ₁ τ'₁ →
       SubtypeM D Δ Γ Α m v₀ v₁
+  /-- Subtype-Variants. The bounds `hk'` are Lean-only: they follow from the
+      preceding length premises. -/
+  | variants : ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {τs τs' : List Ty}
+      {V V' : List (Option (List Ty))} {σ : Subst},
+      v₀ = .variants T τs V →
+      v₁ = .variants T τs' V' →
+      D.HasTypeDecl T T_d →
+      (hlenτ : τs.length = τs'.length) →
+      τs'.length = T_d.typeVars.length →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      V.length = V'.length →
+      V'.length = T_d.constructors.length →
+      (∀ n, Variants.lookup V n ≠ none → Variants.lookup V' n ≠ none) →
+      (∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+        υs.length = υs'.length) →
+      (∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' →
+        ∀ k (hk : k < υs.length) (hk' : k < υs'.length),
+          SubtypeM D Δ Γ Α m υs[k] υs'[k]) →
+      σ = T_d.substParams T_d.emptyLftArgs τs' →
+      (∀ n υs', Variants.lookup V n = none ∧ Variants.lookup V' n = some υs' →
+        υs'.length = (T_d.ctor n).fields.length) →
+      (∀ n υs', Variants.lookup V n = none ∧ Variants.lookup V' n = some υs' →
+        ∀ k (hk : k < υs'.length) (hk' : k < (T_d.ctor n).fields.length),
+          Compat D (Ty.subst σ (T_d.ctor n).fields[k]) υs'[k]) →
+      SubtypeM D Δ Γ Α m v₀ v₁
+  /-- Subtype-Cons-Variants -/
+  | consVariants : ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {n : Nat} {τs υs : List Ty}
+      {V : List (Option (List Ty))},
+      v₀ = .cons T n τs υs →
+      v₁ = .variants T τs V →
+      D.HasTypeDecl T T_d →
+      V.length = T_d.constructors.length →
+      Variants.lookup V n = some υs →
+      (∀ n', n' ≠ n → Variants.lookup V n' = none) →
+      SubtypeM D Δ Γ Α m v₀ v₁
+  /-- Subtype-Variants-Cons: a singleton set of variants is below its constructor. -/
+  | variantsCons : ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {n : Nat} {τs τs' υs υs' : List Ty}
+      {V : List (Option (List Ty))},
+      v₀ = .variants T τs V →
+      v₁ = .cons T n τs' υs' →
+      D.HasTypeDecl T T_d →
+      V.length = T_d.constructors.length →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      Variants.lookup V n = some υs →
+      (∀ n', n' ≠ n → Variants.lookup V n' = none) →
+      (hlenυ : υs.length = υs'.length) →
+      (∀ k (hk : k < υs.length), SubtypeM D Δ Γ Α m υs[k] υs'[k]) →
+      SubtypeM D Δ Γ Α m v₀ v₁
+  /-- Subtype-Variants-Adt. The bound `hk'` is Lean-only: it follows from the
+      preceding length premise. -/
+  | variantsAdt : ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
+      {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl}
+      {αs' : List (Option Lifetime)} {τs τs' : List Ty}
+      {V : List (Option (List Ty))} {σ : Subst},
+      v₀ = .variants T τs V →
+      v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
+      D.HasTypeDecl T T_d →
+      αs'.length = T_d.lifetimes.length →
+      (hlenτ : τs.length = τs'.length) →
+      τs'.length = T_d.typeVars.length →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      V.length = T_d.constructors.length →
+      σ = T_d.substParams αs' τs' →
+      (∀ n υs, Variants.lookup V n = some υs → υs.length = (T_d.ctor n).fields.length) →
+      (∀ n υs, Variants.lookup V n = some υs →
+        ∀ k (hk : k < υs.length) (hk' : k < (T_d.ctor n).fields.length),
+          SubtypeM D Δ Γ Α m υs[k] (Ty.subst σ (T_d.ctor n).fields[k])) →
+      SubtypeM D Δ Γ Α m v₀ v₁
   /-- Subtype-Shared-Bot (no forgettability premise) -/
   | sharedBot : ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode}
       {v₁ τ τ_p : Ty},
@@ -688,6 +760,18 @@ inductive Forgettable (D : DeclCtx) (Δ : TyVarCtx) :
       Forgettable D Δ Γ Α inside τ₀ →
       Forgettable D Δ Γ Α inside τ₁ →
       Forgettable D Δ Γ Α inside v
+  /-- Forgettable-Variants -/
+  | variants : ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool}
+      {v : Ty} {T : String} {T_d : TypeDecl} {τs : List Ty}
+      {V : List (Option (List Ty))},
+      v = .variants T τs V →
+      D.HasTypeDecl T T_d →
+      T_d.typeVars.length = τs.length →
+      V.length = T_d.constructors.length →
+      (∀ n υs, Variants.lookup V n = some υs → υs.length = (T_d.ctor n).fields.length) →
+      (∀ n υs, Variants.lookup V n = some υs →
+        ∀ k (hk : k < υs.length), Forgettable D Δ Γ Α inside υs[k]) →
+      Forgettable D Δ Γ Α inside v
 
 end
 
@@ -777,6 +861,10 @@ attribute [docRule "FnPtr", docKeepEqualities] SubtypeM.fnPtr
 attribute [docRule "Symbolic-Elim"] SubtypeM.symbolicElim
 attribute [docRule "SymbolicSubtype"] SubtypeM.symbolicSubtype
 attribute [docRule "IfThenElse"] SubtypeM.ifThenElse
+attribute [docRule "Variants"] SubtypeM.variants
+attribute [docRule "Cons-Variants"] SubtypeM.consVariants
+attribute [docRule "Variants-Cons"] SubtypeM.variantsCons
+attribute [docRule "Variants-Adt"] SubtypeM.variantsAdt
 -- The shared-only rules must stay the last `docRule` registrations of `SubtypeM`:
 -- `docFigure` starts the figure at the first of them.
 attribute [docRule "Shared-Bot",
@@ -808,6 +896,7 @@ attribute [docRule "Cons"] Forgettable.cons
 attribute [docRule "Struct"] Forgettable.struct
 attribute [docRule "Symbolic"] Forgettable.symbolic
 attribute [docRule "IfThenElse"] Forgettable.ifThenElse
+attribute [docRule "Variants"] Forgettable.variants
 
 end BorrowCheck.BC
 

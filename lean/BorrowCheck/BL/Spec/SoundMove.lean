@@ -214,6 +214,7 @@ structure MoveableLaws : Prop where
   resLoan : ∀ {v : Ty} {α β : Option Lifetime} {τ_p τ_c τ_f : Ty}, v = .resLoan α τ_p τ_c β τ_f → LftVar.ofOpt α = Option.none → LftVar.ofOpt β = Option.none → MoveSem W A Δ τ_f → MoveSem W A Δ v
   symbolic : ∀ {v : Ty} {s : SymbolicId} {τ_lit : Literal.Ty}, v = .symbolic s τ_lit → MoveSem W A Δ v
   ifThenElse : ∀ {v : Ty} {s : SymbolicId} {τ₀ τ₁ : Ty}, v = .ifThenElse s τ₀ τ₁ → MoveSem W A Δ τ₀ → MoveSem W A Δ τ₁ → MoveSem W A Δ v
+  variants : ∀ {v : Ty} {T : String} {τs : List Ty} {V : List (Option (List Ty))}, v = .variants T τs V → (∀ n υs, Variants.lookup V n = some υs → ∀ k (hk : k < υs.length), MoveSem W A Δ υs[k]) → MoveSem W A Δ v
 
 /-- One field per rule of `Copy`. -/
 structure CopyLaws : Prop where
@@ -227,6 +228,7 @@ structure CopyLaws : Prop where
   fnPtr : ∀ {v v' : Ty} {n : Nat} {C : List LftVarConstraint} {τs : List Ty} {τ : Ty}, v = .fnPtr n C τs τ → v' = .fnPtr n C τs τ → CopySem W A D Δ v v'
   adt : ∀ {v v' : Ty} {T : String} {T_d : TypeDecl} {C : List Bool} {αs : List Lifetime} {τs : List Ty}, v = .adt T ((αs.map Option.some).map LftVar.ofOpt) τs → v' = .adt T ((αs.map Option.some).map LftVar.ofOpt) τs → D.HasTypeDecl T T_d → T_d.copy = some C → τs.length = T_d.typeVars.length → (∀ j (hj : j < τs.length), C[j]? = some true → Copyable D Δ τs[j]) → CopySem W A D Δ v v'
   cons : ∀ {v v' : Ty} {T : String} {n : Nat} {τs υs υs' : List Ty}, v = .cons T n τs υs → v' = .cons T n τs υs' → (hlen : υs.length = υs'.length) → (∀ k (hk : k < υs.length), CopySem W A D Δ υs[k] υs'[k]) → CopySem W A D Δ v v'
+  variants : ∀ {v v' : Ty} {T : String} {τs : List Ty} {V V' : List (Option (List Ty))}, v = .variants T τs V → v' = .variants T τs V' → V.length = V'.length → (∀ n, Variants.lookup V n = Option.none ↔ Variants.lookup V' n = Option.none) → (∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' → υs.length = υs'.length) → (∀ n υs υs', Variants.lookup V n = some υs ∧ Variants.lookup V' n = some υs' → ∀ k (hk : k < υs.length) (hk' : k < υs'.length), CopySem W A D Δ υs[k] υs'[k]) → CopySem W A D Δ v v'
 
 end Laws
 
@@ -250,6 +252,7 @@ theorem moveable_sound (L : MoveableLaws W A D Δ) {τ : Ty} (h : Ty.Moveable D 
   | resLoan e hα hβ _ ih => exact L.resLoan e hα hβ ih
   | symbolic e => exact L.symbolic e
   | ifThenElse e _ _ ih₀ ih₁ => exact L.ifThenElse e ih₀ ih₁
+  | variants e _ ih => exact L.variants e ih
 
 theorem copy_sound (L : CopyLaws W A D Δ) {τ τ' : Ty} (h : Copy D Δ τ τ') : CopySem W A D Δ τ τ' := by
   induction h with
@@ -263,6 +266,7 @@ theorem copy_sound (L : CopyLaws W A D Δ) {τ τ' : Ty} (h : Copy D Δ τ τ') 
   | fnPtr e e' => exact L.fnPtr e e'
   | adt e e' hd hc hl h => exact L.adt e e' hd hc hl h
   | cons e e' hlen _ ih => exact L.cons e e' hlen ih
+  | variants e e' hlenV hnone hlenυ _ ih => exact L.variants e e' hlenV hnone hlenυ ih
 
 section Fields
 
@@ -435,6 +439,15 @@ theorem movStep_of_movP [AdtsDecls D] (hD : D.WellFormed)
         · exact ih₀
         · exact ih₁
       · trivial
+    | variants e hs _ =>
+      subst e
+      rw [shareIn_variants]
+      intro a ha σ hσ
+      obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp ha
+      rw [heq] at hσ
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.1 hσ
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+      exact .ty (hs a.1 υs hlu k hk) hargs hn
 
 /-- `MoveableLaws.adt`, for recursive declarations too. -/
 theorem moveable_adt [AdtsDecls D] (hD : D.WellFormed) :
@@ -518,6 +531,15 @@ theorem dupStep_of_dupP [AdtsDecls D] (hD : D.WellFormed)
       obtain ⟨τ, hτ, rfl⟩ := List.mem_map.1 hσ
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
       exact .ty (hs i hi) (((Ty.Formed.cons_iff ..).1 hf).2 _ hτ) hargs
+    | variants e hs _ =>
+      subst e
+      rw [shareIn_variants]
+      intro a ha σ hσ
+      obtain ⟨υs, hn, heq⟩ := mem_shareVariants_iff.mp ha
+      rw [heq] at hσ
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.1 hσ
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+      exact .ty (hs a.1 υs hn k hk) (((Ty.Formed.variants_iff ..).1 hf).2 υs (Variants.lookup_mem hn) _ hυ) hargs
 
 /-- `CopyLaws.adt`, for recursive declarations too. -/
 theorem copy_adt [AdtsDecls D] (hD : D.WellFormed) :
@@ -589,6 +611,15 @@ theorem MoveableLaws.of_wf [AdtsDecls D] (hD : D.WellFormed) : MoveableLaws W A 
       · exact h₀ ι w hm hn
       · exact h₁ ι w hm hn
     · exact .empty _
+  variants := by
+    rintro v T τs V rfl ih ι w hm hn
+    rw [shareIn_variants]
+    refine .variant fun a ha σ hσ => ?_
+    obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp ha
+    rw [heq] at hσ
+    obtain ⟨υ, hυ, rfl⟩ := List.mem_map.1 hσ
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
+    exact ih a.1 υs hlu k hk ι w hm hn
 
 theorem CopyLaws.of_wf [AdtsDecls D] (hD : D.WellFormed) : CopyLaws W A D Δ where
   lit := by rintro v v' l rfl rfl - ι w -; rw [shareIn_lit]; exact ⟨leR_refl _ _, .val _⟩
@@ -636,6 +667,31 @@ theorem CopyLaws.of_wf [AdtsDecls D] (hD : D.WellFormed) : CopyLaws W A D Δ whe
     obtain ⟨τ, hτ, rfl⟩ := List.mem_map.1 hσ
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
     exact (h i (by omega) (hf' i (by omega)) ι w hc).2
+  variants := by
+    rintro v v' T τs V V' rfl rfl hlenV hnone hlenυ h hf ι w hc
+    have hfV := ((Ty.Formed.variants_iff ..).1 hf).2
+    simp only [shareIn_variants]
+    refine ⟨variant_leR_variant fun a ha => ?_, .variant fun a ha σ hσ => ?_⟩
+    · obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp ha
+      have hne : Variants.lookup V' a.1 ≠ Option.none := fun h0 => by
+        rw [(hnone a.1).mpr h0] at hlu; cases hlu
+      obtain ⟨υs', hlu'⟩ := Option.ne_none_iff_exists'.mp hne
+      refine ⟨(a.1, υs'.map (shareIn ι)), mem_shareVariants_iff.mpr ⟨υs', hlu', rfl⟩, rfl, ?_⟩
+      rw [heq]
+      refine forall₂_of_getElem (by simpa using hlenυ a.1 υs υs' ⟨hlu, hlu'⟩) fun k hk₁ hk₂ => ?_
+      have hk : k < υs.length := by simpa using hk₁
+      have hk' : k < υs'.length := by simpa using hk₂
+      simp only [List.getElem_map]
+      exact (h a.1 υs υs' ⟨hlu, hlu'⟩ k hk hk' (hfV υs (Variants.lookup_mem hlu) _ (List.getElem_mem hk)) ι w hc).1
+    · obtain ⟨υs', hlu', heq⟩ := mem_shareVariants_iff.mp ha
+      rw [heq] at hσ
+      obtain ⟨υ', hυ', rfl⟩ := List.mem_map.1 hσ
+      obtain ⟨k, hk', rfl⟩ := List.getElem_of_mem hυ'
+      have hne : Variants.lookup V a.1 ≠ Option.none := fun h0 => by
+        rw [(hnone a.1).mp h0] at hlu'; cases hlu'
+      obtain ⟨υs, hlu⟩ := Option.ne_none_iff_exists'.mp hne
+      have hk : k < υs.length := (hlenυ a.1 υs υs' ⟨hlu, hlu'⟩).symm ▸ hk'
+      exact (h a.1 υs υs' ⟨hlu, hlu'⟩ k hk hk' (hfV υs (Variants.lookup_mem hlu) _ (List.getElem_mem hk)) ι w hc).2
 
 theorem moveable_sound_wf [AdtsDecls D] (hD : D.WellFormed) {τ : Ty} (h : Ty.Moveable D Δ τ) : MoveSem W A Δ τ :=
   moveable_sound (MoveableLaws.of_wf hD) h

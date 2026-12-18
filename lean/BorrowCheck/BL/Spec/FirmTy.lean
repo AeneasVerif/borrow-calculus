@@ -15,6 +15,7 @@ def Ty.FirmField (T_d : TypeDecl) : Ty → Prop
   | .box τ => τ.FirmField T_d
   | .shrBorrow (some (.free β)) _ => ∃ i, T_d.lftIdx β = some i
   | .cons _ _ _ υs => ∀ υ ∈ υs, υ.FirmField T_d
+  | .variants _ _ V => ∀ υs, some υs ∈ V → ∀ υ ∈ υs, υ.FirmField T_d
   | .adt _ αs τs => (∀ α ∈ αs, ∃ γ i, α = some (.free γ) ∧ T_d.lftIdx γ = some i) ∧ ∀ τ ∈ τs, τ.FirmField T_d
   | _ => False
 
@@ -33,6 +34,8 @@ inductive Ty.FirmTy (D : DeclCtx) (Γ : LftCtx) : Ty → Prop
   | shrBorrow {α : Lifetime} (τ : Ty) : LftLive Γ α → Ty.FirmTy D Γ (.shrBorrow (some (.free α)) τ)
   | cons {T : String} {n : Nat} {τs υs : List Ty} : (∀ υ ∈ υs, Ty.FirmTy D Γ υ) →
       Ty.FirmTy D Γ (.cons T n τs υs)
+  | variants {T : String} {τs : List Ty} {V : List (Option (List Ty))} :
+      (∀ υs, some υs ∈ V → ∀ υ ∈ υs, Ty.FirmTy D Γ υ) → Ty.FirmTy D Γ (.variants T τs V)
   | ifThenElse {s : SymbolicId} {τ₀ τ₁ : Ty} : Ty.FirmTy D Γ τ₀ → Ty.FirmTy D Γ τ₁ → τ₀.shape = τ₁.shape →
       Ty.FirmTy D Γ (.ifThenElse s τ₀ τ₁)
   | adt {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Ty} :

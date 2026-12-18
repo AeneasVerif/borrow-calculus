@@ -160,6 +160,24 @@ theorem Ty.Expand.expandFn (s : SymbolicId) (b : Bool) (τ : Ty) (hlc : τ.LCv [
       · simp only [Ty.expandFn, hs, ↓reduceIte]
         exact .ifThenElseOther rfl hs rfl (ih' _ (by simp only [Ty.size]; omega) hlc.1)
           (ih' _ (by simp only [Ty.size]; omega) hlc.2)
+  | variants T τs V =>
+      simp only [Ty.LCv] at hlc
+      rw [Ty.expandFn_variants]
+      refine .variants rfl rfl (by simp) (fun n => Variants.lookup_map_optMap_eq_none.symm) ?_ ?_
+      · rintro n υs υs' ⟨h₁, h₂⟩
+        rw [Variants.lookup_map_optMap, h₁, Option.map_some, Option.some.injEq] at h₂
+        subst h₂
+        simp
+      · rintro n υs υs' ⟨h₁, h₂⟩ k hk hk'
+        rw [Variants.lookup_map_optMap, h₁, Option.map_some, Option.some.injEq] at h₂
+        subst h₂
+        rw [List.getElem_map]
+        exact ih' _ (by
+            have := Tys.size_getElem_lt hk
+            have := Variants.size_lt_of_mem (Variants.lookup_mem h₁)
+            simp only [Ty.size]
+            omega)
+          (Variants.LCv_iff.mp hlc υs (Variants.lookup_mem h₁) _ (List.getElem_mem hk))
 
 /-- The structural expansion of an environment closed outside its layout
     annotations is an expansion. -/

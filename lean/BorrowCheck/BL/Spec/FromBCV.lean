@@ -46,7 +46,7 @@ theorem pinOf_shareIn (ι : Interp A) (τ : Ty) : (shareIn ι τ).pinOf = Option
     · rw [shareIn_resLoan h]; rfl
     · rw [shareIn_resLoan_ne h]; exact Share.pinOf_absurdOf _
   | lit _ | tuple _ | box _ | mutLoan _ _ | mutBorrow _ _ _ | resBorrow _ _ _ _ | shrLoan _ _
-  | shrBorrow _ _ | bot _ | cons _ _ _ _ | fnPtr _ _ _ _ | adt _ _ _ => rfl
+  | shrBorrow _ _ | bot _ | cons _ _ _ _ | variants _ _ _ | fnPtr _ _ _ _ | adt _ _ _ => rfl
 
 theorem absurd_le {K B : Type} [Leaf K B] [LeafLe W K] {b : B} {τ : Share A K B} (h : τ.layout = .base b) :
     w ⊩ .variant b [] ≤ τ :=

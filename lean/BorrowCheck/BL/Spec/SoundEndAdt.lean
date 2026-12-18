@@ -38,6 +38,8 @@ inductive Rch : Nat → Ty → Ty → Prop
   | resLoanF {k : Nat} {α β : Option LftVar} {τ_p τ_c τ_f x : Ty} : Rch k τ_f x → Rch k (.resLoan α τ_p τ_c β τ_f) x
   | cons {k : Nat} {T : String} {n : Nat} {τs υs : List Ty} {υ x : Ty} : υ ∈ υs → Rch k υ x →
       Rch (k + 1) (.cons T n τs υs) x
+  | variants {k : Nat} {T : String} {τs : List Ty} {V : List (Option (List Ty))} {υs : List Ty} {υ x : Ty} :
+      some υs ∈ V → υ ∈ υs → Rch k υ x → Rch (k + 1) (.variants T τs V) x
   | ite₀ {k : Nat} {s : SymbolicId} {τ₀ τ₁ x : Ty} : Rch k τ₀ x → Rch k (.ifThenElse s τ₀ τ₁) x
   | ite₁ {k : Nat} {s : SymbolicId} {τ₀ τ₁ x : Ty} : Rch k τ₁ x → Rch k (.ifThenElse s τ₀ τ₁) x
   | adt {k₁ k₂ : Nat} {U : String} {U_d : TypeDecl} {n : Nat} {υ : Ty} {j : Nat} {αs : List (Option LftVar)}
@@ -68,6 +70,11 @@ theorem Rch.subst {σ : Subst} {k₁ : Nat} {υ y : Ty} (h : Rch D k₁ υ y) :
     rw [show ∀ a c : Nat, a + 1 + c = (a + c) + 1 from fun _ _ => by omega]
     simp only [Ty.subst]
     exact .cons (List.mem_map_of_mem hm) (ih e r)
+  | variants hV hm _ ih =>
+    intro b k₂ x e r
+    rw [show ∀ a c : Nat, a + 1 + c = (a + c) + 1 from fun _ _ => by omega]
+    rw [Ty.subst_variants]
+    exact .variants (Variants.some_mem_map_optMap.mpr ⟨_, hV, rfl⟩) (List.mem_map_of_mem hm) (ih e r)
   | ite₀ _ ih => intro b k₂ x e r; simp only [Ty.subst]; exact .ite₀ (ih e r)
   | ite₁ _ ih => intro b k₂ x e r; simp only [Ty.subst]; exact .ite₁ (ih e r)
   | @adt k₁ k₂' U U_d n υ j αs τs x hd hυ hj r₁ hj' _ _ ih =>
@@ -145,6 +152,18 @@ theorem Rch.of_subst {σ : Subst} {k : Nat} {t x : Ty} (h : Rch D k t x) :
       obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hm
       obtain ⟨b, k₁, k₂, hk, r₁, r₂⟩ := ih rfl ex
       exact ⟨b, k₁ + 1, k₂, by omega, .cons hc r₁, r₂⟩
+  | @variants k T τs V υs υ x hV hm r ih =>
+    intro υ' a e ex
+    cases υ' with
+    | var b => exact ⟨b, 0, k + 1, by omega, .refl, by simp only [Ty.subst] at e; exact e ▸ ex ▸ .variants hV hm r⟩
+    | variants T' τs' V' =>
+        rw [Ty.subst_variants] at e
+        obtain ⟨rfl, -, rfl⟩ := Ty.variants.inj e
+        obtain ⟨υs₀, hV₀, rfl⟩ := Variants.some_mem_map_optMap.mp hV
+        obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hm
+        obtain ⟨b, k₁, k₂, hk, r₁, r₂⟩ := ih rfl ex
+        exact ⟨b, k₁ + 1, k₂, by omega, .variants hV₀ hc r₁, r₂⟩
+    | _ => simp only [Ty.subst, reduceCtorEq] at e
   | @ite₀ k s τ₀ τ₁ x r ih =>
     intro υ a e ex
     cases υ <;> simp only [Ty.subst, reduceCtorEq, Ty.ifThenElse.injEq] at e
@@ -247,6 +266,7 @@ theorem rch_variance (hD : D.WellFormed) {k : Nat} {τ y : Ty} (r : Rch D k τ y
     exact ih e (hs i hi) hp
   | ite₀ => intro c p T_d e hw hp; cases hw <;> contradiction
   | ite₁ => intro c p T_d e hw hp; cases hw <;> contradiction
+  | variants => intro c p T_d e hw hp; cases hw <;> contradiction
   | @adt k₁ k₂ U U_d n υ j αs τs x hd hυ hj r₁ hj' r₂ ih₁ ih₂ =>
     intro c p T_d e hw hp
     cases hw <;> try contradiction
@@ -332,7 +352,7 @@ theorem rch_forget_le (hD : D.WellFormed) (n : Nat) : ∀ {Δ : TyVarCtx} {Γ : 
   refine Forgettable.rec (motive_1 := fun _ _ m τ τ' _ => m ≠ .shared → Tr D n Δ τ τ')
     (motive_2 := fun _ m v τ τ' _ => m ≠ .shared → v ≠ .contravariant → Tr D n Δ τ τ')
     (motive_3 := fun _ _ _ τ _ => Fv D n Δ τ)
-    ?s_refl ?s_trans ?s_literalValue ?s_mutBorrow ?s_shrBorrow ?s_resBorrow ?s_resBorrowActivate ?s_resBorrowRight ?s_mutLoan ?s_shrLoan ?s_shrLoanSubsumed ?s_resLoan ?s_resLoanActivate ?s_resLoanDeadRight ?s_box ?s_bot ?s_mutBorrowDeadRight ?s_shrBorrowDeadRight ?s_mutLoanDeadLeft ?s_mutLoanRightForget ?s_mutLoanRight ?s_shrLoanDeadLeft ?s_shrLoanRight ?s_tuple ?s_adt ?s_cons ?s_consAdt ?s_adtStruct ?s_fnPtr ?s_symbolicElim ?s_symbolicSubtype ?s_ifThenElse ?s_sharedBot ?s_sharedMutBorrowDeadRight ?s_sharedShrBorrowDeadRight ?s_sharedMutLoanRight ?s_sharedShrLoanLeft ?s_sharedResLoan ?s_sharedResLoanActivate ?v_covariant ?v_contravariant ?v_invariant ?f_subtype ?f_var ?f_box ?f_lit ?f_bot ?f_fnPtr ?f_tuple ?f_mutBorrow ?f_shrBorrow ?f_resBorrow ?f_mutLoan ?f_shrLoan ?f_resLoan ?f_adt ?f_cons ?f_struct ?f_symbolic ?f_ifThenElse h
+    ?s_refl ?s_trans ?s_literalValue ?s_mutBorrow ?s_shrBorrow ?s_resBorrow ?s_resBorrowActivate ?s_resBorrowRight ?s_mutLoan ?s_shrLoan ?s_shrLoanSubsumed ?s_resLoan ?s_resLoanActivate ?s_resLoanDeadRight ?s_box ?s_bot ?s_mutBorrowDeadRight ?s_shrBorrowDeadRight ?s_mutLoanDeadLeft ?s_mutLoanRightForget ?s_mutLoanRight ?s_shrLoanDeadLeft ?s_shrLoanRight ?s_tuple ?s_adt ?s_cons ?s_consAdt ?s_adtStruct ?s_fnPtr ?s_symbolicElim ?s_symbolicSubtype ?s_ifThenElse ?s_variants ?s_consVariants ?s_variantsCons ?s_variantsAdt ?s_sharedBot ?s_sharedMutBorrowDeadRight ?s_sharedShrBorrowDeadRight ?s_sharedMutLoanRight ?s_sharedShrLoanLeft ?s_sharedResLoan ?s_sharedResLoanActivate ?v_covariant ?v_contravariant ?v_invariant ?f_subtype ?f_var ?f_box ?f_lit ?f_bot ?f_fnPtr ?f_tuple ?f_mutBorrow ?f_shrBorrow ?f_resBorrow ?f_mutLoan ?f_shrLoan ?f_resLoan ?f_adt ?f_cons ?f_struct ?f_symbolic ?f_ifThenElse ?f_variants h
   case s_refl => intro _ _ _ _ _; exact Tr.rfl'
   case s_trans => rintro _ _ _ _ _ _ - - ih₁ ih₂ hm; exact (ih₁ hm).trans (ih₂ hm)
   case s_literalValue => rintro _ _ _ _ _ _ rfl rfl _ k a r _; cases r
@@ -456,6 +476,50 @@ theorem rch_forget_le (hD : D.WellFormed) (n : Nat) : ∀ {Δ : TyVarCtx} {Γ : 
     cases r with
     | ite₀ r => exact Tr.lift (fun _ => .ite₀) (ih₀ hm k a r hk)
     | ite₁ r => exact Tr.lift (fun _ => .ite₁) (ih₁ hm k a r hk)
+  case s_variants =>
+    rintro _ _ _ _ _ _ _ _ _ V V' _ rfl rfl - - - - - - hsub hlenυ - rfl - - ih hm k a r hk
+    cases r with
+    | variants hV hmem r =>
+      obtain ⟨m, hm'⟩ := Variants.exists_lookup_of_mem hV
+      have hne : Variants.lookup V' m ≠ Option.none := hsub m (by rw [hm']; exact Option.some_ne_none _)
+      obtain ⟨υs', hm''⟩ := Option.ne_none_iff_exists'.mp hne
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
+      have hi' : i < υs'.length := (hlenυ m _ υs' ⟨hm', hm''⟩) ▸ hi
+      rcases ih m _ υs' ⟨hm', hm''⟩ i hi hi' hm _ a r (by omega) with ⟨k', hk', r'⟩ | h
+      · exact .inl ⟨k' + 1, by omega, .variants (Variants.lookup_mem hm'') (List.getElem_mem hi') r'⟩
+      · exact .inr h
+  case s_consVariants =>
+    rintro _ _ _ _ _ _ _ _ _ _ _ rfl rfl - - hn - _ k a r _
+    cases r with
+    | cons hmem r => exact .inl ⟨_, le_rfl, .variants (Variants.lookup_mem hn) hmem r⟩
+  case s_variantsCons =>
+    rintro _ _ _ _ _ _ _ m _ _ _ _ V rfl rfl - - - - hn hnone hlenυ - ih hm k a r hk
+    cases r with
+    | variants hV hmem r =>
+      obtain ⟨m', hm'⟩ := Variants.exists_lookup_of_mem hV
+      by_cases heq : m' = m
+      · subst heq
+        rw [hn] at hm'; cases hm'
+        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
+        rcases ih i hi hm _ a r (by omega) with ⟨k', hk', r'⟩ | h
+        · exact .inl ⟨k' + 1, by omega, .cons (List.getElem_mem (by omega)) r'⟩
+        · exact .inr h
+      · rw [hnone m' heq] at hm'; cases hm'
+  case s_variantsAdt =>
+    rintro _ _ _ _ _ T T_d _ _ τs' V _ rfl rfl hd - - hlτ' - - rfl hlenυ - ih hm k a r hk
+    cases r with
+    | variants hV hmem r =>
+      obtain ⟨m, hm'⟩ := Variants.exists_lookup_of_mem hV
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
+      have hi' : i < (T_d.ctor m).fields.length := (hlenυ m _ hm') ▸ hi
+      rcases ih m _ hm' i hi hi' hm _ a r (by omega) with ⟨k', hk', r'⟩ | h
+      · obtain ⟨b, k₁, k₂, hk12, r₁, r₂⟩ := r'.of_subst rfl rfl
+        have hυ := field_mem_types (T_d.ctor m) i hi'
+        obtain ⟨j, hj, hn, -⟩ := rch_variance hD r₁ rfl (hD.ctor_wfVariance hd m hυ) (by decide)
+        subst hn
+        rw [substParams_tyVars_name (hD.lookup_nodup hd).2 hj (by omega)] at r₂
+        exact .inl ⟨k₁ + k₂ + 1, by omega, .adt hd hυ hj r₁ (by omega) r₂⟩
+      · exact .inr h
   case s_sharedBot => intro _ _ m; intros; subst_vars; contradiction
   case s_sharedMutBorrowDeadRight => intro _ _ m; intros; subst_vars; contradiction
   case s_sharedShrBorrowDeadRight => intro _ _ m; intros; subst_vars; contradiction
@@ -532,6 +596,13 @@ theorem rch_forget_le (hD : D.WellFormed) (n : Nat) : ∀ {Δ : TyVarCtx} {Γ : 
     cases r with
     | ite₀ r => exact ih₀ k a r hk
     | ite₁ r => exact ih₁ k a r hk
+  case f_variants =>
+    rintro _ _ _ _ _ _ _ _ rfl - - - - - ih k a r hk
+    cases r with
+    | variants hV hmem r =>
+      obtain ⟨m, hm'⟩ := Variants.exists_lookup_of_mem hV
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
+      exact ih m _ hm' i hi _ a r (by omega)
 
 theorem rch_forget (hD : D.WellFormed) {Γ : LftCtx} {Α : LftSet} {inside : Bool} {τ : Ty} {k : Nat} {a : String}
     (h : Forgettable D Δ Γ Α inside τ) (r : Rch D k τ (.var a)) : TyVarForget Δ a :=

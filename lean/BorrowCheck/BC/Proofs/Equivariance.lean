@@ -228,6 +228,12 @@ theorem Ty.NoLifetimeFor.substLifetimes :
       exact ihs i hi'
     · rw [← Ty.substLifetimes_openBody, ← LftCtx.addLives_substLifetimes]
       exact ih
+  | variants heq _ ih =>
+    subst heq
+    rw [Ty.substLifetimes_variants]
+    refine .variants rfl fun n υs h k hk => ?_
+    obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+    simpa only [List.getElem_map] using ih n υs₀ h₀ k (by simpa using hk)
 
 end perm
 
@@ -352,6 +358,14 @@ theorem Ty.mapOptLifetimes_congr {f g : Option Lifetime → Option Lifetime}
       simp only [Ty.fullLifetimes, Finset.mem_union] at h
       simp only [Ty.mapOptLifetimes, ih₀ (fun x hx => h x (Or.inl hx)),
         ih₁ (fun x hx => h x (Or.inr hx))]
+  | variants T τs V ihτ ihV =>
+      intro h
+      rw [Ty.mapOptLifetimes_variants, Ty.mapOptLifetimes_variants,
+        Tys.mapOptLifetimes_congr ihτ
+          (fun x hx => h x (Ty.mem_fullLifetimes_variants.mpr (Or.inl hx))),
+        Variants.map_optMap_congr fun υs hυs => List.map_congr_left fun υ hυ =>
+          ihV υs hυs υ hυ fun x hx =>
+            h x (Ty.mem_fullLifetimes_variants.mpr (Or.inr ⟨υs, hυs, υ, hυ, hx⟩))]
 
 /-- `Ty.mapOptLifetimesNoLayout` on a list only depends on the free lifetimes. -/
 theorem Tys.mapOptLifetimesNoLayout_congr {f g : Option Lifetime → Option Lifetime} {τs : List Ty}
@@ -448,6 +462,11 @@ theorem Ty.mapOptLifetimesNoLayout_congr {f g : Option Lifetime → Option Lifet
       simp only [Ty.lifetimes, Finset.mem_union] at h
       simp only [Ty.mapOptLifetimesNoLayout, ih₀ (fun x hx => h x (Or.inl hx)),
         ih₁ (fun x hx => h x (Or.inr hx))]
+  | variants T τs V _ ihV =>
+      intro h
+      rw [Ty.mapOptLifetimesNoLayout_variants, Ty.mapOptLifetimesNoLayout_variants,
+        Variants.map_optMap_congr fun υs hυs => List.map_congr_left fun υ hυ =>
+          ihV υs hυs υ hυ fun x hx => h x (Ty.mem_lifetimes_variants.mpr ⟨υs, hυs, υ, hυ, hx⟩)]
 
 /-- Opening commutes with a layout-preserving lifetime map fixing the opening
     lifetimes. -/
@@ -491,6 +510,10 @@ theorem Ty.mapOptLifetimesNoLayout_openLft (g : Option Lifetime → Option Lifet
         LftVarConstraint.mapFree, LftVarConstraint.open, List.map_map, Function.comp_def, hl]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro k; simp only [Ty.open, Ty.mapOptLifetimesNoLayout, ih₀ k, ih₁ k]
+  | variants T τs V _ ihV =>
+      intro k
+      simp only [Ty.open_variants, Ty.mapOptLifetimesNoLayout_variants]
+      rw [Variants.map_optMap_comm fun υs hυs => hlist υs (ihV υs hυs) k]
 
 
 
@@ -631,7 +654,7 @@ theorem fnPtr_fresh_swap_constraints {ρ : Equiv.Perm Lifetime} {βs βs' : List
 theorem Ty.noLifetimeFor_eraseLayout_iff :
     ∀ (τ : Ty) {Γ : LftCtx}, τ.eraseLayout.NoLifetimeFor Γ ↔ τ.NoLifetimeFor Γ := by
   refine Ty.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intros; simp only [Ty.eraseLayout]
   case var => intros; simp only [Ty.eraseLayout]
   case symbolic => intros; simp only [Ty.eraseLayout]
@@ -690,12 +713,24 @@ theorem Ty.noLifetimeFor_eraseLayout_iff :
         exact ((ihop 0 (βs.map some)).1 τ₀ hτ₀).mpr (hτs τ₀ hτ₀)
       · rw [← Ty.eraseLayout_openLft]
         exact ((ihop 0 (βs.map some)).2).mpr hτ
+  case variants =>
+    intro T τs V _ ihV Γ
+    rw [Ty.eraseLayout_variants, Ty.noLifetimeFor_variants, Ty.noLifetimeFor_variants]
+    constructor
+    · intro h n υs hυs υ hυ
+      have := h n (υs.map Ty.eraseLayout) (by rw [Variants.lookup_map_optMap, hυs]; rfl)
+        υ.eraseLayout (List.mem_map_of_mem hυ)
+      exact (ihV υs (Variants.lookup_mem hυs) υ hυ).mp this
+    · intro h n υs hυs υ hυ
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hυs
+      obtain ⟨υ₀, hυ₀, rfl⟩ := List.mem_map.mp hυ
+      exact (ihV υs₀ (Variants.lookup_mem h₀) υ₀ hυ₀).mpr (h n υs₀ h₀ υ₀ hυ₀)
 
 /-- `Γ ⊢ valid(τ)` ignores the layout annotations. -/
 theorem Ty.allValid_eraseLayout_iff :
     ∀ (τ : Ty) {Γ : LftCtx}, τ.eraseLayout.ValidLifetimes Γ ↔ τ.ValidLifetimes Γ := by
   refine Ty.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intros; simp only [Ty.eraseLayout]
   case var => intros; simp only [Ty.eraseLayout]
   case symbolic => intros; simp only [Ty.eraseLayout]
@@ -737,12 +772,18 @@ theorem Ty.allValid_eraseLayout_iff :
     intro n C τs τ ihs ih _ Γ
     simp only [Ty.eraseLayout, Ty.ValidLifetimes_fnPtr, List.forall_mem_map, ih]
     exact and_congr_right' (and_congr_left' (forall₂_congr fun τ' hτ' => ihs τ' hτ'))
+  case variants =>
+    intro T τs V _ ihV Γ
+    rw [Ty.eraseLayout_variants, Ty.ValidLifetimes_variants, Ty.ValidLifetimes_variants,
+        Variants.forall_mem_map_optMap]
+    exact forall_congr' fun υs => imp_congr_right fun hυs =>
+      forall_congr' fun υ => imp_congr_right fun hυ => ihV υs hυs υ hυ
 
 /-- `Γ ⊢ live(τ)` ignores the layout annotations. -/
 theorem Ty.allLive_eraseLayout_iff :
     ∀ (τ : Ty) {Γ : LftCtx}, τ.eraseLayout.LiveLifetimes Γ ↔ τ.LiveLifetimes Γ := by
   refine Ty.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intros; simp only [Ty.eraseLayout]
   case var => intros; simp only [Ty.eraseLayout]
   case symbolic => intros; simp only [Ty.eraseLayout]
@@ -784,6 +825,12 @@ theorem Ty.allLive_eraseLayout_iff :
     intro n C τs τ ihs ih _ Γ
     simp only [Ty.eraseLayout, Ty.LiveLifetimes_fnPtr, List.forall_mem_map, ih]
     exact and_congr_right' (and_congr_left' (forall₂_congr fun τ' hτ' => ihs τ' hτ'))
+  case variants =>
+    intro T τs V _ ihV Γ
+    rw [Ty.eraseLayout_variants, Ty.LiveLifetimes_variants, Ty.LiveLifetimes_variants,
+        Variants.forall_mem_map_optMap]
+    exact forall_congr' fun υs => imp_congr_right fun hυs =>
+      forall_congr' fun υ => imp_congr_right fun hυ => ihV υs hυs υ hυ
 
 /-- Two fresh choices of opening lifetimes for a function pointer are exchanged
     by a permutation fixing the context and the pointer up to its layout

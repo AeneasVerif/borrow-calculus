@@ -108,6 +108,29 @@ theorem Tys.slotDet : ∀ {τs₁ : List Ty}, (∀ τ₁ ∈ τs₁, Ty.SlotDet 
     exact ⟨ih τ₁ List.mem_cons_self τ h.1 e.1,
       Tys.slotDet (fun x hx => ih x (List.mem_cons_of_mem _ hx)) h.2 e.2⟩
 
+theorem Variants.slotDet : ∀ {V₁ : List (Option (List Ty))},
+    (∀ υs, some υs ∈ V₁ → ∀ υ ∈ υs, Ty.SlotDet c₁ c₂ υ) → ∀ {V : List (Option (List Ty))},
+    V₁.map (Option.map (List.map (Ty.mapOptLifetimes fun _ => none))) =
+      V.map (Option.map (List.map (Ty.mapOptLifetimes fun _ => none))) →
+    (Variants.slots V₁).map c₁ = (Variants.slots V).map c₂ →
+    V₁.map (Option.map (List.map (Ty.eraseAnn ∘ Ty.mapOptLifetimes c₁))) =
+      V.map (Option.map (List.map (Ty.eraseAnn ∘ Ty.mapOptLifetimes c₂)))
+  | [], _, [], _, _ => rfl
+  | [], _, _ :: _, h, _ | _ :: _, _, [], h, _ => by simp at h
+  | none :: V₁, ih, none :: V, h, hs => by
+      simp only [List.map_cons, List.cons.injEq, Option.map_none, true_and] at h ⊢
+      exact Variants.slotDet (fun υs hυs => ih υs (List.mem_cons_of_mem _ hυs)) h hs
+  | none :: _, _, some _ :: _, h, _ | some _ :: _, _, none :: _, h, _ => by simp at h
+  | some υs₁ :: V₁, ih, some υs :: V, h, hs => by
+      simp only [List.map_cons, Option.map_some, Option.some.injEq, List.cons.injEq] at h ⊢
+      simp only [Variants.slots, Tys.slots_eq] at hs
+      have hlen : (υs₁.flatMap Ty.slots).length = (υs.flatMap Ty.slots).length := by
+        have := congrArg (fun x => (x.flatMap Ty.slots).length) h.1
+        simpa [List.flatMap_map, Ty.slots_mapOptLifetimes] using this
+      have e := List.map_append_inj hlen hs
+      exact ⟨Tys.slotDet (ih υs₁ List.mem_cons_self) h.1 e.1,
+        Variants.slotDet (fun υs' hυs' => ih υs' (List.mem_cons_of_mem _ hυs')) h.2 e.2⟩
+
 theorem Ty.slotDet : ∀ τ₁ : Ty, Ty.SlotDet c₁ c₂ τ₁ := by
   intro τ₁
   induction τ₁ using Ty.induct with
@@ -199,6 +222,20 @@ theorem Ty.slotDet : ∀ τ₁ : Ty, Ty.SlotDet c₁ c₂ τ₁ := by
       LftVarConstraint.slots_length_of_erase h.2.1, hl]) hs
     have e' := List.map_append_inj (LftVarConstraint.slots_length_of_erase h.2.1) e.1
     exact ⟨h.1, LftVarConstraint.mapFree_eq_of_slots h.2.1 e'.1, Tys.slotDet ihs h.2.2.1 e'.2, ih _ h.2.2.2 e.2⟩
+  | variants T τs₁ V₁ _ ihV =>
+    intro τ h hs
+    cases τ with
+    | variants T' τs' V' =>
+        rw [Ty.mapOptLifetimes_variants, Ty.mapOptLifetimes_variants] at h
+        simp only [Ty.variants.injEq] at h
+        rw [Ty.AnnEq, Ty.mapOptLifetimes_variants, Ty.mapOptLifetimes_variants,
+          Ty.eraseAnn_variants, Ty.eraseAnn_variants, Variants.map_optMap_map, Variants.map_optMap_map]
+        simp only [Ty.variants.injEq, List.map_map]
+        simp only [Ty.slots] at hs
+        refine ⟨h.1, ?_, Variants.slotDet ihV h.2.2 hs⟩
+        simp only [Function.comp_def, Ty.skel_mapOptLifetimes]
+        exact h.2.1
+    | _ => simp [Ty.mapOptLifetimes] at h
 
 /-- Two readings with equal skeletons whose slots `c` sends to the same names are one type after `c`, up to
     annotation lifetimes. -/
@@ -277,6 +314,12 @@ theorem Ty.closeLft_substLifetimes' (hidx : ∀ α, (βs.map σ).idxOf? (σ α) 
         LftVarConstraint.closeLft_substLifetimes' hidx]
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       intro k; simp only [Ty.close, Ty.substLifetimes, ih₀, ih₁]
+  | variants T τs V ihτ ihV =>
+      intro k
+      rw [Ty.close_variants, Ty.substLifetimes_variants, Ty.substLifetimes_variants, Ty.close_variants,
+        hlist τs ihτ k]
+      congr 1
+      exact Variants.map_optMap_comm fun υs hυs => hlist υs (ihV υs hυs) k
 
 theorem ofOpt_rename' (σ : Lifetime → Lifetime) (a : Option Lifetime) :
     (LftVar.ofOpt a).map (LftVar.rename σ) = LftVar.ofOpt (a.map σ) := by

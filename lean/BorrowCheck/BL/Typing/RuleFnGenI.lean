@@ -55,6 +55,10 @@ theorem _root_.BorrowCheck.BC.Ty.Moveable.closed {D : DeclCtx} {Δ Δ' : TyVarCt
   | symbolic e => exact .symbolic e
   | ifThenElse e _ _ ih₀ ih₁ =>
     subst e; simp only [Ty.WellFormed.ifThenElse_iff] at hw; exact .ifThenElse rfl (ih₀ hw.2.1) (ih₁ hw.2.2)
+  | variants e _ ih =>
+    subst e
+    have hV := (Ty.WellFormed.variants_inv hw).2
+    exact .variants rfl fun n υs hlu k hk => ih n υs hlu k hk (hV n υs hlu k hk)
 
 theorem _root_.BorrowCheck.BC.Copyable.closed {D : DeclCtx} {Δ Δ' : TyVarCtx} {τ : Ty} (h : Copyable D Δ τ)
     (hw : τ.WellFormed D .empty) : Copyable D Δ' τ := by
@@ -78,6 +82,10 @@ theorem _root_.BorrowCheck.BC.Copyable.closed {D : DeclCtx} {Δ Δ' : TyVarCtx} 
     subst e
     obtain ⟨-, -, hυs⟩ := Ty.WellFormed.cons_iff.1 hw
     exact .cons rfl fun k hk => ih k hk (hυs _ (List.getElem_mem hk))
+  | variants e _ ih =>
+    subst e
+    have hV := (Ty.WellFormed.variants_inv hw).2
+    exact .variants rfl fun n υs hlu k hk => ih n υs hlu k hk (hV n υs hlu k hk)
 
 theorem instDecl_tyArg_mem (ns : List Lifetime) (vs : List String) (t : Ty) {a : String} (ha : a ∈ vs) :
     (instDecl ns vs).tyArg (vs.map fun _ => t) a = some t := by

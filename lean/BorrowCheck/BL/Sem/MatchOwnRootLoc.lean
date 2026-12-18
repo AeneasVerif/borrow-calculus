@@ -209,6 +209,44 @@ theorem tagAt_adt (hd : Δ.HasTypeDecl T₀ T_d) (hne : T_d.constructors ≠ [])
   obtain ⟨h1, a, ha, rfl⟩ := h _ _ e
   exact ⟨h1, hl a ha⟩
 
+/-- EndOk's cell at a non-empty set of variants. -/
+theorem shareIn_variants_hdR {V : List (Option (List Ty))}
+    (hne : ∃ n υs, Variants.lookup V n = some υs) (d : CAtom → Bool) :
+    ∃ b alts, (shareIn ι (.variants T₀ τs V)).hdR d = .variant b alts := by
+  rw [shareIn_variants]
+  generalize hA : shareVariants ι.lft ι.args.shp ι.args.codeSk ι.args.codeAtoms ι.args.ty ι.sym 0 V = alts
+  have h : alts ≠ [] := by
+    obtain ⟨n, υs, hlu⟩ := hne
+    intro he
+    have hmem : (n, υs.map (shareIn ι)) ∈ alts := hA ▸ mem_shareVariants_iff.mpr ⟨υs, hlu, rfl⟩
+    rw [he] at hmem
+    cases hmem
+  exact ⟨_, alts, Share.hdR_variant h⟩
+
+theorem tagAt_variants {V : List (Option (List Ty))}
+    (hne : ∃ n υs, Variants.lookup V n = some υs) {w : World} {b' : Shape} {k : Nat}
+    (h : TagAt w (shareIn ι (.variants T₀ τs V)) b' k) :
+    b' = .adt T₀ (τs.map ι.shapeOf) ∧ ∃ υs, Variants.lookup V k = some υs := by
+  have e : ∃ alts, (shareIn ι (.variants T₀ τs V)).hdR (dead w) =
+      .variant (.adt T₀ (τs.map ι.shapeOf)) alts ∧ ∀ a ∈ alts, ∃ υs, Variants.lookup V a.1 = some υs := by
+    rw [shareIn_variants]
+    generalize hA : shareVariants ι.lft ι.args.shp ι.args.codeSk ι.args.codeAtoms ι.args.ty ι.sym 0 V = alts
+    have hn : alts ≠ [] := by
+      obtain ⟨n, υs, hlu⟩ := hne
+      intro he
+      have hmem : (n, υs.map (shareIn ι)) ∈ alts := hA ▸ mem_shareVariants_iff.mpr ⟨υs, hlu, rfl⟩
+      rw [he] at hmem
+      cases hmem
+    have hl : ∀ a ∈ alts, ∃ υs, Variants.lookup V a.1 = some υs := by
+      intro a ha
+      rw [← hA] at ha
+      obtain ⟨υs, hlu, -⟩ := mem_shareVariants_iff.mp ha
+      exact ⟨υs, hlu⟩
+    exact ⟨alts, Share.hdR_variant hn, hl⟩
+  obtain ⟨alts, e, hl⟩ := e
+  obtain ⟨h1, a, ha, rfl⟩ := h _ _ e
+  exact ⟨h1, hl a ha⟩
+
 local notation "TP" => tProp GF (LCode Loc BCK Shape)
 
 /-- The owner's witness, deeply normal with no pin on top and not void, below its type after unfolding

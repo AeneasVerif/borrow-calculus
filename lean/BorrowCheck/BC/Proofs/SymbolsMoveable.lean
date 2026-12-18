@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.BC.Proofs.Symbols
 public import BorrowCheck.BC.Proofs.Moveable
+public import BorrowCheck.BC.Proofs.LifetimeMaps
 
 @[expose] public section
 
@@ -15,6 +16,10 @@ theorem Ty.isMoveable_substSymbolicIds {D : DeclCtx} {Δ : TyVarCtx}
       (v.substSymbolicIds σ).Moveable D Δ ↔ v.Moveable D Δ)
     (motive_2 := fun vs =>
       ∀ v ∈ vs, (v.substSymbolicIds σ).Moveable D Δ ↔ v.Moveable D Δ)
+    (motive_3 := fun V => ∀ υs, some υs ∈ V →
+      ∀ v ∈ υs, (v.substSymbolicIds σ).Moveable D Δ ↔ v.Moveable D Δ)
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs →
+      ∀ v ∈ υs, (v.substSymbolicIds σ).Moveable D Δ ↔ v.Moveable D Δ)
     (t := v)
   case lit =>
     intro l
@@ -81,5 +86,14 @@ theorem Ty.isMoveable_substSymbolicIds {D : DeclCtx} {Δ : TyVarCtx}
     rcases List.mem_cons.mp hw with rfl | hw
     · exact ihv
     · exact ihvs w hw
+  case variants =>
+    intro T τs V _ ihV
+    rw [Ty.substSymbolicIds_variants, Ty.isMoveable_variants, Ty.isMoveable_variants,
+      Variants.forall_mem_map_optMap]
+    exact forall₂_congr fun υs hυs => forall₂_congr fun υ hυ => ihV υs hυs υ hυ
+  case nil => exact Variants.forall_nil
+  case cons => intro υs? V h₀ h; exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some => intro υs h; exact OptTys.forall_some h
 
 end BorrowCheck.BC

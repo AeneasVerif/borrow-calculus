@@ -63,6 +63,13 @@ theorem Ty.lifetimes_resolveIte : ∀ τ : Ty, ∀ x, x ∈ (τ.resolveIte s).li
     · simp at h
     · exact .inl (.inr (.inr ⟨τ', hτ', ihs τ' hτ' x hx⟩))
     · exact .inr (ih x hx)
+  case variants =>
+    intro _ _ V _ ihV x hx
+    rw [Ty.resolveIte_variants, Ty.mem_lifetimes_variants] at hx
+    obtain ⟨υs', hυs', υ', hυ', hx⟩ := hx
+    obtain ⟨υs, hυs, rfl⟩ := Variants.some_mem_map_optMap.mp hυs'
+    obtain ⟨υ, hυ, rfl⟩ := List.mem_map.mp hυ'
+    exact Ty.mem_lifetimes_variants.mpr ⟨υs, hυs, υ, hυ, ihV υs hυs υ hυ x hx⟩
   all_goals (intros; simp only [Ty.resolveIte, Ty.lifetimes, Finset.mem_union] at *; aesop)
 
 theorem Ty.resolveIte_resolveIte : ∀ τ : Ty, (τ.resolveIte s).resolveIte s = τ.resolveIte s := by
@@ -76,6 +83,11 @@ theorem Ty.resolveIte_resolveIte : ∀ τ : Ty, (τ.resolveIte s).resolveIte s =
     intro _ _ τs υs _ ih₂; simp only [Ty.resolveIte, List.map_map]; congr 1; exact List.map_congr_left ih₂
   case fnPtr =>
     intro _ _ τs τ ihs ih; simp only [Ty.resolveIte, List.map_map, ih]; congr 1; exact List.map_congr_left ihs
+  case variants =>
+    intro _ _ V _ ihV
+    rw [Ty.resolveIte_variants, Ty.resolveIte_variants, Variants.map_optMap_map]
+    congr 1
+    exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left (ihV υs hυs)
   all_goals intros; simp_all [Ty.resolveIte]
 
 theorem Ty.resolveIte_shiftLft : ∀ (τ : Ty) (c : Nat), (τ.shiftLft c).resolveIte s = (τ.resolveIte s).shiftLft c := by
@@ -93,6 +105,12 @@ theorem Ty.resolveIte_shiftLft : ∀ (τ : Ty) (c : Nat), (τ.shiftLft c).resolv
   case fnPtr =>
     intro _ _ τs τ ihs ih c; simp only [Ty.shiftLft, Ty.resolveIte, List.map_map, ih]; congr 1
     exact List.map_congr_left fun τ h => ihs τ h (c + 1)
+  case variants =>
+    intro _ _ V _ ihV c
+    rw [Ty.shiftLft_variants, Ty.resolveIte_variants, Ty.resolveIte_variants, Ty.shiftLft_variants,
+      Variants.map_optMap_map, Variants.map_optMap_map]
+    congr 1
+    exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left fun υ hυ => ihV υs hυs υ hυ c
   all_goals intros; simp_all [Ty.shiftLft, Ty.resolveIte]
 
 /-- A symbol-free type at images without conditionals has none. -/
@@ -138,6 +156,15 @@ theorem Ty.resolveIte_subst_fix : ∀ τ : Ty, ∀ σ : Subst, τ.symbolicIds = 
       simp only [Subst.shift, Ty.resolveIte_shiftLft, hσ a]
     simp only [Ty.subst, Ty.resolveIte, List.map_map, ih σ.shift hs.2 hσ']; congr 1
     exact List.map_congr_left fun τ' h => ihs τ' h σ.shift (hs' τ' h) hσ'
+  case variants =>
+    intro T τs V _ ihV σ hs hσ
+    rw [Ty.subst_variants, Ty.resolveIte_variants, Variants.map_optMap_map]
+    congr 1
+    refine Variants.map_optMap_congr fun υs hυs => List.map_congr_left fun υ hυ => ?_
+    have hsυ : υ.symbolicIds = ∅ := Finset.eq_empty_iff_forall_notMem.mpr fun x hx => by
+      have : x ∈ (Ty.variants T τs V).symbolicIds := Ty.mem_symbolicIds_variants.mpr ⟨υs, hυs, υ, hυ, hx⟩
+      simp [hs] at this
+    exact ihV υs hυs υ hυ σ hsυ hσ
 
 theorem TypeDecl.substParams_map_resolveIte (T_d : TypeDecl) (αs : List (Option Lifetime)) (τs : List Ty)
     (a : String) : (T_d.substParams αs (τs.map (Ty.resolveIte s))).tyVars a =
@@ -206,7 +233,7 @@ theorem SubtypeM.resolveIte_fnptr (hD : D.WellFormed) {Γ : LftCtx} {Α : LftSet
     (motive_2 := fun Γ m v a b _ => m = .fnptr → a.WellFormed D Δ → b.WellFormed D Δ →
       SubtypeMV D Δ Γ m v (a.resolveIte s) (b.resolveIte s))
     (motive_3 := fun _ _ _ _ _ => True)
-    ?s_refl ?s_trans ?s_literalValue ?s_mutBorrow ?s_shrBorrow ?s_resBorrow ?s_resBorrowActivate ?s_resBorrowRight ?s_mutLoan ?s_shrLoan ?s_shrLoanSubsumed ?s_resLoan ?s_resLoanActivate ?s_resLoanDeadRight ?s_box ?s_bot ?s_mutBorrowDeadRight ?s_shrBorrowDeadRight ?s_mutLoanDeadLeft ?s_mutLoanRightForget ?s_mutLoanRight ?s_shrLoanDeadLeft ?s_shrLoanRight ?s_tuple ?s_adt ?s_cons ?s_consAdt ?s_adtStruct ?s_fnPtr ?s_symbolicElim ?s_symbolicSubtype ?s_ifThenElse ?s_sharedBot ?s_sharedMutBorrowDeadRight ?s_sharedShrBorrowDeadRight ?s_sharedMutLoanRight ?s_sharedShrLoanLeft ?s_sharedResLoan ?s_sharedResLoanActivate ?v_covariant ?v_contravariant ?v_invariant ?f_subtype ?f_var ?f_box ?f_lit ?f_bot ?f_fnPtr ?f_tuple ?f_mutBorrow ?f_shrBorrow ?f_resBorrow ?f_mutLoan ?f_shrLoan ?f_resLoan ?f_adt ?f_cons ?f_struct ?f_symbolic ?f_ifThenElse h
+    ?s_refl ?s_trans ?s_literalValue ?s_mutBorrow ?s_shrBorrow ?s_resBorrow ?s_resBorrowActivate ?s_resBorrowRight ?s_mutLoan ?s_shrLoan ?s_shrLoanSubsumed ?s_resLoan ?s_resLoanActivate ?s_resLoanDeadRight ?s_box ?s_bot ?s_mutBorrowDeadRight ?s_shrBorrowDeadRight ?s_mutLoanDeadLeft ?s_mutLoanRightForget ?s_mutLoanRight ?s_shrLoanDeadLeft ?s_shrLoanRight ?s_tuple ?s_adt ?s_cons ?s_consAdt ?s_adtStruct ?s_fnPtr ?s_symbolicElim ?s_symbolicSubtype ?s_ifThenElse ?s_variants ?s_consVariants ?s_variantsCons ?s_variantsAdt ?s_sharedBot ?s_sharedMutBorrowDeadRight ?s_sharedShrBorrowDeadRight ?s_sharedMutLoanRight ?s_sharedShrLoanLeft ?s_sharedResLoan ?s_sharedResLoanActivate ?v_covariant ?v_contravariant ?v_invariant ?f_subtype ?f_var ?f_box ?f_lit ?f_bot ?f_fnPtr ?f_tuple ?f_mutBorrow ?f_shrBorrow ?f_resBorrow ?f_mutLoan ?f_shrLoan ?f_resLoan ?f_adt ?f_cons ?f_struct ?f_symbolic ?f_ifThenElse ?f_variants h
   case s_refl => intro _ _ _ _ _ _ _; exact .refl
   case s_trans =>
     intro _ _ _ _ _ _ p0 _ ih0 ih1 hm ha hb
@@ -395,6 +422,105 @@ theorem SubtypeM.resolveIte_fnptr (hD : D.WellFormed) {Γ : LftCtx} {Α : LftSet
     split
     · exact ih2 hm ha'.2.1 hb'.2.1
     · exact ih3 hm ha'.2.2 hb'.2.2
+  case s_variants =>
+    intro _ _ _ _ _ T T_d τs τs' V V' σ p0 p1 hd hlenτ harity hcompτ hVlen hV'len hsub hlenυ _ hσ
+      hlenυ' hcompυ' ih hm ha hb
+    subst p0 p1 hσ
+    have hwa : ∀ n υs, Variants.lookup V n = some υs → ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := by
+      cases ha with
+      | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw
+      | _ => cases ‹_›
+    have hwb : ∀ n υs', Variants.lookup V' n = some υs' → ∀ k (hk : k < υs'.length), υs'[k].WellFormed D Δ := by
+      cases hb with
+      | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw
+      | _ => cases ‹_›
+    rw [Ty.resolveIte_variants, Ty.resolveIte_variants]
+    refine .variants rfl rfl hd hlenτ harity hcompτ (by simpa using hVlen) (by simpa using hV'len)
+      (fun n hn => by
+        rw [Ne, Variants.lookup_map_optMap_eq_none] at hn ⊢
+        exact hsub n hn)
+      (fun n υs₁ υs₂ ⟨h₁, h₂⟩ => by
+        obtain ⟨υs, hn, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₁
+        obtain ⟨υs', hn', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₂
+        simpa using hlenυ n υs υs' ⟨hn, hn'⟩)
+      (fun n υs₁ υs₂ ⟨h₁, h₂⟩ k hk₁ hk₂ => by
+        obtain ⟨υs, hn, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₁
+        obtain ⟨υs', hn', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₂
+        have hk : k < υs.length := by simpa using hk₁
+        have hk' : k < υs'.length := by simpa using hk₂
+        simp only [List.getElem_map]
+        exact ih n υs υs' ⟨hn, hn'⟩ k hk hk' hm (hwa n υs hn k hk) (hwb n υs' hn' k hk'))
+      rfl
+      (fun n υs₂ ⟨h₁, h₂⟩ => by
+        obtain ⟨υs', hn', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₂
+        simpa using hlenυ' n υs' ⟨Variants.lookup_map_optMap_eq_none.mp h₁, hn'⟩)
+      (fun n υs₂ ⟨h₁, h₂⟩ k hk₂ hkf => by
+        obtain ⟨υs', hn', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₂
+        have hk' : k < υs'.length := by simpa using hk₂
+        have hwk := hwb n υs' hn' k hk'
+        simp only [List.getElem_map]
+        exact (hcompυ' n υs' ⟨Variants.lookup_map_optMap_eq_none.mp h₁, hn'⟩ k hk' hkf).trans
+          (Compat.ofShape hwk (Ty.WellFormed.resolveIte s hwk) (hwk.formed.shape_resolveIte s).symm))
+  case s_consVariants =>
+    intro _ _ _ _ _ T T_d n τs υs V p0 p1 hd hVlen hn hnone _ _ _
+    subst p0 p1
+    rw [Ty.resolveIte_variants]
+    simp only [Ty.resolveIte]
+    exact .consVariants rfl rfl hd (by simpa using hVlen)
+      (Variants.lookup_map_optMap_eq_some.mpr ⟨υs, hn, rfl⟩)
+      (fun n' hne => Variants.lookup_map_optMap_eq_none.mpr (hnone n' hne))
+  case s_variantsCons =>
+    intro _ _ _ _ _ T T_d n τs τs' υs υs' V p0 p1 hd hVlen hlenτ hcompτ hn hnone hlenυ _ ih hm ha hb
+    subst p0 p1
+    have hwa : ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := by
+      cases ha with
+      | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw n υs hn
+      | _ => cases ‹_›
+    have hwb := (Ty.WellFormed.cons_iff.1 hb).2.2
+    rw [Ty.resolveIte_variants]
+    simp only [Ty.resolveIte]
+    refine .variantsCons rfl rfl hd (by simpa using hVlen) hlenτ hcompτ
+      (Variants.lookup_map_optMap_eq_some.mpr ⟨υs, hn, rfl⟩)
+      (fun n' hne => Variants.lookup_map_optMap_eq_none.mpr (hnone n' hne))
+      (by simpa using hlenυ) (fun k hk => ?_)
+    have hk₀ : k < υs.length := by simpa using hk
+    have hk' : k < υs'.length := hlenυ ▸ hk₀
+    simp only [List.getElem_map]
+    exact ih k hk₀ hm (hwa k hk₀) (hwb _ (List.getElem_mem hk'))
+  case s_variantsAdt =>
+    intro Γc Αc mc _ _ T T_d αs' τs τs' V σ p0 p1 hd hα hlenτ harity hcompτ hVlen hσ hlenυ hsubυ ih hm ha hb
+    subst p0 p1 hσ
+    have hwa : ∀ n υs, Variants.lookup V n = some υs → ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := by
+      cases ha with
+      | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw
+      | _ => cases ‹_›
+    have hwτ' := (Ty.WellFormed.adt_iff.1 hb).2.1
+    have hbR := Ty.WellFormed.resolveIte s hb
+    rw [Ty.resolveIte_variants]
+    simp only [Ty.resolveIte] at hbR ⊢
+    refine .variantsAdt rfl rfl hd hα (by simpa using hlenτ) (by simpa using harity) (fun j hj => ?_)
+      (by simpa using hVlen) rfl (fun n υs₁ h₁ => ?_) (fun n υs₁ h₁ k hk₁ hkf => ?_)
+    · have hj' : j < τs'.length := hlenτ ▸ hj
+      have hw := hwτ' _ (List.getElem_mem hj')
+      simp only [List.getElem_map]
+      exact (hcompτ j hj).trans (Compat.ofShape hw (Ty.WellFormed.resolveIte s hw) (hw.formed.shape_resolveIte s).symm)
+    · obtain ⟨υs, hn, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₁
+      simpa using hlenυ n υs hn
+    · obtain ⟨υs, hn, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₁
+      have hk : k < υs.length := by simpa using hk₁
+      have hnlt : n < T_d.constructors.length := hVlen ▸ Variants.lt_length_of_lookup hn
+      have hwk := hwa n υs hn k hk
+      have hsk := hsubυ n υs hn k hk hkf
+      have hwf := hsk.wf_fwd hD hwk
+      have hF : ((T_d.ctor n).fields[k] : Ty) ∈ (T_d.ctor n).types := by
+        simp only [Constructor.types]; exact List.mem_map_of_mem (List.getElem_mem hkf)
+      have hk3 : k < (T_d.fieldTypes n αs' (τs'.map (Ty.resolveIte s))).length := by
+        simpa [TypeDecl.fieldTypes, Constructor.types] using hkf
+      have hY := TypeDecl.fieldTypes_wellFormed hD hd hbR k hk3
+      simp only [TypeDecl.fieldTypes, Constructor.types, List.getElem_map] at hY
+      have L := TypeDecl.field_resolveIte_le s hD hd hnlt hF hwτ' hwf hY mc Γc Αc
+      simp only [List.getElem_map]
+      exact .trans (ih n υs hn k hk hkf hm hwk hwf) L.1
   case s_sharedBot => intro _ _ _ _ _ _ p0 _ _ hm _ _; rw [hm] at p0; cases p0
   case s_sharedMutBorrowDeadRight => intro _ _ _ _ _ _ _ _ p0 _ _ _ hm _ _; rw [hm] at p0; cases p0
   case s_sharedShrBorrowDeadRight => intro _ _ _ _ _ _ _ p0 _ _ _ hm _ _; rw [hm] at p0; cases p0

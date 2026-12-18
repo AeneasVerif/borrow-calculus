@@ -151,6 +151,17 @@
 /// Constructor application: T.C_n⟨τ⃗⟩ υ⃗; type arguments record layout only.
 #let tcons(adt, n, t, fs) = $#dcons(adt, n) chevron.l #t chevron.r #fs$
 
+/// Set of variants: T⟨τ⃗⟩.{ V(n)‾ }, given the element (e.g. V(n));
+/// type arguments record layout only.
+#let tvariants(adt, t, elem) = $#adt chevron.l #t chevron.r . {#ov(elem)}$
+
+/// Set of variants with explicit contents: T⟨τ⃗⟩.{ contents }
+/// (e.g. {C_n υ⃗, ...}, or {V(m)‾, C_n υ⃗}).
+#let tvariantsset(adt, t, content) = $#adt chevron.l #t chevron.r . {#content}$
+
+/// The field types of the n-th constructor in a set of variants V (or none).
+#let vlookup(vs, n) = $#vs (#n)$
+
 /// Boxed type: Box τ
 #let tbox(t) = $#kw("Box") #t$
 
@@ -381,7 +392,8 @@
   \{ #branches thin #fallback \}$
 
 /// Case analysis: match p { branches }, without a fallback. In BC, Eval-Match-Adt
-/// requires every constructor; Eval-Match-Cons requires the selected branch.
+/// requires every constructor; Eval-Match-Cons requires the selected branch;
+/// Eval-Match-Variants requires the constructors of the set.
 #let ematch(p, branches) = $#kw("match") thin #p thin \{ #branches \}$
 
 /// Loop: loop { b }
@@ -785,6 +797,10 @@
 #let avdsb(a, t0, t, v) = $#kw("DSB") thin #a thin #t0 thin #t thin #v$
 
 #let avadt(adt, n, cons, l, t, vs) = $#kw("Adt") thin #adt thin #n thin #cons thin #l thin #t thin #vs$
+
+/// LLBCα set of variants: Variants T n ⟨τ⃗⟩ υ⃗ V (actual constructor C_n with field
+/// values υ⃗; V gives the field types of the other variants of the set)
+#let avvariants(adt, n, t, vs, V) = $#kw("Variants") thin #adt thin #n thin #t thin #vs thin #V$
 
 #let avbox(v) = $#kw("Box") #v$
 

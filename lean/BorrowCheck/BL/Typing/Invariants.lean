@@ -144,6 +144,21 @@ theorem copy_all : ∀ {τ τ' : Ty}, Copy D Δ τ τ' → τ.allLifetimes Q →
     intro σ hσ
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hσ
     exact copy_all (hc i (hlen ▸ hi)) (h _ (List.getElem_mem _))
+  | _, _, .variants e e' _ hnone hlen hc, h => by
+    subst e e'
+    simp only [Ty.allLifetimes] at h ⊢
+    intro υs' hυs' υ hυ
+    obtain ⟨n, hlu'⟩ := Variants.exists_lookup_of_mem hυs'
+    cases hlu : Variants.lookup _ n with
+    | none =>
+      have := (hnone n).mp hlu
+      rw [hlu'] at this
+      cases this
+    | some υs =>
+      obtain ⟨k, hk', rfl⟩ := List.getElem_of_mem hυ
+      have hkl := hlen n υs υs' ⟨hlu, hlu'⟩
+      exact copy_all (hc n υs υs' ⟨hlu, hlu'⟩ k (by omega) hk')
+        (h υs (Variants.lookup_mem hlu) _ (List.getElem_mem (by omega)))
 
 def EnvAll (Q : Option LftVar → Prop) (Ω : Env) : Prop := ∀ x τ, (x, τ) ∈ Ω.bindings → τ.allLifetimes Q
 
@@ -412,6 +427,14 @@ theorem matchCons_valid {Γ : LftCtx} {T : String} {T_d : TypeDecl} {k : Nat} {�
   refine Ty.substDecl_allValid f (fun a ha => ?_) h.2
   exact LftValidV_ofOpt.mp (h.1 _ (List.mem_map_of_mem ha))
 
+/-- The constructor a variant-set match writes has valid lifetimes when the variant set matched has. -/
+theorem matchVariants_valid {Γ : LftCtx} {T : String} {k : Nat} {τs : List Ty}
+    {V : List (Option (List Ty))} {υs : List Ty}
+    (h : (Ty.variants T τs V).ValidLifetimes Γ) (hlu : Variants.lookup V k = some υs) :
+    (Ty.cons T k τs υs).ValidLifetimes Γ := by
+  simp only [Ty.ValidLifetimes, Ty.allLifetimes] at h ⊢
+  exact h υs (Variants.lookup_mem hlu)
+
 end I1
 
 section Generic
@@ -432,6 +455,11 @@ structure Preserves (D : DeclCtx) (Δ : TyVarCtx) (Inv : LftCtx → Env → Prop
     {τs : List Ty}, Env.PlaceProj Γ Ω p .immut (.adt T (αs.map LftVar.ofOpt) τs) π → D.HasTypeDecl T T_d →
     k < T_d.constructors.length → Env.Write Ω π (.cons T k τs ((T_d.ctor k).types.map (Ty.subst (T_d.substParams αs τs)))) Ω' →
     Inv Γ Ω → Inv Γ Ω'
+  matchVariants : ∀ {Γ Ω Ω' p π} {T : String} {T_d : TypeDecl} {k : Nat} {τs : List Ty}
+    {V : List (Option (List Ty))} {υs : List Ty},
+    Env.PlaceProj Γ Ω p .immut (.variants T τs V) π → D.HasTypeDecl T T_d →
+    k < T_d.constructors.length → Variants.lookup V k = some υs →
+    Env.Write Ω π (.cons T k τs υs) Ω' → Inv Γ Ω → Inv Γ Ω'
   loop : ∀ {Γ Γ_f Ω Ω_f}, Γ.Le Γ_f → Env.Subtype D Δ Γ Ω Ω_f → Env.ValidLifetimes Γ_f Ω_f →
     Inv Γ Ω → Inv Γ_f Ω_f
   expand : ∀ {Γ Ω Ω' s b}, Env.Expand s b Ω Ω' → Inv Γ Ω → Inv Γ Ω'
@@ -500,6 +528,33 @@ theorem Preserves.stmt (H : Preserves D Δ Inv) : ∀ {Γ : LftCtx} {Ω : Env} {
       rw [Set.mem_iUnion₂] at hm
       obtain ⟨k, hk, hm⟩ := hm
       exact hinv k hk r Γ' Ω' hm
+  | Γ, _, _, _, .matchVariants (V := V) (branches := branches) (Ωs := Ωs) (Outs := Outs)
+      e hp hT hk hcov hw hb hsub, hi => by
+    have ih : ∀ k (hk' : k ∈ branches), ∃ O : Set Outcome,
+        (∀ υs, Variants.lookup V k = some υs →
+          O ⊆ Outs k hk' ∧ EvalBlock D Δ Γ (Ωs k hk') branches[k] O ∧ OutInv Inv O) ∧
+        (Variants.lookup V k = none → O = ∅) := by
+      intro k hk'
+      cases hlu : Variants.lookup V k with
+      | none => exact ⟨∅, fun _ h => by simp at h, fun _ => rfl⟩
+      | some υs =>
+        obtain ⟨O, hO, hev, hinv⟩ := H.block (hb k hk' υs hlu) (H.matchVariants hp hT (hk k hk') hlu (hw k hk' υs hlu) hi)
+        exact ⟨O, fun _ _ => ⟨hO, hev, hinv⟩, fun h => by simp at h⟩
+    choose O hO using ih
+    refine ⟨⋃ k, ⋃ hk', O k hk', ?_, ?_, ?_⟩
+    · refine Set.iUnion₂_subset fun k hk' => ?_
+      cases hlu : Variants.lookup V k with
+      | none => rw [(hO k hk').2 hlu]; exact Set.empty_subset _
+      | some υs => exact ((hO k hk').1 υs hlu).1.trans (hsub k hk' υs hlu)
+    · exact .matchVariants e hp hT hk hcov hw
+        (fun k hk' υs hlu => ((hO k hk').1 υs hlu).2.1)
+        (fun k hk' _ _ => Set.subset_iUnion₂ (s := fun k hk' => O k hk') k hk')
+    · intro r Γ' Ω' hm
+      rw [Set.mem_iUnion₂] at hm
+      obtain ⟨k, hk', hm⟩ := hm
+      cases hlu : Variants.lookup V k with
+      | none => rw [(hO k hk').2 hlu] at hm; exact hm.elim
+      | some υs => exact ((hO k hk').1 υs hlu).2.2 r Γ' Ω' hm
   | _, _, _, _, .loop e hle hsub hv hb hout e', hi => by
     subst e'
     obtain ⟨O, hO, hev, hinv⟩ := H.block hb (H.loop hle hsub hv hi)
@@ -658,6 +713,7 @@ theorem preserves_names (L : List String) :
   assign hrv _ _ hw hn := (write_names hw).trans ((evalRv_names hrv).trans hn)
   write _ _ _ hw hn := (write_names hw).trans hn
   matchAdt _ _ _ hw hn := (write_names hw).trans hn
+  matchVariants _ _ _ _ hw hn := (write_names hw).trans hn
   loop _ hs _ hn := (subtype_names hs).symm.trans hn
   expand he hn := (forall₂_names he).symm.trans hn
 

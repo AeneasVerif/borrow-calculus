@@ -168,6 +168,7 @@ theorem Ty.shape_substDecl {T_d : TypeDecl}
           ihTail (fun w hw => ih w (by simp [hw]))⟩
   refine Ty.induct ?cLit ?cVar ?cMutBorrow ?cMutLoan ?cShrBorrow ?cShrLoan
     ?cResBorrow ?cResLoan ?cBox ?cTuple ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
+        ?cVariants
   case cLit => intro _ _ _ _ _ _; simp only [Ty.substDecl]
   case cVar =>
       intro a αs αs' τs τs' hτ
@@ -235,6 +236,10 @@ theorem Ty.shape_substDecl {T_d : TypeDecl}
   case cIfThenElse =>
       intro _ _ _ ih₀ _ αs αs' τs τs' hτ
       simpa only [Ty.substDecl, Ty.shape] using ih₀ αs αs' τs τs' hτ
+  case cVariants =>
+      intro _ vs _ ihτ _ αs αs' τs τs' hτ
+      simp only [Ty.substDecl_variants, Ty.shape, Shape.adt.injEq, true_and]
+      exact hmap vs ihτ αs αs' τs τs' hτ
 
 /-- `TypeDecl.fieldTypes` is defined independently of the instantiation arguments, and the
     resulting field types have argument-independent shapes (see `Ty.shape_substDecl`). -/
@@ -268,6 +273,8 @@ def Ty.adtArity (D : DeclCtx) : Ty → Option (String × Nat × Nat)
   | .shrLoan _ τ => τ.adtArity D
   | .resLoan _ _ _ _ τ_f => τ_f.adtArity D
   | .ifThenElse _ τ₀ _ => τ₀.adtArity D
+  | .variants T τs _ =>
+      (D.types.find? (·.name = T)).map fun T_d => (T, T_d.lifetimes.length, τs.length)
   | _ => none
 
 /-- The ADT identity of the target of a subtyping step is inherited by its
@@ -290,14 +297,14 @@ private theorem SubtypeM.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
-    ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants ?consVariants ?variantsCons ?variantsAdt
     ?sharedShrLoanLeft ?sharedBot
     ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
     ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
     ?covariant ?contravariant ?invariant
     ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-    ?fSymbolic ?fIfThenElse h x hx
+    ?fSymbolic ?fIfThenElse ?fVariants h x hx
   case literalValue =>
       intro Γ Α _ v₀ v₁ lit he₀ he₁ x hx
       subst v₁
@@ -324,6 +331,24 @@ private theorem SubtypeM.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       intro _ _ _ _ _ he₀
       subst he₀
       exact fun _ hx => hx
+  case variants =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hlenτ _ _ _ _ _ _ _ _ _ _ _ x hx
+      subst he₀; subst he₁
+      simpa only [Ty.adtArity, hlenτ] using hx
+  case consVariants =>
+      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ x hx
+      subst he₀; subst he₁
+      simpa only [Ty.adtArity] using hx
+  case variantsCons =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ hlenτ _ _ _ _ _ _ x hx
+      subst he₀; subst he₁
+      simpa only [Ty.adtArity, hlenτ] using hx
+  case variantsAdt =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hlenτ _ _ _ _ _ _ _ x hx
+      subst he₀; subst he₁
+      unfold DeclCtx.HasTypeDecl at hd
+      simpa only [Ty.adtArity, hd, Option.map_some, List.length_map, hlenα, hlenτ] using hx
+  case fVariants => intros; trivial
   case resLoan =>
       intros
       rename_i he₀ he₁ _ _ _ _ _ _ _ ihf x hx
@@ -541,6 +566,21 @@ private theorem Compat.consFoldRec {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n
   intro k hk
   exact Compat.symm (hfields k (by omega) hk)
 
+/-- A set of variants whose recursive well-formedness holds folds into the ADT
+    it belongs to. -/
+private theorem Compat.variantsFoldRec {D : DeclCtx} {Δ : TyVarCtx} {T : String}
+    {T_d : TypeDecl} {τs : List Ty} {V : List (Option (List Ty))}
+    (h : (Ty.variants T τs V).WellFormedL D Δ) (hd : D.HasTypeDecl T T_d) :
+    Compat D (.variants T τs V) (.adt T (List.replicate T_d.lifetimes.length none) τs) := by
+  rw [Ty.WellFormedL.variants_iff] at h
+  obtain ⟨-, ⟨T_d', hd', hlenτ, hV, hlen, hcomp⟩, -⟩ := h
+  have heq := hd.unique hd'
+  subst T_d'
+  exact Compat.variantsAdt (αs' := List.replicate T_d.lifetimes.length none) rfl
+    (by simp) hd (by simp) rfl hlenτ.symm (fun _ _ => .refl) hV.symm rfl
+    (fun n υs h => (hlen n υs h).symm)
+    (fun n υs h k hk hk' => Compat.symm (hcomp n υs h k hk hk'))
+
 private def Ty.outerWrappers : Ty → Nat
   | .mutLoan _ τ => τ.outerWrappers + 1
   | .shrLoan _ τ => τ.outerWrappers + 1
@@ -548,6 +588,7 @@ private def Ty.outerWrappers : Ty → Nat
   | .resBorrow _ _ _ _ => 1
   | .bot τ => τ.outerWrappers + 1
   | .cons _ _ _ _ => 1
+  | .variants _ _ _ => 1
   | .symbolic _ _ => 1
   | .ifThenElse _ τ₀ _ => τ₀.outerWrappers + 1
   | _ => 0
@@ -611,6 +652,13 @@ theorem Compat.ofShapeRec {D : DeclCtx} {Δ : TyVarCtx} : ∀ {v₀ v₁ : Ty},
       exact Compat.trans (Compat.consFoldRec h₀ hd)
         (Compat.ofShapeRec (h₀.ofCons hd (by simp)) h₁ hc hc₁
           (by simpa only [Ty.shape] using h))
+  | .variants T τs V, _, h₀, h₁, hc₀, hc₁, h => by
+      obtain ⟨T_d, hd, -⟩ := (Ty.WellFormedL.variants_iff.mp h₀).2.1
+      have hc : (Ty.adt T (List.replicate T_d.lifetimes.length none) τs).Closed :=
+        ⟨by simp, hc₀.1⟩
+      exact Compat.trans (Compat.variantsFoldRec h₀ hd)
+        (Compat.ofShapeRec (h₀.ofVariants hd (by simp)) h₁ hc hc₁
+          (by simpa only [Ty.shape] using h))
   -- Outer loans and bottoms on the left.
   | .mutLoan α _, _, h₀, h₁, hc₀, hc₁, h => by
       obtain ⟨α', rfl⟩ := LftVar.LC_nil_exists hc₀.1
@@ -658,6 +706,14 @@ theorem Compat.ofShapeRec {D : DeclCtx} {Δ : TyVarCtx} : ∀ {v₀ v₁ : Ty},
         (Compat.ofShapeRec h₀ (h₁.ofCons hd (by simp)) hc₀ hc
           (by simpa only [Ty.shape] using h))
         (Compat.symm (Compat.consFoldRec h₁ hd))
+  | _, .variants T τs V, h₀, h₁, hc₀, hc₁, h => by
+      obtain ⟨T_d, hd, -⟩ := (Ty.WellFormedL.variants_iff.mp h₁).2.1
+      have hc : (Ty.adt T (List.replicate T_d.lifetimes.length none) τs).Closed :=
+        ⟨by simp, hc₁.1⟩
+      exact Compat.trans
+        (Compat.ofShapeRec h₀ (h₁.ofVariants hd (by simp)) hc₀ hc
+          (by simpa only [Ty.shape] using h))
+        (Compat.symm (Compat.variantsFoldRec h₁ hd))
   | _, .mutLoan α _, h₀, h₁, hc₀, hc₁, h => by
       obtain ⟨α', rfl⟩ := LftVar.LC_nil_exists hc₁.1
       rw [← LftVar.monadLift_eq_ofOpt]
@@ -905,13 +961,14 @@ theorem SubtypeM.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSe
     ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
-    ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants ?consVariants
+        ?variantsCons ?variantsAdt
     ?sharedShrLoanLeft ?sharedBot
     ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
     ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
     ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-    ?fSymbolic ?fIfThenElse h
+    ?fSymbolic ?fIfThenElse ?fVariants h
   case literalValue =>
       intros
       exact (Compat.literalValue (D := D) (by assumption) (by assumption)).toShape
@@ -935,6 +992,35 @@ theorem SubtypeM.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSe
   case fIfThenElse => intros; trivial
   case refl =>
       intros; rename_i he₀; subst he₀; rfl
+  case variants =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hlenτ _ hτs _ _ _ _ _ _ _ _ _
+      subst he₀; subst he₁
+      simp only [Ty.shape, Shape.adt.injEq, true_and]
+      apply List.ext_getElem
+      · simpa using hlenτ
+      · intro j hj hj'
+        simpa only [List.getElem_map] using (hτs j (by simpa using hj)).toShape
+  case consVariants =>
+      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _
+      subst he₀; subst he₁
+      simp only [Ty.shape]
+  case variantsCons =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ hlenτ hτs _ _ _ _ _
+      subst he₀; subst he₁
+      simp only [Ty.shape, Shape.adt.injEq, true_and]
+      apply List.ext_getElem
+      · simpa using hlenτ
+      · intro j hj hj'
+        simpa only [List.getElem_map] using (hτs j (by simpa using hj)).toShape
+  case variantsAdt =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ hlenτ _ hτs _ _ _ _ _
+      subst he₀; subst he₁
+      simp only [Ty.shape, Shape.adt.injEq, true_and]
+      apply List.ext_getElem
+      · simpa using hlenτ
+      · intro j hj hj'
+        simpa only [List.getElem_map] using (hτs j (by simpa using hj)).toShape
+  case fVariants => intros; trivial
   case resLoan =>
       intros
       rename_i he₀ he₁ _ _ _ _ _ _ ihc _
@@ -1194,6 +1280,7 @@ theorem LftDead.kill_mono {Γ : LftCtx}
   rcases γ with _ | γ
   · exact h
   · exact h.killSet_mono {γ}
+
 /-! ### Context weakening
 
 `Ctx.Le Γ Δ` holds when `Δ` *derives* every stored constraint of `Γ` and turns every
@@ -1413,13 +1500,14 @@ theorem subtypeBlock_change_alpha {D : DeclCtx} {Δ : TyVarCtx} :
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
       ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants ?consVariants
+          ?variantsCons ?variantsAdt
       ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
       ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow
       ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse,
+      ?fSymbolic ?fIfThenElse ?fVariants,
     @Forgettable.recAll D Δ
       (fun Γ Α m v₀ v₁ _ =>
         ∀ Α' : LftSet, LftSet.Retarget Γ Α Α' → SubtypeM D Δ Γ Α' m v₀ v₁)
@@ -1431,13 +1519,14 @@ theorem subtypeBlock_change_alpha {D : DeclCtx} {Δ : TyVarCtx} :
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
       ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants ?consVariants
+          ?variantsCons ?variantsAdt
       ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
       ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow
       ?fShrBorrow ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse⟩
+      ?fSymbolic ?fIfThenElse ?fVariants⟩
   case literalValue => intros; exact .literalValue (by assumption) (by assumption)
   case symbolicElim =>
       intros; rename_i he₀ he₁ hne _ _
@@ -1607,6 +1696,25 @@ theorem subtypeBlock_change_alpha {D : DeclCtx} {Δ : TyVarCtx} :
   case fIfThenElse =>
       intros; rename_i hv _ _ ih₀ ih₁ Α'' hΑ''
       exact .ifThenElse hv (ih₀ Α'' hΑ'') (ih₁ Α'' hΑ'')
+  case variants =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hlenτ harity hτs hV hV' hnone hlenυ _ hσ hlen
+        hcomp
+        ih Α'' hΑ''
+      exact .variants he₀ he₁ hT hlenτ harity hτs hV hV' hnone hlenυ
+        (fun n υs υs' h k hk hk' => ih n υs υs' h k hk hk' Α'' hΑ'') hσ hlen hcomp
+  case consVariants =>
+      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hV hn hnone Α'' hΑ''
+      exact .consVariants he₀ he₁ hT hV hn hnone
+  case variantsCons =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hV hlenτ hτs hn hnone hlenυ _ ih Α'' hΑ''
+      exact .variantsCons he₀ he₁ hT hV hlenτ hτs hn hnone hlenυ (fun k hk => ih k hk Α'' hΑ'')
+  case variantsAdt =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hα hlenτ harity hτs hV hσ hlen _ ih Α'' hΑ''
+      exact .variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hσ hlen
+        (fun n υs h k hk hk' => ih n υs h k hk hk' Α'' hΑ'')
+  case fVariants =>
+      intro _ _ _ _ _ _ _ _ he hT hτ hV hlen _ ih Α'' hΑ''
+      exact .variants he hT hτ hV hlen fun n υs h k hk => ih n υs h k hk Α'' hΑ''
 
 /-- **Retargeting the enclosing shared-loan set of a forgettability
     derivation** (`subtypeBlock_change_alpha`). -/
@@ -1778,14 +1886,14 @@ theorem SubtypeM.fnptr_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt ?adtStruct ?fnPtr
-    ?symbolicElim ?symbolicSubtype ?ifThenElse
+    ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants ?consVariants ?variantsCons ?variantsAdt
     ?sharedShrLoanLeft ?sharedBot
     ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
     ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
     ?covariant ?contravariant ?invariant
     ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-    ?fSymbolic ?fIfThenElse h rfl Α'
+    ?fSymbolic ?fIfThenElse ?fVariants h rfl Α'
   case refl => intros; rename_i he₀ _ _; exact .reflOld he₀
   case transRule =>
       intros; rename_i ih₀ ih₁ hm Α''
@@ -1924,6 +2032,23 @@ theorem SubtypeM.fnptr_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case fFnPtr => intros; trivial
   case fSymbolic => intros; trivial
   case fIfThenElse => intros; trivial
+  case variants =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hlenτ harity hτs hV hV' hnone hlenυ _ hσ hlen
+        hcomp
+        ih hm Α''
+      exact .variants he₀ he₁ hT hlenτ harity hτs hV hV' hnone hlenυ
+        (fun n υs υs' h k hk hk' => ih n υs υs' h k hk hk' hm Α'') hσ hlen hcomp
+  case consVariants =>
+      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hV hn hnone hm Α''
+      exact .consVariants he₀ he₁ hT hV hn hnone
+  case variantsCons =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hV hlenτ hτs hn hnone hlenυ _ ih hm Α''
+      exact .variantsCons he₀ he₁ hT hV hlenτ hτs hn hnone hlenυ (fun k hk => ih k hk hm Α'')
+  case variantsAdt =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hα hlenτ harity hτs hV hσ hlen _ ih hm Α''
+      exact .variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hσ hlen
+        (fun n υs h k hk hk' => ih n υs h k hk hk' hm Α'')
+  case fVariants => intros; trivial
 
 /-- **Retargeting the enclosing shared-loan set** of a regular subtyping derivation. -/
 theorem Subtype.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -2016,13 +2141,14 @@ theorem subtypeBlock_mode_mono {D : DeclCtx} {Δ : TyVarCtx} :
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
       ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants ?consVariants
+          ?variantsCons ?variantsAdt
       ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
       ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse
+      ?fSymbolic ?fIfThenElse ?fVariants
   case refl => intros; rename_i he _ _; exact .reflOld he
   case transRule =>
       intros; rename_i ih₀ ih₁ m hm
@@ -2157,6 +2283,23 @@ theorem subtypeBlock_mode_mono {D : DeclCtx} {Δ : TyVarCtx} :
   case fFnPtr => intros; trivial
   case fSymbolic => intros; trivial
   case fIfThenElse => intros; trivial
+  case variants =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hlenτ harity hτs hV hV' hnone hlenυ _ hσ hlen
+        hcomp
+        ih m hm
+      exact .variants he₀ he₁ hT hlenτ harity hτs hV hV' hnone hlenυ
+        (fun n υs υs' h k hk hk' => ih n υs υs' h k hk hk' m hm) hσ hlen hcomp
+  case consVariants =>
+      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hV hn hnone m hm
+      exact .consVariants he₀ he₁ hT hV hn hnone
+  case variantsCons =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hV hlenτ hτs hn hnone hlenυ _ ih m hm
+      exact .variantsCons he₀ he₁ hT hV hlenτ hτs hn hnone hlenυ (fun k hk => ih k hk m hm)
+  case variantsAdt =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hα hlenτ harity hτs hV hσ hlen _ ih m hm
+      exact .variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hσ hlen
+        (fun n υs h k hk hk' => ih n υs h k hk hk' m hm)
+  case fVariants => intros; trivial
 
 /-- A derivation in a mode is one in every larger mode. -/
 theorem SubtypeM.mode_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}

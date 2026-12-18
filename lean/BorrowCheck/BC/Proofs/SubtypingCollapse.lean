@@ -428,13 +428,14 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
       ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants ?consVariants
+          ?variantsCons ?variantsAdt
       ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
       ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
       ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?ffnPtr
-      ?fsymbolic ?fifThenElse,
+      ?fsymbolic ?fifThenElse ?fvariants,
     @Forgettable.recAll D Δ
       (fun Γ Α m τ τ' _ =>
       ∀ {σ : Lifetime → Lifetime} {Ξ' : LftCtx} [hσ : LftMorphI σ Γ Ξ'],
@@ -454,13 +455,14 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
       ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants ?consVariants
+          ?variantsCons ?variantsAdt
       ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
       ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fsubtype ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
       ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot ?ffnPtr
-      ?fsymbolic ?fifThenElse⟩
+      ?fsymbolic ?fifThenElse ?fvariants⟩
   case literalValue =>
       intro Γ Α _ v₀ v₁ lit hs ht σ Ξ' hσ
       subst hs; subst ht
@@ -936,6 +938,89 @@ theorem subtypeBlock_collapse {Δ : TyVarCtx} :
       have ih := ih (σ := σ) (hσ := ⟨hσ.out.kill _⟩)
       simp only [Ty.substLifetimes, LftVar.map_rename_bind]
       exact .sharedMutLoanRightOld rfl rfl rfl ih
+  case variants =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ h₀ h₁ hd hlenτ harity hargs hV hV' hnone hlenυ _ hσd hlen'
+        hcomp ih σ Ξ' hσ
+      subst h₀ h₁ hσd
+      rw [Ty.substLifetimes_variants, Ty.substLifetimes_variants]
+      refine .variants rfl rfl hd (by simpa using hlenτ) (by simpa using harity)
+        (fun j hj => ?_) (by simpa using hV) (by simpa using hV')
+        (fun n hn => ?_)
+        (fun n υs υs' h => ?_) (fun n υs υs' h k hk hk' => ?_) rfl (fun n υs' h => ?_)
+        (fun n υs' h k hk hk' => ?_)
+      · simpa only [List.getElem_map] using
+          Compat.substLifetimes σ (hargs j (by simpa using hj))
+      · rw [Ne, Variants.lookup_map_optMap_eq_none] at hn ⊢
+        exact hnone n hn
+      · obtain ⟨hl, hl'⟩ := h
+        obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl
+        obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+        simpa using hlenυ n υs₀ υs₀' ⟨h₀, h₀'⟩
+      · obtain ⟨hl, hl'⟩ := h
+        obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl
+        obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+        simpa only [List.getElem_map] using
+          ih n υs₀ υs₀' ⟨h₀, h₀'⟩ k (by simpa using hk) (by simpa using hk') (σ := σ) (Ξ' := Ξ')
+      · obtain ⟨hl, hl'⟩ := h
+        obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+        simpa using hlen' n υs₀' ⟨Variants.lookup_map_optMap_eq_none.mp hl, h₀'⟩
+      · obtain ⟨hl, hl'⟩ := h
+        obtain ⟨υs₀', h₀', rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hl'
+        rw [TypeDecl.subst_field_substLifetimes_empty hk']
+        simpa only [List.getElem_map] using Compat.substLifetimes σ
+          (hcomp n υs₀' ⟨Variants.lookup_map_optMap_eq_none.mp hl, h₀'⟩ k (by simpa using hk) hk')
+  case consVariants =>
+      intro _ _ _ _ _ _ _ _ _ _ _ h₀ h₁ hd hV hn hnone σ Ξ' hσ
+      subst h₀ h₁
+      rw [Ty.substLifetimes_variants]
+      simp only [Ty.substLifetimes]
+      refine .consVariants rfl rfl hd (by simpa using hV) ?_ (fun n' hn' => ?_)
+      · rw [Variants.lookup_map_optMap, hn]
+        rfl
+      · rw [Variants.lookup_map_optMap, hnone n' hn']
+        rfl
+  case variantsCons =>
+      intro _ _ _ _ _ _ _ _ _ _ υs _ _ h₀ h₁ hd hV hlenτ hargs hn hnone hlenυ _ ih σ Ξ' hσ
+      subst h₀ h₁
+      rw [Ty.substLifetimes_variants]
+      simp only [Ty.substLifetimes]
+      refine .variantsCons (υs := υs.map (·.substLifetimes σ)) rfl rfl hd
+        (by simpa using hV) (by simpa using hlenτ) (fun j hj => ?_) ?_ (fun n' hn' => ?_)
+        (by simpa using hlenυ) (fun k hk => ?_)
+      · simpa only [List.getElem_map] using
+          Compat.substLifetimes σ (hargs j (by simpa using hj))
+      · rw [Variants.lookup_map_optMap, hn]
+        rfl
+      · rw [Variants.lookup_map_optMap, hnone n' hn']
+        rfl
+      · simpa only [List.getElem_map] using ih k (by simpa using hk) (σ := σ) (Ξ' := Ξ')
+  case variantsAdt =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ h₀ h₁ hd hα hlenτ harity hargs hV hσd hlen _ ih σ Ξ' hσ
+      subst h₀ h₁ hσd
+      rw [Ty.substLifetimes_variants]
+      simp only [Ty.substLifetimes, LftVar.map_map_ofOpt_rename]
+      refine .variantsAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
+        (by simpa using harity) (fun j hj => ?_) (by simpa using hV)
+        rfl (fun n υs h => ?_)
+        (fun n υs h k hk hk' => ?_)
+      · simpa only [List.getElem_map] using
+          Compat.substLifetimes σ (hargs j (by simpa using hj))
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        simpa using hlen n υs₀ h₀
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        rw [TypeDecl.subst_field_substLifetimes hk']
+        simpa only [List.getElem_map] using ih n υs₀ h₀ k (by simpa using hk) hk' (σ := σ)
+            (Ξ' := Ξ')
+  case fvariants =>
+      intro _ _ _ _ _ _ _ _ he hd hτ hV hlen _ ih σ Ξ' hσ
+      subst he
+      rw [Ty.substLifetimes_variants]
+      refine .variants rfl hd (by simpa using hτ) (by simpa using hV) (fun n υs h => ?_)
+        (fun n υs h k hk => ?_)
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        simpa using hlen n υs₀ h₀
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        simpa only [List.getElem_map] using ih n υs₀ h₀ k (by simpa using hk) (σ := σ) (Ξ' := Ξ')
 
 
 /-- Shared subtyping is preserved by a collapse morphism. -/

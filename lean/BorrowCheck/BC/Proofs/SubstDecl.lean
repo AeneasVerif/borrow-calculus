@@ -19,6 +19,20 @@ syntactic commutation lemmas live in `SubstDeclSyntax`.
 
 namespace BorrowCheck.BC
 
+/-- Two sets of variants with the same image under a map have the same variants,
+    up to the map. -/
+theorem Variants.lookup_of_map_optMap_eq {f : Ty → Ty} {V V' : List (Option (List Ty))}
+    (h : V'.map (Option.map (List.map f)) = V.map (Option.map (List.map f))) {n : Nat}
+    {υs : List Ty} (hn : Variants.lookup V n = some υs) :
+    ∃ υs', Variants.lookup V' n = some υs' ∧ υs'.map f = υs.map f := by
+  have := congrArg (fun W => Variants.lookup W n) h
+  simp only [Variants.lookup_map_optMap, hn, Option.map_some] at this
+  exact Option.map_eq_some_iff.mp this
+
+theorem Variants.closedIn_iff_tys {A : List Nat} {V : List (Option (List Ty))} :
+    Variants.ClosedIn A V ↔ ∀ υs, some υs ∈ V → Tys.ClosedIn A υs :=
+  Variants.LC_iff.trans (forall_congr' fun _ => imp_congr_right fun _ => Tys.LC_iff.symm)
+
 
 /-! ### The arity invariant carried by the substitution lemma
 
@@ -54,11 +68,48 @@ def Ty.ArityOk (D : DeclCtx) : Ty → Prop
   | .fnPtr _ _ τs τ => Tys.ArityOk D τs ∧ τ.ArityOk D
   | .symbolic _ _ => True
   | .ifThenElse _ τ₀ τ₁ => τ₀.ArityOk D ∧ τ₁.ArityOk D
+  | .variants T τs V =>
+      ∃ T_d, D.HasTypeDecl T T_d ∧
+        T_d.typeVars.length = τs.length ∧
+        Tys.ArityOk D τs ∧ Variants.ArityOk D V
 
 def Tys.ArityOk (D : DeclCtx) : List Ty → Prop
   | [] => True
   | τ :: τs => τ.ArityOk D ∧ Tys.ArityOk D τs
+
+/-- `Ty.ArityOk` on the field types of a set of variants. -/
+def Variants.ArityOk (D : DeclCtx) : List (Option (List Ty)) → Prop
+  | [] => True
+  | υs? :: V => OptTys.ArityOk D υs? ∧ Variants.ArityOk D V
+
+/-- `Ty.ArityOk` on optional field types. -/
+def OptTys.ArityOk (D : DeclCtx) : Option (List Ty) → Prop
+  | none => True
+  | some υs => Tys.ArityOk D υs
 end
+
+theorem Variants.ArityOk_iff {D : DeclCtx} {V : List (Option (List Ty))} :
+    Variants.ArityOk D V ↔ ∀ υs, some υs ∈ V → Tys.ArityOk D υs := by
+  induction V with
+  | nil => simp [Variants.ArityOk]
+  | cons υs? V ih =>
+      simp only [Variants.ArityOk, ih, List.mem_cons]
+      cases υs? with
+      | none => simp [OptTys.ArityOk]
+      | some υs => simp [OptTys.ArityOk]
+
+/-- Mapping the field types of a set of variants preserves the arity invariant
+    as soon as it does on each field type. -/
+theorem Variants.ArityOk.map_iff {D : DeclCtx} {f : Ty → Ty} {V : List (Option (List Ty))}
+    (ih : ∀ υs, some υs ∈ V → (Tys.ArityOk D (υs.map f) ↔ Tys.ArityOk D υs)) :
+    Variants.ArityOk D (V.map (Option.map (List.map f))) ↔ Variants.ArityOk D V := by
+  simp only [Variants.ArityOk_iff]
+  constructor
+  · intro h υs hυs
+    exact (ih υs hυs).mp (h _ (Variants.some_mem_map_optMap.mpr ⟨υs, hυs, rfl⟩))
+  · intro h υs hυs
+    obtain ⟨υs₀, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs
+    exact (ih υs₀ h₀).mpr (h υs₀ h₀)
 
 theorem Tys.ArityOk.get {D : DeclCtx} {τs : List Ty}
     (h : Tys.ArityOk D τs) (i : Nat) (hi : i < τs.length) :
@@ -106,11 +157,21 @@ private theorem Tys.ArityOk.map {D : DeclCtx} {f : Ty → Ty} {vs : List Ty}
   obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hw
   exact ih v hv (h.mem hv)
 
+private theorem Variants.ArityOk.map {D : DeclCtx} {f : Ty → Ty} {V : List (Option (List Ty))}
+    (ih : ∀ υs, some υs ∈ V → ∀ v ∈ υs, v.ArityOk D → (f v).ArityOk D)
+    (h : Variants.ArityOk D V) :
+    Variants.ArityOk D (V.map (Option.map (List.map f))) := by
+  rw [Variants.ArityOk_iff] at h ⊢
+  intro υs hυs
+  obtain ⟨υs₀, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs
+  exact Tys.ArityOk.map (ih υs₀ h₀) (h υs₀ h₀)
+
 /-- The arity invariant is closed under shifting bound lifetimes. -/
 private theorem Ty.ArityOk.shiftLft {D : DeclCtx} :
     ∀ τ : Ty, ∀ c, τ.ArityOk D → (τ.shiftLft c).ArityOk D := by
   refine Ty.induct ?cLit ?cVar ?cMutBorrow ?cMutLoan ?cShrBorrow ?cShrLoan
     ?cResBorrow ?cResLoan ?cBox ?cTuple ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
+        ?cVariants
   case cLit => intro _ _ _; simp only [Ty.shiftLft, Ty.ArityOk]
   case cVar => intro _ _ _; simp only [Ty.shiftLft, Ty.ArityOk]
   case cSymbolic => intro _ _ _ _; simp only [Ty.shiftLft, Ty.ArityOk]
@@ -158,6 +219,13 @@ private theorem Ty.ArityOk.shiftLft {D : DeclCtx} :
       intro n C vs τ ihs ih c h
       simp only [Ty.shiftLft, Ty.ArityOk] at h ⊢
       exact ⟨Tys.ArityOk.map (fun v hv => ihs v hv (c + 1)) h.1, ih (c + 1) h.2⟩
+  case cVariants =>
+      intro T vs V ihτ ihV c h
+      rw [Ty.shiftLft_variants]
+      simp only [Ty.ArityOk] at h ⊢
+      obtain ⟨U_d, hd, hlen, hargs', hV⟩ := h
+      exact ⟨U_d, hd, by simpa using hlen, Tys.ArityOk.map (fun v hv => ihτ v hv c) hargs',
+        Variants.ArityOk.map (fun υs hυs v hv => ihV υs hυs v hv c) hV⟩
 
 private theorem Tys.ArityOk.map_iff {D : DeclCtx} {f : Ty → Ty} {vs : List Ty}
     (ih : ∀ v ∈ vs, (f v).ArityOk D ↔ v.ArityOk D) :
@@ -173,6 +241,7 @@ theorem Ty.ArityOk.openLft_iff {D : DeclCtx} (βs : List (Option Lifetime)) :
     ∀ τ : Ty, ∀ k, (τ.open βs k).ArityOk D ↔ τ.ArityOk D := by
   refine Ty.induct ?cLit ?cVar ?cMutBorrow ?cMutLoan ?cShrBorrow ?cShrLoan
     ?cResBorrow ?cResLoan ?cBox ?cTuple ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
+        ?cVariants
   case cLit | cVar | cSymbolic => intros; simp only [Ty.open]
   case cTuple =>
       intro vs ih k
@@ -209,12 +278,19 @@ theorem Ty.ArityOk.openLft_iff {D : DeclCtx} (βs : List (Option Lifetime)) :
       intro n C vs τ ihs ih k
       simp only [Ty.open, Ty.ArityOk, ih (k + 1),
         Tys.ArityOk.map_iff (fun v hv => ihs v hv (k + 1))]
+  case cVariants =>
+      intro T vs V ihτ ihV k
+      rw [Ty.open_variants]
+      simp only [Ty.ArityOk, List.length_map, Tys.ArityOk.map_iff (fun v hv => ihτ v hv k),
+        Variants.ArityOk.map_iff (fun υs hυs => Tys.ArityOk.map_iff
+                                                  (fun v hv => ihV υs hυs v hv k))]
 
 /-- Lifetime maps do not change arities. -/
 theorem Ty.ArityOk.mapOptLifetimes_iff {D : DeclCtx} (g : Option Lifetime → Option Lifetime) :
     ∀ τ : Ty, (τ.mapOptLifetimes g).ArityOk D ↔ τ.ArityOk D := by
   refine Ty.induct ?cLit ?cVar ?cMutBorrow ?cMutLoan ?cShrBorrow ?cShrLoan
     ?cResBorrow ?cResLoan ?cBox ?cTuple ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
+        ?cVariants
   case cLit | cVar | cSymbolic => intros; simp only [Ty.mapOptLifetimes]
   case cTuple =>
       intro vs ih
@@ -251,7 +327,11 @@ theorem Ty.ArityOk.mapOptLifetimes_iff {D : DeclCtx} (g : Option Lifetime → Op
       intro n C vs τ ihs ih
       simp only [Ty.mapOptLifetimes, Ty.ArityOk, ih,
         Tys.ArityOk.map_iff (fun v hv => ihs v hv)]
-
+  case cVariants =>
+      intro T vs V ihτ ihV
+      rw [Ty.mapOptLifetimes_variants]
+      simp only [Ty.ArityOk, List.length_map, Tys.ArityOk.map_iff (fun v hv => ihτ v hv),
+        Variants.ArityOk.map_iff (fun υs hυs => Tys.ArityOk.map_iff (fun v hv => ihV υs hυs v hv))]
 
 /-- Well-formed values satisfy the arity invariant: `Ty.WellFormed` records
     the declared arity of every ADT node exactly, which is (strictly more than)
@@ -309,6 +389,14 @@ theorem Ty.WellFormedL.arityOk {D : DeclCtx} {Δ : TyVarCtx} :
       intro h
       rw [Ty.WellFormedL.ifThenElse_iff] at h
       exact ⟨ih₀ h.2.1, ih₁ h.2.2⟩
+  | variants T τs V ihτ ihV =>
+      intro h
+      rw [Ty.WellFormedL.variants_iff] at h
+      obtain ⟨hargs, ⟨T_d, hd, hlenτ, -⟩, hfields⟩ := h
+      exact ⟨T_d, hd, hlenτ,
+        Tys.ArityOk.of_forall (fun w hw => ihτ w hw (hargs w hw)),
+        Variants.ArityOk_iff.mpr (fun υs hυs => Tys.ArityOk.of_forall
+          (fun w hw => ihV υs hυs w hw (hfields υs hυs w hw)))⟩
 
 /-- Well-formed values satisfy the arity invariant. -/
 theorem Ty.WellFormed.arityOk {D : DeclCtx} {Δ : TyVarCtx} {τ : Ty}
@@ -325,6 +413,7 @@ private theorem Ty.ArityOk.substDecl {D : DeclCtx} {T_d : TypeDecl} :
       Tys.ArityOk D τs → τ.ArityOk D → (τ.substDecl T_d αs τs).ArityOk D := by
   refine Ty.induct ?cLit ?cVar ?cMutBorrow ?cMutLoan ?cShrBorrow ?cShrLoan
     ?cResBorrow ?cResLoan ?cBox ?cTuple ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
+        ?cVariants
   case cSymbolic => intro s l _ _ _ _; simp only [Ty.substDecl, Ty.ArityOk]
   case cIfThenElse =>
       intro s τ₀ τ₁ ih₀ ih₁ αs τs hargs h
@@ -385,6 +474,14 @@ private theorem Ty.ArityOk.substDecl {D : DeclCtx} {T_d : TypeDecl} :
       have hargs' : Tys.ArityOk D (τs.map (Ty.shiftLft 0)) :=
         Tys.ArityOk.map (fun v _ hv => Ty.ArityOk.shiftLft v 0 hv) hargs
       exact ⟨Tys.ArityOk.map (fun v hv => ihs v hv _ _ hargs') h.1, ih _ _ hargs' h.2⟩
+  case cVariants =>
+      intro T vs V ihτ ihV αs τs hargs h
+      rw [Ty.substDecl_variants]
+      simp only [Ty.ArityOk] at h ⊢
+      obtain ⟨U_d, hd, hlen, hargs', hV⟩ := h
+      exact ⟨U_d, hd, by simpa using hlen,
+        Tys.ArityOk.map (fun v hv => ihτ v hv αs τs hargs) hargs',
+        Variants.ArityOk.map (fun υs hυs v hv => ihV υs hυs v hv αs τs hargs) hV⟩
 
 /-- Every declared field type of every constructor satisfies the arity
     invariant. -/
@@ -534,6 +631,32 @@ theorem Compat.arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Ty}
         refine Tys.ArityOk.of_forall (fun w hw => ?_)
         obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
         exact (ihs i hi).mpr (hk.get i (by omega))
+  | @variantsAdt _ _ _ T_d αs' _ _ _ _ hv₀ hv₁ hd hlenα hlenτ harity hargs hV hf hlenυ hfields
+      ihargs ih =>
+      subst hv₀; subst hv₁; subst hf
+      simp only [Ty.ArityOk]
+      constructor
+      · rintro ⟨U_d', hd', harity', hargs', -⟩
+        refine ⟨U_d', hd', by omega, Tys.ArityOk.of_forall ?_⟩
+        intro w hw
+        obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw
+        exact (ihargs j (by omega)).mp (hargs'.get j (by omega))
+      · rintro ⟨U_d', hd', harity', hargs'⟩
+        have heq := hd.unique hd'
+        subst U_d'
+        refine ⟨_, hd, by omega, Tys.ArityOk.of_forall ?_, Variants.ArityOk_iff.mpr ?_⟩
+        · intro w hw
+          obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw
+          exact (ihargs j hj).mpr (hargs'.get j (by omega))
+        · intro υs hυs
+          obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+          refine Tys.ArityOk.of_forall (fun w hw => ?_)
+          obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw
+          have hk' : k < (T_d.ctor n).fields.length := hlenυ n υs hn ▸ hk
+          have hF := (TypeDecl.fieldTypes_arityOk (n := n) (αs := αs') hD hd hargs').get k
+            (by simpa [TypeDecl.fieldTypes, Constructor.types] using hk')
+          simp only [TypeDecl.fieldTypes, Constructor.types, List.getElem_map] at hF
+          exact (ih n υs hn k hk hk').mpr hF
 
 /-! ### Shifting declared types and compatibility
 
@@ -578,6 +701,12 @@ theorem Ty.shiftLft_of_LC (τ : Ty) :
       τ.shiftLft c = τ)
     (motive_2 := fun τs => ∀ (A : List Nat) (c : Nat), Tys.ClosedIn A τs → A.length ≤ c →
       τs.map (Ty.shiftLft c) = τs)
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ (A : List Nat) (c : Nat),
+                            Tys.ClosedIn A υs → A.length ≤ c →
+      υs.map (Ty.shiftLft c) = υs)
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ (A : List Nat) (c : Nat),
+                              Tys.ClosedIn A υs → A.length ≤ c →
+      υs.map (Ty.shiftLft c) = υs)
     (t := τ)
   case lit | var | symbolic => intros; simp only [Ty.shiftLft]
   case tuple =>
@@ -633,11 +762,24 @@ theorem Ty.shiftLft_of_LC (τ : Ty) :
     intro s τ₀ τ₁ ih₀ ih₁ A c h hc
     simp only [Ty.ClosedIn] at h
     simp only [Ty.shiftLft, ih₀ A c h.1 hc, ih₁ A c h.2 hc]
+  case variants =>
+    intro T τs V ih ihV A c h hc
+    simp only [Ty.ClosedIn] at h
+    rw [Ty.shiftLft_variants, ih A c h.1 hc, Variants.map_optMap_id fun υs hυs =>
+      ihV υs hυs A c (Variants.closedIn_iff_tys.mp h.2 υs hυs) hc]
   case nil => intros; rfl
   case cons =>
     intro τ τs ih ihs A c h hc
     simp only [Tys.ClosedIn] at h
     simp only [List.map_cons, ih A c h.1 hc, ihs A c h.2 hc]
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- Shifting keeps a value locally closed under the enlarged binder list. -/
 theorem Ty.LC_shiftLft (τ : Ty) :
@@ -647,6 +789,10 @@ theorem Ty.LC_shiftLft (τ : Ty) :
       (τ.shiftLft c).ClosedIn (A.insertIdx c m))
     (motive_2 := fun τs => ∀ (A : List Nat) (c m : Nat), Tys.ClosedIn A τs →
       Tys.ClosedIn (A.insertIdx c m) (τs.map (Ty.shiftLft c)))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ (A : List Nat) (c m : Nat), Tys.ClosedIn A υs →
+      Tys.ClosedIn (A.insertIdx c m) (υs.map (Ty.shiftLft c)))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ (A : List Nat) (c m : Nat), Tys.ClosedIn A υs →
+      Tys.ClosedIn (A.insertIdx c m) (υs.map (Ty.shiftLft c)))
     (t := τ)
   case lit | var | symbolic => intros; simp only [Ty.shiftLft, Ty.ClosedIn]
   case tuple =>
@@ -708,12 +854,28 @@ theorem Ty.LC_shiftLft (τ : Ty) :
     simp only [Ty.ClosedIn] at h
     simp only [Ty.shiftLft, Ty.ClosedIn]
     exact ⟨ih₀ A c m h.1, ih₁ A c m h.2⟩
+  case variants =>
+    intro T τs V ih ihV A c m h
+    simp only [Ty.ClosedIn] at h
+    rw [Ty.shiftLft_variants]
+    simp only [Ty.ClosedIn]
+    refine ⟨ih A c m h.1, Variants.closedIn_iff_tys.mpr fun υs hυs => ?_⟩
+    obtain ⟨υs₀, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs
+    exact ihV υs₀ h₀ A c m (Variants.closedIn_iff_tys.mp h.2 υs₀ h₀)
   case nil => intros; trivial
   case cons =>
     intro τ τs ih ihs A c m h
     simp only [Tys.ClosedIn] at h
     simp only [List.map_cons, Tys.ClosedIn]
     exact ⟨ih A c m h.1, ihs A c m h.2⟩
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- Shifting the arguments of an instantiation shifts the instantiated field
     types: declared field types are closed. -/
@@ -727,6 +889,17 @@ theorem TypeDecl.fieldTypes_shiftLft {D : DeclCtx} (hD : D.WellFormed)
   rw [Function.comp_apply, Ty.substDecl_shiftLft,
     Ty.shiftLft_of_LC τ [] c (hD.ctor_wellFormed hd n hτ).closed (Nat.zero_le c),
     LftVar.map_map_ofOpt_shift]
+
+/-- `TypeDecl.fieldTypes_shiftLft`, pointwise on a declared field. -/
+theorem TypeDecl.subst_field_shiftLft {D : DeclCtx} (hD : D.WellFormed)
+    {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n c : Nat)
+    (αs : List (Option Lifetime)) (τs : List Ty) {k : Nat}
+    (hk : k < (U_d.ctor n).fields.length) :
+    Ty.subst (U_d.substParams αs (τs.map (Ty.shiftLft c))) (U_d.ctor n).fields[k] =
+      (Ty.subst (U_d.substParams αs τs) (U_d.ctor n).fields[k]).shiftLft c := by
+  have h := congrArg (fun l => l[k]?) (TypeDecl.fieldTypes_shiftLft hD hd n c αs τs)
+  simpa [TypeDecl.fieldTypes, Constructor.types, List.getElem?_map,
+    List.getElem?_eq_getElem hk] using h.symm
 
 /-- Compatibility is closed under shifting. -/
 theorem Compat.shiftLft {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Ty}
@@ -825,12 +998,31 @@ theorem Compat.shiftLft {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Ty}
         exact ihs k (by simpa using hk) (c + 1)
       · simp only [hop]
         exact ih (c + 1)
+  | @variantsAdt _ _ T U_d as' ts ts' V σ hv₀ hv₁ hd hlenα hlenτ harity _ hV hf hlenυ _ ihargs
+      ih =>
+      subst hv₀; subst hv₁; subst hf
+      rw [Ty.shiftLft_variants]
+      simp only [Ty.shiftLft, LftVar.map_map_ofOpt_shift]
+      refine .variantsAdt rfl rfl hd hlenα (by simpa using hlenτ) (by simpa using harity) ?_
+        (by simpa using hV) rfl ?_ ?_
+      · intro j hj
+        simp only [List.getElem_map]
+        exact ihargs j (by simpa using hj) c
+      · intro n υs h
+        obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        simpa using hlenυ n υs₀ h₀
+      · intro n υs h k hk hk'
+        obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        simp only [List.getElem_map]
+        rw [TypeDecl.subst_field_shiftLft hD hd n c as' ts' hk']
+        exact ih n υs₀ h₀ k (by simpa using hk) hk' c
 
 /-- The recursive part of well-formedness is closed under shifting. -/
 theorem Ty.WellFormedL.shiftLft {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} :
     ∀ τ : Ty, ∀ c, τ.WellFormedL D Δ → (τ.shiftLft c).WellFormedL D Δ := by
   refine Ty.induct_open ?cLit ?cVar ?cMutBorrow ?cMutLoan ?cShrBorrow ?cShrLoan
     ?cResBorrow ?cResLoan ?cBox ?cTuple ?cAdt ?cCons ?cBot ?cFnPtr ?cSymbolic ?cIfThenElse
+        ?cVariants
   case cLit | cVar | cSymbolic => intros; simpa only [Ty.shiftLft]
   case cTuple =>
       intro vs ih c h
@@ -918,6 +1110,27 @@ theorem Ty.WellFormedL.shiftLft {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
         exact Compat.shiftLft hD (hfields k hk (by simpa using hk')) c
       · rintro _ ⟨v, hv, rfl⟩
         exact ihυ v hv c (hυ v hv)
+  case cVariants =>
+      intro T vs V ihτ ihV c h
+      rw [Ty.WellFormedL.variants_iff] at h
+      obtain ⟨hargsWf, ⟨U_d, hd, hlenτ, hV, hlen, hfields⟩, hυ⟩ := h
+      rw [Ty.shiftLft_variants, Ty.WellFormedL.variants_iff]
+      refine ⟨?_, ⟨U_d, hd, by simpa using hlenτ, by simpa using hV, ?_, ?_⟩, ?_⟩
+      · simp only [List.mem_map]
+        rintro _ ⟨v, hv, rfl⟩
+        exact ihτ v hv c (hargsWf v hv)
+      · intro n υs hn
+        obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn
+        simpa using hlen n υs₀ h₀
+      · intro n υs hn k hk hk'
+        obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn
+        simp only [List.getElem_map]
+        rw [TypeDecl.subst_field_shiftLft hD hd n c _ vs hk']
+        exact Compat.shiftLft hD (hfields n υs₀ h₀ k (by simpa using hk) hk') c
+      · intro υs hυs υ hυ'
+        obtain ⟨υs₀, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs
+        obtain ⟨υ₀, hυ₀, rfl⟩ := List.mem_map.mp hυ'
+        exact ihV υs₀ h₀ υ₀ hυ₀ c (hυ υs₀ h₀ υ₀ hυ₀)
 
 /-- A lifetime-argument lookup is empty or one of the supplied arguments. -/
 theorem TypeDecl.lftArg_eq_none_or_mem {L : Type} {T_d : TypeDecl}
@@ -1139,6 +1352,20 @@ def Ty.substTy (T_d : TypeDecl) (τs : List Ty) : Ty → Ty
   | .fnPtr n C υs τ => .fnPtr n C (υs.map (Ty.substTy T_d τs)) (τ.substTy T_d τs)
   | .symbolic s τ => .symbolic s τ
   | .ifThenElse s τ₀ τ₁ => .ifThenElse s (τ₀.substTy T_d τs) (τ₁.substTy T_d τs)
+  | .variants U υs V =>
+      .variants U (υs.map (Ty.substTy T_d τs)) (V.map fun ws? => match _ : ws? with
+        | none => none
+        | some ws => some (ws.map (Ty.substTy T_d τs)))
+
+theorem Ty.substTy_variants (T_d : TypeDecl) (τs : List Ty) (U : String) (υs : List Ty)
+    (V : List (Option (List Ty))) :
+    Ty.substTy T_d τs (.variants U υs V) =
+      .variants U (υs.map (Ty.substTy T_d τs))
+        (V.map (Option.map (List.map (Ty.substTy T_d τs)))) := by
+  simp only [Ty.substTy, Ty.variants.injEq, true_and]
+  congr 1
+  funext ws?
+  cases ws? <;> rfl
 
 /-- `τ` with every free lifetime replaced by `∅`; bound lifetimes are kept.
     Proof-only. -/
@@ -1163,7 +1390,7 @@ theorem Ty.substTy_openLft {T_d : TypeDecl} {τs : List Ty}
     ∀ (τ : Ty) (k : Nat),
       (τ.open ws k).substTy T_d τs = (τ.substTy T_d τs).open ws k := by
   refine Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intro _ _; simp only [Ty.open, Ty.substTy]
   case symbolic => intro _ _ _; simp only [Ty.open, Ty.substTy]
   case var =>
@@ -1219,6 +1446,16 @@ theorem Ty.substTy_openLft {T_d : TypeDecl} {τs : List Ty}
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ k
     simp only [Ty.open, Ty.substTy, ih₀ k, ih₁ k]
+  case variants =>
+    intro U vs V ih ihV k
+    rw [Ty.open_variants, Ty.substTy_variants, Ty.substTy_variants, Ty.open_variants]
+    congr 1
+    · simp only [List.map_map, Function.comp_def]
+      exact List.map_congr_left (fun v hv => ih v hv k)
+    · apply Variants.map_optMap_comm
+      intro υs hυs
+      simp only [List.map_map, Function.comp_def]
+      exact List.map_congr_left (fun v hv => ihV υs hυs v hv k)
 
 /-- Type-only instantiation at closed arguments commutes with shifting. -/
 theorem Ty.substTy_shiftLft {T_d : TypeDecl} {τs : List Ty}
@@ -1226,7 +1463,7 @@ theorem Ty.substTy_shiftLft {T_d : TypeDecl} {τs : List Ty}
     ∀ (τ : Ty) (c : Nat),
       (τ.shiftLft c).substTy T_d τs = (τ.substTy T_d τs).shiftLft c := by
   refine Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intro _ _; simp only [Ty.shiftLft, Ty.substTy]
   case symbolic => intro _ _ _; simp only [Ty.shiftLft, Ty.substTy]
   case var =>
@@ -1282,6 +1519,16 @@ theorem Ty.substTy_shiftLft {T_d : TypeDecl} {τs : List Ty}
   case ifThenElse =>
     intro s τ₀ τ₁ ih₀ ih₁ c
     simp only [Ty.shiftLft, Ty.substTy, ih₀ c, ih₁ c]
+  case variants =>
+    intro U vs V ih ihV c
+    rw [Ty.shiftLft_variants, Ty.substTy_variants, Ty.substTy_variants, Ty.shiftLft_variants]
+    congr 1
+    · simp only [List.map_map, Function.comp_def]
+      exact List.map_congr_left (fun v hv => ih v hv c)
+    · apply Variants.map_optMap_comm
+      intro υs hυs
+      simp only [List.map_map, Function.comp_def]
+      exact List.map_congr_left (fun v hv => ihV υs hυs v hv c)
 
 private theorem Tys.mem_foldl_typeVars' {a : String} {τs : List Ty}
     {acc : Finset String} :
@@ -1336,6 +1583,16 @@ theorem Ty.substTy_substDecl {U_d T_d : TypeDecl} {τs : List Ty}
       vs.foldl (fun acc τ => acc ∪ τ.allTypeVars) ∅ ⊆ U_d.boundTypeVars →
       (vs.map (Ty.substDecl U_d βs υs)).map (Ty.substTy T_d τs) =
         vs.map (Ty.substDecl U_d βs (υs.map (Ty.substTy T_d τs))))
+    (motive_3 := fun V => ∀ ws, some ws ∈ V → ∀ (βs : List (Option LftVar)) (υs : List Ty),
+      U_d.typeVars.length ≤ υs.length →
+      ws.foldl (fun acc τ => acc ∪ τ.allTypeVars) ∅ ⊆ U_d.boundTypeVars →
+      (ws.map (Ty.substDecl U_d βs υs)).map (Ty.substTy T_d τs) =
+        ws.map (Ty.substDecl U_d βs (υs.map (Ty.substTy T_d τs))))
+    (motive_4 := fun ws? => ∀ ws, ws? = some ws → ∀ (βs : List (Option LftVar)) (υs : List Ty),
+      U_d.typeVars.length ≤ υs.length →
+      ws.foldl (fun acc τ => acc ∪ τ.allTypeVars) ∅ ⊆ U_d.boundTypeVars →
+      (ws.map (Ty.substDecl U_d βs υs)).map (Ty.substTy T_d τs) =
+        ws.map (Ty.substDecl U_d βs (υs.map (Ty.substTy T_d τs))))
     (t := τ)
   case lit | symbolic => intros; simp only [Ty.substDecl, Ty.substTy]
   case var =>
@@ -1390,6 +1647,22 @@ theorem Ty.substTy_substDecl {U_d T_d : TypeDecl} {τs : List Ty}
     intro s τ₀ τ₁ ih₀ ih₁ βs υs hυ hsub
     simp only [Ty.allTypeVars, Finset.union_subset_iff] at hsub
     simp only [Ty.substDecl, Ty.substTy, ih₀ βs υs hυ hsub.1, ih₁ βs υs hυ hsub.2]
+  case variants =>
+    intro T vs V ih ihV βs υs hυ hsub
+    have h₁ : vs.foldl (fun acc τ => acc ∪ τ.allTypeVars) ∅ ⊆ U_d.boundTypeVars :=
+      fun x hx => hsub (Ty.mem_allTypeVars_variants.mpr (Or.inl hx))
+    have h₂ : ∀ ws, some ws ∈ V →
+        ws.foldl (fun acc τ => acc ∪ τ.allTypeVars) ∅ ⊆ U_d.boundTypeVars := by
+      intro ws hws x hx
+      obtain ⟨υ, hυ', hx'⟩ := (Tys.mem_foldl_typeVars'.mp hx).resolve_left (by simp)
+      exact hsub (Ty.mem_allTypeVars_variants.mpr (Or.inr ⟨ws, hws, υ, hυ', hx'⟩))
+    rw [Ty.substDecl_variants, Ty.substTy_variants, Ty.substDecl_variants, ih βs υs hυ h₁,
+      Variants.map_optMap_map]
+    congr 1
+    apply Variants.map_optMap_congr
+    intro ws hws
+    rw [← List.map_map]
+    exact ihV ws hws βs υs hυ (h₂ ws hws)
   case nil => intros; rfl
   case cons =>
     intro τ vs ih ihs βs υs hυ hsub
@@ -1400,6 +1673,14 @@ theorem Ty.substTy_substDecl {U_d T_d : TypeDecl} {τs : List Ty}
           obtain ⟨v, hv, hva⟩ := Tys.mem_foldl_typeVars'.mp ha |>.resolve_left
             (by simp)
           exact ⟨v, List.mem_cons_of_mem _ hv, hva⟩))))⟩
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 private theorem DeclCtx.WellFormed.ctor_typeVars' {D : DeclCtx} (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d)
@@ -1424,6 +1705,20 @@ theorem TypeDecl.fieldTypes_substTy {D : DeclCtx} (hD : D.WellFormed)
   refine List.map_congr_left (fun τ hτ => ?_)
   exact Ty.substTy_substDecl hτs τ _ υs hυ (hD.ctor_typeVars' hd n hτ)
 
+
+/-- `TypeDecl.fieldTypes_substTy`, pointwise on a declared field. -/
+theorem TypeDecl.subst_field_substTy {D : DeclCtx} (hD : D.WellFormed)
+    {T_d : TypeDecl} {τs : List Ty} (hτs : ∀ v ∈ τs, v.Closed)
+    {U : String} {U_d : TypeDecl} {n : Nat}
+    {βs : List (Option Lifetime)} {υs : List Ty}
+    (hd : D.HasTypeDecl U U_d) (hυ : U_d.typeVars.length ≤ υs.length) {k : Nat}
+    (hk : k < (U_d.ctor n).fields.length) :
+    Ty.subst (U_d.substParams βs (υs.map (Ty.substTy T_d τs))) (U_d.ctor n).fields[k] =
+      (Ty.subst (U_d.substParams βs υs) (U_d.ctor n).fields[k]).substTy T_d τs := by
+  have h := congrArg (fun l => l[k]?)
+    (TypeDecl.fieldTypes_substTy (T_d := T_d) (n := n) (βs := βs) hD hτs hd hυ)
+  simpa [TypeDecl.fieldTypes, Constructor.types, List.getElem?_map,
+    List.getElem?_eq_getElem hk] using h.symm
 
 theorem Ty.substTy_openBody {T_d : TypeDecl} {τs : List Ty}
     (hτs : ∀ v ∈ τs, v.Closed) (ws : List (Option Lifetime)) (τ : Ty) :
@@ -1539,6 +1834,31 @@ theorem Compat.substTy {D : DeclCtx} (hD : D.WellFormed) {T_d : TypeDecl}
           ((Ty.ArityOk.openLft_iff _ _ 0).mpr (ha.1.get k (by simpa using hk)))
       · rw [← Ty.substTy_openBody hτs, ← Ty.substTy_openBody hτs]
         exact ih ((Ty.ArityOk.openLft_iff _ _ 0).mpr ha.2)
+  | @variantsAdt _ _ T U_d as' ts ts' V σ hv₀ hv₁ hd hlenα hlenτ harity _ hV hf hlenυ _ ihargs
+      ih =>
+      subst hv₀; subst hv₁; subst hf
+      intro ha
+      rw [Ty.substTy_variants]
+      simp only [Ty.substTy]
+      obtain ⟨U_d', hd', hlenSource, hargsSource, hVSource⟩ := ha
+      have heq := hd.unique hd'
+      subst U_d'
+      have hlenτ' : U_d.typeVars.length ≤ ts'.length := by omega
+      refine .variantsAdt rfl rfl hd hlenα (by simpa using hlenτ) (by simpa using harity) ?_
+        (by simpa using hV) rfl ?_ ?_
+      · intro j hj
+        simp only [List.getElem_map]
+        exact ihargs j (by simpa using hj) (hargsSource.get j (by simpa using hj))
+      · intro n υs h
+        obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        simpa using hlenυ n υs₀ h₀
+      · intro n υs h k hk hk'
+        obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        simp only [List.getElem_map]
+        rw [TypeDecl.subst_field_substTy hD hτs hd hlenτ' hk']
+        exact ih n υs₀ h₀ k (by simpa using hk) hk'
+          ((Variants.ArityOk_iff.mp hVSource υs₀ (Variants.lookup_mem h₀)).get k
+            (by simpa using hk))
 
 /-- **Type-only instantiation preserves well-formed layouts.** A type well formed
     at the binders of `T_d` is well formed once its type variables are replaced
@@ -1552,7 +1872,7 @@ theorem Ty.WellFormedLayout.substTy_of {D : DeclCtx} (hD : D.WellFormed) {T_d : 
   have harity : ∀ {x : Ty} {Δ' : TyVarCtx}, x.WellFormedLayout D Δ' → x.ArityOk D :=
     fun h => h.arityOk
   refine Ty.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intro _ _; simp [Ty.substTy]
   case symbolic => intro _ _ _; simp [Ty.substTy]
   case var =>
@@ -1662,7 +1982,31 @@ theorem Ty.WellFormedLayout.substTy_of {D : DeclCtx} (hD : D.WellFormed) {T_d : 
       exact (ihopen 0 (βs.map some)).1 v hv (hvs v hv)
     · rw [← Ty.substTy_openBody hτs]
       exact (ihopen 0 (βs.map some)).2 hτ
-
+  case variants =>
+    intro U vs V ihv ihV h
+    rw [Ty.WellFormedLayout.variants_iff] at h
+    obtain ⟨hvs, ⟨U_d, hd, hlenv, hV, hlenF, hfields⟩, hus⟩ := h
+    have hvsA : Tys.ArityOk D vs := Tys.ArityOk.of_forall (fun v hv => harity (hvs v hv))
+    rw [Ty.substTy_variants, Ty.WellFormedLayout.variants_iff]
+    refine ⟨?_, ⟨U_d, hd, by simpa using hlenv, by simpa using hV, ?_, ?_⟩, ?_⟩
+    · simp only [List.mem_map]
+      rintro _ ⟨v, hv, rfl⟩
+      exact ihv v hv (hvs v hv)
+    · intro n υs hn
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn
+      simpa using hlenF n υs₀ h₀
+    · intro n υs hn k hk hk'
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp hn
+      simp only [List.getElem_map]
+      rw [TypeDecl.subst_field_substTy hD hτs hd (le_of_eq hlenv) hk']
+      have hA := (TypeDecl.fieldTypes_arityOk (n := n) (αs := U_d.emptyLftArgs) hD hd hvsA).get
+        k (by simpa [TypeDecl.fieldTypes, Constructor.types] using hk')
+      simp only [TypeDecl.fieldTypes, Constructor.types, List.getElem_map] at hA
+      exact Compat.substTy hD hτs (hfields n υs₀ h₀ k (by simpa using hk) hk') hA
+    · intro υs hυs υ hυ'
+      obtain ⟨υs₀, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs
+      obtain ⟨υ₀, hυ₀, rfl⟩ := List.mem_map.mp hυ'
+      exact ihV υs₀ h₀ υ₀ hυ₀ (hus υs₀ h₀ υ₀ hυ₀)
 
 private theorem findIdx?_map_nodup {α β : Type} [DecidableEq β] (f : α → β) :
     ∀ {xs : List α}, (xs.map f).Nodup → ∀ {l : Nat} (hl : l < xs.length),
@@ -1728,7 +2072,7 @@ theorem Ty.WellFormed.substTy {D : DeclCtx} (hD : D.WellFormed) {T_d : TypeDecl}
 theorem Ty.WellFormedLayout.names_mono {D : DeclCtx} {Δ Δ' : TyVarCtx}
     (hn : Δ.names ⊆ Δ'.names) : ∀ v : Ty, v.WellFormedLayout D Δ → v.WellFormedLayout D Δ' := by
   refine Ty.induct_open ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intros; simp only [Ty.WellFormedLayout.lit_iff]
   case var => intro a h; rw [Ty.WellFormedLayout.var_iff] at h ⊢; exact hn h
   case symbolic => intros; simp only [Ty.WellFormedLayout.symbolic_iff]
@@ -1786,7 +2130,11 @@ theorem Ty.WellFormedLayout.names_mono {D : DeclCtx} {Δ Δ' : TyVarCtx}
     obtain ⟨βs, hβ, hC, hτs, hτ⟩ := h
     exact ⟨βs, hβ, hC, fun τ' hτ' => (ihop 0 (βs.map some)).1 τ' hτ' (hτs τ' hτ'),
       (ihop 0 (βs.map some)).2 hτ⟩
-
+  case variants =>
+    intro T τs V ih ihV h
+    rw [Ty.WellFormedLayout.variants_iff] at h ⊢
+    exact ⟨fun τ hτ => ih τ hτ (h.1 τ hτ), h.2.1,
+      fun υs hυs υ hυ => ihV υs hυs υ hυ (h.2.2 υs hυs υ hυ)⟩
 
 /-- A type well formed at `Δ(T_d)` is a well-formed layout at the bare binders of
     `T_d`. -/
@@ -2084,7 +2432,43 @@ theorem Ty.WellFormedLayout.compat_of_eraseFree {D : DeclCtx} {Δ : TyVarCtx} :
             rw [Ty.eraseFree_openBody, Ty.eraseFree_openBody]
             exact congrArg _ hτ'
       | _ => simp [Ty.eraseFree, Ty.mapOptLifetimes] at heq
-
+  | variants T τs V ihτ ihV =>
+      intro h Y heq
+      rw [Ty.WellFormedLayout.variants_iff] at h
+      obtain ⟨hτs, ⟨T_d, hd, hlenτ, hV, hlenF, hcomp⟩, hυs⟩ := h
+      cases Y with
+      | variants T' τs' V' =>
+          simp only [Ty.eraseFree, Ty.mapOptLifetimes_variants, Ty.variants.injEq] at heq
+          obtain ⟨rfl, hτ', hV'⟩ := heq
+          obtain ⟨hlτ, hpτ⟩ := List.map_eq_map_pointwise hτ'
+          have hlenV : V'.length = V.length := by simpa using congrArg List.length hV'
+          have hτc : ∀ j (hj : j < τs.length) (hj' : j < τs'.length), Compat D τs[j] τs'[j] :=
+            fun j hj hj' => ihτ _ (List.getElem_mem hj) (hτs _ (List.getElem_mem hj))
+              (hpτ j hj' hj)
+          have hX : Compat D (.variants T' τs V)
+              (.adt T' (T_d.emptyLftArgs.map LftVar.ofOpt) τs) :=
+            .variantsAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) rfl hlenτ.symm
+              (fun _ _ => .refl) hV.symm rfl (fun n υs hn => (hlenF n υs hn).symm)
+              (fun n υs hn k hk hk' => (hcomp n υs hn k hk hk').symm)
+          have hY : Compat D (.variants T' τs' V')
+              (.adt T' (T_d.emptyLftArgs.map LftVar.ofOpt) τs) := by
+            refine .variantsAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) hlτ (by omega)
+              (fun j hj => (hτc j (by omega) hj).symm) (by omega) rfl ?_ ?_
+            · intro n υs' hn
+              obtain ⟨υs, hυs₀, he⟩ := Variants.lookup_of_map_optMap_eq hV'.symm hn
+              obtain ⟨hl, -⟩ := List.map_eq_map_pointwise he
+              rw [← hl]
+              exact (hlenF n υs hυs₀).symm
+            · intro n υs' hn k hk hk'
+              obtain ⟨υs, hυs₀, he⟩ := Variants.lookup_of_map_optMap_eq hV'.symm hn
+              obtain ⟨hl, hp⟩ := List.map_eq_map_pointwise he
+              have hk₀ : k < υs.length := by omega
+              have hc := ihV υs (Variants.lookup_mem hυs₀) _ (List.getElem_mem hk₀)
+                (hυs υs (Variants.lookup_mem hυs₀) _ (List.getElem_mem hk₀))
+                (Y := υs'[k]) (hp k hk₀ hk).symm
+              exact hc.symm.trans (hcomp n υs hυs₀ k hk₀ hk').symm
+          exact hX.trans hY.symm
+      | _ => simp [Ty.eraseFree, Ty.mapOptLifetimes] at heq
 
 
 theorem Ty.WellFormed.compat_of_eraseFree {D : DeclCtx} {Δ : TyVarCtx} {X : Ty}
@@ -2095,7 +2479,7 @@ theorem Ty.WellFormed.compat_of_eraseFree {D : DeclCtx} {Δ : TyVarCtx} {X : Ty}
 theorem Ty.eraseFree_substTy {T_d : TypeDecl} {τs : List Ty} :
     ∀ τ : Ty, (τ.substTy T_d τs).eraseFree = τ.eraseFree.substTy T_d (τs.map Ty.eraseFree) := by
   refine Ty.induct ?lit ?var ?mutBorrow ?mutLoan ?shrBorrow ?shrLoan ?resBorrow ?resLoan
-    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse
+    ?box ?tuple ?adt ?cons ?bot ?fnPtr ?symbolic ?ifThenElse ?variants
   case lit => intro _; simp only [Ty.eraseFree, Ty.substTy, Ty.mapOptLifetimes]
   case symbolic => intro _ _; simp only [Ty.eraseFree, Ty.substTy, Ty.mapOptLifetimes]
   case var =>
@@ -2144,6 +2528,18 @@ theorem Ty.eraseFree_substTy {T_d : TypeDecl} {τs : List Ty} :
     intro s τ₀ τ₁ ih₀ ih₁
     simp only [Ty.eraseFree, Ty.substTy, Ty.mapOptLifetimes] at ih₀ ih₁ ⊢
     rw [ih₀, ih₁]
+  case variants =>
+    intro U vs V ih ihV
+    rw [Ty.substTy_variants]
+    simp only [Ty.eraseFree, Ty.mapOptLifetimes_variants]
+    rw [Ty.substTy_variants]
+    congr 1
+    · simp only [List.map_map]
+      exact List.map_congr_left (fun v hv => ih v hv)
+    · apply Variants.map_optMap_comm
+      intro υs hυs
+      simp only [List.map_map]
+      exact List.map_congr_left (fun v hv => ihV υs hυs v hv)
 
 /-- Instantiating a lifetime of a type at closed lifetime arguments does not
     change its erasure. -/
@@ -2256,7 +2652,17 @@ theorem Ty.eraseFree_substDecl {T_d : TypeDecl} {τs : List Ty}
       have h₁ := ih₁ αs hαs
       simp only [Ty.eraseFree, Ty.substDecl, Ty.substTy, Ty.mapOptLifetimes] at h₀ h₁ ⊢
       rw [h₀, h₁]
-
+  | variants U vs V ih ihV =>
+      intro αs hαs
+      rw [Ty.substDecl_variants, Ty.substTy_variants]
+      simp only [Ty.eraseFree, Ty.mapOptLifetimes_variants]
+      congr 1
+      · simp only [List.map_map]
+        exact List.map_congr_left (fun v hv => ih v hv αs hαs)
+      · apply Variants.map_optMap_comm
+        intro υs hυs
+        simp only [List.map_map]
+        exact List.map_congr_left (fun v hv => ihV υs hυs v hv αs hαs)
 
 /-- The `k`-th instantiated field type is the instantiation of the `k`-th
     declared field type. -/
@@ -2268,6 +2674,28 @@ private theorem TypeDecl.fieldTypes_getElem' {T_d : TypeDecl} {n : Nat}
         (T_d.ctor n).types[k].substDecl T_d (αs.map LftVar.ofOpt) τs := by
   have hk' : k < (T_d.ctor n).types.length := by simpa [TypeDecl.fieldTypes_eq_substDecl] using hk
   exact ⟨hk', by simp [TypeDecl.fieldTypes_eq_substDecl]⟩
+
+/-- The `k`-th instantiated field type is the `k`-th declared field instantiated by
+    `Ty.subst`. -/
+theorem TypeDecl.getElem_fieldTypes {T_d : TypeDecl} {n : Nat}
+    {αs : List (Option Lifetime)} {τs : List Ty} {k : Nat}
+    (hk : k < (T_d.fieldTypes n αs τs).length) (hk' : k < (T_d.ctor n).fields.length) :
+    (T_d.fieldTypes n αs τs)[k] = Ty.subst (T_d.substParams αs τs) (T_d.ctor n).fields[k] := by
+  simp [TypeDecl.fieldTypes, Constructor.types]
+
+/-- A declared field instantiated by `Ty.subst` is its `Ty.substDecl` instance. -/
+private theorem TypeDecl.subst_field_eq_substDecl {T_d : TypeDecl} {n : Nat}
+    {αs : List (Option Lifetime)} {τs : List Ty} {k : Nat}
+    (hk : k < (T_d.ctor n).fields.length) :
+    ∃ hk' : k < (T_d.ctor n).types.length,
+      Ty.subst (T_d.substParams αs τs) (T_d.ctor n).fields[k] =
+        (T_d.ctor n).types[k].substDecl T_d (αs.map LftVar.ofOpt) τs := by
+  have hk₂ : k < (T_d.fieldTypes n αs τs).length := by
+    simpa [TypeDecl.fieldTypes, Constructor.types] using hk
+  obtain ⟨hk', hF⟩ := TypeDecl.fieldTypes_getElem' hk₂
+  refine ⟨hk', ?_⟩
+  rw [← hF]
+  simp [TypeDecl.fieldTypes, Constructor.types]
 
 /-- **Well-formed layouts only depend on the lifetime erasure**, among values with
     the same erasure: compatibility premises transfer by
@@ -2501,7 +2929,66 @@ theorem Ty.WellFormedLayout.of_eraseFree {D : DeclCtx} (hD : D.WellFormed) {Δ :
             rw [Ty.eraseFree_openBody, Ty.eraseFree_openBody]
             exact congrArg _ hτ'
       | _ => simp [Ty.eraseFree, Ty.mapOptLifetimes] at heq
-
+  | variants T τs V ihτ ihV =>
+      intro h Y heq
+      rw [Ty.WellFormedLayout.variants_iff] at h
+      obtain ⟨hτs, ⟨T_d, hd, hlenτ, hV, hlenF, hcomp⟩, hυs⟩ := h
+      cases Y with
+      | variants T' τs' V' =>
+          simp only [Ty.eraseFree, Ty.mapOptLifetimes_variants, Ty.variants.injEq] at heq
+          obtain ⟨rfl, hτ', hV'⟩ := heq
+          obtain ⟨hlτ, hpτ⟩ := List.map_eq_map_pointwise hτ'
+          have hlenV : V'.length = V.length := by simpa using congrArg List.length hV'
+          have hτs' : ∀ v ∈ τs', v.WellFormedLayout D Δ := by
+            intro v hv
+            obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
+            exact ihτ _ (List.getElem_mem (by omega)) (hτs _ (List.getElem_mem (by omega)))
+              (hpτ i hi (by omega))
+          have hcl : ∀ v ∈ τs, v.Closed := fun v hv => (hτs v hv).closed
+          have hcl' : ∀ v ∈ τs', v.Closed := fun v hv => (hτs' v hv).closed
+          have hempty : ∀ α ∈ T_d.emptyLftArgs.map LftVar.ofOpt, LftVar.ClosedIn [] α := by
+            intro α hα
+            obtain ⟨a, _, rfl⟩ := List.mem_map.mp hα
+            exact LftVar.LC_ofOpt [] a
+          refine Ty.WellFormedLayout.variants_iff.mpr
+            ⟨hτs', ⟨T_d, hd, by omega, by omega, ?_, ?_⟩, ?_⟩
+          · intro n υs' hn
+            obtain ⟨υs, hυs₀, he⟩ := Variants.lookup_of_map_optMap_eq hV'.symm hn
+            obtain ⟨hl, -⟩ := List.map_eq_map_pointwise he
+            rw [← hl]
+            exact hlenF n υs hυs₀
+          · intro n υs' hn k hk hk'
+            obtain ⟨υs, hυs₀, he⟩ := Variants.lookup_of_map_optMap_eq hV'.symm hn
+            obtain ⟨hl, hp⟩ := List.map_eq_map_pointwise he
+            have hk₀ : k < υs.length := by omega
+            obtain ⟨hkf, hF'⟩ :=
+              TypeDecl.subst_field_eq_substDecl (αs := T_d.emptyLftArgs) (τs := τs') hk'
+            obtain ⟨_, hF⟩ :=
+              TypeDecl.subst_field_eq_substDecl (αs := T_d.emptyLftArgs) (τs := τs) hk'
+            have hP := Ty.WellFormedLayout.substTy hD (T_d := T_d) hlenτ hτs _
+              (hD.ctor_wellFormedLayout hd n (List.getElem_mem hkf))
+            have heF : (Ty.subst (T_d.substParams T_d.emptyLftArgs τs)
+                (T_d.ctor n).fields[k]).eraseFree =
+                ((T_d.ctor n).types[k].substTy T_d τs).eraseFree := by
+              rw [hF]; exact Ty.eraseFree_substDecl hcl _ _ hempty
+            have heF' : (Ty.subst (T_d.substParams T_d.emptyLftArgs τs')
+                (T_d.ctor n).fields[k]).eraseFree =
+                ((T_d.ctor n).types[k].substTy T_d τs).eraseFree := by
+              rw [hF', Ty.eraseFree_substDecl hcl' _ _ hempty, Ty.eraseFree_substTy,
+                Ty.eraseFree_substTy, hτ']
+            exact (hP.compat_of_eraseFree heF').symm.trans ((hP.compat_of_eraseFree heF).trans
+              ((hcomp n υs hυs₀ k hk₀ hk').trans
+                ((hυs υs (Variants.lookup_mem hυs₀) _ (List.getElem_mem hk₀)).compat_of_eraseFree
+                  (hp k hk₀ hk).symm)))
+          · intro υs' hυs' υ' hυ'
+            obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs'
+            obtain ⟨υs, hυs₀, he⟩ := Variants.lookup_of_map_optMap_eq hV'.symm hn
+            obtain ⟨hl, hp⟩ := List.map_eq_map_pointwise he
+            obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hυ'
+            exact ihV υs (Variants.lookup_mem hυs₀) _ (List.getElem_mem (by omega))
+              (hυs υs (Variants.lookup_mem hυs₀) _ (List.getElem_mem (by omega)))
+              (hp i (by omega) hi).symm
+      | _ => simp [Ty.eraseFree, Ty.mapOptLifetimes] at heq
 
 /-- **Well-formedness only depends on the lifetime erasure.** -/
 theorem Ty.WellFormed.of_eraseFree {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -2625,6 +3112,14 @@ theorem Ty.LC_substDecl {T_d : TypeDecl} (τ : Ty) :
     (motive_2 := fun vs => ∀ (A : List Nat) (αs : List (Option LftVar)) (τs : List Ty),
       Tys.ClosedIn A vs → (∀ α ∈ αs, LftVar.ClosedIn A α) → Tys.ClosedIn A τs →
         Tys.ClosedIn A (vs.map (Ty.substDecl T_d αs τs)))
+    (motive_3 := fun V => ∀ υs, some υs ∈ V → ∀ (A : List Nat) (αs : List (Option LftVar))
+                            (τs : List Ty),
+      Tys.ClosedIn A υs → (∀ α ∈ αs, LftVar.ClosedIn A α) → Tys.ClosedIn A τs →
+        Tys.ClosedIn A (υs.map (Ty.substDecl T_d αs τs)))
+    (motive_4 := fun υs? => ∀ υs, υs? = some υs → ∀ (A : List Nat) (αs : List (Option LftVar))
+                              (τs : List Ty),
+      Tys.ClosedIn A υs → (∀ α ∈ αs, LftVar.ClosedIn A α) → Tys.ClosedIn A τs →
+        Tys.ClosedIn A (υs.map (Ty.substDecl T_d αs τs)))
     (t := τ)
   case lit | symbolic => intros; simp only [Ty.substDecl, Ty.ClosedIn]
   case var =>
@@ -2706,12 +3201,28 @@ theorem Ty.LC_substDecl {T_d : TypeDecl} (τ : Ty) :
     simp only [Ty.ClosedIn] at h
     simp only [Ty.substDecl, Ty.ClosedIn]
     exact ⟨ih₀ A αs τs h.1 hα hτ, ih₁ A αs τs h.2 hα hτ⟩
+  case variants =>
+    intro T vs V ih ihV A αs τs h hα hτ
+    simp only [Ty.ClosedIn] at h
+    rw [Ty.substDecl_variants]
+    simp only [Ty.ClosedIn]
+    refine ⟨ih A αs τs h.1 hα hτ, Variants.closedIn_iff_tys.mpr fun υs hυs => ?_⟩
+    obtain ⟨υs₀, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs
+    exact ihV υs₀ h₀ A αs τs (Variants.closedIn_iff_tys.mp h.2 υs₀ h₀) hα hτ
   case nil => intros; trivial
   case cons =>
     intro v vs ih ihs A αs τs h hα hτ
     simp only [Tys.ClosedIn] at h
     simp only [List.map_cons, Tys.ClosedIn]
     exact ⟨ih A αs τs h.1 hα hτ, ihs A αs τs h.2 hα hτ⟩
+  case nil => exact Variants.forall_nil
+  case cons =>
+    intro υs? V h₀ h
+    exact Variants.forall_cons h₀ h
+  case none => exact OptTys.forall_none
+  case some =>
+    intro υs h
+    exact OptTys.forall_some h
 
 /-- Well-formedness is preserved by instantiating a declaration's binders with
     arguments that are not bound lifetimes. -/
@@ -2797,6 +3308,17 @@ theorem TypeDecl.fieldTypes_getElem_closed {D : DeclCtx} (hD : D.WellFormed) {T 
     (hk : k < (T_d.fieldTypes n αs τs).length) :
     (T_d.fieldTypes n αs τs)[k].ClosedIn [] :=
   TypeDecl.fieldTypes_closed hD hd (Tys.LC_iff.mp hτs) _ (List.getElem_mem hk)
+
+/-- A declared field instantiated at closed type arguments is closed. -/
+theorem TypeDecl.subst_field_closed {D : DeclCtx} (hD : D.WellFormed) {T : String}
+    {T_d : TypeDecl} {n : Nat} (hd : D.HasTypeDecl T T_d) {αs : List (Option Lifetime)}
+    {τs : List Ty} (hτs : ∀ τ ∈ τs, τ.Closed) {k : Nat}
+    (hk : k < (T_d.ctor n).fields.length) :
+    (Ty.subst (T_d.substParams αs τs) (T_d.ctor n).fields[k]).Closed := by
+  have hk₂ : k < (T_d.fieldTypes n αs τs).length := by
+    simpa [TypeDecl.fieldTypes, Constructor.types] using hk
+  have h := TypeDecl.fieldTypes_closed hD hd (n := n) (αs := αs) hτs _ (List.getElem_mem hk₂)
+  simpa [TypeDecl.fieldTypes, Constructor.types] using h
 
 /-- Instantiating a closed value at free lifetime arguments and closed type
     arguments yields a closed value; used by `lcv_close`. -/
@@ -3104,6 +3626,18 @@ theorem Ty.closedIn_eraseFree_iff (τ : Ty) :
       intro A
       simp only [Ty.eraseFree, Ty.mapOptLifetimes, Ty.ClosedIn] at ih₀ ih₁ ⊢
       rw [ih₀, ih₁]
+  | variants T vs V ihv ihV =>
+      intro A
+      simp only [Ty.eraseFree, Ty.mapOptLifetimes_variants, Ty.ClosedIn]
+      refine and_congr (hlist vs ihv A) ?_
+      rw [Variants.closedIn_iff_tys, Variants.closedIn_iff_tys]
+      constructor
+      · intro h υs hυs
+        exact (hlist υs (ihV υs hυs) A).mp
+          (h _ (Variants.some_mem_map_optMap.mpr ⟨υs, hυs, rfl⟩))
+      · intro h υs hυs
+        obtain ⟨υs₀, h₀, rfl⟩ := Variants.some_mem_map_optMap.mp hυs
+        exact (hlist υs₀ (ihV υs₀ h₀) A).mpr (h υs₀ h₀)
 
 /-- Values with the same erasure are closed together. -/
 theorem Ty.closed_of_eraseFree_eq {τ τ' : Ty} (h : τ'.eraseFree = τ.eraseFree)
@@ -3170,6 +3704,13 @@ theorem Ty.eraseFree_mapOptLifetimes (g : Option Lifetime → Option Lifetime) (
   | ifThenElse s τ₀ τ₁ ih₀ ih₁ =>
       simp only [Ty.eraseFree, Ty.mapOptLifetimes] at ih₀ ih₁ ⊢
       rw [ih₀, ih₁]
+  | variants T vs V ihv ihV =>
+      simp only [Ty.eraseFree]
+      rw [Ty.mapOptLifetimes_variants, Ty.mapOptLifetimes_variants, Ty.mapOptLifetimes_variants,
+        List.map_map, Variants.map_optMap_map]
+      congr 1
+      · exact List.map_congr_left ihv
+      · exact Variants.map_optMap_congr fun υs hυs => List.map_congr_left (ihV υs hυs)
 
 /-- Two openings of the same binder at lists of the same length have the same
     erasure. -/
@@ -3267,6 +3808,34 @@ private def arityForgetMotive (D : DeclCtx) : Ty → Prop
   | .ifThenElse _ τ₀ τ₁ => arityForgetMotive D τ₀ ∧ arityForgetMotive D τ₁
   | _ => True
 
+/-- In a singleton set of variants (only the variant `n` is present), every
+    present variant is the variant `n`. -/
+theorem Variants.eq_of_lookup_singleton {V : List (Option (List Ty))} {n n' : Nat}
+    {υs υs' : List Ty} (hn : Variants.lookup V n = some υs)
+    (hnone : ∀ n', n' ≠ n → Variants.lookup V n' = none)
+    (h : Variants.lookup V n' = some υs') : n' = n ∧ υs' = υs := by
+  by_cases hnn : n' = n
+  · subst hnn
+    rw [hn] at h
+    cases h
+    exact ⟨rfl, rfl⟩
+  · rw [hnone n' hnn] at h
+    cases h
+
+/-- A property of all the present variants of a singleton set of variants is a
+    property of its only variant. -/
+theorem Variants.forall_singleton_iff {V : List (Option (List Ty))} {n : Nat}
+    {υs : List Ty} (hn : Variants.lookup V n = some υs)
+    (hnone : ∀ n', n' ≠ n → Variants.lookup V n' = none) (P : List Ty → Prop) :
+    (∀ υs', some υs' ∈ V → P υs') ↔ P υs := by
+  constructor
+  · intro h
+    exact h υs (Variants.lookup_mem hn)
+  · intro h υs' hυs'
+    obtain ⟨n', hn'⟩ := Variants.exists_lookup_of_mem hυs'
+    obtain ⟨-, rfl⟩ := Variants.eq_of_lookup_singleton hn hnone hn'
+    exact h
+
 /-- Proven together: the two judgements are mutually defined. The second
     component of the subtyping motive transports `arityForgetMotive` backwards
     along regular subtyping. -/
@@ -3285,13 +3854,13 @@ private theorem subtypeBlock_arityOk_iffAux {D : DeclCtx} (hD : D.WellFormed) {�
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
       ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
-      ?sharedShrLoanLeft ?sharedBot
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants
+      ?consVariants ?variantsCons ?variantsAdt ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
       ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse
+      ?fSymbolic ?fIfThenElse ?fVariants
   case literalValue =>
       intros; subst_vars
       exact ⟨by simp [Literal.Val.toType, Ty.ArityOk], fun _ _ => trivial⟩
@@ -3557,6 +4126,100 @@ private theorem subtypeBlock_arityOk_iffAux {D : DeclCtx} (hD : D.WellFormed) {�
       intro _ _ _ _ _ _ _ _ hsh he0 he1 _ ih
       subst he0; subst he1; subst hsh
       exact ⟨by simpa only [Ty.ArityOk] using ih.1, nofun⟩
+  case fVariants => intros; subst_vars; trivial
+  case variants =>
+      intro _ _ _ _ _ _ T_d τs τs' V V' _ he₀ he₁ hd hlenτ harity hτs _ _ hnone hlenυ _ hσ hlen
+        hcomp ih
+      subst he₀; subst he₁; subst hσ
+      have hargsIff := Tys.ArityOk.congr hlenτ (fun j hj => Compat.arityOk_iff hD (hτs j hj))
+      have hfIff : ∀ n υs υs', Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+          (Tys.ArityOk D υs ↔ Tys.ArityOk D υs') := fun n υs υs' h h' =>
+        Tys.ArityOk.congr (hlenυ n υs υs' ⟨h, h'⟩) (fun k hk =>
+          (ih n υs υs' ⟨h, h'⟩ k hk (by have := hlenυ n υs υs' ⟨h, h'⟩; omega)).1)
+      simp only [Ty.ArityOk]
+      refine ⟨⟨?_, ?_⟩, fun _ _ => trivial⟩
+      · rintro ⟨T_d', hd', harity', hargs, hVok⟩
+        have heq := hd.unique hd'
+        subst T_d'
+        have hargs' := hargsIff.mp hargs
+        refine ⟨_, hd, by omega, hargs', Variants.ArityOk_iff.mpr fun υs' hυs' => ?_⟩
+        obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs'
+        cases h₀ : Variants.lookup V n with
+        | some υs =>
+            exact (hfIff n υs υs' h₀ hn).mp
+              (Variants.ArityOk_iff.mp hVok υs (Variants.lookup_mem h₀))
+        | none =>
+            refine Tys.ArityOk.of_forall (fun w hw => ?_)
+            obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw
+            have hk' : k < (T_d.ctor n).fields.length := by have := hlen n υs' ⟨h₀, hn⟩; omega
+            have hA := (TypeDecl.fieldTypes_arityOk (n := n) (αs := T_d.emptyLftArgs) hD hd
+              hargs').get k (by simpa [TypeDecl.fieldTypes, Constructor.types] using hk')
+            simp only [TypeDecl.fieldTypes, Constructor.types, List.getElem_map] at hA
+            exact (Compat.arityOk_iff hD (hcomp n υs' ⟨h₀, hn⟩ k hk hk')).mp hA
+      · rintro ⟨T_d', hd', harity', hargs', hVok'⟩
+        refine ⟨T_d', hd', by omega, hargsIff.mpr hargs',
+          Variants.ArityOk_iff.mpr fun υs hυs => ?_⟩
+        obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+        cases hn' : Variants.lookup V' n with
+        | none => exact absurd hn' (hnone n (by simp [hn]))
+        | some υs' =>
+            exact (hfIff n υs υs' hn hn').mpr
+              (Variants.ArityOk_iff.mp hVok' υs' (Variants.lookup_mem hn'))
+  case consVariants =>
+      intro _ _ _ _ _ _ _ n τs υs V he₀ he₁ _ _ hn hnone
+      subst he₀; subst he₁
+      have hiff : Variants.ArityOk D V ↔ Tys.ArityOk D υs := by
+        rw [Variants.ArityOk_iff]
+        constructor
+        · intro h
+          exact h υs (Variants.lookup_mem hn)
+        · intro h υs' hυs'
+          obtain ⟨n', hn'⟩ := Variants.exists_lookup_of_mem hυs'
+          by_cases hnn : n' = n
+          · subst hnn
+            rw [hn] at hn'
+            cases hn'
+            exact h
+          · rw [hnone n' hnn] at hn'
+            cases hn'
+      refine ⟨?_, fun _ _ => trivial⟩
+      simp only [Ty.ArityOk, hiff]
+  case variantsCons =>
+      intro _ _ _ _ _ _ _ n τs τs' υs υs' V he₀ he₁ _ _ hlenτ hargs hn hnone hlenυ _ ihf
+      subst he₀; subst he₁
+      have hargsIff := Tys.ArityOk.congr hlenτ (fun j hj => Compat.arityOk_iff hD (hargs j hj))
+      have hfieldsIff := Tys.ArityOk.congr hlenυ (fun k hk => (ihf k hk).1)
+      have hiff : Variants.ArityOk D V ↔ Tys.ArityOk D υs := by
+        rw [Variants.ArityOk_iff]
+        exact Variants.forall_singleton_iff hn hnone (Tys.ArityOk D)
+      simp only [Ty.ArityOk]
+      refine ⟨⟨?_, ?_⟩, fun _ _ => trivial⟩
+      · rintro ⟨T_d, hd, harity, hargs, hV⟩
+        exact ⟨T_d, hd, harity.trans hlenτ, hargsIff.mp hargs, hfieldsIff.mp (hiff.mp hV)⟩
+      · rintro ⟨T_d, hd, harity, hargs, hfields⟩
+        exact ⟨T_d, hd, harity.trans hlenτ.symm, hargsIff.mpr hargs,
+          hiff.mpr (hfieldsIff.mpr hfields)⟩
+  case variantsAdt =>
+      intro _ _ _ _ _ _ T_d αs' τs τs' V _ he₀ he₁ hd _ hlenτ _ hτs _ hσ hlen _ ih
+      subst he₀; subst he₁; subst hσ
+      have hargsIff := Tys.ArityOk.congr hlenτ (fun j hj => Compat.arityOk_iff hD (hτs j hj))
+      simp only [Ty.ArityOk]
+      refine ⟨⟨?_, ?_⟩, fun _ _ => trivial⟩
+      · rintro ⟨T_d', hd', harity', hargs, -⟩
+        exact ⟨T_d', hd', harity'.trans hlenτ, hargsIff.mp hargs⟩
+      · rintro ⟨T_d', hd', harity', hargs'⟩
+        have heq := hd.unique hd'
+        subst T_d'
+        refine ⟨_, hd, harity'.trans hlenτ.symm, hargsIff.mpr hargs',
+          Variants.ArityOk_iff.mpr fun υs hυs => ?_⟩
+        obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+        refine Tys.ArityOk.of_forall (fun w hw => ?_)
+        obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw
+        have hk' : k < (T_d.ctor n).fields.length := by have := hlen n υs hn; omega
+        have hA := (TypeDecl.fieldTypes_arityOk (n := n) (αs := αs') hD hd hargs').get k
+          (by simpa [TypeDecl.fieldTypes, Constructor.types] using hk')
+        simp only [TypeDecl.fieldTypes, Constructor.types, List.getElem_map] at hA
+        exact (ih n υs hn k hk hk').1.mpr hA
 
 /-- Proven together: the two judgements are mutually defined. -/
 private theorem subtypeBlock_arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -3755,6 +4418,24 @@ theorem Compat.closed_iff {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Ty}
         exact ih₀.mp h₀
       · intro h
         exact ⟨ih₀.mpr h, ih₁.mpr h⟩
+  | @variantsAdt v₀ v₁ T T_d αs' τs τs' V σ hv₀ hv₁ hd _ hlenτ _ _ _ hσ hlenυ _ ihτ ihυ =>
+      subst hv₀ hv₁ hσ
+      simp only [Ty.Closed, Ty.ClosedIn, Tys.LC_iff, List.forall_mem_map,
+        LftVar.LC_ofOpt, implies_true, true_and, List.forall_mem_iff_forall_getElem]
+      rw [Variants.closedIn_iff_tys]
+      constructor
+      · rintro ⟨hτs, _⟩ i hi
+        exact (ihτ i (by omega)).mp (hτs i (by omega))
+      · intro hτs'
+        have hτs : ∀ i (hi : i < τs.length), τs[i].ClosedIn [] := fun i hi =>
+          (ihτ i hi).mpr (hτs' i (by omega))
+        refine ⟨hτs, fun υs hυs => ?_⟩
+        obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+        refine Tys.LC_iff.mpr (List.forall_mem_iff_forall_getElem.mpr fun k hk =>
+          (ihυ n υs hn k hk (by have := hlenυ n υs hn; omega)).mpr ?_)
+        exact TypeDecl.subst_field_closed hD hd (fun τ hτ => by
+          obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
+          exact hτs' i hi) _
 
 /-! ### Subtyping relates closed types to closed types
 
@@ -3815,13 +4496,13 @@ private theorem subtypeBlock_closed_iffAux {D : DeclCtx} (hD : D.WellFormed) {Δ
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
       ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
-      ?sharedShrLoanLeft ?sharedBot
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants
+      ?consVariants ?variantsCons ?variantsAdt ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
       ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse
+      ?fSymbolic ?fIfThenElse ?fVariants
   case literalValue =>
       intros; subst_vars
       exact ⟨by simp [Literal.Val.toType, Ty.Closed, Ty.ClosedIn], fun _ _ => trivial⟩
@@ -4133,6 +4814,81 @@ private theorem subtypeBlock_closed_iffAux {D : DeclCtx} (hD : D.WellFormed) {Δ
       refine ⟨?_, nofun⟩
       replace ih := ih.1
       unfold_closed; exact ih
+  case fVariants => intros; subst_vars; trivial
+  case variants =>
+      intro _ _ _ _ _ _ T_d τs τs' V V' _ he₀ he₁ hd hlenτ _ hτs _ _ hnone hlenυ _ hσ hlen
+        hcomp ih
+      subst he₀; subst he₁; subst hσ
+      refine ⟨?_, fun _ _ => trivial⟩
+      have hargsIff := Tys.closed_congr_compat hD hlenτ hτs
+      have hfIff : ∀ n υs υs', Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+          (Tys.ClosedIn [] υs ↔ Tys.ClosedIn [] υs') := fun n υs υs' h h' =>
+        Tys.closed_congr (hlenυ n υs υs' ⟨h, h'⟩) (fun k hk =>
+          (ih n υs υs' ⟨h, h'⟩ k hk (by have := hlenυ n υs υs' ⟨h, h'⟩; omega)).1)
+      simp only [Ty.Closed, Ty.ClosedIn, Variants.closedIn_iff_tys]
+      constructor
+      · rintro ⟨hargs, hVc⟩
+        have hargs' := hargsIff.mp hargs
+        refine ⟨hargs', fun υs' hυs' => ?_⟩
+        obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs'
+        cases h₀ : Variants.lookup V n with
+        | some υs => exact (hfIff n υs υs' h₀ hn).mp (hVc υs (Variants.lookup_mem h₀))
+        | none =>
+            refine Tys.LC_iff.mpr fun w hw => ?_
+            obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw
+            have hk' : k < (T_d.ctor n).fields.length := by have := hlen n υs' ⟨h₀, hn⟩; omega
+            exact (Compat.closed_iff hD (hcomp n υs' ⟨h₀, hn⟩ k hk hk')).mp
+              (TypeDecl.subst_field_closed hD hd (Tys.LC_iff.mp hargs') hk')
+      · rintro ⟨hargs', hVc'⟩
+        refine ⟨hargsIff.mpr hargs', fun υs hυs => ?_⟩
+        obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+        cases hn' : Variants.lookup V' n with
+        | none => exact absurd hn' (hnone n (by simp [hn]))
+        | some υs' => exact (hfIff n υs υs' hn hn').mpr (hVc' υs' (Variants.lookup_mem hn'))
+  case consVariants =>
+      intro _ _ _ _ _ _ _ n τs υs V he₀ he₁ _ _ hn hnone
+      subst he₀; subst he₁
+      refine ⟨?_, fun _ _ => trivial⟩
+      have hiff : (∀ υs', some υs' ∈ V → Tys.ClosedIn [] υs') ↔ Tys.ClosedIn [] υs := by
+        constructor
+        · intro h
+          exact h υs (Variants.lookup_mem hn)
+        · intro h υs' hυs'
+          obtain ⟨n', hn'⟩ := Variants.exists_lookup_of_mem hυs'
+          by_cases hnn : n' = n
+          · subst hnn
+            rw [hn] at hn'
+            cases hn'
+            exact h
+          · rw [hnone n' hnn] at hn'
+            cases hn'
+      simp only [Ty.Closed, Ty.ClosedIn, Variants.closedIn_iff_tys, hiff]
+  case variantsCons =>
+      intro _ _ _ _ _ _ _ _ τs τs' υs υs' _ he₀ he₁ _ _ hlenτ hτs hn hnone hlenυ _ ih
+      subst he₀; subst he₁
+      refine ⟨?_, fun _ _ => trivial⟩
+      have hargsIff := Tys.closed_congr_compat hD hlenτ hτs
+      have hfIff := Tys.closed_congr hlenυ (fun k hk => (ih k hk).1)
+      simp only [Ty.Closed, Ty.ClosedIn, Variants.closedIn_iff_tys,
+        Variants.forall_singleton_iff hn hnone (Tys.ClosedIn [])]
+      exact and_congr hargsIff hfIff
+  case variantsAdt =>
+      intro _ _ _ _ _ _ T_d αs' τs τs' V _ he₀ he₁ hd _ hlenτ _ hτs _ hσ hlen _ ih
+      subst he₀; subst he₁; subst hσ
+      refine ⟨?_, fun _ _ => trivial⟩
+      have hargsIff := Tys.closed_congr_compat hD hlenτ hτs
+      simp only [Ty.Closed, Ty.ClosedIn, Variants.closedIn_iff_tys]
+      constructor
+      · rintro ⟨h₁, -⟩
+        exact ⟨fun _ hα => LftVar.closed_of_mem_map_ofOpt hα, hargsIff.mp h₁⟩
+      · rintro ⟨-, h₂⟩
+        refine ⟨hargsIff.mpr h₂, fun υs hυs => ?_⟩
+        obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+        refine Tys.LC_iff.mpr fun w hw => ?_
+        obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw
+        have hk' : k < (T_d.ctor n).fields.length := by have := hlen n υs hn; omega
+        exact (ih n υs hn k hk hk').1.mpr
+          (TypeDecl.subst_field_closed hD hd (Tys.LC_iff.mp h₂) hk')
 
 /-- Proven together: the judgements are mutually defined. -/
 private theorem subtypeBlock_closed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -4344,6 +5100,55 @@ theorem Compat.wellFormedL_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
             k hk (by omega)).trans (Compat.symm (hfields k hk'))
         · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
           exact hυwf k hk
+  | @variantsAdt _ _ T T_d αs' τs τs' V σ
+      hv₀ hv₁ hd hlenα hlenτ harity hcompat hV hσ hlenυ hfields ihargs ihf =>
+      subst hv₀; subst hv₁; subst hσ
+      intro hcl
+      have hcl' := (Compat.closed_iff hD (Compat.variantsAdt rfl rfl hd hlenα hlenτ harity hcompat
+        hV rfl hlenυ hfields)).mp hcl
+      simp only [Ty.Closed, Ty.ClosedIn, Tys.LC_iff] at hcl hcl'
+      rw [Variants.closedIn_iff_tys] at hcl
+      have hτc : ∀ j (hj : j < τs.length), τs[j].Closed :=
+        fun j hj => hcl.1 _ (List.getElem_mem hj)
+      have hτc' : ∀ v ∈ τs', v.Closed := hcl'.2
+      rw [Ty.WellFormedL.variants_iff]
+      constructor
+      · rintro ⟨hargs, ⟨T_d', hd', harity', -⟩, -⟩
+        have heq := hd.unique hd'
+        subst T_d'
+        apply Ty.WellFormedL.adt_iff.mpr
+        refine ⟨⟨T_d, hd, by simpa using hlenα.symm, by omega⟩, ?_⟩
+        intro w hw
+        obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw
+        exact (ihargs j (by omega) (hτc j (by omega))).mp
+          (hargs τs[j] (List.getElem_mem (by omega)))
+      · intro hw
+        obtain ⟨⟨T_d', hd', -, -⟩, hargs'⟩ := Ty.WellFormedL.adt_iff.mp hw
+        have heq := hd.unique hd'
+        subst T_d'
+        have hargs : ∀ v ∈ τs, v.WellFormedL D Δ := by
+          intro w hw
+          obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw
+          exact (ihargs j hj (hτc j hj)).mpr (hargs' τs'[j] (List.getElem_mem (by omega)))
+        refine ⟨hargs, ⟨T_d, hd, by omega, hV.symm, fun n υs hn => (hlenυ n υs hn).symm,
+          fun n υs hn k hk hk' => ?_⟩, fun υs hυs υ hυ => ?_⟩
+        · have hkf : k < (T_d.fieldTypes n T_d.emptyLftArgs τs).length := by
+            simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+          have hkf' : k < (T_d.fieldTypes n αs' τs').length := by
+            simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+          have hc := TypeDecl.fieldTypes_compat_of_args hD hd (by omega) hlenτ
+            (fun v hv => (hargs v hv).toLayout (hcl.1 v hv))
+            (fun v hv => (hargs' v hv).toLayout (hτc' v hv)) hcompat k hkf hkf'
+          rw [TypeDecl.getElem_fieldTypes hkf hk', TypeDecl.getElem_fieldTypes hkf' hk'] at hc
+          exact hc.trans (hfields n υs hn k hk hk').symm
+        · obtain ⟨n, hn⟩ := Variants.exists_lookup_of_mem hυs
+          obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hυ
+          have hk' : k < (T_d.ctor n).fields.length := by have := hlenυ n υs hn; omega
+          have hkf' : k < (T_d.fieldTypes n αs' τs').length := by
+            simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+          have hF := TypeDecl.fieldTypes_wellFormedL hD hd hw k hkf' (Tys.LC_iff.mpr hτc')
+          rw [TypeDecl.getElem_fieldTypes hkf' hk'] at hF
+          exact (ihf n υs hn k hk hk' (Tys.LC_iff.mp (hcl.2 υs hυs) _ (List.getElem_mem hk))).mpr hF
 
 private theorem wellFormedL_compat_of_both {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {v w : Ty} (hcv : v.Closed)
@@ -4551,6 +5356,103 @@ private def wfRel (D : DeclCtx) (Δ : TyVarCtx) (a b : Ty) : Prop :=
   a.Closed → b.Closed →
     (a.WellFormedL D Δ ↔ b.WellFormedL D Δ) ∧ (a.WellFormedL D Δ → Compat D a b)
 
+/-- `wfRel` between two constructor values, from compatible layout arguments and
+    `wfRel`-related fields. -/
+private theorem cons_wfRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {T : String}
+    {n : Nat} {τs τs' υs υs' : List Ty} (hlenτ : τs.length = τs'.length)
+    (hargs : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) (hlenυ : υs.length = υs'.length)
+    (ihf : ∀ k (hk : k < υs.length), wfRel D Δ υs[k] υs'[k]) :
+    wfRel D Δ (.cons T n τs υs) (.cons T n τs' υs') := by
+  intro hc₀ hc₁
+  have ihf := fun k hk => ihf k hk (by lcv_close) (by lcv_close)
+  have fwd : (Ty.cons T n τs υs).WellFormedL D Δ →
+      Compat D (.cons T n τs υs) (.cons T n τs' υs') := by
+    intro hw
+    exact Compat.cons_of_wellFormedL hw hlenτ hargs hlenυ (fun k hk =>
+      (ihf k hk).2 ((Ty.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)))
+  have bwd : (Ty.cons T n τs' υs').WellFormedL D Δ →
+      Compat D (.cons T n τs υs) (.cons T n τs' υs') := by
+    intro hw
+    apply Compat.symm
+    refine Compat.cons_of_wellFormedL hw hlenτ.symm
+      (fun j hj => (hargs j (by omega)).symm) hlenυ.symm ?_
+    intro k hk
+    have hwk := (ihf k (by omega)).1.mpr
+      ((Ty.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
+    exact ((ihf k (by omega)).2 hwk).symm
+  exact ⟨⟨fun hw => (Compat.wellFormedL_iff hD (fwd hw) (by lcv_close)).mp hw,
+    fun hw => (Compat.wellFormedL_iff hD (bwd hw) (by lcv_close)).mpr hw⟩, fwd⟩
+
+/-- A constructor value and the singleton set of variants made of it: equally
+    well formed, and compatible. -/
+private theorem consVariants_wfl {D : DeclCtx} {Δ : TyVarCtx} {T : String} {T_d : TypeDecl}
+    {n : Nat} {τs υs : List Ty} {V : List (Option (List Ty))} (hd : D.HasTypeDecl T T_d)
+    (hV : V.length = T_d.constructors.length) (hn : Variants.lookup V n = some υs)
+    (hnone : ∀ n', n' ≠ n → Variants.lookup V n' = none) :
+    ((Ty.cons T n τs υs).WellFormedL D Δ ↔ (Ty.variants T τs V).WellFormedL D Δ) ∧
+      ((Ty.cons T n τs υs).WellFormedL D Δ → Compat D (.cons T n τs υs) (.variants T τs V)) := by
+  have hlk : ∀ n' υs', Variants.lookup V n' = some υs' → n' = n ∧ υs' = υs :=
+    fun _ _ h' => Variants.eq_of_lookup_singleton hn hnone h'
+  have hnlt : n < T_d.constructors.length := hV ▸ Variants.lt_length_of_lookup hn
+  have hlenF : (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs).length =
+      (T_d.ctor n).fields.length := by
+    simp [TypeDecl.fieldTypes, Constructor.types]
+  have hiff : (Ty.cons T n τs υs).WellFormedL D Δ ↔ (Ty.variants T τs V).WellFormedL D Δ := by
+    rw [Ty.WellFormedL.cons_iff, Ty.WellFormedL.variants_iff]
+    constructor
+    · rintro ⟨hτ, ⟨T_d', hd', har, -, hlen, hcomp⟩, hυ⟩
+      have heq := hd.unique hd'
+      subst T_d'
+      refine ⟨hτ, ⟨T_d, hd, har, hV.symm, fun n' υs' h' => ?_,
+        fun n' υs' h' k hk hk' => ?_⟩, fun υs' h' υ hυ' => ?_⟩
+      · obtain ⟨rfl, rfl⟩ := hlk n' υs' h'
+        rw [← hlenF]
+        exact hlen
+      · obtain ⟨rfl, rfl⟩ := hlk n' υs' h'
+        have hkf : k < (T_d.fieldTypes n' (List.replicate T_d.lifetimes.length none) τs).length :=
+          by rw [hlenF]; exact hk'
+        have hc := hcomp k hkf hk
+        rw [TypeDecl.getElem_fieldTypes hkf hk'] at hc
+        exact hc
+      · obtain ⟨n', h''⟩ := Variants.exists_lookup_of_mem h'
+        obtain ⟨-, rfl⟩ := hlk n' υs' h''
+        exact hυ υ hυ'
+    · rintro ⟨hτ, ⟨T_d', hd', har, -, hlen, hcomp⟩, hυ⟩
+      have heq := hd.unique hd'
+      subst T_d'
+      refine ⟨hτ, ⟨T_d, hd, har, hnlt, by rw [hlenF]; exact hlen n υs hn,
+        fun k hk hk' => ?_⟩, hυ υs (Variants.lookup_mem hn)⟩
+      have hkF : k < (T_d.ctor n).fields.length := by rw [← hlenF]; exact hk
+      rw [TypeDecl.getElem_fieldTypes hk hkF]
+      exact hcomp n υs hn k hk' hkF
+  have hcompat : (Ty.cons T n τs υs).WellFormedL D Δ →
+      Compat D (.cons T n τs υs) (.variants T τs V) := by
+    intro hw
+    obtain ⟨-, ⟨T_d', hd', har, -, hlen, hcomp⟩, -⟩ := Ty.WellFormedL.cons_iff.mp hw
+    have heq := hd.unique hd'
+    subst T_d'
+    have hX : Compat D (.cons T n τs υs)
+        (.adt T ((List.replicate T_d.lifetimes.length none).map LftVar.ofOpt) τs) :=
+      .consAdtOld rfl rfl hd (by simp) rfl (fun _ _ => .refl) hnlt rfl hlen.symm
+        (fun k hk => (hcomp k (by omega) hk).symm) har.symm
+    have hY : Compat D (.variants T τs V)
+        (.adt T ((List.replicate T_d.lifetimes.length none).map LftVar.ofOpt) τs) := by
+      refine .variantsAdt rfl rfl hd (by simp) rfl har.symm (fun _ _ => .refl) hV
+        rfl ?_ ?_
+      · intro n' υs' h'
+        obtain ⟨rfl, rfl⟩ := hlk n' υs' h'
+        rw [← hlenF]
+        exact hlen.symm
+      · intro n' υs' h' k hk hk'
+        obtain ⟨rfl, rfl⟩ := hlk n' υs' h'
+        have hkf : k < (T_d.fieldTypes n' (List.replicate T_d.lifetimes.length none) τs).length :=
+          by rw [hlenF]; exact hk'
+        have hc := hcomp k hkf hk
+        rw [TypeDecl.getElem_fieldTypes hkf hk'] at hc
+        exact hc.symm
+    exact hX.trans hY.symm
+  exact ⟨hiff, hcompat⟩
+
 /-- `wfRel` composes along a chain of closed values. -/
 private theorem wfRel.trans {D : DeclCtx} {Δ : TyVarCtx} {a b c : Ty}
     (hab : wfRel D Δ a b) (hbc : wfRel D Δ b c) (hb : b.Closed) : wfRel D Δ a c := by
@@ -4594,13 +5496,13 @@ private theorem subtypeBlock_wellFormedL_compatAux {D : DeclCtx} (hD : D.WellFor
       ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot ?mutLoanDeadLeft
       ?shrLoanDeadLeft ?mutLoanRightForget ?mutLoanRight ?shrLoanRight
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?adt ?cons ?consAdt
-      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse
-      ?sharedShrLoanLeft ?sharedBot
+      ?adtStruct ?fnPtr ?symbolicElim ?symbolicSubtype ?ifThenElse ?variants
+      ?consVariants ?variantsCons ?variantsAdt ?sharedShrLoanLeft ?sharedBot
       ?sharedMutBorrowDeadRight ?sharedShrBorrowDeadRight
       ?sharedMutLoanRight ?sharedResLoan ?sharedResLoanActivate
       ?covariant ?contravariant ?invariant ?fSubtype ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
       ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot ?fFnPtr
-      ?fSymbolic ?fIfThenElse
+      ?fSymbolic ?fIfThenElse ?fVariants
   case literalValue =>
       intros; rename_i he₀ he₁
       have hc : Compat D _ _ := .literalValue he₀ he₁
@@ -4858,25 +5760,7 @@ private theorem subtypeBlock_wellFormedL_compatAux {D : DeclCtx} (hD : D.WellFor
   case cons =>
       intro _ _ _ _ _ T n τs τs' υs υs' he0 he1 hlenτ hargs hlenυ _ ihf
       subst he0; subst he1
-      refine ⟨fun hc₀ hc₁ => ?_, fun _ _ => trivial⟩
-      have ihf := fun k hk => (ihf k hk).1 (by lcv_close) (by lcv_close)
-      have fwd : (Ty.cons T n τs υs).WellFormedL D Δ →
-          Compat D (.cons T n τs υs) (.cons T n τs' υs') := by
-        intro hw
-        exact Compat.cons_of_wellFormedL hw hlenτ hargs hlenυ (fun k hk =>
-          (ihf k hk).2 ((Ty.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)))
-      have bwd : (Ty.cons T n τs' υs').WellFormedL D Δ →
-          Compat D (.cons T n τs υs) (.cons T n τs' υs') := by
-        intro hw
-        apply Compat.symm
-        refine Compat.cons_of_wellFormedL hw hlenτ.symm
-          (fun j hj => (hargs j (by omega)).symm) hlenυ.symm ?_
-        intro k hk
-        have hwk := (ihf k (by omega)).1.mpr
-          ((Ty.WellFormedL.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
-        exact ((ihf k (by omega)).2 hwk).symm
-      exact ⟨⟨fun hw => (Compat.wellFormedL_iff hD (fwd hw) (by lcv_close)).mp hw,
-        fun hw => (Compat.wellFormedL_iff hD (bwd hw) (by lcv_close)).mpr hw⟩, fwd⟩
+      exact ⟨cons_wfRel hD hlenτ hargs hlenυ (fun k hk => (ihf k hk).1), fun _ _ => trivial⟩
   case consAdt =>
       intro _ _ _ _ _ T T_d n αs' τs τs' υs τf
         he0 he1 hd hlenα hlenτ hargs hn hf hlenυ _ ihf harity
@@ -5041,6 +5925,160 @@ private theorem subtypeBlock_wellFormedL_compatAux {D : DeclCtx} (hD : D.WellFor
       have ih := ih.1 (by lcv_close) (by lcv_close)
       exact ⟨by simpa only [Ty.WellFormedL.mutLoan_iff] using ih.1,
         fun hw => (Compat.mutLoan rfl (ih.2 hw).symm).symm⟩
+  case fVariants => intros; subst_vars; trivial
+  case variants =>
+      intro _ _ _ _ _ T T_d τs τs' V V' _ he0 he1 hd hlenτ harity hτs hVV hV' hnone hlenυ _ hσ
+        hlen hcomp ih
+      subst he0; subst he1; subst hσ
+      refine ⟨fun hc₀ hc₁ => ?_, fun _ _ => trivial⟩
+      have hc₀' := hc₀
+      have hc₁' := hc₁
+      simp only [Ty.Closed, Ty.ClosedIn, Variants.closedIn_iff_tys, Tys.LC_iff] at hc₀' hc₁'
+      have ih' : ∀ n υs υs', Variants.lookup V n = some υs → Variants.lookup V' n = some υs' →
+          ∀ k (hk : k < υs.length) (hk' : k < υs'.length),
+            (υs[k].WellFormedL D Δ ↔ υs'[k].WellFormedL D Δ) ∧
+              (υs[k].WellFormedL D Δ → Compat D υs[k] υs'[k]) :=
+        fun n υs υs' h h' k hk hk' => (ih n υs υs' ⟨h, h'⟩ k hk hk').1
+          (hc₀'.2 υs (Variants.lookup_mem h) _ (List.getElem_mem hk))
+          (hc₁'.2 υs' (Variants.lookup_mem h') _ (List.getElem_mem hk'))
+      have hargsWF : (∀ v ∈ τs, v.WellFormedL D Δ) → ∀ v ∈ τs', v.WellFormedL D Δ := by
+        intro h w hw
+        obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw
+        exact (Compat.wellFormedL_iff hD (hτs j (by omega))
+          (hc₀'.1 _ (List.getElem_mem (by omega)))).mp (h _ (List.getElem_mem (by omega)))
+      have hFF : (∀ v ∈ τs, v.WellFormedL D Δ) → ∀ n k (hk' : k < (T_d.ctor n).fields.length),
+          Compat D (Ty.subst (T_d.substParams T_d.emptyLftArgs τs) (T_d.ctor n).fields[k])
+            (Ty.subst (T_d.substParams T_d.emptyLftArgs τs') (T_d.ctor n).fields[k]) := by
+        intro hw n k hk'
+        have hkf : k < (T_d.fieldTypes n T_d.emptyLftArgs τs).length := by
+          simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+        have hkf' : k < (T_d.fieldTypes n T_d.emptyLftArgs τs').length := by
+          simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+        have hc := TypeDecl.fieldTypes_compat_of_args hD hd (by omega) hlenτ
+          (fun v hv => (hw v hv).toLayout (hc₀'.1 v hv))
+          (fun v hv => (hargsWF hw v hv).toLayout (hc₁'.1 v hv)) hτs k hkf hkf'
+        rwa [TypeDecl.getElem_fieldTypes hkf hk', TypeDecl.getElem_fieldTypes hkf' hk'] at hc
+      have hX : (Ty.variants T τs V).WellFormedL D Δ →
+          Compat D (.variants T τs V) (.adt T (T_d.emptyLftArgs.map LftVar.ofOpt) τs') := by
+        intro hw
+        obtain ⟨hargs, ⟨T_d', hd', -, -, hlenF, hcompF⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw
+        have heq := hd.unique hd'
+        subst T_d'
+        exact .variantsAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) hlenτ harity hτs
+          (hVV.trans hV') rfl (fun n υs hn => (hlenF n υs hn).symm)
+          (fun n υs hn k hk hk' => (hcompF n υs hn k hk hk').symm.trans (hFF hargs n k hk'))
+      have hY : (Ty.variants T τs' V').WellFormedL D Δ →
+          Compat D (.variants T τs' V') (.adt T (T_d.emptyLftArgs.map LftVar.ofOpt) τs') := by
+        intro hw
+        obtain ⟨-, ⟨T_d', hd', -, -, hlenF, hcompF⟩, -⟩ := Ty.WellFormedL.variants_iff.mp hw
+        have heq := hd.unique hd'
+        subst T_d'
+        exact .variantsAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) rfl harity
+          (fun _ _ => .refl) hV' rfl (fun n υs hn => (hlenF n υs hn).symm)
+          (fun n υs hn k hk hk' => (hcompF n υs hn k hk hk').symm)
+      have hY₀ : (Ty.variants T τs V).WellFormedL D Δ →
+          Compat D (.variants T τs' V') (.adt T (T_d.emptyLftArgs.map LftVar.ofOpt) τs') := by
+        intro hw
+        obtain ⟨hargs, ⟨T_d', hd', -, -, hlenF, hcompF⟩, hυwf⟩ :=
+          Ty.WellFormedL.variants_iff.mp hw
+        have heq := hd.unique hd'
+        subst T_d'
+        refine .variantsAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) rfl harity
+          (fun _ _ => .refl) hV' rfl ?_ ?_
+        · intro n υs' hn'
+          cases hn : Variants.lookup V n with
+          | none => exact hlen n υs' ⟨hn, hn'⟩
+          | some υs =>
+              rw [← hlenυ n υs υs' ⟨hn, hn'⟩]
+              exact (hlenF n υs hn).symm
+        · intro n υs' hn' k hk hk'
+          cases hn : Variants.lookup V n with
+          | none => exact (hcomp n υs' ⟨hn, hn'⟩ k hk hk').symm
+          | some υs =>
+              have hk₀ : k < υs.length := by have := hlenυ n υs υs' ⟨hn, hn'⟩; omega
+              have hwk := hυwf υs (Variants.lookup_mem hn) _ (List.getElem_mem hk₀)
+              exact ((ih' n υs υs' hn hn' k hk₀ hk).2 hwk).symm.trans
+                ((hcompF n υs hn k hk₀ hk').symm.trans (hFF hargs n k hk'))
+      have hX₁ : (Ty.variants T τs' V').WellFormedL D Δ →
+          Compat D (.variants T τs V) (.adt T (T_d.emptyLftArgs.map LftVar.ofOpt) τs') := by
+        intro hw
+        obtain ⟨-, ⟨T_d', hd', -, -, hlenF, hcompF⟩, hυwf⟩ := Ty.WellFormedL.variants_iff.mp hw
+        have heq := hd.unique hd'
+        subst T_d'
+        refine .variantsAdt rfl rfl hd (by simp [TypeDecl.emptyLftArgs]) hlenτ harity hτs
+          (hVV.trans hV') rfl ?_ ?_
+        · intro n υs hn
+          cases hn' : Variants.lookup V' n with
+          | none => exact absurd hn' (hnone n (by simp [hn]))
+          | some υs' =>
+              rw [hlenυ n υs υs' ⟨hn, hn'⟩]
+              exact (hlenF n υs' hn').symm
+        · intro n υs hn k hk hk'
+          cases hn' : Variants.lookup V' n with
+          | none => exact absurd hn' (hnone n (by simp [hn]))
+          | some υs' =>
+              have hk₁ : k < υs'.length := by have := hlenυ n υs υs' ⟨hn, hn'⟩; omega
+              have hwk' := hυwf υs' (Variants.lookup_mem hn') _ (List.getElem_mem hk₁)
+              have hih := ih' n υs υs' hn hn' k hk hk₁
+              exact (hih.2 (hih.1.mpr hwk')).trans (hcompF n υs' hn' k hk₁ hk').symm
+      have fwd : (Ty.variants T τs V).WellFormedL D Δ →
+          Compat D (.variants T τs V) (.variants T τs' V') := fun hw => (hX hw).trans (hY₀ hw).symm
+      exact ⟨⟨fun hw => (Compat.wellFormedL_iff hD (fwd hw) hc₀).mp hw,
+        fun hw => (Compat.wellFormedL_iff hD ((hX₁ hw).trans (hY hw).symm) hc₀).mpr hw⟩, fwd⟩
+  case consVariants =>
+      intro _ _ _ _ _ T T_d n τs υs V he0 he1 hd hV hn hnone
+      subst he0; subst he1
+      refine ⟨fun hc₀ _ => ?_, fun _ _ => trivial⟩
+      obtain ⟨hiff, hcompat⟩ := consVariants_wfl (Δ := Δ) hd hV hn hnone
+      exact ⟨⟨fun hw => (Compat.wellFormedL_iff hD (hcompat hw) hc₀).mp hw,
+        fun hw => (Compat.wellFormedL_iff hD (hcompat (hiff.mpr hw)) hc₀).mpr hw⟩, hcompat⟩
+  case variantsCons =>
+      intro _ _ _ _ _ T T_d n τs τs' υs υs' V he0 he1 hd hV hlenτ hargs hn hnone hlenυ _ ihf
+      subst he0; subst he1
+      refine ⟨fun hc₀ hc₁ => ?_, fun _ _ => trivial⟩
+      obtain ⟨hiff, hcompat⟩ := consVariants_wfl (Δ := Δ) (τs := τs) hd hV hn hnone
+      have hc₀' := hc₀
+      simp only [Ty.Closed, Ty.ClosedIn, Variants.closedIn_iff_tys] at hc₀'
+      have hcm : (Ty.cons T n τs υs).Closed := by
+        simp only [Ty.Closed, Ty.ClosedIn]
+        exact ⟨hc₀'.1, hc₀'.2 υs (Variants.lookup_mem hn)⟩
+      have hr := cons_wfRel hD hlenτ hargs hlenυ (fun k hk => (ihf k hk).1) hcm hc₁
+      exact ⟨hiff.symm.trans hr.1,
+        fun hw => (hcompat (hiff.mpr hw)).symm.trans (hr.2 (hiff.mpr hw))⟩
+  case variantsAdt =>
+      intro _ _ _ _ _ T T_d αs' τs τs' V _ he0 he1 hd hlenα hlenτ harity hargs hV hσ hlenυ _ ihf
+      subst he0; subst he1; subst hσ
+      refine ⟨fun hc₀ hc₁ => ?_, fun _ _ => trivial⟩
+      have hc₀' := hc₀
+      simp only [Ty.Closed, Ty.ClosedIn, Variants.closedIn_iff_tys] at hc₀'
+      have hτc' : ∀ v ∈ τs', v.Closed := by
+        have h := hc₁
+        simp only [Ty.Closed, Ty.ClosedIn, Tys.LC_iff] at h
+        exact h.2
+      have ihf := fun n υs (hn : Variants.lookup V n = some υs) k (hk : k < υs.length)
+          (hk' : k < (T_d.ctor n).fields.length) =>
+        (ihf n υs hn k hk hk').1
+          (Tys.LC_iff.mp (hc₀'.2 υs (Variants.lookup_mem hn)) _ (List.getElem_mem hk))
+          (TypeDecl.subst_field_closed hD hd hτc' hk')
+      have fwd : (Ty.variants T τs V).WellFormedL D Δ →
+          Compat D (.variants T τs V) (.adt T (αs'.map LftVar.ofOpt) τs') := by
+        intro hw
+        exact .variantsAdt rfl rfl hd hlenα hlenτ harity hargs hV rfl hlenυ
+          (fun n υs hn k hk hk' => (ihf n υs hn k hk hk').2
+            ((Ty.WellFormedL.variants_iff.mp hw).2.2 υs (Variants.lookup_mem hn) _
+              (List.getElem_mem hk)))
+      have bwd : (Ty.adt T (αs'.map LftVar.ofOpt) τs').WellFormedL D Δ →
+          Compat D (.variants T τs V) (.adt T (αs'.map LftVar.ofOpt) τs') := by
+        intro hw
+        refine .variantsAdt rfl rfl hd hlenα hlenτ harity hargs hV rfl hlenυ
+          (fun n υs hn k hk hk' => ?_)
+        have hkf' : k < (T_d.fieldTypes n αs' τs').length := by
+          simpa [TypeDecl.fieldTypes, Constructor.types] using hk'
+        have hF := TypeDecl.fieldTypes_wellFormedL hD hd hw k hkf' (Tys.LC_iff.mpr hτc')
+        rw [TypeDecl.getElem_fieldTypes hkf' hk'] at hF
+        exact (ihf n υs hn k hk hk').2 ((ihf n υs hn k hk hk').1.mpr hF)
+      exact ⟨⟨fun hw => (Compat.wellFormedL_iff hD (fwd hw) hc₀).mp hw,
+        fun hw => (Compat.wellFormedL_iff hD (bwd hw) hc₀).mpr hw⟩, fwd⟩
 
 /-- Proven together: the two judgements are mutually defined. -/
 private theorem subtypeBlock_wellFormedL_compat {D : DeclCtx} (hD : D.WellFormed)
