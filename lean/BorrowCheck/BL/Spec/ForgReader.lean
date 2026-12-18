@@ -191,14 +191,14 @@ theorem subR_adt [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCtx} {T : String} {T
 theorem subR_adtStruct [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCtx} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {τs τs' υs : List Ty} {σ : Subst} (e₀ : v₀ = .adt T (αs.map LftVar.ofOpt) τs)
     (e₁ : v₁ = .cons T 0 τs' υs) (hd : D.HasTypeDecl T T_d) (h1 : T_d.constructors.length = 1)
-    (hlenτ : τs.length = τs'.length) (hτd : τs'.length = T_d.typeVars.length)
+    (hex0 : T_d.ctorExists 0 = []) (hlenτ : τs.length = τs'.length) (hτd : τs'.length = T_d.typeVars.length)
     (hc : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) (hσ : σ = T_d.substParams αs τs)
     (hlenυ : υs.length = (T_d.ctor 0).fields.length)
     (h : ∀ k (hk : k < υs.length), SubR W A Γ (Ty.subst σ (T_d.ctor 0).fields[k]) υs[k]) : SubR W A Γ v₀ v₁ := by
   subst e₀ e₁ hσ
   intro ι w hr hm
   have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hc
-  have hdown := shareIn_adt_le_inst (ι := ι) (w := w) hD hd (αs := αs) (hlenτ.trans hτd)
+  have hdown := shareIn_adt_le_inst (ι := ι) (w := w) hD hd (αs := αs) (hlenτ.trans hτd) (allZero_of_struct h1 hex0)
   rw [instAlts_struct h1] at hdown
   rw [shareIn_cons, ← hs']
   exact leR_trans (leR_of_le hdown) (leR_con (forall₂_fields' hlenυ fun k hk => h k hk ι w hr hm))
@@ -347,19 +347,21 @@ theorem subtype_subR_wf (hfin : Δ.names.Finite) {Γ : LftCtx} {Α : LftSet} {m 
     replace ih5 := fun k hk => ih5 k hk (by wf_tac) (by wf_tac)
     subst p0 p1; intro ι w hr hm; have hs' := shapes_ofI (ι := ι) (P := fun _ => True) p2 p3; simp only [shareIn_cons, hs']; exact leR_con (forall₂_of_getElem (by simpa using p4) fun i h₁ h₂ => by simpa using ih5 i (by simpa using h₁) ι w hr hm)
   case s_consAdt =>
-    intro _ _ _ _ _ T T_d n αs' τs τs' υs σ p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 ih10
-    intro hwa hwb
+    intro _ _ _ _ _ T T_d n αs' τs τs' υs σ p0 p1 p2 p3 p4 p5 p6 p7 hex0 p8 p9 p10 ih10 hwa hwb
     subst p0 p1 p8
     replace ih10 := fun k hk => ih10 k hk ((Ty.WellFormed.cons_iff.1 hwa).2.2 _ (List.getElem_mem hk)) (by
       have hk3 : k < (T_d.fieldTypes n αs' τs').length := by
         simpa [TypeDecl.fieldTypes, Constructor.types, ← p9] using hk
       simpa [TypeDecl.fieldTypes, Constructor.types] using TypeDecl.fieldTypes_wellFormed hD p2 hwb k hk3)
-    intro ι w hr hm; have hs' := shapes_ofI (ι := ι) (P := fun _ => True) p4 p6; rw [shareIn_cons, hs']; exact leR_trans (con_leR_variant (mem_instAlts p7) (forall₂_fields p9 fun k hk => ih10 k hk ι w hr hm)) (leR_of_le (inst_le_shareIn_adt hD p2 p5))
+    intro ι w hr hm
+    have hs' := shapes_ofI (ι := ι) (P := fun _ => True) p4 p6
+    rw [shareIn_cons, hs']
+    exact leR_trans (leR_con (forall₂_fields p9 fun k hk => ih10 k hk ι w hr hm))
+      (leR_of_le (con_le_shareIn_adt0 hD p2 p7 p5 hex0))
   case s_adtStruct =>
-    intro _ _ _ _ _ T T_d αs τs τs' υs σ p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 ih10
-    intro hwa hwb
+    intro _ _ _ _ _ T T_d αs τs τs' υs σ p0 p1 p2 p3 p4 hex0 p5 p6 p7 p8 p9 p10 ih10 hwa hwb
     subst p0 p1 p8
-    exact subR_adtStruct hD rfl rfl p2 p4 p5 p6 p7 rfl p9 fun k hk => ih10 k hk (by
+    exact subR_adtStruct hD rfl rfl p2 p4 hex0 p5 p6 p7 rfl p9 fun k hk => ih10 k hk (by
       have hk3 : k < (T_d.fieldTypes 0 αs τs).length := by
         simpa [TypeDecl.fieldTypes, Constructor.types, ← p9] using hk
       simpa [TypeDecl.fieldTypes, Constructor.types] using TypeDecl.fieldTypes_wellFormed hD p2 hwa k hk3)
@@ -425,18 +427,18 @@ theorem subtype_subR_wf (hfin : Δ.names.Finite) {Γ : LftCtx} {Α : LftSet} {m 
       have hi : i < υs.length := by simpa using h₁
       simpa using ih i hi (hwaV i hi) (hwbV _ (List.getElem_mem (hlenυ ▸ hi))) ι w hr hm)
   case s_variantsAdt =>
-    intro _ _ _ _ _ T T_d αs' τs τs' V σ p0 p1 hd _ hlenτ harity hcompτ hVlen hσ hlenυ _ ih hwa hwb
+    intro _ _ _ _ _ T T_d αs' τs τs' V σ p0 p1 hd _ hlenτ harity hcompτ hVlen hex0 hσ hlenυ _ ih hwa hwb
     subst p0 p1 hσ
     have hwaV : ∀ n υs, Variants.lookup V n = some υs → ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := by
       cases hwa with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw | _ => cases ‹_›
     intro ι w hr hm
     have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hcompτ
     rw [shareIn_variants, hs']
-    refine leR_trans ?_ (leR_of_le (inst_le_shareIn_adt hD hd harity))
+    refine leR_trans ?_ (leR_of_le (instAltsOf_le_shareIn_adt0 hD hd harity hex0))
     refine variant_leR_variant fun a ha => ?_
     obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp ha
     have hnlt : a.1 < T_d.constructors.length := hVlen ▸ Variants.lt_length_of_lookup hlu
-    refine ⟨_, mem_instAlts hnlt, rfl, ?_⟩
+    refine ⟨_, mem_instAltsOf hnlt hlu, rfl, ?_⟩
     rw [heq]
     refine forall₂_fields (hlenυ a.1 υs hlu) fun k hk => ?_
     have hkf : k < (T_d.ctor a.1).fields.length := (hlenυ a.1 υs hlu) ▸ hk

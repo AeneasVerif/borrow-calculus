@@ -19,7 +19,9 @@ open BorrowCheck.PL.Logic (PLHeapGS WpGS wp wpB wp_nop wp_return wp_break wp_con
 open Iris Iris.BI
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] {hD : D.WellFormed}
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI] {hD : D.WellFormed}
   {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : Env} {s : Statement} {b : Block} {Out : Set Outcome}
 
 theorem plFrame_reorgI {E : PL.Env} (h : SemReorgI GF D Δ Γ Ω Γ' Ω') :
@@ -69,7 +71,7 @@ theorem blockI_empty (h₁ : b = []) (hr : Reorg D Δ Γ Ω Γ' Ω') (h₂ : Out
   imod (hR.2 (envLoc E) σ ι F J hA hJ hok) $$ HC with ⟨%ι', %hk, HC⟩
   imodintro
   iapply wpB_nil
-  iapply (postI_intro (Set.mem_singleton _) hk ⟨Inv.reorg_valid hr hok.1, Inv.reorg_formed hD hr hok.2.1⟩)
+  iapply (postI_intro (Set.mem_singleton _) hk ⟨Inv.reorg_valid hr hok.1, Inv.reorg_formed hD hr hok.2.2⟩)
   isplitl [HF]
   · iapply (plFrame_reorgI hR)
     iexact HF
@@ -92,7 +94,7 @@ theorem blockI_seq {Out' : Set Outcome} {b_tail : Block} {cont : (o : Outcome) �
   imod (hR.2 (envLoc E) σ ι F J hA hJ hok) $$ HCl with ⟨%ι₁, %hk₁, HCl⟩
   imodintro
   iapply wpB_cons
-  ihave Hwp := (hS E σ ι₁ F J (hA.keeps hk₁) hJ ⟨Inv.reorg_valid hr hok.1, Inv.reorg_formed hD hr hok.2.1, Inv.reorg_wf hD hr hok.2.2⟩) $$ [HF HCl]
+  ihave Hwp := (hS E σ ι₁ F J (hA.keeps hk₁) hJ ⟨Inv.reorg_valid hr hok.1, Inv.reorg_formed hD hr hok.2.2, Inv.reorg_wf hD hr hok.2.2⟩) $$ [HF HCl]
   · isplitr
     · iexact HC
     · isplitl [HF]

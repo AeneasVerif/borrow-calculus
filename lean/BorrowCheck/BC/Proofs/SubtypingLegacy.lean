@@ -175,9 +175,10 @@ theorem SubtypeM.consAdtOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ 
     (hn : n < T_d.constructors.length) (hf : T_d.fieldTypes n αs' τs' = τf)
     (hlenυ : υs.length = τf.length)
     (hυs : ∀ k (hk : k < υs.length), SubtypeM D Δ Γ Α m υs[k] τf[k])
-    (harity : τs'.length = T_d.typeVars.length) : SubtypeM D Δ Γ Α m v₀ v₁ := by
+    (harity : τs'.length = T_d.typeVars.length) (hex : T_d.ctorExists n = []) :
+    SubtypeM D Δ Γ Α m v₀ v₁ := by
   subst hf
-  refine .consAdt he₀ he₁ hT hα hlenτ harity hτs hn rfl ?_ ?_
+  refine .consAdt he₀ he₁ hT hα hlenτ harity hτs hn hex rfl ?_ ?_
   · rw [TypeDecl.length_fieldTypes] at hlenυ
     exact hlenυ
   · intro k hk
@@ -191,10 +192,11 @@ theorem SubtypeM.adtStructOld {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v�
     (hτs : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
     (hf : T_d.fieldTypes 0 αs τs = τf) (hlenυ : τf.length = υs.length)
     (hυs : ∀ k (hk : k < τf.length), SubtypeM D Δ Γ Α m τf[k] υs[k])
-    (harity : τs'.length = T_d.typeVars.length) : SubtypeM D Δ Γ Α m v₀ v₁ := by
+    (harity : τs'.length = T_d.typeVars.length) (hex : T_d.ctorExists 0 = []) :
+    SubtypeM D Δ Γ Α m v₀ v₁ := by
   subst hf
   rw [TypeDecl.length_fieldTypes] at hlenυ
-  refine .adtStruct he₀ he₁ hT hα h1 hlenτ harity hτs rfl hlenυ.symm ?_
+  refine .adtStruct he₀ he₁ hT hα h1 hex hlenτ harity hτs rfl hlenυ.symm ?_
   · intro k hk
     have hk' : k < (T_d.fieldTypes 0 αs τs).length := by
       rw [TypeDecl.length_fieldTypes]; omega
@@ -269,10 +271,10 @@ theorem Forgettable.structOld {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : T
     (he : v = .adt T (αs.map LftVar.ofOpt) τs) (hT : D.HasTypeDecl T T_d)
     (hlenα : T_d.lifetimes.length = αs.length) (hlenτ : T_d.typeVars.length = τs.length)
     (h1 : T_d.constructors.length = 1) (hf : T_d.fieldTypes 0 αs τs = τf)
-    (hk : ∀ k (hk : k < τf.length), Forgettable D Δ Γ Α inside τf[k]) :
-    Forgettable D Δ Γ Α inside v := by
+    (hk : ∀ k (hk : k < τf.length), Forgettable D Δ Γ Α inside τf[k])
+    (hex : T_d.ctorExists 0 = []) : Forgettable D Δ Γ Α inside v := by
   subst hf
-  refine .struct he hT hlenα hlenτ h1 rfl fun k hk' => ?_
+  refine .struct he hT hlenα hlenτ h1 hex rfl fun k hk' => ?_
   have hk'' : k < (T_d.fieldTypes 0 αs τs).length := by
     rw [TypeDecl.length_fieldTypes]; exact hk'
   simpa [TypeDecl.fieldTypes, Constructor.types] using hk k hk''
@@ -390,11 +392,11 @@ def SubtypeBlock.LegacyMinor.m25_cons {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 :
 
 /-- The minor premise of the former rule `consAdt`. -/
 def SubtypeBlock.LegacyMinor.m26_consAdt {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {n : ℕ} {αs' : List (Option Lifetime)} {τs τs' υs τf : List Ty} (a_2 : v₀ = Ty.cons T n τs υs) (a_3 : v₁ = Ty.adt T (List.map LftVar.ofOpt αs') τs') (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : List.length αs' = List.length (TypeDecl.lifetimes T_d)) (hlenτ : List.length τs = List.length τs') (a_6 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (a_7 : n < List.length (TypeDecl.constructors T_d)) (a_8 : TypeDecl.fieldTypes T_d n αs' τs' = τf) (hlenυ : List.length υs = List.length τf) (a_9 : ∀ (k : ℕ) (hk : k < List.length υs), SubtypeM a a_1 Γ Α m υs[k] τf[k]), (∀ (k : ℕ) (hk : k < List.length υs), motive_1 Γ Α m υs[k] τf[k] (a_9 k hk)) → ∀ (harity : τs'.length = T_d.typeVars.length), motive_1 Γ Α m v₀ v₁ (SubtypeM.consAdtOld a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hlenυ a_9 harity)
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {n : ℕ} {αs' : List (Option Lifetime)} {τs τs' υs τf : List Ty} (a_2 : v₀ = Ty.cons T n τs υs) (a_3 : v₁ = Ty.adt T (List.map LftVar.ofOpt αs') τs') (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : List.length αs' = List.length (TypeDecl.lifetimes T_d)) (hlenτ : List.length τs = List.length τs') (a_6 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (a_7 : n < List.length (TypeDecl.constructors T_d)) (a_8 : TypeDecl.fieldTypes T_d n αs' τs' = τf) (hlenυ : List.length υs = List.length τf) (a_9 : ∀ (k : ℕ) (hk : k < List.length υs), SubtypeM a a_1 Γ Α m υs[k] τf[k]), (∀ (k : ℕ) (hk : k < List.length υs), motive_1 Γ Α m υs[k] τf[k] (a_9 k hk)) → ∀ (harity : τs'.length = T_d.typeVars.length) (hex : T_d.ctorExists n = []), motive_1 Γ Α m v₀ v₁ (SubtypeM.consAdtOld a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hlenυ a_9 harity hex)
 
 /-- The minor premise of the former rule `adtStruct`. -/
 def SubtypeBlock.LegacyMinor.m27_adtStruct {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τs' υs τf : List Ty} (a_2 : v₀ = Ty.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : v₁ = Ty.cons T 0 τs' υs) (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : List.length αs = List.length (TypeDecl.lifetimes T_d)) (a_6 : List.length (TypeDecl.constructors T_d) = 1) (hlenτ : List.length τs = List.length τs') (a_7 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (a_8 : TypeDecl.fieldTypes T_d 0 αs τs = τf) (hlenυ : List.length τf = List.length υs) (a_9 : ∀ (k : ℕ) (hk : k < List.length τf), SubtypeM a a_1 Γ Α m τf[k] υs[k]), (∀ (k : ℕ) (hk : k < List.length τf), motive_1 Γ Α m τf[k] υs[k] (a_9 k hk)) → ∀ (harity : τs'.length = T_d.typeVars.length), motive_1 Γ Α m v₀ v₁ (SubtypeM.adtStructOld a_2 a_3 a_4 a_5 a_6 hlenτ a_7 a_8 hlenυ a_9 harity)
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τs' υs τf : List Ty} (a_2 : v₀ = Ty.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : v₁ = Ty.cons T 0 τs' υs) (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : List.length αs = List.length (TypeDecl.lifetimes T_d)) (a_6 : List.length (TypeDecl.constructors T_d) = 1) (hlenτ : List.length τs = List.length τs') (a_7 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (a_8 : TypeDecl.fieldTypes T_d 0 αs τs = τf) (hlenυ : List.length τf = List.length υs) (a_9 : ∀ (k : ℕ) (hk : k < List.length τf), SubtypeM a a_1 Γ Α m τf[k] υs[k]), (∀ (k : ℕ) (hk : k < List.length τf), motive_1 Γ Α m τf[k] υs[k] (a_9 k hk)) → ∀ (harity : τs'.length = T_d.typeVars.length) (hex : T_d.ctorExists 0 = []), motive_1 Γ Α m v₀ v₁ (SubtypeM.adtStructOld a_2 a_3 a_4 a_5 a_6 hlenτ a_7 a_8 hlenυ a_9 harity hex)
 
 /-- The minor premise of the former rule `fnPtr`. -/
 def SubtypeBlock.LegacyMinor.m28_fnPtr {a : DeclCtx} {a_1 : TyVarCtx} (motive_1 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
@@ -506,7 +508,7 @@ def SubtypeBlock.LegacyMinor.m54_cons {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 :
 
 /-- The minor premise of the former rule `struct`. -/
 def SubtypeBlock.LegacyMinor.m55_struct {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τf : List Ty} (a_2 : v = Ty.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : DeclCtx.HasTypeDecl a T T_d) (hlenα : List.length (TypeDecl.lifetimes T_d) = List.length αs) (hlenτ : List.length (TypeDecl.typeVars T_d) = List.length τs) (a_4 : List.length (TypeDecl.constructors T_d) = 1) (a_5 : TypeDecl.fieldTypes T_d 0 αs τs = τf) (a_6 : ∀ (k : ℕ) (hk : k < List.length τf), Forgettable a a_1 Γ Α inside τf[k]), (∀ (k : ℕ) (hk : k < List.length τf), motive_3 Γ Α inside τf[k] (a_6 k hk)) → motive_3 Γ Α inside v (Forgettable.structOld a_2 a_3 hlenα hlenτ a_4 a_5 a_6)
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τf : List Ty} (a_2 : v = Ty.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : DeclCtx.HasTypeDecl a T T_d) (hlenα : List.length (TypeDecl.lifetimes T_d) = List.length αs) (hlenτ : List.length (TypeDecl.typeVars T_d) = List.length τs) (a_4 : List.length (TypeDecl.constructors T_d) = 1) (a_5 : TypeDecl.fieldTypes T_d 0 αs τs = τf) (a_6 : ∀ (k : ℕ) (hk : k < List.length τf), Forgettable a a_1 Γ Α inside τf[k]), (∀ (k : ℕ) (hk : k < List.length τf), motive_3 Γ Α inside τf[k] (a_6 k hk)) → ∀ (hex : T_d.ctorExists 0 = []), motive_3 Γ Α inside v (Forgettable.structOld a_2 a_3 hlenα hlenτ a_4 a_5 a_6 hex)
 
 /-- The minor premise of the former rule `bot`. -/
 def SubtypeBlock.LegacyMinor.m56_bot {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
@@ -586,6 +588,7 @@ def SubtypeBlock.LegacyMinor.m62_variantsAdt {a : DeclCtx} {a_1 : TyVarCtx} (mot
             (hlenτ : τs.length = τs'.length) (a_6 : τs'.length = T_d.typeVars.length) (a_7 : ∀
       (j : ℕ) (hj : j < τs.length), Compat a τs[j] τs'[j])
         (a_8 : V.length = T_d.constructors.length)
+          (hex : ∀ (n : ℕ) (υs : List Ty), Variants.lookup V n = some υs → T_d.ctorExists n = [])
           (a_9 : σ = T_d.substParams αs' τs') (a_10 : ∀ (n : ℕ) (υs : List Ty),
       Variants.lookup V n = some υs → υs.length = (T_d.ctor n).fields.length) (a_11 : ∀ (n : ℕ)
       (υs : List Ty), Variants.lookup V n = some υs → ∀ (k : ℕ) (hk : k < υs.length) (hk' : k <
@@ -593,7 +596,7 @@ def SubtypeBlock.LegacyMinor.m62_variantsAdt {a : DeclCtx} {a_1 : TyVarCtx} (mot
         (∀ (n : ℕ) (υs : List Ty) (h : Variants.lookup V n = some υs) (k : ℕ) (hk : k < υs.length)
       (hk' : k < (T_d.ctor n).fields.length), motive_1 Γ Α m υs[k] (Ty.subst σ
       (T_d.ctor n).fields[k]) (a_11 n υs h k hk hk')) → motive_1 Γ Α m v₀ v₁
-        (SubtypeM.variantsAdt a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 a_9 a_10 a_11)
+        (SubtypeM.variantsAdt a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hex a_9 a_10 a_11)
 
 /-- The minor premise of the rule `variants` (`Forgettable`). -/
 def SubtypeBlock.LegacyMinor.m63_variants {a : DeclCtx} {a_1 : TyVarCtx} (motive_3 : (a_2 : LftCtx)
@@ -827,7 +830,7 @@ theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 :
   case n_cons =>
     exact o_cons
   case n_consAdt =>
-    intro Γ Α m v₀ v₁ T T_d n αs' τs τs' υs σ he₀ he₁ hT hα hlenτ harity hτs hn hσ hlenυ hυs ihυs
+    intro Γ Α m v₀ v₁ T T_d n αs' τs τs' υs σ he₀ he₁ hT hα hlenτ harity hτs hn hex hσ hlenυ hυs ihυs
     subst hσ
     have hlenυ' : υs.length = (T_d.fieldTypes n αs' τs').length := by
       rw [TypeDecl.length_fieldTypes]
@@ -851,9 +854,9 @@ theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 :
         subst e
         exact h
       exact key _ _ (hget k hk) _ _ (ihυs k hk)
-    exact o_consAdt he₀ he₁ hT hα hlenτ hτs hn rfl hlenυ' hυs' ihυs' harity
+    exact o_consAdt he₀ he₁ hT hα hlenτ hτs hn rfl hlenυ' hυs' ihυs' harity hex
   case n_adtStruct =>
-    intro Γ Α m v₀ v₁ T T_d αs τs τs' υs σ he₀ he₁ hT hα h1 hlenτ harity hτs hσ hlenυ hυs ihυs
+    intro Γ Α m v₀ v₁ T T_d αs τs τs' υs σ he₀ he₁ hT hα h1 hex hlenτ harity hτs hσ hlenυ hυs ihυs
     subst hσ
     have hlenυ' : (T_d.fieldTypes 0 αs τs).length = υs.length := by
       rw [TypeDecl.length_fieldTypes]
@@ -878,7 +881,7 @@ theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 :
         subst e
         exact h
       exact key _ _ (hget k hk) _ _ (ihυs k (by omega))
-    exact o_adtStruct he₀ he₁ hT hα h1 hlenτ hτs rfl hlenυ' hυs' ihυs' harity
+    exact o_adtStruct he₀ he₁ hT hα h1 hlenτ hτs rfl hlenυ' hυs' ihυs' harity hex
   case n_fnPtr =>
     intro Γ Γ' Γ'' Γ''' Α m τ_fn τ'_fn γ δ n n' C C' C_o C'_o τs τs' τ τ' βs ιs hγ hΓ' hrd hrd'
       hlen hfr hC'o hΓ'' hδ hΓ''' hι hιl hCo hsat hτs hτ ihτs ihτ
@@ -972,7 +975,7 @@ theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 :
   case nf_cons =>
     exact of_cons
   case nf_struct =>
-    intro Γ Α inside v T T_d αs τs σ he hT hlenα hlenτ h1 hσ hk ihk
+    intro Γ Α inside v T T_d αs τs σ he hT hlenα hlenτ h1 hex hσ hk ihk
     subst hσ
     have hget : ∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length), (T_d.fieldTypes 0 αs τs)[k] =
         Ty.subst (T_d.substParams αs τs)
@@ -998,7 +1001,7 @@ theorem SubtypeBlock.recOldAux {a : DeclCtx} {a_1 : TyVarCtx} {motive_1 : (a_2 :
         subst e
         exact h
       exact key _ _ (hget k hk₀) _ _ (ihk k (hlen k hk₀))
-    exact of_struct he hT hlenα hlenτ h1 rfl hk' ihk'
+    exact of_struct he hT hlenα hlenτ h1 rfl hk' ihk' hex
   case nf_symbolic =>
     exact of_symbolic
   case nf_ifThenElse =>
@@ -1421,12 +1424,12 @@ def SubtypeBlock.LegacyCase.SubtypeM.c25_cons {a : DeclCtx} {a_1 : TyVarCtx}
 /-- The case of the former rule `consAdt`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c26_consAdt {a : DeclCtx} {a_1 : TyVarCtx}
     (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {n : ℕ} {αs' : List (Option Lifetime)} {τs τs' υs τf : List Ty} (a_2 : v₀ = Ty.cons T n τs υs) (a_3 : v₁ = Ty.adt T (List.map LftVar.ofOpt αs') τs') (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : List.length αs' = List.length (TypeDecl.lifetimes T_d)) (hlenτ : List.length τs = List.length τs') (a_6 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (a_7 : n < List.length (TypeDecl.constructors T_d)) (a_8 : TypeDecl.fieldTypes T_d n αs' τs' = τf) (hlenυ : List.length υs = List.length τf) (a_9 : ∀ (k : ℕ) (hk : k < List.length υs), SubtypeM a a_1 Γ Α m υs[k] τf[k]), ∀ (harity : τs'.length = T_d.typeVars.length), motive Γ Α m v₀ v₁ (SubtypeM.consAdtOld a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hlenυ a_9 harity)
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {n : ℕ} {αs' : List (Option Lifetime)} {τs τs' υs τf : List Ty} (a_2 : v₀ = Ty.cons T n τs υs) (a_3 : v₁ = Ty.adt T (List.map LftVar.ofOpt αs') τs') (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : List.length αs' = List.length (TypeDecl.lifetimes T_d)) (hlenτ : List.length τs = List.length τs') (a_6 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (a_7 : n < List.length (TypeDecl.constructors T_d)) (a_8 : TypeDecl.fieldTypes T_d n αs' τs' = τf) (hlenυ : List.length υs = List.length τf) (a_9 : ∀ (k : ℕ) (hk : k < List.length υs), SubtypeM a a_1 Γ Α m υs[k] τf[k]), ∀ (harity : τs'.length = T_d.typeVars.length) (hex : T_d.ctorExists n = []), motive Γ Α m v₀ v₁ (SubtypeM.consAdtOld a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hlenυ a_9 harity hex)
 
 /-- The case of the former rule `adtStruct`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c27_adtStruct {a : DeclCtx} {a_1 : TyVarCtx}
     (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : SubtypeMode) → (a_5 a_6 : Ty) → SubtypeM a a_1 a_2 a_3 a_4 a_5 a_6 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τs' υs τf : List Ty} (a_2 : v₀ = Ty.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : v₁ = Ty.cons T 0 τs' υs) (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : List.length αs = List.length (TypeDecl.lifetimes T_d)) (a_6 : List.length (TypeDecl.constructors T_d) = 1) (hlenτ : List.length τs = List.length τs') (a_7 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (a_8 : TypeDecl.fieldTypes T_d 0 αs τs = τf) (hlenυ : List.length τf = List.length υs) (a_9 : ∀ (k : ℕ) (hk : k < List.length τf), SubtypeM a a_1 Γ Α m τf[k] υs[k]), ∀ (harity : τs'.length = T_d.typeVars.length), motive Γ Α m v₀ v₁ (SubtypeM.adtStructOld a_2 a_3 a_4 a_5 a_6 hlenτ a_7 a_8 hlenυ a_9 harity)
+  ∀ {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τs' υs τf : List Ty} (a_2 : v₀ = Ty.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : v₁ = Ty.cons T 0 τs' υs) (a_4 : DeclCtx.HasTypeDecl a T T_d) (a_5 : List.length αs = List.length (TypeDecl.lifetimes T_d)) (a_6 : List.length (TypeDecl.constructors T_d) = 1) (hlenτ : List.length τs = List.length τs') (a_7 : ∀ (j : ℕ) (hj : j < List.length τs), Compat a τs[j] τs'[j]) (a_8 : TypeDecl.fieldTypes T_d 0 αs τs = τf) (hlenυ : List.length τf = List.length υs) (a_9 : ∀ (k : ℕ) (hk : k < List.length τf), SubtypeM a a_1 Γ Α m τf[k] υs[k]), ∀ (harity : τs'.length = T_d.typeVars.length) (hex : T_d.ctorExists 0 = []), motive Γ Α m v₀ v₁ (SubtypeM.adtStructOld a_2 a_3 a_4 a_5 a_6 hlenτ a_7 a_8 hlenυ a_9 harity hex)
 
 /-- The case of the former rule `fnPtr`. -/
 def SubtypeBlock.LegacyCase.SubtypeM.c28_fnPtr {a : DeclCtx} {a_1 : TyVarCtx}
@@ -1541,12 +1544,13 @@ def SubtypeBlock.LegacyCase.SubtypeM.c62_variantsAdt {a : DeclCtx} {a_1 : TyVarC
             (hlenτ : τs.length = τs'.length) (a_6 : τs'.length = T_d.typeVars.length) (a_7 : ∀
       (j : ℕ) (hj : j < τs.length), Compat a τs[j] τs'[j])
         (a_8 : V.length = T_d.constructors.length)
+          (hex : ∀ (n : ℕ) (υs : List Ty), Variants.lookup V n = some υs → T_d.ctorExists n = [])
           (a_9 : σ = T_d.substParams αs' τs') (a_10 : ∀ (n : ℕ) (υs : List Ty),
       Variants.lookup V n = some υs → υs.length = (T_d.ctor n).fields.length) (a_11 : ∀ (n : ℕ)
       (υs : List Ty), Variants.lookup V n = some υs → ∀ (k : ℕ) (hk : k < υs.length) (hk' : k <
       (T_d.ctor n).fields.length), SubtypeM a a_1 Γ Α m υs[k] (Ty.subst σ (T_d.ctor n).fields[k])),
-        motive Γ Α m v₀ v₁ (SubtypeM.variantsAdt a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 a_9 a_10
-      a_11)
+        motive Γ Α m v₀ v₁ (SubtypeM.variantsAdt a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hex a_9
+      a_10 a_11)
 
 /-- The case of the rule `variants` (`Forgettable`). -/
 def SubtypeBlock.LegacyCase.Forgettable.c63_variants {a : DeclCtx} {a_1 : TyVarCtx}
@@ -1636,8 +1640,8 @@ theorem SubtypeM.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
     (fun {Γ} {Α} {m} {v₀} {v₁} {α} {τ_0} {τ} a_2 a_3 a_4 a_5 a_6 a_7 _ => shrBorrowDeadRight a_2 a_3 a_4 a_5 a_6 a_7)
     (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {αs} {αs'} {τs} {τs'} a_2 a_3 a_4 hlenα a_5 hlenτ a_6 _ => adt a_2 a_3 a_4 hlenα a_5 hlenτ a_6)
     (fun {Γ} {Α} {m} {v₀} {v₁} {T} {n} {τs} {τs'} {υs} {υs'} a_2 a_3 hlenτ a_4 hlenυ a_5 _ => cons a_2 a_3 hlenτ a_4 hlenυ a_5)
-    (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {n} {αs'} {τs} {τs'} {υs} {τf} a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hlenυ a_9 _ harity => consAdt a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hlenυ a_9 harity)
-    (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {αs} {τs} {τs'} {υs} {τf} a_2 a_3 a_4 a_5 a_6 hlenτ a_7 a_8 hlenυ a_9 _ harity => adtStruct a_2 a_3 a_4 a_5 a_6 hlenτ a_7 a_8 hlenυ a_9 harity)
+    (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {n} {αs'} {τs} {τs'} {υs} {τf} a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hlenυ a_9 _ harity hex => consAdt a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hlenυ a_9 harity hex)
+    (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {αs} {τs} {τs'} {υs} {τf} a_2 a_3 a_4 a_5 a_6 hlenτ a_7 a_8 hlenυ a_9 _ harity hex => adtStruct a_2 a_3 a_4 a_5 a_6 hlenτ a_7 a_8 hlenυ a_9 harity hex)
     (fun {Γ} {Γ'} {Γ''} {Γ'''} {Α} {m} {τ_fn} {τ'_fn} {γ} {δ} {n} {n'} {C} {C'} {τs} {τs'} {τ} {τ'} {βs} {ιs} a_2 a_3 a_4 a_5 hlen a_6 a_7 a_8 a_9 a_10 a_11 a_12 a_13 a_14 a_15 a_16 _ _ => fnPtr a_2 a_3 a_4 a_5 hlen a_6 a_7 a_8 a_9 a_10 a_11 a_12 a_13 a_14 a_15 a_16)
     (fun {Γ} {Α} {m} {v₀} {v₁} {s} {τ_lit} a_2 a_3 a_4 => symbolicElim a_2 a_3 a_4)
     (fun {Γ} {Α} {m} {v₀} {v₁} {s} {τ_lit} {τ'_lit} a_2 a_3 a_4 a_5 _ => symbolicSubtype a_2 a_3 a_4 a_5)
@@ -1652,7 +1656,7 @@ theorem SubtypeM.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
     (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {n} {τs} {τs'} {υs} {υs'} {V} a_2 a_3 hT hV hlenτ a_4 a_5
         a_6 hlenυ a_7 _ => variantsCons a_2 a_3 hT hV hlenτ a_4 a_5 a_6 hlenυ a_7)
     (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {αs'} {τs} {τs'} {V} {σ} a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8
-        a_9 a_10 a_11 _ => variantsAdt a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 a_9 a_10 a_11)
+        hex a_9 a_10 a_11 _ => variantsAdt a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hex a_9 a_10 a_11)
     (fun {Γ} {Α} {m} {v₀} {v₁} {α} {τ} {τ'} a_2 a_3 a_4 a_5 _ => sharedShrLoanLeft a_2 a_3 a_4 a_5)
     (fun {Γ} {Α} {m} {v₀} {v₁} {τ} {τ_p} a_2 a_3 a_4 a_5 => sharedBot a_2 a_3 a_4 a_5)
     (fun {Γ} {Α} {m} {v₀} {v₁} {α} {τ_0} {τ_p} {τ_c} a_2 a_3 a_4 a_5 a_6 => sharedMutBorrowDeadRight a_2 a_3 a_4 a_5 a_6)
@@ -1676,7 +1680,7 @@ theorem SubtypeM.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
     (fun {Γ} {Α} {inside} {v} {α} {β} {τ_p} {τ_c} {τ_f} a_2 a_3 a_4 _ _ => trivial)
     (fun {Γ} {Α} {inside} {v} {T} {T_d} {αs} {τs} a_2 a_3 hlenα hlenτ a_4 a_5 _ => trivial)
     (fun {Γ} {Α} {inside} {v} {T} {T_d} {n} {τs} {υs} a_2 a_3 hlenτ hn hlenυ a_4 _ => trivial)
-    (fun {Γ} {Α} {inside} {v} {T} {T_d} {αs} {τs} {τf} a_2 a_3 hlenα hlenτ a_4 a_5 a_6 _ => trivial)
+    (fun {Γ} {Α} {inside} {v} {T} {T_d} {αs} {τs} {τf} a_2 a_3 hlenα hlenτ a_4 a_5 a_6 _ _ => trivial)
     (fun {Γ} {Α} {inside} {v} {τ} a_2 => trivial)
     (fun {Γ} {Α} {inside} {v} {n} {C} {τs} {τ} a_2 => trivial)
     (fun {Γ} {Α} {inside} {v} {s} {τ_lit} a_2 => trivial)
@@ -1756,7 +1760,7 @@ def SubtypeBlock.LegacyCase.Forgettable.c54_cons {a : DeclCtx} {a_1 : TyVarCtx}
 /-- The case of the former rule `struct`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c55_struct {a : DeclCtx} {a_1 : TyVarCtx}
     (motive : (a_2 : LftCtx) → (a_3 : LftSet) → (a_4 : Bool) → (a_5 : Ty) → Forgettable a a_1 a_2 a_3 a_4 a_5 → Prop) : Prop :=
-  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τf : List Ty} (a_2 : v = Ty.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : DeclCtx.HasTypeDecl a T T_d) (hlenα : List.length (TypeDecl.lifetimes T_d) = List.length αs) (hlenτ : List.length (TypeDecl.typeVars T_d) = List.length τs) (a_4 : List.length (TypeDecl.constructors T_d) = 1) (a_5 : TypeDecl.fieldTypes T_d 0 αs τs = τf) (a_6 : ∀ (k : ℕ) (hk : k < List.length τf), Forgettable a a_1 Γ Α inside τf[k]), motive Γ Α inside v (Forgettable.structOld a_2 a_3 hlenα hlenτ a_4 a_5 a_6)
+  ∀ {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs τf : List Ty} (a_2 : v = Ty.adt T (List.map LftVar.ofOpt αs) τs) (a_3 : DeclCtx.HasTypeDecl a T T_d) (hlenα : List.length (TypeDecl.lifetimes T_d) = List.length αs) (hlenτ : List.length (TypeDecl.typeVars T_d) = List.length τs) (a_4 : List.length (TypeDecl.constructors T_d) = 1) (a_5 : TypeDecl.fieldTypes T_d 0 αs τs = τf) (a_6 : ∀ (k : ℕ) (hk : k < List.length τf), Forgettable a a_1 Γ Α inside τf[k]), ∀ (hex : T_d.ctorExists 0 = []), motive Γ Α inside v (Forgettable.structOld a_2 a_3 hlenα hlenτ a_4 a_5 a_6 hex)
 
 /-- The case of the former rule `bot`. -/
 def SubtypeBlock.LegacyCase.Forgettable.c56_bot {a : DeclCtx} {a_1 : TyVarCtx}
@@ -1829,8 +1833,8 @@ theorem Forgettable.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
     (fun {Γ} {Α} {m} {v₀} {v₁} {α} {τ_0} {τ} a_2 a_3 a_4 a_5 a_6 a_7 _ => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {αs} {αs'} {τs} {τs'} a_2 a_3 a_4 hlenα a_5 hlenτ a_6 _ => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {T} {n} {τs} {τs'} {υs} {υs'} a_2 a_3 hlenτ a_4 hlenυ a_5 _ => trivial)
-    (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {n} {αs'} {τs} {τs'} {υs} {τf} a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hlenυ a_9 _ harity => trivial)
-    (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {αs} {τs} {τs'} {υs} {τf} a_2 a_3 a_4 a_5 a_6 hlenτ a_7 a_8 hlenυ a_9 _ harity => trivial)
+    (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {n} {αs'} {τs} {τs'} {υs} {τf} a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8 hlenυ a_9 _ harity _ => trivial)
+    (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {αs} {τs} {τs'} {υs} {τf} a_2 a_3 a_4 a_5 a_6 hlenτ a_7 a_8 hlenυ a_9 _ harity _ => trivial)
     (fun {Γ} {Γ'} {Γ''} {Γ'''} {Α} {m} {τ_fn} {τ'_fn} {γ} {δ} {n} {n'} {C} {C'} {τs} {τs'} {τ} {τ'} {βs} {ιs} a_2 a_3 a_4 a_5 hlen a_6 a_7 a_8 a_9 a_10 a_11 a_12 a_13 a_14 a_15 a_16 _ _ => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {s} {τ_lit} a_2 a_3 a_4 => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {s} {τ_lit} {τ'_lit} a_2 a_3 a_4 a_5 _ => trivial)
@@ -1841,7 +1845,7 @@ theorem Forgettable.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
     (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {n} {τs} {τs'} {υs} {υs'} {V} a_2 a_3 hT hV hlenτ a_4 a_5
         a_6 hlenυ a_7 _ => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {T} {T_d} {αs'} {τs} {τs'} {V} {σ} a_2 a_3 a_4 a_5 hlenτ a_6 a_7 a_8
-        a_9 a_10 a_11 _ => trivial)
+        _ a_9 a_10 a_11 _ => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {α} {τ} {τ'} a_2 a_3 a_4 a_5 _ => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {τ} {τ_p} a_2 a_3 a_4 a_5 => trivial)
     (fun {Γ} {Α} {m} {v₀} {v₁} {α} {τ_0} {τ_p} {τ_c} a_2 a_3 a_4 a_5 a_6 => trivial)
@@ -1865,7 +1869,7 @@ theorem Forgettable.legacyCasesRaw {a : DeclCtx} {a_1 : TyVarCtx}
     (fun {Γ} {Α} {inside} {v} {α} {β} {τ_p} {τ_c} {τ_f} a_2 a_3 a_4 _ _ => resLoan a_2 a_3 a_4)
     (fun {Γ} {Α} {inside} {v} {T} {T_d} {αs} {τs} a_2 a_3 hlenα hlenτ a_4 a_5 _ => adt a_2 a_3 hlenα hlenτ a_4 a_5)
     (fun {Γ} {Α} {inside} {v} {T} {T_d} {n} {τs} {υs} a_2 a_3 hlenτ hn hlenυ a_4 _ => cons a_2 a_3 hlenτ hn hlenυ a_4)
-    (fun {Γ} {Α} {inside} {v} {T} {T_d} {αs} {τs} {τf} a_2 a_3 hlenα hlenτ a_4 a_5 a_6 _ => struct a_2 a_3 hlenα hlenτ a_4 a_5 a_6)
+    (fun {Γ} {Α} {inside} {v} {T} {T_d} {αs} {τs} {τf} a_2 a_3 hlenα hlenτ a_4 a_5 a_6 _ hex => struct a_2 a_3 hlenα hlenτ a_4 a_5 a_6 hex)
     (fun {Γ} {Α} {inside} {v} {τ} a_2 => bot a_2)
     (fun {Γ} {Α} {inside} {v} {n} {C} {τs} {τ} a_2 => fnPtr a_2)
     (fun {Γ} {Α} {inside} {v} {s} {τ_lit} a_2 => symbolic a_2)

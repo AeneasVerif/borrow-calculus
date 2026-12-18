@@ -6,6 +6,7 @@ public import BorrowCheck.BL.Sem.CopyI
 @[expose] public noncomputable section
 
 set_option linter.unusedSectionVars false
+set_option linter.concreteInstances false
 
 /-! L4 (located): BC's `Copy` for the reader's value law — every reference leaf on a copy route is a
     live lifetime of the context or a leaf of a copyable type argument. -/
@@ -15,7 +16,33 @@ namespace BorrowCheck.BL.RawI
 variable [Adts]
 
 open BorrowCheck.BC FromBC
-open Sound (unfold_adt getD_lt lftIdx_spec declLfts_app codeAtoms_len declCa_slots)
+open Sound (unfoldEx_adt getD_lt lftIdx_spec declLfts_app codeAtoms_len declCa_slots)
+
+private theorem noExists_of_copy {D : DeclCtx} (hD : D.WellFormed) {T : String} {T_d : TypeDecl} {C : List Bool}
+    (hT : D.HasTypeDecl T T_d) (hC : T_d.copy = some C) : ∀ ctor ∈ T_d.constructors, ctor.exists = [] := by
+  intro ctor hctor
+  obtain ⟨n, hn, rfl⟩ := List.getElem_of_mem hctor
+  have h0 := ((hD.typeDecl hT).2.2.2.2.1 C hC n hn).1
+  simpa [TypeDecl.ctorExists, TypeDecl.ctor, List.getElem?_eq_getElem hn] using h0
+
+private theorem copyable_of_copyField {D : DeclCtx} (hD : D.WellFormed) {T : String} {T_d : TypeDecl} {C : List Bool}
+    (hT : D.HasTypeDecl T T_d) (hC : T_d.copy = some C) {n : Nat} (hn : n < T_d.constructors.length) {υ : Ty}
+    (hυ : υ ∈ (T_d.ctor n).types) : Copyable D T_d.tyVarCtxCopy υ := by
+  obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hυ
+  rw [Constructor.getElem_types]
+  exact ((hD.typeDecl hT).2.2.2.2.1 C hC n hn).2 k (by simpa [Constructor.length_types] using hk)
+
+private theorem ctorExists_nil_of_copy {D : DeclCtx} (hD : D.WellFormed) {T : String} {T_d : TypeDecl} {C : List Bool}
+    (hT : D.HasTypeDecl T T_d) (hC : T_d.copy = some C) {n : Nat} (hn : n < T_d.constructors.length) :
+    T_d.ctorExists n = [] :=
+  ((hD.typeDecl hT).2.2.2.2.1 C hC n hn).1
+
+private theorem unfold_adt_noExists {D : DeclCtx} [AdtsDecls D] {U : String} {U_d : TypeDecl}
+    (hU : D.HasTypeDecl U U_d) (hz : ∀ ctor ∈ U_d.constructors, ctor.exists = [])
+    (ss : List Shape) (kc : BCLeaf) (a₀ : CAtom) (ats : List CAtom) (σs : List (Share CAtom BCK Shape)) :
+    Leaf.unfold (Shape.adt U ss) kc (a₀ :: ats) σs = declAlts U_d ss kc.argSks a₀ ats σs := by
+  simp only [Leaf.unfold, unfoldEx_adt hU]
+  exact declAltsEx_toPlain_eq U_d ss kc.argSks a₀ ats σs hz
 
 variable {D : DeclCtx} {Δ : TyVarCtx} {τ τ' : Ty}
 
@@ -107,12 +134,12 @@ theorem live_of_valid {Γ : LftCtx} {α : Lifetime} (h : LftValid Γ (some α)) 
   · cases h
   · exact h
 
-theorem fieldLft (hD : D.WellFormed) {U : String} {U_d : TypeDecl} (hU : D.HasTypeDecl U U_d) {n : Nat} {υ : Ty}
-    (hυ : υ ∈ (U_d.ctor n).types) :
+theorem fieldLft (hD : D.WellFormed) {U : String} {U_d : TypeDecl} (hU : D.HasTypeDecl U U_d) {n : Nat}
+    (hex0 : U_d.ctorExists n = []) {υ : Ty} (hυ : υ ∈ (U_d.ctor n).types) :
     υ.allLifetimes (fun x => ∀ β : Lifetime, x = some (.free β) → β ∈ U_d.boundLifetimes) :=
   (Ty.allLifetimes_iff_lifetimes (P := fun x => ∀ β : Lifetime, x = some (.free β) → β ∈ U_d.boundLifetimes)
     (fun _ h => by cases h) (fun _ _ h => by cases h) υ).2 fun α hα β e => by
-      cases e; exact hD.ctor_lftScoped hU n hυ α hα
+      cases e; exact hD.ctor_lftScoped hU n hex0 hυ α hα
 
 theorem good_step [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCtx} {ι : Interp CAtom} {x : Share CAtom BCK Shape}
     (h : Good D Δ Γ ι x) : RdStep (RdQ Γ ι Δ) (Good D Δ Γ ι) x := by
@@ -158,13 +185,11 @@ theorem good_step [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCtx} {ι : Interp C
       have hll := (hfl T_d hT).1
       rw [shareIn_adt']
       refine .nom fun al hal σ hσ => ?_
-      rw [unfold_shareIn_adt hT] at hal
+      rw [unfold_shareIn_adt hT _ _ (noExists_of_copy hD hT hC)] at hal
       obtain ⟨n, hn, υ, hυ, rfl⟩ := mem_declAlts hal hσ
-      obtain ⟨-, -, -, -, hcp, -⟩ := hD.typeDecl hT
-      have hCtor : T_d.ctor n ∈ T_d.constructors := by simp [TypeDecl.ctor, List.getElem?_eq_getElem hn]
       have hdl := declLfts_app (l := (αs.map Option.some).map ι.lft) (argAtoms_length ι τs)
-      refine .field hT hC (hcp.types hC hCtor hυ) (hD.ctor_wfVariance hT n hυ) (hD.ctor_wellFormed hT n hυ)
-        (fieldLft hD hT hυ) hdl.2 (fun β hβ => ?_) (by simp [hlen]) fun j hj hCj => ?_
+      refine .field hT hC (copyable_of_copyField hD hT hC hn hυ) (hD.ctor_wfVariance hT n hυ) (hD.ctor_wellFormed hT n hυ)
+        (fieldLft hD hT (ctorExists_nil_of_copy hD hT hC hn) hυ) hdl.2 (fun β hβ => ?_) (by simp [hlen]) fun j hj hCj => ?_
       · rw [hdl.1]
         obtain ⟨k, hk⟩ := lftIdx_of_bound hβ
         obtain ⟨hk1, -⟩ := lftIdx_spec hk
@@ -256,16 +281,13 @@ theorem good_step [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCtx} {ι : Interp C
         | _ => simp_all
       simp only [shareR, shareRs_eq]
       refine .nom fun al hal σ hσ => ?_
-      rw [List.cons_append, unfold_adt hV] at hal
+      rw [List.cons_append, unfold_adt_noExists hV (noExists_of_copy hD hV hCV)] at hal
       obtain ⟨n, hn, υ', hυ', rfl⟩ := mem_declAlts hal hσ
-      obtain ⟨-, -, -, -, hcp, -⟩ := hD.typeDecl hV
-      have hCtor : V_d.ctor n ∈ V_d.constructors := by
-        simp [TypeDecl.ctor, List.getElem?_eq_getElem hn]
       have hdl := declLfts_app (l := ((αs.map Option.some).map LftVar.ofOpt).map fun α =>
           declLft U_d a₀ (declLfts sks xs) (LftVar.toFree? α))
         (codeAtoms_len (declCa_slots (U_d := U_d) hcl) (fun _ _ => default) (declLft U_d a₀ (declLfts sks xs)) τs)
-      refine .field hV hCV (hcp.types hCV hCtor hυ') (hD.ctor_wfVariance hV n hυ') (hD.ctor_wellFormed hV n hυ')
-        (fieldLft hD hV hυ') hdl.2 (fun β hβ => ?_) (by simp [hlen]) fun j hj hCj => ?_
+      refine .field hV hCV (copyable_of_copyField hD hV hCV hn hυ') (hD.ctor_wfVariance hV n hυ') (hD.ctor_wellFormed hV n hυ')
+        (fieldLft hD hV (ctorExists_nil_of_copy hD hV hCV hn) hυ') hdl.2 (fun β hβ => ?_) (by simp [hlen]) fun j hj hCj => ?_
       · simp only [FromBC.BCLeaf.argSks]
         rw [hdl.1]
         obtain ⟨k, hk⟩ := lftIdx_of_bound hβ

@@ -33,7 +33,7 @@ inductive Seatable : Share CAtom K B → Prop
   | pin {y : Nat} {σ : Share CAtom K B} : Seatable σ → Seatable (.pin y σ)
 
 theorem CellHead.refPointee_false : {σ : Share CAtom K B} → CellHead σ → σ.RefPointee = false
-  | _, .val _ | _, .empty _ | _, .tuple _ | _, .variant _ _ _ | _, .ptr _ _ | _, .fn _ _ _ => rfl
+  | _, .val _ | _, .empty _ | _, .tuple _ | _, .variant _ _ _ | _, .ptr _ _ | _, .fn _ _ _ | _, .ex _ => rfl
   | _, .edit h => by cases h <;> rfl
   | _, .pin h => by simp only [Share.RefPointee]; exact CellHead.refPointee_false h
 
@@ -50,6 +50,8 @@ inductive RawVoid : Share CAtom K B → Prop
       RawVoid (.variant b (x :: y :: zs))
   | fnTy {k : K} {ats : List CAtom} {b : B} : RawVoid (.fn (.ty k) ats b)
   | pin {y : Nat} {σ : Share CAtom K B} : RawVoid σ → RawVoid (.pin y σ)
+  | exAlts {ats : List CAtom} {b : B} {x y : Nat × List (Share CAtom K B)} {zs : List (Nat × List (Share CAtom K B))} :
+      RawVoid (.ex ats (.variant b (x :: y :: zs)))
 
 variable {D : Atom → Prop}
 
@@ -58,7 +60,7 @@ end Pure
 section Res
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
   [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
   [SeatReads GF (LCode Loc K B) Loc interpI] [IslandsFin GF (LCode Loc K B) interpI]
   [IslandsIdxTok GF (LCode Loc K B) interpI] [IslandsIdx GF (LCode Loc K B) interpI]
@@ -191,6 +193,7 @@ theorem rawI_rawVoid : ∀ {σ : Share CAtom K B} {ℓ : Loc}, RawVoid σ → ra
   | _, _, .alts => by rw [rawI, rawAltsI]
   | _, _, .fnTy => rawI_fnTy
   | _, _, .pin h => by rw [rawI]; exact and_elim_r.trans (rawI_rawVoid h)
+  | _, _, .exAlts => by rw [rawI_ex_variant, rawAltsI_at]; exact sep_elim_right
 
 /-- A live owner is seated by its live claim (its dead branch meets the owner's life). -/
 theorem seat_liveOwner {C P κ : Share CAtom K B} {a : CAtom} {ℓ : Loc} (hnn : ∀ L, κ ≠ .none L) :

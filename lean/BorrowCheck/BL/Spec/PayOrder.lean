@@ -29,6 +29,7 @@ def duesPL (d : A → Bool) : Share A K B → List (PDue A K B)
   | .ptr _ σ => (duesPL d σ).map fun x => (.ptr :: x.1, x.2)
   | .life π a σ => duesPAcc d (d a) (!σ.isNone) π ++ duesPL d σ
   | .pin _ σ => duesPL d σ
+  | .ex as σ => (duesPL d σ).map fun x => (.ex (as.all fun a => !d a) :: x.1, x.2)
   | .val _ | .empty _ | .none _ | .nom _ _ _ _ | .fn _ _ _ => []
 
 def duesPAcc (d : A → Bool) (dd own : Bool) : Access A K B → List (PDue A K B)
@@ -120,6 +121,12 @@ theorem dueP_ptr_iff {b : B} {σ : Share A K B} {x : PDue A K B} :
 theorem dueP_pin_iff {y : Nat} {σ : Share A K B} {x : PDue A K B} : Share.DueP d (.pin y σ) x ↔ Share.DueP d σ x :=
   ⟨fun h => by cases h with | pin h => exact h, .pin⟩
 
+theorem dueP_ex_iff {as : List A} {σ : Share A K B} {x : PDue A K B} :
+    Share.DueP d (.ex as σ) x ↔ ∃ π, Share.DueP d σ (π, x.2) ∧ x.1 = .ex (as.all fun a => !d a) :: π := by
+  constructor
+  · intro h; cases h with | ex h => exact ⟨_, h, rfl⟩
+  · rintro ⟨π, h, e⟩; obtain ⟨p, q⟩ := x; simp only at e; subst e; exact .ex h
+
 def accDueP (d : A → Bool) (a : A) (σ : Share A K B) : Access A K B → Set (PDue A K B)
   | .edit C P => {x | (d a = true ∧ x = ([], .here, (C, P))) ∨
       (d a = true ∧ σ.isNone = false ∧ x = ([], .top, (C, .none C.layout))) ∨
@@ -182,6 +189,13 @@ theorem mem_duesPL_iff : ∀ (σ : Share A K B), σ.NomFree → ∀ x, Share.Due
   | pin y τ =>
     simp only [dueP_pin_iff, duesPL]
     exact ih τ.size (by simp [Share.size]) τ rfl (by simpa [Share.NomFree, Share.nomFree] using hn) _
+  | ex as τ =>
+    have hτ := ih τ.size (by simp [Share.size]) τ rfl (by simpa [Share.NomFree, Share.nomFree] using hn)
+    simp only [dueP_ex_iff, duesPL, List.mem_map]
+    constructor
+    · rintro ⟨π, h, e⟩; exact ⟨(π, q), (hτ _).1 h, by simp [e]⟩
+    · rintro ⟨y, hy, e⟩; simp only [Prod.mk.injEq] at e
+      exact ⟨y.1, (hτ _).2 (by rw [← e.2]; exact hy), e.1.symm⟩
   | life π a τ =>
     simp only [Share.NomFree, Share.nomFree, Bool.and_eq_true] at hn
     simp only [dueP_life_iff, duesPL, List.mem_append]

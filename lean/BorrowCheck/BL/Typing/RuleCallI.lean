@@ -23,7 +23,9 @@ open BorrowCheck.PL.Logic (PLHeapGS WpGS wp wpB curEnv stateInterp pointsTo)
 open Iris Iris.BI
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [LeafLitI GF D]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI] [LeafLitI GF D]
 
 theorem callVars_names' {f_d : FunDecl} {σ : Subst} {vs : List PL.Value} (hlen : vs.length = f_d.inputs.length) :
     (callVars f_d σ vs).map Prod.fst = outVar :: (f_d.inputs ++ f_d.locals).map Prod.fst := by
@@ -49,7 +51,7 @@ theorem shape_call {Δ : TyVarCtx} {ι : Interp CAtom} {σ : Subst} {F : Iface} 
 /-- Eval-Call, every type argument with a cell at its head and without symbol;
     the callee entered at the atoms of the actuals, the bracket atom left alive at the return. -/
 theorem stmtI_call [IslandsFin GF (LCode PLoc BCLeaf Shape) interpI] (hD : D.WellFormed) (O : PlaceOracle GF D) (hX : ClExists GF CI interpI)
-    (hB : ClBound GF CI interpI) (ts : TypeSound D) (ms : MoveSound D)
+    (ts : TypeSound D) (ms : MoveSound D)
     {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome} {p : Place}
     {f : String} {αs : List Lifetime} {τs : List Ty} {ops : List Operand} {f_d : FunDecl} {m : Nat}
     {τ_out τ_dest : Ty} {π_dest : Path} {Ω' : Env} {σ : Subst} {Ωs : List Env} {υs : List Ty}
@@ -68,7 +70,7 @@ theorem stmtI_call [IslandsFin GF (LCode PLoc BCLeaf Shape) interpI] (hD : D.Wel
     (hout : τ_out = Ty.subst σ f_d.output) (hp : O.ok Γ Ωs[m] p .mut τ_dest π_dest)
     (hfg : Forgettable D Δ Γ ∅ false τ_dest) (hcd : Compat D τ_out τ_dest) (hw : Env.Write Ωs[m] π_dest τ_out Ω')
  (hOut : Out = {.state .unit Γ Ω'})
-    (hwυ : ∀ k (hk : k < ops.length), υs[k].WellFormed D Δ) (hwd : τ_dest.WellFormed D Δ) (hw₂ : Env.WellFormed D Δ Ω')
+    (hwυ : ∀ k (hk : k < ops.length), υs[k].WellFormed D Δ) (hwd : τ_dest.WellFormed D Δ)
     (hsem : ∀ k (hk : k < ops.length), SemOpI GF D Δ Γ Ωs[k] ops[k] υs[k] Ωs[k + 1])
     (hsy : ∀ j (hj : j < τs.length), τs[j].symbolicIds = ∅) : SemSI GF D hD Δ Γ Ω s Out := by
   subst h₁ hOut hout hσ hm h0
@@ -85,11 +87,11 @@ theorem stmtI_call [IslandsFin GF (LCode PLoc BCLeaf Shape) interpI] (hD : D.Wel
   have hτv : (Ty.subst (f_d.substParams (αs.map some) τs) f_d.output).ValidLifetimes Γ :=
     validLifetimes_subst_call hα hαl hlive (hwfd.2.2.2.2.1 f_d.output (by simp)).1
   have hok' : EnvOk D Γ Ω' := ⟨Inv.envAll_write hokm.1 hτv hw, Inv.write_formed hD hokm.2 (O.toBC hp) hcd hw⟩
-  have hAf : ∀ F' F'', ReturnsAt ι Γ F (f_d.lftCtx hwfd.validLftCtx) (ι.subst (f_d.substParams (αs.map some) τs)) F' F'' →
+  have hAf : ∀ F' (bd : CallBracketData (GF := GF) (C := CI) (interp := interpI) ι F Γ),
+      ReturnsAt (interp := interpI) ι Γ F (f_d.lftCtx hwfd.validLftCtx) (ι.subst (f_d.substParams (αs.map some) τs)) F' bd →
       AgreeI D f_d.tyVarCtx (ι.subst (f_d.substParams (αs.map some) τs))
-        (f_d.substParams ((αs.map σ.renameLft).map some) (τs.map (Ty.subst σ))) F' := fun F' F'' hr => by
-    obtain ⟨w, d, L, bs, hv, hL, rfl, -⟩ := hr
-    exact AgreeI.callAt ts ms hA hwfd.2.1 hτl hlive hwf hmove hforget hcopy hsy hv fun b hb => (hL b hb).2
+        (f_d.substParams ((αs.map σ.renameLft).map some) (τs.map (Ty.subst σ))) F' := fun _ _ hr =>
+    AgreeI.callAt_of_returnsAt ts ms hA hwfd.2.1 hτl hlive hwf hmove hforget hcopy hsy hr
   have hα' : (αs.map σ.renameLft).length = f_d.lifetimes.length := by simp [hα]
   have hτ' : (τs.map (Ty.subst σ)).length = f_d.typeVars.length := by simp [hτl]
   have hυl : υs.length = f_d.inputs.length := by omega
@@ -150,7 +152,7 @@ theorem stmtI_call [IslandsFin GF (LCode PLoc BCLeaf Shape) interpI] (hD : D.Wel
   · iexact Hcl
   isplitl [HC]
   · iintro %vs %hlv !> %E_f %hfr Hcurf HP #HFL Hcells
-    iapply (call_body_viaAt hD hB ts hf hα hαl hcons hυl (fun k h₁ h₂ => hsub k (by omega)) (fun k h => hwυ k (by omega)) hA hJ hAf hlv hfr)
+    iapply (call_body_viaAt hD ts hf hα hαl hcons hυl (fun k h₁ h₂ => hsub k (by omega)) (fun k h => hwυ k (by omega)) hA hJ hAf hlv hfr)
     iframe
     iexact HFL
   isplitl []

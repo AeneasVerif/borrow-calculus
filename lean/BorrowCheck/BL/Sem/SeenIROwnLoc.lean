@@ -19,7 +19,7 @@ open Iris Iris.BI Timed IslandsI
 open RawI
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
 
 local notation "T" => tProp GF (LCode Loc K B)
 
@@ -53,6 +53,7 @@ def StopZ (w : World) : Share CAtom K B → Prop
   | .nom _ _ _ _ => False
   | .fn (.ty _) _ _ => False
   | .variant _ alts => ∃ n σs, alts = [(n, σs)]
+  | .ex _ τ => ∃ b n σs, τ = .variant b [(n, σs)]
   | .life .none m _ => m.atom ∉ w.dead
   | .life .show _ _ => False
   | .life (.read _) _ σ => ∃ L, σ = .none L
@@ -66,14 +67,18 @@ theorem stop_hdR {w : World} : ∀ {σ : Share CAtom K B}, StopZ w σ →
     (∃ V a L, σ = .life (.read V) a (.none L) ∧ a.atom ∉ w.dead ∧ σ.hdR (Worlds.dead w) = .read V L) ∨
     (∃ C P e κ, σ = .life (.edit C P) e κ ∧ e.atom ∉ w.dead ∧ σ.hdR (Worlds.dead w) = .edit C P e κ κ.layout) ∨
     (∃ k, σ = .val k) ∨ (∃ L, σ = .empty L) ∨ (∃ σs, σ = .tuple σs) ∨ (∃ b n σs, σ = .variant b [(n, σs)]) ∨
-    (∃ b τ, σ = .ptr b τ) ∨ (∃ L, σ = .none L) ∨ (∃ k ats b, σ = .fn (.decl k) ats b)
+    (∃ b τ, σ = .ptr b τ) ∨ (∃ L, σ = .none L) ∨ (∃ k ats b, σ = .fn (.decl k) ats b) ∨
+    (∃ ats b n σs, σ = .ex ats (.variant b [(n, σs)]))
   | .val k, _ => .inr (.inr (.inr (.inl ⟨k, rfl⟩)))
   | .empty L, _ => .inr (.inr (.inr (.inr (.inl ⟨L, rfl⟩))))
   | .tuple σs, _ => .inr (.inr (.inr (.inr (.inr (.inl ⟨σs, rfl⟩)))))
   | .variant b alts, ⟨n, σs, e⟩ => by subst e; exact .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨b, n, σs, rfl⟩))))))
   | .ptr b τ, _ => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨b, τ, rfl⟩)))))))
   | .none L, _ => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨L, rfl⟩))))))))
-  | .fn (.decl k) ats b, _ => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨k, ats, b, rfl⟩))))))))
+  | .fn (.decl k) ats b, _ => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨k, ats, b, rfl⟩)))))))))
+  | .ex ats τ, ⟨b, n, σs, e⟩ => by
+    subst e
+    exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨ats, b, n, σs, rfl⟩)))))))))
   | .life .none m P, h => .inl ⟨P.layout, by simp [Share.hdR, dead_false h]⟩
   | .life (.read V) a σ', ⟨L, e⟩ => by
     subst e
@@ -92,22 +97,22 @@ theorem stop_tuple {w : World} {σ : Share CAtom K B} {τs : List (Share CAtom K
     (hb : w ⊩ σ ≤ʳ .tuple τs) : ∃ σs, σ = .tuple σs ∧ List.Forall₂ (LeR w) σs τs := by
   have m := leR_iff.1 hb w le_rfl
   rcases stop_hdR hst with ⟨L, h⟩ | ⟨V, a, L, -, -, h⟩ | ⟨C, P, e, κ, -, -, h⟩ | ⟨k, rfl⟩ | ⟨L, rfl⟩ | ⟨σs, rfl⟩ |
-    ⟨b, n, σs, rfl⟩ | ⟨b, τ, rfl⟩ | ⟨L, rfl⟩ | ⟨k, ats, b, rfl⟩
+    ⟨b, n, σs, rfl⟩ | ⟨b, τ, rfl⟩ | ⟨L, rfl⟩ | ⟨k, ats, b, rfl⟩ | ⟨ats, b, n, σs, rfl⟩
   all_goals first
     | exact ⟨_, rfl, leR_tuple_tuple hb⟩
     | (rw [h] at m; simp [Share.hdR, Head.MatchR, Head.MatchS, Head.hollow] at m)
-    | (simp [Share.hdR, Head.MatchR, Head.MatchS, Head.hollow] at m)
+    | (simp [Share.hdR, Head.ofEx, Head.MatchR, Head.MatchS, Head.hollow] at m)
 
 /-- `SeenZCellLoc:99`. -/
 theorem stop_variant {w : World} {σ : Share CAtom K B} {b : B} {alts : List (Nat × List (Share CAtom K B))}
     (hst : StopZ w σ) (hb : w ⊩ σ ≤ʳ .variant b alts) :
     ∃ n σs τs, σ = .variant b [(n, σs)] ∧ (n, τs) ∈ alts ∧ List.Forall₂ (LeR w) σs τs := by
   rcases stop_hdR hst with ⟨L, h⟩ | ⟨V, a, L, -, -, h⟩ | ⟨C, P, e, κ, -, -, h⟩ | ⟨k, rfl⟩ | ⟨L, rfl⟩ | ⟨σs, rfl⟩ |
-    ⟨b', n, σs, rfl⟩ | ⟨b', τ, rfl⟩ | ⟨L, rfl⟩ | ⟨k, ats, b', rfl⟩
+    ⟨b', n, σs, rfl⟩ | ⟨b', τ, rfl⟩ | ⟨L, rfl⟩ | ⟨k, ats, b', rfl⟩ | ⟨ats, b', n, σs, rfl⟩
   all_goals rcases leR_variant_cases hb with ⟨alts', hh, hall⟩ | ⟨L', hh⟩
   all_goals try first
     | (rw [h] at hh; cases hh)
-    | (simp [Share.hdR] at hh; done)
+    | (simp [Share.hdR, Head.ofEx] at hh; done)
   simp only [Share.hdR, Head.variant.injEq] at hh
   obtain ⟨rfl, rfl⟩ := hh
   obtain ⟨a', ha', hk, hf⟩ := hall (n, σs) (List.mem_singleton_self _)
@@ -181,6 +186,27 @@ theorem whnf_casesU {w : World} {σ₀ r σ : Share CAtom K B} {ℓ₀ : Loc} {L
         · simp at hm
         · simp at hm
         · exact .inr (.inr (.inl fun _ => by rw [rawI, rawAltsI]))
+    | ex ats τ =>
+      cases τ with
+      | variant b alts =>
+        rcases alts with _ | ⟨⟨n, σs⟩, _ | ⟨a₂, rest⟩⟩
+        · have e : σ₀ = .ex ats (.variant b []) := by
+            cases h with
+            | keep => rfl
+            | claim => cases hn _ _ rfl
+          subst e
+          exact .inr (.inr (.inl fun _ => by rw [rawI_ex_variant, rawAltsI_at]; exact sep_elim_right))
+        · exact .inr (.inl ⟨b, n, σs, rfl⟩)
+        · have e : σ₀ = .ex ats (.variant b ((n, σs) :: a₂ :: rest)) := by
+            cases h with
+            | keep => rfl
+            | claim => cases hn _ _ rfl
+          subst e
+          exact .inr (.inr (.inl fun _ => by rw [rawI_ex_variant, rawAltsI_at]; exact sep_elim_right))
+      | _ =>
+        cases h with
+        | keep => exact .inr (.inr (.inl fun _ => by rw [rawI_ex_other (by intro _ _ e; cases e)]))
+        | claim => cases hn _ _ rfl
     | life π a X =>
       have ha : a.atom ∉ w.dead := fun h => by
         simp only [Share.Surface] at hs; rw [IslandsReal.dead_iff.mpr h] at hs; cases hs
@@ -251,9 +277,9 @@ theorem stop_ptr {w : World} {σ₀ : Share CAtom K B} {b : B} {τ : Share CAtom
   rcases m with ⟨hh, -⟩ | m
   · simp only [Share.hdR] at hh; rw [hH] at hh; cases hh
   rcases stop_hdR hst with ⟨L, h⟩ | ⟨V, a, L, -, -, h⟩ | ⟨C, P, e, κ, -, -, h⟩ | ⟨k, rfl⟩ | ⟨L, rfl⟩ | ⟨σs, rfl⟩ |
-    ⟨b', n, σs, rfl⟩ | ⟨b', X, rfl⟩ | ⟨L, rfl⟩ | ⟨k, ats, b', rfl⟩
+    ⟨b', n, σs, rfl⟩ | ⟨b', X, rfl⟩ | ⟨L, rfl⟩ | ⟨k, ats, b', rfl⟩ | ⟨ats, b', n, σs, rfl⟩
   all_goals try (rw [h] at m; simp [Share.hdR, Head.MatchS] at m)
-  all_goals try (simp [Share.hdR, Head.MatchS] at m; done)
+  all_goals try (simp [Share.hdR, Head.ofEx, Head.MatchS] at m; done)
   obtain ⟨rfl, hX⟩ := ptr_leR hn hb
   exact ⟨X, rfl, hX, layout_eq_of_leR hX⟩
 
@@ -268,13 +294,29 @@ theorem stop_edit {w : World} {σ₀ : Share CAtom K B} {C P σ : Share CAtom K 
   have m' := leR_iff.1 hb w le_rfl
   rw [hd] at m'
   rcases stop_hdR hst with ⟨L, h⟩ | ⟨V, a, L, -, -, h⟩ | ⟨C₀, P₀, e, κ, rfl, he, h⟩ | ⟨k, rfl⟩ | ⟨L, rfl⟩ | ⟨σs, rfl⟩ |
-    ⟨b', n, σs, rfl⟩ | ⟨b', X, rfl⟩ | ⟨L, rfl⟩ | ⟨k, ats, b', rfl⟩
+    ⟨b', n, σs, rfl⟩ | ⟨b', X, rfl⟩ | ⟨L, rfl⟩ | ⟨k, ats, b', rfl⟩ | ⟨ats, b', n, σs, rfl⟩
   all_goals try (rw [h] at m')
-  all_goals try (split at m' <;> simp [Share.hdR, Head.MatchR, Head.MatchS, Head.hollow, Head.isAbsurd] at m'; done)
+  all_goals try (split at m' <;> simp [Share.hdR, Head.ofEx, Head.MatchR, Head.MatchS, Head.hollow, Head.isAbsurd] at m'; done)
   split at m'
   · simp only [Head.MatchR, Head.MatchS, Head.hollow, Bool.false_eq_true, false_and, false_or] at m'
     exact ⟨C₀, P₀, e, κ, rfl, he, m'.2.1, m'.2.2.2.2⟩
   · simp [Head.MatchR, Head.MatchS, Head.hollow, Head.isAbsurd] at m'
+
+theorem not_hid_of_dead_imp {w : World} {e m : CAtom}
+    (hm : m.atom ∉ w.dead) (hmh : m.atom ∉ w.hid)
+    (hdom : ∀ v : World, w ≤ v → Worlds.dead v e = true → Worlds.dead v m = true) :
+    e.atom ∉ w.hid := by
+  intro heh
+  have hdm : m.atom ∈ (w.kill {e.atom}).dead :=
+    IslandsReal.dead_iff.1 (hdom (w.kill {e.atom}) (w.le_kill {e.atom})
+      (IslandsReal.dead_iff.2 ⟨e.atom, .inr rfl, w.le_refl _⟩))
+  obtain ⟨c, hc | rfl, hmc⟩ := hdm
+  · exact hm (w.dead_down hmc hc)
+  · exact hmh (w.hid_down hmc heh)
+
+theorem openable_at {w : World} {a : Atom} (h : a ∉ w.dead) (hh : a ∉ w.hid) :
+    now (· = w) ⊢@{T} openable a :=
+  now_mono fun _ e => e ▸ ⟨h, hh⟩
 
 /-- `SeenZCrossLoc:77`. -/
 theorem edit_hollow {w : World} {C P σ : Share CAtom K B} {m : CAtom} (hm : m.atom ∉ w.dead) :
@@ -292,7 +334,8 @@ end Pure
 
 section Own
 
-variable [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
+variable [IslandsTokBind GF (LCode Loc K B)] [IslandsG GF (LCode Loc K B) interpI]
+  [IslandsO GF (LCode Loc K B) interpI] [IslandsEx GF (LCode Loc K B) interpI]
   [IslandsIdxTok GF (LCode Loc K B) interpI]
 
 variable {Bk : T} {u : Finset Atom} {σ τ C P : Share CAtom K B} {a : CAtom} {ℓ : Loc} {b : B} {L : Layout B}
@@ -342,6 +385,7 @@ theorem own_whnfU [IslandsFin GF (LCode Loc K B) interpI] {g : Option ℚ} {τ :
     isplitl []; iexact Hr
     rw [rawO_some]; iexact HG
 
+omit [IslandsTokBind GF (LCode Loc K B)] [IslandsEx GF (LCode Loc K B) interpI] in
 /-- A witness lender's key, under the switch (`RdrSwitch.hX`), and the way back; seated or not. -/
 theorem rawO_showKey [RdrSwitch GF Loc Val K B interpI] {g : Option ℚ} {R : Share CAtom K B} :
     rawO g (.life .show a R) ℓ ⊢@{T} ∃ pk, IslandsI.Key a KMode.show ((R, ℓ) : LCode Loc K B) pk ∗
@@ -388,7 +432,7 @@ theorem rawO_showKey [RdrSwitch GF Loc Val K B interpI] {g : Option ℚ} {R : Sh
       (e := .show a ((R, ℓ) : LCode Loc K B)) (p' := p') ⟨hhd, hev, hl⟩)
     isplitl [HK]
     · iapply (holdsE_mono (e := Islands2.End.show a ((R, ℓ) : LCode Loc K B)) (hout pk))
-      iapply (holdsE_keyS1 (GF := GF) (e := Islands2.End.show a ((R, ℓ) : LCode Loc K B)) (s := a) (c := (R, ℓ))
+      iapply (holdsE_keyS1 (GF := GF) (s := a) (c := (R, ℓ))
         (p := pk)); iexact HK
     · iexact Hl
 
@@ -513,7 +557,8 @@ end Own
 
 section Cell
 
-variable [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
+variable [IslandsTokBind GF (LCode Loc K B)] [IslandsG GF (LCode Loc K B) interpI]
+  [IslandsO GF (LCode Loc K B) interpI] [IslandsEx GF (LCode Loc K B) interpI]
   [SeatReads GF (LCode Loc K B) Loc interpI] [IslandsIdxTok GF (LCode Loc K B) interpI]
   [IslandsIdx GF (LCode Loc K B) interpI] [IslandsFin GF (LCode Loc K B) interpI]
 
@@ -742,7 +787,8 @@ end Cell
 
 section Ptr
 
-variable [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
+variable [IslandsTokBind GF (LCode Loc K B)] [IslandsG GF (LCode Loc K B) interpI]
+  [IslandsO GF (LCode Loc K B) interpI] [IslandsEx GF (LCode Loc K B) interpI]
   [SeatReads GF (LCode Loc K B) Loc interpI] [IslandsIdxTok GF (LCode Loc K B) interpI]
   [IslandsIdx GF (LCode Loc K B) interpI] [IslandsFin GF (LCode Loc K B) interpI]
 
@@ -843,8 +889,8 @@ theorem seen_ptr_boxR [IslandsIdxHead GF (LCode Loc K B) interpI]
       (fun n => sep_elim_right.trans (shrD_boxR (Val := Val) (n := n) hk)))
 
 /-- `SeenZAllCellLoc:241`: open the key of a live edit node the owner holds: the content guarded at the island's level, and the way back. -/
-theorem edit_openR {g : Option ℚ} {C₀ P₀ κ : Share CAtom K B} {e : CAtom} :
-    alive e.atom ∗ rawO g (.life (.edit C₀ P₀) e κ) ℓ ⊢@{T}
+theorem edit_openR [IslandsOpenTriv GF (LCode Loc K B) interpI] {g : Option ℚ} {C₀ P₀ κ : Share CAtom K B} {e : CAtom} :
+    openable e.atom ∗ rawO g (.life (.edit C₀ P₀) e κ) ℓ ⊢@{T}
       upd iprop(∃ l : ℚ, GuardR l C₀ ℓ ∗ ∀ σ', GuardR l σ' ℓ -∗
         upd (rawO g (.life (.edit σ' P₀) e κ) ℓ)) := by
   cases g with
@@ -915,24 +961,25 @@ theorem zSR_stepR {Bk : T} {σ τ : Share CAtom K B} {ℓ' : Loc} {Y : T} [Persi
   iintro ⟨%_, -, HW⟩
   iapply HW; iempintro
 
-theorem ownRR_ownerR [IslandsIdxHead GF (LCode Loc K B) interpI]
+theorem ownRR_ownerR [IslandsIdxHead GF (LCode Loc K B) interpI] [IslandsOpenTriv GF (LCode Loc K B) interpI]
     {Bk : T} {C P σ : Share CAtom K B} {a : CAtom} :
-    alive a.atom ∗ ownRR Bk (.life (.edit C P) a σ) ℓ ⊢@{T} upd (interp := interpI) (seenR Bk C ℓ) := by
+    openable a.atom ∗ ownRR Bk (.life (.edit C P) a σ) ℓ ⊢@{T} upd (interp := interpI) (seenR Bk C ℓ) := by
   iintro ⟨#Ha, HO⟩
   imod (ownRR_open (Val := Val) (Bk := Bk) (σ := .life (.edit C P) a σ) (ℓ := ℓ)) $$ HO with HO
   unfold OpenOR
   icases HO with
     (⟨%a', HZ⟩ | ⟨%w, %σ₀, %r, %g, %Zs, %Ds, %⟨hst, hb, hres, hnc, hDs⟩, #Hw, #HE, HR, HX, HW⟩ | ⟨%w, %hh, #Hw, H⟩)
   · iapply (zSR_stepR (Bk := Bk) (u := {a'}) (u' := insert a.atom {a'}) (σ := .life (.edit C P) a σ) (τ := C)
-      (ℓ := ℓ) (ℓ' := ℓ) (Y := alive a.atom) alive_aliveD_insert
-      (fun n => shrD_ownerR (Val := Val) (n := n)))
+      (ℓ := ℓ) (ℓ' := ℓ) (Y := openable a.atom) ((sep_mono_left openable_alive).trans alive_aliveD_insert)
+      (fun n => (sep_mono_left openable_alive).trans (shrD_ownerR (Val := Val) (n := n))))
     iframe Ha HZ
-  · ihave %hm := (now_at (GF := GF) (Loc := Loc) (K := K) (B := B) (w := w) (ν := fun v : World => a.atom ∉ v.dead))
-      $$ [Hw Ha]
-    · isplitl []; iexact Hw; unfold alive; iexact Ha
-    obtain ⟨C₀, P₀, e, κ, rfl, he, hC, -⟩ := stop_edit hm hst hb
+  · ihave %⟨hm, hmh⟩ := (now_at (GF := GF) (Loc := Loc) (K := K) (B := B) (w := w)
+        (ν := fun v : World => a.atom ∉ v.dead ∧ a.atom ∉ v.hid)) $$ [Hw Ha]
+    · isplitl []; iexact Hw; unfold openable; iexact Ha
+    obtain ⟨C₀, P₀, e, κ, rfl, he, hC, hdom⟩ := stop_edit hm hst hb
+    have heh : e.atom ∉ w.hid := not_hid_of_dead_imp hm hmh hdom
     obtain ⟨C₁, rfl, hC₁⟩ := ResF.head_edit hres hnc (fun h => he (hDs _ h))
-    ihave #He := (alive_at (GF := GF) (Loc := Loc) (K := K) (B := B) he) $$ Hw
+    ihave #He := (openable_at (GF := GF) (Loc := Loc) (K := K) (B := B) he heh) $$ Hw
     imod (edit_openR (GF := GF) (g := g) (C₀ := C₁) (P₀ := P₀) (κ := κ) (e := e) (ℓ := ℓ)) $$ [HX] with ⟨%l, HG, HB⟩
     · isplitl []; iexact He; iexact HX
     ihave #HL := (lerF_atZ (GF := GF) (σ := C₀) (τ := C) (x := ℓ) hC) $$ Hw
@@ -957,9 +1004,9 @@ theorem ownRR_ownerR [IslandsIdxHead GF (LCode Loc K B) interpI]
     isplitl [Hσ']
     · iapply (satF_edit_content (GF := GF) (σ := σ') (C := C₀) (P := P₀) (a := e) (τ := κ) (ℓ := ℓ)); iexact Hσ'
     iexact HK
-  · ihave %hm := (now_at (GF := GF) (Loc := Loc) (K := K) (B := B) (w := w) (ν := fun v : World => a.atom ∉ v.dead))
-      $$ [Hw Ha]
-    · isplitl []; iexact Hw; unfold alive; iexact Ha
+  · ihave %⟨hm, -⟩ := (now_at (GF := GF) (Loc := Loc) (K := K) (B := B) (w := w)
+        (ν := fun v : World => a.atom ∉ v.dead ∧ a.atom ∉ v.hid)) $$ [Hw Ha]
+    · isplitl []; iexact Hw; unfold openable; iexact Ha
     exfalso
     have h := edit_hollow (K := K) (C := C) (P := P) (σ := σ) hm
     rw [Share.hollow_hdR] at h
@@ -967,12 +1014,13 @@ theorem ownRR_ownerR [IslandsIdxHead GF (LCode Loc K B) interpI]
     cases hh
 
 /-- The twin of `seen_owner` (`SeenI:73`); no premise beyond its own. -/
-theorem seen_ownerR [IslandsIdxHead GF (LCode Loc K B) interpI]
+theorem seen_ownerR [IslandsIdxHead GF (LCode Loc K B) interpI] [IslandsOpenTriv GF (LCode Loc K B) interpI]
     {Bk : T} {C P σ : Share CAtom K B} {a : CAtom} :
-    alive a.atom ∗ seenR Bk (.life (.edit C P) a σ) ℓ ⊢@{T} upd (interp := interpI) (seenR Bk C ℓ) :=
+    openable a.atom ∗ seenR Bk (.life (.edit C P) a σ) ℓ ⊢@{T} upd (interp := interpI) (seenR Bk C ℓ) :=
   seenR_elim (ownRR_ownerR (Val := Val)) fun u =>
-    zSR_stepR (u := u) (u' := insert a.atom u) (Y := alive a.atom) alive_aliveD_insert
-      (fun n => shrD_ownerR (Val := Val) (n := n))
+    zSR_stepR (u := u) (u' := insert a.atom u) (Y := openable a.atom)
+      ((sep_mono_left openable_alive).trans alive_aliveD_insert)
+      (fun n => (sep_mono_left openable_alive).trans (shrD_ownerR (Val := Val) (n := n)))
 
 /-- `LookPureLoc:356`. -/
 theorem inert_not_matchL {w : World} {h h' : Head CAtom K B} (hi : Head.Inert h) (hh : h'.hollow (Worlds.dead w) = false)
@@ -981,7 +1029,7 @@ theorem inert_not_matchL {w : World} {h h' : Head CAtom K B} (hi : Head.Inert h)
     (m : h.MatchR LeR w h') : False := by
   rcases m with ⟨m, -⟩ | m
   · rw [hh] at m; cases m
-  · rcases hi with ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, _, rfl⟩ <;>
+  · rcases hi with ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, _, rfl⟩ | ⟨_, _, _, rfl⟩ <;>
     rcases hk with ⟨_, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩ | ⟨_, rfl⟩ <;>
     simp [Head.MatchS, Head.isAbsurd] at m
 
@@ -999,7 +1047,7 @@ theorem LookInv.shape_variantL {L : Slot → (Share CAtom K B × Loc) → Prop} 
   have h' := h
   obtain ⟨R, hR, hle⟩ := h
   have m := leR_iff.1 hle w le_rfl
-  try simp only [Share.hdR] at m
+  simp only [Share.hdR] at m
   have hk : ∃ b' alts', (Head.variant b (a₀ :: alts) : Head CAtom K B) = .variant b' alts' := ⟨_, _, rfl⟩
   rcases res_hdR_cases hD hok hT hR with ⟨_, _, -, e⟩ | ⟨b', n', σs, _, rfl, -⟩ | ⟨_, _, _, _, -, e⟩ |
     ⟨_, _, _, _, _, _, -, -, -, e⟩ | hi

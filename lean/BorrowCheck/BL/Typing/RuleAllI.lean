@@ -59,7 +59,10 @@ end Side
 section Open
 
 variable (GF : BundledGFunctors) [PLHeapGS GF] [WpGS GF] (D : DeclCtx) [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI] (hD : D.WellFormed)
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI] (hD : D.WellFormed)
 
 /-- The open parts of `PlaceLawsI`: the fields at the capabilities where they have no theorem. -/
 structure PlaceLawsIOpen : Prop where
@@ -94,15 +97,20 @@ structure StmtLawsIOpen : Prop where
     ¬ (∀ j (hj : j < τs.length), τs[j].symbolicIds = ∅) → Env.WellFormed D Δ Ω → SemSI GF D hD Δ Γ Ω s Out
   matchAdtShr : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome} {p : Place}
     {π : Path} {T : String} {τs : List Ty} {T_d : TypeDecl} {branches : PartialMap Nat Block}
-    {αs : List (Option Lifetime)} {σ : Subst} {Ωs : (k : Nat) → k ∈ branches → Env}
+    {αs : List (Option Lifetime)} {γs : Nat → List Lifetime} {Γs : Nat → LftCtx} {σs : Nat → Subst}
+    {Ωs : (k : Nat) → k ∈ branches → Env}
     {Outs : (k : Nat) → k ∈ branches → Set Outcome},
     s = .match p branches → Env.PlaceProj Γ Ω p .immut (.adt T (αs.map LftVar.ofOpt) τs) π →
     D.HasTypeDecl T T_d → (∀ k ∈ branches, k < T_d.constructors.length) →
-    (∀ n < T_d.constructors.length, n ∈ branches) → σ = T_d.substParams αs τs →
-    (∀ k (hk : k ∈ branches), Env.Write Ω π (.cons T k τs ((T_d.ctor k).types.map (Ty.subst σ))) (Ωs k hk)) →
-    (∀ k (hk : k ∈ branches), EvalBlock D Δ Γ (Ωs k hk) branches[k] (Outs k hk)) →
+    (∀ n < T_d.constructors.length, n ∈ branches) →
+    (∀ k ∈ branches, Fresh (T_d.ctorExists k).length (γs k) Γ.lifetimes) →
+    (∀ k ∈ branches, Γs k = Γ.extend (γs k) []) →
+    (∀ k ∈ branches, T_d.ctorExists k ≠ [] → EnvNoShared Ω π) →
+    (∀ k ∈ branches, σs k = T_d.substParamsExists k αs τs ((γs k).map some)) →
+    (∀ k (hk : k ∈ branches), Env.Write Ω π (.cons T k τs ((T_d.ctor k).types.map (Ty.subst (σs k)))) (Ωs k hk)) →
+    (∀ k (hk : k ∈ branches), EvalBlock D Δ (Γs k) (Ωs k hk) branches[k] (Outs k hk)) →
     (∀ k (hk : k ∈ branches), Outs k hk ⊆ Out) →
-    (∀ k (hk : k ∈ branches), SemBI GF D hD Δ Γ (Ωs k hk) branches[k] (Outs k hk)) →
+    (∀ k (hk : k ∈ branches), SemBI GF D hD Δ (Γs k) (Ωs k hk) branches[k] (Outs k hk)) →
     ¬ Env.NoShrAt Ω π → ¬ MatchShrOk Env.PlaceProj D Γ Ω p π (.adt T (αs.map LftVar.ofOpt) τs) →
     Env.WellFormed D Δ Ω → SemSI GF D hD Δ Γ Ω s Out
 
@@ -116,7 +124,10 @@ end Open
 section Assembly
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI] [IslandsSeatLive GF CI interpI] [IslandsIdxDead GF CI interpI] {hD : D.WellFormed}
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [RdIEmpty GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI] [IslandsSeatLive GF CI interpI] [IslandsIdxDead GF CI interpI] {hD : D.WellFormed}
 
 theorem capa_deref_or (k : Capa) : (∃ β, k = .deref β) ∨ ∀ β, k ≠ .deref β := by
   cases k <;> simp
@@ -256,6 +267,12 @@ theorem ReorgLawsI.of_open (T : SideT D) (L : PlaceLawsI GF D) : ReorgLawsI GF D
   collapseLifetimes := reorgI_collapseLifetimes
   substLifetimes := reorgI_substLifetimes
   subtype := fun a b _ => reorgI_subtype T.typeSound a b
+  fold := fun hp hf hsub hfr hnc hend hw hΓ hval _ =>
+    reorgI_fold hD T.typeSound hp hf hsub hfr hnc hend hw hΓ hval
+  unfold := fun hp hT hlen1 hfr hΓ hw _ =>
+    reorgI_unfold hD hp hT hlen1 hfr hΓ hw
+  forgetMutBorrow := fun hp hlenPi hlenγ hlenτ hlenυ hlenυ' hτ0 hH hsteps hnd hsub hfr hβH hnc hHdisj hend hsubn hfg hw hΓ hval _ =>
+    reorgI_forgetMutBorrow hD T.typeSound hp hlenPi hlenγ hlenτ hlenυ hlenυ' hτ0 hH hsteps hnd hsub hfr hβH hnc hHdisj hend hsubn hfg hw hΓ hval
   freshSymbolic := by
     intro Δ Γ Ω Ω' s p π τ_lit hs hp hw hwΩ
     exact reorgI_freshSymbolic (.ofLaws L) clExists hs hp hw
@@ -282,14 +299,34 @@ theorem StmtLawsI.of_open (T : SideT D) (L : PlaceLawsI GF D) (O : StmtLawsIOpen
   switch := fun h₁ hp hlt hcov _ hsub _ hsubo hb hbo => stmtI_switch (.ofLaws L) clExists h₁ hp hlt hcov hsub hsubo hb hbo
   matchCons := fun h₁ hp hn hbl _ hsub hb => stmtI_matchCons (.ofLaws L) clExists h₁ hp hn hbl hsub hb
   matchAdt := by
-    intro Δ Γ Ω s Out p π Tn τs T_d branches αs σ Ωs Outs h₁ hp hT hk hcov hσ hw hev hsub hb hwΩ
+    intro Δ Γ Ω s Out p π Tn τs T_d branches αs γs Γs σs Ωs Outs h₁ hp hT hk hcov hfr hΓ hns hσ hw hev hsub hb hwΩ
     have hwk : ∀ k (hk' : k ∈ branches), Env.WellFormed D Δ (Ωs k hk') := fun k hk' =>
-      Inv.matchCons_wf hD hwΩ hp hT (hk k hk') (by subst hσ; exact hw k hk')
+      (Inv.preserves_wf hD).matchAdt hp hT (hk k hk') (hfr k hk') (hns k hk') (hσ k hk' ▸ hw k hk') hwΩ
     by_cases hc : Env.NoShrAt Ω π
-    · exact stmtI_matchAdt (.ofLaws L) clExists h₁ hp hT hcov hσ hw hsub hb hc hwk
+    · exact stmtI_matchAdt (.ofLaws L) clExists h₁ hp hT hcov hfr hΓ hσ hw hsub hb hc hwk
+    have hnotSh : ¬ EnvNoShared Ω π := fun h => hc (envNoShared_to_noShrAt h)
+    have hz : ∀ C ∈ T_d.constructors, C.exists = [] := by
+      intro C hC
+      obtain ⟨k, hklt, rfl⟩ := List.getElem_of_mem hC
+      have hkm : k ∈ branches := hcov k hklt
+      by_contra hne
+      exact hnotSh (hns k hkm (by simpa [TypeDecl.ctorExists, TypeDecl.ctor, hklt] using hne))
+    have hce : ∀ k (hk' : k ∈ branches), T_d.ctorExists k = [] := fun k hk' => by
+      have hklt := hk k hk'
+      simpa [TypeDecl.ctorExists, TypeDecl.ctor, hklt] using hz _ (List.getElem_mem hklt)
+    have hγnil : ∀ k (hk' : k ∈ branches), γs k = [] := fun k hk' => by
+      have hl := (hfr k hk').1
+      rw [hce k hk'] at hl
+      exact List.eq_nil_of_length_eq_zero hl
+    have hΓeq : ∀ k (hk' : k ∈ branches), Γs k = Γ := fun k hk' => by
+      rw [hΓ k hk', hγnil k hk']
+      cases Γ; simp [LftCtx.extend, kill]
+    have hσeq : ∀ k (hk' : k ∈ branches), σs k = T_d.substParams αs τs := fun k hk' => by
+      rw [hσ k hk', TypeDecl.substParamsExists_of_ctorExists_nil (hce k hk')]
     by_cases hm : MatchShrOk Env.PlaceProj D Γ Ω p π (.adt Tn (αs.map LftVar.ofOpt) τs)
-    · exact stmtI_matchAdtShr (.ofLaws L) clExists h₁ hp hT hcov hσ hw hsub hb hm hwk
-    exact O.matchAdtShr h₁ hp hT hk hcov hσ hw hev hsub hb hc hm hwΩ
+    · exact stmtI_matchAdtShr (.ofLaws L) clExists h₁ hp hT hz hcov rfl
+        (fun k hk' => hσeq k hk' ▸ hw k hk') hsub (fun k hk' => hΓeq k hk' ▸ hb k hk') hm hwk
+    exact O.matchAdtShr h₁ hp hT hk hcov hfr hΓ hns hσ hw hev hsub hb hc hm hwΩ
   matchVariants := by
     intro Δ Γ Ω s Out p π Tn τs T_d branches V Ωs Outs h₁ hp hT hk hcov hw _ hsub hb hwΩ
     have hwk : ∀ k (hk' : k ∈ branches) υs, Variants.lookup V k = some υs → Env.WellFormed D Δ (Ωs k hk') :=
@@ -305,9 +342,8 @@ theorem StmtLawsI.of_open (T : SideT D) (L : PlaceLawsI GF D) (O : StmtLawsIOpen
       Inv.evalOp_ty_wf hD (hev k hk) (hch k (by omega))
     have hwm := hch m le_rfl
     by_cases hsy : ∀ j (hj : j < τs.length), τs[j].symbolicIds = ∅
-    · exact stmtI_call hD (.ofLaws L) clExists clBound T.typeSound T.moveSound h₁ hf hα hτl hm hin hσ hαl hlive
-        hwf hlc hmv hcp hfg hΩs h0 hυs hev hsub hout hp hfd hcd hw hOut hwυ (Inv.placeProj_wf hwm hp)
-        (Inv.write_wf hD hwm hp hcd hw) hsem hsy
+    · exact stmtI_call hD (.ofLaws L) clExists T.typeSound T.moveSound h₁ hf hα hτl hm hin hσ hαl hlive
+        hwf hlc hmv hcp hfg hΩs h0 hυs hev hsub hout hp hfd hcd hw hOut hwυ (Inv.placeProj_wf hwm hp) hsem hsy
     · exact O.callSymbolic h₁ hf hα hτl hm hin hσ hαl hlive hwf hlc hmv hcp hfg hΩs h0 hυs hev hsub hout hp hfd
         hcd hw hOut hsem hsy hwΩ
   callPtr := by
@@ -316,10 +352,9 @@ theorem StmtLawsI.of_open (T : SideT D) (L : PlaceLawsI GF D) (O : StmtLawsIOpen
     have hch := Inv.chain (I := Env.WellFormed D Δ) hΩs (Inv.evalOp_wf hD b hwΩ)
       (fun i' hi' hvi => Inv.evalOp_wf hD (k i' (by omega)) hvi)
     have hwm := hch _ le_rfl
-    exact stmtI_callPtr_node hD (.ofLaws L) clExists clBound T.typeSound T.moveSound a hΩs b c d e f g h' i j hm hτs
+    exact stmtI_callPtr_node hD (.ofLaws L) clExists T.typeSound T.moveSound a hΩs b c d e f g h' i j hm hτs
       hτs' hυs k l n o q r t hs0 hs (Inv.evalOp_ty_wf hD b hwΩ)
       (fun k' hk => Inv.evalOp_ty_wf hD (k k' hk) (hch k' (by omega))) (Inv.placeProj_wf hwm n)
-      (Inv.write_wf hD hwm n q r)
   switchSymbolic := fun h₁ _ ht hf hp het _ hef _ hsub hbt hbf =>
     stmtI_switchSymbolic (.ofLaws L) clExists h₁ ht hf hp het hef hsub hbt hbf
   empty := blockI_empty
@@ -338,7 +373,10 @@ end Assembly
 section Converse
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI] {hD : D.WellFormed}
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI] {hD : D.WellFormed}
 
 /-- Each open field is an instance of the full record's field: the open records ask nothing beyond it. -/
 theorem LawsIOpen.of_laws (LP : PlaceLawsI GF D) (L : LawsI GF D hD) : LawsIOpen GF D hD where
@@ -348,7 +386,8 @@ theorem LawsIOpen.of_laws (LP : PlaceLawsI GF D) (L : LawsI GF D hD) : LawsIOpen
     { callSymbolic := fun h₁ hf hα hτl hm hin hσ hαl hlive hwf hlc hmv hcp hfg hΩs h0 hυs hev hsub hout hp hfd hcd hw
         hOut hsem _ => L.stmt.call h₁ hf hα hτl hm hin hσ hαl hlive hwf hlc hmv hcp hfg hΩs h0 hυs hev hsub hout hp hfd
           hcd hw hOut hsem
-      matchAdtShr := fun h₁ hp hT hk hcov hσ hw hev hsub hb _ _ => L.stmt.matchAdt h₁ hp hT hk hcov hσ hw hev hsub hb }
+      matchAdtShr := fun h₁ hp hT hk hcov hfr hΓ hns hσ hw hev hsub hb _ _ =>
+        L.stmt.matchAdt h₁ hp hT hk hcov hfr hΓ hns hσ hw hev hsub hb }
 
 end Converse
 
@@ -358,11 +397,14 @@ variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecl
 
 /-- The open records, at the instances of `R`. -/
 def LawsOpenR (R : Registry GF D) (hD : D.WellFormed) : Prop :=
-  letI := R.tok; letI := R.tok0; letI := R.leaf; letI := R.isl; letI := R.idx; letI := R.own; LawsIOpen GF D hD
+  letI := R.tok; letI := R.tok0; letI := R.exTok; letI := R.tokBind; letI := R.leaf; letI := R.isl; letI := R.idx
+  letI := R.own; letI := R.openTriv; letI := R.ex; LawsIOpen GF D hD
 
 theorem lawsR_of_open {hD : D.WellFormed} (T : SideT D) (R : Registry GF D) (O : LawsOpenR R hD) :
     LawsR R hD :=
-  letI := R.tok; letI := R.tok0; letI := R.leaf; letI := R.isl; letI := R.idx; letI := R.own; haveI := R.leafVal; haveI := R.leafFn; haveI := R.live
+  letI := R.tok; letI := R.tok0; letI := R.exTok; letI := R.tokBind; letI := R.rdIEmpty; letI := R.leaf
+  letI := R.isl; letI := R.idx; letI := R.own; letI := R.openTriv; letI := R.ex
+  haveI := R.leafVal; haveI := R.leafFn; haveI := R.live
   haveI := R.fin
   haveI := R.ix; haveI := R.ixW; haveI := R.ixHead; haveI := R.ixDead
   LawsI.of_openB T O

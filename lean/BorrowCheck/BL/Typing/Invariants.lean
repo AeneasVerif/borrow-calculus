@@ -9,6 +9,7 @@ public import BorrowCheck.BC.Proofs.ExpandAnnotations
 public import BorrowCheck.BC.Proofs.SigWellFormed
 public import BorrowCheck.BC.Proofs.LifetimeMaps
 public import BorrowCheck.BC.Proofs.WellFormed
+public import BorrowCheck.BC.Proofs.FieldTypesExists
 public import Mathlib.Data.Set.Lattice.Indexed
 public import BorrowCheck.BL.Spec.FromBC
 
@@ -268,6 +269,32 @@ theorem envValid_mono {Γ Γ' : LftCtx} {Ω : Env} (hmap : ∀ α, LftLive Γ α
     (h : Env.ValidLifetimes Γ Ω) : Env.ValidLifetimes Γ' Ω :=
   fun x τ hx => Ty.ValidLifetimes.mono hmap (h x τ hx)
 
+theorem extend_nil_live {Γ : LftCtx} {γs : List Lifetime} :
+    (Γ.extend γs []).live = Γ.live ∪ γs.toFinset := by
+  simp [LftCtx.extend, LftCtx.kill]
+
+/-- The constructor an unfold or match with existential lifetimes writes has valid lifetimes in `Γ.extend γs []`. -/
+theorem matchConsExists_valid {Γ : LftCtx} {T : String} {T_d : TypeDecl} {k : Nat}
+    {αs : List (Option Lifetime)} {τs : List Ty} {γs : List Lifetime}
+    (h : (Ty.adt T (αs.map LftVar.ofOpt) τs).ValidLifetimes Γ) :
+    (Ty.cons T k τs ((T_d.ctor k).types.map (Ty.subst (T_d.substParamsExists k αs τs (γs.map some))))).ValidLifetimes
+      (Γ.extend γs []) := by
+  rw [Ty.ValidLifetimes_adt] at h
+  simp only [Ty.ValidLifetimes, Ty.allLifetimes, List.mem_map]
+  rintro _ ⟨f, _, rfl⟩
+  rw [TypeDecl.substParamsExists_eq_ctorBinders, Ty.subst_substParams]
+  refine Ty.substDecl_allValid f (fun a ha => ?_) (fun τ hτ =>
+    Ty.ValidLifetimes.mono (fun α hα => by simp only [LftLive, extend_nil_live]; exact Finset.mem_union_left _ hα) (h.2 τ hτ))
+  rcases List.mem_append.mp ha with ha | ha
+  · rcases a with _ | β
+    · exact .inl rfl
+    · have hβ := TypeDecl.mem_of_mem_mapIdx_getD ha
+      rcases LftValidV_ofOpt.mp (h.1 _ (List.mem_map_of_mem hβ)) with hne | hlive
+      · cases hne
+      · exact .inr (by simp only [LftLiveOpt, extend_nil_live]; exact Finset.mem_union_left _ hlive)
+  · obtain ⟨γ, hγ, rfl⟩ := List.mem_map.mp ha
+    exact .inr (by simp only [LftLiveOpt, extend_nil_live]; exact Finset.mem_union_right _ (List.mem_toFinset.mpr hγ))
+
 /-- **I1 for `Reorg`.** Every rule of BC's reorganization keeps the lifetimes of the environment valid. -/
 theorem reorg_valid {Γ Γ' : LftCtx} {Ω Ω' : Env} (h : Reorg D Δ Γ Ω Γ' Ω') (hv : Env.ValidLifetimes Γ Ω) :
     Env.ValidLifetimes Γ' Ω' := by
@@ -294,6 +321,13 @@ theorem reorg_valid {Γ Γ' : LftCtx} {Ω Ω' : Env} (h : Reorg D Δ Γ Ω Γ' �
     obtain ⟨⟨y, τ⟩, hy, rfl, rfl⟩ := hx
     exact valid_substLifetimes _ (hv _ _ hy)
   | subtype _ hv' => exact hv'
+  | fold _ _ _ _ _ _ _ _ hv' => exact hv'
+  | unfold hp _ _ _ eΓ hw =>
+    subst eΓ
+    exact envAll_write
+      (envValid_mono (fun a h => by simp only [LftLive, extend_nil_live]; exact Finset.mem_union_left _ h) hv)
+      (matchConsExists_valid (envAll_placeProj hv hp)) hw
+  | forgetMutBorrow _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hv' => exact hv'
   | freshSymbolic _ _ hw => exact envAll_write hv (by simp [Ty.allLifetimes]) hw
   | addIfThenElseTrue _ hp' _ hτ' _ hw =>
     exact envAll_write hv (by simp only [Ty.allLifetimes]; exact ⟨envAll_placeProj hv hp', hτ'⟩) hw
@@ -452,9 +486,12 @@ structure Preserves (D : DeclCtx) (Δ : TyVarCtx) (Inv : LftCtx → Env → Prop
   write : ∀ {Γ Ω Ω' p π τ τ_d}, τ.ValidLifetimes Γ → Env.PlaceProj Γ Ω p .mut τ_d π → Compat D τ τ_d →
     Env.Write Ω π τ Ω' → Inv Γ Ω → Inv Γ Ω'
   matchAdt : ∀ {Γ Ω Ω' p π} {T : String} {T_d : TypeDecl} {k : Nat} {αs : List (Option Lifetime)}
-    {τs : List Ty}, Env.PlaceProj Γ Ω p .immut (.adt T (αs.map LftVar.ofOpt) τs) π → D.HasTypeDecl T T_d →
-    k < T_d.constructors.length → Env.Write Ω π (.cons T k τs ((T_d.ctor k).types.map (Ty.subst (T_d.substParams αs τs)))) Ω' →
-    Inv Γ Ω → Inv Γ Ω'
+    {τs : List Ty} {γs : List Lifetime},
+    Env.PlaceProj Γ Ω p .immut (.adt T (αs.map LftVar.ofOpt) τs) π → D.HasTypeDecl T T_d →
+    k < T_d.constructors.length → Fresh (T_d.ctorExists k).length γs Γ.lifetimes →
+    (T_d.ctorExists k ≠ [] → EnvNoShared Ω π) →
+    Env.Write Ω π (.cons T k τs ((T_d.ctor k).types.map (Ty.subst (T_d.substParamsExists k αs τs (γs.map some))))) Ω' →
+    Inv Γ Ω → Inv (Γ.extend γs []) Ω'
   matchVariants : ∀ {Γ Ω Ω' p π} {T : String} {T_d : TypeDecl} {k : Nat} {τs : List Ty}
     {V : List (Option (List Ty))} {υs : List Ty},
     Env.PlaceProj Γ Ω p .immut (.variants T τs V) π → D.HasTypeDecl T T_d →
@@ -517,12 +554,12 @@ theorem Preserves.stmt (H : Preserves D Δ Inv) : ∀ {Γ : LftCtx} {Ω : Env} {
   | _, _, _, _, .matchCons e hp hn hbl hb hsub, hi => by
     obtain ⟨O, hO, hev, hinv⟩ := H.block hb hi
     exact ⟨O, hO.trans hsub, .matchCons e hp hn hbl hev subset_rfl, hinv⟩
-  | _, _, _, _, .matchAdt e hp hT hk hn hσ hw hb hsub, hi => by
-    subst hσ
-    have ih := fun k hk' => H.block (hb k hk') (H.matchAdt hp hT (hk k hk') (hw k hk') hi)
+  | _, _, _, _, .matchAdt e hp hT hk hn hfr hΓs hns hσ hw hb hsub, hi => by
+    have ih := fun k hk' =>
+      H.block (hb k hk') (hΓs k hk' ▸ H.matchAdt hp hT (hk k hk') (hfr k hk') (hns k hk') (hσ k hk' ▸ hw k hk') hi)
     choose O hO hev hinv using ih
     refine ⟨⋃ k, ⋃ hk, O k hk, Set.iUnion₂_subset fun k hk => (hO k hk).trans (hsub k hk), ?_, ?_⟩
-    · exact .matchAdt e hp hT hk hn rfl hw hev
+    · exact .matchAdt e hp hT hk hn hfr hΓs hns hσ hw hev
         (fun k hk => Set.subset_iUnion₂ (s := fun k hk => O k hk) k hk)
     · intro r Γ' Ω' hm
       rw [Set.mem_iUnion₂] at hm
@@ -659,6 +696,9 @@ theorem reorg_names {Γ Γ' : LftCtx} {Ω Ω' : Env} (h : Reorg D Δ Γ Ω Γ' �
   | collapseLifetimes _ _ _ _ => simp [Env.substLifetimes, List.map_map, Function.comp_def]
   | substLifetimes _ _ _ eΩ => subst eΩ; simp [Env.substLifetimes, List.map_map, Function.comp_def]
   | subtype hs _ => exact (subtype_names hs).symm
+  | fold _ _ _ _ _ _ hw _ _ => exact write_names hw
+  | unfold _ _ _ _ _ hw => exact write_names hw
+  | forgetMutBorrow _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hw _ _ => exact write_names hw
   | freshSymbolic _ _ hw => exact write_names hw
   | addIfThenElseTrue _ _ _ _ _ hw => exact write_names hw
   | addIfThenElseFalse _ _ _ _ _ hw => exact write_names hw
@@ -712,7 +752,7 @@ theorem preserves_names (L : List String) :
   op h hn := (evalOp_names h).trans hn
   assign hrv _ _ hw hn := (write_names hw).trans ((evalRv_names hrv).trans hn)
   write _ _ _ hw hn := (write_names hw).trans hn
-  matchAdt _ _ _ hw hn := (write_names hw).trans hn
+  matchAdt _ _ _ _ _ hw hn := (write_names hw).trans hn
   matchVariants _ _ _ _ hw hn := (write_names hw).trans hn
   loop _ hs _ hn := (subtype_names hs).symm.trans hn
   expand he hn := (forall₂_names he).symm.trans hn

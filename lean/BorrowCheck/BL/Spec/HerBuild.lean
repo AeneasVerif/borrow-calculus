@@ -144,15 +144,110 @@ theorem leHf_pin {x : Nat} : w ⊩ σ ≤ₕ .pin x σ :=
   leHf_transfer (fun _ _ => ⟨rfl, Share.hd_pin⟩) (fun _ _ => ⟨rfl, Share.hdR_pin⟩)
     (fun _ _ => id) (fun _ _ => Share.mem_duesP_pin.2) (leHf_refl w σ)
 
-theorem nom_leHf_unfold {kc : K} {ats : List A} :
+theorem nom_leHf_unfold {kc : K} {ats : List A} (hz : NomAlt.allZero (Leaf.unfoldEx t kc ats σs) = true) :
     w ⊩ .nom t kc ats σs ≤ₕ .variant t (Leaf.unfold t kc ats σs) :=
-  leHf_transfer (fun _ _ => ⟨Share.hd_nom, rfl⟩) (fun _ _ => ⟨Share.hdR_nom, rfl⟩)
-    (fun _ _ hm => by cases hm with | nom ha hj hm => exact .variant ha hj hm) (fun _ _ => id) (leHf_refl _ _)
+  leHf_transfer (fun _ _ => ⟨Share.hd_nom hz, rfl⟩) (fun _ _ => ⟨Share.hdR_nom hz, rfl⟩)
+    (fun _ _ hm => by
+      cases hm with
+      | nom0 ha h0 hj hm =>
+        exact .variant (NomAlt.mem_toPlain_iff.2 ⟨_, ha, h0, rfl⟩) hj hm
+      | nomEx ha hpos _ _ =>
+        exact absurd (NomAlt.allZero_iff.1 hz _ ha) (Nat.ne_of_gt hpos))
+    (fun _ _ => id) (leHf_refl _ _)
 
-theorem unfold_leHf_nom {kc : K} {ats : List A} :
+theorem unfold_leHf_nom {kc : K} {ats : List A} (hz : NomAlt.allZero (Leaf.unfoldEx t kc ats σs) = true) :
     w ⊩ .variant t (Leaf.unfold t kc ats σs) ≤ₕ .nom t kc ats σs :=
-  leHf_transfer (fun _ _ => ⟨rfl, Share.hd_nom⟩) (fun _ _ => ⟨rfl, Share.hdR_nom⟩)
-    (fun _ _ => id) (fun _ _ hm => by cases hm with | variant ha hj hm => exact .nom ha hj hm) (leHf_refl _ _)
+  leHf_transfer (fun _ _ => ⟨rfl, Share.hd_nom hz⟩) (fun _ _ => ⟨rfl, Share.hdR_nom hz⟩)
+    (fun _ _ => id)
+    (fun _ _ hm => by
+      cases hm with
+      | variant ha hj hm =>
+        obtain ⟨alt, halt, h0, e⟩ := NomAlt.mem_toPlain_iff.1 ha
+        cases e
+        exact .nom0 halt h0 hj hm)
+    (leHf_refl _ _)
+
+/-- Fold a concrete constructor with existential witness atoms `γs` (`γs.length > 0`) into a nominal type. -/
+theorem ex_con_leHf_nom {kc : K} {ats : List A} {γs : List A} {n : Nat} {υs : List (Share A K B)}
+    {alt : NomAlt A K B} (halt : alt ∈ Leaf.unfoldEx t kc ats σs) (htag : alt.tag = n)
+    (hlen : γs.length = alt.exCount) (hpos : 0 < alt.exCount)
+    (hfields : List.Forall₂ (LeHf w) υs (alt.instList γs hlen)) :
+    w ⊩ .ex γs (.con t n υs) ≤ₕ .nom t kc ats σs := by
+  have hne : Leaf.unfoldEx t kc ats σs ≠ [] := List.ne_nil_of_mem halt
+  have hnz : NomAlt.allZero (Leaf.unfoldEx t kc ats σs) = false := by
+    cases hz : NomAlt.allZero (Leaf.unfoldEx t kc ats σs)
+    · rfl
+    · exact absurd (NomAlt.allZero_iff.1 hz alt halt) (Nat.ne_of_gt hpos)
+  have hhdNom : ∀ d : A → Bool, (Share.nom t kc ats σs).hd d = .nom t (Leaf.unfoldEx t kc ats σs) := fun d => by
+    simp only [Share.hd]
+    cases e : Leaf.unfoldEx t kc ats σs with
+    | nil => exact absurd e hne
+    | cons x xs => rw [← e]; simp [Head.ofNomAlts, hnz]
+  have hhdRNom : ∀ d : A → Bool, (Share.nom t kc ats σs).hdR d = .nom t (Leaf.unfoldEx t kc ats σs) := fun d => by
+    simp only [Share.hdR]
+    cases e : Leaf.unfoldEx t kc ats σs with
+    | nil => exact absurd e hne
+    | cons x xs => rw [← e]; simp [Head.ofNomAlts, hnz]
+  let f : Fin alt.exCount → A := fun i => γs[i.1]'(hlen.symm ▸ i.2)
+  have hofFn : List.ofFn f = γs := List.ext_getElem (by simp [hlen]) fun i h1 h2 => by simp [f]
+  refine leHf_iff.2 ⟨fun v hv => ?_, fun v hv π k C P hm => ?_⟩
+  · rw [hhdNom, hhdRNom]
+    simp only [Share.hd, Share.hdR, Head.ofEx]
+    refine ⟨(Head.match_nom' rfl).2 (.inl ⟨γs, [(n, υs)], rfl, fun a ha => ?_⟩),
+      .inr ⟨rfl, fun a ha => ?_⟩⟩
+    · rw [List.mem_singleton] at ha; subst ha
+      exact ⟨alt, halt, htag.symm, hlen, hpos, f, hofFn ▸ AtomsEq.refl v γs,
+        hfields.imp fun _ _ g => leHf_mono g hv⟩
+    · rw [List.mem_singleton] at ha; subst ha
+      exact ⟨alt, halt, htag.symm, hlen, hpos, f, hofFn ▸ AtomsEq.refl v γs,
+        hfields.imp fun _ _ g => leHf_leF (leHf_mono g hv)⟩
+  · cases hm with
+    | ex hm1 =>
+      cases hm1 with
+      | variant ha hj hm2 =>
+        rw [List.mem_singleton] at ha; cases ha
+        obtain ⟨τ, hτ, hle⟩ := forall₂_getElem? hfields hj
+        rcases (leHf_iff.1 hle).2 v hv _ k C P hm2 with hpaid | ⟨C', P', hm', h1, h2⟩
+        · exact .inl hpaid
+        · refine .inr ⟨C', P', ?_, h1, h2⟩
+          have hdue := Share.DueP.nomEx (b := t) (kc := kc) (as := ats) (ts := σs) (γs := f) halt hpos hτ hm'
+          rwa [hofFn, htag] at hdue
+
+/-- Fold a concrete constructor with zero existential lifetimes into a nominal type (even a mixed enum
+    that has other existential constructors). -/
+theorem con_leHf_nom0 {kc : K} {ats : List A} {n : Nat} {υs : List (Share A K B)}
+    {alt : NomAlt A K B} (halt : alt ∈ Leaf.unfoldEx t kc ats σs) (htag : alt.tag = n)
+    (h0 : alt.exCount = 0) (hfields : List.Forall₂ (LeHf w) υs (alt.inst0 h0)) :
+    w ⊩ .con t n υs ≤ₕ .nom t kc ats σs := by
+  have hne : Leaf.unfoldEx t kc ats σs ≠ [] := List.ne_nil_of_mem halt
+  refine leHf_iff.2 ⟨fun v hv => ?_, fun v hv π k C P hm => ?_⟩
+  · simp only [Share.hd, Share.hdR]
+    cases e : Leaf.unfoldEx t kc ats σs with
+    | nil => exact absurd e hne
+    | cons x xs =>
+      simp only [Head.ofNomAlts]
+      split_ifs with hz
+      · refine ⟨(Head.match_variant' rfl).2 ⟨[(n, υs)], rfl, fun a ha => ?_⟩, .inr ⟨rfl, fun a ha => ?_⟩⟩
+        · rw [List.mem_singleton] at ha; subst ha
+          exact ⟨(alt.tag, alt.inst0 h0), NomAlt.mem_toPlain_iff.2 ⟨alt, e ▸ halt, h0, rfl⟩,
+            htag.symm, hfields.imp fun _ _ g => leHf_mono g hv⟩
+        · rw [List.mem_singleton] at ha; subst ha
+          exact ⟨(alt.tag, alt.inst0 h0), NomAlt.mem_toPlain_iff.2 ⟨alt, e ▸ halt, h0, rfl⟩,
+            htag.symm, hfields.imp fun _ _ g => leHf_leF (leHf_mono g hv)⟩
+      · refine ⟨(Head.match_nom' rfl).2 (.inr (.inl ⟨[(n, υs)], rfl, fun a ha => ?_⟩)), .inr ⟨rfl, fun a ha => ?_⟩⟩
+        · rw [List.mem_singleton] at ha; subst ha
+          exact ⟨alt, e ▸ halt, htag.symm, h0, hfields.imp fun _ _ g => leHf_mono g hv⟩
+        · rw [List.mem_singleton] at ha; subst ha
+          exact ⟨alt, e ▸ halt, htag.symm, h0, hfields.imp fun _ _ g => leHf_leF (leHf_mono g hv)⟩
+  · cases hm with
+    | variant ha hj hm2 =>
+      rw [List.mem_singleton] at ha; cases ha
+      obtain ⟨τ, hτ, hle⟩ := forall₂_getElem? hfields hj
+      rcases (leHf_iff.1 hle).2 v hv _ k C P hm2 with hpaid | ⟨C', P', hm', h1, h2⟩
+      · exact .inl hpaid
+      · refine .inr ⟨C', P', ?_, h1, h2⟩
+        have hdue := Share.DueP.nom0 (b := t) (kc := kc) (as := ats) (ts := σs) halt h0 hτ hm'
+        rwa [htag] at hdue
 
 /-- The loan law of `LeHf`, without `kill`. -/
 theorem leHf_loan_of (hl : σ.layout = T.layout) (hd : ∀ v, w ≤ v → dead v a → v ⊩ σ ≤ₕ T)
@@ -267,6 +362,17 @@ def Head.Corr : Head A K B → Head A K B → Share A K B → Share A K B → Pr
   | .tuple σs, .tuple τs, x, y => ∃ i : Nat, σs[i]? = some x ∧ τs[i]? = some y
   | .variant _ alts, .variant _ alts', x, y =>
       ∃ a ∈ alts, ∃ a' ∈ alts', a.1 = a'.1 ∧ ∃ j : Nat, a.2[j]? = some x ∧ a'.2[j]? = some y
+  | .ex _ _ alts, .ex _ _ alts', x, y =>
+      ∃ a ∈ alts, ∃ a' ∈ alts', a.1 = a'.1 ∧ ∃ j : Nat, a.2[j]? = some x ∧ a'.2[j]? = some y
+  | .ex _ _ alts, .nom _ nalts, x, y =>
+      ∃ a ∈ alts, ∃ alt ∈ nalts, a.1 = alt.tag ∧ ∃ γs : Fin alt.exCount → A,
+        ∃ j : Nat, a.2[j]? = some x ∧ (alt.inst γs)[j]? = some y
+  | .variant _ alts, .nom _ nalts, x, y =>
+      ∃ a ∈ alts, ∃ alt ∈ nalts, a.1 = alt.tag ∧ ∃ h0 : alt.exCount = 0,
+        ∃ j : Nat, a.2[j]? = some x ∧ (alt.inst0 h0)[j]? = some y
+  | .nom _ nalts, .nom _ nalts', x, y =>
+      ∃ alt ∈ nalts, ∃ alt' ∈ nalts', alt.tag = alt'.tag ∧ ∃ hm : alt.exCount = alt'.exCount,
+        ∃ γs : Fin alt.exCount → A, ∃ j : Nat, (alt.inst γs)[j]? = some x ∧ (alt'.inst (hm ▸ γs))[j]? = some y
   | .ptr _ σ, .ptr _ τ, x, y => x = σ ∧ y = τ
   | .edit C P _ σ _, .edit C' P' _ σ' _, x, y => (x = C ∧ y = C') ∨ (x = P' ∧ y = P) ∨ (x = σ ∧ y = σ')
   | _, _, _, _ => False
@@ -311,5 +417,26 @@ theorem Head.match_imp_corr {le X : Rel W A K B} {v : W} {h h' : Head A K B}
     rintro ⟨C, P, a, σ, rfl, h1, h2, h3, h4⟩
     exact ⟨C, P, a, σ, rfl, H _ _ (Or.inl ⟨rfl, rfl⟩) h1, H _ _ (Or.inr (Or.inl ⟨rfl, rfl⟩)) h2,
       H _ _ (Or.inr (Or.inr ⟨rfl, rfl⟩)) h3, h4⟩
+  | ex as' b alts' =>
+    simp only [match_ex' ha]
+    rintro ⟨as, alts, rfl, has, hf⟩
+    refine ⟨as, alts, rfl, has, fun a ha' => ?_⟩
+    obtain ⟨a', ha'', e, f⟩ := hf a ha'
+    exact ⟨a', ha'', e, forall₂_imp_getElem? f fun j x y h1 h2 r => H x y ⟨a, ha', a', ha'', e, j, h1, h2⟩ r⟩
+  | nom b nalts' =>
+    simp only [match_nom' ha]
+    rintro (⟨as, alts, rfl, hf⟩ | ⟨alts, rfl, hf⟩ | ⟨nalts, rfl, hf⟩)
+    · refine .inl ⟨as, alts, rfl, fun a ha' => ?_⟩
+      obtain ⟨alt, halt, e, hlen, hpos, γs, has, f⟩ := hf a ha'
+      exact ⟨alt, halt, e, hlen, hpos, γs, has,
+        forall₂_imp_getElem? f fun j x y h1 h2 r => H x y ⟨a, ha', alt, halt, e, γs, j, h1, h2⟩ r⟩
+    · refine .inr (.inl ⟨alts, rfl, fun a ha' => ?_⟩)
+      obtain ⟨alt, halt, e, h0, f⟩ := hf a ha'
+      exact ⟨alt, halt, e, h0,
+        forall₂_imp_getElem? f fun j x y h1 h2 r => H x y ⟨a, ha', alt, halt, e, h0, j, h1, h2⟩ r⟩
+    · refine .inr (.inr ⟨nalts, rfl, fun alt halt => ?_⟩)
+      obtain ⟨alt', halt', e, hm, f⟩ := hf alt halt
+      exact ⟨alt', halt', e, hm, fun γs =>
+        forall₂_imp_getElem? (f γs) fun j x y h1 h2 r => H x y ⟨alt, halt, alt', halt', e, hm, γs, j, h1, h2⟩ r⟩
 
 end BorrowCheck.BL

@@ -21,7 +21,7 @@ open Islands2.Seat (SeatCodes)
 open Islands2.Seat.SeatCodes (seat)
 
 variable {GF : BundledGFunctors} {C X : Type} [DecidableEq C] [Codes World C] [Laws World C] [RegG GF World C]
-  [SeatCodes C X] [DecidableEq X] [∀ x c, Decidable (SeatCodes.cellAt (C := C) x c)]
+  [Islands2.RegXExtra GF World C] [SeatCodes C X] [DecidableEq X] [∀ x c, Decidable (SeatCodes.cellAt (C := C) x c)]
   [RegLG GF C] [Liens World C] [LienLaws World C] {interp : C → tProp GF C} [IslandsI.SeatReads GF C X interp]
 
 local instance regXSeatLRL : Islands2.RegX GF World C := regXSeat

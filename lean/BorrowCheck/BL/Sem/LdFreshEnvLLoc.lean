@@ -26,13 +26,14 @@ variable [Adts]
 
 variable {GF : BundledGFunctors} {Loc Val : Type} [LocGeom Loc] [Mem GF Loc Val BC.Shape]
   [DecidableEq Loc]
-  [IslandsTok GF (LCode Loc BCK BC.Shape)] [IslandsIdxTok0 GF (LCode Loc BCK BC.Shape)] [LeafI GF BCK]
+  [IslandsTok GF (LCode Loc BCK BC.Shape)] [IslandsIdxTok0 GF (LCode Loc BCK BC.Shape)] [IslandsExTok GF] [LeafI GF BCK]
   [IslandsG GF (LCode Loc BCK BC.Shape) interpI] [IslandsO GF (LCode Loc BCK BC.Shape) interpI]
   [IslandsFin GF (LCode Loc BCK BC.Shape) interpI]
   [IslandsIdxTok GF (LCode Loc BCK BC.Shape) interpI] [IslandsIdx GF (LCode Loc BCK BC.Shape) interpI]
   [IslandsIdxW GF (LCode Loc BCK BC.Shape) interpI] [RdrSwitch GF Loc Val BCK BC.Shape interpI]
   [IslandsIdxA GF (LCode Loc BCK BC.Shape) interpI] [IslandsIdxUA GF (LCode Loc BCK BC.Shape) interpI]
   [IslandsIdxLA GF (LCode Loc BCK BC.Shape) interpI]
+  [IslandsOpenTriv GF (LCode Loc BCK BC.Shape) interpI]
 
 local notation "T" => tProp GF (LCode Loc BCK BC.Shape)
 
@@ -58,6 +59,7 @@ include Val in
 theorem env_walk_at_placeL {ι : Interp CAtom} {D : DeclCtx}
     {Γ : LftCtx} {w : World}
     (hM : Models ι.lft Γ w) (hlv : ∀ a, LftLiveOpt Γ a → Worlds.dead w (ι.lft a) = false)
+    (hopen : ∀ a, LftLiveOpt Γ a → (ι.lft a).atom ∉ w.hid)
     {Ω Ω' : Env} {p : Place} {τ : Ty} {π : Path} {α : Lifetime} (hα : Worlds.dead w (ι.lft (some α)) = false)
     (hp : Env.PlaceProj Γ Ω p .noDerefShr τ π) (hw : Env.Write Ω π (.shrLoan (some (LftVar.free α)) τ) Ω')
     (hf : Env.Formed D Ω) (hv : Env.ValidLifetimes Γ Ω) (hs : (shareIn ι τ).silent (fun _ => true) = false)
@@ -72,7 +74,7 @@ theorem env_walk_at_placeL {ι : Interp CAtom} {D : DeclCtx}
   rename_i x P i τx Pi
   subst hpv
   have hvx := hv x τx (List.mem_of_getElem? (env_binding hx hl))
-  obtain ⟨τx', ix, hΩ', c⟩ := tyCLS_of_envPlace hM hlv hp hw hf hx hl hvx
+  obtain ⟨τx', ix, hΩ', c⟩ := tyCLS_of_envPlace (ok := fun a => a.atom ∉ w.hid) hM hlv hopen hp hw hf hx hl hvx
   have ha : (ι.lft (some α)).atom ∉ w.dead := fun h => by rw [← World.dead_iff, hα] at h; cases h
   have hW := walkTyCLS (GF := GF) (Val := Val) (St := St) ha hs (c false)
   iintro ⟨#Hn, ⟨%n, HR⟩, HSt, HE⟩
@@ -121,6 +123,7 @@ include Val in
 theorem env_walkS
     {ι : Interp CAtom} {D : DeclCtx} {Γ : LftCtx} {w : World}
     (hM : Models ι.lft Γ w) (hlv : ∀ a, LftLiveOpt Γ a → Worlds.dead w (ι.lft a) = false)
+    (hopen : ∀ a, LftLiveOpt Γ a → (ι.lft a).atom ∉ w.hid)
     {Ω Ω' : Env} {p : Place} {τ : Ty} {π : Path} {α : Lifetime} (hα : Worlds.dead w (ι.lft (some α)) = false)
     (hp : Env.PlaceProj Γ Ω p .noDerefShr τ π) (hw : Env.Write Ω π (.shrLoan (some (LftVar.free α)) τ) Ω')
     (hf : Env.Formed D Ω) (hv : Env.ValidLifetimes Γ Ω) (hs : (shareIn ι τ).silent (fun _ => true) = false)
@@ -129,7 +132,7 @@ theorem env_walkS
       upd iprop(∃ ℓb : Loc, ⌜MLeads St (η p.var) (wpath p.projs) ℓb⌝ ∧
         (RdI ∗ liftI (Mem.state St) ∗ envOwnL η ι Ω' ∗ shrI (shareIn ι τ) (ι.lft (some α)).atom ℓb)) := by
   have hRd := rdI_switch (GF := GF) (Loc := Loc) (K := BCK) (B := BC.Shape) (Val := Val) (interp := interpI)
-  refine (sep_mono_right (sep_mono_left hRd.1)).trans ((env_walk_at_placeL (Val := Val) hM hlv hα hp hw hf hv
+  refine (sep_mono_right (sep_mono_left hRd.1)).trans ((env_walk_at_placeL (Val := Val) hM hlv hopen hα hp hw hf hv
     hs η (St := St)).trans (IslandsG.upd_mono ?_))
   exact exists_mono fun _ => and_mono_right (sep_mono_left hRd.2)
 
@@ -138,6 +141,7 @@ include Val in
 theorem cl_walkS
     {ι : Interp CAtom} {D : DeclCtx} {Γ : LftCtx} {w : World}
     (hM : Models ι.lft Γ w) (hlv : ∀ a, LftLiveOpt Γ a → Worlds.dead w (ι.lft a) = false)
+    (hopen : ∀ a, LftLiveOpt Γ a → (ι.lft a).atom ∉ w.hid)
     {Ω Ω' : Env} {p : Place} {τ : Ty} {π : Path} {α : Lifetime} (hα : Worlds.dead w (ι.lft (some α)) = false)
     (hp : Env.PlaceProj Γ Ω p .noDerefShr τ π) (hw : Env.Write Ω π (.shrLoan (some (LftVar.free α)) τ) Ω')
     (hf : Env.Formed D Ω) (hv : Env.ValidLifetimes Γ Ω) (hs : (shareIn ι τ).silent (fun _ => true) = false)
@@ -148,7 +152,7 @@ theorem cl_walkS
   have h1 : iprop(liftI (Mem.state St) ∗ now (· = w) ∗ RdI ∗ envOwnL η ι Ω ∗ J) ⊢@{T}
       upd iprop(∃ ℓb : Loc, ∃ _ : MLeads St (η p.var) (wpath p.projs) ℓb,
         liftI (Mem.state St) ∗ (RdI ∗ envOwnL η ι Ω' ∗ shrI (shareIn ι τ) (ι.lft (some α)).atom ℓb ∗ J)) := by
-    have hW := env_walkS (Val := Val) hM hlv hα hp hw hf hv hs η (St := St)
+    have hW := env_walkS (Val := Val) hM hlv hopen hα hp hw hf hv hs η (St := St)
     refine (show _ ⊢@{T} iprop((now (· = w) ∗ RdI ∗ liftI (Mem.state St) ∗ envOwnL η ι Ω) ∗ J) by
       iintro ⟨HS, Hn, HR, HO, HJ⟩; iframe).trans ((sep_mono_left hW).trans
         (IslandsG.upd_frame_r.trans (IslandsG.upd_mono ?_)))

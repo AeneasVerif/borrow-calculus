@@ -1672,11 +1672,11 @@ theorem subtypeMBlock_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
         simp only [List.getElem_map]
         exact ih k hk
   case consAdt =>
-      intros; rename_i τf hv₀ hv₁ hd hlenα hlenτ hcompat hn hτf hlenυ _ ih harity δ
+      intros; rename_i τf hv₀ hv₁ hd hlenα hlenτ hcompat hn hτf hlenυ _ ih harity hex δ
       subst hv₀; subst hv₁
       simp only [Ty.sanitizeW, LftVar.map_sanitizeW_ofOpt]
       refine .consAdtOld rfl rfl hd (by simpa using hlenα) (by simpa using hlenτ) ?_ hn rfl ?_ ?_
-          (by simpa using harity)
+          (by simpa using harity) hex
       · intro j hj
         simp only [List.length_map] at hj
         simp only [List.getElem_map]
@@ -1688,11 +1688,11 @@ theorem subtypeMBlock_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
         simp only [← TypeDecl.sanitizeW_fieldTypes hD hd, hτf, List.getElem_map]
         exact ih k hk
   case adtStruct =>
-      intros; rename_i τf hv₀ hv₁ hd hlenα hone hlenτ hcompat hτf hlenυ _ ih harity δ
+      intros; rename_i τf hv₀ hv₁ hd hlenα hone hlenτ hcompat hτf hlenυ _ ih harity hex δ
       subst hv₀; subst hv₁
       simp only [Ty.sanitizeW, LftVar.map_sanitizeW_ofOpt]
       refine .adtStructOld rfl rfl hd (by simpa using hlenα) hone (by simpa using hlenτ) ?_ rfl
-        ?_ ?_ (by simpa using harity)
+        ?_ ?_ (by simpa using harity) hex
       · intro j hj
         simp only [List.length_map] at hj
         simp only [List.getElem_map]
@@ -1788,13 +1788,13 @@ theorem subtypeMBlock_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
       simp only [List.getElem_map]
       exact ih k hk
   case fStruct =>
-      intros; rename_i τf hv hd hlenα hlenτ hone hτf _ ih δ
+      intros; rename_i τf hv hd hlenα hlenτ hone hτf _ ih hex δ
       subst hv; subst hτf
       simp only [Ty.sanitizeW, LftVar.map_sanitizeW_ofOpt]
       refine .structOld rfl hd (by simpa only [List.length_map] using hlenα)
         (by simpa only [List.length_map] using hlenτ) hone
         (TypeDecl.sanitizeW_fieldTypes hD hd _ _ _).symm
-        (fun k hk => ?_)
+        (fun k hk => ?_) hex
       simp only [List.length_map] at hk
       simp only [List.getElem_map]
       exact ih k hk
@@ -1859,17 +1859,19 @@ theorem subtypeMBlock_sanitizeW {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed
         simp only [List.getElem_map]
         exact ih k hk
   case variantsAdt =>
-      intros; rename_i hv₀ hv₁ hd hα hlenτ harity hargs hV hσ hlen _ ih δ
+      intros; rename_i hv₀ hv₁ hd hα hlenτ harity hargs hV hex hσ hlen _ ih δ
       subst hv₀ hv₁ hσ
       rw [Ty.sanitizeW_variants]
       simp only [Ty.sanitizeW, LftVar.map_sanitizeW_ofOpt]
       refine .variantsAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
-        (by simpa using harity) (fun j hj => ?_) (by simpa using hV)
+        (by simpa using harity) (fun j hj => ?_) (by simpa using hV) (fun n υs h => ?_)
         rfl (fun n υs h => ?_)
         (fun n υs h k hk hk' => ?_)
       · simp only [List.length_map] at hj
         simp only [List.getElem_map]
         exact Compat.sanitizeW hD (hargs j hj)
+      · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+        exact hex n υs₀ h₀
       · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
         simpa using hlen n υs₀ h₀
       · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h

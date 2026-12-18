@@ -70,7 +70,7 @@ theorem capTok_split (K : CpLR C) (w : World) :
   | rdI n => exact sep_emp.symm
   | tk θ => exact sep_comm
 
-variable [Liens World C] [Laws World C] [Islands2.Lodger.LienLaws World C]
+variable [Liens World C] [Laws World C] [Islands2.Lodger.LienLaws World C] [Islands2.RegXExtra GF World C]
   {X : Type} [SeatCodes C X] [DecidableEq X] [∀ x c, Decidable (SeatCodes.cellAt (C := C) x c)]
 
 local instance regXSeatLRC : Islands2.RegX GF World C := regXSeat

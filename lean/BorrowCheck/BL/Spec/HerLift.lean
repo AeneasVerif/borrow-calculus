@@ -21,6 +21,8 @@ def Head.IsEdit : Head A K B → Prop
 def Head.SComp : Head A K B → Share A K B → Prop
   | .tuple σs, x => x ∈ σs
   | .variant _ alts, x => ∃ a ∈ alts, x ∈ a.2
+  | .ex _ _ alts, x => ∃ a ∈ alts, x ∈ a.2
+  | .nom _ nalts, x => ∃ alt ∈ nalts, ∃ γs : Fin alt.exCount → A, x ∈ alt.inst γs
   | .ptr _ σ, x => x = σ
   | _, _ => False
 
@@ -28,12 +30,26 @@ omit [LeafLe W K] in
 theorem Head.corr_scomp {h h' : Head A K B} {x y : Share A K B} (hc : h.Corr h' x y) (hne : ¬ h'.IsEdit) :
     h.SComp x ∧ h'.Comp y := by
   cases h <;> cases h' <;> simp only [Corr] at hc
-  all_goals first
-    | exact (hne trivial).elim
-    | exact hc
-    | exact (let ⟨_, h1, h2⟩ := hc; ⟨List.mem_of_getElem? h1, List.mem_of_getElem? h2⟩)
-    | exact (let ⟨a, ha, a', ha', _, _, h1, h2⟩ := hc
-        ⟨⟨a, ha, List.mem_of_getElem? h1⟩, ⟨a', ha', List.mem_of_getElem? h2⟩⟩)
+  case edit.edit => exact (hne trivial).elim
+  case tuple.tuple =>
+    obtain ⟨_, h1, h2⟩ := hc; exact ⟨List.mem_of_getElem? h1, List.mem_of_getElem? h2⟩
+  case variant.variant =>
+    obtain ⟨a, ha, a', ha', _, _, h1, h2⟩ := hc
+    exact ⟨⟨a, ha, List.mem_of_getElem? h1⟩, ⟨a', ha', List.mem_of_getElem? h2⟩⟩
+  case ex.ex =>
+    obtain ⟨a, ha, a', ha', _, _, h1, h2⟩ := hc
+    exact ⟨⟨a, ha, List.mem_of_getElem? h1⟩, ⟨a', ha', List.mem_of_getElem? h2⟩⟩
+  case ex.nom =>
+    obtain ⟨a, ha, alt, halt, _, γs, _, h1, h2⟩ := hc
+    exact ⟨⟨a, ha, List.mem_of_getElem? h1⟩, ⟨alt, halt, γs, List.mem_of_getElem? h2⟩⟩
+  case variant.nom =>
+    obtain ⟨a, ha, alt, halt, _, h0, _, h1, h2⟩ := hc
+    rw [NomAlt.inst0] at h2
+    exact ⟨⟨a, ha, List.mem_of_getElem? h1⟩, ⟨alt, halt, _, List.mem_of_getElem? h2⟩⟩
+  case nom.nom =>
+    obtain ⟨alt, halt, alt', halt', _, hm, γs, _, h1, h2⟩ := hc
+    exact ⟨⟨alt, halt, γs, List.mem_of_getElem? h1⟩, ⟨alt', halt', hm ▸ γs, List.mem_of_getElem? h2⟩⟩
+  case ptr.ptr => exact hc
 
 omit [LeafLe W K] in
 /-- The dues of a structural component of the owner's head are dues of the share, kind and pair kept. -/
@@ -64,13 +80,28 @@ theorem Share.duesP_of_scomp {d : A → Bool} :
     · rw [Share.hd_alive (Bool.eq_false_iff.2 ha)] at hx
       cases π <;> simp only [Access.head] at hx <;> (try split at hx) <;> exact hx.elim
   | .nom b kc as σs, x, hx, d', ⟨π, k, o⟩, hz => by
-    rw [Share.hd_nom] at hx
-    rcases e : Leaf.unfold b kc as σs with _ | ⟨c, cs⟩
-    · rw [e] at hx; exact hx.elim
-    · rw [e] at hx
-      obtain ⟨a, ha, hxa⟩ := (show ∃ a ∈ c :: cs, x ∈ a.2 from hx)
-      obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hxa
-      exact ⟨_, Share.DueP.nom (show (a.1, a.2) ∈ Leaf.unfold b kc as σs by rw [e]; exact ha) hj hz, rfl⟩
+    simp only [Share.hd] at hx
+    cases e : Leaf.unfoldEx b kc as σs with
+    | nil => rw [e] at hx; exact hx.elim
+    | cons c cs =>
+      rw [e] at hx
+      simp only [Head.ofNomAlts] at hx
+      split_ifs at hx with hzero
+      · obtain ⟨a, ha, hxa⟩ := (show ∃ a ∈ NomAlt.toPlain (c :: cs), x ∈ a.2 from hx)
+        obtain ⟨alt, halt, h0, rfl⟩ := NomAlt.mem_toPlain_iff.1 ha
+        obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hxa
+        exact ⟨_, Share.DueP.nom0 (e ▸ halt) h0 hj hz, rfl⟩
+      · obtain ⟨alt, halt, γs, hxa⟩ := (show ∃ alt ∈ c :: cs, ∃ γs, x ∈ alt.inst γs from hx)
+        obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hxa
+        rcases Nat.eq_zero_or_pos alt.exCount with h0 | hpos
+        · rw [NomAlt.inst_zero h0] at hj
+          exact ⟨_, Share.DueP.nom0 (e ▸ halt) h0 hj hz, rfl⟩
+        · exact ⟨_, Share.DueP.nomEx (e ▸ halt) hpos hj hz, rfl⟩
+  | .ex as σ, x, hx, d', ⟨π, k, o⟩, hz => by
+    simp only [Share.hd] at hx
+    cases e : σ.hd d <;> rw [e] at hx <;> simp only [Head.ofEx, Head.SComp] at hx
+    obtain ⟨z', hz', eqz⟩ := Share.duesP_of_scomp σ (by rw [e]; exact hx) d' (π, k, o) hz
+    exact ⟨(.ex (as.all fun a => !d' a) :: z'.1, z'.2), Share.DueP.ex hz', eqz⟩
   | .val _, _, hx, _, _, _ | .empty _, _, hx, _, _, _ | .none _, _, hx, _, _, _ | .fn _ _ _, _, hx, _, _, _ =>
     hx.elim
 
@@ -78,13 +109,20 @@ theorem Head.matchS_matchSf {X Y Z : Rel W A K B} {v : W} {h h' : Head A K B} (h
     (hY : ∀ x y, Z v x y → Y v x y) (hR : ∀ x y, Z v x y → v ⊩ x ≤ʳ y) (m : h.MatchS Z v h') :
     h.MatchSf X Y v h' := by
   cases h <;> cases h' <;> simp only [MatchS, MatchSf, MatchSfQ] at m ⊢
-  all_goals first
-    | exact (hne trivial).elim
-    | exact m
-    | exact m.imp hY
-    | exact ⟨m.1, m.2.1, m.2.2.imp_left (hY _ _)⟩
-    | exact ⟨m.1, hR _ _ m.2⟩
-    | exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp hY⟩⟩
+  case edit.edit => exact (hne trivial).elim
+  case tuple.tuple => exact m.imp hY
+  case variant.variant => exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp hY⟩⟩
+  case ptr.ptr => exact ⟨m.1, m.2.1, m.2.2.imp_left (hY _ _)⟩
+  case read.read => exact ⟨m.1, hR _ _ m.2⟩
+  case ex.ex => exact ⟨m.1, m.2.1, fun a ha => (m.2.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp hY⟩⟩
+  case ex.nom =>
+    exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h =>
+      ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.imp fun _ g => ⟨g.1, g.2.imp hY⟩⟩⟩
+  case variant.nom =>
+    exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp fun _ f => f.imp hY⟩⟩
+  case nom.nom =>
+    exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp fun _ f γs => (f γs).imp hY⟩⟩
+  all_goals exact m
 
 /-- A predicate closed as FL-2 asks: at every later world neither the owner's nor the reader's head is `edit`, and
     the components of both heads satisfy it there. -/

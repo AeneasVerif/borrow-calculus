@@ -29,7 +29,7 @@ namespace BorrowCheck.BL.AdequacyI
 open BorrowCheck.BC FromBC BorrowCheck.BL.Clock BorrowCheck.BL.RawI BorrowCheck.BL.IslandsI BorrowCheck.BL.RulesI
 open BorrowCheck.PL.Logic (PLHeapGS WpGS wp wpB curEnv stateInterp pointsTo)
 open Iris Iris.BI Timed
-open Islands2 (Codes IReq RegG NMap Pin)
+open Islands2 (Codes IReq RegG RegExG NMap Pin ExEntry)
 
 attribute [local instance] RawI.cellAtDecI
 
@@ -68,7 +68,7 @@ theorem LftCtx.eq_of {Γ Γ' : LftCtx} (h₁ : Γ.live = Γ'.live) (h₂ : Γ.fr
 
 theorem substParams_self_lftVars {f_d : FunDecl} {τs : List Ty} {α : Lifetime} (h : α ∈ f_d.lifetimes) :
     (f_d.substParams (f_d.lifetimes.map some) τs).lftVars α = some α := by
-  rw [callSubst_lftVars rfl, if_pos h]
+  simp only [callSubst_lftVars rfl, h, ↓reduceIte]
   simp only [callAct]
   obtain ⟨j, hj⟩ : ∃ j, f_d.lifetimes.findIdx? (fun β => decide (β = α)) = some j :=
     Option.isSome_iff_exists.1 (by rw [List.findIdx?_isSome]; exact List.any_eq_true.2 ⟨α, h, by simp⟩)
@@ -85,7 +85,7 @@ theorem DataVal.fits {v : PL.Value} {τ : Ty} (h : DataVal D v τ) : Fits D v (l
   | lit hc => exact fits_lit_hasType hc
   | @tuple vs τs hl _ ih =>
     have e : layoutOf (Ty.tuple τs) = .tuple (τs.map layoutOf) := by
-      simp [layoutOf, Ty.shape, Layout.ofShape, List.map_map, Function.comp_def]
+      simp [layoutOf, Ty.shape, List.map_map, Function.comp_def]
     rw [e]
     refine Fits.tuple (List.forall₂_iff_get.2 ⟨by simp [hl], fun i h₁ h₂ => ?_⟩)
     simpa using ih i h₁ (by omega)
@@ -105,7 +105,9 @@ variable [Adts]
 section Values
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] {D : DeclCtx} [PLDecls D] [IslandsTok GF CI] [IslandsIdxTok0 GF CI]
+  [IslandsExTok GF] [IslandsTokBind GF CI]
   [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
 
 local notation "T" => tProp GF CI
 
@@ -139,7 +141,9 @@ end Values
 
 section Clock
 
-variable {GF : BundledGFunctors} [PLHeapGS GF] {D : DeclCtx} [PLDecls D] [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI]
+variable {GF : BundledGFunctors} [PLHeapGS GF] {D : DeclCtx} [PLDecls D] [IslandsTok GF CI] [IslandsIdxTok0 GF CI]
+  [IslandsExTok GF] [IslandsTokBind GF CI] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
 
 theorem clG_freshList {F : Iface} {P : tProp GF CI} : ∀ (αs : List Lifetime) {ι : Interp CAtom} {Γ : LftCtx},
     αs.Nodup → (∀ α ∈ αs, α ∉ Γ) →
@@ -201,13 +205,22 @@ theorem clG_constrainList {F : Iface} {P : tProp GF CI} {ι : Interp CAtom} (hP 
 
 /-- The clock of the top: fresh live atoms for the lifetime parameters, the declared constraints added. -/
 theorem clG_top {f_d : FunDecl} (hc : LftOk f_d) (hnd : f_d.lifetimes.Nodup) :
-    IslandsG.Cl (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) startW RdI ⊢
+    IslandsG.Cl (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) startW iprop(
+      liftI (IslandsEx.StackTop (GF := GF) (C := CI)
+        (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) 0 ∅ ∅ ∅ startW) ∗
+      liftI (HiddenHalf (GF := GF) ∅) ∗ liftI (IslandsExTok.DeadEx 0) ∗ RdI) ⊢
       |==> ∃ ι : Interp CAtom, ⌜Iface.top.Keeps ι₀ ι⌝ ∗
         ClG (interpR := interpI) ι Iface.top (f_d.topCtx hc) (emp : tProp GF CI) := by
   iintro H
-  ihave H := (IslandsG.cl_mono (sep_emp.2) :
-    IslandsG.Cl (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) startW RdI ⊢
-      IslandsG.Cl startW iprop(RdI ∗ emp)) $$ H
+  ihave H := (IslandsG.cl_mono (sep_mono_right (sep_mono_right (sep_mono_right sep_emp.2))) :
+    IslandsG.Cl (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) startW iprop(
+      liftI (IslandsEx.StackTop (GF := GF) (C := CI)
+        (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) 0 ∅ ∅ ∅ startW) ∗
+      liftI (HiddenHalf (GF := GF) ∅) ∗ liftI (IslandsExTok.DeadEx 0) ∗ RdI) ⊢
+    IslandsG.Cl startW iprop(
+      liftI (IslandsEx.StackTop (GF := GF) (C := CI)
+        (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) 0 ∅ ∅ ∅ startW) ∗
+      liftI (HiddenHalf (GF := GF) ∅) ∗ liftI (IslandsExTok.DeadEx 0) ∗ RdI ∗ emp)) $$ H
   ihave H := clG_start (Γ := LftCtx.empty) (ι := ι₀) rfl (fun _ => rfl) $$ H
   imod clG_freshList f_d.lifetimes hnd (fun _ _ h => Finset.notMem_empty _ h) $$ H with ⟨%ι, %Γ₁, %⟨hk, h1, h2, h3⟩, H⟩
   imod clG_constrainList stable_emp f_d.lifetimeConstraints (Γ := Γ₁) (fun c hm => by
@@ -227,7 +240,9 @@ end Clock
 section Entry
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
 
 local notation "T" => tProp GF CI
 
@@ -268,7 +283,7 @@ theorem top_exit [IslandsFin GF (LCode PLoc BCLeaf Shape) interpI] (hD : D.WellF
         pointsTo (envLoc E_f outVar).kind (envLoc E_f outVar).path v)) := by
   have hwf := hD.funDecl hf
   unfold callRetAt postI plFrame
-  iintro ⟨HS, %hres, %F', %F'', %σf, %⟨hr, hAfr⟩, %Γ'', %Ωf, %ι'', %⟨hm, hk, -⟩, ⟨Hcur, -, -⟩, Hcl⟩
+  iintro ⟨HS, %hres, %F', %bd, %σf, %σs, %J_post, %J_base, %⟨hr, hAfr, -⟩, %Γ'', %Ωf, %ι'', %⟨hm, hk, -⟩, ⟨Hcur, -, -⟩, Hcl⟩
   obtain ⟨Γ₂, Ω₂, e, hbot, ⟨τ_out, hτo, hsubo⟩, hle, hnm⟩ := hm
   cases e
   have hA'' := hAfr.keeps hk
@@ -323,13 +338,13 @@ theorem entry_wp_gen [IslandsFin GF (LCode PLoc BCLeaf Shape) interpI] (hD : D.W
     obtain ⟨j, hj, e⟩ := List.getElem_of_mem (callSubst_tyVars_mem (αs := f_d.lifetimes.map some) hτl ha)
     rw [← e]
     exact hwfτ j hj
-  have hAf : ∀ F' F'', ReturnsAt ι (f_d.topCtx hc) Iface.top (f_d.lftCtx hc)
-      (ι.subst (f_d.substParams (f_d.lifetimes.map some) τs)) F' F'' →
+  have hAf : ∀ F' (bd : CallBracketData (GF := GF) (C := CI) (interp := interpI) ι Iface.top (f_d.topCtx hc)),
+      ReturnsAt (interp := interpI) ι (f_d.topCtx hc) Iface.top (f_d.lftCtx hc)
+        (ι.subst (f_d.substParams (f_d.lifetimes.map some) τs)) F' bd →
       AgreeI D f_d.tyVarCtx (ι.subst (f_d.substParams (f_d.lifetimes.map some) τs))
-        σ F' := fun F' F'' hr => by
-    obtain ⟨w, d, L, bs, hv, hL, rfl, -⟩ := hr
-    have h := AgreeI.callAt (Γf := f_d.lftCtx hc) (αc := f_d.lifetimes.map some) (αp := f_d.lifetimes.map some) ts ms hA0 hwfd.2.1 hτl
-      hlive hwfτ hmove hforget hcopy hsy hv fun b hb => (hL b hb).2
+        σ F' := fun F' bd hr => by
+    have h := AgreeI.callAt_of_returnsAt (Γf := f_d.lftCtx hc) (αc := f_d.lifetimes.map some)
+      (αp := f_d.lifetimes.map some) ts ms hA0 hwfd.2.1 hτl hlive hwfτ hmove hforget hcopy hsy hr
     rw [hmap] at h
     exact RulesI.AgreeI.subst_congr h (fun a _ => by rw [hσ]) (fun a ha => by rw [hσ]; exact hground a ha)
   have hαl : ∀ i (hi : i < f_d.lifetimes.length), LftLive (f_d.topCtx hc) f_d.lifetimes[i] := fun i hi =>
@@ -367,7 +382,7 @@ theorem entry_wp_gen [IslandsFin GF (LCode PLoc BCLeaf Shape) interpI] (hD : D.W
   ihave Hcl := clG_mono hP $$ Hcl
   iapply PL.Logic.wpB_post_state (top_exit (Γ := f_d.topCtx hc) hD ts ms hf hsh)
   iapply (call_body_viaAt (Δ := TyVarCtx.empty) (Ωm := ⟨[]⟩) (E := []) (σ := ⟨some, Ty.var⟩) (J := emp)
-    hD clBound ts hf (αs := f_d.lifetimes) rfl hαl hcons (by simp) hsub hwυ hA0 adm_emp hAf hvl hfr)
+    hD ts hf (αs := f_d.lifetimes) rfl hαl hcons (by simp) hsub hwυ hA0 adm_emp hAf hvl hfr)
   iframe HC Hcur HFL Hcells Hcl
 
 /-- What the closed theorem says at the exit of the top: it has returned, with an output value of the output type. -/
@@ -425,7 +440,8 @@ theorem ProgramInitT.out_lookup {f : String} {τs : List Ty} {vs : List PL.Value
 /-- The start of the top from the model: the registry, the first frame, the clock of the top with the inputs
     owned, and the contracts applied through the top caller. -/
 theorem entryT_start [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI NMap]
-    [GhostMapG GF Nat (Finset Slot × List Slot) NMap] [GhostMapG GF Nat (ℚ × CI) NMap] [GhostMapG GF Nat (BorrowCheck.BL.Islands2.Seat.Cert CI) NMap] [GhostMapG GF Nat (Slot × CI × Finset (BorrowCheck.BL.Islands2.End CI)) NMap] [GhostMapG GF Nat (Islands2.Lodger.Ct CI) NMap] [GhostMapG GF Nat (Nat × List Slot) NMap] (hD : D.WellFormed)
+    [GhostMapG GF Nat (Finset Slot × List Slot) NMap] [GhostMapG GF Nat (ℚ × CI) NMap] [GhostMapG GF Nat (BorrowCheck.BL.Islands2.Seat.Cert CI) NMap] [GhostMapG GF Nat (Slot × CI × Finset (BorrowCheck.BL.Islands2.End CI)) NMap] [GhostMapG GF Nat (Islands2.Lodger.Ct CI) NMap] [GhostMapG GF Nat (Nat × List Slot) NMap]
+    [GhostMapG GF Atom Bool NMap] [GhostVarG GF (Finset Atom)] [GhostMapG GF Nat (ExEntry CI) NMap] (hD : D.WellFormed)
     (ts : TypeSound D) (ms : MoveSound D) {f : String} {τs : List Ty} {vs : List PL.Value} {S_e : PL.State}
     {b : Block} (hinit : ProgramInitT D f τs vs S_e b) :
     stateInterp D ⟨∅, []⟩ ∗ curEnv [] ⊢
@@ -474,15 +490,22 @@ theorem entryT_start [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI
     iintro ⟨%b, %hb, Hp⟩
     rw [envLoc_eq hb]
     iexact Hp
-  have key : ∀ [RegG GF World CI] [Islands2.Lodger.RegLG GF CI], stateInterp D S_e ∗ curEnv S_e.env ∗ PL.Logic.frameCells S_e.env vars.reverse ∗
+  have key : ∀ [RegG GF World CI] [Islands2.Lodger.RegLG GF CI] [RegExG GF CI], stateInterp D S_e ∗ curEnv S_e.env ∗ PL.Logic.frameCells S_e.env vars.reverse ∗
       ClStart (GF := GF) (D := D) ⊢
       |==> ∃ R : Registry GF D, stateInterp D S_e ∗
         (ContractsR R hD -∗ wpB D (Block.subst σ f_d.body) (entryTPost (GF := GF) D f τs S_e.env)) := by
-    intro rg rl
+    intro rg rl rex
+    let _ : Islands2.RegXExtra GF World CI := Islands2.regXExtraEx
+    let _ : IslandsExTok GF := Islands2.instIslandsExTokEx (C := CI)
+    let _ : IslandsTokBind GF CI := instIslandsTokBindEx
     let _ : IslandsIdxTok0 GF CI := islandsIdxTok0LR
+    let _ : Islands2.StoreBindReq GF World CI (ii (interpM (GF := GF) (D := D))) :=
+      Islands2.storeBindReq_of_exBindInterp RawI.exBindInterpI
     let _ : IslandsG GF CI interpI := islandsModelLR (ireqI (GF := GF)) RawI.headReqI
     let _ : IslandsIdxTok GF CI interpI := islandsIdxTokLR (ireqI (GF := GF)) RawI.headReqI
     let _ : IslandsO GF CI interpI := islandsOModelLR (ireqI (GF := GF)) RawI.headReqI
+    let _ : IslandsEx GF CI interpI := islandsExModelLR (ireqI (GF := GF)) RawI.headReqI RawI.exInterpI RawI.exBindInterpI
+    let _ : IslandsOpenTriv GF CI interpI := RawI.islandsOpenTriv_of_ex
     let _ : IslandsFin GF CI interpI := islandsFinModelLR (ireqI (GF := GF)) RawI.headReqI
     iintro ⟨HS, Hcur, Hcells, Hst⟩
     imod bigSepL_spt (ℓ := fun q : String × PL.Value => envLoc S_e.env q.1) (g := Prod.snd) vars.reverse
@@ -495,7 +518,10 @@ theorem entryT_start [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI
     ihave #HFL := frameLaid_of_cells (D := D) (σ := σ) (E_f := S_e.env) (Ω := f_d.env)
       (callVars_fits hvl hwfo hwfl hfit) $$ HLc
     ihave Hst := (show ClStart (GF := GF) (D := D) ⊢
-      IslandsG.Cl (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) startW RdI
+      IslandsG.Cl (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) startW iprop(
+        liftI (IslandsEx.StackTop (GF := GF) (C := CI)
+          (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) 0 ∅ ∅ ∅ startW) ∗
+        liftI (HiddenHalf (GF := GF) ∅) ∗ liftI (IslandsExTok.DeadEx 0) ∗ RdI)
         from .rfl) $$ Hst
     imod clG_top (GF := GF) hwfd.validLftCtx hwfd.1 $$ Hst with ⟨%ι, %hk, Hcl⟩
     ihave Hcl := clG_mono (dataVals_ownVsI (ι := ι) (by simpa using hvl) hdv') $$ Hcl
@@ -516,9 +542,15 @@ theorem entryT_start [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI
     exact ⟨hf, hov⟩
   iintro ⟨HS, Hcur⟩
   imod regLR_alloc (GF := GF) (C := CI) with ⟨%rg, %rl, Hauth⟩
-  imod (@clM_start _ GF _ D _ _ rg rl) $$ Hauth with Hauth
+  imod regEx_alloc_start (GF := GF) with ⟨%rex, Hex, HH, Htop, Hd0⟩
+  imod (@clM_start _ GF _ D _ _ rg rl rex) $$ [Hauth Hex HH Htop Hd0] with Hauth
+  · isplitl [Hauth]; · iexact Hauth
+    isplitl [Hex]; · iexact Hex
+    isplitl [HH]; · iexact HH
+    isplitl [Htop]; · iexact Htop
+    iexact Hd0
   imod (PL.Logic.allocFrame_law (GF := GF) (D := D) hA hnd hlay hlaid) $$ HS Hcur with ⟨HS, Hcur, Hcells⟩
-  iapply (@key rg rl)
+  iapply (@key rg rl rex)
   iframe
 
 end Start
@@ -528,6 +560,7 @@ theorem bc_sound_entryT_at {GF : BundledGFunctors} {D : DeclCtx} [AdtsDecls D] [
     [GhostMapG GF (List Nat) (PL.Logic.CellKind × PL.Logic.Cell) PL.Logic.CellMapF] [GhostVarG GF PL.Env]
     [GhostMapG GF Nat BC.Ty PL.Logic.BlockMapF] [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI NMap]
     [GhostMapG GF Nat (Finset Slot × List Slot) NMap] [GhostMapG GF Nat (ℚ × CI) NMap] [GhostMapG GF Nat (BorrowCheck.BL.Islands2.Seat.Cert CI) NMap] [GhostMapG GF Nat (Slot × CI × Finset (BorrowCheck.BL.Islands2.End CI)) NMap] [GhostMapG GF Nat (Islands2.Lodger.Ct CI) NMap] [GhostMapG GF Nat (Nat × List Slot) NMap]
+    [GhostMapG GF Atom Bool NMap] [GhostVarG GF (Finset Atom)] [GhostMapG GF Nat (ExEntry CI) NMap]
     (hB : D.BorrowChecks) {f : String} {τs : List Ty} {vs : List PL.Value} {S_e : PL.State} {b : Block}
     (hinit : ProgramInitT D f τs vs S_e b) :
     PL.Safe D (PL.Cfg.init b, S_e) ∧
@@ -569,7 +602,7 @@ theorem bc_sound_entryT_closed (D : DeclCtx) :
         res = .return ∧ ∃ f_d v, D.HasFunDecl f f_d ∧ PL.EvalOp D S' (.move outPlace) v ∧
           OutVal D (f_d.output.subst (f_d.substParams (f_d.lifetimes.map some) τs)) v :=
   fun hB _ _ _ _ _ hinit =>
-    @bc_sound_entryT_at (Adts.ofDeclsNom D) bcGF D (AdtsDecls.ofDeclsNom D) _ _ _ _ _ _ _ _ _ _ _ _ hB _ _ _ _ _ hinit
+    @bc_sound_entryT_at (Adts.ofDeclsNom D) bcGF D (AdtsDecls.ofDeclsNom D) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hB _ _ _ _ _ hinit
 
 theorem substParams_tyVars_nil {f_d : FunDecl} (h : f_d.typeVars = []) (αs : List (Option Lifetime)) :
     (f_d.substParams αs []).tyVars = Ty.var := by

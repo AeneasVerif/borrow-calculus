@@ -15,36 +15,7 @@ namespace BorrowCheck.BL
 open BorrowCheck.BC FromBC
 
 section Maps
-variable {A A' A'' K B : Type}
-
-mutual
-theorem Share.map_comp (g : A → A') (h : A' → A'') : ∀ σ : Share A K B, (σ.map g).map h = σ.map (h ∘ g)
-  | .tuple σs => by simp only [Share.map, Share.tuple.injEq]; exact Share.maps_comp g h σs
-  | .variant _ alts => by simp only [Share.map, Share.variant.injEq, true_and]; exact Share.mapAlts_comp g h alts
-  | .ptr _ σ => by simp [Share.map_comp g h σ]
-  | .life π a σ => by simp [Access.map_comp g h π, Share.map_comp g h σ]
-  | .pin _ σ => by simp [Share.map_comp g h σ]
-  | .val _ | .empty _ | .none _ => by simp
-  | .fn _ _ _ => by simp
-  | .nom _ _ _ σs => by
-    simp only [Share.map, List.map_map, Share.nom.injEq, true_and]; exact Share.maps_comp g h σs
-
-theorem Access.map_comp (g : A → A') (h : A' → A'') : ∀ π : Access A K B, (π.map g).map h = π.map (h ∘ g)
-  | .none => by simp
-  | .edit C P => by simp [Share.map_comp g h C, Share.map_comp g h P]
-  | .show => by simp
-  | .read T => by simp [Share.map_comp g h T]
-
-theorem Share.maps_comp (g : A → A') (h : A' → A'') :
-    ∀ σs : List (Share A K B), Share.maps h (Share.maps g σs) = Share.maps (h ∘ g) σs
-  | [] => rfl
-  | σ :: σs => by simp only [Share.maps, Share.map_comp g h σ, Share.maps_comp g h σs]
-
-theorem Share.mapAlts_comp (g : A → A') (h : A' → A'') :
-    ∀ alts : List (Nat × List (Share A K B)), Share.mapAlts h (Share.mapAlts g alts) = Share.mapAlts (h ∘ g) alts
-  | [] => rfl
-  | (_, σs) :: alts => by simp only [Share.mapAlts, Share.maps_comp g h σs, Share.mapAlts_comp g h alts]
-end
+variable {A A' K B : Type}
 
 theorem Share.Over.map_true {σ : Share A K B} (hσ : σ.Over fun _ => True) (h : A → A') :
     (σ.map h).Over fun _ => True := by
@@ -70,6 +41,7 @@ theorem Share.Over.map_true {σ : Share A K B} (hσ : σ.Over fun _ => True) (h 
     simp only [Share.map_nom]
     exact .nom (fun _ _ => trivial) fun σ' hσ' => by obtain ⟨σ, hσ, rfl⟩ := List.mem_map.1 hσ'; exact ih σ hσ
   | fn _ => simp only [Share.map_fn]; exact .fn fun _ _ => trivial
+  | ex _ _ ih => simp only [Share.map_ex]; exact .ex (fun _ _ => trivial) ih
 
 end Maps
 

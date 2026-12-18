@@ -91,17 +91,20 @@ theorem Cg.stepFX {w : W} (hcQ : ∀ x y, Cg D bs w x y → ∀ v, w ≤ v → Q
       · exact matchRf_hollow rfl (by simp [Share.hollow, hd'])
       · rw [Share.hdR_life (by simp), Share.hdR_life (by simp), ite_eq_right hd, ite_eq_right hd']
         exact .inr ⟨rfl, leR_mono (Cg.leR hD (fun _ _ _ g => hbR _ _ _ g) hmono hT) hv⟩
-  | nil h₁ h₂ => intro v hv; rw [Share.hdR_nom, Share.hdR_nom, h₁, h₂]; exact matchRf_absurd rfl
+  | nil h₁ h₂ =>
+    intro v hv
+    simp only [Share.hdR, h₁, h₂, Head.ofNomAlts]
+    exact matchRf_absurd rfl
   | nomV hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb =>
     intro v hv
-    rw [Share.hdR_nom, Share.hdR_nom, unfold_adt hU, unfold_adt hU]
-    exact alts_matchRf ((fieldsV hD hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb).imp fun _ _ h =>
-      ⟨h.1, h.2.imp fun _ _ g => hY _ _ _ (F hv g)⟩)
+    simp only [Share.hdR, unfoldEx_adt hU]
+    exact nomAlts_matchRf ((fieldsVEx hD hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb).imp fun _ _ h =>
+      ⟨h.1, h.2.imp fun hm f γs => (f γs).imp fun _ _ g => hY _ _ _ (F hv g)⟩)
   | nomT hU hsil hhol hc hc' hlα hlσ hα hf hb hp hp' hFf hFb =>
     intro v hv
-    rw [Share.hdR_nom, Share.hdR_nom, unfold_adt hU, unfold_adt hU]
-    exact alts_matchRf ((fieldsT hD hsil hhol hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb).imp fun _ _ h =>
-      ⟨h.1, h.2.imp fun _ _ g => hY _ _ _ (F hv g)⟩)
+    simp only [Share.hdR, unfoldEx_adt hU]
+    exact nomAlts_matchRf ((fieldsTEx hD hsil hhol hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb).imp fun _ _ h =>
+      ⟨h.1, h.2.imp fun hm f γs => (f γs).imp fun _ _ g => hY _ _ _ (F hv g)⟩)
 
 end CgF
 
@@ -235,6 +238,76 @@ theorem candLeafH_of_headS (g : G v x y) (s : HeadSO LeHf (CandH D G) v x y) : C
 
 theorem headSO_leHf (h : w ⊩ x ≤ₕ y) : HeadSO LeHf (CandH D G) w x y :=
   headS_of_O (fun _ _ _ g v hv => ((leHf_iff.1 g).1 v hv).1) h
+
+theorem variant_leHf_nom0 {K B : Type} [Leaf K B] [LeafLe W K] {t : B} {kc : K} {ats : List A}
+    {σs : List (Share A K B)} {alts : List (Nat × List (Share A K B))}
+    (h : ∀ a ∈ alts, ∃ alt ∈ Leaf.unfoldEx t kc ats σs, ∃ h0 : alt.exCount = 0, a.1 = alt.tag ∧ a.2 = alt.inst0 h0) :
+    w ⊩ .variant t alts ≤ₕ .nom t kc ats σs := by
+  refine leHf_iff.2 ⟨fun v _ => ?_, fun v _ π k C P hm => ?_⟩
+  · cases alts with
+    | nil =>
+      exact ⟨by rw [Share.hd_variant_nil, Head.absurd_match, Share.layout_hd]; rfl,
+        .inr (Head.matchSf_absurd_left.2 (by rw [Share.layout_hdR]; rfl))⟩
+    | cons x xs =>
+      obtain ⟨alt0, halt0, -⟩ := h x List.mem_cons_self
+      have hne : Leaf.unfoldEx t kc ats σs ≠ [] := List.ne_nil_of_mem halt0
+      simp only [Share.hd, Share.hdR]
+      cases e : Leaf.unfoldEx t kc ats σs with
+      | nil => exact absurd e hne
+      | cons y ys =>
+        simp only [Head.ofNomAlts]
+        split_ifs with hz
+        · refine ⟨(Head.match_variant' rfl).2 ⟨x :: xs, rfl, fun a ha => ?_⟩, .inr ⟨rfl, fun a ha => ?_⟩⟩
+          · obtain ⟨alt, halt, h0, e1, e2⟩ := h a ha
+            exact ⟨(alt.tag, alt.inst0 h0), NomAlt.mem_toPlain_iff.2 ⟨alt, e ▸ halt, h0, rfl⟩,
+              e1, e2 ▸ List.forall₂_same.2 fun _ _ => leHf_refl _ _⟩
+          · obtain ⟨alt, halt, h0, e1, e2⟩ := h a ha
+            exact ⟨(alt.tag, alt.inst0 h0), NomAlt.mem_toPlain_iff.2 ⟨alt, e ▸ halt, h0, rfl⟩,
+              e1, e2 ▸ List.forall₂_same.2 fun _ _ => leHf_leF (leHf_refl _ _)⟩
+        · refine ⟨(Head.match_nom' rfl).2 (.inr (.inl ⟨x :: xs, rfl, fun a ha => ?_⟩)), .inr ⟨rfl, fun a ha => ?_⟩⟩
+          · obtain ⟨alt, halt, h0, e1, e2⟩ := h a ha
+            exact ⟨alt, e ▸ halt, e1, h0, e2 ▸ List.forall₂_same.2 fun _ _ => leHf_refl _ _⟩
+          · obtain ⟨alt, halt, h0, e1, e2⟩ := h a ha
+            exact ⟨alt, e ▸ halt, e1, h0, e2 ▸ List.forall₂_same.2 fun _ _ => leHf_leF (leHf_refl _ _)⟩
+  · cases hm with
+    | variant ha hj hd =>
+      obtain ⟨alt, halt, h0, e1, e2⟩ := h _ ha
+      simp only at e1 e2
+      subst e1 e2
+      exact .inr ⟨C, P, Share.DueP.nom0 halt h0 hj hd, leHf_refl _ _, leHf_refl _ _⟩
+
+/-- Fold a zero-existential constructor into its ADT in `LeHf` (works even for mixed enums). -/
+theorem con_leHf_shareIn_adt0 [AdtsDecls D] (hD : D.WellFormed) {ι : Interp A} {T : String} {T_d : TypeDecl}
+    (hd : D.HasTypeDecl T T_d) {αs : List (Option Lifetime)} {τs : List Ty} {n : Nat}
+    (hn : n < T_d.constructors.length) (hlenτ : τs.length = T_d.typeVars.length)
+    (hex0 : T_d.ctorExists n = []) :
+    w ⊩ .con (.adt T (τs.map ι.shapeOf)) n
+        ((T_d.ctor n).types.map fun υ => shareIn ι (υ.subst (T_d.substParams αs τs))) ≤ₕ
+      shareIn ι (.adt T (αs.map LftVar.ofOpt) τs) := by
+  rw [shareIn_adt', Share.con]
+  refine variant_leHf_nom0 fun a ha => ?_
+  rw [List.mem_singleton] at ha; subst ha
+  obtain ⟨alt, h0, halt, htag, hinst⟩ := unfoldEx_shareIn_adt_inst0 hD hd hn hlenτ hex0
+  exact ⟨alt, halt, h0, htag.symm, hinst.symm⟩
+
+/-- Fold a set of zero-existential variants into its ADT in `LeHf` (works even for mixed enums). -/
+theorem instAltsOf_leHf_shareIn_adt0 [AdtsDecls D] (hD : D.WellFormed) {ι : Interp A} {T : String} {T_d : TypeDecl}
+    (hd : D.HasTypeDecl T T_d) {αs : List (Option Lifetime)} {τs : List Ty}
+    {V : List (Option (List Ty))} (hlenτ : τs.length = T_d.typeVars.length)
+    (hex0 : ∀ n υs, Variants.lookup V n = some υs → T_d.ctorExists n = []) :
+    w ⊩ .variant (.adt T (τs.map ι.shapeOf)) (instAltsOf ι T_d αs τs V) ≤ₕ
+      shareIn ι (.adt T (αs.map LftVar.ofOpt) τs) := by
+  rw [shareIn_adt']
+  refine variant_leHf_nom0 fun a ha => ?_
+  obtain ⟨haI, hsome⟩ := List.mem_filter.1 ha
+  obtain ⟨υs, hlu⟩ := Option.isSome_iff_exists.1 hsome
+  unfold instAlts at haI
+  obtain ⟨n, hn, rfl⟩ := List.mem_iff_getElem.1 haI
+  have hn' : n < T_d.constructors.length := by simpa using hn
+  have hc : T_d.constructors[n] = T_d.ctor n := by simp [TypeDecl.ctor, List.getElem?_eq_getElem hn']
+  simp only [List.getElem_mapIdx] at hlu ⊢
+  obtain ⟨alt, h0, halt, htag, hinst⟩ := unfoldEx_shareIn_adt_inst0 hD hd hn' hlenτ (hex0 n υs hlu)
+  exact ⟨alt, halt, h0, htag.symm, by rw [hc]; exact hinst.symm⟩
 
 end Basic
 

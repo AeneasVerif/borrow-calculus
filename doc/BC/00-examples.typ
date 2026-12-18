@@ -1354,11 +1354,12 @@ struct S {
 fn new() -> S {
   let alloc = Box::new([0; 4]);
   let (s1, s2) = (*alloc).split_at_mut(2);
-  // alloc -> Box<[u32]>
+  // alloc -> Box<mut_loan 'a [u32]>
   // s1 -> &'a mut [u32]
   // s2 -> &'a mut [u32]
 
-  let s = S { alloc : move alloc, s1 : move s1, s2 : move s2 }
+  let s = S { alloc : move alloc, s1 : move s1, s2 : move s2 };
+  // alloc, s1, s2 -> bot
   // s -> S {
   //  alloc : Box<mut_loan 'a [u32]>,
   //  s1 : &'a mut [u32],

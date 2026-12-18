@@ -297,11 +297,9 @@ theorem field_mem_types (C : Constructor) (i : Nat) (hi : i < C.fields.length) :
   List.mem_map.2 ⟨_, List.getElem_mem hi, rfl⟩
 
 theorem forg_field (hD : D.WellFormed) {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) {n : Nat} {υ : Ty}
-    (hυ : υ ∈ (T_d.ctor n).types) : ∃ hc, Forgettable D T_d.tyVarCtx (T_d.lftCtx hc) ∅ false υ := by
-  obtain ⟨hc, -, -, -, -, hF, -⟩ := hD.typeDecl hd
-  refine ⟨hc, hF.types ?_ hυ⟩
-  have hn := lt_of_mem_ctor_types hυ
-  simp [TypeDecl.ctor, List.getElem?_eq_getElem hn]
+    (hυ : υ ∈ (T_d.ctor n).types) : ∃ hc, Forgettable D T_d.tyVarCtx (T_d.ctorLftCtx n hc) ∅ false υ := by
+  obtain ⟨hc, -, -, -, -, hF, -, -⟩ := hD.typeDecl hd
+  exact ⟨hc, hF.types (lt_of_mem_ctor_types hυ) hυ⟩
 
 theorem varIsForget_of (hD : D.WellFormed) {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) {j : Nat}
     (hj : j < T_d.typeVars.length) (h : TyVarForget T_d.tyVarCtx T_d.typeVars[j].name) : T_d.varIsForget j = true := by
@@ -439,7 +437,7 @@ theorem rch_forget_le (hD : D.WellFormed) (n : Nat) : ∀ {Δ : TyVarCtx} {Γ : 
       · exact .inl ⟨k' + 1, by omega, .cons (List.getElem_mem (by omega)) r'⟩
       · exact .inr h
   case s_consAdt =>
-    rintro _ _ _ _ _ T T_d n _ _ τs' _ _ rfl rfl hd - - hlτ' - - rfl hlenυ - ih hm k a r hk
+    rintro _ _ _ _ _ T T_d n _ _ τs' _ _ rfl rfl hd - - hlτ' - - - rfl hlenυ - ih hm k a r hk
     cases r with
     | cons hmem r =>
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
@@ -452,7 +450,7 @@ theorem rch_forget_le (hD : D.WellFormed) (n : Nat) : ∀ {Δ : TyVarCtx} {Γ : 
         exact .inl ⟨k₁ + k₂ + 1, by omega, .adt hd hυ hj r₁ (by omega) r₂⟩
       · exact .inr h
   case s_adtStruct =>
-    rintro _ _ _ _ _ T T_d αs τs _ _ _ rfl rfl hd - hc1 hlenτ hlτ' - rfl hlenυ - ih hm k a r hk
+    rintro _ _ _ _ _ T T_d αs τs _ _ _ rfl rfl hd - hc1 - hlenτ hlτ' - rfl hlenυ - ih hm k a r hk
     cases r with
     | adt hd' hυ hj r₁ hj' r₂ =>
       obtain rfl := hd.unique hd'
@@ -506,7 +504,7 @@ theorem rch_forget_le (hD : D.WellFormed) (n : Nat) : ∀ {Δ : TyVarCtx} {Γ : 
         · exact .inr h
       · rw [hnone m' heq] at hm'; cases hm'
   case s_variantsAdt =>
-    rintro _ _ _ _ _ T T_d _ _ τs' V _ rfl rfl hd - - hlτ' - - rfl hlenυ - ih hm k a r hk
+    rintro _ _ _ _ _ T T_d _ _ τs' V _ rfl rfl hd - - hlτ' - - - rfl hlenυ - ih hm k a r hk
     cases r with
     | variants hV hmem r =>
       obtain ⟨m, hm'⟩ := Variants.exists_lookup_of_mem hV
@@ -581,7 +579,7 @@ theorem rch_forget_le (hD : D.WellFormed) (n : Nat) : ∀ {Δ : TyVarCtx} {Γ : 
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
       exact ih i hi _ a r (by omega)
   case f_struct =>
-    rintro _ _ _ _ _ T_d αs τs _ rfl hd - hlenτ hc1 rfl - ih k a r hk
+    rintro _ _ _ _ _ T_d αs τs _ rfl hd - hlenτ hc1 - rfl - ih k a r hk
     cases r with
     | adt hd' hυ hj r₁ hj' r₂ =>
       obtain rfl := hd.unique hd'

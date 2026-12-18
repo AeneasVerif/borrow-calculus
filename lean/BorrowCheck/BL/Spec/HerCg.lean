@@ -38,6 +38,37 @@ theorem alts_matchRf {b : Shape} {alts alts' : List (Nat × List (Sh A))}
   · cases h
   · exact .inr ⟨rfl, fun a ha => forall₂_exists_of_mem h ha⟩
 
+private theorem allZero_eq_of_forall₂' {nalts nalts' : List (NomAlt A BCLeaf Shape)}
+    (h : List.Forall₂ (fun alt alt' => alt.tag = alt'.tag ∧ ∃ hm : alt.exCount = alt'.exCount,
+      ∀ γs : Fin alt.exCount → A, List.Forall₂ (Y v) (alt.inst γs) (alt'.inst (hm ▸ γs))) nalts nalts') :
+    NomAlt.allZero nalts = NomAlt.allZero nalts' := by
+  induction h with
+  | nil => rfl
+  | cons hr _ ih =>
+    obtain ⟨_, hm, _⟩ := hr
+    simp only [NomAlt.allZero, List.all_cons, hm]
+    exact congrArg _ ih
+
+theorem nomAlts_matchRf {b : Shape} {nalts nalts' : List (NomAlt A BCLeaf Shape)}
+    (h : List.Forall₂ (fun alt alt' => alt.tag = alt'.tag ∧ ∃ hm : alt.exCount = alt'.exCount,
+      ∀ γs : Fin alt.exCount → A, List.Forall₂ (Y v) (alt.inst γs) (alt'.inst (hm ▸ γs))) nalts nalts') :
+    (Head.ofNomAlts b nalts).MatchRfQ Q X Y v (Head.ofNomAlts b nalts') := by
+  have hz := allZero_eq_of_forall₂' h
+  rcases nalts with _ | ⟨x, xs⟩ <;> rcases nalts' with _ | ⟨y, ys⟩
+  · exact matchRf_absurd rfl
+  · cases h
+  · cases h
+  · simp only [Head.ofNomAlts, hz]
+    split_ifs with h0
+    · refine .inr ⟨rfl, fun a ha => ?_⟩
+      obtain ⟨alt, halt, ha0, rfl⟩ := NomAlt.mem_toPlain_iff.1 ha
+      obtain ⟨alt', halt', etag, hm, hf⟩ := forall₂_exists_of_mem h halt
+      have ha0' : alt'.exCount = 0 := hm.symm.trans ha0
+      have hinst := hf (fun i => (ha0 ▸ i).elim0)
+      rw [NomAlt.inst_zero ha0'] at hinst
+      exact ⟨(alt'.tag, alt'.inst0 ha0'), NomAlt.mem_toPlain_iff.2 ⟨alt', halt', ha0', rfl⟩, etag, hinst⟩
+    · exact .inr ⟨rfl, fun alt halt => forall₂_exists_of_mem h halt⟩
+
 end Heads
 
 theorem silB_leHf : SilB (W := W) (A := A) LeHf :=
@@ -113,17 +144,20 @@ theorem Cg.stepF {w : W} {x y : Sh A} (h : Cg D LeHf w x y) :
       · exact matchRf_hollow rfl (by simp [Share.hollow, hd'])
       · rw [Share.hdR_life (by simp), Share.hdR_life (by simp), ite_eq_right hd, ite_eq_right hd']
         exact .inr ⟨rfl, leR_mono (Cg.leR hD (fun _ _ _ g => leHf_leR g) (fun _ _ _ _ hv g => leHf_mono g hv) hT) hv⟩
-  | nil h₁ h₂ => intro v hv; rw [Share.hdR_nom, Share.hdR_nom, h₁, h₂]; exact matchRf_absurd rfl
+  | nil h₁ h₂ =>
+    intro v hv
+    simp only [Share.hdR, h₁, h₂, Head.ofNomAlts]
+    exact matchRf_absurd rfl
   | nomV hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb =>
     intro v hv
-    rw [Share.hdR_nom, Share.hdR_nom, unfold_adt hU, unfold_adt hU]
-    exact alts_matchRf ((fieldsV hD hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb).imp fun _ _ h =>
-      ⟨h.1, h.2.imp fun _ _ g => .inl (F hv g)⟩)
+    simp only [Share.hdR, unfoldEx_adt hU]
+    exact nomAlts_matchRf ((fieldsVEx hD hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb).imp fun _ _ h =>
+      ⟨h.1, h.2.imp fun hm f γs => (f γs).imp fun _ _ g => .inl (F hv g)⟩)
   | nomT hU hsil hhol hc hc' hlα hlσ hα hf hb hp hp' hFf hFb =>
     intro v hv
-    rw [Share.hdR_nom, Share.hdR_nom, unfold_adt hU, unfold_adt hU]
-    exact alts_matchRf ((fieldsT hD hsil hhol hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb).imp fun _ _ h =>
-      ⟨h.1, h.2.imp fun _ _ g => .inl (F hv g)⟩)
+    simp only [Share.hdR, unfoldEx_adt hU]
+    exact nomAlts_matchRf ((fieldsTEx hD hsil hhol hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb).imp fun _ _ h =>
+      ⟨h.1, h.2.imp fun hm f γs => (f γs).imp fun _ _ g => .inl (F hv g)⟩)
 
 /-- The owner's step of `Cg D LeHf`, its frozen conjunct into `Cg D LeHf ∪ LeF LeHf`. -/
 theorem cg_leHf_post {w : W} {x y : Sh A} (h : Cg D LeHf w x y) :

@@ -25,12 +25,13 @@ variable {W C : Type} [IWorld W] [Codes W C] [DecidableEq C] {GF : BundledGFunct
 /-- `take` at a live key: the content comes out, the hole pins the island. -/
 theorem take_lawLR {w : W} {s : Slot} {m : Mode} {c p : C} (hal : ¬ dead w s.atom) {G0 : IProp GF}
     {G' : Finset (End C) → IProp GF}
-    (hX : ∀ (ls : LSt W C) (i : Isl C) (f : Finset (End C)), LInvV ls → ls.st.TakePre s i .key c f → i.prom = p →
-      RegX.X (GF := GF) ls.st ∗ G0 ⊢ |==> (RegX.X (ls.st.take s i .key c f) ∗ G' f)) :
+    (hX : ∀ (P_O : Finset (End C)) (ls : LSt W C) (i : Isl C) (f : Finset (End C)),
+      ls.st.w = w → LInvV ls → ls.st.TakePre s i .key c f → i.prom = p → i.keyEnd s ∉ P_O → P_O ⊆ ls.st.O →
+      RegX.XP (GF := GF) P_O ls.st ∗ G0 ⊢ |==> (RegX.XP P_O (ls.st.take s i .key c f) ∗ G' f)) :
     (tok (End.key s m c p) G0 : LPropI GF C) ⊢ updLR interp w iprop(∃ (pin : Pin W C),
       ⌜pin.isl.kind = .key m ∧ pin.isl.code = c ∧ pin.isl.prom = p⌝ ∧
         ((fun f => iprop(interp c w f ∗ G' f) : LPropI GF C) ∗ Hole s pin)) :=
-  updLR_step interp fun o g ls H V J hd hw hO hL hA hF => by
+  updLR_step interp fun o g P_O ls H V J hd hPO hw hO hL hA hF => by
     subst hw
     rw [tok_at]
     iintro HH HV HJ Hc HX ⟨%hg, HG0⟩
@@ -99,7 +100,7 @@ theorem take_lawLR {w : W} {s : Slot} {m : Mode} {c p : C} (hal : ¬ dead w s.at
         interp c₀ ls.st.w f := sep_emp.2.trans hc
     imod ghost_map_insert (s.hk false) pin hnone $$ HH with ⟨HH, Hh⟩
     icases hc' $$ Hc with ⟨Hc, Hi⟩
-    ihave HXG := (hX _ _ _ hL hpre hkp) $$ [HX HG0]
+    ihave HXG := (hX P_O _ _ _ rfl hL hpre hkp (fun hm => hko (he ▸ hPO hm)) (hPO.trans (hO ▸ Finset.subset_union_left))) $$ [HX HG0]
     · iframe
     imod HXG with ⟨HX, HG'⟩
     imodintro
@@ -128,11 +129,13 @@ theorem put_lawLR (R : IReq interp) {w : W} {s : Slot} {p c' : C} {pin : Pin W C
     (hk : pin.isl.kind = .key .edit) (hp : pin.isl.prom = p)
     {Q : LPropI GF C} {Φ : Finset (End C) → Prop} {G0 : Finset (End C) → IProp GF} {G' : IProp GF}
     (hQ : ∀ f, Q f ⊢ iprop(⌜Φ f⌝ ∧ (interp c' w f ∗ G0 f)))
-    (hX : ∀ (ls : LSt W C) (i : Isl C) (c₀ : C) (f f' : Finset (End C)), LInvV ls → i.prom = p →
-      i.kind = .key .edit → ls.st.PutPreX ls.Lg s i .key c₀ f c' c' f' → Φ f' →
-      RegX.X (GF := GF) ls.st ∗ G0 f' ⊢ |==> (RegX.X (ls.st.put s i .key c' c' f') ∗ G')) :
+    (hX : ∀ (P_O : Finset (End C)) (ls : LSt W C) (i : Isl C) (c₀ : C) (f f' : Finset (End C)),
+      LInvV ls → i.prom = p → i.kind = .key .edit → ls.st.PutPreX ls.Lg s i .key c₀ f c' c' f' →
+      Φ f' → Disjoint f' P_O → P_O ⊆ ls.st.O →
+      RegX.XP (GF := GF) P_O ls.st ∗ G0 f' ∗ interp c' ls.st.w f' ⊢
+        |==> (RegX.XP P_O (ls.st.put s i .key c' c' f') ∗ G' ∗ interp c' ls.st.w f')) :
     (iprop(Hole s pin ∗ Q) : LPropI GF C) ⊢ updLR interp w (tok (End.key s .edit c' p) G') :=
-  updLR_step interp fun o g ls H V J hd hw hO hL hA hF => by
+  updLR_step interp fun o g P_O ls H V J hd hPO hw hO hL hA hF => by
     subst hw
     rw [sep_at]
     iintro HH HV HJ Hc HX ⟨%g₁, %f', %hg, Hh, Hi⟩
@@ -200,9 +203,11 @@ theorem put_lawLR (R : IReq interp) {w : W} {s : Slot} {p c' : C} {pin : Pin W C
     imod ghost_map_delete (s.hk false) pin $$ HH Hh with HH
     have hP1 : G' ⊢ (tok (End.key s .edit c' p) G' : LPropI GF C) {End.key s .edit c' p} :=
       and_intro (pure_intro rfl) .rfl
-    ihave HXG := (hX _ _ _ _ _ hL hpp hkm hpre hΦ) $$ [HX HG0]
+    have hdf'P : Disjoint f' P_O :=
+      (Finset.disjoint_of_subset_left hPO (Finset.disjoint_union_right.1 hd).2).symm
+    ihave HXG := (hX P_O _ _ _ _ _ hL hpp hkm hpre hΦ hdf'P (hPO.trans (hO ▸ Finset.subset_union_left))) $$ [HX HG0 Hi]
     · iframe
-    imod HXG with ⟨HX, HG'⟩
+    imod HXG with ⟨HX, HG', Hi⟩
     ihave Hc := hc' $$ [Hc Hi]
     · iframe
     imodintro

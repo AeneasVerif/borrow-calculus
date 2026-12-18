@@ -13,7 +13,7 @@ namespace BorrowCheck.BL.RawI
 open Iris Iris.BI Timed IslandsI
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
 
 local notation "T" => tProp GF (LCode Loc K B)
 
@@ -60,68 +60,104 @@ theorem noBusy_claim {s : Slot} {p : LCode Loc K B} : NoBusy (IslandsI.Claim (GF
   unfold IslandsI.Claim
   exact tokT_nobusy fun _ => nofun
 
+theorem noBusy_rawKeyIn {B₀ : Finset Atom} {s : Slot} {m : KMode} {c p : LCode Loc K B} :
+    NoBusy (rawKeyIn (GF := GF) B₀ s m c p) := by
+  unfold rawKeyIn
+  split_ifs
+  · exact noBusy_key
+  · unfold IslandsI.KeyIn; exact tokT_nobusy (by cases m <;> exact fun _ => nofun)
+
+theorem noBusy_rawKeyOIn {B₀ : Finset Atom} {s : Slot} {c p : LCode Loc K B} :
+    NoBusy (rawKeyOIn (GF := GF) B₀ s c p) := by
+  unfold rawKeyOIn
+  split_ifs
+  · exact noBusy_keyO
+  · unfold IslandsI.KeyOIn; exact tokT_nobusy (fun _ => nofun)
+
+theorem noBusy_rawClaimIn {B₀ : Finset Atom} {s : Slot} {p : LCode Loc K B} :
+    NoBusy (rawClaimIn (GF := GF) B₀ s p) := by
+  unfold rawClaimIn
+  split_ifs
+  · exact noBusy_claim
+  · unfold IslandsI.ClaimIn; exact tokT_nobusy (fun _ => nofun)
+
 mutual
-theorem rawI_noBusy : ∀ (σ : Share CAtom K B) (ℓ : Loc), NoBusy (rawI (GF := GF) σ ℓ)
-  | .val k, ℓ => by rw [rawI]; exact noBusy_liftI
-  | .empty L, ℓ => by rw [rawI]; exact noBusy_liftI
-  | .tuple σs, ℓ => by rw [rawI]; exact noBusy_sep noBusy_liftI (rawsI_noBusy σs _ 0)
-  | .variant b alts, ℓ => by rw [rawI]; exact rawAltsI_noBusy alts b ℓ
-  | .ptr b σ, ℓ => by
-    rw [rawI]
+theorem rawI_at_noBusy : ∀ (B₀ : Finset Atom) (σ : Share CAtom K B) (ℓ : Loc),
+    NoBusy (rawI_at (GF := GF) B₀ σ ℓ)
+  | _, .val _, _ => by rw [rawI_at]; exact noBusy_liftI
+  | _, .empty _, _ => by rw [rawI_at]; exact noBusy_liftI
+  | B₀, .tuple σs, ℓ => by rw [rawI_at]; exact noBusy_sep noBusy_liftI (rawsI_at_noBusy B₀ σs _ 0)
+  | B₀, .variant b alts, ℓ => by rw [rawI_at]; exact rawAltsI_at_noBusy B₀ alts b ℓ
+  | B₀, .ex xs σ, ℓ => by
+    cases σ with
+    | variant b alts =>
+      rw [rawI_at_ex_variant]
+      exact noBusy_sep noBusy_affine (rawAltsI_at_noBusy (B₀ ∪ (xs.map (·.atom)).toFinset) alts b ℓ)
+    | _ => rw [rawI_at_ex_other (by intro _ _ e; cases e)]; exact noBusy_affine
+  | B₀, .ptr b σ, ℓ => by
+    rw [rawI_at]
     exact noBusy_exists fun ℓ' => noBusy_sep noBusy_liftI (noBusy_sep noBusy_affine
-      (noBusy_pure_and fun _ => rawI_noBusy σ ℓ'))
-  | .none _, _ => by rw [rawI]; exact noBusy_affine
-  | .life .none a P, ℓ => by
-    rw [rawI]
-    exact noBusy_sep noBusy_liftI noBusy_claim
-  | .life (.edit C P) a σ, ℓ => by
+      (noBusy_pure_and fun _ => rawI_at_noBusy B₀ σ ℓ'))
+  | _, .none _, _ => by rw [rawI_at]; exact noBusy_affine
+  | _, .life .none _ _, _ => by rw [rawI_at]; exact noBusy_sep noBusy_liftI noBusy_rawClaimIn
+  | B₀, .life (.edit C P) a σ, ℓ => by
     by_cases h : ∃ L, σ = .none L
     · obtain ⟨L, rfl⟩ := h
-      rw [rawI_edit]
-      exact noBusy_sep noBusy_liftI noBusy_key
-    · rw [rawI_owner fun L e => h ⟨L, e⟩]
+      rw [rawI_at_edit]
+      exact noBusy_sep noBusy_liftI noBusy_rawKeyIn
+    · rw [rawI_at_owner fun L e => h ⟨L, e⟩]
       exact noBusy_sep noBusy_liftI
-        (noBusy_sep noBusy_keyO (noBusy_or
-          (noBusy_sep noBusy_affine (rawI_noBusy σ ℓ)) (noBusy_exists fun _ => noBusy_exists fun _ =>
+        (noBusy_sep noBusy_rawKeyOIn (noBusy_or
+          (noBusy_sep noBusy_affine (rawI_at_noBusy B₀ σ ℓ)) (noBusy_exists fun _ => noBusy_exists fun _ =>
             noBusy_exists fun _ => noBusy_exists fun _ => noBusy_pure_and fun _ =>
-              noBusy_sep noBusy_affine (noBusy_sep noBusy_liftI (noBusy_sep noBusy_claim
+              noBusy_sep noBusy_affine (noBusy_sep noBusy_liftI (noBusy_sep noBusy_rawClaimIn
                 (noBusy_sep noBusy_liftI noBusy_liftI))))))
-  | .life (.read ρ) a σ, ℓ => by
+  | B₀, .life (.read ρ) a σ, ℓ => by
     by_cases h : ∃ L, σ = .none L
     · obtain ⟨L, rfl⟩ := h
-      rw [rawI_read]; exact noBusy_affine
+      rw [rawI_at_read]; exact noBusy_affine
     · cases σ with
       | none L => exact absurd ⟨L, rfl⟩ h
       | _ =>
         have h' : ∀ L, _ ≠ Share.none L := fun L e => h ⟨L, e⟩
-        rw [rawI] <;> first | exact noBusy_false | exact h'
-  | .life .show a σ, ℓ => by
-    rw [rawI_show]
-    exact noBusy_exists fun _ => noBusy_key
-  | .pin x σ, ℓ => by rw [rawI]; exact noBusy_pure_and fun _ => rawI_noBusy σ ℓ
-  | .fn (.decl k) _ b, ℓ => by rw [rawI]; exact noBusy_liftI
-  | .fn (.ty _) _ _, _ => by rw [rawI]; exact noBusy_false
-  | .nom _ _ _ _, _ => by rw [rawI]; exact noBusy_false
-termination_by σ => 3 * σ.size
+        rw [rawI_at] <;> first | exact noBusy_false | exact h'
+  | _, .life .show _ _, _ => by rw [rawI_at_show]; exact noBusy_exists fun _ => noBusy_rawKeyIn
+  | B₀, .pin _ σ, ℓ => by rw [rawI_at]; exact noBusy_pure_and fun _ => rawI_at_noBusy B₀ σ ℓ
+  | _, .fn (.decl _) _ _, _ => by rw [rawI_at]; exact noBusy_liftI
+  | _, .fn (.ty _) _ _, _ => by rw [rawI_at]; exact noBusy_false
+  | _, .nom _ _ _ _, _ => by rw [rawI_at]; exact noBusy_false
+termination_by _ σ _ => 3 * σ.size
 decreasing_by all_goals simp only [Share.size, Access.size]; omega
 
-theorem rawsI_noBusy : ∀ (σs : List (Share CAtom K B)) (f : Nat → Loc) (k : Nat), NoBusy (rawsI (GF := GF) σs f k)
-  | [], _, _ => by rw [rawsI]; exact noBusy_affine
-  | σ :: σs, f, k => by rw [rawsI]; exact noBusy_sep (rawI_noBusy σ (f k)) (rawsI_noBusy σs f (k + 1))
-termination_by σs => 3 * Share.sizes σs + 1
+theorem rawsI_at_noBusy : ∀ (B₀ : Finset Atom) (σs : List (Share CAtom K B)) (f : Nat → Loc) (k : Nat),
+    NoBusy (rawsI_at (GF := GF) B₀ σs f k)
+  | _, [], _, _ => by rw [rawsI_at]; exact noBusy_affine
+  | B₀, σ :: σs, f, k => by rw [rawsI_at]; exact noBusy_sep (rawI_at_noBusy B₀ σ (f k)) (rawsI_at_noBusy B₀ σs f (k + 1))
+termination_by _ σs _ _ => 3 * Share.sizes σs + 1
 decreasing_by
   all_goals simp only [Share.sizes]
   all_goals have := σ.one_le_size
   all_goals omega
 
-theorem rawAltsI_noBusy : ∀ (alts : List (Nat × List (Share CAtom K B))) (b : B) (ℓ : Loc),
-    NoBusy (rawAltsI (GF := GF) alts b ℓ)
-  | [], _, _ => by rw [rawAltsI]; exact noBusy_false
-  | [(n, σs)], b, ℓ => by rw [rawAltsI]; exact noBusy_sep noBusy_liftI (rawsI_noBusy σs _ 0)
-  | _ :: _ :: _, _, _ => by rw [rawAltsI]; exact noBusy_false
-termination_by alts => 3 * Share.altsSize alts + 2
-decreasing_by all_goals simp only [Share.altsSize]; omega
+theorem rawAltsI_at_noBusy : ∀ (B₀ : Finset Atom) (alts : List (Nat × List (Share CAtom K B))) (b : B) (ℓ : Loc),
+    NoBusy (rawAltsI_at (GF := GF) B₀ alts b ℓ)
+  | _, [], _, _ => by rw [rawAltsI_at]; exact noBusy_false
+  | B₀, [(n, σs)], b, ℓ => by rw [rawAltsI_at]; exact noBusy_sep noBusy_liftI (rawsI_at_noBusy B₀ σs _ 0)
+  | _, _ :: _ :: _, _, _ => by rw [rawAltsI_at]; exact noBusy_false
+termination_by _ alts _ _ => 3 * Share.altsSize alts + 2
+decreasing_by simp only [Share.altsSize]; omega
 end
+
+theorem rawI_noBusy (σ : Share CAtom K B) (ℓ : Loc) : NoBusy (rawI (GF := GF) σ ℓ) := by
+  rw [← rawI_at_empty]; exact rawI_at_noBusy ∅ σ ℓ
+
+theorem rawsI_noBusy (σs : List (Share CAtom K B)) (f : Nat → Loc) (k : Nat) :
+    NoBusy (rawsI (GF := GF) σs f k) := by
+  rw [← rawsI_at_empty]; exact rawsI_at_noBusy ∅ σs f k
+
+theorem rawAltsI_noBusy (alts : List (Nat × List (Share CAtom K B))) (b : B) (ℓ : Loc) :
+    NoBusy (rawAltsI (GF := GF) alts b ℓ) := by
+  rw [← rawAltsI_at_empty]; exact rawAltsI_at_noBusy ∅ alts b ℓ
 
 theorem ownerK_noBusy {a : Atom} {s : Slot} {P σ : Share CAtom K B} {ℓ : Loc} :
     NoBusy (ownerK (GF := GF) a s P σ ℓ) := by

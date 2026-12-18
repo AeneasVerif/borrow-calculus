@@ -21,7 +21,7 @@ open Islands2.Lodger (RegLR updLR RegLG LSt LInvV Liens LienLaws evFinL)
 open Islands2.Seat (SeatCodes)
 
 variable {GF : BundledGFunctors} {C : Type} [DecidableEq C] [Codes World C] [RegG GF World C] [RegLG GF C]
-  [Liens World C] [Laws World C] [LienLaws World C]
+  [Liens World C] [Laws World C] [LienLaws World C] [Islands2.RegXExtra GF World C]
   {X : Type} [SeatCodes C X] [DecidableEq X] [∀ x c, Decidable (SeatCodes.cellAt (C := C) x c)]
 
 local instance regXSeatLRX : Islands2.RegX GF World C := regXSeat
@@ -52,9 +52,9 @@ theorem deaths_of_now : ∀ {Ds : List Atom},
         deaths_of_now)).trans (BigSepL.bigSepL_cons (Φ := fun _ (m : Atom) => (dead m : tProp GF C))).2
 
 theorem log_openLR {Zs : List (Slot × C × Finset (Islands2.End C))} {Ds : List Atom} {φ : World → Prop}
-    {e : Islands2.End C} :
-    (iprop(evLog Zs Ds ∗ fact φ) ∗ tokT e emp : tProp GF C) ⊢
-      now (fun w => ∀ m ∈ Ds, m ∈ w.dead) ∗ fact φ ∗ (liftI (evFinL (GF := GF) (W := World) Zs) ∗ tokT e emp) := by
+    {e : Islands2.End C} {R0 : IProp GF} :
+    (iprop(evLog Zs Ds ∗ fact φ) ∗ tokT e R0 : tProp GF C) ⊢
+      now (fun w => ∀ m ∈ Ds, m ∈ w.dead) ∗ fact φ ∗ (liftI (evFinL (GF := GF) (W := World) Zs) ∗ tokT e R0) := by
   unfold evLog
   iintro ⟨⟨⟨HZ, HD⟩, HF⟩, HK⟩
   ihave HZ := (evFin_evFinL (GF := GF) (C := C) (Zs := Zs)).1 $$ HZ
@@ -76,7 +76,8 @@ theorem umLR_dropX {s : Slot} {c p : C} :
     sep_exists_right.1.trans (exists_elim fun Ds => ?_)))
   refine persistent_and_sep_assoc.2.trans (pure_elim_left fun hR => log_openLR.trans fun w => ?_)
   refine now_sep_elim (ν := fun w => ∀ m ∈ Ds, m ∈ w.dead) fun hD => fact_sep_elim fun hF => ?_
-  exact embed_tok.trans (Islands2.Lodger.drop_lawLRXS (ii interp) (w := w) (fun v hv => ⟨R, hR, hF v hv⟩) hD)
+  exact (embed_tok_in.trans (tokM_mono sep_elim_left)).trans
+    (Islands2.Lodger.drop_lawLRXS (ii interp) (w := w) (fun v hv => ⟨R, hR, hF v hv⟩) hD)
 
 theorem umLR_drop_showX {s : Slot} {c p : C} :
     (iprop(fundedOnX c ∗ Key s .show c p) : tProp GF C) ⊢ updOf (UMLR interp) emp := by
@@ -85,7 +86,8 @@ theorem umLR_drop_showX {s : Slot} {c p : C} :
     sep_exists_right.1.trans (exists_elim fun Ds => ?_)))
   refine persistent_and_sep_assoc.2.trans (pure_elim_left fun hR => log_openLR.trans fun w => ?_)
   refine now_sep_elim (ν := fun w => ∀ m ∈ Ds, m ∈ w.dead) fun hD => fact_sep_elim fun hF => ?_
-  exact embed_tok.trans (Islands2.Lodger.drop_show_lawLRXS (ii interp) (w := w) (fun v hv => ⟨R, hR, hF v hv⟩) hD)
+  exact (embed_tok_in.trans (tokM_mono sep_elim_left)).trans
+    (Islands2.Lodger.drop_show_lawLRXS (ii interp) (w := w) (fun v hv => ⟨R, hR, hF v hv⟩) hD)
 
 theorem umLR_drop_claimX {s : Slot} {p : C} :
     (Claim s p : tProp GF C) ⊢ updOf (UMLR interp) emp := fun w =>
@@ -96,20 +98,25 @@ theorem umLR_interp_readyX (R : IReq (ii interp)) (A : Finset Atom) (Zs : List (
   um_interp_readyX R A Zs c
 
 theorem clLR_tick_killX (R : IReq (ii interp)) {w : World} {P : tProp GF C} (A : Finset Atom)
-    (Zs : List (Slot × C × Finset (Islands2.End C))) :
-    ClLR interp w iprop(evFin Zs ∗ readyX A Zs (tick (killT A) P)) ⊢ |==> ClLR interp (killT A w) P := by
-  refine (clLR_mono (sep_mono_left evFin_evFinL.1)).trans <| clLR_embed.1.trans ?_
+    (Zs : List (Slot × C × Finset (Islands2.End C)))
+    {κ : Islands2.RegXExtra.KillCap (GF := GF) (W := World) (C := C)}
+    (hκ : Islands2.RegXExtra.KillOk (GF := GF) (W := World) (C := C) κ w A) :
+    ClLR interp w iprop(liftI (Islands2.RegXExtra.KillR (GF := GF) (W := World) (C := C) κ) ∗
+      evFin Zs ∗ readyX A Zs (tick (killT A) P)) ⊢
+      |==> ClLR interp (killT A w) iprop(liftI (Islands2.RegXExtra.KillR (GF := GF) (W := World) (C := C) κ) ∗ P) := by
+  refine clLR_embed.1.trans ?_
+  refine (sep_mono_right ((clLR_mono (sep_mono_left evFin_evFinL.1)).trans clLR_embed.1)).trans ?_
+  refine .trans ?_ (BIUpdate.mono clLR_embed.2)
   unfold ClLR
   rw [show killT A w = IWorld.kill w A.toList from rfl]
-  iintro ⟨HZs, %hs, %O, HR, HP⟩
+  iintro ⟨HK, HZs, %hs, %O, HR, HP⟩
   have h2 : (readyX A Zs (tick (killT A) P) : tProp GF C) w O ⊢
       iprop(⌜∀ e ∈ O, readyFX A Zs w e⌝ ∧ P (IWorld.kill w A.toList) O) := .rfl
   icases h2 $$ HP with ⟨%hK, HP⟩
-  imod (Islands2.Lodger.regLR_killXS (Zs := Zs) R hK) $$ [HR HZs] with HR
-  · isplitl [HR]
-    · iexact HR
-    · iexact HZs
+  imod (Islands2.Lodger.regLR_killXS (Zs := Zs) R hκ hK) $$ [HR HZs HK] with ⟨HR, HK⟩
+  · iframe
   imodintro
+  iframe HK
   isplitl []
   · ipureintro; exact supp_kill A hs
   · iexists O; iframe
@@ -133,7 +140,8 @@ theorem umLR_own_inertX {s : Slot} {c p : C} :
   fun w => now_sep_elim (ν := fun x => s.atom ∈ x.dead) fun hd =>
     (Islands2.Lodger.own_dead_lawLRXS (ii interp) (w := w) hd).trans <| (UpdG_mono <| tok_lvl_out.trans <|
       (sep_mono_right inertX_of_reg).trans <| (sep_mono_left
-        (Islands2.Lodger.retag_lawLRS (ii interp) (w := w) (m₀ := .own) (m := .edit) (by decide) trivial)).trans <|
+        (Islands2.Lodger.retag_lawLRS (ii interp) (w := w) (m₀ := .own) (m := .edit) (by decide) trivial
+          (.inr ⟨rfl, rfl⟩))).trans <|
           UpdG_frame_r.trans (UpdG_mono sep_comm.1)).trans UpdG_trans
 
 end BorrowCheck.BL.IslandsI

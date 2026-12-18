@@ -18,7 +18,7 @@ open Iris Iris.BI Timed IslandsI
 open ResCore
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
   [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
   [IslandsIdxTok GF (LCode Loc K B) interpI] [IslandsIdxW GF (LCode Loc K B) interpI]
   [RdrSwitch GF Loc Val K B interpI]
@@ -49,7 +49,7 @@ theorem guardR_show_key {l l₁ : ℚ} {s : Slot} {σ : Share CAtom K B} {ℓ : 
       (P := IslandsI.Key s KMode.show (σ, ℓ) pk) (Q := rawI (.life .show s σ) ℓ) (by
         rw [RdrSwitch.hX (GF := GF) (Val := Val) (interp := interpI)]
         iintro H; iexists pk; iexact H))
-    iapply (holdsE_keyS1 (GF := GF) (e := Islands2.End.show s ((σ, ℓ) : LCode Loc K B)) (s := s) (c := (σ, ℓ))
+    iapply (holdsE_keyS1 (GF := GF) (s := s) (c := (σ, ℓ))
       (p := pk)); iexact HK
   · iapply (show (liftI (IslandsTok.LvlR s l₁ p') : T) ⊢
       liftI (IslandsTok.LvlR (Islands2.End.show s ((σ, ℓ) : LCode Loc K B)).slot l₁ p') from .rfl)
@@ -106,12 +106,13 @@ theorem share_raw0 {σ : Share CAtom K B} {a : Atom} {ℓ : Loc} {l l₁ : ℚ} 
 
 instance finR_persistentS {t : Slot} {c : LCode Loc K B} {f : Finset (Islands2.End (LCode Loc K B))} :
     Persistent (liftI (IslandsTok.FinR (GF := GF) t c f) : T) := by
-  haveI := IslandsG.fin_persistent (GF := GF) (C := LCode Loc K B) t c f; infer_instance
+  have := IslandsG.fin_persistent (GF := GF) (C := LCode Loc K B) t c f; infer_instance
 
 instance evLog_persistentS {Zs : List (Slot × LCode Loc K B × Finset (Islands2.End (LCode Loc K B)))}
     {Ds : List Atom} : Persistent (evLog (GF := GF) Zs Ds : T) := by
   unfold evLog evFin; infer_instance
 
+omit [IslandsG GF (LCode Loc K B) interpI] in
 theorem satF_dupR [IslandsG GF (LCode Loc K B) interpI] {σ τ : Share CAtom K B} {ℓ : Loc} :
     SatF (GF := GF) ((σ, ℓ) : LCode Loc K B) (τ, ℓ) ⊢@{T} SatF ((σ, ℓ) : LCode Loc K B) (τ, ℓ) ∗ SatF ((σ, ℓ) : LCode Loc K B) (τ, ℓ) := by
   unfold SatF
@@ -217,7 +218,8 @@ theorem shareR_guard {τ : Share CAtom K B} {a : CAtom} {ℓ : Loc} {l : ℚ} :
   · iexact HL
 
 /-- TWIN of `SeenI.share_ownLO` at its restated statement (the lender at the type), no capability. -/
-theorem share_ownLR [IslandsFin GF (LCode Loc K B) interpI] {τ : Share CAtom K B} {a : CAtom} {ℓ : Loc} {g : Option ℚ}
+theorem share_ownLR [IslandsTokBind GF (LCode Loc K B)] [IslandsEx GF (LCode Loc K B) interpI]
+    [IslandsFin GF (LCode Loc K B) interpI] {τ : Share CAtom K B} {a : CAtom} {ℓ : Loc} {g : Option ℚ}
     (hs : g = none → τ.silent (fun _ => true) = false) :
     alive a.atom ∗ ownO g τ ℓ ⊢@{T} upd iprop(ownO g (.life .show a τ) ℓ ∗ shrI τ a.atom ℓ) := by
   cases g with
@@ -252,7 +254,8 @@ theorem reshareR_guard {τ : Share CAtom K B} {a : CAtom} {ℓ : Loc} {l : ℚ} 
   · iexact HL
 
 /-- TWIN of `SeenI.reshareO` at its statement, no capability. -/
-theorem reshareR [IslandsFin GF (LCode Loc K B) interpI] {τ : Share CAtom K B} {a : CAtom} {ℓ : Loc} {g : Option ℚ}
+theorem reshareR [IslandsTokBind GF (LCode Loc K B)] [IslandsEx GF (LCode Loc K B) interpI]
+    [IslandsFin GF (LCode Loc K B) interpI] {τ : Share CAtom K B} {a : CAtom} {ℓ : Loc} {g : Option ℚ}
     (hs : g = none → τ.silent (fun _ => true) = false) :
     alive a.atom ∗ ownO g (.life .show a τ) ℓ ⊢@{T} upd iprop(ownO g (.life .show a τ) ℓ ∗ shrI τ a.atom ℓ) := by
   cases g with

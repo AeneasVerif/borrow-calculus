@@ -153,12 +153,17 @@ inductive StepUL {W C : Type} [IWorld W] [Codes W C] [DecidableEq C] (L : Slot �
   | constrain {st} a b : st.ConstrainPre b → StepUL L st (st.constrain a b)
 
 /-- An extra invariant of the realisation, a resource over the state (`X := emp` for `IslandsG`; the seats for
-    `IslandsGS`), kept by every step that asks nothing; `lend` and the key-port `put` take their obligation at the law. -/
+    `IslandsGS`), kept by every step that asks nothing; `lend` and the key-port `put` take their obligation at the law.
+    `XP P_O st` extends `X st` with an optional parked-end invariant for `RegLR` (default: `P_O = ∅` and `X st`). -/
 class RegX (GF : BundledGFunctors) (W C : Type) [IWorld W] [Codes W C] [DecidableEq C] where
   X : St W C → IProp GF
   XInit : W → IProp GF
   x_init : ∀ w, XInit w ⊢ |==> X ⟨w, ∅, [], [], 1, []⟩
   x_step : ∀ {L : Slot → C → Prop} {st st' : St W C}, InvXR st → StepUL L st st' → X st ⊢ |==> X st'
+  XP : Finset (End C) → St W C → IProp GF
+  XPInit : W → IProp GF
+  xp_init : ∀ w, XPInit w ⊢ |==> XP ∅ ⟨w, ∅, [], [], 1, []⟩
+  xp_nobusy : ∀ P_O st, XP P_O st ⊢ ⌜∀ e ∈ P_O, ∀ t, e ≠ .busy t⌝
 
 /-- The realisation without an extra invariant. -/
 instance (priority := low) regXEmp {GF : BundledGFunctors} {W C : Type} [IWorld W] [Codes W C] [DecidableEq C] :
@@ -167,6 +172,10 @@ instance (priority := low) regXEmp {GF : BundledGFunctors} {W C : Type} [IWorld 
   XInit _ := emp
   x_init _ := BIUpdate.intro
   x_step _ _ := BIUpdate.intro
+  XP P_O _ := iprop(⌜P_O = ∅⌝)
+  XPInit _ := emp
+  xp_init _ := BIUpdate.intro.trans (BIUpdate.mono (pure_intro rfl))
+  xp_nobusy _ _ := pure_mono fun h e he => by rw [h] at he; cases he
 
 variable {W C : Type} [IWorld W] [Codes W C] [DecidableEq C] {GF : BundledGFunctors} [RegG GF W C] [RegX GF W C]
 
@@ -345,7 +354,7 @@ theorem key_facts {st : St W C} (hI : Inv st) {s : Slot} {m : Mode} {c p : C} (h
     · rw [hk'.1] at h; cases h
     · rw [he] at hx; exact absurd hk (hI.part.disjO _ x hx)
     · exact absurd hd hal
-  · exact absurd ((hI.live s i hi).1 hs hkd) hal
+  · exact absurd ((hI.live s i hi).1 hs (.inl hkd)) hal
 
 /-! `put` at a key: a new content goes in, a key at its code comes out. -/
 

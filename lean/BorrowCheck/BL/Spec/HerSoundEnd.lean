@@ -48,6 +48,56 @@ theorem settlesH_iff : σ.SettlesH v ↔ ∀ o ∈ σ.dues (dead v), LeHf v o.1 
 @[simp] theorem settlesH_life : (life π a σ).SettlesH v ↔ π.SettlesH v a (!σ.isNone) ∧ σ.SettlesH v := by
   simp only [settlesH_iff, Access.SettlesH, mem_dues_life, or_imp, forall_and]
 @[simp] theorem settlesH_pin {x : Nat} : (pin x σ).SettlesH v ↔ σ.SettlesH v := by simp [settlesH_iff]
+
+@[simp] theorem settlesLiveH_val {k : K} : (val k : Share A K B).SettlesLiveH v ↔ True :=
+  ⟨fun _ => trivial, fun _ _ _ _ _ hm _ => by cases hm⟩
+@[simp] theorem settlesLiveH_empty : (empty L : Share A K B).SettlesLiveH v ↔ True :=
+  ⟨fun _ => trivial, fun _ _ _ _ _ hm _ => by cases hm⟩
+@[simp] theorem settlesLiveH_none : (none L : Share A K B).SettlesLiveH v ↔ True :=
+  ⟨fun _ => trivial, fun _ _ _ _ _ hm _ => by cases hm⟩
+@[simp] theorem settlesLiveH_fn {n : FnNode K} {as : List A} : (fn n as b : Share A K B).SettlesLiveH v ↔ True :=
+  ⟨fun _ => trivial, fun _ _ _ _ _ hm _ => by cases hm⟩
+@[simp] theorem settlesLiveH_tuple : (tuple σs).SettlesLiveH v ↔ ∀ σ ∈ σs, σ.SettlesLiveH v := by
+  constructor
+  · intro h σ hσ π k C P hm ha
+    obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 hσ
+    exact h _ k C P (.tuple hi hm) ha
+  · intro h π k C P hm ha
+    cases hm with | tuple hi hm => exact h _ (List.mem_of_getElem? hi) _ _ _ _ hm ha
+@[simp] theorem settlesLiveH_variant {alts : List (Nat × List (Share A K B))} :
+    (variant b alts).SettlesLiveH v ↔ ∀ a ∈ alts, ∀ σ ∈ a.2, σ.SettlesLiveH v := by
+  constructor
+  · intro h a ha σ hσ π k C P hm ha'
+    obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hσ
+    exact h _ k C P (.variant ha hj hm) ha'
+  · intro h π k C P hm ha
+    cases hm with | variant ha' hj hm => exact h _ ha' _ (List.mem_of_getElem? hj) _ _ _ _ hm ha
+@[simp] theorem settlesLiveH_ptr : (ptr b σ).SettlesLiveH v ↔ σ.SettlesLiveH v :=
+  ⟨fun h π k C P hm ha => h _ k C P (.ptr hm) ha, fun h π k C P hm ha => by cases hm with | ptr hm => exact h _ _ _ _ hm ha⟩
+@[simp] theorem settlesLiveH_pin {x : Nat} : (pin x σ).SettlesLiveH v ↔ σ.SettlesLiveH v :=
+  ⟨fun h π k C P hm ha => h _ k C P (.pin hm) ha, fun h π k C P hm ha => by cases hm with | pin hm => exact h _ _ _ _ hm ha⟩
+@[simp] theorem settlesLiveH_life_none : (life .none a σ).SettlesLiveH v ↔ σ.SettlesLiveH v :=
+  ⟨fun h π k C P hm ha => h _ k C P (.cont hm) ha, fun h π k C P hm ha => by cases hm with | cont hm => exact h _ _ _ _ hm ha⟩
+@[simp] theorem settlesLiveH_life_show : (life .show a σ).SettlesLiveH v ↔ σ.SettlesLiveH v :=
+  ⟨fun h π k C P hm ha => h _ k C P (.cont hm) ha, fun h π k C P hm ha => by cases hm with | cont hm => exact h _ _ _ _ hm ha⟩
+@[simp] theorem settlesLiveH_life_read {T : Share A K B} : (life (.read T) a σ).SettlesLiveH v ↔ σ.SettlesLiveH v :=
+  ⟨fun h π k C P hm ha => h _ k C P (.cont hm) ha, fun h π k C P hm ha => by cases hm with | cont hm => exact h _ _ _ _ hm ha⟩
+@[simp] theorem settlesLiveH_life_edit :
+    (life (.edit C P) a σ).SettlesLiveH v ↔
+      C.SettlesLiveH v ∧ (dead v a → LeHf v C P) ∧ (dead v a → σ.isNone = false → LeHf v C (.none C.layout)) ∧
+        σ.SettlesLiveH v := by
+  constructor
+  · intro h
+    exact ⟨fun π k C' P' hm ha => h _ k C' P' (.content hm) ha,
+      fun hd => h [] .here C P (.here hd) trivial,
+      fun hd hn => h [] .top C (.none C.layout) (.hereTop hd hn) trivial,
+      fun π k C' P' hm ha => h _ k C' P' (.cont hm) ha⟩
+  · rintro ⟨hC, hCP, hCT, hσ⟩ π k C' P' hm ha
+    cases hm with
+    | here hd => exact hCP hd
+    | hereTop hd hn => exact hCT hd hn
+    | content hm => exact hC _ _ _ _ hm ha
+    | cont hm => exact hσ _ _ _ _ hm ha
 end Share
 
 namespace Access
@@ -73,12 +123,13 @@ variable [Adts]
 section Settle
 variable {W A : Type} [Worlds W A] {D : DeclCtx}
 
-/-- `Gd` over any order `X` at its base: every due of the base in `X`. -/
+/-- `Gd` over any order `X` at its base: every live-existential due of the base is in `X`. -/
 inductive GdX (D : DeclCtx) (X : Rel W A BCLeaf Shape) (w : W) : Sh A → Prop
-  | base {σ : Sh A} : (∀ o ∈ σ.dues (dead w), X w o.1 o.2) → GdX D X w σ
+  | base {σ : Sh A} : (∀ π k C P, σ.DueP (dead w) (π, k, (C, P)) → PStep.ExAlive π → X w C P) → GdX D X w σ
   | tuple {σs : List (Sh A)} : (∀ σ ∈ σs, GdX D X w σ) → GdX D X w (.tuple σs)
   | variant {b : Shape} {alts : List (Nat × List (Sh A))} : (∀ a ∈ alts, ∀ σ ∈ a.2, GdX D X w σ) →
       GdX D X w (.variant b alts)
+  | ex {as : List A} {σ : Sh A} : ((∀ a ∈ as, dead w a = false) → GdX D X w σ) → GdX D X w (.ex as σ)
   | ptr {b : Shape} {σ : Sh A} : GdX D X w σ → GdX D X w (.ptr b σ)
   | life {π : Access A BCLeaf Shape} {a : A} {σ : Sh A} : (∀ C P, π = .edit C P → dead w a = false) →
       (∀ C P, π = .edit C P → GdX D X w C) → GdX D X w σ → GdX D X w (.life π a σ)
@@ -94,7 +145,7 @@ theorem gdX_shareR {w : W} {lft : Option Lifetime → A} {shp : String → Shape
     {T_d : TypeDecl} {υ : Ty} (hck : ∀ a, (ca a).length = (ck a).slots.length) (h : WfVariance D p T_d υ) (hN : υ.noEmptyLifetime) (hL : ∀ β ∈ υ.lifetimes, dead w (lft (some β)) = false)
     (ht : ∀ k b, Rch D k υ (.var b) → GdX D X w (ty b)) : GdX D X w (shareR lft shp ck ca ty sym υ) := by
   induction h with
-  | lit hv => subst hv; exact .base fun o ho => by simp [shareR] at ho
+  | lit hv => subst hv; exact .base fun _ _ _ _ hm _ => by simp only [shareR] at hm; cases hm
   | var _ hv => subst hv; exact ht 0 _ .refl
   | tuple hv _ ih =>
     subst hv
@@ -109,19 +160,19 @@ theorem gdX_shareR {w : W} {lft : Option Lifetime → A} {shp : String → Shape
     subst hv
     simp only [Ty.noEmptyLifetime] at hN
     simp only [shareR, toFree?_do]
-    refine .ptr (.life (fun C P e => ?_) (fun C P e => ?_) (.base fun o ho => by simp at ho)) <;> cases e
+    refine .ptr (.life (fun C P e => ?_) (fun C P e => ?_) (.base fun _ _ _ _ hm _ => by cases hm)) <;> cases e
     · exact gd_none (fun h => hN.1 (by subst h; rfl)) fun β e => hL β (by subst e; simp [Ty.lifetimes, LftVar.freeLifetimes, LftVar.toFree?])
     · exact ihc hN.2.2 (fun β hβ => hL β (by simp [Ty.lifetimes, hβ])) (fun k b r => ht k b (.mutBorrow r))
   | shrBorrow hv =>
     subst hv
     simp only [shareR]
-    exact .ptr (.life (fun C P e => by cases e) (fun C P e => by cases e) (.base fun o ho => by simp at ho))
+    exact .ptr (.life (fun C P e => by cases e) (fun C P e => by cases e) (.base fun _ _ _ _ hm _ => by cases hm))
   | @resBorrow p T_d v α β τ_p τ_f hv _ _ _ _ ihp _ =>
     subst hv
     simp only [Ty.noEmptyLifetime] at hN
     simp only [shareR, toFree?_do]
     refine .ptr (.life (fun C P e => by cases e) (fun C P e => by cases e)
-      (.life (fun C P e => ?_) (fun C P e => ?_) (.base fun o ho => by simp at ho))) <;> cases e
+      (.life (fun C P e => ?_) (fun C P e => ?_) (.base fun _ _ _ _ hm _ => by cases hm))) <;> cases e
     · exact gd_none (fun h => hN.2.1 (by subst h; rfl)) fun γ e => hL γ (by subst e; simp [Ty.lifetimes, LftVar.freeLifetimes, LftVar.toFree?])
     · exact ihp hN.2.2.1 (fun γ hγ => hL γ (by simp [Ty.lifetimes, hγ])) (fun k b r => ht k b (.resBorrow r))
   | @mutLoan p T_d v α τ hv _ _ ih =>
@@ -147,7 +198,7 @@ theorem gdX_shareR {w : W} {lft : Option Lifetime → A} {shp : String → Shape
       · cases e
         exact ihc hN.2.2.2.1 (fun γ hγ => hL γ (by simp [Ty.lifetimes, hγ])) (fun k b r => ht k b (.resLoanC r))
       · exact ihf hN.2.2.2.2 (fun γ hγ => hL γ (by simp [Ty.lifetimes, hγ])) (fun k b r => ht k b (.resLoanF r))
-    · exact .base fun o ho => absurd ho (Share.not_mem_dues_absurdOf _ _)
+    · exact .base fun _ _ _ _ hm _ => absurd hm.due (Share.not_mem_dues_absurdOf _ _)
   | @box p T_d v τ hv _ ih =>
     subst hv
     simp only [Ty.noEmptyLifetime] at hN
@@ -184,107 +235,165 @@ theorem gdX_shareR {w : W} {lft : Option Lifetime → A} {shp : String → Shape
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
     exact ih i hi (hN.2 _ hτ) (fun β hβ => hL β (by simp only [Ty.lifetimes]; exact mem_foldl_lifetimes hτ hβ))
       (fun k b r => ht _ b (.cons hτ r))
-  | fnPtr hv => subst hv; exact .base fun o ho => (Share.mem_dues_fn.1 ho).elim
-  | bot hv => subst hv; exact .base fun o ho => by simp [shareR] at ho
+  | fnPtr hv => subst hv; exact .base fun _ _ _ _ hm _ => by simp only [shareR] at hm; cases hm
+  | bot hv => subst hv; exact .base fun _ _ _ _ hm _ => by simp only [shareR] at hm; cases hm
 
 theorem gdX_fields [AdtsDecls D] (hD : D.WellFormed) {w : W} {U : String} {U_d : TypeDecl} {ss : List Shape}
     {sks : List Ty} {a₀ : A} {as : List A} {σs : List (Sh A)} (hU : D.HasTypeDecl U U_d)
     (hle : declCodeLen sks ≤ as.length) (hlen : U_d.lifetimes.length ≤ (declLfts sks as).length)
     (hal : ∀ x ∈ declLfts sks as, dead w x = false) (hargs : ∀ j (hj : j < σs.length), OwnedVar D U_d j → GdX D X w σs[j])
-    {a : Nat × List (Sh A)} (ha : a ∈ declAlts U_d ss sks a₀ as σs) {σ : Sh A} (hσ : σ ∈ a.2) : GdX D X w σ := by
-  unfold declAlts at ha
+    {alt : NomAlt A BCLeaf Shape} (ha : alt ∈ declAltsEx U_d ss sks a₀ as σs)
+    {γs : Fin alt.exCount → A} (hγ : ∀ i, dead w (γs i) = false)
+    {σ : Sh A} (hσ : σ ∈ alt.inst γs) : GdX D X w σ := by
   obtain ⟨n, hn, rfl⟩ := List.mem_iff_getElem.1 ha
-  have hn' : n < U_d.constructors.length := by simpa using hn
+  have hn' : n < U_d.constructors.length := by simpa [declAltsEx] using hn
   have hc : U_d.constructors[n] = U_d.ctor n := by simp [TypeDecl.ctor, List.getElem?_eq_getElem hn']
-  simp only [List.getElem_mapIdx, hc, List.mem_map] at hσ
-  obtain ⟨υ, hυ, rfl⟩ := hσ
-  have hmem : U_d.ctor n ∈ U_d.constructors := hc ▸ List.getElem_mem hn'
-  have hcons := (hD.consistent hU).1 _ hmem υ hυ
-  refine gdX_shareR (declCa_slots hle) (hD.ctor_wfVariance hU n hυ) (hD.ctor_noEmptyLifetime hU n hυ) (fun β hβ => ?_) (fun k b r => ?_)
-  · have hb : β ∈ U_d.lifetimes.map LftBinder.name := by
-      simpa [TypeDecl.boundLifetimes] using hcons.1 hβ
-    obtain ⟨i, hi⟩ : ∃ i, U_d.lftIdx β = some i := by
-      cases e : U_d.lftIdx β with
-      | some i => exact ⟨i, rfl⟩
-      | none => exact absurd (List.findIdx?_eq_none_iff.1 e β hb) (by simp)
-    obtain ⟨hi', -⟩ := lftIdx_spec hi
-    simp only [declLft, hi]
-    rw [getD_lt _ (by simp only [declLfts] at hlen; omega)]
-    exact hal _ (List.getElem_mem _)
-  · simp only [declTy]
-    split
-    · rename_i j hj
-      have hjl := tyIdx_lt hj
-      obtain ⟨hlt, hjn', -⟩ := List.findIdx?_eq_some_iff_getElem.1 hj
-      have hjn : U_d.typeVars[j].name = b := by simpa using hjn'
-      by_cases hjσ : j < σs.length
-      · rw [getD_lt _ hjσ]
-        exact hargs j hjσ ⟨hjl, n, k, υ, hυ, hjn ▸ r⟩
-      · rw [getD_ge _ (not_lt.1 hjσ)]
-        exact .base fun o ho => by simp at ho
-    · exact .base fun o ho => by simp at ho
+  have heq := declAltsEx_getElem U_d ss sks a₀ as σs hn'
+  have hstep : ∀ (alt' : NomAlt A BCLeaf Shape)
+      (e : alt' = (declAltsEx U_d ss sks a₀ as σs)[n]'hn)
+      (γs : Fin alt'.exCount → A), (∀ i, dead w (γs i) = false) → σ ∈ alt'.inst γs → GdX D X w σ := by
+    intro alt' e γs hγ' hmem'
+    rw [heq] at e; subst e
+    rw [declAltsEx_inst U_d ss sks a₀ as σs hn' γs] at hmem'
+    obtain ⟨υ, hυ, rfl⟩ := List.mem_map.1 hmem'
+    have hυ' : υ ∈ (U_d.ctor n).types := hc ▸ hυ
+    have hCmem : U_d.constructors[n] ∈ U_d.constructors := List.getElem_mem hn'
+    have hcons := hD.consistent hU
+    have hsc := (hcons.1 _ hCmem υ hυ).1
+    have hdisj := (hcons.2.1 _ hCmem).2
+    refine gdX_shareR (declCa_slots hle) (hD.ctor_wfVariance hU n hυ') (hD.ctor_noEmptyLifetime hU n hυ')
+      (fun β hβ => ?_) (fun k b r => ?_)
+    · rcases Finset.mem_union.1 (hsc hβ) with hbd | hex
+      · have hb : β ∈ U_d.lifetimes.map LftBinder.name := by simpa [TypeDecl.boundLifetimes] using hbd
+        obtain ⟨i, hi⟩ : ∃ i, U_d.lftIdx β = some i := by
+          cases e : U_d.lftIdx β with
+          | some i => exact ⟨i, rfl⟩
+          | none => exact absurd (List.findIdx?_eq_none_iff.1 e β hb) (by simp)
+        obtain ⟨hi', -⟩ := lftIdx_spec hi
+        simp only [declLftExists, hi]
+        rw [getD_lt _ (by simp only [declLfts] at hlen; omega)]
+        exact hal _ (List.getElem_mem _)
+      · have hex' : β ∈ U_d.constructors[n].exists := List.mem_toFinset.1 hex
+        have hnb : β ∉ U_d.boundLifetimes := hdisj β hex'
+        have hlftNone : U_d.lftIdx β = Option.none := List.findIdx?_eq_none_iff.2 fun b hb =>
+          decide_eq_false fun he => hnb (by simpa [TypeDecl.boundLifetimes, he] using hb)
+        obtain ⟨l, hl⟩ : ∃ l, U_d.constructors[n].exIdx β = some l := by
+          cases e : U_d.constructors[n].exIdx β with
+          | some l => exact ⟨l, rfl⟩
+          | none => exact absurd (List.findIdx?_eq_none_iff.1 e β hex') (by simp)
+        have hlt : l < U_d.constructors[n].exists.length := (List.findIdx?_eq_some_iff_getElem.1 hl).1
+        simp only [declLftExists, hlftNone, hl, hlt, ↓reduceDIte]
+        exact hγ' ⟨l, hlt⟩
+    · simp only [declTy]
+      split
+      · rename_i j hj
+        have hjl := tyIdx_lt hj
+        obtain ⟨hlt, hjn', -⟩ := List.findIdx?_eq_some_iff_getElem.1 hj
+        have hjn : U_d.typeVars[j].name = b := by simpa using hjn'
+        by_cases hjσ : j < σs.length
+        · rw [getD_lt _ hjσ]
+          exact hargs j hjσ ⟨hjl, n, k, υ, hυ', hjn ▸ r⟩
+        · rw [getD_ge _ (not_lt.1 hjσ)]
+          exact .base fun _ _ _ _ hm _ => by cases hm
+      · exact .base fun _ _ _ _ hm _ => by cases hm
+  exact hstep _ rfl γs hγ hσ
 
-theorem GdX.settles [AdtsDecls D] (hD : D.WellFormed) {w : W} {σ : Sh A} (h : GdX D X w σ) :
-    ∀ o ∈ σ.dues (dead w), X w o.1 o.2 := by
-  intro o ho
-  change σ.Due (dead w) o at ho
+private theorem GdX.settlesLive_aux [AdtsDecls D] (hD : D.WellFormed) {w : W} {σ : Sh A}
+    {x : List PStep × DKind × (Sh A × Sh A)} (ho : σ.DueP (dead w) x) :
+    GdX D X w σ → PStep.ExAlive x.1 → X w x.2.2.1 x.2.2.2 := by
   induction ho with
-  | tuple hm hd ih =>
+  | tuple hi hd ih =>
+    intro h halive
     cases h with
-    | base hs => exact hs _ (.tuple hm hd)
-    | tuple hall => exact ih (hall _ hm)
-  | variant ha hσ hd ih =>
+    | base hs => exact hs _ _ _ _ (.tuple hi hd) halive
+    | tuple hall => exact ih (hall _ (List.mem_of_getElem? hi)) halive
+  | variant ha hj hd ih =>
+    intro h halive
     cases h with
-    | base hs => exact hs _ (.variant ha hσ hd)
-    | variant hall => exact ih (hall _ ha _ hσ)
+    | base hs => exact hs _ _ _ _ (.variant ha hj hd) halive
+    | variant hall => exact ih (hall _ ha _ (List.mem_of_getElem? hj)) halive
+  | @ex as _ _ _ _ hd ih =>
+    intro h halive
+    cases h with
+    | base hs => exact hs _ _ _ _ (.ex hd) halive
+    | ex hf =>
+      obtain ⟨hall, hal'⟩ := halive
+      have hlive : ∀ a ∈ as, dead w a = false := fun a ha => by
+        have := List.all_eq_true.1 hall a ha
+        simpa using this
+      exact ih (hf hlive) hal'
   | ptr hd ih =>
+    intro h halive
     cases h with
-    | base hs => exact hs _ (.ptr hd)
-    | ptr g => exact ih g
+    | base hs => exact hs _ _ _ _ (.ptr hd) halive
+    | ptr g => exact ih g halive
   | pin hd _ =>
+    intro h halive
     cases h with
-    | base hs => exact hs _ (.pin hd)
+    | base hs => exact hs _ _ _ _ (.pin hd) halive
   | cont hd ih =>
+    intro h halive
     cases h with
-    | base hs => exact hs _ (.cont hd)
-    | life _ _ g => exact ih g
+    | base hs => exact hs _ _ _ _ (.cont hd) halive
+    | life _ _ g => exact ih g halive
   | here hda =>
+    intro h halive
     cases h with
-    | base hs => exact hs _ (.here hda)
+    | base hs => exact hs _ _ _ _ (.here hda) halive
     | life hπ _ _ => exact absurd hda (by simp [hπ _ _ rfl])
   | hereTop hda hnσ =>
+    intro h halive
     cases h with
-    | base hs => exact hs _ (.hereTop hda hnσ)
+    | base hs => exact hs _ _ _ _ (.hereTop hda hnσ) halive
     | life hπ _ _ => exact absurd hda (by simp [hπ _ _ rfl])
   | content hd ih =>
+    intro h halive
     cases h with
-    | base hs => exact hs _ (.content hd)
-    | life _ hπ _ => exact ih (hπ _ _ rfl)
-  | nom ha hσ hd ih =>
+    | base hs => exact hs _ _ _ _ (.content hd) halive
+    | life _ hπ _ => exact ih (hπ _ _ rfl) halive
+  | @nom0 _ _ _ _ alt _ σ _ _ _ ha h0 hj hd ih =>
+    intro h halive
     cases h with
-    | base hs => exact hs _ (.nom ha hσ hd)
+    | base hs => exact hs _ _ _ _ (.nom0 ha h0 hj hd) halive
     | nom hU hle hlen hal hargs =>
-      rw [unfold_adt hU] at ha
-      exact ih (gdX_fields hD hU hle hlen hal hargs ha hσ)
+      rw [unfoldEx_adt hU] at ha
+      have hmem : σ ∈ alt.inst (fun i => (h0 ▸ i).elim0) := by
+        rw [NomAlt.inst_zero h0]; exact List.mem_of_getElem? hj
+      exact ih (gdX_fields hD hU hle hlen hal hargs ha (fun i => (h0 ▸ i).elim0) hmem) halive
+  | @nomEx _ _ _ _ alt γs _ _ _ _ _ ha hpos hj hd ih =>
+    intro h halive
+    cases h with
+    | base hs => exact hs _ _ _ _ (.nomEx ha hpos hj hd) halive
+    | nom hU hle hlen hal hargs =>
+      rw [unfoldEx_adt hU] at ha
+      obtain ⟨hall, hal'⟩ := halive
+      have hγ : ∀ i : Fin alt.exCount, dead w (γs i) = false := fun i => by
+        have := List.all_eq_true.1 hall (γs i) (List.mem_ofFn.2 ⟨i, rfl⟩)
+        simpa using this
+      exact ih (gdX_fields hD hU hle hlen hal hargs ha hγ (List.mem_of_getElem? hj)) hal'
+
+theorem GdX.settlesLive [AdtsDecls D] (hD : D.WellFormed) {w : W} {σ : Sh A} (h : GdX D X w σ) :
+    ∀ π k C P, σ.DueP (dead w) (π, k, (C, P)) → PStep.ExAlive π → X w C P :=
+  fun _ _ _ _ ho halive => GdX.settlesLive_aux hD ho h halive
 
 /-- The guarded development at the owner's order `LeHf`. -/
 abbrev GdH (D : DeclCtx) (w : W) : Sh A → Prop := GdX D LeHf w
 
-theorem GdH.settlesH [AdtsDecls D] (hD : D.WellFormed) {w : W} {σ : Sh A} (h : GdH D w σ) : σ.SettlesH w :=
-  Share.settlesH_iff.2 (h.settles hD)
+theorem GdH.settlesLiveH [AdtsDecls D] (hD : D.WellFormed) {w : W} {σ : Sh A} (h : GdH D w σ) : σ.SettlesLiveH w :=
+  h.settlesLive hD
 
 end Settle
 
 section Meanings
 variable (W A : Type) [Worlds W A]
 
-/-- The type arguments settle in the owner's order `LeHf`. -/
-def ArgsAliveHf (T : TyArgs A) (w : W) : Prop := ∀ a, (T.ty a).SettlesH w
+/-- The type arguments settle on live existentials in the owner's order `LeHf`. -/
+def ArgsAliveHf (T : TyArgs A) (w : W) : Prop := ∀ a, (T.ty a).SettlesLiveH w
 
-/-- The meaning of `Ty.Endable` at `LeHf`. -/
+/-- The meaning of `Ty.Endable` at `LeHf`: live-existential settlement (`SettlesLiveH`). -/
 def EndableSemHf (Δ : TyVarCtx) (Γ : LftCtx) (τ : Ty) : Prop :=
   ∀ (ι : Interp A) (w : W), ForgetsHf Δ ι.args w → CodesOk ι w → ArgsAliveHf W A ι.args w → Models ι.lft Γ w →
-    (∀ α, dead w (ι.lft α) → LftDead Γ α) → (shareIn ι τ).SettlesH w
+    (∀ α, dead w (ι.lft α) → LftDead Γ α) → (shareIn ι τ).SettlesLiveH w
 
 end Meanings
 
@@ -301,7 +410,7 @@ theorem endableHf_var {Γ : LftCtx} {a : String} : EndableSemHf W A Δ Γ (.var 
 theorem endableHf_tuple {Γ : LftCtx} {τs : List Ty} (ih : ∀ i (hi : i < τs.length), EndableSemHf W A Δ Γ τs[i]) :
     EndableSemHf W A Δ Γ (.tuple τs) := by
   intro ι w ha hco hal hm hx
-  simp only [shareIn_tuple, settlesH_tuple, List.mem_map, forall_exists_index, and_imp, forall_apply_eq_imp_iff₂]
+  simp only [shareIn_tuple, settlesLiveH_tuple, List.mem_map, forall_exists_index, and_imp, forall_apply_eq_imp_iff₂]
   intro τ hτ
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
   exact ih i hi ι w ha hco hal hm hx
@@ -310,8 +419,8 @@ theorem endableHf_mutBorrow {Γ : LftCtx} {α : Option Lifetime} {τ_p τ_c : Ty
     (hs : LftDead Γ α → SubOrdHf W A Δ Γ ∅ .regular τ_c τ_p) (ih : EndableSemHf W A Δ Γ τ_c) :
     EndableSemHf W A Δ Γ (.mutBorrow α τ_p τ_c) := by
   intro ι w ha hco hal hm hx
-  simp only [shareIn_mutBorrow, toFree?_do, settlesH_ptr, settlesH_life, Access.settlesH_edit, settlesH_none,
-    Share.isNone_none, Bool.not_true, Bool.false_eq_true, false_implies, implies_true, and_true]
+  simp only [shareIn_mutBorrow, toFree?_do, settlesLiveH_ptr, settlesLiveH_life_edit, settlesLiveH_none,
+    Share.isNone_none, Bool.true_eq_false, false_implies, implies_true, and_true]
   exact ⟨ih ι w ha hco hal hm hx, fun hd => ((hs (hx _ hd) ι w ha hco hm).2 (by decide)).2.2 w le_rfl (by simp)⟩
 
 theorem endableHf_shrBorrow {Γ : LftCtx} {α : Option Lifetime} {τ : Ty} : EndableSemHf W A Δ Γ (.shrBorrow α τ) :=
@@ -320,9 +429,8 @@ theorem endableHf_shrBorrow {Γ : LftCtx} {α : Option Lifetime} {τ : Ty} : End
 theorem endableHf_resBorrow {Γ : LftCtx} {α β : Option Lifetime} {τ_p τ_f : Ty} (ih : EndableSemHf W A Δ Γ τ_p)
     (hs : LftDead Γ β → SubOrdHf W A Δ Γ ∅ .regular τ_p τ_f) : EndableSemHf W A Δ Γ (.resBorrow α τ_p β τ_f) := by
   intro ι w ha hco hal hm hx
-  simp only [shareIn_resBorrow, toFree?_do, settlesH_ptr, settlesH_life, Access.settlesH_none,
-    Access.settlesH_edit, settlesH_none, Share.isNone_none, Bool.not_true, Bool.false_eq_true, false_implies,
-    implies_true, true_and, and_true]
+  simp only [shareIn_resBorrow, toFree?_do, settlesLiveH_ptr, settlesLiveH_life_none, settlesLiveH_life_edit,
+    settlesLiveH_none, Share.isNone_none, Bool.true_eq_false, false_implies, implies_true, and_true]
   exact ⟨ih ι w ha hco hal hm hx, fun hd => ((hs (hx _ hd) ι w ha hco hm).2 (by decide)).2.2 w le_rfl (by simp)⟩
 
 theorem endableHf_mutLoan {Γ : LftCtx} {α : Option Lifetime} {τ : Ty} (ih : EndableSemHf W A Δ Γ τ) :
@@ -340,17 +448,16 @@ theorem endableHf_resLoan {Γ : LftCtx} {α β : Option Lifetime} {τ_p τ_c τ_
   intro ι w ha hco hal hm hx
   by_cases he : τ_c.shape = τ_f.shape
   · rw [shareIn_resLoan he]
-    simp only [toFree?_do, settlesH_life, Access.settlesH_edit, Access.settlesH_none, Share.isNone_life,
-      Bool.not_false, forall_const, true_and]
+    simp only [toFree?_do, settlesLiveH_life_edit, settlesLiveH_life_none, Share.isNone_life, forall_const]
     have H : ∀ hd : dead w (ι.lft α), ∀ v, w ≤ v → (shareIn ι (.mutBorrow α τ_p τ_c)).SettlesH v :=
       fun hd v hv => settle_antitoneH (((hs (hx _ hd) ι w ha hco hm).2 (by decide)).2.2 w le_rfl (by simp)) hv
         (by simp)
     simp only [shareIn_mutBorrow, toFree?_do, settlesH_ptr, settlesH_life, Access.settlesH_edit,
       settlesH_none, Share.isNone_none, Bool.not_true, Bool.false_eq_true, false_implies, implies_true, and_true] at H
-    exact ⟨⟨ihc ι w ha hco hal hm hx, fun hd => (H hd w le_rfl).2 hd,
-      fun hd => leHf_none_iff.2 ⟨rfl, fun v hv => (H hd v hv).1⟩⟩, ihf ι w ha hco hal hm hx⟩
+    exact ⟨ihc ι w ha hco hal hm hx, fun hd => (H hd w le_rfl).2 hd,
+      fun hd => leHf_none_iff.2 ⟨rfl, fun v hv => (H hd v hv).1⟩, ihf ι w ha hco hal hm hx⟩
   · rw [shareIn_resLoan_ne he]
-    exact Share.settlesH_iff.2 fun _ ho => absurd ho (Share.not_mem_dues_absurdOf _ _)
+    exact fun _ _ _ _ hm _ => absurd hm.due (Share.not_mem_dues_absurdOf _ _)
 
 theorem endableHf_box {Γ : LftCtx} {τ : Ty} (ih : EndableSemHf W A Δ Γ τ) : EndableSemHf W A Δ Γ (.box τ) :=
   fun ι w ha hco hal hm hx => by simpa using ih ι w ha hco hal hm hx
@@ -363,7 +470,7 @@ theorem endableHf_fnPtr {Γ : LftCtx} {n : Nat} {C : List LftVarConstraint} {τs
 theorem endableHf_adtPending {Γ : LftCtx} {T : String} {αs : List (Option Lifetime)} {τs : List Ty}
     (hF : ForgSemHf W A Δ Γ ∅ false (.adt T (αs.map LftVar.ofOpt) τs)) :
     EndableSemHf W A Δ Γ (.adt T (αs.map LftVar.ofOpt) τs) :=
-  fun ι w ha hco _ hm _ => (hF ι w ha hco hm).1 w le_rfl
+  fun ι w ha hco _ hm _ => ((hF ι w ha hco hm).1 w le_rfl).settlesLiveH
 
 theorem endableHf_adt [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCtx} {T : String} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {τs : List Ty} (hd : D.HasTypeDecl T T_d) (hlα : T_d.lifetimes.length ≤ αs.length)
@@ -372,7 +479,7 @@ theorem endableHf_adt [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCtx} {T : Strin
   intro ι w ha hco hal hm hx
   rw [shareIn_adt', List.cons_append]
   obtain ⟨hdl, hle⟩ := declLfts_app (l := αs.map ι.lft) (argAtoms_length ι τs)
-  refine GdH.settlesH hD (GdX.nom (kc := BCLeaf.args (ι.argSks τs)) (as := αs.map ι.lft ++ ι.argAtoms τs) hd hle
+  refine GdH.settlesLiveH hD (GdX.nom (kc := BCLeaf.args (ι.argSks τs)) (as := αs.map ι.lft ++ ι.argAtoms τs) hd hle
     (by simp only [BCLeaf.argSks, List.append_eq, hdl]; simpa using hlα) (fun x hx' => ?_)
     (fun j hj ho => ?_))
   · simp only [BCLeaf.argSks, List.append_eq, hdl] at hx'
@@ -382,12 +489,12 @@ theorem endableHf_adt [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCtx} {T : Strin
     exact hnp ⟨i, hi, hx _ (by simpa using hd')⟩
   · have hj' : j < τs.length := by simpa using hj
     simp only [List.getElem_map]
-    exact .base (Share.settlesH_iff.1 (hs j hj' (ho.forget hD hd) ι w ha hco hal hm hx))
+    exact .base (hs j hj' (ho.forget hD hd) ι w ha hco hal hm hx)
 
 theorem endableHf_cons {Γ : LftCtx} {T : String} {n : Nat} {τs υs : List Ty}
     (ih : ∀ k (hk : k < υs.length), EndableSemHf W A Δ Γ υs[k]) : EndableSemHf W A Δ Γ (.cons T n τs υs) := by
   intro ι w ha hco hal hm hx
-  simp only [shareIn_cons, Share.con, settlesH_variant, List.mem_singleton, forall_eq, List.mem_map,
+  simp only [shareIn_cons, Share.con, settlesLiveH_variant, List.mem_singleton, forall_eq, List.mem_map,
     forall_exists_index, and_imp, forall_apply_eq_imp_iff₂]
   intro τ hτ
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hτ
@@ -397,7 +504,7 @@ theorem endableHf_variants {Γ : LftCtx} {T : String} {τs : List Ty} {V : List 
     (ih : ∀ m υs, Variants.lookup V m = some υs → ∀ k (hk : k < υs.length), EndableSemHf W A Δ Γ υs[k]) :
     EndableSemHf W A Δ Γ (.variants T τs V) := by
   intro ι w ha hco hal hm hx
-  rw [shareIn_variants, settlesH_variant]
+  rw [shareIn_variants, settlesLiveH_variant]
   intro a ha' σ hσ
   obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp ha'
   change a.2 = υs.map (shareIn ι) at heq

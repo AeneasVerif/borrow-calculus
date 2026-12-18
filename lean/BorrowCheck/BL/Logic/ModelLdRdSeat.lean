@@ -30,21 +30,36 @@ theorem invSeat2_putV {lvl : Slot → ℚ} {ls : LSt W C} (hI : InvSeat2 lvl ls.
   exact ⟨h1.s1, h1.s2, h1.s3, s4_upd hI hp.1
     (St.get_upd (i' := { i with code := Port.newCode c i.code (Port.view q), stage := .stored c f }) hp.1 rfl) rfl rfl⟩
 
-variable {GF : BundledGFunctors} [RegG GF W C]
+variable {GF : BundledGFunctors} [RegG GF W C] [RegXExtra GF W C]
 
 instance regXRdSeat : @RegXRd GF W C _ _ _ regXSeat _ :=
   @RegXRd.mk GF W C _ _ _ regXSeat _
-    (fun {ls _ _ _ _ _} hL hp => by
-      rw [regXSeat_X, regXSeat_X]
-      iintro ⟨%m, H, %hh, #HL⟩
+    (fun {P_O ls s i q c f} hL hp hPO => by
+      rw [regXSeat_XP, regXSeat_XP, regXSeat_X, regXSeat_X]
+      iintro ⟨⟨%m, H, %hh, #HL⟩, HE⟩
+      have hhe : RegXExtra.EP (GF := GF) P_O ls.nv.st = RegXExtra.EP P_O ls.st := RegXExtra.ep_views _ _ _
+      have hhe' : RegXExtra.EP (GF := GF) P_O (ls.nv.st.take s i (.view q) c f) =
+          RegXExtra.EP P_O (ls.st.take s i (.view q) c f) := RegXExtra.ep_views P_O (ls.st.take s i (.view q) c f) []
+      rw [← hhe]
+      imod (RegXExtra.ep_take_other (P := .view q) (by simp) ⟨hL.inv, hL.base.exactAll⟩ hp (by simp [Port.toks]) hPO) $$ [HE] with HE
+      · isplitl [HE]; iexact HE; iempintro
+      rw [hhe']
       imodintro
+      iframe HE
       iexists m
       iframe H HL
       ipureintro; exact ⟨invSeat2_take hh.1 hL hp, hh.2.step (L₀ := LTop) (.take _ _ _ _ _ hp)⟩)
-    (fun {ls _ _ _ _ _} hL hp => by
-      rw [regXSeat_X, regXSeat_X]
-      iintro ⟨%m, H, %hh, #HL⟩
+    (fun {P_O ls s i q c f} hL hp hPO => by
+      rw [regXSeat_XP, regXSeat_XP, regXSeat_X, regXSeat_X]
+      iintro ⟨⟨%m, H, %hh, #HL⟩, HE⟩
+      have hhe : RegXExtra.EP (GF := GF) P_O ls.nv.st = RegXExtra.EP P_O ls.st := RegXExtra.ep_views _ _ _
+      have hhe' : RegXExtra.EP (GF := GF) P_O (ls.nv.st.put s i (.view q) c c f) =
+          RegXExtra.EP P_O (ls.st.put s i (.view q) c c f) := RegXExtra.ep_views P_O (ls.st.put s i (.view q) c c f) []
+      rw [← hhe]
+      imod (RegXExtra.ep_unread ⟨hL.inv, hL.base.exactAll⟩ ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1, hp.2.2.2.2⟩ hPO) $$ HE with HE
+      rw [hhe']
       imodintro
+      iframe HE
       iexists m
       iframe H HL
       ipureintro

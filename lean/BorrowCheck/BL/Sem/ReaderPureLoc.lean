@@ -16,7 +16,7 @@ open Iris Iris.BI Timed IslandsI
 open RawI
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
 
 local notation "T" => tProp GF (LCode Loc K B)
 
@@ -33,13 +33,13 @@ theorem shape_leaf {w : World} {σ₀ σc : Share CAtom K B}
     (∃ k, σ₀ = .val k) ∨ (∃ L, σ₀ = .empty L) ∨ ∃ k ats b, σ₀ = .fn (.decl k) ats b := by
   have m := leR_iff.1 hb w le_rfl
   rcases stop_hdR hst with ⟨L, h⟩ | ⟨V, a, L, -, -, h⟩ | ⟨C, P, e, κ, -, -, h⟩ | ⟨k, rfl⟩ | ⟨L, rfl⟩ | ⟨σs, rfl⟩ |
-    ⟨b', n, σs, rfl⟩ | ⟨b', τ, rfl⟩ | ⟨L, rfl⟩ | ⟨k, ats, b', rfl⟩
+    ⟨b', n, σs, rfl⟩ | ⟨b', τ, rfl⟩ | ⟨L, rfl⟩ | ⟨k, ats, b', rfl⟩ | ⟨ats, b', n, σs, rfl⟩
   all_goals first
     | exact .inl ⟨_, rfl⟩
     | exact .inr (.inl ⟨_, rfl⟩)
     | exact .inr (.inr ⟨_, _, _, rfl⟩)
     | (exfalso; rcases hc with ⟨k, rfl⟩ | ⟨n, ats, b, rfl⟩ <;> (rw [h] at m; simp [Share.hdR, Head.MatchR, Head.MatchS, Head.hollow] at m))
-    | (exfalso; rcases hc with ⟨k, rfl⟩ | ⟨n, ats, b, rfl⟩ <;> simp [Share.hdR, Head.MatchR, Head.MatchS, Head.hollow] at m)
+    | (exfalso; rcases hc with ⟨k, rfl⟩ | ⟨n, ats, b, rfl⟩ <;> simp [Share.hdR, Head.ofEx, Head.MatchR, Head.MatchS, Head.hollow] at m)
 
 /-- `SeenZCrossLoc:98`. -/
 theorem ref_hollow {w : World} {V : Share CAtom K B} {b : CAtom} {L : Layout B} (hb : b.atom ∉ w.dead) :

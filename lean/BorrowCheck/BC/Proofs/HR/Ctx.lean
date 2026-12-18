@@ -590,6 +590,11 @@ theorem Ty.nodes_openLft (βs : List (Option Lifetime)) (τ : Ty) :
     (τ.open βs).nodes = τ.nodes :=
   Ty.nodes_openLft βs τ 0
 
+/-- Extending a lifetime context with no lifetime and no constraint leaves it unchanged. -/
+theorem LftCtx.extend_nil_nil (Γ : LftCtx) : Γ.extend [] [] = Γ := by
+  cases Γ
+  simp [LftCtx.extend, LftCtx.kill]
+
 end BorrowCheck.BC
 
 end

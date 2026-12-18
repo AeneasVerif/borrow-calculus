@@ -203,7 +203,7 @@ theorem NFz.tuple {ys Us : List (Share A K B)} {i : Nat} {u u' : Share A K B} (h
   simp only [Share.hdR] at m ⊢
   rcases m with ⟨hh, -⟩ | hf
   · simp [Head.hollow] at hh
-  simp only [Head.MatchSf, Head.MatchSfQ] at hf
+  simp only [Head.MatchSfQ] at hf
   obtain ⟨_, hUi⟩ := List.getElem?_eq_some_iff.1 hu
   have := (List.forall₂_iff_get.1 hf).2 i hi (by rw [← (List.forall₂_iff_get.1 hf).1]; exact hi)
   simp only [List.get_eq_getElem] at this
@@ -242,7 +242,7 @@ theorem NFz.ptr {b : B} {y u u' : Share A K B} (hp : u'.pinOf = u.pinOf) (hh : �
     simp only [Head.hollow, Head.layout] at hh' hL ⊢
     rw [hp, hh, hl]; exact ⟨hh', hL⟩
   · right
-    simp only [Head.MatchSf, Head.MatchSfQ] at m ⊢
+    simp only [Head.MatchSfQ] at m ⊢
     obtain ⟨e, hpn, m⟩ := m
     refine ⟨e, by rw [hp]; exact hpn, ?_⟩
     rcases m with m | ⟨hk, hho, hL⟩
@@ -268,7 +268,7 @@ theorem Head.matchSf_edit_iff {Q X Y : Rel W A K B} {v : W} {h : Head A K B} {C'
       Y v σ σ' ∧ (∀ u, v ≤ u → dead u a → dead u a') ∧ X v P' P ∧ (∀ u, v ≤ u → dead u a → X u C C') ∧
       Q v σ σ') ∨
       ∃ L, h = .absurd L ∧ L = L' := by
-  cases h <;> simp [Head.MatchSf, Head.MatchSfQ, Head.layout]; aesop
+  cases h <;> simp [Head.MatchSfQ, Head.layout]; aesop
 
 end Core
 
@@ -282,6 +282,38 @@ variable [Adts] {D : DeclCtx} [AdtsDecls D] {T : String} {T_d : TypeDecl} {αs :
 variable (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d) (hlen : τs.length = T_d.typeVars.length)
 include hD hd hlen
 
+private theorem unfoldEx_alt0_eq_ctor {k : Nat} {alt : NomAlt CAtom BCK Shape} (h0 : alt.exCount = 0)
+    (hmem : alt ∈ Leaf.unfoldEx (Shape.adt T (τs.map ι.shapeOf)) (BCLeaf.args (ι.argSks τs))
+      (ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)))
+    (htag : alt.tag = k) :
+    shareIn ι (ctorTy T_d T αs τs k) = .con (.adt T (τs.map ι.shapeOf)) k (alt.inst0 h0) := by
+  rw [unfoldEx_shareIn_adt hd] at hmem
+  obtain ⟨i, hi, heq⟩ := List.mem_iff_getElem.1 hmem
+  have hi' : i < T_d.constructors.length := by simpa [declAltsEx] using hi
+  have hge := declAltsEx_getElem T_d (τs.map ι.shapeOf) (ι.argSks τs) (ι.lft none)
+    (αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)) hi'
+  rw [hge] at heq
+  have hin : i = k := by rw [← htag, ← heq]
+  subst hin
+  have hc : T_d.constructors[i] = T_d.ctor i := by simp [TypeDecl.ctor, List.getElem?_eq_getElem hi']
+  have h0' : T_d.constructors[i].exists.length = 0 := by rw [← h0, ← heq]
+  have hex0 : T_d.ctorExists i = [] := by
+    simp only [TypeDecl.ctorExists, ← hc]
+    exact List.eq_nil_of_length_eq_zero h0'
+  obtain ⟨alt', h0'', halt', htag', hinst'⟩ := unfoldEx_shareIn_adt_inst0 (ι := ι) hD hd hi' hlen hex0
+  rw [unfoldEx_shareIn_adt hd] at halt'
+  obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.1 halt'
+  have hj' : j < T_d.constructors.length := by simpa [declAltsEx] using hj
+  have hge' := declAltsEx_getElem T_d (τs.map ι.shapeOf) (ι.argSks τs) (ι.lft none)
+    (αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)) hj'
+  have hji : j = i := by rw [← htag', hge']
+  subst hji
+  have heq' : alt = (declAltsEx T_d (τs.map ι.shapeOf) (ι.argSks τs) (ι.lft none)
+      (αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)))[j]'hj := by
+    rw [hge']; exact heq.symm
+  subst heq'
+  rw [hinst', ctorTy, shareIn_cons, List.map_map]; rfl
+
 theorem npayH_adt {w : W} {b : Shape} {k : Nat} {xs : List (Share CAtom BCK Shape)} :
     NPayH w (.con b k xs) (shareIn ι (.adt T (αs.map LftVar.ofOpt) τs)) (shareIn ι (ctorTy T_d T αs τs k)) := by
   intro v hv π k₀ C P hm C' P' hm' h1 h2
@@ -289,23 +321,33 @@ theorem npayH_adt {w : W} {b : Shape} {k : Nat} {xs : List (Share CAtom BCK Shap
   cases hm with
   | variant ha hj hm₀ =>
     cases hm' with
-    | nom ha' hj' hm' =>
+    | nom0 halt h0 hj' hm' =>
       rw [List.mem_singleton, Prod.mk.injEq] at ha
       obtain ⟨rfl, rfl⟩ := ha
-      rw [unfold_shareIn_adt hd, declAlts_eq hD hd hlen] at ha'
-      obtain ⟨-, e⟩ := instAlts_mem (T := T) ha'
-      rw [e]
+      rw [unfoldEx_alt0_eq_ctor hD hd hlen h0 halt rfl]
       exact .inr ⟨C', P', .variant (List.mem_singleton_self _) hj' hm', h1, h2⟩
 
 theorem con_leHf_adt {v : W} {b : Shape} {k : Nat} {xs : List (Share CAtom BCK Shape)}
     (h : v ⊩ .con b k xs ≤ₕ shareIn ι (.adt T (αs.map LftVar.ofOpt) τs)) :
     v ⊩ .con b k xs ≤ₕ shareIn ι (ctorTy T_d T αs τs k) := by
   rw [shareIn_adt'] at h
-  have h' := leHf_trans h nom_leHf_unfold
-  rw [unfold_shareIn_adt hd, declAlts_eq hD hd hlen] at h'
-  obtain ⟨rfl, ys, hm, hf⟩ := con_leHf_variant_iff.1 h'
-  obtain ⟨-, e⟩ := instAlts_mem (T := T) hm
-  rw [e]; exact leHf_con hf
+  have m := ((leHf_iff.1 h).1 v le_rfl).1
+  simp only [Share.hd] at m
+  cases eh : Leaf.unfoldEx (Shape.adt T (τs.map ι.shapeOf)) (BCLeaf.args (ι.argSks τs))
+      (ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)) with
+  | nil => rw [eh] at m; simp [Head.ofNomAlts, Head.Match] at m
+  | cons x xs' =>
+    rw [eh] at m; simp only [Head.ofNomAlts] at m
+    split_ifs at m with hz
+    · obtain ⟨rfl, hv⟩ := m
+      obtain ⟨a', ha', en, hf⟩ := hv (k, xs) (List.mem_singleton_self _)
+      obtain ⟨alt, halt', h0, rfl⟩ := NomAlt.mem_toPlain_iff.1 ha'
+      rw [unfoldEx_alt0_eq_ctor hD hd hlen h0 (eh ▸ halt') en.symm]
+      exact leHf_con hf
+    · obtain ⟨rfl, hv⟩ := m
+      obtain ⟨alt, halt', en, h0, hf⟩ := hv (k, xs) (List.mem_singleton_self _)
+      rw [unfoldEx_alt0_eq_ctor hD hd hlen h0 (eh ▸ halt') en.symm]
+      exact leHf_con hf
 
 theorem nhdH_adt {w : W} {b : Shape} {k : Nat} {xs : List (Share CAtom BCK Shape)} :
     NHdH w (.con b k xs) (shareIn ι (.adt T (αs.map LftVar.ofOpt) τs)) (shareIn ι (ctorTy T_d T αs τs k)) :=
@@ -315,22 +357,33 @@ theorem nfz_adt {w : W} {b : Shape} {k : Nat} {xs : List (Share CAtom BCK Shape)
     NFz w (.con b k xs) (shareIn ι (.adt T (αs.map LftVar.ofOpt) τs)) (shareIn ι (ctorTy T_d T αs τs k)) :=
   fun v _ h => leF_iff.2 fun t ht => by
   have m := leF_iff.1 h t ht
-  rw [shareIn_adt', Share.hdR_nom, unfold_shareIn_adt hd, declAlts_eq hD hd hlen] at m
-  have hne : instAlts ι T_d αs τs ≠ [] := by
-    intro e; rw [e] at m
+  rw [shareIn_adt'] at m
+  simp only [Share.hdR] at m
+  cases eh : Leaf.unfoldEx (Shape.adt T (τs.map ι.shapeOf)) (BCLeaf.args (ι.argSks τs))
+      (ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)) with
+  | nil =>
+    rw [eh] at m
     rcases m with ⟨hh, -⟩ | m
-    · simp [Share.hdR, Head.hollow] at hh
-    · simp [Share.hdR, Head.MatchSfQ, Head.isAbsurd] at m
-  rw [Share.hdR_variant hne] at m
-  rcases m with ⟨hh, -⟩ | m
-  · simp [Head.hollow] at hh
-  obtain ⟨rfl, hall⟩ := m
-  obtain ⟨⟨n', ys⟩, ha', e, hf⟩ := hall _ (List.mem_singleton_self _)
-  simp only at e hf; subst e
-  obtain ⟨-, e⟩ := instAlts_mem (T := T) ha'
-  rw [e]
-  exact .inr ⟨rfl, fun a ha => by
-    rw [List.mem_singleton] at ha; subst ha; exact ⟨_, List.mem_singleton_self _, rfl, hf⟩⟩
+    · simp [Head.ofNomAlts, Head.hollow] at hh
+    · simp [Head.ofNomAlts, Head.MatchSfQ, Head.isAbsurd] at m
+  | cons x xs' =>
+    rw [eh] at m; simp only [Head.ofNomAlts] at m
+    split_ifs at m with hz
+    · rcases m with ⟨hh, -⟩ | m
+      · simp [Head.hollow] at hh
+      obtain ⟨rfl, hall⟩ := m
+      obtain ⟨a', ha', en, hf⟩ := hall _ (List.mem_singleton_self _)
+      obtain ⟨alt, halt', h0, rfl⟩ := NomAlt.mem_toPlain_iff.1 ha'
+      rw [unfoldEx_alt0_eq_ctor hD hd hlen h0 (eh ▸ halt') en.symm]
+      exact .inr ⟨rfl, fun a ha => by
+        rw [List.mem_singleton] at ha; subst ha; exact ⟨_, List.mem_singleton_self _, rfl, hf⟩⟩
+    · rcases m with ⟨hh, -⟩ | m
+      · simp [Head.hollow] at hh
+      obtain ⟨rfl, hall⟩ := m
+      obtain ⟨alt, halt', en, h0, hf⟩ := hall _ (List.mem_singleton_self _)
+      rw [unfoldEx_alt0_eq_ctor hD hd hlen h0 (eh ▸ halt') en.symm]
+      exact .inr ⟨rfl, fun a ha => by
+        rw [List.mem_singleton] at ha; subst ha; exact ⟨_, List.mem_singleton_self _, rfl, hf⟩⟩
 
 end Decl
 

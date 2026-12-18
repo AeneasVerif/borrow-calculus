@@ -18,8 +18,10 @@ namespace BorrowCheck.BL.RawI
 open Iris Iris.BI Timed IslandsI
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)]
+  [IslandsExTok GF] [IslandsTokBind GF (LCode Loc K B)] [LeafI GF K]
   [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
+  [IslandsEx GF (LCode Loc K B) interpI]
 
 local notation "T" => tProp GF (LCode Loc K B)
 
@@ -306,15 +308,17 @@ theorem focus_ptr_xO [IslandsFin GF (LCode Loc K B) interpI] : solidN τ ∗ own
     sep_mono_right (sep_mono_right only_elim)))
 
 /-- `deref_own` with the hole exposed: the way back is quiet at the island's level, at the place. -/
-theorem deref_ownQ [IslandsFin GF (LCode Loc K B) interpI] {C P : Share CAtom K B} {L : Layout B} : alive a.atom ∗ ownI (.life (.edit C P) a (.none L)) ℓ ⊢@{T}
+theorem deref_ownQ [IslandsFin GF (LCode Loc K B) interpI] [IslandsOpenTriv GF (LCode Loc K B) interpI]
+    {C P : Share CAtom K B} {L : Layout B} : openable a.atom ∗ ownI (.life (.edit C P) a (.none L)) ℓ ⊢@{T}
     upd iprop(∃ l, ownG l C ℓ ∗ HoleQ l ℓ iprop(∀ C', ownG l C' ℓ -∗
       upd (ownP true (.life (.edit C' P) a (.none L)) ℓ))) := by
   iintro ⟨#Ha, HO⟩
   imod (edit_dnf_open (GF := GF) (C := C) (P := P) (a := a) (L := L) (ℓ := ℓ)) $$ [HO]
     with ⟨%C₁, %P₁, %a₁, %σ₁, %hl₁, #Ha₁, HC, #HFc, Hb, HR⟩
   · isplitl []; iexact Ha; iexact HO
+  ihave #Hal₁ := (Timed.openable_alive (a := a₁.atom) : _ ⊢@{T} _) $$ Ha₁
   ihave HR := rawI_shed (GF := GF) (a := a₁) (C := C₁) (P := P₁) (ℓ := ℓ) hl₁ $$ [HR]
-  · isplitl []; iexact Ha₁; isplitl []; iexact HFc; iexact HR
+  · isplitl []; iexact Hal₁; isplitl []; iexact HFc; iexact HR
   imod HR
   ihave HD := deref_raw (GF := GF) (a := a₁) (C := C₁) (P := P₁) (L := L) (ℓ := ℓ) $$ [HR]
   · isplitl []; iexact Ha₁; iexact HR
@@ -350,19 +354,21 @@ theorem edit_way_back {P : Share CAtom K B} {L : Layout B} {ℓ' : Loc} {l : ℚ
   iapply HB $$ %(Share.life (.edit C' P) a (.none L)) %⟨rfl, rfl⟩ Hp
   iapply (ownP_weaken (GF := GF) (τ := Share.life (.edit C' P) a (.none L)) (ℓ := ℓ')); iexact HK
 
-/-- Through the pointer of a live mutable borrow under `g`: the way back is quiet at the island's level, at the
+/-- Through the pointer of an openable mutable borrow under `g`: the way back is quiet at the island's level, at the
     pointee. -/
-theorem focus_edit_xQ [IslandsFin GF (LCode Loc K B) interpI] {C P : Share CAtom K B} {L : Layout B} :
-    alive a.atom ∗ ownO g (.ptr b (.life (.edit C P) a (.none L))) ℓ ⊢@{T} upd iprop(∃ ℓ' l,
+theorem focus_edit_xQ [IslandsFin GF (LCode Loc K B) interpI] [IslandsOpenTriv GF (LCode Loc K B) interpI]
+    {C P : Share CAtom K B} {L : Layout B} :
+    openable a.atom ∗ ownO g (.ptr b (.life (.edit C P) a (.none L))) ℓ ⊢@{T} upd iprop(∃ ℓ' l,
       liftI (Mem.ptr ℓ b ℓ' L) ∗ ownG l C ℓ' ∗
       HoleQ l ℓ' iprop(∀ C', liftI (Mem.ptr ℓ b ℓ' L) -∗ ownG l C' ℓ' -∗
         upd (ownO g (.ptr b (.life (.edit C' P) a (.none L))) ℓ))) := by
   have hf := focus_ptr_xQ (GF := GF) (g := g) (τ := .life (.edit C P) a (.none L)) (b := b) (ℓ := ℓ)
   rw [show (Share.life (.edit C P) a (.none L)).layout = L by simp [Share.layout]] at hf
   iintro ⟨#Ha, HO⟩
+  ihave #Hal := (Timed.openable_alive (a := a.atom) : _ ⊢@{T} _) $$ Ha
   ihave HF := hf $$ [HO]
   · isplitl []
-    · iapply (solidN_edit (GF := GF) (Loc := Loc) (C := C) (P := P) (a := a) (L := L)); iexact Ha
+    · iapply (solidN_edit (GF := GF) (Loc := Loc) (C := C) (P := P) (a := a) (L := L)); iexact Hal
     · iexact HO
   imod HF with ⟨%ℓ', Hp, HE, HB⟩
   ihave HD := deref_ownQ (GF := GF) (a := a) (C := C) (P := P) (L := L) (ℓ := ℓ') $$ [HE]

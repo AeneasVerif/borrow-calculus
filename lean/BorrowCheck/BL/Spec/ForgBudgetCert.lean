@@ -75,6 +75,44 @@ theorem shareIn_declI (ι : Interp A) (T_d : TypeDecl) (αs : List (Option Lifet
   rw [hck, hca]
   rfl
 
+/-- A declaration constructor read at an instance with arbitrary existential witnesses `γs`. -/
+def declIEx (ι : Interp A) (T_d : TypeDecl) (C : Constructor) (αs : List (Option Lifetime)) (τs : List Ty)
+    (γs : Fin C.exists.length → A) : Interp A where
+  lft := declLftExists T_d C (ι.lft none) (αs.map ι.lft) γs
+  sym := fun _ _ => default
+  args := (instI ι T_d τs).args
+
+theorem shareIn_declIEx (ι : Interp A) (T_d : TypeDecl) (C : Constructor) (αs : List (Option Lifetime))
+    (τs : List Ty) (γs : Fin C.exists.length → A) (υ : Ty) :
+    shareR (declLftExists T_d C (ι.lft none) ((αs.map ι.lft ++ ι.argAtoms τs).take
+        ((αs.map ι.lft ++ ι.argAtoms τs).length - declCodeLen (ι.argSks τs))) γs) (declShp T_d (τs.map ι.shapeOf))
+      (declCk T_d (ι.argSks τs)) (declCa T_d (ι.argSks τs) (αs.map ι.lft ++ ι.argAtoms τs))
+      (declTy T_d (τs.map ι.shapeOf) (τs.map (shareIn ι))) (fun _ _ => default) υ =
+      shareIn (declIEx ι T_d C αs τs γs) υ := by
+  have hdl := (declLfts_app (l := αs.map ι.lft) (argAtoms_length ι τs)).1
+  simp only [declLfts] at hdl
+  rw [hdl]
+  have hck : declCk T_d (ι.argSks τs) = (instI ι T_d τs).args.codeSk := by
+    funext a
+    simp only [declCk, instI, TyArgs.codeSk, Interp.argSks]
+    rcases T_d.tyIdx a with _ | j
+    · rfl
+    · simp only [List.getD_eq_getElem?_getD, List.getElem?_map]
+      cases τs[j]? <;> rfl
+  have hca : declCa T_d (ι.argSks τs) (αs.map ι.lft ++ ι.argAtoms τs) = (instI ι T_d τs).args.codeAtoms := by
+    funext a
+    have hdr : (αs.map ι.lft ++ ι.argAtoms τs).drop
+        ((αs.map ι.lft ++ ι.argAtoms τs).length - declCodeLen (ι.argSks τs)) = ι.argAtoms τs := by
+      rw [List.length_append, argAtoms_length, Nat.add_sub_cancel, List.length_map, ← List.length_map (f := ι.lft),
+        List.drop_left]
+    simp only [declCa, instI, TyArgs.codeAtoms, hdr, blocks_argAtoms]
+    rcases T_d.tyIdx a with _ | j
+    · rfl
+    · simp only [List.getD_eq_getElem?_getD, List.getElem?_map]
+      cases τs[j]? <;> rfl
+  rw [hck, hca]
+  rfl
+
 theorem declI_ty_forget {D : DeclCtx} (hD : D.WellFormed) {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d)
     {ι : Interp A} {αs : List (Option Lifetime)} {τs : List Ty} (hlτ : T_d.typeVars.length = τs.length) {a : String}
     (ha : TyVarForget T_d.tyVarCtx a) :
@@ -104,28 +142,47 @@ theorem fieldPay_succ_of {D : DeclCtx} [AdtsDecls D] (hD : D.WellFormed) {R : W 
     (hargs : ∀ j (hj : j < τs.length), T_d.varIsForget j = true → Ar (n + 1) w (shareIn ι τs[j])) :
     ∀ v, w ≤ v → PayN (R v) (dead v) (n + 1) (shareIn ι (.adt T (αs.map LftVar.ofOpt) τs)) := by
   intro v hv o ho
-  obtain ⟨hc, -, -, -, -, hF, -⟩ := hD.typeDecl hd
-  have hmd := models_decl hc hd hm hl
-  have hA : ∀ a, TyVarForget T_d.tyVarCtx a → Ar n w ((declI ι T_d αs τs).args.ty a) := fun a ha => by
-    obtain ⟨j, hj, hf, he⟩ := declI_ty_forget hD hd hlτ ha
+  obtain ⟨hc, -, -, -, -, hF, -, -⟩ := hD.typeDecl hd
+  have hA : ∀ a, TyVarForget T_d.tyVarCtx a → Ar n w ((instI ι T_d τs).args.ty a) := fun a ha => by
+    obtain ⟨j, hj, hf, he⟩ := declI_ty_forget (αs := αs) hD hd hlτ ha
+    change Ar n w ((declI ι T_d αs τs).args.ty a)
     rw [he]; exact hdn _ _ _ (hargs j hj hf)
   rw [shareIn_adt'] at ho
   cases ho with
-  | nom ha hσ hdue =>
-    rw [unfold_shareIn_adt hd] at ha
-    simp only [declAlts, List.mem_mapIdx] at ha
-    obtain ⟨k, hk, rfl⟩ := ha
-    simp only [Constructor.types, List.map_map, List.mem_map, Function.comp_apply] at hσ
-    obtain ⟨f, hf, rfl⟩ := hσ
-    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hf
-    have hk' : T_d.ctor k = T_d.constructors[k] := by simp [TypeDecl.ctor, List.getElem?_eq_getElem hk]
-    have hder := hF k hk i (by rw [hk']; exact hi)
-    simp only [hk'] at hder
-    rw [shareIn_declI] at hdue
-    have hD' : Adts.decls.WellFormed := AdtsDecls.decls_eq (D := D) ▸ hD
-    exact FS _ _ _ (declI ι T_d αs τs) w hder (hD.ctor_wellFormed hd k (by
-        simp only [Constructor.types, hk']; exact List.mem_map_of_mem hf)) (List.finite_toSet _)
-      (readsOn_instI hD' hfin hR fun τ h => AdtsDecls.decls_eq (D := D) ▸ hτ τ h) hmd hA v hv o hdue
+  | @nom _ _ _ _ _ alt γs σ _ ha hσ hdue =>
+    rw [unfoldEx_shareIn_adt hd] at ha
+    obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.1 ha
+    have hk' : k < T_d.constructors.length := by simpa [declAltsEx] using hk
+    have hctor : T_d.constructors[k] = T_d.ctor k := by simp [TypeDecl.ctor, List.getElem?_eq_getElem hk']
+    have heq := declAltsEx_getElem T_d (τs.map ι.shapeOf) (ι.argSks τs) (ι.lft none)
+      (αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)) hk'
+    have hstep : ∀ (alt' : NomAlt A BCLeaf Shape)
+        (e : alt' = (declAltsEx T_d (τs.map ι.shapeOf) (ι.argSks τs) (ι.lft none)
+          (αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)))[k]'hk)
+        (γs : Fin alt'.exCount → A), σ ∈ alt'.inst γs → R v o.1 o.2 := by
+      intro alt' e γs hmem
+      rw [heq] at e; subst e
+      rw [declAltsEx_inst T_d (τs.map ι.shapeOf) (ι.argSks τs) (ι.lft none)
+        (αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)) hk' γs] at hmem
+      obtain ⟨υ, hυ, rfl⟩ := List.mem_map.1 hmem
+      have hgo : ∀ (C : Constructor) (eC : C = T_d.ctor k) (γs : Fin C.exists.length → A)
+          (hυ' : υ ∈ C.types),
+          (shareR (declLftExists T_d C (ι.lft none) ((αs.map ι.lft ++ ι.argAtoms τs).take
+              ((αs.map ι.lft ++ ι.argAtoms τs).length - declCodeLen (ι.argSks τs))) γs)
+            (declShp T_d (τs.map ι.shapeOf)) (declCk T_d (ι.argSks τs))
+            (declCa T_d (ι.argSks τs) (αs.map ι.lft ++ ι.argAtoms τs))
+            (declTy T_d (τs.map ι.shapeOf) (τs.map (shareIn ι))) (fun _ _ => default) υ).DueN (dead v) n o →
+          R v o.1 o.2 := by
+        rintro C rfl γs hυ' hdue'
+        rw [shareIn_declIEx] at hdue'
+        have hder := hF.types hk' hυ'
+        have hmd := models_declEx hc γs hd hm hl
+        have hD' : Adts.decls.WellFormed := AdtsDecls.decls_eq (D := D) ▸ hD
+        exact FS _ _ _ (declIEx ι T_d (T_d.ctor k) αs τs γs) w hder (hD.ctor_wellFormed hd k hυ')
+          (List.finite_toSet _) (readsOn_instI hD' hfin hR fun τ h => AdtsDecls.decls_eq (D := D) ▸ hτ τ h)
+          hmd hA v hv o hdue'
+      exact hgo T_d.constructors[k] hctor γs hυ hdue
+    exact hstep _ rfl γs hσ
 
 theorem fieldPay_succ {D : DeclCtx} [AdtsDecls D] (hD : D.WellFormed) {R : W → Sh A → Sh A → Prop} {n : Nat}
     (FS : ∀ (Δ' : TyVarCtx) (Γ' : LftCtx) (φ : Ty) (ι' : Interp A) (w' : W), Forgettable D Δ' Γ' ∅ false φ →

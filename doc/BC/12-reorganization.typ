@@ -332,6 +332,46 @@ $
 $
 ]
 
+*Folding:* we use this predicate to fold ADT constructors that use existential
+lifetimes.
+Judgement $#jfold($cal(D)$, $Delta$, $Gamma$, $#ov($gamma_l$)$, $tau$, $tau'$)$ folds the
+constructor application $tau$ into the ADT $tau'$, binding its existential lifetimes to
+$#ov($gamma_l$)$.
+
+#figure(
+  $ #nrule(
+    name: [Fold-Cons],
+    $#dlookup($cal(D)$, $Tau$) = T_d
+      quad n < #dfield($T_d$, "constructors").#kw("length")$,
+    $#ov($alpha'^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
+    $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
+      quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
+    $#ov($gamma_l$).#kw("length") = #dconsexists($T_d$, $n$).#kw("length")
+      quad #pnodup($#ov($gamma_l$)$)$,
+    $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
+      #dat($T_d$, "typeVars", $j$) |-> tau'_j,
+      #dconsexistsat($T_d$, $n$, $l$) |-> gamma_l}$,
+    $#ov($upsilon_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
+    $forall k. quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $upsilon_k$,
+      $#tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$)$,
+    $#jfold($cal(D)$, $Delta$, $Gamma$, $#ov($gamma_l$)$,
+      $#tcons($Tau$, $n$, $#ov($tau_j$)$, $#ov($upsilon_k$)$)$,
+      $#tadt[$Tau$][$#ov($alpha'^?_i$)$][$#ov($tau'_j$)$]$)$,
+  ) $,
+  caption: [Folding a constructor application],
+)
+
+*Borrow/loan-free paths:* $#pnoborrowloanpath($tau$, $Pi$)$ states that $Pi$ doesn't go
+through borrows or loans (only box dereferences and field projections):
+$
+  #pnoborrowloanpath($tau$, $#pempty$) &::= #kw("true") \
+  #pnoborrowloanpath($#tbox($tau$)$, $* :: Pi$) &::= #pnoborrowloanpath($tau$, $Pi$) \
+  #pnoborrowloanpath($(#ov($tau_i$))$, $.i :: Pi$) &::= #pnoborrowloanpath($tau_i$, $Pi$) \
+  #pnoborrowloanpath($#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_f$)$)$, $.f :: Pi$)
+    &::= #pnoborrowloanpath($upsilon_f$, $Pi$)
+$
+and $#pnoborrowloanpath($tau$, $Pi$) ::= #kw("false")$ otherwise.
+
 The reorganization rules are:
 
 For a function $sigma : #kw("Lifetime") arrow #kw("Lifetime")$, the notation
@@ -405,6 +445,64 @@ to every type in the environment.
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
+      name: [Reorg-Fold],
+      $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $tau$, $pi$)
+        quad #jfold($cal(D)$, $Delta$, $Gamma$, $#ov($gamma_l$)$, $tau$, $tau'$)$,
+      ${#ov($gamma_l$)} subset.eq Gamma.#kw("live")
+        quad {#ov($gamma_l$)} inter Gamma.#kw("frozen") = emptyset$,
+      $forall (alpha <= beta) in Gamma.#kw("constraints"), thin
+        alpha != beta arrow.r.double alpha in.not {#ov($gamma_l$)} and beta in.not {#ov($gamma_l$)}$,
+      $#ov($gamma_l$) != [] arrow.r.double #pendable($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
+      $#jwrite($Omega$, $pi$, $tau'$, $Omega'$)
+        quad Gamma' = #lkill($Gamma$, ${#ov($gamma_l$)}$)$,
+      $forall (x arrow.r.bar tau'') in Omega', thin #jallvalid($Gamma'$, $tau''$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Reorg-Unfold],
+      $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$,
+        $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$, $pi$)$,
+      $#dlookup($cal(D)$, $Tau$) = T_d
+        quad #dfield($T_d$, "constructors").#kw("length") = 1$,
+      $#pfreshv($#dconsexists($T_d$, $0$).#kw("length")$, $#ov($gamma$)$, $#plfts($Gamma$)$)
+        quad Gamma' = #lextend($Gamma$, $#ov($gamma$)$, $emptyset$)$,
+      $#jwrite($Omega$, $pi$,
+        tcons($Tau$, $0$, $#ov($tau$)$,
+          $(#dfieldtypes($T_d$, $0$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($gamma$)$))$),
+        $Omega'$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Reorg-Forget-MutableBorrow],
+      $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $#tmutb($beta$, $tau_p$, $tau_c$)$, $pi$)$,
+      $#ov($Pi_k$).#kw("length") = #ov($#ov($gamma$)_k$).#kw("length") = n
+        quad tau_0 = tau_c
+        quad H = {#ov($gamma$)_0 #pconcat dots #pconcat #ov($gamma$)_(n-1)}$,
+      $forall k < n. quad #pnoborrowloanpath($tau_k$, $Pi_k$)
+        quad #jreadty($tau_k$, $Pi_k$, $upsilon_k$)
+        quad #jfold($cal(D)$, $Delta$, $#lkill($Gamma$, $beta$)$, $#ov($gamma$)_k$,
+          $upsilon_k$, $upsilon'_k$)
+        quad #jwritety($tau_k$, $Pi_k$, $upsilon'_k$, $tau_(k+1)$)$,
+      $#pnodup($#ov($gamma$)_0 #pconcat dots #pconcat #ov($gamma$)_(n-1)$)
+        quad H subset.eq Gamma.#kw("live")
+        quad H inter Gamma.#kw("frozen") = emptyset
+        quad beta in.not H$,
+      $forall (alpha <= alpha') in Gamma.#kw("constraints"), thin
+        alpha != alpha' arrow.r.double alpha in.not H and alpha' in.not H$,
+      $H inter (#plfts($tau_n$) union #plfts($tau_p$)) = emptyset
+        quad H != emptyset arrow.r.double #pendable($cal(D)$, $Delta$, $Gamma$, $Omega$)$,
+      $#jsubtype($cal(D)$, $Delta$, $#lkill($Gamma$, $beta$)$, $emptyset$, $tau_n$, $tau_p$)$,
+      $#jforgetbc($cal(D)$, $Delta$, $#lextendc($Gamma$, ${beta <= gamma | gamma in H}$)$,
+        $emptyset$, $#kw("true")$, $tau_c$)$,
+      $#jwrite($Omega$, $pi$, $#tbot($#tmutb($beta$, $tau_p$, $tau_c$)$)$, $Omega'$)
+        quad Gamma' = #lkill($Gamma$, $H$)$,
+      $forall (x arrow.r.bar tau') in Omega', thin #jallvalid($Gamma'$, $tau'$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
       name: [Reorg-FreshSymbolic],
       $s in.not #symbof($Omega$)
         quad #jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $tau_"lit"$, $pi$)$,
@@ -438,6 +536,54 @@ to every type in the environment.
   ),
   caption: [Reorganization rules],
 )
+
+Reorg-Fold folds a constructor application with existential lifetimes
+$#ov($gamma_l$)$, which must not be used anywhere else.
+Reorg-Unfold unfolds a structure type, revealing its existential lifetimes as fresh lifetimesx.
+We use Reorg-Forget-MutableBorrow to forget a mutable borrow: this is the most powerful
+operation, as it allows folding existential lifetimes below the mutable borrow
+_while assuming they outlive the borrow's lifetime_.
+
+#info[
+The two rules that consume lifetimes (Reorg-Fold and Reorg-Forget-MutableBorrow) require the
+input environment to be endable: we need this in the simulation proofs of the function calls.
+
+Counter-example:
+
+```rust
+struct S {
+  exists 'a,
+  b : Box<mut_loan 'a u32>,
+}
+
+fn g(s : S) {
+  // Unfold s, revealing 'a as a fresh 'a2:
+  // s -> S { b : Box<mut_loan 'a2 u32> }
+  // End 'a2:
+  // s -> S { b : Box<u32> }
+  *s.b = 1; // or drop the box
+}
+
+fn f() {
+  let b = Box::new(0);
+  let p0 = &mut *b; // fresh lifetime 'a
+  // b  -> Box<mut_loan 'a u32>
+  // p0 -> &'a mut u32
+  let p1 = &mut *p0; // fresh lifetime 'c
+  // p0 -> &'a mut (u32 | mut_loan 'c u32)
+  // p1 -> &'c mut u32
+  // Shorten the lifetime of p0 to ∅:
+  // p0 -> &∅ mut (u32 | mut_loan 'c u32)
+  // p0 no longer mentions 'a: we lost the link between 'a and its reborrow.
+  // p0 is not endable as we don't have mut_loan 'c u32 <= u32.
+  let s = S { b : move b };
+  // Without the endability premise, we can fold s back, hiding 'a.
+  // s -> S
+  g(move s);
+  let x = *p1; // p1 is still live for BC
+}
+```
+]
 
 #info[
 We use symbolic values (and the rules Reorg-FreshSymbolic and

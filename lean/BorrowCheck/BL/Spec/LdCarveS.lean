@@ -70,8 +70,13 @@ theorem Share.hdR_of_hd_edit {d : A → Bool} : ∀ {σ : Share A K B} {C P : Sh
   | .val _, _, _, _, _, _, h | .empty _, _, _, _, _, _, h | .tuple _, _, _, _, _, _, h
   | .ptr _ _, _, _, _, _, _, h | .none _, _, _, _, _, _, h | .fn _ _ _, _, _, _, _, _, h => by simp [Share.hd] at h
   | .variant _ [], _, _, _, _, _, h | .variant _ (_ :: _), _, _, _, _, _, h => by simp [Share.hd] at h
+  | .ex _ σ, _, _, _, _, _, h => by
+    simp only [Share.hd] at h; cases e : σ.hd d <;> rw [e] at h <;> simp [Head.ofEx] at h
   | .nom b kc as σs, _, _, _, _, _, h => by
-    simp only [Share.hd] at h; cases e : Leaf.unfold b kc as σs <;> rw [e] at h <;> simp [Head.ofAlts] at h
+    simp only [Share.hd] at h
+    cases e : Leaf.unfoldEx b kc as σs with
+    | nil => rw [e] at h; simp [Head.ofNomAlts] at h
+    | cons x xs => rw [e] at h; simp only [Head.ofNomAlts] at h; split_ifs at h
   | .pin _ σ, _, _, _, _, _, h => by
     rw [Share.hd_pin] at h; rw [Share.hdR_pin]; exact Share.hdR_of_hd_edit h
   | .life π a σ, _, _, _, _, _, h => by

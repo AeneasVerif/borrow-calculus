@@ -24,7 +24,7 @@ section Root
 open BorrowCheck.BC FromBC
 
 variable [Adts] {GF : BundledGFunctors} {Loc Val : Type} [LocGeom Loc] [Mem GF Loc Val Shape] [DecidableEq Loc]
-  [IslandsTok GF (LCode Loc BCK Shape)] [IslandsIdxTok0 GF (LCode Loc BCK Shape)] [LeafI GF BCK] [IslandsG GF (LCode Loc BCK Shape) interpI]
+  [IslandsTok GF (LCode Loc BCK Shape)] [IslandsIdxTok0 GF (LCode Loc BCK Shape)] [IslandsExTok GF] [LeafI GF BCK] [IslandsG GF (LCode Loc BCK Shape) interpI]
   [IslandsO GF (LCode Loc BCK Shape) interpI] [SeatReads GF (LCode Loc BCK Shape) Loc interpI]
   [IslandsIdxTok GF (LCode Loc BCK Shape) interpI] [IslandsIdx GF (LCode Loc BCK Shape) interpI]
   [IslandsFin GF (LCode Loc BCK Shape) interpI] [IslandsIdxW GF (LCode Loc BCK Shape) interpI]
@@ -56,8 +56,15 @@ theorem hollow_hd_show {d : CAtom → Bool} :
   | .variant _ alts, _, _, h, _ => by cases alts <;> simp [Share.hd] at h
   | .ptr _ _, _, _, h, _ => by simp [Share.hd] at h
   | .none _, _, _, h, _ => by simp [Share.hd] at h
-  | .nom _ _ _ _, _, _, h, _ => by unfold Share.hd Head.ofAlts at h; split at h <;> simp at h
+  | .nom _ _ _ _, _, _, h, _ => by
+    unfold Share.hd Head.ofNomAlts at h
+    split at h
+    · simp at h
+    · split at h <;> simp at h
   | .fn _ _ _, _, _, h, _ => by simp [Share.hd] at h
+  | .ex _ _, _, _, h, _ => by
+    unfold Share.hd Head.ofEx at h
+    split at h <;> simp at h
 
 theorem match_layout_lend {le : Rel World CAtom BCK Shape} {v : World} {h h' : Head CAtom BCK Shape}
     (hl : HdLend h') (m : h.Match le v h') : h.layout = h'.layout := by
@@ -137,6 +144,22 @@ theorem lives_facts {ι : Interp CAtom} {Γ : LftCtx} :
     DeadAll (GF := GF) (Loc := Loc) (fun m => ∃ α, LftDead Γ α ∧ m = ι.lft α) ∗
       AliveAll (GF := GF) (Loc := Loc) (fun m => ∃ α, LftLiveOpt Γ α ∧ m = ι.lft α) := by
   unfold DeadAll AliveAll
+  iintro ⟨#Hl, #Hd⟩
+  isplitl []
+  · imodintro; iintro %m %hm
+    obtain ⟨α, hα, rfl⟩ := hm
+    iapply Hd; ipureintro; exact ⟨α, hα, rfl⟩
+  · imodintro; iintro %m %hm
+    obtain ⟨α, hα, rfl⟩ := hm
+    cases α with
+    | none => exact hα.elim
+    | some β => iapply Hl; ipureintro; exact ⟨β, hα, rfl⟩
+
+theorem lives_facts_open {ι : Interp CAtom} {Γ : LftCtx} :
+    iprop(□ (∀ b, ⌜liveIn ι Γ b⌝ → Timed.openable b) ∗ □ (∀ b, ⌜∃ β, LftDead Γ β ∧ (ι.lft β).atom = b⌝ → †b)) ⊢@{TP}
+    DeadAll (GF := GF) (Loc := Loc) (fun m => ∃ α, LftDead Γ α ∧ m = ι.lft α) ∗
+      OpenableAll (GF := GF) (Loc := Loc) (fun m => ∃ α, LftLiveOpt Γ α ∧ m = ι.lft α) := by
+  unfold DeadAll OpenableAll
   iintro ⟨#Hl, #Hd⟩
   isplitl []
   · imodintro; iintro %m %hm

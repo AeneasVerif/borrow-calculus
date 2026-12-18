@@ -4019,7 +4019,7 @@ private theorem subtypeBlock_arityOk_iffAux {D : DeclCtx} (hD : D.WellFormed) {�
         exact ⟨T_d, hd, harity.trans hlenτ.symm, hargsIff.mpr hargs, hfieldsIff.mpr hfields⟩
   case consAdt =>
       intros
-      rename_i he0 he1 hd _ hlenτ hargs _ hf hlenυ _ ihf _
+      rename_i he0 he1 hd _ hlenτ hargs _ hf hlenυ _ ihf _ _
       subst he0; subst he1; subst hf
       have hargsIff := Tys.ArityOk.congr hlenτ
         (fun j hj => Compat.arityOk_iff hD (hargs j hj))
@@ -4035,7 +4035,7 @@ private theorem subtypeBlock_arityOk_iffAux {D : DeclCtx} (hD : D.WellFormed) {�
           hfieldsIff.mpr (TypeDecl.fieldTypes_arityOk hD hd hargs')⟩
   case adtStruct =>
       intros
-      rename_i he0 he1 hd _ _ hlenτ hargs hf hlenυ _ ihf _
+      rename_i he0 he1 hd _ _ hlenτ hargs hf hlenυ _ ihf _ _
       subst he0; subst he1; subst hf
       have hargsIff := Tys.ArityOk.congr hlenτ
         (fun j hj => Compat.arityOk_iff hD (hargs j hj))
@@ -4200,7 +4200,7 @@ private theorem subtypeBlock_arityOk_iffAux {D : DeclCtx} (hD : D.WellFormed) {�
         exact ⟨T_d, hd, harity.trans hlenτ.symm, hargsIff.mpr hargs,
           hiff.mpr (hfieldsIff.mpr hfields)⟩
   case variantsAdt =>
-      intro _ _ _ _ _ _ T_d αs' τs τs' V _ he₀ he₁ hd _ hlenτ _ hτs _ hσ hlen _ ih
+      intro _ _ _ _ _ _ T_d αs' τs τs' V _ he₀ he₁ hd _ hlenτ _ hτs _ _ hσ hlen _ ih
       subst he₀; subst he₁; subst hσ
       have hargsIff := Tys.ArityOk.congr hlenτ (fun j hj => Compat.arityOk_iff hD (hτs j hj))
       simp only [Ty.ArityOk]
@@ -4689,7 +4689,7 @@ private theorem subtypeBlock_closed_iffAux {D : DeclCtx} (hD : D.WellFormed) {Δ
       exact and_congr hargsIff hfieldsIff
   case consAdt =>
       intros
-      rename_i he0 he1 hd _ hlenτ hargs _ hf hlenυ _ ihf _
+      rename_i he0 he1 hd _ hlenτ hargs _ hf hlenυ _ ihf _ _
       subst he0; subst he1; subst hf
       refine ⟨?_, fun _ _ => trivial⟩
       have hargsIff := Tys.closed_congr_compat hD hlenτ hargs
@@ -4700,7 +4700,7 @@ private theorem subtypeBlock_closed_iffAux {D : DeclCtx} (hD : D.WellFormed) {Δ
           (Tys.LC_iff.mpr (TypeDecl.fieldTypes_closed hD hd (Tys.LC_iff.mp h.2)))⟩⟩
   case adtStruct =>
       intros
-      rename_i he0 he1 hd _ _ hlenτ hargs hf hlenυ _ ihf _
+      rename_i he0 he1 hd _ _ hlenτ hargs hf hlenυ _ ihf _ _
       subst he0; subst he1; subst hf
       refine ⟨?_, fun _ _ => trivial⟩
       have hargsIff := Tys.closed_congr_compat hD hlenτ hargs
@@ -4873,7 +4873,7 @@ private theorem subtypeBlock_closed_iffAux {D : DeclCtx} (hD : D.WellFormed) {Δ
         Variants.forall_singleton_iff hn hnone (Tys.ClosedIn [])]
       exact and_congr hargsIff hfIff
   case variantsAdt =>
-      intro _ _ _ _ _ _ T_d αs' τs τs' V _ he₀ he₁ hd _ hlenτ _ hτs _ hσ hlen _ ih
+      intro _ _ _ _ _ _ T_d αs' τs τs' V _ he₀ he₁ hd _ hlenτ _ hτs _ _ hσ hlen _ ih
       subst he₀; subst he₁; subst hσ
       refine ⟨?_, fun _ _ => trivial⟩
       have hargsIff := Tys.closed_congr_compat hD hlenτ hτs
@@ -5763,7 +5763,7 @@ private theorem subtypeBlock_wellFormedL_compatAux {D : DeclCtx} (hD : D.WellFor
       exact ⟨cons_wfRel hD hlenτ hargs hlenυ (fun k hk => (ihf k hk).1), fun _ _ => trivial⟩
   case consAdt =>
       intro _ _ _ _ _ T T_d n αs' τs τs' υs τf
-        he0 he1 hd hlenα hlenτ hargs hn hf hlenυ _ ihf harity
+        he0 he1 hd hlenα hlenτ hargs hn hf hlenυ _ ihf harity _
       subst he0; subst he1; subst hf
       refine ⟨fun hc₀ hc₁ => ?_, fun _ _ => trivial⟩
       have hτc' : ∀ v ∈ τs', v.Closed := by
@@ -5787,7 +5787,7 @@ private theorem subtypeBlock_wellFormedL_compatAux {D : DeclCtx} (hD : D.WellFor
         fun hw => (Compat.wellFormedL_iff hD (bwd hw) (by lcv_close)).mpr hw⟩, fwd⟩
   case adtStruct =>
       intro _ _ _ _ _ T T_d αs τs τs' υs τf
-        he0 he1 hd hlenα hone hlenτ hargs hf hlenυ _ ihf harity
+        he0 he1 hd hlenα hone hlenτ hargs hf hlenυ _ ihf harity _
       subst he0; subst he1; subst hf
       refine ⟨fun hc₀ hc₁ => ?_, fun _ _ => trivial⟩
       have hτc : ∀ v ∈ τs, v.Closed := by
@@ -6046,7 +6046,7 @@ private theorem subtypeBlock_wellFormedL_compatAux {D : DeclCtx} (hD : D.WellFor
       exact ⟨hiff.symm.trans hr.1,
         fun hw => (hcompat (hiff.mpr hw)).symm.trans (hr.2 (hiff.mpr hw))⟩
   case variantsAdt =>
-      intro _ _ _ _ _ T T_d αs' τs τs' V _ he0 he1 hd hlenα hlenτ harity hargs hV hσ hlenυ _ ihf
+      intro _ _ _ _ _ T T_d αs' τs τs' V _ he0 he1 hd hlenα hlenτ harity hargs hV hex hσ hlenυ _ ihf
       subst he0; subst he1; subst hσ
       refine ⟨fun hc₀ hc₁ => ?_, fun _ _ => trivial⟩
       have hc₀' := hc₀

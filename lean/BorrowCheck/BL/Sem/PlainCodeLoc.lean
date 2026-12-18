@@ -91,9 +91,6 @@ section Types
 
 variable [Adts] {D : DeclCtx}
 
-open Sound (unfold_adt getD_lt codeAtoms_len declLfts_app declCa_slots)
-open RawI (mem_declAlts)
-
 /-- The atoms of the lifetimes live in `Γ`. -/
 def liveIn (ι : Interp CAtom) (Γ : LftCtx) (a : Atom) : Prop := ∃ β, LftLive Γ β ∧ (ι.lft (some β)).atom = a
 

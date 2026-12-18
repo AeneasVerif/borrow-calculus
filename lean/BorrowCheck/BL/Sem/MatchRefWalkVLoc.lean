@@ -24,12 +24,15 @@ section WalkR
 open BorrowCheck.BC FromBC
 
 variable [Adts] {GF : BundledGFunctors} {Loc Val : Type} [LocGeom Loc] [Mem GF Loc Val Shape] [DecidableEq Loc]
-  [IslandsTok GF (LCode Loc BCK Shape)] [IslandsIdxTok0 GF (LCode Loc BCK Shape)] [LeafI GF BCK]
+  [IslandsTok GF (LCode Loc BCK Shape)] [IslandsIdxTok0 GF (LCode Loc BCK Shape)] [IslandsExTok GF]
+  [IslandsTokBind GF (LCode Loc BCK Shape)] [LeafI GF BCK]
   [IslandsG GF (LCode Loc BCK Shape) interpI]
-  [IslandsO GF (LCode Loc BCK Shape) interpI] [SeatReads GF (LCode Loc BCK Shape) Loc interpI]
+  [IslandsO GF (LCode Loc BCK Shape) interpI] [IslandsEx GF (LCode Loc BCK Shape) interpI]
+  [SeatReads GF (LCode Loc BCK Shape) Loc interpI]
   [IslandsIdxTok GF (LCode Loc BCK Shape) interpI] [IslandsIdx GF (LCode Loc BCK Shape) interpI]
   [IslandsFin GF (LCode Loc BCK Shape) interpI] [IslandsIdxW GF (LCode Loc BCK Shape) interpI]
   [IslandsIdxHead GF (LCode Loc BCK Shape) interpI]
+  [IslandsOpenTriv GF (LCode Loc BCK Shape) interpI]
 
 attribute [local instance] IslandsIdxTok.fzN_persistent IslandsIdxTok.root_persistent IslandsG.fin_persistent
 
@@ -267,7 +270,7 @@ theorem ref_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (L
     (hb : Leaf.isRef (K := BCK) b = true) (hβ : dead w β = false) :
     ∀ (ss : List SStepG) (σ : Share CAtom BCK Shape) (ℓ : Loc) (U : Share CAtom BCK Shape)
       (Zs : SLog Loc BCK Shape) (Ds : List Atom) (R : Share CAtom BCK Shape),
-      GetAtG (.ptr b (.life (.read U₁) β (.none L₁))) U ss → LiveP w U ss → (∀ a ∈ Ds, a ∈ w.dead) →
+      GetAtG (.ptr b (.life (.read U₁) β (.none L₁))) U ss → LiveP w U ss → OpenP w U ss → (∀ a ∈ Ds, a ∈ w.dead) →
       Res (finOf Zs) (· ∈ Ds) (σ, ℓ) R → w ⊩ R ≤ʳ U → σ.dnf (dead w) = true → KeyRP (σ, ℓ) ss →
       WalkG (Val := Val) n w S Zs Ds R (σ, ℓ)
         (fun c => RefHOutS (Val := Val) w S c U ss (.ptr b (.life (.read U₁) β (.none L₁))) b) := by
@@ -276,32 +279,36 @@ theorem ref_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (L
   intro ss
   induction ss with
   | nil =>
-    intro σ ℓ U Zs Ds R hG hl hD hR hle hdn hK
+    intro σ ℓ U Zs Ds R hG hl _ hD hR hle hdn hK
     refine walkG_stripV hb hβ hG hl (fun σ ℓ R hok hT hR hle hdn hK => ?_) σ ℓ R hR hle hdn hK
     cases hG
     rcases LookInv.shape_ptr (fun a h => hD a h) hok hh ⟨R, hR, hle⟩ with h | ⟨y, X, rfl⟩
     · exact absurd h hT
     exact walkG_cellV hβ hR hle hD hb
   | cons s ss ih =>
-    intro σ ℓ U Zs Ds R hG hl hD hR hle hdn hK
+    intro σ ℓ U Zs Ds R hG hl hop hD hR hle hdn hK
     cases s with
     | loan =>
       cases hG with | loan hG' =>
       cases hl with | loan hm hl' =>
+      cases hop with | loan hop' =>
       have hd : dead w _ = true := World.dead_iff.2 hm
-      exact walkG_mapO (ih σ ℓ _ Zs Ds R hG' hl' hD hR ((leR_dead_right_iff hd).1 hle) hdn
+      exact walkG_mapO (ih σ ℓ _ Zs Ds R hG' hl' hop' hD hR ((leR_dead_right_iff hd).1 hle) hdn
         (hK.tail (by intro h; cases h))) fun σ₁ => refHOutS_map (Val := Val) (c := (σ₁, ℓ)) (c' := (σ₁, ℓ))
           (fun _ _ _ hR => .loan hd hR) fun _ hr => .loan hr
     | shr =>
       cases hG with | shr hG' =>
       cases hl with | shr hl' =>
-      exact walkG_mapO (ih σ ℓ _ Zs Ds R hG' hl' hD hR (leR_show_iff.1 hle) hdn (hK.tail (by intro h; cases h)))
+      cases hop with | shr hop' =>
+      exact walkG_mapO (ih σ ℓ _ Zs Ds R hG' hl' hop' hD hR (leR_show_iff.1 hle) hdn (hK.tail (by intro h; cases h)))
         fun σ₁ => refHOutS_map (Val := Val) (c := (σ₁, ℓ)) (c' := (σ₁, ℓ)) (fun _ _ _ hR => .shr hR)
           fun _ hr => .shr hr
     | tup i =>
       cases hG with | @tup Us _ u _ hu hG' =>
       cases hl with | tup hu' hl' =>
+      cases hop with | tup hu'' hop' =>
       rw [hu] at hu'; cases hu'
+      rw [hu] at hu''; cases hu''
       refine walkG_stripV hb hβ (.tup hu hG') (.tup hu hl') (fun σ ℓ R hok hT hR hle hdn hK => ?_) σ ℓ R hR hle
         hdn hK
       rcases LookInv.shape_tuple (fun a h => hD a h) hok ⟨R, hR, hle⟩ with h | ⟨σs, rfl⟩
@@ -312,7 +319,7 @@ theorem ref_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (L
       have hi : i < σs.length := by omega
       have hiρ : i < ρs.length := by omega
       exact walkG_tup hi hlρ (List.getElem?_eq_getElem hiρ) hs
-        (ih _ _ _ Zs Ds _ hG' hl' hD (hs i hi hiρ) (e ▸ hf i hiρ (by omega)) (dnf_tup hi hdn)
+        (ih _ _ _ Zs Ds _ hG' hl' hop' hD (hs i hi hiρ) (e ▸ hf i hiρ (by omega)) (dnf_tup hi hdn)
           (hK.tail (by intro h; cases h)))
         fun vs hvs hrd σ₁ => refHOutS_map (Val := Val) (c := (σ₁, LocGeom.field ℓ i))
           (c' := (.tuple (σs.set i σ₁), ℓ))
@@ -320,7 +327,9 @@ theorem ref_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (L
     | con k j =>
       cases hG with | @con b' _ us _ u _ hu hG' =>
       cases hl with | con hu' hl' =>
+      cases hop with | con hu'' hop' =>
       rw [hu] at hu'; cases hu'
+      rw [hu] at hu''; cases hu''
       refine walkG_stripV hb hβ (.con hu hG') (.con hu hl') (fun σ ℓ R hok hT hR hle hdn hK => ?_) σ ℓ R hR hle
         hdn hK
       rcases LookInv.shape_con (fun a h => hD a h) hok ⟨R, hR, hle⟩ with h | ⟨σs, rfl⟩
@@ -335,7 +344,7 @@ theorem ref_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (L
       have hj : j < σs.length := by simp only at hlU; omega
       have hjρ : j < ρs.length := by omega
       exact walkG_con hj hlρ (List.getElem?_eq_getElem hjρ) hs
-        (ih _ _ _ Zs Ds _ hG' hl' hD (hs j hj hjρ) (e ▸ hf j hjρ (by simp only at hlU; omega)) (dnf_con hj hdn)
+        (ih _ _ _ Zs Ds _ hG' hl' hop' hD (hs j hj hjρ) (e ▸ hf j hjρ (by simp only at hlU; omega)) (dnf_con hj hdn)
           (hK.tail (by intro h; cases h)))
         fun v vs hvs hc hrd σ₁ => refHOutS_map (Val := Val) (c := (σ₁, LocGeom.cfield ℓ k j))
           (c' := (.variant b' [(k, σs.set j σ₁)], ℓ))
@@ -343,6 +352,7 @@ theorem ref_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (L
     | box =>
       cases hG with | @box b' u _ hb' hpn hG' =>
       cases hl with | box hl' =>
+      cases hop with | box hop' =>
       have hτ := LiveP.hollow hl' hG' hh
       have hh' : (Share.ptr b' u : Share CAtom BCK Shape).hollow (dead w) = false := by simp [Share.hollow, hb']
       refine walkG_stripV hb hβ (.box hb' hpn hG') (.box hl') (fun σ ℓ R hok hT hR hle hdn hK => ?_) σ ℓ R hR
@@ -356,13 +366,14 @@ theorem ref_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (L
         · simp only [Share.pin.injEq] at e; obtain ⟨rfl, rfl⟩ := e
           exact ⟨ρ, rfl, fun ℓ' hy => by rw [LocGeom.addr_inj (hy.trans hy₀.symm)]; exact hρ⟩
       have hρu := (leR_ptr_live hτ hle).2
-      exact walkG_ptr hρ (fun ℓ' hy _ => ih X ℓ' u Zs Ds ρ hG' hl' hD (hρ ℓ' hy) hρu (dnf_pin (dnf_ptr hdn))
+      exact walkG_ptr hρ (fun ℓ' hy _ => ih X ℓ' u Zs Ds ρ hG' hl' hop' hD (hρ ℓ' hy) hρu (dnf_pin (dnf_ptr hdn))
           (hK.tail (by intro h; cases h)))
         fun ℓ' hy v₀ hrd hp hf σ₁ => refHOutS_map (Val := Val) (c := (σ₁, ℓ')) (c' := (.ptr b' (.pin y σ₁), ℓ))
           (fun _ _ _ hR => .box hb' hy hR) fun _ hr => .box hrd hp hf hr
     | ref =>
       cases hG with | @ref b' u _ hb' hpn hG' =>
       cases hl with | ref hl' =>
+      cases hop with | ref hop' =>
       have hτ := LiveP.hollow hl' hG' hh
       have hh' : (Share.ptr b' u : Share CAtom BCK Shape).hollow (dead w) = false := by simp [Share.hollow, hτ]
       refine walkG_stripV hb hβ (.ref hb' hpn hG') (.ref hl') (fun σ ℓ R hok hT hR hle hdn hK => ?_) σ ℓ R hR
@@ -376,13 +387,14 @@ theorem ref_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (L
         · simp only [Share.pin.injEq] at e; obtain ⟨rfl, rfl⟩ := e
           exact ⟨ρ, rfl, fun ℓ' hy => by rw [LocGeom.addr_inj (hy.trans hy₀.symm)]; exact hρ⟩
       have hρu := (leR_ptr_live hτ hle).2
-      exact walkG_ptr hρ (fun ℓ' hy hr => ih X ℓ' u Zs Ds ρ hG' hl' hD (hρ ℓ' hy) hρu (dnf_pin (dnf_ptr hdn))
+      exact walkG_ptr hρ (fun ℓ' hy hr => ih X ℓ' u Zs Ds ρ hG' hl' hop' hD (hρ ℓ' hy) hρu (dnf_pin (dnf_ptr hdn))
           (hK.ref (hr hb')))
         fun ℓ' hy v₀ hrd hp hf σ₁ => refHOutS_map (Val := Val) (c := (σ₁, ℓ')) (c' := (.ptr b' (.pin y σ₁), ℓ))
           (fun _ _ _ hR => .ref hb' hy hR) fun _ hr => .ref hrd hp hf hr
     | key =>
       cases hG with | @key a' C_U P_U L _ hG' =>
       cases hl with | key ha' hl' =>
+      cases hop with | key ha'h hop' =>
       have hda' : dead w a' = false := Bool.eq_false_iff.2 fun h => ha' (World.dead_iff.1 h)
       refine walkG_stripV hb hβ (.key hG') (.key ha' hl') (fun σ ℓ R hok hT hR hle hdn hK => ?_) σ ℓ R hR hle
         hdn hK
@@ -392,8 +404,9 @@ theorem ref_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (L
       cases κ with
       | none L₀ =>
         obtain ⟨R_C, rfl, hRC⟩ := res_edit_live hD he hR
-        have hCU := (edit_leR_content he hκ hda' hle).1
-        exact walkG_edit he hRC (fun C₀ R₀ Zs₀ Ds₀ hD₀ hR₀ h₀ hd₀ => ih C₀ ℓ C_U Zs₀ Ds₀ R₀ hG' hl' hD₀ hR₀
+        obtain ⟨hCU, hdom⟩ := edit_leR_content he hκ hda' hle
+        have heh : e.atom ∉ w.hid := not_hid_of_dead_imp ha' ha'h hdom
+        exact walkG_edit he heh hRC (fun C₀ R₀ Zs₀ Ds₀ hD₀ hR₀ h₀ hd₀ => ih C₀ ℓ C_U Zs₀ Ds₀ R₀ hG' hl' hop' hD₀ hR₀
             (leR_trans (leHf_leR h₀) hCU) hd₀ (hK.tail (by intro h; cases h)))
           fun C₁ => refHOutS_map (Val := Val) (c := (C₁, ℓ)) (c' := (.life (.edit C₁ P) e (.none L₀), ℓ))
             (fun _ _ _ hR => .key he hda' hR) fun _ hr => .key hr
@@ -401,14 +414,16 @@ theorem ref_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (L
     | own =>
       cases hG with | @own a' m' C_U P_U F _ hG' =>
       cases hl with | own ha' hl' =>
+      cases hop with | own ha'h hop' =>
       have hda' : dead w a' = false := Bool.eq_false_iff.2 fun h => ha' (World.dead_iff.1 h)
       refine walkG_stripV hb hβ (.own hG') (.own ha' hl') (fun σ ℓ R hok hT hR hle hdn hK => ?_) σ ℓ R hR hle
         hdn hK
       rcases LookInv.shape_edit (fun a h => hD a h) hok hda' ⟨R, hR, hle⟩ with h | ⟨C, P, e, κ, rfl, he, hκ⟩
       · exact absurd h hT
       obtain ⟨R_C, rfl, hRC⟩ := res_edit_live hD he hR
-      have hCU := (edit_leR_content he hκ hda' hle).1
-      exact walkG_edit he hRC (fun C₀ R₀ Zs₀ Ds₀ hD₀ hR₀ h₀ hd₀ => ih C₀ ℓ C_U Zs₀ Ds₀ R₀ hG' hl' hD₀ hR₀
+      obtain ⟨hCU, hdom⟩ := edit_leR_content he hκ hda' hle
+      have heh : e.atom ∉ w.hid := not_hid_of_dead_imp ha' ha'h hdom
+      exact walkG_edit he heh hRC (fun C₀ R₀ Zs₀ Ds₀ hD₀ hR₀ h₀ hd₀ => ih C₀ ℓ C_U Zs₀ Ds₀ R₀ hG' hl' hop' hD₀ hR₀
           (leR_trans (leHf_leR h₀) hCU) hd₀ (hK.tail (by intro h; cases h)))
         fun C₁ => refHOutS_map (Val := Val) (c := (C₁, ℓ)) (c' := (.life (.edit C₁ P) e κ, ℓ))
           (fun _ _ _ hR => .own he hda' hκ hR) fun _ hr => .own hr
@@ -418,7 +433,7 @@ theorem ref_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (L
 theorem matchRef_rootBV [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (LCode Loc BCK Shape) interpI]
     {g : Option ℚ} {A : CAtom} {σ₀ T₀ U R : Share CAtom BCK Shape} {ℓ : Loc} {ss : List SStepG}
     {p : List NStep}
-    (hG : GetAtG (.ptr b (.life (.read U) β (.none L₁))) T₀ ss) (hl : LiveP w T₀ ss)
+    (hG : GetAtG (.ptr b (.life (.read U) β (.none L₁))) T₀ ss) (hl : LiveP w T₀ ss) (hop : OpenP w T₀ ss)
     (hb : Leaf.isRef (K := BCK) b = true) (hβ : dead w β = false) (hKR : KeyAfterRef ss)
     (hn : U.NarrowPathL p) (hlv : U.LiveOn p w)
     (hR : Res (finOf Zs) (· ∈ Ds) (σ₀, ℓ) R) (hle : w ⊩ R ≤ₕ .life .show A T₀) (hd : σ₀.dnf (dead w) = true) :
@@ -429,7 +444,7 @@ theorem matchRef_rootBV [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead
   ihave %hD := (hD_of (GF := GF) (w := w) (Zs := Zs) (Ds := Ds)) $$ [Hw Hl]
   · isplitl []; iexact Hw; iexact Hl
   have hw := hand_walkONR (Val := Val) (g := g) (c := (σ₀, ℓ))
-    (ref_walkR (Val := Val) (n := n) (S := S) hb hβ ss σ₀ ℓ T₀ Zs Ds R hG hl hD hR
+    (ref_walkR (Val := Val) (n := n) (S := S) hb hβ ss σ₀ ℓ T₀ Zs Ds R hG hl hop hD hR
       (leR_show_iff.1 (leHf_leR hle)) hd (KeyRP.of_keyAfterRef hKR))
   imod hw $$ [HR HS HO] with ⟨HR, HS, %σ₁, -, Ho, HO, HOut⟩
   · isplitl [HR]; iexact HR; isplitl []; iexact Hw; isplitl [HS]; iexact HS; isplitl []; iexact Hl; iexact HO
@@ -473,7 +488,7 @@ theorem matchRef_rootBV [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead
 theorem matchRef_rootV [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (LCode Loc BCK Shape) interpI]
     {g : Option ℚ} {A : CAtom} {T₀ U : Share CAtom BCK Shape} {ℓ : Loc} {ss : List SStepG}
     {p : List NStep}
-    (hG : GetAtG (.ptr b (.life (.read U) β (.none L₁))) T₀ ss) (hl : LiveP w T₀ ss)
+    (hG : GetAtG (.ptr b (.life (.read U) β (.none L₁))) T₀ ss) (hl : LiveP w T₀ ss) (hop : OpenP w T₀ ss)
     (hb : Leaf.isRef (K := BCK) b = true) (hβ : dead w β = false) (hKR : KeyAfterRef ss)
     (hn : U.NarrowPathL p) (hlv : U.LiveOn p w) (hU : T₀.hollow (dead w) = false) :
     IslandsIdxTok.RdI (GF := GF) (interp := interpI) n ∗ now (· = w) ∗ liftI (Mem.state S) ∗
@@ -486,7 +501,7 @@ theorem matchRef_rootV [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead 
   · iapply (matchRef_rootAS (Val := Val) (n := n) (S := S) (g := g) hR hle hG hl hb hβ hKR hn hlv)
     isplitl [HR]; iexact HR; isplitl []; iexact Hw; isplitl [HS]; iexact HS; isplitl [Ha]; iexact Ha
     isplitl []; iexact Hl; iexact HX
-  · iapply (matchRef_rootBV (Val := Val) (n := n) (S := S) (g := g) hG hl hb hβ hKR hn hlv hR hle hdn)
+  · iapply (matchRef_rootBV (Val := Val) (n := n) (S := S) (g := g) hG hl hop hb hβ hKR hn hlv hR hle hdn)
     isplitl [HR]; iexact HR; isplitl []; iexact Hw; isplitl [HS]; iexact HS; isplitl []; iexact Hl; iexact HX
 
 /-- `matchRef_rootL` with no residual. -/
@@ -498,19 +513,20 @@ theorem matchRef_rootLV [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead
     (hb : Leaf.isRef (K := BCK) b = true) (hKR : KeyAfterRef ss) (hn : U.NarrowPathL p)
     (hrd : ∀ e, U.ReadAtom p e → lv e) (hln : ∀ e, U.LoanAtom p e → dl e) :
     IslandsIdxTok.RdI (GF := GF) (interp := interpI) n ∗ DeadAll (GF := GF) (Loc := Loc) dl ∗
-      AliveAll (GF := GF) (Loc := Loc) lv ∗ liftI (Mem.state S) ∗ ownO g (.life .show A T₀) ℓ ⊢@{TP}
+      OpenableAll (GF := GF) (Loc := Loc) lv ∗ liftI (Mem.state S) ∗ ownO g (.life .show A T₀) ℓ ⊢@{TP}
     upd (interp := interpI) (RefOut (Val := Val) n S g A β T₀ U ℓ ss b L₁ p) := by
-  unfold DeadAll AliveAll
+  unfold DeadAll OpenableAll
   iintro ⟨HR, #Hd, #Hl, HS, HO⟩
-  ihave ⟨%w, %⟨hdl, hlv⟩, #Hw⟩ := (facts_at (GF := GF) (Loc := Loc) (dl := dl) (lv := lv)) $$ [Hd Hl]
+  ihave ⟨%w, %⟨hdl, hlv⟩, #Hw⟩ := (facts_at_open (GF := GF) (Loc := Loc) (dl := dl) (lv := lv)) $$ [Hd Hl]
   · isplitl []; iexact Hd; iexact Hl
-  have hl : LiveP w T₀ ss := hPA.liveP hdl hlv
-  have hU : T₀.hollow (dead w) = false := LiveP.hollow hl hG (by simp [Share.hollow, hlv β hβ])
+  have hl : LiveP w T₀ ss := hPA.liveP hdl (fun a h => (hlv a h).1)
+  have hop : OpenP w T₀ ss := hPA.openP (fun a h => (hlv a h).2)
+  have hU : T₀.hollow (dead w) = false := LiveP.hollow hl hG (by simp [Share.hollow, (hlv β hβ).1])
   have hlvn : U.LiveOn p w := by
     refine ⟨fun e he hm => ?_, fun e he => World.dead_iff.1 (hdl e (hln e he))⟩
-    have := hlv e (hrd e he)
+    have := (hlv e (hrd e he)).1
     rw [World.dead_iff.2 hm] at this; cases this
-  iapply (matchRef_rootV (Val := Val) (n := n) (S := S) (g := g) hG hl hb (hlv β hβ) hKR hn hlvn hU)
+  iapply (matchRef_rootV (Val := Val) (n := n) (S := S) (g := g) hG hl hop hb (hlv β hβ).1 hKR hn hlvn hU)
   isplitl [HR]; iexact HR; isplitl []; iexact Hw; isplitl [HS]; iexact HS; iexact HO
 
 end WalkR

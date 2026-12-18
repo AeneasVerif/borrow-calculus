@@ -25,6 +25,7 @@ inductive Share.PlainCode : Share A K B → Prop
   | pin {x : Nat} {σ : Share A K B} : PlainCode σ → PlainCode (.pin x σ)
   | lender {a : A} {σ : Share A K B} : PlainCode σ → PlainCode (.life .show a σ)
   | fn (n : FnNode K) (as : List A) (b : B) : PlainCode (.fn n as b)
+  | ex {as : List A} {σ : Share A K B} : PlainCode σ → PlainCode (.ex as σ)
 
 section Inversions
 variable [Worlds W A] [Leaf K B] [LeafLe W K] {w : W} {ρ b b' σ τ C P U : Share A K B}

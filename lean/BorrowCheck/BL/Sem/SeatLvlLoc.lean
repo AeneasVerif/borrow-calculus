@@ -17,7 +17,7 @@ namespace BorrowCheck.BL.RawI
 open Iris Iris.BI Timed IslandsI
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
   [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
 
 local notation "T" => tProp GF (LCode Loc K B)
@@ -50,7 +50,7 @@ theorem seat_show {a : CAtom} {P : Share CAtom K B} :
   · iapply (holdsE_mono (e := Islands2.End.show a ((P, ℓ) : LCode Loc K B))
       (P := IslandsI.Key a KMode.show (P, ℓ) pk) (Q := rawI (.life .show a P) ℓ) (by
         rw [rawI_show]; exact exists_intro (Ψ := fun p => IslandsI.Key (GF := GF) a KMode.show ((P, ℓ) : LCode Loc K B) p) pk))
-    iapply (holdsE_keyS1 (GF := GF) (e := Islands2.End.show a ((P, ℓ) : LCode Loc K B)) (s := a) (c := (P, ℓ))
+    iapply (holdsE_keyS1 (GF := GF) (s := a) (c := (P, ℓ))
       (p := pk)); iexact HK
   · iapply (show (liftI (IslandsTok.LvlR a l p') : T) ⊢
       liftI (IslandsTok.LvlR (Islands2.End.show a ((P, ℓ) : LCode Loc K B)).slot l p') from .rfl)

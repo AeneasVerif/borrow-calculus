@@ -90,12 +90,42 @@ theorem PathAts.liveP {w : World} {dl lv : CAtom → Prop} (hdl : ∀ m, dl m �
   | own ha _ ih =>
     exact .own (fun h => by have := World.dead_iff.2 h; rw [hlv _ ha] at this; cases this) ih
 
+/-- Every `key`/`own` step along the bound's path sits on an unhidden atom. -/
+inductive OpenP (w : World) : Share CAtom K B → List SStepG → Prop
+  | nil {U : Share CAtom K B} : OpenP w U []
+  | tup {Us : List (Share CAtom K B)} {i : Nat} {u : Share CAtom K B} {P : List SStepG} :
+      Us[i]? = some u → OpenP w u P → OpenP w (.tuple Us) (.tup i :: P)
+  | con {b : B} {n : Nat} {us : List (Share CAtom K B)} {j : Nat} {u : Share CAtom K B} {P : List SStepG} :
+      us[j]? = some u → OpenP w u P → OpenP w (.variant b [(n, us)]) (.con n j :: P)
+  | box {b : B} {u : Share CAtom K B} {P : List SStepG} : OpenP w u P → OpenP w (.ptr b u) (.box :: P)
+  | ref {b : B} {u : Share CAtom K B} {P : List SStepG} : OpenP w u P → OpenP w (.ptr b u) (.ref :: P)
+  | loan {m : CAtom} {u : Share CAtom K B} {P : List SStepG} : OpenP w u P → OpenP w (.life .none m u) (.loan :: P)
+  | shr {m : CAtom} {u : Share CAtom K B} {P : List SStepG} : OpenP w u P → OpenP w (.life .show m u) (.shr :: P)
+  | key {a : CAtom} {C P' : Share CAtom K B} {L : Layout B} {P : List SStepG} :
+      a.atom ∉ w.hid → OpenP w C P → OpenP w (.life (.edit C P') a (.none L)) (.key :: P)
+  | own {a m : CAtom} {C P' F : Share CAtom K B} {P : List SStepG} :
+      a.atom ∉ w.hid → OpenP w C P → OpenP w (.life (.edit C P') a (.life .none m F)) (.own :: P)
+
+theorem PathAts.openP {w : World} {dl lv : CAtom → Prop}
+    (hop : ∀ a, lv a → a.atom ∉ w.hid) {U : Share CAtom K B} {ss : List SStepG} (h : PathAts dl lv U ss) :
+    OpenP w U ss := by
+  induction h with
+  | nil => exact .nil
+  | tup hu _ ih => exact .tup hu ih
+  | con hu _ ih => exact .con hu ih
+  | box _ ih => exact .box ih
+  | ref _ ih => exact .ref ih
+  | loan _ _ ih => exact .loan ih
+  | shr _ ih => exact .shr ih
+  | key ha _ ih => exact .key (hop _ ha) ih
+  | own ha _ ih => exact .own (hop _ ha) ih
+
 end Pure
 
 section Sat
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
 
 local notation "T" => tProp GF (LCode Loc K B)
 
@@ -170,8 +200,10 @@ open BorrowCheck.BC FromBC
 variable [Adts] {Δ : DeclCtx} [AdtsDecls Δ] {T₀ : String} {T_d : TypeDecl} {αs : List (Option Lifetime)}
   {τs : List Ty} {ι : Interp CAtom}
 variable {GF : BundledGFunctors} {Loc Val : Type} [LocGeom Loc] [Mem GF Loc Val Shape] [DecidableEq Loc]
-  [IslandsTok GF (LCode Loc BCK Shape)] [IslandsIdxTok0 GF (LCode Loc BCK Shape)] [LeafI GF BCK] [IslandsG GF (LCode Loc BCK Shape) interpI]
-  [IslandsO GF (LCode Loc BCK Shape) interpI] [SeatReads GF (LCode Loc BCK Shape) Loc interpI]
+  [IslandsTok GF (LCode Loc BCK Shape)] [IslandsIdxTok0 GF (LCode Loc BCK Shape)] [IslandsExTok GF]
+  [IslandsTokBind GF (LCode Loc BCK Shape)] [LeafI GF BCK] [IslandsG GF (LCode Loc BCK Shape) interpI]
+  [IslandsO GF (LCode Loc BCK Shape) interpI] [IslandsEx GF (LCode Loc BCK Shape) interpI]
+  [SeatReads GF (LCode Loc BCK Shape) Loc interpI]
   [IslandsIdxTok GF (LCode Loc BCK Shape) interpI] [IslandsIdx GF (LCode Loc BCK Shape) interpI]
   [IslandsFin GF (LCode Loc BCK Shape) interpI] [IslandsIdxW GF (LCode Loc BCK Shape) interpI]
   [IslandsIdxHead GF (LCode Loc BCK Shape) interpI]
@@ -179,24 +211,30 @@ variable {GF : BundledGFunctors} {Loc Val : Type} [LocGeom Loc] [Mem GF Loc Val 
 attribute [local instance] IslandsIdxTok.fzN_persistent IslandsIdxTok.root_persistent IslandsG.fin_persistent
 
 /-- EndOk's cell at the scrutinee's declared type, after the void ADT. -/
-theorem shareIn_adt_hdR (hd : Δ.HasTypeDecl T₀ T_d) (hne : T_d.constructors ≠ []) (d : CAtom → Bool) :
+theorem shareIn_adt_hdR (hd : Δ.HasTypeDecl T₀ T_d) (hne : T_d.constructors ≠ [])
+    (hz : ∀ C ∈ T_d.constructors, C.exists = []) (d : CAtom → Bool) :
     ∃ b alts, (shareIn ι (.adt T₀ (αs.map LftVar.ofOpt) τs)).hdR d = .variant b alts := by
   rw [shareIn_adt']
-  show ∃ b alts, Head.ofAlts _ (Leaf.unfold _ _ _ _) = _
-  rw [List.cons_append, Sound.unfold_adt hd]
+  have hallz : NomAlt.allZero (Leaf.unfoldEx (Shape.adt T₀ (τs.map ι.shapeOf)) (BCLeaf.args (ι.argSks τs))
+      (ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι))) = true := by
+    rw [unfoldEx_shareIn_adt hd, declAltsEx_allZero_iff]; exact hz
+  rw [Share.hdR_nom hallz, unfold_shareIn_adt hd αs τs hz]
   generalize hA : declAlts _ _ _ _ _ _ = alts
   have h : alts ≠ [] := by rw [← hA]; unfold declAlts; simpa using hne
   match alts, h with
   | x :: xs, _ => exact ⟨_, _, rfl⟩
 
-theorem tagAt_adt (hd : Δ.HasTypeDecl T₀ T_d) (hne : T_d.constructors ≠ []) {w : World} {b' : Shape} {k : Nat}
+theorem tagAt_adt (hd : Δ.HasTypeDecl T₀ T_d) (hne : T_d.constructors ≠ [])
+    (hz : ∀ C ∈ T_d.constructors, C.exists = []) {w : World} {b' : Shape} {k : Nat}
     (h : TagAt w (shareIn ι (.adt T₀ (αs.map LftVar.ofOpt) τs)) b' k) :
     b' = .adt T₀ (τs.map ι.shapeOf) ∧ k < T_d.constructors.length := by
   have e : ∃ alts, (shareIn ι (.adt T₀ (αs.map LftVar.ofOpt) τs)).hdR (dead w) =
       .variant (.adt T₀ (τs.map ι.shapeOf)) alts ∧ ∀ a ∈ alts, a.1 < T_d.constructors.length := by
     rw [shareIn_adt']
-    show ∃ alts, Head.ofAlts _ (Leaf.unfold _ _ _ _) = _ ∧ _
-    rw [List.cons_append, Sound.unfold_adt hd]
+    have hallz : NomAlt.allZero (Leaf.unfoldEx (Shape.adt T₀ (τs.map ι.shapeOf)) (BCLeaf.args (ι.argSks τs))
+        (ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι))) = true := by
+      rw [unfoldEx_shareIn_adt hd, declAltsEx_allZero_iff]; exact hz
+    rw [Share.hdR_nom hallz, unfold_shareIn_adt hd αs τs hz]
     generalize hA : declAlts _ _ _ _ _ _ = alts
     have hn : alts ≠ [] := by rw [← hA]; unfold declAlts; simpa using hne
     have hl : ∀ a ∈ alts, a.1 < T_d.constructors.length := by
@@ -311,6 +349,14 @@ theorem whnf_casesD {w : World} {σ₀ : Share CAtom BCK Shape} (hW : σ₀.Whnf
       · exact .inr (.inr (.inl fun _ => by rw [rawI, rawAltsI]))
       · exact .inr (.inl ⟨n, σs, rfl⟩)
       · exact .inr (.inr (.inl fun _ => by rw [rawI, rawAltsI]))
+    | ex ats τ =>
+      cases τ with
+      | variant b alts =>
+        rcases alts with _ | ⟨⟨n, σs⟩, _ | ⟨_, _⟩⟩
+        · exact .inr (.inr (.inl fun _ => by rw [rawI_ex_variant, rawAltsI_at]; exact sep_elim_right))
+        · exact .inr (.inl ⟨b, n, σs, rfl⟩)
+        · exact .inr (.inr (.inl fun _ => by rw [rawI_ex_variant, rawAltsI_at]; exact sep_elim_right))
+      | _ => exact .inr (.inr (.inl fun _ => by rw [rawI_ex_other (by intro _ _ e; cases e)]))
     | life π a X =>
       have ha : a.atom ∉ w.dead := fun h => by
         simp only [Share.Surface] at hs; rw [IslandsReal.dead_iff.mpr h] at hs; cases hs

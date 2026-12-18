@@ -344,7 +344,7 @@ private theorem SubtypeM.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       subst he₀; subst he₁
       simpa only [Ty.adtArity, hlenτ] using hx
   case variantsAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hlenτ _ _ _ _ _ _ _ x hx
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hlenτ _ _ _ _ _ _ _ _ x hx
       subst he₀; subst he₁
       unfold DeclCtx.HasTypeDecl at hd
       simpa only [Ty.adtArity, hd, Option.map_some, List.length_map, hlenα, hlenτ] using hx
@@ -464,12 +464,12 @@ private theorem SubtypeM.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
       subst he₀; subst he₁
       simpa only [Ty.adtArity, hlenτ] using hx
   case consAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hlenτ _ _ _ _ _ _ _ x hx
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα hlenτ _ _ _ _ _ _ _ _ x hx
       subst he₀; subst he₁
       unfold DeclCtx.HasTypeDecl at hd
       simpa only [Ty.adtArity, hd, Option.map_some, List.length_map, hlenα, hlenτ] using hx
   case adtStruct =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα _ hlenτ _ _ _ _ _ _ x hx
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hd hlenα _ hlenτ _ _ _ _ _ _ _ x hx
       subst he₀; subst he₁
       unfold DeclCtx.HasTypeDecl at hd
       simpa only [Ty.adtArity, hd, Option.map_some, List.length_map, hlenα, hlenτ] using hx
@@ -1013,7 +1013,7 @@ theorem SubtypeM.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSe
       · intro j hj hj'
         simpa only [List.getElem_map] using (hτs j (by simpa using hj)).toShape
   case variantsAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ hlenτ _ hτs _ _ _ _ _
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ hlenτ _ hτs _ _ _ _ _ _
       subst he₀; subst he₁
       simp only [Ty.shape, Shape.adt.injEq, true_and]
       apply List.ext_getElem
@@ -1140,7 +1140,7 @@ theorem SubtypeM.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSe
       · intro j hj hj'
         simpa only [List.getElem_map] using (hargs j (by simpa using hj)).toShape
   case consAdt =>
-      intros; rename_i he0 he1 _ _ hlenτ hargs _ _ _ _ _ _
+      intros; rename_i he0 he1 _ _ hlenτ hargs _ _ _ _ _ _ _
       subst he0; subst he1
       simp only [Ty.shape, Shape.adt.injEq, true_and]
       apply List.ext_getElem
@@ -1148,7 +1148,7 @@ theorem SubtypeM.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSe
       · intro j hj hj'
         simpa only [List.getElem_map] using (hargs j (by simpa using hj)).toShape
   case adtStruct =>
-      intros; rename_i he0 he1 _ _ _ hlenτ hargs _ _ _ _ _
+      intros; rename_i he0 he1 _ _ _ hlenτ hargs _ _ _ _ _ _
       subst he0; subst he1
       simp only [Ty.shape, Shape.adt.injEq, true_and]
       apply List.ext_getElem
@@ -1294,7 +1294,8 @@ context by an equivalent one, which may drop a stored constraint that stays
 derivable. Inclusion is the common special case, packaged as
 `Ctx.Le.of_subset`. -/
 
-/-- `Δ` is a weakening of `Γ`. -/
+/-- `Δ` is a weakening of `Γ` (`doc/Proofs/llbca.typ`, § Self-referential values, *Weakening*). -/
+@[typst "jlftctxweak" [true, true]]
 def Ctx.Le (Γ Γ' : LftCtx) : Prop :=
   (∀ c ∈ Γ.constraints, LftLe Γ' (some c.shorter) (some c.longer)) ∧
     (∀ x, ¬ LftLive Γ x → LftDead Γ' (some x))
@@ -1613,13 +1614,13 @@ theorem subtypeBlock_change_alpha {D : DeclCtx} {Δ : TyVarCtx} :
       intros; rename_i he₀ he₁ hlenτ hargs hlenυ _ ihυ Α'' hΑ''
       exact .cons he₀ he₁ hlenτ hargs hlenυ (fun k hk => ihυ k hk Α'' hΑ'')
   case consAdt =>
-      intros; rename_i he₀ he₁ hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ harity Α'' hΑ''
+      intros; rename_i he₀ he₁ hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ harity hex Α'' hΑ''
       exact .consAdtOld he₀ he₁ hd hlenα hlenτ hargs hn hfields hlenυ
-        (fun k hk => ihυ k hk Α'' hΑ'') harity
+        (fun k hk => ihυ k hk Α'' hΑ'') harity hex
   case adtStruct =>
-      intros; rename_i he₀ he₁ hd hlenα hone hlenτ hargs hfields hlenυ _ ihυ harity Α'' hΑ''
+      intros; rename_i he₀ he₁ hd hlenα hone hlenτ hargs hfields hlenυ _ ihυ harity hex Α'' hΑ''
       exact .adtStructOld he₀ he₁ hd hlenα hone hlenτ hargs hfields hlenυ
-        (fun k hk => ihυ k hk Α'' hΑ'') harity
+        (fun k hk => ihυ k hk Α'' hΑ'') harity hex
   case fnPtr =>
       intros
       rename_i hγ hΓfb he₀ he₁ hlen hfr hC' hΓ' hδ hΓ''' hιlen hιlive hC hsat hs h _ _ _ _
@@ -1688,8 +1689,8 @@ theorem subtypeBlock_change_alpha {D : DeclCtx} {Δ : TyVarCtx} :
       intros; rename_i hv hd hlenτ hn hlenυ _ ih Α'' hΑ''
       exact .cons hv hd hlenτ hn hlenυ (fun k hk => ih k hk Α'' hΑ'')
   case fStruct =>
-      intros; rename_i hv hd hlenα hlenτ hone hτf _ ih Α'' hΑ''
-      exact .structOld hv hd hlenα hlenτ hone hτf (fun k hk => ih k hk Α'' hΑ'')
+      intros; rename_i hv hd hlenα hlenτ hone hτf _ ih hex Α'' hΑ''
+      exact .structOld hv hd hlenα hlenτ hone hτf (fun k hk => ih k hk Α'' hΑ'') hex
   case fBot => intros; rename_i hv _ _; exact .bot hv
   case fFnPtr => intros; rename_i hv _ _; exact .fnPtr hv
   case fSymbolic => intros; rename_i hv _ _; exact .symbolic hv
@@ -1709,8 +1710,8 @@ theorem subtypeBlock_change_alpha {D : DeclCtx} {Δ : TyVarCtx} :
       intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hV hlenτ hτs hn hnone hlenυ _ ih Α'' hΑ''
       exact .variantsCons he₀ he₁ hT hV hlenτ hτs hn hnone hlenυ (fun k hk => ih k hk Α'' hΑ'')
   case variantsAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hα hlenτ harity hτs hV hσ hlen _ ih Α'' hΑ''
-      exact .variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hσ hlen
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hα hlenτ harity hτs hV hex hσ hlen _ ih Α'' hΑ''
+      exact .variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hex hσ hlen
         (fun n υs h k hk hk' => ih n υs h k hk hk' Α'' hΑ'')
   case fVariants =>
       intro _ _ _ _ _ _ _ _ he hT hτ hV hlen _ ih Α'' hΑ''
@@ -1970,13 +1971,13 @@ theorem SubtypeM.fnptr_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; rename_i he₀ he₁ hlenτ hargs hlenυ _ ihυ hm Α''
       exact .cons he₀ he₁ hlenτ hargs hlenυ (fun k hk => ihυ k hk hm Α'')
   case consAdt =>
-      intros; rename_i he₀ he₁ hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ harity hm Α''
+      intros; rename_i he₀ he₁ hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ harity hex hm Α''
       exact .consAdtOld he₀ he₁ hd hlenα hlenτ hargs hn hfields hlenυ
-        (fun k hk => ihυ k hk hm Α'') harity
+        (fun k hk => ihυ k hk hm Α'') harity hex
   case adtStruct =>
-      intros; rename_i he₀ he₁ hd hlenα hone hlenτ hargs hfields hlenυ _ ihυ harity hm Α''
+      intros; rename_i he₀ he₁ hd hlenα hone hlenτ hargs hfields hlenυ _ ihυ harity hex hm Α''
       exact .adtStructOld he₀ he₁ hd hlenα hone hlenτ hargs hfields hlenυ
-        (fun k hk => ihυ k hk hm Α'') harity
+        (fun k hk => ihυ k hk hm Α'') harity hex
   case fnPtr =>
       intros
       rename_i hγ hΓfb he₀ he₁ hlen hfr hC' hΓ' hδ hΓ''' hιlen hιlive hC hsat hs h _ _ _ _
@@ -2045,8 +2046,8 @@ theorem SubtypeM.fnptr_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hV hlenτ hτs hn hnone hlenυ _ ih hm Α''
       exact .variantsCons he₀ he₁ hT hV hlenτ hτs hn hnone hlenυ (fun k hk => ih k hk hm Α'')
   case variantsAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hα hlenτ harity hτs hV hσ hlen _ ih hm Α''
-      exact .variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hσ hlen
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hα hlenτ harity hτs hV hex hσ hlen _ ih hm Α''
+      exact .variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hex hσ hlen
         (fun n υs h k hk hk' => ih n υs h k hk hk' hm Α'')
   case fVariants => intros; trivial
 
@@ -2223,11 +2224,11 @@ theorem subtypeBlock_mode_mono {D : DeclCtx} {Δ : TyVarCtx} :
       intros; rename_i he₀ he₁ hlenτ hargs hlenυ _ ih m hm
       exact .cons he₀ he₁ hlenτ hargs hlenυ (fun k hk => ih k hk m hm)
   case consAdt =>
-      intros; rename_i he₀ he₁ hd hα hlenτ hargs hn hf hlenυ _ ih harity m hm
-      exact .consAdtOld he₀ he₁ hd hα hlenτ hargs hn hf hlenυ (fun k hk => ih k hk m hm) harity
+      intros; rename_i he₀ he₁ hd hα hlenτ hargs hn hf hlenυ _ ih harity hex m hm
+      exact .consAdtOld he₀ he₁ hd hα hlenτ hargs hn hf hlenυ (fun k hk => ih k hk m hm) harity hex
   case adtStruct =>
-      intros; rename_i he₀ he₁ hd hα hone hlenτ hargs hf hlenυ _ ih harity m hm
-      exact .adtStructOld he₀ he₁ hd hα hone hlenτ hargs hf hlenυ (fun k hk => ih k hk m hm) harity
+      intros; rename_i he₀ he₁ hd hα hone hlenτ hargs hf hlenυ _ ih harity hex m hm
+      exact .adtStructOld he₀ he₁ hd hα hone hlenτ hargs hf hlenυ (fun k hk => ih k hk m hm) harity hex
   case fnPtr =>
       intros
       rename_i hγ hΓ' hv₀ hv₁ hlen hfr hC' hΓ'' hδ hΓ''' hιlen hιlive hC hsat hargs hret _ _ _ _
@@ -2296,8 +2297,8 @@ theorem subtypeBlock_mode_mono {D : DeclCtx} {Δ : TyVarCtx} :
       intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hV hlenτ hτs hn hnone hlenυ _ ih m hm
       exact .variantsCons he₀ he₁ hT hV hlenτ hτs hn hnone hlenυ (fun k hk => ih k hk m hm)
   case variantsAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hα hlenτ harity hτs hV hσ hlen _ ih m hm
-      exact .variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hσ hlen
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hα hlenτ harity hτs hV hex hσ hlen _ ih m hm
+      exact .variantsAdt he₀ he₁ hT hα hlenτ harity hτs hV hex hσ hlen
         (fun n υs h k hk hk' => ih n υs h k hk hk' m hm)
   case fVariants => intros; trivial
 

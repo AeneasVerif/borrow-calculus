@@ -17,7 +17,7 @@ namespace BorrowCheck.BL.RawI
 open Iris Iris.BI Timed IslandsI
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
   [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
 
 local notation "T" => tProp GF (LCode Loc K B)
@@ -349,5 +349,6 @@ theorem own_live {w : World} {l : ℚ} {S : Mem.St GF} : ∀ (σ : Share CAtom K
   | .nom _ _ _ _, ℓ, R => live_noHead fun e h => by cases h
   | .ptr _ _, ℓ, R => live_noHead fun e h => by cases h
   | .fn _ _ _, ℓ, R => live_noHead fun e h => by cases h
+  | .ex _ _, ℓ, R => live_noHead fun e h => by cases h
 
 end BorrowCheck.BL.RawI

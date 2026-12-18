@@ -17,7 +17,7 @@ namespace BorrowCheck.BL.RawI
 open Iris Iris.BI Timed IslandsI
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
   [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI] [IslandsIdxTok GF (LCode Loc K B) interpI]
 
 local notation "T" => tProp GF (LCode Loc K B)
@@ -25,7 +25,8 @@ local notation "T" => tProp GF (LCode Loc K B)
 variable {σ : Share CAtom K B} {ℓ ℓ' : Loc} {b : B}
 
 /-- A box whose pointee is below the empty share: the pointer cell and a cell of the pointee's layout. -/
-theorem free_ptr [IslandsFin GF (LCode Loc K B) interpI] : leF (σ, ℓ) (.empty σ.layout, ℓ) ∗ ownI (.ptr b σ) ℓ' ⊢@{T}
+theorem free_ptr [IslandsTokBind GF (LCode Loc K B)] [IslandsEx GF (LCode Loc K B) interpI]
+    [IslandsFin GF (LCode Loc K B) interpI] : leF (σ, ℓ) (.empty σ.layout, ℓ) ∗ ownI (.ptr b σ) ℓ' ⊢@{T}
     upd iprop(∃ ℓ₁, liftI (Mem.ptr ℓ' b ℓ₁ σ.layout) ∗ boxTok b ℓ₁ ∗ liftI (Mem.cell ℓ₁ σ.layout)) := by
   iintro ⟨#Hle, HO⟩
   ihave #HS := leF_ptr_leS (GF := GF) (σ := σ) (τ := .empty σ.layout) (b := b) (ℓ' := ℓ) rfl $$ Hle

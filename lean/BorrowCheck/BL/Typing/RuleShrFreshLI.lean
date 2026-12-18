@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.BL.Typing.RuleShrFreshWI
+public import BorrowCheck.BL.Typing.ClockReadI
 public import BorrowCheck.BL.Sem.LdFreshEnvLLoc
 public import BorrowCheck.BL.Spec.LdFreshWalk
 
@@ -21,8 +22,10 @@ open BorrowCheck.PL.Logic (PLHeapGS WpGS)
 open Iris Iris.BI
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI]
-  [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI]
   [IslandsFin GF CI interpI]
   [IslandsIdxA GF CI interpI] [IslandsIdxLA GF CI interpI] [IslandsIdxUA GF CI interpI]
 
@@ -32,24 +35,7 @@ theorem shrWalkS {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : Place} {τ : 
     (hw : Env.Write Ω π (.shrLoan (some (LftVar.free α)) τ) Ω') : ShrWalk (GF := GF) (D := D) Δ Γ Ω Ω' p τ α := by
   intro ι σ F hA hf hv η S J
   rw [envOwnI_eq, envOwnI_eq]
-  unfold ClG ClGo
-  iintro ⟨HS, %w, %hi, %hvw, Hc⟩
-  obtain ⟨hM, hl⟩ := view_live hvw
-  imod (cl_walkS (Val := PL.Value) hM (by rintro (_ | a) ha; exacts [ha.elim, hl a ha]) (hl α hα) hp hw hf hv
-    (shareIn_solid ι hA.solid τ) η (St := (S : Mem.St GF)) (J := J)) $$ [Hc HS] with ⟨%ℓb, %hm, HS, Hc⟩
-  · isplitl [Hc]
-    · iexact Hc
-    · iexact HS
-  imodintro
-  iexists ℓb
-  isplitr
-  · ipureintro; exact hm
-  isplitl [HS]
-  · iexact HS
-  iexists w, hi
-  isplitr
-  · ipureintro; exact hvw
-  iexact Hc
+  exact sep_comm.1.trans (clG_walkS (Val := PL.Value) hα hp hw hf hv (shareIn_solid ι hA.solid τ) η)
 
 /-- THE RULE `Rv-SharedBorrow-Fresh` (Route S): BC's premises, no debt, no condition on the type. -/
 theorem semRvV_shrBorrowFreshS

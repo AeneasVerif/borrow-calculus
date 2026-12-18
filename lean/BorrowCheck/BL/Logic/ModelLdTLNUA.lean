@@ -21,7 +21,7 @@ open Islands2.Seat (SeatCodes)
 open Islands2.Seat.SeatCodes (seat)
 
 variable {GF : BundledGFunctors} {C : Type} [DecidableEq C] [Codes World C] [RegG GF World C] [RegLG GF C]
-  [Liens World C] [Laws World C] [LienLaws World C]
+  [Liens World C] [Laws World C] [LienLaws World C] [Islands2.RegXExtra GF World C]
   {X : Type} [SeatCodes C X] [DecidableEq X] [∀ x c, Decidable (SeatCodes.cellAt (C := C) x c)]
 
 local instance regXSeatLRNUA : Islands2.RegX GF World C := regXSeat
@@ -169,10 +169,13 @@ theorem umLR_normUA0 (A : C → tProp GF C) (G : World → C → Prop) (hG : Nor
   have hT : ∀ c, (NormQUA A interp c : tProp GF C) w ⊢
       (iprop(∃ d : C, Graded.embed (Rel d c) ∗ (iprop((now (G · d) : tProp GF C) w ∗
           (iprop(A d ∗ interp d) : tProp GF C) w) ∨
-        ∃ (t : Slot) (q : C), ⌜Islands.IWorld.dead w t.atom⌝ ∧ ((Islands2.DeadEnd t q ∗
-          (Pl d q t ∨ ∃ (c₁ : C) (f₁ : Finset (Islands2.End C)),
-            Graded.embed (Islands2.FinM (GF := GF) (W := World) t c₁ f₁) ∗ PlF d q t c₁ f₁)) ∨
-          (Graded.tok (Islands2.End.show t q) emp ∗ PlS d q t)))) : LP GF C) := by
+        ∃ (t : Slot) (q : C), ⌜Islands.IWorld.dead w t.atom⌝ ∧
+          ((Islands2.Lodger.DeadEndR (Islands2.RegXExtra.ClaimExtra (GF := GF) (W := World) (C := C))
+              (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C)) t q ∗
+            (Pl d q t ∨ ∃ (c₁ : C) (f₁ : Finset (Islands2.End C)),
+              Graded.embed (Islands2.FinM (GF := GF) (W := World) t c₁ f₁) ∗ PlF d q t c₁ f₁)) ∨
+          (Graded.tok (Islands2.End.show t q) (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) t) ∗
+            PlS d q t)))) : LP GF C) := by
     intro c
     refine (Pw.entails_iff.mp (normQUA_step hG c) w).trans ?_
     unfold NormStepUA
@@ -195,11 +198,15 @@ theorem umLR_normUA0 (A : C → tProp GF C) (G : World → C → Prop) (hG : Nor
   have hN := Islands2.Lodger.norm_lawLRU (interp := ii interp) (w := w) (c := c) Rel (fun _ _ _ => sameAtLR_trans)
     (fun c => (NormQUA A interp c : tProp GF C) w)
     (fun d => iprop((now (G · d) : tProp GF C) w ∗ (iprop(A d ∗ interp d) : tProp GF C) w)) Pl PlF
+    (Islands2.RegXExtra.ClaimExtra (GF := GF) (W := World) (C := C))
+    (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C))
     (fun _ _ _ _ => emp) hPl hPlF PlS hPlS hT
-    (fun _ _ _ _ _ _ hL hpre hip => (Islands2.Lodger.gol_take hL hpre (.inl (by rw [hip]))).trans
-      (bupd_mono (sep_elim_left.trans sep_emp.2)))
-    (fun _ _ _ _ _ _ hL hpre hic => (Islands2.Lodger.gol_take hL hpre (.inr (by rw [hic]))).trans
-      (bupd_mono (sep_elim_left.trans sep_emp.2)))
+    (fun _ _ _ _ _ _ _ hL hpre hip hdis hPO =>
+      (Islands2.Lodger.gol_take (by simp) hL hpre (.inl (by rw [hip])) hdis hPO).trans
+        (bupd_mono (sep_elim_left.trans sep_emp.2)))
+    (fun _ _ _ _ _ _ _ hL hpre hic hdis hPO =>
+      (Islands2.Lodger.gol_take (by simp) hL hpre (.inr (by rw [hic])) hdis hPO).trans
+        (bupd_mono (sep_elim_left.trans sep_emp.2)))
   have h0 : (iprop(A c ∗ interp c) : tProp GF C) w ⊢ (NormQUA A interp c : tProp GF C) w := or_intro_l
   refine (h0.trans hN).trans (UpdG_mono ?_)
   refine exists_elim fun c' => ?_
@@ -208,7 +215,7 @@ theorem umLR_normUA0 (A : C → tProp GF C) (G : World → C → Prop) (hG : Nor
       (iprop(SameU c c' ∗ now (G · c') ∗ A c' ∗ interp c') : tProp GF C) w) c').trans
       (Pw.exists_at (Φ := fun c' : C => iprop(SameU (GF := GF) c c' ∗ now (G · c') ∗ A c' ∗ interp c'))).2)
 
-variable [SeatReads GF C X interp] (R : IReq (ii interp)) (hU : HeadReq interp)
+variable [SeatReads GF C X interp] [Islands2.StoreBindReq GF World C (ii interp)] (R : IReq (ii interp)) (hU : HeadReq interp)
 
 theorem islandsIdxUAModelLR :
     letI := islandsModelLR R hU

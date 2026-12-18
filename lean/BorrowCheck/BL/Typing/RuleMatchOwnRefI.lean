@@ -135,7 +135,10 @@ theorem readsPLG_placeEval {ι : Interp CAtom} {S : PL.State} {Γ : LftCtx} {τ 
         obtain ⟨π', h'⟩ := ih ((Ty.Formed.mutBorrow_iff ..).1 hF).2 hR'' hu'
         exact ⟨π', .deref rfl rfl hu'.read hpo ((hfit u' hu').compatible hwf hL) h'⟩
 
-variable [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
+variable [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
   {hD : D.WellFormed}
 
 variable (GF D) in
@@ -146,6 +149,7 @@ def OwnRefMiddle : Prop :=
     {τ_l : Ty} {P : List Proj} {Pi : PathElems} {ss : List SStepG} {a : Option LftVar} {S : PL.State} {ℓ : PLoc}
     {g : Option ℚ},
     D.WellFormed → D.HasTypeDecl T T_d → τs.length = T_d.typeVars.length → T_d.constructors ≠ [] →
+    (∀ C ∈ T_d.constructors, C.exists = []) →
     LoanPathP Γ τ_l P Pi (.adt T (αs.map LftVar.ofOpt) τs) ss → τ_l.Formed D → τ_l.ValidLifetimes Γ →
     iprop(Lives (GF := GF) (C := CI) ι Γ ∗ RdI ∗ Timed.liftI (stateInterp D S) ∗
       RawI.ownO g (shareIn ι (.shrLoan a τ_l)) ℓ) ⊢@{tProp GF CI}
@@ -164,7 +168,8 @@ theorem stmtI_matchOwnRefMid (O : PlaceOracle GF D) (ts : TypeSound D) (hE : ClE
     {αs : List (Option Lifetime)} {σ : Subst} {Ωs : (k : Nat) → k ∈ branches → Env}
     {Outs : (k : Nat) → k ∈ branches → Set Outcome}
     (h₁ : s = .match p branches) (hp : O.ok Γ Ω p .immut (.adt T (αs.map LftVar.ofOpt) τs) π)
-    (hT : D.HasTypeDecl T T_d) (hcov : ∀ n < T_d.constructors.length, n ∈ branches) (hσ : σ = T_d.substParams αs τs)
+    (hT : D.HasTypeDecl T T_d) (hz : ∀ C ∈ T_d.constructors, C.exists = [])
+    (hcov : ∀ n < T_d.constructors.length, n ∈ branches) (hσ : σ = T_d.substParams αs τs)
     (hw : ∀ k (hk : k ∈ branches), Env.Write Ω π (.cons T k τs ((T_d.ctor k).types.map (Ty.subst σ))) (Ωs k hk))
     (hsub : ∀ k (hk : k ∈ branches), Outs k hk ⊆ Out)
     (hb : ∀ k (hk : k ∈ branches), SemBI GF D hD Δ Γ (Ωs k hk) branches[k] (Outs k hk))
@@ -224,7 +229,7 @@ theorem stmtI_matchOwnRefMid (O : PlaceOracle GF D) (ts : TypeSound D) (hE : ClE
             Timed.liftI z.1.2.1 -∗ RawI.ownO z.1.2.2 (shareIn ι τn) z.1.1 -∗ upd (envOwnI GF D (envLoc E) ι Ω')) ∗ J)) := by
     iintro ⟨HSI, HRd, #HM, ⟨%ℓc, %X, %g, %hX, HX, HO, HW⟩, HJ⟩
     iexists ⟨(ℓc, X, g), hX⟩
-    imod (hMid hD hT hlen hemp hLP hFl hVl (ι := ι) (a := a) (S := S) (ℓ := ℓc) (g := g)) $$ [HSI HRd HO] with
+    imod (hMid hD hT hlen hemp hz hLP hFl hVl (ι := ι) (a := a) (S := S) (ℓ := ℓc) (g := g)) $$ [HSI HRd HO] with
       ⟨%k, %⟨hk, hr⟩, HSI, HRd, HO⟩
     · iframe HM HSI HRd HO
     imodintro

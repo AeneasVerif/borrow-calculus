@@ -22,23 +22,34 @@ namespace Lodger
 
 variable {W C X : Type} [IWorld W] [Codes W C] [DecidableEq C] [SeatCodes C X] [DecidableEq X]
   [∀ x c, Decidable (SeatCodes.cellAt (C := C) x c)] [Laws W C] [Liens W C]
-  {GF : BundledGFunctors} [RegG GF W C] [RegLG GF C] [LienLaws W C]
+  {GF : BundledGFunctors} [RegG GF W C] [RegXExtra GF W C] [RegLG GF C] [LienLaws W C]
 
 local instance regXSeatNorm : RegX GF W C := regXSeat
 
 def GOL (t : Slot) (q c₀ : C) (f : Finset (End C)) : IProp GF :=
   iprop(∃ lp : ℚ × C, LvlM (GF := GF) (W := W) t lp.1 lp.2 ∗ SeatG0 (GF := GF) lp.1 (seat q) c₀ f)
 
-theorem gol_take {t : Slot} {q : C} {ls : LSt W C} {i : Isl C} {P : Port C} {c₀ : C} {f : Finset (End C)}
-    (hL : LInvV ls) (hpre : ls.st.TakePre t i P c₀ f) (hq : seat q = seat i.prom ∨ seat q = seat i.code) :
-    (RegX.X (GF := GF) ls.st) ⊢ |==> (RegX.X (ls.st.take t i P c₀ f) ∗ GOL (GF := GF) (W := W) t q c₀ f) := by
+theorem gol_take {t : Slot} {q : C} {P_O : Finset (End C)} {ls : LSt W C} {i : Isl C} {P : Port C} {c₀ : C}
+    {f : Finset (End C)} (hP : P ≠ .key) (hL : LInvV ls) (hpre : ls.st.TakePre t i P c₀ f)
+    (hq : seat q = seat i.prom ∨ seat q = seat i.code)
+    (hdis : Disjoint (Port.toks t i P) P_O) (hPO : P_O ⊆ ls.st.O) :
+    (RegX.XP (GF := GF) P_O ls.st ∗ RegXExtra.portExtra (GF := GF) (W := W) t P) ⊢
+      |==> (RegX.XP P_O (ls.st.take t i P c₀ f) ∗ GOL (GF := GF) (W := W) t q c₀ f) := by
   unfold GOL
-  iintro HX
+  rw [regXSeat_XP, regXSeat_XP]
+  iintro ⟨⟨HX, HE⟩, HEx⟩
   imod (lvl_of_getL hpre.2.1) $$ HX with ⟨HX, %lp, #Hl⟩
   imod (seat_take_oblL (x := seat q) lp.1 hL hpre hq) $$ [HX] with ⟨HX, HS⟩
   · iframe HX; iexact Hl
+  have h1 : RegXExtra.EP (GF := GF) P_O ls.nv.st = RegXExtra.EP P_O ls.st := RegXExtra.ep_views _ _ _
+  have h2 : RegXExtra.EP (GF := GF) P_O (ls.nv.st.take t i P c₀ f) = RegXExtra.EP P_O (ls.st.take t i P c₀ f) :=
+    RegXExtra.ep_views P_O (ls.st.take t i P c₀ f) []
+  rw [← h1]
+  imod (RegXExtra.ep_take_other hP ⟨hL.inv, hL.base.exactAll⟩ hpre hdis hPO) $$ [HE HEx] with HE
+  · iframe
+  rw [h2]
   imodintro
-  iframe HX
+  iframe HX HE
   iexists lp
   iframe HS
   iexact Hl
@@ -59,13 +70,16 @@ theorem norm_lawLRSYK {w : W} (Rel : C → C → IProp GF) (hRt : ∀ a b c, Rel
       (fun f => iprop(⌜f = f₁⌝ ∧ (interp q w f ∗ GOL (GF := GF) (W := W) t q q f ∗ SatCert w q q))) ⊢
         ∃ c', embed (Rel c' c) ∗ Q c')
     (hG : ∀ c, Q c ⊢ iprop(∃ d : C, embed (Rel d c) ∗ (N d ∨ ∃ (t : Slot) (q : C), ⌜dead w t.atom⌝ ∧
-      ((DeadEnd t q ∗ (Pl d q t ∨ ∃ (c₁ : C) (f₁ : Finset (End C)),
-        embed (FinM (GF := GF) (W := W) t c₁ f₁) ∗ PlF d q t c₁ f₁)) ∨
-       (tok (End.show t q) emp ∗ PlS d q t))))) {c : C} :
+      ((DeadEndR (RegXExtra.ClaimExtra (GF := GF) (W := W) (C := C))
+          (RegXExtra.KeyExtra (GF := GF) (W := W) (C := C)) t q ∗
+          (Pl d q t ∨ ∃ (c₁ : C) (f₁ : Finset (End C)),
+            embed (FinM (GF := GF) (W := W) t c₁ f₁) ∗ PlF d q t c₁ f₁)) ∨
+       (tok (End.show t q) (RegXExtra.KeyExtra (GF := GF) (W := W) (C := C) t) ∗ PlS d q t))))) {c : C} :
     Q c ⊢ updLR interp w iprop(∃ c' : C, embed (Rel c' c) ∗ N c') :=
-  norm_lawLRK Rel hRt Q N Pl PlF (GOL (GF := GF) (W := W)) hPl hPlF PlS hPlS hG
-    (fun _ _ _ _ _ _ hL hpre hip => gol_take hL hpre (.inl (by rw [hip])))
-    (fun _ _ _ _ _ _ hL hpre hic => gol_take hL hpre (.inr (by rw [hic])))
+  norm_lawLRK Rel hRt Q N Pl PlF (RegXExtra.ClaimExtra (GF := GF) (W := W) (C := C))
+    (RegXExtra.KeyExtra (GF := GF) (W := W) (C := C)) (GOL (GF := GF) (W := W)) hPl hPlF PlS hPlS hG
+    (fun _ _ _ _ _ _ _ hL hpre hip hdis hPO => gol_take (by simp) hL hpre (.inl (by rw [hip])) hdis hPO)
+    (fun _ _ _ _ _ _ _ hL hpre hic hdis hPO => gol_take (by simp) hL hpre (.inr (by rw [hic])) hdis hPO)
 
 end Lodger
 

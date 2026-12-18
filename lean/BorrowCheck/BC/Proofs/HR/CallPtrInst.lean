@@ -330,6 +330,24 @@ theorem Ty.subtype_replaceDead_of_allLive {D : DeclCtx} (hD : D.WellFormed) {Δ 
   rw [Ty.mapOptLifetimes_id'] at he
   exact he.subtype hD Δ Ξ Α hw (Ty.wellFormed_mapOptLifetimes hD _ hw)
 
+/-- `Ty.subtype_replaceDead_of_allLive`, in every subtyping mode. -/
+theorem Ty.subtypeM_replaceDead_of_allLive {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+    {Γ : LftCtx} {γ : Lifetime} {τ : Ty} (hw : τ.WellFormed D Δ)
+    (hl : τ.LiveLifetimes Γ) (m : SubtypeMode) (Ξ : LftCtx) (Α : LftSet) :
+    SubtypeM D Δ Ξ Α m (τ.mapOptLifetimes ((Γ.freshBelow γ).replaceDead γ)) τ := by
+  have hagree : ∀ x ∈ τ.lifetimes,
+      (fun a => a) (some x) = (Γ.freshBelow γ).replaceDead γ (some x) := by
+    intro x hx
+    have hxl := Ty.lifetimes_allLive (Ty.LiveLifetimes.allValid τ hl) x hx
+    rw [LftCtx.substDead_of_not_dead]
+    rw [LftDead.some_iff, not_not]
+    exact Finset.mem_insert_of_mem hxl
+  have he := Ty.layoutEquivalent_mapOptLifetimes_agree hD τ (fun a => a)
+    ((Γ.freshBelow γ).replaceDead γ) Γ hw.toL hw.closed hagree (Or.inr hl)
+  rw [Ty.mapOptLifetimes_id'] at he
+  have hw' := Ty.wellFormed_mapOptLifetimes hD ((Γ.freshBelow γ).replaceDead γ) hw
+  exact (he.subtypeRecCS hD m Δ Ξ Α hw.closed hw'.closed hw.toL hw'.toL).2
+
 /-- **F-open, both cases.** A shared subtyping between two function pointers, the target
     well formed, gives the opened premises of a function-pointer step at every fresh `γ₂`
     and opening lifetimes `β⃗₂`, and some fresh `δ`: when it is reflexive, they hold by
@@ -381,7 +399,8 @@ theorem SharedSubtype.fnPremAt_of {D : DeclCtx} {Δ : TyVarCtx}
     the opened components `τ'_k`, `τ'_out` having all their lifetimes live. Then, in `Γ_0`,
     with `lγ = κ^?⃗` instantiated by `{β⃗ ↦ α⃗}` after `replace_dead(Γ_0, γ, ·)` and
     `τs_i = replace_dead(Γ_0, γ, τ⃗_v)`: the constraints of `f` hold at `lγ`, each `τ'_k` is a
-    subtype of the instantiated input and the instantiated output a subtype of `τ'_out`. -/
+    subtype of the instantiated input and the instantiated output a subtype of `τ'_out`, in
+    the regular mode and, before the weakening, in the `fnptr` mode of the pin. -/
 theorem FunDecl.callPtr_collapse {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {f : String}
     {f_d : FunDecl} (hf : D.HasFunDecl f f_d) {Γ : LftCtx} {γ : Lifetime} (hγ : γ ∉ Γ.live)
     {βs : List Lifetime} {κs : List (Option Lifetime)} {τs_v : List Ty} {n₀ : Nat}
@@ -407,6 +426,10 @@ theorem FunDecl.callPtr_collapse {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
       (Ty.substFunDecl f_d lγ (τs_v.map (Ty.replaceDead (Γ.freshBelow γ) γ))
         f_d.output).WellFormed D Δ ∧
       Subtype D Δ (Γ.freshBelow γ) ∅
+        (Ty.substFunDecl f_d lγ (τs_v.map (Ty.replaceDead (Γ.freshBelow γ) γ))
+          f_d.output)
+        (τ_out.open (αs.map some)) ∧
+      SubtypeM D Δ (Γ.freshBelow γ) ∅ .fnptr
         (Ty.substFunDecl f_d lγ (τs_v.map (Ty.replaceDead (Γ.freshBelow γ) γ))
           f_d.output)
         (τ_out.open (αs.map some)) := by
@@ -671,8 +694,19 @@ theorem FunDecl.callPtr_collapse {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
     List.mem_append_right _ (List.mem_singleton_self _)
   have hwout : (Ty.substFunDecl f_d lγ (τs_v.map (Ty.replaceDead Γ₀ γ))
       f_d.output).WellFormed D Δ := (hsigLE _ houtsig).2.2
+  have hcollF : SubtypeM D Δ Γ₀ ∅ .fnptr
+      (Ty.substFunDecl f_d lγ (τs_v.map (Ty.replaceDead Γ₀ γ)) f_d.output)
+      ((τ_out.open (αs.map some)).mapOptLifetimes RD) := by
+    have hcoll : SubtypeM D Δ Γ₀ ∅ .fnptr
+        (((out.mapOptLifetimes sd₂).open (ιs.map some)).substLifetimes σ')
+        (((τ_out.mapOptLifetimes sd₂).open (βs₂.map some)).substLifetimes σ') := by
+      simpa only [Finset.image_empty] using hret.collapse hm
+    rw [hcolζ, hcol, hout] at hcoll
+    obtain ⟨hLE, hwL, hwR⟩ := hsigLE _ houtsig
+    exact SubtypeM.trans (hLE.subtypeRecCS hD .fnptr Δ Γ₀ ∅ hwL.closed
+      hwR.closed hwL.toL hwR.toL).2 hcoll
   refine ⟨lγ, by simp [hlγdef, hκ], fun α hα => ?_, hinlen, fun c hc => ?_,
-    fun k hk x τ_k hget => ?_, hwout, ?_⟩
+    fun k hk x τ_k hget => ?_, hwout, ?_, ?_⟩
   · obtain ⟨κ, -, rfl⟩ := List.mem_map.mp hα
     obtain ⟨y, hy⟩ := hIsome κ
     rw [hy, Option.getD_some]
@@ -716,16 +750,10 @@ theorem FunDecl.callPtr_collapse {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
       hwR.closed hwL.toL hwR.toL).1
     exact SubtypeM.trans (Ty.subtype_replaceDead_of_allLive hD (hwτs' _ (List.getElem_mem hk))
       (hlivek _ (List.getElem_mem hk)) Γ₀ ∅).1 hcoll'.fnptr_toRegular
-  · have hcoll : SubtypeM D Δ Γ₀ ∅ .fnptr
-        (((out.mapOptLifetimes sd₂).open (ιs.map some)).substLifetimes σ')
-        (((τ_out.mapOptLifetimes sd₂).open (βs₂.map some)).substLifetimes σ') := by
-      simpa only [Finset.image_empty] using hret.collapse hm
-    rw [hcolζ, hcol, hout] at hcoll
-    obtain ⟨hLE, hwL, hwR⟩ := hsigLE _ houtsig
-    have hcoll' := SubtypeM.trans (hLE.subtypeRecCS hD .fnptr Δ Γ₀ ∅ hwL.closed
-      hwR.closed hwL.toL hwR.toL).2 hcoll
-    exact SubtypeM.trans hcoll'.fnptr_toRegular
+  · exact SubtypeM.trans hcollF.fnptr_toRegular
       (Ty.subtype_replaceDead_of_allLive hD hwτout' hliveout Γ₀ ∅).2
+  · exact SubtypeM.trans hcollF
+      (Ty.subtypeM_replaceDead_of_allLive hD hwτout' hliveout .fnptr Γ₀ ∅)
 
 /-! ### The constraints of the pinned type at the lifetimes of a call -/
 

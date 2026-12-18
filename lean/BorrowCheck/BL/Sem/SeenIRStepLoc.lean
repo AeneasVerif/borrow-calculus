@@ -19,7 +19,7 @@ open Islands2 (Codes)
 open Worlds (dead dead_mono)
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
 
 local notation "T" => tProp GF (LCode Loc K B)
 
@@ -292,7 +292,7 @@ theorem lookInv_none_of {U : Share CAtom K B} (hU : (U.hdR (dead w)).hollow (dea
   rcases leR_iff.1 hle w le_rfl with ⟨h, -⟩ | m
   · rw [hU] at h; cases h
   · revert m hU; generalize (Share.hdR (dead w) U : Head CAtom K B) = h
-    cases h <;> simp [Share.hdR, Head.MatchR, Head.MatchS, Head.isAbsurd, Head.hollow]
+    cases h <;> simp [Share.hdR, Head.MatchS, Head.isAbsurd, Head.hollow]
 
 /-- Steps 1 – 2 of SHR-STEP: (REFRESH)⁺, LOOK-INV by `keep` and TRANSPORT, the head run. -/
 theorem shrD_head [RdrSwitch GF Loc Val K B interpI] [IslandsIdxHead GF (LCode Loc K B) interpI] {U : Share CAtom K B} {u u' : Finset Atom} {ℓ : Loc}
@@ -481,13 +481,13 @@ theorem subP_unpin {D : Atom → Prop} {p : Bool} : ∀ {σ : Share CAtom K B} {
   | .pin _ σ', _, _, _, _, h => let ⟨π', h'⟩ := subP_unpin (σ := σ') h; ⟨.pin :: π', .pin h'⟩
   | .val _, _, π, _, _, h | .empty _, _, π, _, _, h | .tuple _, _, π, _, _, h | .variant _ _, _, π, _, _, h
   | .ptr _ _, _, π, _, _, h | .none _, _, π, _, _, h | .life _ _ _, _, π, _, _, h | .nom _ _ _ _, _, π, _, _, h
-  | .fn _ _ _, _, π, _, _, h => ⟨π, h⟩
+  | .fn _ _ _, _, π, _, _, h | .ex _ _, _, π, _, _, h => ⟨π, h⟩
 
 theorem unpin_ne_pinR : ∀ (σ : Share CAtom K B) (y : Nat) (τ : Share CAtom K B), σ.unpin ≠ .pin y τ
   | .pin _ σ', y, τ, h => unpin_ne_pinR σ' y τ h
   | .val _, _, _, h | .empty _, _, _, h | .tuple _, _, _, h | .variant _ _, _, _, h
   | .ptr _ _, _, _, h | .none _, _, _, h | .life _ _ _, _, _, h | .nom _ _ _ _, _, _, h
-  | .fn _ _ _, _, _, h => by simp [Share.unpin] at h
+  | .fn _ _ _, _, _, h | .ex _ _, _, _, h => by simp [Share.unpin] at h
 
 theorem refKey_cases {Y : Share CAtom K B} (hY : Y.RefPointee = true) (hnp : ∀ y τ, Y ≠ .pin y τ) :
     (∃ C P e L₀, Y = .life (.edit C P) e (.none L₀)) ∨ (∃ Tr a L₀, Y = .life (.read Tr) a (.none L₀)) ∨

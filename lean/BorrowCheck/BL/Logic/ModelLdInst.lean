@@ -29,10 +29,10 @@ open Islands2.Seat (SeatCodes)
 open Islands2.Seat.SeatCodes (seat)
 
 variable {GF : BundledGFunctors} {C : Type} [DecidableEq C] [Codes World C] [RegG GF World C] [RegLG GF C]
-  [Liens World C] [Laws World C] [LienLaws World C]
+  [Liens World C] [Laws World C] [LienLaws World C] [Islands2.RegXExtra GF World C]
   {X : Type} [SeatCodes C X] [DecidableEq X] [∀ x c, Decidable (SeatCodes.cellAt (C := C) x c)]
 
-variable {interp : C → tProp GF C} [SeatReads GF C X interp]
+variable {interp : C → tProp GF C} [SeatReads GF C X interp] [Islands2.StoreBindReq GF World C (ii interp)]
 
 /-- `IslandsG` over the lodger's registry. -/
 def islandsModelLR (R : IReq (ii interp)) (hU : HeadReq interp) :
@@ -48,6 +48,9 @@ def islandsModelLR (R : IReq (ii interp)) (hU : HeadReq interp) :
   lvl_persistent s l p := inferInstanceAs (Persistent (LvlM (GF := GF) (W := World) s l p))
   fin_persistent t c f := inferInstanceAs (Persistent (FinM (GF := GF) (W := World) t c f))
   lvl_agree := Islands2.lvlM_agree
+  OpenCap := Islands2.RegXExtra.OpenCap (GF := GF) (W := World) (C := C)
+  OpenR := Islands2.RegXExtra.OpenR (GF := GF) (W := World) (C := C)
+  OpenOk := Islands2.RegXExtra.OpenOk (GF := GF) (W := World) (C := C)
   lend p := umLR_lend R hU p
   take := umLR_take
   put := umLR_put R hU
@@ -66,8 +69,11 @@ def islandsModelLR (R : IReq (ii interp)) (hU : HeadReq interp) :
   run := clLR_run
   get := clLR_get
   cl_embed := clLR_embed
+  KillCap := Islands2.RegXExtra.KillCap (GF := GF) (W := World) (C := C)
+  KillR := Islands2.RegXExtra.KillR (GF := GF) (W := World) (C := C)
+  KillOk := Islands2.RegXExtra.KillOk (GF := GF) (W := World) (C := C)
   tick_killX A Zs := clLR_tick_killX R A Zs
-  tick_constrain a b hb := clLR_tick_constrain R a b hb
+  tick_constrain a b hb hbh := clLR_tick_constrain R a b hb hbh
   fresh Y := clLR_fresh Y
   cl_bound := clLR_bound
 

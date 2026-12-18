@@ -58,21 +58,25 @@ theorem TypeDecl.WellFormedCtors.types {D : DeclCtx} {T_d : TypeDecl}
   simp only [hctor] at this
   exact this
 
-/-- `TypeDecl.WfForgettable`, read on the field types of a constructor. -/
+/-- The lifetime context of a constructor without existential lifetimes is the
+    lifetime context of the declaration. -/
+theorem TypeDecl.ctorLftCtx_of_ctorExists_nil {T_d : TypeDecl} {n : Nat}
+    (hc : T_d.Consistent) (hex : T_d.ctorExists n = []) :
+    T_d.ctorLftCtx n hc = T_d.lftCtx hc := by
+  unfold TypeDecl.ctorLftCtx TypeDecl.lftCtx
+  congr 1
+  simp [hex]
+
+/-- `TypeDecl.WfForgettable`, read on the field types of a constructor, under
+    the lifetime context of that constructor. -/
 theorem TypeDecl.WfForgettable.types {D : DeclCtx} {T_d : TypeDecl} {hc : T_d.Consistent}
-    (h : T_d.WfForgettable D hc) {C : Constructor} (hC : C ∈ T_d.constructors)
-    {τ : Ty} (hτ : τ ∈ C.types) :
-    Forgettable D T_d.tyVarCtx (T_d.lftCtx hc) ∅ false τ := by
-  obtain ⟨n, hn, rfl⟩ := List.getElem_of_mem hC
+    (h : T_d.WfForgettable D hc) {n : Nat} (hn : n < T_d.constructors.length)
+    {τ : Ty} (hτ : τ ∈ (T_d.ctor n).types) :
+    Forgettable D T_d.tyVarCtx (T_d.ctorLftCtx n hc) ∅ false τ := by
   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτ
-  have hctor : T_d.ctor n = T_d.constructors[n] := by
-    simp [TypeDecl.ctor, hn]
   have hk' : k < (T_d.ctor n).fields.length := by
-    rw [hctor]
     simpa [Constructor.types] using hk
-  have := h n hn k hk'
-  simp only [hctor] at this
-  simpa [Constructor.getElem_types] using this
+  simpa [Constructor.getElem_types] using h n hn k hk'
 
 /-- `TypeDecl.WfCopyable`, read on the field types of a constructor. -/
 theorem TypeDecl.WfCopyable.types {D : DeclCtx} {T_d : TypeDecl} (h : T_d.WfCopyable D)
@@ -86,7 +90,7 @@ theorem TypeDecl.WfCopyable.types {D : DeclCtx} {T_d : TypeDecl} (h : T_d.WfCopy
   have hk' : k < (T_d.ctor n).fields.length := by
     rw [hctor]
     simpa [Constructor.types] using hk
-  have := h C hC n hn k hk'
+  have := (h C hC n hn).2 k hk'
   simp only [hctor] at this
   simpa [Constructor.getElem_types] using this
 

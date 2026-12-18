@@ -26,7 +26,10 @@ open BorrowCheck.PL.Logic (PLHeapGS WpGS wp stateInterp curEnv pointsTo)
 open Iris Iris.BI
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
 
 local notation "T" => tProp GF CI
 
@@ -58,7 +61,7 @@ theorem semRvV_resBorrow [IslandsSeatLive GF CI interpI] (O : PlaceOracle GF D) 
       (.life .none (ι.lft (some α)) (.life (.edit (shareIn ι τ_p) (shareIn ι τ_f)) (ι.lft (some β))
         (.none (ι.layoutOf τ_c)))) := by
     rw [shareIn_resBorrow, shapeOf_eq hpcs, hlp]
-    all_goals rfl
+    rfl
   have hsub : (Rvalue.resBorrow p).subst σ = .resBorrow p := by simp [Rvalue.subst]
   rw [hsub]
   iintro ⟨#HF, HS, Hcur, Hcl⟩
@@ -120,15 +123,15 @@ theorem semRvV_resBorrow [IslandsSeatLive GF CI interpI] (O : PlaceOracle GF D) 
       · iexact Hl
     have hU : (shareIn ι τ_f).layout = (shareIn ι τ_p).layout := by
       rw [layout_shareIn, layout_shareIn]; exact layoutOf_eq (hpcs.trans hshf).symm
-    ihave Hcl := clG_alive (P := iprop(Timed.liftI X ∗ (ownL g (shareIn ι τ_c) ℓ' ∗ _ ∗ J))) hα $$ Hcl
+    ihave Hcl := clG_openable (P := iprop(Timed.liftI X ∗ (ownL g (shareIn ι τ_c) ℓ' ∗ _ ∗ J))) hα $$ Hcl
     ihave Hcl := clG_incl hα hl $$ Hcl
     ihave Hcl := (clG_embed (R := Mem.laid (GF := GF) ℓ' (ι.layoutOf τ_c))).mpr $$ [HLd Hcl]
     · isplitl []; iexact HLd; iexact Hcl
     ihave Hcl := clG_mono (Q := upd iprop(ownVI (GF := GF) (shareIn ι (.resBorrow (some (LftVar.free α)) τ_p
         (some (LftVar.free β)) τ_f)) (.ptr ℓ'.path (.mutBorrow none τ₃ τ₃)) ∗ envOwnI GF D (envLoc E) ι Ω' ∗ J)) (by
       iintro ⟨#HLd, #Hinc, #Ha, HX, HO, HB, HJ⟩
-      ihave #Hb := (alive_of_incl (GF := GF) (C := CI) (a := (ι.lft (some α)).atom) (b := (ι.lft (some β)).atom)) $$ [Hinc Ha]
-      · isplitl []; iexact Hinc; iexact Ha
+      ihave #Hb := (Timed.openable_incl (a := (ι.lft (some α)).atom) (b := (ι.lft (some β)).atom) : _ ⊢@{T} _) $$ [Ha Hinc]
+      · isplitl []; iexact Ha; iexact Hinc
       unfold ownL
       icases HO with ⟨%l, %hg, HO⟩
       have hR := RawI.reserveRG (GF := GF) (Loc := PLoc) (C := shareIn ι τ_c) (P := shareIn ι τ_p) (U := shareIn ι τ_f)

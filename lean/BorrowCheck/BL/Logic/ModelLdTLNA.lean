@@ -21,7 +21,7 @@ open Islands2.Seat (SeatCodes)
 open Islands2.Seat.SeatCodes (seat)
 
 variable {GF : BundledGFunctors} {C : Type} [DecidableEq C] [Codes World C] [RegG GF World C] [RegLG GF C]
-  [Liens World C] [Laws World C] [LienLaws World C]
+  [Liens World C] [Laws World C] [LienLaws World C] [Islands2.RegXExtra GF World C]
   {X : Type} [SeatCodes C X] [DecidableEq X] [∀ x c, Decidable (SeatCodes.cellAt (C := C) x c)]
 
 local instance regXSeatLRNA : Islands2.RegX GF World C := regXSeat
@@ -184,10 +184,13 @@ theorem umLR_normSUA0 (A : C → tProp GF C) (G : World → C → Prop) {l : ℚ
   have hT : ∀ c, (NormQSUA A interp l c : tProp GF C) w ⊢
       (iprop(∃ d : C, Graded.embed (Rel d c) ∗ (iprop((now (G · d) : tProp GF C) w ∗
           (iprop(A d ∗ SeatedC l (seat d) d (interp d)) : tProp GF C) w) ∨
-        ∃ (t : Slot) (q : C), ⌜Islands.IWorld.dead w t.atom⌝ ∧ ((Islands2.DeadEnd t q ∗
-          (Pl d q t ∨ ∃ (c₁ : C) (f₁ : Finset (Islands2.End C)),
-            Graded.embed (Islands2.FinM (GF := GF) (W := World) t c₁ f₁) ∗ PlF d q t c₁ f₁)) ∨
-          (Graded.tok (Islands2.End.show t q) emp ∗ PlS d q t)))) : LP GF C) := by
+        ∃ (t : Slot) (q : C), ⌜Islands.IWorld.dead w t.atom⌝ ∧
+          ((Islands2.Lodger.DeadEndR (Islands2.RegXExtra.ClaimExtra (GF := GF) (W := World) (C := C))
+              (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C)) t q ∗
+            (Pl d q t ∨ ∃ (c₁ : C) (f₁ : Finset (Islands2.End C)),
+              Graded.embed (Islands2.FinM (GF := GF) (W := World) t c₁ f₁) ∗ PlF d q t c₁ f₁)) ∨
+          (Graded.tok (Islands2.End.show t q) (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) t) ∗
+            PlS d q t)))) : LP GF C) := by
     intro c
     refine (Pw.entails_iff.mp (normQSUA_step hG c) w).trans ?_
     unfold NormStepSUA
@@ -221,7 +224,7 @@ theorem umLR_normSUA0 (A : C → tProp GF C) (G : World → C → Prop) {l : ℚ
       (Pw.exists_at (Φ := fun c' : C => iprop(SameU (GF := GF) c c' ∗ now (G · c') ∗ A c' ∗
         SeatedC l (seat c') c' (interp c')))).2)
 
-variable [SeatReads GF C X interp] (R : IReq (ii interp)) (hU : HeadReq interp)
+variable [SeatReads GF C X interp] [Islands2.StoreBindReq GF World C (ii interp)] (R : IReq (ii interp)) (hU : HeadReq interp)
 
 theorem islandsIdxAModelLR :
     letI := islandsModelLR R hU

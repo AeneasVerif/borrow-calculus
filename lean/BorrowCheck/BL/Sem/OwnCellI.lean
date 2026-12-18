@@ -15,7 +15,7 @@ namespace BorrowCheck.BL.RawI
 open Iris Iris.BI Timed IslandsI
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
   [IslandsG GF (LCode Loc K B) interpI] [IslandsIdxTok GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
 
 local notation "T" => tProp GF (LCode Loc K B)
@@ -58,6 +58,19 @@ theorem valI_cellHead : ∀ (σ : Share CAtom K B) (v : Val), valI σ v ⊢@{T} 
   | .pin _ _, v => by rw [valI]; exact false_elim
   | .nom _ _ _ _, v => by rw [valI]; exact false_elim
   | .fn (.ty _) _ _, v => by rw [valI]; exact false_elim
+  | .ex xs σ, v => by
+    cases σ with
+    | variant b alts =>
+      cases alts with
+      | nil => rw [valI, valAltsI_at]; exact sep_elim_right.trans false_elim
+      | cons p rest =>
+        cases rest with
+        | nil => rcases p with ⟨n, σs⟩; exact and_intro (pure_intro (.ex (.variant b n σs))) .rfl
+        | cons _ _ => rw [valI, valAltsI_at]; exact sep_elim_right.trans false_elim
+    | _ =>
+      rw [valI]
+      · exact false_elim
+      · intro _ _ e; cases e
 
 /-- A value put into a cell makes a place under any guard: a value is a cell. -/
 theorem ownO_put {g : Option ℚ} {τ : Share CAtom K B} {v : Val} :
@@ -71,6 +84,19 @@ theorem ownO_put {g : Option ℚ} {τ : Share CAtom K B} {v : Val} :
   · iapply (putW σ ℓ v); isplitl [Hp] <;> iassumption
 
 /-! ## Owned counterparts: the place after a move, the layout of a value -/
+
+theorem valAltsI_at_fits {B₀ : Finset Atom} : ∀ (alts : List (Nat × List (Share CAtom K B))) (b : B) (v : Val),
+    valAltsI_at B₀ alts b v ⊢@{T} ⌜Mem.Fits (GF := GF) (Loc := Loc) v (.base b)⌝
+  | [], _, _ => by rw [valAltsI_at]; exact false_elim
+  | [(n, σs)], b, v => by
+    rw [valAltsI_at]
+    iintro ⟨%vs, %hc, -⟩
+    ipureintro; exact Mem.fits_con hc
+  | _ :: _ :: _, _, _ => by rw [valAltsI_at]; exact false_elim
+
+theorem valAltsI_fits (alts : List (Nat × List (Share CAtom K B))) (b : B) (v : Val) :
+    valAltsI alts b v ⊢@{T} ⌜Mem.Fits (GF := GF) (Loc := Loc) v (.base b)⌝ := by
+  rw [← valAltsI_at_empty]; exact valAltsI_at_fits alts b v
 
 mutual
 theorem valI_fits : ∀ (σ : Share CAtom K B) (v : Val), valI σ v ⊢@{T} ⌜Mem.Fits (GF := GF) (Loc := Loc) v σ.layout⌝
@@ -96,8 +122,17 @@ theorem valI_fits : ∀ (σ : Share CAtom K B) (v : Val), valI σ v ⊢@{T} ⌜M
     rw [valI, Share.layout_fn]
     exact (liftI_mono (RawI.LeafI.fnInterp_fits (GF := GF) (Loc := Loc) (K := K) (B := B))).trans liftI_pure
   | .nom _ _ _ _, _ | .fn (.ty _) _ _, _ => by rw [valI]; exact false_elim
+  | .ex xs σ, v => by
+    cases σ with
+    | variant b alts =>
+      rw [valI, Share.layout_ex, Share.layout_variant]
+      exact sep_elim_right.trans (valAltsI_at_fits alts b v)
+    | _ =>
+      rw [valI]
+      · exact false_elim
+      · intro _ _ e; cases e
 termination_by σ => 3 * σ.size
-decreasing_by all_goals simp only [Share.size]; omega
+decreasing_by simp only [Share.size]; omega
 
 theorem valsI_fits : ∀ (σs : List (Share CAtom K B)) (vs : List Val),
     valsI σs vs ⊢@{T} ⌜List.Forall₂ (Mem.Fits (GF := GF) (Loc := Loc)) vs (σs.map Share.layout)⌝
@@ -119,16 +154,6 @@ decreasing_by
   all_goals simp only [Share.sizes]
   all_goals have := σ.one_le_size
   all_goals omega
-
-theorem valAltsI_fits : ∀ (alts : List (Nat × List (Share CAtom K B))) (b : B) (v : Val),
-    valAltsI alts b v ⊢@{T} ⌜Mem.Fits (GF := GF) (Loc := Loc) v (.base b)⌝
-  | [], _, _ => by rw [valAltsI]; exact false_elim
-  | [(n, σs)], b, v => by
-    rw [valAltsI]
-    iintro ⟨%vs, %hc, -⟩
-    ipureintro; exact Mem.fits_con hc
-  | _ :: _ :: _, _, _ => by rw [valAltsI]; exact false_elim
-termination_by alts => 3 * Share.altsSize alts + 2
 end
 
 /-- A value of type `τ` fits the layout of `τ`. -/

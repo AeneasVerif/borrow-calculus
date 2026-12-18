@@ -21,7 +21,7 @@ open Islands2 (Codes)
 open Worlds (dead dead_mono)
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
 
 local notation "T" => tProp GF (LCode Loc K B)
 
@@ -154,7 +154,7 @@ theorem cert_unpinTo : ∀ {σ X : Share CAtom K B} {u : Finset Atom} {ℓ : Loc
       (noOpenR (by intro h; cases h) (by intro h; cases h))).trans (cert_unpinTo (σ := σ') (X := X) h)
   | .val _, _, _, _, h | .empty _, _, _, _, h | .tuple _, _, _, _, h | .variant _ _, _, _, _, h
   | .ptr _ _, _, _, _, h | .none _, _, _, _, h | .life _ _ _, _, _, _, h | .nom _ _ _ _, _, _, _, h
-  | .fn _ _ _, _, _, _, h => by dsimp only [Share.unpin] at h; subst h; exact .rfl
+  | .fn _ _ _, _, _, _, h | .ex _ _, _, _, _, h => by dsimp only [Share.unpin] at h; subst h; exact .rfl
 
 /-- NEST's step after level 1: from the certificate of the pinned pointer where the look stopped, the pointee is a
     read node of a live atom; (NAV-R) and I-11 give the certificate of its stored annotation at the pointee, and the

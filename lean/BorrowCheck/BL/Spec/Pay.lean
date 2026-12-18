@@ -12,8 +12,21 @@ variable {W : Type u} {A : Type} {K : Type x} {B : Type w} [Worlds W A]
 
 open Worlds (dead)
 
-inductive PStep | tup (i : Nat) | alt (n j : Nat) | ptr | content
+inductive PStep | tup (i : Nat) | alt (n j : Nat) | ptr | content | ex (alive : Bool)
   deriving DecidableEq
+
+/-- Every existential packing crossed along `π` has all its witness atoms alive. -/
+def PStep.ExAlive : List PStep → Prop
+  | [] => True
+  | .ex b :: π => b = true ∧ PStep.ExAlive π
+  | _ :: π => PStep.ExAlive π
+
+@[simp] theorem PStep.exAlive_nil : PStep.ExAlive [] := trivial
+@[simp] theorem PStep.exAlive_tup {i : Nat} {π : List PStep} : PStep.ExAlive (.tup i :: π) ↔ PStep.ExAlive π := Iff.rfl
+@[simp] theorem PStep.exAlive_alt {n j : Nat} {π : List PStep} : PStep.ExAlive (.alt n j :: π) ↔ PStep.ExAlive π := Iff.rfl
+@[simp] theorem PStep.exAlive_ptr {π : List PStep} : PStep.ExAlive (.ptr :: π) ↔ PStep.ExAlive π := Iff.rfl
+@[simp] theorem PStep.exAlive_content {π : List PStep} : PStep.ExAlive (.content :: π) ↔ PStep.ExAlive π := Iff.rfl
+@[simp] theorem PStep.exAlive_ex {b : Bool} {π : List PStep} : PStep.ExAlive (.ex b :: π) ↔ b = true ∧ PStep.ExAlive π := Iff.rfl
 
 inductive DKind | here | top
   deriving DecidableEq
@@ -36,9 +49,17 @@ inductive Share.DueP (d : A → Bool) : Share A K B → List PStep × DKind × (
       DueP d (.life (.edit C P) a σ) ([], .top, (C, .none C.layout))
   | content {C P : Share A K B} {a : A} {σ π k o} : DueP d C (π, k, o) →
       DueP d (.life (.edit C P) a σ) (.content :: π, k, o)
-  | nom {b : B} {kc : K} {as : List A} {ts : List (Share A K B)} {n : Nat} {σs : List (Share A K B)} {j : Nat}
-      {σ π k o} : (n, σs) ∈ Leaf.unfold b kc as ts → σs[j]? = some σ → DueP d σ (π, k, o) →
-      DueP d (.nom b kc as ts) (.alt n j :: π, k, o)
+  | ex {as : List A} {σ π k o} : DueP d σ (π, k, o) →
+      DueP d (.ex as σ) (.ex (as.all fun a => !d a) :: π, k, o)
+  | nom0 {b : B} {kc : K} {as : List A} {ts : List (Share A K B)} {alt : NomAlt A K B} {j : Nat}
+      {σ π k o} : alt ∈ Leaf.unfoldEx b kc as ts → (h0 : alt.exCount = 0) →
+      (alt.inst0 h0)[j]? = some σ → DueP d σ (π, k, o) →
+      DueP d (.nom b kc as ts) (.alt alt.tag j :: π, k, o)
+  | nomEx {b : B} {kc : K} {as : List A} {ts : List (Share A K B)} {alt : NomAlt A K B}
+      {γs : Fin alt.exCount → A} {j : Nat} {σ π k o} :
+      alt ∈ Leaf.unfoldEx b kc as ts → 0 < alt.exCount →
+      (alt.inst γs)[j]? = some σ → DueP d σ (π, k, o) →
+      DueP d (.nom b kc as ts) (.ex ((List.ofFn γs).all fun a => !d a) :: .alt alt.tag j :: π, k, o)
 
 def Share.duesP (d : A → Bool) (σ : Share A K B) : Set (List PStep × DKind × (Share A K B × Share A K B)) :=
   {x | σ.DueP d x}
@@ -50,7 +71,10 @@ theorem Share.DueP.due {π : List PStep} {k : DKind} (h : σ.DueP d (π, k, o)) 
   induction h generalizing π k o with
   | tuple hi _ ih => cases e; exact .tuple (List.mem_of_getElem? hi) (ih rfl)
   | variant ha hj _ ih => cases e; exact .variant ha (List.mem_of_getElem? hj) (ih rfl)
-  | nom ha hj _ ih => cases e; exact .nom ha (List.mem_of_getElem? hj) (ih rfl)
+  | ex _ ih => cases e; exact .ex (ih rfl)
+  | nom0 ha h0 hj _ ih =>
+    cases e; rw [NomAlt.inst0] at hj; exact .nom ha (List.mem_of_getElem? hj) (ih rfl)
+  | nomEx ha _ hj _ ih => cases e; exact .nom ha (List.mem_of_getElem? hj) (ih rfl)
   | ptr _ ih => cases e; exact .ptr (ih rfl)
   | pin _ ih => subst e; exact .pin (ih rfl)
   | cont _ ih => subst e; exact .cont (ih rfl)
@@ -64,14 +88,27 @@ theorem Share.Due.posn (h : σ.Due d o) : ∃ π k, σ.DueP d (π, k, o) := by
     obtain ⟨π, k, h⟩ := ih; obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 hm; exact ⟨_, k, .tuple hi h⟩
   | variant ha hm _ ih =>
     obtain ⟨π, k, h⟩ := ih; obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hm; exact ⟨_, k, .variant ha hj h⟩
+  | ex _ ih => obtain ⟨π, k, h⟩ := ih; exact ⟨_, k, .ex h⟩
   | nom ha hm _ ih =>
-    obtain ⟨π, k, h⟩ := ih; obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hm; exact ⟨_, k, .nom ha hj h⟩
+    rename_i alt γs _ _ _
+    obtain ⟨π, k, h⟩ := ih; obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hm
+    rcases Nat.eq_zero_or_pos alt.exCount with h0 | hpos
+    · rw [NomAlt.inst_zero h0 γs] at hj; exact ⟨_, k, .nom0 ha h0 hj h⟩
+    · exact ⟨_, k, .nomEx ha hpos hj h⟩
   | ptr _ ih => obtain ⟨π, k, h⟩ := ih; exact ⟨_, k, .ptr h⟩
   | pin _ ih => obtain ⟨π, k, h⟩ := ih; exact ⟨π, k, .pin h⟩
   | cont _ ih => obtain ⟨π, k, h⟩ := ih; exact ⟨π, k, .cont h⟩
   | here h => exact ⟨_, _, .here h⟩
   | hereTop h hn => exact ⟨_, _, .hereTop h hn⟩
   | content _ ih => obtain ⟨π, k, h⟩ := ih; exact ⟨_, k, .content h⟩
+
+/-- Live-existential settlement at `Le`: every due along a path whose existential witnesses are all
+    alive in `v` is settled in `Le v`. -/
+def Share.SettlesLive [LeafLe W K] (v : W) (σ : Share A K B) : Prop :=
+  ∀ π k C P, (π, k, (C, P)) ∈ σ.duesP (dead v) → PStep.ExAlive π → v ⊩ C ≤ P
+
+theorem Share.Settles.settlesLive [LeafLe W K] {v : W} {σ : Share A K B} (h : σ.Settles v) : σ.SettlesLive v :=
+  fun _ _ _ _ hm _ => h _ hm.due
 
 /-- The paying clause in `X`: each due is `X`-settled, or paid by the arrow at its own position and kind. -/
 def PayCl (X : Rel W A K B) (w : W) (σ τ : Share A K B) : Prop :=

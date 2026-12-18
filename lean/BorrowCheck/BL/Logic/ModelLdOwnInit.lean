@@ -51,11 +51,11 @@ theorem regLR_init (interp : C → W → LPropI GF C) (w : W) :
       ghost_map_auth (RegLG.γI GF) (DFrac.own 1) (∅ : NMap (Ct C)) ∗
       ghost_map_auth (RegG.γF GF) (DFrac.own 1) (∅ : NMap (Slot × C × Finset (End C))) ∗
       ghost_map_auth (RegLG.γE GF (C := C)) (DFrac.own 1) (∅ : NMap (Nat × List Slot)) ∗
-      RegX.XInit (GF := GF) (C := C) w ⊢
+      RegX.XPInit (GF := GF) (C := C) w ⊢
       |==> (RegLR interp w ∅ ∗ RdI (GF := GF) (C := C) 0) := by
   unfold RegLR RdI WrN
   iintro ⟨HH, HV, HZ, HJ, HE, HX⟩
-  imod (RegX.x_init (GF := GF) (C := C) w) $$ HX with HX
+  imod (RegX.xp_init (GF := GF) (C := C) w) $$ HX with HX
   imod ghost_map_insert (m := (∅ : NMap (Nat × List Slot))) 0 ((0 : Nat), ([] : List Slot))
     (get?_empty _) $$ HE with ⟨HE, HW⟩
   imod ghost_map_insert (m := insert (∅ : NMap (Nat × List Slot)) 0 ((0 : Nat), ([] : List Slot)))
@@ -63,16 +63,16 @@ theorem regLR_init (interp : C → W → LPropI GF C) (w : W) :
     (by rw [LawfulPartialMap.get?_insert, if_neg (by decide), get?_empty]) $$ HE with ⟨HE, HR⟩
   have hr : ghost_map_elem (RegLG.γE GF (C := C)) (DFrac.own 1) 1 ((0 : Nat), ([] : List Slot)) ⊢
       RtE (GF := GF) (C := C) (LSt.empty (C := C) w).ep [] := .rfl
-  have hx : RegX.X (GF := GF) (⟨w, ∅, [], [], 1, []⟩ : St W C) ⊢ RegX.X (LSt.empty (C := C) w).st := .rfl
+  have hx : RegX.XP (GF := GF) ∅ (⟨w, ∅, [], [], 1, []⟩ : St W C) ⊢ RegX.XP ∅ (LSt.empty (C := C) w).st := .rfl
   icases hr $$ HR with HR
   icases hx $$ HX with HX
   imodintro
   iframe HW
-  iexists LSt.empty w, ∅, ∅, ∅, ∅, _
+  iexists LSt.empty w, ∅, ∅, ∅, ∅, ∅, _
   iframe HH HV HZ HJ HE
   isplitl []
   · ipureintro
-    refine ⟨rfl, rfl, lInvV_empty w, ⟨fun s r q h => (by rw [get?_empty] at h; cases h),
+    refine ⟨rfl, rfl, Finset.disjoint_empty_left _, lInvV_empty w, ⟨fun s r q h => (by rw [get?_empty] at h; cases h),
       fun k q h => (by rw [get?_empty] at h; cases h)⟩, issI_empty.symm, issF_empty.symm, ?_, ?_⟩
     · rw [LawfulPartialMap.get?_insert, if_neg (by decide), LawfulPartialMap.get?_insert, if_pos rfl]; rfl
     · rw [LawfulPartialMap.get?_insert, if_pos rfl]; rfl

@@ -12,6 +12,10 @@ variable {W : Type u} {A : Type} {K : Type x} {B : Type w} [Worlds W A] [Leaf K 
 
 open Worlds (dead dead_mono)
 
+theorem fin_cast_trans {α : Type*} {m n k : Nat} (h1 : m = n) (h2 : n = k) (f : Fin m → α) :
+    (h1.trans h2) ▸ f = h2 ▸ (h1 ▸ f) := by
+  cases h1; cases h2; rfl
+
 theorem map_eq_of_forall₂ {α β γ : Type*} {f : α → γ} {g : β → γ} :
     ∀ {l₁ : List α} {l₂ : List β}, List.Forall₂ (fun a b => f a = g b) l₁ l₂ →
       l₁.map f = l₂.map g
@@ -48,7 +52,12 @@ theorem Share.hdR_ne_show (d : A → Bool) : ∀ (σ : Share A K B) (T : Share A
   | .fn _ _ _, _, _ => by simp [hdR]
   | .val _, _, _ | .empty _, _, _ | .tuple _, _, _ | .variant _ [], _, _ | .variant _ (_ :: _), _, _
   | .ptr _ _, _, _ | .none _, _, _ => by simp [hdR]
-  | .nom b kc as σs, _, _ => by simp only [hdR]; cases Leaf.unfold b kc as σs <;> simp [Head.ofAlts]
+  | .nom b kc as σs, _, _ => by
+    simp only [hdR]
+    cases Leaf.unfoldEx b kc as σs <;> simp only [Head.ofNomAlts] <;> (try split_ifs) <;> simp
+  | .ex as σ, _, _ => by
+    simp only [hdR]
+    cases σ.hdR d <;> simp [Head.ofEx]
 
 theorem Layout.sizeOf_lt_tuple {L : Layout B} {Ls : List (Layout B)} (h : L ∈ Ls) :
     sizeOf L < sizeOf (Layout.tuple Ls) := by
@@ -81,6 +90,12 @@ theorem matchR_refl {h : Head A K B} (hs : ∀ T L, h ≠ .show T L)
   | variant b alts =>
     exact .inr ⟨rfl, fun a ha => ⟨a, ha, rfl, forall₂_refl_mem fun σ hσ =>
       H σ (size_lt_of_mem_variant (show (a.1, a.2) ∈ alts from ha) hσ)⟩⟩
+  | ex as b alts =>
+    exact .inr ⟨rfl, AtomsEq.refl v as, fun a ha => ⟨a, ha, rfl, forall₂_refl_mem fun σ hσ =>
+      H σ (size_lt_of_mem_ex (as := as) (show (a.1, a.2) ∈ alts from ha) hσ)⟩⟩
+  | nom b nalts =>
+    exact .inr ⟨rfl, fun alt halt => ⟨alt, halt, rfl, rfl, fun γs => forall₂_refl_mem fun σ hσ =>
+      H σ (size_lt_of_mem_nom halt hσ)⟩⟩
   | ptr _ σ => exact .inr ⟨rfl, .inr rfl, .inl (H σ (by simp [size]))⟩
   | edit C P a σ L =>
     exact .inr ⟨rfl, H C (by simp [size]; omega), rfl, H σ (by simp [size]; omega), fun _ _ h => h⟩
@@ -111,6 +126,10 @@ theorem layout_eq_of_matchR' {h h' : Head A K B}
       H σ τ (size_lt_of_mem hσ) (size_lt_of_mem hτ))
   | variant _ _ =>
     cases h <;> simp only [MatchS] at m <;> simp [isAbsurd] at ha; obtain ⟨rfl, -⟩ := m; rfl
+  | ex _ _ _ =>
+    cases h <;> simp only [MatchS] at m <;> simp [isAbsurd] at ha; obtain ⟨rfl, -⟩ := m; rfl
+  | nom _ _ =>
+    cases h <;> simp only [MatchS] at m <;> simp [isAbsurd] at ha <;> (obtain ⟨rfl, -⟩ := m; rfl)
   | ptr _ τ =>
     cases h <;> simp only [MatchS] at m <;> simp [isAbsurd] at ha
     obtain ⟨rfl, -, hl | ⟨-, hl⟩⟩ := m
@@ -151,6 +170,10 @@ theorem layout_eq_of_matchR_lay {h h' : Head A K B}
       (by simp only [layout]; exact Layout.sizeOf_lt_tuple (List.mem_map_of_mem hσ)))
   | variant _ _ =>
     cases h <;> simp only [MatchS] at m <;> simp [isAbsurd] at ha; obtain ⟨rfl, -⟩ := m; rfl
+  | ex _ _ _ =>
+    cases h <;> simp only [MatchS] at m <;> simp [isAbsurd] at ha; obtain ⟨rfl, -⟩ := m; rfl
+  | nom _ _ =>
+    cases h <;> simp only [MatchS] at m <;> simp [isAbsurd] at ha <;> (obtain ⟨rfl, -⟩ := m; rfl)
   | ptr _ τ =>
     cases h <;> simp only [MatchS] at m <;> simp [isAbsurd] at ha
     obtain ⟨rfl, -, hl | ⟨-, hl⟩⟩ := m
@@ -230,8 +253,120 @@ theorem matchR_trans {a b c : Head A K B}
             have := size_lt_of_mem_variant (b := ‹B›) (show (x'.1, x'.2) ∈ τalts from hx') hq
             have := size_lt_of_mem_variant (b := ‹B›) (show (x''.1, x''.2) ∈ ρalts from hx'') hr
             omega) g h⟩
-      | _ => simp only [MatchS] at m1 <;> simp [isAbsurd] at ha
-    | _ => simp only [MatchS] at m2 <;> simp [isAbsurd] at hb'
+      | absurd _ => simp [isAbsurd] at ha
+      | _ => simp only [MatchS] at m1
+    | absurd _ => simp [isAbsurd] at hb'
+    | _ => simp only [MatchS] at m2
+  | ex ρas _ ρalts =>
+    cases b with
+    | ex τas _ τalts =>
+      simp only [MatchS] at m2
+      cases a with
+      | ex σas _ σalts =>
+        simp only [MatchS] at m1 ⊢
+        obtain ⟨rfl, has2, h2⟩ := m2
+        obtain ⟨rfl, has1, h1⟩ := m1
+        refine ⟨rfl, has1.trans has2, fun x hx => ?_⟩
+        obtain ⟨x', hx', e1, f1⟩ := h1 x hx
+        obtain ⟨x'', hx'', e2, f2⟩ := h2 x' hx'
+        exact ⟨x'', hx'', e1.trans e2, forall₂_trans_mem f1 f2 fun p hp q hq r hr g h =>
+          Tr p q r (by
+            have := size_lt_of_mem_ex (as := σas) (b := ‹B›) (show (x.1, x.2) ∈ σalts from hx) hp
+            have := size_lt_of_mem_ex (as := τas) (b := ‹B›) (show (x'.1, x'.2) ∈ τalts from hx') hq
+            have := size_lt_of_mem_ex (as := ρas) (b := ‹B›) (show (x''.1, x''.2) ∈ ρalts from hx'') hr
+            omega) g h⟩
+      | absurd _ => simp [isAbsurd] at ha
+      | _ => simp only [MatchS] at m1
+    | absurd _ => simp [isAbsurd] at hb'
+    | _ => simp only [MatchS] at m2
+  | nom _ ρnalts =>
+    cases b with
+    | ex τas _ τalts =>
+      simp only [MatchS] at m2
+      cases a with
+      | ex σas _ σalts =>
+        simp only [MatchS] at m1 ⊢
+        obtain ⟨rfl, h2⟩ := m2
+        obtain ⟨rfl, has1, h1⟩ := m1
+        refine ⟨rfl, fun x hx => ?_⟩
+        obtain ⟨x', hx', e1, f1⟩ := h1 x hx
+        obtain ⟨alt, halt, e2, hlen, hpos, γs, has2, f2⟩ := h2 x' hx'
+        refine ⟨alt, halt, e1.trans e2, has1.length_eq.trans hlen, hpos, γs, has1.trans has2,
+          forall₂_trans_mem f1 f2 fun p hp q hq r hr g h => Tr p q r (by
+            have := size_lt_of_mem_ex (as := σas) (b := ‹B›) (show (x.1, x.2) ∈ σalts from hx) hp
+            have := size_lt_of_mem_ex (as := τas) (b := ‹B›) (show (x'.1, x'.2) ∈ τalts from hx') hq
+            have := size_lt_of_mem_nom (b := ‹B›) halt hr
+            omega) g h⟩
+      | absurd _ => simp [isAbsurd] at ha
+      | _ => simp only [MatchS] at m1
+    | variant _ τalts =>
+      simp only [MatchS] at m2
+      cases a with
+      | variant _ σalts =>
+        simp only [MatchS] at m1 ⊢
+        obtain ⟨rfl, h2⟩ := m2
+        obtain ⟨rfl, h1⟩ := m1
+        refine ⟨rfl, fun x hx => ?_⟩
+        obtain ⟨x', hx', e1, f1⟩ := h1 x hx
+        obtain ⟨alt, halt, e2, h0, f2⟩ := h2 x' hx'
+        refine ⟨alt, halt, e1.trans e2, h0, forall₂_trans_mem f1 f2 fun p hp q hq r hr g h =>
+          Tr p q r (by
+            have := size_lt_of_mem_variant (b := ‹B›) (show (x.1, x.2) ∈ σalts from hx) hp
+            have := size_lt_of_mem_variant (b := ‹B›) (show (x'.1, x'.2) ∈ τalts from hx') hq
+            have := size_lt_of_mem_nom (b := ‹B›) halt hr
+            omega) g h⟩
+      | absurd _ => simp [isAbsurd] at ha
+      | _ => simp only [MatchS] at m1
+    | nom _ τnalts =>
+      simp only [MatchS] at m2
+      obtain ⟨rfl, h2⟩ := m2
+      cases a with
+      | ex σas _ σalts =>
+        simp only [MatchS] at m1 ⊢
+        obtain ⟨rfl, h1⟩ := m1
+        refine ⟨rfl, fun x hx => ?_⟩
+        obtain ⟨alt, halt, e1, hlen, hpos, γs, has, f1⟩ := h1 x hx
+        obtain ⟨alt', halt', e2, hm, f2⟩ := h2 alt halt
+        refine ⟨alt', halt', e1.trans e2, hlen.trans hm, hm ▸ hpos, hm ▸ γs,
+          (List.ofFn_cast hm γs).symm ▸ has, forall₂_trans_mem f1 (f2 γs) fun p hp q hq r hr g h =>
+            Tr p q r (by
+              have := size_lt_of_mem_ex (as := σas) (b := ‹B›) (show (x.1, x.2) ∈ σalts from hx) hp
+              have := size_lt_of_mem_nom (b := ‹B›) halt hq
+              have := size_lt_of_mem_nom (b := ‹B›) halt' hr
+              omega) g h⟩
+      | variant _ σalts =>
+        simp only [MatchS] at m1 ⊢
+        obtain ⟨rfl, h1⟩ := m1
+        refine ⟨rfl, fun x hx => ?_⟩
+        obtain ⟨alt, halt, e1, h0, f1⟩ := h1 x hx
+        obtain ⟨alt', halt', e2, hm, f2⟩ := h2 alt halt
+        have h0' : alt'.exCount = 0 := hm.symm.trans h0
+        have hf2 := f2 (fun i => (h0 ▸ i).elim0)
+        rw [NomAlt.inst_zero h0'] at hf2
+        refine ⟨alt', halt', e1.trans e2, h0', forall₂_trans_mem f1 hf2 fun p hp q hq r hr g h =>
+          Tr p q r (by
+            have := size_lt_of_mem_variant (b := ‹B›) (show (x.1, x.2) ∈ σalts from hx) hp
+            have := size_lt_of_mem_nom (b := ‹B›) halt hq
+            have := size_lt_of_mem_nom (b := ‹B›) halt' hr
+            omega) g h⟩
+      | nom _ σnalts =>
+        simp only [MatchS] at m1 ⊢
+        obtain ⟨rfl, h1⟩ := m1
+        refine ⟨rfl, fun alt halt => ?_⟩
+        obtain ⟨alt', halt', e1, hm1, f1⟩ := h1 alt halt
+        obtain ⟨alt'', halt'', e2, hm2, f2⟩ := h2 alt' halt'
+        refine ⟨alt'', halt'', e1.trans e2, hm1.trans hm2, fun γs => ?_⟩
+        rw [fin_cast_trans hm1 hm2 γs]
+        exact forall₂_trans_mem (f1 γs) (f2 (hm1 ▸ γs)) fun p hp q hq r hr g h =>
+          Tr p q r (by
+            have := size_lt_of_mem_nom (b := ‹B›) halt hp
+            have := size_lt_of_mem_nom (b := ‹B›) halt' hq
+            have := size_lt_of_mem_nom (b := ‹B›) halt'' hr
+            omega) g h
+      | absurd _ => simp [isAbsurd] at ha
+      | _ => simp only [MatchS] at m1
+    | absurd _ => simp [isAbsurd] at hb'
+    | _ => simp only [MatchS] at m2
   | ptr _ ρ =>
     cases b <;> simp only [MatchS] at m2 <;> simp [isAbsurd] at hb'
     cases a <;> simp only [MatchS] at m1 ⊢ <;> simp [isAbsurd] at ha
@@ -327,6 +462,12 @@ theorem match_refl {h : Head A K B} (H : ∀ σ, σ.size < h.size → le v σ σ
   | variant b alts =>
     exact (match_variant' rfl).2 ⟨_, rfl, fun a ha => ⟨a, ha, rfl, forall₂_refl_mem fun σ hσ =>
       H σ (size_lt_of_mem_variant (show (a.1, a.2) ∈ alts from ha) hσ)⟩⟩
+  | ex as b alts =>
+    exact (match_ex' rfl).2 ⟨as, alts, rfl, AtomsEq.refl v as, fun a ha => ⟨a, ha, rfl, forall₂_refl_mem fun σ hσ =>
+      H σ (size_lt_of_mem_ex (as := as) (show (a.1, a.2) ∈ alts from ha) hσ)⟩⟩
+  | nom b nalts =>
+    exact (match_nom' rfl).2 (.inr (.inr ⟨nalts, rfl, fun alt halt => ⟨alt, halt, rfl, rfl, fun γs =>
+      forall₂_refl_mem fun σ hσ => H σ (size_lt_of_mem_nom halt hσ)⟩⟩))
   | ptr _ σ => exact (match_ptr' rfl).2 (.inl ⟨_, rfl, .inr rfl, .inl (H σ (by simp [size]))⟩)
   | edit C P a σ L =>
     exact (match_edit' rfl).2 ⟨_, _, _, _, rfl, H C (by simp [size]; omega), H P (by simp [size]; omega),
@@ -361,6 +502,9 @@ theorem layout_eq_of_match' {h h' : Head A K B}
     exact map_eq_of_forall₂ (forall₂_imp_mem hf fun σ hσ τ hτ =>
       H σ τ (size_lt_of_mem hσ) (size_lt_of_mem hτ))
   | variant b alts' => obtain ⟨alts, rfl, -⟩ := (match_variant' ha).1 m; rfl
+  | ex as' b alts' => obtain ⟨_, _, rfl, -⟩ := (match_ex' ha).1 m; rfl
+  | nom b nalts' =>
+    rcases (match_nom' ha).1 m with ⟨_, _, rfl, -⟩ | ⟨_, rfl, -⟩ | ⟨_, rfl, -⟩ <;> rfl
   | ptr _ τ =>
     rcases (match_ptr' ha).1 m with ⟨σ, rfl, -, hl | ⟨-, -, hl⟩⟩ | ⟨-, -, -, -, e⟩
     · simp only [layout, Layout.ptr.injEq, true_and]
@@ -400,6 +544,9 @@ theorem layout_eq_of_match_lay {h h' : Head A K B}
     exact map_eq_of_forall₂ (forall₂_imp_mem hf fun σ hσ τ _ => H σ τ
       (by simp only [layout]; exact Layout.sizeOf_lt_tuple (List.mem_map_of_mem hσ)))
   | variant b alts' => obtain ⟨alts, rfl, -⟩ := (match_variant' ha).1 m; rfl
+  | ex as' b alts' => obtain ⟨_, _, rfl, -⟩ := (match_ex' ha).1 m; rfl
+  | nom b nalts' =>
+    rcases (match_nom' ha).1 m with ⟨_, _, rfl, -⟩ | ⟨_, rfl, -⟩ | ⟨_, rfl, -⟩ <;> rfl
   | ptr _ τ =>
     rcases (match_ptr' ha).1 m with ⟨σ, rfl, -, hl | ⟨-, -, hl⟩⟩ | ⟨-, -, -, -, e⟩
     · simp only [layout, Layout.ptr.injEq, true_and]
@@ -430,6 +577,31 @@ theorem complete_of_match_of {a b : Head A K B}
     obtain ⟨a', ha', -, hfa⟩ := hf a ha
     obtain ⟨y, hy, hxy⟩ := forall₂_exists_of_mem hfa hx
     exact Cp _ _ hxy (hb a' ha' y hy)
+  | ex as' b alts' =>
+    obtain ⟨as, alts, rfl, -, hf⟩ := (match_ex' hab).1 m
+    simp only [complete_ex] at hb ⊢
+    intro a ha x hx
+    obtain ⟨a', ha', -, hfa⟩ := hf a ha
+    obtain ⟨y, hy, hxy⟩ := forall₂_exists_of_mem hfa hx
+    exact Cp _ _ hxy (hb a' ha' y hy)
+  | nom b nalts' =>
+    simp only [complete_nom] at hb
+    rcases (match_nom' hab).1 m with ⟨as, alts, rfl, hf⟩ | ⟨alts, rfl, hf⟩ | ⟨nalts, rfl, hf⟩
+    · simp only [complete_ex]
+      intro a ha x hx
+      obtain ⟨alt, halt, -, -, -, γs, -, hfa⟩ := hf a ha
+      obtain ⟨y, hy, hxy⟩ := forall₂_exists_of_mem hfa hx
+      exact Cp _ _ hxy (hb alt halt γs y hy)
+    · simp only [complete_variant]
+      intro a ha x hx
+      obtain ⟨alt, halt, -, h0, hfa⟩ := hf a ha
+      obtain ⟨y, hy, hxy⟩ := forall₂_exists_of_mem hfa hx
+      exact Cp _ _ hxy (hb alt halt _ y hy)
+    · simp only [complete_nom]
+      intro alt halt γs x hx
+      obtain ⟨alt', halt', -, hm, hfa⟩ := hf alt halt
+      obtain ⟨y, hy, hxy⟩ := forall₂_exists_of_mem (hfa γs) hx
+      exact Cp _ _ hxy (hb alt' halt' (hm ▸ γs) y hy)
   | ptr _ τ' =>
     rcases (match_ptr' hab).1 m with ⟨σ', rfl, -⟩ | ⟨-, -, ha, -⟩
     · exact complete_ptr
@@ -480,6 +652,45 @@ theorem match_trans_of {a b c : Head A K B}
     obtain ⟨x', hx', e1, f1⟩ := h1 x hx
     obtain ⟨x'', hx'', e2, f2⟩ := h2 x' hx'
     exact ⟨x'', hx'', e1.trans e2, forall₂_trans_mem f1 f2 fun p _ q _ r _ g h => Tr p q r g h⟩
+  | ex ρas t ρalts =>
+    obtain ⟨τas, τalts, rfl, has2, h2⟩ := (match_ex' hba).1 m2
+    obtain ⟨σas, σalts, rfl, has1, h1⟩ := (match_ex' haa).1 m1
+    refine (match_ex' haa).2 ⟨σas, σalts, rfl, has1.trans has2, fun x hx => ?_⟩
+    obtain ⟨x', hx', e1, f1⟩ := h1 x hx
+    obtain ⟨x'', hx'', e2, f2⟩ := h2 x' hx'
+    exact ⟨x'', hx'', e1.trans e2, forall₂_trans_mem f1 f2 fun p _ q _ r _ g h => Tr p q r g h⟩
+  | nom t ρnalts =>
+    rcases (match_nom' hba).1 m2 with ⟨τas, τalts, rfl, h2⟩ | ⟨τalts, rfl, h2⟩ | ⟨τnalts, rfl, h2⟩
+    · obtain ⟨σas, σalts, rfl, has1, h1⟩ := (match_ex' haa).1 m1
+      refine (match_nom' haa).2 (.inl ⟨σas, σalts, rfl, fun x hx => ?_⟩)
+      obtain ⟨x', hx', e1, f1⟩ := h1 x hx
+      obtain ⟨alt, halt, e2, hlen, hpos, γs, has2, f2⟩ := h2 x' hx'
+      exact ⟨alt, halt, e1.trans e2, has1.length_eq.trans hlen, hpos, γs, has1.trans has2,
+        forall₂_trans_mem f1 f2 fun p _ q _ r _ g h => Tr p q r g h⟩
+    · obtain ⟨σalts, rfl, h1⟩ := (match_variant' haa).1 m1
+      refine (match_nom' haa).2 (.inr (.inl ⟨σalts, rfl, fun x hx => ?_⟩))
+      obtain ⟨x', hx', e1, f1⟩ := h1 x hx
+      obtain ⟨alt, halt, e2, h0, f2⟩ := h2 x' hx'
+      exact ⟨alt, halt, e1.trans e2, h0, forall₂_trans_mem f1 f2 fun p _ q _ r _ g h => Tr p q r g h⟩
+    · rcases (match_nom' haa).1 m1 with ⟨σas, σalts, rfl, h1⟩ | ⟨σalts, rfl, h1⟩ | ⟨σnalts, rfl, h1⟩
+      · refine (match_nom' haa).2 (.inl ⟨σas, σalts, rfl, fun x hx => ?_⟩)
+        obtain ⟨alt, halt, e1, hlen, hpos, γs, has, f1⟩ := h1 x hx
+        obtain ⟨alt', halt', e2, hm, f2⟩ := h2 alt halt
+        exact ⟨alt', halt', e1.trans e2, hlen.trans hm, hm ▸ hpos, hm ▸ γs,
+          (List.ofFn_cast hm γs).symm ▸ has, forall₂_trans_mem f1 (f2 γs) fun p _ q _ r _ g h => Tr p q r g h⟩
+      · refine (match_nom' haa).2 (.inr (.inl ⟨σalts, rfl, fun x hx => ?_⟩))
+        obtain ⟨alt, halt, e1, h0, f1⟩ := h1 x hx
+        obtain ⟨alt', halt', e2, hm, f2⟩ := h2 alt halt
+        have h0' : alt'.exCount = 0 := hm.symm.trans h0
+        have hf2 := f2 (fun i => (h0 ▸ i).elim0)
+        rw [NomAlt.inst_zero h0'] at hf2
+        exact ⟨alt', halt', e1.trans e2, h0', forall₂_trans_mem f1 hf2 fun p _ q _ r _ g h => Tr p q r g h⟩
+      · refine (match_nom' haa).2 (.inr (.inr ⟨σnalts, rfl, fun alt halt => ?_⟩))
+        obtain ⟨alt', halt', e1, hm1, f1⟩ := h1 alt halt
+        obtain ⟨alt'', halt'', e2, hm2, f2⟩ := h2 alt' halt'
+        refine ⟨alt'', halt'', e1.trans e2, hm1.trans hm2, fun γs => ?_⟩
+        rw [fin_cast_trans hm1 hm2 γs]
+        exact forall₂_trans_mem (f1 γs) (f2 (hm1 ▸ γs)) fun p _ q _ r _ g h => Tr p q r g h
   | edit C P x σ L =>
     obtain ⟨C', P', x', σ', rfl, h1, h2, h3, h4⟩ := (match_edit' hba).1 m2
     obtain ⟨C'', P'', x'', σ'', rfl, g1, g2, g3, g4⟩ := (match_edit' haa).1 m1
@@ -507,6 +718,8 @@ end Head
 def Head.Inc (d : A → Bool) (P : Share A K B → Prop) : Head A K B → Prop
   | .tuple σs => ∃ σ ∈ σs, P σ
   | .variant _ alts => ∃ a ∈ alts, ∃ σ ∈ a.2, P σ
+  | .ex _ _ alts => ∃ a ∈ alts, ∃ σ ∈ a.2, P σ
+  | .nom _ nalts => ∃ alt ∈ nalts, ∃ γs : Fin alt.exCount → A, ∃ σ ∈ alt.inst γs, P σ
   | h => ¬ h.complete d
 
 /-- Incompleteness found within `n` fields. -/
@@ -524,6 +737,12 @@ theorem Head.complete_of_inc {d : A → Bool} {P : Share A K B → Prop}
   | variant b alts =>
     obtain ⟨a, ha, σ, hσ, p⟩ := hi
     exact fun hc => HP σ p (complete_variant.1 hc a ha σ hσ)
+  | ex as b alts =>
+    obtain ⟨a, ha, σ, hσ, p⟩ := hi
+    exact fun hc => HP σ p (complete_ex.1 hc a ha σ hσ)
+  | nom b nalts =>
+    obtain ⟨alt, halt, γs, σ, hσ, p⟩ := hi
+    exact fun hc => HP σ p (complete_nom.1 hc alt halt γs σ hσ)
   | _ => exact hi
 
 namespace Share
@@ -563,13 +782,29 @@ theorem incN_of_gap {σ : Share A K B} (g : σ.Gap d) : ∃ n, σ.IncN d n := by
     cases alts with
     | nil => simp at ha
     | cons => exact ⟨m + 1, _, ha, _, hσ, hm⟩
-  | @nom b kc as σs x τ ha hσ _ ih =>
+  | ex eh _ ih =>
+    obtain ⟨m, hm⟩ := ih
+    cases m with
+    | zero =>
+      simp only [IncN, eh, Head.Inc] at hm
+      obtain ⟨_, _, _, _, f⟩ := hm; exact f.elim
+    | succ k =>
+      refine ⟨k + 1, ?_⟩
+      simp only [IncN, Share.hd, eh, Head.ofEx, Head.Inc]
+      simpa [IncN, eh, Head.Inc] using hm
+  | @nom b kc as σs alt γs τ ha hσ _ ih =>
     obtain ⟨m, hm⟩ := ih
     refine ⟨m + 1, ?_⟩
     simp only [IncN, hd]
-    cases e : Leaf.unfold b kc as σs with
+    cases e : Leaf.unfoldEx b kc as σs with
     | nil => rw [e] at ha; cases ha
-    | cons x xs => exact ⟨_, e ▸ ha, _, hσ, hm⟩
+    | cons x xs =>
+      simp only [Head.ofNomAlts]
+      split_ifs with hz
+      · have h0 : alt.exCount = 0 := NomAlt.allZero_iff.1 hz alt (e ▸ ha)
+        rw [NomAlt.inst_zero h0] at hσ
+        exact ⟨(alt.tag, alt.inst0 h0), NomAlt.mem_toPlain_iff.2 ⟨alt, e ▸ ha, h0, rfl⟩, τ, hσ, hm⟩
+      · exact ⟨alt, e ▸ ha, γs, τ, hσ, hm⟩
 
 theorem incN_of_complete (σ : Share A K B) (hc : ¬ σ.complete d) : ∃ n, σ.IncN d n :=
   incN_of_gap (Classical.not_not.1 hc)
@@ -603,6 +838,26 @@ theorem Head.inc_of_match {le : Rel W A K B} {v : W} {P Q : Share A K B → Prop
     obtain ⟨x', hx', -, f⟩ := hf x hx
     obtain ⟨τ, hτ, r⟩ := forall₂_exists_of_mem f hσ
     exact ⟨x', hx', τ, hτ, H σ τ r p⟩
+  | ex as' t alts' =>
+    obtain ⟨as, alts, rfl, -, hf⟩ := (match_ex' hab).1 m
+    obtain ⟨x, hx, σ, hσ, p⟩ := ha
+    obtain ⟨x', hx', -, f⟩ := hf x hx
+    obtain ⟨τ, hτ, r⟩ := forall₂_exists_of_mem f hσ
+    exact ⟨x', hx', τ, hτ, H σ τ r p⟩
+  | nom t nalts' =>
+    rcases (match_nom' hab).1 m with ⟨as, alts, rfl, hf⟩ | ⟨alts, rfl, hf⟩ | ⟨nalts, rfl, hf⟩
+    · obtain ⟨x, hx, σ, hσ, p⟩ := ha
+      obtain ⟨alt, halt, -, -, -, γs, -, f⟩ := hf x hx
+      obtain ⟨τ, hτ, r⟩ := forall₂_exists_of_mem f hσ
+      exact ⟨alt, halt, γs, τ, hτ, H σ τ r p⟩
+    · obtain ⟨x, hx, σ, hσ, p⟩ := ha
+      obtain ⟨alt, halt, -, h0, f⟩ := hf x hx
+      obtain ⟨τ, hτ, r⟩ := forall₂_exists_of_mem f hσ
+      exact ⟨alt, halt, _, τ, hτ, H σ τ r p⟩
+    · obtain ⟨alt, halt, γs, σ, hσ, p⟩ := ha
+      obtain ⟨alt', halt', -, hm, f⟩ := hf alt halt
+      obtain ⟨τ, hτ, r⟩ := forall₂_exists_of_mem (f γs) hσ
+      exact ⟨alt', halt', hm ▸ γs, τ, hτ, H σ τ r p⟩
   | none | edit | «show» | read => simp [Head.Inc]
 
 section Laws

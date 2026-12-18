@@ -70,9 +70,11 @@ open BorrowCheck.BC FromBC
 
 variable [Adts]
 variable {GF : BundledGFunctors} {Loc Val : Type} [LocGeom Loc] [Mem GF Loc Val Shape] [DecidableEq Loc]
-  [IslandsTok GF (LCode Loc BCK Shape)] [IslandsIdxTok0 GF (LCode Loc BCK Shape)] [LeafI GF BCK]
+  [IslandsTok GF (LCode Loc BCK Shape)] [IslandsIdxTok0 GF (LCode Loc BCK Shape)] [IslandsExTok GF]
+  [IslandsTokBind GF (LCode Loc BCK Shape)] [LeafI GF BCK]
   [IslandsG GF (LCode Loc BCK Shape) interpI]
-  [IslandsO GF (LCode Loc BCK Shape) interpI] [SeatReads GF (LCode Loc BCK Shape) Loc interpI]
+  [IslandsO GF (LCode Loc BCK Shape) interpI] [IslandsEx GF (LCode Loc BCK Shape) interpI]
+  [SeatReads GF (LCode Loc BCK Shape) Loc interpI]
   [IslandsIdxTok GF (LCode Loc BCK Shape) interpI] [IslandsIdx GF (LCode Loc BCK Shape) interpI]
   [IslandsFin GF (LCode Loc BCK Shape) interpI] [IslandsIdxW GF (LCode Loc BCK Shape) interpI]
   [IslandsIdxHead GF (LCode Loc BCK Shape) interpI]
@@ -251,41 +253,46 @@ theorem walkG_stripR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF
 /-- THE WALK IN HAND ON THE RESOURCE AT THE REAL UNFOLDING: the code in hand is deeply normal and some unfolding of
     it through the held log is read-below the bound; no flat order. -/
 theorem hand_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (LCode Loc BCK Shape) interpI]
+    [IslandsOpenTriv GF (LCode Loc BCK Shape) interpI]
     {old : Share CAtom BCK Shape} {b₀ : Shape} {alts₀ : List (Nat × List (Share CAtom BCK Shape))}
     (ho : old.hdR (dead w) = .variant b₀ alts₀) (hh : old.hollow (dead w) = false) :
     ∀ (ss : List SStepG) (σ : Share CAtom BCK Shape) (ℓ : Loc) (U : Share CAtom BCK Shape)
       (Zs : SLog Loc BCK Shape) (Ds : List Atom) (R : Share CAtom BCK Shape),
-      GetAtG old U ss → LiveP w U ss → (∀ a ∈ Ds, a ∈ w.dead) → Res (finOf Zs) (· ∈ Ds) (σ, ℓ) R →
+      GetAtG old U ss → LiveP w U ss → OpenP w U ss → (∀ a ∈ Ds, a ∈ w.dead) → Res (finOf Zs) (· ∈ Ds) (σ, ℓ) R →
       w ⊩ R ≤ʳ U → σ.dnf (dead w) = true → KeyRP (σ, ℓ) ss →
       WalkG (Val := Val) n w S Zs Ds R (σ, ℓ) (fun c => HandOutS (Val := Val) w S c U ss old) := by
   intro ss
   induction ss with
   | nil =>
-    intro σ ℓ U Zs Ds R hG hl hD hR hle hdn hK
+    intro σ ℓ U Zs Ds R hG hl _ hD hR hle hdn hK
     refine walkG_stripR ho hh hG hl (fun σ ℓ R hok hT hR hle hdn hK => ?_) σ ℓ R hR hle hdn hK
     cases hG
     obtain ⟨b, alts, rfl⟩ := LookInv.shape_cell (fun a h => hD a h) hok hT ⟨R, hR, hle⟩ ho
     obtain ⟨k, σs, rfl⟩ := hok
     exact walkG_cellR hR hle
   | cons s ss ih =>
-    intro σ ℓ U Zs Ds R hG hl hD hR hle hdn hK
+    intro σ ℓ U Zs Ds R hG hl hop hD hR hle hdn hK
     cases s with
     | loan =>
       cases hG with | loan hG' =>
       cases hl with | loan hm hl' =>
+      cases hop with | loan hop' =>
       have hd : dead w _ = true := World.dead_iff.2 hm
-      exact walkG_mapO (ih σ ℓ _ Zs Ds R hG' hl' hD hR ((leR_dead_right_iff hd).1 hle) hdn
+      exact walkG_mapO (ih σ ℓ _ Zs Ds R hG' hl' hop' hD hR ((leR_dead_right_iff hd).1 hle) hdn
         (hK.tail (by intro h; cases h))) fun σ₁ => handOutS_map (Val := Val) (c := (σ₁, ℓ)) (c' := (σ₁, ℓ))
           fun _ _ _ _ hR hr => ⟨.loan hd hR, .loan hr⟩
     | shr =>
       cases hG with | shr hG' =>
       cases hl with | shr hl' =>
-      exact walkG_mapO (ih σ ℓ _ Zs Ds R hG' hl' hD hR (leR_show_iff.1 hle) hdn (hK.tail (by intro h; cases h)))
+      cases hop with | shr hop' =>
+      exact walkG_mapO (ih σ ℓ _ Zs Ds R hG' hl' hop' hD hR (leR_show_iff.1 hle) hdn (hK.tail (by intro h; cases h)))
         fun σ₁ => handOutS_map (Val := Val) (c := (σ₁, ℓ)) (c' := (σ₁, ℓ)) fun _ _ _ _ hR hr => ⟨.shr hR, .shr hr⟩
     | tup i =>
       cases hG with | @tup Us _ u _ hu hG' =>
       cases hl with | tup hu' hl' =>
+      cases hop with | tup hu'' hop' =>
       rw [hu] at hu'; cases hu'
+      rw [hu] at hu''; cases hu''
       refine walkG_stripR ho hh (.tup hu hG') (.tup hu hl') (fun σ ℓ R hok hT hR hle hdn hK => ?_) σ ℓ R hR hle
         hdn hK
       rcases LookInv.shape_tuple (fun a h => hD a h) hok ⟨R, hR, hle⟩ with h | ⟨σs, rfl⟩
@@ -296,7 +303,7 @@ theorem hand_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (
       have hi : i < σs.length := by omega
       have hiρ : i < ρs.length := by omega
       exact walkG_tup hi hlρ (List.getElem?_eq_getElem hiρ) hs
-        (ih _ _ _ Zs Ds _ hG' hl' hD (hs i hi hiρ) (e ▸ hf i hiρ (by omega)) (dnf_tup hi hdn)
+        (ih _ _ _ Zs Ds _ hG' hl' hop' hD (hs i hi hiρ) (e ▸ hf i hiρ (by omega)) (dnf_tup hi hdn)
           (hK.tail (by intro h; cases h)))
         fun vs hvs hrd σ₁ => handOutS_map (Val := Val) (c := (σ₁, LocGeom.field ℓ i))
           (c' := (.tuple (σs.set i σ₁), ℓ))
@@ -304,7 +311,9 @@ theorem hand_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (
     | con k j =>
       cases hG with | @con b _ us _ u _ hu hG' =>
       cases hl with | con hu' hl' =>
+      cases hop with | con hu'' hop' =>
       rw [hu] at hu'; cases hu'
+      rw [hu] at hu''; cases hu''
       refine walkG_stripR ho hh (.con hu hG') (.con hu hl') (fun σ ℓ R hok hT hR hle hdn hK => ?_) σ ℓ R hR hle
         hdn hK
       rcases LookInv.shape_con (fun a h => hD a h) hok ⟨R, hR, hle⟩ with h | ⟨σs, rfl⟩
@@ -319,7 +328,7 @@ theorem hand_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (
       have hj : j < σs.length := by simp only at hlU; omega
       have hjρ : j < ρs.length := by omega
       exact walkG_con hj hlρ (List.getElem?_eq_getElem hjρ) hs
-        (ih _ _ _ Zs Ds _ hG' hl' hD (hs j hj hjρ) (e ▸ hf j hjρ (by simp only at hlU; omega)) (dnf_con hj hdn)
+        (ih _ _ _ Zs Ds _ hG' hl' hop' hD (hs j hj hjρ) (e ▸ hf j hjρ (by simp only at hlU; omega)) (dnf_con hj hdn)
           (hK.tail (by intro h; cases h)))
         fun v vs hvs hc hrd σ₁ => handOutS_map (Val := Val) (c := (σ₁, LocGeom.cfield ℓ k j))
           (c' := (.variant b [(k, σs.set j σ₁)], ℓ))
@@ -327,6 +336,7 @@ theorem hand_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (
     | box =>
       cases hG with | @box b u _ hb hpn hG' =>
       cases hl with | box hl' =>
+      cases hop with | box hop' =>
       have hτ := LiveP.hollow hl' hG' hh
       have hh' : (Share.ptr b u : Share CAtom BCK Shape).hollow (dead w) = false := by simp [Share.hollow, hb]
       refine walkG_stripR ho hh (.box hb hpn hG') (.box hl') (fun σ ℓ R hok hT hR hle hdn hK => ?_) σ ℓ R hR
@@ -339,13 +349,14 @@ theorem hand_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (
         · simp only [Share.pin.injEq] at e; obtain ⟨rfl, rfl⟩ := e
           exact ⟨ρ, rfl, fun ℓ' hy => by rw [LocGeom.addr_inj (hy.trans hy₀.symm)]; exact hρ⟩
       have hρu := (leR_ptr_live hτ hle).2
-      exact walkG_ptr hρ (fun ℓ' hy _ => ih X ℓ' u Zs Ds ρ hG' hl' hD (hρ ℓ' hy) hρu (dnf_pin (dnf_ptr hdn))
+      exact walkG_ptr hρ (fun ℓ' hy _ => ih X ℓ' u Zs Ds ρ hG' hl' hop' hD (hρ ℓ' hy) hρu (dnf_pin (dnf_ptr hdn))
           (hK.tail (by intro h; cases h)))
         fun ℓ' hy v₀ hrd hp hf σ₁ => handOutS_map (Val := Val) (c := (σ₁, ℓ')) (c' := (.ptr b (.pin y σ₁), ℓ))
           fun _ _ _ _ hR hr => ⟨.box hb hy hR, .box hrd hp hf hr⟩
     | ref =>
       cases hG with | @ref b u _ hb hpn hG' =>
       cases hl with | ref hl' =>
+      cases hop with | ref hop' =>
       have hτ := LiveP.hollow hl' hG' hh
       have hh' : (Share.ptr b u : Share CAtom BCK Shape).hollow (dead w) = false := by simp [Share.hollow, hτ]
       refine walkG_stripR ho hh (.ref hb hpn hG') (.ref hl') (fun σ ℓ R hok hT hR hle hdn hK => ?_) σ ℓ R hR
@@ -358,13 +369,14 @@ theorem hand_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (
         · simp only [Share.pin.injEq] at e; obtain ⟨rfl, rfl⟩ := e
           exact ⟨ρ, rfl, fun ℓ' hy => by rw [LocGeom.addr_inj (hy.trans hy₀.symm)]; exact hρ⟩
       have hρu := (leR_ptr_live hτ hle).2
-      exact walkG_ptr hρ (fun ℓ' hy hr => ih X ℓ' u Zs Ds ρ hG' hl' hD (hρ ℓ' hy) hρu (dnf_pin (dnf_ptr hdn))
+      exact walkG_ptr hρ (fun ℓ' hy hr => ih X ℓ' u Zs Ds ρ hG' hl' hop' hD (hρ ℓ' hy) hρu (dnf_pin (dnf_ptr hdn))
           (hK.ref (hr hb)))
         fun ℓ' hy v₀ hrd hp hf σ₁ => handOutS_map (Val := Val) (c := (σ₁, ℓ')) (c' := (.ptr b (.pin y σ₁), ℓ))
           fun _ _ _ _ hR hr => ⟨.ref hb hy hR, .ref hrd hp hf hr⟩
     | key =>
       cases hG with | @key a' C_U P_U L _ hG' =>
       cases hl with | key ha' hl' =>
+      cases hop with | key ha'h hop' =>
       have hda' : dead w a' = false := Bool.eq_false_iff.2 fun h => ha' (World.dead_iff.1 h)
       refine walkG_stripR ho hh (.key hG') (.key ha' hl') (fun σ ℓ R hok hT hR hle hdn hK => ?_) σ ℓ R hR hle
         hdn hK
@@ -374,8 +386,9 @@ theorem hand_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (
       cases κ with
       | none L₀ =>
         obtain ⟨R_C, rfl, hRC⟩ := res_edit_live hD he hR
-        have hCU := (edit_leR_content he hκ hda' hle).1
-        exact walkG_edit he hRC (fun C₀ R₀ Zs₀ Ds₀ hD₀ hR₀ h₀ hd₀ => ih C₀ ℓ C_U Zs₀ Ds₀ R₀ hG' hl' hD₀ hR₀
+        obtain ⟨hCU, hdom⟩ := edit_leR_content he hκ hda' hle
+        have heh : e.atom ∉ w.hid := not_hid_of_dead_imp ha' ha'h hdom
+        exact walkG_edit he heh hRC (fun C₀ R₀ Zs₀ Ds₀ hD₀ hR₀ h₀ hd₀ => ih C₀ ℓ C_U Zs₀ Ds₀ R₀ hG' hl' hop' hD₀ hR₀
             (leR_trans (leHf_leR h₀) hCU) hd₀ (hK.tail (by intro h; cases h)))
           fun C₁ => handOutS_map (Val := Val) (c := (C₁, ℓ)) (c' := (.life (.edit C₁ P) e (.none L₀), ℓ))
             fun _ _ _ _ hR hr => ⟨.key he hda' hR, .key hr⟩
@@ -383,14 +396,16 @@ theorem hand_walkR [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead GF (
     | own =>
       cases hG with | @own a' m' C_U P_U F _ hG' =>
       cases hl with | own ha' hl' =>
+      cases hop with | own ha'h hop' =>
       have hda' : dead w a' = false := Bool.eq_false_iff.2 fun h => ha' (World.dead_iff.1 h)
       refine walkG_stripR ho hh (.own hG') (.own ha' hl') (fun σ ℓ R hok hT hR hle hdn hK => ?_) σ ℓ R hR hle
         hdn hK
       rcases LookInv.shape_edit (fun a h => hD a h) hok hda' ⟨R, hR, hle⟩ with h | ⟨C, P, e, κ, rfl, he, hκ⟩
       · exact absurd h hT
       obtain ⟨R_C, rfl, hRC⟩ := res_edit_live hD he hR
-      have hCU := (edit_leR_content he hκ hda' hle).1
-      exact walkG_edit he hRC (fun C₀ R₀ Zs₀ Ds₀ hD₀ hR₀ h₀ hd₀ => ih C₀ ℓ C_U Zs₀ Ds₀ R₀ hG' hl' hD₀ hR₀
+      obtain ⟨hCU, hdom⟩ := edit_leR_content he hκ hda' hle
+      have heh : e.atom ∉ w.hid := not_hid_of_dead_imp ha' ha'h hdom
+      exact walkG_edit he heh hRC (fun C₀ R₀ Zs₀ Ds₀ hD₀ hR₀ h₀ hd₀ => ih C₀ ℓ C_U Zs₀ Ds₀ R₀ hG' hl' hop' hD₀ hR₀
           (leR_trans (leHf_leR h₀) hCU) hd₀ (hK.tail (by intro h; cases h)))
         fun C₁ => handOutS_map (Val := Val) (c := (C₁, ℓ)) (c' := (.life (.edit C₁ P) e κ, ℓ))
           fun _ _ _ _ hR hr => ⟨.own he hda' hκ hR, .own hr⟩

@@ -16,6 +16,7 @@ public import BorrowCheck.BL.Spec.HerBudgetLaws
 
 set_option linter.unusedSectionVars false
 set_option linter.unusedSimpArgs false
+set_option linter.concreteInstances false
 
 namespace BorrowCheck.BL
 
@@ -92,6 +93,11 @@ theorem whnf_le_read (h : v ⊩ X ≤ .life (.read U₀) a (.none L)) (ha : a.at
       | cons => simp [Share.hd, Head.Match] at m
     | nom => exact .inl trivial
     | pin => exact hs.elim
+    | ex ats σ =>
+      simp only [Share.hd] at m
+      cases eh : σ.hd (Worlds.dead v) with
+      | variant _ _ => rw [eh] at m; simp [Head.ofEx, Head.Match] at m
+      | _ => exact .inl (Share.void_of_absurd hs hw.2 (by rw [Share.hd, eh]; rfl))
     | life π a₁ σ =>
       simp only [Share.Surface] at hs
       rw [Share.hd_alive hs] at m
@@ -180,10 +186,10 @@ theorem leR_fn_copy {w : World} {n : FnNode K} {ats : List CAtom} {b₀ : B} (hT
     have m := leR_iff.1 h w le_rfl
     cases alts' <;>
       simp_all [Share.hdR, Head.MatchR, Head.MatchS, Head.hollow, Share.hollow, Head.layout, Share.layout]
-  | nom _ =>
+  | nom hz _ =>
     rename_i b' kc ats σs' _
     have m := leR_iff.1 h w le_rfl
-    rw [Share.hdR_nom] at m
+    rw [Share.hdR_nom hz] at m
     generalize Leaf.unfold b' kc ats σs' = alts at m
     cases alts <;>
       simp_all [Share.hdR, Head.MatchR, Head.MatchS, Head.hollow, Share.hollow, Head.layout, Share.layout]
@@ -201,8 +207,8 @@ theorem leR_leaf_copy {w : World} {x : Share CAtom K B} (hx : (∃ k, x = .val k
     (fun d o ho => by rcases hx with ⟨k, rfl⟩ | ⟨L₀, rfl⟩ <;> cases ho)
     (Share.droppable_iff.2 fun v _ => by
       rcases hx with ⟨k, rfl⟩ | ⟨L₀, rfl⟩
-      · exact ⟨fun o ho => by (simp only [Share.dues, Set.mem_setOf_eq] at ho; cases ho), Share.complete_val⟩
-      · exact ⟨fun o ho => by (simp only [Share.dues, Set.mem_setOf_eq] at ho; cases ho), Share.complete_empty⟩)
+      · exact ⟨fun o ho => by (simp only [Share.dues, Set.mem_ofPred_eq] at ho; cases ho), Share.complete_val⟩
+      · exact ⟨fun o ho => by (simp only [Share.dues, Set.mem_ofPred_eq] at ho; cases ho), Share.complete_empty⟩)
   have hl := layout_eq_of_leR h
   cases hs with
   | rd hk =>
@@ -225,10 +231,10 @@ theorem leR_leaf_copy {w : World} {x : Share CAtom K B} (hx : (∃ k, x = .val k
     have m := leR_iff.1 h w le_rfl
     rcases hx with ⟨k, rfl⟩ | ⟨L₀, rfl⟩ <;> cases alts' <;>
       simp_all [Share.hdR, Head.MatchR, Head.MatchS, Head.hollow, Share.hollow, Head.layout, Share.layout]
-  | nom _ =>
+  | nom hz _ =>
     rename_i b' kc ats σs' _
     have m := leR_iff.1 h w le_rfl
-    rw [Share.hdR_nom] at m
+    rw [Share.hdR_nom hz] at m
     generalize Leaf.unfold b' kc ats σs' = alts at m
     rcases hx with ⟨k, rfl⟩ | ⟨L₀, rfl⟩ <;> cases alts <;>
       simp_all [Share.hdR, Head.MatchR, Head.MatchS, Head.hollow, Share.hollow, Head.layout, Share.layout]

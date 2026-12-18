@@ -43,8 +43,8 @@ def WalkOK (st : St W C) (M : List (Seat.Cert C)) : Prop :=
 
 variable (interp : C → W → LPropI GF C) in
 /-- The registry's resources a read moves. -/
-def Opn (w : W) (ls : LSt W C) (H : NMap (Pin W C)) : IProp GF :=
-  iprop(contents interp w ls.st ∗ ghost_map_auth (RegG.γH GF) (DFrac.own 1) H ∗ RegX.X ls.st)
+def Opn (P_O : Finset (End C)) (w : W) (ls : LSt W C) (H : NMap (Pin W C)) : IProp GF :=
+  iprop(contents interp w ls.st ∗ ghost_map_auth (RegG.γH GF) (DFrac.own 1) H ∗ RegX.XP P_O ls.st)
 
 omit [IWorld W] [Codes W C] [RegG GF W C] [RegX GF W C] [Liens W C] in
 theorem wrN_clash {n m : Nat} {S T : List Slot} :
@@ -54,14 +54,15 @@ theorem wrN_clash {n m : Nat} {S T : List Slot} :
 variable [Laws W C] [LienLaws W C] [RegXRd GF W C] {interp : C → W → LPropI GF C}
 
 /-- One push: a stored island the read may enter is taken at its view port. -/
-theorem push_open {w : W} {V : NMap C} {O₀ : Finset (End C)} {ls₀ ls : LSt W C} {H : NMap (Pin W C)}
-    {θ : List (Slot × Pin W C)} {M : List (Seat.Cert C)} {y : Slot} {j : Isl C} {c : C} {f : Finset (End C)}
+theorem push_open {P_O : Finset (End C)} {w : W} {V : NMap C} {O₀ : Finset (End C)} {ls₀ ls : LSt W C}
+    {H : NMap (Pin W C)} {θ : List (Slot × Pin W C)} {M : List (Seat.Cert C)} {y : Slot} {j : Isl C}
+    {c : C} {f : Finset (End C)} (hPO : P_O ⊆ O₀)
     (hS : RdSt w V O₀ ls₀ ls H θ) (hM : WalkOK ls.st M) (hj : ls.st.get y = some j) (hjs : j.stage = .stored c f)
     (hpush : ls.st.PushOK y) :
-    ⊢ Opn interp w ls H -∗ holesI θ -∗ readsI interp w θ -∗
+    ⊢ Opn interp P_O w ls H -∗ holesI θ -∗ readsI interp w θ -∗
       |==> ∃ (ls' : LSt W C) (H' : NMap (Pin W C)),
         ⌜RdSt w V O₀ ls₀ ls' H' ((y, ⟨j, c, f, w⟩) :: θ) ∧ WalkOK ls'.st M⌝ ∗
-        Opn interp w ls' H' ∗ holesI ((y, ⟨j, c, f, w⟩) :: θ) ∗ readsI interp w ((y, ⟨j, c, f, w⟩) :: θ) := by
+        Opn interp P_O w ls' H' ∗ holesI ((y, ⟨j, c, f, w⟩) :: θ) ∗ readsI interp w ((y, ⟨j, c, f, w⟩) :: θ) := by
   obtain ⟨hw, hL, hA, hrt, hO, hd, hep, hI, hF, hopn, hθ⟩ := hS
   subst hw
   have hP := hL.inv.part
@@ -135,8 +136,8 @@ theorem push_open {w : W} {V : NMap C} {O₀ : Finset (End C)} {ls₀ ls : LSt W
   have hc' : contents interp ls.st.w ls.st ⊢
       contents interp ls.st.w (ls.withSt (ls.st.take y j (.view c) c f)).st ∗ interp c ls.st.w f :=
     sep_emp.2.trans hc
-  have hX : (RegX.X ls.st : IProp GF) ⊢ |==> RegX.X (ls.withSt (ls.st.take y j (.view c) c f)).st :=
-    RegXRd.rd_take hL hpre
+  have hX : (RegX.XP P_O ls.st : IProp GF) ⊢ |==> RegX.XP P_O (ls.withSt (ls.st.take y j (.view c) c f)).st :=
+    RegXRd.rd_take hL hpre (hPO.trans (hO ▸ Finset.subset_union_left))
   unfold Opn
   iintro ⟨Hc, HH, HX⟩ HC Hr
   imod ghost_map_insert (y.hk true) (⟨j, c, f, ls.st.w⟩ : Pin W C) hH1 $$ HH with ⟨HH, Hy⟩
@@ -149,15 +150,15 @@ theorem push_open {w : W} {V : NMap C} {O₀ : Finset (End C)} {ls₀ ls : LSt W
   ipureintro; exact ⟨hS', hW'⟩
 
 /-- One hop: from a node on the ticket through an end of its content; the target joins the ticket or is on it. -/
-theorem hop_open {w : W} {V : NMap C} {O₀ : Finset (End C)} {ls₀ ls : LSt W C} {H : NMap (Pin W C)}
-    {θ : List (Slot × Pin W C)} {M : List (Seat.Cert C)} {s y : Slot} {u uy : Finset Atom} {cs cy d : C}
-    {fs fy : Finset (End C)} {e : End C}
+theorem hop_open {P_O : Finset (End C)} {w : W} {V : NMap C} {O₀ : Finset (End C)} {ls₀ ls : LSt W C}
+    {H : NMap (Pin W C)} {θ : List (Slot × Pin W C)} {M : List (Seat.Cert C)} {s y : Slot}
+    {u uy : Finset Atom} {cs cy d : C} {fs fy : Finset (End C)} {e : End C} (hPO : P_O ⊆ O₀)
     (hS : RdSt w V O₀ ls₀ ls H θ) (hW : WalkOK ls.st M) (hsM : (s, u, cs, fs) ∈ M) (hyM : (y, uy, cy, fy) ∈ M)
     (hs : ∃ pin, (s, pin) ∈ θ) (he : e ∈ fs) (hv : Via w e y d) :
-    ⊢ Opn interp w ls H -∗ holesI θ -∗ readsI interp w θ -∗
+    ⊢ Opn interp P_O w ls H -∗ holesI θ -∗ readsI interp w θ -∗
       |==> ∃ (ls' : LSt W C) (H' : NMap (Pin W C)) (θ' : List (Slot × Pin W C)),
         ⌜RdSt w V O₀ ls₀ ls' H' θ' ∧ WalkOK ls'.st M ∧ (∃ pin, (y, pin) ∈ θ') ∧ ∀ z ∈ θ, z ∈ θ'⌝ ∗
-        Opn interp w ls' H' ∗ holesI θ' ∗ readsI interp w θ' := by
+        Opn interp P_O w ls' H' ∗ holesI θ' ∗ readsI interp w θ' := by
   by_cases hy : y ∈ θ.map (·.1)
   · obtain ⟨⟨y', py⟩, hyp, rfl⟩ := List.mem_map.1 hy
     iintro HO HC Hr
@@ -192,22 +193,22 @@ theorem hop_open {w : W} {V : NMap C} {O₀ : Finset (End C)} {ls₀ ls : LSt W 
     · exact .inl ⟨h ▸ he, h'⟩
     · exact .inr ⟨h ▸ he, h'⟩
   iintro HO HC Hr
-  imod (push_open hS hW hj hjs hpush) $$ HO HC Hr with ⟨%ls', %H', %h', HO, HC, Hr⟩
+  imod (push_open hPO hS hW hj hjs hpush) $$ HO HC Hr with ⟨%ls', %H', %h', HO, HC, Hr⟩
   imodintro
   iexists ls', H', _
   iframe HO HC Hr
   ipureintro; exact ⟨h'.1, h'.2, ⟨_, List.mem_cons_self⟩, fun _ h => List.mem_cons_of_mem _ h⟩
 
 /-- The route, root first: one hop per edge; every node ends on the ticket. -/
-theorem walk_open {w : W} {V : NMap C} {O₀ : Finset (End C)} {ls₀ : LSt W C} {M : List (Seat.Cert C)}
-    {r : Seat.Cert C} {L : List (Seat.Cert C)} (hR : RouteW w r L) :
+theorem walk_open {P_O : Finset (End C)} {w : W} {V : NMap C} {O₀ : Finset (End C)} {ls₀ : LSt W C}
+    {M : List (Seat.Cert C)} {r : Seat.Cert C} {L : List (Seat.Cert C)} (hPO : P_O ⊆ O₀) (hR : RouteW w r L) :
     (∀ x ∈ L, x ∈ M) → (∀ x ∈ L, Seat.LiveD x.2.1 w) →
     ∀ (ls : LSt W C) (H : NMap (Pin W C)) (θ : List (Slot × Pin W C)), RdSt w V O₀ ls₀ ls H θ → WalkOK ls.st M →
     (∃ pin, (r.1, pin) ∈ θ) →
-    ⊢ Opn interp w ls H -∗ holesI θ -∗ readsI interp w θ -∗
+    ⊢ Opn interp P_O w ls H -∗ holesI θ -∗ readsI interp w θ -∗
       |==> ∃ (ls' : LSt W C) (H' : NMap (Pin W C)) (θ' : List (Slot × Pin W C)),
         ⌜RdSt w V O₀ ls₀ ls' H' θ' ∧ WalkOK ls'.st M ∧ ∀ x ∈ L, ∃ pin, (x.1, pin) ∈ θ'⌝ ∗
-        Opn interp w ls' H' ∗ holesI θ' ∗ readsI interp w θ' := by
+        Opn interp P_O w ls' H' ∗ holesI θ' ∗ readsI interp w θ' := by
   induction hR with
   | root =>
     intro _ _ ls H θ hS hW hr
@@ -223,7 +224,7 @@ theorem walk_open {w : W} {V : NMap C} {O₀ : Finset (End C)} {ls₀ : LSt W C}
     iintro HO HC Hr
     imod (ih (fun x hx => hM x (List.mem_cons_of_mem _ hx)) (fun x hx => hl x (List.mem_cons_of_mem _ hx))
       ls H θ hS hW hr) $$ HO HC Hr with ⟨%ls₁, %H₁, %θ₁, %h₁, HO, HC, Hr⟩
-    imod (hop_open h₁.1 h₁.2.1 (hM _ (List.mem_cons_of_mem _ List.mem_cons_self)) (hM _ List.mem_cons_self)
+    imod (hop_open hPO h₁.1 h₁.2.1 (hM _ (List.mem_cons_of_mem _ List.mem_cons_self)) (hM _ List.mem_cons_self)
       (h₁.2.2 _ List.mem_cons_self) he
       (.inl ⟨⟨m, p, rfl⟩, hl _ List.mem_cons_self _ (Finset.mem_insert_self _ _)⟩)) $$ HO HC Hr
       with ⟨%ls₂, %H₂, %θ₂, %h₂, HO, HC, Hr⟩
@@ -240,7 +241,7 @@ theorem walk_open {w : W} {V : NMap C} {O₀ : Finset (End C)} {ls₀ : LSt W C}
     iintro HO HC Hr
     imod (ih (fun x hx => hM x (List.mem_cons_of_mem _ hx)) (fun x hx => hl x (List.mem_cons_of_mem _ hx))
       ls H θ hS hW hr) $$ HO HC Hr with ⟨%ls₁, %H₁, %θ₁, %h₁, HO, HC, Hr⟩
-    imod (hop_open h₁.1 h₁.2.1 (hM _ (List.mem_cons_of_mem _ List.mem_cons_self)) (hM _ List.mem_cons_self)
+    imod (hop_open hPO h₁.1 h₁.2.1 (hM _ (List.mem_cons_of_mem _ List.mem_cons_self)) (hM _ List.mem_cons_self)
       (h₁.2.2 _ List.mem_cons_self) he (.inr (.inl rfl))) $$ HO HC Hr
       with ⟨%ls₂, %H₂, %θ₂, %h₂, HO, HC, Hr⟩
     imodintro
@@ -256,7 +257,7 @@ theorem walk_open {w : W} {V : NMap C} {O₀ : Finset (End C)} {ls₀ : LSt W C}
     iintro HO HC Hr
     imod (ih (fun x hx => hM x (List.mem_cons_of_mem _ hx)) (fun x hx => hl x (List.mem_cons_of_mem _ hx))
       ls H θ hS hW hr) $$ HO HC Hr with ⟨%ls₁, %H₁, %θ₁, %h₁, HO, HC, Hr⟩
-    imod (hop_open h₁.1 h₁.2.1 (hM _ (List.mem_cons_of_mem _ List.mem_cons_self)) (hM _ List.mem_cons_self)
+    imod (hop_open hPO h₁.1 h₁.2.1 (hM _ (List.mem_cons_of_mem _ List.mem_cons_self)) (hM _ List.mem_cons_self)
       (h₁.2.2 _ List.mem_cons_self) he (.inr (.inr ⟨rfl, hdd⟩))) $$ HO HC Hr
       with ⟨%ls₂, %H₂, %θ₂, %h₂, HO, HC, Hr⟩
     imodintro
@@ -281,8 +282,8 @@ theorem fz_open_lawLR {w : W} {n : Nat} {t : Slot} {d : Finset Atom} {c : C} {f 
   subst hg
   rw [Finset.union_empty]
   unfold RegLR GateLR
-  icases HR with ⟨%ls, %H, %V, %Z, %J, %E, %hh, HH, HV, HZ, HJ, HE, HG, Hc, HX⟩
-  obtain ⟨hw, hO, hL, hA, hI, hF, hE0, hE1⟩ := hh
+  icases HR with ⟨%ls, %P_O, %H, %V, %Z, %J, %E, %hh, HH, HV, HZ, HJ, HE, HG, Hc, HX⟩
+  obtain ⟨hw, hO, hdP, hL, hA, hI, hF, hE0, hE1⟩ := hh
   subst hw
   icases (wr_agree (GF := GF) (C := C)) $$ HE HW with ⟨%hn, HE, HW⟩
   rw [hE0] at hn
@@ -308,18 +309,19 @@ theorem fz_open_lawLR {w : W} {n : Nat} {t : Slot} {d : Finset Atom} {c : C} {f 
     · have := (hL.inv.live r.1 i hi).2 _ _ h
       change r.1 ∈ ls.st.rt at this
       rw [hr0] at this; cases this
+  have hPO : P_O ⊆ ls.st.O := hO ▸ Finset.subset_union_right
   have hS0 : RdSt ls.st.w V ls.st.O ls ls H [] :=
     { w := rfl, inv := hL, agree := hA, rt := hr0, O := by simp [bset], disj := by simp [bset], ep := rfl,
       I := rfl, F := rfl, opn := rfl, holes := fun _ h => by cases h }
   have hpush : ls.st.PushOK r.1 := .inl ⟨i, hi, hik, hal⟩
-  ihave HO : Opn interp ls.st.w ls H $$ [Hc HH HX]
+  ihave HO : Opn interp P_O ls.st.w ls H $$ [Hc HH HX]
   · unfold Opn; iframe
   ihave HC0 : holesI (GF := GF) ([] : List (Slot × Pin W C)) $$ []
   · unfold holesI; iempintro
   ihave Hr0 : readsI interp ls.st.w ([] : List (Slot × Pin W C)) $$ []
   · unfold readsI; iempintro
-  imod (push_open hS0 hW0 hi hst hpush) $$ HO HC0 Hr0 with ⟨%ls₁, %H₁, %h₁, HO, HC, Hr⟩
-  imod (walk_open hR (fun x hx => hx) hlive ls₁ H₁ _ h₁.1 h₁.2 ⟨_, List.mem_cons_self⟩) $$ HO HC Hr
+  imod (push_open hPO hS0 hW0 hi hst hpush) $$ HO HC0 Hr0 with ⟨%ls₁, %H₁, %h₁, HO, HC, Hr⟩
+  imod (walk_open hPO hR (fun x hx => hx) hlive ls₁ H₁ _ h₁.1 h₁.2 ⟨_, List.mem_cons_self⟩) $$ HO HC Hr
     with ⟨%ls₂, %H₂, %θ, %h₂, HO, HC, Hr⟩
   obtain ⟨hS₂, hW₂, hall⟩ := h₂
   obtain ⟨pin, hp⟩ := hall (t, d, c, f) List.mem_cons_self
@@ -335,17 +337,21 @@ theorem fz_open_lawLR {w : W} {n : Nat} {t : Slot} {d : Finset Atom} {c : C} {f 
   icases HO with ⟨Hc, HH, HX⟩
   imod ghost_map_update (ls.ep, θ.map (·.1)) $$ HE Hrt with ⟨HE, Hrt⟩
   have hT := ticketLR_intro (GF := GF) (X := readsI interp ls.st.w θ) (n := ls.ep) (θ := θ) hnd
+  have hdAll : Disjoint (o ∪ P_O) (bset C (θ.map (·.1))) := hO ▸ hS₂.disj
+  have hdoB : Disjoint o (bset C (θ.map (·.1))) := (Finset.disjoint_union_left.1 hdAll).1
+  have hdPB : Disjoint P_O (bset C (θ.map (·.1))) := (Finset.disjoint_union_left.1 hdAll).2
   imodintro
   iexists bset C (θ.map (·.1))
   isplitl []
-  · ipureintro; rw [← hO]; exact hS₂.disj
+  · ipureintro; exact hdoB
   isplitl [HH HV HZ HJ HE HW Hc HX]
-  · iexists ls₂, H₂, V, Z, J, insert E 1 (ls.ep, θ.map (·.1))
+  · iexists ls₂, P_O, H₂, V, Z, J, insert E 1 (ls.ep, θ.map (·.1))
     iframe HH HV HZ HJ HE Hc HX
     isplitl []
     · ipureintro
-      refine ⟨hS₂.w, by rw [hS₂.O, hO], hS₂.inv, hS₂.agree, by rw [hS₂.I]; exact hI, by rw [hS₂.F]; exact hF,
-        ?_, ?_⟩
+      refine ⟨hS₂.w, ?_, Finset.disjoint_union_left.2 ⟨hdP, hdPB.symm⟩, hS₂.inv, hS₂.agree,
+        by rw [hS₂.I]; exact hI, by rw [hS₂.F]; exact hF, ?_, ?_⟩
+      · rw [hS₂.O, hO]; ext e; simp only [Finset.mem_union]; tauto
       · rw [LawfulPartialMap.get?_insert, if_neg (by decide), hE0, hS₂.ep, hS₂.opn]
       · rw [LawfulPartialMap.get?_insert, if_pos rfl, hS₂.ep, hS₂.rt]
     · iright; iexists ls₂.ep; rw [hS₂.ep]; iexact HW
@@ -366,10 +372,11 @@ theorem fz_open_lawLR {w : W} {n : Nat} {t : Slot} {d : Finset Atom} {c : C} {f 
     iframe
 
 /-- One pop: the island read last goes back at its view port. -/
-theorem pop_open {w : W} {V : NMap C} {O₀ : Finset (End C)} {ls₀ ls : LSt W C} {H : NMap (Pin W C)} {s : Slot}
-    {pin : Pin W C} {θ : List (Slot × Pin W C)} (hS : RdSt w V O₀ ls₀ ls H ((s, pin) :: θ)) :
-    ⊢ Opn interp w ls H -∗ RHoleI s pin -∗ interp pin.c w pin.f -∗
-      |==> ∃ (ls' : LSt W C) (H' : NMap (Pin W C)), ⌜RdSt w V O₀ ls₀ ls' H' θ⌝ ∗ Opn interp w ls' H' := by
+theorem pop_open {P_O : Finset (End C)} {w : W} {V : NMap C} {O₀ : Finset (End C)} {ls₀ ls : LSt W C}
+    {H : NMap (Pin W C)} {s : Slot} {pin : Pin W C} {θ : List (Slot × Pin W C)} (hPO : P_O ⊆ O₀)
+    (hS : RdSt w V O₀ ls₀ ls H ((s, pin) :: θ)) :
+    ⊢ Opn interp P_O w ls H -∗ RHoleI s pin -∗ interp pin.c w pin.f -∗
+      |==> ∃ (ls' : LSt W C) (H' : NMap (Pin W C)), ⌜RdSt w V O₀ ls₀ ls' H' θ⌝ ∗ Opn interp P_O w ls' H' := by
   obtain ⟨hw, hL, hA, hrt, hO, hd, hep, hI, hF, hopn, hθ⟩ := hS
   subst hw
   have hI0 := hL.inv
@@ -420,8 +427,9 @@ theorem pop_open {w : W} {V : NMap C} {O₀ : Finset (End C)} {ls₀ ls : LSt W 
   have hci : cont interp ls.st.w (some i) = emp := by simp [cont, hst]
   have hci' : cont interp ls.st.w (some i') = interp pin.c ls.st.w pin.f := by simp [cont, i']
   rw [hci, hci'] at hc
-  have hX : (RegX.X ls.st : IProp GF) ⊢
-      |==> RegX.X (ls.withSt (ls.st.put s i (.view pin.c) pin.c pin.c pin.f)).st := RegXRd.rd_put hL hpre
+  have hX : (RegX.XP P_O ls.st : IProp GF) ⊢
+      |==> RegX.XP P_O (ls.withSt (ls.st.put s i (.view pin.c) pin.c pin.c pin.f)).st :=
+    RegXRd.rd_put hL hpre (hPO.trans (hO ▸ Finset.subset_union_left))
   have hc' : contents interp ls.st.w ls.st ∗ interp pin.c ls.st.w pin.f ⊢
       contents interp ls.st.w (ls.withSt (ls.st.put s i (.view pin.c) pin.c pin.c pin.f)).st := hc.trans sep_emp.1
   unfold Opn
@@ -437,10 +445,11 @@ theorem pop_open {w : W} {V : NMap C} {O₀ : Finset (End C)} {ls₀ ls : LSt W 
   iframe
 
 /-- Pop every island read, read last first. -/
-theorem unwind_open {w : W} {V : NMap C} {O₀ : Finset (End C)} {ls₀ : LSt W C} :
+theorem unwind_open {P_O : Finset (End C)} {w : W} {V : NMap C} {O₀ : Finset (End C)} {ls₀ : LSt W C}
+    (hPO : P_O ⊆ O₀) :
     ∀ (θ : List (Slot × Pin W C)) (ls : LSt W C) (H : NMap (Pin W C)), RdSt w V O₀ ls₀ ls H θ →
-    ⊢ Opn interp w ls H -∗ holesI θ -∗ readsI interp w θ -∗
-      |==> ∃ (ls' : LSt W C) (H' : NMap (Pin W C)), ⌜RdSt w V O₀ ls₀ ls' H' []⌝ ∗ Opn interp w ls' H'
+    ⊢ Opn interp P_O w ls H -∗ holesI θ -∗ readsI interp w θ -∗
+      |==> ∃ (ls' : LSt W C) (H' : NMap (Pin W C)), ⌜RdSt w V O₀ ls₀ ls' H' []⌝ ∗ Opn interp P_O w ls' H'
   | [], ls, H, hS => by
     iintro HO - -
     imodintro
@@ -450,8 +459,8 @@ theorem unwind_open {w : W} {V : NMap C} {O₀ : Finset (End C)} {ls₀ : LSt W 
   | (y, p) :: L, ls, H, hS => by
     simp only [holesI, readsI]
     iintro HO ⟨Hh, HL⟩ ⟨Hi, HI⟩
-    imod (pop_open hS) $$ HO Hh Hi with ⟨%ls₁, %H₁, %h₁, HO⟩
-    iapply (unwind_open L ls₁ H₁ h₁) $$ HO HL HI
+    imod (pop_open hPO hS) $$ HO Hh Hi with ⟨%ls₁, %H₁, %h₁, HO⟩
+    iapply (unwind_open hPO L ls₁ H₁ h₁) $$ HO HL HI
 
 /-- The end of a read: every content read goes back, the judgement's token of the ticket's epoch comes out. -/
 theorem unread_lawLR {w : W} {n : Nat} {θ : List (Slot × Pin W C)} :
@@ -462,8 +471,8 @@ theorem unread_lawLR {w : W} {n : Nat} {θ : List (Slot × Pin W C)} :
   iintro ⟨HR, %hg, HC, Ht, Hi⟩
   subst hg
   unfold RegLR GateLR
-  icases HR with ⟨%ls, %H, %V, %Z, %J, %E, %hh, HH, HV, HZ, HJ, HE, HG, Hc, HX⟩
-  obtain ⟨hw, hO, hL, hA, hI, hF, hE0, hE1⟩ := hh
+  icases HR with ⟨%ls, %P_O, %H, %V, %Z, %J, %E, %hh, HH, HV, HZ, HJ, HE, HG, Hc, HX⟩
+  obtain ⟨hw, hO, hdP, hL, hA, hI, hF, hE0, hE1⟩ := hh
   subst hw
   icases capE_agree $$ HE Ht with ⟨%hn, HE, Ht⟩
   rw [hE1] at hn
@@ -476,12 +485,16 @@ theorem unread_lawLR {w : W} {n : Nat} {θ : List (Slot × Pin W C)} :
   obtain ⟨hn', hopn⟩ := Prod.mk.inj (Option.some.inj hw')
   subst hn'
   icases holes_lookup θ $$ HH HC with ⟨%hθ, HH, HC⟩
-  have hS : RdSt ls.st.w V o ls ls H θ :=
-    { w := rfl, inv := hL, agree := hA, rt := hrt, O := hO, disj := hd, ep := rfl, I := rfl, F := rfl,
+  have hdoP : Disjoint o P_O := (Finset.disjoint_union_left.1 hdP).1
+  have hdbP : Disjoint (bset C (θ.map (·.1))) P_O := (Finset.disjoint_union_left.1 hdP).2
+  have hS : RdSt ls.st.w V (o ∪ P_O) ls ls H θ :=
+    { w := rfl, inv := hL, agree := hA, rt := hrt,
+      O := by rw [hO]; ext e; simp only [Finset.mem_union]; tauto,
+      disj := Finset.disjoint_union_left.2 ⟨hd, hdbP.symm⟩, ep := rfl, I := rfl, F := rfl,
       opn := rfl, holes := hθ }
-  ihave HO : Opn interp ls.st.w ls H $$ [Hc HH HX]
+  ihave HO : Opn interp P_O ls.st.w ls H $$ [Hc HH HX]
   · unfold Opn; iframe
-  imod (unwind_open θ ls H hS) $$ HO HC Hi with ⟨%ls', %H', %hS', HO⟩
+  imod (unwind_open Finset.subset_union_right θ ls H hS) $$ HO HC Hi with ⟨%ls', %H', %hS', HO⟩
   unfold Opn
   icases HO with ⟨Hc, HH, HX⟩
   imod ghost_map_update (ls.ep, ([] : List Slot)) $$ HE Ht with ⟨HE, Ht⟩
@@ -491,11 +504,11 @@ theorem unread_lawLR {w : W} {n : Nat} {θ : List (Slot × Pin W C)} :
   · ipureintro; exact Finset.disjoint_empty_right o
   rw [Finset.union_empty]
   isplitl [HH HV HZ HJ HE Ht Hc HX]
-  · iexists ls', H', V, Z, J, insert E 1 (ls.ep, ([] : List Slot))
+  · iexists ls', P_O, H', V, Z, J, insert E 1 (ls.ep, ([] : List Slot))
     iframe HH HV HZ HJ HE Hc HX
     isplitl []
     · ipureintro
-      refine ⟨hS'.w, by rw [hS'.O]; simp [bset], hS'.inv, hS'.agree, by rw [hS'.I]; exact hI,
+      refine ⟨hS'.w, by rw [hS'.O]; simp [bset], hdoP, hS'.inv, hS'.agree, by rw [hS'.I]; exact hI,
         by rw [hS'.F]; exact hF, ?_, ?_⟩
       · rw [LawfulPartialMap.get?_insert, if_neg (by decide), hE0, hS'.ep, hS'.opn]
       · rw [LawfulPartialMap.get?_insert, if_pos rfl, hS'.ep, hS'.rt]; rfl

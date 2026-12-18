@@ -28,18 +28,19 @@ theorem Share.DupStep.cases {P : Share A K B → Prop} :
   | .fn n as b, _ => .inl (.fn n as b)
   | .tuple _, h => .inl (.tuple h)
   | .variant _ _, h => .inl (.variant h)
-  | .nom _ _ _ _, h => .inl (.nom h)
+  | .nom _ _ _ _, h => .inl (.nom h.1 h.2)
   | .ptr _ (.life (.read _) _ (.none _)), h => .inl (.rd h)
   | .life .show a σ, h => .inr ⟨a, σ, rfl, h⟩
-  | .empty _, h | .none _, h | .pin _ _, h | .life .none _ _, h | .life (.edit _ _) _ _, h | .life (.read _) _ _, h => h.elim
+  | .empty _, h | .none _, h | .pin _ _, h | .ex _ _, h | .life .none _ _, h | .life (.edit _ _) _ _, h | .life (.read _) _ _, h => h.elim
   | .ptr _ (.val _), h | .ptr _ (.empty _), h | .ptr _ (.tuple _), h | .ptr _ (.variant _ _), h
-  | .ptr _ (.ptr _ _), h | .ptr _ (.none _), h | .ptr _ (.pin _ _), h | .ptr _ (.nom _ _ _ _), h | .ptr _ (.fn _ _ _), h => h.elim
+  | .ptr _ (.ptr _ _), h | .ptr _ (.none _), h | .ptr _ (.pin _ _), h | .ptr _ (.ex _ _), h
+  | .ptr _ (.nom _ _ _ _), h | .ptr _ (.fn _ _ _), h => h.elim
   | .ptr _ (.life .none _ _), h | .ptr _ (.life (.edit _ _) _ _), h | .ptr _ (.life .show _ _), h => h.elim
   | .ptr _ (.life (.read _) _ (.val _)), h | .ptr _ (.life (.read _) _ (.empty _)), h
   | .ptr _ (.life (.read _) _ (.tuple _)), h | .ptr _ (.life (.read _) _ (.variant _ _)), h
   | .ptr _ (.life (.read _) _ (.ptr _ _)), h | .ptr _ (.life (.read _) _ (.life _ _ _)), h
-  | .ptr _ (.life (.read _) _ (.pin _ _)), h | .ptr _ (.life (.read _) _ (.nom _ _ _ _)), h
-  | .ptr _ (.life (.read _) _ (.fn _ _ _)), h => h.elim
+  | .ptr _ (.life (.read _) _ (.pin _ _)), h | .ptr _ (.life (.read _) _ (.ex _ _)), h
+  | .ptr _ (.life (.read _) _ (.nom _ _ _ _)), h | .ptr _ (.life (.read _) _ (.fn _ _ _)), h => h.elim
 
 namespace Share.Dup
 

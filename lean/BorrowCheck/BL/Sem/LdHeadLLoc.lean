@@ -51,7 +51,7 @@ end Pure
 section Res
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
   [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
   [SeatReads GF (LCode Loc K B) Loc interpI] [IslandsFin GF (LCode Loc K B) interpI]
   [IslandsIdxTok GF (LCode Loc K B) interpI] [IslandsIdx GF (LCode Loc K B) interpI]
@@ -323,6 +323,9 @@ theorem headH_aux (w : World) (l : ℚ) : (σ : Share CAtom K B) → (ℓ : Loc)
   | .fn n ats b, ℓ => by
     iintro ⟨-, H⟩
     iapply (headH_left (Val := Val) (w := w) (l := l) (σ := .fn n ats b) (ℓ := ℓ) (fun _ _ => trivial)); iexact H
+  | .ex ats σ₁, ℓ => by
+    iintro ⟨-, H⟩
+    iapply (headH_left (Val := Val) (w := w) (l := l) (σ := .ex ats σ₁) (ℓ := ℓ) (fun _ _ => trivial)); iexact H
 
 include Val in
 /-- The content of the first live lender on the spine starts a segment: its payload from the parent's. -/

@@ -59,6 +59,19 @@ theorem ResF.gap {d : CAtom → Bool} (hD : ∀ e : Slot, D e.atom → d e = tru
   | pin _ ih =>
     cases hg with
     | pin hg => exact .pin (ih (by simpa [Share.dnf] using hn) hg)
+  | @ex ats σs ρs b n ℓ hl _ ih =>
+    cases hg with
+    | ex _ hg =>
+      cases hg with
+      | variant ha hσ hg =>
+        obtain rfl := List.mem_singleton.mp ha
+        dsimp only at hσ
+        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hσ
+        have hn' : Share.dnfs d σs = true := by
+          simpa [Share.dnf, Share.dnfAlts] using hn
+        exact .ex rfl (.variant (a := (n, ρs)) (List.mem_singleton_self _)
+          (show ρs[i]'(by omega) ∈ ρs from List.getElem_mem _)
+          (ih i hi (by omega) (dnfs_mem hn' _ (List.getElem_mem hi)) hg))
   | edit =>
     cases hg with
     | live hπ => exact (hπ _ _ rfl).elim
@@ -97,11 +110,11 @@ variable {A : Type}
 theorem unpin_not_pin {K B : Type} : ∀ (σ : Share A K B) (x : Nat) (τ : Share A K B), σ.unpin ≠ .pin x τ
   | .pin _ σ, x, τ => by simpa [Share.unpin] using unpin_not_pin σ x τ
   | .val _, _, _ | .empty _, _, _ | .tuple _, _, _ | .variant _ _, _, _ | .ptr _ _, _, _ | .none _, _, _
-  | .life _ _ _, _, _ | .nom .., _, _ | .fn .., _, _ => by simp [Share.unpin]
+  | .life _ _ _, _, _ | .nom .., _, _ | .fn .., _, _ | .ex _ _, _, _ => by simp [Share.unpin]
 
 theorem unpin_unpin {K B : Type} : ∀ σ : Share A K B, σ.unpin.unpin = σ.unpin
   | .pin _ σ => by simpa [Share.unpin] using unpin_unpin σ
-  | .val _ | .empty _ | .tuple _ | .variant _ _ | .ptr _ _ | .none _ | .life _ _ _ | .nom .. | .fn .. => rfl
+  | .val _ | .empty _ | .tuple _ | .variant _ _ | .ptr _ _ | .none _ | .life _ _ _ | .nom .. | .fn .. | .ex _ _ => rfl
 
 theorem loanTop_unpin {K B : Type} {d : A → Bool} {σ : Share A K B} : σ.unpin.LoanTop d ↔ σ.LoanTop d := by
   simp only [Share.LoanTop, unpin_unpin]
@@ -116,7 +129,7 @@ theorem sizeOf_stripD_le {d : CAtom → Bool} : ∀ σ : Share CAtom K B, sizeOf
     split
     · simp only [Share.life.sizeOf_spec]; omega
     · exact Nat.le_refl _
-  | .val _ | .empty _ | .tuple _ | .variant _ _ | .ptr _ _ | .none _ | .nom .. | .fn .. => by simp [RawI.stripD]
+  | .val _ | .empty _ | .tuple _ | .variant _ _ | .ptr _ _ | .none _ | .nom .. | .fn .. | .ex _ _ => by simp [RawI.stripD]
   | .life .none _ _ | .life .show _ _ | .life (.read _) _ _ => by simp [RawI.stripD]
 
 theorem stripD_ne_edit {d : CAtom → Bool} {C P κ : Share CAtom K B} {e : Slot} :
@@ -137,6 +150,7 @@ theorem ResF.unpin {d : CAtom → Bool} (hD : ∀ e : Slot, D e.atom → d e = t
   | con hl hs => exact .con hl hs
   | ptr hy h' => exact .ptr hy h'
   | pin _ ih => exact ih ha
+  | ex hl hs => exact .ex hl hs
   | edit h' => exact .edit h'
   | editD hd h' h'' => exact .editD hd h' h''
   | claim hd => exact (ha (by simpa [Share.LoanTop, Share.unpin] using hD _ hd)).elim

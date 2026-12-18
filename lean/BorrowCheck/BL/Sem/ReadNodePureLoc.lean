@@ -30,10 +30,11 @@ theorem leR_dead_right_iff {π : Access A K B} {a : A} {σ τ : Share A K B} (ha
     have m := leR_iff.1 h v hv; rwa [Share.hdR_dead (dead_mono hv ha)] at m,
    fun h => leR_iff.2 fun v hv => by rw [Share.hdR_dead (π := π) (dead_mono hv ha)]; exact leR_iff.1 h v hv⟩
 
-theorem leR_nom_right_iff {r : Share A K B} {b : B} {kc : K} {ats : List A} {σs : List (Share A K B)} :
+theorem leR_nom_right_iff {r : Share A K B} {b : B} {kc : K} {ats : List A} {σs : List (Share A K B)}
+    (hz : NomAlt.allZero (Leaf.unfoldEx b kc ats σs) = true) :
     w ⊩ r ≤ʳ .nom b kc ats σs ↔ w ⊩ r ≤ʳ .variant b (Leaf.unfold b kc ats σs) :=
-  ⟨fun h => leR_iff.2 fun v hv => by rw [← Share.hdR_nom]; exact leR_iff.1 h v hv,
-   fun h => leR_iff.2 fun v hv => by rw [Share.hdR_nom]; exact leR_iff.1 h v hv⟩
+  ⟨fun h => leR_iff.2 fun v hv => by rw [← Share.hdR_nom hz]; exact leR_iff.1 h v hv,
+   fun h => leR_iff.2 fun v hv => by rw [Share.hdR_nom hz]; exact leR_iff.1 h v hv⟩
 
 /-- `edit_leR_inv`'s content row, at any world type and any bound continuation: a live edit node with a hollow
     continuation below a live edit bound. -/
@@ -163,8 +164,9 @@ theorem NRead.shown {m : A} (h : NRead w σ U U') : NRead w σ (.life .show m U)
   fun v hv h' => leR_show_iff.2 (h v hv (leR_show_iff.1 h'))
 
 theorem NRead.nom {b : B} {kc : K} {ats : List A} {σs : List (Share A K B)}
+    (hz : NomAlt.allZero (Leaf.unfoldEx b kc ats σs) = true)
     (h : NRead w σ (.variant b (Leaf.unfold b kc ats σs)) U') : NRead w σ (.nom b kc ats σs) U' :=
-  fun v hv h' => h v hv (leR_nom_right_iff.1 h')
+  fun v hv h' => h v hv ((leR_nom_right_iff hz).1 h')
 
 theorem NRead.loan {m : A} (hl : U'.layout = U.layout) (h : NRead w σ U U') :
     NRead w σ (.life .none m U) (.life .none m U') := fun _ hv h' =>
@@ -283,6 +285,7 @@ inductive Share.NarrowAtE : Share A K B → List NStep → Nat → Share A K B �
   | here {b : B} {alts : List (Nat × List (Share A K B))} {k : Nat} {σs : List (Share A K B)} :
       (k, σs) ∈ alts → NarrowAtE (.variant b alts) [] k (.variant b [(k, σs)])
   | nom {b : B} {kc : K} {ats : List A} {σs : List (Share A K B)} {p : List NStep} {k : Nat} {U' : Share A K B} :
+      NomAlt.allZero (Leaf.unfoldEx b kc ats σs) = true →
       NarrowAtE (.variant b (Leaf.unfold b kc ats σs)) p k U' → NarrowAtE (.nom b kc ats σs) p k U'
   | field {σs : List (Share A K B)} {i : Nat} {p : List NStep} {k : Nat} {σ' : Share A K B} (h : i < σs.length) :
       NarrowAtE σs[i] p k σ' → NarrowAtE (.tuple σs) (.field i :: p) k (.tuple (σs.set i σ'))
@@ -304,7 +307,7 @@ theorem Share.NarrowAt.toE {U U' : Share A K B} {p : List NStep} {k : Nat} (h : 
     U.NarrowAtE p k U' := by
   induction h with
   | here h => exact .here h
-  | nom _ ih => exact .nom ih
+  | nom hz _ ih => exact .nom hz ih
   | field h _ ih => exact .field h ih
   | cfield h _ ih => exact .cfield h ih
   | box _ ih => exact .box ih
@@ -317,14 +320,14 @@ theorem Share.NarrowAt.toE {U U' : Share A K B} {p : List NStep} {k : Nat} (h : 
 theorem Share.NarrowAtE.pinOf_eq {U U' : Share A K B} {p : List NStep} {k : Nat} (h : U.NarrowAtE p k U') :
     U'.pinOf = U.pinOf := by
   induction h with
-  | nom _ ih => simpa [Share.pinOf] using ih
+  | nom _ _ ih => simpa [Share.pinOf] using ih
   | _ => rfl
 
 theorem Share.NarrowAtE.hollow_eq {U U' : Share A K B} {p : List NStep} {k : Nat} (h : U.NarrowAtE p k U')
     (d : A → Bool) : U'.hollow d = U.hollow d := by
   induction h with
   | here => simp [Share.hollow]
-  | nom _ ih => simpa [Share.hollow] using ih
+  | nom _ _ ih => simpa [Share.hollow] using ih
   | field => simp [Share.hollow]
   | cfield => simp [Share.hollow]
   | box h' ih => simp [Share.hollow, ih, h'.pinOf_eq]
@@ -337,7 +340,7 @@ theorem Share.NarrowAtE.layout_eq {U U' : Share A K B} {p : List NStep} {k : Nat
     U'.layout = U.layout := by
   induction h with
   | here => rfl
-  | nom _ ih => simpa [Share.layout] using ih
+  | nom _ _ ih => simpa [Share.layout] using ih
   | @field σs i p k σ' hi _ ih =>
     simp only [Share.layout, Share.layouts_eq, List.map_set, ih]
     rw [← List.getElem_map Share.layout (h := by simpa using hi), List.set_getElem_self]
@@ -359,6 +362,7 @@ inductive EndsAt (N : A → Prop) (Lk : A → A → Prop) : Share A K B → Shar
   | cont {C P σ U : Share A K B} {e : A} {p : List NStep} {k : Nat} :
       N e → EndsAt N Lk σ U p k → EndsAt N Lk (.life (.edit C P) e σ) U p k
   | nom {x : Share A K B} {b : B} {kc : K} {ats : List A} {σs : List (Share A K B)} {p : List NStep} {k : Nat} :
+      NomAlt.allZero (Leaf.unfoldEx b kc ats σs) = true →
       EndsAt N Lk x (.variant b (Leaf.unfold b kc ats σs)) p k → EndsAt N Lk x (.nom b kc ats σs) p k
   | ended {x : Share A K B} {m : A} {σ : Share A K B} {p : List NStep} {k : Nat} :
       EndsAt N Lk x σ p k → EndsAt N Lk x (.life .none m σ) p k
@@ -391,7 +395,7 @@ theorem narrowRE {N : A → Prop} {Lk : A → A → Prop} (hN : ∀ e, N e → d
   | pin _ ih => exact fun hA => (ih hA).pin
   | lend _ ih => exact fun hA => (ih hA).lend
   | cont he _ ih => exact fun hA => (ih hA).cont (hN _ he)
-  | nom _ ih => intro U' hA; cases hA with | nom h' => exact NRead.nom (ih h')
+  | nom hz _ ih => intro U' hA; cases hA with | nom _ h' => exact NRead.nom hz (ih h')
   | ended _ ih => intro U' hA; cases hA with | ended h' => exact NRead.loan h'.layout_eq (ih h')
   | shown _ ih => intro U' hA; cases hA with | shown h' => exact NRead.shown (ih h')
   | here hn => intro U' hA; cases hA with | here hm => exact NRead.here hn hm
@@ -429,20 +433,20 @@ def Share.unshow : Share A K B → Share A K B
 theorem Share.unshow_er : ∀ x : Share A K B, x.unshow.er = x.er
   | .life .show _ σ => by simp [Share.unshow, Share.unshow_er σ]
   | .life (.edit _ _) _ _ | .life .none _ _ | .life (.read _) _ _ => rfl
-  | .tuple _ | .variant _ _ | .ptr _ _ | .pin _ _ | .val _ | .empty _ | .none _ | .nom .. | .fn .. => rfl
+  | .tuple _ | .variant _ _ | .ptr _ _ | .pin _ _ | .val _ | .empty _ | .none _ | .nom .. | .fn .. | .ex _ _ => rfl
 
 theorem Share.unshow_not_show : ∀ (x : Share A K B) (s : A) (Y : Share A K B), x.unshow ≠ .life .show s Y
   | .life .show _ σ, s, Y => by simpa [Share.unshow] using Share.unshow_not_show σ s Y
   | .life (.edit _ _) _ _, _, _ | .life .none _ _, _, _ | .life (.read _) _ _, _, _ => by simp [Share.unshow]
   | .tuple _, _, _ | .variant _ _, _, _ | .ptr _ _, _, _ | .pin _ _, _, _ | .val _, _, _ | .empty _, _, _
-  | .none _, _, _ | .nom .., _, _ | .fn .., _, _ => by simp [Share.unshow]
+  | .none _, _, _ | .nom .., _, _ | .fn .., _, _ | .ex _ _, _, _ => by simp [Share.unshow]
 
 theorem EndsAt.of_unshow {U : Share A K B} {p : List NStep} {k : Nat} :
     ∀ x : Share A K B, EndsAt N Lk x.unshow U p k → EndsAt N Lk x U p k
   | .life .show _ σ, h => .lend (EndsAt.of_unshow σ (by simpa [Share.unshow] using h))
   | .life (.edit _ _) _ _, h | .life .none _ _, h | .life (.read _) _ _, h => h
   | .tuple _, h | .variant _ _, h | .ptr _ _, h | .pin _ _, h | .val _, h | .empty _, h | .none _, h
-  | .nom .., h | .fn .., h => h
+  | .nom .., h | .fn .., h | .ex _ _, h => h
 
 theorem Share.er_inv_self {X Y : Share A K B} (hn : ∀ s Z, X ≠ .life .show s Z)
     (hY : ∀ s Z, Y ≠ .life .show s Z) (hfix : Y.er = Y)
@@ -455,6 +459,7 @@ theorem Share.er_inv_self {X Y : Share A K B} (hn : ∀ s Z, X ≠ .life .show s
       cases Z with
       | pin x Z' => simp at h; exact (hp _ _ h.2.symm).elim
       | _ => simpa [Share.er] using h
+    | ex _ Z => cases Z <;> simp_all [Share.er]
     | _ => simp_all
   · cases X with
     | life k a' Z =>
@@ -462,6 +467,7 @@ theorem Share.er_inv_self {X Y : Share A K B} (hn : ∀ s Z, X ≠ .life .show s
       | «show» => exact (hn a' Z rfl).elim
       | _ => simp_all
     | ptr b' Z => cases Z <;> simp_all [Share.er]
+    | ex _ Z => cases Z <;> simp_all [Share.er]
     | _ => simp_all
 
 /-- `EndsAt.er`: the record is blind to lenders of the witness. -/
@@ -481,7 +487,7 @@ theorem EndsAt.er {x U : Share A K B} {p : List NStep} {k : Nat} (hE : EndsAt N 
     replace he := (Share.unshow_er x').trans he.symm
     obtain ⟨C', κ', e, -, hκ⟩ := Share.er_inv_edit (Share.unshow_not_show x') (by simpa using he)
     rw [e]; exact .cont hN' (ih hκ.symm)
-  | nom _ ih => intro x' he; exact .nom (ih he)
+  | nom hz _ ih => intro x' he; exact .nom hz (ih he)
   | ended _ ih => intro x' he; exact .ended (ih he)
   | shown _ ih => intro x' he; exact .shown (ih he)
   | here hn =>
@@ -581,7 +587,7 @@ theorem EndsAt.res {x U : Share CAtom K B} {p : List NStep} {k : Nat} (hE : Ends
     · exact .cont hN' hσ
     · exact .cont hN' hσ
     · exact .cont hN' (ih h)
-  | nom _ ih => intro ℓ x' hR; exact .nom (ih hR)
+  | nom hz _ ih => intro ℓ x' hR; exact .nom hz (ih hR)
   | ended _ ih => intro ℓ x' hR; exact .ended (ih hR)
   | shown _ ih => intro ℓ x' hR; exact .shown (ih hR)
   | here hn =>

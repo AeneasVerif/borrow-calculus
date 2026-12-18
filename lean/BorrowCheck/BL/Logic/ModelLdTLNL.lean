@@ -22,7 +22,7 @@ open Islands2.Seat (SeatCodes)
 open Islands2.Seat.SeatCodes (seat celled)
 
 variable {GF : BundledGFunctors} {C : Type} [DecidableEq C] [Codes World C] [RegG GF World C] [RegLG GF C]
-  [Liens World C] [Laws World C] [LienLaws World C]
+  [Liens World C] [Laws World C] [LienLaws World C] [Islands2.RegXExtra GF World C]
   {X : Type} [SeatCodes C X] [DecidableEq X] [∀ x c, Decidable (SeatCodes.cellAt (C := C) x c)]
 
 attribute [local instance] idxCodesLR

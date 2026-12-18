@@ -178,7 +178,7 @@ theorem TypeDecl.substParams_map_resolveIte (T_d : TypeDecl) (αs : List (Option
   · simp [Ty.resolveIte]
 
 theorem TypeDecl.Consistent.symbolicIds {T_d : TypeDecl} (h : T_d.Consistent) :
-    ∀ C ∈ T_d.constructors, ∀ τ ∈ C.types, τ.symbolicIds = ∅ := h.2.2.2.2.2.2.2.2.2
+    ∀ C ∈ T_d.constructors, ∀ τ ∈ C.types, τ.symbolicIds = ∅ := h.2.2.2.2.2.2.2.2.2.2
 
 /-- A declared field at arguments and at the arguments without conditionals: layout-equivalent once the
     conditionals of the first are resolved. -/
@@ -325,13 +325,13 @@ theorem SubtypeM.resolveIte_fnptr (hD : D.WellFormed) {Γ : LftCtx} {Α : LftSet
       simp only [List.getElem_map]
       exact ih5 k hk' hm (ha' _ (List.getElem_mem _)) (hb' _ (List.getElem_mem _))
   case s_consAdt =>
-    intro Γc Αc mc _ _ T T_d n αs' τs τs' υs σ p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 ih10 hm ha hb
+    intro Γc Αc mc _ _ T T_d n αs' τs τs' υs σ p0 p1 p2 p3 p4 p5 p6 p7 hex p8 p9 p10 ih10 hm ha hb
     subst p0 p1 p8
     have hwυ := (Ty.WellFormed.cons_iff.1 ha).2.2
     have hwτ' := (Ty.WellFormed.adt_iff.1 hb).2.1
     have hbR := Ty.WellFormed.resolveIte s hb
     simp only [Ty.resolveIte] at hbR ⊢
-    refine .consAdt rfl rfl p2 p3 (by simpa using p4) (by simpa using p5) (fun j hj => ?_) p7 rfl
+    refine .consAdt rfl rfl p2 p3 (by simpa using p4) (by simpa using p5) (fun j hj => ?_) p7 hex rfl
       (by simpa using p9) (fun k hk => ?_)
     · have hj' : j < τs'.length := p4 ▸ hj
       have hw := hwτ' _ (List.getElem_mem hj')
@@ -352,14 +352,14 @@ theorem SubtypeM.resolveIte_fnptr (hD : D.WellFormed) {Γ : LftCtx} {Α : LftSet
       simp only [List.getElem_map]
       exact .trans (ih10 k hk' hm hwk hwf) L.1
   case s_adtStruct =>
-    intro Γc Αc mc _ _ T T_d αs τs τs' υs σ p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 ih10 hm ha hb
+    intro Γc Αc mc _ _ T T_d αs τs τs' υs σ p0 p1 p2 p3 p4 hex p5 p6 p7 p8 p9 p10 ih10 hm ha hb
     subst p0 p1 p8
     have hwυ := (Ty.WellFormed.cons_iff.1 hb).2.2
     have hwτ := (Ty.WellFormed.adt_iff.1 ha).2.1
     have haR := Ty.WellFormed.resolveIte s ha
     simp only [Ty.resolveIte] at haR ⊢
     have hn : 0 < T_d.constructors.length := by omega
-    refine .adtStruct rfl rfl p2 p3 p4 (by simpa using p5) p6 (fun j hj => ?_) rfl (by simpa using p9)
+    refine .adtStruct rfl rfl p2 p3 p4 hex (by simpa using p5) p6 (fun j hj => ?_) rfl (by simpa using p9)
       (fun k hk => ?_)
     · have hj' : j < τs.length := by simpa using hj
       have hw := hwτ _ (List.getElem_mem hj')
@@ -488,7 +488,7 @@ theorem SubtypeM.resolveIte_fnptr (hD : D.WellFormed) {Γ : LftCtx} {Α : LftSet
     simp only [List.getElem_map]
     exact ih k hk₀ hm (hwa k hk₀) (hwb _ (List.getElem_mem hk'))
   case s_variantsAdt =>
-    intro Γc Αc mc _ _ T T_d αs' τs τs' V σ p0 p1 hd hα hlenτ harity hcompτ hVlen hσ hlenυ hsubυ ih hm ha hb
+    intro Γc Αc mc _ _ T T_d αs' τs τs' V σ p0 p1 hd hα hlenτ harity hcompτ hVlen hex hσ hlenυ hsubυ ih hm ha hb
     subst p0 p1 hσ
     have hwa : ∀ n υs, Variants.lookup V n = some υs → ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := by
       cases ha with
@@ -499,7 +499,9 @@ theorem SubtypeM.resolveIte_fnptr (hD : D.WellFormed) {Γ : LftCtx} {Α : LftSet
     rw [Ty.resolveIte_variants]
     simp only [Ty.resolveIte] at hbR ⊢
     refine .variantsAdt rfl rfl hd hα (by simpa using hlenτ) (by simpa using harity) (fun j hj => ?_)
-      (by simpa using hVlen) rfl (fun n υs₁ h₁ => ?_) (fun n υs₁ h₁ k hk₁ hkf => ?_)
+      (by simpa using hVlen) (fun n υs₁ h₁ => by
+        obtain ⟨υs, hn, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h₁
+        exact hex n υs hn) rfl (fun n υs₁ h₁ => ?_) (fun n υs₁ h₁ k hk₁ hkf => ?_)
     · have hj' : j < τs'.length := hlenτ ▸ hj
       have hw := hwτ' _ (List.getElem_mem hj')
       simp only [List.getElem_map]

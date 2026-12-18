@@ -30,6 +30,7 @@ inductive Share.Cut : Share A K B → Share A K B → Prop
   | cont {C P : Share A K B} {a : A} {σ ρ} : Cut σ ρ → (ρ.isNone = true → σ.isNone = true) →
       Cut (.life (.edit C P) a σ) (.life (.edit C P) a ρ)
   | «show» {a : A} {σ ρ} : Cut σ ρ → Cut (.life .show a σ) (.life .show a ρ)
+  | ex {as : List A} {σ ρ} : Cut σ ρ → Cut (.ex as σ) (.ex as ρ)
   | loan {m : A} {P ρ : Share A K B} : ρ.layout = P.layout → Cut (.life .none m P) ρ
 
 omit [Worlds W A] [LeafLe W K] in
@@ -79,8 +80,9 @@ theorem Share.Cut.duesK {d : A → Bool} {σ ρ : Share A K B} {o : Share A K B 
     cases hc with
     | refl => exact .content h
     | cont _ => exact .content h
-  | nom ha hm h _ =>
+  | ex _ ih =>
     cases hc with
-    | refl => exact .nom ha hm h
+    | refl => exact .ex (ih .refl)
+    | ex hc => exact .ex (ih hc)
 
 end BorrowCheck.BL

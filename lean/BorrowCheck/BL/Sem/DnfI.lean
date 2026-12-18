@@ -16,7 +16,8 @@ namespace BorrowCheck.BL.RawI
 open Iris Iris.BI Timed IslandsI
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)]
+  [IslandsExTok GF] [LeafI GF K]
   [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
 
 local notation "T" => tProp GF (LCode Loc K B)
@@ -29,11 +30,13 @@ theorem rawI_pin_intro {x : Nat} : iprop(⌜Mem.addr GF ℓ = x⌝ ∧ rawI σ �
 /-- A place of a type has a deeply normal witness: the registry opens every dead loan and lender in its
     owned structure (`normY`), then the keys of the dead borrowers over a continuation are dropped (`stripWY`);
     both steps stay below after unfolding (`NLe`), merged into `SatF` by NLe-SAT. -/
-theorem own_dnf [IslandsFin GF (LCode Loc K B) interpI] :
+theorem own_dnf [IslandsTokBind GF (LCode Loc K B)] [IslandsEx GF (LCode Loc K B) interpI]
+    [IslandsFin GF (LCode Loc K B) interpI] :
     ownI τ ℓ ⊢@{T} upd iprop(∃ σ, SatF (σ, ℓ) (τ, ℓ) ∗ dnfN σ ∗ rawI σ ℓ) := by
   unfold ownI
   iintro ⟨%σ, Hs, HR⟩
-  ihave HN := IslandsG.normY (interp := interpI) dnfT rawI_dnf_splitY (c := (σ, ℓ)) $$ HR
+  ihave HN := (IslandsEx.normY_ex (interp := interpI) (fun B₀ c => rawI_at B₀ c.1 c.2) rebindable_rawI dnfT
+    rawI_dnf_splitYEx (c := (σ, ℓ)) : _ ⊢@{T} upd _) $$ HR
   imod HN with ⟨%c', H1, #HD, HR⟩
   obtain ⟨σ', ℓ'⟩ := c'
   ihave HS := stripWY σ' ℓ' $$ [HR]
@@ -55,10 +58,11 @@ theorem own_dnf [IslandsFin GF (LCode Loc K B) interpI] :
 theorem rawI_unpin_l : ∀ {σ : Share CAtom K B} {ℓ : Loc}, rawI (GF := GF) σ ℓ ⊢ rawI σ.unpin ℓ
   | .pin x σ, ℓ => by rw [rawI]; exact and_elim_r.trans rawI_unpin_l
   | .val _, _ | .empty _, _ | .tuple _, _ | .variant _ _, _ | .ptr _ _, _ | .none _, _ | .life _ _ _, _
-  | .nom _ _ _ _, _ | .fn _ _ _, _ => .rfl
+  | .nom _ _ _ _, _ | .fn _ _ _, _ | .ex _ _, _ => .rfl
 
 /-- A place of a type has a deeply normal witness with no pin on top, below the type after unfolding. -/
-theorem own_dnfP [IslandsFin GF (LCode Loc K B) interpI] : ownI τ ℓ ⊢@{T} upd iprop(∃ σ, ⌜∀ x υ, σ ≠ .pin x υ⌝ ∧
+theorem own_dnfP [IslandsTokBind GF (LCode Loc K B)] [IslandsEx GF (LCode Loc K B) interpI]
+    [IslandsFin GF (LCode Loc K B) interpI] : ownI τ ℓ ⊢@{T} upd iprop(∃ σ, ⌜∀ x υ, σ ≠ .pin x υ⌝ ∧
     (SatF (σ, ℓ) (τ, ℓ) ∗ dnfN σ ∗ rawI σ ℓ)) := by
   iintro HO
   imod own_dnf (GF := GF) (τ := τ) (ℓ := ℓ) $$ HO with ⟨%σ, Hs, #HD, HR⟩

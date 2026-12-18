@@ -25,7 +25,7 @@ open BorrowCheck.BC FromBC
 variable [Adts] {Δ : DeclCtx} [AdtsDecls Δ] {T₀ : String} {T_d : TypeDecl} {αs : List (Option Lifetime)}
   {τs : List Ty} {ι : Interp CAtom}
 variable {GF : BundledGFunctors} {Loc Val : Type} [LocGeom Loc] [Mem GF Loc Val Shape] [DecidableEq Loc]
-  [IslandsTok GF (LCode Loc BCK Shape)] [IslandsIdxTok0 GF (LCode Loc BCK Shape)] [LeafI GF BCK] [IslandsG GF (LCode Loc BCK Shape) interpI]
+  [IslandsTok GF (LCode Loc BCK Shape)] [IslandsIdxTok0 GF (LCode Loc BCK Shape)] [IslandsExTok GF] [LeafI GF BCK] [IslandsG GF (LCode Loc BCK Shape) interpI]
   [IslandsO GF (LCode Loc BCK Shape) interpI] [SeatReads GF (LCode Loc BCK Shape) Loc interpI]
   [IslandsIdxTok GF (LCode Loc BCK Shape) interpI] [IslandsIdx GF (LCode Loc BCK Shape) interpI]
   [IslandsFin GF (LCode Loc BCK Shape) interpI] [IslandsIdxW GF (LCode Loc BCK Shape) interpI]
@@ -42,7 +42,7 @@ theorem matchOwn_rootAS [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead
     {Zs₀ : SLog Loc BCK Shape} {Ds₀ : List Atom}
     {ss : List SStepG} {U' : Nat → Share CAtom BCK Shape} {dl lv : CAtom → Prop}
     (hS : ∀ k, SetAtG (shareIn ι (.adt T₀ (αs.map LftVar.ofOpt) τs)) (shareIn ι (ctorTy T_d T₀ αs τs k)) U ss (U' k))
-    (hne : T_d.constructors ≠ [])
+    (hne : T_d.constructors ≠ []) (hz : ∀ C ∈ T_d.constructors, C.exists = [])
     (hB : PathAts dl lv U ss) (hdl : ∀ m, dl m → dead w m = true) (hlv : ∀ a, lv a → dead w a = false)
     (hKR : KeyAfterRef ss) (hR : Res (finOf Zs₀) (· ∈ Ds₀) (.life .show s X, ℓ) R) (hle : w ⊩ R ≤ₕ .life .show A U) :
     IslandsIdxTok.RdI (GF := GF) (interp := interpI) n ∗ now (· = w) ∗ liftI (Mem.state S) ∗ alive s.atom ∗
@@ -53,7 +53,7 @@ theorem matchOwn_rootAS [RdrSwitch GF Loc Val BCK Shape interpI] [IslandsIdxDead
           TagAt w (shareIn ι (.adt T₀ (αs.map LftVar.ofOpt) τs)) b' k⌝ ∧
         ownOR g (.life .show A (U' k)) ℓ) := by
   have hG := (hS 0).getAtG
-  obtain ⟨b₀, alts₀, hcell⟩ := shareIn_adt_hdR (ι := ι) (αs := αs) (τs := τs) hd hne (dead w)
+  obtain ⟨b₀, alts₀, hcell⟩ := shareIn_adt_hdR (ι := ι) (αs := αs) (τs := τs) hd hne hz (dead w)
   have hl : LiveP w U ss := hB.liveP hdl hlv
   have hh : (shareIn ι (.adt T₀ (αs.map LftVar.ofOpt) τs)).hollow (dead w) = false := by rw [shareIn_adt']; rfl
   have hEk : EndOk w (shareIn ι (.adt T₀ (αs.map LftVar.ofOpt) τs)) := .inl ⟨⟨b₀, alts₀, hcell⟩, hh⟩

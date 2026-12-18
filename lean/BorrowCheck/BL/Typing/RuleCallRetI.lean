@@ -18,7 +18,9 @@ open BorrowCheck.PL.Logic (PLHeapGS WpGS wp wpB curEnv stateInterp pointsTo)
 open Iris Iris.BI
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
 
 theorem lookupVar_of_nodup : ∀ {l : List (String × Ty)} {x : String} {τ : Ty}, (l.map Prod.fst).Nodup →
     (x, τ) ∈ l → Env.lookupVar ⟨l⟩ x = some τ
@@ -148,13 +150,14 @@ theorem call_ret_gen [IslandsFin GF (LCode PLoc BCLeaf Shape) interpI] (hD : D.W
   have hwf := hD.funDecl hf
   have hc := hwf.validLftCtx
   unfold callRetAt postI plFrame
-  iintro ⟨#HLf, %F', %F'', %σf, %⟨hr, hAfr⟩, %Γ'', %Ωf, %ι'', %⟨hm, hk, -⟩, ⟨Hcur, -, -⟩, Hcl⟩
+  iintro ⟨#HLf, %F', %bd, %σf, %σs, %J_post, %J_base, %⟨hr, hAfr, hHv, hndEx, hJbS, hJent⟩,
+    %Γ'', %Ωf, %ι'', %⟨hm, hk, -⟩, ⟨Hcur, -, -⟩, Hcl⟩
   obtain ⟨Γ₂, Ω₂, e, hbot, ⟨τ_out, hτo, hsubo⟩, hle, hnm⟩ := hm
   cases e
   have hA'' := hAfr.keeps hk
   have hnF : F'.names = f_d.lifetimes.toFinset := by
-    obtain ⟨_, _, _, _, _, _, hF', -⟩ := hr
-    rw [hF']; rfl
+    obtain ⟨_, rfl, -⟩ := hr
+    rfl
   have hsh : shareIn ι'' f_d.output = shareIn ι' f_d.output := by
     have e : shareIn ι'' f_d.output = shareIn { ι' with lft := ι''.lft } f_d.output := by
       rcases ι'' with ⟨l, a, s⟩
@@ -180,10 +183,25 @@ theorem call_ret_gen [IslandsFin GF (LCode PLoc BCLeaf Shape) interpI] (hD : D.W
   ihave Hcl := clG_complete ms hA'' hwf.outputMoveable $$ Hcl
   imod clG_updEOut2 hX (callee_exit (η := envLoc E_f) hwf hnm hbot hτo hsubo
     (hsubo.wf_bwd hD (FunDecl.WellFormed.typesWf hwf _ (by simp)))) $$ Hcl with ⟨%v, Hpt, Hcells, Hcl⟩
-  ihave Hcl := clG_retAt (F'' := F'') (X := iprop(envOwnI GF D (envLoc E) ι Ωm ∗ J)) hr hle
-    (fun α hαm => hk.2.1 α (hnF ▸ hαm)) $$ Hcl
-  rw [hsh]
-  ihave Hcl := clG_mono (hconv v) $$ Hcl
+  ihave Hcl := clG_mono (show iprop(ownVI (GF := GF) (shareIn ι'' f_d.output) v ∗
+        (J_post ∗ callParked (interp := interpI) bd iprop(envHalfI (GF := GF) (envLoc E) ι Ωm σs ∗ J_base))) ⊢@{tProp GF CI}
+      iprop((ownVI (GF := GF) (shareIn ι'' f_d.output) v ∗ J_post) ∗
+        callParked (interp := interpI) bd iprop(envHalfI (GF := GF) (envLoc E) ι Ωm σs ∗ J_base)) from
+    sep_assoc.2) $$ Hcl
+  imod (clG_retAt (interpR := interpI) (J_rem := iprop(envHalfI (GF := GF) (envLoc E) ι Ωm σs ∗ J_base)) hr
+    (Timed.stable_sep (envHalfI_stable (GF := GF)) hJbS) hle
+    (fun α hαm => hk.2.1 α (hnF ▸ hαm))) $$ Hcl with Hcl
+  rw [hsh, hHv]
+  have hrest : iprop(([∗list] a ∈ (envExAtoms σs).toList, Timed.liftI (IslandsExTok.ExHalf a)) ∗
+      (ownVI (GF := GF) (shareIn ι' f_d.output) v ∗ J_post) ∗
+      (envHalfI (GF := GF) (envLoc E) ι Ωm σs ∗ J_base)) ⊢@{tProp GF CI}
+      iprop(ownVI (GF := GF) (shareIn ι' f_d.output) v ∗ (envOwnI GF D (envLoc E) ι Ωm ∗ J)) := by
+    iintro ⟨Hhv, ⟨Hov, Hjp⟩, ⟨Hhalf, Hjb⟩⟩
+    iframe Hov
+    isplitl [Hhv Hhalf]
+    · iapply (envOwnI_restore_exHalf hndEx); iframe Hhv Hhalf
+    · iapply hJent; iframe Hjp Hjb
+  ihave Hcl := clG_mono (hrest.trans (hconv v)) $$ Hcl
   have hcv : ([∗list] x ∈ (f_d.inputs ++ f_d.locals).map Prod.fst, ∃ v, Mem.pt (GF := GF) (envLoc E_f x) v) ⊢
       [∗list] q ∈ (callVars f_d σp vs).tail, ∃ v, Mem.pt (GF := GF) (envLoc E_f q.1) v := by
     rw [← callVars_tail_names (σ := σp) hvl, BigSepL.bigSepL_map]

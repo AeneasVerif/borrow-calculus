@@ -32,7 +32,7 @@ theorem Share.silent_spine {d : A → Bool} :
     have ih := Share.silent_spine σ fun x hx => h x (List.mem_cons_of_mem _ hx)
     cases π <;> simp [Share.silent, ha, ih]
   | .pin _ σ, h => by simp only [Share.silent]; exact Share.silent_spine σ h
-  | .val _, _ | .empty _, _ | .tuple _, _ | .variant _ _, _ | .ptr _ _, _ | .none _, _ | .nom _ _ _ _, _ | .fn _ _ _, _ => rfl
+  | .val _, _ | .empty _, _ | .tuple _, _ | .variant _ _, _ | .ptr _ _, _ | .none _, _ | .nom _ _ _ _, _ | .fn _ _ _, _ | .ex _ _, _ => rfl
 
 theorem exists_dead_all [Kill W A] (w : W) : ∀ l : List A, ∃ v, w ≤ v ∧ ∀ a ∈ l, dead v a = true
   | [] => ⟨w, le_rfl, by simp⟩

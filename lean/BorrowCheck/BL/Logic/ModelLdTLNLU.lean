@@ -21,7 +21,7 @@ open Islands2.Seat (SeatCodes)
 open Islands2.Seat.SeatCodes (seat celled)
 
 variable {GF : BundledGFunctors} {C : Type} [DecidableEq C] [Codes World C] [RegG GF World C] [RegLG GF C]
-  [Liens World C] [Laws World C] [LienLaws World C]
+  [Liens World C] [Laws World C] [LienLaws World C] [Islands2.RegXExtra GF World C]
   {X : Type} [SeatCodes C X] [DecidableEq X] [∀ x c, Decidable (SeatCodes.cellAt (C := C) x c)]
 
 attribute [local instance] idxCodesLR
@@ -123,10 +123,13 @@ theorem umM_normSUA0 (M : Finset ℚ) (A : C → tProp GF C) (G : World → C �
   have hT : ∀ c, (NormQSUA A interp l c : tProp GF C) w ⊢
       (iprop(∃ d : C, Graded.embed (Rel d c) ∗ (iprop((now (G · d) : tProp GF C) w ∗
           (iprop(A d ∗ SeatedC l (seat d) d (interp d)) : tProp GF C) w) ∨
-        ∃ (t : Slot) (q : C), ⌜Islands.IWorld.dead w t.atom⌝ ∧ ((Islands2.DeadEnd t q ∗
-          (Pl d q t ∨ ∃ (c₁ : C) (f₁ : Finset (Islands2.End C)),
-            Graded.embed (Islands2.FinM (GF := GF) (W := World) t c₁ f₁) ∗ PlF d q t c₁ f₁)) ∨
-          (Graded.tok (Islands2.End.show t q) emp ∗ PlS d q t)))) : LP GF C) := by
+        ∃ (t : Slot) (q : C), ⌜Islands.IWorld.dead w t.atom⌝ ∧
+          ((Islands2.Lodger.DeadEndR (Islands2.RegXExtra.ClaimExtra (GF := GF) (W := World) (C := C))
+              (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C)) t q ∗
+            (Pl d q t ∨ ∃ (c₁ : C) (f₁ : Finset (Islands2.End C)),
+              Graded.embed (Islands2.FinM (GF := GF) (W := World) t c₁ f₁) ∗ PlF d q t c₁ f₁)) ∨
+          (Graded.tok (Islands2.End.show t q) (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) t) ∗
+            PlS d q t)))) : LP GF C) := by
     intro c
     refine (Pw.entails_iff.mp (normQSUA_step hG c) w).trans ?_
     unfold NormStepSUA
@@ -170,15 +173,42 @@ theorem umM_show_out (M : Finset ℚ) {n : Nat} {S : List Slot} {s : Slot} {c p 
   refine sep_comm.1.trans (sep_assoc.1.trans ?_)
   refine (sep_mono_right ((liftI_sep (ι := Islands2.End C) (A := LvlM (GF := GF) s l p')
     (B := Islands2.Lodger.WrN (GF := GF) (C := C) n S)).2 w)).trans ?_
-  refine (tok_lift_in.trans (tokM_mono emp_sep.1)).trans ?_
+  refine (tok_lift_in.trans (tokM_mono sep_assoc.2)).trans ?_
   refine (Islands2.Lodger.show_out_lawLRSM (M := M) (interp := ii interp) (w := w) (p := p') ha).trans (UpdG_mono ?_)
   refine exists_elim fun pin => pure_elim_left fun hk => ?_
-  refine (sep_mono (sq_wr_out.trans (sep_mono_left seated_out)) (hole_close (w := w) (π := .key .show c p) hk)).trans ?_
+  have hout : (show LP GF C from fun f => iprop(interp c w f ∗
+      (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s ∗ SeatG0 (GF := GF) l (seat c) c f) ∗
+      Islands2.Lodger.WrN (GF := GF) (C := C) (n + 1) (s :: S))) ⊢
+      iprop((SQ interp l (seat c) c w ∗ Graded.embed (Islands2.Lodger.WrN (GF := GF) (C := C) (n + 1) (s :: S))) ∗
+        Graded.embed (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s)) := fun f => by
+    refine .trans ?_ (Graded.sep_intro_at
+      (P := iprop(SQ interp l (seat c) c w ∗ Graded.embed (Islands2.Lodger.WrN (GF := GF) (C := C) (n + 1) (s :: S))))
+      (Q := Graded.embed (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s))
+      (f₁ := f) (f₂ := ∅) (Finset.union_empty f).symm (Finset.disjoint_empty_right f))
+    iintro ⟨Hi, ⟨HKe, HS⟩, HW⟩
+    isplitr [HKe]
+    · iapply (Graded.sep_intro_at
+        (P := SQ interp l (seat c) c w)
+        (Q := Graded.embed (Islands2.Lodger.WrN (GF := GF) (C := C) (n + 1) (s :: S)))
+        (f₁ := f) (f₂ := ∅) (Finset.union_empty f).symm (Finset.disjoint_empty_right f))
+      isplitl [Hi HS]
+      · unfold SQ; iframe
+      · rw [Graded.embed_at]
+        isplit
+        · ipureintro; rfl
+        · iexact HW
+    · rw [Graded.embed_at]
+      isplit
+      · ipureintro; rfl
+      · iexact HKe
+  refine (sep_mono_left hout).trans <| sep_assoc.1.trans <|
+    (sep_mono (sep_mono_left seated_out) (holeLR_close (w := w) (π := .key .show c p) hk)).trans ?_
   exact sep_assoc.1.trans (sep_mono_right sep_comm.1)
 
 /-- I-13 `show_in`, with the guard at the old code's seat `seat c` and `⌜same⌝ ∧` for the field's `⌜same⌝ ∗` (a pure
     conjunct of `∗` may hold ends no resource accounts for). -/
-theorem umM_show_in (M : Finset ℚ) (R : IReq (ii interp)) (hU : HeadReq interp) {n : Nat} {S : List Slot} {s : Slot}
+theorem umM_show_in (M : Finset ℚ) (R : IReq (ii interp)) [Islands2.StoreBindReq GF World C (ii interp)]
+    (hU : HeadReq interp) {n : Nat} {S : List Slot} {s : Slot}
     {c c' p p' : C} {l : ℚ} {Zs : List (Slot × C × Finset (Islands2.End C))} {Ds : List Atom} :
     (iprop(⌜IdxCodes.same (finOf Zs) (· ∈ Ds) c c'⌝ ∧ (evLog Zs Ds ∗ Hole s (.key .show c p) ∗
       liftI (IslandsTok.LvlR s l p') ∗ GuardC l (seat c) c' (interp c') ∗ WrNLR n (s :: S))) : tProp GF C) ⊢
@@ -186,25 +216,41 @@ theorem umM_show_in (M : Finset ℚ) (R : IReq (ii interp)) (hU : HeadReq interp
   refine pure_elim_left fun hs => show_in_prep.trans (pure_elim_left fun hΦ => ?_)
   intro w
   refine now_sep_elim (ν := fun x => ∀ m ∈ Ds, m ∈ x.dead) fun hD => ?_
-  refine (sep_mono_left hole_open).trans <| wand_elim <| exists_elim fun pin => pure_elim_left fun hpin => wand_intro ?_
+  refine (sep_mono_left holeLR_open).trans <| wand_elim <| exists_elim fun pin => pure_elim_left fun hpin => wand_intro ?_
   obtain ⟨hk, hc⟩ : pin.isl.kind = .show ∧ pin.isl.code = c := hpin
-  refine (sep_mono_right ((sep_mono (guardC_lvl_at hU) ((liftI_sep (A := Islands2.Lodger.WrN (GF := GF) (C := C) n (s :: S))
-    (B := evFinL (GF := GF) (W := World) Zs)).2 w)).trans sep_comm.1)).trans ?_
+  refine sep_assoc.1.trans <| (sep_mono_right (sep_mono_right ((sep_mono (guardC_lvl_at hU)
+    ((liftI_sep (A := Islands2.Lodger.WrN (GF := GF) (C := C) n (s :: S))
+    (B := evFinL (GF := GF) (W := World) Zs)).2 w)).trans sep_comm.1))).trans ?_
   refine (Islands2.Lodger.show_in_lawLRSM (M := M) (interp := ii interp) (w := w) (n := n) (S := S) (s := s) (pin := pin) (c' := c') (p := p') (l := l)
     (Zs := Zs) (Ds := Ds) hk hD (by rw [hc]; exact hs) (by rw [hc]; exact hΦ)
-    (Q := iprop(Graded.embed iprop(Islands2.Lodger.WrN (GF := GF) (C := C) n (s :: S) ∗
+    (Q := iprop(Graded.embed (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s) ∗
+      Graded.embed iprop(Islands2.Lodger.WrN (GF := GF) (C := C) n (s :: S) ∗
       evFinL (GF := GF) (W := World) Zs) ∗ GQL interp s l p' (seat c) c' w)) fun f => ?_).trans (UpdG_mono ?_)
-  · refine embed_sep_at.1.trans ?_
+  · refine embed_sep_at.1.trans <| (sep_mono_right embed_sep_at.1).trans ?_
     rw [hc]
     unfold GQL
-    iintro ⟨HR, %hφ, HI, HL, HG⟩
+    iintro ⟨HKe, HR, %hφ, HI, HL, HG⟩
     icases (and_intro (R.fits c' w f) .rfl) $$ HI with ⟨%hf, HI⟩
     isplit
     · ipureintro; exact hf
-    iframe HI HR HL HG
+    iframe HI HR HKe HL HG
     ipureintro; exact hφ.2.2
-  · refine (tokM_mono (sep_elim_right.trans sep_elim_left)).trans ?_
-    exact tok_out
+  · intro f
+    rw [Graded.tok_at]
+    iintro ⟨%hf, ⟨HKe, -⟩, HW, -⟩
+    iapply (Graded.sep_intro_at
+      (P := (Key (GF := GF) s .show c' p : tProp GF C) w)
+      (Q := (WrNLR (GF := GF) (C := C) n S : tProp GF C) w)
+      (f₁ := f) (f₂ := ∅) (Finset.union_empty f).symm (Finset.disjoint_empty_right f))
+    isplitl [HKe]
+    · unfold Key tokT Timed.lift Graded.tok
+      isplit
+      · ipureintro; exact hf
+      · iexact HKe
+    · unfold WrNLR liftI Timed.lift Graded.embed
+      isplit
+      · ipureintro; rfl
+      · iexact HW
 
 theorem umM_lvl_in (M : Finset ℚ) {t : Slot} {l : ℚ} {p : C} :
     (liftI (IslandsTok.LvlR (GF := GF) t l p) : tProp GF C) ⊢ updOf (UMM interp M) (liftI iprop(⌜l ∈ M⌝)) := fun w =>

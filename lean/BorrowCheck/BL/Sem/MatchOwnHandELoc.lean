@@ -38,8 +38,9 @@ open BorrowCheck.BC FromBC
 
 variable [Adts]
 variable {GF : BundledGFunctors} {Loc Val : Type} [LocGeom Loc] [Mem GF Loc Val Shape] [DecidableEq Loc]
-  [IslandsTok GF (LCode Loc BCK Shape)] [IslandsIdxTok0 GF (LCode Loc BCK Shape)] [LeafI GF BCK] [IslandsG GF (LCode Loc BCK Shape) interpI]
-  [IslandsO GF (LCode Loc BCK Shape) interpI] [SeatReads GF (LCode Loc BCK Shape) Loc interpI]
+  [IslandsTok GF (LCode Loc BCK Shape)] [IslandsIdxTok0 GF (LCode Loc BCK Shape)] [IslandsExTok GF] [LeafI GF BCK] [IslandsG GF (LCode Loc BCK Shape) interpI]
+  [IslandsO GF (LCode Loc BCK Shape) interpI] [IslandsOpenTriv GF (LCode Loc BCK Shape) interpI]
+  [SeatReads GF (LCode Loc BCK Shape) Loc interpI]
   [IslandsIdxTok GF (LCode Loc BCK Shape) interpI] [IslandsIdx GF (LCode Loc BCK Shape) interpI]
   [IslandsFin GF (LCode Loc BCK Shape) interpI] [IslandsIdxW GF (LCode Loc BCK Shape) interpI]
   [IslandsIdxHead GF (LCode Loc BCK Shape) interpI]
@@ -74,14 +75,15 @@ theorem holdsE_owner_in {e : EndL Loc BCK Shape} {C P σ : Share CAtom BCK Shape
     held at the end in the hole. -/
 theorem ownerR_openQE {e : EndL Loc BCK Shape} {C P σ : Share CAtom BCK Shape} {a : CAtom} {ℓ : Loc}
     (hσ : ∀ L, σ ≠ .none L) (he : ∀ s m c p, e ≠ Islands2.End.key s m c p) :
-    alive a.atom ∗ holdsE e (rawI (.life (.edit C P) a σ) ℓ) ⊢@{TP}
+    openable a.atom ∗ holdsE e (rawI (.life (.edit C P) a σ) ℓ) ⊢@{TP}
     upd (interp := interpI) iprop(∃ l, GuardR l C ℓ ∗ HoleQ l ℓ iprop(∀ C', GuardR l C' ℓ -∗
       upd (interp := interpI) (holdsE e (rawI (.life (.edit C' P) a σ) ℓ)))) := by
   iintro ⟨#Ha, HE⟩
+  ihave #Hal := (Timed.openable_alive (a := a.atom) : _ ⊢@{TP} _) $$ Ha
   ihave ⟨#HL, HK, HC⟩ := (holdsE_owner_out (GF := GF) hσ he) $$ HE
   imod IslandsO.own_unmark (interp := interpI) (s := a) (c := ((C, ℓ) : LCode Loc BCK Shape)) (p := (P, ℓ)) $$ [HK]
     with HK
-  · isplitl []; iexact Ha; iexact HK
+  · isplitl []; iexact Hal; iexact HK
   imod IslandsG.key_lvl (interp := interpI) (s := a) (c := ((C, ℓ) : LCode Loc BCK Shape)) (p := (P, ℓ)) $$ HK
     with ⟨HK, %l, #Hl⟩
   ihave HD := deref_rawS (GF := GF) (a := a) (C := C) (P := P) (L := σ.layout) (ℓ := ℓ) (l := l) $$ [HK]
@@ -99,7 +101,7 @@ theorem ownerR_openQE {e : EndL Loc BCK Shape} {C P σ : Share CAtom BCK Shape} 
     $$ [HH HO']
   · isplitl [HH] <;> iassumption
   imod HK with ⟨-, HK, -⟩
-  imod IslandsO.own_mark (interp := interpI) (s := a) (c := ((C', ℓ) : LCode Loc BCK Shape)) (p := (P, ℓ)) $$ [HK]
+  imod IslandsOpenTriv.own_mark (interp := interpI) (s := a) (c := ((C', ℓ) : LCode Loc BCK Shape)) (p := (P, ℓ)) $$ [HK]
     with HK
   · isplitl []; iexact Ha; iexact HK
   imodintro

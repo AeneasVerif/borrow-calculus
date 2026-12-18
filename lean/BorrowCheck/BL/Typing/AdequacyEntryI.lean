@@ -15,7 +15,7 @@ namespace BorrowCheck.BL.AdequacyI
 open BorrowCheck.BC FromBC BorrowCheck.BL.Clock BorrowCheck.BL.RawI BorrowCheck.BL.IslandsI BorrowCheck.BL.RulesI
 open BorrowCheck.PL.Logic (PLHeapGS WpGS wp wpB curEnv stateInterp pointsTo)
 open Iris Iris.BI Timed
-open Islands2 (Codes IReq RegG NMap Pin)
+open Islands2 (Codes IReq RegG RegExG NMap Pin ExEntry)
 
 attribute [local instance] RawI.cellAtDecI
 
@@ -38,7 +38,9 @@ variable [Adts]
 section Places
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
 
 local notation "T" => tProp GF CI
 
@@ -123,7 +125,9 @@ abbrev entryPost (res : Result) : IProp GF := iprop(⌜res = .return⌝)
 
 section Generic
 
-variable [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+variable [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
 
 theorem entry_exit {f_d : FunDecl} (hc : LftOk f_d) {E : PL.Env} (res : Result) (S : PL.State) :
     stateInterp D S ∗ postI GF D σ E Iface.top ι₀ emp (retOutB D f_d hc) res ⊢
@@ -205,7 +209,11 @@ theorem entry_wp_of (hD : D.WellFormed) {f : String} {f_d : FunDecl} {vs : List 
     (hA : PL.AllocFrame ⟨∅, []⟩ (entryVars f_d vs).reverse S_e) :
     ContractsI GF D hD ∗ curEnv S_e.env ∗ frameLaid D ⟨some, Ty.var⟩ S_e.env f_d.env ∗
       PL.Logic.frameCells S_e.env (entryVars f_d vs).reverse ∗
-      IslandsG.Cl (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) startW RdI ⊢
+      IslandsG.Cl (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) startW iprop(
+        liftI (IslandsEx.StackTop (GF := GF) (C := CI)
+          (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) 0 ∅ ∅ ∅ startW) ∗
+        liftI (HiddenHalf (GF := GF) ∅) ∗
+        liftI (IslandsExTok.DeadEx 0) ∗ RdI) ⊢
         wpB D f_d.body (entryPost (GF := GF)) := by
   set vars := entryVars f_d vs with hvars
   have hwf := hD.funDecl hf
@@ -237,9 +245,15 @@ theorem entry_wp_of (hD : D.WellFormed) {f : String} {f_d : FunDecl} {vs : List 
     iexact Hp
   iintro ⟨HC, Hcur, #HFL, Hcells, Hst⟩
   ihave Hcells := hfc $$ Hcells
-  ihave Hst := (IslandsG.cl_mono (sep_emp.2) :
-    IslandsG.Cl (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) startW RdI ⊢
-      IslandsG.Cl startW iprop(RdI ∗ emp)) $$ Hst
+  ihave Hst := (IslandsG.cl_mono (sep_mono_right (sep_mono_right (sep_mono_right sep_emp.2))) :
+    IslandsG.Cl (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) startW iprop(
+      liftI (IslandsEx.StackTop (GF := GF) (C := CI)
+        (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) 0 ∅ ∅ ∅ startW) ∗
+      liftI (HiddenHalf (GF := GF) ∅) ∗ liftI (IslandsExTok.DeadEx 0) ∗ RdI) ⊢
+    IslandsG.Cl startW iprop(
+      liftI (IslandsEx.StackTop (GF := GF) (C := CI)
+        (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) 0 ∅ ∅ ∅ startW) ∗
+      liftI (HiddenHalf (GF := GF) ∅) ∗ liftI (IslandsExTok.DeadEx 0) ∗ RdI ∗ emp)) $$ Hst
   ihave Hcl := clG_start (Γ := f_d.lftCtx hwf.validLftCtx) (ι := ι₀) (by simp [FunDecl.lftCtx, hlft])
     (fun _ => rfl) $$ Hst
   ihave Hcl := (clG_embed (ι := ι₀) (F := Iface.top) (Γ := f_d.lftCtx hwf.validLftCtx) (P := emp)).2 $$ [Hcells Hcl]
@@ -266,7 +280,8 @@ end Generic
 
 /-- The start of a general entry from the model. -/
 theorem entry_start [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI NMap]
-    [GhostMapG GF Nat (Finset Slot × List Slot) NMap] [GhostMapG GF Nat (ℚ × CI) NMap] [GhostMapG GF Nat (BorrowCheck.BL.Islands2.Seat.Cert CI) NMap] [GhostMapG GF Nat (Slot × CI × Finset (BorrowCheck.BL.Islands2.End CI)) NMap] [GhostMapG GF Nat (Islands2.Lodger.Ct CI) NMap] [GhostMapG GF Nat (Nat × List Slot) NMap] (hD : D.WellFormed)
+    [GhostMapG GF Nat (Finset Slot × List Slot) NMap] [GhostMapG GF Nat (ℚ × CI) NMap] [GhostMapG GF Nat (BorrowCheck.BL.Islands2.Seat.Cert CI) NMap] [GhostMapG GF Nat (Slot × CI × Finset (BorrowCheck.BL.Islands2.End CI)) NMap] [GhostMapG GF Nat (Islands2.Lodger.Ct CI) NMap] [GhostMapG GF Nat (Nat × List Slot) NMap]
+    [GhostMapG GF Atom Bool NMap] [GhostVarG GF (Finset Atom)] [GhostMapG GF Nat (ExEntry CI) NMap] (hD : D.WellFormed)
     {f : String} {vs : List BC.Literal.Val} {S_e : PL.State} {b : Block} (hinit : ProgramInitG D f vs S_e b) :
     stateInterp D ⟨∅, []⟩ ∗ curEnv [] ⊢
       |==> ∃ R : Registry GF D, stateInterp D S_e ∗ (ContractsR R hD -∗ wpB D b (entryPost (GF := GF))) := by
@@ -302,14 +317,21 @@ theorem entry_start [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI 
     intro q hq
     simp only [hvars, entryVars, List.mem_reverse, List.mem_cons, List.mem_append, List.mem_map] at hq
     rcases hq with rfl | ⟨r, -, rfl⟩ | ⟨r, hr, rfl⟩ <;> exact ⟨fun _ => nofun, fun _ _ _ _ => nofun⟩
-  have key : ∀ [RegG GF World CI] [Islands2.Lodger.RegLG GF CI], stateInterp D S_e ∗ curEnv S_e.env ∗ PL.Logic.frameCells S_e.env vars.reverse ∗
+  have key : ∀ [RegG GF World CI] [Islands2.Lodger.RegLG GF CI] [RegExG GF CI], stateInterp D S_e ∗ curEnv S_e.env ∗ PL.Logic.frameCells S_e.env vars.reverse ∗
       ClStart (GF := GF) (D := D) ⊢
       ∃ R : Registry GF D, stateInterp D S_e ∗ (ContractsR R hD -∗ wpB D f_d.body (entryPost (GF := GF))) := by
-    intro rg rl
+    intro rg rl rex
+    let _ : Islands2.RegXExtra GF World CI := Islands2.regXExtraEx
+    let _ : IslandsExTok GF := Islands2.instIslandsExTokEx (C := CI)
+    let _ : IslandsTokBind GF CI := instIslandsTokBindEx
     let _ : IslandsIdxTok0 GF CI := islandsIdxTok0LR
+    let _ : Islands2.StoreBindReq GF World CI (ii (interpM (GF := GF) (D := D))) :=
+      Islands2.storeBindReq_of_exBindInterp RawI.exBindInterpI
     let _ : IslandsG GF CI interpI := islandsModelLR (ireqI (GF := GF)) RawI.headReqI
     let _ : IslandsIdxTok GF CI interpI := islandsIdxTokLR (ireqI (GF := GF)) RawI.headReqI
     let _ : IslandsO GF CI interpI := islandsOModelLR (ireqI (GF := GF)) RawI.headReqI
+    let _ : IslandsEx GF CI interpI := islandsExModelLR (ireqI (GF := GF)) RawI.headReqI RawI.exInterpI RawI.exBindInterpI
+    let _ : IslandsOpenTriv GF CI interpI := RawI.islandsOpenTriv_of_ex
     iintro ⟨HS, Hcur, Hcells, Hst⟩
     ihave ⟨HS, Hcells, #HLc⟩ := frameCells_laid (D := D) (S := S_e) (E := S_e.env) vars.reverse hsc $$ [HS Hcells]
     · iframe
@@ -328,14 +350,23 @@ theorem entry_start [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI 
     · iexact HFL
     isplitl [Hcells]
     · iexact Hcells
-    · iapply (show ClStart (GF := GF) (D := D) ⊢ IslandsG.Cl (interp := interpI) startW RdI from .rfl)
+    · iapply (show ClStart (GF := GF) (D := D) ⊢
+        IslandsG.Cl (interp := interpI) startW iprop(
+          liftI (IslandsEx.StackTop (GF := GF) (C := CI) (interp := interpI) 0 ∅ ∅ ∅ startW) ∗
+          liftI (HiddenHalf (GF := GF) ∅) ∗ liftI (IslandsExTok.DeadEx 0) ∗ RdI) from .rfl)
       iexact Hst
   iintro ⟨HS, Hcur⟩
   imod regLR_alloc (GF := GF) (C := CI) with ⟨%rg, %rl, Hauth⟩
-  imod (@clM_start _ GF _ D _ _ rg rl) $$ Hauth with Hauth
+  imod regEx_alloc_start (GF := GF) with ⟨%rex, Hex, HH, Htop, Hd0⟩
+  imod (@clM_start _ GF _ D _ _ rg rl rex) $$ [Hauth Hex HH Htop Hd0] with Hauth
+  · isplitl [Hauth]; · iexact Hauth
+    isplitl [Hex]; · iexact Hex
+    isplitl [HH]; · iexact HH
+    isplitl [Htop]; · iexact Htop
+    iexact Hd0
   imod (PL.Logic.allocFrame_law (GF := GF) (D := D) hA hnd hlay hlaid) $$ HS Hcur with ⟨HS, Hcur, Hcells⟩
   imodintro
-  iapply (@key rg rl)
+  iapply (@key rg rl rex)
   iframe
 
 end Entry
@@ -345,6 +376,7 @@ theorem bc_sound_entry_at {GF : BundledGFunctors} {D : DeclCtx} [AdtsDecls D] [I
     [GhostMapG GF (List Nat) (PL.Logic.CellKind × PL.Logic.Cell) PL.Logic.CellMapF] [GhostVarG GF PL.Env]
     [GhostMapG GF Nat BC.Ty PL.Logic.BlockMapF] [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI NMap]
     [GhostMapG GF Nat (Finset Slot × List Slot) NMap] [GhostMapG GF Nat (ℚ × CI) NMap] [GhostMapG GF Nat (BorrowCheck.BL.Islands2.Seat.Cert CI) NMap] [GhostMapG GF Nat (Slot × CI × Finset (BorrowCheck.BL.Islands2.End CI)) NMap] [GhostMapG GF Nat (Islands2.Lodger.Ct CI) NMap] [GhostMapG GF Nat (Nat × List Slot) NMap]
+    [GhostMapG GF Atom Bool NMap] [GhostVarG GF (Finset Atom)] [GhostMapG GF Nat (ExEntry CI) NMap]
     (hD : D.WellFormed) (hB : D.BorrowChecks) {f : String} {vs : List BC.Literal.Val}
     {S_e : PL.State} {b : Block} (hinit : ProgramInitG D f vs S_e b) :
     PL.Safe D (PL.Cfg.init b, S_e) ∧
@@ -371,14 +403,15 @@ omit [Adts] in
 theorem bc_sound_entry {GF : BundledGFunctors} {D : DeclCtx} [InvGpreS GF]
     [GhostMapG GF (List Nat) (PL.Logic.CellKind × PL.Logic.Cell) PL.Logic.CellMapF] [GhostVarG GF PL.Env]
     [GhostMapG GF Nat BC.Ty PL.Logic.BlockMapF] [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI NMap]
-    [GhostMapG GF Nat (Finset Slot × List Slot) NMap] [GhostMapG GF Nat (ℚ × CI) NMap] [GhostMapG GF Nat (BorrowCheck.BL.Islands2.Seat.Cert CI) NMap] [GhostMapG GF Nat (Slot × CI × Finset (BorrowCheck.BL.Islands2.End CI)) NMap] [GhostMapG GF Nat (Islands2.Lodger.Ct CI) NMap] [GhostMapG GF Nat (Nat × List Slot) NMap] :
+    [GhostMapG GF Nat (Finset Slot × List Slot) NMap] [GhostMapG GF Nat (ℚ × CI) NMap] [GhostMapG GF Nat (BorrowCheck.BL.Islands2.Seat.Cert CI) NMap] [GhostMapG GF Nat (Slot × CI × Finset (BorrowCheck.BL.Islands2.End CI)) NMap] [GhostMapG GF Nat (Islands2.Lodger.Ct CI) NMap] [GhostMapG GF Nat (Nat × List Slot) NMap]
+    [GhostMapG GF Atom Bool NMap] [GhostVarG GF (Finset Atom)] [GhostMapG GF Nat (ExEntry CI) NMap] :
     letI : Adts := Adts.ofDeclsNom D
     haveI : AdtsDecls D := AdtsDecls.ofDeclsNom D
-    ∀ (hD : D.WellFormed), D.BorrowChecks →
+    D.WellFormed → D.BorrowChecks →
     ∀ {f : String} {vs : List BC.Literal.Val} {S_e : PL.State} {b : Block}, ProgramInitG D f vs S_e b →
     PL.Safe D (PL.Cfg.init b, S_e) ∧
       ∀ res S', PL.Steps D (PL.Cfg.init b, S_e) (⟨.fin (.res res), []⟩, S') → res = .return :=
   fun hD hB _ _ _ _ hinit =>
-    @bc_sound_entry_at (Adts.ofDeclsNom D) GF D (AdtsDecls.ofDeclsNom D) _ _ _ _ _ _ _ _ _ _ _ _ hD hB _ _ _ _ hinit
+    @bc_sound_entry_at (Adts.ofDeclsNom D) GF D (AdtsDecls.ofDeclsNom D) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hD hB _ _ _ _ hinit
 
 end BorrowCheck.BL.AdequacyI

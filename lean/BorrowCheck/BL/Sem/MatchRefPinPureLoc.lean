@@ -50,7 +50,7 @@ theorem pinsR_leHf : w ⊩ pinsR ys σ ≤ₕ σ := by
 
 theorem unpin_pinsR : ∀ {Y : Share CAtom K B}, ∃ ys, Y = pinsR ys Y.unpin
   | .pin y σ => let ⟨ys, e⟩ := unpin_pinsR (Y := σ); ⟨y :: ys, by simp [Share.unpin]; exact e⟩
-  | .val _ | .empty _ | .tuple _ | .variant _ _ | .ptr _ _ | .none _ | .life _ _ _ | .nom _ _ _ _ | .fn _ _ _ =>
+  | .val _ | .empty _ | .tuple _ | .variant _ _ | .ptr _ _ | .none _ | .life _ _ _ | .nom _ _ _ _ | .fn _ _ _ | .ex _ _ =>
     ⟨[], rfl⟩
 
 theorem ResF.inv_pinsR {f : Bool} {L : Slot → (Share CAtom K B × Loc) → Prop} {D : Atom → Prop} {ℓ : Loc}

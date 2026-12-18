@@ -9,6 +9,7 @@ public import BorrowCheck.BC.EvalStatement
 public import BorrowCheck.BL.Spec.Formed
 public import BorrowCheck.BL.Spec.FnCodesOk
 public import BorrowCheck.BL.Typing.SoundTypeHf
+public import BorrowCheck.BL.Typing.Sim
 
 @[expose] public section
 
@@ -56,11 +57,6 @@ abbrev mainPost (E : PL.Env) (res : Result) : IProp GF :=
     c.HasType (.lit (.int .u32))⌝ ∗ curEnv E ∗ pointsTo (envLoc E outVar).kind (envLoc E outVar).path (.lit c))
 
 end Heap
-
-/-- The frame of a callee seen from a later world: same deaths, at least the order. -/
-def FrameOf (w₀ : World) (m : Nat) (v : World) : Prop :=
-  (∀ x, x < m → (x ∈ v.dead ↔ x ∈ w₀.dead)) ∧
-    ∀ x y, x < m → y < m → x ∉ w₀.dead → w₀.le x y → v.le x y
 
 variable (D : DeclCtx) [AdtsDecls D]
 

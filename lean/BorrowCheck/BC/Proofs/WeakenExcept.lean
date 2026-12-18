@@ -892,24 +892,24 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
         (fun k hk => ihυ k hk Γ' Z hΓ hΓZ (by avoid_get hz₀) (by avoid_get hz₁) hzA)
   case consAdt =>
       intros
-      rename_i he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ harity Γ' Z hΓ hΓZ hz₀ hz₁ hzA
+      rename_i he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ harity hex Γ' Z hΓ hΓZ hz₀ hz₁ hzA
       subst he0 he1 hfields
       exact .consAdtOld rfl rfl hd hlenα hlenτ hargs hn rfl hlenυ
         (fun k hk => ihυ k hk Γ' Z hΓ hΓZ (by avoid_get hz₀)
           (avoid_fieldTypes (avoid_lfts hz₁) (fun τ hτ z hz hm => hz₁ z hz (by
             simp only [Ty.fullLifetimes, Finset.mem_union]
             exact Or.inr (Tys.mem_foldl_fullLifetimes hτ hm))) _ (List.getElem_mem _)) hzA)
-        (by simpa using harity)
+        (by simpa using harity) hex
   case adtStruct =>
       intros
-      rename_i he0 he1 hd hlenα hone hlenτ hargs hfields hlenυ _ ihυ harity Γ' Z hΓ hΓZ hz₀ hz₁ hzA
+      rename_i he0 he1 hd hlenα hone hlenτ hargs hfields hlenυ _ ihυ harity hex Γ' Z hΓ hΓZ hz₀ hz₁ hzA
       subst he0 he1 hfields
       exact .adtStructOld rfl rfl hd hlenα hone hlenτ hargs rfl hlenυ
         (fun k hk => ihυ k hk Γ' Z hΓ hΓZ
           (avoid_fieldTypes (avoid_lfts hz₀) (fun τ hτ z hz hm => hz₀ z hz (by
             simp only [Ty.fullLifetimes, Finset.mem_union]
             exact Or.inr (Tys.mem_foldl_fullLifetimes hτ hm))) _ (List.getElem_mem _))
-          (by avoid_get hz₁) hzA) (by simpa using harity)
+          (by avoid_get hz₁) hzA) (by simpa using harity) hex
   case variants =>
       intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hT hlenτ harity hτs hV hV' hnone hlenυ _ hσ hlen
         hcomp ih Γ' Z hΓ hΓZ hz₀ hz₁ hzA
@@ -934,10 +934,10 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
             (Or.inr ⟨υs, Variants.lookup_mem hn, _, List.getElem_mem hk, hm⟩)))
           (by avoid_get hz₁) hzA)
   case variantsAdt =>
-      intro _ _ _ _ _ _ T_d αs' _ τs' _ _ he₀ he₁ hT hα hlenτ harity hτs hV hσ hlen _ ih Γ' Z
+      intro _ _ _ _ _ _ T_d αs' _ τs' _ _ he₀ he₁ hT hα hlenτ harity hτs hV hex hσ hlen _ ih Γ' Z
         hΓ hΓZ hz₀ hz₁ hzA
       subst he₀ he₁ hσ
-      refine .variantsAdt rfl rfl hT hα hlenτ harity hτs hV rfl hlen
+      refine .variantsAdt rfl rfl hT hα hlenτ harity hτs hV hex rfl hlen
         (fun n υs hn k hk hk' => ih n υs hn k hk hk' Γ' Z hΓ hΓZ
           (fun z hz hm => hz₀ z hz (Ty.mem_fullLifetimes_variants.mpr
             (Or.inr ⟨υs, Variants.lookup_mem hn, _, List.getElem_mem hk, hm⟩))) ?_ hzA)
@@ -1027,12 +1027,12 @@ theorem subtypeMBlock_leExcept {D : DeclCtx} {Δ : TyVarCtx} :
       subst hv
       exact .cons rfl hd hlenτ hn hlenυ (fun k hk => ih k hk Γ' Z hΓ hΓZ (by avoid_get hzv) hzA)
   case fStruct =>
-      intros; rename_i hv hd hlenα hlenτ hone hτf _ ih Γ' Z hΓ hΓZ hzv hzA
+      intros; rename_i hv hd hlenα hlenτ hone hτf _ ih hex Γ' Z hΓ hΓZ hzv hzA
       subst hv hτf
       exact .structOld rfl hd hlenα hlenτ hone rfl (fun k hk => ih k hk Γ' Z hΓ hΓZ
         (avoid_fieldTypes (avoid_lfts hzv) (fun τ hτ z hz hm => hzv z hz (by
             simp only [Ty.fullLifetimes, Finset.mem_union]
-            exact Or.inr (Tys.mem_foldl_fullLifetimes hτ hm))) _ (List.getElem_mem _)) hzA)
+            exact Or.inr (Tys.mem_foldl_fullLifetimes hτ hm))) _ (List.getElem_mem _)) hzA) hex
   case fBot => intros; rename_i hv _ _ _ _ _ _; exact .bot hv
   case fVariants =>
       intro _ _ _ _ _ _ _ _ hv hT hτ hV hlen _ ih Γ' Z hΓ hΓZ hzv hzA

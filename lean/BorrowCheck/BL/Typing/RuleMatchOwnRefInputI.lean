@@ -21,8 +21,10 @@ open BorrowCheck.PL.Logic (PLHeapGS WpGS stateInterp)
 open Iris Iris.BI
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-variable [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI]
-  [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI]
+variable [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI]
+  [IslandsO GF CI interpI] [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI]
   [IslandsFin GF CI interpI]
 
 /-- One live lifetime. -/
@@ -51,7 +53,8 @@ theorem matchOwnOkP_deref {Γ : LftCtx} {τ_l τ : Ty} {ss : List SStepG}
 /-- `match *x` with `x : &'α mut T` lent shared: case 3 with no residual, at `&'α mut T`. -/
 theorem stmtI_matchOwnRef_mutBorrow
     [RdrSwitch GF PLoc PL.Value BCK BC.Shape interpI] [IslandsIdxDead GF CI interpI] {hD : D.WellFormed}
-    (L : PlaceLawsI GF D) (ts : TypeSound D) {T : String} {T_d : TypeDecl} (hT : D.HasTypeDecl T T_d) (α : Lifetime)
+    (L : PlaceLawsI GF D) (ts : TypeSound D) {T : String} {T_d : TypeDecl} (hT : D.HasTypeDecl T T_d)
+    (hz : ∀ C ∈ T_d.constructors, C.exists = []) (α : Lifetime)
     {Δ : TyVarCtx} {Out : Set Outcome} {branches : PartialMap Nat Block} {Ωs : (k : Nat) → k ∈ branches → Env}
     {Outs : (k : Nat) → k ∈ branches → Set Outcome}
     (hcov : ∀ n < T_d.constructors.length, n ∈ branches)
@@ -64,13 +67,14 @@ theorem stmtI_matchOwnRef_mutBorrow
       (.match ⟨"x", [.deref]⟩ branches) Out := by
   obtain ⟨hp, hml⟩ := matchOwnOkP_deref (Γ := lftOne α) (ss := [.ref, .key])
     (.derefMutBorrow (α := α) rfl rfl rfl (.base rfl rfl) (.inl (by simp))) (LoanPathP.mutBorrow .base) rfl
-  exact stmtI_matchOwnRef (αs := []) (τs := []) (PlaceOracle.ofLaws L) ts clExists rfl hp hT hcov rfl hw hsub hb
+  exact stmtI_matchOwnRef (αs := []) (τs := []) (PlaceOracle.ofLaws L) ts clExists rfl hp hT hz hcov rfl hw hsub hb
     hml hwf
 
 /-- `match *x` with `x : Box<T>` lent shared: case 3 with no residual. -/
 theorem stmtI_matchOwnRef_box
     [RdrSwitch GF PLoc PL.Value BCK BC.Shape interpI] [IslandsIdxDead GF CI interpI] {hD : D.WellFormed}
     (L : PlaceLawsI GF D) (ts : TypeSound D) {T : String} {T_d : TypeDecl} (hT : D.HasTypeDecl T T_d)
+    (hz : ∀ C ∈ T_d.constructors, C.exists = [])
     {Δ : TyVarCtx} {Γ : LftCtx} {Out : Set Outcome} {branches : PartialMap Nat Block}
     {Ωs : (k : Nat) → k ∈ branches → Env} {Outs : (k : Nat) → k ∈ branches → Set Outcome}
     (hcov : ∀ n < T_d.constructors.length, n ∈ branches)
@@ -82,7 +86,7 @@ theorem stmtI_matchOwnRef_box
     SemSI GF D hD Δ Γ (envLent (.box (.adt T [] []))) (.match ⟨"x", [.deref]⟩ branches) Out := by
   obtain ⟨hp, hml⟩ := matchOwnOkP_deref (Γ := Γ) (ss := [.box])
     (.derefBox rfl rfl rfl (.base rfl rfl)) (LoanPathP.box .base) rfl
-  exact stmtI_matchOwnRef (αs := []) (τs := []) (PlaceOracle.ofLaws L) ts clExists rfl hp hT hcov rfl hw hsub hb
+  exact stmtI_matchOwnRef (αs := []) (τs := []) (PlaceOracle.ofLaws L) ts clExists rfl hp hT hz hcov rfl hw hsub hb
     hml hwf
 
 /--

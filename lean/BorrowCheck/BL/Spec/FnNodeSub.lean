@@ -70,13 +70,13 @@ theorem fnInst_sub (hD : D.WellFormed) {Γ : LftCtx} {m : SubtypeMode} {T : Stri
     ⟨hD, hlenτd, by omega, fun v hv => (hwa.2.1 v hv).toL, fun v hv => (hwa'.2.1 v hv).toL, hshape,
       fun v hv => (hwa.2.1 v hv).closed, fun v hv => (hwa'.2.1 v hv).closed⟩
   have hokC : SubstWfOkC D T_d Δ τs τs' :=
-    SubstWfOkC.of_positional hok hwa.2.1 hwa'.2.1 hcons.2.2.2.2.1
-  have hlftB := TypeDecl.lftArg_bridge hcons.2.2.2.1 hlenα hl
+    SubstWfOkC.of_positional hok hwa.2.1 hwa'.2.1 hcons.2.2.2.2.2.1
+  have hlftB := TypeDecl.lftArg_bridge hcons.2.2.2.2.1 hlenα hl
   rw [Ty.subst_substParams, Ty.subst_substParams]
-  refine fnSub_of_adt (m := m) hcons.2.2.2.2.1 hF.variance hF.fnv hshape hlftB (fun j hj _ => ?_) hokC hF.wf hF.arity
+  refine fnSub_of_adt (m := m) hcons.2.2.2.2.2.1 hF.variance hF.fnv hshape hlftB (fun j hj _ => ?_) hokC hF.wf hF.arity
     hF.noEmpty
   have hjτ : j < τs.length := by omega
-  rw [TypeDecl.tyArg_getElem hcons.2.2.2.2.1 hj, TypeDecl.tyArg_getElem hcons.2.2.2.2.1 hj,
+  rw [TypeDecl.tyArg_getElem hcons.2.2.2.2.2.1 hj, TypeDecl.tyArg_getElem hcons.2.2.2.2.2.1 hj,
     List.getElem?_eq_getElem hjτ, List.getElem?_eq_getElem (show j < τs'.length by omega)]
   simpa [TypeDecl.tyVarVariance_getElem hj] using ht j hjτ
 
@@ -91,7 +91,7 @@ theorem adtInst_wf (hD : D.WellFormed) {T : String} {T_d : TypeDecl} {αs : List
     ⟨hD, hlenτd, hlenτd, fun v hv => (hwa.2.1 v hv).toL, fun v hv => (hwa.2.1 v hv).toL, rfl,
       fun v hv => (hwa.2.1 v hv).closed, fun v hv => (hwa.2.1 v hv).closed⟩
   rw [Ty.subst_substParams]
-  exact (SubstWfOkC.of_positional hok hwa.2.1 hwa.2.1 (hD.consistent hd).2.2.2.2.1).wfInst hF
+  exact (SubstWfOkC.of_positional hok hwa.2.1 hwa.2.1 (hD.consistent hd).2.2.2.2.2.1).wfInst hF
 
 /-- **The two instances of a pointer template of a declared type, ordered at every future** in the directions the
     template's variance allows, from the premises of `Subtype-Adt`. -/
@@ -151,7 +151,7 @@ theorem fnInst_end [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCtx} {T : String} 
     ⟨hD, hlenτd, by omega, fun v hv => (hwa.2.1 v hv).toL, fun v hv => (hwa'.2.1 v hv).toL, hshape,
       fun v hv => (hwa.2.1 v hv).closed, fun v hv => (hwa'.2.1 v hv).closed⟩
   have hokC : SubstWfOkC D T_d Δ τs τs' :=
-    SubstWfOkC.of_positional hok hwa.2.1 hwa'.2.1 (hD.consistent hd).2.2.2.2.1
+    SubstWfOkC.of_positional hok hwa.2.1 hwa'.2.1 (hD.consistent hd).2.2.2.2.2.1
   have hαe : αs' = endLftArgs Γ αs :=
     List.ext_getElem (by simp [endLftArgs, hlenα]) fun i h₁ _ => by
       simp only [endLftArgs, List.getElem_map]; exact hα i (by omega)

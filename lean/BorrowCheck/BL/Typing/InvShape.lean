@@ -80,6 +80,14 @@ theorem write_shapes {Γ : LftCtx} {Ω Ω' : Env} {p : Place} {k : Capa} {π : P
     (hp : Env.PlaceProj Γ Ω p k τ_d π) (hs : τ.shape = τ_d.shape) (hw : Env.Write Ω π τ Ω') : Ω.SameShapes Ω' :=
   envWrite_shapes hp.toRead hs hw
 
+theorem matchConsExists_shapes {Γ : LftCtx} {Ω Ω' : Env} {p : Place} {c : Capa} {π : Path}
+    {T : String} {T_d : TypeDecl} {k : Nat} {αs : List (Option Lifetime)} {τs : List Ty}
+    {γs : List (Option Lifetime)}
+    (hp : Env.PlaceProj Γ Ω p c (.adt T (αs.map LftVar.ofOpt) τs) π)
+    (hw : Env.Write Ω π (.cons T k τs ((T_d.ctor k).types.map (Ty.subst (T_d.substParamsExists k αs τs γs)))) Ω') :
+    Ω.SameShapes Ω' :=
+  write_shapes hp (by simp [Ty.shape]) hw
+
 theorem expand_shapes {s : SymbolicId} {b : Bool} {Ω Ω' : Env} (h : Env.Expand s b Ω Ω')
     (hΩ : Env.Formed D Ω) : Ω.SameShapes Ω' := fun x τ' hm => by
   obtain ⟨⟨y, τ⟩, hy, e, he⟩ := forall₂_mem h hm

@@ -23,8 +23,9 @@ inductive Share.DueK (d : A → Bool) : Share A K B → Share A K B × Share A K
   | hereTop {C P : Share A K B} {a : A} {σ} : d a → σ.isNone = false →
       DueK d (.life (.edit C P) a σ) (C, .none C.layout)
   | content {C P : Share A K B} {a : A} {σ o} : DueK d C o → DueK d (.life (.edit C P) a σ) o
-  | nom {b : B} {kc : K} {as : List A} {σs : List (Share A K B)} {a σ o} :
-      a ∈ Leaf.unfold b kc as σs → σ ∈ a.2 → DueK d σ o → DueK d (.nom b kc as σs) o
+  | ex {as : List A} {σ o} : DueK d σ o → DueK d (.ex as σ) o
+
+def Share.duesK (d : A → Bool) (σ : Share A K B) : Set (Share A K B × Share A K B) := {o | σ.DueK d o}
 
 omit [Worlds W A] [LeafLe W K] in
 theorem Share.DueK.toDue {d : A → Bool} {σ : Share A K B} {o} (h : σ.DueK d o) : σ.Due d o := by
@@ -37,7 +38,7 @@ theorem Share.DueK.toDue {d : A → Bool} {σ : Share A K B} {o} (h : σ.DueK d 
   | here ha => exact .here ha
   | hereTop ha hn => exact .hereTop ha hn
   | content _ ih => exact .content ih
-  | nom ha hm _ ih => exact .nom ha hm ih
+  | ex _ ih => exact .ex ih
 
 omit [Worlds W A] [LeafLe W K] in
 theorem Share.DueK.mono {d d' : A → Bool} (h : ∀ a, d a → d' a) {σ : Share A K B} {o}
@@ -51,6 +52,21 @@ theorem Share.DueK.mono {d d' : A → Bool} (h : ∀ a, d a → d' a) {σ : Shar
   | here ha => exact .here (h _ ha)
   | hereTop ha hn => exact .hereTop (h _ ha) hn
   | content _ ih => exact .content ih
-  | nom ha hm _ ih => exact .nom ha hm ih
+  | ex _ ih => exact .ex ih
+
+omit [Worlds W A] [LeafLe W K] in
+/-- Every real due sits on one atom. -/
+theorem Share.dueK_atom {d : A → Bool} {σ : Share A K B} {o} (ho : σ.DueK d o) [DecidableEq A] :
+    ∃ a, d a ∧ σ.DueK (fun x => decide (x = a)) o := by
+  induction ho with
+  | tuple hm _ ih => obtain ⟨a, h, h'⟩ := ih; exact ⟨a, h, .tuple hm h'⟩
+  | variant ha hm _ ih => obtain ⟨a, h, h'⟩ := ih; exact ⟨a, h, .variant ha hm h'⟩
+  | ptr _ ih => obtain ⟨a, h, h'⟩ := ih; exact ⟨a, h, .ptr h'⟩
+  | pin _ ih => obtain ⟨a, h, h'⟩ := ih; exact ⟨a, h, .pin h'⟩
+  | cont hπ _ ih => obtain ⟨a, h, h'⟩ := ih; exact ⟨a, h, .cont hπ h'⟩
+  | @here _ _ a _ ha => exact ⟨a, ha, .here (by simp)⟩
+  | @hereTop _ _ a _ ha hn => exact ⟨a, ha, .hereTop (by simp) hn⟩
+  | content _ ih => obtain ⟨a, h, h'⟩ := ih; exact ⟨a, h, .content h'⟩
+  | ex _ ih => obtain ⟨a, h, h'⟩ := ih; exact ⟨a, h, .ex h'⟩
 
 end BorrowCheck.BL

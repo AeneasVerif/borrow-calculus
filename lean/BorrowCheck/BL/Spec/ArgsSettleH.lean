@@ -20,12 +20,17 @@ open Worlds (dead)
 variable [Adts] {W A : Type} [Worlds W A] {D : DeclCtx} {ι : Interp A} {w : W}
 
 theorem gdH_shareIn_live {Δ : TyVarCtx} {Γ : LftCtx} {τ : Ty} (hw : τ.WellFormed D Δ)
-    (hP : ∀ α ∈ Γ.live, dead w (ι.lft (some α)) = false) (hargs : ∀ a, (ι.args.ty a).SettlesH w) :
+    (hP : ∀ α ∈ Γ.live, dead w (ι.lft (some α)) = false) (hargs : ∀ a, (ι.args.ty a).SettlesLiveH w) :
     τ.LiveLifetimes Γ → GdH D w (shareIn ι τ) := by
   induction hw with
-  | lit h => intro _; subst h; exact .base (by simp)
-  | var h _ => intro _; subst h; rw [shareIn_var]; exact .base (Share.settlesH_iff.1 (hargs _))
-  | symbolic h => intro _; subst h; rw [shareIn_symbolic]; exact .base (Share.settlesH_iff.1 (by unfold symLeaf; split <;> simp))
+  | lit h => intro _; subst h; exact .base fun _ _ _ _ hm _ => by cases hm
+  | var h _ => intro _; subst h; rw [shareIn_var]; exact .base (hargs _)
+  | symbolic h =>
+    intro _; subst h; rw [shareIn_symbolic]
+    exact .base (by
+      unfold symLeaf; split
+      · exact fun _ _ _ _ hm _ => by cases hm
+      · exact fun _ _ _ _ hm _ => by cases hm with | variant ha => cases ha)
   | tuple h _ ih =>
     intro hl; subst h
     simp only [Ty.LiveLifetimes, Ty.allLifetimes] at hl
@@ -66,17 +71,17 @@ theorem gdH_shareIn_live {Δ : TyVarCtx} {Γ : LftCtx} {τ : Ty} (hw : τ.WellFo
   | mutBorrow h _ _ _ _ ihc =>
     intro hl; subst h
     simp only [Ty.LiveLifetimes, Ty.allLifetimes] at hl
-    refine .ptr (.life (fun C P e => ?_) (fun C P e => ?_) (.base (by simp))) <;> cases e
+    refine .ptr (.life (fun C P e => ?_) (fun C P e => ?_) (.base fun _ _ _ _ hm _ => by cases hm)) <;> cases e
     · exact over_atom (P := fun x => dead w x = false) hP _ hl.1
     · exact ihc hl.2.2
   | shrBorrow h _ _ =>
     intro hl; subst h
-    exact .ptr (.life (fun C P e => by cases e) (fun C P e => by cases e) (.base (by simp)))
+    exact .ptr (.life (fun C P e => by cases e) (fun C P e => by cases e) (.base fun _ _ _ _ hm _ => by cases hm))
   | resBorrow h _ _ _ ihp _ =>
     intro hl; subst h
     simp only [Ty.LiveLifetimes, Ty.allLifetimes] at hl
     refine .ptr (.life (fun C P e => by cases e) (fun C P e => by cases e)
-      (.life (fun C P e => ?_) (fun C P e => ?_) (.base (by simp)))) <;> cases e
+      (.life (fun C P e => ?_) (fun C P e => ?_) (.base fun _ _ _ _ hm _ => by cases hm))) <;> cases e
     · exact over_atom (P := fun x => dead w x = false) hP _ hl.2.2.1
     · exact ihp hl.2.1
   | mutLoan h _ ih =>
@@ -96,8 +101,8 @@ theorem gdH_shareIn_live {Δ : TyVarCtx} {Γ : LftCtx} {τ : Ty} (hw : τ.WellFo
         (.life (fun C P e => by cases e) (fun C P e => by cases e) (ihf hl.2.2.2.2)) <;> cases e
       · exact over_atom (P := fun x => dead w x = false) hP _ hl.1
       · exact ihc hl.2.2.1
-    · rw [shareIn_resLoan_ne hcf]; exact .base (Share.settlesH_iff.1 (Share.droppableH_iff.1 (droppableH_absurdOf _) w le_rfl).2)
-  | bot h => intro _; subst h; exact .base (by simp)
+    · rw [shareIn_resLoan_ne hcf]; exact .base (Share.droppableH_iff.1 (droppableH_absurdOf _) w le_rfl).2.settlesLiveH
+  | bot h => intro _; subst h; exact .base fun _ _ _ _ hm _ => by cases hm
   | ifThenElse h _ _ _ ih₀ ih₁ =>
     intro hl; subst h
     simp only [Ty.LiveLifetimes, Ty.allLifetimes] at hl
@@ -106,8 +111,8 @@ theorem gdH_shareIn_live {Δ : TyVarCtx} {Γ : LftCtx} {τ : Ty} (hw : τ.WellFo
     · split
       · exact ih₀ hl.1
       · exact ih₁ hl.2
-    · exact .base (by simp)
-  | fnPtr h => intro _; subst h; exact .base fun _ ho => (Share.mem_dues_fn.1 ho).elim
+    · exact .base fun _ _ _ _ hm _ => by cases hm
+  | fnPtr h => intro _; subst h; exact .base fun _ _ _ _ hm _ => by cases hm
   | @variants _ _ _ V _ _ h _ _ _ _ _ _ _ _ _ ih =>
     intro hl; subst h
     simp only [Ty.LiveLifetimes, Ty.allLifetimes] at hl
@@ -119,9 +124,9 @@ theorem gdH_shareIn_live {Δ : TyVarCtx} {Γ : LftCtx} {τ : Ty} (hw : τ.WellFo
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hυ
     exact ih a.1 υs hlu k hk (hl υs (Variants.lookup_mem hlu) _ hυ)
 
-theorem settlesH_shareIn_live [AdtsDecls D] (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx} {τ : Ty}
+theorem settlesLiveH_shareIn_live [AdtsDecls D] (hD : D.WellFormed) {Δ : TyVarCtx} {Γ : LftCtx} {τ : Ty}
     (hw : τ.WellFormed D Δ) (hP : ∀ α ∈ Γ.live, dead w (ι.lft (some α)) = false)
-    (hargs : ∀ a, (ι.args.ty a).SettlesH w) (hl : τ.LiveLifetimes Γ) : (shareIn ι τ).SettlesH w :=
-  (gdH_shareIn_live hw hP hargs hl).settlesH hD
+    (hargs : ∀ a, (ι.args.ty a).SettlesLiveH w) (hl : τ.LiveLifetimes Γ) : (shareIn ι τ).SettlesLiveH w :=
+  (gdH_shareIn_live hw hP hargs hl).settlesLiveH hD
 
 end BorrowCheck.BL.Sound

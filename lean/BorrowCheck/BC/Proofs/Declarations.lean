@@ -23,9 +23,9 @@ theorem TypeDecl.length_fieldTypes (T_d : TypeDecl) (n : Nat)
   simp [TypeDecl.fieldTypes, Constructor.types]
 
 /-- The field types of an explicitly built constructor. -/
-@[simp] theorem Constructor.types_mk (name : Option String)
+@[simp] theorem Constructor.types_mk (name : Option String) (exs : List Lifetime)
     (fields : List Field) :
-    (Constructor.mk name fields).types = fields.map Field.type := rfl
+    (Constructor.mk name exs fields).types = fields.map Field.type := rfl
 
 /-- A constructor has as many field types as fields. -/
 theorem Constructor.length_types (C : Constructor) : C.types.length = C.fields.length :=

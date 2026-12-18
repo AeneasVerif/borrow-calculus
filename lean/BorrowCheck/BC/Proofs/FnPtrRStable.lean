@@ -49,9 +49,11 @@ private theorem Ty.WellFormed.mapOptR {D : DeclCtx} (hD : D.WellFormed) {Δ : Ty
 /-- Mapping the lifetimes of `(T_d.fieldTypes n ᾱ τ̄)` is instantiating at the mapped
     arguments, outside the layout annotations: the declared fields only mention the
     binders and no `∅` there. (Inside the layout annotations, a lifetime of a field
-    unbound by `T_d` is instantiated by `∅`, which the map may rewrite.) -/
+    unbound by `T_d` is instantiated by `∅`, which the map may rewrite.) The constructor
+    has no existential lifetime: those are instantiated by `∅` too. -/
 theorem TypeDecl.fieldTypes_mapOpt_eraseLayout {D : DeclCtx} (hD : D.WellFormed) {T : String}
-    {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) {n : Nat} {αs : List (Option Lifetime)}
+    {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) {n : Nat} (hex : T_d.ctorExists n = [])
+    {αs : List (Option Lifetime)}
     (hlen : αs.length = T_d.lifetimes.length) (τs : List Ty)
     (g : Option Lifetime → Option Lifetime) :
     ((T_d.fieldTypes n αs τs).map (Ty.mapOptLifetimes g)).map Ty.eraseLayout =
@@ -69,10 +71,12 @@ theorem TypeDecl.fieldTypes_mapOpt_eraseLayout {D : DeclCtx} (hD : D.WellFormed)
     · exact h
     · rw [h] at hτ; simp at hτ
   have hcons := (hD.typeDecl hd).1
-  have hbound : τ.eraseLayout.fullLifetimes ⊆ T_d.boundLifetimes := fun x hx =>
-    (hcons.1 _ hmem τ hτ).1 (Ty.fullLifetimes_eraseLayout τ x hx)
+  have hbound : τ.eraseLayout.fullLifetimes ⊆ T_d.boundLifetimes := fun x hx => by
+    have hx' := (hcons.1 _ hmem τ hτ).1 (Ty.fullLifetimes_eraseLayout τ x hx)
+    simp only [TypeDecl.ctorExists] at hex
+    simpa [hex] using hx'
   have hmap := Ty.substDecl_mapOpt (T_d := T_d) (T₁ := T_d) g τ.eraseLayout
-    (Ty.noEmptyLifetime_eraseLayout τ (hcons.2.1 _ hmem τ hτ)) hbound
+    (Ty.noEmptyLifetime_eraseLayout τ (hcons.2.2.1 _ hmem τ hτ)) hbound
     (αs := αs.map LftVar.ofOpt) (αs₁ := (αs.map g).map LftVar.ofOpt)
     (τs := τs) (τs₁ := τs.map (Ty.mapOptLifetimes g)) (fun x hx => ?_) (fun a => ?_)
   · simp only [Function.comp_apply]
@@ -110,9 +114,11 @@ theorem TypeDecl.fieldTypes_mapOpt_eraseLayout {D : DeclCtx} (hD : D.WellFormed)
 
 /-- **The instantiated fields at mapped arguments are layout equivalent to the mapped
     instantiated fields**, hence subtypes of each other in both directions, in every
-    context and mode, for a well-formed ADT. -/
+    context and mode, for a well-formed ADT and a constructor without existential
+    lifetimes. -/
 theorem TypeDecl.fieldTypes_mapOpt_subtype {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) {n : Nat}
+    (hex : T_d.ctorExists n = [])
     {αs : List (Option Lifetime)} {τs : List Ty}
     (hw : (Ty.adt T (αs.map LftVar.ofOpt) τs).WellFormed D Δ)
     (g : Option Lifetime → Option Lifetime) {k : Nat}
@@ -132,7 +138,7 @@ theorem TypeDecl.fieldTypes_mapOpt_subtype {D : DeclCtx} (hD : D.WellFormed) {Δ
     refine TypeDecl.fieldTypes_wellFormed hD hd ?_ k hk'
     simpa only [Ty.mapOptLifetimes_adt_ofOpt] using hwg
   have he := List.apply_getElem_eq_of_map_eq
-    (TypeDecl.fieldTypes_mapOpt_eraseLayout hD hd (n := n) (by simpa using hlenα.symm) τs g) k
+    (TypeDecl.fieldTypes_mapOpt_eraseLayout hD hd hex (by simpa using hlenα.symm) τs g) k
     (by simpa using hk) (by simpa using hk')
   rw [List.getElem_map] at he
   have ha : ((T_d.fieldTypes n αs τs)[k].mapOptLifetimes g).eraseAllLfts =
@@ -658,7 +664,7 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
       simpa only [List.getElem_map] using ihυ k hk hm γ hγ Α' (hwυ _ (List.getElem_mem hk))
         (hwυ' _ (List.getElem_mem (hlenυ ▸ hk)))
   case consAdt =>
-    intro Γ Α m v₀ v₁ T T_d n αs' τs τs' υs τf h₀ h₁ hd hα hlenτ hargs hn hfields hlenυ _ ihυ harity
+    intro Γ Α m v₀ v₁ T T_d n αs' τs τs' υs τf h₀ h₁ hd hα hlenτ hargs hn hfields hlenυ _ ihυ harity hex
       hm γ hγ Α' hw hw'
     subst h₀ h₁ hfields
     obtain ⟨hwτ, -, hwυ⟩ := Ty.WellFormed.cons_iff.mp hw
@@ -666,7 +672,7 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
     rw [Ty.mapOptLifetimes_adt_ofOpt]
     simp only [Ty.mapOptLifetimes]
     refine .consAdtOld rfl rfl hd (by simpa using hα) (by simpa using hlenτ) (fun j hj => ?_) hn
-      rfl (by simpa [TypeDecl.fieldTypes_eq_substDecl] using hlenυ) (fun k hk => ?_) (by simpa using harity)
+      rfl (by simpa [TypeDecl.fieldTypes_eq_substDecl] using hlenυ) (fun k hk => ?_) (by simpa using harity) hex
     · rw [List.length_map] at hj
       simpa only [List.getElem_map] using
         Compat.mapOptLifetimes hD _ (hargs j hj) (hwτ _ (List.getElem_mem hj))
@@ -676,10 +682,10 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
       have hih := ihυ k hk hm γ hγ Α' (hwυ _ (List.getElem_mem hk))
         (TypeDecl.fieldTypes_wellFormed hD hd hw' k hkf)
       refine SubtypeM.trans (by simpa only [List.getElem_map] using hih)
-        (TypeDecl.fieldTypes_mapOpt_subtype hD hd hw' (Γ.replaceDead γ) hkf
+        (TypeDecl.fieldTypes_mapOpt_subtype hD hd hex hw' (Γ.replaceDead γ) hkf
           (by simpa [TypeDecl.fieldTypes_eq_substDecl] using hkf) .fnptr _ Α').1
   case adtStruct =>
-    intro Γ Α m v₀ v₁ T T_d αs τs τs' υs τf h₀ h₁ hd hα hone hlenτ hargs hfields hlenυ _ ihυ harity
+    intro Γ Α m v₀ v₁ T T_d αs τs τs' υs τf h₀ h₁ hd hα hone hlenτ hargs hfields hlenυ _ ihυ harity hex
       hm γ hγ Α' hw hw'
     subst h₀ h₁ hfields
     have hwτ := (Ty.WellFormed.adt_iff.mp hw).2.1
@@ -688,7 +694,7 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
     simp only [Ty.mapOptLifetimes]
     refine .adtStructOld rfl rfl hd (by simpa using hα) hone (by simpa using hlenτ)
       (fun j hj => ?_) rfl (by simpa [TypeDecl.fieldTypes_eq_substDecl] using hlenυ)
-      (fun k hk => ?_) (by simpa using harity)
+      (fun k hk => ?_) (by simpa using harity) hex
     · rw [List.length_map] at hj
       simpa only [List.getElem_map] using
         Compat.mapOptLifetimes hD _ (hargs j hj) (hwτ _ (List.getElem_mem hj))
@@ -697,7 +703,7 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
       have hih := ihυ k hkf hm γ hγ Α' (TypeDecl.fieldTypes_wellFormed hD hd hw k hkf)
         (hwυ' _ (List.getElem_mem (hlenυ ▸ hkf)))
       refine SubtypeM.trans
-        (TypeDecl.fieldTypes_mapOpt_subtype hD hd hw (Γ.replaceDead γ) hkf hk .fnptr _ Α').2
+        (TypeDecl.fieldTypes_mapOpt_subtype hD hd hex hw (Γ.replaceDead γ) hkf hk .fnptr _ Α').2
         (by simpa only [List.getElem_map] using hih)
   case fnPtr =>
     intro Γ Γ_fb Γ' Γ₃ Α _ v₀ v₁ γ₁ δ n n' C C' τs τs' τ τ' βs ιs hγ₁ hΓ_fb hv₀ hv₁ hlen
@@ -792,20 +798,22 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
       simpa only [List.getElem_map] using ih k hk hm γ hγ Α' (hwυ n υs hn k hk)
         (hwυ' _ (List.getElem_mem (hlenυ ▸ hk)))
   case variantsAdt =>
-    intro Γ Α m v₀ v₁ T T_d αs' τs τs' V σ h₀ h₁ hd hα hlenτ harity hargs hV hσd hlen _ ih
+    intro Γ Α m v₀ v₁ T T_d αs' τs τs' V σ h₀ h₁ hd hα hlenτ harity hargs hV hex hσd hlen _ ih
       hm γ hγ Α' hw hw'
     subst h₀ h₁ hσd hm
     obtain ⟨hwτ, hwυ⟩ := hw.variants_inv
     have hwτ' := (Ty.WellFormed.adt_iff.mp hw').2.1
     rw [Ty.mapOptLifetimes_variants, Ty.mapOptLifetimes_adt_ofOpt]
     refine .variantsAdt rfl rfl hd (by simpa using hα) (by simpa using hlenτ)
-      (by simpa using harity) (fun j hj => ?_) (by simpa using hV)
+      (by simpa using harity) (fun j hj => ?_) (by simpa using hV) (fun n υs h => ?_)
       rfl (fun n υs h => ?_)
       (fun n υs h k hk hk' => ?_)
     · rw [List.length_map] at hj
       simpa only [List.getElem_map] using
         Compat.mapOptLifetimes hD _ (hargs j hj) (hwτ _ (List.getElem_mem hj))
           (hwτ' _ (List.getElem_mem (hlenτ ▸ hj)))
+    · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
+      exact hex n υs₀ h₀
     · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
       simpa using hlen n υs₀ h₀
     · obtain ⟨υs₀, h₀, rfl⟩ := Variants.lookup_map_optMap_eq_some.mp h
@@ -818,7 +826,7 @@ theorem subtypeBlock_fnptr_replaceDead {D : DeclCtx} {Δ : TyVarCtx} (hD : D.Wel
       have hwf := TypeDecl.fieldTypes_wellFormed hD hd hw' k hkf
       rw [TypeDecl.getElem_fieldTypes hkf hk'] at hwf
       have hih := ih n υs₀ h₀ k hk hk' rfl γ hγ Α' (hwυ n υs₀ h₀ k hk) hwf
-      have h2 := (TypeDecl.fieldTypes_mapOpt_subtype hD hd hw' (Γ.replaceDead γ) hkf hkg .fnptr
+      have h2 := (TypeDecl.fieldTypes_mapOpt_subtype hD hd (hex n υs₀ h₀) hw' (Γ.replaceDead γ) hkf hkg .fnptr
         (Γ.freshBelow γ) Α').1
       rw [TypeDecl.getElem_fieldTypes hkf hk', TypeDecl.getElem_fieldTypes hkg hk'] at h2
       exact SubtypeM.trans (by simpa only [List.getElem_map] using hih) h2

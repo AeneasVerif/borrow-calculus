@@ -61,6 +61,13 @@ theorem ResF.fin {f : Bool} {L : Slot → (Share CAtom K B × Loc) → Prop} {D 
     exact ⟨Ds, hD, .con hl fun i h h' => hQ i h h h'⟩
   | ptr hy _ ih => obtain ⟨Ds, hD, h⟩ := ih; exact ⟨Ds, hD, .ptr hy h⟩
   | pin _ ih => obtain ⟨Ds, hD, h⟩ := ih; exact ⟨Ds, hD, .pin h⟩
+  | @ex ats σs ρs b n ℓ hl _ ih =>
+    obtain ⟨Ds, hD, hQ⟩ := fin_collect (D := D)
+      (Q := fun i E => ∀ (h : i < σs.length) (h' : i < ρs.length),
+        ResF f L E (σs[i], LocGeom.cfield ℓ n i) ρs[i])
+      (fun _ _ _ hE hq h h' => (hq h h').mono (fun _ _ x => x) hE) σs.length
+      (fun i hi => by obtain ⟨Ds, hD, hq⟩ := ih i hi (hl ▸ hi); exact ⟨Ds, hD, fun _ _ => hq⟩)
+    exact ⟨Ds, hD, .ex hl fun i h h' => hQ i h h h'⟩
   | edit _ ih => obtain ⟨Ds, hD, h⟩ := ih; exact ⟨Ds, hD, .edit h⟩
   | editD hd _ _ ih ih' =>
     obtain ⟨D₁, h₁, r₁⟩ := ih
@@ -94,6 +101,13 @@ theorem ResC.fin {w : World} {L : Slot → (Share CAtom K B × Loc) → Prop} {D
     exact ⟨Ds, hD, .con hl fun i h h' => hQ i h h h'⟩
   | ptr hy _ ih => obtain ⟨Ds, hD, h⟩ := ih; exact ⟨Ds, hD, .ptr hy h⟩
   | pin _ ih => obtain ⟨Ds, hD, h⟩ := ih; exact ⟨Ds, hD, .pin h⟩
+  | @ex ats σs ρs b n ℓ hl _ ih =>
+    obtain ⟨Ds, hD, hQ⟩ := fin_collect (D := D)
+      (Q := fun i E => ∀ (h : i < σs.length) (h' : i < ρs.length),
+        ResC w L E (σs[i], LocGeom.cfield ℓ n i) ρs[i])
+      (fun _ _ _ hE hq h h' => (hq h h').mono le_rfl (fun _ _ x => x) hE) σs.length
+      (fun i hi => by obtain ⟨Ds, hD, hq⟩ := ih i hi (hl ▸ hi); exact ⟨Ds, hD, fun _ _ => hq⟩)
+    exact ⟨Ds, hD, .ex hl fun i h h' => hQ i h h h'⟩
   | edit _ ih => obtain ⟨Ds, hD, h⟩ := ih; exact ⟨Ds, hD, .edit h⟩
   | editD hd _ _ ih ih' =>
     obtain ⟨D₁, h₁, r₁⟩ := ih

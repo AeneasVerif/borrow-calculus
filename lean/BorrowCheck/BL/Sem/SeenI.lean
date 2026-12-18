@@ -23,9 +23,10 @@ namespace BorrowCheck.BL.RawI
 open Iris Iris.BI Timed IslandsI
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)]
+  [IslandsExTok GF] [IslandsTokBind GF (LCode Loc K B)] [LeafI GF K]
   [IslandsG GF (LCode Loc K B) interpI] [IslandsIdxTok GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
-  [IslandsFin GF (LCode Loc K B) interpI]
+  [IslandsEx GF (LCode Loc K B) interpI] [IslandsFin GF (LCode Loc K B) interpI]
   [IslandsIdx GF (LCode Loc K B) interpI]
   [IslandsIdxW GF (LCode Loc K B) interpI] [IslandsIdxHead GF (LCode Loc K B) interpI]
 
@@ -69,14 +70,14 @@ theorem seen_loan : †a.atom ∗ seenI Bk (.life .none a P) ℓ ⊢@{T} seenI B
 theorem seen_show : seenI Bk (.life .show a σ) ℓ ⊢@{T} seenI Bk σ ℓ := by
   unfold seenI; exact ResCore.seen_showR
 
-theorem seen_owner : alive a.atom ∗ seenI Bk (.life (.edit C P) a σ) ℓ ⊢@{T} upd (seenI Bk C ℓ) := by
+theorem seen_owner [IslandsOpenTriv GF (LCode Loc K B) interpI] : openable a.atom ∗ seenI Bk (.life (.edit C P) a σ) ℓ ⊢@{T} upd (seenI Bk C ℓ) := by
   unfold seenI; exact ResCore.seen_ownerR (Val := Val)
 
 theorem seen_ptr_box (hk : Leaf.isRef (K := K) b = false) : seenI Bk (.ptr b τ) ℓ ⊢@{T}
     upd iprop(∃ ℓ', liftI (Mem.ptr ℓ b ℓ' τ.layout) ∗ (liftI (Mem.ptr ℓ b ℓ' τ.layout) -∗ seenI Bk τ ℓ')) := by
   unfold seenI; exact ResCore.seen_ptr_boxR hk
 
-theorem seen_edit_x : alive a.atom ∗ seenI Bk (.ptr b (.life (.edit C P) a (.none L))) ℓ ⊢@{T}
+theorem seen_edit_x [IslandsOpenTriv GF (LCode Loc K B) interpI] : openable a.atom ∗ seenI Bk (.ptr b (.life (.edit C P) a (.none L))) ℓ ⊢@{T}
     upd iprop(∃ ℓ', liftI (Mem.ptr ℓ b ℓ' L) ∗ (liftI (Mem.ptr ℓ b ℓ' L) -∗ upd (seenI Bk C ℓ'))) := by
   unfold seenI; exact ResCore.seen_edit_xR
 

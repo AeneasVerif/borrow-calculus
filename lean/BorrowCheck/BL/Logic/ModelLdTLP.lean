@@ -20,7 +20,7 @@ open Islands2.Seat (SeatCodes)
 open Islands2.Seat.SeatCodes (seat)
 
 variable {GF : BundledGFunctors} {C : Type} [DecidableEq C] [Codes World C] [RegG GF World C] [RegLG GF C]
-  [Liens World C] [Laws World C] [LienLaws World C]
+  [Liens World C] [Laws World C] [LienLaws World C] [Islands2.RegXExtra GF World C]
   {X : Type} [SeatCodes C X] [DecidableEq X] [∀ x c, Decidable (SeatCodes.cellAt (C := C) x c)]
 
 local instance regXSeatLRP : Islands2.RegX GF World C := regXSeat
@@ -53,11 +53,48 @@ theorem idxLR_fz_rootK {n : Nat} {K : CpLR C} {s : Slot} {c p : C} (hK : capEpLR
   intro w
   refine sep_left_comm.1.trans <| now_sep_elim (ν := fun x => s.atom ∉ x.dead) fun _ => ?_
   refine (sep_mono_left (capTok_split K w).1).trans (sep_right_comm.1.trans ?_)
-  refine (sep_mono_left (sep_comm.1.trans (tok_lift_in.trans (tokM_mono emp_sep.1)))).trans ?_
-  refine (sep_mono_left (Islands2.Lodger.fz_rootK_lawLR (ii interp) (w := w) (capKx_le K))).trans
-    (UpdG_frame_r.trans (UpdG_mono ?_))
+  have hpeel : (iprop(Graded.embed (CapE (GF := GF) (C := C) (capKx K) (capEpLR K) (capSE K)) ∗
+      (Key s .show c p : tProp GF C) w) : LP GF C) ⊢
+      iprop(Graded.tok (Islands2.End.show s c) (CapE (GF := GF) (C := C) (capKx K) (capEpLR K) (capSE K)) ∗
+        Graded.embed (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s)) := fun f => by
+    refine embed_sep_at.1.trans ?_
+    change iprop(CapE (GF := GF) (C := C) (capKx K) (capEpLR K) (capSE K) ∗
+      (⌜f = {Islands2.End.show s c}⌝ ∧ Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s)) ⊢ _
+    iintro ⟨HC, %hf, HKe⟩
+    iapply (Graded.sep_intro_at
+      (P := Graded.tok (Islands2.End.show s c) (CapE (GF := GF) (C := C) (capKx K) (capEpLR K) (capSE K)))
+      (Q := Graded.embed (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s))
+      (f₁ := f) (f₂ := ∅) (Finset.union_empty f).symm (Finset.disjoint_empty_right f))
+    isplitl [HC]
+    · unfold Graded.tok; isplit; · ipureintro; exact hf
+      iexact HC
+    · unfold Graded.embed; isplit; · ipureintro; rfl
+      iexact HKe
+  refine (sep_mono_left hpeel).trans <| sep_assoc.1.trans <|
+    (sep_mono_left (Islands2.Lodger.fz_rootK_lawLR (ii interp) (w := w) (capKx_le K))).trans
+      (UpdG_frame_r.trans (UpdG_mono ?_))
   refine (sep_mono_left ((tokM_mono (emp_sep.2.trans (sep_mono_right sep_ex_l))).trans (tok_lvl_out (w := w)))).trans ?_
   refine (sep_mono_left (sep_mono_right capEx_out)).trans ?_
-  exact sep_rearr4.trans (sep_mono_left (capTok_split K w).2)
+  have hrepack : (iprop((Graded.tok (Islands2.End.show s c) emp ∗
+      (Graded.embed (CapE (GF := GF) (C := C) (capKx K) (capEpLR K) (capSE K)) ∗
+        (iprop(∃ f : Finset (Islands2.End C), liftI (FzRoot (GF := GF) (capEpLR K) s c f)) : tProp GF C) w)) ∗
+      (Graded.embed (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s) ∗
+        capRest (GF := GF) K)) : LP GF C) ⊢
+      iprop((Graded.embed (CapE (GF := GF) (C := C) (capKx K) (capEpLR K) (capSE K)) ∗ capRest (GF := GF) K) ∗
+        (Key s .show c p : tProp GF C) w ∗
+        (iprop(∃ f : Finset (Islands2.End C), liftI (FzRoot (GF := GF) (capEpLR K) s c f)) : tProp GF C) w) := by
+    iintro ⟨⟨Ht, HC, Hf⟩, HKe, HR⟩
+    isplitl [HC HR]
+    · iframe
+    isplitr [Hf]
+    · have hKe' : (Graded.tok (Islands2.End.show s c)
+          (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s) : LP GF C) ⊢
+          (Key s .show c p : tProp GF C) w := .rfl
+      iapply hKe'
+      iapply (embed_tok (R := Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s)
+        (e := Islands2.End.show s c))
+      iframe HKe Ht
+    · iexact Hf
+  exact hrepack.trans (sep_mono_left (capTok_split K w).2)
 
 end BorrowCheck.BL.IslandsI

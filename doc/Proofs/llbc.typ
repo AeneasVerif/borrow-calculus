@@ -189,6 +189,12 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
         $#vmb($ell$, $w_c$)$)$,
     ) $,
     $ #nrule(
+      name: [ToLLBC-PinnedMutableBorrow],
+      $#toLLBC($v_c$, $w_c$)$,
+      $#toLLBC($#avpmb($ell$, $alpha_0$, $beta^?$, $tau_(p,0)$, $tau_p$, $tau_c$, $v_c$)$,
+        $#vmb($ell$, $w_c$)$)$,
+    ) $,
+    $ #nrule(
       name: [ToLLBC-DeadMutableBorrow-None],
       $#jcompat($cal(D)$, $#inst($#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$, $tau$)$,
       $#toLLBC($#avdmb($alpha^?$, $tau_(p,0)$, $tau_p$, $tau_(c,0)$, $tau_c$, $#pnone$)$, $#vbot($tau$)$)$,
@@ -295,8 +301,8 @@ When doing the conversion, we allow choosing box identifiers arbitrarily
         quad #ov($v_k$).#kw("length") = #ov($w_k$).#kw("length")$,
       $forall j. quad #jcompat($cal(D)$, $#inst($tau_j$)$, $tau'_j$)
         quad forall k. quad #toLLBC($v_k$, $w_k$)$,
-      $#toLLBC($#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$,
-        $#ov($tau_j$)$, $#ov($v_k$)$)$,
+      $#toLLBC($#avadt($Tau$, $n$, $#kw("cons")$, $(#ov($alpha^?$), theta_0)^?$,
+        $#ov($tau_j$)$, $#ov($v_k$)$, $#ov($eta$)$, $zeta^?$, $phi$)$,
         $#vadt($Tau$, $n$, $#ov($tau'_j$)$, $#ov($w_k$)$)$)$,
     ) $,
     $ #nrule(

@@ -20,7 +20,7 @@ open ResCore
 open Worlds (dead)
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
   [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
 
 local notation "T" => tProp GF (LCode Loc K B)
@@ -298,7 +298,7 @@ theorem splitHU {w : World} {T' : Share CAtom K B} (hT : T'.hollow (dead w) = fa
       · ipureintro; exact ⟨alive_iff.1 ha, nofun⟩
       · iexists pk; iexact HK
   | .val _, _ | .empty _, _ | .none _, _ | .nom _ _ _ _, _ | .fn _ _ _, _ | .tuple _, _ | .variant _ _, _
-  | .ptr _ _, _ | .life (.read _) _ _, _ => by
+  | .ptr _ _, _ | .life (.read _) _ _, _ | .ex _ _, _ => by
     iintro ⟨-, HR⟩; ileft; isplit
     · ipureintro; simp [HeadG]
     · iexact HR
@@ -658,7 +658,7 @@ theorem splitHSU {w : World} {T' : Share CAtom K B} (hT : T'.hollow (dead w) = f
       isplitl [HN]; iexact HN
       itrivial
   | .val k, _ | .empty _, _ | .tuple _, _ | .ptr _ _, _ | .none _, _ | .life (.read _) _ _, _
-  | .variant _ _, _ | .fn _ _ _, _ | .nom _ _ _ _, _ => by
+  | .variant _ _, _ | .fn _ _ _, _ | .nom _ _ _ _, _ | .ex _ _, _ => by
     iintro ⟨-, HS⟩; ileft; isplit
     · ipureintro; simp [HeadG]
     · iexact HS

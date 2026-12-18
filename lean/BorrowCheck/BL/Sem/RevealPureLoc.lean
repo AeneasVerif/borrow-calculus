@@ -78,7 +78,7 @@ theorem _root_.BorrowCheck.BL.Share.NarrowPathL.lookPathK {U : Share CAtom K B} 
     U.LookPathK p := by
   induction hn with
   | here h => exact ⟨[], .nil, .inl ⟨_, .nil, h, rfl⟩, fun _ _ => .nil⟩
-  | nom h => exact ⟨[], .nil, .inl ⟨_, .nil, h, rfl⟩, fun _ _ => .nil⟩
+  | nom hz h => exact ⟨[], .nil, .inl ⟨_, .nil, ⟨hz, h⟩, rfl⟩, fun _ _ => .nil⟩
   | field h _ ih =>
     refine Share.LookPathK.lift (pre := [.tup _]) (fun _ h => h.cons (by simp)) rfl
       (fun _ _ hg => .tup (List.getElem?_eq_getElem h) hg)
@@ -128,7 +128,7 @@ theorem EndsAt.cell {N : CAtom → Prop} {Lk : CAtom → CAtom → Prop} {old : 
     EndsAt N Lk (.variant b' [(k, xs)]) old [] k := by
   cases old with
   | variant b alts => exact .here hnd
-  | nom b kc ats σs => exact .nom (.here hnd)
+  | nom b kc ats σs => exact .nom hc.1 (.here hnd)
   | _ => exact hc.elim
 
 private theorem set_getElem_self'' {α : Type} {xs : List α} {i : Nat} {x : α} (h : i < (xs.set i x).length) :
@@ -370,7 +370,7 @@ section Narrow
 /-- `k` is a tag of the cell. -/
 def _root_.BorrowCheck.BL.Share.HasTag : Share CAtom K B → Nat → Prop
   | .variant _ alts, k => ∃ σs, (k, σs) ∈ alts
-  | .nom b kc ats σs, k => ∃ xs, (k, xs) ∈ Leaf.unfold b kc ats σs
+  | .nom b kc ats σs, k => NomAlt.allZero (Leaf.unfoldEx b kc ats σs) = true ∧ ∃ xs, (k, xs) ∈ Leaf.unfold b kc ats σs
   | _, _ => False
 
 /-- The bound narrowed along `⌊ss⌋` at a tag of the cell `GetAtG` reaches. -/
@@ -380,7 +380,7 @@ theorem _root_.BorrowCheck.BL.GetAtG.narrowAt {old U : Share CAtom K B} {ss : Li
   | nil =>
     cases old with
     | variant b alts => obtain ⟨σs, h⟩ := ht; exact ⟨_, .here h⟩
-    | nom b kc ats σs => obtain ⟨xs, h⟩ := ht; exact ⟨_, .nom (.here h)⟩
+    | nom b kc ats σs => obtain ⟨hz, xs, h⟩ := ht; exact ⟨_, .nom hz (.here h)⟩
     | _ => exact ht.elim
   | @tup Us i u P hu _ ih =>
     obtain ⟨u', hu'⟩ := ih
@@ -415,12 +415,14 @@ theorem LookInv.hasTag {L : Slot → (Share CAtom K B × Loc) → Prop} {D : Ato
       | nil => cases ho
       | cons a₀ r₀ => simp only [Share.hdR] at ho; cases ho; exact ⟨x, hx⟩
     | nom b₀ kc ats σs₀ =>
-      simp only [Share.hdR] at ho
+      obtain ⟨hz, -⟩ := hc
+      rw [Share.hdR_nom hz] at ho
+      refine ⟨hz, ?_⟩
       show ∃ xs, (m, xs) ∈ Leaf.unfold b₀ kc ats σs₀
       generalize Leaf.unfold b₀ kc ats σs₀ = us at ho
       cases us with
       | nil => cases ho
-      | cons a₀ r₀ => simp only [Head.ofAlts] at ho; cases ho; exact ⟨x, hx⟩
+      | cons a₀ r₀ => simp only [Share.hdR] at ho; cases ho; exact ⟨x, hx⟩
     | _ => exact hc.elim
 
 end Narrow
@@ -432,15 +434,15 @@ variable {w : World} {L : Slot → (Share CAtom K B × Loc) → Prop} {D : Atom 
 theorem LookInv.unpin : ∀ {σ U : Share CAtom K B} {ℓ : Loc}, LookInv L D w (σ, ℓ) U → LookInv L D w (σ.unpin, ℓ) U
   | .pin _ _, _, _, h => by simpa [Share.unpin] using LookInv.unpin (LookInv.pin h)
   | .val _, _, _, h | .empty _, _, _, h | .tuple _, _, _, h | .variant _ _, _, _, h | .ptr _ _, _, _, h
-  | .none _, _, _, h | .life _ _ _, _, _, h | .nom _ _ _ _, _, _, h | .fn _ _ _, _, _, h => h
+  | .none _, _, _, h | .life _ _ _, _, _, h | .nom _ _ _ _, _, _, h | .fn _ _ _, _, _, h | .ex _ _, _, _, h => h
 
 theorem LookInv.none_rd {T₀ : Share CAtom K B} {a : Slot} {L₀ L₁ : Layout B} {ℓ : Loc} (ha : dead w a = false)
     (h : LookInv L D w (.none L₁, ℓ) (.life (.read T₀) a (.none L₀))) : False := by
   obtain ⟨R, hR, hle⟩ := h
   rw [ResF.inv_noneLeaf hR] at hle
   rcases leR_iff.1 hle w le_rfl with ⟨h, -⟩ | m
-  · simp [Share.hdR, Head.hollow, Share.hollow, ha] at h
-  · simp [Share.hdR, Head.MatchR, Head.MatchS, Head.isAbsurd, ha] at m
+  · simp [Share.hdR, Head.hollow, ha] at h
+  · simp [Share.hdR, Head.MatchS, ha] at m
 
 /-- Case 4's level-1 end: below the pins of a reference to a live reader, the pointee is a read node. -/
 theorem LookInv.rd_pointee (hD : ∀ a, D a → a ∈ w.dead) {X T₀ : Share CAtom K B} {a : Slot} {L₀ : Layout B} {ℓ : Loc}
@@ -454,8 +456,8 @@ theorem LookInv.rd_pointee (hD : ∀ a, D a → a ∈ w.dead) {X T₀ : Share CA
     · obtain ⟨R, hR, hle⟩ := h'
       have m := leR_iff.1 hle w le_rfl
       rcases ResF.inv_edit hR with rfl | ⟨R_C, rfl, _⟩ | ⟨R_C, R_σ, rfl, hd, _, _⟩
-      · simp [Share.hdR, Head.MatchR, Head.MatchS, Head.hollow, Share.hollow, Head.isAbsurd, ha, he] at m
-      · simp [Share.hdR, Head.MatchR, Head.MatchS, Head.hollow, Share.hollow, Head.isAbsurd, ha, he] at m
+      · simp [Share.hdR, Head.MatchR, Head.MatchS, Head.hollow, Share.hollow, ha, he] at m
+      · simp [Share.hdR, Head.MatchR, Head.MatchS, Head.hollow, Share.hollow, ha, he] at m
       · rw [World.dead_iff.2 (hD _ hd)] at he; cases he
     · exact (LookInv.none_rd ha (LookInv.cont he h')).elim
   · exact ⟨ρ, a₀, L₁, hX⟩

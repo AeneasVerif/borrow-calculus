@@ -44,6 +44,10 @@ class ResLaws (unf : UnfR Loc K B) where
     R = (.ptr b σ, ℓ) ∨ ∃ y X ℓ' ρ, σ = .pin y X ∧ LocGeom.addr ℓ' = y ∧ R = (.ptr b (.pin y ρ), ℓ) ∧
       unf L D (X, ℓ') (ρ, ℓ')
   inv_pin : ∀ {L D y σ ℓ R}, unf L D (.pin y σ, ℓ) R → ∃ ρ, R = (.pin y ρ, ℓ) ∧ unf L D (σ, ℓ) (ρ, ℓ)
+  inv_ex : ∀ {L D ats σ ℓ R}, unf L D (.ex ats σ, ℓ) R →
+    R = (.ex ats σ, ℓ) ∨ ∃ b n σs ρs, σ = .variant b [(n, σs)] ∧ R = (.ex ats (.variant b [(n, ρs)]), ℓ) ∧
+      ρs.length = σs.length ∧
+      ∀ i (h₁ : i < σs.length) (h₂ : i < ρs.length), unf L D (σs[i], LocGeom.cfield ℓ n i) (ρs[i], LocGeom.cfield ℓ n i)
   inv_none : ∀ {L D t P ℓ R}, unf L D (.life .none t P, ℓ) R →
     R = (.life .none t P, ℓ) ∨ ∃ c', D t.atom ∧ L t c' ∧ c'.2 = ℓ ∧ R.1.layout = P.layout ∧ R.1.isNone = false ∧
       unf L D c' R
@@ -75,6 +79,10 @@ class ResLaws (unf : UnfR Loc K B) where
       unf L D (σs[i], LocGeom.cfield ℓ n i) (ρs[i], LocGeom.cfield ℓ n i)) →
     unf L D (.variant b [(n, σs)], ℓ) (.variant b [(n, ρs)], ℓ)
   con_pin : ∀ {L D y σ ρ ℓ}, unf L D (σ, ℓ) (ρ, ℓ) → unf L D (.pin y σ, ℓ) (.pin y ρ, ℓ)
+  con_ex : ∀ {L D ats b n σs ρs ℓ}, ρs.length = σs.length →
+    (∀ i (h₁ : i < σs.length) (h₂ : i < ρs.length),
+      unf L D (σs[i], LocGeom.cfield ℓ n i) (ρs[i], LocGeom.cfield ℓ n i)) →
+    unf L D (.ex ats (.variant b [(n, σs)]), ℓ) (.ex ats (.variant b [(n, ρs)]), ℓ)
   con_editD : ∀ {L D C P e σ R_C R ℓ}, D e.atom → unf L D (C, ℓ) (R_C, ℓ) → unf L D (σ, ℓ) (R, ℓ) →
     unf L D (.life (.edit C P) e σ, ℓ) (.life (.edit R_C P) e R, ℓ)
   con_lend : ∀ {L D s X R ℓ}, unf L D (X, ℓ) (R, ℓ) → unf L D (.life .show s X, ℓ) (.life .show s R, ℓ)
@@ -93,6 +101,17 @@ theorem inv_con {σs : List (Share CAtom K B)} {b : B} {n : Nat} {ℓ : Loc} {R 
   · exact ⟨σs, rfl, rfl, fun _ _ _ => refl _⟩
   · simp only [List.cons.injEq, Prod.mk.injEq, and_true] at e
     obtain ⟨rfl, rfl⟩ := e
+    exact ⟨ρs, rfl, hl, hs⟩
+
+theorem inv_exCon {ats : List CAtom} {σs : List (Share CAtom K B)} {b : B} {n : Nat} {ℓ : Loc}
+    {R : Share CAtom K B × Loc} (h : unf L D (.ex ats (.variant b [(n, σs)]), ℓ) R) :
+    ∃ ρs, R = (.ex ats (.variant b [(n, ρs)]), ℓ) ∧ ρs.length = σs.length ∧
+      ∀ i (h₁ : i < σs.length) (h₂ : i < ρs.length),
+        unf L D (σs[i], LocGeom.cfield ℓ n i) (ρs[i], LocGeom.cfield ℓ n i) := by
+  rcases inv_ex h with rfl | ⟨b', n', σs', ρs, e, rfl, hl, hs⟩
+  · exact ⟨σs, rfl, rfl, fun _ _ _ => refl _⟩
+  · simp only [Share.variant.injEq, List.cons.injEq, Prod.mk.injEq, and_true] at e
+    obtain ⟨rfl, rfl, rfl⟩ := e
     exact ⟨ρs, rfl, hl, hs⟩
 
 theorem inv_ptrAt {σ : Share CAtom K B} {b : B} {y : Nat} {ℓ ℓ' : Loc} {R : Share CAtom K B × Loc}
@@ -144,6 +163,10 @@ def SrcHeadU (unf : UnfR Loc K B) (L : Slot → (Share CAtom K B × Loc) → Pro
   | .life (.read ρ) a κ, R => R = .life (.read ρ) a κ ∨
       ∃ ρ' L₀, κ = .none L₀ ∧ R = .life (.read ρ') a (.none L₀) ∧ unf L D (ρ, ℓ) (ρ', ℓ)
   | .pin _ _, _ => False
+  | .ex ats σ, R => R = .ex ats σ ∨ ∃ b n σs ρs, σ = .variant b [(n, σs)] ∧
+      R = .ex ats (.variant b [(n, ρs)]) ∧ ρs.length = σs.length ∧
+      ∀ i (h₁ : i < σs.length) (h₂ : i < ρs.length),
+        unf L D (σs[i], LocGeom.cfield ℓ n i) (ρs[i], LocGeom.cfield ℓ n i)
   | σ, R => R = σ
 
 namespace ResLaws
@@ -164,6 +187,10 @@ theorem srcHeadU_of {d : CAtom → Bool} (hD : ∀ e : Slot, D e.atom → d e = 
   | nom b k ats σs => exact fst_of (inv_rigid trivial h)
   | fn n ats b => exact fst_of (inv_rigid trivial h)
   | pin x τ => exact (hp x τ rfl).elim
+  | ex ats σ' =>
+    rcases inv_ex h with rfl | ⟨b, n, σs, ρs, e, rfl, hl, hs⟩
+    · exact .inl rfl
+    · exact .inr ⟨b, n, σs, ρs, e, rfl, hl, hs⟩
   | tuple σs =>
     obtain ⟨ρs, rfl, hl, hs⟩ := inv_tuple h
     exact ⟨ρs, rfl, hl, hs⟩
@@ -177,7 +204,7 @@ theorem srcHeadU_of {d : CAtom → Bool} (hD : ∀ e : Slot, D e.atom → d e = 
       intro ℓ' hy
       obtain ⟨ρ, rfl, h'⟩ := inv_ptrAt hy h
       exact ⟨ρ, rfl, h'⟩
-    | val _ | empty _ | tuple _ | variant _ _ | ptr _ _ | none _ | life _ _ _ | nom _ _ _ _ | fn _ _ _ =>
+    | val _ | empty _ | tuple _ | variant _ _ | ptr _ _ | none _ | life _ _ _ | nom _ _ _ _ | fn _ _ _ | ex _ _ =>
       exact fst_of (kinds_unpinned (fun _ _ e => by cases e) h)
   | life π a κ =>
     cases π with
@@ -255,6 +282,11 @@ instance resLawsR : ResLaws (unfR (Loc := Loc) (K := K) (B := B)) where
     rw [unfR_eta h]
     obtain ⟨ρ, e, h'⟩ := ResF.inv_pin h.2
     exact ⟨ρ, by rw [e], ⟨rfl, h'⟩⟩
+  inv_ex h := by
+    rw [unfR_eta h]
+    rcases ResF.inv_ex h.2 with e | ⟨b, n, σs, ρs, eσ, e, hl, hs⟩
+    · exact .inl (by rw [e])
+    · exact .inr ⟨b, n, σs, ρs, eσ, by rw [e], hl, fun i h₁ h₂ => ⟨rfl, hs i h₁ h₂⟩⟩
   inv_none {L D t P ℓ R} h := by
     rcases ResF.inv_none h.2 with e | ⟨c', hd, hL, hl, hlay, hn, h'⟩
     · rw [unfR_eta h]; exact .inl (by rw [e])
@@ -288,12 +320,15 @@ instance resLawsR : ResLaws (unfR (Loc := Loc) (K := K) (B := B)) where
   con_tuple hl hs := ⟨rfl, .tuple hl fun i h₁ h₂ => (hs i h₁ h₂).2⟩
   con_con hl hs := ⟨rfl, .con hl fun i h₁ h₂ => (hs i h₁ h₂).2⟩
   con_pin h := ⟨rfl, .pin h.2⟩
+  con_ex hl hs := ⟨rfl, .ex hl fun i h₁ h₂ => (hs i h₁ h₂).2⟩
   con_editD hd h₁ h₂ := ⟨rfl, .editD hd h₁.2 h₂.2⟩
   con_lend h := ⟨rfl, .lend h.2⟩
   isNone_false {L D c R} h hn := by
     obtain ⟨R, ℓ⟩ := R
     obtain ⟨-, h⟩ := h
-    cases h <;> first | exact hn | rfl | assumption
+    cases hr : R.isNone
+    · rfl
+    · rw [ResF.none_inv h hr] at hn; cases hn
 
 end Real
 

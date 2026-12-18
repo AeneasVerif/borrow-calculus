@@ -295,7 +295,8 @@ $
       $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
         = #dfield($T_d$, "typeVars").#kw("length")
         quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
-      $n < #dfield($T_d$, "constructors").#kw("length")$,
+      $n < #dfield($T_d$, "constructors").#kw("length")
+        quad #dconsexists($T_d$, $n$) = []$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
       $#ov($upsilon_k$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
@@ -310,7 +311,8 @@ $
       name: [Subtype-Adt-Struct],
       $#dlookup($cal(D)$, $Tau$) = T_d$,
       $#ov($alpha^?_i$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
-      $#dfield($T_d$, "constructors").#kw("length") = 1$,
+      $#dfield($T_d$, "constructors").#kw("length") = 1
+        quad #dconsexists($T_d$, $0$) = []$,
       $#ov($tau_j$).#kw("length") = #ov($tau'_j$).#kw("length")
         = #dfield($T_d$, "typeVars").#kw("length")
         quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
@@ -426,6 +428,8 @@ $
         = #dfield($T_d$, "typeVars").#kw("length")
         quad forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
       $V.#kw("length") = #dfield($T_d$, "constructors").#kw("length")$,
+      $forall n, #ov($upsilon_k$). quad #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) arrow.r.double
+        #dconsexists($T_d$, $n$) = []$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
       $forall n, #ov($upsilon_k$). quad #vlookup($V$, $n$) = #psome($#ov($upsilon_k$)$) arrow.r.double
@@ -983,7 +987,8 @@ recursive.
       $#dlookup($cal(D)$, $Tau$) = T_d$,
       $#dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?_i$).#kw("length")
         quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau_j$).#kw("length")$,
-      $#dfield($T_d$, "constructors").#kw("length") = 1$,
+      $#dfield($T_d$, "constructors").#kw("length") = 1
+        quad #dconsexists($T_d$, $0$) = []$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
       $forall k < #dcons($T_d$, $0$).#kw("fields").#kw("length"),

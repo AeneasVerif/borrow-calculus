@@ -22,7 +22,6 @@ variable [Adts]
 open BorrowCheck.BC FromBC BorrowCheck.BL.Clock BorrowCheck.BL.RawI BorrowCheck.BL.IslandsI
 open BorrowCheck.PL.Logic (PLHeapGS WpGS stateInterp)
 open Iris Iris.BI
-open Sound (unfold_adt)
 
 /-- A projection below a shared reference through tuple fields, constructor fields, boxes, shared and mutable
     references, ended mutable loans, shared loans and reserved loans, with its path in BC and its narrowing path. -/
@@ -70,6 +69,7 @@ theorem declAlts_tags_nodup {A : Type} (T_d : TypeDecl) (ss : List Shape) (sks :
 /-- L1: the inner projection to a declared type with a constructor is a nom-last narrowing path of the share. -/
 theorem innerPath_narrowPathL {D : DeclCtx} [AdtsDecls D] {ι : Interp CAtom} {T : String} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {τs : List Ty} (hT : D.HasTypeDecl T T_d) (hne : T_d.constructors ≠ [])
+    (hz : ∀ C ∈ T_d.constructors, C.exists = [])
     {τ : Ty} {P : List Proj} {Pi : PathElems} {ns : List NStep}
     {Γ₀ : LftCtx} (h : InnerPath Γ₀ τ P Pi (.adt T (αs.map LftVar.ofOpt) τs) ns) (hF : τ.Formed D) :
     (shareIn ι τ).NarrowPathL ns := by
@@ -78,11 +78,12 @@ theorem innerPath_narrowPathL {D : DeclCtx} [AdtsDecls D] {ι : Interp CAtom} {T
   | base =>
     subst e
     rw [shareIn_adt']
-    refine .nom ?_ ?_
-    · rw [List.cons_append, unfold_adt hT]
+    refine .nom ?_ ?_ ?_
+    · rw [unfoldEx_shareIn_adt hT, declAltsEx_allZero_iff]; exact hz
+    · rw [unfold_shareIn_adt hT αs τs hz]
       unfold declAlts
       simpa using hne
-    · rw [List.cons_append, unfold_adt hT]
+    · rw [unfold_shareIn_adt hT αs τs hz]
       exact declAlts_tags_nodup ..
   | @field τs' i _ _ _ _ hi _ ih =>
     rw [shareIn_tuple]
@@ -453,7 +454,8 @@ theorem innerPath_loanAtom {D : DeclCtx} {Γ₀ : LftCtx} {ι : Interp CAtom} {�
 /-- The reference narrowed along the inner projection is at the share of BC's written type. -/
 theorem narrowAt_write {D : DeclCtx} [AdtsDecls D] (hD : D.WellFormed) {ι : Interp CAtom} {T : String}
     {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Ty} (hT : D.HasTypeDecl T T_d)
-    (hlen : τs.length = T_d.typeVars.length) {k : Nat} {τ : Ty} {P : List Proj} {Pi : PathElems}
+    (hlen : τs.length = T_d.typeVars.length) (hz : ∀ C ∈ T_d.constructors, C.exists = [])
+    {k : Nat} {τ : Ty} {P : List Proj} {Pi : PathElems}
     {ns : List NStep} {Γ₀ : LftCtx} (h : InnerPath Γ₀ τ P Pi (.adt T (αs.map LftVar.ofOpt) τs) ns) (hF : τ.Formed D) :
     ∀ {U' : Share CAtom BCK BC.Shape} {τ' : Ty}, (shareIn ι τ).NarrowAt ns k U' →
       Ty.Write τ Pi (.cons T k τs ((T_d.ctor k).types.map (Ty.subst (T_d.substParams αs τs)))) τ' →
@@ -467,9 +469,9 @@ theorem narrowAt_write {D : DeclCtx} [AdtsDecls D] (hD : D.WellFormed) {ι : Int
     rw [write_nil_inv hW]
     rw [shareIn_adt'] at hN
     generalize eU : Leaf.unfold (Shape.adt T (τs.map ι.shapeOf)) (.args (ι.argSks τs)) (ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)) = alts
-    have ealts : alts = instAlts ι T_d αs τs := by rw [← eU, unfold_shareIn_adt hT, declAlts_eq hD hT hlen]
+    have ealts : alts = instAlts ι T_d αs τs := by rw [← eU, unfold_shareIn_adt hT αs τs hz, declAlts_eq hD hT hlen]
     cases hN with
-    | nom hN =>
+    | nom _ hN =>
     rw [eU] at hN
     cases hN with
     | here hm =>
@@ -552,7 +554,8 @@ theorem narrowAt_write {D : DeclCtx} [AdtsDecls D] (hD : D.WellFormed) {ι : Int
 
 theorem narrowAt_ctor_lt {D : DeclCtx} [AdtsDecls D] (hD : D.WellFormed) {ι : Interp CAtom} {T : String}
     {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Ty} (hT : D.HasTypeDecl T T_d)
-    (hlen : τs.length = T_d.typeVars.length) {k : Nat} {τ : Ty} {P : List Proj} {Pi : PathElems}
+    (hlen : τs.length = T_d.typeVars.length) (hz : ∀ C ∈ T_d.constructors, C.exists = [])
+    {k : Nat} {τ : Ty} {P : List Proj} {Pi : PathElems}
     {ns : List NStep} {Γ₀ : LftCtx} (h : InnerPath Γ₀ τ P Pi (.adt T (αs.map LftVar.ofOpt) τs) ns) (hF : τ.Formed D) :
     ∀ {U' : Share CAtom BCK BC.Shape}, (shareIn ι τ).NarrowAt ns k U' → k < T_d.constructors.length := by
   revert hF
@@ -563,9 +566,9 @@ theorem narrowAt_ctor_lt {D : DeclCtx} [AdtsDecls D] (hD : D.WellFormed) {ι : I
     intro hF U' hN
     rw [shareIn_adt'] at hN
     generalize eU : Leaf.unfold (Shape.adt T (τs.map ι.shapeOf)) (.args (ι.argSks τs)) (ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)) = alts
-    have ealts : alts = instAlts ι T_d αs τs := by rw [← eU, unfold_shareIn_adt hT, declAlts_eq hD hT hlen]
+    have ealts : alts = instAlts ι T_d αs τs := by rw [← eU, unfold_shareIn_adt hT αs τs hz, declAlts_eq hD hT hlen]
     cases hN with
-    | nom hN =>
+    | nom _ hN =>
     rw [eU] at hN
     cases hN with
     | here hm =>
@@ -743,17 +746,21 @@ theorem place_shr_agree {S : PL.State} {x : String} {P₁ P₂ : List Proj} {ns 
 
 section RefCell
 
-variable [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
+variable [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
 
-/-- A declared type seen: the head of its constructor observed in the state. -/
-theorem seen_look_nom {b : BC.Shape} {ats : List CAtom} {σs : List (Share CAtom BCK BC.Shape)} (S : PL.State) :
+/-- A declared type (with no existential constructors) seen: the head of its constructor observed in the state. -/
+theorem seen_look_nom {b : BC.Shape} {ats : List CAtom} {σs : List (Share CAtom BCK BC.Shape)} (S : PL.State)
+    (hz : NomAlt.allZero (Leaf.unfoldEx b kc ats σs) = true) :
     LookS (GF := GF) D S (fun ℓ => ∃ T n τs vs, PL.Logic.StateReadC S ℓ.path ℓ.kind.tags (.adt T n τs vs))
       (.nom b kc ats σs) := by
   intro Bk ℓ
   have h1 : emp ⊢@{tProp GF CI} leF ((.nom b kc ats σs : Share CAtom BCK BC.Shape), ℓ) (.variant b (Leaf.unfold b kc ats σs), ℓ) :=
-    leF_of_spec (GF := GF) (fun _ => nom_leHf_unfold) rfl
+    leF_of_spec (GF := GF) (fun _ => nom_leHf_unfold hz) rfl
   have h2 : emp ⊢@{tProp GF CI} leF ((.variant b (Leaf.unfold b kc ats σs) : Share CAtom BCK BC.Shape), ℓ) (.nom b kc ats σs, ℓ) :=
-    leF_of_spec (GF := GF) (fun _ => unfold_leHf_nom) rfl
+    leF_of_spec (GF := GF) (fun _ => unfold_leHf_nom hz) rfl
   iintro ⟨HS, H⟩
   ihave H := (seen_sub (GF := GF) (Loc := PLoc) (Bk := Bk) (σ := .nom b kc ats σs) (σ' := .variant b (Leaf.unfold b kc ats σs))
     (ℓ := ℓ)) $$ [H]
@@ -774,10 +781,11 @@ theorem seen_look_nom {b : BC.Shape} {ats : List CAtom} {σs : List (Share CAtom
 
 /-- A declared type without constructors is never seen. -/
 theorem seen_look_void {b : BC.Shape} {ats : List CAtom} {σs : List (Share CAtom BCK BC.Shape)} (S : PL.State)
+    (hz : NomAlt.allZero (Leaf.unfoldEx b kc ats σs) = true)
     (h : Leaf.unfold b kc ats σs = []) : LookS (GF := GF) D S (fun _ => False) (.nom b kc ats σs) := by
   intro Bk ℓ
   have h1 : emp ⊢@{tProp GF CI} leF ((.nom b kc ats σs : Share CAtom BCK BC.Shape), ℓ) (.variant b [], ℓ) := by
-    rw [← h]; exact leF_of_spec (GF := GF) (fun _ => nom_leHf_unfold) rfl
+    rw [← h]; exact leF_of_spec (GF := GF) (fun _ => nom_leHf_unfold hz) rfl
   exact (sep_elim_right.trans ((emp_sep.2.trans (sep_mono_left h1)).trans seen_sub)).trans
     ((seen_void (GF := GF)).trans (IslandsG.upd_mono false_elim))
 
@@ -821,8 +829,27 @@ end RefCell
 
 section MatchShr
 
-variable [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
+variable [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
   {hD : D.WellFormed}
+
+open Timed in
+theorem lives_openDead {ι : Interp CAtom} {Γ : LftCtx} :
+    Lives (GF := GF) (C := CI) ι Γ ⊢@{tProp GF CI} iprop(□ (∀ a, ⌜liveIn ι Γ a⌝ → Timed.openable a) ∗
+      □ (∀ a, ⌜∃ α, LftDead Γ α ∧ (ι.lft α).atom = a⌝ → †a)) := by
+  unfold Lives
+  iintro ⟨#H, #H'⟩
+  isplitl []
+  · imodintro
+    iintro %a %⟨β, hβ, e⟩
+    subst e
+    iapply H; ipureintro; exact hβ
+  · imodintro
+    iintro %a %⟨α, hα, e⟩
+    subst e
+    iapply H'; ipureintro; exact hα
 
 open Timed in
 theorem lives_liveDead {ι : Interp CAtom} {Γ : LftCtx} :
@@ -834,6 +861,7 @@ theorem lives_liveDead {ι : Interp CAtom} {Γ : LftCtx} :
   · imodintro
     iintro %a %⟨β, hβ, e⟩
     subst e
+    iapply (Timed.openable_alive (a := (ι.lft (some β)).atom) : _ ⊢@{tProp GF CI} _)
     iapply H; ipureintro; exact hβ
   · imodintro
     iintro %a %⟨α, hα, e⟩
@@ -855,9 +883,10 @@ theorem stmtI_matchAdtVoid (O : PlaceOracle GF D) (hE : ClExists GF CI interpI)
   unfold plFrame
   iintro HS ⟨HC, ⟨Hc, %hn, #HLf⟩, HCl⟩
   imod (env_lookI O hE hp hok.ok hn (envSolid_of_agree hA Ω) S (by
+      have hz0 : ∀ C ∈ T_d.constructors, C.exists = [] := fun _ h => by simp [hemp] at h
       rw [shareIn_adt']
-      refine seen_look_void (GF := GF) (D := D) S ?_
-      rw [unfold_shareIn_adt hT]
+      refine seen_look_void (GF := GF) (D := D) S (by rw [unfoldEx_shareIn_adt hT, declAltsEx_allZero_iff]; exact hz0) ?_
+      rw [unfold_shareIn_adt hT αs τs hz0]
       unfold declAlts
       simp [hemp])) $$ [HS HCl] with ⟨%hr, HS, HCl⟩
   · iframe
@@ -872,7 +901,8 @@ theorem stmtI_matchAdtShr (O : PlaceOracle GF D) (hE : ClExists GF CI interpI)
     {αs : List (Option Lifetime)} {σ : Subst} {Ωs : (k : Nat) → k ∈ branches → Env}
     {Outs : (k : Nat) → k ∈ branches → Set Outcome}
     (h₁ : s = .match p branches) (hp : O.ok Γ Ω p .immut (.adt T (αs.map LftVar.ofOpt) τs) π)
-    (hT : D.HasTypeDecl T T_d) (hcov : ∀ n < T_d.constructors.length, n ∈ branches) (hσ : σ = T_d.substParams αs τs)
+    (hT : D.HasTypeDecl T T_d) (hz : ∀ C ∈ T_d.constructors, C.exists = [])
+    (hcov : ∀ n < T_d.constructors.length, n ∈ branches) (hσ : σ = T_d.substParams αs τs)
     (hw : ∀ k (hk : k ∈ branches), Env.Write Ω π (.cons T k τs ((T_d.ctor k).types.map (Ty.subst σ))) (Ωs k hk))
     (hsub : ∀ k (hk : k ∈ branches), Outs k hk ⊆ Out)
     (hb : ∀ k (hk : k ∈ branches), SemBI GF D hD Δ Γ (Ωs k hk) branches[k] (Outs k hk))
@@ -891,7 +921,7 @@ theorem stmtI_matchAdtShr (O : PlaceOracle GF D) (hE : ClExists GF CI interpI)
   have hlen : τs.length = T_d.typeVars.length :=
     (((Ty.Formed.adt_iff ..).1 (Inv.placeProj_formed hok.2.1 (O.toBC hp))).1 T_d hT).2.symm
   have hFr : τ_r.Formed D := (Ty.Formed.shrBorrow_iff ..).1 (Inv.placeProj_formed hok.2.1 (O.toBC hp₁))
-  have hnp : (shareIn ι τ_r).NarrowPathL ns := innerPath_narrowPathL hT hne' hin hFr
+  have hnp : (shareIn ι τ_r).NarrowPathL ns := innerPath_narrowPathL hT hne' hz hin hFr
   simp only [Statement.subst]
   refine PL.Logic.wp_match_dep (R := fun c => iprop(∃ hc : c ∈ branches, ▷ ContractsI GF D hD ∗
       plFrame D σ' E (Ωs c hc) ∗ ClG ι F Γ iprop(envOwnI GF D (envLoc E) ι (Ωs c hc) ∗ J))) (fun S => ?_) (fun c b hbc => ?_)
@@ -905,7 +935,8 @@ theorem stmtI_matchAdtShr (O : PlaceOracle GF D) (hE : ClExists GF CI interpI)
   unfold plFrame
   iintro HS ⟨HC, ⟨Hc, %hn, #HLf⟩, HCl⟩
   imod (env_lookI O hE hp hok.ok hn (envSolid_of_agree hA Ω) S (by
-      rw [shareIn_adt']; exact seen_look_nom (GF := GF) (D := D) S)) $$ [HS HCl] with ⟨%hr, HS, HCl⟩
+      rw [shareIn_adt']; exact seen_look_nom (GF := GF) (D := D) S
+        (by rw [unfoldEx_shareIn_adt hT, declAltsEx_allZero_iff]; exact hz))) $$ [HS HCl] with ⟨%hr, HS, HCl⟩
   · iframe
   icases +keep PL.Logic.curEnv_agree (D := D) $$ HS Hc with %hEnv
   obtain ⟨ℓ', hR', T', n, τs', vs', hrd⟩ := hr
@@ -1000,13 +1031,13 @@ theorem stmtI_matchAdtShr (O : PlaceOracle GF D) (hE : ClExists GF CI interpI)
   obtain ⟨-, hvv⟩ := PL.Logic.StateReadC.deterministic hrd (hpath ▸ hrv)
   simp only [PL.Value.adt.injEq] at hvv
   obtain ⟨-, rfl, -, -⟩ := hvv
-  have hkl := narrowAt_ctor_lt hD hT hlen hin hFr hN
+  have hkl := narrowAt_ctor_lt hD hT hlen hz hin hFr hN
   have hc : n ∈ branches := hcov n hkl
   have hwn := hw n hc
   rw [hπ] at hwn
   obtain ⟨υ', hυ, hW₁⟩ := envPlaceProj_write_split (O.toBC hp₁) hwn
   obtain ⟨τ_r', rfl, hW₂⟩ := write_shrBorrow_inv hυ
-  have hU := narrowAt_write hD hT hlen hin hFr hN hW₂
+  have hU := narrowAt_write hD hT hlen hz hin hFr hN hW₂
   subst hU
   have hsh : τ_r'.shape = τ_r.shape := innerPath_write_shape hin hW₂ (by simp [Ty.shape])
   have eO : RawI.ownO (GF := GF) g (.ptr (.shrBorrow (ι.shapeOf τ_r))

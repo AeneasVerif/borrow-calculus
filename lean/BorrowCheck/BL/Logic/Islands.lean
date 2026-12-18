@@ -266,14 +266,21 @@ class IslandsG (GF : BundledGFunctors) (C : Type) [DecidableEq C] [Codes World C
   fin_persistent (t : Slot) (c : C) (f : Finset (Islands2.End C)) : Persistent (IslandsTok.FinR (GF := GF) t c f)
   lvl_agree {s : Slot} {l l' : ℚ} {p p' : C} :
     IslandsTok.LvlR (GF := GF) s l p ∗ IslandsTok.LvlR s l' p' ⊢ ⌜l = l' ∧ p = p'⌝
-  /-- Lend at a live atom a content at its own code, at any promise. -/
-  lend {a : Atom} {c : C} (p : C) {l : ℚ} :
-    alive a ∗ GuardC l (SeatCodes.seat p) c (interp c) ⊢
-      updOf U iprop(∃ s, ⌜s.atom = a⌝ ∧ (Key s .edit c p ∗ Claim s p ∗ liftI (IslandsTok.LvlR s l p)))
-  /-- Open a live edit island: its content comes out at its code. -/
-  take {s : Slot} {c p : C} {l : ℚ} :
-    alive s.atom ∗ Key s .edit c p ∗ liftI (IslandsTok.LvlR s l p) ⊢
-      updOf U iprop(SeatedC l (SeatCodes.seat p) c (interp c) ∗ Hole s (.key .edit c p))
+  /-- Capability permitting edit-island operations (`lend`, `take`, `own_mark`) on non-hidden atoms.
+      Default: `Unit` / `emp` / `True` (base model without hidden existentials). -/
+  OpenCap : Type := Unit
+  OpenR : OpenCap → IProp GF := fun _ => emp
+  OpenOk : OpenCap → Atom → Prop := fun _ _ => True
+  /-- Lend at a live non-sealed atom a content at its own code, at any promise. -/
+  lend {a : Atom} {c : C} (p : C) {l : ℚ} {κ : OpenCap} :
+    OpenOk κ a →
+    liftI (OpenR κ) ∗ openable a ∗ GuardC l (SeatCodes.seat p) c (interp c) ⊢
+      updOf U iprop(liftI (OpenR κ) ∗ ∃ s, ⌜s.atom = a⌝ ∧ (Key s .edit c p ∗ Claim s p ∗ liftI (IslandsTok.LvlR s l p)))
+  /-- Open a live non-sealed edit island: its content comes out at its code. -/
+  take {s : Slot} {c p : C} {l : ℚ} {κ : OpenCap} :
+    OpenOk κ s.atom →
+    liftI (OpenR κ) ∗ openable s.atom ∗ Key s .edit c p ∗ liftI (IslandsTok.LvlR s l p) ⊢
+      updOf U iprop(liftI (OpenR κ) ∗ SeatedC l (SeatCodes.seat p) c (interp c) ∗ Hole s (.key .edit c p))
   /-- Close an edit key with a new content, registered at its own code. -/
   put {s : Slot} {c p c' : C} {l : ℚ} :
     Hole s (.key .edit c p) ∗ liftI (IslandsTok.LvlR s l p) ∗ GuardC l (SeatCodes.seat p) c' (interp c') ⊢
@@ -329,11 +336,19 @@ class IslandsG (GF : BundledGFunctors) (C : Type) [DecidableEq C] [Codes World C
   run {w : World} {P : tProp GF C} : Cl w (updOf U P) ⊢ |==> Cl w P
   get {w : World} {P : tProp GF C} : Cl w P ⊢ Cl w iprop(now (· = w) ∗ P)
   cl_embed {w : World} {R : IProp GF} {P : tProp GF C} : Cl w iprop(liftI R ∗ P) ⊣⊢ R ∗ Cl w P
-  tick_killX {w : World} {P : tProp GF C} (A : Finset Atom) (Zs : List (Slot × C × Finset (Islands2.End C))) :
-    Cl w iprop(([∗list] z ∈ Zs, liftI (IslandsTok.FinR (GF := GF) z.1 z.2.1 z.2.2)) ∗
-      only (fun w e => Islands2.ReadyNewX (fun t c => ∃ f, (t, c, f) ∈ Zs) (IWorld.dead w ·) (killT A w)
-        (Newly w (killT A w)) e) (tick (killT A) P)) ⊢ |==> Cl (killT A w) P
-  tick_constrain {w : World} {P : tProp GF C} (a b : Atom) : b ∉ w.dead →
+  /-- Capability permitting `tick_killX` across parked caller frames.
+      Default: `Unit` / `emp` / `True` (base model without parked frames). -/
+  KillCap : Type := Unit
+  KillR : KillCap → IProp GF := fun _ => emp
+  KillOk : KillCap → World → Finset Atom → Prop := fun _ _ _ => True
+  tick_killX {w : World} {P : tProp GF C} (A : Finset Atom) (Zs : List (Slot × C × Finset (Islands2.End C)))
+      {κ : KillCap} :
+      KillOk κ w A →
+      Cl w iprop(liftI (KillR κ) ∗ ([∗list] z ∈ Zs, liftI (IslandsTok.FinR (GF := GF) z.1 z.2.1 z.2.2)) ∗
+        only (fun w e => Islands2.ReadyNewX (fun t c => ∃ f, (t, c, f) ∈ Zs) (IWorld.dead w ·) (killT A w)
+          (Newly w (killT A w)) e) (tick (killT A) P)) ⊢
+        |==> Cl (killT A w) iprop(liftI (KillR κ) ∗ P)
+  tick_constrain {w : World} {P : tProp GF C} (a b : Atom) : b ∉ w.dead → b ∉ w.hid →
     Cl w (tick (IWorld.constrain · a b) P) ⊢ |==> Cl (IWorld.constrain w a b) P
   /-- A fresh atom that no end held mentions. -/
   fresh {w : World} {P : tProp GF C} (X : Finset Atom) :
@@ -348,7 +363,10 @@ export IslandsG (Cl)
     is an inert key through an unfolding (`inertX`). Model: `retag` between `edit` and `own`, `PartLog.ownDead`. -/
 class IslandsO (GF : BundledGFunctors) (C : Type) [DecidableEq C] [Codes World C] [IslandsTok GF C]
     (interp : outParam (C → tProp GF C)) {X : outParam Type} [SeatCodes C X] [IslandsG GF C interp] where
-  own_mark {s : Slot} {c p : C} : alive s.atom ∗ Key s .edit c p ⊢ updOf (IslandsG.U (interp := interp)) (KeyO s c p)
+  own_mark {s : Slot} {c p : C} {κ : IslandsG.OpenCap (interp := interp)} :
+    IslandsG.OpenOk (interp := interp) κ s.atom →
+    liftI (IslandsG.OpenR (interp := interp) κ) ∗ openable s.atom ∗ Key s .edit c p ⊢
+      updOf (IslandsG.U (interp := interp)) iprop(liftI (IslandsG.OpenR (interp := interp) κ) ∗ KeyO s c p)
   own_unmark {s : Slot} {c p : C} : alive s.atom ∗ KeyO s c p ⊢ updOf (IslandsG.U (interp := interp)) (Key s .edit c p)
   own_inertX {s : Slot} {c p : C} :
     dead s.atom ∗ KeyO s c p ⊢ updOf (IslandsG.U (interp := interp))

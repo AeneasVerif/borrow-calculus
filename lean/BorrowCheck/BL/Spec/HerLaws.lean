@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.BL.Spec.Her
 public import BorrowCheck.BL.Spec.ForgSteps
+public import BorrowCheck.BL.Spec.DueK
 
 @[expose] public section
 
@@ -45,6 +46,33 @@ end Dues
 def Share.SettlesH (v : W) (σ : Share A K B) : Prop :=
   ∀ π k C P, (π, k, (C, P)) ∈ σ.duesP (dead v) → LeHf v C P
 
+/-- Live-existential settlement at `LeHf`: every due along a path whose existential witnesses are
+    all alive in `v` is settled in `LeHf v`. Used by `EndableSemHf`. -/
+def Share.SettlesLiveH (v : W) (σ : Share A K B) : Prop :=
+  ∀ π k C P, (π, k, (C, P)) ∈ σ.duesP (dead v) → PStep.ExAlive π → LeHf v C P
+
+theorem Share.SettlesH.settlesLiveH {v : W} {σ : Share A K B} (h : σ.SettlesH v) : σ.SettlesLiveH v :=
+  fun π k C P hm _ => h π k C P hm
+
+theorem Share.settlesLiveH_ex_iff {v : W} {as : List A} {σ : Share A K B}
+    (hal : ∀ a ∈ as, dead v a = false) : (Share.ex as σ).SettlesLiveH v ↔ σ.SettlesLiveH v := by
+  have hall : as.all (fun a => !dead v a) = true := List.all_eq_true.2 fun a ha => by simp [hal a ha]
+  constructor
+  · intro h π k C P hm hp
+    exact h (.ex true :: π) k C P (hall ▸ Share.DueP.ex hm) ⟨rfl, hp⟩
+  · intro h π k C P hm hp
+    cases hm with
+    | ex hm' => exact h _ k C P hm' hp.2
+
+theorem Share.settlesLiveH_ex_dead {v : W} {as : List A} {σ : Share A K B} {a : A}
+    (ha : a ∈ as) (hd : dead v a = true) : (Share.ex as σ).SettlesLiveH v := by
+  intro π k C P hm hp
+  cases hm with
+  | ex _ =>
+    have h1 : (as.all fun x => !dead v x) = true := hp.1
+    have h2 := List.all_eq_true.1 h1 a ha
+    simp [hd] at h2
+
 def Share.FundedH (w : W) (σ : Share A K B) : Prop := ∀ v, w ≤ v → σ.SettlesH v
 
 def Share.DroppableH (w : W) (σ : Share A K B) : Prop := LeHf w σ (.empty σ.layout)
@@ -55,6 +83,10 @@ variable {X : Rel W A K B} {w v : W} {σ τ T : Share A K B} {L : Layout B} {a :
 theorem settle_antitoneH (h : w ⊩ σ ≤ₕ τ) (hv : w ≤ v) (hτ : τ.SettlesH v) : σ.SettlesH v :=
   fun π k C P hm => ((leHf_iff.1 h).2 v hv π k C P hm).elim id
     fun ⟨_, _, hm', h1, h2⟩ => leHf_trans (leHf_trans h1 (hτ _ _ _ _ hm')) h2
+
+theorem Share.settleLive_antitoneH (h : w ⊩ σ ≤ₕ τ) (hv : w ≤ v) (hτ : τ.SettlesLiveH v) : σ.SettlesLiveH v :=
+  fun π k C P hm hp => ((leHf_iff.1 h).2 v hv π k C P hm).elim id
+    fun ⟨_, _, hm', h1, h2⟩ => leHf_trans (leHf_trans h1 (hτ _ _ _ _ hm' hp)) h2
 
 theorem PayCl.of_fundedH (h : σ.FundedH w) : PayCl LeHf w σ τ :=
   fun v hv π k C P hm => .inl (h v hv π k C P hm)
@@ -115,6 +147,27 @@ theorem leHf_show_iff :
       rwa [Share.hd_dead ha, Share.hdR_show]
 
 end Settle
+
+def Share.SettlesOnKH (v : W) (N : A → Bool) (σ : Share A K B) : Prop :=
+  ∀ o, σ.DueK N o → LeHf v o.1 o.2
+
+theorem Share.SettlesOnKH.mono {v : W} {N N' : A → Bool} {σ : Share A K B}
+    (hN : ∀ a, N a → N' a) (h : σ.SettlesOnKH v N') : σ.SettlesOnKH v N :=
+  fun o ho => h o (ho.mono hN)
+
+theorem settlesOnKH_of_settlesH {v : W} {N : A → Bool} {σ : Share A K B}
+    (hN : ∀ a, N a → dead v a) (h : σ.SettlesH v) : σ.SettlesOnKH v N :=
+  fun o ho => by
+    obtain ⟨π, k, hm⟩ := Share.Due.posn (Share.dues_mono hN ho.toDue)
+    exact h π k o.1 o.2 hm
+
+theorem settlesOnKH_supp [DecidableEq A] {v : W} {N : A → Bool} {σ : Share A K B}
+    (h : ∀ a, N a → σ.duesK (fun x => decide (x = a)) = ∅) :
+    σ.SettlesOnKH v N := fun o ho => by
+  obtain ⟨a, ha, h'⟩ := Share.dueK_atom (d := N) (σ := σ) ho
+  have hm : o ∈ σ.duesK (fun x => decide (x = a)) := h'
+  rw [h a ha] at hm
+  exact hm.elim
 
 instance : BaseOrd (LeHf (W := W) (A := A) (K := K) (B := B)) :=
   ⟨leHf_refl, fun _ _ _ => layout_eq_of_leHf,

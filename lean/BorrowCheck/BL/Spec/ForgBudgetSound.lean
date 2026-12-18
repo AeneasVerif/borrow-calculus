@@ -202,15 +202,16 @@ theorem subGN_adt {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty} {T : String} {T_d
     (fun w' x y h v' hv' k' hk' => h.2.2.2.1 k' (hk'.trans hk) v' (h.1.trans hv')) hv ho le_rfl cg,
     fun v hv hΑ => ⟨hin' v hv hΑ, fun u hu => ⟨?_, leR_iff.1 hR u (hv.trans hu)⟩⟩⟩
   have hu' : w ≤ u := hv.trans hu
-  rw [Share.hd_nom, Share.hd_nom, List.cons_append, List.cons_append, unfold_adt hd, unfold_adt hd]
-  exact alts_match ((fieldsV (bs := ArgLeafN D G n w) hD hd N.2 N'.2 hlα hlσ
+  simp only [Share.hd, List.cons_append, unfoldEx_adt hd]
+  exact nomAlts_match ((fieldsVEx (bs := ArgLeafN D G n w) hD hd N.2 N'.2 hlα hlσ
     (fun i h₁ h₂ _ => (hα' i h₁ h₂).future hu')
     (hfL u hu') (hbL u hu') hp hp (fun q F hF hfn hq => (congrArg₂ (Cg D (ArgLeafN D G n w) u) (eL hF) (eR hF)).mpr
       (.base (let A := (hfA hF hfn).1 hq; ⟨hu', candLeaf_of_argSN hu' A, A⟩)))
     (fun q F hF hfn hq => (congrArg₂ (Cg D (ArgLeafN D G n w) u) (eR hF) (eL hF)).mpr
-      (.base (let A := (hfA hF hfn).2 hq; ⟨hu', candLeaf_of_argSN hu' A, A⟩)))).imp fun _ _ h => ⟨h.1, h.2.imp fun x y g =>
-      ⟨.single (.inl ⟨u, le_rfl, hX u x y g⟩), Cg.layout_eq (hlay u) g, Cg.silent hsil hhol g u le_rfl,
-        fun hc gx => hc (Cg.gap hD hsil hhol hbG le_rfl gx g)⟩⟩)
+      (.base (let A := (hfA hF hfn).2 hq; ⟨hu', candLeaf_of_argSN hu' A, A⟩)))).imp fun _ _ h => ⟨h.1, h.2.imp fun hm f γs =>
+      (f γs).imp fun x y g =>
+        ⟨.single (.inl ⟨u, le_rfl, hX u x y g⟩), Cg.layout_eq (hlay u) g, Cg.silent hsil hhol g u le_rfl,
+          fun hc gx => hc (Cg.gap hD hsil hhol hbG le_rfl gx g)⟩⟩)
 
 end AdtN
 
@@ -350,19 +351,19 @@ theorem subGN_sound_wf {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {τ τ' : T
     intro _ _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 ih5 hm ha hb
     exact subGN_cons hmono p0 p1 p2 p3 p4 (fun k hk => ih5 k hk (by mode_ns) (by wf_tac) (by wf_tac)) (hG (.cons p0 p1 p2 p3 p4 p5) hm ha)
   case s_consAdt =>
-    intro _ _ _ _ _ T T_d n αs' τs τs' υs σ p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 ih10 hm ha hb
-    have hG' := hG (.consAdt p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10) hm ha
+    intro _ _ _ _ _ T T_d n αs' τs τs' υs σ p0 p1 p2 p3 p4 p5 p6 p7 hex0 p8 p9 p10 ih10 hm ha hb
+    have hG' := hG (.consAdt p0 p1 p2 p3 p4 p5 p6 p7 hex0 p8 p9 p10) hm ha
     subst p0 p1 p8
-    refine subGN_consAdt hD hmono rfl rfl p2 p4 p5 p6 p7 rfl p9 (fun k hk => ih10 k hk (by mode_ns)
+    refine subGN_consAdt hD hmono rfl rfl p2 p4 p5 p6 p7 hex0 rfl p9 (fun k hk => ih10 k hk (by mode_ns)
       ((Ty.WellFormed.cons_iff.1 ha).2.2 _ (List.getElem_mem hk)) ?_) hG'
     have hk3 : k < (T_d.fieldTypes n αs' τs').length := by
       simpa [TypeDecl.fieldTypes, Constructor.types, ← p9] using hk
     simpa [TypeDecl.fieldTypes, Constructor.types] using TypeDecl.fieldTypes_wellFormed hD p2 hb k hk3
   case s_adtStruct =>
-    intro _ _ _ _ _ T T_d αs τs τs' υs σ p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 ih10 hm ha hb
-    have hG' := hG (.adtStruct p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10) hm ha
+    intro _ _ _ _ _ T T_d αs τs τs' υs σ p0 p1 p2 p3 p4 hex0 p5 p6 p7 p8 p9 p10 ih10 hm ha hb
+    have hG' := hG (.adtStruct p0 p1 p2 p3 p4 hex0 p5 p6 p7 p8 p9 p10) hm ha
     subst p0 p1 p8
-    refine subGN_adtStruct hD hmono rfl rfl p2 p4 p5 p6 p7 rfl p9 (fun k hk => ih10 k hk (by mode_ns) ?_
+    refine subGN_adtStruct hD hmono rfl rfl p2 p4 hex0 p5 p6 p7 rfl p9 (fun k hk => ih10 k hk (by mode_ns) ?_
       ((Ty.WellFormed.cons_iff.1 hb).2.2 _ (List.getElem_mem hk))) hG'
     have hk3 : k < (T_d.fieldTypes 0 αs τs).length := by
       simpa [TypeDecl.fieldTypes, Constructor.types, ← p9] using hk
@@ -405,12 +406,12 @@ theorem subGN_sound_wf {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {τ τ' : T
     exact subGN_variantsCons hmono rfl rfl hlenτ hcompτ hk hnone hlenυ
       (fun i hi => ih i hi (by mode_ns) (hwa i hi) ((Ty.WellFormed.cons_iff.1 hb).2.2 _ (List.getElem_mem (hlenυ ▸ hi)))) hG'
   case s_variantsAdt =>
-    intro _ _ _ _ _ T T_d αs' τs τs' V σ p0 p1 hd hα hlenτ harity hcompτ hVlen hσ hlenυ hsubυ ih hm ha hb
-    have hG' := hG (.variantsAdt p0 p1 hd hα hlenτ harity hcompτ hVlen hσ hlenυ hsubυ) hm ha
+    intro _ _ _ _ _ T T_d αs' τs τs' V σ p0 p1 hd hα hlenτ harity hcompτ hVlen hex0 hσ hlenυ hsubυ ih hm ha hb
+    have hG' := hG (.variantsAdt p0 p1 hd hα hlenτ harity hcompτ hVlen hex0 hσ hlenυ hsubυ) hm ha
     subst p0 p1 hσ
     have hwa : ∀ m υs, Variants.lookup V m = some υs → ∀ i (hi : i < υs.length), υs[i].WellFormed D Δ := by
       cases ha with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw | _ => cases ‹_›
-    refine subGN_variantsAdt hD hmono rfl rfl hd hlenτ harity hcompτ hVlen rfl hlenυ
+    refine subGN_variantsAdt hD hmono rfl rfl hd hlenτ harity hcompτ hVlen hex0 rfl hlenυ
       (fun m υs hlu i hi hi' => ih m υs hlu i hi hi' (by mode_ns) (hwa m υs hlu i hi) ?_) hG'
     have hk3 : i < (T_d.fieldTypes m αs' τs').length := by
       simpa [TypeDecl.fieldTypes, Constructor.types] using hi'
@@ -496,8 +497,8 @@ theorem subGN_sound_wf {Γ : LftCtx} {Α : LftSet} {m : SubtypeMode} {τ τ' : T
     intro _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 ih5 ha
     exact forgGN_cons p0 fun k hk => ih5 k hk (by wf_tac)
   case f_struct =>
-    intro _ _ _ _ _ T_d αs τs _ p0 p1 p2 p3 p4 p5 p6 ih6 ha
-    refine forgGN_struct hD p0 p1 p3 p4 p5 fun k hk => ih6 k hk ?_
+    intro _ _ _ _ _ T_d αs τs _ p0 p1 p2 p3 p4 hex0 p5 p6 ih6 ha
+    refine forgGN_struct hD p0 p1 p3 p4 hex0 p5 fun k hk => ih6 k hk ?_
     subst p0 p5
     have hk3 : k < (T_d.fieldTypes 0 αs τs).length := by simpa [TypeDecl.fieldTypes, Constructor.types] using hk
     simpa [TypeDecl.fieldTypes, Constructor.types] using TypeDecl.fieldTypes_wellFormed hD p1 ha k hk3
@@ -602,19 +603,19 @@ theorem forgGN_sound {Γ : LftCtx} {Α : LftSet} {inside : Bool} {τ : Ty} (h : 
     intro _ _ _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 ih5 hm ha hb
     exact subGN_cons hmono p0 p1 p2 p3 p4 (fun k hk => ih5 k hk (by mode_ns) (by wf_tac) (by wf_tac)) (hG (.cons p0 p1 p2 p3 p4 p5) hm ha)
   case s_consAdt =>
-    intro _ _ _ _ _ T T_d n αs' τs τs' υs σ p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 ih10 hm ha hb
-    have hG' := hG (.consAdt p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10) hm ha
+    intro _ _ _ _ _ T T_d n αs' τs τs' υs σ p0 p1 p2 p3 p4 p5 p6 p7 hex0 p8 p9 p10 ih10 hm ha hb
+    have hG' := hG (.consAdt p0 p1 p2 p3 p4 p5 p6 p7 hex0 p8 p9 p10) hm ha
     subst p0 p1 p8
-    refine subGN_consAdt hD hmono rfl rfl p2 p4 p5 p6 p7 rfl p9 (fun k hk => ih10 k hk (by mode_ns)
+    refine subGN_consAdt hD hmono rfl rfl p2 p4 p5 p6 p7 hex0 rfl p9 (fun k hk => ih10 k hk (by mode_ns)
       ((Ty.WellFormed.cons_iff.1 ha).2.2 _ (List.getElem_mem hk)) ?_) hG'
     have hk3 : k < (T_d.fieldTypes n αs' τs').length := by
       simpa [TypeDecl.fieldTypes, Constructor.types, ← p9] using hk
     simpa [TypeDecl.fieldTypes, Constructor.types] using TypeDecl.fieldTypes_wellFormed hD p2 hb k hk3
   case s_adtStruct =>
-    intro _ _ _ _ _ T T_d αs τs τs' υs σ p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 ih10 hm ha hb
-    have hG' := hG (.adtStruct p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10) hm ha
+    intro _ _ _ _ _ T T_d αs τs τs' υs σ p0 p1 p2 p3 p4 hex0 p5 p6 p7 p8 p9 p10 ih10 hm ha hb
+    have hG' := hG (.adtStruct p0 p1 p2 p3 p4 hex0 p5 p6 p7 p8 p9 p10) hm ha
     subst p0 p1 p8
-    refine subGN_adtStruct hD hmono rfl rfl p2 p4 p5 p6 p7 rfl p9 (fun k hk => ih10 k hk (by mode_ns) ?_
+    refine subGN_adtStruct hD hmono rfl rfl p2 p4 hex0 p5 p6 p7 rfl p9 (fun k hk => ih10 k hk (by mode_ns) ?_
       ((Ty.WellFormed.cons_iff.1 hb).2.2 _ (List.getElem_mem hk))) hG'
     have hk3 : k < (T_d.fieldTypes 0 αs τs).length := by
       simpa [TypeDecl.fieldTypes, Constructor.types, ← p9] using hk
@@ -657,12 +658,12 @@ theorem forgGN_sound {Γ : LftCtx} {Α : LftSet} {inside : Bool} {τ : Ty} (h : 
     exact subGN_variantsCons hmono rfl rfl hlenτ hcompτ hk hnone hlenυ
       (fun i hi => ih i hi (by mode_ns) (hwa i hi) ((Ty.WellFormed.cons_iff.1 hb).2.2 _ (List.getElem_mem (hlenυ ▸ hi)))) hG'
   case s_variantsAdt =>
-    intro _ _ _ _ _ T T_d αs' τs τs' V σ p0 p1 hd hα hlenτ harity hcompτ hVlen hσ hlenυ hsubυ ih hm ha hb
-    have hG' := hG (.variantsAdt p0 p1 hd hα hlenτ harity hcompτ hVlen hσ hlenυ hsubυ) hm ha
+    intro _ _ _ _ _ T T_d αs' τs τs' V σ p0 p1 hd hα hlenτ harity hcompτ hVlen hex0 hσ hlenυ hsubυ ih hm ha hb
+    have hG' := hG (.variantsAdt p0 p1 hd hα hlenτ harity hcompτ hVlen hex0 hσ hlenυ hsubυ) hm ha
     subst p0 p1 hσ
     have hwa : ∀ m υs, Variants.lookup V m = some υs → ∀ i (hi : i < υs.length), υs[i].WellFormed D Δ := by
       cases ha with | variants hv _ _ _ _ _ _ _ hw => cases hv; exact hw | _ => cases ‹_›
-    refine subGN_variantsAdt hD hmono rfl rfl hd hlenτ harity hcompτ hVlen rfl hlenυ
+    refine subGN_variantsAdt hD hmono rfl rfl hd hlenτ harity hcompτ hVlen hex0 rfl hlenυ
       (fun m υs hlu i hi hi' => ih m υs hlu i hi hi' (by mode_ns) (hwa m υs hlu i hi) ?_) hG'
     have hk3 : i < (T_d.fieldTypes m αs' τs').length := by
       simpa [TypeDecl.fieldTypes, Constructor.types] using hi'
@@ -748,8 +749,8 @@ theorem forgGN_sound {Γ : LftCtx} {Α : LftSet} {inside : Bool} {τ : Ty} (h : 
     intro _ _ _ _ _ _ _ _ _ p0 p1 p2 p3 p4 p5 ih5 ha
     exact forgGN_cons p0 fun k hk => ih5 k hk (by wf_tac)
   case f_struct =>
-    intro _ _ _ _ _ T_d αs τs _ p0 p1 p2 p3 p4 p5 p6 ih6 ha
-    refine forgGN_struct hD p0 p1 p3 p4 p5 fun k hk => ih6 k hk ?_
+    intro _ _ _ _ _ T_d αs τs _ p0 p1 p2 p3 p4 hex0 p5 p6 ih6 ha
+    refine forgGN_struct hD p0 p1 p3 p4 hex0 p5 fun k hk => ih6 k hk ?_
     subst p0 p5
     have hk3 : k < (T_d.fieldTypes 0 αs τs).length := by simpa [TypeDecl.fieldTypes, Constructor.types] using hk
     simpa [TypeDecl.fieldTypes, Constructor.types] using TypeDecl.fieldTypes_wellFormed hD p1 ha k hk3

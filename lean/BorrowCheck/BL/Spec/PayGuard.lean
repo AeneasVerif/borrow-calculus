@@ -18,6 +18,7 @@ def guardOf : List PStep → Guard
   | .alt n j :: π => ([], n) :: (guardOf π).push (.alt n j)
   | .ptr :: π => guardOf π
   | .content :: π => (guardOf π).push .content
+  | .ex _ :: π => guardOf π
 
 theorem Share.DueP.dueG {d : A → Bool} {σ : Share A K B} {π : List PStep} {k : DKind}
     {o : Share A K B × Share A K B} (h : (π, k, o) ∈ σ.duesP d) : (guardOf π, o) ∈ σ.duesG d := by
@@ -26,7 +27,9 @@ theorem Share.DueP.dueG {d : A → Bool} {σ : Share A K B} {π : List PStep} {k
   induction h generalizing π k o with
   | tuple hi _ ih => cases e; exact .tuple hi (ih rfl)
   | variant ha hj _ ih => cases e; exact .variant ha hj (ih rfl)
-  | nom ha hj _ ih => cases e; exact .nom ha hj (ih rfl)
+  | ex _ ih => cases e; have h := ih rfl; exact .ex h
+  | nom0 ha h0 hj _ ih => cases e; rw [NomAlt.inst0] at hj; exact .nom ha hj (ih rfl)
+  | nomEx ha _ hj _ ih => cases e; exact .nom ha hj (ih rfl)
   | ptr _ ih => cases e; have h := ih rfl; exact .ptr h
   | pin _ ih => subst e; exact .pin (ih rfl)
   | cont _ ih => subst e; exact .cont (ih rfl)
@@ -41,9 +44,14 @@ theorem Share.DueG.dueP {d : A → Bool} {σ : Share A K B} {g : Guard} {o : Sha
   induction h generalizing g o with
   | tuple hi _ ih => cases e; obtain ⟨π, k, rfl, h⟩ := ih rfl; exact ⟨_, k, rfl, .tuple hi h⟩
   | variant ha hj _ ih => cases e; obtain ⟨π, k, rfl, h⟩ := ih rfl; exact ⟨_, k, rfl, .variant ha hj h⟩
-  | nom ha hj _ ih => cases e; obtain ⟨π, k, rfl, h⟩ := ih rfl; exact ⟨_, k, rfl, .nom ha hj h⟩
+  | @nom _ _ _ _ alt γs _ _ _ _ ha hj _ ih =>
+    cases e; obtain ⟨π, k, rfl, h⟩ := ih rfl
+    rcases Nat.eq_zero_or_pos alt.exCount with h0 | hpos
+    · rw [NomAlt.inst_zero h0] at hj; exact ⟨_, k, rfl, .nom0 ha h0 hj h⟩
+    · exact ⟨_, k, rfl, .nomEx ha hpos hj h⟩
   | ptr _ ih => subst e; obtain ⟨π, k, e, h⟩ := ih rfl; exact ⟨.ptr :: π, k, e, .ptr h⟩
   | pin _ ih => subst e; obtain ⟨π, k, e, h⟩ := ih rfl; exact ⟨π, k, e, .pin h⟩
+  | ex _ ih => subst e; obtain ⟨π, k, e, h⟩ := ih rfl; exact ⟨.ex _ :: π, k, e, .ex h⟩
   | cont _ ih => subst e; obtain ⟨π, k, e, h⟩ := ih rfl; exact ⟨π, k, e, .cont h⟩
   | here h => cases e; exact ⟨[], .here, rfl, .here h⟩
   | hereTop h hn => cases e; exact ⟨[], .top, rfl, .hereTop h hn⟩

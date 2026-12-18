@@ -1,7 +1,7 @@
-import BorrowCheck.Examples.Sec01_24_MutableIterator.Ex34_MutIterNext.Crate
+import BorrowCheck.Examples.Sec01_24_MutableIterator.Ex35_MutIterNext.Crate
 import BorrowCheck.BC.Tactics.WellFormed
 
-namespace BorrowCheck.Examples.Sec01_24_MutableIterator.Ex34_MutIterNext
+namespace BorrowCheck.Examples.Sec01_24_MutableIterator.Ex35_MutIterNext
 
 open BorrowCheck.BC.Tactics
 
@@ -37,4 +37,4 @@ theorem borrowChecks' : decls.BorrowChecks := by
     bc_collapse 'b2 'b
     bc_run
 
-end BorrowCheck.Examples.Sec01_24_MutableIterator.Ex34_MutIterNext
+end BorrowCheck.Examples.Sec01_24_MutableIterator.Ex35_MutIterNext

@@ -288,4 +288,254 @@ theorem comp_collapseNaming {A B : Type} (f : A → B) (α β : Lifetime) (ρ : 
     f ∘ collapseNaming α β ρ = collapseNaming α β (f ∘ ρ) := by
   funext a; simp only [Function.comp, collapseNaming]; split <;> rfl
 
+/-! ### Protected atoms, world helpers, and existential namings -/
+
+/-- An atom protected by the caller's frame `(m, U₀)`: allocated below `m` and not in the unprotected set `U₀`. -/
+def Prot (m : Nat) (U₀ : Finset Atom) (x : Atom) : Prop :=
+  x < m ∧ x ∉ U₀
+
+theorem Prot.lt {m : Nat} {U₀ : Finset Atom} {x : Atom} (h : Prot m U₀ x) : x < m := h.1
+
+theorem Prot.not_mem {m : Nat} {U₀ : Finset Atom} {x : Atom} (h : Prot m U₀ x) : x ∉ U₀ := h.2
+
+theorem Prot.mono_level {m n : Nat} {U₀ : Finset Atom} {x : Atom} (hmn : m ≤ n) (hx : Prot m U₀ x) :
+    Prot n U₀ x :=
+  ⟨lt_of_lt_of_le hx.1 hmn, hx.2⟩
+
+theorem Prot.mono_unprot {m : Nat} {U₀ U₁ : Finset Atom} {x : Atom} (hsub : U₁ ⊆ U₀) (hx : Prot m U₀ x) :
+    Prot m U₁ x :=
+  ⟨hx.1, fun k => hx.2 (hsub k)⟩
+
+@[simp] theorem prot_empty_iff {m : Nat} {x : Atom} : Prot m ∅ x ↔ x < m := by
+  simp [Prot]
+
+/-- The frame of a callee seen from a later world: same deaths on protected atoms, at least the order. -/
+def FrameOf (w₀ : World) (m : Nat) (U₀ : Finset Atom) (v : World) : Prop :=
+  (∀ x, Prot m U₀ x → (x ∈ v.dead ↔ x ∈ w₀.dead)) ∧
+    ∀ x y, Prot m U₀ x → Prot m U₀ y → x ∉ w₀.dead → w₀.le x y → v.le x y
+
+theorem frameOf_refl (w₀ : World) (m : Nat) (U₀ : Finset Atom) : FrameOf w₀ m U₀ w₀ :=
+  ⟨fun _ _ => Iff.rfl, fun _ _ _ _ _ h => h⟩
+
+theorem frameOf_trans {w₀ w v : World} {m n : Nat} {U₀ U₁ : Finset Atom}
+    (h₁ : FrameOf w₀ m U₀ w) (hsub : ∀ x, Prot m U₀ x → Prot n U₁ x) (h₂ : FrameOf w n U₁ v) :
+    FrameOf w₀ m U₀ v :=
+  ⟨fun x hx => (h₂.1 x (hsub x hx)).trans (h₁.1 x hx),
+    fun x y hx hy hxd hle => h₂.2 x y (hsub x hx) (hsub y hy) (fun k => hxd ((h₁.1 x hx).mp k))
+      (h₁.2 x y hx hy hxd hle)⟩
+
+theorem frameOf_below {w v : World} {d : Nat} {L : List Atom} {U₁ : Finset Atom}
+    (hL : ∀ b ∈ L, b ∉ w.dead)
+    (h : FrameOf (w.below d L) (d + 1) U₁ v) : FrameOf w d U₁ v := by
+  have hd₁ : (w.below d L).dead = w.dead := World.below_dead hL
+  refine ⟨fun x hx => ?_, fun x y hx hy hxd hle => ?_⟩
+  · have := h.1 x ⟨Nat.lt_succ_of_lt hx.1, hx.2⟩
+    rwa [hd₁] at this
+  · exact h.2 x y ⟨Nat.lt_succ_of_lt hx.1, hx.2⟩ ⟨Nat.lt_succ_of_lt hy.1, hy.2⟩
+      (by rwa [hd₁]) (World.le_below hle)
+
+theorem FrameOf_setHid_iff {w₀ v : World} {m : Nat} {U₀ : Finset Atom} {S : Set Atom} :
+    FrameOf w₀ m U₀ (v.setHid S) ↔ FrameOf w₀ m U₀ v := Iff.rfl
+
+theorem FrameOf_setHid_left_iff {w₀ v : World} {m : Nat} {U₀ : Finset Atom} {S : Set Atom} :
+    FrameOf (w₀.setHid S) m U₀ v ↔ FrameOf w₀ m U₀ v := Iff.rfl
+
+theorem Models_setHid_iff {ρ : Option Lifetime → CAtom} {Γ : LftCtx} {w : World} {S : Set Atom} :
+    FromBC.Models ρ Γ (w.setHid S) ↔ FromBC.Models ρ Γ w :=
+  ⟨fun h => h.future (w.setHid_le S), fun h => h.future (w.le_setHid S)⟩
+
+theorem World.fresh_setHid_iff {w : World} {S : Set Atom} {a : Atom} :
+    (w.setHid S).Fresh a ↔ w.Fresh a := Iff.rfl
+
+theorem World.setHid_setHid (w : World) (S₁ S₂ : Set Atom) :
+    (w.setHid S₁).setHid S₂ = w.setHid S₂ := rfl
+
+theorem World.kill_setHid (w : World) (S A : Set Atom) :
+    (w.setHid S).kill A = (w.kill A).setHid S := rfl
+
+/-- The order of `w.below b ats` when no `a ∈ ats` lies above `b`: `w.le` plus paths `x ≤ b ≤ a ≤ y`. -/
+theorem World.below_le_iff_of_not_ge {w : World} {b : Atom} {ats : List Atom}
+    (h : ∀ a ∈ ats, ¬ w.le a b) {x y : Atom} :
+    (w.below b ats).le x y ↔ w.le x y ∨ (w.le x b ∧ ∃ a ∈ ats, w.le a y) := by
+  induction ats generalizing w with
+  | nil => simp [World.below]
+  | cons a ats ih =>
+    have h' : ∀ a' ∈ ats, ¬ (w.constrain b a).le a' b := by
+      intro a' ha' hle
+      have ha'b : ¬ w.le a' b := h a' (List.mem_cons_of_mem _ ha')
+      rcases hle with k | ⟨k, -⟩ <;> exact ha'b k
+    rw [World.below_cons, ih h']
+    have hxb : (w.constrain b a).le x b ↔ w.le x b :=
+      ⟨fun k => k.elim id fun k => k.1, .inl⟩
+    have hay : ∀ a' ∈ ats, (w.constrain b a).le a' y ↔ w.le a' y := fun a' ha' =>
+      ⟨fun k => k.elim id fun k => (h a' (List.mem_cons_of_mem _ ha') k.1).elim, .inl⟩
+    rw [hxb]
+    constructor
+    · rintro ((k | ⟨k₁, k₂⟩) | ⟨k₁, a', ha', k₂⟩)
+      · exact .inl k
+      · exact .inr ⟨k₁, a, List.mem_cons_self, k₂⟩
+      · exact .inr ⟨k₁, a', List.mem_cons_of_mem _ ha', (hay a' ha').mp k₂⟩
+    · rintro (k | ⟨k₁, a', ha', k₂⟩)
+      · exact .inl (.inl k)
+      · rcases List.mem_cons.mp ha' with rfl | ha'
+        · exact .inl (.inr ⟨k₁, k₂⟩)
+        · exact .inr ⟨k₁, a', ha', (hay a' ha').mpr k₂⟩
+
+/-- The naming after hiding `H` (moving its atoms into `E`): every `γ ∈ H` maps to the dead atom `ρ none`. -/
+noncomputable def hideNaming {A : Type} (H : Finset Lifetime) (ρ : Option Lifetime → A) : Option Lifetime → A :=
+  open Classical in fun
+  | some α => if α ∈ H then ρ none else ρ (some α)
+  | none => ρ none
+
+theorem hideNaming_none {A : Type} {H : Finset Lifetime} {ρ : Option Lifetime → A} :
+    hideNaming H ρ none = ρ none := rfl
+
+theorem hideNaming_of_mem {A : Type} {H : Finset Lifetime} {ρ : Option Lifetime → A} {α : Lifetime}
+    (h : α ∈ H) : hideNaming H ρ (some α) = ρ none := by
+  simp [hideNaming, h]
+
+theorem hideNaming_of_not_mem {A : Type} {H : Finset Lifetime} {ρ : Option Lifetime → A} {α : Lifetime}
+    (h : α ∉ H) : hideNaming H ρ (some α) = ρ (some α) := by
+  simp [hideNaming, h]
+
+theorem comp_hideNaming {A B : Type} (f : A → B) (H : Finset Lifetime) (ρ : Option Lifetime → A) :
+    f ∘ hideNaming H ρ = hideNaming H (f ∘ ρ) := by
+  funext a; rcases a with _ | α
+  · rfl
+  · simp only [Function.comp, hideNaming]; split <;> rfl
+
+/-- Update a naming simultaneously on a list of fresh lifetimes `γs` with atoms `ats`. -/
+def updateList {A : Type} (ρ : Option Lifetime → A) : List Lifetime → List A → Option Lifetime → A
+  | [], _ => ρ
+  | _, [] => ρ
+  | γ :: γs, a :: ats => Function.update (updateList ρ γs ats) (some γ) a
+
+theorem updateList_none {A : Type} {ρ : Option Lifetime → A} : ∀ (γs : List Lifetime) (ats : List A),
+    updateList ρ γs ats none = ρ none
+  | [], _ => rfl
+  | _ :: _, [] => rfl
+  | γ :: γs, a :: ats => by
+    rw [updateList, Function.update_of_ne (by simp), updateList_none γs ats]
+
+theorem updateList_of_not_mem {A : Type} {ρ : Option Lifetime → A} : ∀ {γs : List Lifetime} {ats : List A}
+    {α : Lifetime}, α ∉ γs → updateList ρ γs ats (some α) = ρ (some α)
+  | [], _, _, _ => rfl
+  | _ :: _, [], _, _ => rfl
+  | γ :: γs, a :: ats, α, h => by
+    have hne : α ≠ γ := fun e => h (e ▸ List.mem_cons_self)
+    have htl : α ∉ γs := fun hm => h (List.mem_cons_of_mem _ hm)
+    rw [updateList, Function.update_of_ne (by simpa using hne), updateList_of_not_mem htl]
+
+theorem updateList_getElem {A : Type} {ρ : Option Lifetime → A} : ∀ {γs : List Lifetime} {ats : List A},
+    (hlen : γs.length = ats.length) → γs.Nodup → ∀ {i : Nat} (hi : i < γs.length),
+    updateList ρ γs ats (some γs[i]) = ats[i]'(hlen ▸ hi)
+  | [], _, _, _, _, hi => absurd hi (Nat.not_lt_zero _)
+  | _ :: _, [], hlen, _, _, _ => by simp at hlen
+  | γ :: γs, a :: ats, _, _, 0, _ => by simp [updateList]
+  | γ :: γs, a :: ats, hlen, hnd, i + 1, hi => by
+    obtain ⟨hnotin, hnd'⟩ := List.nodup_cons.mp hnd
+    have hi' : i < γs.length := Nat.lt_of_succ_lt_succ hi
+    have hne : γs[i] ≠ γ := fun e => hnotin (e ▸ List.getElem_mem hi')
+    simp only [List.getElem_cons_succ, updateList]
+    rw [Function.update_of_ne (by simpa using hne)]
+    exact updateList_getElem (Nat.succ.inj hlen) hnd' hi'
+
+theorem comp_updateList {A B : Type} (f : A → B) (ρ : Option Lifetime → A) :
+    ∀ (γs : List Lifetime) (ats : List A),
+      f ∘ updateList ρ γs ats = updateList (f ∘ ρ) γs (ats.map f)
+  | [], _ => rfl
+  | _ :: _, [] => rfl
+  | γ :: γs, a :: ats => by
+    funext x
+    simp only [Function.comp_apply, updateList, List.map_cons]
+    by_cases hx : x = some γ
+    · subst hx; simp
+    · simp only [Function.update_of_ne hx]
+      exact congrFun (comp_updateList f ρ γs ats) x
+
+/-! ### Isolated lifetimes (for `Reorg.fold` / `Reorg.forgetMutBorrow`) and `LftCtx.extend γs []` -/
+
+theorem lftLe_isolated_left {H : Finset Lifetime} (hH : H ⊆ Γ.live)
+    (hnc : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ H ∧ c.longer ∉ H)
+    {a b : Option Lifetime} (hl : LftLe Γ a b) :
+    ∀ {γ}, γ ∈ H → a = some γ → b = some γ := by
+  induction hl with
+  | refl heq => intro γ _ e; exact heq.symm.trans e
+  | @assum c₁ c₂ hc =>
+    intro γ hγ e
+    have hs : c₁ = γ := Option.some.inj e
+    by_cases hne : c₁ = c₂
+    · exact congrArg some (hne.symm.trans hs)
+    · exact absurd (hs ▸ hγ) (hnc ⟨c₁, c₂⟩ hc hne).1
+  | trans _ _ ih₁ ih₂ => intro γ hγ e; exact ih₂ hγ (ih₁ hγ e)
+  | deadLe hd => intro γ hγ e; subst e; exact (hd.not_live (hH hγ)).elim
+
+theorem lftLe_isolated_right {H : Finset Lifetime}
+    (hnc : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ H ∧ c.longer ∉ H)
+    {a b : Option Lifetime} (hl : LftLe Γ a b) :
+    LftLiveOpt Γ a → ∀ {γ}, γ ∈ H → b = some γ → a = some γ := by
+  induction hl with
+  | refl heq => intro _ γ _ e; exact heq.trans e
+  | @assum c₁ c₂ hc =>
+    intro _ γ hγ e
+    have hlg : c₂ = γ := Option.some.inj e
+    by_cases hne : c₁ = c₂
+    · exact congrArg some (hne.trans hlg)
+    · exact absurd (hlg ▸ hγ) (hnc ⟨c₁, c₂⟩ hc hne).2
+  | trans h₁ _ ih₁ ih₂ =>
+    intro ha γ hγ e
+    exact ih₁ ha hγ (ih₂ (ha.of_le h₁) hγ e)
+  | deadLe hd => intro ha; exact (ha.not_dead hd).elim
+
+theorem kill_isolated_live {H : Finset Lifetime}
+    (hnc : ∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ H ∧ c.longer ∉ H) :
+    (Γ.kill H).live = Γ.live \ H := by
+  ext γ
+  simp only [LftCtx.kill, Finset.mem_filter, Finset.mem_sdiff]
+  constructor
+  · rintro ⟨hγ, hno⟩
+    exact ⟨hγ, fun hγH => hno ⟨γ, hγH, .reflOld rfl⟩⟩
+  · rintro ⟨hγ, hnot⟩
+    refine ⟨hγ, fun ⟨α, hαH, hl⟩ => ?_⟩
+    have e := lftLe_isolated_right hnc hl hγ hαH rfl
+    exact hnot (Option.some.inj e ▸ hαH)
+
+theorem extend_nil_fields (Γ : LftCtx) (γs : List Lifetime) :
+    (Γ.extend γs []).live = Γ.live ∪ γs.toFinset ∧
+    (Γ.extend γs []).frozen = Γ.frozen ∧
+    (Γ.extend γs []).constraints = Γ.constraints := by
+  refine ⟨?_, ?_, ?_⟩ <;> simp [LftCtx.extend, LftCtx.kill]
+
+theorem lftLe_extend_nil_fresh {γs : List Lifetime} (hfr : ∀ γ ∈ γs, γ ∉ Γ.live)
+    {a b : Option Lifetime} (hl : LftLe (Γ.extend γs []) a b) :
+    LftLiveOpt (Γ.extend γs []) a →
+    (∃ γ ∈ γs, a = some γ ∧ b = some γ) ∨
+    (∃ α ∈ Γ.live, ∃ β ∈ Γ.live, a = some α ∧ b = some β ∧ LftLe Γ (some α) (some β)) := by
+  obtain ⟨hlive, -, hcons⟩ := extend_nil_fields Γ γs
+  induction hl with
+  | @refl x y heq =>
+    intro hx
+    subst heq
+    rcases x with _ | α
+    · exact hx.elim
+    · change α ∈ (Γ.extend γs []).live at hx
+      rw [hlive, Finset.mem_union, List.mem_toFinset] at hx
+      rcases hx with hα | hα
+      · exact .inr ⟨α, hα, α, hα, rfl, rfl, .reflOld rfl⟩
+      · exact .inl ⟨α, hα, rfl, rfl⟩
+  | assum hc =>
+    intro _
+    rw [hcons] at hc
+    exact .inr ⟨_, (Γ.liveValid _ hc).1, _, (Γ.liveValid _ hc).2, rfl, rfl, .assum hc⟩
+  | trans h₁ _ ih₁ ih₂ =>
+    intro ha
+    rcases ih₁ ha with ⟨γ, hγ, rfl, rfl⟩ | ⟨α, hα, β, hβ, rfl, rfl, k₁⟩
+    · rcases ih₂ (ha.of_le h₁) with ⟨_, _, e, rfl⟩ | ⟨α', hα', -, -, e, -, -⟩
+      · cases e; exact .inl ⟨γ, hγ, rfl, rfl⟩
+      · cases e; exact absurd hα' (hfr γ hγ)
+    · rcases ih₂ (ha.of_le h₁) with ⟨γ, hγ, e, _⟩ | ⟨_, -, δ, hδ, e, rfl, k₂⟩
+      · cases Option.some.inj e; exact absurd hβ (hfr _ hγ)
+      · cases Option.some.inj e; exact .inr ⟨α, hα, δ, hδ, rfl, rfl, .trans k₁ k₂⟩
+  | deadLe hd => intro ha; exact (ha.not_dead hd).elim
+
 end BorrowCheck.BL

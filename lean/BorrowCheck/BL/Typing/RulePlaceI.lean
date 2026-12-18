@@ -92,7 +92,10 @@ theorem write_shape_proj {Γ : LftCtx} {τ υ υ' τ₁ : Ty} {P : List Proj} {k
 end BC
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
   {Γ : LftCtx} {v τ τ' : Ty} {ps P : List Proj} {ps' Pi : PathElems} {k : Capa}
 
 theorem liftI_sepT {A B : IProp GF} : Timed.liftI iprop(A ∗ B) ⊣⊢@{tProp GF CI} Timed.liftI A ∗ Timed.liftI B :=
@@ -380,10 +383,15 @@ open BorrowCheck.PL.Logic (PLHeapGS WpGS)
 open Iris Iris.BI Timed
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
   {Γ : LftCtx} {v τ τ' : Ty} {ps P : List Proj} {ps' Pi : PathElems} {k : Capa}
 
-omit [WpGS GF] [AdtsDecls D] [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsO GF CI interpI] [IslandsFin GF CI interpI] in
+omit [WpGS GF] [AdtsDecls D] [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsO GF CI interpI] [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsFin GF CI interpI] in
 theorem boxTok_mem {b : BC.Shape} {ℓ' : PLoc} :
     RawI.boxTok (GF := GF) (Loc := PLoc) (K := BCK) b ℓ' ⊣⊢ Timed.liftI (Mem.boxTok (GF := GF) b ℓ') := by
   unfold RawI.boxTok Mem.boxTok

@@ -65,18 +65,26 @@ theorem show_in_lawLR {w : W} {n : Nat} {S : List Slot} {s : Slot} {pin : Pin W 
     {Q : LPropI GF C} {G0 : Finset (End C) → IProp GF} {G' : IProp GF}
     (hQ : ∀ f, Q f ⊢ iprop(⌜fits (W := W) c' f⌝ ∧ (interp c' w f ∗ G0 f ∗
       (WrN (GF := GF) (C := C) n (s :: S) ∗ evFinL (GF := GF) (W := W) Zs))))
-    (hX : ∀ (ls : LSt W C) (i : Isl C) (f' : Finset (End C)), LInvV ls → ls.st.GInPre ls.Lg s i c' f' → i.code = pin.isl.code →
-      RegX.X (GF := GF) ls.st ∗ G0 f' ⊢ |==> (RegX.X (ls.st.put s i .key c' c' f') ∗ G')) :
+    (hX : ∀ (P_O : Finset (End C)) (ls : LSt W C) (i : Isl C) (f' : Finset (End C)),
+      LInvV ls → ls.st.GInPre ls.Lg s i c' f' → i.code = pin.isl.code → Disjoint f' P_O → P_O ⊆ ls.st.O →
+      RegX.XP (GF := GF) P_O ls.st ∗ G0 f' ∗ interp c' ls.st.w f' ⊢
+        |==> (RegX.XP P_O (ls.st.put s i .key c' c' f') ∗ G' ∗ interp c' ls.st.w f')) :
     (iprop(Hole s pin ∗ Q) : LPropI GF C) ⊢
       updLR interp w (tok (End.show s c') iprop(G' ∗ WrN (GF := GF) (C := C) n S ∗ evFinL (GF := GF) (W := W) Zs)) := by
   refine UpdG_of fun o g hd => sep_comm.1.trans (sep_frame_elim fun g₁ f' hg hd' => ?_)
   rw [Hole, tok_at]
   unfold RegLR
-  iintro ⟨⟨⟨%hg₁, Hh⟩, Hi⟩, %ls, %H, %V, %Z, %J, %E, %h, HH, HV, HZ, HJ, HE, HGR, Hc, HX⟩
+  iintro ⟨⟨⟨%hg₁, Hh⟩, Hi⟩, %ls, %P_O, %H, %V, %Z, %J, %E, %h, HH, HV, HZ, HJ, HE, HGR, Hc, HX⟩
   subst hg₁ hg
   icases (hQ f') $$ Hi with ⟨%hfits, Hi, HG0, HW, #HZs⟩
   icombine HH Hh gives %hH
-  obtain ⟨rfl, hO, hL, hA, hI, hF, hE0, hE1⟩ := h
+  obtain ⟨rfl, hO, hdP, hL, hA, hI, hF, hE0, hE1⟩ := h
+  have hdoP : Disjoint o P_O := (Finset.disjoint_union_left.1 hdP).1
+  have hdgP : Disjoint ({End.busy s} ∪ f') P_O := (Finset.disjoint_union_left.1 hdP).2
+  have hdf'P : Disjoint f' P_O := (Finset.disjoint_union_left.1 hdgP).2
+  set o' : Finset (End C) := o ∪ P_O
+  have hd_all : Disjoint o' ({End.busy s} ∪ f') := Finset.disjoint_union_left.2 ⟨hd, hdgP.symm⟩
+  have hO'0 : ls.st.O = o' ∪ ({End.busy s} ∪ f') := by rw [hO]; ext e; simp only [o', Finset.mem_union]; tauto
   icases (wr_agree (GF := GF) (C := C)) $$ HE HW with ⟨%hn, HE, HW⟩
   rw [hE0] at hn
   obtain ⟨hn, hS⟩ := Prod.mk.inj (Option.some.inj hn)
@@ -93,7 +101,7 @@ theorem show_in_lawLR {w : W} {n : Nat} {S : List Slot} {s : Slot} {pin : Pin W 
   have hks : i.kind = .show := hik.trans hk
   have hbf : End.busy s ∉ f' := Finset.disjoint_singleton_left.1 hd'
   have hfO : f' ⊆ ls.st.O.erase (.busy s) := fun e he => by
-    rw [Finset.mem_erase, hO]
+    rw [Finset.mem_erase, hO'0]
     exact ⟨fun h => hbf (h ▸ he), by simp [he]⟩
   have hsm : Liens.same (W := W) ls.Lg (dead ls.st.w) i.code c' := by
     rw [hic]
@@ -109,14 +117,14 @@ theorem show_in_lawLR {w : W} {n : Nat} {S : List Slot} {s : Slot} {pin : Pin W 
     change ls.st.get s = some j at hj
     rw [hi] at hj; cases hj
     rcases hst with h | ⟨h, -⟩ <;> rw [hop] at h <;> cases h
-  have hog : Disjoint o {End.show s c'} :=
-    Finset.disjoint_singleton_right.2 fun h => hnl (by rw [hO]; simp [h])
-  have hO' : ls'.st.O = o ∪ {End.show s c'} := by
+  have hog : Disjoint o' {End.show s c'} :=
+    Finset.disjoint_singleton_right.2 fun h => hnl (by rw [hO'0]; simp [h])
+  have hO' : ls'.st.O = o' ∪ {End.show s c'} := by
     show (ls.st.O.erase (.busy s)) \ Port.release f' .key ∪ Port.back (i'.keyEnd s) .key = _
-    simp only [Port.release, Port.back, hke, hO]
+    simp only [Port.release, Port.back, hke, hO'0]
     congr 1
     ext e
-    have h1 : e ∈ o → e ∉ {End.busy s} ∪ f' := fun h => Finset.disjoint_left.1 hd h
+    have h1 : e ∈ o' → e ∉ {End.busy s} ∪ f' := fun h => Finset.disjoint_left.1 hd_all h
     simp only [Finset.mem_sdiff, Finset.mem_erase, Finset.mem_union, Finset.mem_singleton] at h1 ⊢
     tauto
   have htab : (ls.st.put s i .key c' c' f').tab = (ls.st.set s i').tab := rfl
@@ -150,22 +158,25 @@ theorem show_in_lawLR {w : W} {n : Nat} {S : List Slot} {s : Slot} {pin : Pin W 
   have hP1 : iprop(G' ∗ WrN (GF := GF) (C := C) ls.ep S ∗ evFinL (GF := GF) (W := W) Zs) ⊢
       (tok (End.show s c') iprop(G' ∗ WrN (GF := GF) (C := C) ls.ep S ∗ evFinL (GF := GF) (W := W) Zs) : LPropI GF C)
         {End.show s c'} := and_intro (pure_intro rfl) .rfl
-  ihave HXG := (hX _ _ _ hL hpre hic) $$ [HX HG0]
+  ihave HXG := (hX P_O _ _ _ hL hpre hic hdf'P (hO ▸ Finset.subset_union_right)) $$ [HX HG0 Hi]
   · iframe
-  imod HXG with ⟨HX, HG'⟩
-  have hXc : RegX.X (GF := GF) (ls.st.put s i .key c' c' f') ⊢ RegX.X ls'.st := .rfl
+  imod HXG with ⟨HX, HG', Hi⟩
+  have hXc : RegX.XP (GF := GF) P_O (ls.st.put s i .key c' c' f') ⊢ RegX.XP P_O ls'.st := .rfl
   icases hXc $$ HX with HX
   have hS' : ls.opn.erase s = S := by rw [hS]; exact List.erase_cons_head s S
+  have hdo' : Disjoint o {End.show s c'} := (Finset.disjoint_union_left.1 hog).1
+  have hdP' : Disjoint P_O {End.show s c'} := (Finset.disjoint_union_left.1 hog).2
   imodintro
   iexists {End.show s c'}
   isplitl []
-  · ipureintro; exact hog
+  · ipureintro; exact hdo'
   isplitl [HH HV HZ HJ HE HGR HX Hc Hi]
-  · iexists ls', delete H (s.hk false), V, Z, J, insert E 0 (ls.ep, S)
+  · iexists ls', P_O, delete H (s.hk false), V, Z, J, insert E 0 (ls.ep, S)
     iframe HH HV HZ HJ HE HGR HX
     isplitr
     · ipureintro
-      refine ⟨rfl, hO', theorem_N hL (.gin _ _ _ _ hpre), hA', hI, hF, ?_, ?_⟩
+      refine ⟨rfl, ?_, Finset.disjoint_union_left.2 ⟨hdoP, hdP'.symm⟩, theorem_N hL (.gin _ _ _ _ hpre), hA', hI, hF, ?_, ?_⟩
+      · rw [hO']; ext e; simp only [o', Finset.mem_union]; tauto
       · rw [LawfulPartialMap.get?_insert, if_pos rfl]; show _ = some (_, ls.opn.erase s); rw [hS']
       · rw [LawfulPartialMap.get?_insert, if_neg (by decide)]; exact hE1
     · iapply hc'; iframe

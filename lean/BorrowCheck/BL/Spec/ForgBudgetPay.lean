@@ -31,9 +31,17 @@ inductive Share.DuePN (d : A → Bool) : Nat → Share A K B → List PStep × D
       DuePN d n (.life (.edit C P) a σ) ([], .top, (C, .none C.layout))
   | content {n : Nat} {C P : Share A K B} {a : A} {σ π k o} : DuePN d n C (π, k, o) →
       DuePN d n (.life (.edit C P) a σ) (.content :: π, k, o)
-  | nom {n : Nat} {b : B} {kc : K} {as : List A} {ts : List (Share A K B)} {m : Nat} {σs : List (Share A K B)}
-      {j : Nat} {σ π k o} : (m, σs) ∈ Leaf.unfold b kc as ts → σs[j]? = some σ → DuePN d n σ (π, k, o) →
-      DuePN d (n + 1) (.nom b kc as ts) (.alt m j :: π, k, o)
+  | ex {n : Nat} {as : List A} {σ π k o} : DuePN d n σ (π, k, o) →
+      DuePN d n (.ex as σ) (.ex (as.all fun a => !d a) :: π, k, o)
+  | nom0 {n : Nat} {b : B} {kc : K} {as : List A} {ts : List (Share A K B)} {alt : NomAlt A K B}
+      {j : Nat} {σ π k o} :
+      alt ∈ Leaf.unfoldEx b kc as ts → (h0 : alt.exCount = 0) → (alt.inst0 h0)[j]? = some σ →
+      DuePN d n σ (π, k, o) → DuePN d (n + 1) (.nom b kc as ts) (.alt alt.tag j :: π, k, o)
+  | nomEx {n : Nat} {b : B} {kc : K} {as : List A} {ts : List (Share A K B)} {alt : NomAlt A K B}
+      {γs : Fin alt.exCount → A} {j : Nat} {σ π k o} :
+      alt ∈ Leaf.unfoldEx b kc as ts → 0 < alt.exCount → (alt.inst γs)[j]? = some σ →
+      DuePN d n σ (π, k, o) →
+      DuePN d (n + 1) (.nom b kc as ts) (.ex ((List.ofFn γs).all fun a => !d a) :: .alt alt.tag j :: π, k, o)
 
 def Share.duesPN (d : A → Bool) (n : Nat) (σ : Share A K B) :
     Set (List PStep × DKind × (Share A K B × Share A K B)) :=
@@ -54,9 +62,13 @@ theorem mono (h : σ.DuePN d n x) (hnm : n ≤ m) : σ.DuePN d m x := by
   | here hd => exact .here hd
   | hereTop hd hn => exact .hereTop hd hn
   | content _ ih => exact .content (ih hnm)
-  | nom ha hj _ ih =>
+  | ex _ ih => exact .ex (ih hnm)
+  | nom0 ha h0 hj _ ih =>
     obtain ⟨k, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
-    exact .nom ha hj (ih (by omega))
+    exact .nom0 ha h0 hj (ih (by omega))
+  | nomEx ha hpos hj _ ih =>
+    obtain ⟨k, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
+    exact .nomEx ha hpos hj (ih (by omega))
 
 theorem toDueP (h : σ.DuePN d n x) : σ.DueP d x := by
   induction h with
@@ -68,7 +80,9 @@ theorem toDueP (h : σ.DuePN d n x) : σ.DueP d x := by
   | here hd => exact .here hd
   | hereTop hd hn => exact .hereTop hd hn
   | content _ ih => exact .content ih
-  | nom ha hj _ ih => exact .nom ha hj ih
+  | ex _ ih => exact .ex ih
+  | nom0 ha h0 hj _ ih => exact .nom0 ha h0 hj ih
+  | nomEx ha hpos hj _ ih => exact .nomEx ha hpos hj ih
 
 theorem toDueN (h : σ.DuePN d n x) : σ.DueN d n x.2.2 := by
   induction h with
@@ -80,7 +94,10 @@ theorem toDueN (h : σ.DuePN d n x) : σ.DueN d n x.2.2 := by
   | here hd => exact .here hd
   | hereTop hd hn => exact .hereTop hd hn
   | content _ ih => exact .content ih
-  | nom ha hj _ ih => exact .nom ha (List.mem_of_getElem? hj) ih
+  | ex _ ih => exact .ex ih
+  | nom0 ha h0 hj _ ih =>
+    exact .nom ha (γs := fun i => (h0 ▸ i).elim0) (by rw [NomAlt.inst_zero h0]; exact List.mem_of_getElem? hj) ih
+  | nomEx ha _ hj _ ih => exact .nom ha (List.mem_of_getElem? hj) ih
 
 theorem dueGN (h : σ.DuePN d n x) : σ.DueGN d n (guardOf x.1, x.2.2) := by
   induction h with
@@ -92,7 +109,10 @@ theorem dueGN (h : σ.DuePN d n x) : σ.DueGN d n (guardOf x.1, x.2.2) := by
   | here hd => exact .here hd
   | hereTop hd hn => exact .hereTop hd hn
   | content _ ih => exact .content ih
-  | nom ha hj _ ih => exact .nom ha hj ih
+  | ex _ ih => exact .ex ih
+  | nom0 ha h0 hj _ ih =>
+    exact .nom ha (γs := fun i => (h0 ▸ i).elim0) (by rwa [NomAlt.inst_zero h0]) ih
+  | nomEx ha _ hj _ ih => exact .nom ha hj ih
 
 end Share.DuePN
 
@@ -102,7 +122,14 @@ theorem Share.DueGN.exists_duePN {d : A → Bool} {n : Nat} {σ : Share A K B} {
   induction h generalizing g o with
   | tuple hi _ ih => cases e; obtain ⟨π, k, rfl, h⟩ := ih rfl; exact ⟨_, k, rfl, .tuple hi h⟩
   | variant ha hj _ ih => cases e; obtain ⟨π, k, rfl, h⟩ := ih rfl; exact ⟨_, k, rfl, .variant ha hj h⟩
-  | nom ha hj _ ih => cases e; obtain ⟨π, k, rfl, h⟩ := ih rfl; exact ⟨_, k, rfl, .nom ha hj h⟩
+  | ex _ ih => subst e; obtain ⟨π, k, e, h⟩ := ih rfl; exact ⟨.ex _ :: π, k, e, .ex h⟩
+  | @nom _ _ _ _ _ alt γs _ _ _ _ ha hj _ ih =>
+    cases e
+    obtain ⟨π, k, rfl, h⟩ := ih rfl
+    rcases Nat.eq_zero_or_pos alt.exCount with h0 | hpos
+    · rw [NomAlt.inst_zero h0] at hj
+      exact ⟨_, k, rfl, .nom0 ha h0 hj h⟩
+    · exact ⟨_, k, rfl, .nomEx ha hpos hj h⟩
   | ptr _ ih => subst e; obtain ⟨π, k, e, h⟩ := ih rfl; exact ⟨.ptr :: π, k, e, .ptr h⟩
   | pin _ ih => subst e; obtain ⟨π, k, e, h⟩ := ih rfl; exact ⟨π, k, e, .pin h⟩
   | cont _ ih => subst e; obtain ⟨π, k, e, h⟩ := ih rfl; exact ⟨π, k, e, .cont h⟩
@@ -127,7 +154,9 @@ theorem Share.DueP.exists_duePN {d : A → Bool} {σ : Share A K B}
   | here hd => exact ⟨0, .here hd⟩
   | hereTop hd hn => exact ⟨0, .hereTop hd hn⟩
   | content _ ih => obtain ⟨n, h⟩ := ih; exact ⟨n, .content h⟩
-  | nom ha hj _ ih => obtain ⟨n, h⟩ := ih; exact ⟨n + 1, .nom ha hj h⟩
+  | ex _ ih => obtain ⟨n, h⟩ := ih; exact ⟨n, .ex h⟩
+  | nom0 ha h0 hj _ ih => obtain ⟨n, h⟩ := ih; exact ⟨n + 1, .nom0 ha h0 hj h⟩
+  | nomEx ha hpos hj _ ih => obtain ⟨n, h⟩ := ih; exact ⟨n + 1, .nomEx ha hpos hj h⟩
 
 /-- Each due of `x` at budget `n` pays itself in `R` or is paid by the due of `y` at its position and kind, at the
     same budget. -/
@@ -193,33 +222,35 @@ theorem paysN_variant {alts alts' : List (Nat × List (Share A K B))}
     obtain ⟨τ, hτ, g⟩ := forall₂_getElem? hf hj
     exact (g l (by omega) _ _ _ _ hd).imp id fun ⟨C₁, P₁, hm, h1, h2⟩ => ⟨C₁, P₁, .variant hx' hτ hm, h1, h2⟩
 
-/-- **Fold**: one nominal crossing on each side. -/
+/-- **Fold**: one nominal crossing on each side (works even on mixed enums at `exCount = 0`). -/
 theorem paysN_variant_nom {kc : K} {t b : B} {alts : List (Nat × List (Share A K B))} {as : List A}
     {τs : List (Share A K B)}
-    (h : ∀ a ∈ alts, ∃ a' ∈ Leaf.unfold b kc as τs,
-      a.1 = a'.1 ∧ List.Forall₂ (fun σ τ => ∀ k, k < n → PaysN R d k σ τ) a.2 a'.2) :
+    (h : ∀ a ∈ alts, ∃ alt ∈ Leaf.unfoldEx b kc as τs, ∃ h0 : alt.exCount = 0,
+      a.1 = alt.tag ∧ List.Forall₂ (fun σ τ => ∀ k, k < n → PaysN R d k σ τ) a.2 (alt.inst0 h0)) :
     PaysN R d n (.variant t alts) (.nom b kc as τs) := by
   intro π k C₀ P₀ ho
   cases ho with
   | @variant l _ _ m σs j σ _ _ _ hx hj hd =>
-    obtain ⟨⟨m', τs'⟩, hx', e, hf⟩ := h _ hx
+    obtain ⟨alt, halt, h0, e, hf⟩ := h _ hx
     simp only at e; subst e
     obtain ⟨τ, hτ, g⟩ := forall₂_getElem? hf hj
-    exact (g l (by omega) _ _ _ _ hd).imp id fun ⟨C₁, P₁, hm, h1, h2⟩ => ⟨C₁, P₁, .nom hx' hτ hm, h1, h2⟩
+    exact (g l (by omega) _ _ _ _ hd).imp id fun ⟨C₁, P₁, hm, h1, h2⟩ => ⟨C₁, P₁, .nom0 halt h0 hτ hm, h1, h2⟩
 
-/-- **Unfold**: the reverse crossing. -/
+/-- **Unfold**: the reverse crossing (requires all constructors to have zero existential lifetimes). -/
 theorem paysN_nom_variant {kc : K} {t b : B} {alts : List (Nat × List (Share A K B))} {as : List A}
     {σs : List (Share A K B)}
+    (hz : NomAlt.allZero (Leaf.unfoldEx b kc as σs) = true)
     (h : ∀ a ∈ Leaf.unfold b kc as σs, ∃ a' ∈ alts,
       a.1 = a'.1 ∧ List.Forall₂ (fun σ τ => ∀ k, k < n → PaysN R d k σ τ) a.2 a'.2) :
     PaysN R d n (.nom b kc as σs) (.variant t alts) := by
   intro π k C₀ P₀ ho
   cases ho with
-  | @nom l _ _ _ _ m σs' j σ _ _ _ hx hj hd =>
-    obtain ⟨⟨m', τs'⟩, hx', e, hf⟩ := h _ hx
+  | @nom0 l _ _ _ _ alt j σ _ _ _ hx h0 hj hd =>
+    obtain ⟨⟨m', τs'⟩, hx', e, hf⟩ := h _ (NomAlt.mem_toPlain_iff.2 ⟨alt, hx, h0, rfl⟩)
     simp only at e; subst e
     obtain ⟨τ, hτ, g⟩ := forall₂_getElem? hf hj
     exact (g l (by omega) _ _ _ _ hd).imp id fun ⟨C₁, P₁, hm, h1, h2⟩ => ⟨C₁, P₁, .variant hx' hτ hm, h1, h2⟩
+  | nomEx hx hpos => exact absurd (NomAlt.allZero_iff.1 hz _ hx) (Nat.ne_of_gt hpos)
 
 theorem paysN_ptr (h : PaysN R d n σ τ) : PaysN R d n (.ptr t σ) (.ptr t' τ) := by
   intro π k C₀ P₀ ho
@@ -279,6 +310,7 @@ def PStep.alts : List PStep → Nat
   | .tup _ :: π => PStep.alts π
   | .ptr :: π => PStep.alts π
   | .content :: π => PStep.alts π
+  | .ex _ :: π => PStep.alts π
 
 theorem Share.DueP.duePN_alts {d : A → Bool} {σ : Share A K B} {π : List PStep} {k : DKind}
     {o : Share A K B × Share A K B} (h : σ.DueP d (π, k, o)) : σ.DuePN d (PStep.alts π) (π, k, o) := by
@@ -286,7 +318,9 @@ theorem Share.DueP.duePN_alts {d : A → Bool} {σ : Share A K B} {π : List PSt
   induction h generalizing π k o with
   | tuple hi _ ih => cases e; have := ih rfl; exact .tuple hi this
   | variant ha hj _ ih => cases e; exact .variant ha hj (ih rfl)
-  | nom ha hj _ ih => cases e; exact .nom ha hj (ih rfl)
+  | ex _ ih => cases e; have := ih rfl; exact .ex this
+  | nom0 ha h0 hj _ ih => cases e; exact .nom0 ha h0 hj (ih rfl)
+  | nomEx ha hpos hj _ ih => cases e; exact .nomEx ha hpos hj (ih rfl)
   | ptr _ ih => cases e; have := ih rfl; exact .ptr this
   | pin _ ih => subst e; exact .pin (ih rfl)
   | cont _ ih => subst e; exact .cont (ih rfl)
@@ -300,7 +334,9 @@ theorem Share.DuePN.alts_le {d : A → Bool} {n : Nat} {σ : Share A K B} {π : 
   induction h generalizing π k o with
   | tuple _ _ ih => cases e; have := ih rfl; exact this
   | variant _ _ _ ih => cases e; have := ih rfl; simp only [PStep.alts]; omega
-  | nom _ _ _ ih => cases e; have := ih rfl; simp only [PStep.alts]; omega
+  | ex _ ih => cases e; have := ih rfl; exact this
+  | nom0 _ _ _ _ ih => cases e; have := ih rfl; simp only [PStep.alts]; omega
+  | nomEx _ _ _ _ ih => cases e; have := ih rfl; simp only [PStep.alts]; omega
   | ptr _ ih => cases e; have := ih rfl; exact this
   | pin _ ih => subst e; exact ih rfl
   | cont _ ih => subst e; exact ih rfl
@@ -338,22 +374,24 @@ include hD
 /-- **Bounded fold** (`Subtype-ConsAdt`), positional. -/
 theorem paysN_consAdt {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) {n k : Nat}
     {αs' : List (Option Lifetime)} {τs τs' υs : List Ty} (hτd : τs'.length = T_d.typeVars.length)
-    (hk : k < T_d.constructors.length) (hlenυ : υs.length = (T_d.ctor k).fields.length)
+    (hk : k < T_d.constructors.length) (hex0 : T_d.ctorExists k = [])
+    (hlenυ : υs.length = (T_d.ctor k).fields.length)
     (h : ∀ i (hi : i < υs.length), ∀ m, m < n → PaysN R d m (shareIn ι υs[i])
       (shareIn ι (Ty.subst (T_d.substParams αs' τs') (T_d.ctor k).fields[i]))) :
     PaysN R d n (shareIn ι (.cons T k τs υs)) (shareIn ι (.adt T (αs'.map LftVar.ofOpt) τs')) := by
   rw [shareIn_cons, shareIn_adt', Share.con]
   refine paysN_variant_nom fun a ha => ?_
   rw [List.mem_singleton] at ha; subst ha
-  have hm := mem_instAlts (ι := ι) (αs := αs') (τs := τs') hk
-  rw [← unfold_shareIn_adt_inst hD hd hτd] at hm
-  refine ⟨_, hm, rfl, ?_⟩
+  obtain ⟨alt, h0, halt, htag, hinst⟩ := unfoldEx_shareIn_adt_inst0 hD hd hk hτd hex0
+  refine ⟨alt, halt, h0, htag.symm, ?_⟩
+  rw [hinst]
   exact forall₂_fields (g := fun υ => shareIn ι (υ.subst (T_d.substParams αs' τs'))) hlenυ fun i hi m hm => h i hi m hm
 
 /-- **Bounded fold** (`Subtype-VariantsAdt`), positional. -/
 theorem paysN_variantsAdt {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) {n : Nat}
     {αs' : List (Option Lifetime)} {τs τs' : List Ty} {V : List (Option (List Ty))}
     (hτd : τs'.length = T_d.typeVars.length) (hVlen : V.length = T_d.constructors.length)
+    (hex0 : ∀ m υs, Variants.lookup V m = some υs → T_d.ctorExists m = [])
     (hlenυ : ∀ m υs, Variants.lookup V m = some υs → υs.length = (T_d.ctor m).fields.length)
     (h : ∀ m υs, Variants.lookup V m = some υs → ∀ i (hi : i < υs.length) (hi' : i < (T_d.ctor m).fields.length),
       ∀ k, k < n → PaysN R d k (shareIn ι υs[i])
@@ -364,23 +402,23 @@ theorem paysN_variantsAdt {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_
   obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp ha
   change a.2 = υs.map (shareIn ι) at heq
   have hmlt : a.1 < T_d.constructors.length := hVlen ▸ Variants.lt_length_of_lookup hlu
-  have hm := mem_instAlts (ι := ι) (αs := αs') (τs := τs') hmlt
-  rw [← unfold_shareIn_adt_inst hD hd hτd] at hm
-  refine ⟨_, hm, rfl, ?_⟩
-  rw [heq]
+  obtain ⟨alt, h0, halt, htag, hinst⟩ := unfoldEx_shareIn_adt_inst0 hD hd hmlt hτd (hex0 a.1 υs hlu)
+  refine ⟨alt, halt, h0, htag.symm, ?_⟩
+  rw [heq, hinst]
   exact forall₂_fields (g := fun υ => shareIn ι (υ.subst (T_d.substParams αs' τs')))
     (hlenυ a.1 υs hlu) fun i hi k hk => h a.1 υs hlu i hi ((hlenυ a.1 υs hlu) ▸ hi) k hk
 
 /-- **Bounded unfold** (`Subtype-AdtStruct`), positional. -/
 theorem paysN_adtStruct {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d) {n : Nat}
     {αs : List (Option Lifetime)} {τs τs' υs : List Ty} (hτd : τs.length = T_d.typeVars.length)
-    (h1 : T_d.constructors.length = 1) (hlenυ : υs.length = (T_d.ctor 0).fields.length)
+    (h1 : T_d.constructors.length = 1) (hex0 : T_d.ctorExists 0 = []) (hlenυ : υs.length = (T_d.ctor 0).fields.length)
     (h : ∀ i (hi : i < υs.length), ∀ m, m < n →
       PaysN R d m (shareIn ι (Ty.subst (T_d.substParams αs τs) (T_d.ctor 0).fields[i])) (shareIn ι υs[i])) :
     PaysN R d n (shareIn ι (.adt T (αs.map LftVar.ofOpt) τs)) (shareIn ι (.cons T 0 τs' υs)) := by
+  have hz := allZero_of_struct h1 hex0
   rw [shareIn_cons, shareIn_adt', Share.con]
-  refine paysN_nom_variant fun a ha => ?_
-  rw [unfold_shareIn_adt_inst hD hd hτd, instAlts_struct h1, List.mem_singleton] at ha; subst ha
+  refine paysN_nom_variant (by rw [unfoldEx_shareIn_adt hd, declAltsEx_allZero_iff]; exact hz) fun a ha => ?_
+  rw [unfold_shareIn_adt_inst hD hd hτd hz, instAlts_struct h1, List.mem_singleton] at ha; subst ha
   exact ⟨_, List.mem_singleton_self _, rfl, forall₂_fields' (g := fun υ => shareIn ι (υ.subst (T_d.substParams αs τs)))
     hlenυ fun i hi m hm => h i hi m hm⟩
 
@@ -496,29 +534,73 @@ theorem Cg.paysZN {N : Nat}
     | eq => exact hE (.content hd)
     | edit _ hC _ => exact lift (s := [.content]) (fun hm => .content hm) (ih hn rfl hC)
     | reserve _ hC _ _ _ => exact lift (s := [.content]) (fun hm => .content hm) (ih hn rfl hC)
-  | nom ha hj hd ih =>
+  | ex hd _ =>
     cases e
     intro y h
     cases h with
-    | base g => exact hbS _ _ _ g v hv _ hn _ _ _ _ (.nom ha hj hd)
-    | eq => exact hE (.nom ha hj hd)
+    | base g => exact hbS _ _ _ g v hv _ hn _ _ _ _ (.ex hd)
+    | eq => exact hE (.ex hd)
+  | nom0 ha h0 hj hd ih =>
+    cases e
+    intro y h
+    cases h with
+    | base g => exact hbS _ _ _ g v hv _ hn _ _ _ _ (.nom0 ha h0 hj hd)
+    | eq => exact hE (.nom0 ha h0 hj hd)
     | nil h₁ _ => rw [h₁] at ha; cases ha
     | nomV hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb =>
-      rw [unfold_adt hU] at ha
+      rw [unfoldEx_adt hU] at ha
       obtain ⟨kk, hk⟩ := List.mem_iff_getElem?.1 ha
-      obtain ⟨⟨n', τs'⟩, hk', e, hfa⟩ := forall₂_getElem? (fieldsV hD hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) hk
-      simp only at e; subst e
-      obtain ⟨σ', hσ', hc⟩ := forall₂_getElem? hfa hj
-      exact lift (s := [_]) (fun hm => .nom (by rw [unfold_adt hU]; exact List.mem_of_getElem? hk') hσ' hm)
+      obtain ⟨alt', hk', etag, hm, hfa⟩ :=
+        forall₂_getElem? (fieldsVEx hD hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) hk
+      have h0' : alt'.exCount = 0 := hm.symm.trans h0
+      have hfa0 := hfa (fun i => (h0 ▸ i).elim0)
+      rw [NomAlt.inst_zero h0, NomAlt.inst_zero h0'] at hfa0
+      obtain ⟨σ', hσ', hc⟩ := forall₂_getElem? hfa0 hj
+      exact lift (s := [_]) (fun hm' => by
+        rw [etag]
+        exact .nom0 (by rw [unfoldEx_adt hU]; exact List.mem_of_getElem? hk') h0' hσ' hm') (ih (by omega) rfl hc)
+    | nomT hU hsil hhol hc hc' hlα hlσ hα hf hb hp hp' hFf hFb =>
+      rw [unfoldEx_adt hU] at ha
+      obtain ⟨kk, hk⟩ := List.mem_iff_getElem?.1 ha
+      obtain ⟨alt', hk', etag, hm, hfa⟩ :=
+        forall₂_getElem? (fieldsTEx hD hsil hhol hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) hk
+      have h0' : alt'.exCount = 0 := hm.symm.trans h0
+      have hfa0 := hfa (fun i => (h0 ▸ i).elim0)
+      rw [NomAlt.inst_zero h0, NomAlt.inst_zero h0'] at hfa0
+      obtain ⟨σ', hσ', hc⟩ := forall₂_getElem? hfa0 hj
+      exact lift (s := [_]) (fun hm' => by
+        rw [etag]
+        exact .nom0 (by rw [unfoldEx_adt hU]; exact List.mem_of_getElem? hk') h0' hσ' hm') (ih (by omega) rfl hc)
+  | @nomEx _ _ _ _ _ alt γs _ _ _ _ _ ha hpos hj hd ih =>
+    cases e
+    intro y h
+    cases h with
+    | base g => exact hbS _ _ _ g v hv _ hn _ _ _ _ (.nomEx ha hpos hj hd)
+    | eq => exact hE (.nomEx ha hpos hj hd)
+    | nil h₁ _ => rw [h₁] at ha; cases ha
+    | nomV hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb =>
+      rw [unfoldEx_adt hU] at ha
+      obtain ⟨kk, hk⟩ := List.mem_iff_getElem?.1 ha
+      obtain ⟨alt', hk', etag, hm, hfa⟩ :=
+        forall₂_getElem? (fieldsVEx hD hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) hk
+      have hpos' : 0 < alt'.exCount := hm ▸ hpos
+      obtain ⟨σ', hσ', hc⟩ := forall₂_getElem? (hfa γs) hj
+      have hof : List.ofFn (hm ▸ γs) = List.ofFn γs := List.ofFn_cast hm γs
+      exact lift (s := [.ex ((List.ofFn γs).all fun a => !dead v a), .alt alt.tag _]) (fun hm' => by
+        rw [etag, ← hof]
+        exact .nomEx (by rw [unfoldEx_adt hU]; exact List.mem_of_getElem? hk') hpos' (γs := hm ▸ γs) hσ' hm')
         (ih (by omega) rfl hc)
     | nomT hU hsil hhol hc hc' hlα hlσ hα hf hb hp hp' hFf hFb =>
-      rw [unfold_adt hU] at ha
+      rw [unfoldEx_adt hU] at ha
       obtain ⟨kk, hk⟩ := List.mem_iff_getElem?.1 ha
-      obtain ⟨⟨n', τs'⟩, hk', e, hfa⟩ :=
-        forall₂_getElem? (fieldsT hD hsil hhol hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) hk
-      simp only at e; subst e
-      obtain ⟨σ', hσ', hc⟩ := forall₂_getElem? hfa hj
-      exact lift (s := [_]) (fun hm => .nom (by rw [unfold_adt hU]; exact List.mem_of_getElem? hk') hσ' hm)
+      obtain ⟨alt', hk', etag, hm, hfa⟩ :=
+        forall₂_getElem? (fieldsTEx hD hsil hhol hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) hk
+      have hpos' : 0 < alt'.exCount := hm ▸ hpos
+      obtain ⟨σ', hσ', hc⟩ := forall₂_getElem? (hfa γs) hj
+      have hof : List.ofFn (hm ▸ γs) = List.ofFn γs := List.ofFn_cast hm γs
+      exact lift (s := [.ex ((List.ofFn γs).all fun a => !dead v a), .alt alt.tag _]) (fun hm' => by
+        rw [etag, ← hof]
+        exact .nomEx (by rw [unfoldEx_adt hU]; exact List.mem_of_getElem? hk') hpos' (γs := hm ▸ γs) hσ' hm')
         (ih (by omega) rfl hc)
 
 end PaysZ

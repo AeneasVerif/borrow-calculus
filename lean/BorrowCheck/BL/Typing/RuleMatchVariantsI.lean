@@ -397,8 +397,9 @@ end InnerVariants
 section Rules
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI]
-  [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsIdx GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI] [IslandsIdx GF CI interpI]
   [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
   {hD : D.WellFormed}
 
@@ -814,7 +815,7 @@ theorem stmtI_matchVariantsOwnRef
     rw [eL]
     ihave ⟨%n, HRn, Hback⟩ := (rdI_index (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape) (Val := PL.Value)) $$ HRd
     ihave Hd := (lives_deadAll (GF := GF) (ι := ι) (Γ := Γ)) $$ HM
-    ihave Hl := (lives_aliveAll (GF := GF) (ι := ι) (Γ := Γ)) $$ HM
+    ihave Hl := (lives_openableAll (GF := GF) (ι := ι) (Γ := Γ)) $$ HM
     imod (matchOwn_midR_variants (Val := PL.Value) (n := n) (S := S) (g := g) (ι := ι)
       (A := ι.lft (LftVar.toFree? a)) (ℓ := ℓc) (loanPathP_getAtG hLP hFl) hne
       (loanPathP_pathAts hLP hFl hVl) (loanPathP_keyAfterRef hLP)) $$ [HRn Hd Hl HSI HO]
@@ -966,12 +967,12 @@ theorem stmtI_matchVariantsRefV
   have hpl := hR' _ hrd hEnv
   imod (env_focusI_with O hp₁ hok.ok hn (envSolid_of_agree hA Ω) (envShapes_of_agree hA hok.wf)) $$ HCl with HCl
   ihave HCl := clG_lives $$ HCl
-  ihave HCl := clG_mono (sep_mono_left lives_liveDead) $$ HCl
+  ihave HCl := clG_mono (sep_mono_left lives_openDead) $$ HCl
   ihave HCl := clG_open.mp $$ HCl
   ihave HCl := (clGo_embed (R := stateInterp D S)).mpr $$ [HS HCl]
   · iframe
   have hA1 : iprop(Timed.liftI (stateInterp D S) ∗ (RdI ∗
-      ((□ (∀ b, ⌜liveIn ι Γ b⌝ → Timed.alive b) ∗ □ (∀ b, ⌜∃ β, LftDead Γ β ∧ (ι.lft β).atom = b⌝ → †b)) ∗
+      ((□ (∀ b, ⌜liveIn ι Γ b⌝ → Timed.openable b) ∗ □ (∀ b, ⌜∃ β, LftDead Γ β ∧ (ι.lft β).atom = b⌝ → †b)) ∗
       ((∃ (ℓc : PLoc) (X : IProp GF) (g : Option ℚ),
       ⌜LeadsTo D E ⟨p.var, Pt⟩ ℓc X⌝ ∧ (Timed.liftI X ∗
         RawI.ownO g (shareIn ι (.shrLoan a τ_l)) ℓc ∗
@@ -995,7 +996,7 @@ theorem stmtI_matchVariantsRefV
     iexists ⟨(ℓc, X, g), hX⟩
     rw [shareIn_shrLoan]
     ihave ⟨%m, HRm, Hback⟩ := (rdI_index (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape) (Val := PL.Value)) $$ HRd
-    ihave ⟨HDd, HAl⟩ := (lives_facts (GF := GF) (Loc := PLoc) (ι := ι) (Γ := Γ)) $$ [Hl Hd]
+    ihave ⟨HDd, HAl⟩ := (lives_facts_open (GF := GF) (Loc := PLoc) (ι := ι) (Γ := Γ)) $$ [Hl Hd]
     · isplitl []; iexact Hl; iexact Hd
     have hroot := matchRef_rootLV (GF := GF) (Val := PL.Value) (n := m) (S := S) (g := g) (ℓ := ℓc)
       (A := ι.lft (LftVar.toFree? a)) hG hPA ⟨some α, hα, rfl⟩ rfl

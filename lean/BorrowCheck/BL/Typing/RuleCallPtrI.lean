@@ -47,7 +47,9 @@ open BorrowCheck.PL.Logic (PLHeapGS WpGS wp wpB curEnv stateInterp pointsTo)
 open Iris Iris.BI
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [LeafLitI GF D] [LeafFnI GF D]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI] [LeafLitI GF D] [LeafFnI GF D]
 
 /-- **The operands of a call through a pointer.** The pointer is read first, to PL's pointer to an item `g` that
     serves its type from now on (a fact kept in the clock); the arguments follow, to values fitting the inputs of
@@ -129,7 +131,7 @@ theorem callPtr_ops (hD : D.WellFormed) (hX : ClExists GF CI interpI) {Δ : TyVa
         ι.shapeOf (τs[k].open (αs.map some)) = ι.shapeOf (τr[k].open (αs.map some)))
     (by iintro ⟨Ho, He, #Hf, HJ⟩; isplitl []; · iexact Hf
         · iframe; iexact Hf)
-    (fun w hi hv hw => ptrInst_open hDw hA hτ' hαlen hαlive hsat hlivek hliveout hv hw) $$ Hcl
+    (fun w hi _ _ _ _ hv hw => ptrInst_open hDw hA hτ' hαlen hαlive hsat hlivek hliveout hv hw) $$ Hcl
     with ⟨%hp, Hcl⟩
   obtain ⟨f_d, τr, τor, Γm, c, γ, lγ, τv, hf, hshs, ⟨hγ, hlγ, hl, hin, hcons, hargs, hout, hca⟩, hτrl, hshp⟩ := hp
   rw [AdtsDecls.decls_eq (D := D)] at hf hargs hca
@@ -219,7 +221,8 @@ def PtrFacts (ι : Interp CAtom) (f_d : FunDecl) (τp : List Ty) (k : PtrQ × At
 theorem agreeI_ptrCallee (hD : D.WellFormed) (ts : TypeSound D) (ms : MoveSound D) {Δ : TyVarCtx} {Γ : LftCtx}
     {g : String} {f_d : FunDecl} (hf : D.HasFunDecl g f_d) (hc : LftOk f_d) {σ : Subst} {ι : Interp CAtom} {F : Iface}
     (hA : AgreeI D Δ ι σ F) {τp : List Ty} (hτp : PtrArgs D f_d τp) {k : PtrQ × Atom} (hk : PtrFacts ι f_d τp k)
-    {F' F'' : Iface} (hr : ReturnsAt ι Γ F (f_d.lftCtx hc) (ptrCallee ι f_d hc k) F' F'') (hpf : PtrFrame k F') :
+    {F' : Iface} {bd : CallBracketData (GF := GF) (C := CI) (interp := interpI) ι F Γ}
+    (hr : ReturnsAt (interp := interpI) ι Γ F (f_d.lftCtx hc) (ptrCallee ι f_d hc k) F' bd) (hpf : PtrFrame k F') :
     AgreeI D f_d.tyVarCtx (ptrCallee ι f_d hc k) (ptrSubst f_d τp) F' := by
   obtain ⟨h0, ⟨hτl, hca⟩, hsh⟩ := hk
   have hca' : ∀ j (hj : j < k.1.τv.length), k.1.τv[j].WellFormed D .empty ∧ k.1.τv[j].symbolicIds = ∅ ∧
@@ -251,7 +254,7 @@ theorem agreeI_ptrCallee (hD : D.WellFormed) (ts : TypeSound D) (ms : MoveSound 
 /-- **The entry of a call through a pointer.** The arguments are put in the callee's cells at the caller's types (to
     which they are below), the bracket opens at the instance the registry's served fact gives, and there the cells
     pass to the callee's types by the orders handed over. -/
-theorem callPtr_entry (hD : D.WellFormed) (hB : ClBound GF CI interpI) (ts : TypeSound D) (ms : MoveSound D)
+theorem callPtr_entry (hD : D.WellFormed) (ts : TypeSound D) (ms : MoveSound D)
     {Δ : TyVarCtx} {Γ : LftCtx} {g : String} {f_d : FunDecl} (hf : D.HasFunDecl g f_d) {τp : List Ty}
     (hτp : PtrArgs D f_d τp)
     {n : Nat} {C : List LftVarConstraint} {τs τs' : List Ty} {τ_out : Ty} {αs : List Lifetime} {υs : List Ty}
@@ -281,16 +284,22 @@ theorem callPtr_entry (hD : D.WellFormed) (hB : ClBound GF CI interpI) (ts : Typ
     iprop(([∗list] q ∈ (f_d.inputs.zip vs).map (fun q => (q.1.1, q.2)), Mem.pt (GF := GF) (envLoc E_f q.1) q.2) ∗
       ClG ι F Γ iprop(ownVsI (GF := GF) (υs.map (shareIn ι)) vs ∗ envOwnI GF D (envLoc E) ι Ωm ∗
         (Timed.fact (servedNode ι (Ty.fnPtr n C τs τ_out) g (τp.map Ty.shape)) ∗ J))) ⊢@{IProp GF}
-      |==> ∃ k F' F'', ⌜PtrFacts ι f_d τp k ∧ ReturnsAt ι Γ F (f_d.lftCtx (hD.funDecl hf).validLftCtx)
-          (ptrCallee ι f_d (hD.funDecl hf).validLftCtx k) F' F'' ∧
-          Adm F' (frameI F'' iprop(envOwnI GF D (envLoc E) ι Ωm ∗ (leS (GF := GF) (Loc := PLoc) (shareIn (ptrCallee ι f_d (hD.funDecl hf).validLftCtx k) f_d.output)
-            (shareIn ι (τ_out.open (αs.map some))) ∗ J))) ∧
+      |==> ∃ (k : PtrQ × Atom) (F' : Iface)
+          (bd : CallBracketData (GF := GF) (C := CI) (interp := interpI) ι F Γ)
+          (σs : List (Share CAtom BCK BC.Shape)),
+        ⌜PtrFacts ι f_d τp k ∧ ReturnsAt (interp := interpI) ι Γ F (f_d.lftCtx (hD.funDecl hf).validLftCtx)
+            (ptrCallee ι f_d (hD.funDecl hf).validLftCtx k) F' bd ∧
+          bd.H_halves = envExAtoms σs ∧ (σs.flatMap exAtoms).Nodup ∧
+          Adm F' iprop(leS (GF := GF) (Loc := PLoc) (shareIn (ptrCallee ι f_d (hD.funDecl hf).validLftCtx k) f_d.output)
+              (shareIn ι (τ_out.open (αs.map some))) ∗
+            callParked (interp := interpI) bd iprop(envHalfI (GF := GF) (envLoc E) ι Ωm σs ∗ J)) ∧
           AgreeI D f_d.tyVarCtx (ptrCallee ι f_d (hD.funDecl hf).validLftCtx k) (ptrSubst f_d τp) F'⌝ ∗
         ClG (ptrCallee ι f_d (hD.funDecl hf).validLftCtx k) F' (f_d.lftCtx (hD.funDecl hf).validLftCtx)
           iprop(([∗list] q ∈ f_d.inputs, ownI (shareIn (ptrCallee ι f_d (hD.funDecl hf).validLftCtx k) q.2)
               (envLoc E_f q.1)) ∗
-            frameI F'' iprop(envOwnI GF D (envLoc E) ι Ωm ∗ (leS (GF := GF) (Loc := PLoc) (shareIn (ptrCallee ι f_d (hD.funDecl hf).validLftCtx k) f_d.output)
-            (shareIn ι (τ_out.open (αs.map some))) ∗ J))) := by
+            (leS (GF := GF) (Loc := PLoc) (shareIn (ptrCallee ι f_d (hD.funDecl hf).validLftCtx k) f_d.output)
+              (shareIn ι (τ_out.open (αs.map some))) ∗
+            callParked (interp := interpI) bd iprop(envHalfI (GF := GF) (envLoc E) ι Ωm σs ∗ J))) := by
   have hc := (hD.funDecl hf).validLftCtx
   have hwfT := (hD.funDecl hf).typesWf
   have hDw : Adts.decls.WellFormed := (AdtsDecls.decls_eq (D := D)) ▸ hD
@@ -344,16 +353,38 @@ theorem callPtr_entry (hD : D.WellFormed) (hB : ClBound GF CI interpI) (ts : Typ
         · iexact Hle
         · iexact Hv
     · iframe
+  have hsplit : iprop((Timed.fact φr ∗ envOwnI GF D (envLoc E_f) ι ⟨zipTy f_d.inputs τs'⟩) ∗
+      envOwnI GF D (envLoc E) ι Ωm ∗ J) ⊢@{tProp GF CI}
+      ∃ σs : List (Share CAtom BCK BC.Shape), ⌜(σs.flatMap exAtoms).Nodup⌝ ∧
+        (([∗list] a ∈ (envExAtoms σs).toList, Timed.liftI (IslandsExTok.ExHalf a)) ∗
+          (Timed.fact φr ∗ envOwnI GF D (envLoc E_f) ι ⟨zipTy f_d.inputs τs'⟩) ∗
+          (envHalfI (GF := GF) (envLoc E) ι Ωm σs ∗ J)) := by
+    iintro ⟨Hinp, Henv, HJ⟩
+    icases envOwnI_lend_exHalf (GF := GF) (D := D) (envLoc E) ι Ωm $$ Henv with ⟨%σs, %hnd, Hhv, Hhalf⟩
+    iexists σs
+    isplit
+    · ipureintro; exact hnd
+    · iframe Hhv Hinp Hhalf HJ
   refine (sep_mono_right (clG_subtype ts hA)).trans ?_
   refine (clG_in' (sep_left_comm.1.trans hconv)).trans ?_
   iintro Hcl
-  imod (clG_callServed (GF := GF) (Loc := PLoc) hB ts hA.codes hA.reads (ιc := ιc) (Γc := Γ.addLives N) rfl h0
-    (fun w hi hv => ptr_ctx hA h0 hNΓ hout hNa hv)
+  ihave Hcl := ((clG_mono hsplit).trans (clG_exists clExists)) $$ Hcl
+  icases Hcl with ⟨%σs, Hcl⟩
+  icases clG_pure and_elim_l $$ Hcl with ⟨%hndEx, Hcl⟩
+  ihave Hcl := clG_mono and_elim_r $$ Hcl
+  have hbind : IslandsI.BindsSub (envExAtoms σs) iprop(envHalfI (GF := GF) (envLoc E) ι Ωm σs ∗ J) :=
+    bindsSub_mono (by simp) (bindsSub_sep (envHalfI_bindsSub (GF := GF)) (adm_bindsSub (H' := ∅) hJ))
+  imod (clG_callServed (GF := GF) (Loc := PLoc) ts hA.codes hA.reads (ιc := ιc) (Γc := Γ.addLives N) rfl h0
+    (fun w hi _ _ _ _ hv => ptr_ctx_seen hA h0 hNΓ hout hNa hv)
+    (J_rem := iprop(envHalfI (GF := GF) (envLoc E) ι Ωm σs ∗ J)) (H_halves := envExAtoms σs)
     hDw hf' hc
-    (P := envOwnI GF D (envLoc E_f) ι ⟨zipTy f_d.inputs τs'⟩) (P₀ := envOwnI GF D (envLoc E) ι Ωm)
-    envOwnI_stable (envOwnI_stable (l := Ωm.bindings)) (envOwnI_noBusy (l := Ωm.bindings)) hJ
+    (P := envOwnI GF D (envLoc E_f) ι ⟨zipTy f_d.inputs τs'⟩)
+    envOwnI_stable envOwnI_noBusy
+    (Timed.stable_sep (envHalfI_stable (GF := GF)) hJ.1)
+    (noBusyT_sep (envHalfI_noBusy (GF := GF)) (adm_noBusy hJ))
+    hbind
     (mk := ptrCallee ι f_d hc) (fun _ => rfl) hrc hτr hαlen hαlive hsat hlivek hliveout) $$ Hcl
-    with ⟨%k, %F', %F'', %⟨⟨⟨h0, -, hcl, hsh, hI⟩, hpf⟩, hr, hadm⟩, Hcl⟩
+    with ⟨%k, %bd, %F', %⟨⟨⟨h0, -, hcl, hsh, hI⟩, hpf⟩, hr, hHv, hAdmP⟩, Hcl⟩
   have hk : PtrFacts ι f_d τp k := ⟨h0, hI.2.2.2.2.2.2.2, hsh⟩
   obtain ⟨hγ, hlen, -, hin, -, hargs, -, -⟩ := hI
   have heq := ptrCallee_eq (hc := hc) h0 hlen
@@ -398,11 +429,11 @@ theorem callPtr_entry (hD : D.WellFormed) (hB : ClBound GF CI interpI) (ts : Typ
   have hfin : iprop(((□ ∀ x : (Ty × Ty × PLoc) ⊕ PLoc, ⌜PtrOrd (Γ.addLives N) k x⌝ →
       leF (ptrOrdL ιc f_d k x) (ptrOrdR ιc τor αs k x)) ∗
       (Timed.fact φr ∗ envOwnI GF D (envLoc E_f) ι ⟨zipTy f_d.inputs τs'⟩)) ∗
-      frameI F'' iprop(envOwnI GF D (envLoc E) ι Ωm ∗ J)) ⊢@{tProp GF CI}
+      callParked (interp := interpI) bd iprop(envHalfI (GF := GF) (envLoc E) ι Ωm σs ∗ J)) ⊢@{tProp GF CI}
       iprop(([∗list] q ∈ f_d.inputs, ownI (shareIn (ptrCallee ι f_d hc k) q.2) (envLoc E_f q.1)) ∗
-        frameI F'' iprop(envOwnI GF D (envLoc E) ι Ωm ∗
-          (leS (GF := GF) (Loc := PLoc) (shareIn (ptrCallee ι f_d hc k) f_d.output)
-            (shareIn ι (τ_out.open (αs.map some))) ∗ J))) := by
+        (leS (GF := GF) (Loc := PLoc) (shareIn (ptrCallee ι f_d hc k) f_d.output)
+          (shareIn ι (τ_out.open (αs.map some))) ∗
+        callParked (interp := interpI) bd iprop(envHalfI (GF := GF) (envLoc E) ι Ωm σs ∗ J))) := by
     have hu : envOwnI GF D (envLoc E_f) (ptrCallee ι f_d hc k) ⟨f_d.inputs⟩ ⊢@{tProp GF CI}
         [∗list] q ∈ f_d.inputs, ownI (shareIn (ptrCallee ι f_d hc k) q.2) (envLoc E_f q.1) := by
       unfold envOwnI; exact .rfl
@@ -416,29 +447,20 @@ theorem callPtr_entry (hD : D.WellFormed) (hB : ClBound GF CI interpI) (ts : Typ
       · iexact HO
       · iexact HP
     · ihave #Hl := hout $$ HO
-      have hfr : iprop(leS (GF := GF) (Loc := PLoc) (shareIn (ptrCallee ι f_d hc k) f_d.output)
-            (shareIn ι (τ_out.open (αs.map some))) ∗ frameI F'' iprop(envOwnI GF D (envLoc E) ι Ωm ∗ J)) ⊢@{tProp GF CI}
-          frameI F'' iprop(envOwnI GF D (envLoc E) ι Ωm ∗ (leS (GF := GF) (Loc := PLoc)
-            (shareIn (ptrCallee ι f_d hc k) f_d.output) (shareIn ι (τ_out.open (αs.map some))) ∗ J)) :=
-        (sep_mono_left Timed.only_affine).trans (Timed.only_sep.2.trans (Timed.only_mono sep_left_comm.1))
-      iapply hfr
       isplitl []
       · iexact Hl
       · iexact HF
   imodintro
-  iexists k, F', F''
+  iexists k, F', bd, σs
   isplitr
   · ipureintro
-    refine ⟨hk, hr, ?_, hAf⟩
-    obtain ⟨w, d, L, bs, -, -, rfl, rfl, -⟩ := hr
-    exact adm_frame_bracket (Timed.stable_sep (envOwnI_stable (l := Ωm.bindings))
-      (Timed.stable_sep Timed.stable_fact hJ.1)) _
+    exact ⟨hk, hr, hHv, hndEx, adm_sep adm_fact hAdmP, hAf⟩
   · iapply (clG_mono hfin)
     iexact Hcl
 
 /-- **The entry of a call through a served pointer**, at any pointer type: the reading of the pointer type is taken
     on the clock's world (`ptr_read`), then `callPtr_entry`. -/
-theorem callPtr_entry_served (hD : D.WellFormed) (hB : ClBound GF CI interpI) (ts : TypeSound D) (ms : MoveSound D)
+theorem callPtr_entry_served (hD : D.WellFormed) (ts : TypeSound D) (ms : MoveSound D)
     {Δ : TyVarCtx} {Γ : LftCtx} {g : String} {f_d : FunDecl} (hf : D.HasFunDecl g f_d) {τp : List Ty}
     (hτp : PtrArgs D f_d τp)
     {n : Nat} {C : List LftVarConstraint} {τs τs' : List Ty} {τ_out : Ty} {αs : List Lifetime} {υs : List Ty}
@@ -456,16 +478,22 @@ theorem callPtr_entry_served (hD : D.WellFormed) (hB : ClBound GF CI interpI) (t
     iprop(([∗list] q ∈ (f_d.inputs.zip vs).map (fun q => (q.1.1, q.2)), Mem.pt (GF := GF) (envLoc E_f q.1) q.2) ∗
       ClG ι F Γ iprop(ownVsI (GF := GF) (υs.map (shareIn ι)) vs ∗ envOwnI GF D (envLoc E) ι Ωm ∗
         (Timed.fact (servedNode ι (Ty.fnPtr n C τs τ_out) g (τp.map Ty.shape)) ∗ J))) ⊢@{IProp GF}
-      |==> ∃ k F' F'', ⌜PtrFacts ι f_d τp k ∧ ReturnsAt ι Γ F (f_d.lftCtx (hD.funDecl hf).validLftCtx)
-          (ptrCallee ι f_d (hD.funDecl hf).validLftCtx k) F' F'' ∧
-          Adm F' (frameI F'' iprop(envOwnI GF D (envLoc E) ι Ωm ∗ (leS (GF := GF) (Loc := PLoc) (shareIn (ptrCallee ι f_d (hD.funDecl hf).validLftCtx k) f_d.output)
-            (shareIn ι (τ_out.open (αs.map some))) ∗ J))) ∧
+      |==> ∃ (k : PtrQ × Atom) (F' : Iface)
+          (bd : CallBracketData (GF := GF) (C := CI) (interp := interpI) ι F Γ)
+          (σs : List (Share CAtom BCK BC.Shape)),
+        ⌜PtrFacts ι f_d τp k ∧ ReturnsAt (interp := interpI) ι Γ F (f_d.lftCtx (hD.funDecl hf).validLftCtx)
+            (ptrCallee ι f_d (hD.funDecl hf).validLftCtx k) F' bd ∧
+          bd.H_halves = envExAtoms σs ∧ (σs.flatMap exAtoms).Nodup ∧
+          Adm F' iprop(leS (GF := GF) (Loc := PLoc) (shareIn (ptrCallee ι f_d (hD.funDecl hf).validLftCtx k) f_d.output)
+              (shareIn ι (τ_out.open (αs.map some))) ∗
+            callParked (interp := interpI) bd iprop(envHalfI (GF := GF) (envLoc E) ι Ωm σs ∗ J)) ∧
           AgreeI D f_d.tyVarCtx (ptrCallee ι f_d (hD.funDecl hf).validLftCtx k) (ptrSubst f_d τp) F'⌝ ∗
         ClG (ptrCallee ι f_d (hD.funDecl hf).validLftCtx k) F' (f_d.lftCtx (hD.funDecl hf).validLftCtx)
           iprop(([∗list] q ∈ f_d.inputs, ownI (shareIn (ptrCallee ι f_d (hD.funDecl hf).validLftCtx k) q.2)
               (envLoc E_f q.1)) ∗
-            frameI F'' iprop(envOwnI GF D (envLoc E) ι Ωm ∗ (leS (GF := GF) (Loc := PLoc) (shareIn (ptrCallee ι f_d (hD.funDecl hf).validLftCtx k) f_d.output)
-            (shareIn ι (τ_out.open (αs.map some))) ∗ J))) := by
+            (leS (GF := GF) (Loc := PLoc) (shareIn (ptrCallee ι f_d (hD.funDecl hf).validLftCtx k) f_d.output)
+              (shareIn ι (τ_out.open (αs.map some))) ∗
+            callParked (interp := interpI) bd iprop(envHalfI (GF := GF) (envLoc E) ι Ωm σs ∗ J))) := by
   have hDw : Adts.decls.WellFormed := (AdtsDecls.decls_eq (D := D)) ▸ hD
   have hτ' : (Ty.fnPtr n C τs τ_out).WellFormed Adts.decls Δ := (AdtsDecls.decls_eq (D := D)) ▸ hτ
   iintro ⟨Hp, Hcl⟩
@@ -473,10 +501,10 @@ theorem callPtr_entry_served (hD : D.WellFormed) (hB : ClBound GF CI interpI) (t
     (p := PtrRead ι Γ n C τs τ_out αs)
     (by iintro ⟨Ho, He, #Hf, HJ⟩; isplitl []; · iexact Hf
         · iframe; iexact Hf)
-    (fun w hi hv hw => ptr_read hDw hA hτ' hαlen hαlive hsat hlivek hliveout hw) $$ Hcl
+    (fun w hi _ _ _ _ _ hw => ptr_read hDw hA hτ' hαlen hαlive hsat hlivek hliveout hw) $$ Hcl
     with ⟨%hpk, Hcl⟩
   obtain ⟨ρ, N, τr, τor, h0, hNΓ, hout, hNa, hτr, hrc, hsl, hτrl, hαl', hsat', hlk', hlo', hshk, hsho⟩ := hpk
-  iapply (callPtr_entry hD hB ts ms hf hτp hαlen h0 hNΓ hout hNa hτr hrc hsl hτrl hαl' hsat' hlk' hlo' hshk hsho
+  iapply (callPtr_entry hD ts ms hf hτp hαlen h0 hNΓ hout hNa hτr hrc hsl hτrl hαl' hsat' hlk' hlo' hshk hsho
     hτs' hopen hsub hwυ hυl hτl hA hJ hvl)
   isplitl [Hp]
   · iexact Hp
@@ -524,11 +552,11 @@ theorem postI_dropJ {E : PL.Env} {F : Iface} {ι : Interp CAtom} {J X : tProp GF
   iapply (clG_mono (sep_mono_right (sep_elim_right (P := X))))
   iexact Hcl
 
-theorem repack_sub {X Y Z : Type} {P : X → Prop} {A : X → Y → Z → Prop} {Φ : X → Y → Z → IProp GF} :
-    (∃ (k : X) (y : Y) (z : Z), ⌜P k ∧ A k y z⌝ ∗ Φ k y z) ⊢@{IProp GF}
-      ∃ (k : {k // P k}) (y : Y) (z : Z), ⌜A k.1 y z⌝ ∗ Φ k.1 y z := by
-  iintro ⟨%k, %F', %F'', %⟨hk, h⟩, H⟩
-  iexists ⟨k, hk⟩, F', F''
+theorem repack_sub {X Y Z W : Type} {P : X → Prop} {A : X → Y → Z → W → Prop} {Φ : X → Y → Z → W → IProp GF} :
+    (∃ (k : X) (y : Y) (z : Z) (w : W), ⌜P k ∧ A k y z w⌝ ∗ Φ k y z w) ⊢@{IProp GF}
+      ∃ (k : {k // P k}) (y : Y) (z : Z) (w : W), ⌜A k.1 y z w⌝ ∗ Φ k.1 y z w := by
+  iintro ⟨%k, %F', %bd, %σs, %⟨hk, h⟩, H⟩
+  iexists ⟨k, hk⟩, F', bd, σs
   isplitr
   · ipureintro; exact h
   · iexact H
@@ -536,7 +564,7 @@ theorem repack_sub {X Y Z : Type} {P : X → Prop} {A : X → Y → Z → Prop} 
 /-- **Eval-CallPtr at a non-generic item**, in the form the induction calls (the meanings of the
     premises, a `PlaceOracle`): BC's premises and the well-formedness of the pointer type (from the environment's). -/
 theorem stmtI_callPtr_node [IslandsFin GF (LCode PLoc BCLeaf Shape) interpI] (hD : D.WellFormed) (O : PlaceOracle GF D) (hX : ClExists GF CI interpI)
-    (hB : ClBound GF CI interpI) (ts : TypeSound D) (ms : MoveSound D)
+    (ts : TypeSound D) (ms : MoveSound D)
     {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome} {p : Place}
     {op_f : Operand} {ops : List Operand} {m : Nat} {τ_out τ'_out τ_dest : Ty} {π_dest : Path} {Ω' : Env}
     {n : Nat} {C : List LftVarConstraint} {C_o : List LftOptConstraint} {αs : List Lifetime}
@@ -558,8 +586,7 @@ theorem stmtI_callPtr_node [IslandsFin GF (LCode PLoc BCLeaf Shape) interpI] (hD
     (hsem : ∀ k (hk : k < ops.length),
       SemOpI GF D Δ Γ (Ωs[k]'(by omega)) ops[k] (υs[k]'(by omega)) (Ωs[k + 1]'(by omega)))
     (hτ : (Ty.fnPtr n C τs τ_out).WellFormed D Δ)
-    (hwυ : ∀ k (hk : k < ops.length), (υs[k]'(by omega)).WellFormed D Δ) (hwd : τ_dest.WellFormed D Δ)
-    (hw₂ : Env.WellFormed D Δ Ω') :
+    (hwυ : ∀ k (hk : k < ops.length), (υs[k]'(by omega)).WellFormed D Δ) (hwd : τ_dest.WellFormed D Δ) :
     SemSI GF D hD Δ Γ Ω s Out := by
   subst h₁ hOut hτ'out hm
   intro E σ ι F J hA hJ hok
@@ -660,8 +687,12 @@ theorem stmtI_callPtr_node [IslandsFin GF (LCode PLoc BCLeaf Shape) interpI] (hD
       iexact H)
     iapply (call_body_entered hD hf (Qt := {k : PtrQ × Atom // PtrFacts ι f_d τp k})
       (ιk := fun k => ptrCallee ι f_d (hD.funDecl hf).validLftCtx k.1) (Ωm := Ωs[ops.length]'(hΩs ▸ Nat.lt_succ_self _))
-      (Jk := fun k => Jk f_d (hD.funDecl hf).validLftCtx k.1) hlv hfr
-      ((callPtr_entry_served hD hB ts ms hf htv hτ hαlen hαlive hsat' hlivek hliveout hτs'' hτs'k hsub'
+      (Jk := fun k => Jk f_d (hD.funDecl hf).validLftCtx k.1)
+      (Jp := fun k => leS (GF := GF) (Loc := PLoc)
+        (shareIn (ptrCallee ι f_d (hD.funDecl hf).validLftCtx k.1) f_d.output)
+        (shareIn ι (τ_out.open (αs.map some))))
+      (J_base := J) hJ.1 (fun _ => .rfl) hlv hfr
+      ((callPtr_entry_served hD ts ms hf htv hτ hαlen hαlive hsat' hlivek hliveout hτs'' hτs'k hsub'
         (fun k h₁ => hwυ k (by omega)) (by omega) (by omega) hA hJ hlv).trans (BIUpdate.mono repack_sub)))
     iframe
     iexact HFL
@@ -767,9 +798,9 @@ theorem rvI_fnPtr_node [IslandsFin GF (LCode PLoc BCLeaf Shape) interpI] (hD : D
     imodintro
     iframe HS Hcur
     iapply (clG_mono hown')
-    iapply (clG_fact (φ := servedNode ι τ_fn f (τs.map ι.shapeOf)) (fun w hi hv => by
+    iapply (clG_fact (φ := servedNode ι τ_fn f (τs.map ι.shapeOf)) (fun w hi _ _ _ _ hv => by
       have hl := view_live hv
-      have h := served_of_readings (S := fun v => FrameOf F.base F.level v) hD hDA hvs hA.forgetNames hA.readOk hf
+      have h := served_of_readings (S := fun v => FrameOf F.base F.level F.unprot v) hD hDA hvs hA.forgetNames hA.readOk hf
         hα hτl hfr hsig hlv hCo hlive hwf hmove hcopy hforget hsym (view_frame hv) hl.1 hl.2
       rw [← hτfn] at h
       exact h) fun w v hwv h => servesBC_mono hwv h)

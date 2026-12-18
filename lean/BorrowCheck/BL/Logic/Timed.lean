@@ -295,6 +295,9 @@ def dead (a : Atom) : T := now (a ∈ ·.dead)
 /-- `a` is alive: a NOW fact, not stable. -/
 def alive (a : Atom) : T := now (a ∉ ·.dead)
 
+/-- `a` is alive and not currently sealed (not below any killable hidden existential atom). -/
+def openable (a : Atom) : T := now fun w => a ∉ w.dead ∧ a ∉ w.hid
+
 /-- `a` dies no later than `b`. -/
 def incl (a b : Atom) : T := now (·.le a b)
 
@@ -310,8 +313,17 @@ instance : Persistent (dead a : T) := now_persistent
 instance : Affine (dead a : T) := now_affine
 instance : Persistent (alive a : T) := now_persistent
 instance : Affine (alive a : T) := now_affine
+instance openable_persistent : Persistent (openable (ι := ι) (PROP := PROP) a) := now_persistent
+instance openable_affine : Affine (openable (ι := ι) (PROP := PROP) a) := now_affine
 instance : Persistent (incl a b : T) := now_persistent
 instance : Affine (incl a b : T) := now_affine
+
+theorem openable_alive : openable a ⊢@{T} alive a := now_mono fun _ h => h.1
+
+theorem openable_incl : openable a ∗ incl a b ⊢@{T} openable b :=
+  now_sep.mp.trans fun w _ => pure_elim_left fun ⟨ha, hah⟩ =>
+    pure_elim_left fun ⟨hf, hab⟩ =>
+      and_intro (pure_intro ⟨hf, fun hb => ha (w.dead_down hab hb), fun hbh => hah (w.hid_down hab hbh)⟩) .rfl
 
 theorem fact_at {φ : World → Prop} : (fact φ : T) w f ⊣⊢ iprop(⌜f = ∅ ∧ ∀ v, w ≤ v → φ v⌝ ∧ emp) := by
   show iprop(∀ v, ⌜w ≤ v⌝ → ⌜f = ∅ ∧ φ v⌝ ∧ emp) ⊣⊢ _

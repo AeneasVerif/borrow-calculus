@@ -20,7 +20,7 @@ def Share.RefPointee : Share A K B → Bool
 
 theorem Share.refPointee_unpin : (σ : Share A K B) → σ.RefPointee = σ.unpin.RefPointee
   | .pin _ σ => by simpa [Share.RefPointee, Share.unpin] using Share.refPointee_unpin σ
-  | .val _ | .empty _ | .tuple _ | .variant _ _ | .ptr _ _ | .none _ | .life _ _ _ | .nom _ _ _ _ | .fn _ _ _ => rfl
+  | .val _ | .empty _ | .tuple _ | .variant _ _ | .ptr _ _ | .none _ | .life _ _ _ | .nom _ _ _ _ | .fn _ _ _ | .ex _ _ => rfl
 
 theorem Share.refPointee_unpin_cases : (σ : Share A K B) → σ.RefPointee = true →
     (∃ C P a L, σ.unpin = .life (.edit C P) a (.none L)) ∨ (∃ U a L, σ.unpin = .life (.read U) a (.none L)) ∨

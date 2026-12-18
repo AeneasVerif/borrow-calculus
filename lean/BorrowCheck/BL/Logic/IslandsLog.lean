@@ -493,9 +493,12 @@ theorem interp_readyX {X₀ : Type} [Islands2.Seat.SeatCodes C X₀] [IslandsG G
     settledOnX A Zs c ∗ interp c ⊢ readyX A Zs (interp c) :=
   IslandsG.interp_readyX (interp := interp) A Zs c
 
-theorem tick_killX {w : World} {P : tProp GF C} (A : Finset Atom) (Zs : List (Slot × C × Finset (Islands2.End C))) :
-    Cl (interp := interp) w iprop(evFin Zs ∗ readyX A Zs (tick (killT A) P)) ⊢ |==> Cl (interp := interp) (killT A w) P :=
-  IslandsG.tick_killX (interp := interp) A Zs
+theorem tick_killX {w : World} {P : tProp GF C} (A : Finset Atom) (Zs : List (Slot × C × Finset (Islands2.End C)))
+    {κ : IslandsG.KillCap (interp := interp)} (hκ : IslandsG.KillOk (interp := interp) κ w A) :
+    Cl (interp := interp) w iprop(liftI (IslandsG.KillR (interp := interp) κ) ∗ evFin Zs ∗
+      readyX A Zs (tick (killT A) P)) ⊢
+      |==> Cl (interp := interp) (killT A w) iprop(liftI (IslandsG.KillR (interp := interp) κ) ∗ P) :=
+  IslandsG.tick_killX (interp := interp) A Zs hκ
 
 end RegOwn
 

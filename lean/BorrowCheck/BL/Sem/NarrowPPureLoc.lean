@@ -42,8 +42,11 @@ theorem adt_hd_closed (d : CAtom → Bool) :
     (∀ L, (shareIn ι (.adt T (αs.map LftVar.ofOpt) τs)).hd d ≠ .none L) ∧
       ∀ T' L, (shareIn ι (.adt T (αs.map LftVar.ofOpt) τs)).hd d ≠ .show T' L := by
   rw [shareIn_adt']
-  simp only [Share.hd, Head.ofAlts]
-  split <;> simp
+  simp only [Share.hd]
+  cases Leaf.unfoldEx (Shape.adt T (τs.map ι.shapeOf)) (BCLeaf.args (ι.argSks τs))
+      (ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)) with
+  | nil => simp [Head.ofNomAlts]
+  | cons _ _ => simp only [Head.ofNomAlts]; split_ifs <;> simp
 
 end Decl
 

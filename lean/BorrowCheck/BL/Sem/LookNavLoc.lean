@@ -20,7 +20,7 @@ open Islands2 (Codes)
 open Worlds (dead dead_mono)
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
 
 local notation "T" => tProp GF (LCode Loc K B)
 
@@ -153,6 +153,26 @@ theorem strip_nodeOk {w : World} {g : Finset (Islands2.End (LCode Loc K B))} {r_
       | claim => exact absurd (hn _ _ rfl) (by simp)
     subst e
     exact sep_elim_right.trans (strip_false' (RawI.rawI_void (GF := GF) (σ := .nom b kc ats σs) (ℓ := ℓ) trivial))
+  | .ex ats σ', hr, hn =>
+    by_cases hv : ∃ b n ρs, σ' = .variant b [(n, ρs)]
+    · exact sep_elim_right.trans (keep_strip (.inr hv))
+    · push Not at hv
+      have e : r_c = .ex ats σ' := by
+        cases hr with
+        | keep => rfl
+        | claim => exact absurd (hn _ _ rfl) (by simp)
+        | ex => exact absurd rfl (hv _ _ _)
+      subst e
+      refine sep_elim_right.trans (strip_false' ?_)
+      cases σ' with
+      | variant b alts =>
+        cases alts with
+        | nil => rw [RawI.rawI_ex_variant, RawI.rawAltsI_at]; exact sep_elim_right
+        | cons p rest =>
+          cases rest with
+          | nil => exact absurd rfl (hv b p.1 p.2)
+          | cons _ _ => rw [RawI.rawI_ex_variant, RawI.rawAltsI_at]; exact sep_elim_right
+      | _ => rw [RawI.rawI_ex_other (by intro _ _ e; cases e)]
   | .ptr b τ, hr, hn =>
     by_cases hp : ∃ y X, τ = .pin y X
     · exact sep_elim_right.trans (keep_strip (.inr hp))

@@ -38,7 +38,7 @@ open BorrowCheck.BC FromBC
 variable [Adts] {Δ : DeclCtx} [AdtsDecls Δ] {T₀ : String} {T_d : TypeDecl} {αs : List (Option Lifetime)}
   {τs : List Ty} {ι : Interp CAtom}
 variable {GF : BundledGFunctors} {Loc Val : Type} [LocGeom Loc] [Mem GF Loc Val Shape] [DecidableEq Loc]
-  [IslandsTok GF (LCode Loc BCK Shape)] [IslandsIdxTok0 GF (LCode Loc BCK Shape)] [LeafI GF BCK] [IslandsG GF (LCode Loc BCK Shape) interpI]
+  [IslandsTok GF (LCode Loc BCK Shape)] [IslandsIdxTok0 GF (LCode Loc BCK Shape)] [IslandsExTok GF] [LeafI GF BCK] [IslandsG GF (LCode Loc BCK Shape) interpI]
   [IslandsO GF (LCode Loc BCK Shape) interpI] [SeatReads GF (LCode Loc BCK Shape) Loc interpI]
   [IslandsIdxTok GF (LCode Loc BCK Shape) interpI] [IslandsIdx GF (LCode Loc BCK Shape) interpI]
   [IslandsFin GF (LCode Loc BCK Shape) interpI] [IslandsIdxW GF (LCode Loc BCK Shape) interpI]
@@ -53,6 +53,9 @@ def DeadAll (dl : CAtom → Prop) : TP := iprop(□ ∀ m, ⌜dl m⌝ → Timed.
 
 /-- The atoms `lv` are alive. -/
 def AliveAll (lv : CAtom → Prop) : TP := iprop(□ ∀ a, ⌜lv a⌝ → alive a.atom)
+
+/-- The atoms `lv` are openable (alive and not hidden). -/
+def OpenableAll (lv : CAtom → Prop) : TP := iprop(□ ∀ a, ⌜lv a⌝ → openable a.atom)
 
 theorem now_forall_imp {φ : CAtom → Prop} {ν : CAtom → World → Prop} :
     (□ ∀ m, ⌜φ m⌝ → now (ν m)) ⊢@{TP} now (fun w => ∀ m, φ m → ν m w) := by
@@ -93,6 +96,29 @@ theorem facts_at {dl lv : CAtom → Prop} :
     cases e : dead w a
     · rfl
     · exact absurd (World.dead_iff.1 e) (h2 a h)
+  · iexact Hw
+
+/-- The lifetimes' facts read at one world, with live atoms openable. -/
+theorem facts_at_open {dl lv : CAtom → Prop} :
+    (□ ∀ m, ⌜dl m⌝ → Timed.dead m.atom) ∗ (□ ∀ a, ⌜lv a⌝ → openable a.atom) ⊢@{TP}
+    ∃ w : World, ⌜(∀ m, dl m → dead w m = true) ∧ (∀ a, lv a → dead w a = false ∧ a.atom ∉ w.hid)⌝ ∧ now (· = w) := by
+  iintro ⟨#Hd, #Hl⟩
+  have h1 : (□ ∀ m, ⌜dl m⌝ → Timed.dead m.atom) ⊢@{TP} now (fun w => ∀ m, dl m → m.atom ∈ w.dead) :=
+    now_forall_imp (GF := GF) (Loc := Loc) (φ := dl) (ν := fun m w => m.atom ∈ w.dead)
+  have h2 : (□ ∀ a, ⌜lv a⌝ → openable a.atom) ⊢@{TP} now (fun w => ∀ m, lv m → m.atom ∉ w.dead ∧ m.atom ∉ w.hid) :=
+    now_forall_imp (GF := GF) (Loc := Loc) (φ := lv) (ν := fun m w => m.atom ∉ w.dead ∧ m.atom ∉ w.hid)
+  ihave H1 := h1 $$ Hd
+  ihave H2 := h2 $$ Hl
+  ihave H := (log_now_sep_now (GF := GF) (C := LCode Loc BCK Shape)) $$ [H1 H2]
+  · isplitl [H1]; iexact H1; iexact H2
+  ihave ⟨%w, %⟨h1, h2⟩, #Hw⟩ := (nowTagR (GF := GF) (Loc := Loc) (K := BCK) (B := Shape)) $$ H
+  iexists w
+  isplit
+  · ipureintro
+    refine ⟨fun m h => World.dead_iff.2 (h1 m h), fun a h => ⟨?_, (h2 a h).2⟩⟩
+    cases e : dead w a
+    · rfl
+    · exact absurd (World.dead_iff.1 e) (h2 a h).1
   · iexact Hw
 
 end Mid

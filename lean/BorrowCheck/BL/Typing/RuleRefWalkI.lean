@@ -33,7 +33,10 @@ open BorrowCheck.PL.Logic (PLHeapGS WpGS stateInterp)
 open Iris Iris.BI
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
 
 local notation "T" => tProp GF CI
 
@@ -303,24 +306,37 @@ theorem clG_shr_reads {ι : Interp CAtom} {F : Iface} {Γ : LftCtx} {β : Lifeti
       |==> (⌜∃ v, PL.Logic.StateReadC S ℓ.path ℓ.kind.tags v⌝ ∗ stateInterp D S ∗
         ClG ι F Γ iprop(shrI U (ι.lft (some β)).atom ℓ ∗ R)) := by
   refine (sep_mono_right (clG_alive hβ)).trans ?_
-  unfold ClG ClGo
-  iintro ⟨HS, %w, %hi, %hv, Hc⟩
-  ihave Hc := IslandsG.cl_mono (interp := interpI) (Q := iprop(RdI ∗ (Timed.alive (ι.lft (some β)).atom ∗
-    shrI U (ι.lft (some β)).atom ℓ) ∗ R)) (by iintro ⟨HR, Ha, Hs, HQ⟩; iframe) $$ Hc
-  imod (shr_readsI (GF := GF) (Loc := PLoc) (S := S) (U := U) (a := (ι.lft (some β)).atom) (ℓ := ℓ) hR) $$ [Hc HS]
-    with ⟨%hr, Hc, HS⟩
+  iintro ⟨HS, Hc⟩
+  have hupd : ClGo (interp := interpI) ι F Γ iprop(RdI ∗ Timed.alive (ι.lft (some β)).atom ∗
+        shrI U (ι.lft (some β)).atom ℓ ∗ R) ∗ stateInterp D S ⊢
+      |==> ((⌜∃ v, PL.Logic.StateReadC S ℓ.path ℓ.kind.tags v⌝ ∗ stateInterp D S) ∗
+        ClGo (interp := interpI) ι F Γ iprop(RdI ∗ shrI U (ι.lft (some β)).atom ℓ ∗ R)) :=
+    clGo_cl_upd fun w X hX => by
+      have hRX : NoBusyT iprop(R ∗ X) := noBusyT_sep hR (hX.trans (Timed.only_imp fun _ _ h => h.elim))
+      iintro ⟨Hc, HS⟩
+      ihave Hc := IslandsG.cl_mono (interp := interpI) (Q := iprop(RdI ∗ (Timed.alive (ι.lft (some β)).atom ∗
+        shrI U (ι.lft (some β)).atom ℓ) ∗ (R ∗ X))) (by iintro ⟨⟨HR, Ha, Hs, HQ⟩, HX⟩; iframe) $$ Hc
+      imod (shr_readsI (GF := GF) (Loc := PLoc) (S := S) (U := U) (a := (ι.lft (some β)).atom) (ℓ := ℓ) hRX) $$ [Hc HS]
+        with ⟨%hr, Hc, HS⟩
+      · iframe
+      imodintro
+      isplitl [HS]
+      · isplitl []
+        · ipureintro; exact hr
+        · iexact HS
+      · have hclm : iprop(RdI ∗ (Timed.alive (ι.lft (some β)).atom ∗ shrI U (ι.lft (some β)).atom ℓ) ∗ (R ∗ X)) ⊢@{tProp GF CI}
+            iprop((RdI ∗ shrI U (ι.lft (some β)).atom ℓ ∗ R) ∗ X) := by
+          iintro ⟨HR, ⟨-, Hs⟩, HQ, HX⟩; iframe
+        iapply (IslandsG.cl_mono (interp := interpI) hclm)
+        iexact Hc
+  ihave Hc := clG_open.mp $$ Hc
+  imod hupd $$ [Hc HS] with ⟨⟨%hr, HS⟩, Hc⟩
   · iframe
   imodintro
   isplit
   · ipureintro; exact hr
   iframe HS
-  iexists w, hi
-  isplit
-  · ipureintro; exact hv
-  have hdrop : iprop(RdI ∗ (Timed.alive (ι.lft (some β)).atom ∗ shrI U (ι.lft (some β)).atom ℓ) ∗ R) ⊢@{T}
-      iprop(RdI ∗ shrI U (ι.lft (some β)).atom ℓ ∗ R) := by
-    iintro ⟨HR, ⟨#Ha, Hs⟩, HQ⟩; iframe
-  iapply (IslandsG.cl_mono (interp := interpI) hdrop)
+  iapply clG_open.mpr
   iexact Hc
 
 /-- `Rv-SharedBorrow-Borrow`, at the level of values: any final type. -/

@@ -41,10 +41,10 @@ def documentSections : List (String × List Lean.Name) :=
         ``BC.Ty.Read, ``BC.Ty.Write,
         ``BC.Ty.PlaceProj,
         ``BC.Copyable, ``BC.Copy, ``BC.Ty.Moveable,
-        ``BC.EvalOp, ``BC.EvalRv, ``BC.EvalStmt, ``BC.EvalBlock,
+        ``BC.EvalOp, ``BC.EvalRv, ``BC.EvalStmt, ``BC.EvalBlock, ``BC.NoShared,
         ``BC.Ty.EndLifetimes, ``BC.Ty.Endable, ``BC.Ty.StrongEndLifetimes,
         ``BC.Ty.HasDeadBorrow, ``BC.Ty.StrongEndable,
-        ``BC.Reorg,
+        ``BC.Fold, ``BC.NoBorrowLoanPath, ``BC.Reorg,
         ``BC.Ty.WellFormed,
         ``BC.WfVariance, ``BC.Ty.FnVars ])
   , ("Pointer Language (PL)",

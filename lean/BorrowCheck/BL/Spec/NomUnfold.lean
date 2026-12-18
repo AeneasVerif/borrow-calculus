@@ -509,8 +509,216 @@ theorem declField_eq {D : DeclCtx} (hD : D.WellFormed) {T : String} {T_d : TypeD
       cases hn : T_d.constructors[n]? with
       | none => rw [hn] at hυ; simp [Constructor.types] at hυ
       | some C => simpa using List.mem_of_getElem? hn
-    exact (hD.consistent hd).2.2.2.2.2.2.2.2.2 _ hC υ hυ
+    exact (hD.consistent hd).2.2.2.2.2.2.2.2.2.2 _ hC υ hυ
   exact declTemplate_eq hlen hw hs
+
+private theorem findIdx?_append {α : Type*} (p : α → Bool) :
+    ∀ (l₁ l₂ : List α), (l₁ ++ l₂).findIdx? p =
+      match l₁.findIdx? p with
+      | some i => some i
+      | none => (l₂.findIdx? p).map (· + l₁.length)
+  | [], l₂ => by simp
+  | a :: l₁, l₂ => by
+    simp only [List.cons_append, List.findIdx?_cons, List.length_cons]
+    cases hp : p a
+    · simp only [Bool.false_eq_true, ↓reduceIte, findIdx?_append p l₁ l₂]
+      cases l₁.findIdx? p with
+      | some i => rfl
+      | none =>
+        cases l₂.findIdx? p with
+        | none => rfl
+        | some j => simp only [Option.map_some, Option.map_none, Option.some.injEq]; omega
+    · simp
+
+/-- Existential lifetime lookup agrees with `substParamsExists` through `ι.lft`. -/
+theorem declLftExists_subst (T_d : TypeDecl) (n : Nat)
+    (αs : List (Option Lifetime)) (τs : List Ty) {γs : List (Option Lifetime)}
+    (hlenα : αs.length = T_d.lifetimes.length) (hlenγ : γs.length = (T_d.ctor n).exists.length)
+    (x : Option Lifetime) :
+    declLftExists T_d (T_d.ctor n) (ι.lft none) (αs.map ι.lft)
+      (fun i => ι.lft (γs[i.1]'(hlenγ.symm ▸ i.2))) x =
+      (ι.subst (T_d.substParamsExists n αs τs γs)).lft x := by
+  cases x with
+  | none => rfl
+  | some β =>
+    simp only [declLftExists, Interp.subst, Option.bind_some, TypeDecl.substParamsExists, Subst.ofParams,
+      TypeDecl.lftIdx, Constructor.exIdx, TypeDecl.ctorExists]
+    rw [findIdx?_append]
+    cases hlft : (T_d.lifetimes.map LftBinder.name).findIdx? (fun b => decide (b = β)) with
+    | some i =>
+      have hi : i < T_d.lifetimes.length := by
+        have := (List.findIdx?_eq_some_iff_getElem.1 hlft).1
+        simpa using this
+      have hiα : i < αs.length := hlenα ▸ hi
+      dsimp only
+      have hli : i < (T_d.lifetimes.mapIdx fun i _ => (αs[i]?).getD none).length := by simpa using hi
+      rw [List.getElem?_append_left hli, List.getElem?_eq_getElem hli, List.getElem_mapIdx]
+      simp [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hiα]
+    | none =>
+      cases hex : (T_d.ctor n).exists.findIdx? (fun γ => decide (γ = β)) with
+      | none => rfl
+      | some l =>
+        have hl : l < (T_d.ctor n).exists.length := (List.findIdx?_eq_some_iff_getElem.1 hex).1
+        have hlγ : l < γs.length := hlenγ.symm ▸ hl
+        simp only [hl, ↓reduceDIte, Option.map_some, List.length_map]
+        rw [List.getElem?_append_right (by simp)]
+        have hsub : l + T_d.lifetimes.length - (T_d.lifetimes.mapIdx fun i _ => (αs[i]?).getD none).length = l := by
+          simp
+        rw [hsub, List.getElem?_eq_getElem hlγ, Option.getD_some]
+
+/-- A declared field template with existential lifetimes read at `declLftExists` agrees with
+    `substParamsExists` read through `ι`. -/
+theorem declTemplateExists_eq {D : DeclCtx} {T_d : TypeDecl} {n : Nat}
+    {αs : List (Option Lifetime)} {τs : List Ty} {γs : List (Option Lifetime)}
+    (hlenα : αs.length = T_d.lifetimes.length) (hlenτ : τs.length = T_d.typeVars.length)
+    (hlenγ : γs.length = (T_d.ctor n).exists.length) {υ : Ty}
+    (hw : υ.WellFormed D T_d.tyVarCtx) (hs : υ.symbolicIds = ∅) :
+    shareR (declLftExists T_d (T_d.ctor n) (ι.lft none)
+          ((αs.map ι.lft ++ ι.argAtoms τs).take
+            ((αs.map ι.lft ++ ι.argAtoms τs).length - declCodeLen (ι.argSks τs)))
+          (fun i => ι.lft (γs[i.1]'(hlenγ.symm ▸ i.2))))
+        (declShp T_d (τs.map ι.shapeOf)) (declCk T_d (ι.argSks τs))
+        (declCa T_d (ι.argSks τs) (αs.map ι.lft ++ ι.argAtoms τs))
+        (declTy T_d (τs.map ι.shapeOf) (τs.map (shareIn ι))) (fun _ _ => default) υ =
+      shareIn ι (υ.subst (T_d.substParamsExists n αs τs γs)) := by
+  have hb : ∀ a ∈ υ.allTypeVars, a ∈ T_d.typeVars.map TyVarBinder.name := fun a ha => by
+    simpa [TypeDecl.tyVarCtx, TypeDecl.boundTypeVars] using allTypeVars_of_wellFormed hw a ha
+  rw [shareIn_subst_wf (ι := ι) hw]
+  unfold shareIn
+  have hn : (αs.map ι.lft ++ ι.argAtoms τs).length - declCodeLen (ι.argSks τs) = (αs.map ι.lft).length := by
+    rw [List.length_append, argAtoms_length]; omega
+  rw [hn, List.take_left]
+  have hl : (ι.subst (T_d.substParamsExists n αs τs γs)).lft =
+      declLftExists T_d (T_d.ctor n) (ι.lft none) (αs.map ι.lft)
+        (fun i => ι.lft (γs[i.1]'(hlenγ.symm ▸ i.2))) :=
+    funext fun x => (declLftExists_subst T_d n αs τs hlenα hlenγ x).symm
+  rw [hl]
+  have htyVar : ∀ a j, T_d.tyIdx a = some j → ∀ (hjl : j < τs.length),
+      (T_d.substParamsExists n αs τs γs).tyVars a = τs[j] := fun a j hj hjl => by
+    simp only [TypeDecl.substParamsExists, Subst.ofParams]
+    rw [show (T_d.typeVars.map TyVarBinder.name).findIdx? (fun b => decide (b = a)) = some j from hj]
+    simp [List.getElem?_eq_getElem hjl]
+  have hcodes : ∀ a ∈ υ.allTypeVars, declCk T_d (ι.argSks τs) a =
+        (ι.subst (T_d.substParamsExists n αs τs γs)).args.codeSk a ∧
+      declCa T_d (ι.argSks τs) (αs.map ι.lft ++ ι.argAtoms τs) a =
+        (ι.subst (T_d.substParamsExists n αs τs γs)).args.codeAtoms a := fun a ha => by
+    obtain ⟨j, hj⟩ := tyIdx_of_bound (hb a ha)
+    have hjl : j < τs.length := hlenτ ▸ tyIdx_lt hj
+    rw [Interp.subst_codeSk, Interp.subst_codeAtoms, htyVar a j hj hjl]
+    refine ⟨?_, ?_⟩
+    · simp only [declCk, hj, Interp.argSks, List.getD_eq_getElem?_getD, List.getElem?_map,
+        List.getElem?_eq_getElem hjl, Option.map_some, Option.getD_some]
+    · have hdrop : (αs.map ι.lft ++ ι.argAtoms τs).drop ((αs.map ι.lft ++ ι.argAtoms τs).length -
+          declCodeLen (ι.argSks τs)) = ι.argAtoms τs := by rw [hn, List.drop_left]
+      simp only [declCa, hj, hdrop, blocks_argAtoms, List.getD_eq_getElem?_getD, List.getElem?_map,
+        List.getElem?_eq_getElem hjl, Option.map_some, Option.getD_some]
+  rw [shareR_congr_codes υ hcodes]
+  refine shareR_congr_vars (fun a ha => ?_) (fun a ha => ?_) hs
+  · obtain ⟨j, hj⟩ := tyIdx_of_bound (hb a ha)
+    have hjl : j < τs.length := hlenτ ▸ tyIdx_lt hj
+    simp only [declShp, hj, Interp.subst, htyVar a j hj hjl]
+    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hjl]
+  · obtain ⟨j, hj⟩ := tyIdx_of_bound (hb a ha)
+    have hjl : j < τs.length := hlenτ ▸ tyIdx_lt hj
+    simp only [declTy, hj, Interp.subst, htyVar a j hj hjl]
+    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hjl]; rfl
+
+theorem declFieldExists_eq {D : DeclCtx} (hD : D.WellFormed) {T : String} {T_d : TypeDecl}
+    (hd : D.HasTypeDecl T T_d) {αs : List (Option Lifetime)} {τs : List Ty} {n : Nat}
+    (hlenα : αs.length = T_d.lifetimes.length) (hlenτ : τs.length = T_d.typeVars.length)
+    {γs : List (Option Lifetime)} (hlenγ : γs.length = (T_d.ctor n).exists.length) {υ : Ty}
+    (hυ : υ ∈ (T_d.ctor n).types) :
+    shareR (declLftExists T_d (T_d.ctor n) (ι.lft none)
+          ((αs.map ι.lft ++ ι.argAtoms τs).take
+            ((αs.map ι.lft ++ ι.argAtoms τs).length - declCodeLen (ι.argSks τs)))
+          (fun i => ι.lft (γs[i.1]'(hlenγ.symm ▸ i.2))))
+        (declShp T_d (τs.map ι.shapeOf)) (declCk T_d (ι.argSks τs))
+        (declCa T_d (ι.argSks τs) (αs.map ι.lft ++ ι.argAtoms τs))
+        (declTy T_d (τs.map ι.shapeOf) (τs.map (shareIn ι))) (fun _ _ => default) υ =
+      shareIn ι (υ.subst (T_d.substParamsExists n αs τs γs)) := by
+  have hw := hD.ctor_wellFormed hd n hυ
+  have hs : υ.symbolicIds = ∅ := by
+    have hC : T_d.ctor n ∈ T_d.constructors := by
+      simp only [TypeDecl.ctor] at hυ ⊢
+      cases hn : T_d.constructors[n]? with
+      | none => rw [hn] at hυ; simp [Constructor.types] at hυ
+      | some C => simpa using List.mem_of_getElem? hn
+    exact (hD.consistent hd).2.2.2.2.2.2.2.2.2.2 _ hC υ hυ
+  exact declTemplateExists_eq hlenα hlenτ hlenγ hw hs
+
+/-- Interpretation for unfolding constructor `C` of `T_d` at outer arguments `αs, τs` and arbitrary
+    semantic existential witnesses `γs : Fin C.exists.length → A`. -/
+noncomputable def declInterpExists (ι : Interp A) (T_d : TypeDecl) (C : Constructor)
+    (αs : List (Option Lifetime)) (τs : List Ty) (γs : Fin C.exists.length → A) : Interp A where
+  lft := declLftExists T_d C (ι.lft none) (αs.map ι.lft) γs
+  args := (ι.subst (T_d.substParams αs τs)).args
+  sym := ι.sym
+
+@[simp] theorem declInterpExists_lft (ι : Interp A) (T_d : TypeDecl) (C : Constructor)
+    (αs : List (Option Lifetime)) (τs : List Ty) (γs : Fin C.exists.length → A) :
+    (declInterpExists ι T_d C αs τs γs).lft = declLftExists T_d C (ι.lft none) (αs.map ι.lft) γs := rfl
+
+@[simp] theorem declInterpExists_args (ι : Interp A) (T_d : TypeDecl) (C : Constructor)
+    (αs : List (Option Lifetime)) (τs : List Ty) (γs : Fin C.exists.length → A) :
+    (declInterpExists ι T_d C αs τs γs).args = (ι.subst (T_d.substParams αs τs)).args := rfl
+
+/-- A declared field template read at `declLftExists` for arbitrary witnesses `γs : Fin m → A` agrees
+    with `shareIn (declInterpExists ι T_d (T_d.ctor n) αs τs γs) υ`. -/
+theorem declFieldExists_interp {D : DeclCtx} (hD : D.WellFormed) {T : String} {T_d : TypeDecl}
+    (hd : D.HasTypeDecl T T_d) {αs : List (Option Lifetime)} {τs : List Ty} {n : Nat}
+    (hlenτ : τs.length = T_d.typeVars.length) (γs : Fin (T_d.ctor n).exists.length → A) {υ : Ty}
+    (hυ : υ ∈ (T_d.ctor n).types) :
+    shareR (declLftExists T_d (T_d.ctor n) (ι.lft none)
+          ((αs.map ι.lft ++ ι.argAtoms τs).take
+            ((αs.map ι.lft ++ ι.argAtoms τs).length - declCodeLen (ι.argSks τs))) γs)
+        (declShp T_d (τs.map ι.shapeOf)) (declCk T_d (ι.argSks τs))
+        (declCa T_d (ι.argSks τs) (αs.map ι.lft ++ ι.argAtoms τs))
+        (declTy T_d (τs.map ι.shapeOf) (τs.map (shareIn ι))) (fun _ _ => default) υ =
+      shareIn (declInterpExists ι T_d (T_d.ctor n) αs τs γs) υ := by
+  have hw := hD.ctor_wellFormed hd n hυ
+  have hs : υ.symbolicIds = ∅ := by
+    have hC : T_d.ctor n ∈ T_d.constructors := by
+      simp only [TypeDecl.ctor] at hυ ⊢
+      cases hn : T_d.constructors[n]? with
+      | none => rw [hn] at hυ; simp [Constructor.types] at hυ
+      | some C => simpa using List.mem_of_getElem? hn
+    exact (hD.consistent hd).2.2.2.2.2.2.2.2.2.2 _ hC υ hυ
+  have hb : ∀ a ∈ υ.allTypeVars, a ∈ T_d.typeVars.map TyVarBinder.name := fun a ha => by
+    simpa [TypeDecl.tyVarCtx, TypeDecl.boundTypeVars] using allTypeVars_of_wellFormed hw a ha
+  unfold shareIn
+  have hn : (αs.map ι.lft ++ ι.argAtoms τs).length - declCodeLen (ι.argSks τs) = (αs.map ι.lft).length := by
+    rw [List.length_append, argAtoms_length]; omega
+  rw [hn, List.take_left]
+  simp only [declInterpExists]
+  have htyVar : ∀ a j, T_d.tyIdx a = some j → ∀ (hjl : j < τs.length),
+      (T_d.substParams αs τs).tyVars a = τs[j] := fun a j hj hjl => by
+    simp only [TypeDecl.substParams, Subst.ofParams]
+    rw [show (T_d.typeVars.map TyVarBinder.name).findIdx? (fun b => decide (b = a)) = some j from hj]
+    simp [List.getElem?_eq_getElem hjl]
+  have hcodes : ∀ a ∈ υ.allTypeVars, declCk T_d (ι.argSks τs) a =
+        (ι.subst (T_d.substParams αs τs)).args.codeSk a ∧
+      declCa T_d (ι.argSks τs) (αs.map ι.lft ++ ι.argAtoms τs) a =
+        (ι.subst (T_d.substParams αs τs)).args.codeAtoms a := fun a ha => by
+    obtain ⟨j, hj⟩ := tyIdx_of_bound (hb a ha)
+    have hjl : j < τs.length := hlenτ ▸ tyIdx_lt hj
+    rw [Interp.subst_codeSk, Interp.subst_codeAtoms, htyVar a j hj hjl]
+    refine ⟨?_, ?_⟩
+    · simp only [declCk, hj, Interp.argSks, List.getD_eq_getElem?_getD, List.getElem?_map,
+        List.getElem?_eq_getElem hjl, Option.map_some, Option.getD_some]
+    · have hdrop : (αs.map ι.lft ++ ι.argAtoms τs).drop ((αs.map ι.lft ++ ι.argAtoms τs).length -
+          declCodeLen (ι.argSks τs)) = ι.argAtoms τs := by rw [hn, List.drop_left]
+      simp only [declCa, hj, hdrop, blocks_argAtoms, List.getD_eq_getElem?_getD, List.getElem?_map,
+        List.getElem?_eq_getElem hjl, Option.map_some, Option.getD_some]
+  rw [shareR_congr_codes υ hcodes]
+  refine shareR_congr_vars (fun a ha => ?_) (fun a ha => ?_) hs
+  · obtain ⟨j, hj⟩ := tyIdx_of_bound (hb a ha)
+    have hjl : j < τs.length := hlenτ ▸ tyIdx_lt hj
+    simp only [declShp, hj, Interp.subst, htyVar a j hj hjl]
+    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hjl]
+  · obtain ⟨j, hj⟩ := tyIdx_of_bound (hb a ha)
+    have hjl : j < τs.length := hlenτ ▸ tyIdx_lt hj
+    simp only [declTy, hj, Interp.subst, htyVar a j hj hjl]
+    simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hjl]; rfl
 
 /-- The constructors of `T⟨αs, τs⟩`, their fields instantiated and read through `ι`. -/
 def instAlts (ι : Interp A) (T_d : TypeDecl) (αs : List (Option Lifetime)) (τs : List Ty) :
@@ -535,14 +743,130 @@ theorem adt_atoms (αs : List (Option Lifetime)) :
   congr 1
   exact List.map_congr_left fun a _ => by rcases a with _ | a <;> rfl
 
-/-- One unfolding of `T⟨αs, τs⟩` read through `ι`: the constructors of its declaration. -/
-theorem unfold_shareIn_adt {D : DeclCtx} [AdtsDecls D] {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d)
+/-- One existential unfolding of `T⟨αs, τs⟩` read through `ι`: the declaration's constructors as `NomAlt`s. -/
+theorem unfoldEx_shareIn_adt {D : DeclCtx} [AdtsDecls D] {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d)
     (αs : List (Option Lifetime)) (τs : List Ty) :
+    Leaf.unfoldEx (Shape.adt T (τs.map ι.shapeOf)) (BCLeaf.args (ι.argSks τs)) (ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs)
+        (τs.map (shareIn ι)) =
+      declAltsEx T_d (τs.map ι.shapeOf) (ι.argSks τs) (ι.lft none) (αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)) := by
+  show nomUnfoldEx _ _ _ _ = _
+  simp only [List.cons_append, nomUnfoldEx, AdtsDecls.decl_of hd]; rfl
+
+/-- Instantiating constructor `n` of `Leaf.unfoldEx` on `shareIn ι (.adt T αs τs)` with witnesses `γs`
+    yields `(T_d.fieldTypesExists n αs τs γs).map (shareIn ι)`. -/
+theorem unfoldEx_shareIn_adt_instList {D : DeclCtx} [AdtsDecls D] (hD : D.WellFormed)
+    {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d)
+    {αs : List (Option Lifetime)} {τs : List Ty} {n : Nat} (hn : n < T_d.constructors.length)
+    (hlenα : αs.length = T_d.lifetimes.length) (hlenτ : τs.length = T_d.typeVars.length)
+    {γs : List (Option Lifetime)} (hlenγ : γs.length = (T_d.ctorExists n).length) :
+    let alts := Leaf.unfoldEx (Shape.adt T (τs.map ι.shapeOf)) (BCLeaf.args (ι.argSks τs))
+      (ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι))
+    ∃ (alt : NomAlt A BCLeaf Shape) (hlen : (γs.map ι.lft).length = alt.exCount),
+      alt ∈ alts ∧ alt.tag = n ∧
+      alt.instList (γs.map ι.lft) hlen = (T_d.fieldTypesExists n αs τs γs).map (shareIn ι) := by
+  have hc : T_d.constructors[n] = T_d.ctor n := by simp [TypeDecl.ctor, List.getElem?_eq_getElem hn]
+  let alts := declAltsEx T_d (τs.map ι.shapeOf) (ι.argSks τs) (ι.lft none)
+    (αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι))
+  have hmem : alts[n]'(by simp [alts, declAltsEx, hn]) ∈ alts := List.getElem_mem _
+  have heq := declAltsEx_getElem T_d (τs.map ι.shapeOf) (ι.argSks τs) (ι.lft none)
+    (αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)) hn
+  let alt : NomAlt A BCLeaf Shape :=
+    ⟨n, T_d.constructors[n].exists.length,
+      T_d.constructors[n].types.map (shareR
+        (declLftEx T_d T_d.constructors[n] (ι.lft none)
+          ((αs.map ι.lft ++ ι.argAtoms τs).take
+            ((αs.map ι.lft ++ ι.argAtoms τs).length - declCodeLen (ι.argSks τs))))
+        (declShp T_d (τs.map ι.shapeOf)) (declCk T_d (ι.argSks τs))
+        (fun a => (declCa T_d (ι.argSks τs) (αs.map ι.lft ++ ι.argAtoms τs) a).map Sum.inr)
+        (fun a => (declTy T_d (τs.map ι.shapeOf) (τs.map (shareIn ι)) a).map Sum.inr)
+        fun _ _ => default)⟩
+  have halt : alt ∈ Leaf.unfoldEx (Shape.adt T (τs.map ι.shapeOf)) (BCLeaf.args (ι.argSks τs))
+      (ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)) := by
+    rw [unfoldEx_shareIn_adt hd]; dsimp only [alt]; rw [← heq]; exact hmem
+  have hlenγ' : γs.length = (T_d.ctor n).exists.length := hlenγ
+  have hlenC : γs.length = T_d.constructors[n].exists.length := hc ▸ hlenγ'
+  have hlen : (γs.map ι.lft).length = alt.exCount := by
+    simp only [alt, List.length_map]; exact hlenC
+  refine ⟨alt, hlen, halt, rfl, ?_⟩
+  have hinst := declAltsEx_inst T_d (τs.map ι.shapeOf) (ι.argSks τs) (ι.lft none)
+    (αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)) hn
+    (fun i => (γs.map ι.lft)[i.1]'(by simp [List.length_map, hlenC]))
+  dsimp only [NomAlt.instList, alt]
+  rw [hinst]
+  simp only [TypeDecl.fieldTypesExists, List.map_map, Function.comp_def]
+  have hget : (fun i : Fin T_d.constructors[n].exists.length => (γs.map ι.lft)[i.1]'(by simp [List.length_map, hlenC])) =
+      (fun i : Fin T_d.constructors[n].exists.length => ι.lft (γs[i.1]'(by omega))) := by
+    funext i; simp
+  rw [hget]
+  have hEqC : ∀ (C : Constructor) (e : C = T_d.ctor n) (hC : γs.length = C.exists.length),
+      C.types.map (fun υ => shareR (declLftExists T_d C (ι.lft none)
+        ((αs.map ι.lft ++ ι.argAtoms τs).take ((αs.map ι.lft ++ ι.argAtoms τs).length - declCodeLen (ι.argSks τs)))
+        (fun i => ι.lft (γs[i.1]'(by omega))))
+        (declShp T_d (τs.map ι.shapeOf)) (declCk T_d (ι.argSks τs))
+        (declCa T_d (ι.argSks τs) (αs.map ι.lft ++ ι.argAtoms τs))
+        (declTy T_d (τs.map ι.shapeOf) (τs.map (shareIn ι))) (fun _ _ => default) υ) =
+      (T_d.ctor n).types.map (fun υ => shareIn ι (υ.subst (T_d.substParamsExists n αs τs γs))) := by
+    rintro C rfl hC
+    exact List.map_congr_left fun υ hυ => declFieldExists_eq hD hd hlenα hlenτ hC hυ
+  exact hEqC T_d.constructors[n] hc hlenC
+
+/-- Instantiating a non-existential (`T_d.ctorExists n = []`) constructor of `Leaf.unfoldEx` on
+    `shareIn ι (.adt T αs τs)` yields `(T_d.ctor n).types.map (fun υ => shareIn ι (υ.subst (T_d.substParams αs τs)))`. -/
+theorem unfoldEx_shareIn_adt_inst0 {D : DeclCtx} [AdtsDecls D] (hD : D.WellFormed)
+    {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d)
+    {αs : List (Option Lifetime)} {τs : List Ty} {n : Nat} (hn : n < T_d.constructors.length)
+    (hlenτ : τs.length = T_d.typeVars.length) (hex0 : T_d.ctorExists n = []) :
+    let alts := Leaf.unfoldEx (Shape.adt T (τs.map ι.shapeOf)) (BCLeaf.args (ι.argSks τs))
+      (ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι))
+    ∃ (alt : NomAlt A BCLeaf Shape) (h0 : alt.exCount = 0),
+      alt ∈ alts ∧ alt.tag = n ∧
+      alt.inst0 h0 = (T_d.ctor n).types.map fun υ => shareIn ι (υ.subst (T_d.substParams αs τs)) := by
+  have hc : T_d.constructors[n] = T_d.ctor n := by simp [TypeDecl.ctor, List.getElem?_eq_getElem hn]
+  let alts := declAltsEx T_d (τs.map ι.shapeOf) (ι.argSks τs) (ι.lft none)
+    (αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι))
+  have hmem : alts[n]'(by simp [alts, declAltsEx, hn]) ∈ alts := List.getElem_mem _
+  have heq := declAltsEx_getElem T_d (τs.map ι.shapeOf) (ι.argSks τs) (ι.lft none)
+    (αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)) hn
+  let alt : NomAlt A BCLeaf Shape :=
+    ⟨n, T_d.constructors[n].exists.length,
+      T_d.constructors[n].types.map (shareR
+        (declLftEx T_d T_d.constructors[n] (ι.lft none)
+          ((αs.map ι.lft ++ ι.argAtoms τs).take
+            ((αs.map ι.lft ++ ι.argAtoms τs).length - declCodeLen (ι.argSks τs))))
+        (declShp T_d (τs.map ι.shapeOf)) (declCk T_d (ι.argSks τs))
+        (fun a => (declCa T_d (ι.argSks τs) (αs.map ι.lft ++ ι.argAtoms τs) a).map Sum.inr)
+        (fun a => (declTy T_d (τs.map ι.shapeOf) (τs.map (shareIn ι)) a).map Sum.inr)
+        fun _ _ => default)⟩
+  have halt : alt ∈ Leaf.unfoldEx (Shape.adt T (τs.map ι.shapeOf)) (BCLeaf.args (ι.argSks τs))
+      (ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)) := by
+    rw [unfoldEx_shareIn_adt hd]; dsimp only [alt]; rw [← heq]; exact hmem
+  have h0' : T_d.constructors[n].exists.length = 0 := by
+    rw [hc]; simp [TypeDecl.ctorExists] at hex0; simp [hex0]
+  have h0 : alt.exCount = 0 := h0'
+  refine ⟨alt, h0, halt, rfl, ?_⟩
+  have hinst := declAltsEx_inst T_d (τs.map ι.shapeOf) (ι.argSks τs) (ι.lft none)
+    (αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)) hn (fun i => (h0' ▸ i).elim0)
+  dsimp only [NomAlt.inst0, alt]
+  rw [hinst]
+  have hzero : declLftExists T_d T_d.constructors[n] (ι.lft none)
+      ((αs.map ι.lft ++ ι.argAtoms τs).take
+        ((αs.map ι.lft ++ ι.argAtoms τs).length - declCodeLen (ι.argSks τs)))
+      (fun i => (h0' ▸ i).elim0) =
+      declLft T_d (ι.lft none)
+        ((αs.map ι.lft ++ ι.argAtoms τs).take
+          ((αs.map ι.lft ++ ι.argAtoms τs).length - declCodeLen (ι.argSks τs))) :=
+    funext fun x => declLftExists_zero T_d T_d.constructors[n] h0' _ _ _ x
+  rw [hzero, hc]
+  exact List.map_congr_left fun υ hυ => declField_eq hD hd hlenτ hυ
+
+/-- One unfolding of `T⟨αs, τs⟩` read through `ι` when every constructor has zero existential lifetimes. -/
+theorem unfold_shareIn_adt {D : DeclCtx} [AdtsDecls D] {T : String} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d)
+    (αs : List (Option Lifetime)) (τs : List Ty) (hz : ∀ C ∈ T_d.constructors, C.exists = []) :
     Leaf.unfold (Shape.adt T (τs.map ι.shapeOf)) (BCLeaf.args (ι.argSks τs)) (ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs)
         (τs.map (shareIn ι)) =
       declAlts T_d (τs.map ι.shapeOf) (ι.argSks τs) (ι.lft none) (αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)) := by
-  show nomUnfold _ _ _ _ = _
-  simp only [List.cons_append, nomUnfold, AdtsDecls.decl_of hd]; rfl
+  simp only [Leaf.unfold, unfoldEx_shareIn_adt hd]
+  exact declAltsEx_toPlain_eq T_d _ _ _ _ _ hz
 
 theorem shareIn_adt' {T : String} {αs : List (Option Lifetime)} {τs : List Ty} :
     shareIn ι (.adt T (αs.map LftVar.ofOpt) τs) =
@@ -567,21 +891,29 @@ end Pack
 section Order
 variable {W : Type} [Worlds W A] {w : W}
 
-/-- A declared type is below the variant of its instantiated constructors. -/
+/-- A declared type with no existential constructors is below the variant of its instantiated constructors. -/
 theorem shareIn_adt_le_inst {D : DeclCtx} [AdtsDecls D] (hD : D.WellFormed) {T : String} {T_d : TypeDecl}
-    (hd : D.HasTypeDecl T T_d) {αs : List (Option Lifetime)} {τs : List Ty} (hlen : τs.length = T_d.typeVars.length) :
+    (hd : D.HasTypeDecl T T_d) {αs : List (Option Lifetime)} {τs : List Ty} (hlen : τs.length = T_d.typeVars.length)
+    (hz : ∀ C ∈ T_d.constructors, C.exists = []) :
     w ⊩ shareIn ι (.adt T (αs.map LftVar.ofOpt) τs) ≤ .variant (.adt T (τs.map ι.shapeOf)) (instAlts ι T_d αs τs) := by
-  have := nom_le_unfold (w := w) (b := Shape.adt T (τs.map ι.shapeOf)) (kc := .args (ι.argSks τs)) (ats := ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs)
-    (σs := τs.map (shareIn ι))
-  rwa [unfold_shareIn_adt hd, declAlts_eq hD hd hlen, ← shareIn_adt'] at this
+  have hallz : NomAlt.allZero (Leaf.unfoldEx (Shape.adt T (τs.map ι.shapeOf)) (BCLeaf.args (ι.argSks τs))
+      (ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι))) = true := by
+    rw [unfoldEx_shareIn_adt hd, declAltsEx_allZero_iff]; exact hz
+  have := nom_le_unfold (w := w) (b := Shape.adt T (τs.map ι.shapeOf)) (kc := .args (ι.argSks τs))
+    (ats := ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (σs := τs.map (shareIn ι)) hallz
+  rwa [unfold_shareIn_adt hd αs τs hz, declAlts_eq hD hd hlen, ← shareIn_adt'] at this
 
-/-- The variant of the instantiated constructors is below the declared type. -/
+/-- The variant of the instantiated constructors is below the declared type (when no constructor has existentials). -/
 theorem inst_le_shareIn_adt {D : DeclCtx} [AdtsDecls D] (hD : D.WellFormed) {T : String} {T_d : TypeDecl}
-    (hd : D.HasTypeDecl T T_d) {αs : List (Option Lifetime)} {τs : List Ty} (hlen : τs.length = T_d.typeVars.length) :
+    (hd : D.HasTypeDecl T T_d) {αs : List (Option Lifetime)} {τs : List Ty} (hlen : τs.length = T_d.typeVars.length)
+    (hz : ∀ C ∈ T_d.constructors, C.exists = []) :
     w ⊩ .variant (.adt T (τs.map ι.shapeOf)) (instAlts ι T_d αs τs) ≤ shareIn ι (.adt T (αs.map LftVar.ofOpt) τs) := by
-  have := unfold_le_nom (w := w) (b := Shape.adt T (τs.map ι.shapeOf)) (kc := .args (ι.argSks τs)) (ats := ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs)
-    (σs := τs.map (shareIn ι))
-  rwa [unfold_shareIn_adt hd, declAlts_eq hD hd hlen, ← shareIn_adt'] at this
+  have hallz : NomAlt.allZero (Leaf.unfoldEx (Shape.adt T (τs.map ι.shapeOf)) (BCLeaf.args (ι.argSks τs))
+      (ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι))) = true := by
+    rw [unfoldEx_shareIn_adt hd, declAltsEx_allZero_iff]; exact hz
+  have := unfold_le_nom (w := w) (b := Shape.adt T (τs.map ι.shapeOf)) (kc := .args (ι.argSks τs))
+    (ats := ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (σs := τs.map (shareIn ι)) hallz
+  rwa [unfold_shareIn_adt hd αs τs hz, declAlts_eq hD hd hlen, ← shareIn_adt'] at this
 
 end Order
 

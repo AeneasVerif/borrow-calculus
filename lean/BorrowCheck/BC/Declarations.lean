@@ -69,12 +69,16 @@ structure Field where
     its type (`doc/BC/15-adt.typ`): a field coerces to its type. -/
 instance : Coe Field Ty := ⟨Field.type⟩
 
-/-- A constructor `C^?(xs^? : τs)` of a type declaration: its optional name and
-    the list of its fields, each a pair of an optional field name and a declared
-    type. Constructor and field names are presentation only: the rules refer to
-    constructors and fields by index. -/
+/-- A constructor `C^?⟨γ⃗⟩(xs^? : τs)` of a type declaration: its optional name,
+    the list `γ⃗` of its existential lifetimes, which are existentially quantified
+    in its fields (`doc/BC/01-grammar.typ`), and the list of its fields, each a
+    pair of an optional field name and a declared type. Constructor and field
+    names are presentation only: the rules refer to constructors and fields by
+    index. -/
 structure Constructor where
   name : Option String
+  /-- The existential lifetimes `γ⃗` of the constructor. -/
+  «exists» : List Lifetime
   fields : List Field
   deriving Inhabited
 
@@ -85,7 +89,7 @@ def Constructor.types (C : Constructor) : List Ty :=
   C.fields.map Field.type
 
 /-- A type declaration
-    `type T⟨αs^variance, as^variance⟩ = C^?₀(xs^? : τs) | … | C^?ₘ(xs^? : τs) where …`.
+    `type T⟨αs^variance, as^variance⟩ = C^?₀⟨γs⟩(xs^? : τs) | … | C^?ₘ⟨γs⟩(xs^? : τs) where …`.
 
     The forgettability and callability clauses (`a : Forget`, `a : Call`) are
     represented by the names `a` of the type variables they constrain; the
@@ -139,11 +143,17 @@ def TypeDecl.tyVarVariance (T_d : TypeDecl) (j : Nat) : Variance :=
 /-- `T_d.C_n`: the `n`-th constructor of a type declaration.
 
     The lookup is *total*: an out-of-range index yields the constructor with no
-    field. Well-formed values never index out of range, so the default is never
-    observed. -/
+    existential lifetime and no field. Well-formed values never index out of
+    range, so the default is never observed. -/
 @[typst "dcons" [true, true] false]
 def TypeDecl.ctor (T_d : TypeDecl) (n : Nat) : Constructor :=
-  (T_d.constructors[n]?).getD ⟨none, []⟩
+  (T_d.constructors[n]?).getD ⟨none, [], []⟩
+
+/-- `T_d.C_n.exists`: the existential lifetimes of the `n`-th constructor of a
+    type declaration (`doc/BC/15-adt.typ`). Total, as `TypeDecl.ctor`. -/
+@[typst "dconsexists" [true, true] false]
+def TypeDecl.ctorExists (T_d : TypeDecl) (n : Nat) : List Lifetime :=
+  (T_d.ctor n).exists
 
 /-- `T_d.forget[j]`: whether the `j`-th type parameter must satisfy `Forget`.
     An out-of-range index yields `false`. -/

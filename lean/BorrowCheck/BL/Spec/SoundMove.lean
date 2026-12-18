@@ -24,8 +24,9 @@ def Share.MovStep [Worlds W A] (w : W) (P : Share A K B → Prop) : Share A K B 
   | .val _ | .empty _ | .ptr _ _ | .fn _ _ _ => True
   | .tuple σs => ∀ σ ∈ σs, P σ
   | .variant _ alts => ∀ a ∈ alts, ∀ σ ∈ a.2, P σ
+  | .ex _ σ => P σ
   | .life _ a σ => dead w a ∧ P σ
-  | .nom b kc as σs => ∀ a ∈ Leaf.unfold b kc as σs, ∀ σ ∈ a.2, P σ
+  | .nom b kc as σs => ∀ alt ∈ Leaf.unfoldEx b kc as σs, ∀ γs : Fin alt.exCount → A, ∀ σ ∈ alt.inst γs, P σ
   | _ => False
 
 theorem Share.MovStep.mono [Worlds W A] {w v : W} {P Q : Share A K B → Prop} (hPQ : ∀ σ, P σ → Q σ) (hv : w ≤ v) :
@@ -33,8 +34,9 @@ theorem Share.MovStep.mono [Worlds W A] {w v : W} {P Q : Share A K B → Prop} (
   | .val _, _ | .empty _, _ | .ptr _ _, _ | .fn _ _ _, _ => trivial
   | .tuple _, h => fun σ hσ => hPQ σ (h σ hσ)
   | .variant _ _, h => fun a ha σ hσ => hPQ σ (h a ha σ hσ)
+  | .ex _ _, h => hPQ _ h
   | .life _ _ _, h => ⟨Worlds.dead_mono hv h.1, hPQ _ h.2⟩
-  | .nom _ _ _ _, h => fun a ha σ hσ => hPQ σ (h a ha σ hσ)
+  | .nom _ _ _ _, h => fun alt halt γs σ hσ => hPQ σ (h alt halt γs σ hσ)
   | .none _, h | .pin _ _, h => h.elim
 
 /-- The ownership of the place is carried by the value read: a value, a pointer, the empty variant, through
@@ -50,7 +52,7 @@ def Share.DupStep (P : Share A K B → Prop) : Share A K B → Prop
   | .tuple σs => ∀ σ ∈ σs, P σ
   | .variant _ alts => ∀ a ∈ alts, ∀ σ ∈ a.2, P σ
   | .life .show _ σ => P σ
-  | .nom b kc as σs => ∀ a ∈ Leaf.unfold b kc as σs, ∀ σ ∈ a.2, P σ
+  | .nom b kc as σs => NomAlt.allZero (Leaf.unfoldEx b kc as σs) = true ∧ ∀ a ∈ Leaf.unfold b kc as σs, ∀ σ ∈ a.2, P σ
   | _ => False
 
 theorem Share.DupStep.mono {P Q : Share A K B → Prop} (hPQ : ∀ σ, P σ → Q σ) :
@@ -58,18 +60,19 @@ theorem Share.DupStep.mono {P Q : Share A K B → Prop} (hPQ : ∀ σ, P σ → 
   | .val _, _ | .fn _ _ _, _ => trivial
   | .tuple _, h => fun σ hσ => hPQ σ (h σ hσ)
   | .variant _ _, h => fun a ha σ hσ => hPQ σ (h a ha σ hσ)
-  | .nom _ _ _ _, h => fun a ha σ hσ => hPQ σ (h a ha σ hσ)
+  | .nom _ _ _ _, h => ⟨h.1, fun a ha σ hσ => hPQ σ (h.2 a ha σ hσ)⟩
   | .ptr _ (.life (.read _) _ (.none _)), h => h
   | .life .show _ _, h => hPQ _ h
-  | .empty _, h | .none _, h | .pin _ _, h | .life .none _ _, h | .life (.edit _ _) _ _, h | .life (.read _) _ _, h => h.elim
+  | .empty _, h | .none _, h | .pin _ _, h | .ex _ _, h | .life .none _ _, h | .life (.edit _ _) _ _, h | .life (.read _) _ _, h => h.elim
   | .ptr _ (.val _), h | .ptr _ (.empty _), h | .ptr _ (.tuple _), h | .ptr _ (.variant _ _), h
-  | .ptr _ (.ptr _ _), h | .ptr _ (.none _), h | .ptr _ (.pin _ _), h | .ptr _ (.nom _ _ _ _), h | .ptr _ (.fn _ _ _), h => h.elim
+  | .ptr _ (.ptr _ _), h | .ptr _ (.none _), h | .ptr _ (.pin _ _), h | .ptr _ (.ex _ _), h
+  | .ptr _ (.nom _ _ _ _), h | .ptr _ (.fn _ _ _), h => h.elim
   | .ptr _ (.life .none _ _), h | .ptr _ (.life (.edit _ _) _ _), h | .ptr _ (.life .show _ _), h => h.elim
   | .ptr _ (.life (.read _) _ (.val _)), h | .ptr _ (.life (.read _) _ (.empty _)), h
   | .ptr _ (.life (.read _) _ (.tuple _)), h | .ptr _ (.life (.read _) _ (.variant _ _)), h
   | .ptr _ (.life (.read _) _ (.ptr _ _)), h | .ptr _ (.life (.read _) _ (.life _ _ _)), h
-  | .ptr _ (.life (.read _) _ (.pin _ _)), h | .ptr _ (.life (.read _) _ (.nom _ _ _ _)), h
-  | .ptr _ (.life (.read _) _ (.fn _ _ _)), h => h.elim
+  | .ptr _ (.life (.read _) _ (.pin _ _)), h | .ptr _ (.life (.read _) _ (.ex _ _)), h
+  | .ptr _ (.life (.read _) _ (.nom _ _ _ _)), h | .ptr _ (.life (.read _) _ (.fn _ _ _)), h => h.elim
 
 /-- The value read may be duplicated: no owning pointer, shared borrows, through a lender's `show` (the value
     read is the content) and through the unfolding of a declared type; never a hollow `.empty`. Coinductive. -/
@@ -94,6 +97,7 @@ theorem fn (n : FnNode K) (as : List A) (b : B) : (Share.fn n as b : Share A K B
 theorem tuple {σs : List (Share A K B)} (h : ∀ σ ∈ σs, σ.Movable w) : (Share.tuple σs).Movable w := iff.2 h
 theorem variant {b : B} {alts : List (Nat × List (Share A K B))} (h : ∀ a ∈ alts, ∀ σ ∈ a.2, σ.Movable w) :
     (Share.variant b alts).Movable w := iff.2 h
+theorem ex {as : List A} (h : σ.Movable w) : (Share.ex as σ).Movable w := iff.2 h
 theorem life {π : Access A K B} {a : A} (ha : dead w a) (h : σ.Movable w) : (Share.life π a σ).Movable w :=
   iff.2 ⟨ha, h⟩
 
@@ -135,7 +139,8 @@ theorem Share.Movable.complete [Worlds W A] [Leaf K B] {w : W} {σ : Share A K B
   | pin _ _ => exact (Share.Movable.iff.1 h).elim
   | tuple hm _ ih => exact ih ((Share.Movable.iff.1 h) _ hm)
   | variant ha hm _ ih => exact ih ((Share.Movable.iff.1 h) _ ha _ hm)
-  | nom ha hm _ ih => exact ih ((Share.Movable.iff.1 h) _ ha _ hm)
+  | ex _ _ ih => exact ih (Share.Movable.iff.1 h)
+  | nom ha hm _ ih => exact ih ((Share.Movable.iff.1 h) _ ha _ _ hm)
 
 mutual
 theorem Share.movable_absurdOf [Worlds W A] (w : W) : ∀ L : Layout B, (Share.absurdOf L : Share A K B).Movable w
@@ -295,12 +300,13 @@ theorem lt_of_mem_ctor_types {T_d : TypeDecl} {n : Nat} {υ : Ty} (hυ : υ ∈ 
 
 theorem mem_unfold_shareIn_adt [AdtsDecls D] (hD : D.WellFormed) {T : String} {T_d : TypeDecl}
     (hd : D.HasTypeDecl T T_d) {αs : List (Option Lifetime)} {τs : List Ty} (hlen : τs.length = T_d.typeVars.length)
+    (hz : ∀ C ∈ T_d.constructors, C.exists = [])
     {a : Nat × List (Share A BCLeaf Shape)} {σ : Share A BCLeaf Shape}
     (ha : a ∈ Leaf.unfold (Shape.adt T (τs.map ι.shapeOf)) (.args (ι.argSks τs))
       (ι.lft Option.none :: αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)))
     (hσ : σ ∈ a.2) :
     ∃ n, ∃ υ ∈ (T_d.ctor n).types, σ = shareIn (ι.subst (T_d.substParams αs τs)) υ := by
-  rw [unfold_shareIn_adt hd, declAlts_eq hD hd hlen] at ha
+  rw [unfold_shareIn_adt hd αs τs hz, declAlts_eq hD hd hlen] at ha
   unfold instAlts at ha
   obtain ⟨n, hn, rfl⟩ := List.mem_iff_getElem.1 ha
   have hn' : n < T_d.constructors.length := by simpa using hn
@@ -308,6 +314,44 @@ theorem mem_unfold_shareIn_adt [AdtsDecls D] (hD : D.WellFormed) {T : String} {T
   simp only [List.getElem_mapIdx, hc, List.mem_map] at hσ
   obtain ⟨υ, hυ, rfl⟩ := hσ
   exact ⟨n, υ, hυ, shareIn_subst_wf (hD.ctor_wellFormed hd n hυ)⟩
+
+theorem mem_unfoldEx_shareIn_adt [AdtsDecls D] (hD : D.WellFormed) {T : String} {T_d : TypeDecl}
+    (hd : D.HasTypeDecl T T_d) {αs : List (Option Lifetime)} {τs : List Ty} (hlen : τs.length = T_d.typeVars.length)
+    {alt : NomAlt A BCLeaf Shape} {γs : Fin alt.exCount → A} {σ : Share A BCLeaf Shape}
+    (ha : alt ∈ Leaf.unfoldEx (Shape.adt T (τs.map ι.shapeOf)) (.args (ι.argSks τs))
+      (ι.lft Option.none :: αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)))
+    (hσ : σ ∈ alt.inst γs) :
+    ∃ (n : Nat) (γs' : Fin (T_d.ctor n).exists.length → A), ∃ υ ∈ (T_d.ctor n).types,
+      σ = shareIn (declInterpExists ι T_d (T_d.ctor n) αs τs γs') υ := by
+  rw [unfoldEx_shareIn_adt hd] at ha
+  obtain ⟨n, hn, rfl⟩ := List.mem_iff_getElem.1 ha
+  have hn' : n < T_d.constructors.length := by simpa [declAltsEx] using hn
+  have hc : T_d.constructors[n] = T_d.ctor n := by simp [TypeDecl.ctor, List.getElem?_eq_getElem hn']
+  have heq := declAltsEx_getElem T_d (τs.map ι.shapeOf) (ι.argSks τs) (ι.lft none)
+    (αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)) hn'
+  have hmem : ∀ (alt' : NomAlt A BCLeaf Shape) (e : alt' = (declAltsEx T_d (τs.map ι.shapeOf) (ι.argSks τs)
+      (ι.lft none) (αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)))[n]'hn)
+      (γs : Fin alt'.exCount → A), σ ∈ alt'.inst γs →
+      ∃ (γs' : Fin (T_d.ctor n).exists.length → A), ∃ υ ∈ (T_d.ctor n).types,
+        σ = shareIn (declInterpExists ι T_d (T_d.ctor n) αs τs γs') υ := by
+    intro alt' e γs hmem'
+    rw [heq] at e; subst e
+    rw [declAltsEx_inst T_d (τs.map ι.shapeOf) (ι.argSks τs) (ι.lft none)
+      (αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι)) hn' γs] at hmem'
+    obtain ⟨υ, hυ, rfl⟩ := List.mem_map.1 hmem'
+    have hC : ∀ (C : Constructor) (eC : C = T_d.ctor n) (γs : Fin C.exists.length → A) (hυ' : υ ∈ C.types),
+        ∃ (γs' : Fin (T_d.ctor n).exists.length → A), ∃ υ' ∈ (T_d.ctor n).types,
+          shareR (declLftExists T_d C (ι.lft none) ((αs.map ι.lft ++ ι.argAtoms τs).take
+              ((αs.map ι.lft ++ ι.argAtoms τs).length - declCodeLen (ι.argSks τs))) γs)
+            (declShp T_d (τs.map ι.shapeOf)) (declCk T_d (ι.argSks τs))
+            (declCa T_d (ι.argSks τs) (αs.map ι.lft ++ ι.argAtoms τs))
+            (declTy T_d (τs.map ι.shapeOf) (τs.map (shareIn ι))) (fun _ _ => default) υ =
+            shareIn (declInterpExists ι T_d (T_d.ctor n) αs τs γs') υ' := by
+      rintro C rfl γs hυ'
+      exact ⟨γs, υ, hυ', declFieldExists_interp hD hd hlen γs hυ'⟩
+    exact hC T_d.constructors[n] hc γs hυ
+  obtain ⟨γs', υ, hυ, hσ⟩ := hmem _ rfl γs hσ
+  exact ⟨n, γs', υ, hυ, hσ⟩
 
 theorem substParams_tyVars_name {T_d : TypeDecl} (hnd : (T_d.typeVars.map TyVarBinder.name).Nodup)
     {αs : List (Option Lifetime)} {τs : List Ty} {i : Nat} (hi : i < T_d.typeVars.length) (hiτ : i < τs.length) :
@@ -362,15 +406,15 @@ theorem movStep_adt [AdtsDecls D] (hD : D.WellFormed) {w : W} {P : Share A BCLea
     (hargs : ∀ j (hj : j < τs.length), C[j]? = some true → P (shareIn ι τs[j])) (hn : dead w (ι.lft Option.none)) :
     (shareIn ι (.adt T (αs.map LftVar.ofOpt) τs)).MovStep w P := by
   rw [shareIn_adt']
-  intro a ha σ hσ
-  obtain ⟨n, υ, hυ, rfl⟩ := mem_unfold_shareIn_adt hD hd hlen ha hσ
+  intro alt ha γs σ hσ
+  obtain ⟨n, γs', υ, hυ, rfl⟩ := mem_unfoldEx_shareIn_adt hD hd hlen ha hσ
   have hwf := hD.typeDecl hd
-  refine hP (Δ := T_d.tyVarCtxMove) ?_ (fun x hx => ?_) (by simpa using hn)
+  refine hP (Δ := T_d.tyVarCtxMove) ?_ (fun x hx => ?_) (by simpa [declLftExists] using hn)
   · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hυ
     rw [Constructor.getElem_types]
     exact hwf.2.2.2.1 C hC n (lt_of_mem_ctor_types hυ) k (by simpa [Constructor.length_types] using hk)
   · obtain ⟨i, hi, hCi, rfl⟩ := tyVarMove_ctxMove hC hx
-    rw [Interp.subst_ty, substParams_tyVars_name hwf.1.2.2.2.2.1 hi (hlen ▸ hi)]
+    rw [declInterpExists_args, Interp.subst_ty, substParams_tyVars_name (hD.lookup_nodup hd).2 hi (hlen ▸ hi)]
     exact hargs i (hlen ▸ hi) hCi
 
 theorem movStep_of_movable {w : W} {P : Share A BCLeaf Shape → Prop} (hP : ∀ σ, σ.Movable w → P σ)
@@ -480,16 +524,22 @@ theorem dupStep_adt [AdtsDecls D] (hD : D.WellFormed) {P : Share A BCLeaf Shape 
     (hd : D.HasTypeDecl T T_d) (hC : T_d.copy = some C) (hlen : τs.length = T_d.typeVars.length)
     (hargs : ∀ j (hj : j < τs.length), C[j]? = some true → P (shareIn ι τs[j])) :
     (shareIn ι (.adt T (αs.map LftVar.ofOpt) τs)).DupStep P := by
-  rw [shareIn_adt']
-  intro a ha σ hσ
-  obtain ⟨n, υ, hυ, rfl⟩ := mem_unfold_shareIn_adt hD hd hlen ha hσ
   have hwf := hD.typeDecl hd
+  have hz : ∀ ctor ∈ T_d.constructors, ctor.exists = [] := by
+    intro ctor hctor
+    obtain ⟨n, hn, rfl⟩ := List.getElem_of_mem hctor
+    have h0 := (hwf.2.2.2.2.1 C hC n hn).1
+    simpa [TypeDecl.ctorExists, TypeDecl.ctor, List.getElem?_eq_getElem hn] using h0
+  rw [shareIn_adt']
+  refine ⟨by rw [unfoldEx_shareIn_adt hd, declAltsEx_allZero_iff]; exact hz, ?_⟩
+  intro a ha σ hσ
+  obtain ⟨n, υ, hυ, rfl⟩ := mem_unfold_shareIn_adt hD hd hlen hz ha hσ
   refine hP (Δ := T_d.tyVarCtxCopy) ?_ (hD.ctor_formed hd n υ hυ) (fun x hx => ?_)
   · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hυ
     rw [Constructor.getElem_types]
-    exact hwf.2.2.2.2.1 C hC n (lt_of_mem_ctor_types hυ) k (by simpa [Constructor.length_types] using hk)
+    exact (hwf.2.2.2.2.1 C hC n (lt_of_mem_ctor_types hυ)).2 k (by simpa [Constructor.length_types] using hk)
   · obtain ⟨i, hi, hCi, rfl⟩ := tyVarCopy_ctxCopy hC hx
-    rw [Interp.subst_ty, substParams_tyVars_name hwf.1.2.2.2.2.1 hi (hlen ▸ hi)]
+    rw [Interp.subst_ty, substParams_tyVars_name (hD.lookup_nodup hd).2 hi (hlen ▸ hi)]
     exact hargs i (hlen ▸ hi) hCi
 
 theorem dupStep_of_dupP [AdtsDecls D] (hD : D.WellFormed)

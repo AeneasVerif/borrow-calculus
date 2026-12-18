@@ -43,7 +43,7 @@ theorem fz_rootK_lawLR {w : W} {kx n : Nat} {S : List Slot} {s : Slot} {c : C} (
     icases hK $$ HK with HK
     iapply (regLR_ghostC interp hk fun ls Z J _ hO hL hI hF hep _ => by
       subst hep
-      obtain ⟨i, f, hi, hks, hhs⟩ := hL.show_hsO (by rw [hO]; exact he)
+      obtain ⟨i, f, hi, hks, hhs⟩ := hL.show_hsO (hO he)
       iintro HZ HJ -
       imod (ct_issue (GF := GF) (⟨ls.ep, s, {s.atom}, c, f, .root⟩ : Ct C)) $$ HZ with ⟨%Z', %hZ', HZ, %k, Hk⟩
       imodintro

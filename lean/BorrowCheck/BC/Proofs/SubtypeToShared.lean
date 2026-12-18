@@ -110,11 +110,11 @@ theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intro _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 _ ih6 Α'
       exact .cons h0 h1 h2 h3 h4 (fun k hk => ih6 k hk Α')
   case consAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h8 h9 h10 _ ih11 harity Α'
-      exact .consAdtOld h0 h1 h2 h3 h4 h5 h8 h9 h10 (fun k hk => ih11 k hk Α') harity
+      intro _ _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h8 h9 h10 _ ih11 harity hex Α'
+      exact .consAdtOld h0 h1 h2 h3 h4 h5 h8 h9 h10 (fun k hk => ih11 k hk Α') harity hex
   case adtStruct =>
-      intro _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h6 h10 h11 _ ih12 harity Α'
-      exact .adtStructOld h0 h1 h2 h3 h4 h5 h6 h10 h11 (fun k hk => ih12 k hk Α') harity
+      intro _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h6 h10 h11 _ ih12 harity hex Α'
+      exact .adtStructOld h0 h1 h2 h3 h4 h5 h6 h10 h11 (fun k hk => ih12 k hk Α') harity hex
   case fnPtr =>
       intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13
           h14 h15 Α'
@@ -139,8 +139,8 @@ theorem SubtypeM.shared_change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intro _ _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h6 h7 h8 _ ih Α'
       exact .variantsCons h0 h1 h2 h3 h4 h5 h6 h7 h8 (fun k hk => ih k hk Α')
   case variantsAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h6 h7 h9 h10 _ ih Α'
-      exact .variantsAdt h0 h1 h2 h3 h4 h5 h6 h7 h9 h10
+      intro _ _ _ _ _ _ _ _ _ _ _ h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 _ ih Α'
+      exact .variantsAdt h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10
         (fun n υs hn k hk hk' => ih n υs hn k hk hk' Α')
   case sharedShrLoanLeft =>
       intro _ _ _ _ _ _ _ h0 h1 _ ih2 Α'

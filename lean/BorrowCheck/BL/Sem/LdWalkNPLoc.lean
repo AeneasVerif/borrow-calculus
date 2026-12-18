@@ -45,7 +45,7 @@ theorem ResN.pin {y : Nat} {σ τ σ' τ' : Share CAtom K B} (h : ResN b w σ τ
 
 theorem ResN.lend {s : CAtom} {σ τ σ' τ' : Share CAtom K B} (h : ResN b w σ τ σ' τ') :
     ResN b w (.life .show s σ) τ (.life .show s σ') τ' :=
-  let ⟨σ₀, σ'', h0, o, hl, _⟩ := h
+  let ⟨_, _, h0, o, hl, _⟩ := h
   ⟨_, _, fun v hv => leHf_show_same (h0 v hv), .lendLive o, fun v => leHf_show_same (hl v), rfl⟩
 
 theorem ResN.wrap {C P κ τ κ' τ' : Share CAtom K B} {e : CAtom} (he : dead w e = true) (hκn : κ.isNone = false)
@@ -116,8 +116,9 @@ theorem resN_baseP {kt : Share CAtom K B} {s : CAtom} (e : ∀ v : World, dead v
     ∀ k : Share CAtom K B, k.unpin.isNone = false → ResN b w k kt (.life .show s k) (.life .show b kt)
   | .pin y k, h => ((resN_baseP e k (by simpa [Share.unpin] using h)).pin).out
       fun _ => leHf_trans (leHf_show_same pin_leHf) leHf_pin
-  | .val _, h | .empty _, h | .tuple _, h | .variant _ _, h | .ptr _ _, h | .none _, h | .life _ _ _, h
-  | .nom _ _ _ _, h | .fn _ _ _, h => resN_base ⟨rfl, by simpa [Share.unpin] using h⟩ e
+  | .none _, h => by simp [Share.unpin] at h
+  | .val _, _ | .empty _, _ | .tuple _, _ | .variant _ _, _ | .ptr _ _, _ | .life _ _ _, _
+  | .nom _ _ _ _, _ | .fn _ _ _, _ | .ex _ _, _ => resN_base ⟨rfl, rfl⟩ e
 
 /-- THE ROOT ORDER: the output unfolding is below the written type wherever the input was below the old one. -/
 theorem ResN.lands {R τ R' τ' : Share CAtom K B} (h : ResN b w R τ R' τ') (hF : LeF LeHf w R τ) :
@@ -140,7 +141,7 @@ theorem headG_mono {w : World} : ∀ {σ : Share CAtom K B}, HeadG w true σ →
   | .life (.edit _ _) _ κ, h => fun hd hn hns => headG_mono (σ := κ) (h hd hn hns)
   | .life .none _ _, h => h
   | .life (.read _) _ _, _ | .val _, _ | .empty _, _ | .tuple _, _ | .variant _ _, _ | .ptr _ _, _
-  | .none _, _ | .nom _ _ _ _, _ | .fn _ _ _, _ => trivial
+  | .none _, _ | .nom _ _ _ _, _ | .fn _ _ _, _ | .ex _ _, _ => trivial
 
 end Facts
 

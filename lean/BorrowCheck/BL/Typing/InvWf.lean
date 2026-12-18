@@ -189,6 +189,45 @@ theorem matchCons_wf (hD : D.WellFormed) {Γ : LftCtx} {Ω Ω' : Env} {p : Place
   simp [Constructor.types]
   exact .refl
 
+/-- Instantiating a declared field with existential lifetimes yields a type compatible with
+    instantiating the declaration's own binders (they differ only on free lifetimes). -/
+theorem field_substParamsExists_compat (hD : D.WellFormed) {T : String} {T_d : TypeDecl}
+    (hT : D.HasTypeDecl T T_d) {n : Nat} {αs : List (Option Lifetime)} {τs : List Ty}
+    {γs : List (Option Lifetime)} (hτl : T_d.typeVars.length = τs.length)
+    (hargs : ∀ τ ∈ τs, τ.WellFormed D Δ) {k : Nat} (hk : k < (T_d.ctor n).fields.length) :
+    Compat D (Ty.subst (T_d.substParamsExists n αs τs γs) (T_d.ctor n).fields[k])
+      (Ty.subst (T_d.substParams αs τs) (T_d.ctor n).fields[k]) := by
+  have hwf := TypeDecl.fieldTypesExists_wellFormed_of_args (n := n) (αs := αs) (γs := γs) hD hT hτl hargs k
+    (by simpa [TypeDecl.length_fieldTypesExists, Constructor.types] using hk)
+  simp only [TypeDecl.fieldTypesExists, Constructor.types, List.getElem_map] at hwf
+  refine hwf.compat_of_eraseFree ?_
+  have h1 : (Ty.subst (T_d.substParams αs τs) (T_d.ctor n).fields[k].type).eraseFree =
+      ((T_d.ctor n).fields[k].type.substTy T_d τs).eraseFree := by
+    rw [Ty.subst_substParams]
+    exact Ty.eraseFree_substDecl (T_d := T_d) (fun v hv => (hargs v hv).closed) _ _ (fun α hα => by
+      obtain ⟨a, _, rfl⟩ := List.mem_map.mp hα; exact LftVar.LC_ofOpt [] a)
+  have h2 : (Ty.subst (T_d.substParamsExists n αs τs γs) (T_d.ctor n).fields[k].type).eraseFree =
+      ((T_d.ctor n).fields[k].type.substTy T_d τs).eraseFree := by
+    rw [TypeDecl.substParamsExists_eq_ctorBinders, Ty.subst_substParams,
+      Ty.eraseFree_substDecl (T_d := T_d.ctorBinders n) (fun v hv => (hargs v hv).closed) _ _ (fun α hα => by
+        obtain ⟨a, _, rfl⟩ := List.mem_map.mp hα; exact LftVar.LC_ofOpt [] a),
+      Ty.substTy_ctorBinders]
+  exact h1.trans h2.symm
+
+theorem matchConsExists_wf (hD : D.WellFormed) {Γ : LftCtx} {Ω Ω' : Env} {p : Place} {c : Capa} {π : Path}
+    {T : String} {T_d : TypeDecl} {k : Nat} {αs : List (Option Lifetime)} {τs : List Ty}
+    {γs : List (Option Lifetime)} (hΩ : Env.WellFormed D Δ Ω)
+    (hp : Env.PlaceProj Γ Ω p c (.adt T (αs.map LftVar.ofOpt) τs) π) (hT : D.HasTypeDecl T T_d)
+    (hk : k < T_d.constructors.length)
+    (hw : Env.Write Ω π (.cons T k τs ((T_d.ctor k).types.map (Ty.subst (T_d.substParamsExists k αs τs γs)))) Ω') :
+    Env.WellFormed D Δ Ω' := by
+  obtain ⟨⟨T_d', hT', hα, hτ⟩, hargs, -⟩ := Ty.WellFormed.adt_iff.mp (placeProj_wf hΩ hp)
+  cases hT.unique hT'
+  refine write_wf hD hΩ hp (.consAdt rfl rfl hT (by simpa using hα.symm) rfl hτ.symm (fun _ _ => .refl) hk rfl
+    (by simp [Constructor.types]) fun j hj => ?_) hw
+  simp only [Constructor.types, List.getElem_map]
+  exact field_substParamsExists_compat hD hT hτ hargs (by simpa [Constructor.types] using hj)
+
 theorem matchVariants_wf (hD : D.WellFormed) {Γ : LftCtx} {Ω Ω' : Env} {p : Place} {π : Path} {T : String}
     {T_d : TypeDecl} {k : Nat} {τs : List Ty} {V : List (Option (List Ty))} {υs : List Ty}
     (hΩ : Env.WellFormed D Δ Ω)
@@ -407,6 +446,28 @@ theorem reorg_wf (hD : D.WellFormed) {Γ Γ' : LftCtx} {Ω Ω' : Env} (h : Reorg
   | collapseLifetimes _ _ _ _ => exact substLifetimes_wf _ hΩ
   | substLifetimes _ _ _ eΩ => subst eΩ; exact substLifetimes_wf _ hΩ
   | subtype hs _ => exact envSubtype_wf hD hs hΩ
+  | fold hp hfold _ _ _ _ hw _ _ =>
+    cases hfold with
+    | @cons T T_d n αs' τs τs' υs τf e₀ e₁ hT hn hα hlenτ hcomp _ _ htf hlenυ hsub =>
+      subst e₀ e₁ htf
+      obtain ⟨hwτs, ⟨T_d', hT', hτl, -, -, -⟩, hwυs⟩ := Ty.WellFormed.cons_iff.mp (placeProj_wf hΩ hp)
+      cases hT.unique hT'
+      have hτl' : T_d.typeVars.length = τs'.length := hτl.trans hlenτ
+      have hargs' : ∀ τ ∈ τs', τ.WellFormed D Δ := by
+        intro τ hτ
+        obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
+        exact (hcomp j (hlenτ ▸ hj)).wf_fwd hD (hwτs _ (List.getElem_mem (hlenτ ▸ hj)))
+      have hlenF : υs.length = (T_d.ctor n).fields.length := by
+        simpa [TypeDecl.length_fieldTypesExists, Constructor.types] using hlenυ
+      have hcompat : Compat D (.cons T n τs υs) (.adt T (αs'.map LftVar.ofOpt) τs') :=
+        .consAdt rfl rfl hT hα hlenτ hτl'.symm hcomp hn rfl hlenF fun k hk => by
+          have hsc := (hsub k hk).wf_compat hD (hwυs _ (List.getElem_mem hk))
+          simp only [TypeDecl.fieldTypesExists, Constructor.types, List.getElem_map] at hsc
+          exact hsc.trans (field_substParamsExists_compat hD hT hτl' hargs' (hlenF ▸ hk))
+      exact write_wf hD hΩ hp hcompat.symm hw
+  | unfold hp hT hlen1 _ _ hw => exact matchConsExists_wf hD hΩ hp hT (by omega) hw
+  | forgetMutBorrow hp _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hw _ _ =>
+    exact write_wf hD hΩ hp (.bot rfl .refl) hw
   | freshSymbolic _ hp hw => exact write_wf hD hΩ hp (.symbolic rfl .refl) hw
   | addIfThenElseTrue _ hp hc _ _ hw => exact write_wf hD hΩ hp (.ifThenElse rfl .refl hc.symm) hw
   | addIfThenElseFalse _ hp hc _ _ hw => exact write_wf hD hΩ hp (.ifThenElse rfl hc.symm .refl) hw
@@ -432,12 +493,19 @@ end Judgements
 
 section Main
 
+theorem env_wellFormed_formed {Ω : Env} (hΩ : Env.WellFormed D Δ Ω) : Env.Formed D Ω :=
+  fun x τ hx => (hΩ x τ hx).formed
+
+theorem reorg_formed (hD : D.WellFormed) {Γ Γ' : LftCtx} {Ω Ω' : Env} (h : Reorg D Δ Γ Ω Γ' Ω')
+    (hΩ : Env.WellFormed D Δ Ω) : Env.Formed D Ω' :=
+  env_wellFormed_formed (reorg_wf hD h hΩ)
+
 theorem preserves_wf (hD : D.WellFormed) : Preserves D Δ (fun _ Ω => Env.WellFormed D Δ Ω) where
   reorg h hΩ := reorg_wf hD h hΩ
   op h hΩ := evalOp_wf hD h hΩ
   assign hrv hp hc hw hΩ := write_wf hD (evalRv_wf hD hrv hΩ) hp hc hw
   write _ hp hc hw hΩ := write_wf hD hΩ hp hc hw
-  matchAdt hp hT hk hw hΩ := matchCons_wf hD hΩ hp hT hk hw
+  matchAdt hp hT hk _ _ hw hΩ := matchConsExists_wf hD hΩ hp hT hk hw
   matchVariants hp hT hk hlu hw hΩ := matchVariants_wf hD hΩ hp hT hk hlu hw
   loop _ hs _ hΩ := envSubtype_wf hD hs hΩ
   expand he hΩ := expand_wf hD he hΩ

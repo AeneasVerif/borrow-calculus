@@ -27,6 +27,39 @@ theorem same_pin {x : Nat} {σ σ' : Share CAtom K B} {ℓ : Loc} (h : same L D 
   obtain ⟨⟨R, l₁⟩, ⟨R', l₂⟩, ⟨e₁, h₁⟩, ⟨e₂, h₂⟩, ⟨-, ee⟩⟩ := h
   exact ⟨(.pin x R, ℓ), (.pin x R', ℓ), ⟨rfl, .pin h₁⟩, ⟨rfl, .pin h₂⟩, ⟨rfl, by simp only [Share.er_pin]; rw [ee]⟩⟩
 
+theorem same_ex {ats : List CAtom} {b : B} {n : Nat} {σs σs' : List (Share CAtom K B)} {ℓ : Loc}
+    (h : same L D (.variant b [(n, σs)], ℓ) (.variant b [(n, σs')], ℓ)) :
+    same L D (.ex ats (.variant b [(n, σs)]), ℓ) (.ex ats (.variant b [(n, σs')]), ℓ) := by
+  obtain ⟨⟨R, l₁⟩, ⟨R', l₂⟩, ⟨e₁, h₁⟩, ⟨e₂, h₂⟩, ⟨-, ee⟩⟩ := h
+  obtain ⟨ρs, rfl, hl₁, hs₁⟩ := ResF.inv_con h₁
+  obtain ⟨ρs', rfl, hl₂, hs₂⟩ := ResF.inv_con h₂
+  simp only [Share.er_variant, List.map_cons, List.map_nil, Share.variant.injEq, List.cons.injEq,
+    Prod.mk.injEq, true_and, and_true] at ee
+  exact ⟨(.ex ats (.variant b [(n, ρs)]), ℓ), (.ex ats (.variant b [(n, ρs')]), ℓ),
+    ⟨rfl, .ex hl₁ hs₁⟩, ⟨rfl, .ex hl₂ hs₂⟩,
+    ⟨rfl, by simp only [Share.er_ex_variant, List.map_cons, List.map_nil, ee]⟩⟩
+
+theorem same_ex_set {ats : List CAtom} {b : B} {n : Nat} {σs : List (Share CAtom K B)} {σ' : Share CAtom K B}
+    {ℓ : Loc} {i : Nat} (hi : i < σs.length)
+    (h : same L D (σs[i], LocGeom.cfield ℓ n i) (σ', LocGeom.cfield ℓ n i)) :
+    same L D (.ex ats (.variant b [(n, σs)]), ℓ) (.ex ats (.variant b [(n, σs.set i σ')]), ℓ) := by
+  obtain ⟨⟨R, l₁⟩, ⟨R', l₂⟩, ⟨e₁, h₁⟩, ⟨e₂, h₂⟩, ⟨-, ee⟩⟩ := h
+  refine ⟨(.ex ats (.variant b [(n, σs.set i R)]), ℓ), (.ex ats (.variant b [(n, σs.set i R')]), ℓ),
+    ⟨rfl, .ex (by simp) fun j hj hj' => ?_⟩, ⟨rfl, .ex (by simp) fun j hj hj' => ?_⟩, ⟨rfl, ?_⟩⟩
+  · by_cases he : i = j
+    · subst he; simpa using h₁
+    · rw [List.getElem_set_ne he]; exact .keep
+  · by_cases he : i = j
+    · subst he; simpa using h₂
+    · simp only [List.getElem_set_ne he]; exact .keep
+  · simp only [Share.er_ex_variant, List.map_cons, List.map_nil, Share.ex.injEq, Share.variant.injEq,
+      List.cons.injEq, Prod.mk.injEq, true_and, and_true]
+    exact List.ext_getElem (by simp) fun j hj₁ hj₂ => by
+      simp only [List.getElem_map, List.getElem_set]
+      split_ifs with he
+      · exact ee
+      · rfl
+
 theorem same_edit_dead {C P σ σ' : Share CAtom K B} {a : Slot} {ℓ : Loc} (hd : D a.atom)
     (h : same L D (σ, ℓ) (σ', ℓ)) : same L D (.life (.edit C P) a σ, ℓ) (.life (.edit C P) a σ', ℓ) := by
   obtain ⟨⟨R, l₁⟩, ⟨R', l₂⟩, ⟨e₁, h₁⟩, ⟨e₂, h₂⟩, ⟨-, ee⟩⟩ := h

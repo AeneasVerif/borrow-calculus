@@ -17,7 +17,7 @@ namespace RawI
 open Iris Iris.BI Timed IslandsI
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
 
 local notation "T" => tProp GF (LCode Loc K B)
 
@@ -69,15 +69,19 @@ theorem ownVI_fnTy {k : K} {ats : List CAtom} {b : B} {v : Val} :
       | variant b₀ alts =>
         cases alts with
         | nil =>
-          have hv0 := hvoid (by exact trivial)
-          cases σ with
-          | variant b₁ alts₁ =>
-            cases alts₁ with
-            | nil => simp only [valI, valAltsI]; iexact Hv
-            | cons => exact hv0.elim
-          | _ => first | exact hw.elim | simp [Share.Void] at hv0
+          iapply (valI_void (GF := GF) (Loc := Loc) (hvoid (by exact trivial))); iexact Hv
         | cons a alts =>
           iclear Hv; iapply (hhd (.variant b₀ (a :: alts)) (.variant b₀ (a :: alts)) (fun _ => rfl) rfl (by simp)); iexact Hle
+      | ex ats σ' =>
+        cases σ' with
+        | variant b₀ alts =>
+          cases alts with
+          | nil => iapply (valI_void (GF := GF) (Loc := Loc) (hvoid (by exact trivial))); iexact Hv
+          | cons a alts =>
+            iclear Hv
+            iapply (hhd (.ex ats (.variant b₀ (a :: alts))) (.ex ats b₀ (a :: alts)) (fun _ => rfl) rfl (by simp))
+            iexact Hle
+        | _ => iapply (valI_void (GF := GF) (Loc := Loc) (hvoid (by exact trivial))); iexact Hv
       | _ => exact hRv.elim
     · iexfalso; iapply (hf v); iexact Hv
 

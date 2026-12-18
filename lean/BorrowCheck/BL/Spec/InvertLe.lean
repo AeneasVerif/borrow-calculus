@@ -55,6 +55,7 @@ theorem Share.unwraps_surface : ∀ σ : Share A K B, ∃ σ', σ.Unwraps d σ' 
   | .none _ => ⟨_, .refl _, trivial⟩
   | .nom _ _ _ _ => ⟨_, .refl _, trivial⟩
   | .fn _ _ _ => ⟨_, .refl _, trivial⟩
+  | .ex _ _ => ⟨_, .refl _, trivial⟩
 
 /-- A surface whose head is that of a live mutable borrow is a live mutable borrow. -/
 theorem Share.surface_edit {σ C P σ₁ : Share A K B} {a : A} {L : Layout B} (hs : σ.Surface d)
@@ -74,7 +75,12 @@ theorem Share.surface_edit {σ C P σ₁ : Share A K B} {a : A} {L : Layout B} (
   | variant b alts => cases alts <;> simp [Share.hd] at h
   | nom b kc as σs =>
     simp only [Share.hd] at h
-    unfold Head.ofAlts at h; split at h <;> cases h
+    cases eh : Leaf.unfoldEx b kc as σs with
+    | nil => rw [eh] at h; simp [Head.ofNomAlts] at h
+    | cons _ _ => rw [eh] at h; simp only [Head.ofNomAlts] at h; split_ifs at h
+  | ex as τ =>
+    simp only [Share.hd] at h
+    cases eh : τ.hd d <;> rw [eh] at h <;> simp only [Head.ofEx] at h <;> cases h
   | _ => simp [Share.hd] at h
 
 variable {w : W} {σ τ C P σ₀ : Share A K B} {σs τs : List (Share A K B)} {a : A} {b : B} {k : K}
@@ -117,7 +123,12 @@ theorem le_tuple_inv (h : w ⊩ σ ≤ .tuple τs) :
     | variant b alts => cases alts <;> simp [Share.hd] at e
     | nom b kc as σs =>
       simp only [Share.hd] at e
-      unfold Head.ofAlts at e; split at e <;> cases e
+      cases eh : Leaf.unfoldEx b kc as σs with
+      | nil => rw [eh] at e; simp [Head.ofNomAlts] at e
+      | cons _ _ => rw [eh] at e; simp only [Head.ofNomAlts] at e; split_ifs at e
+    | ex as τ =>
+      simp only [Share.hd] at e
+      cases eh : τ.hd (dead w) <;> rw [eh] at e <;> simp only [Head.ofEx] at e <;> cases e
     | _ => simp [Share.hd] at e
   · exact .inr e
 
@@ -141,7 +152,12 @@ theorem le_val_inv (h : w ⊩ σ ≤ .val k) :
     | variant b alts => cases alts <;> simp [Share.hd] at e
     | nom b kc as σs =>
       simp only [Share.hd] at e
-      unfold Head.ofAlts at e; split at e <;> cases e
+      cases eh : Leaf.unfoldEx b kc as σs with
+      | nil => rw [eh] at e; simp [Head.ofNomAlts] at e
+      | cons _ _ => rw [eh] at e; simp only [Head.ofNomAlts] at e; split_ifs at e
+    | ex as τ =>
+      simp only [Share.hd] at e
+      cases eh : τ.hd (dead w) <;> rw [eh] at e <;> simp only [Head.ofEx] at e <;> cases e
     | _ => simp [Share.hd] at e
   · exact .inr e
 
@@ -156,7 +172,9 @@ inductive Share.CopyStep (P : Share A K B → Prop) : Share A K B → Prop
   | rd {b : B} {T : Share A K B} {a : A} {L : Layout B} : Leaf.isRef (K := K) b = true →
       CopyStep P (.ptr b (.life (.read T) a (.none L)))
   | fn (n : FnNode K) (as : List A) (b : B) : CopyStep P (.fn n as b)
-  | nom {b : B} {kc : K} {as : List A} {σs : List (Share A K B)} : (∀ a ∈ Leaf.unfold b kc as σs, ∀ σ ∈ a.2, P σ) →
+  | nom {b : B} {kc : K} {as : List A} {σs : List (Share A K B)} :
+      NomAlt.allZero (Leaf.unfoldEx b kc as σs) = true →
+      (∀ a ∈ Leaf.unfold b kc as σs, ∀ σ ∈ a.2, P σ) →
       CopyStep P (.nom b kc as σs)
 
 /-- Every owned pointer reachable without crossing a `life` records its address: `ptr b (pin x σ)`. -/
@@ -172,6 +190,7 @@ inductive Share.DeepPinned : Share A K B → Prop
   | life (π : Access A K B) (a : A) (σ : Share A K B) : DeepPinned (.life π a σ)
   | fn (n : FnNode K) (as : List A) (b : B) : DeepPinned (.fn n as b)
   | nom (b : B) (kc : K) (as : List A) (σs : List (Share A K B)) : DeepPinned (.nom b kc as σs)
+  | ex {as : List A} {σ : Share A K B} : DeepPinned σ → DeepPinned (.ex as σ)
 
 /-! ## Normal forms -/
 
@@ -182,6 +201,8 @@ def Share.Void : Share A K B → Prop
   | .nom _ _ _ _ => True
   | .life (.read _) _ (.none _) => False
   | .life (.read _) _ _ => True
+  | .ex _ (.variant _ (_ :: _)) => False
+  | .ex _ _ => True
   | _ => False
 
 /-- A live borrower over a continuation that is not vacant: its head is absurd, nobody is there at such a time. -/
@@ -223,6 +244,10 @@ theorem Share.void_of_absurd {σ : Share A K B} {L : Layout B} (hs : σ.Surface 
       · exact (hg ⟨hs, by simp_all⟩).elim
     | «show» => simp at h
     | read => cases σ' <;> simp_all [Share.Void]
+  | ex as τ =>
+    cases τ with
+    | variant b alts => cases alts <;> simp_all [Share.hd, Head.ofEx, Share.Void]
+    | _ => trivial
   | _ => simp [Share.hd] at h
 
 /-- A head-normal share reached through wrappers to a head with somebody there is that surface itself. -/
@@ -252,7 +277,12 @@ theorem Share.surface_ptr {σ σ' : Share A K B} (hs : σ.Surface d) (h : σ.hd 
   | variant b alts => cases alts <;> simp [Share.hd] at h
   | nom b kc as σs =>
     simp only [Share.hd] at h
-    unfold Head.ofAlts at h; split at h <;> cases h
+    cases eh : Leaf.unfoldEx b kc as σs with
+    | nil => rw [eh] at h; simp [Head.ofNomAlts] at h
+    | cons _ _ => rw [eh] at h; simp only [Head.ofNomAlts] at h; split_ifs at h
+  | ex as τ =>
+    simp only [Share.hd] at h
+    cases eh : τ.hd d <;> rw [eh] at h <;> simp only [Head.ofEx] at h <;> cases h
   | _ => simp [Share.hd] at h
 
 /-- A head-normal share below a box whose pointee is not `none`-headed is a box with a pointee below, or
@@ -302,6 +332,9 @@ theorem Share.surface_variant {σ : Share A K B} {alts : List (Nat × List (Shar
     simp only [Share.Surface] at hs
     rw [Share.hd_alive hs] at h
     cases π <;> simp only [Access.head] at h <;> (try split at h) <;> cases h
+  | ex as τ =>
+    simp only [Share.hd] at h
+    cases eh : τ.hd d <;> rw [eh] at h <;> simp only [Head.ofEx] at h <;> cases h
   | _ => simp [Share.hd] at h
 
 /-- A head-normal share below a variant is a variant, or made as nobody. -/

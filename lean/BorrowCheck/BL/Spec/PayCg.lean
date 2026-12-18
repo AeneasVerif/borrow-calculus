@@ -112,29 +112,69 @@ theorem Cg.paysB {w : W} {x y : Sh A} (h : Cg D bs w x y) {v : W} (hv : w ≤ v)
     | eq => exact hE (.content hd)
     | edit _ hC _ => exact lift (s := [.content]) (fun hm => .content hm) (ih hC rfl)
     | reserve _ hC _ _ _ => exact lift (s := [.content]) (fun hm => .content hm) (ih hC rfl)
-  | nom ha hj hd ih =>
+  | ex hd _ =>
     cases e
     cases h with
-    | base g => exact hB g (.nom ha hj hd)
-    | eq => exact hE (.nom ha hj hd)
+    | base g => exact hB g (.ex hd)
+    | eq => exact hE (.ex hd)
+  | nom0 ha h0 hj hd ih =>
+    cases e
+    cases h with
+    | base g => exact hB g (.nom0 ha h0 hj hd)
+    | eq => exact hE (.nom0 ha h0 hj hd)
     | nil h₁ _ => rw [h₁] at ha; cases ha
     | nomV hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb =>
-      rw [unfold_adt hU] at ha
+      rw [unfoldEx_adt hU] at ha
       obtain ⟨kk, hk⟩ := List.mem_iff_getElem?.1 ha
-      obtain ⟨⟨n', τs'⟩, hk', e, hfa⟩ := forall₂_getElem? (fieldsV hD hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) hk
-      simp only at e; subst e
-      obtain ⟨σ', hσ', hc⟩ := forall₂_getElem? hfa hj
-      exact lift (s := [_]) (fun hm => .nom (by rw [unfold_adt hU]; exact List.mem_of_getElem? hk') hσ' hm)
-        (ih hc rfl)
+      obtain ⟨alt', hk', etag, hm, hfa⟩ :=
+        forall₂_getElem? (fieldsVEx hD hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) hk
+      have h0' : alt'.exCount = 0 := hm.symm.trans h0
+      have hfa0 := hfa (fun i => (h0 ▸ i).elim0)
+      rw [NomAlt.inst_zero h0, NomAlt.inst_zero h0'] at hfa0
+      obtain ⟨σ', hσ', hc⟩ := forall₂_getElem? hfa0 hj
+      exact lift (s := [_]) (fun hm' => by
+        rw [etag]
+        exact .nom0 (by rw [unfoldEx_adt hU]; exact List.mem_of_getElem? hk') h0' hσ' hm') (ih hc rfl)
     | nomT hU hsil hhol hc hc' hlα hlσ hα hf hb hp hp' hFf hFb =>
-      rw [unfold_adt hU] at ha
+      rw [unfoldEx_adt hU] at ha
       obtain ⟨kk, hk⟩ := List.mem_iff_getElem?.1 ha
-      obtain ⟨⟨n', τs'⟩, hk', e, hfa⟩ :=
-        forall₂_getElem? (fieldsT hD hsil hhol hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) hk
-      simp only at e; subst e
-      obtain ⟨σ', hσ', hc⟩ := forall₂_getElem? hfa hj
-      exact lift (s := [_]) (fun hm => .nom (by rw [unfold_adt hU]; exact List.mem_of_getElem? hk') hσ' hm)
-        (ih hc rfl)
+      obtain ⟨alt', hk', etag, hm, hfa⟩ :=
+        forall₂_getElem? (fieldsTEx hD hsil hhol hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) hk
+      have h0' : alt'.exCount = 0 := hm.symm.trans h0
+      have hfa0 := hfa (fun i => (h0 ▸ i).elim0)
+      rw [NomAlt.inst_zero h0, NomAlt.inst_zero h0'] at hfa0
+      obtain ⟨σ', hσ', hc⟩ := forall₂_getElem? hfa0 hj
+      exact lift (s := [_]) (fun hm' => by
+        rw [etag]
+        exact .nom0 (by rw [unfoldEx_adt hU]; exact List.mem_of_getElem? hk') h0' hσ' hm') (ih hc rfl)
+  | @nomEx _ _ _ _ alt γs _ _ _ _ _ ha hpos hj hd ih =>
+    cases e
+    cases h with
+    | base g => exact hB g (.nomEx ha hpos hj hd)
+    | eq => exact hE (.nomEx ha hpos hj hd)
+    | nil h₁ _ => rw [h₁] at ha; cases ha
+    | nomV hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb =>
+      rw [unfoldEx_adt hU] at ha
+      obtain ⟨kk, hk⟩ := List.mem_iff_getElem?.1 ha
+      obtain ⟨alt', hk', etag, hm, hfa⟩ :=
+        forall₂_getElem? (fieldsVEx hD hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) hk
+      have hpos' : 0 < alt'.exCount := hm ▸ hpos
+      obtain ⟨σ', hσ', hc⟩ := forall₂_getElem? (hfa γs) hj
+      have hof : List.ofFn (hm ▸ γs) = List.ofFn γs := List.ofFn_cast hm γs
+      exact lift (s := [.ex ((List.ofFn γs).all fun a => !dead v a), .alt alt.tag _]) (fun hm' => by
+        rw [etag, ← hof]
+        exact .nomEx (by rw [unfoldEx_adt hU]; exact List.mem_of_getElem? hk') hpos' (γs := hm ▸ γs) hσ' hm') (ih hc rfl)
+    | nomT hU hsil hhol hc hc' hlα hlσ hα hf hb hp hp' hFf hFb =>
+      rw [unfoldEx_adt hU] at ha
+      obtain ⟨kk, hk⟩ := List.mem_iff_getElem?.1 ha
+      obtain ⟨alt', hk', etag, hm, hfa⟩ :=
+        forall₂_getElem? (fieldsTEx hD hsil hhol hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) hk
+      have hpos' : 0 < alt'.exCount := hm ▸ hpos
+      obtain ⟨σ', hσ', hc⟩ := forall₂_getElem? (hfa γs) hj
+      have hof : List.ofFn (hm ▸ γs) = List.ofFn γs := List.ofFn_cast hm γs
+      exact lift (s := [.ex ((List.ofFn γs).all fun a => !dead v a), .alt alt.tag _]) (fun hm' => by
+        rw [etag, ← hof]
+        exact .nomEx (by rw [unfoldEx_adt hU]; exact List.mem_of_getElem? hk') hpos' (γs := hm ▸ γs) hσ' hm') (ih hc rfl)
 
 end Pays
 

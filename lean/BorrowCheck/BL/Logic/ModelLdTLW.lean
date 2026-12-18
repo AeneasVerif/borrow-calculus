@@ -19,7 +19,7 @@ open Islands2.Seat (SeatCodes)
 open Islands2.Seat.SeatCodes (seat)
 
 variable {GF : BundledGFunctors} {C X : Type} [DecidableEq C] [Codes World C] [Laws World C] [RegG GF World C]
-  [SeatCodes C X] [DecidableEq X] [∀ x c, Decidable (SeatCodes.cellAt (C := C) x c)]
+  [Islands2.RegXExtra GF World C] [SeatCodes C X] [DecidableEq X] [∀ x c, Decidable (SeatCodes.cellAt (C := C) x c)]
   [RegLG GF C] [Liens World C] [LienLaws World C] {interp : C → tProp GF C}
 
 local instance regXSeatLRW : Islands2.RegX GF World C := regXSeat
@@ -41,10 +41,36 @@ theorem idxLRW_show_out {n : Nat} {S : List Slot} {s : Slot} {c p p' : C} {l : �
   refine sep_comm.1.trans (sep_assoc.1.trans ?_)
   refine (sep_mono_right ((liftI_sep (ι := Islands2.End C) (A := LvlM (GF := GF) s l p')
     (B := Islands2.Lodger.WrN (GF := GF) (C := C) n S)).2 w)).trans ?_
-  refine (tok_lift_in.trans (tokM_mono emp_sep.1)).trans ?_
+  refine (tok_lift_in.trans (tokM_mono sep_assoc.2)).trans ?_
   refine (Islands2.Lodger.show_out_lawLRS (interp := ii interp) (w := w) (p := p') ha).trans (UpdG_mono ?_)
   refine exists_elim fun pin => pure_elim_left fun hk => ?_
-  refine (sep_mono (sq_wr_out.trans (sep_mono_left seated_out)) (hole_close (w := w) (π := .key .show c p) hk)).trans ?_
+  have hout : (show LP GF C from fun f => iprop(interp c w f ∗
+      (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s ∗ SeatG0 (GF := GF) l (seat c) c f) ∗
+      Islands2.Lodger.WrN (GF := GF) (C := C) (n + 1) (s :: S))) ⊢
+      iprop((SQ interp l (seat c) c w ∗ Graded.embed (Islands2.Lodger.WrN (GF := GF) (C := C) (n + 1) (s :: S))) ∗
+        Graded.embed (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s)) := fun f => by
+    refine .trans ?_ (Graded.sep_intro_at
+      (P := iprop(SQ interp l (seat c) c w ∗ Graded.embed (Islands2.Lodger.WrN (GF := GF) (C := C) (n + 1) (s :: S))))
+      (Q := Graded.embed (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s))
+      (f₁ := f) (f₂ := ∅) (Finset.union_empty f).symm (Finset.disjoint_empty_right f))
+    iintro ⟨Hi, ⟨HKe, HS⟩, HW⟩
+    isplitr [HKe]
+    · iapply (Graded.sep_intro_at
+        (P := SQ interp l (seat c) c w)
+        (Q := Graded.embed (Islands2.Lodger.WrN (GF := GF) (C := C) (n + 1) (s :: S)))
+        (f₁ := f) (f₂ := ∅) (Finset.union_empty f).symm (Finset.disjoint_empty_right f))
+      isplitl [Hi HS]
+      · unfold SQ; iframe
+      · rw [Graded.embed_at]
+        isplit
+        · ipureintro; rfl
+        · iexact HW
+    · rw [Graded.embed_at]
+      isplit
+      · ipureintro; rfl
+      · iexact HKe
+  refine (sep_mono_left hout).trans <| sep_assoc.1.trans <|
+    (sep_mono (sep_mono_left seated_out) (holeLR_close (w := w) (π := .key .show c p) hk)).trans ?_
   exact sep_assoc.1.trans (sep_mono_right sep_comm.1)
 
 end BorrowCheck.BL.IslandsI

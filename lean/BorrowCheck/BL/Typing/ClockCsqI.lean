@@ -22,8 +22,11 @@ section Csq
 
 variable {GF : BundledGFunctors.{uG, uG, uG}} {ι : Interp CAtom} {F : Iface} {Γ : LftCtx}
   {Loc K B : Type} [LocGeom Loc] [Leaf K B] [LeafLe World K] [DecidableEq Loc] [DecidableEq K] [DecidableEq B]
-  [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] {interpR : LCode Loc K B → tProp GF (LCode Loc K B)}
-  [IslandsG GF (LCode Loc K B) interpR] {P P' Q J : tProp GF (LCode Loc K B)} {R : IProp GF} {φ : World → Prop}
+  [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF]
+  [IslandsTokBind GF (LCode Loc K B)]
+  {interpR : LCode Loc K B → tProp GF (LCode Loc K B)}
+  [IslandsG GF (LCode Loc K B) interpR] [IslandsEx GF (LCode Loc K B) interpR]
+  {P P' Q J : tProp GF (LCode Loc K B)} {R : IProp GF} {φ : World → Prop}
 
 theorem clG_upd' (h : P ⊢ upd (interp := interpR) Q) :
     ClG (interpR := interpR) ι F Γ P ⊢ |==> ClG (interpR := interpR) ι F Γ Q :=

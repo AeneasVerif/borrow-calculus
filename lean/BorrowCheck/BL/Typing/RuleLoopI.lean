@@ -19,7 +19,9 @@ open BorrowCheck.PL.Logic (PLHeapGS WpGS wp wpB wp_loop loopPost wpB_wand bupd_w
 open Iris Iris.BI
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] {hD : D.WellFormed}
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI] {hD : D.WellFormed}
   {Δ : TyVarCtx}
 
 /-- `Eval-Loop` from the invariant `Γ_f, Ω_f` on: each `continue 0` re-enters the invariant by a
@@ -93,7 +95,9 @@ theorem loopI_sound {Γ_f : LftCtx} {Ω_f : Env} {b : Block} {Out Out' : Set Out
 /-- What `Eval-Loop` needs of the clock to enter its invariant: a context with more lifetimes and constraints,
     the environment kept (the missing L5 rule). -/
 def EnterLe (GF : BundledGFunctors) [PLHeapGS GF] [WpGS GF] (D : DeclCtx) [AdtsDecls D] [PLDecls D]
-    [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] (Δ : TyVarCtx) : Prop :=
+    [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+    [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+    [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI] (Δ : TyVarCtx) : Prop :=
   ∀ {Γ₁ Γ₂ : LftCtx} {Ω₁ : Env}, Γ₁.Le Γ₂ → Env.ValidLifetimes Γ₂ Ω₁ →
     ∀ (η : String → PLoc) (σ : Subst) (ι : Interp CAtom) (F : Iface) (J : tProp GF CI),
       AgreeI D Δ ι σ F → Adm F J →

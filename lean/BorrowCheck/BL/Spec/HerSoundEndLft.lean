@@ -298,9 +298,9 @@ theorem endLftHf_adt [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCtx} {T : String
   cases hdecl : Adts.decl T with
   | none =>
     have e : ∀ (k : BCLeaf) (as : List A) (σs : List (Sh A)),
-        Leaf.unfold (Shape.adt T (τs'.map ι.shapeOf)) k (ι.lft none :: as) σs = [] := fun _ _ _ => by
-      show nomUnfold _ _ _ _ = []
-      simp [nomUnfold, hdecl]
+        Leaf.unfoldEx (Shape.adt T (τs'.map ι.shapeOf)) k (ι.lft none :: as) σs = [] := fun _ _ _ => by
+      show nomUnfoldEx _ _ _ _ = []
+      simp [nomUnfoldEx, hdecl]
     exact ⟨cg_leHf hD (.nil (e _ _ _) (e _ _ _)), cg_leHf hD (.nil (e _ _ _) (e _ _ _))⟩
   | some T_d =>
     have hU : D.HasTypeDecl T T_d := (AdtsDecls.decl_eq T).symm.trans hdecl

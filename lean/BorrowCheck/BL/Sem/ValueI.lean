@@ -17,12 +17,53 @@ namespace BorrowCheck.BL.RawI
 open Iris Iris.BI Timed IslandsI
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)]
+  [IslandsExTok GF] [LeafI GF K]
 
 local notation "T" => tProp GF (LCode Loc K B)
 
 mutual
-/-- `v` is a value of the share `σ`. -/
+/-- `v` is a value of the share `σ`, under enclosing existential-atom set `B₀`. -/
+def valI_at (B₀ : Finset Atom) : Share CAtom K B → Val → T
+  | .val k, v => liftI (LeafI.interp Loc B k v)
+  | .empty L, v => liftI iprop(⌜Mem.Fits (GF := GF) (Loc := Loc) v L⌝)
+  | .tuple σs, v => iprop(∃ vs, ⌜v = Mem.tup GF vs⌝ ∧ valsI_at B₀ σs vs)
+  | .variant b alts, v => valAltsI_at B₀ alts b v
+  | .ptr b σ, v =>
+      iprop(∃ ℓ', liftI iprop(⌜Mem.IsPtr (GF := GF) v b ℓ' σ.layout⌝ ∗ Mem.laid ℓ' σ.layout) ∗ boxTok b ℓ' ∗
+        (⌜σ.pinOf = some (Mem.addr GF ℓ') ∧ (Leaf.isRef (K := K) b = true → σ.RefPointee = true)⌝ ∧ rawI_at B₀ σ ℓ'))
+  | .none _, _ => iprop(False)
+  | .life _ _ _, _ => iprop(False)
+  | .pin _ _, _ => iprop(False)
+  | .ex xs (.variant b alts), v =>
+      iprop(([∗list] a ∈ xs, liftI (IslandsExTok.ExAtom a.atom)) ∗
+        valAltsI_at (B₀ ∪ (xs.map (·.atom)).toFinset) alts b v)
+  | .ex _ _, _ => iprop(False)
+  | .fn (.decl k) _ b, v => liftI (LeafI.fnInterp Loc k b v)
+  | .nom _ _ _ _, _ | .fn (.ty _) _ _, _ => iprop(False)
+termination_by σ => 3 * σ.size
+decreasing_by all_goals simp only [Share.size]; omega
+
+def valsI_at (B₀ : Finset Atom) : List (Share CAtom K B) → List Val → T
+  | [], [] => iprop(emp)
+  | σ :: σs, v :: vs => iprop(valI_at B₀ σ v ∗ valsI_at B₀ σs vs)
+  | _, _ => iprop(False)
+termination_by σs => 3 * Share.sizes σs + 1
+decreasing_by
+  all_goals simp only [Share.sizes]
+  all_goals have := σ.one_le_size
+  all_goals omega
+
+def valAltsI_at (B₀ : Finset Atom) : List (Nat × List (Share CAtom K B)) → B → Val → T
+  | [], _, _ => iprop(False)
+  | [(n, σs)], b, v => iprop(∃ vs, ⌜Mem.IsCon (GF := GF) (Loc := Loc) v b n vs⌝ ∧ valsI_at B₀ σs vs)
+  | _ :: _ :: _, _, _ => iprop(False)
+termination_by alts => 3 * Share.altsSize alts + 2
+decreasing_by simp only [Share.altsSize]; omega
+end
+
+mutual
+/-- `v` is a value of the share `σ` (top-level `B₀ = ∅`, keeping `rw [valI]` definitional). -/
 def valI : Share CAtom K B → Val → T
   | .val k, v => liftI (LeafI.interp Loc B k v)
   | .empty L, v => liftI iprop(⌜Mem.Fits (GF := GF) (Loc := Loc) v L⌝)
@@ -34,6 +75,10 @@ def valI : Share CAtom K B → Val → T
   | .none _, _ => iprop(False)
   | .life _ _ _, _ => iprop(False)
   | .pin _ _, _ => iprop(False)
+  | .ex xs (.variant b alts), v =>
+      iprop(([∗list] a ∈ xs, liftI (IslandsExTok.ExAtom a.atom)) ∗
+        valAltsI_at (xs.map (·.atom)).toFinset alts b v)
+  | .ex _ _, _ => iprop(False)
   | .fn (.decl k) _ b, v => liftI (LeafI.fnInterp Loc k b v)
   | .nom _ _ _ _, _ | .fn (.ty _) _ _, _ => iprop(False)
 termination_by σ => 3 * σ.size
@@ -55,7 +100,49 @@ def valAltsI : List (Nat × List (Share CAtom K B)) → B → Val → T
   | [(n, σs)], b, v => iprop(∃ vs, ⌜Mem.IsCon (GF := GF) (Loc := Loc) v b n vs⌝ ∧ valsI σs vs)
   | _ :: _ :: _, _, _ => iprop(False)
 termination_by alts => 3 * Share.altsSize alts + 2
-decreasing_by all_goals simp only [Share.altsSize]; omega
+decreasing_by simp only [Share.altsSize]; omega
+end
+
+mutual
+theorem valI_at_empty : ∀ (σ : Share CAtom K B) (v : Val), valI_at (GF := GF) ∅ σ v = valI σ v
+  | .val _, _ => by rw [valI_at, valI]
+  | .empty _, _ => by rw [valI_at, valI]
+  | .tuple σs, v => by rw [valI_at, valI]; congr 1; funext vs; rw [valsI_at_empty]
+  | .variant b alts, v => by rw [valI_at, valI, valAltsI_at_empty]
+  | .ptr b σ, v => by rw [valI_at, valI]; congr 1; funext ℓ'; rw [rawI_at_empty]
+  | .none _, _ => by rw [valI_at, valI]
+  | .life _ _ _, _ => by rw [valI_at, valI]
+  | .pin _ _, _ => by rw [valI_at, valI]
+  | .ex xs σ, v => by
+    by_cases h : ∃ b alts, σ = .variant b alts
+    · obtain ⟨b, alts, rfl⟩ := h; rw [valI_at, valI, Finset.empty_union]
+    · have hne : ∀ b alts, σ ≠ Share.variant b alts := fun b alts e => h ⟨b, alts, e⟩
+      cases σ with
+      | variant b alts => exact absurd rfl (hne b alts)
+      | _ => rw [valI_at, valI] <;> exact hne
+  | .fn (.decl _) _ _, _ => by rw [valI_at, valI]
+  | .nom _ _ _ _, _ | .fn (.ty _) _ _, _ => by rw [valI_at, valI]
+termination_by σ => 3 * σ.size
+decreasing_by all_goals simp only [Share.size]; omega
+
+theorem valsI_at_empty : ∀ (σs : List (Share CAtom K B)) (vs : List Val), valsI_at (GF := GF) ∅ σs vs = valsI σs vs
+  | [], [] => by rw [valsI_at, valsI]
+  | σ :: σs, v :: vs => by rw [valsI_at, valsI, valI_at_empty, valsI_at_empty]
+  | [], _ :: _ => by rw [valsI_at, valsI] <;> simp
+  | _ :: _, [] => by rw [valsI_at, valsI] <;> simp
+termination_by σs => 3 * Share.sizes σs + 1
+decreasing_by
+  all_goals simp only [Share.sizes]
+  all_goals have := σ.one_le_size
+  all_goals omega
+
+theorem valAltsI_at_empty : ∀ (alts : List (Nat × List (Share CAtom K B))) (b : B) (v : Val),
+    valAltsI_at (GF := GF) ∅ alts b v = valAltsI alts b v
+  | [], _, _ => by rw [valAltsI_at, valAltsI]
+  | [(n, σs)], b, v => by rw [valAltsI_at, valAltsI]; congr 1; funext vs; rw [valsI_at_empty]
+  | _ :: _ :: _, _, _ => by rw [valAltsI_at, valAltsI]
+termination_by alts => 3 * Share.altsSize alts + 2
+decreasing_by simp only [Share.altsSize]; omega
 end
 
 /-- A value of type `τ`: a value of some share whose unfolding is below `τ`. -/
@@ -120,28 +207,29 @@ variable [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) inte
 /-! ## Back: a value put into a cell makes a place -/
 
 mutual
-theorem putW : ∀ (σ : Share CAtom K B) (ℓ : Loc) (v : Val), liftI (Mem.pt ℓ v) ∗ valI σ v ⊢@{T} rawI σ ℓ
-  | .val k, ℓ, v => by
-    rw [valI, rawI]; unfold leafI
+theorem putW_at : ∀ (B₀ : Finset Atom) (σ : Share CAtom K B) (ℓ : Loc) (v : Val),
+    liftI (Mem.pt ℓ v) ∗ valI_at B₀ σ v ⊢@{T} rawI_at B₀ σ ℓ
+  | _, .val k, ℓ, v => by
+    rw [valI_at, rawI_at]; unfold leafI
     exact liftI_sep.2.trans (liftI_mono (exists_intro (Ψ := fun v' => iprop(Mem.pt ℓ v' ∗ LeafI.interp Loc B k v')) v))
-  | .empty L, ℓ, v => by
-    rw [valI, rawI]; unfold Mem.cell
+  | _, .empty L, ℓ, v => by
+    rw [valI_at, rawI_at]; unfold Mem.cell
     exact liftI_sep.2.trans
       (liftI_mono (exists_intro (Ψ := fun v' => iprop(Mem.pt ℓ v' ∗ ⌜Mem.Fits (GF := GF) (Loc := Loc) v' L⌝)) v))
-  | .tuple σs, ℓ, v => by
-    rw [valI, rawI]
+  | B₀, .tuple σs, ℓ, v => by
+    rw [valI_at, rawI_at]
     iintro ⟨Hp, %vs, %e, HV⟩
     subst e
     ihave Hn := (liftI_mono (Mem.pt_tup (GF := GF) (ℓ := ℓ) (vs := vs)).1 : _ ⊢@{T} _) $$ Hp
     ihave ⟨Hn, Hs⟩ := lift_sep (GF := GF) (Loc := Loc) (K := K) (B := B) $$ Hn
     ihave Hs := (liftI_mono (ptsI_bigSepL₀ (GF := GF) (vs := vs) (f := Mem.field GF ℓ)).2 : _ ⊢@{T} _) $$ Hs
-    ihave ⟨%hl, HR⟩ := putsW σs vs (Mem.field GF ℓ) 0 $$ [Hs HV]
+    ihave ⟨%hl, HR⟩ := putsW_at B₀ σs vs (Mem.field GF ℓ) 0 $$ [Hs HV]
     · isplitl [Hs] <;> iassumption
     rw [hl]
     isplitl [Hn] <;> iassumption
-  | .variant b alts, ℓ, v => by rw [valI, rawI]; exact putAlts alts b ℓ v
-  | .ptr b σ, ℓ, v => by
-    rw [valI, rawI]; unfold Mem.ptr
+  | B₀, .variant b alts, ℓ, v => by rw [valI_at, rawI_at]; exact putAlts_at B₀ alts b ℓ v
+  | B₀, .ptr b σ, ℓ, v => by
+    rw [valI_at, rawI_at]; unfold Mem.ptr
     iintro ⟨Hp, %ℓ', HI, HR⟩
     iexists ℓ'
     isplitr [HR]
@@ -150,61 +238,75 @@ theorem putW : ∀ (σ : Share CAtom K B) (ℓ : Loc) (v : Val), liftI (Mem.pt �
           Mem.laid ℓ' σ.layout))) v))
       isplitl [Hp] <;> iassumption
     · iexact HR
-  | .none _, _, _ => by rw [valI]; exact sep_elim_right.trans false_elim
-  | .life _ _ _, _, _ => by rw [valI]; exact sep_elim_right.trans false_elim
-  | .pin _ _, _, _ => by rw [valI]; exact sep_elim_right.trans false_elim
-  | .fn (.decl k) _ b, ℓ, v => by
-    rw [valI, rawI]; unfold fnCellI
+  | _, .none _, _, _ => by rw [valI_at]; exact sep_elim_right.trans false_elim
+  | _, .life _ _ _, _, _ => by rw [valI_at]; exact sep_elim_right.trans false_elim
+  | _, .pin _ _, _, _ => by rw [valI_at]; exact sep_elim_right.trans false_elim
+  | B₀, .ex xs σ, ℓ, v => by
+    cases σ with
+    | variant b alts =>
+      rw [valI_at, rawI_at_ex_variant]
+      iintro ⟨Hp, Hx, HV⟩
+      isplitl [Hx]; iexact Hx
+      iapply (putAlts_at (B₀ ∪ (xs.map (·.atom)).toFinset) alts b ℓ v); isplitl [Hp] <;> iassumption
+    | _ =>
+      rw [valI_at]
+      · exact sep_elim_right.trans false_elim
+      · intro _ _ e; cases e
+  | _, .fn (.decl k) _ b, ℓ, v => by
+    rw [valI_at, rawI_at]; unfold fnCellI
     exact liftI_sep.2.trans (liftI_mono (exists_intro (Ψ := fun v' => iprop(Mem.pt ℓ v' ∗ LeafI.fnInterp Loc k b v')) v))
-  | .nom _ _ _ _, _, _ | .fn (.ty _) _ _, _, _ => by rw [valI]; exact sep_elim_right.trans false_elim
-termination_by σ => 3 * σ.size
+  | _, .nom _ _ _ _, _, _ | _, .fn (.ty _) _ _, _, _ => by rw [valI_at]; exact sep_elim_right.trans false_elim
+termination_by _ σ _ _ => 3 * σ.size
 decreasing_by all_goals simp only [Share.size]; omega
 
-theorem putsW : ∀ (σs : List (Share CAtom K B)) (vs : List Val) (f : Nat → Loc) (k : Nat),
-    liftI (ptsI vs f k) ∗ valsI σs vs ⊢@{T} ⌜σs.length = vs.length⌝ ∧ rawsI σs f k
-  | [], [], _, _ => by
-    rw [valsI, rawsI]; iintro ⟨-, -⟩; isplit; ipureintro; rfl; iempintro
-  | σ :: σs, v :: vs, f, k => by
-    rw [valsI, rawsI]
+theorem putsW_at : ∀ (B₀ : Finset Atom) (σs : List (Share CAtom K B)) (vs : List Val) (f : Nat → Loc) (k : Nat),
+    liftI (ptsI vs f k) ∗ valsI_at B₀ σs vs ⊢@{T} ⌜σs.length = vs.length⌝ ∧ rawsI_at B₀ σs f k
+  | _, [], [], _, _ => by
+    rw [valsI_at, rawsI_at]; iintro ⟨-, -⟩; isplit; ipureintro; rfl; iempintro
+  | B₀, σ :: σs, v :: vs, f, k => by
+    rw [valsI_at, rawsI_at]
     simp only [ptsI]
     iintro ⟨Hp, HV, HVs⟩
     ihave ⟨Hp, Hps⟩ := lift_sep (GF := GF) (Loc := Loc) (K := K) (B := B) $$ Hp
-    ihave ⟨%hl, HRs⟩ := putsW σs vs f (k + 1) $$ [Hps HVs]
+    ihave ⟨%hl, HRs⟩ := putsW_at B₀ σs vs f (k + 1) $$ [Hps HVs]
     · isplitl [Hps] <;> iassumption
     isplit
     · ipureintro; simp [hl]
     isplitl [Hp HV]
-    · iapply (putW σ (f k) v); isplitl [Hp] <;> iassumption
+    · iapply (putW_at B₀ σ (f k) v); isplitl [Hp] <;> iassumption
     · iexact HRs
-  | [], v :: vs, _, _ => by
-    have e : valsI (GF := GF) ([] : List (Share CAtom K B)) (v :: vs) = iprop(False) := by rw [valsI] <;> simp
+  | B₀, [], v :: vs, _, _ => by
+    have e : valsI_at (GF := GF) B₀ ([] : List (Share CAtom K B)) (v :: vs) = iprop(False) := by rw [valsI_at] <;> simp
     rw [e]; exact sep_elim_right.trans false_elim
-  | σ :: σs, [], _, _ => by
-    have e : valsI (GF := GF) (σ :: σs) ([] : List Val) = iprop(False) := by rw [valsI] <;> simp
+  | B₀, σ :: σs, [], _, _ => by
+    have e : valsI_at (GF := GF) B₀ (σ :: σs) ([] : List Val) = iprop(False) := by rw [valsI_at] <;> simp
     rw [e]; exact sep_elim_right.trans false_elim
-termination_by σs => 3 * Share.sizes σs + 1
+termination_by _ σs _ _ _ => 3 * Share.sizes σs + 1
 decreasing_by
   all_goals simp only [Share.sizes]
   all_goals have := σ.one_le_size
   all_goals omega
 
-theorem putAlts : ∀ (alts : List (Nat × List (Share CAtom K B))) (b : B) (ℓ : Loc) (v : Val),
-    liftI (Mem.pt ℓ v) ∗ valAltsI alts b v ⊢@{T} rawAltsI alts b ℓ
-  | [], _, _, _ => by rw [valAltsI]; exact sep_elim_right.trans false_elim
-  | [(n, σs)], b, ℓ, v => by
-    rw [valAltsI, rawAltsI]
+theorem putAlts_at : ∀ (B₀ : Finset Atom) (alts : List (Nat × List (Share CAtom K B))) (b : B) (ℓ : Loc) (v : Val),
+    liftI (Mem.pt ℓ v) ∗ valAltsI_at B₀ alts b v ⊢@{T} rawAltsI_at B₀ alts b ℓ
+  | _, [], _, _, _ => by rw [valAltsI_at]; exact sep_elim_right.trans false_elim
+  | B₀, [(n, σs)], b, ℓ, v => by
+    rw [valAltsI_at, rawAltsI_at]
     iintro ⟨Hp, ⟨%vs, %hc, HV⟩⟩
     ihave Hn := (liftI_mono (Mem.pt_con (GF := GF) (ℓ := ℓ) hc) : _ ⊢@{T} _) $$ Hp
     ihave ⟨Hn, Hs⟩ := lift_sep (GF := GF) (Loc := Loc) (K := K) (B := B) $$ Hn
     ihave Hs := (liftI_mono (ptsI_bigSepL₀ (GF := GF) (vs := vs) (f := Mem.cfield GF ℓ n)).2 : _ ⊢@{T} _) $$ Hs
-    ihave ⟨%hl, HR⟩ := putsW σs vs (Mem.cfield GF ℓ n) 0 $$ [Hs HV]
+    ihave ⟨%hl, HR⟩ := putsW_at B₀ σs vs (Mem.cfield GF ℓ n) 0 $$ [Hs HV]
     · isplitl [Hs] <;> iassumption
     rw [hl]
     isplitl [Hn] <;> iassumption
-  | _ :: _ :: _, _, _, _ => by rw [valAltsI]; exact sep_elim_right.trans false_elim
-termination_by alts => 3 * Share.altsSize alts + 2
-decreasing_by all_goals simp only [Share.altsSize]; omega
+  | _, _ :: _ :: _, _, _, _ => by rw [valAltsI_at]; exact sep_elim_right.trans false_elim
+termination_by _ alts _ _ _ => 3 * Share.altsSize alts + 2
+decreasing_by simp only [Share.altsSize]; omega
 end
+
+theorem putW (σ : Share CAtom K B) (ℓ : Loc) (v : Val) : liftI (Mem.pt ℓ v) ∗ valI σ v ⊢@{T} rawI σ ℓ := by
+  rw [← valI_at_empty, ← rawI_at_empty]; exact putW_at ∅ σ ℓ v
 
 /-- A value of type `τ` put into a cell makes a place of type `τ`. -/
 theorem own_put {τ : Share CAtom K B} {ℓ : Loc} {v : Val} : liftI (Mem.pt ℓ v) ∗ ownVI τ v ⊢@{T} ownI τ ℓ := by
@@ -239,31 +341,31 @@ theorem ptr_split {ℓ ℓ' : Loc} {b : B} {L : Layout B} :
   exact lift_exists.trans (exists_mono fun _ => lift_sep)
 
 mutual
-theorem moveW : ∀ (σ : Share CAtom K B) (ℓ : Loc),
-    dnfN σ ∗ completeN σ ∗ rawI σ ℓ ⊢@{T} upd iprop(∃ v σ', ⌜Moved σ' σ⌝ ∧ (liftI (Mem.pt ℓ v) ∗ valI σ' v))
-  | .val k, ℓ => by
-    rw [rawI]
+theorem moveW_at : ∀ (B₀ : Finset Atom) (σ : Share CAtom K B) (ℓ : Loc),
+    dnfN σ ∗ completeN σ ∗ rawI_at B₀ σ ℓ ⊢@{T} upd iprop(∃ v σ', ⌜Moved σ' σ⌝ ∧ (liftI (Mem.pt ℓ v) ∗ valI_at B₀ σ' v))
+  | _, .val k, ℓ => by
+    rw [rawI_at]
     iintro ⟨-, -, HR⟩
     ihave ⟨%v, Hp, Hi⟩ := leafI_split (GF := GF) (Loc := Loc) (K := K) (B := B) $$ HR
     imodintro; iexists v, .val k
     isplit; ipureintro; exact .val k
-    isplitl [Hp]; iexact Hp; rw [valI]; iexact Hi
-  | .empty L, ℓ => by
-    rw [rawI]
+    isplitl [Hp]; iexact Hp; rw [valI_at]; iexact Hi
+  | _, .empty L, ℓ => by
+    rw [rawI_at]
     iintro ⟨-, -, HR⟩
     ihave ⟨%v, Hp, Hi⟩ := cell_split (GF := GF) (Loc := Loc) (K := K) (B := B) $$ HR
     imodintro; iexists v, .empty L
     isplit; ipureintro; exact .empty L
-    isplitl [Hp]; iexact Hp; rw [valI]; iexact Hi
-  | .none _, ℓ => by
-    rw [rawI]
+    isplitl [Hp]; iexact Hp; rw [valI_at]; iexact Hi
+  | _, .none _, _ => by
+    rw [rawI_at]
     iintro ⟨-, #HC, -⟩
     ihave %h := completeN_none (GF := GF) (Loc := Loc) (K := K) $$ HC
     exact h.elim
-  | .tuple σs, ℓ => by
-    rw [rawI]
+  | B₀, .tuple σs, ℓ => by
+    rw [rawI_at]
     iintro ⟨#IH, #HC, Hn, HR⟩
-    ihave HM := movesW σs (Mem.field GF ℓ) 0 $$ [HR]
+    ihave HM := movesW_at B₀ σs (Mem.field GF ℓ) 0 $$ [HR]
     · isplitl []; iapply (dnfN_tuple (GF := GF) (Loc := Loc) (K := K) (B := B)).1; iexact IH
       isplitl []; iexact HC; iexact HR
     imod HM with ⟨%vs, %σs', %hl, %hm, Hps, HV⟩
@@ -276,20 +378,20 @@ theorem moveW : ∀ (σ : Share CAtom K B) (ℓ : Loc),
       rw [hl]
       isplitl [Hn]; iexact Hn
       iapply (liftI_mono (ptsI_bigSepL₀ (GF := GF) (vs := vs) (f := Mem.field GF ℓ)).1 : _ ⊢@{T} _); iexact Hps
-    · rw [valI]; iexists vs; isplit; ipureintro; rfl; iexact HV
-  | .variant b alts, ℓ => by rw [rawI]; exact moveAlts alts b ℓ
-  | .ptr b σ, ℓ => by
-    rw [rawI]
+    · rw [valI_at]; iexists vs; isplit; ipureintro; rfl; iexact HV
+  | B₀, .variant b alts, ℓ => by rw [rawI_at]; exact moveAlts_at B₀ alts b ℓ
+  | B₀, .ptr b σ, ℓ => by
+    rw [rawI_at]
     iintro ⟨-, -, %ℓ', Hp, HR⟩
     ihave ⟨%v, Hp, Hi⟩ := ptr_split (GF := GF) (Loc := Loc) (K := K) (B := B) $$ Hp
     imodintro; iexists v, .ptr b σ
     isplit; ipureintro; exact .ptr b σ
     isplitl [Hp]; iexact Hp
-    rw [valI]; iexists ℓ'; isplitl [Hi]; iexact Hi; iexact HR
-  | .pin x σ, ℓ => by
-    rw [rawI]
+    rw [valI_at]; iexists ℓ'; isplitl [Hi]; iexact Hi; iexact HR
+  | B₀, .pin x σ, ℓ => by
+    rw [rawI_at]
     iintro ⟨#IH, #HC, %_, HR⟩
-    ihave HM := moveW σ ℓ $$ [HR]
+    ihave HM := moveW_at B₀ σ ℓ $$ [HR]
     · isplitl []; iapply (dnfN_pin (GF := GF) (Loc := Loc) (K := K) (B := B) (x := x)).1; iexact IH
       isplitl []
       · iapply (completeN_pin (GF := GF) (Loc := Loc) (x := x) (σ := σ)); iexact HC
@@ -298,14 +400,51 @@ theorem moveW : ∀ (σ : Share CAtom K B) (ℓ : Loc),
     imodintro; iexists v, σ'
     isplit; ipureintro; exact .pin hm
     isplitl [Hp] <;> iassumption
-  | .life .none a P, ℓ => by
+  | B₀, .ex xs σ, ℓ => by
+    cases σ with
+    | variant b alts =>
+      cases alts with
+      | nil => exact (sep_assoc.mpr).trans (void_at_elim (by simp [Share.Void]))
+      | cons p rest =>
+        cases rest with
+        | cons _ _ =>
+          rw [rawI_at_ex_variant, rawAltsI_at]
+          exact sep_assoc.mpr.trans (sep_elim_right.trans (sep_elim_right.trans false_elim))
+        | nil =>
+          rcases p with ⟨n, σs⟩
+          rw [rawI_at_ex_variant, rawAltsI_at]
+          iintro ⟨#IH, #HC, Hx, Hn, HR⟩
+          ihave HM := movesW_at (B₀ ∪ (xs.map (·.atom)).toFinset) σs (Mem.cfield GF ℓ n) 0 $$ [HR]
+          · isplitl []
+            · iapply (dnfN_variant1 (GF := GF) (Loc := Loc) (K := K) (B := B) (b := b) (n := n)).1
+              iapply (dnfN_ex (GF := GF) (Loc := Loc) (K := K) (B := B)).1; iexact IH
+            isplitl []
+            · iapply (completeN_alts_head (GF := GF) (Loc := Loc) (b := b) (n := n) (σs := σs) (alts := []))
+              iapply (completeN_ex (GF := GF) (Loc := Loc) (ats := xs) (b := b) (a := (n, σs)) (alts := [])); iexact HC
+            · iexact HR
+          imod HM with ⟨%vs, %σs', %hl, %hm, Hps, HV⟩
+          ihave Hs := (liftI_mono (ptsI_bigSepL₀ (GF := GF) (vs := vs) (f := Mem.cfield GF ℓ n)).1 : _ ⊢@{T} _) $$ Hps
+          rw [← hl]
+          ihave Hc := (liftI_mono (Mem.con_pt (GF := GF) (ℓ := ℓ) (b := b) (n := n) (vs := vs)) : _ ⊢@{T} _) $$ [Hn Hs]
+          · iapply (liftT_sep (GF := GF) (Loc := Loc) (K := K) (B := B)); isplitl [Hn] <;> iassumption
+          ihave ⟨%v, Hc⟩ := lift_exists (GF := GF) (Loc := Loc) (K := K) (B := B) $$ Hc
+          ihave ⟨Hi, Hp⟩ := lift_sep (GF := GF) (Loc := Loc) (K := K) (B := B) $$ Hc
+          ihave %hc := (liftI_pure (GF := GF) (Loc := Loc) (K := K) (B := B)
+            (φ := Mem.IsCon (GF := GF) (Loc := Loc) v b n vs)) $$ Hi
+          imodintro; iexists v, .ex xs (.variant b [(n, σs')])
+          isplit; ipureintro; exact hm.toEx
+          isplitl [Hp]; iexact Hp
+          rw [valI_at, valAltsI_at]; isplitl [Hx]; iexact Hx
+          iexists vs; isplit; ipureintro; exact hc; iexact HV
+    | _ => exact (sep_assoc.mpr).trans (void_at_elim (by simp [Share.Void]))
+  | _, .life .none a P, _ => by
     iintro ⟨#IH, #HC, HR⟩
     ihave ⟨#Hd, -⟩ := completeN_loan (GF := GF) (Loc := Loc) (τ := P) $$ HC
     ihave %h := ((dnfN_loan_dead (GF := GF) (Loc := Loc) (K := K) (B := B) (P := P)).trans false_elim :
       _ ⊢@{T} ⌜False⌝) $$ [IH Hd]
     · isplitl [] <;> iassumption
     exact h.elim
-  | .life (.edit C P) a σ', ℓ => by
+  | _, .life (.edit C P) a σ', _ => by
     by_cases h : ∃ L, σ' = .none L
     · obtain ⟨L, rfl⟩ := h
       iintro ⟨-, #HC, HR⟩
@@ -326,53 +465,53 @@ theorem moveW : ∀ (σ : Share CAtom K B) (ℓ : Loc),
     ihave %f := ((full_vacant (GF := GF) (Loc := Loc) (σ := σ')).trans false_elim : _ ⊢@{T} ⌜False⌝) $$ [Hs Hv]
     · isplitl []; iexact Hs; iexact Hv
     exact f.elim
-  | .life .show a P, ℓ => by
+  | _, .life .show a P, _ => by
     iintro ⟨#IH, #HC, HR⟩
     ihave ⟨#Hd, -⟩ := completeN_show (GF := GF) (Loc := Loc) (τ := P) $$ HC
     ihave %h := ((dnfN_show_dead (GF := GF) (Loc := Loc) (K := K) (B := B) (P := P)).trans false_elim :
       _ ⊢@{T} ⌜False⌝) $$ [IH Hd]
     · isplitl [] <;> iassumption
     exact h.elim
-  | .life (.read U) a σ', ℓ => by
+  | _, .life (.read U) a σ', _ => by
     cases σ' with
     | none L =>
-      rw [rawI]
+      rw [rawI_at]
       iintro ⟨-, #HC, -⟩
       ihave %h := completeN_read_none (GF := GF) (Loc := Loc) (U := U) (a := a) (L := L) $$ HC
       exact h.elim
-    | _ => exact (sep_assoc.mpr).trans (void_elim (by simp [Share.Void]))
-  | .nom _ _ _ _, _ => (sep_assoc.mpr).trans (void_elim trivial)
-  | .fn (.decl k) ats b, ℓ => by
-    rw [rawI]
+    | _ => exact (sep_assoc.mpr).trans (void_at_elim (by simp [Share.Void]))
+  | _, .nom _ _ _ _, _ => (sep_assoc.mpr).trans (void_at_elim trivial)
+  | _, .fn (.decl k) ats b, ℓ => by
+    rw [rawI_at]
     iintro ⟨-, -, HR⟩
     ihave ⟨%v, Hp, Hi⟩ := fnCellI_split (GF := GF) (Loc := Loc) (K := K) (B := B) $$ HR
     imodintro; iexists v, .fn (.decl k) ats b
     isplit; ipureintro; exact .fn (.decl k) ats b
-    isplitl [Hp]; iexact Hp; rw [valI]; iexact Hi
-  | .fn (.ty _) _ _, _ => (sep_assoc.mpr).trans (sep_elim_right.trans (rawI_fnTy.trans false_elim))
-termination_by σ => 3 * σ.size
-decreasing_by all_goals simp only [Share.size, Access.size]; omega
+    isplitl [Hp]; iexact Hp; rw [valI_at]; iexact Hi
+  | _, .fn (.ty _) _ _, _ => (sep_assoc.mpr).trans (sep_elim_right.trans (rawI_at_fnTy.trans false_elim))
+termination_by _ σ _ => 3 * σ.size
+decreasing_by all_goals simp only [Share.size, Share.altsSize]; omega
 
-theorem movesW : ∀ (σs : List (Share CAtom K B)) (f : Nat → Loc) (k : Nat),
-    dnfsN σs ∗ completeN (.tuple σs) ∗ rawsI σs f k ⊢@{T} upd iprop(∃ vs σs', ⌜vs.length = σs.length⌝ ∧
-      ⌜Moved (.tuple σs') (.tuple σs)⌝ ∧ (liftI (ptsI vs f k) ∗ valsI σs' vs))
-  | [], f, k => by
-    rw [rawsI]
+theorem movesW_at : ∀ (B₀ : Finset Atom) (σs : List (Share CAtom K B)) (f : Nat → Loc) (k : Nat),
+    dnfsN σs ∗ completeN (.tuple σs) ∗ rawsI_at B₀ σs f k ⊢@{T} upd iprop(∃ vs σs', ⌜vs.length = σs.length⌝ ∧
+      ⌜Moved (.tuple σs') (.tuple σs)⌝ ∧ (liftI (ptsI vs f k) ∗ valsI_at B₀ σs' vs))
+  | _, [], _, _ => by
+    rw [rawsI_at]
     iintro ⟨-, -, -⟩
     imodintro; iexists [], []
     isplit; ipureintro; rfl
     isplit; ipureintro; exact Moved.nil
     isplitl []
     · simp only [ptsI]; iempintro
-    · rw [valsI]; iempintro
-  | σ :: σs, f, k => by
-    rw [rawsI]
+    · rw [valsI_at]; iempintro
+  | B₀, σ :: σs, f, k => by
+    rw [rawsI_at]
     iintro ⟨#IH, #HC, HR, HRs⟩
-    ihave H₁ := moveW σ (f k) $$ [HR]
+    ihave H₁ := moveW_at B₀ σ (f k) $$ [HR]
     · isplitl []; iapply (dnfsN_head (GF := GF) (Loc := Loc) (K := K) (B := B)); iexact IH; isplitl []
       · iapply (completeN_tuple_head (GF := GF) (Loc := Loc) (σ := σ) (σs := σs)); iexact HC
       · iexact HR
-    ihave H₂ := movesW σs f (k + 1) $$ [HRs]
+    ihave H₂ := movesW_at B₀ σs f (k + 1) $$ [HRs]
     · isplitl []; iapply (dnfsN_tail (GF := GF) (Loc := Loc) (K := K) (B := B)); iexact IH; isplitl []
       · iapply (completeN_tuple_tail (GF := GF) (Loc := Loc) (σ := σ) (σs := σs)); iexact HC
       · iexact HRs
@@ -385,21 +524,21 @@ theorem movesW : ∀ (σs : List (Share CAtom K B)) (f : Nat → Loc) (k : Nat),
     · simp only [ptsI]
       iapply (liftT_sep (GF := GF) (Loc := Loc) (K := K) (B := B))
       isplitl [Hp] <;> iassumption
-    · rw [valsI]; isplitl [HV] <;> iassumption
-termination_by σs => 3 * Share.sizes σs + 1
+    · rw [valsI_at]; isplitl [HV] <;> iassumption
+termination_by _ σs _ _ => 3 * Share.sizes σs + 1
 decreasing_by
   all_goals simp only [Share.sizes]
   all_goals have := σ.one_le_size
   all_goals omega
 
-theorem moveAlts : ∀ (alts : List (Nat × List (Share CAtom K B))) (b : B) (ℓ : Loc),
-    dnfN (.variant b alts) ∗ completeN (.variant b alts) ∗ rawAltsI alts b ℓ ⊢@{T}
-      upd iprop(∃ v σ', ⌜Moved σ' (.variant b alts)⌝ ∧ (liftI (Mem.pt ℓ v) ∗ valI σ' v))
-  | [], _, _ => by rw [rawAltsI]; exact sep_assoc.mpr.trans (sep_elim_right.trans false_elim)
-  | [(n, σs)], b, ℓ => by
-    rw [rawAltsI]
+theorem moveAlts_at : ∀ (B₀ : Finset Atom) (alts : List (Nat × List (Share CAtom K B))) (b : B) (ℓ : Loc),
+    dnfN (.variant b alts) ∗ completeN (.variant b alts) ∗ rawAltsI_at B₀ alts b ℓ ⊢@{T}
+      upd iprop(∃ v σ', ⌜Moved σ' (.variant b alts)⌝ ∧ (liftI (Mem.pt ℓ v) ∗ valI_at B₀ σ' v))
+  | _, [], _, _ => by rw [rawAltsI_at]; exact sep_assoc.mpr.trans (sep_elim_right.trans false_elim)
+  | B₀, [(n, σs)], b, ℓ => by
+    rw [rawAltsI_at]
     iintro ⟨#IH, #HC, ⟨Hn, HR⟩⟩
-    ihave HM := movesW σs (Mem.cfield GF ℓ n) 0 $$ [HR]
+    ihave HM := movesW_at B₀ σs (Mem.cfield GF ℓ n) 0 $$ [HR]
     · isplitl []; iapply (dnfN_variant1 (GF := GF) (Loc := Loc) (K := K) (B := B) (b := b) (n := n)).1; iexact IH
       isplitl []
       · iapply (completeN_alts_head (GF := GF) (Loc := Loc) (b := b) (n := n) (σs := σs) (alts := [])); iexact HC
@@ -416,15 +555,20 @@ theorem moveAlts : ∀ (alts : List (Nat × List (Share CAtom K B))) (b : B) (�
     imodintro; iexists v, .variant b [(n, σs')]
     isplit; ipureintro; exact hm.toCon
     isplitl [Hp]; iexact Hp
-    rw [valI, valAltsI]; iexists vs; isplit; ipureintro; exact hc; iexact HV
-  | _ :: _ :: _, _, _ => by rw [rawAltsI]; exact sep_assoc.mpr.trans (sep_elim_right.trans false_elim)
-termination_by alts => 3 * Share.altsSize alts + 2
-decreasing_by all_goals simp only [Share.altsSize]; omega
+    rw [valI_at, valAltsI_at]; iexists vs; isplit; ipureintro; exact hc; iexact HV
+  | _, _ :: _ :: _, _, _ => by rw [rawAltsI_at]; exact sep_assoc.mpr.trans (sep_elim_right.trans false_elim)
+termination_by _ alts _ _ => 3 * Share.altsSize alts + 2
+decreasing_by simp only [Share.altsSize]; omega
 end
+
+theorem moveW (σ : Share CAtom K B) (ℓ : Loc) :
+    dnfN σ ∗ completeN σ ∗ rawI σ ℓ ⊢@{T} upd iprop(∃ v σ', ⌜Moved σ' σ⌝ ∧ (liftI (Mem.pt ℓ v) ∗ valI σ' v)) := by
+  simp only [← rawI_at_empty, ← valI_at_empty]; exact moveW_at ∅ σ ℓ
 
 /-- MOVE: out of a place whose type is complete now (BC's `Movable`, by `Share.Movable.complete`), its value
     comes out with the cell holding it. -/
-theorem move [IslandsFin GF (LCode Loc K B) interpI] {τ : Share CAtom K B} {ℓ : Loc} :
+theorem move [IslandsTokBind GF (LCode Loc K B)] [IslandsEx GF (LCode Loc K B) interpI]
+    [IslandsFin GF (LCode Loc K B) interpI] {τ : Share CAtom K B} {ℓ : Loc} :
     completeN τ ∗ ownI τ ℓ ⊢@{T} upd iprop(∃ v, liftI (Mem.pt ℓ v) ∗ ownVI τ v) := by
   iintro ⟨#HC, HO⟩
   ihave HN := own_dnf (GF := GF) (τ := τ) (ℓ := ℓ) $$ HO
@@ -452,6 +596,7 @@ theorem move [IslandsFin GF (LCode Loc K B) interpI] {τ : Share CAtom K B} {ℓ
 
 /-! ## Pointer values -/
 
+omit [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI] in
 theorem valI_void {σ : Share CAtom K B} {v : Val} (h : σ.Void) : valI (GF := GF) σ v ⊢ False := by
   cases σ with
   | variant b alts => cases alts with
@@ -459,6 +604,11 @@ theorem valI_void {σ : Share CAtom K B} {v : Val} (h : σ.Void) : valI (GF := G
     | cons => exact h.elim
   | life => rw [valI]
   | nom => rw [valI]
+  | ex xs σ' => cases σ' with
+    | variant b alts => cases alts with
+      | nil => rw [valI, valAltsI_at]; exact sep_elim_right
+      | cons => exact h.elim
+    | _ => rw [valI]; intro _ _ e; cases e
   | _ => exact h.elim
 
 /-- A pointer to a place of an unpinned type is a value of the box type. -/
@@ -507,6 +657,19 @@ theorem valI_tuple_intro (e : v = Mem.tup GF vs) : valsI σs vs ⊢@{T} valI (.t
 theorem valI_con_intro {n : Nat} (hc : Mem.IsCon (GF := GF) (Loc := Loc) v b n vs) :
     valsI σs vs ⊢@{T} valI (.variant b [(n, σs)]) v := by
   rw [valI]; exact valAltsI_intro hc
+
+theorem valI_ex_con {xs : List CAtom} {n : Nat} :
+    valI (GF := GF) (.ex xs (.variant b [(n, σs)])) v =
+      iprop(([∗list] a ∈ xs, liftI (IslandsExTok.ExAtom a.atom)) ∗
+        valI_at (xs.map (·.atom)).toFinset (.variant b [(n, σs)]) v) := by
+  rw [valI, valI_at]
+
+theorem valI_ex_intro {xs : List CAtom} {n : Nat} (hc : Mem.IsCon (GF := GF) (Loc := Loc) v b n vs) :
+    ([∗list] a ∈ xs, liftI (IslandsExTok.ExAtom a.atom)) ∗ valsI_at (xs.map (·.atom)).toFinset σs vs ⊢@{T}
+      valI (.ex xs (.variant b [(n, σs)])) v := by
+  rw [valI_ex_con, valI_at, valAltsI_at]
+  refine sep_mono_right ((and_intro (pure_intro hc) .rfl).trans (exists_intro (Ψ := fun vs' =>
+    iprop(⌜Mem.IsCon (GF := GF) (Loc := Loc) v b n vs'⌝ ∧ valsI_at (xs.map (·.atom)).toFinset σs vs')) vs))
 
 theorem valI_ptr_intro {L : Layout B} (h : σ.layout = L) (hx : σ.pinOf = some (Mem.addr GF ℓ'))
     (hr : Leaf.isRef (K := K) b = true → σ.RefPointee = true) :

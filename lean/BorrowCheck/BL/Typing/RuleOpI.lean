@@ -24,7 +24,9 @@ open BorrowCheck.PL.Logic (PLHeapGS WpGS stateInterp curEnv)
 open Iris Iris.BI
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
   {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {op : Operand}
 
 /-- What the literals of PL are, at the value types: a literal is a value of every literal type it has. -/
@@ -79,7 +81,7 @@ abbrev ownVsI (σs : List (Share CAtom BCK BC.Shape)) (vs : List PL.Value) : tPr
 omit [LeafLitI GF D] in
 theorem ownVsI_nil : emp ⊢ ownVsI (GF := GF) [] [] := by
   have hv : (iprop(emp) : tProp GF CI) ⊢ valsI (GF := GF) ([] : List (Share CAtom BCK BC.Shape))
-      ([] : List PL.Value) := by rw [valsI] <;> exact .rfl
+      ([] : List PL.Value) := by rw [valsI]
   refine (emp_sep.2.trans (sep_mono ?_ hv)).trans (RawI.ownVsI_mk (ρs := []))
   exact BigSepL2.bigSepL2_nil.2
 

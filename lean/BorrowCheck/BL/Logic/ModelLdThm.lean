@@ -161,6 +161,41 @@ theorem views_step {ls ls' : LSt W C} (hL : LInvV ls) (h : LStep ls ls') : Views
     · exact hold t q h
   | _ => exact hold
 
+/-- Weakened `theorem_N` for `kill A`: needs only the weakened `kill_inv_weak` premises. -/
+theorem theorem_N_kill_weak [LienLaws W C] {ls : LSt W C} {A : Finset Atom} (hL : LInvV ls)
+    (hbusy : ∀ s, End.busy s ∈ ls.st.O → ¬ Islands.Newly ls.st.w (IWorld.kill ls.st.w A.toList) s.atom)
+    (hslots : ∀ s i, ls.st.get s = some i → i.stage ≠ .gone → i.stage ≠ .opened → i.keyed = true →
+      Islands.Newly ls.st.w (IWorld.kill ls.st.w A.toList) s.atom →
+      (i.kind = .key .edit → Sat ls.Lg (dead ls.st.w) (IWorld.kill ls.st.w A.toList) i.code i.prom) ∧
+      (i.kind = .key .own → ∃ R, Codes.unf (W := W) ls.Lg (dead ls.st.w) i.code R ∧
+        Codes.le (IWorld.kill ls.st.w A.toList) R i.prom ∧
+        ∀ v', IWorld.le (IWorld.kill ls.st.w A.toList) v' → Codes.settles v' R)) :
+    LInvV (ls.withSt (ls.st.kill A)) := by
+  have hwv : IWorld.le ls.st.w (IWorld.kill ls.st.w A.toList) := IWorld.le_kill _ _
+  have hD : ∀ a, dead ls.st.w a → dead (IWorld.kill ls.st.w A.toList) a := fun _ h => IWorld.dead_mono hwv h
+  have hB := hL.base
+  have hnv : (ls.withSt (ls.st.kill A)).nv = ls.nv.withSt (ls.nv.st.kill A) := rfl
+  refine ⟨?_, fun s q hq => hL.views s q hq⟩
+  rw [hnv]
+  refine ⟨kill_inv_weak hB.inv hbusy hslots, hB.exactAll,
+    ⟨hB.log.1, fun t c f hm => (hB.log.2 t c f hm).imp fun i ⟨hi, h⟩ =>
+      ⟨hi, h.imp_right fun ⟨hd, hs⟩ => ⟨hD _ hd, hs⟩⟩⟩,
+    fun t c f hm i hi hk => (hB.finSat t c f hm i hi hk).mono (fun _ _ x => x) hD hwv,
+    clProm_kill A hB.clProm,
+    fun z hz hfl hnd => (hB.root z hz hfl fun hd => hnd (hD _ hd)).imp fun i ⟨hi, hk, hg, hs⟩ =>
+      ⟨hi, hk, hg, LienLaws.same_mono (fun _ _ x => x) hD hs⟩,
+    fun z hz hn hl => (hB.z1 z hz hn fun a ha hd => hl a ha (hD _ hd)).imp fun i ⟨hi, hhs, hlk⟩ =>
+      ⟨hi, hhs, by
+        have hlk_mono : ∀ {t B}, Locked ls.nv.st t B → Locked (ls.nv.st.kill A) t B := by
+          intro t B h
+          induction h with
+          | root hi hk hc => exact .root hi hk hc
+          | key _ hi hc hj hk he ih => exact .key ih hi hc hj hk he
+          | shown _ hi hc hj hk he ih => exact .shown ih hi hc hj hk he
+          | claim _ hi hc he hd ih => exact .claim ih hi hc he (hD _ hd)
+        exact hlk_mono hlk⟩,
+    hB.idx, hB.issTab, hB.cap⟩
+
 /-- THEOREM N. -/
 theorem theorem_N [LienLaws W C] {ls ls' : LSt W C} (hL : LInvV ls) (h : LStep ls ls') : LInvV ls' := by
   refine ⟨?_, views_step hL h⟩

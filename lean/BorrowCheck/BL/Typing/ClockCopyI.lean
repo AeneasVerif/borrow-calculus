@@ -22,8 +22,10 @@ universe uC
 
 variable {GF : BundledGFunctors.{uC, uC, uC}} {ι : Interp CAtom} {F : Iface} {Γ : LftCtx}
   {Loc K B : Type} [LocGeom Loc] [Leaf K B] [LeafLe World K] [DecidableEq Loc] [DecidableEq K] [DecidableEq B]
-  [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] {interpR : LCode Loc K B → tProp GF (LCode Loc K B)}
-  [IslandsG GF (LCode Loc K B) interpR] {P : tProp GF (LCode Loc K B)}
+  [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF]
+  [IslandsTokBind GF (LCode Loc K B)]
+  {interpR : LCode Loc K B → tProp GF (LCode Loc K B)}
+  [IslandsG GF (LCode Loc K B) interpR] [IslandsEx GF (LCode Loc K B) interpR] {P : tProp GF (LCode Loc K B)}
 
 theorem copyLiveN_none {σc : Share CAtom K B} (h : ∀ b, ¬ σc.CopyRd b) :
     emp ⊢@{tProp GF (LCode Loc K B)} copyLiveN (GF := GF) (Loc := Loc) σc := by
@@ -33,22 +35,13 @@ theorem clG_copyLiveOf {D : DeclCtx} [AdtsDecls D] {Δ : TyVarCtx} {s : Subst} (
     {σc : Share CAtom K B}
     (h : ∀ b, σc.CopyRd b → RdQ Γ ι Δ b) :
     ClG (interpR := interpR) ι F Γ P ⊢ ClG (interpR := interpR) ι F Γ iprop(copyLiveN (GF := GF) (Loc := Loc) σc ∗ P) := by
-  unfold ClG ClGo
-  iintro ⟨%w, %hi, %hv, Hc⟩
-  iexists w, hi
-  isplitr
-  · ipureintro; exact hv
-  have hw : ∀ b, σc.CopyRd b → b.atom ∉ w.dead := fun b hb => by
-    rcases h b hb with ⟨α, hα, rfl⟩ | ⟨a, ha, hr⟩
-    · exact hv.alive_name hα
-    · exact fun hd => by
-        have := hA.copyRd a ha b hr w (view_frame hv)
-        rw [World.dead_iff.2 hd] at this
-        cases this
-  ihave Hc := (cl_now (interp := interpR) (P := iprop(RdI ∗ P))
-    (ν := fun v : World => ∀ b, σc.CopyRd b → b.atom ∉ v.dead) hw) $$ Hc
-  iapply (IslandsG.cl_mono (show iprop(now (fun v : World => ∀ b, σc.CopyRd b → b.atom ∉ v.dead) ∗ (RdI ∗ P)) ⊢@{tProp GF (LCode Loc K B)}
-    iprop(RdI ∗ (copyLiveN (GF := GF) (Loc := Loc) σc ∗ P)) from sep_left_comm.1))
-  iexact Hc
+  refine (clGo_now_view (interp := interpR) (φ := fun v : World => ∀ b, σc.CopyRd b → b.atom ∉ v.dead)
+    fun w _ _ _ _ _ hv b hb => ?_).trans (clGo_mono sep_left_comm.1)
+  rcases h b hb with ⟨α, hα, rfl⟩ | ⟨a, ha, hr⟩
+  · exact hv.alive_name hα
+  · exact fun hd => by
+      have := hA.copyRd a ha b hr w hv.frameOf
+      rw [World.dead_iff.2 hd] at this
+      cases this
 
 end BorrowCheck.BL.Clock

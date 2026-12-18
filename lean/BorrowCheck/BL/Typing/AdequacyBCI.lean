@@ -29,7 +29,10 @@ theorem sideT_closed {D : DeclCtx} [AdtsDecls D] (hD : D.WellFormed) : SideT D :
 section Contracts
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsSeatLive GF CI interpI] [LeafValI GF D] [LeafFnI GF D]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [RdIEmpty GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsSeatLive GF CI interpI] [LeafValI GF D] [LeafFnI GF D]
   [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
   [IslandsIdxDead GF CI interpI] [IslandsIdxA GF CI interpI] [IslandsIdxUA GF CI interpI] [IslandsIdxLA GF CI interpI]
 
@@ -61,7 +64,10 @@ end Contracts
 
 theorem contractsR_closed {GF : BundledGFunctors} {D : DeclCtx} [AdtsDecls D] [PLHeapGS GF] [WpGS GF] [PLDecls D]
     (Rg : Registry GF D) (hD : D.WellFormed) (T : SideT D) (hB : ∀ f f_d (hf : D.HasFunDecl f f_d), f_d.BorrowChecksNamed D (hD.funDecl hf)) : ⊢ ContractsR Rg hD := by
-  let _ := Rg.tok; let _ := Rg.tok0; let _ := Rg.leaf; let _ := Rg.isl; let _ := Rg.idx; let _ := Rg.own; let _ := Rg.leafVal; let _ := Rg.leafFn; let _ := Rg.live; have := Rg.fin; have := Rg.ix; have := Rg.ixW; have := Rg.ixHead; have := Rg.ixDead; have := Rg.ixA; have := Rg.ixUA; have := Rg.ixLA
+  let _ := Rg.tok; let _ := Rg.tok0; let _ := Rg.exTok; let _ := Rg.tokBind; let _ := Rg.rdIEmpty
+  let _ := Rg.leaf; let _ := Rg.isl; let _ := Rg.idx; let _ := Rg.own; let _ := Rg.openTriv; let _ := Rg.ex
+  let _ := Rg.leafVal; let _ := Rg.leafFn; let _ := Rg.live
+  have := Rg.fin; have := Rg.ix; have := Rg.ixW; have := Rg.ixHead; have := Rg.ixDead; have := Rg.ixA; have := Rg.ixUA; have := Rg.ixLA
   exact contracts_sound hD T hB
 
 /-- BC is sound: a program whose functions borrow-check, its declarations well formed, started at a function `f(u32) -> u32`, never gets stuck, and if it stops it has
@@ -70,6 +76,7 @@ theorem bc_sound_at {GF : BundledGFunctors} {D : DeclCtx} [AdtsDecls D] [InvGpre
     [GhostMapG GF (List Nat) (PL.Logic.CellKind × PL.Logic.Cell) PL.Logic.CellMapF] [GhostVarG GF PL.Env]
     [GhostMapG GF Nat BC.Ty PL.Logic.BlockMapF] [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI NMap]
     [GhostMapG GF Nat (Finset Slot × List Slot) NMap] [GhostMapG GF Nat (ℚ × CI) NMap] [GhostMapG GF Nat (BorrowCheck.BL.Islands2.Seat.Cert CI) NMap] [GhostMapG GF Nat (Slot × CI × Finset (BorrowCheck.BL.Islands2.End CI)) NMap] [GhostMapG GF Nat (Islands2.Lodger.Ct CI) NMap] [GhostMapG GF Nat (Nat × List Slot) NMap]
+    [GhostMapG GF Atom Bool NMap] [GhostVarG GF (Finset Atom)] [GhostMapG GF Nat (Islands2.ExEntry CI) NMap]
     (hD : D.WellFormed) (hB : D.BorrowChecks) {f : String} {v : UInt32} {S_e : PL.State}
     {b : Block} (hinit : PL.ProgramInit D f v S_e b) :
     PL.Safe D (PL.Cfg.init b, S_e) ∧
@@ -111,15 +118,16 @@ omit [Adts] in
 theorem bc_sound {GF : BundledGFunctors} {D : DeclCtx} [InvGpreS GF]
     [GhostMapG GF (List Nat) (PL.Logic.CellKind × PL.Logic.Cell) PL.Logic.CellMapF] [GhostVarG GF PL.Env]
     [GhostMapG GF Nat BC.Ty PL.Logic.BlockMapF] [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI NMap]
-    [GhostMapG GF Nat (Finset Slot × List Slot) NMap] [GhostMapG GF Nat (ℚ × CI) NMap] [GhostMapG GF Nat (BorrowCheck.BL.Islands2.Seat.Cert CI) NMap] [GhostMapG GF Nat (Slot × CI × Finset (BorrowCheck.BL.Islands2.End CI)) NMap] [GhostMapG GF Nat (Islands2.Lodger.Ct CI) NMap] [GhostMapG GF Nat (Nat × List Slot) NMap] :
+    [GhostMapG GF Nat (Finset Slot × List Slot) NMap] [GhostMapG GF Nat (ℚ × CI) NMap] [GhostMapG GF Nat (BorrowCheck.BL.Islands2.Seat.Cert CI) NMap] [GhostMapG GF Nat (Slot × CI × Finset (BorrowCheck.BL.Islands2.End CI)) NMap] [GhostMapG GF Nat (Islands2.Lodger.Ct CI) NMap] [GhostMapG GF Nat (Nat × List Slot) NMap]
+    [GhostMapG GF Atom Bool NMap] [GhostVarG GF (Finset Atom)] [GhostMapG GF Nat (Islands2.ExEntry CI) NMap] :
     letI : Adts := Adts.ofDeclsNom D
     haveI : AdtsDecls D := AdtsDecls.ofDeclsNom D
-    ∀ (hD : D.WellFormed), D.BorrowChecks →
+    D.WellFormed → D.BorrowChecks →
     ∀ {f : String} {v : UInt32} {S_e : PL.State} {b : Block}, PL.ProgramInit D f v S_e b →
     PL.Safe D (PL.Cfg.init b, S_e) ∧
       ∀ res S', PL.Steps D (PL.Cfg.init b, S_e) (⟨.fin (.res res), []⟩, S') →
         res = .return ∧ ∃ v' : UInt32, PL.EvalOp D S' (.move outPlace) (.lit (.int .u32 v'.toBitVec)) :=
   fun hD hB _ _ _ _ hinit =>
-    @bc_sound_at (Adts.ofDeclsNom D) GF D (AdtsDecls.ofDeclsNom D) _ _ _ _ _ _ _ _ _ _ _ _ hD hB _ _ _ _ hinit
+    @bc_sound_at (Adts.ofDeclsNom D) GF D (AdtsDecls.ofDeclsNom D) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hD hB _ _ _ _ hinit
 
 end BorrowCheck.BL.AdequacyI

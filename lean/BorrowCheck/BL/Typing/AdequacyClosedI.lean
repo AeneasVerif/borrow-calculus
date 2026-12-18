@@ -19,7 +19,8 @@ open Iris Iris.BI Timed Iris.Std HeapView
 open Islands2 (Codes IReq RegG NMap Pin)
 
 /-- The ghost functors of BC's adequacy: invariants and later credits (slots 0–3), PL's cells, environment and
-    blocks (4–6), the six tables of the registry (7–12), the lodger's certificates and epochs (13–14). -/
+    blocks (4–6), the six tables of the registry (7–12), the lodger's certificates and epochs (13–14),
+    and the existential-lifetime ghost maps and hidden-set variable (15–17). -/
 def bcGF : BundledGFunctors := fun n =>
   match n with
   | 0 => ⟨InvMapF⟩
@@ -38,6 +39,9 @@ def bcGF : BundledGFunctors := fun n =>
   | 12 => ⟨constOF (HeapView Nat (Iris.Agree (DiscreteO (Slot × CI × Finset (BorrowCheck.BL.Islands2.End CI)))) NMap)⟩
   | 13 => ⟨constOF (HeapView Nat (Iris.Agree (DiscreteO (Islands2.Lodger.Ct CI))) NMap)⟩
   | 14 => ⟨constOF (HeapView Nat (Iris.Agree (DiscreteO (Nat × List Slot))) NMap)⟩
+  | 15 => ⟨constOF (HeapView Atom (Iris.Agree (DiscreteO Bool)) NMap)⟩
+  | 16 => ⟨GhostVarF (Finset Atom)⟩
+  | 17 => ⟨constOF (HeapView Nat (Iris.Agree (DiscreteO (Islands2.ExEntry CI))) NMap)⟩
   | _ => ⟨constOF Unit⟩
 
 instance : InvGpreS bcGF where
@@ -69,5 +73,11 @@ instance : GhostMapG bcGF Nat (Slot × CI × Finset (BorrowCheck.BL.Islands2.End
 instance : GhostMapG bcGF Nat (Islands2.Lodger.Ct CI) NMap := ⟨{ τ := 13, transp := rfl }⟩
 
 instance : GhostMapG bcGF Nat (Nat × List Slot) NMap := ⟨{ τ := 14, transp := rfl }⟩
+
+instance : GhostMapG bcGF Atom Bool NMap := ⟨{ τ := 15, transp := rfl }⟩
+
+instance : GhostVarG bcGF (Finset Atom) := @GhostVarG.mk _ _ { τ := 16, transp := rfl }
+
+instance : GhostMapG bcGF Nat (Islands2.ExEntry CI) NMap := ⟨{ τ := 17, transp := rfl }⟩
 
 end BorrowCheck.BL.AdequacyI

@@ -137,6 +137,7 @@ def Share.isNone : Share A K B → Bool
     (Share.life π a σ).isNone = false := rfl
 @[simp] theorem Share.isNone_ptr {b : B} {σ : Share A K B} : (Share.ptr b σ).isNone = false := rfl
 @[simp] theorem Share.isNone_pin {x : Nat} {σ : Share A K B} : (Share.pin x σ).isNone = false := rfl
+@[simp] theorem Share.isNone_ex {as : List A} {σ : Share A K B} : (Share.ex as σ).isNone = false := rfl
 
 inductive GStep | tup (i : Nat) | alt (n j : Nat) | content
   deriving DecidableEq
@@ -162,8 +163,10 @@ inductive Share.Due (d : A → Bool) : Share A K B → Share A K B × Share A K 
   | hereTop {C P : Share A K B} {a : A} {σ} : d a → σ.isNone = false →
       Due d (.life (.edit C P) a σ) (C, .none C.layout)
   | content {C P : Share A K B} {a : A} {σ o} : Due d C o → Due d (.life (.edit C P) a σ) o
-  | nom {b : B} {kc : K} {as : List A} {σs : List (Share A K B)} {a σ o} :
-      a ∈ Leaf.unfold b kc as σs → σ ∈ a.2 → Due d σ o → Due d (.nom b kc as σs) o
+  | ex {as : List A} {σ o} : Due d σ o → Due d (.ex as σ) o
+  | nom {b : B} {kc : K} {as : List A} {σs : List (Share A K B)} {alt : NomAlt A K B}
+      {γs : Fin alt.exCount → A} {σ o} :
+      alt ∈ Leaf.unfoldEx b kc as σs → σ ∈ alt.inst γs → Due d σ o → Due d (.nom b kc as σs) o
 
 /-- The dues of a share. -/
 def Share.dues (d : A → Bool) (σ : Share A K B) : Set (Share A K B × Share A K B) := {o | σ.Due d o}
@@ -197,6 +200,8 @@ namespace Share
   ⟨fun h => by cases h with | ptr h => exact h, .ptr⟩
 @[simp] theorem mem_dues_pin {x : Nat} : o ∈ (pin x σ).dues d ↔ o ∈ σ.dues d :=
   ⟨fun h => by cases h with | pin h => exact h, .pin⟩
+@[simp] theorem mem_dues_ex {as : List A} : o ∈ (ex as σ).dues d ↔ o ∈ σ.dues d :=
+  ⟨fun h => by cases h with | ex h => exact h, .ex⟩
 @[simp] theorem mem_dues_life :
     o ∈ (life π a σ).dues d ↔ o ∈ π.dues d (d a) (!σ.isNone) ∨ o ∈ σ.dues d := by
   constructor
@@ -223,6 +228,7 @@ namespace Share
   Set.ext fun _ => mem_dues_fn
 @[simp] theorem dues_ptr : (ptr b σ).dues d = σ.dues d := Set.ext fun _ => mem_dues_ptr
 @[simp] theorem dues_pin {x : Nat} : (pin x σ).dues d = σ.dues d := Set.ext fun _ => mem_dues_pin
+@[simp] theorem dues_ex {as : List A} : (ex as σ).dues d = σ.dues d := Set.ext fun _ => mem_dues_ex
 
 end Share
 
@@ -239,7 +245,7 @@ theorem Share.nomFree_of_mem_dues {σ : Share A K B} {o} (h : o ∈ σ.dues d) (
   induction h with
   | tuple hm _ ih => simp only [NomFree, nomFree, nomFrees_iff] at hn; exact ih (hn _ hm)
   | variant ha hm _ ih => simp only [NomFree, nomFree, nomFreeAlts_iff] at hn; exact ih (hn _ ha _ hm)
-  | ptr _ ih | pin _ ih => exact ih (by simpa [NomFree, nomFree] using hn)
+  | ptr _ ih | pin _ ih | ex _ ih => exact ih (by simpa [NomFree, nomFree] using hn)
   | cont _ ih => simp only [NomFree, nomFree, Bool.and_eq_true] at hn; exact ih hn.2
   | here =>
     simp only [NomFree, nomFree, Access.nomFree, Bool.and_eq_true] at hn; exact ⟨hn.1.1, hn.1.2⟩
@@ -259,7 +265,7 @@ theorem Share.size_dues {σ : Share A K B} {o} (h : o ∈ σ.dues d) (hn : σ.No
     simp only [NomFree, nomFree, nomFreeAlts_iff] at hn
     have := ih (hn _ ha _ hm)
     have := size_lt_of_mem_variant (b := b') (show (_, _) ∈ _ from ha) hm; omega
-  | ptr _ ih | pin _ ih => have := ih (by simpa [NomFree, nomFree] using hn); simp only [size]; omega
+  | ptr _ ih | pin _ ih | ex _ ih => have := ih (by simpa [NomFree, nomFree] using hn); simp only [size]; omega
   | cont _ ih =>
     simp only [NomFree, nomFree, Bool.and_eq_true] at hn; have := ih hn.2; simp only [size]; omega
   | here => simp only [size, Access.size]; omega
@@ -275,11 +281,13 @@ inductive Share.DueG (d : A → Bool) : Share A K B → Guard × (Share A K B ×
       DueG d (.tuple σs) (g.push (.tup i), o)
   | variant {b : B} {alts : List (Nat × List (Share A K B))} {n : Nat} {σs : List (Share A K B)} {j : Nat} {σ g o} :
       (n, σs) ∈ alts → σs[j]? = some σ → DueG d σ (g, o) → DueG d (.variant b alts) (([], n) :: g.push (.alt n j), o)
-  | nom {b : B} {kc : K} {as : List A} {ts : List (Share A K B)} {n : Nat} {σs : List (Share A K B)} {j : Nat}
-      {σ g o} : (n, σs) ∈ Leaf.unfold b kc as ts → σs[j]? = some σ → DueG d σ (g, o) →
-      DueG d (.nom b kc as ts) (([], n) :: g.push (.alt n j), o)
+  | nom {b : B} {kc : K} {as : List A} {ts : List (Share A K B)} {alt : NomAlt A K B}
+      {γs : Fin alt.exCount → A} {j : Nat} {σ g o} :
+      alt ∈ Leaf.unfoldEx b kc as ts → (alt.inst γs)[j]? = some σ → DueG d σ (g, o) →
+      DueG d (.nom b kc as ts) (([], alt.tag) :: g.push (.alt alt.tag j), o)
   | ptr {b : B} {σ x} : DueG d σ x → DueG d (.ptr b σ) x
   | pin {y : Nat} {σ x} : DueG d σ x → DueG d (.pin y σ) x
+  | ex {as : List A} {σ x} : DueG d σ x → DueG d (.ex as σ) x
   | cont {π : Access A K B} {a : A} {σ x} : DueG d σ x → DueG d (.life π a σ) x
   | here {C P : Share A K B} {a : A} {σ} : d a → DueG d (.life (.edit C P) a σ) ([], (C, P))
   | hereTop {C P : Share A K B} {a : A} {σ} : d a → σ.isNone = false →
@@ -321,15 +329,17 @@ namespace Share
   ⟨fun h => by cases h with | variant h₁ h₂ h₃ => exact ⟨_, _, _, _, _, h₁, h₂, h₃, rfl⟩,
     fun ⟨_, _, _, _, _, h₁, h₂, h₃, e⟩ => by subst e; exact .variant h₁ h₂ h₃⟩
 @[simp] theorem mem_duesG_nom {kc : K} {as : List A} : (g, o) ∈ (nom b kc as σs).duesG d ↔
-    ∃ (n : Nat) (τs : List (Share A K B)) (j : Nat) (σ : Share A K B) (g' : Guard),
-      (n, τs) ∈ Leaf.unfold b kc as σs ∧ τs[j]? = some σ ∧ (g', o) ∈ σ.duesG d ∧
-      g = ([], n) :: g'.push (.alt n j) :=
+    ∃ (alt : NomAlt A K B) (γs : Fin alt.exCount → A) (j : Nat) (σ : Share A K B) (g' : Guard),
+      alt ∈ Leaf.unfoldEx b kc as σs ∧ (alt.inst γs)[j]? = some σ ∧ (g', o) ∈ σ.duesG d ∧
+      g = ([], alt.tag) :: g'.push (.alt alt.tag j) :=
   ⟨fun h => by cases h with | nom h₁ h₂ h₃ => exact ⟨_, _, _, _, _, h₁, h₂, h₃, rfl⟩,
     fun ⟨_, _, _, _, _, h₁, h₂, h₃, e⟩ => by subst e; exact .nom h₁ h₂ h₃⟩
 @[simp] theorem mem_duesG_ptr : x ∈ (ptr b σ).duesG d ↔ x ∈ σ.duesG d :=
   ⟨fun h => by cases h with | ptr h => exact h, .ptr⟩
 @[simp] theorem mem_duesG_pin {y : Nat} : x ∈ (pin y σ).duesG d ↔ x ∈ σ.duesG d :=
   ⟨fun h => by cases h with | pin h => exact h, .pin⟩
+@[simp] theorem mem_duesG_ex {as : List A} : x ∈ (ex as σ).duesG d ↔ x ∈ σ.duesG d :=
+  ⟨fun h => by cases h with | ex h => exact h, .ex⟩
 @[simp] theorem mem_duesG_life : x ∈ (life π a σ).duesG d ↔ x ∈ π.duesG d (d a) (!σ.isNone) ∨ x ∈ σ.duesG d := by
   obtain ⟨g, o⟩ := x
   constructor
@@ -351,6 +361,7 @@ namespace Share
 
 @[simp] theorem duesG_ptr : (ptr b σ).duesG d = σ.duesG d := Set.ext fun _ => mem_duesG_ptr
 @[simp] theorem duesG_pin {y : Nat} : (pin y σ).duesG d = σ.duesG d := Set.ext fun _ => mem_duesG_pin
+@[simp] theorem duesG_ex {as : List A} : (ex as σ).duesG d = σ.duesG d := Set.ext fun _ => mem_duesG_ex
 @[simp] theorem duesG_life : (life π a σ).duesG d = π.duesG d (d a) (!σ.isNone) ∪ σ.duesG d :=
   Set.ext fun _ => mem_duesG_life
 
@@ -361,6 +372,7 @@ theorem DueG.due (h : σ.DueG d x) : σ.Due d x.2 := by
   | nom ha hj _ ih => exact .nom ha (List.mem_of_getElem? hj) ih
   | ptr _ ih => exact .ptr ih
   | pin _ ih => exact .pin ih
+  | ex _ ih => exact .ex ih
   | cont _ ih => exact .cont ih
   | here h => exact .here h
   | hereTop h hn => exact .hereTop h hn
@@ -378,6 +390,7 @@ theorem mem_dues_iff : o ∈ σ.dues d ↔ ∃ g, (g, o) ∈ σ.duesG d := by
     obtain ⟨g, hg⟩ := ih; obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hm; exact ⟨_, .nom ha hj hg⟩
   | ptr _ ih => obtain ⟨g, hg⟩ := ih; exact ⟨g, .ptr hg⟩
   | pin _ ih => obtain ⟨g, hg⟩ := ih; exact ⟨g, .pin hg⟩
+  | ex _ ih => obtain ⟨g, hg⟩ := ih; exact ⟨g, .ex hg⟩
   | cont _ ih => obtain ⟨g, hg⟩ := ih; exact ⟨g, .cont hg⟩
   | here h => exact ⟨[], .here h⟩
   | hereTop h hn => exact ⟨[], .hereTop h hn⟩
@@ -403,6 +416,7 @@ theorem duesUnder_mono (hg : g ⊆ g') (h : o ∈ τ.duesUnder d g) : o ∈ τ.d
 
 @[simp] theorem duesUnder_ptr : (ptr b τ).duesUnder d g = τ.duesUnder d g := by simp [duesUnder]
 @[simp] theorem duesUnder_pin {y : Nat} : (pin y τ).duesUnder d g = τ.duesUnder d g := by simp [duesUnder]
+@[simp] theorem duesUnder_ex {as : List A} : (ex as τ).duesUnder d g = τ.duesUnder d g := by simp [duesUnder]
 @[simp] theorem duesUnder_loan : (life .none a τ).duesUnder d g = τ.duesUnder d g := by
   ext; simp [duesUnder, Access.duesG]
 @[simp] theorem duesUnder_val {k : K} : (val k : Share A K B).duesUnder d g = ∅ := by ext; simp [duesUnder]
@@ -427,9 +441,10 @@ theorem duesUnder_variant (ha : (n, τs) ∈ alts) (hj : τs[j]? = some τ) (h :
     o ∈ (variant b alts).duesUnder d (([], n) :: g.push (.alt n j)) :=
   let ⟨g', h₁, h₂⟩ := h; ⟨_, List.cons_subset_cons _ (Guard.push_subset h₁), .variant ha hj h₂⟩
 
-theorem duesUnder_nom {kc : K} {as : List A} {ts : List (Share A K B)} (ha : (n, τs) ∈ Leaf.unfold b kc as ts)
-    (hj : τs[j]? = some τ) (h : o ∈ τ.duesUnder d g) :
-    o ∈ (nom b kc as ts).duesUnder d (([], n) :: g.push (.alt n j)) :=
+theorem duesUnder_nom {kc : K} {as : List A} {ts : List (Share A K B)} {alt : NomAlt A K B}
+    {γs : Fin alt.exCount → A} (ha : alt ∈ Leaf.unfoldEx b kc as ts)
+    (hj : (alt.inst γs)[j]? = some τ) (h : o ∈ τ.duesUnder d g) :
+    o ∈ (nom b kc as ts).duesUnder d (([], alt.tag) :: g.push (.alt alt.tag j)) :=
   let ⟨g', h₁, h₂⟩ := h; ⟨_, List.cons_subset_cons _ (Guard.push_subset h₁), .nom ha hj h₂⟩
 
 end Share
@@ -466,6 +481,19 @@ theorem AtomsEq.mono {w v : W} {as as' : List A} (h : AtomsEq w as as') (hv : w 
 theorem AtomsEq.map {A₀ : Type*} {v : W} {f₁ f₂ : A₀ → A} (hf : ∀ u, v ≤ u → ∀ a, dead u (f₁ a) = dead u (f₂ a))
     (as : List A₀) : AtomsEq v (as.map f₁) (as.map f₂) :=
   List.forall₂_map_left_iff.2 (List.forall₂_map_right_iff.2 (List.forall₂_same.2 fun a _ u hu => hf u hu a))
+
+theorem AtomsEq.length_eq {v : W} {as as' : List A} (h : AtomsEq v as as') : as.length = as'.length :=
+  List.Forall₂.length_eq h
+
+theorem AtomsEq.all_dead_eq {v u : W} (hv : v ≤ u) {as as' : List A} (h : AtomsEq v as as') :
+    as.all (fun a => !dead u a) = as'.all (fun a => !dead u a) := by
+  induction h with
+  | nil => rfl
+  | cons ha _ ih => simp only [List.all_cons, ha u hv, ih]
+
+theorem List.ofFn_cast {α : Type*} {m n : Nat} (h : m = n) (f : Fin m → α) :
+    List.ofFn (h ▸ f) = List.ofFn f := by
+  subst h; rfl
 
 end AtomsEq
 
@@ -567,6 +595,18 @@ def Head.MatchS (le : Rel W A K B) (v : W) : Head A K B → Head A K B → Prop
       L = L' ∧ le v C C' ∧ P.layout = P'.layout ∧ le v σ σ' ∧ ∀ u, v ≤ u → dead u a → dead u a'
   | .read T L, .read T' L' => L = L' ∧ le v T T'
   | .fn n as b, .fn n' as' b' => b = b' ∧ FnNode.Le v n as n' as'
+  | .ex as b alts, .ex as' b' alts' =>
+      b = b' ∧ AtomsEq v as as' ∧ ∀ a ∈ alts, ∃ a' ∈ alts', a.1 = a'.1 ∧ List.Forall₂ (le v) a.2 a'.2
+  | .ex as b alts, .nom b' nalts =>
+      b = b' ∧ ∀ a ∈ alts, ∃ alt ∈ nalts, a.1 = alt.tag ∧ as.length = alt.exCount ∧ 0 < alt.exCount ∧
+        ∃ γs : Fin alt.exCount → A, AtomsEq v as (List.ofFn γs) ∧ List.Forall₂ (le v) a.2 (alt.inst γs)
+  | .variant b alts, .nom b' nalts =>
+      b = b' ∧ ∀ a ∈ alts, ∃ alt ∈ nalts, a.1 = alt.tag ∧ ∃ h0 : alt.exCount = 0,
+        List.Forall₂ (le v) a.2 (alt.inst0 h0)
+  | .nom b nalts, .nom b' nalts' =>
+      b = b' ∧ ∀ alt ∈ nalts, ∃ alt' ∈ nalts', alt.tag = alt'.tag ∧
+        ∃ hm : alt.exCount = alt'.exCount, ∀ γs : Fin alt.exCount → A,
+          List.Forall₂ (le v) (alt.inst γs) (alt'.inst (hm ▸ γs))
   | _, _ => False
 
 /-- `h.MatchR le v h'`: a reader of `h'` may read `h`. Where nothing can be read, the layout. -/
@@ -580,13 +620,20 @@ def leRN : ℕ → Rel W A K B
 theorem Head.matchS_mono {le le' : Rel W A K B} (hle : ∀ v x y, le v x y → le' v x y) {v : W}
     {h h' : Head A K B} (m : h.MatchS le v h') : h.MatchS le' v h' := by
   cases h <;> cases h' <;> simp only [Head.MatchS] at m ⊢
-  all_goals first
-    | exact m
-    | exact m.imp (hle v)
-    | exact ⟨m.1, m.2.1, m.2.2.imp_left (hle v _ _)⟩
-    | exact ⟨m.1, hle _ _ _ m.2.1, m.2.2.1, hle _ _ _ m.2.2.2.1, m.2.2.2.2⟩
-    | exact ⟨m.1, hle _ _ _ m.2⟩
-    | exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp (hle v)⟩⟩
+  case tuple.tuple => exact m.imp (hle v)
+  case variant.variant => exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp (hle v)⟩⟩
+  case ptr.ptr => exact ⟨m.1, m.2.1, m.2.2.imp_left (hle v _ _)⟩
+  case edit.edit => exact ⟨m.1, hle _ _ _ m.2.1, m.2.2.1, hle _ _ _ m.2.2.2.1, m.2.2.2.2⟩
+  case read.read => exact ⟨m.1, hle _ _ _ m.2⟩
+  case ex.ex => exact ⟨m.1, m.2.1, fun a ha => (m.2.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp (hle v)⟩⟩
+  case ex.nom =>
+    exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h =>
+      ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.imp fun _ g => ⟨g.1, g.2.imp (hle v)⟩⟩⟩
+  case variant.nom =>
+    exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp fun _ f => f.imp (hle v)⟩⟩
+  case nom.nom =>
+    exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp fun _ f γs => (f γs).imp (hle v)⟩⟩
+  all_goals exact m
 
 theorem Head.matchR_mono {le le' : Rel W A K B} (hle : ∀ v x y, le v x y → le' v x y) {v : W}
     {h h' : Head A K B} (m : h.MatchR le v h') : h.MatchR le' v h' :=
@@ -605,6 +652,17 @@ theorem Head.matchS_imp_on {le₁ le₂ : Rel W A K B} {v : W} {h h' : Head A K 
     | exact ⟨m.1, H _ _ rfl rfl m.2⟩
     | exact ⟨m.1, fun a ha => (m.2 a ha).imp fun a' h => ⟨h.1, h.2.1,
         forall₂_imp_mem h.2.2 fun x hx y hy r => H x y ⟨a, ha, hx⟩ ⟨a', h.1, hy⟩ r⟩⟩
+    | exact ⟨m.1, m.2.1, fun a ha => (m.2.2 a ha).imp fun a' h => ⟨h.1, h.2.1,
+        forall₂_imp_mem h.2.2 fun x hx y hy r => H x y ⟨a, ha, hx⟩ ⟨a', h.1, hy⟩ r⟩⟩
+    | exact ⟨m.1, fun a ha => (m.2 a ha).imp fun alt h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
+        h.2.2.2.2.imp fun γs g => ⟨g.1,
+          forall₂_imp_mem g.2 fun x hx y hy r => H x y ⟨a, ha, hx⟩ ⟨alt, h.1, γs, hy⟩ r⟩⟩⟩
+    | exact ⟨m.1, fun a ha => (m.2 a ha).imp fun alt h => ⟨h.1, h.2.1,
+        h.2.2.imp fun h0 f =>
+          forall₂_imp_mem f fun x hx y hy r => H x y ⟨a, ha, hx⟩ ⟨alt, h.1, _, hy⟩ r⟩⟩
+    | exact ⟨m.1, fun alt ha => (m.2 alt ha).imp fun alt' h => ⟨h.1, h.2.1,
+        h.2.2.imp fun hm f γs =>
+          forall₂_imp_mem (f γs) fun x hx y hy r => H x y ⟨alt, ha, γs, hx⟩ ⟨alt', h.1, hm ▸ γs, hy⟩ r⟩⟩
 
 theorem Head.matchR_imp_on {le₁ le₂ : Rel W A K B} {v : W} {h h' : Head A K B}
     (H : ∀ x y, h.Comp x → h'.Comp y → le₁ v x y → le₂ v x y) (m : h.MatchR le₁ v h') :
@@ -643,6 +701,18 @@ def Head.Match (le : Rel W A K B) (v : W) : Head A K B → Head A K B → Prop
       L = L' ∧ le v C C' ∧ le v P' P ∧ le v σ σ' ∧ ∀ u, v ≤ u → dead u a → dead u a'
   | .read T L, .read T' L' => L = L' ∧ LeR v T T'
   | .fn n as b, .fn n' as' b' => b = b' ∧ FnNode.Le v n as n' as'
+  | .ex as b alts, .ex as' b' alts' =>
+      b = b' ∧ AtomsEq v as as' ∧ ∀ a ∈ alts, ∃ a' ∈ alts', a.1 = a'.1 ∧ List.Forall₂ (le v) a.2 a'.2
+  | .ex as b alts, .nom b' nalts =>
+      b = b' ∧ ∀ a ∈ alts, ∃ alt ∈ nalts, a.1 = alt.tag ∧ as.length = alt.exCount ∧ 0 < alt.exCount ∧
+        ∃ γs : Fin alt.exCount → A, AtomsEq v as (List.ofFn γs) ∧ List.Forall₂ (le v) a.2 (alt.inst γs)
+  | .variant b alts, .nom b' nalts =>
+      b = b' ∧ ∀ a ∈ alts, ∃ alt ∈ nalts, a.1 = alt.tag ∧ ∃ h0 : alt.exCount = 0,
+        List.Forall₂ (le v) a.2 (alt.inst0 h0)
+  | .nom b nalts, .nom b' nalts' =>
+      b = b' ∧ ∀ alt ∈ nalts, ∃ alt' ∈ nalts', alt.tag = alt'.tag ∧
+        ∃ hm : alt.exCount = alt'.exCount, ∀ γs : Fin alt.exCount → A,
+          List.Forall₂ (le v) (alt.inst γs) (alt'.inst (hm ▸ γs))
   | _, _ => False
 
 namespace Head
@@ -721,6 +791,47 @@ theorem match_variant' {alts' : List (Nat × List (Share A K B))} (ha : h.isAbsu
     h.Match le v (.variant b alts') ↔ ∃ alts, h = .variant b alts ∧
       ∀ a ∈ alts, ∃ a' ∈ alts', a.1 = a'.1 ∧ List.Forall₂ (le v) a.2 a'.2 := by
   cases h <;> simp_all [isAbsurd]
+theorem match_ex' {as' : List A} {alts' : List (Nat × List (Share A K B))} (ha : h.isAbsurd = false) :
+    h.Match le v (.ex as' b alts') ↔ ∃ as alts, h = .ex as b alts ∧ AtomsEq v as as' ∧
+      ∀ a ∈ alts, ∃ a' ∈ alts', a.1 = a'.1 ∧ List.Forall₂ (le v) a.2 a'.2 := by
+  cases h with
+  | ex as b₀ alts =>
+    simp only [Match, Head.ex.injEq]
+    constructor
+    · rintro ⟨rfl, has, h⟩; exact ⟨as, alts, ⟨rfl, rfl, rfl⟩, has, h⟩
+    · rintro ⟨_, _, ⟨rfl, rfl, rfl⟩, has, h⟩; exact ⟨rfl, has, h⟩
+  | absurd => simp [isAbsurd] at ha
+  | _ => simp [Match]
+theorem match_nom' {nalts' : List (NomAlt A K B)} (ha : h.isAbsurd = false) :
+    h.Match le v (.nom b nalts') ↔
+      (∃ as alts, h = .ex as b alts ∧
+        ∀ a ∈ alts, ∃ alt ∈ nalts', a.1 = alt.tag ∧ as.length = alt.exCount ∧ 0 < alt.exCount ∧
+          ∃ γs : Fin alt.exCount → A, AtomsEq v as (List.ofFn γs) ∧ List.Forall₂ (le v) a.2 (alt.inst γs)) ∨
+      (∃ alts, h = .variant b alts ∧
+        ∀ a ∈ alts, ∃ alt ∈ nalts', a.1 = alt.tag ∧ ∃ h0 : alt.exCount = 0,
+          List.Forall₂ (le v) a.2 (alt.inst0 h0)) ∨
+      (∃ nalts, h = .nom b nalts ∧
+        ∀ alt ∈ nalts, ∃ alt' ∈ nalts', alt.tag = alt'.tag ∧
+          ∃ hm : alt.exCount = alt'.exCount, ∀ γs : Fin alt.exCount → A,
+            List.Forall₂ (le v) (alt.inst γs) (alt'.inst (hm ▸ γs))) := by
+  cases h with
+  | ex as b₀ alts =>
+    simp only [Match, Head.ex.injEq, reduceCtorEq, false_and, exists_false, or_false]
+    constructor
+    · rintro ⟨rfl, h⟩; exact ⟨as, alts, ⟨rfl, rfl, rfl⟩, h⟩
+    · rintro ⟨_, _, ⟨rfl, rfl, rfl⟩, h⟩; exact ⟨rfl, h⟩
+  | variant b₀ alts =>
+    simp only [Match, Head.variant.injEq, reduceCtorEq, false_and, exists_false, false_or, or_false]
+    constructor
+    · rintro ⟨rfl, h⟩; exact ⟨alts, ⟨rfl, rfl⟩, h⟩
+    · rintro ⟨_, ⟨rfl, rfl⟩, h⟩; exact ⟨rfl, h⟩
+  | nom b₀ nalts =>
+    simp only [Match, Head.nom.injEq, reduceCtorEq, false_and, exists_false, false_or]
+    constructor
+    · rintro ⟨rfl, h⟩; exact ⟨nalts, ⟨rfl, rfl⟩, h⟩
+    · rintro ⟨_, ⟨rfl, rfl⟩, h⟩; exact ⟨rfl, h⟩
+  | absurd => simp [isAbsurd] at ha
+  | _ => simp [Match]
 theorem match_ptr' (ha : h.isAbsurd = false) :
     h.Match le v (.ptr b τ') ↔ (∃ σ, h = .ptr b σ ∧ (τ'.pinOf = Option.none ∨ σ.pinOf = τ'.pinOf) ∧
       (le v σ τ' ∨ (Leaf.isRef (K := K) b = true ∧ τ'.silent (dead v) ∧ σ.layout = τ'.layout))) ∨
@@ -771,6 +882,32 @@ theorem match_imp_of (hh : h.size ≤ m) (hh' : h'.size ≤ m)
     simp only [Head.size] at hh hh'
     exact ⟨C, P, a, σ, rfl, H _ _ (by omega) (by omega) h1, H _ _ (by omega) (by omega) h2,
       H _ _ (by omega) (by omega) h3, h4⟩
+  | ex as' b alts' =>
+    simp only [match_ex' ha]
+    rintro ⟨as, alts, rfl, has, hf⟩
+    refine ⟨as, alts, rfl, has, fun a ha' => ?_⟩
+    obtain ⟨a', ha'', e, f⟩ := hf a ha'
+    exact ⟨a', ha'', e, forall₂_imp_mem f fun x hx y hy => H x y
+      (by have := Head.size_lt_of_mem_ex (as := as) (b := b) (show (a.1, a.2) ∈ alts from ha') hx; omega)
+      (by have := Head.size_lt_of_mem_ex (as := as') (b := b) (show (a'.1, a'.2) ∈ alts' from ha'') hy; omega)⟩
+  | nom b nalts' =>
+    simp only [match_nom' ha]
+    rintro (⟨as, alts, rfl, hf⟩ | ⟨alts, rfl, hf⟩ | ⟨nalts, rfl, hf⟩)
+    · refine .inl ⟨as, alts, rfl, fun a ha' => ?_⟩
+      obtain ⟨alt, halt, e, hl, hpos, γs, has, f⟩ := hf a ha'
+      exact ⟨alt, halt, e, hl, hpos, γs, has, forall₂_imp_mem f fun x hx y hy => H x y
+        (by have := Head.size_lt_of_mem_ex (as := as) (b := b) (show (a.1, a.2) ∈ alts from ha') hx; omega)
+        (by have := Head.size_lt_of_mem_nom (b := b) halt hy; omega)⟩
+    · refine .inr (.inl ⟨alts, rfl, fun a ha' => ?_⟩)
+      obtain ⟨alt, halt, e, h0, f⟩ := hf a ha'
+      exact ⟨alt, halt, e, h0, forall₂_imp_mem f fun x hx y hy => H x y
+        (by have := Head.size_lt_of_mem_variant (b := b) (show (a.1, a.2) ∈ alts from ha') hx; omega)
+        (by have := Head.size_lt_of_mem_nom (b := b) halt hy; omega)⟩
+    · refine .inr (.inr ⟨nalts, rfl, fun alt halt => ?_⟩)
+      obtain ⟨alt', halt', e, hm, f⟩ := hf alt halt
+      exact ⟨alt', halt', e, hm, fun γs => forall₂_imp_mem (f γs) fun x hx y hy => H x y
+        (by have := Head.size_lt_of_mem_nom (b := b) halt hx; omega)
+        (by have := Head.size_lt_of_mem_nom (b := b) halt' hy; omega)⟩
 
 theorem match_imp_on (p : Share A K B → Prop) (hh : ∀ x, h.Comp x → p x) (hh' : ∀ x, h'.Comp x → p x)
     (H : ∀ σ τ : Share A K B, p σ → p τ → le₁ v σ τ → le₂ v σ τ) :
@@ -808,6 +945,27 @@ theorem match_imp_on (p : Share A K B → Prop) (hh : ∀ x, h.Comp x → p x) (
     exact ⟨C, P, a, σ, rfl, H _ _ (hh _ (.inl rfl)) (hh' _ (.inl rfl)) h1,
       H _ _ (hh' _ (.inr (.inl rfl))) (hh _ (.inr (.inl rfl))) h2,
       H _ _ (hh _ (.inr (.inr rfl))) (hh' _ (.inr (.inr rfl))) h3, h4⟩
+  | ex as' b alts' =>
+    simp only [match_ex' ha]
+    rintro ⟨as, alts, rfl, has, hf⟩
+    refine ⟨as, alts, rfl, has, fun a ha' => ?_⟩
+    obtain ⟨a', ha'', e, f⟩ := hf a ha'
+    exact ⟨a', ha'', e, forall₂_imp_mem f fun x hx y hy => H x y (hh x ⟨a, ha', hx⟩) (hh' y ⟨a', ha'', hy⟩)⟩
+  | nom b nalts' =>
+    simp only [match_nom' ha]
+    rintro (⟨as, alts, rfl, hf⟩ | ⟨alts, rfl, hf⟩ | ⟨nalts, rfl, hf⟩)
+    · refine .inl ⟨as, alts, rfl, fun a ha' => ?_⟩
+      obtain ⟨alt, halt, e, hl, hpos, γs, has, f⟩ := hf a ha'
+      exact ⟨alt, halt, e, hl, hpos, γs, has, forall₂_imp_mem f fun x hx y hy =>
+        H x y (hh x ⟨a, ha', hx⟩) (hh' y ⟨alt, halt, γs, hy⟩)⟩
+    · refine .inr (.inl ⟨alts, rfl, fun a ha' => ?_⟩)
+      obtain ⟨alt, halt, e, h0, f⟩ := hf a ha'
+      exact ⟨alt, halt, e, h0, forall₂_imp_mem f fun x hx y hy =>
+        H x y (hh x ⟨a, ha', hx⟩) (hh' y ⟨alt, halt, _, hy⟩)⟩
+    · refine .inr (.inr ⟨nalts, rfl, fun alt halt => ?_⟩)
+      obtain ⟨alt', halt', e, hm, f⟩ := hf alt halt
+      exact ⟨alt', halt', e, hm, fun γs => forall₂_imp_mem (f γs) fun x hx y hy =>
+        H x y (hh x ⟨alt, halt, γs, hx⟩) (hh' y ⟨alt', halt', hm ▸ γs, hy⟩)⟩
 
 end Head
 
@@ -907,13 +1065,13 @@ variable (le : Rel W A K B) [∀ w σ τ, Decidable (le w σ τ)] (v : W)
 variable [DecidableEq B] [DecidableEq K] [∀ (v : W) (k k' : K), Decidable (LeafLe.le v k k')]
 variable [Fintype W] [DecidableLE W]
 
-instance (h h' : Head A K B) : Decidable (h.MatchS le v h') := by
-  cases h <;> cases h' <;> dsimp only [Head.MatchS] <;> infer_instance
+noncomputable instance (h h' : Head A K B) : Decidable (h.MatchS le v h') :=
+  Classical.dec _
 
-instance (h h' : Head A K B) : Decidable (h.MatchR le v h') := by
+noncomputable instance (h h' : Head A K B) : Decidable (h.MatchR le v h') := by
   unfold Head.MatchR; infer_instance
 
-instance decLeRN : ∀ n w σ τ, Decidable (leRN (W := W) (A := A) (K := K) (B := B) n w σ τ)
+noncomputable instance decLeRN : ∀ n w σ τ, Decidable (leRN (W := W) (A := A) (K := K) (B := B) n w σ τ)
   | 0, _, _, _ => instDecidableFalse
   | n + 1, _, _, _ =>
     have := decLeRN n
@@ -922,8 +1080,8 @@ instance decLeRN : ∀ n w σ τ, Decidable (leRN (W := W) (A := A) (K := K) (B 
 noncomputable instance (w : W) (σ τ : Share A K B) : Decidable (w ⊩ σ ≤ʳ τ) :=
   if h : σ.NomFree ∧ τ.NomFree then decidable_of_iff _ (leRN_iff le_rfl h.1 h.2) else Classical.dec _
 
-noncomputable instance (h h' : Head A K B) : Decidable (h.Match le v h') := by
-  cases h <;> cases h' <;> dsimp only [Head.Match] <;> infer_instance
+noncomputable instance (h h' : Head A K B) : Decidable (h.Match le v h') :=
+  Classical.dec _
 
 end Decidable
 

@@ -22,6 +22,7 @@ namespace Lodger
 
 variable {W C X : Type} [IWorld W] [Codes W C] [DecidableEq C] [SeatCodes C X] [DecidableEq X]
   [∀ x c, Decidable (SeatCodes.cellAt (C := C) x c)] [Laws W C] [Liens W C] {GF : BundledGFunctors} [RegG GF W C]
+  [RegXExtra GF W C]
 
 /-- The obligation of (lendShow) at the seats: the new island gets the level `l` with its promise `c`. -/
 theorem seat_lendShow_obl (l : ℚ) {ls : LSt W C} {a : Atom} {c : C} {f : Finset (End C)} (hL : LInvV ls)
@@ -68,6 +69,30 @@ theorem seat_lendShow_obl (l : ℚ) {ls : LSt W C} {a : Atom} {c : C} {f : Finse
   · obtain ⟨j, hj, hs⟩ := hI.s4 t q h
     have ht : t ≠ s := fun e => by rw [e, hnone] at hj; cases hj
     exact ⟨j, by rw [hget t ht]; exact hj, hs⟩
+
+theorem seat_lendShow_oblP (l : ℚ) {P_O : Finset (End C)} {ls : LSt W C} {a : Atom} {c : C}
+    {f : Finset (End C)} {P_in : IProp GF} (hL : LInvV ls) (hpre : ls.st.LendPre a c c c f) (hc : celled c)
+    (hU : HeadUniq c f) (hdfP : Disjoint f P_O) (hPO : P_O ⊆ ls.st.O)
+    (hbind : P_in ⊢ RegXExtra.StoreFact (GF := GF) (W := W) c f ∗ True) :
+    (@RegX.XP GF W C _ _ _ regXSeat P_O ls.st) ∗ SeatG0 (GF := GF) l (seat c) c f ∗ P_in ⊢
+      |==> ((@RegX.XP GF W C _ _ _ regXSeat P_O (ls.st.lendShow a c f)) ∗
+        (RegXExtra.KeyExtra (GF := GF) (W := W) (C := C) ⟨a, ls.st.next⟩ ∗ LvlM ⟨a, ls.st.next⟩ l c) ∗ P_in) := by
+  rw [regXSeat_XP, regXSeat_XP]
+  iintro ⟨⟨HX, HE⟩, HG, HPin⟩
+  imod (seat_lendShow_obl l hL hpre hc hU) $$ [HX HG] with ⟨HX, Hl⟩
+  · iframe
+  have h1 : RegXExtra.EP (GF := GF) P_O ls.nv.st = RegXExtra.EP P_O ls.st := RegXExtra.ep_views _ _ _
+  have h2 : RegXExtra.EP (GF := GF) P_O ((ls.nv.st.lend a c c c f).share ⟨a, ls.nv.st.next⟩
+      ⟨.key .edit, c, c, .stored c f, true⟩) =
+      RegXExtra.EP P_O (ls.st.lendShow a c f) :=
+    RegXExtra.ep_views P_O (ls.st.lendShow a c f) _
+  rw [← h1]
+  imod (RegXExtra.ep_lendShow ⟨hL.inv, hL.base.exactAll⟩ hpre hdfP hPO hbind) $$ [HE HPin] with ⟨HE, HKe, HPin⟩
+  · iframe
+  have hke : RegXExtra.KeyExtra (GF := GF) (W := W) (C := C) ⟨a, ls.nv.st.next⟩ ⊢
+      RegXExtra.KeyExtra (GF := GF) (W := W) (C := C) ⟨a, ls.st.next⟩ := .rfl
+  icases hke $$ HKe with HKe
+  rw [h2]; imodintro; iframe
 
 variable [RegLG GF C] [LienLaws W C]
 

@@ -29,14 +29,15 @@ theorem retag_lawLR {w : W} {s : Slot} {m₀ m : Mode} {c p : C} (hne : m₀ ≠
       | .key .inert, .edit => True
       | .key .edit, .own => ¬ dead w s.atom
       | .key .own, .edit => True
-      | _, _ => False)
-    (hX : ∀ (ls : LSt W C) (i : Isl C), LInvV ls → ls.st.RetagPre s i m →
-      RegX.X (GF := GF) ls.st ⊢ |==> RegX.X (ls.st.retag s i m)) :
-    (tok (End.key s m₀ c p) emp : LPropI GF C) ⊢ updLR interp w (tok (End.key s m c p) emp) :=
-  updLR_step interp fun o g ls H V J hd hw hO hL hA hF => by
+      | _, _ => False) {G0 G' : IProp GF}
+    (hX : ∀ (P_O : Finset (End C)) (ls : LSt W C) (i : Isl C),
+      ls.st.w = w → LInvV ls → i.kind = .key m₀ → ls.st.RetagPre s i m → i.keyEnd s ∉ P_O → P_O ⊆ ls.st.O →
+      RegX.XP (GF := GF) P_O ls.st ∗ G0 ⊢ |==> (RegX.XP P_O (ls.st.retag s i m) ∗ G')) :
+    (tok (End.key s m₀ c p) G0 : LPropI GF C) ⊢ updLR interp w (tok (End.key s m c p) G') :=
+  updLR_step interp fun o g P_O ls H V J hd hPO hw hO hL hA hF => by
     subst hw
     rw [tok_at]
-    iintro HH HV HJ Hc HX ⟨%hg, -⟩
+    iintro HH HV HJ Hc HX ⟨%hg, HG0⟩
     subst hg
     have hP := hL.inv.part
     have hkO : End.key s m₀ c p ∈ ls.st.O := by rw [hO]; simp
@@ -86,7 +87,9 @@ theorem retag_lawLR {w : W} {s : Slot} {m₀ m : Mode} {c p : C} (hne : m₀ ≠
       by_cases ht : t = s
       · rw [if_pos ht, ht, hi]; rfl
       · rw [if_neg ht]
-    imod (hX ls i hL hpre0) $$ HX with HX
+    imod (hX P_O ls i rfl hL hk0 hpre0 (fun hm => hko (he ▸ hPO hm)) (hPO.trans (hO ▸ Finset.subset_union_left)))
+      $$ [HX HG0] with ⟨HX, HG'⟩
+    · iframe
     imodintro
     iexists st1, H, V, {End.key s m c p}
     rw [hcont]
@@ -98,16 +101,18 @@ theorem retag_lawLR {w : W} {s : Slot} {m₀ m : Mode} {c p : C} (hne : m₀ ≠
     · rw [tok_at]
       isplitr
       · ipureintro; rfl
-      · iempintro
+      · iexact HG'
 
 /-- `lend` at a live atom: a new edit island at the content's own code, under the promise `p`. -/
 theorem lend_lawLR (R : IReq interp) {w : W} {a : Atom} {c p : C} (ha : ¬ dead w a) {Q : LPropI GF C}
-    {Φ : Finset (End C) → Prop} {G0 : Finset (End C) → IProp GF} {G' : Slot → IProp GF}
+    {Φ : Finset (End C) → Prop} {G0 : Finset (End C) → IProp GF} {G' Gc' : Slot → IProp GF}
     (hQ : ∀ f, Q f ⊢ iprop(⌜Φ f⌝ ∧ (interp c w f ∗ G0 f)))
-    (hX : ∀ (ls : LSt W C) (f : Finset (End C)), LInvV ls → ls.st.LendPre a c c p f → Φ f →
-      RegX.X (GF := GF) ls.st ∗ G0 f ⊢ |==> (RegX.X (ls.st.lend a c c p f) ∗ G' ⟨a, ls.st.next⟩)) :
-    Q ⊢ updLR interp w iprop(∃ s : Slot, ⌜s.atom = a⌝ ∧ (tok (End.key s .edit c p) (G' s) ∗ tok (End.claim s p) emp)) :=
-  updLR_step interp fun o f ls H V J hd hw hO hL hA hF => by
+    (hX : ∀ (P_O : Finset (End C)) (ls : LSt W C) (f : Finset (End C)),
+      ls.st.w = w → LInvV ls → ls.st.LendPre a c c p f → Φ f → Disjoint f P_O → P_O ⊆ ls.st.O →
+      RegX.XP (GF := GF) P_O ls.st ∗ G0 f ∗ interp c ls.st.w f ⊢
+        |==> (RegX.XP P_O (ls.st.lend a c c p f) ∗ G' ⟨a, ls.st.next⟩ ∗ Gc' ⟨a, ls.st.next⟩ ∗ interp c ls.st.w f)) :
+    Q ⊢ updLR interp w iprop(∃ s : Slot, ⌜s.atom = a⌝ ∧ (tok (End.key s .edit c p) (G' s) ∗ tok (End.claim s p) (Gc' s))) :=
+  updLR_step interp fun o f P_O ls H V J hd hPO hw hO hL hA hF => by
     subst hw
     iintro HH HV HJ Hc HX Hi
     icases (hQ f) $$ Hi with ⟨%hΦ, Hi, HG0⟩
@@ -133,11 +138,20 @@ theorem lend_lawLR (R : IReq interp) {w : W} {a : Atom} {c p : C} (ha : ¬ dead 
       have ht : t ≠ ⟨a, ls.st.next⟩ := fun e => by rw [e, hnone] at hi; cases hi
       exact ⟨i, by rw [St.get_lend, if_neg ht]; exact hi, h1⟩, hA.view⟩
     have hct := contents_lend (interp := interp) (w := ls.st.w) (p := p) hnone (c₁ := c) (c := c) (f := f)
-    have hP := tok2_atG (GF := GF) (G := G' ⟨a, ls.st.next⟩) (e₁ := End.key ⟨a, ls.st.next⟩ .edit c p)
-      (e₂ := End.claim ⟨a, ls.st.next⟩ p) (by simp)
-    ihave HXG := (hX _ _ hL hpre hΦ) $$ [HX HG0]
+    have hP : iprop(G' ⟨a, ls.st.next⟩ ∗ Gc' ⟨a, ls.st.next⟩) ⊢
+        (iprop(tok (End.key ⟨a, ls.st.next⟩ .edit c p) (G' ⟨a, ls.st.next⟩) ∗
+          tok (End.claim ⟨a, ls.st.next⟩ p) (Gc' ⟨a, ls.st.next⟩)) : LPropI GF C)
+          {End.key ⟨a, ls.st.next⟩ .edit c p, End.claim ⟨a, ls.st.next⟩ p} :=
+      (sep_mono (and_intro (pure_intro rfl) .rfl) (and_intro (pure_intro rfl) .rfl)).trans
+        (Graded.sep_intro_at
+          (P := tok (End.key ⟨a, ls.st.next⟩ .edit c p) (G' ⟨a, ls.st.next⟩))
+          (Q := tok (End.claim ⟨a, ls.st.next⟩ p) (Gc' ⟨a, ls.st.next⟩))
+          (f₁ := {End.key ⟨a, ls.st.next⟩ .edit c p}) (f₂ := {End.claim ⟨a, ls.st.next⟩ p})
+          (by simp) (by simp))
+    have hdfP : Disjoint f P_O := (Finset.disjoint_of_subset_left hPO hd).symm
+    ihave HXG := (hX P_O _ _ rfl hL hpre hΦ hdfP (hPO.trans (hO ▸ Finset.subset_union_left))) $$ [HX HG0 Hi]
     · iframe
-    imod HXG with ⟨HX, HG'⟩
+    imod HXG with ⟨HX, HG', HGc', Hi⟩
     ihave Hc := hct $$ [Hc Hi]
     · iframe
     imodintro
@@ -146,13 +160,13 @@ theorem lend_lawLR (R : IReq interp) {w : W} {a : Atom} {c p : C} (ha : ¬ dead 
     isplitl []
     · ipureintro; exact ⟨.lend _ _ _ _ hpre, rfl, hO', hog, rfl, hA'⟩
     · iapply (exists_at (Φ := fun s : Slot => iprop(⌜s.atom = a⌝ ∧
-          (tok (End.key s .edit c p) (G' s) ∗ tok (End.claim s p) emp) : LPropI GF C))).mpr
+          (tok (End.key s .edit c p) (G' s) ∗ tok (End.claim s p) (Gc' s)) : LPropI GF C))).mpr
       iexists ⟨a, ls.st.next⟩
       rw [and_at, pure_at]
       isplitr
       · ipureintro; rfl
       · iapply hP
-        iexact HG'
+        iframe HG' HGc'
 
 end Lodger
 

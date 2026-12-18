@@ -27,8 +27,9 @@ variable {W C : Type} [IWorld W] [Codes W C] [DecidableEq C] {GF : BundledGFunct
 /-- I-12 SHOW-OUT, the step (G-out). -/
 theorem show_out_lawLR {w : W} {n : Nat} {S : List Slot} {s : Slot} {c : C} (hal : ¬ dead w s.atom) {G0 : IProp GF}
     {G' : Finset (End C) → IProp GF}
-    (hX : ∀ (ls : LSt W C) (i : Isl C) (f : Finset (End C)), LInvV ls → ls.st.GOutPre s i c f → i.code = c →
-      RegX.X (GF := GF) ls.st ∗ G0 ⊢ |==> (RegX.X (ls.st.take s i .key c f) ∗ G' f)) :
+    (hX : ∀ (P_O : Finset (End C)) (ls : LSt W C) (i : Isl C) (f : Finset (End C)),
+      LInvV ls → ls.st.GOutPre s i c f → i.code = c → i.keyEnd s ∉ P_O → P_O ⊆ ls.st.O →
+      RegX.XP (GF := GF) P_O ls.st ∗ G0 ⊢ |==> (RegX.XP P_O (ls.st.take s i .key c f) ∗ G' f)) :
     (tok (End.show s c) iprop(G0 ∗ WrN (GF := GF) (C := C) n S) : LPropI GF C) ⊢
       updLR interp w iprop(∃ (pin : Pin W C), ⌜pin.isl.kind = .show ∧ pin.isl.code = c⌝ ∧
         ((fun f => iprop(interp c w f ∗ G' f ∗ WrN (GF := GF) (C := C) (n + 1) (s :: S)) : LPropI GF C) ∗
@@ -36,9 +37,14 @@ theorem show_out_lawLR {w : W} {n : Nat} {S : List Slot} {s : Slot} {c : C} (hal
   refine UpdG_of fun o g hd => ?_
   rw [tok_at]
   unfold RegLR
-  iintro ⟨⟨%ls, %H, %V, %Z, %J, %E, %h, HH, HV, HZ, HJ, HE, HGR, Hc, HX⟩, %hg, HG0, HW⟩
+  iintro ⟨⟨%ls, %P_O, %H, %V, %Z, %J, %E, %h, HH, HV, HZ, HJ, HE, HGR, Hc, HX⟩, %hg, HG0, HW⟩
   subst hg
-  obtain ⟨rfl, hO, hL, hA, hI, hF, hE0, hE1⟩ := h
+  obtain ⟨rfl, hO, hdP, hL, hA, hI, hF, hE0, hE1⟩ := h
+  have hdoP : Disjoint o P_O := (Finset.disjoint_union_left.1 hdP).1
+  have hdsP : End.show s c ∉ P_O := Finset.disjoint_singleton_left.1 (Finset.disjoint_union_left.1 hdP).2
+  set o' : Finset (End C) := o ∪ P_O
+  have hd' : Disjoint o' {End.show s c} := Finset.disjoint_union_left.2 ⟨hd, Finset.disjoint_singleton_right.2 hdsP⟩
+  have hO'0 : ls.st.O = o' ∪ {End.show s c} := by rw [hO]; ext e; simp only [o', Finset.mem_union]; tauto
   icases (wr_agree (GF := GF) (C := C)) $$ HE HW with ⟨%hn, HE, HW⟩
   rw [hE0] at hn
   obtain ⟨hn, hS⟩ := Prod.mk.inj (Option.some.inj hn)
@@ -51,8 +57,8 @@ theorem show_out_lawLR {w : W} {n : Nat} {S : List Slot} {s : Slot} {c : C} (hal
     iexfalso; iapply hcl $$ HW HW'
   have hI0 := hL.inv
   have hP := hI0.part
-  have hkO : End.show s c ∈ ls.st.O := by rw [hO]; simp
-  have hko : End.show s c ∉ o := Finset.disjoint_singleton_right.1 hd
+  have hkO : End.show s c ∈ ls.st.O := by rw [hO'0]; simp
+  have hko : End.show s c ∉ o' := Finset.disjoint_singleton_right.1 hd'
   obtain ⟨i, c₀, f, hi0, hks, hkc, hst⟩ := show_stored (st := ls.nv.st) hL.base.inv hkO
   have hi : ls.st.get s = some i := hi0
   replace hst : i.stage = .stored c₀ f := by
@@ -70,13 +76,13 @@ theorem show_out_lawLR {w : W} {n : Nat} {S : List Slot} {s : Slot} {c : C} (hal
     change ls.st.get s = some j at hj
     rw [hi] at hj; cases hj; rw [hst] at ho; cases ho
   have hbf : End.busy s ∉ f := Laws.fits_nobusy s (hI0.bound s i c₀ f hi0 (.inl hst)).2
-  have hog : Disjoint o (f ∪ {End.busy s}) := by
+  have hog : Disjoint o' (f ∪ {End.busy s}) := by
     rw [Finset.disjoint_union_right, Finset.disjoint_singleton_right]
-    refine ⟨Finset.disjoint_right.2 fun e hef heo => hP.disjO e s (hins e hef) (by show e ∈ ls.st.O; rw [hO]; simp [heo]),
-      fun h' => hbO (by rw [hO]; simp [h'])⟩
-  have hO' : (ls.st.take s i .key c₀ f).O = o ∪ (f ∪ {End.busy s}) := by
+    refine ⟨Finset.disjoint_right.2 fun e hef heo => hP.disjO e s (hins e hef) (by show e ∈ ls.st.O; rw [hO'0]; simp [heo]),
+      fun h' => hbO (by rw [hO'0]; simp [h'])⟩
+  have hO' : (ls.st.take s i .key c₀ f).O = o' ∪ (f ∪ {End.busy s}) := by
     show ls.st.O \ Port.toks s i .key ∪ Port.release f .key ∪ (if Port.keeps (C := C) .key then {.busy s} else ∅) = _
-    simp only [Port.toks, Port.release, Port.keeps, he, hO, if_true]
+    simp only [Port.toks, Port.release, Port.keeps, he, hO'0, if_true]
     ext e
     simp only [Finset.mem_union, Finset.mem_sdiff, Finset.mem_singleton]
     constructor
@@ -119,10 +125,10 @@ theorem show_out_lawLR {w : W} {n : Nat} {S : List Slot} {s : Slot} {c : C} (hal
   have hc' : contents interp ls.st.w ls.st ⊢ contents interp ls.st.w ls'.st ∗ interp c₀ ls.st.w f :=
     sep_emp.2.trans hc
   icases hc' $$ Hc with ⟨Hc, Hi⟩
-  ihave HXG := (hX _ _ _ hL hpre hkc) $$ [HX HG0]
+  ihave HXG := (hX P_O _ _ _ hL hpre hkc (by rw [he]; exact hdsP) (hO ▸ Finset.subset_union_right)) $$ [HX HG0]
   · iframe
   imod HXG with ⟨HX, HG'⟩
-  have hXc : RegX.X (GF := GF) (ls.st.take s i .key c₀ f) ⊢ RegX.X ls'.st := .rfl
+  have hXc : RegX.XP (GF := GF) P_O (ls.st.take s i .key c₀ f) ⊢ RegX.XP P_O ls'.st := .rfl
   icases hXc $$ HX with HX
   imod ghost_map_insert (s.hk false) pin hnone $$ HH with ⟨HH, Hh⟩
   have hW0 : WrN (GF := GF) (C := C) ls.ep ls.opn ⊢ ghost_map_elem (RegLG.γE GF (C := C)) (DFrac.own 1) 0 (ls.ep, ls.opn) :=
@@ -133,16 +139,19 @@ theorem show_out_lawLR {w : W} {n : Nat} {S : List Slot} {s : Slot} {c : C} (hal
   imod ghost_map_update (ls.ep + 1, s :: ls.opn) $$ HE HW with ⟨HE, HW⟩
   icases hW1 $$ HW with HW
   imod ghost_map_update (ls.ep + 1, ([] : List Slot)) $$ HE Hrt with ⟨HE, Hrt⟩
+  have hdo' : Disjoint o (f ∪ {End.busy s}) := (Finset.disjoint_union_left.1 hog).1
+  have hdP' : Disjoint P_O (f ∪ {End.busy s}) := (Finset.disjoint_union_left.1 hog).2
   imodintro
   iexists f ∪ {End.busy s}
   isplitl []
-  · ipureintro; exact hog
+  · ipureintro; exact hdo'
   isplitl [HH HV HZ HJ HE Hrt HX Hc]
-  · iexists ls', insert H (s.hk false) pin, V, Z, J, insert (insert E 0 (ls.ep + 1, s :: ls.opn)) 1 (ls.ep + 1, [])
+  · iexists ls', P_O, insert H (s.hk false) pin, V, Z, J, insert (insert E 0 (ls.ep + 1, s :: ls.opn)) 1 (ls.ep + 1, [])
     iframe HH HV HZ HJ HE HX Hc
     isplitl []
     · ipureintro
-      refine ⟨rfl, hO', theorem_N hL (.gout _ _ _ _ hpre), hA', hI, hF, ?_, ?_⟩
+      refine ⟨rfl, ?_, Finset.disjoint_union_left.2 ⟨hdoP, hdP'.symm⟩, theorem_N hL (.gout _ _ _ _ hpre), hA', hI, hF, ?_, ?_⟩
+      · show (ls.st.take s i .key c₀ f).O = _; rw [hO']; ext e; simp only [o', Finset.mem_union]; tauto
       · rw [LawfulPartialMap.get?_insert, if_neg (by decide), LawfulPartialMap.get?_insert, if_pos rfl]
       · rw [LawfulPartialMap.get?_insert, if_pos rfl]; show _ = some (_, ls.st.rt); rw [hr0]
     · ileft

@@ -34,6 +34,7 @@ theorem bc_sound_open {GF : BundledGFunctors} {D : DeclCtx} [AdtsDecls D] [InvGp
     [GhostMapG GF (List Nat) (PL.Logic.CellKind × PL.Logic.Cell) PL.Logic.CellMapF] [GhostVarG GF PL.Env]
     [GhostMapG GF Nat BC.Ty PL.Logic.BlockMapF] [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI NMap]
     [GhostMapG GF Nat (Finset Slot × List Slot) NMap] [GhostMapG GF Nat (ℚ × CI) NMap] [GhostMapG GF Nat (BorrowCheck.BL.Islands2.Seat.Cert CI) NMap] [GhostMapG GF Nat (Slot × CI × Finset (BorrowCheck.BL.Islands2.End CI)) NMap] [GhostMapG GF Nat (Islands2.Lodger.Ct CI) NMap] [GhostMapG GF Nat (Nat × List Slot) NMap]
+    [GhostMapG GF Atom Bool NMap] [GhostVarG GF (Finset Atom)] [GhostMapG GF Nat (Islands2.ExEntry CI) NMap]
     (hD : D.WellFormed) (hB : D.BorrowChecks)
     (LF : ∀ Δ, Sound.ForgettableLawsOpen World CAtom D Δ)
     (O : ∀ [PLHeapGS GF] [WpGS GF] [PLDecls D] (R : Registry GF D), LawsOpenR R hD)

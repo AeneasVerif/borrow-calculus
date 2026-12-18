@@ -27,7 +27,12 @@ theorem hdR_hollow (d : CAtom → Bool) : ∀ σ : Share CAtom K B, (σ.hdR d).h
   | .variant _ [] | .variant _ (_ :: _) => rfl
   | .nom b kc ats σs => by
     simp only [Share.hdR, Share.hollow]
-    cases Leaf.unfold b kc ats σs <;> rfl
+    cases Leaf.unfoldEx b kc ats σs with
+    | nil => rfl
+    | cons _ _ => simp only [Head.ofNomAlts]; split_ifs <;> rfl
+  | .ex _ σ => by
+    simp only [Share.hdR, Share.hollow]
+    cases σ.hdR d <;> rfl
   | .pin _ σ => by simpa [Share.hdR, Share.hollow] using hdR_hollow d σ
   | .life .show _ σ => by simpa [Share.hdR, Share.hollow] using hdR_hollow d σ
   | .life .none a σ => by
@@ -63,7 +68,12 @@ theorem hdR_ptr_size {d : CAtom → Bool} {b : B} {x : Share CAtom K B} :
     · have := hdR_ptr_size σ (by simpa [Share.hdR, ha] using h); simp; omega
   | .nom b kc ats σs, h => by
     simp only [Share.hdR] at h
-    cases e : Leaf.unfold b kc ats σs <;> simp [e, Head.ofAlts] at h
+    cases e : Leaf.unfoldEx b kc ats σs with
+    | nil => rw [e] at h; simp [Head.ofNomAlts] at h
+    | cons _ _ => rw [e] at h; simp only [Head.ofNomAlts] at h; split_ifs at h
+  | .ex _ σ, h => by
+    simp only [Share.hdR] at h
+    cases eh : σ.hdR d <;> rw [eh] at h <;> simp [Head.ofEx] at h
   | .val _, h | .empty _, h | .tuple _, h | .none _, h | .fn _ _ _, h => by simp [Share.hdR] at h
   | .variant _ [], h | .variant _ (_ :: _), h => by simp [Share.hdR] at h
 
@@ -115,6 +125,7 @@ inductive EndCell : Share CAtom K B → Prop
   | variant (b : B) (n : Nat) (σs : List (Share CAtom K B)) : EndCell (.variant b [(n, σs)])
   | ptr (b : B) (x : Share CAtom K B) : EndCell (.ptr b x)
   | fn (k : K) (ats : List CAtom) (b : B) : EndCell (.fn (.decl k) ats b)
+  | ex (ats : List CAtom) (b : B) (n : Nat) (σs : List (Share CAtom K B)) : EndCell (.ex ats (.variant b [(n, σs)]))
 
 variable {w : World}
 
@@ -163,7 +174,7 @@ theorem leF_cell_edit {X : Rel World CAtom K B} {c Cτ Pτ κτ : Share CAtom K 
   have m := leF_iff.1 hF w le_rfl
   generalize e : (Share.life (.edit Cτ Pτ) a' κτ).hdR (dead w) = h at m
   rcases edit_hdR_cases ha' e with rfl | rfl <;>
-    cases hc <;> simp [Share.hdR, Head.MatchRfQ, Head.MatchSfQ, Head.hollow, Head.isAbsurd] at m
+    cases hc <;> simp [Share.hdR, Head.ofEx, Head.MatchRfQ, Head.MatchSfQ, Head.hollow, Head.isAbsurd] at m
 
 theorem leF_edit_edit {X : Rel World CAtom K B} {C P κ Cτ Pτ κτ : Share CAtom K B} {e a' : CAtom}
     (ha' : dead w a' = false) (he : dead w e = false) (hκ : κ.hollow (dead w) = true)

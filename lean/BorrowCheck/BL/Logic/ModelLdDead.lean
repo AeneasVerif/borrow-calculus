@@ -70,7 +70,7 @@ open Islands2.Lodger (RegLG Liens LienLaws FzRN)
 open Islands2.Seat (SeatCodes)
 
 variable {GF : BundledGFunctors} {C : Type} [DecidableEq C] [Codes World C] [RegG GF World C] [RegLG GF C]
-  [Liens World C] [Laws World C] [LienLaws World C]
+  [Liens World C] [Laws World C] [LienLaws World C] [Islands2.RegXExtra GF World C]
   {X : Type} [SeatCodes C X] [DecidableEq X] [∀ x c, Decidable (SeatCodes.cellAt (C := C) x c)]
 
 local instance regXSeatLRDead : Islands2.RegX GF World C := regXSeat
@@ -87,7 +87,7 @@ theorem idxLR_fz_keyInert {n : Nat} {K : CpLR C} {s t : Slot} {d : Finset Atom} 
       (capLR_step (Islands2.Lodger.fz_keyOwn_lawLR (ii interp) (capKx_le K) he hdd hd)).trans
         (UpdG_mono (sep_mono_right ((Pw.entails_iff.mp liftI_exists.1 w).trans inertX_of_reg)))
 
-variable [SeatReads GF C X interp] (R : IReq (ii interp)) (hU : HeadReq interp)
+variable [SeatReads GF C X interp] [Islands2.StoreBindReq GF World C (ii interp)] (R : IReq (ii interp)) (hU : HeadReq interp)
 
 theorem islandsIdxDeadModelLR :
     letI := islandsModelLR R hU

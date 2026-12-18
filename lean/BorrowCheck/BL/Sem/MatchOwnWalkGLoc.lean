@@ -106,9 +106,11 @@ open BorrowCheck.BC FromBC
 
 variable [Adts]
 variable {GF : BundledGFunctors} {Loc Val : Type} [LocGeom Loc] [Mem GF Loc Val Shape] [DecidableEq Loc]
-  [IslandsTok GF (LCode Loc BCK Shape)] [IslandsIdxTok0 GF (LCode Loc BCK Shape)] [LeafI GF BCK]
+  [IslandsTok GF (LCode Loc BCK Shape)] [IslandsIdxTok0 GF (LCode Loc BCK Shape)] [IslandsExTok GF]
+  [IslandsTokBind GF (LCode Loc BCK Shape)] [LeafI GF BCK]
   [IslandsG GF (LCode Loc BCK Shape) interpI]
-  [IslandsO GF (LCode Loc BCK Shape) interpI] [SeatReads GF (LCode Loc BCK Shape) Loc interpI]
+  [IslandsO GF (LCode Loc BCK Shape) interpI] [IslandsEx GF (LCode Loc BCK Shape) interpI]
+  [SeatReads GF (LCode Loc BCK Shape) Loc interpI]
   [IslandsIdxTok GF (LCode Loc BCK Shape) interpI] [IslandsIdx GF (LCode Loc BCK Shape) interpI]
   [IslandsFin GF (LCode Loc BCK Shape) interpI] [IslandsIdxW GF (LCode Loc BCK Shape) interpI]
   [IslandsIdxHead GF (LCode Loc BCK Shape) interpI]
@@ -169,9 +171,8 @@ theorem outR_ptr {w : World} {b : Shape} {y : Nat} {ρ σ' : Share CAtom BCK Sha
   · ipureintro; exact ⟨.ptr hy hR, leHf_ptr (leHf_trans pin_leHf (leHf_trans hle leHf_pin)) (.inr rfl)⟩
   · iexact Hl
 
-private theorem res_set {f : Shape → Shape} {Zs Zs' : SLog Loc BCK Shape} {Ds Ds' : List Atom}
+private theorem res_set {Zs Zs' : SLog Loc BCK Shape} {Ds Ds' : List Atom}
     {σs ρs : List (Share CAtom BCK Shape)} {i : Nat} {σ' R' : Share CAtom BCK Shape} {g : Nat → Loc}
-    (hl : ρs.length = σs.length)
     (hR : ∀ j (h₁ : j < σs.length) (h₂ : j < ρs.length), Res (finOf Zs) (· ∈ Ds) (σs[j], g j) ρs[j])
     (hR' : Res (finOf Zs') (· ∈ Ds') (σ', g i) R') :
     ∀ j (h₁ : j < (σs.set i σ').length) (h₂ : j < (ρs.set i R').length),
@@ -194,7 +195,7 @@ theorem outR_tup {w : World} {σs ρs : List (Share CAtom BCK Shape)} {i : Nat} 
   iexists .tuple (ρs.set i R'), Zs ++ Zs', Ds ++ Ds'
   isplit
   · ipureintro
-    exact ⟨.tuple (by simp [hl]) (res_set (f := id) (g := LocGeom.field ℓ) hl hR hR'),
+    exact ⟨.tuple (by simp [hl]) (res_set (g := LocGeom.field ℓ) hR hR'),
       leHf_tuple (forall₂_set_self hρ hle)⟩
   · iapply (evLog_app (GF := GF) (C := LCode Loc BCK Shape)); isplitl [Hl]; iexact Hl; iexact Hl'
 
@@ -210,7 +211,7 @@ theorem outR_con {w : World} {σs ρs : List (Share CAtom BCK Shape)} {b : Shape
   iexists .variant b [(k, ρs.set j R')], Zs ++ Zs', Ds ++ Ds'
   isplit
   · ipureintro
-    exact ⟨.con (by simp [hl]) (res_set (f := id) (g := LocGeom.cfield ℓ k) hl hR hR'),
+    exact ⟨.con (by simp [hl]) (res_set (g := LocGeom.cfield ℓ k) hR hR'),
       leHf_con (forall₂_set_self hρ hle)⟩
   · iapply (evLog_app (GF := GF) (C := LCode Loc BCK Shape)); isplitl [Hl]; iexact Hl; iexact Hl'
 
@@ -270,7 +271,7 @@ theorem rawI_nodeOk {w : World} {σ : Share CAtom BCK Shape} {ℓ : Loc} :
     | _ =>
       rw [rawI]
       · exact sep_elim_right.trans false_elim
-      all_goals intro L h; cases h
+      · intro L h; cases h
   | .life (.edit C P) e κ =>
     by_cases hκ : ∃ L, κ = .none L
     · obtain ⟨L, rfl⟩ := hκ; exact pure_intro fun _ => by simp [Share.hollow]
@@ -293,6 +294,13 @@ theorem rawI_nodeOk {w : World} {σ : Share CAtom BCK Shape} {ℓ : Loc} :
         · ipureintro; intro _; simp [Share.hollow, hdt]
   | .val _ | .empty _ | .tuple _ | .none _ | .pin _ _ | .life .none _ _ | .life .show _ _ | .fn _ _ _ =>
     exact pure_intro trivial
+  | .ex ats τ =>
+    match τ with
+    | .variant b [] => rw [rawI_ex_variant, rawAltsI_at]; exact sep_elim_right.trans (sep_elim_right.trans false_elim)
+    | .variant b [(n, σs)] => exact pure_intro ⟨b, n, σs, rfl⟩
+    | .variant b (_ :: _ :: _) => rw [rawI_ex_variant, rawAltsI_at]; exact sep_elim_right.trans (sep_elim_right.trans false_elim)
+    | .val _ | .empty _ | .tuple _ | .ptr _ _ | .none _ | .life _ _ _ | .pin _ _ | .nom _ _ _ _ | .fn _ _ _
+    | .ex _ _ => rw [rawI_ex_other (by intro _ _ e; cases e)]; exact sep_elim_right.trans false_elim
 
 /-- The walk in hand at the real unfolding, with output `O`: from the code `c` with the unfolding `R` through the
     held log, to a code of the same shape with an unfolding below `R`. -/
@@ -578,16 +586,17 @@ theorem hole_walkG {l : ℚ} {C R_C : Share CAtom BCK Shape} {ℓ : Loc} {O : Sh
   isplitl [HX]; iexact HX; iexact HO
 
 /-- A live edit node in hand (a key over `none`, or an owner): its content opened, normalised and walked. -/
-theorem walkG_edit {C P κ R_C : Share CAtom BCK Shape} {a : CAtom} {ℓ : Loc}
-    {O O' : Share CAtom BCK Shape × Loc → TP} (ha : dead w a = false)
+theorem walkG_edit [IslandsOpenTriv GF (LCode Loc BCK Shape) interpI]
+    {C P κ R_C : Share CAtom BCK Shape} {a : CAtom} {ℓ : Loc}
+    {O O' : Share CAtom BCK Shape × Loc → TP} (ha : dead w a = false) (hah : a.atom ∉ w.hid)
     (hRC : Res (finOf Zs) (· ∈ Ds) (C, ℓ) R_C)
     (h : ∀ (C₀ R₀ : Share CAtom BCK Shape) (Zs₀ : SLog Loc BCK Shape) (Ds₀ : List Atom), (∀ a ∈ Ds₀, a ∈ w.dead) →
       Res (finOf Zs₀) (· ∈ Ds₀) (C₀, ℓ) R₀ → w ⊩ R₀ ≤ₕ R_C → C₀.dnf (dead w) = true →
       WalkG (Val := Val) n w S Zs₀ Ds₀ R₀ (C₀, ℓ) O)
     (hO : ∀ C₁, O (C₁, ℓ) ⊢ O' (.life (.edit C₁ P) a κ, ℓ)) :
     WalkG (Val := Val) n w S Zs Ds (.life (.edit R_C P) a κ) (.life (.edit C P) a κ, ℓ) O' := by
-  have hal : now (· = w) ⊢@{TP} alive a.atom := alive_at (GF := GF) (Loc := Loc) (K := BCK) (B := Shape)
-    (fun h => by have := World.dead_iff.2 h; rw [ha] at this; cases this)
+  have hal : now (· = w) ⊢@{TP} openable a.atom := openable_at (GF := GF) (Loc := Loc) (K := BCK) (B := Shape)
+    (fun h => by have := World.dead_iff.2 h; rw [ha] at this; cases this) hah
   refine ⟨?_, fun e hH => ?_⟩
   · iintro ⟨HR, #Hw, HS, #Hl, HX⟩
     ihave #Ha := hal $$ Hw

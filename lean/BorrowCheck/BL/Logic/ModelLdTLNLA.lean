@@ -20,7 +20,7 @@ open Islands2.Seat (SeatCodes)
 open Islands2.Seat.SeatCodes (seat celled)
 
 variable {GF : BundledGFunctors} {C : Type} [DecidableEq C] [Codes World C] [RegG GF World C] [RegLG GF C]
-  [Liens World C] [Laws World C] [LienLaws World C]
+  [Liens World C] [Laws World C] [LienLaws World C] [Islands2.RegXExtra GF World C]
   {X : Type} [SeatCodes C X] [DecidableEq X] [∀ x c, Decidable (SeatCodes.cellAt (C := C) x c)]
 
 attribute [local instance] idxCodesLR finR_persistentLR lvlR_persistentLR evLog_persistentLR
@@ -36,7 +36,7 @@ def ResLA (A : C → C → tProp GF C) (G : World → C → Prop) (l : ℚ) (u c
 
 section Loop
 
-variable (M : Finset ℚ) (R : IReq (ii interp)) (hU : HeadReq interp) (A : C → C → tProp GF C) (G₀ G : World → C → Prop)
+variable (M : Finset ℚ) (R : IReq (ii interp)) [Islands2.StoreBindReq GF World C (ii interp)] (hU : HeadReq interp) (A : C → C → tProp GF C) (G₀ G : World → C → Prop)
   (hN : ∀ (l : ℚ) (u : C), NormSplitSUA interp (A u) G₀ l) (hH : ∀ l, HeadSplitLA interp A G₀ G l)
   (hC : ∀ (l : ℚ) (c : C), SeatedC l (seat c) c (interp c) ⊢ ⌜celled c⌝)
   (hS : ∀ L D (c c' : C), IdxCodes.same L D c c' → seat c' = seat c)
@@ -119,7 +119,7 @@ theorem normSLA_M : ∀ (N : Nat) (l : ℚ), (M.filter (l < ·)).card ≤ N → 
 
 end Loop
 
-theorem normSLA_model (R : IReq (ii interp)) (hU : HeadReq interp) (A : C → C → tProp GF C) (G₀ G : World → C → Prop)
+theorem normSLA_model (R : IReq (ii interp)) [Islands2.StoreBindReq GF World C (ii interp)] (hU : HeadReq interp) (A : C → C → tProp GF C) (G₀ G : World → C → Prop)
     (hN : ∀ (l : ℚ) (u : C), NormSplitSUA interp (A u) G₀ l) (hH : ∀ l, HeadSplitLA interp A G₀ G l)
     (hC : ∀ (l : ℚ) (c : C), SeatedC l (seat c) c (interp c) ⊢ ⌜celled c⌝)
     (hS : ∀ L D (c c' : C), IdxCodes.same L D c c' → seat c' = seat c) {n : Nat} {S : List Slot} {l : ℚ} {u c : C} :
@@ -127,7 +127,7 @@ theorem normSLA_model (R : IReq (ii interp)) (hU : HeadReq interp) (A : C → C 
       updOf (UMLR interp) (ResLA interp A G l u c S) := fun w =>
   Islands2.Lodger.updLR_ofM fun M => normSLA_M M R hU A G₀ G hN hH hC hS _ l le_rfl n S u c w
 
-variable [SeatReads GF C X interp] (R : IReq (ii interp)) (hU : HeadReq interp)
+variable [SeatReads GF C X interp] [Islands2.StoreBindReq GF World C (ii interp)] (R : IReq (ii interp)) (hU : HeadReq interp)
 
 theorem islandsIdxLAModelLR :
     letI := islandsModelLR R hU

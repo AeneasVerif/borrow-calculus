@@ -40,15 +40,15 @@ def GateLR (ls : LSt W C) : IProp GF :=
 
 variable (interp : C → W → LPropI GF C)
 
-/-- The lodger's registry with reads. -/
+/-- The lodger's registry with reads (and parked ends `P_O` disjoint from the external footprint `O`). -/
 def RegLR (w : W) (O : Finset (End C)) : IProp GF :=
-  iprop(∃ (ls : LSt W C) (H : NMap (Pin W C)) (V : NMap C) (Z : NMap (Ct C))
+  iprop(∃ (ls : LSt W C) (P_O : Finset (End C)) (H : NMap (Pin W C)) (V : NMap C) (Z : NMap (Ct C))
       (J : NMap (Slot × C × Finset (End C))) (E : NMap (Nat × List Slot)),
-    ⌜ls.st.w = w ∧ ls.st.O = O ∧ LInvV ls ∧ Agree ls.st H V ∧ ls.I = IssI Z ∧ ls.F = IssF J ∧
+    ⌜ls.st.w = w ∧ ls.st.O = O ∪ P_O ∧ Disjoint O P_O ∧ LInvV ls ∧ Agree ls.st H V ∧ ls.I = IssI Z ∧ ls.F = IssF J ∧
       get? E 0 = some (ls.ep, ls.opn) ∧ get? E 1 = some (ls.ep, ls.st.rt)⌝ ∗
     ghost_map_auth (RegG.γH GF) (DFrac.own 1) H ∗ ghost_map_auth (RegG.γV GF) (DFrac.own 1) V ∗
     ghost_map_auth (RegLG.γI GF) (DFrac.own 1) Z ∗ ghost_map_auth (RegG.γF GF) (DFrac.own 1) J ∗
-    ghost_map_auth (RegLG.γE GF) (DFrac.own 1) E ∗ GateLR (GF := GF) ls ∗ contents interp w ls.st ∗ RegX.X ls.st)
+    ghost_map_auth (RegLG.γE GF) (DFrac.own 1) E ∗ GateLR (GF := GF) ls ∗ contents interp w ls.st ∗ RegX.XP P_O ls.st)
 
 def updLR (w : W) (P : LPropI GF C) : LPropI GF C := UpdG (RegLR interp w) P
 
@@ -59,10 +59,12 @@ def TicketLR (n : Nat) (θ : List (Slot × Pin W C)) : LPropI GF C :=
 /-- What the extra invariant asks of a read: it is kept by a take and a put at a view port. -/
 class RegXRd (GF : BundledGFunctors) (W C : Type) [IWorld W] [Codes W C] [DecidableEq C] [RegX GF W C]
     [Liens W C] : Prop where
-  rd_take : ∀ {ls : LSt W C} {s : Slot} {i : Isl C} {q c : C} {f : Finset (End C)}, LInvV ls →
-    ls.st.TakePre s i (.view q) c f → (RegX.X ls.st : IProp GF) ⊢ |==> RegX.X (ls.st.take s i (.view q) c f)
-  rd_put : ∀ {ls : LSt W C} {s : Slot} {i : Isl C} {q c : C} {f : Finset (End C)}, LInvV ls →
-    ls.st.PutPreX ls.Lg s i (.view q) c f c c f → (RegX.X ls.st : IProp GF) ⊢ |==> RegX.X (ls.st.put s i (.view q) c c f)
+  rd_take : ∀ {P_O : Finset (End C)} {ls : LSt W C} {s : Slot} {i : Isl C} {q c : C} {f : Finset (End C)},
+    LInvV ls → ls.st.TakePre s i (.view q) c f → P_O ⊆ ls.st.O →
+    (RegX.XP P_O ls.st : IProp GF) ⊢ |==> RegX.XP P_O (ls.st.take s i (.view q) c f)
+  rd_put : ∀ {P_O : Finset (End C)} {ls : LSt W C} {s : Slot} {i : Isl C} {q c : C} {f : Finset (End C)},
+    LInvV ls → ls.st.PutPreX ls.Lg s i (.view q) c f c c f → P_O ⊆ ls.st.O →
+    (RegX.XP P_O ls.st : IProp GF) ⊢ |==> RegX.XP P_O (ls.st.put s i (.view q) c c f)
 
 omit [IWorld W] [Codes W C] [RegG GF W C] [RegX GF W C] [Liens W C] in
 theorem capE_agree {E : NMap (Nat × List Slot)} {k n : Nat} {S : List Slot} :
@@ -93,7 +95,7 @@ theorem cap_ep {ls : LSt W C} {E : NMap (Nat × List Slot)} {k n : Nat} {S : Lis
 /-- The registry opened at its certificates, its log and its epoch map; the table does not move. -/
 theorem regLR_ghost {w : W} {O : Finset (End C)} {P Q : IProp GF}
     (h : ∀ (ls : LSt W C) (Z : NMap (Ct C)) (J : NMap (Slot × C × Finset (End C))) (E : NMap (Nat × List Slot)),
-      ls.st.w = w → ls.st.O = O → LInvV ls → ls.I = IssI Z → ls.F = IssF J → get? E 0 = some (ls.ep, ls.opn) →
+      ls.st.w = w → O ⊆ ls.st.O → LInvV ls → ls.I = IssI Z → ls.F = IssF J → get? E 0 = some (ls.ep, ls.opn) →
       get? E 1 = some (ls.ep, ls.st.rt) →
       ⊢ ghost_map_auth (RegLG.γI GF) (DFrac.own 1) Z -∗ ghost_map_auth (RegG.γF GF) (DFrac.own 1) J -∗
         ghost_map_auth (RegLG.γE GF) (DFrac.own 1) E -∗ P -∗
@@ -104,18 +106,19 @@ theorem regLR_ghost {w : W} {O : Finset (End C)} {P Q : IProp GF}
           ghost_map_auth (RegLG.γE GF) (DFrac.own 1) E ∗ Q) :
     ⊢ RegLR interp w O -∗ P -∗ |==> (RegLR interp w O ∗ Q) := by
   unfold RegLR
-  iintro ⟨%ls, %H, %V, %Z, %J, %E, %hh, HH, HV, HZ, HJ, HE, HG, Hc, HX⟩ HP
-  obtain ⟨hw, hO, hL, hA, hI, hF, hE, hE1⟩ := hh
-  imod (h ls Z J E hw hO hL hI hF hE hE1) $$ HZ HJ HE HP with ⟨%I', %F', %Z', %J', %hh', HZ, HJ, HE, HQ⟩
+  iintro ⟨%ls, %P_O, %H, %V, %Z, %J, %E, %hh, HH, HV, HZ, HJ, HE, HG, Hc, HX⟩ HP
+  obtain ⟨hw, hO, hdP, hL, hA, hI, hF, hE, hE1⟩ := hh
+  imod (h ls Z J E hw (hO ▸ Finset.subset_union_left) hL hI hF hE hE1) $$ HZ HJ HE HP with
+    ⟨%I', %F', %Z', %J', %hh', HZ, HJ, HE, HQ⟩
   obtain ⟨hL', hI', hF'⟩ := hh'
   have hGL : GateLR (GF := GF) ls ⊢ GateLR { ls with I := I', F := F' } := .rfl
   icases hGL $$ HG with HG
   imodintro
   iframe HQ
-  iexists { ls with I := I', F := F' }, H, V, Z', J', E
+  iexists { ls with I := I', F := F' }, P_O, H, V, Z', J', E
   iframe HH HV HZ HJ HE HG Hc HX
   ipureintro
-  exact ⟨hw, hO, hL', hA, hI', hF', hE, hE1⟩
+  exact ⟨hw, hO, hdP, hL', hA, hI', hF', hE, hE1⟩
 
 theorem updLR_embed {w : W} {P Q : IProp GF} (h : ∀ O, ⊢ RegLR interp w O -∗ P -∗ |==> (RegLR interp w O ∗ Q)) :
     (embed P : LPropI GF C) ⊢ updLR interp w (embed Q) := by

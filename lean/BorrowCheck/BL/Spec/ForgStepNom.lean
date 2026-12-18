@@ -109,22 +109,29 @@ theorem Cg.gap {w u : W} (hu : w ≤ u) {x : Sh A} (g : x.Gap (dead u)) :
       subst ha
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hσ
       exact .variant (List.mem_singleton_self _) (List.getElem_mem _) (ih (hc i hi (hlen ▸ hi)))
-  | @nom b kc as σs a σ ha hσ g ih =>
+  | ex he g _ =>
+    intro y h
+    cases h with
+    | base b => exact hbG _ _ _ b u hu (.ex he g)
+    | eq => exact .ex he g
+  | @nom b kc as σs alt γs σ ha hσ g ih =>
     intro y h
     cases h with
     | base bb => exact hbG _ _ _ bb u hu (.nom ha hσ g)
     | eq => exact .nom ha hσ g
     | nil h₁ _ => rw [h₁] at ha; cases ha
     | nomV hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb =>
-      rw [unfold_adt hU] at ha
-      obtain ⟨a', ha', -, hfa⟩ := forall₂_exists_of_mem (fieldsV hD hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) ha
-      obtain ⟨σ', hσ', hc⟩ := forall₂_exists_of_mem hfa hσ
-      exact .nom (by rw [unfold_adt hU]; exact ha') hσ' (ih hc)
+      rw [unfoldEx_adt hU] at ha
+      obtain ⟨alt', ha', -, hm, hfa⟩ :=
+        forall₂_exists_of_mem (fieldsVEx hD hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) ha
+      obtain ⟨σ', hσ', hc⟩ := forall₂_exists_of_mem (hfa γs) hσ
+      exact .nom (by rw [unfoldEx_adt hU]; exact ha') (γs := hm ▸ γs) hσ' (ih hc)
     | nomT hU hsil' hhol' hc hc' hlα hlσ hα hf hb hp hp' hFf hFb =>
-      rw [unfold_adt hU] at ha
-      obtain ⟨a', ha', -, hfa⟩ := forall₂_exists_of_mem (fieldsT hD hsil' hhol' hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) ha
-      obtain ⟨σ', hσ', hc⟩ := forall₂_exists_of_mem hfa hσ
-      exact .nom (by rw [unfold_adt hU]; exact ha') hσ' (ih hc)
+      rw [unfoldEx_adt hU] at ha
+      obtain ⟨alt', ha', -, hm, hfa⟩ :=
+        forall₂_exists_of_mem (fieldsTEx hD hsil' hhol' hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) ha
+      obtain ⟨σ', hσ', hc⟩ := forall₂_exists_of_mem (hfa γs) hσ
+      exact .nom (by rw [unfoldEx_adt hU]; exact ha') (γs := hm ▸ γs) hσ' (ih hc)
 
 end Gap
 

@@ -498,19 +498,25 @@ variable {W A : Type} [Worlds W A] {D : DeclCtx} {G GF : Rel W A BCLeaf Shape} {
 
 theorem shareIn_adt_leHf_inst [AdtsDecls D] (hD : D.WellFormed) {T : String} {T_d : TypeDecl}
     (hd : D.HasTypeDecl T T_d) {αs : List (Option Lifetime)} {τs : List Ty} (hlen : τs.length = T_d.typeVars.length)
-    {w : W} {ι : Interp A} :
+    (hz : ∀ C ∈ T_d.constructors, C.exists = []) {w : W} {ι : Interp A} :
     w ⊩ shareIn ι (.adt T (αs.map LftVar.ofOpt) τs) ≤ₕ .variant (.adt T (τs.map ι.shapeOf)) (instAlts ι T_d αs τs) := by
+  have hallz : NomAlt.allZero (Leaf.unfoldEx (Shape.adt T (τs.map ι.shapeOf)) (BCLeaf.args (ι.argSks τs))
+      (ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι))) = true := by
+    rw [unfoldEx_shareIn_adt hd, declAltsEx_allZero_iff]; exact hz
   have := nom_leHf_unfold (w := w) (t := Shape.adt T (τs.map ι.shapeOf)) (kc := BCLeaf.args (ι.argSks τs))
-    (ats := ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (σs := τs.map (shareIn ι))
-  rwa [unfold_shareIn_adt hd, declAlts_eq hD hd hlen, ← shareIn_adt'] at this
+    (ats := ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (σs := τs.map (shareIn ι)) hallz
+  rwa [unfold_shareIn_adt hd αs τs hz, declAlts_eq hD hd hlen, ← shareIn_adt'] at this
 
 theorem inst_leHf_shareIn_adt [AdtsDecls D] (hD : D.WellFormed) {T : String} {T_d : TypeDecl}
     (hd : D.HasTypeDecl T T_d) {αs : List (Option Lifetime)} {τs : List Ty} (hlen : τs.length = T_d.typeVars.length)
-    {w : W} {ι : Interp A} :
+    (hz : ∀ C ∈ T_d.constructors, C.exists = []) {w : W} {ι : Interp A} :
     w ⊩ .variant (.adt T (τs.map ι.shapeOf)) (instAlts ι T_d αs τs) ≤ₕ shareIn ι (.adt T (αs.map LftVar.ofOpt) τs) := by
+  have hallz : NomAlt.allZero (Leaf.unfoldEx (Shape.adt T (τs.map ι.shapeOf)) (BCLeaf.args (ι.argSks τs))
+      (ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι))) = true := by
+    rw [unfoldEx_shareIn_adt hd, declAltsEx_allZero_iff]; exact hz
   have := unfold_leHf_nom (w := w) (t := Shape.adt T (τs.map ι.shapeOf)) (kc := BCLeaf.args (ι.argSks τs))
-    (ats := ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (σs := τs.map (shareIn ι))
-  rwa [unfold_shareIn_adt hd, declAlts_eq hD hd hlen, ← shareIn_adt'] at this
+    (ats := ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (σs := τs.map (shareIn ι)) hallz
+  rwa [unfold_shareIn_adt hd αs τs hz, declAlts_eq hD hd hlen, ← shareIn_adt'] at this
 
 variable (hmono : ∀ w v x y, w ≤ v → G w x y → G v x y) (hmonoF : ∀ w v x y, w ≤ v → GF w x y → GF v x y)
 
@@ -552,7 +558,7 @@ theorem subGH_consAdt [AdtsDecls D] (hD : D.WellFormed)
     {αs' : List (Option Lifetime)} {τs τs' υs : List Ty} {σ : Subst} (e₀ : v₀ = .cons T k τs υs)
     (e₁ : v₁ = .adt T (αs'.map LftVar.ofOpt) τs') (hd : D.HasTypeDecl T T_d) (hlenτ : τs.length = τs'.length)
     (hτd : τs'.length = T_d.typeVars.length) (hc : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
-    (hk : k < T_d.constructors.length) (hσ : σ = T_d.substParams αs' τs')
+    (hk : k < T_d.constructors.length) (hex0 : T_d.ctorExists k = []) (hσ : σ = T_d.substParams αs' τs')
     (hlenυ : υs.length = (T_d.ctor k).fields.length)
     (h : ∀ i (hi : i < υs.length), SubGH W A D G GF n Δ Γ Α υs[i] (Ty.subst σ (T_d.ctor k).fields[i]))
     (hin : InGH W A D G n Δ Γ Α v₀ v₁) (hinF : InFH W A D G GF n Δ Γ Α v₀ v₁) : SubGH W A D G GF n Δ Γ Α v₀ v₁ := by
@@ -560,24 +566,23 @@ theorem subGH_consAdt [AdtsDecls D] (hD : D.WellFormed)
   intro ι w ha hm
   have hsim : ∀ m, m ≤ n → ∀ v, w ≤ v → PaysN (UptoO LeHf (CandH D G) v) (dead v) m
       (shareIn ι (.cons T k τs υs)) (shareIn ι (.adt T (αs'.map LftVar.ofOpt) τs')) :=
-    fun m hmn v hv => paysN_consAdt hD hd hτd hk hlenυ fun i hi j hj => (h i hi ι w ha hm).2.1 j (by omega) v hv
+    fun m hmn v hv => paysN_consAdt hD hd hτd hk hex0 hlenυ fun i hi j hj => (h i hi ι w ha hm).2.1 j (by omega) v hv
   have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hc
-  have hmem := mem_instAlts (ι := ι) (αs := αs') (τs := τs') hk
-  have hup : ∀ u : W, u ⊩ _ ≤ₕ _ := fun u => inst_leHf_shareIn_adt (ι := ι) (w := u) hD hd (αs := αs') hτd
+  have hup : ∀ u : W, u ⊩ _ ≤ₕ _ := fun u => con_leHf_shareIn_adt0 (ι := ι) (w := u) hD hd (αs := αs') hk hτd hex0
   have hin' := hin ι w ha hm
   have hinF' := hinF ι w ha hm
   refine ⟨?_, hsim, ⟨hinF', ?_⟩, fun v hv hΑ => ⟨hin' v hv hΑ, ?_⟩⟩
   · rw [shareIn_cons, hs']
-    exact leR_trans (con_leR_variant hmem (forall₂_fields hlenυ fun i hi => (h i hi ι w ha hm).1)) (leHf_leR (hup w))
+    exact leR_trans (leR_con (forall₂_fields hlenυ fun i hi => (h i hi ι w ha hm).1)) (leHf_leR (hup w))
   · rw [shareIn_cons, hs']
     refine frH_trans (stepF_variant fun x hx => ?_) (frH_of_leHf (hup w))
     rw [List.mem_singleton] at hx; subst hx
-    exact ⟨_, hmem, rfl, forall₂_fields (g := fun υ => shareIn ι (υ.subst (T_d.substParams αs' τs'))) hlenυ
+    exact ⟨_, List.mem_singleton_self _, rfl, forall₂_fields (g := fun υ => shareIn ι (υ.subst (T_d.substParams αs' τs'))) hlenυ
       fun i hi => upF_prem hmonoF (h i hi ι w ha hm).1 (h i hi ι w ha hm).2.2.1⟩
   · rw [shareIn_cons, hs']
     refine HeadSO.trans (headS_variant fun x hx => ?_) (headSO_leHf (hup v))
     rw [List.mem_singleton] at hx; subst hx
-    exact ⟨_, hmem, rfl, forall₂_fields (g := fun υ => shareIn ι (υ.subst (T_d.substParams αs' τs'))) hlenυ
+    exact ⟨_, List.mem_singleton_self _, rfl, forall₂_fields (g := fun υ => shareIn ι (υ.subst (T_d.substParams αs' τs'))) hlenυ
       fun i hi => headSInH_of hmono ((h i hi ι w ha hm).2.2.2 v hv hΑ).1 ((h i hi ι w ha hm).2.2.2 v hv hΑ).2⟩
 
 include hmono hmonoF in
@@ -673,6 +678,7 @@ theorem subGH_variantsAdt [AdtsDecls D] (hD : D.WellFormed)
     (e₀ : v₀ = .variants T τs V) (e₁ : v₁ = .adt T (αs'.map LftVar.ofOpt) τs')
     (hd : D.HasTypeDecl T T_d) (hlenτ : τs.length = τs'.length) (hτd : τs'.length = T_d.typeVars.length)
     (hc : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) (hVlen : V.length = T_d.constructors.length)
+    (hex0 : ∀ m υs, Variants.lookup V m = some υs → T_d.ctorExists m = [])
     (hσ : σ = T_d.substParams αs' τs')
     (hlenυ : ∀ m υs, Variants.lookup V m = some υs → υs.length = (T_d.ctor m).fields.length)
     (h : ∀ m υs, Variants.lookup V m = some υs → ∀ i (hi : i < υs.length) (hi' : i < (T_d.ctor m).fields.length),
@@ -682,10 +688,10 @@ theorem subGH_variantsAdt [AdtsDecls D] (hD : D.WellFormed)
   intro ι w ha hm
   have hsim : ∀ m, m ≤ n → ∀ v, w ≤ v → PaysN (UptoO LeHf (CandH D G) v) (dead v) m
       (shareIn ι (.variants T τs V)) (shareIn ι (.adt T (αs'.map LftVar.ofOpt) τs')) :=
-    fun m hmn v hv => paysN_variantsAdt hD hd hτd hVlen hlenυ fun k υs hlu i hi hi' j hj =>
+    fun m hmn v hv => paysN_variantsAdt hD hd hτd hVlen hex0 hlenυ fun k υs hlu i hi hi' j hj =>
       (h k υs hlu i hi hi' ι w ha hm).2.1 j (by omega) v hv
   have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hc
-  have hup : ∀ u : W, u ⊩ _ ≤ₕ _ := fun u => inst_leHf_shareIn_adt (ι := ι) (w := u) hD hd (αs := αs') hτd
+  have hup : ∀ u : W, u ⊩ _ ≤ₕ _ := fun u => instAltsOf_leHf_shareIn_adt0 (ι := ι) (w := u) hD hd (αs := αs') hτd hex0
   have hin' := hin ι w ha hm
   have hinF' := hinF ι w ha hm
   refine ⟨?_, hsim, ⟨hinF', ?_⟩, fun v hv hΑ => ⟨hin' v hv hΑ, ?_⟩⟩
@@ -694,7 +700,7 @@ theorem subGH_variantsAdt [AdtsDecls D] (hD : D.WellFormed)
     obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp hx
     change x.2 = υs.map (shareIn ι) at heq
     have hmlt : x.1 < T_d.constructors.length := hVlen ▸ Variants.lt_length_of_lookup hlu
-    refine ⟨_, mem_instAlts hmlt, rfl, ?_⟩
+    refine ⟨_, mem_instAltsOf hmlt hlu, rfl, ?_⟩
     rw [heq]
     exact forall₂_fields (hlenυ x.1 υs hlu) fun i hi =>
       (h x.1 υs hlu i hi ((hlenυ x.1 υs hlu) ▸ hi) ι w ha hm).1
@@ -703,7 +709,7 @@ theorem subGH_variantsAdt [AdtsDecls D] (hD : D.WellFormed)
     obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp hx
     change x.2 = υs.map (shareIn ι) at heq
     have hmlt : x.1 < T_d.constructors.length := hVlen ▸ Variants.lt_length_of_lookup hlu
-    refine ⟨_, mem_instAlts hmlt, rfl, ?_⟩
+    refine ⟨_, mem_instAltsOf hmlt hlu, rfl, ?_⟩
     rw [heq]
     exact forall₂_fields (g := fun υ => shareIn ι (υ.subst (T_d.substParams αs' τs'))) (hlenυ x.1 υs hlu)
       fun i hi => upF_prem hmonoF (h x.1 υs hlu i hi ((hlenυ x.1 υs hlu) ▸ hi) ι w ha hm).1
@@ -713,7 +719,7 @@ theorem subGH_variantsAdt [AdtsDecls D] (hD : D.WellFormed)
     obtain ⟨υs, hlu, heq⟩ := mem_shareVariants_iff.mp hx
     change x.2 = υs.map (shareIn ι) at heq
     have hmlt : x.1 < T_d.constructors.length := hVlen ▸ Variants.lt_length_of_lookup hlu
-    refine ⟨_, mem_instAlts hmlt, rfl, ?_⟩
+    refine ⟨_, mem_instAltsOf hmlt hlu, rfl, ?_⟩
     rw [heq]
     exact forall₂_fields (g := fun υ => shareIn ι (υ.subst (T_d.substParams αs' τs'))) (hlenυ x.1 υs hlu)
       fun i hi => headSInH_of hmono ((h x.1 υs hlu i hi ((hlenυ x.1 υs hlu) ▸ hi) ι w ha hm).2.2.2 v hv hΑ).1
@@ -723,7 +729,8 @@ include hmono hmonoF in
 theorem subGH_adtStruct [AdtsDecls D] (hD : D.WellFormed)
     {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Ty} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)}
     {τs τs' υs : List Ty} {σ : Subst} (e₀ : v₀ = .adt T (αs.map LftVar.ofOpt) τs) (e₁ : v₁ = .cons T 0 τs' υs)
-    (hd : D.HasTypeDecl T T_d) (h1 : T_d.constructors.length = 1) (hlenτ : τs.length = τs'.length)
+    (hd : D.HasTypeDecl T T_d) (h1 : T_d.constructors.length = 1) (hex0 : T_d.ctorExists 0 = [])
+    (hlenτ : τs.length = τs'.length)
     (hτd : τs'.length = T_d.typeVars.length) (hc : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
     (hσ : σ = T_d.substParams αs τs) (hlenυ : υs.length = (T_d.ctor 0).fields.length)
     (h : ∀ i (hi : i < υs.length), SubGH W A D G GF n Δ Γ Α (Ty.subst σ (T_d.ctor 0).fields[i]) υs[i])
@@ -731,13 +738,14 @@ theorem subGH_adtStruct [AdtsDecls D] (hD : D.WellFormed)
   subst e₀ e₁ hσ
   intro ι w ha hm
   have hτd' : τs.length = T_d.typeVars.length := hlenτ.trans hτd
+  have hz := allZero_of_struct h1 hex0
   have hsim : ∀ m, m ≤ n → ∀ v, w ≤ v → PaysN (UptoO LeHf (CandH D G) v) (dead v) m
       (shareIn ι (.adt T (αs.map LftVar.ofOpt) τs)) (shareIn ι (.cons T 0 τs' υs)) :=
-    fun m hmn v hv => paysN_adtStruct hD hd hτd' h1 hlenυ fun i hi j hj => (h i hi ι w ha hm).2.1 j (by omega) v hv
+    fun m hmn v hv => paysN_adtStruct hD hd hτd' h1 hex0 hlenυ fun i hi j hj => (h i hi ι w ha hm).2.1 j (by omega) v hv
   have hs' := shapes_ofI (ι := ι) (P := fun _ => True) hlenτ hc
   have hdown : ∀ u : W, u ⊩ shareIn ι (.adt T (αs.map LftVar.ofOpt) τs) ≤ₕ .con (.adt T (τs.map ι.shapeOf)) 0
       ((T_d.ctor 0).types.map fun υ => shareIn ι (υ.subst (T_d.substParams αs τs))) := fun u => by
-    have := shareIn_adt_leHf_inst (ι := ι) (w := u) hD hd (αs := αs) hτd'
+    have := shareIn_adt_leHf_inst (ι := ι) (w := u) hD hd (αs := αs) hτd' hz
     rwa [instAlts_struct h1] at this
   have hin' := hin ι w ha hm
   have hinF' := hinF ι w ha hm
@@ -1066,15 +1074,16 @@ theorem forgGH_ifThenElse {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v τ₀ �
 theorem forgGH_struct [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCtx} {Α : LftSet} {inside : Bool} {v : Ty}
     {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Ty} {σ : Subst}
     (e : v = .adt T (αs.map LftVar.ofOpt) τs) (hd : D.HasTypeDecl T T_d) (hlenτ : T_d.typeVars.length = τs.length)
-    (h1 : T_d.constructors.length = 1) (hσ : σ = T_d.substParams αs τs)
+    (h1 : T_d.constructors.length = 1) (hex0 : T_d.ctorExists 0 = []) (hσ : σ = T_d.substParams αs τs)
     (h : ∀ k (hk : k < (T_d.ctor 0).fields.length), ForgGH W A D G n Δ Γ Α inside (Ty.subst σ (T_d.ctor 0).fields[k])) :
     ForgGH W A D G n Δ Γ Α inside v := by
   subst e hσ
   intro ι w ha hm
+  have hz := allZero_of_struct h1 hex0
   have hdown : ∀ u : W, u ⊩ shareIn ι (.adt T (αs.map LftVar.ofOpt) τs) ≤
       .con (.adt T (τs.map ι.shapeOf)) 0 ((T_d.ctor 0).types.map fun υ => shareIn ι (υ.subst (T_d.substParams αs τs))) :=
     fun u => by
-      have := shareIn_adt_le_inst (ι := ι) (w := u) hD hd (αs := αs) hlenτ.symm
+      have := shareIn_adt_le_inst (ι := ι) (w := u) hD hd (αs := αs) hlenτ.symm hz
       rwa [instAlts_struct h1] at this
   have hf : ∀ υ ∈ (T_d.ctor 0).types, ForgGH W A D G n Δ Γ Α inside (Ty.subst (T_d.substParams αs τs) υ) :=
     fun υ hυ => by
@@ -1086,7 +1095,7 @@ theorem forgGH_struct [AdtsDecls D] (hD : D.WellFormed) {Γ : LftCtx} {Α : LftS
   · cases n with
     | zero => exact absurd ho not_dueN_zero_adt
     | succ m =>
-      obtain ⟨x, hx, σ', hσ', hd'⟩ := (dueN_adt_succ hD hd hlenτ.symm).1 ho
+      obtain ⟨x, hx, σ', hσ', hd'⟩ := (dueN_adt_succ hD hd hlenτ.symm hz).1 ho
       rw [instAlts_struct h1, List.mem_singleton] at hx; subst hx
       obtain ⟨υ, hυ, rfl⟩ := List.mem_map.1 hσ'
       exact PayN.down ((hf υ hυ ι w ha hm).1 v hv) (Nat.le_succ m) o hd'

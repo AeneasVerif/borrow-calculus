@@ -27,14 +27,21 @@ variable {W C : Type} [IWorld W] [Codes W C] [DecidableEq C] {GF : BundledGFunct
 theorem lend_show_lawLR {w : W} {a : Atom} {c : C} (ha : ¬ dead w a) {Q : LPropI GF C}
     {G0 : Finset (End C) → IProp GF} {G' : Slot → IProp GF}
     (hQ : ∀ f, Q f ⊢ iprop(⌜fits (W := W) c f⌝ ∧ (interp c w f ∗ G0 f)))
-    (hX : ∀ (ls : LSt W C) (f : Finset (End C)), LInvV ls → ls.st.LendPre a c c c f →
-      RegX.X (GF := GF) ls.st ∗ G0 f ⊢ |==> (RegX.X (ls.st.lendShow a c f) ∗ G' ⟨a, ls.st.next⟩)) :
+    (hX : ∀ (P_O : Finset (End C)) (ls : LSt W C) (f : Finset (End C)),
+      LInvV ls → ls.st.LendPre a c c c f → Disjoint f P_O → P_O ⊆ ls.st.O →
+      RegX.XP (GF := GF) P_O ls.st ∗ G0 f ∗ interp c ls.st.w f ⊢
+        |==> (RegX.XP P_O (ls.st.lendShow a c f) ∗ G' ⟨a, ls.st.next⟩ ∗ interp c ls.st.w f)) :
     Q ⊢ updLR interp w iprop(∃ s : Slot, ⌜s.atom = a⌝ ∧ (tok (End.show s c) (G' s) ∗ View s c)) := by
   refine UpdG_of fun o f hd => ?_
   unfold RegLR
-  iintro ⟨⟨%ls, %H, %V, %Z, %J, %E, %h, HH, HV, HZ, HJ, HE, HGR, Hc, HX⟩, Hi⟩
+  iintro ⟨⟨%ls, %P_O, %H, %V, %Z, %J, %E, %h, HH, HV, HZ, HJ, HE, HGR, Hc, HX⟩, Hi⟩
   icases (hQ f) $$ Hi with ⟨%hfits, Hi, HG0⟩
-  obtain ⟨rfl, hO, hL, hA, hI, hF, hE0, hE1⟩ := h
+  obtain ⟨rfl, hO, hdP, hL, hA, hI, hF, hE0, hE1⟩ := h
+  have hdoP : Disjoint o P_O := (Finset.disjoint_union_left.1 hdP).1
+  have hdfP : Disjoint f P_O := (Finset.disjoint_union_left.1 hdP).2
+  set o' : Finset (End C) := o ∪ P_O
+  have hd_all : Disjoint o' f := Finset.disjoint_union_left.2 ⟨hd, hdfP.symm⟩
+  have hO'0 : ls.st.O = o' ∪ f := by rw [hO]; ext e; simp only [o', Finset.mem_union]; tauto
   have hI0 := hL.inv
   set st := ls.st with hst
   set s : Slot := ⟨a, st.next⟩ with hs
@@ -42,7 +49,7 @@ theorem lend_show_lawLR {w : W} {a : Atom} {c : C} (ha : ¬ dead w a) {Q : LProp
     by_contra h'
     exact absurd (hI0.part.ids_lt _ h') (lt_irrefl _)
   have hpre : st.LendPre a c c c f :=
-    ⟨ha, by rw [hO]; exact Finset.subset_union_right, hfits, Laws.le_refl _ _⟩
+    ⟨ha, by rw [hO'0]; exact Finset.subset_union_right, hfits, Laws.le_refl _ _⟩
   set st₁ := st.lend a c c c f
   set i₀ : Isl C := ⟨.key .edit, c, c, .stored c f, true⟩
   have hi₀ : st₁.get s = some i₀ := by rw [St.get_lend, if_pos rfl]
@@ -53,16 +60,16 @@ theorem lend_show_lawLR {w : W} {a : Atom} {c : C} (ha : ¬ dead w a) {Q : LProp
      fun h => (by obtain ⟨j, hj, -⟩ := hI0.part.claim_agree s c (h ▸ hl); change st.get s = some j at hj
                   rw [hnone] at hj; cases hj),
      fun h => hI0.part.loc_keyOf hl (by rw [h]; rfl) hnone⟩
-  have hoL : ∀ e, e ∈ o → ls.nv.st.Loc e := fun e h => .inl (by show e ∈ ls.st.O; rw [hO]; simp [h])
-  have hog : Disjoint o {End.show s c} :=
+  have hoL : ∀ e, e ∈ o' → ls.nv.st.Loc e := fun e h => .inl (by show e ∈ ls.st.O; rw [hO'0]; simp [h])
+  have hog : Disjoint o' {End.show s c} :=
     Finset.disjoint_singleton_right.2 fun h => (hnl _ (hoL _ h)).2.2 rfl
-  have hO₂ : st₂.O = o ∪ {End.show s c} := by
+  have hO₂ : st₂.O = o' ∪ {End.show s c} := by
     show (st₁.O.erase (End.key s .edit c c)).erase (End.claim s c) ∪ {End.show s c} = _
-    rw [hO₁, hO]
+    rw [hO₁, hO'0]
     ext e
-    have h1 : e ∈ o → e ∉ f := fun h => Finset.disjoint_left.1 hd h
-    have h2 : e ∈ o → e ≠ End.key s .edit c c := fun h => (hnl e (hoL e h)).1
-    have h3 : e ∈ o → e ≠ End.claim s c := fun h => (hnl e (hoL e h)).2.1
+    have h1 : e ∈ o' → e ∉ f := fun h => Finset.disjoint_left.1 hd_all h
+    have h2 : e ∈ o' → e ≠ End.key s .edit c c := fun h => (hnl e (hoL e h)).1
+    have h3 : e ∈ o' → e ≠ End.claim s c := fun h => (hnl e (hoL e h)).2.1
     simp only [Finset.mem_union, Finset.mem_erase, Finset.mem_sdiff, Finset.mem_insert, Finset.mem_singleton]
     tauto
   set i' : Isl C := { i₀ with kind := .show }
@@ -93,21 +100,24 @@ theorem lend_show_lawLR {w : W} {a : Atom} {c : C} (ha : ¬ dead w a) {Q : LProp
   have hGL : GateLR (GF := GF) ls ⊢ GateLR (ls.withSt st₂) := .rfl
   icases hGL $$ HGR with HGR
   imod ghost_map_insert_persist (Nat.pair s.nat k) c hnoneV $$ HV with ⟨HV, Hv⟩
-  ihave HXG := (hX _ _ hL hpre) $$ [HX HG0]
+  ihave HXG := (hX P_O _ _ hL hpre hdfP (hO ▸ Finset.subset_union_right)) $$ [HX HG0 Hi]
   · iframe
-  imod HXG with ⟨HX, HG'⟩
-  have hXc : RegX.X (GF := GF) (st.lendShow a c f) ⊢ RegX.X (ls.withSt st₂).st := .rfl
+  imod HXG with ⟨HX, HG', Hi⟩
+  have hXc : RegX.XP (GF := GF) P_O (st.lendShow a c f) ⊢ RegX.XP P_O (ls.withSt st₂).st := .rfl
   icases hXc $$ HX with HX
+  have hdo' : Disjoint o {End.show s c} := (Finset.disjoint_union_left.1 hog).1
+  have hdP' : Disjoint P_O {End.show s c} := (Finset.disjoint_union_left.1 hog).2
   imodintro
   iexists {End.show s c}
   isplitl []
-  · ipureintro; exact hog
+  · ipureintro; exact hdo'
   isplitl [HH HV HZ HJ HE HGR Hc Hi HX]
-  · iexists ls.withSt st₂, H, insert V (Nat.pair s.nat k) c, Z, J, E
+  · iexists ls.withSt st₂, P_O, H, insert V (Nat.pair s.nat k) c, Z, J, E
     iframe HH HV HZ HJ HE HGR HX
     isplitr
     · ipureintro
-      exact ⟨rfl, hO₂, theorem_N hL (.lendShow a c f hpre), hA', hI, hF, hE0, hE1⟩
+      refine ⟨rfl, ?_, Finset.disjoint_union_left.2 ⟨hdoP, hdP'.symm⟩, theorem_N hL (.lendShow a c f hpre), hA', hI, hF, hE0, hE1⟩
+      show st₂.O = _; rw [hO₂]; ext e; simp only [o', Finset.mem_union]; tauto
     · iapply hcc; iframe
   · iapply (exists_at (Φ := fun s : Slot => iprop(⌜s.atom = a⌝ ∧
         (tok (End.show s c) (G' s) ∗ View s c) : LPropI GF C))).mpr

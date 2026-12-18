@@ -36,7 +36,7 @@ theorem payA_start {w : World} {τ σ R : Share CAtom K B} {ℓ : Loc} {Zs : SLo
   isplitl [HE]; iexact HE
   iapply (nle_refl (GF := GF) (c := ((σ, ℓ) : LCode Loc K B))); iempintro
 
-variable [Mem GF Loc Val B] [LeafI GF K] [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
+variable [Mem GF Loc Val B] [IslandsExTok GF] [LeafI GF K] [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
   [IslandsIdxUA GF (LCode Loc K B) interpI] [IslandsIdxA GF (LCode Loc K B) interpI] [IslandsFin GF (LCode Loc K B) interpI]
 
 /-- THE SEGMENT'S NORMALISATION at a type not hollow, unguarded or seated. -/
@@ -98,7 +98,7 @@ theorem payA_resolve {w : World} {τ R : Share CAtom K B} {u c : LCode Loc K B} 
       ⌜FunL (finOf Zs') ∧ (∀ x, x ∈ Zs ++ Zs₁ → x ∈ Zs') ∧ (∀ m, m ∈ Ds ++ Ds₁ → m ∈ Ds') ∧
         (∀ m ∈ Ds', m ∈ w.dead) ∧ ResCore.Res (finOf Zs') (· ∈ Ds') c R₀ ∧ ∀ v, w ≤ v → v ⊩ R₀ ≤ₕ R⌝ ∧
       evLog Zs' Ds') := by
-  haveI : ∀ (Z : SLog Loc K B) (D : List Atom), Persistent (evLog (GF := GF) Z D : T) := fun _ _ => by
+  have : ∀ (Z : SLog Loc K B) (D : List Atom), Persistent (evLog (GF := GF) Z D : T) := fun _ _ => by
     unfold evLog evFin; infer_instance
   unfold PayA PayR Incon NLe
   iintro ⟨#Hw, #HE, #HE₁, -, (⟨%Zs₃, %Ds₃, %_hr, #_HE₃, %Zs₄, %Ds₄, #HE₄, #HU⟩ | ⟨⟨%Zi, %Di, %hn, #HEi⟩, HTr⟩)⟩

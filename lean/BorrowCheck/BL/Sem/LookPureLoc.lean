@@ -196,7 +196,7 @@ theorem LookInv.rd {ρ T : Share CAtom K B} {a a' : Slot} {L₀ L₁ : Layout B}
   · simp only [ha, ha', Bool.false_eq_true, ↓reduceIte, Access.headR, Access.head, Head.MatchR, Head.MatchS,
       Head.hollow, false_and, false_or] at m
     exact ⟨rfl, ρ', hρ, m.2⟩
-  · simp [ha, ha', Share.hdR, Head.MatchR, Head.MatchS, Head.hollow, Head.isAbsurd] at m
+  · simp [ha, ha', Share.hdR, Head.MatchR, Head.MatchS, Head.hollow] at m
 
 end Rows
 
@@ -223,6 +223,7 @@ end Stored
     continuation (FACE), read nodes over `none`. -/
 def NodeOk (w : World) : Share CAtom K B → Prop
   | .variant _ alts => ∃ n σs, alts = [(n, σs)]
+  | .ex _ σ => ∃ b n σs, σ = .variant b [(n, σs)]
   | .nom .. => False
   | .ptr _ τ => ∃ y X, τ = .pin y X
   | .life (.edit _ _) e κ => dead w e = false → κ.hollow (dead w) = true
@@ -239,7 +240,8 @@ def Transp (w : World) : Share CAtom K B → Prop
 
 /-- A head that matches no structural bound step. -/
 def Head.Inert (h : Head CAtom K B) : Prop :=
-  (∃ k, h = .val k) ∨ (∃ L, h = .empty L) ∨ (∃ L, h = .none L) ∨ (∃ T L, h = .read T L) ∨ ∃ n ats b, h = .fn n ats b
+  (∃ k, h = .val k) ∨ (∃ L, h = .empty L) ∨ (∃ L, h = .none L) ∨ (∃ T L, h = .read T L) ∨
+    (∃ n ats b, h = .fn n ats b) ∨ (∃ ats b alts, h = .ex ats b alts)
 
 section Shape
 
@@ -258,7 +260,11 @@ theorem res_hdR_cases (hD : ∀ a, D a → a ∈ w.dead) {σ R : Share CAtom K B
   | .empty L₀, _, _, hR => cases hR; exact .inr (.inr (.inr (.inr (.inr (.inl ⟨L₀, rfl⟩)))))
   | .none L₀, _, _, hR => cases hR; exact .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨L₀, rfl⟩))))))
   | .fn n ats b, _, _, hR =>
-    cases hR; exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨n, ats, b, rfl⟩)))))))
+    cases hR; exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨n, ats, b, rfl⟩))))))))
+  | .ex ats σ', ⟨b, n, σs, e⟩, _, hR =>
+    subst e
+    obtain ⟨ρs, rfl, -⟩ := ResF.inv_exCon hR
+    exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨ats, b, [(n, ρs)], rfl⟩))))))))
   | .tuple σs, _, _, hR =>
     obtain ⟨ρs, rfl, -⟩ := ResF.inv_tuple hR
     exact .inl ⟨σs, ρs, rfl, rfl⟩
@@ -293,8 +299,8 @@ theorem res_hdR_cases (hD : ∀ a, D a → a ∈ w.dead) {σ R : Share CAtom K B
     have hr : ∀ T', Head.Inert ((Share.life (.read T') a (.none L₀) : Share CAtom K B).hdR (dead w)) := fun T' => by
       rw [Share.hdR_life (by simp)]
       cases ha : dead w a
-      · exact .inr (.inr (.inr (.inl ⟨T', (Share.none L₀ : Share CAtom K B).layout, by simp [ha]⟩)))
-      · exact .inr (.inr (.inl ⟨L₀, by simp [ha, Share.hdR]⟩))
+      · exact .inr (.inr (.inr (.inl ⟨T', (Share.none L₀ : Share CAtom K B).layout, by simp⟩)))
+      · exact .inr (.inr (.inl ⟨L₀, by simp [Share.hdR]⟩))
     rcases ResF.inv_read hR with rfl | ⟨T', _, _, e, rfl, -⟩
     · exact .inr (.inr (.inr (.inr (hr T))))
     · cases e; exact .inr (.inr (.inr (.inr (hr T'))))
@@ -305,7 +311,7 @@ private theorem inert_not_match {h h' : Head CAtom K B} (hi : Head.Inert h) (hh 
     (m : h.MatchR LeR w h') : False := by
   rcases m with ⟨m, -⟩ | m
   · rw [hh] at m; cases m
-  · rcases hi with ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, _, rfl⟩ <;>
+  · rcases hi with ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, _, rfl⟩ | ⟨_, _, _, rfl⟩ <;>
     rcases hk with ⟨_, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩ | ⟨_, rfl⟩ <;>
     simp [Head.MatchS, Head.isAbsurd] at m
 

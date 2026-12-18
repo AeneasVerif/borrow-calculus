@@ -28,6 +28,7 @@ theorem Share.dues_mono {d d' : A → Bool} (h : ∀ a, d a → d' a) {σ : Shar
   | here ha => exact .here (h _ ha)
   | hereTop ha hn => exact .hereTop (h _ ha) hn
   | content _ ih => exact .content ih
+  | ex _ ih => exact .ex ih
   | nom ha hm _ ih => exact .nom ha hm ih
 
 omit [Worlds W A] [LeafLe W K] in
@@ -43,6 +44,7 @@ theorem Share.due_atom {d : A → Bool} {σ : Share A K B} {o} (ho : o ∈ σ.du
   | @here _ _ a _ ha => exact ⟨a, ha, .here (by simp)⟩
   | @hereTop _ _ a _ ha hn => exact ⟨a, ha, .hereTop (by simp) hn⟩
   | content _ ih => obtain ⟨a, h, h'⟩ := ih; exact ⟨a, h, .content h'⟩
+  | ex _ ih => obtain ⟨a, h, h'⟩ := ih; exact ⟨a, h, .ex h'⟩
   | nom ha hm _ ih => obtain ⟨a, h, h'⟩ := ih; exact ⟨a, h, .nom ha hm h'⟩
 
 end BorrowCheck.BL

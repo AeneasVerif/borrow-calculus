@@ -54,8 +54,9 @@ theorem Cp.silent {v : W} {σ : Sh A} (h : Cp D v σ) : σ.silent (dead v) = fal
   | nom => rfl
 
 /-- A loan of a field reached outside an indirection is at no free lifetime. -/
-theorem toFree_none_of_dead {T_d : TypeDecl} {hc : T_d.Consistent} {α : Option LftVar}
-    (h0 : LftDead (T_d.lftCtx hc) (LftVar.toFree? α)) (hL : LftVar.freeLifetimes α ⊆ T_d.boundLifetimes) :
+theorem toFree_none_of_dead {T_d : TypeDecl} {hc : T_d.Consistent} {n : Nat} {α : Option LftVar}
+    (h0 : LftDead (T_d.ctorLftCtx n hc) (LftVar.toFree? α))
+    (hL : LftVar.freeLifetimes α ⊆ T_d.boundLifetimes ∪ (T_d.ctorExists n).toFinset) :
     LftVar.toFree? α = Option.none := by
   rcases α with _ | (a | b)
   · rfl
@@ -69,9 +70,9 @@ theorem toFree_none_of_dead {T_d : TypeDecl} {hc : T_d.Consistent} {α : Option 
 /-- A field read at its declaration: complete where its loans are at no free lifetime, its empty lifetime is dead
     and the arguments it reaches outside an indirection are complete. -/
 theorem cp_shareR {v : W} {lft : Option Lifetime → A} {shp : String → Shape} {ty : String → Sh A}
-    {sym : SymbolicId → Literal.Ty → Literal.Val} {p : Variance} {T_d : TypeDecl} {hc : T_d.Consistent} {υ : Ty}
-    (h : WfVariance D p T_d υ) (hN : ∀ k y, RchO D k υ y → LoanOK (T_d.lftCtx hc) ∅ y)
-    (hL : υ.lifetimes ⊆ T_d.boundLifetimes) (hz : dead v (lft Option.none))
+    {sym : SymbolicId → Literal.Ty → Literal.Val} {p : Variance} {T_d : TypeDecl} {hc : T_d.Consistent} {n : Nat} {υ : Ty}
+    (h : WfVariance D p T_d υ) (hN : ∀ k y, RchO D k υ y → LoanOK (T_d.ctorLftCtx n hc) ∅ y)
+    (hL : υ.lifetimes ⊆ T_d.boundLifetimes ∪ (T_d.ctorExists n).toFinset) (hz : dead v (lft Option.none))
     (ht : ∀ k b, RchO D k υ (.var b) → Cp D v (ty b)) :
     Cp D v (shareR lft shp ck ca ty sym υ) := by
   induction h with
@@ -150,37 +151,44 @@ theorem cp_shareR {v : W} {lft : Option Lifetime → A} {shp : String → Shape}
   | fnPtr hv => subst hv; exact .base fun g => by simp only [shareR] at g; cases g
   | bot hv => subst hv; exact .base fun g => by simp only [shareR] at g; cases g
 
-/-- The fields of a nominal node of the kind are of the kind. -/
+/-- The fields of a nominal node of the kind are of the kind (for any existential witnesses `γs`). -/
 theorem cp_fields [AdtsDecls D] (hD : D.WellFormed) {v : W} {U : String} {U_d : TypeDecl} {ss : List Shape} {sks : List Ty}
     {a₀ : A} {as : List A} {σs : List (Sh A)} (hU : D.HasTypeDecl U U_d) (hl : U_d.typeVars.length ≤ σs.length)
     (h₀ : dead v a₀) (hargs : ∀ j (hj : j < σs.length), OwnedO D U_d j → Cp D v σs[j])
-    {a : Nat × List (Sh A)} (ha : a ∈ declAlts U_d ss sks a₀ as σs) {σ : Sh A} (hσ : σ ∈ a.2) : Cp D v σ := by
-  unfold declAlts at ha
+    {alt : NomAlt A BCLeaf Shape} (ha : alt ∈ declAltsEx U_d ss sks a₀ as σs) {γs : Fin alt.exCount → A}
+    {σ : Sh A} (hσ : σ ∈ alt.inst γs) : Cp D v σ := by
   obtain ⟨n, hn, rfl⟩ := List.mem_iff_getElem.1 ha
-  have hn' : n < U_d.constructors.length := by simpa using hn
+  have hn' : n < U_d.constructors.length := by simpa [declAltsEx] using hn
   have hc : U_d.constructors[n] = U_d.ctor n := by simp [TypeDecl.ctor, List.getElem?_eq_getElem hn']
-  simp only [List.getElem_mapIdx, hc, List.mem_map] at hσ
-  obtain ⟨υ, hυ, rfl⟩ := hσ
-  obtain ⟨hcons, hF⟩ := forg_field hD hU hυ
-  have hC : U_d.ctor n ∈ U_d.constructors := by rw [← hc]; exact List.getElem_mem hn'
-  refine cp_shareR (hc := hcons) (hD.ctor_wfVariance hU n hυ)
-    (fun k y r => nl_forget hD k hF rfl k le_rfl ∅ subset_rfl k y r le_rfl)
-    (hcons.1 _ hC _ hυ).1 h₀ fun k b r => ?_
-  simp only [declTy]
-  split
-  · rename_i j hj
-    have hjl := tyIdx_lt hj
-    obtain ⟨hlt, hjn', -⟩ := List.findIdx?_eq_some_iff_getElem.1 hj
-    have hjn : U_d.typeVars[j].name = b := by simpa using hjn'
-    by_cases hjσ : j < σs.length
-    · rw [getD_lt _ hjσ]
-      exact hargs j hjσ ⟨hjl, n, k, υ, hυ, hjn ▸ r⟩
-    · exact absurd (lt_of_lt_of_le hjl hl) hjσ
-  · rename_i hnone
-    exfalso
-    obtain ⟨i, hi, he, -⟩ := rch_variance hD r.rch rfl (hD.ctor_wfVariance hU n hυ) (by decide)
-    have := List.findIdx?_eq_none_iff.1 hnone (U_d.typeVars[i].name) (List.mem_map_of_mem (List.getElem_mem hi))
-    simp [he] at this
+  have heq := declAltsEx_getElem U_d ss sks a₀ as σs hn'
+  have hmem : ∀ (alt' : NomAlt A BCLeaf Shape) (e : alt' = (declAltsEx U_d ss sks a₀ as σs)[n]'hn)
+      (γs : Fin alt'.exCount → A), σ ∈ alt'.inst γs → Cp D v σ := by
+    intro alt' e γs hmem'
+    rw [heq] at e; subst e
+    rw [declAltsEx_inst U_d ss sks a₀ as σs hn' γs] at hmem'
+    obtain ⟨υ, hυ, rfl⟩ := List.mem_map.1 hmem'
+    have hυ' : υ ∈ (U_d.ctor n).types := hc ▸ hυ
+    obtain ⟨hcons, hF⟩ := forg_field hD hU hυ'
+    have hC : U_d.ctor n ∈ U_d.constructors := by rw [← hc]; exact List.getElem_mem hn'
+    refine cp_shareR (hc := hcons) (n := n) (hD.ctor_wfVariance hU n hυ')
+      (fun k y r => nl_forget hD k hF rfl k le_rfl ∅ subset_rfl k y r le_rfl)
+      (hcons.1 _ hC _ hυ').1 h₀ fun k b r => ?_
+    simp only [declTy]
+    split
+    · rename_i j hj
+      have hjl := tyIdx_lt hj
+      obtain ⟨hlt, hjn', -⟩ := List.findIdx?_eq_some_iff_getElem.1 hj
+      have hjn : U_d.typeVars[j].name = b := by simpa using hjn'
+      by_cases hjσ : j < σs.length
+      · rw [getD_lt _ hjσ]
+        exact hargs j hjσ ⟨hjl, n, k, υ, hυ', hjn ▸ r⟩
+      · exact absurd (lt_of_lt_of_le hjl hl) hjσ
+    · rename_i hnone
+      exfalso
+      obtain ⟨i, hi, he, -⟩ := rch_variance hD r.rch rfl (hD.ctor_wfVariance hU n hυ') (by decide)
+      have := List.findIdx?_eq_none_iff.1 hnone (U_d.typeVars[i].name) (List.mem_map_of_mem (List.getElem_mem hi))
+      simp [he] at this
+  exact hmem _ rfl γs hσ
 
 theorem Cp.complete [AdtsDecls D] (hD : D.WellFormed) {v : W} {σ : Sh A} (h : Cp D v σ) : σ.complete (dead v) := by
   intro g
@@ -210,11 +218,12 @@ theorem Cp.complete [AdtsDecls D] (hD : D.WellFormed) {v : W} {σ : Sh A} (h : C
     cases h with
     | base hc => exact hc (.variant ha hm g)
     | variant hall => exact ih (hall _ ha _ hm)
+  | ex he g _ => cases h with | base hc => exact hc (.ex he g)
   | nom ha hm g ih =>
     cases h with
     | base hc => exact hc (.nom ha hm g)
     | nom hU hl h₀ hargs =>
-      rw [unfold_adt hU] at ha
+      rw [unfoldEx_adt hU] at ha
       exact ih (cp_fields hD hU hl h₀ hargs ha hm)
 
 end Cp

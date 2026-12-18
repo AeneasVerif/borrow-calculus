@@ -136,13 +136,17 @@ We give the rules for statement evaluation below.
         quad forall k, thin n_k < #dfield($T_d$, "constructors").#kw("length")$,
       $forall n < #dfield($T_d$, "constructors").#kw("length"),
         thin exists k, thin n_k = n$,
-      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
-        #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
+      $forall k, thin #pfreshv($#dconsexists($T_d$, $n_k$).#kw("length")$, $#ov($gamma_(k,l)$)$, $#plfts($Gamma$)$)
+        quad Gamma_k = #lextend($Gamma$, $#ov($gamma_(k,l)$)$, $emptyset$)$,
+      $forall k, thin #dconsexists($T_d$, $n_k$) != [] arrow.r.double #pnoshared($Omega$, $pi$)$,
+      $forall k, thin sigma_k = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
+        #dat($T_d$, "typeVars", $j$) |-> tau_j,
+        #dconsexistsat($T_d$, $n_k$, $l$) |-> gamma_(k,l)}$,
       $forall k, thin #jwrite($Omega$, $pi$,
         tcons($Tau$, $n_k$, $#ov($tau_j$)$,
-          $(#tsubst($sigma$, $#dfield(dcons($T_d$, $n_k$), "fields")$))$),
+          $(#tsubst($sigma_k$, $#dfield(dcons($T_d$, $n_k$), "fields")$))$),
         $Omega_k$)
-        and #jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
+        and #jevalblock($cal(D)$, $Delta$, $Gamma_k$, $Omega_k$,
           $b_k$, $#kw("Out")_k$) and #kw("Out")_k subset.eq #kw("Out")$,
       $#jevalstmt($cal(D)$, $Delta$, $Gamma$, $Omega$,
         $#ematch($p$, $| #ov($#dcons($Tau$, $n_k$) arrow.r b_k$)$)$,
@@ -247,6 +251,30 @@ We give the rules for statement evaluation below.
   ),
   caption: [Statement evaluation rules],
 ) <fig-statement-eval>
+
+*No shared place:*
+For now, we do not allow unfolding ADTs with existential lifetimes in
+shared places (under shared loans or shared borrows). This is captured
+by the $#pnoshared($Omega$, $pi$)$ premise of _Eval-Match-Adt_: if the
+ADT contains existential lifetimes, then we forbid the projection from
+dereferencing shared borrows or entering shared loans:
+#[
+  #show math.equation: set block(breakable: true)
+$
+  #pnoshared($Omega$, $#tpath($i$, $Pi$)$) &::= #pnoshared($#elookup($Omega$, $i$)$, $Pi$) \
+  #pnoshared($tau$, $#pempty$) &::= #kw("true") \
+  #pnoshared($#tbox($tau$)$, $* :: Pi$) &::= #pnoshared($tau$, $Pi$) \
+  #pnoshared($#tmutb($alpha^?$, $tau_p$, $tau_c$)$, $* :: Pi$) &::= #pnoshared($tau_c$, $Pi$) \
+  #pnoshared($#tshrb($alpha^?$, $tau$)$, $* :: Pi$) &::= #kw("false") \
+  #pnoshared($#tshrl($alpha^?$, $tau$)$, $#ploan :: Pi$) &::= #kw("false") \
+  #pnoshared($#tmutl($alpha^?$, $tau$)$, $#ploan :: Pi$) &::= #pnoshared($tau$, $Pi$) \
+  #pnoshared($#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$, $#ploan :: Pi$)
+    &::= #pnoshared($tau_c$, $Pi$) \
+  #pnoshared($(#ov($tau_i$))$, $.i :: Pi$) &::= #pnoshared($tau_i$, $Pi$) \
+  #pnoshared($#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon_f$)$)$, $.f :: Pi$)
+    &::= #pnoshared($upsilon_f$, $Pi$)
+$
+]
 
 #info[#link(<fig-statement-eval>)[_Eval-Match-Adt_]
 updates the expanded constructor application at $pi$:

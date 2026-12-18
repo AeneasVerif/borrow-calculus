@@ -19,7 +19,10 @@ open BorrowCheck.PL.Logic (PLHeapGS WpGS wp stateInterp curEnv pointsTo)
 open Iris Iris.BI
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
   {Γ : LftCtx} {v τ' : Ty} {ps P : List Proj} {ps' Pi : PathElems} {k : Capa}
 
 local notation "T" => tProp GF CI
@@ -50,7 +53,7 @@ theorem placeI_derefMutBorrow (hE : ClExists GF CI interpI) {α : Lifetime} {τ_
     rw [e]
     have hF := focus_edit_xQ (GF := GF) (Loc := PLoc) (g := g) (b := .mutBorrow (ι.shapeOf τ_p) (ι.shapeOf τ_c))
       (C := shareIn ι τ_c) (P := shareIn ι τ_p) (a := ι.lft (some α)) (L := ι.layoutOf τ_c) (ℓ := ℓ)
-    refine (clG_alive hα).trans <| (clG_mono ((sep_assoc.2.trans (sep_mono_left hF)).trans IslandsG.upd_frame_r)).trans <|
+    refine (clG_openable hα).trans <| (clG_mono ((sep_assoc.2.trans (sep_mono_left hF)).trans IslandsG.upd_frame_r)).trans <|
       clG_run.trans <| (BIUpdate.mono ?_).trans BIUpdate.trans
     refine (clG_mono sep_exists_right.1).trans <| (clG_exists hE).trans <| exists_elim fun ℓ₁ => ?_
     refine (clG_mono sep_exists_right.1).trans <| (clG_exists hE).trans <| exists_elim fun l => ?_
@@ -125,7 +128,7 @@ theorem placeI_derefMutBorrow (hE : ClExists GF CI interpI) {α : Lifetime} {τ_
       have hX := seen_edit_x (GF := GF) (Loc := PLoc) (Bk := Bk) (b := .mutBorrow (ι.shapeOf τ_p) (ι.shapeOf τ_c))
         (C := shareIn ι τ_c) (P := shareIn ι τ_p) (a := ι.lft (some α)) (L := ι.layoutOf τ_c) (ℓ := ℓ)
       iintro HCl
-      ihave HCl := (clGo_alive hα) $$ HCl
+      ihave HCl := (clGo_openable hα) $$ HCl
       ihave HCl := (clGo_mono ((sep_assoc.2.trans (sep_mono_left hX)).trans
         (IslandsG.upd_frame_r (interp := interpI)))) $$ HCl
       imod clGo_run $$ HCl with HCl
@@ -145,7 +148,7 @@ theorem placeI_derefMutBorrow (hE : ClExists GF CI interpI) {α : Lifetime} {τ_
     have hX := seen_edit_x (GF := GF) (Loc := PLoc) (Bk := Bk) (b := .mutBorrow (ι.shapeOf τ_p) (ι.shapeOf τ_c))
       (C := shareIn ι τ_c) (P := shareIn ι τ_p) (a := ι.lft (some α)) (L := ι.layoutOf τ_c) (ℓ := ℓ)
     iintro ⟨HS, HCl⟩
-    ihave HCl := (clGo_alive hα) $$ HCl
+    ihave HCl := (clGo_openable hα) $$ HCl
     ihave HCl := (clGo_mono ((sep_assoc.2.trans (sep_mono_left hX)).trans
       (IslandsG.upd_frame_r (interp := interpI)))) $$ HCl
     imod clGo_run $$ HCl with HCl

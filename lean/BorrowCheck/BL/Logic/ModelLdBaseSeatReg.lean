@@ -375,9 +375,183 @@ theorem LvlDom.step {m : NMap (ℚ × C)} {st st' : St W C} (hD : LvlDom m st) {
       exact ⟨i', hi', hp'.trans hp⟩,
     fun s h => hD.2 s (hs.get_ne_none_rev h)⟩
 
+/-- Extra invariant stacked beside the seats inside `regXSeat` / `regXSeatM`.
+    Default instance (`regXExtraEmp`): `EP P_O _ := ⌜P_O = ∅⌝`, `OpenCap := Unit`, `KeyExtra := emp`. -/
+class RegXExtra (GF : BundledGFunctors) (W C : Type) [Islands.IWorld W] [Codes W C] [DecidableEq C]
+    [RegG GF W C] [Laws W C] where
+  EP : Finset (End C) → St W C → IProp GF
+  EInit : W → IProp GF
+  KeyExtra : Slot → IProp GF := fun _ => emp
+  ClaimExtra : Slot → IProp GF := fun _ => emp
+  keyExtra_affine : ∀ s, Affine (KeyExtra s) := by intro _; infer_instance
+  claimExtra_affine : ∀ s, Affine (ClaimExtra s) := by intro _; infer_instance
+  /-- Extra resource read off `interp c w f` (without consuming it) before storing `(c, f)`
+      in `lend`, `put`, `lendShow`, or `show_in`. Default: `fun _ _ => emp`. -/
+  StoreFact : C → Finset (End C) → IProp GF := fun _ _ => emp
+  OpenCap : Type
+  OpenR : OpenCap → IProp GF
+  OpenOk : OpenCap → Atom → Prop
+  KillCap : Type
+  KillR : KillCap → IProp GF
+  KillOk : KillCap → W → Finset Atom → Prop
+  ep_views : ∀ P_O st v, EP P_O { st with views := v } = EP P_O st
+  ep_init : ∀ w, EInit w ⊢ |==> EP ∅ ⟨w, ∅, [], [], 1, []⟩
+  ep_nobusy : ∀ P_O st, EP P_O st ⊢ ⌜∀ e ∈ P_O, ∀ t, e ≠ .busy t⌝
+  ep_constrain : ∀ {P_O : Finset (End C)} {st : St W C} {a b : Atom},
+    ¬ Islands.IWorld.dead st.w b → ¬ Islands.IWorld.sealed st.w b →
+    EP P_O st ⊢ |==> EP P_O { st with w := Islands.IWorld.constrain st.w a b }
+  ep_kill : ∀ {P_O : Finset (End C)} {st : St W C} {J : NMap (Slot × C × Finset (End C))}
+    {A : Finset Atom} {κ : KillCap},
+    KillOk κ st.w A → InvLog st (fun t c => ∃ f, (t, c, f) ∈ IssF J) → st.ExactAll → P_O ⊆ st.O →
+    ghost_map_auth (RegG.γF GF) (DFrac.own 1) J ∗ EP P_O st ∗ KillR κ ⊢
+      |==> (⌜∀ s i, st.get s = some i → i.stage ≠ .gone → i.stage ≠ .opened → i.keyed = true →
+          Islands.Newly st.w (Islands.IWorld.kill st.w A.toList) s.atom →
+          (∀ e ∈ st.O \ P_O, ReadyNewX (fun t c => ∃ f, (t, c, f) ∈ IssF J) (Islands.IWorld.dead st.w)
+            (Islands.IWorld.kill st.w A.toList) (Islands.Newly st.w (Islands.IWorld.kill st.w A.toList)) e) →
+          (i.kind = .key .edit →
+            Sat (fun t c => ∃ f, (t, c, f) ∈ IssF J) (Islands.IWorld.dead st.w)
+              (Islands.IWorld.kill st.w A.toList) i.code i.prom) ∧
+          (i.kind = .key .own → ∃ R, Codes.unf (W := W) (fun t c => ∃ f, (t, c, f) ∈ IssF J)
+            (Islands.IWorld.dead st.w) i.code R ∧
+            Codes.le (Islands.IWorld.kill st.w A.toList) R i.prom ∧
+            ∀ v', Islands.IWorld.le (Islands.IWorld.kill st.w A.toList) v' → Codes.settles v' R)⌝ ∗
+        ghost_map_auth (RegG.γF GF) (DFrac.own 1) J ∗ EP P_O (st.kill A) ∗ KillR κ)
+  ep_lend : ∀ {P_O : Finset (End C)} {st : St W C} {a : Atom} {c p : C} {f : Finset (End C)}
+    {κ : OpenCap} {P_in : IProp GF},
+    OpenOk κ a → ¬ Islands.IWorld.sealed st.w a → InvXR st → st.LendPre a c c p f →
+    Disjoint f P_O → P_O ⊆ st.O → (P_in ⊢ StoreFact c f ∗ True) →
+    EP P_O st ∗ OpenR κ ∗ P_in ⊢
+      |==> (EP P_O (st.lend a c c p f) ∗ OpenR κ ∗ KeyExtra ⟨a, st.next⟩ ∗ ClaimExtra ⟨a, st.next⟩ ∗ P_in)
+  ep_lendShow : ∀ {P_O : Finset (End C)} {st : St W C} {a : Atom} {c : C} {f : Finset (End C)}
+    {P_in : IProp GF},
+    InvXR st → st.LendPre a c c c f → Disjoint f P_O → P_O ⊆ st.O → (P_in ⊢ StoreFact c f ∗ True) →
+    EP P_O st ∗ P_in ⊢
+      |==> (EP P_O ((st.lend a c c c f).share ⟨a, st.next⟩ ⟨.key .edit, c, c, .stored c f, true⟩) ∗
+        KeyExtra ⟨a, st.next⟩ ∗ P_in)
+  ep_take_key : ∀ {P_O : Finset (End C)} {st : St W C} {s : Slot} {i : Isl C} {c : C} {f : Finset (End C)}
+    {κ : OpenCap}, OpenOk κ s.atom → ¬ Islands.IWorld.sealed st.w s.atom → InvXR st →
+    st.TakePre s i .key c f → i.keyEnd s ∉ P_O → P_O ⊆ st.O →
+    EP P_O st ∗ OpenR κ ∗ KeyExtra s ⊢ |==> (EP P_O (st.take s i .key c f) ∗ OpenR κ ∗ KeyExtra s)
+  ep_take_other : ∀ {P_O : Finset (End C)} {st : St W C} {s : Slot} {i : Isl C} {P : Port C} {c : C}
+    {f : Finset (End C)}, P ≠ .key → InvXR st → st.TakePre s i P c f →
+    Disjoint (Port.toks s i P) P_O → P_O ⊆ st.O →
+    EP P_O st ∗ (match P with
+      | .key => KeyExtra s | .view _ => emp | .claim => ClaimExtra s | .shown => KeyExtra s
+      | .both => iprop(KeyExtra s ∗ ClaimExtra s)) ⊢ |==> EP P_O (st.take s i P c f)
+  ep_put_key : ∀ {P_O : Finset (End C)} {L : Slot → C → Prop} {st : St W C} {s : Slot} {i : Isl C}
+    {c₀ c' : C} {f f' : Finset (End C)} {P_in : IProp GF},
+    InvXR st → i.kind = .key .edit → st.PutPreX L s i .key c₀ f c' c' f' →
+    Disjoint f' P_O → P_O ⊆ st.O → (P_in ⊢ StoreFact c' f' ∗ True) →
+    EP P_O st ∗ P_in ⊢ |==> (EP P_O (st.put s i .key c' c' f') ∗ P_in)
+  ep_unread : ∀ {P_O : Finset (End C)} {L : Slot → C → Prop} {st : St W C} {s : Slot} {i : Isl C}
+    {q c : C} {f : Finset (End C)}, InvXR st → st.PutPreX L s i (.view q) c f c c f → P_O ⊆ st.O →
+    EP P_O st ⊢ |==> EP P_O (st.put s i (.view q) c c f)
+  ep_gout : ∀ {P_O : Finset (End C)} {st : St W C} {s : Slot} {i : Isl C} {c : C} {f : Finset (End C)},
+    InvXR st → st.get s = some i → i.kind = .show → i.stage = .stored c f →
+    i.keyEnd s ∈ st.O → i.keyEnd s ∉ P_O → P_O ⊆ st.O →
+    EP P_O st ∗ KeyExtra s ⊢ |==> (EP P_O (st.take s i .key c f) ∗ KeyExtra s)
+  ep_gin : ∀ {P_O : Finset (End C)} {st : St W C} {s : Slot} {i : Isl C} {c' : C} {f' : Finset (End C)}
+    {P_in : IProp GF},
+    InvXR st → st.get s = some i → i.kind = .show → i.stage = .opened →
+    f' ⊆ st.O.erase (.busy s) → Codes.fits (W := W) c' f' → Disjoint f' P_O → P_O ⊆ st.O →
+    (P_in ⊢ StoreFact c' f' ∗ True) →
+    EP P_O st ∗ P_in ⊢ |==> (EP P_O (st.put s i .key c' c' f') ∗ P_in)
+  ep_own_mark : ∀ {P_O : Finset (End C)} {L : Slot → C → Prop} {st : St W C} {s : Slot} {i : Isl C}
+    {κ : OpenCap}, OpenOk κ s.atom → ¬ Islands.IWorld.sealed st.w s.atom → InvXR st →
+    i.kind = .key .edit → st.RetagPreX L s i .own → i.keyEnd s ∉ P_O → P_O ⊆ st.O →
+    EP P_O st ∗ OpenR κ ∗ KeyExtra s ⊢ |==> (EP P_O (st.retag s i .own) ∗ OpenR κ ∗ KeyExtra s)
+  ep_retag_other : ∀ {P_O : Finset (End C)} {L : Slot → C → Prop} {st : St W C} {s : Slot} {i : Isl C}
+    {m : Mode}, (m = .inert ∨ i.kind = .key .own ∧ m = .edit) → InvXR st →
+    st.RetagPreX L s i m → i.keyEnd s ∉ P_O → P_O ⊆ st.O →
+    EP P_O st ⊢ |==> EP P_O (st.retag s i m)
+  ep_drop : ∀ {P_O : Finset (End C)} {st : St W C} {s : Slot} {i : Isl C},
+    InvXR st → st.DropPre s i → i.keyEnd s ∉ P_O → P_O ⊆ st.O →
+    EP P_O st ⊢ |==> EP P_O (st.drop s i)
+  ep_dropClaim : ∀ {P_O : Finset (End C)} {st : St W C} {s : Slot} {p : C},
+    InvXR st → st.DropClaimPre s p → End.claim s p ∉ P_O → P_O ⊆ st.O →
+    EP P_O st ⊢ |==> EP P_O (st.dropClaim s p)
+  ep_dropShow : ∀ {P_O : Finset (End C)} {L : Slot → C → Prop} {st : St W C} {s : Slot} {i : Isl C},
+    InvXR st → st.DropShowPreX L s i → End.show s i.code ∉ P_O → P_O ⊆ st.O →
+    EP P_O st ⊢ |==> EP P_O (st.dropShow s i)
+
+attribute [instance] RegXExtra.keyExtra_affine RegXExtra.claimExtra_affine
+
+/-- Extra token payload consumed by `ep_take_other` for port `P`. -/
+abbrev RegXExtra.portExtra {GF : BundledGFunctors} {W C : Type} [Islands.IWorld W] [Codes W C]
+    [DecidableEq C] [RegG GF W C] [Laws W C] [RegXExtra GF W C] (s : Slot) : Port C → IProp GF
+  | .key => RegXExtra.KeyExtra (GF := GF) (W := W) (C := C) s
+  | .view _ => emp
+  | .claim => RegXExtra.ClaimExtra (GF := GF) (W := W) (C := C) s
+  | .shown => RegXExtra.KeyExtra (GF := GF) (W := W) (C := C) s
+  | .both => iprop(RegXExtra.KeyExtra (GF := GF) (W := W) (C := C) s ∗
+      RegXExtra.ClaimExtra (GF := GF) (W := W) (C := C) s)
+
+/-- Soundness obligation linking an interpretation `interp` to `RegXExtra.StoreFact` (default `True`
+    for `regXExtraEmp`; instantiated from `ExBindInterp` for `regXExtraEx`). -/
+class StoreBindReq (GF : BundledGFunctors) (W C : Type) [Islands.IWorld W] [Codes W C]
+    [DecidableEq C] [RegG GF W C] [Laws W C] [RegXExtra GF W C]
+    (interp : C → W → LPropI GF C) : Prop where
+  store_bind : ∀ c w f, interp c w f ⊢ RegXExtra.StoreFact (GF := GF) (W := W) c f ∗ True
+
+instance (priority := low) regXExtraEmp {GF : BundledGFunctors} {W C : Type} [Islands.IWorld W] [Codes W C]
+    [DecidableEq C] [RegG GF W C] [Laws W C] :
+    RegXExtra GF W C where
+  EP P_O _ := iprop(⌜P_O = ∅⌝)
+  EInit _ := emp
+  OpenCap := Unit
+  OpenR _ := emp
+  OpenOk _ _ := True
+  KillCap := Unit
+  KillR _ := emp
+  KillOk _ _ _ := True
+  ep_views _ _ _ := rfl
+  ep_init _ := BIUpdate.intro.trans (BIUpdate.mono (pure_intro rfl))
+  ep_nobusy _ _ := pure_mono fun h e he => by rw [h] at he; cases he
+  ep_constrain _ _ := BIUpdate.intro
+  ep_kill {P_O st J A _} _ hI hE _ := by
+    iintro ⟨HJ, %hPO, HK⟩
+    subst hPO
+    imodintro
+    iframe HJ HK
+    isplitr
+    · ipureintro
+      intro s i hi _ hop hkd hN hO
+      have hK : st.KillPreX (fun t c => ∃ f, (t, c, f) ∈ IssF J) A := fun e he => hO e (by simpa using he)
+      have hr := kill_key hI hE hK s i hi (hI.part.key_here s i hi hkd hop)
+      constructor
+      · intro hm
+        unfold Isl.keyEnd at hr; rw [hm] at hr
+        obtain ⟨R, hR, -, hle⟩ := hr
+        exact ⟨R, hR, hle hN⟩
+      · intro hm
+        unfold Isl.keyEnd at hr; rw [hm] at hr
+        obtain ⟨R, hR, -, hle⟩ := hr
+        obtain ⟨h1, h2⟩ := hle hN
+        exact ⟨R, hR, h1, h2⟩
+    · ipureintro; rfl
+  ep_lend _ _ _ _ _ _ _ := by iintro ⟨H1, H2, H3⟩; imodintro; iframe H1 H2 H3
+  ep_lendShow _ _ _ _ _ := by iintro ⟨H1, H2⟩; imodintro; iframe H1 H2
+  ep_take_key _ _ _ _ _ _ := BIUpdate.intro
+  ep_take_other {P_O st s i P c f} _ _ _ _ _ := by
+    cases P <;> exact sep_elim_left.trans BIUpdate.intro
+  ep_put_key _ _ _ _ _ _ := BIUpdate.intro
+  ep_unread _ _ _ := BIUpdate.intro
+  ep_gout _ _ _ _ _ _ _ := BIUpdate.intro
+  ep_gin _ _ _ _ _ _ _ _ _ := BIUpdate.intro
+  ep_own_mark _ _ _ _ _ _ _ := BIUpdate.intro
+  ep_retag_other _ _ _ _ _ := BIUpdate.intro
+  ep_drop _ _ _ _ := BIUpdate.intro
+  ep_dropClaim _ _ _ _ := BIUpdate.intro
+  ep_dropShow _ _ _ _ := BIUpdate.intro
+
+instance (priority := low) storeBindReqEmp {GF : BundledGFunctors} {W C : Type} [Islands.IWorld W]
+    [Codes W C] [DecidableEq C] [RegG GF W C] [Laws W C] {interp : C → W → LPropI GF C} :
+    @StoreBindReq GF W C _ _ _ _ _ regXExtraEmp interp :=
+  ⟨fun _ _ _ => emp_sep.2.trans (sep_mono_right true_intro)⟩
+
 /-- The seats as the extra invariant: the authority over the level map, `InvSeat2` at its levels, the map's domain is
-    the table with the islands' promises, and every entry as a persistent token. -/
-@[instance_reducible] def regXSeat : RegX GF W C where
+    the table with the islands' promises, and every entry as a persistent token, paired with `RegXExtra` in `XP`. -/
+@[instance_reducible] def regXSeat [RegXExtra GF W C] : RegX GF W C where
   X st := iprop(∃ m : NMap (ℚ × C), ghost_map_auth (RegG.γL GF) (DFrac.own 1) m ∗
     ⌜InvSeat2 (lvlOf m) st ∧ LvlDom m st⌝ ∗ LvlAll m)
   XInit _ := ghost_map_auth (RegG.γL GF) (DFrac.own 1) (∅ : NMap (ℚ × C))
@@ -398,6 +572,23 @@ theorem LvlDom.step {m : NMap (ℚ × C)} {st st' : St W C} (hD : LvlDom m st) {
     iexists m
     iframe H HL
     ipureintro; exact ⟨hI.step hX hs, hD.step hs⟩
+  XP P_O st := iprop((∃ m : NMap (ℚ × C), ghost_map_auth (RegG.γL GF) (DFrac.own 1) m ∗
+    ⌜InvSeat2 (lvlOf m) st ∧ LvlDom m st⌝ ∗ LvlAll m) ∗ RegXExtra.EP P_O st)
+  XPInit w := iprop(ghost_map_auth (RegG.γL GF) (DFrac.own 1) (∅ : NMap (ℚ × C)) ∗ RegXExtra.EInit (C := C) w)
+  xp_init w := by
+    iintro ⟨H, HE⟩
+    imod (RegXExtra.ep_init (GF := GF) (W := W) (C := C) w) $$ HE with HE
+    imodintro
+    iframe HE
+    iexists ∅
+    iframe H
+    isplitr
+    · ipureintro
+      exact ⟨invSeat2_empty _ w, ⟨fun s l p h => (by rw [get?_empty] at h; cases h), fun s h => (by simp [St.get] at h)⟩⟩
+    · unfold LvlAll
+      iintro !> %s %l %p %h
+      rw [get?_empty] at h; cases h
+  xp_nobusy P_O st := sep_elim_right.trans (RegXExtra.ep_nobusy P_O st)
 
 /-- The guard's resource at the footprint `f` of the new content: a cell at the seat, or a head end in `f` at the seat
     at a higher level. -/
@@ -413,9 +604,13 @@ theorem lvlOf_insert {m : NMap (ℚ × C)} {s t : Slot} {l : ℚ} {p : C} :
   · subst h; simp
   · rw [if_neg (fun e => h (Slot.nat_inj.1 e)), if_neg h]
 
-theorem regXSeat_X {st : St W C} : (@RegX.X GF W C _ _ _ regXSeat st) =
+theorem regXSeat_X [RegXExtra GF W C] {st : St W C} : (@RegX.X GF W C _ _ _ regXSeat st) =
     iprop(∃ m : NMap (ℚ × C), ghost_map_auth (RegG.γL GF) (DFrac.own 1) m ∗
       ⌜InvSeat2 (lvlOf m) st ∧ LvlDom m st⌝ ∗ LvlAll m) := rfl
+
+theorem regXSeat_XP [RegXExtra GF W C] {P_O : Finset (End C)} {st : St W C} :
+    (@RegX.XP GF W C _ _ _ regXSeat P_O st) =
+      iprop((@RegX.X GF W C _ _ _ regXSeat st) ∗ RegXExtra.EP P_O st) := rfl
 
 /-- The head end's level, read off the authority: `SeatG0` gives `Seated` at the map's levels, the head end being the
     only one of the footprint. -/
@@ -436,7 +631,7 @@ theorem seatG0_seated {m : NMap (ℚ × C)} {lvl : Slot → ℚ} {st : St W C} {
     exact ⟨hev', by rw [hl, hle]; exact hlt, hlive⟩
 
 /-- The obligation of `lend` at the seats: the new island gets the level `l` with its promise. -/
-theorem seat_lend_obl (l : ℚ) {st : St W C} {a : Atom} {c p : C} {f : Finset (End C)} (hX : InvXR st)
+theorem seat_lend_obl [RegXExtra GF W C] (l : ℚ) {st : St W C} {a : Atom} {c p : C} {f : Finset (End C)} (hX : InvXR st)
     (hpre : st.LendPre a c c p f) (hΦ : celled c ∧ seat c = seat p) (hU : HeadUniq c f) :
     (@RegX.X GF W C _ _ _ regXSeat st) ∗ SeatG0 (GF := GF) l (seat p) c f ⊢
       |==> ((@RegX.X GF W C _ _ _ regXSeat (st.lend a c c p f)) ∗ LvlM ⟨a, st.next⟩ l p) := by
@@ -498,7 +693,7 @@ theorem seat_lend_obl (l : ℚ) {st : St W C} {a : Atom} {c p : C} {f : Finset (
 
 /-- The obligation of a `put` at the key at the seats: the island keeps its level `l`. The seat `x` of the guard is
     the promise's (a key) or the code's (a show key; equal by (s1), the island being opened). -/
-theorem seat_put_obl (l : ℚ) {st : St W C} {s : Slot} {i : Isl C} {c₀ c' : C} {f f' : Finset (End C)} {x : X} {p : C}
+theorem seat_put_obl [RegXExtra GF W C] (l : ℚ) {st : St W C} {s : Slot} {i : Isl C} {c₀ c' : C} {f f' : Finset (End C)} {x : X} {p : C}
     (hX : InvXR st) (hpre : st.PutPre s i .key c₀ f c' c' f') (hx : x = seat i.prom ∨ x = seat i.code)
     (hΦ : celled c' ∧ seat c' = x) (hU : HeadUniq c' f') :
     (@RegX.X GF W C _ _ _ regXSeat st) ∗ (LvlM s l p ∗ SeatG0 (GF := GF) l x c' f') ⊢

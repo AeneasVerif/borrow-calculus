@@ -329,7 +329,7 @@ theorem Serves.callTy {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx} {x : W} 
       (fun α hα => hsub (hαlive α hα)) hclosed hsatm (hlivek Γm hsub) (hliveout Γm hsub)
   exact ⟨Γm, γ, f_d, lγ, hmm, hle, hsub, hal, hγ, hf,
     callArgs_of_pin hD hf hγ htv hγσ hγτ ha hpin hwV hγV hαlen (fun α hα => hsub (hαlive α hα)) hclosed hsatm,
-    hlen, hl, hin, hcons, hargs, hout⟩
+    hlen, hl, hin, hcons, hargs, hout.1⟩
 
 end Serves
 

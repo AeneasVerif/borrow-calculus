@@ -143,16 +143,18 @@ theorem chase_issueLR (A : C → End C → Prop) {st : St W C} (hwf : WellFounde
 section Law
 
 variable {X : Type} [SeatCodes C X] [DecidableEq X] [∀ x c, Decidable (SeatCodes.cellAt (C := C) x c)]
+  [RegXExtra GF W C]
 
 local instance regXSeatLdH : RegX GF W C := regXSeat
 
-theorem x_seat_keep {st : St W C} :
-    RegX.X (GF := GF) st ⊢ ⌜∃ lvl : Slot → ℚ, InvSeat2 lvl st⌝ ∗ RegX.X (GF := GF) st := by
-  rw [regXSeat_X]
-  iintro ⟨%m, H, %⟨hI, hD⟩, #HL⟩
+theorem x_seat_keep {P_O : Finset (End C)} {st : St W C} :
+    RegX.XP (GF := GF) P_O st ⊢ ⌜∃ lvl : Slot → ℚ, InvSeat2 lvl st⌝ ∗ RegX.XP (GF := GF) P_O st := by
+  rw [regXSeat_XP, regXSeat_X]
+  iintro ⟨⟨%m, H, %⟨hI, hD⟩, #HL⟩, HE⟩
   isplitl []
   · ipureintro; exact ⟨_, hI⟩
-  · iexists m
+  · iframe HE
+    iexists m
     iframe H HL
     ipureintro; exact ⟨hI, hD⟩
 
@@ -161,7 +163,7 @@ variable (interp : C → W → LPropI GF C)
 /-- `regLR_ghostC` with the seats' invariant of the state. -/
 theorem regLR_ghostCS {w : W} {O : Finset (End C)} {kx n : Nat} {S : List Slot} {P Q : IProp GF} (hk : kx ≤ 1)
     (h : ∀ (ls : LSt W C) (Z : NMap (Ct C)) (J : NMap (Slot × C × Finset (End C))),
-      ls.st.w = w → ls.st.O = O → LInvV ls → ls.I = IssI Z → ls.F = IssF J → ls.ep = n → ls.opn = capStk kx S →
+      ls.st.w = w → O ⊆ ls.st.O → LInvV ls → ls.I = IssI Z → ls.F = IssF J → ls.ep = n → ls.opn = capStk kx S →
       (∃ lvl : Slot → ℚ, InvSeat2 lvl ls.st) →
       ⊢ ghost_map_auth (RegLG.γI GF) (DFrac.own 1) Z -∗ ghost_map_auth (RegG.γF GF) (DFrac.own 1) J -∗ P -∗
         |==> ∃ (I' : Set (Ct C)) (F' : Set (Slot × C × Finset (End C))) (Z' : NMap (Ct C))
@@ -171,20 +173,20 @@ theorem regLR_ghostCS {w : W} {O : Finset (End C)} {kx n : Nat} {S : List Slot} 
     ⊢ RegLR interp w O -∗ iprop(CapE (GF := GF) (C := C) kx n S ∗ P) -∗
       |==> (RegLR interp w O ∗ iprop(CapE (GF := GF) (C := C) kx n S ∗ Q)) := by
   unfold RegLR
-  iintro ⟨%ls, %H, %V, %Z, %J, %E, %hh, HH, HV, HZ, HJ, HE, HG, Hc, HX⟩ ⟨HK, HP⟩
-  obtain ⟨hw, hO, hL, hA, hI, hF, hE0, hE1⟩ := hh
+  iintro ⟨%ls, %P_O, %H, %V, %Z, %J, %E, %hh, HH, HV, HZ, HJ, HE, HG, Hc, HX⟩ ⟨HK, HP⟩
+  obtain ⟨hw, hO, hdP, hL, hA, hI, hF, hE0, hE1⟩ := hh
   icases (gate_opn hk hE0 hE1) $$ HE HG HK with ⟨%hc, HE, HG, HK⟩
   icases x_seat_keep $$ HX with ⟨%hS, HX⟩
-  imod (h ls Z J hw hO hL hI hF hc.1 hc.2 hS) $$ HZ HJ HP with ⟨%I', %F', %Z', %J', %hh', HZ, HJ, HQ⟩
+  imod (h ls Z J hw (hO ▸ Finset.subset_union_left) hL hI hF hc.1 hc.2 hS) $$ HZ HJ HP with ⟨%I', %F', %Z', %J', %hh', HZ, HJ, HQ⟩
   obtain ⟨hL', hI', hF'⟩ := hh'
   have hGL : GateLR (GF := GF) ls ⊢ GateLR { ls with I := I', F := F' } := .rfl
   icases hGL $$ HG with HG
   imodintro
   iframe HQ HK
-  iexists { ls with I := I', F := F' }, H, V, Z', J', E
+  iexists { ls with I := I', F := F' }, P_O, H, V, Z', J', E
   iframe HH HV HZ HJ HE HG Hc HX
   ipureintro
-  exact ⟨hw, hO, hL', hA, hI', hF', hE0, hE1⟩
+  exact ⟨hw, hO, hdP, hL', hA, hI', hF', hE0, hE1⟩
 
 /-- I-18 on `RegLR`: the head chase at the head `A`, whose successors the seats' levels make well founded. -/
 theorem fz_chase_lawLR (A : W → C → End C → Prop)

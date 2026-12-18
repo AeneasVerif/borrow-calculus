@@ -212,6 +212,59 @@ theorem satV_con {σs τs : List (Share CAtom K B)} {b : B} {n : Nat} {alts : Li
     (pure_intro fun ℓ => ResLaws.con_con hl fun i h₁ h₂ => hs i h₁ h₂ (LocGeom.cfield ℓ n i))
     (sep_mono_right (leS_tuple_fields.2.trans (leS_con_variant hm))))
 
+/-- P′: an existential constructor re-packed from its fields. -/
+theorem satF_exCon {ats : List CAtom} {σs τs : List (Share CAtom K B)} {b : B} {n : Nat} {ℓ : Loc} :
+    ([∗list] i ↦ σ;τ ∈ σs;τs, SatF (GF := GF) ((σ, LocGeom.cfield ℓ n i) : LCode Loc K B) (τ, LocGeom.cfield ℓ n i))
+      ⊢@{T} SatF ((.ex ats (.variant b [(n, σs)]), ℓ) : LCode Loc K B) (.ex ats (.variant b [(n, τs)]), ℓ) := by
+  refine satFs_open.trans (exists_elim fun ρs => exists_elim fun Zs => exists_elim fun Ds =>
+    pure_elim_left fun ⟨hl, hs⟩ => ?_)
+  unfold SatF
+  exact exists3_intro' ((.ex ats (.variant b [(n, ρs)]), ℓ) : LCode Loc K B) Zs Ds
+    (and_intro (pure_intro (ResLaws.con_ex hl hs)) (sep_mono_right
+      (((leF_tuple_fields (ℓ := LocGeom.cfield ℓ n 0) (LocGeom.cfield ℓ n)).2).trans leF_ex_con)))
+
+/-- P′: an existential constructor value re-packed from its fields. -/
+theorem satV_exCon {ats : List CAtom} {σs τs : List (Share CAtom K B)} {b : B} {n : Nat} :
+    ([∗list] σ;τ ∈ σs;τs, SatV (GF := GF) (Loc := Loc) σ τ) ⊢@{T}
+      SatV (.ex ats (.variant b [(n, σs)])) (.ex ats (.variant b [(n, τs)])) := by
+  refine satVs_open.trans (exists_elim fun ρs => exists_elim fun Zs => exists_elim fun Ds =>
+    pure_elim_left fun ⟨hl, hs⟩ => ?_)
+  unfold SatV
+  exact exists3_intro' (.ex ats (.variant b [(n, ρs)])) Zs Ds (and_intro
+    (pure_intro fun ℓ => ResLaws.con_ex hl fun i h₁ h₂ => hs i h₁ h₂ (LocGeom.cfield ℓ n i))
+    (sep_mono_right (leS_tuple_fields.2.trans leS_ex_con)))
+
+/-- Packing a constructor's `SatF` under an existential wrapper. -/
+theorem satF_pack_ex {ats : List CAtom} {σs τs : List (Share CAtom K B)} {b : B} {n : Nat} {ℓ : Loc} :
+    SatF (GF := GF) ((.variant b [(n, σs)], ℓ) : LCode Loc K B) (.variant b [(n, τs)], ℓ) ⊢@{T}
+      SatF ((.ex ats (.variant b [(n, σs)]), ℓ) : LCode Loc K B) (.ex ats (.variant b [(n, τs)]), ℓ) := by
+  refine satF_openAt.trans (exists_elim fun r => exists_elim fun Zs => exists_elim fun Ds =>
+    pure_elim_left fun hu => ?_)
+  obtain ⟨ρs, e, hl, hs⟩ := ResLaws.inv_con hu
+  simp only [Prod.mk.injEq, and_true] at e
+  subst e
+  unfold SatF
+  refine exists3_intro' ((.ex ats (.variant b [(n, ρs)]), ℓ) : LCode Loc K B) Zs Ds
+    (and_intro (pure_intro (ResLaws.con_ex hl hs)) (sep_mono_right ?_))
+  exact fact_mono fun _ h => ⟨rfl, leHf_ex_con (by
+    obtain ⟨-, τs', hmem, hf⟩ := con_leHf_variant_iff.1 h.2
+    rw [List.mem_singleton] at hmem
+    cases hmem
+    exact hf)⟩
+
+/-- Unpacking a constructor's `SatF` from an existential wrapper. -/
+theorem satF_unpack_ex {ats ats' : List CAtom} {σs τs : List (Share CAtom K B)} {b : B} {n : Nat} {ℓ : Loc} :
+    SatF (GF := GF) ((.ex ats (.variant b [(n, σs)]), ℓ) : LCode Loc K B) (.ex ats' (.variant b [(n, τs)]), ℓ) ⊢@{T}
+      SatF ((.variant b [(n, σs)], ℓ) : LCode Loc K B) (.variant b [(n, τs)], ℓ) := by
+  refine satF_openAt.trans (exists_elim fun r => exists_elim fun Zs => exists_elim fun Ds =>
+    pure_elim_left fun hu => ?_)
+  obtain ⟨ρs, e, hl, hs⟩ := ResLaws.inv_exCon hu
+  simp only [Prod.mk.injEq, and_true] at e
+  subst e
+  unfold SatF
+  exact exists3_intro' ((.variant b [(n, ρs)], ℓ) : LCode Loc K B) Zs Ds
+    (and_intro (pure_intro (ResLaws.con_con hl hs)) (sep_mono_right leF_ex_con_inv))
+
 /-- A reader moves `SatF` along a map of unfoldings that keeps the order. -/
 theorem satF_map {c c' p q : LCode Loc K B} (F : Share CAtom K B → LCode Loc K B)
     (hF : ∀ L D r, Codes.unf (W := World) L D c (r, c.2) → Codes.unf (W := World) L D c' (F r))
@@ -291,9 +344,18 @@ theorem ptr {b : B} {σ₀ : Share CAtom K B} (h : UnfV Loc (.ptr b σ₀) R) :
   · exact ⟨σ₀, congrArg Prod.fst e, .inl rfl⟩
   · exact ⟨.pin y ρ, congrArg Prod.fst e, .inr ⟨y, X, ρ, rfl, rfl, ResLaws.layout h'⟩⟩
 
+theorem ex {ats : List CAtom} {σ₀ : Share CAtom K B} (h : UnfV Loc (.ex ats σ₀) R) :
+    R = .ex ats σ₀ ∨ ∃ b n σs ρs, σ₀ = .variant b [(n, σs)] ∧ R = .ex ats (.variant b [(n, ρs)]) ∧
+      ρs.length = σs.length := by
+  obtain ⟨ℓ⟩ := (LocGeom.nonempty : Nonempty Loc)
+  obtain ⟨_, _, h⟩ := h
+  rcases ResLaws.inv_ex (h ℓ) with e | ⟨b, n, σs, ρs, eσ, e, hl, -⟩
+  · exact .inl (congrArg Prod.fst e)
+  · exact .inr ⟨b, n, σs, ρs, eσ, congrArg Prod.fst e, hl⟩
+
 /-- The heads a value can have. -/
 def _root_.BorrowCheck.BL.RawI.ValHead {K B : Type} : Share CAtom K B → Prop
-  | .val _ | .empty _ | .tuple _ | .variant .. | .ptr .. | .fn .. => True
+  | .val _ | .empty _ | .tuple _ | .variant .. | .ptr .. | .fn .. | .ex .. => True
   | _ => False
 
 theorem valHead (h : UnfV Loc σ R) (hv : ValHead σ) :
@@ -313,6 +375,10 @@ theorem valHead (h : UnfV Loc σ R) (hv : ValHead σ) :
   | ptr b σ₀ =>
     obtain ⟨ρ, rfl, -⟩ := h.ptr
     refine ⟨by exact trivial, by simp [Share.Void], ?_, ?_⟩ <;> intros <;> contradiction
+  | ex ats σ₀ =>
+    rcases h.ex with rfl | ⟨b, n, σs, ρs, rfl, rfl, -⟩
+    · refine ⟨hv, id, ?_, ?_⟩ <;> intros <;> contradiction
+    · refine ⟨by exact trivial, by simp [Share.Void], ?_, ?_⟩ <;> intros <;> contradiction
   | _ => exact hv.elim
 
 end UnfV
@@ -354,6 +420,9 @@ inductive Moved : Share CAtom K B → Share CAtom K B → Prop
   | con {b : B} {n : Nat} {σs' σs : List (Share CAtom K B)} (hl : σs'.length = σs.length)
       (h : ∀ i (h₁ : i < σs'.length) (h₂ : i < σs.length), Moved σs'[i] σs[i]) :
       Moved (.variant b [(n, σs')]) (.variant b [(n, σs)])
+  | ex {ats : List CAtom} {b : B} {n : Nat} {σs' σs : List (Share CAtom K B)} (hl : σs'.length = σs.length)
+      (h : ∀ i (h₁ : i < σs'.length) (h₂ : i < σs.length), Moved σs'[i] σs[i]) :
+      Moved (.ex ats (.variant b [(n, σs')])) (.ex ats (.variant b [(n, σs)]))
   | pin {x : Nat} {σ' σ : Share CAtom K B} : Moved σ' σ → Moved σ' (.pin x σ)
 
 theorem Moved.nil : Moved (K := K) (B := B) (.tuple []) (.tuple []) := .tuple rfl fun _ h => absurd h (by simp)
@@ -372,6 +441,12 @@ theorem Moved.toCon {σs' σs : List (Share CAtom K B)} {b : B} {n : Nat} (h : M
   cases h with
   | tuple hl hs => exact .con hl hs
 
+theorem Moved.toEx {ats : List CAtom} {σs' σs : List (Share CAtom K B)} {b : B} {n : Nat}
+    (h : Moved (.tuple σs') (.tuple σs)) :
+    Moved (.ex ats (.variant b [(n, σs')])) (.ex ats (.variant b [(n, σs)])) := by
+  cases h with
+  | tuple hl hs => exact .ex hl hs
+
 theorem forall₂_of_getElem {α β : Type _} {r : α → β → Prop} :
     ∀ {l₁ : List α} {l₂ : List β}, l₁.length = l₂.length →
       (∀ i (h₁ : i < l₁.length) (h₂ : i < l₂.length), r l₁[i] l₂[i]) → List.Forall₂ r l₁ l₂
@@ -386,6 +461,7 @@ theorem Moved.le {σ' σ : Share CAtom K B} (h : Moved σ' σ) (w : World) : w �
   | val | empty | ptr | fn => exact leHf_refl w _
   | tuple hl _ ih => exact leHf_tuple (forall₂_of_getElem hl ih)
   | con hl _ ih => exact con_leHf_variant List.mem_cons_self (forall₂_of_getElem hl ih)
+  | ex hl _ ih => exact leHf_ex_con (forall₂_of_getElem hl ih)
   | pin _ ih => exact leHf_trans ih leHf_pin
 
 theorem moved_unf {L : Slot → LCode Loc K B → Prop} {D : Atom → Prop} {σ' σ : Share CAtom K B} (h : Moved σ' σ) :
@@ -423,6 +499,18 @@ theorem moved_unf {L : Slot → LCode Loc K B → Prop} {D : Atom → Prop} {σ'
     choose f hf₁ hf₂ using hf
     refine ⟨.variant b [(n, List.ofFn fun i : Fin σs.length => f i i.2)], .con (by simp [hlρ]) fun i h₁ h₂ => ?_,
       fun ℓ₂ => ResLaws.con_con (by simp [hl]) fun i h₁ h₂ => ?_⟩
+    · simpa using hf₁ i (by simpa using h₁)
+    · simpa using hf₂ i (hl ▸ h₁) (LocGeom.cfield ℓ₂ n i)
+  | @ex ats b n σs' σs hl _ ih =>
+    intro ℓ R hu
+    obtain ⟨ρs, rfl, hlρ, hs⟩ := ResLaws.inv_exCon hu
+    have hf : ∀ i (hi : i < σs.length), ∃ R' : Share CAtom K B, Moved R' (ρs[i]'(hlρ ▸ hi)) ∧
+        ∀ ℓ₂ : Loc, Codes.unf (W := World) L D (((σs'[i]'(hl ▸ hi)), ℓ₂) : LCode Loc K B) (R', ℓ₂) :=
+      fun i hi => ih i (hl ▸ hi) hi (hs i hi (hlρ ▸ hi))
+    choose f hf₁ hf₂ using hf
+    refine ⟨.ex ats (.variant b [(n, List.ofFn fun i : Fin σs.length => f i i.2)]),
+      .ex (by simp [hlρ]) fun i h₁ h₂ => ?_,
+      fun ℓ₂ => ResLaws.con_ex (by simp [hl]) fun i h₁ h₂ => ?_⟩
     · simpa using hf₁ i (by simpa using h₁)
     · simpa using hf₂ i (hl ▸ h₁) (LocGeom.cfield ℓ₂ n i)
   | pin _ ih =>

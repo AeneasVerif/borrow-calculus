@@ -176,6 +176,7 @@ inductive Share.Over {A K B : Type} (P : A → Prop) : Share A K B → Prop
   | nom {b : B} {kc : K} {ats : List A} {σs : List (Share A K B)} : (∀ a ∈ ats, P a) → (∀ σ ∈ σs, Share.Over P σ) →
       Share.Over P (.nom b kc ats σs)
   | fn {n : FnNode K} {ats : List A} {b : B} : (∀ a ∈ ats, P a) → Share.Over P (.fn n ats b)
+  | ex {ats : List A} {σ : Share A K B} : (∀ a ∈ ats, P a) → Share.Over P σ → Share.Over P (.ex ats σ)
 
 mutual
 /-- The share of layout `L` that holds no value: the empty variant at every leaf. -/
@@ -653,7 +654,244 @@ def declAlts (T_d : TypeDecl) (ss : List Shape) (sks : List Ty) (a₀ : A) (as :
       (declCa T_d sks as)
       (declTy T_d ss σs) fun _ _ => default))
 
-/-- One unfolding of `T⟨a₀ :: as, σs⟩` at the code `.adt T ss`: its declaration's constructors. -/
+/-- The index of an existential lifetime of a constructor. -/
+def _root_.BorrowCheck.BC.Constructor.exIdx (C : Constructor) (β : Lifetime) : Option Nat :=
+  C.exists.findIdx? fun γ => decide (γ = β)
+
+/-- A declaration's lifetimes read in `Fin C.exists.length ⊕ A`: declared lifetime parameters map to
+    `Sum.inr`, existential lifetimes `C.exists[l]` map to `Sum.inl ⟨l, _⟩`, and everything else maps
+    to `Sum.inr a₀`. -/
+def declLftEx (T_d : TypeDecl) (C : Constructor) (a₀ : A) (as : List A) :
+    Option Lifetime → Fin C.exists.length ⊕ A
+  | none => .inr a₀
+  | some β => match T_d.lftIdx β with
+    | some i => .inr (as.getD i a₀)
+    | none => match C.exIdx β with
+      | some l => if hl : l < C.exists.length then .inl ⟨l, hl⟩ else .inr a₀
+      | none => .inr a₀
+
+/-- A declaration's lifetimes read in `A` with concrete existential witnesses `γs : Fin C.exists.length → A`. -/
+def declLftExists (T_d : TypeDecl) (C : Constructor) (a₀ : A) (as : List A)
+    (γs : Fin C.exists.length → A) : Option Lifetime → A
+  | none => a₀
+  | some β => match T_d.lftIdx β with
+    | some i => as.getD i a₀
+    | none => match C.exIdx β with
+      | some l => if hl : l < C.exists.length then γs ⟨l, hl⟩ else a₀
+      | none => a₀
+
+theorem elim_declLftEx (T_d : TypeDecl) (C : Constructor) (a₀ : A) (as : List A)
+    (γs : Fin C.exists.length → A) (x : Option Lifetime) :
+    Sum.elim γs id (declLftEx T_d C a₀ as x) = declLftExists T_d C a₀ as γs x := by
+  cases x with
+  | none => rfl
+  | some β =>
+    simp only [declLftEx, declLftExists]
+    cases T_d.lftIdx β with
+    | some i => rfl
+    | none =>
+      cases C.exIdx β with
+      | none => rfl
+      | some l => dsimp only; split_ifs <;> rfl
+
+theorem declLftExists_zero (T_d : TypeDecl) (C : Constructor) (h0 : C.exists.length = 0)
+    (a₀ : A) (as : List A) (γs : Fin C.exists.length → A) (x : Option Lifetime) :
+    declLftExists T_d C a₀ as γs x = declLft T_d a₀ as x := by
+  cases x with
+  | none => rfl
+  | some β =>
+    simp only [declLftExists, declLft]
+    cases T_d.lftIdx β with
+    | some i => rfl
+    | none =>
+      cases C.exIdx β with
+      | none => rfl
+      | some l =>
+        have hnl : ¬ l < C.exists.length := by omega
+        simp [hnl]
+
+/-- The constructors of a declaration as `NomAlt`s (with existential lifetimes bound in `Fin C.exists.length`). -/
+def declAltsEx (T_d : TypeDecl) (ss : List Shape) (sks : List Ty) (a₀ : A) (as : List A)
+    (σs : List (Share A BCLeaf Shape)) : List (NomAlt A BCLeaf Shape) :=
+  T_d.constructors.mapIdx fun n C =>
+    ⟨n, C.exists.length,
+      C.types.map (shareR
+        (declLftEx T_d C a₀ (as.take (as.length - declCodeLen sks)))
+        (declShp T_d ss) (declCk T_d sks)
+        (fun a => (declCa T_d sks as a).map Sum.inr)
+        (fun a => (declTy T_d ss σs a).map Sum.inr)
+        fun _ _ => default)⟩
+
+/-- One unfolding of `T⟨a₀ :: as, σs⟩` at the code `.adt T ss`: its declaration's constructors as `NomAlt`s. -/
+def nomUnfoldEx [Adts] : Shape → BCLeaf → List A → List (Share A BCLeaf Shape) →
+    List (NomAlt A BCLeaf Shape)
+  | .adt T ss, k, a₀ :: as, σs => match Adts.decl T with
+    | some T_d => declAltsEx T_d ss k.argSks a₀ as σs
+    | none => []
+  | _, _, _, _ => []
+
+theorem declAltsEx_getElem (T_d : TypeDecl) (ss : List Shape) (sks : List Ty) (a₀ : A) (as : List A)
+    (σs : List (Share A BCLeaf Shape)) {n : Nat} (hn : n < T_d.constructors.length) :
+    (declAltsEx T_d ss sks a₀ as σs)[n]'(by simp [declAltsEx, hn]) =
+      ⟨n, T_d.constructors[n].exists.length,
+        T_d.constructors[n].types.map (shareR
+          (declLftEx T_d T_d.constructors[n] a₀ (as.take (as.length - declCodeLen sks)))
+          (declShp T_d ss) (declCk T_d sks)
+          (fun a => (declCa T_d sks as a).map Sum.inr)
+          (fun a => (declTy T_d ss σs a).map Sum.inr)
+          fun _ _ => default)⟩ := by
+  simp [declAltsEx]
+
+theorem declAltsEx_inst (T_d : TypeDecl) (ss : List Shape) (sks : List Ty) (a₀ : A) (as : List A)
+    (σs : List (Share A BCLeaf Shape)) {n : Nat} (hn : n < T_d.constructors.length)
+    (γs : Fin (T_d.constructors[n]).exists.length → A) :
+    (⟨n, T_d.constructors[n].exists.length,
+        T_d.constructors[n].types.map (shareR
+          (declLftEx T_d T_d.constructors[n] a₀ (as.take (as.length - declCodeLen sks)))
+          (declShp T_d ss) (declCk T_d sks)
+          (fun a => (declCa T_d sks as a).map Sum.inr)
+          (fun a => (declTy T_d ss σs a).map Sum.inr)
+          fun _ _ => default)⟩ : NomAlt A BCLeaf Shape).inst γs =
+      (T_d.constructors[n]).types.map (shareR
+        (declLftExists T_d T_d.constructors[n] a₀ (as.take (as.length - declCodeLen sks)) γs)
+        (declShp T_d ss) (declCk T_d sks) (declCa T_d sks as) (declTy T_d ss σs) fun _ _ => default) := by
+  simp only [NomAlt.inst, List.map_map]
+  refine List.map_congr_left fun υ _ => ?_
+  change (shareR (declLftEx T_d T_d.constructors[n] a₀ (as.take (as.length - declCodeLen sks)))
+      (declShp T_d ss) (declCk T_d sks)
+      (fun a => (declCa T_d sks as a).map Sum.inr)
+      (fun a => (declTy T_d ss σs a).map Sum.inr)
+      (fun _ _ => default) υ).map (Sum.elim γs id) = _
+  refine (shareR_map (g := Sum.elim γs id) (fun x => ?_) (fun a => ?_) (fun a => ?_) υ).symm
+  · exact (elim_declLftEx T_d T_d.constructors[n] a₀ (as.take (as.length - declCodeLen sks)) γs x).symm
+  · simp [List.map_map]
+  · simp [Share.map_comp]
+
+theorem declAltsEx_allZero_iff (T_d : TypeDecl) (ss : List Shape) (sks : List Ty) (a₀ : A) (as : List A)
+    (σs : List (Share A BCLeaf Shape)) :
+    NomAlt.allZero (declAltsEx T_d ss sks a₀ as σs) = true ↔ ∀ C ∈ T_d.constructors, C.exists = [] := by
+  rw [NomAlt.allZero_iff]
+  constructor
+  · intro h C hC
+    obtain ⟨n, hn, rfl⟩ := List.getElem_of_mem hC
+    have hm : (declAltsEx T_d ss sks a₀ as σs)[n]'(by simp [declAltsEx, hn]) ∈ declAltsEx T_d ss sks a₀ as σs :=
+      List.getElem_mem _
+    have h0 := h _ hm
+    simp only [declAltsEx, List.getElem_mapIdx] at h0
+    exact List.eq_nil_of_length_eq_zero h0
+  · intro h alt halt
+    obtain ⟨n, hn, rfl⟩ := List.getElem_of_mem halt
+    have hn' : n < T_d.constructors.length := by simpa [declAltsEx] using hn
+    simp only [declAltsEx, List.getElem_mapIdx]
+    simp [h _ (List.getElem_mem hn')]
+
+theorem declAltsEx_toPlain_eq (T_d : TypeDecl) (ss : List Shape) (sks : List Ty) (a₀ : A) (as : List A)
+    (σs : List (Share A BCLeaf Shape)) (hz : ∀ C ∈ T_d.constructors, C.exists = []) :
+    NomAlt.toPlain (declAltsEx T_d ss sks a₀ as σs) = declAlts T_d ss sks a₀ as σs := by
+  have hgen : ∀ (k : Nat) (cs : List Constructor), (∀ C ∈ cs, C.exists = []) →
+      NomAlt.toPlain (cs.mapIdx fun i C =>
+        (⟨k + i, C.exists.length,
+          C.types.map (shareR (declLftEx T_d C a₀ (as.take (as.length - declCodeLen sks)))
+            (declShp T_d ss) (declCk T_d sks)
+            (fun a => (declCa T_d sks as a).map Sum.inr)
+            (fun a => (declTy T_d ss σs a).map Sum.inr)
+            fun _ _ => default)⟩ : NomAlt A BCLeaf Shape)) =
+      cs.mapIdx fun i C =>
+        (k + i, C.types.map (shareR (declLft T_d a₀ (as.take (as.length - declCodeLen sks)))
+          (declShp T_d ss) (declCk T_d sks) (declCa T_d sks as) (declTy T_d ss σs) fun _ _ => default)) := by
+    intro k cs
+    induction cs generalizing k with
+    | nil => intro _; rfl
+    | cons C cs ih =>
+      intro hcs
+      have h0 : C.exists.length = 0 := by simp [hcs C (List.mem_cons_self ..)]
+      simp only [List.mapIdx_cons, NomAlt.toPlain, List.filterMap_cons, h0, ↓reduceDIte, List.cons.injEq]
+      refine ⟨?_, ?_⟩
+      · simp only [Prod.mk.injEq, true_and, NomAlt.inst0, NomAlt.inst, List.map_map]
+        refine List.map_congr_left fun υ _ => ?_
+        let γ0 : Fin C.exists.length → A := fun i => (h0 ▸ i).elim0
+        change (shareR (declLftEx T_d C a₀ (as.take (as.length - declCodeLen sks)))
+            (declShp T_d ss) (declCk T_d sks)
+            (fun a => (declCa T_d sks as a).map Sum.inr)
+            (fun a => (declTy T_d ss σs a).map Sum.inr)
+            (fun _ _ => default) υ).map (Sum.elim γ0 id) = _
+        refine (shareR_map (g := Sum.elim γ0 id) (fun x => ?_) (fun a => ?_) (fun a => ?_) υ).symm
+        · exact (elim_declLftEx T_d C a₀ (as.take (as.length - declCodeLen sks)) γ0 x).trans
+            (declLftExists_zero T_d C h0 a₀ (as.take (as.length - declCodeLen sks)) γ0 x) |>.symm
+        · simp [List.map_map]
+        · simp [Share.map_comp]
+      · have h1 : ∀ i : Nat, k + (i + 1) = (k + 1) + i := fun i => by omega
+        have hL : List.mapIdx (fun i C' =>
+            (⟨k + (i + 1), C'.exists.length,
+              C'.types.map (shareR (declLftEx T_d C' a₀ (as.take (as.length - declCodeLen sks)))
+                (declShp T_d ss) (declCk T_d sks)
+                (fun a => (declCa T_d sks as a).map Sum.inr)
+                (fun a => (declTy T_d ss σs a).map Sum.inr)
+                fun _ _ => default)⟩ : NomAlt A BCLeaf Shape)) cs =
+          List.mapIdx (fun i C' =>
+            (⟨(k + 1) + i, C'.exists.length,
+              C'.types.map (shareR (declLftEx T_d C' a₀ (as.take (as.length - declCodeLen sks)))
+                (declShp T_d ss) (declCk T_d sks)
+                (fun a => (declCa T_d sks as a).map Sum.inr)
+                (fun a => (declTy T_d ss σs a).map Sum.inr)
+                fun _ _ => default)⟩ : NomAlt A BCLeaf Shape)) cs := by
+          refine List.ext_getElem (by simp) fun i _ _ => by simp [h1 i]
+        have hR : List.mapIdx (fun i C' =>
+            (k + (i + 1), C'.types.map (shareR (declLft T_d a₀ (as.take (as.length - declCodeLen sks)))
+              (declShp T_d ss) (declCk T_d sks) (declCa T_d sks as) (declTy T_d ss σs) fun _ _ => default))) cs =
+          List.mapIdx (fun i C' =>
+            ((k + 1) + i, C'.types.map (shareR (declLft T_d a₀ (as.take (as.length - declCodeLen sks)))
+              (declShp T_d ss) (declCk T_d sks) (declCa T_d sks as) (declTy T_d ss σs) fun _ _ => default))) cs := by
+          refine List.ext_getElem (by simp) fun i _ _ => by simp [h1 i]
+        rw [hL, hR]
+        exact ih (k + 1) fun C' hC' => hcs C' (List.mem_cons_of_mem _ hC')
+  simpa [declAltsEx, declAlts] using hgen 0 T_d.constructors hz
+
+theorem declAltsEx_map {A' : Type} (ρ : A → A') (T_d : TypeDecl) (ss : List Shape) (sks : List Ty) (a₀ : A)
+    (as : List A) (σs : List (Share A BCLeaf Shape)) :
+    declAltsEx T_d ss sks (ρ a₀) (as.map ρ) (σs.map (Share.map ρ)) =
+      (declAltsEx T_d ss sks a₀ as σs).map (NomAlt.map ρ) := by
+  unfold declAltsEx
+  refine List.ext_getElem (by simp) fun n h₁ h₂ => ?_
+  simp only [List.getElem_mapIdx, List.getElem_map]
+  refine congrArg (NomAlt.mk n T_d.constructors[n].exists.length) ?_
+  simp only [List.map_map]
+  refine List.map_congr_left fun υ _ => shareR_map (g := Sum.map id ρ) (fun x => ?_) (fun a => ?_) (fun a => ?_) υ
+  · rcases x with _ | β
+    · rfl
+    · simp only [declLftEx, List.length_map, ← List.map_take]
+      cases T_d.lftIdx β with
+      | some i =>
+        simp only [List.getD_eq_getElem?_getD, List.getElem?_map]
+        cases (List.take _ as)[i]? <;> rfl
+      | none =>
+        cases T_d.constructors[n].exIdx β with
+        | none => rfl
+        | some l => dsimp only; split_ifs <;> rfl
+  · simp only [declCa, List.length_map]
+    split
+    · rw [← List.map_drop, List.blocks_map]
+      simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.map_map]
+      rename_i j _; cases (List.blocks _ _)[j]? <;> simp [Function.comp_def]
+    · simp
+  · simp only [declTy]
+    split
+    · simp only [List.getD_eq_getElem?_getD, List.getElem?_map, Share.map_comp]
+      rename_i j _; cases σs[j]? with
+      | none => simp [Share.map_none]
+      | some σ =>
+        simp only [Option.map_some, Option.getD_some, Share.map_comp]
+        rfl
+    · simp [Share.map_none]
+
+theorem nomUnfoldEx_map [Adts] {A' : Type} (ρ : A → A') (b : Shape) (k : BCLeaf) (as : List A)
+    (σs : List (Share A BCLeaf Shape)) :
+    nomUnfoldEx b k (as.map ρ) (σs.map (Share.map ρ)) = (nomUnfoldEx b k as σs).map (NomAlt.map ρ) := by
+  rcases b with _ | _ | _ | _ | _ | _ | ⟨T, ss⟩ | _ <;> rcases as with _ | ⟨a₀, as⟩ <;> try rfl
+  simp only [nomUnfoldEx, List.map_cons]
+  split <;> [exact declAltsEx_map ρ _ _ _ _ _ _; rfl]
+
+/-- One unfolding of `T⟨a₀ :: as, σs⟩` at the code `.adt T ss`: its declaration's constructors (legacy plain form). -/
 def nomUnfold [Adts] : Shape → BCLeaf → List A → List (Share A BCLeaf Shape) →
     List (Nat × List (Share A BCLeaf Shape))
   | .adt T ss, k, a₀ :: as, σs => match Adts.decl T with
@@ -702,8 +940,8 @@ instance FromBC.instLeafBC [Adts] : Leaf BCLeaf Shape where
     | .item _ _ => .ofShape (Ty.tuple []).shape
     | .ty _ sh => .ofShape sh
     | .args _ => .ofShape (Ty.tuple []).shape
-  unfold := nomUnfold
-  unfold_map := nomUnfold_map
+  unfoldEx := nomUnfoldEx
+  unfoldEx_map := nomUnfoldEx_map
   isRef | .box _ => false | _ => true
 
 @[simp] theorem FromBC.isRef_box [Adts] (s : Shape) : Leaf.isRef (K := BCLeaf) (Shape.box s) = false := rfl

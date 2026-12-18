@@ -20,7 +20,9 @@ open BorrowCheck.PL.Logic (PLHeapGS WpGS wp stateInterp curEnv pointsTo)
 open Iris Iris.BI
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
 
 local notation "T" => tProp GF CI
 
@@ -75,7 +77,7 @@ theorem stmt_free [IslandsFin GF (LCode PLoc BCLeaf Shape) interpI] (hD : D.Well
         · isplitl []; iexact Hle; iexact HO
         imod H with ⟨%ℓ₁, Hp, Htk, Hc⟩
         ihave Htk := (show boxTok (GF := GF) (K := BCK) (.box (ι.shapeOf τ)) ℓ₁ ⊢@{T} Timed.liftI (Mem.blk ℓ₁) by
-          unfold boxTok; rw [if_neg (by simp)]) $$ Htk
+          unfold boxTok; rw [ite_eq_right (by simp)]) $$ Htk
         imodintro
         iexists (ℓ', X, ℓ₁), g
         isplitl []

@@ -30,6 +30,9 @@ inductive ResPos : LCode Loc K B → LCode Loc K B → Prop
   | ptr {c : LCode Loc K B} {b : B} {y : Nat} {σ : Share CAtom K B} {ℓ ℓ' : Loc} :
       LocGeom.addr ℓ' = y → ResPos c (.ptr b (.pin y σ), ℓ) → ResPos c (σ, ℓ')
   | pin {c : LCode Loc K B} {y : Nat} {σ : Share CAtom K B} {ℓ : Loc} : ResPos c (.pin y σ, ℓ) → ResPos c (σ, ℓ)
+  | ex {c : LCode Loc K B} {ats : List CAtom} {b : B} {n : Nat} {σs : List (Share CAtom K B)} {ℓ : Loc}
+      (i : Nat) (h : i < σs.length) :
+      ResPos c (.ex ats (.variant b [(n, σs)]), ℓ) → ResPos c (σs[i], LocGeom.cfield ℓ n i)
   | content {c : LCode Loc K B} {C P σ : Share CAtom K B} {e : Slot} {ℓ : Loc} :
       ResPos c (.life (.edit C P) e σ, ℓ) → ResPos c (C, ℓ)
   | cont {c : LCode Loc K B} {C P σ : Share CAtom K B} {e : Slot} {ℓ : Loc} :
@@ -50,6 +53,9 @@ inductive TopPath : LCode Loc K B → LCode Loc K B → Prop
   | ptr {c : LCode Loc K B} {b : B} {y : Nat} {σ : Share CAtom K B} {ℓ ℓ' : Loc} :
       LocGeom.addr ℓ' = y → TopPath c (.ptr b (.pin y σ), ℓ) → TopPath c (σ, ℓ')
   | pin {c : LCode Loc K B} {y : Nat} {σ : Share CAtom K B} {ℓ : Loc} : TopPath c (.pin y σ, ℓ) → TopPath c (σ, ℓ)
+  | ex {c : LCode Loc K B} {ats : List CAtom} {b : B} {n : Nat} {σs : List (Share CAtom K B)} {ℓ : Loc}
+      (i : Nat) (h : i < σs.length) :
+      TopPath c (.ex ats (.variant b [(n, σs)]), ℓ) → TopPath c (σs[i], LocGeom.cfield ℓ n i)
   | cont {c : LCode Loc K B} {C P σ : Share CAtom K B} {e : Slot} {ℓ : Loc} :
       TopPath c (.life (.edit C P) e σ, ℓ) → TopPath c (σ, ℓ)
 
@@ -75,6 +81,7 @@ theorem TopPath.top {c q : LCode Loc K B} (h : TopPath c q) {e : EndL Loc K B} (
   | con i hi _ ih => exact ih (.con i hi ht)
   | ptr hy _ ih => exact ih (.ptr hy ht)
   | pin _ ih => exact ih (.pin ht)
+  | ex i hi _ ih => exact ih (.ex i hi ht)
   | cont _ ih => exact ih (.cont ht)
 
 /-- A position `Res⁻` enters is at the top, or inside the code an end at the top carries. -/
@@ -98,6 +105,10 @@ theorem ResPos.split {c q : LCode Loc K B} (h : ResPos c q) :
     rcases ih with h | ⟨e, ce, ht, he, hp⟩
     · exact .inl (.pin h)
     · exact .inr ⟨e, ce, ht, he, .pin hp⟩
+  | ex i hi _ ih =>
+    rcases ih with h | ⟨e, ce, ht, he, hp⟩
+    · exact .inl (.ex i hi h)
+    · exact .inr ⟨e, ce, ht, he, .ex i hi hp⟩
   | @content C P σ a ℓ _ ih =>
     rcases ih with h | ⟨e, ce, ht, he, hp⟩
     · exact .inr ⟨.key a .edit (C, ℓ) (P, ℓ), (C, ℓ), h.top (.key .edit nofun), rfl, .refl⟩
@@ -136,6 +147,7 @@ theorem resC_of_res {S : LCode Loc K B → Prop} {w : World} {L : Slot → LCode
     | con hl _ ih => exact fun c₀ h₀ hp => .con hl fun i h₁ h₂ => ih i h₁ h₂ c₀ h₀ (.con i h₁ hp)
     | ptr hy _ ih => exact fun c₀ h₀ hp => .ptr hy (ih c₀ h₀ (.ptr hy hp))
     | pin _ ih => exact fun c₀ h₀ hp => .pin (ih c₀ h₀ (.pin hp))
+    | ex hl _ ih => exact fun c₀ h₀ hp => .ex hl fun i h₁ h₂ => ih i h₁ h₂ c₀ h₀ (.ex i h₁ hp)
     | edit _ ih => exact fun c₀ h₀ hp => .edit (ih c₀ h₀ (.content hp))
     | editD hd _ _ ih ih' => exact fun c₀ h₀ hp => .editD hd (ih c₀ h₀ (.content hp)) (ih' c₀ h₀ (.cont hp))
     | @claim t P R₁ c' ℓ hd hL hl hlay hn _ ih =>

@@ -39,6 +39,18 @@ def MatchSg (X Y : Rel W A K B) (v : W) : Head A K B → Head A K B → Prop
         (∀ u, v ≤ u → dead u a → X u C C') ∧ PayCl X v σ σ'
   | .read T L, .read T' L' => L = L' ∧ LeR v T T'
   | .fn n as b, .fn n' as' b' => b = b' ∧ FnNode.Le v n as n' as'
+  | .ex as b alts, .ex as' b' alts' =>
+      b = b' ∧ AtomsEq v as as' ∧ ∀ a ∈ alts, ∃ a' ∈ alts', a.1 = a'.1 ∧ List.Forall₂ (Y v) a.2 a'.2
+  | .ex as b alts, .nom b' nalts =>
+      b = b' ∧ ∀ a ∈ alts, ∃ alt ∈ nalts, a.1 = alt.tag ∧ as.length = alt.exCount ∧ 0 < alt.exCount ∧
+        ∃ γs : Fin alt.exCount → A, AtomsEq v as (List.ofFn γs) ∧ List.Forall₂ (Y v) a.2 (alt.inst γs)
+  | .variant b alts, .nom b' nalts =>
+      b = b' ∧ ∀ a ∈ alts, ∃ alt ∈ nalts, a.1 = alt.tag ∧ ∃ h0 : alt.exCount = 0,
+        List.Forall₂ (Y v) a.2 (alt.inst0 h0)
+  | .nom b nalts, .nom b' nalts' =>
+      b = b' ∧ ∀ alt ∈ nalts, ∃ alt' ∈ nalts', alt.tag = alt'.tag ∧
+        ∃ hm : alt.exCount = alt'.exCount, ∀ γs : Fin alt.exCount → A,
+          List.Forall₂ (Y v) (alt.inst γs) (alt'.inst (hm ▸ γs))
   | _, _ => False
 
 def MatchRg (X Y : Rel W A K B) (v : W) (h h' : Head A K B) : Prop :=
@@ -50,17 +62,33 @@ theorem matchSg_imp_on {X₁ Y₁ X₂ Y₂ : Rel W A K B} {v : W} {h h' : Head 
     (HP : ∀ x y, p x → p y → PayCl X₁ v x y → PayCl X₂ v x y)
     (m : MatchSg X₁ Y₁ v h h') : MatchSg X₂ Y₂ v h h' := by
   cases h <;> cases h' <;> simp only [MatchSg] at m ⊢
-  all_goals first
-    | exact m
-    | exact forall₂_imp_mem m fun x hx y hy r => HY x y (h1 x hx) (h2 y hy) r
-    | exact ⟨m.1, m.2.1, m.2.2.imp_left (HY _ _ (h1 _ rfl) (h2 _ rfl))⟩
-    | exact ⟨m.1, HY _ _ (h1 _ (.inl rfl)) (h2 _ (.inl rfl)) m.2.1, m.2.2.1,
-        HX _ _ _ (h2 _ (.inr (.inl rfl))) (h1 _ (.inr (.inl rfl))) m.2.2.2.1,
-        HY _ _ (h1 _ (.inr (.inr rfl))) (h2 _ (.inr (.inr rfl))) m.2.2.2.2.1, m.2.2.2.2.2.1,
-        fun u hu hd => HX _ _ _ (h1 _ (.inl rfl)) (h2 _ (.inl rfl)) (m.2.2.2.2.2.2.1 u hu hd),
-        HP _ _ (h1 _ (.inr (.inr rfl))) (h2 _ (.inr (.inr rfl))) m.2.2.2.2.2.2.2⟩
-    | exact ⟨m.1, fun a ha => (m.2 a ha).imp fun a' h => ⟨h.1, h.2.1,
-        forall₂_imp_mem h.2.2 fun x hx y hy r => HY x y (h1 x ⟨a, ha, hx⟩) (h2 y ⟨a', h.1, hy⟩) r⟩⟩
+  case tuple.tuple => exact forall₂_imp_mem m fun x hx y hy r => HY x y (h1 x hx) (h2 y hy) r
+  case variant.variant =>
+    exact ⟨m.1, fun a ha => (m.2 a ha).imp fun a' h => ⟨h.1, h.2.1,
+      forall₂_imp_mem h.2.2 fun x hx y hy r => HY x y (h1 x ⟨a, ha, hx⟩) (h2 y ⟨a', h.1, hy⟩) r⟩⟩
+  case ptr.ptr => exact ⟨m.1, m.2.1, m.2.2.imp_left (HY _ _ (h1 _ rfl) (h2 _ rfl))⟩
+  case edit.edit =>
+    exact ⟨m.1, HY _ _ (h1 _ (.inl rfl)) (h2 _ (.inl rfl)) m.2.1, m.2.2.1,
+      HX _ _ _ (h2 _ (.inr (.inl rfl))) (h1 _ (.inr (.inl rfl))) m.2.2.2.1,
+      HY _ _ (h1 _ (.inr (.inr rfl))) (h2 _ (.inr (.inr rfl))) m.2.2.2.2.1, m.2.2.2.2.2.1,
+      fun u hu hd => HX _ _ _ (h1 _ (.inl rfl)) (h2 _ (.inl rfl)) (m.2.2.2.2.2.2.1 u hu hd),
+      HP _ _ (h1 _ (.inr (.inr rfl))) (h2 _ (.inr (.inr rfl))) m.2.2.2.2.2.2.2⟩
+  case ex.ex =>
+    exact ⟨m.1, m.2.1, fun a ha => (m.2.2 a ha).imp fun a' h => ⟨h.1, h.2.1,
+      forall₂_imp_mem h.2.2 fun x hx y hy r => HY x y (h1 x ⟨a, ha, hx⟩) (h2 y ⟨a', h.1, hy⟩) r⟩⟩
+  case ex.nom =>
+    exact ⟨m.1, fun a ha => (m.2 a ha).imp fun alt h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
+      h.2.2.2.2.imp fun γs g => ⟨g.1,
+        forall₂_imp_mem g.2 fun x hx y hy r => HY x y (h1 x ⟨a, ha, hx⟩) (h2 y ⟨alt, h.1, γs, hy⟩) r⟩⟩⟩
+  case variant.nom =>
+    exact ⟨m.1, fun a ha => (m.2 a ha).imp fun alt h => ⟨h.1, h.2.1,
+      h.2.2.imp fun h0 f =>
+        forall₂_imp_mem f fun x hx y hy r => HY x y (h1 x ⟨a, ha, hx⟩) (h2 y ⟨alt, h.1, _, hy⟩) r⟩⟩
+  case nom.nom =>
+    exact ⟨m.1, fun alt ha => (m.2 alt ha).imp fun alt' h => ⟨h.1, h.2.1,
+      h.2.2.imp fun hm f γs =>
+        forall₂_imp_mem (f γs) fun x hx y hy r => HY x y (h1 x ⟨alt, ha, γs, hx⟩) (h2 y ⟨alt', h.1, hm ▸ γs, hy⟩) r⟩⟩
+  all_goals exact m
 
 theorem matchRg_imp_on {X₁ Y₁ X₂ Y₂ : Rel W A K B} {v : W} {h h' : Head A K B} (p : Share A K B → Prop)
     (h1 : ∀ x, h.Comp x → p x) (h2 : ∀ x, h'.Comp x → p x)
@@ -202,8 +230,8 @@ noncomputable instance decPayCl (X : Rel W A K B) [∀ w σ τ, Decidable (X w �
   if h : σ.NomFree ∧ τ.NomFree then decidable_of_iff _ (payCl_iff_paysAt h.1 h.2).symm else Classical.dec _
 
 noncomputable instance decMatchRg (X Y : Rel W A K B) [∀ w σ τ, Decidable (X w σ τ)] [∀ w σ τ, Decidable (Y w σ τ)]
-    (v : W) (h h' : Head A K B) : Decidable (MatchRg X Y v h h') := by
-  unfold MatchRg; cases h <;> cases h' <;> dsimp only [MatchSg] <;> infer_instance
+    (v : W) (h h' : Head A K B) : Decidable (MatchRg X Y v h h') :=
+  Classical.dec _
 
 noncomputable instance decQNg : ∀ n b w σ τ, Decidable (qNg (W := W) (A := A) (K := K) (B := B) n b w σ τ)
   | 0, _, _, _, _ => instDecidableFalse

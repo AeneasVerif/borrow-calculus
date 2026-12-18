@@ -92,7 +92,7 @@ theorem headFp_owner {C P σ : Share CAtom K B} {a : CAtom} {ℓ : Loc} {s : Slo
 
 local notation "T" => tProp GF (LCode Loc K B)
 
-variable [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+variable [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
 
 theorem liftI_atH {X : IProp GF} {w : World} {f : Finset (Islands2.End (LCode Loc K B))} :
     (liftI X : T) w f ⊢ ⌜f = ∅⌝ := and_elim_l

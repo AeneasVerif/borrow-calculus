@@ -3,6 +3,7 @@ module
 public import BorrowCheck.BL.Spec.Interp
 public import BorrowCheck.BL.Spec.Congr
 public import BorrowCheck.BL.Spec.FnCode
+public import BorrowCheck.BL.Spec.Pay
 
 @[expose] public section
 
@@ -104,8 +105,8 @@ def ReadsOn (T : TyArgs A) : Prop :=
 def Forgets (Δ : TyVarCtx) (T : TyArgs A) (w : W) : Prop :=
   (∀ a, TyVarForget Δ a → (T.ty a).Droppable w) ∧ Δ.names.Finite ∧ ReadsOn T
 
-/-- The type arguments settle (a declared type in them may carry the dead atom of `∅`). -/
-def ArgsAlive (T : TyArgs A) (w : W) : Prop := ∀ a, (T.ty a).Settles w
+/-- The type arguments settle on live existentials (a declared type in them may carry the dead atom of `∅`). -/
+def ArgsAlive (T : TyArgs A) (w : W) : Prop := ∀ a, (T.ty a).SettlesLive w
 
 theorem shapeOf_eq {τ τ' : Ty} (h : τ.shape = τ'.shape) : ι.shapeOf τ = ι.shapeOf τ' := by
   simp [Interp.shapeOf, h]

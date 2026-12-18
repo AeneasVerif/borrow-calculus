@@ -21,6 +21,7 @@ public import BorrowCheck.BL.Typing.AdequacyLdCodesI
 public import BorrowCheck.BL.Logic.ModelLdHeadInst
 public import BorrowCheck.BL.Logic.ModelLdTLNLA
 public import BorrowCheck.BL.Logic.ModelLdTLNUA
+public import BorrowCheck.BL.Logic.RegIEx
 
 @[expose] public noncomputable section
 
@@ -39,7 +40,7 @@ variable [Adts]
 open BorrowCheck.BC FromBC BorrowCheck.BL.Clock BorrowCheck.BL.RawI BorrowCheck.BL.IslandsI BorrowCheck.BL.RulesI
 open BorrowCheck.PL.Logic (PLHeapGS WpGS wp wpB curEnv stateInterp pointsTo)
 open Iris Iris.BI Timed
-open Islands2 (Codes IReq RegG NMap Pin)
+open Islands2 (Codes IReq RegG RegExG NMap Pin ExEntry)
 open Islands2.Lodger (RegLG Ct)
 
 attribute [local instance] RawI.cellAtDecI
@@ -61,7 +62,7 @@ instance plLeafI {GF : BundledGFunctors} [PLHeapGS GF] {D : DeclCtx} [PLDecls D]
     · exact false_elim
     · exact false_elim
   interp_persistent k _ := by
-    cases k <;> first | exact inferInstanceAs (Persistent iprop(⌜_⌝)) | exact inferInstanceAs (Persistent iprop(False))
+    cases k <;> exact inferInstance
   fnInterp k b v := iprop(⌜FnWitVal D k b v⌝)
   fnInterp_fits := pure_mono fun h => h.2.2
   fnInterp_persistent _ _ _ := inferInstanceAs (Persistent iprop(⌜_⌝))
@@ -78,23 +79,38 @@ section Registry
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
 
-variable [RegG GF World CI] [RegLG GF CI]
+variable [RegG GF World CI] [RegLG GF CI] [RegExG GF CI]
+
+local instance : Islands2.RegXExtra GF World CI := Islands2.regXExtraEx
+local instance : IslandsExTok GF := Islands2.instIslandsExTokEx (C := CI)
+local instance : IslandsTokBind GF CI := instIslandsTokBindEx
 
 attribute [local instance] islandsIdxTok0LR
 
 /-- The reading the registry is instantiated with, at the model's tokens and PL's leaves. -/
 abbrev interpM : CI → tProp GF CI := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)
 
-/-- The registry of the model: the lodger's. -/
+local instance : Islands2.StoreBindReq GF World CI (ii (interpM (GF := GF) (D := D))) :=
+  Islands2.storeBindReq_of_exBindInterp RawI.exBindInterpI
+
+/-- The registry of the model: the lodger's with existential-lifetime support. -/
 def registryM : Registry GF D where
   tok := tokModelLR
   tok0 := islandsIdxTok0LR
+  exTok := Islands2.instIslandsExTokEx (C := CI)
+  tokBind := instIslandsTokBindEx
+  rdIEmpty := ⟨fun _ => only_liftI⟩
   leaf := plLeafI
   leafVal := ⟨fun _ _ => .rfl⟩
   leafFn := plLeafFnI
   isl := islandsModelLR (ireqI (GF := GF)) RawI.headReqI
   idx := islandsIdxTokLR (ireqI (GF := GF)) RawI.headReqI
   own := islandsOModelLR (ireqI (GF := GF)) RawI.headReqI
+  openTriv :=
+    letI := islandsModelLR (ireqI (GF := GF)) RawI.headReqI
+    letI := islandsExModelLR (ireqI (GF := GF)) RawI.headReqI RawI.exInterpI RawI.exBindInterpI
+    RawI.islandsOpenTriv_of_ex
+  ex := islandsExModelLR (ireqI (GF := GF)) RawI.headReqI RawI.exInterpI RawI.exBindInterpI
   live := islandsSeatLiveModelLR (ireqI (GF := GF)) RawI.headReqI
   fin := islandsFinModelLR (ireqI (GF := GF)) RawI.headReqI
   ix := islandsIdxModelLR (ireqI (GF := GF)) RawI.headReqI
@@ -108,17 +124,68 @@ def registryM : Registry GF D where
 theorem supp_startW : Supp startW :=
   ⟨{0}, fun a ha => ⟨fun h => ha (Finset.mem_singleton.2 h), fun b hb => hb.elim Eq.symm id⟩⟩
 
-/-- The sealed state of the model at the start world, with the judgement's token. -/
-abbrev ClStart : IProp GF := ClLR (interpM (GF := GF) (D := D)) startW (RdI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape))
+/-- The sealed state of the model at the start world, with the initial existential tokens and the judgement's token. -/
+abbrev ClStart : IProp GF :=
+  ClLR (interpM (GF := GF) (D := D)) startW iprop(
+    liftI (Islands2.StackTopEx (GF := GF) (C := CI) 0 ∅ ∅ ∅ startW) ∗
+    liftI (HiddenHalf (GF := GF) ∅) ∗
+    liftI (IslandsExTok.DeadEx 0) ∗
+    RdI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape))
 
-/-- The empty lodger registry at the start world, with the judgement's token. -/
-theorem clM_start : InitLR GF CI ⊢ |==> ClStart (GF := GF) (D := D) := by
-  have h : RdILR (GF := GF) (C := CI) 0 ⊢ RdI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape) := by
+/-- The empty lodger registry at the start world, with the initial existential tokens and the judgement's token. -/
+theorem clM_start :
+    InitLR GF CI ∗ Islands2.InitEx GF CI startW ∗
+      HiddenHalf (GF := GF) ∅ ∗
+      Islands2.StackTopEx (GF := GF) (C := CI) 0 ∅ ∅ ∅ startW ∗
+      IslandsExTok.DeadEx 0 ⊢
+      |==> ClStart (GF := GF) (D := D) := by
+  have hRd : RdILR (GF := GF) (C := CI) 0 ⊢ RdI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape) := by
     unfold RdI
     exact exists_intro (Ψ := fun n => IslandsIdxTok0.RdI (GF := GF) (C := CI) n) 0
-  exact (clLR_initRdI startW supp_startW).trans (BIUpdate.mono (clLR_mono h))
+  iintro ⟨Hlr, Hex, HH, Htop, Hd0⟩
+  imod (clEx_initRdI (interp := interpM (GF := GF) (D := D)) startW supp_startW (fun _ h => h)) $$ [Hlr Hex] with Hcl
+  · iframe Hlr Hex
+  imodintro
+  iapply (clLR_embed (interp := interpM (GF := GF) (D := D))).2
+  isplitl [Htop]
+  · iexact Htop
+  iapply (clLR_embed (interp := interpM (GF := GF) (D := D))).2
+  isplitl [HH]
+  · iexact HH
+  iapply (clLR_embed (interp := interpM (GF := GF) (D := D))).2
+  isplitl [Hd0]
+  · iexact Hd0
+  iapply (clLR_mono hRd)
+  iexact Hcl
 
 end Registry
+
+/-- Allocate the existential-lifetime ghost state at `startW` with tokens keyed directly on the allocated `RegExG`. -/
+theorem regEx_alloc_start {GF : BundledGFunctors} [GhostMapG GF Atom Bool NMap]
+    [GhostVarG GF (Finset Atom)] [GhostMapG GF Nat (ExEntry CI) NMap] :
+    ⊢@{IProp GF} |==> ∃ (rex : RegExG GF CI),
+      letI : IslandsExTok GF := Islands2.instIslandsExTokEx (C := CI)
+      iprop(Islands2.InitEx GF CI startW ∗ HiddenHalf (GF := GF) ∅ ∗
+        Islands2.StackTopEx (GF := GF) (C := CI) 0 ∅ ∅ ∅ startW ∗
+        IslandsExTok.DeadEx 0) := by
+  imod ghost_map_alloc_empty (K := Atom) (V := Bool) (H := NMap) with ⟨%γ_ex, Hex⟩
+  imod (ghost_map_insert_persist (GF := GF) (K := Atom) (V := Bool) (H := NMap) (0 : Atom) true
+    (Iris.Std.get?_empty 0)) $$ Hex with ⟨Hex, #Hd0⟩
+  imod ghost_var_alloc (GF := GF) (∅ : Finset Atom) with ⟨%γ_H, HH⟩
+  have hsplit : ghost_var (GF := GF) γ_H (DFrac.own 1) (∅ : Finset Atom) ⊢
+      ghost_var γ_H (DFrac.own (1 : Qp).half) (∅ : Finset Atom) ∗
+      ghost_var γ_H (DFrac.own (1 : Qp).half) (∅ : Finset Atom) := by
+    have h := ghost_var_split (GF := GF) γ_H (∅ : Finset Atom) (1 : Qp).half (1 : Qp).half
+    rw [Qp.half_add_half] at h
+    iintro H; iapply h $$ H
+  icases hsplit $$ HH with ⟨HH1, HH2⟩
+  imod ghost_map_alloc_empty (K := Nat) (V := ExEntry CI) (H := NMap) with ⟨%γ_st, Hst⟩
+  imod (ghost_map_insert (GF := GF) (K := Nat) (V := ExEntry CI) (H := NMap) 1 (.top 0 ∅ ∅ ∅ startW)
+    (Iris.Std.get?_empty 1)) $$ Hst with ⟨Hst, Htop⟩
+  imodintro
+  iexists { γ_ex := γ_ex, γ_H := γ_H, γ_st := γ_st }
+  unfold Islands2.InitEx Islands2.StackTopEx HiddenHalf
+  iframe Hex HH1 Hst HH2 Htop Hd0
 
 /-! ## The clock of `main` -/
 
@@ -127,7 +194,9 @@ end Registry
 section Places
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
 
 local notation "T" => tProp GF CI
 
@@ -138,7 +207,7 @@ theorem agreeI₀ {Δ : TyVarCtx} (hΔ : Δ.names = ∅) (hc : Δ.constraints = 
     AgreeI D Δ ι₀ σ F where
   shape a ha := by simp [hΔ] at ha
   ground a ha := by simp [hΔ] at ha
-  frameH _ _ _ := (Share.droppableH_iff.1 (Sound.droppableH_absurdOf _) _ le_rfl).2
+  frameH _ _ _ := ((Share.droppableH_iff.1 (Sound.droppableH_absurdOf _) _ le_rfl).2).settlesLiveH
   forgetH a ha := by simp [TyVarForget, hc] at ha
   move a ha := by simp [TyVarMove, hc] at ha
   solid _ := Share.silent_absurdOf _
@@ -147,6 +216,7 @@ theorem agreeI₀ {Δ : TyVarCtx} (hΔ : Δ.names = ∅) (hc : Δ.constraints = 
   fin := ⟨[], fun a ha => by simp [hΔ] at ha⟩
   reads a := .inr fun h => h a .var
   codeLive _ _ h := by simp [TyArgs.codeAtoms, Interp.raw] at h
+  codeProt _ _ h := by simp [TyArgs.codeAtoms, Interp.raw] at h
   copyRd a ha := by simp [TyVarCopy, hc] at ha
   forgetNames a ha := by simp [TyVarForget, hc] at ha
   readOk a ha := by simp [hΔ] at ha
@@ -288,7 +358,9 @@ variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecl
 
 section Generic
 
-variable [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+variable [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
 
 /-- The exit of `main`: BC's return outcome read on the clock gives PL's postcondition of `main`. -/
 theorem main_exit [IslandsFin GF (LCode PLoc BCK Shape) interpI] (hD : D.WellFormed) (ts : TypeSound D) {f_d : FunDecl} (hc : LftOk f_d) (htv : f_d.typeVars = [])
@@ -331,7 +403,11 @@ theorem main_wp_of [IslandsFin GF (LCode PLoc BCK Shape) interpI] (hD : D.WellFo
     ContractsI GF D hD ∗ curEnv S_e.env ∗ frameLaid D ⟨some, Ty.var⟩ S_e.env f_d.env ∗
       PL.Logic.frameCells S_e.env ((outVar, PL.Value.bot (.lit (.int .u32))) :: (x_input, .lit (.int .u32 v.toBitVec)) ::
         f_d.locals.map (fun p => (p.1, PL.Value.bot p.2))).reverse ∗
-      IslandsG.Cl (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) startW RdI ⊢
+      IslandsG.Cl (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) startW iprop(
+        liftI (IslandsEx.StackTop (GF := GF) (C := CI)
+          (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) 0 ∅ ∅ ∅ startW) ∗
+        liftI (HiddenHalf (GF := GF) ∅) ∗
+        liftI (IslandsExTok.DeadEx 0) ∗ RdI) ⊢
         wpB D f_d.body (mainPost S_e.env) := by
   set vars := (outVar, PL.Value.bot (.lit (.int .u32))) :: (x_input, .lit (.int .u32 v.toBitVec)) ::
     f_d.locals.map (fun p => (p.1, PL.Value.bot p.2)) with hvars
@@ -366,9 +442,15 @@ theorem main_wp_of [IslandsFin GF (LCode PLoc BCK Shape) interpI] (hD : D.WellFo
     iexact Hp
   iintro ⟨HC, Hcur, #HFL, Hcells, Hst⟩
   ihave Hcells := hfc $$ Hcells
-  ihave Hst := (IslandsG.cl_mono sep_emp.2 :
-    IslandsG.Cl (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) startW RdI ⊢
-      IslandsG.Cl startW iprop(RdI ∗ emp)) $$ Hst
+  ihave Hst := (IslandsG.cl_mono (sep_mono_right (sep_mono_right (sep_mono_right sep_emp.2))) :
+    IslandsG.Cl (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) startW iprop(
+      liftI (IslandsEx.StackTop (GF := GF) (C := CI)
+        (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) 0 ∅ ∅ ∅ startW) ∗
+      liftI (HiddenHalf (GF := GF) ∅) ∗ liftI (IslandsExTok.DeadEx 0) ∗ RdI) ⊢
+    IslandsG.Cl startW iprop(
+      liftI (IslandsEx.StackTop (GF := GF) (C := CI)
+        (interp := interpI (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape)) 0 ∅ ∅ ∅ startW) ∗
+      liftI (HiddenHalf (GF := GF) ∅) ∗ liftI (IslandsExTok.DeadEx 0) ∗ RdI ∗ emp)) $$ Hst
   ihave Hcl := clG_start (Γ := f_d.lftCtx hwf.validLftCtx) (ι := ι₀) (by simp [FunDecl.lftCtx, hlft])
     (fun _ => rfl) $$ Hst
   ihave Hcl := (clG_embed (ι := ι₀) (F := Iface.top) (Γ := f_d.lftCtx hwf.validLftCtx) (P := emp)).2 $$ [Hcells Hcl]
@@ -397,7 +479,8 @@ end Generic
     first frame, and the contracts applied to `main`. -/
 theorem main_start [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI NMap]
     [GhostMapG GF Nat (Finset Slot × List Slot) NMap] [GhostMapG GF Nat (ℚ × CI) NMap] [GhostMapG GF Nat (BorrowCheck.BL.Islands2.Seat.Cert CI) NMap] [GhostMapG GF Nat (Slot × CI × Finset (BorrowCheck.BL.Islands2.End CI)) NMap]
-    [GhostMapG GF Nat (Ct CI) NMap] [GhostMapG GF Nat (Nat × List Slot) NMap] (hD : D.WellFormed)
+    [GhostMapG GF Nat (Ct CI) NMap] [GhostMapG GF Nat (Nat × List Slot) NMap]
+    [GhostMapG GF Atom Bool NMap] [GhostVarG GF (Finset Atom)] [GhostMapG GF Nat (ExEntry CI) NMap] (hD : D.WellFormed)
     (ts : TypeSound D)
     {f : String} {v : UInt32} {S_e : PL.State}
     {b : Block} (hinit : PL.ProgramInit D f v S_e b) :
@@ -442,7 +525,7 @@ theorem main_start [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI N
       Fits D q.2 (layoutOf (τ.subst ⟨some, Ty.var⟩)) := by
     intro x τ hm
     rw [Ty.subst_id]
-    simp only [FunDecl.env, List.mem_append, List.mem_map, List.mem_reverse, List.mem_singleton, hin, hout,
+    simp only [FunDecl.env, List.mem_append, List.mem_map, List.mem_reverse, hin, hout,
       List.mem_cons, List.not_mem_nil, or_false] at hm
     simp only [List.mem_reverse]
     rcases hm with (⟨p, hp, e⟩ | e) | e
@@ -459,14 +542,21 @@ theorem main_start [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI N
       have := fits_of_hasLayout (D := D) (v := .bot (.lit (.int .u32))) (τ := .lit (.int .u32))
         (by simp [PL.Value.HasLayout, PL.Value.layout]) hwfo
       simpa [layoutOf, Ty.shape] using this
-  have key : ∀ [RegG GF World CI] [RegLG GF CI], stateInterp D S_e ∗ curEnv S_e.env ∗
+  have key : ∀ [RegG GF World CI] [RegLG GF CI] [RegExG GF CI], stateInterp D S_e ∗ curEnv S_e.env ∗
       PL.Logic.frameCells S_e.env vars.reverse ∗ ClStart (GF := GF) (D := D) ⊢
       ∃ R : Registry GF D, stateInterp D S_e ∗ (ContractsR R hD -∗ wpB D f_d.body (mainPost S_e.env)) := by
-    intro rg rl
+    intro rg rl rex
+    let _ : Islands2.RegXExtra GF World CI := Islands2.regXExtraEx
+    let _ : IslandsExTok GF := Islands2.instIslandsExTokEx (C := CI)
+    let _ : IslandsTokBind GF CI := instIslandsTokBindEx
     let _ : IslandsIdxTok0 GF CI := islandsIdxTok0LR
+    let _ : Islands2.StoreBindReq GF World CI (ii (interpM (GF := GF) (D := D))) :=
+      Islands2.storeBindReq_of_exBindInterp RawI.exBindInterpI
     let _ : IslandsG GF CI interpI := islandsModelLR (ireqI (GF := GF)) RawI.headReqI
     let _ : IslandsIdxTok GF CI interpI := islandsIdxTokLR (ireqI (GF := GF)) RawI.headReqI
     let _ : IslandsO GF CI interpI := islandsOModelLR (ireqI (GF := GF)) RawI.headReqI
+    let _ : IslandsEx GF CI interpI := islandsExModelLR (ireqI (GF := GF)) RawI.headReqI RawI.exInterpI RawI.exBindInterpI
+    let _ : IslandsOpenTriv GF CI interpI := RawI.islandsOpenTriv_of_ex
     let _ : IslandsFin GF CI interpI := islandsFinModelLR (ireqI (GF := GF)) RawI.headReqI
     iintro ⟨HS, Hcur, Hcells, Hst⟩
     ihave ⟨HS, Hcells, #HLc⟩ := frameCells_laid (D := D) (S := S_e) (E := S_e.env) vars.reverse hsc $$ [HS Hcells]
@@ -485,14 +575,23 @@ theorem main_start [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI N
     · iexact HFL
     isplitl [Hcells]
     · iexact Hcells
-    · iapply (show ClStart (GF := GF) (D := D) ⊢ IslandsG.Cl (interp := interpI) startW RdI from .rfl)
+    · iapply (show ClStart (GF := GF) (D := D) ⊢
+        IslandsG.Cl (interp := interpI) startW iprop(
+          liftI (IslandsEx.StackTop (GF := GF) (C := CI) (interp := interpI) 0 ∅ ∅ ∅ startW) ∗
+          liftI (HiddenHalf (GF := GF) ∅) ∗ liftI (IslandsExTok.DeadEx 0) ∗ RdI) from .rfl)
       iexact Hst
   iintro ⟨HS, Hcur⟩
   imod regLR_alloc (GF := GF) (C := CI) with ⟨%rg, %rl, Hauth⟩
-  imod (@clM_start _ GF _ D _ _ rg rl) $$ Hauth with Hauth
+  imod regEx_alloc_start (GF := GF) with ⟨%rex, Hex, HH, Htop, Hd0⟩
+  imod (@clM_start _ GF _ D _ _ rg rl rex) $$ [Hauth Hex HH Htop Hd0] with Hauth
+  · isplitl [Hauth]; · iexact Hauth
+    isplitl [Hex]; · iexact Hex
+    isplitl [HH]; · iexact HH
+    isplitl [Htop]; · iexact Htop
+    iexact Hd0
   imod (PL.Logic.allocFrame_law (GF := GF) (D := D) hA hnd hlay hlaid) $$ HS Hcur with ⟨HS, Hcur, Hcells⟩
   imodintro
-  iapply (@key rg rl)
+  iapply (@key rg rl rex)
   iframe
 
 end Main
@@ -506,6 +605,7 @@ theorem bc_sound_model {GF : BundledGFunctors} {D : DeclCtx} [AdtsDecls D] [InvG
     [GhostMapG GF Nat BC.Ty PL.Logic.BlockMapF] [GhostMapG GF Nat (Pin World CI) NMap] [GhostMapG GF Nat CI NMap]
     [GhostMapG GF Nat (Finset Slot × List Slot) NMap] [GhostMapG GF Nat (ℚ × CI) NMap] [GhostMapG GF Nat (BorrowCheck.BL.Islands2.Seat.Cert CI) NMap] [GhostMapG GF Nat (Slot × CI × Finset (BorrowCheck.BL.Islands2.End CI)) NMap]
     [GhostMapG GF Nat (Ct CI) NMap] [GhostMapG GF Nat (Nat × List Slot) NMap]
+    [GhostMapG GF Atom Bool NMap] [GhostVarG GF (Finset Atom)] [GhostMapG GF Nat (ExEntry CI) NMap]
     (hD : D.WellFormed) (ts : TypeSound D)
     (L : ∀ [PLHeapGS GF] [WpGS GF] [PLDecls D] (R : Registry GF D), LawsR R hD)
     (hB : D.BorrowChecks) {f : String} {v : UInt32} {S_e : PL.State} {b : Block}

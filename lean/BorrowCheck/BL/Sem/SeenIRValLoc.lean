@@ -18,7 +18,7 @@ open Iris Iris.BI Timed IslandsI
 open RawI
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
 
 local notation "T" => tProp GF (LCode Loc K B)
 
@@ -54,6 +54,11 @@ theorem LookInv.shape_copyLeaf (hD : ∀ a, D a → a ∈ w.dead) {z σc : Share
     obtain ⟨ρs, rfl, -⟩ := ResF.inv_con hR
     exfalso
     rcases hc with ⟨k, rfl⟩ | ⟨_, _, _, rfl⟩ <;> simp [Share.hdR, Head.MatchR, Head.MatchS, Head.hollow] at m
+  | .ex ats τ, ⟨b, n, σs, e⟩, _, hR =>
+    subst e
+    obtain ⟨ρs, rfl, -⟩ := ResF.inv_exCon hR
+    exfalso
+    rcases hc with ⟨k, rfl⟩ | ⟨_, _, _, rfl⟩ <;> simp [Share.hdR, Head.ofEx, Head.MatchR, Head.MatchS, Head.hollow] at m
   | .ptr b τ, ⟨y, X, e⟩, _, hR =>
     subst e
     exfalso
@@ -516,7 +521,9 @@ theorem valR_ref [IslandsIdxHead GF (LCode Loc K B) interpI]
 /-- B9-VAL's nom row: the share moved to the unfolding. -/
 theorem valR_nom [IslandsIdxHead GF (LCode Loc K B) interpI]
     {S : Mem.St GF} {b : B} {kc : K} {ats : List CAtom}
-    {σs : List (Share CAtom K B)} {ℓ : Loc} {n m : Nat} (hT : ∀ a ∈ Leaf.unfold b kc ats σs, ∀ τ ∈ a.2, τ.Dup)
+    {σs : List (Share CAtom K B)} {ℓ : Loc} {n m : Nat}
+    (hz : NomAlt.allZero (Leaf.unfoldEx b kc ats σs) = true)
+    (hT : ∀ a ∈ Leaf.unfold b kc ats σs, ∀ τ ∈ a.2, τ.Dup)
     (hm : ∀ v, Mem.reads S ℓ v → MemSub.vsize (GF := GF) v < m) (ih : ∀ m' < m, ValIHR (K := K) S u n m') :
     liftI (Mem.state S) ∗ copyLiveN (.nom b kc ats σs) ∗ aliveD u ∗ RawI.shrD (GF := GF) (.nom b kc ats σs) u ℓ ∗
       IslandsIdxTok.RdI (GF := GF) (interp := interpI) n ⊢@{T} valGR S (.nom b kc ats σs) ℓ n := by
@@ -524,7 +531,7 @@ theorem valR_nom [IslandsIdxHead GF (LCode Loc K B) interpI]
       (.variant b (Leaf.unfold b kc ats σs), ℓ) := by
     unfold lerF
     exact (now_intro (ν := fun w => Islands2.Codes.ler w (((.nom b kc ats σs : Share CAtom K B), ℓ) : LCode Loc K B)
-      (.variant b (Leaf.unfold b kc ats σs), ℓ)) fun _ => ⟨rfl, leR_of_le nom_le_unfold⟩).trans
+      (.variant b (Leaf.unfold b kc ats σs), ℓ)) fun _ => ⟨rfl, leR_of_le (nom_le_unfold hz)⟩).trans
       (fact_of_stable fun _ _ hv h => ⟨h.1, leR_mono h.2 hv⟩)
   have hV := valR_variant (u := u) (S := S) (b := b) (alts := Leaf.unfold b kc ats σs) (ℓ := ℓ) (n := n) hT hm ih
   unfold valGR at hV ⊢
@@ -545,7 +552,7 @@ theorem valR_nom [IslandsIdxHead GF (LCode Loc K B) interpI]
   iframe Hs HR
   iapply (ownVI_le (GF := GF) (Loc := Loc) (K := K) (B := B) (τ := .variant b (Leaf.unfold b kc ats σs)))
   isplitl [HV]; iexact HV
-  iapply (leS_of_all (GF := GF) (Loc := Loc) (K := K) (B := B) fun _ => unfold_leHf_nom); iempintro
+  iapply (leS_of_all (GF := GF) (Loc := Loc) (K := K) (B := B) fun _ => unfold_leHf_nom hz); iempintro
 
 /-- B9-VAL's show row: the look continues at the content. -/
 theorem valR_show {S : Mem.St GF} {a : CAtom} {σ' : Share CAtom K B} {ℓ : Loc} {n : Nat}
@@ -586,7 +593,7 @@ theorem valR_core [IslandsIdxHead GF (LCode Loc K B) interpI]
   | tuple hs => exact valR_tuple hs hm ih
   | variant hs => exact valR_variant hs hm ih
   | rd hk => exact valR_ref hk
-  | nom hs => exact valR_nom hs hm ih
+  | nom hz hs => exact valR_nom hz hs hm ih
 
 /-- The twin of `zS_val` (`SeenZValLoc:472`): the value of a place seen through a share. -/
 theorem zSR_valR [IslandsIdxHead GF (LCode Loc K B) interpI]

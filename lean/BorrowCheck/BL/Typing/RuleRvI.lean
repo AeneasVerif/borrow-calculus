@@ -21,13 +21,17 @@ open BorrowCheck.PL.Logic (PLHeapGS WpGS stateInterp curEnv)
 open Iris Iris.BI
 
 variable (GF : BundledGFunctors) [PLHeapGS GF] [WpGS GF] (D : DeclCtx) [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] in
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI] in
 /-- The class `LeafValI`, unfolded. -/
 abbrev LeafLit : Prop := ∀ (k : BC.Literal.Ty) (v : PL.Value),
   LeafI.interp (GF := GF) PLoc BC.Shape (.lit k : BCK) v ⊣⊢ ⌜∃ c : BC.Literal.Val, v = .lit c ∧ c.HasType (.lit k)⌝
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
 
 local notation "T" => tProp GF CI
 
@@ -158,7 +162,7 @@ theorem semRvV_bin' (hL : LeafLit GF D) {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω₁ 
     (hnn : ∀ σ op', rv.subst σ ≠ .new op') : SemRvVI GF D Δ Γ Ω rv (.lit kr) Ω₂ :=
   semRvV_bin hL he₁ h₁ h₂ fun σ S c₁ c₂ hc₁ hc₂ hv₁ hv₂ =>
     let ⟨c, hc, h0⟩ := hpl σ S c₁ c₂ hc₁ hc₂ hv₁ hv₂
-    ⟨.inr ⟨_, _, h0⟩, fun v S₁ hv => let ⟨e₁, e₂⟩ := PL.EvalRv.deterministic (hnn σ) h0 hv; ⟨e₂, c, e₁, hc⟩⟩
+    ⟨.inr ⟨_, _, h0⟩, fun _ _ hv => let ⟨e₁, e₂⟩ := PL.EvalRv.deterministic (hnn σ) h0 hv; ⟨e₂, c, e₁, hc⟩⟩
 
 theorem hasType_of_ty {c : Literal.Val} {k : Literal.Ty} (h : c.ty = k) : c.HasType (.lit k) :=
   .inl (by rw [Literal.Val.toType, h])
@@ -206,7 +210,7 @@ theorem new_ownV {ι : Interp CAtom} {τ τ_op : Ty} {b : PL.BlockId} {v : PL.Va
   isplitl [Hb]
   · iapply (Timed.liftI_mono hP : Timed.liftI _ ⊢@{T} Timed.liftI _); iexact Hb
   isplitl [Ht]
-  · unfold boxTok; rw [if_neg (by simp [Leaf.isRef])]
+  · unfold boxTok; rw [ite_eq_right (by simp [Leaf.isRef])]
     iapply (Timed.liftI_mono hT : Timed.liftI _ ⊢@{T} Timed.liftI _); iexact Ht
   · iapply (ownP_false (GF := GF) (Loc := PLoc) (K := BCK) (τ := shareIn ι τ))
     iapply (own_put (GF := GF) (τ := shareIn ι τ) (ℓ := (⟨.tracked, ⟨b, []⟩⟩ : PLoc)) (v := v))

@@ -23,7 +23,10 @@ open Iris Iris.BI
 section MatchRef
 
 variable (GF : BundledGFunctors) [PLHeapGS GF] [WpGS GF] (D : DeclCtx) [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI]
   [IslandsFin GF CI interpI]
 
 open Timed in
@@ -33,12 +36,13 @@ def MatchRefCoreI : Prop :=
   ∀ (S : PL.State) (ι : Interp CAtom) (Γ : LftCtx) {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)}
     {τs : List Ty} {a : Option LftVar} {τ_l τ_r : Ty} {α : Lifetime} {P₁ P₂ : List Proj} {Pi₁ Pi₂ : PathElems}
     {ss : List SStepG} {ns : List NStep} (ℓc : PLoc) (g : Option ℚ) (Δ : TyVarCtx) (σ : Subst) (F : Iface),
-    AgreeI D Δ ι σ F → D.HasTypeDecl T T_d → T_d.constructors ≠ [] → τs.length = T_d.typeVars.length →
+    AgreeI D Δ ι σ F → D.HasTypeDecl T T_d → T_d.constructors ≠ [] →
+    (∀ C ∈ T_d.constructors, C.exists = []) → τs.length = T_d.typeVars.length →
     (Ty.shrLoan a τ_l).allLifetimes (LftValidV Γ) → (Ty.shrLoan a τ_l).Formed D → (Ty.shrLoan a τ_l).WellFormed D Δ →
     LoanPathP Γ τ_l P₁ Pi₁ (.shrBorrow (some (LftVar.free α)) τ_r) ss →
     InnerPath Γ τ_r P₂ Pi₂ (.adt T (αs.map LftVar.ofOpt) τs) ns →
     iprop(Timed.liftI (stateInterp D S) ∗ RdI ∗
-      (□ (∀ b, ⌜liveIn ι Γ b⌝ → Timed.alive b) ∗ □ (∀ b, ⌜∃ β, LftDead Γ β ∧ (ι.lft β).atom = b⌝ → †b)) ∗
+      (□ (∀ b, ⌜liveIn ι Γ b⌝ → Timed.openable b) ∗ □ (∀ b, ⌜∃ β, LftDead Γ β ∧ (ι.lft β).atom = b⌝ → †b)) ∗
       RawI.ownO g (shareIn ι (.shrLoan a τ_l)) ℓc) ⊢@{tProp GF CI}
     upd (interp := interpI) iprop(∃ k : {k : Nat // k < T_d.constructors.length ∧
         (∃ u, PL.Logic.StateReadC S ℓc.path ℓc.kind.tags u) ∧
@@ -53,7 +57,10 @@ end MatchRef
 section MatchRefRule
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI]
   [IslandsFin GF CI interpI]
   {hD : D.WellFormed}
 
@@ -66,7 +73,8 @@ theorem stmtI_matchRef (O : PlaceOracle GF D) (hE : ClExists GF CI interpI) (hco
     {αs : List (Option Lifetime)} {σ : Subst} {Ωs : (k : Nat) → k ∈ branches → Env}
     {Outs : (k : Nat) → k ∈ branches → Set Outcome}
     (h₁ : s = .match p branches) (hp : O.ok Γ Ω p .immut (.adt T (αs.map LftVar.ofOpt) τs) π)
-    (hT : D.HasTypeDecl T T_d) (hcov : ∀ n < T_d.constructors.length, n ∈ branches) (hσ : σ = T_d.substParams αs τs)
+    (hT : D.HasTypeDecl T T_d) (hz : ∀ C ∈ T_d.constructors, C.exists = [])
+    (hcov : ∀ n < T_d.constructors.length, n ∈ branches) (hσ : σ = T_d.substParams αs τs)
     (hw : ∀ k (hk : k ∈ branches), Env.Write Ω π (.cons T k τs ((T_d.ctor k).types.map (Ty.subst σ))) (Ωs k hk))
     (hsub : ∀ k (hk : k ∈ branches), Outs k hk ⊆ Out)
     (hb : ∀ k (hk : k ∈ branches), SemBI GF D hD Δ Γ (Ωs k hk) branches[k] (Outs k hk))
@@ -99,19 +107,20 @@ theorem stmtI_matchRef (O : PlaceOracle GF D) (hE : ClExists GF CI interpI) (hco
   unfold plFrame
   iintro HS ⟨HC, ⟨Hc, %hn, #HLf⟩, HCl⟩
   imod (env_lookI O hE hp hok.ok hn (envSolid_of_agree hA Ω) S (by
-      rw [shareIn_adt']; exact seen_look_nom (GF := GF) (D := D) S)) $$ [HS HCl] with ⟨%hr, HS, HCl⟩
+      rw [shareIn_adt']; exact seen_look_nom (GF := GF) (D := D) S
+        (by rw [unfoldEx_shareIn_adt hT, declAltsEx_allZero_iff]; exact hz))) $$ [HS HCl] with ⟨%hr, HS, HCl⟩
   · iframe
   icases +keep PL.Logic.curEnv_agree (D := D) $$ HS Hc with %hEnv
   obtain ⟨ℓ', hR', T'', n, τs'', vs'', hrd⟩ := hr
   have hpl := hR' _ hrd hEnv
   imod (env_focusI_with O hp₁ hok.ok hn (envSolid_of_agree hA Ω) (envShapes_of_agree hA hok.wf)) $$ HCl with HCl
   ihave HCl := clG_lives $$ HCl
-  ihave HCl := clG_mono (sep_mono_left lives_liveDead) $$ HCl
+  ihave HCl := clG_mono (sep_mono_left lives_openDead) $$ HCl
   ihave HCl := clG_open.mp $$ HCl
   ihave HCl := (clGo_embed (R := stateInterp D S)).mpr $$ [HS HCl]
   · iframe
   have hA1 : iprop(Timed.liftI (stateInterp D S) ∗ (RdI ∗
-      ((□ (∀ b, ⌜liveIn ι Γ b⌝ → Timed.alive b) ∗ □ (∀ b, ⌜∃ β, LftDead Γ β ∧ (ι.lft β).atom = b⌝ → †b)) ∗
+      ((□ (∀ b, ⌜liveIn ι Γ b⌝ → Timed.openable b) ∗ □ (∀ b, ⌜∃ β, LftDead Γ β ∧ (ι.lft β).atom = b⌝ → †b)) ∗
       ((∃ (ℓc : PLoc) (X : IProp GF) (g : Option ℚ),
       ⌜LeadsTo D E ⟨p.var, Pt⟩ ℓc X⌝ ∧ (Timed.liftI X ∗
         RawI.ownO g (shareIn ι (.shrLoan a τ_l)) ℓc ∗
@@ -133,7 +142,7 @@ theorem stmtI_matchRef (O : PlaceOracle GF D) (hE : ClExists GF CI interpI) (hco
             Timed.liftI z.1.2.1 -∗ RawI.ownO z.1.2.2 (shareIn ι τn) z.1.1 -∗ upd (envOwnI GF D (envLoc E) ι Ω')) ∗ J)) := by
     iintro ⟨HSI, HRd, HL, ⟨%ℓc, %X, %g, %hX, HX, HO, HW⟩, HJ⟩
     iexists ⟨(ℓc, X, g), hX⟩
-    imod (hcore S ι Γ ℓc g Δ σ' F hA hT hne' hlen hvl hFl hWl hLP hin) $$ [HSI HRd HL HO] with ⟨%k, HSI, HRd, HO⟩
+    imod (hcore S ι Γ ℓc g Δ σ' F hA hT hne' hz hlen hvl hFl hWl hLP hin) $$ [HSI HRd HL HO] with ⟨%k, HSI, HRd, HO⟩
     · iframe
     imodintro
     iexists k

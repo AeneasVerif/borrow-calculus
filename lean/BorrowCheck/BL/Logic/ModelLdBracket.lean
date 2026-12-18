@@ -267,7 +267,15 @@ theorem take_outG_inv {st : St W C} {s : Slot} {i : Isl C} {P : Port C} {c₀ : 
     by_cases ht : t = s
     · subst ht; rw [hgs] at hj; cases hj
       refine ⟨fun hg hk => ?_, fun c f h => ?_⟩
-      · cases P <;> first | exact absurd rfl (hv _) | exact hwhen | simp [i', Port.after, Port.keyedAfter] at hg hk
+      · cases P with
+        | key => simp [i', Port.after] at hg
+        | view _ => exact absurd rfl (hv _)
+        | claim => exact hwhen
+        | both =>
+          rcases hk with hk | hm
+          · simp [i', Port.keyedAfter] at hk
+          · simp only [St.HoldsG] at hH; simp [i', hH.1] at hm
+        | shown => exact hwhen
       · cases P <;> first | exact absurd rfl (hv _) | simp [i', Port.after] at h
     · rw [hgt t ht] at hj
       exact ⟨(hI.live t j hj).1, fun c f h => by rw [hrt]; exact (hI.live t j hj).2 c f h⟩

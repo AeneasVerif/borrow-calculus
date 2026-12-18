@@ -57,10 +57,40 @@ theorem envPlaceProj_mut_of_immut {Γ : LftCtx} {Ω : Env} {p : Place} {τ : Ty}
   subst e₂
   exact .base e₁ rfl hx hl (placeProj_mut_of_immut htp (hs _ hl))
 
+theorem noShared_to_noShrAlong {τ : Ty} {Pi : PathElems} (h : NoShared τ Pi) : NoShrAlong τ Pi := by
+  induction h with
+  | empty e => subst e; cases τ <;> simp [NoShrAlong]
+  | box hv hp _ ih => subst hv hp; exact ih
+  | mutBorrow hv hp _ ih => subst hv hp; exact ih
+  | mutLoan hv hp _ ih => subst hv hp; exact ih
+  | resLoan hv hp _ ih => subst hv hp; exact ih
+  | fieldTuple hv hget hp _ ih =>
+    subst hv hp
+    intro hi
+    rw [List.getElem?_eq_getElem hi] at hget
+    cases hget
+    exact ih
+  | fieldCons hv hget hp _ ih =>
+    subst hv hp
+    intro hf
+    rw [List.getElem?_eq_getElem hf] at hget
+    cases hget
+    exact ih
+
+theorem envNoShared_to_noShrAt {Ω : Env} {π : Path} (h : EnvNoShared Ω π) : Env.NoShrAt Ω π := by
+  cases h with
+  | base hl hs =>
+    intro τ hτ
+    rw [hl] at hτ
+    cases hτ
+    exact noShared_to_noShrAlong hs
+
 section Oracle
 
 variable (GF : BundledGFunctors) [PLHeapGS GF] [WpGS GF] (D : DeclCtx) [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
 
 /-- The meaning of an environment-level place projection: BC's derivation at the root type of the binding and
     the meaning of that type-level projection. -/
@@ -88,7 +118,9 @@ structure PlaceOracle where
 end Oracle
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
 
 /-- The oracle of the full place record: every derivation of BC. -/
 def PlaceOracle.ofLaws (L : PlaceLawsI GF D) : PlaceOracle GF D where

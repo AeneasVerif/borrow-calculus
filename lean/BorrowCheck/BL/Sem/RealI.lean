@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.BL.Sem.StableI
 public import BorrowCheck.BL.Sem.ValueLitI
+public import BorrowCheck.BL.Sem.SeatLoc
 public import BorrowCheck.BL.Logic.ModelHeadReq
 public import BorrowCheck.BL.Logic.ModelLdBaseSeatReg
 public import BorrowCheck.BL.Logic.IslandsModel
@@ -20,7 +21,8 @@ open Iris Iris.BI Timed IslandsI
 open Islands2 (Codes IReq)
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)]
+  [IslandsExTok GF] [LeafI GF K]
 
 local notation "T" => tProp GF (LCode Loc K B)
 
@@ -75,21 +77,37 @@ theorem affine_sep_at {Q R : T} [Affine Q] {w : World} {f : Finset (Islands2.End
 
 open ResCore (TopX SameX)
 
+private theorem rawKeyIn_at {B₀ : Finset Atom} {s : Slot} {m : KMode} {c p : LCode Loc K B} {w : World}
+    {f : Finset (Islands2.End (LCode Loc K B))} :
+    (rawKeyIn (GF := GF) B₀ s m c p : T) w f ⊢ ⌜f = {keyEnd s m c p}⌝ := by
+  unfold rawKeyIn; split_ifs <;> exact and_elim_l
+
+private theorem rawKeyOIn_at {B₀ : Finset Atom} {s : Slot} {c p : LCode Loc K B} {w : World}
+    {f : Finset (Islands2.End (LCode Loc K B))} :
+    (rawKeyOIn (GF := GF) B₀ s c p : T) w f ⊢ ⌜f = {.key s .own c p}⌝ := by
+  unfold rawKeyOIn; split_ifs <;> exact and_elim_l
+
+private theorem rawClaimIn_at {B₀ : Finset Atom} {s : Slot} {p : LCode Loc K B} {w : World}
+    {f : Finset (Islands2.End (LCode Loc K B))} :
+    (rawClaimIn (GF := GF) B₀ s p : T) w f ⊢ ⌜f = {.claim s p}⌝ := by
+  unfold rawClaimIn; split_ifs <;> exact and_elim_l
+
 mutual
-theorem rawI_fitsX : ∀ (σ : Share CAtom K B) (ℓ : Loc) (w : World) (f : Finset (Islands2.End (LCode Loc K B))),
-    (rawI (GF := GF) σ ℓ : T) w f ⊢ ⌜(∀ e ∈ f, TopX σ ℓ e) ∧ ∀ e, TopX σ ℓ e → ∃ e' ∈ f, SameX e' e⌝
-  | .val k, ℓ, w, f => by
-    rw [rawI]; exact liftI_at.trans (pure_mono fun hf => ⟨fun e he => by simp [hf] at he, fun e h => by cases h⟩)
-  | .empty L, ℓ, w, f => by
-    rw [rawI]; exact liftI_at.trans (pure_mono fun hf => ⟨fun e he => by simp [hf] at he, fun e h => by cases h⟩)
-  | .none L, ℓ, w, f => by
-    rw [rawI]
+theorem rawI_at_fitsX : ∀ (B₀ : Finset Atom) (σ : Share CAtom K B) (ℓ : Loc) (w : World)
+    (f : Finset (Islands2.End (LCode Loc K B))),
+    (rawI_at (GF := GF) B₀ σ ℓ : T) w f ⊢ ⌜(∀ e ∈ f, TopX σ ℓ e) ∧ ∀ e, TopX σ ℓ e → ∃ e' ∈ f, SameX e' e⌝
+  | _, .val k, ℓ, w, f => by
+    rw [rawI_at]; exact liftI_at.trans (pure_mono fun hf => ⟨fun e he => by simp [hf] at he, fun e h => by cases h⟩)
+  | _, .empty L, ℓ, w, f => by
+    rw [rawI_at]; exact liftI_at.trans (pure_mono fun hf => ⟨fun e he => by simp [hf] at he, fun e h => by cases h⟩)
+  | _, .none L, ℓ, w, f => by
+    rw [rawI_at]
     exact and_elim_l.trans (pure_mono fun hf => ⟨fun e he => by simp [hf] at he, fun e h => by cases h⟩)
-  | .tuple σs, ℓ, w, f => by
-    rw [rawI]
+  | B₀, .tuple σs, ℓ, w, f => by
+    rw [rawI_at]
     refine Graded.sep_elim_at (P := (liftI (Mem.node ℓ σs.length) : T) w)
-      (Q := (rawsI σs (Mem.field GF ℓ) 0 : T) w) fun f₁ f₂ hf _ => ?_
-    refine (sep_mono liftI_at (rawsI_fitsX σs _ 0 w f₂)).trans (pure_sep_pure fun h₁ ⟨hs, hc⟩ => ?_)
+      (Q := (rawsI_at B₀ σs (Mem.field GF ℓ) 0 : T) w) fun f₁ f₂ hf _ => ?_
+    refine (sep_mono liftI_at (rawsI_at_fitsX B₀ σs _ 0 w f₂)).trans (pure_sep_pure fun h₁ ⟨hs, hc⟩ => ?_)
     subst h₁ hf
     rw [Finset.empty_union]
     refine ⟨fun e he => ?_, fun e he => ?_⟩
@@ -99,16 +117,16 @@ theorem rawI_fitsX : ∀ (σ : Share CAtom K B) (ℓ : Loc) (w : World) (f : Fin
       exact .tuple i h ht
     · cases he with
       | tuple i h ht => exact hc i _ (List.getElem?_eq_getElem h) e (by rw [Nat.zero_add]; exact ht)
-  | .variant b alts, ℓ, w, f => by
-    rw [rawI]
-    exact rawAltsI_fitsX alts b ℓ w f
-  | .ptr b σ, ℓ, w, f => by
-    rw [rawI]
+  | B₀, .variant b alts, ℓ, w, f => by
+    rw [rawI_at]
+    exact rawAltsI_at_fitsX B₀ alts b ℓ w f
+  | B₀, .ptr b σ, ℓ, w, f => by
+    rw [rawI_at]
     refine exists_at₂.1.trans (exists_elim fun ℓ' => ?_)
     refine Graded.sep_elim_at (P := (liftI (Mem.ptr ℓ b ℓ' σ.layout) : T) w)
       (Q := (iprop(boxTok b ℓ' ∗ (⌜σ.pinOf = some (Mem.addr GF ℓ') ∧
-      (Leaf.isRef (K := K) b = true → σ.RefPointee = true)⌝ ∧ rawI σ ℓ')) : T) w) fun f₁ f₂ hf _ => ?_
-    refine (sep_mono liftI_at (affine_sep_at.trans ((and_mono .rfl (rawI_fitsX σ ℓ' w f₂)).trans pure_and.1))).trans
+      (Leaf.isRef (K := K) b = true → σ.RefPointee = true)⌝ ∧ rawI_at B₀ σ ℓ')) : T) w) fun f₁ f₂ hf _ => ?_
+    refine (sep_mono liftI_at (affine_sep_at.trans ((and_mono .rfl (rawI_at_fitsX B₀ σ ℓ' w f₂)).trans pure_and.1))).trans
       (pure_sep_pure fun h₁ ⟨⟨hp, _⟩, hs, hc⟩ => ?_)
     subst h₁ hf
     rw [Finset.empty_union]
@@ -123,15 +141,32 @@ theorem rawI_fitsX : ∀ (σ : Share CAtom K B) (ℓ : Loc) (w : World) (f : Fin
           obtain rfl := Mem.addr_inj (GF := GF) (ha.trans hx)
           exact hc e (.pin ht)
     | _ => cases hp
-  | .pin x σ, ℓ, w, f => by
-    rw [rawI]
-    refine and_elim_r.trans ((rawI_fitsX σ ℓ w f).trans (pure_mono fun ⟨hs, hc⟩ => ⟨fun e he => ?_, fun e he => ?_⟩))
+  | B₀, .pin x σ, ℓ, w, f => by
+    rw [rawI_at]
+    refine and_elim_r.trans ((rawI_at_fitsX B₀ σ ℓ w f).trans (pure_mono fun ⟨hs, hc⟩ => ⟨fun e he => ?_, fun e he => ?_⟩))
     · exact .pin (hs e he)
     · cases he with
       | pin ht => exact hc e ht
-  | .life .none a P, ℓ, w, f => by
-    rw [rawI]
-    refine liftI_sep_at.trans (and_elim_l.trans (pure_mono ?_))
+  | B₀, .ex xs σ, ℓ, w, f => by
+    cases σ with
+    | variant b alts =>
+      rw [rawI_at_ex_variant]
+      refine Graded.sep_elim_at fun f₁ f₂ hf _ => ?_
+      refine (sep_mono (affine_at (Q := (iprop([∗list] a ∈ xs, liftI (IslandsExTok.ExAtom a.atom)) : T)))
+        (rawAltsI_at_fitsX (B₀ ∪ (xs.map (·.atom)).toFinset) alts b ℓ w f₂)).trans (pure_sep_pure fun h₁ ⟨hs, hc⟩ => ?_)
+      subst h₁ hf
+      rw [Finset.empty_union]
+      refine ⟨fun e he => ?_, fun e he => ?_⟩
+      · cases hs e he with
+        | con i hi ht => exact .ex i hi ht
+      · cases he with
+        | ex i hi ht => exact hc e (.con i hi ht)
+    | _ =>
+      rw [rawI_at_ex_other (by intro _ _ e; cases e)]
+      exact pure_mono False.elim
+  | B₀, .life .none a P, ℓ, w, f => by
+    rw [rawI_at]
+    refine liftI_sep_at.trans (rawClaimIn_at.trans (pure_mono ?_))
     rintro rfl
     refine ⟨fun e he => ?_, fun e he => ?_⟩
     · rw [Finset.mem_singleton] at he
@@ -139,11 +174,11 @@ theorem rawI_fitsX : ∀ (σ : Share CAtom K B) (ℓ : Loc) (w : World) (f : Fin
       exact .claim
     · cases he with
       | claim => exact ⟨_, Finset.mem_singleton_self _, rfl, rfl⟩
-  | .life (.edit C P) a σ, ℓ, w, f => by
+  | B₀, .life (.edit C P) a σ, ℓ, w, f => by
     by_cases hn : ∃ L, σ = .none L
     · obtain ⟨L, rfl⟩ := hn
-      rw [rawI]
-      refine liftI_sep_at.trans (and_elim_l.trans (pure_mono ?_))
+      rw [rawI_at]
+      refine liftI_sep_at.trans (rawKeyIn_at.trans (pure_mono ?_))
       rintro rfl
       refine ⟨fun e he => ?_, fun e he => ?_⟩
       · rw [Finset.mem_singleton] at he
@@ -152,10 +187,10 @@ theorem rawI_fitsX : ∀ (σ : Share CAtom K B) (ℓ : Loc) (w : World) (f : Fin
       · cases he with
         | cont ht => cases ht
         | key m => exact ⟨_, Finset.mem_singleton_self _, rfl, rfl, rfl⟩
-    rw [rawI_owner (fun L e => hn ⟨L, e⟩)]
+    rw [rawI_at_owner (fun L e => hn ⟨L, e⟩)]
     refine liftI_sep_at.trans ?_
     refine Graded.sep_elim_at fun f₁ f₂ hf _ => ?_
-    refine (sep_mono and_elim_l ((ownerK_rawI (s := a) w f₂).trans (rawI_fitsX σ ℓ w f₂))).trans
+    refine (sep_mono rawKeyOIn_at ((ownerK_at_rawI (B₀ := B₀) (s := a) w f₂).trans (rawI_at_fitsX B₀ σ ℓ w f₂))).trans
       (pure_sep_pure fun h₁ ⟨hs₂, hc₂⟩ => ?_)
     subst h₁ hf
     refine ⟨fun e he => ?_, fun e he => ?_⟩
@@ -169,9 +204,9 @@ theorem rawI_fitsX : ∀ (σ : Share CAtom K B) (ℓ : Loc) (w : World) (f : Fin
         obtain ⟨e', h₁, h₂⟩ := hc₂ e ht
         exact ⟨e', Finset.mem_union_right _ h₁, h₂⟩
       | key m => exact ⟨_, Finset.mem_union_left _ (Finset.mem_singleton_self _), rfl, rfl, rfl⟩
-  | .life .show a R, ℓ, w, f => by
-    rw [rawI]
-    refine exists_at₂.1.trans (exists_elim fun _ => and_elim_l.trans (pure_mono ?_))
+  | B₀, .life .show a R, ℓ, w, f => by
+    rw [rawI_at]
+    refine exists_at₂.1.trans (exists_elim fun _ => rawKeyIn_at.trans (pure_mono ?_))
     rintro rfl
     refine ⟨fun e he => ?_, fun e he => ?_⟩
     · rw [Finset.mem_singleton] at he
@@ -179,31 +214,31 @@ theorem rawI_fitsX : ∀ (σ : Share CAtom K B) (ℓ : Loc) (w : World) (f : Fin
       exact .show
     · cases he with
       | «show» => exact ⟨_, Finset.mem_singleton_self _, rfl, rfl⟩
-  | .life (.read U) a σ, ℓ, w, f => by
+  | _, .life (.read U) a σ, ℓ, w, f => by
     cases σ with
     | none L =>
-      rw [rawI]
+      rw [rawI_at]
       refine (affine_at (Q := iprop(†a.atom ∨ CertAt (GF := GF) {a.atom} ℓ U))).trans
         (pure_mono fun hf => ⟨fun e he => by simp [hf] at he, fun e h => by cases h⟩)
-    | _ => rw [rawI]; exact pure_mono False.elim; intro _ e; cases e
-  | .fn (.decl k) _ b, ℓ, w, f => by
-    rw [rawI]; exact liftI_at.trans (pure_mono fun hf => ⟨fun e he => by simp [hf] at he, fun e h => by cases h⟩)
-  | .nom _ _ _ _, _, _, _ | .fn (.ty _) _ _, _, _, _ => by rw [rawI]; exact pure_mono False.elim
-termination_by σ => 3 * σ.size
+    | _ => rw [rawI_at]; exact pure_mono False.elim; intro _ e; cases e
+  | _, .fn (.decl k) _ b, ℓ, w, f => by
+    rw [rawI_at]; exact liftI_at.trans (pure_mono fun hf => ⟨fun e he => by simp [hf] at he, fun e h => by cases h⟩)
+  | _, .nom _ _ _ _, _, _, _ | _, .fn (.ty _) _ _, _, _, _ => by rw [rawI_at]; exact pure_mono False.elim
+termination_by _ σ _ _ _ => 3 * σ.size
 decreasing_by all_goals simp only [Share.size, Access.size]; omega
 
-theorem rawsI_fitsX : ∀ (σs : List (Share CAtom K B)) (g : Nat → Loc) (k : Nat) (w : World)
+theorem rawsI_at_fitsX : ∀ (B₀ : Finset Atom) (σs : List (Share CAtom K B)) (g : Nat → Loc) (k : Nat) (w : World)
     (f : Finset (Islands2.End (LCode Loc K B))),
-    (rawsI (GF := GF) σs g k : T) w f ⊢
+    (rawsI_at (GF := GF) B₀ σs g k : T) w f ⊢
       ⌜(∀ e ∈ f, ∃ i σ, σs[i]? = some σ ∧ TopX σ (g (k + i)) e) ∧
         ∀ i σ, σs[i]? = some σ → ∀ e, TopX σ (g (k + i)) e → ∃ e' ∈ f, SameX e' e⌝
-  | [], _, _, _, f => by
-    rw [rawsI]
+  | _, [], _, _, _, f => by
+    rw [rawsI_at]
     exact and_elim_l.trans (pure_mono fun hf => ⟨fun e he => by simp [hf] at he, fun i σ h => by simp at h⟩)
-  | σ :: σs, g, k, w, f => by
-    rw [rawsI]
-    refine Graded.sep_elim_at (P := (rawI σ (g k) : T) w) (Q := (rawsI σs g (k + 1) : T) w) fun f₁ f₂ hf _ => ?_
-    refine (sep_mono (rawI_fitsX σ (g k) w f₁) (rawsI_fitsX σs g (k + 1) w f₂)).trans
+  | B₀, σ :: σs, g, k, w, f => by
+    rw [rawsI_at]
+    refine Graded.sep_elim_at (P := (rawI_at B₀ σ (g k) : T) w) (Q := (rawsI_at B₀ σs g (k + 1) : T) w) fun f₁ f₂ hf _ => ?_
+    refine (sep_mono (rawI_at_fitsX B₀ σ (g k) w f₁) (rawsI_at_fitsX B₀ σs g (k + 1) w f₂)).trans
       (pure_sep_pure fun ⟨hs₁, hc₁⟩ ⟨hs₂, hc₂⟩ => ?_)
     subst hf
     refine ⟨fun e he => ?_, fun i τ hi e he => ?_⟩
@@ -220,22 +255,22 @@ theorem rawsI_fitsX : ∀ (σs : List (Share CAtom K B)) (g : Nat → Loc) (k : 
         rw [show k + (i + 1) = k + 1 + i by omega] at he
         obtain ⟨e', h₁, h₂⟩ := hc₂ i τ (by simpa using hi) e he
         exact ⟨e', Finset.mem_union_right _ h₁, h₂⟩
-termination_by σs => 3 * Share.sizes σs + 1
+termination_by _ σs _ _ _ _ => 3 * Share.sizes σs + 1
 decreasing_by
   all_goals simp only [Share.sizes]
   all_goals have := σ.one_le_size
   all_goals omega
 
-theorem rawAltsI_fitsX : ∀ (alts : List (Nat × List (Share CAtom K B))) (b : B) (ℓ : Loc) (w : World)
+theorem rawAltsI_at_fitsX : ∀ (B₀ : Finset Atom) (alts : List (Nat × List (Share CAtom K B))) (b : B) (ℓ : Loc) (w : World)
     (f : Finset (Islands2.End (LCode Loc K B))),
-    (rawAltsI (GF := GF) alts b ℓ : T) w f ⊢
+    (rawAltsI_at (GF := GF) B₀ alts b ℓ : T) w f ⊢
       ⌜(∀ e ∈ f, TopX (.variant b alts) ℓ e) ∧ ∀ e, TopX (.variant b alts) ℓ e → ∃ e' ∈ f, SameX e' e⌝
-  | [], _, _, _, _ => by rw [rawAltsI]; exact pure_mono False.elim
-  | [(n, σs)], b, ℓ, w, f => by
-    rw [rawAltsI]
+  | _, [], _, _, _, _ => by rw [rawAltsI_at]; exact pure_mono False.elim
+  | B₀, [(n, σs)], b, ℓ, w, f => by
+    rw [rawAltsI_at]
     refine Graded.sep_elim_at (P := (liftI (Mem.cnode ℓ b n σs.length) : T) w)
-      (Q := (rawsI σs (Mem.cfield GF ℓ n) 0 : T) w) fun f₁ f₂ hf _ => ?_
-    refine (sep_mono liftI_at (rawsI_fitsX σs _ 0 w f₂)).trans (pure_sep_pure fun h₁ ⟨hs, hc⟩ => ?_)
+      (Q := (rawsI_at B₀ σs (Mem.cfield GF ℓ n) 0 : T) w) fun f₁ f₂ hf _ => ?_
+    refine (sep_mono liftI_at (rawsI_at_fitsX B₀ σs _ 0 w f₂)).trans (pure_sep_pure fun h₁ ⟨hs, hc⟩ => ?_)
     subst h₁ hf
     rw [Finset.empty_union]
     refine ⟨fun e he => ?_, fun e he => ?_⟩
@@ -245,10 +280,14 @@ theorem rawAltsI_fitsX : ∀ (alts : List (Nat × List (Share CAtom K B))) (b : 
       exact .con i h ht
     · cases he with
       | con i h ht => exact hc i _ (List.getElem?_eq_getElem h) e (by rw [Nat.zero_add]; exact ht)
-  | _ :: _ :: _, _, _, _, _ => by rw [rawAltsI]; exact pure_mono False.elim
-termination_by alts => 3 * Share.altsSize alts + 2
-decreasing_by all_goals simp only [Share.altsSize]; omega
+  | _, _ :: _ :: _, _, _, _, _ => by rw [rawAltsI_at]; exact pure_mono False.elim
+termination_by _ alts _ _ _ _ => 3 * Share.altsSize alts + 2
+decreasing_by simp only [Share.altsSize]; omega
 end
+
+theorem rawI_fitsX (σ : Share CAtom K B) (ℓ : Loc) (w : World) (f : Finset (Islands2.End (LCode Loc K B))) :
+    (rawI (GF := GF) σ ℓ : T) w f ⊢ ⌜(∀ e ∈ f, TopX σ ℓ e) ∧ ∀ e, TopX σ ℓ e → ∃ e' ∈ f, SameX e' e⌝ := by
+  rw [← rawI_at_empty]; exact rawI_at_fitsX ∅ σ ℓ w f
 
 /-- The ends `rawI` holds fit the code. -/
 theorem fitsI : FitsI GF Loc K B := fun c w f => rawI_fitsX c.1 c.2 w f
@@ -318,5 +357,22 @@ theorem ireqI : IReq (ii (interpI (GF := GF) (Loc := Loc) (K := K) (B := B))) wh
 /-- Cells at a seat, decided classically (the model of the registry asks it). -/
 def cellAtDecI : ∀ (x : Loc) (c : LCode Loc K B), Decidable (Islands2.Seat.SeatCodes.cellAt x c) :=
   fun _ _ => Classical.dec _
+
+/-- Existential atom ownership soundness for `interpI = rawI` (for `islandsExModelLR`). -/
+theorem exInterpI : IslandsI.ExInterp (interpI (GF := GF) (Loc := Loc) (K := K) (B := B)) :=
+  exInterp_rawI
+
+/-- Existential binding soundness for `interpI = rawI` (for `islandsExModelLR`). -/
+theorem exBindInterpI [IslandsTokBind GF (LCode Loc K B)] :
+    IslandsI.ExBindInterp (interpI (GF := GF) (Loc := Loc) (K := K) (B := B)) :=
+  exBindInterp_rawI
+
+/-- Trivial edit-capability witness derived from `IslandsEx.openCapTriv`. -/
+theorem islandsOpenTriv_of_ex [IslandsTokBind GF (LCode Loc K B)] [IslandsG GF (LCode Loc K B) interpI]
+    [IslandsEx GF (LCode Loc K B) interpI] :
+    IslandsOpenTriv GF (LCode Loc K B) interpI where
+  has_triv := ⟨IslandsEx.openCapTriv (interp := interpI),
+    IslandsEx.openR_openCapTriv (interp := interpI),
+    IslandsEx.openOk_openCapTriv (interp := interpI)⟩
 
 end BorrowCheck.BL.RawI

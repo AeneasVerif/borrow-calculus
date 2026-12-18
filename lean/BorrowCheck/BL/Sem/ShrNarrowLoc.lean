@@ -25,6 +25,7 @@ inductive Share.NarrowAt : Share A K B → List NStep → Nat → Share A K B �
   | here {b : B} {alts : List (Nat × List (Share A K B))} {k : Nat} {σs : List (Share A K B)} :
       (k, σs) ∈ alts → NarrowAt (.variant b alts) [] k (.variant b [(k, σs)])
   | nom {b : B} {kc : K} {ats : List A} {σs : List (Share A K B)} {p : List NStep} {k : Nat} {U' : Share A K B} :
+      NomAlt.allZero (Leaf.unfoldEx b kc ats σs) = true →
       NarrowAt (.variant b (Leaf.unfold b kc ats σs)) p k U' → NarrowAt (.nom b kc ats σs) p k U'
   | field {σs : List (Share A K B)} {i : Nat} {p : List NStep} {k : Nat} {σ' : Share A K B} (h : i < σs.length) :
       NarrowAt σs[i] p k σ' → NarrowAt (.tuple σs) (.field i :: p) k (.tuple (σs.set i σ'))
@@ -96,7 +97,8 @@ open Iris Iris.BI Timed IslandsI BigSepL
 open Islands2 (Codes)
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)]
+  [IslandsExTok GF] [LeafI GF K]
   [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
 
 local notation "T" => tProp GF (LCode Loc K B)

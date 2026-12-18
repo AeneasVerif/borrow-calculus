@@ -22,8 +22,9 @@ open Worlds (dead)
 section Res
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
   [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
+  [IslandsOpenTriv GF (LCode Loc K B) interpI]
   [SeatReads GF (LCode Loc K B) Loc interpI] [IslandsFin GF (LCode Loc K B) interpI]
   [IslandsIdxTok GF (LCode Loc K B) interpI] [IslandsIdx GF (LCode Loc K B) interpI]
   [IslandsIdxW GF (LCode Loc K B) interpI] [RdrSwitch GF Loc Val K B interpI]
@@ -68,6 +69,9 @@ theorem evLog_ext1 {Zs : SLog Loc K B} {Ds : List Atom} {m : Atom} (h : m ∈ w.
 include Val in
 theorem alive_of_at {a : Atom} (h : a ∉ w.dead) : now (· = w) ⊢@{T} alive a :=
   now_mono fun _ e => e ▸ h
+
+theorem openable_of_at {a : Atom} (h : a ∉ w.dead) (hh : a ∉ w.hid) : now (· = w) ⊢@{T} openable a :=
+  now_mono fun _ e => e ▸ ⟨h, hh⟩
 
 theorem rowN_pin {pre pre' : Prop} {y : Nat} {σ : Share CAtom K B} {ℓ : Loc} (hpre : pre → pre')
     (ih : WK (GF := GF) (Val := Val) St w b kt r p τ τ' pre' σ ℓ) :
@@ -262,7 +266,7 @@ theorem rowN_br {pre : Prop} {s : Slot} {X : Share CAtom K B} {ℓ : Loc} (hs : 
     (hthru : ∀ X₀ : Share CAtom K B, WK (GF := GF) (Val := Val) St w b kt r p τ τ' (HeadG w true X₀) X₀ ℓ) :
     WK (GF := GF) (Val := Val) St w b kt r p τ τ' pre (.life .show s X) ℓ := by
   intro R Zs Ds g S _ hf hR hd hF hS hr
-  haveI : ∀ (Z : SLog Loc K B) (D : List Atom), Persistent (evLog (GF := GF) Z D : T) := fun _ _ => by
+  have : ∀ (Z : SLog Loc K B) (D : List Atom), Persistent (evLog (GF := GF) Z D : T) := fun _ _ => by
     unfold evLog evFin; infer_instance
   obtain ⟨ρ, rfl, hρ⟩ := ResF.inv_show hR
   have hsa : s.atom ∉ w.dead := fun h => by simp [World.dead_iff.2 h] at hs
@@ -372,6 +376,7 @@ theorem walkThru (hE : EndN (GF := GF) (Val := Val) St w b kt r p τ τ') :
   | .none L, ℓ => endN_apply hE fun h => ⟨spineEndN_of (by simp) (by simp) (by simp), headG_mono h⟩
   | .nom a1 a2 a3 a4, ℓ => endN_apply hE fun h => ⟨spineEndN_of (by simp) (by simp) (by simp), headG_mono h⟩
   | .fn a1 a2 a3, ℓ => endN_apply hE fun h => ⟨spineEndN_of (by simp) (by simp) (by simp), headG_mono h⟩
+  | .ex ats x, ℓ => endN_apply hE fun h => ⟨spineEndN_of (by simp) (by simp) (by simp), headG_mono h⟩
 
 /-- The walk at a head spine normal up to its first live lender, which is crossed by the bracket. -/
 theorem walkStop (hT : τ.hollow (dead w) = false) (hE : EndN (GF := GF) (Val := Val) St w b kt r p τ τ') :
@@ -398,6 +403,7 @@ theorem walkStop (hT : τ.hollow (dead w) = false) (hE : EndN (GF := GF) (Val :=
   | .none L, ℓ => endN_apply hE fun h => ⟨spineEndN_of (by simp) (by simp) (by simp), h⟩
   | .nom a1 a2 a3 a4, ℓ => endN_apply hE fun h => ⟨spineEndN_of (by simp) (by simp) (by simp), h⟩
   | .fn a1 a2 a3, ℓ => endN_apply hE fun h => ⟨spineEndN_of (by simp) (by simp) (by simp), h⟩
+  | .ex ats x, ℓ => endN_apply hE fun h => ⟨spineEndN_of (by simp) (by simp) (by simp), h⟩
 
 theorem headG_of_refP : ∀ {σ : Share CAtom K B}, σ.RefPointee = true → HeadG w false σ
   | .pin _ σ, h => headG_of_refP (σ := σ) (by simpa [Share.RefPointee] using h)
@@ -406,7 +412,7 @@ theorem headG_of_refP : ∀ {σ : Share CAtom K B}, σ.RefPointee = true → Hea
     | none L => exact fun _ hn _ => (hn L rfl).elim
     | _ => simp [Share.RefPointee] at h
   | .life (.read _) _ _, _ | .val _, _ | .empty _, _ | .tuple _, _ | .variant _ _, _ | .ptr _ _, _
-  | .none _, _ | .nom _ _ _ _, _ | .fn _ _ _, _ => trivial
+  | .none _, _ | .nom _ _ _ _, _ | .fn _ _ _, _ | .ex _ _, _ => trivial
   | .life .show _ _, h | .life .none _ _, h => by simp [Share.RefPointee] at h
 
 /-- THE NODE: the code normalised over its head spine (unless already normal), resolved below the unfolding in hand,
@@ -416,7 +422,7 @@ theorem walkNode (hT : τ.hollow (dead w) = false) (hE : EndN (GF := GF) (Val :=
   intro σ ℓ R Zs Ds g S _ hf hR hd hF hS hr
   by_cases hG : HeadG w false σ
   · exact walkStop hT hE σ ℓ R Zs Ds g S hG hf hR hd hF hS hr
-  haveI : ∀ (Z : SLog Loc K B) (D : List Atom), Persistent (evLog (GF := GF) Z D : T) := fun _ _ => by
+  have : ∀ (Z : SLog Loc K B) (D : List Atom), Persistent (evLog (GF := GF) Z D : T) := fun _ _ => by
     unfold evLog evFin; infer_instance
   have hnr : σ.RefPointee = false := by
     cases h : σ.RefPointee
@@ -472,6 +478,13 @@ theorem endN_cases {σ R : Share CAtom K B} {ℓ : Loc} (hE : SpineEndN w σ) (h
   | .fn (.decl k) ats bt, _, _, _, _ => exact .inl (.fn k ats bt)
   | .fn (.ty k) ats bt, _, _, _, _ => exact .inr (.inl .fnTy)
   | .nom _ _ _ _, _, _, _, _ => exact .inr (.inl (.void (by simp [Share.Void])))
+  | .ex ats τ, _, _, _, _ =>
+    match τ with
+    | .variant bt [] => exact .inr (.inl (.void (by simp [Share.Void])))
+    | .variant bt [(n, σs)] => exact .inl (.ex ats bt n σs)
+    | .variant bt (_ :: _ :: _) => exact .inr (.inl .exAlts)
+    | .val _ | .empty _ | .tuple _ | .ptr _ _ | .none _ | .life _ _ _ | .pin _ _ | .nom _ _ _ _ | .fn _ _ _
+    | .ex _ _ => exact .inr (.inl (.void (by simp [Share.Void])))
   | .empty L₀, _, _, hR, _ =>
     have e : R = .empty L₀ := by cases hR; rfl
     exact (hol (by rw [e]; rfl)).elim
@@ -587,7 +600,7 @@ theorem unpin_isNone_of_solid : ∀ {R : Share CAtom K B}, R.silent (fun _ => tr
   | .pin _ R, h => unpin_isNone_of_solid (R := R) (by simpa [Share.silent] using h)
   | .none _, h => by simp [Share.silent] at h
   | .val _, _ | .empty _, _ | .tuple _, _ | .variant _ _, _ | .ptr _ _, _ | .life _ _ _, _ | .nom _ _ _ _, _
-  | .fn _ _ _, _ => rfl
+  | .fn _ _ _, _ | .ex _ _, _ => rfl
 
 /-- THE BASE ROW: a seatable code or a live owner, seated, lent at the type's own atom, its unfolding shared. -/
 theorem rowN_base {pre : Prop} {σ : Share CAtom K B} {ℓ : Loc} (hb : b.atom ∉ w.dead)
@@ -700,6 +713,13 @@ theorem walkHere (hb : b.atom ∉ w.dead) (hk : kt.silent (fun _ => true) = fals
   | .nom _ _ _ _, ℓ => rowN_void (.void (by simp [Share.Void]))
   | .fn (.decl k) ats bt, ℓ => rowN_base hb hk (.inl ⟨.cell (.fn k ats bt), rfl⟩)
   | .fn (.ty k) ats bt, ℓ => rowN_void .fnTy
+  | .ex ats τ, ℓ =>
+    match τ with
+    | .variant bt [] => rowN_void (.void (by simp [Share.Void]))
+    | .variant bt [(n, σs)] => rowN_base hb hk (.inl ⟨.cell (.ex (.variant bt n σs)), rfl⟩)
+    | .variant bt (_ :: _ :: _) => rowN_void .exAlts
+    | .val _ | .empty _ | .tuple _ | .ptr _ _ | .none _ | .life _ _ _ | .pin _ _ | .nom _ _ _ _ | .fn _ _ _
+    | .ex _ _ => rowN_void (.void (by simp [Share.Void]))
 
 theorem res_list_set {L : Slot → (Share CAtom K B × Loc) → Prop} {D : Atom → Prop} {σs ρs : List (Share CAtom K B)}
     {f : Nat → Loc} {i : Nat} {σ' R' : Share CAtom K B}
@@ -911,9 +931,10 @@ theorem rowN_deref {pre : Prop} {bt t : B} {x : Share CAtom K B} {ℓ : Loc} {τ
   iapply (rowN_deref_pin (pre := pre) hy hτh ih R Zs Ds g S hp hf hR hd hF hS hr)
   isplitl []; iexact Hw; isplitl []; iexact HE; isplitl [HT]; iexact HT; iexact HP
 
-/-- The content of a live key taken, walked as a node of its own at the key's level, put back. -/
+/-- The content of an openable key taken, walked as a node of its own at the key's level, put back. -/
 theorem editN_core {C P R_C Cτ Cτ' : Share CAtom K B} {e : Slot} {ℓ : Loc} {Zs : SLog Loc K B} {Ds : List Atom}
-    {S : List Slot} {p₀ : List WStep} (he : e.atom ∉ w.dead) (ih : WN (GF := GF) (Val := Val) St w b kt false p₀ Cτ Cτ')
+    {S : List Slot} {p₀ : List WStep} (he : e.atom ∉ w.dead) (heh : e.atom ∉ w.hid)
+    (ih : WN (GF := GF) (Val := Val) St w b kt false p₀ Cτ Cτ')
     (hf : FunL (finOf Zs)) (hRC : ResCore.Res (finOf Zs) (· ∈ Ds) (C, ℓ) R_C) (hd : ∀ m ∈ Ds, m ∈ w.dead)
     (hF : LeF LeHf w R_C Cτ) (hS : SolidLe w R_C Cτ) :
     now (· = w) ∗ evLog Zs Ds ∗ TokT (Val := Val) St S ∗
@@ -925,10 +946,10 @@ theorem editN_core {C P R_C Cτ Cτ' : Share CAtom K B} {e : Slot} {ℓ : Loc} {
         (evLog Zs' Ds' ∗ TokT (Val := Val) St S ∗
           IslandsI.Key e KMode.edit ((C', ℓ) : LCode Loc K B) ((P, ℓ) : LCode Loc K B) ∗ shrI ρb b.atom ℓb)) := by
   iintro ⟨#Hw, #HE, HT, HK⟩
-  ihave #Ha := (alive_of_at (GF := GF) (Val := Val) (Loc := Loc) (K := K) (B := B) he) $$ Hw
+  ihave #Ha := (openable_of_at (GF := GF) (Loc := Loc) (K := K) (B := B) he heh) $$ Hw
   imod (IslandsG.key_lvl (interp := interpI) (s := e) (c := ((C, ℓ) : LCode Loc K B)) (p := ((P, ℓ) : LCode Loc K B)))
     $$ HK with ⟨HK, %l₁, #Hl⟩
-  imod (IslandsG.take (interp := interpI) (s := e) (c := ((C, ℓ) : LCode Loc K B)) (p := ((P, ℓ) : LCode Loc K B))
+  imod (IslandsOpenTriv.take (interp := interpI) (s := e) (c := ((C, ℓ) : LCode Loc K B)) (p := ((P, ℓ) : LCode Loc K B))
     (l := l₁)) $$ [HK] with ⟨HS, HH⟩
   · isplitl []; iexact Ha; isplitl [HK]; iexact HK; iexact Hl
   ihave HS := (show SeatedC l₁ (Islands2.Seat.SeatCodes.seat ((P, ℓ) : LCode Loc K B)) ((C, ℓ) : LCode Loc K B)
@@ -949,9 +970,9 @@ theorem editN_core {C P R_C Cτ Cτ' : Share CAtom K B} {e : Slot} {ℓ : Loc} {
   isplitl [HT]; iexact HT
   isplitl [HK]; iexact HK; iexact HZ
 
-/-- A live key at the node: its content walked; the order law of the node's type is asked for. -/
+/-- An openable key at the node: its content walked; the order law of the node's type is asked for. -/
 theorem rowN_key {pre : Prop} {C P Cτ Cτ' : Share CAtom K B} {e : Slot} {L₀ : Layout B} {ℓ : Loc} {p₀ : List WStep}
-    (he : dead w e = false) (ih : WN (GF := GF) (Val := Val) St w b kt false p₀ Cτ Cτ')
+    (he : dead w e = false) (heh : e.atom ∉ w.hid) (ih : WN (GF := GF) (Val := Val) St w b kt false p₀ Cτ Cτ')
     (hlaw : ∀ {R_C : Share CAtom K B}, LeF LeHf w (.life (.edit R_C P) e (.none L₀)) τ →
       SolidLe w (.life (.edit R_C P) e (.none L₀)) τ →
       LeF LeHf w R_C Cτ ∧ SolidLe w R_C Cτ ∧ ∀ R' : Share CAtom K B, ResN b w R_C Cτ R' Cτ' →
@@ -972,7 +993,7 @@ theorem rowN_key {pre : Prop} {C P Cτ Cτ' : Share CAtom K B} {e : Slot} {L₀ 
     ihave ⟨#HL, HK⟩ := (show PosR none (.life (.edit C P) e (.none L₀)) ℓ ⊢@{T} liftI (Mem.laid ℓ L₀) ∗
       IslandsI.Key e KMode.edit ((C, ℓ) : LCode Loc K B) ((P, ℓ) : LCode Loc K B) by
         simp only [PosR]; rw [rawI_edit]) $$ HP
-    imod (editN_core (GF := GF) (Val := Val) (S := S) hea ih hf hRC hd hFC hSC) $$ [HT HK]
+    imod (editN_core (GF := GF) (Val := Val) (S := S) hea heh ih hf hRC hd hFC hSC) $$ [HT HK]
       with ⟨%Zs', %Ds', %C', %R', %ρb, %ℓb, %⟨hz, hd', hdd, hfun, hsm, hR', hN, hkt, hld⟩, #HE', HT, HK, HZ⟩
     · isplitl []; iexact Hw; isplitl []; iexact HE; isplitl [HT]; iexact HT; iexact HK
     imodintro
@@ -988,12 +1009,12 @@ theorem rowN_key {pre : Prop} {C P Cτ Cτ' : Share CAtom K B} {e : Slot} {L₀ 
       isplitl []; iexact HL; iexact HK
     iexact HZ
 
-/-- A live owner at the node: its continuation is hollow by its guard; its content walked. -/
+/-- An openable owner at the node: its continuation is hollow by its guard; its content walked. -/
 theorem rowN_own {pre : Prop} {C P κ Cτ Cτ' : Share CAtom K B} {e : Slot} {ℓ : Loc} {p₀ : List WStep}
     (he : dead w e = false) (hk : κ.isNone = false) (ih : WN (GF := GF) (Val := Val) St w b kt false p₀ Cτ Cτ')
     (hlaw : ∀ {R_C : Share CAtom K B}, κ.hollow (dead w) = true → LeF LeHf w (.life (.edit R_C P) e κ) τ →
       SolidLe w (.life (.edit R_C P) e κ) τ →
-      LeF LeHf w R_C Cτ ∧ SolidLe w R_C Cτ ∧ ∀ R' : Share CAtom K B, ResN b w R_C Cτ R' Cτ' →
+      e.atom ∉ w.hid ∧ LeF LeHf w R_C Cτ ∧ SolidLe w R_C Cτ ∧ ∀ R' : Share CAtom K B, ResN b w R_C Cτ R' Cτ' →
         ResN b w (.life (.edit R_C P) e κ) τ (.life (.edit R' P) e κ) τ') :
     WK (GF := GF) (Val := Val) St w b kt r p₀ τ τ' pre (.life (.edit C P) e κ) ℓ := by
   have hnn : ∀ L, κ ≠ .none L := by intro L h; subst h; simp [Share.isNone] at hk
@@ -1010,18 +1031,19 @@ theorem rowN_own {pre : Prop} {C P κ Cτ Cτ' : Share CAtom K B} {e : Slot} {�
         (evLog Zs' Ds' ∗ TokT (Val := Val) St S ∗
           IslandsI.KeyO e ((C', ℓ) : LCode Loc K B) ((P, ℓ) : LCode Loc K B) ∗ shrI ρb b.atom ℓb)) := by
     intro hh
-    obtain ⟨hFC, hSC, hN'⟩ := hlaw hh hF hS
+    obtain ⟨heh, hFC, hSC, hN'⟩ := hlaw hh hF hS
     iintro ⟨#Hw, #HE, HT, HK⟩
     ihave #Ha := (alive_of_at (GF := GF) (Val := Val) (Loc := Loc) (K := K) (B := B) hea) $$ Hw
+    ihave #HOp := (openable_of_at (GF := GF) (Loc := Loc) (K := K) (B := B) hea heh) $$ Hw
     imod (IslandsO.own_unmark (interp := interpI) (s := e) (c := ((C, ℓ) : LCode Loc K B))
       (p := ((P, ℓ) : LCode Loc K B))) $$ [HK] with HK
     · isplitl []; iexact Ha; iexact HK
-    imod (editN_core (GF := GF) (Val := Val) (S := S) hea ih hf hRC hd hFC hSC) $$ [HT HK]
+    imod (editN_core (GF := GF) (Val := Val) (S := S) hea heh ih hf hRC hd hFC hSC) $$ [HT HK]
       with ⟨%Zs', %Ds', %C', %R', %ρb, %ℓb, %⟨hz, hd', hdd, hfun, hsm, hR', hN, hkt, hld⟩, #HE', HT, HK, HZ⟩
     · isplitl []; iexact Hw; isplitl []; iexact HE; isplitl [HT]; iexact HT; iexact HK
-    imod (IslandsO.own_mark (interp := interpI) (s := e) (c := ((C', ℓ) : LCode Loc K B))
+    imod (IslandsOpenTriv.own_mark (interp := interpI) (s := e) (c := ((C', ℓ) : LCode Loc K B))
       (p := ((P, ℓ) : LCode Loc K B))) $$ [HK] with HK
-    · isplitl []; iexact Ha; iexact HK
+    · isplitl []; iexact HOp; iexact HK
     imodintro
     iexists Zs', Ds', C', R', ρb, ℓb
     isplit
@@ -1104,6 +1126,7 @@ theorem endCell_res {L : Slot → (Share CAtom K B × Loc) → Prop} {D : Atom �
     · exact .ptr bt x
     · exact .ptr bt _
   | fn k ats bt => cases hR; exact .fn k ats bt
+  | ex ats bt n σs => obtain ⟨ρs, rfl, -⟩ := ResF.inv_exCon hR; exact .ex ats bt n ρs
 
 theorem wOutN_mono {τ₁ τ₁' τ₂ τ₂' : Share CAtom K B} {Zs : SLog Loc K B} {Ds : List Atom} {σ R : Share CAtom K B}
     {ℓ : Loc} {g : Option ℚ} {S : List Slot}
@@ -1120,7 +1143,8 @@ theorem endCell_kind {L : Slot → (Share CAtom K B × Loc) → Prop} {D : Atom 
     (hc : EndCell σ) (hR : ResCore.Res L D (σ, ℓ) R) :
     (∃ k, σ = .val k ∧ R = .val k) ∨ (∃ σs ρs, σ = .tuple σs ∧ R = .tuple ρs) ∨
       (∃ bt n σs ρs, σ = .variant bt [(n, σs)] ∧ R = .variant bt [(n, ρs)]) ∨
-      (∃ bt x x', σ = .ptr bt x ∧ R = .ptr bt x') ∨ (∃ k ats bt, σ = .fn (.decl k) ats bt ∧ R = σ) := by
+      (∃ bt x x', σ = .ptr bt x ∧ R = .ptr bt x') ∨ (∃ k ats bt, σ = .fn (.decl k) ats bt ∧ R = σ) ∨
+      (∃ ats bt n σs ρs, σ = .ex ats (.variant bt [(n, σs)]) ∧ R = .ex ats (.variant bt [(n, ρs)])) := by
   cases hc with
   | val k => cases hR; exact .inl ⟨k, rfl, rfl⟩
   | tuple σs => obtain ⟨ρs, rfl, -⟩ := ResF.inv_tuple hR; exact .inr (.inl ⟨σs, ρs, rfl, rfl⟩)
@@ -1129,11 +1153,35 @@ theorem endCell_kind {L : Slot → (Share CAtom K B × Loc) → Prop} {D : Atom 
     rcases ResF.inv_ptr hR with rfl | ⟨y, X, ℓ', ρ, -, -, rfl, -⟩
     · exact .inr (.inr (.inr (.inl ⟨bt, x, x, rfl, rfl⟩)))
     · exact .inr (.inr (.inr (.inl ⟨bt, _, _, rfl, rfl⟩)))
-  | fn k ats bt => cases hR; exact .inr (.inr (.inr (.inr ⟨k, ats, bt, rfl, rfl⟩)))
+  | fn k ats bt => cases hR; exact .inr (.inr (.inr (.inr (.inl ⟨k, ats, bt, rfl, rfl⟩))))
+  | ex ats bt n σs =>
+    obtain ⟨ρs, rfl, -⟩ := ResF.inv_exCon hR
+    exact .inr (.inr (.inr (.inr (.inr ⟨ats, bt, n, σs, ρs, rfl, rfl⟩))))
+
+private theorem leF_edit_not_hid {C P κ Cτ Pτ κτ : Share CAtom K B} {e a' : CAtom}
+    (ha' : dead w a' = false) (ha'h : a'.atom ∉ w.hid) (he : dead w e = false)
+    (hκ : κ.hollow (dead w) = true) (hF : LeF LeHf w (.life (.edit C P) e κ) (.life (.edit Cτ Pτ) a' κτ)) :
+    e.atom ∉ w.hid := by
+  have m := leF_iff.1 hF w le_rfl
+  simp only [Share.hdR, he, ha', Bool.false_eq_true, ite_false, Access.headR, hκ, ite_true, Head.MatchRfQ] at m
+  rcases m with ⟨h, -⟩ | m
+  · split at h <;> simp [Head.hollow] at h
+  · have hdom : ∀ u, w ≤ u → dead u e → dead u a' := by
+      split at m
+      · exact m.2.2.2.2.1
+      · simp [Head.MatchSfQ, Head.isAbsurd] at m
+    intro heh
+    have hda' : a'.atom ∈ (w.kill {e.atom}).dead :=
+      IslandsReal.dead_iff.1 (hdom (w.kill {e.atom}) (w.le_kill {e.atom})
+        (IslandsReal.dead_iff.2 ⟨e.atom, .inr rfl, w.le_refl _⟩))
+    obtain ⟨c, hc | hc, hac⟩ := hda'
+    · exact absurd (IslandsReal.dead_iff.2 (w.dead_down hac hc)) (by simp [ha'])
+    · exact ha'h (w.hid_down hac (hc ▸ heh))
 
 /-- THE WALK ALONG BC's PATH: every `TyCLS` node walks, at every unfolding below its type. -/
 theorem walkTyCLS (hb : b.atom ∉ w.dead) (hk : kt.silent (fun _ => true) = false)
-    {ix : List Nat} {r : Bool} {p : List WStep} {τ τ' : Share CAtom K B} (h : TyCLS b w kt ix r p τ τ') :
+    {ix : List Nat} {r : Bool} {p : List WStep} {τ τ' : Share CAtom K B}
+    (h : TyCLS (fun a => a.atom ∉ w.hid) b w kt ix r p τ τ') :
     WN (GF := GF) (Val := Val) St w b kt r p τ τ' := by
   induction h with
   | here => exact walkHere hb hk
@@ -1149,12 +1197,13 @@ theorem walkTyCLS (hb : b.atom ∉ w.dead) (hk : kt.silent (fun _ => true) = fal
         · exact not_leF_read ha hF hτ (fun _ _ h => by simp [Share.hdR] at h)) with hc | hv | ⟨C, P, e, κ, rfl, he⟩
     · have m := leF_iff.1 hF w le_rfl
       rcases endCell_kind hc hR with ⟨k, rfl, rfl⟩ | ⟨σs, ρs, rfl, rfl⟩ | ⟨bt, n, σs, ρs, rfl, rfl⟩ |
-          ⟨bt, x, x', rfl, rfl⟩ | ⟨k, ats, bt, rfl, rfl⟩
+          ⟨bt, x, x', rfl, rfl⟩ | ⟨k, ats, bt, rfl, rfl⟩ | ⟨ats, bt, n, σs, ρs, rfl, rfl⟩
       · simp [Share.hdR, Head.MatchRfQ, Head.MatchSfQ, Head.hollow] at m
       · exact rowN_fld hτi ih _ Zs Ds g S hp hf hR hd hF hS hr
       · simp [Share.hdR, Head.MatchRfQ, Head.MatchSfQ, Head.hollow] at m
       · simp [Share.hdR, Head.MatchRfQ, Head.MatchSfQ, Head.hollow] at m
       · simp [Share.hdR, Head.MatchRfQ, Head.MatchSfQ, Head.hollow] at m
+      · simp [Share.hdR, Head.ofEx, Head.MatchRfQ, Head.MatchSfQ, Head.hollow] at m
     · exact rowN_void hv _ Zs Ds g S hp hf hR hd hF hS hr
     · have hea : e.atom ∉ w.dead := fun h => by simp [World.dead_iff.2 h] at he
       obtain ⟨R_C, rfl, -⟩ := ResF.kinds_live (fun h => hea (hd _ h)) hR
@@ -1175,12 +1224,13 @@ theorem walkTyCLS (hb : b.atom ∉ w.dead) (hk : kt.silent (fun _ => true) = fal
         · exact not_leF_read ha hF hτ (fun _ _ h => by simp [Share.hdR] at h)) with hc | hv | ⟨C, P, e, κ, rfl, he⟩
     · have m := leF_iff.1 hF w le_rfl
       rcases endCell_kind hc hR with ⟨k, rfl, rfl⟩ | ⟨σs, ρs, rfl, rfl⟩ | ⟨bt, n', σs, ρs, rfl, rfl⟩ |
-          ⟨bt, x, x', rfl, rfl⟩ | ⟨k, ats, bt, rfl, rfl⟩
+          ⟨bt, x, x', rfl, rfl⟩ | ⟨k, ats, bt, rfl, rfl⟩ | ⟨ats, bt, n', σs, ρs, rfl, rfl⟩
       · simp [Share.hdR, Head.MatchRfQ, Head.MatchSfQ, Head.hollow] at m
       · simp [Share.hdR, Head.MatchRfQ, Head.MatchSfQ, Head.hollow] at m
       · exact rowN_cfld hτi ih _ Zs Ds g S hp hf hR hd hF hS hr
       · simp [Share.hdR, Head.MatchRfQ, Head.MatchSfQ, Head.hollow] at m
       · simp [Share.hdR, Head.MatchRfQ, Head.MatchSfQ, Head.hollow] at m
+      · simp [Share.hdR, Head.ofEx, Head.MatchRfQ, Head.MatchSfQ, Head.hollow] at m
     · exact rowN_void hv _ Zs Ds g S hp hf hR hd hF hS hr
     · have hea : e.atom ∉ w.dead := fun h => by simp [World.dead_iff.2 h] at he
       obtain ⟨R_C, rfl, -⟩ := ResF.kinds_live (fun h => hea (hd _ h)) hR
@@ -1206,12 +1256,13 @@ theorem walkTyCLS (hb : b.atom ∉ w.dead) (hk : kt.silent (fun _ => true) = fal
         · exact not_leF_read ha hF hτ (fun _ _ h => by simp [Share.hdR] at h)) with hc | hv | ⟨C, P, e, κ, rfl, he⟩
     · have m := leF_iff.1 hF w le_rfl
       rcases endCell_kind hc hR with ⟨k, rfl, rfl⟩ | ⟨σs, ρs, rfl, rfl⟩ | ⟨bt, n', σs, ρs, rfl, rfl⟩ |
-          ⟨bt, x, x', rfl, rfl⟩ | ⟨k, ats, bt, rfl, rfl⟩
+          ⟨bt, x, x', rfl, rfl⟩ | ⟨k, ats, bt, rfl, rfl⟩ | ⟨ats, bt, n', σs, ρs, rfl, rfl⟩
       · simp [Share.hdR, Head.MatchRfQ, Head.MatchSfQ, hτ'] at m
       · simp [Share.hdR, Head.MatchRfQ, Head.MatchSfQ, hτ'] at m
       · simp [Share.hdR, Head.MatchRfQ, Head.MatchSfQ, hτ'] at m
       · exact rowN_deref hτh ih _ Zs Ds g S hp hf hR hd hF hS hr
       · simp [Share.hdR, Head.MatchRfQ, Head.MatchSfQ, hτ'] at m
+      · simp [Share.hdR, Head.ofEx, Head.MatchRfQ, Head.MatchSfQ, hτ'] at m
     · exact rowN_void hv _ Zs Ds g S hp hf hR hd hF hS hr
     · have hea : e.atom ∉ w.dead := fun h => by simp [World.dead_iff.2 h] at he
       obtain ⟨R_C, rfl, -⟩ := ResF.kinds_live (fun h => hea (hd _ h)) hR
@@ -1220,7 +1271,7 @@ theorem walkTyCLS (hb : b.atom ∉ w.dead) (hk : kt.silent (fun _ => true) = fal
         exact rowN_ownS he hk' hh _ Zs Ds g S hp hf hR hd hF hS hr
       · obtain ⟨_, _, _, _, _, h, -⟩ := leF_edit_match he hh hF hτ
         simp [Share.hdR] at h
-  | @key ix₀ Cτ Pτ Cτ' a' L p₀ ha' _ ih =>
+  | @key ix₀ Cτ Pτ Cτ' a' L p₀ ha' ha'h _ ih =>
     have hτ : (Share.life (.edit Cτ Pτ) a' (.none L) : Share CAtom K B).hollow (dead w) = false := by
       simp [Share.hollow, ha']
     refine walkNode hτ ?_
@@ -1236,14 +1287,17 @@ theorem walkTyCLS (hb : b.atom ∉ w.dead) (hk : kt.silent (fun _ => true) = fal
     · exact rowN_void hv _ Zs Ds g S hp hf hR hd hF hS hr
     · by_cases hn : ∃ L₀, κ = .none L₀
       · obtain ⟨L₀, rfl⟩ := hn
-        refine rowN_key he ih (fun {R_C} hF' _ => ⟨leF_edit_edit ha' he rfl hF',
+        have hea : e.atom ∉ w.dead := fun h => by simp [World.dead_iff.2 h] at he
+        obtain ⟨R_C, rfl, hRC⟩ := ResF.kinds_live (fun h => hea (hd _ h)) hR
+        have heh : e.atom ∉ w.hid := leF_edit_not_hid ha' ha'h he rfl hF
+        refine rowN_key he heh ih (fun {R_C} hF' _ => ⟨leF_edit_edit ha' he rfl hF',
           fun _ => evLe_of_leF_edit he ha' rfl rfl hF', fun R' hN => resN_own ha' rfl rfl (fun _ => rfl) hN⟩)
           _ Zs Ds g S hp hf hR hd hF hS hr
       · have := hr rfl
         cases κ with
         | none L₀ => exact (hn ⟨L₀, rfl⟩).elim
         | _ => simp [Share.RefPointee] at this
-  | @own ix₀ r₀ Cτ Pτ κτ Cτ' a' p₀ ha' hκτn _ ih =>
+  | @own ix₀ r₀ Cτ Pτ κτ Cτ' a' p₀ ha' ha'h hκτn _ ih =>
     have hτ : (Share.life (.edit Cτ Pτ) a' κτ : Share CAtom K B).hollow (dead w) = false := by
       simp [Share.hollow, ha']
     refine walkNode hτ ?_
@@ -1260,16 +1314,20 @@ theorem walkTyCLS (hb : b.atom ∉ w.dead) (hk : kt.silent (fun _ => true) = fal
     · have hlaw : ∀ {R_C : Share CAtom K B}, κ.hollow (dead w) = true →
           LeF LeHf w (.life (.edit R_C P) e κ) (.life (.edit Cτ Pτ) a' κτ) →
           SolidLe w (.life (.edit R_C P) e κ) (.life (.edit Cτ Pτ) a' κτ) →
-          LeF LeHf w R_C Cτ ∧ SolidLe w R_C Cτ ∧ ∀ R' : Share CAtom K B, ResN b w R_C Cτ R' Cτ' →
+          e.atom ∉ w.hid ∧ LeF LeHf w R_C Cτ ∧ SolidLe w R_C Cτ ∧ ∀ R' : Share CAtom K B, ResN b w R_C Cτ R' Cτ' →
             ResN b w (.life (.edit R_C P) e κ) (.life (.edit Cτ Pτ) a' κτ) (.life (.edit R' P) e κ)
               (.life (.edit Cτ' Pτ) a' κτ) := fun {R_C} hh hF' _ => by
         obtain ⟨_, _, _, _, _, hhd, -⟩ := leF_edit_match he hh hF' hτ
         have hκτh := edit_hdR_hollow ha' hhd
-        exact ⟨leF_edit_edit ha' he hh hF', fun _ => evLe_of_leF_edit he ha' hh hκτh hF',
+        exact ⟨leF_edit_not_hid ha' ha'h he hh hF', leF_edit_edit ha' he hh hF',
+          fun _ => evLe_of_leF_edit he ha' hh hκτh hF',
           fun R' hN => resN_own ha' hh hκτh (fun h => by rw [hκτn] at h; cases h) hN⟩
       by_cases hn : ∃ L₀, κ = .none L₀
       · obtain ⟨L₀, rfl⟩ := hn
-        exact rowN_key he ih (fun hF' hS' => hlaw rfl hF' hS') _ Zs Ds g S hp hf hR hd hF hS hr
+        have hea : e.atom ∉ w.dead := fun h => by simp [World.dead_iff.2 h] at he
+        obtain ⟨R_C, rfl, hRC⟩ := ResF.kinds_live (fun h => hea (hd _ h)) hR
+        have heh : e.atom ∉ w.hid := leF_edit_not_hid ha' ha'h he rfl hF
+        exact rowN_key he heh ih (fun hF' hS' => (hlaw rfl hF' hS').2) _ Zs Ds g S hp hf hR hd hF hS hr
       · have hk' : κ.isNone = false := by cases κ <;> simp_all [Share.isNone]
         exact rowN_own he hk' ih hlaw _ Zs Ds g S hp hf hR hd hF hS hr
   | @lendR ix₀ r₀ s τ₀ τ₀' p₀ _ ih =>

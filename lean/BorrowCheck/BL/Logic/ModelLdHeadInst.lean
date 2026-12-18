@@ -22,7 +22,7 @@ open Islands2.Lodger (RegLG Liens LienLaws FzRN SuccA LinkA NormA fz_chase_lawLR
 open Islands2.Seat (SeatCodes InvSeat2)
 
 variable {GF : BundledGFunctors} {C : Type} [DecidableEq C] [Codes World C] [RegG GF World C] [RegLG GF C]
-  [Liens World C] [Laws World C] [LienLaws World C]
+  [Liens World C] [Laws World C] [LienLaws World C] [Islands2.RegXExtra GF World C]
   {X : Type} [SeatCodes C X] [DecidableEq X] [∀ x c, Decidable (SeatCodes.cellAt (C := C) x c)]
 
 local instance regXSeatLdHI : Islands2.RegX GF World C := regXSeat
@@ -69,7 +69,7 @@ theorem succA_atHead_wf [HeadCodes World C] [SeatHeadCodes World C] (lvl : Slot 
     (hI : InvSeat2 lvl st) : WellFounded (SuccA (HeadCodes.atHead st.w) st) :=
   Islands2.headSucc_wf hI
 
-variable [SeatReads GF C X interp] (R : IReq (ii interp)) (hU : HeadReq interp)
+variable [SeatReads GF C X interp] [Islands2.StoreBindReq GF World C (ii interp)] (R : IReq (ii interp)) (hU : HeadReq interp)
 
 theorem islandsIdxHeadModelLR [HeadCodes World C] [SeatHeadCodes World C] :
     letI := islandsModelLR R hU

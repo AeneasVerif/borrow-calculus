@@ -9,6 +9,7 @@ public import BorrowCheck.BL.Spec.NomVariance
 /-! The alternatives of a declared type's unfolding, and the type argument a copy clause selects. -/
 
 set_option linter.unusedSectionVars false
+set_option linter.concreteInstances false
 
 namespace BorrowCheck.BL.RawI
 
@@ -20,7 +21,7 @@ variable {D : DeclCtx} {Δ : TyVarCtx} {τ τ' : Ty}
 
 variable [Adts] {ι : Interp CAtom}
 
-open Sound (unfold_adt getD_lt)
+open Sound (tyIdx_self getD_lt)
 
 theorem mem_declAlts {U_d : TypeDecl} {ss : List Shape} {sks : List Ty} {a₀ : CAtom} {ats : List CAtom}
     {σs : List (Share CAtom BCLeaf Shape)} {a : Nat × List (Share CAtom BCLeaf Shape)} {σ : Share CAtom BCLeaf Shape}
@@ -45,16 +46,7 @@ theorem declTy_copy (hD : D.WellFormed) {U : String} {U_d : TypeDecl} {C : List 
   · cases e
   · rw [hC] at hC'; cases hC'
     obtain rfl : a = U_d.typeVars[i].name := by injection e
-    have hnd := (hD.consistent hU).2.2.2.2.1
-    have hidx : U_d.tyIdx U_d.typeVars[i].name = some i := by
-      unfold TypeDecl.tyIdx
-      rw [List.findIdx?_eq_some_iff_getElem]
-      refine ⟨by simpa using hi, by simp, fun k hk => ?_⟩
-      have hk' : k < U_d.typeVars.length := lt_trans hk hi
-      have hne : U_d.typeVars[k].name ≠ U_d.typeVars[i].name := fun h =>
-        absurd ((List.Nodup.getElem_inj_iff hnd (i := k) (j := i) (hi := by simpa using hk')
-          (hj := by simpa using hi)).1 (by simpa using h)) (Nat.ne_of_lt hk)
-      simpa using hne
-    exact ⟨i, hi, hCi, fun ss σs hl => by simp only [declTy, hidx]; exact getD_lt _ _⟩
+    exact ⟨i, hi, hCi, fun ss σs hl => by
+      simp only [declTy, tyIdx_self (hD.lookup_nodup hU).2 hi]; exact getD_lt _ _⟩
 
 end BorrowCheck.BL.RawI

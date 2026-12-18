@@ -15,7 +15,7 @@ namespace BorrowCheck.BL.RawI
 open Iris Iris.BI Timed IslandsI
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
   [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
 
 local notation "T" => tProp GF (LCode Loc K B)
@@ -48,7 +48,7 @@ theorem seatable_of_solid : ∀ {σ : Share CAtom K B}, σ.silent (fun _ => true
     cases σ <;> simp_all [Share.silent, Share.seatable]
   | .none _, h => by simp [Share.silent] at h
   | .val _, _ | .empty _, _ | .tuple _, _ | .variant _ _, _ | .ptr _ _, _ | .nom _ _ _ _, _ | .fn _ _ _, _
-  | .life .none _ _, _ | .life .show _ _, _ => rfl
+  | .ex _ _, _ | .life .none _ _, _ | .life .show _ _, _ => rfl
 
 /-- An unfolding solid at the end of a deeply normal share leaves its head seatable: the unfolding opens no dead
     claim at the head (the share is normal) and a key over vacancy unfolds to a vacant head. -/
@@ -59,7 +59,7 @@ theorem seatable_of_res {L : Slot → LCode Loc K B → Prop} {D : Atom → Prop
   intro q R h
   induction h with
   | keep => exact fun _ hs => seatable_of_solid hs
-  | tuple | con | ptr | lend => exact fun _ _ => rfl
+  | tuple | con | ex | ptr | lend => exact fun _ _ => rfl
   | pin _ ih => exact fun hn hs => ih (by simpa [Share.dnf] using hn) (by simpa [Share.silent] using hs)
   | @edit C P σ R_C e ℓ _ _ =>
     intro _ hs
@@ -89,6 +89,14 @@ theorem seat_of_seatable : ∀ (σ : Share CAtom K B), σ.seatable = true →
     · exact seat_cell (.variant b n σs)
     · rw [rawI, rawAltsI]; exact sep_elim_right.trans false_elim
   | .nom _ _ _ _, _ => by rw [rawI]; exact sep_elim_right.trans false_elim
+  | .ex xs ρ, _ => by
+    cases ρ with
+    | variant b alts =>
+      rcases alts with _ | ⟨⟨n, σs⟩, _ | ⟨_, _⟩⟩
+      · rw [rawI_ex_variant, rawAltsI_at]; exact sep_elim_right.trans (sep_elim_right.trans false_elim)
+      · exact seat_cell (.ex (.variant b n σs))
+      · rw [rawI_ex_variant, rawAltsI_at]; exact sep_elim_right.trans (sep_elim_right.trans false_elim)
+    | _ => rw [rawI_ex_other (by intro _ _ e; cases e)]; exact sep_elim_right.trans false_elim
   | .none L, h => by simp [Share.seatable] at h
   | .pin x ρ, h => by
     have ih := seat_of_seatable ρ (by simpa [Share.seatable] using h)
@@ -107,10 +115,8 @@ theorem seat_of_seatable : ∀ (σ : Share CAtom K B), σ.seatable = true →
     | none L => simp [Share.seatable] at h
     | _ =>
       rw [rawI]
-      all_goals first
-        | exact sep_elim_right.trans false_elim
-        | exact sep_elim_right.trans (sep_elim_right.trans false_elim)
-        | (intro L e; cases e)
+      · exact sep_elim_right.trans false_elim
+      · intro L e; cases e
   | .life (.edit C P) a ρ, h => by
     by_cases hn : ∃ L, ρ = .none L
     · obtain ⟨L, rfl⟩ := hn
@@ -141,7 +147,8 @@ theorem seat_of_seatable : ∀ (σ : Share CAtom K B), σ.seatable = true →
       iframe HC; iframe Hi HLU Ht Hs
 
 /-- A place owned at a share solid at the end is guarded at some level. -/
-theorem own_lvl [IslandsFin GF (LCode Loc K B) interpI] (hτ : τ.silent (fun _ => true) = false) :
+theorem own_lvl [IslandsTokBind GF (LCode Loc K B)] [IslandsEx GF (LCode Loc K B) interpI]
+    [IslandsFin GF (LCode Loc K B) interpI] (hτ : τ.silent (fun _ => true) = false) :
     ownI τ ℓ ⊢@{T} upd iprop(∃ l, ownG l τ ℓ) := by
   iintro HO
   imod (own_dnf (τ := τ) (ℓ := ℓ)) $$ HO with ⟨%σ, Hs, #HD, HR⟩

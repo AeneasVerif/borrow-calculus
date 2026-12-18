@@ -9,6 +9,8 @@ public import BorrowCheck.BL.Spec.InvertLeEv
 
 @[expose] public section
 
+set_option linter.concreteInstances false
+
 /-! What the flip of the real codes to the owner's order `LeHf` asks: settlement on the atoms `N`, and the
     order's facts the located layer reads. -/
 
@@ -20,25 +22,11 @@ variable {W : Type u} {A : Type} {K : Type x} {B : Type w} [Worlds W A] [Leaf K 
 
 open Worlds (dead)
 
-def Share.SettlesOnKH (v : W) (N : A → Bool) (σ : Share A K B) : Prop :=
-  ∀ o, σ.DueK N o → LeHf v o.1 o.2
-
-variable {v : W} {N N' : A → Bool} {σ ρ : Share A K B}
-
-theorem Share.SettlesOnKH.mono (hN : ∀ a, N a → N' a) (h : σ.SettlesOnKH v N') : σ.SettlesOnKH v N :=
-  fun o ho => h o (ho.mono hN)
-
-theorem settlesOnKH_of_settlesH (hN : ∀ a, N a → dead v a) (h : σ.SettlesH v) : σ.SettlesOnKH v N :=
-  fun o ho => Share.settlesH_iff.1 h o (Share.dues_mono hN ho.toDue)
-
-theorem settlesOnKH_supp [DecidableEq A] (h : ∀ a, N a → σ.dues (fun x => decide (x = a)) = ∅) :
-    σ.SettlesOnKH v N := fun o ho => by
-  obtain ⟨a, ha, h'⟩ := Share.due_atom (d := N) (σ := σ) ho.toDue
-  rw [h a ha] at h'; exact h'.elim
+variable {σ : Share A K B}
 
 theorem unpin_leHf {w : W} : ∀ σ : Share A K B, w ⊩ σ.unpin ≤ₕ σ
   | .pin _ σ => leHf_trans (unpin_leHf σ) leHf_pin
-  | .val _ | .empty _ | .tuple _ | .variant _ _ | .ptr _ _ | .none _ | .life _ _ _ | .nom _ _ _ _ | .fn _ _ _ =>
+  | .val _ | .empty _ | .tuple _ | .variant _ _ | .ptr _ _ | .none _ | .life _ _ _ | .ex _ _ | .nom _ _ _ _ | .fn _ _ _ =>
     leHf_refl _ _
 
 theorem res_ref_leHf {w : W} {a b : A} {P T : Share A K B} {L : Layout B}
@@ -141,11 +129,14 @@ variable [Adts] {ι : Interp A} {D : DeclCtx} [AdtsDecls D] (hD : D.WellFormed) 
   {W' : Type} [Worlds W' A] {w : W'}
 include hD hd hlen
 
-theorem shareIn_adt_leHf_inst :
+theorem shareIn_adt_leHf_inst (hz : ∀ C ∈ T_d.constructors, C.exists = []) :
     w ⊩ shareIn ι (.adt T (αs.map LftVar.ofOpt) τs) ≤ₕ .variant (.adt T (τs.map ι.shapeOf)) (instAlts ι T_d αs τs) := by
+  have hallz : NomAlt.allZero (Leaf.unfoldEx (Shape.adt T (τs.map ι.shapeOf)) (BCLeaf.args (ι.argSks τs))
+      (ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (τs.map (shareIn ι))) = true := by
+    rw [unfoldEx_shareIn_adt hd, declAltsEx_allZero_iff]; exact hz
   have := nom_leHf_unfold (w := w) (t := Shape.adt T (τs.map ι.shapeOf)) (kc := .args (ι.argSks τs))
-    (ats := ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (σs := τs.map (shareIn ι))
-  rwa [unfold_shareIn_adt hd, declAlts_eq hD hd hlen, ← shareIn_adt'] at this
+    (ats := ι.lft none :: αs.map ι.lft ++ ι.argAtoms τs) (σs := τs.map (shareIn ι)) hallz
+  rwa [unfold_shareIn_adt hd αs τs hz, declAlts_eq hD hd hlen, ← shareIn_adt'] at this
 
 end Adt
 

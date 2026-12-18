@@ -20,6 +20,7 @@ def Share.dnf (d : A → Bool) : Share A K B → Bool
   | .variant _ alts => Share.dnfAlts d alts
   | .ptr _ σ => σ.dnf d
   | .pin _ σ => σ.dnf d
+  | .ex _ σ => σ.dnf d
   | .life .none a _ => !d a
   | .life .show a _ => !d a
   | .life (.edit _ _) _ (.none _) => true
@@ -42,6 +43,7 @@ def Share.dnfG (d : A → Bool) : Share A K B → Bool
   | .variant _ alts => Share.dnfGAlts d alts
   | .ptr _ σ => σ.dnfG d
   | .pin _ σ => σ.dnfG d
+  | .ex _ σ => σ.dnfG d
   | .life .none a _ => !d a
   | .life .show a _ => !d a
   | .life (.edit _ _) _ (.none _) => true
@@ -94,6 +96,9 @@ theorem dnfN_ptr : dnfN (.ptr b σ) ⊣⊢@{T} dnfN σ := by unfold dnfN; simp o
 
 theorem dnfN_pin : dnfN (.pin x σ) ⊣⊢@{T} dnfN σ := by unfold dnfN; simp only [Share.dnf]; exact .rfl
 
+theorem dnfN_ex {ats : List CAtom} : dnfN (.ex ats σ) ⊣⊢@{T} dnfN σ := by
+  unfold dnfN; simp only [Share.dnf]; exact .rfl
+
 theorem dnfN_loan : dnfN (.life .none a P) ⊣⊢@{T} alive a.atom := by
   unfold dnfN alive
   constructor <;> refine now_mono fun w h => ?_
@@ -144,6 +149,9 @@ theorem dnfGN_variant1 {σs : List (Share CAtom K B)} : dnfGN (.variant b [(n, �
 theorem dnfGN_ptr : dnfGN (.ptr b σ) ⊣⊢@{T} dnfGN σ := by unfold dnfGN; simp only [Share.dnfG]; exact .rfl
 
 theorem dnfGN_pin : dnfGN (.pin x σ) ⊣⊢@{T} dnfGN σ := by unfold dnfGN; simp only [Share.dnfG]; exact .rfl
+
+theorem dnfGN_ex {ats : List CAtom} : dnfGN (.ex ats σ) ⊣⊢@{T} dnfGN σ := by
+  unfold dnfGN; simp only [Share.dnfG]; exact .rfl
 
 theorem dnfGN_loan : dnfGN (.life .none a P) ⊣⊢@{T} alive a.atom := by
   unfold dnfGN alive

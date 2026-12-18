@@ -39,10 +39,11 @@ theorem unkey_agree {st st' : St W C} {s : Slot} {i i1 : Isl C} {H : NMap (Pin W
    fun k q hq => by obtain ⟨s, j, h1, h2⟩ := hA.view k q hq; exact ⟨s, j, h1, hv ▸ h2⟩⟩
 
 theorem drop_inert_lawLR {w : W} {s : Slot} {c p : C}
-    (hX : ∀ (ls : LSt W C) (i : Isl C), LInvV ls → ls.st.DropPre s i →
-      RegX.X (GF := GF) ls.st ⊢ |==> RegX.X (ls.st.drop s i)) :
+    (hX : ∀ (P_O : Finset (End C)) (ls : LSt W C) (i : Isl C),
+      LInvV ls → ls.st.DropPre s i → i.keyEnd s ∉ P_O → P_O ⊆ ls.st.O →
+      RegX.XP (GF := GF) P_O ls.st ⊢ |==> RegX.XP P_O (ls.st.drop s i)) :
     (tok (End.key s .inert c p) emp : LPropI GF C) ⊢ updLR interp w emp :=
-  updLR_step interp fun o g ls H V J hd hw hO hL hA hF => by
+  updLR_step interp fun o g P_O ls H V J hd hPO hw hO hL hA hF => by
     subst hw
     rw [tok_at]
     iintro HH HV HJ Hc HX ⟨%hg, -⟩
@@ -76,7 +77,7 @@ theorem drop_inert_lawLR {w : W} {s : Slot} {c p : C}
       by_cases ht : t = s
       · rw [if_pos ht, ht, hi]; rfl
       · rw [if_neg ht]
-    imod (hX ls i hL hpre) $$ HX with HX
+    imod (hX P_O ls i hL hpre (fun hm => hko (he ▸ hPO hm)) (hPO.trans (hO ▸ Finset.subset_union_left))) $$ HX with HX
     imodintro
     iexists ls.st.drop s i, H, V, ∅
     rw [hcont]
@@ -92,10 +93,11 @@ theorem drop_inert_lawLR {w : W} {s : Slot} {c p : C}
 
 /-- `drop_claim`: a claim given up; the island stays, its content garbage. -/
 theorem drop_claim_lawLR {w : W} {s : Slot} {p : C}
-    (hX : ∀ ls : LSt W C, LInvV ls → ls.st.DropClaimPre s p →
-      RegX.X (GF := GF) ls.st ⊢ |==> RegX.X (ls.st.dropClaim s p)) :
+    (hX : ∀ (P_O : Finset (End C)) (ls : LSt W C),
+      LInvV ls → ls.st.DropClaimPre s p → End.claim s p ∉ P_O → P_O ⊆ ls.st.O →
+      RegX.XP (GF := GF) P_O ls.st ⊢ |==> RegX.XP P_O (ls.st.dropClaim s p)) :
     (tok (End.claim s p) emp : LPropI GF C) ⊢ updLR interp w emp :=
-  updLR_step interp fun o g ls H V J hd hw hO hL hA hF => by
+  updLR_step interp fun o g P_O ls H V J hd hPO hw hO hL hA hF => by
     subst hw
     rw [tok_at]
     iintro HH HV HJ Hc HX ⟨%hg, -⟩
@@ -114,7 +116,7 @@ theorem drop_claim_lawLR {w : W} {s : Slot} {p : C}
     have hcc : contents interp ls.st.w ls.st ⊢ contents interp ls.st.w (ls.st.dropClaim s p) :=
       contents_mono (st' := ls.st.dropClaim s p) rfl fun _ _ _ _ _ _ => .rfl
     icases hcc $$ Hc with Hc
-    imod (hX ls hL hcO) $$ HX with HX
+    imod (hX P_O ls hL hcO (fun hm => hco (hPO hm)) (hPO.trans (hO ▸ Finset.subset_union_left))) $$ HX with HX
     imodintro
     iexists ls.st.dropClaim s p, H, V, ∅
     iframe HH HV HJ Hc HX

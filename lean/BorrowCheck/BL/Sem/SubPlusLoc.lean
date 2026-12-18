@@ -20,6 +20,7 @@ theorem Share.er_inv_pin {X τ : Share A K B} {y : Nat} (hn : ∀ s Y, X ≠ .li
   cases X with
   | life k a Y => cases k <;> simp_all
   | ptr b Y => cases Y <;> simp_all [Share.er]
+  | ex ats Y => cases Y <;> simp_all [Share.er]
   | pin x Y => simp at h; exact ⟨Y, by rw [h.1], h.2⟩
   | _ => simp_all
 
@@ -28,6 +29,7 @@ theorem Share.er_inv_tuple {X : Share A K B} {τs : List (Share A K B)} (hn : �
   cases X with
   | life k a Y => cases k <;> simp_all
   | ptr b Y => cases Y <;> simp_all [Share.er]
+  | ex ats Y => cases Y <;> simp_all [Share.er]
   | tuple Xs => simp at h; exact ⟨Xs, rfl, h⟩
   | _ => simp_all
 
@@ -37,6 +39,7 @@ theorem Share.er_inv_variant {X : Share A K B} {b : B} {alts : List (Nat × List
   cases X with
   | life k a Y => cases k <;> simp_all
   | ptr b Y => cases Y <;> simp_all [Share.er]
+  | ex ats Y => cases Y <;> simp_all [Share.er]
   | variant b' alts' => simp at h; exact ⟨alts', by rw [h.1], h.2⟩
   | _ => simp_all
 
@@ -48,6 +51,7 @@ theorem Share.er_inv_ptrPin {X τ : Share A K B} {b : B} {y : Nat} (hn : ∀ s Y
     cases Y with
     | pin x Z => simp at h; obtain ⟨rfl, rfl, rfl⟩ := h; exact ⟨Z, rfl, rfl⟩
     | _ => simp [Share.er] at h
+  | ex ats Y => cases Y <;> simp_all [Share.er]
   | _ => simp_all
 
 theorem Share.er_inv_edit {X C P κ : Share A K B} {e : A} (hn : ∀ s Y, X ≠ .life .show s Y)
@@ -60,6 +64,7 @@ theorem Share.er_inv_edit {X C P κ : Share A K B} {e : A} (hn : ∀ s Y, X ≠ 
     | «show» => exact absurd rfl (hn a Y)
     | _ => simp at h
   | ptr b Y => cases Y <;> simp_all [Share.er]
+  | ex ats Y => cases Y <;> simp_all [Share.er]
   | _ => simp_all
 
 end ErInv
@@ -204,7 +209,7 @@ theorem SubP.shws {p : Bool} {ℓ : Loc} {d : Finset Atom}
       exact ⟨.shw :: π', M₀', .shw h₁, h₂⟩
     · exact hX M' hM fun s Y e => hs ⟨s, Y, e⟩
 termination_by M' => sizeOf M'
-decreasing_by subst hY; simp_wf <;> omega
+decreasing_by subst hY; simp_wf
 
 /-- (P2)⁺, unrestricted: it adds or drops `shw` steps only. -/
 theorem SubP.er {p : Bool} {c c₀ : (Share CAtom K B × Loc)} {π : List SubStep} {d : Finset Atom}

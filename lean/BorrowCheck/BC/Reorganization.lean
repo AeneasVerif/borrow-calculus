@@ -413,6 +413,61 @@ def LftCtx.addConstraint (Γ : LftCtx) (c : LftConstraint)
     constraints := insert c Γ.constraints
     liveValid := by grind }
 
+/-! ### Folding
+
+See `doc/BC/12-reorganization.typ` (*Folding*, *Borrow-free paths*). -/
+
+/-- `𝒟, Δ, Γ ⊢ τ ↝^fold_γ⃗ τ'`: fold the constructor application `τ` into the ADT
+    `τ'`, binding its existential lifetimes to `γ⃗`. -/
+@[rules "Folding a constructor application", "Fold",
+  typst "jfold" [true, true, true, true, true, true]]
+inductive Fold (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (γs : List Lifetime)
+    (v₀ v₁ : Ty) : Prop where
+  | cons : ∀ {T : String} {T_d : TypeDecl} {n : Nat}
+      {αs' : List (Option Lifetime)} {τs τs' υs τf : List Ty},
+      v₀ = .cons T n τs υs →
+      v₁ = .adt T (αs'.map LftVar.ofOpt) τs' →
+      D.HasTypeDecl T T_d →
+      n < T_d.constructors.length →
+      αs'.length = T_d.lifetimes.length →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
+      γs.length = (T_d.ctorExists n).length →
+      γs.Nodup →
+      T_d.fieldTypesExists n αs' τs' (γs.map some) = τf →
+      (hlenυ : υs.length = τf.length) →
+      (∀ k (hk : k < υs.length), Subtype D Δ Γ ∅ υs[k] τf[k]) →
+      Fold D Δ Γ γs v₀ v₁
+
+/-- `no_borrow_loan_path(τ, Π)`: `Π` goes through boxes and fields only (no borrow, no loan).
+
+    The reference defines `no_borrow_loan_path` by equations (`false` otherwise); it is
+    mechanized as an inductive judgement with one constructor per equation whose
+    right-hand side is not `false`. -/
+@[rules "Borrow-free paths", "NoBorrowLoanPath", typst "pnoborrowloanpath" [true, true] false]
+inductive NoBorrowLoanPath : Ty → PathElems → Prop where
+  | empty : ∀ {τ : Ty} {projs : PathElems},
+      projs = [] →
+      NoBorrowLoanPath τ projs
+  | box : ∀ {v τ : Ty} {projs Pi : PathElems},
+      v = .box τ →
+      projs = .deref :: Pi →
+      NoBorrowLoanPath τ Pi →
+      NoBorrowLoanPath v projs
+  | fieldTuple : ∀ {v τ_i : Ty} {τs : List Ty} {i : Nat} {projs Pi : PathElems},
+      v = .tuple τs →
+      τs[i]? = some τ_i →
+      projs = .field i :: Pi →
+      NoBorrowLoanPath τ_i Pi →
+      NoBorrowLoanPath v projs
+  | fieldCons : ∀ {v υ_f : Ty} {T : String} {n : Nat} {τs υs : List Ty} {f : Nat}
+      {projs Pi : PathElems},
+      v = .cons T n τs υs →
+      υs[f]? = some υ_f →
+      projs = .field f :: Pi →
+      NoBorrowLoanPath υ_f Pi →
+      NoBorrowLoanPath v projs
+
 /-- The reorganization judgement `𝒟, Δ ⊢ Γ, Ω ⇛ Γ', Ω'`
     (`doc/BC/12-reorganization.typ`). -/
 @[rules "BC reorganization rules", "Reorg",
@@ -468,6 +523,68 @@ inductive Reorg (D : DeclCtx) (Δ : TyVarCtx) :
       Env.Subtype D Δ Γ Ω Ω' →
       Env.ValidLifetimes Γ Ω' →
       Reorg D Δ Γ Ω Γ Ω'
+  /-- Reorg-Fold: fold the constructor application at a place reached with `mut`,
+      hiding the lifetimes `γs`. -/
+  | fold : ∀ {Γ Γ' : LftCtx} {Ω Ω' : Env} {p : Place} {π : Path} {τ τ' : Ty}
+      {γs : List Lifetime},
+      Env.PlaceProj Γ Ω p .mut τ π →
+      Fold D Δ Γ γs τ τ' →
+      γs.toFinset ⊆ Γ.live →
+      γs.toFinset ∩ Γ.frozen = ∅ →
+      (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer →
+        c.shorter ∉ γs.toFinset ∧ c.longer ∉ γs.toFinset) →
+      (γs ≠ [] → Env.Endable D Δ Γ Ω) →
+      Env.Write Ω π τ' Ω' →
+      Γ' = Γ.kill γs.toFinset →
+      Env.ValidLifetimes Γ' Ω' →
+      Reorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-Unfold: unfold a structure at a place reached with `mut`, revealing its
+      existential lifetimes as fresh lifetimes `γs`. -/
+  | unfold : ∀ {Γ Γ' : LftCtx} {Ω Ω' : Env} {p : Place} {π : Path} {T : String}
+      {αs : List (Option Lifetime)} {τs : List Ty} {T_d : TypeDecl} {γs : List Lifetime},
+      Env.PlaceProj Γ Ω p .mut (.adt T (αs.map LftVar.ofOpt) τs) π →
+      D.HasTypeDecl T T_d →
+      T_d.constructors.length = 1 →
+      Fresh (T_d.ctorExists 0).length γs Γ.lifetimes →
+      Γ' = Γ.extend γs [] →
+      Env.Write Ω π (.cons T 0 τs (T_d.fieldTypesExists 0 αs τs (γs.map some))) Ω' →
+      Reorg D Δ Γ Ω Γ' Ω'
+  /-- Reorg-Forget-MutableBorrow: forget a live mutable borrow, whose kill-step may
+      fold `n` constructor applications of its current, along borrow-free paths
+      `Π_k`, hiding the lifetimes `H`. The lists `τs` (`τ_0, …, τ_n`), `υs` and
+      `υs'` and the lengths `n + 1`, `n` and `n` are Lean-only artefacts for the
+      indexed families of the reference. -/
+  | forgetMutBorrow : ∀ {Γ Γ' : LftCtx} {Ω Ω' : Env} {p : Place} {π : Path} {β : Lifetime}
+      {τ_p τ_c : Ty} {n : Nat}
+      {Pis : List PathElems} {γss : List (List Lifetime)} {τs υs υs' : List Ty}
+      {H : Finset Lifetime},
+      Env.PlaceProj Γ Ω p .mut (.mutBorrow (some β) τ_p τ_c) π →
+      (hlenPi : Pis.length = γss.length) →
+      (hlenγ : γss.length = n) →
+      (hlenτ : τs.length = n + 1) →
+      (hlenυ : υs.length = n) →
+      (hlenυ' : υs'.length = n) →
+      τs[0] = τ_c →
+      H = γss.flatten.toFinset →
+      (∀ k (hk : k < n),
+        NoBorrowLoanPath τs[k] Pis[k] ∧
+        Ty.Read τs[k] Pis[k] υs[k] ∧
+        Fold D Δ (Γ.killOpt (some β)) γss[k] υs[k] υs'[k] ∧
+        Ty.Write τs[k] Pis[k] υs'[k] τs[k + 1]) →
+      γss.flatten.Nodup →
+      H ⊆ Γ.live →
+      H ∩ Γ.frozen = ∅ →
+      β ∉ H →
+      (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ H ∧ c.longer ∉ H) →
+      H ∩ (τs[n].lifetimes ∪ τ_p.lifetimes) = ∅ →
+      (H ≠ ∅ → Env.Endable D Δ Γ Ω) →
+      Subtype D Δ (Γ.killOpt (some β)) ∅ τs[n] τ_p →
+      Forgettable D Δ (Γ.extendConstraints (H.image (fun γ => (⟨β, γ⟩ : LftConstraint))))
+        ∅ true τ_c →
+      Env.Write Ω π (.bot (.mutBorrow (some β) τ_p τ_c)) Ω' →
+      Γ' = Γ.kill H →
+      Env.ValidLifetimes Γ' Ω' →
+      Reorg D Δ Γ Ω Γ' Ω'
   /-- Reorg-FreshSymbolic -/
   | freshSymbolic : ∀ {Γ : LftCtx} {Ω Ω' : Env} {s : SymbolicId} {p : Place} {π : Path}
       {τ_lit : Literal.Ty},
@@ -546,7 +663,15 @@ attribute [docRule "AddConstraint"] Reorg.addConstraint
 attribute [docRule "CollapseLifetimes"] Reorg.collapseLifetimes
 attribute [docRule "SubstLifetimes"] Reorg.substLifetimes
 attribute [docRule "Subtype"] Reorg.subtype
+attribute [docRule "Fold"] Reorg.fold
+attribute [docRule "Unfold"] Reorg.unfold
+attribute [docRule "Forget-MutableBorrow"] Reorg.forgetMutBorrow
 attribute [docRule "FreshSymbolic"] Reorg.freshSymbolic
+attribute [docRule "Cons"] Fold.cons
+attribute [docRule "Empty"] NoBorrowLoanPath.empty
+attribute [docRule "Box"] NoBorrowLoanPath.box
+attribute [docRule "FieldTuple"] NoBorrowLoanPath.fieldTuple
+attribute [docRule "FieldCons"] NoBorrowLoanPath.fieldCons
 attribute [docRule "AddIfThenElse-True"] Reorg.addIfThenElseTrue
 attribute [docRule "AddIfThenElse-False"] Reorg.addIfThenElseFalse
 

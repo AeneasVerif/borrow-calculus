@@ -68,6 +68,10 @@ theorem whnf_dnf {d : CAtom → Bool} (hD : ∀ e : Slot, D e.atom → d e = tru
   cases σ with
   | val _ | empty _ | none _ | nom _ _ _ _ | fn _ _ _ => rw [show R.1 = _ from hs]; exact hw
   | pin x τ => exact absurd rfl (hp x τ)
+  | ex ats σ' =>
+    rcases hs with e | ⟨_, _, _, _, _, e, -⟩ <;> rw [e]
+    · exact hw
+    · simp [Share.Whnf, Share.Surface, Share.OwnerGap]
   | tuple σs =>
     obtain ⟨ρs, e, -⟩ := hs; rw [e]; simp [Share.Whnf, Share.Surface, Share.OwnerGap]
   | variant b alts =>
@@ -95,7 +99,7 @@ theorem whnf_dnf {d : CAtom → Bool} (hD : ∀ e : Slot, D e.atom → d e = tru
 
 theorem dnf_unpinU {d : CAtom → Bool} : ∀ σ : Share CAtom K B, σ.unpin.dnf d = σ.dnf d
   | .pin x σ => by simp only [Share.unpin, Share.dnf]; exact dnf_unpinU σ
-  | .val _ | .empty _ | .tuple _ | .variant _ _ | .ptr _ _ | .none _ | .life _ _ _ | .nom _ _ _ _ | .fn _ _ _ => rfl
+  | .val _ | .empty _ | .tuple _ | .variant _ _ | .ptr _ _ | .none _ | .life _ _ _ | .nom _ _ _ _ | .fn _ _ _ | .ex _ _ => rfl
 
 theorem dnf_not_loanTopU {d : CAtom → Bool} {σ : Share CAtom K B} (hn : σ.dnf d = true) : ¬ σ.LoanTop d :=
   fun h => dnf_not_loanTop (unpin_not_pin σ) ((dnf_unpinU σ).trans hn) (loanTop_unpin.mpr h)
@@ -108,6 +112,10 @@ theorem void_dnf {d : CAtom → Bool} (hD : ∀ e : Slot, D e.atom → d e = tru
   cases σ with
   | val _ | empty _ | none _ | nom _ _ _ _ | fn _ _ _ => rw [show R.1 = _ from hs] at hv; exact hv
   | pin x τ => exact absurd rfl (hp x τ)
+  | ex ats σ' =>
+    rcases hs with e | ⟨_, _, _, _, _, e, -⟩ <;> rw [e] at hv
+    · exact hv
+    · exact hv.elim
   | tuple σs => obtain ⟨ρs, e, -⟩ := hs; rw [e] at hv; exact hv.elim
   | variant b alts =>
     rcases hs with e | ⟨_, _, _, -, e, -⟩ <;> rw [e] at hv
@@ -133,6 +141,7 @@ theorem val_dnf {d : CAtom → Bool} (hD : ∀ e : Slot, D e.atom → d e = true
   cases σ with
   | val _ | empty _ | none _ | nom _ _ _ _ | fn _ _ _ => exact (show (Share.val k : Share CAtom K B) = _ from hs).symm
   | pin x τ => exact absurd rfl (hp x τ)
+  | ex ats σ' => rcases hs with e | ⟨_, _, _, _, _, e, -⟩ <;> cases e
   | tuple σs => obtain ⟨ρs, e, -⟩ := hs; cases e
   | variant b alts => rcases hs with e | ⟨_, _, _, -, e, -⟩ <;> cases e
   | ptr b X => rcases inv_ptr h with e | ⟨_, _, _, _, _, _, e, _⟩ <;> cases e
@@ -152,6 +161,7 @@ theorem variant_dnf {d : CAtom → Bool} (hD : ∀ e : Slot, D e.atom → d e = 
   | val _ | empty _ | none _ | nom _ _ _ _ | fn _ _ _ =>
     rw [show R.1 = _ from hs] at hR; cases hR
   | pin x τ => exact absurd rfl (hp x τ)
+  | ex ats σ' => rcases hs with e | ⟨_, _, _, _, _, e, -⟩ <;> rw [e] at hR <;> cases hR
   | tuple σs => obtain ⟨ρs, e, -⟩ := hs; rw [e] at hR; cases hR
   | variant b' alts' =>
     rcases hs with e | ⟨_, _, _, -, e, -⟩ <;> rw [e] at hR <;> cases hR <;> exact ⟨_, rfl⟩
@@ -163,6 +173,37 @@ theorem variant_dnf {d : CAtom → Bool} (hD : ∀ e : Slot, D e.atom → d e = 
     | edit C P => rcases hs with ⟨-, R_C, e, -⟩ | ⟨-, -, R_C, R_κ, e, -⟩ <;> rw [e] at hR <;> cases hR
     | read ρ => rcases hs with e | ⟨ρ', L₀, rfl, e, -⟩ <;> rw [e] at hR <;> cases hR
 
+/-- An existential-packing unfolding comes from an existential packing with the same witness atoms. -/
+theorem ex_dnf {d : CAtom → Bool} (hD : ∀ e : Slot, D e.atom → d e = true) {σ : Share CAtom K B} {ℓ : Loc}
+    {ats : List CAtom} {τ : Share CAtom K B} {R : Share CAtom K B × Loc} (hp : ∀ x υ, σ ≠ .pin x υ)
+    (hn : σ.dnf d = true) (h : unf L D (σ, ℓ) R) (hR : R.1 = .ex ats τ) : ∃ τ', σ = .ex ats τ' := by
+  have hs := srcHeadU_of hD hp (dnf_not_loanTop hp hn) (dnf_stripped hp hn) h
+  cases σ with
+  | val _ | empty _ | none _ | nom _ _ _ _ | fn _ _ _ =>
+    rw [show R.1 = _ from hs] at hR; cases hR
+  | pin x υ => exact absurd rfl (hp x υ)
+  | tuple σs => obtain ⟨ρs, e, -⟩ := hs; rw [e] at hR; cases hR
+  | variant b' alts' => rcases hs with e | ⟨_, _, _, -, e, -⟩ <;> rw [e] at hR <;> cases hR
+  | ptr b X => rcases inv_ptr h with e | ⟨_, _, _, _, _, _, e, _⟩ <;> rw [e] at hR <;> cases hR
+  | ex ats' σ' =>
+    rcases hs with e | ⟨_, _, _, _, _, e, -⟩ <;> rw [e] at hR <;> cases hR <;> exact ⟨_, rfl⟩
+  | life π a κ =>
+    cases π with
+    | none => rw [hs.2] at hR; cases hR
+    | «show» => obtain ⟨-, ρ, e, -⟩ := hs; rw [e] at hR; cases hR
+    | edit C P => rcases hs with ⟨-, R_C, e, -⟩ | ⟨-, -, R_C, R_κ, e, -⟩ <;> rw [e] at hR <;> cases hR
+    | read ρ => rcases hs with e | ⟨ρ', L₀, rfl, e, -⟩ <;> rw [e] at hR <;> cases hR
+
+/-- An existential-variant unfolding comes from an existential variant with the same witnesses and shape. -/
+theorem ex_variant_dnf {d : CAtom → Bool} (hD : ∀ e : Slot, D e.atom → d e = true) {σ : Share CAtom K B} {ℓ : Loc}
+    {ats : List CAtom} {b : B} {alts : List (Nat × List (Share CAtom K B))} {R : Share CAtom K B × Loc}
+    (hp : ∀ x υ, σ ≠ .pin x υ) (hn : σ.dnf d = true) (h : unf L D (σ, ℓ) R)
+    (hR : R.1 = .ex ats (.variant b alts)) : ∃ alts', σ = .ex ats (.variant b alts') := by
+  obtain ⟨τ', rfl⟩ := ex_dnf hD hp hn h hR
+  rcases inv_ex h with e | ⟨b', n, σs, ρs, rfl, e, -⟩
+  · rw [e] at hR; cases hR; exact ⟨alts, rfl⟩
+  · rw [e] at hR; cases hR; exact ⟨[(n, σs)], rfl⟩
+
 /-- A pointer unfolding comes from a pointer with the same kind. -/
 theorem ptr_dnf {d : CAtom → Bool} (hD : ∀ e : Slot, D e.atom → d e = true) {σ : Share CAtom K B} {ℓ : Loc}
     {b : B} {X' : Share CAtom K B} {R : Share CAtom K B × Loc} (hp : ∀ x τ, σ ≠ .pin x τ)
@@ -172,6 +213,7 @@ theorem ptr_dnf {d : CAtom → Bool} (hD : ∀ e : Slot, D e.atom → d e = true
   | val _ | empty _ | none _ | nom _ _ _ _ | fn _ _ _ =>
     rw [show R.1 = _ from hs] at hR; cases hR
   | pin x τ => exact absurd rfl (hp x τ)
+  | ex ats σ' => rcases hs with e | ⟨_, _, _, _, _, e, -⟩ <;> rw [e] at hR <;> cases hR
   | tuple σs => obtain ⟨ρs, e, -⟩ := hs; rw [e] at hR; cases hR
   | variant b' alts' => rcases hs with e | ⟨_, _, _, -, e, -⟩ <;> rw [e] at hR <;> cases hR
   | ptr b' X => rcases inv_ptr h with e | ⟨_, _, _, _, _, _, e, _⟩ <;> rw [e] at hR <;> cases hR <;> exact ⟨_, rfl⟩
@@ -204,6 +246,7 @@ theorem tuple_dnf {d : CAtom → Bool} (hD : ∀ e : Slot, D e.atom → d e = tr
   | val _ | empty _ | none _ | nom _ _ _ _ | fn _ _ _ =>
     rw [show R.1 = _ from hs] at hR; cases hR
   | pin x τ => exact absurd rfl (hp x τ)
+  | ex ats σ' => rcases hs with e | ⟨_, _, _, _, _, e, -⟩ <;> rw [e] at hR <;> cases hR
   | tuple σs => exact ⟨σs, rfl⟩
   | variant b' alts' => rcases hs with e | ⟨_, _, _, -, e, -⟩ <;> rw [e] at hR <;> cases hR
   | ptr b' X => rcases inv_ptr h with e | ⟨_, _, _, _, _, _, e, _⟩ <;> rw [e] at hR <;> cases hR

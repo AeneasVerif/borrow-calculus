@@ -29,9 +29,13 @@ variable [Adts]
 open BorrowCheck.BC FromBC BorrowCheck.BL.Clock BorrowCheck.BL.RawI BorrowCheck.BL.IslandsI
 open BorrowCheck.PL.Logic (PLHeapGS WpGS)
 open Iris Iris.BI
+open LftCtx (kill)
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI] [IslandsSeatLive GF CI interpI] [LeafValI GF D] [LeafFnI GF D]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [RdIEmpty GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI] [IslandsSeatLive GF CI interpI] [LeafValI GF D] [LeafFnI GF D]
   [IslandsIdxDead GF CI interpI] [IslandsIdxA GF CI interpI] [IslandsIdxUA GF CI interpI] [IslandsIdxLA GF CI interpI]
 
 theorem evalOp_sound (hD : D.WellFormed) (T : SideT D) {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {op : Operand}
@@ -115,6 +119,12 @@ theorem reorg_sound (hD : D.WellFormed) (T : SideT D) {Δ : TyVarCtx} {Γ Γ' : 
   | collapseLifetimes a b c d => exact reorgI_collapseLifetimes a b c d
   | substLifetimes a b c d => exact reorgI_substLifetimes a b c d
   | subtype a b => exact reorgI_subtype T.typeSound a b
+  | fold hp hf hsub hfr hnc hend hw hΓ hval =>
+    exact reorgI_fold hD T.typeSound hp hf hsub hfr hnc hend hw hΓ hval
+  | unfold hp hT hlen1 hfr hΓ hw =>
+    exact reorgI_unfold hD hp hT hlen1 hfr hΓ hw
+  | forgetMutBorrow hp hlenPi hlenγ hlenτ hlenυ hlenυ' hτ0 hH hsteps hnd hsub hfr hβH hnc hHdisj hend hsubn hfg hw hΓ hval =>
+    exact reorgI_forgetMutBorrow hD T.typeSound hp hlenPi hlenγ hlenτ hlenυ hlenυ' hτ0 hH hsteps hnd hsub hfr hβH hnc hHdisj hend hsubn hfg hw hΓ hval
   | freshSymbolic a b c =>
     exact reorgI_freshSymbolic (.ofBC hD clExists) clExists a b c
   | addIfThenElseTrue hp hp' hc _ _ hw =>
@@ -203,32 +213,57 @@ theorem evalStmt_sound (hD : D.WellFormed) (T : SideT D) {Δ : TyVarCtx} :
     obtain ⟨O, hO, hev, hinv, hsem⟩ := evalBlock_sound hD T hb hw (hbl ▸ symIds_ctor hs hn)
     exact ⟨O, hO.trans hsub, .matchCons e hp hn hbl hev subset_rfl, hinv,
       stmtI_matchCons (.ofBC hD clExists) clExists e hp hn hbl subset_rfl hsem⟩
-  | Γ0, Ω0, _, _, @EvalStmt.matchAdt _ _ _ _ _ _ p π Tn τs T_d branches αs _ _ _ e hp hT hk hn hσ hwr hb hsub, hw, hs => by
-    subst hσ
+  | Γ0, Ω0, _, _, @EvalStmt.matchAdt _ _ _ _ _ _ p π Tn τs T_d branches αs γs Γs σs _ _
+      e hp hT hk hn hfr hΓ hns hσ hwr hb hsub, hw, hs => by
     rw [e, Statement.symbolicIds] at hs
-    have hwk := fun k hk' => (Inv.preserves_wf hD).matchAdt hp hT (hk k hk') (hwr k hk') hw
+    have hwk := fun k hk' =>
+      (Inv.preserves_wf hD).matchAdt hp hT (hk k hk') (hfr k hk') (hns k hk') (hσ k hk' ▸ hwr k hk') hw
     have ih := fun k hk' => evalBlock_sound hD T (hb k hk') (hwk k hk') (symIds_ctor hs hk')
     choose O hO hev hinv hsem using ih
     have hsubk : ∀ k hk, O k hk ⊆ ⋃ k, ⋃ hk, O k hk := fun k hk => Set.subset_iUnion₂ (s := fun k hk => O k hk) k hk
     refine ⟨⋃ k, ⋃ hk, O k hk, Set.iUnion₂_subset fun k hk => (hO k hk).trans (hsub k hk), ?_, ?_, ?_⟩
-    · exact .matchAdt e hp hT hk hn rfl hwr hev hsubk
+    · exact .matchAdt e hp hT hk hn hfr hΓ hns hσ hwr hev hsubk
     · intro r Γ' Ω' hm
       rw [Set.mem_iUnion₂] at hm
       obtain ⟨k, hk, hm⟩ := hm
       exact hinv k hk r Γ' Ω' hm
     · by_cases j1 : Env.NoShrAt Ω0 π
-      · exact stmtI_matchAdt (.ofBC hD clExists) clExists e hp hT hn rfl hwr hsubk hsem j1 hwk
+      · exact stmtI_matchAdt (.ofBC hD clExists) clExists e hp hT hn hfr hΓ hσ hwr hsubk hsem j1 hwk
+      have hnotSh : ¬ EnvNoShared Ω0 π := fun h => j1 (envNoShared_to_noShrAt h)
+      have hz : ∀ C ∈ T_d.constructors, C.exists = [] := by
+        intro C hC
+        obtain ⟨k, hklt, rfl⟩ := List.getElem_of_mem hC
+        have hkm : k ∈ branches := hn k hklt
+        by_contra hne
+        exact hnotSh (hns k hkm (by simpa [TypeDecl.ctorExists, TypeDecl.ctor, hklt] using hne))
+      have hce : ∀ k (hk' : k ∈ branches), T_d.ctorExists k = [] := fun k hk' => by
+        have hklt := hk k hk'
+        simpa [TypeDecl.ctorExists, TypeDecl.ctor, hklt] using hz _ (List.getElem_mem hklt)
+      have hγnil : ∀ k (hk' : k ∈ branches), γs k = [] := fun k hk' => by
+        have hl := (hfr k hk').1
+        rw [hce k hk'] at hl
+        exact List.eq_nil_of_length_eq_zero hl
+      have hΓeq : ∀ k (hk' : k ∈ branches), Γs k = Γ0 := fun k hk' => by
+        rw [hΓ k hk', hγnil k hk']
+        cases Γ0; simp [LftCtx.extend, kill]
+      have hσeq : ∀ k (hk' : k ∈ branches), σs k = T_d.substParams αs τs := fun k hk' => by
+        rw [hσ k hk', TypeDecl.substParamsExists_of_ctorExists_nil (hce k hk')]
+      have hwr' : ∀ k (hk' : k ∈ branches),
+          Env.Write Ω0 π (.cons Tn k τs ((T_d.ctor k).types.map (Ty.subst (T_d.substParams αs τs)))) _ :=
+        fun k hk' => hσeq k hk' ▸ hwr k hk'
+      have hsem' : ∀ k (hk' : k ∈ branches), SemBI GF D hD Δ Γ0 _ branches[k] (O k hk') :=
+        fun k hk' => hΓeq k hk' ▸ hsem k hk'
       by_cases j2 : MatchShrOk (Env.PlaceProj) D Γ0 Ω0 p π (.adt Tn (αs.map LftVar.ofOpt) τs)
-      · exact stmtI_matchAdtShr (.ofBC hD clExists) clExists e hp hT hn rfl hwr hsubk hsem j2 hwk
+      · exact stmtI_matchAdtShr (.ofBC hD clExists) clExists e hp hT hz hn rfl hwr' hsubk hsem' j2 hwk
       rcases placeProj_immut_cases D hp with c | c | c | c
       · exact (j1 c).elim
       · obtain ⟨P₁, P₂, π₁, Pi₂, α, τ_r, ns, h1, h2, h3, h4⟩ := c
         exact (j2 ⟨P₁, P₂, π₁, Pi₂, α, τ_r, ns, h1, h2, h3, h4⟩).elim
       · obtain ⟨π₁, a, τ_l, ss, h1, h2, h3⟩ := c
-        exact stmtI_matchOwnRef (.ofBC hD clExists) T.typeSound clExists e hp hT hn rfl hwr hsubk hsem
+        exact stmtI_matchOwnRef (.ofBC hD clExists) T.typeSound clExists e hp hT hz hn rfl hwr' hsubk hsem'
           ⟨π₁, a, τ_l, ss, h1, h2, h3⟩ hwk
       · obtain ⟨π₁, a, τ_l, α, τ_r, P₁, P₂, Pi₁, Pi₂, ss, ns, h1, h2, h3, h4, h5, h6⟩ := matchRefOkP_of_loanRef c
-        exact stmtI_matchRefV (.ofBC hD clExists) clExists e hp hT hn rfl hwr hsubk hsem
+        exact stmtI_matchRefV (.ofBC hD clExists) clExists e hp hT hz hn rfl hwr' hsubk hsem'
           ⟨π₁, a, τ_l, α, τ_r, P₁, P₂, Pi₁, Pi₂, ss, ns, h1, h2, h3, h4, h5, h6⟩ hwk
   | Γ0, Ω0, _, _, @EvalStmt.matchVariants _ _ _ _ _ _ p π Tn τs T_d branches V Ωs Outs
       e hp hT hk hcov hwr hb hsub, hw, hs => by
@@ -280,10 +315,10 @@ theorem evalStmt_sound (hD : D.WellFormed) (T : SideT D) {Δ : TyVarCtx} :
     have hch := Inv.chain (I := Env.WellFormed D Δ) hΩs (by rw [m]; exact hw)
       (fun i' hi' hvi => Inv.evalOp_wf hD (n i' (by omega)) hvi)
     have hwm : Env.WellFormed D Δ _ := hch _ (le_of_eq hm.symm)
-    refine trimSemS_single h w ?_ (stmtI_call hD (.ofBC hD clExists) clExists clBound T.typeSound T.moveSound a b c d
+    refine trimSemS_single h w ?_ (stmtI_call hD (.ofBC hD clExists) clExists T.typeSound T.moveSound a b c d
       hm hi e f g h' i j k l hΩs m hυs (fun k' hk => (n k' hk)) o q r t u v w
       (fun k' hk => Inv.evalOp_ty_wf hD (n k' hk) (hch k' (by omega)))
-      (Inv.placeProj_wf (by subst hm; exact hwm) r) (Inv.write_wf hD (by subst hm; exact hwm) r u v)
+      (Inv.placeProj_wf (by subst hm; exact hwm) r)
       (fun k' hk => evalOp_sound hD T (n k' hk) (hch k' (by omega))) fun j' hj' => hsy _ (List.getElem_mem hj'))
     exact Inv.write_wf hD (by subst hm; exact hwm) r u v
   | _, _, _, _, h@(.callPtr a hΩs b c d e f g h' i j hm hτs hτs' hυs k l n o q r t), hw, _ => by
@@ -291,10 +326,9 @@ theorem evalStmt_sound (hD : D.WellFormed) (T : SideT D) {Δ : TyVarCtx} :
       (fun i' hi' hvi => Inv.evalOp_wf hD (k i' (by omega)) hvi)
     have hwm := hch _ le_rfl
     refine trimSemS_single h t (Inv.write_wf hD hwm n q r) (stmtI_callPtr_node hD (.ofBC hD clExists) clExists
-      clBound T.typeSound T.moveSound a hΩs b c d e f g h' i j hm hτs hτs' hυs (fun k' hk => (k k' hk)) l n o q r t (evalOp_sound hD T b hw)
+      T.typeSound T.moveSound a hΩs b c d e f g h' i j hm hτs hτs' hυs (fun k' hk => (k k' hk)) l n o q r t (evalOp_sound hD T b hw)
       (fun k' hk => evalOp_sound hD T (k k' hk) (hch k' (by omega))) (Inv.evalOp_ty_wf hD b hw)
-      (fun k' hk => Inv.evalOp_ty_wf hD (k k' hk) (hch k' (by omega))) (Inv.placeProj_wf hwm n)
-      (Inv.write_wf hD hwm n q r))
+      (fun k' hk => Inv.evalOp_ty_wf hD (k k' hk) (hch k' (by omega))) (Inv.placeProj_wf hwm n))
   | Γ, _, _, _, .switchSymbolic e hdom ht hf hp het hbt hef hbf hsub, hw, hs => by
     rw [e] at hs
     simp only [Statement.symbolicIds, Statement.symbolicIdsFallback, Finset.union_empty] at hs

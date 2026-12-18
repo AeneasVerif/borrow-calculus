@@ -36,6 +36,8 @@ inductive Share (A : Type u) (K : Type w) (B : Type v) where
   | nom (b : B) (k : K) (as : List A) (σs : List (Share A K B))
   /-- A function pointer of shape `b`: the node `n` at the atoms `as`; opaque. -/
   | fn (n : FnNode K) (as : List A) (b : B)
+  /-- A concrete existential packing of witness atoms `as` around `σ`. -/
+  | ex (as : List A) (σ : Share A K B)
 
 /-- What one party may do during a life. `show`: the lender's, who shows its content read-only.
     `read T`: the reader's, who may read `T`. -/
@@ -48,25 +50,8 @@ inductive Access (A : Type u) (K : Type w) (B : Type v) where
   | read (T : Share A K B)
 end
 
-inductive Head (A : Type u) (K : Type w) (B : Type v) where
-  | val (k : K)
-  | empty (L : Layout B)
-  | tuple (σs : List (Share A K B))
-  | variant (b : B) (alts : List (Nat × List (Share A K B)))
-  | ptr (b : B) (σ : Share A K B)
-  | none (L : Layout B)
-  | edit (C P : Share A K B) (a : A) (σ : Share A K B) (L : Layout B)
-  /-- The head of a two-phase owner whose continuation shows something while the borrow lives: nobody
-      is there; the least head of its layout. -/
-  | absurd (L : Layout B)
-  | «show» (T : Share A K B) (L : Layout B)
-  | read (T : Share A K B) (L : Layout B)
-  | fn (n : FnNode K) (as : List A) (b : B)
-
-variable {A : Type} {K : Type w} {B : Type v}
-
-section MapDef
-variable {A' : Type} (ρ : A → A')
+section ShareMapDef
+variable {A A' : Type} {K : Type w} {B : Type v} (ρ : A → A')
 
 mutual
 /-- Renaming of atoms. -/
@@ -81,6 +66,7 @@ def Share.map : Share A K B → Share A' K B
   | .pin x σ => .pin x σ.map
   | .nom b kc as σs => .nom b kc (as.map ρ) (Share.maps σs)
   | .fn n as b => .fn n (as.map ρ) b
+  | .ex as σ => .ex (as.map ρ) σ.map
 
 def Access.map : Access A K B → Access A' K B
   | .none => .none
@@ -97,6 +83,255 @@ def Share.mapAlts : List (Nat × List (Share A K B)) → List (Nat × List (Shar
   | (n, σs) :: alts => (n, Share.maps σs) :: Share.mapAlts alts
 end
 
+end ShareMapDef
+
+section ShareMapBasic
+variable {A A' A'' : Type} {K : Type w} {B : Type v}
+
+namespace Share
+@[simp] theorem maps_eq (ρ : A → A') : ∀ σs : List (Share A K B), maps ρ σs = σs.map (map ρ)
+  | [] => rfl
+  | σ :: σs => by simp [maps, maps_eq ρ σs]
+
+@[simp] theorem mapAlts_eq (ρ : A → A') : ∀ alts : List (Nat × List (Share A K B)),
+    mapAlts ρ alts = alts.map fun a => (a.1, a.2.map (map ρ))
+  | [] => rfl
+  | (n, σs) :: alts => by simp [mapAlts, mapAlts_eq ρ alts]
+end Share
+
+mutual
+@[simp] theorem Share.map_id : ∀ σ : Share A K B, σ.map id = σ
+  | .tuple σs => by simp only [Share.map, Share.tuple.injEq]; exact Share.maps_id σs
+  | .variant _ alts => by simp only [Share.map, Share.variant.injEq, true_and]; exact Share.mapAlts_id alts
+  | .ptr _ σ => by simp [Share.map, σ.map_id]
+  | .life π a σ => by simp [Share.map, π.map_id, σ.map_id]
+  | .pin _ σ => by simp [Share.map, σ.map_id]
+  | .val _ | .empty _ | .none _ | .fn _ _ _ => by simp [Share.map]
+  | .nom _ _ _ σs => by simp only [Share.map, List.map_id, Share.nom.injEq, true_and]; exact Share.maps_id σs
+  | .ex _ σ => by simp [Share.map, σ.map_id]
+
+@[simp] theorem Access.map_id : ∀ π : Access A K B, π.map id = π
+  | .none => by simp [Access.map]
+  | .edit C P => by simp [Access.map, C.map_id, P.map_id]
+  | .show => by simp [Access.map]
+  | .read T => by simp [Access.map, T.map_id]
+
+theorem Share.maps_id : ∀ σs : List (Share A K B), Share.maps id σs = σs
+  | [] => rfl
+  | σ :: σs => by simp only [Share.maps, σ.map_id, Share.maps_id σs]
+
+theorem Share.mapAlts_id : ∀ alts : List (Nat × List (Share A K B)), Share.mapAlts id alts = alts
+  | [] => rfl
+  | (_, σs) :: alts => by simp only [Share.mapAlts, Share.maps_id σs, Share.mapAlts_id alts]
+end
+
+mutual
+theorem Share.map_comp (g : A → A') (h : A' → A'') :
+    ∀ σ : Share A K B, (σ.map g).map h = σ.map (h ∘ g)
+  | .val _ | .empty _ | .none _ => rfl
+  | .fn _ _ _ => by simp [Share.map]
+  | .tuple σs => by simp only [Share.map, Share.tuple.injEq]; exact Share.maps_comp g h σs
+  | .variant _ alts => by simp only [Share.map, Share.variant.injEq, true_and]; exact Share.mapAlts_comp g h alts
+  | .ptr _ σ => by simp [Share.map, Share.map_comp g h σ]
+  | .life π a σ => by simp [Share.map, Access.map_comp g h π, Share.map_comp g h σ]
+  | .pin _ σ => by simp [Share.map, Share.map_comp g h σ]
+  | .nom _ _ _ σs => by simp only [Share.map, List.map_map, Share.nom.injEq, true_and]; exact Share.maps_comp g h σs
+  | .ex _ σ => by simp [Share.map, Share.map_comp g h σ]
+
+theorem Access.map_comp (g : A → A') (h : A' → A'') :
+    ∀ π : Access A K B, (π.map g).map h = π.map (h ∘ g)
+  | .none | .show => rfl
+  | .edit C P => by simp [Access.map, Share.map_comp g h C, Share.map_comp g h P]
+  | .read T => by simp [Access.map, Share.map_comp g h T]
+
+theorem Share.maps_comp (g : A → A') (h : A' → A'') :
+    ∀ σs : List (Share A K B), Share.maps h (Share.maps g σs) = Share.maps (h ∘ g) σs
+  | [] => rfl
+  | σ :: σs => by simp only [Share.maps, Share.map_comp g h σ, Share.maps_comp g h σs]
+
+theorem Share.mapAlts_comp (g : A → A') (h : A' → A'') :
+    ∀ alts : List (Nat × List (Share A K B)), Share.mapAlts h (Share.mapAlts g alts) = Share.mapAlts (h ∘ g) alts
+  | [] => rfl
+  | (_, σs) :: alts => by simp only [Share.mapAlts, Share.maps_comp g h σs, Share.mapAlts_comp g h alts]
+end
+
+end ShareMapBasic
+
+/-- One constructor alternative of a nominal type: constructor index `tag`, number of existential
+    lifetimes `exCount`, and field shares parameterized by bound existential atoms `Fin exCount`
+    and ambient atoms `A`. -/
+structure NomAlt (A : Type) (K : Type w) (B : Type v) where
+  tag : Nat
+  exCount : Nat
+  fields : List (Share (Fin exCount ⊕ A) K B)
+
+namespace NomAlt
+variable {A A' A'' : Type} {K : Type w} {B : Type v}
+
+/-- Instantiate the `exCount` existential lifetimes of `alt` with `γs`. -/
+def inst (alt : NomAlt A K B) (γs : Fin alt.exCount → A) : List (Share A K B) :=
+  alt.fields.map (Share.map (Sum.elim γs id))
+
+/-- Instantiate a non-existential (`exCount = 0`) alternative without supplying witnesses. -/
+def inst0 (alt : NomAlt A K B) (h0 : alt.exCount = 0) : List (Share A K B) :=
+  alt.inst fun i => (h0 ▸ i).elim0
+
+/-- Instantiate an existential alternative with a list of atoms of length `alt.exCount`. -/
+def instList (alt : NomAlt A K B) (γs : List A) (h : γs.length = alt.exCount) : List (Share A K B) :=
+  alt.inst fun i => γs[i.1]'(h.symm ▸ i.2)
+
+/-- Rename ambient atoms of a nominal alternative, leaving bound existential indices intact. -/
+@[reducible] def map (ρ : A → A') (alt : NomAlt A K B) : NomAlt A' K B :=
+  ⟨alt.tag, alt.exCount, alt.fields.map (Share.map (Sum.map id ρ))⟩
+
+/-- Whether every alternative in `alts` has zero existential lifetimes. -/
+def allZero (alts : List (NomAlt A K B)) : Bool :=
+  alts.all fun alt => decide (alt.exCount = 0)
+
+/-- Keep the `exCount = 0` alternatives as plain `(tag, fields)` pairs. -/
+def toPlain (alts : List (NomAlt A K B)) : List (Nat × List (Share A K B)) :=
+  alts.filterMap fun alt =>
+    if h : alt.exCount = 0 then some (alt.tag, alt.inst0 h) else Option.none
+
+theorem inst_eq_of_eq {alt : NomAlt A K B} {γs₁ γs₂ : Fin alt.exCount → A} (h : γs₁ = γs₂) :
+    alt.inst γs₁ = alt.inst γs₂ := h ▸ rfl
+
+theorem inst_zero {alt : NomAlt A K B} (h0 : alt.exCount = 0) (γs : Fin alt.exCount → A) :
+    alt.inst γs = alt.inst0 h0 := by
+  apply inst_eq_of_eq
+  funext i
+  exact ((h0 ▸ i) : Fin 0).elim0
+
+@[simp] theorem tag_map (ρ : A → A') (alt : NomAlt A K B) : (alt.map ρ).tag = alt.tag := rfl
+@[simp] theorem exCount_map (ρ : A → A') (alt : NomAlt A K B) : (alt.map ρ).exCount = alt.exCount := rfl
+
+theorem inst_map (ρ : A → A') : ∀ (alt : NomAlt A K B) (γs : Fin alt.exCount → A'),
+    (alt.map ρ).inst γs = alt.fields.map (Share.map (Sum.elim γs ρ))
+  | ⟨_, _, _⟩, γs => by
+    simp only [map, inst, List.map_map]
+    refine List.map_congr_left fun σ _ => ?_
+    change (σ.map (Sum.map id ρ)).map (Sum.elim γs id) = σ.map (Sum.elim γs ρ)
+    rw [Share.map_comp]
+    congr 1; funext x; cases x <;> rfl
+
+theorem inst_map_comp (ρ : A → A') : ∀ (alt : NomAlt A K B) (γs : Fin alt.exCount → A),
+    (alt.map ρ).inst (ρ ∘ γs) = (alt.inst γs).map (Share.map ρ)
+  | ⟨t, m, fs⟩, γs => by
+    rw [inst_map ρ ⟨t, m, fs⟩ (ρ ∘ γs)]
+    simp only [inst, List.map_map]
+    refine List.map_congr_left fun σ _ => ?_
+    change σ.map (Sum.elim (ρ ∘ γs) ρ) = (σ.map (Sum.elim γs id)).map ρ
+    rw [Share.map_comp]
+    congr 1; funext x; cases x <;> rfl
+
+theorem inst0_map (ρ : A → A') : ∀ (alt : NomAlt A K B) (h0 : alt.exCount = 0),
+    (alt.map ρ).inst0 h0 = (alt.inst0 h0).map (Share.map ρ)
+  | ⟨t, m, fs⟩, h0 => by
+    cases h0
+    have h1 : (map ρ ⟨t, 0, fs⟩).inst0 rfl = (map ρ ⟨t, 0, fs⟩).inst (ρ ∘ Fin.elim0) :=
+      (inst_zero (alt := map ρ ⟨t, 0, fs⟩) rfl (ρ ∘ Fin.elim0)).symm
+    rw [h1, inst_map_comp ρ ⟨t, 0, fs⟩ Fin.elim0]; rfl
+
+@[simp] theorem map_id (alt : NomAlt A K B) : alt.map id = alt := by
+  rcases alt with ⟨t, m, fs⟩
+  refine congrArg (NomAlt.mk t m) ?_
+  have hsum : (Sum.map id id : Fin m ⊕ A → Fin m ⊕ A) = id := by funext x; cases x <;> rfl
+  rw [hsum, ← Share.maps_eq, Share.maps_id]
+
+theorem map_comp (g : A → A') (h : A' → A'') (alt : NomAlt A K B) :
+    (alt.map g).map h = alt.map (h ∘ g) := by
+  rcases alt with ⟨t, m, fs⟩
+  refine congrArg (NomAlt.mk t m) ?_
+  simp only [List.map_map]
+  refine List.map_congr_left fun σ _ => ?_
+  change (σ.map (Sum.map id g)).map (Sum.map id h) = σ.map (Sum.map id (h ∘ g))
+  rw [Share.map_comp]
+  congr 1; funext x; cases x <;> rfl
+
+@[simp] theorem allZero_map (ρ : A → A') (alts : List (NomAlt A K B)) :
+    allZero (alts.map (map ρ)) = allZero alts := by
+  induction alts with
+  | nil => rfl
+  | cons a as ih =>
+    simp only [List.map_cons, allZero, List.all_cons]
+    exact congrArg _ ih
+
+theorem allZero_iff {alts : List (NomAlt A K B)} :
+    allZero alts = true ↔ ∀ alt ∈ alts, alt.exCount = 0 := by
+  simp [allZero]
+
+theorem toPlain_map (ρ : A → A') (alts : List (NomAlt A K B)) :
+    toPlain (alts.map (map ρ)) = (toPlain alts).map fun a => (a.1, a.2.map (Share.map ρ)) := by
+  induction alts with
+  | nil => rfl
+  | cons a as ih =>
+    simp only [List.map_cons, toPlain, List.filterMap_cons]
+    by_cases h : a.exCount = 0
+    · simp only [h, ↓reduceDIte, List.map_cons]
+      exact congrArg₂ List.cons (congrArg (a.tag, ·) (inst0_map ρ a h)) ih
+    · simp only [h, ↓reduceDIte]; exact ih
+
+theorem mem_toPlain_iff {alts : List (NomAlt A K B)} {p : Nat × List (Share A K B)} :
+    p ∈ toPlain alts ↔ ∃ alt ∈ alts, ∃ h0 : alt.exCount = 0, p = (alt.tag, alt.inst0 h0) := by
+  induction alts with
+  | nil => simp [toPlain]
+  | cons a as ih =>
+    simp only [toPlain, List.filterMap_cons]
+    by_cases h : a.exCount = 0
+    · simp only [h, ↓reduceDIte, List.mem_cons]
+      rw [show List.filterMap (fun alt => if h : alt.exCount = 0 then some (alt.tag, alt.inst0 h) else Option.none) as =
+        toPlain as from rfl, ih]
+      constructor
+      · rintro (rfl | ⟨alt, halt, h0, rfl⟩)
+        · exact ⟨a, .inl rfl, h, rfl⟩
+        · exact ⟨alt, .inr halt, h0, rfl⟩
+      · rintro ⟨alt, rfl | halt, h0, rfl⟩
+        · exact .inl rfl
+        · exact .inr ⟨alt, halt, h0, rfl⟩
+    · simp only [h, ↓reduceDIte]
+      rw [show List.filterMap (fun alt => if h : alt.exCount = 0 then some (alt.tag, alt.inst0 h) else Option.none) as =
+        toPlain as from rfl, ih]
+      simp only [List.mem_cons]
+      constructor
+      · rintro ⟨alt, halt, h0, rfl⟩; exact ⟨alt, .inr halt, h0, rfl⟩
+      · rintro ⟨alt, rfl | halt, h0, rfl⟩
+        · exact absurd h0 h
+        · exact ⟨alt, halt, h0, rfl⟩
+
+theorem toPlain_ne_nil {alts : List (NomAlt A K B)} (hne : alts ≠ []) (hz : allZero alts = true) :
+    toPlain alts ≠ [] := by
+  cases alts with
+  | nil => exact absurd rfl hne
+  | cons a as =>
+    have h0 : a.exCount = 0 := allZero_iff.1 hz a (List.mem_cons_self ..)
+    simp [toPlain, h0]
+
+end NomAlt
+
+inductive Head (A : Type) (K : Type w) (B : Type v) where
+  | val (k : K)
+  | empty (L : Layout B)
+  | tuple (σs : List (Share A K B))
+  | variant (b : B) (alts : List (Nat × List (Share A K B)))
+  | ptr (b : B) (σ : Share A K B)
+  | none (L : Layout B)
+  | edit (C P : Share A K B) (a : A) (σ : Share A K B) (L : Layout B)
+  /-- The head of a two-phase owner whose continuation shows something while the borrow lives: nobody
+      is there; the least head of its layout. -/
+  | absurd (L : Layout B)
+  | «show» (T : Share A K B) (L : Layout B)
+  | read (T : Share A K B) (L : Layout B)
+  | fn (n : FnNode K) (as : List A) (b : B)
+  /-- A packed existential variant head with witness atoms `as`. -/
+  | ex (as : List A) (b : B) (alts : List (Nat × List (Share A K B)))
+  /-- A nominal head with at least one existential constructor alternative. -/
+  | nom (b : B) (alts : List (NomAlt A K B))
+
+variable {A : Type} {K : Type w} {B : Type v}
+
+section MapDef
+variable {A' : Type} (ρ : A → A')
+
 def Head.map : Head A K B → Head A' K B
   | .val k => .val k
   | .empty L => .empty L
@@ -109,19 +344,32 @@ def Head.map : Head A K B → Head A' K B
   | .read T L => .read (T.map ρ) L
   | .absurd L => .absurd L
   | .fn n as b => .fn n (as.map ρ) b
+  | .ex as b alts => .ex (as.map ρ) b (alts.map fun a => (a.1, a.2.map (Share.map ρ)))
+  | .nom b alts => .nom b (alts.map (NomAlt.map ρ))
 
 end MapDef
 
 /-- What the specification leaves abstract: the layout of the value types it does not look into, and one
-    unfolding step of the declared ones. -/
+    unfolding step of the declared ones (with optional existential lifetimes on constructors). -/
 class Leaf (K : Type w) (B : outParam (Type v)) where
   lay : K → Layout B
-  unfold : {A : Type} → B → K → List A → List (Share A K B) → List (Nat × List (Share A K B)) := fun _ _ _ _ => []
-  unfold_map : ∀ {A A' : Type} (ρ : A → A') (b : B) (k : K) (as : List A) (σs : List (Share A K B)),
-    unfold b k (as.map ρ) (σs.map (Share.map ρ)) =
-      (unfold b k as σs).map fun a => (a.1, a.2.map (Share.map ρ)) := by intros; rfl
+  unfoldEx : {A : Type} → B → K → List A → List (Share A K B) → List (NomAlt A K B) := fun _ _ _ _ => []
+  unfoldEx_map : ∀ {A A' : Type} (ρ : A → A') (b : B) (k : K) (as : List A) (σs : List (Share A K B)),
+    unfoldEx b k (as.map ρ) (σs.map (Share.map ρ)) =
+      (unfoldEx b k as σs).map (NomAlt.map ρ) := by intros; rfl
   /-- The pointer kinds that are references (a box is not). -/
   isRef : B → Bool := fun _ => true
+
+/-- Plain (`exCount = 0`) specialization of `Leaf.unfoldEx`. -/
+def Leaf.unfold [Leaf K B] {A : Type} (b : B) (k : K) (as : List A) (σs : List (Share A K B)) :
+    List (Nat × List (Share A K B)) :=
+  NomAlt.toPlain (Leaf.unfoldEx b k as σs)
+
+theorem Leaf.unfold_map [Leaf K B] {A A' : Type} (ρ : A → A') (b : B) (k : K) (as : List A)
+    (σs : List (Share A K B)) :
+    Leaf.unfold b k (as.map ρ) (σs.map (Share.map ρ)) =
+      (Leaf.unfold b k as σs).map fun a => (a.1, a.2.map (Share.map ρ)) := by
+  simp only [Leaf.unfold, Leaf.unfoldEx_map, NomAlt.toPlain_map]
 
 /-- A base type is the value type of its scalars. -/
 instance Leaf.base {B : Type v} : Leaf B B where
@@ -194,6 +442,7 @@ def Share.beq : Share A K B → Share A K B → Bool
   | .nom b kc as σs, .nom b' kc' as' σs' => decide (b = b') && decide (kc = kc') && decide (as = as') &&
       Share.beqs σs σs'
   | .fn n as b, .fn n' as' b' => decide (n = n') && decide (as = as') && decide (b = b')
+  | .ex as σ, .ex as' σ' => decide (as = as') && σ.beq σ'
   | _, _ => false
 
 def Access.beq : Access A K B → Access A K B → Bool
@@ -241,6 +490,10 @@ theorem Share.eq_of_beq : ∀ σ τ : Share A K B, σ.beq τ → σ = τ
     cases τ <;> simp only [Share.beq, Bool.false_eq_true, false_imp_iff, Share.nom.injEq,
       Bool.and_eq_true, decide_eq_true_eq]
     exact fun h => ⟨h.1.1.1, h.1.1.2, h.1.2, Share.eq_of_beqs σs _ h.2⟩
+  | .ex _ σ, τ => by
+    cases τ <;> simp only [Share.beq, Bool.false_eq_true, false_imp_iff, Share.ex.injEq,
+      Bool.and_eq_true, decide_eq_true_eq]
+    exact fun h => ⟨h.1, Share.eq_of_beq σ _ h.2⟩
 
 theorem Access.eq_of_beq : ∀ π π' : Access A K B, π.beq π' → π = π'
   | .none, π' => by cases π' <;> simp [Access.beq]
@@ -283,6 +536,7 @@ theorem Share.beq_self : ∀ σ : Share A K B, σ.beq σ
     exact ⟨π.beq_self, σ.beq_self⟩
   | .pin _ σ => by simp only [Share.beq, decide_true, Bool.true_and]; exact σ.beq_self
   | .nom _ _ _ σs => by simp only [Share.beq, decide_true, Bool.true_and]; exact Share.beqs_self σs
+  | .ex _ σ => by simp only [Share.beq, decide_true, Bool.true_and]; exact σ.beq_self
 
 theorem Access.beq_self : ∀ π : Access A K B, π.beq π
   | .none => by simp [Access.beq]
@@ -308,6 +562,19 @@ instance : DecidableEq (Share A K B) := fun σ τ =>
 instance : DecidableEq (Access A K B) := fun π π' =>
   decidable_of_iff (π.beq π') ⟨π.eq_of_beq π', fun h => h ▸ π.beq_self⟩
 
+instance : DecidableEq (NomAlt A K B) := fun a b => by
+  cases a with | mk t1 m1 f1 =>
+  cases b with | mk t2 m2 f2 =>
+  by_cases ht : t1 = t2
+  · subst ht
+    by_cases hm : m1 = m2
+    · subst hm
+      by_cases hf : f1 = f2
+      · subst hf; exact isTrue rfl
+      · exact isFalse (by intro h; cases h; exact hf rfl)
+    · exact isFalse (by intro h; cases h; exact hm rfl)
+  · exact isFalse (by intro h; cases h; exact ht rfl)
+
 deriving instance DecidableEq for Head
 
 end DecEq
@@ -323,8 +590,9 @@ def Share.layout : Share A K B → Layout B
   | .none L => L
   | .life _ _ σ => σ.layout
   | .pin _ σ => σ.layout
-  | .nom b kc _ _ => .base b
+  | .nom b _ _ _ => .base b
   | .fn _ _ b => .base b
+  | .ex _ σ => σ.layout
 
 def Share.layouts : List (Share A K B) → List (Layout B)
   | [] => []
@@ -349,6 +617,8 @@ def Head.layout : Head A K B → Layout B
   | .read _ L => L
   | .absurd L => L
   | .fn _ _ b => .base b
+  | .ex _ b _ => .base b
+  | .nom b _ => .base b
 
 mutual
 def Share.size : Share A K B → ℕ
@@ -358,6 +628,7 @@ def Share.size : Share A K B → ℕ
   | .life π _ σ => π.size + σ.size + 1
   | .pin _ σ => σ.size + 1
   | .nom _ _ _ σs => Share.sizes σs + 1
+  | .ex _ σ => σ.size + 1
   | _ => 1
 
 def Access.size : Access A K B → ℕ
@@ -384,6 +655,7 @@ def Share.nomFree : Share A K B → Bool
   | .life π _ σ => π.nomFree && σ.nomFree
   | .pin _ σ => σ.nomFree
   | .nom _ _ _ _ => false
+  | .ex _ σ => σ.nomFree
   | _ => true
 
 def Access.nomFree : Access A K B → Bool
@@ -413,7 +685,51 @@ abbrev Share.NomFree (σ : Share A K B) : Prop := σ.nomFree = true
 
 theorem Share.one_le_size : ∀ σ : Share A K B, 1 ≤ σ.size
   | .val _ | .empty _ | .none _ | .fn _ _ _ => le_rfl
-  | .tuple _ | .variant _ _ | .ptr _ _ | .life _ _ _ | .pin _ _ | .nom _ _ _ _ => by simp [Share.size]
+  | .tuple _ | .variant _ _ | .ptr _ _ | .life _ _ _ | .pin _ _ | .nom _ _ _ _ | .ex _ _ => by simp [Share.size]
+
+section SizeMap
+variable {A' : Type} (ρ : A → A')
+
+mutual
+@[simp] theorem Share.size_map : ∀ σ : Share A K B, (σ.map ρ).size = σ.size
+  | .val _ | .empty _ | .none _ | .fn _ _ _ => rfl
+  | .tuple σs => by simp only [Share.map, Share.size]; rw [Share.sizes_map]
+  | .variant _ alts => by simp only [Share.map, Share.size]; rw [Share.altsSize_map]
+  | .ptr _ σ | .pin _ σ | .ex _ σ => by simp [Share.map, Share.size, Share.size_map σ]
+  | .life π _ σ => by simp [Share.map, Share.size, Access.size_map π, Share.size_map σ]
+  | .nom _ _ _ σs => by simp only [Share.map, Share.size]; rw [Share.sizes_map]
+
+@[simp] theorem Access.size_map : ∀ π : Access A K B, (π.map ρ).size = π.size
+  | .none | .show => rfl
+  | .edit C P => by simp [Access.map, Access.size, Share.size_map C, Share.size_map P]
+  | .read T => by simp [Access.map, Access.size, Share.size_map T]
+
+theorem Share.sizes_map : ∀ σs : List (Share A K B), Share.sizes (Share.maps ρ σs) = Share.sizes σs
+  | [] => rfl
+  | σ :: σs => by simp only [Share.maps, Share.sizes, Share.size_map σ, Share.sizes_map σs]
+
+theorem Share.altsSize_map : ∀ alts : List (Nat × List (Share A K B)),
+    Share.altsSize (Share.mapAlts ρ alts) = Share.altsSize alts
+  | [] => rfl
+  | (_, σs) :: alts => by simp only [Share.mapAlts, Share.altsSize, Share.sizes_map σs, Share.altsSize_map alts]
+end
+
+end SizeMap
+
+def NomAlt.altsSize : List (NomAlt A K B) → ℕ
+  | [] => 0
+  | alt :: alts => Share.sizes alt.fields + NomAlt.altsSize alts + 1
+
+theorem NomAlt.sizes_lt_altsSize {alt : NomAlt A K B} :
+    ∀ {alts : List (NomAlt A K B)}, alt ∈ alts → Share.sizes alt.fields < NomAlt.altsSize alts
+  | a :: alts, h => by
+    rcases List.mem_cons.1 h with rfl | h
+    · simp only [altsSize]; omega
+    · have := sizes_lt_altsSize h; simp only [altsSize]; omega
+
+theorem Share.sizes_map_eq {A' : Type} (ρ : A → A') (σs : List (Share A K B)) :
+    Share.sizes (σs.map (Share.map ρ)) = Share.sizes σs := by
+  rw [← Share.maps_eq, Share.sizes_map]
 
 theorem Share.size_le_sizes {σ : Share A K B} :
     ∀ {σs : List (Share A K B)}, σ ∈ σs → σ.size ≤ sizes σs
@@ -445,6 +761,8 @@ def Head.size : Head A K B → ℕ
   | .ptr _ σ => σ.size + 1
   | .show T _ => T.size + 1
   | .read T _ => T.size + 1
+  | .ex _ _ alts => Share.altsSize alts + 1
+  | .nom _ alts => NomAlt.altsSize alts + 1
   | _ => 1
 
 theorem Head.size_lt_of_mem {σ : Share A K B} {σs : List (Share A K B)} (h : σ ∈ σs) :
@@ -455,6 +773,19 @@ theorem Head.size_lt_of_mem_variant {σ : Share A K B} {b : B} {n : Nat} {σs : 
     {alts : List (Nat × List (Share A K B))} (ha : (n, σs) ∈ alts) (h : σ ∈ σs) :
     σ.size < (variant b alts).size := by
   have := Share.size_le_sizes h; have := Share.sizes_le_altsSize ha; simp only [size]; omega
+
+theorem Head.size_lt_of_mem_ex {σ : Share A K B} {as : List A} {b : B} {n : Nat} {σs : List (Share A K B)}
+    {alts : List (Nat × List (Share A K B))} (ha : (n, σs) ∈ alts) (h : σ ∈ σs) :
+    σ.size < (Head.ex as b alts).size := by
+  have := Share.size_le_sizes h; have := Share.sizes_le_altsSize ha; simp only [size]; omega
+
+theorem Head.size_lt_of_mem_nom {σ : Share A K B} {b : B} {alt : NomAlt A K B}
+    {alts : List (NomAlt A K B)} {γs : Fin alt.exCount → A} (ha : alt ∈ alts) (h : σ ∈ alt.inst γs) :
+    σ.size < (Head.nom b alts).size := by
+  have h1 := Share.size_le_sizes h
+  rw [NomAlt.inst, Share.sizes_map_eq] at h1
+  have h2 := NomAlt.sizes_lt_altsSize ha
+  simp only [size]; omega
 
 /-- The outermost address recorded at the top of a share. -/
 def Share.pinOf : Share A K B → Option Nat
@@ -535,6 +866,67 @@ def Head.ofAlts (b : B) : List (Nat × List (Share A K B)) → Head A K B
   | alts => .variant b alts
 
 variable [Leaf K B] in
+/-- The head of a nominal unfolding: absurd if empty, `.variant` if every constructor has zero
+    existential lifetimes, and `.nom` otherwise. -/
+def Head.ofNomAlts (b : B) : List (NomAlt A K B) → Head A K B
+  | [] => .absurd (.base b)
+  | alts => if NomAlt.allZero alts then .variant b (NomAlt.toPlain alts) else .nom b alts
+
+variable [Leaf K B] in
+/-- Wrap a variant head with existential witnesses `as`; non-variant heads become absurd. -/
+def Head.ofEx (as : List A) : Head A K B → Head A K B
+  | .variant b alts => .ex as b alts
+  | h => .absurd h.layout
+
+theorem Head.ofNomAlts_allZero {b : B} {alts : List (NomAlt A K B)} (hz : NomAlt.allZero alts = true) :
+    Head.ofNomAlts b alts = Head.ofAlts b (NomAlt.toPlain alts) := by
+  cases alts with
+  | nil => rfl
+  | cons a as =>
+    have h0 : a.exCount = 0 := NomAlt.allZero_iff.1 hz a (List.mem_cons_self ..)
+    simp [Head.ofNomAlts, hz, NomAlt.toPlain, h0, Head.ofAlts]
+
+variable [Leaf K B] in
+theorem Head.layout_ofNomAlts (b : B) (alts : List (NomAlt A K B)) :
+    (Head.ofNomAlts b alts).layout = .base b := by
+  cases alts <;> simp only [ofNomAlts] <;> (try split_ifs) <;> rfl
+
+variable [Leaf K B] in
+theorem Head.layout_ofEx (as : List A) (h : Head A K B) : (Head.ofEx as h).layout = h.layout := by
+  cases h <;> rfl
+
+variable [Leaf K B] in
+theorem Head.silent_ofNomAlts (d : A → Bool) (b : B) (alts : List (NomAlt A K B)) :
+    (Head.ofNomAlts b alts).silent d = false := by
+  cases alts <;> simp only [ofNomAlts] <;> (try split_ifs) <;> rfl
+
+variable [Leaf K B] in
+theorem Head.silent_ofEx (d : A → Bool) (as : List A) (h : Head A K B) :
+    (Head.ofEx as h).silent d = false := by
+  cases h <;> rfl
+
+variable [Leaf K B] in
+theorem Head.hollow_ofNomAlts (d : A → Bool) (b : B) (alts : List (NomAlt A K B)) :
+    (Head.ofNomAlts b alts).hollow d = false := by
+  cases alts <;> simp only [ofNomAlts] <;> (try split_ifs) <;> rfl
+
+variable [Leaf K B] in
+theorem Head.hollow_ofEx (d : A → Bool) (as : List A) (h : Head A K B) :
+    (Head.ofEx as h).hollow d = false := by
+  cases h <;> rfl
+
+theorem Head.ofNomAlts_map {A' : Type} (ρ : A → A') (b : B) (alts : List (NomAlt A K B)) :
+    Head.ofNomAlts b (alts.map (NomAlt.map ρ)) = (Head.ofNomAlts b alts).map ρ := by
+  cases alts with
+  | nil => rfl
+  | cons a as =>
+    simp only [List.map_cons, Head.ofNomAlts]
+    rw [← List.map_cons, NomAlt.allZero_map]
+    split_ifs
+    · simp only [Head.map, NomAlt.toPlain_map]
+    · simp only [Head.map, List.map_cons]
+
+variable [Leaf K B] in
 def Share.hd (d : A → Bool) : Share A K B → Head A K B
   | .val k => .val k
   | .empty L => .empty L
@@ -545,8 +937,9 @@ def Share.hd (d : A → Bool) : Share A K B → Head A K B
   | .none L => .none L
   | .life π a σ => if d a then σ.hd d else π.head d a σ
   | .pin _ σ => σ.hd d
-  | .nom b kc as σs => Head.ofAlts b (Leaf.unfold b kc as σs)
+  | .nom b kc as σs => Head.ofNomAlts b (Leaf.unfoldEx b kc as σs)
   | .fn n as b => .fn n as b
+  | .ex as σ => Head.ofEx as (σ.hd d)
 
 variable [Leaf K B] in
 /-- The head a reader sees: every lender's `show` is erased, alive or dead. -/
@@ -561,8 +954,9 @@ def Share.hdR (d : A → Bool) : Share A K B → Head A K B
   | .life .show _ σ => σ.hdR d
   | .life π a σ => if d a then σ.hdR d else π.headR d a σ
   | .pin _ σ => σ.hdR d
-  | .nom b kc as σs => Head.ofAlts b (Leaf.unfold b kc as σs)
+  | .nom b kc as σs => Head.ofNomAlts b (Leaf.unfoldEx b kc as σs)
   | .fn n as b => .fn n as b
+  | .ex as σ => Head.ofEx as (σ.hdR d)
 
 variable [Leaf K B] in
 mutual
@@ -574,6 +968,9 @@ def Share.completeB (d : A → Bool) : Share A K B → Bool
   | .life (.edit _ _) a σ => (d a && σ.completeB d) || (!d a && !σ.silent d)
   | .life _ a σ => d a && σ.completeB d
   | .pin _ σ => σ.completeB d
+  | .ex _ σ => match σ.hd d with
+    | .variant _ _ => σ.completeB d
+    | _ => true
   | _ => true
 
 def Share.completesB (d : A → Bool) : List (Share A K B) → Bool
@@ -602,6 +999,7 @@ variable [Leaf K B] in
 def Head.completeB (d : A → Bool) : Head A K B → Bool
   | .tuple σs => Share.completesB d σs
   | .variant _ alts => Share.completeAltsB d alts
+  | .ex _ _ alts => Share.completeAltsB d alts
   | .none _ | .edit _ _ _ _ _ | .show _ _ | .read _ _ => false
   | _ => true
 
@@ -631,6 +1029,8 @@ variable [Leaf K B] in
     (life π a σ).layout = σ.layout := rfl
 variable [Leaf K B] in
 @[simp] theorem layout_pin {x : Nat} {σ : Share A K B} : (pin x σ).layout = σ.layout := rfl
+variable [Leaf K B] in
+@[simp] theorem layout_ex {as : List A} {σ : Share A K B} : (ex as σ).layout = σ.layout := rfl
 
 variable [Leaf K B] in
 @[simp] theorem completeB_tuple {d : A → Bool} {σs : List (Share A K B)} :
@@ -660,7 +1060,8 @@ theorem layout_hd (d : A → Bool) : ∀ σ : Share A K B, (σ.hd d).layout = σ
   | .pin _ σ => by simp only [hd, layout_pin]; exact layout_hd d σ
   | .val _ | .empty _ | .ptr _ _ | .none _ | .variant _ [] | .variant _ (_ :: _) | .fn _ _ _ => rfl
   | .tuple _ => by simp [hd, Head.layout]
-  | .nom b kc as σs => by simp only [hd, layout]; cases Leaf.unfold b kc as σs <;> rfl
+  | .nom b kc as σs => by simp only [hd, layout]; exact Head.layout_ofNomAlts b _
+  | .ex as σ => by simp only [hd, layout]; rw [Head.layout_ofEx, layout_hd d σ]
 
 variable [Leaf K B] in
 theorem size_hd (d : A → Bool) : ∀ σ : Share A K B, σ.NomFree → (σ.hd d).size ≤ σ.size
@@ -669,9 +1070,14 @@ theorem size_hd (d : A → Bool) : ∀ σ : Share A K B, σ.NomFree → (σ.hd d
     by_cases h : d a
     · simp only [hd_dead h]; have := size_hd d σ hn'; simp only [size]; omega
     · rw [hd_alive (Bool.eq_false_iff.2 h)]
-      cases π <;> simp only [Access.head, Head.size, size, Access.size] <;> (try split_ifs) <;>
-        (try simp only [Head.size]) <;> omega
+      cases π with
+      | edit C P => simp only [Access.head, size, Access.size]; split_ifs <;> simp only [Head.size] <;> omega
+      | none | «show» | read _ => simp only [Access.head, Head.size, size, Access.size]; omega
   | .pin _ σ, hn => by simp only [hd, size]; have := size_hd d σ hn; omega
+  | .ex as σ, hn => by
+    have hσ := size_hd d σ (by simpa [NomFree, nomFree] using hn)
+    simp only [hd, size]
+    cases e : σ.hd d <;> rw [e] at hσ <;> simp only [Head.ofEx, Head.size] at hσ ⊢ <;> omega
   | .val _, _ | .empty _, _ | .tuple _, _ | .variant _ [], _ | .variant _ (_ :: _), _ | .ptr _ _, _
   | .none _, _ | .fn _ _ _, _ => by simp [hd, Head.size, size]
   | .nom _ _ _ _, hn => by simp [NomFree, nomFree] at hn
@@ -686,21 +1092,26 @@ theorem hd_silent (d : A → Bool) : ∀ σ : Share A K B, (σ.hd d).silent d = 
         Bool.not_false, Bool.true_or, Bool.false_and] <;> (try split_ifs) <;> simp_all [Head.silent]
   | .pin _ σ => by simp only [hd, silent]; exact hd_silent d σ
   | .val _ | .empty _ | .tuple _ | .variant _ [] | .variant _ (_ :: _) | .ptr _ _ | .none _ | .fn _ _ _ => rfl
-  | .nom b kc as σs => by simp only [hd, silent]; cases Leaf.unfold b kc as σs <;> rfl
+  | .nom b kc as σs => by simp only [hd, silent]; exact Head.silent_ofNomAlts d b _
+  | .ex as σ => by simp only [hd, silent]; exact Head.silent_ofEx d as _
 
 variable [Leaf K B] in
 @[simp] theorem hd_pin {d : A → Bool} {x : Nat} {σ : Share A K B} : (pin x σ).hd d = σ.hd d := by
   simp [hd]
 
 variable [Leaf K B] in
-theorem hd_nom {d : A → Bool} {b : B} {ats : List A} {σs : List (Share A K B)} :
+theorem hd_nom {d : A → Bool} {b : B} {kc : K} {ats : List A} {σs : List (Share A K B)}
+    (hz : NomAlt.allZero (Leaf.unfoldEx b kc ats σs) = true) :
     (nom b kc ats σs).hd d = (variant b (Leaf.unfold b kc ats σs)).hd d := by
-  simp only [hd]; cases Leaf.unfold b kc ats σs <;> rfl
+  simp only [hd, Leaf.unfold, Head.ofNomAlts_allZero hz]
+  cases NomAlt.toPlain (Leaf.unfoldEx b kc ats σs) <;> rfl
 
 variable [Leaf K B] in
-theorem hdR_nom {d : A → Bool} {b : B} {ats : List A} {σs : List (Share A K B)} :
+theorem hdR_nom {d : A → Bool} {b : B} {kc : K} {ats : List A} {σs : List (Share A K B)}
+    (hz : NomAlt.allZero (Leaf.unfoldEx b kc ats σs) = true) :
     (nom b kc ats σs).hdR d = (variant b (Leaf.unfold b kc ats σs)).hdR d := by
-  simp only [hdR]; cases Leaf.unfold b kc ats σs <;> rfl
+  simp only [hdR, Leaf.unfold, Head.ofNomAlts_allZero hz]
+  cases NomAlt.toPlain (Leaf.unfoldEx b kc ats σs) <;> rfl
 
 variable [Leaf K B] in
 @[simp] theorem hdR_pin {d : A → Bool} {x : Nat} {σ : Share A K B} : (pin x σ).hdR d = σ.hdR d := by
@@ -723,11 +1134,13 @@ theorem layout_hdR (d : A → Bool) : ∀ σ : Share A K B, (σ.hdR d).layout = 
     · rw [hdR_life hs]
       by_cases h : d a
       · simp only [h, ↓reduceIte, layout_life]; exact layout_hdR d σ
-      · cases π <;> simp_all [Head.layout] <;> split_ifs <;> rfl
+      · cases π <;> simp_all [Head.layout]
+        split_ifs <;> rfl
   | .pin _ σ => by simp only [hdR_pin, layout_pin]; exact layout_hdR d σ
   | .val _ | .empty _ | .ptr _ _ | .none _ | .variant _ [] | .variant _ (_ :: _) | .fn _ _ _ => rfl
   | .tuple _ => by simp [hdR, Head.layout]
-  | .nom b kc as σs => by simp only [hdR, layout]; cases Leaf.unfold b kc as σs <;> rfl
+  | .nom b kc as σs => by simp only [hdR, layout]; exact Head.layout_ofNomAlts b _
+  | .ex as σ => by simp only [hdR, layout]; rw [Head.layout_ofEx, layout_hdR d σ]
 
 variable [Leaf K B] in
 theorem size_hdR (d : A → Bool) : ∀ σ : Share A K B, σ.NomFree → (σ.hdR d).size ≤ σ.size
@@ -738,9 +1151,15 @@ theorem size_hdR (d : A → Bool) : ∀ σ : Share A K B, σ.NomFree → (σ.hdR
     · rw [hdR_life hs]
       by_cases h : d a
       · simp only [h, ↓reduceIte, size]; omega
-      · cases π <;> simp_all [Head.size, size, Access.size] <;> (try split_ifs) <;> (try simp only [Head.size]) <;>
-          omega
+      · cases π with
+        | edit C P => simp only [h, Bool.false_eq_true, ↓reduceIte, Access.headR, size, Access.size]; split_ifs <;> simp only [Head.size] <;> omega
+        | «show» => exact absurd rfl hs
+        | none | read _ => simp only [h, Bool.false_eq_true, ↓reduceIte, Access.headR, Access.head, Head.size, size, Access.size]; omega
   | .pin _ σ, hn => by simp only [hdR_pin, size]; have := size_hdR d σ hn; omega
+  | .ex as σ, hn => by
+    have hσ := size_hdR d σ (by simpa [NomFree, nomFree] using hn)
+    simp only [hdR, size]
+    cases e : σ.hdR d <;> rw [e] at hσ <;> simp only [Head.ofEx, Head.size] at hσ ⊢ <;> omega
   | .val _, _ | .empty _, _ | .tuple _, _ | .variant _ [], _ | .variant _ (_ :: _), _ | .ptr _ _, _
   | .none _, _ | .fn _ _ _, _ => by simp [hdR, Head.size, size]
   | .nom _ _ _ _, hn => by simp [NomFree, nomFree] at hn
@@ -757,10 +1176,12 @@ theorem hollow_hdR (d : A → Bool) : ∀ σ : Share A K B, (σ.hdR d).hollow d 
     · rw [hdR_life hs]
       by_cases h : d a
       · simp only [h, ↓reduceIte]; rw [hollow_hdR d σ]; cases π <;> simp_all [hollow]
-      · cases π <;> simp_all [hollow, Head.hollow] <;> split_ifs <;> rfl
+      · cases π <;> simp_all [hollow, Head.hollow]
+        split_ifs <;> rfl
   | .pin _ σ => by simp only [hdR_pin, hollow]; exact hollow_hdR d σ
   | .val _ | .empty _ | .tuple _ | .variant _ [] | .variant _ (_ :: _) | .ptr _ _ | .none _ | .fn _ _ _ => by simp [hdR, hollow, Head.hollow]
-  | .nom b kc as σs => by simp only [hdR, hollow]; cases Leaf.unfold b kc as σs <;> rfl
+  | .nom b kc as σs => by simp only [hdR, hollow]; exact Head.hollow_ofNomAlts d b _
+  | .ex as σ => by simp only [hdR, hollow]; exact Head.hollow_ofEx d as _
 
 end Share
 
@@ -769,19 +1190,29 @@ variable [Leaf K B] in
 def Head.Comp : Head A K B → Share A K B → Prop
   | .tuple σs, x => x ∈ σs
   | .variant _ alts, x => ∃ a ∈ alts, x ∈ a.2
+  | .ex _ _ alts, x => ∃ a ∈ alts, x ∈ a.2
+  | .nom _ alts, x => ∃ alt ∈ alts, ∃ γs : Fin alt.exCount → A, x ∈ alt.inst γs
   | .ptr _ σ, x => x = σ
   | .edit C P _ σ _, x => x = C ∨ x = P ∨ x = σ
   | .show T _, x | .read T _, x => x = T
   | _, _ => False
 
-variable [Leaf K B] in
 theorem Head.size_comp {h : Head A K B} {x : Share A K B} (hx : h.Comp x) : x.size < h.size := by
   cases h <;> simp only [Comp] at hx
   case tuple σs => exact size_lt_of_mem hx
   case variant b alts =>
     obtain ⟨a, ha, hx⟩ := hx
     exact size_lt_of_mem_variant (b := b) (show (a.1, a.2) ∈ alts from ha) hx
-  all_goals (try rcases hx with rfl | rfl | rfl) <;> (try subst hx) <;> simp only [size] <;> omega
+  case ex as b alts =>
+    obtain ⟨a, ha, hx⟩ := hx
+    exact size_lt_of_mem_ex (as := as) (b := b) (show (a.1, a.2) ∈ alts from ha) hx
+  case nom b alts =>
+    obtain ⟨alt, ha, γs, hx⟩ := hx
+    exact size_lt_of_mem_nom ha hx
+  case ptr => subst hx; simp [size]
+  case edit => rcases hx with rfl | rfl | rfl <;> simp [size] <;> omega
+  case «show» => subst hx; simp [size]
+  case read => subst hx; simp [size]
 
 variable [Leaf K B] in
 theorem Share.comp_hd (d : A → Bool) : ∀ σ : Share A K B, σ.NomFree → ∀ x, (σ.hd d).Comp x → x.NomFree
@@ -795,6 +1226,10 @@ theorem Share.comp_hd (d : A → Bool) : ∀ σ : Share A K B, σ.NomFree → �
     simp only [hd, Head.Comp] at hx; subst hx; simpa [NomFree, nomFree] using hn
   | .pin _ σ, hn, x, hx => by
     rw [hd_pin] at hx; exact comp_hd d σ (by simpa [NomFree, nomFree] using hn) x hx
+  | .ex as σ, hn, x, hx => by
+    simp only [hd] at hx
+    cases e : σ.hd d <;> rw [e] at hx <;> simp only [Head.ofEx, Head.Comp] at hx
+    exact comp_hd d σ (by simpa [NomFree, nomFree] using hn) x (by rw [e]; exact hx)
   | .life π a σ, hn, x, hx => by
     simp only [NomFree, nomFree, Bool.and_eq_true] at hn
     by_cases h : d a
@@ -810,8 +1245,8 @@ theorem Share.comp_hd (d : A → Bool) : ∀ σ : Share A K B, σ.NomFree → �
         · exact hx.elim
       | «show» => simp only [Access.head, Head.Comp] at hx; subst hx; exact hn.2
       | read T => simp only [Access.head, Head.Comp] at hx; subst hx; simpa [Access.nomFree] using hn.1
-      | none => exact (by simpa [Access.head, Head.Comp] using hx)
-  | .val _, _, _, hx | .empty _, _, _, hx | .none _, _, _, hx => by simp [hd, Head.Comp] at hx
+      | none => simp [Access.head, Head.Comp] at hx
+  | .val _, _, _, hx | .empty _, _, _, hx | .none _, _, _, hx | .fn _ _ _, _, _, hx => by simp [hd, Head.Comp] at hx
   | .nom _ _ _ _, hn, _, _ => by simp [NomFree, nomFree] at hn
 
 variable [Leaf K B] in
@@ -826,6 +1261,10 @@ theorem Share.comp_hdR (d : A → Bool) : ∀ σ : Share A K B, σ.NomFree → �
     simp only [hdR, Head.Comp] at hx; subst hx; simpa [NomFree, nomFree] using hn
   | .pin _ σ, hn, x, hx => by
     rw [hdR_pin] at hx; exact comp_hdR d σ (by simpa [NomFree, nomFree] using hn) x hx
+  | .ex as σ, hn, x, hx => by
+    simp only [hdR] at hx
+    cases e : σ.hdR d <;> rw [e] at hx <;> simp only [Head.ofEx, Head.Comp] at hx
+    exact comp_hdR d σ (by simpa [NomFree, nomFree] using hn) x (by rw [e]; exact hx)
   | .life π a σ, hn, x, hx => by
     simp only [NomFree, nomFree, Bool.and_eq_true] at hn
     by_cases hs : π = .show
@@ -843,9 +1282,9 @@ theorem Share.comp_hdR (d : A → Bool) : ∀ σ : Share A K B, σ.NomFree → �
           exacts [hn.1.1, hn.1.2, hn.2]
         · exact hx.elim
       | «show» => exact absurd rfl hs
-      | read T => simp only [Access.head, Head.Comp] at hx; subst hx; simpa [Access.nomFree] using hn.1
-      | none => exact (by simpa [Access.head, Head.Comp] using hx)
-  | .val _, _, _, hx | .empty _, _, _, hx | .none _, _, _, hx => by simp [hdR, Head.Comp] at hx
+      | read T => simp only [Access.headR, Access.head, Head.Comp] at hx; subst hx; simpa [Access.nomFree] using hn.1
+      | none => simp [Access.headR, Access.head, Head.Comp] at hx
+  | .val _, _, _, hx | .empty _, _, _, hx | .none _, _, _, hx | .fn _ _ _, _, _, hx => by simp [hdR, Head.Comp] at hx
   | .nom _ _ _ _, hn, _, _ => by simp [NomFree, nomFree] at hn
 
 section Map
@@ -855,18 +1294,10 @@ variable {ρ} {σ τ C P : Share A K B} {σs : List (Share A K B)} {π : Access 
   {L : Layout B}
 
 namespace Share
-@[simp] theorem maps_eq : ∀ σs : List (Share A K B), maps ρ σs = σs.map (map ρ)
-  | [] => rfl
-  | σ :: σs => by simp [maps, maps_eq σs]
-
 @[simp] theorem map_val {k : K} : (val k : Share A K B).map ρ = .val k := by simp [map]
 @[simp] theorem map_empty : (empty L : Share A K B).map ρ = .empty L := by simp [map]
 @[simp] theorem map_none : (none L : Share A K B).map ρ = .none L := by simp [map]
 @[simp] theorem map_tuple : (tuple σs).map ρ = .tuple (σs.map (map ρ)) := by simp [map]
-@[simp] theorem mapAlts_eq : ∀ alts : List (Nat × List (Share A K B)),
-    mapAlts ρ alts = alts.map fun a => (a.1, a.2.map (map ρ))
-  | [] => rfl
-  | (n, σs) :: alts => by simp [mapAlts, mapAlts_eq alts]
 @[simp] theorem map_variant {alts : List (Nat × List (Share A K B))} :
     (variant b alts).map ρ = .variant b (alts.map fun a => (a.1, a.2.map (map ρ))) := by simp [map]
 @[simp] theorem map_ptr : (ptr b σ).map ρ = .ptr b (σ.map ρ) := by simp [map]
@@ -876,6 +1307,7 @@ namespace Share
 @[simp] theorem map_fn {n : FnNode K} {as : List A} : (fn n as b).map ρ = .fn n (as.map ρ) b := by simp [map]
 @[simp] theorem map_nom {as : List A} : (nom b kc as σs).map ρ = .nom b kc (as.map ρ) (σs.map (map ρ)) := by
   simp [map]
+@[simp] theorem map_ex {as : List A} : (ex as σ).map ρ = .ex (as.map ρ) (σ.map ρ) := by simp [map]
 end Share
 
 @[simp] theorem Access.map_none : (Access.none : Access A K B).map ρ = .none := by simp [Access.map]
@@ -883,31 +1315,6 @@ end Share
   simp [Access.map]
 @[simp] theorem Access.map_show : (Access.show : Access A K B).map ρ = .show := by simp [Access.map]
 @[simp] theorem Access.map_read : (Access.read T).map ρ = .read (T.map ρ) := by simp [Access.map]
-
-mutual
-@[simp] theorem Share.map_id : ∀ σ : Share A K B, σ.map id = σ
-  | .tuple σs => by simp only [Share.map, Share.tuple.injEq]; exact Share.maps_id σs
-  | .variant _ alts => by simp only [Share.map, Share.variant.injEq, true_and]; exact Share.mapAlts_id alts
-  | .ptr _ σ => by simp [σ.map_id]
-  | .life π a σ => by simp [π.map_id, σ.map_id]
-  | .pin _ σ => by simp [σ.map_id]
-  | .val _ | .empty _ | .none _ | .fn _ _ _ => by simp [Share.map]
-  | .nom _ _ _ σs => by simp only [Share.map, List.map_id, Share.nom.injEq, true_and]; exact Share.maps_id σs
-
-@[simp] theorem Access.map_id : ∀ π : Access A K B, π.map id = π
-  | .none => by simp
-  | .edit C P => by simp [C.map_id, P.map_id]
-  | .show => by simp
-  | .read T => by simp [T.map_id]
-
-theorem Share.maps_id : ∀ σs : List (Share A K B), Share.maps id σs = σs
-  | [] => rfl
-  | σ :: σs => by simp only [Share.maps, σ.map_id, Share.maps_id σs]
-
-theorem Share.mapAlts_id : ∀ alts : List (Nat × List (Share A K B)), Share.mapAlts id alts = alts
-  | [] => rfl
-  | (_, σs) :: alts => by simp only [Share.mapAlts, Share.maps_id σs, Share.mapAlts_id alts]
-end
 
 variable [Leaf K B] in
 mutual
@@ -918,6 +1325,7 @@ mutual
   | .ptr _ σ => by simp [σ.layout_map]
   | .life π a σ => by simp [σ.layout_map]
   | .pin _ σ => by simp [σ.layout_map]
+  | .ex _ σ => by simp [σ.layout_map]
   | .val _ | .empty _ | .none _ => by simp
   | .nom _ _ _ _ | .fn _ _ _ => by simp [Share.map, Share.layout]
 
@@ -931,9 +1339,14 @@ variable [Leaf K B] in
 theorem Head.layout_map (h : Head A K B) : (h.map ρ).layout = h.layout := by
   cases h <;> simp [map, layout, Function.comp_def]
 
+variable [Leaf K B] in
+theorem Head.ofEx_map (as : List A) (h : Head A K B) :
+    Head.ofEx (as.map ρ) (h.map ρ) = (Head.ofEx as h).map ρ := by
+  cases h <;> simp [Head.ofEx, Head.map, Head.layout, Function.comp_def]
+
 @[simp] theorem Share.pinOf_map : ∀ σ : Share A K B, (σ.map ρ).pinOf = σ.pinOf
   | .pin _ _ => rfl
-  | .val _ | .empty _ | .tuple _ | .variant _ _ | .ptr _ _ | .none _ | .life _ _ _ | .nom _ _ _ _ | .fn _ _ _ => by
+  | .val _ | .empty _ | .tuple _ | .variant _ _ | .ptr _ _ | .none _ | .life _ _ _ | .nom _ _ _ _ | .fn _ _ _ | .ex _ _ => by
     simp [Share.pinOf, Share.map]
 
 variable [Leaf K B] in
@@ -943,7 +1356,8 @@ theorem Share.hollow_map (d : A' → Bool) : ∀ σ : Share A K B, (σ.map ρ).h
     cases π <;> simp_all [Share.hollow]
   | .pin _ σ => by simp [Share.hollow, Share.hollow_map d σ]
   | .ptr _ σ => by simp [Share.hollow, Share.hollow_map d σ]
-  | .val _ | .empty _ | .tuple _ | .variant _ _ | .none _ | .nom _ _ _ _ | .fn _ _ _ => by simp [Share.hollow, Share.map]
+  | .val _ | .empty _ | .tuple _ | .variant _ _ | .none _ | .nom _ _ _ _ | .fn _ _ _ | .ex _ _ => by
+    simp [Share.hollow, Share.map]
 
 variable [Leaf K B] in
 theorem Head.hollow_map (d : A' → Bool) (h : Head A K B) : (h.map ρ).hollow d = h.hollow (d ∘ ρ) := by
@@ -955,7 +1369,8 @@ variable [Leaf K B] in
     have := Share.silent_map d σ
     cases π <;> simp [Share.silent, this, Share.hollow_map]
   | .pin _ σ => by simp [Share.silent, Share.silent_map d σ]
-  | .val _ | .empty _ | .tuple _ | .variant _ _ | .ptr _ _ | .none _ | .nom _ _ _ _ | .fn _ _ _ => by simp [Share.silent, Share.map]
+  | .val _ | .empty _ | .tuple _ | .variant _ _ | .ptr _ _ | .none _ | .nom _ _ _ _ | .fn _ _ _ | .ex _ _ => by
+    simp [Share.silent, Share.map]
 
 variable [Leaf K B] in
 theorem Share.hd_map (d : A' → Bool) :
@@ -963,11 +1378,14 @@ theorem Share.hd_map (d : A' → Bool) :
   | .life π a σ => by
     by_cases h : d (ρ a)
     · simp [hd, h, hd_map d σ]
-    · cases π <;> simp [hd, h, Head.map] <;> split_ifs <;> rfl
+    · cases π <;> simp [hd, h, Head.map]
+      split_ifs <;> rfl
   | .pin _ σ => by simp [hd, hd_map d σ]
-  | .val _ | .empty _ | .tuple _ | .variant _ [] | .variant _ (_ :: _) | .ptr _ _ | .none _ | .fn _ _ _ => by simp [hd, Head.map, Share.map, Share.mapAlts]
+  | .ex as σ => by simp only [map_ex, hd, hd_map d σ, Head.ofEx_map]
+  | .val _ | .empty _ | .tuple _ | .variant _ [] | .variant _ (_ :: _) | .ptr _ _ | .none _ | .fn _ _ _ =>
+    by simp [hd, Head.map, Share.map, Share.mapAlts]
   | .nom b kc as σs => by
-    simp only [hd, map, maps_eq, Leaf.unfold_map]; cases Leaf.unfold b kc as σs <;> simp [Head.ofAlts, Head.map]
+    simp only [hd, map, maps_eq, Leaf.unfoldEx_map, Head.ofNomAlts_map]
 
 variable [Leaf K B] in
 theorem Share.hdR_map (d : A' → Bool) :
@@ -978,20 +1396,22 @@ theorem Share.hdR_map (d : A' → Bool) :
     · rw [map_life, hdR_life (by cases π <;> simp_all), hdR_life hs]
       by_cases h : d (ρ a)
       · simp [h, Share.hdR_map d σ]
-      · cases π <;> simp_all [Head.map, Share.hollow_map] <;> split_ifs <;> rfl
+      · cases π <;> simp_all [Head.map, Share.hollow_map]
+        split_ifs <;> rfl
   | .pin _ σ => by simp [Share.hdR_map d σ]
-  | .val _ | .empty _ | .tuple _ | .variant _ [] | .variant _ (_ :: _) | .ptr _ _ | .none _ | .fn _ _ _ => by simp [hdR, Head.map, Share.map, Share.mapAlts]
+  | .ex as σ => by simp only [map_ex, hdR, hdR_map d σ, Head.ofEx_map]
+  | .val _ | .empty _ | .tuple _ | .variant _ [] | .variant _ (_ :: _) | .ptr _ _ | .none _ | .fn _ _ _ =>
+    by simp [hdR, Head.map, Share.map, Share.mapAlts]
   | .nom b kc as σs => by
-    simp only [hdR, map, maps_eq, Leaf.unfold_map]; cases Leaf.unfold b kc as σs <;> simp [Head.ofAlts, Head.map]
+    simp only [hdR, map, maps_eq, Leaf.unfoldEx_map, Head.ofNomAlts_map]
 
 end Map
 
 section Complete
 variable [Leaf K B]
 
-variable [Leaf K B] in
 /-- A gap when `d` holds the dead atoms: `none`, or an access whose atom lives (an `edit` only over a silent
-    continuation), reached through tuples, variants, unfoldings, pins and dead lives. -/
+    continuation), reached through tuples, variants, existential packings, unfoldings, pins and dead lives. -/
 inductive Share.Gap (d : A → Bool) : Share A K B → Prop
   | none {L : Layout B} : Gap d (.none L)
   | live {π : Access A K B} {a : A} {σ : Share A K B} : (∀ C P, π ≠ .edit C P) → d a = false →
@@ -1003,8 +1423,11 @@ inductive Share.Gap (d : A → Bool) : Share A K B → Prop
   | tuple {σs : List (Share A K B)} {σ : Share A K B} : σ ∈ σs → Gap d σ → Gap d (.tuple σs)
   | variant {b : B} {alts : List (Nat × List (Share A K B))} {a : Nat × List (Share A K B)} {σ : Share A K B} :
       a ∈ alts → σ ∈ a.2 → Gap d σ → Gap d (.variant b alts)
-  | nom {b : B} {kc : K} {as : List A} {σs : List (Share A K B)} {a : Nat × List (Share A K B)} {σ : Share A K B} :
-      a ∈ Leaf.unfold b kc as σs → σ ∈ a.2 → Gap d σ → Gap d (.nom b kc as σs)
+  | ex {as : List A} {b : B} {alts : List (Nat × List (Share A K B))} {σ : Share A K B} :
+      σ.hd d = .variant b alts → Gap d σ → Gap d (.ex as σ)
+  | nom {b : B} {kc : K} {as : List A} {σs : List (Share A K B)} {alt : NomAlt A K B}
+      {γs : Fin alt.exCount → A} {σ : Share A K B} :
+      alt ∈ Leaf.unfoldEx b kc as σs → σ ∈ alt.inst γs → Gap d σ → Gap d (.nom b kc as σs)
 
 /-- Complete: no gap. -/
 def Share.complete (d : A → Bool) (σ : Share A K B) : Prop := ¬ σ.Gap d
@@ -1012,6 +1435,8 @@ def Share.complete (d : A → Bool) (σ : Share A K B) : Prop := ¬ σ.Gap d
 def Head.Gap (d : A → Bool) : Head A K B → Prop
   | .tuple σs => ∃ σ ∈ σs, σ.Gap d
   | .variant _ alts => ∃ a ∈ alts, ∃ σ ∈ a.2, σ.Gap d
+  | .ex _ _ alts => ∃ a ∈ alts, ∃ σ ∈ a.2, σ.Gap d
+  | .nom _ alts => ∃ alt ∈ alts, ∃ γs : Fin alt.exCount → A, ∃ σ ∈ alt.inst γs, σ.Gap d
   | .none _ | .edit _ _ _ _ _ | .show _ _ | .read _ _ => True
   | _ => False
 
@@ -1020,7 +1445,6 @@ def Head.complete (d : A → Bool) (h : Head A K B) : Prop := ¬ h.Gap d
 namespace Share
 variable {d : A → Bool}
 
-variable [Leaf K B] in
 theorem completeB_eq_false_iff : ∀ σ : Share A K B, σ.NomFree → (σ.completeB d = false ↔ σ.Gap d) := by
   intro σ
   induction h : σ.size using Nat.strong_induction_on generalizing σ with
@@ -1056,6 +1480,15 @@ theorem completeB_eq_false_iff : ∀ σ : Share A K B, σ.NomFree → (σ.comple
     have := ih τ.size (by simp [size]) τ rfl (by simpa [NomFree, nomFree] using hn)
     simp only [completeB]
     exact ⟨fun h => .pin (this.1 h), fun g => by cases g with | pin g => exact this.2 g⟩
+  | ex as τ =>
+    have hτ := ih τ.size (by simp [size]) τ rfl (by simpa [NomFree, nomFree] using hn)
+    simp only [completeB]
+    cases eh : τ.hd d with
+    | variant b alts =>
+      exact ⟨fun h => .ex eh (hτ.1 h), fun g => by cases g with | ex _ g => exact hτ.2 g⟩
+    | _ =>
+      simp only [Bool.true_eq_false, false_iff]
+      intro g; cases g with | ex eh' _ => rw [eh] at eh'; cases eh'
   | life π a τ =>
     have ht := ih τ.size (by simp only [size]; omega) τ rfl
       (by simp only [NomFree, nomFree, Bool.and_eq_true] at hn; exact hn.2)
@@ -1084,11 +1517,9 @@ theorem completeB_eq_false_iff : ∀ σ : Share A K B, σ.NomFree → (σ.comple
           | live _ h => rw [hd] at h; cases h
           | dead _ g => exact ht.2 g⟩
 
-variable [Leaf K B] in
 theorem completeB_iff {σ : Share A K B} (hn : σ.NomFree) : σ.completeB d = true ↔ σ.complete d := by
   rw [complete, ← completeB_eq_false_iff σ hn]; simp
 
-variable [Leaf K B] in
 noncomputable instance (σ : Share A K B) : Decidable (σ.complete d) :=
   if hn : σ.NomFree then decidable_of_iff _ (completeB_iff hn) else Classical.dec _
 
@@ -1110,7 +1541,11 @@ noncomputable instance (σ : Share A K B) : Decidable (σ.complete d) :=
 @[simp] theorem complete_pin {x : Nat} {σ : Share A K B} : (pin x σ).complete d ↔ σ.complete d :=
   ⟨fun h g => h (.pin g), fun h g => by cases g with | pin g => exact h g⟩
 
-variable [Leaf K B] in
+@[simp] theorem complete_ex_variant {as : List A} {b : B} {a : Nat × List (Share A K B)}
+    {alts : List (Nat × List (Share A K B))} :
+    (ex as (.variant b (a :: alts))).complete d ↔ (variant b (a :: alts)).complete d :=
+  ⟨fun h g => h (.ex rfl g), fun h g => by cases g with | ex _ g => exact h g⟩
+
 /-- Completeness of a life, as the Bool reads it. -/
 theorem complete_life_iff {π : Access A K B} {a : A} {σ : Share A K B} :
     (life π a σ).complete d ↔ match π with
@@ -1142,7 +1577,6 @@ theorem complete_life_iff {π : Access A K B} {a : A} {σ : Share A K B} :
       | live _ h => rw [hd] at h; cases h
       | dead _ g => exact h g
 
-variable [Leaf K B] in
 theorem gap_hd : ∀ σ : Share A K B, (σ.hd d).Gap d ↔ σ.Gap d
   | .val _ | .empty _ | .ptr _ _ | .fn _ _ _ => by simp only [hd, Head.Gap, false_iff]; intro g; cases g
   | .none _ => by simp only [hd, Head.Gap, true_iff]; exact .none
@@ -1150,14 +1584,40 @@ theorem gap_hd : ∀ σ : Share A K B, (σ.hd d).Gap d ↔ σ.Gap d
   | .variant _ [] => by simp only [hd, Head.Gap, false_iff]; intro g; cases g with | variant h _ _ => cases h
   | .variant _ (_ :: _) => ⟨fun ⟨_, ha, _, h, g⟩ => .variant ha h g, fun g => by
       cases g with | variant ha h g => exact ⟨_, ha, _, h, g⟩⟩
+  | .ex as σ => by
+    simp only [hd]
+    cases eh : σ.hd d with
+    | variant b alts =>
+      simp only [Head.ofEx, Head.Gap]
+      have hih := gap_hd σ
+      rw [eh] at hih
+      exact ⟨fun g => .ex eh (hih.1 g), fun g => by cases g with | ex _ g => exact hih.2 g⟩
+    | _ =>
+      simp only [Head.ofEx, Head.Gap, false_iff]
+      intro g; cases g with | ex eh' _ => rw [eh] at eh'; cases eh'
   | .nom b kc as σs => by
     simp only [hd]
-    cases e : Leaf.unfold b kc as σs with
-    | nil => simp only [Head.ofAlts, Head.Gap, false_iff]; intro g; cases g with | nom h _ _ => rw [e] at h; cases h
+    cases e : Leaf.unfoldEx b kc as σs with
+    | nil =>
+      simp only [Head.ofNomAlts, Head.Gap, false_iff]
+      intro g; cases g with | nom h _ _ => rw [e] at h; cases h
     | cons x xs =>
-      simp only [Head.ofAlts, Head.Gap]
-      exact ⟨fun ⟨_, ha, _, h, g⟩ => .nom (e ▸ ha) h g, fun g => by
-        cases g with | nom ha h g => exact ⟨_, e ▸ ha, _, h, g⟩⟩
+      simp only [Head.ofNomAlts]
+      split_ifs with hz
+      · simp only [Head.Gap]
+        constructor
+        · rintro ⟨p, hp, τ, hτ, g⟩
+          obtain ⟨alt, halt, h0, rfl⟩ := NomAlt.mem_toPlain_iff.1 hp
+          exact .nom (e ▸ halt) hτ g
+        · intro g; cases g with
+          | @nom _ _ _ _ alt γs τ ha hτ g =>
+            rw [e] at ha
+            have h0 : alt.exCount = 0 := NomAlt.allZero_iff.1 hz alt ha
+            rw [NomAlt.inst_zero h0] at hτ
+            exact ⟨(alt.tag, alt.inst0 h0), NomAlt.mem_toPlain_iff.2 ⟨alt, ha, h0, rfl⟩, τ, hτ, g⟩
+      · simp only [Head.Gap]
+        exact ⟨fun ⟨alt, ha, γs, τ, hτ, g⟩ => .nom (e ▸ ha) hτ g, fun g => by
+          cases g with | nom ha hτ g => exact ⟨_, e ▸ ha, _, _, hτ, g⟩⟩
   | .pin _ σ => by
     rw [hd_pin, gap_hd σ]
     exact ⟨.pin, fun g => by cases g with | pin g => exact g⟩
@@ -1190,6 +1650,9 @@ noncomputable instance {d : A → Bool} (h : Head A K B) : Decidable (h.complete
   | tuple σs => exact decidable_of_iff (∀ σ ∈ σs, σ.complete d) (by simp [Head.Gap, Share.complete])
   | variant b alts =>
     exact decidable_of_iff (∀ a ∈ alts, ∀ σ ∈ a.2, σ.complete d) (by simp [Head.Gap, Share.complete])
+  | ex as b alts =>
+    exact decidable_of_iff (∀ a ∈ alts, ∀ σ ∈ a.2, σ.complete d) (by simp [Head.Gap, Share.complete])
+  | nom b alts => exact Classical.dec _
   | _ => simp only [Head.Gap]; infer_instance
 
 @[simp] theorem Head.complete_ptr {d : A → Bool} {b : B} {σ : Share A K B} : (Head.ptr b σ).complete d :=
@@ -1201,6 +1664,12 @@ variable {d : A → Bool}
     (Head.tuple σs).complete d ↔ ∀ σ ∈ σs, σ.complete d := by simp [Head.complete, Head.Gap, Share.complete]
 @[simp] theorem Head.complete_variant {b : B} {alts : List (Nat × List (Share A K B))} :
     (Head.variant b alts).complete d ↔ ∀ a ∈ alts, ∀ σ ∈ a.2, σ.complete d := by
+  simp [Head.complete, Head.Gap, Share.complete]
+@[simp] theorem Head.complete_ex {as : List A} {b : B} {alts : List (Nat × List (Share A K B))} :
+    (Head.ex as b alts).complete d ↔ ∀ a ∈ alts, ∀ σ ∈ a.2, σ.complete d := by
+  simp [Head.complete, Head.Gap, Share.complete]
+@[simp] theorem Head.complete_nom {b : B} {alts : List (NomAlt A K B)} :
+    (Head.nom b alts).complete d ↔ ∀ alt ∈ alts, ∀ (γs : Fin alt.exCount → A), ∀ σ ∈ alt.inst γs, σ.complete d := by
   simp [Head.complete, Head.Gap, Share.complete]
 @[simp] theorem Head.complete_absurd {L : Layout B} : (Head.absurd L : Head A K B).complete d := fun h => h
 @[simp] theorem Head.complete_val {k : K} : (Head.val k : Head A K B).complete d := fun h => h
@@ -1215,94 +1684,140 @@ variable {d : A → Bool}
   fun h => h trivial
 end HeadComplete
 
-variable [Leaf K B] in
 theorem Share.complete_hd (d : A → Bool) (σ : Share A K B) :
     (σ.hd d).complete d ↔ σ.complete d :=
   not_congr (Share.gap_hd σ)
 
 section CompleteMap
-variable {A' : Type} {ρ : A → A'}
 
-variable [Leaf K B] in
-private theorem Share.gap_map_inv {d : A' → Bool} {x : Share A' K B} (g : x.Gap d) :
-    ∀ σ : Share A K B, x = σ.map ρ → σ.Gap (d ∘ ρ) := by
+private theorem Share.gap_map_transfer {A' : Type} {d : A' → Bool} {x : Share A' K B} (g : x.Gap d) :
+    ∀ {A₀ : Type} (f₁ f₂ : A₀ → A') (σ : Share A₀ K B),
+      d ∘ f₁ = d ∘ f₂ → x = σ.map f₁ → (σ.map f₂).Gap d := by
   induction g with
-  | none => intro σ e; cases σ <;> simp [Share.map] at e; exact .none
+  | none => intro _ f₁ f₂ σ _ e; cases σ <;> simp [Share.map] at e; exact .none
   | live h hd =>
-    intro σ e
-    cases σ <;> simp only [Share.map, reduceCtorEq, Share.life.injEq] at e
-    obtain ⟨rfl, rfl, rfl⟩ := e
-    refine .live (fun C P hπ => ?_) (by simpa using hd)
-    subst hπ; exact h _ _ rfl
+    intro _ f₁ f₂ σ ef e
+    cases σ with
+    | life π a τ =>
+      simp only [Share.map, Share.life.injEq] at e
+      obtain ⟨rfl, rfl, rfl⟩ := e
+      refine .live (fun C P hπ => ?_) ?_
+      · cases π <;> simp [Access.map] at hπ; exact h _ _ rfl
+      · have ha : d (f₁ a) = d (f₂ a) := congrFun ef a
+        simpa [← ha] using hd
+    | _ => simp [Share.map] at e
   | liveEdit hd hs =>
-    intro σ e
+    intro _ f₁ f₂ σ ef e
     cases σ with
     | life π a τ =>
       cases π with
       | edit C P =>
         simp only [Share.map, Access.map, Share.life.injEq, Access.edit.injEq] at e
         obtain ⟨⟨rfl, rfl⟩, rfl, rfl⟩ := e
-        exact .liveEdit (by simpa using hd) (by rw [← Share.silent_map]; exact hs)
+        have ha : d (f₁ a) = d (f₂ a) := congrFun ef a
+        refine .liveEdit (by simpa [← ha] using hd) ?_
+        rw [Share.silent_map, ← ef, ← Share.silent_map]; exact hs
       | _ => simp [Share.map, Access.map] at e
     | _ => simp [Share.map] at e
   | dead hd _ ih =>
-    intro σ e
-    cases σ <;> simp only [Share.map, reduceCtorEq, Share.life.injEq] at e
-    obtain ⟨rfl, rfl, rfl⟩ := e
-    exact .dead (by simpa using hd) (ih _ rfl)
+    intro _ f₁ f₂ σ ef e
+    cases σ with
+    | life π a τ =>
+      simp only [Share.map, Share.life.injEq] at e
+      obtain ⟨rfl, rfl, rfl⟩ := e
+      have ha : d (f₁ a) = d (f₂ a) := congrFun ef a
+      exact .dead (by simpa [← ha] using hd) (ih f₁ f₂ τ ef rfl)
+    | _ => simp [Share.map] at e
   | pin _ ih =>
-    intro σ e
-    cases σ <;> simp only [Share.map, reduceCtorEq, Share.pin.injEq] at e
-    obtain ⟨rfl, rfl⟩ := e
-    exact .pin (ih _ rfl)
+    intro _ f₁ f₂ σ ef e
+    cases σ with
+    | pin y τ =>
+      simp only [Share.map, Share.pin.injEq] at e
+      obtain ⟨rfl, rfl⟩ := e
+      exact .pin (ih f₁ f₂ τ ef rfl)
+    | _ => simp [Share.map] at e
   | tuple hm _ ih =>
-    intro σ e
-    cases σ <;> simp only [Share.map, reduceCtorEq, Share.tuple.injEq, Share.maps_eq] at e
-    subst e
-    obtain ⟨τ, hτ, rfl⟩ := List.mem_map.1 hm
-    exact .tuple hτ (ih τ rfl)
+    intro _ f₁ f₂ σ ef e
+    cases σ with
+    | tuple σs =>
+      simp only [Share.map, Share.tuple.injEq, Share.maps_eq] at e
+      subst e
+      obtain ⟨τ, hτ, rfl⟩ := List.mem_map.1 hm
+      simp only [Share.map, Share.maps_eq]
+      exact .tuple (List.mem_map_of_mem hτ) (ih f₁ f₂ τ ef rfl)
+    | _ => simp [Share.map] at e
   | variant ha hm _ ih =>
-    intro σ e
-    cases σ <;> simp only [Share.map, reduceCtorEq, Share.variant.injEq, Share.mapAlts_eq] at e
-    obtain ⟨rfl, rfl⟩ := e
-    obtain ⟨a, ha', rfl⟩ := List.mem_map.1 ha
-    obtain ⟨τ, hτ, rfl⟩ := List.mem_map.1 hm
-    exact .variant ha' hτ (ih τ rfl)
-  | nom ha hm _ ih =>
-    intro σ e
-    cases σ <;> simp only [Share.map, reduceCtorEq, Share.nom.injEq, Share.maps_eq] at e
-    obtain ⟨rfl, rfl, rfl, rfl⟩ := e
-    rw [Leaf.unfold_map] at ha
-    obtain ⟨a, ha', rfl⟩ := List.mem_map.1 ha
-    obtain ⟨τ, hτ, rfl⟩ := List.mem_map.1 hm
-    exact .nom ha' hτ (ih τ rfl)
+    intro _ f₁ f₂ σ ef e
+    cases σ with
+    | variant b alts =>
+      simp only [Share.map, Share.variant.injEq, Share.mapAlts_eq] at e
+      obtain ⟨rfl, rfl⟩ := e
+      obtain ⟨a, ha', rfl⟩ := List.mem_map.1 ha
+      obtain ⟨τ, hτ, rfl⟩ := List.mem_map.1 hm
+      simp only [Share.map, Share.mapAlts_eq]
+      exact .variant (a := (a.1, a.2.map (Share.map f₂)))
+        (List.mem_map_of_mem (f := fun a => (a.1, a.2.map (Share.map f₂))) ha')
+        (List.mem_map_of_mem hτ) (ih f₁ f₂ τ ef rfl)
+    | _ => simp [Share.map] at e
+  | ex eh _ ih =>
+    intro _ f₁ f₂ σ ef e
+    cases σ with
+    | ex as₀ τ =>
+      simp only [Share.map, Share.ex.injEq] at e
+      obtain ⟨rfl, rfl⟩ := e
+      rw [Share.hd_map] at eh
+      cases eh₀ : τ.hd (d ∘ f₁) with
+      | variant b₀ alts₀ =>
+        have eh' : (τ.map f₂).hd d = Head.variant b₀ (alts₀.map fun a => (a.1, a.2.map (Share.map f₂))) := by
+          rw [Share.hd_map, ← ef, eh₀]; rfl
+        exact .ex eh' (ih f₁ f₂ τ ef rfl)
+      | _ => rw [eh₀] at eh; simp [Head.map] at eh
+    | _ => simp [Share.map] at e
+  | @nom b' kc' as' σs' alt' γs τ' ha hm _ ih =>
+    intro A₀ f₁ f₂ σ ef e
+    cases σ with
+    | nom b kc as σs =>
+      simp only [Share.map, Share.nom.injEq, Share.maps_eq] at e
+      obtain ⟨rfl, rfl, rfl, rfl⟩ := e
+      rw [Leaf.unfoldEx_map] at ha
+      obtain ⟨⟨tag, m, fs⟩, halt, rfl⟩ := List.mem_map.1 ha
+      have hm' : τ' ∈ fs.map (Share.map (Sum.elim γs f₁)) := by
+        rwa [← NomAlt.inst_map f₁ ⟨tag, m, fs⟩ γs]
+      obtain ⟨φ, hφ, rfl⟩ := List.mem_map.1 hm'
+      have ef' : d ∘ Sum.elim γs f₁ = d ∘ Sum.elim γs f₂ := by
+        funext x; cases x with
+        | inl i => rfl
+        | inr a => exact congrFun ef a
+      have hg := ih (Sum.elim γs f₁) (Sum.elim γs f₂) φ ef' rfl
+      simp only [Share.map, Share.maps_eq]
+      refine .nom (alt := (NomAlt.mk tag m fs).map f₂) (γs := γs) ?_ ?_ hg
+      · rw [Leaf.unfoldEx_map]; exact List.mem_map_of_mem halt
+      · change φ.map (Sum.elim γs f₂) ∈ ((NomAlt.mk tag m fs).map f₂).inst γs
+        rw [NomAlt.inst_map f₂ ⟨tag, m, fs⟩ γs]; exact List.mem_map_of_mem hφ
+    | _ => simp [Share.map] at e
 
-variable [Leaf K B] in
-theorem Share.gap_map (d : A' → Bool) (σ : Share A K B) : (σ.map ρ).Gap d ↔ σ.Gap (d ∘ ρ) := by
-  refine ⟨fun g => Share.gap_map_inv g σ rfl, fun g => ?_⟩
-  induction g with
-  | none => exact .none
-  | live h hd =>
-    rename_i π _ _
-    refine .live (fun C P e => ?_) (by simpa using hd)
-    cases π <;> simp [Access.map] at e
-    exact h _ _ rfl
-  | liveEdit hd hs => exact .liveEdit (by simpa using hd) (by rw [Share.silent_map]; exact hs)
-  | dead hd _ ih => exact .dead (by simpa using hd) ih
-  | pin _ ih => exact .pin ih
-  | tuple hm _ ih => simp only [Share.map, Share.maps_eq]; exact .tuple (List.mem_map_of_mem hm) ih
-  | variant ha hm _ ih =>
-    simp only [Share.map, Share.mapAlts_eq]
-    exact .variant (List.mem_map_of_mem ha) (List.mem_map_of_mem hm) ih
-  | @nom b kc as σs x τ ha hm _ ih =>
-    simp only [Share.map, Share.maps_eq]
-    refine .nom (a := (x.1, x.2.map (Share.map ρ))) ?_ (List.mem_map_of_mem hm) ih
-    rw [Leaf.unfold_map]; exact List.mem_map_of_mem (f := fun a => (a.1, a.2.map (Share.map ρ))) ha
+theorem Share.gap_map_eq {A₀ A' : Type} {d : A' → Bool} {f₁ f₂ : A₀ → A'} (ef : d ∘ f₁ = d ∘ f₂)
+    (σ : Share A₀ K B) : (σ.map f₁).Gap d ↔ (σ.map f₂).Gap d :=
+  ⟨fun g => Share.gap_map_transfer g f₁ f₂ σ ef rfl, fun g => Share.gap_map_transfer g f₂ f₁ σ ef.symm rfl⟩
 
-variable [Leaf K B] in
-theorem Head.complete_map (d : A' → Bool) (h : Head A K B) :
-    (h.map ρ).complete d ↔ h.complete (d ∘ ρ) := by
-  cases h <;> simp [Head.map, Head.complete, Head.Gap, Share.gap_map]
+theorem Head.complete_map_eq {A₀ A' : Type} {d : A' → Bool} {f₁ f₂ : A₀ → A'} (ef : d ∘ f₁ = d ∘ f₂)
+    (h : Head A₀ K B) : (h.map f₁).complete d ↔ (h.map f₂).complete d := by
+  unfold Head.complete
+  cases h with
+  | nom b alts =>
+    simp only [Head.map, Head.Gap, List.mem_map, exists_exists_and_eq_and]
+    refine not_congr (exists_congr fun ⟨tag, m, fs⟩ => and_congr_right fun _ => exists_congr fun γs => ?_)
+    have h1 := NomAlt.inst_map f₁ ⟨tag, m, fs⟩ γs
+    have h2 := NomAlt.inst_map f₂ ⟨tag, m, fs⟩ γs
+    simp only [h1, h2, List.mem_map, exists_exists_and_eq_and]
+    have ef' : d ∘ Sum.elim γs f₁ = d ∘ Sum.elim γs f₂ := by
+      funext x; cases x with
+      | inl i => rfl
+      | inr a => exact congrFun ef a
+    exact exists_congr fun φ => and_congr_right fun _ => Share.gap_map_eq ef' φ
+  | tuple _ | variant _ _ | ex _ _ _ => simp [Head.map, Head.Gap, Share.gap_map_eq ef]
+  | val _ | empty _ | ptr _ _ | none _ | edit _ _ _ _ _ | absurd _ | «show» _ _ | read _ _ | fn _ _ _ =>
+    simp [Head.map, Head.Gap]
 
 end CompleteMap
 

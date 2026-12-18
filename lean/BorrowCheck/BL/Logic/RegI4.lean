@@ -208,7 +208,7 @@ theorem hop_target {st : St W C} (hI : Inv st) {e : End C} {y : Slot} {d : C} (h
     have hc : j.code = d := by
       unfold Isl.keyEnd at he
       rcases hk : j.kind with (_ | _ | _) | _ <;> rw [hk] at he <;> simp_all
-    exact ⟨j, hj, .inl ⟨he, hc, .inl hal⟩, ho, fun hg => hal ((hI.live y j hj).1 hg hkd)⟩
+    exact ⟨j, hj, .inl ⟨he, hc, .inl hal⟩, ho, fun hg => hal ((hI.live y j hj).1 hg (.inl hkd))⟩
   · obtain ⟨j, hj, hkd, he, ho⟩ := hI.part.show_agree y d hl
     have hc : j.kind = .show ∧ j.code = d := by
       unfold Isl.keyEnd at he

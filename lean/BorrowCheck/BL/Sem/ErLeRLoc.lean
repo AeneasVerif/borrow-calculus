@@ -25,6 +25,7 @@ def Head.er : Head A K B → Head A K B
   | .variant b alts => .variant b (alts.map fun p => (p.1, p.2.map Share.er))
   | .ptr b σ => .ptr b σ.erP
   | .edit C P a σ L => .edit C.er P a σ.er L
+  | .ex ats b alts => .ex ats b (alts.map fun p => (p.1, p.2.map Share.er))
   | h => h
 
 theorem Share.er_ptr_erP (b : B) (σ : Share A K B) : (Share.ptr b σ).er = .ptr b σ.erP := by
@@ -58,6 +59,10 @@ theorem Share.layout_er : ∀ σ : Share A K B, σ.er.layout = σ.layout
   | .none _ => by simp
   | .nom .. => by simp
   | .fn .. => by simp
+  | .ex ats σ => by
+    by_cases h : ∃ b alts, σ = .variant b alts
+    · obtain ⟨b, alts, rfl⟩ := h; simp
+    · rw [Share.er_ex_other fun b alts e => h ⟨b, alts, e⟩]
 termination_by σ => σ
 decreasing_by
   all_goals simp_wf
@@ -83,8 +88,29 @@ theorem Share.hollow_er (d : A → Bool) : ∀ σ : Share A K B, σ.er.hollow d 
   | .none _ => by simp
   | .nom .. => by simp
   | .fn .. => by simp
+  | .ex ats σ => by
+    by_cases h : ∃ b alts, σ = .variant b alts
+    · obtain ⟨b, alts, rfl⟩ := h; simp [Share.hollow]
+    · rw [Share.er_ex_other fun b alts e => h ⟨b, alts, e⟩]
 termination_by σ => σ
-decreasing_by all_goals (simp_wf; try omega)
+decreasing_by
+  all_goals simp_wf
+  all_goals omega
+
+theorem Head.ofEx_er (ats : List A) {h₁ h₂ : Head A K B}
+    (he : h₁.er = h₂.er) (hl : h₁.layout = h₂.layout) :
+    (Head.ofEx ats h₁).er = (Head.ofEx ats h₂).er := by
+  cases h₁ with
+  | variant b₁ alts₁ =>
+    cases h₂ with
+    | variant b₂ alts₂ =>
+      simp only [Head.er, Head.variant.injEq] at he
+      simp only [Head.ofEx, Head.er, he.1, he.2]
+    | _ => simp [Head.er] at he
+  | _ =>
+    cases h₂ with
+    | variant b₂ alts₂ => simp [Head.er] at he
+    | _ => simp only [Head.ofEx, Head.er, hl]
 
 theorem Share.hdR_er (d : A → Bool) : ∀ σ : Share A K B, (σ.er.hdR d).er = (σ.hdR d).er
   | .life .show _ σ => by simpa using Share.hdR_er d σ
@@ -110,8 +136,18 @@ theorem Share.hdR_er (d : A → Bool) : ∀ σ : Share A K B, (σ.er.hdR d).er =
   | .none _ => by simp
   | .nom .. => by simp
   | .fn .. => by simp
+  | .ex ats σ => by
+    by_cases h : ∃ b alts, σ = .variant b alts
+    · obtain ⟨b, alts, rfl⟩ := h
+      cases alts with
+      | nil => simp [Share.hdR, Head.ofEx]
+      | cons p alts =>
+        simp [Share.hdR, Head.ofEx, Head.er, List.map_map, Function.comp_def, Share.er_er]
+    · rw [Share.er_ex_other fun b alts e => h ⟨b, alts, e⟩]
 termination_by σ => σ
-decreasing_by all_goals (simp_wf; try omega)
+decreasing_by
+  all_goals simp_wf
+  all_goals omega
 
 theorem forall₂_of_map_eq {α β : Type} {f : α → β} :
     ∀ {l₁ l₂ : List α}, l₁.map f = l₂.map f → List.Forall₂ (fun x y => f x = f y) l₁ l₂
@@ -160,6 +196,14 @@ theorem Head.matchR_of_er (v : W) {h h' : Head A K B} (hs : ∀ T L, h ≠ .show
     simp only [Head.edit.injEq] at he
     obtain ⟨hC, rfl, rfl, hσ, rfl⟩ := he
     exact .inr ⟨rfl, hC, rfl, hσ, fun _ _ h => h⟩
+  case ex.ex ats b alts ats' b' alts' =>
+    simp only [Head.ex.injEq] at he
+    obtain ⟨rfl, rfl, he⟩ := he
+    refine .inr ⟨rfl, AtomsEq.refl v ats, fun a ha => ?_⟩
+    obtain ⟨a', ha', e⟩ := forall₂_exists_mem (forall₂_of_map_eq he) a ha
+    simp only [Prod.mk.injEq] at e
+    exact ⟨a', ha', e.1, forall₂_of_map_eq e.2⟩
+  case nom.nom => cases he; exact Head.matchR_refl hs fun _ _ => rfl
 
 /-- Two codes with the same erasure are read-equivalent. -/
 theorem leR_of_er_eq {w : W} {σ τ : Share A K B} (h : σ.er = τ.er) : w ⊩ σ ≤ʳ τ :=

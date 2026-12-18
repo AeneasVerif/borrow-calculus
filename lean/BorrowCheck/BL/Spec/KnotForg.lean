@@ -37,12 +37,25 @@ def t (a₀ a : A) : Share A BCLeaf Shape := .nom (.adt "T" []) (.args []) [a₀
 def cell (a₀ a : A) : Share A BCLeaf Shape :=
   .ptr (.mutBorrow (.adt "T" []) (.adt "T" [])) (.life (.edit (t a₀ a) (.empty lay)) a (.none lay))
 
+theorem unfoldEx_t (a₀ a : A) :
+    Leaf.unfoldEx (K := BCLeaf) (Shape.adt "T" []) (.args []) [a₀, a] ([] : List (Share A BCLeaf Shape)) =
+      [⟨0, 0, [(cell a₀ a).map Sum.inr]⟩] := by
+  show nomUnfoldEx _ _ _ _ = _
+  simp (config := { decide := true }) [nomUnfoldEx, decl_eq, D, K.decls, K.Ty.T, declAltsEx, Constructor.types, shareR,
+    shareRs_eq, Ty.shape, shapeSubst, declLftEx, declShp, declTy, TypeDecl.tyIdx, TypeDecl.lftIdx, LftVar.toFree?,
+    Layout.ofShape, cell, t, lay, Share.map, Access.map]
+
+theorem allZero_t (a₀ a : A) :
+    NomAlt.allZero (Leaf.unfoldEx (K := BCLeaf) (Shape.adt "T" []) (.args []) [a₀, a]
+      ([] : List (Share A BCLeaf Shape))) = true := by
+  rw [unfoldEx_t]; rfl
+
 theorem unfold_t (a₀ a : A) :
     Leaf.unfold (K := BCLeaf) (Shape.adt "T" []) (.args []) [a₀, a] ([] : List (Share A BCLeaf Shape)) = [(0, [cell a₀ a])] := by
-  show nomUnfold _ _ _ _ = _
-  simp (config := { decide := true }) [nomUnfold, decl_eq, D, K.decls, K.Ty.T, declAlts, Constructor.types, shareR,
-    shareRs_eq, Ty.shape, shapeSubst, declLft, declShp, declTy, TypeDecl.tyIdx, TypeDecl.lftIdx, LftVar.toFree?,
-    Layout.ofShape, cell, t, lay]
+  simp only [Leaf.unfold, unfoldEx_t, NomAlt.toPlain, List.filterMap_cons, ↓reduceDIte, NomAlt.inst0, NomAlt.inst,
+    List.map_cons, List.map_nil, List.filterMap_nil, Share.map_comp]
+  have h : (Sum.elim (fun i : Fin 0 => i.elim0) (id : A → A) ∘ Sum.inr) = id := funext fun _ => rfl
+  simp [h, Share.map_id]
 
 def inner (a₀ a : A) : Share A BCLeaf Shape := .life (.edit (t a₀ a) (.empty lay)) a (.none lay)
 
@@ -67,12 +80,16 @@ theorem due_t {d : A → Bool} {a₀ a : A} {σ : Share A BCLeaf Shape} {o : Sha
     rcases hσ with h | h | h | h <;> simp [t, cell, inner] at h
     obtain ⟨⟨rfl, -⟩, -⟩ := h
     exact ih (.inl rfl)
-  | nom ha hm _ ih =>
+  | ex _ _ => rcases hσ with h | h | h | h <;> simp [t, cell, inner] at h
+  | @nom _ _ _ _ alt γs _ _ ha hm _ ih =>
     rcases hσ with h | h | h | h <;> simp [t, cell, inner] at h
     obtain ⟨rfl, rfl, rfl, rfl⟩ := h
-    rw [unfold_t] at ha
-    simp at ha; subst ha
-    simp at hm; subst hm
+    rw [unfoldEx_t] at ha
+    simp only [List.mem_singleton] at ha; subst ha
+    simp only [NomAlt.inst, List.mem_map, List.mem_singleton, exists_eq_left, Share.map_comp] at hm
+    have h : (Sum.elim γs (id : A → A) ∘ Sum.inr) = id := funext fun _ => rfl
+    simp only [h, Share.map_id] at hm
+    subst hm
     exact ih (.inr (.inl rfl))
 
 theorem dues_t {d : A → Bool} {a₀ a : A} {o : Share A BCLeaf Shape × Share A BCLeaf Shape}
@@ -84,12 +101,12 @@ theorem t_le_empty (a₀ a : A) (w : W) : w ⊩ t a₀ a ≤ .empty lay := by
   refine Le.coind_upto (fun _ σ τ => σ = t a₀ a ∧ τ = .empty lay) ?_ ⟨rfl, rfl⟩
   rintro w σ τ ⟨rfl, rfl⟩ v hv
   refine ⟨?_, ?_, fun o ho => ?_⟩
-  · simp only [t]; rw [Share.hd_nom, unfold_t]
+  · simp only [t]; rw [Share.hd_nom (allZero_t a₀ a), unfold_t]
     simp only [Share.hd, Head.match_empty, Head.layout, lay, and_true]
     rintro ⟨x, hx, σ, hσ, g⟩
     simp at hx; subst hx; simp at hσ; subst hσ
     cases g
-  · simp only [t]; rw [Share.hdR_nom, unfold_t]
+  · simp only [t]; rw [Share.hdR_nom (allZero_t a₀ a), unfold_t]
     exact .inl ⟨rfl, rfl⟩
   · obtain ⟨g, o⟩ := o
     obtain rfl := dues_t (Share.mem_dues_of_duesG ho)
@@ -100,12 +117,12 @@ theorem t_le_empty₂ (a₀ a : A) (w : W) : w ⊩ t a₀ a ≤ .empty lay := by
   refine Le.coind_upto₂ (fun _ σ τ => σ = t a₀ a ∧ τ = .empty lay) ?_ ?_ ⟨rfl, rfl⟩
   · rintro w σ τ ⟨rfl, rfl⟩ v hv
     refine ⟨?_, ?_⟩
-    · simp only [t]; rw [Share.hd_nom, unfold_t]
+    · simp only [t]; rw [Share.hd_nom (allZero_t a₀ a), unfold_t]
       simp only [Share.hd, Head.match_empty, Head.layout, lay, and_true]
       rintro ⟨x, hx, σ, hσ, g⟩
       simp at hx; subst hx; simp at hσ; subst hσ
       cases g
-    · simp only [t]; rw [Share.hdR_nom, unfold_t]
+    · simp only [t]; rw [Share.hdR_nom (allZero_t a₀ a), unfold_t]
       exact .inl ⟨rfl, rfl⟩
   · rintro - w σ τ ⟨rfl, rfl⟩ v hv ⟨g, o⟩ ho
     obtain rfl := dues_t (Share.mem_dues_of_duesG ho)

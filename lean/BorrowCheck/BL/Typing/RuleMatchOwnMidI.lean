@@ -21,7 +21,10 @@ open BorrowCheck.PL.Logic (PLHeapGS WpGS stateInterp)
 open Iris Iris.BI
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-variable [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI]
+variable [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI]
   [IslandsFin GF CI interpI]
 
 theorem lives_deadAll {ι : Interp CAtom} {Γ : LftCtx} :
@@ -38,6 +41,20 @@ theorem lives_aliveAll {ι : Interp CAtom} {Γ : LftCtx} :
     Lives (GF := GF) (C := CI) ι Γ ⊢@{tProp GF CI}
     AliveAll (GF := GF) (Loc := PLoc) (fun m => ∃ α, LftLiveOpt Γ α ∧ m = ι.lft α) := by
   unfold Lives AliveAll
+  iintro ⟨#H2, -⟩
+  imodintro
+  iintro %m %hm
+  obtain ⟨α, hα, rfl⟩ := hm
+  cases α with
+  | none => exact hα.elim
+  | some β =>
+    iapply (Timed.openable_alive (a := (ι.lft (some β)).atom) : _ ⊢@{tProp GF CI} _)
+    iapply H2; ipureintro; exact hα
+
+theorem lives_openableAll {ι : Interp CAtom} {Γ : LftCtx} :
+    Lives (GF := GF) (C := CI) ι Γ ⊢@{tProp GF CI}
+    ResCore.OpenableAll (GF := GF) (Loc := PLoc) (fun m => ∃ α, LftLiveOpt Γ α ∧ m = ι.lft α) := by
+  unfold Lives ResCore.OpenableAll
   iintro ⟨#H2, -⟩
   imodintro
   iintro %m %hm

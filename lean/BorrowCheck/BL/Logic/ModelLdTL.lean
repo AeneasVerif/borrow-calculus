@@ -24,17 +24,65 @@ open Islands2.Lodger (RegLR updLR RegLG LSt LInvV Liens LienLaws)
 
 variable {GF : BundledGFunctors} {C : Type} [DecidableEq C] [Codes World C] [RegG GF World C] [RegLG GF C]
 
+variable [Liens World C] [Laws World C] [LienLaws World C] [Islands2.RegXExtra GF World C]
+  {X : Type} [Islands2.Seat.SeatCodes C X] [DecidableEq X] [∀ x c, Decidable (Islands2.Seat.SeatCodes.cellAt (C := C) x c)]
+
 instance tokModelLR : IslandsTok GF C where
-  KeyR _ _ _ _ := emp
-  ClaimR _ _ := emp
-  HoleR s π := iprop(∃ pin, ⌜PinOK π pin⌝ ∗ ghost_map_elem (RegG.γH GF) (DFrac.own 1) (s.hk false) pin)
+  KeyR s _ _ _ := Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s
+  ClaimR s _ := Islands2.RegXExtra.ClaimExtra (GF := GF) (W := World) (C := C) s
+  HoleR s π := iprop(∃ pin, ⌜PinOK π pin⌝ ∗ ghost_map_elem (RegG.γH GF) (DFrac.own 1) (s.hk false) pin ∗
+    Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s)
   ViewR s q := iprop(∃ (n : Nat) (f : Finset (Islands2.End C)), Islands2.Lodger.FzRoot (GF := GF) n s q f)
   LvlR s l p := ghost_map_elem (RegG.γL GF) DFrac.discard s.nat (l, p)
   FzR t d c f := iprop(∃ n : Nat, Islands2.Lodger.FzRN (GF := GF) n t d c f)
   FinR t c f := Islands2.FinM (GF := GF) (W := World) t c f
 
-variable [Liens World C] [Laws World C] [LienLaws World C]
-  {X : Type} [Islands2.Seat.SeatCodes C X] [DecidableEq X] [∀ x c, Decidable (Islands2.Seat.SeatCodes.cellAt (C := C) x c)]
+theorem holeLR_close {w : World} {s : Slot} {π : HPort C} {pin : Pin World C} (h : PinOK π pin) :
+    iprop(Graded.embed (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s) ∗
+      Islands2.Hole s pin) ⊢ (Hole s π : tProp GF C) w := fun f =>
+  embed_sep_at.1.trans <| by
+    change iprop(Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s ∗
+      (⌜f = {Islands2.End.busy s}⌝ ∧ ghost_map_elem (RegG.γH GF) (DFrac.own 1) (s.hk false) pin)) ⊢
+      iprop(⌜f = {Islands2.End.busy s}⌝ ∧ ∃ pin, ⌜PinOK π pin⌝ ∗
+        ghost_map_elem (RegG.γH GF) (DFrac.own 1) (s.hk false) pin ∗
+        Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s)
+    iintro ⟨HKe, %hf, Hp⟩
+    isplit
+    · ipureintro; exact hf
+    iexists pin
+    isplitl []
+    · ipureintro; exact h
+    iframe Hp HKe
+
+theorem holeLR_open {w : World} {s : Slot} {π : HPort C} :
+    (Hole s π : tProp GF C) w ⊢
+      (iprop(∃ pin, ⌜PinOK π pin⌝ ∧
+        (Islands2.Hole s pin ∗
+          Graded.embed (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s))) : LP GF C) := fun f => by
+  refine .trans ?_ (Graded.exists_at (Φ := fun pin => iprop(⌜PinOK π pin⌝ ∧
+    (Islands2.Hole (GF := GF) s pin ∗
+      Graded.embed (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s))))).2
+  change iprop(⌜f = {Islands2.End.busy s}⌝ ∧ ∃ pin, ⌜PinOK π pin⌝ ∗
+    ghost_map_elem (RegG.γH GF) (DFrac.own 1) (s.hk false) pin ∗
+    Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s) ⊢ _
+  iintro ⟨%hf, %pin, %hpin, Hp, HKe⟩
+  iexists pin
+  rw [Graded.and_at, Graded.pure_at]
+  isplit
+  · ipureintro; exact hpin
+  iapply (Graded.sep_intro_at
+    (P := Islands2.Hole (GF := GF) s pin)
+    (Q := Graded.embed (Islands2.RegXExtra.KeyExtra (GF := GF) (W := World) (C := C) s))
+    (f₁ := f) (f₂ := ∅) (Finset.union_empty f).symm (Finset.disjoint_empty_right f))
+  isplitl [Hp]
+  · unfold Islands2.Hole Graded.tok
+    isplit
+    · ipureintro; exact hf
+    · iexact Hp
+  · unfold Graded.embed
+    isplit
+    · ipureintro; rfl
+    · iexact HKe
 
 local instance regXSeatLR : Islands2.RegX GF World C := regXSeat
 
@@ -107,12 +155,13 @@ theorem clLR_embed {w : World} {R : IProp GF} {P : tProp GF C} :
       iapply (h1 O).2
       iframe
 
-theorem clLR_tick_constrain (R : IReq (ii interp)) {w : World} {P : tProp GF C} (a b : Atom) (hb : b ∉ w.dead) :
+theorem clLR_tick_constrain (R : IReq (ii interp)) {w : World} {P : tProp GF C} (a b : Atom)
+    (hb : b ∉ w.dead) (hbh : b ∉ w.hid) :
     ClLR interp w (tick (IWorld.constrain · a b) P) ⊢ |==> ClLR interp (IWorld.constrain w a b) P := by
   unfold ClLR
   rw [show (tick (IWorld.constrain · a b) P : tProp GF C) w = P (IWorld.constrain w a b) from rfl]
   iintro ⟨%hs, %O, HR, HP⟩
-  imod (Islands2.Lodger.regLR_constrainS R hb) $$ HR with HR
+  imod (Islands2.Lodger.regLR_constrainS R hb hbh) $$ HR with HR
   imodintro
   isplitl []
   · ipureintro; exact supp_constrain a b hb hs

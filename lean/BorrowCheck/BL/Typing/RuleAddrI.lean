@@ -23,7 +23,10 @@ open BorrowCheck.PL.Logic (PLHeapGS WpGS wp stateInterp curEnv pointsTo)
 open Iris Iris.BI
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
 
 local notation "T" => tProp GF CI
 
@@ -236,7 +239,7 @@ theorem semRvV_mutBorrow [IslandsSeatLive GF CI interpI] (O : PlaceOracle GF D) 
       isplitr
       · ipureintro; exact ⟨.mutBorrow none τ₃ τ₃, τ₃, rfl, hF, .inl ⟨none, τ₃, .refl⟩, hwf, hlay', fun _ h => by cases h⟩
       · iexact Hl
-    ihave Hcl := clG_alive (P := iprop(Timed.liftI X ∗ (ownL g (shareIn ι τ_c) ℓ' ∗ _ ∗ J))) hα $$ Hcl
+    ihave Hcl := clG_openable (P := iprop(Timed.liftI X ∗ (ownL g (shareIn ι τ_c) ℓ' ∗ _ ∗ J))) hα $$ Hcl
     ihave Hcl := clG_incl hβ hl $$ Hcl
     ihave Hcl := (clG_embed (R := Mem.laid (GF := GF) ℓ' (ι.layoutOf τ_c))).mpr $$ [HLd Hcl]
     · isplitl []; iexact HLd; iexact Hcl

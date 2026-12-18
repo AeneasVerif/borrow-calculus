@@ -17,7 +17,8 @@ namespace BorrowCheck.BL.RawI
 open Iris Iris.BI Timed IslandsI
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)]
+  [IslandsExTok GF] [LeafI GF K]
   [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
 
 local notation "T" => tProp GF (LCode Loc K B)
@@ -134,22 +135,18 @@ abbrev AnsR (l : ℚ) (σ : Share CAtom K B) (ℓ : Loc) : T :=
   iprop(∃ σ', ⌜(σ.pinOf = Option.none ∨ σ'.pinOf = σ.pinOf) ∧ σ'.layout = σ.layout⌝ ∧
     (NLe ((σ', ℓ) : LCode Loc K B) (σ, ℓ) ∗ SeatR l σ' ℓ))
 
-/-- The seated form of `ExhY`: the claim's island yields its certified content seated at its level. -/
-abbrev ExhSY (t : Slot) (q : LCode Loc K B) (A : T) : T :=
-  iprop((IslandsI.Claim t q ∗ (∀ (c₀ : LCode Loc K B) (l₀ : ℚ) (p₀ : LCode Loc K B) (f₀ : Finset (EndC Loc K B)),
+/-- The seated form of `ExhYEx`: the claim or show key carries binding `B₁` and yields seated `rawI_at B₁`. -/
+abbrev ExhSYEx (B₁ : Finset Atom) (t : Slot) (q : LCode Loc K B) (A : T) : T :=
+  iprop((ClaimIn B₁ t q ∗ (∀ (c₀ : LCode Loc K B) (l₀ : ℚ) (p₀ : LCode Loc K B) (f₀ : Finset (EndC Loc K B)),
       liftI (IslandsTok.FinR t c₀ f₀) ∗ leU c₀ q ∗ liftI (IslandsTok.LvlR t l₀ p₀) ∗
-      SeatedC l₀ (Islands2.Seat.SeatCodes.seat q) c₀ (interpI c₀) -∗ A)) ∨
-    (∃ p, IslandsI.Key t .show q p ∗ ∀ f, (DlSX interpI t q q f -∗ ∃ n, Opens (DlSX interpI) A n)))
-
-theorem exhSY_out {t : Slot} {q : LCode Loc K B} {A : T} : ExhSY t q A ⊢@{T}
-    iprop((IslandsI.Claim t q ∗ (∀ (c₀ : LCode Loc K B) (l₀ : ℚ) (p₀ : LCode Loc K B) (f₀ : Finset (EndC Loc K B)),
-      liftI (IslandsTok.FinR t c₀ f₀) ∗ leU c₀ q ∗ liftI (IslandsTok.LvlR t l₀ p₀) ∗
-      SeatedC l₀ (Islands2.Seat.SeatCodes.seat q) c₀ (interpI c₀) -∗ A)) ∨
-    (∃ p, IslandsI.Key t .show q p ∗ ∀ f, (DlSX interpI t q q f -∗ ∃ n, Opens (DlSX interpI) A n))) := .rfl
+      SeatedC l₀ (Islands2.Seat.SeatCodes.seat q) c₀ (rawI_at B₁ c₀.1 c₀.2) -∗ A)) ∨
+    (∃ p, KeyIn B₁ t .show q p ∗ (∀ (l₀ : ℚ) (p₀ : LCode Loc K B),
+      liftI (IslandsTok.LvlR t l₀ p₀) ∗
+      SeatedC l₀ (Islands2.Seat.SeatCodes.seat q) q (rawI_at B₁ q.1 q.2) -∗ A)))
 
 /-- A dead claim or lender inside a seated place, with the way to plug back, seated, the content of its island. -/
 abbrev DeadIS (l : ℚ) (σ : Share CAtom K B) (ℓ : Loc) : T :=
-  iprop(∃ t q, †t.atom ∗ ExhSY t q (AnsR l σ ℓ))
+  iprop(∃ B₁ t q, †t.atom ∗ ExhSYEx B₁ t q (AnsR l σ ℓ))
 
 theorem seatR_ev {l : ℚ} (hnc : ¬ CellHead σ) : SeatR l σ ℓ ⊢@{T} ∃ (e : Islands2.End (LCode Loc K B)) (l' : ℚ)
     (p' : LCode Loc K B), ⌜HeadL σ ℓ e ∧ Islands2.Seat.evSeat e = some ℓ ∧ l < l'⌝ ∧
@@ -355,7 +352,7 @@ theorem seatR_loan_mk {l l' : ℚ} {a : CAtom} {P : Share CAtom K B} {p' : LCode
       liftI (IslandsTok.LvlR (Islands2.End.claim a ((P, ℓ) : LCode Loc K B)).slot l' p') from .rfl)
     iexact Hl
 
-theorem holdsE_keyS1 {e : Islands2.End (LCode Loc K B)} {s : Slot} {c p : LCode Loc K B} :
+theorem holdsE_keyS1 {s : Slot} {c p : LCode Loc K B} :
     IslandsI.Key s KMode.show c p ⊢@{T} holdsE (.show s c) (IslandsI.Key s KMode.show c p) := tokT_holdsE
 
 theorem holdsE_keyE1 {e : Islands2.End (LCode Loc K B)} {s : Slot} {c p : LCode Loc K B} :
@@ -391,7 +388,7 @@ theorem seatR_show_mk {l l' : ℚ} {a : CAtom} {R : Share CAtom K B} {p' pk : LC
   · iapply (holdsE_mono (e := Islands2.End.show a ((R, ℓ) : LCode Loc K B))
       (P := IslandsI.Key a KMode.show (R, ℓ) pk) (Q := rawI (.life .show a R) ℓ) (by
         rw [rawI_show]; exact exists_intro (Ψ := fun p => IslandsI.Key (GF := GF) a KMode.show ((R, ℓ) : LCode Loc K B) p) pk))
-    iapply (holdsE_keyS1 (GF := GF) (e := Islands2.End.show a ((R, ℓ) : LCode Loc K B)) (s := a) (c := (R, ℓ))
+    iapply (holdsE_keyS1 (GF := GF) (s := a) (c := (R, ℓ))
       (p := pk)); iexact HK
   · iapply (show (liftI (IslandsTok.LvlR a l' p') : T) ⊢
       liftI (IslandsTok.LvlR (Islands2.End.show a ((R, ℓ) : LCode Loc K B)).slot l' p') from .rfl)
@@ -455,53 +452,51 @@ theorem dlSX_open {t : Slot} {q c : LCode Loc K B} {f : Finset (EndC Loc K B)} :
   iintro ⟨%l₀, %p₀, -, HL, HS⟩
   iexists l₀, p₀; iframe HL HS
 
-theorem exhSY_mono {t : Slot} {q : LCode Loc K B} {A B' : T} : ExhSY t q A ∗ (A -∗ B') ⊢@{T} ExhSY t q B' := by
-  unfold ExhSY
+theorem exhSYEx_mono {B₁ : Finset Atom} {t : Slot} {q : LCode Loc K B} {A B' : T} :
+    ExhSYEx B₁ t q A ∗ (A -∗ B') ⊢@{T} ExhSYEx B₁ t q B' := by
+  unfold ExhSYEx
   iintro ⟨(⟨HC, HW⟩ | ⟨%p, HK, HW⟩), HAB⟩
   · ileft; iframe HC
     iintro %c₀ %l₀ %p₀ %f₀ H0; iapply HAB; iapply HW; iexact H0
   · iright; iexists p; iframe HK
-    iintro %f HA
-    ihave ⟨%n, HO⟩ := HW $$ %f HA
-    iexists n
-    iapply (opens_wand (Dl := DlSX interpI) (P := A) (Q := B') (F := iprop(A -∗ B')) (by iintro ⟨HX, HW⟩; iapply HW; iexact HX))
-    iframe HO HAB
+    iintro %l₀ %p₀ H0; iapply HAB; iapply HW; iexact H0
 
 /-- An unseated way back is a seated one. -/
-theorem exhY_exhSY {t : Slot} {q : LCode Loc K B} {X Y : T} :
-    ExhY interpI t q X ∗ (X -∗ Y) ⊢@{T} ExhSY t q Y := by
-  unfold ExhY ExhSY
+theorem exhYEx_exhSYEx {B₁ : Finset Atom} {t : Slot} {q : LCode Loc K B} {X Y : T} :
+    ExhYEx B₁ t q X ∗ (X -∗ Y) ⊢@{T} ExhSYEx B₁ t q Y := by
+  unfold ExhYEx ExhSYEx
   iintro ⟨(⟨HC, HW⟩ | ⟨%p, HK, HW⟩), HXY⟩
   · ileft; iframe HC
     iintro %c₀ %l₀ %p₀ %f₀ ⟨HF, H0, -, HS⟩
     iapply HXY; iapply HW; isplitl [HF]; iexact HF; isplitl [H0]; iexact H0
     iapply (seatedC_elim (GF := GF) (C := LCode Loc K B)); iexact HS
   · iright; iexists p; iframe HK
-    iintro %f HA
-    ihave HA := dlSX_dl0X (GF := GF) (t := t) (q := q) (c := q) (f := f) $$ HA
-    ihave ⟨%n, HO⟩ := HW $$ %f HA
-    iexists n
-    ihave HO := (opens_dl (Dl := Dl0X interpI) (Dl' := DlSX interpI) (P := X) (n := n) fun _ _ _ _ => dlSX_dl0X) $$ HO
-    iapply (opens_wand (Dl := DlSX interpI) (P := X) (Q := Y) (F := iprop(X -∗ Y)) (by iintro ⟨HX, HW⟩; iapply HW; iexact HX))
-    iframe HO HXY
+    iintro %l₀ %p₀ ⟨-, HS⟩
+    iapply HXY; iapply HW
+    iapply (seatedC_elim (GF := GF) (C := LCode Loc K B)); iexact HS
 
 end CollectS
+
+section DnfEx
+
+variable [IslandsTokBind GF (LCode Loc K B)] [IslandsEx GF (LCode Loc K B) interpI]
 
 /-- The cell case: the seating is the cell, kept by the split. -/
 theorem splitWS_cell {l : ℚ} (hc : CellHead σ) : SeatR l σ ℓ ⊢@{T} (dnfGN σ ∗ SeatR l σ ℓ) ∨ DeadIS l σ ℓ := by
   iintro HS
   ihave HR := (seatedC_elim (GF := GF) (C := LCode Loc K B) (P := rawI σ ℓ) (l := l) (x := ℓ) (c := (σ, ℓ))) $$ HS
   ihave Hs := splitWY σ ℓ $$ HR
-  icases Hs with (⟨#HD, HR⟩ | ⟨%t, %q, #Hd, HC⟩)
+  icases Hs with (⟨#HD, HR⟩ | ⟨%B₁, %t, %q, #Hd, HC⟩)
   · ileft; isplitl []; iexact HD; iapply (seatR_cell (GF := GF) (σ := σ) (ℓ := ℓ) (l := l) hc); iexact HR
-  · iright; iexists t, q; isplitl []; iexact Hd
-    iapply (exhY_exhSY (X := AnsD σ ℓ)); isplitl [HC]; iexact HC
+  · iright; iexists B₁, t, q; isplitl []; iexact Hd
+    iapply (exhYEx_exhSYEx (B₁ := B₁) (X := AnsD σ ℓ)); isplitl [HC]; iexact HC
     iintro ⟨%σ', %hp, Hle, HR'⟩
     iexists σ'; isplit; ipureintro; exact ⟨hp.1, hp.2.2.2⟩
     isplitl [Hle]; iexact Hle
+    rw [rawI_at_empty]
     iapply (seatR_cell (GF := GF) (σ := σ') (ℓ := ℓ) (l := l) (hp.2.1 hc)); iexact HR'
 
-/-- The split of `normSY` for deep normality: `splitWY` with the seating carried. -/
+/-- The split of `normSY_ex` for deep normality: `splitWY` with the seating carried. -/
 theorem splitWS (l : ℚ) : ∀ (σ : Share CAtom K B) (ℓ : Loc), SeatR l σ ℓ ⊢@{T} (dnfGN σ ∗ SeatR l σ ℓ) ∨ DeadIS l σ ℓ
   | .val k, _ => splitWS_cell (.val k)
   | .empty L, _ => splitWS_cell (.empty L)
@@ -510,6 +505,16 @@ theorem splitWS (l : ℚ) : ∀ (σ : Share CAtom K B) (ℓ : Loc), SeatR l σ �
   | .variant b [(n, σs)], _ => splitWS_cell (.variant b n σs)
   | .variant b [], ℓ => (seatR_false (by rw [rawI, rawAltsI])).trans false_elim
   | .variant b (_ :: _ :: _), ℓ => (seatR_false (by rw [rawI, rawAltsI])).trans false_elim
+  | .ex xs σ, ℓ => by
+    cases σ with
+    | variant b alts =>
+      cases alts with
+      | nil => exact (seatR_false (by rw [rawI_ex_variant, rawAltsI_at]; exact sep_elim_right)).trans false_elim
+      | cons p rest =>
+        cases rest with
+        | nil => rcases p with ⟨n, σs⟩; exact splitWS_cell (.ex (.variant b n σs))
+        | cons _ _ => exact (seatR_false (by rw [rawI_ex_variant, rawAltsI_at]; exact sep_elim_right)).trans false_elim
+    | _ => exact (seatR_false (by rw [rawI_ex_other (by intro _ _ e; cases e)])).trans false_elim
   | .fn (.decl k) ats b, _ => splitWS_cell (.fn k ats b)
   | .fn (.ty _) _ _, ℓ => (seatR_false (by rw [rawI])).trans false_elim
   | .nom _ _ _ _, ℓ => (seatR_false (by rw [rawI])).trans false_elim
@@ -534,13 +539,13 @@ theorem splitWS (l : ℚ) : ∀ (σ : Share CAtom K B) (ℓ : Loc), SeatR l σ �
         (P := rawI σ' ℓ) (Q := rawI (.pin x σ') ℓ) (emp_sep.1.trans ((and_intro (pure_intro hx) .rfl).trans
           (rawI_pin_intro (GF := GF) (x := x) (σ := σ') (ℓ := ℓ)))) (fun h => ⟨h.1, .pin h.2⟩)
       (fun _ h => HeadL.pin h))
-    icases Hs with (⟨#HD, HS⟩ | ⟨%t, %q, #Hd, HC⟩)
+    icases Hs with (⟨#HD, HS⟩ | ⟨%B₁, %t, %q, #Hd, HC⟩)
     · ileft; isplitl []
       · iapply (dnfGN_pin (GF := GF) (Loc := Loc) (K := K) (B := B)).2; iexact HD
       · iapply (back σ₁); iexact HS
-    iright; iexists t, q
+    iright; iexists B₁, t, q
     isplitl []; iexact Hd
-    iapply (exhSY_mono (A := AnsR l σ₁ ℓ))
+    iapply (exhSYEx_mono (B₁ := B₁) (A := AnsR l σ₁ ℓ))
     isplitl [HC]; iexact HC
     iintro ⟨%σ', %hp, Hle, HR'⟩
     iexists .pin x σ'
@@ -568,9 +573,9 @@ theorem splitWS (l : ℚ) : ∀ (σ : Share CAtom K B) (ℓ : Loc), SeatR l σ �
     subst he
     ihave #Hl := (show (liftI (IslandsTok.LvlR (Islands2.End.claim a ((P, ℓ) : LCode Loc K B)).slot l' p') : T) ⊢
       liftI (IslandsTok.LvlR a l' p') from .rfl) $$ Hl
-    iright; iexists a, (P, ℓ)
+    iright; iexists ∅, a, (P, ℓ)
     isplitl []; iexact Hd
-    unfold ExhSY; ileft; iframe HC
+    unfold ExhSYEx; ileft; rw [claimIn_empty]; iframe HC
     iintro %c₀ %l₀ %p₀ %f₀ ⟨HF, H0, #Hl0, HS0⟩
     ihave %hag := lvlR_agreeT (GF := GF) (s := a) (l := l') (l' := l₀) (p := p') (p' := p₀) $$ [Hl Hl0]
     · isplitl []; iexact Hl; iexact Hl0
@@ -584,7 +589,8 @@ theorem splitWS (l : ℚ) : ∀ (σ : Share CAtom K B) (ℓ : Loc), SeatR l σ �
     · ipureintro; exact ⟨.inl rfl, by simp only [Share.layout]; exact hy⟩
     isplitl [HF H0]
     · iapply (nle_pull (GF := GF) (t := a) (P := P) (ℓ := ℓ₀) (c₀ := (σ₀, ℓ₀)) (f := f₀)); iframe Hd HF H0
-    · iapply (seatedC_lower (GF := GF) (C := LCode Loc K B) (P := rawI σ₀ ℓ₀) (l := l₀) (l₁ := l) (x := ℓ₀)
+    · rw [rawI_at_empty]
+      iapply (seatedC_lower (GF := GF) (C := LCode Loc K B) (P := rawI σ₀ ℓ₀) (l := l₀) (l₁ := l) (x := ℓ₀)
         (c := (σ₀, ℓ₀)) (by rw [← hag.1]; exact le_of_lt hl))
       iexact HS0
   | .life .show a R, ℓ => by
@@ -598,25 +604,22 @@ theorem splitWS (l : ℚ) : ∀ (σ : Share CAtom K B) (ℓ : Loc), SeatR l σ �
       · iexact HS
     ihave ⟨%l', %p', %pk, %hl, HK, #Hl⟩ :=
       seatR_show_dec (GF := GF) (l := l) (a := a) (R := R) (ℓ := ℓ) $$ HS
-    iright; iexists a, (R, ℓ)
+    iright; iexists ∅, a, (R, ℓ)
     isplitl []; iexact Hd
-    unfold ExhSY
+    unfold ExhSYEx
     iright; iexists pk
+    rw [keyIn_empty]
     iframe HK
-    iintro %f HA
-    ihave ⟨%l₀, %p₀, #Hl0, HA⟩ := (dlSX_open (GF := GF) (t := a) (q := (R, ℓ)) (c := (R, ℓ)) (f := f)) $$ HA
+    iintro %l₀ %p₀ ⟨#Hl0, HA⟩
     ihave %hag := lvlR_agreeT (GF := GF) (interp' := interpI) (s := a) (l := l') (l' := l₀) (p := p') (p' := p₀) $$ [Hl Hl0]
     · isplitl []; iexact Hl; iexact Hl0
     obtain ⟨hl0, -⟩ := hag
     subst hl0
-    ihave HA := seatedC_atFp (GF := GF) (Loc := Loc) (K := K) (B := B) $$ HA
-    ihave HA := onlyE_elim (GF := GF) (Loc := Loc) (K := K) (B := B) $$ HA
-    iexists 0
-    iapply (opens_intro (GF := GF) (C := LCode Loc K B) (Dl := DlSX interpI) (n := 0) (P := AnsR l (.life .show a R) ℓ))
     iexists R
     isplit; ipureintro; exact ⟨.inl rfl, rfl⟩
     isplitl []
     · iapply (nle_lendDead (GF := GF) (s := a) (X := R) (ℓ := ℓ)); iexact Hd
+    rw [rawI_at_empty]
     iapply (seatedC_lower (GF := GF) (C := LCode Loc K B) (P := rawI R ℓ) (x := ℓ) (c := (R, ℓ))
       (l := l') (l₁ := l) (le_of_lt hl)); iexact HA
   | .life (.edit C P) a σ', ℓ => by
@@ -638,16 +641,16 @@ theorem splitWS (l : ℚ) : ∀ (σ : Share CAtom K B) (ℓ : Loc), SeatR l σ �
       (a := a) (ℓ := ℓ) hnn hc $$ HS
     ihave HS' := seatK_rawI (GF := GF) (l := l) (a := a.atom) (s := a) (P := P) (σ := σ') (ℓ := ℓ) $$ HS
     ihave Hs := splitWS l σ' ℓ $$ HS'
-    icases Hs with (⟨#HD, HS'⟩ | ⟨%t, %q, #Hd, HC⟩)
+    icases Hs with (⟨#HD, HS'⟩ | ⟨%B₁, %t, %q, #Hd, HC⟩)
     · ileft; isplitl []
       · iapply (dnfGN_edit_cont (GF := GF) (Loc := Loc) (C := C) (P := P) (a := a)); iexact HD
       iapply (seatR_owner_mk (GF := GF) (l := l) (C := C) (P := P) (σ' := σ') (a := a) (ℓ := ℓ) hnn)
       isplitl [HK]
       · isplitl []; iexact HL; isplitl []; iexact HG; iexact HK
       · iapply (seatK_dead (GF := GF) (l := l) (a := a.atom) (s := a) (P := P) (σ := σ') (ℓ := ℓ)); isplitl []; iexact Ha; iexact HS'
-    iright; iexists t, q
+    iright; iexists B₁, t, q
     isplitl []; iexact Hd
-    iapply (exhSY_mono (A := AnsR l σ' ℓ))
+    iapply (exhSYEx_mono (B₁ := B₁) (A := AnsR l σ' ℓ))
     isplitl [HC]; iexact HC
     iintro ⟨%σ'', %hp, Hle, HR'⟩
     have hy := hp.2
@@ -704,6 +707,16 @@ theorem stripWS (l : ℚ) : ∀ (σ : Share CAtom K B) (ℓ : Loc), dnfGN σ ∗
   | .variant b [(n, σs)], _ => stripWS_cell (.variant b n σs)
   | .variant b [], ℓ => sep_elim_right.trans ((seatR_false (by rw [rawI, rawAltsI])).trans false_elim)
   | .variant b (_ :: _ :: _), ℓ => sep_elim_right.trans ((seatR_false (by rw [rawI, rawAltsI])).trans false_elim)
+  | .ex xs σ, ℓ => by
+    cases σ with
+    | variant b alts =>
+      cases alts with
+      | nil => exact sep_elim_right.trans ((seatR_false (by rw [rawI_ex_variant, rawAltsI_at]; exact sep_elim_right)).trans false_elim)
+      | cons p rest =>
+        cases rest with
+        | nil => rcases p with ⟨n, σs⟩; exact stripWS_cell (.ex (.variant b n σs))
+        | cons _ _ => exact sep_elim_right.trans ((seatR_false (by rw [rawI_ex_variant, rawAltsI_at]; exact sep_elim_right)).trans false_elim)
+    | _ => exact sep_elim_right.trans ((seatR_false (by rw [rawI_ex_other (by intro _ _ e; cases e)])).trans false_elim)
   | .fn (.decl k) ats b, _ => stripWS_cell (.fn k ats b)
   | .fn (.ty _) _ _, ℓ => sep_elim_right.trans ((seatR_false (by rw [rawI])).trans false_elim)
   | .nom _ _ _ _, ℓ => sep_elim_right.trans ((seatR_false (by rw [rawI])).trans false_elim)
@@ -767,26 +780,32 @@ theorem stripWS (l : ℚ) : ∀ (σ : Share CAtom K B) (ℓ : Loc), dnfGN σ ∗
 termination_by σ => 3 * σ.size
 decreasing_by all_goals simp only [Share.size]; omega
 
-/-- The split `normSY` asks for deep normality. -/
-theorem rawI_dnf_splitSY (l : ℚ) : NormSplitSY (interpI (GF := GF) (Loc := Loc) (K := K) (B := B)) dnfT l := by
+/-- The split `normSY_ex` asks for deep normality (supporting dead claims/shows under `.ex`). -/
+theorem rawI_dnf_splitSYEx (l : ℚ) :
+    NormSplitSYEx (GF := GF) (fun B₀ (c : LCode Loc K B) => rawI_at (GF := GF) (Loc := Loc) (K := K) (B := B) B₀ c.1 c.2) dnfT l := by
   rintro ⟨σ, ℓ⟩
+  simp only [rawI_at_empty]
   iintro HS
   ihave Hs := splitWS l σ ℓ $$ HS
   iexists (σ, ℓ)
   isplitl []
   · rw [← nle_eq_nleU]; iapply (nle_refl (GF := GF) (c := ((σ, ℓ) : LCode Loc K B))); iempintro
-  icases Hs with (⟨#HD, HS⟩ | ⟨%t, %q, #Hd, HC⟩)
+  icases Hs with (⟨#HD, HS⟩ | ⟨%B₁, %t, %q, #Hd, HC⟩)
   · ileft; isplitl []; unfold dnfGN dnfT; iexact HD; iexact HS
-  iright; iexists t, q
+  iright; iexists B₁, t, q
   isplitl []; iexact Hd
-  ihave HC := (exhSY_mono (t := t) (q := q) (A := AnsR l σ ℓ)
-    (B' := AnsSY (interpI (GF := GF) (Loc := Loc) (K := K) (B := B)) l (σ, ℓ))) $$ [HC]
-  · isplitl [HC]; iexact HC
-    iintro ⟨%σ', -, Hle, HS'⟩
-    unfold AnsSY
+  unfold ExhSYEx
+  icases HC with (⟨HC, HW⟩ | ⟨%p, HK, HW⟩)
+  · ileft; iframe HC
+    iintro %c₀ %l₀ %p₀ %f₀ H0
+    ihave ⟨%σ', -, Hle, HS'⟩ := HW $$ %c₀ %l₀ %p₀ %f₀ H0
     iexists (σ', ℓ)
     isplitl [Hle]; rw [← nle_eq_nleU]; iexact Hle; iexact HS'
-  iapply (exhSY_out (GF := GF) (t := t) (q := q) (A := AnsSY (interpI (GF := GF) (Loc := Loc) (K := K) (B := B)) l (σ, ℓ))); iexact HC
+  · iright; iexists p; iframe HK
+    iintro %l₀ %p₀ H0
+    ihave ⟨%σ', -, Hle, HS'⟩ := HW $$ %l₀ %p₀ H0
+    iexists (σ', ℓ)
+    isplitl [Hle]; rw [← nle_eq_nleU]; iexact Hle; iexact HS'
 
 theorem _root_.BorrowCheck.BL.Share.dnf_whnf_unpin {A K B : Type} [Leaf K B] {d : A → Bool} :
     ∀ (σ : Share A K B), σ.dnf d = true → ¬ σ.unpin.Void → σ.unpin.Whnf d
@@ -803,7 +822,7 @@ theorem _root_.BorrowCheck.BL.Share.dnf_whnf_unpin {A K B : Type} [Leaf K B] {d 
       cases σ <;> cases ha : d a <;>
         simp_all [Share.unpin, Share.dnf, Share.Whnf, Share.Surface, Share.OwnerGap, Share.silent]
   | .val _, _, _ | .empty _, _, _ | .tuple _, _, _ | .variant _ _, _, _ | .ptr _ _, _, _ | .none _, _, _
-  | .nom _ _ _ _, _, _ | .fn _ _ _, _, _ => by
+  | .nom _ _ _ _, _, _ | .fn _ _ _, _, _ | .ex _ _, _, _ => by
     simp [Share.unpin, Share.Whnf, Share.Surface, Share.OwnerGap]
 
 theorem dnfN_whnfN_unpin (hv : ¬ σ.unpin.Void) : dnfN σ ⊢@{T} whnfN σ.unpin :=
@@ -873,11 +892,11 @@ theorem satFs_of_unf {σs ρs τs : List (Share CAtom K B)} {f : Nat → Loc} {Z
       isplitl []; iexact HE; iexact HL0
     · iapply ih'; isplitl []; iexact HE; iexact HLs
 
-/-- Open a place of a live mutable borrow type on its deeply normal witness: the witness is a live borrow whose
-    content unfolds below the type's. -/
+/-- Open a place of an openable mutable borrow type on its deeply normal witness: the witness is an openable borrow
+    whose content unfolds below the type's. -/
 theorem edit_dnf_open [IslandsFin GF (LCode Loc K B) interpI] {C P : Share CAtom K B} {a : CAtom} {L : Layout B} :
-    alive a.atom ∗ ownI (.life (.edit C P) a (.none L)) ℓ ⊢@{T}
-      upd iprop(∃ C₁ P₁ a₁ σ₁, ⌜σ₁.layout = L⌝ ∧ (alive a₁.atom ∗ SatF (C₁, ℓ) (C, ℓ) ∗ fundedF (σ₁, ℓ) ∗
+    openable a.atom ∗ ownI (.life (.edit C P) a (.none L)) ℓ ⊢@{T}
+      upd iprop(∃ C₁ P₁ a₁ σ₁, ⌜σ₁.layout = L⌝ ∧ (openable a₁.atom ∗ SatF (C₁, ℓ) (C, ℓ) ∗ fundedF (σ₁, ℓ) ∗
         (∀ C'', leF (.life (.edit C'' P₁) a₁ (.none L), ℓ) (.life (.edit C'' P) a (.none L), ℓ)) ∗
         rawI (.life (.edit C₁ P₁) a₁ σ₁) ℓ)) := by
   iintro ⟨#Ha, HO⟩
@@ -890,15 +909,16 @@ theorem edit_dnf_open [IslandsFin GF (LCode Loc K B) interpI] {C P : Share CAtom
   ihave %hd := deaths_dnf (GF := GF) (Loc := Loc) (K := K) (B := B) (σ := σ) (Ds := Ds) $$ [HDs]
   · isplitl []; iexact HDs; iexact HD
   obtain ⟨d, hD, hn⟩ := hd
-  ihave Hi := leF_edit_whnf (GF := GF) (σ := r) (C := C) (P := P) (a := a) (L := L) (ℓ := ℓ) $$ []
+  ihave Hi := leF_edit_whnf_open (GF := GF) (σ := r) (C := C) (P := P) (a := a) (L := L) (ℓ := ℓ) $$ []
   · isplitl []; iexact Ha
     isplitl [] <;> iassumption
   icases Hi with (HV | ⟨%C₁, %P₁, %a₁, %σ₁, %e, #Ha₁, #HC, #HFc, Hb⟩)
   · iexfalso; icases HV with %hv'
     exact absurd (ResCore.ResLaws.void_dnf (R := ((r, ℓ) : LCode Loc K B)) hD hp hn hu hv') hv
   obtain ⟨rfl, hl₁⟩ := e
-  ihave %ha₁ := alive_not_mem (GF := GF) (Loc := Loc) (K := K) (B := B) (a := a₁.atom) (Ds := Ds) $$ [Ha₁ HDs]
-  · isplitl []; iexact Ha₁; iexact HDs
+  ihave #Hal₁ := (Timed.openable_alive (a := a₁.atom) : _ ⊢@{T} _) $$ Ha₁
+  ihave %ha₁ := alive_not_mem (GF := GF) (Loc := Loc) (K := K) (B := B) (a := a₁.atom) (Ds := Ds) $$ [Hal₁ HDs]
+  · isplitl []; iexact Hal₁; iexact HDs
   obtain ⟨C₀, rfl, hC⟩ := ResCore.ResLaws.edit_dnf hD hp hn hu ha₁
   imodintro
   iexists C₀, P₁, a₁, σ₁
@@ -976,7 +996,8 @@ theorem open_variant [IslandsFin GF (LCode Loc K B) interpI] {b : B} {alts : Lis
 theorem own_dnfSY {l : ℚ} : SeatR l σ ℓ ⊢@{T}
     upd iprop(∃ σ₀ ℓ₀, NLe ((σ₀, ℓ₀) : LCode Loc K B) (σ, ℓ) ∗ dnfN σ₀ ∗ SeatR l σ₀ ℓ₀) := by
   iintro HS
-  ihave HN := IslandsG.normSY (interp := interpI) dnfT (rawI_dnf_splitSY (GF := GF) l) (c := (σ, ℓ)) $$ HS
+  ihave HN := (IslandsEx.normSY_ex (interp := interpI) (fun B₀ c => rawI_at B₀ c.1 c.2) rebindable_rawI dnfT
+    (rawI_dnf_splitSYEx (GF := GF) l) (c := (σ, ℓ)) : _ ⊢@{T} upd _) $$ HS
   imod HN with ⟨%c', H1, #HD, HS⟩
   obtain ⟨σ', ℓ'⟩ := c'
   ihave H1 := nleU_nle (GF := GF) (c' := ((σ', ℓ') : LCode Loc K B)) (c := (σ, ℓ)) $$ H1
@@ -1005,7 +1026,7 @@ theorem own_dnfS [IslandsFin GF (LCode Loc K B) interpI] {l : ℚ} : SatF (σ, �
 
 theorem seatR_unpin {l : ℚ} : ∀ {σ : Share CAtom K B}, SeatR l σ ℓ ⊢@{T} SeatR l σ.unpin ℓ
   | .pin x σ => (seatR_pin_dec (GF := GF) (l := l) (x := x) (σ₁ := σ) (ℓ := ℓ)).trans (and_elim_r.trans seatR_unpin)
-  | .val _ | .empty _ | .tuple _ | .variant _ _ | .ptr _ _ | .none _ | .life _ _ _ | .nom _ _ _ _ | .fn _ _ _ => .rfl
+  | .val _ | .empty _ | .tuple _ | .variant _ _ | .ptr _ _ | .none _ | .life _ _ _ | .nom _ _ _ _ | .fn _ _ _ | .ex _ _ => .rfl
 
 /-- UNF-FLAT on a seated place: `own_dnfW` with the seat kept. -/
 theorem own_dnfSW [IslandsFin GF (LCode Loc K B) interpI] {l : ℚ} : SatF (σ, ℓ) (τ, ℓ) ∗ SeatR l σ ℓ ⊢@{T} upd iprop(∃ σ₀ r Zs Ds,
@@ -1045,6 +1066,8 @@ theorem own_dnfSW [IslandsFin GF (LCode Loc K B) interpI] {l : ℚ} : SatF (σ, 
   isplitl []; iexact Hr
   iexact HR
 
+end DnfEx
+
 /-- A seated owner over a continuation: its parts, and the continuation seated. -/
 theorem seatR_owner_dec' {l : ℚ} {C P σ' : Share CAtom K B} {a : CAtom} (hnn : ∀ L, σ' ≠ .none L) :
     SeatR l (.life (.edit C P) a σ') ℓ ⊢@{T}
@@ -1065,8 +1088,8 @@ theorem seatR_owner_dec' {l : ℚ} {C P σ' : Share CAtom K B} {a : CAtom} (hnn 
 
 /-- `rawI_edit_split` seated: the key at `none` with its level, and the way back to the seated owner for a content
     below under a key of the same level. -/
-theorem seatR_edit_split {l : ℚ} {C P σ₁ : Share CAtom K B} {a : CAtom} {L : Layout B} (hl : σ₁.layout = L) :
-    alive a.atom ∗ SeatR l (.life (.edit C P) a σ₁) ℓ ⊢@{T} upd iprop(∃ l₁ : ℚ,
+theorem seatR_edit_split [IslandsOpenTriv GF (LCode Loc K B) interpI] {l : ℚ} {C P σ₁ : Share CAtom K B} {a : CAtom} {L : Layout B} (hl : σ₁.layout = L) :
+    openable a.atom ∗ SeatR l (.life (.edit C P) a σ₁) ℓ ⊢@{T} upd iprop(∃ l₁ : ℚ,
       ((liftI (Mem.laid ℓ L) ∗ IslandsI.Key a KMode.edit (C, ℓ) (P, ℓ) ∗ liftI (IslandsTok.LvlR a l₁ (P, ℓ))) ∗
       (∀ C', liftI (Mem.laid ℓ L) -∗
         IslandsI.Key a KMode.edit (C', ℓ) (P, ℓ) -∗ liftI (IslandsTok.LvlR a l₁ (P, ℓ)) -∗
@@ -1076,10 +1099,11 @@ theorem seatR_edit_split {l : ℚ} {C P σ₁ : Share CAtom K B} {a : CAtom} {L 
     exact sep_elim_right.trans (seatR_keyOnly_false.trans false_elim)
   have hnn : ∀ L', σ₁ ≠ .none L' := fun L' e => h ⟨L', e⟩
   iintro ⟨#Ha, HS⟩
+  ihave #Hal := (Timed.openable_alive (a := a.atom) : _ ⊢@{T} _) $$ Ha
   ihave ⟨⟨#HL, #HG, HK⟩, HS⟩ := seatR_owner_dec' (GF := GF) (l := l) (C := C) (P := P) (σ' := σ₁)
     (a := a) (ℓ := ℓ) hnn $$ HS
   imod IslandsO.own_unmark (interp := interpI) (s := a) (c := (C, ℓ)) (p := (P, ℓ)) $$ [HK] with HK
-  · isplitl []; iexact Ha; iexact HK
+  · isplitl []; iexact Hal; iexact HK
   imod IslandsG.key_lvl (interp := interpI) (s := a) (c := (C, ℓ)) (p := (P, ℓ)) $$ HK with ⟨HK, %l₁, #Hl⟩
   imodintro
   iexists l₁
@@ -1087,7 +1111,7 @@ theorem seatR_edit_split {l : ℚ} {C P σ₁ : Share CAtom K B} {a : CAtom} {L 
   · isplitl []; rw [← hl]; iexact HL
     iframe HK Hl
   iintro %C' - HK' -
-  imod IslandsO.own_mark (interp := interpI) (s := a) (c := (C', ℓ)) (p := (P, ℓ)) $$ [HK'] with HK'
+  imod IslandsOpenTriv.own_mark (interp := interpI) (s := a) (c := (C', ℓ)) (p := (P, ℓ)) $$ [HK'] with HK'
   · isplitl []; iexact Ha; iexact HK'
   imodintro
   iapply (seatR_owner_mk (GF := GF) (l := l) (C := C') (P := P) (σ' := σ₁) (a := a) (ℓ := ℓ) hnn)

@@ -37,7 +37,8 @@ theorem pm_get_of {K V : Type} [DecidableEq K] {m : PartialMap K V} {k : K} {v :
     (h : m[k]? = some v) : m[k] = v := by
   change m.lookup k = some v at h
   unfold PartialMap.lookup at h
-  rw [dif_pos (show k ∈ m.dom from hm)] at h
+  have hm' : k ∈ m.dom := hm
+  simp only [hm', ↓reduceDIte] at h
   exact Option.some.inj h
 
 theorem expand_mem {s : SymbolicId} {b : Bool} {Ω Ω' : Env} (he : Env.Expand s b Ω Ω') {x : String} {τ' : Ty}
@@ -58,7 +59,10 @@ theorem expand_mem {s : SymbolicId} {b : Bool} {Ω Ω' : Env} (he : Env.Expand s
 end Pure
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
 
 local notation "T" => tProp GF CI
 
@@ -122,10 +126,11 @@ theorem envOwnI_expand {η : String → PLoc} {ι : Interp CAtom} {s : SymbolicI
 theorem symLeaf_void {c c₀ : Literal.Val} (h : c ≠ c₀) :
     (symLeaf c (.val c₀) : Share CAtom BCK BC.Shape) = .variant (.lit (Literal.Ty.val c₀).shape) [] := by
   unfold symLeaf
-  rw [if_neg]
-  rintro (e | e)
-  · cases c <;> simp [Literal.Val.ty] at e
-  · exact h (Literal.Ty.val.inj e)
+  have hne : ¬ (c.ty = .val c₀ ∨ Literal.Ty.val c = .val c₀) := by
+    rintro (e | e)
+    · cases c <;> simp [Literal.Val.ty] at e
+    · exact h (Literal.Ty.val.inj e)
+  simp only [hne, ↓reduceIte]
 
 /-- `Reorg-AddIfThenElse`, both rules: `ite` written on the side the symbol is read. -/
 theorem reorgI_addIfThenElse (O : PlaceOracle GF D) {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {s : SymbolicId}
@@ -144,12 +149,11 @@ theorem reorgI_addIfThenElse (O : PlaceOracle GF D) {Δ : TyVarCtx} {Γ : LftCtx
       cases c with
       | true =>
         obtain ⟨rfl, rfl⟩ := hτ.1 rfl
-        rw [shareIn_ifThenElse, if_pos hsh, if_pos hb]
-        exact ⟨rfl, by simp [Ty.shape]⟩
+        exact ⟨by rw [shareIn_ifThenElse]; simp only [hsh, hb, ↓reduceIte], by simp [Ty.shape]⟩
       | false =>
         obtain ⟨rfl, rfl⟩ := hτ.2 rfl
-        rw [shareIn_ifThenElse, if_pos hsh.symm, if_neg (by rw [hb]; simp)]
-        exact ⟨rfl, by simp [Ty.shape, hsh]⟩
+        have hb' : ι.sym s .bool ≠ .bool true := by rw [hb]; simp
+        exact ⟨by rw [shareIn_ifThenElse]; simp only [hsh.symm, hb', ↓reduceIte], by simp [Ty.shape, hsh]⟩
     have he := envOwnI_write_congr (GF := GF) (D := D) (η := η) (O.toBC hp') hw hite.1 hite.2
     refine (clG_mono (sep_mono_left he.2)).trans ?_
     iintro H
@@ -176,7 +180,7 @@ theorem seen_look_sym [LeafValI GF D] {ι : Interp CAtom} {s : SymbolicId} (S : 
   generalize hc : ι.sym s .bool = c
   unfold symLeaf
   by_cases h : c.ty = .bool ∨ Literal.Ty.val c = .bool
-  · rw [if_pos h]
+  · simp only [h, ↓reduceIte]
     obtain ⟨b, rfl⟩ : ∃ b, c = .bool b := by
       rcases h with h | h
       · cases c with
@@ -187,7 +191,7 @@ theorem seen_look_sym [LeafValI GF D] {ι : Interp CAtom} {s : SymbolicId} (S : 
     iintro ⟨%u, H⟩
     iexists ⟨(), let ⟨_, hr, ht⟩ := u.2; ⟨b, val_of_hasType ht ▸ hr, rfl⟩⟩
     iexact H
-  · rw [if_neg h]
+  · simp only [h, ↓reduceIte]
     exact (sep_elim_right.trans (seen_void (GF := GF))).trans (IslandsG.upd_mono false_elim)
 
 variable {hD : D.WellFormed}

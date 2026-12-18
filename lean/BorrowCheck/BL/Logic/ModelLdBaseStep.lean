@@ -673,7 +673,15 @@ theorem take_out_inv {st : St W C} {s : Slot} {i : Isl C} {P : Port C} {c₀ : C
     by_cases ht : t = s
     · subst ht; rw [hgs] at hj; cases hj
       refine ⟨fun hg hk => ?_, fun c f h => ?_⟩
-      · cases P <;> first | exact absurd rfl (hv _) | exact hwhen | simp [i', Port.after, Port.keyedAfter] at hg hk
+      · cases P with
+        | key => simp [i', Port.after] at hg
+        | view _ => exact absurd rfl (hv _)
+        | claim => exact hwhen
+        | both =>
+          rcases hk with hk | hm
+          · simp [i', Port.keyedAfter] at hk
+          · simp only [St.Holds] at hH; simp [i', hH.1] at hm
+        | shown => exact hwhen
       · cases P <;> first | exact absurd rfl (hv _) | simp [i', Port.after] at h
     · rw [hgt t ht] at hj
       exact ⟨(hI.live t j hj).1, fun c f h => by rw [hrt]; exact (hI.live t j hj).2 c f h⟩
@@ -1500,7 +1508,7 @@ theorem retag_inv {st : St W C} {s : Slot} {i : Isl C} {m : Mode}
     intro t j hj
     by_cases ht : t = s
     · subst ht; rw [hgs] at hj; cases hj
-      exact ⟨(hI.live t i hi).1, (hI.live t i hi).2⟩
+      exact ⟨fun hg _ => (hI.live t i hi).1 hg (.inl hkd), (hI.live t i hi).2⟩
     · rw [hgt t ht] at hj; exact hI.live t j hj
   case g_gone =>
     intro t j hj hg hk
@@ -1678,7 +1686,9 @@ theorem share_inv {st : St W C} {s : Slot} {i : Isl C} {L : Slot → C → Prop}
   case g_live =>
     intro t j hj
     by_cases ht : t = s
-    · subst ht; rw [hgs] at hj; cases hj; exact ⟨(hI.live t i hi).1, (hI.live t i hi).2⟩
+    · subst ht; rw [hgs] at hj; cases hj
+      exact ⟨fun hg h => h.elim (fun h1 => (hI.live t i hi).1 hg (.inl h1)) (fun h2 => by simp [i'] at h2),
+        (hI.live t i hi).2⟩
     · rw [hgt t ht] at hj; exact hI.live t j hj
   case g_gone =>
     intro t j hj hg hk
@@ -1826,7 +1836,8 @@ theorem drop_inv {st : St W C} {s : Slot} {i : Isl C} {L : Slot → C → Prop} 
   case g_live =>
     intro t j hj
     by_cases ht : t = s
-    · subst ht; rw [hgs] at hj; cases hj; exact ⟨fun _ h => (by simp [i'] at h), (hI.live t i hi).2⟩
+    · subst ht; rw [hgs] at hj; cases hj
+      exact ⟨fun hg _ => (hI.live t i hi).1 hg (.inr hk0), (hI.live t i hi).2⟩
     · rw [hgt t ht] at hj; exact hI.live t j hj
   case g_gone =>
     intro t j hj hg hk
@@ -1975,7 +1986,8 @@ theorem dropShow_inv {st : St W C} {s : Slot} {i : Isl C}
   case g_live =>
     intro t j hj
     by_cases ht : t = s
-    · subst ht; rw [hgs] at hj; cases hj; exact ⟨fun _ h => (by simp [i'] at h), (hI.live t i hi).2⟩
+    · subst ht; rw [hgs] at hj; cases hj
+      exact ⟨fun _ h => h.elim (fun h1 => by simp [i'] at h1) (fun h2 => by simp [i', hk0] at h2), (hI.live t i hi).2⟩
     · rw [hgt t ht] at hj; exact hI.live t j hj
   case g_gone =>
     intro t j hj hg hk
@@ -2086,6 +2098,69 @@ theorem kill_key {st : St W C} {A : Finset Atom} {L : Slot → C → Prop} (hI :
   rw [hE t it c₀ f ht hst] at hb
   obtain ⟨R, hR, hs⟩ := hset
   exact Laws.fits_readyOnX newly_dead hb.2 hR hs _ hf
+
+/-- Weakened `kill_inv`: needs only no newly-dying `.busy` ends in `st.O` and settlement for every
+    non-gone, non-opened, keyed edit/own slot whose atom newly dies. -/
+theorem kill_inv_weak {st : St W C} {A : Finset Atom} {L : Slot → C → Prop} (hI : InvLog st L)
+    (hbusy : ∀ s, End.busy s ∈ st.O → ¬ Islands.Newly st.w (IWorld.kill st.w A.toList) s.atom)
+    (hslots : ∀ s i, st.get s = some i → i.stage ≠ .gone → i.stage ≠ .opened → i.keyed = true →
+      Islands.Newly st.w (IWorld.kill st.w A.toList) s.atom →
+      (i.kind = .key .edit → Sat L (dead st.w) (IWorld.kill st.w A.toList) i.code i.prom) ∧
+      (i.kind = .key .own → ∃ R, Codes.unf (W := W) L (dead st.w) i.code R ∧
+        le (IWorld.kill st.w A.toList) R i.prom ∧
+        ∀ v', IWorld.le (IWorld.kill st.w A.toList) v' → settles v' R)) :
+    InvLog (st.kill A) L := by
+  set v := IWorld.kill st.w A.toList
+  set N := Islands.Newly st.w v
+  have hwv : IWorld.le st.w v := IWorld.le_kill _ _
+  have hD : ∀ a, dead st.w a → dead v a := fun _ h => IWorld.dead_mono hwv h
+  have hP := hI.part
+  refine ⟨{ hP with
+    inert := fun s i hi hm => (hP.inert s i hi hm).mono (fun _ _ h => h) hD hwv
+    unkeyed := fun s i hi hk => (hP.unkeyed s i hi hk).imp id
+      (Or.imp id fun ⟨a, b, h⟩ => ⟨a, b, h.mono (fun _ _ h => h) hD hwv⟩)
+    views := fun s q hq => hP.views s q hq
+    out_alive := fun s i hi ho hd =>
+      hbusy s ((hP.busy_out s).1.2 ⟨i, hi, by rw [ho]; rfl⟩) ⟨hd, hP.out_alive s i hi ho⟩
+    ownDead := fun s i hi hm hk hd => ?_ },
+    fun s i c f hi hs => ⟨Laws.le_mono hwv (hI.bound s i c f hi hs).1, (hI.bound s i c f hi hs).2⟩,
+    hI.wf, ?_,
+    fun s i hi => ⟨fun hg hk => IWorld.dead_mono hwv ((hI.live s i hi).1 hg hk), (hI.live s i hi).2⟩, ?_,
+    fun s i hi hg hk => (hI.gone s i hi hg hk).mono (fun _ _ h => h) hD hwv, hI.exact⟩
+  · have hi' : st.get s = some i := hi
+    by_cases hold : dead st.w s.atom
+    · obtain ⟨R, hR, h⟩ := hP.ownDead s i hi' hm hk hold
+      exact ⟨R, Laws.unf_mono (fun _ _ h => h) hD hR, fun v' hv' => h v' (IWorld.le_trans hwv hv')⟩
+    have hN : N s.atom := ⟨hd, hold⟩
+    have hop : i.stage ≠ .opened := fun ho => hbusy s ((hP.busy_out s).1.2 ⟨i, hi', by rw [ho]; rfl⟩) hN
+    have hng : i.stage ≠ .gone := fun hg => hold ((hI.live s i hi').1 hg (.inl hk))
+    obtain ⟨R, hR, hle, hfut⟩ := (hslots s i hi' hng hop hk hN).2 hm
+    exact ⟨R, Laws.unf_mono (fun _ _ h => h) hD hR, fun v' hv' => ⟨hfut v' hv', Laws.le_mono hv' hle⟩⟩
+  · intro s i hi hpl hdead hk
+    have hi' : st.get s = some i := hi
+    by_cases hold : dead st.w s.atom
+    · exact (hI.deadCode s i hi' hpl hold hk).mono (fun _ _ h => h) hD hwv
+    have hN : N s.atom := ⟨hdead, hold⟩
+    cases hkd : i.keyed
+    · rcases hP.unkeyed s i hi' hkd with ⟨hm, _⟩ | hg | ⟨hm, -⟩
+      · obtain ⟨R, hR, -, hle⟩ := hP.inert s i hi' hm _ hwv
+        exact ⟨R, Laws.unf_mono (fun _ _ h => h) hD hR, hle hdead⟩
+      · exact absurd hg hpl.2
+      · exact absurd hm hk
+    · rcases hm : i.kind with (_ | _ | _) | _
+      · exact ((hslots s i hi' hpl.2 hpl.1 hkd hN).1 hm).mono (fun _ _ h => h) hD (IWorld.le_refl _)
+      · obtain ⟨R, hR, -, hle⟩ := hP.inert s i hi' hm _ hwv
+        exact ⟨R, Laws.unf_mono (fun _ _ h => h) hD hR, hle hdead⟩
+      · obtain ⟨R, hR, hle, -⟩ := (hslots s i hi' hpl.2 hpl.1 hkd hN).2 hm
+        exact ⟨R, Laws.unf_mono (fun _ _ h => h) hD hR, hle⟩
+      · exact absurd hm hk
+  · refine hI.rd.transfer rfl (fun y hy j hj => ⟨j, hj, rfl, rfl, ⟨fun hd => ?_, IWorld.dead_mono hwv⟩,
+      fun _ => ⟨rfl, rfl⟩⟩) (fun s i hi hk hg => ?_)
+    · by_contra hnd
+      obtain ⟨k, c, f, hk, hks⟩ := hI.rd.reading y hy
+      exact hbusy y ((hP.busy_out y).1.2 ⟨k, hk, by rw [hks]; rfl⟩) ⟨hd, hnd⟩
+    · obtain ⟨h1, h2⟩ := hI.rd.shown s i hi hk hg
+      exact ⟨IWorld.dead_mono hwv h1, h2⟩
 
 /-- (K2) and the other conjuncts. -/
 theorem kill_inv {st : St W C} {A : Finset Atom} {L : Slot → C → Prop} (hI : InvLog st L) (hE : st.ExactAll)

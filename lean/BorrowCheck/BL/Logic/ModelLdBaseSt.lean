@@ -241,7 +241,7 @@ structure InvLog [DecidableEq C] (st : St W C) (L : Slot → C → Prop) : Prop 
   wf : WellFounded fun t s => st.KeyIn s t
   deadCode : ∀ s i, st.get s = some i → i.InPlace → dead st.w s.atom → i.kind ≠ .show →
     Sat L (dead st.w) st.w i.code i.prom
-  live : ∀ s i, st.get s = some i → (i.stage = .gone → i.keyed → dead st.w s.atom) ∧
+  live : ∀ s i, st.get s = some i → (i.stage = .gone → (i.keyed ∨ i.kind = .key .inert) → dead st.w s.atom) ∧
     ∀ c f, i.stage = .reading c f → s ∈ st.rt
   rd : RdInv st
   gone : ∀ s i, st.get s = some i → i.stage = .gone → i.keyed → Sat L (dead st.w) st.w i.code i.prom
@@ -453,6 +453,12 @@ theorem Isl.inPlace_of_fp {i : Isl C} {e : End C} (h : e ∈ i.fp) : i.InPlace :
   unfold Isl.fp Stage.fp at h
   unfold Isl.InPlace
   split at h <;> simp_all
+
+omit [Laws W C] in
+theorem InvLog.inert_gone_dead {st : St W C} {L : Slot → C → Prop} (hI : InvLog st L)
+    {s : Slot} {i : Isl C} (hi : st.get s = some i) (hg : i.stage = .gone) (hk : i.kind = .key .inert) :
+    dead st.w s.atom :=
+  (hI.live s i hi).1 hg (.inr hk)
 
 end Theorems
 

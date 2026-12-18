@@ -35,7 +35,7 @@ theorem dnf_owner {d : A → Bool} {C P κ : Share A K B} {e : A} (hk : ∀ L, �
     (h : (Share.life (.edit C P) e κ).dnf d = true) : d e = false ∧ κ.silent d = true := by
   cases κ with
   | none L => exact absurd rfl (hk L)
-  | _ => simpa [Share.dnf] using h
+  | _ => simp only [Share.dnf, Bool.and_eq_true, Bool.not_eq_true'] at h; exact h
 
 theorem dnf_pin {d : A → Bool} {y : Nat} {σ : Share A K B} (h : (Share.pin y σ).dnf d = true) : σ.dnf d = true := by
   simpa [Share.dnf] using h

@@ -26,7 +26,10 @@ open BorrowCheck.PL.Logic (PLHeapGS WpGS stateInterp)
 open Iris Iris.BI Timed
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI] [IslandsFin GF CI interpI]
   {Γ : LftCtx} {v τ' : Ty} {P : List Proj} {ps' Pi : PathElems}
 
 local notation "T" => tProp GF CI
@@ -57,7 +60,7 @@ theorem placeI_enterResLoan_immut {α β : Option Lifetime} {τ_p τ_c τ_f : Ty
         |==> ClGo ι F Γ iprop(RawI.seenI Bk (shareIn ι τ_c) ℓ ∗ R) := fun ι F ℓ Bk R => by
     rw [e]
     iintro HCl
-    ihave HCl := (clGo_alive hα') $$ HCl
+    ihave HCl := (clGo_openable hα') $$ HCl
     ihave HCl := clGo_mono (Q := upd iprop(RawI.seenI Bk (shareIn ι τ_c) ℓ ∗ R)) (by
       iintro ⟨#Ha, HS, HR⟩
       ihave HU := seen_owner (GF := GF) (Loc := PLoc) (C := shareIn ι τ_c) (P := shareIn ι τ_p)
@@ -107,7 +110,7 @@ theorem placeI_enterResLoan_mut (hE : ClExists GF CI interpI) {α β : Option Li
     set WB : ℚ → tProp GF CI := fun l => iprop(∀ C', RawI.ownG l C' ℓ -∗
           upd (RawI.ownO g (.life (.edit C' (shareIn ι τ_p)) (ι.lft (some α))
             (.life .none (ι.lft β) (shareIn ι τ_f))) ℓ)) with hWB
-    refine (clG_alive hα').trans <|
+    refine (clG_openable hα').trans <|
       (clG_mono (Q := upd iprop((∃ z : {l : ℚ // ∀ l₀, g = some l₀ → l₀ < l},
         RawI.ownG z.1 (shareIn ι τ_c) ℓ ∗ RawI.HoleQ z.1 ℓ (WB z.1)) ∗ R)) ?_).trans <|
       clG_run.trans <| (BIUpdate.mono ?_).trans BIUpdate.trans

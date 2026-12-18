@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.BL.Sem.RawI
+public import BorrowCheck.BL.Sem.SeatLoc
 public import BorrowCheck.BL.Sem.ShowCollectLoc
 public import BorrowCheck.BL.Logic.IslandsDerived
 public import BorrowCheck.BL.Sem.SettledLoc
@@ -17,7 +18,8 @@ namespace BorrowCheck.BL.RawI
 open Iris Iris.BI Timed IslandsI
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)]
+  [IslandsExTok GF] [LeafI GF K]
   [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
 
 local notation "T" => tProp GF (LCode Loc K B)
@@ -95,13 +97,14 @@ theorem ownG_ownI {l : ℚ} : ownG l τ ℓ ⊢@{T} ownI τ ℓ :=
   exists_mono fun _ => sep_mono_right guardR_rawI
 
 /-- Open a borrow: its content comes out of the island at its code, seated at the island's level; a hole stays. -/
-theorem deref_raw : alive a.atom ∗ rawI (.life (.edit C P) a (.none L)) ℓ ⊢@{T}
+theorem deref_raw [IslandsOpenTriv GF (LCode Loc K B) interpI] :
+    openable a.atom ∗ rawI (.life (.edit C P) a (.none L)) ℓ ⊢@{T}
     upd iprop(∃ l, HoleB a C P L ℓ l ∗ GuardR l C ℓ) := by
   rw [rawI_edit]; unfold HoleB GuardR GuardC
   iintro ⟨#Ha, #HL, HK⟩
   ihave HKl := IslandsG.key_lvl (interp := interpI) (s := a) (c := (C, ℓ)) (p := (P, ℓ)) $$ HK
   imod HKl with ⟨HK, %l, #Hl⟩
-  ihave HT := IslandsG.take (s := a) (c := (C, ℓ)) (p := (P, ℓ)) (l := l) $$ [HK]
+  ihave HT := IslandsOpenTriv.take (interp := interpI) (s := a) (c := (C, ℓ)) (p := (P, ℓ)) (l := l) $$ [HK]
   · isplitl []; iexact Ha
     isplitl [HK]; iexact HK; iexact Hl
   imod HT with ⟨HI, HH⟩
@@ -145,24 +148,24 @@ theorem guardR_raise {l : ℚ} : GuardR l σ ℓ ⊢@{T} ∃ l₁, ⌜l < l₁�
   isplit; ipureintro; exact hc; iexact HI
 
 /-- Lend a content guarded at `l` at exactly the level `l`. -/
-theorem lend_rawAt {a : Atom} {l : ℚ} :
-    alive a ∗ GuardR l C ℓ ⊢@{T}
+theorem lend_rawAt [IslandsOpenTriv GF (LCode Loc K B) interpI] {a : Atom} {l : ℚ} :
+    openable a ∗ GuardR l C ℓ ⊢@{T}
       upd iprop(∃ s, ⌜s.atom = a⌝ ∧ (IslandsI.Key s KMode.edit (C, ℓ) (P, ℓ) ∗ IslandsI.Claim s (P, ℓ) ∗
         liftI (IslandsTok.LvlR s l (P, ℓ)))) := by
   unfold GuardR
   iintro ⟨#Ha, HI⟩
   ihave HE : GuardC l ℓ (C, ℓ) (interpI (C, ℓ)) $$ [HI]
   · iexact HI
-  iapply (IslandsG.lend (interp := interpI) (a := a) (c := (C, ℓ)) (P, ℓ) (l := l))
+  iapply (IslandsOpenTriv.lend (interp := interpI) (a := a) (c := (C, ℓ)) (P, ℓ) (l := l))
   isplitl []; iexact Ha; iexact HE
 
 /-- `deref_raw` at a known slot and level. -/
-theorem deref_rawS {l : ℚ} :
-    alive a.atom ∗ liftI (Mem.laid ℓ L) ∗ IslandsI.Key a KMode.edit (C, ℓ) (P, ℓ) ∗ liftI (IslandsTok.LvlR a l (P, ℓ)) ⊢@{T}
+theorem deref_rawS [IslandsOpenTriv GF (LCode Loc K B) interpI] {l : ℚ} :
+    openable a.atom ∗ liftI (Mem.laid ℓ L) ∗ IslandsI.Key a KMode.edit (C, ℓ) (P, ℓ) ∗ liftI (IslandsTok.LvlR a l (P, ℓ)) ⊢@{T}
       upd iprop(HoleB a C P L ℓ l ∗ GuardR l C ℓ) := by
   unfold HoleB GuardR GuardC
   iintro ⟨#Ha, #HL, HK, #Hl⟩
-  ihave HT := IslandsG.take (s := a) (c := (C, ℓ)) (p := (P, ℓ)) (l := l) $$ [HK]
+  ihave HT := IslandsOpenTriv.take (interp := interpI) (s := a) (c := (C, ℓ)) (p := (P, ℓ)) (l := l) $$ [HK]
   · isplitl []; iexact Ha
     isplitl [HK]; iexact HK; iexact Hl
   imod HT with ⟨HI, HH⟩
@@ -213,8 +216,8 @@ theorem loan_holdsE (hP : P.layout = L) :
   refine (sep_mono_right tokT_holdsE).trans (holdsE_frame.trans (holdsE_mono ?_))
   rw [rawI_loan, hP]; exact .rfl
 
-theorem borrow_raw {a : Atom} {l : ℚ} (hP : P.layout = L) :
-    liftI (Mem.laid ℓ L) ∗ alive a ∗ GuardR l C ℓ ⊢@{T}
+theorem borrow_raw [IslandsOpenTriv GF (LCode Loc K B) interpI] {a : Atom} {l : ℚ} (hP : P.layout = L) :
+    liftI (Mem.laid ℓ L) ∗ openable a ∗ GuardR l C ℓ ⊢@{T}
       upd iprop(∃ s : CAtom, ⌜s.atom = a⌝ ∧
         (GuardR l (.life .none s P) ℓ ∗ rawI (.life (.edit C P) s (.none L)) ℓ)) := by
   unfold GuardR GuardC
@@ -223,7 +226,7 @@ theorem borrow_raw {a : Atom} {l : ℚ} (hP : P.layout = L) :
     (c := (C, ℓ)) $$ HI
   ihave HE : GuardC l₁ ℓ (C, ℓ) (interpI (C, ℓ)) $$ [HI]
   · unfold GuardC; isplit; ipureintro; exact hc.1 |> fun h => ⟨h, rfl⟩; iexact HI
-  ihave HL := IslandsG.lend (a := a) (c := (C, ℓ)) (P, ℓ) (l := l₁) $$ [HE]
+  ihave HL := IslandsOpenTriv.lend (interp := interpI) (a := a) (c := (C, ℓ)) (P, ℓ) (l := l₁) $$ [HE]
   · isplitl []; iexact Ha
     iexact HE
   imod HL with ⟨%s, %hs, HK, HCl, #Hl⟩
@@ -246,8 +249,8 @@ theorem borrow_raw {a : Atom} {l : ℚ} (hP : P.layout = L) :
 
 /-- Borrow a place at a live atom, for any settled promise: the borrower's key is at the witness's code, below
     `C`. -/
-theorem borrowP {l : ℚ} (hP : P.layout = L) :
-    liftI (Mem.laid ℓ L) ∗ alive a.atom ∗ ownG l C ℓ ⊢@{T}
+theorem borrowP [IslandsOpenTriv GF (LCode Loc K B) interpI] {l : ℚ} (hP : P.layout = L) :
+    liftI (Mem.laid ℓ L) ∗ openable a.atom ∗ ownG l C ℓ ⊢@{T}
       upd iprop(ownG l (.life .none a P) ℓ ∗ ownP true (.life (.edit C P) a (.none L)) ℓ) := by
   unfold ownG ownP
   iintro ⟨#HLd, #Ha, %σ₀, HF, HI⟩
@@ -345,7 +348,8 @@ theorem owner_drop_dead {s : SlotL} {C P : Share CAtom K B} :
 
 /-- A live borrower over a continuation is a borrower over `none` (its key with the island's level) with the frame to
     put back a content below under a key of the same level. -/
-theorem rawI_edit_split {σ₁ : Share CAtom K B} (hl : σ₁.layout = L) : alive a.atom ∗ rawI (.life (.edit C P) a σ₁) ℓ ⊢@{T}
+theorem rawI_edit_split [IslandsOpenTriv GF (LCode Loc K B) interpI] {σ₁ : Share CAtom K B} (hl : σ₁.layout = L) :
+    openable a.atom ∗ rawI (.life (.edit C P) a σ₁) ℓ ⊢@{T}
     upd iprop(∃ l : ℚ, (liftI (Mem.laid ℓ L) ∗ IslandsI.Key a KMode.edit (C, ℓ) (P, ℓ) ∗
       liftI (IslandsTok.LvlR a l (P, ℓ))) ∗
       (∀ C', liftI (Mem.laid ℓ L) -∗
@@ -367,8 +371,9 @@ theorem rawI_edit_split {σ₁ : Share CAtom K B} (hl : σ₁.layout = L) : aliv
   have hn : ∀ L', σ₁ ≠ .none L' := fun L' e => h ⟨L', e⟩
   rw [rawI_owner hn]
   iintro ⟨#Ha, #HL, HK, HO⟩
+  ihave #Hal := (Timed.openable_alive (a := a.atom) : _ ⊢@{T} _) $$ Ha
   imod IslandsO.own_unmark (interp := interpI) (s := a) (c := (C, ℓ)) (p := (P, ℓ)) $$ [HK] with HK
-  · isplitl []; iexact Ha; iexact HK
+  · isplitl []; iexact Hal; iexact HK
   imod IslandsG.key_lvl (interp := interpI) (s := a) (c := (C, ℓ)) (p := (P, ℓ)) $$ HK with ⟨HK, %l, #Hl⟩
   imodintro
   iexists l
@@ -376,7 +381,7 @@ theorem rawI_edit_split {σ₁ : Share CAtom K B} (hl : σ₁.layout = L) : aliv
   · isplitl []; rw [← hl]; iexact HL
     iframe HK Hl
   iintro %C' - HK' -
-  imod IslandsO.own_mark (interp := interpI) (s := a) (c := (C', ℓ)) (p := (P, ℓ)) $$ [HK'] with HK'
+  imod IslandsOpenTriv.own_mark (interp := interpI) (s := a) (c := (C', ℓ)) (p := (P, ℓ)) $$ [HK'] with HK'
   · isplitl []; iexact Ha; iexact HK'
   imodintro
   iapply (rawI_owner_intro (GF := GF) (C := C') (P := P) (σ := σ₁) rfl hn)

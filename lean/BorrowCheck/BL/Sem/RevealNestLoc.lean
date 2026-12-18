@@ -19,7 +19,7 @@ open Islands2 (Codes)
 open Worlds (dead dead_mono)
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
 
 local notation "T" => tProp GF (LCode Loc K B)
 
@@ -32,8 +32,8 @@ theorem EndOk.of_cell {w : World} {old : Share CAtom K B} (hc : old.IsCell) : En
     | cons x xs => exact ⟨⟨b, x :: xs, rfl⟩, rfl⟩
   | nom b kc ats σs =>
     refine ⟨?_, rfl⟩
-    simp only [Share.hdR]
-    have hc' : Leaf.unfold b kc ats σs ≠ [] := hc
+    obtain ⟨hz, hc'⟩ := hc
+    rw [Share.hdR_nom hz]
     generalize Leaf.unfold b kc ats σs = us at hc' ⊢
     cases us with
     | nil => exact (hc' rfl).elim

@@ -17,7 +17,8 @@ open Iris Iris.BI Timed IslandsI
 open Islands2.Seat (SeatCodes)
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)]
+  [IslandsExTok GF] [LeafI GF K]
 
 local notation "T" => tProp GF (LCode Loc K B)
 
@@ -123,6 +124,33 @@ theorem cell_reads_raw {S : Mem.St GF} : ∀ (σ : Share CAtom K B) (ℓ : Loc),
     · ipureintro; intro hc; cases hc with | pin hc => exact h hc
     iframe
     ipureintro; exact ⟨hx, trivial⟩
+  | .ex xs σ, ℓ => by
+    cases σ with
+    | variant b alts =>
+      match alts with
+      | [(n, σs)] =>
+        rw [rawI, rawAltsI_at]
+        iintro ⟨HS, Hx, Hn, HR⟩
+        ihave H := keep_reads (K := K) (S := S) (A := Mem.cnode ℓ b n σs.length)
+          (φ := ∃ v, Mem.reads S ℓ v) (Mem.cnode_reads.trans (pure_mono fun ⟨v, _, _, _, h⟩ => ⟨v, h⟩)) $$ [HS Hn]
+        · iframe
+        icases H with ⟨Hp, HS, Hn⟩
+        icases Hp with %h
+        isplitl []
+        · ipureintro; exact fun _ => h
+        iframe
+      | [] =>
+        rw [rawI, rawAltsI_at]
+        iintro ⟨_, _, HF⟩
+        iexfalso; iexact HF
+      | _ :: _ :: _ =>
+        rw [rawI, rawAltsI_at]
+        iintro ⟨_, _, HF⟩
+        iexfalso; iexact HF
+    | _ =>
+      rw [rawI_ex_other (by intro _ _ e; cases e)]
+      iintro ⟨_, HF⟩
+      iexfalso; iexact HF
   | .none L, ℓ => by
     iintro ⟨HS, HR⟩
     isplitl []
@@ -164,7 +192,48 @@ instance seatReadsLoc : SeatReads GF (LCode Loc K B) Loc interpI where
   MemS := Mem.St GF
   stateR := Mem.state
   readsAt S ℓ := ∃ v, Mem.reads S ℓ v
-  cell_reads {S c} := (cell_reads_raw c.1 c.2).trans
-    (sep_mono_left (pure_mono fun h x ⟨hx, hc⟩ => hx ▸ h hc))
+  cell_reads {_ c} := (cell_reads_raw c.1 c.2).trans
+    (sep_mono_left (pure_mono fun h _ ⟨hx, hc⟩ => hx ▸ h hc))
+
+/-- Trivial open-capability witness for L4 helpers operating on non-hidden atoms;
+    instantiated in L7 from `IslandsEx` / default `OpenCap`. -/
+class IslandsOpenTriv (GF : BundledGFunctors) (C : Type) [DecidableEq C] [Islands2.Codes World C]
+    [IslandsTok GF C] (interp : C → tProp GF C) {X : outParam Type} [SeatCodes C X]
+    [IslandsG GF C interp] : Prop where
+  has_triv : ∃ κ : IslandsG.OpenCap (interp := interp),
+    IslandsG.OpenR (interp := interp) κ = emp ∧ ∀ a, IslandsG.OpenOk (interp := interp) κ a
+
+private theorem liftI_emp_mpr {GF : BundledGFunctors} {C : Type} [DecidableEq C] :
+    (emp : tProp GF C) ⊢ liftI (emp : IProp GF) := fun _ _ => .rfl
+
+theorem IslandsOpenTriv.lend {GF : BundledGFunctors} {C : Type} [DecidableEq C] [Islands2.Codes World C]
+    [IslandsTok GF C] {interp : C → tProp GF C} {X : Type} [SeatCodes C X]
+    [IslandsG GF C interp] [hT : IslandsOpenTriv GF C interp] {a : Atom} {c : C} (p : C) {l : ℚ} :
+    openable a ∗ GuardC l (SeatCodes.seat p) c (interp c) ⊢
+      upd (interp := interp) iprop(∃ s, ⌜s.atom = a⌝ ∧
+        (Key s .edit c p ∗ Claim s p ∗ liftI (IslandsTok.LvlR s l p))) := by
+  obtain ⟨κ, hR, hOk⟩ := hT.has_triv
+  have h := IslandsG.lend (interp := interp) (a := a) (c := c) (l := l) (κ := κ) p (hOk a)
+  rw [hR] at h
+  exact (emp_sep.mpr.trans (sep_mono_left liftI_emp_mpr)).trans (h.trans (IslandsG.upd_mono sep_elim_right))
+
+theorem IslandsOpenTriv.take {GF : BundledGFunctors} {C : Type} [DecidableEq C] [Islands2.Codes World C]
+    [IslandsTok GF C] {interp : C → tProp GF C} {X : Type} [SeatCodes C X]
+    [IslandsG GF C interp] [hT : IslandsOpenTriv GF C interp] {s : Slot} {c p : C} {l : ℚ} :
+    openable s.atom ∗ Key s .edit c p ∗ liftI (IslandsTok.LvlR s l p) ⊢
+      upd (interp := interp) iprop(SeatedC l (SeatCodes.seat p) c (interp c) ∗ Hole s (.key .edit c p)) := by
+  obtain ⟨κ, hR, hOk⟩ := hT.has_triv
+  have h := IslandsG.take (interp := interp) (s := s) (c := c) (p := p) (l := l) (κ := κ) (hOk s.atom)
+  rw [hR] at h
+  exact (emp_sep.mpr.trans (sep_mono_left liftI_emp_mpr)).trans (h.trans (IslandsG.upd_mono sep_elim_right))
+
+theorem IslandsOpenTriv.own_mark {GF : BundledGFunctors} {C : Type} [DecidableEq C] [Islands2.Codes World C]
+    [IslandsTok GF C] {interp : C → tProp GF C} {X : Type} [SeatCodes C X]
+    [IslandsG GF C interp] [IslandsO GF C interp] [hT : IslandsOpenTriv GF C interp] {s : Slot} {c p : C} :
+    openable s.atom ∗ Key s .edit c p ⊢ upd (interp := interp) (KeyO s c p) := by
+  obtain ⟨κ, hR, hOk⟩ := hT.has_triv
+  have h := IslandsO.own_mark (interp := interp) (s := s) (c := c) (p := p) (κ := κ) (hOk s.atom)
+  rw [hR] at h
+  exact (emp_sep.mpr.trans (sep_mono_left liftI_emp_mpr)).trans (h.trans (IslandsG.upd_mono sep_elim_right))
 
 end BorrowCheck.BL.RawI

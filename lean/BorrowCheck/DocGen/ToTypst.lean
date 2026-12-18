@@ -41,6 +41,7 @@ def greekName? (c : Char) : Option String :=
   | 'λ' => some "lambda"| 'μ' => some "mu"    | 'ν' => some "nu"
   | 'ω' => some "omega" | 'ℓ' => some "ell"   | 'ε' => some "epsilon"
   | 'υ' => some "upsilon" | 'κ' => some "kappa" | 'ι' => some "iota"
+  | 'η' => some "eta"   | 'ζ' => some "zeta"  | 'φ' => some "phi"
   | _   => none
 
 /-- Convert a unicode subscript digit to the corresponding ascii digit. -/
@@ -52,7 +53,7 @@ def subDigit? (c : Char) : Option Char :=
 def typstSymbolNames : List String :=
   ["Alpha", "Beta", "Pi", "Gamma", "Omega", "Delta", "Sigma", "Lambda", "Phi", "Psi", "Theta",
    "alpha", "beta", "gamma", "delta", "tau", "sigma", "rho", "lambda", "mu", "nu",
-   "omega", "pi", "phi", "psi", "theta", "epsilon", "upsilon", "kappa", "iota"]
+   "omega", "pi", "phi", "psi", "theta", "epsilon", "upsilon", "kappa", "iota", "eta", "zeta"]
 
 /-- Render a run of characters to typst math: Greek letters become their symbol names,
     ascii-letter runs of length ≥ 2 are quoted (typst errors on bare multi-letter idents)
@@ -483,6 +484,9 @@ partial def ppTypst (e : Expr) : TypstM String := do
     if fn == ``LT.lt then
       return s!"{← ppArg args[args.size - 2]!} < {← ppArg args[args.size - 1]!}"
     if fn == ``LE.le then
+      -- On finite sets and sets, `≤` is inclusion.
+      if args.size ≥ 1 && (args[0]!.isAppOf `Finset || args[0]!.isAppOf ``Set) then
+        return s!"{← ppArg args[args.size - 2]!} subset.eq {← ppArg args[args.size - 1]!}"
       return s!"{← ppArg args[args.size - 2]!} <= {← ppArg args[args.size - 1]!}"
     -- List operations exposed by tuple rules.
     if fn == ``List.length then
@@ -517,6 +521,9 @@ partial def ppTypst (e : Expr) : TypstM String := do
           f.getAppFn.isConstOf `BorrowCheck.BC.LftVar.ofOpt ||
           f.getAppFn.isConstOf `BorrowCheck.BC.LftOptConstraint.toVar then
         return ← ppArg args[args.size - 1]!
+      -- `ρ · υ⃗`: the renaming of a vector of values is written pointwise.
+      if f.isAppOfArity `BorrowCheck.LLBCA.Value.rename 1 then
+        return s!"#prename(${← ppTypst f.appArg!}$, ${← ppTypst args[args.size - 1]!}$)"
       return s!"#kw(\"map\")\\({← ppArg f}, {← ppArg args[args.size - 1]!}\\)"
     if fn == ``OfNat.ofNat then
       return ← ppTypst args[1]!
@@ -534,6 +541,54 @@ partial def ppTypst (e : Expr) : TypstM String := do
     if fn == ``Insert.insert then
       let expl ← explicitArgs fn args
       return s!"#fsetinsert(${← ppArg expl[0]!}$, ${← ppArg expl[1]!}$)"
+    -- The other finite-set operations of the folding rules, written inline in the
+    -- reference.
+    if fn == ``Inter.inter then
+      let expl ← explicitArgs fn args
+      -- A union operand is parenthesized: `H ∩ (A ∪ B) = ∅`.
+      let operand (e : Expr) : TypstM String := do
+        let r ← ppArg e
+        return if e.isAppOf ``Union.union then s!"({r})" else r
+      return s!"{← operand expl[0]!} inter {← operand expl[1]!}"
+    if fn == ``HasSubset.Subset then
+      let expl ← explicitArgs fn args
+      return s!"{← ppArg expl[0]!} subset.eq {← ppArg expl[1]!}"
+    -- `{γ⃗}`: the set of the elements of a list.
+    if fn == `List.toFinset then
+      return "{" ++ (← ppTypst args[args.size - 1]!) ++ "}"
+    -- `A ∖ B` on finite sets, written `A without B` in the reference.
+    if fn == ``SDiff.sdiff then
+      let expl ← explicitArgs fn args
+      return s!"({← ppArg expl[0]!} without {← ppArg expl[1]!})"
+    -- A named binder `x` of an environment is written as the variable itself.
+    if fn == `BorrowCheck.BC.Binder.named then
+      return (← ppTypst args[args.size - 1]!)
+    /- `{c | ζ^? = ζ, η ∈ η⃗}`: a comprehension over an optional value and a list,
+       elaborated as `ζ^?.toList.flatMap (fun ζ => η⃗.map (fun η => c))`. -/
+    if fn == ``List.flatMap && args.size ≥ 4 && args[args.size - 2]!.isLambda then
+      let l := args[args.size - 1]!
+      return ← lambdaBoundedTelescope args[args.size - 2]! 1 fun xs body => do
+        let x ← ppTypst xs[0]!
+        let src ← if l.isAppOf ``Option.toList then
+            pure s!"{← ppTypst l.appArg!} = {x}"
+          else pure s!"{x} in {← ppTypst l}"
+        if body.isAppOf ``List.map && body.appFn!.appArg!.isLambda then
+          let inner := body.appFn!.appArg!
+          let ys := body.appArg!
+          return ← lambdaBoundedTelescope inner 1 fun zs c => do
+            let z ← ppTypst zs[0]!
+            return "{" ++ (← ppTypst c) ++ " | " ++ src ++ ", " ++ z ++ " in " ++
+              (← ppTypst ys) ++ "}"
+        return "union.big_(" ++ src ++ ") " ++ (← ppArg body)
+    -- The concatenation `γ⃗_0 ++ … ++ γ⃗_(n-1)` of a list of lists.
+    if fn == `List.flatten then
+      return s!"#kw(\"flatten\")\\({← ppArg args[args.size - 1]!}\\)"
+    -- `{f x | x ∈ s}`
+    if fn == `Finset.image && args.size ≥ 5 && args[3]!.isLambda then
+      let s ← ppTypst args[4]!
+      return ← lambdaBoundedTelescope args[3]! 1 fun xs body => do
+        let name ← ppTypst xs[0]!
+        return "{" ++ (← ppTypst body) ++ " | " ++ name ++ " in " ++ s ++ "}"
     -- Singleton sets `{x}`: another typeclass projection, which the generic
     -- structure-projection case below would otherwise turn into
     -- `instance.singleton`. The outcome sets of the statement rules are built

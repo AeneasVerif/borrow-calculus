@@ -295,6 +295,19 @@ theorem matchCons_formed (hD : D.WellFormed) {Γ : LftCtx} {Ω Ω' : Env} {p : P
     Env.Formed D Ω' :=
   envWrite_formed hΩ ((placeProj_formed hΩ hp).matchCons hD hT) hp.toRead (by simp [Ty.shape]) hw
 
+theorem matchConsExists_formed (hD : D.WellFormed) {Γ : LftCtx} {Ω Ω' : Env} {p : Place} {c : Capa} {π : Path}
+    {T : String} {T_d : TypeDecl} {k : Nat} {αs : List (Option Lifetime)} {τs : List Ty}
+    {γs : List (Option Lifetime)} (hΩ : Env.Formed D Ω)
+    (hp : Env.PlaceProj Γ Ω p c (.adt T (αs.map LftVar.ofOpt) τs) π) (hT : D.HasTypeDecl T T_d)
+    (hw : Env.Write Ω π (.cons T k τs ((T_d.ctor k).types.map (Ty.subst (T_d.substParamsExists k αs τs γs)))) Ω') :
+    Env.Formed D Ω' := by
+  have hAdt := (Ty.Formed.adt_iff ..).mp (placeProj_formed hΩ hp)
+  refine envWrite_formed hΩ ((Ty.Formed.cons_iff ..).mpr ⟨hAdt.2, ?_⟩) hp.toRead (by simp [Ty.shape]) hw
+  simp only [List.forall_mem_map]
+  refine fun w hw => Ty.Formed.subst (hD.ctor_formed hT k w hw) ?_
+  rw [TypeDecl.substParamsExists_eq_ctorBinders]
+  exact TypeDecl.substParams_formed hAdt.2
+
 theorem matchVariants_formed {Γ : LftCtx} {Ω Ω' : Env} {p : Place} {π : Path} {T : String}
     {k : Nat} {τs : List Ty} {V : List (Option (List Ty))} {υs : List Ty} (hΩ : Env.Formed D Ω)
     (hp : Env.PlaceProj Γ Ω p .immut (.variants T τs V) π) (hlu : Variants.lookup V k = some υs)
@@ -390,28 +403,6 @@ theorem substLifetimes_formed (σ : Lifetime → Lifetime) {Ω : Env} (hΩ : Env
   simp only [Env.substLifetimes, List.mem_map, Prod.mk.injEq] at hx
   obtain ⟨⟨y, τ⟩, hy, rfl, rfl⟩ := hx
   exact (Ty.Formed.substLifetimes_iff σ τ).mpr (hΩ _ _ hy)
-
-theorem reorg_formed (hD : D.WellFormed) {Γ Γ' : LftCtx} {Ω Ω' : Env} (h : Reorg D Δ Γ Ω Γ' Ω')
-    (hΩ : Env.Formed D Ω) : Env.Formed D Ω' := by
-  induction h using Reorg.rec with
-  | refl => exact hΩ
-  | trans _ _ ih₁ ih₂ => exact ih₂ (ih₁ hΩ)
-  | endLifetimes _ _ hend _ =>
-    intro x τ' hx
-    obtain ⟨⟨y, τ⟩, hm, _, hτ⟩ := forall₂_mem hend hx
-    exact hτ.formed hD (hΩ _ _ hm)
-  | equiv _ _ => exact hΩ
-  | freshLifetime _ => exact hΩ
-  | addConstraint _ _ => exact hΩ
-  | collapseLifetimes _ _ _ _ => exact substLifetimes_formed _ hΩ
-  | substLifetimes _ _ _ eΩ => subst eΩ; exact substLifetimes_formed _ hΩ
-  | subtype hs _ => exact hs.formed hD hΩ
-  | freshSymbolic _ hp hw => exact envWrite_formed hΩ (.symbolic _ _) hp.toRead (by simp [Ty.shape]) hw
-  | addIfThenElseTrue _ hp hc _ hwf hw =>
-    exact envWrite_formed hΩ (.ifThenElse _ (placeProj_formed hΩ hp) hwf.formed hc.toShape) hp.toRead (by simp [Ty.shape]) hw
-  | addIfThenElseFalse _ hp hc _ hwf hw =>
-    exact envWrite_formed hΩ (.ifThenElse _ hwf.formed (placeProj_formed hΩ hp) hc.toShape.symm) hp.toRead
-      (by simpa [Ty.shape] using hc.toShape.symm) hw
 
 theorem fnEnv_formed {f_d : FunDecl} (hwf : f_d.WellFormed D) : Env.Formed D f_d.env := by
   intro x τ hx

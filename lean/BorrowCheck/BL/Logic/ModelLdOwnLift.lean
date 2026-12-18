@@ -27,41 +27,50 @@ variable {W C : Type} [IWorld W] [Codes W C] [DecidableEq C] {GF : BundledGFunct
 
 /-- A step of the table that keeps the route, as an update of `RegLR`. -/
 theorem updLR_step {w : W} {Xp Y : LPropI GF C}
-    (h : ∀ (o g : Finset (End C)) (ls : LSt W C) (H : NMap (Pin W C)) (V : NMap C)
+    (h : ∀ (o g P_O : Finset (End C)) (ls : LSt W C) (H : NMap (Pin W C)) (V : NMap C)
       (J : NMap (Slot × C × Finset (End C))),
-      Disjoint o g → ls.st.w = w → ls.st.O = o ∪ g → LInvV ls → Agree ls.st H V → ls.F = IssF J →
+      Disjoint o g → P_O ⊆ o → ls.st.w = w → ls.st.O = o ∪ g → LInvV ls → Agree ls.st H V → ls.F = IssF J →
       ⊢ ghost_map_auth (RegG.γH GF) (DFrac.own 1) H -∗ ghost_map_auth (RegG.γV GF) (DFrac.own 1) V -∗
-        ghost_map_auth (RegG.γF GF) (DFrac.own 1) J -∗ contents interp w ls.st -∗ RegX.X ls.st -∗ Xp g -∗
+        ghost_map_auth (RegG.γF GF) (DFrac.own 1) J -∗ contents interp w ls.st -∗ RegX.XP P_O ls.st -∗ Xp g -∗
         |==> ∃ (st' : St W C) (H' : NMap (Pin W C)) (V' : NMap C) (g' : Finset (End C)),
           ⌜LStep ls (ls.withSt st') ∧ st'.w = w ∧ st'.O = o ∪ g' ∧ Disjoint o g' ∧ st'.rt = ls.st.rt ∧
             Agree st' H' V'⌝ ∗
           ghost_map_auth (RegG.γH GF) (DFrac.own 1) H' ∗ ghost_map_auth (RegG.γV GF) (DFrac.own 1) V' ∗
-          ghost_map_auth (RegG.γF GF) (DFrac.own 1) J ∗ contents interp w st' ∗ RegX.X st' ∗ Y g') :
+          ghost_map_auth (RegG.γF GF) (DFrac.own 1) J ∗ contents interp w st' ∗ RegX.XP P_O st' ∗ Y g') :
     Xp ⊢ updLR interp w Y := by
   refine UpdG_of fun o g hd => ?_
   unfold RegLR
-  iintro ⟨⟨%ls, %H, %V, %Z, %J, %E, %hh, HH, HV, HZ, HJ, HE, HGR, Hc, HX⟩, HP⟩
-  obtain ⟨hw, hO, hL, hA, hI, hF, hE, hE1⟩ := hh
-  imod (h o g ls H V J hd hw hO hL hA hF) $$ HH HV HJ Hc HX HP with
+  iintro ⟨⟨%ls, %P_O, %H, %V, %Z, %J, %E, %hh, HH, HV, HZ, HJ, HE, HGR, Hc, HX⟩, HP⟩
+  obtain ⟨hw, hO, hdP, hL, hA, hI, hF, hE, hE1⟩ := hh
+  have hdoP : Disjoint o P_O := (Finset.disjoint_union_left.1 hdP).1
+  have hdgP : Disjoint g P_O := (Finset.disjoint_union_left.1 hdP).2
+  have hd' : Disjoint (o ∪ P_O) g := Finset.disjoint_union_left.2 ⟨hd, hdgP.symm⟩
+  have hO' : ls.st.O = (o ∪ P_O) ∪ g := by rw [hO]; ext e; simp only [Finset.mem_union]; tauto
+  imod (h (o ∪ P_O) g P_O ls H V J hd' Finset.subset_union_right hw hO' hL hA hF) $$ HH HV HJ Hc HX HP with
     ⟨%st', %H', %V', %g', %hh, HH, HV, HJ, Hc, HX, HY⟩
-  obtain ⟨hst, hw', hO', hd', hrt, hA'⟩ := hh
+  obtain ⟨hst, hw', hO'', hd'', hrt, hA'⟩ := hh
+  have hd_og' : Disjoint o g' := (Finset.disjoint_union_left.1 hd'').1
+  have hd_Pg' : Disjoint P_O g' := (Finset.disjoint_union_left.1 hd'').2
   have hG : GateLR (GF := GF) ls ⊢ GateLR (ls.withSt st') := by
     have e : (ls.withSt st').st.rt = ls.st.rt := hrt
     unfold GateLR; rw [e]; exact .rfl
   have hc : contents interp w st' ⊢ contents interp w (ls.withSt st').st := .rfl
-  have hx : RegX.X (GF := GF) st' ⊢ RegX.X (ls.withSt st').st := .rfl
+  have hx : RegX.XP (GF := GF) P_O st' ⊢ RegX.XP P_O (ls.withSt st').st := .rfl
   icases hG $$ HGR with HGR
   icases hc $$ Hc with Hc
   icases hx $$ HX with HX
   imodintro
   iexists g'
   isplitl []
-  · ipureintro; exact hd'
+  · ipureintro; exact hd_og'
   iframe HY
-  iexists ls.withSt st', H', V', Z, J, E
+  iexists ls.withSt st', P_O, H', V', Z, J, E
   iframe HH HV HZ HJ HE HGR Hc HX
   ipureintro
-  exact ⟨hw', hO', theorem_N hL hst, hA', hI, hF, hE, by show get? E 1 = some (ls.ep, st'.rt); rw [hrt]; exact hE1⟩
+  refine ⟨hw', ?_, Finset.disjoint_union_left.2 ⟨hdoP, hd_Pg'.symm⟩, theorem_N hL hst, hA', hI, hF, hE,
+    by show get? E 1 = some (ls.ep, st'.rt); rw [hrt]; exact hE1⟩
+  show st'.O = o ∪ g' ∪ P_O
+  rw [hO'']; ext e; simp only [Finset.mem_union]; tauto
 
 /-- Two final certificates of one island agree, on `RegLR`. -/
 theorem fin_agree_lawLR {w : W} {t : Slot} {c c' : C} {f f' : Finset (End C)} :
@@ -81,30 +90,30 @@ theorem fin_agree_lawLR {w : W} {t : Slot} {c c' : C} {f f' : Finset (End C)} :
 
 /-- I-16 on `RegLR`, any index. -/
 theorem fz_lvl_lawLR {w : W} {n : Nat} {t : Slot} {d : Finset Atom} {c : C} {f : Finset (End C)} {G : IProp GF}
-    (hX : ∀ ls : LSt W C, ls.st.w = w → LInvV ls → (∃ i, ls.st.get t = some i) →
-      RegX.X (GF := GF) ls.st ⊢ |==> (RegX.X ls.st ∗ G)) :
+    (hX : ∀ (P_O : Finset (End C)) (ls : LSt W C), ls.st.w = w → LInvV ls → (∃ i, ls.st.get t = some i) →
+      RegX.XP (GF := GF) P_O ls.st ⊢ |==> (RegX.XP P_O ls.st ∗ G)) :
     (embed (FzRN (GF := GF) n t d c f) : LPropI GF C) ⊢
       updLR interp w (embed iprop(FzRN (GF := GF) n t d c f ∗ G)) := by
   refine UpdG_of fun o g hd => ?_
   unfold RegLR
   rw [embed_at]
-  iintro ⟨⟨%ls, %H, %V, %Z, %J, %E, %hh, HH, HV, HZ, HJ, HE, HGR, Hc, HX⟩, %hg, #Hs⟩
+  iintro ⟨⟨%ls, %P_O, %H, %V, %Z, %J, %E, %hh, HH, HV, HZ, HJ, HE, HGR, Hc, HX⟩, %hg, #Hs⟩
   subst hg
-  obtain ⟨hw, hO, hL, hA, hI, hF, hE, hE1⟩ := hh
+  obtain ⟨hw, hO, hdP, hL, hA, hI, hF, hE, hE1⟩ := hh
   icases ct_lookup $$ HZ Hs with ⟨%hm, HZ⟩
   obtain ⟨fl, hm⟩ := hm
   have ht := hL.base.issTab _ (show (⟨n, t, d, c, f, fl⟩ : Ct C) ∈ ls.I by rw [hI]; exact hm)
   obtain ⟨i, hi⟩ := Option.ne_none_iff_exists'.1 ht
-  ihave HX := hX ls hw hL ⟨i, hi⟩ $$ HX
+  ihave HX := hX P_O ls hw hL ⟨i, hi⟩ $$ HX
   imod HX with ⟨HX, HGv⟩
   imodintro
   iexists ∅
   isplitl []
   · ipureintro; exact hd
   isplitl [HH HV HZ HJ HE HGR Hc HX]
-  · iexists ls, H, V, Z, J, E
+  · iexists ls, P_O, H, V, Z, J, E
     iframe HH HV HZ HJ HE HGR Hc HX
-    ipureintro; exact ⟨hw, hO, hL, hA, hI, hF, hE, hE1⟩
+    ipureintro; exact ⟨hw, hO, hdP, hL, hA, hI, hF, hE, hE1⟩
   · rw [embed_at]
     isplit
     · ipureintro; rfl

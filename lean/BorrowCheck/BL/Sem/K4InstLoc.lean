@@ -18,6 +18,8 @@ set_option synthInstance.maxSize 2048
 namespace BorrowCheck.BL.K4Inst
 
 open LenderLawTests (S PO at_ key ln N K1 J L0)
+open PayTests (PaysAt)
+open PayTests.Prom (payCl_iff_paysAt)
 open PayTests.Prom.T14 (t14_leHg_eq)
 
 /-- `a₂ = 1 ≤ a = 0 ≤ m = 2`, `a₂ ≤ b = 6`. -/
@@ -47,6 +49,84 @@ theorem w_dead : ∀ x : X, Worlds.dead w x = decide (x = e ∨ x = f ∨ x = g)
 theorem z_con : z = .con () 1 [] := rfl
 
 theorem base_facts : new.layout = old.layout ∧ new.pinOf = old.pinOf ∧ old.hollow (Worlds.dead w) = false := by decide
+
+noncomputable local instance (priority := high) decMatchK
+    (le : Rel (Down X) X Unit Unit) [∀ w σ τ, Decidable (le w σ τ)]
+    (v : Down X) (h h' : Head X Unit Unit) : Decidable (h.Match le v h') :=
+  match h, h' with
+  | .absurd L, k => inferInstanceAs (Decidable (k.layout = L))
+  | .none L, .absurd L' => inferInstanceAs (Decidable ((Head.none L : Head X Unit Unit).isAbsurd ∧ (Head.none L : Head X Unit Unit).layout = L'))
+  | .show T L, .absurd L' => inferInstanceAs (Decidable ((Head.show T L : Head X Unit Unit).isAbsurd ∧ (Head.show T L : Head X Unit Unit).layout = L'))
+  | .variant b alts, .absurd L' => inferInstanceAs (Decidable ((Head.variant b alts : Head X Unit Unit).isAbsurd ∧ (Head.variant b alts : Head X Unit Unit).layout = L'))
+  | .edit C P a σ L, .absurd L' => inferInstanceAs (Decidable ((Head.edit C P a σ L : Head X Unit Unit).isAbsurd ∧ (Head.edit C P a σ L : Head X Unit Unit).layout = L'))
+  | .none L, .none L' => inferInstanceAs (Decidable ((Head.none L : Head X Unit Unit).layout = L'))
+  | .show T L, .none L' => inferInstanceAs (Decidable ((Head.show T L : Head X Unit Unit).layout = L'))
+  | .variant b alts, .none L' => inferInstanceAs (Decidable ((Head.variant b alts : Head X Unit Unit).layout = L'))
+  | .edit C P a σ L, .none L' => inferInstanceAs (Decidable ((Head.edit C P a σ L : Head X Unit Unit).layout = L'))
+  | .none L, .show T' L' => inferInstanceAs (Decidable ((Head.none L : Head X Unit Unit).layout = L' ∧ ((Head.none L : Head X Unit Unit).silent (Worlds.dead v) → T'.hollow (Worlds.dead v))))
+  | .show T L, .show T' L' => inferInstanceAs (Decidable ((Head.show T L : Head X Unit Unit).layout = L' ∧ ((Head.show T L : Head X Unit Unit).silent (Worlds.dead v) → T'.hollow (Worlds.dead v))))
+  | .variant b alts, .show T' L' => inferInstanceAs (Decidable ((Head.variant b alts : Head X Unit Unit).layout = L' ∧ ((Head.variant b alts : Head X Unit Unit).silent (Worlds.dead v) → T'.hollow (Worlds.dead v))))
+  | .edit C P a σ L, .show T' L' => inferInstanceAs (Decidable ((Head.edit C P a σ L : Head X Unit Unit).layout = L' ∧ ((Head.edit C P a σ L : Head X Unit Unit).silent (Worlds.dead v) → T'.hollow (Worlds.dead v))))
+  | .variant b alts, .variant b' alts' =>
+      inferInstanceAs (Decidable (b = b' ∧ ∀ a ∈ alts, ∃ a' ∈ alts', a.1 = a'.1 ∧ List.Forall₂ (le v) a.2 a'.2))
+  | .edit C P a σ L, .edit C' P' a' σ' L' =>
+      inferInstanceAs (Decidable (L = L' ∧ le v C C' ∧ le v P' P ∧ le v σ σ' ∧ ∀ u, v ≤ u → Worlds.dead u a → Worlds.dead u a'))
+  | .none _, .variant _ _ => isFalse id
+  | .none _, .edit _ _ _ _ _ => isFalse id
+  | .show _ _, .variant _ _ => isFalse id
+  | .show _ _, .edit _ _ _ _ _ => isFalse id
+  | .variant _ _, .edit _ _ _ _ _ => isFalse id
+  | .edit _ _ _ _ _, .variant _ _ => isFalse id
+  | _, _ => Classical.dec _
+
+noncomputable local instance (priority := high) decMatchSgK
+    (Y₁ Y₂ : Rel (Down X) X Unit Unit) [∀ w σ τ, Decidable (Y₁ w σ τ)] [∀ w σ τ, Decidable (Y₂ w σ τ)]
+    (v : Down X) (h h' : Head X Unit Unit) : Decidable (PayTests.Prom.T14.MatchSg Y₁ Y₂ v h h') :=
+  match h, h' with
+  | .absurd L, k => inferInstanceAs (Decidable (k.layout = L))
+  | .none L, .absurd L' => inferInstanceAs (Decidable ((Head.none L : Head X Unit Unit).isAbsurd ∧ (Head.none L : Head X Unit Unit).layout = L'))
+  | .variant b alts, .absurd L' => inferInstanceAs (Decidable ((Head.variant b alts : Head X Unit Unit).isAbsurd ∧ (Head.variant b alts : Head X Unit Unit).layout = L'))
+  | .edit C P a σ L, .absurd L' => inferInstanceAs (Decidable ((Head.edit C P a σ L : Head X Unit Unit).isAbsurd ∧ (Head.edit C P a σ L : Head X Unit Unit).layout = L'))
+  | .variant b alts, .variant b' alts' =>
+      inferInstanceAs (Decidable (b = b' ∧ ∀ a ∈ alts, ∃ a' ∈ alts', a.1 = a'.1 ∧ List.Forall₂ (Y₂ v) a.2 a'.2))
+  | .edit C P a σ L, .edit C' P' a' σ' L' =>
+      inferInstanceAs (Decidable (L = L' ∧ Y₂ v C C' ∧ P.layout = P'.layout ∧ Y₁ v P' P ∧ Y₂ v σ σ' ∧
+        (∀ u, v ≤ u → Worlds.dead u a → Worlds.dead u a') ∧ (∀ u, v ≤ u → Worlds.dead u a → Y₁ u C C') ∧
+        PayCl Y₁ v σ σ'))
+  | .none _, .none _ => isFalse id
+  | .none _, .variant _ _ => isFalse id
+  | .none _, .edit _ _ _ _ _ => isFalse id
+  | .variant _ _, .none _ => isFalse id
+  | .variant _ _, .edit _ _ _ _ _ => isFalse id
+  | .edit _ _ _ _ _, .none _ => isFalse id
+  | .edit _ _ _ _ _, .variant _ _ => isFalse id
+  | _, _ => Classical.dec _
+
+noncomputable local instance (priority := high) decMatchRgK
+    (Y₁ Y₂ : Rel (Down X) X Unit Unit) [∀ w σ τ, Decidable (Y₁ w σ τ)] [∀ w σ τ, Decidable (Y₂ w σ τ)]
+    (v : Down X) (h h' : Head X Unit Unit) : Decidable (PayTests.Prom.T14.MatchRg Y₁ Y₂ v h h') :=
+  inferInstanceAs (Decidable ((h'.hollow (Worlds.dead v) ∧ h.layout = h'.layout) ∨ PayTests.Prom.T14.MatchSg Y₁ Y₂ v h h'))
+
+noncomputable local instance (priority := high) decQNgK :
+    ∀ n b w σ τ, Decidable (PayTests.Prom.T14.qNg (W := Down X) (A := X) (K := Unit) (B := Unit) n b w σ τ)
+  | 0, _, _, _, _ => instDecidableFalse
+  | n + 1, true, w, σ, τ =>
+    have := decQNgK n
+    if h : σ.NomFree ∧ τ.NomFree then
+      decidable_of_iff ((∀ v, w ≤ v → (σ.hd (Worlds.dead v)).Match (PayTests.Prom.T14.qNg n true) v (τ.hd (Worlds.dead v)) ∧
+          PayTests.Prom.T14.MatchRg (PayTests.Prom.T14.qNg n true) (PayTests.Prom.T14.qNg n false) v
+            (σ.hdR (Worlds.dead v)) (τ.hdR (Worlds.dead v))) ∧
+          ∀ v, w ≤ v → PaysAt (PayTests.Prom.T14.qNg n true) v σ τ)
+        (and_congr Iff.rfl (payCl_iff_paysAt h.1 h.2).symm)
+    else Classical.dec _
+  | n + 1, false, w, σ, τ =>
+    have := decQNgK n
+    decidable_of_iff (∀ v, w ≤ v → PayTests.Prom.T14.MatchRg (PayTests.Prom.T14.qNg n true) (PayTests.Prom.T14.qNg n false) v
+      (σ.hdR (Worlds.dead v)) (τ.hdR (Worlds.dead v))) Iff.rfl
+
+noncomputable local instance (priority := high) decLeHgK (w : Down X) (σ τ : S X) :
+    Decidable (PayTests.Prom.T14.LeHg w σ τ) :=
+  if h : σ.NomFree ∧ τ.NomFree then decidable_of_iff _ (PayTests.Prom.T14.qNg_iff le_rfl h.1 h.2).1 else Classical.dec _
 
 /-! The hand instance (`a' = a`, `a'' = a₂`). -/
 

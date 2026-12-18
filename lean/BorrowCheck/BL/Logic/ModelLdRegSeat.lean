@@ -32,7 +32,7 @@ theorem invSeat2_take {lvl : Slot → ℚ} {ls : LSt W C} (hI : InvSeat2 lvl ls.
   exact ⟨h1.s1, h1.s2, h1.s3, s4_upd hI hp.2.1
     (St.get_upd (i' := { i with stage := P.after c₀ f, keyed := P.keyedAfter i.keyed }) hp.2.1 rfl) rfl rfl⟩
 
-variable {GF : BundledGFunctors} [RegG GF W C]
+variable {GF : BundledGFunctors} [RegG GF W C] [RegXExtra GF W C]
 
 /-- The obligation of a `take` at the seats on the lodger's model. -/
 theorem seat_take_oblL (l : ℚ) {ls : LSt W C} {s : Slot} {i : Isl C} {P : Port C} {c₀ : C} {f : Finset (End C)}
@@ -84,6 +84,16 @@ theorem lvl_of_getL {st : St W C} {s : Slot} {i : Isl C} (hi : st.get s = some i
     · ipureintro; exact ⟨hI, hD⟩
     · iexact HL
   · iexists lp; iapply (lvlAll_elim (GF := GF) (l := lp.1) (p := lp.2) hlp); iexact HL
+
+/-- `lvl_of_getL` lifted to `XP`. -/
+theorem lvl_of_getLP {P_O : Finset (End C)} {st : St W C} {s : Slot} {i : Isl C} (hi : st.get s = some i) :
+    (@RegX.XP GF W C _ _ _ regXSeat P_O st) ⊢
+      |==> ((@RegX.XP GF W C _ _ _ regXSeat P_O st) ∗ ∃ lp : ℚ × C, LvlM (GF := GF) (W := W) s lp.1 lp.2) := by
+  rw [regXSeat_XP]
+  iintro ⟨HX, HE⟩
+  imod (lvl_of_getL hi) $$ HX with ⟨HX, Hl⟩
+  imodintro
+  iframe HX HE Hl
 
 variable [RegLG GF C] [LienLaws W C]
 

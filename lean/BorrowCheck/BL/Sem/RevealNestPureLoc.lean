@@ -81,7 +81,7 @@ theorem _root_.BorrowCheck.BL.Share.NarrowPathL.cellsNodupL {U : Share A K B} {p
     (h : U.NarrowPathL p) : U.CellsNodupL p := by
   induction h with
   | here _ hd => exact .here hd
-  | nom _ hd => exact .nom hd
+  | nom _ _ hd => exact .nom hd
   | field h _ ih => exact .field h ih
   | cfield h _ ih => exact .cfield h ih
   | box _ _ _ ih => exact .box ih
@@ -148,7 +148,7 @@ theorem pins_endsAt {X X' Tr : Share CAtom K B} {ℓ : Loc} {p : List NStep} {k 
     obtain ⟨Y', h1, h2⟩ := pins_endsAt hX hE (Y := σ') h
     exact ⟨.pin y Y', .pin h1, .pin h2⟩
   | .val _, h | .empty _, h | .tuple _, h | .variant _ _, h | .ptr _ _, h | .none _, h | .life _ _ _, h
-  | .nom _ _ _ _, h | .fn _ _ _, h => by dsimp only [Share.unpin] at h; subst h; exact ⟨X', hX, hE⟩
+  | .nom _ _ _ _, h | .fn _ _ _, h | .ex _ _, h => by dsimp only [Share.unpin] at h; subst h; exact ⟨X', hX, hE⟩
 
 end Pins
 

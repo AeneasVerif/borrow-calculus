@@ -37,6 +37,7 @@ inductive Share.NarrowPathL : Share A K B → List NStep → Prop
   | here {b : B} {alts : List (Nat × List (Share A K B))} : alts ≠ [] → (alts.map Prod.fst).Nodup →
       NarrowPathL (.variant b alts) []
   | nom {b : B} {kc : K} {ats : List A} {σs : List (Share A K B)} :
+      NomAlt.allZero (Leaf.unfoldEx b kc ats σs) = true →
       Leaf.unfold b kc ats σs ≠ [] → ((Leaf.unfold b kc ats σs).map Prod.fst).Nodup → NarrowPathL (.nom b kc ats σs) []
   | field {σs : List (Share A K B)} {i : Nat} {p : List NStep} (h : i < σs.length) :
       NarrowPathL σs[i] p → NarrowPathL (.tuple σs) (.field i :: p)
@@ -56,7 +57,7 @@ inductive Share.NarrowPathL : Share A K B → List NStep → Prop
 
 def Share.IsCell : Share A K B → Prop
   | .variant _ alts => alts ≠ []
-  | .nom b kc ats σs => Leaf.unfold b kc ats σs ≠ []
+  | .nom b kc ats σs => NomAlt.allZero (Leaf.unfoldEx b kc ats σs) = true ∧ Leaf.unfold b kc ats σs ≠ []
   | _ => False
 
 end Path

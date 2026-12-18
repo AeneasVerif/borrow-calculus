@@ -14,7 +14,8 @@ namespace BorrowCheck.BL.RawI
 open Iris Iris.BI Timed IslandsI
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)]
+  [IslandsExTok GF] [LeafI GF K]
   [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
 
 local notation "T" => tProp GF (LCode Loc K B)
@@ -30,7 +31,7 @@ theorem ownVI_val_elim {k : K} {v : Val} :
   · ihave ⟨%R, %hR, #Hle⟩ := (satV_open (GF := GF) (Loc := Loc) (σ := σ) (τ := .val k)) $$ HS
     obtain ⟨hRv, hvoid, hval, -⟩ := hR.valHead hw
     have hwR : ∀ d, R.Whnf d := by
-      cases R <;> first | exact fun _ => ⟨.inl trivial, id⟩ | exact fun _ => Share.whnf_fn | exact hRv.elim
+      cases R <;> first | exact fun _ => ⟨.inl trivial, id⟩ | exact hRv.elim
     ihave %h := leS_val_inv (GF := GF) (Loc := Loc) (σ := R) (k := k) hwR $$ Hle
     rcases h with hv | ⟨k', rfl, hk⟩
     · iexfalso; iapply (valI_void (GF := GF) (Loc := Loc) (hvoid hv)); iexact HV

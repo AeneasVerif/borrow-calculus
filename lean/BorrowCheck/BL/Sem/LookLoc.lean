@@ -18,7 +18,7 @@ open Islands2 (Codes)
 open Worlds (dead dead_mono)
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
 
 local notation "T" => tProp GF (LCode Loc K B)
 
@@ -724,7 +724,7 @@ private theorem inert_not_variant {h : Head CAtom K B} {b' : B} {alts : List (Na
     (hi : Head.Inert h) (m : h.MatchR LeR w (.variant b' alts)) : False := by
   rcases m with ⟨m, -⟩ | m
   · simp [Head.hollow] at m
-  · rcases hi with ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, _, rfl⟩ <;>
+  · rcases hi with ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, _, rfl⟩ | ⟨_, _, _, rfl⟩ <;>
     simp [Head.MatchS] at m
 
 /-- SHAPE at the cell: a realised witness node facing a variant head is a variant, or the look passes it. -/
@@ -785,7 +785,7 @@ theorem lookInv_none_false {Lx : Slot → (Share CAtom K B × Loc) → Prop} {Dx
       rcases leR_iff.1 hle w le_rfl with ⟨h, -⟩ | m
       · exact h
       · revert m; generalize (Share.hdR (dead w) V : Head CAtom K B) = h
-        cases h <;> simp [Share.hdR, Head.MatchR, Head.MatchS, Head.isAbsurd]
+        cases h <;> simp [Share.hdR, Head.MatchS, Head.isAbsurd]
   induction hl generalizing old with
   | nil =>
     cases hG

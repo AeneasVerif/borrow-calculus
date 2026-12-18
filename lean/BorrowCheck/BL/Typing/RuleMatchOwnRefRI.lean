@@ -24,21 +24,23 @@ open BorrowCheck.PL.Logic (PLHeapGS WpGS stateInterp)
 open Iris Iris.BI
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-variable [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI]
-  [IslandsO GF CI interpI] [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI]
+variable [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI]
+  [IslandsO GF CI interpI] [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
+  [IslandsIdx GF CI interpI] [IslandsIdxW GF CI interpI] [IslandsIdxHead GF CI interpI]
   [IslandsFin GF CI interpI]
 
 /-- THE MIDDLE OF CASE 3, proved. -/
 theorem ownRefMiddleR
     [RdrSwitch GF PLoc PL.Value BCK BC.Shape interpI]
     [IslandsIdxDead GF CI interpI] : OwnRefMiddle GF D := by
-  intro Γ ι T T_d αs τs τ_l P Pi ss a S ℓ g hD hT hlen hne hLP hF hV
+  intro Γ ι T T_d αs τs τ_l P Pi ss a S ℓ g hD hT hlen hne hz hLP hF hV
   rw [shareIn_shrLoan]
   iintro ⟨#HL, HR, HS, HO⟩
   ihave ⟨%n, HRn, Hback⟩ := (rdI_index (GF := GF) (Loc := PLoc) (K := BCK) (B := BC.Shape) (Val := PL.Value)) $$ HR
   ihave Hd := (lives_deadAll (GF := GF) (ι := ι) (Γ := Γ)) $$ HL
-  ihave Hl := (lives_aliveAll (GF := GF) (ι := ι) (Γ := Γ)) $$ HL
-  imod (matchOwn_midR (Val := PL.Value) (n := n) (S := S) (g := g) (ι := ι) (A := ι.lft (LftVar.toFree? a)) (ℓ := ℓ) hD hT hlen (loanPathP_getAtG hLP hF) hne
+  ihave Hl := (lives_openableAll (GF := GF) (ι := ι) (Γ := Γ)) $$ HL
+  imod (matchOwn_midR (Val := PL.Value) (n := n) (S := S) (g := g) (ι := ι) (A := ι.lft (LftVar.toFree? a)) (ℓ := ℓ) hD hT hlen (loanPathP_getAtG hLP hF) hne hz
     (loanPathP_pathAts hLP hF hV) (loanPathP_keyAfterRef hLP)) $$ [HRn Hd Hl HS HO]
     with ⟨HRn, HS, %k, %vs, %v, %⟨hk, hr, hc⟩, %U', %hU', HO⟩
   · isplitl [HRn]; iexact HRn; isplitl [Hd]; iexact Hd; isplitl [Hl]; iexact Hl; isplitl [HS]; iexact HS; iexact HO
@@ -64,14 +66,15 @@ theorem stmtI_matchOwnRef
     {αs : List (Option Lifetime)} {σ : Subst} {Ωs : (k : Nat) → k ∈ branches → Env}
     {Outs : (k : Nat) → k ∈ branches → Set Outcome}
     (h₁ : s = .match p branches) (hp : O.ok Γ Ω p .immut (.adt T (αs.map LftVar.ofOpt) τs) π)
-    (hT : D.HasTypeDecl T T_d) (hcov : ∀ n < T_d.constructors.length, n ∈ branches) (hσ : σ = T_d.substParams αs τs)
+    (hT : D.HasTypeDecl T T_d) (hz : ∀ C ∈ T_d.constructors, C.exists = [])
+    (hcov : ∀ n < T_d.constructors.length, n ∈ branches) (hσ : σ = T_d.substParams αs τs)
     (hw : ∀ k (hk : k ∈ branches), Env.Write Ω π (.cons T k τs ((T_d.ctor k).types.map (Ty.subst σ))) (Ωs k hk))
     (hsub : ∀ k (hk : k ∈ branches), Outs k hk ⊆ Out)
     (hb : ∀ k (hk : k ∈ branches), SemBI GF D hD Δ Γ (Ωs k hk) branches[k] (Outs k hk))
     (hml : MatchOwnOkP O.ok Γ Ω p π (.adt T (αs.map LftVar.ofOpt) τs))
     (hwf : ∀ k (hk : k ∈ branches), Env.WellFormed D Δ (Ωs k hk)) :
     SemSI GF D hD Δ Γ Ω s Out :=
-  stmtI_matchOwnRefMid O ts hE ownRefMiddleR h₁ hp hT hcov hσ hw hsub hb hml hwf
+  stmtI_matchOwnRefMid O ts hE ownRefMiddleR h₁ hp hT hz hcov hσ hw hsub hb hml hwf
 
 /--
 info: 'BorrowCheck.BL.RulesI.stmtI_matchOwnRef' depends on axioms: [propext, Classical.choice, Quot.sound]

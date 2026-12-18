@@ -50,7 +50,7 @@ theorem LInvV.issue_key {ls : LSt W C} (hL : LInvV ls) {z : Ct C} (hz : ls.Cur z
     (he : End.key t m k p ∈ z.f) (hta : ¬ dead ls.st.w t.atom) :
     ∃ ft, LStep ls { ls with I := insert ⟨ls.ep, t, insert t.atom z.d, k, ft, .child⟩ ls.I } := by
   obtain ⟨j, hj, hkd, hke, ho⟩ := hL.base.inv.part.key_agree t m k p (hL.inFp hz he)
-  obtain ⟨ct, ft, hct⟩ := HS.of_inPlace ho fun hg => hta ((hL.base.inv.live t j hj).1 hg hkd)
+  obtain ⟨ct, ft, hct⟩ := HS.of_inPlace ho fun hg => hta ((hL.base.inv.live t j hj).1 hg (.inl hkd))
   have hjk : j.kind = .key m ∧ j.code = k := by
     unfold Isl.keyEnd at hke; split at hke <;> cases hke; exact ⟨‹_›, rfl⟩
   have hct' : ct = k := (hL.base.exactAll t j ct ft hj hct).trans hjk.2

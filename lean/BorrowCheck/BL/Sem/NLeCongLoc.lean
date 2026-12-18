@@ -126,7 +126,7 @@ private theorem forall₂_set {w : World} : ∀ {ρs : List (Share CAtom K B)} {
   | ρ :: ρs, i + 1, _, h => .cons (leHf_refl w ρ) (forall₂_set fun hi => h (by simpa using hi))
 
 private theorem fields_set {L : Slot → LCode Loc K B → Prop} {D : Atom → Prop} {fl : Nat → Loc}
-    {σs ρs : List (Share CAtom K B)} {i : Nat} {σ' r : Share CAtom K B} (hl : ρs.length = σs.length)
+    {σs ρs : List (Share CAtom K B)} {i : Nat} {σ' r : Share CAtom K B}
     (hs : ∀ j (h₁ : j < σs.length) (h₂ : j < ρs.length),
       Codes.unf (W := World) L D ((σs[j], fl j) : LCode Loc K B) (ρs[j], fl j))
     (hr : Codes.unf (W := World) L D ((σ', fl i) : LCode Loc K B) (r, fl i)) :
@@ -146,7 +146,7 @@ theorem unfLe_tupleSet {σs : List (Share CAtom K B)} {i : Nat} {σ' : Share CAt
   obtain ⟨ρs, rfl, hl, hs⟩ := ResLaws.inv_tuple hR
   obtain ⟨R'', h'', hle⟩ := h L D hL hF hD hd _ (hs i hi (hl ▸ hi))
   obtain ⟨_, rfl⟩ := unf_at h''
-  refine ⟨_, ResLaws.con_tuple (by simp [hl]) (fields_set hl hs h''), fun v hv => le_of rfl
+  refine ⟨_, ResLaws.con_tuple (by simp [hl]) (fields_set hs h''), fun v hv => le_of rfl
     (leHf_tuple (forall₂_set fun _ => (hle v hv).2))⟩
 
 /-- A field of a constructor. -/
@@ -158,13 +158,26 @@ theorem unfLe_conSet {b : B} {n : Nat} {σs : List (Share CAtom K B)} {i : Nat} 
   obtain ⟨ρs, rfl, hl, hs⟩ := ResLaws.inv_con hR
   obtain ⟨R'', h'', hle⟩ := h L D hL hF hD hd _ (hs i hi (hl ▸ hi))
   obtain ⟨_, rfl⟩ := unf_at h''
-  refine ⟨_, ResLaws.con_con (by simp [hl]) (fields_set hl hs h''), fun v hv => le_of rfl
+  refine ⟨_, ResLaws.con_con (by simp [hl]) (fields_set hs h''), fun v hv => le_of rfl
     (leHf_con (forall₂_set fun _ => (hle v hv).2))⟩
+
+/-- A field of an existential constructor. -/
+theorem unfLe_exConSet {ats : List CAtom} {b : B} {n : Nat} {σs : List (Share CAtom K B)} {i : Nat}
+    {σ' : Share CAtom K B} {ℓ : Loc} (hi : i < σs.length)
+    (h : UnfLe L₀ D₀ w ((σ', LocGeom.cfield ℓ n i) : LCode Loc K B) (σs[i], LocGeom.cfield ℓ n i)) :
+    UnfLe L₀ D₀ w ((.ex ats (.variant b [(n, σs.set i σ')]), ℓ) : LCode Loc K B)
+      (.ex ats (.variant b [(n, σs)]), ℓ) :=
+  fun L D hL hF hD hd R hR => by
+  obtain ⟨ρs, rfl, hl, hs⟩ := ResLaws.inv_exCon hR
+  obtain ⟨R'', h'', hle⟩ := h L D hL hF hD hd _ (hs i hi (hl ▸ hi))
+  obtain ⟨_, rfl⟩ := unf_at h''
+  refine ⟨_, ResLaws.con_ex (by simp [hl]) (fields_set hs h''), fun v hv => le_of rfl
+    (leHf_ex_con (forall₂_set fun _ => (hle v hv).2))⟩
 
 /-- A dead claim gives way to the certified content it pulls, below its promise. -/
 theorem unfLe_pull {t : Slot} {P : Share CAtom K B} {ℓ : Loc} {c₀ R₀ : LCode Loc K B}
     {L₁ : Slot → LCode Loc K B → Prop} {D₁ : Atom → Prop} (hL₁ : ∀ t c, L₁ t c → L₀ t c) (hD₁ : ∀ a, D₁ a → D₀ a)
-    (hc : L₀ t c₀) (ht : D₀ t.atom) (hR₀ : Codes.unf (W := World) L₁ D₁ c₀ R₀)
+    (hc : L₀ t c₀) (hR₀ : Codes.unf (W := World) L₁ D₁ c₀ R₀)
     (hle : ∀ v, w ≤ v → Codes.le (W := World) v R₀ (P, ℓ)) :
     UnfLe L₀ D₀ w c₀ ((.life .none t P, ℓ) : LCode Loc K B) := fun L D hL hF hD hd R hR => by
   rcases ResLaws.inv_none hR with rfl | ⟨c', -, hc', -, -, -, h'⟩
@@ -235,6 +248,12 @@ theorem nle_conSet {b : B} {n : Nat} {σs : List (Share CAtom K B)} {i : Nat} {�
     NLe (GF := GF) ((σ', LocGeom.cfield ℓ n i) : LCode Loc K B) (σs[i], LocGeom.cfield ℓ n i) ⊢@{T}
       NLe (.variant b [(n, σs.set i σ')], ℓ) (.variant b [(n, σs)], ℓ) := nle_ctx (unfLe_conSet hi)
 
+theorem nle_exConSet {ats : List CAtom} {b : B} {n : Nat} {σs : List (Share CAtom K B)} {i : Nat}
+    {σ' : Share CAtom K B} {ℓ : Loc} (hi : i < σs.length) :
+    NLe (GF := GF) ((σ', LocGeom.cfield ℓ n i) : LCode Loc K B) (σs[i], LocGeom.cfield ℓ n i) ⊢@{T}
+      NLe (.ex ats (.variant b [(n, σs.set i σ')]), ℓ) (.ex ats (.variant b [(n, σs)]), ℓ) :=
+  nle_ctx (unfLe_exConSet hi)
+
 /-- NORM-SAT, pull: a dead claim, the certificate of its island and the content below the promise after unfolding. -/
 theorem nle_pull {t : Slot} {P : Share CAtom K B} {ℓ : Loc} {c₀ : LCode Loc K B} {f : Finset (Islands2.End (LCode Loc K B))} :
     dead t.atom ∗ liftI (IslandsTok.FinR t c₀ f) ∗ leU c₀ (P, ℓ) ⊢@{T} NLe c₀ (.life .none t P, ℓ) := by
@@ -253,7 +272,7 @@ theorem nle_pull {t : Slot} {P : Share CAtom K B} {ℓ : Loc} {c₀ : LCode Loc 
       fact fun w => UnfLe (finOf ((t, c₀, f) :: Zs)) (· ∈ t.atom :: Ds) w c₀ ((.life .none t P, ℓ) : LCode Loc K B) :=
     fact_mono fun _ h => unfLe_pull (L₁ := fun t c => ∃ f, (t, c, f) ∈ Zs) (D₁ := (· ∈ Ds))
       (fun _ _ ⟨g, hg⟩ => ⟨g, List.mem_cons_of_mem _ hg⟩) (fun _ h => List.mem_cons_of_mem _ h)
-      ⟨f, List.mem_cons_self⟩ List.mem_cons_self hR fun _ hv => Laws.le_mono hv h
+      ⟨f, List.mem_cons_self⟩ hR fun _ hv => Laws.le_mono hv h
   ihave H := hm $$ Hle
   iexact H
 

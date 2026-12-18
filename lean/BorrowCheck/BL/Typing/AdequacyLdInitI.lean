@@ -31,7 +31,7 @@ theorem clLR_initRdI (w : World) (hs : Supp w) :
   unfold ClLR InitLR
   iintro ⟨HH, HV, HZ, HJ, HE, HL⟩
   have hx : ghost_map_auth (RegG.γL GF) (DFrac.own 1) (∅ : Islands2.NMap (ℚ × C)) ⊢
-      Islands2.RegX.XInit (GF := GF) (C := C) w := .rfl
+      Islands2.RegX.XPInit (GF := GF) (C := C) w := sep_emp.2
   icases hx $$ HL with HL
   imod (Islands2.Lodger.regLR_init (ii interp) w) $$ [HH HV HZ HJ HE HL] with ⟨HR, HW⟩
   · iframe

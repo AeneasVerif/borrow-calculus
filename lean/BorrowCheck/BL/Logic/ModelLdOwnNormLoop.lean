@@ -21,9 +21,14 @@ namespace Lodger
 variable {W C : Type} [IWorld W] [Codes W C] [DecidableEq C] {GF : BundledGFunctors} [RegG GF W C] [RegX GF W C]
   [RegLG GF C] [Liens W C] [Laws W C] [LienLaws W C] {interp : C → W → LPropI GF C}
 
+/-- Parameterized dead end: a claim or show end carrying its extra resource `Gc t` / `Gs t`. -/
+def DeadEndR (Gc Gs : Slot → IProp GF) (t : Slot) (q : C) : LPropI GF C :=
+  iprop(tok (End.claim t q) (Gc t) ∨ tok (End.show t q) (Gs t))
+
 theorem norm_loopLRK {w : W} (Rel : C → C → IProp GF) (hRt : ∀ a b c, Rel a b ∗ Rel b c ⊢ Rel a c)
     (Q N : C → LPropI GF C) (Pl : C → C → Slot → LPropI GF C)
-    (PlF : C → C → Slot → C → Finset (End C) → LPropI GF C) (G' : Slot → C → C → Finset (End C) → IProp GF)
+    (PlF : C → C → Slot → C → Finset (End C) → LPropI GF C)
+    (Gc Gs : Slot → IProp GF) (G' : Slot → C → C → Finset (End C) → IProp GF)
     (hPl : ∀ c q t c₀ f₀, Pl c q t ∗ (fun f => iprop(⌜f = f₀⌝ ∧ (interp c₀ w f ∗ G' t q c₀ f ∗ SatCert w q c₀ ∗
       FinM (GF := GF) (W := W) t c₀ f₀))) ⊢
       ∃ c', embed (Rel c' c) ∗ Q c')
@@ -33,15 +38,15 @@ theorem norm_loopLRK {w : W} (Rel : C → C → IProp GF) (hRt : ∀ a b c, Rel 
     (hPlS : ∀ c q t f₁, PlS c q t ∗
       (fun f => iprop(⌜f = f₁⌝ ∧ (interp q w f ∗ G' t q q f ∗ SatCert w q q))) ⊢ ∃ c', embed (Rel c' c) ∗ Q c')
     (hG : ∀ c, Q c ⊢ iprop(∃ d : C, embed (Rel d c) ∗ (N d ∨ ∃ (t : Slot) (q : C), ⌜dead w t.atom⌝ ∧
-      ((DeadEnd t q ∗ (Pl d q t ∨ ∃ (c₁ : C) (f₁ : Finset (End C)),
+      ((DeadEndR Gc Gs t q ∗ (Pl d q t ∨ ∃ (c₁ : C) (f₁ : Finset (End C)),
         embed (FinM (GF := GF) (W := W) t c₁ f₁) ∗ PlF d q t c₁ f₁)) ∨
-       (tok (End.show t q) emp ∗ PlS d q t)))))
-    (hXc : ∀ (t : Slot) (q : C) (ls : LSt W C) (i : Isl C) (c₀ : C) (f : Finset (End C)), LInvV ls →
-      ls.st.TakePre t i .claim c₀ f → i.prom = q →
-      RegX.X (GF := GF) ls.st ⊢ |==> (RegX.X (ls.st.take t i .claim c₀ f) ∗ G' t q c₀ f))
-    (hXs : ∀ (t : Slot) (q : C) (ls : LSt W C) (i : Isl C) (c₀ : C) (f : Finset (End C)), LInvV ls →
-      ls.st.TakePre t i .shown c₀ f → i.code = q →
-      RegX.X (GF := GF) ls.st ⊢ |==> (RegX.X (ls.st.take t i .shown c₀ f) ∗ G' t q c₀ f)) :
+       (tok (End.show t q) (Gs t) ∗ PlS d q t)))))
+    (hXc : ∀ (t : Slot) (q : C) (P_O : Finset (End C)) (ls : LSt W C) (i : Isl C) (c₀ : C) (f : Finset (End C)),
+      LInvV ls → ls.st.TakePre t i .claim c₀ f → i.prom = q → Disjoint (Port.toks t i .claim) P_O → P_O ⊆ ls.st.O →
+      RegX.XP (GF := GF) P_O ls.st ∗ Gc t ⊢ |==> (RegX.XP P_O (ls.st.take t i .claim c₀ f) ∗ G' t q c₀ f))
+    (hXs : ∀ (t : Slot) (q : C) (P_O : Finset (End C)) (ls : LSt W C) (i : Isl C) (c₀ : C) (f : Finset (End C)),
+      LInvV ls → ls.st.TakePre t i .shown c₀ f → i.code = q → Disjoint (Port.toks t i .shown) P_O → P_O ⊆ ls.st.O →
+      RegX.XP (GF := GF) P_O ls.st ∗ Gs t ⊢ |==> (RegX.XP P_O (ls.st.take t i .shown c₀ f) ∗ G' t q c₀ f)) :
     ∀ (n : Nat) (o f : Finset (End C)) (c : C), Disjoint o f →
       RegLRN interp w (o ∪ f) n ∗ Q c f ⊢
         |==> ∃ f', ⌜Disjoint o f'⌝ ∗ RegLR interp w (o ∪ f') ∗
@@ -96,9 +101,9 @@ theorem norm_loopLRK {w : W} (Rel : C → C → IProp GF) (hRt : ∀ a b c, Rel 
   icases HT with (HT | HT)
   rotate_left
   · irevert Hrc
-    iapply (sep_elim_at (P := tok (End.show t q) emp) (f := f) fun f₁ f₂ hf hd₁₂ => ?_ : _ ⊢ _ -∗ _) $$ HT HR
+    iapply (sep_elim_at (P := tok (End.show t q) (Gs t)) (f := f) fun f₁ f₂ hf hd₁₂ => ?_ : _ ⊢ _ -∗ _) $$ HT HR
     rw [tok_at]
-    iintro ⟨⟨%h₁, -⟩, HP⟩ HR Hrc
+    iintro ⟨⟨%h₁, HGs⟩, HP⟩ HR Hrc
     subst h₁
     have hdo : Disjoint (o ∪ f₂) {End.show t q} := by
       rw [Finset.disjoint_union_left]
@@ -111,9 +116,11 @@ theorem norm_loopLRK {w : W} (Rel : C → C → IProp GF) (hRt : ∀ a b c, Rel 
     imod (issue_regLRN (O := o ∪ f₂ ∪ {End.show t q}) (q := q) htd (.inr rfl) (by simp)) $$ HR with ⟨%k₁, %g₁, %hk, HR, #Hf⟩
     have hq := hk rfl
     subst hq
-    imod deadEnd_openLR (o := o ∪ f₂) (K := some (k₁, g₁)) htd (.inr rfl) hdo (hXc t k₁) (hXs t k₁) $$ [HR Hf] with
+    imod deadEnd_openLR (o := o ∪ f₂) (K := some (k₁, g₁)) (Gc := Gc t) (Gs := Gs t) htd (.inr rfl) hdo (hXc t k₁) (hXs t k₁) $$ [HR Hf HGs] with
       ⟨%c₀, %f₃, %m, %hm, HR, Hi⟩
-    · iframe HR; unfold FinO; iexact Hf
+    · have hne : End.show t k₁ ≠ End.claim t k₁ := by intro h; cases h
+      simp only [hne, ↓reduceIte]
+      iframe HR HGs; unfold FinO; iexact Hf
     obtain ⟨hd₃, hmn, hK⟩ := hm
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (hK _ rfl)
     have hd23 : Disjoint f₂ g₁ := Finset.disjoint_of_subset_left Finset.subset_union_right hd₃
@@ -131,16 +138,17 @@ theorem norm_loopLRK {w : W} (Rel : C → C → IProp GF) (hRt : ∀ a b c, Rel 
     iapply (hRt c' c c₁)
     iframe
   irevert Hrc
-  iapply (sep_elim_at (P := DeadEnd t q) (f := f) fun f₁ f₂ hf hd₁₂ => ?_ : _ ⊢ _ -∗ _) $$ HT HR
-  unfold DeadEnd
+  iapply (sep_elim_at (P := DeadEndR Gc Gs t q) (f := f) fun f₁ f₂ hf hd₁₂ => ?_ : _ ⊢ _ -∗ _) $$ HT HR
+  unfold DeadEndR
   rw [or_at, tok_at, tok_at]
   have key : ∀ e, (e = End.claim t q ∨ e = End.show t q) →
-      ((iprop(⌜f₁ = {e}⌝ ∧ emp) : IProp GF) ∗ iprop(Pl c q t ∨ ∃ (c₁ : C) (f₁ : Finset (End C)),
-        embed (FinM (GF := GF) (W := W) t c₁ f₁) ∗ PlF c q t c₁ f₁) f₂ ⊢ RegLRN interp w (o ∪ f) n -∗
+      ((iprop(⌜f₁ = {e}⌝ ∧ (if e = End.claim t q then Gc t else Gs t)) : IProp GF) ∗
+        iprop(Pl c q t ∨ ∃ (c₁ : C) (f₁ : Finset (End C)),
+          embed (FinM (GF := GF) (W := W) t c₁ f₁) ∗ PlF c q t c₁ f₁) f₂ ⊢ RegLRN interp w (o ∪ f) n -∗
         Rel c c₁ -∗ |==> ∃ f', ⌜Disjoint o f'⌝ ∗ RegLR interp w (o ∪ f') ∗
           (iprop(∃ c' : C, embed (Rel c' c₁) ∗ N c') : LPropI GF C) f') := by
     intro e he
-    iintro ⟨⟨%h₁, -⟩, HP⟩ HR Hrc
+    iintro ⟨⟨%h₁, HG0⟩, HP⟩ HR Hrc
     subst h₁
     have hdo : Disjoint (o ∪ f₂) {e} := by
       rw [Finset.disjoint_union_left]
@@ -153,9 +161,9 @@ theorem norm_loopLRK {w : W} (Rel : C → C → IProp GF) (hRt : ∀ a b c, Rel 
     rw [or_at]
     icases HP with (HP | HP)
     · imod (issue_regLRN (O := o ∪ f₂ ∪ {e}) htd he (by simp)) $$ HR with ⟨%k₁, %g₁, %-, HR, #Hf⟩
-      imod deadEnd_openLR (o := o ∪ f₂) (K := some (k₁, g₁)) htd he hdo (hXc t q) (hXs t q) $$ [HR Hf] with
+      imod deadEnd_openLR (o := o ∪ f₂) (K := some (k₁, g₁)) (Gc := Gc t) (Gs := Gs t) htd he hdo (hXc t q) (hXs t q) $$ [HR Hf HG0] with
         ⟨%c₀, %f₃, %m, %hm, HR, Hi⟩
-      · iframe HR; unfold FinO; iexact Hf
+      · iframe HR HG0; unfold FinO; iexact Hf
       obtain ⟨hd₃, hmn, hK⟩ := hm
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (hK _ rfl)
       have hd23 : Disjoint f₂ g₁ := Finset.disjoint_of_subset_left Finset.subset_union_right hd₃
@@ -175,9 +183,9 @@ theorem norm_loopLRK {w : W} (Rel : C → C → IProp GF) (hRt : ∀ a b c, Rel 
     · icases exists_at.1 $$ HP with ⟨%k₁, HP⟩
       icases exists_at.1 $$ HP with ⟨%g₁, HP⟩
       icases embed_sep_at $$ HP with ⟨#Hf, HP⟩
-      imod deadEnd_openLR (o := o ∪ f₂) (K := some (k₁, g₁)) htd he hdo (hXc t q) (hXs t q) $$ [HR Hf]
+      imod deadEnd_openLR (o := o ∪ f₂) (K := some (k₁, g₁)) (Gc := Gc t) (Gs := Gs t) htd he hdo (hXc t q) (hXs t q) $$ [HR Hf HG0]
         with ⟨%c₀, %f₃, %m, %hm, HR, Hi⟩
-      · iframe HR; unfold FinO; iexact Hf
+      · iframe HR HG0; unfold FinO; iexact Hf
       obtain ⟨hd₃, hmn, hK⟩ := hm
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (hK _ rfl)
       have hd23 : Disjoint f₂ g₁ := Finset.disjoint_of_subset_left Finset.subset_union_right hd₃
@@ -196,14 +204,18 @@ theorem norm_loopLRK {w : W} (Rel : C → C → IProp GF) (hRt : ∀ a b c, Rel 
       iframe
   iintro ⟨(H1 | H1), HP⟩ HR Hrc
   · iapply (key _ (.inl rfl)) $$ [H1 HP] HR Hrc
+    simp only [↓reduceIte]
     iframe
   · iapply (key _ (.inr rfl)) $$ [H1 HP] HR Hrc
+    have hne : End.show t q ≠ End.claim t q := by intro h; cases h
+    simp only [hne, ↓reduceIte]
     iframe
 
 /-- `norm` on `RegLR` along a transitive relation held without footprint. -/
 theorem norm_lawLRK {w : W} (Rel : C → C → IProp GF) (hRt : ∀ a b c, Rel a b ∗ Rel b c ⊢ Rel a c)
     (Q N : C → LPropI GF C) (Pl : C → C → Slot → LPropI GF C)
-    (PlF : C → C → Slot → C → Finset (End C) → LPropI GF C) (G' : Slot → C → C → Finset (End C) → IProp GF)
+    (PlF : C → C → Slot → C → Finset (End C) → LPropI GF C)
+    (Gc Gs : Slot → IProp GF) (G' : Slot → C → C → Finset (End C) → IProp GF)
     (hPl : ∀ c q t c₀ f₀, Pl c q t ∗ (fun f => iprop(⌜f = f₀⌝ ∧ (interp c₀ w f ∗ G' t q c₀ f ∗ SatCert w q c₀ ∗
       FinM (GF := GF) (W := W) t c₀ f₀))) ⊢
       ∃ c', embed (Rel c' c) ∗ Q c')
@@ -213,20 +225,20 @@ theorem norm_lawLRK {w : W} (Rel : C → C → IProp GF) (hRt : ∀ a b c, Rel a
     (hPlS : ∀ c q t f₁, PlS c q t ∗
       (fun f => iprop(⌜f = f₁⌝ ∧ (interp q w f ∗ G' t q q f ∗ SatCert w q q))) ⊢ ∃ c', embed (Rel c' c) ∗ Q c')
     (hG : ∀ c, Q c ⊢ iprop(∃ d : C, embed (Rel d c) ∗ (N d ∨ ∃ (t : Slot) (q : C), ⌜dead w t.atom⌝ ∧
-      ((DeadEnd t q ∗ (Pl d q t ∨ ∃ (c₁ : C) (f₁ : Finset (End C)),
+      ((DeadEndR Gc Gs t q ∗ (Pl d q t ∨ ∃ (c₁ : C) (f₁ : Finset (End C)),
         embed (FinM (GF := GF) (W := W) t c₁ f₁) ∗ PlF d q t c₁ f₁)) ∨
-       (tok (End.show t q) emp ∗ PlS d q t)))))
-    (hXc : ∀ (t : Slot) (q : C) (ls : LSt W C) (i : Isl C) (c₀ : C) (f : Finset (End C)), LInvV ls →
-      ls.st.TakePre t i .claim c₀ f → i.prom = q →
-      RegX.X (GF := GF) ls.st ⊢ |==> (RegX.X (ls.st.take t i .claim c₀ f) ∗ G' t q c₀ f))
-    (hXs : ∀ (t : Slot) (q : C) (ls : LSt W C) (i : Isl C) (c₀ : C) (f : Finset (End C)), LInvV ls →
-      ls.st.TakePre t i .shown c₀ f → i.code = q →
-      RegX.X (GF := GF) ls.st ⊢ |==> (RegX.X (ls.st.take t i .shown c₀ f) ∗ G' t q c₀ f)) {c : C} :
+       (tok (End.show t q) (Gs t) ∗ PlS d q t)))))
+    (hXc : ∀ (t : Slot) (q : C) (P_O : Finset (End C)) (ls : LSt W C) (i : Isl C) (c₀ : C) (f : Finset (End C)),
+      LInvV ls → ls.st.TakePre t i .claim c₀ f → i.prom = q → Disjoint (Port.toks t i .claim) P_O → P_O ⊆ ls.st.O →
+      RegX.XP (GF := GF) P_O ls.st ∗ Gc t ⊢ |==> (RegX.XP P_O (ls.st.take t i .claim c₀ f) ∗ G' t q c₀ f))
+    (hXs : ∀ (t : Slot) (q : C) (P_O : Finset (End C)) (ls : LSt W C) (i : Isl C) (c₀ : C) (f : Finset (End C)),
+      LInvV ls → ls.st.TakePre t i .shown c₀ f → i.code = q → Disjoint (Port.toks t i .shown) P_O → P_O ⊆ ls.st.O →
+      RegX.XP (GF := GF) P_O ls.st ∗ Gs t ⊢ |==> (RegX.XP P_O (ls.st.take t i .shown c₀ f) ∗ G' t q c₀ f)) {c : C} :
     Q c ⊢ updLR interp w iprop(∃ c' : C, embed (Rel c' c) ∗ N c') := by
   refine UpdG_of fun o g hdo => ?_
   iintro ⟨HR, Hi⟩
   icases regLR_regLRN $$ HR with ⟨%n, HR⟩
-  iapply norm_loopLRK Rel hRt Q N Pl PlF G' hPl hPlF PlS hPlS hG hXc hXs n o g c hdo
+  iapply norm_loopLRK Rel hRt Q N Pl PlF Gc Gs G' hPl hPlF PlS hPlS hG hXc hXs n o g c hdo
   iframe
 
 end Lodger

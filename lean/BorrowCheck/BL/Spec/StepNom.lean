@@ -134,17 +134,20 @@ theorem Cg.matchY {w : W} {x y : Sh A} (h : Cg D bs w x y) :
         exact Head.match_none.2 rfl
     · rw [Share.hd_dead hd, Share.hd_dead (ha v hv hd)]
       exact Head.match_none.2 rfl
-  | nil h₁ h₂ => intro v hv; rw [Share.hd_nom, Share.hd_nom, h₁, h₂]; exact Head.absurd_match.2 rfl
+  | nil h₁ h₂ =>
+    intro v hv
+    simp only [Share.hd, h₁, h₂, Head.ofNomAlts]
+    exact Head.absurd_match.2 rfl
   | nomV hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb =>
     intro v hv
-    rw [Share.hd_nom, Share.hd_nom, unfold_adt hU, unfold_adt hU]
-    exact alts_match ((fieldsV hD hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb).imp fun _ _ h =>
-      ⟨h.1, h.2.imp fun _ _ g => g.upY hD hY hrefl hmono hlay hbH hv⟩)
+    simp only [Share.hd, unfoldEx_adt hU]
+    exact nomAlts_match ((fieldsVEx hD hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb).imp fun _ _ h =>
+      ⟨h.1, h.2.imp fun hm f γs => (f γs).imp fun _ _ g => g.upY hD hY hrefl hmono hlay hbH hv⟩)
   | nomT hU hsil' hhol' hc hc' hlα hlσ hα hf hb hp hp' hFf hFb =>
     intro v hv
-    rw [Share.hd_nom, Share.hd_nom, unfold_adt hU, unfold_adt hU]
-    exact alts_match ((fieldsT hD hsil' hhol' hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb).imp fun _ _ h =>
-      ⟨h.1, h.2.imp fun _ _ g => g.upY hD hY hrefl hmono hlay hbH hv⟩)
+    simp only [Share.hd, unfoldEx_adt hU]
+    exact nomAlts_match ((fieldsTEx hD hsil' hhol' hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb).imp fun _ _ h =>
+      ⟨h.1, h.2.imp fun hm f γs => (f γs).imp fun _ _ g => g.upY hD hY hrefl hmono hlay hbH hv⟩)
 
 end StepsY
 
@@ -242,27 +245,33 @@ theorem Cg.duesX (hbD : ∀ w x y, bs w x y → DuesStep (Upto X) w x y) {w : W}
     | eq => exact hE (.content hd)
     | edit _ hC _ => exact (ih hC).mono fun _ h => Share.duesUnder_content h
     | reserve _ hC _ _ _ => exact (ih hC).mono fun _ h => Share.duesUnder_content h
-  | nom ha hj hd ih =>
+  | ex hd _ =>
+    cases h with
+    | base g => exact hB g (.ex hd)
+    | eq => exact hE (.ex hd)
+  | @nom _ _ _ _ alt γs _ _ _ _ ha hj hd ih =>
     cases h with
     | base g => exact hB g (.nom ha hj hd)
     | eq => exact hE (.nom ha hj hd)
     | nil h₁ _ => rw [h₁] at ha; cases ha
     | nomV hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb =>
-      rw [unfold_adt hU] at ha
+      rw [unfoldEx_adt hU] at ha
       obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 ha
-      obtain ⟨⟨n', τs'⟩, hk', e, hfa⟩ := forall₂_getElem? (fieldsV hD hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) hk
-      simp only at e; subst e
-      obtain ⟨σ', hσ', hc⟩ := forall₂_getElem? hfa hj
-      exact (ih hc).mono fun _ h =>
-        Share.duesUnder_nom (by rw [unfold_adt hU]; exact List.mem_of_getElem? hk') hσ' h
+      obtain ⟨alt', hk', etag, hm, hfa⟩ :=
+        forall₂_getElem? (fieldsVEx hD hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) hk
+      obtain ⟨σ', hσ', hc⟩ := forall₂_getElem? (hfa γs) hj
+      exact (ih hc).mono fun _ h => by
+        rw [etag]
+        exact Share.duesUnder_nom (by rw [unfoldEx_adt hU]; exact List.mem_of_getElem? hk') hσ' h
     | nomT hU hsil hhol hc hc' hlα hlσ hα hf hb hp hp' hFf hFb =>
-      rw [unfold_adt hU] at ha
+      rw [unfoldEx_adt hU] at ha
       obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 ha
-      obtain ⟨⟨n', τs'⟩, hk', e, hfa⟩ := forall₂_getElem? (fieldsT hD hsil hhol hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) hk
-      simp only at e; subst e
-      obtain ⟨σ', hσ', hc⟩ := forall₂_getElem? hfa hj
-      exact (ih hc).mono fun _ h =>
-        Share.duesUnder_nom (by rw [unfold_adt hU]; exact List.mem_of_getElem? hk') hσ' h
+      obtain ⟨alt', hk', etag, hm, hfa⟩ :=
+        forall₂_getElem? (fieldsTEx hD hsil hhol hU hc hc' hlα hlσ hα hf hb hp hp' hFf hFb) hk
+      obtain ⟨σ', hσ', hc⟩ := forall₂_getElem? (hfa γs) hj
+      exact (ih hc).mono fun _ h => by
+        rw [etag]
+        exact Share.duesUnder_nom (by rw [unfoldEx_adt hU]; exact List.mem_of_getElem? hk') hσ' h
 
 end Steps
 

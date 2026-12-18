@@ -27,6 +27,18 @@ def Head.MatchSfQ (Q X Y : Rel W A K B) (v : W) : Head A K B → Head A K B → 
       X v P' P ∧ (∀ u, v ≤ u → dead u a → X u C C') ∧ Q v σ σ'
   | .read T L, .read T' L' => L = L' ∧ LeR v T T'
   | .fn n as b, .fn n' as' b' => b = b' ∧ FnNode.Le v n as n' as'
+  | .ex as b alts, .ex as' b' alts' =>
+      b = b' ∧ AtomsEq v as as' ∧ ∀ a ∈ alts, ∃ a' ∈ alts', a.1 = a'.1 ∧ List.Forall₂ (Y v) a.2 a'.2
+  | .ex as b alts, .nom b' nalts =>
+      b = b' ∧ ∀ a ∈ alts, ∃ alt ∈ nalts, a.1 = alt.tag ∧ as.length = alt.exCount ∧ 0 < alt.exCount ∧
+        ∃ γs : Fin alt.exCount → A, AtomsEq v as (List.ofFn γs) ∧ List.Forall₂ (Y v) a.2 (alt.inst γs)
+  | .variant b alts, .nom b' nalts =>
+      b = b' ∧ ∀ a ∈ alts, ∃ alt ∈ nalts, a.1 = alt.tag ∧ ∃ h0 : alt.exCount = 0,
+        List.Forall₂ (Y v) a.2 (alt.inst0 h0)
+  | .nom b nalts, .nom b' nalts' =>
+      b = b' ∧ ∀ alt ∈ nalts, ∃ alt' ∈ nalts', alt.tag = alt'.tag ∧
+        ∃ hm : alt.exCount = alt'.exCount, ∀ γs : Fin alt.exCount → A,
+          List.Forall₂ (Y v) (alt.inst γs) (alt'.inst (hm ▸ γs))
   | _, _ => False
 
 abbrev Head.MatchSf (X Y : Rel W A K B) (v : W) (h h' : Head A K B) : Prop := h.MatchSfQ (PayCl X) X Y v h'
@@ -42,13 +54,21 @@ variable {X Y X₁ X₂ Y₁ Y₂ Z Q Q₁ Q₂ : Rel W A K B} {v : W}
 theorem matchSfQ_mono (hQ : Q₁ ≤ Q₂) (hX : X₁ ≤ X₂) (hY : Y₁ ≤ Y₂) {h h' : Head A K B}
     (m : h.MatchSfQ Q₁ X₁ Y₁ v h') : h.MatchSfQ Q₂ X₂ Y₂ v h' := by
   cases h <;> cases h' <;> simp only [MatchSfQ] at m ⊢
-  all_goals first
-    | exact m
-    | exact m.imp (hY v)
-    | exact ⟨m.1, m.2.1, m.2.2.imp_left (hY v _ _)⟩
-    | exact ⟨m.1, hY _ _ _ m.2.1, m.2.2.1, hY _ _ _ m.2.2.2.1, m.2.2.2.2.1, hX _ _ _ m.2.2.2.2.2.1,
-        fun u hu hd => hX _ _ _ (m.2.2.2.2.2.2.1 u hu hd), hQ _ _ _ m.2.2.2.2.2.2.2⟩
-    | exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp (hY v)⟩⟩
+  case tuple.tuple => exact m.imp (hY v)
+  case variant.variant => exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp (hY v)⟩⟩
+  case ptr.ptr => exact ⟨m.1, m.2.1, m.2.2.imp_left (hY v _ _)⟩
+  case edit.edit =>
+    exact ⟨m.1, hY _ _ _ m.2.1, m.2.2.1, hY _ _ _ m.2.2.2.1, m.2.2.2.2.1, hX _ _ _ m.2.2.2.2.2.1,
+      fun u hu hd => hX _ _ _ (m.2.2.2.2.2.2.1 u hu hd), hQ _ _ _ m.2.2.2.2.2.2.2⟩
+  case ex.ex => exact ⟨m.1, m.2.1, fun a ha => (m.2.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp (hY v)⟩⟩
+  case ex.nom =>
+    exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h =>
+      ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.imp fun _ g => ⟨g.1, g.2.imp (hY v)⟩⟩⟩
+  case variant.nom =>
+    exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp fun _ f => f.imp (hY v)⟩⟩
+  case nom.nom =>
+    exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp fun _ f γs => (f γs).imp (hY v)⟩⟩
+  all_goals exact m
 
 theorem matchSf_mono (hX : X₁ ≤ X₂) (hY : Y₁ ≤ Y₂) {h h' : Head A K B} (m : h.MatchSf X₁ Y₁ v h') :
     h.MatchSf X₂ Y₂ v h' :=
@@ -65,13 +85,20 @@ theorem matchRf_mono (hX : X₁ ≤ X₂) (hY : Y₁ ≤ Y₂) {h h' : Head A K 
 theorem matchSf_matchS (hY : ∀ x y, Y v x y → Z v x y) (hR : ∀ x y, LeR v x y → Z v x y) {h h' : Head A K B}
     (m : h.MatchSfQ Q X Y v h') : h.MatchS Z v h' := by
   cases h <;> cases h' <;> simp only [MatchSfQ, MatchS] at m ⊢
-  all_goals first
-    | exact m
-    | exact m.imp hY
-    | exact ⟨m.1, m.2.1, m.2.2.imp_left (hY _ _)⟩
-    | exact ⟨m.1, hY _ _ m.2.1, m.2.2.1, hY _ _ m.2.2.2.1, m.2.2.2.2.1⟩
-    | exact ⟨m.1, hR _ _ m.2⟩
-    | exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp hY⟩⟩
+  case tuple.tuple => exact m.imp hY
+  case variant.variant => exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp hY⟩⟩
+  case ptr.ptr => exact ⟨m.1, m.2.1, m.2.2.imp_left (hY _ _)⟩
+  case edit.edit => exact ⟨m.1, hY _ _ m.2.1, m.2.2.1, hY _ _ m.2.2.2.1, m.2.2.2.2.1⟩
+  case read.read => exact ⟨m.1, hR _ _ m.2⟩
+  case ex.ex => exact ⟨m.1, m.2.1, fun a ha => (m.2.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp hY⟩⟩
+  case ex.nom =>
+    exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h =>
+      ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.imp fun _ g => ⟨g.1, g.2.imp hY⟩⟩⟩
+  case variant.nom =>
+    exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp fun _ f => f.imp hY⟩⟩
+  case nom.nom =>
+    exact ⟨m.1, fun a ha => (m.2 a ha).imp fun _ h => ⟨h.1, h.2.1, h.2.2.imp fun _ f γs => (f γs).imp hY⟩⟩
+  all_goals exact m
 
 theorem matchRf_matchR (hY : ∀ x y, Y v x y → Z v x y) (hR : ∀ x y, LeR v x y → Z v x y) {h h' : Head A K B}
     (m : h.MatchRfQ Q X Y v h') : h.MatchR Z v h' :=
@@ -93,6 +120,12 @@ theorem matchRfQ_refl {h : Head A K B} (hs : ∀ T L, h ≠ .show T L) (HY : ∀
   | variant b alts =>
     exact .inr ⟨rfl, fun a ha => ⟨a, ha, rfl, forall₂_refl_mem fun σ hσ =>
       HY σ (size_lt_of_mem_variant (show (a.1, a.2) ∈ alts from ha) hσ)⟩⟩
+  | ex as b alts =>
+    exact .inr ⟨rfl, AtomsEq.refl v as, fun a ha => ⟨a, ha, rfl, forall₂_refl_mem fun σ hσ =>
+      HY σ (size_lt_of_mem_ex (as := as) (show (a.1, a.2) ∈ alts from ha) hσ)⟩⟩
+  | nom b nalts =>
+    exact .inr ⟨rfl, fun alt halt => ⟨alt, halt, rfl, rfl, fun γs => forall₂_refl_mem fun σ hσ =>
+      HY σ (size_lt_of_mem_nom halt hσ)⟩⟩
   | ptr _ σ => exact .inr ⟨rfl, .inr rfl, .inl (HY σ (by simp [size]))⟩
   | edit C P a σ L =>
     exact .inr ⟨rfl, HY C (by simp [size]; omega), rfl, HY σ (by simp [size]; omega), fun _ _ h => h,
@@ -166,8 +199,91 @@ theorem matchRfQ_trans {a b c : Head A K B}
         obtain ⟨x', hx', e1, f1⟩ := h1 x hx
         obtain ⟨x'', hx'', e2, f2⟩ := h2 x' hx'
         exact ⟨x'', hx'', e1.trans e2, forall₂_trans_mem f1 f2 fun p _ q _ r _ g h => TrY p q r g h⟩
-      | _ => simp only [MatchSfQ] at m1 <;> simp [isAbsurd] at ha
-    | _ => simp only [MatchSfQ] at m2 <;> simp [isAbsurd] at hb'
+      | absurd _ => simp [isAbsurd] at ha
+      | _ => simp only [MatchSfQ] at m1
+    | absurd _ => simp [isAbsurd] at hb'
+    | _ => simp only [MatchSfQ] at m2
+  | ex ρas _ ρalts =>
+    cases b with
+    | ex τas _ τalts =>
+      simp only [MatchSfQ] at m2
+      cases a with
+      | ex σas _ σalts =>
+        simp only [MatchSfQ] at m1 ⊢
+        obtain ⟨rfl, has2, h2⟩ := m2
+        obtain ⟨rfl, has1, h1⟩ := m1
+        refine ⟨rfl, has1.trans has2, fun x hx => ?_⟩
+        obtain ⟨x', hx', e1, f1⟩ := h1 x hx
+        obtain ⟨x'', hx'', e2, f2⟩ := h2 x' hx'
+        exact ⟨x'', hx'', e1.trans e2, forall₂_trans_mem f1 f2 fun p _ q _ r _ g h => TrY p q r g h⟩
+      | absurd _ => simp [isAbsurd] at ha
+      | _ => simp only [MatchSfQ] at m1
+    | absurd _ => simp [isAbsurd] at hb'
+    | _ => simp only [MatchSfQ] at m2
+  | nom _ ρnalts =>
+    cases b with
+    | ex τas _ τalts =>
+      simp only [MatchSfQ] at m2
+      cases a with
+      | ex σas _ σalts =>
+        simp only [MatchSfQ] at m1 ⊢
+        obtain ⟨rfl, h2⟩ := m2
+        obtain ⟨rfl, has1, h1⟩ := m1
+        refine ⟨rfl, fun x hx => ?_⟩
+        obtain ⟨x', hx', e1, f1⟩ := h1 x hx
+        obtain ⟨alt, halt, e2, hlen, hpos, γs, has2, f2⟩ := h2 x' hx'
+        exact ⟨alt, halt, e1.trans e2, has1.length_eq.trans hlen, hpos, γs, has1.trans has2,
+          forall₂_trans_mem f1 f2 fun p _ q _ r _ g h => TrY p q r g h⟩
+      | absurd _ => simp [isAbsurd] at ha
+      | _ => simp only [MatchSfQ] at m1
+    | variant _ τalts =>
+      simp only [MatchSfQ] at m2
+      cases a with
+      | variant _ σalts =>
+        simp only [MatchSfQ] at m1 ⊢
+        obtain ⟨rfl, h2⟩ := m2
+        obtain ⟨rfl, h1⟩ := m1
+        refine ⟨rfl, fun x hx => ?_⟩
+        obtain ⟨x', hx', e1, f1⟩ := h1 x hx
+        obtain ⟨alt, halt, e2, h0, f2⟩ := h2 x' hx'
+        exact ⟨alt, halt, e1.trans e2, h0, forall₂_trans_mem f1 f2 fun p _ q _ r _ g h => TrY p q r g h⟩
+      | absurd _ => simp [isAbsurd] at ha
+      | _ => simp only [MatchSfQ] at m1
+    | nom _ τnalts =>
+      simp only [MatchSfQ] at m2
+      obtain ⟨rfl, h2⟩ := m2
+      cases a with
+      | ex σas _ σalts =>
+        simp only [MatchSfQ] at m1 ⊢
+        obtain ⟨rfl, h1⟩ := m1
+        refine ⟨rfl, fun x hx => ?_⟩
+        obtain ⟨alt, halt, e1, hlen, hpos, γs, has, f1⟩ := h1 x hx
+        obtain ⟨alt', halt', e2, hm, f2⟩ := h2 alt halt
+        exact ⟨alt', halt', e1.trans e2, hlen.trans hm, hm ▸ hpos, hm ▸ γs,
+          (List.ofFn_cast hm γs).symm ▸ has, forall₂_trans_mem f1 (f2 γs) fun p _ q _ r _ g h => TrY p q r g h⟩
+      | variant _ σalts =>
+        simp only [MatchSfQ] at m1 ⊢
+        obtain ⟨rfl, h1⟩ := m1
+        refine ⟨rfl, fun x hx => ?_⟩
+        obtain ⟨alt, halt, e1, h0, f1⟩ := h1 x hx
+        obtain ⟨alt', halt', e2, hm, f2⟩ := h2 alt halt
+        have h0' : alt'.exCount = 0 := hm.symm.trans h0
+        have hf2 := f2 (fun i => (h0 ▸ i).elim0)
+        rw [NomAlt.inst_zero h0'] at hf2
+        exact ⟨alt', halt', e1.trans e2, h0', forall₂_trans_mem f1 hf2 fun p _ q _ r _ g h => TrY p q r g h⟩
+      | nom _ σnalts =>
+        simp only [MatchSfQ] at m1 ⊢
+        obtain ⟨rfl, h1⟩ := m1
+        refine ⟨rfl, fun alt halt => ?_⟩
+        obtain ⟨alt', halt', e1, hm1, f1⟩ := h1 alt halt
+        obtain ⟨alt'', halt'', e2, hm2, f2⟩ := h2 alt' halt'
+        refine ⟨alt'', halt'', e1.trans e2, hm1.trans hm2, fun γs => ?_⟩
+        rw [fin_cast_trans hm1 hm2 γs]
+        exact forall₂_trans_mem (f1 γs) (f2 (hm1 ▸ γs)) fun p _ q _ r _ g h => TrY p q r g h
+      | absurd _ => simp [isAbsurd] at ha
+      | _ => simp only [MatchSfQ] at m1
+    | absurd _ => simp [isAbsurd] at hb'
+    | _ => simp only [MatchSfQ] at m2
   | ptr _ ρ =>
     cases b <;> simp only [MatchSfQ] at m2 <;> simp [isAbsurd] at hb'
     cases a <;> simp only [MatchSfQ] at m1 ⊢ <;> simp [isAbsurd] at ha

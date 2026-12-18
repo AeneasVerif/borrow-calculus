@@ -910,9 +910,9 @@ private theorem Ty.Read.cons_iff {v r : Ty} {e : PathElem} {P : PathElems} :
         | variants _ _ _ => simp [Ty.childAt] at hc
 
 /-- Writing at a path does not affect a read at a disjoint path (value level). -/
-private theorem Ty.Write.read_disjoint_value {v nt r out : Ty} {π π' : PathElems}
-    (hw : Ty.Write v π nt out) (hd : PathElems.Disjoint π π') :
-    Ty.Read out π' r ↔ Ty.Read v π' r := by
+theorem Ty.Write.read_disjoint_value {v nt r out : Ty} {π π' : PathElems}
+    (hw : Write v π nt out) (hd : PathElems.Disjoint π π') :
+    Read out π' r ↔ Read v π' r := by
   induction hw generalizing π' r with
   | empty hp _ => subst hp; exact absurd List.nil_prefix hd.1
   | derefBox he0 hp ho hw' ih =>
@@ -1048,7 +1048,7 @@ private theorem Ty.Write.read_disjoint_value {v nt r out : Ty} {π π' : PathEle
           | field _ => simp [Ty.childAt]
 
 /-- Writing at `p` does not affect a read at a disjoint path `p'`. -/
-private theorem Env.Write.read_disjoint {nt r : Ty} {env env' : Env} {p p' : Path} (hw : Env.Write env p nt env')
+theorem Env.Write.read_disjoint {nt r : Ty} {env env' : Env} {p p' : Path} (hw : Env.Write env p nt env')
     (hd : Path.Disjoint p p') : Env.Read env' p' r ↔ Env.Read env p' r := by
   obtain ⟨pos, π⟩ := p
   obtain ⟨pos', π'⟩ := p'

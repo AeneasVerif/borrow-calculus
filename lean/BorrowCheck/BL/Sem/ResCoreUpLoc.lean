@@ -34,6 +34,9 @@ inductive ResC (w : World) (L : Slot → (Share CAtom K B × Loc) → Prop) (D :
   | ptr {σ R : Share CAtom K B} {b : B} {y : Nat} {ℓ ℓ' : Loc} :
       LocGeom.addr ℓ' = y → ResC w L D (σ, ℓ') R → ResC w L D (.ptr b (.pin y σ), ℓ) (.ptr b (.pin y R))
   | pin {σ R : Share CAtom K B} {y : Nat} {ℓ : Loc} : ResC w L D (σ, ℓ) R → ResC w L D (.pin y σ, ℓ) (.pin y R)
+  | ex {ats : List CAtom} {σs ρs : List (Share CAtom K B)} {b : B} {n : Nat} {ℓ : Loc} : ρs.length = σs.length →
+      (∀ i (h : i < σs.length) (h' : i < ρs.length), ResC w L D (σs[i], LocGeom.cfield ℓ n i) ρs[i]) →
+      ResC w L D (.ex ats (.variant b [(n, σs)]), ℓ) (.ex ats (.variant b [(n, ρs)]))
   | edit {C P σ R_C : Share CAtom K B} {e : Slot} {ℓ : Loc} :
       ResC w L D (C, ℓ) R_C → ResC w L D (.life (.edit C P) e σ, ℓ) (.life (.edit R_C P) e σ)
   | editD {C P σ R_C R : Share CAtom K B} {e : Slot} {ℓ : Loc} : D e.atom →
@@ -57,6 +60,7 @@ theorem ResC.res {c : Share CAtom K B × Loc} {c₁ : Share CAtom K B} (h : ResC
   | con hl _ ih => exact .con hl ih
   | ptr hy _ ih => exact .ptr hy ih
   | pin _ ih => exact .pin ih
+  | ex hl _ ih => exact .ex hl ih
   | edit _ ih => exact .edit ih
   | editD hd _ _ ih ih' => exact .editD hd ih ih'
   | claim hd hc hl hL hn _ _ ih => exact .claim hd hc hl hL hn ih
@@ -71,6 +75,7 @@ theorem ResC.mono {v : World} (hw : w ≤ v) (hL : ∀ t c, L t c → L' t c) (h
   | con hl _ ih => exact .con hl ih
   | ptr hy _ ih => exact .ptr hy ih
   | pin _ ih => exact .pin ih
+  | ex hl _ ih => exact .ex hl ih
   | edit _ ih => exact .edit ih
   | editD hd _ _ ih ih' => exact .editD (hD _ hd) ih ih'
   | claim hd hc hl hL₁ hn _ hcons ih =>
@@ -127,6 +132,23 @@ theorem ResC.inv_pin {σ : Share CAtom K B} {y : Nat} {ℓ : Loc} {R : Share CAt
   | keep => exact ⟨σ, rfl, .keep⟩
   | pin h' => exact ⟨_, rfl, h'⟩
 
+theorem ResC.inv_ex {ats : List CAtom} {σ : Share CAtom K B} {ℓ : Loc} {R : Share CAtom K B}
+    (h : ResC w L D (.ex ats σ, ℓ) R) :
+    R = .ex ats σ ∨ ∃ b n σs ρs, σ = .variant b [(n, σs)] ∧ R = .ex ats (.variant b [(n, ρs)]) ∧
+      ρs.length = σs.length ∧
+      ∀ i (h₁ : i < σs.length) (h₂ : i < ρs.length), ResC w L D (σs[i], LocGeom.cfield ℓ n i) ρs[i] := by
+  cases h with
+  | keep => exact .inl rfl
+  | ex hl hs => exact .inr ⟨_, _, _, _, rfl, rfl, hl, hs⟩
+
+theorem ResC.inv_exCon {ats : List CAtom} {σs : List (Share CAtom K B)} {b : B} {n : Nat} {ℓ : Loc}
+    {R : Share CAtom K B} (h : ResC w L D (.ex ats (.variant b [(n, σs)]), ℓ) R) :
+    ∃ ρs, R = .ex ats (.variant b [(n, ρs)]) ∧ ρs.length = σs.length ∧
+      ∀ i (h₁ : i < σs.length) (h₂ : i < ρs.length), ResC w L D (σs[i], LocGeom.cfield ℓ n i) ρs[i] := by
+  cases h with
+  | keep => exact ⟨σs, rfl, rfl, fun _ _ _ => .keep⟩
+  | ex hl hs => exact ⟨_, rfl, hl, hs⟩
+
 theorem ResC.inv_show {t : Slot} {X : Share CAtom K B} {ℓ : Loc} {R : Share CAtom K B}
     (h : ResC w L D (.life .show t X, ℓ) R) :
     ∃ ρ, R = .life .show t ρ ∧ ResC w L D (X, ℓ) ρ := by
@@ -168,6 +190,9 @@ theorem ResC.trans {c : (Share CAtom K B × Loc)} {R₁ R : Share CAtom K B} (h�
   | pin _ ih =>
     obtain ⟨ρ, rfl, h'⟩ := ResC.inv_pin h₂
     exact .pin (ih h')
+  | ex hl _ ih =>
+    obtain ⟨ρs, rfl, hl', hs⟩ := ResC.inv_exCon h₂
+    exact .ex (hl'.trans hl) fun i h h' => ih i h (by omega) (hs i (by omega) h')
   | edit h ih =>
     rcases ResC.inv_edit h₂ with rfl | ⟨R', rfl, h'⟩ | ⟨R', Rσ, rfl, hd, h', hσ⟩
     · exact .edit h
@@ -233,6 +258,22 @@ theorem ResC.er_down {c : (Share CAtom K B × Loc)} {ρ : Share CAtom K B} (h : 
   | pin _ ih =>
     obtain ⟨ρ', a, b⟩ := ih
     exact ⟨_, by dsimp only; rw [Share.er_pin]; exact .pin a, by simp [b]⟩
+  | @ex ats σs ρs b n ℓ hl _ ih =>
+    obtain ⟨Rs, hR, hRs⟩ := exists_list (n := σs.length)
+      (P := fun i R => ∀ (h₁ : i < σs.length) (h₂ : i < ρs.length),
+        ResC w L D (σs[i].er, LocGeom.cfield ℓ n i) R ∧ ρs[i].er = R.er)
+      fun i hi => by
+        obtain ⟨R, a, b⟩ := ih i hi (by omega)
+        exact ⟨R, fun _ _ => ⟨a, b⟩⟩
+    refine ⟨.ex ats (.variant b [(n, Rs)]), ?_, ?_⟩
+    · dsimp only; rw [Share.er_ex_variant]
+      simp only [List.map_cons, List.map_nil]
+      exact .ex (by simp; omega) fun i h h' => by
+        simpa using (hRs i h' (by simpa using h) (by simp at h; omega)).1
+    · simp only [Share.er_ex_variant, List.map_cons, List.map_nil, Share.ex.injEq, Share.variant.injEq,
+        List.cons.injEq, Prod.mk.injEq, true_and, and_true]
+      exact List.ext_getElem (by simp; omega) fun i h₁ h₂ => by
+        simpa using (hRs i (by simpa using h₂) (by simp at h₁; omega) (by simpa using h₁)).2
   | edit _ ih =>
     obtain ⟨ρ', a, b⟩ := ih
     exact ⟨_, by dsimp only; rw [Share.er_edit]; exact .edit a, by simp [b, Share.er_er]⟩
@@ -327,6 +368,36 @@ theorem ResC.er_up : ∀ (σ : Share CAtom K B) {ℓ : Loc} {ρ : Share CAtom K 
   | .none _, ℓ, ρ, h => ⟨ρ, by simpa using h, rfl⟩
   | .nom .., ℓ, ρ, h => ⟨ρ, by simpa using h, rfl⟩
   | .fn .., ℓ, ρ, h => ⟨ρ, by simpa using h, rfl⟩
+  | .ex ats X, ℓ, ρ, h => by
+    by_cases hv : ∃ b alts, X = .variant b alts
+    · obtain ⟨b, alts, rfl⟩ := hv
+      rw [Share.er_ex_variant] at h
+      rcases ResC.inv_ex h with rfl | ⟨b', n, xs, ρs, ha, rfl, hl, hs⟩
+      · exact ⟨_, .keep, by rw [← Share.er_ex_variant, Share.er_er]⟩
+      · simp only [Share.variant.injEq] at ha
+        obtain ⟨rfl, ha⟩ := ha
+        obtain ⟨σs, rfl, rfl⟩ : ∃ σs, alts = [(n, σs)] ∧ xs = σs.map Share.er := by
+          rcases alts with _ | ⟨⟨n', σs⟩, _ | ⟨_, _⟩⟩ <;> simp at ha
+          obtain ⟨rfl, rfl⟩ := ha
+          exact ⟨σs, rfl, rfl⟩
+        simp only [List.length_map] at hl
+        obtain ⟨Rs, hR, hRs⟩ := exists_list (n := σs.length)
+          (P := fun i R => ∀ (h₁ : i < σs.length) (h₂ : i < ρs.length),
+            ResC w L D (σs[i], LocGeom.cfield ℓ n i) R ∧ ρs[i].er = R.er)
+          fun i hi => by
+            have hi' : i < ρs.length := by omega
+            have hsi := hs i (by simpa using hi) hi'
+            rw [List.getElem_map] at hsi
+            obtain ⟨R, a, b⟩ := ResC.er_up σs[i] hsi
+            exact ⟨R, fun _ _ => ⟨a, b⟩⟩
+        refine ⟨.ex ats (.variant b [(n, Rs)]), .ex (by omega) fun i h h' => (hRs i h' h (by omega)).1, ?_⟩
+        simp only [Share.er_ex_variant, List.map_cons, List.map_nil, Share.ex.injEq, Share.variant.injEq,
+          List.cons.injEq, Prod.mk.injEq, true_and, and_true]
+        exact List.ext_getElem (by simp; omega) fun i h₁ h₂ => by
+          simpa using (hRs i (by simpa using h₂) (by simp at h₁; omega) (by simpa using h₁)).2
+    · have hv' : ∀ b alts, X ≠ .variant b alts := fun b alts e => hv ⟨b, alts, e⟩
+      rw [Share.er_ex_other hv'] at h
+      exact ⟨ρ, h, rfl⟩
 termination_by σ => σ
 decreasing_by
   all_goals simp_wf
@@ -389,6 +460,10 @@ theorem ResC.up (hD : ∀ a, D a → a ∈ w.dead) (hfun : ∀ t c₁ c₂, L t 
     obtain ⟨ρ, rfl, h'⟩ := ResF.inv_pin h₂
     obtain ⟨R', h1, h2⟩ := ih h'
     exact ⟨_, .pin h1, leHf_trans pin_leHf (leHf_trans h2 leHf_pin)⟩
+  | ex hl₁ _ ih =>
+    obtain ⟨ρs, rfl, hl, hs⟩ := ResF.inv_exCon h₂
+    obtain ⟨ys, hyl, hy, hle⟩ := fields_up hl₁ hl (fun i h h' _ hR => ih i h h' hR) hs
+    exact ⟨_, .ex hyl hy, RawI.leHf_ex_con hle⟩
   | @edit C P σ R_C e ℓ _ ih =>
     rcases ResF.inv_edit h₂ with rfl | ⟨R₂, rfl, h'⟩ | ⟨R₂, Rσ, rfl, hd, h', hσ⟩
     · obtain ⟨R', h1, h2⟩ := ih (R := C) .keep
@@ -474,6 +549,16 @@ theorem ResC.dia (hfun : ∀ t c₁ c₂, L t c₁ → L t c₂ → c₁ = c₂)
     obtain ⟨ρ, rfl, h'⟩ := ResF.inv_pin h₂
     obtain ⟨R, a, b⟩ := ih h'
     exact ⟨_, .pin a, .pin b⟩
+  | @ex ats σs ρs b n ℓ hl _ ih =>
+    obtain ⟨ρs₂, rfl, hl₂, hs₂⟩ := ResF.inv_exCon h₂
+    obtain ⟨Rs, hR, hRs⟩ := exists_list (n := σs.length)
+      (P := fun i R => ∀ (h₁ : i < ρs.length) (h₂ : i < ρs₂.length),
+        ResC w L D (ρs₂[i], LocGeom.cfield ℓ n i) R ∧ Res L D (ρs[i], LocGeom.cfield ℓ n i) R)
+      fun i hi => by
+        obtain ⟨R, a, b⟩ := ih i hi (by omega) (hs₂ i hi (by omega))
+        exact ⟨R, fun _ _ => ⟨a, b⟩⟩
+    exact ⟨.ex ats (.variant b [(n, Rs)]), .ex (by omega) fun i h h' => (hRs i h' (by omega) h).1,
+      .ex (by omega) fun i h h' => (hRs i h' h (by omega)).2⟩
   | edit h ih =>
     rcases ResF.inv_edit h₂ with rfl | ⟨R', rfl, h'⟩ | ⟨R', Rσ, rfl, hd, h', hσ⟩
     · exact ⟨_, .edit h, .keep⟩
@@ -557,6 +642,15 @@ theorem ResF.head_ptr {r_c X : Share CAtom K B} {ℓ : Loc} {b : B} {y : Nat}
   cases h with
   | keep => exact ⟨X, rfl, rfl⟩
   | ptr _ h' => exact ⟨_, rfl, ResF.layout h'⟩
+  | claim => cases hn _ _ rfl
+
+/-- RES-HEAD (vi). -/
+theorem ResF.head_ex {r_c σ : Share CAtom K B} {ℓ : Loc} {ats : List CAtom}
+    (h : ResF f L D (r_c, ℓ) (.ex ats σ)) (hn : NoClaimTop r_c (.ex ats σ)) :
+    ∃ σ_c, r_c = .ex ats σ_c := by
+  cases h with
+  | keep => exact ⟨σ, rfl⟩
+  | ex => exact ⟨_, rfl⟩
   | claim => cases hn _ _ rfl
 
 end ResHead

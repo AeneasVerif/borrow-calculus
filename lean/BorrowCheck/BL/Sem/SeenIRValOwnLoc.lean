@@ -15,8 +15,10 @@ open Iris Iris.BI Timed IslandsI
 open RawI
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)]
+  [IslandsExTok GF] [IslandsTokBind GF (LCode Loc K B)] [LeafI GF K]
   [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
+  [IslandsEx GF (LCode Loc K B) interpI]
   [SeatReads GF (LCode Loc K B) Loc interpI] [IslandsIdxTok GF (LCode Loc K B) interpI]
   [IslandsIdx GF (LCode Loc K B) interpI] [IslandsFin GF (LCode Loc K B) interpI] [IslandsIdxW GF (LCode Loc K B) interpI]
   [RdrSwitch GF Loc Val K B interpI] [MemSub GF Loc Val B]
@@ -545,13 +547,13 @@ theorem oval_coreR [IslandsIdxHead GF (LCode Loc K B) interpI]
   | tuple hs => exact oval_mainR hT fun w σ₀ r g Zs Ds => oval_tupleR (g := g) hs hn ih w σ₀ r Zs Ds
   | variant hs => exact oval_mainR hT fun w σ₀ r g Zs Ds => oval_variantR (g := g) hs hn ih w σ₀ r Zs Ds
   | rd hk => exact oval_mainR hT fun w σ₀ r g Zs Ds => oval_refR (g := g) hk w σ₀ r Zs Ds
-  | @nom b kc ats σs hs =>
+  | @nom b kc ats σs hz hs =>
     have hT' : (Share.variant b (Leaf.unfold b kc ats σs)).Dup := Share.Dup.variant hs
     have hV := oval_mainR (σ := σ) (Bk := Bk) (ℓ := ℓ) hT' fun w σ₀ r g Zs Ds =>
       oval_variantR (g := g) hs hn ih w σ₀ r Zs Ds
     iintro ⟨Hs, #Hb, #HL, HO⟩
     ihave #Hle := (lerF_allR (GF := GF) (σ := .nom b kc ats σs) (τ := .variant b (Leaf.unfold b kc ats σs)) (x := ℓ)
-      fun _ => nom_leR_unfold) $$ []
+      fun _ => nom_leR_unfold hz) $$ []
     · iempintro
     ihave #Hb' := (lerF_trans (GF := GF) (c := ((σ, ℓ) : LCode Loc K B)) (c' := (.nom b kc ats σs, ℓ))
       (c'' := (.variant b (Leaf.unfold b kc ats σs), ℓ))) $$ [Hb Hle]
@@ -567,7 +569,7 @@ theorem oval_coreR [IslandsIdxHead GF (LCode Loc K B) interpI]
     iframe Hs HZ
     iapply (ownVI_le (GF := GF) (Loc := Loc) (K := K) (B := B) (τ := .variant b (Leaf.unfold b kc ats σs)))
     isplitl [HV]; iexact HV
-    iapply (leS_of_all (GF := GF) (Loc := Loc) (K := K) (B := B) fun _ => unfold_leHf_nom); iempintro
+    iapply (leS_of_all (GF := GF) (Loc := Loc) (K := K) (B := B) fun _ => unfold_leHf_nom hz); iempintro
 
 /-- THE VALUE OF A PLACE SEEN (BC's `Op-Copy`) at the reader's order, in both modes: an observation of the program
     state at the place, a FRESH value at `σc`, the place still seen. -/

@@ -274,13 +274,14 @@ theorem killOpt_of_dead {Γ : LftCtx} {α : Option Lifetime} (h : LftDead Γ α)
       · exact nl _ (hv x hc).1 ⟨γ, hγ, l⟩
       · exact nl _ (hv x hc).2 ⟨γ, hγ, l⟩
 
-/-- A loan of a field reached outside an indirection, `LoanOK` in the declaration's context, is `LoanOK` once
-    substituted: a free lifetime of a field is bound, hence never dead in the declaration's context. -/
-theorem loanOK_subst_field {T_d : TypeDecl} (hc : T_d.Consistent) {y : Ty} (hy : y.lifetimes ⊆ T_d.boundLifetimes)
+/-- A loan of a field reached outside an indirection, `LoanOK` in the constructor's context, is `LoanOK` once
+    substituted: a free lifetime of a field is bound or existential, hence never dead in the constructor's context. -/
+theorem loanOK_subst_field {T_d : TypeDecl} (hc : T_d.Consistent) (n : Nat) {y : Ty}
+    (hy : y.lifetimes ⊆ T_d.boundLifetimes ∪ (T_d.ctorExists n).toFinset)
     (hnv : ∀ b, y ≠ .var b)
-    (h : LoanOK (T_d.lftCtx hc) ∅ y) (σ : Subst) {Γ : LftCtx} {Β : LftSet} : LoanOK Γ Β (y.subst σ) := by
-  have key : ∀ {α : Option LftVar}, LftVar.freeLifetimes α ⊆ T_d.boundLifetimes →
-      LftDead (T_d.lftCtx hc) (LftVar.toFree? α) → LftDead Γ (LftVar.toFree? (LftVar.subst σ α)) := by
+    (h : LoanOK (T_d.ctorLftCtx n hc) ∅ y) (σ : Subst) {Γ : LftCtx} {Β : LftSet} : LoanOK Γ Β (y.subst σ) := by
+  have key : ∀ {α : Option LftVar}, LftVar.freeLifetimes α ⊆ T_d.boundLifetimes ∪ (T_d.ctorExists n).toFinset →
+      LftDead (T_d.ctorLftCtx n hc) (LftVar.toFree? α) → LftDead Γ (LftVar.toFree? (LftVar.subst σ α)) := by
     intro α hα hd
     rcases α with _ | _ | b
     · exact .emptyDead rfl
@@ -438,7 +439,7 @@ theorem nl_forget (hD : D.WellFormed) (n : Nat) : ∀ {Δ : TyVarCtx} {Γ : LftC
       exact ih i hi hm (j - 1) (by omega) Β hΒ
         (fun c x' r' hc => hN (c + 1) x' (.cons (List.getElem_mem (by omega)) r') (by omega)) k' x r (by omega)
   case s_consAdt =>
-    rintro _ _ _ _ _ T T_d n _ _ τs' _ _ rfl rfl hd - - hlτ' - hn rfl hlenυ - ih hm j hj Β hΒ hN k x r hk
+    rintro _ _ _ _ _ T T_d n _ _ τs' _ _ rfl rfl hd - - hlτ' - hn - rfl hlenυ - ih hm j hj Β hΒ hN k x r hk
     cases r with
     | refl => trivial
     | @cons k' _ _ _ _ υ _ hmem r =>
@@ -450,14 +451,14 @@ theorem nl_forget (hD : D.WellFormed) (n : Nat) : ∀ {Δ : TyVarCtx} {Γ : LftC
       · obtain ⟨hcons, hF⟩ := forg_field hD hd hυ
         have hC : T_d.ctor n ∈ T_d.constructors := by
           simp [TypeDecl.ctor, List.getElem?_eq_getElem hn]
-        exact loanOK_subst_field hcons (fun z hz => (hcons.1 _ hC _ hυ).1 (ry.lifetimes_sub hz)) hy
+        exact loanOK_subst_field hcons n (fun z hz => (hcons.1 _ hC _ hυ).1 (ry.lifetimes_sub hz)) hy
           (IH c (by omega) hF rfl c le_rfl ∅ (subset_refl _) c y ry le_rfl) _
       · obtain ⟨j', hj', hn', -⟩ := rch_variance hD r₁.rch rfl (hD.ctor_wfVariance hd n hυ) (by decide)
         subst hn'
         rw [substParams_tyVars_name (hD.lookup_nodup hd).2 hj' (by omega)] at r₂
         exact hN _ x' (.adt hd hυ hj' r₁ (by omega) r₂) (by omega)
   case s_adtStruct =>
-    rintro _ _ _ _ _ T T_d αs τs _ _ _ rfl rfl hd - hc1 hlenτ hlτ' - rfl hlenυ - ih hm j hj Β hΒ hN k x r hk
+    rintro _ _ _ _ _ T T_d αs τs _ _ _ rfl rfl hd - hc1 - hlenτ hlτ' - rfl hlenυ - ih hm j hj Β hΒ hN k x r hk
     cases r with
     | refl => trivial
     | @adt k₁ k₂ U U_d n' υ i αs₀ τs₀ x hd' hυ hji r₁ hj' r₂ =>
@@ -514,7 +515,7 @@ theorem nl_forget (hD : D.WellFormed) (n : Nat) : ∀ {Δ : TyVarCtx} {Γ : LftC
           (fun c x' r' hc => hN (c + 1) x' (.cons (List.getElem_mem (by omega)) r') (by omega)) k' x r (by omega)
       · rw [hnone m' heq] at hm'; cases hm'
   case s_variantsAdt =>
-    rintro _ _ _ _ _ T T_d _ _ τs' V _ rfl rfl hd - - hlτ' - hVlen rfl hlenυ - ih hm j hj Β hΒ hN k x r hk
+    rintro _ _ _ _ _ T T_d _ _ τs' V _ rfl rfl hd - - hlτ' - hVlen - rfl hlenυ - ih hm j hj Β hΒ hN k x r hk
     cases r with
     | refl => trivial
     | @variants k' _ _ _ _ _ _ hV hmem r =>
@@ -529,7 +530,7 @@ theorem nl_forget (hD : D.WellFormed) (n : Nat) : ∀ {Δ : TyVarCtx} {Γ : LftC
       · obtain ⟨hcons, hF⟩ := forg_field hD hd hυ
         have hC : T_d.ctor m ∈ T_d.constructors := by
           simp [TypeDecl.ctor, List.getElem?_eq_getElem hm_lt]
-        exact loanOK_subst_field hcons (fun z hz => (hcons.1 _ hC _ hυ).1 (ry.lifetimes_sub hz)) hy
+        exact loanOK_subst_field hcons m (fun z hz => (hcons.1 _ hC _ hυ).1 (ry.lifetimes_sub hz)) hy
           (IH c (by omega) hF rfl c le_rfl ∅ (subset_refl _) c y ry le_rfl) _
       · obtain ⟨j', hj', hn', -⟩ := rch_variance hD r₁.rch rfl (hD.ctor_wfVariance hd m hυ) (by decide)
         subst hn'
@@ -602,7 +603,7 @@ theorem nl_forget (hD : D.WellFormed) (n : Nat) : ∀ {Δ : TyVarCtx} {Γ : LftC
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
       exact ih i hi hin (j - 1) (by omega) Β hΒ k' x r (by omega)
   case f_struct =>
-    rintro _ _ _ _ _ T_d αs τs _ rfl hd - hlenτ hc1 rfl - ih hin j hj Β hΒ k x r hk
+    rintro _ _ _ _ _ T_d αs τs _ rfl hd - hlenτ hc1 - rfl - ih hin j hj Β hΒ k x r hk
     cases r with
     | refl => trivial
     | @adt k₁ k₂ U U_d n' υ i αs₀ τs₀ x hd' hυ hji r₁ hj' r₂ =>

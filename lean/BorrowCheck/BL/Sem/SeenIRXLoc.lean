@@ -14,7 +14,7 @@ open Iris Iris.BI Timed IslandsI
 open RawI
 
 variable {GF : BundledGFunctors} {Loc Val K B : Type} [LocGeom Loc] [Mem GF Loc Val B] [Leaf K B] [LeafLe World K]
-  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [LeafI GF K]
+  [DecidableEq Loc] [DecidableEq K] [DecidableEq B] [IslandsTok GF (LCode Loc K B)] [IslandsIdxTok0 GF (LCode Loc K B)] [IslandsExTok GF] [LeafI GF K]
 
 local notation "T" => tProp GF (LCode Loc K B)
 
@@ -49,9 +49,9 @@ theorem stop_readR {w : World} {σ₁ V : Share CAtom K B} {b : CAtom} {L : Layo
   have m' := leR_iff.1 h w le_rfl
   rw [hd] at m'
   rcases stop_hdR hst with ⟨L', h⟩ | ⟨V', a, L', rfl, -, h⟩ | ⟨C₀, P₀, e, κ, rfl, he, h⟩ | ⟨k, rfl⟩ | ⟨L', rfl⟩ |
-    ⟨σs, rfl⟩ | ⟨b', n, σs, rfl⟩ | ⟨b', X, rfl⟩ | ⟨L', rfl⟩ | ⟨k, ats, b', rfl⟩
+    ⟨σs, rfl⟩ | ⟨b', n, σs, rfl⟩ | ⟨b', X, rfl⟩ | ⟨L', rfl⟩ | ⟨k, ats, b', rfl⟩ | ⟨ats, b', n, σs, rfl⟩
   all_goals try (rw [h] at m')
-  all_goals try (simp [Share.hdR, Head.MatchR, Head.MatchS, Head.hollow] at m'; done)
+  all_goals try (simp [Share.hdR, Head.ofEx, Head.MatchR, Head.MatchS, Head.hollow] at m'; done)
   simp only [Head.MatchR, Head.MatchS, Head.hollow, Bool.false_eq_true, false_and, false_or] at m'
   obtain ⟨rfl, -⟩ := m'
   exact ⟨V', a, rfl⟩
@@ -70,7 +70,8 @@ end Pure
 
 section Ptr
 
-variable [IslandsG GF (LCode Loc K B) interpI] [IslandsO GF (LCode Loc K B) interpI]
+variable [IslandsTokBind GF (LCode Loc K B)] [IslandsG GF (LCode Loc K B) interpI]
+  [IslandsO GF (LCode Loc K B) interpI] [IslandsEx GF (LCode Loc K B) interpI]
   [SeatReads GF (LCode Loc K B) Loc interpI] [IslandsIdxTok GF (LCode Loc K B) interpI]
   [IslandsIdx GF (LCode Loc K B) interpI] [IslandsFin GF (LCode Loc K B) interpI]
   [IslandsIdxW GF (LCode Loc K B) interpI] [RdrSwitch GF Loc Val K B interpI]
@@ -152,27 +153,28 @@ theorem ownRR_ptrR {X : T} [Persistent X] [Affine X] {Bk : T} {τ : Share CAtom 
     exfalso
     rcases hn' with hk | hk <;> simp [Share.hollow, hk] at hh
 
-theorem ownRR_edit_xR [IslandsIdxHead GF (LCode Loc K B) interpI]
+theorem ownRR_edit_xR [IslandsIdxHead GF (LCode Loc K B) interpI] [IslandsOpenTriv GF (LCode Loc K B) interpI]
     {Bk : T} {C P : Share CAtom K B} {a : CAtom} {L : Layout B} :
-    alive a.atom ∗ ownRR Bk (.ptr b (.life (.edit C P) a (.none L))) ℓ ⊢@{T} upd (interp := interpI)
+    openable a.atom ∗ ownRR Bk (.ptr b (.life (.edit C P) a (.none L))) ℓ ⊢@{T} upd (interp := interpI)
       iprop(∃ ℓ', liftI (Mem.ptr ℓ b ℓ' L) ∗ (liftI (Mem.ptr ℓ b ℓ' L) -∗ upd (interp := interpI) (seenR Bk C ℓ'))) := by
   have eL : (Share.life (.edit C P) a (.none L) : Share CAtom K B).layout = L := by simp [Share.layout]
-  have hz : ∀ u, alive a.atom ∗ zSR Bk u (.ptr b (.life (.edit C P) a (.none L))) ℓ ⊢@{T} upd (interp := interpI)
+  have hz : ∀ u, openable a.atom ∗ zSR Bk u (.ptr b (.life (.edit C P) a (.none L))) ℓ ⊢@{T} upd (interp := interpI)
       iprop(∃ ℓ', liftI (Mem.ptr ℓ b ℓ' L) ∗ (liftI (Mem.ptr ℓ b ℓ' L) -∗ upd (interp := interpI) (seenR Bk C ℓ'))) :=
-    fun u => (zSR_cellExR (u := u) (u' := insert a.atom u) (Y := alive a.atom)
-      (X := fun ℓ' => liftI (Mem.ptr ℓ b ℓ' L)) (τ := fun _ => C) (ℓ' := id) alive_aliveD_insert
-      (fun n => shrD_editR (Val := Val) (n := n))).trans
+    fun u => (zSR_cellExR (u := u) (u' := insert a.atom u) (Y := openable a.atom)
+      (X := fun ℓ' => liftI (Mem.ptr ℓ b ℓ' L)) (τ := fun _ => C) (ℓ' := id)
+      ((sep_mono_left openable_alive).trans alive_aliveD_insert)
+      (fun n => (sep_mono_left openable_alive).trans (shrD_editR (Val := Val) (n := n)))).trans
       (IslandsG.upd_mono (exists_mono fun _ => sep_mono_right (wand_mono_right IslandsG.upd_intro)))
-  have hn : ∀ w : World, alive a.atom ∗ now (· = w) ⊢@{T}
+  have hn : ∀ w : World, openable a.atom ∗ now (· = w) ⊢@{T}
       ⌜Leaf.isRef (K := K) b = false ∨ (Share.life (.edit C P) a (.none L) : Share CAtom K B).hollow
         (Worlds.dead w) = false⌝ := fun w => by
     iintro ⟨#Ha, #Hw⟩
-    ihave %hm := (now_at (GF := GF) (Loc := Loc) (K := K) (B := B) (w := w) (ν := fun v : World => a.atom ∉ v.dead))
-      $$ [Hw Ha]
-    · isplitl []; iexact Hw; unfold alive; iexact Ha
+    ihave %⟨hm, -⟩ := (now_at (GF := GF) (Loc := Loc) (K := K) (B := B) (w := w)
+        (ν := fun v : World => a.atom ∉ v.dead ∧ a.atom ∉ v.hid)) $$ [Hw Ha]
+    · isplitl []; iexact Hw; unfold openable; iexact Ha
     ipureintro; exact .inr (editN_hollowR hm)
   have hp := ownRR_ptrR (Val := Val) (Bk := Bk) (b := b) (τ := .life (.edit C P) a (.none L)) (ℓ := ℓ)
-    (X := alive a.atom) hn
+    (X := openable a.atom) hn
   rw [eL] at hp
   iintro ⟨#Ha, HO⟩
   imod hp $$ [HO] with (⟨%a', HZ⟩ | ⟨%ℓ', Hp, HW⟩)
@@ -186,17 +188,18 @@ theorem ownRR_edit_xR [IslandsIdxHead GF (LCode Loc K B) interpI]
     by_cases hk : Leaf.isRef (K := K) b = true
     · unfold PtVR
       icases HO with ⟨%X₁, %X₁', %w, %Zs, %Ds, %⟨hX, hres, hr, hDs⟩, #Hw, #HE, HR, HY, HW⟩
-      ihave %hm := (now_at (GF := GF) (Loc := Loc) (K := K) (B := B) (w := w) (ν := fun v : World => a.atom ∉ v.dead))
-        $$ [Hw Ha]
-      · isplitl []; iexact Hw; unfold alive; iexact Ha
+      ihave %⟨hm, hmh⟩ := (now_at (GF := GF) (Loc := Loc) (K := K) (B := B) (w := w)
+          (ν := fun v : World => a.atom ∉ v.dead ∧ a.atom ∉ v.hid)) $$ [Hw Ha]
+      · isplitl []; iexact Hw; unfold openable; iexact Ha
       have hr' : X₁'.RefPointee = true := ResF.refPointee hres (hr hk)
       have hb : w ⊩ X₁'.unpin ≤ʳ .life (.edit C P) a (.none L) := leR_trans (leR_of_le (unpin_le X₁')) hX
-      obtain ⟨C₀, P₀, e, κ, he, hea, hC, -⟩ := stop_edit hm (stop_unpin_refPointee hr') hb
+      obtain ⟨C₀, P₀, e, κ, he, hea, hC, hdom⟩ := stop_edit hm (stop_unpin_refPointee hr') hb
+      have heh : e.atom ∉ w.hid := not_hid_of_dead_imp hm hmh hdom
       obtain ⟨L', rfl⟩ := Share.refPointee_edit_cont hr' he
       have hu := res_unpin_ref hres (hr hk)
       rw [he] at hu
       obtain ⟨C₁, he₁, hC₁⟩ := ResF.head_edit hu (noClaimTop_ref (hr hk)) (fun h => hea (hDs _ h))
-      ihave #He := (alive_at (GF := GF) (Loc := Loc) (K := K) (B := B) hea) $$ Hw
+      ihave #He := (openable_at (GF := GF) (Loc := Loc) (K := K) (B := B) hea heh) $$ Hw
       have hY : rawI (GF := GF) X₁.unpin ℓ' ⊢@{T} rawO none (.life (.edit C₁ P₀) e (.none L')) ℓ' := by
         rw [he₁, rawO_none]
       have hU : (emp : T) ⊢ leF ((Share.life (.edit C₀ P₀) e (.none L')), ℓ') (X₁', ℓ') := by
@@ -240,14 +243,15 @@ theorem ownRR_edit_xR [IslandsIdxHead GF (LCode Loc K B) interpI]
       iframe Ha HO
 
 /-- The twin of `seen_edit_x` (`SeenI:80`); no premise beyond its own. -/
-theorem seen_edit_xR [IslandsIdxHead GF (LCode Loc K B) interpI]
+theorem seen_edit_xR [IslandsIdxHead GF (LCode Loc K B) interpI] [IslandsOpenTriv GF (LCode Loc K B) interpI]
     {Bk : T} {C P : Share CAtom K B} {a : CAtom} {L : Layout B} :
-    alive a.atom ∗ seenR Bk (.ptr b (.life (.edit C P) a (.none L))) ℓ ⊢@{T} upd (interp := interpI)
+    openable a.atom ∗ seenR Bk (.ptr b (.life (.edit C P) a (.none L))) ℓ ⊢@{T} upd (interp := interpI)
       iprop(∃ ℓ', liftI (Mem.ptr ℓ b ℓ' L) ∗ (liftI (Mem.ptr ℓ b ℓ' L) -∗ upd (interp := interpI) (seenR Bk C ℓ'))) :=
   seenR_elim (ownRR_edit_xR (Val := Val)) fun u =>
-    (zSR_cellExR (u := u) (u' := insert a.atom u) (Y := alive a.atom)
-      (X := fun ℓ' => liftI (Mem.ptr ℓ b ℓ' L)) (τ := fun _ => C) (ℓ' := id) alive_aliveD_insert
-      (fun n => shrD_editR (Val := Val) (n := n))).trans
+    (zSR_cellExR (u := u) (u' := insert a.atom u) (Y := openable a.atom)
+      (X := fun ℓ' => liftI (Mem.ptr ℓ b ℓ' L)) (τ := fun _ => C) (ℓ' := id)
+      ((sep_mono_left openable_alive).trans alive_aliveD_insert)
+      (fun n => (sep_mono_left openable_alive).trans (shrD_editR (Val := Val) (n := n)))).trans
       (IslandsG.upd_mono (exists_mono fun _ => sep_mono_right (wand_mono_right IslandsG.upd_intro)))
 
 
@@ -651,7 +655,7 @@ theorem LookInv.variant_nil {L : Slot → (Share CAtom K B × Loc) → Prop} {D 
   have h' := h
   obtain ⟨R, hR, hle⟩ := h
   have m := leR_iff.1 hle w le_rfl
-  try simp only [Share.hdR] at m
+  simp only [Share.hdR] at m
   have hk : ∃ L₁, (Head.absurd (Layout.base b) : Head CAtom K B) = .absurd L₁ := ⟨_, rfl⟩
   rcases res_hdR_cases hD hok hT hR with ⟨_, _, -, e⟩ | ⟨b', n', σs, _, rfl, -⟩ | ⟨_, _, _, _, -, e⟩ |
     ⟨_, _, _, _, _, _, -, -, -, e⟩ | hi

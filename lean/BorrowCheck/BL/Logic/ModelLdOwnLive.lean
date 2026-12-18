@@ -20,6 +20,7 @@ open Islands2.Seat (SeatCodes)
 open Islands2.Seat.SeatCodes (seat cellAt)
 
 variable {GF : BundledGFunctors} {C X : Type} [DecidableEq C] [Codes World C] [Laws World C] [RegG GF World C]
+  [Islands2.RegXExtra GF World C]
   [SeatCodes C X] [DecidableEq X] [∀ x c, Decidable (SeatCodes.cellAt (C := C) x c)]
   [RegLG GF C] [Liens World C] [LienLaws World C] {interp : C → tProp GF C} [IslandsI.SeatReads GF C X interp]
 
@@ -43,7 +44,7 @@ theorem seat_live_coreLR {w : World} {O : Finset (Islands2.End C)} {A : IProp GF
     {p : C} {S : SeatReads.MemS (GF := GF) (C := C) (interp := interp)}
     (hloc : ∀ (ls : LSt World C) (H : Islands2.NMap (Islands2.Pin World C)) (V : Islands2.NMap C)
       (Z : Islands2.NMap (Islands2.Lodger.Ct C)) (E : Islands2.NMap (Nat × List Slot))
-      (lvl : Slot → ℚ), ls.st.w = w → ls.st.O = O → LInvV ls → Islands2.Agree ls.st H V →
+      (lvl : Slot → ℚ), ls.st.w = w → O ⊆ ls.st.O → LInvV ls → Islands2.Agree ls.st H V →
       ls.I = Islands2.Lodger.IssI Z → get? E 0 = some (ls.ep, ls.opn) → get? E 1 = some (ls.ep, ls.st.rt) →
       Islands2.Seat.InvSeat2 lvl ls.st →
       iprop(ghost_map_auth (RegG.γV GF) (DFrac.own 1) V ∗ ghost_map_auth (RegLG.γI GF) (DFrac.own 1) Z ∗
@@ -52,16 +53,18 @@ theorem seat_live_coreLR {w : World} {O : Finset (Islands2.End C)} {A : IProp GF
     iprop(RegLR (ii interp) w O ∗ A ∗ QuietB (GF := GF) l x O ∗ SeatReads.stateR (interp := interp) S ∗
       LvlM (GF := GF) s l p) ⊢ ⌜SeatReads.readsAt (interp := interp) S x⌝ := by
   unfold RegLR QuietB
-  iintro ⟨⟨%ls, %H, %V, %Z, %J, %E, %h, HH, HV, HZ, HJ, HE, HGR, Hc, HX⟩, HA, #HB, HS, #Hl⟩
-  obtain ⟨hw, hO, hL, hA, hIZ, -, hE0, hE1⟩ := h
+  iintro ⟨⟨%ls, %P_O, %H, %V, %Z, %J, %E, %h, HH, HV, HZ, HJ, HE, HGR, Hc, HX⟩, HA, #HB, HS, #Hl⟩
+  obtain ⟨hw, hO, _, hL, hA, hIZ, -, hE0, hE1⟩ := h
+  rw [Islands2.regXSeat_XP]
+  icases HX with ⟨HX, HEx⟩
+  ihave %hnb := Islands2.RegXExtra.ep_nobusy P_O ls.st $$ HEx
   icases regX_open $$ HX with ⟨%m, Ha, %⟨hI, hD⟩, #HL⟩
   icases lvlM_lookupLR $$ [Ha Hl] with ⟨%hml, Ha⟩
   · iframe Ha; iexact Hl
   ihave %hb := busy_lvl (GF := GF) (C := C) (m := m) (O := O) (l := l) (x := x) $$ [Ha]
   · iframe Ha; iexact HB
-  ihave %hi := (hloc ls H V Z E _ hw hO hL hA hIZ hE0 hE1 hI) $$ [HV HZ HE HA]
+  ihave %hi := (hloc ls H V Z E _ hw (hO ▸ Finset.subset_union_left) hL hA hIZ hE0 hE1 hI) $$ [HV HZ HE HA]
   · iframe
-  subst hO
   obtain ⟨i, hi, hg, hx⟩ := hi
   have hIX : Islands2.InvXR ls.nv.st := ⟨hL.inv, hL.base.exactAll⟩
   have hI0 : Islands2.Seat.InvSeat2 (Islands2.lvlOf m) ls.nv.st := ⟨hI.s1, hI.s2, hI.s3, fun _ _ h => by cases h⟩
@@ -70,6 +73,11 @@ theorem seat_live_coreLR {w : World} {O : Finset (Islands2.End C)} {A : IProp GF
       Islands2.lvlOf m t < l := by
     intro t j hbt hj hjx
     change ls.st.get t = some j at hj
+    have hbtO : Islands2.End.busy t ∈ O := by
+      have hbt' : Islands2.End.busy t ∈ O ∪ P_O := hO ▸ hbt
+      rcases Finset.mem_union.1 hbt' with h1 | h2
+      · exact h1
+      · exact absurd rfl (hnb _ h2 t)
     obtain ⟨lp, hlp⟩ : ∃ lp, get? m t.nat = some lp := by
       cases h : get? m t.nat with
       | none => exact absurd h (hD.2 _ (by rw [hj]; nofun))
@@ -77,7 +85,7 @@ theorem seat_live_coreLR {w : World} {O : Finset (Islands2.End C)} {A : IProp GF
     obtain ⟨k, hk, hkp⟩ := hD.1 t lp.1 lp.2 hlp
     rw [hj] at hk; cases hk
     rw [Islands2.lvlOf_of hlp]
-    exact hb t hbt lp.1 lp.2 hlp (hkp ▸ hjx)
+    exact hb t hbtO lp.1 lp.2 hlp (hkp ▸ hjx)
   obtain ⟨t, j, c, f, hj, hst, hc⟩ := seat_chain hIX hI0 hq s i hi hg hx hl
   subst hw
   have hcn : Islands2.contents (ii interp) ls.st.w ls.st ⊢ Islands2.contents (ii interp) ls.st.w ls.nv.st := .rfl
@@ -92,7 +100,7 @@ theorem seat_live_claimLR {w : World} {O : Finset (Islands2.End C)} {s : Slot} {
       ⌜SeatReads.readsAt (interp := interp) S (seat p)⌝ :=
   seat_live_coreLR fun ls _ _ _ _ _ _ hO hL _ _ _ _ _ =>
     (sep_elim_right.trans (sep_elim_right.trans sep_elim_right)).trans <| pure_mono fun he => by
-    obtain ⟨i, hi, hp, hg, -⟩ := hL.inv.part.claim_agree s p (.inl (hO ▸ he))
+    obtain ⟨i, hi, hp, hg, -⟩ := hL.inv.part.claim_agree s p (.inl (hO he))
     exact ⟨i, hi, hg, by rw [hp]⟩
 
 theorem seat_live_showLR {w : World} {O : Finset (Islands2.End C)} {s : Slot} {c p' : C} {l : ℚ}
@@ -102,7 +110,7 @@ theorem seat_live_showLR {w : World} {O : Finset (Islands2.End C)} {s : Slot} {c
       ⌜SeatReads.readsAt (interp := interp) S (seat c)⌝ :=
   seat_live_coreLR fun ls _ _ _ _ _ _ hO hL _ _ _ _ hI =>
     (sep_elim_right.trans (sep_elim_right.trans sep_elim_right)).trans <| pure_mono fun he => by
-    obtain ⟨j, hj, hkd, hke, -⟩ := hL.inv.part.show_agree s c (.inl (hO ▸ he))
+    obtain ⟨j, hj, hkd, hke, -⟩ := hL.inv.part.show_agree s c (.inl (hO he))
     have hk : j.kind = .show ∧ j.code = c := by
       unfold Islands2.Isl.keyEnd at hke; split at hke
       · cases hke

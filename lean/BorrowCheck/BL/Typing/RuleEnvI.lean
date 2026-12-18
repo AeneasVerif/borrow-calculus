@@ -33,7 +33,9 @@ theorem binding_of_pos {Ω : Env} {x : String} {i : Nat} {τ : Ty} (hx : Ω.pos 
   simp_all
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
 
 /-- Every binding's boxes point to shares solid at the end. -/
 def EnvSolid (ι : Interp CAtom) (Ω : Env) : Prop := ∀ x τ, (x, τ) ∈ Ω.bindings → BoxSolid ι τ

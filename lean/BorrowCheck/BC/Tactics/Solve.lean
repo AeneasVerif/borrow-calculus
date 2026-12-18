@@ -20,6 +20,7 @@ import BorrowCheck.BC
 import BorrowCheck.BC.Proofs.Tactics.Lemmas
 import BorrowCheck.BC.Proofs.Tactics.LftDecide
 import BorrowCheck.BC.Proofs.Tactics.AllValid
+import BorrowCheck.BC.Proofs.Tactics.Extend
 import BorrowCheck.BC.Tactics.Trace
 import BorrowCheck.BC.Proofs.EnvLegacy
 
@@ -81,8 +82,9 @@ def splitLemmas : List Name :=
 /-- The equations used to normalize the arguments of a judgement (BC functions
     defined by well-founded recursion do not reduce by unification). -/
 def normLemmas : List Name :=
-  [``Ty.lifetimes, ``Ty.symbolicIds, ``Ty.allTypeVars,
-   ``Ty.typeVars, ``Ty.substDecl, ``TypeDecl.fieldTypes, ``Ty.substFunDecl,
+  [``Ty.lifetimes, ``Ty.restrictedLfts, ``Ty.symbolicIds, ``Ty.allTypeVars,
+   ``Ty.typeVars, ``Ty.substDecl, ``TypeDecl.fieldTypes, ``TypeDecl.fieldTypesExists,
+   ``TypeDecl.substParamsExists, ``Ty.substFunDecl,
    ``Ty.subst, ``LftVar.subst, ``Subst.shift, ``TypeDecl.substParams,
    ``FunDecl.substParams, ``Subst.ofParams, ``TypeDecl.emptyLftArgs, ``Subst.lftVars, ``Subst.tyVars,
    ``List.findIdx?_map, ``Function.comp_apply,
@@ -169,7 +171,8 @@ def tryDecide (g : MVarId) : TacticM Bool := do
       addLives_live, LftVar.openFree, LftVar.open, LftVar.toFree?,
       LftVar.ofOpt, List.map_cons, List.map_nil, ite_true, Option.map_some,
       LftVarConstraint.toFree, Option.bind_some, LftCtx.lifetimes,
-      lftLe_iff_lftLeB, killSet_eq_killSetB, NoOutliveFrozen, LftFrozen, TyVarForget, TyVarMove,
+      lftLe_iff_lftLeB, killSet_eq_killSetB, extendConstraints_image_toFinset,
+      addLives_eq_extendB, extend_eq_extendB, NoOutliveFrozen, LftFrozen, TyVarForget, TyVarMove,
       TyVarCopy, LftGe, variance_le_iff, LftVariance, exists_lftBinder_eq_iff, TypeDecl.lftVariance,
       TypeDecl.tyVarVariance, Variance.compose, Variance.reverse, List.getElem_cons_zero,
       List.getElem_cons_succ, List.getElem?_cons_zero, List.getElem?_cons_succ]
@@ -524,7 +527,8 @@ def ctorExcluded (c : Name) (args : Array Expr) : MetaM Bool := do
   return false
 
 /-- The simp context computing the closed instantiated signature types
-    `Ty.substFunDecl f_d αs τs τ` and field types `T_d.fieldTypes n αs τs`
+    `Ty.substFunDecl f_d αs τs τ` and field types `T_d.fieldTypes n αs τs` and
+    `T_d.fieldTypesExists n αs τs γs`
     (`Ty.substDecl` is defined by well-founded recursion, and the general
     normalization with the declarations of the crate is much slower). -/
 def sigSimpCtx : MetaM Simp.Context := do
@@ -535,6 +539,9 @@ def sigSimpCtx : MetaM Simp.Context := do
       ``List.map_cons, ``List.map_nil, ``List.getElem?_cons_zero, ``List.getElem?_cons_succ,
       ``Option.getD_some, ``Option.getD_none, ``Option.map_some, ``Option.map_none,
       ``TypeDecl.fieldTypes, ``TypeDecl.ctor, ``Constructor.types, ``LftVar.ofOpt,
+      ``TypeDecl.fieldTypesExists, ``TypeDecl.substParamsExists, ``TypeDecl.ctorExists,
+      ``List.mapIdx_cons, ``List.mapIdx_nil, ``List.cons_append, ``List.nil_append,
+      ``List.replicate_succ, ``List.replicate_zero, ``List.length_cons, ``List.length_nil,
       ``List.getElem_cons_zero, ``List.getElem_cons_succ] do
     thms ← if (← getConstInfo n).isThm then thms.addConst n else thms.addDeclToUnfold n
   Simp.mkContext (config := { decide := true }) (simpTheorems := #[thms])
@@ -545,13 +552,13 @@ def simpSig? (ctx : Simp.Context) (e : Expr) : MetaM (Option Simp.Result) := do
   try
     let (r, _) ← Meta.simp e ctx
     if r.expr.containsConst (fun n => n == ``Ty.substDecl || n == ``Ty.substFunDecl ||
-        n == ``TypeDecl.fieldTypes) then
+        n == ``TypeDecl.fieldTypes || n == ``TypeDecl.fieldTypesExists) then
       return none
     return some r
   catch _ => return none
 
-/-- The closed subterms `Ty.substFunDecl f_d αs τs τ` and
-    `T_d.fieldTypes n αs τs` of `e`. -/
+/-- The closed subterms `Ty.substFunDecl f_d αs τs τ`, `T_d.fieldTypes n αs τs` and
+    `T_d.fieldTypesExists n αs τs γs` of `e`. -/
 def closedSigs (e : Expr) : Array Expr := Id.run do
   let mut acc : Array Expr := #[]
   let mut todo : List Expr := [e]
@@ -561,7 +568,8 @@ def closedSigs (e : Expr) : Array Expr := Id.run do
     | e :: rest =>
       todo := rest
       let isSig (e : Expr) :=
-        e.isAppOfArity ``Ty.substFunDecl 4 || e.isAppOfArity ``TypeDecl.fieldTypes 4
+        e.isAppOfArity ``Ty.substFunDecl 4 || e.isAppOfArity ``TypeDecl.fieldTypes 4 ||
+          e.isAppOfArity ``TypeDecl.fieldTypesExists 5
       -- an element `(T_d.fieldTypes n αs τs)[k]'h`: computed as a whole, as the
       -- proof `h` depends on the list
       if (isSig e || (e.isAppOfArity ``GetElem.getElem 8 && isSig (e.getArg! 5))) &&
@@ -579,7 +587,8 @@ def closedSigs (e : Expr) : Array Expr := Id.run do
     (`closedSigs`, `sigSimpCtx`). -/
 def rewriteSigs (g : MVarId) (ctx? : Option Simp.Context := none) : MetaM MVarId := do
   let ty ← instantiateMVars (← g.getType)
-  unless ty.containsConst (fun n => n == ``Ty.substFunDecl || n == ``TypeDecl.fieldTypes) do
+  unless ty.containsConst (fun n => n == ``Ty.substFunDecl || n == ``TypeDecl.fieldTypes ||
+      n == ``TypeDecl.fieldTypesExists) do
     return g
   let subs := closedSigs ty
   if subs.isEmpty then return g

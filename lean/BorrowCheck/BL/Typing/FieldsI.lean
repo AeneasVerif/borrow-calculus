@@ -67,7 +67,9 @@ inductive BoxSolid (ι : Interp CAtom) : Ty → Prop
 section Meanings
 
 variable (GF : BundledGFunctors) [PLHeapGS GF] [WpGS GF] (D : DeclCtx) [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
 
 include D
 
@@ -236,7 +238,9 @@ end EnvInvLaws
 section RdAccess
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
   {Γ : LftCtx} {τ τ' : Ty} {P : List Proj} {Pi : PathElems}
 
 theorem SemPlaceI.mkRd (hS : SemPlaceRdSI GF D Γ τ P τ' Pi) (hG : SemPlaceRdGI GF D Γ τ P τ' Pi) :
@@ -275,7 +279,9 @@ end RdAccess
 section Records
 
 variable (GF : BundledGFunctors) [PLHeapGS GF] [WpGS GF] (D : DeclCtx) [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
 
 /-- `Ty.PlaceProj`, one field per rule. -/
 structure PlaceLawsI : Prop where
@@ -348,7 +354,9 @@ end Records
 section RvRecord
 
 variable (GF : BundledGFunctors) [PLHeapGS GF] [WpGS GF] (D : DeclCtx) [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] (hD : D.WellFormed)
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI] (hD : D.WellFormed)
 
 /-- `EvalRv`, one field per rule. -/
 structure RvLawsI : Prop where
@@ -434,7 +442,9 @@ end RvRecord
 section ReorgRecord
 
 variable (GF : BundledGFunctors) [PLHeapGS GF] [WpGS GF] (D : DeclCtx) [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
 
 /-- `Reorg`, one field per rule. -/
 structure ReorgLawsI (hD : D.WellFormed) : Prop where
@@ -456,6 +466,43 @@ structure ReorgLawsI (hD : D.WellFormed) : Prop where
     Env.substLifetimes σ Ω = Ω' → SemReorgI GF D Δ Γ Ω Γ' Ω'
   subtype : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}, Env.Subtype D Δ Γ Ω Ω' → Env.ValidLifetimes Γ Ω' →
     Env.WellFormed D Δ Ω → SemReorgI GF D Δ Γ Ω Γ Ω'
+  fold : ∀ {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : Env} {p : Place} {π : Path} {τ τ' : Ty}
+    {γs : List Lifetime},
+    Env.PlaceProj Γ Ω p .mut τ π → Fold D Δ Γ γs τ τ' →
+    γs.toFinset ⊆ Γ.live → γs.toFinset ∩ Γ.frozen = ∅ →
+    (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ γs.toFinset ∧ c.longer ∉ γs.toFinset) →
+    (γs ≠ [] → Env.Endable D Δ Γ Ω) →
+    Env.Write Ω π τ' Ω' → Γ' = kill Γ γs.toFinset → Env.ValidLifetimes Γ' Ω' →
+    Env.WellFormed D Δ Ω → SemReorgI GF D Δ Γ Ω Γ' Ω'
+  unfold : ∀ {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : Env} {p : Place} {π : Path} {T : String}
+    {αs : List (Option Lifetime)} {τs : List Ty} {T_d : TypeDecl} {γs : List Lifetime},
+    Env.PlaceProj Γ Ω p .mut (.adt T (αs.map LftVar.ofOpt) τs) π →
+    D.HasTypeDecl T T_d → T_d.constructors.length = 1 →
+    Fresh (T_d.ctorExists 0).length γs Γ.lifetimes →
+    Γ' = Γ.extend γs [] →
+    Env.Write Ω π (.cons T 0 τs (T_d.fieldTypesExists 0 αs τs (γs.map some))) Ω' →
+    Env.WellFormed D Δ Ω → SemReorgI GF D Δ Γ Ω Γ' Ω'
+  forgetMutBorrow : ∀ {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : Env} {p : Place} {π : Path} {β : Lifetime}
+    {τ_p τ_c : Ty} {n : Nat} {Pis : List PathElems} {γss : List (List Lifetime)}
+    {τs υs υs' : List Ty} {H : Finset Lifetime},
+    Env.PlaceProj Γ Ω p .mut (.mutBorrow (some β) τ_p τ_c) π →
+    (hlenPi : Pis.length = γss.length) → (hlenγ : γss.length = n) →
+    (hlenτ : τs.length = n + 1) → (hlenυ : υs.length = n) → (hlenυ' : υs'.length = n) →
+    τs[0] = τ_c → H = γss.flatten.toFinset →
+    (∀ k (hk : k < n),
+      NoBorrowLoanPath τs[k] Pis[k] ∧
+      Ty.Read τs[k] Pis[k] υs[k] ∧
+      Fold D Δ (Γ.killOpt (some β)) γss[k] υs[k] υs'[k] ∧
+      Ty.Write τs[k] Pis[k] υs'[k] τs[k + 1]) →
+    γss.flatten.Nodup → H ⊆ Γ.live → H ∩ Γ.frozen = ∅ → β ∉ H →
+    (∀ c ∈ Γ.constraints, c.shorter ≠ c.longer → c.shorter ∉ H ∧ c.longer ∉ H) →
+    H ∩ (τs[n].lifetimes ∪ τ_p.lifetimes) = ∅ →
+    (H ≠ ∅ → Env.Endable D Δ Γ Ω) →
+    Subtype D Δ (Γ.killOpt (some β)) ∅ τs[n] τ_p →
+    Forgettable D Δ (Γ.extendConstraints (H.image (fun γ => (⟨β, γ⟩ : LftConstraint)))) ∅ true τ_c →
+    Env.Write Ω π (.bot (.mutBorrow (some β) τ_p τ_c)) Ω' →
+    Γ' = kill Γ H → Env.ValidLifetimes Γ' Ω' →
+    Env.WellFormed D Δ Ω → SemReorgI GF D Δ Γ Ω Γ' Ω'
   freshSymbolic : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {s : SymbolicId} {p : Place} {π : Path}
     {τ_lit : Literal.Ty}, s ∉ Ω.symbolicIds → Env.PlaceProj Γ Ω p .mut (.lit τ_lit) π →
     Env.Write Ω π (.symbolic s τ_lit) Ω' → Env.WellFormed D Δ Ω → SemReorgI GF D Δ Γ Ω Γ Ω'
@@ -475,7 +522,9 @@ end ReorgRecord
 section StmtRecord
 
 variable (GF : BundledGFunctors) [PLHeapGS GF] [WpGS GF] (D : DeclCtx) [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI] (hD : D.WellFormed)
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI] (hD : D.WellFormed)
 
 /-- `EvalStmt` and `EvalBlock`, one field per rule. -/
 structure StmtLawsI : Prop where
@@ -515,15 +564,22 @@ structure StmtLawsI : Prop where
     branches[n] = b_l → EvalBlock D Δ Γ Ω b_l Out_l → Out_l ⊆ Out → SemBI GF D hD Δ Γ Ω b_l Out_l → SemSI GF D hD Δ Γ Ω s Out
   matchAdt : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome} {p : Place}
     {π : Path} {T : String} {τs : List Ty} {T_d : TypeDecl} {branches : PartialMap Nat Block}
-    {αs : List (Option Lifetime)} {σ : Subst} {Ωs : (k : Nat) → k ∈ branches → Env}
+    {αs : List (Option Lifetime)} {γs : Nat → List Lifetime} {Γs : Nat → LftCtx} {σs : Nat → Subst}
+    {Ωs : (k : Nat) → k ∈ branches → Env}
     {Outs : (k : Nat) → k ∈ branches → Set Outcome},
     s = .match p branches → Env.PlaceProj Γ Ω p .immut (.adt T (αs.map LftVar.ofOpt) τs) π →
     D.HasTypeDecl T T_d → (∀ k ∈ branches, k < T_d.constructors.length) →
-    (∀ n < T_d.constructors.length, n ∈ branches) → σ = T_d.substParams αs τs →
-    (∀ k (hk : k ∈ branches), Env.Write Ω π (.cons T k τs ((T_d.ctor k).types.map (Ty.subst σ))) (Ωs k hk)) →
-    (∀ k (hk : k ∈ branches), EvalBlock D Δ Γ (Ωs k hk) branches[k] (Outs k hk)) →
+    (∀ n < T_d.constructors.length, n ∈ branches) →
+    (∀ k ∈ branches, Fresh (T_d.ctorExists k).length (γs k) Γ.lifetimes) →
+    (∀ k ∈ branches, Γs k = Γ.extend (γs k) []) →
+    (∀ k ∈ branches, T_d.ctorExists k ≠ [] → EnvNoShared Ω π) →
+    (∀ k ∈ branches, σs k = T_d.substParamsExists k αs τs ((γs k).map some)) →
+    (∀ k (hk : k ∈ branches),
+      Env.Write Ω π (.cons T k τs ((T_d.ctor k).types.map (Ty.subst (σs k)))) (Ωs k hk)) →
+    (∀ k (hk : k ∈ branches), EvalBlock D Δ (Γs k) (Ωs k hk) branches[k] (Outs k hk)) →
     (∀ k (hk : k ∈ branches), Outs k hk ⊆ Out) →
-    (∀ k (hk : k ∈ branches), SemBI GF D hD Δ Γ (Ωs k hk) branches[k] (Outs k hk)) → Env.WellFormed D Δ Ω → SemSI GF D hD Δ Γ Ω s Out
+    (∀ k (hk : k ∈ branches), SemBI GF D hD Δ (Γs k) (Ωs k hk) branches[k] (Outs k hk)) →
+    Env.WellFormed D Δ Ω → SemSI GF D hD Δ Γ Ω s Out
   matchVariants : ∀ {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome} {p : Place}
     {π : Path} {T : String} {τs : List Ty} {T_d : TypeDecl} {branches : PartialMap Nat Block}
     {V : List (Option (List Ty))} {Ωs : (k : Nat) → k ∈ branches → Env}
@@ -613,7 +669,9 @@ end StmtRecord
 section Theorems
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
 
 /-- A pure fact is conjoined with `∧` (graded statements). -/
 theorem pure_andI {PROP : Type _} [BI PROP] {φ : Prop} {Q : PROP} (h : φ) : Q ⊢ iprop(⌜φ⌝ ∧ Q) :=
@@ -687,6 +745,10 @@ theorem reorg_soundI {hD : D.WellFormed} (L : ReorgLawsI GF D hD) {Δ : TyVarCtx
   | collapseLifetimes a b c d => exact L.collapseLifetimes a b c d
   | substLifetimes a b c d => exact L.substLifetimes a b c d
   | subtype a b => exact L.subtype a b hw
+  | fold a b c d e f g h i => exact L.fold a b c d e f g h i hw
+  | unfold a b c d e f => exact L.unfold a b c d e f hw
+  | forgetMutBorrow a b c d e f g h i j k l m n o p q r s t u =>
+    exact L.forgetMutBorrow a b c d e f g h i j k l m n o p q r s t u hw
   | freshSymbolic a b c => exact L.freshSymbolic a b c hw
   | addIfThenElseTrue a b c d e f => exact L.addIfThenElseTrue a b c d e f
   | addIfThenElseFalse a b c d e f => exact L.addIfThenElseFalse a b c d e f
@@ -755,19 +817,19 @@ theorem evalStmt_soundI {hD : D.WellFormed} (L : LawsI GF D hD) {Δ : TyVarCtx} 
     obtain ⟨O, hO, hev, hinv, hsem⟩ := evalBlock_soundI L hb hw
     exact ⟨O, hO.trans hsub, .matchCons e hp hn hbl hev subset_rfl, hinv,
       L.stmt.matchCons e hp hn hbl hev subset_rfl hsem⟩
-  | _, _, _, _, .matchAdt e hp hT hk hn hσ hwr hb hsub, hw => by
-    subst hσ
-    have hwk := fun k hk' => (Inv.preserves_wf hD).matchAdt hp hT (hk k hk') (hwr k hk') hw
+  | _, _, _, _, .matchAdt e hp hT hk hn hfr hΓ hns hσ hwr hb hsub, hw => by
+    have hwk := fun k hk' =>
+      (Inv.preserves_wf hD).matchAdt hp hT (hk k hk') (hfr k hk') (hns k hk') (hσ k hk' ▸ hwr k hk') hw
     have ih := fun k hk' => evalBlock_soundI L (hb k hk') (hwk k hk')
     choose O hO hev hinv hsem using ih
     have hsubk : ∀ k hk, O k hk ⊆ ⋃ k, ⋃ hk, O k hk := fun k hk => Set.subset_iUnion₂ (s := fun k hk => O k hk) k hk
     refine ⟨⋃ k, ⋃ hk, O k hk, Set.iUnion₂_subset fun k hk => (hO k hk).trans (hsub k hk), ?_, ?_, ?_⟩
-    · exact .matchAdt e hp hT hk hn rfl hwr hev hsubk
+    · exact .matchAdt e hp hT hk hn hfr hΓ hns hσ hwr hev hsubk
     · intro r Γ' Ω' hm
       rw [Set.mem_iUnion₂] at hm
       obtain ⟨k, hk, hm⟩ := hm
       exact hinv k hk r Γ' Ω' hm
-    · exact L.stmt.matchAdt e hp hT hk hn rfl hwr hev hsubk hsem hw
+    · exact L.stmt.matchAdt e hp hT hk hn hfr hΓ hns hσ hwr hev hsubk hsem hw
   | Γ, _, _, _, .matchVariants (V := V) (branches := branches) (Ωs := Ωs) (Outs := Outs)
       e hp hT hk hcov hwr hb hsub, hw => by
     have ih : ∀ k (hk' : k ∈ branches), ∃ O : Set Outcome,
@@ -855,8 +917,7 @@ theorem evalBlock_soundI {hD : D.WellFormed} (L : LawsI GF D hD) {Δ : TyVarCtx}
       · obtain ⟨Γo, Ωo, rfl⟩ := hu
         obtain ⟨O, hO, hev, hinv, hsem⟩ := evalBlock_soundI L (hk _ (hOs ho) Γo Ωo rfl) (hinvs _ _ _ ho)
         refine ⟨O, fun Γ' Ω' e => ?_, fun hne => absurd rfl (hne Γo Ωo)⟩
-        simp only [Outcome.state.injEq, true_and] at e
-        obtain ⟨rfl, rfl⟩ := e
+        cases e
         exact ⟨hO, hev, hinv, hsem⟩
       · simp only [not_exists] at hu
         exact ⟨{o}, fun Γo Ωo e => absurd e (hu Γo Ωo), fun _ => rfl⟩
@@ -891,7 +952,9 @@ end Theorems
 section Contracts
 
 variable {GF : BundledGFunctors} [PLHeapGS GF] [WpGS GF] {D : DeclCtx} [AdtsDecls D] [PLDecls D]
-  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK] [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
+  [IslandsG GF CI interpI] [IslandsIdxTok GF CI interpI] [IslandsO GF CI interpI]
+  [IslandsOpenTriv GF CI interpI] [IslandsEx GF CI interpI]
 
 instance {f_d : FunDecl} {hc : LftOk f_d} : Persistent (fnSpecI GF D f_d hc) := by
   unfold fnSpecI
@@ -1015,12 +1078,17 @@ open Iris.Algebra Std
 structure Registry (GF : BundledGFunctors) [PLHeapGS GF] (D : DeclCtx) [PLDecls D] where
   [tok : IslandsTok GF CI]
   [tok0 : IslandsIdxTok0 GF CI]
+  [exTok : IslandsExTok GF]
+  [tokBind : IslandsTokBind GF CI]
+  [rdIEmpty : RdIEmpty GF CI]
   [leaf : LeafI GF BCK]
   [leafVal : LeafValI GF D]
   [leafFn : LeafFnI GF D]
   [isl : IslandsG GF CI interpI]
   [idx : IslandsIdxTok GF CI interpI]
   [own : IslandsO GF CI interpI]
+  [openTriv : IslandsOpenTriv GF CI interpI]
+  [ex : IslandsEx GF CI interpI]
   [live : IslandsSeatLive GF CI interpI]
   [fin : IslandsFin GF CI interpI]
   [ix : IslandsIdx GF CI interpI]
@@ -1035,16 +1103,19 @@ variable {GF : BundledGFunctors} {D : DeclCtx} [AdtsDecls D]
 
 /-- The records, at the instances of `R`. -/
 def LawsR [PLHeapGS GF] [WpGS GF] [PLDecls D] (R : Registry GF D) (hD : D.WellFormed) : Prop :=
-  letI := R.tok; letI := R.tok0; letI := R.leaf; letI := R.isl; letI := R.idx; letI := R.own; LawsI GF D hD
+  letI := R.tok; letI := R.tok0; letI := R.exTok; letI := R.tokBind; letI := R.leaf; letI := R.isl; letI := R.idx
+  letI := R.own; letI := R.openTriv; letI := R.ex; LawsI GF D hD
 
 /-- The contracts, at the instances of `R`. -/
 def ContractsR [PLHeapGS GF] [WpGS GF] [PLDecls D] (R : Registry GF D) (hD : D.WellFormed) : IProp GF :=
-  letI := R.tok; letI := R.tok0; letI := R.leaf; letI := R.isl; letI := R.idx; letI := R.own; ContractsI GF D hD
+  letI := R.tok; letI := R.tok0; letI := R.exTok; letI := R.tokBind; letI := R.leaf; letI := R.isl; letI := R.idx
+  letI := R.own; letI := R.openTriv; letI := R.ex; ContractsI GF D hD
 
 theorem contractsR_sound [PLHeapGS GF] [WpGS GF] [PLDecls D] (R : Registry GF D) (hD : D.WellFormed)
     (L : LawsR R hD) (hB : ∀ f f_d (hf : D.HasFunDecl f f_d), f_d.BorrowChecks D (hD.funDecl hf)) :
     ⊢ ContractsR R hD := by
-  let _ := R.tok; let _ := R.tok0; let _ := R.leaf; let _ := R.isl; let _ := R.idx; let _ := R.own
+  let _ := R.tok; let _ := R.tok0; let _ := R.exTok; let _ := R.tokBind; let _ := R.leaf; let _ := R.isl; let _ := R.idx
+  let _ := R.own; let _ := R.openTriv; let _ := R.ex
   exact contracts_soundI hD L hB
 
 /-- BC is sound, given the rules of its evaluation judgements on the new stack (`LawsR`, at every instance of

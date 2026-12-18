@@ -20,11 +20,12 @@ value.
 
 The evaluation at every fuel is `BL.AdequacyI.program_eval`
 (`BL/Typing/FragOfBCI.lean`): the Borrow Logic's semantic typing of BC and its
-adequacy. Fuel monotonicity (`PL/Proofs/Fuel.lean`) and determinism
+adequacy.
+
+Fuel monotonicity (`PL/Proofs/Fuel.lean`) and determinism
 (`PL/Proofs/Determinism.lean`) make the outcome unique from some fuel on. -/
 
-/-- **Borrow-checked programs do not go wrong**: they always have an outcome,
-    and either loop, or explicitly abort, or evaluate to a value. -/
+/-- **Borrow-checked programs do not go wrong** -/
 theorem program_does_not_go_wrong {D : BC.DeclCtx} {f : String} {f_d : BC.FunDecl}
     {x_input : String} (hD : D.WellFormed)
     (hbchk : D.BorrowChecks)

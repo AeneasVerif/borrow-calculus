@@ -24,7 +24,7 @@ theorem obs_ptrP {S : Mem.St GF} {ℓ ℓ' : Loc} {b : Shape} {L : Layout Shape}
     liftI (Mem.state S) ∗ liftI (Mem.ptr ℓ b ℓ' L) ⊢@{TP}
       ⌜∃ w, Mem.reads S ℓ w ∧ Mem.IsPtr (GF := GF) w b ℓ' L ∧
         ∀ v', Mem.reads S ℓ' v' → Mem.Fits (GF := GF) (Loc := Loc) v' L⌝ := by
-  refine liftT_sep.trans ((liftI_mono ?_).trans liftI_pure)
+  refine liftI_sep.2.trans ((liftI_mono ?_).trans ((lift_mono Graded.embed_pure).trans lift_pure.1))
   unfold Mem.ptr
   refine sep_exists_left.1.trans (exists_elim fun w => ?_)
   have h1 : (iprop(Mem.state S ∗ (Mem.pt ℓ w ∗ ⌜Mem.IsPtr (GF := GF) w b ℓ' L⌝ ∗ Mem.laid ℓ' L)) : IProp GF) ⊢

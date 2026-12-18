@@ -19,7 +19,8 @@ open BorrowCheck.BC FromBC BorrowCheck.BL.Clock BorrowCheck.BL.RawI BorrowCheck.
 open BorrowCheck.PL.Logic (PLHeapGS)
 open Iris Iris.BI
 
-variable {GF : BundledGFunctors} [PLHeapGS GF] {D : DeclCtx} [PLDecls D] [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [LeafI GF BCK]
+variable {GF : BundledGFunctors} [PLHeapGS GF] {D : DeclCtx} [PLDecls D]
+  [IslandsTok GF CI] [IslandsIdxTok0 GF CI] [IslandsExTok GF] [IslandsTokBind GF CI] [LeafI GF BCK]
   [LeafFnI GF D]
 
 theorem fnCodeVal_iff {k : BCK} {v : PL.Value} : FnCodeVal D k v ↔

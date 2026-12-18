@@ -216,7 +216,7 @@ theorem subtypeM_formedAux (hD : D.WellFormed) :
         rw [map_shape_idx hlenτ fun j hj => (hcompatτ j hj).toShape]
   case variantsAdt =>
       intros
-      rename_i he0 he1 hd hα hlenτ hlenT hcompatτ _ hσ hlenυ _ ih
+      rename_i he0 he1 hd hα hlenτ hlenT hcompatτ _ _ hσ hlenυ _ ih
       subst he0; subst he1; subst hσ
       have hargsIff := forall_congr_idx (P := Ty.Formed D) (Q := Ty.Formed D) hlenτ
         fun j hj => Compat.formed_iff hD (hcompatτ j hj)
@@ -395,7 +395,7 @@ theorem subtypeM_formedAux (hD : D.WellFormed) :
       · simp only [Ty.shape]
         rw [map_shape_idx hlenτ fun j hj => (hargs j hj).toShape]
   case consAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ _ he0 he1 hd hα hlenτ hargs _ hf hlenυ _ ihf _
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ he0 he1 hd hα hlenτ hargs _ hf hlenυ _ ihf _ _
       subst he0; subst he1; subst hf
       have hargsIff := forall_congr_idx (P := Ty.Formed D) (Q := Ty.Formed D) hlenτ
         fun j hj => Compat.formed_iff hD (hargs j hj)
@@ -414,7 +414,7 @@ theorem subtypeM_formedAux (hD : D.WellFormed) :
       · simp only [Ty.shape]
         rw [map_shape_idx hlenτ fun j hj => (hargs j hj).toShape]
   case adtStruct =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ he0 he1 hd hα _ hlenτ hargs hf hlenυ _ ihf _
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he0 he1 hd hα _ hlenτ hargs hf hlenυ _ ihf _ _
       subst he0; subst he1; subst hf
       have hargsIff := forall_congr_idx (P := Ty.Formed D) (Q := Ty.Formed D) hlenτ
         fun j hj => Compat.formed_iff hD (hargs j hj)
